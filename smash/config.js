@@ -192,6 +192,8 @@
       kick:  { label: 'Second serve: kick it in', teach: 'Press S before you toss: the toss goes behind your head for a kick serve. It must land in.', check: 'kick', serve: true }
     },
     drillBalls: 10, drillStars: [5, 7, 9],
+    // ---- DAILY TIEBREAK (daily.js): one puzzle per UTC day for every player, like the Scout Sixes Daily Field ----
+    daily: { pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'], format: 'tiebreak', shareUrl: '' },
     // ---- MATCH FORMATS (tennis scoring) ----
     formats: {
       tiebreak: { label: 'Tiebreak (first to 7)', tiebreakOnly: true, tbTo: 7 },

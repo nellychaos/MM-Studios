@@ -2,67 +2,168 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Scout Smash greybox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0A0805">
+<title>Scout Smash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --orange: #FF5408; --brown: #0A0805; --cream: #F2EBE8; --grey: #8f8a86; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #23201e; color: var(--cream); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; overflow: hidden; touch-action: none; }
+  :root { --orange: #FF5408; --brown: #0A0805; --cream: #F2EBE8; --grey: #8f8a86; --card: rgba(23, 19, 16, 0.92); --line: #3a322c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #23201e; color: var(--cream); font: 14px/1.4 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
   canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
-  #menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 8, 5, 0.82); overflow: auto; padding: 16px; }
+  #menu { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center; background: rgba(10, 8, 5, 0.6); overflow: auto; padding: 16px; padding-top: max(16px, env(safe-area-inset-top)); touch-action: pan-y; }
   #menu.hide { display: none; }
-  .panel { width: min(760px, 100%); background: #171310; border: 1px solid #3a322c; border-radius: 14px; padding: 22px; }
-  h1 { margin: 0 0 2px; font-size: 26px; letter-spacing: 0.02em; }
-  .sub { color: var(--grey); margin: 0 0 18px; }
+  .screen { display: none; width: min(460px, 100%); margin: auto 0; }
+  .screen.wide { width: min(760px, 100%); }
+  .screen.on { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
+  .logo { display: block; width: min(300px, 80%); margin: 6px auto 14px; }
+  .daily { display: flex; gap: 12px; align-items: center; }
+  .daily .l { flex: 1; min-width: 0; }
+  .lbl { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--grey); font-weight: 600; }
+  .big { font-size: 20px; font-weight: 700; margin: 2px 0; }
+  .small { font-size: 12px; color: #b9b1ab; }
+  .streak { text-align: center; min-width: 74px; }
+  .streak b { display: block; font-size: 28px; color: var(--orange); line-height: 1; }
+  .streak span { font-size: 10px; letter-spacing: 0.1em; color: var(--grey); font-weight: 600; }
+  .new { border-color: rgba(255, 84, 8, 0.45); background: rgba(255, 84, 8, 0.08); }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  button { padding: 12px 18px; border-radius: 999px; border: 0; background: var(--orange); color: var(--brown); font: 600 15px/1.1 inherit; cursor: pointer; touch-action: manipulation; }
+  button.cta { width: 100%; padding: 16px; font-size: 17px; margin-top: 4px; }
+  button.quiet { background: rgba(23, 19, 16, 0.9); color: var(--cream); border: 1px solid var(--line); }
+  button.ghost { background: transparent; color: var(--grey); }
+  .links { display: flex; justify-content: space-around; margin-top: 6px; }
+  .links a, a { color: var(--cream); text-decoration: none; font-size: 13px; cursor: pointer; padding: 8px; }
+  .foot { text-align: center; color: var(--grey); font-size: 11px; letter-spacing: 0.08em; margin: 14px 0 6px; }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .top .back { background: transparent; color: var(--cream); padding: 6px 10px; font-size: 20px; }
+  .top h2 { margin: 0; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--grey); }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
   @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
   label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--grey); margin-bottom: 4px; }
-  select { width: 100%; padding: 8px 10px; background: #0f0c0a; color: var(--cream); border: 1px solid #3a322c; border-radius: 8px; font: inherit; }
+  select { width: 100%; padding: 9px 10px; background: #0f0c0a; color: var(--cream); border: 1px solid var(--line); border-radius: 8px; font: inherit; }
   .note { font-size: 12px; color: #b9b1ab; margin-top: 4px; min-height: 2.8em; }
   .specs { font-size: 11px; color: var(--grey); font-variant-numeric: tabular-nums; }
-  .bars { display: grid; grid-template-columns: 70px 1fr; gap: 2px 8px; margin-top: 6px; font-size: 11px; color: var(--grey); align-items: center; }
+  .bars { display: grid; grid-template-columns: 80px 1fr; gap: 2px 8px; margin-top: 6px; font-size: 11px; color: var(--grey); align-items: center; }
   .bar { height: 5px; background: #2b2420; border-radius: 3px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--orange); }
-  .row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
-  button { padding: 11px 20px; border-radius: 999px; border: 0; background: var(--orange); color: var(--brown); font: 600 15px/1 inherit; cursor: pointer; }
-  button.quiet { background: transparent; color: var(--cream); border: 1px solid #3a322c; }
-  .keys { margin-top: 16px; font-size: 12px; color: #b9b1ab; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
-  @media (max-width: 640px) { .keys { grid-template-columns: 1fr; } }
-  .keys b { color: var(--cream); font-weight: 600; }
-  a { color: var(--orange); }
+  .list button { width: 100%; text-align: left; display: flex; justify-content: space-between; margin-bottom: 8px; border-radius: 12px; }
+  .list .stars { color: #ffd166; letter-spacing: 0.1em; }
+  .hist { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .hist td { padding: 7px 4px; border-bottom: 1px solid #2b2420; }
+  .help p { margin: 0 0 10px; font-size: 13px; color: #d6cfca; }
+  .help b { color: var(--cream); }
+  .help .touch { display: none; } body.touch .help .touch { display: block; } body.touch .help .keys { display: none; }
+  #result .score { font-size: 40px; font-weight: 700; text-align: center; margin: 6px 0; }
+  #result .stripe { text-align: center; font-size: 18px; letter-spacing: 0.08em; color: var(--orange); word-break: break-all; margin: 6px 0 10px; font-family: ui-monospace, Menlo, monospace; }
+  .badge { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; margin: 2px; color: #d6cfca; }
+  .hudb { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; display: none; gap: 6px; z-index: 5; }
+  .hudb.on { display: flex; }
+  .hudb button { padding: 8px 12px; font-size: 13px; background: rgba(10, 8, 5, 0.7); color: var(--cream); border: 1px solid var(--line); }
+  #toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(10, 8, 5, 0.9); border: 1px solid var(--line); padding: 10px 16px; border-radius: 999px; display: none; z-index: 9; }
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div class="hudb" id="hudb"><button id="bCam" title="Camera">Cam</button><button id="bSound" title="Sound">Sound</button><button id="bMenu" title="Menu">Menu</button></div>
+<div id="toast"></div>
 <div id="menu">
-  <div class="panel">
-    <h1>Scout Smash</h1>
-    <p class="sub">Greybox: physics and mechanics test. <a href="lab.html">Open the Rally Lab</a></p>
-    <div class="grid">
-      <div><label for="opp">Opponent</label><select id="opp"></select><div class="note" id="oppNote"></div></div>
-      <div><label for="drill">Practice drill</label><select id="drill"></select><div class="note" id="drillNote"></div></div>
-      <div><label for="surface">Surface</label><select id="surface"></select><div class="note" id="surfNote"></div></div>
-      <div><label for="racquet">Racquet</label><select id="racquet"></select>
-        <div style="display:flex;gap:8px;margin-top:6px"><select id="strings" title="Strings"></select><select id="tension" title="Tension" style="max-width:110px"></select></div>
-        <div class="note" id="racNote"></div></div>
-      <div>
-        <label for="format">Format</label><select id="format"></select>
-        <label for="guides" style="margin-top:10px">Helper (difficulty)</label>
-        <select id="guides"><option value="">Match the opponent's tier</option><option value="beginner">Coach: big timing windows, tells you the pattern</option><option value="intermediate">Hints: names the ball, wide windows</option><option value="advanced">Light: reviews your shot, near-real windows</option><option value="elite">Off: real windows, no help</option></select>
+  <!-- title: the Scout Sixes layout, for tennis -->
+  <section class="screen on" id="s-title">
+    <img class="logo" src="assets/ui/logo/logo-a-transparent-light.svg" alt="Scout Smash">
+    <div class="card daily">
+      <div class="l"><div class="lbl" id="dLabel">Daily Tiebreak</div><div class="big" id="dBig">Tiebreak to 7</div><div class="small" id="dSub"></div></div>
+      <div class="streak"><b id="dStreak">0</b><span>DAY STREAK</span></div>
+    </div>
+    <div class="card new" id="newCard"><b>New to Scout Smash?</b><div class="small">The drills walk you through every shot pattern, with the coach at your side.</div>
+      <div class="row2"><button class="quiet" id="startDrills">Start the drills</button><button class="ghost" id="notNow">Not now</button></div></div>
+    <button class="cta" id="walkOn">Walk on court</button>
+    <button class="quiet cta" id="resume" style="display:none">Resume</button>
+    <div class="row3"><button class="quiet" data-go="practice">Practice</button><button class="quiet" data-go="history">Best results</button><button class="quiet" data-go="setup">Kit and match</button></div>
+    <div class="links"><a data-go="howto">How to play</a><a href="lab.html">Rally Lab</a><a data-go="settings">Settings</a></div>
+    <div class="foot">PUBLISHED BY MM STUDIOS</div>
+  </section>
+
+  <!-- practice: drills and free hitting -->
+  <section class="screen" id="s-practice">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Practice</h2></div>
+    <div class="list" id="drillList"></div>
+  </section>
+
+  <!-- best results: the daily history on this device -->
+  <section class="screen" id="s-history">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Best results</h2></div>
+    <div class="card"><div class="lbl">Daily Tiebreaks</div><table class="hist" id="histTable"></table><div class="small" style="margin-top:8px">Kept on this device. Shared leaderboards come with MM Studios accounts.</div></div>
+    <div class="card"><div class="lbl">Drills</div><table class="hist" id="drillTable"></table></div>
+  </section>
+
+  <!-- kit and match: opponent, surface, racquet, strings, format -->
+  <section class="screen wide" id="s-setup">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Kit and match</h2></div>
+    <div class="card">
+      <div class="grid">
+        <div><label for="opp">Opponent</label><select id="opp"></select><div class="note" id="oppNote"></div></div>
+        <div><label for="drill">Practice drill</label><select id="drill"></select><div class="note" id="drillNote"></div></div>
+        <div><label for="surface">Surface</label><select id="surface"></select><div class="note" id="surfNote"></div></div>
+        <div><label for="racquet">Racquet</label><select id="racquet"></select>
+          <div style="display:flex;gap:8px;margin-top:6px"><select id="strings" title="Strings"></select><select id="tension" title="Tension" style="max-width:110px"></select></div>
+          <div class="note" id="racNote"></div></div>
+        <div><label for="format">Format</label><select id="format"></select></div>
       </div>
+      <div class="row"><button id="start">Play this match</button><span class="small">Your racquet and strings are also used in the daily.</span></div>
     </div>
-    <div class="row"><button id="start">Walk on court</button><button class="quiet" id="resume" style="display:none">Resume</button></div>
-    <div class="keys">
-      <div><b>The drag is the swing</b>: direction = where it goes, length = pace, release = timing. Early pulls the ball across your body, late pushes it.</div>
-      <div><b>Swing shape</b>: whip the end of the drag upward = topspin (harder whip, more spin). Stop before you release = flat. Hook back down at the end = slice. Short drag with a hook = drop shot. Drag toward yourself = lob.</div>
-      <div><b>WASD while the ball goes away = POSITION</b> (blue ring): hold W to rush the net, S to drop back, A/D to shade. Let go and you hold that spot.</div>
-      <div><b>WASD while the ball comes to you = FOOTWORK</b> (orange ring): Scout runs there for you. W = step in, take it on the rise (more pace, smaller window). S = drop back, let it fall (more time and spin). Tap A/D = stance: away from the ball = open (cross-court), toward it = closed (down the line). Hold A/D early to run round the ball. About 0.35 s before contact your feet are SET: keys then change the stroke, not where you stand.</div>
-      <div><b>Split step</b>: be still when they hit. Still moving = wrong-footed, slower to react. <b>Double-tap</b> toward a ball out of reach = dive.</div>
-      <div><b>Keyboard swings</b>: hold J topspin / O heavy topspin / I flat / K slice / L lob / U drop, release to swing. Hold time = pace, arrow keys aim.</div>
-      <div><b>Serve</b>: before the toss, hold <b>A/D</b> to walk along the baseline (centre mark to sideline), tap <b>W</b> = flat (toss in front, pace, smaller window) or <b>S</b> = kick (toss behind the head, safe, biggest window). Space or click to toss; tap <b>A/D</b> during the toss = slice. Drag and release near the top. Left/right = wide or T.</div>
-      <div><b>C</b> camera · <b>M</b> sound on/off · <b>G</b> debug · <b>Z</b> slow-mo · <b>Esc</b> menu · <b>?demo</b> in the URL = perfect-timing bot</div>
+  </section>
+
+  <!-- settings -->
+  <section class="screen" id="s-settings">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Settings</h2></div>
+    <div class="card">
+      <label for="guides">Helper (difficulty)</label>
+      <select id="guides"><option value="">Match the opponent's tier</option><option value="beginner">Coach: big timing windows, tells you the pattern</option><option value="intermediate">Hints: names the ball, wide windows</option><option value="advanced">Light: reviews your shot, near-real windows</option><option value="elite">Off: real windows, no help</option></select>
+      <div class="small" style="margin:6px 0 12px">Every level has every shot. The helper only changes how forgiving it is. Your daily result shows the level you played.</div>
+      <label for="setSound">Sound</label><select id="setSound"><option value="1">On</option><option value="0">Off</option></select>
+      <label for="setCam" style="margin-top:10px">Camera</label><select id="setCam"></select>
     </div>
-  </div>
+  </section>
+
+  <!-- how to play: keyboard / mouse or touch -->
+  <section class="screen wide help" id="s-howto">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>How to play</h2></div>
+    <div class="card">
+      <p><b>The swing is a drag</b> (or a swipe on a phone): direction = where it goes, length = pace, letting go = timing. Early pulls the ball across your body, late pushes it.</p>
+      <p><b>Swing shape</b>: whip the end upward = topspin (harder whip, more spin). Stop before you let go = flat. Hook back down at the end = slice. Short with a hook = drop shot. Pull back toward yourself = lob.</p>
+      <div class="keys">
+        <p><b>WASD while the ball goes away = POSITION</b> (blue ring): hold W to rush the net, S to drop back, A/D to shade. Let go and you hold that spot.</p>
+        <p><b>WASD while the ball comes to you = FOOTWORK</b> (orange ring): W = step in (on the rise), S = drop back (let it fall), tap A/D = stance (away from the ball = open, cross-court; toward it = closed, down the line). Hold A/D early to run round the ball. About 0.35 s before contact your feet are SET: keys then change the stroke, not where you stand.</p>
+        <p><b>Serve</b>: before the toss hold A/D to walk the baseline; tap W = flat, S = kick. Space or click to toss; A/D during the toss = slice. Drag and let go near the top.</p>
+        <p><b>Keyboard swings</b>: hold J topspin / O heavy topspin / I flat / K slice / L lob / U drop, release to swing; arrow keys aim. <b>C</b> camera, <b>M</b> sound, <b>Esc</b> menu, <b>Z</b> slow-mo.</p>
+      </div>
+      <div class="touch">
+        <p><b>Left thumb pad</b> = WASD. While the ball goes away it moves you (push up to rush the net). While it comes to you it sets your footwork: push up = step in, down = drop back, a flick left or right = stance. Double-tap the pad toward a ball out of reach to dive.</p>
+        <p><b>Serve</b>: before the toss push the pad left or right to walk the baseline; flick up = flat, down = kick. Tap to toss; flick left or right during the toss = slice. Swipe and let go near the top.</p>
+        <p><b>Buttons</b> top right: camera, sound, menu.</p>
+      </div>
+      <p><b>Split step</b>: be still when they hit. Still moving = wrong-footed. <b>Change of ends</b> follows the real rules.</p>
+    </div>
+  </section>
+
+  <!-- result card -->
+  <section class="screen" id="result">
+    <div class="card" style="text-align:center">
+      <div class="lbl" id="rTitle">Scout Smash</div>
+      <div class="small" id="rSub"></div>
+      <div class="score" id="rScore"></div>
+      <div class="stripe" id="rStripe"></div>
+      <div id="rBadges"></div>
+      <div class="small" id="rStats" style="margin-top:8px"></div>
+      <div class="small" id="rNote" style="margin-top:6px"></div>
+    </div>
+    <button class="cta" id="rShare">Share</button>
+    <div class="row2"><button class="quiet" id="rAgain">Play again</button><button class="quiet" id="rMenu">Menu</button></div>
+  </section>
 </div>
 <script src="config.js"></script>
 <script src="physics.js"></script>
@@ -70,6 +171,8 @@
 <script src="sim.js"></script>
 <script src="scoring.js"></script>
 <script src="audio.js"></script>
+<script src="daily.js"></script>
+<script src="touch.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

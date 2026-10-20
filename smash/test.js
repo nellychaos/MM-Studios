@@ -261,5 +261,22 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   const pg = tempo('grass', 'pete'), pc = tempo('clay', 'pete');
   ok(pg.win < pc.win, `Pete Hopras is at home on grass: Scout wins ${(pg.win * 100).toFixed(0)}% there vs ${(pc.win * 100).toFixed(0)}% on clay`); }
 
+// ---- daily tiebreak (daily.js) ----
+{ const Dl = require('./daily.js'), mem = {}, store = (k, v) => (v === undefined ? mem[k] ?? null : (mem[k] = v));
+  const a = Dl.pick(C, '2026-10-21'), b = Dl.pick(C, '2026-10-21'), c = Dl.pick(C, '2026-10-22');
+  ok(JSON.stringify(a) === JSON.stringify(b) && a.no === 2 && (a.opp !== c.opp || a.surface !== c.surface || a.seed !== c.seed), `the daily is the same for everyone on a day and changes the next day (#${a.no}: ${a.opp} on ${a.surface})`);
+  const seen = new Set(); for (let d = 0; d < 60; d++) { const k = new Date(Date.parse('2026-10-20') + d * 864e5).toISOString().slice(0, 10); const p = Dl.pick(C, k); seen.add(p.opp + '/' + p.surface); }
+  ok(seen.size >= 12, `the daily rotates through opponents and surfaces (${seen.size} combinations in 60 days)`);
+  const rec = (key, won) => ({ key, no: Dl.dayNo(key), oppName: 'Steffi Grass', surfaceLabel: 'Grass', won, score: won ? [7, 5] : [4, 7], log: [0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1], helper: 'Coach' });
+  Dl.save(store, rec('2026-10-21', true)); Dl.save(store, rec('2026-10-21', false));
+  ok(Dl.record(store, '2026-10-21').won === true, 'only the first completed attempt of the day counts');
+  Dl.save(store, rec('2026-10-22', false)); ok(Dl.streak(store, '2026-10-22') === 2, 'two days in a row: day streak 2');
+  ok(Dl.streak(store, '2026-10-24') === 0, 'a missed day breaks the streak');
+  Dl.save(store, rec('2026-10-25', true)); ok(Dl.streak(store, '2026-10-25') === 1, 'and it starts again at 1');
+  const txt = Dl.shareText(C, rec('2026-10-21', true));
+  ok(txt.startsWith('Scout Smash #2 · Daily Tiebreak') && txt.includes('Won 7-5 · helper Coach') && txt.includes('■□■■□■ ■□□■■□'), 'share text: title, opponent, score, helper and the point strip grouped by change of ends');
+  ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(txt) && !/[–—]/.test(txt), 'the share text has no emoji and no dashes (MagicMarkets copy rule)');
+  ok(Dl.history(store, 10).map(r => r.key).join(',') === '2026-10-25,2026-10-22,2026-10-21', 'history lists the latest daily first'); }
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

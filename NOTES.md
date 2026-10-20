@@ -21,6 +21,17 @@ Written so either build environment (this repo, or the Grok bot that builds Sixe
 6. **Measure that choices matter.** A "reading" bot (chooses footwork and swing shape from the incoming ball) is compared with a neutral bot. If reading does not win more, the skill ceiling is not real. Smash: 58% vs 49% against Borg and Chomp.
 7. **Show risk as a make rate.** The Rally Lab samples the 1-sigma scatter and prints "lands in N% of the time". A flat ball from a low slice: 39%. The Sixes Shot Lab could print a boundary or out percentage the same way.
 
+## MM Studios consistency (both games)
+
+Nelson wants Sixes and Smash to feel like one family, published by MM Studios: the same menus and art direction, and later the same hosting, accounts and leaderboard. What Smash now follows, so Sixes can match it (or correct it):
+
+- **Title screen**: logo card, the daily card (label "DAILY <MODE> · <CITY>", headline, "Same <deliveries / opponent> for every <batter / player> today", DAY STREAK box), a "New to ...?" card, one big orange call to action ("Walk out to bat" / "Walk on court"), three secondary buttons, three text links, "PUBLISHED BY MM STUDIOS". A live scene plays behind it.
+- **Logo**: Smash uses the "Scout Smash." logo set that was made when Sixes had that name (`assets/ui/logo`). Sixes needs its own "Scout Sixes." set in the same style.
+- **Daily rules**: one puzzle per UTC day (`toISOString().slice(0, 10)`); the same seed for everyone; only the first completed attempt counts; replays are practice; the day streak counts days in a row with a daily played; a result card with a share button. Sixes already has the UTC day and the streak; it does not yet limit the daily to one ranked attempt.
+- **Share text**: no emoji (MagicMarkets copy rule). Title line "Scout <Game> #<n> · Daily <Mode>", a context line, a result line, a strip line.
+- **Storage keys**: Sixes uses `ss_*`, Smash uses `sm_*`. Daily records in Smash: `sm_daily` (map by date key), `sm_daily_streak`, `sm_daily_last`. Each record: `{ key, no, opp, surface, won, score, log, helper, racquet, strings, stats }`. A shared service would take the same record plus the input log for a server replay.
+- **Phones**: a left-thumb pad for footwork, a swipe or drag for the swing (Sixes already has a thumb pad and drag).
+
 ## Shared social layer (plan)
 
 - One leaderboard service for both games: daily seed, one ranked attempt per day, Today / Friends / Week boards, percentile line, share card without emoji.

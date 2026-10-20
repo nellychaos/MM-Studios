@@ -62,6 +62,12 @@ Pick a drill in the menu ("Practice drill"). The ball machine feeds 10 balls tha
 
 The checks live in `sim.drillCheck`. In the tests, the reading bot scores 19-20 of 20 on the high and short drills and the neutral bot scores 0, so each drill measures its pattern.
 
+## Daily Tiebreak, menus and phones
+
+- **Title screen** in the Scout Sixes layout: the Scout Smash logo (the logo set from `assets/ui/logo`, made when Sixes was called Scout Smash), today's Daily Tiebreak card with the day streak, a "New to Scout Smash?" card that starts the drills, Walk on court, Practice / Best results / Kit and match, How to play / Rally Lab / Settings, "Published by MM Studios". A demo rally on today's court plays behind it.
+- **Daily Tiebreak** (`daily.js`): one opponent, surface and seed per UTC day, the same for every player (Daily #1 = 2026-10-20). A tiebreak to 7. Only the first completed attempt counts; replays are marked practice. The day streak counts days in a row with a daily played (the Sixes rule). The result card shows the score, a point strip (a filled square per point won, an open one per point lost, grouped by change of ends), the helper level, racquet and strings, and a Share button (the phone share sheet, or the clipboard) with no emoji. Results live on the device until MM Studios accounts exist.
+- **Phones**: a floating left-thumb pad (touch anywhere in the lower-left) drives WASD, a swipe anywhere else is the swing (both at once), a tap tosses and moves on; a double-tap on the pad dives. Cam / Sound / Menu buttons sit top right. In portrait the camera widens so the court fits, panels wrap, and the coach and prompts use pad wording.
+
 ## Surfaces and tempo
 
 Grass plays fast and clay slow, from two real effects: the bounce (grass: low COR and low friction, so the ball skids through low and keeps its pace; clay: high friction, so the ball grips, slows and sits up) and court position (players hug the baseline on grass and play from well back on clay, so they meet the ball earlier or later). `node tools/tempo.js steffi` measures it: about 1.5 s between shots on grass, 1.75 s on hard and 2.0 s on clay. Each legend also has a favourite surface (`comfort` in the opponent config): Pete Hopras and Martina are at home on grass, Bunny Borg and Michael Chomp on clay.
@@ -94,7 +100,8 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 | `racquet.js` | Racquet impact physics: effective mass, apparent COR, pace, spin, twist, strings and tension. Pure, deterministic |
 | `sim.js` | One point: serve, faults and lets, rally rules, movement assist, two-phase WASD, split step, dive, contact model (`shotModel`, `serveModel`), opponent AI with shot mixes, demo bot (`read: true` = reads the ball) |
 | `scoring.js` | Tennis scoring: deuce and advantage, tiebreaks, sets, break/set/match point calls |
-| `game.js`, `index.html` | Canvas renderer (perspective, five cameras), input, HUD, match flow |
+| `game.js`, `index.html` | Canvas renderer (perspective, five cameras), input, HUD, screens, match flow |
+| `daily.js`, `touch.js` | Daily Tiebreak rules and storage; the phone thumb pad |
 | `lab.js`, `lab.html` | Rally Lab: side view, top view with scatter, timing sweep, surface and racquet comparisons |
 | `test.js`, `tools/balance.js`, `tools/variety.js`, `tools/tempo.js` | Checks, the balance sweep, what each opponent sends Scout, and rally tempo per surface |
 
@@ -113,4 +120,4 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 - Mouse drag mapping assumes the Broadcast or Follow camera.
 - The drag-shape thresholds (whip ratio 1.3, stop ratio 0.35, hook 5 px) are first guesses and need a playtest.
 - No change of ends, no doubles, no wind, no sound, no art. Scout is a capsule with ears.
-- No leaderboard or daily mode yet. The sim is deterministic, so a server can replay a seed plus an input log to verify a score.
+- No shared leaderboard yet: daily results stay on the device. The sim is deterministic, so a server can replay a seed plus an input log to verify a score.

@@ -22,7 +22,11 @@
   // static crowd for the stands (presentation only, so Math.random is fine)
   const crowdDots = []; for (let i = 0; i < 520; i++) crowdDots.push({ side: i % 2 ? 1 : -1, y: -16 + Math.random() * 32, u: Math.random(), col: ['#c9b8a6', '#8f7f73', '#d9634a', '#e6d9c6', '#5a6f8f', '#b88b5a', '#f2ebe8', '#7a9a6a'][i % 8], ph: Math.random() * 6 });
   const endDots = []; for (let i = 0; i < 260; i++) endDots.push({ end: i % 2 ? 1 : -1, x: -15 + Math.random() * 30, u: Math.random(), col: ['#c9b8a6', '#d9634a', '#e6d9c6', '#5a6f8f', '#f2ebe8'][i % 5], ph: Math.random() * 6 });
-  const oppName = () => (G.practice ? C.opponents.machine.name : C.opponents[G.sel.opp].name);
+  G.cur = { opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format, mode: 'match', daily: null };
+  const oppName = () => (G.practice ? C.opponents.machine.name : C.opponents[G.cur.opp].name);
+  const D = window.SmashDaily, today = () => D.dateKey();
+  G.touch = false;
+  const TP = window.SmashTouch.create(k => { Object.assign(G.keys, k); sendKeys(); }, dir => push({ type: 'dive', dir }));
 
   // ---------- menu ----------
   function fill(sel, entries, cur) { sel.innerHTML = entries.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join(''); }
@@ -51,25 +55,82 @@
     $('guides').value = G.sel.guides;
     for (const id of ['opp', 'surface', 'racquet', 'drill', 'strings', 'tension']) $(id).addEventListener('change', menuNotes);
     menuNotes();
-    $('start').onclick = () => { for (const k of ['opp', 'surface', 'racquet', 'format', 'guides', 'drill', 'strings', 'tension']) { G.sel[k] = $(k).value; store('sm_' + k, G.sel[k]); } startMatch(); };
-    $('resume').onclick = () => { $('menu').classList.add('hide'); G.paused = false; };
+    const saveSel = () => { for (const k of ['opp', 'surface', 'racquet', 'format', 'drill', 'strings', 'tension']) { G.sel[k] = $(k).value; store('sm_' + k, G.sel[k]); } };
+    for (const id of ['racquet', 'strings', 'tension']) $(id).addEventListener('change', saveSel);
+    $('start').onclick = () => { saveSel(); startMatch({ mode: G.sel.drill || C.opponents[G.sel.opp].machine ? 'practice' : 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format, drill: G.sel.drill }); };
+    $('resume').onclick = () => hideMenu();
+    $('walkOn').onclick = () => startDaily();
+    $('startDrills').onclick = () => { store('sm_seen_new', '1'); startMatch({ mode: 'practice', drill: 'rally' }); };
+    $('notNow').onclick = () => { store('sm_seen_new', '1'); $('newCard').style.display = 'none'; };
+    document.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => showScreen(el.dataset.go)));
+    $('guides').onchange = () => { G.sel.guides = $('guides').value; store('sm_guides', G.sel.guides); };
+    $('setSound').onchange = () => { if (G.audio) { G.audio.setEnabled($('setSound').value === '1'); store('sm_sound', $('setSound').value); } };
+    $('setCam').onchange = () => { G.cam = +$('setCam').value; store('sm_cam', String(G.cam)); };
+    $('bMenu').onclick = () => openMenu();
+    $('bCam').onclick = () => { G.cam = (G.cam + 1) % CAMS.length; store('sm_cam', String(G.cam)); toast('Camera: ' + CAMS[G.cam].name); };
+    $('bSound').onclick = () => { if (!G.audio) return; G.audio.unlock(); const on = !G.audio.enabled(); G.audio.setEnabled(on); store('sm_sound', on ? '1' : '0'); toast(on ? 'Sound on' : 'Sound off'); };
+    $('rShare').onclick = () => share();
+    $('rAgain').onclick = () => (G.cur.mode === 'daily' ? startDaily() : startMatch({ ...G.cur }));
+    $('rMenu').onclick = () => openMenu();
   }
-  function openMenu() { G.paused = true; $('resume').style.display = G.S ? '' : 'none'; $('menu').classList.remove('hide'); }
+  function showScreen(name) {
+    $('menu').classList.remove('hide'); $('hudb').classList.remove('on');
+    document.querySelectorAll('#menu .screen').forEach(el => el.classList.toggle('on', el.id === (name === 'result' ? 'result' : 's-' + name)));
+    if (name === 'title') refreshTitle(); else if (name === 'practice') fillPractice(); else if (name === 'history') fillHistory(); else if (name === 'settings') fillSettings(); else if (name === 'setup') menuNotes();
+    $('menu').scrollTop = 0;
+  }
+  function openMenu() { G.paused = true; showScreen('title'); }
+  function hideMenu() { $('menu').classList.add('hide'); $('hudb').classList.add('on'); G.paused = false; }
+  const surfName = k => `${C.surfaces[k].label}, ${C.surfaces[k].city}`;
+  function refreshTitle() {
+    const P = D.pick(C, today()), O = C.opponents[P.opp], sf = C.surfaces[P.surface], rec = D.record(store, P.key);
+    $('dLabel').textContent = `Daily Tiebreak · ${sf.city}`;
+    if (rec) { $('dBig').textContent = `Today: ${rec.won ? 'won' : 'lost'} ${rec.score[0]}-${rec.score[1]}`; $('dSub').textContent = `Daily #${P.no} · ${O.name} · ${sf.label}. Play again for practice; your result is saved.`; }
+    else { $('dBig').textContent = `Tiebreak to 7 · ${O.name}`; $('dSub').textContent = `Same opponent for every player today · ${sf.label} · Daily #${P.no}`; }
+    $('dStreak').textContent = D.streak(store, P.key);
+    $('newCard').style.display = store('sm_seen_new') === '1' ? 'none' : '';
+    $('resume').style.display = G.S && !G.attract && !G.over && !G.drillDone ? '' : 'none';
+    $('walkOn').textContent = rec ? 'Replay today (practice)' : 'Walk on court';
+  }
+  function fillPractice() {
+    const best = drillBest(), rows = [['free', 'Free practice', 'mixed feeds, no scoring']].concat(Object.entries(C.drills).map(([k, d]) => [k, d.label, best[k] != null ? `best ${best[k]}/${C.drillBalls} · ${starsFor(best[k])} of 3 stars` : 'not played']));
+    $('drillList').innerHTML = rows.map(([k, l, r]) => `<button class="quiet" data-drill="${k}"><span>${l}</span><span class="small">${r}</span></button>`).join('');
+    $('drillList').querySelectorAll('button').forEach(b => b.onclick = () => { store('sm_seen_new', '1'); startMatch({ mode: 'practice', drill: b.dataset.drill === 'free' ? '' : b.dataset.drill }); });
+  }
+  function fillHistory() {
+    const H = D.history(store, 12);
+    $('histTable').innerHTML = H.length ? H.map(r => `<tr><td>#${r.no}</td><td>${r.key}</td><td>${r.oppName}</td><td>${r.surfaceLabel}</td><td><b>${r.won ? 'Won' : 'Lost'} ${r.score[0]}-${r.score[1]}</b></td><td class="small">${r.helper}</td></tr>`).join('') : '<tr><td class="small">No daily played yet.</td></tr>';
+    const best = drillBest(); $('drillTable').innerHTML = Object.entries(C.drills).map(([k, d]) => `<tr><td>${d.label}</td><td><b>${best[k] != null ? best[k] + '/' + C.drillBalls : '-'}</b></td><td class="small">${best[k] != null ? starsFor(best[k]) + ' of 3 stars' : ''}</td></tr>`).join('');
+  }
+  function fillSettings() {
+    $('guides').value = G.sel.guides; $('setSound').value = G.audio && !G.audio.enabled() ? '0' : '1';
+    fill($('setCam'), CAMS.map((c, i) => [String(i), c.name]), String(G.cam));
+  }
+  function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => (el.style.display = 'none'), 1800); }
 
   // ---------- match flow ----------
   function hashStr(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
-  function startMatch() {
-    G.practice = !!C.opponents[G.sel.opp].machine || G.sel.drill !== '';
-    G.drillId = C.drills[G.sel.drill] ? G.sel.drill : null; G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false;
-    G.baseSeed = (C.seed + hashStr(G.sel.opp + G.sel.surface)) >>> 0;
-    G.match = G.practice ? null : Sc.newMatch(C.formats[G.sel.format], G.baseSeed & 1);
+  function startDaily() {
+    const P = D.pick(C, today()), rec = D.record(store, P.key);
+    startMatch({ mode: 'daily', opp: P.opp, surface: P.surface, format: C.daily.format, daily: { ...P, practice: !!rec } });
+    if (rec) G.banner = { t: performance.now(), text: 'Practice replay' };
+  }
+  function startMatch(o) {
+    o = o || { mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format, drill: G.sel.drill };
+    G.attract = false;
+    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null };
+    G.practice = o.mode === 'practice';
+    G.drillId = G.practice && C.drills[G.cur.drill] ? G.cur.drill : null; G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false;
+    G.baseSeed = G.cur.daily ? G.cur.daily.seed : (C.seed + hashStr(G.cur.opp + G.cur.surface)) >>> 0;
+    G.match = G.practice ? null : Sc.newMatch(C.formats[G.cur.format], G.cur.daily ? G.cur.daily.firstServer : G.baseSeed & 1);
+    G.resultShown = false;
     G.pointNo = 0; G.stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 }, practice: { n: 0, good: 0, streak: 0, best: 0 } };
     G.marks = []; G.over = false; G.ends = 0; G.orbit = 0; G.endsAnim = null; G.pendingEnds = false;
-    newPoint(); $('menu').classList.add('hide'); G.paused = false;
+    newPoint(); hideMenu();
   }
   function newPoint() {
     const M = G.match;
-    const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.practice ? 'machine' : G.sel.opp, surface: G.sel.surface, racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, drill: G.drillId || undefined,
+    const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.practice ? 'machine' : G.cur.opp, surface: G.cur.surface, racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, drill: G.drillId || undefined,
       guides: G.sel.guides || undefined,
       server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : G.drill.n % 2 ? 'ad' : 'deuce' };
     G.S = Sim.create(C, setup); G.trail = []; G.path = null; G.pathKey = null; G.scored = false; G.nextAt = 0; G.queue = [];
@@ -88,7 +149,7 @@
     const st = G.stats, w = R.winner, l = w === 'H' ? 'O' : 'H';
     if (R.how === 'ace') st[w].aces++; else if (R.how === 'double fault') st[l].df++; else if (R.how === 'winner' || R.how === 'service winner') st[w].winners++; else st[l].errors++;
     const e0 = G.match.ends, res = Sc.point(G.match, w === 'H' ? 0 : 1);
-    if (res === 'match') G.over = true;
+    if (res === 'match') { G.over = true; matchOver(); }
     else if (G.match.ends !== e0) G.pendingEnds = true; // the next point starts with a change of ends
     G.banner = { t: performance.now(), text: res === 'match' ? (G.match.winner === 0 ? 'Game, set and match Scout' : 'Game, set and match ' + oppName()) : res === 'set' ? 'Set' : res === 'game' ? 'Game' : '' };
   }
@@ -105,7 +166,7 @@
     if (e.repeat) return; const k = e.key.toLowerCase();
     if (k === 'm' && G.audio) { const on = !G.audio.enabled(); G.audio.setEnabled(on); store('sm_sound', on ? '1' : '0'); G.banner = { t: performance.now(), text: on ? 'Sound on' : 'Sound off' }; return; }
     if (k === 'shift') G.shift = true;
-    if (k === 'escape') { if ($('menu').classList.contains('hide')) openMenu(); else if (G.S) { $('menu').classList.add('hide'); G.paused = false; } return; }
+    if (k === 'escape') { if ($('menu').classList.contains('hide')) openMenu(); else if (G.S && !G.over && !G.resultShown) hideMenu(); return; }
     if (G.paused) return;
     if ('wasd'.includes(k) && k.length === 1) { // double-tap = dive (the sim only allows it when the ball is out of reach)
       const now = performance.now(); if (now - (lastDown[k] || 0) < C.foot.dive.window * 1000) push({ type: 'dive', dir: k }); lastDown[k] = now;
@@ -130,8 +191,16 @@
       G.charge = null;
     }
   });
-  cv.addEventListener('pointerdown', e => { if (G.audio) G.audio.unlock(); if (G.paused || G.endsAnim) return; cv.setPointerCapture(e.pointerId); G.drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pts: [[performance.now(), e.clientX, e.clientY]] }; });
-  cv.addEventListener('pointermove', e => { if (!G.drag) return; G.drag.x = e.clientX; G.drag.y = e.clientY; G.drag.pts.push([performance.now(), e.clientX, e.clientY]); if (G.drag.pts.length > 60) G.drag.pts.shift(); });
+  cv.addEventListener('pointerdown', e => {
+    if (G.audio) G.audio.unlock();
+    if (e.pointerType === 'touch' && !G.touch) { G.touch = true; TP.enabled = true; document.body.classList.add('touch'); }
+    if (G.paused || G.endsAnim) return; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not capturable (synthetic or already gone): carry on */ }
+    if (e.pointerType === 'touch' && TP.id == null && TP.zone(e.clientX, e.clientY, innerWidth, innerHeight)) { TP.start(e); return; } // left thumb: the pad
+    if (G.drag) return; // one swing at a time
+    G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pts: [[performance.now(), e.clientX, e.clientY]] };
+  });
+  cv.addEventListener('pointermove', e => { if (e.pointerId === TP.id) { TP.move(e); return; } if (!G.drag || G.drag.id !== e.pointerId) return; G.drag.x = e.clientX; G.drag.y = e.clientY; G.drag.pts.push([performance.now(), e.clientX, e.clientY]); if (G.drag.pts.length > 60) G.drag.pts.shift(); });
+  cv.addEventListener('pointercancel', e => { if (e.pointerId === TP.id) TP.end(e); else if (G.drag && G.drag.id === e.pointerId) G.drag = null; });
   // swing shape from the drag: whip the end up = topspin (harder whip, more spin), stop before release = flat,
   // hook back down at the end = slice (short + hook = drop shot), drag toward yourself = lob. Shift forces slice, Alt flat.
   function dragShape(D, shift, alt) {
@@ -151,6 +220,8 @@
     return { kind: 'drive', ax, power, spin: 0.45, label: 'topspin' };
   }
   cv.addEventListener('pointerup', e => {
+    if (e.pointerId === TP.id) { TP.end(e); return; }
+    if (G.drag && G.drag.id !== e.pointerId) return;
     const D = G.drag; G.drag = null; if (!D || G.paused) return;
     if (G.over) return;
     if (G.drillDone) { restartDrill(); return; }
@@ -168,6 +239,37 @@
     push({ type: 'swing', ax: sh.ax, power: sh.power, spin: sh.spin, kind: sh.kind });
   });
   cv.addEventListener('contextmenu', e => e.preventDefault());
+  // the match is over: save the daily (first attempt only) and show the result card
+  function matchOver() {
+    const M = G.match, st = G.stats, won = M.winner === 0, tb = !!M.fmt.tiebreakOnly;
+    const score = tb ? [...M.points] : [M.setsWon[0], M.setsWon[1]];
+    const rec = { key: G.cur.daily ? G.cur.daily.key : today(), no: G.cur.daily ? G.cur.daily.no : 0, opp: G.cur.opp, oppName: oppName(), surface: G.cur.surface, surfaceLabel: C.surfaces[G.cur.surface].label,
+      won, score, log: [...M.log], sets: M.sets.map(x => x.join('-')), helper: G.S.guides.label, racquet: G.S.kit.name, strings: `${G.S.kit.stringsName} ${G.S.kit.tension} lb`,
+      stats: { winners: st.H.winners, errors: st.H.errors, aces: st.H.aces, df: st.H.df } };
+    G.lastRec = rec; G.savedDaily = null;
+    if (G.cur.mode === 'daily' && !G.cur.daily.practice) G.savedDaily = D.save(store, rec);
+    setTimeout(() => showResult(), 1700);
+  }
+  function showResult() {
+    const r = G.lastRec, daily = G.cur.mode === 'daily', tb = G.match && G.match.fmt.tiebreakOnly; if (!r) return;
+    G.paused = true; G.resultShown = true;
+    $('rTitle').textContent = daily ? `Scout Smash #${r.no} · Daily Tiebreak${G.cur.daily.practice ? ' · practice' : ''}` : 'Scout Smash';
+    $('rSub').textContent = `${r.oppName} · ${surfName(r.surface)}`;
+    $('rScore').textContent = `${r.won ? 'Won' : 'Lost'} ${tb ? r.score.join('-') : r.sets.join('  ')}`;
+    $('rStripe').textContent = D.strip(r.log);
+    $('rBadges').innerHTML = [`helper ${r.helper}`, r.racquet, r.strings].map(b => `<span class="badge">${b}</span>`).join('');
+    $('rStats').textContent = `${r.stats.winners} winners · ${r.stats.errors} errors · ${r.stats.aces} aces · ${r.stats.df} double faults`;
+    $('rNote').textContent = daily ? (G.cur.daily.practice ? "Practice replay: today's saved result stays as it was." : `Saved. Day streak ${D.streak(store, r.key)}. A new daily comes at 00:00 UTC.`) : '';
+    $('rShare').style.display = daily ? '' : 'none'; $('rAgain').textContent = daily ? 'Replay (practice)' : 'Play again';
+    showScreen('result');
+  }
+  async function share() {
+    const rec = G.cur.mode === 'daily' ? (D.record(store, G.cur.daily.key) || G.lastRec) : G.lastRec; if (!rec) return;
+    const text = D.shareText(C, rec);
+    try { if (navigator.share && G.touch) { await navigator.share({ text }); return; } } catch (e) { /* user closed the share sheet */ }
+    try { await navigator.clipboard.writeText(text); toast('Copied. Paste it in your group chat.'); return; } catch (e) { /* fall through */ }
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Copied'); } catch (e) { toast('Copy failed'); } ta.remove();
+  }
   function advance() {
     if (G.over || G.drillDone || G.endsAnim) return;
     const old = G.S; newPoint();
@@ -190,7 +292,8 @@
     let f = [t[0] - p[0], t[1] - p[1], t[2] - p[2]]; const fl = Math.hypot(...f); f = f.map(v => v / fl);
     let r = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl);
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-    V = { p, f, r, u, cx: W / 2, cy: H / 2, focal: (H / 2) / Math.tan(c.fov * Math.PI / 360) };
+    const asp = W / H, fov = asp < 1.3 ? Math.max(c.fov, 2 * Math.atan(Math.tan(21 * Math.PI / 180) / asp) * 180 / Math.PI) : c.fov; // portrait phones: widen so the court fits
+    V = { p, f, r, u, cx: W / 2, cy: H / 2, focal: (H / 2) / Math.tan(fov * Math.PI / 360) };
   }
   function proj(x, y, z) {
     const dx = x - V.p[0], dy = y - V.p[1], dz = z - V.p[2];
@@ -285,7 +388,7 @@
       const srv = S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss'), fw = Sim.footworkPhase(S, P) || srv;
       ringG(P.x, P.y, 0.55, fw ? 'rgba(255,84,8,0.9)' : 'rgba(108,196,255,0.85)', 2.5);
       if (S.guides.path || srv) { const stance = P.plan && (P.stanceDir || Math.abs(P.shuffle) > 0.05) ? ((P.stanceDir || Math.sign(P.shuffle)) === (Math.sign(P.plan.cx - P.x) || 1) ? 'CLOSED' : 'OPEN') : '';
-          const tag = srv ? 'SERVE · ' + (P.serveFoot ? P.serveFoot.toUpperCase() : S.phase === 'ready' ? 'A/D walk · W flat · S kick' : 'W flat · S kick · A/D slice') : fw ? ['FOOTWORK', P.fwd === 'in' ? 'IN' : P.fwd === 'back' ? 'BACK' : '', stance, Math.abs(P.shuffle) > 0.05 ? 'RUN ROUND' : '', P.plan && !Sim.earlyFoot(S, P) ? 'SET' : ''].filter(Boolean).join(' · ') : (S.phase === 'play' || S.phase === 'ready' || S.phase === 'toss') ? 'POSITION' : '';
+          const tag = srv ? 'SERVE · ' + (P.serveFoot ? P.serveFoot.toUpperCase() : G.touch ? (S.phase === 'ready' ? 'pad: sideways walk · up flat · down kick' : 'flick the pad sideways: slice') : S.phase === 'ready' ? 'A/D walk · W flat · S kick' : 'W flat · S kick · A/D slice') : fw ? ['FOOTWORK', P.fwd === 'in' ? 'IN' : P.fwd === 'back' ? 'BACK' : '', stance, Math.abs(P.shuffle) > 0.05 ? 'RUN ROUND' : '', P.plan && !Sim.earlyFoot(S, P) ? 'SET' : ''].filter(Boolean).join(' · ') : (S.phase === 'play' || S.phase === 'ready' || S.phase === 'toss') ? 'POSITION' : '';
         if (tag) { ctx.fillStyle = fw ? '#FF5408' : '#6cc4ff'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(tag, base[0], base[1] + 22); ctx.textAlign = 'left'; } }
     }
     if (S.tick < P.downUntil && S.tick > P.diveUntil && P.diveUntil >= 0) { // on the floor after a dive
@@ -387,16 +490,15 @@
     const pad = 14; ctx.textBaseline = 'alphabetic';
     if (G.match) {
       const M = G.match, lab = Sc.label(M, ['Scout', oppName()]), srv = Sc.serverOf(M), rows = [['SCOUT', 0], [oppName().toUpperCase(), 1]];
-      const setCols = M.sets.length, w = 210 + setCols * 26;
+      const tbo = !!M.fmt.tiebreakOnly, setCols = tbo ? 0 : M.sets.length, w = (tbo ? 180 : 210) + setCols * 26;
       ctx.fillStyle = 'rgba(10,8,5,0.82)'; ctx.fillRect(pad, pad, w, 58);
       rows.forEach(([name, i], r) => {
         const y = pad + 22 + r * 24;
         ctx.fillStyle = i === 0 ? '#FF5408' : '#F2EBE8'; ctx.font = '600 13px system-ui'; ctx.fillText(name.slice(0, 18), pad + 18, y);
         if (srv === i && !M.winner) { ctx.fillStyle = '#e2f55a'; ctx.beginPath(); ctx.arc(pad + 8, y - 4, 3.5, 0, Math.PI * 2); ctx.fill(); }
         ctx.fillStyle = '#b9b1ab'; ctx.font = '13px system-ui';
-        M.sets.forEach((s, k) => ctx.fillText(String(s[i]), pad + 150 + k * 26, y));
-        ctx.fillStyle = '#F2EBE8'; ctx.fillText(String(lab.games[i]), pad + 150 + setCols * 26, y);
-        ctx.fillStyle = '#FF5408'; ctx.font = '600 14px system-ui'; ctx.fillText(lab.pts[i], pad + 180 + setCols * 26, y);
+        if (!tbo) { M.sets.forEach((s, k) => ctx.fillText(String(s[i]), pad + 150 + k * 26, y)); ctx.fillStyle = '#F2EBE8'; ctx.fillText(String(lab.games[i]), pad + 150 + setCols * 26, y); }
+        ctx.fillStyle = '#FF5408'; ctx.font = '600 14px system-ui'; ctx.fillText(tbo ? String(M.points[i]) : lab.pts[i], pad + (tbo ? 150 : 180) + setCols * 26, y);
       });
       if (lab.call) { ctx.fillStyle = 'rgba(10,8,5,0.82)'; ctx.font = '600 12px system-ui'; const tw = ctx.measureText(lab.call).width; ctx.fillRect(pad, pad + 60, tw + 16, 20); ctx.fillStyle = '#e2f55a'; ctx.fillText(lab.call, pad + 8, pad + 74); }
     } else if (G.drillId) {
@@ -412,8 +514,8 @@
     }
     // context, top right
     const sf = S.sf; ctx.font = '12px system-ui'; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(242,235,232,0.8)';
-    ctx.fillText(`${sf.label}, ${sf.city} · ${oppName()} · ${S.kit.name}`, W - pad, pad + 12);
-    ctx.fillText(`Cam: ${CAMS[G.cam].name} (C) · helper ${S.guides.label}${G.slow ? ' · SLOW-MO' : ''}`, W - pad, pad + 28);
+    if (W >= 760) { ctx.fillText(`${sf.label}, ${sf.city} · ${oppName()} · ${S.kit.name}`, W - pad, pad + 56);
+      ctx.fillText(`Cam: ${CAMS[G.cam].name} (C) · helper ${S.guides.label}${G.cur.mode === 'daily' ? ' · Daily #' + G.cur.daily.no + (G.cur.daily.practice ? ' practice' : '') : ''}${G.slow ? ' · SLOW-MO' : ''}`, W - pad, pad + 72); }
     ctx.textAlign = 'left';
     // feedback (Scout's last swing) and calls (FAULT / OUT / ACE)
     const now = S.tick;
@@ -422,35 +524,26 @@
     if (S.call && now - S.call.tick < 1.6 * HZ && !G.drillDone) { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(10,8,5,0.75)'; ctx.fillRect(W / 2 - 150, H * 0.36 - 34, 300, 58); ctx.fillStyle = S.result && S.result.winner === 'H' ? '#3be37a' : '#F2EBE8';
       ctx.font = '700 26px system-ui'; ctx.fillText(S.call.text, W / 2, H * 0.36); ctx.font = '12px system-ui'; ctx.fillStyle = '#b9b1ab'; ctx.fillText(S.call.sub || '', W / 2, H * 0.36 + 17); ctx.textAlign = 'left'; }
     if (G.banner && G.banner.text && performance.now() - G.banner.t < 1800) { ctx.textAlign = 'center'; ctx.fillStyle = '#FF5408'; ctx.font = '700 30px system-ui'; ctx.fillText(G.banner.text, W / 2, H * 0.27); ctx.textAlign = 'left'; }
-    // coach: the read before contact, then the review of Scout's shot
+    // coach: the read before contact, then the review of Scout's shot (wrapped for phones; touch wording on touch screens)
     const Hh = S.pl.H, cmode = G.endsAnim ? 'none' : S.guides.coach;
-    if ((cmode === 'full' || cmode === 'hints') && Hh.rec && Sim.footworkPhase(S, Hh)) {
-      const t1 = Hh.rec.label, t2 = cmode === 'full' ? Hh.rec.how : '';
-      ctx.font = '600 14px system-ui'; const w1 = ctx.measureText(t1).width; ctx.font = '13px system-ui'; const w2 = t2 ? ctx.measureText(t2).width : 0, bw = Math.max(w1, w2) + 28;
-      ctx.fillStyle = 'rgba(10,8,5,0.78)'; ctx.fillRect(W / 2 - bw / 2, H - 92, bw, t2 ? 46 : 28);
-      ctx.textAlign = 'center'; ctx.fillStyle = '#FF5408'; ctx.font = '600 14px system-ui'; ctx.fillText(t1, W / 2, H - 73); if (t2) { ctx.fillStyle = '#F2EBE8'; ctx.font = '13px system-ui'; ctx.fillText(t2, W / 2, H - 55); } ctx.textAlign = 'left';
-    } else if ((cmode === 'full' || cmode === 'hints') && S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss')) {
+    if ((cmode === 'full' || cmode === 'hints') && Hh.rec && Sim.footworkPhase(S, Hh)) coachPanel(Hh.rec.label, cmode === 'full' ? tw(Hh.rec.how) : '', W, H, '#FF5408');
+    else if ((cmode === 'full' || cmode === 'hints') && S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss')) {
       const second = S.serveNo === 2 || (S.drill && S.drill.check === 'kick'), t1 = second ? 'SECOND SERVE' : 'FIRST SERVE';
-      const t2 = cmode !== 'full' ? '' : second ? 'Press S for a kick serve: it clears the net high and has the biggest timing window' : S.phase === 'ready' ? 'Hold A/D to walk along the baseline. Tap W for flat or S for kick, then toss' : 'Tap A/D now for a slice (curves wide), then drag and release near the top';
-      ctx.font = '600 14px system-ui'; const w1 = ctx.measureText(t1).width; ctx.font = '13px system-ui'; const w2 = t2 ? ctx.measureText(t2).width : 0, bw = Math.max(w1, w2) + 28;
-      ctx.fillStyle = 'rgba(10,8,5,0.78)'; ctx.fillRect(W / 2 - bw / 2, H - 92, bw, t2 ? 46 : 28);
-      ctx.textAlign = 'center'; ctx.fillStyle = '#FF5408'; ctx.font = '600 14px system-ui'; ctx.fillText(t1, W / 2, H - 73); if (t2) { ctx.fillStyle = '#F2EBE8'; ctx.font = '13px system-ui'; ctx.fillText(t2, W / 2, H - 55); } ctx.textAlign = 'left';
-    } else if (S.coach && now - S.coach.tick < 2.2 * HZ) {
-      ctx.font = '13px system-ui'; const t = 'Coach: ' + S.coach.text, bw = ctx.measureText(t).width + 24;
-      ctx.fillStyle = 'rgba(10,8,5,0.78)'; ctx.fillRect(W / 2 - bw / 2, H - 82, bw, 26); ctx.textAlign = 'center'; ctx.fillStyle = S.coach.text === 'Good read.' ? '#3be37a' : '#ffd166'; ctx.fillText(t, W / 2, H - 64); ctx.textAlign = 'left';
-    }
+      const t2 = cmode !== 'full' ? '' : second ? tw('Press S for a kick serve: it clears the net high and has the biggest timing window') : S.phase === 'ready' ? tw('Hold A/D to walk along the baseline. Tap W for flat or S for kick, then toss') : tw('Tap A/D now for a slice (curves wide), then drag and release near the top');
+      coachPanel(t1, t2, W, H, '#FF5408');
+    } else if (S.coach && now - S.coach.tick < 2.2 * HZ) coachPanel('', tw('Coach: ' + S.coach.text), W, H, S.coach.text === 'Good read.' ? '#3be37a' : '#ffd166');
     // prompts
     ctx.textAlign = 'center'; ctx.font = '13px system-ui'; ctx.fillStyle = 'rgba(242,235,232,0.85)';
     let prompt = '';
-    if (G.over) prompt = 'Match over · Space for the menu';
-    else if (S.phase === 'ready' && S.server === 'H') prompt = (S.serveNo === 2 ? 'Second serve · ' : '') + 'Space or click to toss';
-    else if (S.phase === 'toss' && S.server === 'H') prompt = 'Drag and release near the top' + (S.pl.H.serveFoot ? '' : ' (tap A/D now for a slice)');
+    if (G.over) prompt = G.touch ? 'Match over' : 'Match over · Space for the menu';
+    else if (S.phase === 'ready' && S.server === 'H') prompt = (S.serveNo === 2 ? 'Second serve · ' : '') + (G.touch ? 'Tap to toss' : 'Space or click to toss');
+    else if (S.phase === 'toss' && S.server === 'H') prompt = (G.touch ? 'Swipe and let go near the top' : 'Drag and release near the top') + (S.pl.H.serveFoot ? '' : G.touch ? ' (flick the pad sideways now for a slice)' : ' (tap A/D now for a slice)');
     else if (G.drillDone) prompt = '';
-    else if (S.phase === 'over' || S.phase === 'dead') prompt = G.practice ? '' : 'Space or click for the next point';
-    if (prompt && !G.endsAnim) ctx.fillText(prompt, W / 2, H - 22);
+    else if (S.phase === 'over' || S.phase === 'dead') prompt = G.practice ? '' : G.touch ? 'Tap for the next point' : 'Space or click for the next point';
+    if (prompt && !G.endsAnim) ctx.fillText(prompt, W / 2, H - (G.touch ? 14 : 22));
     ctx.textAlign = 'left';
     // last shot readout
-    if (S.lastShot) { const L = S.lastShot; ctx.font = '12px system-ui'; ctx.fillStyle = 'rgba(242,235,232,0.75)'; ctx.fillText(`${L.who === 'H' ? 'Scout' : oppName()}: ${Math.round(L.speed * 3.6)} km/h · ${L.rpm.toLocaleString('en')} rpm ${L.spin || ''} · ${L.kind}`, pad, H - 22); }
+    if (S.lastShot && !G.touch) { const L = S.lastShot; ctx.font = '12px system-ui'; ctx.fillStyle = 'rgba(242,235,232,0.75)'; ctx.fillText(`${L.who === 'H' ? 'Scout' : oppName()}: ${Math.round(L.speed * 3.6)} km/h · ${L.rpm.toLocaleString('en')} rpm ${L.spin || ''} · ${L.kind}`, pad, H - 22); }
     if (G.over && G.match) { const st = G.stats; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(10,8,5,0.85)'; ctx.fillRect(W / 2 - 190, H * 0.42, 380, 92); ctx.fillStyle = '#F2EBE8'; ctx.font = '600 15px system-ui';
       ctx.fillText(G.match.sets.map(s => s.join('-')).join('  '), W / 2, H * 0.42 + 28); ctx.font = '12px system-ui'; ctx.fillStyle = '#b9b1ab';
       ctx.fillText(`Scout: ${st.H.winners} winners, ${st.H.errors} errors, ${st.H.aces} aces, ${st.H.df} double faults`, W / 2, H * 0.42 + 52);
@@ -464,6 +557,22 @@
       ctx.fillStyle = '#F2EBE8'; ctx.fillText('Space or click: go again · Esc: menu', W / 2, H * 0.36 + 108); ctx.textAlign = 'left';
     }
     if (G.debug) debugPanel(S, W, H);
+  }
+  // keyboard words become thumb-pad words on touch screens
+  function tw(t) {
+    if (!G.touch) return t;
+    return t.replace(/press S/gi, 'pull the pad down').replace(/press W/gi, 'push the pad up').replace(/Tap W for flat or S for kick/g, 'Flick the pad up for flat or down for kick')
+      .replace(/Hold A\/D to walk/g, 'Push the pad sideways to walk').replace(/tap A\/D/gi, 'flick the pad sideways').replace(/Tap A\/D/g, 'Flick the pad sideways').replace(/\(S\)/g, '(pad down)').replace(/\(W\)/g, '(pad up)').replace(/drag/g, 'swipe');
+  }
+  // a centred panel above the bottom edge, wrapped to the screen width
+  function coachPanel(t1, t2, W, H, col) {
+    const maxW = Math.min(W - 24, 640); ctx.font = '13px system-ui';
+    const lines = []; if (t2) { let cur = ''; for (const w of t2.split(' ')) { const tst = cur ? cur + ' ' + w : w; if (ctx.measureText(tst).width > maxW - 24 && cur) { lines.push(cur); cur = w; } else cur = tst; } if (cur) lines.push(cur); }
+    ctx.font = '600 14px system-ui'; const w1 = t1 ? ctx.measureText(t1).width : 0; ctx.font = '13px system-ui';
+    const bw = Math.min(maxW, Math.max(w1, ...lines.map(l => ctx.measureText(l).width)) + 28), bh = (t1 ? 22 : 6) + lines.length * 17 + 6, y0 = H - (G.touch ? 150 : 50) - bh;
+    ctx.fillStyle = 'rgba(10,8,5,0.8)'; ctx.fillRect(W / 2 - bw / 2, y0, bw, bh); ctx.textAlign = 'center';
+    if (t1) { ctx.fillStyle = col; ctx.font = '600 14px system-ui'; ctx.fillText(t1, W / 2, y0 + 18); }
+    ctx.font = '13px system-ui'; ctx.fillStyle = t1 ? '#F2EBE8' : col; lines.forEach((l, k) => ctx.fillText(l, W / 2, y0 + (t1 ? 22 : 6) + 13 + k * 17)); ctx.textAlign = 'left';
   }
   function debugPanel(S, W, H) {
     const B = S.ball, Hh = S.pl.H, O = S.pl.O, lines = [
@@ -479,7 +588,7 @@
 
   // ---------- sound and effects from the sim's events ----------
   function processFx(S, now) {
-    const A = G.audio, surf = G.sel.surface;
+    const A = G.audio, surf = G.cur.surface;
     for (const e of S.fx) {
       if (e.id <= G.lastFx) continue; G.lastFx = e.id;
       switch (e.t) {
@@ -517,7 +626,7 @@
       const P = ov && ov[who] ? { ...S.pl[who], ...ov[who] } : S.pl[who], vis = G.vis[who], sp = Math.hypot(P.vx, P.vy);
       vis.ph += sp * dt * 2.6;
       const acc = Math.hypot(P.vx - vis.pv[0], P.vy - vis.pv[1]) / Math.max(dt, 1e-3); vis.pv = [P.vx, P.vy];
-      if (G.audio && acc > 14 && sp > 1.5 && !ov) G.audio.squeak(G.sel.surface, Math.min(1, acc / 30));
+      if (G.audio && acc > 14 && sp > 1.5 && !ov) G.audio.squeak(G.cur.surface, Math.min(1, acc / 30));
       const mood = G.vis.mood[who], mt = mood ? (performance.now() - mood.t0) / 1000 : 9, vlat = P.vx * P.f;
       vis.ears.forEach((E, i) => { const s1 = i ? 1 : -1; let target = -Math.max(-0.5, Math.min(0.5, vlat * 0.09)) + Math.sin(vis.ph * 2) * 0.1 * Math.min(1, sp / 5);
         if (mood && mood.v < 0 && mt < 1.6) target = s1 * 1.25; // ears droop after a lost point
@@ -551,6 +660,10 @@
       else { const k = Math.max(0, Math.min(1, (t - 0.1) / 0.8)); G.orbit = Math.PI * k * k * (3 - 2 * k);
         walk = { H: walkPos(EA.H0, { x: -S.pl.H.x, y: -S.pl.H.y }, 6.3, t), O: walkPos(EA.O0, { x: -S.pl.O.x, y: -S.pl.O.y }, 5.5, t) };
         G.banner = { t: now, text: 'Change of ends' }; } }
+    if (S && G.attract && G.paused) { // demo rally behind the menu
+      G.acc += dt; let n = 0; while (G.acc >= 1 / HZ && n < 48) { for (const e of Sim.bot(S, { rand: G.botRand, noiseMs: 18, read: true })) Sim.input(S, e); Sim.step(S); G.acc -= 1 / HZ; n++; }
+      if (S.phase === 'over') newPoint();
+    }
     if (S && !G.paused && !G.endsAnim) {
       G.acc += dt * (G.slow ? 0.25 : 1); let n = 0;
       while (G.acc >= 1 / HZ && n < 48) {
@@ -564,15 +677,15 @@
     }
     const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#15161c'); sky.addColorStop(1, '#2a2622'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     if (!S) return;
-    if (!G.paused) { processFx(S, now); updateVis(S, dt, walk); }
+    if (!G.paused || G.attract) { if (!G.attract) processFx(S, now); else G.lastFx = S.fxN || 0; updateVis(S, dt, walk); }
     setCam(W, H); updatePath(S);
     drawProps(S, now);
     drawCourt(S.sf);
     for (const m of G.vis.marks) { const P = []; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, lx = Math.cos(a) * 0.1, ly = Math.sin(a) * 0.045; P.push([m.x + lx * Math.cos(m.ang) - ly * Math.sin(m.ang), m.y + lx * Math.sin(m.ang) + ly * Math.cos(m.ang), 0.002]); } poly(P, 'rgba(120,60,35,0.55)'); }
     for (const q of G.vis.parts) { const pp = proj(q.x, q.y, q.z); if (pp) { ctx.fillStyle = `rgba(${q.col},${(q.life / q.max * 0.8).toFixed(2)})`; ctx.beginPath(); ctx.arc(pp[0], pp[1], Math.max(1, scale(pp[2], q.r)), 0, 7); ctx.fill(); } }
     // Hawk-Eye style marks of recent bounces
-    if (G.sel.surface !== 'clay') for (const e of S.log.filter(e => e.type === 'bounce').slice(-3)) ellipseG(e.x, e.y, 0.06, 'rgba(255,255,255,0.35)');
-    if (!walk) drawGuides(S);
+    if (G.cur.surface !== 'clay') for (const e of S.log.filter(e => e.type === 'bounce').slice(-3)) ellipseG(e.x, e.y, 0.06, 'rgba(255,255,255,0.35)');
+    if (!walk && !G.attract) drawGuides(S);
     // painter's order by camera depth (far first)
     const Op = walk ? walk.O : S.pl.O, Hp = walk ? walk.H : S.pl.H;
     const items = [{ p: [0, 0, 0.5], d: () => drawNet() }, { p: [Op.x, Op.y, 1], d: () => drawPlayer(S.pl.O, S, '#d9d0c7', '#3a322c', '', walk && walk.O) }, { p: [Hp.x, Hp.y, 1], d: () => drawPlayer(S.pl.H, S, '#FF5408', '#2a1408', '', walk && walk.H) }];
@@ -580,12 +693,15 @@
     const depth = it => { const q = it.p, dx = q[0] - V.p[0], dy = q[1] - V.p[1], dz = q[2] - V.p[2]; return dx * V.f[0] + dy * V.f[1] + dz * V.f[2]; };
     items.sort((a, b) => depth(b) - depth(a));
     for (const it of items) it.d();
-    drawAim(S);
-    hud(S, W, H);
+    if (!G.attract) { drawAim(S); hud(S, W, H); TP.draw(ctx, W, H); }
   }
 
+  function startAttract() {
+    const P = D.pick(C, today()); G.attract = true; G.cur = { mode: 'attract', opp: P.opp, surface: P.surface, format: 'set', drill: '', daily: null };
+    G.practice = false; G.drillId = null; G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false; G.match = null; G.baseSeed = P.seed ^ 0x5f3759df; G.pointNo = 0; G.stats = null; newPoint();
+  }
   buildMenu();
-  if (url.has('play')) startMatch(); else openMenu();
+  if (url.has('play')) startMatch(); else { startAttract(); openMenu(); }
   requestAnimationFrame(frame);
   window.__smash = G; G.api = { newPoint, onResult, restartDrill, startMatch }; // debug hooks for scripted checks
 })();
