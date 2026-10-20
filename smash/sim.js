@@ -10,7 +10,7 @@
   const pick = (r, mix) => { let tot = 0; for (const k in mix) tot += mix[k]; let x = r() * tot; for (const k in mix) { x -= mix[k]; if (x < 0) return k; } return Object.keys(mix)[0]; };
   const other = w => (w === 'H' ? 'O' : 'H');
   // presentation events for sound and effects (output only: nothing in the sim reads them back)
-  function fx(S, e) { S.fx.push({ ...e, tick: S.tick }); if (S.fx.length > 64) S.fx.shift(); }
+  function fx(S, e) { S.fx.push({ ...e, tick: S.tick, id: S.fxN = (S.fxN || 0) + 1 }); if (S.fx.length > 64) S.fx.shift(); }
   function ballFx(S, e) {
     if (e.type === 'bounce') fx(S, { t: 'bounce', x: e.x, y: e.y, v: e.vin, grip: e.grip });
     else if (e.type === 'net' || e.type === 'cord') fx(S, { t: e.type, x: e.x, z: e.z, v: e.v || 0 });

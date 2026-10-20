@@ -37,6 +37,13 @@ The assist always runs Scout to the ball. WASD has two meanings, shown by the ri
 
 Each stroke has its own timing window (half-volley 0.6x, flat 0.75x, topspin 1x, slice 1.15x). A flat ball from below 0.75 m needs lift, so it gets extra height scatter; topspin cancels it. Hitting while still running adds scatter. Other keys: C camera, G debug, Z slow-mo, Esc menu.
 
+## Sound, animation and the living ball
+
+- **Sound** (`audio.js`, synthesised with WebAudio, no files): racquet strike (pitch and weight follow pace; frame shots clack; slice and touch are softer), a bounce for each surface, net thump and net-cord tick, fence rattle, shoe squeaks on hard court and scrapes on clay, a toss whoosh, line calls, and a crowd that builds through a long rally, says "ooh" at net cords and applauds after the point. M toggles sound.
+- **The ball keeps living:** a ball into the net slows in the mesh and drops on the hitter's side; a ball that catches the tape pops up and trickles over or falls back depending on where it met the tape. After a fault, a miss or the end of a point, the ball carries on flying, bouncing and rolling, and rebounds off the back and side fences. A ball that hits a fence on the full is out.
+- **Change of ends** (real rules: after odd games, at the end of a set with an odd number of games, every 6 points in a tiebreak): the players walk past each other round the net post while the camera swings 180 degrees. The stadium (umpire's chair, scoreboard, end boards) swaps sides, so you can tell which end you are at.
+- **Animation:** running bob and legs, ears on springs (they flop with movement and droop after a lost point), a split-step hop when the opponent strikes, celebration hops, swing trails, net wobble, ball squash on the bounce, clay dust and ball marks that stay for the point, grass flecks, and a small camera shake on smashes and frame shots.
+
 ## Practice drills
 
 Pick a drill in the menu ("Practice drill"). The ball machine feeds 10 balls that show one pattern, and the drill counts a ball as good only when it lands in and you played the pattern. 5, 7 and 9 good earn 1, 2 and 3 stars, and your best score is saved on the device.
