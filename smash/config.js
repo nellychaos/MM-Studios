@@ -1,0 +1,123 @@
+// Scout Smash greybox: ALL tuning params live here.
+// Units: metres, seconds, m/s, rpm. +y = toward the opponent's baseline, net at y = 0, +x = Scout's right.
+(function (root) {
+  const CFG = {
+    hz: 240,                 // fixed sim timestep (ticks/s), same as Scout Sixes
+    g: 9.81,
+    seed: 20261020,          // daily seed
+    // ---- COURT (ITF) ----
+    court: {
+      L: 11.885,             // net to baseline
+      W: 4.115,              // singles half width
+      WD: 5.485,             // doubles half width (drawn only)
+      svc: 6.40,             // net to service line
+      netH: 0.914,           // net height at centre strap
+      postH: 1.07,           // net height at the singles sticks
+      stickX: 5.029,         // singles sticks: 0.914 m outside the singles sideline
+      lineTol: 0.02          // a ball that touches the line is in (centre within r + tol of the boundary)
+    },
+    // ---- BALL ----
+    // drag a = -kDrag |v| v (kDrag = 0.5 rho Cd A / m, Cd 0.55); Magnus a = kLift CL v^2 along (w x v), CL = S / (liftA + liftB S), S = r w / v
+    ball: { r: 0.0335, m: 0.0577, kDrag: 0.0206, kLift: 0.0374, liftA: 1, liftB: 2, liftCap: 0.35, spinDecay: 0.03, alpha: 2 / 3 },
+    // ---- SURFACES (inspired-by, no real names) ----
+    // e = vertical COR at the bounce, eSpeed = COR loss at 20 m/s impact, mu = sliding friction. Low mu = the ball skids (grass), high mu = it grips and kicks up (clay).
+    surfaces: {
+      grass: { label: 'Grass', city: 'London SW19', e: 0.72, eSpeed: 0.06, mu: 0.42, move: 1.0, court: '#5f9a46', surround: '#4d8a3a', line: '#f4f1e8', blurb: 'Fast and low. Slice skids, the serve is king.' },
+      hard:  { label: 'Hard court', city: 'Melbourne', e: 0.78, eSpeed: 0.05, mu: 0.58, move: 1.0, court: '#3a6ea5', surround: '#2f7d55', line: '#f4f1e8', blurb: 'True bounce. Rewards the complete game.' },
+      clay:  { label: 'Clay', city: 'Paris', e: 0.83, eSpeed: 0.04, mu: 0.78, move: 0.93, court: '#b8653f', surround: '#a65a37', line: '#f4f1e8', blurb: 'Slow and high. Topspin kicks, rallies get long.' }
+    },
+    defaultSurface: 'hard',
+    // ---- RACQUETS (inspired-by specs; derived values in sim.racquetKit) ----
+    // head sq in, mass g (strung), balance mm from butt, pattern mains x crosses, stiffness RA
+    racquets: {
+      carrot100: { name: 'Hopaburra Pure Carrot 100', head: 100, mass: 300, balance: 320, mains: 16, crosses: 19, ra: 71, blurb: 'Easy power and spin. The all-rounder.' },
+      prohop97:  { name: 'Grey-Nibbles Pro Hop 97', head: 97, mass: 315, balance: 310, mains: 16, crosses: 19, ra: 65, blurb: 'Heavy and stable. Precise, but you supply the pace.' },
+      burrow100: { name: 'MRB Burrow Spin 100', head: 100, mass: 285, balance: 325, mains: 16, crosses: 18, ra: 68, blurb: 'Light and whippy. Open pattern bites for spin.' },
+      ears110:   { name: 'Hopaburra Big Ears 110', head: 110, mass: 270, balance: 340, mains: 16, crosses: 19, ra: 72, blurb: 'Huge sweet spot and free power. Hard to keep in.' }
+    },
+    defaultRacquet: 'carrot100',
+    // ---- PLAYER (Scout) ----
+    player: { speed: 6.0, accel: 18, assistReact: 0.08, handed: 1 },
+    // ---- HITTING ----
+    hit: {
+      ahead: 0.45,           // contact plane in front of the body
+      d0Fore: 0.80, d0Back: 0.70, // ideal lateral distance body -> ball
+      reachMin: 0.15, reach: 1.35, // lateral reach (beyond this: missed)
+      zMin: 0.10, zMax: 2.70, zIdeal: 0.95, smashZ: 1.95,
+      window: 0.10,          // timing window either side of perfect (s)
+      kTiming: 3.0,          // rad of direction per s of timing error: early pulls, late pushes (about 7 deg per 40 ms)
+      swingDur: 0.24,        // base swing time; x pickup x (0.85 + 0.3 power)
+      volleyDur: 0.6, smashDur: 0.9,
+      vMin: 14, vMax: 38,    // swing speed range (m/s) before racquet power
+      rebound: 0.22,         // share of incoming pace returned
+      topRpm: 2400, sliceRpm: 1800, flatRpm: 700, lobRpm: 1800, dropRpm: 2200,
+      depthMargin: [3.2, 1.0], // target this far inside the baseline: low power -> high power
+      lobElev: [0.52, 0.72],   // rad
+      dropDepth: 2.2, dropElev: 0.42, // metres past the net; drops solve their pace at this launch angle
+      vSmash: 42, vDrop: 11, vLobMin: 5,
+      offScale: { x: 0.22, z: 0.06, t: 0.6 }, // metres on the strings per m lateral / m height / s timing
+      scatterDeg: 9          // max direction scatter at the edge of the frame
+    },
+    // ---- SERVE ----
+    serve: {
+      tossZ0: 1.9, tossPeak: 3.05, contactZ: 2.75,
+      swingDur: 0.36, window: 0.12,
+      vMin: 30, vMax: 54,    // m/s before racquet power (108-194 km/h)
+      flatRpm: 1400, kickRpm: 3400, kickSide: 900, sliceSide: 2400, sliceTop: 600,
+      kElev: 0.12,           // rad lower per s late
+      baseScatterDeg: 0.25,  // elevation scatter at 40 m/s with a sweet contact (grows with speed^2)
+      depthMargin: [1.4, 0.45]
+    },
+    // ---- GUIDES BY TIER (human timing help) ----
+    guides: {
+      full: { kTiming: 0.6, window: 1.2, path: true, ring: true, bounce: true },
+      zone: { kTiming: 0.85, window: 1.0, path: false, ring: false, bounce: true },
+      none: { kTiming: 1.0, window: 1.0, path: false, ring: false, bounce: false }
+    },
+    // ---- OPPONENTS: difficulty = who you face (retired legends only, rabbit names) ----
+    // serve1/serve2 m/s, serveErr deg, pace m/s, top rpm, depth m inside baseline, aggr 0..1 (how close to the lines),
+    // sliceBH = chance of a backhand slice, netRush = approach after a short ball, serveVolley, lob, drop,
+    // err deg / depthErr m (scatter on a neutral ball), timingSd ms, speed m/s, react s, hand +1 RH / -1 LH
+    opponents: {
+      machine: { name: 'Ball machine', tier: 'practice', style: 'Feeds only', machine: true },
+      dusty:   { name: 'Dusty Warren', tier: 'beginner', style: 'Club hitter', serve1: 34, serve2: 27, serveErr: 1.6, pace: 21, top: 1500, depth: 2.6, aggr: 0.2, sliceBH: 0.3, netRush: 0.05, serveVolley: 0, lob: 0.15, drop: 0.02, err: 4.2, depthErr: 1.6, timingSd: 26, speed: 4.8, react: 0.26, hand: 1 },
+      borg:    { name: 'Bunny Borg', tier: 'intermediate', style: 'Topspin baseliner', serve1: 47, serve2: 38, serveErr: 1.0, pace: 28, top: 2900, depth: 1.8, aggr: 0.45, sliceBH: 0.05, netRush: 0.1, serveVolley: 0, lob: 0.2, drop: 0.03, err: 2.6, depthErr: 1.1, timingSd: 16, speed: 5.8, react: 0.2, hand: 1 },
+      martina: { name: 'Martina Navrabbitova', tier: 'advanced', style: 'Lefty serve and volley', serve1: 50, serve2: 40, serveErr: 0.9, pace: 27, top: 1600, depth: 1.8, aggr: 0.6, sliceBH: 0.6, netRush: 0.7, serveVolley: 0.75, lob: 0.1, drop: 0.08, err: 2.2, depthErr: 1.0, timingSd: 13, speed: 6.2, react: 0.18, hand: -1 },
+      chomp:   { name: 'Michael Chomp', tier: 'advanced', style: 'Counterpuncher', serve1: 46, serve2: 37, serveErr: 0.9, pace: 25, top: 2500, depth: 2.0, aggr: 0.35, sliceBH: 0.15, netRush: 0.05, serveVolley: 0, lob: 0.3, drop: 0.02, err: 1.8, depthErr: 0.9, timingSd: 11, speed: 6.8, react: 0.15, hand: 1 },
+      pete:    { name: 'Pete Hopras', tier: 'elite', style: 'Big server', serve1: 58, serve2: 45, serveErr: 0.8, pace: 31, top: 1900, depth: 1.6, aggr: 0.7, sliceBH: 0.25, netRush: 0.5, serveVolley: 0.45, lob: 0.08, drop: 0.03, err: 1.7, depthErr: 0.85, timingSd: 10, speed: 6.3, react: 0.16, hand: 1 },
+      steffi:  { name: 'Steffi Grass', tier: 'elite', style: 'Forehand hunter', serve1: 52, serve2: 41, serveErr: 0.8, pace: 33, top: 2200, depth: 1.5, aggr: 0.75, sliceBH: 0.7, netRush: 0.2, serveVolley: 0, lob: 0.08, drop: 0.04, err: 1.6, depthErr: 0.8, timingSd: 9, speed: 7.0, react: 0.14, hand: 1 }
+    },
+    tiers: {
+      practice:     { label: 'Practice',     guides: 'full' },
+      beginner:     { label: 'Beginner',     guides: 'full' },
+      intermediate: { label: 'Intermediate', guides: 'full' },
+      advanced:     { label: 'Advanced',     guides: 'zone' },
+      elite:        { label: 'Elite',        guides: 'none' }
+    },
+    defaultOpponent: 'borg',
+    // ---- AI ----
+    ai: { idealZ: 1.05, zLo: 0.35, zHi: 1.6, volleyZoneY: 6.0, netY: 2.6, recoverBehind: 0.8, slack: 0.45, aimMargin: 0.85, dropMaxY: 9.0 },
+    // ---- BALL MACHINE (practice) ----
+    machine: {
+      from: [0, 11.0, 1.0],
+      feeds: {
+        rally:     { p: 0.35, speed: [22, 26], top: 1800, x: [-2.5, 2.5], depth: [7.5, 10.0] },
+        wideFore:  { p: 0.15, speed: [22, 25], top: 1800, x: [3.0, 3.8], depth: [6.5, 9.0] },
+        wideBack:  { p: 0.15, speed: [22, 25], top: 1800, x: [-3.8, -3.0], depth: [6.5, 9.0] },
+        short:     { p: 0.12, speed: [15, 18], top: 1200, x: [-2.0, 2.0], depth: [3.5, 5.5] },
+        looper:    { p: 0.12, speed: [17, 20], top: 3200, x: [-2.0, 2.0], depth: [9.0, 10.8], elev: 0.42 },
+        slice:     { p: 0.11, speed: [20, 24], top: -2000, x: [-2.5, 2.5], depth: [7.0, 9.5] }
+      }
+    },
+    // ---- MATCH FORMATS (tennis scoring) ----
+    formats: {
+      tiebreak: { label: 'Tiebreak (first to 7)', tiebreakOnly: true, tbTo: 7 },
+      shortset: { label: 'Short set (first to 4)', bestOf: 1, games: 4, tiebreakAt: 4, tbTo: 7 },
+      set:      { label: 'One set', bestOf: 1, games: 6, tiebreakAt: 6, tbTo: 7 },
+      match:    { label: 'Best of three', bestOf: 3, games: 6, tiebreakAt: 6, tbTo: 7 }
+    },
+    defaultFormat: 'shortset',
+    deadS: 1.4               // ball stays live on screen after the point ends
+  };
+  if (typeof module !== 'undefined') module.exports = CFG; else root.SMASH_CFG = CFG;
+})(this);

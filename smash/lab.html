@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scout Smash Rally Lab</title>
+<style>
+  :root { --orange: #FF5408; --ink: #1b1714; --muted: #6f6660; --line: #e4dcd6; --bg: #faf7f5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 12px 18px; border-bottom: 3px solid var(--orange); background: #fff; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 0; color: var(--muted); }
+  header a { color: var(--orange); margin-left: auto; }
+  main { display: grid; grid-template-columns: 300px 1fr 330px; gap: 14px; padding: 14px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 5px 8px; font: inherit; cursor: pointer; }
+  .presets button:hover { border-color: var(--orange); }
+  .ctl { display: grid; grid-template-columns: 96px 1fr 64px; align-items: center; gap: 6px; margin: 6px 0; }
+  .ctl output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  input[type=range] { width: 100%; accent-color: var(--orange); }
+  select { width: 100%; padding: 4px 6px; font: inherit; }
+  canvas { width: 100%; display: block; border-radius: 6px; background: #f2eee9; }
+  .legend { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  td:last-child { text-align: right; }
+  .verdict { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+  .verdict.in { color: #2f8f4e; } .verdict.out { color: #c0392b; } .verdict.net { color: #c0392b; } .verdict.miss { color: #8e44ad; }
+  .small { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Scout Smash: Rally Lab</h1>
+  <p>Every result is the real <code>physics.js</code> + <code>sim.js</code> shot model (same code as the game, 240 Hz, deterministic). Change the contact, swing, timing, racquet and surface and watch what the ball does.</p>
+  <a href="index.html">Back to the game</a>
+</header>
+<main>
+  <section>
+    <div class="card"><h2>Presets</h2><div class="presets" id="presets"></div></div>
+    <div class="card"><h2>Shot</h2>
+      <div class="ctl"><label>Mode</label><select id="mode"><option value="ground">Groundstroke / volley</option><option value="serve">Serve (deuce court)</option></select><span></span></div>
+      <div class="ctl"><label>Kind</label><select id="kind"></select><span></span></div>
+      <div class="ctl"><label>Side</label><select id="side"><option value="fore">Forehand</option><option value="back">Backhand</option></select><span></span></div>
+      <div class="ctl"><label>Aim (drag x)</label><input type="range" id="ax" min="-1" max="1" step="0.05"><output id="axO"></output></div>
+      <div class="ctl"><label>Pace (drag len)</label><input type="range" id="p" min="0.15" max="1" step="0.01"><output id="pO"></output></div>
+      <div class="ctl"><label>Timing</label><input type="range" id="err" min="-120" max="120" step="1"><output id="errO"></output></div>
+      <div class="ctl"><label>Guides</label><select id="guides"><option value="full">Full (timing x0.6)</option><option value="zone">Zone (x0.85)</option><option value="none">None (x1.0)</option></select><span></span></div>
+    </div>
+    <div class="card"><h2>Contact</h2>
+      <div class="ctl"><label>Ball from body</label><input type="range" id="adx" min="0.1" max="1.5" step="0.01"><output id="adxO"></output></div>
+      <div class="ctl"><label>Height</label><input type="range" id="z" min="0.1" max="2.7" step="0.01"><output id="zO"></output></div>
+      <div class="ctl"><label>Court depth</label><input type="range" id="cy" min="-16" max="-1" step="0.1"><output id="cyO"></output></div>
+      <div class="ctl"><label>Court x</label><input type="range" id="cx" min="-4" max="4" step="0.1"><output id="cxO"></output></div>
+      <div class="ctl"><label>Incoming pace</label><input type="range" id="vin" min="0" max="45" step="0.5"><output id="vinO"></output></div>
+      <div class="ctl"><label>Volley</label><select id="volley"><option value="0">No (after the bounce)</option><option value="1">Yes (before the bounce)</option></select><span></span></div>
+    </div>
+    <div class="card"><h2>Kit and court</h2>
+      <div class="ctl"><label>Racquet</label><select id="racquet"></select><span></span></div>
+      <div class="ctl"><label>Surface</label><select id="surface"></select><span></span></div>
+    </div>
+  </section>
+  <section>
+    <div class="card"><h2>Side view (from the side fence)</h2><canvas id="sideCv" width="1100" height="300"></canvas>
+      <div class="legend">Orange = the shot, with bounces. Grey band = the 1-sigma random scatter (top and bottom paths). Net 0.914 m at the centre.</div></div>
+    <div class="card"><h2>Top view</h2><canvas id="topCv" width="1100" height="420"></canvas>
+      <div class="legend">Ring = the intended target. Orange = the deterministic path (timing included). Ellipse = 1-sigma landing scatter from off-centre contact and racquet stability.</div></div>
+    <div class="card"><h2>Timing sweep: same inputs, 100 ms early to 100 ms late</h2><canvas id="sweepCv" width="1100" height="230"></canvas>
+      <div class="legend">Bars = exit speed (colour = outcome: green in, red out, dark red net, purple missed). Line = landing x (right axis). Vertical marker = current timing.</div></div>
+  </section>
+  <section>
+    <div class="card"><h2>Outcome</h2><p class="verdict" id="verdict"></p><p class="small" id="verdictSub"></p><table id="stats"></table></div>
+    <div class="card"><h2>Same shot on each surface</h2><table id="surfs"></table><p class="small">Apex = highest point after the first bounce. "At baseline" = ball height when it reaches the far baseline: the strike zone your opponent has to deal with.</p></div>
+    <div class="card"><h2>Same contact with each racquet</h2><table id="racs"></table></div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="physics.js"></script>
+<script src="sim.js"></script>
+<script src="lab.js"></script>
+</body>
+</html>

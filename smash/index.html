@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scout Smash greybox</title>
+<style>
+  :root { --orange: #FF5408; --brown: #0A0805; --cream: #F2EBE8; --grey: #8f8a86; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #23201e; color: var(--cream); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 8, 5, 0.82); overflow: auto; padding: 16px; }
+  #menu.hide { display: none; }
+  .panel { width: min(760px, 100%); background: #171310; border: 1px solid #3a322c; border-radius: 14px; padding: 22px; }
+  h1 { margin: 0 0 2px; font-size: 26px; letter-spacing: 0.02em; }
+  .sub { color: var(--grey); margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--grey); margin-bottom: 4px; }
+  select { width: 100%; padding: 8px 10px; background: #0f0c0a; color: var(--cream); border: 1px solid #3a322c; border-radius: 8px; font: inherit; }
+  .note { font-size: 12px; color: #b9b1ab; margin-top: 4px; min-height: 2.8em; }
+  .specs { font-size: 11px; color: var(--grey); font-variant-numeric: tabular-nums; }
+  .bars { display: grid; grid-template-columns: 70px 1fr; gap: 2px 8px; margin-top: 6px; font-size: 11px; color: var(--grey); align-items: center; }
+  .bar { height: 5px; background: #2b2420; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--orange); }
+  .row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
+  button { padding: 11px 20px; border-radius: 999px; border: 0; background: var(--orange); color: var(--brown); font: 600 15px/1 inherit; cursor: pointer; }
+  button.quiet { background: transparent; color: var(--cream); border: 1px solid #3a322c; }
+  .keys { margin-top: 16px; font-size: 12px; color: #b9b1ab; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+  @media (max-width: 640px) { .keys { grid-template-columns: 1fr; } }
+  .keys b { color: var(--cream); font-weight: 600; }
+  a { color: var(--orange); }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="menu">
+  <div class="panel">
+    <h1>Scout Smash</h1>
+    <p class="sub">Greybox: physics and mechanics test. <a href="lab.html">Open the Rally Lab</a></p>
+    <div class="grid">
+      <div><label for="opp">Opponent</label><select id="opp"></select><div class="note" id="oppNote"></div></div>
+      <div><label for="surface">Surface</label><select id="surface"></select><div class="note" id="surfNote"></div></div>
+      <div><label for="racquet">Racquet</label><select id="racquet"></select><div class="note" id="racNote"></div></div>
+      <div>
+        <label for="format">Format</label><select id="format"></select>
+        <label for="move" style="margin-top:10px">Movement</label>
+        <select id="move"><option value="assist">Assist (auto-run, WASD adjusts)</option><option value="manual">Manual (WASD moves you)</option></select>
+        <label for="guides" style="margin-top:10px">Guides</label>
+        <select id="guides"><option value="">Auto by tier</option><option value="full">Full (path, timing ring, bounce)</option><option value="zone">Bounce marker only</option><option value="none">None</option></select>
+      </div>
+    </div>
+    <div class="row"><button id="start">Walk on court</button><button class="quiet" id="resume" style="display:none">Resume</button></div>
+    <div class="keys">
+      <div><b>Mouse / touch drag</b>: direction = where it goes, length = pace, release = swing (timing). Flick up at the end = lob. Hold <b>Shift</b> = slice. Tiny tap = drop shot.</div>
+      <div><b>Keyboard</b>: hold <b>J</b> drive / <b>K</b> slice / <b>L</b> lob / <b>U</b> drop / <b>I</b> flat, release to swing. Hold time = pace. <b>Arrow keys</b> aim left/right.</div>
+      <div><b>Serve</b>: <b>Space</b> or click to toss, then drag (or hold J flat / K slice / L kick) and release at the top. Drag left/right = wide or T.</div>
+      <div><b>WASD</b>: move. With Assist on, W takes the ball early, S drops back, A/D run around it.</div>
+      <div><b>Timing</b>: early pulls the ball across your body, late pushes it the other way.</div>
+      <div><b>C</b> camera · <b>G</b> debug · <b>Z</b> slow-mo · <b>Esc</b> menu · <b>?demo</b> in the URL = perfect-timing bot</div>
+    </div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="physics.js"></script>
+<script src="sim.js"></script>
+<script src="scoring.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
