@@ -8,7 +8,13 @@
   fill($('surface'), Object.entries(C.surfaces).map(([k, s]) => [k, `${s.label}, ${s.city}`]), C.defaultSurface);
 
   const PRESETS = {
-    'Rally forehand': { mode: 'ground', kind: 'drive', side: 'fore', ax: 0.3, p: 0.65, err: 0, adx: 0.8, z: 0.95, cy: -12.6, cx: 1.5, vin: 22, volley: '0' },
+    'Rally forehand': { mode: 'ground', kind: 'drive', side: 'fore', ax: 0.3, p: 0.65, err: 0, adx: 0.8, z: 0.95, cy: -12.6, cx: 1.5, vin: 22, volley: '0', spin: 0.45, fwd: 'neutral', stance: 'neutral', moving: 0 },
+    'Whip topspin': { mode: 'ground', kind: 'drive', side: 'fore', ax: -0.4, p: 0.9, err: 0, adx: 0.8, z: 0.8, cy: -13, cx: 2, vin: 24, volley: '0', spin: 1, fwd: 'neutral', stance: 'open', moving: 0 },
+    'On the rise (W)': { mode: 'ground', kind: 'flat', side: 'fore', ax: 0.6, p: 0.8, err: 0, adx: 0.8, z: 1.0, cy: -11.2, cx: 1.2, vin: 26, volley: '0', spin: 0, fwd: 'in', stance: 'closed', moving: 0 },
+    'Drop back vs heavy ball (S)': { mode: 'ground', kind: 'drive', side: 'fore', ax: 0, p: 0.6, err: 0, adx: 0.8, z: 1.0, cy: -15.5, cx: 1, vin: 18, volley: '0', spin: 0.6, fwd: 'back', stance: 'neutral', moving: 0 },
+    'Inside-out forehand': { mode: 'ground', kind: 'drive', side: 'fore', ax: 0.75, p: 0.8, err: 0, adx: 0.8, z: 1.0, cy: -12.5, cx: -2.2, vin: 24, volley: '0', spin: 0.55, fwd: 'neutral', stance: 'open', moving: 0 },
+    'x Flat from a low slice': { mode: 'ground', kind: 'flat', side: 'fore', ax: 0, p: 0.9, err: 0, adx: 0.8, z: 0.3, cy: -12.4, cx: 1, vin: 22, volley: '0', spin: 0, fwd: 'neutral', stance: 'neutral', moving: 0 },
+    'x Running forehand': { mode: 'ground', kind: 'drive', side: 'fore', ax: -0.6, p: 0.8, err: 0, adx: 0.8, z: 0.9, cy: -12.6, cx: 3.6, vin: 25, volley: '0', spin: 0.45, fwd: 'neutral', stance: 'neutral', moving: 5 },
     'Heavy topspin': { mode: 'ground', kind: 'drive', side: 'fore', ax: -0.4, p: 0.95, err: 0, adx: 0.8, z: 1.1, cy: -13, cx: 2, vin: 25, volley: '0' },
     'Flat winner': { mode: 'ground', kind: 'flat', side: 'fore', ax: 0.8, p: 0.95, err: 0, adx: 0.8, z: 1.0, cy: -8, cx: 1, vin: 18, volley: '0' },
     'Slice backhand': { mode: 'ground', kind: 'slice', side: 'back', ax: 0.2, p: 0.6, err: 0, adx: 0.7, z: 0.8, cy: -12.5, cx: -2, vin: 24, volley: '0' },
@@ -27,7 +33,8 @@
 
   function apply(P) {
     $('mode').value = P.mode; fill($('kind'), kinds[P.mode].map(k => [k, k]), P.kind);
-    for (const k of ['side', 'ax', 'p', 'err', 'adx', 'z', 'cy', 'cx', 'vin', 'volley']) if (P[k] != null) $(k).value = P[k];
+    const D = { spin: 0.45, fwd: 'neutral', stance: 'neutral', moving: 0 };
+    for (const k of ['side', 'ax', 'p', 'err', 'adx', 'z', 'cy', 'cx', 'vin', 'volley', 'spin', 'fwd', 'stance', 'moving']) if (P[k] != null || D[k] != null) $(k).value = P[k] ?? D[k];
     render();
   }
   $('mode').addEventListener('change', () => { fill($('kind'), kinds[$('mode').value].map(k => [k, k]), kinds[$('mode').value][0]); render(); });
@@ -52,17 +59,33 @@
     }
     const fore = v('side') === 'fore', volley = v('volley') === '1';
     const P0 = { x: +v('cx'), y: +v('cy'), z: +v('z') };
-    const m = Sim.shotModel(C, { kit, isH: true, hand: 1, f: 1, fore, adx: +v('adx'), z: +v('z'), err, vin: +v('vin'), volley, kind, p: +v('p'), ax: +v('ax'), kTimingMul: g.kTiming });
-    const missed = Math.abs(err) > C.hit.window * g.window || +v('adx') > C.hit.reach || +v('adx') < C.hit.reachMin;
+    const foot = { fwd: v('fwd'), stance: v('stance'), moving: +v('moving') };
+    const m = Sim.shotModel(C, { kit, isH: true, hand: 1, f: 1, fore, adx: +v('adx'), z: +v('z'), err, vin: +v('vin'), volley, kind, p: +v('p'), ax: +v('ax'), spin: +v('spin'), kTimingMul: g.kTiming, cx: +v('cx'), foot });
+    const stroke = Sim.strokeOf(C, kind, +v('z'), volley, false), F = C.foot;
+    const win = C.hit.window * g.window * (C.strokes.window[stroke] || 1) * (foot.fwd === 'in' ? F.inWindow : foot.fwd === 'back' ? F.backWindow : 1);
+    const missed = Math.abs(err) > win || +v('adx') > C.hit.reach || +v('adx') < C.hit.reachMin;
     const a = Ph.aimShot(C, P0, { x: m.tx, y: m.ty }, m.speed, m.top, m.side, m.elev != null ? { elev: m.elev } : null);
     const mk = (dA, dE) => Ph.launch(C, P0, a.az + m.azDet + dA, a.elev + dE, a.speed, m.top, m.side);
     const ball = mk(0, 0), fl = Ph.flight(C, ball, sf, { maxBounces: 2 });
     const b = fl.events.find(e => e.type === 'bounce'), net = fl.events.some(e => e.type === 'net');
     let verdict = missed ? 'miss' : 'out';
     if (!missed && b) { const call = Sim.courtCall({ C, pl: { O: { f: -1 } } }, b.x, b.y, 'O'); verdict = net || call === 'net' ? 'net' : call === 'in' ? 'in' : 'out'; }
-    return { mode, m, a, P0, ball, fl, verdict, kit, sf, target: { x: m.tx, y: m.ty }, sig: { az: Math.hypot(m.sigAzQ, m.sigTwist, m.sigAzBase), el: Math.hypot(m.sigElevQ, m.sigElevBase) }, mk, speed: a.speed, rpm: Math.abs(m.top), q: m.q, sweet: m.sweet, frame: m.frame };
+    return { mode, m, a, P0, ball, fl, verdict, kit, sf, win, target: { x: m.tx, y: m.ty }, sig: { az: Math.hypot(m.sigAzQ, m.sigTwist, m.sigAzBase, m.sigMove), el: Math.hypot(m.sigElevQ, m.sigElevBase) }, mk, speed: a.speed, rpm: Math.abs(m.top), q: m.q, sweet: m.sweet, frame: m.frame };
   }
 
+  // make rate: sample the 1-sigma scatter (seeded, so it is stable) and count how often the ball lands in
+  function makeRate(R) {
+    if (R.verdict === 'miss') return 0;
+    const r = Sim.rng(12345); let ins = 0; const N = 120;
+    for (let i = 0; i < N; i++) {
+      const b = R.mk(Sim.gauss(r) * R.sig.az, Sim.gauss(r) * R.sig.el);
+      if (Ph.netClear(C, b) < 0) continue;
+      const L = Ph.landNoNet(C, b), t = C.ball.r + K.lineTol;
+      if (R.mode === 'serve') { const xx = -L.x; if (L.y >= -t && L.y <= K.svc + t && xx >= -t && xx <= K.W + t) ins++; }
+      else if (L.y > 0 && L.y <= K.L + t && Math.abs(L.x) <= K.W + t) ins++;
+    }
+    return ins / N;
+  }
   function afterBounce(fl) {
     const bs = fl.events.filter(e => e.type === 'bounce'), b = bs[0]; if (!b) return null;
     let apex = 0, atBase = null, tBase = null;
@@ -118,16 +141,19 @@
   }
 
   function render() {
-    for (const [id, f] of [['ax', v => (+v).toFixed(2)], ['p', v => Math.round(v * 100) + '%'], ['err', v => (v > 0 ? '+' : '') + v + ' ms'], ['adx', v => (+v).toFixed(2) + ' m'], ['z', v => (+v).toFixed(2) + ' m'], ['cy', v => (+v).toFixed(1)], ['cx', v => (+v).toFixed(1)], ['vin', v => Math.round(v * 3.6) + ' km/h']]) $(id + 'O').textContent = f($(id).value);
+    for (const [id, f] of [['ax', v => (+v).toFixed(2)], ['p', v => Math.round(v * 100) + '%'], ['err', v => (v > 0 ? '+' : '') + v + ' ms'], ['adx', v => (+v).toFixed(2) + ' m'], ['z', v => (+v).toFixed(2) + ' m'], ['cy', v => (+v).toFixed(1)], ['cx', v => (+v).toFixed(1)], ['vin', v => Math.round(v * 3.6) + ' km/h'], ['spin', v => Math.round(v * 100) + '% whip'], ['moving', v => (+v).toFixed(1) + ' m/s']]) $(id + 'O').textContent = f($(id).value);
     const R = shoot(), ab = afterBounce(R.fl), b = ab && ab.b;
     const net = Ph.netClear(C, R.ball);
     $('verdict').className = 'verdict ' + R.verdict;
     $('verdict').textContent = { in: 'IN', out: 'OUT', net: 'NET', miss: 'MISSED' }[R.verdict] + (b && R.verdict !== 'miss' ? ` · ${R.mode === 'serve' ? 'service box' : (K.L - Math.abs(b.y)).toFixed(1) + ' m inside the baseline'}` : '');
+    const mr = makeRate(R);
+    $('verdict').textContent += ` · lands in ${Math.round(mr * 100)}% of the time`;
     $('verdictSub').textContent = R.mode === 'serve' ? `${R.m.q > 0.95 ? 'clean' : 'mistimed'} ${$('kind').value} serve` : `${R.m.kind} · ${R.frame ? 'FRAME' : R.sweet ? 'sweet spot' : 'off-centre ' + (R.m.off * 100).toFixed(1) + ' cm'} · ${R.a.forced ? 'net forced a higher launch' : R.a.short ? 'too slow to reach the target' : 'on target'}`;
     const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
     $('stats').innerHTML = [
       row('Exit speed', `${(R.speed * 3.6).toFixed(0)} km/h (${R.speed.toFixed(1)} m/s)`), row('Spin', `${Math.round(R.rpm).toLocaleString('en')} rpm ${R.mode === 'serve' ? '' : R.m.top >= 0 ? 'topspin' : 'backspin'}`),
       row('Launch', `${((R.a.elev + (R.m.elevDet || 0)) / DEG).toFixed(1)} deg`), row('Timing turn', R.m.azDet != null ? `${(R.m.azDet / DEG).toFixed(1)} deg ${R.m.azDet > 0 ? '(pulled)' : R.m.azDet < 0 ? '(pushed)' : ''}` : '-'),
+      row('Timing window', R.win ? `±${Math.round(R.win * 1000)} ms (${R.m.kind}${R.m.fwd !== 'neutral' ? ', ' + R.m.fwd : ''})` : '-'),
       row('Net clearance', isFinite(net) ? `${(net * 100).toFixed(0)} cm` : '-'), row('Quality', `${(R.q * 100).toFixed(0)}%`),
       row('Scatter (1 sigma)', `${(R.sig.az / DEG).toFixed(1)} deg wide · ${(R.sig.el / DEG).toFixed(2)} deg high`),
       row('First bounce', b ? `x ${b.x.toFixed(2)} · y ${b.y.toFixed(2)} at ${b.t.toFixed(2)} s` : '-'),

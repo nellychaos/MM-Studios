@@ -8,7 +8,7 @@
 
   const G = {
     sel: { opp: store('sm_opp') || C.defaultOpponent, surface: store('sm_surface') || C.defaultSurface, racquet: store('sm_racquet') || C.defaultRacquet,
-      format: store('sm_format') || C.defaultFormat, move: store('sm_move') || 'assist', guides: store('sm_guides') || '' },
+      format: store('sm_format') || C.defaultFormat, guides: store('sm_guides') || '' },
     match: null, S: null, pointNo: 0, acc: 0, last: 0, slow: false, debug: url.has('debug'), paused: true, cam: +(store('sm_cam') || 0),
     keys: { w: 0, a: 0, s: 0, d: 0, left: 0, right: 0 }, charge: null, drag: null, shift: false, trail: [], path: null, pathKey: null,
     queue: [], demo: url.has('demo'), botRand: Sim.rng(7), scored: false, nextAt: 0, stats: null, marks: []
@@ -31,10 +31,10 @@
     fill($('surface'), Object.entries(C.surfaces).map(([k, s]) => [k, `${s.label}, ${s.city}`]), G.sel.surface);
     fill($('racquet'), Object.entries(C.racquets).map(([k, r]) => [k, r.name]), G.sel.racquet);
     fill($('format'), Object.entries(C.formats).map(([k, f]) => [k, f.label]), G.sel.format);
-    $('move').value = G.sel.move; $('guides').value = G.sel.guides;
+    $('guides').value = G.sel.guides;
     for (const id of ['opp', 'surface', 'racquet']) $(id).addEventListener('change', menuNotes);
     menuNotes();
-    $('start').onclick = () => { for (const k of ['opp', 'surface', 'racquet', 'format', 'move', 'guides']) { G.sel[k] = $(k).value; store('sm_' + k, G.sel[k]); } startMatch(); };
+    $('start').onclick = () => { for (const k of ['opp', 'surface', 'racquet', 'format', 'guides']) { G.sel[k] = $(k).value; store('sm_' + k, G.sel[k]); } startMatch(); };
     $('resume').onclick = () => { $('menu').classList.add('hide'); G.paused = false; };
   }
   function openMenu() { G.paused = true; $('resume').style.display = G.S ? '' : 'none'; $('menu').classList.remove('hide'); }
@@ -52,7 +52,7 @@
   function newPoint() {
     const M = G.match;
     const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.sel.opp, surface: G.sel.surface, racquet: G.sel.racquet,
-      assist: G.sel.move !== 'manual', guides: G.sel.guides || undefined,
+      guides: G.sel.guides || undefined,
       server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : 'deuce' };
     G.S = Sim.create(C, setup); G.trail = []; G.path = null; G.pathKey = null; G.scored = false; G.nextAt = 0; G.queue = [];
     G.queue.push({ type: 'keys', ...G.keys });
@@ -70,7 +70,8 @@
 
   // ---------- input ----------
   const push = ev => G.queue.push(ev);
-  const kindKey = { j: 'drive', k: 'slice', l: 'lob', u: 'drop', i: 'flat' }, serveKind = { j: 'flat', k: 'slice', l: 'kick', u: 'flat', i: 'flat' };
+  const kindKey = { j: 'drive', o: 'drive', k: 'slice', l: 'lob', u: 'drop', i: 'flat' }, keySpin = { j: 0.45, o: 0.95, k: 0.6 };
+  const serveKind = { j: 'flat', o: 'kick', k: 'slice', l: 'kick', u: 'flat', i: 'flat' }, lastDown = {};
   function serving() { const S = G.S; return S && S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss'); }
   function aimKeys() { return (G.keys.right - G.keys.left) * 0.7; }
   function sendKeys() { push({ type: 'keys', w: G.keys.w, a: G.keys.a, s: G.keys.s, d: G.keys.d }); }
@@ -79,7 +80,9 @@
     if (k === 'shift') G.shift = true;
     if (k === 'escape') { if ($('menu').classList.contains('hide')) openMenu(); else if (G.S) { $('menu').classList.add('hide'); G.paused = false; } return; }
     if (G.paused) return;
-    if ('wasd'.includes(k) && k.length === 1) { G.keys[k] = 1; sendKeys(); return; }
+    if ('wasd'.includes(k) && k.length === 1) { // double-tap = dive (the sim only allows it when the ball is out of reach)
+      const now = performance.now(); if (now - (lastDown[k] || 0) < C.foot.dive.window * 1000) push({ type: 'dive', dir: k }); lastDown[k] = now;
+      G.keys[k] = 1; sendKeys(); return; }
     if (k === 'arrowleft') G.keys.left = 1; if (k === 'arrowright') G.keys.right = 1;
     if (k === 'c') { G.cam = (G.cam + 1) % CAMS.length; store('sm_cam', String(G.cam)); }
     if (k === 'g') G.debug = !G.debug;
@@ -96,12 +99,30 @@
       const held = (performance.now() - G.charge.t) / 1000, power = Math.min(1, 0.2 + held / 0.6);
       const isServe = serving();
       if (isServe && G.S.phase === 'ready') push({ type: 'toss' });
-      else push({ type: 'swing', ax: aimKeys(), power, kind: isServe ? serveKind[k] : (k === 'k' && held < 0.12 ? 'drop' : kindKey[k]) });
+      else push({ type: 'swing', ax: aimKeys(), power, spin: keySpin[k], kind: isServe ? serveKind[k] : (k === 'k' && held < 0.12 ? 'drop' : kindKey[k]) });
       G.charge = null;
     }
   });
   cv.addEventListener('pointerdown', e => { if (G.paused) return; cv.setPointerCapture(e.pointerId); G.drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pts: [[performance.now(), e.clientX, e.clientY]] }; });
   cv.addEventListener('pointermove', e => { if (!G.drag) return; G.drag.x = e.clientX; G.drag.y = e.clientY; G.drag.pts.push([performance.now(), e.clientX, e.clientY]); if (G.drag.pts.length > 60) G.drag.pts.shift(); });
+  // swing shape from the drag: whip the end up = topspin (harder whip, more spin), stop before release = flat,
+  // hook back down at the end = slice (short + hook = drop shot), drag toward yourself = lob. Shift forces slice, Alt flat.
+  function dragShape(D, shift, alt) {
+    const sc = Math.min(innerWidth, innerHeight) / 700, P = D.pts, end = P[P.length - 1], dx = D.x - D.x0, dy = D.y - D.y0, len = Math.hypot(dx, dy);
+    const T = Math.max(0.05, (end[0] - P[0][0]) / 1000), k = P.findIndex(p => p[0] >= end[0] - 70), q = P[Math.max(0, Math.min(k, P.length - 2))];
+    const eT = Math.max(0.016, (end[0] - q[0]) / 1000), ey = end[2] - q[2];
+    const power = Math.max(0.15, Math.min(1, len / (230 * sc)));
+    if (len < 12 * sc) return { kind: 'drop', ax: 0, power: 0.3, spin: 0.6, label: 'tap: drop shot' };
+    if (dy > 18 * sc && dy > Math.abs(dx) * 0.6) return { kind: 'lob', ax: Math.max(-1, Math.min(1, dx / (120 * sc))), power, spin: 0.5, label: 'lob' };
+    const ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180)));
+    if (shift) return { kind: 'slice', ax, power, spin: 0.6, label: 'slice (Shift)' };
+    if (alt) return { kind: 'flat', ax, power, spin: 0, label: 'flat (Alt)' };
+    if (ey > 5 * sc) { const amt = Math.max(0.2, Math.min(1, ey / (30 * sc))); return len < 85 * sc ? { kind: 'drop', ax, power: Math.min(power, 0.4), spin: amt, label: 'drop shot' } : { kind: 'slice', ax, power, spin: amt, label: `slice ${Math.round(amt * 100)}%` }; }
+    const upAvg = -dy / T, upEnd = -ey / eT, ratio = upEnd / Math.max(1, upAvg);
+    if (ratio > 1.3) { const sp = Math.max(0.45, Math.min(1, 0.45 + (ratio - 1.3) * 0.45)); return { kind: 'drive', ax, power, spin: sp, label: `topspin whip ${Math.round(sp * 100)}%` }; }
+    if (ratio < 0.35) return { kind: 'flat', ax, power, spin: 0, label: 'flat (stopped before release)' };
+    return { kind: 'drive', ax, power, spin: 0.45, label: 'topspin' };
+  }
   cv.addEventListener('pointerup', e => {
     const D = G.drag; G.drag = null; if (!D || G.paused) return;
     if (G.over) return;
@@ -109,11 +130,14 @@
     const dx = D.x - D.x0, dy = D.y - D.y0, len = Math.hypot(dx, dy), isServe = serving();
     if (isServe && G.S.phase === 'ready') { push({ type: 'toss' }); return; }
     const sc = Math.min(innerWidth, innerHeight) / 700;
-    if (len < 12 * sc) { push({ type: 'swing', ax: 0, power: 0.3, kind: isServe ? 'flat' : 'drop' }); return; }
-    const ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180))), power = Math.max(0.15, Math.min(1, len / (230 * sc)));
-    const now = performance.now(), recent = D.pts.filter(p => p[0] >= now - 80), flick = recent.length > 1 && recent[0][2] - recent[recent.length - 1][2] > 22 * sc && dy < 0;
-    let kind = isServe ? (G.shift ? 'slice' : flick ? 'kick' : 'flat') : (G.shift ? 'slice' : flick ? 'lob' : e.altKey ? 'flat' : 'drive');
-    push({ type: 'swing', ax, power, kind });
+    if (isServe) {
+      if (len < 12 * sc) { push({ type: 'swing', ax: 0, power: 0.3, kind: 'flat' }); return; }
+      const ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180))), power = Math.max(0.15, Math.min(1, len / (230 * sc)));
+      const now = performance.now(), recent = D.pts.filter(p => p[0] >= now - 80), flick = recent.length > 1 && recent[0][2] - recent[recent.length - 1][2] > 22 * sc && dy < 0;
+      push({ type: 'swing', ax, power, kind: G.shift ? 'slice' : flick ? 'kick' : 'flat' }); return;
+    }
+    const sh = dragShape(D, G.shift, e.altKey);
+    push({ type: 'swing', ax: sh.ax, power: sh.power, spin: sh.spin, kind: sh.kind });
   });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   function advance() { if (G.over) return; newPoint(); }
@@ -183,6 +207,16 @@
   function drawPlayer(P, S, col, dark, sel) {
     const base = proj(P.x, P.y, 0); if (!base) return;
     ellipseG(P.x, P.y, 0.42, 'rgba(0,0,0,0.25)');
+    if (P.who === 'H') { // phase ring: blue = POSITION (WASD moves you), orange = FOOTWORK (WASD sets the stroke)
+      const fw = Sim.footworkPhase(S, P); ringG(P.x, P.y, 0.55, fw ? 'rgba(255,84,8,0.9)' : 'rgba(108,196,255,0.85)', 2.5);
+      if (S.guides.path) { const tag = fw ? ['FOOTWORK', P.fwd === 'in' ? 'IN' : P.fwd === 'back' ? 'BACK' : '', Math.abs(P.shuffle) > 0.05 ? (P.shuffle > 0 ? 'shuffle R' : 'shuffle L') : ''].filter(Boolean).join(' · ') : (S.phase === 'play' || S.phase === 'ready' || S.phase === 'toss') ? 'POSITION' : '';
+        if (tag) { ctx.fillStyle = fw ? '#FF5408' : '#6cc4ff'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(tag, base[0], base[1] + 22); ctx.textAlign = 'left'; } }
+    }
+    if (S.tick < P.downUntil && S.tick > P.diveUntil && P.diveUntil >= 0) { // on the floor after a dive
+      const sgn = P.diveDir === 'a' ? -1 : P.diveDir === 'd' ? 1 : 0, a = proj(P.x, P.y, 0.15), b = proj(P.x + sgn * 1.3 * P.f, P.y + (sgn ? 0 : P.f * 1.3), 0.2);
+      if (a && b) { ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.lineWidth = scale(a[2], 0.46); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+      return;
+    }
     const right = [P.f, 0], fwd = [0, P.f];
     const pz = (z, dxl, dyl) => proj(P.x + right[0] * dxl + fwd[0] * dyl, P.y + right[1] * dxl + fwd[1] * dyl, z);
     // body capsule and head, with rabbit ears (it is Scout, after all)
@@ -255,7 +289,8 @@
     if (serving()) { const sgn = (S.side === 'deuce' ? 1 : -1) * S.pl.O.f; tx = sgn * K.W / 2 + ax * (K.W / 2 - 0.35); ty = K.svc - 0.9; }
     else { tx = ax * (K.W - C.ai.aimMargin); ty = K.L - (C.hit.depthMargin[0] + (C.hit.depthMargin[1] - C.hit.depthMargin[0]) * p); }
     ringG(tx, ty, 0.35, 'rgba(255,84,8,0.9)', 2);
-    ctx.fillStyle = '#F2EBE8'; ctx.font = '12px system-ui'; ctx.fillText(Math.round(p * 100) + '% pace' + (G.shift ? ' · slice' : ''), D.x + 10, D.y - 8);
+    const label = serving() ? (G.shift ? 'slice serve' : 'flat serve (flick up = kick)') : dragShape(D, G.shift, false).label;
+    ctx.fillStyle = '#F2EBE8'; ctx.font = '12px system-ui'; ctx.fillText(Math.round(p * 100) + '% pace · ' + label, D.x + 10, D.y - 8);
   }
 
   // ---------- HUD ----------
@@ -282,7 +317,7 @@
     // context, top right
     const sf = S.sf; ctx.font = '12px system-ui'; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(242,235,232,0.8)';
     ctx.fillText(`${sf.label}, ${sf.city} · ${oppName()} · ${S.kit.name}`, W - pad, pad + 12);
-    ctx.fillText(`Cam: ${CAMS[G.cam].name} (C) · ${S.setup.assist !== false ? 'Assist' : 'Manual'} · guides ${Object.keys(C.guides).find(k => C.guides[k] === S.guides)}${G.slow ? ' · SLOW-MO' : ''}`, W - pad, pad + 28);
+    ctx.fillText(`Cam: ${CAMS[G.cam].name} (C) · guides ${Object.keys(C.guides).find(k => C.guides[k] === S.guides)}${G.slow ? ' · SLOW-MO' : ''}`, W - pad, pad + 28);
     ctx.textAlign = 'left';
     // feedback (Scout's last swing) and calls (FAULT / OUT / ACE)
     const now = S.tick;

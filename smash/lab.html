@@ -49,6 +49,10 @@
       <div class="ctl"><label>Aim (drag x)</label><input type="range" id="ax" min="-1" max="1" step="0.05"><output id="axO"></output></div>
       <div class="ctl"><label>Pace (drag len)</label><input type="range" id="p" min="0.15" max="1" step="0.01"><output id="pO"></output></div>
       <div class="ctl"><label>Timing</label><input type="range" id="err" min="-120" max="120" step="1"><output id="errO"></output></div>
+      <div class="ctl"><label>Swing shape</label><input type="range" id="spin" min="0" max="1" step="0.05"><output id="spinO"></output></div>
+      <div class="ctl"><label>Footwork</label><select id="fwd"><option value="neutral">Neutral</option><option value="in">W: step in (on the rise)</option><option value="back">S: drop back (let it fall)</option></select><span></span></div>
+      <div class="ctl"><label>Stance</label><select id="stance"><option value="neutral">Neutral</option><option value="open">Open (shuffled away)</option><option value="closed">Closed (shuffled into it)</option></select><span></span></div>
+      <div class="ctl"><label>Running at contact</label><input type="range" id="moving" min="0" max="6" step="0.1"><output id="movingO"></output></div>
       <div class="ctl"><label>Guides</label><select id="guides"><option value="full">Full (timing x0.6)</option><option value="zone">Zone (x0.85)</option><option value="none">None (x1.0)</option></select><span></span></div>
     </div>
     <div class="card"><h2>Contact</h2>

@@ -18,6 +18,10 @@ Written so either build environment (this repo, or the Grok bot that builds Sixe
 3. **Commit the AI to its plan.** The first AI version re-measured its contact point from its body while it was still running, so the ball "passed" before it was set, and its timing error was 30-100 ms. Anchoring the contact plane to the planned contact point dropped the error to 8-13 ms. Position errors now cost off-centre contact instead of timing. The Sixes fielders and keeper may have the same issue.
 4. **Players re-time while they move.** Both the AI and Scout's timing ring recompute the crossing tick every 4 ticks from the real flight.
 
+5. **Two meanings for WASD, switched at the opponent's contact.** POSITION while the ball goes away, FOOTWORK while it comes to you. The switch moment is also the split step, which costs nothing to add. Sixes already uses WASD as footwork; a fielding or running phase could use the same switch.
+6. **Measure that choices matter.** A "reading" bot (chooses footwork and swing shape from the incoming ball) is compared with a neutral bot. If reading does not win more, the skill ceiling is not real. Smash: 58% vs 49% against Borg and Chomp.
+7. **Show risk as a make rate.** The Rally Lab samples the 1-sigma scatter and prints "lands in N% of the time". A flat ball from a low slice: 39%. The Sixes Shot Lab could print a boundary or out percentage the same way.
+
 ## Shared social layer (plan)
 
 - One leaderboard service for both games: daily seed, one ranked attempt per day, Today / Friends / Week boards, percentile line, share card without emoji.

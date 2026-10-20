@@ -82,5 +82,59 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 { let ins = 0; const rand = Sim.rng(2); for (let i = 0; i < 30; i++) { const S = Sim.run(C, { seed: 900 + i, opp: 'machine', surface: 'hard' }, [], S => Sim.bot(S, { rand, noiseMs: 10 }), 20); if (S.result && S.result.winner === 'H') ins++; }
   ok(ins >= 18, `ball machine practice: a 10 ms bot puts ${ins}/30 feeds back in`); }
 
+// ---- Phase A: footwork, positioning, split step, dive, strokes ----
+{ // run a point until the opponent has hit and Scout has a plan (footwork phase)
+  const toFootwork = (seed, opp) => { const S = Sim.create(C, { seed, opp, surface: 'hard', server: 'O', side: 'deuce' }); while (S.tick < 30 * C.hz && !(Sim.footworkPhase(S, S.pl.H) && S.pl.H.plan)) Sim.step(S); return S; };
+  const S = toFootwork(21, 'borg'), H = S.pl.H;
+  ok(Sim.footworkPhase(S, H) && H.plan, 'after the opponent hits, Scout is in the footwork phase with a plan');
+  const plan = f => { H.fwd = f; return Sim.computePlan(S, H); }, n = plan('neutral'), w = plan('in'), b = plan('back'); H.fwd = 'neutral';
+  ok(w.t < n.t && n.t <= b.t, `W takes it earlier (${w.t.toFixed(2)} s), S later (${b.t.toFixed(2)} s) than neutral (${n.t.toFixed(2)} s)`);
+  ok(w.cy > n.cy && b.cy <= n.cy, `W meets the ball further up the court (y ${w.cy.toFixed(1)} vs ${n.cy.toFixed(1)}), S deeper (${b.cy.toFixed(1)})`);
+  Sim.input(S, { type: 'keys', s: 1 }); Sim.input(S, { type: 'keys' });
+  ok(H.fwd === 'back', 'a tap of S in the footwork phase sets the footwork, and it stays after release');
+  Sim.input(S, { type: 'keys', d: 1 }); Sim.input(S, { type: 'keys' });
+  ok(Math.abs(H.shuffle - C.foot.shuffleStep) < 1e-9, 'a tap of D is one shuffle step');
+  // dive: refused while the ball is reachable
+  const before = H.diveUntil; Sim.input(S, { type: 'dive', dir: 'd' });
+  ok(H.plan.ok ? H.diveUntil === before : true, 'no dive while the ball is in reach');
+  H.plan.ok = false; Sim.input(S, { type: 'dive', dir: 'd' });
+  ok(H.diveUntil > S.tick && H.downUntil > H.diveUntil, 'a dive at a ball out of reach: a burst, then time on the floor');
+}
+{ // position phase: after Scout's serve, holding W moves Scout in; releasing holds the spot
+  const S = Sim.create(C, { seed: 8, opp: 'borg', surface: 'hard', server: 'H', side: 'deuce' }), H = S.pl.H;
+  Sim.input(S, { type: 'toss' }); let served = false;
+  while (S.tick < 10 * C.hz && !served) { if (S.phase === 'toss' && !H.swing && S.ball.vz < 1.2 && S.ball.vz > 0) Sim.input(S, { type: 'swing', ax: 0.3, power: 0.5, kind: 'flat' }); Sim.step(S); served = S.phase === 'play' && S.lastHitter === 'H'; }
+  ok(served && !Sim.footworkPhase(S, H), 'after Scout serves, Scout is in the position phase');
+  const y0 = H.y; Sim.input(S, { type: 'keys', w: 1 }); for (let i = 0; i < 0.4 * C.hz; i++) Sim.step(S);
+  ok(H.y > y0 + 1, `holding W rushes the net (${(H.y - y0).toFixed(1)} m in 0.4 s)`);
+  Sim.input(S, { type: 'keys' }); for (let i = 0; i < 0.3 * C.hz; i++) Sim.step(S); const y1 = H.y; for (let i = 0; i < 0.2 * C.hz; i++) Sim.step(S);
+  ok(Math.abs(H.y - y1) < 0.15 || Sim.footworkPhase(S, H), 'letting go holds the spot you chose');
+}
+{ // split step: still moving (keys held) when the opponent hits = slower reaction; still = normal
+  const S = Sim.create(C, { seed: 9, opp: 'borg', surface: 'hard', server: 'H', side: 'deuce' }), H = S.pl.H;
+  H.keys = { w: 1, a: 0, s: 0, d: 0 }; H.vy = 4; Sim.splitStep(S, H);
+  ok(Math.abs(H.reactBall - (H.react + C.foot.wrongFoot)) < 1e-9 && S.fb.text === 'WRONG-FOOTED', `rushing in as they hit: wrong-footed, reaction ${H.react}s -> ${H.reactBall.toFixed(2)}s`);
+  H.keys = { w: 0, a: 0, s: 0, d: 0 }; H.vy = 0.3; Sim.splitStep(S, H);
+  ok(H.reactBall === H.react, 'balanced at the split: normal reaction'); }
+{ const kit = Sim.racquetKit(C, 'carrot100'), base = { kit, isH: true, hand: 1, f: 1, fore: true, adx: 0.8, z: 0.95, vin: 20, volley: false, kind: 'drive', p: 0.7, ax: 0, err: 0 };
+  const lo = Sim.shotModel(C, { ...base, spin: 0.1 }), hi = Sim.shotModel(C, { ...base, spin: 1 });
+  ok(hi.top > lo.top * 2 && hi.speed < lo.speed, `whip trades pace for spin: ${Math.round(lo.top)} rpm / ${(lo.speed * 3.6).toFixed(0)} km/h vs ${Math.round(hi.top)} rpm / ${(hi.speed * 3.6).toFixed(0)} km/h`);
+  const W = C.strokes.window; ok(W.flat < W.drive && W.drive < W.slice && W['half-volley'] < W.flat, 'timing windows: half-volley < flat < topspin < slice');
+  const inn = Sim.shotModel(C, { ...base, foot: { fwd: 'in' } }), back = Sim.shotModel(C, { ...base, foot: { fwd: 'back' } }), neu = Sim.shotModel(C, { ...base });
+  ok(inn.speed > neu.speed && back.speed < neu.speed && back.top > neu.top, 'stepping in adds pace; dropping back costs pace and adds topspin');
+  const openX = Sim.shotModel(C, { ...base, cx: 2, ax: -0.8, foot: { stance: 'open' } }), openL = Sim.shotModel(C, { ...base, cx: 2, ax: 0.8, foot: { stance: 'open' } });
+  ok(openX.sigAzBase < openL.sigAzBase, 'open stance suits cross-court: less scatter than going down the line');
+  const run = Sim.shotModel(C, { ...base, foot: { moving: 5 } });
+  ok(run.sigMove > 0 && run.q < neu.q, 'hitting while still running adds scatter and costs quality');
+  ok(Sim.strokeOf(C, 'drive', 2.1, false, false) === 'drive' && Sim.strokeOf(C, 'drive', 2.1, true, false) === 'smash', 'a high bouncing ball is a high groundstroke; a high ball in the air is a smash');
+}
+// ---- Phase B: opponents send different balls ----
+{ const contact = opp => { const z = []; const rand = Sim.rng(4); for (let i = 0; i < 25; i++) { const S = Sim.run(C, { seed: 6100 + i, opp, surface: 'hard', server: 'O', side: i % 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25 }), 120); for (const e of S.log) if (e.type === 'hit' && e.who === 'H') z.push(e.z); } z.sort((a, b) => a - b); return z[z.length >> 1]; };
+  const steffi = contact('steffi'), borg = contact('borg');
+  ok(borg > steffi + 0.4, `Borg's heavy topspin reaches Scout high (median ${borg.toFixed(2)} m), Steffi's flat and slice stay low (${steffi.toFixed(2)} m)`); }
+{ const rate = read => { let w = 0, n = 0; const rand = Sim.rng(99); for (const opp of ['borg', 'chomp']) for (let i = 0; i < 70; i++) { const S = Sim.run(C, { seed: 1000 + i, opp, surface: 'hard', server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25, read }), 150); if (S.result) { n++; if (S.result.winner === 'H') w++; } } return w / n; };
+  const a = rate(false), b = rate(true);
+  ok(b > a, `reading the ball pays: a bot that chooses footwork and swing shape wins ${(b * 100).toFixed(0)}% vs ${(a * 100).toFixed(0)}% neutral (Borg + Chomp)`); }
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

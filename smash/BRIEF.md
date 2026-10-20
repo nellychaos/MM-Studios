@@ -8,6 +8,7 @@ Scout Smash is a tennis game in the Scout family, published by MM Studios. It is
 2. **Controls: assisted movement first.** Scout runs to the ball automatically (Wii Tennis feel). WASD adjusts position, and a manual mode lets WASD move Scout directly. The mouse drag sets the shot and its timing, as in Sixes.
 3. **Realism is the core.** Opponents, surfaces and racquets must feel different and real. You choose your racquet.
 4. **Start with a greybox** to test physics and mechanics. Done: see `README.md`.
+5. **Raise the skill ceiling through footwork and swing shape** (Phase A and B, 2026-10-20). Manual movement is gone. The assist always runs Scout to the ball. WASD is POSITION while the ball goes away (rush the net, defend the baseline) and FOOTWORK while it comes to you (step in, drop back, open or closed stance). The drag shape sets the spin (whip = topspin, stop = flat, hook = slice). Split step and dive added. Each opponent now sends a different mix of balls.
 
 ## Pillars
 
@@ -32,7 +33,8 @@ Scout Smash is a tennis game in the Scout family, published by MM Studios. It is
    - Recommendation: Daily Tiebreak. It fits the Sixes session length, and a tiebreak is tennis's natural "one more go" unit.
 2. **Racquet choice and fairness.** If players choose their racquet in the daily, the leaderboard can show the racquet as a tag, and players can filter by it.
 3. **Guides and fairness.** Guides change timing tolerance. The daily could fix the guides level, or show it as a badge on the score.
-4. **What realism adds next:** string type and tension, player attributes (speed, reach), wind and heat in the daily seed, ball wear, and change of ends.
+4. **Tutorial layering:** should Beginner choose the footwork for you, then hand it over at Intermediate?
+5. **What realism adds next:** string type and tension, player attributes (speed, reach), wind and heat in the daily seed, ball wear, and change of ends.
 
 ## Social layer (shared with Sixes)
 

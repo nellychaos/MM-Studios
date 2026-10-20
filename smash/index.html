@@ -44,19 +44,19 @@
       <div><label for="racquet">Racquet</label><select id="racquet"></select><div class="note" id="racNote"></div></div>
       <div>
         <label for="format">Format</label><select id="format"></select>
-        <label for="move" style="margin-top:10px">Movement</label>
-        <select id="move"><option value="assist">Assist (auto-run, WASD adjusts)</option><option value="manual">Manual (WASD moves you)</option></select>
         <label for="guides" style="margin-top:10px">Guides</label>
         <select id="guides"><option value="">Auto by tier</option><option value="full">Full (path, timing ring, bounce)</option><option value="zone">Bounce marker only</option><option value="none">None</option></select>
       </div>
     </div>
     <div class="row"><button id="start">Walk on court</button><button class="quiet" id="resume" style="display:none">Resume</button></div>
     <div class="keys">
-      <div><b>Mouse / touch drag</b>: direction = where it goes, length = pace, release = swing (timing). Flick up at the end = lob. Hold <b>Shift</b> = slice. Tiny tap = drop shot.</div>
-      <div><b>Keyboard</b>: hold <b>J</b> drive / <b>K</b> slice / <b>L</b> lob / <b>U</b> drop / <b>I</b> flat, release to swing. Hold time = pace. <b>Arrow keys</b> aim left/right.</div>
-      <div><b>Serve</b>: <b>Space</b> or click to toss, then drag (or hold J flat / K slice / L kick) and release at the top. Drag left/right = wide or T.</div>
-      <div><b>WASD</b>: move. With Assist on, W takes the ball early, S drops back, A/D run around it.</div>
-      <div><b>Timing</b>: early pulls the ball across your body, late pushes it the other way.</div>
+      <div><b>The drag is the swing</b>: direction = where it goes, length = pace, release = timing. Early pulls the ball across your body, late pushes it.</div>
+      <div><b>Swing shape</b>: whip the end of the drag upward = topspin (harder whip, more spin). Stop before you release = flat. Hook back down at the end = slice. Short drag with a hook = drop shot. Drag toward yourself = lob.</div>
+      <div><b>WASD while the ball goes away = POSITION</b> (blue ring): hold W to rush the net, S to drop back, A/D to shade. Let go and you hold that spot.</div>
+      <div><b>WASD while the ball comes to you = FOOTWORK</b> (orange ring): Scout runs there for you. W = step in, take it on the rise (more pace, smaller window). S = drop back, let it fall (more time and spin). A/D = shuffle: away from the ball = open stance (cross-court), into it = closed (down the line). Hold A/D to run around the backhand.</div>
+      <div><b>Split step</b>: be still when they hit. Still moving = wrong-footed, slower to react. <b>Double-tap</b> toward a ball out of reach = dive.</div>
+      <div><b>Keyboard swings</b>: hold J topspin / O heavy topspin / I flat / K slice / L lob / U drop, release to swing. Hold time = pace, arrow keys aim.</div>
+      <div><b>Serve</b>: Space or click to toss, then drag and release near the top. Left/right = wide or T. Shift = slice, flick up = kick.</div>
       <div><b>C</b> camera · <b>G</b> debug · <b>Z</b> slow-mo · <b>Esc</b> menu · <b>?demo</b> in the URL = perfect-timing bot</div>
     </div>
   </div>

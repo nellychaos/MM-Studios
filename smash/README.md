@@ -10,19 +10,35 @@ python3 -m http.server 8765 --directory .
 
 Open http://localhost:8765/ for the game and http://localhost:8765/lab.html for the Rally Lab. URL flags: `?play` skips the menu, `?demo` lets a perfect-timing bot play as Scout, `?debug` opens the debug panel.
 
-Tests: `node test.js` (41 checks: physics, shot model, rules, scoring, AI, determinism, balance). Balance sweep: `node tools/balance.js 25 clay` (a 25 ms timing-noise bot against every opponent on one surface).
+Tests: `node test.js` (physics, shot model, rules, scoring, footwork, strokes, opponent variety, AI, determinism, balance). Balance sweep: `node tools/balance.js 25 clay` (a 25 ms timing-noise bot against every opponent on one surface).
 
 ## Controls
 
-| Action | Mouse / touch | Keyboard |
-|---|---|---|
-| Move | Assist runs you to the ball | WASD. With Assist: W takes it early, S drops back, A/D run around it |
-| Groundstroke | Drag: direction = aim, length = pace, release = swing | Hold J drive, K slice, L lob, U drop, I flat. Release to swing. Hold time = pace. Arrow keys aim |
-| Shot shape | Shift = slice, flick up at the end = lob, Alt = flat, tiny tap = drop | (keys above) |
-| Serve | Click to toss, then drag and release near the top. Left/right = wide or T. Shift = slice, flick up = kick | Space to toss, then hold J flat / K slice / L kick and release |
-| Other | | C camera, G debug, Z slow-mo, Esc menu |
+The assist always runs Scout to the ball. WASD has two meanings, shown by the ring around Scout:
 
-Timing is the core skill: release early and the ball is pulled across your body, release late and it is pushed the other way. The timing ring (Beginner and Intermediate guides) closes onto the ball and turns green at the moment to release.
+| Phase | Ring | WASD |
+|---|---|---|
+| The ball goes away (your hit until theirs) | Blue: POSITION | Hold W to rush the net, S to drop back, A/D to shade. Let go and Scout holds that spot |
+| The ball comes to you (their hit until yours) | Orange: FOOTWORK | W = step in, take it on the rise (more pace, smaller window). S = drop back, let it fall (more time and topspin). A/D = shuffle: a tap is one step, hold to keep going. Away from the ball = open stance (cross-court), into it = closed (down the line). Hold to run around the backhand |
+
+- **Split step:** be still when the opponent hits. Still moving with keys held = wrong-footed (+0.22 s to react).
+- **Dive:** double-tap toward a ball the assist marks as out of reach. More speed and reach, an automatic weak block, then about 1 s on the floor.
+
+| Swing | Mouse / touch drag | Keyboard |
+|---|---|---|
+| Aim, pace, timing | Direction = aim, length = pace, release = swing | Hold to load pace, release to swing, arrow keys aim |
+| Topspin | Whip the end of the drag upward (harder whip = more spin, less pace) | J (O = heavy topspin) |
+| Flat | Stop before you release | I |
+| Slice | Hook back down at the end (or hold Shift) | K |
+| Drop shot | Short drag with a hook, or a tiny tap | U (or a quick tap of K) |
+| Lob | Drag toward yourself | L |
+| Serve | Click or Space to toss, drag and release near the top. Shift = slice, flick up = kick | Space, then J flat / K slice / L kick |
+
+Each stroke has its own timing window (half-volley 0.6x, flat 0.75x, topspin 1x, slice 1.15x). A flat ball from below 0.75 m needs lift, so it gets extra height scatter; topspin cancels it. Hitting while still running adds scatter. Other keys: C camera, G debug, Z slow-mo, Esc menu.
+
+## Opponents send different problems
+
+Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, short angle, deep moonball). `node tools/variety.js` prints what each one sends Scout. On hard court the median contact height is about 0.86 m against Steffi Grass (flat and slice) and about 1.77 m against Bunny Borg (heavy topspin). The test bot that reads the ball (S against high balls, W on short balls, lift on low balls, flat on comfortable balls inside the court) beats the neutral bot against Borg and Chomp, 58% to 49%.
 
 ## Files
 
@@ -30,11 +46,11 @@ Timing is the core skill: release early and the ball is pulled across your body,
 |---|---|
 | `config.js` | All tuning: court, ball, surfaces, racquets, hitting, serve, guides, opponents, formats |
 | `physics.js` | Ball flight (drag, Magnus), bounce (COR + friction with grip), net, shot aiming solver. Pure, deterministic |
-| `sim.js` | One point: serve, faults and lets, rally rules, movement assist, contact model (`shotModel`, `serveModel`), opponent AI, demo bot |
+| `sim.js` | One point: serve, faults and lets, rally rules, movement assist, two-phase WASD, split step, dive, contact model (`shotModel`, `serveModel`), opponent AI with shot mixes, demo bot (`read: true` = reads the ball) |
 | `scoring.js` | Tennis scoring: deuce and advantage, tiebreaks, sets, break/set/match point calls |
 | `game.js`, `index.html` | Canvas renderer (perspective, five cameras), input, HUD, match flow |
 | `lab.js`, `lab.html` | Rally Lab: side view, top view with scatter, timing sweep, surface and racquet comparisons |
-| `test.js`, `tools/balance.js` | Checks and the balance sweep |
+| `test.js`, `tools/balance.js`, `tools/variety.js` | Checks, the balance sweep, and what each opponent sends Scout |
 
 ## How the model works (short version)
 
@@ -49,5 +65,7 @@ Timing is the core skill: release early and the ball is pulled across your body,
 
 - Surfaces change the ball correctly (see the Rally Lab), but rally length still varies only a little by surface in the balance sweep. The AI error model needs more surface pressure.
 - Mouse drag mapping assumes the Broadcast or Follow camera.
+- The drag-shape thresholds (whip ratio 1.3, stop ratio 0.35, hook 5 px) are first guesses and need a playtest.
+- Beginner tiers do not yet choose the footwork for you.
 - No change of ends, no doubles, no wind, no sound, no art. Scout is a capsule with ears.
 - No leaderboard or daily mode yet. The sim is deterministic, so a server can replay a seed plus an input log to verify a score.

@@ -68,6 +68,28 @@
       baseScatterDeg: 0.25,  // elevation scatter at 40 m/s with a sweet contact (grows with speed^2)
       depthMargin: [1.4, 0.45]
     },
+    // ---- FOOTWORK (Phase A). WASD has two meanings: POSITION while the ball goes away, FOOTWORK while it comes to you ----
+    foot: {
+      shuffleStep: 0.3, shuffleRate: 1.0, shuffleMax: 1.8, // A/D in the footwork phase: a tap is one step, hold to keep going
+      posSpeed: 1.0,                 // position phase: share of top speed while WASD is held
+      inPace: 1.06, inWindow: 0.8,   // W (step in, take it on the rise): more pace, smaller timing window
+      backPace: 0.9, backWindow: 1.2, backTop: 1.15, // S (drop back, let it fall): more time and margin, less pace, more topspin
+      openTop: 1.15, closedPace: 1.04, // stance from the shuffle: away from the ball = open (cross-court), into it = closed (line)
+      stanceGood: 0.85, stanceBad: 1.2, // scatter x when the stance suits / fights the aim
+      movingV: 2.5, movingScatter: 0.3, movingDeg: 1.4, // still running at contact: more scatter
+      splitV: 1.5, wrongFoot: 0.22,  // moving faster than splitV (keys held) at the opponent's contact = wrong-footed: +0.22 s to react
+      aiWrongFootV: 3.5, aiWrongFoot: 0.12,
+      dive: { window: 0.25, boost: 1.6, dur: 0.4, reach: 0.8, down: 0.9, qCap: 0.65, power: 0.4 } // double-tap toward the ball when stretched
+    },
+    // ---- STROKES: each has its own timing window and risk ----
+    strokes: {
+      window: { drive: 1.0, flat: 0.75, slice: 1.15, lob: 1.1, drop: 0.8, volley: 0.9, smash: 0.85, 'half-volley': 0.6, block: 1.3 },
+      topMin: 0.4, topMax: 1.4, pacePerSpin: 0.22, // topspin = topRpm x lerp(topMin, topMax, spin); pace x (1 - pacePerSpin x spin)
+      sliceMin: 0.6, sliceMax: 1.4,
+      halfVolleyS: 0.12,             // contact within this long after the bounce, below 0.5 m = half-volley
+      vCap: 43,                      // groundstroke pace cap, m/s (155 km/h) before racquet power
+      lowZ: 0.75, lowDeg: 2.2        // below lowZ a flat ball needs lift: extra elevation scatter (deg per m below), topspin cancels it
+    },
     // ---- GUIDES BY TIER (human timing help) ----
     guides: {
       full: { kTiming: 0.6, window: 1.2, path: true, ring: true, bounce: true },
@@ -76,16 +98,16 @@
     },
     // ---- OPPONENTS: difficulty = who you face (retired legends only, rabbit names) ----
     // serve1/serve2 m/s, serveErr deg, pace m/s, top rpm, depth m inside baseline, aggr 0..1 (how close to the lines),
-    // sliceBH = chance of a backhand slice, netRush = approach after a short ball, serveVolley, lob, drop,
+    // mix = neutral-ball shot mix (rally, heavy topspin, flat, slice, short angle, deep moonball), sliceBH = chance of a backhand slice, netRush = approach after a short ball, serveVolley, lob, drop,
     // err deg / depthErr m (scatter on a neutral ball), timingSd ms, speed m/s, react s, hand +1 RH / -1 LH
     opponents: {
       machine: { name: 'Ball machine', tier: 'practice', style: 'Feeds only', machine: true },
-      dusty:   { name: 'Dusty Warren', tier: 'beginner', style: 'Club hitter', serve1: 34, serve2: 27, serveErr: 1.6, pace: 21, top: 1500, depth: 2.6, aggr: 0.2, sliceBH: 0.3, netRush: 0.05, serveVolley: 0, lob: 0.15, drop: 0.02, err: 4.2, depthErr: 1.6, timingSd: 26, speed: 4.8, react: 0.26, hand: 1 },
-      borg:    { name: 'Bunny Borg', tier: 'intermediate', style: 'Topspin baseliner', serve1: 47, serve2: 38, serveErr: 1.0, pace: 28, top: 2900, depth: 1.8, aggr: 0.45, sliceBH: 0.05, netRush: 0.1, serveVolley: 0, lob: 0.2, drop: 0.03, err: 2.6, depthErr: 1.1, timingSd: 16, speed: 5.8, react: 0.2, hand: 1 },
-      martina: { name: 'Martina Navrabbitova', tier: 'advanced', style: 'Lefty serve and volley', serve1: 50, serve2: 40, serveErr: 0.9, pace: 27, top: 1600, depth: 1.8, aggr: 0.6, sliceBH: 0.6, netRush: 0.7, serveVolley: 0.75, lob: 0.1, drop: 0.08, err: 2.2, depthErr: 1.0, timingSd: 13, speed: 6.2, react: 0.18, hand: -1 },
-      chomp:   { name: 'Michael Chomp', tier: 'advanced', style: 'Counterpuncher', serve1: 46, serve2: 37, serveErr: 0.9, pace: 25, top: 2500, depth: 2.0, aggr: 0.35, sliceBH: 0.15, netRush: 0.05, serveVolley: 0, lob: 0.3, drop: 0.02, err: 1.8, depthErr: 0.9, timingSd: 11, speed: 6.8, react: 0.15, hand: 1 },
-      pete:    { name: 'Pete Hopras', tier: 'elite', style: 'Big server', serve1: 58, serve2: 45, serveErr: 0.8, pace: 31, top: 1900, depth: 1.6, aggr: 0.7, sliceBH: 0.25, netRush: 0.5, serveVolley: 0.45, lob: 0.08, drop: 0.03, err: 1.7, depthErr: 0.85, timingSd: 10, speed: 6.3, react: 0.16, hand: 1 },
-      steffi:  { name: 'Steffi Grass', tier: 'elite', style: 'Forehand hunter', serve1: 52, serve2: 41, serveErr: 0.8, pace: 33, top: 2200, depth: 1.5, aggr: 0.75, sliceBH: 0.7, netRush: 0.2, serveVolley: 0, lob: 0.08, drop: 0.04, err: 1.6, depthErr: 0.8, timingSd: 9, speed: 7.0, react: 0.14, hand: 1 }
+      dusty:   { name: 'Dusty Warren', tier: 'beginner', style: 'Club hitter', serve1: 34, serve2: 27, serveErr: 1.6, pace: 21, top: 1500, depth: 2.6, aggr: 0.2, sliceBH: 0.3, netRush: 0.05, serveVolley: 0, lob: 0.15, drop: 0.02, err: 4.2, depthErr: 1.6, timingSd: 26, speed: 4.8, react: 0.26, hand: 1, mix: { rally: 0.85, deep: 0.1, slice: 0.05 } },
+      borg:    { name: 'Bunny Borg', tier: 'intermediate', style: 'Topspin baseliner', serve1: 47, serve2: 38, serveErr: 1.0, pace: 28, top: 2900, depth: 1.8, aggr: 0.45, sliceBH: 0.05, netRush: 0.1, serveVolley: 0, lob: 0.2, drop: 0.03, err: 2.6, depthErr: 1.1, timingSd: 16, speed: 5.8, react: 0.2, hand: 1, mix: { rally: 0.3, heavy: 0.4, deep: 0.15, angle: 0.15 } },
+      martina: { name: 'Martina Navrabbitova', tier: 'advanced', style: 'Lefty serve and volley', serve1: 50, serve2: 40, serveErr: 0.9, pace: 27, top: 1600, depth: 1.8, aggr: 0.6, sliceBH: 0.6, netRush: 0.7, serveVolley: 0.75, lob: 0.1, drop: 0.08, err: 2.2, depthErr: 1.0, timingSd: 13, speed: 6.2, react: 0.18, hand: -1, mix: { slice: 0.4, rally: 0.25, angle: 0.2, flat: 0.15 } },
+      chomp:   { name: 'Michael Chomp', tier: 'advanced', style: 'Counterpuncher', serve1: 46, serve2: 37, serveErr: 0.9, pace: 25, top: 2500, depth: 2.0, aggr: 0.35, sliceBH: 0.15, netRush: 0.05, serveVolley: 0, lob: 0.3, drop: 0.02, err: 1.8, depthErr: 0.9, timingSd: 11, speed: 6.8, react: 0.15, hand: 1, mix: { deep: 0.35, rally: 0.3, heavy: 0.2, slice: 0.1, angle: 0.05 } },
+      pete:    { name: 'Pete Hopras', tier: 'elite', style: 'Big server', serve1: 58, serve2: 45, serveErr: 0.8, pace: 31, top: 1900, depth: 1.6, aggr: 0.7, sliceBH: 0.25, netRush: 0.5, serveVolley: 0.45, lob: 0.08, drop: 0.03, err: 1.7, depthErr: 0.85, timingSd: 10, speed: 6.3, react: 0.16, hand: 1, mix: { flat: 0.45, rally: 0.3, slice: 0.15, angle: 0.1 } },
+      steffi:  { name: 'Steffi Grass', tier: 'elite', style: 'Forehand hunter', serve1: 52, serve2: 41, serveErr: 0.8, pace: 33, top: 2200, depth: 1.5, aggr: 0.75, sliceBH: 0.7, netRush: 0.2, serveVolley: 0, lob: 0.08, drop: 0.04, err: 1.6, depthErr: 0.8, timingSd: 9, speed: 7.0, react: 0.14, hand: 1, mix: { flat: 0.45, rally: 0.2, slice: 0.2, angle: 0.15 } }
     },
     tiers: {
       practice:     { label: 'Practice',     guides: 'full' },

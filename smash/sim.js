@@ -37,7 +37,8 @@
       shots: 0, result: null, deadUntil: 0, pauseUntil: 0, fb: null, lastShot: null, log: [], practice: !!style.machine
     };
     const mk = (who, f, hand, speed, accel, react) => ({ who, f, hand, x: 0, y: f * -(C.court.L + 0.8), vx: 0, vy: 0, speed: speed * sf.move, accel, react,
-      plan: null, swing: null, anim: null, keys: { w: 0, a: 0, s: 0, d: 0 }, atNet: false, passed: false, home: null });
+      plan: null, swing: null, anim: null, keys: { w: 0, a: 0, s: 0, d: 0 }, atNet: false, passed: false, home: null,
+      fwd: 'neutral', shuffle: 0, keyT: { a: 0, d: 0 }, posHeld: false, reactBall: react, diveUntil: -1, downUntil: -1 });
     S.pl = { H: mk('H', 1, C.player.handed, C.player.speed, C.player.accel, C.player.assistReact),
              O: style.machine ? mk('O', -1, 1, 0, 1, 0) : mk('O', -1, style.hand, style.speed, 16, style.react) };
     if (S.practice) startFeed(S, 0.7); else setupServe(S);
@@ -48,7 +49,7 @@
     const C = S.C, L = C.court.L, sv = S.pl[S.server], rc = S.pl[other(S.server)];
     const right = s => (S.side === 'deuce' ? 1 : -1) * s.f; // x sign of this player's deuce/ad half
     sv.x = right(sv) * 0.7; sv.y = sv.f * -(L + 0.15); rc.x = right(rc) * 2.6; rc.y = rc.f * -(L + 0.9);
-    for (const p of [sv, rc]) { p.vx = p.vy = 0; p.plan = null; p.swing = null; p.atNet = false; p.passed = false; }
+    for (const p of [sv, rc]) { p.vx = p.vy = 0; p.plan = null; p.swing = null; p.atNet = false; p.passed = false; newBall(p); p.posHeld = false; }
     S.phase = 'ready'; S.ball = handBall(S, sv); S.lastHitter = null; S.bounces = 0; S.serving = false; S.cord = false; S.netHit = false; S.touched = false;
     if (S.server === 'O') S.aiTossTick = S.tick + Math.round((0.9 + 0.4 * S.r()) * C.hz);
   }
@@ -62,23 +63,51 @@
     const a = F.elev != null ? Ph.aimShot(C, P0, { x: tx, y: ty }, sp, F.top, 0, { elev: F.elev }) : Ph.aimShot(C, P0, { x: tx, y: ty }, sp, F.top, 0);
     S.ball = Ph.launch(C, P0, a.az, a.elev, a.speed, F.top, 0); S.feedKind = key;
     S.phase = 'play'; S.lastHitter = 'O'; S.lastHitTick = S.tick; S.bounces = 0; S.serving = false; S.cord = S.netHit = false;
-    for (const p of Object.values(S.pl)) { p.plan = null; p.passed = false; }
+    for (const p of Object.values(S.pl)) { p.plan = null; p.passed = false; newBall(p); }
     S.log.push({ tick: S.tick, type: 'feed', kind: key });
   }
 
   // ---- inputs (stamped with S.tick by the caller) ----
-  // { type:'keys', w,a,s,d } | { type:'toss' } | { type:'swing', ax:-1..1, power:0..1, kind:'drive'|'slice'|'lob'|'drop'|'flat' (serve: 'flat'|'slice'|'kick') }
+  // { type:'keys', w,a,s,d } | { type:'dive', dir } | { type:'toss' }
+  // { type:'swing', ax:-1..1, power:0..1, spin:0..1, kind:'drive'|'flat'|'slice'|'lob'|'drop' (serve: 'flat'|'slice'|'kick') }
+  // WASD means POSITION while the ball goes away and FOOTWORK while it comes to Scout (the assist does the running).
+  function footworkPhase(S, P) { return S.phase === 'play' && S.lastHitter && S.lastHitter !== P.who && !P.passed; }
+  function newBall(P) { P.fwd = 'neutral'; P.shuffle = 0; P.reactBall = P.react; }
+  function setFwd(S, P, pref) { if (P.fwd === pref) return; P.fwd = pref; if (P.plan) P.plan = computePlan(S, P) || P.plan; }
   function input(S, ev) {
-    const H = S.pl.H, C = S.C;
-    if (ev.type === 'keys') { H.keys = { w: +!!ev.w, a: +!!ev.a, s: +!!ev.s, d: +!!ev.d }; return; }
+    const H = S.pl.H, C = S.C, F = C.foot;
+    if (ev.type === 'keys') {
+      const prev = H.keys, k = { w: +!!ev.w, a: +!!ev.a, s: +!!ev.s, d: +!!ev.d }; H.keys = k;
+      if (footworkPhase(S, H)) { // feet stay where you put them until the next ball
+        if (k.w && !prev.w) setFwd(S, H, 'in'); if (k.s && !prev.s) setFwd(S, H, 'back');
+        for (const key of ['a', 'd']) if (k[key] && !prev[key]) { H.shuffle = clamp(H.shuffle + (key === 'd' ? 1 : -1) * H.f * F.shuffleStep, -F.shuffleMax, F.shuffleMax); H.keyT[key] = S.tick; }
+      } else if (k.w || k.a || k.s || k.d) H.posHeld = true;
+      return;
+    }
+    if (ev.type === 'dive') { tryDive(S, H, ev.dir); return; }
     if (ev.type === 'toss') { if (S.phase === 'ready' && S.server === 'H') toss(S, H); return; }
     if (ev.type === 'swing') {
       if (H.swing) return; // one swing at a time
-      const power = clamp(ev.power ?? 0.7, 0, 1);
+      const power = clamp(ev.power ?? 0.7, 0, 1), spin = ev.spin == null ? null : clamp(ev.spin, 0, 1);
       if (S.phase === 'ready' && S.server === 'H') { toss(S, H); return; }
       if (S.phase === 'toss' && S.server === 'H') { H.swing = { tick: S.tick, dur: C.serve.swingDur * S.kit.pickup, ax: clamp(ev.ax || 0, -1, 1), power, kind: ev.kind || 'flat', serve: true }; return; }
-      if (S.phase === 'play' || S.phase === 'dead' || S.phase === 'feedwait') H.swing = { tick: S.tick, dur: swingDur(S, H, power), ax: clamp(ev.ax || 0, -1, 1), power, kind: ev.kind || 'drive' };
+      if (S.phase === 'play' || S.phase === 'dead' || S.phase === 'feedwait') H.swing = { tick: S.tick, dur: swingDur(S, H, power), ax: clamp(ev.ax || 0, -1, 1), power, spin, kind: ev.kind || 'drive' };
     }
+  }
+  // dive / lunge: only when the assist says the ball is out of reach. More speed and reach, a weak block, then Scout is on the floor.
+  function tryDive(S, P, dir) {
+    const D = S.C.foot.dive, hz = S.C.hz;
+    if (!footworkPhase(S, P) || !P.plan || P.plan.ok || S.tick < P.downUntil || S.tick <= P.diveUntil) return;
+    P.diveUntil = S.tick + Math.round(D.dur * hz); P.downUntil = P.diveUntil + Math.round(D.down * hz); P.diveDir = dir;
+    if (P.who === 'H') S.fb = { tick: S.tick, text: 'DIVE', sub: 'full stretch' };
+    S.log.push({ tick: S.tick, type: 'dive', who: P.who });
+  }
+  // the opponent just hit: were you balanced (split step) or still moving?
+  function splitStep(S, P) {
+    const F = S.C.foot, v = Math.hypot(P.vx, P.vy);
+    newBall(P);
+    if (P.who === 'H') { const moving = (P.keys.w || P.keys.a || P.keys.s || P.keys.d) && v > F.splitV; if (moving) { P.reactBall = P.react + F.wrongFoot; S.fb = { tick: S.tick, text: 'WRONG-FOOTED', sub: 'still moving when they hit' }; } }
+    else if (v > F.aiWrongFootV) P.reactBall = P.react + F.aiWrongFoot;
   }
   function swingDur(S, P, power) {
     const C = S.C, kit = P.who === 'H' ? S.kit : S.oppKit, pl = P.plan;
@@ -116,7 +145,8 @@
   // ---- plan: where to meet the incoming ball (shared by Scout's movement assist and the AI) ----
   function computePlan(S, P) {
     const C = S.C, A = C.ai, H = C.hit, f = P.f, fl = Ph.flight(C, S.ball, S.sf, { maxBounces: 2, maxT: 4 });
-    const nearNet = Math.abs(P.y) < A.volleyZoneY || P.atNet, canVolley = !S.serving && nearNet;
+    const pref = P.who === 'H' ? P.fwd : 'neutral';
+    const nearNet = Math.abs(P.y) < A.volleyZoneY || P.atNet, canVolley = !S.serving && (nearNet || (pref === 'in' && Math.abs(P.y) < 8.5));
     const cands = [];
     for (const p of fl.pts) {
       const [t, x, y, z, vx, vy, vz, b] = p;
@@ -138,9 +168,14 @@
     if (!choice) {
       const gs = cands.filter(c => !c.volley);
       // ideal: first point after the apex at comfortable height, or the point where it goes far behind the baseline
-      let iIdeal = gs.findIndex(c => c.vz < 0 && c.z <= A.idealZ);
-      const deep = gs.findIndex(c => c.y * f < -(C.court.L + 3.5));
-      if (iIdeal < 0 || (deep >= 0 && deep < iIdeal)) iIdeal = deep >= 0 ? deep : gs.length - 1;
+      // W: take it on the rise; S: let it fall and go deeper
+      let iIdeal = -1;
+      if (pref === 'in') iIdeal = gs.findIndex(c => c.vz > 0 && c.z >= 0.7);
+      if (iIdeal < 0) {
+        iIdeal = gs.findIndex(c => c.vz < 0 && c.z <= (pref === 'back' ? 0.8 : A.idealZ));
+        const deep = gs.findIndex(c => c.y * f < -(C.court.L + (pref === 'back' ? 5 : 3.5)));
+        if (iIdeal < 0 || (deep >= 0 && deep < iIdeal)) iIdeal = deep >= 0 ? deep : gs.length - 1;
+      }
       const order = []; for (let i = iIdeal; i < gs.length; i += 3) order.push(i); for (let i = iIdeal - 3; i >= 0; i -= 3) order.push(i);
       for (const i of order) { const c = place(gs[i]); if (c.z < A.zLo || c.z > 2.4) continue; if (c.ok) { choice = c; break; } }
       if (!choice) { let best = null; for (const g of gs) { const c = place(g); if (!best || c.dist - c.can < best.dist - best.can) best = c; } choice = best; }
@@ -157,28 +192,37 @@
     const diff = clamp(stretch + Math.max(0, vin - 13) / 16 + (plan.cz < 0.45 ? 0.25 : plan.cz > 1.8 ? 0.15 : 0) + Math.max(0, 1.0 - plan.t) * 0.8, 0, 1.3);
     const humanNet = Math.abs(H.y) < 6.5, open = -Math.sign(H.x || 1), aimW = K.W - C.ai.aimMargin;
     const width = aimW * (0.45 + 0.4 * st.aggr * (1 - Math.min(1, diff)));
-    let kind = 'drive', tx = 0, ty = f * (K.L - st.depth), pace = st.pace * (1 - 0.3 * Math.min(1, diff)), top = st.top, approach = false;
+    let kind = 'drive', tx = 0, ty = f * (K.L - st.depth), pace = st.pace * (1 - 0.3 * Math.min(1, diff)), top = st.top, approach = false, shot = 'situational', elev = null;
     if (plan.cz >= C.hit.smashZ && plan.volley !== false) { kind = 'smash'; tx = open * width; ty = f * (K.L - 2.5); }
     else if (humanNet && r() < st.lob * 1.6) { kind = 'lob'; tx = (r() - 0.5) * 2; ty = f * (K.L - 1.6); }
     else if (humanNet) { kind = 'drive'; tx = (r() < 0.55 ? open : -open) * aimW; pace *= 1.05; ty = f * (K.L - 3.5); }
     else if (H.y * H.f < -(K.L + 1.5) && Math.abs(plan.cy) < C.ai.dropMaxY && r() < st.drop * 4 && diff < 0.5) { kind = 'drop'; tx = (r() - 0.5) * 3; ty = f * C.hit.dropDepth; }
     else if (diff > 0.95) { kind = r() < 0.5 ? 'lob' : 'slice'; tx = (r() - 0.5) * 2; ty = f * (K.L - 2.2); pace *= 0.8; }
     else {
+      // neutral ball: the opponent's own shot mix (Phase B) gives Scout different problems to read
       const zone = pick(r, { cross: 0.5, line: 0.2 + 0.2 * st.aggr, away: 0.3 });
-      const sx = Math.sign(O.x || 1);
+      const sx = Math.sign(O.x || 1), short = Math.abs(plan.cy) < 7.5 && diff < 0.5;
       tx = (zone === 'cross' ? -sx : zone === 'line' ? sx : open) * width;
-      if (!plan.fore && r() < st.sliceBH) { kind = 'slice'; top = -1500; pace *= 0.85; }
-      if (Math.abs(plan.cy) < 7.5 && diff < 0.5) { pace *= 1.08; tx = open * aimW * (0.7 + 0.3 * st.aggr); if (r() < st.netRush) approach = true; }
+      shot = pick(r, st.mix || { rally: 1 });
+      if (!plan.fore && r() < st.sliceBH) shot = 'slice';
+      if (short) shot = r() < 0.55 ? 'flat' : 'angle';
+      switch (shot) {
+        case 'heavy': top = Math.max(st.top * 1.4, 3000); pace *= 0.88; ty = f * (K.L - st.depth * 0.8); break;
+        case 'flat': kind = 'flat'; pace *= 1.12; ty = f * (K.L - st.depth - 0.3); break;
+        case 'slice': kind = 'slice'; top = -2000; pace *= 0.85; ty = f * (K.L - st.depth - 0.4); break;
+        case 'angle': top = Math.max(st.top * 1.5, 2600); pace *= 0.78; ty = f * (K.L - 5.0); tx = -sx * (K.W - 1.0); break;
+        case 'deep': kind = 'lob'; elev = 0.36; top = 2400; ty = f * (K.L - 1.3); tx *= 0.5; break;
+      }
+      if (short) { pace *= 1.08; if (shot === 'flat') tx = open * aimW * (0.7 + 0.3 * st.aggr); if (r() < st.netRush) approach = true; }
     }
     if (plan.volley && kind !== 'smash') { kind = 'volley'; tx = open * width; ty = f * (K.L - 2.4); pace = 0.6 * st.pace; top = -600; }
     const err = gauss(r) * st.timingSd * (1 + 1.5 * diff) / 1000;
-    return { kind, tx, ty, pace, top, approach, diff, err };
+    return { kind, tx, ty, pace, top, approach, diff, err, shot, elev };
   }
 
-  // contact plane (y) for P: the AI and Scout's movement assist commit to the planned contact point; manual movement uses the body
+  // contact plane (y) for P: the AI and Scout's movement assist commit to the planned contact point
   function contactPlane(S, P) {
-    const H = S.C.hit, live = P.plan && !P.passed && (P.who === 'O' || S.setup.assist !== false);
-    const y = live ? P.plan.cy + (P.who === 'H' ? (P.keys.w - P.keys.s) * 1.2 : 0) : P.y + P.f * H.ahead;
+    const y = P.plan && !P.passed ? P.plan.cy : P.y + P.f * S.C.hit.ahead;
     return P.f * Math.min(-0.05, y * P.f);
   }
 
@@ -201,7 +245,7 @@
       const ct = crossTick(S, O); if (ct) O.swing.tick = ct - Math.round(O.swing.dur * C.hz) + Math.round(O.swing.ai.err * C.hz);
     }
     if (S.phase === 'ready' && S.server === 'O' && S.tick >= S.aiTossTick) { toss(S, O); return; }
-    if (S.phase === 'play' && S.lastHitter === 'H' && !O.plan && !O.passed && S.tick >= S.lastHitTick + Math.round(O.react * C.hz)) {
+    if (S.phase === 'play' && S.lastHitter === 'H' && !O.plan && !O.passed && S.tick >= S.lastHitTick + Math.round(O.reactBall * C.hz)) {
       const plan = computePlan(S, O); if (!plan) { O.passed = true; return; }
       O.plan = plan; const intent = aiIntent(S, O, plan);
       const dur = swingDur(S, O, 0.7);
@@ -209,27 +253,31 @@
     }
   }
   function humanThink(S) {
-    const C = S.C, H = S.pl.H;
-    if (S.phase === 'play' && S.lastHitter === 'O' && !H.plan && !H.passed && S.tick >= S.lastHitTick + Math.round(H.react * C.hz)) H.plan = computePlan(S, H) || null;
+    const C = S.C, H = S.pl.H, F = C.foot;
+    if (S.phase === 'play' && S.lastHitter === 'O' && !H.plan && !H.passed && S.tick >= S.lastHitTick + Math.round(H.reactBall * C.hz)) H.plan = computePlan(S, H) || null;
     if (S.phase === 'play' && H.plan && !H.passed && S.tick % 4 === 0) { const ct = crossTick(S, H); if (ct) H.plan.tick = ct; }
+    if (footworkPhase(S, H) && H.keys.a !== H.keys.d) { const key = H.keys.a ? 'a' : 'd'; if (S.tick - H.keyT[key] > 0.15 * C.hz) H.shuffle = clamp(H.shuffle + (key === 'd' ? 1 : -1) * H.f * F.shuffleRate / C.hz, -F.shuffleMax, F.shuffleMax); }
   }
 
   // ---- movement ----
   function movePlayer(S, P, dt) {
-    const C = S.C, K = C.court;
+    const C = S.C, K = C.court, F = C.foot, isH = P.who === 'H';
     if (P.speed === 0) return;
-    if (S.phase === 'ready' || S.phase === 'toss' || S.phase === 'between' || S.phase === 'feedwait' && P.who === 'O') { P.vx = P.vy = 0; return; }
+    if (S.tick < P.downUntil && S.tick > P.diveUntil) { P.vx *= 0.85; P.vy *= 0.85; P.x += P.vx * dt; P.y += P.vy * dt; return; } // on the floor after a dive
+    const frozen = S.phase === 'between' || (S.phase === 'feedwait' && !isH) || ((S.phase === 'ready' || S.phase === 'toss') && (!isH || S.server === 'H'));
+    if (frozen) { P.vx = P.vy = 0; return; }
+    const boost = S.tick <= P.diveUntil ? F.dive.boost : 1, k = P.keys, mx = k.d - k.a, my = k.w - k.s;
     let tx = null, ty = null, vxDes = null, vyDes = null;
-    const k = P.keys, mx = k.d - k.a, my = k.w - k.s, assist = P.who === 'O' || S.setup.assist !== false;
-    const live = S.phase === 'play' && P.plan && !P.passed;
-    if (P.who === 'H' && (!assist || (!live && (mx || my)))) { const n = Math.hypot(mx, my) || 1; vxDes = mx / n * P.speed * (mx || my ? 1 : 0); vyDes = my / n * P.speed * (mx || my ? 1 : 0); }
-    else if (live) { tx = P.plan.px + (P.who === 'H' ? mx * 0.7 : 0); ty = P.plan.py + (P.who === 'H' ? my * 1.2 : 0); }
+    if (footworkPhase(S, P) && P.plan) { tx = P.plan.px + (isH ? P.shuffle : 0); ty = P.plan.py; }   // FOOTWORK: the assist runs you there
+    else if (isH && (mx || my)) { const n = Math.hypot(mx, my); vxDes = mx / n * P.speed * F.posSpeed; vyDes = my / n * P.speed * F.posSpeed; } // POSITION: you choose
+    else if (isH && (P.posHeld || S.phase === 'ready' || S.phase === 'toss')) { tx = P.x; ty = P.y; } // hold the spot you chose (or your return position)
     else {
       const homeY = P.atNet ? P.f * -C.ai.netY : P.f * -(K.L + C.ai.recoverBehind);
-      if (P.who === 'H' && Math.abs(P.y) < 7) { tx = P.x; ty = P.y; } else { tx = clamp(P.x, -1.2, 1.2) * 0.5; ty = homeY; }
+      if (isH && Math.abs(P.y) < 7) { tx = P.x; ty = P.y; } else { tx = clamp(P.x, -1.2, 1.2) * 0.5; ty = homeY; }
     }
-    if (vxDes == null) { const dx = tx - P.x, dy = ty - P.y, d = Math.hypot(dx, dy); const sp = Math.min(P.speed, Math.sqrt(2 * P.accel * d)); vxDes = d > 1e-4 ? dx / d * sp : 0; vyDes = d > 1e-4 ? dy / d * sp : 0; }
-    let dvx = vxDes - P.vx, dvy = vyDes - P.vy; const dv = Math.hypot(dvx, dvy), lim = P.accel * dt;
+    const top = P.speed * boost, acc = P.accel * boost;
+    if (vxDes == null) { const dx = tx - P.x, dy = ty - P.y, d = Math.hypot(dx, dy); const sp = Math.min(top, Math.sqrt(2 * acc * d)); vxDes = d > 1e-4 ? dx / d * sp : 0; vyDes = d > 1e-4 ? dy / d * sp : 0; }
+    let dvx = vxDes - P.vx, dvy = vyDes - P.vy; const dv = Math.hypot(dvx, dvy), lim = acc * dt;
     if (dv > lim) { dvx *= lim / dv; dvy *= lim / dv; }
     P.vx += dvx; P.vy += dvy; P.x += P.vx * dt; P.y += P.vy * dt;
     P.x = clamp(P.x, -9, 9); P.y = P.f * clamp(P.y * P.f, -(K.L + 6), -0.25);
@@ -275,83 +323,118 @@
     P.anim = { tick: sw.tick, dur: sw.dur, serve: true }; P.swing = null;
     S.phase = 'play'; S.serving = true; S.lastHitter = P.who; S.lastHitTick = S.tick; S.bounces = 0; S.cord = S.netHit = false; S.shots = 1; S.touched = false;
     if (!isH && S.r() < S.style.serveVolley) P.atNet = true;
-    R.plan = null; R.passed = false;
+    R.plan = null; R.passed = false; splitStep(S, R); if (isH) P.posHeld = false;
     S.log.push({ tick: S.tick, type: 'serve', who: P.who, n: S.serveNo, speed: a.speed });
   }
 
+  // which stroke this contact is (for its timing window)
+  function strokeOf(C, kind, z, volley, halfVolley) {
+    if (z >= C.hit.smashZ && (volley || z >= 2.3) && kind !== 'lob' && kind !== 'drop') return 'smash'; // a high bouncing ball is a high groundstroke, not a smash
+    if (volley && kind !== 'drop' && kind !== 'lob') return 'volley';
+    if (halfVolley && kind !== 'lob' && kind !== 'drop') return 'half-volley';
+    return kind;
+  }
   function tryHit(S, prev) {
-    const C = S.C, H = C.hit, B = S.ball, P = S.pl[other(S.lastHitter)];
+    const C = S.C, H = C.hit, F = C.foot, B = S.ball, P = S.pl[other(S.lastHitter)], isH = P.who === 'H';
     if (P.passed || P.speed === 0) return;
     if (S.serving && S.bounces === 0) return; // the serve must bounce
     const ycp = contactPlane(S, P);
     if (!((prev.y - ycp) * P.f > 0 && (B.y - ycp) * P.f <= 0)) return;
     P.passed = true;
-    const sw = P.swing, dx = (B.x - P.x) * P.f * P.hand, adx = Math.abs(dx), z = B.z;
+    const diving = S.tick <= P.diveUntil + Math.round(0.15 * C.hz) && P.diveUntil >= 0 && S.tick >= P.diveUntil - Math.round(F.dive.dur * C.hz);
+    let sw = P.swing; const dx = (B.x - P.x) * P.f * P.hand, adx = Math.abs(dx), z = B.z;
+    if (!sw && diving) sw = P.swing = { tick: S.tick - Math.round(0.2 * C.hz), dur: 0.2, ax: 0, power: F.dive.power, kind: 'block', block: true }; // the dive plays the ball for you
     if (!sw) return;
-    const arrive = sw.tick + Math.round(sw.dur * C.hz), err = (arrive - S.tick) / C.hz;
-    const win = H.window * (P.who === 'H' ? S.guides.window : 1);
-    const say = (text, sub) => { if (P.who === 'H') S.fb = { tick: S.tick, text, sub }; };
+    const arrive = sw.tick + Math.round(sw.dur * C.hz), err = sw.block ? 0 : (arrive - S.tick) / C.hz;
+    const halfVolley = S.bounces === 1 && S.tick - S.lastBounceTick <= C.strokes.halfVolleyS * C.hz && z < 0.5;
+    const stroke = strokeOf(C, sw.block ? 'block' : isH ? sw.kind : sw.ai.kind, z, S.bounces === 0, halfVolley);
+    const win = H.window * (isH ? S.guides.window : 1) * (C.strokes.window[stroke] || 1) * (isH ? (P.fwd === 'in' ? F.inWindow : P.fwd === 'back' ? F.backWindow : 1) : 1);
+    const reach = H.reach + (diving ? F.dive.reach : 0);
+    const say = (text, sub) => { if (isH) S.fb = { tick: S.tick, text, sub }; };
     if (sw.tick > S.tick) { P.swing = null; say('TOO LATE', 'swing started after the ball arrived'); return; }
-    if (adx < H.reachMin || adx > H.reach || z < H.zMin || z > H.zMax) { P.anim = { tick: sw.tick, dur: sw.dur, fore: dx >= 0 }; P.swing = null; say('MISSED', adx > H.reach ? 'out of reach' : z > H.zMax ? 'too high' : z < H.zMin ? 'too low' : 'too close to the body'); return; }
-    if (Math.abs(err) > win) { P.anim = { tick: sw.tick, dur: sw.dur, fore: dx >= 0 }; P.swing = null; say(err < 0 ? 'EARLY' : 'LATE', 'missed · ' + (err > 0 ? '+' : '') + Math.round(err * 1000) + ' ms'); return; }
-    doHit(S, P, err, dx, prev);
+    if (adx < H.reachMin || adx > reach || z < H.zMin || z > H.zMax) { P.anim = { tick: sw.tick, dur: sw.dur, fore: dx >= 0 }; P.swing = null; say('MISSED', adx > reach ? 'out of reach' : z > H.zMax ? 'too high' : z < H.zMin ? 'too low' : 'too close to the body'); return; }
+    if (Math.abs(err) > win) { P.anim = { tick: sw.tick, dur: sw.dur, fore: dx >= 0 }; P.swing = null; say(err < 0 ? 'EARLY' : 'LATE', 'missed · ' + (err > 0 ? '+' : '') + Math.round(err * 1000) + ' ms · ' + stroke + ' window ' + Math.round(win * 1000) + ' ms'); return; }
+    doHit(S, P, err, dx, prev, { halfVolley, diving });
   }
 
   // pure groundstroke/volley model (shared with the Rally Lab): contact geometry + timing + intent -> target, pace, spin, deterministic
-  // direction error, and the 1-sigma random scatter terms. o = { kit, isH, hand, f, fore, adx, z, err, vin, volley, kind, p, ax, ai, kTimingMul }
+  // direction error, and the 1-sigma random scatter terms.
+  // o = { kit, isH, hand, f, fore, adx, z, err, vin, volley, halfVolley, kind, p, ax, spin, ai, kTimingMul, cx, foot: { fwd, stance, moving }, qCap }
   function shotModel(C, o) {
-    const H = C.hit, K = C.court, kit = o.kit, f = o.f, AI = o.ai, p = o.isH ? o.p : 0.7;
-    let kind = o.kind;
-    if (o.z >= H.smashZ && kind !== 'lob' && kind !== 'drop') kind = 'smash';
-    else if (o.volley && kind !== 'drop' && kind !== 'lob') kind = 'volley';
+    const H = C.hit, K = C.court, Fo = C.foot, St = C.strokes, kit = o.kit, f = o.f, AI = o.ai, p = o.isH ? o.p : 0.7, foot = o.foot || {};
+    let kind = o.kind === 'block' ? 'block' : strokeOf(C, o.kind, o.z, o.volley, o.halfVolley);
     const zIdeal = kind === 'smash' ? 2.3 : o.volley ? 1.1 : H.zIdeal;
     const off = Math.hypot((o.adx - (o.fore ? H.d0Fore : H.d0Back)) * H.offScale.x, (o.z - zIdeal) * H.offScale.z, o.err * H.offScale.t);
-    const frame = off > kit.headR, sweet = off <= kit.sweetR, q = sweet ? 1 : clamp(1 - 0.45 * (off - kit.sweetR) / (kit.headR - kit.sweetR), 0.3, 1);
+    const frame = off > kit.headR, sweet = off <= kit.sweetR;
+    const mv = Math.max(0, (foot.moving || 0) - Fo.movingV); // still running at contact
+    let q = sweet ? 1 : clamp(1 - 0.45 * (off - kit.sweetR) / (kit.headR - kit.sweetR), 0.3, 1);
+    q *= Math.max(0.7, 1 - 0.05 * mv); if (o.qCap != null) q = Math.min(q, o.qCap);
     let tx, ty, speed, top, side = 0, elev = null;
     if (o.isH) { tx = o.ax * (K.W - C.ai.aimMargin); ty = f * (K.L - lerp(H.depthMargin[0], H.depthMargin[1], p)); speed = kit.power * lerp(H.vMin, H.vMax, p) + H.rebound * o.vin; }
     else { tx = AI.tx; ty = AI.ty; speed = AI.pace + H.rebound * o.vin * 0.5; }
-    top = (o.isH ? H.topRpm * (0.6 + 0.6 * p) : (AI.top || H.topRpm)) * kit.spin;
+    const sp = o.spin == null ? 0.45 : o.spin; // swing shape: 0 = barely brushed, 1 = full whip (Scout); the AI brings its own rpm
+    if (o.isH) { top = H.topRpm * lerp(St.topMin, St.topMax, sp) * kit.spin; speed *= 1 - St.pacePerSpin * sp; }
+    else top = (AI.top || H.topRpm) * kit.spin;
+    const base = o.isH ? kit.power * lerp(H.vMin, H.vMax, p) : AI.pace;
     switch (kind) {
-      case 'flat': top = H.flatRpm; speed *= 1.06; break;
-      case 'slice': top = -H.sliceRpm * kit.spin; speed *= 0.85; side = 300 * o.hand * (o.fore ? 1 : -1); break;
-      case 'lob': top = H.lobRpm * kit.spin; elev = lerp(H.lobElev[0], H.lobElev[1], o.isH ? p : 0.5); ty = f * (K.L - 1.6); break;
-      case 'drop': top = -H.dropRpm * kit.spin; elev = H.dropElev; ty = f * H.dropDepth; break;
+      case 'flat': top = H.flatRpm; speed = (o.isH ? base + H.rebound * o.vin : speed) * 1.06; break;
+      case 'slice': top = o.isH ? -H.sliceRpm * lerp(St.sliceMin, St.sliceMax, o.spin == null ? 0.5 : o.spin) * kit.spin : (AI.top < 0 ? AI.top : -H.sliceRpm) * kit.spin; speed = (o.isH ? base + H.rebound * o.vin : speed) * 0.85; side = 300 * o.hand * (o.fore ? 1 : -1); break;
+      case 'lob': top = H.lobRpm * kit.spin; elev = AI && AI.elev != null ? AI.elev : lerp(H.lobElev[0], H.lobElev[1], o.isH ? p : 0.5); ty = AI ? AI.ty : f * (K.L - 1.6); break;
+      case 'drop': top = -H.dropRpm * kit.spin; elev = H.dropElev; ty = AI ? AI.ty : f * H.dropDepth; break;
+      case 'half-volley': top = 400; speed = 0.45 * base + 0.4 * o.vin; ty = f * (K.L - 2.5); break;
+      case 'block': top = -800; speed = 0.35 * base + 0.3 * o.vin; ty = f * (K.L - 3); break;
       case 'volley': top = -600; speed = 0.55 * (o.isH ? kit.power * lerp(H.vMin, H.vMax, p) : AI.pace) + 0.35 * o.vin; ty = f * (K.L - (o.isH ? lerp(3.5, 1.8, p) : 2.4)); break;
       case 'smash': top = 300; speed = H.vSmash * kit.power * (o.isH ? 0.75 + 0.25 * p : 0.9); ty = f * (K.L - 2.5); break;
     }
     if (!o.volley && kind !== 'smash') { if (o.z < 0.45) speed *= 0.7 + 0.3 * o.z / 0.45; else if (o.z > 1.8) speed *= 0.9; }
+    // footwork: W steps in (pace), S drops back (margin, spin); stance from the shuffle suits cross-court (open) or the line (closed)
+    if (foot.fwd === 'in') speed *= Fo.inPace; else if (foot.fwd === 'back') { speed *= Fo.backPace; if (top > 0) top *= Fo.backTop; }
+    if (foot.stance === 'open' && top > 0) top *= Fo.openTop; else if (foot.stance === 'closed') speed *= Fo.closedPace;
+    const cx = o.cx || 0, cross = Math.abs(cx) > 0.4 && tx * cx < 0, line = Math.abs(cx) > 0.4 && tx * cx > 0;
+    const stanceMul = foot.stance === 'open' ? (cross ? Fo.stanceGood : line ? Fo.stanceBad : 1) : foot.stance === 'closed' ? (line ? Fo.stanceGood : cross ? 1.05 : 1) : 1;
+    const moveMul = 1 + Fo.movingScatter * mv;
     // timing rotates the shot: early pulls across the body, late pushes (CCW = toward the hitter's left)
     const azDet = (o.fore ? 1 : -1) * o.hand * H.kTiming * (o.kTimingMul ?? 1) * -o.err;
     const sc = (o.isH ? kit.scatter : 1) * H.scatterDeg * DEG;
+    if (kind !== 'smash') speed = Math.min(speed, St.vCap * kit.power);
     speed *= 0.62 + 0.38 * q;
+    // a low ball has to be lifted: flat and lightly spun shots from below lowZ get extra height scatter (more pace, more risk)
+    const lift = top > 0 ? clamp(top / 3000, 0, 1) : top < 0 ? 0.6 : 0;
+    const lowRisk = !o.volley && kind !== 'lob' && kind !== 'drop' ? Math.max(0, St.lowZ - o.z) * (1 - lift) * St.lowDeg * DEG * Math.pow(speed / 30, 2) : 0;
     if (frame) { speed *= 0.4; top = 0; side = 0; }
-    return { kind, tx, ty, speed, top, side, elev, azDet, off, q, frame, sweet,
-      sigAzQ: (1 - q) * sc, sigTwist: (off / kit.headR) * (o.vin / 30) * 3 * DEG / kit.stability, sigElevQ: (1 - q) * sc * 0.35,
-      sigAzBase: o.isH ? 0.6 * DEG * kit.scatter : 0, sigElevBase: o.isH ? 0.25 * DEG * kit.scatter : 0 };
+    return { kind, tx, ty, speed, top, side, elev, azDet, off, q, frame, sweet, stance: foot.stance || 'neutral', fwd: foot.fwd || 'neutral',
+      sigAzQ: (1 - q) * sc * stanceMul * moveMul, sigTwist: (off / kit.headR) * (o.vin / 30) * 3 * DEG / kit.stability, sigElevQ: Math.hypot((1 - q) * sc * 0.35 * moveMul, lowRisk),
+      sigAzBase: o.isH ? 0.6 * DEG * kit.scatter * stanceMul : 0, sigElevBase: o.isH ? 0.25 * DEG * kit.scatter : 0, sigMove: mv * Fo.movingDeg * DEG };
   }
 
-  function doHit(S, P, err, dx, prev) {
+  function stanceOf(P, B) { if (Math.abs(P.shuffle) < 0.05) return 'neutral'; return Math.sign(P.shuffle) === (Math.sign(B.x - P.x) || 1) ? 'closed' : 'open'; }
+  function doHit(S, P, err, dx, prev, ex) {
+    ex = ex || {};
     const C = S.C, B = S.ball, r = S.r, sw = P.swing, isH = P.who === 'H', kit = isH ? S.kit : S.oppKit, f = P.f;
     const fore = dx >= 0, vin = Math.hypot(B.vx, B.vy, B.vz), volley = S.bounces === 0, AI = isH ? null : sw.ai;
-    const m = shotModel(C, { kit, isH, hand: P.hand, f, fore, adx: Math.abs(dx), z: B.z, err, vin, volley, kind: isH ? sw.kind : AI.kind, p: sw.power, ax: sw.ax, ai: AI, kTimingMul: isH ? S.guides.kTiming : 1 });
+    const foot = isH ? { fwd: P.fwd, stance: stanceOf(P, B), moving: Math.hypot(P.vx, P.vy) } : null;
+    const m = shotModel(C, { kit, isH, hand: P.hand, f, fore, adx: Math.abs(dx), z: B.z, err, vin, volley, halfVolley: ex.halfVolley, kind: sw.block ? 'block' : isH ? sw.kind : AI.kind,
+      p: sw.power, ax: sw.ax, spin: sw.spin, ai: AI, kTimingMul: isH ? S.guides.kTiming : 1, cx: B.x, foot, qCap: sw.block ? C.foot.dive.qCap : null });
     const kind = m.kind;
     let ty = m.ty; if (!isH && kind !== 'lob' && kind !== 'drop') ty += f * -gauss(r) * S.style.depthErr * (0.5 + AI.diff) * 0.5;
     let azErr = m.azDet + gauss(r) * m.sigAzQ + gauss(r) * m.sigTwist, elevErr = gauss(r) * m.sigElevQ;
     if (!isH) { azErr += gauss(r) * S.style.err * DEG * (0.5 + 1.5 * AI.diff); elevErr += gauss(r) * S.style.err * 0.25 * DEG * (0.5 + AI.diff); }
-    else { azErr += gauss(r) * m.sigAzBase; elevErr += gauss(r) * m.sigElevBase; }
+    else { azErr += gauss(r) * m.sigAzBase + gauss(r) * m.sigMove; elevErr += gauss(r) * m.sigElevBase; }
     if (m.frame) { azErr += gauss(r) * 30 * DEG; elevErr += (gauss(r) * 15 + 6) * DEG; }
     const P0 = { x: B.x, y: B.y, z: B.z };
     const a = Ph.aimShot(C, P0, { x: m.tx, y: ty }, m.speed, m.top, m.side, m.elev != null ? { elev: m.elev } : null);
     S.ball = Ph.launch(C, P0, a.az + azErr, a.elev + elevErr, a.speed, m.top, m.side);
-    S.lastShot = { who: P.who, kind, fore, volley, speed: a.speed, rpm: Math.round(Math.abs(m.top)), spin: m.top >= 0 ? 'topspin' : 'backspin', err, q: m.q, frame: m.frame, sweet: m.sweet, off: m.off };
-    if (isH) S.fb = { tick: S.tick, text: m.frame ? 'FRAME' : Math.abs(err) <= 0.02 ? 'PERFECT' : err < 0 ? 'EARLY' : 'LATE',
-      sub: (err >= 0 ? '+' : '') + Math.round(err * 1000) + ' ms · ' + (m.frame ? 'frame' : m.sweet ? 'sweet' : 'off-centre') + ' · ' + Math.round(a.speed * 3.6) + ' km/h · ' + Math.round(Math.abs(m.top)).toLocaleString('en') + ' rpm ' + (fore ? 'forehand ' : 'backhand ') + kind };
+    S.lastShot = { who: P.who, kind, fore, volley, speed: a.speed, rpm: Math.round(Math.abs(m.top)), spin: m.top >= 0 ? 'topspin' : 'backspin', err, q: m.q, frame: m.frame, sweet: m.sweet, off: m.off, fwd: m.fwd, stance: m.stance, shot: AI && AI.shot };
+    if (isH) { const ft = [m.fwd === 'in' ? 'stepped in' : m.fwd === 'back' ? 'dropped back' : '', m.stance !== 'neutral' ? m.stance + ' stance' : ''].filter(Boolean).join(', ');
+      S.fb = { tick: S.tick, text: m.frame ? 'FRAME' : Math.abs(err) <= 0.02 ? 'PERFECT' : err < 0 ? 'EARLY' : 'LATE',
+        sub: (err >= 0 ? '+' : '') + Math.round(err * 1000) + ' ms · ' + (m.frame ? 'frame' : m.sweet ? 'sweet' : 'off-centre') + ' · ' + Math.round(a.speed * 3.6) + ' km/h · ' + Math.round(Math.abs(m.top)).toLocaleString('en') + ' rpm ' + (fore ? 'forehand ' : 'backhand ') + kind + (ft ? ' · ' + ft : '') }; }
     P.anim = { tick: sw.tick, dur: sw.dur, fore, kind }; P.swing = null; P.plan = null;
     if (!isH && AI.approach) P.atNet = true;
     if (isH && Math.abs(P.y) < 7) P.atNet = true;
     S.lastHitter = P.who; S.lastHitTick = S.tick; S.bounces = 0; S.serving = false; S.cord = S.netHit = false; S.shots++; S.touched = true;
-    const R = S.pl[other(P.who)]; R.plan = null; R.passed = false;
-    S.log.push({ tick: S.tick, type: 'hit', who: P.who, kind, speed: a.speed, err, q: m.q });
+    const R = S.pl[other(P.who)]; R.plan = null; R.passed = false; splitStep(S, R);
+    if (isH) { P.posHeld = false; newBall(P); }
+    S.log.push({ tick: S.tick, type: 'hit', who: P.who, kind, speed: a.speed, err, q: m.q, fwd: m.fwd, stance: m.stance, shot: AI && AI.shot, z: B.z });
   }
 
   // ---- rules ----
@@ -397,7 +480,7 @@
       case 'play': {
         const prev = { ...S.ball }, ev = Ph.stepBall(C, S.ball, dt, S.sf);
         if (ev) { const evs = ev.also ? [ev.also, ev] : [ev];
-          for (const e of evs) { if (e.type === 'cord') S.cord = true; else if (e.type === 'net') S.netHit = true; else if (e.type === 'bounce') { S.log.push({ tick: S.tick, type: 'bounce', x: e.x, y: e.y }); onBounce(S, e); if (S.phase !== 'play') break; } } }
+          for (const e of evs) { if (e.type === 'cord') S.cord = true; else if (e.type === 'net') S.netHit = true; else if (e.type === 'bounce') { S.lastBounceTick = S.tick; S.log.push({ tick: S.tick, type: 'bounce', x: e.x, y: e.y }); onBounce(S, e); if (S.phase !== 'play') break; } } }
         if (S.phase === 'play' && ev && ev.type === 'cord') { for (const P of Object.values(S.pl)) if (P.plan) P.plan = computePlan(S, P) || P.plan; }
         if (S.phase === 'play') tryHit(S, prev);
         if (S.phase === 'play') { const B = S.ball; // ball dies: rolled out, or left the area
@@ -418,10 +501,19 @@
       const tx = S.tick + Math.round(t * C.hz), dur = s.swingDur * S.kit.pickup;
       if (S.tick >= tx - Math.round(dur * C.hz) + Math.round((opt.errMs || 0) * C.hz / 1000)) evs.push({ type: 'swing', ax: S.side === 'deuce' ? 0.6 : -0.6, power: opt.servePower ?? 0.6, kind: S.serveNo === 1 ? 'flat' : 'kick' });
     }
+    // opt.read: choose footwork and swing shape from the incoming ball, the way a good player reads it
+    if (opt.read && footworkPhase(S, H) && H.plan && H.botRead !== S.lastHitTick) {
+      H.botRead = S.lastHitTick; const pl = H.plan, short = Math.abs(pl.cy) < 9.5;
+      H.botFwd = pl.cz > 1.45 ? 's' : short && pl.cz > 0.6 ? 'w' : null;
+      if (H.botFwd) { evs.push({ type: 'keys', [H.botFwd]: 1 }); evs.push({ type: 'keys' }); }
+    }
     if (S.phase === 'play' && S.lastHitter === 'O' && H.plan && !H.swing && !H.passed) {
-      const power = opt.power ?? 0.65, dur = swingDur(S, H, power);
+      let power = opt.power ?? 0.65, kind = opt.kind || 'drive', spin = opt.spin ?? 0.45;
+      if (opt.read) { const pl = H.plan; // low ball: lift it with topspin or slice; comfortable ball inside the court: flatten it
+        if (pl.cz < 0.6) { spin = 0.85; power = 0.55; } else if (Math.abs(pl.cy) < 10.5 && pl.cz > 0.8 && pl.cz < 1.4) { kind = 'flat'; power = 0.75; } else if (pl.cz > 1.6) { spin = 0.7; } }
+      const dur = swingDur(S, H, power);
       if (H.botFor !== S.lastHitTick) { H.botFor = S.lastHitTick; H.botErr = opt.rand ? gauss(opt.rand) * (opt.noiseMs || 0) : 0; } // the bot's own rng: never touches the sim's
-      if (S.tick >= H.plan.tick - Math.round(dur * C.hz) + Math.round(((opt.errMs || 0) + H.botErr) * C.hz / 1000)) evs.push({ type: 'swing', ax: ((S.shots * 7) % 5 - 2) / 2.5, power, kind: opt.kind || 'drive' });
+      if (S.tick >= H.plan.tick - Math.round(dur * C.hz) + Math.round(((opt.errMs || 0) + H.botErr) * C.hz / 1000)) evs.push({ type: 'swing', ax: ((S.shots * 7) % 5 - 2) / 2.5, power, spin, kind });
     }
     return evs;
   }
@@ -438,6 +530,6 @@
     return S;
   }
 
-  const API = { rng, gauss, racquetKit, create, input, step, run, bot, computePlan, crossTick, shotModel, serveModel, swingDur, inServiceBox, courtCall, other };
+  const API = { rng, gauss, racquetKit, create, input, step, run, bot, computePlan, crossTick, shotModel, serveModel, strokeOf, footworkPhase, splitStep, swingDur, inServiceBox, courtCall, other };
   if (isNode) module.exports = API; else root.SmashSim = API;
 })(this);
