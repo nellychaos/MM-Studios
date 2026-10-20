@@ -90,11 +90,15 @@
       vCap: 43,                      // groundstroke pace cap, m/s (155 km/h) before racquet power
       lowZ: 0.75, lowDeg: 2.2        // below lowZ a flat ball needs lift: extra elevation scatter (deg per m below), topspin cancels it
     },
-    // ---- GUIDES BY TIER (human timing help) ----
+    // ---- DIFFICULTY (the helper). Every tier has every shot and mechanic; tiers only change how forgiving it is. ----
+    // window = timing window x, kTiming = how far a timing error turns the shot x, sweet = sweet spot size x,
+    // strokeSpread = how much the stroke windows differ (0 = all the same, 1 = full), lowRisk / moving / wrongFoot = penalty x,
+    // coach: 'full' (reads the ball and tells you the pattern, then reviews your shot), 'hints' (names the ball), 'after' (reviews only), 'none'
     guides: {
-      full: { kTiming: 0.6, window: 1.2, path: true, ring: true, bounce: true },
-      zone: { kTiming: 0.85, window: 1.0, path: false, ring: false, bounce: true },
-      none: { kTiming: 1.0, window: 1.0, path: false, ring: false, bounce: false }
+      beginner:     { label: 'Coach', window: 1.6, kTiming: 0.5, sweet: 1.4, strokeSpread: 0.5, lowRisk: 0.4, moving: 0.5, wrongFoot: 0.4, path: true, ring: true, bounce: true, coach: 'full' },
+      intermediate: { label: 'Hints', window: 1.3, kTiming: 0.7, sweet: 1.2, strokeSpread: 0.75, lowRisk: 0.7, moving: 0.75, wrongFoot: 0.7, path: true, ring: true, bounce: true, coach: 'hints' },
+      advanced:     { label: 'Light', window: 1.05, kTiming: 0.9, sweet: 1.05, strokeSpread: 1, lowRisk: 0.9, moving: 0.9, wrongFoot: 0.9, path: false, ring: false, bounce: true, coach: 'after' },
+      elite:        { label: 'Off', window: 1.0, kTiming: 1.0, sweet: 1.0, strokeSpread: 1, lowRisk: 1, moving: 1, wrongFoot: 1, path: false, ring: false, bounce: false, coach: 'none' }
     },
     // ---- OPPONENTS: difficulty = who you face (retired legends only, rabbit names) ----
     // serve1/serve2 m/s, serveErr deg, pace m/s, top rpm, depth m inside baseline, aggr 0..1 (how close to the lines),
@@ -110,11 +114,11 @@
       steffi:  { name: 'Steffi Grass', tier: 'elite', style: 'Forehand hunter', serve1: 52, serve2: 41, serveErr: 0.8, pace: 33, top: 2200, depth: 1.5, aggr: 0.75, sliceBH: 0.7, netRush: 0.2, serveVolley: 0, lob: 0.08, drop: 0.04, err: 1.6, depthErr: 0.8, timingSd: 9, speed: 7.0, react: 0.14, hand: 1, mix: { flat: 0.45, rally: 0.2, slice: 0.2, angle: 0.15 } }
     },
     tiers: {
-      practice:     { label: 'Practice',     guides: 'full' },
-      beginner:     { label: 'Beginner',     guides: 'full' },
-      intermediate: { label: 'Intermediate', guides: 'full' },
-      advanced:     { label: 'Advanced',     guides: 'zone' },
-      elite:        { label: 'Elite',        guides: 'none' }
+      practice:     { label: 'Practice',     guides: 'beginner' },
+      beginner:     { label: 'Beginner',     guides: 'beginner' },
+      intermediate: { label: 'Intermediate', guides: 'intermediate' },
+      advanced:     { label: 'Advanced',     guides: 'advanced' },
+      elite:        { label: 'Elite',        guides: 'elite' }
     },
     defaultOpponent: 'borg',
     // ---- AI ----

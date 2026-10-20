@@ -60,9 +60,9 @@
     const fore = v('side') === 'fore', volley = v('volley') === '1';
     const P0 = { x: +v('cx'), y: +v('cy'), z: +v('z') };
     const foot = { fwd: v('fwd'), stance: v('stance'), moving: +v('moving') };
-    const m = Sim.shotModel(C, { kit, isH: true, hand: 1, f: 1, fore, adx: +v('adx'), z: +v('z'), err, vin: +v('vin'), volley, kind, p: +v('p'), ax: +v('ax'), spin: +v('spin'), kTimingMul: g.kTiming, cx: +v('cx'), foot });
-    const stroke = Sim.strokeOf(C, kind, +v('z'), volley, false), F = C.foot;
-    const win = C.hit.window * g.window * (C.strokes.window[stroke] || 1) * (foot.fwd === 'in' ? F.inWindow : foot.fwd === 'back' ? F.backWindow : 1);
+    const m = Sim.shotModel(C, { kit, isH: true, hand: 1, f: 1, fore, adx: +v('adx'), z: +v('z'), err, vin: +v('vin'), volley, kind, p: +v('p'), ax: +v('ax'), spin: +v('spin'), kTimingMul: g.kTiming, cx: +v('cx'), foot, assist: g });
+    const stroke = Sim.strokeOf(C, kind, +v('z'), volley, false), F = C.foot, sp = x => 1 + (x - 1) * g.strokeSpread;
+    const win = C.hit.window * g.window * sp(C.strokes.window[stroke] || 1) * sp(foot.fwd === 'in' ? F.inWindow : foot.fwd === 'back' ? F.backWindow : 1);
     const missed = Math.abs(err) > win || +v('adx') > C.hit.reach || +v('adx') < C.hit.reachMin;
     const a = Ph.aimShot(C, P0, { x: m.tx, y: m.ty }, m.speed, m.top, m.side, m.elev != null ? { elev: m.elev } : null);
     const mk = (dA, dE) => Ph.launch(C, P0, a.az + m.azDet + dA, a.elev + dE, a.speed, m.top, m.side);

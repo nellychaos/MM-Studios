@@ -36,6 +36,19 @@ The assist always runs Scout to the ball. WASD has two meanings, shown by the ri
 
 Each stroke has its own timing window (half-volley 0.6x, flat 0.75x, topspin 1x, slice 1.15x). A flat ball from below 0.75 m needs lift, so it gets extra height scatter; topspin cancels it. Hitting while still running adds scatter. Other keys: C camera, G debug, Z slow-mo, Esc menu.
 
+## Difficulty is a helper, not a feature list
+
+Every tier has every shot and mechanic: footwork, positioning, split step, dive and swing shapes. The tier only changes how forgiving it is (`config.guides`). By default the helper matches the opponent's tier, and the menu can override it.
+
+| Helper | Timing window | Timing turn | Sweet spot | Stroke window gaps | Penalties (low ball, running, wrong foot) | Guides | Coach |
+|---|---|---|---|---|---|---|---|
+| Coach (Beginner) | 1.6x | 0.5x | 1.4x | half | 0.4-0.5x | path, ring, bounce | reads the ball and tells you the pattern, then reviews your shot |
+| Hints (Intermediate) | 1.3x | 0.7x | 1.2x | three quarters | 0.7-0.75x | path, ring, bounce | names the ball (HIGH BALL, SHORT BALL...) |
+| Light (Advanced) | 1.05x | 0.9x | 1.05x | full | 0.9x | bounce only | reviews your shot afterwards |
+| Off (Elite) | 1x | 1x | 1x | full | 1x | none | none |
+
+The coach and the reading test bot use the same read (`sim.readBall`): high ball = S and whip up, short ball = W and flatten it, low ball = lift it, wide ball = open stance cross-court, rally ball = deep topspin.
+
 ## Opponents send different problems
 
 Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, short angle, deep moonball). `node tools/variety.js` prints what each one sends Scout. On hard court the median contact height is about 0.86 m against Steffi Grass (flat and slice) and about 1.77 m against Bunny Borg (heavy topspin). The test bot that reads the ball (S against high balls, W on short balls, lift on low balls, flat on comfortable balls inside the court) beats the neutral bot against Borg and Chomp, 58% to 49%.
@@ -66,6 +79,5 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 - Surfaces change the ball correctly (see the Rally Lab), but rally length still varies only a little by surface in the balance sweep. The AI error model needs more surface pressure.
 - Mouse drag mapping assumes the Broadcast or Follow camera.
 - The drag-shape thresholds (whip ratio 1.3, stop ratio 0.35, hook 5 px) are first guesses and need a playtest.
-- Beginner tiers do not yet choose the footwork for you.
 - No change of ends, no doubles, no wind, no sound, no art. Scout is a capsule with ears.
 - No leaderboard or daily mode yet. The sim is deterministic, so a server can replay a seed plus an input log to verify a score.

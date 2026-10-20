@@ -113,7 +113,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 { // split step: still moving (keys held) when the opponent hits = slower reaction; still = normal
   const S = Sim.create(C, { seed: 9, opp: 'borg', surface: 'hard', server: 'H', side: 'deuce' }), H = S.pl.H;
   H.keys = { w: 1, a: 0, s: 0, d: 0 }; H.vy = 4; Sim.splitStep(S, H);
-  ok(Math.abs(H.reactBall - (H.react + C.foot.wrongFoot)) < 1e-9 && S.fb.text === 'WRONG-FOOTED', `rushing in as they hit: wrong-footed, reaction ${H.react}s -> ${H.reactBall.toFixed(2)}s`);
+  ok(Math.abs(H.reactBall - (H.react + C.foot.wrongFoot * S.guides.wrongFoot)) < 1e-9 && S.fb.text === 'WRONG-FOOTED', `rushing in as they hit: wrong-footed, reaction ${H.react}s -> ${H.reactBall.toFixed(2)}s`);
   H.keys = { w: 0, a: 0, s: 0, d: 0 }; H.vy = 0.3; Sim.splitStep(S, H);
   ok(H.reactBall === H.react, 'balanced at the split: normal reaction'); }
 { const kit = Sim.racquetKit(C, 'carrot100'), base = { kit, isH: true, hand: 1, f: 1, fore: true, adx: 0.8, z: 0.95, vin: 20, volley: false, kind: 'drive', p: 0.7, ax: 0, err: 0 };
@@ -128,6 +128,25 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(run.sigMove > 0 && run.q < neu.q, 'hitting while still running adds scatter and costs quality');
   ok(Sim.strokeOf(C, 'drive', 2.1, false, false) === 'drive' && Sim.strokeOf(C, 'drive', 2.1, true, false) === 'smash', 'a high bouncing ball is a high groundstroke; a high ball in the air is a smash');
 }
+// ---- difficulty: tiers change forgiveness, never the features ----
+{ const G = C.guides, win = (g, stroke) => C.hit.window * g.window * (1 + ((C.strokes.window[stroke] || 1) - 1) * g.strokeSpread);
+  ok(win(G.beginner, 'flat') > win(G.elite, 'flat') * 1.7, `Beginner flat window ${Math.round(win(G.beginner, 'flat') * 1000)} ms vs Elite ${Math.round(win(G.elite, 'flat') * 1000)} ms`);
+  ok(win(G.beginner, 'flat') < win(G.beginner, 'drive') && win(G.beginner, 'half-volley') < win(G.beginner, 'flat'), 'Beginner keeps the stroke order (half-volley < flat < topspin), only the gaps are smaller');
+  ok(Object.values(G).every(g => g.strokeSpread > 0), 'no tier removes a stroke or a mechanic');
+  const kit = Sim.racquetKit(C, 'carrot100'), base = { kit, isH: true, hand: 1, f: 1, fore: true, adx: 0.55, z: 0.95, vin: 20, volley: false, kind: 'drive', p: 0.7, ax: 0, err: 0 };
+  const b = Sim.shotModel(C, { ...base, assist: G.beginner }), e = Sim.shotModel(C, { ...base, assist: G.elite });
+  ok(b.sweet && !e.sweet, 'the same slightly cramped contact is sweet with the Beginner helper, off-centre at Elite');
+  const lowB = Sim.shotModel(C, { ...base, adx: 0.8, z: 0.3, kind: 'flat', assist: G.beginner }), lowE = Sim.shotModel(C, { ...base, adx: 0.8, z: 0.3, kind: 'flat', assist: G.elite });
+  ok(lowB.sigElevQ < lowE.sigElevQ, 'a flat ball from low is still risky at Beginner, just less so'); }
+{ const S = Sim.create(C, { seed: 21, opp: 'borg', surface: 'hard', server: 'O', side: 'deuce' }), H = S.pl.H;
+  while (S.tick < 30 * C.hz && !(Sim.footworkPhase(S, H) && H.plan)) Sim.step(S);
+  const rec = H.rec, pl = H.plan;
+  ok(rec && rec.label && rec.how, `the coach reads the ball: "${rec && rec.label}: ${rec && rec.how}" (contact ${pl.cz.toFixed(2)} m)`);
+  H.plan = { ...pl, cz: 1.8, volley: false }; ok(Sim.readBall(S, H).fwd === 'back', 'high ball: the coach says drop back (S)');
+  H.plan = { ...pl, cz: 1.0, cy: -7, volley: false }; ok(Sim.readBall(S, H).fwd === 'in' && Sim.readBall(S, H).kind === 'flat', 'short comfortable ball: step in (W) and flatten it');
+  H.plan = { ...pl, cz: 0.4, volley: false }; ok(Sim.readBall(S, H).spin > 0.7 && Sim.readBall(S, H).kind !== 'flat', 'low ball: lift it, not flat');
+  H.plan = pl; }
+
 // ---- Phase B: opponents send different balls ----
 { const contact = opp => { const z = []; const rand = Sim.rng(4); for (let i = 0; i < 25; i++) { const S = Sim.run(C, { seed: 6100 + i, opp, surface: 'hard', server: 'O', side: i % 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25 }), 120); for (const e of S.log) if (e.type === 'hit' && e.who === 'H') z.push(e.z); } z.sort((a, b) => a - b); return z[z.length >> 1]; };
   const steffi = contact('steffi'), borg = contact('borg');

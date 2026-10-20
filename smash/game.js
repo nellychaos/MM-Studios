@@ -317,7 +317,7 @@
     // context, top right
     const sf = S.sf; ctx.font = '12px system-ui'; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(242,235,232,0.8)';
     ctx.fillText(`${sf.label}, ${sf.city} · ${oppName()} · ${S.kit.name}`, W - pad, pad + 12);
-    ctx.fillText(`Cam: ${CAMS[G.cam].name} (C) · guides ${Object.keys(C.guides).find(k => C.guides[k] === S.guides)}${G.slow ? ' · SLOW-MO' : ''}`, W - pad, pad + 28);
+    ctx.fillText(`Cam: ${CAMS[G.cam].name} (C) · helper ${S.guides.label}${G.slow ? ' · SLOW-MO' : ''}`, W - pad, pad + 28);
     ctx.textAlign = 'left';
     // feedback (Scout's last swing) and calls (FAULT / OUT / ACE)
     const now = S.tick;
@@ -326,6 +326,17 @@
     if (S.call && now - S.call.tick < 1.6 * HZ) { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(10,8,5,0.75)'; ctx.fillRect(W / 2 - 150, H * 0.36 - 34, 300, 58); ctx.fillStyle = S.result && S.result.winner === 'H' ? '#3be37a' : '#F2EBE8';
       ctx.font = '700 26px system-ui'; ctx.fillText(S.call.text, W / 2, H * 0.36); ctx.font = '12px system-ui'; ctx.fillStyle = '#b9b1ab'; ctx.fillText(S.call.sub || '', W / 2, H * 0.36 + 17); ctx.textAlign = 'left'; }
     if (G.banner && G.banner.text && performance.now() - G.banner.t < 1800) { ctx.textAlign = 'center'; ctx.fillStyle = '#FF5408'; ctx.font = '700 30px system-ui'; ctx.fillText(G.banner.text, W / 2, H * 0.27); ctx.textAlign = 'left'; }
+    // coach: the read before contact, then the review of Scout's shot
+    const Hh = S.pl.H, cmode = S.guides.coach;
+    if ((cmode === 'full' || cmode === 'hints') && Hh.rec && Sim.footworkPhase(S, Hh)) {
+      const t1 = Hh.rec.label, t2 = cmode === 'full' ? Hh.rec.how : '';
+      ctx.font = '600 14px system-ui'; const w1 = ctx.measureText(t1).width; ctx.font = '13px system-ui'; const w2 = t2 ? ctx.measureText(t2).width : 0, bw = Math.max(w1, w2) + 28;
+      ctx.fillStyle = 'rgba(10,8,5,0.78)'; ctx.fillRect(W / 2 - bw / 2, H - 92, bw, t2 ? 46 : 28);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#FF5408'; ctx.font = '600 14px system-ui'; ctx.fillText(t1, W / 2, H - 73); if (t2) { ctx.fillStyle = '#F2EBE8'; ctx.font = '13px system-ui'; ctx.fillText(t2, W / 2, H - 55); } ctx.textAlign = 'left';
+    } else if (S.coach && now - S.coach.tick < 2.2 * HZ) {
+      ctx.font = '13px system-ui'; const t = 'Coach: ' + S.coach.text, bw = ctx.measureText(t).width + 24;
+      ctx.fillStyle = 'rgba(10,8,5,0.78)'; ctx.fillRect(W / 2 - bw / 2, H - 82, bw, 26); ctx.textAlign = 'center'; ctx.fillStyle = S.coach.text === 'Good read.' ? '#3be37a' : '#ffd166'; ctx.fillText(t, W / 2, H - 64); ctx.textAlign = 'left';
+    }
     // prompts
     ctx.textAlign = 'center'; ctx.font = '13px system-ui'; ctx.fillStyle = 'rgba(242,235,232,0.85)';
     let prompt = '';
