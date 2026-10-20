@@ -8,7 +8,7 @@
 
   const G = {
     sel: { opp: store('sm_opp') || C.defaultOpponent, surface: store('sm_surface') || C.defaultSurface, racquet: store('sm_racquet') || C.defaultRacquet,
-      format: store('sm_format') || C.defaultFormat, guides: store('sm_guides') || '', drill: store('sm_drill') || '' },
+      format: store('sm_format') || C.defaultFormat, guides: store('sm_guides') || '', drill: store('sm_drill') || '', strings: store('sm_strings') || C.defaultStrings, tension: store('sm_tension') || String(C.defaultTension) },
     match: null, S: null, pointNo: 0, acc: 0, last: 0, slow: false, debug: url.has('debug'), paused: true, cam: +(store('sm_cam') || 0),
     keys: { w: 0, a: 0, s: 0, d: 0, left: 0, right: 0 }, charge: null, drag: null, shift: false, trail: [], path: null, pathKey: null,
     queue: [], demo: url.has('demo'), botRand: Sim.rng(7), scored: false, nextAt: 0, stats: null, marks: [],
@@ -32,23 +32,26 @@
   function menuNotes() {
     const d = $('drill').value, D = C.drills[d], best = drillBest()[d];
     $('drillNote').textContent = d === '' ? 'Play a match against the opponent above.' : d === 'free' ? 'The ball machine mixes every feed. No scoring.' : `${D.teach} ${C.drillBalls} balls.` + (best != null ? ` Best ${best}/${C.drillBalls} (${starsFor(best)} of 3 stars).` : '');
-    const o = C.opponents[$('opp').value], s = C.surfaces[$('surface').value], R = C.racquets[$('racquet').value], kit = Sim.racquetKit(C, $('racquet').value);
+    const o = C.opponents[$('opp').value], s = C.surfaces[$('surface').value], R = C.racquets[$('racquet').value], kit = Sim.racquetKit(C, $('racquet').value, $('strings').value, +$('tension').value);
     $('oppNote').textContent = o.machine ? 'Practice: the machine feeds rally balls, short balls, wide balls, loopers and slice. No scoring.' : `${C.tiers[o.tier].label} · ${o.style} · ${o.hand < 0 ? 'left-handed' : 'right-handed'} · first serve ${Math.round(o.serve1 * 3.6)} km/h`;
     $('surfNote').textContent = `${s.city} · ${s.blurb}`;
-    $('racNote').innerHTML = `${R.blurb}<div class="specs">${R.head} sq in · ${R.mass} g · balance ${R.balance} mm · ${R.mains}x${R.crosses} · RA ${R.ra}</div>
-      <div class="bars">${bar('Sweet spot', kit.sweetR, 0.045)}${bar('Power', kit.power - 0.8, 0.3)}${bar('Spin', kit.spin - 0.8, 0.4)}${bar('Stability', kit.stability - 0.7, 0.45)}${bar('Pick-up', 1.15 - kit.pickup, 0.25)}</div>`;
+    const St = C.strings[$('strings').value];
+    $('racNote').innerHTML = `${R.blurb} ${St.name}: ${St.blurb.toLowerCase()}<div class="specs">${R.head} sq in · ${R.mass} g strung · balance ${R.balance} mm · swingweight ${R.sw} · twistweight ${R.tw} · ${R.mains}x${R.crosses} · RA ${R.ra} · ${kit.tension} lb</div>
+      <div class="bars">${bar('Sweet zone', kit.sweetR - 0.035, 0.025)}${bar('Power', kit.power - 0.85, 0.3)}${bar('Spin', kit.spin - 0.8, 0.6)}${bar('Control', kit.control - 0.8, 0.45)}${bar('Stability', kit.stability - 0.7, 0.6)}${bar('Swing speed', kit.vSwing - 20.5, 2.5)}</div>`;
   }
   function buildMenu() {
     const tiers = ['practice', 'beginner', 'intermediate', 'advanced', 'elite'];
     fill($('opp'), Object.entries(C.opponents).sort((a, b) => tiers.indexOf(a[1].tier) - tiers.indexOf(b[1].tier)).map(([k, o]) => [k, `${o.name} (${C.tiers[o.tier].label})`]), G.sel.opp);
     fill($('surface'), Object.entries(C.surfaces).map(([k, s]) => [k, `${s.label}, ${s.city}`]), G.sel.surface);
     fill($('racquet'), Object.entries(C.racquets).map(([k, r]) => [k, r.name]), G.sel.racquet);
+    fill($('strings'), Object.entries(C.strings).map(([k, v]) => [k, v.name]), G.sel.strings);
+    const tens = []; for (let t = C.racquet.tensionMin; t <= C.racquet.tensionMax; t += 1) tens.push([String(t), t + ' lb']); fill($('tension'), tens, G.sel.tension);
     fill($('format'), Object.entries(C.formats).map(([k, f]) => [k, f.label]), G.sel.format);
     fill($('drill'), [['', 'None: play a match'], ['free', 'Free practice (mixed feeds)'], ...Object.entries(C.drills).map(([k, d]) => [k, d.label])], G.sel.drill);
     $('guides').value = G.sel.guides;
-    for (const id of ['opp', 'surface', 'racquet', 'drill']) $(id).addEventListener('change', menuNotes);
+    for (const id of ['opp', 'surface', 'racquet', 'drill', 'strings', 'tension']) $(id).addEventListener('change', menuNotes);
     menuNotes();
-    $('start').onclick = () => { for (const k of ['opp', 'surface', 'racquet', 'format', 'guides', 'drill']) { G.sel[k] = $(k).value; store('sm_' + k, G.sel[k]); } startMatch(); };
+    $('start').onclick = () => { for (const k of ['opp', 'surface', 'racquet', 'format', 'guides', 'drill', 'strings', 'tension']) { G.sel[k] = $(k).value; store('sm_' + k, G.sel[k]); } startMatch(); };
     $('resume').onclick = () => { $('menu').classList.add('hide'); G.paused = false; };
   }
   function openMenu() { G.paused = true; $('resume').style.display = G.S ? '' : 'none'; $('menu').classList.remove('hide'); }
@@ -66,7 +69,7 @@
   }
   function newPoint() {
     const M = G.match;
-    const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.practice ? 'machine' : G.sel.opp, surface: G.sel.surface, racquet: G.sel.racquet, drill: G.drillId || undefined,
+    const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.practice ? 'machine' : G.sel.opp, surface: G.sel.surface, racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, drill: G.drillId || undefined,
       guides: G.sel.guides || undefined,
       server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : G.drill.n % 2 ? 'ad' : 'deuce' };
     G.S = Sim.create(C, setup); G.trail = []; G.path = null; G.pathKey = null; G.scored = false; G.nextAt = 0; G.queue = [];
@@ -467,7 +470,7 @@
       B ? `ball x ${B.x.toFixed(2)} y ${B.y.toFixed(2)} z ${B.z.toFixed(2)} · v ${(Math.hypot(B.vx, B.vy, B.vz) * 3.6).toFixed(0)} km/h · spin ${Math.round(Math.hypot(B.wx, B.wy, B.wz) / Ph.RPM)} rpm` : 'ball -',
       `Scout x ${Hh.x.toFixed(2)} y ${Hh.y.toFixed(2)} · plan ${Hh.plan ? `t+${Hh.plan.tick - S.tick} z ${Hh.plan.cz.toFixed(2)} ${Hh.plan.fore ? 'FH' : 'BH'}${Hh.plan.volley ? ' volley' : ''} ${Hh.plan.ok ? '' : 'STRETCH'}` : '-'}`,
       `Opp x ${O.x.toFixed(2)} y ${O.y.toFixed(2)} · plan ${O.plan ? `t+${O.plan.tick - S.tick} ${O.swing && O.swing.ai ? O.swing.ai.kind + ' diff ' + O.swing.ai.diff.toFixed(2) : ''}` : '-'}`,
-      `kit ${S.kit.name}: sweet ${(S.kit.sweetR * 100).toFixed(1)} cm · power ${S.kit.power.toFixed(2)} · pickup ${S.kit.pickup.toFixed(2)} · spin ${S.kit.spin.toFixed(2)} · seed ${S.seed}`
+      `kit ${S.kit.name} · ${S.kit.stringsName} ${S.kit.tension} lb: power point ${(S.kit.bestU * 100).toFixed(1)} cm · e_A ${S.kit.eAmax.toFixed(3)} · swing ${S.kit.vSwing.toFixed(1)} m/s` + (S.lastShot && S.lastShot.u != null ? ` · last impact u ${(S.lastShot.u * 100).toFixed(1)} v ${(S.lastShot.v * 100).toFixed(1)} cm e_A ${S.lastShot.eA.toFixed(3)}` : '')
     ];
     ctx.fillStyle = 'rgba(10,8,5,0.8)'; ctx.fillRect(14, H - 130, 560, 96); ctx.fillStyle = '#cfe'; ctx.font = '11px ui-monospace, Menlo, monospace';
     lines.forEach((l, i) => ctx.fillText(l, 22, H - 112 + i * 17));

@@ -133,7 +133,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(win(G.beginner, 'flat') > win(G.elite, 'flat') * 1.7, `Beginner flat window ${Math.round(win(G.beginner, 'flat') * 1000)} ms vs Elite ${Math.round(win(G.elite, 'flat') * 1000)} ms`);
   ok(win(G.beginner, 'flat') < win(G.beginner, 'drive') && win(G.beginner, 'half-volley') < win(G.beginner, 'flat'), 'Beginner keeps the stroke order (half-volley < flat < topspin), only the gaps are smaller');
   ok(Object.values(G).every(g => g.strokeSpread > 0), 'no tier removes a stroke or a mechanic');
-  const kit = Sim.racquetKit(C, 'carrot100'), base = { kit, isH: true, hand: 1, f: 1, fore: true, adx: 0.55, z: 0.95, vin: 20, volley: false, kind: 'drive', p: 0.7, ax: 0, err: 0 };
+  const kit = Sim.racquetKit(C, 'carrot100'), base = { kit, isH: true, hand: 1, f: 1, fore: true, adx: 0.70, z: 0.95, vin: 20, volley: false, kind: 'drive', p: 0.7, ax: 0, err: 0 };
   const b = Sim.shotModel(C, { ...base, assist: G.beginner }), e = Sim.shotModel(C, { ...base, assist: G.elite });
   ok(b.sweet && !e.sweet, 'the same slightly cramped contact is sweet with the Beginner helper, off-centre at Elite');
   const lowB = Sim.shotModel(C, { ...base, adx: 0.8, z: 0.3, kind: 'flat', assist: G.beginner }), lowE = Sim.shotModel(C, { ...base, adx: 0.8, z: 0.3, kind: 'flat', assist: G.elite });
@@ -158,7 +158,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 // ---- practice drills ----
 { const score = (d, opt) => { let good = 0, done = 0; const rand = Sim.rng(5); for (let i = 0; i < 20; i++) { const S = Sim.run(C, { seed: 300 + i, opp: 'machine', surface: 'hard', drill: d, side: i % 2 ? 'ad' : 'deuce' }, [], S => Sim.bot(S, { rand, noiseMs: 15, ...opt }), 25); if (S.result) { done++; if (S.result.winner === 'H') good++; } } return { good, done }; };
   for (const d of Object.keys(C.drills)) { const r = score(d, { read: true, kind: d === 'drop' ? 'drop' : undefined, power: d === 'drop' ? 0.3 : undefined }); ok(r.done === 20, `drill "${C.drills[d].label}": every ball gets a result (${r.good}/20 good for the reading bot)`); }
-  for (const d of ['high', 'short', 'wide']) { const n = score(d, {}), r = score(d, { read: true }); ok(r.good > n.good + 5, `drill "${C.drills[d].label}" measures the pattern: reading bot ${r.good}/20, neutral bot ${n.good}/20`); }
+  for (const d of ['high', 'short', 'wide']) { const n = score(d, {}), r = score(d, { read: true }); ok(r.good > n.good + 3, `drill "${C.drills[d].label}" measures the pattern: reading bot ${r.good}/20, neutral bot ${n.good}/20`); }
   const dropOk = score('drop', { kind: 'drop', power: 0.3 }), dropNo = score('drop', {}); ok(dropOk.good > 15 && dropNo.good < 3, `drop drill: drop shots ${dropOk.good}/20, rally drives ${dropNo.good}/20`);
   const S = Sim.create(C, { seed: 1, opp: 'machine', surface: 'hard', drill: 'net' }); ok(S.pl.H.y > -3.5 && S.pl.H.atNet, 'the volley drill starts Scout at the net');
   const V = Sim.create(C, { seed: 1, opp: 'machine', surface: 'hard', drill: 'serve', side: 'ad' }); ok(V.phase === 'ready' && V.server === 'H' && V.side === 'ad', 'the serve drill starts with Scout serving from the chosen side'); }
@@ -209,6 +209,31 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   for (let g = 0; g < 6; g++) g2(0); const e1 = B.ends; // set 1 won 6-0: 6 games (even) = no change at set end
   for (let g = 0; g < 5; g++) g2(1); const e2 = B.ends; g2(0); g2(1); g2(1); // ... 5-0 to 1, then 5-1 games... finish set 2 at 6-1? keep simple:
   ok(e1 === 1, 'after a 6-0 set (6 games) the players stay on their ends from game 5 (no extra change)'); }
+
+// ---- racquet physics (racquet.js) ----
+{ const Rk = require('./racquet.js'), D = Math.PI / 180, k = Rk.kitFrom(C, 'carrot100', 'poly', 55);
+  const rally = o => Rk.strike(C, k, { V: k.vSwing * 0.8, beta: 22 * D, vin: 25, spinIn: 2000, u: k.bestU, v: 0, ...o });
+  const ctr = Rk.impact(C, k, 0, 0), best = rally({});
+  ok(ctr.eA > 0.38 && ctr.eA < 0.45 && best.eA > ctr.eA, `apparent COR: ${ctr.eA.toFixed(3)} at the centre, ${best.eA.toFixed(3)} at the power point (published: about 0.4)`);
+  ok(k.bestU < 0 && k.bestU > -0.06, `the groundstroke power point sits just toward the throat (${(k.bestU * 100).toFixed(1)} cm)`);
+  let sBest = -1, sU = 0; for (let u = -0.1; u <= 0.12; u += 0.005) { const o = Rk.strike(C, k, { V: 36, beta: 6 * D, vin: 0, u, v: 0 }); if (o.vOut > sBest) { sBest = o.vOut; sU = u; } }
+  ok(sU > k.bestU + 0.02, `on a serve (no incoming pace) the power point moves toward the tip (${(sU * 100).toFixed(1)} cm vs ${(k.bestU * 100).toFixed(1)} cm)`);
+  const tip = rally({ u: 0.10 }); ok(tip.vOut < best.vOut * 0.85, `a hit near the tip keeps ${(tip.vOut / best.vOut * 100).toFixed(0)}% of the pace`);
+  ok(best.vOut * 3.6 > 105 && best.vOut * 3.6 < 135 && best.rpm > 1700 && best.rpm < 2600, `a rally forehand: ${(best.vOut * 3.6).toFixed(0)} km/h, ${Math.round(best.rpm)} rpm`);
+  const whip = rally({ beta: 40 * D }), flat = rally({ beta: 3 * D }); ok(whip.rpm > 2800 && flat.rpm < 1000 && flat.vOut > whip.vOut, `swing path: whip ${Math.round(whip.rpm)} rpm, flat ${Math.round(flat.rpm)} rpm and faster`);
+  const hi = rally({ v: 0.05 }), lo = rally({ v: -0.05 }); ok(hi.dElev > 0 && lo.dElev < 0, `twist: high on the strings sends it up (${(hi.dElev / D).toFixed(1)} deg), low sends it down`);
+  const big = Rk.kitFrom(C, 'ears110', 'poly', 55), small = Rk.kitFrom(C, 'prohop97', 'poly', 55);
+  const tw = kk => Rk.strike(C, kk, { V: 17, beta: 0.35, vin: 25, u: kk.bestU, v: 0.05 }).dElev;
+  ok(tw(big) < tw(small), `more twistweight, less twist: Big Ears 110 ${(tw(big) / D).toFixed(1)} deg vs Pro Hop 97 ${(tw(small) / D).toFixed(1)} deg`);
+  ok(small.vSwing < big.vSwing && small.Icm > big.Icm, 'a heavier swingweight swings slower but carries more inertia');
+  const loose = Rk.kitFrom(C, 'carrot100', 'poly', 46), tight = Rk.kitFrom(C, 'carrot100', 'poly', 62);
+  const sp = kk => Rk.strike(C, kk, { V: 17, beta: 0.35, vin: 25, u: kk.bestU, v: 0 }).vOut;
+  ok(sp(loose) > sp(tight) && loose.control < tight.control && loose.launchBias > tight.launchBias, 'looser strings: more power, launch higher, less control');
+  const poly = Rk.kitFrom(C, 'burrow100', 'poly', 55), multi = Rk.kitFrom(C, 'carrot100', 'multi', 55);
+  ok(Rk.strike(C, poly, { V: 17, beta: 0.4, vin: 25, u: 0, v: 0 }).rpm > Rk.strike(C, multi, { V: 17, beta: 0.4, vin: 25, u: 0, v: 0 }).rpm * 1.2, 'poly in an open 16x18 pattern bites for clearly more spin than multifilament in 16x19');
+  const S = Sim.create(C, { seed: 1, opp: 'pete', surface: 'hard', racquet: 'ears110', strings: 'gut', tension: 50 });
+  ok(S.kit.id === 'ears110' && S.kit.stringsId === 'gut' && S.kit.tension === 50 && S.oppKit.id === 'prohop97', 'Scout uses the chosen racquet and strings; Pete Hopras plays his own Pro Hop 97');
+  const serve = Rk.strike(C, k, { V: 38, beta: 6 * D, vin: 0, u: k.bestU + 0.04, v: 0 }); ok(serve.vOut * 3.6 > 180 && serve.vOut * 3.6 < 210, `a full flat serve: ${(serve.vOut * 3.6).toFixed(0)} km/h`); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

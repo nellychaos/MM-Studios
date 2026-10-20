@@ -84,7 +84,8 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 | File | What it holds |
 |---|---|
 | `config.js` | All tuning: court, ball, surfaces, racquets, hitting, serve, guides, opponents, formats |
-| `physics.js` | Ball flight (drag, Magnus), bounce (COR + friction with grip), net, shot aiming solver. Pure, deterministic |
+| `physics.js` | Ball flight (drag, Magnus), bounce (COR + friction with grip), net, fences, shot aiming solver. Pure, deterministic |
+| `racquet.js` | Racquet impact physics: effective mass, apparent COR, pace, spin, twist, strings and tension. Pure, deterministic |
 | `sim.js` | One point: serve, faults and lets, rally rules, movement assist, two-phase WASD, split step, dive, contact model (`shotModel`, `serveModel`), opponent AI with shot mixes, demo bot (`read: true` = reads the ball) |
 | `scoring.js` | Tennis scoring: deuce and advantage, tiebreaks, sets, break/set/match point calls |
 | `game.js`, `index.html` | Canvas renderer (perspective, five cameras), input, HUD, match flow |
@@ -97,7 +98,7 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 - **Bounce:** vertical COR per surface, then sliding friction that can grip (hollow-sphere spin transfer). Grass: low COR, low friction, so slice skids. Clay: high COR, high friction, so topspin kicks up and the ball slows.
 - **Contact:** the ball crosses the player's contact plane. Timing error turns the shot (3 rad/s, scaled by guides). Off-centre distance on the strings (lateral, height, timing) sets quality, pace loss and random scatter. Beyond the racquet head is a frame shot.
 - **Aim:** the solver finds the launch angle that lands on the target with the chosen pace and spin. If that path hits the net, it takes the lowest angle that clears the net, so a hard flat ball at a short target goes long.
-- **Racquets:** sweet spot from head size, power from head, mass, stiffness and balance, swing time from a swingweight proxy, spin from the string pattern, stability from mass.
+- **Racquets** (`racquet.js`, after Brody and Cross): each racquet has a real-style spec sheet (strung mass, balance, swingweight, twistweight, stiffness, head size, string pattern) plus a string type and tension. The ball meets the strings at an impact point: along the axis (too far from the body = toward the tip, cramped = toward the throat, late = lower) and across it (a small random spread that grows on awkward balls). There the racquet has an effective mass Me (1/Me = 1/M + b^2/I_cm + v^2/I_twist), which sets the apparent COR e_A = (e Me - m)/(Me + m): about 0.41 at the head centre and 0.45 at the power point 3 cm toward the throat. Outgoing pace = e_A x incoming pace + (1 + e_A) x head speed at the impact point (the head is faster toward the tip, so on a serve the power point moves 1 cm toward the tip). Spin comes from the swing path sliding up or down the ball (the drag shape sets the path from 3 to 40 degrees), part of the incoming spin, and the string grip. Off-axis hits twist the face (the ball goes high or low, less with more twistweight); hits toward the tip push the ball and toward the throat pull it. The string bed is liveliest in the middle; flexible frames lose more energy away from the node. Looser strings add a little power and launch, and cost control. The Rally Lab draws the whole string bed as a map of pace kept.
 - **AI:** each opponent plans an intercept, picks a shot by style and situation, and commits its contact plane to the plan. Its error grows with stretch, incoming pace, awkward height and time pressure.
 
 ## Known gaps (greybox)

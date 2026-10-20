@@ -6,6 +6,7 @@
   const fill = (el, list, cur) => { el.innerHTML = list.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join(''); };
   fill($('racquet'), Object.entries(C.racquets).map(([k, r]) => [k, r.name]), C.defaultRacquet);
   fill($('surface'), Object.entries(C.surfaces).map(([k, s]) => [k, `${s.label}, ${s.city}`]), C.defaultSurface);
+  fill($('strings'), Object.entries(C.strings).map(([k, s]) => [k, s.name]), C.defaultStrings);
 
   const PRESETS = {
     'Rally forehand': { mode: 'ground', kind: 'drive', side: 'fore', ax: 0.3, p: 0.65, err: 0, adx: 0.8, z: 0.95, cy: -12.6, cx: 1.5, vin: 22, volley: '0', spin: 0.45, fwd: 'neutral', stance: 'neutral', moving: 0 },
@@ -43,7 +44,7 @@
   // ---- compute one shot ----
   function shoot(over) {
     const v = id => (over && over[id] != null ? over[id] : $(id).value);
-    const mode = v('mode'), kind = v('kind'), kit = Sim.racquetKit(C, v('racquet')), sf = C.surfaces[v('surface')], err = +v('err') / 1000;
+    const mode = v('mode'), kind = v('kind'), kit = Sim.racquetKit(C, v('racquet'), v('strings'), +v('tension')), sf = C.surfaces[v('surface')], err = +v('err') / 1000;
     const g = C.guides[v('guides')];
     if (mode === 'serve') {
       const s = C.serve, rf = -1, sgn = 1 * rf, boxCx = sgn * K.W / 2, P0 = { x: 0.7 + 0.22, y: -(K.L + 0.15) + 0.35, z: s.contactZ };
@@ -60,12 +61,12 @@
     const fore = v('side') === 'fore', volley = v('volley') === '1';
     const P0 = { x: +v('cx'), y: +v('cy'), z: +v('z') };
     const foot = { fwd: v('fwd'), stance: v('stance'), moving: +v('moving') };
-    const m = Sim.shotModel(C, { kit, isH: true, hand: 1, f: 1, fore, adx: +v('adx'), z: +v('z'), err, vin: +v('vin'), volley, kind, p: +v('p'), ax: +v('ax'), spin: +v('spin'), kTimingMul: g.kTiming, cx: +v('cx'), foot, assist: g });
+    const m = Sim.shotModel(C, { kit, isH: true, hand: 1, f: 1, fore, adx: +v('adx'), z: +v('z'), err, vin: +v('vin'), spinIn: +v('spinIn'), volley, kind, p: +v('p'), ax: +v('ax'), spin: +v('spin'), kTimingMul: g.kTiming, cx: +v('cx'), foot, assist: g });
     const stroke = Sim.strokeOf(C, kind, +v('z'), volley, false), F = C.foot, sp = x => 1 + (x - 1) * g.strokeSpread;
     const win = C.hit.window * g.window * sp(C.strokes.window[stroke] || 1) * sp(foot.fwd === 'in' ? F.inWindow : foot.fwd === 'back' ? F.backWindow : 1);
     const missed = Math.abs(err) > win || +v('adx') > C.hit.reach || +v('adx') < C.hit.reachMin;
     const a = Ph.aimShot(C, P0, { x: m.tx, y: m.ty }, m.speed, m.top, m.side, m.elev != null ? { elev: m.elev } : null);
-    const mk = (dA, dE) => Ph.launch(C, P0, a.az + m.azDet + dA, a.elev + dE, a.speed, m.top, m.side);
+    const mk = (dA, dE) => Ph.launch(C, P0, a.az + m.azDet + dA, a.elev + m.elevDet + dE, a.speed, m.top, m.side);
     const ball = mk(0, 0), fl = Ph.flight(C, ball, sf, { maxBounces: 2 });
     const b = fl.events.find(e => e.type === 'bounce'), net = fl.events.some(e => e.type === 'net');
     let verdict = missed ? 'miss' : 'out';
@@ -140,8 +141,20 @@
     const cur = +$('err').value; c.strokeStyle = '#FF5408'; c.lineWidth = 2; c.beginPath(); c.moveTo(40 + (cur + 100) / 4 * bw + bw / 2, 16); c.lineTo(40 + (cur + 100) / 4 * bw + bw / 2, H - 18); c.stroke();
   }
 
+  // map of the string bed: the share of the best pace kept at each impact point for this swing
+  function faceMap(R) {
+    const cv = $('faceCv'), c = cv.getContext('2d'), W = cv.width, H = cv.height, kit = R.kit, Rk = window.SmashRacquet; if (!R.m || R.m.u == null) { c.clearRect(0, 0, W, H); return; }
+    c.clearRect(0, 0, W, H); const sc = Math.min(W / (2.6 * kit.a), H / (2.6 * kit.b)), X = u => W / 2 + u * sc, Y = v => H / 2 - v * sc;
+    const sw = { V: R.m.head, beta: R.m.beta, vin: +$('vin').value, spinIn: +$('spinIn').value }, best = Rk.strike(C, kit, { ...sw, u: kit.bestU, v: 0 }).vOut;
+    for (let px = 0; px < W; px += 6) for (let py = 0; py < H; py += 6) { const u = (px - W / 2) / sc, v = (H / 2 - py) / sc; if ((u / kit.a) ** 2 + (v / kit.b) ** 2 > 1) continue;
+      const q = Rk.strike(C, kit, { ...sw, u, v }).vOut / best, g = Math.round(255 * Math.max(0, Math.min(1, (q - 0.7) / 0.3))); c.fillStyle = `rgb(${g},${Math.round(g * 0.85 + 30)},${Math.round(g * 0.7 + 40)})`; c.fillRect(px, py, 6, 6); }
+    c.strokeStyle = '#1b1714'; c.lineWidth = 3; c.beginPath(); c.ellipse(W / 2, H / 2, kit.a * sc, kit.b * sc, 0, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(W / 2 - kit.a * sc - 60, H / 2); c.lineTo(W / 2 - kit.a * sc, H / 2); c.lineWidth = 8; c.stroke(); c.fillStyle = '#6f6660'; c.font = '12px system-ui'; c.fillText('throat / handle', 8, H / 2 - 10); c.fillText('tip', W - 30, H / 2 - 10);
+    c.strokeStyle = '#FF5408'; c.lineWidth = 2; const bx = X(kit.bestU), by = Y(0); c.beginPath(); c.moveTo(bx - 7, by); c.lineTo(bx + 7, by); c.moveTo(bx, by - 7); c.lineTo(bx, by + 7); c.stroke();
+    c.fillStyle = R.m.frame ? '#c0392b' : '#FF5408'; c.beginPath(); c.arc(X(R.m.u), Y(R.m.v), 7, 0, Math.PI * 2); c.fill();
+  }
   function render() {
-    for (const [id, f] of [['ax', v => (+v).toFixed(2)], ['p', v => Math.round(v * 100) + '%'], ['err', v => (v > 0 ? '+' : '') + v + ' ms'], ['adx', v => (+v).toFixed(2) + ' m'], ['z', v => (+v).toFixed(2) + ' m'], ['cy', v => (+v).toFixed(1)], ['cx', v => (+v).toFixed(1)], ['vin', v => Math.round(v * 3.6) + ' km/h'], ['spin', v => Math.round(v * 100) + '% whip'], ['moving', v => (+v).toFixed(1) + ' m/s']]) $(id + 'O').textContent = f($(id).value);
+    for (const [id, f] of [['ax', v => (+v).toFixed(2)], ['p', v => Math.round(v * 100) + '%'], ['err', v => (v > 0 ? '+' : '') + v + ' ms'], ['adx', v => (+v).toFixed(2) + ' m'], ['z', v => (+v).toFixed(2) + ' m'], ['cy', v => (+v).toFixed(1)], ['cx', v => (+v).toFixed(1)], ['vin', v => Math.round(v * 3.6) + ' km/h'], ['spin', v => Math.round(v * 100) + '% whip'], ['moving', v => (+v).toFixed(1) + ' m/s'], ['tension', v => v + ' lb'], ['spinIn', v => (+v).toLocaleString('en') + ' rpm']]) $(id + 'O').textContent = f($(id).value);
     const R = shoot(), ab = afterBounce(R.fl), b = ab && ab.b;
     const net = Ph.netClear(C, R.ball);
     $('verdict').className = 'verdict ' + R.verdict;
@@ -159,11 +172,13 @@
       row('First bounce', b ? `x ${b.x.toFixed(2)} · y ${b.y.toFixed(2)} at ${b.t.toFixed(2)} s` : '-'),
       row('Into / out of bounce', b ? `${(b.vin * 3.6).toFixed(0)} → ${(b.vout * 3.6).toFixed(0)} km/h · ${(b.angOut / DEG).toFixed(0)} deg ${b.grip ? '(grips)' : '(skids)'}` : '-'),
       row('Apex after bounce', ab ? `${ab.apex.toFixed(2)} m` : '-'), row('At far baseline', ab && ab.atBase != null ? `${ab.atBase.toFixed(2)} m high, ${ab.tBase.toFixed(2)} s after the bounce` : 'bounces twice first'),
-      row('Racquet', `${R.kit.name}: sweet ${(R.kit.sweetR * 100).toFixed(1)} cm · power ${R.kit.power.toFixed(2)} · spin ${R.kit.spin.toFixed(2)} · pick-up ${R.kit.pickup.toFixed(2)}`)
+      row('Impact on the strings', R.m.u != null ? `${(R.m.u * 100).toFixed(1)} cm along, ${(R.m.v * 100).toFixed(1)} cm across · e_A ${R.m.eA.toFixed(3)} · head ${R.m.head.toFixed(1)} m/s · path ${(R.m.beta / DEG).toFixed(0)} deg` : '-'),
+      row('Face from impact', R.m.elevDet != null ? `${(R.m.elevDet / DEG).toFixed(1)} deg higher (twist + string tension)` : '-'),
+      row('Racquet', `${R.kit.name}, ${R.kit.stringsName} ${R.kit.tension} lb: power point ${(R.kit.bestU * 100).toFixed(1)} cm · sweet zone ±${(R.kit.sweetR * 100).toFixed(1)} cm · swing ${R.kit.vSwing.toFixed(1)} m/s · grip ${R.kit.spin.toFixed(2)} · control ${R.kit.control.toFixed(2)}`)
     ].join('');
     $('surfs').innerHTML = '<tr><td><b>Surface</b></td><td><b>out of bounce · apex · at baseline</b></td></tr>' + Object.entries(C.surfaces).map(([k, s]) => { const f = afterBounce(Ph.flight(C, R.ball, s, { maxBounces: 2 })); return row(s.label, f ? `${(f.b.vout * 3.6).toFixed(0)} km/h · ${f.apex.toFixed(2)} m · ${f.atBase != null ? f.atBase.toFixed(2) + ' m' : 'double bounce'}` : '-'); }).join('');
     $('racs').innerHTML = Object.keys(C.racquets).map(k => { const r = shoot({ racquet: k }); return row(C.racquets[k].name, `${(r.speed * 3.6).toFixed(0)} km/h · ${Math.round(r.rpm).toLocaleString('en')} rpm · ${r.sweet ? 'sweet' : (r.q * 100).toFixed(0) + '%'} · ${r.verdict.toUpperCase()}`); }).join('');
-    sideView(R); topView(R); sweep(R);
+    sideView(R); topView(R); sweep(R); faceMap(R);
   }
   apply(PRESETS['Rally forehand']);
 })();

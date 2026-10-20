@@ -29,13 +29,34 @@
       clay:  { label: 'Clay', city: 'Paris', e: 0.83, eSpeed: 0.04, mu: 0.78, move: 0.93, court: '#b8653f', surround: '#a65a37', line: '#f4f1e8', blurb: 'Slow and high. Topspin kicks, rallies get long.' }
     },
     defaultSurface: 'hard',
-    // ---- RACQUETS (inspired-by specs; derived values in sim.racquetKit) ----
-    // head sq in, mass g (strung), balance mm from butt, pattern mains x crosses, stiffness RA
+    // ---- RACQUETS (inspired-by, strung specs). The physics lives in racquet.js. ----
+    // head sq in, length m, mass g, balance mm from the butt, sw = swingweight kg cm2 (about 10 cm from the butt),
+    // tw = twistweight kg cm2 (about the long axis), ra = frame stiffness, mains x crosses = string pattern
     racquets: {
-      carrot100: { name: 'Hopaburra Pure Carrot 100', head: 100, mass: 300, balance: 320, mains: 16, crosses: 19, ra: 71, blurb: 'Easy power and spin. The all-rounder.' },
-      prohop97:  { name: 'Grey-Nibbles Pro Hop 97', head: 97, mass: 315, balance: 310, mains: 16, crosses: 19, ra: 65, blurb: 'Heavy and stable. Precise, but you supply the pace.' },
-      burrow100: { name: 'MRB Burrow Spin 100', head: 100, mass: 285, balance: 325, mains: 16, crosses: 18, ra: 68, blurb: 'Light and whippy. Open pattern bites for spin.' },
-      ears110:   { name: 'Hopaburra Big Ears 110', head: 110, mass: 270, balance: 340, mains: 16, crosses: 19, ra: 72, blurb: 'Huge sweet spot and free power. Hard to keep in.' }
+      carrot100: { name: 'Hopaburra Pure Carrot 100', head: 100, length: 0.686, mass: 318, balance: 330, sw: 322, tw: 14.6, ra: 71, mains: 16, crosses: 19, blurb: 'Easy power and spin. The all-rounder.' },
+      prohop97:  { name: 'Grey-Nibbles Pro Hop 97', head: 97, length: 0.686, mass: 340, balance: 310, sw: 335, tw: 13.4, ra: 66, mains: 16, crosses: 19, blurb: 'Heavy and head-light. Plows through pace; you supply the speed.' },
+      burrow100: { name: 'MRB Burrow Spin 100', head: 100, length: 0.686, mass: 312, balance: 333, sw: 318, tw: 14.2, ra: 68, mains: 16, crosses: 18, blurb: 'Open pattern, fast through the air. Bites for spin.' },
+      ears110:   { name: 'Hopaburra Big Ears 110', head: 110, length: 0.69, mass: 290, balance: 352, sw: 312, tw: 16.8, ra: 72, mains: 16, crosses: 19, blurb: 'Huge, stable head and free power. Hard to control at full swing.' }
+    },
+    // ---- STRINGS: e = ball-on-strings COR at the reference tension, grip = spin bite, control = less scatter ----
+    strings: {
+      poly:   { name: 'Polyester', e: 0.84, grip: 1.15, control: 1.08, blurb: 'Control and spin. The modern choice.' },
+      multi:  { name: 'Multifilament', e: 0.87, grip: 0.95, control: 0.94, blurb: 'Power and comfort, less bite.' },
+      gut:    { name: 'Natural gut', e: 0.88, grip: 1.0, control: 1.0, blurb: 'Lively power and feel.' },
+      hybrid: { name: 'Hybrid gut / poly', e: 0.86, grip: 1.08, control: 1.04, blurb: 'Gut feel with poly bite.' }
+    },
+    defaultStrings: 'poly', defaultTension: 55,
+    // ---- RACQUET PHYSICS CONSTANTS (racquet.js) ----
+    racquet: {
+      headAspect: 1.32,              // head ellipse length / width
+      tensionMin: 44, tensionMax: 64, tensionRef: 55,
+      ePerLb: 0.0025,                // looser strings: a livelier bed (trampoline)
+      gripPerLb: 0.004, controlPerLb: 0.012, launchPerLb: 0.06, // looser: a touch more bite, less control, launches higher (deg per lb)
+      vibK: 0.22, nodeU: -0.03, bedK: 0.32, // frame vibration loss away from the node (just toward the throat); string-bed liveliness falls toward the frame
+      swRef: 322, swExp: 0.35, vSwingRef: 21.5, // head speed at full effort for the reference swingweight; heavier swings slower
+      swingR: 0.75,                  // effective swing radius: the head moves faster toward the tip
+      spinK: 1.3, spinInShare: 0.3, // spin from the racquet sliding up or down the ball, plus part of the incoming spin
+      twistK: 0.00075, pushK: 0.002  // face rotation from off-axis (twist) and off-centre along the axis (push / pull)
     },
     defaultRacquet: 'carrot100',
     // ---- PLAYER (Scout) ----
@@ -57,13 +78,18 @@
       lobElev: [0.52, 0.72],   // rad
       dropDepth: 2.2, dropElev: 0.42, // metres past the net; drops solve their pace at this launch angle
       vSmash: 42, vDrop: 11, vLobMin: 5,
-      offScale: { x: 0.22, z: 0.06, t: 0.6 }, // metres on the strings per m lateral / m height / s timing
+      offScale: { x: 0.22, z: 0.06, t: 0.6 }, // (legacy) metres on the strings per m lateral / m height / s timing
+      impact: { u: 0.55, ut: 0.4, v: 0.02, vSd: 0.007, vSdAwk: 0.013 }, // where the ball meets the strings: along the axis per m too far / close and per s late; across: a little per m too high, plus a random spread (players lift the racquet to the ball) that grows on awkward balls
+      vHead: [0.45, 1.0],                      // head speed as a share of the racquet's full-effort speed, low to high pace
+      beta: { drive: [8, 40], flat: 3, slice: [14, 30], lob: 25, drop: -35, halfVolley: 10, block: -10, volley: -8, smash: 5 }, // swing path vs face, degrees
+      smashHead: 1.45,
       scatterDeg: 9          // max direction scatter at the edge of the frame
     },
     // ---- SERVE ----
     serve: {
       tossZ0: 1.9, tossPeak: 3.05, contactZ: 2.75,
       swingDur: 0.36, window: 0.12,
+      vHead: [21, 38], impactU: 0.6, betaDeg: { flat: 6, kick: 38, slice: 32 }, // head speed range (m/s), impact shift per s late, brush angle
       vMin: 30, vMax: 54,    // m/s before racquet power (108-194 km/h)
       flatRpm: 1400, kickRpm: 3400, kickSide: 900, sliceSide: 2400, sliceTop: 600,
       kElev: 0.12,           // rad lower per s late
@@ -111,12 +137,12 @@
     // err deg / depthErr m (scatter on a neutral ball), timingSd ms, speed m/s, react s, hand +1 RH / -1 LH
     opponents: {
       machine: { name: 'Ball machine', tier: 'practice', style: 'Feeds only', machine: true },
-      dusty:   { name: 'Dusty Warren', tier: 'beginner', style: 'Club hitter', serve1: 34, serve2: 27, serveErr: 1.6, pace: 21, top: 1500, depth: 2.6, aggr: 0.2, sliceBH: 0.3, netRush: 0.05, serveVolley: 0, lob: 0.15, drop: 0.02, err: 4.2, depthErr: 1.6, timingSd: 26, speed: 4.8, react: 0.26, hand: 1, mix: { rally: 0.85, deep: 0.1, slice: 0.05 } },
-      borg:    { name: 'Bunny Borg', tier: 'intermediate', style: 'Topspin baseliner', serve1: 47, serve2: 38, serveErr: 1.0, pace: 28, top: 2900, depth: 1.8, aggr: 0.45, sliceBH: 0.05, netRush: 0.1, serveVolley: 0, lob: 0.2, drop: 0.03, err: 2.6, depthErr: 1.1, timingSd: 16, speed: 5.8, react: 0.2, hand: 1, mix: { rally: 0.3, heavy: 0.4, deep: 0.15, angle: 0.15 } },
-      martina: { name: 'Martina Navrabbitova', tier: 'advanced', style: 'Lefty serve and volley', serve1: 50, serve2: 40, serveErr: 0.9, pace: 27, top: 1600, depth: 1.8, aggr: 0.6, sliceBH: 0.6, netRush: 0.7, serveVolley: 0.75, lob: 0.1, drop: 0.08, err: 2.2, depthErr: 1.0, timingSd: 13, speed: 6.2, react: 0.18, hand: -1, mix: { slice: 0.4, rally: 0.25, angle: 0.2, flat: 0.15 } },
-      chomp:   { name: 'Michael Chomp', tier: 'advanced', style: 'Counterpuncher', serve1: 46, serve2: 37, serveErr: 0.9, pace: 25, top: 2500, depth: 2.0, aggr: 0.35, sliceBH: 0.15, netRush: 0.05, serveVolley: 0, lob: 0.3, drop: 0.02, err: 1.8, depthErr: 0.9, timingSd: 11, speed: 6.8, react: 0.15, hand: 1, mix: { deep: 0.35, rally: 0.3, heavy: 0.2, slice: 0.1, angle: 0.05 } },
-      pete:    { name: 'Pete Hopras', tier: 'elite', style: 'Big server', serve1: 58, serve2: 45, serveErr: 0.8, pace: 31, top: 1900, depth: 1.6, aggr: 0.7, sliceBH: 0.25, netRush: 0.5, serveVolley: 0.45, lob: 0.08, drop: 0.03, err: 1.7, depthErr: 0.85, timingSd: 10, speed: 6.3, react: 0.16, hand: 1, mix: { flat: 0.45, rally: 0.3, slice: 0.15, angle: 0.1 } },
-      steffi:  { name: 'Steffi Grass', tier: 'elite', style: 'Forehand hunter', serve1: 52, serve2: 41, serveErr: 0.8, pace: 33, top: 2200, depth: 1.5, aggr: 0.75, sliceBH: 0.7, netRush: 0.2, serveVolley: 0, lob: 0.08, drop: 0.04, err: 1.6, depthErr: 0.8, timingSd: 9, speed: 7.0, react: 0.14, hand: 1, mix: { flat: 0.45, rally: 0.2, slice: 0.2, angle: 0.15 } }
+      dusty:   { name: 'Dusty Warren', tier: 'beginner', style: 'Club hitter', serve1: 34, serve2: 27, serveErr: 1.6, pace: 21, top: 1500, depth: 2.6, aggr: 0.2, sliceBH: 0.3, netRush: 0.05, serveVolley: 0, lob: 0.15, drop: 0.02, err: 4.2, depthErr: 1.6, timingSd: 26, speed: 4.8, react: 0.26, hand: 1, racquet: 'ears110', strings: 'multi', tension: 52, mix: { rally: 0.85, deep: 0.1, slice: 0.05 } },
+      borg:    { name: 'Bunny Borg', tier: 'intermediate', style: 'Topspin baseliner', serve1: 47, serve2: 38, serveErr: 1.0, pace: 28, top: 2900, depth: 1.8, aggr: 0.45, sliceBH: 0.05, netRush: 0.1, serveVolley: 0, lob: 0.2, drop: 0.03, err: 2.6, depthErr: 1.1, timingSd: 16, speed: 5.8, react: 0.2, hand: 1, racquet: 'carrot100', strings: 'poly', tension: 55, mix: { rally: 0.3, heavy: 0.4, deep: 0.15, angle: 0.15 } },
+      martina: { name: 'Martina Navrabbitova', tier: 'advanced', style: 'Lefty serve and volley', serve1: 50, serve2: 40, serveErr: 0.9, pace: 27, top: 1600, depth: 1.8, aggr: 0.6, sliceBH: 0.6, netRush: 0.7, serveVolley: 0.75, lob: 0.1, drop: 0.08, err: 2.2, depthErr: 1.0, timingSd: 13, speed: 6.2, react: 0.18, hand: -1, racquet: 'carrot100', strings: 'gut', tension: 58, mix: { slice: 0.4, rally: 0.25, angle: 0.2, flat: 0.15 } },
+      chomp:   { name: 'Michael Chomp', tier: 'advanced', style: 'Counterpuncher', serve1: 46, serve2: 37, serveErr: 0.9, pace: 25, top: 2500, depth: 2.0, aggr: 0.35, sliceBH: 0.15, netRush: 0.05, serveVolley: 0, lob: 0.3, drop: 0.02, err: 1.8, depthErr: 0.9, timingSd: 11, speed: 6.8, react: 0.15, hand: 1, racquet: 'burrow100', strings: 'poly', tension: 53, mix: { deep: 0.35, rally: 0.3, heavy: 0.2, slice: 0.1, angle: 0.05 } },
+      pete:    { name: 'Pete Hopras', tier: 'elite', style: 'Big server', serve1: 58, serve2: 45, serveErr: 0.8, pace: 31, top: 1900, depth: 1.6, aggr: 0.7, sliceBH: 0.25, netRush: 0.5, serveVolley: 0.45, lob: 0.08, drop: 0.03, err: 1.7, depthErr: 0.85, timingSd: 10, speed: 6.3, react: 0.16, hand: 1, racquet: 'prohop97', strings: 'gut', tension: 60, mix: { flat: 0.45, rally: 0.3, slice: 0.15, angle: 0.1 } },
+      steffi:  { name: 'Steffi Grass', tier: 'elite', style: 'Forehand hunter', serve1: 52, serve2: 41, serveErr: 0.8, pace: 33, top: 2200, depth: 1.5, aggr: 0.75, sliceBH: 0.7, netRush: 0.2, serveVolley: 0, lob: 0.08, drop: 0.04, err: 1.6, depthErr: 0.8, timingSd: 9, speed: 7.0, react: 0.14, hand: 1, racquet: 'prohop97', strings: 'hybrid', tension: 58, mix: { flat: 0.45, rally: 0.2, slice: 0.2, angle: 0.15 } }
     },
     tiers: {
       practice:     { label: 'Practice',     guides: 'beginner' },

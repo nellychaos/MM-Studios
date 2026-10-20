@@ -60,11 +60,14 @@
       <div class="ctl"><label>Height</label><input type="range" id="z" min="0.1" max="2.7" step="0.01"><output id="zO"></output></div>
       <div class="ctl"><label>Court depth</label><input type="range" id="cy" min="-16" max="-1" step="0.1"><output id="cyO"></output></div>
       <div class="ctl"><label>Court x</label><input type="range" id="cx" min="-4" max="4" step="0.1"><output id="cxO"></output></div>
+      <div class="ctl"><label>Incoming spin</label><input type="range" id="spinIn" min="-3000" max="4000" step="100" value="2000"><output id="spinInO"></output></div>
       <div class="ctl"><label>Incoming pace</label><input type="range" id="vin" min="0" max="45" step="0.5"><output id="vinO"></output></div>
       <div class="ctl"><label>Volley</label><select id="volley"><option value="0">No (after the bounce)</option><option value="1">Yes (before the bounce)</option></select><span></span></div>
     </div>
     <div class="card"><h2>Kit and court</h2>
       <div class="ctl"><label>Racquet</label><select id="racquet"></select><span></span></div>
+      <div class="ctl"><label>Strings</label><select id="strings"></select><span></span></div>
+      <div class="ctl"><label>Tension</label><input type="range" id="tension" min="44" max="64" step="1" value="55"><output id="tensionO"></output></div>
       <div class="ctl"><label>Surface</label><select id="surface"></select><span></span></div>
     </div>
   </section>
@@ -80,10 +83,12 @@
     <div class="card"><h2>Outcome</h2><p class="verdict" id="verdict"></p><p class="small" id="verdictSub"></p><table id="stats"></table></div>
     <div class="card"><h2>Same shot on each surface</h2><table id="surfs"></table><p class="small">Apex = highest point after the first bounce. "At baseline" = ball height when it reaches the far baseline: the strike zone your opponent has to deal with.</p></div>
     <div class="card"><h2>Same contact with each racquet</h2><table id="racs"></table></div>
+    <div class="card"><h2>Across the strings (same swing)</h2><canvas id="faceCv" width="600" height="420"></canvas><p class="small">Colour = share of the best pace kept at each impact point (white 100%, dark 70%). Dot = this shot's impact point. Cross = the power point.</p></div>
   </section>
 </main>
 <script src="config.js"></script>
 <script src="physics.js"></script>
+<script src="racquet.js"></script>
 <script src="sim.js"></script>
 <script src="lab.js"></script>
 </body>

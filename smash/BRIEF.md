@@ -12,6 +12,8 @@ Scout Smash is a tennis game in the Scout family, published by MM Studios. It is
 
 6. **Skill levels are difficulty, not features** (2026-10-20). Beginner teaches the full shot patterns with a helper on: large timing windows, a bigger sweet spot, smaller penalties, and a coach that reads each ball and says what to do. Higher tiers remove the help, never a shot.
 
+7. **Racquet physics is crucial** (2026-10-20). Pace, spin and mishits come from real impact physics: effective mass at the impact point, apparent COR, swing path, twist, string type and tension. Each opponent plays their own racquet and strings.
+
 ## Pillars
 
 - You learn it in 30 seconds and you master it in 30 days.
@@ -35,7 +37,7 @@ Scout Smash is a tennis game in the Scout family, published by MM Studios. It is
    - Recommendation: Daily Tiebreak. It fits the Sixes session length, and a tiebreak is tennis's natural "one more go" unit.
 2. **Racquet choice and fairness.** If players choose their racquet in the daily, the leaderboard can show the racquet as a tag, and players can filter by it.
 3. **Helper and fairness.** The helper changes timing tolerance. The daily could fix the helper level, keep separate boards per level, or show the level as a badge on the score.
-4. **What realism adds next:** string type and tension, player attributes (speed, reach), wind and heat in the daily seed, ball wear, and change of ends.
+4. **What realism adds next:** player attributes (speed, reach), wind and heat in the daily seed, ball wear.
 
 ## Social layer (shared with Sixes)
 

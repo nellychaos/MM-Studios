@@ -42,7 +42,9 @@
       <div><label for="opp">Opponent</label><select id="opp"></select><div class="note" id="oppNote"></div></div>
       <div><label for="drill">Practice drill</label><select id="drill"></select><div class="note" id="drillNote"></div></div>
       <div><label for="surface">Surface</label><select id="surface"></select><div class="note" id="surfNote"></div></div>
-      <div><label for="racquet">Racquet</label><select id="racquet"></select><div class="note" id="racNote"></div></div>
+      <div><label for="racquet">Racquet</label><select id="racquet"></select>
+        <div style="display:flex;gap:8px;margin-top:6px"><select id="strings" title="Strings"></select><select id="tension" title="Tension" style="max-width:110px"></select></div>
+        <div class="note" id="racNote"></div></div>
       <div>
         <label for="format">Format</label><select id="format"></select>
         <label for="guides" style="margin-top:10px">Helper (difficulty)</label>
@@ -64,6 +66,7 @@
 </div>
 <script src="config.js"></script>
 <script src="physics.js"></script>
+<script src="racquet.js"></script>
 <script src="sim.js"></script>
 <script src="scoring.js"></script>
 <script src="audio.js"></script>
