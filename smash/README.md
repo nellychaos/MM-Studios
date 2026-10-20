@@ -32,7 +32,8 @@ The assist always runs Scout to the ball. WASD has two meanings, shown by the ri
 | Slice | Hook back down at the end (or hold Shift) | K |
 | Drop shot | Short drag with a hook, or a tiny tap | U (or a quick tap of K) |
 | Lob | Drag toward yourself | L |
-| Serve | Click or Space to toss, drag and release near the top. Shift = slice, flick up = kick | Space, then J flat / K slice / L kick |
+| Serve footwork | Tap before or during the toss: W = toss in front, step in = flat (5% more pace, 0.85x window). S = toss behind the head = kick (1.25x window). A/D = toss to the side = slice. Without footwork, Shift = slice and flick up = kick | (WASD as for the mouse) |
+| Serve | Click or Space to toss, drag and release near the top. Left/right = wide or T | Space, then J flat / K slice / L kick |
 
 Each stroke has its own timing window (half-volley 0.6x, flat 0.75x, topspin 1x, slice 1.15x). A flat ball from below 0.75 m needs lift, so it gets extra height scatter; topspin cancels it. Hitting while still running adds scatter. Other keys: C camera, G debug, Z slow-mo, Esc menu.
 
@@ -50,6 +51,7 @@ Pick a drill in the menu ("Practice drill"). The ball machine feeds 10 balls tha
 | At the net: volleys | Passing balls, Scout starts at the net | You took it before the bounce |
 | Drop shot touch | Mid-court balls | It lands within 4.5 m of the net |
 | Serve: first serve in | (you serve, deuce and ad alternate) | The serve lands in the box (no second serve) |
+| Second serve: kick it in | (you serve) | A kick serve (S footwork) lands in the box |
 
 The checks live in `sim.drillCheck`. In the tests, the reading bot scores 19-20 of 20 on the high and short drills and the neutral bot scores 0, so each drill measures its pattern.
 

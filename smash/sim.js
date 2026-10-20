@@ -51,7 +51,7 @@
     const C = S.C, L = C.court.L, sv = S.pl[S.server], rc = S.pl[other(S.server)];
     const right = s => (S.side === 'deuce' ? 1 : -1) * s.f; // x sign of this player's deuce/ad half
     sv.x = right(sv) * 0.7; sv.y = sv.f * -(L + 0.15); rc.x = right(rc) * 2.6; rc.y = rc.f * -(L + 0.9);
-    for (const p of [sv, rc]) { p.vx = p.vy = 0; p.plan = null; p.swing = null; p.atNet = false; p.passed = false; newBall(p); p.posHeld = false; }
+    for (const p of [sv, rc]) { p.vx = p.vy = 0; p.plan = null; p.swing = null; p.atNet = false; p.passed = false; newBall(p); p.posHeld = false; p.serveFoot = null; }
     S.phase = 'ready'; S.ball = handBall(S, sv); S.lastHitter = null; S.bounces = 0; S.serving = false; S.cord = false; S.netHit = false; S.touched = false;
     if (S.server === 'O') S.aiTossTick = S.tick + Math.round((0.9 + 0.4 * S.r()) * C.hz);
   }
@@ -80,6 +80,11 @@
     const H = S.pl.H, C = S.C, F = C.foot;
     if (ev.type === 'keys') {
       const prev = H.keys, k = { w: +!!ev.w, a: +!!ev.a, s: +!!ev.s, d: +!!ev.d }; H.keys = k;
+      if (S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss')) { // serve footwork: where the toss goes picks the serve
+        const pickK = k.w && !prev.w ? 'flat' : k.s && !prev.s ? 'kick' : (k.a && !prev.a) || (k.d && !prev.d) ? 'slice' : null;
+        if (pickK) H.serveFoot = pickK;
+        return;
+      }
       if (footworkPhase(S, H)) { // feet stay where you put them until the next ball
         if (k.w && !prev.w) setFwd(S, H, 'in'); if (k.s && !prev.s) setFwd(S, H, 'back');
         for (const key of ['a', 'd']) if (k[key] && !prev[key]) { H.shuffle = clamp(H.shuffle + (key === 'd' ? 1 : -1) * H.f * F.shuffleStep, -F.shuffleMax, F.shuffleMax); H.keyT[key] = S.tick; }
@@ -92,7 +97,7 @@
       if (H.swing) return; // one swing at a time
       const power = clamp(ev.power ?? 0.7, 0, 1), spin = ev.spin == null ? null : clamp(ev.spin, 0, 1);
       if (S.phase === 'ready' && S.server === 'H') { toss(S, H); return; }
-      if (S.phase === 'toss' && S.server === 'H') { H.swing = { tick: S.tick, dur: C.serve.swingDur * S.kit.pickup, ax: clamp(ev.ax || 0, -1, 1), power, kind: ev.kind || 'flat', serve: true }; return; }
+      if (S.phase === 'toss' && S.server === 'H') { H.swing = { tick: S.tick, dur: C.serve.swingDur * S.kit.pickup, ax: clamp(ev.ax || 0, -1, 1), power, kind: H.serveFoot || ev.kind || 'flat', foot: H.serveFoot, serve: true }; return; }
       if (S.phase === 'play' || S.phase === 'dead' || S.phase === 'feedwait') H.swing = { tick: S.tick, dur: swingDur(S, H, power), ax: clamp(ev.ax || 0, -1, 1), power, spin, kind: ev.kind || 'drive' };
     }
   }
@@ -120,7 +125,8 @@
 
   function toss(S, P) {
     const C = S.C, s = C.serve;
-    S.ball = { x: P.x + P.f * P.hand * 0.22, y: P.y + P.f * 0.35, z: s.tossZ0, vx: 0, vy: 0, vz: Math.sqrt(2 * C.g * (s.tossPeak - s.tossZ0)), wx: 0, wy: 0, wz: 0 };
+    const tf = P.serveFoot ? s.foot[P.serveFoot].toss : [0, 0];
+    S.ball = { x: P.x + P.f * P.hand * (0.22 + tf[0]), y: P.y + P.f * (0.35 + tf[1]), z: s.tossZ0, vx: 0, vy: 0, vz: Math.sqrt(2 * C.g * (s.tossPeak - s.tossZ0)), wx: 0, wy: 0, wz: 0 };
     S.phase = 'toss'; S.tossTick = S.tick;
     if (P.who === 'O') { // AI: choose the serve now and time the swing (with its own timing noise)
       const st = S.style, first = S.serveNo === 1, r = S.r;
@@ -314,7 +320,7 @@
     if (!(prevZ > s.contactZ && B.z <= s.contactZ && B.vz < 0)) { if (B.z < 1.1 && B.vz < 0) { if (P.swing) fault(S, 'missed the ball'); else { S.phase = 'ready'; S.ball = handBall(S, P); if (S.server === 'O') S.aiTossTick = S.tick + 30; } } return; }
     if (!P.swing) return;
     const arrive = P.swing.tick + Math.round(P.swing.dur * C.hz), err = (arrive - S.tick) / C.hz;
-    const win = s.window * (P.who === 'H' ? S.guides.window : 1);
+    const fw = (s.foot[P.swing.kind] || {}).window || 1, win = s.window * (P.who === 'H' ? S.guides.window * (1 + (fw - 1) * S.guides.strokeSpread) : 1);
     if (Math.abs(err) > win) { S.fb = { tick: S.tick, text: err < 0 ? 'EARLY' : 'LATE', sub: 'missed the toss · ' + Math.round(err * 1000) + ' ms' }; P.swing = null; fault(S, 'missed the ball'); return; }
     doServe(S, P, err);
   }
@@ -325,6 +331,7 @@
     let tx = o.tx, ty = o.ty, speed = o.speed;
     if (o.isH) { tx = o.boxCx + o.ax * (K.W / 2 - 0.35); ty = o.rf * -(K.svc - lerp(s.depthMargin[0], s.depthMargin[1], o.p)); speed = kit.power * lerp(s.vMin, s.vMax, o.p); }
     let top = s.flatRpm, side = 0;
+    if (o.isH && o.foot === 'flat') speed *= s.foot.flat.pace; // stepping into a toss in front
     if (o.kind === 'kick') { top = s.kickRpm * kit.spin; side = -s.kickSide * o.hand; speed *= o.isH ? 0.8 : 1; }
     else if (o.kind === 'slice') { top = s.sliceTop; side = s.sliceSide * o.hand * kit.spin; speed *= o.isH ? 0.9 : 0.95; }
     const q = clamp(1 - Math.max(0, Math.abs(o.err) - 0.02) / (s.window * 0.9), 0.3, 1);
@@ -336,7 +343,7 @@
   function doServe(S, P, err) {
     const C = S.C, s = C.serve, K = C.court, r = S.r, sw = P.swing, isH = P.who === 'H', R = S.pl[other(P.who)];
     const kit = isH ? S.kit : S.oppKit, sgn = (S.side === 'deuce' ? 1 : -1) * R.f, boxCx = sgn * K.W / 2;
-    const o = { kit, isH, hand: P.hand, kind: sw.kind, p: sw.power ?? 0.8, ax: sw.ax || 0, err, boxCx, rf: R.f, serveErr: S.style.serveErr, second: S.serveNo === 2 };
+    const o = { kit, isH, hand: P.hand, kind: sw.kind, foot: sw.foot, p: sw.power ?? 0.8, ax: sw.ax || 0, err, boxCx, rf: R.f, serveErr: S.style.serveErr, second: S.serveNo === 2 };
     if (!isH) { const z = sw.ai.zone; o.tx = z === 'T' ? sgn * 0.35 : z === 'wide' ? sgn * (K.W - 0.45) : clamp(R.x, -K.W, K.W); o.ty = R.f * -(K.svc - 0.6 - r() * 0.4); o.speed = sw.ai.speed; }
     const m = serveModel(C, o), q = m.q;
     const P0 = { x: S.ball.x, y: S.ball.y, z: S.ball.z };
@@ -344,7 +351,7 @@
     const elev = a.elev + gauss(r) * m.sigE + m.elevDet, az = a.az + gauss(r) * m.sigAz;
     S.ball = Ph.launch(C, P0, az, elev, a.speed, m.top, m.side);
     S.lastShot = { who: P.who, kind: 'serve ' + sw.kind, speed: a.speed, rpm: Math.round(Math.hypot(m.top, m.side)), err, q, sweet: q > 0.95 };
-    if (isH) S.fb = { tick: S.tick, text: Math.abs(err) <= 0.02 ? 'PERFECT' : err < 0 ? 'EARLY' : 'LATE', sub: (err >= 0 ? '+' : '') + Math.round(err * 1000) + ' ms · ' + Math.round(a.speed * 3.6) + ' km/h ' + sw.kind };
+    if (isH) S.fb = { tick: S.tick, text: Math.abs(err) <= 0.02 ? 'PERFECT' : err < 0 ? 'EARLY' : 'LATE', sub: (err >= 0 ? '+' : '') + Math.round(err * 1000) + ' ms · ' + Math.round(a.speed * 3.6) + ' km/h ' + sw.kind + (sw.foot ? ' · toss ' + { flat: 'in front', kick: 'behind the head', slice: 'to the side' }[sw.foot] : '') };
     P.anim = { tick: sw.tick, dur: sw.dur, serve: true }; P.swing = null;
     S.phase = 'play'; S.serving = true; S.lastHitter = P.who; S.lastHitTick = S.tick; S.bounces = 0; S.cord = S.netHit = false; S.shots = 1; S.touched = false;
     if (!isH && S.r() < S.style.serveVolley) P.atNet = true;
@@ -497,7 +504,8 @@
   function onBounce(S, ev) {
     const hitter = S.lastHitter, recv = other(hitter);
     if (S.practice && S.serving && S.bounces === 0) { // serve drill
-      if (inServiceBox(S, ev.x, ev.y, recv) && !S.cord) endPoint(S, 'H', 'good', Math.round(S.lastShot.speed * 3.6) + ' km/h ' + S.lastShot.kind.replace('serve ', '') + ' serve in');
+      if (inServiceBox(S, ev.x, ev.y, recv) && !S.cord && S.drill && S.drill.check === 'kick' && S.lastShot.kind !== 'serve kick') endPoint(S, 'O', 'in, but', 'not a kick: press S before the toss');
+      else if (inServiceBox(S, ev.x, ev.y, recv) && !S.cord) endPoint(S, 'H', 'good', Math.round(S.lastShot.speed * 3.6) + ' km/h ' + S.lastShot.kind.replace('serve ', '') + ' serve in');
       else endPoint(S, 'O', S.cord ? 'let' : 'fault', S.cord ? 'net cord: not counted' : S.netHit || courtCall(S, ev.x, ev.y, recv) === 'net' ? 'into the net' : 'out of the box'); return;
     }
     if (S.practice && hitter === 'H' && S.bounces === 0) {
@@ -548,6 +556,8 @@
   // ---- demo bot: perfect-timing Scout (tests and ?demo) ----
   function bot(S, opt) {
     opt = opt || {}; const C = S.C, H = S.pl.H, evs = [];
+    const serveFoot = opt.serveFoot || (opt.read && (S.serveNo === 2 || (S.drill && S.drill.check === 'kick')) ? 'kick' : null); // the coach's advice: kick the second serve
+    if (S.phase === 'ready' && S.server === 'H' && serveFoot && !H.serveFoot) { const key = { flat: 'w', kick: 's', slice: 'd' }[serveFoot]; evs.push({ type: 'keys', [key]: 1 }); evs.push({ type: 'keys' }); }
     if (S.phase === 'ready' && S.server === 'H' && S.tick >= (S.botReady || (S.botReady = S.tick + Math.round(0.4 * C.hz)))) evs.push({ type: 'toss' });
     if (S.phase === 'toss' && S.server === 'H' && !H.swing) {
       const s = C.serve, B = S.ball, t = (B.vz + Math.sqrt(Math.max(0, B.vz * B.vz - 2 * C.g * (s.contactZ - B.z)))) / C.g;

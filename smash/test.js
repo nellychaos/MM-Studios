@@ -163,5 +163,17 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   const S = Sim.create(C, { seed: 1, opp: 'machine', surface: 'hard', drill: 'net' }); ok(S.pl.H.y > -3.5 && S.pl.H.atNet, 'the volley drill starts Scout at the net');
   const V = Sim.create(C, { seed: 1, opp: 'machine', surface: 'hard', drill: 'serve', side: 'ad' }); ok(V.phase === 'ready' && V.server === 'H' && V.side === 'ad', 'the serve drill starts with Scout serving from the chosen side'); }
 
+// ---- serve footwork ----
+{ const mk = () => Sim.create(C, { seed: 4, opp: 'borg', surface: 'hard', server: 'H', side: 'deuce' });
+  const S1 = mk(); Sim.input(S1, { type: 'keys', s: 1 }); Sim.input(S1, { type: 'keys' }); ok(S1.pl.H.serveFoot === 'kick', 'tap S before the toss: kick serve');
+  const S2 = mk(); Sim.input(S2, { type: 'keys', w: 1 }); Sim.input(S2, { type: 'keys' }); ok(S2.pl.H.serveFoot === 'flat', 'tap W before the toss: flat serve');
+  const S3 = mk(); Sim.input(S3, { type: 'keys', d: 1 }); Sim.input(S3, { type: 'keys' }); ok(S3.pl.H.serveFoot === 'slice' && S3.pl.H.x === mk().pl.H.x, 'tap D: slice serve, and the server does not move');
+  Sim.input(S1, { type: 'toss' }); Sim.input(S2, { type: 'toss' }); ok(S1.ball.y < S2.ball.y, `the kick toss goes behind the head (y ${S1.ball.y.toFixed(2)}), the flat toss in front (${S2.ball.y.toFixed(2)})`);
+  const F = C.serve.foot; ok(F.kick.window > F.slice.window && F.slice.window > F.flat.window, 'serve windows: kick > slice > flat');
+  const kit = Sim.racquetKit(C, 'carrot100'), base = { kit, isH: true, hand: 1, kind: 'flat', p: 0.8, ax: 0, err: 0, boxCx: -2, rf: -1 };
+  ok(Sim.serveModel(C, { ...base, foot: 'flat' }).speed > Sim.serveModel(C, base).speed, 'stepping into a toss in front adds pace');
+  const kicks = (foot) => { let g = 0; const rand = Sim.rng(8); for (let i = 0; i < 20; i++) { const S = Sim.run(C, { seed: 700 + i, opp: 'machine', surface: 'hard', drill: 'kick', side: i % 2 ? 'ad' : 'deuce' }, [], S => Sim.bot(S, { rand, noiseMs: 15, serveFoot: foot }), 20); if (S.result && S.result.winner === 'H') g++; } return g; };
+  const withS = kicks('kick'), without = kicks(null); ok(withS >= 15 && without === 0, `kick drill: with S footwork ${withS}/20, without ${without}/20`); }
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

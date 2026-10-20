@@ -66,7 +66,10 @@
       flatRpm: 1400, kickRpm: 3400, kickSide: 900, sliceSide: 2400, sliceTop: 600,
       kElev: 0.12,           // rad lower per s late
       baseScatterDeg: 0.25,  // elevation scatter at 40 m/s with a sweet contact (grows with speed^2)
-      depthMargin: [1.4, 0.45]
+      depthMargin: [1.4, 0.45],
+      // serve footwork (tap before or during the toss): W = toss in front, step in = flat; S = toss behind the head = kick;
+      // A/D = toss out to the side = slice. window = timing window x, pace x, toss = [toward the racquet side, forward] metres
+      foot: { flat: { window: 0.85, pace: 1.05, toss: [0, 0.3] }, kick: { window: 1.25, pace: 1.0, toss: [-0.12, -0.2] }, slice: { window: 1.0, pace: 1.0, toss: [0.3, 0.05] } }
     },
     // ---- FOOTWORK (Phase A). WASD has two meanings: POSITION while the ball goes away, FOOTWORK while it comes to you ----
     foot: {
@@ -152,7 +155,8 @@
                feeds: { pass: { p: 1, speed: [19, 23], top: 600, x: [-1.8, 1.8], depth: [7.0, 9.0] } } },
       drop:  { label: 'Drop shot touch', teach: 'A short drag with a hook at the end. Land it within 4.5 m of the net.', check: 'drop',
                feeds: { mid: { p: 1, speed: [16, 19], top: 1400, x: [-1.5, 1.5], depth: [5.5, 7.5] } } },
-      serve: { label: 'Serve: first serve in', teach: 'Toss, then release near the top. Deuce and ad alternate. Every serve is a first serve.', check: 'serve', serve: true }
+      serve: { label: 'Serve: first serve in', teach: 'Toss, then release near the top. Deuce and ad alternate. Every serve is a first serve.', check: 'serve', serve: true },
+      kick:  { label: 'Second serve: kick it in', teach: 'Press S before you toss: the toss goes behind your head for a kick serve. It must land in.', check: 'kick', serve: true }
     },
     drillBalls: 10, drillStars: [5, 7, 9],
     // ---- MATCH FORMATS (tennis scoring) ----
