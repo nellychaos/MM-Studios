@@ -143,7 +143,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   const rec = H.rec, pl = H.plan;
   ok(rec && rec.label && rec.how, `the coach reads the ball: "${rec && rec.label}: ${rec && rec.how}" (contact ${pl.cz.toFixed(2)} m)`);
   H.plan = { ...pl, cz: 1.8, volley: false }; ok(Sim.readBall(S, H).fwd === 'back', 'high ball: the coach says drop back (S)');
-  H.plan = { ...pl, cz: 1.0, cy: -7, volley: false }; ok(Sim.readBall(S, H).fwd === 'in' && Sim.readBall(S, H).kind === 'flat', 'short comfortable ball: step in (W) and flatten it');
+  H.plan = { ...pl, cz: 1.0, cy: -9, by: -5, volley: false }; ok(Sim.readBall(S, H).fwd === 'in' && Sim.readBall(S, H).power >= 0.75, 'short ball (bounces inside the service line): step in (W) and drive through it');
   H.plan = { ...pl, cz: 0.4, volley: false }; ok(Sim.readBall(S, H).spin > 0.7 && Sim.readBall(S, H).kind !== 'flat', 'low ball: lift it, not flat');
   H.plan = pl; }
 
@@ -154,6 +154,14 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 { const rate = read => { let w = 0, n = 0; const rand = Sim.rng(99); for (const opp of ['borg', 'chomp']) for (let i = 0; i < 70; i++) { const S = Sim.run(C, { seed: 1000 + i, opp, surface: 'hard', server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25, read }), 150); if (S.result) { n++; if (S.result.winner === 'H') w++; } } return w / n; };
   const a = rate(false), b = rate(true);
   ok(b > a, `reading the ball pays: a bot that chooses footwork and swing shape wins ${(b * 100).toFixed(0)}% vs ${(a * 100).toFixed(0)}% neutral (Borg + Chomp)`); }
+
+// ---- practice drills ----
+{ const score = (d, opt) => { let good = 0, done = 0; const rand = Sim.rng(5); for (let i = 0; i < 20; i++) { const S = Sim.run(C, { seed: 300 + i, opp: 'machine', surface: 'hard', drill: d, side: i % 2 ? 'ad' : 'deuce' }, [], S => Sim.bot(S, { rand, noiseMs: 15, ...opt }), 25); if (S.result) { done++; if (S.result.winner === 'H') good++; } } return { good, done }; };
+  for (const d of Object.keys(C.drills)) { const r = score(d, { read: true, kind: d === 'drop' ? 'drop' : undefined, power: d === 'drop' ? 0.3 : undefined }); ok(r.done === 20, `drill "${C.drills[d].label}": every ball gets a result (${r.good}/20 good for the reading bot)`); }
+  for (const d of ['high', 'short', 'wide']) { const n = score(d, {}), r = score(d, { read: true }); ok(r.good > n.good + 5, `drill "${C.drills[d].label}" measures the pattern: reading bot ${r.good}/20, neutral bot ${n.good}/20`); }
+  const dropOk = score('drop', { kind: 'drop', power: 0.3 }), dropNo = score('drop', {}); ok(dropOk.good > 15 && dropNo.good < 3, `drop drill: drop shots ${dropOk.good}/20, rally drives ${dropNo.good}/20`);
+  const S = Sim.create(C, { seed: 1, opp: 'machine', surface: 'hard', drill: 'net' }); ok(S.pl.H.y > -3.5 && S.pl.H.atNet, 'the volley drill starts Scout at the net');
+  const V = Sim.create(C, { seed: 1, opp: 'machine', surface: 'hard', drill: 'serve', side: 'ad' }); ok(V.phase === 'ready' && V.server === 'H' && V.side === 'ad', 'the serve drill starts with Scout serving from the chosen side'); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

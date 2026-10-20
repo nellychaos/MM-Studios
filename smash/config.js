@@ -135,6 +135,26 @@
         slice:     { p: 0.11, speed: [20, 24], top: -2000, x: [-2.5, 2.5], depth: [7.0, 9.5] }
       }
     },
+    // ---- PRACTICE DRILLS: the ball machine teaches one pattern at a time (10 balls; 5 / 7 / 9 good = 1 / 2 / 3 stars) ----
+    // check = what makes a ball count (sim.drillCheck); feeds use the machine feed format; start = Scout's spot [x, y]
+    drills: {
+      rally: { label: 'Rally: deep topspin', teach: 'Whip up for topspin and land it past the service line.', check: 'deep',
+               feeds: { rally: { p: 1, speed: [22, 26], top: 1800, x: [-2.5, 2.5], depth: [7.5, 10.0] } } },
+      high:  { label: 'High ball: drop back', teach: 'It kicks high. Press S as it comes, let it fall, then whip up.', check: 'dropback',
+               feeds: { looper: { p: 1, speed: [17, 20], top: 3400, x: [-2, 2], depth: [9.2, 10.8], elev: 0.45 } } },
+      short: { label: 'Short ball: step in', teach: 'Press W to step in. Stop the drag before release for a flat shot.', check: 'attack',
+               feeds: { short: { p: 1, speed: [14, 17], top: 1200, x: [-2, 2], depth: [3.5, 6.0] } } },
+      low:   { label: 'Low slice: lift it', teach: 'The slice stays low. Whip up hard, or hook a slice back. Not flat.', check: 'lift',
+               feeds: { slice: { p: 1, speed: [21, 24], top: -2300, x: [-2.5, 2.5], depth: [7.0, 9.5] } } },
+      wide:  { label: 'Wide ball: open stance', teach: 'Tap A/D away from the ball for an open stance, then hit cross-court.', check: 'cross',
+               feeds: { wideFore: { p: 0.5, speed: [22, 25], top: 1800, x: [3.0, 3.8], depth: [6.5, 9.0] }, wideBack: { p: 0.5, speed: [22, 25], top: 1800, x: [-3.8, -3.0], depth: [6.5, 9.0] } } },
+      net:   { label: 'At the net: volleys', teach: 'Take it before the bounce. A short drag, no whip. Aim for the open court.', check: 'volley', start: [0.4, -2.8], atNet: true,
+               feeds: { pass: { p: 1, speed: [19, 23], top: 600, x: [-1.8, 1.8], depth: [7.0, 9.0] } } },
+      drop:  { label: 'Drop shot touch', teach: 'A short drag with a hook at the end. Land it within 4.5 m of the net.', check: 'drop',
+               feeds: { mid: { p: 1, speed: [16, 19], top: 1400, x: [-1.5, 1.5], depth: [5.5, 7.5] } } },
+      serve: { label: 'Serve: first serve in', teach: 'Toss, then release near the top. Deuce and ad alternate. Every serve is a first serve.', check: 'serve', serve: true }
+    },
+    drillBalls: 10, drillStars: [5, 7, 9],
     // ---- MATCH FORMATS (tennis scoring) ----
     formats: {
       tiebreak: { label: 'Tiebreak (first to 7)', tiebreakOnly: true, tbTo: 7 },

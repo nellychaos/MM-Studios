@@ -8,17 +8,21 @@
 
   const G = {
     sel: { opp: store('sm_opp') || C.defaultOpponent, surface: store('sm_surface') || C.defaultSurface, racquet: store('sm_racquet') || C.defaultRacquet,
-      format: store('sm_format') || C.defaultFormat, guides: store('sm_guides') || '' },
+      format: store('sm_format') || C.defaultFormat, guides: store('sm_guides') || '', drill: store('sm_drill') || '' },
     match: null, S: null, pointNo: 0, acc: 0, last: 0, slow: false, debug: url.has('debug'), paused: true, cam: +(store('sm_cam') || 0),
     keys: { w: 0, a: 0, s: 0, d: 0, left: 0, right: 0 }, charge: null, drag: null, shift: false, trail: [], path: null, pathKey: null,
     queue: [], demo: url.has('demo'), botRand: Sim.rng(7), scored: false, nextAt: 0, stats: null, marks: []
   };
-  const oppName = () => C.opponents[G.sel.opp].name;
+  const oppName = () => (G.practice ? C.opponents.machine.name : C.opponents[G.sel.opp].name);
 
   // ---------- menu ----------
   function fill(sel, entries, cur) { sel.innerHTML = entries.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join(''); }
   function bar(label, v, max) { return `<span>${label}</span><span class="bar"><i style="width:${Math.round(Math.min(1, v / max) * 100)}%"></i></span>`; }
+  function drillBest() { try { return JSON.parse(store('sm_drill_best') || '{}'); } catch (e) { return {}; } }
+  const starsFor = n => C.drillStars.filter(t => n >= t).length;
   function menuNotes() {
+    const d = $('drill').value, D = C.drills[d], best = drillBest()[d];
+    $('drillNote').textContent = d === '' ? 'Play a match against the opponent above.' : d === 'free' ? 'The ball machine mixes every feed. No scoring.' : `${D.teach} ${C.drillBalls} balls.` + (best != null ? ` Best ${best}/${C.drillBalls} (${starsFor(best)} of 3 stars).` : '');
     const o = C.opponents[$('opp').value], s = C.surfaces[$('surface').value], R = C.racquets[$('racquet').value], kit = Sim.racquetKit(C, $('racquet').value);
     $('oppNote').textContent = o.machine ? 'Practice: the machine feeds rally balls, short balls, wide balls, loopers and slice. No scoring.' : `${C.tiers[o.tier].label} · ${o.style} · ${o.hand < 0 ? 'left-handed' : 'right-handed'} · first serve ${Math.round(o.serve1 * 3.6)} km/h`;
     $('surfNote').textContent = `${s.city} · ${s.blurb}`;
@@ -31,10 +35,11 @@
     fill($('surface'), Object.entries(C.surfaces).map(([k, s]) => [k, `${s.label}, ${s.city}`]), G.sel.surface);
     fill($('racquet'), Object.entries(C.racquets).map(([k, r]) => [k, r.name]), G.sel.racquet);
     fill($('format'), Object.entries(C.formats).map(([k, f]) => [k, f.label]), G.sel.format);
+    fill($('drill'), [['', 'None: play a match'], ['free', 'Free practice (mixed feeds)'], ...Object.entries(C.drills).map(([k, d]) => [k, d.label])], G.sel.drill);
     $('guides').value = G.sel.guides;
-    for (const id of ['opp', 'surface', 'racquet']) $(id).addEventListener('change', menuNotes);
+    for (const id of ['opp', 'surface', 'racquet', 'drill']) $(id).addEventListener('change', menuNotes);
     menuNotes();
-    $('start').onclick = () => { for (const k of ['opp', 'surface', 'racquet', 'format', 'guides']) { G.sel[k] = $(k).value; store('sm_' + k, G.sel[k]); } startMatch(); };
+    $('start').onclick = () => { for (const k of ['opp', 'surface', 'racquet', 'format', 'guides', 'drill']) { G.sel[k] = $(k).value; store('sm_' + k, G.sel[k]); } startMatch(); };
     $('resume').onclick = () => { $('menu').classList.add('hide'); G.paused = false; };
   }
   function openMenu() { G.paused = true; $('resume').style.display = G.S ? '' : 'none'; $('menu').classList.remove('hide'); }
@@ -42,7 +47,8 @@
   // ---------- match flow ----------
   function hashStr(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
   function startMatch() {
-    G.practice = !!C.opponents[G.sel.opp].machine;
+    G.practice = !!C.opponents[G.sel.opp].machine || G.sel.drill !== '';
+    G.drillId = C.drills[G.sel.drill] ? G.sel.drill : null; G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false;
     G.baseSeed = (C.seed + hashStr(G.sel.opp + G.sel.surface)) >>> 0;
     G.match = G.practice ? null : Sc.newMatch(C.formats[G.sel.format], G.baseSeed & 1);
     G.pointNo = 0; G.stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 }, practice: { n: 0, good: 0, streak: 0, best: 0 } };
@@ -51,15 +57,20 @@
   }
   function newPoint() {
     const M = G.match;
-    const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.sel.opp, surface: G.sel.surface, racquet: G.sel.racquet,
+    const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.practice ? 'machine' : G.sel.opp, surface: G.sel.surface, racquet: G.sel.racquet, drill: G.drillId || undefined,
       guides: G.sel.guides || undefined,
-      server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : 'deuce' };
+      server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : G.drill.n % 2 ? 'ad' : 'deuce' };
     G.S = Sim.create(C, setup); G.trail = []; G.path = null; G.pathKey = null; G.scored = false; G.nextAt = 0; G.queue = [];
     G.queue.push({ type: 'keys', ...G.keys });
     G.pointNo++;
   }
   function onResult() {
     const S = G.S, R = S.result; G.scored = true;
+    if (G.practice && G.drillId) {
+      const D = G.drill, good = R.winner === 'H'; D.n++; if (good) D.ok++; D.results.push(good);
+      if (D.n >= C.drillBalls) { G.drillDone = true; const b = drillBest(); if (b[G.drillId] == null || D.ok > b[G.drillId]) { b[G.drillId] = D.ok; store('sm_drill_best', JSON.stringify(b)); } }
+      return;
+    }
     if (G.practice) { const P = G.stats.practice; P.n++; if (R.winner === 'H') { P.good++; P.streak++; P.best = Math.max(P.best, P.streak); } else P.streak = 0; return; }
     const st = G.stats, w = R.winner, l = w === 'H' ? 'O' : 'H';
     if (R.how === 'ace') st[w].aces++; else if (R.how === 'double fault') st[l].df++; else if (R.how === 'winner' || R.how === 'service winner') st[w].winners++; else st[l].errors++;
@@ -87,7 +98,7 @@
     if (k === 'c') { G.cam = (G.cam + 1) % CAMS.length; store('sm_cam', String(G.cam)); }
     if (k === 'g') G.debug = !G.debug;
     if (k === 'z') G.slow = !G.slow;
-    if (k === ' ') { e.preventDefault(); if (G.over) { openMenu(); return; } if (G.S && G.S.phase === 'over') { advance(); return; } if (serving() && G.S.phase === 'ready') push({ type: 'toss' }); return; }
+    if (k === ' ') { e.preventDefault(); if (G.over) { openMenu(); return; } if (G.drillDone) { restartDrill(); return; } if (G.S && G.S.phase === 'over') { advance(); return; } if (serving() && G.S.phase === 'ready') push({ type: 'toss' }); return; }
     if (kindKey[k] && !G.charge) G.charge = { key: k, t: performance.now() };
   });
   addEventListener('keyup', e => {
@@ -126,6 +137,7 @@
   cv.addEventListener('pointerup', e => {
     const D = G.drag; G.drag = null; if (!D || G.paused) return;
     if (G.over) return;
+    if (G.drillDone) { restartDrill(); return; }
     if (G.S && G.S.phase === 'over') { advance(); return; }
     const dx = D.x - D.x0, dy = D.y - D.y0, len = Math.hypot(dx, dy), isServe = serving();
     if (isServe && G.S.phase === 'ready') { push({ type: 'toss' }); return; }
@@ -140,7 +152,8 @@
     push({ type: 'swing', ax: sh.ax, power: sh.power, spin: sh.spin, kind: sh.kind });
   });
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  function advance() { if (G.over) return; newPoint(); }
+  function advance() { if (G.over || G.drillDone) return; newPoint(); }
+  function restartDrill() { G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false; G.pointNo = 0; newPoint(); }
 
   // ---------- camera ----------
   const CAMS = [
@@ -310,6 +323,13 @@
         ctx.fillStyle = '#FF5408'; ctx.font = '600 14px system-ui'; ctx.fillText(lab.pts[i], pad + 180 + setCols * 26, y);
       });
       if (lab.call) { ctx.fillStyle = 'rgba(10,8,5,0.82)'; ctx.font = '600 12px system-ui'; const tw = ctx.measureText(lab.call).width; ctx.fillRect(pad, pad + 60, tw + 16, 20); ctx.fillStyle = '#e2f55a'; ctx.fillText(lab.call, pad + 8, pad + 74); }
+    } else if (G.drillId) {
+      const D = C.drills[G.drillId], dr = G.drill, best = drillBest()[G.drillId];
+      ctx.font = '12px system-ui'; const tw = Math.max(260, ctx.measureText(D.teach).width + 20);
+      ctx.fillStyle = 'rgba(10,8,5,0.82)'; ctx.fillRect(pad, pad, tw, 64); ctx.fillStyle = '#FF5408'; ctx.font = '600 13px system-ui';
+      ctx.fillText(`DRILL · ${D.label}`, pad + 10, pad + 19); ctx.fillStyle = '#F2EBE8'; ctx.font = '12px system-ui'; ctx.fillText(D.teach, pad + 10, pad + 37);
+      ctx.fillStyle = '#b9b1ab'; ctx.fillText(`Ball ${Math.min(dr.n + 1, C.drillBalls)} of ${C.drillBalls} · ${dr.ok} good${best != null ? ` · best ${best}` : ''}`, pad + 10, pad + 55);
+      dr.results.forEach((g, i) => { ctx.fillStyle = g ? '#3be37a' : '#ff6b5a'; ctx.beginPath(); ctx.arc(pad + tw - 14 - (C.drillBalls - 1 - i) * 11, pad + 51, 4, 0, Math.PI * 2); ctx.fill(); });
     } else if (G.stats) {
       const P = G.stats.practice; ctx.fillStyle = 'rgba(10,8,5,0.82)'; ctx.fillRect(pad, pad, 250, 46); ctx.fillStyle = '#F2EBE8'; ctx.font = '600 13px system-ui';
       ctx.fillText(`PRACTICE · ${P.good}/${P.n} in · streak ${P.streak} (best ${P.best})`, pad + 10, pad + 19); ctx.fillStyle = '#b9b1ab'; ctx.font = '12px system-ui'; ctx.fillText('Feed: ' + (S.feedKind || '-'), pad + 10, pad + 37);
@@ -323,7 +343,7 @@
     const now = S.tick;
     if (S.fb && now - S.fb.tick < 1.8 * HZ) { const t = S.fb.text, col = t === 'PERFECT' ? '#3be37a' : t === 'FRAME' || t === 'MISSED' || t === 'TOO LATE' ? '#ff6b5a' : '#ffd166';
       ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.font = '700 22px system-ui'; ctx.fillText(t, W / 2, pad + 30); ctx.fillStyle = '#F2EBE8'; ctx.font = '13px system-ui'; ctx.fillText(S.fb.sub, W / 2, pad + 50); ctx.textAlign = 'left'; }
-    if (S.call && now - S.call.tick < 1.6 * HZ) { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(10,8,5,0.75)'; ctx.fillRect(W / 2 - 150, H * 0.36 - 34, 300, 58); ctx.fillStyle = S.result && S.result.winner === 'H' ? '#3be37a' : '#F2EBE8';
+    if (S.call && now - S.call.tick < 1.6 * HZ && !G.drillDone) { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(10,8,5,0.75)'; ctx.fillRect(W / 2 - 150, H * 0.36 - 34, 300, 58); ctx.fillStyle = S.result && S.result.winner === 'H' ? '#3be37a' : '#F2EBE8';
       ctx.font = '700 26px system-ui'; ctx.fillText(S.call.text, W / 2, H * 0.36); ctx.font = '12px system-ui'; ctx.fillStyle = '#b9b1ab'; ctx.fillText(S.call.sub || '', W / 2, H * 0.36 + 17); ctx.textAlign = 'left'; }
     if (G.banner && G.banner.text && performance.now() - G.banner.t < 1800) { ctx.textAlign = 'center'; ctx.fillStyle = '#FF5408'; ctx.font = '700 30px system-ui'; ctx.fillText(G.banner.text, W / 2, H * 0.27); ctx.textAlign = 'left'; }
     // coach: the read before contact, then the review of Scout's shot
@@ -343,7 +363,8 @@
     if (G.over) prompt = 'Match over · Space for the menu';
     else if (S.phase === 'ready' && S.server === 'H') prompt = (S.serveNo === 2 ? 'Second serve · ' : '') + 'Space or click to toss';
     else if (S.phase === 'toss' && S.server === 'H') prompt = 'Drag and release at the top (Shift = slice, flick up = kick)';
-    else if (S.phase === 'over' || S.phase === 'dead') prompt = 'Space or click for the next point';
+    else if (G.drillDone) prompt = '';
+    else if (S.phase === 'over' || S.phase === 'dead') prompt = G.practice ? '' : 'Space or click for the next point';
     if (prompt) ctx.fillText(prompt, W / 2, H - 22);
     ctx.textAlign = 'left';
     // last shot readout
@@ -352,6 +373,14 @@
       ctx.fillText(G.match.sets.map(s => s.join('-')).join('  '), W / 2, H * 0.42 + 28); ctx.font = '12px system-ui'; ctx.fillStyle = '#b9b1ab';
       ctx.fillText(`Scout: ${st.H.winners} winners, ${st.H.errors} errors, ${st.H.aces} aces, ${st.H.df} double faults`, W / 2, H * 0.42 + 52);
       ctx.fillText(`${oppName()}: ${st.O.winners} winners, ${st.O.errors} errors, ${st.O.aces} aces, ${st.O.df} double faults`, W / 2, H * 0.42 + 70); ctx.textAlign = 'left'; }
+    if (G.drillDone) {
+      const dr = G.drill, st = starsFor(dr.ok), best = drillBest()[G.drillId];
+      ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(10,8,5,0.9)'; ctx.fillRect(W / 2 - 200, H * 0.36, 400, 120);
+      ctx.fillStyle = '#FF5408'; ctx.font = '700 22px system-ui'; ctx.fillText(`${dr.ok} of ${C.drillBalls} good`, W / 2, H * 0.36 + 34);
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(W / 2 - 28 + i * 28, H * 0.36 + 58, 9, 0, Math.PI * 2); if (i < st) { ctx.fillStyle = '#ffd166'; ctx.fill(); } else { ctx.strokeStyle = '#6f6660'; ctx.lineWidth = 2; ctx.stroke(); } }
+      ctx.fillStyle = '#b9b1ab'; ctx.font = '12px system-ui'; ctx.fillText(`${st} of 3 stars (5, 7 and 9 good) · best ${best}/${C.drillBalls}`, W / 2, H * 0.36 + 88);
+      ctx.fillStyle = '#F2EBE8'; ctx.fillText('Space or click: go again · Esc: menu', W / 2, H * 0.36 + 108); ctx.textAlign = 'left';
+    }
     if (G.debug) debugPanel(S, W, H);
   }
   function debugPanel(S, W, H) {
@@ -383,7 +412,7 @@
         if (S.ball && S.tick % 3 === 0 && (S.phase === 'play' || S.phase === 'dead')) { G.trail.push([S.ball.x, S.ball.y, S.ball.z]); if (G.trail.length > 26) G.trail.shift(); }
         if (S.result && !G.scored) onResult();
       }
-      if (S.phase === 'over' && !G.over) { if (!G.nextAt) G.nextAt = now + (G.practice || G.demo ? 300 : 900); else if (now >= G.nextAt) advance(); }
+      if (S.phase === 'over' && !G.over && !G.drillDone) { if (!G.nextAt) G.nextAt = now + (G.practice || G.demo ? 300 : 900); else if (now >= G.nextAt) advance(); }
     }
     ctx.fillStyle = '#23201e'; ctx.fillRect(0, 0, W, H);
     if (!S) return;
@@ -406,5 +435,5 @@
   buildMenu();
   if (url.has('play')) startMatch(); else openMenu();
   requestAnimationFrame(frame);
-  window.__smash = G;
+  window.__smash = G; G.api = { newPoint, onResult, restartDrill, startMatch }; // debug hooks for scripted checks
 })();

@@ -36,6 +36,23 @@ The assist always runs Scout to the ball. WASD has two meanings, shown by the ri
 
 Each stroke has its own timing window (half-volley 0.6x, flat 0.75x, topspin 1x, slice 1.15x). A flat ball from below 0.75 m needs lift, so it gets extra height scatter; topspin cancels it. Hitting while still running adds scatter. Other keys: C camera, G debug, Z slow-mo, Esc menu.
 
+## Practice drills
+
+Pick a drill in the menu ("Practice drill"). The ball machine feeds 10 balls that show one pattern, and the drill counts a ball as good only when it lands in and you played the pattern. 5, 7 and 9 good earn 1, 2 and 3 stars, and your best score is saved on the device.
+
+| Drill | Feed | Counts as good when |
+|---|---|---|
+| Rally: deep topspin | Rally balls | It lands past the service line |
+| High ball: drop back | High kicking loopers | You pressed S, or met it below 1.5 m |
+| Short ball: step in | Short balls | You pressed W and hit flat or above 108 km/h |
+| Low slice: lift it | Low skidding slice | You did not hit it flat |
+| Wide ball: open stance | Wide forehands and backhands | It goes cross-court |
+| At the net: volleys | Passing balls, Scout starts at the net | You took it before the bounce |
+| Drop shot touch | Mid-court balls | It lands within 4.5 m of the net |
+| Serve: first serve in | (you serve, deuce and ad alternate) | The serve lands in the box (no second serve) |
+
+The checks live in `sim.drillCheck`. In the tests, the reading bot scores 19-20 of 20 on the high and short drills and the neutral bot scores 0, so each drill measures its pattern.
+
 ## Difficulty is a helper, not a feature list
 
 Every tier has every shot and mechanic: footwork, positioning, split step, dive and swing shapes. The tier only changes how forgiving it is (`config.guides`). By default the helper matches the opponent's tier, and the menu can override it.

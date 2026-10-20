@@ -41,7 +41,9 @@
       fwd: 'neutral', shuffle: 0, keyT: { a: 0, d: 0 }, posHeld: false, reactBall: react, diveUntil: -1, downUntil: -1 });
     S.pl = { H: mk('H', 1, C.player.handed, C.player.speed, C.player.accel, C.player.assistReact),
              O: style.machine ? mk('O', -1, 1, 0, 1, 0) : mk('O', -1, style.hand, style.speed, 16, style.react) };
-    if (S.practice) startFeed(S, 0.7); else setupServe(S);
+    S.drill = S.practice && setup.drill ? C.drills[setup.drill] || null : null;
+    if (S.drill && S.drill.start) { S.pl.H.x = S.drill.start[0]; S.pl.H.y = S.drill.start[1]; S.pl.H.atNet = !!S.drill.atNet; }
+    if (S.drill && S.drill.serve) { S.server = 'H'; setupServe(S); } else if (S.practice) startFeed(S, 0.7); else setupServe(S);
     return S;
   }
 
@@ -58,7 +60,7 @@
   // ---- practice: ball machine feeds ----
   function startFeed(S, delayS) { S.phase = 'feedwait'; S.feedTick = S.tick + Math.round(delayS * S.C.hz); S.ball = null; }
   function feed(S) {
-    const C = S.C, M = C.machine, key = pick(S.r, Object.fromEntries(Object.entries(M.feeds).map(([k, v]) => [k, v.p]))), F = M.feeds[key];
+    const C = S.C, M = C.machine, feeds = (S.drill && S.drill.feeds) || M.feeds, key = pick(S.r, Object.fromEntries(Object.entries(feeds).map(([k, v]) => [k, v.p]))), F = feeds[key];
     const P0 = { x: M.from[0], y: M.from[1], z: M.from[2] }, tx = lerp(F.x[0], F.x[1], S.r()), ty = -lerp(F.depth[0], F.depth[1], S.r()), sp = lerp(F.speed[0], F.speed[1], S.r());
     const a = F.elev != null ? Ph.aimShot(C, P0, { x: tx, y: ty }, sp, F.top, 0, { elev: F.elev }) : Ph.aimShot(C, P0, { x: tx, y: ty }, sp, F.top, 0);
     S.ball = Ph.launch(C, P0, a.az, a.elev, a.speed, F.top, 0); S.feedKind = key;
@@ -170,7 +172,7 @@
       // ideal: first point after the apex at comfortable height, or the point where it goes far behind the baseline
       // W: take it on the rise; S: let it fall and go deeper
       let iIdeal = -1;
-      if (pref === 'in') iIdeal = gs.findIndex(c => c.vz > 0 && c.z >= 0.7);
+      if (pref === 'in') { const apex = gs.reduce((m, c) => Math.max(m, c.z), 0); iIdeal = gs.findIndex(c => c.vz > 0 && c.z >= Math.max(0.7, Math.min(1.0, 0.85 * apex))); } // near the top of the bounce, or waist height on a high kicker
       if (iIdeal < 0) {
         iIdeal = gs.findIndex(c => c.vz < 0 && c.z <= (pref === 'back' ? 0.8 : A.idealZ));
         const deep = gs.findIndex(c => c.y * f < -(C.court.L + (pref === 'back' ? 5 : 3.5)));
@@ -181,7 +183,8 @@
       if (!choice) { let best = null; for (const g of gs) { const c = place(g); if (!best || c.dist - c.can < best.dist - best.can) best = c; } choice = best; }
     }
     if (!choice) return null;
-    return { ...choice, tick: S.tick + Math.round(choice.t * C.hz), cz: choice.z, cx: choice.x, cy: choice.y };
+    const b1 = fl.events.find(e => e.type === 'bounce' && e.y * f < 0); // where it bounces on my side (how short the ball is)
+    return { ...choice, tick: S.tick + Math.round(choice.t * C.hz), cz: choice.z, cx: choice.x, cy: choice.y, by: b1 ? b1.y : null };
   }
 
   // ---- AI shot choice (made when the AI plans its intercept) ----
@@ -255,13 +258,12 @@
   // read the incoming ball the way a good player does: the coach shows it, the reading bot plays it
   function readBall(S, P) {
     const pl = P.plan; if (!pl) return null;
-    const short = Math.abs(pl.cy) < 9.5, wide = Math.abs(pl.cx) > 3.2;
+    const K = S.C.court, short = pl.by != null ? Math.abs(pl.by) < K.svc + 0.8 : Math.abs(pl.cy) < 9.5, wide = Math.abs(pl.cx) > 3.2;
     if (pl.volley) return { key: 'volley', label: 'VOLLEY', how: 'punch it: a short drag, no whip', fwd: null, kind: 'drive', spin: 0.2, power: 0.55 };
     if (pl.cz > 1.45) return { key: 'high', label: 'HIGH BALL', how: 'press S to drop back and let it fall, then whip up', fwd: 'back', kind: 'drive', spin: 0.7, power: 0.65 };
     if (pl.cz < 0.6) return { key: 'low', label: 'LOW BALL', how: 'lift it: whip up hard, or hook a slice. Not flat', fwd: null, kind: 'drive', spin: 0.85, power: 0.55 };
-    if (short && pl.cz > 0.8 && pl.cz < 1.4) return { key: 'short', label: 'SHORT BALL', how: 'press W to step in, stop the drag before release for a flat shot', fwd: 'in', kind: 'flat', spin: 0, power: 0.75 };
-    if (short) return { key: 'short', label: 'SHORT BALL', how: 'press W to step in and attack', fwd: 'in', kind: 'drive', spin: 0.45, power: 0.7 };
-    if (wide) return { key: 'wide', label: 'WIDE BALL', how: 'tap A/D away from the ball for an open stance, go cross-court', fwd: null, stance: 'open', kind: 'drive', spin: 0.6, power: 0.6 };
+    if (short) return { key: 'short', label: 'SHORT BALL', how: 'press W to step in and drive through it. Flatten it only if it sits up above the net', fwd: 'in', kind: 'drive', spin: 0.35, power: 0.8 };
+    if (wide) return { key: 'wide', label: 'WIDE BALL', how: 'tap A/D away from the ball for an open stance, go cross-court', fwd: null, stance: 'open', aim: 'cross', kind: 'drive', spin: 0.6, power: 0.6 };
     return { key: 'rally', label: 'RALLY BALL', how: 'topspin, deep. Cross-court is the safe target', fwd: null, kind: 'drive', spin: 0.45, power: 0.65 };
   }
   // after Scout's shot: what the coach would have done differently (empty when the read was right)
@@ -449,7 +451,7 @@
     const P0 = { x: B.x, y: B.y, z: B.z };
     const a = Ph.aimShot(C, P0, { x: m.tx, y: ty }, m.speed, m.top, m.side, m.elev != null ? { elev: m.elev } : null);
     S.ball = Ph.launch(C, P0, a.az + azErr, a.elev + elevErr, a.speed, m.top, m.side);
-    S.lastShot = { who: P.who, kind, fore, volley, speed: a.speed, rpm: Math.round(Math.abs(m.top)), spin: m.top >= 0 ? 'topspin' : 'backspin', err, q: m.q, frame: m.frame, sweet: m.sweet, off: m.off, fwd: m.fwd, stance: m.stance, shot: AI && AI.shot };
+    S.lastShot = { who: P.who, kind, fore, volley, cx: B.x, z: B.z, speed: a.speed, rpm: Math.round(Math.abs(m.top)), spin: m.top >= 0 ? 'topspin' : 'backspin', err, q: m.q, frame: m.frame, sweet: m.sweet, off: m.off, fwd: m.fwd, stance: m.stance, shot: AI && AI.shot };
     if (isH) { const ft = [m.fwd === 'in' ? 'stepped in' : m.fwd === 'back' ? 'dropped back' : '', m.stance !== 'neutral' ? m.stance + ' stance' : ''].filter(Boolean).join(', ');
       S.fb = { tick: S.tick, text: m.frame ? 'FRAME' : Math.abs(err) <= 0.02 ? 'PERFECT' : err < 0 ? 'EARLY' : 'LATE',
         sub: (err >= 0 ? '+' : '') + Math.round(err * 1000) + ' ms · ' + (m.frame ? 'frame' : m.sweet ? 'sweet' : 'off-centre') + ' · ' + Math.round(a.speed * 3.6) + ' km/h · ' + Math.round(Math.abs(m.top)).toLocaleString('en') + ' rpm ' + (fore ? 'forehand ' : 'backhand ') + kind + (ft ? ' · ' + ft : '') }; }
@@ -466,8 +468,25 @@
   // ---- rules ----
   function fault(S, why) {
     S.log.push({ tick: S.tick, type: 'fault', n: S.serveNo, why });
+    if (S.practice) { endPoint(S, 'O', 'fault', why); return; } // drills: every serve is a first serve
     if (S.serveNo === 1) { S.serveNo = 2; S.call = { tick: S.tick, text: 'FAULT', sub: why }; S.phase = 'between'; S.pauseUntil = S.tick + Math.round(0.9 * S.C.hz); }
     else endPoint(S, other(S.server), 'double fault', why);
+  }
+  // did this ball do what the drill teaches? (only called for balls that landed in)
+  function drillCheck(S, ev) {
+    const D = S.drill, L = S.lastShot || {}, K = S.C.court, fromNet = Math.abs(ev.y), kmh = Math.round((L.speed || 0) * 3.6);
+    const yes = why => ({ ok: true, why }), no = why => ({ ok: false, why });
+    if (!D) return yes('good depth ' + (K.L - fromNet).toFixed(1) + ' m from the baseline');
+    switch (D.check) {
+      case 'deep': return fromNet > K.svc ? yes('deep: ' + (K.L - fromNet).toFixed(1) + ' m from the baseline') : no('short of the service line: more pace, and whip up to keep it in');
+      case 'dropback': return L.fwd === 'back' || L.z <= 1.5 ? yes('let it fall: contact at ' + L.z.toFixed(1) + ' m') : no('taken at ' + L.z.toFixed(1) + ' m: press S to drop back');
+      case 'attack': return L.fwd === 'in' && (L.kind === 'flat' || L.speed >= 30) ? yes('attacked at ' + kmh + ' km/h') : no(L.fwd !== 'in' ? 'press W to step in' : 'more pace: stop the drag before release for a flat shot');
+      case 'lift': return L.kind !== 'flat' ? yes('lifted with ' + (L.rpm || 0).toLocaleString('en') + ' rpm ' + (L.spin || '')) : no('flat from a low ball is a gamble: whip up or slice');
+      case 'cross': return Math.abs(L.cx) > 0.4 && ev.x * L.cx < 0 ? yes('cross-court' + (L.stance === 'open' ? ' from an open stance' : '')) : no('go cross-court: aim away from the side you hit from');
+      case 'volley': return L.volley ? yes('volley at ' + kmh + ' km/h') : no('it bounced first: take it in the air');
+      case 'drop': return fromNet <= 4.5 ? yes('drop landed ' + fromNet.toFixed(1) + ' m from the net') : no('too deep for a drop: a shorter drag, hook at the end');
+    }
+    return yes('');
   }
   function endPoint(S, winner, how, detail) {
     S.result = { winner, how, detail, shots: S.shots, tick: S.tick };
@@ -477,7 +496,15 @@
   }
   function onBounce(S, ev) {
     const hitter = S.lastHitter, recv = other(hitter);
-    if (S.practice && hitter === 'H' && S.bounces === 0) { const c = courtCall(S, ev.x, ev.y, 'O'); if (c === 'in') endPoint(S, 'H', 'in', 'good depth ' + (S.C.court.L - Math.abs(ev.y)).toFixed(1) + ' m from the baseline'); else endPoint(S, 'O', c === 'net' ? 'net' : 'out', c); return; }
+    if (S.practice && S.serving && S.bounces === 0) { // serve drill
+      if (inServiceBox(S, ev.x, ev.y, recv) && !S.cord) endPoint(S, 'H', 'good', Math.round(S.lastShot.speed * 3.6) + ' km/h ' + S.lastShot.kind.replace('serve ', '') + ' serve in');
+      else endPoint(S, 'O', S.cord ? 'let' : 'fault', S.cord ? 'net cord: not counted' : S.netHit || courtCall(S, ev.x, ev.y, recv) === 'net' ? 'into the net' : 'out of the box'); return;
+    }
+    if (S.practice && hitter === 'H' && S.bounces === 0) {
+      const c = courtCall(S, ev.x, ev.y, 'O');
+      if (c !== 'in') { endPoint(S, 'O', c === 'net' ? 'net' : 'out', c === 'net' ? '' : c); return; }
+      const d = drillCheck(S, ev); endPoint(S, d.ok ? 'H' : 'O', d.ok ? 'good' : 'in, but', d.why); return;
+    }
     if (S.serving && S.bounces === 0) {
       if (inServiceBox(S, ev.x, ev.y, recv)) { if (S.cord) { S.call = { tick: S.tick, text: 'LET', sub: 'replay the serve' }; S.log.push({ tick: S.tick, type: 'let' }); S.phase = 'between'; S.pauseUntil = S.tick + Math.round(0.9 * S.C.hz); return; } S.bounces = 1; return; }
       fault(S, S.netHit ? 'net' : courtCall(S, ev.x, ev.y, recv) === 'net' ? 'net' : 'out'); return;
@@ -535,10 +562,11 @@
     }
     if (S.phase === 'play' && S.lastHitter === 'O' && H.plan && !H.swing && !H.passed) {
       let power = opt.power ?? 0.65, kind = opt.kind || 'drive', spin = opt.spin ?? 0.45;
-      if (opt.read) { const rec = readBall(S, H); if (rec) { power = rec.power; kind = rec.kind; spin = rec.spin; } }
+      let ax = ((S.shots * 7) % 5 - 2) / 2.5;
+      if (opt.read) { const rec = readBall(S, H); if (rec) { power = opt.power ?? rec.power; kind = opt.kind || rec.kind; spin = rec.spin; if (rec.aim === 'cross') ax = -(Math.sign(H.plan.cx) || 1) * 0.55; } }
       const dur = swingDur(S, H, power);
       if (H.botFor !== S.lastHitTick) { H.botFor = S.lastHitTick; H.botErr = opt.rand ? gauss(opt.rand) * (opt.noiseMs || 0) : 0; } // the bot's own rng: never touches the sim's
-      if (S.tick >= H.plan.tick - Math.round(dur * C.hz) + Math.round(((opt.errMs || 0) + H.botErr) * C.hz / 1000)) evs.push({ type: 'swing', ax: ((S.shots * 7) % 5 - 2) / 2.5, power, spin, kind });
+      if (S.tick >= H.plan.tick - Math.round(dur * C.hz) + Math.round(((opt.errMs || 0) + H.botErr) * C.hz / 1000)) evs.push({ type: 'swing', ax, power, spin, kind });
     }
     return evs;
   }
@@ -555,6 +583,6 @@
     return S;
   }
 
-  const API = { rng, gauss, racquetKit, create, input, step, run, bot, computePlan, crossTick, shotModel, serveModel, strokeOf, footworkPhase, splitStep, readBall, swingDur, inServiceBox, courtCall, other };
+  const API = { rng, gauss, racquetKit, create, input, step, run, bot, computePlan, crossTick, shotModel, serveModel, strokeOf, footworkPhase, splitStep, readBall, drillCheck, swingDur, inServiceBox, courtCall, other };
   if (isNode) module.exports = API; else root.SmashSim = API;
 })(this);
