@@ -5,7 +5,7 @@
 
   function newMatch(fmt, firstServer) {
     return { fmt, sets: [], games: [0, 0], points: [0, 0], setsWon: [0, 0], tiebreak: !!fmt.tiebreakOnly, tbFirst: firstServer || 0,
-      server: firstServer || 0, setFirstServer: firstServer || 0, winner: null, log: [] };
+      server: firstServer || 0, setFirstServer: firstServer || 0, winner: null, log: [], ends: 0 };
   }
 
   // who serves the next point, and from which side
@@ -19,14 +19,15 @@
   function winGame(M, w) {
     M.games[w]++; M.points = [0, 0];
     const F = M.fmt, g = M.games, setOver = M.tiebreak || (g[w] >= F.games && g[w] - g[1 - w] >= 2);
-    if (M.tiebreak && !F.tiebreakOnly) { /* tiebreak game: the set ends below */ }
     if (setOver) return winSet(M, w);
+    if ((g[0] + g[1]) % 2 === 1) M.ends ^= 1; // change ends after the 1st, 3rd, 5th... game of a set
     M.server = 1 - M.server;
     if (!F.tiebreakOnly && g[0] === F.tiebreakAt && g[1] === F.tiebreakAt) { M.tiebreak = true; M.tbFirst = M.server; }
     return 'game';
   }
   function winSet(M, w) {
     M.sets.push([...M.games]); M.setsWon[w]++;
+    if (!M.fmt.tiebreakOnly && (M.games[0] + M.games[1]) % 2 === 1) M.ends ^= 1; // a set with an odd number of games ends with a change
     const F = M.fmt, need = F.tiebreakOnly ? 1 : Math.ceil((F.bestOf || 1) / 2);
     if (M.setsWon[w] >= need) { M.winner = w; return 'match'; }
     // next set: after a tiebreak, the player who received first in it serves first; otherwise service simply alternates
@@ -40,7 +41,7 @@
     if (M.winner != null) return 'match';
     M.points[w]++; M.log.push(w);
     const p = M.points, F = M.fmt;
-    if (M.tiebreak) { const to = F.tbTo || 7; if (p[w] >= to && p[w] - p[1 - w] >= 2) { M.games[w]++; return winSet(M, w); } return 'point'; }
+    if (M.tiebreak) { const to = F.tbTo || 7; if (p[w] >= to && p[w] - p[1 - w] >= 2) { M.games[w]++; return winSet(M, w); } if ((p[0] + p[1]) % 6 === 0) M.ends ^= 1; return 'point'; } // tiebreak: change every 6 points
     if (F.noAd && p[0] >= 3 && p[1] >= 3) { if (p[w] >= 4) return winGame(M, w); return 'point'; }
     if (p[w] >= 4 && p[w] - p[1 - w] >= 2) return winGame(M, w);
     return 'point';

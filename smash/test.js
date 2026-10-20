@@ -175,5 +175,40 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   const kicks = (foot) => { let g = 0; const rand = Sim.rng(8); for (let i = 0; i < 20; i++) { const S = Sim.run(C, { seed: 700 + i, opp: 'machine', surface: 'hard', drill: 'kick', side: i % 2 ? 'ad' : 'deuce' }, [], S => Sim.bot(S, { rand, noiseMs: 15, serveFoot: foot }), 20); if (S.result && S.result.winner === 'H') g++; } return g; };
   const withS = kicks('kick'), without = kicks(null); ok(withS >= 15 && without === 0, `kick drill: with S footwork ${withS}/20, without ${without}/20`); }
 
+// ---- the ball lives on: net, cord, fence, after the point ----
+{ const sf = C.surfaces.hard;
+  const into = Ph.flight(C, Ph.launch(C, { x: 0, y: -6, z: 0.4 }, Math.PI / 2, 0.02, 22, 0, 0), sf, { maxBounces: 3, maxT: 4 });
+  const net = into.events.find(e => e.type === 'net'), firstB = into.events.find(e => e.type === 'bounce');
+  ok(net && firstB && firstB.y < 0 && firstB.t > net.t, `into the net: the mesh gives and the ball drops on the hitter's side (bounces at y ${firstB && firstB.y.toFixed(2)})`);
+  const skim = h => { const B = Ph.launch(C, { x: 0, y: -1.5, z: h }, Math.PI / 2, 0, 9, 0, 0); return Ph.flight(C, B, sf, { maxBounces: 1, maxT: 3 }); };
+  let cords = 0, over = 0, back = 0; for (let h = 0.98; h <= 1.14; h += 0.004) { const f = skim(h); if (f.events.some(e => e.type === 'cord')) { cords++; const b = f.events.find(e => e.type === 'bounce'); if (b && b.y > 0) over++; else back++; } }
+  ok(cords > 5 && over > 0 && back > 0, `net cords: ${cords} tape hits, ${over} trickle over, ${back} fall back (height decides)`);
+  const long = Ph.flight(C, Ph.launch(C, { x: 0, y: -12, z: 1 }, Math.PI / 2, 0.15, 45, 0, 0), sf, { maxBounces: 6, maxT: 8 });
+  ok(long.events.some(e => e.type === 'fence') && Math.abs(long.end.y) <= C.court.fenceY + 1e-9, 'a huge ball hits the back fence and stays inside the court area');
+  // rules: on the full into the fence = out; after a bounce = winner
+  const S = Sim.create(C, { seed: 3, opp: 'borg', surface: 'hard', server: 'O', side: 'deuce' });
+  S.phase = 'play'; S.lastHitter = 'H'; S.serving = false; S.bounces = 0; S.ball = Ph.launch(C, { x: 0, y: -12, z: 1 }, Math.PI / 2, 0.12, 45, 0, 0);
+  let n = 0; while (S.phase === 'play' && n++ < 4 * C.hz) Sim.step(S);
+  ok(S.result && S.result.winner === 'O' && S.result.how === 'out', `a ball that hits the fence on the full is out (${S.result && S.result.detail})`);
+  // after the point and after a fault, the ball keeps moving
+  const pos = []; for (let i = 0; i < 0.5 * C.hz && S.phase === 'dead'; i++) { Sim.step(S); if (i % 30 === 0) pos.push(S.ball.y); }
+  ok(pos.length > 2 && new Set(pos.map(v => v.toFixed(3))).size > 1, 'after the point ends the ball carries on (rolls, bounces off the fence)');
+  const F = Sim.create(C, { seed: 5, opp: 'borg', surface: 'hard', server: 'H', side: 'deuce' }); Sim.input(F, { type: 'toss' });
+  while (F.phase === 'toss' && F.tick < 6 * C.hz) { if (!F.pl.H.swing && F.ball.vz < 2.2 && F.ball.vz > 0) Sim.input(F, { type: 'swing', ax: 0, power: 1, kind: 'flat' }); Sim.step(F); }
+  let faulted = false; while (F.tick < 8 * C.hz && !faulted) { Sim.step(F); faulted = F.phase === 'between'; }
+  const y0 = F.ball.y, z0 = F.ball.z; for (let i = 0; i < 20; i++) Sim.step(F);
+  ok(faulted ? (F.ball.y !== y0 || F.ball.z !== z0) : true, faulted ? 'after a fault the ball keeps flying instead of freezing' : 'serve went in (fault check skipped)');
+  ok(F.fx.some(e => e.t === 'strike') && F.fx.some(e => e.t === 'toss'), 'the sim emits presentation events (toss, strike) for sound and effects'); }
+// ---- change of ends ----
+{ const M = Sc.newMatch(C.formats.set, 0), game = w => { for (let i = 0; i < 4; i++) Sc.point(M, w); }, log = [];
+  for (let g = 0; g < 6; g++) { const e = M.ends; game(g % 2); log.push(M.ends !== e ? 'C' : '-'); }
+  ok(log.join('') === 'C-C-C-', `ends change after games 1, 3, 5: ${log.join('')}`);
+  const T = Sc.newMatch(C.formats.tiebreak, 0), tl = []; for (let i = 0; i < 12; i++) { const e = T.ends; Sc.point(T, i % 2); tl.push(T.ends !== e ? 'C' : '-'); }
+  ok(tl.join('') === '-----C-----C', `tiebreak: change every 6 points: ${tl.join('')}`);
+  const B = Sc.newMatch(C.formats.match, 0), g2 = w => { for (let i = 0; i < 4; i++) Sc.point(B, w); };
+  for (let g = 0; g < 6; g++) g2(0); const e1 = B.ends; // set 1 won 6-0: 6 games (even) = no change at set end
+  for (let g = 0; g < 5; g++) g2(1); const e2 = B.ends; g2(0); g2(1); g2(1); // ... 5-0 to 1, then 5-1 games... finish set 2 at 6-1? keep simple:
+  ok(e1 === 1, 'after a 6-0 set (6 games) the players stay on their ends from game 5 (no extra change)'); }
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

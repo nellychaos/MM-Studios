@@ -9,6 +9,17 @@
   function gauss(r) { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   const pick = (r, mix) => { let tot = 0; for (const k in mix) tot += mix[k]; let x = r() * tot; for (const k in mix) { x -= mix[k]; if (x < 0) return k; } return Object.keys(mix)[0]; };
   const other = w => (w === 'H' ? 'O' : 'H');
+  // presentation events for sound and effects (output only: nothing in the sim reads them back)
+  function fx(S, e) { S.fx.push({ ...e, tick: S.tick }); if (S.fx.length > 64) S.fx.shift(); }
+  function ballFx(S, e) {
+    if (e.type === 'bounce') fx(S, { t: 'bounce', x: e.x, y: e.y, v: e.vin, grip: e.grip });
+    else if (e.type === 'net' || e.type === 'cord') fx(S, { t: e.type, x: e.x, z: e.z, v: e.v || 0 });
+    else if (e.type === 'fence') fx(S, { t: 'fence', x: e.x, y: e.y, v: e.v });
+  }
+  function stepLoose(S, dt) { // the ball carries on by itself (after a point, a fault or a let)
+    if (!S.ball) return; const ev = Ph.stepBall(S.C, S.ball, dt, S.sf);
+    if (ev) { if (ev.also) ballFx(S, ev.also); ballFx(S, ev); }
+  }
 
   // ---- racquet physics from the spec sheet (Hopaburra Pure Carrot 100 = 1.0 on every axis) ----
   function racquetKit(C, id) {
@@ -34,7 +45,7 @@
       kit: racquetKit(C, setup.racquet || C.defaultRacquet), oppKit: racquetKit(C, C.defaultRacquet),
       phase: 'ready', server: setup.server || 'H', side: setup.side || 'deuce', serveNo: setup.serveNo || 1,
       ball: null, lastHitter: null, lastHitTick: 0, bounces: 0, serving: false, cord: false, netHit: false, touched: false,
-      shots: 0, result: null, deadUntil: 0, pauseUntil: 0, fb: null, lastShot: null, log: [], practice: !!style.machine
+      shots: 0, result: null, deadUntil: 0, pauseUntil: 0, fb: null, lastShot: null, log: [], practice: !!style.machine, fx: []
     };
     const mk = (who, f, hand, speed, accel, react) => ({ who, f, hand, x: 0, y: f * -(C.court.L + 0.8), vx: 0, vy: 0, speed: speed * sf.move, accel, react,
       plan: null, swing: null, anim: null, keys: { w: 0, a: 0, s: 0, d: 0 }, atNet: false, passed: false, home: null,
@@ -107,7 +118,7 @@
     if (!footworkPhase(S, P) || !P.plan || P.plan.ok || S.tick < P.downUntil || S.tick <= P.diveUntil) return;
     P.diveUntil = S.tick + Math.round(D.dur * hz); P.downUntil = P.diveUntil + Math.round(D.down * hz); P.diveDir = dir;
     if (P.who === 'H') S.fb = { tick: S.tick, text: 'DIVE', sub: 'full stretch' };
-    S.log.push({ tick: S.tick, type: 'dive', who: P.who });
+    S.log.push({ tick: S.tick, type: 'dive', who: P.who }); fx(S, { t: 'dive', who: P.who, dir });
   }
   // the opponent just hit: were you balanced (split step) or still moving?
   function splitStep(S, P) {
@@ -127,7 +138,7 @@
     const C = S.C, s = C.serve;
     const tf = P.serveFoot ? s.foot[P.serveFoot].toss : [0, 0];
     S.ball = { x: P.x + P.f * P.hand * (0.22 + tf[0]), y: P.y + P.f * (0.35 + tf[1]), z: s.tossZ0, vx: 0, vy: 0, vz: Math.sqrt(2 * C.g * (s.tossPeak - s.tossZ0)), wx: 0, wy: 0, wz: 0 };
-    S.phase = 'toss'; S.tossTick = S.tick;
+    S.phase = 'toss'; S.tossTick = S.tick; fx(S, { t: 'toss', who: P.who });
     if (P.who === 'O') { // AI: choose the serve now and time the swing (with its own timing noise)
       const st = S.style, first = S.serveNo === 1, r = S.r;
       const t = s.tossPeak - s.contactZ, tx = S.tick + Math.round((S.ball.vz / C.g + Math.sqrt(2 * t / C.g)) * C.hz);
@@ -357,6 +368,7 @@
     if (!isH && S.r() < S.style.serveVolley) P.atNet = true;
     R.plan = null; R.passed = false; splitStep(S, R); if (isH) P.posHeld = false;
     S.log.push({ tick: S.tick, type: 'serve', who: P.who, n: S.serveNo, speed: a.speed });
+    fx(S, { t: 'strike', who: P.who, v: a.speed, sweet: q > 0.9, frame: false, kind: 'serve', serve: true });
   }
 
   // which stroke this contact is (for its timing window)
@@ -470,13 +482,15 @@
     const R = S.pl[other(P.who)]; R.plan = null; R.passed = false; splitStep(S, R);
     if (isH) { P.posHeld = false; newBall(P); }
     S.log.push({ tick: S.tick, type: 'hit', who: P.who, kind, speed: a.speed, err, q: m.q, fwd: m.fwd, stance: m.stance, shot: AI && AI.shot, z: B.z });
+    fx(S, { t: 'strike', who: P.who, v: a.speed, sweet: m.sweet, frame: m.frame, kind, x: B.x, y: B.y, z: B.z });
   }
 
   // ---- rules ----
   function fault(S, why) {
     S.log.push({ tick: S.tick, type: 'fault', n: S.serveNo, why });
     if (S.practice) { endPoint(S, 'O', 'fault', why); return; } // drills: every serve is a first serve
-    if (S.serveNo === 1) { S.serveNo = 2; S.call = { tick: S.tick, text: 'FAULT', sub: why }; S.phase = 'between'; S.pauseUntil = S.tick + Math.round(0.9 * S.C.hz); }
+    fx(S, { t: 'fault', n: S.serveNo, why });
+    if (S.serveNo === 1) { S.serveNo = 2; S.call = { tick: S.tick, text: 'FAULT', sub: why }; S.phase = 'between'; S.pauseUntil = S.tick + Math.round(S.C.betweenS * S.C.hz); }
     else endPoint(S, other(S.server), 'double fault', why);
   }
   // did this ball do what the drill teaches? (only called for balls that landed in)
@@ -499,6 +513,7 @@
     S.result = { winner, how, detail, shots: S.shots, tick: S.tick };
     S.call = { tick: S.tick, text: how.toUpperCase(), sub: detail || '' };
     S.phase = 'dead'; S.deadUntil = S.tick + Math.round(S.C.deadS * S.C.hz);
+    fx(S, { t: 'point', winner, how, shots: S.shots });
     S.log.push({ tick: S.tick, type: 'point', winner, how });
   }
   function onBounce(S, ev) {
@@ -514,7 +529,7 @@
       const d = drillCheck(S, ev); endPoint(S, d.ok ? 'H' : 'O', d.ok ? 'good' : 'in, but', d.why); return;
     }
     if (S.serving && S.bounces === 0) {
-      if (inServiceBox(S, ev.x, ev.y, recv)) { if (S.cord) { S.call = { tick: S.tick, text: 'LET', sub: 'replay the serve' }; S.log.push({ tick: S.tick, type: 'let' }); S.phase = 'between'; S.pauseUntil = S.tick + Math.round(0.9 * S.C.hz); return; } S.bounces = 1; return; }
+      if (inServiceBox(S, ev.x, ev.y, recv)) { if (S.cord) { S.call = { tick: S.tick, text: 'LET', sub: 'replay the serve' }; S.log.push({ tick: S.tick, type: 'let' }); fx(S, { t: 'let' }); S.phase = 'between'; S.pauseUntil = S.tick + Math.round(S.C.betweenS * S.C.hz); return; } S.bounces = 1; return; }
       fault(S, S.netHit ? 'net' : courtCall(S, ev.x, ev.y, recv) === 'net' ? 'net' : 'out'); return;
     }
     if (S.bounces === 0) {
@@ -527,6 +542,13 @@
     endPoint(S, hitter, how);
   }
 
+  // the ball reached a fence: out if it had not bounced yet, otherwise the receiver never got to it
+  function onFence(S) {
+    if (S.serving && S.bounces === 0) fault(S, 'out');
+    else if (S.bounces === 0) endPoint(S, other(S.lastHitter), 'out', 'hit the fence on the full');
+    else endPoint(S, S.lastHitter, S.serving ? (S.touched ? 'service winner' : 'ace') : 'winner');
+  }
+
   // ---- step ----
   function step(S) {
     const C = S.C, dt = 1 / C.hz;
@@ -536,19 +558,19 @@
     switch (S.phase) {
       case 'ready': S.ball = handBall(S, S.pl[S.server]); break;
       case 'toss': { const z0 = S.ball.z; Ph.integrate(C, S.ball, dt); tryServe(S, z0); break; }
-      case 'between': if (S.tick >= S.pauseUntil) setupServe(S); break;
+      case 'between': stepLoose(S, dt); if (S.tick >= S.pauseUntil) setupServe(S); break; // the faulted ball carries on meanwhile
       case 'feedwait': if (S.tick >= S.feedTick) feed(S); break;
       case 'play': {
         const prev = { ...S.ball }, ev = Ph.stepBall(C, S.ball, dt, S.sf);
         if (ev) { const evs = ev.also ? [ev.also, ev] : [ev];
-          for (const e of evs) { if (e.type === 'cord') S.cord = true; else if (e.type === 'net') S.netHit = true; else if (e.type === 'bounce') { S.lastBounceTick = S.tick; S.log.push({ tick: S.tick, type: 'bounce', x: e.x, y: e.y }); onBounce(S, e); if (S.phase !== 'play') break; } } }
+          for (const e of evs) { ballFx(S, e); if (e.type === 'fence') { onFence(S); if (S.phase !== 'play') break; } else if (e.type === 'cord') S.cord = true; else if (e.type === 'net') S.netHit = true; else if (e.type === 'bounce') { S.lastBounceTick = S.tick; S.log.push({ tick: S.tick, type: 'bounce', x: e.x, y: e.y }); onBounce(S, e); if (S.phase !== 'play') break; } } }
         if (S.phase === 'play' && ev && ev.type === 'cord') { for (const P of Object.values(S.pl)) if (P.plan) P.plan = computePlan(S, P) || P.plan; }
         if (S.phase === 'play') tryHit(S, prev);
         if (S.phase === 'play') { const B = S.ball; // ball dies: rolled out, or left the area
           if ((B.z <= C.ball.r && B.vz === 0) || Math.abs(B.x) > 30 || Math.abs(B.y) > 40) { if (S.serving && S.bounces === 0) fault(S, 'out'); else if (S.bounces === 0) endPoint(S, other(S.lastHitter), S.netHit ? 'net' : 'out'); else endPoint(S, S.lastHitter, S.serving ? (S.touched ? 'service winner' : 'ace') : 'winner'); } }
         break;
       }
-      case 'dead': if (S.ball) Ph.stepBall(C, S.ball, dt, S.sf); if (S.tick >= S.deadUntil) S.phase = 'over'; break;
+      case 'dead': stepLoose(S, dt); if (S.tick >= S.deadUntil) S.phase = 'over'; break;
     }
     S.tick++;
   }

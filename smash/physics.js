@@ -41,10 +41,22 @@
   }
 
   // one tick: integrate, then net crossing, then ground. Returns an event or null.
+  // fences: the ball rebounds softly off the back and side fences
+  function fence(C, B) {
+    const K = C.court; let hit = false;
+    if (Math.abs(B.x) > K.fenceX) { B.x = Math.sign(B.x) * K.fenceX; B.vx = -B.vx * K.fenceE; B.vy *= 0.6; B.vz *= 0.6; hit = true; }
+    if (Math.abs(B.y) > K.fenceY) { B.y = Math.sign(B.y) * K.fenceY; B.vy = -B.vy * K.fenceE; B.vx *= 0.6; B.vz *= 0.6; hit = true; }
+    if (hit) { B.wx *= 0.3; B.wy *= 0.3; B.wz *= 0.3; if (B.z <= C.ball.r && B.vz === 0) B.vz = 0; }
+    return hit ? { type: 'fence', x: B.x, y: B.y, v: Math.hypot(B.vx, B.vy, B.vz) } : null;
+  }
+
+  // one tick: integrate, then net crossing, then ground, then fences. Returns an event or null.
   function stepBall(C, B, dt, sf, opts) {
-    if (B.z <= C.ball.r && B.vz === 0) { // rolling: friction only, no more events
+    if (B.z <= C.ball.r && B.vz === 0) { // rolling: friction only
       const vh = Math.hypot(B.vx, B.vy); if (vh > 0) { const nv = Math.max(0, vh - sf.mu * 2.5 * dt); B.vx *= nv / vh; B.vy *= nv / vh; }
-      B.x += B.vx * dt; B.y += B.vy * dt; B.z = C.ball.r; return null;
+      const py = B.y; B.x += B.vx * dt; B.y += B.vy * dt; B.z = C.ball.r;
+      if (!(opts && opts.noNet) && (py > 0) !== (B.y > 0) && py !== 0 && Math.abs(B.x) < C.court.stickX) { B.y = Math.sign(py) * 0.05; B.vy = -B.vy * C.court.netGive; B.vx *= 0.5; return { type: 'net', x: B.x, z: B.z, v: vh }; }
+      return fence(C, B);
     }
     const py = B.y, px = B.x, pz = B.z;
     integrate(C, B, dt);
@@ -52,12 +64,14 @@
     if (!(opts && opts.noNet) && (py > 0) !== (B.y > 0) && py !== 0) {
       const f = py / (py - B.y), xc = px + (B.x - px) * f, zc = pz + (B.z - pz) * f, h = netH(C, xc), r = C.ball.r;
       if (h > 0 && zc - r < h) {
-        if (zc + r * 0.6 > h) { // net cord: loses most pace, pops up, keeps going (usually trickles over)
-          B.vx *= 0.35; B.vy *= 0.3; B.vz = Math.abs(B.vz) * 0.25 + 0.9; B.wx *= 0.3; B.wy *= 0.3; B.wz *= 0.3;
-          ev = { type: 'cord', x: xc, z: zc };
-        } else { // into the net: drops on the hitter's side
-          B.y = Math.sign(py) * 0.06; B.x = xc; B.z = zc; B.vy = -B.vy * 0.08; B.vx *= 0.15; B.vz = Math.min(0, B.vz) * 0.2; B.wx = B.wy = B.wz = 0;
-          ev = { type: 'net', x: xc, z: zc };
+        const d = (zc - h) / r, v = Math.hypot(B.vx, B.vy, B.vz); // where the ball meets the tape: +1 = skims the top, -1 = a full ball into the band
+        if (d > -0.5) { // net cord: the tape kicks it up; the higher it catches, the more forward pace it keeps (over or back, physics decides)
+          const keep = -0.15 + 0.7 * clamp((d + 0.5) / 1.5, 0, 1); // caught low on the ball: the tape stops it or pushes it back; caught high: it rolls over
+          B.vx *= 0.5; B.vy *= keep; B.vz = Math.abs(B.vz) * 0.25 + 0.5 + 1.4 * (1 - Math.abs(d - 0.25)); B.wx *= 0.3; B.wy *= 0.3; B.wz *= 0.3;
+          ev = { type: 'cord', x: xc, z: zc, v };
+        } else { // into the net: the mesh gives, the ball drops on the hitter's side
+          B.y = Math.sign(py) * 0.06; B.x = xc; B.z = zc; B.vy = -B.vy * C.court.netGive; B.vx *= 0.4; B.vz = B.vz * 0.3 + 0.3; B.wx = B.wy = B.wz = 0;
+          ev = { type: 'net', x: xc, z: zc, v };
         }
       }
     }
@@ -66,7 +80,8 @@
       if (Math.abs(B.vz) < 0.25) { B.vz = 0; } // rolling from here
       ev = { type: 'bounce', x: bx, y: by, ...info, also: ev };
     }
-    return ev;
+    const fe = fence(C, B);
+    return fe && !ev ? fe : ev;
   }
 
   // launch from a contact point with azimuth (world, CCW from +x), elevation, speed, topspin rpm (negative = backspin), sidespin rpm (positive curves left / CCW)

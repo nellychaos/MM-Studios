@@ -14,7 +14,9 @@
       netH: 0.914,           // net height at centre strap
       postH: 1.07,           // net height at the singles sticks
       stickX: 5.029,         // singles sticks: 0.914 m outside the singles sideline
-      lineTol: 0.02          // a ball that touches the line is in (centre within r + tol of the boundary)
+      lineTol: 0.02,         // a ball that touches the line is in (centre within r + tol of the boundary)
+      fenceX: 9.15, fenceY: 18.3, fenceE: 0.3, // back and side fences (run-off 6.4 m behind the baseline, 3.66 m beside the doubles line)
+      netGive: 0.12          // a ball into the net comes back at this share of its speed (the mesh gives)
     },
     // ---- BALL ----
     // drag a = -kDrag |v| v (kDrag = 0.5 rho Cd A / m, Cd 0.55); Magnus a = kLift CL v^2 along (w x v), CL = S / (liftA + liftB S), S = r w / v
@@ -167,7 +169,8 @@
       match:    { label: 'Best of three', bestOf: 3, games: 6, tiebreakAt: 6, tbTo: 7 }
     },
     defaultFormat: 'shortset',
-    deadS: 1.4               // ball stays live on screen after the point ends
+    deadS: 2.2,              // the ball keeps flying, bouncing and rolling this long after the point ends
+    betweenS: 1.3            // pause after a fault or a let (the ball carries on meanwhile)
   };
   if (typeof module !== 'undefined') module.exports = CFG; else root.SMASH_CFG = CFG;
 })(this);
