@@ -101,7 +101,10 @@
     },
     // ---- FOOTWORK (Phase A). WASD has two meanings: POSITION while the ball goes away, FOOTWORK while it comes to you ----
     foot: {
-      shuffleStep: 0.3, shuffleRate: 1.0, shuffleMax: 1.8, // A/D in the footwork phase: a tap is one step, hold to keep going
+      shuffleStep: 0.3, shuffleRate: 1.0, shuffleMax: 1.8, // A/D held early in the footwork phase: run round the ball (a tap only sets the stance)
+      commitS: 0.35,                 // feet are set this long before contact: later W/S/A-D presses choose the stroke but no longer move Scout
+      holdRunS: 0.22,                // hold A/D at least this long (before the commit window) to start running round the ball
+      serveWalk: 2.2,                // m/s: walking along the baseline before your toss (hold A/D)
       posSpeed: 1.0,                 // position phase: share of top speed while WASD is held
       inPace: 1.06, inWindow: 0.8,   // W (step in, take it on the rise): more pace, smaller timing window
       backPace: 0.9, backWindow: 1.2, backTop: 1.15, // S (drop back, let it fall): more time and margin, less pace, more topspin

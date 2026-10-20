@@ -78,20 +78,22 @@
   // { type:'swing', ax:-1..1, power:0..1, spin:0..1, kind:'drive'|'flat'|'slice'|'lob'|'drop' (serve: 'flat'|'slice'|'kick') }
   // WASD means POSITION while the ball goes away and FOOTWORK while it comes to Scout (the assist does the running).
   function footworkPhase(S, P) { return S.phase === 'play' && S.lastHitter && S.lastHitter !== P.who && !P.passed; }
-  function newBall(P) { P.fwd = 'neutral'; P.shuffle = 0; P.reactBall = P.react; }
-  function setFwd(S, P, pref) { if (P.fwd === pref) return; P.fwd = pref; if (P.plan) P.plan = computePlan(S, P) || P.plan; }
+  function newBall(P) { P.fwd = 'neutral'; P.shuffle = 0; P.stanceDir = 0; P.reactBall = P.react; }
+  // before the commit window, footwork can still change where Scout meets the ball; after it, the feet are set
+  function earlyFoot(S, P) { return !P.plan || P.plan.tick - S.tick > S.C.foot.commitS * S.C.hz; }
+  function setFwd(S, P, pref) { if (P.fwd === pref) return; P.fwd = pref; if (P.plan && earlyFoot(S, P)) P.plan = computePlan(S, P) || P.plan; }
   function input(S, ev) {
     const H = S.pl.H, C = S.C, F = C.foot;
     if (ev.type === 'keys') {
       const prev = H.keys, k = { w: +!!ev.w, a: +!!ev.a, s: +!!ev.s, d: +!!ev.d }; H.keys = k;
-      if (S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss')) { // serve footwork: where the toss goes picks the serve
-        const pickK = k.w && !prev.w ? 'flat' : k.s && !prev.s ? 'kick' : (k.a && !prev.a) || (k.d && !prev.d) ? 'slice' : null;
+      if (S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss')) { // serving: before the toss A/D walk the baseline; W / S pick flat / kick; A/D during the toss = slice
+        const pickK = k.w && !prev.w ? 'flat' : k.s && !prev.s ? 'kick' : S.phase === 'toss' && ((k.a && !prev.a) || (k.d && !prev.d)) ? 'slice' : null;
         if (pickK) H.serveFoot = pickK;
         return;
       }
       if (footworkPhase(S, H)) { // feet stay where you put them until the next ball
         if (k.w && !prev.w) setFwd(S, H, 'in'); if (k.s && !prev.s) setFwd(S, H, 'back');
-        for (const key of ['a', 'd']) if (k[key] && !prev[key]) { H.shuffle = clamp(H.shuffle + (key === 'd' ? 1 : -1) * H.f * F.shuffleStep, -F.shuffleMax, F.shuffleMax); H.keyT[key] = S.tick; }
+        for (const key of ['a', 'd']) if (k[key] && !prev[key]) { H.stanceDir = (key === 'd' ? 1 : -1) * H.f; H.keyT[key] = S.tick; } // a tap sets the stance; it does not move Scout
       } else if (k.w || k.a || k.s || k.d) H.posHeld = true;
       return;
     }
@@ -291,7 +293,8 @@
     const C = S.C, H = S.pl.H, F = C.foot;
     if (S.phase === 'play' && S.lastHitter === 'O' && !H.plan && !H.passed && S.tick >= S.lastHitTick + Math.round(H.reactBall * C.hz)) { H.plan = computePlan(S, H) || null; H.rec = readBall(S, H); }
     if (S.phase === 'play' && H.plan && !H.passed && S.tick % 4 === 0) { const ct = crossTick(S, H); if (ct) H.plan.tick = ct; }
-    if (footworkPhase(S, H) && H.keys.a !== H.keys.d) { const key = H.keys.a ? 'a' : 'd'; if (S.tick - H.keyT[key] > 0.15 * C.hz) H.shuffle = clamp(H.shuffle + (key === 'd' ? 1 : -1) * H.f * F.shuffleRate / C.hz, -F.shuffleMax, F.shuffleMax); }
+    // holding A/D early runs Scout round the ball (inside the commit window the feet are set)
+    if (footworkPhase(S, H) && H.keys.a !== H.keys.d && earlyFoot(S, H)) { const key = H.keys.a ? 'a' : 'd'; if (S.tick - H.keyT[key] > F.holdRunS * C.hz) H.shuffle = clamp(H.shuffle + (key === 'd' ? 1 : -1) * H.f * F.shuffleRate / C.hz, -F.shuffleMax, F.shuffleMax); }
   }
 
   // ---- movement ----
@@ -299,6 +302,11 @@
     const C = S.C, K = C.court, F = C.foot, isH = P.who === 'H';
     if (P.speed === 0) return;
     if (S.tick < P.downUntil && S.tick > P.diveUntil) { P.vx *= 0.85; P.vy *= 0.85; P.x += P.vx * dt; P.y += P.vy * dt; return; } // on the floor after a dive
+    // serving: walk along the baseline with A/D before the toss, anywhere between the centre mark and the sideline of your half
+    if (isH && S.server === 'H' && S.phase === 'ready') {
+      const side = (S.side === 'deuce' ? 1 : -1) * P.f, dir = P.keys.d - P.keys.a;
+      P.vx = dir * F.serveWalk; P.vy = 0; P.x = side * clamp((P.x + P.vx * dt) * side, 0.15, K.W - 0.1); return;
+    }
     const frozen = S.phase === 'between' || (S.phase === 'feedwait' && !isH) || ((S.phase === 'ready' || S.phase === 'toss') && (!isH || S.server === 'H'));
     if (frozen) { P.vx = P.vy = 0; return; }
     const boost = S.tick <= P.diveUntil ? F.dive.boost : 1, k = P.keys, mx = k.d - k.a, my = k.w - k.s;
@@ -484,7 +492,8 @@
 
   // where on the strings, in words (for feedback)
   function impactWord(kit, u, v) { const du = u - kit.bestU; return Math.abs(du) >= Math.abs(v) ? (du > 0 ? 'toward the tip' : 'near the throat') : (v > 0 ? 'high on the strings' : 'low on the strings'); }
-  function stanceOf(P, B) { if (Math.abs(P.shuffle) < 0.05) return 'neutral'; return Math.sign(P.shuffle) === (Math.sign(B.x - P.x) || 1) ? 'closed' : 'open'; }
+  // stance: a tap of A/D toward the ball's side = closed (step into it), away = open; a run round the ball counts the same way
+  function stanceOf(P, B) { const d = P.stanceDir || (Math.abs(P.shuffle) >= 0.05 ? Math.sign(P.shuffle) : 0); if (!d) return 'neutral'; return d === (Math.sign(B.x - P.x) || 1) ? 'closed' : 'open'; }
   function doHit(S, P, err, dx, prev, ex) {
     ex = ex || {};
     const C = S.C, B = S.ball, r = S.r, sw = P.swing, isH = P.who === 'H', kit = isH ? S.kit : S.oppKit, f = P.f;
@@ -611,7 +620,7 @@
   function bot(S, opt) {
     opt = opt || {}; const C = S.C, H = S.pl.H, evs = [];
     const serveFoot = opt.serveFoot || (opt.read && (S.serveNo === 2 || (S.drill && S.drill.check === 'kick')) ? 'kick' : null); // the coach's advice: kick the second serve
-    if (S.phase === 'ready' && S.server === 'H' && serveFoot && !H.serveFoot) { const key = { flat: 'w', kick: 's', slice: 'd' }[serveFoot]; evs.push({ type: 'keys', [key]: 1 }); evs.push({ type: 'keys' }); }
+    if (S.server === 'H' && serveFoot && !H.serveFoot && (serveFoot === 'slice' ? S.phase === 'toss' : S.phase === 'ready')) { const key = { flat: 'w', kick: 's', slice: 'd' }[serveFoot]; evs.push({ type: 'keys', [key]: 1 }); evs.push({ type: 'keys' }); }
     if (S.phase === 'ready' && S.server === 'H' && S.tick >= (S.botReady || (S.botReady = S.tick + Math.round(0.4 * C.hz)))) evs.push({ type: 'toss' });
     if (S.phase === 'toss' && S.server === 'H' && !H.swing) {
       const s = C.serve, B = S.ball, t = (B.vz + Math.sqrt(Math.max(0, B.vz * B.vz - 2 * C.g * (s.contactZ - B.z)))) / C.g;
@@ -647,6 +656,6 @@
     return S;
   }
 
-  const API = { rng, gauss, racquetKit, create, input, step, run, bot, computePlan, crossTick, shotModel, serveModel, strokeOf, footworkPhase, splitStep, readBall, drillCheck, impactWord, swingDur, inServiceBox, courtCall, other };
+  const API = { rng, gauss, racquetKit, create, input, step, run, bot, computePlan, crossTick, shotModel, serveModel, strokeOf, footworkPhase, splitStep, readBall, drillCheck, impactWord, earlyFoot, swingDur, inServiceBox, courtCall, other };
   if (isNode) module.exports = API; else root.SmashSim = API;
 })(this);

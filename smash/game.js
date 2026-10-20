@@ -284,7 +284,8 @@
     if (P.who === 'H' && !ov) { // phase ring: blue = POSITION (WASD moves you), orange = FOOTWORK (WASD sets the stroke)
       const srv = S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss'), fw = Sim.footworkPhase(S, P) || srv;
       ringG(P.x, P.y, 0.55, fw ? 'rgba(255,84,8,0.9)' : 'rgba(108,196,255,0.85)', 2.5);
-      if (S.guides.path || srv) { const tag = srv ? 'SERVE · ' + (P.serveFoot ? P.serveFoot.toUpperCase() : 'W flat · S kick · A/D slice') : fw ? ['FOOTWORK', P.fwd === 'in' ? 'IN' : P.fwd === 'back' ? 'BACK' : '', Math.abs(P.shuffle) > 0.05 ? (P.shuffle > 0 ? 'shuffle R' : 'shuffle L') : ''].filter(Boolean).join(' · ') : (S.phase === 'play' || S.phase === 'ready' || S.phase === 'toss') ? 'POSITION' : '';
+      if (S.guides.path || srv) { const stance = P.plan && (P.stanceDir || Math.abs(P.shuffle) > 0.05) ? ((P.stanceDir || Math.sign(P.shuffle)) === (Math.sign(P.plan.cx - P.x) || 1) ? 'CLOSED' : 'OPEN') : '';
+          const tag = srv ? 'SERVE · ' + (P.serveFoot ? P.serveFoot.toUpperCase() : S.phase === 'ready' ? 'A/D walk · W flat · S kick' : 'W flat · S kick · A/D slice') : fw ? ['FOOTWORK', P.fwd === 'in' ? 'IN' : P.fwd === 'back' ? 'BACK' : '', stance, Math.abs(P.shuffle) > 0.05 ? 'RUN ROUND' : '', P.plan && !Sim.earlyFoot(S, P) ? 'SET' : ''].filter(Boolean).join(' · ') : (S.phase === 'play' || S.phase === 'ready' || S.phase === 'toss') ? 'POSITION' : '';
         if (tag) { ctx.fillStyle = fw ? '#FF5408' : '#6cc4ff'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(tag, base[0], base[1] + 22); ctx.textAlign = 'left'; } }
     }
     if (S.tick < P.downUntil && S.tick > P.diveUntil && P.diveUntil >= 0) { // on the floor after a dive
@@ -430,7 +431,7 @@
       ctx.textAlign = 'center'; ctx.fillStyle = '#FF5408'; ctx.font = '600 14px system-ui'; ctx.fillText(t1, W / 2, H - 73); if (t2) { ctx.fillStyle = '#F2EBE8'; ctx.font = '13px system-ui'; ctx.fillText(t2, W / 2, H - 55); } ctx.textAlign = 'left';
     } else if ((cmode === 'full' || cmode === 'hints') && S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss')) {
       const second = S.serveNo === 2 || (S.drill && S.drill.check === 'kick'), t1 = second ? 'SECOND SERVE' : 'FIRST SERVE';
-      const t2 = cmode !== 'full' ? '' : second ? 'Press S for a kick serve: it clears the net high and has the biggest timing window' : 'Tap W for flat (pace), A/D for slice (curves wide) or S for kick (safe), then toss';
+      const t2 = cmode !== 'full' ? '' : second ? 'Press S for a kick serve: it clears the net high and has the biggest timing window' : S.phase === 'ready' ? 'Hold A/D to walk along the baseline. Tap W for flat or S for kick, then toss' : 'Tap A/D now for a slice (curves wide), then drag and release near the top';
       ctx.font = '600 14px system-ui'; const w1 = ctx.measureText(t1).width; ctx.font = '13px system-ui'; const w2 = t2 ? ctx.measureText(t2).width : 0, bw = Math.max(w1, w2) + 28;
       ctx.fillStyle = 'rgba(10,8,5,0.78)'; ctx.fillRect(W / 2 - bw / 2, H - 92, bw, t2 ? 46 : 28);
       ctx.textAlign = 'center'; ctx.fillStyle = '#FF5408'; ctx.font = '600 14px system-ui'; ctx.fillText(t1, W / 2, H - 73); if (t2) { ctx.fillStyle = '#F2EBE8'; ctx.font = '13px system-ui'; ctx.fillText(t2, W / 2, H - 55); } ctx.textAlign = 'left';
@@ -443,7 +444,7 @@
     let prompt = '';
     if (G.over) prompt = 'Match over · Space for the menu';
     else if (S.phase === 'ready' && S.server === 'H') prompt = (S.serveNo === 2 ? 'Second serve · ' : '') + 'Space or click to toss';
-    else if (S.phase === 'toss' && S.server === 'H') prompt = 'Drag and release near the top' + (S.pl.H.serveFoot ? '' : ' (or tap W / S / A/D for flat, kick or slice)');
+    else if (S.phase === 'toss' && S.server === 'H') prompt = 'Drag and release near the top' + (S.pl.H.serveFoot ? '' : ' (tap A/D now for a slice)');
     else if (G.drillDone) prompt = '';
     else if (S.phase === 'over' || S.phase === 'dead') prompt = G.practice ? '' : 'Space or click for the next point';
     if (prompt && !G.endsAnim) ctx.fillText(prompt, W / 2, H - 22);

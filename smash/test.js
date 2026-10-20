@@ -93,7 +93,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   Sim.input(S, { type: 'keys', s: 1 }); Sim.input(S, { type: 'keys' });
   ok(H.fwd === 'back', 'a tap of S in the footwork phase sets the footwork, and it stays after release');
   Sim.input(S, { type: 'keys', d: 1 }); Sim.input(S, { type: 'keys' });
-  ok(Math.abs(H.shuffle - C.foot.shuffleStep) < 1e-9, 'a tap of D is one shuffle step');
+  ok(H.stanceDir === 1 && H.shuffle === 0, 'a tap of D sets the stance and does not move Scout');
   // dive: refused while the ball is reachable
   const before = H.diveUntil; Sim.input(S, { type: 'dive', dir: 'd' });
   ok(H.plan.ok ? H.diveUntil === before : true, 'no dive while the ball is in reach');
@@ -147,6 +147,16 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   H.plan = { ...pl, cz: 0.4, volley: false }; ok(Sim.readBall(S, H).spin > 0.7 && Sim.readBall(S, H).kind !== 'flat', 'low ball: lift it, not flat');
   H.plan = pl; }
 
+{ // the commit window: late footwork chooses the stroke but does not move Scout
+  const toFoot = seed => { const S = Sim.create(C, { seed, opp: 'borg', surface: 'hard', server: 'O', side: 'deuce' }); while (S.tick < 30 * C.hz && !(Sim.footworkPhase(S, S.pl.H) && S.pl.H.plan)) Sim.step(S); return S; };
+  const S = toFoot(21), H = S.pl.H; while (H.plan && H.plan.tick - S.tick > 0.2 * C.hz) Sim.step(S);
+  const before = { tick: H.plan.tick, py: H.plan.py }; Sim.input(S, { type: 'keys', s: 1 }); Sim.input(S, { type: 'keys' });
+  ok(H.fwd === 'back' && H.plan.tick === before.tick && H.plan.py === before.py, 'S pressed 0.2 s before contact: the stroke becomes "drop back" but Scout does not back off');
+  Sim.input(S, { type: 'keys', a: 1 }); for (let i = 0; i < 0.15 * C.hz; i++) Sim.step(S);
+  ok(H.shuffle === 0, 'holding A inside the commit window does not shuffle Scout');
+  const E = toFoot(21), EH = E.pl.H, t0 = EH.plan.tick; Sim.input(E, { type: 'keys', w: 1 }); Sim.input(E, { type: 'keys' });
+  ok(EH.plan.tick < t0, 'W pressed early still takes the ball earlier (the contact moves)'); }
+
 // ---- Phase B: opponents send different balls ----
 { const contact = opp => { const z = []; const rand = Sim.rng(4); for (let i = 0; i < 25; i++) { const S = Sim.run(C, { seed: 6100 + i, opp, surface: 'hard', server: 'O', side: i % 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25 }), 120); for (const e of S.log) if (e.type === 'hit' && e.who === 'H') z.push(e.z); } z.sort((a, b) => a - b); return z[z.length >> 1]; };
   const steffi = contact('steffi'), borg = contact('borg');
@@ -167,7 +177,12 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 { const mk = () => Sim.create(C, { seed: 4, opp: 'borg', surface: 'hard', server: 'H', side: 'deuce' });
   const S1 = mk(); Sim.input(S1, { type: 'keys', s: 1 }); Sim.input(S1, { type: 'keys' }); ok(S1.pl.H.serveFoot === 'kick', 'tap S before the toss: kick serve');
   const S2 = mk(); Sim.input(S2, { type: 'keys', w: 1 }); Sim.input(S2, { type: 'keys' }); ok(S2.pl.H.serveFoot === 'flat', 'tap W before the toss: flat serve');
-  const S3 = mk(); Sim.input(S3, { type: 'keys', d: 1 }); Sim.input(S3, { type: 'keys' }); ok(S3.pl.H.serveFoot === 'slice' && S3.pl.H.x === mk().pl.H.x, 'tap D: slice serve, and the server does not move');
+  const S3 = mk(); Sim.input(S3, { type: 'toss' }); Sim.input(S3, { type: 'keys', d: 1 }); Sim.input(S3, { type: 'keys' }); ok(S3.pl.H.serveFoot === 'slice', 'tap D during the toss: slice serve');
+  const S4 = mk(), x0 = S4.pl.H.x; Sim.input(S4, { type: 'keys', d: 1 }); for (let i = 0; i < 0.5 * C.hz; i++) Sim.step(S4); Sim.input(S4, { type: 'keys' });
+  ok(S4.pl.H.x > x0 + 0.8 && !S4.pl.H.serveFoot && S4.phase === 'ready', `before the toss, holding D walks along the baseline (${x0.toFixed(2)} -> ${S4.pl.H.x.toFixed(2)} m) and picks no serve`);
+  for (let i = 0; i < 0; i++); Sim.input(S4, { type: 'keys', d: 1 }); for (let i = 0; i < 3 * C.hz; i++) Sim.step(S4); Sim.input(S4, { type: 'keys' });
+  ok(S4.pl.H.x <= C.court.W - 0.1 + 1e-9, 'the server cannot walk past the singles sideline');
+  const S5 = mk(); Sim.input(S5, { type: 'keys', a: 1 }); for (let i = 0; i < 3 * C.hz; i++) Sim.step(S5); ok(S5.pl.H.x >= 0.15 - 1e-9, 'or across the centre mark into the other half');
   Sim.input(S1, { type: 'toss' }); Sim.input(S2, { type: 'toss' }); ok(S1.ball.y < S2.ball.y, `the kick toss goes behind the head (y ${S1.ball.y.toFixed(2)}), the flat toss in front (${S2.ball.y.toFixed(2)})`);
   const F = C.serve.foot; ok(F.kick.window > F.slice.window && F.slice.window > F.flat.window, 'serve windows: kick > slice > flat');
   const kit = Sim.racquetKit(C, 'carrot100'), base = { kit, isH: true, hand: 1, kind: 'flat', p: 0.8, ax: 0, err: 0, boxCx: -2, rf: -1 };

@@ -19,7 +19,7 @@ The assist always runs Scout to the ball. WASD has two meanings, shown by the ri
 | Phase | Ring | WASD |
 |---|---|---|
 | The ball goes away (your hit until theirs) | Blue: POSITION | Hold W to rush the net, S to drop back, A/D to shade. Let go and Scout holds that spot |
-| The ball comes to you (their hit until yours) | Orange: FOOTWORK | W = step in, take it on the rise (more pace, smaller window). S = drop back, let it fall (more time and topspin). A/D = shuffle: a tap is one step, hold to keep going. Away from the ball = open stance (cross-court), into it = closed (down the line). Hold to run around the backhand |
+| The ball comes to you (their hit until yours) | Orange: FOOTWORK | W = step in, take it on the rise (more pace, smaller window). S = drop back, let it fall (more time and topspin). Tap A/D = stance (away from the ball = open, cross-court; toward it = closed, down the line); a tap never moves Scout. Hold A/D early to run round the ball. From 0.35 s before contact the feet are SET: W/S/A/D then change the stroke but not where Scout stands |
 
 - **Split step:** be still when the opponent hits. Still moving with keys held = wrong-footed (+0.22 s to react).
 - **Dive:** double-tap toward a ball the assist marks as out of reach. More speed and reach, an automatic weak block, then about 1 s on the floor.
@@ -32,7 +32,7 @@ The assist always runs Scout to the ball. WASD has two meanings, shown by the ri
 | Slice | Hook back down at the end (or hold Shift) | K |
 | Drop shot | Short drag with a hook, or a tiny tap | U (or a quick tap of K) |
 | Lob | Drag toward yourself | L |
-| Serve footwork | Tap before or during the toss: W = toss in front, step in = flat (5% more pace, 0.85x window). S = toss behind the head = kick (1.25x window). A/D = toss to the side = slice. Without footwork, Shift = slice and flick up = kick | (WASD as for the mouse) |
+| Serve position and footwork | Before the toss: hold A/D to walk along the baseline (centre mark to singles sideline); tap W = flat (toss in front, 5% more pace, 0.85x window) or S = kick (toss behind the head, 1.25x window). During the toss: tap A/D = slice. Without footwork, Shift = slice and flick up = kick | (WASD as for the mouse) |
 | Serve | Click or Space to toss, drag and release near the top. Left/right = wide or T | Space, then J flat / K slice / L kick |
 
 Each stroke has its own timing window (half-volley 0.6x, flat 0.75x, topspin 1x, slice 1.15x). A flat ball from below 0.75 m needs lift, so it gets extra height scatter; topspin cancels it. Hitting while still running adds scatter. Other keys: C camera, G debug, Z slow-mo, Esc menu.
