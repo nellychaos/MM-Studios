@@ -5,7 +5,7 @@ Scout Smash is a tennis game in the Scout family, published by MM Studios. It is
 ## Decisions so far (Nelson, 2026-10-20)
 
 1. **Scoring: real tennis scoring.** 15-30-40, deuce and advantage, tiebreaks, sets. No invented points system.
-2. **Controls: assisted movement first.** Scout runs to the ball automatically (Wii Tennis feel). WASD adjusts position, and a manual mode lets WASD move Scout directly. The mouse drag sets the shot and its timing, as in Sixes.
+2. **Controls: assisted movement.** Scout runs to the ball automatically (Wii Tennis feel). The mouse drag sets the shot and its timing, as in Sixes. (The first greybox also had a manual mode; decision 5 removed it.)
 3. **Realism is the core.** Opponents, surfaces and racquets must feel different and real. You choose your racquet.
 4. **Start with a greybox** to test physics and mechanics. Done: see `README.md`.
 5. **Raise the skill ceiling through footwork and swing shape** (Phase A and B, 2026-10-20). Manual movement is gone. The assist always runs Scout to the ball. WASD is POSITION while the ball goes away (rush the net, defend the baseline) and FOOTWORK while it comes to you (step in, drop back, open or closed stance). The drag shape sets the spin (whip = topspin, stop = flat, hook = slice). Split step and dive added. Each opponent now sends a different mix of balls.
