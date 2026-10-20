@@ -62,6 +62,12 @@ Pick a drill in the menu ("Practice drill"). The ball machine feeds 10 balls tha
 
 The checks live in `sim.drillCheck`. In the tests, the reading bot scores 19-20 of 20 on the high and short drills and the neutral bot scores 0, so each drill measures its pattern.
 
+## Surfaces and tempo
+
+Grass plays fast and clay slow, from two real effects: the bounce (grass: low COR and low friction, so the ball skids through low and keeps its pace; clay: high friction, so the ball grips, slows and sits up) and court position (players hug the baseline on grass and play from well back on clay, so they meet the ball earlier or later). `node tools/tempo.js steffi` measures it: about 1.5 s between shots on grass, 1.75 s on hard and 2.0 s on clay. Each legend also has a favourite surface (`comfort` in the opponent config): Pete Hopras and Martina are at home on grass, Bunny Borg and Michael Chomp on clay.
+
+Racquet names are puns on the real brands: Hare Speed MP 100 (Head), Warrenson Pro Stalk 97 and Warrenson Hyper Hopper 110 (Wilson), Rabbolat Pure Hare-o 100 (Babolat).
+
 ## Difficulty is a helper, not a feature list
 
 Every tier has every shot and mechanic: footwork, positioning, split step, dive and swing shapes. The tier only changes how forgiving it is (`config.guides`). By default the helper matches the opponent's tier, and the menu can override it.
@@ -90,7 +96,7 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 | `scoring.js` | Tennis scoring: deuce and advantage, tiebreaks, sets, break/set/match point calls |
 | `game.js`, `index.html` | Canvas renderer (perspective, five cameras), input, HUD, match flow |
 | `lab.js`, `lab.html` | Rally Lab: side view, top view with scatter, timing sweep, surface and racquet comparisons |
-| `test.js`, `tools/balance.js`, `tools/variety.js` | Checks, the balance sweep, and what each opponent sends Scout |
+| `test.js`, `tools/balance.js`, `tools/variety.js`, `tools/tempo.js` | Checks, the balance sweep, what each opponent sends Scout, and rally tempo per surface |
 
 ## How the model works (short version)
 
@@ -103,7 +109,7 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 
 ## Known gaps (greybox)
 
-- Surfaces change the ball correctly (see the Rally Lab), but rally length still varies only a little by surface in the balance sweep. The AI error model needs more surface pressure.
+- The test bots do not feel time pressure, so grass rallies stay long in the balance numbers even though the tempo is faster. A human player feels the rush.
 - Mouse drag mapping assumes the Broadcast or Follow camera.
 - The drag-shape thresholds (whip ratio 1.3, stop ratio 0.35, hook 5 px) are first guesses and need a playtest.
 - No change of ends, no doubles, no wind, no sound, no art. Scout is a capsule with ears.

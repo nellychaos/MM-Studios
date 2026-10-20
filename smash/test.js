@@ -34,9 +34,9 @@ const DEG = Ph.DEG, K = C.court;
   const lefty = Sim.shotModel(C, { ...base, hand: -1, fore: true, err: -0.03 });
   ok(lefty.azDet < 0, 'a left-hander pulls an early forehand to the right'); }
 { const k = id => Sim.racquetKit(C, id);
-  ok(k('ears110').sweetR > k('prohop97').sweetR, `Big Ears 110 has the bigger sweet spot (${(k('ears110').sweetR * 100).toFixed(1)} vs ${(k('prohop97').sweetR * 100).toFixed(1)} cm)`);
-  ok(k('burrow100').spin > k('carrot100').spin, `16x18 Burrow Spin out-spins 16x19 (${k('burrow100').spin.toFixed(2)} vs ${k('carrot100').spin.toFixed(2)})`);
-  ok(k('prohop97').pickup > k('burrow100').pickup && k('prohop97').stability > k('burrow100').stability, 'Pro Hop 97 is slower to swing but more stable than Burrow Spin'); }
+  ok(k('ears110').sweetR > k('prohop97').sweetR, `Hyper Hopper 110 has the bigger sweet spot (${(k('ears110').sweetR * 100).toFixed(1)} vs ${(k('prohop97').sweetR * 100).toFixed(1)} cm)`);
+  ok(k('burrow100').spin > k('carrot100').spin, `16x18 Pure Hare-o out-spins 16x19 (${k('burrow100').spin.toFixed(2)} vs ${k('carrot100').spin.toFixed(2)})`);
+  ok(k('prohop97').pickup > k('burrow100').pickup && k('prohop97').stability > k('burrow100').stability, 'Pro Stalk 97 is slower to swing but more stable than Pure Hare-o'); }
 
 // ---- rules ----
 { const S = Sim.create(C, { seed: 1, opp: 'borg', surface: 'hard', server: 'H', side: 'deuce' });
@@ -161,9 +161,9 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 { const contact = opp => { const z = []; const rand = Sim.rng(4); for (let i = 0; i < 25; i++) { const S = Sim.run(C, { seed: 6100 + i, opp, surface: 'hard', server: 'O', side: i % 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25 }), 120); for (const e of S.log) if (e.type === 'hit' && e.who === 'H') z.push(e.z); } z.sort((a, b) => a - b); return z[z.length >> 1]; };
   const steffi = contact('steffi'), borg = contact('borg');
   ok(borg > steffi + 0.4, `Borg's heavy topspin reaches Scout high (median ${borg.toFixed(2)} m), Steffi's flat and slice stay low (${steffi.toFixed(2)} m)`); }
-{ const rate = read => { let w = 0, n = 0; const rand = Sim.rng(99); for (const opp of ['borg', 'chomp']) for (let i = 0; i < 70; i++) { const S = Sim.run(C, { seed: 1000 + i, opp, surface: 'hard', server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25, read }), 150); if (S.result) { n++; if (S.result.winner === 'H') w++; } } return w / n; };
+{ const rate = read => { let w = 0, n = 0; const rand = Sim.rng(99); for (const surf of ['grass', 'hard']) for (const opp of ['borg', 'chomp', 'steffi']) for (let i = 0; i < 60; i++) { const S = Sim.run(C, { seed: 1000 + i, opp, surface: surf, server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25, read }), 150); if (S.result) { n++; if (S.result.winner === 'H') w++; } } return w / n; };
   const a = rate(false), b = rate(true);
-  ok(b > a, `reading the ball pays: a bot that chooses footwork and swing shape wins ${(b * 100).toFixed(0)}% vs ${(a * 100).toFixed(0)}% neutral (Borg + Chomp)`); }
+  ok(b > a + 0.02, `reading the ball pays: a bot that chooses footwork and swing shape wins ${(b * 100).toFixed(0)}% vs ${(a * 100).toFixed(0)}% neutral (grass and hard, three opponents)`); }
 
 // ---- practice drills ----
 { const score = (d, opt) => { let good = 0, done = 0; const rand = Sim.rng(5); for (let i = 0; i < 20; i++) { const S = Sim.run(C, { seed: 300 + i, opp: 'machine', surface: 'hard', drill: d, side: i % 2 ? 'ad' : 'deuce' }, [], S => Sim.bot(S, { rand, noiseMs: 15, ...opt }), 25); if (S.result) { done++; if (S.result.winner === 'H') good++; } } return { good, done }; };
@@ -239,7 +239,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   const hi = rally({ v: 0.05 }), lo = rally({ v: -0.05 }); ok(hi.dElev > 0 && lo.dElev < 0, `twist: high on the strings sends it up (${(hi.dElev / D).toFixed(1)} deg), low sends it down`);
   const big = Rk.kitFrom(C, 'ears110', 'poly', 55), small = Rk.kitFrom(C, 'prohop97', 'poly', 55);
   const tw = kk => Rk.strike(C, kk, { V: 17, beta: 0.35, vin: 25, u: kk.bestU, v: 0.05 }).dElev;
-  ok(tw(big) < tw(small), `more twistweight, less twist: Big Ears 110 ${(tw(big) / D).toFixed(1)} deg vs Pro Hop 97 ${(tw(small) / D).toFixed(1)} deg`);
+  ok(tw(big) < tw(small), `more twistweight, less twist: Hyper Hopper 110 ${(tw(big) / D).toFixed(1)} deg vs Pro Stalk 97 ${(tw(small) / D).toFixed(1)} deg`);
   ok(small.vSwing < big.vSwing && small.Icm > big.Icm, 'a heavier swingweight swings slower but carries more inertia');
   const loose = Rk.kitFrom(C, 'carrot100', 'poly', 46), tight = Rk.kitFrom(C, 'carrot100', 'poly', 62);
   const sp = kk => Rk.strike(C, kk, { V: 17, beta: 0.35, vin: 25, u: kk.bestU, v: 0 }).vOut;
@@ -247,8 +247,19 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   const poly = Rk.kitFrom(C, 'burrow100', 'poly', 55), multi = Rk.kitFrom(C, 'carrot100', 'multi', 55);
   ok(Rk.strike(C, poly, { V: 17, beta: 0.4, vin: 25, u: 0, v: 0 }).rpm > Rk.strike(C, multi, { V: 17, beta: 0.4, vin: 25, u: 0, v: 0 }).rpm * 1.2, 'poly in an open 16x18 pattern bites for clearly more spin than multifilament in 16x19');
   const S = Sim.create(C, { seed: 1, opp: 'pete', surface: 'hard', racquet: 'ears110', strings: 'gut', tension: 50 });
-  ok(S.kit.id === 'ears110' && S.kit.stringsId === 'gut' && S.kit.tension === 50 && S.oppKit.id === 'prohop97', 'Scout uses the chosen racquet and strings; Pete Hopras plays his own Pro Hop 97');
+  ok(S.kit.id === 'ears110' && S.kit.stringsId === 'gut' && S.kit.tension === 50 && S.oppKit.id === 'prohop97', 'Scout uses the chosen racquet and strings; Pete Hopras plays his own Pro Stalk 97');
   const serve = Rk.strike(C, k, { V: 38, beta: 6 * D, vin: 0, u: k.bestU + 0.04, v: 0 }); ok(serve.vOut * 3.6 > 180 && serve.vOut * 3.6 < 210, `a full flat serve: ${(serve.vOut * 3.6).toFixed(0)} km/h`); }
+
+// ---- surfaces: grass plays fast, clay slow ----
+{ const tempo = (surf, opp) => { const gaps = []; let w = 0, n = 0; const rand = Sim.rng(5);
+    for (let i = 0; i < 30; i++) { const S = Sim.create(C, { seed: 2000 + i, opp, surface: surf, server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }); let last = null;
+      while (S.phase !== 'over' && S.tick < 120 * C.hz) { for (const e of Sim.bot(S, { rand, noiseMs: 25, read: true })) Sim.input(S, e); const k = S.log.length; Sim.step(S); for (const e of S.log.slice(k)) if (e.type === 'hit') { if (last != null) gaps.push((e.tick - last) / C.hz); last = e.tick; } }
+      if (S.result) { n++; if (S.result.winner === 'H') w++; } }
+    return { gap: gaps.reduce((a, b) => a + b, 0) / gaps.length, win: w / n }; };
+  const g = tempo('grass', 'steffi'), h = tempo('hard', 'steffi'), c = tempo('clay', 'steffi');
+  ok(g.gap < h.gap && h.gap < c.gap && c.gap > g.gap * 1.2, `time between shots: grass ${g.gap.toFixed(2)} s < hard ${h.gap.toFixed(2)} s < clay ${c.gap.toFixed(2)} s`);
+  const pg = tempo('grass', 'pete'), pc = tempo('clay', 'pete');
+  ok(pg.win < pc.win, `Pete Hopras is at home on grass: Scout wins ${(pg.win * 100).toFixed(0)}% there vs ${(pc.win * 100).toFixed(0)}% on clay`); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

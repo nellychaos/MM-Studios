@@ -187,12 +187,12 @@
       if (pref === 'in') { const apex = gs.reduce((m, c) => Math.max(m, c.z), 0); iIdeal = gs.findIndex(c => c.vz > 0 && c.z >= Math.max(0.7, Math.min(1.0, 0.85 * apex))); } // near the top of the bounce, or waist height on a high kicker
       if (iIdeal < 0) {
         iIdeal = gs.findIndex(c => c.vz < 0 && c.z <= (pref === 'back' ? 0.8 : A.idealZ));
-        const deep = gs.findIndex(c => c.y * f < -(C.court.L + (pref === 'back' ? 5 : 3.5)));
+        const deep = gs.findIndex(c => c.y * f < -(C.court.L + (S.sf.deep ?? 3.5) + (pref === 'back' ? (S.sf.backExtra ?? 1.5) : 0))); // clay courts have room (and time) to let it drop; on grass you stay close
         if (iIdeal < 0 || (deep >= 0 && deep < iIdeal)) iIdeal = deep >= 0 ? deep : gs.length - 1;
       }
-      const order = []; for (let i = iIdeal; i < gs.length; i += 3) order.push(i); for (let i = iIdeal - 3; i >= 0; i -= 3) order.push(i);
+      const order = []; for (let i = Math.max(0, iIdeal); i < gs.length; i += 3) order.push(i); for (let i = iIdeal - 3; i >= 0; i -= 3) order.push(i);
       for (const i of order) { const c = place(gs[i]); if (c.z < A.zLo || c.z > 2.4) continue; if (c.ok) { choice = c; break; } }
-      if (!choice) { let best = null; for (const g of gs) { const c = place(g); if (!best || c.dist - c.can < best.dist - best.can) best = c; } choice = best; }
+      if (!choice) { let best = null; for (const c of gs.map(place).concat(vol)) if (!best || c.dist - c.can < best.dist - best.can) best = c; choice = best; } // nothing reachable: the least-bad option, volleys included
     }
     if (!choice) return null;
     const b1 = fl.events.find(e => e.type === 'bounce' && e.y * f < 0); // where it bounces on my side (how short the ball is)
@@ -204,7 +204,7 @@
     const C = S.C, st = S.style, r = S.r, H = S.pl.H, K = C.court, f = O.f;
     const stretch = plan.ok ? clamp(plan.dist / Math.max(0.5, plan.can) - 0.55, 0, 0.45) / 0.45 * 0.6 : 1;
     const vin = plan.v; // pace at the contact point: a skidding grass ball rushes you, a clay ball sits up
-    const diff = clamp(stretch + Math.max(0, vin - 13) / 16 * clamp(st.timingSd / 14, 0.5, 1.6) + (plan.cz < 0.45 ? 0.25 : plan.cz > 1.8 ? 0.15 : 0) + Math.max(0, 1.0 - plan.t) * 0.8, 0, 1.3); // better players absorb pace
+    const diff = clamp(stretch + Math.max(0, vin - 13) / 16 * clamp(st.timingSd / 14, 0.5, 1.6) + (plan.cz < 0.45 ? 0.25 : plan.cz > 1.8 ? 0.15 : 0) + Math.max(0, 1.15 - plan.t) * 1.0 + ((st.comfort || {})[S.setup.surface] || 0), 0, 1.3); // better players absorb pace; time pressure rushes them on fast courts; every legend has a favourite surface
     const humanNet = Math.abs(H.y) < 6.5, open = -Math.sign(H.x || 1), aimW = K.W - C.ai.aimMargin;
     const width = aimW * (0.45 + 0.4 * st.aggr * (1 - Math.min(1, diff)));
     let kind = 'drive', tx = 0, ty = f * (K.L - st.depth), pace = st.pace * (1 - 0.3 * Math.min(1, diff)), top = st.top, approach = false, shot = 'situational', elev = null;
@@ -272,7 +272,7 @@
     const pl = P.plan; if (!pl) return null;
     const K = S.C.court, short = pl.by != null ? Math.abs(pl.by) < K.svc + 0.8 : Math.abs(pl.cy) < 9.5, wide = Math.abs(pl.cx) > 3.2;
     if (pl.volley) return { key: 'volley', label: 'VOLLEY', how: 'punch it: a short drag, no whip', fwd: null, kind: 'drive', spin: 0.2, power: 0.55 };
-    if (pl.cz > 1.45) return { key: 'high', label: 'HIGH BALL', how: 'press S to drop back and let it fall, then whip up', fwd: 'back', kind: 'drive', spin: 0.7, power: 0.65 };
+    if (pl.cz > (S.sf.highRead ?? 1.45)) return { key: 'high', label: 'HIGH BALL', how: 'press S to drop back and let it fall, then whip up', fwd: 'back', kind: 'drive', spin: 0.7, power: 0.65 };
     if (pl.cz < 0.6) return { key: 'low', label: 'LOW BALL', how: 'lift it: whip up hard, or hook a slice. Not flat', fwd: null, kind: 'drive', spin: 0.85, power: 0.55 };
     if (short) return { key: 'short', label: 'SHORT BALL', how: 'press W to step in and drive through it. Flatten it only if it sits up above the net', fwd: 'in', kind: 'drive', spin: 0.35, power: 0.8 };
     if (wide) return { key: 'wide', label: 'WIDE BALL', how: 'tap A/D away from the ball for an open stance, go cross-court', fwd: null, stance: 'open', aim: 'cross', kind: 'drive', spin: 0.6, power: 0.6 };
@@ -315,7 +315,7 @@
     else if (isH && (mx || my)) { const n = Math.hypot(mx, my); vxDes = mx / n * P.speed * F.posSpeed; vyDes = my / n * P.speed * F.posSpeed; } // POSITION: you choose
     else if (isH && (P.posHeld || S.phase === 'ready' || S.phase === 'toss')) { tx = P.x; ty = P.y; } // hold the spot you chose (or your return position)
     else {
-      const homeY = P.atNet ? P.f * -C.ai.netY : P.f * -(K.L + C.ai.recoverBehind);
+      const homeY = P.atNet ? P.f * -C.ai.netY : P.f * -(K.L + (S.sf.standBack ?? C.ai.recoverBehind)); // grass: hug the baseline; clay: play from well back
       if (isH && Math.abs(P.y) < 7) { tx = P.x; ty = P.y; } else { tx = clamp(P.x, -1.2, 1.2) * 0.5; ty = homeY; }
     }
     const top = P.speed * boost, acc = P.accel * boost;
