@@ -9,6 +9,8 @@ find "$OUT" -mindepth 1 -maxdepth 1 ! -name .vercel -exec rm -rf {} +
 cp index.html manifest.webmanifest lab.html "$OUT"/
 cp config.js physics.js racquet.js sim.js scoring.js audio.js daily.js touch.js game.js lab.js render3d.js "$OUT"/
 cp -R assets "$OUT"/
+printf '.env*\n.gitignore\n.vercel\n' > "$OUT/.vercelignore" # the CLI writes a token into .env.local on link: never upload it
+rm -f "$OUT/.env.local"
 cat > "$OUT/vercel.json" <<'JSON'
 {
   "headers": [
