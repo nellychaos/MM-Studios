@@ -13,7 +13,7 @@ Version 0.2.0 (2026-10-21).
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (47 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (50 checks) |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
 The server is `api/` (one Vercel Function) and its end-to-end test is `node api/test.js` (46 checks against a real Postgres).
@@ -62,7 +62,7 @@ Each game defines:
 
 `MMStudiosGames.today('smash')` gives today's daily for any page.
 
-**Sixes needs from the Grok bot:** the real Daily #1 date, the daily venue and bowler pools (so `describe` can name them), and a confirmed record shape. Today the registry assumes `{ key, no, runs, wkts, balls, venueLabel, bowlerName, log }`, where `log` is the runs per ball and `'W'` for a wicket.
+**Sixes Daily Field** (Nelson, 2026-10-21): the date fixes the ground (`kolkata`, `nw8`, `mcg`) and a two-bowler attack, the same for every batter. The player picks only the bat and the helper level. Pro and Assisted boards, as in Smash. `describe` returns `{ ground, attack, headline: '12 balls, 3 wickets', context: 'Melbourne Test', label: 'Daily Field' }`. The record is `{ key, no, runs, wkts, balls, ground, venueLabel, bowlerName, bat, helper, log }`, where `log` is the runs per ball and `'W'` for a wicket. An innings ends at 12 balls or 3 wickets.
 
 ## Using the core in a game
 

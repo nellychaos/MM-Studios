@@ -39,12 +39,26 @@ Prepared 2026-10-21 for Nelson to send to legal. MM Studios is the games label o
 | Curtly Ambrabbit | Curtly Ambrose | Retired, living |
 | Shane Warren | Shane Warne | Deceased (2022) |
 | Jimmy Hopperson | James Anderson | Retired, living |
+| Jasprit Bunrah (bowler) | Jasprit Bumrah | Living, still playing |
+| Anil Bunble (bowler) | Anil Kumble | Retired, living |
+| Wasim Hakram (bowler) | Wasim Akram | Retired, living |
+| Adam Gilchrabbit (team sheet) | Adam Gilchrist | Retired, living |
+| Alastair Cookbun (team sheet) | Alastair Cook | Retired, living |
+| Herschelle Gibunny (team sheet) | Herschelle Gibbs | Retired, living |
+| Ian Bellbunny (team sheet) | Ian Bell | Retired, living |
+| Jacques Kallhop (team sheet) | Jacques Kallis | Retired, living |
+| Paul Collingwarren (team sheet) | Paul Collingwood | Retired, living |
+| Rahul Dravidbun (team sheet) | Rahul Dravid | Retired, living |
+| Ravi Jadhopa (team sheet) | Ravindra Jadeja | Living, still playing |
+| S Dhonibun (team sheet) | MS Dhoni | Retired from international cricket, living |
 | Hopaburra (bats, balls) | Kookaburra | Active brand |
 | Grey-Nibbles (bats) | Gray-Nicolls | Active brand |
 | MRB (bats) | MRF | Active brand |
-| Boxing Day Test (fixture name) | The Boxing Day Test at the Melbourne Cricket Ground | A real annual event name, used as is. The venue art spec suggests "Melbourne Test" instead |
+| Boxing Day Test (fixture name) | The Boxing Day Test at the Melbourne Cricket Ground | A real annual event name, used as is. The Sixes rebuild replaces it with "Melbourne Test" |
+| Kookaburra (the Melbourne ball, on screen) | Kookaburra cricket balls | The real brand name, not a parody. The Sixes rebuild replaces it |
+| Dukes red ball (London NW8, on screen) | Dukes cricket balls | The real brand name, not a parody. The Sixes rebuild replaces it |
 
-The Sixes list comes from the live build and an older local copy; the Grok bot that builds Sixes can confirm the full current list.
+The Sixes list comes from the live build, recovered from Vercel on 2026-10-21 by the Sixes rebuild session. Playing status is as of that date; legal should confirm it for the living players.
 
 ## Context
 

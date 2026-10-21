@@ -81,10 +81,14 @@ if (Smash) {
     ok(k(r74) > k(r75) && k(r75) > k(r57) && k({ abandoned: true }) === 0, 'Smash ranks wins, then the margin, then fewer errors; a quit with no point ranks last');
     ok(k({ won: true, score: [7, 5], stats: { errors: 1 } }) > k({ won: true, score: [7, 5], stats: { errors: 4 } }), 'Smash: with the same score, fewer unforced errors rank higher');
     ok(G.check(r74).length === 0 && G.check({ won: true, score: [7, 6] }).includes('not a finished tiebreak') && G.check({ won: true, score: [9, 7] }).length === 0, 'Smash checks: 7-4 and 9-7 are finished tiebreaks, 7-6 is not');
-    ok(M.Games.divisionOf('smash', { helper: 'Off' }) === 'pro' && M.Games.divisionOf('smash', { helper: 'Coach' }) === 'assisted' && M.Games.divisionOf('sixes', {}) === null, 'Smash helper levels map to the Pro and Assisted boards');
+    ok(M.Games.divisionOf('smash', { helper: 'Off' }) === 'pro' && M.Games.divisionOf('smash', { helper: 'Coach' }) === 'assisted' && M.Games.divisionOf('sixes', { helper: 'Light' }) === 'pro' && M.Games.divisionOf('sixes', { helper: 'Hints' }) === 'assisted', 'helper levels map to the Pro and Assisted boards in both games');
     const X = M.Games.get('sixes'), x = { runs: 23, wkts: 1, balls: 12, log: [4, 6, 0, 1, 'W', 6, 0, 2, 0, 4, 0, 0] };
     ok(X.rankKey({ runs: 23, wkts: 1 }) > X.rankKey({ runs: 23, wkts: 2 }) && X.rankKey({ runs: 24, wkts: 3 }) > X.rankKey({ runs: 23, wkts: 0 }), 'Sixes ranks runs, then fewer wickets');
-    ok(X.check(x).length === 0 && X.check(Object.assign({}, x, { runs: 30 })).length === 1 && X.check({ runs: 90, wkts: 0, balls: 12 }).length === 1, 'Sixes checks the ball log against the score'); }
+    ok(X.check(x).length === 0 && X.check(Object.assign({}, x, { runs: 30 })).length === 1 && X.check({ runs: 90, wkts: 0, balls: 12 }).length === 1, 'Sixes checks the ball log against the score');
+    ok(X.check({ runs: 10, wkts: 1, balls: 7, log: [4, 0, 'W', 6, 0, 0, 0] }).includes('the innings is not finished') && X.check({ runs: 10, wkts: 3, balls: 7, log: [4, 'W', 'W', 6, 0, 0, 'W'] }).length === 0, 'Sixes: an innings ends at 12 balls or 3 wickets');
+    const days = []; for (let i = 0; i < 60; i++) days.push(M.Games.today('sixes', addDays('2026-10-21', i)));
+    ok(days.every(d => X.daily.grounds.includes(d.ground) && X.daily.attacks.includes(d.attack) && d.context === X.places[d.ground].label + ' ' + X.places[d.ground].format) && new Set(days.map(d => d.ground)).size === 3 && new Set(days.map(d => d.attack.join())).size === 5,
+      `Sixes Daily Field: the date fixes the ground and the attack (today ${days[0].context}, ${days[0].attack.join(' and ')})`); }
   if (SmashC) { const g = M.Games.get('smash');
     ok(JSON.stringify(g.daily.pool) === JSON.stringify(SmashC.daily.pool) && JSON.stringify(g.daily.surfaces) === JSON.stringify(SmashC.daily.surfaces), 'the registry daily pools match smash/config.js');
     ok(Object.entries(g.cast).every(([id, n]) => SmashC.opponents[id] && SmashC.opponents[id].name === n) && Object.entries(g.places).every(([id, p]) => SmashC.surfaces[id].label === p.label && SmashC.surfaces[id].city === p.city), 'the registry names and places match smash/config.js');
