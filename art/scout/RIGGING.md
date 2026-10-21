@@ -105,6 +105,12 @@ What each clip encodes. The values are scaled to Scout's body; the order and the
 
 **Two-handed backhand**, 42 frames, contact at frame 23: the right foot steps across, unit turn to the left with both paws on the handle (left paw above), drop, the left arm drives through contact in front of the right hip, finish over the right shoulder, the back heel lifts.
 
+**Backhand slice** (one-handed), 40 frames, contact at frame 23: the right foot steps across, the shoulders turn fully side-on with the racquet high behind the left shoulder and the left paw on the throat; a high-to-low swing with an open face; contact in front of the right foot; the hips stay closed (a smaller hip lead than the drives); the left arm goes back for balance; the follow-through extends toward the target.
+
+**Forehand volley** and **backhand volley**, 24 frames each, contact at frame 13: at the net, from a lower ready position; a small shoulder turn and no backswing; the racquet head stays up; a short punch in front of the body while the opposite foot steps into the ball (left foot on the forehand, right foot across on the backhand); on the backhand the left paw guides the racquet back on the throat, then goes back for balance; a short follow-through and back to the net ready position.
+
+**Smash**, 46 frames, contact at frame 27: turn side-on as the right foot drops back; the racquet goes straight up behind the head while the left arm points at the ball; trophy; racquet drop; a hop off both feet; contact high in front at full reach with the left arm pulled down; pronation; land on the left foot with the right leg kicking back; recover to ready. It shares the trophy and drop mechanics with the serve.
+
 **Serve** (flat, deuce court), 56 frames, contact at frame 33: platform stance side-on; rock back; both arms drop together; toss arm fully up; trophy position with the knees bent and the trunk leaning back and tilted (sources 4 to 6: front knee about 60 to 65 degrees, trunk about 25 degrees at the trophy); racquet drop behind the back (maximum shoulder external rotation); leg drive into a hop; contact at full reach in front; pronation; landing on the left foot inside the court with the right leg kicking back.
 
 **Split step**, 18 frames: load, a small hop on the toes, land wide on the balls of the feet, settle the heels. Timed in the game with the opponent's contact.
@@ -115,21 +121,27 @@ What each clip encodes. The values are scaled to Scout's body; the order and the
 
 **Cover drive**, 40 frames, contact at frame 25: high backlift with the face open; the front foot strides late to the pitch of the ball, landing just before impact with the ankle inside the line (source 7); head over the front knee (source 8); high front elbow; pelvis-thorax separation at the start of the downswing (source 9); contact under the eyes beside the front pad; bat face to cover; hands through to a high finish; the back toe drags.
 
-## 5. Results (v2.1 build of 2026-10-21)
+## 5. Results (v4 build of 2026-10-21)
 
-From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the largest values in the clip, every frame (limits: flexion 70, deviation 30, twist 85). "Asked over" is how far any key pose still asks beyond those limits after re-authoring (v2 asked up to 59 degrees over). The left paw error is how far the free or top paw falls short of its target.
+From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the largest values in the clip, every frame (limits: flexion 70, deviation 30, twist 85). The contact error is how far the sweet spot misses the solved contact target at the contact frame. "Asked over" is how far any key pose still asks beyond those limits after re-authoring (v2 asked up to 59 degrees over). The left paw error is how far the free or top paw falls short of its target.
 
 | Clip | Frames | Contact | Contact error (cm) | Wrist flex / dev / twist (deg) | Asked over (deg) | Left paw short (cm) | Knee max (deg) | Foot error (cm) |
 |---|---|---|---|---|---|---|---|---|
-| `ready` | 24 | - | - | 19 / 3 / 57 | 0 | 0.1 | 95 | 0.0 |
-| `split_step` | 18 | - | - | 21 / 20 / 32 | 0 | 5.4 | 99 | 0.0 |
-| `forehand` | 42 | 23 | 0.6 | 70 / 30 / 85 | 4 | 4.8 | 114 | 0.0 |
-| `backhand` | 42 | 23 | 0.1 | 70 / 30 / 85 | 2 | 3.1 | 109 | 0.0 |
-| `serve` | 56 | 33 | 0.1 | 70 / 30 / 85 | 0 | 0.1 | 124 | 0.0 |
-| `bat_stance` | 48 | - | - | 67 / 9 / 61 | 0 | 0.1 | 94 | 0.0 |
-| `cover_drive` | 40 | 25 | 1.1 | 66 / 30 / 85 | 8 | 0.3 | 118 | 0.2 |
+| `ready` | 24 | - | - | 20 / 3 / 58 | 0 | 0.1 | 95 | 0.0 |
+| `split_step` | 18 | - | - | 16 / 29 / 32 | 0 | 0.2 | 99 | 0.0 |
+| `forehand` | 42 | 23 | 0.1 | 68 / 30 / 85 | 5 | 4.0 | 114 | 0.0 |
+| `backhand` | 42 | 23 | 0.1 | 70 / 30 / 85 | 2 | 3.8 | 109 | 0.0 |
+| `backhand_slice` | 40 | 23 | 0.1 | 68 / 30 / 85 | 0 | 4.5 | 110 | 0.0 |
+| `volley_fh` | 24 | 13 | 0.1 | 64 / 30 / 85 | 0 | 0.1 | 103 | 0.0 |
+| `volley_bh` | 24 | 13 | 0.1 | 60 / 29 / 85 | 0 | 0.1 | 106 | 0.0 |
+| `serve` | 56 | 33 | 0.1 | 69 / 30 / 79 | 0 | 0.1 | 124 | 0.0 |
+| `smash` | 46 | 27 | 0.1 | 70 / 30 / 83 | 1 | 0.1 | 124 | 0.8 |
+| `bat_stance` | 48 | - | - | 66 / 10 / 60 | 0 | 0.1 | 94 | 0.0 |
+| `cover_drive` | 40 | 25 | 0.8 | 68 / 30 / 85 | 5 | 1.2 | 118 | 0.2 |
 
-Smoothness (v2.1), from `scripts/jitter.py`: the largest frame-to-frame acceleration of the racquet or bat head, in cm per frame squared, away from contact. v2 solved the arm afresh every frame; v2.1 solves the key poses and interpolates the arm joints.
+The smash foot error (0.8 cm) is the right foot in frames 34-35, where the right leg is straight as it kicks back after the landing. The foot slides less than 1 cm.
+
+Smoothness (v2.1), from `scripts/jitter.py`: the largest frame-to-frame acceleration of the racquet or bat head, in cm per frame squared, away from contact. The four new clips were measured on the v4 build. v2 solved the arm afresh every frame; v2.1 solves the key poses and interpolates the arm joints.
 
 | Clip | v2 | v2.1 | Where the v2.1 peak is |
 |---|---|---|---|
@@ -140,6 +152,10 @@ Smoothness (v2.1), from `scripts/jitter.py`: the largest frame-to-frame accelera
 | `serve` | 83.9 | 69.8 | the drive up out of the racquet drop, the fastest real moment of a serve |
 | `bat_stance` | 13.9 | 0.40 | the bat tap |
 | `cover_drive` | 77.2 | 37.3 | the downswing into contact |
+| `backhand_slice` | new | 23.7 | the takeback high behind the left shoulder (frame 8) |
+| `volley_fh` | new | 7.9 | the punch into contact |
+| `volley_bh` | new | 8.5 | the punch into contact |
+| `smash` | new | 50.0 | the drive up out of the racquet drop (frame 23), as on the serve |
 
 Runtime contact warp, measured in `viewer.html` (three.js r170) at the contact time:
 

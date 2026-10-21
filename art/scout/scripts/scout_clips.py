@@ -176,6 +176,121 @@ READY_LOOP = dict(
           grip=(-0.09, -0.30, 0.59)),
     ])
 
+BS_C = (0.36, -0.46, 0.62)
+BS_GRIP, BS_SHAFT = grip_from_contact(BS_C, (0.88, -0.30, 0.15), 0.48)
+
+BACKHAND_SLICE = dict(
+    name='backhand_slice', sport='tennis', frames=40, contact=22, face='focus', prop='racquet',
+    notes='One-handed backhand slice. The right foot steps across, shoulders turn fully side-on with the '
+          'racquet high behind the left shoulder and the left paw on the throat, then a high-to-low swing with '
+          'an open face, contact in front of the right foot, the hips stay closed, the left arm goes back for '
+          'balance, and the follow-through extends toward the target.',
+    chain=dict(window=(12, 26), lead=dict(pelvis=2.0, trunk=1.0)),
+    keys=[
+        k(0, READY),
+        k(4, READY),
+        k(9, footR=(-0.06, -0.26, 10, 0, 0.03, 0), w=(0.42,), pelvis=(30, 8, -2), trunk=(30, 10, 0),
+          grip=(0.18, -0.04, 0.90), shaft=(0.15, 0.45, 0.88), face=(-0.7, 0.0, -0.7), two=(0.22, 1.0),
+          look=(0.5, -3.0, 0.8)),
+        k(14, footR=(-0.04, -0.32, 20, 0, 0, 0), w=(0.36,), crouch=(0.11,), pelvis=(42, 8, -3), trunk=(44, 10, -4),
+          grip=(0.22, 0.00, 0.90), shaft=(0.10, 0.50, 0.86), face=(-0.75, 0.10, -0.65), two=(0.22, 0.6)),
+        k(18, two=(0.22, 0.0), free=(0.36, 0.06, 0.82), freeDir=(0.6, 0.5, -0.4), freePole=(0.5, 0.6, -0.4)),
+        k(22, w=(0.70,), crouch=(0.10,), pelvis=(20, 6, -2), trunk=(10, 8, 2), look=BS_C,
+          grip=BS_GRIP, shaft=BS_SHAFT, face=(0.0, 0.85, -0.50), pole=(-0.3, 0.6, -0.7),
+          free=(0.40, 0.18, 0.80), two=(0.22, 0.0)),
+        k(28, w=(0.78,), crouch=(0.09,), pelvis=(10, 4, 0), trunk=(2, 6, 2), grip=(0.18, -0.44, 0.80),
+          shaft=(0.55, -0.60, 0.55), face=(0.0, 0.45, -0.90), free=(0.38, 0.16, 0.82), two=(0.22, 0.0)),
+        k(34, footR=(-0.18, -0.20, -10, 0, 0.03, 0), w=(0.55,), pelvis=(6, 7, 0), trunk=(0, 9, 0), two=(0.22, 0.6),
+          grip=(-0.04, -0.30, 0.70), shaft=(0.3, -0.35, 0.89), face=(0.95, 0.15, -0.2)),
+        k(39, READY),
+    ])
+
+NET_READY = dict(READY, crouch=(0.09,), pelvis=(0, 9, 0), trunk=(0, 11, 0), grip=(-0.06, -0.30, 0.70),
+                 shaft=(0.15, -0.35, 0.92), look=(0.0, -3.0, 0.9))
+VF_C = (-0.42, -0.48, 0.86)
+VF_GRIP, VF_SHAFT = grip_from_contact(VF_C, (-0.70, -0.25, 0.67), 0.48)
+
+VOLLEY_FH = dict(
+    name='volley_fh', sport='tennis', frames=24, contact=12, face='focus', prop='racquet',
+    notes='Forehand volley at the net. A small shoulder turn (no backswing), the racquet head up, a short punch '
+          'in front of the body while the left foot steps forward into the ball, then a short follow-through '
+          'and back to the net ready position.',
+    chain=dict(window=(6, 14), lead=dict(pelvis=1.5, trunk=0.8)),
+    keys=[
+        k(0, NET_READY),
+        k(6, pelvis=(-20, 8, 0), trunk=(-15, 10, 0), grip=(-0.26, -0.20, 0.80), shaft=(-0.15, 0.10, 0.98),
+          face=(-0.3, -0.95, 0.0), two=(0.22, 0.0), free=(-0.05, -0.30, 0.82), freeDir=(-0.6, -0.6, 0.3),
+          footL=(0.25, -0.14, 20, 0, 0.03, 0), look=(-0.4, -1.5, 0.9)),
+        k(12, footL=(0.20, -0.27, 15, 0, 0, 0), w=(0.35,), crouch=(0.08,), pelvis=(-5, 8, 0), trunk=(-5, 9, 0),
+          look=VF_C, grip=VF_GRIP, shaft=VF_SHAFT, face=(-0.05, -0.98, 0.15), pole=(-0.6, 0.4, -0.6),
+          free=(0.10, -0.26, 0.80), two=(0.22, 0.0)),
+        k(16, grip=(-0.12, -0.42, 0.80), shaft=(-0.50, -0.40, 0.76), face=(0.1, -0.9, 0.4), pelvis=(0, 8, 0),
+          trunk=(2, 9, 0), two=(0.22, 0.0)),
+        k(20, footL=(0.26, -0.14, 25, 0, 0.02, 0), two=(0.22, 0.8), w=(0.48,)),
+        k(23, NET_READY),
+    ])
+
+VB_C = (0.40, -0.48, 0.86)
+VB_GRIP, VB_SHAFT = grip_from_contact(VB_C, (0.70, -0.25, 0.67), 0.48)
+
+VOLLEY_BH = dict(
+    name='volley_bh', sport='tennis', frames=24, contact=12, face='focus', prop='racquet',
+    notes='Backhand volley at the net, one-handed. The left paw guides the racquet back on the throat, the right '
+          'foot steps across into the ball, a short punch with the face slightly open, the left arm goes back '
+          'for balance, then back to the net ready position.',
+    chain=dict(window=(6, 14), lead=dict(pelvis=1.5, trunk=0.8)),
+    keys=[
+        k(0, NET_READY),
+        k(6, pelvis=(22, 8, 0), trunk=(24, 10, 0), grip=(0.12, -0.18, 0.84), shaft=(0.15, 0.10, 0.98),
+          face=(-0.3, 0.95, 0.0), two=(0.22, 0.9), footR=(-0.20, -0.16, -10, 0, 0.03, 0), look=(0.4, -1.5, 0.9)),
+        k(12, footR=(-0.04, -0.29, 20, 0, 0, 0), w=(0.68,), crouch=(0.08,), pelvis=(10, 8, 0), trunk=(8, 9, 0),
+          look=VB_C, grip=VB_GRIP, shaft=VB_SHAFT, face=(0.05, 0.98, -0.15), pole=(-0.2, 0.6, -0.7),
+          two=(0.22, 0.0), free=(0.32, 0.08, 0.80), freeDir=(0.6, 0.4, -0.4), freePole=(0.5, 0.6, -0.4)),
+        k(16, grip=(0.12, -0.44, 0.80), shaft=(0.50, -0.40, 0.76), face=(-0.1, 0.9, -0.4), two=(0.22, 0.0),
+          free=(0.30, 0.06, 0.80)),
+        k(20, footR=(-0.24, -0.14, -20, 0, 0.02, 0), two=(0.22, 0.8), w=(0.5,)),
+        k(23, NET_READY),
+    ])
+
+SM_C = (-0.10, -0.32, 1.62)
+SM_GRIP, SM_SHAFT = grip_from_contact(SM_C, (0.0, -0.35, 0.94), 0.48)
+
+SMASH = dict(
+    name='smash', sport='tennis', frames=46, contact=26, face='focus', prop='racquet',
+    notes='Overhead smash. Turn side-on as the right foot drops back, the racquet goes straight up behind the '
+          'head while the left arm points at the ball, trophy, racquet drop, a hop off both feet, contact high '
+          'in front at full reach with the left arm pulled down, pronation, land on the left foot with the right '
+          'leg kicking back, recover to ready.',
+    chain=dict(window=(16, 28), lead=dict(pelvis=2.5, trunk=1.2)),
+    keys=[
+        k(0, READY),
+        k(6, footR=(-0.24, 0.10, -85, 0, 0, 0), footL=(0.08, -0.14, -40, 0, 0, 0), w=(0.62,), crouch=(0.06,),
+          pelvis=(-60, 4, 0), trunk=(-20, 4, 6), grip=(-0.14, 0.10, 0.96), shaft=(0.30, 0.25, 0.92),
+          face=(0.60, -0.80, -0.06), two=(0.22, 0.0), free=(0.04, -0.18, 1.10), freeDir=(0.0, -0.3, 1.0),
+          freePole=(0.5, 0.2, -0.5), look=(0.0, -0.8, 2.6)),
+        k(14, crouch=(0.10,), w=(0.66,), pelvis=(-70, 0, 6), trunk=(-24, -10, 15), grip=(-0.14, 0.16, 0.97),
+          shaft=(0.38, 0.24, 0.89), face=(0.64, -0.77, -0.06), free=(0.04, -0.17, 1.11), look=(0.0, -0.6, 2.2),
+          footR=(-0.22, 0.10, -80, 20, 0, 0), ears=(0, -8, 0, -8)),
+        k(20, crouch=(0.06,), pelvis=(-50, -4, 4), trunk=(-24, -12, 12), footR=(-0.20, 0.08, -70, 40, 0, 0),
+          grip=(-0.18, 0.17, 1.00), shaft=(-0.50, 0.36, -0.79), face=(0.87, 0.21, -0.45), free=(-0.10, 0.10, 0.90),
+          pole=(-0.5, 0.1, 0.85)),
+        k(24, crouch=(-0.07,), footL=(0.08, -0.14, -35, 45, 0.03, 0), footR=(-0.18, 0.06, -60, 50, 0.04, 0),
+          pelvis=(-24, -4, 0), trunk=(-10, -6, 8), grip=(-0.10, 0.06, 1.14), shaft=(0.81, -0.21, 0.55),
+          face=(-0.11, -0.97, -0.21), free=(0.02, -0.04, 1.20)),
+        k(26, crouch=(-0.09,), footL=(0.08, -0.16, -30, 35, 0.06, 0), footR=(-0.16, 0.04, -55, 40, 0.07, 0),
+          w=(0.45,), pelvis=(-6, 0, 0), trunk=(10, 6, -6), look=SM_C, grip=SM_GRIP, shaft=SM_SHAFT,
+          face=(0.0, -0.94, -0.35), pole=(-0.6, 0.3, 0.2), free=(0.15, -0.18, 0.88), freeDir=(0.2, -0.2, -0.9)),
+        k(30, crouch=(-0.04,), grip=(-0.03, -0.38, 1.02), shaft=(0.74, -0.67, 0.10), face=(0.30, 0.19, -0.94),
+          pelvis=(8, 4, 0), trunk=(18, 10, -6), free=(0.20, -0.10, 0.77), look=(0.2, -6.0, 0.4)),
+        k(34, footL=(0.10, -0.12, -15, 0, 0, 0), footR=(-0.14, 0.24, -60, 50, 0.08, 0), w=(0.05,), crouch=(0.10,),
+          pelvis=(15, 10, 0), trunk=(20, 16, -4), grip=(0.12, -0.25, 0.56), shaft=(0.52, 0.78, -0.35),
+          face=(-0.33, -0.19, -0.92), pole=(0.0, 0.4, -0.9), free=(0.27, 0.08, 0.75), two=(0.22, 0.0)),
+        k(40, footR=(-0.24, -0.08, -30, 0, 0, 0), footL=(0.24, -0.10, 20, 0, 0, 0), w=(0.45,), crouch=(0.075,),
+          pelvis=(5, 7, 0), trunk=(0, 9, 0), grip=(-0.09, -0.30, 0.60), shaft=(0.25, -0.45, 0.86),
+          face=(0.95, 0.15, -0.2), two=(0.22, 0.6), free=(0.12, -0.26, 0.66), look=(-0.2, -6.0, 0.9)),
+        k(45, READY),
+    ])
+
 # ---------------------------------------------------------------------------
 # cricket (right-handed batter; the bowler is at -Y; side-on stance, chest to the off side = -X)
 # ---------------------------------------------------------------------------
@@ -229,7 +344,7 @@ COVER_DRIVE = dict(
           shaft=(0.35, 0.45, 0.82), face=(0.80, -0.60, 0.0)),
     ])
 
-CLIPS = [READY_LOOP, SPLIT_STEP, FOREHAND, BACKHAND, SERVE, BAT_STANCE, COVER_DRIVE]
+CLIPS = [READY_LOOP, SPLIT_STEP, FOREHAND, BACKHAND, BACKHAND_SLICE, VOLLEY_FH, VOLLEY_BH, SERVE, SMASH, BAT_STANCE, COVER_DRIVE]
 
 # ---------------------------------------------------------------------------
 # Re-authored values. key_report.py (WRITE=1) projects every key the solver had to clamp onto the

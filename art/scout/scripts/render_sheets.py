@@ -428,7 +428,8 @@ def pose_reach():
     R.solve_arm(rig, 'L', Vector((0.34, 0.05, 0.86)), pole=Vector((0.4, 0.6, -0.5)), hand_dir=Vector((0.8, 0.2, 0.3)))
 
 
-CLIP_VIEWS = dict(forehand=-40, backhand=-40, serve=-55, split_step=-30, ready=-30, bat_stance=-60, cover_drive=-60, idle=-30)
+CLIP_VIEWS = dict(forehand=-40, backhand=-40, backhand_slice=-40, volley_fh=-40, volley_bh=-40, serve=-55, smash=-55,
+                  split_step=-30, ready=-30, bat_stance=-60, cover_drive=-60, idle=-30)
 
 
 def sheet_clips():

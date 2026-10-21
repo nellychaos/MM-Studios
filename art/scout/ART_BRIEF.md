@@ -232,10 +232,10 @@ root                       ground, between the feet (root motion lives here)
 | `split_step` | Smash | no | A small hop to land as the opponent hits. Root motion: none |
 | `forehand` | Smash | no | Topspin forehand: unit turn, low to high, follow-through over the left shoulder. Contact frame in the sidecar. Built |
 | `backhand` | Smash | no | Two-handed drive (left paw on the grip) |
-| `backhand_slice` | Smash | no | One-handed, high to low |
+| `backhand_slice` | Smash | no | One-handed, high to low. Built |
 | `serve` | Smash | no | Toss (left paw), trophy pose, swing up, land inside the court. Root motion forward |
-| `volley_fh`, `volley_bh` | Smash | no | Short punch, no swing |
-| `smash` | Smash | no | Overhead: point at the ball with the left paw, then swing |
+| `volley_fh`, `volley_bh` | Smash | no | Short punch, no swing. Built |
+| `smash` | Smash | no | Overhead: point at the ball with the left paw, then swing. Built |
 | `dive` | both | no | Full stretch, ears trail. Root motion |
 | `celebrate` | both | no | Fist pump, ear flick, small hop. Faces the camera |
 | `dejected` | both | no | Ears droop, shoulders drop, head down |

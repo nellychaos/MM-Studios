@@ -138,6 +138,15 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | The same map switches the rim light off inside creases (colour attribute `crease` in Blender, `_OUTLINE` in the viewer) | The last armpit sliver was the rim light catching the grazing surfaces in the crease |
 | Hip and thigh weights Laplacian-smoothed over the lower body | The fold on the forehand's deep right-leg load (`renders/armpit_fold_v3_v4.png`) |
 
+### v4.1 (2026-10-21): four new tennis clips
+
+| Change | Why |
+|---|---|
+| New clips `backhand_slice` (40 frames, contact frame 23, `contact_time` 0.76667), `volley_fh` and `volley_bh` (24 frames, contact frame 13, `contact_time` 0.43333), `smash` (46 frames, contact frame 27, `contact_time` 0.9) | Nelson asked for the slice, the volleys and the smash. The sport model is in RIGGING.md section 4; the strips are `renders/clip_<name>.png` |
+| The volleys use a new net ready base (`NET_READY`): lower, with the racquet head up | A volley has no backswing; the punch starts from a different ready position than the baseline strokes |
+| Keys re-authored with `WRITE=1 key_report.py` before the final bake | Every frame stays inside the wrist limits; no key asks more than 1 degree beyond them in the new clips |
+| `scout.glb`, `scout_clips.glb` and `scout_anims.json` regenerated with 12 clips (idle plus 11) | The game loads the new clips by name; `contact_time` is in `scout_anims.json` |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.
@@ -148,13 +157,13 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 
 ## 8. Known limits and follow-ups
 
-- **Wrist bends: fixed.** No frame goes past the limits, and after re-authoring the keys ask at most 8 degrees beyond them.
+- **Wrist bends: fixed.** No frame goes past the limits, and after re-authoring the keys ask at most 5 degrees beyond them.
 - **Left paw.** The free left paw can trail its target by a few centimetres between keys (a relaxed paw, by design). On the bat and the two-handed racquet it stays on the handle.
 - **Serve peak.** The racquet drive out of the drop is the fastest moment (70 cm per frame squared at frame 28). It is a real acceleration, but a hand-polish pass could add one more key there.
 - **Separate shells.** The ears, feet and tail are separate shells rooted inside the body. This keeps clean grids and allows swaps (hats, boots). The cel shading does not draw a line where they meet; at very close range the join can show.
 - **No painted texture.** UV0 is the palette only. A full unwrap (UV1) is needed if Nelson later wants painted detail (for example the "imperfect edge" texture of the 2D mark).
 - **Constant tracks.** The exporter drops tracks that do not change. A game must reset the skeleton to the bind pose (or keep every track) before it plays a clip. `viewer.html` shows the fix.
-- **Animation backlog.** Only `idle` and `forehand` exist. The full list for both games is in ART_BRIEF.md section 14.
+- **Animation backlog.** Built: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `backhand_slice`, `volley_fh`, `volley_bh`, `serve`, `smash`, `bat_stance`, `cover_drive`. The rest of the list for both games is in ART_BRIEF.md section 14.
 - **Sixes rest pose.** See section 9. The Sixes runtime will need a retarget step before it can use this rig.
 
 ## 9. Sixes bone mapping
