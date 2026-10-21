@@ -26,6 +26,7 @@
   const oppName = () => (G.practice ? C.opponents.machine.name : C.opponents[G.cur.opp].name);
   const D = window.SmashDaily, today = () => D.dateKey();
   G.touch = false;
+  G.r3 = store('sm_r3') !== '0' && !url.has('2d'); // 3D world when the renderer is ready; the 2D greybox otherwise
   const TP = window.SmashTouch.create(k => { Object.assign(G.keys, k); sendKeys(); }, dir => push({ type: 'dive', dir }));
 
   // ---------- menu ----------
@@ -66,6 +67,7 @@
     $('guides').onchange = () => { G.sel.guides = $('guides').value; store('sm_guides', G.sel.guides); };
     $('setSound').onchange = () => { if (G.audio) { G.audio.setEnabled($('setSound').value === '1'); store('sm_sound', $('setSound').value); } };
     $('setCam').onchange = () => { G.cam = +$('setCam').value; store('sm_cam', String(G.cam)); };
+    $('setR3').onchange = () => { G.r3 = $('setR3').value === '1'; store('sm_r3', G.r3 ? '1' : '0'); };
     $('bMenu').onclick = () => openMenu();
     $('bCam').onclick = () => { G.cam = (G.cam + 1) % CAMS.length; store('sm_cam', String(G.cam)); toast('Camera: ' + CAMS[G.cam].name); };
     $('bSound').onclick = () => { if (!G.audio) return; G.audio.unlock(); const on = !G.audio.enabled(); G.audio.setEnabled(on); store('sm_sound', on ? '1' : '0'); toast(on ? 'Sound on' : 'Sound off'); };
@@ -104,7 +106,7 @@
   }
   function fillSettings() {
     $('guides').value = G.sel.guides; $('setSound').value = G.audio && !G.audio.enabled() ? '0' : '1';
-    fill($('setCam'), CAMS.map((c, i) => [String(i), c.name]), String(G.cam));
+    fill($('setCam'), CAMS.map((c, i) => [String(i), c.name]), String(G.cam)); $('setR3').value = G.r3 ? '1' : '0';
   }
   function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => (el.style.display = 'none'), 1800); }
 
@@ -293,7 +295,7 @@
     let r = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl);
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
     const asp = W / H, fov = asp < 1.3 ? Math.max(c.fov, 2 * Math.atan(Math.tan(21 * Math.PI / 180) / asp) * 180 / Math.PI) : c.fov; // portrait phones: widen so the court fits
-    V = { p, f, r, u, cx: W / 2, cy: H / 2, focal: (H / 2) / Math.tan(fov * Math.PI / 360) };
+    V = { p, f, r, u, t, up, fov, cx: W / 2, cy: H / 2, focal: (H / 2) / Math.tan(fov * Math.PI / 360) };
   }
   function proj(x, y, z) {
     const dx = x - V.p[0], dy = y - V.p[1], dz = z - V.p[2];
@@ -380,7 +382,7 @@
     else if (A && S.tick - A.tick < (A.dur + 0.5) * HZ) { u = (S.tick - A.tick) / (A.dur * HZ); serve = !!A.serve; fore = A.fore !== false; }
     return { u, serve, fore };
   }
-  function drawPlayer(P0, S, col, dark, sel, ov) {
+  function drawPlayer(P0, S, col, dark, sel, ov, overlayOnly) {
     const P = ov ? { ...P0, ...ov } : P0, vis = G.vis[P0.who], now = performance.now();
     const base = proj(P.x, P.y, 0); if (!base) return;
     ellipseG(P.x, P.y, 0.42, 'rgba(0,0,0,0.25)');
@@ -391,6 +393,7 @@
           const tag = srv ? 'SERVE · ' + (P.serveFoot ? P.serveFoot.toUpperCase() : G.touch ? (S.phase === 'ready' ? 'pad: sideways walk · up flat · down kick' : 'flick the pad sideways: slice') : S.phase === 'ready' ? 'A/D walk · W flat · S kick' : 'W flat · S kick · A/D slice') : fw ? ['FOOTWORK', P.fwd === 'in' ? 'IN' : P.fwd === 'back' ? 'BACK' : '', stance, Math.abs(P.shuffle) > 0.05 ? 'RUN ROUND' : '', P.plan && !Sim.earlyFoot(S, P) ? 'SET' : ''].filter(Boolean).join(' · ') : (S.phase === 'play' || S.phase === 'ready' || S.phase === 'toss') ? 'POSITION' : '';
         if (tag) { ctx.fillStyle = fw ? '#FF5408' : '#6cc4ff'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(tag, base[0], base[1] + 22); ctx.textAlign = 'left'; } }
     }
+    if (overlayOnly) return; // the 3D renderer draws the body
     if (S.tick < P.downUntil && S.tick > P.diveUntil && P.diveUntil >= 0) { // on the floor after a dive
       const sgn = P.diveDir === 'a' ? -1 : P.diveDir === 'd' ? 1 : 0, a = proj(P.x, P.y, 0.15), b = proj(P.x + sgn * 1.3 * P.f, P.y + (sgn ? 0 : P.f * 1.3), 0.2);
       if (a && b) { ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.lineWidth = scale(a[2], 0.46); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
@@ -675,10 +678,22 @@
       }
       if (S.phase === 'over' && !G.over && !G.drillDone) { if (!G.nextAt) G.nextAt = now + (G.practice || G.demo ? 300 : 900); else if (now >= G.nextAt) advance(); }
     }
-    const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#15161c'); sky.addColorStop(1, '#2a2622'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    const use3d = G.r3 && window.SmashR3 && window.SmashR3.ready;
+    if (use3d) ctx.clearRect(0, 0, W, H);
+    else { const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#15161c'); sky.addColorStop(1, '#2a2622'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); }
+    $('gl').style.display = use3d ? '' : 'none';
     if (!S) return;
     if (!G.paused || G.attract) { if (!G.attract) processFx(S, now); else G.lastFx = S.fxN || 0; updateVis(S, dt, walk); }
     setCam(W, H); updatePath(S);
+    if (use3d) { // three.js draws the world; this canvas keeps the overlays, on the same camera
+      let score = '';
+      if (G.match) { const L = Sc.label(G.match, ['SCOUT', oppName()]), nm = oppName().split(' ').pop().toUpperCase(); score = G.match.fmt.tiebreakOnly ? `SCOUT ${G.match.points[0]} : ${G.match.points[1]} ${nm}` : `SCOUT ${L.games[0]}  ${L.pts[0] || '-'} : ${L.pts[1] || '-'}  ${L.games[1]} ${nm}`; }
+      window.SmashR3.render({ S, G, W, H, dt, now, walk, surface: G.cur.surface, score, cam: { p: V.p, t: V.t, up: V.up, fov: V.fov } });
+      if (G.cur.surface !== 'clay') for (const e of S.log.filter(e => e.type === 'bounce').slice(-3)) ellipseG(e.x, e.y, 0.06, 'rgba(255,255,255,0.35)');
+      if (!walk && !G.attract) { drawGuides(S); drawPlayer(S.pl.H, S, '#FF5408', '#2a1408', '', null, true); }
+      if (!G.attract) { drawAim(S); hud(S, W, H); TP.draw(ctx, W, H); }
+      return;
+    }
     drawProps(S, now);
     drawCourt(S.sf);
     for (const m of G.vis.marks) { const P = []; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, lx = Math.cos(a) * 0.1, ly = Math.sin(a) * 0.045; P.push([m.x + lx * Math.cos(m.ang) - ly * Math.sin(m.ang), m.y + lx * Math.sin(m.ang) + ly * Math.cos(m.ang), 0.002]); } poly(P, 'rgba(120,60,35,0.55)'); }

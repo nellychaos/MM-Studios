@@ -12,6 +12,8 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #23201e; color: var(--cream); font: 14px/1.4 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
   canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #gl { position: fixed; inset: 0; }
+  #cv { position: fixed; inset: 0; }
   #menu { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center; background: rgba(10, 8, 5, 0.6); overflow: auto; padding: 16px; padding-top: max(16px, env(safe-area-inset-top)); touch-action: pan-y; }
   #menu.hide { display: none; }
   .screen { display: none; width: min(460px, 100%); margin: auto 0; }
@@ -67,6 +69,7 @@
 </style>
 </head>
 <body>
+<canvas id="gl"></canvas>
 <canvas id="cv"></canvas>
 <div class="hudb" id="hudb"><button id="bCam" title="Camera">Cam</button><button id="bSound" title="Sound">Sound</button><button id="bMenu" title="Menu">Menu</button></div>
 <div id="toast"></div>
@@ -126,6 +129,7 @@
       <div class="small" style="margin:6px 0 12px">Every level has every shot. The helper only changes how forgiving it is. Your daily result shows the level you played.</div>
       <label for="setSound">Sound</label><select id="setSound"><option value="1">On</option><option value="0">Off</option></select>
       <label for="setCam" style="margin-top:10px">Camera</label><select id="setCam"></select>
+      <label for="setR3" style="margin-top:10px">Graphics</label><select id="setR3"><option value="1">3D (Scout model, toon shading)</option><option value="0">2D greybox (fastest)</option></select>
     </div>
   </section>
 
@@ -174,5 +178,12 @@
 <script src="daily.js"></script>
 <script src="touch.js"></script>
 <script src="game.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+  // the 3D renderer loads after the game; until it is ready (or if WebGL or the network fails) the 2D renderer draws everything
+  import('./render3d.js').then(() => window.SmashR3.init(document.getElementById('gl'), window.SMASH_CFG)).catch(e => console.warn('3D renderer not loaded:', e));
+</script>
 </body>
 </html>
