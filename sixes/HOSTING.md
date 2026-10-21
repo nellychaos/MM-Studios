@@ -1,6 +1,6 @@
 # Publishing Scout Sixes and Scout Smash
 
-Plan for Nelson's approval, 2026-10-21. Nothing here has run yet. Each outward step needs Nelson's yes in chat, and each one is followed by a read-back.
+Plan for Nelson's approval, 2026-10-21. Each outward step needs Nelson's yes in chat, and each one is followed by a read-back. Nelson said yes to steps 1-6 and no to the hand-over link on 2026-10-21; the record of what ran is at the end.
 
 ## The facts today (read on 2026-10-21, nothing changed)
 
@@ -50,3 +50,15 @@ Step 4 keeps `scout-smash-playtest.vercel.app` working as a second address for S
 2. **Vercel plan:** stay on Hobby for now, or move the team to Pro before the links are shared.
 3. **Smash in public:** `PLATFORM.md` decision 9 says Smash stays private until legal answers on the parody names. Publishing it as `scout-smash` makes it public. Confirm that you want this now.
 4. **Hand-over link** for Sixes players on `scout-smash.vercel.app`: yes or no.
+
+## What ran (2026-10-21)
+
+| Step | Result | Read-back |
+|---|---|---|
+| 1 | Project `prj_u8UE145IF8vTemZeNkmg5gQXIVHZ` renamed `scout-smash` to `scout-sixes` | Name `scout-sixes`; both domains still on it, both served Sixes v26.2 |
+| 2 | Sixes v27.0 built with `make_dist_share.sh` into `~/scout-games-deploy/sixes` (16 MB, 145 files, no `.env` file), deployed as `dpl_D7A3LazcpRExnamwvvUZUE9FvPvB` | READY on production; `scout-sixes.vercel.app` serves v27.0, the Plate icons and the cricket clips; `.env.local` and `.vercel/` return 404; the title, Daily Field and a 3D game load (60 fps headless) |
+| 3 | `scout-smash.vercel.app` removed from `scout-sixes` | Only `scout-sixes.vercel.app` is left on it |
+| 4 | Project `prj_F8RoYRINpzBaom2Ga8jP4okZXFW1` renamed `scout-smash-playtest` to `scout-smash`; `scout-smash.vercel.app` added | Both `scout-smash.vercel.app` and `scout-smash-playtest.vercel.app` are verified on it and serve Smash |
+| 5 | Waiting for the Smash session: keep its current deployment or deploy main | |
+| 6 | After step 5 | |
+| Hand-over link | Not made (Nelson: no link) | |
