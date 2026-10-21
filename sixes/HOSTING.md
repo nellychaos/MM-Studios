@@ -59,6 +59,6 @@ Step 4 keeps `scout-smash-playtest.vercel.app` working as a second address for S
 | 2 | Sixes v27.0 built with `make_dist_share.sh` into `~/scout-games-deploy/sixes` (16 MB, 145 files, no `.env` file), deployed as `dpl_D7A3LazcpRExnamwvvUZUE9FvPvB` | READY on production; `scout-sixes.vercel.app` serves v27.0, the Plate icons and the cricket clips; `.env.local` and `.vercel/` return 404; the title, Daily Field and a 3D game load (60 fps headless) |
 | 3 | `scout-smash.vercel.app` removed from `scout-sixes` | Only `scout-sixes.vercel.app` is left on it |
 | 4 | Project `prj_F8RoYRINpzBaom2Ga8jP4okZXFW1` renamed `scout-smash-playtest` to `scout-smash`; `scout-smash.vercel.app` added | Both `scout-smash.vercel.app` and `scout-smash-playtest.vercel.app` are verified on it and serve Smash |
-| 5 | Waiting for the Smash session: keep its current deployment or deploy main | |
-| 6 | After step 5 | |
+| 5 | The Smash session set the share link to `scout-smash.vercel.app` (main 53d71bb) and deployed Smash to the project | Both Smash addresses serve Smash with the new share link; `.env.local` is 404; `scout-smash-playtest.vercel.app` stays on the project for playtesters' streaks |
+| 6 | Slack DM to Nelson with the links (2026-10-21 22:55) | Read back from DM D08G0JXNQ7Q: the text matches |
 | Hand-over link | Not made (Nelson: no link) | |

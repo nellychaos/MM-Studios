@@ -160,6 +160,8 @@ function updateBatter(G, S, C, dt) {
   } else if (b.leave && hasClip(batter, 'leave')) { const ev = (meta.clips.leave.events || {}).ball_passes || { time: 0.63 }, P = G.predFor(b.hx), pass = P && P.cross ? P.cross.tick : b.leave.tick + 0.5 * hz;
     clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
   else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { clip = 'cover_drive'; time = Math.min(0.35, Math.max(0, (S.tick - S.releaseTick) / hz + 0.15) * 0.6); } // the backlift as the bowler lets go
+  const after = S.phase === 'done' && reactStart ? (performance.now() - reactStart) / 1000 : 0; // a six: the bat goes up once the stroke has finished
+  if (after > 0.9 && /SIX/.test((S.result && S.result.how) || '') && hasClip(batter, 'celebrate_bat')) { clip = 'celebrate_bat'; time = Math.min(after - 0.9, 1.5); contact = null; warp = false; } // holds between the wave and the lower
   placeRabbit(batter, { x, y, z: 0 }, heading);
   const look = S.phase === 'runup' ? t3(0.6, -C.stumpsY, 1.8) : t3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z));
   animate(batter, dt, { clip, time, contact, warp, look: sw ? null : look });
@@ -279,7 +281,7 @@ window.__render3d = (G, cam, C) => {
   if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(C.ballR, S.ball.z)));
     // spin the seam (presentation only): backspin for pace, side spin by the wrist for spin, over-spin along the flight after the bat
     { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1; if (S.hit) spinMesh(ball, B.vy / sp, B.vx / sp, 0, dt * 15); else if (S.d.kind === 'pace') spinMesh(ball, -1, 0, 0, dt * 20); else spinMesh(ball, 0, Math.sign(S.d.tell.wrist || 1), 0, dt * 18); }
-    ball.scale.setScalar(1); ballDeco.setResolution(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, innerHeight, C.ballR));
+    ball.scale.setScalar(1); ballDeco.setResolution(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, innerHeight, C.ballR, { soft: true }));
     // stronger contact shadow: larger & darker when ball is low so height reads against grass
     ballShadow.position.set(ball.position.x, ball.position.y, 0.02); const h = Math.max(0, S.ball.z); ballShadow.scale.setScalar(1.15 + h * 0.22); ballShadow.material.opacity = Math.max(0.28, 0.92 - h * 0.16);
     if (S.phase === 'flight' || S.phase === 'hit') { trailBuf.push(ball.position.x, ball.position.y, ball.position.z); while (trailBuf.length > trailN * 3) { trailBuf.shift(); trailBuf.shift(); trailBuf.shift(); }
