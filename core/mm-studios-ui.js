@@ -110,7 +110,7 @@
   }
 
   // ---- the percentile line ----
-  function pline(res) {
+  function pline(res, conn) {
     const node = el('<div class="mms-pline"><div class="mms-pline__track"><div class="mms-pline__fill"></div><div class="mms-pline__dot"></div></div><div class="mms-pline__ticks"><span>0%</span><span>50%</span><span>100%</span></div><p class="mms-pline__text"></p></div>');
     node.set = r => {
       const fill = node.querySelector('.mms-pline__fill'), dot = node.querySelector('.mms-pline__dot'), text = node.querySelector('.mms-pline__text');
@@ -118,7 +118,7 @@
       node.classList.toggle('mms-pline--pending', pending);
       node.querySelector('.mms-pline__track').hidden = !(pending || show); node.querySelector('.mms-pline__ticks').hidden = !(pending || show);
       const p = show ? r.percentile : 0; fill.style.width = p + '%'; dot.style.left = p + '%';
-      text.textContent = pending ? 'Checking the board' : M.share.percentileLine(r);
+      text.textContent = pending ? 'Checking the board' : M.share.percentileLine(r, conn);
     };
     node.set(res);
     return node;
@@ -140,7 +140,7 @@
       const key = M.dateKey(), rec = store ? store.record(key) : null, live = store && store.state(key) === 'live';
       mount.innerHTML = '';
       const col = el(`<div class="mms mms-col" data-game="${g.id}"></div>`);
-      col.append(el(`<div class="mms-topbar"><span class="mms-chip mms-chip--game">${esc(g.sport)}</span>${conn ? `<button class="mms-chip" data-me>${esc(conn.identity.player() && conn.identity.player().handle ? conn.identity.name() : 'Pick a name')}</button>` : ''}</div>`));
+      col.append(el(`<div class="mms-topbar"><span class="mms-chip mms-chip--game">${esc(g.sport)}</span>${conn && !conn.noApi ? `<button class="mms-chip" data-me>${esc(conn.identity.player() && conn.identity.player().handle ? conn.identity.name() : 'Pick a name')}</button>` : ''}</div>`));
       col.append(o.logo ? el(`<img class="mms-logo" src="${esc(o.logo.src)}" alt="${esc(o.logo.alt || g.name)}">`) : el(`<h1 class="mms-wordmark">${esc(g.name)}</h1>`));
       const card = dailyCard({ game: g.id, key, record: rec, streak: store ? store.streak(key) : 0 }); col.append(card);
       if (o.newTo && !rec) col.append(el(`<section class="mms-plate mms-plate--accent mms-spread"><div class="mms-grow"><p class="mms-h3">${esc(o.newTo.title || 'New to ' + g.name + '?')}</p><p class="mms-p mms-small">${esc(o.newTo.text || '')}</p></div><button class="mms-btn mms-btn--sm" data-new>${esc(o.newTo.label || 'Learn')}</button></section>`));
@@ -179,7 +179,7 @@
       <div class="mms-trio"><button class="mms-btn" data-board>Board</button><button class="mms-btn" data-again>${o.practice ? 'Again' : 'Practice'}</button><button class="mms-btn" data-home>Menu</button></div>
       <p class="mms-publisher"><img src="${asset('mm-ears-cream.png')}" alt="">Published by MM Studios</p></div>`);
     mount.append(col);
-    const pl = pline(o.practice ? { status: 'practice' } : undefined); col.querySelector('[data-pl]').append(pl);
+    const pl = pline(o.practice ? { status: 'practice' } : undefined, conn); col.querySelector('[data-pl]').append(pl);
     if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice does not change the board. Your ranked result for today stays as it was.';
     const meta = col.querySelector('[data-meta]'), today = M.dateKey();
     if (store) meta.append(el(`<span class="mms-chip">Day streak ${store.streak(today)}</span>`));
@@ -235,7 +235,8 @@
           if (st.scope === 'club' && st.club) list.append(el(`<div class="mms-empty" style="padding-top:8px"><div class="mms-row"><span class="mms-chip">Code ${esc(st.club)}</span><button class="mms-btn mms-btn--sm" data-clublink>Copy the club link</button></div></div>`));
         }
       } catch (e) {
-        list.innerHTML = `<div class="mms-empty"><p>${e.status === 0 ? 'The board needs a connection. Your results are safe on this device.' : esc(e.message)}</p><button class="mms-btn" data-retry>Try again</button></div>`;
+        list.innerHTML = e.code === 'no_api' ? '<div class="mms-empty"><p>Boards are not in this build yet. Your results and streak are saved on this device.</p></div>'
+          : `<div class="mms-empty"><p>${e.status === 0 ? 'The board needs a connection. Your results are safe on this device.' : esc(e.message)}</p><button class="mms-btn" data-retry>Try again</button></div>`;
       }
     }
     on(col, '[data-scope]', 'click', (e, t) => { st.scope = t.dataset.scope; draw(); });

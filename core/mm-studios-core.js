@@ -97,12 +97,17 @@
   }
 
   // ---- connection to the MM Studios API: requests, the player identity, social calls ----
+  // base: false (or { local: true }) = no API at all, for a static build: every rule runs on the device.
+  // A static host that answers the API path with a non-JSON 404 or 405 counts as "no API" too (conn.noApi).
   function connect(o) {
     o = o || {};
-    const base = (o.base || '/api/v1').replace(/\/$/, ''), be = o.backend || browserBackend(), timeoutMs = o.timeoutMs || 8000;
+    const local = o.base === false || !!o.local;
+    const base = local ? '' : (o.base || '/api/v1').replace(/\/$/, ''), be = o.backend || browserBackend(), timeoutMs = o.timeoutMs || 8000;
     const doFetch = o.fetch || (typeof fetch !== 'undefined' ? fetch.bind(root) : null);
-    const conn = { base, backend: be };
+    const conn = { base, backend: be, local, noApi: local };
+    const noApi = () => { conn.noApi = true; return Object.assign(new Error('no API in this build'), { status: 0, code: 'no_api' }); };
     conn.request = async function (method, path, body, opt) {
+      if (conn.local) throw noApi();
       if (!doFetch) throw Object.assign(new Error('offline'), { status: 0, code: 'offline' });
       const p = readJSON(be, KEY.player, null), headers = { 'content-type': 'application/json' };
       if (p && p.token && !(opt && opt.anon)) headers.authorization = 'Bearer ' + p.token;
@@ -110,7 +115,9 @@
       let res; try { res = await doFetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl && ctl.signal }); }
       catch (e) { throw Object.assign(new Error('offline'), { status: 0, code: 'offline' }); } finally { if (timer) clearTimeout(timer); }
       let data = null; try { data = await res.json(); } catch (e) { /* empty body */ }
+      if (!res.ok && !data && [404, 405, 501].includes(res.status)) throw noApi(); // a static host has no API
       if (!res.ok) throw Object.assign(new Error((data && data.message) || 'request failed'), { status: res.status, code: data && data.error });
+      conn.noApi = false;
       return data;
     };
     conn.identity = identity(conn);
@@ -193,7 +200,7 @@
         const ranked = attempt && attempt.key === rec.key; const saved = await local.save(rec);
         if (!ranked) return saved;
         const body = { key: rec.key, attemptId: attempt.id, record: rec, inputs: extra && extra.inputs, clientVersion: extra && extra.clientVersion }; attempt = null;
-        results[game + rec.key] = conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.status === 0 || e.status >= 500) writeJSON(be, KEY.outbox, outbox().concat([{ game, body }])); return null; });
+        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body: Object.assign({}, body, { inputs: undefined }) }])); return null; });
         return saved;
       },
       // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline
@@ -251,7 +258,8 @@
     const result = g.result(rec) + (res && res.total > 1 ? ` \u00B7 beat ${res.percentile}%` : '');
     return shareText({ title: g.name, no: rec.no, mode: g.mode, context: g.context(rec), result, strip: g.strip(rec), url: o && o.url });
   }
-  function percentileLine(res) {
+  function percentileLine(res, conn) {
+    if (!res && conn && conn.noApi) return 'Saved on this device. Boards are not in this build yet.';
     if (!res) return 'Saved on this device. It goes on the board when you are back online.';
     if (res.status === 'flagged') return 'Saved. This result is under review before it goes on the board.';
     if (res.total <= 1) return 'First on the board today.';

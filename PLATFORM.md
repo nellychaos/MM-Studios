@@ -418,8 +418,14 @@ Nelson asked for the common core (daily challenges, accounts, social, brand) to 
 | Design system and screens (`core/brand/`, `core/mm-studios-ui.js`) | Done. Title, daily card, result with the percentile line, boards (Today, Friends, Clubs, Week, Pro and Assisted), account, clubs, share image card |
 | API `api/` (Vercel Function, Postgres) | Done. Players, handles, recovery codes, ranked attempts with the 30-minute close, checks, boards, week, clubs, friends, CORS for Sixes |
 | Hub `index.html` | Done. Both games, today's dailies, streaks, boards |
-| Tests | `node core/conformance.js` 39 pass; `node api/test.js` 46 pass (end to end on local Postgres) |
+| Tests | `node core/conformance.js` 47 pass; `node api/test.js` 46 pass (end to end on local Postgres) |
 | Browser check | Done on the local dev server, phone and desktop widths |
 | Smash adopts the core | Not started. The Smash game session owns `smash/`; the steps are in `core/CORE.md` |
 | Sixes adopts the core | Waits for the Grok bot; the steps are in `core/CORE.md` |
 | Playtest deploy | Waits for Nelson's yes: a new Vercel project for this repo and a Neon Postgres database from the Vercel Marketplace (`DATABASE_URL`) |
+
+### Facts from the Smash session (2026-10-21)
+
+- Vercel has no project named `scout-sixes`. The project `scout-smash` owns `scout-sixes.vercel.app` and serves the live Sixes. Do not deploy Smash to it. The Smash mobile playtest goes to a new project (proposed: `scout-smash-playtest`). The rename of `scout-smash` to `scout-sixes` is still an open M0 step.
+- Smash now has home-screen icons, a web manifest and `smash/tools/build_playtest.sh` (commit 8b243b7). The build copies the player files to `~/scout-games-deploy/smash`, outside the repo. When Smash moves to `/smash/` on the platform project, its `manifest.webmanifest` and `assets/icons/` must be served at that path, with the manifest scope set to `/smash/`.
+- The core works in a static build with no API (local-only mode, tested 2026-10-21), so the Smash playtest build can use the core before the API is hosted.

@@ -13,7 +13,7 @@ Version 0.2.0 (2026-10-21).
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (39 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (47 checks) |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
 The server is `api/` (one Vercel Function) and its end-to-end test is `node api/test.js` (46 checks against a real Postgres).
@@ -100,6 +100,16 @@ MMStudiosUI.result(menuEl, { game: 'smash', rec: record, store, conn, practice, 
 // boards
 MMStudiosUI.board(boardEl, { conn, game: 'smash' });
 ```
+
+### A static build with no API
+
+The core works on a static site with no API, for example a playtest build of one game.
+
+- `MMStudios.connect({ base: false })` turns the API off on purpose. With the default connection, a static host that answers `/api/v1` with a non-JSON 404, 405 or 501 counts as "no API" too (`conn.noApi` becomes true).
+- Every rule still runs on the device: the daily pick, the first-started ranked attempt, the 30-minute close, practice, the streaks and the share text.
+- No player id is made, and nothing goes into the outbox, because a result from a build with no API can never count on a board later.
+- The result says "Saved on this device. Boards are not in this build yet." The board screen says the same. The name chip is hidden.
+- When the same game later runs next to the API, it uses the API with no code change.
 
 ### The input log
 

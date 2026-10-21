@@ -92,6 +92,21 @@ if (Smash) {
     ok(same === 100, `the registry describes the same Smash daily as daily.js (${same}/100): today ${M.Games.today('smash', '2026-10-21').headline}, ${M.Games.today('smash', '2026-10-21').context}`); }
   { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
     ok(M2, 'every game in the registry defines launch, name, mode, rankKey, summary, context, result, strip, check and minSeconds'); }
+  // ---- a static build with no API: every rule runs on the device ----
+  for (const [label, conn] of [
+    ['local mode (base: false)', M.connect({ base: false, backend: mem() })],
+    ['a static host (HTML 404 on /api)', M.connect({ backend: mem(), fetch: async () => ({ ok: false, status: 404, json: async () => { throw new Error('not JSON'); } }) })],
+  ]) {
+    const S = M.serverStore({ game: 'smash', conn, now }), key = '2026-10-21';
+    const p = await conn.identity.ensure(), a = await S.start(key), b = await S.start(key);
+    await S.save({ key, won: true, score: [7, 3], log: [0, 0, 1, 0, 1, 0, 1, 0, 0, 0] });
+    const res = await S.result(key);
+    ok(p === null && a.ranked && !b.ranked && S.record(key).score[0] === 7 && S.streak(key) === 1 && res === null && conn.noApi,
+      `${label}: no player id, the first start is ranked, a second is practice, the result and streak stay on the device`);
+    ok(!conn.backend('mms.outbox') || JSON.parse(conn.backend('mms.outbox')).length === 0, `${label}: nothing waits in the outbox`);
+    ok(M.share.percentileLine(res, conn) === 'Saved on this device. Boards are not in this build yet.', `${label}: the result says ${M.share.percentileLine(res, conn)}`);
+    let code = null; try { await conn.social.board('smash'); } catch (e) { code = e.code; } ok(code === 'no_api', `${label}: a board call says no_api, so the board screen can say so`);
+  }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
