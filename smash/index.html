@@ -57,6 +57,8 @@
   label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--grey); margin-bottom: 4px; }
   select { width: 100%; padding: 9px 10px; background: #0f0c0a; color: var(--cream); border: 1px solid var(--line); border-radius: 8px; font: inherit; }
   .note { font-size: 12px; color: #b9b1ab; margin-top: 4px; min-height: 2.8em; }
+  .rac { display: flex; gap: 10px; align-items: flex-start; } .rac .note { flex: 1; min-width: 0; }
+  .racHero:empty { display: none; } .racHero canvas { display: block; width: 100px; height: 158px; flex: none; }
   .specs { font-size: 11px; color: var(--grey); font-variant-numeric: tabular-nums; }
   .bars { display: grid; grid-template-columns: 80px 1fr; gap: 2px 8px; margin-top: 6px; font-size: 11px; color: var(--grey); align-items: center; }
   .bar { height: 5px; background: #2b2420; border-radius: 3px; overflow: hidden; }
@@ -125,7 +127,7 @@
         <div><label for="surface">Surface</label><select id="surface"></select><div class="note" id="surfNote"></div></div>
         <div><label for="racquet">Racquet</label><select id="racquet"></select>
           <div style="display:flex;gap:8px;margin-top:6px"><select id="strings" title="Strings"></select><select id="tension" title="Tension" style="max-width:110px"></select></div>
-          <div class="note" id="racNote"></div></div>
+          <div class="rac"><div id="racHero" class="racHero"></div><div class="note" id="racNote"></div></div></div>
         <div><label for="format">Format</label><select id="format"></select></div>
       </div>
       <div class="row"><button id="start">Play this match</button><span class="small">Your racquet and strings are also used in the daily.</span></div>

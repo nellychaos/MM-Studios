@@ -6,16 +6,18 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { ScoutRuntime } from './assets/scout/runtime/scout_rig.js';
 import { buildVenue, decorateBall, ballMinSize } from './venue3d.js';
+import { buildRacquet, ballFor, ballMaterial, spinBall, racquetHeroCanvas } from './kit3d.js';
 
 const R = { ready: false, failed: false, error: null };
 window.SmashR3 = R;
+window.SmashKit = { racquetHeroCanvas }; // the kit menu picture (game.js draws it when the 3D renderer is loaded)
 const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 // Scout is modelled at 1.64 m to the ear tips with short limbs; the sim uses human contact heights (forehand 0.95 m,
 // serve 2.75 m). At 1.45x the clips meet the sim within the rig's warp limit (forehand 1.02 m, serve 2.40 m + warp).
 const SCOUT_SCALE = 1.45;
 const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0, BANDS_AT = 0.0;
 let renderer, scene, camera, keyLight, C, K, meta, gltfSrc;
-let venue = null, worldKey = '', ball, ballDeco, ballShadow, trail, parts;
+let venue = null, worldKey = '', ballKey = '', isTouch = false, ball, ballDeco, ballShadow, trail, parts;
 const players = {};
 const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 
@@ -56,7 +58,7 @@ function makePlayer(who) {
   for (const o of meshes) {
     o.frustumCulled = false;
     if (o.name.startsWith('Scout_Face')) { const m = o.material; face = o; o.material = new THREE.MeshBasicMaterial({ map: m.map, transparent: m.transparent, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); continue; }
-    if (o.name.startsWith('prop_bat') || o.parent && o.parent.name === 'prop_bat') { o.visible = false; continue; }
+    if (/^prop_(bat|racquet)/.test(o.name) || o.parent && /^prop_(bat|racquet)/.test(o.parent.name)) { o.visible = false; continue; } // the kit racquet (kit3d.js) replaces prop_racquet
     let map = o.material.map; if (who === 'O' && map && !o.name.startsWith('prop_')) map = recolour(map, '#d9cfc4', '#efe6dc');
     const crease = !!o.geometry.attributes._outline; o.material = toonFrom(map, crease);
     const h = o.clone(); h.material = crease ? hullMatCrease : hullMat; h.frustumCulled = false; o.parent.add(h);
@@ -67,7 +69,7 @@ function makePlayer(who) {
   const rt = new ScoutRuntime(THREE, root, meta);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42 * SCOUT_SCALE, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.006; scene.add(shadow);
-  return { who, holder, root, mixer, acts, rt, face, shadow, w: {}, blinkT: 0, cur: 'idle' };
+  return { who, holder, root, mixer, acts, rt, face, shadow, w: {}, blinkT: 0, cur: 'idle', socket: root.getObjectByName('hand_R_prop'), racquet: null, racquetKey: null };
 }
 
 // ---- the venue: court, net, stadium, crowd and sky come from venue3d.js (art/venues/STYLE.md); rebuilt when the surface changes.
@@ -88,7 +90,7 @@ R.init = async (canvas, cfg) => {
     camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
     keyLight = new THREE.DirectionalLight(0xffffff, Math.PI); keyLight.position.set(-6, 14, 8); scene.add(keyLight, keyLight.target);
     meta = await fetch('assets/scout/scout_anims.json').then(r => r.json());
-    const touch = matchMedia('(pointer: coarse)').matches;
+    const touch = isTouch = matchMedia('(pointer: coarse)').matches;
     // phones: the light mesh plus the clips-only file; the full model if either is missing
     const loader = new GLTFLoader(), full = 'assets/scout/scout.glb';
     if (touch) {
@@ -125,6 +127,13 @@ function clipFor(P, sw) {
   if (pl && pl.volley && !lobDrop) return fore ? 'volley_fh' : 'volley_bh';
   if (!fore && kind === 'slice') return 'backhand_slice';
   return fore ? 'forehand' : 'backhand';
+}
+// the player's racquet from kit3d.js on the hand_R_prop socket (the prop-socket frame needs no offset); null = no racquet
+function setRacquet(pl, id, strings) {
+  const key = id ? id + ':' + (strings || 'poly') : ''; if (key === pl.racquetKey) return; pl.racquetKey = key;
+  if (pl.racquet) { pl.racquet.parent.remove(pl.racquet); pl.racquet.userData.dispose(); pl.racquet = null; }
+  if (!id || !pl.socket) return;
+  pl.racquet = buildRacquet(THREE, id, { cfg: C.racquets[id], strings, lod: isTouch ? 'lo' : 'hi' }); pl.socket.add(pl.racquet);
 }
 function strokeState(pl, P, S, hz) {
   const sw = P.swing, A = P.anim;
@@ -178,12 +187,16 @@ R.render = st => {
   const cv = renderer.domElement, dpr = Math.min(2, devicePixelRatio || 1);
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) renderer.setSize(W, H, false);
   const key = st.surface; if (key !== worldKey) { buildWorld(key); worldKey = key; }
+  // kit: each player's racquet and strings, and the venue's ball (the practice ball for drills and the machine)
+  const opp = G.practice ? null : C.opponents[G.cur.opp];
+  setRacquet(players.H, G.sel.racquet, G.sel.strings); setRacquet(players.O, opp && !opp.machine ? opp.racquet : null, opp && opp.strings);
+  const bk = ballFor(key, G.practice ? 'practice' : 'match'); if (bk !== ballKey) { ballKey = bk; if (ball.material.map) ball.material.map.dispose(); ball.material.dispose(); ball.material = ballMaterial(THREE, bk); }
   camera.fov = cam.fov; camera.aspect = W / H; camera.up.copy(v3(cam.up[0], cam.up[1], cam.up[2])); camera.position.copy(v3(...cam.p)); camera.lookAt(v3(...cam.t)); camera.updateProjectionMatrix();
   venue.update(dt, { G, S, now, score: st.score, W, H, camera }); // net, scoreboard, marks, crowd, ends, stand hiding
   updatePlayer(players.H, S.pl.H, S, st, walk && walk.H, dt); updatePlayer(players.O, S.pl.O, S, st, walk && walk.O, dt);
   const B = S.ball, showBall = !!B && !walk;
   ball.visible = ballShadow.visible = showBall;
-  if (showBall) { ball.position.copy(v3(B.x, B.y, B.z)); const sq = G.vis.squash && now - G.vis.squash < 70; ball.scale.set(sq ? 1.35 : 1, sq ? 0.6 : 1, sq ? 1.35 : 1);
+  if (showBall) { ball.position.copy(v3(B.x, B.y, B.z)); spinBall(ball, B, dt); const sq = G.vis.squash && now - G.vis.squash < 70; ball.scale.set(sq ? 1.35 : 1, sq ? 0.6 : 1, sq ? 1.35 : 1);
     ballShadow.position.set(B.x, 0.007, -B.y); const s = 1 + Math.min(1.2, B.z * 0.3); ballShadow.scale.set(s, s, s); ballShadow.material.opacity = Math.max(0.12, 0.4 - B.z * 0.08); }
   const tp = trail.geometry.attributes.position, T = G.trail.slice(-30); for (let i = 0; i < 30; i++) { const q = T[Math.max(0, T.length - 30 + i)] || T[0] || [0, 0, -9]; tp.setXYZ(i, q[0], q[2], -q[1]); } tp.needsUpdate = true; trail.visible = showBall && T.length > 2;
   const pp = parts.geometry.attributes.position, pc = parts.geometry.attributes.color, Q = G.vis.parts; let n = 0;

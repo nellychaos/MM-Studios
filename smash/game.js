@@ -47,6 +47,7 @@
     $('oppNote').textContent = o.machine ? 'Practice: the machine feeds rally balls, short balls, wide balls, loopers and slice. No scoring.' : `${C.tiers[o.tier].label} · ${o.style} · ${o.hand < 0 ? 'left-handed' : 'right-handed'} · first serve ${Math.round(o.serve1 * 3.6)} km/h`;
     $('surfNote').textContent = `${s.city} · ${s.blurb}`;
     const St = C.strings[$('strings').value];
+    if (window.SmashKit) { const cv = window.SmashKit.racquetHeroCanvas($('racquet').value, 200, 316, $('strings').value, R); $('racHero').replaceChildren(cv); } // the kit picture (3D renderer loaded)
     $('racNote').innerHTML = `${R.blurb} ${St.name}: ${St.blurb.toLowerCase()}<div class="specs">${R.head} sq in · ${R.mass} g strung · balance ${R.balance} mm · swingweight ${R.sw} · twistweight ${R.tw} · ${R.mains}x${R.crosses} · RA ${R.ra} · ${kit.tension} lb</div>
       <div class="bars">${bar('Sweet zone', kit.sweetR - 0.035, 0.025)}${bar('Power', kit.power - 0.85, 0.3)}${bar('Spin', kit.spin - 0.8, 0.6)}${bar('Control', kit.control - 0.8, 0.45)}${bar('Stability', kit.stability - 0.7, 0.6)}${bar('Swing speed', kit.vSwing - 20.5, 2.5)}</div>`;
   }
@@ -511,7 +512,7 @@
       ctx.fillStyle = 'rgba(10,8,5,0.82)'; ctx.fillRect(pad, pad, w, 58);
       rows.forEach(([name, i], r) => {
         const y = pad + 22 + r * 24;
-        ctx.fillStyle = i === 0 ? '#FF5408' : '#F2EBE8'; ctx.font = '600 13px system-ui'; ctx.fillText(name.slice(0, 18), pad + 18, y);
+        ctx.fillStyle = i === 0 ? '#FF5408' : '#F2EBE8'; let fs = 13; ctx.font = `600 ${fs}px system-ui`; while (fs > 9 && ctx.measureText(name).width > 124) ctx.font = `600 ${--fs}px system-ui`; ctx.fillText(name, pad + 18, y, 124); // long names shrink to fit before the score
         if (srv === i && !M.winner) { ctx.fillStyle = '#e2f55a'; ctx.beginPath(); ctx.arc(pad + 8, y - 4, 3.5, 0, Math.PI * 2); ctx.fill(); }
         ctx.fillStyle = '#b9b1ab'; ctx.font = '13px system-ui';
         if (!tbo) { M.sets.forEach((s, k) => ctx.fillText(String(s[i]), pad + 150 + k * 26, y)); ctx.fillStyle = '#F2EBE8'; ctx.fillText(String(lab.games[i]), pad + 150 + setCols * 26, y); }
