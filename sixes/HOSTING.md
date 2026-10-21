@@ -1,0 +1,44 @@
+# Publishing Scout Sixes and Scout Smash
+
+Plan for Nelson's approval, 2026-10-21. Nothing here has run yet. Each outward step needs Nelson's yes in chat, and each one is followed by a read-back.
+
+## The facts today (read on 2026-10-21, nothing changed)
+
+| Item | State |
+|---|---|
+| Vercel team | `nelsons-projects-087f4064` ("Nelson's projects"), plan **Hobby** |
+| Project `scout-smash` (`prj_u8UE145IF8vTemZeNkmg5gQXIVHZ`) | Serves the live Sixes (build v26.2, deployment `dpl_DUu4vErdXZwYuwZy1c7Cxp6meXrr`, 2026-10-17). Domains: `scout-sixes.vercel.app` and `scout-smash.vercel.app`. Every deployment is made as user nelson-5936 (the Grok bot uses that login) |
+| Project `scout-smash-playtest` | Serves the Smash playtest at `scout-smash-playtest.vercel.app` |
+| Project `scout-sixes` | Does not exist |
+| Players' data | `localStorage` per origin. Sixes keys `ss_*` (streak, bests, settings). A player keeps them only on the same address |
+
+Two findings change the plan in `PLATFORM.md`:
+
+1. **`scout-smash.vercel.app` serves Sixes too.** After the rename it stays on the renamed project. It must move to the Smash project before Smash can use the name, and any Sixes player who used that address loses their Sixes streak there.
+2. **The Hobby plan is for non-commercial use only.** MM Studios promotes MagicMarkets, so Vercel can treat both games as commercial. Moving the team to Pro is Nelson's purchase to make; I cannot do it.
+
+## The plan
+
+| Step | What I do | Who | Read-back |
+|---|---|---|---|
+| 0 | Stop the Grok bot from deploying to `prj_u8UE145IF8vTemZeNkmg5gQXIVHZ` (it deploys by project id, so the rename does not stop it, and its next deploy would replace the new Sixes) | **Nelson** | Nelson confirms in chat |
+| 1 | Rename project `scout-smash` to `scout-sixes` | Me, with Nelson's yes | Project name, and both domains still in its domain list |
+| 2 | Build Sixes (`sixes/tools/make_dist_share.sh`), link the deploy folder to project `scout-sixes`, deploy to production | Me, with Nelson's yes | `scout-sixes.vercel.app` serves build v27.0; title, Daily Field and 3D load; old streaks carry over (same origin) |
+| 3 | Remove `scout-smash.vercel.app` from project `scout-sixes` | Me, with Nelson's yes | Gone from the `scout-sixes` domain list |
+| 4 | Rename project `scout-smash-playtest` to `scout-smash`, and add the domain `scout-smash.vercel.app` to it | Me, with Nelson's yes | Project name; the domain is verified and serves Smash |
+| 5 | Deploy the current Smash (main) to project `scout-smash` with `smash/tools/build_playtest.sh` | Me, with Nelson's yes (the Smash session owns `smash/`; I tell it first) | `scout-smash.vercel.app` serves the current Smash build |
+| 6 | Send Nelson the links by Slack DM to himself | Me, with Nelson's yes | Read the DM back |
+
+Step 4 keeps `scout-smash-playtest.vercel.app` working as a second address for Smash, so testers' links do not break.
+
+## Players
+
+- `scout-sixes.vercel.app` keeps the same origin, so every Sixes streak, best innings and setting stays. The MM Studios core carries the old `ss_streak` into the shared streak on the first load.
+- A player who used `scout-smash.vercel.app` for Sixes reaches Smash after step 4, and their Sixes data stays on that origin. Option: the Smash page shows a one-line link "Looking for Scout Sixes?" when it finds `ss_*` keys, and passes them to Sixes in the address fragment (the hand-over page in `PLATFORM.md` section 1). It needs the Smash session. Without it, those players start a new streak.
+
+## Decisions for Nelson
+
+1. **Grok bot:** stop it before step 2 (required).
+2. **Vercel plan:** stay on Hobby for now, or move the team to Pro before the links are shared.
+3. **Smash in public:** `PLATFORM.md` decision 9 says Smash stays private until legal answers on the parody names. Publishing it as `scout-smash` makes it public. Confirm that you want this now.
+4. **Hand-over link** for Sixes players on `scout-smash.vercel.app`: yes or no.

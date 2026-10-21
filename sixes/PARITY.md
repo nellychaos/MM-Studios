@@ -1,0 +1,39 @@
+# Scout Sixes: parity with Scout Smash
+
+Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, from Nelson's export), not a rewrite. Commit `492edc5` is that source unchanged; every later commit on branch `sixes` is a change to it. The rebuild of the bundle from source is byte-identical to the live build (SHA1 `fcded556`), so each change can be checked.
+
+## Done
+
+| Smash feature | Sixes now | Where |
+|---|---|---|
+| Deterministic sim, real physics, AI and tiers | Unchanged: the Sixes sim already had them. `test.js` 138 checks, `qa_exec`, `field.qa`, `qa_running`, overthrow QA all pass | `prototype/sim.js` |
+| Balance bot | Already in the source: `qa_tiers.js`, a noisy human bot per tier (timing 32 ms, line 7 cm). All four tiers hit their run and wicket targets | `qa_tiers.js` |
+| One daily per UTC day, the same for everyone | The date fixes the ground and a two-bowler attack (`core/games.js`); the old daily used one fixed seed every day | `main.js`, `src/ui/menu.js` |
+| First attempt that starts is ranked; 30-minute close; practice replays | The MM Studios core store | `src/ui/menu.js` |
+| Input log; no slow motion, demo or debug in ranked play | Every input with its sim tick; progress after each ball; save only at the end | `main.js` |
+| Core title, result and board screens; share text | Core title (daily card, streak), core result card above the Sixes scorecard, core boards above the device bests | `src/ui/menu.js`, `index.html` |
+| Helper levels are difficulty, not features; Pro and Assisted boards | Coach, Hints, Light, Off set the assists and guides, never the bowlers | `main.js`, `src/ui/menu.js` |
+| Coach | Coach names the ball and says the shot; Hints names the ball | `src/ui/coach.js`, `main.js` |
+| Drills with stars | 10-ball drills, 1-3 stars at 5, 7 and 9 good, best per drill saved | `src/ui/nets.js` |
+| Scout model, toon, crease outline, 1.45x | The shared rig for Scout and the whole cast | `src/rig.js` |
+| Strokes timed by the sim, contact warp | 13 batting clips (Scout session batch 1); the clip's contact lands on the sim's contact, the bat is warped onto the ball | `src/app3d.js` |
+| Venue style | `venue3d.js` grounds (Kolkata, London NW8, Melbourne, nets), rope on the sim's 60 m circle | `src/app3d.js` |
+| Kit style | Kit bats (in the paw and in the team sheet), the ball per ground and format with ring and 6 px floor, kit stumps | `src/app3d.js`, `src/stumps.js` |
+| LOD on phones | Scout LOD1, cast LOD2 without outline except the keeper | `src/rig.js`, `src/fielders.js` |
+| Demo play behind the title | A demo innings on today's ground | `main.js` |
+| Lab page, manifest, icons, build script | Shot Lab (`shotlab.html`), manifest, icons; `tools/make_dist_share.sh` | |
+| Names | Melbourne Test, Hopaburra, Bucks; no dashes in player-facing text | |
+
+## Waiting on other sessions
+
+| Item | Owner | State |
+|---|---|---|
+| Cast clips (running, bowler deliveries, fielding, keeper, umpire signals) | Scout model session | Requested with the event times from the old docs. Until each lands, the nearest existing clip stands in (the serve for the delivery and throw, volleys and the smash for catches) |
+| Sixes text on the cricket boards (they show SCOUT SMASH) | Venue session | Requested. The build's brand check stops until it is fixed |
+
+## Known gaps
+
+- Phone draw calls: 44 at Melbourne (guideline 40); triangles are within budget. The old per-fielder shadow planes are the next saving. No real-device frame rate yet (the same is true for Smash).
+- The bowler is the old 1.18x group times the rig's 1.45x.
+- Running uses the idle clip with a hop until the run cycle lands.
+- The pose viewer (P) still shows the old procedural rabbit.
