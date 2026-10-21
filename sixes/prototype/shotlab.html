@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scout Smash — Live Shot Lab</title>
+<style>
+:root{--o:#FF5408;--ink:#1a1a1a;--paper:#f4f0e8;--line:#c9c0b0;--ok:#2a7a3a;--warn:#b45309;--bad:#9b1c1c}
+*{box-sizing:border-box}body{margin:0;font:14px "Arial Narrow","Helvetica Neue",system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{padding:.7rem 1.1rem;border-bottom:3px solid var(--o);background:#fff;display:flex;gap:1rem;align-items:baseline;flex-wrap:wrap}
+header h1{margin:0;font-size:1.3rem}header h1 b{color:var(--o)}header p{margin:0;opacity:.7;font-size:.85rem}
+main{display:grid;grid-template-columns:320px 1fr 340px;gap:.8rem;padding:.8rem;max-width:1500px;margin:auto}
+@media(max-width:1100px){main{grid-template-columns:1fr}}
+.card{background:#fffdf8;border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;margin-bottom:.8rem}
+.card h2{margin:0 0 .5rem;font-size:.8rem;text-transform:uppercase;letter-spacing:.07em;color:#666}
+.row{display:grid;grid-template-columns:96px 1fr 62px;gap:.4rem;align-items:center;margin:.28rem 0;font-size:.85rem}
+.row output{text-align:right;font-variant-numeric:tabular-nums;font-size:.8rem}
+input[type=range]{width:100%;accent-color:var(--o)}
+.presets{display:flex;flex-wrap:wrap;gap:.3rem}.presets button,.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.25rem .5rem;cursor:pointer;font:inherit;font-size:.8rem}
+.presets button:hover,.btn:hover{border-color:var(--o)}.btn.big{background:var(--o);color:#fff;border-color:var(--o);font-weight:700;padding:.45rem .8rem}
+canvas{width:100%;display:block;background:#fff;border-radius:6px;border:1px solid #e3dccd}
+.res{font-size:1.25rem;font-weight:700;margin:.2rem 0 .4rem}.res.out{color:var(--bad)}.res.good{color:var(--ok)}.res.meh{color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:.85rem}td{padding:.18rem .2rem;border-bottom:1px dashed #e6dfd0}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.why{background:#fff4ec;border-left:4px solid var(--o);padding:.5rem .6rem;font-size:.9rem;line-height:1.35}
+.small{font-size:.75rem;opacity:.7}.lab{font-weight:700;color:var(--o)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+</style></head><body>
+<header><h1>Scout Smash — <b>Live Shot Lab</b></h1><p>Every result below is the real <code>sim.js</code> contact physics (same code as the game, 240 Hz, deterministic). Change footwork, swing, delivery and timing and watch what the bat does to the ball.</p></header>
+<main>
+<section>
+ <div class="card"><h2>Presets</h2><div class="presets" id="presets"></div></div>
+ <div class="card"><h2>Feet &amp; hips (WASD)</h2>
+  <div class="row"><span>Weight W/S</span><input id="hx" type="range" min="-1" max="1" step="0.02"><output id="hxO"></output></div>
+  <div class="row"><span>Crease A/D</span><input id="hz" type="range" min="-1" max="1" step="0.02"><output id="hzO"></output></div>
+  <label class="small"><input type="checkbox" id="auto" checked> auto-line: move across the crease so the bat meets the ball (overrides Crease)</label>
+  <div class="row"><span>Hip twist A/D<br><span class="small">held at contact</span></span><input id="open" type="range" min="-1" max="1" step="0.02"><output id="openO"></output></div>
+ </div>
+ <div class="card"><h2>Swing (mouse drag / flick)</h2>
+  <div class="row"><span>Direction</span><input id="aim" type="range" min="-180" max="180" step="1"><output id="aimO"></output></div>
+  <div class="row"><span>Drag length</span><input id="spd" type="range" min="0" max="1" step="0.01"><output id="spdO"></output></div>
+  <div class="row"><span>Loft (Shift)</span><input id="loft" type="range" min="0" max="1" step="0.05"><output id="loftO"></output></div>
+  <div class="row"><span>Bat</span><select id="bat"></select><span></span></div>
+  <div class="row"><span>Assist<br><span class="small">0 = pure physics (Elite) · 1 = Beginner</span></span><input id="assist" type="range" min="0" max="1" step="0.05" value="0.5"><output id="assistO"></output></div>
+  <div class="small" id="assistTiers"></div>
+ </div>
+ <div class="card"><h2>Delivery</h2>
+  <div class="row"><span>Line</span><input id="line" type="range" min="-0.45" max="0.7" step="0.01"><output id="lineO"></output></div>
+  <div class="row"><span>Length</span><input id="len" type="range" min="0.5" max="11" step="0.1"><output id="lenO"></output></div>
+  <div class="row"><span>Pace</span><input id="pace" type="range" min="90" max="155" step="1"><output id="paceO"></output></div>
+ </div>
+ <div class="card"><h2>Timing</h2>
+  <div class="row"><span>Early / late</span><input id="ms" type="range" min="-80" max="80" step="1"><output id="msO"></output></div>
+  <p class="small">0 = the bat arrives exactly as the ball reaches the contact plane for your weight. Negative = early (face closes, ball goes leg side), positive = late (face open, ball goes off side / finer).</p>
+  <button class="btn big" id="live">▶ Bowl it — press SPACE (or tap) to swing</button> <span id="liveMsg" class="small"></span>
+ </div>
+</section>
+<section>
+ <div class="card"><h2>Contact — side-on (point) and front-on (bowler's end)</h2>
+  <div class="grid2"><canvas id="side" width="620" height="330"></canvas><canvas id="front" width="420" height="330"></canvas></div>
+  <p class="small">Orange = Scout (procedural stick view of the shot family's contact pose), brown = bat at contact (face drawn as the thick side), red = ball path, gold = contact point. Front-on: dashed lines mark ±7 cm from the bat's middle (edge zone beyond).</p></div>
+ <div class="card"><h2>Timing sweep — same inputs, 80 ms early → 80 ms late</h2>
+  <canvas id="sweep" width="1000" height="250"></canvas>
+  <p class="small">Bars = exit speed (colour = outcome). Line = direction (right axis, + off side). Vertical marker = current timing.</p></div>
+</section>
+<section>
+ <div class="card"><h2>Outcome</h2><div id="res" class="res"></div><div id="shot" class="small"></div>
+  <canvas id="field" width="640" height="640" style="margin:.4rem 0"></canvas>
+  <table id="tbl"></table></div>
+ <div class="card"><h2>Why</h2><div id="why" class="why"></div></div>
+</section>
+</main>
+<script src="config.js"></script><script src="sim.js"></script>
+<script>
+const C0 = window.SCOUT_CFG, Sim = window.ScoutSim, $ = id => document.getElementById(id);
+const FAM = { fdef:'forward defence', bdef:'back-foot defence', cut:'back cut', latecut:'late cut', fcut:'forward cut' };
+const PRESETS = {
+ 'Forward block ★': { hx:1, open:0, aim:170, spd:0.12, loft:0, line:0.05, len:4.5, pace:130, ms:0 },
+ 'Back-foot high defence ★': { hx:-1, open:0, aim:0, spd:0.2, loft:0, line:0.05, len:8, pace:135, ms:0 },
+ 'Late cut ★': { hx:-0.6, open:-1, aim:128, spd:0.65, loft:0, line:0.45, len:8, pace:135, ms:10 },
+ 'Back cut (square)': { hx:-0.7, open:-1, aim:95, spd:0.85, loft:0, line:0.45, len:8, pace:135, ms:0 },
+ 'Forward cut': { hx:0.6, open:1, aim:85, spd:0.8, loft:0, line:0.5, len:5.5, pace:130, ms:0 },
+ 'Cover drive': { hx:1, open:0, aim:50, spd:0.85, loft:0, line:0.25, len:3.5, pace:130, ms:0 },
+ 'Straight drive': { hx:1, open:0, aim:3, spd:0.85, loft:0, line:0.05, len:3.5, pace:130, ms:0 },
+ 'On drive': { hx:1, open:0, aim:-25, spd:0.8, loft:0, line:0.0, len:3.5, pace:130, ms:0 },
+ 'Flick off pads': { hx:0.7, open:0, aim:-75, spd:0.7, loft:0, line:-0.12, len:4, pace:130, ms:0 },
+ 'Pull': { hx:-1, open:0, aim:-100, spd:0.9, loft:0, line:0.05, len:8.5, pace:140, ms:0 },
+ 'Hook (bouncer)': { hx:-1, open:0, aim:-120, spd:0.9, loft:0.3, line:0.0, len:10.5, pace:142, ms:0 },
+ '✗ Front-foot pull': { hx:1, open:0, aim:-100, spd:0.9, loft:0, line:0.05, len:8.5, pace:140, ms:0 },
+ '✗ Back-foot drive, full ball': { hx:-1, open:0, aim:5, spd:0.85, loft:0, line:0.05, len:2.0, pace:135, ms:0 },
+ '✗ Drive a bouncer': { hx:1, open:0, aim:10, spd:0.85, loft:0, line:0.05, len:10.5, pace:140, ms:0 },
+ 'Leave (wide)': { hx:0.3, open:0, aim:0, spd:-1, loft:0, line:0.6, len:5, pace:135, ms:0 },
+};
+const ids = ['hx','hz','open','aim','spd','loft','line','len','pace','ms','assist'];
+const bsel = $('bat'); for (const k in C0.bats) bsel.add(new Option(C0.bats[k].name, k)); bsel.value = C0.batId;
+const pr = $('presets'); for (const k in PRESETS) { const b = document.createElement('button'); b.textContent = k; b.onclick = () => setP(PRESETS[k]); pr.appendChild(b); }
+function setP(p) { for (const k in p) if ($(k)) $(k).value = p[k]; LEAVE = p.spd < 0; if (LEAVE) $('spd').value = 0; update(); }
+let LEAVE = false;
+for (const id of ids) $(id).addEventListener('input', () => { if (id === 'spd' || id === 'aim') LEAVE = false; update(); });
+bsel.onchange = $('auto').onchange = update;
+const v = () => { const o = {}; for (const id of ids) o[id] = +$(id).value; o.bat = bsel.value; o.auto = $('auto').checked; o.leave = LEAVE; return o; };
+const lineName = x => x < -0.17 ? 'down leg' : x < -0.06 ? 'leg stump' : x < 0.06 ? 'middle' : x < 0.17 ? 'off stump' : x < 0.35 ? 'outside off' : 'wide outside off';
+const lenName = L => L < 1.6 ? 'yorker' : L < 4 ? 'full' : L < 6.5 ? 'good length' : L < 9 ? 'short' : 'bouncer';
+const sector = a => { const s = a < 0 ? -1 : 1, x = Math.abs(a); const n = x < 10 ? 'straight' : x < 35 ? (s > 0 ? 'mid-off' : 'mid-on') : x < 70 ? (s > 0 ? 'cover' : 'midwicket') : x < 100 ? (s > 0 ? 'point' : 'square leg') : x < 140 ? (s > 0 ? 'backward point / third man' : 'backward square / fine leg') : (s > 0 ? 'fine, third man' : 'fine leg'); return n; };
+
+// --- lab delivery: real sim, custom line/length/pace (no swing/seam so the inputs are pure) ---
+function labCfg(p) { const C = JSON.parse(JSON.stringify(C0)); C.batId = p.bat; C.assistLevel = p.assist;
+  C.bowlers.lab = { name: 'Lab', kind: 'pace', speed: p.pace / 3.6, releaseZ: 2.15, bounceE: 0.6, bounceFric: 0.07, swingAccel: 0, seamDev: 0, lineSpread: 0,
+    lengths: { good: [C.stumpsY - p.len, C.stumpsY - p.len], full: [C.stumpsY - p.len, C.stumpsY - p.len], short: [C.stumpsY - p.len, C.stumpsY - p.len] }, mix: { straight: 1 }, tellS: 1 }; return C; }
+function mkState(C, p) { const S = Sim.create(C, 4242, 'lab'), d = S.d, P = C.bowlers.lab;
+  const t1 = (d.bounceY - d.y0) / d.vy0, vy2 = d.vy0 * (1 - P.bounceFric), t2 = t1 + (C.stumpsY - d.bounceY) / vy2; d.vx0 = (p.line - d.x0) / t2; d.xT = p.line; return S; }
+function crossInfo(C, p, hx) { const S = mkState(C, p); S.bat.hx = hx; S.bat.foot = hx >= 0 ? 'front' : 'back'; const planeY = C.stumpsY - Sim.planeDist(C, hx), path = [];
+  while (S.tick < 10 * C.hz) { const py = S.ball.y; Sim.step(S); if (S.phase === 'flight') path.push([S.ball.x, S.ball.y, S.ball.z]); if (py < planeY && S.ball.y >= planeY) return { tick: S.tick, ball: { ...S.ball }, path, bounce: S.bounce }; if (S.phase === 'done') break; }
+  return { tick: null, path, bounce: S.bounce }; }
+function simulate(p, msOverride) {
+  const C = labCfg(p), ms = msOverride ?? p.ms, ax = Math.sin(p.aim * Math.PI / 180), ay = -Math.cos(p.aim * Math.PI / 180);
+  const ci = crossInfo(C, p, p.hx), gram = Sim.grammar(C, p.hx, p.open, ax, ay, p.spd);
+  const BP = Sim.batPlane(C, p.hx, ax, ay, gram), horiz = BP.horiz, reach = BP.reach; // v18: the sim's own plane rule (incl. cramped front-foot cross-bat)
+  const hz = p.auto && ci.tick ? Math.max(-1, Math.min(1, (ci.ball.x - C.batX - ax * reach) / C.shiftMax)) : p.hz;
+  const kit = Sim.batKit(C), dur = Sim.swingDur(C, p.spd, kit);
+  const ct = ci.tick ?? (C.runupS * C.hz + 160), relTick = Math.round(ct - dur * C.hz + ms / 1000 * C.hz), rel = Math.round(C.runupS * C.hz);
+  const evs = [{ tick: 0, type: 'hips', hx: p.hx, hz }];
+  if (p.open) evs.push({ tick: rel + 1, type: 'hips', hx: p.hx, hz, open: p.open });
+  if (p.leave) evs.push({ tick: rel + 20, type: 'leave' }); else evs.push({ tick: Math.max(rel + 1, relTick), type: 'swing', ax, ay, speed: p.spd, loft: p.loft });
+  const S = Sim.create(C, 4242, 'lab'); Object.assign(S, { d: mkState(C, p).d }); S.ball = mkState(C, p).ball;
+  evs.sort((a, b) => a.tick - b.tick); let k = 0, contact = null, maxZ = 0, firstBounce = null; const post = [];
+  while (S.phase !== 'done' && S.tick < 30 * C.hz) { while (k < evs.length && evs[k].tick <= S.tick) Sim.input(S, evs[k++]); const wasHit = !!S.hit; Sim.step(S);
+    if (S.hit && !wasHit) contact = { ...S.ball, tick: S.tick };
+    if (S.hit) { post.push([S.ball.x, S.ball.y, S.ball.z]); maxZ = Math.max(maxZ, S.ball.z); if (!firstBounce && S.ball.bounced && S.ball.z === 0 && post.length > 2) firstBounce = [S.ball.x, S.ball.y]; } }
+  return { S, C, ci, gram, horiz, BP, hz, dur, contact, post, maxZ, firstBounce, ms, ax, ay, kit };
+}
+
+// --- drawing ---
+function ctx(id) { const c = $(id), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); return [g, c.width, c.height]; }
+function outcomeClass(r) { if (!r.S.result) return 'meh'; const R = r.S.result; return R.out ? 'out' : (R.runs >= 4 ? 'good' : R.runs > 0 ? 'good' : 'meh'); }
+function resultText(r) { const R = r.S.result, D = r.S.debug; if (!R) return '—';
+  let pre = ''; if (R.playedOn) return 'inside edge, played on — BOWLED'; if (r.contact && D.contact === 'TOP EDGE') pre = 'top edge, '; else if (r.contact) { if (D.contact === 'EDGE') pre = (D.edgeThin > 0.55 ? 'thin edge' : 'thick edge') + (D.e > 0 ? ' (outside)' : ' (inside)') + ', ';
+    else if (r.horiz && D.c > 0.7 && D.launchDeg > 25) pre = 'top edge, '; else if (D.launchDeg > 25 && !(r.S.bat.swing.loft > 0)) pre = 'skied, '; else if (D.contact === 'mistimed') pre = 'mistimed, '; }
+  let how = R.how.replace(/^CAUGHT \((.*)\)$/, 'caught $1').replace(/^fielded by /, 'fielded at ').replace(/^RUN OUT/, 'run out');
+  if (R.leaving) how += ' (shouldered arms)'; if (/fielded|dead/.test(R.how)) how += ` — ${R.runs} run${R.runs === 1 ? '' : 's'}`; if (R.dropped) how += `, dropped by ${R.dropped}`;
+  return pre + how; }
+function drawField(r) { const [g, W, H] = ctx('field'), C = r.C, s = W / 2 / (C.boundaryR + 4), cx = W / 2, cy = H / 2 + 0.0;
+  const P = (x, y) => [cx + x * s, cy + y * s]; // centred on the pitch, bowler up
+  g.fillStyle = '#7fb069'; g.beginPath(); g.arc(...P(0, 0), C.boundaryR * s, 0, 7); g.fill(); // ground centred on pitch middle
+  g.strokeStyle = 'rgba(255,255,255,.45)'; g.setLineDash([4, 4]); g.beginPath(); g.arc(...P(0, 0), 27 * s, 0, 7); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#d8c69a'; const a = P(-1.5, -C.stumpsY - 1), b = P(1.5, C.stumpsY + 1); g.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+  g.font = '11px sans-serif'; for (const F of C.fielders) { const [x, y] = P(F[1], F[2]); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); g.fillStyle = '#123'; g.fillText(F[0], x + 5, y - 4); }
+  for (const F of r.S.fielders) { const [x, y] = P(F.x, F.y); if (Math.hypot(F.x - F.x0, F.y - F.y0) > 0.5) { g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(...P(F.x0, F.y0)); g.lineTo(x, y); g.stroke(); g.fillStyle = '#1d4ed8'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }
+  const D = r.S.debug; if (r.post.length) { g.lineWidth = 2.5; for (let i = 1; i < r.post.length; i++) { const z = r.post[i][2]; g.strokeStyle = z > 0.05 ? '#c8102e' : '#7a1020'; g.setLineDash(z > 0.05 ? [] : [3, 3]); g.beginPath(); g.moveTo(...P(r.post[i - 1][0], r.post[i - 1][1])); g.lineTo(...P(r.post[i][0], r.post[i][1])); g.stroke(); } g.setLineDash([]); g.lineWidth = 1;
+    if (D.intentDeg != null) { const ia = D.intentDeg * Math.PI / 180, o0 = P(r.contact.x, r.contact.y); g.strokeStyle = '#1d4ed8'; g.lineWidth = 2; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(...o0); g.lineTo(o0[0] + Math.sin(ia) * 70, o0[1] - Math.cos(ia) * 70); g.stroke(); g.setLineDash([]); g.fillStyle = '#1d4ed8'; g.fillText('intent', o0[0] + Math.sin(ia) * 74, o0[1] - Math.cos(ia) * 74); }
+    const ang = (D.exitAngleDeg || 0) * Math.PI / 180, o = P(r.contact.x, r.contact.y), L = 70; g.strokeStyle = '#FF5408'; g.lineWidth = 3; g.beginPath(); g.moveTo(...o); const e = [o[0] + Math.sin(ang) * L, o[1] - Math.cos(ang) * L]; g.lineTo(...e); g.stroke(); g.lineWidth = 1;
+    g.fillStyle = '#FF5408'; g.beginPath(); g.arc(...e, 4, 0, 7); g.fill(); if (r.firstBounce) { g.fillStyle = '#000'; g.beginPath(); g.arc(...P(...r.firstBounce), 3.5, 0, 7); g.fill(); } }
+  g.fillStyle = '#FF5408'; g.beginPath(); g.arc(...P(0.05, C.stumpsY), 4, 0, 7); g.fill(); g.fillStyle = '#123'; g.font = '11px sans-serif'; g.fillText('bowler ↑   solid red = in the air, dashed = along the ground, ● = first bounce', 8, H - 8); }
+function famPose(r) { // simple side-on/front-on joints (metres, sim frame: y toward keeper, z up) for the attempted family
+  const C = r.C, plane = C.stumpsY - Sim.planeDist(C, r.S.bat.hx), back = r.S.bat.hx < 0, hipY = back ? C.stumpsY - 0.75 : (plane + C.stumpsY - 0.55) / 2 + 0.05;
+  const frontFoot = back ? C.stumpsY - 0.95 : plane + 0.18, backFoot = back ? C.stumpsY - 0.55 : C.stumpsY - 0.7, hipZ = back ? 0.82 : 0.68 - 0.08 * Math.max(0, r.S.bat.hx);
+  return { frontFoot, backFoot, hipY, hipZ, shY: hipY - (back ? 0.05 : 0.22), shZ: hipZ + 0.52, headY: hipY - (back ? 0.08 : 0.3), headZ: hipZ + 0.78 }; }
+function drawSide(r) { const [g, W, H] = ctx('side'), C = r.C, y0 = C.stumpsY - 9, s = W / 10.5, P = (y, z) => [(y - y0) * s, H - 24 - z * s * 1.0];
+  g.fillStyle = '#efe4c8'; g.fillRect(0, H - 24, W, 24); g.strokeStyle = '#fff'; g.lineWidth = 2; for (const yy of [C.stumpsY - C.crease]) { g.beginPath(); g.moveTo(...P(yy, 0)); g.lineTo(P(yy, 0)[0], H); g.stroke(); }
+  g.strokeStyle = '#8a6a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P(C.stumpsY, 0)); g.lineTo(...P(C.stumpsY, C.stumpH)); g.stroke();
+  const planeY = C.stumpsY - Sim.planeDist(C, r.S.bat.hx); g.setLineDash([4, 4]); g.strokeStyle = '#888'; g.lineWidth = 1; g.beginPath(); g.moveTo(...P(planeY, 0)); g.lineTo(...P(planeY, 2.2)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#666'; g.font = '11px sans-serif'; g.fillText('contact plane', P(planeY, 2.2)[0] - 30, P(planeY, 2.2)[1] - 4); g.fillText('popping crease', P(C.stumpsY - C.crease, 0)[0] - 30, H - 6);
+  g.strokeStyle = '#c8102e'; g.lineWidth = 2; g.beginPath(); let st = false; for (const q of r.ci.path) { if (q[1] < y0) continue; const pp = P(q[1], q[2]); st ? g.lineTo(...pp) : g.moveTo(...pp); st = true; if (r.contact && q[1] >= r.contact.y) break; } g.stroke();
+  if (r.ci.bounce && r.ci.bounce.y > y0) { g.fillStyle = '#c8102e'; g.beginPath(); g.arc(...P(r.ci.bounce.y, 0), 4, 0, 7); g.fill(); g.fillText(`pitched ${(C.stumpsY - r.ci.bounce.y).toFixed(1)} m (${lenName(C.stumpsY - r.ci.bounce.y)})`, P(r.ci.bounce.y, 0)[0] - 40, H - 30); }
+  const J = famPose(r), O = '#FF5408'; g.strokeStyle = O; g.lineWidth = 6; g.lineCap = 'round';
+  const L = (a, b) => { g.beginPath(); g.moveTo(...P(...a)); g.lineTo(...P(...b)); g.stroke(); };
+  L([J.frontFoot, 0.03], [J.hipY, J.hipZ]); L([J.backFoot, 0.03], [J.hipY, J.hipZ]); L([J.hipY, J.hipZ], [J.shY, J.shZ]);
+  g.fillStyle = O; g.beginPath(); g.arc(...P(J.headY, J.headZ), 0.13 * s, 0, 7); g.fill(); // head; ears
+  g.beginPath(); g.ellipse(P(J.headY + 0.06, J.headZ + 0.28)[0], P(J.headY, J.headZ + 0.28)[1], 0.035 * s, 0.14 * s, 0.2, 0, 7); g.fill();
+  const cz = r.contact ? r.contact.z : (r.ci.ball ? r.ci.ball.z : 0.5), cy = r.contact ? r.contact.y : planeY;
+  const D = r.S.debug; let hand; if (r.S.bat.swing && !r.S.bat.leave) {
+    hand = r.horiz ? [cy + 0.05, cz + 0.05] : [cy + 0.12 + (r.S.bat.swing.speed < 0.3 ? 0.08 : 0), cz + 0.62];
+    g.strokeStyle = O; g.lineWidth = 4; L([J.shY, J.shZ], hand);
+    g.strokeStyle = '#8b5a2b'; g.lineWidth = r.horiz ? 5 : 8; L(hand, r.horiz ? [cy - 0.0, cz - 0.02] : [cy - 0.08, cz - 0.22]); }
+  else { g.strokeStyle = O; g.lineWidth = 4; L([J.shY, J.shZ], [J.headY + 0.05, J.headZ + 0.35]); g.strokeStyle = '#8b5a2b'; g.lineWidth = 8; L([J.headY + 0.05, J.headZ + 0.35], [J.headY + 0.25, J.headZ + 1.0]); }
+  if (r.contact) { g.fillStyle = '#ffc400'; g.beginPath(); g.arc(...P(r.contact.y, r.contact.z), 7, 0, 7); g.fill(); g.strokeStyle = '#c8102e'; g.lineWidth = 2; const p0 = P(r.contact.y, r.contact.z), el = (D.launchDeg || 0) * Math.PI / 180, ex = Math.cos((D.exitAngleDeg || 0) * Math.PI / 180);
+    g.beginPath(); g.moveTo(...p0); g.lineTo(p0[0] - 60 * Math.cos(el) * Math.sign(ex || 1) * Math.max(0.25, Math.abs(ex)), p0[1] - 60 * Math.sin(el)); g.stroke(); }
+  g.fillStyle = '#333'; g.font = '12px sans-serif'; g.fillText('side-on from point · bowler ←', 8, 16); g.lineCap = 'butt'; }
+function drawFront(r) { const [g, W, H] = ctx('front'), C = r.C, s = W / 2.2, cx = W / 2, P = (x, z) => [cx - x * s * -1, H - 24 - z * s * 0.62]; // x+ = off to the right (bowler's view: off is on the viewer's left) — we mirror: show as batter faces
+  // front-on from bowler's end: off side appears on the LEFT for a RHB
+  const Q = (x, z) => [cx - x * s, H - 24 - z * s * 0.62];
+  g.fillStyle = '#efe4c8'; g.fillRect(0, H - 24, W, 24); g.fillStyle = '#8a6a3a'; for (const dx of [-0.1, 0, 0.1]) { const a = Q(dx, 0), b = Q(dx, C.stumpH); g.fillRect(a[0] - 2, b[1], 4, a[1] - b[1]); }
+  const sw = r.S.bat.swing, D = r.S.debug, shift = r.S.bat.shift;
+  const J = { x: C.batX + shift - 0.32 }; g.strokeStyle = '#FF5408'; g.lineWidth = 6; g.lineCap = 'round'; const L = (a, b) => { g.beginPath(); g.moveTo(...Q(...a)); g.lineTo(...Q(...b)); g.stroke(); };
+  L([J.x - 0.18, 0.03], [J.x, 0.75]); L([J.x + 0.18, 0.03], [J.x, 0.75]); L([J.x, 0.75], [J.x + 0.02, 1.25]); g.fillStyle = '#FF5408'; g.beginPath(); g.arc(...Q(J.x + 0.03, 1.42), 0.12 * s * 0.62, 0, 7); g.fill();
+  if (sw && r.contact) { const bx = C.batX + shift + sw.ax * (r.horiz ? C.horiz.reach : C.vert.reach), z = r.contact.z, hw = r.horiz ? C.horiz.halfW : C.vert.halfW;
+    g.strokeStyle = '#8b5a2b'; g.lineWidth = r.horiz ? 10 : 22; if (r.horiz) L([bx + 0.45, z + 0.02], [bx - 0.45, z - 0.06]); else L([bx, z + 0.45], [bx, z - 0.3]);
+    g.setLineDash([3, 3]); g.strokeStyle = '#333'; g.lineWidth = 1; for (const d of [-0.07, 0.07]) { const xx = r.horiz ? bx : bx + d; if (!r.horiz) { g.beginPath(); g.moveTo(...Q(xx, z + 0.5)); g.lineTo(...Q(xx, z - 0.35)); g.stroke(); } } g.setLineDash([]);
+    g.fillStyle = '#ffc400'; g.beginPath(); g.arc(...Q(r.contact.x, r.contact.z), 7, 0, 7); g.fill(); g.strokeStyle = '#c8102e'; g.beginPath(); g.arc(...Q(r.contact.x, r.contact.z), 7, 0, 7); g.stroke(); }
+  else if (r.ci.ball) { g.fillStyle = '#c8102e'; g.beginPath(); g.arc(...Q(r.ci.ball.x, r.ci.ball.z), 6, 0, 7); g.fill(); }
+  g.fillStyle = '#333'; g.font = '12px sans-serif'; g.fillText('front-on from bowler\'s end · off side ←', 8, 16); g.lineCap = 'butt'; }
+const COL = r => { const R = r.S.result; if (!R) return '#999'; if (R.out) return '#9b1c1c'; if (!r.contact) return '#bbb'; if (r.S.debug.contact === 'EDGE') return '#d97706'; if (R.runs >= 4) return '#15803d'; if (R.runs > 0) return '#65a30d'; return '#94a3b8'; };
+function drawSweep(p) { const [g, W, H] = ctx('sweep'), pts = []; for (let ms = -80; ms <= 80; ms += 4) pts.push([ms, simulate(p, ms)]);
+  const x = ms => 40 + (ms + 80) / 160 * (W - 90), yS = v => H - 30 - v / 45 * (H - 50), yA = a => H - 30 - (a + 180) / 360 * (H - 50);
+  g.strokeStyle = '#ddd'; g.fillStyle = '#666'; g.font = '11px sans-serif'; for (let ms = -80; ms <= 80; ms += 20) { g.beginPath(); g.moveTo(x(ms), 10); g.lineTo(x(ms), H - 30); g.stroke(); g.fillText((ms > 0 ? '+' : '') + ms + ' ms', x(ms) - 14, H - 14); }
+  g.fillText('early', 40, H - 2); g.fillText('late', W - 80, H - 2); g.fillText('exit m/s', 2, 12); g.fillText('dir °', W - 40, 12);
+  for (const v of [10, 20, 30, 40]) g.fillText(v, 4, yS(v) + 4); for (const a of [-90, 0, 90]) g.fillText(a, W - 34, yA(a) + 4);
+  for (const [ms, r] of pts) { const sp = r.contact ? r.S.debug.exitSpeed || 0 : 0; g.fillStyle = COL(r); g.fillRect(x(ms) - 7, yS(sp), 14, H - 30 - yS(sp)); if (!r.contact) { g.fillStyle = COL(r); g.fillRect(x(ms) - 7, H - 34, 14, 4); } }
+  g.strokeStyle = '#1d4ed8'; g.lineWidth = 2; g.beginPath(); let s = false; for (const [ms, r] of pts) { if (!r.contact) { s = false; continue; } const p2 = [x(ms), yA(r.S.debug.exitAngleDeg)]; s ? g.lineTo(...p2) : g.moveTo(...p2); s = true; } g.stroke(); g.lineWidth = 1;
+  g.strokeStyle = '#FF5408'; g.lineWidth = 2; g.beginPath(); g.moveTo(x(p.ms), 6); g.lineTo(x(p.ms), H - 30); g.stroke(); g.lineWidth = 1;
+  const lg = [['#15803d', 'boundary'], ['#65a30d', 'runs'], ['#94a3b8', 'dot / blocked'], ['#d97706', 'edge (not out)'], ['#9b1c1c', 'out'], ['#bbb', 'missed']]; lg.forEach(([c, t], i) => { g.fillStyle = c; g.fillRect(60 + i * 120, 4, 10, 10); g.fillStyle = '#333'; g.fillText(t, 74 + i * 120, 13); }); }
+function explain(r, p) { const D = r.S.debug, R = r.S.result, C = r.C, L = p.len, out = [], sw = r.S.bat.swing;
+  const lab = r.gram ? FAM[r.gram] : null;
+  out.push(`<span class="lab">${p.leave ? 'Leave' : (lab || (D.shot || 'shot'))}</span> to a ${lenName(L)}, ${lineName(p.line)} ball at ${p.pace} km/h, on the ${p.hx >= 0 ? 'front' : 'back'} foot${p.open ? `, hips twisted ${p.open < 0 ? 'A (rock back)' : 'D (into it)'}` : ''}.`);
+  if (p.leave) { out.push(Math.abs(p.line) < 0.15 ? 'Leaving a ball on the stumps: if it hits the pad in line it is LBW, if it hits the stumps you are bowled.' : 'A wide ball left alone: safe.'); return out.join(' '); }
+  if (p.hx > 0.25 && L > 7 && sw.speed >= 0.3) out.push('Front foot to a short ball: you have committed forward, so the ball climbs above the bat\'s middle — expect a top edge, a pop-up or a miss over the bat.');
+  if (p.hx < 0 && L < 3.5 && sw.speed >= 0.3) out.push('Back foot to a full ball: your contact point is only ~0.5 m in front of the stumps, so the ball is still low and skidding — expect bottom edges, played-on, bowled or LBW.');
+  if (r.horiz && L < 5 && !/cut/.test(r.gram || '')) out.push('Horizontal bat to a pitched-up ball: the ball is under the bat\'s arc.');
+  if (/miss/.test(D.contact || '')) out.push(D.contact === 'miss (timing)' ? `Missed: ${Math.abs(D.timingErrMs)} ms ${D.timingErrMs < 0 ? 'early' : 'late'} — outside the ${C.missWindow * 1000} ms window, the bat is not there.` : D.contact === 'miss (line)' ? 'Missed: the bat came down on a different line from the ball.' : D.contact === 'miss (over bat)' ? 'Missed: the ball went over the bat (too high for this platform).' : 'Missed: the ball went under the bat (too low for this platform).');
+  else if (r.contact) {
+    if (D.timingErrMs != null && !/def/.test(r.gram || '')) { const f = D.batSpeedF; if (Math.abs(D.timingErrMs) > 15) out.push(`${Math.abs(D.timingErrMs)} ms ${D.timingErrMs < 0 ? 'early — the face had already closed, so it went squarer to the leg side' : 'late — the face was still open, so it went finer / to the off side'}; bat speed at ${Math.round(f * 100)}%.`); else out.push('Timed well.'); }
+    const cm = Math.abs(D.e) * (r.horiz ? C.horiz.halfW : /def/.test(r.gram || '') ? 0.24 : C.vert.halfW) * 100;
+    out.push(D.contact === 'EDGE' ? `Hit ${cm.toFixed(0)} cm from the middle — past the 7 cm edge line, so it came off the ${D.e > 0 ? 'outside' : 'inside'} edge.` : `Hit ${cm.toFixed(0)} cm from the middle${cm < 4 ? ' (right in the screws)' : ''}.`);
+    if (D.bodyQ && D.bodyQ < 0.93) out.push(`Weight wrong for the shot: power down ${Math.round((1 - D.bodyQ) * 100)}%.`);
+    if (D.contact === 'TOP EDGE') out.push(r.BP.ffCross ? 'Cross-bat shot on the front foot: your head has gone forward, so the bat swings ~0.55 m below where it should — the ball climbs onto the top edge and balloons fine.' : 'Ball was above the hands\' comfort range for a horizontal bat — top edge, flies finer than you aimed.');
+    if (D.jam) out.push(`Squeezed: back foot, ball only ${r.contact.z.toFixed(2)} m high at contact — it comes off the bottom/inside edge${R.playedOn ? ' and onto the stumps' : ''}.`);
+    if (D.acrossLine) out.push(`Across the line: aiming ${Math.round(Math.abs(p.aim))}° ${p.aim > 0 ? 'off' : 'leg'}-side at a ${lineName(p.line)} ball — the middle shrinks, it comes off with less pace and the direction is dragged back toward the ball's natural side.`);
+    if (D.sweet != null && D.sweet < 0.6 && D.contact !== 'EDGE') out.push('Off the sweet spot up/down the blade (toe or splice), so it lost pace.');
+  }
+  if (R && R.out) out.push(`<b>Out: ${resultText(r)}.</b>`);
+  return out.join(' '); }
+let busy = false;
+function update() { const p = v();
+  $('hxO').value = (p.hx >= 0 ? 'front ' : 'back ') + Math.abs(p.hx).toFixed(2); $('hzO').value = p.auto ? 'auto' : (p.hz < 0 ? 'leg ' : 'off ') + Math.abs(p.hz).toFixed(2);
+  $('openO').value = p.open === 0 ? 'none' : (p.open < 0 ? 'A ' : 'D ') + Math.abs(p.open).toFixed(2); $('aimO').value = (p.aim > 0 ? '+' : '') + p.aim + '°'; $('spdO').value = p.leave ? 'leave' : p.spd.toFixed(2);
+  $('loftO').value = p.loft.toFixed(2); $('lineO').value = lineName(p.line); $('lenO').value = p.len.toFixed(1) + ' m'; $('paceO').value = p.pace + ' km/h'; $('msO').value = (p.ms > 0 ? '+' : '') + p.ms + ' ms';
+  { const T = C0.assist.tier; $('assistO').value = p.assist.toFixed(2); $('assistTiers').textContent = 'tier defaults: ' + Object.keys(T).map(k => k + ' ' + T[k]).join(' · ') + ' — face correction ≤' + Math.round(C0.assist.faceMax * 100) + '%, middle +' + Math.round(C0.assist.sweetMax * 100) + '%, timing window +' + Math.round(C0.assist.timingMax * 100) + '%'; }
+  const r = simulate(p); window.__lab = r; const D = r.S.debug, R = r.S.result;
+  const res = $('res'); res.textContent = resultText(r); res.className = 'res ' + outcomeClass(r);
+  $('shot').textContent = `grammar cell: ${p.leave ? 'leave' : (r.gram ? FAM[r.gram] : 'attacking (' + (D.shot || '—') + ')')} · ${p.hx >= 0 ? 'front' : 'back'} foot · aim ${sector(p.aim)}`;
+  const halfW = r.horiz ? r.C.horiz.halfW : /def/.test(r.gram || '') ? 0.24 : r.C.vert.halfW;
+  const rows = r.contact ? [['Contact', D.contact], ['Bat plane', D.plane], ['Timing', (D.timingErrMs > 0 ? '+' : '') + D.timingErrMs + ' ms'], ['Contact height', r.contact.z.toFixed(2) + ' m'], ['From middle', (Math.abs(D.e) * halfW * 100).toFixed(1) + ` cm  (edge > ${(7 + r.kit.edgeExtra * 100).toFixed(1)})`], ['Exit speed', D.exitSpeed + ' m/s  (' + Math.round(D.exitSpeed * 3.6) + ' km/h)'], ['Direction', D.exitAngleDeg + '°  ' + sector(D.exitAngleDeg)], ['Launch', D.launchDeg + '°'], ['Max height', r.maxZ.toFixed(1) + ' m'], ['Carry', r.firstBounce ? Math.hypot(r.firstBounce[0] - r.contact.x, r.firstBounce[1] - r.contact.y).toFixed(1) + ' m' : '—'], ['Bat speed', Math.round((D.batSpeedF || 0) * 100) + '%'], ['Sweet', D.sweet],
+      ['Intent → actual', D.intentDeg != null ? `aimed ${D.intentDeg}° (${sector(D.intentDeg)}) → went ${D.exitAngleDeg}° (${sector(D.exitAngleDeg)}) · off by ${Math.round(Math.abs(((D.exitAngleDeg - D.intentDeg + 540) % 360) - 180))}°` : 'edge / defence — not a free collision'],
+      ['Collision', D.collide ? `restitution ${D.collide.e} · effective bat mass ${D.collide.Meff} kg · bat speed at impact ${D.collide.batMs} m/s · face dome ${D.collide.domeDeg}° · assist face correction ${D.collide.faceCorrDeg}°` : '—']]
+    : R && R.playedOn ? [['Contact', 'inside/bottom edge → stumps'], ['Timing', D.timingErrMs + ' ms']] : [['Contact', D.contact || (p.leave ? 'left alone' : 'none')], ['Timing', D.timingErrMs != null ? D.timingErrMs + ' ms' : '—'], ['LBW', D.lbw || '—']];
+  const B = r.C.bats[p.bat], K = r.kit; rows.push(['Bat', B.name], ['Bat physics', `${B.mass.toFixed(2)} kg · balance ${Math.round(B.balance * 100)} cm · middle ${Math.round(B.sweetPos * 100)} cm up · ${B.edgeMm} mm edges · COR ${B.cor.toFixed(2)}`], ['Bat → feel', `pick-up ×${K.pickup.toFixed(2)} (swing ${Math.round(r.dur * 1000)} ms) · power ×${K.power.toFixed(3)} · sweet size ×${K.sweet} · edge zone ${(7 + K.edgeExtra * 100).toFixed(1)} cm`]);
+  $('tbl').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+  $('why').innerHTML = explain(r, p); drawField(r); drawSide(r); drawFront(r);
+  clearTimeout(busy); busy = setTimeout(() => drawSweep(v()), 60); }
+// --- live "press now": real-time ball in the side view, press SPACE / tap to swing; timing measured against the ideal moment ---
+let liveRun = null;
+function startLive() { const p = v(); if (p.leave) { $('liveMsg').textContent = 'pick a swing first'; return; } const r0 = simulate(p, 0), C = r0.C; const ct = r0.ci.tick; if (!ct) return;
+  const ideal = (ct - r0.dur * C.hz) / C.hz, t0 = performance.now(); liveRun = { ideal, t0, ci: r0.ci, C, r0 }; $('liveMsg').textContent = 'watch the ball…'; requestAnimationFrame(liveFrame); }
+function liveFrame() { if (!liveRun) return; const L = liveRun, t = (performance.now() - L.t0) / 1000, C = L.C, i = Math.floor((t - C.runupS) * C.hz);
+  const r = { ...L.r0, contact: null }; drawSide({ ...r, ci: { ...L.ci, path: i > 0 ? L.ci.path.slice(0, i) : [] }, S: { ...r.S, bat: { ...r.S.bat, swing: null, leave: null }, debug: {} } });
+  if (t > C.runupS + L.ci.path.length / C.hz + 0.3) { $('liveMsg').textContent = 'too late — no swing'; liveRun = null; return; } requestAnimationFrame(liveFrame); }
+function press() { if (!liveRun) return; const t = (performance.now() - liveRun.t0) / 1000, ms = Math.round((t - liveRun.ideal) * 1000); liveRun = null;
+  const c = Math.max(-80, Math.min(80, ms)); $('ms').value = c; $('liveMsg').textContent = `you were ${Math.abs(ms)} ms ${ms < 0 ? 'early' : 'late'}${Math.abs(ms) > 80 ? ' (clamped to ±80)' : ''}`; update(); }
+$('live').onclick = e => { e.target.blur(); startLive(); };
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); liveRun ? press() : startLive(); } });
+$('side').addEventListener('pointerdown', press);
+setP(PRESETS['Cover drive']);
+</script></body></html>

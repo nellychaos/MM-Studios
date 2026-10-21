@@ -1,0 +1,435 @@
+import { liveryCanvas, batHeroCanvas } from '../bats.js';
+import { shotCardsHTML } from './shotcards.js';
+import { dual, modelHTML } from './controls.js';
+import { createBallHero, ballFor } from '../ball_hero.js';
+const HERO = {}; // cached hero renders (dataURL) per bat id
+import { createHUD } from './hud.js';
+import { overs } from './innings.js';
+// Scout Smash menus v2 — "the broadcast in your feed" (brief §8, Board D).
+// Dark plates over the live venue, cream scorecard paper for lists, orange = Scout + the one primary action.
+// Official Scout silhouette only (faceless, unaltered). Publisher credit (v25.1): MM ears mark + 'Published by MM Studios', loading screen and Settings > About only; never the wordmark.
+// No money, odds, betting language, or external brand links. Cricket copy only (§7.6).
+// Flow: Title (walk out) → Team sheet (mode) → Venue → Bowler (tier) → Bat (willow) → in-game → Innings summary → Leaderboard.
+
+const ASSET = 'assets/ui';
+const LOGO = `${ASSET}/logo`;
+
+const TIER_META = {
+  beginner:     { pips: 1, blurb: 'Straight and full. Guides on.' },
+  intermediate: { pips: 2, blurb: 'Club medium. Some swing and seam.' },
+  advanced:     { pips: 3, blurb: 'Swing bowling and off-spin. Fewer guides.' },
+  elite:        { pips: 4, blurb: 'Express pace and leg-spin. No guides.' }
+};
+const KIND_LABEL = { pace: 'Pace', spin: 'Spin' };
+const VENUE_BAND = { nets: '#6CBFA0', subcontinent: '#1d3f8f', english: '#3f6b3a', aussie: '#2f7d3b' };
+const MODE_META = [
+  { id: 'daily', title: 'Daily Field', blurb: "Today's deliveries, the same for every batter.", right: ['12 balls', '3 wkts'], chip: ['Daily', 'daily'] },
+  { id: 'nets', title: 'Nets', blurb: 'Practice nets: no fielders, no running. Choose the delivery or a drill; ghost shot map after every ball.', right: ['Unlimited', ''], chip: ['Practice', ''] },
+  { id: 'ranked', title: 'Best Innings', blurb: 'Scored on runs, strike rate and wickets in hand. Your best innings are kept on this device.', right: ['12 balls', '3 wkts'], chip: ['Best', ''] }
+];
+
+const ears = () => '';
+const affil = () => '';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function createMenu(opts) {
+  const { getC, getG, onStart, onResume, onSettings, onVenuePreview, store } = opts;
+  const fmt = vid => (window.__getFormat ? window.__getFormat(vid) : null);
+  const punName = (id, vid) => (window.__bowlerPun ? window.__bowlerPun(id, vid) : getC().bowlers[id].name);
+
+  const root = document.createElement('div'); root.id = 'ss-ui'; document.body.appendChild(root);
+  const fab = document.createElement('button'); fab.id = 'ss-pause-fab'; fab.type = 'button'; fab.setAttribute('aria-label', 'Pause');
+  document.body.appendChild(fab);
+  const hud = window.__scoutHUD || (window.__scoutHUD = createHUD());
+
+  const S0 = k => store && store(k);
+  const state = {
+    screen: 'title', mode: 'daily',
+    tier: S0('ss_tier') || 'beginner', venue: S0('ss_venue') || 'aussie', bat: (getC && getC().batId) || S0('ss_bat') || 'hopaburra',
+    settings: {
+      scheme: S0('ss_scheme') || 'flick', sensitivity: +S0('ss_sens') || 1, sound: S0('ss_sound') !== '0',
+      volMaster: +S0('ss_vol_master') || 0.85, volSfx: +S0('ss_vol_sfx') || 1, volCrowd: +S0('ss_vol_crowd') || 0.55, volCalls: +S0('ss_vol_calls') || 0.45,
+      camera: S0('ss_cam') || 'behind', quality: S0('ss_quality') || 'med', reducedMotion: false
+    },
+    result: null, streak: +S0('ss_streak') || 0, lbTab: 'today', settingsBack: 'title'
+  };
+  const FLOW = ['mode', 'venue', 'bowler', 'batpick'];
+
+  function go(name) {
+    // share fix: every route out of play except pause/settings/how-to (which resume) tears the tutorial down
+    if (!['play', 'pause', 'settings', 'howto'].includes(name) && window.__tutorial && window.__tutorial.active()) window.__tutorial.close();
+    state.screen = name; render(); armBack();
+    requestAnimationFrame(() => { const el = root.querySelector('.ss-screen.on .ss-cta, .ss-screen.on .is-sel, .ss-screen.on .ss-row-item'); if (el) el.focus({ preventScroll: true }); });
+  }
+  function startGame(extra = {}) {
+    const s = state.settings;
+    const payload = { mode: state.mode, tier: state.tier, venue: state.venue, bat: state.bat, scheme: s.scheme, quality: s.quality, camera: s.camera,
+      sensitivity: s.sensitivity, sound: s.sound, volMaster: s.volMaster, volSfx: s.volSfx, volCrowd: s.volCrowd, volCalls: s.volCalls, ...extra };
+    if (store) {
+      store('ss_tier', payload.tier); store('ss_venue', payload.venue); store('ss_bat', payload.bat);
+      store('ss_scheme', payload.scheme); store('ss_quality', payload.quality); store('ss_cam', payload.camera); store('ss_sens', String(payload.sensitivity));
+      store('ss_sound', payload.sound ? '1' : '0'); store('ss_vol_master', String(payload.volMaster)); store('ss_vol_sfx', String(payload.volSfx));
+      store('ss_vol_crowd', String(payload.volCrowd)); store('ss_vol_calls', String(payload.volCalls));
+    }
+    hud.innings.reset();
+    if (!extra.keepTutorial && window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); // share fix: a new innings never inherits tutorial state
+    state.screen = 'play'; render(); armBack(); onStart && onStart(payload); if (window.__veil && window.__sceneReady && !window.__sceneReady()) window.__veil(true); // v24: cover the ground the moment the innings starts
+  }
+  function showResult(data) {
+    state.result = data;
+    if (data && !data.practice) {
+      const day = new Date().toISOString().slice(0, 10), last = S0('ss_streak_day');
+      if (last !== day) { const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10); state.streak = last === yest ? state.streak + 1 : 1; store && store('ss_streak_day', day); store && store('ss_streak', String(state.streak)); }
+    }
+    if (data && !data.practice) { try { const L = JSON.parse(S0('ss_bests') || '[]'); L.push({ runs: data.runs | 0, wkts: data.wkts | 0, balls: data.balls | 0, mode: state.mode, venue: state.venue, day: new Date().toISOString().slice(0, 10) });
+      L.sort((a, b) => b.runs - a.runs || a.wkts - b.wkts); store && store('ss_bests', JSON.stringify(L.slice(0, 8))); } catch (e) {} }
+    go('result');
+    setTimeout(() => { if (state.screen === 'result') render(); }, 80); // pick up the final delivery once the HUD has observed it
+  }
+  function pause() { if (state.screen === 'play') go('pause'); }
+  function resume() { state.screen = 'play'; render(); onResume && onResume(); }
+
+  function top(label, back) {
+    const i = FLOW.indexOf(state.screen);
+    const steps = i >= 0 ? `<div class="ss-steps" aria-hidden="true">${FLOW.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>` : '';
+    return `<header class="ss-top">${back ? `<button class="ss-back" data-act="${back}" aria-label="Back">←</button>` : ''}<span class="ss-label" style="margin-right:auto">${label}</span>${steps}${ears()}</header>`;
+  }
+  const chipFor = vid => { const F = fmt(vid); if (!F) return ''; if (F.practice) return `<span class="ss-chip" style="background:#6CBFA0;color:#0A0805">Practice</span>`; return `<span class="ss-chip ${F.format === 'T20' ? 't20' : 'test'}">${F.format}</span>`; };
+  const ballChip = vid => { const F = fmt(vid); if (!F) return ''; const red = F.format !== 'T20'; return `<span class="ss-chip ${red ? 'test' : 't20'} ball-${red ? 'red' : 'white'}" style="background:transparent;color:inherit;box-shadow:none;padding-left:0">${esc(F.ballName)}</span>`; };
+
+  // ---------- screens ----------
+  function screenTitle() {
+    const C = getC(), F = fmt(state.venue), V = C.venues[state.venue];
+    const city = F ? F.city : (V ? V.label : '');
+    return `<div class="ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
+      ${top('')}
+      <div class="ss-logo-plate"><img class="ss-logo" src="${LOGO}/logo-a-transparent-light.svg" alt="Scout Sixes." decoding="async"/></div>
+      <div class="ss-fixture">
+        <span class="k">Daily Field · ${esc(city)}</span>
+        <span class="v">${C.ballsPerInnings} balls · ${C.wickets} wickets</span>
+        <span class="s">Same deliveries for every batter today${F ? ' · ' + esc(F.fmtLabel) : ''}</span>
+        <span class="streak">${state.streak}<small>day streak</small></span>
+      </div>
+      ${(!S0('ss_tut_prompt') && !S0('ss_tutorial')) ? `<div class="ss-firstrun" role="note"><b>New to Scout Sixes?</b><span>The Tutorial walks you through every major shot in the nets.</span>
+        <div class="ss-pair"><button class="ss-btn" data-act="tut-prompt-yes">Start the Tutorial</button><button class="ss-btn quiet" data-act="tut-prompt-no">Not now</button></div></div>` : ''}
+      <div class="ss-actions" style="margin-top:12px;padding-top:0">
+        <button class="ss-cta" data-act="play-daily">Walk out to bat</button>
+        <div class="ss-trio">
+          <button class="ss-btn" data-act="mode-nets">Nets</button>
+          <button class="ss-btn" data-act="mode-ranked">Best innings</button>
+          <button class="ss-btn" data-act="modes">Team sheet</button>
+        </div>
+        <div class="ss-trio">
+          <button class="ss-btn quiet" data-act="howto">How to bat</button>
+          <button class="ss-btn quiet" data-act="tutorial">Tutorial</button>
+          <button class="ss-btn quiet" data-act="settings">Settings</button>
+        </div>
+      </div>
+    </div></div>`;
+  }
+
+  function screenModes() {
+    const rows = MODE_META.map(m => `<button class="ss-row-item${state.mode === m.id ? ' is-sel' : ''}" data-act="mode" data-mode="${m.id}">
+        <span>
+          <span class="t">${m.title}${m.chip ? ` <span class="ss-chip ${m.chip[1]}">${m.chip[0]}</span>` : ''}</span>
+          <p class="d">${m.blurb}</p>
+        </span>
+        <span class="r"><b>${m.right[0]}</b>${m.right[1]}</span>
+      </button>`).join('');
+    return `<div class="ss-screen on" data-s="mode"><div class="ss-col">
+      ${top('Step 1 of 4', 'title')}
+      <h1 class="ss-h1">Mode</h1>
+      <div class="ss-paper">${rows}</div>
+      <div class="ss-actions"><button class="ss-cta" data-act="to-venue">Next: ground</button>
+        <button class="ss-btn quiet" data-act="leaderboard">Your bests</button></div>
+      ${affil()}
+    </div></div>`;
+  }
+
+  function screenVenue() {
+    const C = getC();
+    const rows = Object.keys(C.venues).map(id => {
+      const F = fmt(id) || { city: C.venues[id].label, region: '', fmtLabel: '', blurb: '' };
+      return `<button class="ss-row-item${state.venue === id ? ' is-sel' : ''}" data-act="pick-venue" data-venue="${id}">
+        <span>
+          <span class="t">${esc(F.city)} ${chipFor(id)}</span>
+          <p class="m">${esc(F.region)} · ${esc(F.fmtLabel)}</p>
+          <p class="d">${esc(F.blurb)}</p>
+          <span class="ss-venue-band" style="background:${VENUE_BAND[id] || '#3d6b3a'}"></span>
+        </span>
+        <span class="ss-tick" aria-hidden="true"></span>
+      </button>`;
+    }).join('');
+    return `<div class="ss-screen on" data-s="venue"><div class="ss-col">
+      ${top('Step 2 of 4', 'modes')}
+      <h1 class="ss-h1">Ground</h1>
+      <div class="ss-paper">${rows}</div>
+      <div class="ss-actions"><button class="ss-cta" data-act="bowler">Next: bowling</button></div>
+    </div></div>`;
+  }
+
+  // Hero ball for the chosen ground/format: own small WebGL canvas, kept across re-renders of this screen, disposed on leave.
+  let ballHero = null;
+  function ballPlate(vid) {
+    const B = ballFor(vid, fmt(vid));
+    return `<div class="ss-ball-plate" style="display:flex;align-items:center;gap:14px;margin:4px 0 12px">
+      <div id="ss-ball-mount" style="width:150px;height:150px;flex:0 0 150px;border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.10),rgba(0,0,0,0) 70%)"></div>
+      <div><div class="ss-label" style="opacity:.7">Match ball</div><div class="ss-card-title" style="margin-top:2px">${esc(B.label)}</div></div></div>`;
+  }
+  function syncBallHero() {
+    const el = state.screen === 'bowler' ? root.querySelector('#ss-ball-mount') : null;
+    if (!el) { if (ballHero) { ballHero.dispose(); ballHero = null; } return; }
+    const B = ballFor(state.venue, fmt(state.venue));
+    if (ballHero && (ballHero.style !== B.style || ballHero.colour !== B.colour)) { ballHero.dispose(); ballHero = null; }
+    try { if (ballHero) ballHero.attach(el); else ballHero = createBallHero(el, { style: B.style, colour: B.colour, size: 150 }); } catch (e) { ballHero = null; }
+  }
+
+  function screenBowler() {
+    const C = getC(), vid = state.venue;
+    const rows = Object.keys(C.tiers).map(id => {
+      const T = C.tiers[id], M = TIER_META[id] || TIER_META.beginner;
+      const bowlers = T.bowlers.map(b => { const B = C.bowlers[b]; return `<li>${esc(punName(b, vid))} <span>${esc(B.name)}</span> <span class="ss-chip ${B.kind}" style="font-size:9px;padding:3px 5px 2px">${KIND_LABEL[B.kind] || B.kind}</span></li>`; }).join('');
+      const pips = `<span class="ss-pips" aria-label="Difficulty ${M.pips} of 4">${[1, 2, 3, 4].map(k => `<i class="${k <= M.pips ? 'on' : ''}"></i>`).join('')}</span>`;
+      return `<button class="ss-row-item${state.tier === id ? ' is-sel' : ''}" data-act="pick-tier" data-tier="${id}">
+        <span>
+          <span class="t">${esc(T.label)} ${pips}</span>
+          <ul class="ss-bowlers">${bowlers}</ul>
+          <p class="d" style="margin-top:6px">${M.blurb}</p>
+        </span>
+        <span class="ss-tick" aria-hidden="true"></span>
+      </button>`;
+    }).join('');
+    return `<div class="ss-screen on" data-s="bowler"><div class="ss-col">
+      ${top('Step 3 of 4', 'to-venue')}
+      <h1 class="ss-h1">Bowling</h1>
+      ${ballPlate(vid)}
+      <div class="ss-paper">${rows}</div>
+      <div class="ss-actions"><button class="ss-cta" data-act="batpick">Next: bat</button></div>
+    </div></div>`;
+  }
+
+  // Bat picker (from the bat-picker worker): cards + livery from bats.js, stats from C.bats. Restyled only; data/behaviour unchanged.
+  function screenBat() {
+    const C = getC(), bars = (v, lo, hi) => { const k = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return `<span class="ss-batbar"><i style="width:${Math.round(12 + 88 * k)}%"></i></span>`; };
+    const cards = Object.keys(C.bats || {}).map(id => { const B = C.bats[id], sel = state.bat === id ? ' is-sel' : '';
+      let img = HERO[id] || ''; if (!img) try { img = HERO[id] = batHeroCanvas(id, 240, 380).toDataURL(); } catch (e) {}
+      return `<button class="ss-card ss-card--bat${sel}" data-act="pick-bat" data-bat="${id}">
+        <div class="ss-bat-art"><img class="ss-bat-hero" src="${img}" alt="${esc(B.name)} — face and edge" width="120" height="190"></div>
+        <div><div class="ss-card-title">${esc(B.name)}</div><div class="ss-card-blurb">${esc(B.blurb)}</div></div>
+        <div class="ss-batstats"><label>Sweet spot</label>${bars(B.sweetSize, 0.85, 1.2)}<label>Pick-up</label>${bars(0.6 - B.balance, 0.03, 0.11)}<label>Mass</label>${bars(B.mass, 1.08, 1.3)}<label>Edges</label>${bars(B.edgeMm, 36, 45)}</div><div class="ss-card-blurb" style="opacity:.75">${B.mass.toFixed(2)} kg · balance ${Math.round(B.balance * 100)} cm · middle ${Math.round(B.sweetPos * 100)} cm up · ${B.edgeMm} mm edges · COR ${B.cor.toFixed(2)}</div>
+      </button>`; }).join('');
+    const F = fmt(state.venue), T = getC().tiers[state.tier];
+    return `<div class="ss-screen on" data-s="batpick"><div class="ss-col">
+      ${top('Step 4 of 4', 'venue-back')}
+      <h1 class="ss-h1">Bat</h1>
+      <p class="ss-lede">${esc(F ? F.city : '')}${F ? ' · ' + esc(F.format) : ''} · ${esc(T ? T.label : '')} bowling</p>
+      <div class="ss-cards--bat">${cards}</div>
+      <div class="ss-actions"><button class="ss-cta" data-act="bat">Walk out to bat</button></div>
+    </div></div>`;
+  }
+
+  function screenSettings() {
+    const s = state.settings;
+    const camOpts = ['behind', 'high', 'side', 'broadcast', 'top'].map(c => `<option value="${c}" ${s.camera === c ? 'selected' : ''}>${c[0].toUpperCase() + c.slice(1)}</option>`).join('');
+    const qOpts = [['low', 'Low (battery)'], ['med', 'Medium'], ['high', 'High']].map(([q, l]) => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${l}</option>`).join('');
+    const rng = (k, lo, hi, st) => `<input type="range" min="${lo}" max="${hi}" step="${st}" value="${s[k]}" data-set="${k}"/>`;
+    return `<div class="ss-screen on solid" data-s="settings"><div class="ss-col">
+      ${top('Settings', 'back-from-settings')}
+      <h1 class="ss-h1">Settings</h1>
+      <p class="ss-kicker">Batting</p>
+      <div class="ss-list">
+        <label class="ss-li">Swing scheme<select data-set="scheme"><option value="flick" ${s.scheme === 'flick' ? 'selected' : ''}>Flick (default)</option><option value="classic" ${s.scheme === 'classic' ? 'selected' : ''}>Classic</option></select></label>
+        <label class="ss-li">Sensitivity ${rng('sensitivity', 0.6, 1.4, 0.1)}</label>
+        <label class="ss-li">Camera<select data-set="camera">${camOpts}</select></label>
+      </div>
+      <p class="ss-kicker">Sound</p>
+      <div class="ss-list">
+        <label class="ss-li">Sound<select data-set="sound"><option value="1" ${s.sound ? 'selected' : ''}>On</option><option value="0" ${!s.sound ? 'selected' : ''}>Off</option></select></label>
+        <label class="ss-li">Master ${rng('volMaster', 0, 1, 0.05)}</label>
+        <label class="ss-li">Bat on ball ${rng('volSfx', 0, 1.2, 0.05)}</label>
+        <label class="ss-li">Crowd ${rng('volCrowd', 0, 1, 0.05)}</label>
+        <label class="ss-li">Fielder calls ${rng('volCalls', 0, 1, 0.05)}</label>
+      </div>
+      <p class="ss-kicker">Ground</p>
+      <div class="ss-list"><label class="ss-li">Stadium detail<select data-set="quality">${qOpts}</select></label></div>
+      <p class="ss-kicker">Testing</p>
+      <div class="ss-list"><div class="ss-li">Build<span class="ss-ver">${esc(window.SS_VERSION || 'dev')}</span></div>
+        <button class="ss-btn" data-act="copy-feedback">Copy feedback info</button><p class="ss-meta" data-fbstatus>Copies the build, seed and your last ball so a bug can be replayed.</p></div>
+      <p class="ss-kicker">About</p>
+      <div class="ss-list"><div class="ss-li">Scout Sixes<span class="ss-credit"><img src="assets/ui/mm-ears.png" alt="" width="9" height="12">Published by MM Studios</span></div></div>
+      <div class="ss-actions"><button class="ss-cta" data-act="back-from-settings">Done</button></div>
+      ${affil()}
+    </div></div>`;
+  }
+
+  function screenHowto() {
+    return `<div class="ss-screen on solid" data-s="howto"><div class="ss-col">
+      ${top('How to bat', 'back-howto')}
+      <h1 class="ss-h1">How to bat</h1>
+      <div class="ss-howto">${modelHTML()}<dl>
+        <div><dt>Footwork</dt><dd>${dual('Footwork pad, bottom left. <b>Up</b> = Front foot (step in, weight forward), <b>down</b> = Back foot (rock back). <b>Right</b> = shuffle across toward off stump, hips closed (leg-side shots). <b>Left</b> = back away toward leg, hips open (off-side shots). A short slide is one step, further goes further, and your feet stay there. Move while the ball comes down; it is locked once you swing.', '<kbd>W</kbd> = Front foot (step in, weight forward), <kbd>S</kbd> = Back foot (rock back). <kbd>D</kbd> = shuffle across toward off stump, hips closed (leg-side shots). <kbd>A</kbd> = back away toward leg, hips open (off-side shots). A tap is one step, hold to go further, and your feet stay there. Move while the ball comes down; it is locked once you swing.')} The paw prints show your feet: front/back, across the crease, and the angle of your hips.</dd></div>
+        <div><dt>Shot</dt><dd>${dual('Drag anywhere on the pitch with one finger', 'Drag with the mouse')}: direction is where it goes, length is power, letting go is your timing, and ${dual('a flick up at the end', 'a flick up at the end (or holding <kbd>Shift</kbd>)')} lofts it. A tiny drag is a block.</dd></div>
+        <div><dt>Stroke</dt><dd>Footwork at contact + the drag pick the stroke: Front + open + off = cover drive, Back + open + square = cut, Back + closed + square leg = pull, and so on (see the cards below).</dd></div>
+        <div><dt>Leave</dt><dd>${dual('Two-finger tap.', 'Right-click or <kbd>Space</kbd>.')} Watch the line: leave a straight one and you can be bowled or LBW.</dd></div>
+        <div><dt>Run</dt><dd>${dual('Tap <b>RUN</b> to go, <b>BACK</b> to send your partner back.', '<kbd>R</kbd> (or click) to run, <kbd>B</kbd> to send your partner back.')}</dd></div>
+      </dl></div>
+      <h2 class="ss-h2" style="margin:14px 0 6px">How to play each shot</h2>
+      <div class="ss-shotcards">${shotCardsHTML()}</div>
+      <div class="ss-actions"><button class="ss-cta" data-act="back-howto">Got it</button></div>
+    </div></div>`;
+  }
+
+  function screenPause() {
+    return `<div class="ss-screen on glass" data-s="pause" role="dialog" aria-label="Paused"><div class="ss-pause">
+      <h1 class="ss-h1" style="margin-top:0">Paused</h1>
+      <div class="ss-actions" style="padding-top:12px">
+        <button class="ss-cta" data-act="resume">Resume innings</button>
+        <div class="ss-pair"><button class="ss-btn" data-act="settings-from-pause">Settings</button><button class="ss-btn" data-act="howto-from-pause">How to bat</button></div>
+        <button class="ss-btn quiet" data-act="quit">Walk back to the pavilion</button>
+      </div>
+    </div></div>`;
+  }
+
+  function screenResult() {
+    const C = getC(), vid = state.venue, F = fmt(vid);
+    const r = state.result || { runs: 0, wkts: 0, balls: 0, log: '' };
+    const log = (r.log || '').split('');
+    const I = hud.innings;
+    // backfill any delivery the HUD didn't see (e.g. fast-forward)
+    { const BL = C.tiers[state.tier].bowlers; I.backfill(r.log, i => BL[i % BL.length]); } // v25: placeholders, replaced when the HUD observes the ball (no double count)
+    const balls = log.length, f4 = log.filter(c => c === '4').length, f6 = log.filter(c => c === '6').length, dots = log.filter(c => c === '·').length;
+    const sr = balls ? Math.round((r.runs / balls) * 100) : 0;
+    const allOut = r.wkts >= (C.wickets || 1);
+    const scout = I.batters(C, vid)[0];
+    const verdict = scout.r >= 100 ? 'A ton.' : scout.r >= 50 ? (scout.out ? 'Fifty.' : 'Fifty, not out.') : (scout.out && scout.r === 0 ? (scout.b === 1 ? 'Golden duck.' : 'Out for a duck.') : allOut ? 'All out.' : 'Innings complete.');
+    const batRows = I.batters(C, vid).filter(b => b.b > 0 || b.id < 2).map(b => `<div class="ss-batrow"><span>${esc(b.name)}${b.out ? '' : '*'}</span><span class="n">${b.r}</span><span class="b">${b.b}</span><span class="how">${b.out ? esc(b.out) : 'not out'}${b.f4 || b.f6 ? ` · ${b.f4}×4 ${b.f6}×6` : ''}</span></div>`).join('');
+    const bowlRows = I.bowlers(C, vid).map(b => `<div class="ss-batrow"><span>${esc(b.name)}</span><span class="n">${b.w}–${b.r}</span><span class="b">${overs(b.b)}</span></div>`).join('');
+    let overRows = '';
+    for (let o = 0; o * 6 < Math.max(balls, 1); o++) {
+      const seg = log.slice(o * 6, o * 6 + 6); const runs = seg.reduce((a, c) => a + (+c || 0), 0);
+      overRows += `<div class="ss-over"><em>Over ${o + 1}</em>${seg.map(c => `<span class="ss-ball ${c === 'W' ? 'bw' : c === '4' ? 'b4' : c === '6' ? 'b6' : c === '·' ? 'dot' : ''}">${c === '·' ? '•' : c}</span>`).join('')}<strong>${runs}${seg.length === 6 && runs === 0 ? ' · maiden' : ''}</strong></div>`;
+    }
+    return `<div class="ss-screen on solid" data-s="result"><div class="ss-col">
+      ${top('Innings summary', 'title')}
+      <div class="ss-card-sheet">
+        <div class="ss-sheet-head">
+          <span class="k">${esc(state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best Innings' : 'Nets')} · ${esc(F ? F.city : '')} · ${esc(F ? F.format : '')}</span>
+          <div class="ss-verdict">${verdict}</div>
+          <div class="ss-total">${r.runs}/${r.wkts}<small>${overs(balls)} ov</small></div>
+        </div>
+        <div class="ss-statgrid">
+          <div><b>${f4}</b><span>Fours</span></div><div class="${f6 ? 'hi' : ''}"><b>${f6}</b><span>Sixes</span></div>
+          <div><b>${dots}</b><span>Dots</span></div><div><b>${sr}</b><span>Strike rate</span></div>
+        </div>
+        <div class="ss-batrows">${batRows}</div>
+        <div class="ss-overs"><div class="k">Bowling</div>${bowlRows}<div class="k" style="margin-top:12px">Over by over</div>${overRows}</div>
+        <div class="ss-sheet-foot"><img src="${LOGO}/logo-b-plate-dark.svg" alt="Scout Sixes" style="height:24px"/></div>
+      </div>
+      <div class="ss-actions">
+        <button class="ss-cta" data-act="play-again">Pad up again</button>
+        <div class="ss-pair"><button class="ss-btn" data-act="leaderboard">Leaderboard</button><button class="ss-btn" data-act="title">Back to the pavilion</button></div>
+      </div>
+      <p class="ss-meta">Streak ${state.streak}</p>
+    </div></div>`;
+  }
+
+  function screenLeaderboard() {
+    let L = []; try { L = JSON.parse(S0('ss_bests') || '[]'); } catch (e) {}
+    const body = L.length ? L.map((r, i) => `<div class="ss-lb-row"><span class="rk">${i + 1}</span><span>${esc(r.day || '')} · ${esc(r.mode === 'ranked' ? 'Best Innings' : 'Daily Field')}</span><b>${r.runs | 0}/${r.wkts | 0}</b></div>`).join('')
+      : '<p class="ss-meta">No innings yet. Walk out to bat to set your first score.</p>';
+    return `<div class="ss-screen on solid" data-s="leaderboard"><div class="ss-col">
+      ${top('Your best innings', 'title')}
+      <h1 class="ss-h1">Your best innings</h1>
+      <div class="ss-lb">${body}</div>
+      <p class="ss-meta">Saved on this device only.</p>
+      <div class="ss-actions"><button class="ss-cta" data-act="play-daily">Walk out to bat</button></div>
+    </div></div>`;
+  }
+
+  function render() {
+    const playing = state.screen === 'play';
+    fab.classList.toggle('on', playing);
+    if (playing) { syncBallHero(); root.innerHTML = ''; root.style.pointerEvents = 'none'; return; }
+    root.style.pointerEvents = 'auto';
+    const map = { title: screenTitle, mode: screenModes, bowler: screenBowler, venue: screenVenue, batpick: screenBat,
+      settings: screenSettings, howto: screenHowto, pause: screenPause, result: screenResult, leaderboard: screenLeaderboard };
+    const keep = ballHero && ballHero.canvas; if (keep) keep.remove(); // survive innerHTML swap, re-attached below
+    root.innerHTML = (map[state.screen] || screenTitle)();
+    syncBallHero();
+  }
+
+  const BACK = { mode: 'title', venue: 'mode', bowler: 'venue', batpick: 'bowler', leaderboard: 'title', result: 'title' };
+  root.addEventListener('click', e => {
+    const t = e.target.closest('[data-act]'); if (!t) return;
+    const act = t.getAttribute('data-act');
+    if (act === 'play-daily') { state.mode = 'daily'; go('venue'); }
+    else if (act === 'mode-nets') { state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); go('venue'); }
+    else if (act === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
+    else if (act === 'copy-feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your message to Nelson.' : txt; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); else done(false); }
+    else if (act === 'tutorial' || act === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
+    else if (act === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }
+    else if (act === 'modes') go('mode');
+    else if (act === 'title') go('title');
+    else if (act === 'howto') { state.settingsBack = state.screen; go('howto'); }
+    else if (act === 'howto-from-pause') { state.settingsBack = 'pause'; go('howto'); }
+    else if (act === 'back-howto') go(state.settingsBack === 'pause' ? 'pause' : 'title');
+    else if (act === 'settings') { state.settingsBack = 'title'; go('settings'); }
+    else if (act === 'settings-from-pause') { state.settingsBack = 'pause'; go('settings'); }
+    else if (act === 'leaderboard') go('leaderboard');
+    else if (act === 'mode') { state.mode = t.getAttribute('data-mode'); if (state.mode === 'nets' && getC().venues.nets) { state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); } render(); }
+    else if (act === 'to-venue') go('venue');
+    else if (act === 'pick-venue') { state.venue = t.getAttribute('data-venue'); if (state.venue === 'nets') state.mode = 'nets'; onVenuePreview && onVenuePreview(state.venue); render(); }
+    else if (act === 'bowler') go('bowler');
+    else if (act === 'pick-tier') { state.tier = t.getAttribute('data-tier'); render(); }
+    else if (act === 'batpick') go('batpick');
+    else if (act === 'venue-back') go('bowler');
+    else if (act === 'pick-bat') { state.bat = t.getAttribute('data-bat'); if (store) store('ss_bat', state.bat); render(); }
+    else if (act === 'bat') startGame();
+    else if (act === 'resume') resume();
+    else if (act === 'quit') { if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); go('title'); }
+    else if (act === 'play-again') startGame();
+    else if (act === 'back-from-settings') { onSettings && onSettings(state.settings); go(state.settingsBack || 'title'); }
+    else if (act === 'lb-tab') { state.lbTab = t.getAttribute('data-tab'); render(); }
+  });
+  root.addEventListener('change', e => {
+    const el = e.target.closest('[data-set]'); if (!el) return;
+    const key = el.getAttribute('data-set'); let val = el.value;
+    if (['sensitivity', 'volMaster', 'volSfx', 'volCrowd', 'volCalls'].includes(key)) val = +val;
+    if (key === 'sound') val = val === '1';
+    state.settings[key] = val; onSettings && onSettings({ ...state.settings });
+  });
+  fab.addEventListener('click', pause);
+  // v24: phone/browser Back acts like Escape (pause in play, step back in menus) instead of leaving the game
+  function backAct() { const s = state.screen;
+    if (s === 'play') pause(); else if (s === 'pause') resume();
+    else if (s === 'settings') { onSettings && onSettings(state.settings); go(state.settingsBack || 'title'); }
+    else if (s === 'howto') go(state.settingsBack === 'pause' ? 'pause' : 'title');
+    else if (BACK[s]) go(BACK[s]); }
+  const armBack = () => { try { if (state.screen !== 'title' && !(history.state && history.state.ss)) history.pushState({ ss: 1 }, ''); } catch (e) {} };
+  addEventListener('popstate', () => { if (state.screen === 'title') return; backAct(); armBack(); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const s = state.screen; e.preventDefault();
+    if (s === 'play') pause(); else if (s === 'pause') resume();
+    else if (s === 'settings') { onSettings && onSettings(state.settings); go(state.settingsBack || 'title'); }
+    else if (s === 'howto') go(state.settingsBack === 'pause' ? 'pause' : 'title');
+    else if (BACK[s]) go(BACK[s]);
+  });
+
+  const api = { go, startGame, showResult, pause, resume, state, hud,
+    isPlaying: () => state.screen === 'play', isBlocking: () => state.screen !== 'play',
+    getSettings: () => ({ ...state.settings }), setScreen: go };
+
+  const url = new URLSearchParams(location.search);
+  if (url.has('play') || url.has('demo') || url.has('viewer') || url.has('ff') || url.has('nomenu')) {
+    state.screen = 'play';
+    if (url.get('tier')) state.tier = url.get('tier');
+    if (url.get('venue')) state.venue = url.get('venue');
+    render();
+    queueMicrotask(() => onStart && onStart({ mode: 'nets', tier: state.tier, venue: state.venue, bat: state.bat, scheme: state.settings.scheme, quality: state.settings.quality,
+      camera: state.settings.camera, sensitivity: state.settings.sensitivity, sound: state.settings.sound, skipMenu: true }));
+  } else if (url.get('screen')) { go(url.get('screen')); }
+  else go('title');
+  return api;
+}

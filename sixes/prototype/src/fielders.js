@@ -1,0 +1,468 @@
+// White-rabbit fielders: Scout's rig + toon style (shared geometry & materials), FK pose library, locomotion cycles, dives,
+// slides, pick-up-and-throw, catches, celebrations, spring ears. Purely visual: positions come from the sim (chasers) or
+// from read-only visual targets (walk-in, backing up); outcomes come from a deterministic look-ahead of the sim (fieldplan.js).
+import * as THREE from 'three';
+import { buildScoutMesh, useScoutMesh, sculptFurMats } from './scout_mesh.js'; // single-mesh rabbit (face C) for the whole cast; ?scoutmesh=0 = old
+import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutline, TOK } from './scout.js';
+import { planBall, supportTargets } from './fieldplan.js';
+export const FUR = 0xf7f4ef, INNER = 0xf2dcd6, TEAM = 0x2f5fd8, F_OUTLINE = 0xb0aa9f, F_SCALE = 1.3;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------------- rig ----------------
+let shared = null;
+function sharedAssets() {
+  if (shared) return shared; const g = toonGradient();
+  shared = { mats: furMats('white'),
+    outline: toonOutline(F_OUTLINE, 0.005), team: charToon(TEAM, { shade: 0x1f3f95, spec: 0.3 }), teamOl: toonOutline(0x182a5c, 0.005),
+    glove: new THREE.SphereGeometry(0.062, 10, 8), geo: null };
+  return shared;
+}
+const KEYS = ['hips', 'spine', 'chest', 'neck', 'head', 'upperArmL', 'lowerArmL', 'handL', 'upperArmR', 'lowerArmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
+export function buildFielder(opts = {}) {
+  const A = sharedAssets(), build = useScoutMesh() ? buildScoutMesh : buildScout, sc = opts.batter ? build({ kit: true, sticker: opts.sticker, cuff: opts.cuff }) : build({ kit: false, creamAccents: true });
+  if (sc.bat && sc.bat.parent) sc.bat.parent.remove(sc.bat); // no bat
+  // glTF nests SkinnedMeshes under the armature; procedural puts them on the group
+  const skinned = []; sc.group.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
+  const mesh = skinned[0] || null;
+  const outline = skinned.filter(o => o.material && o.material.side === THREE.BackSide);
+  // Only share procedural geometry; glTF clones already share skeleton layout via SkeletonUtils
+  if (mesh && sc.source !== 'gltf' && !opts.batter && !opts.fur) {
+    if (!A.geo) A.geo = mesh.geometry; else { mesh.geometry.dispose(); mesh.geometry = A.geo; for (const o of outline) o.geometry = A.geo; }
+    mesh.material = sc.sculpt ? sculptFurMats('white') : A.mats; for (const o of outline) o.material = A.outline;
+  }
+  if (mesh && opts.fur && !opts.batter) { mesh.material = sc.sculpt ? sculptFurMats(opts.furKind || 'oat', opts.fur, opts.furShade) : furMats(opts.furKind || 'oat', opts.fur, opts.furShade); for (const o of outline) o.material = toonOutline(opts.outline || TOK.oatLine, 0.007); }
+  // coloured-kit vest (white-ball formats): torso shell on the spine bone, hidden by default; setKit() shows/colours it
+  if (!opts.batter && opts.vest !== false) { const prof = [[0.155, -0.16], [0.168, -0.08], [0.16, 0.0], [0.145, 0.08], [0.12, 0.16], [0.09, 0.22]].map(([r, y]) => new THREE.Vector2(r * 1.07, y));
+    const vg = new THREE.LatheGeometry(prof, 20); vg.scale(1, 1, 0.9); vg.translate(0, 0, 0.012); const vm = charToon(TEAM, { shade: 0x1f3f95, side: THREE.DoubleSide, unique: true });
+    const vest = new THREE.Mesh(vg, vm); vest.name = 'kitVest'; vest.visible = false; vest.userData.kitVest = true; sc.bones.spine.add(vest);
+    const vo = new THREE.Mesh(vg, toonOutline(0x182a5c, 0.005)); vest.add(vo); }
+  // NO headbands on any rabbits. Keeper still gets team-coloured gloves.
+  if (opts.keeper) for (const s of ['L', 'R']) { const gl = new THREE.Mesh(A.glove, A.team); gl.position.set(0, -0.03, 0.01); sc.bones['hand' + s].add(gl); const go = new THREE.Mesh(A.glove, A.teamOl); gl.add(go); }
+  const f = { group: sc.group, bones: sc.bones, mesh, outline: outline[0] || null, keeper: !!opts.keeper, ears: sc.ears || { L: [0, 1, 2].map(() => ({ ox: 0, oz: 0, vx: 0, vz: 0 })), R: [0, 1, 2].map(() => ({ ox: 0, oz: 0, vx: 0, vz: 0 })) },
+    pose: null, pos: V(0, 0, 0), heading: 0, phase: 0, prevPos: null, prevVel: V(0, 0, 0), speed: 0, first: true, source: sc.source || 'procedural' };
+  return f;
+}
+
+// ---------------- pose library (rig-local Euler, YXZ; character faces +Z, its left = +X) ----------------
+// conventions: lean fwd = +x (spine/chest); leg fwd = -x (thigh); knee bend = +x (shin); arm fwd/up = -x (upperArm); elbow = -x (lowerArm);
+// arm out sideways: L +z, R -z; hips z roll: -k tips the body to its left (+X).
+const Z3 = () => [0, 0, 0];
+function P(o = {}) { const p = { lift: 0 }; for (const k of KEYS) p[k] = o[k] ? o[k].slice() : Z3(); p.lift = o.lift || 0; p.look = o.look === undefined ? 1 : o.look; return p; }
+function mix(a, b, t) { const p = { lift: lerp(a.lift, b.lift, t), look: lerp(a.look, b.look, t) }; for (const k of KEYS) p[k] = [0, 1, 2].map(i => lerp(a[k][i], b[k][i], t)); return p; }
+const flatFoot = (th, sh) => -(th + sh) * 0.9;
+export const POSE = {
+  stand: P({ spine: [0.04, 0, 0], upperArmL: [-0.15, 0, 0.12], upperArmR: [-0.15, 0, -0.12], lowerArmL: [-0.35, 0, 0], lowerArmR: [-0.35, 0, 0], thighL: [0, 0, 0.06], thighR: [0, 0, -0.06] }),
+  ready: P({ spine: [0.42, 0, 0], chest: [0.12, 0, 0], neck: [-0.35, 0, 0], thighL: [-0.85, 0, 0.2], thighR: [-0.85, 0, -0.2], shinL: [1.25, 0, 0], shinR: [1.25, 0, 0], footL: [flatFoot(-0.85, 1.25), 0, 0], footR: [flatFoot(-0.85, 1.25), 0, 0],
+    upperArmL: [-0.75, 0, -0.05], upperArmR: [-0.75, 0, 0.05], lowerArmL: [-0.55, 0, 0], lowerArmR: [-0.55, 0, 0] }),
+  squat: P({ spine: [0.5, 0, 0], chest: [0.1, 0, 0], neck: [-0.5, 0, 0], thighL: [-1.55, 0, 0.42], thighR: [-1.55, 0, -0.42], shinL: [2.25, 0, 0], shinR: [2.25, 0, 0], footL: [-0.75, 0, 0], footR: [-0.75, 0, 0],
+    upperArmL: [-1.05, 0, -0.25], upperArmR: [-1.05, 0, 0.25], lowerArmL: [-0.3, 0, 0], lowerArmR: [-0.3, 0, 0] }),
+  catchChest: P({ spine: [0.15, 0, 0], thighL: [-0.3, 0, 0.12], thighR: [-0.3, 0, -0.12], shinL: [0.45, 0, 0], shinR: [0.45, 0, 0], upperArmL: [-1.25, 0, -0.35], upperArmR: [-1.25, 0, 0.35], lowerArmL: [-0.9, 0, 0], lowerArmR: [-0.9, 0, 0] }),
+  catchHigh: P({ spine: [-0.15, 0, 0], neck: [0.3, 0, 0], upperArmL: [-2.75, 0, -0.2], upperArmR: [-2.75, 0, 0.2], lowerArmL: [-0.3, 0, 0], lowerArmR: [-0.3, 0, 0], thighL: [0, 0, 0.1], thighR: [0, 0, -0.1] }),
+  hugBall: P({ spine: [0.35, 0, 0], chest: [0.2, 0, 0], upperArmL: [-0.9, 0, -0.45], upperArmR: [-0.9, 0, 0.45], lowerArmL: [-1.5, 0, 0], lowerArmR: [-1.5, 0, 0], thighL: [-0.4, 0, 0.1], thighR: [-0.4, 0, -0.1], shinL: [0.7, 0, 0], shinR: [0.7, 0, 0] }),
+  kneel: P({ spine: [0.25, 0, 0], thighL: [-1.4, 0, 0.15], shinL: [1.45, 0, 0], footL: [0, 0, 0], thighR: [0.1, 0, -0.1], shinR: [1.6, 0, 0], footR: [0.4, 0, 0], upperArmL: [-0.4, 0, 0.2], upperArmR: [-0.4, 0, -0.2], lowerArmL: [-0.5, 0, 0], lowerArmR: [-0.5, 0, 0] }),
+  dejected: P({ spine: [0.35, 0, 0], chest: [0.15, 0, 0], neck: [0.55, 0, 0], upperArmL: [-2.15, 0, 0.55], upperArmR: [-2.15, 0, -0.55], lowerArmL: [-1.9, 0, 0], lowerArmR: [-1.9, 0, 0], thighL: [-0.15, 0, 0.1], thighR: [-0.15, 0, -0.1], shinL: [0.35, 0, 0], shinR: [0.35, 0, 0], look: 0 }),
+  // slide-miss groan: hands on head, hips drop, soft collapse (rabbit frustration, not human)
+  groan: P({ hips: [0.05, 0, 0], spine: [0.55, 0, 0], chest: [0.2, 0, 0], neck: [0.7, 0, 0], upperArmL: [-2.55, 0, 0.85], upperArmR: [-2.55, 0, -0.85], lowerArmL: [-2.35, 0, 0], lowerArmR: [-2.35, 0, 0], handL: [0.4, 0, 0], handR: [0.4, 0, 0], thighL: [-0.55, 0, 0.18], thighR: [-0.55, 0, -0.18], shinL: [1.05, 0, 0], shinR: [1.05, 0, 0], footL: [-0.35, 0, 0], footR: [-0.35, 0, 0], look: 0 }),
+  // keeper soft-hands present: gloves out in front of the pad, elbows soft
+  glovePresent: P({ spine: [0.48, 0, 0], chest: [0.08, 0, 0], neck: [-0.4, 0, 0], thighL: [-1.45, 0, 0.35], thighR: [-1.45, 0, -0.35], shinL: [2.1, 0, 0], shinR: [2.1, 0, 0], footL: [-0.7, 0, 0], footR: [-0.7, 0, 0],
+    upperArmL: [-1.15, 0, -0.55], upperArmR: [-1.15, 0, 0.55], lowerArmL: [-0.85, 0, 0], lowerArmR: [-0.85, 0, 0], handL: [0.15, 0.2, 0], handR: [0.15, -0.2, 0] }),
+  gloveTake: P({ spine: [0.3, 0, 0], chest: [0.12, 0, 0], neck: [-0.15, 0, 0], thighL: [-1.1, 0, 0.25], thighR: [-1.1, 0, -0.25], shinL: [1.7, 0, 0], shinR: [1.7, 0, 0], footL: [-0.5, 0, 0], footR: [-0.5, 0, 0],
+    upperArmL: [-1.35, 0, -0.4], upperArmR: [-1.35, 0, 0.4], lowerArmL: [-1.25, 0, 0], lowerArmR: [-1.25, 0, 0], handL: [0.35, 0.15, 0], handR: [0.35, -0.15, 0] }),
+};
+// dive at full stretch toward side s (+1 = its left/+X); body rolled ~80°, arms overhead, legs trailing
+// sharper load → launch → stretch: contact aimed at ACTIONS.dive.lead (~0.40)
+function divePose(s, reachLow) { return P({ hips: [0.12, 0, -s * 1.48], spine: [0.18, 0, -s * 0.1], chest: [0.08, 0, -s * 0.08], neck: [0.05, 0, s * 0.4],
+  upperArmL: [-0.45 - reachLow, 0, 2.95], upperArmR: [-0.45 - reachLow, 0, -2.95], lowerArmL: [-0.15, 0, 0], lowerArmR: [-0.15, 0, 0],
+  thighL: [0.2, 0, s > 0 ? 0.05 : 0.32], thighR: [-0.35, 0, s > 0 ? -0.32 : -0.05], shinL: [0.45, 0, 0], shinR: [0.95, 0, 0], footL: [0.55, 0, 0], footR: [0.55, 0, 0], look: 0.35 }); }
+function loadPose(s) { const p = mix(POSE.ready, P(), 0); p.hips = [0.08, 0, s * 0.35]; p.spine = [0.55, 0, -s * 0.12]; p.chest = [0.15, 0, -s * 0.08];
+  p.thighL = [-1.15, 0, s > 0 ? 0.55 : 0.08]; p.thighR = [-1.15, 0, s > 0 ? -0.08 : -0.55]; p.shinL = [1.65, 0, 0]; p.shinR = [1.65, 0, 0]; p.footL = [-0.5, 0, 0]; p.footR = [-0.5, 0, 0];
+  p.upperArmL = [-0.9, 0, s > 0 ? 0.35 : 0.15]; p.upperArmR = [-0.9, 0, s > 0 ? -0.15 : -0.35]; p.lowerArmL = [-0.45, 0, 0]; p.lowerArmR = [-0.45, 0, 0]; return p; }
+// feet-first slide: lead leg out straight, trail leg folded under, leaning back on the trailing hand; sweep with the right arm gathers the ball
+function slidePose(sweep) { return P({ hips: [-0.82, 0, 0.22], spine: [-0.3 + 0.65 * sweep, -0.55 * sweep, 0.12], chest: [0.12 + 0.35 * sweep, -0.45 * sweep, 0], neck: [0.8 - 0.45 * sweep, 0.15 * sweep, 0],
+  thighL: [-0.95, 0, 0.14], shinL: [0.05, 0, 0], footL: [0.4, 0, 0], thighR: [-0.45, 0.7, -1.15], shinR: [2.35, 0, 0], footR: [0.25, 0, 0],
+  upperArmL: [0.95, 0, 0.6], lowerArmL: [0.25, 0, 0], upperArmR: [lerp(-0.15, -1.45, sweep), 0, lerp(-1.4, 0.55, sweep)], lowerArmR: [lerp(-0.1, -0.85, sweep), 0, 0], look: 0.75 }); }
+// locomotion: speed (m/s) blends walk -> jog -> sprint; ph = gait phase
+function locoPose(speed, ph) { const k = sm(0.2, 7.5, speed), A = lerp(0.35, 1.05, k), K = lerp(0.35, 1.9, k), s = Math.sin(ph), c = Math.cos(ph);
+  const legs = (side) => { const sg = side === 'L' ? 1 : -1, ss = s * sg, cc = c * sg; const th = -0.12 * k - A * ss, sh = 0.15 + K * clamp(0.5 + 0.6 * Math.sin(ph * sg + (side === 'L' ? 1.4 : 1.4 + Math.PI)), 0, 1); return [th, sh, flatFoot(th, sh) * 0.4 - 0.25 * cc]; };
+  const [tL, sL, fL] = legs('L'), [tR, sR, fR] = legs('R');
+  return P({ hips: [0, -0.18 * s * k, 0], spine: [0.08 + 0.28 * k, 0.12 * s * k, 0], chest: [0.05, -0.22 * s * k, 0], neck: [-0.2 * k, 0, 0],
+    thighL: [tL, 0, 0.05], shinL: [sL, 0, 0], footL: [fL, 0, 0], thighR: [tR, 0, -0.05], shinR: [sR, 0, 0], footR: [fR, 0, 0],
+    upperArmL: [A * 0.8 * s, 0, 0.1], upperArmR: [-A * 0.8 * s, 0, -0.1], lowerArmL: [-lerp(0.4, 1.45, k), 0, 0], lowerArmR: [-lerp(0.4, 1.45, k), 0, 0] }); }
+// pick-up and throw with crow-hop: gather → hop (airborne) → plant (weight on front foot) → cock → release → follow
+// t in seconds from the gather (0 = hand reaching the ball)
+const THROW_T = { reach: 0.0, gather: 0.16, hop: 0.3, plant: 0.46, cock: 0.6, release: 0.74, done: 1.18 };
+function throwPose(t) {
+  const bend = P({ spine: [1.1, 0, 0], chest: [0.38, 0, 0], neck: [-0.65, 0, 0], thighL: [-1.2, 0, 0.18], shinL: [1.4, 0, 0], footL: [-0.22, 0, 0], thighR: [-0.12, 0, -0.18], shinR: [1.15, 0, 0], footR: [0.22, 0, 0],
+    upperArmR: [-0.75, 0, 0.12], lowerArmR: [-0.05, 0, 0], upperArmL: [-0.65, 0, 0.18], lowerArmL: [-0.25, 0, 0], look: 0.5 });
+  const gather = P({ spine: [0.32, 0, 0], thighL: [-0.55, 0, 0.14], shinL: [0.75, 0, 0], thighR: [-0.12, 0, -0.14], shinR: [0.65, 0, 0], upperArmL: [-1.05, 0, -0.22], upperArmR: [-1.05, 0, 0.32], lowerArmL: [-1.25, 0, 0], lowerArmR: [-1.35, 0, 0], look: 0.3 });
+  // crow-hop airborne: both feet light, hips yaw toward target, ball still in throwing hand
+  const hop = P({ lift: 0.14, hips: [0, -0.55, 0], spine: [0.05, 0, -0.08], chest: [0.05, -0.1, 0], neck: [0, 0.55, 0], thighL: [-0.35, 0, 0.2], shinL: [0.55, 0, 0], thighR: [-0.25, 0, -0.25], shinR: [0.7, 0, 0],
+    upperArmL: [-1.1, 0, 0.55], lowerArmL: [-0.7, 0, 0], upperArmR: [0.35, 0, -0.9], lowerArmR: [-1.45, 0, 0], look: 0.15 });
+  // plant: front (L) foot stamps, weight transfer, hips open side-on
+  const plant = P({ hips: [0, -0.95, 0], spine: [-0.05, 0, -0.1], chest: [0, -0.15, 0], neck: [0, 0.85, 0], thighL: [-0.7, 0, 0.35], shinL: [0.2, 0, 0], footL: [0.05, 0, 0], thighR: [0.15, 0, -0.35], shinR: [0.75, 0, 0], footR: [0.35, 0, 0],
+    upperArmL: [-1.25, 0, 0.75], lowerArmL: [-0.5, 0, 0], upperArmR: [1.15, 0, -1.15], lowerArmR: [-1.55, 0, 0], look: 0.05 });
+  const cock = P({ hips: [0, -1.3, 0], spine: [-0.12, 0, -0.14], chest: [0, -0.22, 0], neck: [0, 1.15, 0], thighL: [-0.6, 0, 0.32], shinL: [0.22, 0, 0], thighR: [0.08, 0, -0.32], shinR: [0.65, 0, 0],
+    upperArmL: [-1.4, 0, 0.95], lowerArmL: [-0.4, 0, 0], upperArmR: [1.7, 0, -1.25], lowerArmR: [-1.65, 0, 0], look: 0 });
+  const release = P({ hips: [0, 0.2, 0], spine: [0.5, 0, 0.12], chest: [0.22, 0.28, 0], neck: [-0.22, 0, 0], thighL: [-0.8, 0, 0.22], shinL: [0.32, 0, 0], thighR: [0.4, 0, -0.22], shinR: [0.95, 0, 0], footR: [0.45, 0, 0],
+    upperArmL: [-0.35, 0, 0.65], lowerArmL: [-0.95, 0, 0], upperArmR: [-2.5, 0, -0.28], lowerArmR: [-0.15, 0, 0], look: 0 });
+  const follow = P({ hips: [0, 0.5, 0], spine: [0.8, 0, 0.12], chest: [0.22, 0.22, 0], neck: [-0.45, 0, 0], thighL: [-0.9, 0, 0.22], shinL: [0.48, 0, 0], thighR: [0.45, 0, -0.12], shinR: [1.15, 0, 0], footR: [0.65, 0, 0],
+    upperArmL: [0.35, 0, 0.45], lowerArmL: [-0.65, 0, 0], upperArmR: [-0.55, 0, 0.75], lowerArmR: [-0.35, 0, 0], look: 0 });
+  const T = THROW_T;
+  if (t < T.gather) return mix(bend, gather, sm(0, T.gather, t));
+  if (t < T.hop) return mix(gather, hop, sm(T.gather, T.hop, t));
+  if (t < T.plant) return mix(hop, plant, sm(T.hop, T.plant, t));
+  if (t < T.cock) return mix(plant, cock, sm(T.plant, T.cock, t));
+  if (t < T.release) return mix(cock, release, sm(T.cock, T.release, t));
+  if (t < T.done) return mix(release, follow, sm(T.release, T.done, t));
+  return mix(follow, POSE.stand, sm(T.done, T.done + 0.45, t));
+}
+// catch celebration: hop with alternating arm pump + ear-friendly bounce (less stiff than locked overhead)
+function celebratePose(t) {
+  const ph = t * 6.2, b = Math.abs(Math.sin(ph)), b2 = Math.abs(Math.sin(ph * 0.5 + 0.4));
+  const armsUp = mix(POSE.stand, POSE.catchHigh, 0.55 + 0.35 * b2);
+  armsUp.upperArmL = [-2.55 - 0.35 * b, 0.15 * Math.sin(ph), -0.55 - 0.2 * b2];
+  armsUp.upperArmR = [-2.55 - 0.25 * b2, -0.15 * Math.sin(ph), 0.55 + 0.2 * b];
+  armsUp.lowerArmL = [-0.35 - 0.4 * b, 0, 0]; armsUp.lowerArmR = [-0.35 - 0.35 * b2, 0, 0];
+  armsUp.thighL = [-0.45 * b, 0, 0.12]; armsUp.thighR = [-0.45 * b2, 0, -0.12];
+  armsUp.shinL = [0.85 * b, 0, 0]; armsUp.shinR = [0.85 * b2, 0, 0];
+  armsUp.spine = [0.05 - 0.12 * b, 0.18 * Math.sin(ph * 0.7), 0];
+  armsUp.hips = [0, 0.12 * Math.sin(ph * 0.7), 0];
+  armsUp.lift = 0.28 * b * (t < 2.4 ? 1 : Math.max(0, 1 - (t - 2.4) / 0.45)); armsUp.look = 0.15; return armsUp;
+}
+
+// ---------------- action timelines: return { pose, dx (lateral, toward side), dy (forward), lift, ballInHand, ballFree, impact } ----------------
+export const ACTIONS = {
+  dive: { lead: 0.40, len: 2.5 }, slide: { lead: 0.48, len: 3.0 }, pickup: { lead: 0.22, len: 1.9 }, catch: { lead: 0.3, len: 3.2 }, keeper: { lead: 0.15, len: 2.1 }, slideMiss: { lead: 0.52, len: 2.6 },
+  runCatch: { lead: 0.3, len: 2.8 }, highCatch: { lead: 0.36, len: 2.9 }, boundaryCatch: { lead: 0.3, len: 3.3 }, drop: { lead: 0.3, len: 2.2 }, diveDrop: { lead: 0.40, len: 2.3 },
+  fumble: { lead: 0.2, len: 0.75 }, through: { lead: 0.2, len: 0.85 }, bobble: { lead: 0.2, len: 0.5 }, backerCollect: { lead: 0, len: 9 },
+};
+export function actionPose(kind, t, o = {}) {
+  const s = o.side || 1;
+  if (kind === 'dive' || kind === 'diveCatch' || kind === 'diveDrop') {
+    // load 0-0.12, launch 0.12-0.40 (airborne, contact ~lead), land/slide 0.40-0.95, get-up kneel 0.95-1.35, stand/throw 1.35-1.9
+    const load = loadPose(s), d = divePose(s, o.low ? 0.7 : 0.25);
+    const hug = mix(d, P({ hips: d.hips.slice(), spine: [0.25, 0, -s * 0.12], chest: [0.15, 0, -s * 0.08], neck: [0.1, 0, s * 0.25],
+      upperArmL: [-1.35, 0, 1.55], upperArmR: [-1.35, 0, -1.55], lowerArmL: [-1.4, 0, 0], lowerArmR: [-1.4, 0, 0],
+      thighL: d.thighL.slice(), thighR: d.thighR.slice(), shinL: d.shinL.slice(), shinR: d.shinR.slice(), footL: d.footL.slice(), footR: d.footR.slice(), look: 0.2 }), 1);
+    const lying = mix(d, P({ hips: [0.3, 0, -s * 1.55], spine: [0.35, 0, -s * 0.05], chest: [0.1, 0, 0], neck: [0.2, 0, s * 0.2],
+      upperArmL: [-0.5, 0, 2.4], upperArmR: [-0.5, 0, -2.4], lowerArmL: [-0.3, 0, 0], lowerArmR: [-0.3, 0, 0],
+      thighL: [0.25, 0, 0.15], thighR: [-0.2, 0, -0.15], shinL: [0.6, 0, 0], shinR: [0.85, 0, 0], look: 0.25 }), 1);
+    let pose, lift = 0, dx = 0, impact = 0;
+    if (t < 0.12) pose = mix(o.from || POSE.ready, load, sm(0, 0.12, t));
+    else if (t < 0.40) { pose = mix(load, d, sm(0.12, 0.34, t)); lift = 0.42 * Math.sin(Math.PI * clamp((t - 0.14) / 0.28, 0, 1)); }
+    else if (t < 0.95) { pose = mix(d, kind === 'diveCatch' ? hug : lying, sm(0.42, 0.88, t)); if (t < 0.55) impact = sm(0.40, 0.48, t) * 28; }
+    else if (t < 1.35) pose = mix(kind === 'diveCatch' ? hug : lying, POSE.kneel, sm(0.95, 1.35, t));
+    else if (t < 1.85) pose = mix(POSE.kneel, kind === 'diveCatch' ? celebratePose(t - 1.35) : POSE.stand, sm(1.35, 1.85, t));
+    else pose = kind === 'diveCatch' ? celebratePose(t - 1.35) : mix(POSE.stand, POSE.stand, 1);
+    dx = (o.reach || 0.65) * sm(0.1, 0.42, t) + 0.4 * sm(0.40, 0.78, t);
+    return { pose, dx, lift, ballInHand: t > 0.40, ground: t > 0.38 && t < 1.4, impact, phase: t < 0.12 ? 'load' : t < 0.40 ? 'launch' : t < 0.95 ? 'land' : t < 1.35 ? 'getUp' : 'recover' };
+  }
+  if (kind === 'slide' || kind === 'slideMiss') {
+    // run-in 0-0.18, drop 0.18-0.28, slide+sweep 0.28-0.85 (gather ~0.55), get-up 0.95-1.55, then throw / groan
+    const run = locoPose(7.2, t * 14.5); let pose, dy = 0, impact = 0;
+    if (t < 0.18) pose = mix(run, slidePose(0), sm(0.08, 0.18, t));
+    else if (t < 0.95) {
+      const sw = kind === 'slide' ? sm(0.32, 0.62, t) : 0.18 * sm(0.32, 0.55, t);
+      pose = slidePose(sw); if (t > 0.2 && t < 0.4) impact = sm(0.2, 0.28, t) * 22;
+    } else if (t < 1.45) pose = mix(slidePose(kind === 'slide' ? 1 : 0.18), POSE.kneel, sm(0.95, 1.45, t));
+    else if (kind === 'slideMiss') pose = mix(POSE.kneel, mix(POSE.dejected, POSE.groan, sm(1.55, 1.9, t)), sm(1.45, 1.85, t));
+    else pose = mix(POSE.kneel, POSE.stand, sm(1.45, 1.85, t));
+    const v0 = 7.4; dy = t < 0.18 ? v0 * t : v0 * 0.18 + v0 * 0.58 / 2 * (1 - Math.pow(1 - clamp((t - 0.18) / 0.58, 0, 1), 2));
+    return { pose, dy, lift: 0, ballInHand: kind === 'slide' && t > 0.55, ground: t > 0.16 && t < 1.45, impact, phase: t < 0.18 ? 'run' : t < 0.95 ? 'slide' : t < 1.45 ? 'getUp' : (kind === 'slideMiss' ? 'groan' : 'recover'), sweep: kind === 'slide' && t > 0.32 && t < 0.7 };
+  }
+  if (kind === 'pickup') {
+    const tp = t < 0.1 ? mix(o.from || locoPose(5, t * 12), throwPose(0), sm(0, 0.1, t)) : throwPose(t - 0.1);
+    const phase = t < 0.1 + THROW_T.gather ? 'gather' : t < 0.1 + THROW_T.hop ? 'hop' : t < 0.1 + THROW_T.plant ? 'plant' : t < 0.1 + THROW_T.release ? 'throw' : 'follow';
+    return { pose: tp, ballInHand: t > 0.2, throwT: 0.1 + THROW_T.release, lift: tp.lift || 0, phase };
+  }
+  if (kind === 'catch') {
+    const high = (o.z || 1) > 1.5, c = high ? POSE.catchHigh : POSE.catchChest; let pose, impact = 0;
+    if (t < 0.28) pose = mix(o.from || POSE.ready, c, sm(0, 0.28, t));
+    else if (t < 0.55) { pose = mix(c, POSE.hugBall, sm(0.28, 0.55, t)); impact = sm(0.28, 0.38, t) * 18; }
+    else pose = mix(POSE.hugBall, celebratePose(t - 0.55), sm(0.55, 0.95, t));
+    return { pose, lift: t > 0.55 ? pose.lift : 0, ballInHand: t > 0.28, impact, phase: t < 0.28 ? 'present' : t < 0.55 ? 'take' : 'celebrate' };
+  }
+  if (kind === 'keeper') {
+    let pose, impact = 0;
+    if (t < 0.12) pose = mix(o.from || POSE.squat, POSE.glovePresent, sm(0, 0.12, t));
+    else if (t < 0.32) { pose = mix(POSE.glovePresent, POSE.gloveTake, sm(0.12, 0.28, t)); impact = sm(0.14, 0.24, t) * 14; }
+    else if (t < 0.7) pose = mix(POSE.gloveTake, POSE.hugBall, sm(0.32, 0.55, t));
+    else pose = mix(POSE.hugBall, POSE.stand, sm(0.7, 1.25, t));
+    return { pose, ballInHand: t > 0.18, impact, phase: t < 0.12 ? 'present' : t < 0.32 ? 'take' : 'settle' };
+  }
+  if (kind === 'runCatch') {
+    // running catch: arrive at sprint, hands present on the run, take ~0.30 with momentum carrying through, decelerate, celebrate
+    const run = locoPose(lerp(7, 1.5, sm(0.3, 0.9, t)), t * 13), present = mix(POSE.catchChest, P({ ...POSE.catchChest, spine: [0.3, 0, 0] }), 0.5);
+    let pose, impact = 0; const legs = (up) => { const p = mix(run, up, 1); for (const k of ['hips', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) p[k] = run[k].slice(); return p; };
+    if (t < 0.3) pose = legs(mix(o.from || run, present, sm(0, 0.26, t)));
+    else if (t < 0.9) { pose = legs(mix(present, POSE.hugBall, sm(0.3, 0.55, t))); impact = sm(0.3, 0.38, t) * 16; if (t > 0.6) pose = mix(pose, POSE.hugBall, sm(0.6, 0.9, t)); }
+    else pose = mix(POSE.hugBall, celebratePose(t - 0.9), sm(0.9, 1.3, t));
+    const dy = 7 * Math.min(t, 0.3) + (t > 0.3 ? 7 * 0.6 / 2 * (1 - Math.pow(1 - clamp((t - 0.3) / 0.6, 0, 1), 2)) : 0);
+    return { pose, dy, lift: t > 0.9 ? pose.lift : 0, ballInHand: t > 0.3, impact, phase: t < 0.3 ? 'present' : t < 0.9 ? 'take+carry' : 'celebrate' };
+  }
+  if (kind === 'highCatch') {
+    // high catch overhead: dip 0–0.14, spring 0.14–0.36 (arms extend, fingers up), take at the top ~0.36, land 0.6, pull in, celebrate
+    const load = P({ ...mix(POSE.ready, POSE.catchHigh, 0.25), thighL: [-0.9, 0, 0.15], thighR: [-0.9, 0, -0.15], shinL: [1.4, 0, 0], shinR: [1.4, 0, 0] });
+    const reach = P({ ...POSE.catchHigh, spine: [-0.22, 0, 0], neck: [0.45, 0, 0], footL: [0.5, 0, 0], footR: [0.5, 0, 0] });
+    let pose, lift = 0, impact = 0;
+    if (t < 0.14) pose = mix(o.from || POSE.ready, load, sm(0, 0.14, t));
+    else if (t < 0.36) { pose = mix(load, reach, sm(0.14, 0.32, t)); lift = 0.38 * Math.sin(Math.PI * 0.5 * clamp((t - 0.14) / 0.22, 0, 1)); }
+    else if (t < 0.62) { pose = mix(reach, POSE.catchChest, sm(0.36, 0.6, t)); lift = 0.38 * Math.cos(Math.PI * 0.5 * clamp((t - 0.36) / 0.24, 0, 1)); impact = sm(0.36, 0.44, t) * 18; }
+    else if (t < 0.95) { pose = mix(POSE.catchChest, POSE.hugBall, sm(0.62, 0.9, t)); if (t < 0.72) pose = mix(pose, load, 0.4 * (1 - sm(0.62, 0.72, t))); }
+    else pose = mix(POSE.hugBall, celebratePose(t - 0.95), sm(0.95, 1.35, t));
+    return { pose, lift: t >= 0.95 ? pose.lift : lift, ballInHand: t > 0.36, impact, phase: t < 0.14 ? 'dip' : t < 0.36 ? 'spring' : t < 0.62 ? 'take+land' : t < 0.95 ? 'secure' : 'celebrate' };
+  }
+  if (kind === 'boundaryCatch') {
+    // near the rope: take at ~0.30, momentum drives him back toward the rope, teeter on the toes with arms out, steady, celebrate
+    const take = mix(POSE.catchChest, POSE.catchHigh, 0.45); let pose, impact = 0, dy = 0;
+    if (t < 0.3) pose = mix(o.from || POSE.ready, take, sm(0, 0.26, t));
+    else if (t < 1.4) { const w = Math.sin((t - 0.3) * 11) * (1 - sm(0.5, 1.4, t)), base = mix(take, POSE.hugBall, sm(0.3, 0.5, t));
+      pose = mix(base, P({ ...base, spine: [-0.2 + 0.25 * w, 0, 0.35 * w], neck: [0.2, 0, -0.3 * w], upperArmL: [-0.4, 0, 1.25 + 0.4 * w], lowerArmL: [-0.2, 0, 0], thighL: [-0.25, 0, 0.1], thighR: [0.15, 0, -0.1], footL: [0.45, 0, 0], footR: [0.45, 0, 0] }), sm(0.4, 0.62, t) * (1 - sm(1.1, 1.4, t)));
+      impact = t < 0.4 ? sm(0.3, 0.38, t) * 16 : 0; dy = -0.8 * sm(0.3, 0.7, t); }
+    else { pose = mix(POSE.hugBall, celebratePose(t - 1.4), sm(1.4, 1.8, t)); dy = -0.8; }
+    return { pose, dy, lift: t > 1.4 ? pose.lift : 0, ballInHand: t > 0.3, impact, phase: t < 0.3 ? 'present' : t < 1.4 ? 'teeter' : 'celebrate' };
+  }
+  if (kind === 'drop') {
+    // drop: hands present 0–0.30, ball bursts out at 0.30 (hands snap open, spine recoils), juggle-grab misses 0.35–0.7, hands to head 0.8–1.6
+    const c = (o.z || 1) > 1.6 ? POSE.catchHigh : POSE.catchChest; let pose, impact = 0;
+    const burst = P({ ...c, spine: [-0.05, 0, 0], neck: [0.25, 0, 0], upperArmL: [-1.9, 0, -0.75], upperArmR: [-1.9, 0, 0.75], lowerArmL: [-0.2, 0, 0], lowerArmR: [-0.2, 0, 0], thighL: [-0.25, 0, 0.12], thighR: [-0.25, 0, -0.12], shinL: [0.4, 0, 0], shinR: [0.4, 0, 0] });
+    const grab = P({ ...POSE.hugBall, spine: [0.65, 0, 0], neck: [-0.2, 0, 0], upperArmL: [-1.05, 0, -0.15], upperArmR: [-1.05, 0, 0.15] });
+    if (t < 0.3) pose = mix(o.from || POSE.ready, c, sm(0, 0.26, t));
+    else if (t < 0.45) { pose = mix(c, burst, sm(0.3, 0.4, t)); impact = sm(0.3, 0.36, t) * 20; }
+    else if (t < 0.75) pose = mix(burst, grab, sm(0.45, 0.65, t));
+    else if (t < 1.7) pose = mix(grab, POSE.groan, sm(0.8, 1.15, t));
+    else pose = mix(POSE.groan, POSE.dejected, sm(1.7, 2.1, t));
+    return { pose, lift: 0, ballInHand: false, impact, phase: t < 0.3 ? 'present' : t < 0.45 ? 'burst' : t < 0.75 ? 'grab' : 'groan' };
+  }
+  // v19 misfields. barrier/hands down 0–lead, then: fumble = ball pops off the palms, juggle, scramble down; through = ball beats the
+  // hands/legs, spine snaps round looking back (turn-and-chase follows from locomotion); bobble = small spill, quick re-grab
+  if (kind === 'fumble' || kind === 'through' || kind === 'bobble') {
+    const low = P({ ...POSE.squat, spine: [0.85, 0, 0], neck: [-0.6, 0, 0], upperArmL: [-0.5, 0, -0.2], upperArmR: [-0.5, 0, 0.2], lowerArmL: [-0.3, 0, 0], lowerArmR: [-0.3, 0, 0] });
+    let pose, impact = 0, dy = 0;
+    if (t < 0.2) pose = mix(o.from || POSE.ready, low, sm(0, 0.18, t));
+    else if (kind === 'through') { const back = P({ ...POSE.ready, spine: [0.3, 0.9 * s, 0], chest: [0.1, 0.5 * s, 0], neck: [0.1, 0.8 * s, 0], upperArmL: [-0.9, 0, 0.4], upperArmR: [-0.6, 0, -0.6] });
+      pose = t < 0.4 ? mix(low, P({ ...low, neck: [0.3, 0, 0], spine: [1.0, 0, 0] }), sm(0.2, 0.3, t)) : mix(low, back, sm(0.4, 0.7, t)); impact = t < 0.3 ? sm(0.2, 0.25, t) * 6 : 0; }
+    else { const pop = P({ ...low, spine: [0.45, 0, 0], neck: [-0.1, 0, 0], upperArmL: [-1.4, 0, -0.5], upperArmR: [-1.4, 0, 0.5], lowerArmL: [-0.6, 0, 0], lowerArmR: [-0.6, 0, 0] }), grab = P({ ...low, spine: [1.0, 0, 0], upperArmL: [-0.2, 0, -0.1], upperArmR: [-0.2, 0, 0.1] });
+      const e = kind === 'bobble' ? 0.5 : 0.75; pose = t < 0.38 ? mix(low, pop, sm(0.2, 0.3, t)) : mix(pop, grab, sm(0.38, e, t)); impact = t < 0.3 ? sm(0.2, 0.26, t) * 10 : 0; dy = kind === 'fumble' ? 0.3 * sm(0.4, 0.75, t) : 0; }
+    return { pose, dy, lift: 0, ballInHand: false, impact, phase: t < 0.2 ? 'barrier' : kind };
+  }
+  // backer-up: arrive, crouch side-on behind the stumps with hands together low, collect if the throw reaches
+  if (kind === 'backerCollect') { const crouch = P({ ...POSE.squat, spine: [0.7, 0, 0], neck: [-0.55, 0, 0], upperArmL: [-0.7, 0, -0.3], upperArmR: [-0.7, 0, 0.3], lowerArmL: [-0.5, 0, 0], lowerArmR: [-0.5, 0, 0] });
+    const pose = o.collect != null && t > o.collect ? mix(crouch, POSE.hugBall, sm(o.collect, o.collect + 0.25, t)) : mix(o.from || POSE.ready, crouch, sm(0, 0.3, t)); return { pose, lift: 0, ballInHand: o.collect != null && t > o.collect + 0.1, phase: 'backer' }; }
+  if (kind === 'celebrate') { const p = celebratePose(t); return { pose: p, lift: p.lift, phase: 'celebrate' }; }
+  return { pose: POSE.stand };
+}
+
+// ---------------- apply pose to rig ----------------
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), UPW = V(0, 0, 1), _v = V(0, 0, 0);
+const GROUND_PTS = [['toeL', 0.05], ['toeR', 0.05], ['footL', 0.06], ['footR', 0.06], ['shinL', 0.08], ['shinR', 0.08], ['handEndL', 0.06], ['handEndR', 0.06], ['lowerArmL', 0.07], ['lowerArmR', 0.07], ['hips', 0.24], ['spine', 0.27], ['chest', 0.22], ['headTop', 0.12], ['head', 0.17]];
+export function applyFielderPose(f, pose, worldPos, heading, dt, opts = {}) {
+  const B = f.bones, g = f.group;
+  for (const k in B) B[k].quaternion.identity(); B.root.scale.setScalar(F_SCALE); B.hips.position.set(0, 0.48, 0);
+  for (const k of KEYS) B[k].rotation.set(pose[k][0], pose[k][1], pose[k][2], 'YXZ');
+  const hx = Math.cos(heading), hy = Math.sin(heading); _m.makeBasis(V(-hy, hx, 0), UPW, V(hx, hy, 0)); g.quaternion.setFromRotationMatrix(_m);
+  g.position.set(worldPos.x, worldPos.y, 0); g.updateMatrixWorld(true);
+  // ground contact: lowest body point sits on the grass (+ airborne lift)
+  let minZ = 1e9; for (const [n, r] of GROUND_PTS) { B[n].getWorldPosition(_v); minZ = Math.min(minZ, _v.z - r * F_SCALE); }
+  g.position.z = -minZ + (pose.lift || 0) + (opts.lift || 0); g.updateMatrixWorld(true);
+  // head: track the ball (roll-free), weighted by pose.look
+  const look = (pose.look === undefined ? 1 : pose.look) * (opts.lookW === undefined ? 1 : opts.lookW);
+  if (opts.lookAt && look > 0.01) { B.head.updateWorldMatrix(true, false); const hp = V().setFromMatrixPosition(B.head.matrixWorld), des = opts.lookAt.clone().sub(hp).normalize();
+    B.head.getWorldQuaternion(_q); const fwd = V(0, 0, 1).applyQuaternion(_q); if (fwd.dot(des) > -0.2) { const xA = UPW.clone().cross(des).normalize(), yA = des.clone().cross(xA); const qL = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, des));
+      const tgt = _q.clone().slerp(qL, 0.75 * look); B.head.parent.getWorldQuaternion(_q); B.head.quaternion.copy(_q.invert().multiply(tgt)); B.head.updateMatrixWorld(true); } }
+  // spring ears driven by head acceleration (head-local), stiff bases / floppy tips, same model as Scout
+  B.head.updateWorldMatrix(true, false); const hp = V().setFromMatrixPosition(B.head.matrixWorld); const ddt = Math.max(1e-3, dt);
+  const vel = f.first || !f.prevHead ? V() : hp.clone().sub(f.prevHead).divideScalar(ddt); const acc = f.first ? V() : vel.clone().sub(f.prevVel).divideScalar(ddt);
+  f.prevHead = hp; f.prevVel = vel; f.first = false; B.head.getWorldQuaternion(_q); const aL = acc.clone().applyQuaternion(_q.clone().invert()).clampLength(0, 60);
+  // impact impulse (dive land / slide / catch / glove take): shove ears forward+out briefly so springs react
+  if (opts.impact) { aL.z += opts.impact * 0.55; aL.x += (opts.impactSide || 0) * opts.impact * 0.35; aL.clampLength(0, 90); }
+  const upL = V(0, 0, 1).applyQuaternion(_q.clone().invert()); const qUp = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), upL), 0.45);
+  const restL = [-0.05, -0.1, -0.24], restR = [0.07, 0.15, 0.32], tt = (opts.time || 0);
+  for (const s of ['L', 'R']) { const sp = f.ears[s], rest = s === 'L' ? restL : restR;
+    for (let i = 0; i < 3; i++) { const e = sp[i], gain = 0.004 * (i + 1), lim = 0.3 + 0.12 * i;
+      const tx = clamp(aL.z * gain, -lim, lim) + (opts.droop || 0) * (0.3 + 0.2 * i), tz = clamp(-aL.x * gain * 0.6, -lim * 0.6, lim * 0.6) + Math.sin(tt * 2.3 + i * 0.7 + (s === 'L' ? 0 : 1.3)) * 0.02 * (i + 1);
+      if (dt > 0) { const k = opts.impact ? 95 : 72, c = opts.impact ? 14 : 9.5, n = Math.ceil(dt / 0.008), h = dt / n; for (let j = 0; j < n; j++) { e.vx += (k * (tx - e.ox) - c * e.vx) * h; e.vz += (k * (tz - e.oz) - c * e.vz) * h; e.ox += e.vx * h; e.oz += e.vz * h; } } else { e.ox = tx; e.oz = tz; }
+      const bone = B[`ear${s}${i}`]; bone.rotation.set(e.ox, 0, rest[i] + e.oz, 'XYZ'); if (i === 0) bone.quaternion.premultiply(qUp); } }
+  B.root.updateMatrixWorld(true);
+}
+export function handWorld(f, side = 'R') { const v = V(); f.bones['handEnd' + side].getWorldPosition(v); return v; }
+
+// ---------------- in-game director ----------------
+// t3: sim (x, y, z) -> three. Everything here reads S; nothing writes to it.
+// v25: free flight of an unhit ball past the stumps until it reaches the keeper's line (sim coords; same g / bounce model as the sim)
+function keeperFlight(S, C, F) { const b = { ...S.ball }, d = S.d || {}, dt = 1 / 120, pts = []; let t = 0;
+  while (t < 2.5 && b.y < F.y0 - 0.2) { b.vz -= C.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.z <= 0 && b.vz < 0) { b.z = 0; b.vz = -b.vz * (b.bounced ? 0.4 : (d.bounceE || 0.55)); b.vy *= 0.9; b.bounced = true; } t += dt; pts.push([b.x, b.y, b.z]); }
+  const tArr = t, at = tt => { const k = Math.min(pts.length - 1, Math.max(0, Math.round(tt / dt) - 1)); return pts[k] || [S.ball.x, S.ball.y, S.ball.z]; };
+  return { S, tArr, at, bx: b.x }; }
+const RETURN_AFTER_S = 3.2, RETURN_SPEED = 3.4, RETURN_SNAP_M = 14; // v25 between-ball return: start after the play settles, jog pace, snap beyond this
+export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
+  const team = C0.fielders.map(([n]) => { const f = buildFielder({ keeper: n === 'keeper' }); f.name = n; scene.add(f.group); f.shadow = blobFn ? blobFn(0.42, 0.33) : null; if (f.shadow) scene.add(f.shadow); return f; });
+  let curS = null, plan = null, post = 0, lastTick = -1, vis = null, wall = 0;
+  const plans = new WeakMap(); let events = [], emitted = 0, lastNow = -1;
+  // Audio/behaviour hooks: deterministic schedule in sim seconds (from S.tick / plan.finishTick), emitted once when the visual clock passes them.
+  // Listen with window.addEventListener('scout-fielder', e => e.detail) or read window.__FIELD_EVENTS. detail = { type, t, fielder, name, x, y }.
+  function schedule(S, C) { const hz = C.hz, rel = S.releaseTick / hz, ev = [];
+    S.fielders.forEach((F, i) => { if (i > 0 && !F.close) ev.push({ type: 'walkIn', t: rel * 0.12, fielder: i }); /* v25: close catchers stay crouched */ ev.push({ type: 'set', t: rel * 0.9, fielder: i }); });
+    if (plan) { const fin = plan.finishTick / hz, hit = plan.hitTick / hz; ev.push({ type: 'ballHit', t: hit, fielder: -1 });
+      plan.chasers.forEach((c, i) => { if (c) ev.push({ type: 'chaseCall', t: hit + (i <= 1 ? C.keeperReact : C.fielderReact), fielder: i }); });
+      const a = plan.actor, k = plan.kind;
+      if (k === 'diveStop' || k === 'diveCatch') {
+        ev.push({ type: 'diveStart', t: fin - ACTIONS.dive.lead, fielder: a }, { type: 'diveLand', t: fin, fielder: a });
+        ev.push({ type: 'getUp', t: fin + (0.95 - ACTIONS.dive.lead), fielder: a });
+      }
+      if (k === 'slideStop' || k === 'slideMiss') {
+        ev.push({ type: 'slideStart', t: fin - ACTIONS.slide.lead, fielder: a });
+        if (k === 'slideStop') ev.push({ type: 'sweep', t: fin - ACTIONS.slide.lead + 0.45, fielder: a });
+        ev.push({ type: 'getUp', t: fin - ACTIONS.slide.lead + 1.05, fielder: a });
+      }
+      if (/atch/.test(k)) {
+        ev.push({ type: 'catch', t: fin, fielder: a }, { type: 'celebrate', t: fin + 0.55, fielder: a });
+        if (k === 'keeperCatch' || k === 'keeperTake') ev.push({ type: 'gloveTake', t: fin, fielder: a });
+      }
+      if (k === 'keeperTake') ev.push({ type: 'gloveTake', t: fin, fielder: a });
+      if (k === 'slideMiss') ev.push({ type: 'nearMiss', t: fin, fielder: a }, { type: 'groan', t: fin + 1.5, fielder: a });
+      if (/diveCatch|diveStop/.test(k) && Math.abs(plan.lat || 0) > 1.2) ev.push({ type: 'nearMiss', t: fin - 0.05, fielder: a });
+      // crow-hop lands just before cock on pickups; after get-up on dive/slide stops
+      const crowT = { pickup: 0.1 + THROW_T.hop - ACTIONS.pickup.lead, diveStop: 1.85 + THROW_T.hop - 0.3 - ACTIONS.dive.lead, slideStop: 1.85 + THROW_T.hop - 0.3 - ACTIONS.slide.lead }[k];
+      if (crowT !== undefined) ev.push({ type: 'crowHop', t: fin + crowT, fielder: a });
+      const thr = { pickup: 0.1 + THROW_T.release - ACTIONS.pickup.lead, diveStop: 1.85 + 0.44 - ACTIONS.dive.lead, slideStop: 1.85 + 0.44 - ACTIONS.slide.lead }[k];
+      if (thr !== undefined) ev.push({ type: 'throw', t: fin + thr, fielder: a }, { type: 'throwArrive', t: fin + thr + Math.hypot(plan.ball[0] - plan.throwTo[0], plan.ball[1] - plan.throwTo[1]) / C.throwSpeed, fielder: plan.throwTo[1] > 0 ? 0 : -2 });
+      for (const m of plan.misfields || []) ev.push({ type: 'misfield', kind: m.kind, t: m.tick / hz, fielder: m.fielder }, { type: 'groan', t: m.tick / hz + 0.5, fielder: m.fielder });
+      if (plan.backer && plan.backer.i >= 0) ev.push({ type: 'backerUp', t: fin + 0.3, fielder: plan.backer.i });
+      if (plan.overthrow && thr !== undefined) { const ta = fin + thr + Math.hypot(plan.ball[0] - plan.throwTo[0], plan.ball[1] - plan.throwTo[1]) / C.throwSpeed; ev.push({ type: plan.overthrow.stopped ? 'backerSave' : 'overthrow', t: ta, fielder: plan.backer ? plan.backer.i : -1, boundary: !!plan.overthrow.boundary }); }
+      if (plan.drop) { const dt0 = plan.drop.tick / hz; ev.push({ type: 'drop', t: dt0, fielder: plan.drop.fielder, catchType: plan.drop.type, pDrop: plan.drop.p }, { type: 'groan', t: dt0 + 0.85, fielder: plan.drop.fielder }); }
+      if (k === 'runCatch' || k === 'highCatch' || k === 'boundaryCatch') ev.push({ type: k, t: fin, fielder: a });
+      if (k === 'six') ev.push({ type: 'groan', t: fin, fielder: -1 }); }
+    return ev.sort((x, y) => x.t - y.t).map(e => ({ ...e, t: +e.t.toFixed(4), name: e.fielder >= 0 ? S.fielders[e.fielder].n : null })); }
+  function reset(S) { const prevVis = vis; curS = S; plan = null; events = []; post = 0; vis = S.fielders.map(F => ({ x: F.x, y: F.y }));
+    // v25: carry each fielder's last visual spot into the next ball so they jog back to their mark instead of snapping (far ones snap)
+    team.forEach((f, i) => { const pv = prevVis && prevVis[i], F0 = S.fielders[i]; f.carry = pv && F0 && Math.hypot(pv.x - F0.x0, pv.y - F0.y0) < RETURN_SNAP_M ? { x: pv.x, y: pv.y } : null; if (f.carry) vis[i] = { x: pv.x, y: pv.y }; }); team.forEach(f => { f.first = true; const F0 = S.fielders[team.indexOf(f)]; f.heading = Math.atan2(-(C0.stumpsY - F0.y), -F0.x); f.act = null; }); }
+  const F_y = (S, f) => S.fielders[team.indexOf(f)].y;
+  function update(S, C, dtReal, opt = {}) {
+    if (S !== curS) reset(S);
+    wall += dtReal; const hz = C.hz, tSim = S.tick / hz, rel = S.releaseTick / hz;
+    if (S.phase === 'done') post = opt.post !== undefined ? opt.post : post + dtReal * (opt.timeScale === undefined ? 1 : opt.timeScale); else post = 0;
+    if (S.hit && !plan) { plan = plans.get(S) || planBall(Sim, S); plans.set(S, plan); events = schedule(S, C); }
+    if (!events.length || S !== curS) events = schedule(S, C);
+    const tNow = S.phase === 'done' && plan ? plan.finishTick / hz + post : tSim; // continuous visual clock (sim time, then extrapolated after the finish)
+    const tHit = S.hit ? S.hit.tick / hz : null, sup = plan ? supportTargets(C, S, plan) : null, dtv = opt.dtVis !== undefined ? opt.dtVis : dtReal;
+    const ballSim = S.ball, ballW = t3(ballSim.x, ballSim.y, Math.max(0.06, ballSim.z)); let ballOverride = null;
+    const striker = [0, C.stumpsY];
+    team.forEach((f, i) => {
+      const F = S.fielders[i], v = vis[i]; let pose = null, x = F.x, y = F.y, lookAt = ballW, desiredHead = null, extra = {}, act = null;
+      const isActor = plan && plan.actor === i, keeper = i === 0, WI = C.fieldSets && C.fieldSets.walkIn, walkM = keeper || F.close ? 0 : WI ? (F.kind === 'deep' ? WI.deep : WI.ring) : 3.2;
+      // ---- pre-delivery: walk in with the bowler, set at release ----
+      if (!S.hit) {
+        const p = clamp(tSim / rel, 0, 1.2), walk = walkM * (1 - sm(0.12, 0.92, p)), dx = F.x0 - striker[0], dy = F.y0 - striker[1], l = Math.hypot(dx, dy) || 1;
+        x = F.x0 + dx / l * walk; y = F.y0 + dy / l * walk; desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x);
+        let speed = walkM * (sm(0.12, 0.92, p + 0.01) - sm(0.12, 0.92, p)) / 0.01 / rel;
+        if (f.carry) { const cw = sm(0, 0.6, p), cx = lerp(f.carry.x, x, cw), cy = lerp(f.carry.y, y, cw), dd = Math.hypot(cx - v.x, cy - v.y); if (dtv > 0 && tSim > 0) speed = Math.max(speed, dd / dtv); x = cx; y = cy; if (cw >= 1) f.carry = null;
+          desiredHead = Math.atan2(-(y - v.y) || -(striker[1] - y), (x - v.x) || (striker[0] - x)); if (cw > 0.8) desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x); }
+        f.phase += speed * dtv / 0.55;
+        const setW = F.close ? sm(0.55, 0.85, p) : sm(0.84, 1.0, p); // v25: close catchers are crouched before the bowler reaches the crease
+        pose = keeper ? mix(POSE.stand, mix(POSE.squat, POSE.glovePresent, 0.35), sm(0.55, 0.9, p)) : mix(mix(POSE.stand, locoPose(speed, f.phase), sm(0.02, 0.3, speed)), POSE.ready, setW);
+        if (keeper && S.phase === 'flight') pose = mix(POSE.glovePresent, POSE.gloveTake, sm(0.25, 1.35, ballSim.z) * sm(5, 0, Math.abs(ballSim.y - C.stumpsY)));
+        lookAt = S.phase === 'flight' ? ballW : t3(0.5, -C.stumpsY, 2.0);
+        // v25: keeper standing back (or up) takes the ball the batter didn't hit. The sim ends the ball 3.5 m behind the stumps; the
+        // visual carries it on (same gravity / bounce) into the gloves wherever the keeper stands, and he shuffles across to it.
+        if (keeper && S.phase === 'done' && S.result && /^(beaten|left|STUMPED)/.test(S.result.how || '')) {
+          const kf = f.kflight && f.kflight.S === S ? f.kflight : (f.kflight = keeperFlight(S, C, F)); const tA = kf.tArr, ta = post - tA + ACTIONS.keeper.lead;
+          x = F.x0 + clamp(kf.bx - F.x0, -1.6, 1.6) * sm(-0.45, -0.05, post - tA); y = F.y0;
+          if (ta >= 0) { const r = actionPose('keeper', ta, { from: POSE.glovePresent }); pose = r.pose; extra.impact = r.impact || 0; extra.kHold = ta > 0.15; } else pose = mix(mix(POSE.squat, POSE.glovePresent, 0.35), POSE.glovePresent, sm(-0.6, -0.1, post - tA));
+          extra.kBall = post < tA ? kf.at(post) : null; lookAt = extra.kBall ? t3(extra.kBall[0], extra.kBall[1], Math.max(0.06, extra.kBall[2])) : ballW; desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x);
+        }
+      } else {
+        // ---- after contact ----
+        const chasing = F.chase || (plan && plan.chasers[i]);
+        // primary uses sim chase; second chaser keeps jogging visually toward the ball after finish so they don't freeze mid-stride
+        if (chasing && !(S.phase === 'done' && !isActor && plan)) { x = F.x; y = F.y; }
+        else if (chasing && S.phase === 'done' && !isActor && plan && post < 2.2) {
+          const [bx, by] = plan.ball, dx = bx - v.x, dy = by - v.y, l = Math.hypot(dx, dy);
+          const st = Math.min(l, 6.4 * dtv); if (l > 1.2) { x = v.x + dx / l * st; y = v.y + dy / l * st; } else { x = v.x; y = v.y; }
+        } else if (sup && sup[i]) { const [tx, ty] = sup[i], dx = tx - v.x, dy = ty - v.y, l = Math.hypot(dx, dy), st = Math.min(l, 3.6 * dtv * (tNow > tHit + 0.35 ? 1 : 0)); x = v.x + (l > 1e-6 ? dx / l * st : 0); y = v.y + (l > 1e-6 ? dy / l * st : 0); }
+        if (isActor && plan.kind !== 'none' && plan.kind !== 'six') {
+          const map = { runCatch: 'runCatch', highCatch: 'highCatch', boundaryCatch: 'boundaryCatch', diveCatch: 'diveCatch', diveStop: 'dive', slideStop: 'slide', slideMiss: 'slideMiss', pickup: 'pickup', catch: 'catch', keeperCatch: 'keeper', keeperTake: 'keeper' }, kind = map[plan.kind];
+          const A = ACTIONS[kind === 'diveCatch' ? 'dive' : kind] || ACTIONS.pickup, tStart = plan.finishTick / hz - A.lead, ta = tNow - tStart;
+          if (ta >= 0) act = { kind, ta, tStart };
+        }
+        // dropped catch: the dropper plays the spill (or a dive that doesn't hold) until the loose ball is gathered
+        if (plan && plan.drop && plan.drop.fielder === i) {
+          const dk = plan.drop.type === 'diving' ? 'diveDrop' : 'drop', A = ACTIONS[dk], tStart = plan.drop.tick / hz - A.lead, ta = tNow - tStart;
+          if (ta >= 0 && ta < A.len && !(isActor && act)) act = { kind: dk, ta, tStart };
+        }
+        // v19 misfield: the fielder plays the fumble / through-the-legs / bobble at the sim's misfield tick, then chases (locomotion)
+        if (plan && plan.misfields && !act) for (const m of plan.misfields) if (m.fielder === i) { const mk = /through/.test(m.kind) ? 'through' : m.kind, A = ACTIONS[mk], tStart = m.tick / hz - A.lead, ta = tNow - tStart;
+          if (ta >= 0 && ta < A.len) act = { kind: mk, ta, tStart }; }
+        // v19 backing-up: after the gather the backer runs to the line of the throw behind the stumps and crouches; the deeper helper covers behind the chaser
+        if (plan && S.phase === 'done' && !act) {
+          const goTo = (tx, ty, spd) => { const dx = tx - v.x, dy = ty - v.y, l = Math.hypot(dx, dy), st = Math.min(l, spd * dtv); x = v.x + (l > 1e-6 ? dx / l * st : 0); y = v.y + (l > 1e-6 ? dy / l * st : 0); return l; };
+          if (plan.helper && plan.helper.i === i && post < 4) goTo(plan.helper.to[0], plan.helper.to[1], 5.5);
+          if (plan.backer && plan.backer.i === i) { const l = goTo(plan.backer.to[0], plan.backer.to[1], 6.0);
+            if (l < 0.4) { f.backT = (f.backT || 0) + dtv; const ot = plan.overthrow; act = { kind: 'backerCollect', ta: f.backT, collect: ot && ot.stopped ? 0.6 : null }; } else f.backT = 0; }
+        }
+        // v25: between balls, once the play is over, everyone but the actor jogs back toward their mark (the next ball's run-up finishes the trip)
+        if (S.phase === 'done' && plan && post > RETURN_AFTER_S && !act && !isActor && !(plan.backer && plan.backer.i === i)) { const dx = F.x0 - v.x, dy = F.y0 - v.y, l = Math.hypot(dx, dy), st = Math.min(l, RETURN_SPEED * dtv); if (l > 0.3) { x = v.x + dx / l * st; y = v.y + dy / l * st; } }
+        const prevSpeed = f.speed;
+        if (!act) { // locomotion from visual displacement
+          const sp = dtv > 0 ? Math.hypot(x - v.x, y - v.y) / dtv : prevSpeed; f.speed = lerp(prevSpeed, sp, 1 - Math.exp(-dtv * 10));
+          f.phase += f.speed * dtv / lerp(0.55, 1.15, sm(1, 7, f.speed)) * Math.PI;
+          const watching = S.phase === 'done' && plan && /CAUGHT/.test(plan.result.how) && Math.hypot(x - plan.ball[0], y - plan.ball[1]) < 30;
+          const secondChase = chasing && !isActor;
+          pose = f.speed > (secondChase ? 0.15 : 0.25) ? locoPose(Math.max(f.speed, secondChase ? 3.2 : 0), f.phase) : (tNow - tHit < 0.6 && !keeper ? POSE.ready : keeper ? mix(POSE.ready, POSE.stand, sm(0.3, 1.0, tNow - tHit)) : POSE.stand);
+          if (watching && post > 0.4) pose = celebratePose(post + i * 0.37);
+          if (f.speed > 0.35 || secondChase) desiredHead = Math.atan2(-(y - v.y) || -(plan ? plan.ball[1] - y : 0), (x - v.x) || (plan ? plan.ball[0] - x : 1));
+          if (S.phase === 'done' && plan && plan.kind === 'slideMiss' && post > 0.6 && !chasing) pose = POSE.stand;
+          if (S.phase === 'done' && plan && plan.kind === 'slideMiss' && isActor && post > 1.4) pose = mix(POSE.dejected, POSE.groan, sm(1.4, 1.9, post));
+        } else {
+          const side = (() => { const bx = plan.ball[0] - F.x, by = plan.ball[1] - F.y, hx = Math.cos(f.heading), hy = Math.sin(f.heading); const L3 = [-hy, hx], b3 = [bx, -by]; return (b3[0] * L3[0] + b3[1] * L3[1]) >= 0 ? 1 : -1; })();
+          if (!f.act || f.act.kind !== act.kind) { f.act = { kind: act.kind, side, from: f.pose || POSE.ready, head: f.heading, x0: x, y0: y }; }
+          const r = actionPose(act.kind, act.ta, { side: f.act.side, from: f.act.from, reach: clamp(Math.abs(plan.lat || 0.8) - 0.9, 0.2, 0.9), low: plan.ball[2] < 0.4, z: act.kind === 'drop' || act.kind === 'diveDrop' ? plan.drop.z : plan.ball[2], collect: act.collect });
+          pose = r.pose; extra.lift = r.lift || 0; extra.impact = r.impact || 0; extra.impactSide = f.act.side; extra.phase = r.phase;
+          const hx = Math.cos(f.act.head), hy = Math.sin(f.act.head); // three-space heading at action start
+          const lx = -hy * (r.dx || 0) * f.act.side + hx * (r.dy || 0), ly = hx * (r.dx || 0) * f.act.side + hy * (r.dy || 0); // three offset
+          x += lx; y -= ly; desiredHead = f.act.head; f.speed = 0;
+          // throw phase: crow-hop → plant → release; dive/slide get up first then throwPose
+          const throwFrom = act.kind === 'pickup' ? 0.1 : act.kind === 'dive' ? 1.85 : act.kind === 'slide' ? 1.85 : null;
+          if (throwFrom !== null && act.ta > throwFrom) { const tt = act.ta - throwFrom + (act.kind === 'pickup' ? 0 : 0.3); if (act.kind !== 'pickup') pose = mix(POSE.stand, throwPose(tt), sm(0, 0.18, act.ta - throwFrom));
+            const [tx, ty] = plan.throwTo; desiredHead = Math.atan2(-(ty - y), tx - x); f.act.throwAt = f.act.throwAt || null;
+            const relT = THROW_T.release - (act.kind === 'pickup' ? 0 : 0.3);
+            if (act.ta - throwFrom >= relT) { if (!f.act.rel) f.act.rel = { p: null }; }
+            extra.throw = { tt, relT, target: plan.throwTo, since: act.ta - throwFrom - relT }; }
+          if (r.ballInHand) extra.holdBall = true;
+          lookAt = t3(plan.ball[0], plan.ball[1], Math.max(0.1, plan.ball[2]));
+        }
+        if (S.phase === 'done' && !act && f.speed < 0.3) desiredHead = desiredHead === null ? Math.atan2(-(plan.ball[1] - y), plan.ball[0] - x) : desiredHead;
+        if (desiredHead === null && f.speed < 0.3) desiredHead = Math.atan2(-(ballSim.y - y), ballSim.x - x);
+      }
+      v.x = x; v.y = y;
+      if (desiredHead !== null) { let d = desiredHead - f.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); f.heading += d * (1 - Math.exp(-dtv * (act ? 20 : 9))); }
+      // smooth pose blending (critically damped toward target; actions already blend internally so follow them tightly)
+      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose;
+      const wp = t3(x, y, 0); const show = !(opt.hideBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
+      if (!f.group.visible) return;
+      applyFielderPose(f, f.pose, wp, f.heading, dtv, { lookAt, lift: extra.lift || 0, time: tNow + i, impact: extra.impact || 0, impactSide: extra.impactSide || 0 });
+      if (f.shadow) { f.shadow.position.set(f.group.position.x, f.group.position.y, 0.02); const hipW = V(); f.bones.hips.getWorldPosition(hipW); f.shadow.position.x = hipW.x; f.shadow.position.y = hipW.y; f.shadow.scale.setScalar(1 + (f.group.position.z > 0.05 ? 0.1 : 0)); }
+      if (isActor && S.phase === 'done' && (extra.holdBall || extra.throw)) {
+        const hand = handWorld(f, 'R');
+        if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, end = t3(tx, ty, 0.9); const start = f.act.relPos || (f.act.relPos = hand.clone());
+          const flight = start.distanceTo(end) / C.throwSpeed, u = clamp(st / flight, 0, 1); ballOverride = start.clone().lerp(end, u); ballOverride.z += Math.sin(Math.PI * u) * Math.min(4, start.distanceTo(end) * 0.06);
+          const OT = plan.overthrow; if (OT && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), v0 = OT.v0 || C.throwSpeed * C.fieldErr.passKeep, a = C.rollDecel, Dm = OT.boundary ? 1e9 : OT.rollM != null ? OT.rollM : 5, /* v26.3: sim gives the pace past the stumps and where it was stopped */ tt = Math.min(st - flight, v0 / a), D = Math.min(Dm, v0 * tt - 0.5 * a * tt * tt);
+            ballOverride = end.clone().addScaledVector(dir, Math.max(0, D)); ballOverride.z = 0.05; } }
+        else if (extra.holdBall) { const hL = handWorld(f, 'L'); ballOverride = act && /catch|Catch|keeper/.test(act.kind) ? hand.clone().lerp(hL, 0.5) : hand; }
+      }
+      if (keeper && extra.kBall) ballOverride = t3(extra.kBall[0], extra.kBall[1], Math.max(0.058, extra.kBall[2])); else if (keeper && extra.kHold) ballOverride = handWorld(f, 'R').lerp(handWorld(f, 'L'), 0.5);
+      if (isActor && S.phase !== 'done' && act && extra.holdBall && plan.kind !== 'slideMiss') { /* ball still live in the sim: leave it */ }
+    });
+    if (S.phase === 'done' && plan && plan.kind === 'slideMiss') { const tt = Math.min(post, 1.4); const vx = plan.ballV[0], vy = plan.ballV[1]; ballOverride = t3(plan.ball[0] + vx * tt * (1 - tt / 3), plan.ball[1] + vy * tt * (1 - tt / 3), 0.06); }
+    window.__FIELD_EVENTS = events; if (tNow < lastNow - 1e-6) emitted = 0; lastNow = tNow;
+    for (const e of events) if (!e.done && e.t <= tNow + 1e-9) { e.done = true; const f = team[e.fielder]; const d = { ...e, x: f ? f.group.position.x : 0, y: f ? -f.group.position.y : 0 }; delete d.done;
+      if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('scout-fielder', { detail: d })); if (opt.onEvent) opt.onEvent(d); }
+    return { ballOverride, plan, events };
+  }
+  return { team, update, get plan() { return plan; } };
+}
+export const mixPose = mix, locoPoseExport = locoPose, makePose = P, divePoseExport = divePose;
+// recolour/show the white-ball vest on every fielder-built rabbit under root (null colour = hide, i.e. Test whites)
+export function setKit(root, color) { root.traverse(o => { if (o.userData && o.userData.kitVest) { o.visible = color != null; if (color != null) o.material.color.setHex(color); } }); }

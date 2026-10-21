@@ -1,0 +1,5 @@
+# preview-page bundles: rebuildable from src/ with build.sh (not used by the game)
+prototype/*_sheet.bundle.js
+prototype/bake_export.bundle.js
+prototype/venue_capture.bundle.js
+node_modules/

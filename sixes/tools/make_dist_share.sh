@@ -1,0 +1,44 @@
+#!/bin/sh
+# Builds /workspace/scout-smash/dist-share (Scout Sixes, MM Studios): game files only, no sculpt data, no QA pages/shots/backups.
+set -e
+P=${P:-/workspace/scout-smash/prototype}; D=/workspace/scout-smash/dist-share
+export NODE_PATH=${NODE_PATH:-/tmp/pp/node_modules}
+rm -rf "$D"; mkdir -p "$D/assets/ui"
+cd "$P"
+HASH=$(cat config.js sim.js shotinput.js main.js src/*.js src/ui/*.js src/venues/*.js 2>/dev/null | md5sum | cut -c1-7)
+VER="v26.2-share · $(date +%Y-%m-%d) · $HASH"
+# app3d bundle with the Blender sculpt stubbed out (v24 body only)
+cat > /tmp/share_build.cjs <<'J'
+const { build } = require(process.env.NODE_PATH + '/esbuild');
+(async () => {
+const stub = { name: 'no-sculpt', setup(b) {
+  b.onResolve({ filter: /scout_sculpt_(data|tex)\.js$/ }, a => ({ path: a.path, namespace: 'stub' }));
+  b.onLoad({ filter: /.*/, namespace: 'stub' }, a => ({ contents: /tex/.test(a.path) ? 'export const SCULPT_TEX = {};' : 'export const SCULPT_DATA = { ear: null };', loader: 'js' })); } };
+await build({ entryPoints: ['src/app3d.js'], bundle: true, format: 'iife', minify: true, outfile: process.env.OUT, plugins: [stub],
+  define: { 'process.env.ARMDBG': 'undefined' }, logLevel: 'warning', nodePaths: [process.env.NODE_PATH] });
+})().catch(e => { console.error(e); process.exit(1); });
+J
+cp /tmp/share_build.cjs "$P/.share_build.cjs"; OUT="$D/app3d.bundle.js" node "$P/.share_build.cjs"; rm "$P/.share_build.cjs"
+cp config.js sim.js shotinput.js main.js "$D/"
+sed "s|window.SS_VERSION = window.SS_VERSION \|\| 'v23-share (dev)'|window.SS_VERSION = '$VER'|" index.html > "$D/index.html"
+cp assets/textures.js assets/audio.bundle.js assets/ui.css assets/LICENSES.md "$D/assets/"
+cp -r assets/lightmaps assets/audio assets/fonts assets/textures assets/models "$D/assets/"
+rm -f "$D"/assets/textures/*.md
+cp -r assets/ui/logo "$D/assets/ui/"
+cp assets/ui/logo/logo-c-roundel.svg "$D/favicon.svg"
+cp assets/ui/mm-ears.png assets/ui/mm-ears-cream.png "$D/assets/ui/"  # publisher credit mark (never the wordmark)
+cp /workspace/scout-smash/art/share/favicon-32.png /workspace/scout-smash/art/share/apple-touch-icon.png /workspace/scout-smash/art/share/og.png /workspace/scout-smash/art/share/icon-192.png /workspace/scout-smash/art/share/icon-512.png "$D/"
+cp /workspace/scout-smash/art/share/apple-touch-icon-167.png /workspace/scout-smash/art/share/apple-touch-icon-152.png /workspace/scout-smash/art/share/icon-512-maskable.png "$D/"  # v26.1 opaque full-bleed icons
+mkdir -p "$D/launch" && cp /workspace/scout-smash/art/share/launch/launch-*.png "$D/launch/"  # v26.1 iOS home-screen launch images
+cp manifest.webmanifest "$D/"  # v25.1 Scout Sixes
+cat > "$D/vercel.json" <<'J'
+{ "headers": [
+  { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] },
+  { "source": "/(.*).js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] },
+  { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] } ] }
+J
+find "$D" -name '*.bak*' -delete
+! grep -rl "SCULPT_DATA = {" "$D" >/dev/null || { echo "sculpt data leaked"; exit 1; }
+! grep -rIil "magicmarkets\|scout smash" "$D" || { echo "old brand text in dist"; exit 1; }
+! ls "$D"/assets/ui/mm-wordmark* >/dev/null 2>&1 || { echo "wordmark shipped"; exit 1; }
+echo "$VER"; du -sh "$D"; find "$D" -type f | wc -l
