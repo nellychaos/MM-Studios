@@ -1,0 +1,65 @@
+{
+  "fps": 30,
+  "units": "metres",
+  "up": "+Y (glTF)",
+  "forward": "+Z (glTF)",
+  "height_to_ear_tips": 1.64,
+  "clips": {
+    "idle": {
+      "frames": 61,
+      "loop": true
+    },
+    "forehand": {
+      "frames": 40,
+      "loop": false,
+      "contact": 19,
+      "wrist_bend": [
+        [
+          1,
+          57.5
+        ],
+        [
+          8,
+          34.9
+        ],
+        [
+          14,
+          106.1
+        ],
+        [
+          19,
+          45.6
+        ],
+        [
+          25,
+          87.6
+        ],
+        [
+          32,
+          44.0
+        ],
+        [
+          40,
+          57.5
+        ]
+      ]
+    }
+  },
+  "sockets": {
+    "hand_R_prop": "racquet or bat, grip centre; +Y along the shaft; +Z = hitting face",
+    "hand_L_prop": "same convention, left paw"
+  },
+  "morph_targets": [
+    "blink",
+    "happy",
+    "focus",
+    "surprised",
+    "sad",
+    "cheeky",
+    "mouth_smile",
+    "mouth_open",
+    "mouth_frown",
+    "mouth_smirk",
+    "nose_twitch"
+  ]
+}

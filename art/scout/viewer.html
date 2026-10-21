@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scout Model Viewer</title>
+<style>
+  :root {
+    --orange: #FF5408; --snow: #F2EBE8; --brown: #0A0805; --cocoa: #664D47; --stone: #DED6D4;
+    --panel-bg: rgba(10, 8, 5, 0.82); --panel-fg: #F2EBE8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--brown); color: var(--panel-fg);
+    font: 14px/1.35 Inter, -apple-system, "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #panel { position: fixed; top: 16px; right: 16px; width: 280px; max-height: calc(100% - 32px); overflow: auto;
+    background: var(--panel-bg); border-radius: 12px; padding: 14px 16px; backdrop-filter: blur(6px); }
+  #panel h1 { font-size: 16px; margin: 0 0 2px; letter-spacing: 0.04em; color: var(--orange); }
+  #panel .sub { font-size: 12px; opacity: 0.7; margin-bottom: 10px; }
+  .grp { margin: 10px 0 0; }
+  .grp > .lab { font-size: 11px; letter-spacing: 0.08em; opacity: 0.65; margin-bottom: 5px; text-transform: uppercase; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { appearance: none; border: 1px solid rgba(242, 235, 232, 0.25); background: transparent; color: var(--panel-fg);
+    padding: 6px 10px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; }
+  button.on { background: var(--orange); border-color: var(--orange); color: var(--brown); font-weight: 600; }
+  #stats { font-size: 11px; opacity: 0.7; margin-top: 12px; white-space: pre-line; }
+  #msg { position: fixed; left: 16px; bottom: 16px; right: 16px; max-width: 560px; background: var(--panel-bg);
+    padding: 12px 14px; border-radius: 10px; display: none; }
+  #msg code { color: var(--orange); }
+  #toggle { display: none; }
+  @media (max-width: 640px) {
+    #panel { top: auto; bottom: 0; right: 0; left: 0; width: auto; max-height: 46%; border-radius: 12px 12px 0 0; }
+    #panel.closed .body { display: none; }
+    #toggle { display: inline-block; float: right; margin-top: -2px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <button id="toggle">Hide</button>
+  <h1>SCOUT</h1>
+  <div class="sub">MM Studios hero model. Drag to turn, pinch or scroll to zoom.</div>
+  <div class="body">
+    <div class="grp"><div class="lab">Clip</div><div class="row" id="clips"></div></div>
+    <div class="grp"><div class="lab">Expression</div><div class="row" id="exprs"></div></div>
+    <div class="grp"><div class="lab">Look</div><div class="row">
+      <button id="bOutline" class="on">Outline</button><button id="bRim" class="on">Rim light</button>
+      <button id="bFace" class="on">Face</button><button id="bSpring" class="on">Ear spring</button>
+      <button id="bRacquet" class="on">Racquet</button><button id="bSlow">Slow motion</button></div></div>
+    <div class="grp"><div class="lab">Ground</div><div class="row" id="bgs"></div></div>
+    <div class="grp"><div class="lab">Level of detail</div><div class="row" id="lods"></div></div>
+    <div id="stats"></div>
+  </div>
+</div>
+<div id="msg"></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---- look constants (match ART_BRIEF.md section 9) -------------------------------------------
+const OUTLINE = '#5A1D00', RIM = '#FFB48A';
+const SHADE = 0.62;            // shade band = 62% of the lit colour (lit #FF5408 -> about #CF4200)
+const BANDS_AT = 0.08;         // N.L where the band steps
+const BGS = { 'Easter Brown': '#0A0805', 'Snow Bunny': '#F2EBE8', 'Clay': '#B85A35', 'Grass': '#5E8A3A', 'Hard court': '#2F5D8C' };
+const LODS = { 'LOD0': 'scout.glb', 'LOD1': 'scout_lod1.glb', 'LOD2': 'scout_lod2.glb' };
+// expression = morph targets + additive ear pose [out, back] degrees per ear bone (0, 1, 2), as in render_sheets.py
+const EXPR = {
+  Neutral:   { m: {}, ears: null },
+  Focused:   { m: { focus: 1 }, ears: { R: [[-3, -3, -2], [-7, -4, -1]], L: [[-3, -3, -2], [-7, -4, -1]] } },
+  Happy:     { m: { happy: 1, mouth_smile: 1 }, ears: { R: [[6, 6, 4], [2, 2, 2]], L: [[6, 6, 4], [2, 2, 2]] } },
+  Cheeky:    { m: { cheeky: 1, mouth_smirk: 1 }, ears: { R: [[0, -4, -5], [-2, 2, 2]], L: [[4, 12, 20], [4, 8, 10]] } },
+  Surprised: { m: { surprised: 1, mouth_open: 1 }, ears: { R: [[-4, -5, -4], [-8, -5, -3]], L: [[-4, -5, -4], [-8, -5, -3]] } },
+  Dejected:  { m: { sad: 1, mouth_frown: 1 }, ears: { R: [[26, 30, 28], [12, 16, 16]], L: [[26, 30, 28], [12, 16, 16]] } },
+};
+
+// ---- renderer, scene, camera ---------------------------------------------------------------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+camera.position.set(-1.6, 1.25, 4.6);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 0.82, 0);
+controls.enableDamping = true;
+controls.minDistance = 1.0; controls.maxDistance = 12;
+// Outline: an inverted hull, as in Blender. Each body mesh gets a back-face clone pushed out along its
+// bind-pose normals (before skinning), so the line follows the deformation and has a constant width in metres.
+const OUTLINE_W = 0.0035;
+const hullMat = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
+hullMat.onBeforeCompile = (sh) => {
+  sh.uniforms.uOutline = { value: OUTLINE_W };
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nuniform float uOutline;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * uOutline;');
+};
+const hulls = [];
+
+// one directional key light; intensity PI makes the lit band exactly the palette colour
+const key = new THREE.DirectionalLight(0xffffff, Math.PI);
+key.position.set(-2.2, 3.4, 3.0);
+scene.add(key);
+scene.add(new THREE.AmbientLight(0xffffff, 0));
+// ground disc for a sense of floor (no shadows on the body; a soft blob under the feet)
+const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = 0.002; blob.scale.set(1, 0.75, 1);
+scene.add(blob);
+
+const gradient = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
+})();
+const rimUniforms = { uRimColor: { value: new THREE.Color(RIM) }, uRimStrength: { value: 0.55 }, uLightDirView: { value: new THREE.Vector3() } };
+
+function toonFrom(src) {
+  const map = src.map; if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
+  const m = new THREE.MeshToonMaterial({ map, gradientMap: gradient });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, rimUniforms);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor; uniform float uRimStrength; uniform vec3 uLightDirView;')
+      .replace('#include <opaque_fragment>', `
+        { vec3 vd = normalize(vViewPosition);
+          float facing = abs(dot(normal, vd));
+          float shadeSide = step(dot(normal, uLightDirView), ${BANDS_AT.toFixed(3)});
+          float rim = step(facing, 0.33) * shadeSide;
+          outgoingLight = mix(outgoingLight, uRimColor, rim * uRimStrength); }
+        #include <opaque_fragment>`);
+  };
+  return m;
+}
+
+function faceFrom(src) {
+  const map = src.map; if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; }
+  const m = new THREE.MeshBasicMaterial({ map, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return m;
+}
+
+// ---- state -------------------------------------------------------------------------------------
+let root = null, mixer = null, clips = {}, action = null, bones = {}, faceMesh = null, racquet = null;
+let lod = 'LOD0', bg = 'Easter Brown', expr = 'Neutral', clipName = 'idle';
+let useOutline = true, useRim = true, useFace = true, useSpring = true, slow = false, showRacquet = true;
+const loader = new GLTFLoader();
+const msg = document.getElementById('msg');
+
+function setStats(gltf) {
+  let tris = 0;
+  gltf.scene.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  document.getElementById('stats').textContent =
+    `${LODS[lod]}  ·  ${Math.round(tris).toLocaleString()} triangles\n` +
+    `${Object.keys(bones).length} bones  ·  ${(faceMesh?.morphTargetDictionary ? Object.keys(faceMesh.morphTargetDictionary).length : 0)} face shape keys\n` +
+    `height in bind pose ${(box.max.y - box.min.y).toFixed(2)} m`;
+}
+
+function onLoaded(gltf) {
+  if (root) scene.remove(root);
+  root = gltf.scene; bones = {}; faceMesh = null; racquet = null; hulls.length = 0;
+  const meshes = [];
+  root.traverse(o => { if (o.isMesh) meshes.push(o); });
+  root.traverse(o => {
+    if (o.isBone) { bones[o.name] = o; o.userData.bind = { q: o.quaternion.clone(), p: o.position.clone() }; }
+    if (o.isMesh) {
+      o.frustumCulled = false;
+      if (o.name.startsWith('Scout_Face')) { o.material = faceFrom(o.material); faceMesh = o; }
+      else o.material = toonFrom(o.material);
+      if (o.name.startsWith('prop_racquet') || o.parent?.name === 'prop_racquet') racquet = o;
+    }
+  });
+  meshes.filter(o => !o.name.startsWith('Scout_Face')).forEach(o => {
+    const h = o.clone();            // a SkinnedMesh clone shares the geometry and the skeleton
+    h.material = hullMat; h.name = o.name + '_outline'; h.frustumCulled = false;
+    o.parent.add(h); hulls.push(h);
+  });
+  scene.add(root);
+  mixer = new THREE.AnimationMixer(root);
+  clips = {}; gltf.animations.forEach(a => clips[a.name] = a);
+  buildClipButtons();
+  playClip(clipName);
+  applyToggles();
+  setStats(gltf);
+  msg.style.display = 'none';
+}
+
+function load() {
+  loader.load(LODS[lod], onLoaded, undefined, (err) => {
+    msg.style.display = 'block';
+    msg.innerHTML = 'Could not load <code>' + LODS[lod] + '</code>. Browsers block files opened straight from disk. ' +
+      'In the <code>art/scout</code> folder run <code>python3 -m http.server 8765</code> and open ' +
+      '<code>http://localhost:8765/viewer.html</code>. Or pick the file: <input type="file" id="pick" accept=".glb">';
+    document.getElementById('pick').onchange = (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      f.arrayBuffer().then(buf => loader.parse(buf, '', onLoaded));
+    };
+  });
+}
+
+function playClip(name) {
+  clipName = name;
+  if (action) action.stop();
+  action = null;
+  if (name !== 'bind' && clips[name]) {
+    action = mixer.clipAction(clips[name]);
+    action.reset().play();
+  }
+  if (name === 'bind') mixer.stopAllAction();
+  document.querySelectorAll('#clips button').forEach(b => b.classList.toggle('on', b.dataset.k === name));
+}
+
+function buildClipButtons() {
+  const el = document.getElementById('clips'); el.innerHTML = '';
+  [...Object.keys(clips), 'bind'].forEach(k => {
+    const b = document.createElement('button'); b.textContent = k === 'bind' ? 'Bind pose' : k[0].toUpperCase() + k.slice(1);
+    b.dataset.k = k; b.onclick = () => playClip(k); el.appendChild(b);
+  });
+}
+
+function buttons(id, items, cur, fn) {
+  const el = document.getElementById(id); el.innerHTML = '';
+  items.forEach(k => {
+    const b = document.createElement('button'); b.textContent = k; b.dataset.k = k; if (k === cur) b.classList.add('on');
+    b.onclick = () => { el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); fn(k); };
+    el.appendChild(b);
+  });
+}
+buttons('exprs', Object.keys(EXPR), expr, k => expr = k);
+buttons('bgs', Object.keys(BGS), bg, k => { bg = k; applyBg(); });
+buttons('lods', Object.keys(LODS), lod, k => { lod = k; load(); });
+function applyBg() {
+  scene.background = new THREE.Color(BGS[bg]);
+  const light = new THREE.Color(BGS[bg]).getHSL({}).l > 0.5;
+  rimUniforms.uRimStrength.value = useRim ? (light ? 0.3 : 0.6) : 0.0;
+  blob.material.opacity = light ? 0.14 : 0.3;
+}
+function toggle(id, get, set) {
+  const b = document.getElementById(id);
+  b.onclick = () => { set(!get()); b.classList.toggle('on', get()); applyToggles(); };
+}
+toggle('bOutline', () => useOutline, v => useOutline = v);
+toggle('bRim', () => useRim, v => useRim = v);
+toggle('bFace', () => useFace, v => useFace = v);
+toggle('bSpring', () => useSpring, v => useSpring = v);
+toggle('bRacquet', () => showRacquet, v => showRacquet = v);
+toggle('bSlow', () => slow, v => slow = v);
+function applyToggles() {
+  if (faceMesh) faceMesh.visible = useFace;
+  if (racquet) racquet.visible = showRacquet;
+  hulls.forEach(h => h.visible = useOutline && (showRacquet || !h.name.startsWith('prop_racquet')));
+  applyBg();
+}
+const panel = document.getElementById('panel');
+document.getElementById('toggle').onclick = () => { panel.classList.toggle('closed'); document.getElementById('toggle').textContent = panel.classList.contains('closed') ? 'Show' : 'Hide'; };
+
+// ---- face: expression blend, random blink -------------------------------------------------------
+const morphNow = {};
+let nextBlink = 1.5, blinkT = -1;
+function updateFace(dt, t) {
+  if (!faceMesh || !faceMesh.morphTargetDictionary) return;
+  const want = Object.assign({}, EXPR[expr].m);
+  if (t > nextBlink && blinkT < 0) blinkT = 0;
+  if (blinkT >= 0) {
+    blinkT += dt;
+    const b = blinkT < 0.07 ? blinkT / 0.07 : blinkT < 0.16 ? 1 - (blinkT - 0.07) / 0.09 : 0;
+    if (!want.happy && !want.cheeky) want.blink = Math.max(want.blink || 0, b);
+    if (blinkT > 0.16) { blinkT = -1; nextBlink = t + 2 + Math.random() * 3; }
+  }
+  if (clipName === 'idle') want.nose_twitch = Math.max(0, Math.sin(t * 9)) * (Math.sin(t * 0.7) > 0.85 ? 1 : 0);
+  for (const [name, i] of Object.entries(faceMesh.morphTargetDictionary)) {
+    const target = want[name] || 0;
+    const k = name === 'blink' ? 1 : 1 - Math.exp(-dt * 14);
+    morphNow[name] = (morphNow[name] || 0) + (target - (morphNow[name] || 0)) * k;
+    faceMesh.morphTargetInfluences[i] = morphNow[name];
+  }
+}
+
+// ---- ears: additive expression pose + a damped spring driven by head acceleration ---------------
+const D = Math.PI / 180;
+const earState = { L: { a: new THREE.Vector2(), v: new THREE.Vector2() }, R: { a: new THREE.Vector2(), v: new THREE.Vector2() } };
+const headPrev = new THREE.Vector3(), headVel = new THREE.Vector3(), headVelPrev = new THREE.Vector3();
+let headInit = false;
+const tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpV = new THREE.Vector3(), tmpM = new THREE.Matrix4();
+const earExprNow = { L: [[0, 0, 0], [0, 0, 0]], R: [[0, 0, 0], [0, 0, 0]] };
+function updateEars(dt) {
+  const head = bones.head; if (!head) return;
+  head.getWorldPosition(tmpV);
+  if (!headInit) { headPrev.copy(tmpV); headInit = true; }
+  headVel.copy(tmpV).sub(headPrev).divideScalar(Math.max(dt, 1e-3));
+  const acc = headVel.clone().sub(headVelPrev).divideScalar(Math.max(dt, 1e-3));
+  headPrev.copy(tmpV); headVelPrev.copy(headVel);
+  // acceleration into head space
+  tmpM.copy(head.matrixWorld).invert();
+  acc.transformDirection(tmpM).multiplyScalar(acc.length());
+  const e = EXPR[expr].ears;
+  for (const side of ['L', 'R']) {
+    const k = side === 'L' ? 1 : -1;
+    // ease the expression ear pose
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) {
+      const tgt = e ? e[side][r][i] : 0;
+      earExprNow[side][r][i] += (tgt - earExprNow[side][r][i]) * (1 - Math.exp(-dt * 10));
+    }
+    const s = earState[side];
+    if (useSpring) {
+      // spring: stiffness 90, damping 7; lags behind the head (x = side to side, y = front to back)
+      const drive = new THREE.Vector2(acc.x * 0.012, -acc.z * 0.012);
+      const f = drive.clone().sub(s.a.clone().multiplyScalar(90)).sub(s.v.clone().multiplyScalar(7));
+      s.v.addScaledVector(f, Math.min(dt, 0.033)); s.a.addScaledVector(s.v, Math.min(dt, 0.033));
+      s.a.clampScalar(-0.8, 0.8);
+    } else { s.a.set(0, 0); s.v.set(0, 0); }
+    for (let i = 0; i < 3; i++) {
+      const b = bones[`ear${side}${i}`]; if (!b) continue;
+      const w = [0.3, 0.6, 1.0][i];
+      const out = earExprNow[side][0][i] * D + s.a.x * w * k;
+      const back = earExprNow[side][1][i] * D + s.a.y * w;
+      tmpE.set(-back, 0, -k * out, 'ZYX');
+      b.quaternion.multiply(tmpQ.setFromEuler(tmpE));
+    }
+  }
+}
+
+// ---- loop ----------------------------------------------------------------------------------------
+const clock = new THREE.Clock();
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+let t = 0;
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05) * (slow ? 0.25 : 1); t += dt;
+  controls.update();
+  if (mixer) {
+    // The exporter drops constant tracks, so restore the bind pose first; the clip then writes what it animates.
+    for (const b of Object.values(bones)) { b.quaternion.copy(b.userData.bind.q); b.position.copy(b.userData.bind.p); }
+    mixer.update(dt);
+    updateEars(dt);
+    updateFace(dt, t);
+  }
+  rimUniforms.uLightDirView.value.copy(key.position).normalize().transformDirection(camera.matrixWorldInverse);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+applyBg();
+load();
+frame();
+</script>
+</body>
+</html>
