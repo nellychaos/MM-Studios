@@ -1,4 +1,4 @@
-// Scout Sixes prototype — ALL tuning params live here.
+// Scout Sixes: every tuning number lives here.
 (function (root) {
   const CFG = {
     hz: 240,                 // fixed sim timestep (ticks/s)
@@ -34,19 +34,19 @@
       elite:        { label: 'Elite',        bowlers: ['express', 'legspin'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
     },
     defaultTier: 'beginner',
-    // ---- VENUES (inspired-by, no real names): multipliers on pitch/outfield/weather + visuals ----
+    // ---- GROUNDS (city names only): multipliers on pitch, outfield and weather, plus 2D colours. Keys match venue3d.js ----
     venues: {
       // v20 practice nets: neutral pitch, netted lane, no fielders, no running (sim.netsStep / netsProject)
       nets: { label: 'Nets (practice)', bounce: 1.0, grip: 1.0, swing: 1.0, seam: 1.0, turn: 1.0, outfield: 1.0, pitch: '#6f9a4a', grass: '#4f8f3f', sky: '#9cc8e8', stands: '#8f8478', crowd: 0, overcast: false,
               nets: { halfW: 1.6, laneY0: -9, backY: 13.6, roofY0: -2, roofZ: 3.2, netE: 0.12, netKeep: 0.25, endY: -14, maxS: 4, keeperY: 13.2, slipX: 1.9, slipY: 13.8, catchR: 1.5, catchZ: 2.4, runM: [12, 30, 48] } },
-      subcontinent: { pitchChar: { ref: 'Eden Gardens dry turner', base: '#cfb27a', bare: '#b89a64', green: 0.06, dryPatch: 0.85, cracks: 0.95, crackLen: 1.0, footmarks: 1.0, ends: 0.9, sheen: 0.10, square: '#84944e', outfield: '#5f9a3f', stripeW: 3.0, stripe: 0.10, patch: 0.35, wear: 0.9, dew: 0.25, slopeShade: 0 }, label: 'Dustbowl (subcontinent)', bounce: 0.88, grip: 1.25, swing: 0.7, seam: 0.6, turn: 1.45, outfield: 0.9,
+      kolkata: { pitchChar: { ref: 'Kolkata dry turner', base: '#cfb27a', bare: '#b89a64', green: 0.06, dryPatch: 0.85, cracks: 0.95, crackLen: 1.0, footmarks: 1.0, ends: 0.9, sheen: 0.10, square: '#84944e', outfield: '#5f9a3f', stripeW: 3.0, stripe: 0.10, patch: 0.35, wear: 0.9, dew: 0.25, slopeShade: 0 }, label: 'Kolkata (India)', bounce: 0.88, grip: 1.25, swing: 0.7, seam: 0.6, turn: 1.45, outfield: 0.9,
                       pitch: '#d8c08a', grass: '#5f9a3f', sky: '#d9e6ef', stands: '#b9a58a', crowd: 1.0, overcast: false, glare: { kind: 'lights', az: 180, halfDeg: 30, add: 0.10 } },
-      english:      { pitchChar: { ref: "Lord's green seamer with slope", base: '#d4c58e', bare: '#c2b07c', green: 0.32, grassTint: '#9fb05a', dryPatch: 0.30, cracks: 0.15, crackLen: 0.5, footmarks: 0.6, ends: 0.55, sheen: 0.06, square: '#6a9448', outfield: '#3f8f46', stripeW: 2.6, stripe: 0.14, patch: 0.18, wear: 0.45, dew: 0.55, slopeShade: 0.06 }, label: 'Overcast shire (England)', bounce: 0.95, grip: 1.0, swing: 1.45, seam: 1.4, turn: 0.85, outfield: 1.15, slope: 0.02,
+      nw8:          { pitchChar: { ref: 'London NW8 green seamer with slope', base: '#d4c58e', bare: '#c2b07c', green: 0.32, grassTint: '#9fb05a', dryPatch: 0.30, cracks: 0.15, crackLen: 0.5, footmarks: 0.6, ends: 0.55, sheen: 0.06, square: '#6a9448', outfield: '#3f8f46', stripeW: 2.6, stripe: 0.14, patch: 0.18, wear: 0.45, dew: 0.55, slopeShade: 0.06 }, label: 'London NW8 (England)', bounce: 0.95, grip: 1.0, swing: 1.45, seam: 1.4, turn: 0.85, outfield: 1.15, slope: 0.02,
                       pitch: '#bfb685', grass: '#3f8f46', sky: '#b9c3cc', stands: '#8f8478', crowd: 0.6, overcast: true },
-      aussie:       { pitchChar: { ref: 'MCG drop-in, firm and tan', base: '#d2b680', bare: '#c2a46e', green: 0.22, dryPatch: 0.55, cracks: 0.45, crackLen: 0.7, footmarks: 0.7, ends: 0.7, sheen: 0.14, square: '#7c9a4c', outfield: '#3d9a4a', stripeW: 3.4, stripe: 0.12, patch: 0.22, wear: 0.6, dew: 0.15, slopeShade: 0 }, label: 'Big bowl (Australia)', bounce: 1.18, grip: 0.85, swing: 0.9, seam: 1.0, turn: 0.9, outfield: 0.85,
+      mcg:          { pitchChar: { ref: 'Melbourne drop-in, firm and tan', base: '#d2b680', bare: '#c2a46e', green: 0.22, dryPatch: 0.55, cracks: 0.45, crackLen: 0.7, footmarks: 0.7, ends: 0.7, sheen: 0.14, square: '#7c9a4c', outfield: '#3d9a4a', stripeW: 3.4, stripe: 0.12, patch: 0.22, wear: 0.6, dew: 0.15, slopeShade: 0 }, label: 'Melbourne (Australia)', bounce: 1.18, grip: 0.85, swing: 0.9, seam: 1.0, turn: 0.9, outfield: 0.85,
                       pitch: '#c9b27a', grass: '#3d9a4a', sky: '#8fc3e6', stands: '#a59a8f', crowd: 0.9, overcast: false, glare: { kind: 'sun', az: 250, halfDeg: 25, add: 0.14 } }
     },
-    defaultVenue: 'aussie',
+    defaultVenue: 'mcg',
     // batting
     swingDurSlow: 0.36, swingDurFast: 0.18,   // swing time at speed 0 / 1
     timingSigmaPace: 0.036, timingSigmaSpin: 0.038, // s; bat speed falls off as gaussian (spin no longer more forgiving)
@@ -137,7 +137,7 @@
     // Close catchers can be keeper-relative: rel 'keeper', dx (+ = toward off side), dy (+ = deeper behind the keeper).
     fieldSets: {
       circleR: 27.43,                 // 30-yard circle: two semicircles of 30 yd centred on each middle stump, joined by straight lines
-      venueFormat: { subcontinent: 'T20', english: 'Test', aussie: 'Test', nets: 'Nets' },
+      venueFormat: { kolkata: 'T20', nw8: 'Test', mcg: 'Test', nets: 'Nets' },
       // keeper: stands back for pace (depth behind the stumps grows with speed), up to the stumps for spin and slow bowling
       keeper: { upBelow: 22, up: { x: 0.3, dy: 0.9 }, back: [[22, 6], [28, 7], [33, 8.5], [36, 9.5], [40, 11]], backX: 0.55, upReachMul: 0.65, upDropAdd: 0.08 },
       // ^ m/s → metres behind the stumps. Keepers stand where a thin edge carries at knee-to-waist height: in this sim that is just short of
