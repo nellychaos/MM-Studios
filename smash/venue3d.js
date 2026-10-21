@@ -129,6 +129,7 @@ export const VENUE_KEYS = Object.keys(VENUES);
 // cricket balls: the same contrast rule, inverted for each colour
 export const CRICKET_BALL = { red: { color: '#c3142c', outline: '#f6efe2' }, white: { color: '#f7f5ef', outline: '#14161c' } };
 const BOARDS = ['SCOUT SMASH', 'MM STUDIOS', 'EARS UP', 'SWEET SPOT', 'DAILY TIEBREAK', 'FOLLOW THE RABBIT'];
+const BOARDS_CRICKET = ['SCOUT SIXES', 'MM STUDIOS', 'EARS UP', 'SWEET SPOT', 'DAILY FIELD', 'FOLLOW THE RABBIT'];
 
 // ---------------------------------------------------------------- small helpers
 const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -500,7 +501,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
 
   // ---- boards: one canvas atlas for every board message, one mesh along the front walls
   const atlas = document.createElement('canvas'); atlas.width = 1024; atlas.height = 512; const ac = atlas.getContext('2d');
-  const msgs = [...BOARDS, V.city, 'SCOUT GAMES'], RW = 1024, RH = 64;
+  const title = opts.title || (CR ? 'SCOUT SIXES' : 'SCOUT SMASH');
+  // opts.boards: up to six messages for the board atlas (the venue city and SCOUT GAMES fill the last two rows)
+  const msgs = [...(opts.boards || (CR ? BOARDS_CRICKET : BOARDS)).slice(0, 6), V.city, 'SCOUT GAMES'], RW = 1024, RH = 64;
   msgs.forEach((t, i) => { const y = i * RH; ac.fillStyle = V.boards.bg; ac.fillRect(0, y, RW, RH); ac.fillStyle = V.boards.fg; ac.textAlign = 'center'; ac.textBaseline = 'middle';
     let fs = 40; ac.font = `700 ${fs}px Inter, system-ui, sans-serif`; while (ac.measureText(t).width > 900 && fs > 16) { fs -= 2; ac.font = `700 ${fs}px Inter, system-ui, sans-serif`; } ac.fillText(t, RW / 2, y + RH / 2 + 2); });
   const atlasTex = track(new THREE.CanvasTexture(atlas)); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = phone ? 2 : 8;
@@ -546,7 +549,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       c.fillText(m[1], nameX, 108); c.fillText(m[4], nameX, 222);
       c.textAlign = 'right'; c.fillStyle = B.fg; c.font = '800 80px Inter, system-ui, sans-serif';
       c.fillText(L.join('  '), numX, 108); c.fillText(R.reverse().join('  '), numX, 222);
-    } else { c.font = '700 64px Inter, system-ui, sans-serif'; c.fillStyle = B.fg; c.fillText(parts || V.city, cxT, 120); c.fillStyle = B.dim; c.font = '700 40px Inter, system-ui, sans-serif'; c.fillText(parts ? V.city : 'SCOUT SMASH', cxT, 210); }
+    } else { c.font = '700 64px Inter, system-ui, sans-serif'; c.fillStyle = B.fg; c.fillText(parts || V.city, cxT, 120); c.fillStyle = B.dim; c.font = '700 40px Inter, system-ui, sans-serif'; c.fillText(parts ? V.city : title, cxT, 210); }
     scoreTex.needsUpdate = true;
   }
   function updateScoreboard(score) { const k = score || ''; const mi = new Date().getMinutes(); if (k === scoreKey && (!V.clock || mi === clockMin)) return; scoreKey = k; drawScore(k); }
