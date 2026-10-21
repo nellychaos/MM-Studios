@@ -172,6 +172,8 @@ Two three.js facts this protocol handles (both found by measuring, not assumed):
 - **Ear and tail springs** with the same constants as the baked springs, driven by the real motion of the player in the game (runs, stops, turns).
 - `viewer.html` shows all three: pick a stroke, move the ball with the sliders, and Scout hits it.
 
+Files for the games: `scout.glb` (full model and clips), `scout_lod1.glb` and `scout_lod2.glb` (mesh only), `scout_clips.glb` (clips only; bind it to any LOD, the bone names are identical), `scout_anims.json`, `runtime/scout_rig.js`.
+
 How the games should use it:
 - **Smash:** the sim already knows the contact tick, point and stroke. Start the clip so its `contact_time` lands on the contact tick, and pass the sim's contact point as `contactTarget`. Drive running and shuffles from the sim (root motion is in place for these), and fire `split_step` on the opponent's contact.
 - **Sixes:** the batting IK in `applyFrame` can be replaced by the clips plus the warp (the bat is on `hand_R_prop`, the top paw is solved by the warp as well). Sixes needs the retarget notes in `NOTES.md` section 9 for its own FK code.

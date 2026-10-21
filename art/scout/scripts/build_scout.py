@@ -225,6 +225,8 @@ def main():
         body.name = 'Scout_Body'
         body.data.name = 'Scout_Body'
         files[fn] = size
+    # clips only (same skeleton, the clips, no mesh): phones load scout_lod1.glb plus this file
+    files['scout_clips.glb'] = export_glb(os.path.join(ART, 'scout_clips.glb'), rig, [], mats, animations=True)
     col.hide_viewport = True
     col.hide_render = True
     # sidecar clip metadata

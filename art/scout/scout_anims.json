@@ -21,13 +21,13 @@
       "prop": "racquet",
       "notes": "Ready position between shots: weight on the balls of the feet, small bounce and sway, racquet in front.",
       "metrics": {
-        "wrist_flex_max": 19.3,
-        "wrist_dev_max": 3.0,
+        "wrist_flex_max": 17.4,
+        "wrist_dev_max": 4.1,
         "forearm_twist_max": 57.4,
         "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 62.0,
-        "reach_max": 0.733,
+        "left_wrist_flex_max": 30.1,
+        "reach_max": 0.7,
         "wrist_want_over_max": 0,
         "clamped_frames": 0,
         "knee_max": 94.9,
@@ -42,13 +42,13 @@
       "prop": "racquet",
       "notes": "Small hop timed with the opponent's contact: load, hop on the toes, land wide on the balls of the feet, then settle the heels. Rabbit version: the hop is the natural move for a short-legged rabbit.",
       "metrics": {
-        "wrist_flex_max": 20.8,
-        "wrist_dev_max": 20.5,
-        "forearm_twist_max": 32.3,
+        "wrist_flex_max": 19.1,
+        "wrist_dev_max": 29.4,
+        "forearm_twist_max": 37.8,
         "grip_err_max_cm": 0.1,
-        "left_paw_err_max_cm": 5.4,
-        "left_wrist_flex_max": 59.5,
-        "reach_max": 0.983,
+        "left_paw_err_max_cm": 0.4,
+        "left_wrist_flex_max": 64.7,
+        "reach_max": 0.976,
         "wrist_want_over_max": 0,
         "clamped_frames": 0,
         "knee_max": 98.8,
@@ -65,24 +65,24 @@
       "contact": 23,
       "contact_time": 0.76667,
       "contact_point_blender": [
-        -0.5986,
-        -0.3976,
-        0.7051
+        -0.6,
+        -0.4005,
+        0.7007
       ],
       "contact_point_gltf": [
-        -0.5986,
-        0.7051,
-        0.3976
+        -0.6,
+        0.7007,
+        0.4005
       ],
       "metrics": {
-        "wrist_flex_max": 70.0,
+        "wrist_flex_max": 69.0,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 0.6,
-        "left_paw_err_max_cm": 4.8,
-        "left_wrist_flex_max": 58.7,
-        "reach_max": 1.018,
-        "wrist_want_over_max": 4.5,
+        "grip_err_max_cm": 0.7,
+        "left_paw_err_max_cm": 3.5,
+        "left_wrist_flex_max": 55.2,
+        "reach_max": 0.905,
+        "wrist_want_over_max": 5.2,
         "clamped_frames": 2,
         "knee_max": 113.9,
         "foot_err_max_cm": 0.0
@@ -98,25 +98,25 @@
       "contact": 23,
       "contact_time": 0.76667,
       "contact_point_blender": [
-        0.4399,
+        0.4393,
         -0.4001,
-        0.7007
+        0.6999
       ],
       "contact_point_gltf": [
-        0.4399,
-        0.7007,
+        0.4393,
+        0.6999,
         0.4001
       ],
       "metrics": {
         "wrist_flex_max": 70.0,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 1.8,
-        "left_paw_err_max_cm": 3.1,
-        "left_wrist_flex_max": 70.0,
-        "reach_max": 1.066,
-        "wrist_want_over_max": 2.5,
-        "clamped_frames": 8,
+        "grip_err_max_cm": 1.3,
+        "left_paw_err_max_cm": 3.3,
+        "left_wrist_flex_max": 67.9,
+        "reach_max": 1.043,
+        "wrist_want_over_max": 2.7,
+        "clamped_frames": 7,
         "knee_max": 109.3,
         "foot_err_max_cm": 0.0
       }
@@ -131,24 +131,24 @@
       "contact": 33,
       "contact_time": 1.1,
       "contact_point_blender": [
-        -0.1159,
-        -0.3989,
-        1.6553
+        -0.1167,
+        -0.3986,
+        1.6548
       ],
       "contact_point_gltf": [
-        -0.1159,
-        1.6553,
-        0.3989
+        -0.1167,
+        1.6548,
+        0.3986
       ],
       "metrics": {
-        "wrist_flex_max": 69.9,
+        "wrist_flex_max": 67.7,
         "wrist_dev_max": 30.0,
-        "forearm_twist_max": 85.0,
+        "forearm_twist_max": 83.8,
         "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 58.9,
-        "reach_max": 0.998,
-        "wrist_want_over_max": 0.5,
+        "left_wrist_flex_max": 67.2,
+        "reach_max": 0.961,
+        "wrist_want_over_max": 0,
         "clamped_frames": 0,
         "knee_max": 123.7,
         "foot_err_max_cm": 0.0
@@ -162,13 +162,13 @@
       "prop": "bat",
       "notes": "Side-on guard: feet either side of the crease line, knees flexed, head level and turned fully to the bowler, bat tapped behind the back toe, both paws on the handle (left paw on top).",
       "metrics": {
-        "wrist_flex_max": 67.0,
-        "wrist_dev_max": 9.4,
-        "forearm_twist_max": 60.6,
+        "wrist_flex_max": 69.6,
+        "wrist_dev_max": 20.8,
+        "forearm_twist_max": 65.4,
         "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 69.9,
-        "reach_max": 0.484,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 0.507,
         "wrist_want_over_max": 0,
         "clamped_frames": 0,
         "knee_max": 94.4,
@@ -185,24 +185,24 @@
       "contact": 25,
       "contact_time": 0.83333,
       "contact_point_blender": [
-        -0.308,
-        -0.5965,
-        0.1275
+        -0.3009,
+        -0.5993,
+        0.1207
       ],
       "contact_point_gltf": [
-        -0.308,
-        0.1275,
-        0.5965
+        -0.3009,
+        0.1207,
+        0.5993
       ],
       "metrics": {
         "wrist_flex_max": 66.5,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 1.2,
-        "left_paw_err_max_cm": 0.3,
+        "grip_err_max_cm": 0.3,
+        "left_paw_err_max_cm": 1.9,
         "left_wrist_flex_max": 70.0,
-        "reach_max": 1.04,
-        "wrist_want_over_max": 8.0,
+        "reach_max": 1.01,
+        "wrist_want_over_max": 7.1,
         "clamped_frames": 3,
         "knee_max": 117.9,
         "foot_err_max_cm": 0.2

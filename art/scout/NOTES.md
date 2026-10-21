@@ -20,6 +20,7 @@ MM Studios, 2026-10-21. The spec is `ART_BRIEF.md`. This file records what was b
 | File | What it is |
 |---|---|
 | `scout.blend` | The source scene: the quad cage with a Subdivision modifier, the armature, the face decals with shape keys, the toon and outline materials, the racquet and bat props, the two clips (in NLA tracks), a key light and a camera. The LOD meshes are in the hidden `Export_LODs` collection |
+| `scout_clips.glb` | The 8 clips on the skeleton, no mesh (for phones, with `scout_lod1.glb`) |
 | `scout.glb`, `scout_lod1.glb`, `scout_lod2.glb` | glTF 2.0 exports. Meshes `Scout_Body`, `Scout_Face` (morph targets), `prop_racquet` and `prop_bat` (children of the `hand_R_prop` joint). Clips in `scout.glb`: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `serve`, `bat_stance`, `cover_drive` |
 | `RIGGING.md` | The rigging system: rabbit constraints, skeleton v2, motion engine, sport model, results, runtime layer |
 | `runtime/scout_rig.js` | Runtime layer for the games (contact warp, eyes on the ball, ear and tail springs) |
@@ -118,6 +119,15 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | Racquet and bat orientation is one rotation track | Separate shaft and face vectors passed near zero between keys far apart, and the racquet swung |
 | Re-authored keys: bat stance hands at 0.73 m (the bat went through the ground), back feet dragged in (backhand, cover drive), the left paw's `two` blend keyed off through the serve and forehand, every remaining clamped key and every contact key projected onto the pose the solver reached (`scripts/scout_clips_tuned.json`) | Keys now ask at most 8 degrees beyond the wrist limits (v2: 59); no foot error; the serve's left paw no longer drifts toward the racquet |
 | Runtime: spring drive low-pass filtered, springs reset on a clip change | Uneven browser frame rates made finite-difference accelerations noisy |
+
+### v3 (2026-10-21): shape pass from the game session and Nelson
+
+| Change | Why |
+|---|---|
+| Softer pear: less seat and belly bulge, fuller upper back and chest, the neck filled at the back and under the chin, cheek puffs halved | In the game's Follow camera (behind and above) the body read as an upside-down light bulb with a waist ridge, the head as a ball on a thin neck, and the chin cast a dark band across the chest. The front neck waist stays because the official mark has it (front IoU 0.944 in the bind pose) |
+| Arm 2 cm longer (elbow and wrist lower), paws smaller (paw radius 6.0 to 5.4 cm) | At game distance the racquet arm read as a stub with big paws |
+| New `scout_clips.glb` (348 KB): the skeleton and the 8 clips, no mesh, material or morph target | Phones load `scout_lod1.glb` plus this file instead of the 782 KB `scout.glb`. All 38 animated bones bind by name to the LOD skeleton |
+| `scripts/compare_versions.py` and `renders/shape_pass_before_after.png` | Front and side silhouettes and the Follow view, before and after |
 
 ## 7. Open questions for Nelson
 
