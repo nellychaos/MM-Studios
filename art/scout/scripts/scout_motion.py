@@ -453,6 +453,8 @@ def bake_clip(rig, clip, defaults):
         meta['contact_time'] = round((f + 1) / FPS, 5)   # the glTF clock: Blender frame / fps
         meta['contact_point_blender'] = [round(x, 4) for x in ss]
         meta['contact_point_gltf'] = [round(ss.x, 4), round(ss.z, 4), round(-ss.y, 4)]
+    if clip.get('events'):   # named moments that are not a bat or racquet contact (the ball passing, a release)
+        meta['events'] = {name: dict(frame=f + 1, time=round((f + 1) / FPS, 5)) for name, f in clip['events'].items()}
     meta['metrics'] = dict(
         wrist_flex_max=mx('flex', 'armR'), wrist_dev_max=mx('dev', 'armR'), forearm_twist_max=mx('twist', 'armR'),
         grip_err_max_cm=round(100 * mx('grip_err', 'armR'), 1), left_paw_err_max_cm=round(100 * mx('grip_err', 'armL'), 1),

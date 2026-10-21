@@ -429,7 +429,9 @@ def pose_reach():
 
 
 CLIP_VIEWS = dict(forehand=-40, backhand=-40, backhand_slice=-40, volley_fh=-40, volley_bh=-40, serve=-55, smash=-55,
-                  split_step=-30, ready=-30, bat_stance=-60, cover_drive=-60, idle=-30)
+                  split_step=-30, ready=-30, bat_stance=-60, cover_drive=-60, idle=-30,
+                  **{n: -60 for n in ('fdef', 'bdef', 'straight', 'ondrive', 'flick', 'glance', 'cut', 'latecut', 'pull',
+                                      'hook', 'bpunch', 'slog', 'leave')})
 
 
 def sheet_clips():

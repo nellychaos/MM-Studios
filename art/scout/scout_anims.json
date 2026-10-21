@@ -339,6 +339,429 @@
         "knee_max": 117.9,
         "foot_err_max_cm": 0.2
       }
+    },
+    "fdef": {
+      "frames": 36,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Forward defence: a small backlift, the front foot strides to the pitch of the ball, head over the front knee, the bat comes down straight beside the front pad with the handle ahead of the blade (a dead bat, soft hands), the bat face to the pitch. Held, then back to the guard.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        -0.1308,
+        -0.4607,
+        0.1892
+      ],
+      "contact_point_gltf": [
+        -0.1308,
+        0.1892,
+        0.4607
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.9,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 2.4,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 0.998,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 5,
+        "knee_max": 135.5,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "bdef": {
+      "frames": 36,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Back defence: the back foot goes back and across toward off stump, the front foot follows, the body stays side-on and tall, the high front elbow brings the bat down straight under the eyes in front of the back pad, handle ahead of the blade, soft hands. Held, then back to the guard.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        -0.1459,
+        -0.058,
+        0.2388
+      ],
+      "contact_point_gltf": [
+        -0.1459,
+        0.2388,
+        0.058
+      ],
+      "metrics": {
+        "wrist_flex_max": 67.2,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.0,
+        "grip_err_max_cm": 0.2,
+        "left_paw_err_max_cm": 0.2,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 1.005,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 2,
+        "knee_max": 92.2,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "straight": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Straight drive: a high backlift, the front foot strides straight down the line of the ball, the head over the front knee, the full face of the bat swings down the line, contact under the eyes beside the front pad, the bat follows the ball back past the bowler to a high, straight finish.",
+      "contact": 25,
+      "contact_time": 0.83333,
+      "contact_point_blender": [
+        -0.1991,
+        -0.5797,
+        0.13
+      ],
+      "contact_point_gltf": [
+        -0.1991,
+        0.13,
+        0.5797
+      ],
+      "metrics": {
+        "wrist_flex_max": 66.1,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 2.4,
+        "left_paw_err_max_cm": 0.5,
+        "left_wrist_flex_max": 69.9,
+        "reach_max": 1.078,
+        "wrist_want_over_max": 2.3,
+        "clamped_frames": 3,
+        "knee_max": 121.4,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "ondrive": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "On drive: the front foot strides toward the line of a straighter ball and points more down the pitch, the hips open earlier than on the cover drive, the bat swings down the line with the face closing toward mid-on, the top hand stays in control, finish high over the left shoulder.",
+      "contact": 25,
+      "contact_time": 0.83333,
+      "contact_point_blender": [
+        -0.1205,
+        -0.4857,
+        0.1531
+      ],
+      "contact_point_gltf": [
+        -0.1205,
+        0.1531,
+        0.4857
+      ],
+      "metrics": {
+        "wrist_flex_max": 66.8,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 3.5,
+        "left_wrist_flex_max": 68.9,
+        "reach_max": 1.0,
+        "wrist_want_over_max": 0.7,
+        "clamped_frames": 4,
+        "knee_max": 119.9,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "flick": {
+      "frames": 36,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Flick off the pads: a ball on the pads, the front foot steps a little across to the line, the bat comes down straight and the wrists roll the face toward square leg at contact in front of the front pad, a short, low wristy follow-through around to the leg side.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        0.0258,
+        -0.467,
+        0.1838
+      ],
+      "contact_point_gltf": [
+        0.0258,
+        0.1838,
+        0.467
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 1.4,
+        "left_paw_err_max_cm": 0.8,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 1.047,
+        "wrist_want_over_max": 0.8,
+        "clamped_frames": 3,
+        "knee_max": 123.7,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "glance": {
+      "frames": 34,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Leg glance: a ball on the hip, the back foot goes back and a little across, the body stays tall and side-on, the bat comes down in front of the hip and the wrists turn the face to fine leg late, so the ball runs off the face behind square. Almost no follow-through.",
+      "contact": 21,
+      "contact_time": 0.7,
+      "contact_point_blender": [
+        0.0257,
+        -0.1302,
+        0.2647
+      ],
+      "contact_point_gltf": [
+        0.0257,
+        0.2647,
+        0.1302
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 81.4,
+        "grip_err_max_cm": 0.2,
+        "left_paw_err_max_cm": 0.2,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 0.999,
+        "wrist_want_over_max": 0.6,
+        "clamped_frames": 3,
+        "knee_max": 94.3,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "cut": {
+      "frames": 38,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Square cut: a short ball wide of off stump. Back and across, a high backlift, the arms extend away from the body and the bat comes down across the line, contact level with the body with the arms straight, the wrists roll over to keep the ball down, the follow-through finishes across the front of the body.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        -0.6702,
+        0.1702,
+        0.5207
+      ],
+      "contact_point_gltf": [
+        -0.6702,
+        0.5207,
+        -0.1702
+      ],
+      "metrics": {
+        "wrist_flex_max": 67.6,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.0,
+        "grip_err_max_cm": 0.6,
+        "left_paw_err_max_cm": 0.4,
+        "left_wrist_flex_max": 69.5,
+        "reach_max": 1.019,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 1,
+        "knee_max": 91.8,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "latecut": {
+      "frames": 36,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Late cut: the ball is let through past the body, then the bat comes down late and steers it with an open face, a dab toward third man. Back foot across, contact behind the body and low, soft hands, no follow-through.",
+      "contact": 22,
+      "contact_time": 0.73333,
+      "contact_point_blender": [
+        -0.4,
+        0.4197,
+        0.3615
+      ],
+      "contact_point_gltf": [
+        -0.4,
+        0.3615,
+        -0.4197
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 82.4,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 3.2,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 0.982,
+        "wrist_want_over_max": 0.4,
+        "clamped_frames": 5,
+        "knee_max": 91.8,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "pull": {
+      "frames": 38,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Pull: a short ball at chest height. The back foot goes back and pivots, the hips and chest turn square to the bowler, the bat comes down from a high backlift and swings horizontally across the line, contact in front of the body at arm's length with the face turned toward midwicket, the weight onto the back foot, the bat wraps round over the left shoulder.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        -0.2195,
+        -0.4005,
+        0.7007
+      ],
+      "contact_point_gltf": [
+        -0.2195,
+        0.7007,
+        0.4005
+      ],
+      "metrics": {
+        "wrist_flex_max": 66.1,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 0.6,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 69.5,
+        "reach_max": 1.02,
+        "wrist_want_over_max": 0.8,
+        "clamped_frames": 1,
+        "knee_max": 98.7,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "hook": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Hook: a bouncer at head height. Back and across inside the line, the head moves to the off side of the ball, the hips and chest turn fully, the bat swings up and across at head height, contact later than the pull with the face turned to fine leg, the batter turns on the back foot and the bat finishes round over the left shoulder.",
+      "contact": 24,
+      "contact_time": 0.8,
+      "contact_point_blender": [
+        -0.1996,
+        -0.1398,
+        0.9508
+      ],
+      "contact_point_gltf": [
+        -0.1996,
+        0.9508,
+        0.1398
+      ],
+      "metrics": {
+        "wrist_flex_max": 69.7,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.4,
+        "grip_err_max_cm": 3.3,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 69.7,
+        "reach_max": 1.109,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 91.8,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "bpunch": {
+      "frames": 38,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Back-foot punch: back and across, up on the toes of the back foot to get over a rising ball, the high front elbow, a vertical bat punched through the line toward cover with a short, checked follow-through.",
+      "contact": 24,
+      "contact_time": 0.8,
+      "contact_point_blender": [
+        -0.1867,
+        -0.1147,
+        0.2748
+      ],
+      "contact_point_gltf": [
+        -0.1867,
+        0.2748,
+        0.1147
+      ],
+      "metrics": {
+        "wrist_flex_max": 69.3,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 0.9,
+        "left_paw_err_max_cm": 0.3,
+        "left_wrist_flex_max": 69.8,
+        "reach_max": 1.031,
+        "wrist_want_over_max": 0.1,
+        "clamped_frames": 0,
+        "knee_max": 94.1,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "slog": {
+      "frames": 44,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Lofted slog: the front leg steps out toward the leg side to clear room, a very high backlift, the hips drive through first and the bat swings in a big arc from high to low to high, contact under the ball with the face open to the sky toward midwicket, a full finish with the bat wrapped round behind the left shoulder.",
+      "contact": 27,
+      "contact_time": 0.9,
+      "contact_point_blender": [
+        -0.099,
+        -0.48,
+        0.2003
+      ],
+      "contact_point_gltf": [
+        -0.099,
+        0.2003,
+        0.48
+      ],
+      "metrics": {
+        "wrist_flex_max": 66.1,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 2.0,
+        "left_paw_err_max_cm": 3.2,
+        "left_wrist_flex_max": 69.2,
+        "reach_max": 1.065,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 3,
+        "knee_max": 124.1,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "leave": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "The leave: a ball outside off stump. The front foot strides to the line with the pads in line, the hands and bat go up high above the head and out of the way, the eyes watch the ball past off stump, then the bat comes down and back to the guard. No contact: events.ball_passes is the frame the ball passes the bat.",
+      "events": {
+        "ball_passes": {
+          "frame": 19,
+          "time": 0.63333
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 66.1,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 4.3,
+        "left_wrist_flex_max": 69.2,
+        "reach_max": 0.991,
+        "wrist_want_over_max": 1.3,
+        "clamped_frames": 3,
+        "knee_max": 116.4,
+        "foot_err_max_cm": 0.0
+      }
     }
   },
   "sockets": {

@@ -219,32 +219,36 @@ root                       ground, between the feet (root motion lives here)
 
 ## 14. Animation list
 
-30 fps. Contact frames go in a sidecar file `scout_anims.json` (glTF has no clip markers). Built in v1: `idle` and `forehand` (to prove the deformation). The rest is the backlog for both games.
+30 fps. Contact frames go in a sidecar file `scout_anims.json` (glTF has no clip markers). Clips marked Built are in `scout.glb` and `scout_clips.glb`. The rest is the backlog for both games.
 
 | Clip | Game | Loop | Notes |
 |---|---|---|---|
 | `idle` | both | yes | Weight shift, breath, ear twitch, one glance. Signature ears. Built |
-| `ready` | Smash | yes | Low ready stance, racquet in front, weight on the toes, small bounce |
+| `ready` | Smash | yes | Low ready stance, racquet in front, weight on the toes, small bounce. Built |
 | `walk` | both | yes | Between points; to the crease |
 | `run` | both | yes | In place. Ears stream back |
 | `shuffle_L`, `shuffle_R` | Smash | yes | Side steps along the baseline |
 | `backpedal` | Smash | yes | |
-| `split_step` | Smash | no | A small hop to land as the opponent hits. Root motion: none |
+| `split_step` | Smash | no | A small hop to land as the opponent hits. Root motion: none. Built |
 | `forehand` | Smash | no | Topspin forehand: unit turn, low to high, follow-through over the left shoulder. Contact frame in the sidecar. Built |
-| `backhand` | Smash | no | Two-handed drive (left paw on the grip) |
+| `backhand` | Smash | no | Two-handed drive (left paw on the grip). Built |
 | `backhand_slice` | Smash | no | One-handed, high to low. Built |
-| `serve` | Smash | no | Toss (left paw), trophy pose, swing up, land inside the court. Root motion forward |
+| `serve` | Smash | no | Toss (left paw), trophy pose, swing up, land inside the court. Root motion forward. Built |
 | `volley_fh`, `volley_bh` | Smash | no | Short punch, no swing. Built |
 | `smash` | Smash | no | Overhead: point at the ball with the left paw, then swing. Built |
 | `dive` | both | no | Full stretch, ears trail. Root motion |
 | `celebrate` | both | no | Fist pump, ear flick, small hop. Faces the camera |
 | `dejected` | both | no | Ears droop, shoulders drop, head down |
-| `bat_stance` | Sixes | yes | Side on, bat tapped at the crease |
-| `bat_trigger` | Sixes | no | Small back-and-across trigger step |
-| `drive_front` | Sixes | no | Front-foot cover and straight drive. Root motion forward |
-| `drive_back` | Sixes | no | Back-foot drive and pull |
-| `defend` | Sixes | no | Forward block |
-| `loft` | Sixes | no | Big swing for six, full follow-through |
+| `bat_stance` | Sixes | yes | Side on, bat tapped at the crease. Built |
+| `cover_drive` | Sixes | no | Front-foot cover drive. Built |
+| `fdef`, `bdef` | Sixes | no | Forward and back defence: dead bat, soft hands, head over the ball. Built |
+| `straight`, `ondrive` | Sixes | no | Front-foot drives down the ground and through mid-on. Built |
+| `flick`, `glance` | Sixes | no | Wristy leg-side strokes off the pads and the hip. Built |
+| `cut`, `latecut` | Sixes | no | Back and across; an angled bat to point, and a late dab to third man. Built |
+| `pull`, `hook` | Sixes | no | Horizontal bat to a short ball at chest and head height. Built |
+| `bpunch` | Sixes | no | Back-foot punch through cover, up on the toes. Built |
+| `slog` | Sixes | no | Lofted slog over midwicket, front leg cleared, full finish. Built |
+| `leave` | Sixes | no | Bat raised high, pads in line; `events.ball_passes` in the sidecar. Built |
 | `run_wicket` | Sixes | yes | Run with the bat |
 | `slide_crease` | Sixes | no | Dive and slide the bat in |
 | `celebrate_six` | Sixes | no | Bat raised, ears up |

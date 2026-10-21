@@ -147,6 +147,15 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | Keys re-authored with `WRITE=1 key_report.py` before the final bake | Every frame stays inside the wrist limits; no key asks more than 1 degree beyond them in the new clips |
 | `scout.glb`, `scout_clips.glb` and `scout_anims.json` regenerated with 12 clips (idle plus 11) | The game loads the new clips by name; `contact_time` is in `scout_anims.json` |
 
+### v4.2 (2026-10-21): batting strokes for Sixes, batch 1
+
+| Change | Why |
+|---|---|
+| 13 batting clips named with the Sixes sim's stroke names: `fdef`, `bdef`, `straight`, `ondrive`, `flick`, `glance`, `cut`, `latecut`, `pull`, `hook`, `bpunch`, `slog`, `leave` | The Sixes rebuild asked for them in priority order (batting first). The sport model is in RIGGING.md section 4; the strips are `renders/clip_<name>.png` |
+| `events` in `scout_anims.json`: named frames that are not a contact (`leave` has `events.ball_passes`) | The leave has no contact, but the game still needs a sync point. The bowler's release frame will use the same field |
+| The defences turn the bat over a flatter mid-backswing key | The first bake turned the bat from straight up to straight down in 4 frames: a twitch on a stroke that should look calm |
+| `scout.glb` and `scout_clips.glb` now carry 25 clips (idle plus 24) | The clips file is now about 1 MB. A cricket-only and a tennis-only clips file would halve it for each game, if load size matters |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.
@@ -163,7 +172,7 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 - **Separate shells.** The ears, feet and tail are separate shells rooted inside the body. This keeps clean grids and allows swaps (hats, boots). The cel shading does not draw a line where they meet; at very close range the join can show.
 - **No painted texture.** UV0 is the palette only. A full unwrap (UV1) is needed if Nelson later wants painted detail (for example the "imperfect edge" texture of the 2D mark).
 - **Constant tracks.** The exporter drops tracks that do not change. A game must reset the skeleton to the bind pose (or keep every track) before it plays a clip. `viewer.html` shows the fix.
-- **Animation backlog.** Built: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `backhand_slice`, `volley_fh`, `volley_bh`, `serve`, `smash`, `bat_stance`, `cover_drive`. The rest of the list for both games is in ART_BRIEF.md section 14.
+- **Animation backlog.** Built: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `backhand_slice`, `volley_fh`, `volley_bh`, `serve`, `smash`, `bat_stance`, `cover_drive` and the 13 batting strokes (v4.2). The rest of the list for both games is in ART_BRIEF.md section 14.
 - **Sixes rest pose.** See section 9. The Sixes runtime will need a retarget step before it can use this rig.
 
 ## 9. Sixes bone mapping

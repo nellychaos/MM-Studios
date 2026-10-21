@@ -344,7 +344,401 @@ COVER_DRIVE = dict(
           shaft=(0.35, 0.45, 0.82), face=(0.80, -0.60, 0.0)),
     ])
 
-CLIPS = [READY_LOOP, SPLIT_STEP, FOREHAND, BACKHAND, BACKHAND_SLICE, VOLLEY_FH, VOLLEY_BH, SERVE, SMASH, BAT_STANCE, COVER_DRIVE]
+# Batting strokes for Scout Sixes. Shared phases: the trigger (a small back-and-across step), the backlift, the
+# step (front foot to the pitch of the ball, or back and across), the downswing led by the hips, contact under
+# the eyes, the follow-through. Back-foot strokes stand taller (less crouch) with the weight on the right foot.
+TRIGGER = dict(footR=(-0.12, 0.21, -97, 0, 0, 0), w=(0.52,))
+BACKLIFT = dict(grip=(-0.12, 0.08, 0.80), shaft=(-0.25, 0.55, 0.80), face=(-0.9, -0.1, 0.3), pole=(-0.6, 0.3, -0.4))
+HIGH_LIFT = dict(grip=(-0.06, 0.10, 0.92), shaft=(-0.15, 0.45, 0.88), face=(-0.95, 0.0, 0.2), pole=(-0.6, 0.3, -0.4))
+BACK_ACROSS = dict(footR=(-0.18, 0.27, -100, 0, 0, 0), footL=(-0.13, 0.00, -75, 0, 0, 0), w=(0.76,), crouch=(0.06,),
+                   offset=(-0.02, 0.0))
+
+FD_C = (-0.13, -0.46, 0.19)
+FD_GRIP, FD_SHAFT = grip_from_contact(FD_C, (0.0, 0.28, -0.96), 0.50)
+
+FORWARD_DEFENCE = dict(
+    name='fdef', sport='cricket', frames=36, contact=22, face='focus', prop='bat',
+    notes='Forward defence: a small backlift, the front foot strides to the pitch of the ball, head over the front '
+          'knee, the bat comes down straight beside the front pad with the handle ahead of the blade (a dead bat, '
+          'soft hands), the bat face to the pitch. Held, then back to the guard.',
+    chain=dict(window=(14, 24), lead=dict(pelvis=1.0, trunk=0.5)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, BACKLIFT, pelvis=(-92, 13, 0), look=(-0.1, -6.0, 0.6)),
+        k(15, footL=(-0.15, -0.28, -62, 0, 0.05, 0), w=(0.55,), crouch=(0.11,),
+          grip=(-0.12, -0.12, 0.80), shaft=(-0.15, 0.80, 0.30), face=(-0.95, -0.1, 0.25), look=(-0.2, -2.0, 0.3)),
+        k(19, footL=(-0.17, -0.33, -58, 0, 0, 0), w=(0.32,), crouch=(0.14,), offset=(-0.02, -0.05),
+          pelvis=(-78, 9, 0), trunk=(6, 10, 0), grip=(-0.13, -0.50, 0.68), shaft=(-0.04, 0.12, -0.99),
+          face=(0.0, -1.0, -0.12), look=FD_C),
+        k(22, footR=(-0.12, 0.19, -95, 15, 0, 8), w=(0.26,), crouch=(0.15,), offset=(-0.02, -0.06),
+          pelvis=(-76, 9, 0), trunk=(6, 11, 0), look=FD_C, grip=FD_GRIP, shaft=FD_SHAFT,
+          face=(0.0, -0.96, -0.28), pole=(-0.5, 0.4, -0.7)),
+        k(27, w=(0.27,), crouch=(0.15,), grip=(-0.13, -0.56, 0.63), shaft=(0.0, 0.26, -0.97), face=(0.0, -0.96, -0.26),
+          look=(-0.13, -0.50, 0.10)),
+        k(31, STANCE, footL=(-0.13, -0.24, -70, 0, 0.03, 0), footR=(-0.11, 0.19, -95, 0, 0, 0), w=(0.45,),
+          crouch=(0.10,), grip=(-0.15, -0.12, 0.72), shaft=(-0.22, 0.24, -0.94)),
+        k(35, STANCE),
+    ])
+
+BD_C = (-0.14, -0.06, 0.24)
+BD_GRIP, BD_SHAFT = grip_from_contact(BD_C, (0.0, 0.26, -0.97), 0.50)
+
+BACK_DEFENCE = dict(
+    name='bdef', sport='cricket', frames=36, contact=22, face='focus', prop='bat',
+    notes='Back defence: the back foot goes back and across toward off stump, the front foot follows, the body '
+          'stays side-on and tall, the high front elbow brings the bat down straight under the eyes in front of '
+          'the back pad, handle ahead of the blade, soft hands. Held, then back to the guard.',
+    chain=dict(window=(12, 24), lead=dict(pelvis=1.0, trunk=0.5)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, BACKLIFT, footR=(-0.17, 0.26, -100, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
+          look=(-0.1, -6.0, 0.7)),
+        k(15, BACK_ACROSS, grip=(-0.14, -0.04, 0.84), shaft=(-0.12, 0.80, 0.35), face=(-0.95, -0.1, 0.2),
+          pelvis=(-92, 9, 0), trunk=(8, 12, 0), look=(-0.2, -2.0, 0.4)),
+        k(19, BACK_ACROSS, pelvis=(-88, 7, 0), trunk=(6, 8, 0), grip=(-0.14, -0.14, 0.76),
+          shaft=(-0.04, 0.10, -0.99), face=(0.0, -1.0, -0.1), look=BD_C),
+        k(22, BACK_ACROSS, footR=(-0.18, 0.27, -100, 12, 0, 6), pelvis=(-86, 7, 0), trunk=(6, 9, 0), look=BD_C,
+          grip=BD_GRIP, shaft=BD_SHAFT, face=(0.0, -0.97, -0.26), pole=(-0.5, 0.4, -0.7)),
+        k(27, BACK_ACROSS, grip=(-0.14, -0.20, 0.71), shaft=(0.0, 0.24, -0.97), face=(0.0, -0.97, -0.24),
+          look=(-0.14, -0.10, 0.15)),
+        k(31, STANCE, footR=(-0.14, 0.24, -98, 0, 0, 0), footL=(-0.12, -0.10, -78, 0, 0, 0), w=(0.55,),
+          crouch=(0.08,), grip=(-0.15, -0.02, 0.73), shaft=(-0.22, 0.25, -0.94)),
+        k(35, STANCE),
+    ])
+
+SD_C = (-0.20, -0.58, 0.13)
+SD_GRIP, SD_SHAFT = grip_from_contact(SD_C, (-0.02, -0.15, -0.99), 0.50)
+
+STRAIGHT_DRIVE = dict(
+    name='straight', sport='cricket', frames=40, contact=24, face='focus', prop='bat',
+    notes='Straight drive: a high backlift, the front foot strides straight down the line of the ball, the head '
+          'over the front knee, the full face of the bat swings down the line, contact under the eyes beside the '
+          'front pad, the bat follows the ball back past the bowler to a high, straight finish.',
+    chain=dict(window=(14, 28), lead=dict(pelvis=2.0, trunk=1.0)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(11, HIGH_LIFT, pelvis=(-94, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
+        k(15, footL=(-0.13, -0.29, -55, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
+          grip=(-0.05, 0.08, 0.94), shaft=(-0.10, 0.40, 0.91), face=(-0.95, 0.0, 0.2), look=(-0.2, -1.5, 0.3)),
+        k(20, footL=(-0.14, -0.35, -42, 0, 0, 0), w=(0.32,), crouch=(0.13,), offset=(-0.02, -0.05),
+          pelvis=(-74, 10, 0), trunk=(0, 14, 0), grip=(-0.16, -0.24, 0.84), shaft=(-0.06, 0.22, 0.97),
+          face=(-0.70, -0.70, 0.0), look=(-0.22, -0.70, 0.15)),
+        k(24, footR=(-0.11, 0.15, -95, 30, 0, 15), w=(0.24,), crouch=(0.135,), offset=(-0.03, -0.05),
+          pelvis=(-64, 9, 0), trunk=(-6, 10, 3), look=SD_C, grip=SD_GRIP, shaft=SD_SHAFT,
+          face=(-0.10, -0.99, 0.0), pole=(-0.5, 0.4, -0.7)),
+        k(29, w=(0.2,), crouch=(0.12,), pelvis=(-52, 9, 0), trunk=(2, 13, 2), grip=(-0.22, -0.62, 0.82),
+          shaft=(-0.10, -0.75, 0.65), face=(0.0, 0.65, 0.75), look=(-0.3, -3.0, 0.4)),
+        k(35, w=(0.22,), crouch=(0.11,), pelvis=(-44, 7, 0), trunk=(8, 10, 0), grip=(-0.08, -0.42, 1.04),
+          shaft=(0.15, 0.55, 0.82), face=(0.90, -0.40, 0.0), footR=(-0.12, 0.09, -95, 45, 0, 25)),
+        k(39, w=(0.24,), crouch=(0.11,), pelvis=(-44, 7, 0), trunk=(8, 10, 0), grip=(-0.08, -0.42, 1.05),
+          shaft=(0.15, 0.55, 0.82), face=(0.90, -0.40, 0.0)),
+    ])
+
+OD_C = (-0.08, -0.52, 0.14)
+OD_GRIP, OD_SHAFT = grip_from_contact(OD_C, (0.05, -0.15, -0.99), 0.50)
+
+ON_DRIVE = dict(
+    name='ondrive', sport='cricket', frames=40, contact=24, face='focus', prop='bat',
+    notes='On drive: the front foot strides toward the line of a straighter ball and points more down the pitch, '
+          'the hips open earlier than on the cover drive, the bat swings down the line with the face closing '
+          'toward mid-on, the top hand stays in control, finish high over the left shoulder.',
+    chain=dict(window=(14, 28), lead=dict(pelvis=2.5, trunk=1.0)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(11, HIGH_LIFT, pelvis=(-94, 12, -2), trunk=(10, 12, -4), look=(-0.05, -6.0, 0.6)),
+        k(15, footL=(-0.09, -0.28, -45, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
+          grip=(-0.05, 0.06, 0.94), shaft=(-0.10, 0.40, 0.91), face=(-0.95, 0.0, 0.2), look=(-0.1, -1.5, 0.3)),
+        k(20, footL=(-0.08, -0.34, -32, 0, 0, 0), w=(0.32,), crouch=(0.13,), offset=(0.0, -0.05),
+          pelvis=(-66, 10, 0), trunk=(-2, 14, 0), grip=(-0.10, -0.22, 0.84), shaft=(-0.04, 0.22, 0.97),
+          face=(-0.55, -0.83, 0.0), look=(-0.10, -0.65, 0.15)),
+        k(24, footR=(-0.11, 0.15, -95, 35, 0, 18), w=(0.24,), crouch=(0.135,), offset=(0.0, -0.05),
+          pelvis=(-50, 9, 0), trunk=(-10, 10, 2), look=OD_C, grip=OD_GRIP, shaft=OD_SHAFT,
+          face=(0.45, -0.89, 0.0), pole=(-0.4, 0.4, -0.7)),
+        k(29, w=(0.2,), crouch=(0.12,), pelvis=(-38, 9, 0), trunk=(-4, 12, 2), grip=(-0.04, -0.58, 0.80),
+          shaft=(0.35, -0.55, 0.75), face=(0.60, 0.55, 0.30), look=(0.6, -3.0, 0.4)),
+        k(35, w=(0.22,), crouch=(0.11,), pelvis=(-30, 7, 0), trunk=(4, 10, 0), grip=(0.0, -0.36, 1.02),
+          shaft=(0.45, 0.40, 0.80), face=(0.85, -0.50, 0.0), footR=(-0.10, 0.09, -80, 45, 0, 25)),
+        k(39, w=(0.24,), crouch=(0.11,), pelvis=(-30, 7, 0), trunk=(4, 10, 0), grip=(0.0, -0.36, 1.03),
+          shaft=(0.45, 0.40, 0.80), face=(0.85, -0.50, 0.0)),
+    ])
+
+FL_C = (-0.02, -0.40, 0.18)
+FL_GRIP, FL_SHAFT = grip_from_contact(FL_C, (0.15, 0.10, -0.98), 0.50)
+
+FLICK = dict(
+    name='flick', sport='cricket', frames=36, contact=22, face='focus', prop='bat',
+    notes='Flick off the pads: a ball on the pads, the front foot steps a little across to the line, the bat comes '
+          'down straight and the wrists roll the face toward square leg at contact in front of the front pad, '
+          'a short, low wristy follow-through around to the leg side.',
+    chain=dict(window=(14, 26), lead=dict(pelvis=1.5, trunk=0.5)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, BACKLIFT, pelvis=(-92, 13, 0), look=(0.0, -6.0, 0.5)),
+        k(15, footL=(-0.10, -0.27, -50, 0, 0.05, 0), w=(0.55,), crouch=(0.11,),
+          grip=(-0.10, -0.08, 0.80), shaft=(-0.10, 0.30, 0.95), face=(-0.95, -0.1, 0.25), look=(0.0, -2.0, 0.3)),
+        k(19, footL=(-0.09, -0.31, -45, 0, 0, 0), w=(0.33,), crouch=(0.13,), offset=(0.0, -0.04),
+          pelvis=(-70, 9, 0), trunk=(0, 10, 0), grip=(-0.08, -0.42, 0.70), shaft=(0.05, 0.12, -0.99),
+          face=(0.2, -0.98, 0.0), look=FL_C),
+        k(22, footR=(-0.11, 0.17, -92, 20, 0, 10), w=(0.27,), crouch=(0.135,), offset=(0.0, -0.05),
+          pelvis=(-58, 9, 0), trunk=(-8, 10, 0), look=FL_C, grip=FL_GRIP, shaft=FL_SHAFT,
+          face=(0.85, -0.50, 0.0), pole=(-0.4, 0.4, -0.7)),
+        k(26, w=(0.26,), crouch=(0.13,), pelvis=(-48, 9, 0), trunk=(-6, 10, 0), grip=(0.02, -0.44, 0.64),
+          shaft=(0.70, -0.05, -0.70), face=(0.30, 0.90, -0.30), look=(0.8, -1.5, 0.2)),
+        k(30, w=(0.3,), crouch=(0.12,), pelvis=(-50, 9, 0), trunk=(-4, 12, 0), grip=(0.0, -0.34, 0.76),
+          shaft=(0.80, 0.30, -0.50), face=(-0.10, 0.90, 0.40), look=(1.5, -1.0, 0.3)),
+        k(35, w=(0.32,), crouch=(0.12,), pelvis=(-52, 9, 0), trunk=(-2, 12, 0), grip=(0.0, -0.33, 0.77),
+          shaft=(0.80, 0.30, -0.50), face=(-0.10, 0.90, 0.40)),
+    ])
+
+GL_C = (0.02, -0.18, 0.26)
+GL_GRIP, GL_SHAFT = grip_from_contact(GL_C, (0.05, 0.25, -0.97), 0.50)
+
+LEG_GLANCE = dict(
+    name='glance', sport='cricket', frames=34, contact=20, face='focus', prop='bat',
+    notes='Leg glance: a ball on the hip, the back foot goes back and a little across, the body stays tall and '
+          'side-on, the bat comes down in front of the hip and the wrists turn the face to fine leg late, so the '
+          'ball runs off the face behind square. Almost no follow-through.',
+    chain=dict(window=(12, 22), lead=dict(pelvis=1.0, trunk=0.5)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, BACKLIFT, footR=(-0.14, 0.25, -98, 0, 0, 0), w=(0.68,), crouch=(0.07,), look=(0.05, -6.0, 0.7)),
+        k(15, footR=(-0.15, 0.26, -98, 0, 0, 0), footL=(-0.08, -0.05, -70, 0, 0, 0), w=(0.72,), crouch=(0.06,),
+          pelvis=(-86, 9, 0), trunk=(4, 12, 0), grip=(-0.10, -0.04, 0.82), shaft=(-0.05, 0.25, 0.97),
+          face=(-0.95, -0.1, 0.2), look=(0.0, -1.5, 0.4)),
+        k(20, footR=(-0.15, 0.26, -98, 8, 0, 4), footL=(-0.08, -0.05, -70, 0, 0, 0), w=(0.74,), crouch=(0.07,),
+          pelvis=(-78, 10, 0), trunk=(-8, 16, 0), look=GL_C, grip=GL_GRIP, shaft=GL_SHAFT,
+          face=(0.75, 0.0, 0.0), pole=(-0.4, 0.4, -0.7)),
+        k(25, w=(0.72,), crouch=(0.07,), pelvis=(-76, 9, 0), trunk=(-8, 15, 0), grip=(0.03, -0.22, 0.70),
+          shaft=(0.25, 0.30, -0.92), face=(0.80, -0.20, 0.20), look=(0.6, 1.0, 0.2)),
+        k(29, STANCE, footR=(-0.13, 0.23, -97, 0, 0, 0), footL=(-0.10, -0.12, -76, 0, 0, 0), w=(0.56,),
+          crouch=(0.08,), grip=(-0.14, -0.02, 0.73), shaft=(-0.20, 0.25, -0.95)),
+        k(33, STANCE),
+    ])
+
+PU_C = (-0.18, -0.12, 0.27)
+PU_GRIP, PU_SHAFT = grip_from_contact(PU_C, (-0.05, 0.05, -1.0), 0.50)
+
+BACK_FOOT_PUNCH = dict(
+    name='bpunch', sport='cricket', frames=38, contact=23, face='focus', prop='bat',
+    notes='Back-foot punch: back and across, up on the toes of the back foot to get over a rising ball, the high '
+          'front elbow, a vertical bat punched through the line toward cover with a short, checked follow-through.',
+    chain=dict(window=(13, 26), lead=dict(pelvis=1.5, trunk=0.5)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, HIGH_LIFT, footR=(-0.17, 0.26, -100, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
+          look=(-0.1, -6.0, 0.7)),
+        k(16, BACK_ACROSS, grip=(-0.12, 0.0, 0.92), shaft=(-0.10, 0.35, 0.93), face=(-0.95, -0.1, 0.2),
+          pelvis=(-94, 9, 0), trunk=(8, 10, 0), look=(-0.25, -2.0, 0.5)),
+        k(20, BACK_ACROSS, footR=(-0.18, 0.27, -100, 25, 0, 12), crouch=(0.03,), pelvis=(-86, 9, 0),
+          trunk=(2, 12, 0), grip=(-0.16, -0.16, 0.84), shaft=(-0.06, 0.18, 0.98), face=(-0.6, -0.8, 0.0),
+          look=PU_C),
+        k(23, BACK_ACROSS, footR=(-0.18, 0.27, -100, 30, 0, 15), crouch=(0.03,), pelvis=(-80, 9, 0),
+          trunk=(-4, 14, 0), look=PU_C, grip=PU_GRIP, shaft=PU_SHAFT, face=(-0.40, -0.92, 0.0),
+          pole=(-0.5, 0.4, -0.7)),
+        k(28, BACK_ACROSS, footR=(-0.18, 0.27, -100, 18, 0, 8), crouch=(0.05,), pelvis=(-80, 9, 0),
+          trunk=(-2, 12, 0), grip=(-0.22, -0.24, 0.80), shaft=(-0.20, -0.60, 0.77), face=(-0.30, 0.65, 0.70),
+          look=(-1.0, -3.0, 0.3)),
+        k(33, BACK_ACROSS, crouch=(0.06,), grip=(-0.22, -0.24, 0.81), shaft=(-0.20, -0.60, 0.77),
+          face=(-0.30, 0.65, 0.70)),
+        k(37, BACK_ACROSS, crouch=(0.07,), grip=(-0.16, -0.10, 0.75), shaft=(-0.22, 0.20, -0.95),
+          face=(0.0, -1.0, 0.0)),
+    ])
+
+CT_C = (-0.67, 0.17, 0.52)
+CT_GRIP, CT_SHAFT = grip_from_contact(CT_C, (-0.60, 0.40, -0.69), 0.50)
+
+SQUARE_CUT = dict(
+    name='cut', sport='cricket', frames=38, contact=22, face='focus', prop='bat',
+    notes='Square cut: a short ball wide of off stump. Back and across, a high backlift, the arms extend away from '
+          'the body and the bat comes down across the line, contact level with the body with the arms straight, '
+          'the wrists roll over to keep the ball down, the follow-through finishes across the front of the body.',
+    chain=dict(window=(12, 26), lead=dict(pelvis=1.5, trunk=1.0)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, HIGH_LIFT, footR=(-0.18, 0.26, -102, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-96, 10, 0),
+          look=(-0.4, -6.0, 0.7)),
+        k(15, BACK_ACROSS, footR=(-0.22, 0.25, -110, 0, 0, 0), grip=(-0.10, 0.06, 1.00),
+          shaft=(-0.25, 0.50, 0.83), face=(-0.95, 0.0, 0.2), pelvis=(-98, 8, 0), trunk=(10, 8, 0),
+          look=(-0.6, -2.0, 0.6)),
+        k(19, BACK_ACROSS, footR=(-0.22, 0.25, -110, 0, 0, 0), offset=(-0.05, 0.0), pelvis=(-96, 9, -4),
+          trunk=(6, 12, -6), grip=(-0.30, -0.02, 0.95), shaft=(-0.45, 0.45, 0.77), face=(-0.85, -0.2, 0.4),
+          look=CT_C),
+        k(22, BACK_ACROSS, footR=(-0.22, 0.25, -110, 10, 0, 5), offset=(-0.06, 0.0), pelvis=(-92, 10, -6),
+          trunk=(2, 14, -8), look=CT_C, grip=CT_GRIP, shaft=CT_SHAFT, face=(-0.80, 0.30, -0.52),
+          pole=(-0.3, 0.6, -0.6)),
+        k(27, BACK_ACROSS, offset=(-0.05, 0.0), pelvis=(-86, 10, -4), trunk=(-2, 16, -4),
+          grip=(-0.30, -0.08, 0.70), shaft=(-0.30, -0.35, -0.89), face=(-0.95, 0.0, 0.3),
+          look=(-2.0, -0.5, 0.2)),
+        k(32, BACK_ACROSS, offset=(-0.03, 0.0), pelvis=(-84, 9, 0), trunk=(0, 12, 0), grip=(-0.16, -0.14, 0.74),
+          shaft=(0.05, -0.55, -0.83), face=(-0.90, -0.3, 0.2), look=(-2.0, -1.0, 0.2)),
+        k(37, BACK_ACROSS, grip=(-0.14, -0.08, 0.74), shaft=(-0.20, 0.20, -0.96), face=(0.0, -1.0, 0.0)),
+    ])
+
+LC_C = (-0.40, 0.42, 0.36)
+LC_GRIP, LC_SHAFT = grip_from_contact(LC_C, (-0.25, 0.60, -0.76), 0.50)
+
+LATE_CUT = dict(
+    name='latecut', sport='cricket', frames=36, contact=21, face='focus', prop='bat',
+    notes='Late cut: the ball is let through past the body, then the bat comes down late and steers it with an '
+          'open face, a dab toward third man. Back foot across, contact behind the body and low, soft hands, '
+          'no follow-through.',
+    chain=dict(window=(12, 24), lead=dict(pelvis=1.0, trunk=0.5)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, BACKLIFT, footR=(-0.18, 0.26, -102, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-96, 10, 0),
+          look=(-0.4, -6.0, 0.7)),
+        k(15, BACK_ACROSS, footR=(-0.22, 0.27, -112, 0, 0, 0), grip=(-0.12, 0.04, 0.92),
+          shaft=(-0.25, 0.45, 0.86), face=(-0.95, 0.0, 0.2), pelvis=(-98, 9, 0), trunk=(10, 12, 0),
+          look=(-0.5, -1.0, 0.5)),
+        k(18, BACK_ACROSS, footR=(-0.22, 0.27, -112, 0, 0, 0), offset=(-0.04, 0.02), pelvis=(-100, 10, -4),
+          trunk=(14, 12, -6), look=(-0.44, 0.0, 0.42)),
+        k(21, BACK_ACROSS, footR=(-0.22, 0.27, -112, 6, 0, 3), offset=(-0.05, 0.03), pelvis=(-102, 11, -6),
+          trunk=(16, 14, -8), look=LC_C, grip=LC_GRIP, shaft=LC_SHAFT, face=(-0.86, 0.19, 0.43),
+          pole=(-0.3, 0.6, -0.6)),
+        k(26, BACK_ACROSS, offset=(-0.05, 0.03), pelvis=(-100, 10, -5), trunk=(14, 12, -6),
+          grip=(-0.25, 0.10, 0.70), shaft=(-0.25, 0.55, -0.80), face=(-0.86, 0.15, 0.40),
+          look=(-1.2, 2.5, 0.2)),
+        k(31, BACK_ACROSS, grip=(-0.16, -0.02, 0.74), shaft=(-0.25, 0.25, -0.93), face=(-0.3, -0.95, 0.0),
+          look=(-0.3, -3.0, 0.6)),
+        k(35, BACK_ACROSS, grip=(-0.15, -0.04, 0.74), shaft=(-0.22, 0.22, -0.95), face=(0.0, -1.0, 0.0),
+          look=(0.0, -6.0, 0.8)),
+    ])
+
+PL_C = (-0.22, -0.40, 0.70)
+PL_GRIP, PL_SHAFT = grip_from_contact(PL_C, (-0.80, -0.50, 0.10), 0.50)
+
+PULL = dict(
+    name='pull', sport='cricket', frames=38, contact=22, face='focus', prop='bat',
+    notes='Pull: a short ball at chest height. The back foot goes back and pivots, the hips and chest turn square '
+          'to the bowler, the bat comes down from a high backlift and swings horizontally across the line, contact '
+          'in front of the body at arm\'s length with the face turned toward midwicket, the weight onto the back '
+          'foot, the bat wraps round over the left shoulder.',
+    chain=dict(window=(12, 26), lead=dict(pelvis=2.0, trunk=1.0)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, HIGH_LIFT, footR=(-0.15, 0.26, -98, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
+          look=(-0.1, -6.0, 1.0)),
+        k(15, footR=(-0.14, 0.27, -70, 0, 0, 0), footL=(0.08, 0.02, -30, 0, 0.04, 0), w=(0.70,), crouch=(0.06,),
+          offset=(0.0, 0.0), pelvis=(-72, 8, 0), trunk=(18, 8, 0), grip=(-0.12, 0.10, 1.02),
+          shaft=(-0.35, 0.55, 0.76), face=(-0.95, 0.0, 0.2), look=(-0.2, -2.0, 0.9)),
+        k(19, footR=(-0.14, 0.27, -60, 0, 0, 0), footL=(0.12, 0.03, -20, 0, 0, 0), w=(0.70,), crouch=(0.07,),
+          pelvis=(-45, 8, 0), trunk=(10, 10, 0), grip=(0.0, -0.14, 0.90), shaft=(-0.75, 0.40, 0.52),
+          face=(0.0, -0.80, 0.60), look=PL_C),
+        k(22, footR=(-0.14, 0.27, -55, 10, 0, 5), footL=(0.12, 0.03, -20, 0, 0, 0), w=(0.74,), crouch=(0.08,),
+          pelvis=(-20, 8, 0), trunk=(5, 12, 0), look=PL_C, grip=PL_GRIP, shaft=PL_SHAFT,
+          face=(0.35, -0.94, 0.0), pole=(0.2, 0.6, -0.6)),
+        k(26, w=(0.74,), crouch=(0.08,), pelvis=(0, 8, 0), trunk=(0, 10, 0), grip=(0.20, -0.18, 0.78),
+          shaft=(0.55, -0.80, 0.10), face=(0.80, 0.55, 0.0), look=(2.0, -2.0, 0.3)),
+        k(31, w=(0.72,), crouch=(0.08,), pelvis=(5, 7, 0), trunk=(4, 8, 0), grip=(0.14, 0.08, 0.98),
+          shaft=(0.35, 0.70, -0.60), face=(0.80, -0.20, 0.50), look=(3.0, -1.0, 0.3)),
+        k(37, w=(0.72,), crouch=(0.08,), pelvis=(5, 7, 0), trunk=(4, 8, 0), grip=(0.14, 0.08, 0.99),
+          shaft=(0.35, 0.70, -0.60), face=(0.80, -0.20, 0.50), look=(3.0, -1.0, 0.3)),
+    ])
+
+HK_C = (-0.20, -0.14, 0.95)
+HK_GRIP, HK_SHAFT = grip_from_contact(HK_C, (-0.55, -0.80, 0.25), 0.50)
+
+HOOK = dict(
+    name='hook', sport='cricket', frames=40, contact=23, face='focus', prop='bat',
+    notes='Hook: a bouncer at head height. Back and across inside the line, the head moves to the off side of the '
+          'ball, the hips and chest turn fully, the bat swings up and across at head height, contact later than '
+          'the pull with the face turned to fine leg, the batter turns on the back foot and the bat finishes round '
+          'over the left shoulder.',
+    chain=dict(window=(12, 27), lead=dict(pelvis=2.0, trunk=1.0)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, HIGH_LIFT, footR=(-0.18, 0.27, -100, 0, 0, 0), w=(0.72,), crouch=(0.06,), pelvis=(-95, 10, 0),
+          look=(-0.1, -6.0, 1.3)),
+        k(15, footR=(-0.18, 0.28, -70, 0, 0, 0), footL=(0.04, 0.04, -35, 0, 0.04, 0), w=(0.74,), crouch=(0.05,),
+          offset=(-0.03, 0.0), pelvis=(-74, 6, 0), trunk=(18, 4, -4), grip=(-0.10, 0.12, 1.08),
+          shaft=(-0.30, 0.50, 0.81), face=(-0.95, 0.0, 0.2), look=(-0.3, -2.0, 1.1)),
+        k(19, footR=(-0.18, 0.28, -60, 0, 0, 0), footL=(0.08, 0.04, -25, 0, 0, 0), w=(0.75,), crouch=(0.05,),
+          offset=(-0.04, 0.0), pelvis=(-48, 6, 0), trunk=(12, 4, -6), grip=(-0.04, 0.0, 1.02),
+          shaft=(-0.80, 0.45, 0.40), face=(0.0, -0.70, 0.70), look=HK_C),
+        k(23, footR=(-0.18, 0.28, -50, 12, 0, 6), footL=(0.08, 0.04, -25, 0, 0, 0), w=(0.78,), crouch=(0.06,),
+          offset=(-0.04, 0.0), pelvis=(-15, 6, 0), trunk=(8, 4, -8), look=HK_C, grip=HK_GRIP, shaft=HK_SHAFT,
+          face=(0.85, -0.20, 0.30), pole=(0.3, 0.6, -0.4)),
+        k(27, w=(0.78,), crouch=(0.07,), pelvis=(10, 6, 0), trunk=(4, 6, -4), grip=(0.18, 0.02, 0.94),
+          shaft=(0.55, 0.75, 0.30), face=(0.70, -0.55, -0.40), look=(2.0, 2.0, 1.0)),
+        k(32, w=(0.76,), crouch=(0.08,), pelvis=(20, 6, 0), trunk=(4, 6, 0), grip=(0.12, 0.10, 1.02),
+          shaft=(0.30, 0.75, -0.59), face=(0.85, -0.20, 0.45), look=(2.0, 3.0, 0.6)),
+        k(39, w=(0.74,), crouch=(0.08,), pelvis=(20, 6, 0), trunk=(4, 6, 0), grip=(0.12, 0.10, 1.03),
+          shaft=(0.30, 0.75, -0.59), face=(0.85, -0.20, 0.45), look=(2.0, 3.0, 0.6)),
+    ])
+
+SL_C = (-0.10, -0.48, 0.20)
+SL_GRIP, SL_SHAFT = grip_from_contact(SL_C, (0.05, -0.35, -0.94), 0.50)
+
+SLOG = dict(
+    name='slog', sport='cricket', frames=44, contact=26, face='focus', prop='bat',
+    notes='Lofted slog: the front leg steps out toward the leg side to clear room, a very high backlift, the hips '
+          'drive through first and the bat swings in a big arc from high to low to high, contact under the ball '
+          'with the face open to the sky toward midwicket, a full finish with the bat wrapped round behind the left '
+          'shoulder.',
+    chain=dict(window=(16, 30), lead=dict(pelvis=3.0, trunk=1.5)),
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(12, grip=(-0.04, 0.12, 1.02), shaft=(-0.10, 0.60, 0.79), face=(-0.95, 0.0, 0.2), pole=(-0.6, 0.3, -0.4),
+          pelvis=(-98, 10, -2), trunk=(14, 10, -4), look=(-0.1, -6.0, 0.6), w=(0.58,)),
+        k(17, footL=(0.02, -0.28, -30, 0, 0.06, 0), w=(0.6,), crouch=(0.10,),
+          grip=(-0.02, 0.14, 1.04), shaft=(-0.15, 0.62, 0.77), face=(-0.95, 0.0, 0.2), look=(-0.1, -1.5, 0.3)),
+        k(22, footL=(0.06, -0.31, -22, 0, 0, 0), w=(0.36,), crouch=(0.13,), offset=(0.0, -0.04),
+          pelvis=(-60, 10, 0), trunk=(8, 12, 0), grip=(-0.14, -0.10, 0.90), shaft=(-0.35, 0.40, 0.85),
+          face=(-0.60, -0.80, 0.0), look=(-0.10, -0.70, 0.20)),
+        k(26, footR=(-0.10, 0.15, -90, 35, 0, 18), w=(0.28,), crouch=(0.14,), offset=(0.0, -0.05),
+          pelvis=(-35, 11, 0), trunk=(-14, 14, 4), look=SL_C, grip=SL_GRIP, shaft=SL_SHAFT,
+          face=(0.45, -0.75, 0.50), pole=(-0.4, 0.4, -0.7)),
+        k(31, w=(0.24,), crouch=(0.12,), pelvis=(-15, 8, 0), trunk=(-6, 8, 2), grip=(0.04, -0.52, 0.88),
+          shaft=(0.40, -0.50, 0.77), face=(0.55, 0.65, 0.15), look=(1.0, -3.0, 2.0)),
+        k(37, w=(0.26,), crouch=(0.11,), pelvis=(0, 6, 0), trunk=(0, 6, 0), grip=(0.16, -0.12, 1.06),
+          shaft=(0.35, 0.75, -0.56), face=(0.85, -0.25, 0.45), footR=(-0.06, 0.10, -60, 50, 0, 30),
+          look=(1.0, -3.0, 3.0)),
+        k(43, w=(0.28,), crouch=(0.11,), pelvis=(0, 6, 0), trunk=(0, 6, 0), grip=(0.16, -0.12, 1.07),
+          shaft=(0.35, 0.75, -0.56), face=(0.85, -0.25, 0.45), look=(1.0, -3.0, 3.0)),
+    ])
+
+LEAVE = dict(
+    name='leave', sport='cricket', frames=40, events=dict(ball_passes=18), face='focus', prop='bat',
+    notes='The leave: a ball outside off stump. The front foot strides to the line with the pads in line, the '
+          'hands and bat go up high above the head and out of the way, the eyes watch the ball past off stump, '
+          'then the bat comes down and back to the guard. No contact: events.ball_passes is the frame the ball '
+          'passes the bat.',
+    keys=[
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(10, BACKLIFT, footL=(-0.13, -0.26, -70, 0, 0.04, 0), w=(0.5,), crouch=(0.10,),
+          look=(-0.25, -3.0, 0.6)),
+        k(14, footL=(-0.15, -0.31, -68, 0, 0, 0), w=(0.36,), crouch=(0.12,), offset=(-0.01, -0.04),
+          pelvis=(-86, 12, 0), trunk=(8, 14, 0), grip=(-0.06, 0.02, 1.10), shaft=(0.0, 0.40, 0.92),
+          face=(-1.0, 0.0, 0.0), pole=(-0.5, 0.2, -0.3), look=(-0.35, -1.2, 0.5)),
+        k(18, footL=(-0.15, -0.31, -68, 0, 0, 0), w=(0.36,), crouch=(0.12,), offset=(-0.01, -0.04),
+          pelvis=(-86, 12, 0), trunk=(10, 16, 0), grip=(-0.05, 0.03, 1.12), shaft=(0.0, 0.40, 0.92),
+          face=(-1.0, 0.0, 0.0), look=(-0.35, -0.10, 0.5)),
+        k(22, grip=(-0.05, 0.04, 1.11), shaft=(0.0, 0.42, 0.91), face=(-1.0, 0.0, 0.0), trunk=(12, 15, 0),
+          look=(-0.50, 0.50, 0.5)),
+        k(28, footL=(-0.13, -0.24, -72, 0, 0.03, 0), w=(0.45,), crouch=(0.10,), offset=(0.0, -0.02),
+          grip=(-0.10, 0.06, 0.92), shaft=(-0.20, 0.45, 0.87), face=(-0.95, -0.1, 0.25), look=(-0.1, -3.0, 0.7)),
+        k(33, BACKLIFT, footL=(-0.11, -0.19, -76, 0, 0, 0), w=(0.48,), crouch=(0.09,), offset=(0.0, 0.0)),
+        k(39, STANCE),
+    ])
+
+BATTING = [FORWARD_DEFENCE, BACK_DEFENCE, STRAIGHT_DRIVE, ON_DRIVE, FLICK, LEG_GLANCE, SQUARE_CUT, LATE_CUT, PULL,
+           HOOK, BACK_FOOT_PUNCH, SLOG, LEAVE]
+
+CLIPS = [READY_LOOP, SPLIT_STEP, FOREHAND, BACKHAND, BACKHAND_SLICE, VOLLEY_FH, VOLLEY_BH, SERVE, SMASH, BAT_STANCE,
+         COVER_DRIVE] + BATTING
 
 # ---------------------------------------------------------------------------
 # Re-authored values. key_report.py (WRITE=1) projects every key the solver had to clamp onto the

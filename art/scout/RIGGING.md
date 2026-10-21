@@ -121,6 +121,26 @@ What each clip encodes. The values are scaled to Scout's body; the order and the
 
 **Cover drive**, 40 frames, contact at frame 25: high backlift with the face open; the front foot strides late to the pitch of the ball, landing just before impact with the ankle inside the line (source 7); head over the front knee (source 8); high front elbow; pelvis-thorax separation at the start of the downswing (source 9); contact under the eyes beside the front pad; bat face to cover; hands through to a high finish; the back toe drags.
 
+**Batting strokes for Sixes** (clip names are the sim's stroke names). All start from `bat_stance`, use the same trigger (a small back-and-across step at frame 4) and keep both paws on the handle. Clip space: the bowler is at -Y, the off side is -X, Scout's guard is at the origin.
+
+| Clip | Frames | Contact | Footwork | What the stroke encodes |
+|---|---|---|---|---|
+| `fdef` | 36 | 23 | Front foot to the pitch | Small backlift, head over the front knee, the bat straight beside the front pad with the handle ahead of the blade (a dead bat), held |
+| `bdef` | 36 | 23 | Back and across | Tall and side-on, high front elbow, the bat straight under the eyes in front of the back pad, held |
+| `straight` | 40 | 25 | Front foot down the line | High backlift, full face down the line, contact beside the front pad, a high straight finish |
+| `ondrive` | 40 | 25 | Front foot straighter, toe down the pitch | The hips open earlier than the cover drive, the face closes toward mid-on, finish over the left shoulder |
+| `flick` | 36 | 23 | Front foot a little across | Straight bat, the wrists roll the face to square leg at contact in front of the pad, a low wristy finish |
+| `glance` | 34 | 21 | Back foot back and a little across | Tall, the face turned to fine leg late in front of the hip, almost no follow-through |
+| `cut` | 38 | 23 | Back and across | High backlift, the arms extend away from the body, an angled bat chopped down and out to point, the wrists roll to keep the ball down |
+| `latecut` | 36 | 22 | Back and across | The ball is let past the body, then a late dab with an open face toward third man, no follow-through |
+| `pull` | 38 | 23 | Back foot pivots, front foot opens | The chest turns square to the bowler, a horizontal bat at chest height in front of the body, face to midwicket, the bat wraps round |
+| `hook` | 40 | 24 | Back and across inside the line | Head to the off side of the ball, a full turn, contact at head height later than the pull, face to fine leg |
+| `bpunch` | 38 | 24 | Back and across, up on the toes | A vertical bat punched through cover with a short, checked follow-through |
+| `slog` | 44 | 27 | Front leg cleared to the leg side | A very high backlift, the hips lead, a big arc under the ball with the face open to the sky, a full finish |
+| `leave` | 40 | none | Front foot to the line, pads in line | Hands and bat high above the head, the eyes follow the ball past off stump. `events.ball_passes` (frame 19) replaces the contact |
+
+Scout's contact heights follow his body: vertical-bat front-foot contacts at 0.13-0.19 m, back-foot at 0.24-0.27 m, the cut at 0.52 m, the late cut at 0.36 m, the pull at 0.70 m, the hook at 0.95 m. The runtime contact warp moves the sweet spot to the sim's ball, as for the tennis strokes. `contact_point_gltf` in `scout_anims.json` gives each clip's own contact point.
+
 ## 5. Results (v4 build of 2026-10-21)
 
 From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the largest values in the clip, every frame (limits: flexion 70, deviation 30, twist 85). The contact error is how far the sweet spot misses the solved contact target at the contact frame. "Asked over" is how far any key pose still asks beyond those limits after re-authoring (v2 asked up to 59 degrees over). The left paw error is how far the free or top paw falls short of its target.
@@ -138,6 +158,19 @@ From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the l
 | `smash` | 46 | 27 | 0.1 | 70 / 30 / 83 | 1 | 0.1 | 124 | 0.8 |
 | `bat_stance` | 48 | - | - | 66 / 10 / 60 | 0 | 0.1 | 94 | 0.0 |
 | `cover_drive` | 40 | 25 | 0.8 | 68 / 30 / 85 | 5 | 1.2 | 118 | 0.2 |
+| `fdef` | 36 | 23 | 0.1 | 70 / 30 / 85 | 0 | 2.4 | 136 | 0.0 |
+| `bdef` | 36 | 23 | 0.1 | 67 / 30 / 84 | 0 | 0.2 | 92 | 0.0 |
+| `straight` | 40 | 25 | 0.1 | 66 / 30 / 85 | 2 | 0.5 | 121 | 0.0 |
+| `ondrive` | 40 | 25 | 0.1 | 67 / 30 / 85 | 1 | 3.5 | 120 | 0.0 |
+| `flick` | 36 | 23 | 0.6 | 70 / 30 / 85 | 1 | 0.8 | 124 | 0.0 |
+| `glance` | 34 | 21 | 0.2 | 70 / 30 / 81 | 1 | 0.2 | 94 | 0.0 |
+| `cut` | 38 | 23 | 0.1 | 68 / 30 / 84 | 0 | 0.4 | 92 | 0.0 |
+| `latecut` | 36 | 22 | 0.1 | 70 / 30 / 82 | 0 | 3.2 | 92 | 0.0 |
+| `pull` | 38 | 23 | 0.1 | 66 / 30 / 85 | 1 | 0.1 | 99 | 0.0 |
+| `hook` | 40 | 24 | 0.1 | 70 / 30 / 84 | 0 | 0.1 | 92 | 0.0 |
+| `bpunch` | 38 | 24 | 0.9 | 69 / 30 / 85 | 0 | 0.3 | 94 | 0.0 |
+| `slog` | 44 | 27 | 0.1 | 66 / 30 / 85 | 0 | 3.2 | 124 | 0.0 |
+| `leave` | 40 | - | - | 66 / 30 / 85 | 1 | 4.3 | 116 | 0.0 |
 
 The smash foot error (0.8 cm) is the right foot in frames 34-35, where the right leg is straight as it kicks back after the landing. The foot slides less than 1 cm.
 
@@ -156,6 +189,7 @@ Smoothness (v2.1), from `scripts/jitter.py`: the largest frame-to-frame accelera
 | `volley_fh` | new | 7.9 | the punch into contact |
 | `volley_bh` | new | 8.5 | the punch into contact |
 | `smash` | new | 50.0 | the drive up out of the racquet drop (frame 23), as on the serve |
+| batting strokes (13) | new | 29-58 | the backlift (frame 8) on most strokes; the downswing into the block on `fdef` (40) and `bdef` (39); the finish on `slog` (58). The cover drive peaks at 37 |
 
 Runtime contact warp, measured in `viewer.html` (three.js r170) at the contact time:
 
