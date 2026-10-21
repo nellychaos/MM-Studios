@@ -149,7 +149,7 @@ export function createCastDirector(scene, C0, t3, blobFn) {
     const lookS = t3(0.3, C.stumpsY, 1.0);
     for (const [u, b, h, sg] of [[umpBowl, B.umpB, -Math.PI / 2, bowlSig], [umpSq, B.umpS, 0, sqSig]]) {
       u.group.visible = live; u.group.userData.signal = sg || 'none';
-      if (live) applyFielderPose(u, umpPose(sg, post), t3(b.x, b.y, 0), h, dt, { lookAt: lookS, time: tSim + (u === umpSq ? 1.7 : 0) });
+      if (live) applyFielderPose(u, Object.assign({}, umpPose(sg, post), { _kind: sg ? 'signal_' + sg.toLowerCase() : 'stand', _t: sg ? post : null }), t3(b.x, b.y, 0), h, dt, { lookAt: lookS, time: tSim + (u === umpSq ? 1.7 : 0) }); // signal clips: signal_four, signal_six, signal_out, signal_wide
     }
     if (umpShadows[0]) { umpShadows[0].visible = live; umpShadows[0].position.set(umpBowl.group.position.x, umpBowl.group.position.y, 0.02); }
     if (umpShadows[1]) { umpShadows[1].visible = live; umpShadows[1].position.set(umpSq.group.position.x, umpSq.group.position.y, 0.02); }

@@ -23,6 +23,7 @@ import { buildScoutMesh, useScoutMesh } from './scout_mesh.js'; import { idlePre
 import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
 import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood } from './rig.js'; // the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
+import { buildVenue } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
 applyVenueLabels(window.SCOUT_CFG); window.__bowlerPun = bowlerPun; window.__formats = FORMATS; window.__getFormat = getFormat;
 const Sim = window.ScoutSim, C0 = window.SCOUT_CFG; window.__dynStumps = true;
 const t3 = (x, y, z) => new THREE.Vector3(x, -y, z); // sim (x off, y toward batter, z up) -> three (right-handed, +x shows on screen right)
@@ -44,7 +45,24 @@ let stadiumPending = null;
 function buildWorld(C, vid) {
   if (stadiumBusy) { stadiumPending = [C, vid]; return; } stadiumBusy = true; venueBuilt = vid; qualityBuilt = stadiumQuality; applyFmt(vid);
   const done = () => { warmVenue(vid, qualityBuilt); stadiumBusy = false; const p = stadiumPending; stadiumPending = null; if (p && (p[1] !== venueBuilt || qualityBuilt !== stadiumQuality)) buildWorld(p[0], p[1]); };
-  buildStadium(THREE, world, scene, renderer, C, vid, stadiumQuality).then(done).catch(err => { console.error('stadium build failed', vid, err); done(); });
+  if (url.has('oldground')) { buildStadium(THREE, world, scene, renderer, C, vid, stadiumQuality).then(done).catch(err => { console.error('stadium build failed', vid, err); done(); }); return; }
+  try { buildGround(C, vid); } catch (err) { console.error('ground build failed', vid, err); } done();
+}
+// the MM Studios ground (venue3d.js). Its shaders work in a Y-up world, so it has its own scene, drawn first with the game camera turned into
+// that frame (Z-up (x, y, z) -> Y-up (x, z, -y), which puts the batter's stumps at venue y -10.06 under t3(sim)); the game scene then draws
+// on top with the same view, so the depth buffer is shared. The venue's key light is mirrored into the game scene for the rabbits.
+const GROUND_OF = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', nets: 'nets' };
+const venueScene = new THREE.Scene(), venueCam = new THREE.PerspectiveCamera(40, 1, 0.1, 900), Q_YUP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), Q_ZUP = Q_YUP.clone().invert();
+const keyLight = new THREE.DirectionalLight(0xffffff, Math.PI); venueScene.add(keyLight, keyLight.target);
+const keyMirror = new THREE.DirectionalLight(0xffffff, Math.PI); keyMirror.visible = false; scene.add(keyMirror, keyMirror.target);
+let venue3 = null;
+function buildGround(C, vid) {
+  if (venue3) { venueScene.remove(venue3.group); venue3.dispose(); venue3 = null; }
+  while (world.children.length) world.remove(world.children[0]); // the old stadium, if one was built
+  venue3 = buildVenue(THREE, GROUND_OF[vid] || 'mcg', C, { scene: venueScene, renderer, keyLight, base: '../../smash/assets/venues/', boundary: C.boundaryR || 60, stumps: false, umpires: false,
+    tier: matchMedia('(pointer: coarse)').matches ? 'phone' : undefined });
+  venueScene.add(venue3.group); window.__venue3 = venue3; scene.fog = venueScene.fog; keyMirror.visible = true;
+  for (const o of [_hemi0, sun]) o.visible = false; // the venue lights the scene (its key light, fog and clear colour)
 }
 window.__setStadiumQuality = (q) => { stadiumQuality = q || 'med'; try { localStorage.setItem('ss_quality', stadiumQuality); } catch (e) {} qualityBuilt = null; };
 window.__getStadiumQuality = () => stadiumQuality;
@@ -256,9 +274,16 @@ window.__render3d = (G, cam, C) => {
   if (scout) setBatLivery(THREE, scout, C.batId || C0.batId); if (scout && scout.hero) setKitBrand(scout, C.batId || C0.batId);
   const sfx = stumps.update(S, C, dt, live); if (sfx.ball && showBall) { ball.position.copy(t3(...sfx.ball)); ballShadow.position.set(ball.position.x, ball.position.y, 0.02); }
   window.__timeFx = sfx.ts;
-  if (window.__netsFade) window.__netsFade(camera);
+  if (venue3) { venueCam.fov = camera.fov; venueCam.aspect = camera.aspect; venueCam.near = camera.near; venueCam.far = camera.far; venueCam.updateProjectionMatrix();
+    camera.updateMatrixWorld(); venueCam.position.copy(camera.position).applyQuaternion(Q_YUP); venueCam.quaternion.copy(Q_YUP).multiply(camera.quaternion); venueCam.updateMatrixWorld();
+    venue3.update(dt, { now, camera: venueCam, W: innerWidth, H: innerHeight });
+    keyMirror.position.copy(keyLight.position).applyQuaternion(Q_ZUP); keyMirror.color.copy(keyLight.color); keyMirror.intensity = keyLight.intensity;
+    const sc = C.nets ? 'NETS\nPRACTICE' : `SCOUT XI  ${G.runs}/${G.wkts}\n${Math.floor(G.ball / 6)}.${G.ball % 6} OVERS`; if (sc !== venue3._score) { venue3._score = sc; venue3.updateScoreboard(sc); }
+    if (S.phase === 'done' && S.result && venue3._cheer !== S) { venue3._cheer = S; if (/FOUR|SIX/.test(S.result.how || '')) venue3.cheer(1); else if (S.result.out && !C.nets) venue3.cheer(0.8); } }
+  else if (window.__netsFade) window.__netsFade(camera);
   if (!NETS) lodFielders();
-  renderer.render(scene, camera);
+  if (venue3) { renderer.render(venueScene, venueCam); renderer.autoClear = false; renderer.render(scene, camera); renderer.autoClear = true; }
+  else renderer.render(scene, camera);
   window.__lastFrame = { fam: fr.fam, phase: fr.phase };
 };
 window.SCOUT_3D_READY = false;

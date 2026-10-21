@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { buildScoutMesh, useScoutMesh, sculptFurMats } from './scout_mesh.js'; // single-mesh rabbit (face C) for the whole cast; ?scoutmesh=0 = old
 import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutline, TOK } from './scout.js';
 import { planBall, supportTargets } from './fieldplan.js';
+import { rigReady, rigMeta, makeRabbit, hasClip, clipLen, animate } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
+import { buildBat as buildKitBat } from '../../../smash/kit3d.js';
 export const FUR = 0xf7f4ef, INNER = 0xf2dcd6, TEAM = 0x2f5fd8, F_OUTLINE = 0xb0aa9f, F_SCALE = 1.3;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -42,6 +44,12 @@ export function buildFielder(opts = {}) {
   if (opts.keeper) for (const s of ['L', 'R']) { const gl = new THREE.Mesh(A.glove, A.team); gl.position.set(0, -0.03, 0.01); sc.bones['hand' + s].add(gl); const go = new THREE.Mesh(A.glove, A.teamOl); gl.add(go); }
   const f = { group: sc.group, bones: sc.bones, mesh, outline: outline[0] || null, keeper: !!opts.keeper, ears: sc.ears || { L: [0, 1, 2].map(() => ({ ox: 0, oz: 0, vx: 0, vz: 0 })), R: [0, 1, 2].map(() => ({ ox: 0, oz: 0, vx: 0, vz: 0 })) },
     pose: null, pos: V(0, 0, 0), heading: 0, phase: 0, prevPos: null, prevVel: V(0, 0, 0), speed: 0, first: true, source: sc.source || 'procedural' };
+  // the shared rig inside the old group (which places and faces it); the old rabbit's meshes are hidden, its skeleton still runs the old poses
+  // (code such as handWorld reads it), and its accessories go with it
+  if (rigReady()) { const kind = opts.batter ? 'partner' : opts.keeper ? 'keeper' : opts.fur ? 'umpire' : 'fielder';
+    sc.group.traverse(o => { if (o.isMesh || o.isLine) o.visible = false; });
+    f.rig = makeRabbit(null, kind, { parent: sc.group, far: !!opts.far });
+    if (opts.batter && f.rig.socket) { f.rig.bat = buildKitBat(THREE, 'greynibbles', { lod: 'lo' }); f.rig.socket.add(f.rig.bat); } }
   return f;
 }
 
@@ -50,7 +58,8 @@ export function buildFielder(opts = {}) {
 // arm out sideways: L +z, R -z; hips z roll: -k tips the body to its left (+X).
 const Z3 = () => [0, 0, 0];
 function P(o = {}) { const p = { lift: 0 }; for (const k of KEYS) p[k] = o[k] ? o[k].slice() : Z3(); p.lift = o.lift || 0; p.look = o.look === undefined ? 1 : o.look; return p; }
-function mix(a, b, t) { const p = { lift: lerp(a.lift, b.lift, t), look: lerp(a.look, b.look, t) }; for (const k of KEYS) p[k] = [0, 1, 2].map(i => lerp(a[k][i], b[k][i], t)); return p; }
+function mix(a, b, t) { const p = { lift: lerp(a.lift, b.lift, t), look: lerp(a.look, b.look, t) }; for (const k of KEYS) p[k] = [0, 1, 2].map(i => lerp(a[k][i], b[k][i], t));
+  const d = t < 0.5 ? a : b; if (d._kind) { p._kind = d._kind; p._t = d._t; p._speed = d._speed; } return p; } // the action tag of the dominant pose (the shared rig plays its clip)
 const flatFoot = (th, sh) => -(th + sh) * 0.9;
 export const POSE = {
   stand: P({ spine: [0.04, 0, 0], upperArmL: [-0.15, 0, 0.12], upperArmR: [-0.15, 0, -0.12], lowerArmL: [-0.35, 0, 0], lowerArmR: [-0.35, 0, 0], thighL: [0, 0, 0.06], thighR: [0, 0, -0.06] }),
@@ -71,6 +80,8 @@ export const POSE = {
   gloveTake: P({ spine: [0.3, 0, 0], chest: [0.12, 0, 0], neck: [-0.15, 0, 0], thighL: [-1.1, 0, 0.25], thighR: [-1.1, 0, -0.25], shinL: [1.7, 0, 0], shinR: [1.7, 0, 0], footL: [-0.5, 0, 0], footR: [-0.5, 0, 0],
     upperArmL: [-1.35, 0, -0.4], upperArmR: [-1.35, 0, 0.4], lowerArmL: [-1.25, 0, 0], lowerArmR: [-1.25, 0, 0], handL: [0.35, 0.15, 0], handR: [0.35, -0.15, 0] }),
 };
+for (const k in POSE) POSE[k]._kind = k; // static poses are their own action
+
 // dive at full stretch toward side s (+1 = its left/+X); body rolled ~80°, arms overhead, legs trailing
 // sharper load → launch → stretch: contact aimed at ACTIONS.dive.lead (~0.40)
 function divePose(s, reachLow) { return P({ hips: [0.12, 0, -s * 1.48], spine: [0.18, 0, -s * 0.1], chest: [0.08, 0, -s * 0.08], neck: [0.05, 0, s * 0.4],
@@ -87,9 +98,9 @@ function slidePose(sweep) { return P({ hips: [-0.82, 0, 0.22], spine: [-0.3 + 0.
 function locoPose(speed, ph) { const k = sm(0.2, 7.5, speed), A = lerp(0.35, 1.05, k), K = lerp(0.35, 1.9, k), s = Math.sin(ph), c = Math.cos(ph);
   const legs = (side) => { const sg = side === 'L' ? 1 : -1, ss = s * sg, cc = c * sg; const th = -0.12 * k - A * ss, sh = 0.15 + K * clamp(0.5 + 0.6 * Math.sin(ph * sg + (side === 'L' ? 1.4 : 1.4 + Math.PI)), 0, 1); return [th, sh, flatFoot(th, sh) * 0.4 - 0.25 * cc]; };
   const [tL, sL, fL] = legs('L'), [tR, sR, fR] = legs('R');
-  return P({ hips: [0, -0.18 * s * k, 0], spine: [0.08 + 0.28 * k, 0.12 * s * k, 0], chest: [0.05, -0.22 * s * k, 0], neck: [-0.2 * k, 0, 0],
+  return tagged('run', null, speed, P({ hips: [0, -0.18 * s * k, 0], spine: [0.08 + 0.28 * k, 0.12 * s * k, 0], chest: [0.05, -0.22 * s * k, 0], neck: [-0.2 * k, 0, 0],
     thighL: [tL, 0, 0.05], shinL: [sL, 0, 0], footL: [fL, 0, 0], thighR: [tR, 0, -0.05], shinR: [sR, 0, 0], footR: [fR, 0, 0],
-    upperArmL: [A * 0.8 * s, 0, 0.1], upperArmR: [-A * 0.8 * s, 0, -0.1], lowerArmL: [-lerp(0.4, 1.45, k), 0, 0], lowerArmR: [-lerp(0.4, 1.45, k), 0, 0] }); }
+    upperArmL: [A * 0.8 * s, 0, 0.1], upperArmR: [-A * 0.8 * s, 0, -0.1], lowerArmL: [-lerp(0.4, 1.45, k), 0, 0], lowerArmR: [-lerp(0.4, 1.45, k), 0, 0] })); }
 // pick-up and throw with crow-hop: gather → hop (airborne) → plant (weight on front foot) → cock → release → follow
 // t in seconds from the gather (0 = hand reaching the ball)
 const THROW_T = { reach: 0.0, gather: 0.16, hop: 0.3, plant: 0.46, cock: 0.6, release: 0.74, done: 1.18 };
@@ -138,7 +149,10 @@ export const ACTIONS = {
   runCatch: { lead: 0.3, len: 2.8 }, highCatch: { lead: 0.36, len: 2.9 }, boundaryCatch: { lead: 0.3, len: 3.3 }, drop: { lead: 0.3, len: 2.2 }, diveDrop: { lead: 0.40, len: 2.3 },
   fumble: { lead: 0.2, len: 0.75 }, through: { lead: 0.2, len: 0.85 }, bobble: { lead: 0.2, len: 0.5 }, backerCollect: { lead: 0, len: 9 },
 };
-export function actionPose(kind, t, o = {}) {
+// every pose carries its action (kind, time from the action's start, run speed), so the shared rig can play the clip for it
+function tagged(kind, t, speed, p) { p._kind = kind; p._t = t; p._speed = speed; return p; }
+export function actionPose(kind, t, o = {}) { const p = actionPose0(kind, t, o); return p && p._kind === 'run' ? p : tagged(kind, t, null, Object.assign({}, p)); }
+function actionPose0(kind, t, o = {}) {
   const s = o.side || 1;
   if (kind === 'dive' || kind === 'diveCatch' || kind === 'diveDrop') {
     // load 0-0.12, launch 0.12-0.40 (airborne, contact ~lead), land/slide 0.40-0.95, get-up kneel 0.95-1.35, stand/throw 1.35-1.9
@@ -286,6 +300,25 @@ export function applyFielderPose(f, pose, worldPos, heading, dt, opts = {}) {
       if (dt > 0) { const k = opts.impact ? 95 : 72, c = opts.impact ? 14 : 9.5, n = Math.ceil(dt / 0.008), h = dt / n; for (let j = 0; j < n; j++) { e.vx += (k * (tx - e.ox) - c * e.vx) * h; e.vz += (k * (tz - e.oz) - c * e.vz) * h; e.ox += e.vx * h; e.oz += e.vz * h; } } else { e.ox = tx; e.oz = tz; }
       const bone = B[`ear${s}${i}`]; bone.rotation.set(e.ox, 0, rest[i] + e.oz, 'XYZ'); if (i === 0) bone.quaternion.premultiply(qUp); } }
   B.root.updateMatrixWorld(true);
+  if (f.rig) { g.position.z = (pose.lift || 0) + (opts.lift || 0); g.updateMatrixWorld(true); rigFollow(f, pose, opts, dt); } // the rig stands on the grass
+}
+// the action -> the shared rig's clip. A cast clip named as the action wins (the Scout session is making them, with event times);
+// until then the nearest clip that exists stands in. [clip, the clip's event time, the action's event time]: the two events line up.
+const STAND_IN = { stand: ['idle'], ready: ['ready'], squat: ['ready'], keeper: ['ready'], glovePresent: ['ready'], gloveTake: ['ready'], backerCollect: ['ready'], deep: ['ready'],
+  kneel: ['idle'], dejected: ['idle'], groan: ['idle'], hugBall: ['idle'], drop: ['idle'], fumble: ['ready'], bobble: ['ready'], through: ['ready'], slideMiss: ['idle'], dive: ['idle'], diveDrop: ['idle'],
+  catchChest: ['volley_fh'], catch: ['volley_fh', 0.433, 0.30], runCatch: ['volley_fh', 0.433, 0.30], boundaryCatch: ['volley_fh', 0.433, 0.30], diveCatch: ['volley_fh', 0.433, 0.40],
+  catchHigh: ['smash'], highCatch: ['smash', 0.9, 0.36], pickup: ['serve', 1.1, 0.74], slide: ['ready'], celebrate: ['split_step'], bowl: ['serve', 1.1, 0] };
+function rigFollow(f, pose, opts, dt) {
+  const R = f.rig, kind = pose._kind || 'stand', t = pose._t, ev = (rigMeta().clips[kind] || {}).events || {};
+  let clip, time = null;
+  if (kind !== 'run' && hasClip(R, kind)) { clip = kind; time = t == null ? null : t; } // a real cast clip: its own timeline
+  else if (kind === 'run') clip = hasClip(R, 'run') ? 'run' : 'idle';
+  else { const m = STAND_IN[kind] || ['idle']; clip = m[0]; if (m[1] != null && t != null) time = Math.max(0, m[1] + (t - m[2])); }
+  if (time == null && clip === 'run' && pose._speed) time = ((performance.now() / 1000) * Math.max(0.6, pose._speed / 4)) % clipLen(R, 'run');
+  animate(R, dt, { clip, time, look: opts.lookAt || null });
+  // no run clip yet: a hop and a waddle on top of the idle so a running rabbit still reads as running
+  const sp = kind === 'run' && clip !== 'run' ? (pose._speed || 0) : 0, up = R.holder.children[0];
+  if (sp > 0.6) { R.bob = (R.bob || 0) + sp * dt * 2.6; up.position.y = Math.abs(Math.sin(R.bob)) * 0.06 * Math.min(1, sp / 4); up.rotation.z = Math.sin(R.bob) * 0.07 * Math.min(1, sp / 4); } else { up.position.y = 0; up.rotation.z = 0; }
 }
 export function handWorld(f, side = 'R') { const v = V(); f.bones['handEnd' + side].getWorldPosition(v); return v; }
 

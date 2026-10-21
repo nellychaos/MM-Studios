@@ -69,8 +69,9 @@ export function makeRabbit(scene, kind, opts = {}) {
     if (!mats.has(key)) mats.set(key, toonFrom(map, crease)); o.material = mats.get(key);
     if (!opts.far) { const h = o.clone(); h.material = hull[crease ? 1 : 0]; h.frustumCulled = false; o.parent.add(h); }
   }
-  const upright = new THREE.Group(); upright.rotation.x = Math.PI / 2; upright.scale.setScalar(SCOUT_SCALE); upright.add(root);
-  const holder = new THREE.Group(); holder.add(upright); scene.add(holder);
+  // opts.parent: a group that already turns the Y-up model upright and faces it (the old fielders.js group); else a Z-up holder in the scene
+  const upright = new THREE.Group(); if (!opts.parent) upright.rotation.x = Math.PI / 2; upright.scale.setScalar(SCOUT_SCALE); upright.add(root);
+  const holder = new THREE.Group(); holder.add(upright); (opts.parent || scene).add(holder);
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of src.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
