@@ -156,6 +156,15 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | The defences turn the bat over a flatter mid-backswing key | The first bake turned the bat from straight up to straight down in 4 frames: a twitch on a stroke that should look calm |
 | `scout.glb` and `scout_clips.glb` now carry 25 clips (idle plus 24) | The clips file is now about 1 MB. A cricket-only and a tennis-only clips file would halve it for each game, if load size matters |
 
+### v4.3 (2026-10-21): running, and hand targets in the runtime
+
+| Change | Why |
+|---|---|
+| `run`, `sprint`, `run_bat`, `run_turn`, `run_dive` | Sixes batch 2 (running between the wickets), and a generic run for Smash and the Sixes fielders. RIGGING.md section 4 has the gait model |
+| `speed` and `root_yaw_deg` in the sidecar | The game scales the cycle's playback rate to the sim speed, and turns the root by the clip's own yaw |
+| Clips with an empty paw (`prop` = `none`) | The viewer hides both props for them |
+| Event paw positions and `handTargets` / `warpHand()` in `runtime/scout_rig.js` | The Sixes fielders and the bowler need the paw on the sim's ball at a named event, as the bat warp does at contact |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.
@@ -172,7 +181,7 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 - **Separate shells.** The ears, feet and tail are separate shells rooted inside the body. This keeps clean grids and allows swaps (hats, boots). The cel shading does not draw a line where they meet; at very close range the join can show.
 - **No painted texture.** UV0 is the palette only. A full unwrap (UV1) is needed if Nelson later wants painted detail (for example the "imperfect edge" texture of the 2D mark).
 - **Constant tracks.** The exporter drops tracks that do not change. A game must reset the skeleton to the bind pose (or keep every track) before it plays a clip. `viewer.html` shows the fix.
-- **Animation backlog.** Built: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `backhand_slice`, `volley_fh`, `volley_bh`, `serve`, `smash`, `bat_stance`, `cover_drive` and the 13 batting strokes (v4.2). The rest of the list for both games is in ART_BRIEF.md section 14.
+- **Animation backlog.** Built: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `backhand_slice`, `volley_fh`, `volley_bh`, `serve`, `smash`, `bat_stance`, `cover_drive` the 13 batting strokes (v4.2) and the running clips (v4.3). The rest of the list for both games is in ART_BRIEF.md section 14.
 - **Sixes rest pose.** See section 9. The Sixes runtime will need a retarget step before it can use this rig.
 
 ## 9. Sixes bone mapping

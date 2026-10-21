@@ -6,7 +6,7 @@
 //
 //   rt.restore(clip)                 before mixer.update(dt): undo last frame's layers
 //   mixer.update(dt)
-//   rt.apply(dt, { clip, time, contactTarget, lookTarget })
+//   rt.apply(dt, { clip, time, contactTarget, handTargets, lookTarget })
 //
 // Why restore(): three.js PropertyMixer only writes a bone when the mixed value changes. A channel that
 // holds still (held ears, a planted foot) is not rewritten, so anything that edits bones after the mixer
@@ -18,6 +18,10 @@
 //   1. contact warp: near the clip's contact frame, move the racquet or bat sweet spot onto
 //      contactTarget. The hips take part of the offset (feet stay planted by leg IK), the arm takes
 //      the rest (two-bone IK, racquet orientation kept). Weight is a bell around contact.
+//   1b. hand targets: the same warp for a named event in the clip's `events` (a catch, a throw release,
+//      the bowler's release). handTargets = [{ event, hand: 'R' | 'L' | 'both', target, pre, post }].
+//      The paw (or the midpoint of both paws) moves onto target on a bell from `pre` seconds before the
+//      event to `post` seconds after it. scout_anims.json stores each event's paw positions.
 //   2. look-at: neck and head turn toward lookTarget (the ball), inside the head limits.
 //   3. springs: ears (three segments each) and tail follow head and hip acceleration, so running,
 //      stopping and turning in the game move them, on top of the overlap baked into the clips.
@@ -131,6 +135,34 @@ export class ScoutRuntime {
     const D = targetWorld.clone().sub(cp);
     if (D.length() > this.opts.maxWarp) D.setLength(this.opts.maxWarp);
     const twoHanded = cm.prop === 'bat' || clipName.startsWith('backhand');
+    return this._warpBy(D, w, true, twoHanded);
+  }
+
+  eventWeight(clipMeta, name, time, pre = this.opts.pre, post = this.opts.post) {
+    const ev = clipMeta && clipMeta.events && clipMeta.events[name];
+    if (!ev) return 0;
+    const s = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+    return time <= ev.time ? s(1 - (ev.time - time) / pre) : s(1 - (time - ev.time) / post);
+  }
+
+  // A paw (or both paws) onto a world target around a named event. Returns the miss in metres.
+  warpHand(clipName, time, hand, eventName, targetWorld, pre, post) {
+    const T = this.T, cm = this.meta.clips[clipName];
+    const ev = cm && cm.events && cm.events[eventName];
+    const w = this.eventWeight(cm, eventName, time, pre, post);
+    if (!w || !ev || !ev.hand_R_gltf) return 0;
+    this.model.updateMatrixWorld(true);
+    const pR = this.model.localToWorld(new T.Vector3().fromArray(ev.hand_R_gltf));
+    const pL = this.model.localToWorld(new T.Vector3().fromArray(ev.hand_L_gltf));
+    const ref = hand === 'L' ? pL : hand === 'both' ? pR.add(pL).multiplyScalar(0.5) : pR;
+    const D = targetWorld.clone().sub(ref);
+    if (D.length() > this.opts.maxWarp) D.setLength(this.opts.maxWarp);
+    return this._warpBy(D, w, hand !== 'L', hand !== 'R');
+  }
+
+  // Shared by warp() and warpHand(): move the paws by D (world) at weight w; the hips take a share.
+  _warpBy(D, w, armR, armL) {
+    const B = this.bones;
     const handR0 = this.wpos(B.handR), handL0 = this.wpos(B.handL);
     const feet = ['L', 'R'].map(s => ({ s, p: this.wpos(B['foot' + s]), q: this.wquat(B['foot' + s]), knee: this.wpos(B['shin' + s]) }));
     // hips take a share (lower for a low ball, lean toward a wide ball); feet stay planted.
@@ -153,12 +185,15 @@ export class ScoutRuntime {
       this.solveTwoBone(th, sh, ft, f.p, pole);
       this.setWorldQuat(ft, f.q);
     }
-    // the arm reaches the rest, keeping the racquet orientation
-    const tR = handR0.clone().add(D.clone().multiplyScalar(w));
-    const err = this.solveTwoBone(B.upperArmR, B.lowerArmR, B.handR, tR, this.wpos(B.lowerArmR).sub(this.wpos(B.upperArmR)));
-    if (twoHanded) {
+    // the arms reach the rest, keeping the paw (and prop) orientation
+    let err = 0;
+    if (armR) {
+      const tR = handR0.clone().add(D.clone().multiplyScalar(w));
+      err = this.solveTwoBone(B.upperArmR, B.lowerArmR, B.handR, tR, this.wpos(B.lowerArmR).sub(this.wpos(B.upperArmR)));
+    }
+    if (armL) {
       const tL = handL0.clone().add(D.clone().multiplyScalar(w));
-      this.solveTwoBone(B.upperArmL, B.lowerArmL, B.handL, tL, this.wpos(B.lowerArmL).sub(this.wpos(B.upperArmL)));
+      err = Math.max(err, this.solveTwoBone(B.upperArmL, B.lowerArmL, B.handL, tL, this.wpos(B.lowerArmL).sub(this.wpos(B.upperArmL))));
     }
     return err;
   }
@@ -228,13 +263,16 @@ export class ScoutRuntime {
     }
   }
 
-  apply(dt, { clip, time = 0, contactTarget = null, lookTarget = null, warp = true, look = true, springs = true } = {}) {
+  apply(dt, { clip, time = 0, contactTarget = null, handTargets = null, lookTarget = null, warp = true, look = true, springs = true } = {}) {
     this.snapshot();                         // the mixer's output, restored before the next mixer.update
     this._lastClip = clip;
     this.model.updateMatrixWorld(true);
     let err = 0;
     if (warp && clip && contactTarget && this.meta.clips[clip]) err = this.warp(clip, time, contactTarget);
     else this.lastWarp = 0;
+    if (warp && clip && handTargets && this.meta.clips[clip]) {
+      for (const h of handTargets) err = Math.max(err, this.warpHand(clip, time, h.hand || 'R', h.event, h.target, h.pre, h.post));
+    }
     if (look && lookTarget) this.look(lookTarget, this.opts.lookWeight);
     if (springs && this.opts.springs) this.springs(dt);
     this.model.updateMatrixWorld(true);

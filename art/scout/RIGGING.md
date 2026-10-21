@@ -141,6 +141,18 @@ What each clip encodes. The values are scaled to Scout's body; the order and the
 
 Scout's contact heights follow his body: vertical-bat front-foot contacts at 0.13-0.19 m, back-foot at 0.24-0.27 m, the cut at 0.52 m, the late cut at 0.36 m, the pull at 0.70 m, the hook at 0.95 m. The runtime contact warp moves the sweet spot to the sim's ball, as for the tennis strokes. `contact_point_gltf` in `scout_anims.json` gives each clip's own contact point.
 
+**Running** (for both games; in place, the game moves the root). Each cycle stores its ground `speed` in Scout metres per second at 1.0x scale: multiply by the draw scale for sim metres, and set the playback rate to the sim speed divided by that.
+
+| Clip | Frames | Loop | Speed | What it encodes |
+|---|---|---|---|---|
+| `run` | 18 | yes | 0.92 | A jog: alternating steps with a short flight, fists swinging opposite the legs, ears back |
+| `sprint` | 12 | yes | 3.41 | A rabbit bound: short ground contacts (22 percent of the cycle per foot), a long flight, a 30-degree lean, ears flat |
+| `run_bat` | 12 | yes | 3.41 | The sprint with the bat carried in the right paw, angled forward and down, the left arm driving |
+| `run_turn` | 34 | no | | Two braking steps, a lunge with the bat grounded over the line (`ground`), a hop-turn of 180 degrees to the left in the air (`turn` to `pushoff`; the root yaw carries it, `root_yaw_deg` 180), then the first strides of `run_bat` |
+| `run_dive` | 56 | no | | A flat launch (`launch`), the bat lands first (`bat_down`), then the belly (`land`); a slide, a push-up (`getUp`) and back to standing (`up`) |
+
+Short legs set the gait. A leg reaches about 0.30 m, so a stride on the ground is short; speed comes from cadence and flight, which is how real rabbits run. In the dive, the bat lies flat on the ground beside the head because the right arm stretches out to the side: with the arm stretched straight ahead, the paw's wrist range cannot bring the bat level.
+
 ## 5. Results (v4 build of 2026-10-21)
 
 From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the largest values in the clip, every frame (limits: flexion 70, deviation 30, twist 85). The contact error is how far the sweet spot misses the solved contact target at the contact frame. "Asked over" is how far any key pose still asks beyond those limits after re-authoring (v2 asked up to 59 degrees over). The left paw error is how far the free or top paw falls short of its target.
@@ -218,6 +230,7 @@ Two three.js facts this protocol handles (both found by measuring, not assumed):
 - **The glTF clock.** The exporter puts Blender frame f at t = f / 30, so frame 1 plays at 0.033 s. Use `contact_time` from `scout_anims.json` (seconds on the glTF clock), not the frame number. One frame early is about 15 cm of racquet travel at contact.
 
 - **Contact warp.** In a bell from 0.30 s before to 0.20 s after the clip's contact time, the offset between the clip's sweet spot at contact (`contact_point_gltf`) and the sim's contact point is applied: up to 35 percent by the hips (with leg IK, so the feet stay planted; the share backs off if a leg could not reach its foot) and the rest by the arm (two-bone IK, the racquet keeps its orientation). The offset is capped at 0.45 m; beyond that the game should pick another clip (a lower or a wider stroke). For two-handed clips both paws move.
+- **Hand targets.** `apply(dt, { clip, time, handTargets: [{ event, hand, target, pre, post }] })` does the same warp for a named event in the clip's `events`: `hand` is `'R'`, `'L'` or `'both'` (the midpoint of the paws), `target` is the sim's ball in world space, and the bell runs from `pre` seconds before the event to `post` seconds after it (defaults 0.30 and 0.20). Each event in `scout_anims.json` stores both paw positions (`hand_R_gltf`, `hand_L_gltf`) for this. `warpHand(clip, time, hand, event, target, pre, post)` is the same call on its own. Use it for catches and throws, and for the bowler's release lock (`pre` and `post` 0.14). Measured in `viewer.html`: one paw reaches targets up to 19 cm away with at most 7 cm of miss; both paws together miss more when the arms are already at full stretch.
 - **Eyes on the ball** through the neck and head, inside the head limits.
 - **Ear and tail springs** with the same constants as the baked springs, driven by the real motion of the player in the game (runs, stops, turns).
 - `viewer.html` shows all three: pick a stroke, move the ball with the sliders, and Scout hits it.
