@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Scout Sixes</title>
+<meta name="description" content="Scout Sixes: a 3D cricket batting game. Pick your shot, time the swing, run between the wickets.">
+<meta name="theme-color" content="#0A0805">
+<meta property="og:type" content="website"><meta property="og:title" content="Scout Sixes"><meta property="og:site_name" content="Scout Sixes"><meta property="og:description" content="A 3D cricket batting game. Play in the browser.">
+<link rel="canonical" href="https://scout-sixes.vercel.app/"><meta property="og:url" content="https://scout-sixes.vercel.app/"><meta property="og:image" content="https://scout-sixes.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Scout Sixes"><meta name="twitter:image" content="https://scout-sixes.vercel.app/og.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="apple-touch-icon" sizes="167x167" href="apple-touch-icon-167.png"><link rel="apple-touch-icon" sizes="152x152" href="apple-touch-icon-152.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="launch/launch-1170x2532.png"><link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="launch/launch-1179x2556.png"><link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="launch/launch-1290x2796.png"><link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="launch/launch-1284x2778.png"><link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="launch/launch-750x1334.png"><link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="launch/launch-828x1792.png"><link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="launch/launch-1125x2436.png"><link rel="manifest" href="manifest.webmanifest"><meta name="application-name" content="Scout Sixes"><meta name="apple-mobile-web-app-title" content="Scout Sixes">
+<link rel="stylesheet" href="assets/ui.css">
+<style>html,body{margin:0;height:100%;background:#0A0805;overflow:hidden;touch-action:none;font-family:Inter,system-ui,sans-serif}canvas{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:block;position:fixed;inset:0;width:100vw;height:100vh}#c{z-index:2;pointer-events:auto}#gl{z-index:1}</style>
+</head><body><canvas id="gl"></canvas><canvas id="c"></canvas>
+<div id="ss-boot"><img src="assets/ui/logo/scout-silhouette.svg" alt="" width="64" height="96"><div class="bar"><i></i></div><span id="ss-boot-t">Rolling the pitch…</span><p class="ss-boot-credit"><img src="assets/ui/mm-ears-cream.png" alt="" width="9" height="12">Published by MM Studios</p></div>
+<script>
+window.SCOUT_3D = true; window.SS_VERSION = 'v26.2-share · 2026-10-17 · 9f56768';
+(function () {
+  var failed = false;
+  function fail(msg, detail) { if (failed) return; failed = true; var b = document.getElementById('ss-boot'); if (b) b.remove();
+    var d = document.createElement('div'); d.id = 'ss-fail';
+    d.innerHTML = '<div class="card"><img src="assets/ui/logo/scout-silhouette.svg" alt="" width="48" height="72"><h2>' + msg + '</h2><p>Try the latest Chrome or Safari, or turn on hardware acceleration in your browser settings.</p>'
+      + (detail ? '<pre></pre><button type="button">Copy error details</button>' : '') + '<button type="button" onclick="location.reload()" style="margin-left:8px">Reload</button></div>';
+    document.body.appendChild(d);
+    if (detail) { var info = 'Scout Sixes ' + window.SS_VERSION + '\n' + detail + '\n' + navigator.userAgent; d.querySelector('pre').textContent = info;
+      d.querySelector('button').onclick = function () { try { navigator.clipboard.writeText(info); this.textContent = 'Copied'; } catch (e) {} }; } }
+  window.__ssFail = fail;
+  // 1. WebGL check before downloading ~12 MB
+  var gl = null; try { var t = document.createElement('canvas'); gl = t.getContext('webgl2') || t.getContext('webgl'); } catch (e) {}
+  if (!gl) { fail('Your browser can’t run 3D graphics'); return; }
+  // 2. Quality auto-detect on first run only (a choice in Settings always wins)
+  try { if (!localStorage.getItem('ss_quality')) {
+    var mobile = (navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) < 900, mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4, r = '';
+    try { var x = gl.getExtension('WEBGL_debug_renderer_info'); r = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) {}
+    var weak = /Mali-[GT]?[0-7]\d|Adreno \(TM\) [3-5]\d\d|PowerVR|SwiftShader|llvmpipe|Intel\(R\) HD Graphics [2-5]/i.test(r);
+    var q = weak || mem <= 3 ? 'low' : mobile ? (mem >= 6 && cores >= 8 ? 'med' : 'low') : (cores >= 8 && mem >= 8 ? 'high' : 'med');
+    localStorage.setItem('ss_quality', q); localStorage.setItem('ss_quality_auto', q + ' | ' + r); } } catch (e) {}
+  // 3. runtime crash fallback
+  window.addEventListener('error', function (e) { if (!window.__ssBooted) fail('Scout Sixes hit a snag while loading', (e.message || 'error') + ' @ ' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
+  var glc = document.getElementById('gl'); glc.addEventListener('webglcontextlost', function (e) { e.preventDefault(); fail('The graphics driver reset', 'webglcontextlost'); });
+  // 4. load in order with a progress bar
+  var files = ['assets/textures.js', 'config.js', 'sim.js', 'shotinput.js', 'app3d.bundle.js', 'assets/audio.bundle.js', 'main.js'], i = 0, bar = document.querySelector('#ss-boot .bar i');
+  var done = 0; // all inserted now (ordered, async=false) so they still delay window.load
+  files.forEach(function (f) { var s = document.createElement('script'); s.src = f; s.async = false;
+    s.onload = function () { done++; bar.style.width = Math.round(100 * done / files.length) + '%';
+      if (done === files.length) requestAnimationFrame(function () { requestAnimationFrame(function () { window.__ssBooted = true; var b = document.getElementById('ss-boot'); if (b) { b.classList.add('done'); setTimeout(function () { b.remove(); }, 400); } }); }); };
+    s.onerror = function () { fail('Couldn’t load the game files', 'failed to load ' + f); };
+    document.body.appendChild(s); });
+})();
+</script></body></html>
