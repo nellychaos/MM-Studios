@@ -94,6 +94,13 @@ export function placeRabbit(R, pos, heading, show = true) {
   R.holder.visible = show; if (!show) return;
   R.holder.position.set(pos.x, pos.y, pos.z || 0); R.holder.rotation.set(0, 0, heading + Math.PI / 2); // the upright model faces world -Y at 0
 }
+// the run cycle for a ground speed (m/s): run, sprint or run_bat (the bat carried), played at the rate that matches the speed
+// (a clip's speed is in Scout m/s at 1.0x; Scout is drawn at 1.45x). The phase lives on the rabbit, so changing speed never jumps.
+export function runCycle(R, dt, speed, withBat) {
+  const name = withBat && R.acts.run_bat ? 'run_bat' : speed > 2.2 && R.acts.sprint ? 'sprint' : 'run'; if (!R.acts[name]) return null;
+  const cs = (RIG.meta.clips[name] && RIG.meta.clips[name].speed) || 1, rate = Math.max(0.25, speed / (cs * SCOUT_SCALE));
+  R.runT = ((R.runT || 0) + dt * rate) % clipLen(R, name); return { clip: name, time: R.runT };
+}
 // one frame of animation: the clip at its time, then the runtime layers (contact warp, eyes on the ball, ear and tail springs)
 export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false } = {}) {
   const t = time == null ? ((performance.now() / 1000 + R.ph) % clipLen(R, clip)) : time;

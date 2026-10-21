@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { buildScoutMesh, useScoutMesh, sculptFurMats } from './scout_mesh.js'; // single-mesh rabbit (face C) for the whole cast; ?scoutmesh=0 = old
 import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutline, TOK } from './scout.js';
 import { planBall, supportTargets } from './fieldplan.js';
-import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
+import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate, runCycle } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat } from '../../../smash/kit3d.js';
 export const FUR = 0xf7f4ef, INNER = 0xf2dcd6, TEAM = 0x2f5fd8, F_OUTLINE = 0xb0aa9f, F_SCALE = 1.3;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -314,12 +314,11 @@ function rigFollow(f, pose, opts, dt) {
   const named = pose._variant && hasClip(R, kind + '_' + pose._variant) ? kind + '_' + pose._variant : kind; // bowl_pace, bowl_spin
   if (kind !== 'run' && hasClip(R, named)) { clip = named; const ev2 = (rigMeta().clips[named] || {}).events || {}, zero = kind === 'bowl' ? (ev2.release ? ev2.release.time ?? ev2.release : 0) : 0;
     time = t == null ? null : Math.max(0, zero + t); } // a real cast clip: the action's time (the bowl lines up on its release event)
-  else if (kind === 'run') clip = hasClip(R, 'run') ? 'run' : 'idle';
+  else if (kind === 'run') { const rc = runCycle(R, dt, pose._speed || 0, R.kind === 'partner'); if (rc) { clip = rc.clip; time = rc.time; } else clip = 'idle'; }
   else { const m = STAND_IN[kind] || ['idle']; clip = m[0]; if (m[1] != null && t != null) time = Math.max(0, m[1] + (t - m[2])); }
-  if (time == null && clip === 'run' && pose._speed) time = ((performance.now() / 1000) * Math.max(0.6, pose._speed / 4)) % clipLen(R, 'run');
   animate(R, dt, { clip, time, look: opts.lookAt || null });
   // no run clip yet: a hop and a waddle on top of the idle so a running rabbit still reads as running
-  const sp = kind === 'run' && clip !== 'run' ? (pose._speed || 0) : 0, up = R.holder.children[0];
+  const sp = kind === 'run' && clip === 'idle' ? (pose._speed || 0) : 0, up = R.holder.children[0];
   if (sp > 0.6) { R.bob = (R.bob || 0) + sp * dt * 2.6; up.position.y = Math.abs(Math.sin(R.bob)) * 0.06 * Math.min(1, sp / 4); up.rotation.z = Math.sin(R.bob) * 0.07 * Math.min(1, sp / 4); } else { up.position.y = 0; up.rotation.z = 0; }
 }
 export function handWorld(f, side = 'R') { const v = V(); f.bones['handEnd' + side].getWorldPosition(v); return v; }

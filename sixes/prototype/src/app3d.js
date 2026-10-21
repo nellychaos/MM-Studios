@@ -21,7 +21,7 @@ import { createStumps } from './stumps.js';
 import { setBatLivery } from './scout.js';
 import { buildScoutMesh, useScoutMesh } from './scout_mesh.js'; import { idlePre, idlePost } from './scout_idle.js'; import { setKitBrand } from './scout_kit.js'; // ?scoutmesh=1 -> single skinned-mesh Scout (compare)
 import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
-import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood } from './rig.js'; // the shared Scout rig (art/scout/)
+import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood, runCycle } from './rig.js'; // the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat, cricketBallFor, cricketBallMaterial, spinMesh, buildStumps as buildKitStumps } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
 import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
 applyVenueLabels(window.SCOUT_CFG); window.__bowlerPun = bowlerPun; window.__formats = FORMATS; window.__getFormat = getFormat;
@@ -132,13 +132,24 @@ function strokeClip(sw, hx) { // the clip for a swing: the sim's grammar cell, e
   return hasClip(batter, n) ? n : 'cover_drive'; }
 function setBat(id) { if (!batter || !batter.socket || id === batKey) return; batKey = id; if (batter.bat) { batter.socket.remove(batter.bat); batter.bat.userData.dispose(); }
   batter.bat = buildKitBat(THREE, id, { lod: matchMedia('(pointer: coarse)').matches ? 'lo' : 'hi' }); batter.socket.add(batter.bat); }
-const _cp = new THREE.Vector3();
+const _cp = new THREE.Vector3(), runSt = { state: null, t0: 0, heading: Math.PI / 2 };
+// the striker running: run_bat at the sim's speed; run_turn when the sim turns him at the crease (the clip turns the root 180 degrees,
+// so the heading changes only when the sim runs him the other way); run_dive when the sim dives him for the line (lined up on the clip's launch)
+function runBatter(R, dt) {
+  const now = performance.now() / 1000, st = R.sState, ev = n => ((rigMeta().clips[n] || {}).events || {});
+  if (st !== runSt.state) { runSt.state = st; runSt.t0 = now; }
+  const el = now - runSt.t0, moving = Math.abs(R.sv) > 0.3; let clip, time;
+  if (st === 'turn' && hasClip(batter, 'run_turn')) { clip = 'run_turn'; time = Math.min(clipLen(batter, 'run_turn') - 0.01, (ev('run_turn').ground || { time: 0.33 }).time - 0.08 + el); } // the heading stays: the clip turns Scout; the new heading comes with the run state
+  else if (st === 'dive' && hasClip(batter, 'run_dive')) { clip = 'run_dive'; time = Math.min(clipLen(batter, 'run_dive') - 0.01, (ev('run_dive').launch || { time: 0.27 }).time + el); }
+  else { if (moving) runSt.heading = R.sv < 0 ? -Math.PI / 2 : Math.PI / 2; const rc = moving ? runCycle(batter, dt, Math.abs(R.sv), true) : null; clip = rc ? rc.clip : 'bat_stance'; time = rc ? rc.time : null; }
+  placeRabbit(batter, scout.group.position, runSt.heading); animate(batter, dt, { clip, time });
+}
 function updateBatter(G, S, C, dt) {
   const b = S.bat, sw = b.swing, hz = C.hz, meta = rigMeta(), heading = Math.PI / 2; // faces the bowler (world +Y)
   setBat(C.batId || C0.batId);
   const stance = scout.group.position; let x = stance.x, y = stance.y, clip = 'bat_stance', time = null, contact = null, warp = false;
-  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { // running: no run clip yet (batch 2), the idle carried down the pitch
-    placeRabbit(batter, scout.group.position, window.__runNow.sv < -0.3 ? -Math.PI / 2 : Math.PI / 2); animate(batter, dt, { clip: hasClip(batter, 'run') ? 'run' : 'idle' }); return; }
+  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); return; } // running between the wickets
+
   if (sw) {
     clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz, pre = Math.min(tc, 0.35);
     time = el < dur ? (tc - pre) + (el / dur) * pre : tc + (el - dur); // the clip's contact frame lands on the sim's planned contact
