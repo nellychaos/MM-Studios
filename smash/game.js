@@ -115,8 +115,9 @@
   function fillSettings() {
     $('guides').value = G.sel.guides; $('setSound').value = G.audio && !G.audio.enabled() ? '0' : '1';
     fill($('setCam'), CAMS.map((c, i) => [String(i), c.name]), String(G.cam)); $('setR3').value = G.r3 ? '1' : '0';
+    const R3 = window.SmashR3, pf = R3 && R3.perf; $('perfNote').textContent = !G.r3 ? '' : R3 && R3.failed ? '3D did not load on this device.' : pf ? `Last match: ${pf.fps} fps at ${pf.pixelRatio}x resolution. The resolution drops by itself if the frame rate falls.` : '';
   }
-  function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => (el.style.display = 'none'), 1800); }
+  function toast(t, ms) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => (el.style.display = 'none'), ms || 1800); }
 
   // ---------- match flow ----------
   function hashStr(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
@@ -612,6 +613,7 @@
       switch (e.t) {
         case 'strike': {
           if (A) A.strike(e.v, e.sweet, e.frame, e.kind);
+          if (e.who === 'H' && G.touch && navigator.vibrate) try { navigator.vibrate(e.frame ? 30 : e.sweet ? 12 : 18); } catch (err) { /* no haptics */ } // Android; iOS has no web vibration
           if (e.kind === 'smash' || e.v > 40) G.vis.shake = Math.max(G.vis.shake, 0.05); else if (e.frame) G.vis.shake = Math.max(G.vis.shake, 0.03);
           const other = e.who === 'H' ? 'O' : 'H', P = S.pl[other]; if (Math.hypot(P.vx, P.vy) < 1.5) G.vis[other].hopT = now; // split step
           if (!e.serve) { G.rally++; if (A) A.crowd(Math.min(1, G.rally / 12)); } break;
@@ -697,6 +699,7 @@
     if (use3d) ctx.clearRect(0, 0, W, H);
     else { const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#15161c'); sky.addColorStop(1, '#2a2622'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); }
     $('gl').style.display = use3d ? '' : 'none';
+    if (G.r3 && window.SmashR3 && window.SmashR3.failed && !G.r3Told) { G.r3Told = true; toast('3D graphics did not load, so the game runs in 2D. Reload the page to try again.', 6000); }
     if (!S) return;
     if (!G.paused || G.attract) { if (!G.attract) processFx(S, now); else G.lastFx = S.fxN || 0; updateVis(S, dt, walk); }
     setCam(W, H); updatePath(S);
