@@ -1,6 +1,6 @@
 # App icon brief: Scout Smash and Scout Sixes
 
-Status: options for Nelson to choose (2026-10-21). Sheet: [`options.png`](options.png). Mockups: `options/<option>-<game>.png`. Generator: `make_options.py`.
+Status: **decided 2026-10-21: option D (Plate)**, with Scout holding a racquet (Smash) or a bat with the stumps beside him (Sixes), and no balls. The final set is made by `make_icons.py` into `art/icons/smash/` and `art/icons/sixes/`. The options below are kept for the record. Sheet: [`options.png`](options.png). Mockups: `options/<option>-<game>.png`. Generator: `make_options.py`.
 
 ## The job
 
