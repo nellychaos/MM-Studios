@@ -63,7 +63,8 @@ ARM_PATH = [  # (point, radius_forward, radius_side)
 ARM_TIP = (0.318, -0.111, 0.470)
 
 SHOULDER = (0.130, 0.000, 0.850)
-ELBOW = (0.242, -0.034, 0.675)
+ELBOW = (0.214, -0.020, 0.735)   # mid-arm: upper arm 0.144 m, forearm 0.147 m
+FOREARM_MID = (0.244, -0.039, 0.670)
 WRIST = (0.274, -0.058, 0.606)
 PAW_CENTRE = (0.306, -0.088, 0.536)
 PAW_TIP = ARM_TIP

@@ -23,6 +23,8 @@
   button { appearance: none; border: 1px solid rgba(242, 235, 232, 0.25); background: transparent; color: var(--panel-fg);
     padding: 6px 10px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; }
   button.on { background: var(--orange); border-color: var(--orange); color: var(--brown); font-weight: 600; }
+  .sl { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 6px; }
+  .sl input { flex: 1; accent-color: var(--orange); }
   #stats { font-size: 11px; opacity: 0.7; margin-top: 12px; white-space: pre-line; }
   #msg { position: fixed; left: 16px; bottom: 16px; right: 16px; max-width: 560px; background: var(--panel-bg);
     padding: 12px 14px; border-radius: 10px; display: none; }
@@ -43,11 +45,16 @@
   <div class="sub">MM Studios hero model. Drag to turn, pinch or scroll to zoom.</div>
   <div class="body">
     <div class="grp"><div class="lab">Clip</div><div class="row" id="clips"></div></div>
+    <div class="grp" id="contactGrp"><div class="lab">Contact point (runtime warp)</div>
+      <div class="row"><button id="bWarp" class="on">Warp to ball</button><button id="bLook" class="on">Eyes on ball</button></div>
+      <label class="sl">Side <input type="range" id="cx" min="-0.3" max="0.3" step="0.01" value="0"></label>
+      <label class="sl">Height <input type="range" id="cy" min="-0.3" max="0.3" step="0.01" value="0"></label>
+      <label class="sl">Depth <input type="range" id="cz" min="-0.3" max="0.3" step="0.01" value="0"></label></div>
     <div class="grp"><div class="lab">Expression</div><div class="row" id="exprs"></div></div>
     <div class="grp"><div class="lab">Look</div><div class="row">
       <button id="bOutline" class="on">Outline</button><button id="bRim" class="on">Rim light</button>
       <button id="bFace" class="on">Face</button><button id="bSpring" class="on">Ear spring</button>
-      <button id="bRacquet" class="on">Racquet</button><button id="bSlow">Slow motion</button></div></div>
+      <button id="bRacquet" class="on">Prop</button><button id="bSlow">Slow motion</button></div></div>
     <div class="grp"><div class="lab">Ground</div><div class="row" id="bgs"></div></div>
     <div class="grp"><div class="lab">Level of detail</div><div class="row" id="lods"></div></div>
     <div id="stats"></div>
@@ -65,6 +72,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { ScoutRuntime } from './runtime/scout_rig.js?v=5';
 
 // ---- look constants (match ART_BRIEF.md section 9) -------------------------------------------
 const OUTLINE = '#5A1D00', RIM = '#FFB48A';
@@ -148,7 +156,12 @@ function faceFrom(src) {
 }
 
 // ---- state -------------------------------------------------------------------------------------
-let root = null, mixer = null, clips = {}, action = null, bones = {}, faceMesh = null, racquet = null;
+let root = null, mixer = null, clips = {}, action = null, bones = {}, faceMesh = null, racquet = null, bat = null, rt = null, meta = null;
+let useWarp = true, useLook = true, exprAuto = true;
+const contactOff = new THREE.Vector3();
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.034, 20, 14), new THREE.MeshBasicMaterial({ color: 0xd8e04a }));
+scene.add(ball); ball.visible = false;
+fetch('scout_anims.json').then(r => r.json()).then(j => { meta = j; if (root) rt = new ScoutRuntime(THREE, root, meta); }).catch(() => {});
 let lod = 'LOD0', bg = 'Easter Brown', expr = 'Neutral', clipName = 'idle';
 let useOutline = true, useRim = true, useFace = true, useSpring = true, slow = false, showRacquet = true;
 const loader = new GLTFLoader();
@@ -156,7 +169,7 @@ const msg = document.getElementById('msg');
 
 function setStats(gltf) {
   let tris = 0;
-  gltf.scene.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  gltf.scene.traverse(o => { if (o.isMesh && !o.name.endsWith('_outline')) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   const box = new THREE.Box3().setFromObject(gltf.scene);
   document.getElementById('stats').textContent =
     `${LODS[lod]}  ·  ${Math.round(tris).toLocaleString()} triangles\n` +
@@ -176,8 +189,10 @@ function onLoaded(gltf) {
       if (o.name.startsWith('Scout_Face')) { o.material = faceFrom(o.material); faceMesh = o; }
       else o.material = toonFrom(o.material);
       if (o.name.startsWith('prop_racquet') || o.parent?.name === 'prop_racquet') racquet = o;
+      if (o.name.startsWith('prop_bat') || o.parent?.name === 'prop_bat') bat = o;
     }
   });
+  rt = meta ? new ScoutRuntime(THREE, root, meta) : null;
   meshes.filter(o => !o.name.startsWith('Scout_Face')).forEach(o => {
     const h = o.clone();            // a SkinnedMesh clone shares the geometry and the skeleton
     h.material = hullMat; h.name = o.name + '_outline'; h.frustumCulled = false;
@@ -214,8 +229,14 @@ function playClip(name) {
     action = mixer.clipAction(clips[name]);
     action.reset().play();
   }
-  if (name === 'bind') mixer.stopAllAction();
+  if (name === 'bind') { mixer.stopAllAction(); if (rt) rt.bindPose(); }
   document.querySelectorAll('#clips button').forEach(b => b.classList.toggle('on', b.dataset.k === name));
+  if (exprAuto && meta && meta.clips[name]) {
+    const f = meta.clips[name].face;
+    expr = f === 'focus' ? 'Focused' : 'Neutral';
+    document.querySelectorAll('#exprs button').forEach(b => b.classList.toggle('on', b.dataset.k === expr));
+  }
+  applyToggles();
 }
 
 function buildClipButtons() {
@@ -234,7 +255,7 @@ function buttons(id, items, cur, fn) {
     el.appendChild(b);
   });
 }
-buttons('exprs', Object.keys(EXPR), expr, k => expr = k);
+buttons('exprs', Object.keys(EXPR), expr, k => { expr = k; exprAuto = false; });
 buttons('bgs', Object.keys(BGS), bg, k => { bg = k; applyBg(); });
 buttons('lods', Object.keys(LODS), lod, k => { lod = k; load(); });
 function applyBg() {
@@ -253,10 +274,23 @@ toggle('bFace', () => useFace, v => useFace = v);
 toggle('bSpring', () => useSpring, v => useSpring = v);
 toggle('bRacquet', () => showRacquet, v => showRacquet = v);
 toggle('bSlow', () => slow, v => slow = v);
+toggle('bWarp', () => useWarp, v => useWarp = v);
+toggle('bLook', () => useLook, v => useLook = v);
+for (const [id, ax] of [['cx', 'x'], ['cy', 'y'], ['cz', 'z']]) document.getElementById(id).oninput = e => contactOff[ax] = parseFloat(e.target.value);
 function applyToggles() {
   if (faceMesh) faceMesh.visible = useFace;
   if (racquet) racquet.visible = showRacquet;
-  hulls.forEach(h => h.visible = useOutline && (showRacquet || !h.name.startsWith('prop_racquet')));
+  const cm = meta && meta.clips[clipName];
+  const prop = cm ? cm.prop : 'racquet';
+  if (racquet) racquet.visible = showRacquet && prop !== 'bat';
+  if (bat) bat.visible = showRacquet && prop === 'bat';
+  hulls.forEach(h => {
+    const isR = h.name.startsWith('prop_racquet'), isB = h.name.startsWith('prop_bat');
+    h.visible = useOutline && (!isR || (racquet && racquet.visible)) && (!isB || (bat && bat.visible));
+  });
+  const hasC = !!(cm && cm.contact);
+  document.getElementById('contactGrp').style.display = hasC ? '' : 'none';
+  ball.material.color.set(prop === 'bat' ? 0xb3201c : 0xd8e04a);
   applyBg();
 }
 const panel = document.getElementById('panel');
@@ -309,19 +343,11 @@ function updateEars(dt) {
       const tgt = e ? e[side][r][i] : 0;
       earExprNow[side][r][i] += (tgt - earExprNow[side][r][i]) * (1 - Math.exp(-dt * 10));
     }
-    const s = earState[side];
-    if (useSpring) {
-      // spring: stiffness 90, damping 7; lags behind the head (x = side to side, y = front to back)
-      const drive = new THREE.Vector2(acc.x * 0.012, -acc.z * 0.012);
-      const f = drive.clone().sub(s.a.clone().multiplyScalar(90)).sub(s.v.clone().multiplyScalar(7));
-      s.v.addScaledVector(f, Math.min(dt, 0.033)); s.a.addScaledVector(s.v, Math.min(dt, 0.033));
-      s.a.clampScalar(-0.8, 0.8);
-    } else { s.a.set(0, 0); s.v.set(0, 0); }
     for (let i = 0; i < 3; i++) {
       const b = bones[`ear${side}${i}`]; if (!b) continue;
       const w = [0.3, 0.6, 1.0][i];
-      const out = earExprNow[side][0][i] * D + s.a.x * w * k;
-      const back = earExprNow[side][1][i] * D + s.a.y * w;
+      const out = earExprNow[side][0][i] * D;
+      const back = earExprNow[side][1][i] * D;
       tmpE.set(-back, 0, -k * out, 'ZYX');
       b.quaternion.multiply(tmpQ.setFromEuler(tmpE));
     }
@@ -340,9 +366,19 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05) * (slow ? 0.25 : 1); t += dt;
   controls.update();
   if (mixer) {
-    // The exporter drops constant tracks, so restore the bind pose first; the clip then writes what it animates.
-    for (const b of Object.values(bones)) { b.quaternion.copy(b.userData.bind.q); b.position.copy(b.userData.bind.p); }
+    // put back the mixer's own output from last frame (see runtime/scout_rig.js), then let the mixer advance
+    if (rt) { if (clipName === 'bind') rt.bindPose(); else rt.restore(clipName); }
     mixer.update(dt);
+    // runtime layer: contact warp onto the ball, eyes on the ball, ear and tail springs
+    const cm = meta && meta.clips[clipName];
+    let target = null;
+    if (cm && cm.contact_point_gltf) {
+      target = root.localToWorld(new THREE.Vector3().fromArray(cm.contact_point_gltf).add(contactOff));
+      ball.position.copy(target);
+    }
+    ball.visible = !!target;
+    if (rt && clipName !== 'bind') rt.apply(dt, { clip: clipName, time: action ? action.time : 0, contactTarget: useWarp ? target : null,
+                           lookTarget: useLook ? target : null, warp: useWarp, look: useLook && !!target, springs: useSpring });
     updateEars(dt);
     updateFace(dt, t);
   }
@@ -353,6 +389,10 @@ function frame() {
 applyBg();
 load();
 frame();
+// debug handle (used to test the runtime layer)
+window.scoutViewer = { get rt() { return rt; }, get action() { return action; }, get mixer() { return mixer; }, get root() { return root; },
+  get clip() { return clipName; }, get bones() { return bones; }, ball, contactOff, play: playClip,
+  setSlow: v => { slow = v; } };
 </script>
 </body>
 </html>

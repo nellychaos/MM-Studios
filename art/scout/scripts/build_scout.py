@@ -88,6 +88,7 @@ def build_face_obj(body, rig, face_mat):
         sk = fob.shape_key_add(name=name, from_mix=False)
         for i, co in enumerate(keys[name]):
             sk.data[i].co = co
+        sk.value = 0.0          # Blender 5 starts new keys at 1.0; the glTF default weights come from here
     g = fob.vertex_groups.new(name='head')
     g.add(list(range(len(fme.vertices))), 1.0, 'REPLACE')
     fob.parent = rig
@@ -129,7 +130,7 @@ def tri_count(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
 
 
-def export_glb(path, rig, mesh_objs, mats):
+def export_glb(path, rig, mesh_objs, mats, animations=True):
     L.link_for_export(mats, True)
     outlines = [(o, m) for o in mesh_objs for m in o.modifiers if m.type == 'SOLIDIFY']
     for o, m in outlines:
@@ -143,7 +144,7 @@ def export_glb(path, rig, mesh_objs, mats):
         export_materials='EXPORT', export_image_format='AUTO',
         export_skins=True, export_all_influences=False, export_def_bones=False,
         export_morph=True, export_morph_normal=False, export_morph_tangent=False,
-        export_animations=True, export_animation_mode='ACTIONS', export_force_sampling=True,
+        export_animations=animations, export_animation_mode='ACTIONS', export_force_sampling=True,
         export_frame_step=1, export_optimize_animation_size=True, export_anim_single_armature=True,
         export_reset_pose_bones=True, export_rest_position_armature=True,
         export_extras=False, export_lights=False, export_cameras=False)
@@ -190,7 +191,7 @@ def main():
     face = build_face_obj(body, rig, face_mat)
     racquet = L.prop_object(L.build_racquet(), 'prop_racquet', toon, outline, rig, 'hand_R_prop', OUTLINE_W * 0.7)
     bat = L.prop_object(L.build_bat(), 'prop_bat', toon, outline, rig, 'hand_R_prop', OUTLINE_W * 0.7)
-    bat.hide_viewport = bat.hide_render = True
+    bat.hide_render = True
     clips = R.build_clips(rig)
     scene_dressing(rig)
 
@@ -217,7 +218,8 @@ def main():
         body.data.name = 'Scout_Body_cage'
         ob.name = 'Scout_Body'
         ob.data.name = 'Scout_Body'
-        size = export_glb(os.path.join(ART, fn), rig, [ob, face, racquet], mats)
+        # LOD0 carries the clips; LOD1 and LOD2 share them (same skeleton), so they ship mesh only
+        size = export_glb(os.path.join(ART, fn), rig, [ob, face, racquet, bat], mats, animations=(fn == 'scout.glb'))
         ob.name = orig
         ob.data.name = orig
         body.name = 'Scout_Body'
@@ -226,7 +228,11 @@ def main():
     col.hide_viewport = True
     col.hide_render = True
     # sidecar clip metadata
+    per_frame = {n: c.pop('per_frame') for n, c in clips.items() if 'per_frame' in c}
+    os.makedirs(os.path.join(ART, 'renders'), exist_ok=True)
+    json.dump(per_frame, open(os.path.join(ART, 'renders', 'clip_metrics.json'), 'w'))
     meta = dict(fps=30, units='metres', up='+Y (glTF)', forward='+Z (glTF)', height_to_ear_tips=1.64,
+                time_note='glTF clip time t = Blender frame / 30 (frame 1 plays at t = 0.0333). contact_time is in seconds on that clock.',
                 clips=clips, sockets=dict(hand_R_prop='racquet or bat, grip centre; +Y along the shaft; +Z = hitting face',
                                           hand_L_prop='same convention, left paw'),
                 morph_targets=F.EXPRESSIONS)

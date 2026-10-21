@@ -2,7 +2,7 @@
 
 MM Studios, the MagicMarkets games label. Character: Scout, the orange rabbit. Used by Scout Smash (tennis) and Scout Sixes (cricket).
 
-Status: v1, 2026-10-21. Written before the build. Changes found during the build are logged in `NOTES.md`, not here, so that this file stays the spec.
+Status: v2, 2026-10-21. v1 was written before the build. v2 records Nelson's decisions (face on, outline on) and the sport rig (see `RIGGING.md`). Changes found during the build are logged in `NOTES.md`.
 
 ---
 
@@ -48,8 +48,8 @@ The brand guide (section 8) was written for flat 2D illustration. Some rules can
 | Brand rule (design.md section 8) | 3D decision |
 |---|---|
 | One solid colour, no gradients or shadows | Kept in spirit. The fur is one orange. Shading uses **hard bands** of the same orange (lit and shade), never a smooth gradient. No cast shadow on the body |
-| No outlines | **Decision for Nelson.** Recommended: a thin outline in a deep burnt orange (`#5A1D00`, the same tone Sixes uses), not black ink. It reads as the edge of the colour block, not a drawn line. It can be turned off per scene. Reason: in 3D the arm and racquet swing in front of the orange body. With no outline and no band, the arm disappears into the belly |
-| No facial features; the face is a mystery | **Decision for Nelson.** The model has two face modes. **Brand mode:** no face, for stills, the logo and menus if wanted. **Game mode:** two eyes with a catchlight, a small nose, and a mouth only when an expression needs it. Ears and body carry the emotion first; the face supports them. The face is a separate mesh, so one switch hides it |
+| No outlines | **Decided (Nelson, 2026-10-21): keep the outline.** a thin outline in a deep burnt orange (`#5A1D00`, the same tone Sixes uses), not black ink. It reads as the edge of the colour block, not a drawn line. It can be turned off per scene. Reason: in 3D the arm and racquet swing in front of the orange body. With no outline and no band, the arm disappears into the belly |
+| No facial features; the face is a mystery | **Decided (Nelson, 2026-10-21): the face is on in the games.** The model keeps two face modes. **Brand mode:** no face, for stills, the logo and menus if wanted. **Game mode:** two eyes with a catchlight, a small nose, and a mouth only when an expression needs it. Ears and body carry the emotion first; the face supports them. The face is a separate mesh, so one switch hides it |
 | No facial expressions | As above. In brand mode the expressions live in the ears and posture only |
 | Imperfect edges, not too smooth | The silhouette keeps small asymmetries (ears, feet). The outline width varies slightly with view distance. No noise on the surface: the earlier sculpt's noisy surface broke the flat colour block |
 | Tail only visible from side or back, never larger than the snout | Kept. Tail tuft diameter about 0.11 m, less than the muzzle width |
@@ -211,6 +211,7 @@ root                       ground, between the feet (root motion lives here)
 - **Side:** `L` is Scout's own left (+X).
 - **Scale:** 1 unit = 1 m. Height 1.64 m to the ear tips in the signature pose.
 - **Ears:** 3 deform bones per ear, for a spring chain in the game (Sixes already springs `ear*1..3`). The game adds spring motion on top of the clip pose.
+- **v2 for sport (see `RIGGING.md`):** the elbow sits at mid-arm (upper arm 0.144 m, forearm 0.147 m), a forearm twist bone (`lowerArmTwistL`, `lowerArmTwistR`) carries pronation and supination, joint limits are enforced by the solvers, and the clips come from the motion engine.
 - **Prop sockets:** `hand_R_prop` and `hand_L_prop` sit at the centre of the closed paw. Local +Y points along the grip towards the racquet head or the bat blade. Local +Z is the hitting face normal. A prop modelled with the grip centre at the origin, the shaft along +Y and the face along +Z attaches with an identity transform.
 - **Face:** no face bones. The face is shape keys only.
 - **Root motion:** in-place clips (idle, ready, run, shuffles) keep `root` at the origin. Clips that travel (dive, split step, serve step-in, cricket front-foot drive) move `root` on the ground plane; the game reads the root track, moves the player and zeroes `root`. `hips` carries all bob and sway.

@@ -1,0 +1,183 @@
+# Scout rigging system
+
+MM Studios, 2026-10-21. How Scout moves like a tennis player and a cricketer, within the body of a rabbit.
+
+The system has three layers. Each layer does one job.
+
+| Layer | Where | Job |
+|---|---|---|
+| 1. Skeleton | `scout.glb` (built by `scripts/build_scout.py`, `scripts/scout_rig.py`) | 38 bones that deform the mesh. Sixes bone names, a forearm twist bone, prop sockets, joint limits |
+| 2. Motion engine | `scripts/scout_motion.py`, clips in `scripts/scout_clips.py` | Writes sport clips from biomechanical controls (feet, weight, hips, trunk, eyes, racquet), solves every frame with the joint limits, bakes ear and tail overlap, and measures the result |
+| 3. Runtime layer | `runtime/scout_rig.js` | In the game, every frame: puts the racquet or bat sweet spot on the sim's ball (contact warp), keeps the eyes on the ball, springs the ears and tail as the player runs |
+
+Why this split: a sport looks right when the order of the movement is right (feet, then hips, then trunk, then arm, then racquet) and when the contact happens exactly where the ball is. Layer 2 gets the order right once, offline, with measurable checks. Layer 3 gets the contact right every time, at runtime, because no fixed clip can know where the next ball will be.
+
+---
+
+## 1. What a rabbit body allows
+
+Scout's proportions come from the official mark. They change how the sports must look. These numbers drive every clip.
+
+| Fact | Value | Consequence |
+|---|---|---|
+| Leg reach (hip joint to ankle) | 0.30 m (thigh 0.17, shin 0.12) | The knees sit inside the pear body. Stances are narrower and deeper than a human's (feet at most about 0.30 m either side of the centre). If a foot is too far away, the heel rises by itself (the solver does what a real foot does). Big moves are hops, which is natural for a rabbit |
+| Feet | 0.23 m, turned out 40 degrees in the bind pose | Long levers. Footwork reads from the feet: heel lifts, pivots on the ball of the foot, a dragging back toe |
+| Hip height | 0.40 m | The centre of mass is low (heavy pear). Weight shifts show as the belly moving over a foot |
+| Arm reach (shoulder joint to wrist) | 0.29 m (upper arm 0.144, forearm 0.147), plus 0.08 m to the paw centre | The trunk and the racquet do more of the reach than on a human. Contact points are closer to the body |
+| Shoulder height | 0.85 m | Contact heights are scaled to this: a rally forehand at about 0.70 m, a serve at about 1.66 m (with a hop) |
+| Paw | A mitten, no fingers | The paw holds the handle in a socket. The wrist is a little stiffer than a human wrist (see the limits) |
+| Ears | 0.36 m, 3 bones each | The ears show effort and follow-through (overlapping action). They lag behind every acceleration of the head |
+
+## 2. Layer 1: the skeleton
+
+38 bones (30 deform). The names follow the Sixes `BONE_MAP.md`; `NOTES.md` section 9 maps every bone.
+
+Changes in v2 for sport:
+
+- **The elbow is at mid-arm.** In v1 the forearm was 0.08 m and the elbow sat low. The elbow is the main lever of a stroke, so the upper arm and forearm are now 0.144 m and 0.147 m.
+- **A forearm twist bone** (`lowerArmTwistL`, `lowerArmTwistR`) from the middle of the forearm to the wrist. Pronation and supination (the "windshield wiper" of a topspin forehand, the pronation of a serve) are split: half on the twist bone, half at the wrist. The forearm skin twists along its length and does not collapse at the wrist.
+- **Prop sockets** `hand_R_prop` and `hand_L_prop`: +Y along the shaft, +Z the hitting face (the forehand face for a racquet, the blade face for a bat). The rest grip is a handshake grip: the shaft is about 95 degrees from the hanging forearm.
+- **Clavicle lift:** the `shoulder` bones rise with the arm once the paw goes above the shoulder line (serve, smash, high follow-through).
+
+Joint limits (degrees), used by the solvers and checked by the metrics:
+
+| Joint | Limit |
+|---|---|
+| Wrist flexion and extension | 70 either way |
+| Wrist radial and ulnar deviation | 30 either way |
+| Forearm pronation and supination | 85 either way |
+| Upper arm twist (humeral rotation) | 115 either way |
+| Elbow flexion | 150 |
+| Knee flexion | 145 |
+| Head yaw | 80 either way; pitch 45 down, 35 up |
+
+## 3. Layer 2: the motion engine
+
+A clip is data: key poses at frames. Each key sets any of these controls (all in metres and degrees).
+
+| Control | Meaning |
+|---|---|
+| `footL`, `footR` | The ball of the foot on the ground: position, heading, heel lift, lift off the ground (`air`), toe bend |
+| `w` | Weight share on the right foot (0 to 1). The hips go over this point between the ankles |
+| `crouch`, `offset` | How far the hips drop (negative = a hop), and a lean over a foot |
+| `pelvis` | Hip yaw, forward tilt, and roll |
+| `trunk` | Hip-shoulder separation (X-factor), forward bend and side bend, relative to the pelvis (40 percent to the spine bone, 60 percent to the chest) |
+| `look`, `tilt` | The point the eyes follow (the ball), and head roll |
+| `grip`, `shaft`, `face` | The racquet or bat in the right paw: socket centre, shaft direction, face direction |
+| `pole` | Where the right elbow should point (a hint only) |
+| `two` | The left paw on the handle: offset along the shaft and an on or off blend (two-handed backhand, bat) |
+| `free`, `freeDir`, `freePole` | The left paw when it is free (pointing at the ball, balancing, catching the throat) |
+| `ears` | Extra ear pose (alert, flattened) on top of the signature ears |
+| `root` | Root motion on the ground (the serve lands 0.3 m inside the court) |
+| `ftol` | How far the solver may roll the face about the shaft to protect the wrist (degrees) |
+
+**Solve order per frame:**
+1. Root, then the feet: each foot target becomes an ankle target through foot roll about the ball of the foot.
+2. Hips over the base of support (`w` and `offset`), then pelvis rotation, then the trunk split over spine and chest.
+3. Eyes on the ball: neck 35 percent, head 65 percent, inside the head limits.
+4. Legs: two-bone IK to each ankle, knee toward the foot; the heel rises by itself if the leg cannot reach.
+5. Right arm with the racquet. The arm has one free movement that real players use all the time: the elbow can swing around the line from shoulder to wrist. The solver searches that swivel, small rolls of the face about the shaft, and (at contact) small changes of the shaft direction, and picks the pose with the wrist and forearm inside their limits. Priority: at contact the sweet spot stays on the ball; elsewhere the grip position; then the shaft direction; then the face. What the wrist still cannot do is clamped to the limit.
+6. Left arm: on the handle (its palm faces the other way) or free and relaxed (a neutral wrist, bent at most 35 degrees toward its aim).
+7. Ears in the signature pose plus the clip's ear control.
+
+**Kinetic chain timing.** In the swing window of a stroke the pelvis and trunk tracks are read 3 and 1.5 frames ahead of the arm (100 ms and 50 ms at 30 fps). The hips start the forward swing, the trunk follows, and the racquet comes last: the proximal-to-distal sequence that drives racquet speed in real players (sources 1 and 3).
+
+**Secondary motion.** After the body is solved, the engine measures the acceleration of each ear root in the head frame and of the tail root in the hip frame, and runs damped springs (ears: three segments at 4.2, 3.4 and 2.7 Hz, softer toward the tip, damping 0.32; tail at 3 Hz). The result is baked into the clip. Looping clips run the springs for three loops so the loop has no seam.
+
+**Metrics** (in `scout_anims.json` per clip, and per frame in `renders/clip_metrics.json`): the largest wrist flexion, deviation and forearm twist after the limits, how far the clip asked beyond the limits, grip and sweet-spot error, arm reach used, knee flexion, foot error, and the contact point (in Blender and in glTF axes).
+
+## 4. The sport model
+
+What each clip encodes. The values are scaled to Scout's body; the order and the shape of each movement follow the coaching and biomechanics sources.
+
+**Forehand** (open stance, topspin), 42 frames, contact at frame 23:
+- Ready, then the right foot steps out and loads (weight 0.66 on the right, hips drop 0.11 m).
+- Unit turn: pelvis 45 degrees, shoulders 85 degrees (X-factor 40), racquet up and back, left paw points across at the ball.
+- Racquet drop below the hand ("pat the dog").
+- Forward swing led by the hips (100 ms lead), then the trunk; contact in front of the right hip with the sweet spot on the ball, eyes on the contact point.
+- Pronation through the ball (forearm twist), the right heel rises as the hips rotate, finish over the left shoulder with the left paw catching the throat, the back toe drags.
+
+**Two-handed backhand**, 42 frames, contact at frame 23: the right foot steps across, unit turn to the left with both paws on the handle (left paw above), drop, the left arm drives through contact in front of the right hip, finish over the right shoulder, the back heel lifts.
+
+**Serve** (flat, deuce court), 56 frames, contact at frame 33: platform stance side-on; rock back; both arms drop together; toss arm fully up; trophy position with the knees bent and the trunk leaning back and tilted (sources 4 to 6: front knee about 60 to 65 degrees, trunk about 25 degrees at the trophy); racquet drop behind the back (maximum shoulder external rotation); leg drive into a hop; contact at full reach in front; pronation; landing on the left foot inside the court with the right leg kicking back.
+
+**Split step**, 18 frames: load, a small hop on the toes, land wide on the balls of the feet, settle the heels. Timed in the game with the opponent's contact.
+
+**Ready**, 24-frame loop: weight on the balls of the feet, a small bounce and sway.
+
+**Batting stance**, 48-frame loop: side-on, feet either side of the crease line, knees flexed, head level and turned fully to the bowler, both paws on the handle (left on top), bat tapping behind the back toe.
+
+**Cover drive**, 40 frames, contact at frame 25: high backlift with the face open; the front foot strides late to the pitch of the ball, landing just before impact with the ankle inside the line (source 7); head over the front knee (source 8); high front elbow; pelvis-thorax separation at the start of the downswing (source 9); contact under the eyes beside the front pad; bat face to cover; hands through to a high finish; the back toe drags.
+
+## 5. Results (build of 2026-10-21)
+
+From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the largest values in the clip after the limits (limits: flexion 70, deviation 30, twist 85). "Asked over" is how far the key poses asked beyond those limits at worst: the solver clamped it, so the paw is always anatomical; a large number means the key should be re-authored for a cleaner racquet angle. The left paw error is how far the free or top paw falls short of its target.
+
+| Clip | Frames | Contact | Contact error (cm) | Wrist flex / dev / twist (deg) | Asked over (deg) | Left paw short (cm) | Knee max (deg) | Foot error (cm) |
+|---|---|---|---|---|---|---|---|---|
+| `ready` | 24 | - | - | 19 / 3 / 57 | 0 | 0.4 | 95 | 0.0 |
+| `split_step` | 18 | - | - | 48 / 20 / 61 | 0 | 1.8 | 99 | 0.0 |
+| `forehand` | 42 | 23 | 0.6 | 70 / 30 / 85 | 35 | 13.4 | 114 | 0.0 |
+| `backhand` | 42 | 23 | 0.1 | 70 / 30 / 85 | 59 | 3.3 | 109 | 5.2 |
+| `serve` | 56 | 33 | 0.6 | 70 / 30 / 85 | 41 | 13.5 | 124 | 0.0 |
+| `bat_stance` | 48 | - | - | 15 / 26 / 85 | 0 | 6.1 | 94 | 0.0 |
+| `cover_drive` | 40 | 25 | 0.1 | 70 / 30 / 85 | 11 | 4.2 | 115 | 8.8 |
+
+Runtime contact warp, measured in `viewer.html` (three.js r170) at the contact time:
+
+| Ball moved from the clip's contact point | Miss without the warp | Miss with the warp | Feet moved |
+|---|---|---|---|
+| 0 cm (forehand, backhand, serve, cover drive) | 0.0 cm | 0.0 cm | 0 cm |
+| 9-14 cm (backhand, serve, cover drive) | 9-14 cm | 0.0 cm | 0 cm |
+| 19 cm (forehand, lower and further in front) | 18.7 cm | 8.8 cm | 0 cm |
+| 24 cm (forehand, higher and wider) | 23.5 cm | 6.4 cm | 0 cm |
+
+Beyond about 15 cm the arm reaches its limit (Scout's reach is short): the game should choose a different clip (a low or a wide variant) or start the stroke from a different spot. The renders of every clip are in `renders/clip_<name>.png`.
+
+## 6. Layer 3: runtime (`runtime/scout_rig.js`)
+
+```js
+import { ScoutRuntime } from './runtime/scout_rig.js';
+const rt = new ScoutRuntime(THREE, gltf.scene, meta);   // meta = scout_anims.json
+// every frame
+rt.restore('forehand');                               // undo last frame's layers (see the note below)
+mixer.update(dt);
+rt.apply(dt, { clip: 'forehand', time: action.time, contactTarget: ballAtContact, lookTarget: ballNow });
+```
+
+Two three.js facts this protocol handles (both found by measuring, not assumed):
+- **The mixer only writes changed values.** `THREE.PropertyMixer` skips a bone when its mixed value did not change since the last write. Anything that edits bones after `mixer.update()` (IK, look-at, springs) must therefore put the mixer's own output back before the next update. `apply()` snapshots that output; `restore(clip)` puts it back, and skips the first frame of a new clip, when three.js resets and re-saves its bindings. Resetting to the bind pose every frame is wrong: a held channel (ears, a planted foot) would stay at the bind pose.
+- **The glTF clock.** The exporter puts Blender frame f at t = f / 30, so frame 1 plays at 0.033 s. Use `contact_time` from `scout_anims.json` (seconds on the glTF clock), not the frame number. One frame early is about 15 cm of racquet travel at contact.
+
+- **Contact warp.** In a bell from 0.30 s before to 0.20 s after the clip's contact time, the offset between the clip's sweet spot at contact (`contact_point_gltf`) and the sim's contact point is applied: up to 35 percent by the hips (with leg IK, so the feet stay planted; the share backs off if a leg could not reach its foot) and the rest by the arm (two-bone IK, the racquet keeps its orientation). The offset is capped at 0.45 m; beyond that the game should pick another clip (a lower or a wider stroke). For two-handed clips both paws move.
+- **Eyes on the ball** through the neck and head, inside the head limits.
+- **Ear and tail springs** with the same constants as the baked springs, driven by the real motion of the player in the game (runs, stops, turns).
+- `viewer.html` shows all three: pick a stroke, move the ball with the sliders, and Scout hits it.
+
+How the games should use it:
+- **Smash:** the sim already knows the contact tick, point and stroke. Start the clip so its `contact_time` lands on the contact tick, and pass the sim's contact point as `contactTarget`. Drive running and shuffles from the sim (root motion is in place for these), and fire `split_step` on the opponent's contact.
+- **Sixes:** the batting IK in `applyFrame` can be replaced by the clips plus the warp (the bat is on `hand_R_prop`, the top paw is solved by the warp as well). Sixes needs the retarget notes in `NOTES.md` section 9 for its own FK code.
+
+## 7. Adding or changing a clip
+
+1. Add a dict to `scripts/scout_clips.py` (copy the closest clip). Put keys at the phases a coach would name (ready, unit turn, drop, contact, extension, finish, recover). Mark `contact` and give the `chain` window.
+2. Run `CLIPS=name STRIP=1 Blender -b --python scripts/clip_test.py`. It prints every frame with the wrist angles, how far the key asked beyond the limits, reach, sweet-spot error, knees and heels, and renders a strip to `renders/_iter/`.
+3. Fix keys until no frame is flagged (wrist over limit by more than 5 degrees, grip error over 2 cm), then run `build_scout.py` and `render_sheets.py`.
+
+## 8. What would make it more accurate
+
+- **Reference video per stroke.** Slow-motion side and front footage of one model player per stroke (for example a modern open-stance forehand), traced at the key phases, would replace my phase values with measured ones. The controls in section 3 are the same numbers a coach reads from video.
+- **Motion capture, retargeted.** Licensed motion capture of a tennis player and a batter can drive this rig: the trunk, arm and racquet rotations transfer directly; the feet and hips are re-solved with the leg IK at Scout's scale. The solvers here are the retarget step. This needs a mocap source and licence decision from Nelson.
+- **A Blender control rig** for an animator who wants to hand-key polish (IK feet with heel and toe pivots, a racquet control) on top of the baked clips.
+
+## Sources
+
+1. Reid, Elliott and Crespo, mechanics of the tennis forehand (review): [jssm.org/jssm-12-225](https://jssm.org/jssm-12-225.xml>abst)
+2. Forehand kinematics, elite and high-performance players: [jssm.org/jssm-09-643](https://www.jssm.org/jssm-09-643.xml-Fulltext)
+3. Pelvis and trunk coordination and racket speed in the forehand: [peerj.com/articles/20321](https://peerj.com/articles/20321.pdf)
+4. Tennis serve key-point kinematics, systematic review and meta-analysis: [PMC11260724](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11260724/)
+5. Serve leg drive and finish types, elite juniors: [frontiersin.org fspor.2024.1432030](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2024.1432030/pdf)
+6. Serve kinematics: [frontiersin.org fspor.2024.1451174](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2024.1451174/pdf)
+7. Off-side front-foot drives in international batters: [research.usc.edu.au](https://research.usc.edu.au/esploro/outputs/journalArticle/Off-side-front-foot-drives-in-mens/99448906702621)
+8. Cover drive technique (coaching guide): [itsonlycricket.com](https://www.itsonlycricket.com/?p=5124)
+9. Loughborough batting biomechanics (power hitting, pelvis-thorax separation): [lboro.ac.uk](https://lboro.ac.uk/microsites/ssehs/biomechanics/cricket/batting.html)

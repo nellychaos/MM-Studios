@@ -6,12 +6,12 @@ MM Studios, 2026-10-21. The spec is `ART_BRIEF.md`. This file records what was b
 
 | Check (brief section 16) | Target | Result |
 |---|---|---|
-| Front silhouette IoU against the official mark | 0.90 or more | **0.937** in the signature pose (`renders/silhouette_compare_front.png`); 0.945 in the bind pose |
+| Front silhouette IoU against the official mark | 0.90 or more | **0.918** in the signature pose (`renders/silhouette_compare_front.png`); 0.945 in the bind pose. v1 was 0.937: the v2 elbow at mid-arm bends the idle arm a little higher |
 | 60 px test | Two separate ears, reads as a rabbit, in front, three-quarter and side | Pass (`renders/silhouette_60px.png`). Side view is the weakest: the two ears separate only at the tips |
 | LOD0 / LOD1 / LOD2 triangles | 8-15k / about 4k / about 1.5k | 11,584 / 4,112 / 1,480 body, plus 108 face and 248 racquet |
-| Bones | about 40 | 36 (28 deform) |
+| Bones | about 40 | 38 (30 deform): v2 adds the two forearm twist bones |
 | Weights | at most 4 per vertex, normalised, none empty | Pass (limit 4, normalise all; 0 vertices needed the fallback weights) |
-| `scout.glb` size | under 1 MB | 501 KB (LOD1 265 KB, LOD2 182 KB), with the rig, 11 morph targets, 2 clips and the racquet |
+| `scout.glb` size | under 1 MB | 759 KB with the rig, 11 morph targets, 8 clips, the racquet and the bat. LOD1 191 KB and LOD2 108 KB are mesh only: they share the clips in `scout.glb` (same skeleton) |
 | Scale and facing | 1.64 m to the ear tips; +Z front in three.js | 1.635 m in the bind pose; faces +Z |
 | Web | Loads in `viewer.html` with no console errors | Pass (tested in a browser: idle, forehand, every expression, every toggle) |
 
@@ -20,8 +20,10 @@ MM Studios, 2026-10-21. The spec is `ART_BRIEF.md`. This file records what was b
 | File | What it is |
 |---|---|
 | `scout.blend` | The source scene: the quad cage with a Subdivision modifier, the armature, the face decals with shape keys, the toon and outline materials, the racquet and bat props, the two clips (in NLA tracks), a key light and a camera. The LOD meshes are in the hidden `Export_LODs` collection |
-| `scout.glb`, `scout_lod1.glb`, `scout_lod2.glb` | glTF 2.0 exports. Meshes `Scout_Body`, `Scout_Face` (morph targets), `prop_racquet` (child of the `hand_R_prop` joint). Clips `idle` (61 frames, loop) and `forehand` (40 frames) |
-| `scout_anims.json` | Clip metadata: frames, loop flags, the forehand contact frame (19), the morph target names, the socket convention |
+| `scout.glb`, `scout_lod1.glb`, `scout_lod2.glb` | glTF 2.0 exports. Meshes `Scout_Body`, `Scout_Face` (morph targets), `prop_racquet` and `prop_bat` (children of the `hand_R_prop` joint). Clips in `scout.glb`: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `serve`, `bat_stance`, `cover_drive` |
+| `RIGGING.md` | The rigging system: rabbit constraints, skeleton v2, motion engine, sport model, results, runtime layer |
+| `runtime/scout_rig.js` | Runtime layer for the games (contact warp, eyes on the ball, ear and tail springs) |
+| `scout_anims.json` | Clip metadata: frames, loop flags, contact frame and `contact_time` (glTF clock), the contact point, solver metrics, the morph target names, the socket convention |
 | `scout_palette.png` | 256 px palette atlas (embedded in the glb as well) |
 | `viewer.html` | three.js r170 viewer (pinned `three@0.170.0` from jsdelivr) with the toon look, rim light, inverted-hull outline, expressions, ear spring, clips, grounds and LODs |
 | `scripts/` | The whole build is scripted. See section 3 |
@@ -93,18 +95,32 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | Face | The decal offset now always points out of the face, and the head normals are refreshed before the projection | The BVH normals were stale, so the decals sat 1.6 mm inside the head. The thin catchlights disappeared completely |
 | Viewer | The viewer restores the bind pose before each mixer update | The glTF exporter drops constant tracks, so in the forehand the ear bones had no track, and the additive ear pose built up frame after frame |
 
+### v2 (2026-10-21): the sport rig
+
+| Change | Why |
+|---|---|
+| Face and outline kept on | Nelson's decision |
+| Elbow moved to mid-arm; forearm twist bones added | The elbow is the main lever of a stroke; pronation needs a twist bone or the wrist collapses |
+| Motion engine and clip library (`scout_motion.py`, `scout_clips.py`) replace the hand-posed forehand | Sport-accurate order of movement (kinetic chain lead), foot roll, hips over the base of support, eyes on the ball, joint limits, baked ear and tail overlap, measurable results |
+| Arm solver searches the elbow swivel, the face roll and (at contact) the shaft cone, and clamps to the joint limits; at contact it re-solves so the sweet spot stays on the ball | The v1 forehand bent the wrist 106 degrees. Now no frame of any clip goes past the wrist limits (70 flexion, 30 deviation, 85 twist) and every contact is within 0.6 cm of its ball |
+| Socket rest is a handshake grip (shaft 95 degrees from the forearm) | The v1 socket pointed 35 degrees too far down, which made most tennis angles hard for the wrist |
+| Shape keys start at 0 | Blender 5 starts a new shape key at 1.0, so every expression was on at once in the glb defaults (the viewer had hidden this) |
+| LOD1 and LOD2 ship without clips | They share the clips in `scout.glb`; the files went from 265 and 182 KB to 191 and 108 KB |
+| Runtime protocol: snapshot and restore the mixer output; `contact_time` on the glTF clock | Both found by measuring in the browser; see `RIGGING.md` section 6 |
+
 ## 7. Open questions for Nelson
 
-1. **The face.** The brand guide says Scout has no face and no expressions (design.md section 8, don'ts 2). The model has a game face (two eyes with catchlights, a nose, a mouth only when needed) that can be hidden as one mesh ("brand mode"). Should the games ship with the face on, or only use it in close-ups and celebrations?
-2. **The outline.** The brand guide says no outlines. The recommended look uses a thin burnt-orange outline for readability on courts. Keep it, or ship option A (flat) for menus and stills?
+1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.
+2. **The outline. Decided 2026-10-21 (Nelson): keep the outline.**
 3. **Scale.** The task said about 1.0-1.1 m to the ear tips. The model is 1.64 m to match the live Sixes rig and the human-scale sims (the Smash net is 0.914 m high). One constant (`SCALE` in `scout_params.py`) changes it; the games could also scale the root.
 4. **Handedness.** Scout is right-handed in the forehand (racquet in `hand_R_prop`). Confirm, or the clip needs a mirrored copy.
 5. **Inner-ear tone.** One light orange tint (`#FF7E40`) is used inside the ears so they read as cupped. The brand says one colour. Keep the tint, or set it to the fur colour in the palette (no rebuild needed beyond the palette)?
 
 ## 8. Known limits and follow-ups
 
-- **Short forearm.** The forearm bone is 0.08 m (the upper arm is 0.21 m, the hand and paw 0.15 m) because the mark's arm is short and the paw is large. The elbow bend therefore sits low. It reads well in the renders; a longer forearm would need a smaller paw.
-- **Wrist bends.** In the forehand the wrist bends 106 degrees at the racquet drop (frame 14) and 88 degrees in the follow-through (frame 25). The mitten paw hides it, but a hand-keyed pass should bring both under 70 degrees.
+- **Wrist bends: fixed in v2.** No frame goes past the limits. Where a key pose asks for more than the wrist can do (up to 59 degrees over in the backhand drop), the solver clamps and the racquet angle differs from the key; re-authoring those keys would give cleaner racquet angles (`RIGGING.md` section 5).
+- **Left paw.** The free left paw falls up to 13 cm short of its target in the forehand and serve (Scout's arms are short); the top paw on the bat sits up to 6 cm off the handle in the stance. Both read as natural in the renders.
+- **Feet in two clips.** The backhand step and the cover-drive stride ask for 5 and 9 cm more leg than Scout has; the foot stops short (the heel rises first).
 - **Separate shells.** The ears, feet and tail are separate shells rooted inside the body. This keeps clean grids and allows swaps (hats, boots). The cel shading does not draw a line where they meet; at very close range the join can show.
 - **No painted texture.** UV0 is the palette only. A full unwrap (UV1) is needed if Nelson later wants painted detail (for example the "imperfect edge" texture of the 2D mark).
 - **Constant tracks.** The exporter drops tracks that do not change. A game must reset the skeleton to the bind pose (or keep every track) before it plays a clip. `viewer.html` shows the fix.
@@ -130,7 +146,8 @@ All bone names are the Sixes names from `~/scout-smash-blender/art/blender/BONE_
 | `earL3` / `earR3` | +-0.055, 1.64, -0.01 | +-0.188, 1.645, -0.076 | Tip helper |
 | `shoulderL` / `R` | +-0.12, 0.89, 0 | +-0.045, 0.85, 0 | Starts nearer the spine (a clavicle) |
 | `upperArmL` / `R` | +-0.155, 0.89, 0 | +-0.130, 0.85, 0 | **Rest direction changed:** the arm hangs 30 degrees out and a little forward (the mark's pose). Sixes arms point straight down |
-| `lowerArmL` / `R` | +-0.155, 0.66, 0 | +-0.242, 0.675, 0.034 | Forearm 0.08 m (Sixes 0.22 m) |
+| `lowerArmL` / `R` | +-0.155, 0.66, 0 | +-0.214, 0.735, 0.020 | v2: elbow at mid-arm; the bone ends at mid-forearm |
+| `lowerArmTwistL` / `R` | none | +-0.244, 0.670, 0.039 | **New in v2**, child of `lowerArm`: half of the pronation and supination |
 | `handL` / `R` | +-0.155, 0.44, 0 | +-0.274, 0.606, 0.058 | The hand bone covers the whole paw (0.15 m) |
 | `handEndL` / `R` | +-0.155, 0.38, 0 | +-0.318, 0.470, 0.111 | Helper |
 | `hand_L_prop` / `hand_R_prop` | none | +-0.306, 0.536, 0.088 | **New** prop sockets: +Y along the grip, +Z the hitting face |

@@ -29,7 +29,7 @@ def foot_points(k):
 
 def grip_rest(k):
     """Rest orientation of a prop socket: grip axis forward and a little down, face normal toward the body."""
-    y = V((0.0, -1.0, -0.35)).normalized()
+    y = V((0.0, -1.0, 0.08)).normalized()   # handshake grip: shaft about 95 degrees from the hanging forearm
     z = V((-k, 0.0, 0.0))
     return y, z
 
@@ -56,7 +56,8 @@ def bone_table():
         sh = mir(P.SHOULDER, k)
         T[f'shoulder{side}'] = (V((0.045 * k, 0.004, 0.850)), sh, 'chest', True, fwd)
         T[f'upperArm{side}'] = (sh, mir(P.ELBOW, k), f'shoulder{side}', True, fwd)
-        T[f'lowerArm{side}'] = (mir(P.ELBOW, k), mir(P.WRIST, k), f'upperArm{side}', True, fwd)
+        T[f'lowerArm{side}'] = (mir(P.ELBOW, k), mir(P.FOREARM_MID, k), f'upperArm{side}', True, fwd)
+        T[f'lowerArmTwist{side}'] = (mir(P.FOREARM_MID, k), mir(P.WRIST, k), f'lowerArm{side}', True, fwd)
         T[f'hand{side}'] = (mir(P.WRIST, k), mir(P.PAW_TIP, k), f'lowerArm{side}', True, fwd)
         tip_d = (mir(P.PAW_TIP, k) - mir(P.WRIST, k)).normalized()
         T[f'handEnd{side}'] = (mir(P.PAW_TIP, k), mir(P.PAW_TIP, k) + tip_d * 0.04, f'hand{side}', False, fwd)
@@ -116,7 +117,7 @@ def build_armature():
 # ---------------------------------------------------------------------------
 # weights
 # ---------------------------------------------------------------------------
-ARM_BONES = ['chest', 'shoulder{s}', 'upperArm{s}', 'lowerArm{s}', 'hand{s}']
+ARM_BONES = ['chest', 'shoulder{s}', 'upperArm{s}', 'lowerArm{s}', 'lowerArmTwist{s}', 'hand{s}']
 LEG_BONES = ['hips', 'thigh{s}', 'shin{s}', 'foot{s}', 'toe{s}']
 CORE_BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'upperArmL', 'upperArmR',
               'thighL', 'thighR']
@@ -273,62 +274,263 @@ def rest_rot(rig, name):
     return rig.data.bones[name].matrix_local.to_3x3()
 
 
-def solve_arm(rig, side, paw_target, grip_dir=None, face_dir=None, pole=None, hand_dir=None):
-    """Place the paw centre at paw_target. With grip_dir/face_dir, orient the prop socket (racquet).
-    Otherwise orient the hand along hand_dir (or keep it straight)."""
+# ---------------------------------------------------------------------------
+# joint limits (degrees). Rabbit forelimbs are short and the paw is a mitten, so the wrist is a
+# little stiffer than a human wrist; pronation and supination happen in the forearm (twist bone).
+# ---------------------------------------------------------------------------
+LIMITS = dict(wrist_flex=70.0, wrist_dev=30.0, pronation=85.0, humeral_twist=115.0, elbow=150.0, knee=145.0,
+              head_yaw=80.0, head_down=45.0, head_up=35.0)
+
+
+def _deg(x):
+    return math.degrees(x)
+
+
+def swing_twist(q):
+    """q = twist(Y) then swing in the twisted frame. Returns (twist, swing_x, swing_z) in degrees."""
+    t = Quaternion((q.w, 0.0, q.y, 0.0))
+    if t.magnitude < 1e-9:
+        t = Quaternion()
+    t.normalize()
+    s = q @ t.inverted()
+    s2 = t.inverted() @ s @ t
+    tw = 2.0 * math.atan2(t.y, t.w)
+    if tw > math.pi:
+        tw -= 2 * math.pi
+    if tw < -math.pi:
+        tw += 2 * math.pi
+    ax, ang = s2.to_axis_angle()
+    if ang > math.pi:
+        ang -= 2 * math.pi
+    rv = ax * ang
+    return _deg(tw), _deg(rv.x), _deg(rv.z)
+
+
+def compose_twist_swing(tw, sx, sz):
+    t = Quaternion(V((0, 1, 0)), math.radians(tw))
+    rv = V((math.radians(sx), 0.0, math.radians(sz)))
+    s2 = Quaternion(rv.normalized(), rv.length) if rv.length > 1e-9 else Quaternion()
+    return t @ s2
+
+
+def clamp(x, a):
+    return max(-a, min(a, x))
+
+
+def arm_rest(rig, side):
+    b = rig.data.bones
+    S0 = b[f'upperArm{side}'].head_local
+    E0 = b[f'lowerArm{side}'].head_local
+    W0 = b[f'hand{side}'].head_local
+    return (E0 - S0).length, (W0 - E0).length
+
+
+def lift_shoulder(rig, side, target):
+    """Clavicle: the shoulder rises with the arm once the paw goes above the shoulder line."""
     k = 1 if side == 'L' else -1
-    up, lo, ha, pr = f'upperArm{side}', f'lowerArm{side}', f'hand{side}', f'hand_{side}_prop'
-    bones = rig.data.bones
-    l1 = (bones[up].tail_local - bones[up].head_local).length
-    l2 = (bones[lo].tail_local - bones[lo].head_local).length
+    S0 = rig.data.bones[f'upperArm{side}'].head_local
+    d = V(target) - rig.pose.bones[f'upperArm{side}'].matrix.translation
+    elev = math.degrees(math.atan2(d.z, max(1e-6, math.hypot(d.x, d.y))))
+    lift = 0.28 * max(0.0, elev - 15.0)
+    set_local(rig, f'shoulder{side}', (0, 0, k * min(lift, 22.0)))
+    upd()
+
+
+def solve_arm_full(rig, side, paw=None, grip=None, shaft=None, face=None, hand_dir=None, hand_rot=None, pole=None,
+                   face_tol=40.0, shaft_tol=0.0, sweet=None, sweet_len=0.48, relaxed=False, _refine=0):
+    """Arm IK for Scout.
+    Racquet or bat: give grip (socket centre), shaft (socket +Y) and face (socket +Z).
+    Free paw: give paw (paw centre) and hand_dir, or hand_rot (a world rotation).
+    The elbow swivel is searched so that the wrist stays inside its limits (the redundant degree of
+    freedom of a real arm); what the wrist cannot do is clamped; pronation goes to the twist bone.
+    Returns metrics: wrist flex, deviation, forearm twist, grip error (m), swivel used."""
+    k = 1 if side == 'L' else -1
+    up, lo, tw_b, ha, pr = f'upperArm{side}', f'lowerArm{side}', f'lowerArmTwist{side}', f'hand{side}', f'hand_{side}_prop'
+    l1, l2 = arm_rest(rig, side)
     Rh_rest = rest_rot(rig, ha)
+    Rf_rest = rest_rot(rig, lo)
+    Ru_rest = rest_rot(rig, up)
     off_local = Rh_rest.inverted() @ (mir(P.PAW_CENTRE, k) - mir(P.WRIST, k))
-    if grip_dir is not None:
-        Rs = frame_from(V(grip_dir), V(face_dir))
+    cands = []   # (cost, Rh_des, target paw) per racquet orientation candidate
+    if shaft is not None:
         Rrel = Rh_rest.inverted() @ rest_rot(rig, pr)
-        Rh = Rs @ Rrel.inverted()
+        sh0 = V(shaft).normalized()
+        u = sh0.orthogonal().normalized()
+        v = sh0.cross(u)
+        devs = [(0.0, 0.0)]
+        if shaft_tol > 0:
+            st = shaft_tol
+            grid = (-st, -st / 2, 0.0, st / 2, st) if sweet is not None else (-st, 0.0, st)   # finer at contact
+            devs += [(a, b) for a in grid for b in grid if (a, b) != (0.0, 0.0)]
+        steps = [0.0] + [s * r for r in range(10 if face_tol <= 30 else 15, int(face_tol) + 1, 10 if face_tol <= 30 else 15) for s in (1, -1)]
+        for da, db in devs:
+            sh = (Matrix.Rotation(math.radians(da), 3, u) @ Matrix.Rotation(math.radians(db), 3, v) @ sh0).normalized()
+            tgt = (V(sweet) - sh * sweet_len) if sweet is not None else V(grip)
+            for roll in steps:
+                fc = Matrix.Rotation(math.radians(roll), 3, sh) @ V(face)
+                cands.append((0.04 * abs(roll) + 0.06 * math.hypot(da, db), frame_from(sh, fc) @ Rrel.inverted(), tgt))
+        target = V(sweet) if sweet is not None else V(grip)
     else:
-        Rh = None
+        if hand_rot is not None:
+            Rh_des = hand_rot
+        else:
+            hd = V(hand_dir) if hand_dir is not None else V((0.05 * k, -0.35, -1.0))
+            Rh_des = frame_from(hd, V((0, -1, 0.3)))
+        cands.append((0.0, Rh_des, V(paw)))
+        target = V(paw)
+    lift_shoulder(rig, side, target)
     S = rig.pose.bones[up].matrix.translation.copy()
-    if Rh is not None:
-        wrist_t = V(paw_target) - Rh @ off_local
-    else:
-        wrist_t = V(paw_target) - (V(hand_dir).normalized() if hand_dir else V((0, 0, -1))) * off_local.length
-    E, W = two_bone(S, wrist_t, l1, l2, V(pole) if pole else V((0.4 * k, 0.6, -0.5)))
-    upper_dir, fore_dir = (E - S).normalized(), (W - E).normalized()
-    zh = fore_dir - upper_dir * fore_dir.dot(upper_dir)
-    if zh.length < 1e-3:
-        zh = V((0, -1, 0))
-    zh.normalize()
-    Ru = frame_from(upper_dir, zh)
+    pv = V(pole) if pole is not None else V((0.4 * k, 0.6, -0.5))
+    best = None
+    for c0, Rh_des, tgt in cands:
+      W_t = tgt - Rh_des @ off_local
+      d = W_t - S
+      reach = d.length / (l1 + l2)
+      c_reach = 300.0 * max(0.0, d.length - (l1 + l2))
+      L = max(min(d.length, (l1 + l2) * 0.999), abs(l1 - l2) + 1e-3)
+      dn = d.normalized()
+      a = (l1 * l1 - l2 * l2 + L * L) / (2 * L)
+      h = math.sqrt(max(l1 * l1 - a * a, 0.0))
+      p0 = (pv - dn * pv.dot(dn))
+      if p0.length < 1e-6:
+          p0 = V((0, 1, 0)) - dn * dn.y
+      p0.normalize()
+      W = S + dn * L
+      for phi in range(-120, 121, 8 if len(cands) > 20 else 5):
+        p = Matrix.Rotation(math.radians(phi), 3, dn) @ p0
+        E = S + dn * a + p * h
+        ud, fd = (E - S).normalized(), (W - E).normalized()
+        zh = fd - ud * fd.dot(ud)
+        if zh.length < 1e-4:
+            zh = p
+        Ru = frame_from(ud, zh)
+        x = Ru.col[0]
+        Rf = Matrix((x, fd, x.cross(fd))).transposed()
+        if relaxed:
+            # a free paw: neutral wrist, bent toward hand_dir only as far as is comfortable
+            neutral = Rf @ Rf_rest.transposed() @ Rh_rest
+            aim = V(hand_dir) if hand_dir is not None else neutral.col[1]
+            q = neutral.col[1].rotation_difference(aim.normalized())
+            ang = min(q.angle, math.radians(35.0))
+            q = Quaternion(q.axis, ang) if q.angle > 1e-6 else Quaternion()
+            Rh_des = q.to_matrix() @ neutral
+        Rd = Rf.transposed() @ Rh_des @ Rh_rest.transposed() @ Rf_rest
+        twist, sx, sz = swing_twist(Rd.to_quaternion())
+        hum, _, _ = swing_twist((Ru_rest.transposed() @ Ru).to_quaternion())
+        cost = (4 * max(0, abs(sz) - LIMITS['wrist_flex']) + 6 * max(0, abs(sx) - LIMITS['wrist_dev'])
+                + 3 * max(0, abs(twist) - LIMITS['pronation']) + 2 * max(0, abs(hum) - LIMITS['humeral_twist'])
+                + 0.03 * abs(sz) + 0.03 * abs(sx) + 0.012 * abs(twist) + 0.01 * abs(phi) + c0 + c_reach)
+        if best is None or cost < best[0]:
+            best = (cost, phi, Ru, Rf, twist, sx, sz, c0, Rh_des, reach, tgt)
+    _, phi, Ru, Rf, twist, sx, sz, roll, Rh_des, reach, target = best
     set_world_rot(rig, up, Ru)
-    xh = Ru.col[0]
-    Rf = Matrix((xh, fore_dir, xh.cross(fore_dir))).transposed()
     set_world_rot(rig, lo, Rf)
-    if Rh is None:
-        hd = V(hand_dir).normalized() if hand_dir else fore_dir
-        Rh = frame_from(hd, Rf.col[2])
+    twc, sxc, szc = clamp(twist, LIMITS['pronation']), clamp(sx, LIMITS['wrist_dev']), clamp(sz, LIMITS['wrist_flex'])
+    Rd_c = compose_twist_swing(twc, sxc, szc).to_matrix()
+    Rh = Rf @ Rd_c @ Rf_rest.transposed() @ Rh_rest
     set_world_rot(rig, ha, Rh)
-    bend = math.degrees(fore_dir.angle(Rh.col[1]))
-    return bend
+    set_local(rig, tw_b, (0, 0.5 * twc, 0))
+    upd()
+    hm = rig.pose.bones[ha].matrix
+    actual = hm.translation + hm.to_3x3() @ off_local
+    if sweet is not None:
+        sm = rig.pose.bones[pr].matrix
+        actual_s = sm.translation + sm.to_3x3().col[1].normalized() * sweet_len
+        target, actual = V(sweet), actual_s
+    over = max(0, abs(sz) - LIMITS['wrist_flex']) + max(0, abs(sx) - LIMITS['wrist_dev']) + max(0, abs(twist) - LIMITS['pronation'])
+    if sweet is not None and (actual - target).length > 0.01 and _refine < 2:
+        # the wrist had to clamp, which swung the racquet off the ball: keep the clamped (valid) paw
+        # orientation and re-solve the arm so that the sweet spot lands on the ball again
+        sm = rig.pose.bones[pr].matrix.to_3x3()
+        sh_c = sm.col[1].normalized()
+        res = solve_arm_full(rig, side, paw=V(sweet) - sh_c * sweet_len, hand_rot=rig.pose.bones[ha].matrix.to_3x3(),
+                             pole=pole, _refine=_refine + 1)
+        smm = rig.pose.bones[pr].matrix
+        err = (smm.translation + smm.to_3x3().col[1].normalized() * sweet_len - V(sweet)).length
+        res.update(grip_err=round(err, 4), want_over=round(max(over, res['want_over']), 1), reach=round(reach, 3))
+        return res
+    return dict(flex=round(szc, 1), dev=round(sxc, 1), twist=round(twc, 1), want_over=round(over, 1),
+                grip_err=round((actual - target).length, 4), swivel=phi, roll=roll, reach=round(reach, 3),
+                clamped=over > 0.5)
+
+
+def solve_arm(rig, side, paw_target, grip_dir=None, face_dir=None, pole=None, hand_dir=None):
+    """Compatibility wrapper (render sheets)."""
+    if grip_dir is not None:
+        return solve_arm_full(rig, side, grip=paw_target, shaft=grip_dir, face=face_dir, pole=pole)
+    return solve_arm_full(rig, side, paw=paw_target, hand_dir=hand_dir, pole=pole)
+
+
+def foot_rest(rig, side):
+    b = rig.data.bones
+    A0 = b[f'foot{side}'].head_local.copy()
+    B0 = b[f'toe{side}'].head_local.copy()
+    k = 1 if side == 'L' else -1
+    return A0, B0, math.degrees(P.FOOT_YAW) * k
+
+
+def solve_leg_full(rig, side, ball=None, heading=None, heel=0.0, toe=0.0, air=0.0, pole=None):
+    """Leg IK with foot roll. ball: (x, y) of the ball of the foot on the ground (world); heading: degrees,
+    0 = Scout's front (-Y), + = toward +X. heel: heel lift about the ball (deg). toe: toe bend (deg, + = toes up).
+    air: lift of the whole foot (m). If the leg cannot reach, the heel rises by itself (as a real foot does)."""
+    k = 1 if side == 'L' else -1
+    th, sh, ft, to = f'thigh{side}', f'shin{side}', f'foot{side}', f'toe{side}'
+    b = rig.data.bones
+    l1 = (b[th].tail_local - b[th].head_local).length
+    l2 = (b[sh].tail_local - b[sh].head_local).length
+    A0, B0, h0 = foot_rest(rig, side)
+    if ball is None:
+        ball = (B0.x, B0.y)
+    if heading is None:
+        heading = h0
+    Ryaw = Matrix.Rotation(math.radians(heading - h0), 3, 'Z')
+    fwd = V((math.sin(math.radians(heading)), -math.cos(math.radians(heading)), 0.0))
+    lat = V((0, 0, 1)).cross(fwd)
+    S = rig.pose.bones[th].matrix.translation.copy()
+    ball_w = V((ball[0], ball[1], B0.z + air))
+    hl = heel
+    for _ in range(16):
+        Rh = Matrix.Rotation(math.radians(hl), 3, lat)
+        ankle = ball_w + Rh @ (Ryaw @ (A0 - B0))
+        if (ankle - S).length <= (l1 + l2) * 0.995 or hl >= 75:
+            break
+        hl += 5.0
+    pv = V(pole) if pole is not None else (fwd + lat * (0.3 * k) + V((0, 0, 0.1)))
+    E, W = two_bone(S, ankle, l1, l2, pv)
+    td, sd = (E - S).normalized(), (W - E).normalized()
+    set_world_rot(rig, th, frame_from(td, pv))
+    set_world_rot(rig, sh, frame_from(sd, pv))
+    set_world_rot(rig, ft, Rh @ Ryaw @ rest_rot(rig, ft))
+    Rt = Matrix.Rotation(math.radians(-toe), 3, lat)
+    set_world_rot(rig, to, Rt @ Ryaw @ rest_rot(rig, to))
+    knee = 180.0 - math.degrees((S - E).angle(W - E))
+    return dict(knee=round(knee, 1), heel=round(hl, 1), foot_err=round((W - ankle).length, 4))
 
 
 def solve_leg(rig, side, ankle_target=None, pole=None, foot_yaw=0.0):
-    k = 1 if side == 'L' else -1
-    th, sh, ft = f'thigh{side}', f'shin{side}', f'foot{side}'
-    bones = rig.data.bones
-    l1 = (bones[th].tail_local - bones[th].head_local).length
-    l2 = (bones[sh].tail_local - bones[sh].head_local).length
-    S = rig.pose.bones[th].matrix.translation.copy()
-    A = V(ankle_target) if ankle_target is not None else bones[sh].tail_local.copy()
-    E, W = two_bone(S, A, l1, l2, V(pole) if pole else V((0.25 * k, -1.0, 0.0)))
-    td, sd = (E - S).normalized(), (W - E).normalized()
-    Rt = frame_from(td, V((0, -1, 0)))
-    set_world_rot(rig, th, Rt)
-    Rs = frame_from(sd, V((0, -1, 0)))
-    set_world_rot(rig, sh, Rs)
-    Rf = Matrix.Rotation(foot_yaw, 3, 'Z') @ rest_rot(rig, ft)
-    set_world_rot(rig, ft, Rf)
+    """Compatibility wrapper: keep the foot where it is in the rest pose, or move it by the ankle offset."""
+    A0, B0, h0 = foot_rest(rig, side)
+    ball = (B0.x, B0.y)
+    if ankle_target is not None:
+        dv = V(ankle_target) - A0
+        ball = (B0.x + dv.x, B0.y + dv.y)
+        return solve_leg_full(rig, side, ball=ball, air=max(0.0, dv.z), pole=pole)
+    return solve_leg_full(rig, side, ball=ball, pole=pole)
+
+
+def look_at(rig, target, tilt=0.0):
+    """Eyes on the ball: neck takes 35 percent, head 65 percent, inside the head limits."""
+    ch = rig.pose.bones['chest'].matrix
+    eye = rig.pose.bones['head'].matrix.translation + V((0, -0.12, 0.12))
+    d = ch.to_3x3().transposed() @ (V(target) - eye)   # chest local: X left, Y up, Z front
+    yaw = math.degrees(math.atan2(d.x, max(1e-6, d.z))) if d.z > -0.2 else math.degrees(math.atan2(d.x, 1e-3))
+    pitch = -math.degrees(math.atan2(d.y, math.hypot(d.x, d.z)))
+    yaw = clamp(yaw, LIMITS['head_yaw'])
+    pitch = max(-LIMITS['head_up'], min(LIMITS['head_down'], pitch))
+    set_local(rig, 'neck', (0.35 * pitch, 0.35 * yaw, 0.3 * tilt))
+    set_local(rig, 'head', (0.65 * pitch, 0.65 * yaw, 0.7 * tilt))
+    upd()
+    return yaw, pitch
 
 
 def ear_pose(rig, side, out_deg=(0, 0, 0), back_deg=(0, 0, 0)):
@@ -393,81 +595,34 @@ def pose_idle(rig, t):
     upd()
 
 
-FOREHAND_KEYS = [
-    # frame, hips(euler, loc), spine, chest, head, R paw, grip, face, R pole, L paw, L hand dir
-    dict(f=1, hips=((6, 0, 0), (0, -0.055, 0)), spine=(6, 0, 0), chest=(4, 0, 0), head=(-12, 0, 0),
-         R=((-0.10, -0.30, 0.66), (0.20, -0.45, 0.85), (1.0, -0.15, 0.0), (-0.6, 0.5, -0.6)),
-         L=((0.02, -0.36, 0.72), (-0.3, -0.4, 0.6))),
-    dict(f=8, hips=((6, -28, 0), (0, -0.060, 0)), spine=(5, -24, -4), chest=(3, -22, -6), head=(-12, 44, 6),
-         R=((-0.44, 0.06, 0.86), (-0.10, 0.35, 0.93), (0.15, -0.95, 0.2), (-0.7, 0.2, -0.7)),
-         L=((-0.18, -0.38, 0.80), (-0.6, -0.6, 0.2))),
-    dict(f=14, hips=((7, -22, 4), (0, -0.075, 0)), spine=(5, -20, -2), chest=(3, -18, -4), head=(-12, 38, 4),
-         R=((-0.50, 0.14, 0.58), (-0.25, 0.45, -0.85), (0.1, -0.85, -0.5), (-0.6, 0.5, -0.6)),
-         L=((-0.10, -0.38, 0.74), (-0.5, -0.7, 0.0))),
-    dict(f=19, hips=((5, 4, -2), (0, -0.065, 0)), spine=(4, 6, -2), chest=(2, 8, -3), head=(-14, 0, 0),
-         R=((-0.42, -0.34, 0.66), (-0.92, -0.25, 0.30), (0.10, -0.98, 0.18), (-0.5, 0.8, -0.3)),
-         L=((0.20, -0.18, 0.70), (0.5, 0.2, -0.8))),
-    dict(f=25, hips=((3, 28, -4), (0, -0.050, 0)), spine=(2, 18, -6), chest=(0, 18, -8), head=(-10, -14, -4),
-         R=((0.14, -0.30, 1.02), (0.45, 0.55, 0.70), (0.85, -0.2, -0.45), (-0.2, 0.9, -0.4)),
-         L=((0.22, -0.10, 0.88), (0.3, 0.3, 0.9))),
-    dict(f=32, hips=((4, 12, 0), (0, -0.055, 0)), spine=(4, 6, -2), chest=(2, 6, -2), head=(-12, -4, 0),
-         R=((-0.02, -0.32, 0.72), (0.35, -0.3, 0.88), (0.9, 0.0, -0.35), (-0.5, 0.6, -0.6)),
-         L=((0.08, -0.34, 0.74), (-0.2, -0.4, 0.6))),
-    dict(f=40, hips=((6, 0, 0), (0, -0.055, 0)), spine=(6, 0, 0), chest=(4, 0, 0), head=(-12, 0, 0),
-         R=((-0.10, -0.30, 0.66), (0.20, -0.45, 0.85), (1.0, -0.15, 0.0), (-0.6, 0.5, -0.6)),
-         L=((0.02, -0.36, 0.72), (-0.3, -0.4, 0.6))),
-]
-FOREHAND_CONTACT = 19
-
-
-def pose_forehand_key(rig, K):
-    reset_pose(rig)
-    he, hl = K['hips']
-    set_local(rig, 'hips', he, loc=hl)
-    set_local(rig, 'spine', K['spine'])
-    set_local(rig, 'chest', K['chest'])
-    hx, hy, hz = K['head']
-    set_local(rig, 'neck', (hx * 0.3, hy * 0.35, hz * 0.3))
-    set_local(rig, 'head', (hx * 0.7, hy * 0.65, hz * 0.7))
-    upd()
-    focus_ears(rig)
-    upd()
-    for side in ('L', 'R'):
-        solve_leg(rig, side)
-    upd()
-    pr, g, fc, pole = K['R']
-    bend = solve_arm(rig, 'R', V(pr), grip_dir=V(g), face_dir=V(fc), pole=V(pole))
-    pl, hd = K['L']
-    solve_arm(rig, 'L', V(pl), pole=V((0.6, 0.5, -0.5)), hand_dir=V(hd))
-    upd()
-    return bend
-
-
 def focus_ears(rig):
     ear_pose(rig, 'R', out_deg=(-2, -3, -2), back_deg=(-4, -2, 0))
     ear_pose(rig, 'L', out_deg=(-2, -3, -2), back_deg=(-4, -2, 0))
 
 
 def build_clips(rig):
+    """idle (FK, hand-tuned) plus every clip in scout_clips.CLIPS (motion engine)."""
+    import importlib
+    import scout_motion as M
+    import scout_clips as C
+    importlib.reload(M)
+    importlib.reload(C)
     clips = {}
-    act = new_action(rig, 'idle')
+    new_action(rig, 'idle')
     n = 60
     for i in range(0, n + 1, 3):
         pose_idle(rig, (i / n) % 1.0)
         key_all(rig, 1 + i)
-    clips['idle'] = dict(frames=n + 1, loop=True)
-    act = new_action(rig, 'forehand')
-    bends = []
-    for K in FOREHAND_KEYS:
-        bends.append((K['f'], round(pose_forehand_key(rig, K), 1)))
-        key_all(rig, K['f'])
-    clips['forehand'] = dict(frames=40, loop=False, contact=FOREHAND_CONTACT, wrist_bend=bends)
+    clips['idle'] = dict(frames=n + 1, loop=True, face='neutral', sport='both',
+                         notes='Signature ears, weight shift, breath, a glance and an ear twitch.')
+    defaults = M.rest_defaults(rig)
+    for clip in C.CLIPS:
+        clips[clip['name']] = M.bake_clip(rig, clip, defaults)
     rig.animation_data.action = None
-    for name in ('idle', 'forehand'):
+    for name in clips:
         tr = rig.animation_data.nla_tracks.new()
         tr.name = name
-        a = bpy.data.actions[name]
-        st = tr.strips.new(name, 1, a)
+        tr.strips.new(name, 1, bpy.data.actions[name])
         tr.mute = True
     reset_pose(rig)
     return clips

@@ -7,42 +7,205 @@
   "clips": {
     "idle": {
       "frames": 61,
-      "loop": true
+      "loop": true,
+      "face": "neutral",
+      "sport": "both",
+      "notes": "Signature ears, weight shift, breath, a glance and an ear twitch."
+    },
+    "ready": {
+      "frames": 24,
+      "loop": true,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Ready position between shots: weight on the balls of the feet, small bounce and sway, racquet in front.",
+      "metrics": {
+        "wrist_flex_max": 19.3,
+        "wrist_dev_max": 2.9,
+        "forearm_twist_max": 57.4,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.4,
+        "left_wrist_flex_max": 69.6,
+        "reach_max": 0.733,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 94.9,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "split_step": {
+      "frames": 18,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Small hop timed with the opponent's contact: load, hop on the toes, land wide on the balls of the feet, then settle the heels. Rabbit version: the hop is the natural move for a short-legged rabbit.",
+      "metrics": {
+        "wrist_flex_max": 47.9,
+        "wrist_dev_max": 20.1,
+        "forearm_twist_max": 61.2,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 1.8,
+        "left_wrist_flex_max": 59.5,
+        "reach_max": 0.956,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 98.8,
+        "foot_err_max_cm": 0.0
+      }
     },
     "forehand": {
+      "frames": 42,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Open-stance topspin forehand. Load the right leg, unit turn (hips 45, shoulders 85), racquet drop, hips lead the shoulders by about 0.1 s, contact in front of the right hip with the eyes on the ball, pronation through contact, finish over the left shoulder, back toe drags.",
+      "contact": 23,
+      "contact_point_blender": [
+        -0.5997,
+        -0.3954,
+        0.7032
+      ],
+      "contact_point_gltf": [
+        -0.5997,
+        0.7032,
+        0.3954
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 5.3,
+        "left_paw_err_max_cm": 13.4,
+        "left_wrist_flex_max": 69.3,
+        "reach_max": 1.182,
+        "wrist_want_over_max": 34.8,
+        "clamped_frames": 9,
+        "knee_max": 113.9,
+        "foot_err_max_cm": 0.0
+      },
+      "contact_time": 0.76667
+    },
+    "backhand": {
+      "frames": 42,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Two-handed backhand, neutral stance. Right foot steps across, unit turn to the left with both paws on the handle (left paw above), drop, the left arm drives through contact in front of the right hip, finish over the right shoulder, back heel lifts.",
+      "contact": 23,
+      "contact_point_blender": [
+        0.4396,
+        -0.4003,
+        0.7
+      ],
+      "contact_point_gltf": [
+        0.4396,
+        0.7,
+        0.4003
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 5.8,
+        "left_paw_err_max_cm": 3.3,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 1.034,
+        "wrist_want_over_max": 59.0,
+        "clamped_frames": 18,
+        "knee_max": 109.3,
+        "foot_err_max_cm": 5.2
+      },
+      "contact_time": 0.76667
+    },
+    "serve": {
+      "frames": 56,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Flat serve, platform stance, deuce court. Rock back, both arms drop together, toss arm fully up (trophy: knees bent about 60 degrees, trunk leaning back, shoulder over shoulder), racquet drop behind the back, leg drive into a hop, contact at full reach in front, pronation, land on the left foot inside the court (root moves forward 0.3 m) with the right leg kicking back.",
+      "contact": 33,
+      "contact_point_blender": [
+        -0.116,
+        -0.3987,
+        1.6558
+      ],
+      "contact_point_gltf": [
+        -0.116,
+        1.6558,
+        0.3987
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 5.9,
+        "left_paw_err_max_cm": 13.5,
+        "left_wrist_flex_max": 68.1,
+        "reach_max": 1.2,
+        "wrist_want_over_max": 41.0,
+        "clamped_frames": 21,
+        "knee_max": 123.7,
+        "foot_err_max_cm": 0.0
+      },
+      "contact_time": 1.1
+    },
+    "bat_stance": {
+      "frames": 48,
+      "loop": true,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Side-on guard: feet either side of the crease line, knees flexed, head level and turned fully to the bowler, bat tapped behind the back toe, both paws on the handle (left paw on top).",
+      "metrics": {
+        "wrist_flex_max": 15.4,
+        "wrist_dev_max": 25.9,
+        "forearm_twist_max": 84.9,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 6.1,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 0.643,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 48,
+        "knee_max": 94.4,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "cover_drive": {
       "frames": 40,
       "loop": false,
-      "contact": 19,
-      "wrist_bend": [
-        [
-          1,
-          57.5
-        ],
-        [
-          8,
-          34.9
-        ],
-        [
-          14,
-          106.1
-        ],
-        [
-          19,
-          45.6
-        ],
-        [
-          25,
-          87.6
-        ],
-        [
-          32,
-          44.0
-        ],
-        [
-          40,
-          57.5
-        ]
-      ]
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Front-foot cover drive. High backlift with the face open, the front foot strides late to the pitch of the ball (front ankle inside the line), head over the front knee, high front elbow, contact under the eyes beside the front pad, the bat face to cover, hands through to a high finish, back toe drags. The stride is a small lunge-hop for a rabbit (0.30 m legs).",
+      "contact": 25,
+      "contact_point_blender": [
+        -0.3005,
+        -0.6001,
+        0.1199
+      ],
+      "contact_point_gltf": [
+        -0.3005,
+        0.1199,
+        0.6001
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 1.3,
+        "left_paw_err_max_cm": 4.2,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 1.001,
+        "wrist_want_over_max": 10.6,
+        "clamped_frames": 15,
+        "knee_max": 114.6,
+        "foot_err_max_cm": 8.8
+      },
+      "contact_time": 0.83333
     }
   },
   "sockets": {
@@ -61,5 +224,6 @@
     "mouth_frown",
     "mouth_smirk",
     "nose_twitch"
-  ]
+  ],
+  "time_note": "glTF clip time t = Blender frame / 30 (frame 1 plays at t = 0.0333). contact_time is in seconds on that clock."
 }

@@ -43,6 +43,12 @@ bat = bpy.data.objects['prop_bat']
 sun = bpy.data.objects['Key']
 cam = bpy.data.objects['Camera']
 SUN_ROT = sun.rotation_euler.copy()
+META = json.load(open(os.path.join(ART, 'scout_anims.json')))
+
+
+def clip_frame(name, f):
+    rig.animation_data.action = bpy.data.actions[name]
+    S.frame_set(f)
 OUTLINE = body.modifiers['Outline']
 
 
@@ -204,7 +210,8 @@ def sheet_turnaround():
     # hero portrait
     persp(-28, 6, (0, 0, 0.84), 6.4, 118, (1080, 1350))
     show(props=('racquet',))
-    still_pose(lambda: (R.pose_forehand_key(rig, R.FOREHAND_KEYS[0]), set_keys({})))
+    clip_frame('ready', 1)
+    set_keys({'focus': 1.0})
     hero = shot('hero')
     I.save(on(hero, BROWN), os.path.join(OUT, 'hero_ready_dark.png'))
     I.save(on(hero, SNOW), os.path.join(OUT, 'hero_ready_light.png'))
@@ -421,16 +428,34 @@ def pose_reach():
     R.solve_arm(rig, 'L', Vector((0.34, 0.05, 0.86)), pole=Vector((0.4, 0.6, -0.5)), hand_dir=Vector((0.8, 0.2, 0.3)))
 
 
+CLIP_VIEWS = dict(forehand=-40, backhand=-40, serve=-55, split_step=-30, ready=-30, bat_stance=-60, cover_drive=-60, idle=-30)
+
+
+def sheet_clips():
+    """One filmstrip per clip, with the contact frame marked."""
+    for name, cm in META['clips'].items():
+        n = cm['frames']
+        show(props=(cm.get('prop', 'racquet'),) if name != 'idle' else ())
+        rig.animation_data.action = bpy.data.actions[name]
+        frames = sorted(set([1 + round(i * (n - 1) / 6) for i in range(7)] + ([cm['contact']] if cm.get('contact') else [])))
+        panels = []
+        for f in frames:
+            S.frame_set(f)
+            set_keys({'focus': 1.0} if cm.get('face') == 'focus' else {})
+            persp(CLIP_VIEWS.get(name, -40), 8, (0, -0.12, 0.82), 6.6, 95, (430, 600))
+            img = on(shot(f'clip_{name}_{f}'), SNOW)
+            if f == cm.get('contact'):
+                img[:8, :, :3] = I.hex_rgb('#FF5408')
+            panels.append((img, f'F{f}' + ('  CONTACT' if f == cm.get('contact') else '')))
+        met = cm.get('metrics', {})
+        title = f'{name.upper().replace("_", " ")}  /  {n} FRAMES' + (f'  /  CONTACT F{cm["contact"]}' if cm.get('contact') else '')
+        I.save(grid(panels, len(panels), bg=SNOW, title=title), os.path.join(OUT, f'clip_{name}.png'))
+    set_keys({})
+    show()
+
+
 def sheet_deform():
     show(props=('racquet',))
-    panels = []
-    rig.animation_data.action = bpy.data.actions['forehand']
-    set_keys({'focus': 0.6})
-    for f, cap in ((1, 'READY  F1'), (8, 'UNIT TURN  F8'), (14, 'DROP  F14'), (19, 'CONTACT  F19'), (25, 'FOLLOW-THROUGH  F25'), (32, 'RECOVER  F32')):
-        S.frame_set(f)
-        persp(-40, 8, (0, 0, 0.80), 6.6, 95, (520, 700))
-        panels.append((on(shot(f'fh_{f}'), SNOW), cap))
-    I.save(grid(panels, 6, bg=SNOW, title='DEFORMATION  /  FOREHAND CLIP (30 FPS)'), os.path.join(OUT, 'deform_forehand.png'))
     panels = []
     for fn, cap, az in ((pose_serve, 'SERVE TROPHY: ARMS UP', -50), (pose_crouch, 'DEEP CROUCH', -35), (pose_run, 'RUN STRIDE', -80),
                         (pose_reach, 'FULL REACH + HEAD TURN', -10)):
@@ -530,7 +555,7 @@ def set_look(option):
 
 
 def sheet_look_options():
-    still_pose(lambda: R.pose_forehand_key(rig, R.FOREHAND_KEYS[3]))
+    clip_frame('forehand', META['clips']['forehand']['contact'])
     set_keys({'focus': 1.0})
     show(props=('racquet',))
     bgs = [('EASTER BROWN', BROWN), ('CLAY COURT', I.hex_rgb('#B85A35')), ('GRASS COURT', I.hex_rgb('#5E8A3A')), ('SNOW BUNNY', SNOW)]
@@ -563,12 +588,12 @@ def sheet_props():
         R.solve_arm(rig, 'R', Vector((0.02, -0.10, 0.52)), grip_dir=Vector((0.15, 0.25, -0.95)), face_dir=Vector((-0.1, -0.95, -0.25)),
                     pole=Vector((-0.3, -0.2, -1)))
         R.solve_arm(rig, 'L', Vector((0.03, -0.10, 0.62)), pole=Vector((0.6, -0.2, -0.6)), hand_dir=Vector((0.0, 0.1, -1)))
-    still_pose(bat_stance)
+    clip_frame('bat_stance', 1)
     set_keys({'focus': 1.0})
     show(props=('bat',))
     persp(-60, 6, (0, 0, 0.80), 6.6, 85, (620, 760))
     panels.append((on(shot('prop_bat'), SNOW), 'CRICKET GUARD: BAT ON hand_R_prop'))
-    still_pose(lambda: R.pose_forehand_key(rig, R.FOREHAND_KEYS[0]))
+    clip_frame('ready', 1)
     show(props=('racquet',))
     persp(-30, 6, (0, 0, 0.80), 6.6, 85, (620, 760))
     panels.append((on(shot('prop_racquet'), SNOW), 'TENNIS READY: RACQUET ON hand_R_prop'))
@@ -576,7 +601,7 @@ def sheet_props():
     show()
 
 
-ALL = dict(turnaround=sheet_turnaround, expressions=sheet_expressions, silhouette=sheet_silhouette, deform=sheet_deform,
+ALL = dict(clips=sheet_clips, turnaround=sheet_turnaround, expressions=sheet_expressions, silhouette=sheet_silhouette, deform=sheet_deform,
            topology=sheet_topology, lods=sheet_lods, look=sheet_look_options, props=sheet_props)
 want = os.environ.get('SHEETS', ','.join(ALL)).split(',')
 for k in want:
