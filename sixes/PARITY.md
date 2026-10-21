@@ -19,9 +19,10 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 | Strokes timed by the sim, contact warp | 13 batting clips (Scout session batch 1); the clip's contact lands on the sim's contact, the bat is warped onto the ball | `src/app3d.js` |
 | Venue style | `venue3d.js` grounds (Kolkata, London NW8, Melbourne, nets), rope on the sim's 60 m circle | `src/app3d.js` |
 | Kit style | Kit bats (in the paw and in the team sheet), the ball per ground and format with ring and 6 px floor, kit stumps | `src/app3d.js`, `src/stumps.js` |
+| Cast on the rig | Bowler (pace and spin deliveries, the paw on the sim's release point), fielders (ready, walk, run, sprint, catches, dives, dive catches, slides, pick-up throw, fumble, drop, celebrate), keeper (crouch, standing up, the take), partner (backing up, running with the bat), umpires (stand; four, six, wide and out signals). Each old pose carries its action, and the rig plays that action's clip on the sim's time | `src/fielders.js`, `src/bowler.js`, `src/cast.js` |
 | LOD on phones | Scout LOD1, cast LOD2 without outline except the keeper | `src/rig.js`, `src/fielders.js` |
 | Demo play behind the title | A demo innings on today's ground | `main.js` |
-| Lab page, manifest, icons, build script | Shot Lab (`shotlab.html`), manifest, icons; `tools/make_dist_share.sh` | |
+| Lab page, manifest, icons, build script | Shot Lab (`shotlab.html`), manifest, the Plate icons (option D, from `art/icons/sixes/`, maskable in the manifest); `tools/make_dist_share.sh` | |
 | Names | Unique and funny (Nelson's rule, 2026-10-21): Melbourne Test; the kit as drawn (Kookalaugha, Gray-Nuzzles and MRB bats; Boomerang, Bucks and Nettles balls); 20 cast renames so no name part repeats across both games; no dashes in player-facing text | |
 
 ## Waiting on other sessions
@@ -29,11 +30,12 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 | Item | Owner | State |
 |---|---|---|
 | Running clips | Scout model session | Done (batch 2): run, sprint, run_bat, run_turn, run_dive are in the game |
-| Cast clips (bowler deliveries, fielding, keeper, umpire signals) | Scout model session | Requested with the event times from the old docs. Until each lands, the nearest existing clip stands in (the serve for the delivery and throw, volleys and the smash for catches) |
+| Cast clips (bowler deliveries, fielding, keeper, umpire signals) | Scout model session | Done (art/scout fdad64b, 50 cricket clips in `scout_clips_cricket.glb`); all in the game |
+| Launch screens and `og.png` in the Plate design | Smash session | Later; the old ones stay until then |
 | Sixes text on the cricket boards | Venue session | Done (86bd92e); the share build passes |
 
 ## Known gaps
 
-- Phone draw calls: 44 at Melbourne (guideline 40); triangles are within budget. The old per-fielder shadow planes are the next saving. No real-device frame rate yet (the same is true for Smash).
-- The bowler is the old 1.18x group times the rig's 1.45x.
+- Phone draw calls: 40-49 by camera angle (guideline 40); triangles are within budget. The old per-fielder shadow planes are the next saving. No real-device frame rate yet (the same is true for Smash).
+- The bowler is drawn 1.18x larger than the rest of the cast. The clip's paw is at 1.61 m at release on the 1.45x rig, and the sim releases at 2.0-2.3 m; at 1.18x the paw is at 1.90 m, and the hand warp lifts it the last 0.1-0.4 m. A taller release in the clip would remove the extra scale.
 - The pose viewer (P) still shows the old procedural rabbit.

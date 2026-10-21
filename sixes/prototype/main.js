@@ -215,7 +215,7 @@
 
   // ---------- demo bot ----------
   let plan = null;
-  function demoBot(S) { if (S.tick !== 0) { if (plan && S.tick === plan.tick) send({ type: 'swing', ax: plan.ax, ay: plan.ay, speed: plan.sp, loft: 0 }); return; }
+  function demoBot(S) { if (S.tick !== 0) { if (plan && S.tick === plan.tick) send({ type: 'swing', ax: plan.ax, ay: plan.ay, speed: plan.sp, loft: url.has('demoloft') ? 1 : 0 }); return; }
     const foot = S.d.variation === 'short' ? 'back' : 'front', sp = 0.9, ax = foot === 'back' ? -1 : 0.35, ay = foot === 'back' ? -0.2 : -1, P = predFor(foot === 'front' ? 1 : -1, { ax, ay, speed: sp }), reach = foot === 'back' ? C.horiz.reach : C.vert.reach;
     plan = { tick: Math.round(P.cross.tick - Sim.swingDur(C, sp, Sim.batKit(C)) * C.hz), ax, ay, sp }; G.foot = foot; G.shift = P.cross.x - C.batX - ax * reach; G.hip.x = foot === 'front' ? 1 : -1; G.hip.z = G.shift / C.shiftMax; send({ type: 'foot', v: foot }); send({ type: 'shift', v: G.shift }); G.aimAtSwing = Math.atan2(ax, -ay) * 180 / Math.PI; }
   if (demo) setInterval(() => { if (G.S.phase === 'done') newBall(); }, 1500);
@@ -331,7 +331,7 @@
     // predicted path in 3D + bounce marker (full guides)
     if (gm === 'full' && !S.hit && S.tick >= S.releaseTick) { const pa = P.path; ctx.fillStyle = 'rgba(255,255,255,.75)';
       for (let i = 0; i < pa.length; i += 6) { if (pa[i + 1] > planeY) break; const p = proj(pa[i], pa[i + 1], pa[i + 2]); if (p[2] > 0) ctx.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3); }
-      if (P.bounce) { const p = proj(P.bounce.x, P.bounce.y, 0); const w = 0.3 * pxPerM(p[2]); ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.35 + 1, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(255,240,180,.95)'; ctx.lineWidth = 2; ctx.stroke(); } }
+      if (P.bounce) { const p = proj(P.bounce.x, P.bounce.y, 0); if (p[2] > 0) { const w = 0.3 * pxPerM(p[2]); ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.35 + 1, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(255,240,180,.95)'; ctx.lineWidth = 2; ctx.stroke(); } } } // a bounce behind the camera is not drawn
     if (S.bounce) { const p = proj(S.bounce.x, S.bounce.y, 0); const w = 0.12 * pxPerM(p[2]) + 2; ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.4, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(110,55,20,.9)'; ctx.lineWidth = 1.5; ctx.stroke(); }
     // aim arrow on the ground (camera-relative drag -> world direction)
     const aim = G.drag ? dragVec(G.drag) : null, sw = S.bat.swing, bcx = C.batX + G.shift; G.aimW = null;

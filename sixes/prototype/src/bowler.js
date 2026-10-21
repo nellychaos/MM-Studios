@@ -63,12 +63,15 @@ export function createBowler(scene, t3, blobFn) {
     const tr = trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz;
     const fr = bowlerFrame(kind, tr), rel = (S.d && S.d.releaseZ) || (C.bowlers && S.d && C.bowlers[S.d.bowler] ? C.bowlers[S.d.bowler].releaseZ : 2.1);
     const baseY = C.releaseY - 0.55, baseX = 0.85;
-    const tagged = fr.phase === 'run-up' || fr.phase === 'walk back' ? fr.pose : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null }); // the shared rig's delivery clip lines up its release with tr = 0
-    applyFielderPose(f, tagged, t3(baseX + fr.veer, baseY + fr.along, 0), -Math.PI / 2, dt, { lift: fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr });
+    // the shared rig: one delivery clip from the run-up to the settle (bowl_pace / bowl_spin), its release event on tr = 0, the bowling paw
+    // pulled onto the release point; after the settle the old walk back (a walk or jog cycle)
+    const tagged = f.rig ? (tr < 1.6 ? Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null }) : fr.pose)
+      : fr.phase === 'run-up' || fr.phase === 'walk back' ? fr.pose : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null });
+    applyFielderPose(f, tagged, t3(baseX + fr.veer, baseY + fr.along, 0), -Math.PI / 2, dt, { lift: f.rig ? 0 : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
     // release alignment: pull the bowling hand onto the sim's release point around tr = 0 (bell, +-0.18 s)
     const w = Math.exp(-Math.pow(tr / 0.14, 2));
-    if (w > 0.01) { const hw = handWorld(f, 'R'), tgt = t3(0.6, C.releaseY, rel), d = tgt.sub(hw); d.z = clamp(d.z, -0.3, 0.3); d.x = clamp(d.x, -0.6, 0.6); d.y = clamp(d.y, -0.8, 0.8); f.group.position.addScaledVector(d, w); f.group.updateMatrixWorld(true); }
-    handBall.visible = fr.ballInHand;
+    if (w > 0.01 && !f.rig) { const hw = handWorld(f, 'R'), tgt = t3(0.6, C.releaseY, rel), d = tgt.sub(hw); d.z = clamp(d.z, -0.3, 0.3); d.x = clamp(d.x, -0.6, 0.6); d.y = clamp(d.y, -0.8, 0.8); f.group.position.addScaledVector(d, w); f.group.updateMatrixWorld(true); }
+    handBall.visible = fr.ballInHand && !f.rig; // the rig has no ball in the paw; the sim's ball shows from the release
     if (sh) sh.position.set(f.group.position.x, f.group.position.y, 0.02);
     return fr;
   }

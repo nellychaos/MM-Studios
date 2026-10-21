@@ -151,7 +151,9 @@ export const ACTIONS = {
 };
 // every pose carries its action (kind, time from the action's start, run speed), so the shared rig can play the clip for it
 function tagged(kind, t, speed, p) { p._kind = kind; p._t = t; p._speed = speed; return p; }
-export function actionPose(kind, t, o = {}) { const p = actionPose0(kind, t, o); return p && p._kind === 'run' ? p : tagged(kind, t, null, Object.assign({}, p)); }
+export function actionPose(kind, t, o = {}) { // returns { pose, lift, ... } (or a bare pose); the pose gets the action tag
+  const r = actionPose0(kind, t, o); if (!r) return r; const p = r.pose || r; if (p._kind === 'run') return r;
+  const q = tagged(kind, t, null, Object.assign({}, p)); q._side = o.side || 1; return r.pose ? Object.assign({}, r, { pose: q }) : q; }
 function actionPose0(kind, t, o = {}) {
   const s = o.side || 1;
   if (kind === 'dive' || kind === 'diveCatch' || kind === 'diveDrop') {
@@ -302,24 +304,39 @@ export function applyFielderPose(f, pose, worldPos, heading, dt, opts = {}) {
   B.root.updateMatrixWorld(true);
   if (f.rig) { g.position.z = (pose.lift || 0) + (opts.lift || 0); g.updateMatrixWorld(true); rigFollow(f, pose, opts, dt); } // the rig stands on the grass
 }
-// the action -> the shared rig's clip. A cast clip named as the action wins (the Scout session is making them, with event times);
-// until then the nearest clip that exists stands in. [clip, the clip's event time, the action's event time]: the two events line up.
-const STAND_IN = { stand: ['idle'], ready: ['ready'], squat: ['ready'], keeper: ['ready'], glovePresent: ['ready'], gloveTake: ['ready'], backerCollect: ['ready'], deep: ['ready'],
-  kneel: ['idle'], dejected: ['idle'], groan: ['idle'], hugBall: ['idle'], drop: ['idle'], fumble: ['ready'], bobble: ['ready'], through: ['ready'], slideMiss: ['idle'], dive: ['idle'], diveDrop: ['idle'],
-  catchChest: ['volley_fh'], catch: ['volley_fh', 0.433, 0.30], runCatch: ['volley_fh', 0.433, 0.30], boundaryCatch: ['volley_fh', 0.433, 0.30], diveCatch: ['volley_fh', 0.433, 0.40],
-  catchHigh: ['smash'], highCatch: ['smash', 0.9, 0.36], pickup: ['serve', 1.1, 0.74], slide: ['ready'], celebrate: ['split_step'], bowl: ['serve', 1.1, 0] };
+// the action -> the cast clip on the shared rig (the Scout session's batch 3, events in scout_anims.json). [clip, offset]: the clip
+// time is the action's time plus offset (the old THROW_T counts from the gather, the clip 0.1 s earlier). A function picks by side,
+// rabbit or state. hand: [event, 'R' | 'L' | 'both'] puts that paw on the ball at that event.
+const CAST_CLIP = {
+  stand: R => (R.kind === 'umpire' ? 'ump_stand' : 'idle'), ready: 'field_ready', deep: 'field_ready', backerCollect: 'field_ready', squat: 'keeper_up',
+  keeper: (R, p) => (p._up ? 'keeper_up' : 'keeper_crouch'), glovePresent: 'keeper_crouch', gloveTake: ['keeper_take', 0, ['take', 'both']],
+  catch: ['catch', 0, ['take', 'both']], catchChest: ['catch', 0, ['take', 'both']], runCatch: ['run_catch', 0, ['take', 'both']],
+  highCatch: ['high_catch', 0, ['take', 'both']], catchHigh: ['high_catch', 0, ['take', 'both']], boundaryCatch: ['boundary_catch', 0, ['take', 'both']],
+  dive: (R, p) => (p._side < 0 ? 'dive_R' : 'dive_L'), diveDrop: (R, p) => (p._side < 0 ? 'dive_R' : 'dive_L'),
+  diveCatch: (R, p) => [p._side < 0 ? 'dive_catch_R' : 'dive_catch_L', 0, ['contact', 'both']],
+  slide: 'slide', slideMiss: (R, p) => (p._t != null && p._t > 1.47 ? ['groan', -1.47] : 'slide'),
+  pickup: ['pickup_throw', 0], fumble: ['fumble', 0, ['contact', 'both']], bobble: 'fumble', through: 'fumble', drop: ['drop', 0, ['take', 'both']],
+  celebrate: 'celebrate', dejected: 'dejected', groan: 'groan', kneel: 'idle', hugBall: 'idle',
+  signal_four: 'signal_four', signal_six: 'signal_six', signal_wide: 'signal_wide', signal_out: 'signal_out', signal_bowled: 'signal_out', signal_lbw: 'signal_out',
+  signal_caught: 'signal_out', signal_run: 'signal_out', signal_stumped: 'signal_out'
+};
+const _rel = V();
 function rigFollow(f, pose, opts, dt) {
-  const R = f.rig, kind = pose._kind || 'stand', t = pose._t;
-  let clip, time = null;
-  const named = pose._variant && hasClip(R, kind + '_' + pose._variant) ? kind + '_' + pose._variant : kind; // bowl_pace, bowl_spin
-  if (kind !== 'run' && hasClip(R, named)) { clip = named; const ev2 = (rigMeta().clips[named] || {}).events || {}, zero = kind === 'bowl' ? (ev2.release ? ev2.release.time ?? ev2.release : 0) : 0;
-    time = t == null ? null : Math.max(0, zero + t); } // a real cast clip: the action's time (the bowl lines up on its release event)
-  else if (kind === 'run') { const rc = runCycle(R, dt, pose._speed || 0, R.kind === 'partner'); if (rc) { clip = rc.clip; time = rc.time; } else clip = 'idle'; }
-  else { const m = STAND_IN[kind] || ['idle']; clip = m[0]; if (m[1] != null && t != null) time = Math.max(0, m[1] + (t - m[2])); }
-  animate(R, dt, { clip, time, look: opts.lookAt || null });
-  // no run clip yet: a hop and a waddle on top of the idle so a running rabbit still reads as running
-  const sp = kind === 'run' && clip === 'idle' ? (pose._speed || 0) : 0, up = R.holder.children[0];
-  if (sp > 0.6) { R.bob = (R.bob || 0) + sp * dt * 2.6; up.position.y = Math.abs(Math.sin(R.bob)) * 0.06 * Math.min(1, sp / 4); up.rotation.z = Math.sin(R.bob) * 0.07 * Math.min(1, sp / 4); } else { up.position.y = 0; up.rotation.z = 0; }
+  const R = f.rig, kind = pose._kind || 'stand', t = pose._t, meta = rigMeta().clips;
+  let clip, time = null, hands = null;
+  if (kind === 'run') { const rc = runCycle(R, dt, pose._speed || 0, R.kind === 'partner'); if (rc) { clip = rc.clip; time = rc.time; } else clip = 'idle'; }
+  else if (kind === 'bowl') { // the delivery: the clip's release event on the sim's release (t = 0); the bowling paw on the release point
+    clip = hasClip(R, 'bowl_' + pose._variant) ? 'bowl_' + pose._variant : 'bowl_pace'; const ev = (meta[clip] || {}).events || {}, rel = ev.release ? ev.release.time : 1.33;
+    time = Math.max(0, rel + (t || 0)); if (opts.release) hands = [{ event: 'release', hand: 'R', target: opts.release, pre: 0.14, post: 0.14 }];
+  } else if (R.kind === 'partner' && kind === 'stand' && opts.backingUp != null && hasClip(R, 'backing_up')) { // backing up with the bowler's release
+    clip = 'backing_up'; time = Math.max(0, ((meta.backing_up.events || {}).release || { time: 0.83 }).time + opts.backingUp);
+  } else {
+    let m = CAST_CLIP[kind] || 'idle'; if (typeof m === 'function') m = m(R, pose); if (typeof m === 'string') m = [m];
+    clip = m[0]; if (!hasClip(R, clip)) clip = 'idle';
+    if (t != null && meta[clip] && !meta[clip].loop) time = Math.max(0, t + (m[1] || 0));
+    if (m[2] && opts.lookAt && time != null) hands = [{ event: m[2][0], hand: m[2][1], target: opts.lookAt }]; // the ball (the head already watches it)
+  }
+  animate(R, dt, { clip, time, look: opts.lookAt || null, hands });
 }
 export function handWorld(f, side = 'R') { const v = V(); f.bones['handEnd' + side].getWorldPosition(v); return v; }
 
@@ -445,7 +462,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           const watching = S.phase === 'done' && plan && /CAUGHT/.test(plan.result.how) && Math.hypot(x - plan.ball[0], y - plan.ball[1]) < 30;
           const secondChase = chasing && !isActor;
           pose = f.speed > (secondChase ? 0.15 : 0.25) ? locoPose(Math.max(f.speed, secondChase ? 3.2 : 0), f.phase) : (tNow - tHit < 0.6 && !keeper ? POSE.ready : keeper ? mix(POSE.ready, POSE.stand, sm(0.3, 1.0, tNow - tHit)) : POSE.stand);
-          if (watching && post > 0.4) pose = celebratePose(post + i * 0.37);
+          if (watching && post > 0.4) pose = Object.assign(celebratePose(post + i * 0.37), { _kind: 'celebrate', _t: post - 0.4 });
           if (f.speed > 0.35 || secondChase) desiredHead = Math.atan2(-(y - v.y) || -(plan ? plan.ball[1] - y : 0), (x - v.x) || (plan ? plan.ball[0] - x : 1));
           if (S.phase === 'done' && plan && plan.kind === 'slideMiss' && post > 0.6 && !chasing) pose = POSE.stand;
           if (S.phase === 'done' && plan && plan.kind === 'slideMiss' && isActor && post > 1.4) pose = mix(POSE.dejected, POSE.groan, sm(1.4, 1.9, post));
@@ -459,7 +476,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           x += lx; y -= ly; desiredHead = f.act.head; f.speed = 0;
           // throw phase: crow-hop → plant → release; dive/slide get up first then throwPose
           const throwFrom = act.kind === 'pickup' ? 0.1 : act.kind === 'dive' ? 1.85 : act.kind === 'slide' ? 1.85 : null;
-          if (throwFrom !== null && act.ta > throwFrom) { const tt = act.ta - throwFrom + (act.kind === 'pickup' ? 0 : 0.3); if (act.kind !== 'pickup') pose = mix(POSE.stand, throwPose(tt), sm(0, 0.18, act.ta - throwFrom));
+          if (throwFrom !== null && act.ta > throwFrom) { const tt = act.ta - throwFrom + (act.kind === 'pickup' ? 0 : 0.3); if (act.kind !== 'pickup') { pose = mix(POSE.stand, throwPose(tt), sm(0, 0.18, act.ta - throwFrom)); pose._kind = 'pickup'; pose._t = 0.1 + tt; } // the rig: the throw part of pickup_throw
             const [tx, ty] = plan.throwTo; desiredHead = Math.atan2(-(ty - y), tx - x); f.act.throwAt = f.act.throwAt || null;
             const relT = THROW_T.release - (act.kind === 'pickup' ? 0 : 0.3);
             if (act.ta - throwFrom >= relT) { if (!f.act.rel) f.act.rel = { p: null }; }
@@ -473,7 +490,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       v.x = x; v.y = y;
       if (desiredHead !== null) { let d = desiredHead - f.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); f.heading += d * (1 - Math.exp(-dtv * (act ? 20 : 9))); }
       // smooth pose blending (critically damped toward target; actions already blend internally so follow them tightly)
-      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose;
+      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
       const wp = t3(x, y, 0); const show = !(opt.hideBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
       if (!f.group.visible) return;
       applyFielderPose(f, f.pose, wp, f.heading, dtv, { lookAt, lift: extra.lift || 0, time: tNow + i, impact: extra.impact || 0, impactSide: extra.impactSide || 0 });

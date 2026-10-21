@@ -49,7 +49,7 @@ function recolour(tex, fur, inner) {
 export async function loadRig(base = 'assets/scout/') {
   RIG.touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const L = new GLTFLoader(), get = f => L.loadAsync(base + f).catch(() => null);
-  const [meta, full, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips.glb')]);
+  const [meta, full, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.glb').then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips
   if (!full || !meta) throw new Error('Scout model not found at ' + base);
   const anims = (clips || full).animations;
   for (const g of [lod1, lod2]) if (g) g.animations = anims;
@@ -76,7 +76,9 @@ export function makeRabbit(scene, kind, opts = {}) {
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of src.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  return { kind, holder, root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
+  const R = { kind, holder, root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
+  (window.__rigs = window.__rigs || []).push(R); // for the clip census probe
+  return R;
 }
 export const hasClip = (R, n) => !!R.acts[n];
 export const clipLen = (R, n) => (R.acts[n] ? R.acts[n].getClip().duration : 2);
@@ -97,15 +99,16 @@ export function placeRabbit(R, pos, heading, show = true) {
 // the run cycle for a ground speed (m/s): run, sprint or run_bat (the bat carried), played at the rate that matches the speed
 // (a clip's speed is in Scout m/s at 1.0x; Scout is drawn at 1.45x). The phase lives on the rabbit, so changing speed never jumps.
 export function runCycle(R, dt, speed, withBat) {
-  const name = withBat && R.acts.run_bat ? 'run_bat' : speed > 2.2 && R.acts.sprint ? 'sprint' : 'run'; if (!R.acts[name]) return null;
+  const slow = speed < 1.0, name = withBat ? (slow && R.acts.walk_bat ? 'walk_bat' : 'run_bat') : slow && R.acts.walk ? 'walk' : speed > 2.2 && R.acts.sprint ? 'sprint' : 'run'; if (!R.acts[name]) return null; // walk, jog, sprint
   const cs = (RIG.meta.clips[name] && RIG.meta.clips[name].speed) || 1, rate = Math.max(0.25, speed / (cs * SCOUT_SCALE));
   R.runT = ((R.runT || 0) + dt * rate) % clipLen(R, name); return { clip: name, time: R.runT };
 }
 // one frame of animation: the clip at its time, then the runtime layers (contact warp, eyes on the ball, ear and tail springs)
-export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false } = {}) {
+// hands: [{ event, hand: 'R' | 'L' | 'both', target, pre, post }] puts a paw on a world point at a clip event (a catch, the bowler's release)
+export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null } = {}) {
   const t = time == null ? ((performance.now() / 1000 + R.ph) % clipLen(R, clip)) : time;
   R.rt.restore(clip); setClip(R, clip, t, fade ?? (clip === R.cur ? 0.35 : 0.22)); R.mixer.update(0);
-  R.rt.apply(dt, { clip: warp ? clip : null, time: t, contactTarget: contact, lookTarget: look, warp: warp && !!contact, look: !!look, springs: true });
+  R.rt.apply(dt, { clip: warp || hands ? clip : null, time: t, contactTarget: contact, handTargets: hands, lookTarget: look, warp: warp && !!contact, look: !!look, springs: true });
   return t;
 }
 // the face: focus in play, happy after a boundary, sad after a wicket, a blink now and then

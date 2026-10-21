@@ -136,7 +136,7 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       const wp = t3(nx, ny, 0);
       applyFielderPose(ns, pose, wp, heading, dt, {
         lookAt: hit ? t3(S.ball.x, S.ball.y, Math.max(0.1, S.ball.z)) : t3(0.3, C.stumpsY, 1.4),
-        time: tSim
+        time: tSim, backingUp: !hit && S.phase !== 'done' ? (S.tick - S.releaseTick) / C.hz : null // the rig's backing-up clip on the bowler's release
       });
       if (nsShadow) {
         nsShadow.position.set(ns.group.position.x, ns.group.position.y, 0.02);
