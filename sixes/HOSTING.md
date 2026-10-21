@@ -61,4 +61,5 @@ Step 4 keeps `scout-smash-playtest.vercel.app` working as a second address for S
 | 4 | Project `prj_F8RoYRINpzBaom2Ga8jP4okZXFW1` renamed `scout-smash-playtest` to `scout-smash`; `scout-smash.vercel.app` added | Both `scout-smash.vercel.app` and `scout-smash-playtest.vercel.app` are verified on it and serve Smash |
 | 5 | The Smash session set the share link to `scout-smash.vercel.app` (main 53d71bb) and deployed Smash to the project | Both Smash addresses serve Smash with the new share link; `.env.local` is 404; `scout-smash-playtest.vercel.app` stays on the project for playtesters' streaks |
 | 6 | Slack DM to Nelson with the links (2026-10-21 22:55) | Read back from DM D08G0JXNQ7Q: the text matches |
+| Redeploy (Nelson's yes, 2026-10-22) | Sixes at 5142b8e (soft ball floor, celebrate_bat, dive drop and slide miss clips) deployed as `dpl_4vx3hdg8vRzHYSfcjfV22DPGLjbo` | READY; `scout-sixes.vercel.app` serves stamp `aadf5a3` with `celebrate_bat` and the soft floor in the bundle; `.env.local` is 404; a Melbourne game loads at 61 fps with 15 rigged players; both Smash addresses still serve Smash |
 | Hand-over link | Not made (Nelson: no link) | |
