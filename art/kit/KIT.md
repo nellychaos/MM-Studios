@@ -8,19 +8,19 @@ Scout Sixes builds its kit the same way for every item (`~/scout-smash-v22/proto
 
 | Sixes | Smash |
 |---|---|
-| Parody bat brands (HOPABURRA, GREY-NIBBLES, MRB) with original marks drawn in code | Parody racquet brands already in `config.js` (HARE, WARRENSON, RABBOLAT) with original marks drawn in code: a hare's head, a carrot stalk in a burrow arch, a paw print |
+| Parody bat brands with original marks drawn in code | Parody racquet brands (CABBAGEHEAD, WILSNOUT, RABBOLAT, PRANCE) with original marks drawn in code: a cabbage, a carrot stalk in a burrow arch, a paw print, a rearing rabbit |
 | A livery atlas on a toon-shaded blade, a ribbed grip texture, an outline in a deep shade of the livery | A livery atlas swept round the racquet head and throat, a ribbed grip wrap with a brand stripe, the string bed with a painted stencil, a world-space hull outline in a deep shade of the frame |
 | `batHeroCanvas`: face and edge views for the menu, vector-crisp | `racquetHeroCanvas`: face and side views for the kit menu |
-| One ball per ground (HOPABURRA, BUCKS, BG), a lit WebGL ball hero with seams and a gold stamp | One ball per venue (SLAZENHARE, DUNHOP, RABBOLAT) and a SCOUT practice ball, a lit WebGL hero with felt sheen, the seam and an ink stamp |
+| One ball per ground, a lit WebGL ball hero with seams and a gold stamp | One ball per venue (SLAZENGRAZER, DUNLOPEAR, PENNY BUN) and a SCOUT practice ball, a lit WebGL hero with felt sheen, the seam and an ink stamp |
 
 ## 2. Racquets
 
 | Config key | Name | Livery | Beam |
 |---|---|---|---|
-| `carrot100` | Hare Speed MP 100 | White frame, black ink, raspberry accent, hare mark | 23 mm |
-| `prohop97` | Warrenson Pro Stalk 97 | Bottle green, cream ink, gold accent, stalk mark | 21.5 mm |
+| `carrot100` | Cabbagehead Speed MP 100 | White frame, black ink, raspberry accent, cabbage mark | 23 mm |
+| `prohop97` | Wilsnout Pro Stalk 97 | Bottle green, cream ink, gold accent, stalk mark | 21.5 mm |
 | `burrow100` | Rabbolat Pure Hare-o 100 | Charcoal, white ink, teal accent, paw mark | 26 mm |
-| `ears110` | Warrenson Hyper Hopper 110 | Sky blue, navy ink and accent, stalk mark | 29 mm |
+| `ears110` | Prance Hyper Nibbler 110 | Sky blue, navy ink and accent, rearing-rabbit mark | 29 mm |
 
 - **Shape from the spec sheet:** the head's string bed comes from `head` (square inches, aspect 1.32), so the 97 is visibly smaller than the 110. Mains and crosses come from `mains` and `crosses`.
 - **The sweet spot stays put:** the string-bed centre sits 0.48 m along +Y from the grip centre, where `prop_racquet` had it, because the rig's contact warp aims that point at the ball (`contact_point_gltf`). The head grows round that centre, so the drawn racquets are 3-6% longer than `config.length`, which still drives the physics.
@@ -35,18 +35,18 @@ Scout Sixes builds its kit the same way for every item (`~/scout-smash-v22/proto
 
 | Style | Venue | Stamp ink | Mark |
 |---|---|---|---|
-| SLAZENHARE, 1 | London SW19 (grass) | Bottle green | A leaping hare |
-| DUNHOP, 2 | Melbourne (hard) | Black | A D with two ears |
-| RABBOLAT, 3 | Paris (clay) | Terracotta | A paw print |
+| SLAZENGRAZER, 1 (`slazenhare`) | London SW19 (grass) | Bottle green | A rabbit grazing at a tuft |
+| DUNLOPEAR, 2 (`dunhop`) | Melbourne (hard) | Black | A lop-eared rabbit's head |
+| PENNY BUN, 3 (`rabbolat`) | Paris (clay) | Terracotta | A bun with two ears |
 | SCOUT, PRACTICE | Drills and the ball machine | Grey | Two ears |
 
 - **One base texture for all:** `smash/assets/kit/ball_felt.webp` (1024 x 512, 150 KB) and `ball_felt_s.webp` (256 x 128, 10 KB), made by `scripts/gen_ball.py`: felt tone, the seam mask (the classic tennis-ball curve, 3.8 mm wide), and height. The stamps are drawn at runtime on the felt panel farthest from the seam. The felt's mean tone matches the ball colour, so at 6-10 px the ball reads as one bright ball.
 - **In game:** `ballMaterial(THREE, surfaceKey, { mode })` (or a style id) is unlit (the ball keeps the highest contrast in the frame, STYLE.md 3.1) and keeps the dark 1.5 px ring from `decorateBall`. `spinBall` turns it round the sim's spin axis, with the rate capped at 22 rad/s, so the seam shows the spin's direction without strobing.
 - **In menus:** `createBallHero` is a small lit WebGL ball: physical felt with sheen, a normal map from the felt height, neutral tone mapping (it keeps optic yellow saturated). It renders only while the page is visible.
 
-## 4. Names for the legal check
+## 4. Names
 
-New parody names, to add to `LEGAL-NAMES.md` (owned by the platform session): **SLAZENHARE** (refers to Slazenger, the grass-court ball), **DUNHOP** (Dunlop), and the RABBOLAT ball (Babolat, already listed for the racquet). The marks are original drawings, not the real logos. All names live in `kit3d.js` (`RACQUET_LIVERY`, `BALL_STYLES`), so they can change in one place.
+Nelson, 2026-10-21: "Ignore legal names issues, just make them unique, funny and not repetitive". No name part repeats across the Smash and Sixes kit: racquets CABBAGEHEAD, WILSNOUT, RABBOLAT, PRANCE; tennis balls SLAZENGRAZER, DUNLOPEAR, PENNY BUN, SCOUT; bats KOOKALAUGHA, GRAY-NUZZLES, MRB; cricket balls BOOMERANG, BUCKS, NETTLES. The ids and style keys did not change (`carrot100`, `slazenhare`, `hopaburra` and the rest), so no game code changes. All names live in `kit3d.js` (`RACQUET_LIVERY`, `BALL_STYLES`, `BAT_LIVERY`, `CRICKET_BALL_STYLES`).
 
 ## 5. Files
 
@@ -65,12 +65,12 @@ Added 2026-10-21 at the request of the Sixes rebuild session (approved by Nelson
 
 | Function | What |
 |---|---|
-| `buildBat(THREE, id, { lod })` | One of the three bats (`hopaburra` Kahuna Carrot, `greynibbles` Scoop Hop, `mrb` Burrow Force; the ids of `sixes/config.js` `bats`) for `hand_R_prop`: the Sixes blade profile per bat (peak, depth, edge from the spec: `sweetPos` and `edgeMm`), the face, edge and back livery atlas, a ribbed grip. In the socket frame of `prop_bat`: the grip end at y -0.09, the shoulders at 0.235, the toe at 0.795, the face +Z, so the contact points of the batting clips are unchanged. One mesh on one atlas plus one outline hull: 2 draw calls, 5.4k triangles with the outline. `userData.sweetY` gives the middle along +Y |
+| `buildBat(THREE, id, { lod })` | One of the three bats (`hopaburra` KOOKALAUGHA Kahuna Carrot, `greynibbles` GRAY-NUZZLES Scoop Thump, `mrb` MRB Big Dig; the ids of `sixes/config.js` `bats`) for `hand_R_prop`: the Sixes blade profile per bat (peak, depth, edge from the spec: `sweetPos` and `edgeMm`), the face, edge and back livery atlas, a ribbed grip. In the socket frame of `prop_bat`: the grip end at y -0.09, the shoulders at 0.235, the toe at 0.795, the face +Z, so the contact points of the batting clips are unchanged. One mesh on one atlas plus one outline hull: 2 draw calls, 5.4k triangles with the outline. `userData.sweetY` gives the middle along +Y |
 | `batHeroCanvas(id, W, H)` | The bat menu picture (face and edge), as in Sixes. `liveryCanvas(id)` is the small sticker swatch |
-| `cricketBallFor(ground, format)` | `kolkata` or T20: HOPABURRA white; `nw8`: BUCKS red; `mcg`: HOPABURRA Turf red; `nets`: SCOUT nets ball |
+| `cricketBallFor(ground, format)` | `kolkata` or T20: BOOMERANG white; `nw8`: BUCKS red; `mcg`: BOOMERANG Turf red; `nets`: NETTLES |
 | `cricketBallMaterial(THREE, ground or { style, colour })` | The unlit in-game ball (a brighter leather than the hero, the seam and the stamp, so the spin shows). Use with `decorateBall(THREE, ball, { color: null, outline: CRICKET_BALL.red.outline })` (or `.white.outline`) and `ballMinSize` from `venue3d.js` |
 | `spinMesh(mesh, ax, ay, az, dt)` | Turns any mesh about a spin axis given in three.js world space (rad/s, capped at 22 rad/s): for a sim in any frame |
 | `cricketBallHero(THREE, el, { ground, size })` | The lit menu ball with leather, seams and gold foil, as in Sixes |
 | `buildStumps(THREE, { led })` | Three stumps (one merged mesh) and two separate bails, toon with outlines, Laws sizes. Returns `{ group, stumps, bails, reset(), light(on) }`; `led: true` gives LED bails that glow when `light(true)` (T20 under lights). 6 draw calls per set. Build the venue with `{ stumps: false }` to leave out its own static stumps |
 
-Parody names: HOPABURRA (refers to Kookaburra), BUCKS (refers to Dukes; replaces the live build's "Dukes red ball"), GREY-NIBBLES (Gray-Nicolls), MRB (MRF), SCOUT. They need the same legal check as the tennis names.
+Names follow section 4 (unique, funny, not repetitive).

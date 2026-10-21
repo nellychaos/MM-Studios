@@ -35,10 +35,10 @@
     // head sq in, length m, mass g, balance mm from the butt, sw = swingweight kg cm2 (about 10 cm from the butt),
     // tw = twistweight kg cm2 (about the long axis), ra = frame stiffness, mains x crosses = string pattern
     racquets: {
-      carrot100: { name: 'Hare Speed MP 100', head: 100, length: 0.686, mass: 318, balance: 330, sw: 322, tw: 14.6, ra: 71, mains: 16, crosses: 19, blurb: 'Easy power and spin. The all-rounder.' },
-      prohop97:  { name: 'Warrenson Pro Stalk 97', head: 97, length: 0.686, mass: 340, balance: 310, sw: 335, tw: 13.4, ra: 66, mains: 16, crosses: 19, blurb: 'Heavy and head-light. Plows through pace; you supply the speed.' },
+      carrot100: { name: 'Cabbagehead Speed MP 100', head: 100, length: 0.686, mass: 318, balance: 330, sw: 322, tw: 14.6, ra: 71, mains: 16, crosses: 19, blurb: 'Easy power and spin. The all-rounder.' },
+      prohop97:  { name: 'Wilsnout Pro Stalk 97', head: 97, length: 0.686, mass: 340, balance: 310, sw: 335, tw: 13.4, ra: 66, mains: 16, crosses: 19, blurb: 'Heavy and head-light. Plows through pace; you supply the speed.' },
       burrow100: { name: 'Rabbolat Pure Hare-o 100', head: 100, length: 0.686, mass: 312, balance: 333, sw: 318, tw: 14.2, ra: 68, mains: 16, crosses: 18, blurb: 'Open pattern, fast through the air. Bites for spin.' },
-      ears110:   { name: 'Warrenson Hyper Hopper 110', head: 110, length: 0.69, mass: 290, balance: 352, sw: 312, tw: 16.8, ra: 72, mains: 16, crosses: 19, blurb: 'Huge, stable head and free power. Hard to control at full swing.' }
+      ears110:   { name: 'Prance Hyper Nibbler 110', head: 110, length: 0.69, mass: 290, balance: 352, sw: 312, tw: 16.8, ra: 72, mains: 16, crosses: 19, blurb: 'Huge, stable head and free power. Hard to control at full swing.' }
     },
     // ---- STRINGS: e = ball-on-strings COR at the reference tension, grip = spin bite, control = less scatter ----
     strings: {

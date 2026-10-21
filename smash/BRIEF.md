@@ -26,7 +26,7 @@ Scout Smash is a tennis game in the Scout family, published by MM Studios. It is
 
 - **Opponents (retired legends, rabbit names):** Dusty Warren (club hitter), Bunny Borg (topspin baseliner), Martina Navrabbitova (lefty serve and volley), Michael Chomp (counterpuncher), Pete Hopras (big server), Steffi Grass (forehand hunter), and a ball machine for practice.
 - **Surfaces:** grass (London SW19), hard (Melbourne), clay (Paris).
-- **Racquets:** Hare Speed MP 100, Warrenson Pro Stalk 97, Rabbolat Pure Hare-o 100, Warrenson Hyper Hopper 110. Each has real specs (head, mass, balance, pattern, stiffness) that drive the physics.
+- **Racquets:** Cabbagehead Speed MP 100, Wilsnout Pro Stalk 97, Rabbolat Pure Hare-o 100, Prance Hyper Nibbler 110. Each has real specs (head, mass, balance, pattern, stiffness) that drive the physics.
 - **Formats:** tiebreak, short set, one set, best of three.
 
 ## Open decisions

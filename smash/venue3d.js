@@ -129,7 +129,7 @@ export const VENUE_KEYS = Object.keys(VENUES);
 // cricket balls: the same contrast rule, inverted for each colour
 export const CRICKET_BALL = { red: { color: '#c3142c', outline: '#f6efe2' }, white: { color: '#f7f5ef', outline: '#14161c' } };
 const BOARDS = ['SCOUT SMASH', 'MM STUDIOS', 'EARS UP', 'SWEET SPOT', 'DAILY TIEBREAK', 'FOLLOW THE RABBIT'];
-const BOARDS_CRICKET = ['SCOUT SIXES', 'MM STUDIOS', 'EARS UP', 'SWEET SPOT', 'DAILY FIELD', 'FOLLOW THE RABBIT'];
+const BOARDS_CRICKET = ['SCOUT SIXES', 'MM STUDIOS', 'DAILY FIELD', 'HOWZAT', 'LEG BEFORE WHISKER', 'TEA AND CLOVER'];   // no joke shared with Smash
 
 // ---------------------------------------------------------------- small helpers
 const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };

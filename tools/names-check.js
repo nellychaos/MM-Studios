@@ -1,0 +1,67 @@
+// node tools/names-check.js [--src <folder> ...]: checks the MM Studios names list (NAMES.md) against Nelson's rule
+// (2026-10-21): every name unique, funny and not repetitive, across both games.
+// FAIL: two names that are the same, or that share a word (a brand may repeat on its own products).
+// WARN: a pun stem (bun, hop, warren...) used by more than MAX_STEM names, and a name the source files do not contain.
+// Smash's opponents and racquets are also compared with smash/config.js, so the list cannot drift from the game.
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), MAX_STEM = 2;
+const STEMS = ['bun', 'hop', 'hare', 'rabbit', 'carrot', 'warren', 'burrow', 'nibbl', 'grass', 'paw', 'whisk', 'ear', 'fluff', 'snout', 'graz', 'lettuce', 'clover', 'thump'];
+const IGNORE = new Set(['mp', 'pro', 'de', 'ms', 'ab', 'red', 'the', 'and', 'of']); // model codes, particles and colours
+
+const args = process.argv.slice(2), src = [path.join(ROOT, 'smash'), path.join(ROOT, 'sixes')];
+for (let i = 0; i < args.length; i++) if (args[i] === '--src') src.push(path.resolve(args[++i]));
+
+// the tables in NAMES.md: | Name | What | Game | Brand |
+const rows = fs.readFileSync(path.join(ROOT, 'NAMES.md'), 'utf8').split('\n')
+  .filter(l => /^\|/.test(l) && !/^\|\s*(Name|---)/.test(l))
+  .map(l => l.split('|').slice(1, -1).map(c => c.trim().replace(/`/g, '')))
+  .filter(c => c.length >= 4 && c[0]).map(([name, what, game, brand]) => ({ name, what, game, brand: brand || '' }));
+
+let fails = 0, warns = 0;
+const fail = m => { fails++; console.log('FAIL ' + m); }, warn = m => { warns++; console.log('WARN ' + m); }, pass = m => console.log('PASS ' + m);
+const words = n => n.toLowerCase().split(/[\s-]+/).filter(w => w && !/^\d+$/.test(w) && !IGNORE.has(w));
+
+// 1. no two names the same
+const seen = new Map(); rows.forEach(r => { const k = r.name.toLowerCase(); seen.set(k, (seen.get(k) || []).concat(r)); });
+const same = [...seen.values()].filter(v => v.length > 1);
+same.forEach(v => fail(`"${v[0].name}" is used ${v.length} times: ${v.map(r => r.game + ' ' + r.what).join(', ')}`));
+if (!same.length) pass(`${rows.length} names, no two the same`);
+
+// 2. no word shared by two names (a brand word may repeat across that brand's own products)
+const byWord = new Map();
+rows.forEach(r => new Set(words(r.name)).forEach(w => byWord.set(w, (byWord.get(w) || []).concat(r))));
+let shared = 0;
+for (const [w, rs] of byWord) {
+  const names = [...new Set(rs.map(r => r.name))]; if (names.length < 2) continue;
+  if (rs.every(r => r.brand && r.brand.toLowerCase() === w) && new Set(rs.map(r => r.brand.toLowerCase())).size === 1) continue;
+  shared++; fail(`the word "${w}" is in ${names.length} names: ${names.join(', ')}`);
+}
+if (!shared) pass('no word is shared by two names');
+
+// 3. pun stems: the same joke more than MAX_STEM times reads as repetitive
+for (const s of STEMS) {
+  const hits = [...new Set(rows.filter(r => r.name.toLowerCase().includes(s)).map(r => r.name))];
+  if (hits.length > MAX_STEM) warn(`the pun "${s}" is in ${hits.length} names: ${hits.join(', ')}`);
+}
+
+// 4. the Smash list matches smash/config.js exactly (opponents and racquets)
+try {
+  const C = require(path.join(ROOT, 'smash/config.js'));
+  const want = [...Object.values(C.opponents).filter(o => !o.machine).map(o => o.name), ...Object.values(C.racquets).map(r => r.name)].sort();
+  const have = rows.filter(r => r.game === 'Smash' && /^(opponent|racquet)$/i.test(r.what)).map(r => r.name).sort();
+  const miss = want.filter(n => !have.includes(n)), extra = have.filter(n => !want.includes(n));
+  miss.forEach(n => fail(`smash/config.js has "${n}", NAMES.md does not`)); extra.forEach(n => fail(`NAMES.md has "${n}", smash/config.js does not`));
+  if (!miss.length && !extra.length) pass(`the Smash opponents and racquets match smash/config.js (${want.length})`);
+} catch (e) { warn('could not read smash/config.js: ' + e.message); }
+
+// 5. every listed name still exists in a game's source files (catches names that were renamed in the game)
+const text = []; const walk = d => { if (!fs.existsSync(d)) return; for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+  const p = path.join(d, f.name); if (f.isDirectory()) { if (!/^(node_modules|assets|\.git|vendor|art)$/.test(f.name)) walk(p); }
+  else if (/\.(js|json|html)$/.test(f.name) && !/bundle/.test(f.name) && fs.statSync(p).size < 2e6) text.push(fs.readFileSync(p, 'utf8').toLowerCase()); } };
+src.forEach(walk); const all = text.join('\n');
+const gone = rows.filter(r => !all.includes(r.name.toLowerCase()) && !all.includes(r.name.toLowerCase().replace(/ /g, '')));
+gone.forEach(r => warn(`"${r.name}" (${r.game} ${r.what}) is not in the source files searched${r.what.includes('pending') ? ' (a rename that has not landed yet)' : ''}`));
+if (!gone.length) pass('every name is in the source files');
+
+console.log(`\n${fails} to fix, ${warns} warnings (searched: ${src.filter(fs.existsSync).map(p => path.relative(ROOT, p) || '.').join(', ')})`);
+process.exitCode = fails ? 1 : 0;

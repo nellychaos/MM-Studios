@@ -18,10 +18,10 @@ const ASSETS = 'assets/kit/';
 // ================================================================ racquets
 // Colours avoid the ball's yellow-green and keep brand orange off the frame (Scout holds it: it must read against his fur).
 export const RACQUET_LIVERY = {
-  carrot100: { brand: 'HARE', model: 'SPEED MP 100', mark: 'hare', frame: '#f0efe9', ink: '#17181d', accent: '#d8335f', bumper: '#26272c', grip: ['#e9e6de', '#d8335f'], beam: 0.023, line: '#5b5d66' },
-  prohop97: { brand: 'WARRENSON', model: 'PRO STALK 97', mark: 'stalk', frame: '#173d2b', ink: '#efe6cf', accent: '#c9a54a', bumper: '#0e2219', grip: ['#1c1a17', '#c9a54a'], beam: 0.0215, line: '#081a11' },
+  carrot100: { brand: 'CABBAGEHEAD', model: 'SPEED MP 100', mark: 'cabbage', frame: '#f0efe9', ink: '#17181d', accent: '#d8335f', bumper: '#26272c', grip: ['#e9e6de', '#d8335f'], beam: 0.023, line: '#5b5d66' },
+  prohop97: { brand: 'WILSNOUT', model: 'PRO STALK 97', mark: 'stalk', frame: '#173d2b', ink: '#efe6cf', accent: '#c9a54a', bumper: '#0e2219', grip: ['#1c1a17', '#c9a54a'], beam: 0.0215, line: '#081a11' },
   burrow100: { brand: 'RABBOLAT', model: 'PURE HARE-O 100', mark: 'paw', frame: '#262a31', ink: '#f2f2ee', accent: '#1fb3a4', bumper: '#15171b', grip: ['#202228', '#1fb3a4'], beam: 0.026, line: '#0b0c0f' },
-  ears110: { brand: 'WARRENSON', model: 'HYPER HOPPER 110', mark: 'stalk', frame: '#8fc3e8', ink: '#13254a', accent: '#13254a', bumper: '#13254a', grip: ['#13254a', '#8fc3e8'], beam: 0.029, line: '#2c4f78' }
+  ears110: { brand: 'PRANCE', model: 'HYPER NIBBLER 110', mark: 'prance', frame: '#8fc3e8', ink: '#13254a', accent: '#13254a', bumper: '#13254a', grip: ['#13254a', '#8fc3e8'], beam: 0.029, line: '#2c4f78' }
 };
 // the string bed shows the chosen strings: poly is grey, multifilament white, gut honey, hybrid gut mains with poly crosses
 export const STRING_LOOK = { poly: { main: '#5a5e66', cross: '#5a5e66' }, multi: { main: '#efeadf', cross: '#efeadf' }, gut: { main: '#d6b06a', cross: '#d6b06a' }, hybrid: { main: '#d6b06a', cross: '#5a5e66' } };
@@ -30,21 +30,40 @@ const DEF_R = { name: 'Racquet', head: 100, length: 0.686, mains: 16, crosses: 1
 // --- original marks (drawn at the size s; centred on cx, cy) ---
 function mark(g, kind, cx, cy, s, col) {
   g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = col; g.strokeStyle = col;
-  if (kind === 'hare') {               // HARE: a hare's head in profile, two long ears
+  if (kind === 'cabbage') {            // CABBAGEHEAD: a round cabbage, three leaf veins
+    // a round head wrapped in leaves: the outer leaves as two bulges, the layers as cut arcs, the core as a solid heart
+    g.beginPath(); g.arc(0, 0, 14, 0, 7); g.fill(); g.beginPath(); g.ellipse(-12, 3, 6, 9, 0.3, 0, 7); g.fill(); g.beginPath(); g.ellipse(12, 3, 6, 9, -0.3, 0, 7); g.fill();
+    g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2;
+    for (const r of [10.5, 6.5]) { g.beginPath(); g.arc(0, 1, r, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
+    g.beginPath(); g.moveTo(0, 13); g.lineTo(0, 2); g.stroke(); g.globalCompositeOperation = 'source-over';
+  } else if (kind === 'prance') {      // PRANCE: a rabbit rearing up on its hind legs
+    g.beginPath(); g.ellipse(0, 4, 7, 11, 0.35, 0, 7); g.fill(); g.beginPath(); g.ellipse(5, -9, 5, 4.4, 0.2, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(5, -20, 2.2, 7.5, 0.15, 0, 7); g.fill(); g.beginPath(); g.ellipse(9.5, -19, 2, 7, 0.55, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(-5, 15, 7, 2.6, -0.2, 0, 7); g.fill(); g.beginPath(); g.ellipse(9, -1, 4.5, 1.8, -0.7, 0, 7); g.fill();
+  } else if (kind === 'graze') {       // SLAZENGRAZER ball: a rabbit with its head down at a tuft of grass
+    g.beginPath(); g.ellipse(-4, 0, 13, 8, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(9, 5, 5.5, 4.5, 0.4, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(6, -6, 2, 7, -0.9, 0, 7); g.fill(); g.beginPath(); g.ellipse(9, -5, 1.9, 6.5, -0.5, 0, 7); g.fill();
+    g.lineWidth = 1.6; for (const x of [14, 17, 20]) { g.beginPath(); g.moveTo(x, 12); g.lineTo(x - 1 + (x - 17) * 0.6, 3); g.stroke(); }
+  } else if (kind === 'lop') {         // DUNLOPEAR ball: a lop-eared rabbit's head, ears hanging down
+    g.beginPath(); g.ellipse(0, 0, 11, 10, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(-12, 6, 3.4, 10, 0.25, 0, 7); g.fill(); g.beginPath(); g.ellipse(12, 6, 3.4, 10, -0.25, 0, 7); g.fill();
+  } else if (kind === 'bun') {         // PENNY BUN ball: a round bun with two small ears
+    g.beginPath(); g.ellipse(0, 4, 13, 9, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(-5, -8, 2.6, 6, -0.2, 0, 7); g.fill(); g.beginPath(); g.ellipse(5, -8, 2.6, 6, 0.2, 0, 7); g.fill();
+  } else if (kind === 'hare') {        // a hare's head in profile, two long ears (spare)
     g.beginPath(); g.ellipse(2, 6, 11, 9, 0.15, 0, 7); g.fill();
     g.beginPath(); g.ellipse(-3, -12, 3.2, 11, -0.18, 0, 7); g.fill(); g.beginPath(); g.ellipse(4, -13, 3, 11, 0.22, 0, 7); g.fill();
     g.beginPath(); g.ellipse(12, 9, 4, 3.4, 0, 0, 7); g.fill();
-  } else if (kind === 'stalk') {       // WARRENSON: a carrot's three leaves rising out of a burrow arch
+  } else if (kind === 'stalk') {       // WILSNOUT: a carrot's three leaves rising out of a burrow arch
     g.lineWidth = 3.4; g.beginPath(); g.arc(0, 12, 12, Math.PI, 0); g.stroke();
     for (const [a, l] of [[-0.45, 15], [0, 19], [0.45, 15]]) { g.save(); g.translate(0, 10); g.rotate(a); g.beginPath(); g.ellipse(0, -l / 2, 3.2, l / 2, 0, 0, 7); g.fill(); g.restore(); }
   } else if (kind === 'paw') {         // RABBOLAT: a rabbit's paw print
     g.beginPath(); g.ellipse(0, 6, 9, 7.5, 0, 0, 7); g.fill();
     for (const [x, y] of [[-9, -5], [-3, -10], [4, -10], [10, -5]]) { g.beginPath(); g.ellipse(x, y, 3, 4.2, x * 0.03, 0, 7); g.fill(); }
-  } else if (kind === 'leap') {        // SLAZENHARE ball: a leaping hare
+  } else if (kind === 'leap') {        // a leaping hare (spare)
     g.beginPath(); g.ellipse(-2, 3, 13, 6, -0.3, 0, 7); g.fill(); g.beginPath(); g.ellipse(11, -4, 5, 4.2, -0.2, 0, 7); g.fill();
     g.beginPath(); g.ellipse(11, -13, 2, 7.5, 0.25, 0, 7); g.fill(); g.beginPath(); g.ellipse(15.5, -11.5, 1.9, 7, 0.7, 0, 7); g.fill();
     g.beginPath(); g.moveTo(-11, 6); g.quadraticCurveTo(-22, 11, -26, 4); g.lineTo(-23, 2); g.quadraticCurveTo(-17, 7, -11, 2); g.fill();
-  } else if (kind === 'earsD') {       // DUNHOP ball: a D with two ears
+  } else if (kind === 'earsD') {       // a D with two ears (spare)
     g.lineWidth = 4; g.beginPath(); g.moveTo(-9, -8); g.lineTo(-9, 14); g.lineTo(-1, 14); g.arc(-1, 3, 11, Math.PI / 2, -Math.PI / 2, true); g.closePath(); g.stroke();
     g.beginPath(); g.ellipse(-6, -15, 2.4, 7, -0.25, 0, 7); g.fill(); g.beginPath(); g.ellipse(1, -15, 2.4, 7, 0.25, 0, 7); g.fill();
   } else {                             // Scout practice ball: two ears
@@ -267,9 +286,9 @@ export function racquetHeroCanvas(id, W = 240, H = 380, strings = 'poly', cfg = 
 // ================================================================ balls
 // One style per venue, as Sixes picks its ball by ground. Optic yellow felt; the stamp ink is the only colour that changes.
 export const BALL_STYLES = {
-  slazenhare: { brand: 'SLAZENHARE', line2: 'GRASS COURT', mark: 'leap', ink: '#1d4a33', num: '1' },
-  dunhop: { brand: 'DUNHOP', line2: 'HARD COURT', mark: 'earsD', ink: '#14161b', num: '2' },
-  rabbolat: { brand: 'RABBOLAT', line2: 'CLAY COURT', mark: 'paw', ink: '#9c3a24', num: '3' },
+  slazenhare: { brand: 'SLAZENGRAZER', line2: 'GRASS COURT', mark: 'graze', ink: '#1d4a33', num: '1' },
+  dunhop: { brand: 'DUNLOPEAR', line2: 'HARD COURT', mark: 'lop', ink: '#14161b', num: '2' },
+  rabbolat: { brand: 'PENNY BUN', line2: 'CLAY COURT', mark: 'bun', ink: '#9c3a24', num: '3' },
   practice: { brand: 'SCOUT', line2: 'PRACTICE', mark: 'ears', ink: '#4c5157', num: '' }
 };
 export const FELT = { color: '#e3f53c', seam: '#f4f2e8' };  // the felt matches the ball colour rule in venue3d.js (BALL.color)
@@ -343,9 +362,9 @@ function normalFromBlue(img, k) {
 // ================================================================ ported Sixes v2 kit art (bats.js, ball_hero.js), verbatim except for names
 // v16 parody bat brands. Original marks drawn in code (no real trademarks/logos). Feel numbers live in config.bats (sim).
 export const BAT_LIVERY = {
-  hopaburra:   { brand: 'HOPABURRA', model: 'Kahuna Carrot', bg: '#0f5a3a', fg: '#f2c230', ac: '#ff5408', mark: 'leap' },
-  greynibbles: { brand: 'GREY-NIBBLES', model: 'Scoop Hop', bg: '#dcdcd6', fg: '#c8202f', ac: '#1d1d1d', mark: 'nibble' },
-  mrb:         { brand: 'MRB', model: 'Burrow Force', bg: '#ffffff', fg: '#d4141c', ac: '#1b3a8a', mark: 'flex' }
+  hopaburra:   { brand: 'KOOKALAUGHA', model: 'Kahuna Carrot', bg: '#0f5a3a', fg: '#f2c230', ac: '#ff5408', mark: 'leap' },
+  greynibbles: { brand: 'GRAY-NUZZLES', model: 'Scoop Thump', bg: '#dcdcd6', fg: '#c8202f', ac: '#1d1d1d', mark: 'nibble' },
+  mrb:         { brand: 'MRB', model: 'Big Dig', bg: '#ffffff', fg: '#d4141c', ac: '#1b3a8a', mark: 'flex' }
 };
 // Draw a vertical sticker (w x h, portrait) for a bat id onto a 2D context.
 export function drawLivery(g, w, h, id) {
@@ -396,7 +415,7 @@ function vtext(g, txt, x, y, size, weight, color, opts = {}) { // text reading b
   g.fillStyle = color; g.fillText(txt, 0, 0); g.restore(); }
 function htext(g, txt, x, y, size, weight, color, max, italic) { g.save(); g.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(txt).width; g.translate(x, y); if (max && w > max) g.scale(max / w, 1); g.fillStyle = color; g.fillText(txt, 0, 0); g.restore(); }
 // --- original marks ---
-function markHop(g, cx, cy, s, col) { // leaping hare in a roundel (Hopaburra)
+function markHop(g, cx, cy, s, col) { // leaping hare in a roundel (Kookalaugha)
   g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = col;
   g.beginPath(); g.ellipse(0, 2, 13, 7, -0.35, 0, 7); g.fill();                        // body
   g.beginPath(); g.ellipse(11, -6, 5.5, 4.6, -0.2, 0, 7); g.fill();                    // head
@@ -422,11 +441,11 @@ export function drawFace(g, id) {
     g.fillStyle = P.a; g.beginPath(); g.moveTo(6, 170); g.quadraticCurveTo(54, 140, 102, 170); g.lineTo(102, 440); g.lineTo(54, 462); g.lineTo(6, 440); g.closePath(); g.fill();
     g.strokeStyle = P.b; g.lineWidth = 2.2; g.stroke();
     markBite(g, 54, 205, 1.75, [P.b, P.c, P.b], P.a);
-    vtext(g, 'GREY-NIBBLES', 54, 340, 30, 900, P.c, { max: 180, spacing: 1 });
+    vtext(g, L.brand, 54, 340, 30, 900, P.c, { max: 180, spacing: 1 });
     g.fillStyle = P.b; g.fillRect(16, 255, 6, 170); g.fillRect(86, 255, 6, 170);
-    htext(g, 'SCOOP HOP', 54, 446, 10, 800, P.b, 70);
+    htext(g, L.model.toUpperCase(), 54, 446, 10, 800, P.b, 70);
     // toe sticker
-    g.fillStyle = P.c; rr(g, 14, 510, 80, 26, 4); g.fill(); markBite(g, 30, 523, 0.45, [P.b, P.a, P.b], P.c); htext(g, 'GREY-NIBBLES', 62, 523, 9, 900, P.a, 52);
+    g.fillStyle = P.c; rr(g, 14, 510, 80, 26, 4); g.fill(); markBite(g, 30, 523, 0.45, [P.b, P.a, P.b], P.c); htext(g, L.brand, 62, 523, 9, 900, P.a, 52);
   } else if (id === 'mrb') {
     // main: white panel, blue diagonal sash, huge italic MRB stacked, red/blue keylines
     g.fillStyle = P.a; g.beginPath(); g.moveTo(5, 150); g.lineTo(103, 130); g.lineTo(103, 450); g.lineTo(5, 470); g.closePath(); g.fill();
@@ -435,17 +454,17 @@ export function drawFace(g, id) {
     for (const [ch, y] of [['M', 200], ['R', 262], ['B', 324]]) htext(g, ch, 56, y, 62, 900, P.b, 84, true);
     for (const [ch, y] of [['M', 200], ['R', 262], ['B', 324]]) { g.save(); g.globalCompositeOperation = 'destination-over'; htext(g, ch, 60, y + 3, 62, 900, P.c, 84, true); g.restore(); }
     markBurrow(g, 54, 452, 0.55, P.c, P.b);
-    htext(g, 'BURROW FORCE', 54, 140 + 18, 9.5, 800, P.c, 80);
+    htext(g, L.model.toUpperCase(), 54, 140 + 18, 9.5, 800, P.c, 80);
     g.fillStyle = P.b; rr(g, 16, 508, 76, 28, 3); g.fill(); htext(g, 'MRB', 54, 522, 20, 900, P.a, 60, true);
   } else {
-    // Hopaburra: green angular wing panel with gold keylines, roundel mark, vertical gold wordmark, amber carrot flash
+    // Kookalaugha: green angular wing panel with gold keylines, roundel mark, vertical gold wordmark, amber carrot flash
     g.fillStyle = P.a; g.beginPath(); g.moveTo(4, 190); g.lineTo(54, 150); g.lineTo(104, 190); g.lineTo(104, 430); g.lineTo(54, 470); g.lineTo(4, 430); g.closePath(); g.fill();
     g.strokeStyle = P.b; g.lineWidth = 2; g.beginPath(); g.moveTo(10, 194); g.lineTo(54, 159); g.lineTo(98, 194); g.lineTo(98, 426); g.lineTo(54, 461); g.lineTo(10, 426); g.closePath(); g.stroke();
     g.fillStyle = P.c; g.beginPath(); g.moveTo(10, 395); g.quadraticCurveTo(54, 372, 98, 352); g.lineTo(98, 366); g.quadraticCurveTo(54, 388, 10, 410); g.closePath(); g.fill();
     g.fillStyle = P.b; g.beginPath(); g.arc(54, 210, 24, 0, 7); g.fill(); g.fillStyle = P.a; g.beginPath(); g.arc(54, 210, 21, 0, 7); g.fill(); markHop(g, 56, 213, 0.72, P.b);
-    vtext(g, 'HOPABURRA', 54, 312, 31, 900, P.b, { max: 128, spacing: 1.5, italic: true });
-    htext(g, 'KAHUNA CARROT', 54, 440, 9.5, 800, P.b, 70);
-    g.fillStyle = P.a; rr(g, 14, 508, 80, 28, 5); g.fill(); g.strokeStyle = P.b; g.lineWidth = 1.4; rr(g, 17, 511, 74, 22, 4); g.stroke(); markHop(g, 30, 523, 0.33, P.b); htext(g, 'HOPABURRA', 62, 522, 9, 900, P.b, 48, true);
+    vtext(g, L.brand, 54, 312, 31, 900, P.b, { max: 128, spacing: 1.5, italic: true });
+    htext(g, L.model.toUpperCase(), 54, 440, 9.5, 800, P.b, 70);
+    g.fillStyle = P.a; rr(g, 14, 508, 80, 28, 5); g.fill(); g.strokeStyle = P.b; g.lineWidth = 1.4; rr(g, 17, 511, 74, 22, 4); g.stroke(); markHop(g, 30, 523, 0.33, P.b); htext(g, L.brand, 62, 522, 9, 900, P.b, 48, true);
   }
   // fine print common to all
   htext(g, 'ENGLISH WILLOW · GRADE 1', 54, 482, 5.2, 700, 'rgba(60,40,20,.55)', 90);
@@ -536,13 +555,13 @@ export function batHeroCanvas(id, W = 240, H = 380) {
 
 
 export const CRICKET_BALL_STYLES = {
-  hopaburra: { brand: 'HOPABURRA', line2: 'TURF', line3: 'MADE IN AUSTRALIA', spec: '156g', mark: 'leap',
+  hopaburra: { brand: 'BOOMERANG', line2: 'TURF', line3: 'MADE IN AUSTRALIA', spec: '156g', mark: 'leap',
     rows: [[1, 1.0, 'hand'], [2, 0.42, 'mc'], [3, 0.42, 'mc']], clearcoat: 1.0, ccRough: 0.12, rough: 0.42 },
   bucks: { brand: 'BUCKS', line2: 'SPECIAL TEST', line3: 'HAND STITCHED', spec: '5\u00BD oz', mark: 'crown',
     rows: [[1, 1.0, 'hand'], [2, 0.95, 'hand'], [3, 0.9, 'hand']], clearcoat: 0.55, ccRough: 0.3, rough: 0.5 },
-  scoutnets: { brand: 'SCOUT', line2: 'NETS', line3: 'PRACTICE BALL', spec: 'MM STUDIOS', mark: 'ears',
+  scoutnets: { brand: 'NETTLES', line2: 'NETS', line3: 'PRACTICE BALL', spec: 'MM STUDIOS', mark: 'ears',
     rows: [[1, 1.0, 'hand'], [2, 0.6, 'mc'], [3, 0.6, 'mc']], clearcoat: 0.25, ccRough: 0.5, rough: 0.62 },
-  bg: { brand: 'BG', line2: 'TEST', line3: 'BURROW GREENLANDS', spec: 'HAND MADE', mark: 'shield',
+  bg: { brand: 'BG', line2: 'TEST', line3: 'GREEN PASTURES', spec: 'HAND MADE', mark: 'shield',
     rows: [[0.85, 1.15, 'hand'], [1.7, 1.1, 'hand'], [2.55, 1.05, 'hand']], clearcoat: 0.45, ccRough: 0.35, rough: 0.55 }
 };
 export const CRICKET_COLOURS = {
@@ -788,12 +807,12 @@ export function buildBat(THREE, id = 'hopaburra', opts = {}) {
 const TOK_BAT_LINE = '#5a4422';
 
 // ---------------- cricket balls: one per ground and format (SIXES-SPEC section 3). Parody brands only:
-// HOPABURRA (refers to Kookaburra) red and white, BUCKS (refers to Dukes) red for London, SCOUT NETS for practice.
+// BOOMERANG red and white, BUCKS red for London, NETTLES for the nets (Nelson 2026-10-21: unique, funny, not repetitive).
 export function cricketBallFor(ground, format) {
-  if (format === 'T20' || ground === 'kolkata') return { style: 'hopaburra', colour: 'white', label: 'Hopaburra white' };
+  if (format === 'T20' || ground === 'kolkata') return { style: 'hopaburra', colour: 'white', label: 'Boomerang white' };
   if (ground === 'nw8') return { style: 'bucks', colour: 'dukesRed', label: 'Bucks red' };
-  if (ground === 'nets') return { style: 'scoutnets', colour: 'red', label: 'Scout nets ball' };
-  return { style: 'hopaburra', colour: 'red', label: 'Hopaburra Turf red' };
+  if (ground === 'nets') return { style: 'scoutnets', colour: 'red', label: 'Nettles nets ball' };
+  return { style: 'hopaburra', colour: 'red', label: 'Boomerang Turf red' };
 }
 // the in-game ball: unlit (it keeps the highest contrast; venue3d decorateBall adds the ring), brighter than the hero's
 // leather so it still reads at 6-10 px, with the seam and stamp so its spin shows
