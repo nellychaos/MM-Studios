@@ -28,6 +28,7 @@
   G.touch = false;
   G.r3 = store('sm_r3') !== '0' && !url.has('2d'); // 3D world when the renderer is ready; the 2D greybox otherwise
   const TP = window.SmashTouch.create(k => { Object.assign(G.keys, k); sendKeys(); }, dir => push({ type: 'dive', dir }));
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { G.touch = true; TP.enabled = true; document.body.classList.add('touch'); } // a phone starts in touch mode
 
   // ---------- menu ----------
   function fill(sel, entries, cur) { sel.innerHTML = entries.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join(''); }

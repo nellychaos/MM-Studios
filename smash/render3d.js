@@ -137,9 +137,13 @@ R.init = async (canvas, cfg) => {
     const key = new THREE.DirectionalLight(0xffffff, Math.PI); key.position.set(-6, 14, 8); scene.add(key);
     meta = await fetch('assets/scout/scout_anims.json').then(r => r.json());
     const touch = matchMedia('(pointer: coarse)').matches;
-    const loader = new GLTFLoader();
-    gltfSrc = await loader.loadAsync(touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout.glb');
-    if (!gltfSrc.animations.length) gltfSrc = await loader.loadAsync('assets/scout/scout.glb'); // a LOD exported without its clips: use the full model
+    // phones: the light mesh plus the clips-only file; the full model if either is missing
+    const loader = new GLTFLoader(), full = 'assets/scout/scout.glb';
+    if (touch) {
+      const [lod, clips] = await Promise.all([loader.loadAsync('assets/scout/scout_lod1.glb').catch(() => null), loader.loadAsync('assets/scout/scout_clips.glb').catch(() => null)]);
+      if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
+      gltfSrc = lod && lod.animations.length ? lod : await loader.loadAsync(full);
+    } else gltfSrc = await loader.loadAsync(full);
     players.H = makePlayer('H'); players.O = makePlayer('O');
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball);
     ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);

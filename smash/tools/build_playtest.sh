@@ -1,0 +1,22 @@
+#!/bin/sh
+# Copy the files players need into a deploy folder outside the repo (default ~/scout-games-deploy/smash).
+# The .vercel link stays in that folder, so deploys never touch the repo.
+set -e
+cd "$(dirname "$0")/.."
+OUT="${1:-$HOME/scout-games-deploy/smash}"
+mkdir -p "$OUT"
+find "$OUT" -mindepth 1 -maxdepth 1 ! -name .vercel -exec rm -rf {} +
+cp index.html manifest.webmanifest lab.html "$OUT"/
+cp config.js physics.js racquet.js sim.js scoring.js audio.js daily.js touch.js game.js lab.js render3d.js "$OUT"/
+cp -R assets "$OUT"/
+cat > "$OUT/vercel.json" <<'JSON'
+{
+  "headers": [
+    { "source": "/(.*)\\.(html|webmanifest)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] },
+    { "source": "/", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] },
+    { "source": "/(.*)\\.js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }] },
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+  ]
+}
+JSON
+echo "built $(du -sh "$OUT" | cut -f1) into $OUT"
