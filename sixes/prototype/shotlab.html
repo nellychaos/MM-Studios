@@ -48,14 +48,14 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}td{padding:.18rem .2r
  <div class="card"><h2>Timing</h2>
   <div class="row"><span>Early / late</span><input id="ms" type="range" min="-80" max="80" step="1"><output id="msO"></output></div>
   <p class="small">0 = the bat arrives exactly as the ball reaches the contact plane for your weight. Negative = early (face closes, ball goes leg side), positive = late (face open, ball goes off side / finer).</p>
-  <button class="btn big" id="live">▶ Bowl it — press SPACE (or tap) to swing</button> <span id="liveMsg" class="small"></span>
+  <button class="btn big" id="live">Bowl it: press SPACE (or tap) to swing</button> <span id="liveMsg" class="small"></span>
  </div>
 </section>
 <section>
- <div class="card"><h2>Contact — side-on (point) and front-on (bowler's end)</h2>
+ <div class="card"><h2>Contact: side-on (point) and front-on (bowler's end)</h2>
   <div class="grid2"><canvas id="side" width="620" height="330"></canvas><canvas id="front" width="420" height="330"></canvas></div>
   <p class="small">Orange = Scout (procedural stick view of the shot family's contact pose), brown = bat at contact (face drawn as the thick side), red = ball path, gold = contact point. Front-on: dashed lines mark ±7 cm from the bat's middle (edge zone beyond).</p></div>
- <div class="card"><h2>Timing sweep — same inputs, 80 ms early → 80 ms late</h2>
+ <div class="card"><h2>Timing sweep: same inputs, 80 ms early → 80 ms late</h2>
   <canvas id="sweep" width="1000" height="250"></canvas>
   <p class="small">Bars = exit speed (colour = outcome). Line = direction (right axis, + off side). Vertical marker = current timing.</p></div>
 </section>
@@ -129,11 +129,11 @@ function simulate(p, msOverride) {
 // --- drawing ---
 function ctx(id) { const c = $(id), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); return [g, c.width, c.height]; }
 function outcomeClass(r) { if (!r.S.result) return 'meh'; const R = r.S.result; return R.out ? 'out' : (R.runs >= 4 ? 'good' : R.runs > 0 ? 'good' : 'meh'); }
-function resultText(r) { const R = r.S.result, D = r.S.debug; if (!R) return '—';
-  let pre = ''; if (R.playedOn) return 'inside edge, played on — BOWLED'; if (r.contact && D.contact === 'TOP EDGE') pre = 'top edge, '; else if (r.contact) { if (D.contact === 'EDGE') pre = (D.edgeThin > 0.55 ? 'thin edge' : 'thick edge') + (D.e > 0 ? ' (outside)' : ' (inside)') + ', ';
+function resultText(r) { const R = r.S.result, D = r.S.debug; if (!R) return '-';
+  let pre = ''; if (R.playedOn) return 'inside edge, played on: BOWLED'; if (r.contact && D.contact === 'TOP EDGE') pre = 'top edge, '; else if (r.contact) { if (D.contact === 'EDGE') pre = (D.edgeThin > 0.55 ? 'thin edge' : 'thick edge') + (D.e > 0 ? ' (outside)' : ' (inside)') + ', ';
     else if (r.horiz && D.c > 0.7 && D.launchDeg > 25) pre = 'top edge, '; else if (D.launchDeg > 25 && !(r.S.bat.swing.loft > 0)) pre = 'skied, '; else if (D.contact === 'mistimed') pre = 'mistimed, '; }
   let how = R.how.replace(/^CAUGHT \((.*)\)$/, 'caught $1').replace(/^fielded by /, 'fielded at ').replace(/^RUN OUT/, 'run out');
-  if (R.leaving) how += ' (shouldered arms)'; if (/fielded|dead/.test(R.how)) how += ` — ${R.runs} run${R.runs === 1 ? '' : 's'}`; if (R.dropped) how += `, dropped by ${R.dropped}`;
+  if (R.leaving) how += ' (shouldered arms)'; if (/fielded|dead/.test(R.how)) how += `: ${R.runs} run${R.runs === 1 ? '' : 's'}`; if (R.dropped) how += `, dropped by ${R.dropped}`;
   return pre + how; }
 function drawField(r) { const [g, W, H] = ctx('field'), C = r.C, s = W / 2 / (C.boundaryR + 4), cx = W / 2, cy = H / 2 + 0.0;
   const P = (x, y) => [cx + x * s, cy + y * s]; // centred on the pitch, bowler up
@@ -172,7 +172,7 @@ function drawSide(r) { const [g, W, H] = ctx('side'), C = r.C, y0 = C.stumpsY - 
   if (r.contact) { g.fillStyle = '#ffc400'; g.beginPath(); g.arc(...P(r.contact.y, r.contact.z), 7, 0, 7); g.fill(); g.strokeStyle = '#c8102e'; g.lineWidth = 2; const p0 = P(r.contact.y, r.contact.z), el = (D.launchDeg || 0) * Math.PI / 180, ex = Math.cos((D.exitAngleDeg || 0) * Math.PI / 180);
     g.beginPath(); g.moveTo(...p0); g.lineTo(p0[0] - 60 * Math.cos(el) * Math.sign(ex || 1) * Math.max(0.25, Math.abs(ex)), p0[1] - 60 * Math.sin(el)); g.stroke(); }
   g.fillStyle = '#333'; g.font = '12px sans-serif'; g.fillText('side-on from point · bowler ←', 8, 16); g.lineCap = 'butt'; }
-function drawFront(r) { const [g, W, H] = ctx('front'), C = r.C, s = W / 2.2, cx = W / 2, P = (x, z) => [cx - x * s * -1, H - 24 - z * s * 0.62]; // x+ = off to the right (bowler's view: off is on the viewer's left) — we mirror: show as batter faces
+function drawFront(r) { const [g, W, H] = ctx('front'), C = r.C, s = W / 2.2, cx = W / 2, P = (x, z) => [cx - x * s * -1, H - 24 - z * s * 0.62]; // x+ = off to the right (bowler's view: off is on the viewer's left): we mirror: show as batter faces
   // front-on from bowler's end: off side appears on the LEFT for a RHB
   const Q = (x, z) => [cx - x * s, H - 24 - z * s * 0.62];
   g.fillStyle = '#efe4c8'; g.fillRect(0, H - 24, W, 24); g.fillStyle = '#8a6a3a'; for (const dx of [-0.1, 0, 0.1]) { const a = Q(dx, 0), b = Q(dx, C.stumpH); g.fillRect(a[0] - 2, b[1], 4, a[1] - b[1]); }
@@ -199,18 +199,18 @@ function explain(r, p) { const D = r.S.debug, R = r.S.result, C = r.C, L = p.len
   const lab = r.gram ? FAM[r.gram] : null;
   out.push(`<span class="lab">${p.leave ? 'Leave' : (lab || (D.shot || 'shot'))}</span> to a ${lenName(L)}, ${lineName(p.line)} ball at ${p.pace} km/h, on the ${p.hx >= 0 ? 'front' : 'back'} foot${p.open ? `, hips twisted ${p.open < 0 ? 'A (rock back)' : 'D (into it)'}` : ''}.`);
   if (p.leave) { out.push(Math.abs(p.line) < 0.15 ? 'Leaving a ball on the stumps: if it hits the pad in line it is LBW, if it hits the stumps you are bowled.' : 'A wide ball left alone: safe.'); return out.join(' '); }
-  if (p.hx > 0.25 && L > 7 && sw.speed >= 0.3) out.push('Front foot to a short ball: you have committed forward, so the ball climbs above the bat\'s middle — expect a top edge, a pop-up or a miss over the bat.');
-  if (p.hx < 0 && L < 3.5 && sw.speed >= 0.3) out.push('Back foot to a full ball: your contact point is only ~0.5 m in front of the stumps, so the ball is still low and skidding — expect bottom edges, played-on, bowled or LBW.');
+  if (p.hx > 0.25 && L > 7 && sw.speed >= 0.3) out.push('Front foot to a short ball: you have committed forward, so the ball climbs above the bat\'s middle: expect a top edge, a pop-up or a miss over the bat.');
+  if (p.hx < 0 && L < 3.5 && sw.speed >= 0.3) out.push('Back foot to a full ball: your contact point is only ~0.5 m in front of the stumps, so the ball is still low and skidding: expect bottom edges, played-on, bowled or LBW.');
   if (r.horiz && L < 5 && !/cut/.test(r.gram || '')) out.push('Horizontal bat to a pitched-up ball: the ball is under the bat\'s arc.');
-  if (/miss/.test(D.contact || '')) out.push(D.contact === 'miss (timing)' ? `Missed: ${Math.abs(D.timingErrMs)} ms ${D.timingErrMs < 0 ? 'early' : 'late'} — outside the ${C.missWindow * 1000} ms window, the bat is not there.` : D.contact === 'miss (line)' ? 'Missed: the bat came down on a different line from the ball.' : D.contact === 'miss (over bat)' ? 'Missed: the ball went over the bat (too high for this platform).' : 'Missed: the ball went under the bat (too low for this platform).');
+  if (/miss/.test(D.contact || '')) out.push(D.contact === 'miss (timing)' ? `Missed: ${Math.abs(D.timingErrMs)} ms ${D.timingErrMs < 0 ? 'early' : 'late'}: outside the ${C.missWindow * 1000} ms window, the bat is not there.` : D.contact === 'miss (line)' ? 'Missed: the bat came down on a different line from the ball.' : D.contact === 'miss (over bat)' ? 'Missed: the ball went over the bat (too high for this platform).' : 'Missed: the ball went under the bat (too low for this platform).');
   else if (r.contact) {
-    if (D.timingErrMs != null && !/def/.test(r.gram || '')) { const f = D.batSpeedF; if (Math.abs(D.timingErrMs) > 15) out.push(`${Math.abs(D.timingErrMs)} ms ${D.timingErrMs < 0 ? 'early — the face had already closed, so it went squarer to the leg side' : 'late — the face was still open, so it went finer / to the off side'}; bat speed at ${Math.round(f * 100)}%.`); else out.push('Timed well.'); }
+    if (D.timingErrMs != null && !/def/.test(r.gram || '')) { const f = D.batSpeedF; if (Math.abs(D.timingErrMs) > 15) out.push(`${Math.abs(D.timingErrMs)} ms ${D.timingErrMs < 0 ? 'early: the face had already closed, so it went squarer to the leg side' : 'late: the face was still open, so it went finer / to the off side'}; bat speed at ${Math.round(f * 100)}%.`); else out.push('Timed well.'); }
     const cm = Math.abs(D.e) * (r.horiz ? C.horiz.halfW : /def/.test(r.gram || '') ? 0.24 : C.vert.halfW) * 100;
-    out.push(D.contact === 'EDGE' ? `Hit ${cm.toFixed(0)} cm from the middle — past the 7 cm edge line, so it came off the ${D.e > 0 ? 'outside' : 'inside'} edge.` : `Hit ${cm.toFixed(0)} cm from the middle${cm < 4 ? ' (right in the screws)' : ''}.`);
+    out.push(D.contact === 'EDGE' ? `Hit ${cm.toFixed(0)} cm from the middle: past the 7 cm edge line, so it came off the ${D.e > 0 ? 'outside' : 'inside'} edge.` : `Hit ${cm.toFixed(0)} cm from the middle${cm < 4 ? ' (right in the screws)' : ''}.`);
     if (D.bodyQ && D.bodyQ < 0.93) out.push(`Weight wrong for the shot: power down ${Math.round((1 - D.bodyQ) * 100)}%.`);
-    if (D.contact === 'TOP EDGE') out.push(r.BP.ffCross ? 'Cross-bat shot on the front foot: your head has gone forward, so the bat swings ~0.55 m below where it should — the ball climbs onto the top edge and balloons fine.' : 'Ball was above the hands\' comfort range for a horizontal bat — top edge, flies finer than you aimed.');
-    if (D.jam) out.push(`Squeezed: back foot, ball only ${r.contact.z.toFixed(2)} m high at contact — it comes off the bottom/inside edge${R.playedOn ? ' and onto the stumps' : ''}.`);
-    if (D.acrossLine) out.push(`Across the line: aiming ${Math.round(Math.abs(p.aim))}° ${p.aim > 0 ? 'off' : 'leg'}-side at a ${lineName(p.line)} ball — the middle shrinks, it comes off with less pace and the direction is dragged back toward the ball's natural side.`);
+    if (D.contact === 'TOP EDGE') out.push(r.BP.ffCross ? 'Cross-bat shot on the front foot: your head has gone forward, so the bat swings ~0.55 m below where it should: the ball climbs onto the top edge and balloons fine.' : 'Ball was above the hands\' comfort range for a horizontal bat: top edge, flies finer than you aimed.');
+    if (D.jam) out.push(`Squeezed: back foot, ball only ${r.contact.z.toFixed(2)} m high at contact: it comes off the bottom/inside edge${R.playedOn ? ' and onto the stumps' : ''}.`);
+    if (D.acrossLine) out.push(`Across the line: aiming ${Math.round(Math.abs(p.aim))}° ${p.aim > 0 ? 'off' : 'leg'}-side at a ${lineName(p.line)} ball: the middle shrinks, it comes off with less pace and the direction is dragged back toward the ball's natural side.`);
     if (D.sweet != null && D.sweet < 0.6 && D.contact !== 'EDGE') out.push('Off the sweet spot up/down the blade (toe or splice), so it lost pace.');
   }
   if (R && R.out) out.push(`<b>Out: ${resultText(r)}.</b>`);
@@ -220,15 +220,15 @@ function update() { const p = v();
   $('hxO').value = (p.hx >= 0 ? 'front ' : 'back ') + Math.abs(p.hx).toFixed(2); $('hzO').value = p.auto ? 'auto' : (p.hz < 0 ? 'leg ' : 'off ') + Math.abs(p.hz).toFixed(2);
   $('openO').value = p.open === 0 ? 'none' : (p.open < 0 ? 'A ' : 'D ') + Math.abs(p.open).toFixed(2); $('aimO').value = (p.aim > 0 ? '+' : '') + p.aim + '°'; $('spdO').value = p.leave ? 'leave' : p.spd.toFixed(2);
   $('loftO').value = p.loft.toFixed(2); $('lineO').value = lineName(p.line); $('lenO').value = p.len.toFixed(1) + ' m'; $('paceO').value = p.pace + ' km/h'; $('msO').value = (p.ms > 0 ? '+' : '') + p.ms + ' ms';
-  { const T = C0.assist.tier; $('assistO').value = p.assist.toFixed(2); $('assistTiers').textContent = 'tier defaults: ' + Object.keys(T).map(k => k + ' ' + T[k]).join(' · ') + ' — face correction ≤' + Math.round(C0.assist.faceMax * 100) + '%, middle +' + Math.round(C0.assist.sweetMax * 100) + '%, timing window +' + Math.round(C0.assist.timingMax * 100) + '%'; }
+  { const T = C0.assist.tier; $('assistO').value = p.assist.toFixed(2); $('assistTiers').textContent = 'tier defaults: ' + Object.keys(T).map(k => k + ' ' + T[k]).join(' · ') + ': face correction ≤' + Math.round(C0.assist.faceMax * 100) + '%, middle +' + Math.round(C0.assist.sweetMax * 100) + '%, timing window +' + Math.round(C0.assist.timingMax * 100) + '%'; }
   const r = simulate(p); window.__lab = r; const D = r.S.debug, R = r.S.result;
   const res = $('res'); res.textContent = resultText(r); res.className = 'res ' + outcomeClass(r);
-  $('shot').textContent = `grammar cell: ${p.leave ? 'leave' : (r.gram ? FAM[r.gram] : 'attacking (' + (D.shot || '—') + ')')} · ${p.hx >= 0 ? 'front' : 'back'} foot · aim ${sector(p.aim)}`;
+  $('shot').textContent = `grammar cell: ${p.leave ? 'leave' : (r.gram ? FAM[r.gram] : 'attacking (' + (D.shot || '-') + ')')} · ${p.hx >= 0 ? 'front' : 'back'} foot · aim ${sector(p.aim)}`;
   const halfW = r.horiz ? r.C.horiz.halfW : /def/.test(r.gram || '') ? 0.24 : r.C.vert.halfW;
-  const rows = r.contact ? [['Contact', D.contact], ['Bat plane', D.plane], ['Timing', (D.timingErrMs > 0 ? '+' : '') + D.timingErrMs + ' ms'], ['Contact height', r.contact.z.toFixed(2) + ' m'], ['From middle', (Math.abs(D.e) * halfW * 100).toFixed(1) + ` cm  (edge > ${(7 + r.kit.edgeExtra * 100).toFixed(1)})`], ['Exit speed', D.exitSpeed + ' m/s  (' + Math.round(D.exitSpeed * 3.6) + ' km/h)'], ['Direction', D.exitAngleDeg + '°  ' + sector(D.exitAngleDeg)], ['Launch', D.launchDeg + '°'], ['Max height', r.maxZ.toFixed(1) + ' m'], ['Carry', r.firstBounce ? Math.hypot(r.firstBounce[0] - r.contact.x, r.firstBounce[1] - r.contact.y).toFixed(1) + ' m' : '—'], ['Bat speed', Math.round((D.batSpeedF || 0) * 100) + '%'], ['Sweet', D.sweet],
-      ['Intent → actual', D.intentDeg != null ? `aimed ${D.intentDeg}° (${sector(D.intentDeg)}) → went ${D.exitAngleDeg}° (${sector(D.exitAngleDeg)}) · off by ${Math.round(Math.abs(((D.exitAngleDeg - D.intentDeg + 540) % 360) - 180))}°` : 'edge / defence — not a free collision'],
-      ['Collision', D.collide ? `restitution ${D.collide.e} · effective bat mass ${D.collide.Meff} kg · bat speed at impact ${D.collide.batMs} m/s · face dome ${D.collide.domeDeg}° · assist face correction ${D.collide.faceCorrDeg}°` : '—']]
-    : R && R.playedOn ? [['Contact', 'inside/bottom edge → stumps'], ['Timing', D.timingErrMs + ' ms']] : [['Contact', D.contact || (p.leave ? 'left alone' : 'none')], ['Timing', D.timingErrMs != null ? D.timingErrMs + ' ms' : '—'], ['LBW', D.lbw || '—']];
+  const rows = r.contact ? [['Contact', D.contact], ['Bat plane', D.plane], ['Timing', (D.timingErrMs > 0 ? '+' : '') + D.timingErrMs + ' ms'], ['Contact height', r.contact.z.toFixed(2) + ' m'], ['From middle', (Math.abs(D.e) * halfW * 100).toFixed(1) + ` cm  (edge > ${(7 + r.kit.edgeExtra * 100).toFixed(1)})`], ['Exit speed', D.exitSpeed + ' m/s  (' + Math.round(D.exitSpeed * 3.6) + ' km/h)'], ['Direction', D.exitAngleDeg + '°  ' + sector(D.exitAngleDeg)], ['Launch', D.launchDeg + '°'], ['Max height', r.maxZ.toFixed(1) + ' m'], ['Carry', r.firstBounce ? Math.hypot(r.firstBounce[0] - r.contact.x, r.firstBounce[1] - r.contact.y).toFixed(1) + ' m' : '-'], ['Bat speed', Math.round((D.batSpeedF || 0) * 100) + '%'], ['Sweet', D.sweet],
+      ['Intent → actual', D.intentDeg != null ? `aimed ${D.intentDeg}° (${sector(D.intentDeg)}) → went ${D.exitAngleDeg}° (${sector(D.exitAngleDeg)}) · off by ${Math.round(Math.abs(((D.exitAngleDeg - D.intentDeg + 540) % 360) - 180))}°` : 'edge / defence: not a free collision'],
+      ['Collision', D.collide ? `restitution ${D.collide.e} · effective bat mass ${D.collide.Meff} kg · bat speed at impact ${D.collide.batMs} m/s · face dome ${D.collide.domeDeg}° · assist face correction ${D.collide.faceCorrDeg}°` : '-']]
+    : R && R.playedOn ? [['Contact', 'inside/bottom edge → stumps'], ['Timing', D.timingErrMs + ' ms']] : [['Contact', D.contact || (p.leave ? 'left alone' : 'none')], ['Timing', D.timingErrMs != null ? D.timingErrMs + ' ms' : '-'], ['LBW', D.lbw || '-']];
   const B = r.C.bats[p.bat], K = r.kit; rows.push(['Bat', B.name], ['Bat physics', `${B.mass.toFixed(2)} kg · balance ${Math.round(B.balance * 100)} cm · middle ${Math.round(B.sweetPos * 100)} cm up · ${B.edgeMm} mm edges · COR ${B.cor.toFixed(2)}`], ['Bat → feel', `pick-up ×${K.pickup.toFixed(2)} (swing ${Math.round(r.dur * 1000)} ms) · power ×${K.power.toFixed(3)} · sweet size ×${K.sweet} · edge zone ${(7 + K.edgeExtra * 100).toFixed(1)} cm`]);
   $('tbl').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
   $('why').innerHTML = explain(r, p); drawField(r); drawSide(r); drawFront(r);
@@ -239,7 +239,7 @@ function startLive() { const p = v(); if (p.leave) { $('liveMsg').textContent = 
   const ideal = (ct - r0.dur * C.hz) / C.hz, t0 = performance.now(); liveRun = { ideal, t0, ci: r0.ci, C, r0 }; $('liveMsg').textContent = 'watch the ball…'; requestAnimationFrame(liveFrame); }
 function liveFrame() { if (!liveRun) return; const L = liveRun, t = (performance.now() - L.t0) / 1000, C = L.C, i = Math.floor((t - C.runupS) * C.hz);
   const r = { ...L.r0, contact: null }; drawSide({ ...r, ci: { ...L.ci, path: i > 0 ? L.ci.path.slice(0, i) : [] }, S: { ...r.S, bat: { ...r.S.bat, swing: null, leave: null }, debug: {} } });
-  if (t > C.runupS + L.ci.path.length / C.hz + 0.3) { $('liveMsg').textContent = 'too late — no swing'; liveRun = null; return; } requestAnimationFrame(liveFrame); }
+  if (t > C.runupS + L.ci.path.length / C.hz + 0.3) { $('liveMsg').textContent = 'too late: no swing'; liveRun = null; return; } requestAnimationFrame(liveFrame); }
 function press() { if (!liveRun) return; const t = (performance.now() - liveRun.t0) / 1000, ms = Math.round((t - liveRun.ideal) * 1000); liveRun = null;
   const c = Math.max(-80, Math.min(80, ms)); $('ms').value = c; $('liveMsg').textContent = `you were ${Math.abs(ms)} ms ${ms < 0 ? 'early' : 'late'}${Math.abs(ms) > 80 ? ' (clamped to ±80)' : ''}`; update(); }
 $('live').onclick = e => { e.target.blur(); startLive(); };

@@ -16,7 +16,7 @@ export function createHUD() {
     </div>
     <div class="hud-line2">
       <div class="hud-need" data-k="bat"></div>
-      <div class="hud-bowl" data-k="bowl">—</div>
+      <div class="hud-bowl" data-k="bowl">-</div>
       <div class="hud-over" data-k="over"></div>
     </div>`;
   document.body.appendChild(el);
@@ -39,9 +39,9 @@ export function createHUD() {
     set('score', `${G.runs}/${G.wkts}`, true);              // HUD always runs/wickets (§7.3); 2/47 lives on the Melbourne board only
     set('ov', overs(G.ball), true);
     set('fmt', F && F.practice ? 'Practice' : F ? (F.format === 'T20' ? 'T20' : (F.city === 'Melbourne' ? 'Melbourne Test' : 'Test')) : 'Nets');
-    // bowler line: Shane Warren LB 1–7 (0.5)
+    // bowler line: Shane Warren LB 1-7 (0.5)
     const bw = S.d && S.d.bowler, bs = innings.bowlers(C, venue).find(b => b.id === bw) || { b: 0, r: 0, w: 0 };
-    setHTML('bowl', `${pun(bw, venue, C)} <i><u>${BOWL_ABBR[bw] || ''} </u>${bs.w}–${bs.r} (${overs(bs.b)})</i>`);
+    setHTML('bowl', `${pun(bw, venue, C)} <i><u>${BOWL_ABBR[bw] || ''} </u>${bs.w}-${bs.r} (${overs(bs.b)})</i>`);
     // this-over strip: completed balls of the current over, empties for the rest
     const inOver = G.ball % 6, start = G.ball - inOver; let strip = '';
     for (let i = 0; i < 6; i++) { const c = G.log[start + i]; if (c == null) strip += '<span class="e"></span>';

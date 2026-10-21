@@ -82,7 +82,7 @@ export function createNetsUI(opts) {
       <div class="row">Assist <input type="range" data-k="assist" min="-0.05" max="1" step="0.05" value="${st.assist}"><span class="muted">${st.assist < 0 ? 'tier' : Math.round(st.assist * 100) + '%'}</span></div>
       <div class="row">Shot cards ${seg('cards', [[false, 'Hide'], [true, 'Show']])}</div>
       ${st.cards ? `<div class="row"><select data-k="cardSel"><option value="">All shots</option>${SHOT_CARDS.map(c => `<option value="${c.id}" ${st.cardSel === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><div class="cards">${shotCardsHTML(st.cardSel ? [st.cardSel] : null)}</div>` : ''}
-      <div class="muted">Unscored practice — no leaderboard. Changes apply from the next ball.</div>`;
+      <div class="muted">Unscored practice: no leaderboard. Changes apply from the next ball.</div>`;
   }
   ctl.addEventListener('click', e => { const b = e.target.closest('[data-k],[data-act]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
     if (b.dataset.act === 'open') st.open = !st.open; else { const v = b.dataset.v; st[b.dataset.k] = v === 'true' ? true : v === 'false' ? false : v; }
@@ -121,7 +121,7 @@ export function createNetsUI(opts) {
     let lines = [];
     if (N) { const q = N.quality || {}, edge = /EDGE/.test(q.contact || ''), mid = !edge && q.alongCm != null && Math.abs(q.alongCm) <= (q.bandCm || 8) / 2;
       lines.push(`<div class="big ${r.out ? 'bad' : ''}">${esc(r.out ? r.how : (N.rope ? (N.inAir ? 'Six' : 'Four') : N.projRuns ? N.projRuns + (N.projRuns > 1 ? ' runs' : ' run') : 'Dot') + ' (projected)')}</div>`);
-      lines.push(`<div>Shot: <b>${esc(q.shot || D.shot || '—')}</b> · ${N.dir > 0 ? N.dir + '° off' : N.dir < 0 ? -N.dir + '° leg' : 'straight'}${N.carryM != null ? ` · carry ${N.carryM} m` : ''}${q.exitSpeed ? ` · ${Math.round(q.exitSpeed * 3.6)} km/h off the bat` : ''}</div>`);
+      lines.push(`<div>Shot: <b>${esc(q.shot || D.shot || '-')}</b> · ${N.dir > 0 ? N.dir + '° off' : N.dir < 0 ? -N.dir + '° leg' : 'straight'}${N.carryM != null ? ` · carry ${N.carryM} m` : ''}${q.exitSpeed ? ` · ${Math.round(q.exitSpeed * 3.6)} km/h off the bat` : ''}</div>`);
       lines.push(`<div>Contact: <b class="${edge ? 'bad' : mid ? 'good' : 'warn'}">${edge ? 'edge' : mid ? 'middle' : 'off the middle'}</b>${q.alongCm != null ? ` · ${Math.abs(q.alongCm)} cm ${q.alongCm > 0 ? 'above' : 'below'} the sweet spot` : ''}${q.acrossCm != null ? ` · ${q.acrossCm} cm from the centre line` : ''}</div>`);
       lines.push(`<div>Timing: <b class="${tCls}">${esc(timing)}</b></div>`);
       if (q.why) lines.push(`<div class="muted">Why "${esc(q.shot)}": ${esc(q.why)}.</div>`);

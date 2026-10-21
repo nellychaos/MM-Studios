@@ -1,7 +1,7 @@
 // Broadcast extras (v21): wicket card, FOUR / SIX banners, ball-speed readout.
 // Pure observer: reads G / S / innings after hud.js has called innings.observe(). Never writes to G, S or the sim,
 // never draws random numbers, so the sim fingerprint is untouched. DOM built once; per frame only a few comparisons.
-// Animations are transform/opacity only (compositor), no blur, no backdrop-filter, no box-shadow — cheap on Android.
+// Animations are transform/opacity only (compositor), no blur, no backdrop-filter, no box-shadow: cheap on Android.
 import { overs, pun, BAT_NAMES } from './innings.js';
 
 // Fictional rabbit puns for the fielding side, keyed by sim fielding position (C.fielders[i][0]).

@@ -632,7 +632,7 @@
     if (TE.rec.kind === 'overthrow') { // ball beat the stumps and the collector: nobody is out at this instant; batters run on
       const O = overthrow(S, end, TE), done = runs + (halfway() ? 1 : 0); plan.overthrow = O;
       const tot = O.boundary ? done + 4 : Math.min(C.maxRuns + 2, done + O.extra); // Law 19.8: boundary overthrow = runs completed (+ the run in progress if crossed) + 4
-      return finish(S, { runs: tot, out: false, how: O.boundary ? 'OVERTHROW — 4 more (' + F.n + ')' : 'overthrow' + (O.extra ? ' +' + O.extra : '') + ' (' + F.n + ')', overthrow: O, runPlan: plan, ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (tot % 2) === 1 });
+      return finish(S, { runs: tot, out: false, how: O.boundary ? 'OVERTHROW: 4 more (' + F.n + ')' : 'overthrow' + (O.extra ? ' +' + O.extra : '') + ' (' + F.n + ')', overthrow: O, runPlan: plan, ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (tot % 2) === 1 });
     }
     if (w) return finish(S, { runs, out: true, how: 'RUN OUT (' + F.n + ')', runOut: w.r === R.s ? 'striker' : 'non-striker', shortBy: +w.short.toFixed(2), runPlan: plan, strikeRotated: (runs % 2) === 1 });
     let r2 = runs; if (R.going && R.intent > R.completed) { // throw missed nobody: the run in progress is completed if both are past halfway

@@ -74,7 +74,7 @@
   const pxPerM = cz => cam.k / cz; // screen pixels per metre at depth cz
   // 0 = soft block (stay tight on Scout), 1 = boundary power / long carry. Scales zoom-out stop distance.
   function shotCamPower(S) {
-    if (C.nets) return 0.12; // v20 nets: the ball stops in the net — stay tight on the batter
+    if (C.nets) return 0.12; // v20 nets: the ball stops in the net: stay tight on the batter
     const d = S.debug || {}, v = d.exitSpeed || 0, loft = Math.abs(d.launchDeg || 0);
     const speedP = Math.max(0, Math.min(1, (v - 5) / 26));
     const loftBoost = Math.max(0, Math.min(0.25, (loft - 8) / 32));
@@ -161,7 +161,7 @@
     const q = x => Math.round(x * 1000) / 1000;
     return { ax: q(Math.cos(a)), ay: q(Math.sin(a)), speed: q(Math.min(1, blen / C.dragMaxPx + K.powerAdd * Math.min(1, fl / K.vFull))), loft: q(loft), adj, late, fx: q(Math.cos(af)), fy: q(Math.sin(af)), bendDeg: Math.round(bend * 180 / Math.PI) };
   }
-  // v20 shot input: shared, frame-rate-independent interpretation (shotinput.js) — same code the executability QA drives
+  // v20 shot input: shared, frame-rate-independent interpretation (shotinput.js): same code the executability QA drives
   const SI = window.ShotInput || null;
   function siOpts(extra) { const k = G.keys; return Object.assign({ C, Sim, dragToWorld, scheme: G.scheme, tier: G.tier, hx: G.S.bat.hx, hz: G.S.bat.hz, open: G.S.bat.open, loftKey: !!G.loftKey,
     keys: { w: !!(k.w || k.arrowup), s: !!(k.s || k.arrowdown), a: !!(k.a || k.arrowleft), d: !!(k.d || k.arrowright) } }, extra || {}); }
@@ -195,10 +195,10 @@
   function makeFeedback(S) {
     const d = S.debug, sw = S.bat.swing, lines = []; let col = '#fff';
     if (!sw) lines.push(S.result && S.result.how === 'BOWLED' ? 'NO SWING' : 'LEFT');
-    else if (d.timingErrMs === undefined) lines.push(sw.tick > S.releaseTick + 2 * C.hz ? 'TOO LATE' : 'SWUNG — MISSED PLANE');
+    else if (d.timingErrMs === undefined) lines.push(sw.tick > S.releaseTick + 2 * C.hz ? 'TOO LATE' : 'SWUNG: MISSED PLANE');
     else { const e = d.timingErrMs; const t = Math.abs(e) <= 15 ? 'PERFECT' : Math.abs(e) <= 40 ? (e < 0 ? 'SLIGHTLY EARLY' : 'SLIGHTLY LATE') : (e < 0 ? 'EARLY' : 'LATE');
       lines.push(`${t}${Math.abs(e) > 15 ? ' by ' + Math.abs(e) + 'ms' : ''}`); col = Math.abs(e) <= 15 ? '#7dff8a' : Math.abs(e) <= 40 ? '#ffe066' : '#ff8a5c';
-      if (d.contact) lines.push(d.contact.startsWith('miss') ? d.contact.toUpperCase() + (d.contact.includes('over') ? ' — ball too high: ' + (G.touchUI ? 'Back foot (pad down)' : 'Back foot (S)') : d.contact.includes('under') ? ' — ball too low: ' + (G.touchUI ? 'Front foot (pad up)' : 'Front foot (W)') : ' — footwork put you off the line') : d.contact === 'SWEET' ? 'SWEET SPOT' : d.contact === 'CRAMPED' ? 'CRAMPED — no room: it followed you' : d.contact === 'EDGE' ? (d.cramped ? 'EDGE — cramped for room' : d.footwork && d.footwork.stretch > 0.3 ? 'EDGE — stretching, too far across' : 'EDGE — off the line') : `OFF THE MIDDLE (${Math.round(d.sweet * 100)}% sweet)`);
+      if (d.contact) lines.push(d.contact.startsWith('miss') ? d.contact.toUpperCase() + (d.contact.includes('over') ? ': ball too high: ' + (G.touchUI ? 'Back foot (pad down)' : 'Back foot (S)') : d.contact.includes('under') ? ': ball too low: ' + (G.touchUI ? 'Front foot (pad up)' : 'Front foot (W)') : ': footwork put you off the line') : d.contact === 'SWEET' ? 'SWEET SPOT' : d.contact === 'CRAMPED' ? 'CRAMPED: no room: it followed you' : d.contact === 'EDGE' ? (d.cramped ? 'EDGE: cramped for room' : d.footwork && d.footwork.stretch > 0.3 ? 'EDGE: stretching, too far across' : 'EDGE: off the line') : `OFF THE MIDDLE (${Math.round(d.sweet * 100)}% sweet)`);
       if (d.footwork && !d.footwork.matched && Math.abs(d.footwork.faceDeg) >= 3) lines.push(`hips ${d.footwork.hips === 'neutral' ? 'square on' : d.footwork.hips} for that shot: face ${d.footwork.faceDeg < 0 ? 'closed' : 'open'} ${Math.abs(Math.round(d.footwork.faceDeg))}°`);
       if (S.hit && d.exitAngleDeg !== undefined && G.aimAtSwing !== undefined) { const off = Math.round(d.exitAngleDeg - G.aimAtSwing); if (Math.abs(off) >= 3) lines.push(`face ${Math.abs(off)}° ${off > 0 ? 'open (to off)' : 'closed (to leg)'}`); } }
     if (sw && sw.adj > 1) lines.push(`late adjust ${sw.adj >= 0 ? '+' : ''}${Math.round(sw.adj)}°${d.scatter !== undefined ? ` · control −${Math.round(d.scatter / C.flickCtl.maxScatter * 100)}%` : ''}`);
@@ -365,7 +365,7 @@
       for (let i = 1; i < tr.length; i++) { const a = i / tr.length; if (seg3(ctx, tr[i - 1][0], tr[i - 1][1], tr[i - 1][2], tr[i][0], tr[i][1], tr[i][2])) { ctx.strokeStyle = `rgba(255,220,180,${(0.08 + 0.35 * a).toFixed(2)})`; ctx.lineWidth = 1 + 1.5 * a; ctx.stroke(); } }
     } else if (S.phase === 'runup') G.ballTrail = [];
     actors.push({ always: true, x: B.x, y: B.y, fn: () => { if (!showBall) return; const sh = proj(B.x, B.y, 0); if (sh[2] < 0) return; const shx = sh[0], shy = sh[1], k = pxPerM(sh[2]);
-      // stronger, tighter contact shadow — darker when low so height reads
+      // stronger, tighter contact shadow: darker when low so height reads
       const sw2 = Math.max(3.2, 0.13 * k * (1 + B.z * 0.18)); ctx.beginPath(); ctx.ellipse(shx, shy, sw2, sw2 * 0.42, 0, 0, 6.2832); ctx.fillStyle = `rgba(0,0,0,${Math.max(0.22, 0.72 - B.z * 0.11)})`; ctx.fill();
       const bp = proj(B.x, B.y, B.z); if (bp[2] < 0) return; if ((G.stalk || true) && B.z > 0.12) { ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.55, 0.2 + B.z * 0.12)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(bp[0], bp[1]); ctx.stroke(); }
       const r = Math.max(3, C.ballR * 2.4 * pxPerM(bp[2])); circ(ctx, bp[0], bp[1], r); ctx.fillStyle = '#d22'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1;
@@ -514,7 +514,7 @@
     const bw = Math.min(W - 16 - SAFE.l - SAFE.r, 400), bx = Math.max(SAFE.l + 8, W / 2 - bw / 2), wrap = (t, font, max) => { ctx.font = font; const out = []; let line = ''; for (const w of String(t).split(' ')) { const tr = line ? line + ' ' + w : w; if (ctx.measureText(tr).width > max && line) { out.push(line); line = w; } else line = tr; } if (line) out.push(line); return out; };
     const rows = []; wrap(f.lines[0], 'bold 26px system-ui', bw - 16).forEach(t => rows.push({ t, font: 'bold 26px system-ui', h: 28, col: f.col }));
     for (let i = 1; i < f.lines.length; i++) { const col = i === f.lines.length - 1 && G.S.result ? (f.out ? '#ff6b6b' : '#ffd34d') : '#fff'; wrap(f.lines[i], 'bold 15px system-ui', bw - 16).forEach(t => rows.push({ t, font: 'bold 15px system-ui', h: 21, col, last: i === f.lines.length - 1 })); }
-    if (done) wrap(G.ball >= C.ballsPerInnings || G.wkts >= C.wickets ? `Innings over ${G.runs}/${G.wkts} — tap for new innings` : (G.touchUI ? 'tap for next ball' : 'click / Space for next ball'), '12px system-ui', bw - 16).forEach(t => rows.push({ t, font: '12px system-ui', h: 18, col: '#ddd', last: true }));
+    if (done) wrap(G.ball >= C.ballsPerInnings || G.wkts >= C.wickets ? `Innings over ${G.runs}/${G.wkts}: tap for new innings` : (G.touchUI ? 'tap for next ball' : 'click / Space for next ball'), '12px system-ui', bw - 16).forEach(t => rows.push({ t, font: '12px system-ui', h: 18, col: '#ddd', last: true }));
     const needH = 14 + rows.reduce((s, r) => s + r.h, 0), slot = pickSlot(freeSlots(controlRects(), bx, bx + bw, fitTopMin || SAFE.t + 6), y0 - 34, needH) || [y0 - 34, H - SAFE.b];
     let avail = slot[1] - slot[0] - 14 - rows.filter(r => r.last).reduce((s, r) => s + r.h, 0); const keep = []; for (const r of rows) { if (r.last) { keep.push(r); continue; } if (avail - r.h < 0) continue; keep.push(r); avail -= r.h; } // the result line(s) always stay
     const top = slot[0], hh = 14 + keep.reduce((s, r) => s + r.h, 0); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(bx, top, bw, hh); window.__ssFbRect = { t: f.t, x0: bx, y0: top, x1: bx + bw, y1: top + hh };

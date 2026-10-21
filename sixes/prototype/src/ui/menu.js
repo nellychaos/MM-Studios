@@ -1,11 +1,11 @@
-import { liveryCanvas, batHeroCanvas } from '../bats.js';
+import { liveryCanvas, batHeroCanvas } from '../../../../smash/kit3d.js'; // the shared kit's bat art (art/kit/KIT.md section 6), as in the game
 import { shotCardsHTML } from './shotcards.js';
 import { dual, modelHTML } from './controls.js';
 import { createBallHero, ballFor } from '../ball_hero.js';
 const HERO = {}; // cached hero renders (dataURL) per bat id
 import { createHUD } from './hud.js';
 import { overs } from './innings.js';
-// Scout Sixes menus v2 — "the broadcast in your feed" (brief §8, Board D).
+// Scout Sixes menus v2: "the broadcast in your feed" (brief §8, Board D).
 // Dark plates over the live venue, cream scorecard paper for lists, orange = Scout + the one primary action.
 // Official Scout silhouette only (faceless, unaltered). Publisher credit (v25.1): MM ears mark + 'Published by MM Studios', loading screen and Settings > About only; never the wordmark.
 // No money, odds, betting language, or external brand links. Cricket copy only (§7.6).
@@ -255,7 +255,7 @@ export function createMenu(opts) {
     const cards = Object.keys(C.bats || {}).map(id => { const B = C.bats[id], sel = state.bat === id ? ' is-sel' : '';
       let img = HERO[id] || ''; if (!img) try { img = HERO[id] = batHeroCanvas(id, 240, 380).toDataURL(); } catch (e) {}
       return `<button class="ss-card ss-card--bat${sel}" data-act="pick-bat" data-bat="${id}">
-        <div class="ss-bat-art"><img class="ss-bat-hero" src="${img}" alt="${esc(B.name)} — face and edge" width="120" height="190"></div>
+        <div class="ss-bat-art"><img class="ss-bat-hero" src="${img}" alt="${esc(B.name)}: face and edge" width="120" height="190"></div>
         <div><div class="ss-card-title">${esc(B.name)}</div><div class="ss-card-blurb">${esc(B.blurb)}</div></div>
         <div class="ss-batstats"><label>Sweet spot</label>${bars(B.sweetSize, 0.85, 1.2)}<label>Pick-up</label>${bars(0.6 - B.balance, 0.03, 0.11)}<label>Mass</label>${bars(B.mass, 1.08, 1.3)}<label>Edges</label>${bars(B.edgeMm, 36, 45)}</div><div class="ss-card-blurb" style="opacity:.75">${B.mass.toFixed(2)} kg · balance ${Math.round(B.balance * 100)} cm · middle ${Math.round(B.sweetPos * 100)} cm up · ${B.edgeMm} mm edges · COR ${B.cor.toFixed(2)}</div>
       </button>`; }).join('');
@@ -344,7 +344,7 @@ export function createMenu(opts) {
     const scout = I.batters(C, vid)[0];
     const verdict = scout.r >= 100 ? 'A ton.' : scout.r >= 50 ? (scout.out ? 'Fifty.' : 'Fifty, not out.') : (scout.out && scout.r === 0 ? (scout.b === 1 ? 'Golden duck.' : 'Out for a duck.') : allOut ? 'All out.' : 'Innings complete.');
     const batRows = I.batters(C, vid).filter(b => b.b > 0 || b.id < 2).map(b => `<div class="ss-batrow"><span>${esc(b.name)}${b.out ? '' : '*'}</span><span class="n">${b.r}</span><span class="b">${b.b}</span><span class="how">${b.out ? esc(b.out) : 'not out'}${b.f4 || b.f6 ? ` · ${b.f4}×4 ${b.f6}×6` : ''}</span></div>`).join('');
-    const bowlRows = I.bowlers(C, vid).map(b => `<div class="ss-batrow"><span>${esc(b.name)}</span><span class="n">${b.w}–${b.r}</span><span class="b">${overs(b.b)}</span></div>`).join('');
+    const bowlRows = I.bowlers(C, vid).map(b => `<div class="ss-batrow"><span>${esc(b.name)}</span><span class="n">${b.w}-${b.r}</span><span class="b">${overs(b.b)}</span></div>`).join('');
     let overRows = '';
     for (let o = 0; o * 6 < Math.max(balls, 1); o++) {
       const seg = log.slice(o * 6, o * 6 + 6); const runs = seg.reduce((a, c) => a + (+c || 0), 0);

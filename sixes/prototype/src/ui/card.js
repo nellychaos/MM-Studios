@@ -36,7 +36,7 @@ function timingSVG(ms) { const w = 58, h = 16, mid = w / 2, pz = 15 / 80 * (w / 
   return `<svg class="tm" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-label="timing ${has ? (ms < -15 ? 'early' : ms > 15 ? 'late' : 'perfect') : 'none'}">
     <rect x="3" y="7" width="${w - 6}" height="4" rx="2" fill="rgba(255,138,92,.55)"/><rect x="${mid - wz}" y="7" width="${wz * 2}" height="4" fill="rgba(255,224,102,.7)"/>
     <rect x="${mid - pz}" y="6" width="${pz * 2}" height="6" rx="1" fill="${GOOD}"/><text x="2" y="5.5" font-size="5.5" fill="${DIM}" font-family="sans-serif">E</text><text x="${w - 6}" y="5.5" font-size="5.5" fill="${DIM}" font-family="sans-serif">L</text>
-    ${has ? `<path d="M${x - 4} 1 L${x + 4} 1 L${x} 7 Z" fill="${c}" stroke="#000" stroke-width=".6"/><rect x="${x - 1}" y="6" width="2" height="7" fill="${c}"/>` : `<text x="${mid - 2}" y="15.5" font-size="7" fill="${DIM}">–</text>`}</svg>`; }
+    ${has ? `<path d="M${x - 4} 1 L${x + 4} 1 L${x} 7 Z" fill="${c}" stroke="#000" stroke-width=".6"/><rect x="${x - 1}" y="6" width="2" height="7" fill="${c}"/>` : `<text x="${mid - 2}" y="15.5" font-size="7" fill="${DIM}">-</text>`}</svg>`; }
 // stroke glyph: the batter at the centre of a mini field, an arrow along the shot direction (0 = straight back, + = off side, right on screen)
 function strokeSVG(dirDeg, kind, lofted) { const s = 24, c = 12, r = 10.5; let arrow = '';
   if (kind === 'leave') arrow = `<path d="M${c} ${c + 6} L${c} ${c - 6}" stroke="#fff7ea" stroke-width="2" stroke-linecap="round"/><path d="M${c - 4} ${c - 3} L${c} ${c - 7} L${c + 4} ${c - 3}" fill="none" stroke="#fff7ea" stroke-width="1.6"/>`;
