@@ -49,7 +49,7 @@
       launch: '2026-10-20', pickSalt: 'smash-daily-', seedSalt: 'seed-',   // keeps the picks and seeds Smash already uses
       rules: { to: 7, by: 2 },
       daily: { pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'] },
-      cast: { dusty: 'Dusty Warren', borg: 'Bunny Borg', martina: 'Martina Navrabbitova', chomp: 'Michael Chomp', pete: 'Pete Hopras', steffi: 'Steffi Grass' },
+      cast: { dusty: 'Dusty Moonballer', borg: 'Bjorn Boing', martina: 'Martina Navrabbitova', chomp: 'Michael Chomp', pete: 'Pete Hopras', steffi: 'Steffi Grass' },
       places: { grass: { label: 'Grass', city: 'London SW19' }, hard: { label: 'Hard court', city: 'Melbourne' }, clay: { label: 'Clay', city: 'Paris' } },
       // today's challenge from the daily pick (same maths as Smash daily.js)
       describe(P) { const d = this.daily, opp = d.pool[P.h % d.pool.length], surface = d.surfaces[(P.h >>> 8) % d.surfaces.length], pl = this.places[surface];

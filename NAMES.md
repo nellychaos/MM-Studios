@@ -16,8 +16,8 @@ Sixes names come from the `sixes` branch (worktree `~/scout-games-sixes`): `src/
 
 | Name | What | Game | Brand |
 |---|---|---|---|
-| Dusty Warren | opponent | Smash | |
-| Bunny Borg | opponent | Smash | |
+| Dusty Moonballer | opponent | Smash | |
+| Bjorn Boing | opponent | Smash | |
 | Martina Navrabbitova | opponent | Smash | |
 | Michael Chomp | opponent | Smash | |
 | Pete Hopras | opponent | Smash | |

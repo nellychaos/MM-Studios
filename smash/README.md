@@ -70,7 +70,7 @@ The checks live in `sim.drillCheck`. In the tests, the reading bot scores 19-20 
 
 ## Surfaces and tempo
 
-Grass plays fast and clay slow, from two real effects: the bounce (grass: low COR and low friction, so the ball skids through low and keeps its pace; clay: high friction, so the ball grips, slows and sits up) and court position (players hug the baseline on grass and play from well back on clay, so they meet the ball earlier or later). `node tools/tempo.js steffi` measures it: about 1.5 s between shots on grass, 1.75 s on hard and 2.0 s on clay. Each legend also has a favourite surface (`comfort` in the opponent config): Pete Hopras and Martina are at home on grass, Bunny Borg and Michael Chomp on clay.
+Grass plays fast and clay slow, from two real effects: the bounce (grass: low COR and low friction, so the ball skids through low and keeps its pace; clay: high friction, so the ball grips, slows and sits up) and court position (players hug the baseline on grass and play from well back on clay, so they meet the ball earlier or later). `node tools/tempo.js steffi` measures it: about 1.5 s between shots on grass, 1.75 s on hard and 2.0 s on clay. Each legend also has a favourite surface (`comfort` in the opponent config): Pete Hopras and Martina are at home on grass, Bjorn Boing and Michael Chomp on clay.
 
 Racquet names are puns on the real brands: Cabbagehead Speed MP 100 (Head), Wilsnout Pro Stalk 97 (Wilson), Rabbolat Pure Hare-o 100 (Babolat) and Prance Hyper Nibbler 110 (Prince). The balls are SLAZENGRAZER (grass), DUNLOPEAR (hard) and PENNY BUN (clay). Names rule (Nelson, 2026-10-21): every name is unique, funny and not repetitive; no name part is used twice across players, racquets and balls.
 
@@ -89,7 +89,7 @@ The coach and the reading test bot use the same read (`sim.readBall`): high ball
 
 ## Opponents send different problems
 
-Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, short angle, deep moonball). `node tools/variety.js` prints what each one sends Scout. On hard court the median contact height is about 0.86 m against Steffi Grass (flat and slice) and about 1.77 m against Bunny Borg (heavy topspin). The test bot that reads the ball (S against high balls, W on short balls, lift on low balls, flat on comfortable balls inside the court) beats the neutral bot against Borg and Chomp, 58% to 49%.
+Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, short angle, deep moonball). `node tools/variety.js` prints what each one sends Scout. On hard court the median contact height is about 0.86 m against Steffi Grass (flat and slice) and about 1.77 m against Bjorn Boing (heavy topspin). The test bot that reads the ball (S against high balls, W on short balls, lift on low balls, flat on comfortable balls inside the court) beats the neutral bot against Borg and Chomp, 58% to 49%.
 
 ## Files
 
