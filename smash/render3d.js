@@ -217,6 +217,6 @@ R.render = st => {
   const pp = parts.geometry.attributes.position, pc = parts.geometry.attributes.color, Q = G.vis.parts; let n = 0;
   for (const q of Q) { if (n >= 80) break; pp.setXYZ(n, q.x, q.z, -q.y); const c = q.col.split(',').map(v => +v / 255); pc.setXYZ(n, c[0], c[1], c[2]); n++; }
   parts.geometry.setDrawRange(0, n); pp.needsUpdate = pc.needsUpdate = true;
-  ballDeco.setResolution(W * dpr, H * dpr); if (showBall) ball.scale.multiplyScalar(ballMinSize(ball, camera, H)); // never under 6 px
+  ballDeco.setResolution(W * dpr, H * dpr); if (showBall) ball.scale.multiplyScalar(Math.sqrt(ballMinSize(ball, camera, H))); // a soft boost: a far ball stays visible (with its dark ring) but still grows as it comes closer; the full 6 px minimum made it look bigger far away
   renderer.render(scene, camera);
 };
