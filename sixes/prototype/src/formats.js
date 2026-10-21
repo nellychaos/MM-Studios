@@ -51,8 +51,8 @@ export const BOWLER_PUNS = {
 };
 const VENUE_PUNS = {
   subcontinent: { offspin: 'Anil Crumble', quick: 'Wasim Hakram' },
-  english: { trundler: 'Jimmy Hopperson', quick: 'Jimmy Hopperson' },
-  aussie: { express: 'Curtly Ambrabbit' }
+  english: { trundler: 'Jimmy Andersprout', quick: 'Jimmy Andersprout' },
+  aussie: { express: 'Curtly Ambush' }
 };
 export const bowlerPun = (id, vid) => (VENUE_PUNS[vid] && VENUE_PUNS[vid][id]) || BOWLER_PUNS[id] || id;
 
