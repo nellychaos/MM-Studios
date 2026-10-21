@@ -225,7 +225,7 @@ root                       ground, between the feet (root motion lives here)
 |---|---|---|---|
 | `idle` | both | yes | Weight shift, breath, ear twitch, one glance. Signature ears. Built |
 | `ready` | Smash | yes | Low ready stance, racquet in front, weight on the toes, small bounce. Built |
-| `walk` | both | yes | Between points; to the crease |
+| `walk` | both | yes | Between points; to the crease. Built |
 | `run`, `sprint` | both | yes | In place, with `speed` in the sidecar. Ears stream back. Built |
 | `shuffle_L`, `shuffle_R` | Smash | yes | Side steps along the baseline |
 | `backpedal` | Smash | yes | |
@@ -236,9 +236,9 @@ root                       ground, between the feet (root motion lives here)
 | `serve` | Smash | no | Toss (left paw), trophy pose, swing up, land inside the court. Root motion forward. Built |
 | `volley_fh`, `volley_bh` | Smash | no | Short punch, no swing. Built |
 | `smash` | Smash | no | Overhead: point at the ball with the left paw, then swing. Built |
-| `dive` | both | no | Full stretch, ears trail. Root motion |
-| `celebrate` | both | no | Fist pump, ear flick, small hop. Faces the camera |
-| `dejected` | both | no | Ears droop, shoulders drop, head down |
+| `dive` | both | no | Full stretch, ears trail. Sixes: `dive_L`, `dive_R`, `run_dive`. Built |
+| `celebrate` | both | no | Fist pump, ear flick, small hop. Faces the camera. Built |
+| `dejected` | both | no | Ears droop, shoulders drop, head down. Built |
 | `bat_stance` | Sixes | yes | Side on, bat tapped at the crease. Built |
 | `cover_drive` | Sixes | no | Front-foot cover drive. Built |
 | `fdef`, `bdef` | Sixes | no | Forward and back defence: dead bat, soft hands, head over the ball. Built |
@@ -252,6 +252,8 @@ root                       ground, between the feet (root motion lives here)
 | `run_bat` | Sixes | yes | Run with the bat. Built |
 | `run_turn`, `run_dive` | Sixes | no | Turn at the crease (hop-turn), and the dive to make the ground. Built |
 | `celebrate_six` | Sixes | no | Bat raised, ears up |
+| `bowl_pace`, `bowl_spin` | Sixes | no | Bowler deliveries with the release event. Built |
+| fielding cast | Sixes | mixed | Ready, walk, pickup throw, catches, dives, slide, fumble, drop, reactions, keeper, umpire signals, non-striker (27 clips, RIGGING.md section 4). Built |
 
 ## 15. Deliverables and file naming
 
