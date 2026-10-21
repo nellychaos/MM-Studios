@@ -129,6 +129,15 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | New `scout_clips.glb` (348 KB): the skeleton and the 8 clips, no mesh, material or morph target | Phones load `scout_lod1.glb` plus this file instead of the 782 KB `scout.glb`. All 38 animated bones bind by name to the LOD skeleton |
 | `scripts/compare_versions.py` and `renders/shape_pass_before_after.png` | Front and side silhouettes and the Follow view, before and after |
 
+### v4 (2026-10-21): balance, shoulders, creases
+
+| Change | Why |
+|---|---|
+| Bottom narrower and shallower (belly half-width 0.293 to 0.276 m, seat depth 0.232 to 0.214 m), mid torso back toward v2, a slightly wider arm root, the tail moved onto the seat | Nelson: v3 read as an hourglass with no shoulder, too bottom-heavy, and had lost the upright balance of the original. v4 keeps v3's fuller neck and smaller cheeks (`renders/shape_pass_v21_v3_v4.png`) |
+| Outline width map: vertex group `outline_w` in Blender (Solidify thickness), float attribute `_OUTLINE` (0..1) in the glb | Inside creases (armpits, between the legs, ear roots) one part's inverted hull showed through the gap as a sliver. Only surfaces that face each other across a crease lose the line, so silhouettes and joints keep it |
+| The same map switches the rim light off inside creases (colour attribute `crease` in Blender, `_OUTLINE` in the viewer) | The last armpit sliver was the rim light catching the grazing surfaces in the crease |
+| Hip and thigh weights Laplacian-smoothed over the lower body | The fold on the forehand's deep right-leg load (`renders/armpit_fold_v3_v4.png`) |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

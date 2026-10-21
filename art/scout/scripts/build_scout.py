@@ -97,6 +97,19 @@ def build_face_obj(body, rig, face_mat):
     return fob
 
 
+def limit_normalize(ob, bone_names, limit=4):
+    """At most `limit` bone weights per vertex, normalised (other vertex groups are left alone)."""
+    idx = {g.index: g.name for g in ob.vertex_groups if g.name in bone_names}
+    for v in ob.data.vertices:
+        ws = sorted(((g.group, g.weight) for g in v.groups if g.group in idx and g.weight > 1e-5), key=lambda x: -x[1])
+        keep, drop = ws[:limit], ws[limit:]
+        for gi, _ in drop:
+            ob.vertex_groups[gi].remove([v.index])
+        tot = sum(w for _, w in keep)
+        for gi, w in keep:
+            ob.vertex_groups[gi].add([v.index], w / tot if tot > 0 else 0.0, 'REPLACE')
+
+
 def make_lod(body, rig, name, ratio):
     """A mesh object with the subdivision applied, optionally decimated; skinned to the rig."""
     select_only([body])
@@ -118,8 +131,21 @@ def make_lod(body, rig, name, ratio):
         d.use_symmetry = True
         d.symmetry_axis = 'X'
         bpy.ops.object.modifier_apply(modifier=d.name)
-    bpy.ops.object.vertex_group_limit_total(limit=4)
-    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    # the outline width map ships as a float attribute _OUTLINE (0..1) for the game's outline shader
+    og = ob.vertex_groups.get('outline_w')
+    if og is not None:
+        att = ob.data.attributes.new('_OUTLINE', 'FLOAT', 'POINT')
+        for v in ob.data.vertices:
+            w = 1.0
+            for gg in v.groups:
+                if gg.group == og.index:
+                    w = gg.weight
+            att.data[v.index].value = w
+        ob.vertex_groups.remove(og)
+    for an in ('region', 'ear_s', 'crease'):
+        if an in ob.data.attributes:
+            ob.data.attributes.remove(ob.data.attributes[an])
+    limit_normalize(ob, {bb.name for bb in rig.data.bones if bb.use_deform}, 4)
     ob.parent = rig
     a = ob.modifiers.new('Armature', 'ARMATURE')
     a.object = rig
@@ -147,7 +173,7 @@ def export_glb(path, rig, mesh_objs, mats, animations=True):
         export_animations=animations, export_animation_mode='ACTIONS', export_force_sampling=True,
         export_frame_step=1, export_optimize_animation_size=True, export_anim_single_armature=True,
         export_reset_pose_bones=True, export_rest_position_armature=True,
-        export_extras=False, export_lights=False, export_cameras=False)
+        export_extras=False, export_lights=False, export_cameras=False, export_attributes=True)
     for o, m in outlines:
         m.show_viewport = m.show_render = True
     L.link_for_export(mats, False)
@@ -187,7 +213,19 @@ def main():
     sub = body.modifiers.new('Subdivision', 'SUBSURF')
     sub.levels = sub.render_levels = 1
     sub.uv_smooth = 'NONE'
-    L.add_outline(body, OUTLINE_W, 1)
+    og = R.outline_weights(body)
+    # the same map as a colour attribute, for the toon material's rim (no rim inside creases);
+    # objects without it (props) read white, i.e. full rim
+    ca = body.data.color_attributes.new('crease', 'FLOAT_COLOR', 'POINT')
+    for v in body.data.vertices:
+        w = 1.0
+        for gg in v.groups:
+            if gg.group == og.index:
+                w = gg.weight
+        ca.data[v.index].color = (w, w, w, 1.0)
+    om = L.add_outline(body, OUTLINE_W, 1)
+    om.vertex_group = 'outline_w'
+    om.thickness_vertex_group = 0.0      # weight 0 = no outline (inside creases), 1 = full width
     face = build_face_obj(body, rig, face_mat)
     racquet = L.prop_object(L.build_racquet(), 'prop_racquet', toon, outline, rig, 'hand_R_prop', OUTLINE_W * 0.7)
     bat = L.prop_object(L.build_bat(), 'prop_bat', toon, outline, rig, 'hand_R_prop', OUTLINE_W * 0.7)

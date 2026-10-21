@@ -174,6 +174,8 @@ Two three.js facts this protocol handles (both found by measuring, not assumed):
 
 Files for the games: `scout.glb` (full model and clips), `scout_lod1.glb` and `scout_lod2.glb` (mesh only), `scout_clips.glb` (clips only; bind it to any LOD, the bone names are identical), `scout_anims.json`, `runtime/scout_rig.js`.
 
+The body mesh carries a float attribute `_OUTLINE` (0..1; three.js loads it as `geometry.attributes._outline`). Multiply the outline hull's push-out by it, and the rim light too: it is 0 inside creases (armpits, between the legs, ear roots), where a full-width line or rim shows as a sliver, and 1 everywhere else. `viewer.html` shows both (`makeHull`, `toonFrom`).
+
 How the games should use it:
 - **Smash:** the sim already knows the contact tick, point and stroke. Start the clip so its `contact_time` lands on the contact tick, and pass the sim's contact point as `contactTarget`. Drive running and shuffles from the sim (root motion is in place for these), and fire `split_step` on the opponent's contact.
 - **Sixes:** the batting IK in `applyFrame` can be replaced by the clips plus the warp (the bat is on `hand_R_prop`, the top paw is solved by the warp as well). Sixes needs the retarget notes in `NOTES.md` section 9 for its own FK code.

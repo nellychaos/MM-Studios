@@ -121,8 +121,17 @@ def toon_material(name, palette, rim_strength=0.55, threshold=0.08, bands=2):
     bwr = nt.nodes.new('ShaderNodeRGBToBW')
     nt.links.new(ro, bwr.inputs[0])
     nt.links.new(bwr.outputs[0], sc.inputs[0])
+    # no rim inside creases (armpits, between the legs): the crease map is the outline width map
+    cattr = nt.nodes.new('ShaderNodeVertexColor')
+    cattr.layer_name = 'crease'
+    cm = nt.nodes.new('ShaderNodeMath')
+    cm.operation = 'MULTIPLY'
+    nt.links.new(sc.outputs[0], cm.inputs[0])
+    sep = nt.nodes.new('ShaderNodeSeparateColor')
+    nt.links.new(cattr.outputs['Color'], sep.inputs[0])
+    nt.links.new(sep.outputs[0], cm.inputs[1])
     fin, ff, fa, fb, fo = _mix(nt, 'MIX')
-    nt.links.new(sc.outputs[0], ff)
+    nt.links.new(cm.outputs[0], ff)
     nt.links.new(xo, fa)
     fb.default_value = lin(P.COL['rim'])
     em = nt.nodes.new('ShaderNodeEmission')

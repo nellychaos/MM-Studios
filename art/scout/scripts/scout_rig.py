@@ -226,7 +226,78 @@ def weight_body(body, rig):
                     w['hips'] = w.get('hips', 0.0) + w[th] - cap
                     w[th] = cap
         setw(v, w)
+    smooth_lower_weights(body, iterations=6)
     return failed
+
+
+def smooth_lower_weights(body, iterations=6, zmax=0.50):
+    """Laplacian-smooth the hip and thigh weights over the lower body (core region only), then renormalise.
+    A steep thigh-to-hips change on the belly folded the skin in deep loads (the forehand's right leg)."""
+    me = body.data
+    reg = me.attributes['region'].data
+    groups = {g.name: g.index for g in body.vertex_groups}
+    names = [n for n in ('hips', 'thighL', 'thighR', 'spine') if n in groups]
+    idx = [groups[n] for n in names]
+    verts = [v.index for v in me.vertices if reg[v.index].value == G.REG_CORE and v.co.z < zmax]
+    vset = set(verts)
+    nbr = {i: [] for i in verts}
+    for e in me.edges:
+        a, b = e.vertices
+        if a in vset and b in vset:
+            nbr[a].append(b)
+            nbr[b].append(a)
+    def wget(i):
+        d = {g.group: g.weight for g in me.vertices[i].groups}
+        return [d.get(k, 0.0) for k in idx]
+    W = {i: wget(i) for i in verts}
+    other = {i: sum(g.weight for g in me.vertices[i].groups if g.group not in idx) for i in verts}
+    for _ in range(iterations):
+        new = {}
+        for i in verts:
+            if not nbr[i]:
+                new[i] = W[i]
+                continue
+            avg = [sum(W[j][c] for j in nbr[i]) / len(nbr[i]) for c in range(len(idx))]
+            new[i] = [0.5 * W[i][c] + 0.5 * avg[c] for c in range(len(idx))]
+        W = new
+    for i in verts:
+        tot = sum(W[i])
+        room = max(0.0, 1.0 - other[i])
+        for c, gi in enumerate(idx):
+            w = W[i][c] / tot * room if tot > 1e-6 else 0.0
+            if w > 1e-4:
+                body.vertex_groups[gi].add([i], w, 'REPLACE')
+            else:
+                body.vertex_groups[gi].remove([i])
+
+
+def outline_weights(body, d0=0.012, d1=0.055):
+    """Outline width map (0..1) in the vertex group 'outline_w'. Where a surface faces another part across
+    a crease (armpit, between the legs, ear roots), the inverted hull of one part shows through the gap as a
+    sliver. The width fades out there. Only surfaces that face each other count: the vector to the nearest
+    vertex of another part must point along the vertex normal, so joints and open silhouettes keep the line."""
+    from mathutils.kdtree import KDTree
+    me = body.data
+    reg = me.attributes['region'].data
+    fam = lambda r: 0 if r == G.REG_CORE else r
+    trees = {}
+    for f in {fam(reg[v.index].value) for v in me.vertices}:
+        pts = [v for v in me.vertices if fam(reg[v.index].value) != f]
+        t = KDTree(len(pts))
+        for v in pts:
+            t.insert(v.co, v.index)
+        t.balance()
+        trees[f] = t
+    g = body.vertex_groups.get('outline_w') or body.vertex_groups.new(name='outline_w')
+    for v in me.vertices:
+        f = fam(reg[v.index].value)
+        d = d1
+        n = v.normal
+        for co, j, dist in trees[f].find_n(v.co, 10):
+            if dist < d and dist > 1e-6 and (co - v.co).normalized().dot(n) > 0.35:
+                d = dist
+        g.add([v.index], smoothstep(d0, d1, d), 'REPLACE')
+    return g
 
 
 # ---------------------------------------------------------------------------

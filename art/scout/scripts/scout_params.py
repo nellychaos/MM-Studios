@@ -11,24 +11,24 @@ SCALE = 1.0  # change this one number to resize Scout (1.0 = 1.64 m to the ear t
 # Core loft: body + neck + head. Control rows: (z, rx half width, yf front, yb back, yc centre shift)
 # ---------------------------------------------------------------------------
 CORE_ROWS = [
-    # v3 (2026-10-21): a softer pear. The weight still sits low, but the seat and belly bulge less, the upper
-    # back and chest are fuller, and the neck is filled at the back and front, so the line from the head
-    # to the hips is one soft curve from every side (v2 read as a ball on a narrow cone: an "upside-down
-    # light bulb" with a waist ridge, a dark band under the chin and a thin neck from behind).
-    (0.150, 0.222, 0.168, 0.186, 0.004),
-    (0.190, 0.255, 0.200, 0.218, 0.002),
-    (0.250, 0.279, 0.228, 0.232, 0.000),
-    (0.320, 0.292, 0.242, 0.232, -0.003),
-    (0.380, 0.293, 0.244, 0.224, -0.004),
-    (0.450, 0.284, 0.236, 0.212, -0.003),
-    (0.550, 0.260, 0.215, 0.198, 0.000),
-    (0.650, 0.236, 0.193, 0.184, 0.003),
-    (0.750, 0.210, 0.170, 0.168, 0.004),
-    (0.850, 0.180, 0.150, 0.158, 0.004),
-    (0.915, 0.161, 0.143, 0.156, 0.002),
-    (0.955, 0.155, 0.142, 0.156, -0.001),
-    (0.990, 0.170, 0.150, 0.158, -0.005),
-    (1.030, 0.186, 0.157, 0.160, -0.010),
+    # v4 (2026-10-21). v3 filled the neck but also widened the seat and the mid torso: the body read as an
+    # hourglass, the arms sank into the sides (no shoulder) and it sat too bottom-heavy. v4 keeps the softer
+    # neck and cheeks, makes the bottom a little narrower and shallower (more upright, less pear), and
+    # brings the mid torso back toward v2 so the arms and the sloped shoulders read again.
+    (0.150, 0.214, 0.160, 0.176, 0.004),
+    (0.190, 0.245, 0.190, 0.205, 0.002),
+    (0.250, 0.262, 0.212, 0.214, 0.000),
+    (0.320, 0.274, 0.226, 0.214, -0.003),
+    (0.380, 0.276, 0.230, 0.208, -0.004),
+    (0.450, 0.268, 0.224, 0.198, -0.003),
+    (0.550, 0.250, 0.208, 0.186, 0.000),
+    (0.650, 0.220, 0.186, 0.170, 0.003),
+    (0.750, 0.196, 0.164, 0.157, 0.004),
+    (0.850, 0.181, 0.146, 0.150, 0.004),   # a slightly fuller shoulder line
+    (0.915, 0.160, 0.140, 0.150, 0.002),
+    (0.955, 0.153, 0.138, 0.150, -0.001),
+    (0.990, 0.168, 0.148, 0.154, -0.005),
+    (1.030, 0.186, 0.157, 0.158, -0.010),
     (1.062, 0.191, 0.160, 0.158, -0.012),
     (1.100, 0.186, 0.160, 0.160, -0.013),
     (1.150, 0.171, 0.151, 0.156, -0.012),
@@ -53,10 +53,10 @@ BROW = dict(z=1.120, zw=0.030, ang=28.0, angw=14.0, amp=0.0)   # soft eye socket
 # Arms (left side, +X; the right side mirrors). Centre-line control points and radii.
 # ---------------------------------------------------------------------------
 ARM_PATH = [  # (point, radius_forward, radius_side). v3: the arm is 2 cm longer and the paw smaller
-    ((0.172, 0.000, 0.832), 0.062, 0.044),   # at the shoulder hole
-    ((0.190, -0.008, 0.790), 0.058, 0.052),
-    ((0.208, -0.016, 0.750), 0.055, 0.051),
-    ((0.226, -0.025, 0.706), 0.052, 0.049),
+    ((0.180, 0.000, 0.834), 0.064, 0.046),   # at the shoulder hole (v4: a little wider: a shoulder corner)
+    ((0.198, -0.008, 0.790), 0.059, 0.053),
+    ((0.214, -0.016, 0.750), 0.055, 0.051),
+    ((0.230, -0.025, 0.706), 0.052, 0.049),
     ((0.242, -0.034, 0.667), 0.050, 0.048),   # elbow loops
     ((0.258, -0.045, 0.630), 0.048, 0.047),
     ((0.274, -0.058, 0.594), 0.046, 0.045),   # wrist
@@ -66,7 +66,7 @@ ARM_PATH = [  # (point, radius_forward, radius_side). v3: the arm is 2 cm longer
 ]
 ARM_TIP = (0.315, -0.110, 0.458)
 
-SHOULDER = (0.130, 0.000, 0.850)
+SHOULDER = (0.136, 0.000, 0.852)
 ELBOW = (0.212, -0.019, 0.729)   # mid-arm (v3 arm 2 cm longer)
 FOREARM_MID = (0.244, -0.039, 0.660)
 WRIST = (0.274, -0.058, 0.594)
@@ -102,7 +102,7 @@ EAR_BONE_S = [0.0, 0.133, 0.266, 0.397]   # ear0 head, ear1 head, ear2 head, ear
 # ---------------------------------------------------------------------------
 # Tail
 # ---------------------------------------------------------------------------
-TAIL_C = (0.0, 0.262, 0.262)
+TAIL_C = (0.0, 0.222, 0.268)   # v4: sits on the shallower seat
 TAIL_R = (0.060, 0.050, 0.056)
 
 # ---------------------------------------------------------------------------
