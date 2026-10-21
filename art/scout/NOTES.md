@@ -165,6 +165,22 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | Clips with an empty paw (`prop` = `none`) | The viewer hides both props for them |
 | Event paw positions and `handTargets` / `warpHand()` in `runtime/scout_rig.js` | The Sixes fielders and the bowler need the paw on the sim's ball at a named event, as the bat warp does at contact |
 
+### v4.4 (2026-10-21): bowler and fielding cast for Sixes
+
+| Change | Why |
+|---|---|
+| `bowl_pace`, `bowl_spin` with the Sixes phase events (gather, coil, plant, release, follow, settle) | The Sixes bowler timeline, now on the shared rig. RIGGING.md section 4 |
+| 27 cast clips: fielders (ready, walk, pickup throw, five catches, dives both ways with and without the hug, slide, fumble, drop, reactions), keeper (two crouches, take), umpire (stand, four signals), non-striker (backing up, walk with the bat) | Nelson: every Sixes character uses the new rig and clips. Event times follow FIELD_ANIM.md |
+| `pickup_throw` starts 0.1 s before the reach | The Sixes pose code runs the throw at 0.1 s + THROW_T, so the release lands at 0.83 s as in the game |
+| `scripts/export_split.py`: `scout_clips_tennis.glb` and `scout_clips_cricket.glb` | 59 clips make the all-clips file 2.3 MB; the tennis file is 0.52 MB (13 clips) and the cricket file 1.96 MB (50 clips) |
+| Known limits | Scout's short arms keep the bowling release at 1.13 m and the high catch near head height; the game lifts the bowler for the sim's release height. The side dive reads as a dark shape from a low, close camera, because the head turns away; it reads from the broadcast camera |
+
+### v4.5 (2026-10-21): raised-bat celebration, slide miss and dive drop
+
+| Change | Why |
+|---|---|
+| `celebrate_bat` (events raise, wave, lower; happy face), `slide_miss` (events slide, miss, getUp, groan), `dive_drop_L` and `dive_drop_R` (events contact, nearMiss, land, getUp, recover, groan) | Nelson asked for the raised-bat celebration (Sixes item 5), the slide miss (Sixes slideMiss) and the dive drop (Sixes diveDrop). 63 clips in total |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.
@@ -181,7 +197,7 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 - **Separate shells.** The ears, feet and tail are separate shells rooted inside the body. This keeps clean grids and allows swaps (hats, boots). The cel shading does not draw a line where they meet; at very close range the join can show.
 - **No painted texture.** UV0 is the palette only. A full unwrap (UV1) is needed if Nelson later wants painted detail (for example the "imperfect edge" texture of the 2D mark).
 - **Constant tracks.** The exporter drops tracks that do not change. A game must reset the skeleton to the bind pose (or keep every track) before it plays a clip. `viewer.html` shows the fix.
-- **Animation backlog.** Built: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `backhand_slice`, `volley_fh`, `volley_bh`, `serve`, `smash`, `bat_stance`, `cover_drive` the 13 batting strokes (v4.2) and the running clips (v4.3). The rest of the list for both games is in ART_BRIEF.md section 14.
+- **Animation backlog.** Built: `idle`, `ready`, `split_step`, `forehand`, `backhand`, `backhand_slice`, `volley_fh`, `volley_bh`, `serve`, `smash`, `bat_stance`, `cover_drive` the 13 batting strokes (v4.2), the running clips (v4.3), and the bowler and fielding cast (v4.4). The rest of the list for both games is in ART_BRIEF.md section 14.
 - **Sixes rest pose.** See section 9. The Sixes runtime will need a retarget step before it can use this rig.
 
 ## 9. Sixes bone mapping

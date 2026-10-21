@@ -51,7 +51,7 @@ The ball is the subject. It must have the highest contrast in the frame from the
 | Test (red ball) | `#c3142c`, unlit | Cream `#f6efe2` | White `#f2efe6` |
 | T20 under lights (white ball) | `#f7f5ef`, unlit | Dark `#14161c` | Black `#101116` |
 
-- `decorateBall(THREE, ballMesh)` adds the ring; `ballMinSize(ball, camera, viewHeight, radius)` gives the scale that keeps the ball at least 6 px wide.
+- `decorateBall(THREE, ballMesh)` adds the ring; `ballMinSize(ball, camera, viewHeight, radius, { soft: true })` gives the soft size floor: the square root of the factor that would make the ball 6 px wide. Use the soft floor, so the ball keeps growing as it comes toward the batter (a hard 6 px floor makes a far ball shrink as it comes in, as Smash found).
 - The sightscreen sits behind the bowler's arm, beyond the boundary, flat and unlit, 14 m wide and 7.5 m tall. From the batting camera the ball comes out of it.
 - **No other object may share the ball's colour at high saturation.** No red or white crowd clusters right behind the bowler; no red boards.
 
@@ -143,7 +143,7 @@ Reference for the live game today: `refs/sixes_live_melbourne.jpg` (2026-10-21).
 | Live today | Change |
 |---|---|
 | A photographic pitch texture with dark smudges | The generated strip: cracks, footmarks, rough, live grass, crisp creases (section 5) |
-| A red ball on a tan pitch, hard to see | The ball ring, the 6 px minimum and the sightscreen pairing (section 3) |
+| A red ball on a tan pitch, hard to see | The ball ring, the soft size floor and the sightscreen pairing (section 3) |
 | Dark stands with sparse figures | Stepped, cel-shaded stands and the dot crowd in seat rows (sections 4 and 6) |
 | Generic boards | Ground-coloured boards, cream or pale text, no orange blocks behind the bowler |
 | One look for every ground | Three grounds with their own light, sky, skyline and signature objects (section 7) |

@@ -136,3 +136,11 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 - **The stadium** turns 180 degrees at the change of ends; the court does not. A stand the camera sits in or behind is hidden, as a TV camera in the stands never shows the seats under it (the Follow camera is 6.5 m behind Scout, and the Broadcast camera is behind the end stand).
 - **The venues** are being redesigned by the venue art session into `venue3d.js` (`art/venues/STYLE.md`). The current stadium in `buildWorld` is a placeholder.
 - **The kit** comes from `kit3d.js` (the venue art session's module; spec `art/kit/KIT.md`): each player's racquet (with its strings) on the `hand_R_prop` socket in place of the model's `prop_racquet`, rebuilt when the racquet, the strings or the opponent changes; the ball style for each venue (the practice ball for drills and the machine), spun with the sim's spin axis; and the racquet picture in Kit and match.
+
+## Phones
+
+- **App icons:** option D from `art/icons/BRIEF.md` (Scout with a racquet on the plate), made by `art/icons/make_icons.py`, with a maskable icon for Android and a 32 px favicon.
+- **Service worker (`sw.js`):** on the live https site only (`?sw` turns it on locally, `?nosw` off). Code and pages are network first, so a deploy shows at once; art and the pinned three.js files come from the cache and refresh in the background. The game opens offline after one visit. The build stamps the cache name with the commit, so each deploy starts fresh caches. Kill switch if it ever misbehaves: deploy a `sw.js` that calls `self.registration.unregister()` and deletes all caches.
+- **Weak signal:** each model file gets three tries with a pause; if 3D still fails, a toast says the game runs in 2D.
+- **Frame rate:** the pixel ratio steps down by 0.25 (to 1x) when the frame rate falls below about 45 fps, and back up when it is smooth for 6 s. Settings shows the last frame rate and resolution, for real-phone checks.
+- **Haptics:** a short vibration when Scout hits the ball (Android; iOS has no web vibration).

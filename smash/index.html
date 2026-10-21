@@ -7,6 +7,7 @@
 <title>Scout Smash</title>
 <meta name="description" content="Tennis with Scout. A daily tiebreak, real tennis scoring and real racquet physics. Published by MM Studios.">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -143,7 +144,7 @@
       <div class="small" style="margin:6px 0 12px">Every level has every shot. The helper only changes how forgiving it is. Your daily result shows the level you played.</div>
       <label for="setSound">Sound</label><select id="setSound"><option value="1">On</option><option value="0">Off</option></select>
       <label for="setCam" style="margin-top:10px">Camera</label><select id="setCam"></select>
-      <label for="setR3" style="margin-top:10px">Graphics</label><select id="setR3"><option value="1">3D (Scout model, toon shading)</option><option value="0">2D greybox (fastest)</option></select>
+      <label for="setR3" style="margin-top:10px">Graphics</label><select id="setR3"><option value="1">3D (Scout model, toon shading)</option><option value="0">2D greybox (fastest)</option></select><div class="note" id="perfNote"></div>
     </div>
   </section>
 
@@ -202,6 +203,10 @@
   let loading = null;
   window.SmashLoad3D = () => loading || (loading = import('./render3d.js').then(() => window.SmashR3.init(document.getElementById('gl'), window.SMASH_CFG)).catch(e => console.warn('3D renderer not loaded:', e)));
   if (window.__smash && window.__smash.r3) window.SmashLoad3D();
+  // the service worker (sw.js): on the live https site only, so local development always sees fresh files (?sw turns it on locally)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search.includes('sw')) && !location.search.includes('nosw'))
+    { const reg = () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker not registered:', e));
+      if (document.readyState === 'complete') reg(); else addEventListener('load', reg); }
 </script>
 </body>
 </html>

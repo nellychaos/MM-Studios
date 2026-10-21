@@ -153,6 +153,37 @@ Scout's contact heights follow his body: vertical-bat front-foot contacts at 0.1
 
 Short legs set the gait. A leg reaches about 0.30 m, so a stride on the ground is short; speed comes from cadence and flight, which is how real rabbits run. In the dive, the bat lies flat on the ground beside the head because the right arm stretches out to the side: with the arm stretched straight ahead, the paw's wrist range cannot bring the bat level.
 
+**Bowling** (`bowl_pace`, `bowl_spin`; in place, the game moves the root along the run-up). The phases keep the Sixes bowler timeline (seconds from release): pace gather -0.42, coil -0.20, plant -0.07, follow-through to +0.7, settle +1.6; spin gather -0.34, coil -0.17, plant -0.06, follow-through to +0.55, settle +1.4. Each phase is an event; `release` is the sync point and the hand-target event (`pre` = `post` = 0.14 for the release lock). The pace action runs in on the sprint bound, jumps into a side-on back-foot coil with the front arm high, plants the front foot, releases with the arm just past vertical and the chest turning, follows through across the body and runs off. The spin action skips in, hops a little, coils more front-on and releases with the wrist turned. Scout's arm reaches 1.13 m at release (standing tall on the braced front leg): 1.64 m at 1.45x, below the sim's release height (2.0-2.3 m), so the game lifts the whole bowler for the rest, as the old code did.
+
+**Fielding cast** (empty paws; event times from FIELD_ANIM.md, time = (frame + 1) / 30):
+
+| Clip | Frames | Events | What it encodes |
+|---|---|---|---|
+| `field_ready` | 24 loop | | Ready crouch, paws low |
+| `walk` | 24 loop | | Walk (`speed` 0.44), walking in and back |
+| `pickup_throw` | 49 | reach, gather, hop, plant, cock, release 0.83, done | Pick up and crow-hop throw toward -Y; starts 0.1 s before the reach, as the Sixes pose code |
+| `catch` | 34 | take 0.30, hug | Standing catch |
+| `run_catch` | 36 | take 0.30, hug | Take at full pace, momentum steps |
+| `high_catch` | 34 | take 0.37, land, celebrate | Dip, spring, take at the top |
+| `boundary_catch` | 56 | take 0.30, teeter, steady, celebrate | Step back, teeter on the toes, steady, ball up |
+| `dive_L`, `dive_R` | 56 | contact 0.40, land, getUp, recover | Side dive to stop (L = Scout's left, +X) |
+| `dive_catch_L`, `dive_catch_R` | 56 | contact 0.40, land, getUp, recover | The same with the hug |
+| `slide` | 56 | slide, sweep 0.47, getUp, recover | Feet-first slide, the right paw sweeps |
+| `fumble` | 34 | contact, gather | Ball off the paws, second gather |
+| `drop` | 54 | take 0.30, groan | Paws burst open, juggle, paws to the head |
+| `groan`, `dejected`, `celebrate` | 36, 40, 36 | groan, down, top | Reactions |
+| `keeper_crouch`, `keeper_up` | 24 loop | | Keeper standing back and standing up |
+| `keeper_take` | 30 | take 0.20, hug | Rise, soft hands, hug |
+| `ump_stand` | 48 loop | | Umpire, paws clasped |
+| `signal_four`, `signal_six`, `signal_out`, `signal_wide` | 45 | signal 0.37 | Umpire signals (names as the Sixes cast code expects) |
+| `backing_up` | 40 | release 0.83 | Non-striker backing up with the bat |
+| `walk_bat` | 24 loop | | Walk with the bat |
+| `dive_drop_L`, `dive_drop_R` | 72 | contact 0.40, nearMiss 0.47, land, getUp, recover, groan 1.90 | The dive without the hug: the ball bursts out of the paws, land spread, slap the turf, get up, paws on the head |
+| `slide_miss` | 60 | slide, miss 0.47, getUp, groan 1.50 | The slide, an empty sweep, a look back after the ball, a slap at the turf, get up, paws on the head |
+| `celebrate_bat` | 72 | raise 0.57, wave 1.03, lower 1.90 | Raised bat for a fifty: bat and other paw up, a turn to the crowd with two waves, bat down (hold between wave and lower for longer) |
+
+Catch and throw events are hand-target events: pass the sim's ball with `hand: 'both'` for catches, `'R'` for the throw release. The keeper's gloves are the game's own meshes on `handL` and `handR`.
+
 ## 5. Results (v4 build of 2026-10-21)
 
 From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the largest values in the clip, every frame (limits: flexion 70, deviation 30, twist 85). The contact error is how far the sweet spot misses the solved contact target at the contact frame. "Asked over" is how far any key pose still asks beyond those limits after re-authoring (v2 asked up to 59 degrees over). The left paw error is how far the free or top paw falls short of its target.
@@ -249,7 +280,7 @@ How the games should use it:
 2. Run `CLIPS=name Blender -b --python scripts/key_report.py`. It lists every key with how far it asked beyond the joint limits, the paw's shortfall, the foot error, and the pose the solver actually reached.
 3. Re-author: fix the coaching intent in `scout_clips.py` where the key is simply wrong (a foot beyond leg reach, a bat through the ground), then run with `WRITE=1`. That projects each remaining clamped key (and the contact key) onto the nearest pose Scout can reach and stores it in `scripts/scout_clips_tuned.json`, which overrides the authored values at those key frames only. The authored file keeps the intent; the JSON keeps the fit.
 4. Check smoothness with `REBAKE=name Blender -b --python scripts/jitter.py`. It reports the largest frame-to-frame acceleration of the racquet or bat head, the left paw and an ear tip, away from contact, against the clip's median. A twitch shows as a spike several times the median that is not the swing into contact. `PATHCLIP=name` prints the head velocity per frame: a twitch reverses direction from one frame to the next.
-5. Run `build_scout.py` and `render_sheets.py`.
+5. Run `build_scout.py`, `export_split.py` (the per-game clip files) and `render_sheets.py`.
 
 ## 8. What would make it more accurate
 

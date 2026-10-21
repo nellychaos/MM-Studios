@@ -19,6 +19,20 @@ const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0, BANDS_AT = 0.0;
 let renderer, scene, camera, keyLight, C, K, meta, gltfSrc;
 let venue = null, worldKey = '', ballKey = '', isTouch = false, ball, ballDeco, ballShadow, trail, parts;
 const players = {};
+// phones: a weak signal can drop a download, so each file gets three tries with a pause between them
+const retry = async (fn, tries = 3) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 1200 * (i + 1))); } } };
+// adaptive resolution: the pixel ratio steps down when the frame rate drops below about 45 fps and back up when it is smooth
+const maxPR = () => Math.min(2, devicePixelRatio || 1);
+let pixelRatio = 1; const perf = { sum: 0, n: 0, smooth: 0 };
+function adaptQuality(dt) {
+  if (!(dt > 0) || dt > 0.25) return;                       // a tab switch or a hitch is not a frame rate
+  perf.sum += dt; perf.n++; if (perf.sum < 2) return;
+  const avg = perf.sum / perf.n; perf.sum = 0; perf.n = 0;
+  if (avg > 1 / 45 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); perf.smooth = 0; }
+  else if (avg < 1 / 57 && pixelRatio < maxPR()) { if (++perf.smooth >= 3) { pixelRatio = Math.min(maxPR(), pixelRatio + 0.25); perf.smooth = 0; } }
+  else perf.smooth = 0;
+  R.perf = { fps: Math.round(1 / avg), pixelRatio };
+}
 const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 
 // ---- materials: two-band toon with a rim on the shade side, and an inverted-hull outline (as in the art viewer) ----
@@ -85,19 +99,19 @@ R.init = async (canvas, cfg) => {
   try {
     C = cfg; K = C.court;
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x15161c);
+    pixelRatio = maxPR(); renderer.setPixelRatio(pixelRatio); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x15161c);
     scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x15161c, 60, 110);
     camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
     keyLight = new THREE.DirectionalLight(0xffffff, Math.PI); keyLight.position.set(-6, 14, 8); scene.add(keyLight, keyLight.target);
-    meta = await fetch('assets/scout/scout_anims.json').then(r => r.json());
+    meta = await retry(() => fetch('assets/scout/scout_anims.json').then(r => { if (!r.ok) throw new Error('anims ' + r.status); return r.json(); }));
     const touch = isTouch = matchMedia('(pointer: coarse)').matches;
     // phones: the light mesh plus the clips-only file; the full model if either is missing
     const loader = new GLTFLoader(), full = 'assets/scout/scout.glb';
     if (touch) {
-      const [lod, clips] = await Promise.all([loader.loadAsync('assets/scout/scout_lod1.glb').catch(() => null), loader.loadAsync('assets/scout/scout_clips.glb').catch(() => null)]);
+      const [lod, clips] = await Promise.all([retry(() => loader.loadAsync('assets/scout/scout_lod1.glb')).catch(() => null), retry(() => loader.loadAsync('assets/scout/scout_clips.glb')).catch(() => null)]);
       if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
-      gltfSrc = lod && lod.animations.length ? lod : await loader.loadAsync(full);
-    } else gltfSrc = await loader.loadAsync(full);
+      gltfSrc = lod && lod.animations.length ? lod : await retry(() => loader.loadAsync(full));
+    } else gltfSrc = await retry(() => loader.loadAsync(full));
     players.H = makePlayer('H'); players.O = makePlayer('O');
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball);
     ballDeco = decorateBall(THREE, ball); // the ball owns its hue, with a 1.5 px dark ring (STYLE.md 3.1)
@@ -184,8 +198,9 @@ R.debug = () => ({ H: players.H && { cur: players.H.cur, w: players.H.w }, O: pl
 R.render = st => {
   if (!R.ready) return;
   const { S, G, W, H, cam, dt, now, walk } = st;
-  const cv = renderer.domElement, dpr = Math.min(2, devicePixelRatio || 1);
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) renderer.setSize(W, H, false);
+  adaptQuality(dt);
+  const cv = renderer.domElement, dpr = pixelRatio;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
   const key = st.surface; if (key !== worldKey) { buildWorld(key); worldKey = key; }
   // kit: each player's racquet and strings, and the venue's ball (the practice ball for drills and the machine)
   const opp = G.practice ? null : C.opponents[G.cur.opp];
@@ -202,6 +217,6 @@ R.render = st => {
   const pp = parts.geometry.attributes.position, pc = parts.geometry.attributes.color, Q = G.vis.parts; let n = 0;
   for (const q of Q) { if (n >= 80) break; pp.setXYZ(n, q.x, q.z, -q.y); const c = q.col.split(',').map(v => +v / 255); pc.setXYZ(n, c[0], c[1], c[2]); n++; }
   parts.geometry.setDrawRange(0, n); pp.needsUpdate = pc.needsUpdate = true;
-  ballDeco.setResolution(W * dpr, H * dpr); if (showBall) ball.scale.multiplyScalar(ballMinSize(ball, camera, H)); // never under 6 px
+  ballDeco.setResolution(W * dpr, H * dpr); if (showBall) ball.scale.multiplyScalar(ballMinSize(ball, camera, H, undefined, { soft: true })); // the soft floor (STYLE.md 3.1): a far ball stays visible but still grows as it comes closer
   renderer.render(scene, camera);
 };

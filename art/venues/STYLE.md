@@ -48,7 +48,7 @@ Rules:
 
 ### 3.1 The ball owns its hue
 
-- The tennis ball is `#e6ff3a` (unlit), with a **1.5 px dark ring** `#1b2208` (screen-space hull) and a **minimum size of 6 px** on any screen (`decorateBall`, `ballMinSize`). The ring separates it from white lines, the bright sky and the cream crowd.
+- The tennis ball is `#e6ff3a` (unlit), with a **1.5 px dark ring** `#1b2208` (screen-space hull) and a **soft size floor** (`decorateBall`, `ballMinSize(..., { soft: true })`): the ball is scaled by the square root of the factor that would make it 6 px wide. A hard 6 px floor drew the far ball about 3x its true size, so it shrank as it came in and lost its perspective against the far player (Nelson, 2026-10-21). With the soft floor a far ball is about 1.8x its true size and always grows as it comes toward the camera; the ring keeps it visible. The ring separates it from white lines, the bright sky and the cream crowd.
 - **No other object may use the yellow-green hue (about 60-80 degrees) at high saturation.** Grass is a blue-leaning green and darker than the ball. Crowd palettes leave out yellow-green.
 - Cricket balls follow the same rule with their own colours (`CRICKET_BALL`): red `#c3142c` with a cream ring, white `#f7f5ef` with a dark ring. The sightscreen is the backdrop that makes this work (SIXES-SPEC section 3).
 
