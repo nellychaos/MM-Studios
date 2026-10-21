@@ -20,7 +20,8 @@ const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0;
 const FUR = { fielder: ['#d9cfc4', '#efe6dc'], umpire: ['#cdbfa8', '#e8e2d4'], partner: ['#e6d3bd', '#f3e8da'] };
 const GROUND = { kolkata: 'kolkata', nw8: 'nw8', mcg: 'mcg', nets: 'nw8' }; // the nets ground is not built yet (request to the venue session)
 let renderer, scene, camera, keyLight, meta, srcFull, srcCast, srcLight, isTouch = false;
-let venue = null, venueKey = '', ball, ballDeco, ballShadow, trail, stumps = null;
+let venue = null, venueKey = '', ball, ballDeco, ballShadow, trail, stumps = null, shadows = null, nShadow = 0;
+const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), _s4 = new THREE.Vector3(), _p4 = new THREE.Vector3();
 const cast = { batter: null, partner: null, bowler: null, umpB: null, umpS: null, fielders: [] };
 const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 
@@ -76,9 +77,7 @@ function makeRabbit(kind, opts = {}) {
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of anims) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const rt = new ScoutRuntime(THREE, root, meta);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4 * SCOUT_SCALE, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.006; scene.add(shadow);
-  return { kind, holder, root, mixer, acts, rt, face, bat, shadow, w: {}, blinkT: 0, cur: 'idle', ph: Math.random() * 6, x: 0, y: 0, f: 0 };
+  return { kind, holder, root, mixer, acts, rt, face, bat, shadow: nShadow++, w: {}, blinkT: 0, cur: 'idle', ph: Math.random() * 6, x: 0, y: 0, f: 0 };
 }
 function setClip(pl, name, time, fade) {
   if (!pl.acts[name]) name = 'idle';
@@ -92,8 +91,10 @@ function setClip(pl, name, time, fade) {
 const clipLen = (pl, n) => (pl.acts[n] ? pl.acts[n].getClip().duration : 2);
 // place a rabbit at sim (x, y), facing yaw (three.js radians about +Y; 0 = facing sim +y, the keeper's end)
 function place(pl, x, y, yaw, show = true) {
-  pl.holder.visible = pl.shadow.visible = show; if (!show) return;
-  pl.holder.position.copy(v3(x, y, 0)); pl.holder.rotation.set(0, yaw, 0); pl.shadow.position.set(x, 0.006, y);
+  pl.holder.visible = show;
+  shadows.setMatrixAt(pl.shadow, _m4.compose(_p4.set(x, 0.006, y), _q4, _s4.setScalar(show ? 1 : 0))); shadows.instanceMatrix.needsUpdate = true;
+  if (!show) return;
+  pl.holder.position.copy(v3(x, y, 0)); pl.holder.rotation.set(0, yaw, 0);
 }
 const yawTo = (x, y, tx, ty) => Math.atan2(tx - x, ty - y); // three: rotation.y turns model +Z (sim +y) toward (dx, dy)
 // a generic pose for the cast: idle or the ready crouch, with a running bob and lean on top (no run clip yet)
@@ -110,14 +111,16 @@ function buildStumps(C) {
   const g = new THREE.Group(), mat = toonFrom(null); mat.color = new THREE.Color('#efe8d8');
   const sH = C.stumpH, r = 0.018, half = C.stumpHalfW - r, sGeo = new THREE.CylinderGeometry(r, r * 0.9, sH, 8), bGeo = new THREE.CylinderGeometry(0.008, 0.008, half + 0.01, 6);
   bGeo.rotateZ(Math.PI / 2);
-  const ends = [];
+  const ends = [], sIM = new THREE.InstancedMesh(sGeo, mat, 6), bIM = new THREE.InstancedMesh(bGeo, mat, 4); g.add(sIM, bIM); sIM.frustumCulled = bIM.frustumCulled = false; // 2 draw calls for all of them
+  let ns = 0, nb = 0; const one = new THREE.Vector3(1, 1, 1);
+  const draw = B => { B.im.setMatrixAt(B.i, _m4.compose(B.p, B.q, one)); B.im.instanceMatrix.needsUpdate = true; };
   for (const sy of [C.stumpsY, -C.stumpsY]) {
     const bodies = [];
-    for (const k of [-1, 0, 1]) { const m = new THREE.Mesh(sGeo, mat); g.add(m); bodies.push({ m, kind: 'stump', rest: v3(k * half, sy, sH / 2), p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), q: new THREE.Quaternion(), free: false }); }
-    for (const k of [-0.5, 0.5]) { const m = new THREE.Mesh(bGeo, mat); g.add(m); bodies.push({ m, kind: 'bail', rest: v3(k * half, sy, sH + 0.012), p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), q: new THREE.Quaternion(), free: false }); }
+    for (const k of [-1, 0, 1]) { bodies.push({ im: sIM, i: ns++, kind: 'stump', rest: v3(k * half, sy, sH / 2), p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), q: new THREE.Quaternion(), free: false }); }
+    for (const k of [-0.5, 0.5]) { bodies.push({ im: bIM, i: nb++, kind: 'bail', rest: v3(k * half, sy, sH + 0.012), p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), q: new THREE.Quaternion(), free: false }); }
     ends.push(bodies);
   }
-  const reset = () => { for (const B of ends.flat()) { B.p.copy(B.rest); B.v.set(0, 0, 0); B.w.set(0, 0, 0); B.q.identity(); B.free = false; B.m.position.copy(B.p); B.m.quaternion.copy(B.q); } };
+  const reset = () => { for (const B of ends.flat()) { B.p.copy(B.rest); B.v.set(0, 0, 0); B.w.set(0, 0, 0); B.q.identity(); B.free = false; draw(B); } };
   reset(); scene.add(g);
   const hash = (a, b) => { let h = Math.imul((a >>> 0) ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 7, 0xC2B2AE35); h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
   let lastS = null, broken = false; const tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3();
@@ -135,7 +138,7 @@ function buildStumps(C) {
         B.v.y -= 9.81 * dt; B.p.addScaledVector(B.v, dt);
         const wl = B.w.length(); if (wl > 1e-5) { tmpQ.setFromAxisAngle(tmpV.copy(B.w).divideScalar(wl), wl * dt); B.q.premultiply(tmpQ).normalize(); }
         const floor = B.kind === 'bail' ? 0.008 : 0.02; if (B.p.y < floor) { B.p.y = floor; B.v.y = Math.abs(B.v.y) * 0.3; B.v.x *= 0.7; B.v.z *= 0.7; B.w.multiplyScalar(0.8); }
-        B.m.position.copy(B.p); B.m.quaternion.copy(B.q);
+        draw(B);
       }
     }
   };
@@ -171,11 +174,14 @@ R.init = async (canvas, C) => {
     if (lod2) { lod2.animations = anims; srcLight = lod2; }
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 10), new THREE.MeshBasicMaterial({ color: 0xc3142c })); scene.add(ball);
     ballDeco = decorateBall(THREE, ball);
-    ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
+    ballShadow = -1; // the ball's shadow is a slot in the shared shadow mesh (set after the rabbits)
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(28 * 3), 3));
     trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xffdcb4, transparent: true, opacity: 0.35 })); scene.add(trail);
-    cast.batter = makeRabbit('scout', { bat: true }); cast.partner = makeRabbit('partner', { bat: true });
-    cast.bowler = makeRabbit('fielder'); cast.umpB = makeRabbit('umpire'); cast.umpS = makeRabbit('umpire', { far: !!srcLight });
+    shadows = new THREE.InstancedMesh(new THREE.CircleGeometry(0.4 * SCOUT_SCALE, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }), 24);
+    shadows.frustumCulled = false; for (let i = 0; i < 24; i++) shadows.setMatrixAt(i, _m4.makeScale(0, 0, 0)); scene.add(shadows); // every rabbit's shadow in one draw call
+    cast.batter = makeRabbit('scout', { bat: true }); cast.partner = makeRabbit('partner', { bat: true, far: isTouch });
+    cast.bowler = makeRabbit('fielder', { far: isTouch }); cast.umpB = makeRabbit('umpire', { far: isTouch }); cast.umpS = makeRabbit('umpire', { far: !!srcLight });
+    ballShadow = nShadow++;
     stumps = buildStumps(C);
     R.ready = true;
   } catch (e) { R.failed = true; R.error = String(e && e.message || e); console.warn('3D renderer unavailable, using 2D:', e); }
@@ -183,9 +189,9 @@ R.init = async (canvas, C) => {
 
 // fielders: the near ring keeps the full model and outline; deep fielders use the light mesh with no outline (phone budget)
 function syncFielders(S) {
-  while (cast.fielders.length < S.fielders.length) { const i = cast.fielders.length, F = S.fielders[i], far = !!srcLight && (isTouch ? F.kind !== 'keeper' && F.kind !== 'close' : F.kind === 'deep');
+  while (cast.fielders.length < S.fielders.length) { const i = cast.fielders.length, F = S.fielders[i], far = !!srcLight && (isTouch ? F.kind !== 'keeper' : F.kind === 'deep');
     cast.fielders.push(makeRabbit('fielder', { far })); }
-  cast.fielders.forEach((pl, i) => { if (i >= S.fielders.length) pl.holder.visible = pl.shadow.visible = false; });
+  cast.fielders.forEach((pl, i) => { if (i >= S.fielders.length) place(pl, 0, 0, 0, false); });
 }
 
 // ---- the batter: the stroke clip timed by the sim, the bat sweet spot warped onto the ball at contact ----
@@ -270,8 +276,9 @@ R.render = (G, cam, C) => {
     if (pl.holder.visible) poseCast(pl, dt, now, { moving: sp, ready: S.phase !== 'done' && (S.phase === 'flight' || S.phase === 'hit' || S.tick > S.releaseTick - 0.8 * C.hz) }); });
   // the ball
   const B = S.ball, showBall = !!B && (S.phase !== 'runup' || S.tick >= S.releaseTick);
-  ball.visible = ballShadow.visible = showBall;
-  if (showBall) { ball.position.copy(v3(B.x, B.y, Math.max(C.ballR, B.z))); ballShadow.position.set(B.x, 0.007, B.y); const s = 1 + Math.min(1.2, B.z * 0.3); ballShadow.scale.set(s, s, s); ballShadow.material.opacity = Math.max(0.12, 0.4 - B.z * 0.08);
+  ball.visible = showBall; const bs = showBall ? (1 + Math.min(1.2, B.z * 0.3)) * 0.06 : 0; // the ball's shadow: grows and fades as it rises
+  shadows.setMatrixAt(ballShadow, _m4.compose(_p4.set(B ? B.x : 0, 0.007, B ? B.y : 0), _q4, _s4.setScalar(bs))); shadows.instanceMatrix.needsUpdate = true;
+  if (showBall) { ball.position.copy(v3(B.x, B.y, Math.max(C.ballR, B.z)));
     ball.scale.setScalar(1); ballDeco.setResolution(W * dpr, H * dpr); ball.scale.multiplyScalar(ballMinSize(ball, camera, H, C.ballR)); }
   const T = G.ballTrail || [], tp = trail.geometry.attributes.position; for (let i = 0; i < 28; i++) { const q = T[Math.max(0, T.length - 28 + i)] || T[0] || [0, 0, -9]; tp.setXYZ(i, q[0], q[2], q[1]); } tp.needsUpdate = true; trail.visible = showBall && T.length > 2;
   renderer.render(scene, camera);

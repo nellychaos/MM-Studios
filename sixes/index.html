@@ -5,21 +5,148 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0A0805">
 <title>Scout Sixes</title>
+<meta name="description" content="Scout Sixes: cricket with Scout. A Daily Field of 12 balls and 3 wickets, the same deliveries for every batter. Published by MM Studios.">
+<meta property="og:type" content="website"><meta property="og:title" content="Scout Sixes"><meta property="og:site_name" content="Scout Sixes"><meta property="og:description" content="A 3D cricket batting game. Play in the browser.">
+<meta property="og:image" content="og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="apple-touch-icon" sizes="167x167" href="apple-touch-icon-167.png"><link rel="apple-touch-icon" sizes="152x152" href="apple-touch-icon-152.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Scout Sixes">
+<link rel="stylesheet" href="../core/brand/mm-studios.css">
+<link rel="stylesheet" href="assets/ui.css">
 <style>
-  html, body { margin: 0; height: 100%; background: #0A0805; overflow: hidden; touch-action: none; font-family: Inter, system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #0A0805; color: #F2EBE8; overflow: hidden; touch-action: none; font: 14px/1.4 Inter, system-ui, sans-serif; overscroll-behavior: none; }
   canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; }
   #c { z-index: 2; } #gl { z-index: 1; }
+  #menu { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-start; justify-content: center; background: rgba(10, 8, 5, 0.55); overflow: auto; padding: 16px; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); touch-action: pan-y; box-sizing: border-box; }
+  #menu.hide { display: none; }
+  .screen { display: none; width: min(460px, 100%); margin: auto 0; } .screen.wide { width: min(680px, 100%); } .screen.on { display: block; }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .top .back { background: transparent; color: #F2EBE8; border: 0; padding: 6px 10px; font-size: 20px; cursor: pointer; }
+  .top h2 { margin: 0; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #a69c95; }
+  .today { margin: -4px 0 10px; text-align: center; font-size: 13px; color: #cfc6bf; }
+  .helper { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; } .helper .mms-tab.on { background: #FF5408; color: #0A0805; }
+  .helpnote { font-size: 12px; color: #b9b1ab; text-align: center; margin: 6px 4px 12px; }
+  label.f { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #a69c95; margin: 10px 0 4px; }
+  select, input[type=range] { width: 100%; box-sizing: border-box; } select { padding: 10px; background: #0f0c0a; color: #F2EBE8; border: 1px solid #3a322c; border-radius: 8px; font: inherit; min-height: 44px; }
+  input[type=range] { accent-color: #FF5408; min-height: 32px; }
+  .bat { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; } .bat > div:last-child { flex: 1; min-width: 0; font-size: 12px; color: #cfc6bf; }
+  .bat canvas, .bat img { position: static; width: 100px; height: 158px; } .specs { color: #a69c95; font-size: 11px; margin-top: 4px; }
+  .drill { display: flex !important; justify-content: space-between; align-items: center; margin-bottom: 8px; text-align: left; gap: 8px; }
+  table.hist { width: 100%; border-collapse: collapse; font-size: 13px; } table.hist td { padding: 7px 4px; border-bottom: 1px solid #2b2420; }
+  .sheet .total { font-size: 40px; font-weight: 700; margin: 4px 0 10px; font-variant-numeric: tabular-nums; } .sheet .total small { font-size: 15px; color: #a69c95; font-weight: 600; }
+  .sheet .rows { margin: 8px 0 12px; } .sheet .row { display: grid; grid-template-columns: 1fr 34px 34px; gap: 2px 8px; padding: 6px 0; border-bottom: 1px solid #2b2420; font-size: 13px; }
+  .sheet .row .n, .sheet .row .b { text-align: right; font-variant-numeric: tabular-nums; } .sheet .row .n { font-weight: 700; } .sheet .row .how { grid-column: 1 / -1; color: #a69c95; font-size: 12px; }
+  .sheet .ov { display: flex; align-items: center; gap: 5px; padding: 4px 0; font-size: 13px; } .sheet .ov em { width: 56px; color: #a69c95; font-style: normal; } .sheet .ov strong { margin-left: auto; }
+  .sheet .b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: #2b2420; font-size: 12px; } .sheet .b.b4 { background: #196B8E; } .sheet .b.b6 { background: #FF5408; color: #0A0805; } .sheet .b.bw { background: #c8102e; }
+  .howto p { margin: 0 0 10px; font-size: 13px; color: #d6cfca; } .howto b { color: #F2EBE8; } .howto .touch { display: none; } body.touch .howto .touch { display: block; } body.touch .howto .keys { display: none; }
+  #pauseFab { position: fixed; z-index: 35; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); display: none; padding: 10px 14px; border-radius: 999px; border: 1px solid #3a322c; background: rgba(10, 8, 5, 0.7); color: #F2EBE8; font: 600 13px Inter, system-ui, sans-serif; min-height: 44px; }
+  body:not(.menu-on) #pauseFab { display: block; }
+  #veil { position: fixed; inset: 0; z-index: 60; background: #0A0805; display: grid; place-items: center; transition: opacity 0.4s; }
+  #veil.off { opacity: 0; pointer-events: none; } #veil img { width: 64px; }
+  @media (prefers-reduced-motion: reduce) { #veil { transition: none; } }
 </style>
 </head>
-<body>
+<body class="menu-on">
 <canvas id="gl"></canvas><canvas id="c"></canvas>
+<button id="pauseFab" aria-label="Pause">Pause</button>
+<div id="veil"><img src="assets/ui/logo/scout-silhouette.svg" alt=""></div>
+<div id="menu">
+  <section class="screen on" id="s-title">
+    <button class="mms-btn mms-btn--block" id="resume" style="display:none;margin-bottom:10px">Resume the innings</button>
+    <div id="titleMount"></div>
+    <div class="mms"><p class="today" id="todayLine"></p>
+      <div class="helper" id="helperRow" role="group" aria-label="Helper"></div><p class="helpnote" id="helperNote"></p></div>
+  </section>
+  <section class="screen" id="s-board">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Boards</h2></div>
+    <div id="boardMount"></div>
+    <div class="mms" style="margin-top:12px"><button class="mms-btn mms-btn--block" id="boardReplay">Replay today (practice)</button></div>
+  </section>
+  <section class="screen" id="s-result"><div class="mms mms-col" id="resultMount"></div></section>
+  <section class="screen" id="s-team">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Team sheet</h2></div>
+    <div class="mms mms-plate">
+      <label class="f" for="teamGround">Ground</label><select id="teamGround"></select>
+      <label class="f" for="teamTier">Bowling</label><select id="teamTier"></select>
+      <label class="f" for="teamBat">Bat</label><select id="teamBat"></select>
+      <div class="bat"><div id="batHero"></div><div id="batNote"></div></div>
+      <label class="f" for="teamHelper">Helper</label><select id="teamHelper"></select>
+      <p class="mms-small" id="teamNote"></p>
+      <button class="mms-cta" id="teamGo">Walk out to bat</button>
+      <p class="mms-small">Your bat is also used in the Daily Field.</p>
+    </div>
+  </section>
+  <section class="screen" id="s-practice">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Nets</h2></div>
+    <div class="mms" id="drillList"></div>
+    <p class="mms-small" style="color:#a69c95">Practice in the nets never counts on a board. Drills keep your best score on this device.</p>
+  </section>
+  <section class="screen" id="s-history">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Best innings</h2></div>
+    <div class="mms mms-plate"><p class="mms-kicker">Your best innings</p><table class="hist" id="bestTable"></table></div>
+    <div class="mms mms-plate" style="margin-top:12px"><p class="mms-kicker">Daily Field</p><table class="hist" id="dailyTable"></table><p class="mms-small">Kept on this device.</p></div>
+  </section>
+  <section class="screen" id="s-settings">
+    <div class="top"><button class="back" data-go="back" aria-label="Back">&larr;</button><h2>Settings</h2></div>
+    <div class="mms mms-plate">
+      <p class="mms-kicker">Batting</p>
+      <label class="f" for="setScheme">Swing</label><select id="setScheme"><option value="flick">Flick (default)</option><option value="classic">Classic</option></select>
+      <label class="f" for="setSens">Sensitivity</label><input type="range" id="setSens" min="0.6" max="1.4" step="0.1">
+      <label class="f" for="setCam">Camera</label><select id="setCam"><option value="behind">Behind</option><option value="high">High</option><option value="side">Side</option><option value="broadcast">Broadcast</option><option value="top">Top</option></select>
+      <p class="mms-kicker" style="margin-top:14px">Sound</p>
+      <label class="f" for="setSound">Sound</label><select id="setSound"><option value="1">On</option><option value="0">Off</option></select>
+      <label class="f" for="set_volMaster">Master</label><input type="range" id="set_volMaster" min="0" max="1" step="0.05">
+      <label class="f" for="set_volSfx">Bat on ball</label><input type="range" id="set_volSfx" min="0" max="1.2" step="0.05">
+      <label class="f" for="set_volCrowd">Crowd</label><input type="range" id="set_volCrowd" min="0" max="1" step="0.05">
+      <label class="f" for="set_volCalls">Fielder calls</label><input type="range" id="set_volCalls" min="0" max="1" step="0.05">
+      <p class="mms-kicker" style="margin-top:14px">Graphics</p>
+      <label class="f" for="setGfx">Renderer</label><select id="setGfx"><option value="3d">3D</option><option value="2d">2D (any device)</option></select>
+      <p class="mms-kicker" style="margin-top:14px">Testing</p>
+      <p class="mms-small">Build <span id="build"></span></p>
+      <button class="mms-btn mms-btn--block" id="copyFb">Copy feedback info</button>
+      <p class="mms-small">Copies the build, the seed and your last ball, so a bug can be replayed.</p>
+    </div>
+  </section>
+  <section class="screen wide" id="s-howto">
+    <div class="top"><button class="back" data-go="back" aria-label="Back">&larr;</button><h2>How to bat</h2></div>
+    <div class="mms mms-plate howto">
+      <p><b>Footwork.</b> <span class="keys">W = front foot (step in), S = back foot (rock back). D = shuffle across toward off stump, hips closed, for leg-side shots. A = back away toward leg, hips open, for off-side shots. A tap is one step; hold to go further.</span><span class="touch">The footwork pad, bottom left. Up = front foot, down = back foot. Right = shuffle across, hips closed, for leg-side shots. Left = back away, hips open, for off-side shots.</span> Move while the ball comes down. Your feet lock when you swing.</p>
+      <p><b>Shot.</b> <span class="keys">Drag with the mouse.</span><span class="touch">Drag anywhere with one finger.</span> The direction is where the ball goes, the length is the power, and letting go is your timing. A flick up at the end lofts it<span class="keys"> (or hold Shift)</span>. A tiny drag is a block.</p>
+      <p><b>Stroke.</b> Your footwork at contact and the drag pick the stroke: front foot and open hips to the off side is a cover drive, back foot and open hips square is a cut, back foot and closed hips to square leg is a pull.</p>
+      <p><b>Leave.</b> <span class="keys">Right-click or Space.</span><span class="touch">A two-finger tap.</span> Watch the line: leave a straight one and you can be bowled or LBW.</p>
+      <p><b>Run.</b> <span class="keys">R (or click) to run, B to send your partner back.</span><span class="touch">Tap RUN to go, BACK to send your partner back.</span></p>
+      <p><b>Daily Field.</b> 12 balls, 3 wickets. The same ground, bowlers and deliveries for every batter, and the first attempt you start is the one that counts. Replays are practice. Your helper level puts you on the Pro board (Light, Off) or the Assisted board (Coach, Hints).</p>
+      <div id="shotCards"></div>
+    </div>
+  </section>
+  <section class="screen" id="s-pause">
+    <div class="mms mms-plate"><p class="mms-h2" style="margin-top:0">Paused</p>
+      <button class="mms-cta" id="pResume">Resume the innings</button>
+      <div class="mms-trio" style="grid-template-columns:1fr 1fr"><button class="mms-btn" id="pSettings">Settings</button><button class="mms-btn" id="pHowto">How to bat</button></div>
+      <button class="mms-btn mms-btn--block mms-btn--ghost" id="pQuit">Walk back to the pavilion</button></div>
+  </section>
+</div>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
+<script>window.SS_VERSION = 'v27.0 · 2026-10-21'; window.__veil = on => { const v = document.getElementById('veil'); if (v) v.classList.toggle('off', !on); };</script>
+<script src="../core/games.js"></script>
+<script src="../core/mm-studios-core.js"></script>
+<script src="../core/mm-studios-ui.js"></script>
 <script src="config.js"></script>
 <script src="sim.js"></script>
 <script src="shotinput.js"></script>
+<script src="ui/names.js"></script>
+<script src="ui/common.js"></script>
+<script src="ui/controls.js"></script>
+<script src="ui/hud.js"></script>
+<script src="ui/card.js"></script>
+<script src="ui/nets.js"></script>
+<script src="ui/tutorial.js"></script>
+<script src="menu.js"></script>
+<script src="assets/audio.bundle.js"></script>
 <script src="main.js"></script>
-<script type="module" src="render3d.js"></script>
+<script type="module">if (localStorage.getItem('ss_gfx') !== '2d' && !new URLSearchParams(location.search).has('2d')) import('./render3d.js').catch(e => { console.warn('3D unavailable', e); window.__veil(false); }); else window.__veil(false);</script>
 </body>
 </html>
