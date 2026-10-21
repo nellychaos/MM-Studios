@@ -5,9 +5,10 @@ Prepared 2026-10-21 for Nelson to send to legal. MM Studios is the games label o
 ## Questions
 
 1. Can we use parody names that refer to real, identifiable athletes (most are alive) in a free game that promotes a commercial brand? Does the answer change for retired players, for deceased players, or when the character is a rabbit with no likeness?
-2. Can we use pun names that refer to real equipment brands and product lines (Head, Wilson, Babolat, Kookaburra, Gray-Nicolls, MRF) for in-game equipment?
-3. Is "MM Studios" free to use as a label and a domain (for example mmstudios.games) in our markets?
-4. Which names should change before Scout Smash goes public, and what is a safe pattern for future names?
+2. Can we use pun names that refer to real equipment brands and product lines (Head, Wilson, Babolat, Slazenger, Dunlop, Kookaburra, Gray-Nicolls, MRF) for in-game equipment, including names printed on balls and racquets in the 3D art?
+3. Can we name a match after a real event ("Boxing Day Test"), or should venues and fixtures use plain city names only ("Melbourne Test")?
+4. Is "MM Studios" free to use as a label and a domain (for example mmstudios.games) in our markets?
+5. Which names should change before Scout Smash goes public, and what is a safe pattern for future names?
 
 ## Names in Scout Smash (tennis)
 
@@ -23,6 +24,9 @@ Prepared 2026-10-21 for Nelson to send to legal. MM Studios is the games label o
 | Warrenson Pro Stalk 97 | Wilson Pro Staff 97 (racquet) | Wilson, active brand |
 | Warrenson Hyper Hopper 110 | Wilson Hyper Hammer (racquet) | Wilson, active brand |
 | Rabbolat Pure Hare-o 100 | Babolat Pure Aero (racquet) | Babolat, active brand |
+| SLAZENHARE (tennis balls) | Slazenger (tennis balls) | Active brand. Slazenger supplies the balls at Wimbledon, the event the grass venue (London SW19) points to |
+| DUNHOP (tennis balls) | Dunlop (tennis balls) | Active brand |
+| RABBOLAT (tennis balls) | Babolat (tennis balls) | Active brand. The same pun as the racquet name above |
 
 ## Names in Scout Sixes (cricket, live now)
 
@@ -38,11 +42,13 @@ Prepared 2026-10-21 for Nelson to send to legal. MM Studios is the games label o
 | Hopaburra (bats, balls) | Kookaburra | Active brand |
 | Grey-Nibbles (bats) | Gray-Nicolls | Active brand |
 | MRB (bats) | MRF | Active brand |
+| Boxing Day Test (fixture name) | The Boxing Day Test at the Melbourne Cricket Ground | A real annual event name, used as is. The venue art spec suggests "Melbourne Test" instead |
 
 The Sixes list comes from the live build and an older local copy; the Grok bot that builds Sixes can confirm the full current list.
 
 ## Context
 
-- Venues use city names only (London SW19, Paris, Melbourne, Kolkata, London NW8), no event or club names.
+- Venues use city names (London SW19, Paris, Melbourne, Kolkata, London NW8). The one exception found so far is the live Sixes fixture name "Boxing Day Test" (question 3).
+- The ball names (SLAZENHARE, DUNHOP, RABBOLAT) are printed on the 3D tennis balls in Smash (`smash/kit3d.js`, spec `art/kit/KIT.md`), so they show on screen and in any screenshot or share image.
 - No real logos, kits, likenesses or voices are used. All characters are cartoon rabbits.
 - Until legal answers, Scout Smash will not go public, and no share images or promotion will use these names (decision 9 in `PLATFORM.md`). All names live in one config file per game, so they can change quickly.
