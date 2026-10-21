@@ -203,7 +203,8 @@ function updateBatter(G, S, C, dt, now) {
   const line = C.batX + (b.shift || 0), crease = C.stumpsY - (C.crease || 1.22);
   // stance: side-on (chest to the off side), the back foot just inside the crease; weight moves the body along the pitch
   const stride = b.hx >= 0 ? -0.35 * b.hx : 0.25 * -b.hx;
-  let x = line - 0.42, y = crease + 0.3 + stride, yaw = Math.PI / 2, name = 'bat_stance', time = (now / 1000) % clipLen(pl, 'bat_stance'), contact = null, clip = null;
+  // the cricket clips face the bowler (glTF +Z) with the chest to the off side (glTF -X): turned 180 degrees, that is sim -y and sim +x
+  let x = line - 0.42, y = crease + 0.3 + stride, yaw = Math.PI, name = 'bat_stance', time = (now / 1000) % clipLen(pl, 'bat_stance'), contact = null, clip = null;
   // running between the wickets: Scout carries the bat down the pitch (the sim's striker runner)
   const run = S.hit && S.run && S.run.s && S.run.s.start != null ? S.run : null;
   if (run && S.tick >= run.s.start) {
@@ -220,9 +221,17 @@ function updateBatter(G, S, C, dt, now) {
     // the backlift starts as the bowler lets go: the first part of the stroke clip, held at the top
     name = 'cover_drive'; clip = name; time = Math.min(tc - 0.45, Math.max(0, (S.tick - S.releaseTick) / hz + 0.15) * 1.2);
   }
+  // stand where the clip's own contact point meets the planned contact (the sim's crossing for this footwork and swing), so the warp
+  // only corrects the timing and line error. Moves in from the guard through the backlift.
+  if (clip && meta.clips[clip] && meta.clips[clip].contact_point_gltf && G.predFor) {
+    const P = G.predFor(b.hx, sw || undefined), cr = P && P.cross;
+    if (cr) { const m = meta.clips[clip].contact_point_gltf, ox = m[2] * SCOUT_SCALE * Math.sin(yaw) + m[0] * SCOUT_SCALE * Math.cos(yaw), oy = m[2] * SCOUT_SCALE * Math.cos(yaw) - m[0] * SCOUT_SCALE * Math.sin(yaw);
+      const k = Math.min(1, Math.max(0, time / Math.max(0.01, tc - 0.2))), u = k * k * (3 - 2 * k); x += (cr.x - ox - x) * u; y += (cr.y - oy - y) * u; } }
   place(pl, x, y, yaw);
   pl.rt.restore(name); setClip(pl, name, time, name === pl.cur ? 0.4 : 0.3); pl.mixer.update(0);
   const look = S.ball && S.phase !== 'runup' ? v3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z)) : v3(0, -C.stumpsY, 1.6);
+  if (contact && meta.clips[name] && meta.clips[name].contact_point_gltf) { pl.root.updateMatrixWorld(true); const cp = pl.root.localToWorld(new THREE.Vector3().fromArray(meta.clips[name].contact_point_gltf));
+    R.dbg = { cp: cp.toArray().map(v => +v.toFixed(2)), ball: contact.toArray().map(v => +v.toFixed(2)), dist: +cp.distanceTo(contact).toFixed(2), time: +time.toFixed(3) }; }
   pl.rt.apply(dt, { clip: clip, time, contactTarget: contact, lookTarget: look, warp: !!contact, look: !sw, springs: true });
   faceMood(pl, dt, S, G);
 }

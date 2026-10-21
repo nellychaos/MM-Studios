@@ -30,11 +30,11 @@ const evaluate = async expr => { const r = await send('Runtime.evaluate', { expr
     if (phone) await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 3, mobile: true }), await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     else await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await send('Page.enable'); await send('Page.navigate', { url }); await sleep(+waitMs);
-    if (pre) await evaluate(pre);
+    const preOut = pre ? await evaluate(pre) : undefined;
     const res = await evaluate(`(async () => { const t0 = performance.now(); let n = 0; await new Promise(r => { const f = () => { n++; if (performance.now() - t0 > 2000) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
       const R = window.SixesR3; return { fps: Math.round(n / ((performance.now() - t0) / 1000)), ready: R && R.ready, error: R && R.error, stats: R && R.ready ? R.stats() : null, phase: window.__G && window.__G.S.phase, ball: window.__G && window.__G.ball }; })()`);
     if (out) { const shot = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(out, Buffer.from(shot.data, 'base64')); res.shot = out; }
-    console.log(JSON.stringify({ ...res, logs }, null, 1));
+    console.log(JSON.stringify({ ...res, pre: preOut, logs }, null, 1));
   } catch (e) { console.error('probe failed:', e.message, logs); process.exitCode = 1; }
   finally { chrome.kill(); }
 })();
