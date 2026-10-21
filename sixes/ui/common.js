@@ -142,10 +142,28 @@
     { id: 'yorker', name: 'Yorkers', blurb: 'Bat down early and straight.', bowler: 'express', balls: [[9, 0], [9.2, -0.08], [8.8, 0.08]] },
     { id: 'spin', name: 'Use your feet to spin', blurb: 'Off-spin, flighted. Get to the pitch or go right back.', bowler: 'offspin', balls: [[6.5, 0.15], [4.2, 0.1], [7, 0.25], [5, 0]] }
   ];
+  // a drill ball is good when the batter played the pattern the drill teaches (the Smash drill rule: 5, 7 and 9 good of 10 earn 1-3 stars)
+  const DRILL_GOOD = {
+    corridor: S => !S.result.out && (!!S.bat.leave || /defence/.test(S.debug.shot || '') || (S.d.bounceY >= 6.5 && S.debug.contact === 'SWEET')),
+    drive: S => S.bat.hx > 0 && S.debug.contact === 'SWEET' && /drive/.test(S.debug.shot || ''),
+    short: S => !S.result.out && S.bat.hx < 0 && /pull|hook/.test(S.debug.shot || '') && S.debug.contact === 'SWEET',
+    yorker: S => !S.result.out && !!S.hit && !/miss/.test(S.debug.contact || ''),
+    spin: S => !S.result.out && !!S.hit && Math.abs(S.bat.hx) > 0.5 && !/EDGE/.test(S.debug.contact || '')
+  };
+  const drillStars = n => (n >= 9 ? 3 : n >= 7 ? 2 : n >= 5 ? 1 : 0);
+  // the coach's read of a delivery from the release (the same read for every helper level; Coach says the shot, Hints only names the ball)
+  function readBall(C, S, line, touch) {
+    const L = C.stumpsY - S.d.bounceY, k = (key, pad) => (touch ? pad : key);
+    if (L < 1.5) return { name: 'YORKER', tip: `Bat down early and straight. ${k('Front foot (W).', 'Pad up: front foot.')}` };
+    if (L > 6.5) return { name: 'SHORT BALL', tip: line > 0.15 ? `${k('Back foot (S), open hips (A)', 'Pad down and left')} and cut.` : `${k('Back foot (S), closed hips (D)', 'Pad down and right')} and pull.` };
+    if (line > 0.32) return { name: 'WIDE OF OFF', tip: `Leave it: ${k('right-click or Space', 'a two-finger tap')}.` };
+    if (L < 3.6) return { name: 'FULL BALL', tip: line > 0.12 ? `${k('Front foot (W), open hips (A)', 'Pad up and left')}: cover drive.` : line < -0.1 ? `${k('Front foot (W), closed hips (D)', 'Pad up and right')}: on drive or flick.` : `${k('Front foot (W)', 'Pad up')}: straight drive.` };
+    return { name: S.d.kind === 'spin' ? 'FLIGHTED' : 'GOOD LENGTH', tip: S.d.kind === 'spin' ? `Get to the pitch ${k('(W)', '(pad up)')} or go right back ${k('(S)', '(pad down)')}.` : `${k('Front foot (W)', 'Pad up')} and a soft block, or a short drag.` };
+  }
   const DELIVERY_TYPES = [['machine', 'Machine (straight)'], ['trundler', 'Club medium'], ['quick', 'Swing quick'], ['express', 'Express'], ['offspin', 'Off-spin'], ['legspin', 'Leg-spin']];
 
   root.SixesUI = { NAMES, esc, FORMATS, getFormat, applyVenueLabels, bowlerPun, ballStyle, BATTER_NAMES, BOWLER_ABBR, overs, bowlerName, fielderPos, fielderName,
-    dismissal, howOut, createInnings, SHOT_CARDS, shotCardsHTML, shotIdFromName, DRILLS, DELIVERY_TYPES };
+    dismissal, howOut, createInnings, SHOT_CARDS, shotCardsHTML, shotIdFromName, DRILLS, DELIVERY_TYPES, DRILL_GOOD, drillStars, readBall };
   root.SCOUT_SHOT_CARDS = { SHOT_CARDS, shotCardsHTML }; // legacy global from the bundle
   applyVenueLabels(root.SCOUT_CFG);
   root.__bowlerPun = bowlerPun; root.__formats = FORMATS; root.__getFormat = getFormat;

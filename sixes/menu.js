@@ -78,7 +78,7 @@
     $('teamGo').onclick = () => { st.mode = 'innings'; st.last = { mode: 'innings' }; begin({ mode: 'innings', venue: st.ground, attack: getC().tiers[st.tier].bowlers, helper: st.helper, bat: st.bat }); };
     // ---- practice: the nets (drills live in the nets panel), the tutorial, drill stars ----
     function drawPractice() {
-      const drills = (window.SixesUI && window.SixesUI.drills) || [], best = drillBest();
+      const drills = (window.SixesUI && window.SixesUI.DRILLS) || [], best = drillBest();
       $('drillList').innerHTML = [['nets', 'Free nets', 'pick the bowler, the line and the length']].concat([['tutorial', 'Tutorial', 'every shot, one lesson at a time']])
         .concat(drills.map(d => [d.id, d.name, best[d.id] != null ? `best ${best[d.id]}/10${DOT}${stars(best[d.id])} of 3 stars` : 'not played']))
         .map(([k, l, r]) => `<button class="mms-btn mms-btn--block drill" data-drill="${k}"><span>${esc(l)}</span><span class="mms-small">${esc(r)}</span></button>`).join('');
@@ -88,7 +88,7 @@
       try { const n = JSON.parse(ls('ss_nets') || '{}'); if (k === 'nets') n.mode = 'random'; else { n.mode = 'drill'; n.drill = k; } ls('ss_nets', JSON.stringify(n)); } catch (e2) {}
       begin({ mode: 'nets', venue: 'nets', helper: st.helper, bat: st.bat, drill: k === 'nets' ? null : k }); });
     const drillBest = () => { try { return JSON.parse(ls('ss_drill_best') || '{}'); } catch (e) { return {}; } };
-    const stars = n => (n >= 9 ? 3 : n >= 7 ? 2 : n >= 5 ? 1 : 0);
+    const stars = n => window.SixesUI.drillStars(n);
     // ---- best innings and the daily history on this device ----
     function drawHistory() {
       let B = []; try { B = JSON.parse(ls('ss_bests') || '[]'); } catch (e) {}

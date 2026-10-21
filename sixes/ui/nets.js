@@ -129,6 +129,7 @@
       tally.balls++; if (r.out) tally.outs++;
       if (S.hit) { if (N && N.quality) { if (/EDGE/.test(N.quality.contact || '')) tally.edges++; else tally.middled++; tally.proj += N.projRuns || 0; } }
       else if (S.bat.swing && !r.out) tally.beaten++;
+      if (set.mode === 'drill') drillBall(S);
       renderTally();
       const ms = D.timingErrMs, cls = ms == null ? '' : Math.abs(ms) <= 15 ? 'good' : Math.abs(ms) <= 40 ? 'warn' : 'bad';
       const timing = ms == null ? (S.bat.swing ? 'no contact' : 'no shot') : Math.abs(ms) <= 15 ? `on time (${ms >= 0 ? '+' : ''}${ms} ms)` : `${Math.abs(ms)} ms ${ms > 0 ? 'late' : 'early'}`;
@@ -152,8 +153,19 @@
       ghostText.innerHTML = out.join('');
       if (!root.__ssCard) { ghost.style.display = 'block'; root.__netsGhostOn = true; } // the per-ball card replaces the ghost card when present
     }
+    // a drill is 10 balls: each ball that follows the pattern is good; 5, 7 and 9 good earn 1-3 stars, and the best stays on the device
+    const run = { id: null, n: 0, ok: 0 };
+    function drillBall(S) {
+      const D = drillOf(); if (run.id !== D.id) { run.id = D.id; run.n = 0; run.ok = 0; }
+      const good = !!(U.DRILL_GOOD[D.id] && U.DRILL_GOOD[D.id](S)); run.n++; if (good) run.ok++; run.last = good;
+      if (run.n < 10) return;
+      const stars = U.drillStars(run.ok); let best = {}; try { best = JSON.parse(localStorage.getItem('ss_drill_best') || '{}'); } catch (e) {}
+      const isBest = best[D.id] == null || run.ok > best[D.id]; if (isBest) { best[D.id] = run.ok; try { localStorage.setItem('ss_drill_best', JSON.stringify(best)); } catch (e) {} }
+      run.done = { name: D.name, ok: run.ok, stars, isBest }; run.n = 0; run.ok = 0;
+      if (root.__ssCard) setTimeout(() => root.__ssCard.show({ headline: `${run.done.ok} of 10 good`, chip: { t: `${stars} of 3 stars` }, icons: false, tip: ['arrow', `${run.done.name}${isBest ? ': a new best' : ''}. The next ball starts a new run.`] }), 900);
+    }
     function renderTally() {
-      tallyEl.innerHTML = `<b>Nets</b> <span title="balls">${tally.balls}</span> · <span class="g" title="middled">● ${tally.middled}</span> · <span title="edges">◐ ${tally.edges}</span> · <span title="out">✗ ${tally.outs}</span> · <span title="projected runs">≈${tally.proj}</span>`;
+      tallyEl.innerHTML = `<b>Nets</b> <span title="balls">${tally.balls}</span> · <span class="g" title="middled">● ${tally.middled}</span> · <span title="edges">◐ ${tally.edges}</span> · <span title="out">✗ ${tally.outs}</span> · <span title="projected runs">≈${tally.proj}</span>` + (set.mode === 'drill' ? ` · <b>Drill ${run.n}/10</b>, ${run.ok} good${run.n ? (run.last ? ' (last: good)' : ' (last: not the pattern)') : ''}` : '');
     }
     function newBall() { ghost.style.display = 'none'; root.__netsGhostOn = false; }
     function show(on) {

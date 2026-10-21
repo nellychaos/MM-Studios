@@ -384,7 +384,7 @@
       for (let i = 1; i < h.length; i++) { const a = 1 - (now - h[i][0]) / (C.flickCtl.windowMs * 1.6); ctx.strokeStyle = `rgba(255,214,90,${(0.15 + 0.6 * a).toFixed(2)})`; ctx.lineWidth = 1 + 3 * a; ctx.beginPath(); ctx.moveTo(h[i - 1][1], h[i - 1][2]); ctx.lineTo(h[i][1], h[i][2]); ctx.stroke(); } }
     if (!menuUp && aim && aim.len > 4 && !sw) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; circ(ctx, G.drag.start[0], G.drag.start[1], 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(G.drag.start[0], G.drag.start[1]); ctx.lineTo(G.drag.cur[0], G.drag.cur[1]); ctx.stroke(); }
     window.__ssHudShown = !menuUp; if (menuUp) { drawHUD(S); return; } // the DOM scorebug hides itself under menus; nothing else is drawn over the menu backdrop
-    drawTell(S); drawHUD(S); drawFeedback(); drawHips(S); if (G.debug) drawDebug(S);
+    drawTell(S); drawCoach(S); drawHUD(S); drawFeedback(); drawHips(S); if (G.debug) drawDebug(S);
     ctx.textAlign = 'center'; for (const b of buttons()) { const on = (b.id === 'next' && S.phase === 'done') || (b.id === 'assist' && G.assist) || (b.id === 'debug' && G.debug); ctx.fillStyle = on ? 'rgba(255,138,30,.92)' : 'rgba(0,0,0,.5)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = '#fff'; ctx.font = (b.h > 40 ? 'bold 13px' : '12px') + ' system-ui'; ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 4); }
     if (G.help) drawHelp();
   }
@@ -490,6 +490,13 @@
     ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '600 10px system-ui'; ctx.fillText('FOOTWORK' + (lock ? ' · locked' : ''), P.x, P.y + P.r + 22);
     const t = `${fs.w === 'BALANCED' ? 'BALANCED' : fs.w + ' FOOT'} · ${fs.h}`, tw = ctx.measureText(t).width + 14, cx = Math.max(tw / 2 + 4, P.x), y = P.y - P.r - 30;
     ctx.fillStyle = fs.w !== 'BALANCED' || fs.h !== 'SQUARE' ? 'rgba(255,138,30,.92)' : 'rgba(0,0,0,.5)'; ctx.fillRect(cx - tw / 2, y, tw, 16); ctx.fillStyle = fs.w !== 'BALANCED' || fs.h !== 'SQUARE' ? '#0A0805' : '#fff'; ctx.font = 'bold 10px system-ui'; ctx.fillText(t, cx, y + 12); }
+  // the coach (Smash's helper table): Coach reads each ball from the release and says the shot; Hints only names the ball; Light and Off say nothing
+  function drawCoach(S) { const lvl = G.tier === 'beginner' ? 2 : G.tier === 'intermediate' ? 1 : 0, U = window.SixesUI;
+    if (!lvl || !U || !U.readBall || G.attract || (window.__tutorial && window.__tutorial.active()) || S.hit || S.tick < S.releaseTick || S.phase === 'done') return;
+    if (S.coachRead === undefined) { const P = predFor(1); S.coachRead = P && P.cross ? U.readBall(C, S, P.cross.x, G.touchUI) : null; } const R0 = S.coachRead; if (!R0) return;
+    const y = Math.max(64, SAFE.t + 64), t1 = R0.name, t2 = lvl === 2 ? R0.tip : ''; ctx.textAlign = 'center'; ctx.font = 'bold 15px Inter, system-ui'; const w = Math.max(ctx.measureText(t1).width, t2 ? (ctx.font = '13px Inter, system-ui', ctx.measureText(t2).width) : 0) + 28;
+    ctx.fillStyle = 'rgba(10,8,5,.78)'; ctx.fillRect(W / 2 - w / 2, y, w, t2 ? 46 : 26); ctx.fillStyle = '#FF5408'; ctx.fillRect(W / 2 - w / 2, y, 3, t2 ? 46 : 26);
+    ctx.fillStyle = '#F2EBE8'; ctx.font = 'bold 15px Inter, system-ui'; ctx.fillText(t1, W / 2, y + 18); if (t2) { ctx.font = '13px Inter, system-ui'; ctx.fillStyle = '#d6cfca'; ctx.fillText(t2, W / 2, y + 38); } }
   function drawTell(S) { const d = S.d; if (!(S.tick > S.releaseTick - d.tellS * C.hz && S.tick < S.releaseTick + 0.2 * C.hz)) return;
     const x = W - 56, y = W < 600 && H > W ? 300 : 140, r = 42; // v24: below the nets chip / speed panel on portrait phones circ(ctx, x, y, r); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE CAM', x, y - r - 5); ctx.fillStyle = '#e8c39e'; ctx.fillRect(x - 10, y + 6, 20, 24); circ(ctx, x, y, 15); ctx.fillStyle = '#c22'; ctx.fill();
@@ -547,6 +554,7 @@
     G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
     if (G.ranked) { G.slow = false; G.assist = false; G.debug = false; demo = false; } // a ranked daily: no slow motion, no demo bot, no debug panel
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');
+    if (G.netsUI && C.nets && payload.drill !== undefined) { const ns = G.netsUI.state; if (payload.drill) { ns.mode = 'drill'; ns.drill = payload.drill; } else ns.mode = 'random'; } // the practice menu picks the drill
     if (G.netsUI) G.netsUI.show(!!C.nets);
     G.ball = C.nets ? 0 : C.ballsPerInnings; if (C.nets) { G.runs = 0; G.wkts = 0; G.log = ''; } newBall(); snapCam();
   }
