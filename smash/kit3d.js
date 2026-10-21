@@ -372,7 +372,7 @@ export function drawLivery(g, w, h, id) {
 }
 export function liveryCanvas(id, w = 128, h = 256) { const c = document.createElement('canvas'); c.width = w; c.height = h; drawLivery(c.getContext('2d'), w, h, id); return c; }
 
-// ======================= v2 premium bat art (original marks only — no real-maker logos/trade dress) =======================
+// ======================= v2 premium bat art (original marks only, no real-maker logos or trade dress) =======================
 // Visual shape per bat (mirrors config.bats for the LOOK only; the sim reads its own physics from config).
 export const BAT_SHAPE = {
   hopaburra:   { peak: 0.20, depth: 0.064, edge: 0.040, grip: ['#17251d', '#2f5a42'], willow: '#ead3a3' },
@@ -496,7 +496,7 @@ export function batGripCanvas(id, W = 64, H = 128) {
   g.fillStyle = S.grip[1]; g.globalAlpha = 0.85; g.fillRect(0, H * 0.46, W, H * 0.06); g.globalAlpha = 1; // brand colour band
   return c;
 }
-// side-profile depth (mm) along the blade at t (0 toe .. 1 shoulder) — shared by the mesh and the edge-view illustration
+// side-profile depth (mm) along the blade at t (0 toe .. 1 shoulder), shared by the mesh and the edge-view illustration
 export function spineDepth(S, t) { const pk = S.peak; const d = t < pk ? Math.pow(t / pk, 0.55) : Math.pow(Math.cos((t - pk) / (1 - pk) * Math.PI / 2), 0.9);
   const toeRoll = Math.min(1, t / 0.035); return S.edge * (0.92 + 0.08 * toeRoll) + (S.depth - S.edge) * d * toeRoll; }
 // ---------- menu hero illustration: front + edge views, vector-crisp at any size ----------
