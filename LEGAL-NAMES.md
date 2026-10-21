@@ -51,6 +51,28 @@ Prepared 2026-10-21 for Nelson to send to legal. MM Studios is the games label o
 | Rahul Dravidbun (team sheet) | Rahul Dravid | Retired, living |
 | Ravi Jadhopa (team sheet) | Ravindra Jadeja | Living, still playing |
 | S Dhonibun (team sheet) | MS Dhoni | Retired from international cricket, living |
+| Mark Waughren (fielder) | Mark Waugh | Retired, living |
+| Jonty Hopes (fielder) | Jonty Rhodes | Retired, living |
+| Ricky Pawnting (fielder) | Ricky Ponting | Retired, living |
+| Kane Bunliamson (fielder) | Kane Williamson | Living, still playing |
+| Virat Bunli (fielder) | Virat Kohli | Living, still playing in some formats |
+| Ben Strokes (fielder) | Ben Stokes | Living, still playing |
+| Brian Harea (fielder) | Brian Lara | Retired, living |
+| Mitchell Carrotson (fielder) | Mitchell Johnson | Retired, living |
+| Graeme Swun (fielder) | Graeme Swann | Retired, living |
+| Steve Smiff (fielder) | Steve Smith | Living, still playing |
+| AB de Hoppiers (fielder) | AB de Villiers | Retired, living |
+| Joe Rootcarrot (fielder) | Joe Root | Living, still playing |
+| Chris Hayle (fielder) | Chris Gayle | Retired, living |
+| MS Dhonibun (fielder) | MS Dhoni (the team sheet spells it S Dhonibun) | Retired from international cricket, living |
+| Babar Hazel (fielder) | Babar Azam | Living, still playing |
+| Kevin Pietersniff (fielder) | Kevin Pietersen | Retired, living |
+| David Warrener (fielder) | David Warner | Retired from international cricket, living |
+| Andrew Flintfluff (fielder) | Andrew Flintoff | Retired, living |
+| Jos Buttail (fielder) | Jos Buttler | Living, still playing |
+| Kieron Pawllard (fielder) | Kieron Pollard | Retired from international cricket, living |
+| Shahid Afurdi (fielder) | Shahid Afridi | Retired, living |
+| Glenn Maxwhisker (fielder) | Glenn Maxwell | Living, still playing |
 | Hopaburra (bats, balls) | Kookaburra | Active brand |
 | Grey-Nibbles (bats) | Gray-Nicolls | Active brand |
 | MRB (bats) | MRF | Active brand |
@@ -58,7 +80,7 @@ Prepared 2026-10-21 for Nelson to send to legal. MM Studios is the games label o
 | Kookaburra (the Melbourne ball, on screen) | Kookaburra cricket balls | The real brand name, not a parody. The Sixes rebuild replaces it |
 | Dukes red ball (London NW8, on screen) | Dukes cricket balls | The real brand name, not a parody. The Sixes rebuild replaces it |
 
-The Sixes list comes from the live build, recovered from Vercel on 2026-10-21 by the Sixes rebuild session. Playing status is as of that date; legal should confirm it for the living players.
+The Sixes list comes from the live build, recovered from Vercel on 2026-10-21 by the Sixes rebuild session. The fielder names are in `sixes/ui/names.js` on the `sixes` branch. In total Sixes has 41 parody names for 40 real players (MS Dhoni appears twice). Scout Smash has 5. Playing status is as of that date; legal should confirm it for the living players.
 
 ## Context
 
