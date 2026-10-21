@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smash Kit Sheet</title>
+<style>
+  html, body { margin: 0; background: #0A0805; color: #F2EBE8; font: 14px/1.4 Inter, system-ui, sans-serif; }
+  .wrap { padding: 22px 26px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p.sub { margin: 0 0 16px; color: #bfb6ae; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #bfb6ae; margin: 18px 0 8px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .card { background: #f2ece1; color: #2b2119; border-radius: 10px; padding: 10px 10px 8px; text-align: center; }
+  .card b { display: block; font-size: 13px; } .card span { font-size: 11px; color: #6b5d50; }
+  .card canvas { display: block; margin: 0 auto 6px; }
+  .dark { background: #17140f; color: #F2EBE8; } .dark span { color: #bfb6ae; }
+  #stage { width: 100%; height: 420px; display: block; border-radius: 10px; background: #2b4a35; }
+</style>
+</head>
+<body>
+<!-- Kit preview: the racquets and balls from smash/kit3d.js. Serve the repository root and open /art/kit/ -->
+<div class="wrap">
+  <h1>Scout Smash kit: racquets and balls</h1>
+  <p class="sub">Parody brands with original marks drawn in code, in the Scout Sixes kit style. Strings: <select id="strings"><option>poly</option><option>multi</option><option>gut</option><option>hybrid</option></select></p>
+  <h2>Kit menu pictures</h2><div class="row" id="heroes"></div>
+  <h2>In the hand (game look: toon, outline, the venue light)</h2><canvas id="stage"></canvas>
+  <h2>Balls (one per venue, and the practice ball)</h2><div class="row" id="balls"></div>
+</div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { RACQUET_LIVERY, buildRacquet, racquetHeroCanvas, BALL_STYLES, createBallHero, ballMaterial } from '../../smash/kit3d.js';
+const ROOT = '../../smash/', BASE = ROOT + 'assets/kit/';
+const CFG = await fetch(ROOT + 'config.js').then(r => r.text()).then(t => { const m = { exports: null }; new Function('module', t)(m); return m.exports; });
+const ids = Object.keys(RACQUET_LIVERY), Q = new URLSearchParams(location.search);
+let strings = Q.get('strings') || 'poly'; document.getElementById('strings').value = strings;
+function heroes() { const el = document.getElementById('heroes'); el.innerHTML = '';
+  for (const id of ids) { const r = CFG.racquets[id], d = document.createElement('div'); d.className = 'card'; d.append(racquetHeroCanvas(id, 240, 380, strings, r));
+    d.insertAdjacentHTML('beforeend', `<b>${r.name}</b><span>${r.head} sq in, ${r.mass} g, ${r.mains}x${r.crosses}</span>`); el.append(d); } }
+heroes();
+// the stage: Scout (same toon as the game) holding each racquet in turn, with the ball nearby
+const cv = document.getElementById('stage'), renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fb7c9');
+const cam = new THREE.PerspectiveCamera(30, 2, 0.05, 50); cam.position.set(0.5, 1.6, 4.4); cam.lookAt(0.3, 1.05, 0);
+const key = new THREE.DirectionalLight(0xffffff, Math.PI); key.position.set(-3, 6, 5); scene.add(key);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ color: '#4d8f3e' })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const grad = new THREE.DataTexture(new Uint8Array([158, 255]), 2, 1, THREE.RedFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const hullM = new THREE.MeshBasicMaterial({ color: 0x3a1a0a, side: THREE.BackSide }); hullM.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009;'); };
+const src = await new GLTFLoader().loadAsync(ROOT + 'assets/scout/scout.glb');
+const scouts = [], rackets = [];
+for (let n = 0; n < 4; n++) {
+  const root = SkeletonUtils.clone(src.scene), list = []; root.traverse(o => { if (o.isMesh) list.push(o); });
+  for (const o of list) { o.frustumCulled = false;
+    if (o.name.startsWith('prop_bat') || o.parent && o.parent.name === 'prop_bat') { o.visible = false; continue; }
+    if ((o.name.startsWith('prop_racquet') || o.parent && o.parent.name === 'prop_racquet') && !Q.has('compare')) { o.visible = false; continue; }
+    if (o.name.startsWith('Scout_Face')) { o.material = new THREE.MeshBasicMaterial({ map: o.material.map, transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }); continue; }
+    const map = o.material.map; if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
+    o.material = new THREE.MeshToonMaterial({ map, gradientMap: grad }); const h = o.clone(); h.material = hullM; o.parent.add(h); }
+  const mixer = new THREE.AnimationMixer(root), clip = src.animations.find(c => c.name === 'ready') || src.animations[0];
+  if (clip) { const a = mixer.clipAction(clip); a.play(); a.paused = true; a.time = 0.3; mixer.update(0); }
+  const sock = root.getObjectByName('hand_R_prop'); const rq = buildRacquet(THREE, ids[n], { cfg: CFG.racquets[ids[n]], strings }); (sock || root).add(rq); rackets.push(rq);
+  const holder = new THREE.Group(); holder.add(root); holder.position.set(-2.4 + n * 1.6, 0, 0); holder.rotation.y = 0.35; scene.add(holder); scouts.push(holder);
+}
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 24, 16), ballMaterial(THREE, 'dunhop', { base: BASE })); ball.position.set(0.9, 1.35, 0.6); scene.add(ball);
+// the four racquets alone, turning, at the right of the stage
+const turn = new THREE.Group(); turn.position.set(2.9, 0.65, 0.3); scene.add(turn);
+ids.forEach((id, i) => { const r = buildRacquet(THREE, id, { cfg: CFG.racquets[id], strings }); r.position.set(i * 0.5 - 0.75, 0, 0); r.scale.setScalar(1.45); turn.add(r); }); turn.position.set(2.2, 0.15, -1.6);
+let t0 = performance.now();
+function frame(t) { const W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * renderer.getPixelRatio())) { renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); }
+  const s = (t - t0) / 1000; turn.children.forEach((r, i) => { r.rotation.y = s * 0.8 + i * 0.6; }); ball.rotation.y = s * 0.6;
+  renderer.render(scene, cam); if (window.__grab) { const f = window.__grab; window.__grab = null; cv.toBlob(f, 'image/png'); } requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+// ball heroes
+const bl = document.getElementById('balls');
+for (const [id, S] of Object.entries(BALL_STYLES)) { const d = document.createElement('div'); d.className = 'card dark'; bl.append(d);
+  await createBallHero(THREE, d, { style: id, size: 170, base: BASE, still: Q.has('still'), angle: Q.has('still') ? undefined : undefined });
+  d.insertAdjacentHTML('beforeend', `<b>${S.brand}</b><span>${S.line2}</span>`); }
+document.getElementById('strings').onchange = e => { const u = new URL(location.href); u.searchParams.set('strings', e.target.value); location.href = u; };
+window.__stats = ids.map(id => ({ id, hi: buildRacquet(THREE, id, { cfg: CFG.racquets[id] }).userData.tris(), lo: buildRacquet(THREE, id, { cfg: CFG.racquets[id], lod: 'lo' }).userData.tris() }));
+window.__ready = true;
+</script>
+</body>
+</html>

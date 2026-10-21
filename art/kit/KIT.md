@@ -1,0 +1,58 @@
+# Scout Smash kit: racquets and balls
+
+Status: v1, 2026-10-21, at Nelson's request ("do the tennis racquets, in a similar style to Scout Sixes", "and the balls used"). Code: `smash/kit3d.js`. Preview: `art/kit/index.html` (serve the repository root, open `/art/kit/`; `?strings=gut` and the other string types). Sheet: `renders/kit_sheet.webp`.
+
+## 1. The Sixes kit style, applied to tennis
+
+Scout Sixes builds its kit the same way for every item (`~/scout-smash-v22/prototype/src/bats.js` and `ball_hero.js`). Smash now follows it:
+
+| Sixes | Smash |
+|---|---|
+| Parody bat brands (HOPABURRA, GREY-NIBBLES, MRB) with original marks drawn in code | Parody racquet brands already in `config.js` (HARE, WARRENSON, RABBOLAT) with original marks drawn in code: a hare's head, a carrot stalk in a burrow arch, a paw print |
+| A livery atlas on a toon-shaded blade, a ribbed grip texture, an outline in a deep shade of the livery | A livery atlas swept round the racquet head and throat, a ribbed grip wrap with a brand stripe, the string bed with a painted stencil, a world-space hull outline in a deep shade of the frame |
+| `batHeroCanvas`: face and edge views for the menu, vector-crisp | `racquetHeroCanvas`: face and side views for the kit menu |
+| One ball per ground (HOPABURRA, BUCKS, BG), a lit WebGL ball hero with seams and a gold stamp | One ball per venue (SLAZENHARE, DUNHOP, RABBOLAT) and a SCOUT practice ball, a lit WebGL hero with felt sheen, the seam and an ink stamp |
+
+## 2. Racquets
+
+| Config key | Name | Livery | Beam |
+|---|---|---|---|
+| `carrot100` | Hare Speed MP 100 | White frame, black ink, raspberry accent, hare mark | 23 mm |
+| `prohop97` | Warrenson Pro Stalk 97 | Bottle green, cream ink, gold accent, stalk mark | 21.5 mm |
+| `burrow100` | Rabbolat Pure Hare-o 100 | Charcoal, white ink, teal accent, paw mark | 26 mm |
+| `ears110` | Warrenson Hyper Hopper 110 | Sky blue, navy ink and accent, stalk mark | 29 mm |
+
+- **Shape from the spec sheet:** the head's string bed comes from `head` (square inches, aspect 1.32) and the length from `length`, so the 97 is visibly smaller than the 110. Mains and crosses come from `mains` and `crosses`.
+- **Strings show the setup:** poly is grey, multifilament white, gut honey, hybrid gut mains with poly crosses (`STRING_LOOK`).
+- **Colours:** no frame uses the ball's yellow-green or brand orange (Scout holds the racquet; it must read against his fur). The livery colours are chosen away from the real models' trade dress.
+- **The model:** a rounded-rectangle profile swept round the head (one closed ring) and down two throat arms (an open throat), an octagonal shaft and handle, a flared butt, and an elliptical string bed. The head, throat, shaft and butt are one mesh on the frame atlas. Measured: 8.0k triangles with the outline (`lod: 'hi'`) or 2.7k (`lod: 'lo'`, phones), and 5 draw calls (frame, grip, strings, two outline hulls). Two players add 10 calls.
+- **The frame:** `+Y` from the grip centre toward the head, `+Z` the hitting face: the prop-socket frame of the Scout rig (`art/scout/ART_BRIEF.md` section 13). It attaches to `hand_R_prop` with no offset and sits where `prop_racquet` sat (checked side by side).
+- **The look:** the Smash toon (two bands, shade 0.62, the rim) with a small stepped highlight on the frame, as the Sixes kit; the outline is a deep shade of each frame colour, as the Sixes bats.
+
+## 3. Balls
+
+| Style | Venue | Stamp ink | Mark |
+|---|---|---|---|
+| SLAZENHARE, 1 | London SW19 (grass) | Bottle green | A leaping hare |
+| DUNHOP, 2 | Melbourne (hard) | Black | A D with two ears |
+| RABBOLAT, 3 | Paris (clay) | Terracotta | A paw print |
+| SCOUT, PRACTICE | Drills and the ball machine | Grey | Two ears |
+
+- **One base texture for all:** `smash/assets/kit/ball_felt.webp` (1024 x 512, 150 KB) and `ball_felt_s.webp` (256 x 128, 10 KB), made by `scripts/gen_ball.py`: felt tone, the seam mask (the classic tennis-ball curve, 3.8 mm wide), and height. The stamps are drawn at runtime on the felt panel farthest from the seam.
+- **In game:** `ballMaterial` is unlit (the ball keeps the highest contrast in the frame, STYLE.md 3.1) and keeps the dark 1.5 px ring from `decorateBall`. `spinBall` turns it round the sim's spin axis, with the rate capped at 22 rad/s, so the seam shows the spin's direction without strobing.
+- **In menus:** `createBallHero` is a small lit WebGL ball: physical felt with sheen, a normal map from the felt height, neutral tone mapping (it keeps optic yellow saturated). It renders only while the page is visible.
+
+## 4. Names for the legal check
+
+New parody names, to add to `LEGAL-NAMES.md` (owned by the platform session): **SLAZENHARE** (refers to Slazenger, the grass-court ball), **DUNHOP** (Dunlop), and the RABBOLAT ball (Babolat, already listed for the racquet). The marks are original drawings, not the real logos. All names live in `kit3d.js` (`RACQUET_LIVERY`, `BALL_STYLES`), so they can change in one place.
+
+## 5. Files
+
+| Path | What |
+|---|---|
+| `smash/kit3d.js` | The module (racquets, heroes, balls) |
+| `smash/assets/kit/ball_felt*.webp` | The ball base textures |
+| `art/kit/scripts/gen_ball.py` | Makes the ball textures (Blender's Python: `/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 art/kit/scripts/gen_ball.py`) |
+| `art/kit/scripts/shot.mjs` | Full-page headless screenshot of the preview |
+| `art/kit/index.html` | The preview page |
+| `art/kit/renders/` | The kit sheets |
