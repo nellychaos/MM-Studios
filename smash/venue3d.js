@@ -214,7 +214,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
 
   // ================================================================ 1. the court (one shader: surface, lines, wear, light)
-  const FX = CR ? V.field.rx : K.fenceX, FY = CR ? V.field.ry : K.fenceY, Lc = CR ? 10.06 : K.L;
+  // opts.boundary (cricket): the rope is a circle of that radius (the sim's boundary), the ground a circle just outside it
+  const BND = CR && opts.boundary > 0 ? opts.boundary : 0;
+  const FX = CR ? (BND ? BND + 3 : V.field.rx) : K.fenceX, FY = CR ? (BND ? BND + 3 : V.field.ry) : K.fenceY, Lc = CR ? 10.06 : K.L;
   const detail = tex('detail_' + (CR ? 'grass' : surfaceKey) + (phone ? '' : '_hi'), false, true);
   const pitchTex = CR ? tex('detail_pitch' + (phone ? '' : '_hi'), false, true) : detail;
   const wear = tex(CR ? 'wear_pitch' : 'wear_' + surfaceKey, false, false); wear.wrapS = wear.wrapT = THREE.ClampToEdgeWrapping; wear.flipY = false;
@@ -409,14 +411,14 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     for (const x of [-0.114, 0, 0.114]) cyl('fx', st, x, e * S0, 0, 0.026, 0.71, 8);
     for (const x of [-0.057, 0.057]) put('fx', new THREE.CylinderGeometry(0.014, 0.014, 0.11, 6), st, new THREE.Matrix4().compose(v3(x, e * S0, 0.725), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2), new THREE.Vector3(1, 1, 1)));
   }
-  if (!V.nets) { rabbit(-0.6, S0 + 1.4, 0, 0, layer(kit.umpire, 1), 0, 'fx'); rabbit(-28, -S0 + 2, 0, 0, layer(kit.umpire, 1), 0, 'fx'); }   // bowler's end, square leg
+  if (!V.nets && opts.umpires !== false) { rabbit(-0.6, S0 + 1.4, 0, 0, layer(kit.umpire, 1), 0, 'fx'); rabbit(-28, -S0 + 2, 0, 0, layer(kit.umpire, 1), 0, 'fx'); }   // bowler's end, square leg
   }
 
   // ================================================================ 4. the bowl: front walls, boards, stepped stands, the crowd
-  const S = V.stands, ROWS = phone ? Math.round(S.rows * 0.7) : S.rows, TREAD = CR ? 0.9 : 0.82, RISE = CR ? 0.5 : 0.44, Z0 = CR ? 1.0 : 1.25, R0 = CR ? Math.min(FX, FY) * 0.82 : 3.2;
+  const S = V.stands, ROWS = phone ? Math.round(S.rows * 0.7) : S.rows, TREAD = CR ? 0.9 : 0.82, RISE = CR ? 0.5 : 0.44, Z0 = CR ? 1.0 : 1.25, R0 = CR ? (BND ? FX + 0.25 : Math.min(FX, FY) * 0.82) : 3.2;   // BND: corner radius = half size, a circle
   const HX = FX + 0.25, HY = FY + 0.25;
   // a rounded rectangle around the court (an oval round a cricket field), offset o; the same number of points for every offset
-  const ARC = CR ? (phone ? 10 : 16) : (phone ? 5 : 8), SIDE_X = CR ? 3 : 6, SIDE_Y = CR ? 3 : 12;
+  const ARC = CR ? (phone ? 10 : 16) : (phone ? 5 : 8), SIDE_X = BND ? 1 : CR ? 3 : 6, SIDE_Y = BND ? 1 : CR ? 3 : 12;
   function ring(o) {
     const hx = HX + o, hy = HY + o, r = R0 + o, pts = [];
     const corners = [[hx - r, hy - r, 0], [-(hx - r), hy - r, 1], [-(hx - r), -(hy - r), 2], [hx - r, -(hy - r), 3]];
@@ -466,7 +468,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     const pts = ring(r * TREAD + TREAD * 0.58), z = Z0 + r * RISE + 0.36;
     for (let i = 0; i < NP; i++) {
       if (isAisle(i)) continue;
-      const a = pts[i], b = pts[(i + 1) % NP], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(len / step));
+      const a = pts[i], b = pts[(i + 1) % NP], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(len / step)); if (len < 0.01) continue;
       for (let k = 0; k < n; k++) {
         const id = r * 10007 + i * 131 + k; if (rnd(id) > occ) continue;
         const t = (k + 0.5) / n + (rnd(id + 7) - 0.5) * 0.3 / n;
@@ -607,7 +609,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
   if (CR) {
     // the boundary rope: a low cream prism a few metres inside the boards
-    const A = ring(-3.2), B = ring(-3.0), Cc = ring(-2.8), rc = layer(kit.rope, 1);
+    const oR = BND ? BND - HX : -3.0, A = ring(oR - 0.2), B = ring(oR), Cc = ring(oR + 0.2), rc = layer(kit.rope, 1);   // with BND the rope's centre is exactly at the boundary
     strip('fx', at(A, 0.0), at(B, 0.14), rc, true); strip('fx', at(B, 0.14), at(Cc, 0.0), rc, true);
     // sightscreens behind each end, beyond the boundary: flat colour, unlit, the ball's backdrop (SIXES-SPEC 3)
     const sc = []; const scC = C(V.screen);

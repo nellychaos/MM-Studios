@@ -40,7 +40,7 @@ Coordinates in the module: x across the pitch, y along it (the batter's stumps a
 
 ## 2b. The cricket kit
 
-Bats, balls and stumps are in `smash/kit3d.js` (`art/kit/KIT.md` section 6): `buildBat`, `batHeroCanvas`, `cricketBallFor`, `cricketBallMaterial`, `cricketBallHero`, `spinMesh`, `buildStumps` (separate bails, LED option). Build a ground with `{ stumps: false }` when the game uses `buildStumps`.
+Bats, balls and stumps are in `smash/kit3d.js` (`art/kit/KIT.md` section 6): `buildBat`, `batHeroCanvas`, `cricketBallFor`, `cricketBallMaterial`, `cricketBallHero`, `spinMesh`, `buildStumps` (separate bails, LED option). Build a ground with `{ stumps: false }` when the game uses `buildStumps`, and `{ umpires: false }` when the game draws its own umpires. `{ boundary: 60 }` makes the rope a circle of exactly that radius (the sim's boundary), with the boards and stands on a circle just outside it.
 
 ## 3. The ball and the sightscreen
 
