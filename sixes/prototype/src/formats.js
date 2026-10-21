@@ -31,8 +31,8 @@ export const FORMATS = {
     blurb: 'Red-ball Test. Cloud cover, Bucks swing and seam, white sightscreens.'
   },
   aussie: {
-    city: 'Melbourne', region: 'Australia', format: 'Test', fmtLabel: 'Melbourne Test · Hopaburra',
-    ball: 0xc8102e, seam: 0xf2ece0, ballName: 'Hopaburra',
+    city: 'Melbourne', region: 'Australia', format: 'Test', fmtLabel: 'Melbourne Test · Boomerang',
+    ball: 0xc8102e, seam: 0xf2ece0, ballName: 'Boomerang',
     kit: { fielder: null, trim: null, batterCuff: 0xf5f2ea },
     sightscreen: 0xf6f4ee, circle: false,
     umpire: { coat: 0xf7f4ec, trousers: 0x141414, sleeves: 0xf7f4ec, label: 'white coat' },
@@ -46,11 +46,11 @@ export const getFormat = vid => FORMATS[vid] || FORMATS.aussie;
 
 // Fictional rabbit puns on great bowlers. Base by bowler type, with per-venue overrides.
 export const BOWLER_PUNS = {
-  machine: 'Fred Truebun', trundler: 'Glenn McGrass', quick: 'Dale Burrow',
-  offspin: 'Muttiah Muralibunny', express: 'Jasprit Bunrah', legspin: 'Shane Warren'
+  machine: 'Fred Truehutch', trundler: 'Glenn McGrass', quick: 'Dale Burrow',
+  offspin: 'Muttiah Muralitwitch', express: 'Jasprit Binkrah', legspin: 'Shane Lawn'
 };
 const VENUE_PUNS = {
-  subcontinent: { offspin: 'Anil Bunble', quick: 'Wasim Hakram' },
+  subcontinent: { offspin: 'Anil Crumble', quick: 'Wasim Hakram' },
   english: { trundler: 'Jimmy Hopperson', quick: 'Jimmy Hopperson' },
   aussie: { express: 'Curtly Ambrabbit' }
 };

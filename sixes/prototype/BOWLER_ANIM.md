@@ -27,5 +27,5 @@ Recommendation: ship **A** now. The gameplay-critical part (hand position and ti
 
 ## Known gaps
 - Left-arm and round-the-wicket bowlers aren't done; they'd be a mirror flag.
-- No per-bowler action quirks yet. Signature pun actions, like a slingy "Dale Burrow" or a leaping "Jasprit Bunrah", would be a cheap layer on top of the keys.
+- No per-bowler action quirks yet. Signature pun actions, like a slingy "Dale Burrow" or a leaping "Jasprit Binkrah", would be a cheap layer on top of the keys.
 - The feet aren't IK-planted, so there is slight foot slide in the plant frame.

@@ -254,9 +254,9 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
   const T = {}; for (const id of ids) T[id] = tally(id);
   const a = Sim.run({ ...C, batId: 'mrb' }, 5, 'quick', ideal(5, 'quick', 'front', 0.3, -1, 0.85).evs), b = Sim.run({ ...C, batId: 'mrb' }, 5, 'quick', ideal(5, 'quick', 'front', 0.3, -1, 0.85).evs);
   ok(JSON.stringify(a.result) === JSON.stringify(b.result), 'bat choice replays deterministically');
-  ok(T.hopaburra.sweet >= T.mrb.sweet, `sweet-spot size: Hopaburra ${T.hopaburra.sweet} ≥ MRB ${T.mrb.sweet} middles`);
+  ok(T.hopaburra.sweet >= T.mrb.sweet, `sweet-spot size: Kookalaugha ${T.hopaburra.sweet} ≥ MRB ${T.mrb.sweet} middles`);
   const rs = ids.map(i => T[i].r), mx = Math.max(...rs), mn = Math.min(...rs); ok(mn > 0.75 * mx, `bats balanced: runs ${ids.map(i => i + ' ' + T[i].r).join(', ')}`);
-  ok(Sim.swingDur({ ...C, batId: 'greynibbles' }, 0.8, Sim.batKit({ ...C, batId: 'greynibbles' })) < Sim.swingDur(C, 0.8, Sim.batKit({ ...C, batId: 'mrb' })), 'Grey-Nibbles has the quickest pick-up'); }
+  ok(Sim.swingDur({ ...C, batId: 'greynibbles' }, 0.8, Sim.batKit({ ...C, batId: 'greynibbles' })) < Sim.swingDur(C, 0.8, Sim.batKit({ ...C, batId: 'mrb' })), 'Gray-Nuzzles has the quickest pick-up'); }
 
 
 // ---- v18 core: contact matrix + running ----
@@ -293,10 +293,10 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
 { const Q = require('./qa_core.js'), P = (b, sh, line, len, ms = 0) => Q.play(Q.SH[sh], line, len, ms, 135, true, b);
   const drive = b => P(b, 'straight', 0, 1.0).v, back = b => P(b, 'bpunch', 0.12, 9.5).v, edgeW = b => { let n = 0; for (const off of [0.06, 0.07, 0.08, 0.09, 0.1, 0.11]) { const r = Q.play(Q.SH.straight, off, 3, 0, 135, false, b); if (r.contact === 'SWEET' || r.contact === 'mistimed') n++; } return n; };
   const K = id => Sim.batKit({ ...C, batId: id });
-  ok(drive('mrb') > drive('greynibbles'), `MRB low middle + mass: yorker-length drive ${drive('mrb')} > Grey-Nibbles ${drive('greynibbles')} m/s`);
-  ok(back('greynibbles') > back('mrb'), `Grey-Nibbles high middle: back-foot punch at a high ball ${back('greynibbles')} > MRB ${back('mrb')} m/s`);
+  ok(drive('mrb') > drive('greynibbles'), `MRB low middle + mass: yorker-length drive ${drive('mrb')} > Gray-Nuzzles ${drive('greynibbles')} m/s`);
+  ok(back('greynibbles') > back('mrb'), `Gray-Nuzzles high middle: back-foot punch at a high ball ${back('greynibbles')} > MRB ${back('mrb')} m/s`);
   ok(K('greynibbles').pickup < K('hopaburra').pickup && K('hopaburra').pickup < K('mrb').pickup, `pick-up from moment of inertia: ${['greynibbles', 'hopaburra', 'mrb'].map(b => b + ' ' + K(b).pickup).join(' < ')}`);
-  ok(K('mrb').edgeExtra > 0 && K('greynibbles').edgeExtra < 0, `edge thickness: MRB 44 mm edges stay in play longer (+${(K('mrb').edgeExtra * 100).toFixed(1)} cm), Grey-Nibbles 38 mm (${(K('greynibbles').edgeExtra * 100).toFixed(1)} cm)`); }
+  ok(K('mrb').edgeExtra > 0 && K('greynibbles').edgeExtra < 0, `edge thickness: MRB 44 mm edges stay in play longer (+${(K('mrb').edgeExtra * 100).toFixed(1)} cm), Gray-Nuzzles 38 mm (${(K('greynibbles').edgeExtra * 100).toFixed(1)} cm)`); }
 // ---- v19 fielding errors, backing-up, overthrows ----
 console.log('\n-- v19 fielding errors --');
 { const dirs = [[0.75, -0.66, 0.45], [0.45, -0.9, 0.6], [-0.6, -0.8, 0.55], [0.9, 0.2, 0.5], [0.94, -0.34, 0.3], [-0.87, -0.5, 0.4], [0.34, -0.94, 0.7], [-0.5, -0.87, 0.6], [0.2, -0.98, 1.0], [-0.3, -0.95, 0.95], [0.8, -0.6, 0.9]];

@@ -12,7 +12,7 @@ Status: proposal for Nelson's review. Nothing here is built. No game code change
 - Sim: `prototype/sim.js` is a deterministic 240 Hz fixed-step sim (`create(C, seed, bowlerId)`, mulberry-style `rng(seed)`, `hash01(seed,tick,k)`), checked by the build fingerprint (currently `de7d9005…`).
 - Tiers (`config.js`): Beginner (machine, full guides), Intermediate (club medium, full), Advanced (swing quick + off-spin, zone guides), Elite (express + leg-spin, no guides).
 - Venues: `subcontinent`, `english`, `aussie` (+ `nets`), with formats Test (Dukes red), Boxing Day Test (Kookaburra), T20 under lights (pink/white). Default innings 12 balls / 3 wickets.
-- Bats: Hopaburra Kahuna Carrot, Grey-Nibbles Scoop Hop, MRB Burrow Force. Nets tutorial already detects shots (`quality.shot`) and gives a plain-words why.
+- Bats: Kookalaugha Kahuna Carrot, Gray-Nuzzles Scoop Thump, MRB Big Dig. Nets tutorial already detects shots (`quality.shot`) and gives a plain-words why.
 
 ## 1. Daily Challenge
 
@@ -113,7 +113,7 @@ Legend: ⬜ dot, 🟩 1–3 runs, 4️⃣ four, 6️⃣ six, 🟥 wicket, 🟨 e
 - **Streak** = consecutive UTC days with a scored attempt (completing isn't required; showing up counts). Separate "win streak" shown on profile only.
 - One **streak freeze** earned per 7-day streak (max 2 held), used automatically on a missed day. No purchase.
 - **Cosmetic unlocks only**, fixed milestones, no randomness, no gameplay stats on cosmetics (existing bats keep their published stats and are all available from day one):
-  - 3 days: bat grip colours. 7: bat sticker set (Hopaburra / Grey-Nibbles / MRB livery variants). 14: ball style for the bowler-select hero ball (aged red, practice ball). 30: Scout kit trims (cap, sweatband, pad straps). 50: venue sightscreen/scoreboard theme. 100: gold-leaf bat edition.
+  - 3 days: bat grip colours. 7: bat sticker set (Kookalaugha / Gray-Nuzzles / MRB livery variants). 14: ball style for the bowler-select hero ball (aged red, practice ball). 30: Scout kit trims (cap, sweatband, pad straps). 50: venue sightscreen/scoreboard theme. 100: gold-leaf bat edition.
   - Completion milestones per tier (10/25/50 completions) give badges shown on the leaderboard.
   - Kits stay cricket-authentic: whites for Scout's kit, coloured kit only on T20 days. Fielders always remain in Test whites.
 - No XP shop, currency, odds, chests or ads tied to rewards.

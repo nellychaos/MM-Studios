@@ -212,9 +212,9 @@
     // bat speed (∝ I^-¼), effective hitting mass at the sweet spot, exit-speed transfer, sweet height on the blade and edge width.
     batRef: { mass: 1.19, balance: 0.53, cor: 0.51, edgeMm: 40, sweetPos: 0.2, ballMass: 0.16, strikeFromHands: 0.62 },
     bats: {
-      hopaburra:   { name: 'Hopaburra Kahuna Carrot', mass: 1.18, balance: 0.53, sweetPos: 0.20, sweetSize: 1.18, edgeMm: 40, cor: 0.50, blurb: 'Big, central middle. Forgiving everywhere; a touch less ping.' },
-      greynibbles: { name: 'Grey-Nibbles Scoop Hop', mass: 1.11, balance: 0.50, sweetPos: 0.25, sweetSize: 1.0, edgeMm: 38, cor: 0.53, blurb: 'Feather pick-up, high middle: late hands, loves the back foot.' },
-      mrb:         { name: 'MRB Burrow Force', mass: 1.28, balance: 0.565, sweetPos: 0.15, sweetSize: 0.88, edgeMm: 44, cor: 0.52, blurb: 'Toe-heavy, low middle, massive edges. Drives fly; slow to re-aim.' } },
+      hopaburra:   { name: 'Kookalaugha Kahuna Carrot', mass: 1.18, balance: 0.53, sweetPos: 0.20, sweetSize: 1.18, edgeMm: 40, cor: 0.50, blurb: 'Big, central middle. Forgiving everywhere; a touch less ping.' },
+      greynibbles: { name: 'Gray-Nuzzles Scoop Thump', mass: 1.11, balance: 0.50, sweetPos: 0.25, sweetSize: 1.0, edgeMm: 38, cor: 0.53, blurb: 'Feather pick-up, high middle: late hands, loves the back foot.' },
+      mrb:         { name: 'MRB Big Dig', mass: 1.28, balance: 0.565, sweetPos: 0.15, sweetSize: 0.88, edgeMm: 44, cor: 0.52, blurb: 'Toe-heavy, low middle, massive edges. Drives fly; slow to re-aim.' } },
     timeScale: 1.0,
     maxStepsPerFrame: 24,      // catch-up cap (prevents spiral of death)
     feedbackS: 1.8

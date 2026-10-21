@@ -1,8 +1,8 @@
 // v16 parody bat brands. Original marks drawn in code (no real trademarks/logos). Feel numbers live in config.bats (sim).
 export const BAT_LIVERY = {
-  hopaburra:   { brand: 'HOPABURRA', model: 'Kahuna Carrot', bg: '#0f5a3a', fg: '#f2c230', ac: '#ff5408', mark: 'leap' },
-  greynibbles: { brand: 'GREY-NIBBLES', model: 'Scoop Hop', bg: '#dcdcd6', fg: '#c8202f', ac: '#1d1d1d', mark: 'nibble' },
-  mrb:         { brand: 'MRB', model: 'Burrow Force', bg: '#ffffff', fg: '#d4141c', ac: '#1b3a8a', mark: 'flex' }
+  hopaburra:   { brand: 'KOOKALAUGHA', model: 'Kahuna Carrot', bg: '#0f5a3a', fg: '#f2c230', ac: '#ff5408', mark: 'leap' },
+  greynibbles: { brand: 'GRAY-NUZZLES', model: 'Scoop Thump', bg: '#dcdcd6', fg: '#c8202f', ac: '#1d1d1d', mark: 'nibble' },
+  mrb:         { brand: 'MRB', model: 'Big Dig', bg: '#ffffff', fg: '#d4141c', ac: '#1b3a8a', mark: 'flex' }
 };
 // Draw a vertical sticker (w x h, portrait) for a bat id onto a 2D context.
 export function drawLivery(g, w, h, id) {
@@ -54,7 +54,7 @@ function vtext(g, txt, x, y, size, weight, color, opts = {}) { // text reading b
   g.fillStyle = color; g.fillText(txt, 0, 0); g.restore(); }
 function htext(g, txt, x, y, size, weight, color, max, italic) { g.save(); g.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(txt).width; g.translate(x, y); if (max && w > max) g.scale(max / w, 1); g.fillStyle = color; g.fillText(txt, 0, 0); g.restore(); }
 // --- original marks ---
-function markHop(g, cx, cy, s, col) { // leaping hare in a roundel (Hopaburra)
+function markHop(g, cx, cy, s, col) { // leaping hare in a roundel (Kookalaugha)
   g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = col;
   g.beginPath(); g.ellipse(0, 2, 13, 7, -0.35, 0, 7); g.fill();                        // body
   g.beginPath(); g.ellipse(11, -6, 5.5, 4.6, -0.2, 0, 7); g.fill();                    // head
@@ -62,7 +62,7 @@ function markHop(g, cx, cy, s, col) { // leaping hare in a roundel (Hopaburra)
   g.beginPath(); g.moveTo(-9, 6); g.quadraticCurveTo(-22, 12, -27, 5); g.lineTo(-24, 3); g.quadraticCurveTo(-18, 8, -10, 2); g.fill();   // hind leg stretch
   g.beginPath(); g.arc(-13, -1, 3.2, 0, 7); g.fill();                                   // tail
   g.restore(); }
-function markBite(g, cx, cy, s, cols, bg) { // stacked chevrons with a nibble out (Grey-Nibbles)
+function markBite(g, cx, cy, s, cols, bg) { // stacked chevrons with a nibble out (Gray-Nuzzles)
   g.save(); g.translate(cx, cy); g.scale(s, s);
   for (let i = 0; i < 3; i++) { g.fillStyle = cols[i % cols.length]; const y = -14 + i * 11; g.beginPath(); g.moveTo(-20, y); g.lineTo(0, y + 9); g.lineTo(20, y); g.lineTo(20, y + 6); g.lineTo(0, y + 15); g.lineTo(-20, y + 6); g.closePath(); g.fill(); }
   g.fillStyle = bg; for (const [x, y, r] of [[19, -8, 5], [21, -1, 4.2], [18, 5, 3.6]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
@@ -80,11 +80,11 @@ export function drawFace(g, id) {
     g.fillStyle = P.a; g.beginPath(); g.moveTo(6, 170); g.quadraticCurveTo(54, 140, 102, 170); g.lineTo(102, 440); g.lineTo(54, 462); g.lineTo(6, 440); g.closePath(); g.fill();
     g.strokeStyle = P.b; g.lineWidth = 2.2; g.stroke();
     markBite(g, 54, 205, 1.75, [P.b, P.c, P.b], P.a);
-    vtext(g, 'GREY-NIBBLES', 54, 340, 30, 900, P.c, { max: 180, spacing: 1 });
+    vtext(g, 'GRAY-NUZZLES', 54, 340, 30, 900, P.c, { max: 180, spacing: 1 });
     g.fillStyle = P.b; g.fillRect(16, 255, 6, 170); g.fillRect(86, 255, 6, 170);
     htext(g, 'SCOOP HOP', 54, 446, 10, 800, P.b, 70);
     // toe sticker
-    g.fillStyle = P.c; rr(g, 14, 510, 80, 26, 4); g.fill(); markBite(g, 30, 523, 0.45, [P.b, P.a, P.b], P.c); htext(g, 'GREY-NIBBLES', 62, 523, 9, 900, P.a, 52);
+    g.fillStyle = P.c; rr(g, 14, 510, 80, 26, 4); g.fill(); markBite(g, 30, 523, 0.45, [P.b, P.a, P.b], P.c); htext(g, 'GRAY-NUZZLES', 62, 523, 9, 900, P.a, 52);
   } else if (id === 'mrb') {
     // main: white panel, blue diagonal sash, huge italic MRB stacked, red/blue keylines
     g.fillStyle = P.a; g.beginPath(); g.moveTo(5, 150); g.lineTo(103, 130); g.lineTo(103, 450); g.lineTo(5, 470); g.closePath(); g.fill();
@@ -96,14 +96,14 @@ export function drawFace(g, id) {
     htext(g, 'BURROW FORCE', 54, 140 + 18, 9.5, 800, P.c, 80);
     g.fillStyle = P.b; rr(g, 16, 508, 76, 28, 3); g.fill(); htext(g, 'MRB', 54, 522, 20, 900, P.a, 60, true);
   } else {
-    // Hopaburra: green angular wing panel with gold keylines, roundel mark, vertical gold wordmark, amber carrot flash
+    // Kookalaugha: green angular wing panel with gold keylines, roundel mark, vertical gold wordmark, amber carrot flash
     g.fillStyle = P.a; g.beginPath(); g.moveTo(4, 190); g.lineTo(54, 150); g.lineTo(104, 190); g.lineTo(104, 430); g.lineTo(54, 470); g.lineTo(4, 430); g.closePath(); g.fill();
     g.strokeStyle = P.b; g.lineWidth = 2; g.beginPath(); g.moveTo(10, 194); g.lineTo(54, 159); g.lineTo(98, 194); g.lineTo(98, 426); g.lineTo(54, 461); g.lineTo(10, 426); g.closePath(); g.stroke();
     g.fillStyle = P.c; g.beginPath(); g.moveTo(10, 395); g.quadraticCurveTo(54, 372, 98, 352); g.lineTo(98, 366); g.quadraticCurveTo(54, 388, 10, 410); g.closePath(); g.fill();
     g.fillStyle = P.b; g.beginPath(); g.arc(54, 210, 24, 0, 7); g.fill(); g.fillStyle = P.a; g.beginPath(); g.arc(54, 210, 21, 0, 7); g.fill(); markHop(g, 56, 213, 0.72, P.b);
-    vtext(g, 'HOPABURRA', 54, 312, 31, 900, P.b, { max: 128, spacing: 1.5, italic: true });
+    vtext(g, 'KOOKALAUGHA', 54, 312, 31, 900, P.b, { max: 128, spacing: 1.5, italic: true });
     htext(g, 'KAHUNA CARROT', 54, 440, 9.5, 800, P.b, 70);
-    g.fillStyle = P.a; rr(g, 14, 508, 80, 28, 5); g.fill(); g.strokeStyle = P.b; g.lineWidth = 1.4; rr(g, 17, 511, 74, 22, 4); g.stroke(); markHop(g, 30, 523, 0.33, P.b); htext(g, 'HOPABURRA', 62, 522, 9, 900, P.b, 48, true);
+    g.fillStyle = P.a; rr(g, 14, 508, 80, 28, 5); g.fill(); g.strokeStyle = P.b; g.lineWidth = 1.4; rr(g, 17, 511, 74, 22, 4); g.stroke(); markHop(g, 30, 523, 0.33, P.b); htext(g, 'KOOKALAUGHA', 62, 522, 9, 900, P.b, 48, true);
   }
   // fine print common to all
   htext(g, 'ENGLISH WILLOW · GRADE 1', 54, 482, 5.2, 700, 'rgba(60,40,20,.55)', 90);

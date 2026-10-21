@@ -23,8 +23,8 @@ for (const [sh, line, len] of [['cover', 'off', 'full'], ['pull', 'middle', 'sho
 { const r0 = P('straight', 'middle', 'full', 45, 0), r1 = P('straight', 'middle', 'full', 45, 1); ok('45ms late drive: assist1 faster than assist0', (r1.v || 0) > (r0.v || 0), `${r0.v} vs ${r1.v}`); }
 // 5. off-centre strike: no auto-line → the dome turns the face (physics, not script)
 { const r = Q.play(Q.SH.straight, 0.05, Q.LEN.full, 0, 135, false, undefined, 0); ok('off-centre strike rotates exit via face dome', r.S.debug.collide && Math.abs(r.S.debug.collide.domeDeg) > 1, JSON.stringify(r.S.debug.collide)); }
-// 6. bats differ through the collision: MRB (heavy, toe-weighted) hits a middled drive harder than Grey-Nibbles
-{ const h = P('straight', 'middle', 'full', 0, 0, 'mrb'), l = P('straight', 'middle', 'full', 0, 0, 'greynibbles'); ok('MRB > Grey-Nibbles exit on a middled drive (assist 0)', h.v > l.v, `${h.v} vs ${l.v}`); }
+// 6. bats differ through the collision: MRB (heavy, toe-weighted) hits a middled drive harder than Gray-Nuzzles
+{ const h = P('straight', 'middle', 'full', 0, 0, 'mrb'), l = P('straight', 'middle', 'full', 0, 0, 'greynibbles'); ok('MRB > Gray-Nuzzles exit on a middled drive (assist 0)', h.v > l.v, `${h.v} vs ${l.v}`); }
 // 7. deterministic
 { const x = P('cover', 'off', 'full', 17, 0.3), y = P('cover', 'off', 'full', 17, 0.3); ok('deterministic replay', x.v === y.v && x.dir === y.dir); }
 // 8. tier mapping

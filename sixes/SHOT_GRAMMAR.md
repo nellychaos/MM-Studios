@@ -325,7 +325,7 @@ Interactive matrix: open `prototype/shotlab.html`.
 
 **Fingerprint:** physics retune (defence, cuts, bats) → explicit bump. v14 `a45afeb1…` → **v16 `c44faf5f6dba83f78b5fc5146a3c4ab4`**.
 
-**Bats (v16):** `config.bats` — Hopaburra Kahuna Carrot (sweet ×1.12, pick-up ×1.03, power ×0.97), Grey-Nibbles Scoop Hop (×1.0, ×0.94, ×0.96), MRB Burrow Force (×0.9, ×1.04, ×1.06). Pick-up scales swing duration, sweet scales sweet-spot sigma, power scales bat speed. Persisted in `ss_bat`; `?bat=` URL override.
+**Bats (v16):** `config.bats` — Kookalaugha Kahuna Carrot (sweet ×1.12, pick-up ×1.03, power ×0.97), Gray-Nuzzles Scoop Thump (×1.0, ×0.94, ×0.96), MRB Big Dig (×0.9, ×1.04, ×1.06). Pick-up scales swing duration, sweet scales sweet-spot sigma, power scales bat speed. Persisted in `ss_bat`; `?bat=` URL override.
 
 ## 7. Acceptance checks (when implementing)
 

@@ -1,5 +1,5 @@
 import { createBallHero } from './ball_hero.js';
-const list = [['bucks', 'bucksRed', 'London NW8 · Bucks red'], ['bg', 'red', 'Kolkata Test · BG red'], ['hopaburra', 'red', 'Melbourne · Hopaburra Turf red'], ['hopaburra', 'white', 'T20 · Hopaburra white'], ['bucks', 'pink', 'Day-night · pink']];
+const list = [['bucks', 'bucksRed', 'London NW8 · Bucks red'], ['bg', 'red', 'Kolkata Test · BG red'], ['hopaburra', 'red', 'Melbourne · Boomerang Turf red'], ['hopaburra', 'white', 'T20 · Boomerang white'], ['bucks', 'pink', 'Day-night · pink']];
 const q = new URLSearchParams(location.search), one = q.get('i'), size = +(q.get('s') || 300), ang = q.get('a');
 list.forEach(([st, c, l], i) => {
   if (one != null && +one !== i) return;

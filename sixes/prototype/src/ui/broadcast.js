@@ -6,14 +6,14 @@ import { overs, pun, BAT_NAMES } from './innings.js';
 
 // Fictional rabbit puns for the fielding side, keyed by sim fielding position (C.fielders[i][0]).
 export const FIELDER_PUNS = {
-  keeper: 'Adam Gilchrabbit', slip: 'Mark Waughren', point: 'Jonty Hopes', cover: 'Ricky Pawnting',
-  'mid-off': 'Kane Bunliamson', 'mid-on': 'Virat Bunli', midwicket: 'Ben Strokes', 'sq leg': 'Brian Harea',
-  'fine leg': 'Mitchell Carrotson', 'third man': 'Jacques Kallhop', bowler: null,
+  keeper: 'Adam Gillettuce', slip: 'Mark Waughren', point: 'Jonty Lopes', cover: 'Ricky Pawnting',
+  'mid-off': 'Kane Woolliamson', 'mid-on': 'Virat Kohlrabi', midwicket: 'Ben Strokes', 'sq leg': 'Brian Harea',
+  'fine leg': 'Mitchell Carrotson', 'third man': 'Jacques Kalelis', bowler: null,
   // v25 field settings: every named position in config.fieldSets.spots ('slip' / 'first slip' never share a field)
-  'first slip': 'Mark Waughren', 'second slip': 'Rahul Dravidbun', 'third slip': 'Graeme Swun', 'leg slip': 'Steve Smiff',
-  gully: 'Paul Collingwarren', 'short leg': 'Alastair Cookbun', 'silly point': 'Ian Bellbunny', 'backward point': 'AB de Hoppiers',
-  'cover point': 'Herschelle Gibunny', 'extra cover': 'Ravi Jadhopa', 'square leg': 'Brian Harea', 'backward square leg': 'Glenn Maxwhisker',
-  'short fine leg': 'Shane Warren', 'short third man': 'Joe Rootcarrot', 'long-off': 'Chris Hayle', 'long-on': 'MS Dhonibun',
+  'first slip': 'Mark Waughren', 'second slip': 'Rahul Drowsid', 'third slip': 'Graeme Swun', 'leg slip': 'Steve Smiff',
+  gully: 'Paul Cottonwood', 'short leg': 'Alastair Crunch', 'silly point': 'Ian Bellyrub', 'backward point': 'AB de Floppiers',
+  'cover point': 'Herschelle Gnawbs', 'extra cover': 'Ravi Radisha', 'square leg': 'Brian Harea', 'backward square leg': 'Lenny Maxwhisker',
+  'short fine leg': 'Merv Chews', 'short third man': 'Joe Beetroot', 'long-off': 'Chris Hayle', 'long-on': 'MS Downy',
   'deep extra cover': 'Babar Hazel', 'deep cover': 'Kevin Pietersniff', 'deep point': 'David Warrener', 'deep square leg': 'Andrew Flintfluff',
   'deep backward square leg': 'Jos Buttail', 'deep midwicket': 'Kieron Pawllard', 'cow corner': 'Shahid Afurdi'
 };

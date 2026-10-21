@@ -22,18 +22,18 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 | LOD on phones | Scout LOD1, cast LOD2 without outline except the keeper | `src/rig.js`, `src/fielders.js` |
 | Demo play behind the title | A demo innings on today's ground | `main.js` |
 | Lab page, manifest, icons, build script | Shot Lab (`shotlab.html`), manifest, icons; `tools/make_dist_share.sh` | |
-| Names | Melbourne Test, Hopaburra, Bucks; no dashes in player-facing text | |
+| Names | Unique and funny (Nelson's rule, 2026-10-21): Melbourne Test; the kit as drawn (Kookalaugha, Gray-Nuzzles and MRB bats; Boomerang, Bucks and Nettles balls); 20 cast renames so no name part repeats across both games; no dashes in player-facing text | |
 
 ## Waiting on other sessions
 
 | Item | Owner | State |
 |---|---|---|
-| Cast clips (running, bowler deliveries, fielding, keeper, umpire signals) | Scout model session | Requested with the event times from the old docs. Until each lands, the nearest existing clip stands in (the serve for the delivery and throw, volleys and the smash for catches) |
-| Sixes text on the cricket boards (they show SCOUT SMASH) | Venue session | Requested. The build's brand check stops until it is fixed |
+| Running clips | Scout model session | Done (batch 2): run, sprint, run_bat, run_turn, run_dive are in the game |
+| Cast clips (bowler deliveries, fielding, keeper, umpire signals) | Scout model session | Requested with the event times from the old docs. Until each lands, the nearest existing clip stands in (the serve for the delivery and throw, volleys and the smash for catches) |
+| Sixes text on the cricket boards | Venue session | Done (86bd92e); the share build passes |
 
 ## Known gaps
 
 - Phone draw calls: 44 at Melbourne (guideline 40); triangles are within budget. The old per-fielder shadow planes are the next saving. No real-device frame rate yet (the same is true for Smash).
 - The bowler is the old 1.18x group times the rig's 1.45x.
-- Running uses the idle clip with a hop until the run cycle lands.
 - The pose viewer (P) still shows the old procedural rabbit.

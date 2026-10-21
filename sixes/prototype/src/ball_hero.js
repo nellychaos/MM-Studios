@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export const BALL_STYLES = {
-  hopaburra: { brand: 'HOPABURRA', line2: 'TURF', line3: 'MADE IN AUSTRALIA', spec: '156g', mark: 'leap',
+  hopaburra: { brand: 'KOOKALAUGHA', line2: 'TURF', line3: 'MADE IN AUSTRALIA', spec: '156g', mark: 'leap',
     rows: [[1, 1.0, 'hand'], [2, 0.42, 'mc'], [3, 0.42, 'mc']], clearcoat: 1.0, ccRough: 0.12, rough: 0.42 },
   bucks: { brand: 'BUCKS', line2: 'SPECIAL TEST', line3: 'HAND STITCHED', spec: '5\u00BD oz', mark: 'crown',
     rows: [[1, 1.0, 'hand'], [2, 0.95, 'hand'], [3, 0.9, 'hand']], clearcoat: 0.55, ccRough: 0.3, rough: 0.5 },
@@ -21,10 +21,10 @@ const COLOURS = {
 // venue/format -> which ball (pink if a format ever sets dayNight)
 export function ballFor(vid, F) {
   if (F && F.dayNight) return { style: vid === 'english' ? 'bucks' : vid === 'subcontinent' ? 'bg' : 'hopaburra', colour: 'pink', label: 'pink ball' };
-  if (F && F.format === 'T20') return { style: 'hopaburra', colour: 'white', label: 'Hopaburra white' };
+  if (F && F.format === 'T20') return { style: 'hopaburra', colour: 'white', label: 'Boomerang white' };
   if (vid === 'english') return { style: 'bucks', colour: 'bucksRed', label: 'Bucks red' };
   if (vid === 'subcontinent') return { style: 'bg', colour: 'red', label: 'BG Test red' };
-  return { style: 'hopaburra', colour: 'red', label: vid === 'nets' ? 'Hopaburra net ball' : 'Hopaburra Turf red' };
+  return { style: 'hopaburra', colour: 'red', label: vid === 'nets' ? 'Nettles nets ball' : 'Boomerang Turf red' };
 }
 
 // deterministic hash noise
