@@ -4,7 +4,7 @@
 //   node capture.mjs <baseUrl> <jobs.json>
 // jobs.json: [{ "name": "A_follow.png", "query": "vstyle=falloff", "cam": 1, "surface": "grass", "device": "desktop" | "phone", "stats": true }]
 import { spawn } from 'node:child_process';
-import { readFileSync, mkdtempSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,8 +28,8 @@ const CAP = `window.__cap = async (name, cam, surf, settle) => {
   G.cur.surface = surf; document.getElementById('menu').classList.add('hide'); for (const id of ['cv','hudb','toast']) { const e = document.getElementById(id); if (e) e.style.visibility = 'hidden'; }
   G.cam = cam; G.paused = false; await new Promise(r => setTimeout(r, settle || 2500));
   for (let i = 0; i < 400; i++) { const S = G.S, B = S && S.ball; if (B && S.phase === 'play' && B.z > 0.7 && B.y > -7 && B.y < 7) break; await new Promise(r => setTimeout(r, 25)); }
-  const blob = await new Promise(r => { window.__grab = r; });
-  await fetch('/__shot/' + name, { method: 'POST', body: blob });
+  let blob = { size: 0 };
+  if (!window.__screenshotOnly) { blob = await new Promise(r => { window.__grab = r; }); await fetch('/__shot/' + name, { method: 'POST', body: blob }); }
   // frame time over 2 s (headless numbers are indicative only)
   const t0 = performance.now(); let n = 0; await new Promise(r => { const f = () => { n++; if (performance.now() - t0 > 2000) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
   return { name, bytes: blob.size, fps: Math.round(n / ((performance.now() - t0) / 1000)), stats: SmashR3.stats() };
@@ -55,7 +55,11 @@ const CAP = `window.__cap = async (name, cam, surf, settle) => {
     await evaluate(`localStorage.setItem('sm_r3', '1'); localStorage.setItem('sm_seen_new', '1'); true`);
     await send('Page.navigate', { url: `${base}?${j.query || ''}` }); await sleep(2500);
     await evaluate(CAP);
-    try { const r = await evaluate(`__cap(${JSON.stringify(j.name)}, ${j.cam ?? 1}, ${JSON.stringify(j.surface || 'grass')}, ${j.settle || 2500})`, 90000); out.push(r); console.log(JSON.stringify(r)); }
+    // j.shotDir: no page hook; the frame is taken with Page.captureScreenshot once the ball is in the air (HUD hidden)
+    if (j.shotDir) await evaluate('window.__screenshotOnly = true; true');
+    try { const r = await evaluate(`__cap(${JSON.stringify(j.name)}, ${j.cam ?? 1}, ${JSON.stringify(j.surface || 'grass')}, ${j.settle || 2500})`, 90000);
+      if (j.shotDir) { const shot = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(j.shotDir, j.name), Buffer.from(shot.data, 'base64')); }
+      out.push(r); console.log(JSON.stringify(r)); }
     catch (e) { console.log('FAIL', j.name, e.message); }
   }
   chrome.kill(); process.exit(0);
