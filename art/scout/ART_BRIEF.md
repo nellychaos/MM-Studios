@@ -251,7 +251,7 @@ root                       ground, between the feet (root motion lives here)
 | `leave` | Sixes | no | Bat raised high, pads in line; `events.ball_passes` in the sidecar. Built |
 | `run_bat` | Sixes | yes | Run with the bat. Built |
 | `run_turn`, `run_dive` | Sixes | no | Turn at the crease (hop-turn), and the dive to make the ground. Built |
-| `celebrate_six` | Sixes | no | Bat raised, ears up |
+| `celebrate_bat` | Sixes | no | Bat raised for a fifty, ears up, two waves. Built |
 | `bowl_pace`, `bowl_spin` | Sixes | no | Bowler deliveries with the release event. Built |
 | fielding cast | Sixes | mixed | Ready, walk, pickup throw, catches, dives, slide, fumble, drop, reactions, keeper, umpire signals, non-striker (27 clips, RIGGING.md section 4). Built |
 

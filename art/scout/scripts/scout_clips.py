@@ -1151,6 +1151,36 @@ def dive_clip(name, side, hug):
 DIVE_L, DIVE_R = dive_clip('dive_L', 1, False), dive_clip('dive_R', -1, False)
 DIVE_CATCH_L, DIVE_CATCH_R = dive_clip('dive_catch_L', 1, True), dive_clip('dive_catch_R', -1, True)
 
+
+def dive_drop_clip(name, side):
+    """The dive with the ball bursting out of the paws at contact (Sixes diveDrop): the paws fly open (nearMiss),
+    land spread, a slap at the turf, get up, then both paws on the head (groan)."""
+    sx = side
+    base = {kk['f']: kk for kk in dive_clip(name, side, False)['keys']}
+    head = dict(**rp(-0.16, 0.0, 1.06, 0.4, 0.9), **lp(0.16, 0.0, 1.06, (0.0, 0.4, 0.9)))
+    keys = [dict(base[f]) for f in (0, 3, 8, 11)] + [
+        F(13, ears=(0, 30, 0, 30), **rp(sx * 0.56, -0.40, 0.44, -0.6, 0.6), **lp(sx * 0.56, 0.04, 0.44, (sx * 0.6, 0.4, 0.6))),
+        F(16, base[16], **rp(sx * 0.56, -0.36, 0.30, -0.6, 0.3), **lp(sx * 0.56, 0.0, 0.30, (sx * 0.6, 0.4, 0.3))),
+        F(20, **rp(sx * 0.52, -0.28, 0.30, -0.3, 0.6)),
+        F(23, **rp(sx * 0.52, -0.26, 0.06, -0.2, -0.98)),
+        dict(base[28]), dict(base[36]), dict(base[44]),
+        F(50, STANDF, ears=(0, 25, 0, 25)),
+        F(56, STANDF, crouch=(0.06,), pelvis=(0, 10, 0), trunk=(0, 18, 0), look=(0.0, -2.0, -0.3), ears=(0, 35, 0, 35),
+          **head),
+        F(66, crouch=(0.08,), trunk=(0, 24, 0)),
+        F(71, crouch=(0.08,), trunk=(0, 24, 0)),
+    ]
+    return dict(name=name, sport='cricket', frames=72, face='focus', prop='none',
+                events=dict(contact=11, nearMiss=13, land=16, getUp=28, recover=40, groan=56),
+                notes='Dropped dive catch (Sixes diveDrop) to Scout\'s %s: the dive timeline without the hug. The paws '
+                      'reach the ball (events.contact, 0.40 s), it bursts out and the paws fly open (events.nearMiss), '
+                      'land spread, a slap at the turf, get up (events.getUp), then both paws on the head '
+                      '(events.groan). Hand target: both paws at contact.' % ('left' if sx > 0 else 'right'),
+                keys=keys)
+
+
+DIVE_DROP_L, DIVE_DROP_R = dive_drop_clip('dive_drop_L', 1), dive_drop_clip('dive_drop_R', -1)
+
 SLIDE = dict(name='slide', sport='cricket', frames=56, face='focus', prop='none',
     events=dict(slide=5, sweep=13, getUp=28, recover=43),
     notes='Feet-first slide to stop a ball near the rope: sprint in, drop onto the left hip with the legs out in '
@@ -1274,9 +1304,55 @@ WALK_BAT = run_cycle('walk_bat', 24, 0.22, 0.62, 0.05, 0.03, 0.01, 4, carry='bat
                      notes='Walk with the bat carried (the non-striker walking back, a batter between balls). In place.')
 WALK_BAT['keys'] = [dict(kk, ears=(0, 4, 0, 4), shaft=(-0.10, -0.95, -0.30)) for kk in WALK_BAT['keys']]   # upright: near the paw's rest angle
 
+SLIDE_MISS = dict(name='slide_miss', sport='cricket', frames=60, face='focus', prop='none',
+    events=dict(slide=5, miss=13, getUp=28, groan=44),
+    notes='Slide that misses (Sixes slideMiss): the same run-in and drop as `slide`, the right paw sweeps and closes '
+          'on nothing (events.miss, 0.47 s), Scout looks back after the ball, slaps the turf, pushes up '
+          '(events.getUp) and groans with both paws on the head (events.groan).',
+    keys=[dict(kk) for kk in SLIDE['keys'] if kk['f'] <= 10] + [
+        F(13, **rp(-0.38, -0.20, 0.08, -0.4, -0.9)),
+        F(16, look=(-0.6, 2.0, 0.1), trunk=(-25, 16, 0), ears=(0, 20, 0, 20), **rp(-0.26, 0.04, 0.16, 0.6, -0.8)),
+        F(21, look=(-0.4, 3.0, 0.0), trunk=(-30, 18, 0), **rp(-0.30, -0.08, 0.30, -0.2, -0.95)),
+        F(23, **rp(-0.30, -0.10, 0.08, -0.2, -0.98)),
+        F(28, footL=(0.10, -0.10, 10, 30, 0.0, 15), footR=(-0.10, -0.14, -10, 0, 0.0, 0), crouch=(0.14,),
+          offset=(0.0, 0.06), pelvis=(0, 20, 10), trunk=(0, 14, 0), look=(0.0, -6.0, 0.6),
+          **rp(-0.16, -0.12, 0.30, -0.2, -0.98), **lp(0.20, -0.10, 0.12, (0.0, -0.2, -0.98))),
+        F(38, STANDF, crouch=(0.06,), ears=(0, 25, 0, 25)),
+        F(44, STANDF, crouch=(0.06,), pelvis=(0, 10, 0), trunk=(0, 18, 0), look=(0.0, -2.0, -0.3),
+          ears=(0, 35, 0, 35), **rp(-0.16, 0.0, 1.06, 0.4, 0.9), **lp(0.16, 0.0, 1.06, (0.0, 0.4, 0.9))),
+        F(54, crouch=(0.08,), trunk=(0, 24, 0)),
+        F(59, crouch=(0.08,), trunk=(0, 24, 0)),
+    ])
+
+BAT_UP = dict(grip=(-0.20, -0.08, 1.06), shaft=(0.0, 0.6, 0.8), face=(1.0, 0.0, 0.0), pole=(-0.6, 0.3, 0.2))
+CELEBRATE_BAT = dict(name='celebrate_bat', sport='cricket', frames=72, face='happy', prop='bat',
+    events={'raise': 16, 'wave': 30, 'lower': 56},
+    notes='Raised-bat celebration (a fifty): the bat goes up high toward the dressing room, the other paw up, ears '
+          'up, a slow turn to show the crowd with two waves of the bat, then the bat comes down to the carry. The '
+          'game can hold between events.wave and events.lower for a longer celebration.',
+    keys=[
+        F(0, STANDF, grip=(-0.17, -0.12, 0.55), shaft=(-0.10, -0.97, -0.20), face=(1.0, 0.0, 0.0)),
+        F(8, STANDF, crouch=(0.07,), grip=(-0.18, -0.16, 0.78), shaft=(-0.05, -0.30, 0.95), face=(1.0, 0.0, 0.0),
+          pole=(-0.6, 0.4, -0.2), ears=(0, -10, 0, -10)),
+        F(16, STANDF, crouch=(0.02,), pelvis=(0, 0, 0), trunk=(0, -6, 0), look=(-0.6, -6.0, 2.5), ears=(0, -22, 0, -22),
+          **BAT_UP, **lp(0.20, -0.06, 1.02, (0.05, -0.1, 1.0))),
+        F(23, pelvis=(-12, 0, 0), trunk=(-10, -6, 0), look=(-3.0, -5.0, 2.2), grip=(-0.22, -0.06, 1.06),
+          shaft=(-0.25, 0.55, 0.80)),
+        F(30, pelvis=(-20, 0, 0), trunk=(-14, -6, 0), look=(-5.0, -2.0, 2.0), grip=(-0.18, -0.10, 1.06),
+          shaft=(0.20, 0.60, 0.77)),
+        F(37, pelvis=(-24, 0, 0), trunk=(-16, -6, 0), grip=(-0.22, -0.06, 1.06), shaft=(-0.25, 0.55, 0.80)),
+        F(44, pelvis=(-16, 0, 0), trunk=(-8, -6, 0), look=(-2.0, -6.0, 2.2), grip=(-0.18, -0.10, 1.06),
+          shaft=(0.20, 0.60, 0.77)),
+        F(50, pelvis=(0, 0, 0), trunk=(0, -4, 0), look=(0.0, -8.0, 1.8), **BAT_UP),
+        F(56, STANDF, crouch=(0.05,), grip=(-0.18, -0.16, 0.78), shaft=(-0.05, -0.30, 0.95), face=(1.0, 0.0, 0.0),
+          pole=(-0.6, 0.4, -0.2), ears=(0, -6, 0, -6)),
+        F(64, STANDF, grip=(-0.17, -0.12, 0.55), shaft=(-0.10, -0.97, -0.20), face=(1.0, 0.0, 0.0)),
+        F(71, STANDF, grip=(-0.17, -0.12, 0.55), shaft=(-0.10, -0.97, -0.20), face=(1.0, 0.0, 0.0)),
+    ])
+
 FIELDING = [FIELD_READY, WALK, PICKUP_THROW, CATCH, RUN_CATCH, HIGH_CATCH, BOUNDARY_CATCH, DIVE_L, DIVE_R, DIVE_CATCH_L,
             DIVE_CATCH_R, SLIDE, FUMBLE, DROP, GROAN, DEJECTED, CELEBRATE, KEEPER_CROUCH, KEEPER_UP, KEEPER_TAKE,
-            UMP_STAND, SIGNAL_FOUR, SIGNAL_SIX, SIGNAL_OUT, SIGNAL_WIDE, BACKING_UP, WALK_BAT]
+            UMP_STAND, SIGNAL_FOUR, SIGNAL_SIX, SIGNAL_OUT, SIGNAL_WIDE, BACKING_UP, WALK_BAT, SLIDE_MISS, CELEBRATE_BAT, DIVE_DROP_L, DIVE_DROP_R]
 
 BATTING = [FORWARD_DEFENCE, BACK_DEFENCE, STRAIGHT_DRIVE, ON_DRIVE, FLICK, LEG_GLANCE, SQUARE_CUT, LATE_CUT, PULL,
            HOOK, BACK_FOOT_PUNCH, SLOG, LEAVE]

@@ -175,6 +175,12 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | `scripts/export_split.py`: `scout_clips_tennis.glb` and `scout_clips_cricket.glb` | 59 clips make the all-clips file 2.3 MB; the tennis file is 0.52 MB (13 clips) and the cricket file 1.96 MB (50 clips) |
 | Known limits | Scout's short arms keep the bowling release at 1.13 m and the high catch near head height; the game lifts the bowler for the sim's release height. The side dive reads as a dark shape from a low, close camera, because the head turns away; it reads from the broadcast camera |
 
+### v4.5 (2026-10-21): raised-bat celebration, slide miss and dive drop
+
+| Change | Why |
+|---|---|
+| `celebrate_bat` (events raise, wave, lower; happy face), `slide_miss` (events slide, miss, getUp, groan), `dive_drop_L` and `dive_drop_R` (events contact, nearMiss, land, getUp, recover, groan) | Nelson asked for the raised-bat celebration (Sixes item 5), the slide miss (Sixes slideMiss) and the dive drop (Sixes diveDrop). 63 clips in total |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

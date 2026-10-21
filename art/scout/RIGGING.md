@@ -178,6 +178,9 @@ Short legs set the gait. A leg reaches about 0.30 m, so a stride on the ground i
 | `signal_four`, `signal_six`, `signal_out`, `signal_wide` | 45 | signal 0.37 | Umpire signals (names as the Sixes cast code expects) |
 | `backing_up` | 40 | release 0.83 | Non-striker backing up with the bat |
 | `walk_bat` | 24 loop | | Walk with the bat |
+| `dive_drop_L`, `dive_drop_R` | 72 | contact 0.40, nearMiss 0.47, land, getUp, recover, groan 1.90 | The dive without the hug: the ball bursts out of the paws, land spread, slap the turf, get up, paws on the head |
+| `slide_miss` | 60 | slide, miss 0.47, getUp, groan 1.50 | The slide, an empty sweep, a look back after the ball, a slap at the turf, get up, paws on the head |
+| `celebrate_bat` | 72 | raise 0.57, wave 1.03, lower 1.90 | Raised bat for a fifty: bat and other paw up, a turn to the crowd with two waves, bat down (hold between wave and lower for longer) |
 
 Catch and throw events are hand-target events: pass the sim's ball with `hand: 'both'` for catches, `'R'` for the throw release. The keeper's gloves are the game's own meshes on `handL` and `handR`.
 
