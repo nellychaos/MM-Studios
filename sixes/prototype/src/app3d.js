@@ -21,6 +21,8 @@ import { createStumps } from './stumps.js';
 import { setBatLivery } from './scout.js';
 import { buildScoutMesh, useScoutMesh } from './scout_mesh.js'; import { idlePre, idlePost } from './scout_idle.js'; import { setKitBrand } from './scout_kit.js'; // ?scoutmesh=1 -> single skinned-mesh Scout (compare)
 import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
+import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood } from './rig.js'; // the shared Scout rig (art/scout/)
+import { buildBat as buildKitBat } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
 applyVenueLabels(window.SCOUT_CFG); window.__bowlerPun = bowlerPun; window.__formats = FORMATS; window.__getFormat = getFormat;
 const Sim = window.ScoutSim, C0 = window.SCOUT_CFG; window.__dynStumps = true;
 const t3 = (x, y, z) => new THREE.Vector3(x, -y, z); // sim (x off, y toward batter, z up) -> three (right-handed, +x shows on screen right)
@@ -97,6 +99,39 @@ function bootActors() {
   bowlerDir = createBowler(scene, t3, blob); window.__bowlerDir = bowlerDir;
   scout = useScoutMesh() ? buildScoutMesh() : buildScout(); scene.add(scout.group);
   scoutShadow = blob(0.45, 0.4); scene.add(scoutShadow);
+  if (rigReady()) { batter = makeRabbit(scene, 'scout'); scout.group.visible = false; } // the new rig bats; the old rabbit only supplies the stance spot
+}
+// ---------- the batter on the shared rig: the stroke clip for the sim's stroke, timed by the sim, the bat warped onto the ball ----------
+let batter = null, batKey = '';
+const STROKE_CLIP = { fdef: 'fdef', bdef: 'bdef', straight: 'straight', cover: 'cover_drive', ondrive: 'ondrive', flick: 'flick', glance: 'glance', scoop: 'glance', bpunch: 'bpunch',
+  cut: 'cut', latecut: 'latecut', fcut: 'cut', pull: 'pull', hook: 'hook', slog: 'slog' };
+function strokeClip(sw, hx) { // the clip for a swing: the sim's grammar cell, else the drive family by aim and foot
+  let n = STROKE_CLIP[sw.gram]; if (!n) { const aim = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; n = hx < 0 ? (aim < -40 ? 'pull' : aim > 40 ? 'cut' : 'bpunch') : sw.loft > 0.5 ? 'slog' : aim > 25 ? 'cover_drive' : aim < -25 ? 'ondrive' : 'straight'; }
+  return hasClip(batter, n) ? n : 'cover_drive'; }
+function setBat(id) { if (!batter || !batter.socket || id === batKey) return; batKey = id; if (batter.bat) { batter.socket.remove(batter.bat); batter.bat.userData.dispose(); }
+  batter.bat = buildKitBat(THREE, id, { lod: matchMedia('(pointer: coarse)').matches ? 'lo' : 'hi' }); batter.socket.add(batter.bat); }
+const _cp = new THREE.Vector3();
+function updateBatter(G, S, C, dt) {
+  const b = S.bat, sw = b.swing, hz = C.hz, meta = rigMeta(), heading = Math.PI / 2; // faces the bowler (world +Y)
+  setBat(C.batId || C0.batId);
+  const stance = scout.group.position; let x = stance.x, y = stance.y, clip = 'bat_stance', time = null, contact = null, warp = false;
+  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { // running: no run clip yet (batch 2), the idle carried down the pitch
+    placeRabbit(batter, scout.group.position, window.__runNow.sv < -0.3 ? -Math.PI / 2 : Math.PI / 2); animate(batter, dt, { clip: hasClip(batter, 'run') ? 'run' : 'idle' }); return; }
+  if (sw) {
+    clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz, pre = Math.min(tc, 0.35);
+    time = el < dur ? (tc - pre) + (el / dur) * pre : tc + (el - dur); // the clip's contact frame lands on the sim's planned contact
+    if (Math.abs(time - tc) < 0.25 && S.ball) { contact = t3(S.ball.x, S.ball.y, S.ball.z); warp = true; }
+    const P = G.predFor(b.hx, sw), cr = P && P.cross; // stand where the clip's own contact point meets the planned contact
+    if (cr && cm.contact_point_gltf) { placeRabbit(batter, stance, heading); batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp);
+      const tgt = t3(cr.x, cr.y, 0), k = Math.min(1, Math.max(0, time / Math.max(0.01, tc - 0.15))), u = k * k * (3 - 2 * k); x += (tgt.x - _cp.x) * u; y += (tgt.y - _cp.y) * u; }
+  } else if (b.leave && hasClip(batter, 'leave')) { const ev = (meta.clips.leave.events || {}).ball_passes || { time: 0.63 }, P = G.predFor(b.hx), pass = P && P.cross ? P.cross.tick : b.leave.tick + 0.5 * hz;
+    clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
+  else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { clip = 'cover_drive'; time = Math.min(0.35, Math.max(0, (S.tick - S.releaseTick) / hz + 0.15) * 0.6); } // the backlift as the bowler lets go
+  placeRabbit(batter, { x, y, z: 0 }, heading);
+  const look = S.phase === 'runup' ? t3(0.6, -C.stumpsY, 1.8) : t3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z));
+  animate(batter, dt, { clip, time, contact, warp, look: sw ? null : look });
+  window.__batterDbg = { clip, time, warp, cur: batter.cur, gram: sw && sw.gram, swingTick: sw && sw.tick, tick: S.tick };
+  const R0 = S.phase === 'done' && S.result; faceMood(batter, dt, R0 && R0.out ? 'sad' : R0 && R0.runs >= 4 ? 'happy' : S.phase === 'runup' || S.phase === 'flight' ? 'focus' : null);
 }
 const contactMarker = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.8 })); contactMarker.visible = false; scene.add(contactMarker);
 // pose-viewer bat debug: drawn face normal (yellow), sim face normal (green), swing plane (blue disc)
@@ -188,7 +223,8 @@ window.__render3d = (G, cam, C) => {
     look = (inp.swing && inp.t > inp.swing.t - 0.1 && inp.contactSim) ? t3(...inp.contactSim) : t3(0.5, -C.stumpsY, 2.1); } // watch the bowler's hand, then the ball onto the bat
   else { label.style.display = 'none'; contactMarker.visible = false; const p = cam.eye, q = cam.tgt; camera.position.copy(t3(p[0], p[1], p[2])); camera.fov = cam.fov; camera.up.set(...((window.__PRESETS && window.__PRESETS[G.camIdx] && window.__PRESETS[G.camIdx].top) ? [0, 1, 0] : [0, 0, 1])); camera.lookAt(t3(q[0], q[1], q[2])); camera.updateProjectionMatrix();
     look = (S.phase === 'flight' || S.phase === 'runup') ? t3(S.ball.x, S.ball.y, S.ball.z) : (inp.contactSim ? t3(...inp.contactSim) : t3(S.ball.x, S.ball.y, S.ball.z)); }
-  if (scout.hero) idlePre(scout, fr, S, C); applyFrame(scout, fr, dt, look); if (scout.hero) idlePost(scout, fr, S, C, dt); // v24 character layer (scout_idle.js)
+  if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); } // the shared rig (the pose viewer still shows the old rabbit)
+  else { scout.group.visible = true; if (batter) batter.holder.visible = false; if (scout.hero) idlePre(scout, fr, S, C); applyFrame(scout, fr, dt, look); if (scout.hero) idlePost(scout, fr, S, C, dt); } // v24 character layer (scout_idle.js)
   const dbg = viewer.on && !url.has('nodbg'); for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;
   if (dbg && fr.contactBat) { const gq = scout.group.quaternion, toW = v => v.clone().applyQuaternion(gq).add(scout.group.position);
     const strike = new THREE.Vector3(0, -fr.contactBat.d, 0).applyQuaternion(fr.bat.q).add(fr.bat.H), sW = toW(strike), nW = fr.faceN.clone().applyQuaternion(gq);
@@ -227,6 +263,7 @@ window.__render3d = (G, cam, C) => {
 };
 window.SCOUT_3D_READY = false;
 function rewarm() { for (const k in warmed) delete warmed[k]; if (!stadiumBusy && venueBuilt) warmVenue(venueBuilt, qualityBuilt); } // actors arrived: compile their shaders too
-loadScoutAssets('').then(() => { bootActors(); rewarm(); window.SCOUT_3D_READY = true; console.info('[scout] rabbits ready (procedural default; ?model=gltf for Blender glb)'); })
-  .catch(err => { if (String(err && err.message).startsWith('procedural default')) { if (new URLSearchParams(location.search).has('debug')) console.info('[scout] procedural rabbits'); } else console.warn('[scout] glTF load failed, procedural fallback', err); bootActors(); rewarm(); window.SCOUT_3D_READY = true; });
-
+// the shared Scout rig and the old rabbit assets load together; the old rabbits stay as the fallback if the rig cannot load
+const rigLoad = loadRig('assets/scout/').catch(e => console.warn('[scout] shared rig not loaded, old rabbits only', e));
+const boot = () => rigLoad.then(() => { bootActors(); rewarm(); window.SCOUT_3D_READY = true; });
+loadScoutAssets('').then(boot).catch(err => { if (!String(err && err.message).startsWith('procedural default')) console.warn('[scout] glTF load failed, procedural fallback', err); boot(); });

@@ -226,7 +226,7 @@
     const pr = Sim.projectToStumps(C, B); if (!pr || Math.abs(pr.x) > C.stumpHalfW + C.ballR || pr.z > C.stumpH + 0.02) return 1;
     if (S.bat.swing && !S.bat.swing.gram && dy > 1.4) return 1; return Math.max(0.2, k - 0.12); }
   // ---------- loop: fixed timestep with catch-up cap ----------
-  let acc = 0, lastT = performance.now();
+  let acc = 0, lastT = performance.now(); const STOP_AT = +url.get('stopat') || 0;
   function frame(t) {
     G.timeK = bowledSlow(G.S, G.timeK); acc += Math.min(0.1, (t - lastT) / 1000) * C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); lastT = t; // v19 hitstop: presentation only, sim ticks unchanged
     const S = G.S, dt = 1 / C.hz; let n = 0;
@@ -234,7 +234,7 @@
     const menuUp = G.paused || (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()), menuBlock = menuUp && !G.attract; // the demo innings plays on behind the title
     if (menuBlock) acc = 0;
     const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (window.__veil) window.__veil(true); } // v24: no ball is bowled until the ground is built and warm (no pop-in)
-    while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; Sim.step(S); if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { contactFeel(S); acc = 0; break; } } }
+    while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { contactFeel(S); acc = 0; break; } } }
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets) G.ball = C.ballsPerInnings; newBall(); }
     if (!menuUp && !C.nets && S.phase === 'done' && (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets) && window.__scoutMenu) endOfInningsCard();
     if (n >= C.maxStepsPerFrame) acc = 0; G.perfSteps = n;
