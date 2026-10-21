@@ -20,18 +20,26 @@ const players = {};
 const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 
 // ---- materials: two-band toon with a rim on the shade side, and an inverted-hull outline (as in the art viewer) ----
-function toonFrom(map) {
+// crease: the body mesh carries a float _outline attribute (0 in armpits, between the legs and at the ear roots, 1 elsewhere).
+// It scales the rim and the outline push-out, which removes the slivers in the creases. Props have no such attribute.
+function toonFrom(map, crease = false) {
   if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
   const m = new THREE.MeshToonMaterial({ map, gradientMap: gradient });
   m.onBeforeCompile = sh => {
     sh.uniforms.uRim = { value: new THREE.Color(RIM) };
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
-      .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float facing = abs(dot(normal, vd)); outgoingLight = mix(outgoingLight, uRim, step(facing, 0.3) * 0.35); }\n#include <opaque_fragment>`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrease;' + (crease ? '\nattribute float _outline;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrease = ' + (crease ? '_outline;' : '1.0;'));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nvarying float vCrease;')
+      .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float facing = abs(dot(normal, vd)); outgoingLight = mix(outgoingLight, uRim, step(facing, 0.3) * 0.35 * vCrease); }\n#include <opaque_fragment>`);
   };
+  m.customProgramCacheKey = () => (crease ? 'scout-toon-crease' : 'scout-toon'); // the hook source is the same for both, so tell the cache apart
   return m;
 }
-const hullMat = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
-hullMat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009;'); };
+const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + (crease ? '\nattribute float _outline;' : ''))
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009' + (crease ? ' * _outline;' : ';')); };
+  m.customProgramCacheKey = () => (crease ? 'scout-hull-crease' : 'scout-hull'); return m; };
+const hullMat = hullFor(false), hullMatCrease = hullFor(true);
 
 // recolour the palette texture for the opponent (cream fur instead of orange)
 function recolour(tex, fur, inner) {
@@ -50,8 +58,8 @@ function makePlayer(who) {
     if (o.name.startsWith('Scout_Face')) { const m = o.material; face = o; o.material = new THREE.MeshBasicMaterial({ map: m.map, transparent: m.transparent, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); continue; }
     if (o.name.startsWith('prop_bat') || o.parent && o.parent.name === 'prop_bat') { o.visible = false; continue; }
     let map = o.material.map; if (who === 'O' && map && !o.name.startsWith('prop_')) map = recolour(map, '#d9cfc4', '#efe6dc');
-    o.material = toonFrom(map);
-    const h = o.clone(); h.material = hullMat; h.frustumCulled = false; o.parent.add(h);
+    const crease = !!o.geometry.attributes._outline; o.material = toonFrom(map, crease);
+    const h = o.clone(); h.material = crease ? hullMatCrease : hullMat; h.frustumCulled = false; o.parent.add(h);
   }
   const holder = new THREE.Group(); holder.add(root); holder.scale.setScalar(SCOUT_SCALE); scene.add(holder);
   const mixer = new THREE.AnimationMixer(root), acts = {};
