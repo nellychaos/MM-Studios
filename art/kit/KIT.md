@@ -11,7 +11,7 @@ Scout Sixes builds its kit the same way for every item (`~/scout-smash-v22/proto
 | Parody bat brands with original marks drawn in code | Parody racquet brands (CABBAGEHEAD, WILSNOUT, RABBOLAT, PRANCE) with original marks drawn in code: a cabbage, a carrot stalk in a burrow arch, a paw print, a rearing rabbit |
 | A livery atlas on a toon-shaded blade, a ribbed grip texture, an outline in a deep shade of the livery | A livery atlas swept round the racquet head and throat, a ribbed grip wrap with a brand stripe, the string bed with a painted stencil, a world-space hull outline in a deep shade of the frame |
 | `batHeroCanvas`: face and edge views for the menu, vector-crisp | `racquetHeroCanvas`: face and side views for the kit menu |
-| One ball per ground, a lit WebGL ball hero with seams and a gold stamp | One ball per venue (SLAZENGRAZER, DUNLOPEAR, PENNY BUN) and a SCOUT practice ball, a lit WebGL hero with felt sheen, the seam and an ink stamp |
+| One ball per ground, a lit WebGL ball hero with seams and a gold stamp | One ball per venue (SLAZENGRAZER, DUNLOPEAR, PENNE ARRABBIATA) and a SCOUT practice ball, a lit WebGL hero with felt sheen, the seam and an ink stamp |
 
 ## 2. Racquets
 
@@ -37,7 +37,7 @@ Scout Sixes builds its kit the same way for every item (`~/scout-smash-v22/proto
 |---|---|---|---|
 | SLAZENGRAZER, 1 (`slazenhare`) | London SW19 (grass) | Bottle green | A rabbit grazing at a tuft |
 | DUNLOPEAR, 2 (`dunhop`) | Melbourne (hard) | Black | A lop-eared rabbit's head |
-| PENNY BUN, 3 (`rabbolat`) | Paris (clay) | Terracotta | A bun with two ears |
+| PENNE ARRABBIATA, 3 (`rabbolat`) | Paris (clay) | Terracotta | Two crossed penne quills |
 | SCOUT, PRACTICE | Drills and the ball machine | Grey | Two ears |
 
 - **One base texture for all:** `smash/assets/kit/ball_felt.webp` (1024 x 512, 150 KB) and `ball_felt_s.webp` (256 x 128, 10 KB), made by `scripts/gen_ball.py`: felt tone, the seam mask (the classic tennis-ball curve, 3.8 mm wide), and height. The stamps are drawn at runtime on the felt panel farthest from the seam. The felt's mean tone matches the ball colour, so at 6-10 px the ball reads as one bright ball.
@@ -46,7 +46,7 @@ Scout Sixes builds its kit the same way for every item (`~/scout-smash-v22/proto
 
 ## 4. Names
 
-Nelson, 2026-10-21: "Ignore legal names issues, just make them unique, funny and not repetitive". No name part repeats across the Smash and Sixes kit: racquets CABBAGEHEAD, WILSNOUT, RABBOLAT, PRANCE; tennis balls SLAZENGRAZER, DUNLOPEAR, PENNY BUN, SCOUT; bats KOOKALAUGHA, GRAY-NUZZLES, MRB; cricket balls BOOMERANG, BUCKS, NETTLES. The ids and style keys did not change (`carrot100`, `slazenhare`, `hopaburra` and the rest), so no game code changes. All names live in `kit3d.js` (`RACQUET_LIVERY`, `BALL_STYLES`, `BAT_LIVERY`, `CRICKET_BALL_STYLES`).
+Nelson, 2026-10-21: "Ignore legal names issues, just make them unique, funny and not repetitive". No name part repeats across the Smash and Sixes kit: racquets CABBAGEHEAD, WILSNOUT, RABBOLAT, PRANCE; tennis balls SLAZENGRAZER, DUNLOPEAR, PENNE ARRABBIATA, SCOUT; bats KOOKALAUGHA, GRAY-NUZZLES, MRB; cricket balls BOOMERANG, BUCKS, NETTLES. Smash uses none of the Sixes pun stems (bun, hop, warren, burrow, carrot, whisker, fluff) in its kit. The ids and style keys did not change (`carrot100`, `slazenhare`, `hopaburra` and the rest), so no game code changes. All names live in `kit3d.js` (`RACQUET_LIVERY`, `BALL_STYLES`, `BAT_LIVERY`, `CRICKET_BALL_STYLES`).
 
 ## 5. Files
 

@@ -47,7 +47,10 @@ function mark(g, kind, cx, cy, s, col) {
   } else if (kind === 'lop') {         // DUNLOPEAR ball: a lop-eared rabbit's head, ears hanging down
     g.beginPath(); g.ellipse(0, 0, 11, 10, 0, 0, 7); g.fill();
     g.beginPath(); g.ellipse(-12, 6, 3.4, 10, 0.25, 0, 7); g.fill(); g.beginPath(); g.ellipse(12, 6, 3.4, 10, -0.25, 0, 7); g.fill();
-  } else if (kind === 'bun') {         // PENNY BUN ball: a round bun with two small ears
+  } else if (kind === 'penne') {       // PENNE ARRABBIATA ball: two crossed penne quills (the rabbit hides in the name)
+    for (const a of [-0.5, 0.5]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(-15, -4); g.lineTo(11, -4); g.lineTo(15, 4); g.lineTo(-11, 4); g.closePath(); g.fill();
+      g.globalCompositeOperation = 'destination-out'; g.lineWidth = 1.2; for (const x of [-6, 0, 6]) { g.beginPath(); g.moveTo(x - 2, -3); g.lineTo(x + 2, 3); g.stroke(); } g.globalCompositeOperation = 'source-over'; g.restore(); }
+  } else if (kind === 'bun') {         // a round bun with two small ears (spare)
     g.beginPath(); g.ellipse(0, 4, 13, 9, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(-5, -8, 2.6, 6, -0.2, 0, 7); g.fill(); g.beginPath(); g.ellipse(5, -8, 2.6, 6, 0.2, 0, 7); g.fill();
   } else if (kind === 'hare') {        // a hare's head in profile, two long ears (spare)
     g.beginPath(); g.ellipse(2, 6, 11, 9, 0.15, 0, 7); g.fill();
@@ -288,7 +291,7 @@ export function racquetHeroCanvas(id, W = 240, H = 380, strings = 'poly', cfg = 
 export const BALL_STYLES = {
   slazenhare: { brand: 'SLAZENGRAZER', line2: 'GRASS COURT', mark: 'graze', ink: '#1d4a33', num: '1' },
   dunhop: { brand: 'DUNLOPEAR', line2: 'HARD COURT', mark: 'lop', ink: '#14161b', num: '2' },
-  rabbolat: { brand: 'PENNY BUN', line2: 'CLAY COURT', mark: 'bun', ink: '#9c3a24', num: '3' },
+  rabbolat: { brand: 'PENNE ARRABBIATA', line2: 'CLAY COURT', mark: 'penne', ink: '#9c3a24', num: '3' },
   practice: { brand: 'SCOUT', line2: 'PRACTICE', mark: 'ears', ink: '#4c5157', num: '' }
 };
 export const FELT = { color: '#e3f53c', seam: '#f4f2e8' };  // the felt matches the ball colour rule in venue3d.js (BALL.color)
