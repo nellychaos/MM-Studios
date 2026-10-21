@@ -32,7 +32,7 @@ Sixes player names come from the `sixes` branch (worktree `~/scout-games-sixes`)
 
 ## Scout Sixes
 
-The player names below are the Sixes session's renames in progress on the `sixes` branch (not committed yet, read 2026-10-21). Some fielders keep one name in two positions (slip and first slip never share a field), so each player is listed once.
+The player names below are from the `sixes` branch, commit a1387ea ("Sixes: unique, funny names", 2026-10-21). Some fielders keep one name in two positions (slip and first slip never share a field), so each player is listed once.
 
 | Name | What | Game | Brand |
 |---|---|---|---|
@@ -102,4 +102,4 @@ The renames that cleared the earlier problems:
 | Hopaburra, Grey-Nibbles, BG (Sixes kit) | KOOKALAUGHA, GRAY-NUZZLES, BOOMERANG, BUCKS, NETTLES | the "hop" pun and a shared brand word |
 | 15 Sixes "bun" and "hop" players | for example Fred Truehutch, Jasprit Binkrah, Virat Kohlrabi, Jonty Lopes | the "bun" and "hop" puns |
 
-The Sixes player names are still uncommitted work on the `sixes` branch. When that work is committed (or changes again), update the Sixes rows and run the check.
+The Sixes names are committed on the `sixes` branch (a1387ea) and reach `main` when that branch merges. When any name changes, update its row here and run the check.
