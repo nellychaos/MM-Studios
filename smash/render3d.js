@@ -117,13 +117,23 @@ function setClip(pl, name, time, fade) {
   }
   pl.cur = name;
 }
-function strokeState(P, S, hz) {
+// the stroke clip, chosen from the plan when the swing starts (the same rules as sim strokeOf) and kept through the follow-through
+function clipFor(P, sw) {
+  if (sw.serve) return 'serve';
+  const pl = P.plan, kind = sw.kind, fore = pl ? pl.fore : true, z = pl ? pl.cz : 1, lobDrop = kind === 'lob' || kind === 'drop';
+  if (pl && z >= C.hit.smashZ && (pl.volley || z >= 2.3) && !lobDrop) return 'smash';
+  if (pl && pl.volley && !lobDrop) return fore ? 'volley_fh' : 'volley_bh';
+  if (!fore && kind === 'slice') return 'backhand_slice';
+  return fore ? 'forehand' : 'backhand';
+}
+function strokeState(pl, P, S, hz) {
   const sw = P.swing, A = P.anim;
-  let t0 = null, dur = 0.3, serve = false, fore = true;
-  if (sw && S.tick >= sw.tick) { t0 = sw.tick; dur = sw.dur; serve = !!sw.serve; fore = P.plan ? P.plan.fore : true; }
-  else if (A && S.tick - A.tick < (A.dur + 0.9) * hz) { t0 = A.tick; dur = A.dur; serve = !!A.serve; fore = A.fore !== false; }
+  let t0 = null, dur = 0.3, name = null;
+  if (sw && S.tick >= sw.tick) { t0 = sw.tick; dur = sw.dur; if (!pl.stroke || pl.stroke.tick !== sw.tick) pl.stroke = { tick: sw.tick, name: clipFor(P, sw) }; name = pl.stroke.name; }
+  else if (A && S.tick - A.tick < (A.dur + 0.9) * hz) { t0 = A.tick; dur = A.dur; name = pl.stroke && pl.stroke.tick === A.tick ? pl.stroke.name : A.serve ? 'serve' : A.fore !== false ? 'forehand' : 'backhand'; }
   if (t0 == null) return null;
-  return { name: serve ? 'serve' : fore ? 'forehand' : 'backhand', elapsed: (S.tick - t0) / hz, dur };
+  if (!pl.acts[name]) name = name === 'serve' ? 'serve' : /bh|backhand/.test(name) ? 'backhand' : 'forehand'; // a model without the newer clips
+  return { name, elapsed: (S.tick - t0) / hz, dur };
 }
 function updatePlayer(pl, P, S, st, ov, dt) {
   const G = st.G, hz = C.hz, now = st.now, vis = G.vis[pl.who] || {}, mood = G.vis.mood[pl.who], mt = mood ? (now - mood.t0) / 1000 : 9;
@@ -131,7 +141,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   pl.holder.position.copy(v3(x, y, 0)); pl.holder.rotation.set(0, f > 0 ? Math.PI : 0, 0);
   pl.shadow.position.set(x, 0.006, -y);
   // which clip
-  const sk = ov ? null : strokeState(P, S, hz); let name = 'idle', time = (now / 1000) % 2, contact = null;
+  const sk = ov ? null : strokeState(pl, P, S, hz); let name = 'idle', time = (now / 1000) % 2, contact = null;
   if (sk && pl.acts[sk.name]) {
     const cm = meta.clips[sk.name], tc = cm.contact_time ?? (cm.contact || 20) / meta.fps;
     time = sk.elapsed < sk.dur ? (sk.elapsed / sk.dur) * tc : tc + (sk.elapsed - sk.dur); name = sk.name;
