@@ -59,7 +59,8 @@ const text = []; const walk = d => { if (!fs.existsSync(d)) return; for (const f
   const p = path.join(d, f.name); if (f.isDirectory()) { if (!/^(node_modules|assets|\.git|vendor|art)$/.test(f.name)) walk(p); }
   else if (/\.(js|json|html)$/.test(f.name) && !/bundle/.test(f.name) && fs.statSync(p).size < 2e6) text.push(fs.readFileSync(p, 'utf8').toLowerCase()); } };
 src.forEach(walk); const all = text.join('\n');
-const gone = rows.filter(r => !all.includes(r.name.toLowerCase()) && !all.includes(r.name.toLowerCase().replace(/ /g, '')));
+const found = r => [r.name, r.name.replace(/ /g, ''), r.brand].filter(Boolean).some(s => all.includes(s.toLowerCase())); // kit code keeps the brand and the model apart
+const gone = rows.filter(r => !found(r));
 gone.forEach(r => warn(`"${r.name}" (${r.game} ${r.what}) is not in the source files searched${r.what.includes('pending') ? ' (a rename that has not landed yet)' : ''}`));
 if (!gone.length) pass('every name is in the source files');
 
