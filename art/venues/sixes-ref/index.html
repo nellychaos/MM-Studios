@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sixes Ground Reference</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0A0805; color: #F2EBE8; font: 14px/1.4 Inter, system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #ui { position: fixed; left: 12px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #ui button { background: #1b1714; color: #F2EBE8; border: 1px solid #3a322c; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  #ui button.on { border-color: #FF5408; }
+  #stats { position: fixed; right: 12px; top: 12px; font-size: 12px; color: #bfb6ae; text-align: right; }
+  body.clean #ui, body.clean #stats { display: none; }
+</style>
+</head>
+<body>
+<!-- A reference build of the MM Studios venue style on a cricket ground, for the Sixes hand-off (SIXES-SPEC.md).
+     It uses the same module as Scout Smash (smash/venue3d.js) and the shared Scout model. Serve the repository root and open
+     /art/venues/sixes-ref/?ground=kolkata|nw8|mcg&cam=batter|broadcast|wide&tier=phone|desktop -->
+<canvas id="gl"></canvas>
+<div id="ui"></div>
+<div id="stats"></div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../../smash/venue3d.js';
+
+const Q = new URLSearchParams(location.search), ROOT = '../../../smash/';
+if (Q.has('clean')) document.body.classList.add('clean');
+const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
+const S0 = 10.06, POP = S0 - 1.22;
+// cameras in sim coordinates (x across, y along the pitch, z up): the Sixes batting view, the TV end-on view, a square view
+const CAMS = {
+  batter: { p: [1.9, -POP - 6.2, 3.4], t: [0, S0 + 2, 0.5], fov: 48 },
+  broadcast: { p: [0, S0 + 52, 16], t: [0, -S0 + 2, 0.4], fov: 22 },
+  wide: { p: [58, -6, 22], t: [0, 0, 0], fov: 46 }
+};
+let ground = Q.get('ground') || 'kolkata', cam = Q.get('cam') || 'batter';
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 260);
+const key = new THREE.DirectionalLight(0xffffff, Math.PI); scene.add(key, key.target);
+
+// Scout: the same toon look as the Smash renderer (two bands, shade 0.62, rim on the shade side, burnt-orange hull)
+const grad = new THREE.DataTexture(new Uint8Array([158, 255]), 2, 1, THREE.RedFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = map => { if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
+  const m = new THREE.MeshToonMaterial({ map, gradientMap: grad });
+  m.onBeforeCompile = sh => { sh.uniforms.uRim = { value: new THREE.Color(0xffd2b0) }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
+    .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float facing = abs(dot(normal, vd)); outgoingLight = mix(outgoingLight, uRim, step(facing, 0.3) * 0.35); }\n#include <opaque_fragment>`); };
+  return m; };
+const hull = new THREE.MeshBasicMaterial({ color: 0x3a1a0a, side: THREE.BackSide });
+hull.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009;'); };
+function tint(tex, fur) { const img = tex.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+  const d = c.getImageData(0, 0, cv.width, cv.height), a = d.data, F = new THREE.Color(fur); for (let i = 0; i < a.length; i += 4) if (a[i] > 180 && a[i + 1] < 170 && a[i + 2] < 120) { a[i] = F.r * 255; a[i + 1] = F.g * 255; a[i + 2] = F.b * 255; }
+  c.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(cv); t.flipY = tex.flipY; return t; }
+function rabbit(src, clip, t, fur) {
+  const root = SkeletonUtils.clone(src.scene), list = []; root.traverse(o => { if (o.isMesh) list.push(o); });
+  for (const o of list) {
+    o.frustumCulled = false;
+    if (o.name.startsWith('prop_racquet') || o.parent && o.parent.name === 'prop_racquet') { o.visible = false; continue; }
+    if (o.name.startsWith('Scout_Face')) { o.material = new THREE.MeshBasicMaterial({ map: o.material.map, transparent: o.material.transparent, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); continue; }
+    let map = o.material.map; if (fur && map && !o.name.startsWith('prop_')) map = tint(map, fur);
+    o.material = toon(map); const h = o.clone(); h.material = hull; h.frustumCulled = false; o.parent.add(h);
+  }
+  const mixer = new THREE.AnimationMixer(root), a = src.animations.find(c => c.name === clip) || src.animations.find(c => c.name === 'idle');
+  if (a) { const act = mixer.clipAction(a); act.play(); act.paused = true; act.time = Math.min(t, a.duration - 1e-3); mixer.update(0); }
+  return root;
+}
+let venue = null, ball = null, deco = null;
+async function build() {
+  if (venue) { scene.remove(venue.group); venue.dispose(); }
+  venue = buildVenue(THREE, ground, {}, { scene, renderer, keyLight: key, base: ROOT + 'assets/venues/', tier: Q.get('tier') || undefined });
+  scene.add(venue.group); window.__venue = venue;
+  const bc = CRICKET_BALL[venue.venue.ball] || CRICKET_BALL.red;
+  ball.material.color.set(bc.color); deco.setColor(bc.outline);
+  venue.updateScoreboard(ground === 'kolkata' ? 'SCOUT XI  48/2\n12.3 OVERS' : 'SCOUT XI  212/4\n61.2 OVERS');
+  ui();
+}
+const src = await new GLTFLoader().loadAsync(ROOT + 'assets/scout/' + ((Q.get('tier') === 'phone') ? 'scout_lod1.glb' : 'scout.glb')).catch(() => new GLTFLoader().loadAsync(ROOT + 'assets/scout/scout.glb'));
+const batter = rabbit(src, 'bat_stance', 0.4); batter.position.copy(v3(0.25, -POP - 0.35, 0)); batter.rotation.y = -Math.PI / 2; scene.add(batter);
+const bowler = rabbit(src, 'idle', 0.6, '#d9cfc4'); bowler.position.copy(v3(0.7, S0 + 2.2, 0)); bowler.rotation.y = Math.PI; scene.add(bowler);
+const blob = (o, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(o.position.x, 0.01, o.position.z); scene.add(m); };
+blob(batter, 0.45); blob(bowler, 0.42);
+ball = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 10), new THREE.MeshBasicMaterial({ color: 0xc3142c })); scene.add(ball);
+const d0 = decorateBall(THREE, ball); deco = { setColor: c => ball.children[0].material.uniforms.uCol.value.set(c), ...d0 };
+const bShadow = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3, depthWrite: false })); bShadow.rotation.x = -Math.PI / 2; scene.add(bShadow);
+await build();
+
+function ui() {
+  const el = document.getElementById('ui'); el.innerHTML = '';
+  for (const g of ['kolkata', 'nw8', 'mcg']) { const b = document.createElement('button'); b.textContent = g; b.className = g === ground ? 'on' : ''; b.onclick = () => { ground = g; build(); }; el.append(b); }
+  for (const c of Object.keys(CAMS)) { const b = document.createElement('button'); b.textContent = c; b.className = c === cam ? 'on' : ''; b.onclick = () => { cam = c; ui(); }; el.append(b); }
+}
+let last = performance.now(), fps = 0, acc = 0, n = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; acc += dt; n++; if (acc > 0.5) { fps = Math.round(n / acc); acc = 0; n = 0; }
+  const W = innerWidth, H = innerHeight; if (canvas.width !== Math.round(W * renderer.getPixelRatio())) renderer.setSize(W, H, false);
+  const c = CAMS[cam], asp = W / H, fov = asp < 1.3 ? Math.max(c.fov, 2 * Math.atan(Math.tan(21 * Math.PI / 180) / asp) * 180 / Math.PI) : c.fov;
+  camera.fov = fov; camera.aspect = asp; camera.position.copy(v3(...c.p)); camera.lookAt(v3(...c.t)); camera.updateProjectionMatrix();
+  // a good-length delivery on a loop: release, pitch at about 6 m from the batter, carry to the bat
+  const T = (now / 1000) % 1.6, u = Math.min(1, T / 1.1), y = (S0 - 1) + (-POP - (S0 - 1)) * u, yb = -POP + 6;
+  const z = y > yb ? 2.1 - (2.1 - 0.04) * ((S0 - 1 - y) / (S0 - 1 - yb)) ** 1.6 : 0.04 + (yb - y) * 0.11;
+  ball.position.copy(v3(0.12 * u, y, z)); bShadow.position.set(0.12 * u, 0.012, -y);
+  deco.setResolution(W * renderer.getPixelRatio(), H * renderer.getPixelRatio()); ball.scale.setScalar(ballMinSize(ball, camera, H, 0.06));
+  venue.update(dt, { now, camera, W, H });
+  renderer.render(scene, camera);
+  if (window.__grab) { const f = window.__grab; window.__grab = null; renderer.domElement.toBlob(f, 'image/png'); }
+  const i = renderer.info.render, vi = venue.info(); document.getElementById('stats').textContent = `${fps} fps · ${i.calls} calls · ${Math.round(i.triangles / 1000)}k tris · venue ${vi.texMB} MB tex · ${vi.tier}`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__ready = true;
+window.__refShot = async (name, g, c) => { ground = g; cam = c; await build(); await new Promise(r => setTimeout(r, 2500)); const blob = await new Promise(r => { window.__grab = r; });
+  if (name) await fetch('/__shot/' + name, { method: 'POST', body: blob }); return { name, stats: { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, venue: venue.info() } }; };
+</script>
+</body>
+</html>

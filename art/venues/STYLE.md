@@ -1,0 +1,216 @@
+# MM Studios venue style
+
+The art style for every ground in the MM Studios games: the Scout Smash courts now, the Scout Sixes cricket grounds next (see `SIXES-SPEC.md`). Code: `smash/venue3d.js`. Source assets and tools: this folder.
+
+Status: v1, 2026-10-21. Style A ("falloff") chosen by Nelson on 2026-10-21 from three explorations (`explorations/explorations_sheet.webp`).
+
+---
+
+## 1. The idea: the play is the subject
+
+**Realism falls off with distance from the play.** The playing surface gets real material detail: grain, wear, mowing, marks, sun and shadow. Everything behind the fence is flat, cel shaded and quieter the further it is from the ball. The ball and Scout are always the highest-contrast things on screen.
+
+Why this and not the alternatives (tested on London SW19, same frame, same rally, both game cameras):
+
+| Option | What it is | Result |
+|---|---|---|
+| **A. Falloff (chosen)** | Detailed court; flat, cel-shaded bowl that loses saturation and contrast with distance; dot crowd in seat rows | The court reads as a real place and the eye goes to the ball and Scout. The bowl frames the play and never competes |
+| B. Graphic | Flat colour everywhere, the court too | Clean and the cheapest to draw, but the court loses the texture that gives each venue its charm. Grass, clay and hard court become three colours |
+| C. Real everywhere | Detailed court, plus smooth light and full colour on the stands and crowd | The crowd turns into confetti that competes with the ball. Dark, heavy stands. Costs the same as A and looks worse |
+
+Nelson's notes on A (2026-10-21): he likes the worn approach and wants it for the cricket pitches too, but the bare brown on the grass was too strong. Wear is now in two stages (section 6.1).
+
+## 2. Layers
+
+Every object belongs to one layer. The layer sets its material, how much colour it keeps, and whether it has an outline. The numbers are the `LAYER` table in `venue3d.js`.
+
+| Layer | Contents | Material | Saturation kept | Lean to air colour | Value compression to the venue's background lightness | Outline |
+|---|---|---|---|---|---|---|
+| **L0 Play** | Court or pitch, lines, net, net tape, ball marks, footprints, stumps | Court shader: detail tile, wear map, micro bump, sun, sky ambient, stand shadow, lines as signed distances (crisp at any size) | 100% | 0 | 0 | Stumps only |
+| **L1 Inside the fence** | Net posts, umpire chair, umpire, ball kids, benches, rope | Two-band toon, shade 0.62, rim, as on Scout | 92% | 2% | 0 | Yes, 1.5 px |
+| **L2 Fence line** | Front walls, boards, trims, ivy, flower boxes | Two-band toon, shade 0.76, or flat | 85% | 3% | 15% | No |
+| **L3 Bowl** | Stepped stands, aisles, portals, the crowd | Toon 0.76 (crowd 0.70) | 70% | 4% | 50% | No |
+| **L4 Rim** | Roof, truss, back wall, pennants, pylons, pavilion | Toon 0.76 | 55% | 10% | 55% | No |
+| **L5 Distance** | Skyline silhouettes, sky, clouds | Flat, unlit, no fog | 35% | 50% | 0 | No |
+
+Rules:
+
+1. **Detail only where the ball goes.** Texture, grain and wear exist only in L0. From L1 outwards, shapes carry the charm, not texture.
+2. **The outline marks what is in play.** Only Scout, the ball and the props inside the fence (L1, plus the stumps) have outlines. The bowl has none. This keeps the eye inside the fence.
+3. **The bowl is darker than the court.** Value compression pulls every bowl colour toward the venue's background lightness `bgL` (0.17-0.26). The court is the brightest large area, like a lit stage.
+4. **Distance means air.** L4 and L5 lean toward the venue's air colour, so far objects sit back. Skylines stay low over the rim (towers are capped so they never fill the sky).
+5. **One draw call per layer material.** All static geometry in a layer is merged, with colour in the vertices (section 9).
+
+## 3. Palette
+
+### 3.1 The ball owns its hue
+
+- The tennis ball is `#e6ff3a` (unlit), with a **1.5 px dark ring** `#1b2208` (screen-space hull) and a **minimum size of 6 px** on any screen (`decorateBall`, `ballMinSize`). The ring separates it from white lines, the bright sky and the cream crowd.
+- **No other object may use the yellow-green hue (about 60-80 degrees) at high saturation.** Grass is a blue-leaning green and darker than the ball. Crowd palettes leave out yellow-green.
+- Cricket balls follow the same rule with their own colours (`CRICKET_BALL`): red `#c3142c` with a cream ring, white `#f7f5ef` with a dark ring. The sightscreen is the backdrop that makes this work (SIXES-SPEC section 3).
+
+### 3.2 Scout owns brand orange
+
+- No saturated orange in the crowd, on the boards or in the sky. Board colours are the venue's own (bottle green, navy, dark green); text is cream or pale blue.
+- MagicMarkets orange appears only in small accents. The old r3 boards in solid orange behind the far player are gone.
+
+### 3.3 The court must read
+
+- Lines are off-white (`#e9e8de` to `#efe9de`), never pure white. On clay they carry dust; on worn grass they fade with the grass.
+- Court colours sit in the middle values, so Scout (lit `#FF5408`, shade `#D23F00`, outline) and the cream opponent both read on them.
+- The hard court is two-tone: the playing area darker than the surround, so the court boundary reads without lines.
+
+### 3.4 Venue palettes
+
+| Venue | Court | Bowl | Air and sky | Accent |
+|---|---|---|---|---|
+| London SW19 | Grass `#3f7d34` / `#4d8f3e` stripes, worn `#b2a175` | Bottle green seats `#1f4a33`, dark green risers | Soft blue sky, cel clouds, air `#cdd6cf` | Cream trims, ivy, pale pink flowers |
+| Melbourne | Blue `#2f5f9e` court, `#4f86c0` surround | Navy `#1d2f5c` | Night navy, stars, city glow | Cyan `#5fb6e0` trims, white flood lamps |
+| Paris | Clay `#b5603a`, dust `#c98a63` | Dark green `#2b4f3c`, warm stone risers | Warm blue sky, golden low sun | Cream and terracotta pennants |
+
+## 4. Lighting
+
+- **One key light per venue,** a directional light: the sun, or the floods at night. The venue sets the renderer's key light (`opts.keyLight`): direction, colour (always near white, so Scout stays brand orange) and intensity `PI`.
+- **The court shader lights itself** with the same sun direction: sky ambient 0.30, direct 0.74, a micro bump from the detail tile's height channel, and a sheen on the hard court.
+- **One analytic shadow:** the stand on the sun side throws a soft-edged shadow across the court (a half-plane in the court shader, from the sun direction). No shadow maps: they cost too much on phones and would put noise on Scout. Scout and the ball keep their blob shadows. Scout receives no shadow (brand rule).
+- **Change of ends:** the stadium, its shadow, the sky and the sun turn 180 degrees together, so the light on Scout stays consistent with the world.
+- **Night (Melbourne, Kolkata):** a high key light, a pool of light on the court (`pool`), lamp banks as unlit bright geometry, a dark sky with small stars.
+
+## 5. Toon and outline (shared with the Scout model)
+
+| | Scout (renderer) | Venue L1 props | Venue L2-L4 |
+|---|---|---|---|
+| Ramp | 2 texels, shade 0.62, nearest | Same (0.62) | 0.76 (crowd 0.70): softer form far away |
+| Rim | `#ffd2b0`, where facing < 0.3, mix 0.35 | Same, mix 0.25 | None |
+| Outline | Inverted hull, world offset 0.009 m, `#3a1a0a` | Inverted hull, **screen space 1.5 px**, the venue's darkest tone (`kit.outline`) | None |
+| Ambient | None (lit band = albedo) | None | None |
+
+The venue hull is in screen space so a chair 30 m away keeps the same line weight as one 5 m away. Scout's hull is in world units (the art session's choice); 0.009 m gives about 1-2 px at game distances, so the two read as one family.
+
+## 6. Surfaces (L0 recipes)
+
+All surfaces use one shader (`courtMat`) with: a tiling **detail texture** (512 px phone, 1024 px desktop; R = albedo variation, G = a second pattern, B = height), a **wear map** in court space (R = wear, G = marks, B = macro tone), and lines as signed distance fields with derivative anti-aliasing. Two detail scales are mixed (1x and 0.27x) to hide tiling.
+
+### 6.1 Grass (SW19)
+
+- Mown stripes across the court (1.34 m), soft-edged, with blade grain and clumps.
+- **Wear in two stages:** thin, yellowed grass over most of a worn patch; bare earth only in its core, broken up by the detail texture. Worn areas: the baseline centre, a little at the service T. Lines fade where the grass is bare. (Nelson 2026-10-21: the first version's bare brown was too strong.)
+
+### 6.2 Hard court (Melbourne)
+
+- Two-tone acrylic, very fine sand grain, faint squeegee arcs.
+- Wear: shoe-polished paint (smoother, a stronger sheen) and dark rubber scuffs behind the baselines and near the sidelines.
+
+### 6.3 Clay (Paris)
+
+- Crushed brick granules, loose dust that collects in low spots, drag-mat loops, slide streaks, a darker compacted zone behind the baselines.
+- Live marks: the sim's ball marks (an oval with a compacted rim), **footprints** that follow both players, and **slide marks** when a player brakes hard. One instanced draw call each.
+- Tape lines carry clay dust.
+
+### 6.4 Cricket pitch (Sixes)
+
+See `SIXES-SPEC.md` section 2. The same two-stage idea: footmarks, the rough outside off stump, guard marks and the polished length area on a dry, cracked strip, with live grass left on it per ground.
+
+## 7. The crowd
+
+Nelson's abstract dots, kept and organised:
+
+- **One dot per seat**, seated on the tread of each stand row (not a random scatter), with aisles left empty. Occupancy 84% desktop, 62% phone.
+- **Cel shaded** with the crowd ramp (0.70), so each dot is a small ball with a lit side and a shade side.
+- **Colour:** a weighted venue palette (whites, creams, venue blues and greens, a few muted warm tones), then taken 30% toward the seat colour. The crowd reads as a texture, not as confetti. No ball hue, no Scout orange.
+- **Motion in the vertex shader** (no CPU cost): a slow idle bob, and a hop that ripples round the bowl after each point and decays in about 1.5 s. Quiet during the rally.
+- Dots within 5 m of the camera are hidden, and a whole side is hidden when the camera sits in or behind it (section 10).
+- Cricket uses bigger dots (0.26 m against 0.17 m), because the crowd is 60-80 m away.
+
+## 8. Venue signatures
+
+Location charm comes from shape, colour and a few signature objects, never from real branding. City labels only; no event, club or sponsor names; board texts are game and studio phrases (`LEGAL-NAMES.md`).
+
+| Venue | Signatures |
+|---|---|
+| **London SW19** (grass, late afternoon) | Bottle green and cream bowl; ivy on the end walls behind the baselines; pale flower boxes at the corners; a roof truss band over the side stands; a scoreboard with a plain analogue clock that shows the player's local time; the long sun-side shadow over the near corner; a tree line and one spire on the skyline |
+| **Melbourne** (hard, night session) | Two-tone blue court with a sheen; navy bowl with cyan trims; a canopy over the side stands with a ring of flood lamps; a pool of light on the court; a low city skyline with lit windows and a few stars |
+| **Paris** (clay, golden late sun) | Terracotta clay with dust, footprints and slide marks; dark green walls with cream lettering; an open, lower bowl; pennants on the rim; a long low-sun shadow down the sun-side alley; zinc-roofed blocks, plane-tree silhouettes and a distant iron lattice tower on the skyline |
+
+## 9. Device budgets
+
+Two tiers. `tier` is automatic (coarse pointer or a small screen = phone) and can be forced (`opts.tier`, `?tier=phone` in the preview).
+
+| Budget (whole frame, Scout included) | Phone | Desktop |
+|---|---|---|
+| Draw calls | 40 or fewer | 80 or fewer |
+| Triangles | 150k or fewer | 400k or fewer |
+| Venue texture memory | 12 MB or less | 48 MB or less |
+| Detail tile | 512 px | 1024 px |
+| Crowd dots (tennis / cricket) | about 1.0-1.5k / 2.5k | about 3.7k / 4.4-6.4k |
+| Stand rows | 70% of the venue's rows | All rows |
+| Extras | No corner ball kids, no flower heads, no skyline windows, fewer skyline shapes and net columns | All |
+
+Measured on 2026-10-21 with `scripts/capture.mjs` (headless Chrome on Nelson's Mac, Metal; the game's own renderer with the venue swapped in):
+
+| Venue | Tier | Calls | Triangles | Venue textures | Frame rate |
+|---|---|---|---|---|---|
+| London SW19 | desktop | 34 | 226k | 10.7 MB | 60 (vsync) |
+| Melbourne | desktop | 34 | 222k | 10.3 MB | 60 |
+| Paris | desktop | 32 | 175k | 10.4 MB | 60 |
+| London SW19 | phone (390 x 844, DPR 2) | 31 | 111k | 6.7 MB | 60 |
+| Melbourne | phone | 31 | 111k | 6.3 MB | 60 |
+| Paris | phone | 32 | 95k | 6.4 MB | 60 |
+| Kolkata (Sixes reference) | desktop / phone | 28 / 28 | 302k / 112k | 15.5 / 7.5 MB | |
+| Melbourne cricket (Sixes reference) | desktop | 28 | 327k | 15.5 MB | |
+
+The phone figures come from an emulated phone viewport on a desktop GPU. They prove the budget (calls, triangles, memory), not the frame rate on a real phone. A real-device check is an open item (section 12).
+
+Where the triangles go (desktop SW19): crowd about 157k (3.7k dots x 42), Scout and opponent about 48k, bowl and props about 20k, court 2 triangles.
+
+## 10. Cameras
+
+- **The near end stays clear.** The game cameras (Follow, Broadcast, Low) sit above and behind the near baseline, and the stadium turns at the change of ends. So nothing tall stands at either end: no roof over the end stands, no scoreboard at the near end, no ball kids in the near corners.
+- **Stand hiding:** every bowl triangle and crowd dot carries its side (east, west, far, near). A side the camera sits in or behind collapses in the vertex shader (the same rule as the game session's `hideStands`, in one draw call).
+- **The scoreboard** is fixed at the far end (it does not turn with the ends).
+
+## 11. Integration (the renderer)
+
+```js
+import { buildVenue, decorateBall, ballMinSize } from './venue3d.js';
+// once a surface is chosen (replaces buildWorld):
+venue = buildVenue(THREE, surfaceKey, C, { scene, renderer, keyLight });   // sets fog, clear colour and the key light
+scene.add(venue.group);
+// each frame, after the camera is set (replaces props.rotation, hideStands, updateNet, updateScoreboard and the marks loop):
+venue.update(dt, { G, S, now, score, W, H, camera });
+```
+
+`buildVenue(THREE, surfaceKey, cfg, opts)` returns `{ group, props, update(dt, state), updateScoreboard(score), setNet(fn), cheer(v), env, info(), dispose(), venue }`.
+
+| Hook | Input | What it does |
+|---|---|---|
+| Change of ends | `G.ends` | Turns `props` 180 degrees, flips the court shadow and the sky, mirrors the key light |
+| Net wobble | `G.vis.net` `{ x0, t0, amp, dir }` | The same impulse formula as the 2D renderer, on a 44 x 5 net grid and the tape |
+| Scoreboard | `score` string | Redraws only when the text changes (and once a minute for the SW19 clock). `"A x y : y x B"` is laid out as two rows; a string with a newline is two free lines |
+| Clay marks | `G.vis.marks` `[{ x, y, ang }]` | Up to 48 instanced ball marks; a new array (a new match) also clears the footprints |
+| Footprints, slides | `S.pl.H`, `S.pl.O` positions and velocities | Clay only; stamped every 0.55 m of travel, slides on hard braking |
+| Crowd | `G.vis.mood` | A hop after each point |
+| Stand hiding | `camera` | Section 10 |
+| Line weight | `W`, `H` | Keeps the screen-space outline at 1.5 px |
+
+`opts.style` (`falloff`, `graphic`, `real`) exists only to repeat the explorations. `opts.tier` forces a tier. `opts.base` is the asset folder (default `assets/venues/`).
+
+## 12. Files and tools
+
+| Path | What |
+|---|---|
+| `smash/venue3d.js` | The module: the three Smash venues and the three Sixes reference grounds |
+| `smash/assets/venues/*.webp` | Runtime textures (about 2.4 MB in total; a venue loads 3 or 4 of them) |
+| `art/venues/scripts/gen_textures.py` | Makes every texture from seeded noise (repeatable, no photo sources to license). Run with Blender's Python: `/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 art/venues/scripts/gen_textures.py` |
+| `art/venues/textures/*.png` | Lossless sources of the runtime textures |
+| `art/venues/scripts/capture.mjs` | Headless Chrome capture of game frames and budget figures (`node capture.mjs <url> <jobs.json>`) |
+| `art/venues/explorations/` | The three style explorations and the comparison sheet |
+| `art/venues/renders/` | Reference renders of the chosen style, all venues, both cameras, phone and desktop |
+| `art/venues/sixes-ref/` | A standalone page that builds the cricket grounds with the same module (SIXES-SPEC) |
+
+## 13. Open items
+
+1. A frame-rate check on a real phone (an older iPhone and a mid-range Android). The budgets hold; the frame rate is not yet measured on a device.
+2. The opponent's cream fur sits close to the SW19 crowd creams in the Follow camera. If that hurts readability, darken the far-end wall band or give the opponent a light outline boost.
+3. The renderer integration (section 11) belongs to the game session; this branch does not edit `render3d.js`.
+4. Hard-court scuffs and grass footprints are baked into the wear maps only; live marks exist on clay.
