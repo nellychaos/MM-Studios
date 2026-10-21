@@ -1,0 +1,15 @@
+{
+  "name": "Scout Smash",
+  "short_name": "Scout Smash",
+  "description": "Tennis with Scout. A daily tiebreak, real tennis scoring and real racquet physics. Published by MM Studios.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0A0805",
+  "theme_color": "#0A0805",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

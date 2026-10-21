@@ -6,8 +6,8 @@ for path in sys.argv[1:]:
     jl, jt = struct.unpack('<II', b[12:20])
     g = json.loads(b[20:20 + jl])
     print('==', path, f'{length/1024:.0f} KB', 'glTF', ver)
-    print('nodes', len(g['nodes']), 'meshes', [m['name'] for m in g['meshes']])
-    for m in g['meshes']:
+    print('nodes', len(g['nodes']), 'meshes', [m['name'] for m in g.get('meshes', [])])
+    for m in g.get('meshes', []):
         tn = m.get('extras', {}).get('targetNames')
         prims = m['primitives']
         acc = g['accessors']
@@ -23,4 +23,4 @@ for path in sys.argv[1:]:
     for n in g['nodes']:
         if n['name'].startswith('prop') or n['name'].startswith('hand_'):
             print(' node', n['name'], {k: v for k, v in n.items() if k in ('translation', 'rotation', 'children')})
-    print(' materials', [m['name'] for m in g['materials']], 'images', len(g.get('images', [])))
+    print(' materials', [m['name'] for m in g.get('materials', [])], 'images', len(g.get('images', [])))

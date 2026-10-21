@@ -4,9 +4,15 @@
 // the ball is, keep the eyes on the ball, and move the ears when the player runs. This module does
 // that on top of THREE.AnimationMixer, every frame, in this order:
 //
-//   rt.restore()                     before mixer.update(dt): bind pose (the exporter drops constant tracks)
+//   rt.restore(clip)                 before mixer.update(dt): undo last frame's layers
 //   mixer.update(dt)
 //   rt.apply(dt, { clip, time, contactTarget, lookTarget })
+//
+// Why restore(): three.js PropertyMixer only writes a bone when the mixed value changes. A channel that
+// holds still (held ears, a planted foot) is not rewritten, so anything that edits bones after the mixer
+// must put the mixer's own output back before the next update. apply() snapshots that output first.
+// When a new clip starts, three.js resets and re-saves its bindings, so restore() must skip that frame:
+// pass the clip name and restore() does this by itself.
 //
 // Layers in apply():
 //   1. contact warp: near the clip's contact frame, move the racquet or bat sweet spot onto
@@ -39,10 +45,32 @@ export class ScoutRuntime {
     this.lastWarp = 0;
   }
 
-  restore() {
+  restore(clip) {
+    if (clip !== undefined && clip !== this._lastClip) { this._snap = null; this.resetSprings(); return; }
+    if (!this._snap) return;
+    for (const [n, b] of Object.entries(this.bones)) {
+      const r = this._snap[n];
+      b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s);
+    }
+  }
+
+  // Bind pose (no clip playing). Clears the snapshot.
+  bindPose() {
     for (const [n, b] of Object.entries(this.bones)) {
       const r = this.bind[n];
       b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s);
+    }
+    this._snap = null;
+  }
+
+  snapshot() {
+    if (!this._snap) {
+      this._snap = {};
+      for (const n of Object.keys(this.bones)) this._snap[n] = { p: new this.T.Vector3(), q: new this.T.Quaternion(), s: new this.T.Vector3() };
+    }
+    for (const [n, b] of Object.entries(this.bones)) {
+      const r = this._snap[n];
+      r.p.copy(b.position); r.q.copy(b.quaternion); r.s.copy(b.scale);
     }
   }
 
@@ -85,7 +113,8 @@ export class ScoutRuntime {
 
   contactWeight(clipMeta, time) {
     if (!clipMeta || !clipMeta.contact) return 0;
-    const tc = (clipMeta.contact - 1) / (this.meta.fps || 30);
+    // the exporter puts Blender frame f at t = f / fps, so use contact_time (seconds) when present
+    const tc = clipMeta.contact_time !== undefined ? clipMeta.contact_time : clipMeta.contact / (this.meta.fps || 30);
     const { pre, post } = this.opts;
     const s = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
     return time <= tc ? s(1 - (tc - time) / pre) : s(1 - (time - tc) / post);
@@ -104,11 +133,20 @@ export class ScoutRuntime {
     const twoHanded = cm.prop === 'bat' || clipName.startsWith('backhand');
     const handR0 = this.wpos(B.handR), handL0 = this.wpos(B.handL);
     const feet = ['L', 'R'].map(s => ({ s, p: this.wpos(B['foot' + s]), q: this.wquat(B['foot' + s]), knee: this.wpos(B['shin' + s]) }));
-    // hips take a share (lower for a low ball, lean toward a wide ball); feet stay planted
+    // hips take a share (lower for a low ball, lean toward a wide ball); feet stay planted.
+    // Scout's legs reach only 0.30 m, so the share backs off until both feet can still be reached.
     const hip = B.hips;
-    const hp = this.wpos(hip).add(D.clone().multiplyScalar(this.opts.hipShare * w));
-    hip.position.copy(hip.parent.worldToLocal(hp));
-    hip.updateMatrixWorld(true);
+    const hip0 = this.wpos(hip);
+    const reachOK = () => feet.every(f => {
+      const th = B['thigh' + f.s], sh = B['shin' + f.s];
+      const l = this.wpos(th).distanceTo(this.wpos(sh)) + this.wpos(sh).distanceTo(this.wpos(B['foot' + f.s]));
+      return this.wpos(th).distanceTo(f.p) <= l * 0.995;
+    });
+    for (const share of [this.opts.hipShare, this.opts.hipShare * 0.5, this.opts.hipShare * 0.25, 0]) {
+      hip.position.copy(hip.parent.worldToLocal(hip0.clone().add(D.clone().multiplyScalar(share * w))));
+      hip.updateMatrixWorld(true);
+      if (reachOK()) break;
+    }
     for (const f of feet) {
       const th = B['thigh' + f.s], sh = B['shin' + f.s], ft = B['foot' + f.s];
       const pole = f.knee.clone().sub(this.wpos(th));
@@ -145,11 +183,20 @@ export class ScoutRuntime {
 
   // ---- layer 3: springs --------------------------------------------------------------------------
   _accel(key, p, dt) {
-    const h = this.hist[key] || (this.hist[key] = { p: p.clone(), v: new this.T.Vector3() });
-    const v = p.clone().sub(h.p).divideScalar(Math.max(dt, 1e-3));
-    const a = v.clone().sub(h.v).divideScalar(Math.max(dt, 1e-3));
-    h.p.copy(p); h.v.copy(v);
-    return a;
+    // finite differences are noisy at uneven frame rates: low-pass the velocity and the acceleration
+    const T = this.T, d = Math.max(dt, 1e-3), k = 1 - Math.exp(-d * 30);
+    const h = this.hist[key] || (this.hist[key] = { p: p.clone(), v: new T.Vector3(), a: new T.Vector3() });
+    const v = p.clone().sub(h.p).divideScalar(d);
+    const vf = h.v.clone().lerp(v, k);
+    const a = vf.clone().sub(h.v).divideScalar(d);
+    h.a.lerp(a, k);
+    h.p.copy(p); h.v.copy(vf);
+    return h.a.clone();
+  }
+  resetSprings() {
+    this.hist = {};
+    for (const side of ['L', 'R']) for (const s of this.spring[side]) { s.x = [0, 0]; s.v = [0, 0]; }
+    this.spring.tail = { x: [0, 0], v: [0, 0] };
   }
   _step(s, drive, hz, zeta, gain, dt) {
     const w = 2 * Math.PI * hz, k = w * w, c = 2 * zeta * w, n = 4, h = Math.min(dt, 0.05) / n, cl = this.opts.earClampDeg;
@@ -182,6 +229,8 @@ export class ScoutRuntime {
   }
 
   apply(dt, { clip, time = 0, contactTarget = null, lookTarget = null, warp = true, look = true, springs = true } = {}) {
+    this.snapshot();                         // the mixer's output, restored before the next mixer.update
+    this._lastClip = clip;
     this.model.updateMatrixWorld(true);
     let err = 0;
     if (warp && clip && contactTarget && this.meta.clips[clip]) err = this.warp(clip, time, contactTarget);

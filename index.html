@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0805">
+<title>MM Studios</title>
+<meta name="description" content="Scout Sixes and Scout Smash. One daily per game, the same for everyone, and only your first go counts.">
+<link rel="icon" href="core/brand/scout-silhouette.svg">
+<link rel="preload" href="core/brand/fonts/Inter-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="core/brand/fonts/InstrumentSerif-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="core/brand/mm-studios.css">
+<style>
+  html, body { margin: 0; min-height: 100%; background: var(--mms-brown); }
+  body { padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
+  .hub { width: min(760px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .hub-intro { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; padding-top: 8px; }
+  .hub-intro .mms-scout { height: 120px; }
+  .hub-section { display: flex; flex-direction: column; gap: 12px; }
+  .tile-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--mms-ink-2); min-height: 24px; }
+  .tile-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+</style>
+</head>
+<body>
+<main class="mms hub">
+  <div class="mms-topbar">
+    <span class="mms-brandmark"><img src="core/brand/mm-ears-cream.png" alt="">MM Studios</span>
+    <button class="mms-chip" id="me">Your player</button>
+  </div>
+
+  <section class="hub-intro">
+    <div>
+      <h1 class="mms-h1">Today's dailies</h1>
+      <p class="mms-p" style="margin-top:10px">Every game has one daily. Everyone gets the same one, and only your first go counts.</p>
+    </div>
+    <img class="mms-scout" src="core/brand/scout-silhouette.svg" alt="">
+  </section>
+
+  <section class="mms-stats" aria-label="Your numbers">
+    <div class="mms-stat"><b id="st-streak">0</b><span>MM Studios streak</span></div>
+    <div class="mms-stat"><b id="st-friends">0</b><span>Friends</span></div>
+    <div class="mms-stat"><b id="st-clubs">0</b><span>Clubs</span></div>
+  </section>
+
+  <section class="mms-tiles" id="tiles" aria-label="Games"></section>
+
+  <section class="hub-section">
+    <div class="mms-spread"><h2 class="mms-h2">Boards</h2><span class="mms-tiny mms-ink-3">Updated as results come in</span></div>
+    <div id="board"></div>
+  </section>
+
+  <footer class="hub-section" style="text-align:center">
+    <p class="mms-hint">We store your name, your results and a random player id. No email, no phone number.</p>
+    <p class="mms-publisher"><img src="core/brand/mm-ears-cream.png" alt="">Published by MM Studios</p>
+  </footer>
+</main>
+
+<script src="core/games.js"></script>
+<script src="core/mm-studios-core.js"></script>
+<script src="core/mm-studios-ui.js"></script>
+<script>
+(async function () {
+  const M = MMStudios, G = MMStudiosGames, UI = MMStudiosUI, $ = id => document.getElementById(id);
+  const conn = M.connect({ base: '/api/v1' });
+  const today = M.dateKey(), be = conn.backend;
+
+  function tiles(me) {
+    $('tiles').innerHTML = '';
+    for (const g of G.list()) {
+      const t = G.today(g.id, today), local = M.localStore({ game: g.id, backend: be }), rec = local.record(today);
+      const server = me && me.games[g.id], streak = server ? server.streak : local.streak(today), played = (server && server.today && server.today.status !== 'started') ? server.today : rec ? { summary: g.summary(rec) } : null;
+      const onPlatform = g.id !== 'sixes'; // Sixes joins the platform when the Grok bot adopts the core
+      const href = onPlatform ? g.path.replace(/^\//, '') : g.liveUrl;
+      const tile = UI.el(`<article class="mms-plate mms-tile" data-game="${g.id}">
+        <div class="mms-spread"><span class="mms-chip mms-chip--game">${UI.esc(g.sport)}</span><span class="mms-tiny mms-ink-3">${UI.esc(t.label)} #${t.no}</span></div>
+        <h2 class="mms-tile__name">${UI.esc(g.name)}</h2>
+        <div><p class="mms-h3">${UI.esc(t.headline)}</p><p class="mms-p mms-small">${UI.esc(t.context)}</p></div>
+        <div class="tile-status">${played ? `<span class="mms-chip mms-chip--good">Played</span><span>${UI.esc(played.summary)}</span>` : '<span class="mms-chip">Not played today</span>'}</div>
+        <div class="tile-foot"><span class="mms-tiny mms-ink-3">Day streak <b class="mms-orange">${streak}</b></span>
+          <a class="mms-btn" href="${UI.esc(href)}"${onPlatform ? '' : ' rel="noopener"'}>${played ? 'Practice' : 'Play'}${onPlatform ? '' : ' (opens Sixes)'}</a></div></article>`);
+      $('tiles').append(tile);
+    }
+  }
+  function numbers(me) {
+    $('st-streak').textContent = me ? me.studioStreak : M.studioStreak(be, today);
+    $('st-friends').textContent = me ? me.friends : 0; $('st-clubs').textContent = me ? me.clubs.length : 0;
+    const p = conn.identity.player(); $('me').textContent = p && p.handle ? p.handle : 'Pick a name';
+  }
+  async function refresh() {
+    let me = null; try { await conn.identity.ensure(); me = await conn.social.me(); } catch (e) { /* offline: device numbers */ }
+    numbers(me); tiles(me);
+  }
+
+  tiles(null); numbers(null);
+  const got = await conn.social.acceptLinks();
+  if (got.friend) UI.toast(`You and ${got.friend.name} are now friends`); else if (got.club) UI.toast(`You joined ${got.club.name}`); else if (got.friendError || got.clubError) UI.toast(got.friendError || got.clubError);
+  await refresh();
+  const b = UI.board($('board'), { conn, games: ['smash', 'sixes'], scope: got.club ? 'club' : got.friend ? 'friends' : 'today' });
+  $('me').onclick = () => UI.account(conn, { onChange: () => { refresh(); b.refresh(); } });
+})();
+</script>
+</body>
+</html>

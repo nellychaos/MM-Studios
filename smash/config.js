@@ -193,7 +193,7 @@
     },
     drillBalls: 10, drillStars: [5, 7, 9],
     // ---- DAILY TIEBREAK (daily.js): one puzzle per UTC day for every player, like the Scout Sixes Daily Field ----
-    daily: { pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'], format: 'tiebreak', shareUrl: '' },
+    daily: { pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'], format: 'tiebreak', shareUrl: 'https://scout-smash-playtest.vercel.app' },
     // ---- MATCH FORMATS (tennis scoring) ----
     formats: {
       tiebreak: { label: 'Tiebreak (first to 7)', tiebreakOnly: true, tbTo: 7 },

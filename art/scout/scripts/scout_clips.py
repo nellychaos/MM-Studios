@@ -59,12 +59,12 @@ FOREHAND = dict(
           two=(0.22, 0.0), free=(-0.08, -0.32, 0.82), freeDir=(-0.7, -0.6, 0.2), freePole=(0.4, 0.4, -0.7)),
         k(17, w=(0.64,), crouch=(0.115,), pelvis=(-32, 7, 4), trunk=(-38, 9, 2),
           grip=(-0.42, 0.08, 0.58), shaft=(-0.25, 0.85, -0.45), face=(-0.40, -0.15, -0.90), pole=(-0.5, 0.6, -0.6),
-          free=(0.00, -0.30, 0.78)),
+          free=(0.00, -0.30, 0.78), two=(0.22, 0.0)),
         k(22, footR=(-0.33, -0.03, -60, 15, 0, 0), w=(0.52,), crouch=(0.09,), pelvis=(10, 5, 0), trunk=(5, 7, -4),
           look=FH_C, grip=FH_GRIP, shaft=FH_SHAFT, face=(-0.05, -1.0, 0.10), pole=(-0.3, 0.8, -0.5),
-          free=(0.15, -0.22, 0.72), freeDir=(0.3, -0.3, -0.9)),
+          free=(0.15, -0.22, 0.72), freeDir=(0.3, -0.3, -0.9), two=(0.22, 0.0)),
         k(26, footR=(-0.32, -0.04, -50, 35, 0, 0), w=(0.40,), crouch=(0.075,), pelvis=(26, 3, -3), trunk=(12, 5, -6),
-          grip=(-0.04, -0.33, 0.86), shaft=(-0.20, -0.55, 0.81), face=(0.10, -0.80, -0.55), pole=(-0.2, 0.6, -0.8)),
+          grip=(-0.04, -0.33, 0.86), shaft=(-0.20, -0.55, 0.81), face=(0.10, -0.80, -0.55), pole=(-0.2, 0.6, -0.8), two=(0.22, 0.0)),
         k(31, footR=(-0.28, -0.06, -40, 50, 0, 20), w=(0.32,), crouch=(0.075,), pelvis=(40, 1, -4), trunk=(20, 3, -6),
           look=(-0.4, -4.0, 0.9), grip=(0.10, -0.16, 0.93), shaft=(0.55, 0.72, 0.42), face=(0.55, -0.45, 0.0),
           pole=(0.0, 0.3, -0.9), free=(0.22, -0.06, 0.84), two=(0.24, 0.3)),
@@ -87,17 +87,17 @@ BACKHAND = dict(
         k(4, READY),
         k(8, footR=(-0.12, -0.22, 0, 0, 0.035, 0), w=(0.4,), pelvis=(22, 8, -2), trunk=(20, 10, 0),
           grip=(0.10, -0.18, 0.74), shaft=(0.10, -0.05, 0.99), face=(-0.95, 0.2, 0.0), two=(0.08, 1.0)),
-        k(12, footL=(0.30, 0.00, 65, 0, 0, 0), footR=(-0.04, -0.33, 15, 0, 0, 0), w=(0.25,), crouch=(0.10,),
+        k(12, footL=(0.27, 0.00, 65, 0, 0, 0), footR=(-0.04, -0.30, 15, 0, 0, 0), w=(0.28,), crouch=(0.10,),
           pelvis=(45, 8, -5), trunk=(40, 10, -2), look=(0.6, -3.0, 0.8),
           grip=(0.22, 0.04, 0.80), shaft=(0.10, 0.35, 0.93), face=(-0.90, -0.20, 0.30), pole=(-0.2, 0.6, -0.7),
           two=(0.08, 1.0), freePole=(0.6, 0.5, -0.5)),
         k(17, w=(0.30,), crouch=(0.11,), pelvis=(33, 7, -4), trunk=(38, 9, -2),
           grip=(0.24, 0.06, 0.58), shaft=(0.25, 0.85, -0.45), face=(-0.30, -0.10, 0.95)),
-        k(22, footL=(0.30, 0.00, 60, 15, 0, 0), w=(0.68,), crouch=(0.075,), pelvis=(-8, 5, 0), trunk=(-8, 7, 4),
+        k(22, footL=(0.27, 0.00, 60, 15, 0, 0), w=(0.66,), crouch=(0.075,), pelvis=(-8, 5, 0), trunk=(-8, 7, 4),
           look=BH_C, grip=BH_GRIP, shaft=BH_SHAFT, face=(0.0, 1.0, -0.10), pole=(-0.2, 0.7, -0.6)),
-        k(27, footL=(0.29, 0.01, 50, 40, 0, 0), w=(0.78,), crouch=(0.055,), pelvis=(-24, 3, 3), trunk=(-14, 5, 6),
+        k(27, footL=(0.25, -0.02, 50, 40, 0, 0), w=(0.74,), crouch=(0.055,), pelvis=(-24, 3, 3), trunk=(-14, 5, 6),
           grip=(0.00, -0.28, 0.86), shaft=(0.45, -0.55, 0.70), face=(0.10, 0.60, 0.80)),
-        k(32, footL=(0.27, 0.0, 40, 55, 0, 20), w=(0.85,), crouch=(0.06,), pelvis=(-36, 1, 4), trunk=(-20, 3, 6),
+        k(32, footL=(0.22, -0.04, 40, 50, 0, 20), w=(0.78,), crouch=(0.06,), pelvis=(-36, 1, 4), trunk=(-20, 3, 6),
           look=(0.4, -4.0, 0.9), grip=(-0.20, -0.16, 0.98), shaft=(-0.35, 0.65, 0.68), face=(0.60, 0.30, 0.0)),
         k(36, footL=(0.28, -0.06, 30, 10, 0.03, 0), w=(0.5,), pelvis=(-14, 5, 0), trunk=(-6, 8, 0),
           grip=(-0.06, -0.30, 0.72), shaft=(0.25, -0.35, 0.9), face=(0.95, 0.15, -0.2)),
@@ -127,7 +127,7 @@ SERVE = dict(
         k(19, w=(0.38,), crouch=(0.125,), pelvis=(-72, 0, 6), trunk=(-22, -12, 18),
           footL=(0.05, -0.14, -45, 0, 0, 0), footR=(-0.20, 0.08, -80, 25, 0, 0),
           grip=(-0.17, 0.15, 1.02), shaft=(0.0, 0.25, 0.97), face=(-0.6, -0.8, 0.0), pole=(-0.6, 0.4, -0.2),
-          free=(0.05, -0.30, 1.21), freeDir=(0.0, -0.2, 1.0), freePole=(0.5, 0.2, -0.5), look=(0.02, -0.30, 1.75),
+          free=(0.05, -0.30, 1.21), freeDir=(0.0, -0.2, 1.0), freePole=(0.5, 0.2, -0.5), look=(0.02, -0.30, 1.75), two=(0.25, 0.0),
           ears=(0, -8, 0, -8)),
         k(25, crouch=(0.07,), pelvis=(-52, -4, 4), trunk=(-26, -14, 14), footR=(-0.18, 0.06, -70, 40, 0, 0),
           grip=(-0.16, 0.18, 0.98), shaft=(0.05, 0.25, -0.97), face=(-0.2, -0.95, 0.0), pole=(-0.5, 0.1, 0.85),
@@ -142,7 +142,8 @@ SERVE = dict(
           pelvis=(8, 4, 0), trunk=(18, 10, -6), root=(0.0, -0.20, 0.0), look=(0.2, -6.0, 0.6)),
         k(39, footL=(0.04, -0.06, -15, 0, 0, 0), footR=(-0.10, 0.30, -60, 50, 0.09, 0), w=(0.0,), crouch=(0.11,),
           pelvis=(15, 12, 0), trunk=(20, 18, -4), grip=(0.12, -0.22, 0.56), shaft=(0.30, 0.30, -0.90),
-          face=(0.8, -0.5, 0.2), pole=(0.0, 0.4, -0.9), free=(0.22, 0.02, 0.68), root=(0.0, -0.30, 0.0)),
+          face=(0.8, -0.5, 0.2), pole=(0.0, 0.4, -0.9), free=(0.22, 0.02, 0.68), root=(0.0, -0.30, 0.0), two=(0.22, 0.0)),
+        k(43, two=(0.22, 0.0), free=(0.12, -0.20, 0.60)),
         k(47, footR=(-0.24, -0.08, -30, 0, 0, 0), w=(0.45,), crouch=(0.075,), pelvis=(5, 7, 0), trunk=(0, 9, 0),
           grip=(-0.09, -0.30, 0.60), shaft=(0.25, -0.45, 0.86), face=(0.95, 0.15, -0.2), two=(0.22, 1.0),
           look=(-0.2, -6.0, 0.9)),
@@ -181,7 +182,7 @@ READY_LOOP = dict(
 BAT_TOE_REST = (-0.24, 0.12, 0.02)
 STANCE = dict(footL=(-0.10, -0.17, -80, 0, 0, 0), footR=(-0.10, 0.19, -95, 0, 0, 0), w=(0.5,), crouch=(0.085,),
               offset=(0.0, 0.0), pelvis=(-90, 14, 0), trunk=(15, 14, 0), look=(0.0, -12.0, 0.9), tilt=(0,),
-              grip=(-0.13, 0.00, 0.53), shaft=(-0.22, 0.25, -0.94), face=(0.0, -1.0, 0.0), pole=(-0.5, 0.5, -0.6),
+              grip=(-0.16, 0.02, 0.73), shaft=(-0.26, 0.26, -0.93), face=(0.0, -1.0, 0.0), pole=(-0.5, 0.5, -0.6),
               two=(-0.09, 1.0), freePole=(0.2, -0.6, -0.6), ears=(0, -4, 0, -4))
 
 BAT_STANCE = dict(
@@ -190,10 +191,10 @@ BAT_STANCE = dict(
           'bowler, bat tapped behind the back toe, both paws on the handle (left paw on top).',
     keys=[
         k(0, STANCE),
-        k(10, grip=(-0.13, 0.00, 0.58), shaft=(-0.18, 0.25, -0.95), crouch=(0.09,)),
+        k(10, grip=(-0.16, 0.02, 0.765), shaft=(-0.25, 0.26, -0.93), crouch=(0.09,)),
         k(16, STANCE),
         k(30, w=(0.48,), crouch=(0.08,)),
-        k(40, grip=(-0.13, 0.00, 0.57), shaft=(-0.19, 0.25, -0.95)),
+        k(40, grip=(-0.16, 0.02, 0.755), shaft=(-0.255, 0.26, -0.93)),
         k(46, STANCE),
     ])
 
@@ -214,18 +215,47 @@ COVER_DRIVE = dict(
           pelvis=(-95, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
         k(15, footL=(-0.16, -0.29, -65, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
           grip=(-0.06, 0.10, 0.92), shaft=(-0.15, 0.45, 0.88), face=(-0.95, 0.0, 0.2), look=(-0.25, -1.5, 0.3)),
-        k(20, footL=(-0.20, -0.38, -50, 0, 0, 0), w=(0.32,), crouch=(0.13,), offset=(-0.02, -0.04),
+        k(20, footL=(-0.18, -0.34, -50, 0, 0, 0), w=(0.32,), crouch=(0.13,), offset=(-0.02, -0.04),
           pelvis=(-72, 10, 0), trunk=(0, 14, 0), grip=(-0.14, -0.20, 0.82), shaft=(-0.10, 0.20, 0.97),
           face=(-0.80, -0.55, 0.0), look=(-0.30, -0.65, 0.15)),
-        k(24, footR=(-0.10, 0.19, -95, 30, 0, 15), w=(0.24,), crouch=(0.135,), offset=(-0.03, -0.05),
+        k(24, footR=(-0.11, 0.15, -95, 30, 0, 15), w=(0.24,), crouch=(0.135,), offset=(-0.03, -0.05),
           pelvis=(-60, 11, 0), trunk=(-8, 16, 4), look=CD_C, grip=CD_GRIP, shaft=CD_SHAFT,
           face=(-0.60, -0.80, 0.0), pole=(-0.5, 0.4, -0.7)),
         k(29, w=(0.2,), crouch=(0.12,), pelvis=(-48, 9, 0), trunk=(4, 13, 2), grip=(-0.30, -0.58, 0.80),
           shaft=(-0.50, -0.55, 0.67), face=(-0.30, 0.60, -0.70), look=(-0.9, -3.0, 0.3)),
         k(35, w=(0.22,), crouch=(0.11,), pelvis=(-40, 7, 0), trunk=(10, 10, 0), grip=(-0.12, -0.40, 1.02),
-          shaft=(0.35, 0.45, 0.82), face=(0.80, -0.60, 0.0), footR=(-0.10, 0.19, -95, 45, 0, 25)),
+          shaft=(0.35, 0.45, 0.82), face=(0.80, -0.60, 0.0), footR=(-0.12, 0.09, -95, 45, 0, 25)),
         k(39, w=(0.24,), crouch=(0.11,), pelvis=(-40, 7, 0), trunk=(10, 10, 0), grip=(-0.12, -0.40, 1.03),
           shaft=(0.35, 0.45, 0.82), face=(0.80, -0.60, 0.0)),
     ])
 
 CLIPS = [READY_LOOP, SPLIT_STEP, FOREHAND, BACKHAND, SERVE, BAT_STANCE, COVER_DRIVE]
+
+# ---------------------------------------------------------------------------
+# Re-authored values. key_report.py (WRITE=1) projects every key the solver had to clamp onto the
+# nearest pose Scout can reach (racquet or bat grip, shaft and face; free-paw targets beyond reach).
+# Those values live in scout_clips_tuned.json and
+# override the authored ones here, so this file keeps the coaching intent and the JSON keeps the fit.
+# ---------------------------------------------------------------------------
+import json as _json
+import os as _os
+
+TUNED_PATH = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'scout_clips_tuned.json')
+
+
+def apply_tuned(clips, path=TUNED_PATH):
+    if not _os.path.exists(path):
+        return clips
+    tuned = _json.load(open(path))
+    for clip in clips:
+        t = tuned.get(clip['name'], {})
+        byf = {k['f']: k for k in clip['keys']}
+        for fs, vals in sorted(t.items(), key=lambda x: int(x[0])):
+            f = int(fs)
+            if f in byf:   # only authored keys are re-authored; in-between frames follow the smoothed solve
+                byf[f].update({kk: tuple(v) for kk, v in vals.items()})
+        clip['keys'].sort(key=lambda k: k['f'])
+    return clips
+
+
+apply_tuned(CLIPS)

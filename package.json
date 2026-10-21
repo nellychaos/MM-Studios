@@ -1,0 +1,13 @@
+{
+  "name": "mm-studios",
+  "private": true,
+  "description": "MM Studios games platform: Scout Sixes, Scout Smash, the shared core and the API",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node dev.js",
+    "test": "node core/conformance.js && node api/test.js"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  }
+}

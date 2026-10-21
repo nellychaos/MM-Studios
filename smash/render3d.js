@@ -9,6 +9,9 @@ import { ScoutRuntime } from './assets/scout/runtime/scout_rig.js';
 const R = { ready: false, failed: false, error: null };
 window.SmashR3 = R;
 const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
+// Scout is modelled at 1.64 m to the ear tips with short limbs; the sim uses human contact heights (forehand 0.95 m,
+// serve 2.75 m). At 1.45x the clips meet the sim within the rig's warp limit (forehand 1.02 m, serve 2.40 m + warp).
+const SCOUT_SCALE = 1.45;
 const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0, BANDS_AT = 0.0;
 let renderer, scene, camera, C, K, meta, gltfSrc;
 let world = null, worldKey = '', props = null, stands = [], net = null, ball, ballShadow, trail, parts, marks = [], scoreTex = null, scoreKey = null;
@@ -55,11 +58,11 @@ function makePlayer(who) {
     o.material = toonFrom(map);
     const h = o.clone(); h.material = hullMat; h.frustumCulled = false; o.parent.add(h);
   }
-  const holder = new THREE.Group(); holder.add(root); scene.add(holder);
+  const holder = new THREE.Group(); holder.add(root); holder.scale.setScalar(SCOUT_SCALE); scene.add(holder);
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of gltfSrc.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const rt = new ScoutRuntime(THREE, root, meta);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42 * SCOUT_SCALE, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.006; scene.add(shadow);
   return { who, holder, root, mixer, acts, rt, face, shadow, w: {}, blinkT: 0, cur: 'idle' };
 }
@@ -137,9 +140,13 @@ R.init = async (canvas, cfg) => {
     const key = new THREE.DirectionalLight(0xffffff, Math.PI); key.position.set(-6, 14, 8); scene.add(key);
     meta = await fetch('assets/scout/scout_anims.json').then(r => r.json());
     const touch = matchMedia('(pointer: coarse)').matches;
-    const loader = new GLTFLoader();
-    gltfSrc = await loader.loadAsync(touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout.glb');
-    if (!gltfSrc.animations.length) gltfSrc = await loader.loadAsync('assets/scout/scout.glb'); // a LOD exported without its clips: use the full model
+    // phones: the light mesh plus the clips-only file; the full model if either is missing
+    const loader = new GLTFLoader(), full = 'assets/scout/scout.glb';
+    if (touch) {
+      const [lod, clips] = await Promise.all([loader.loadAsync('assets/scout/scout_lod1.glb').catch(() => null), loader.loadAsync('assets/scout/scout_clips.glb').catch(() => null)]);
+      if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
+      gltfSrc = lod && lod.animations.length ? lod : await loader.loadAsync(full);
+    } else gltfSrc = await loader.loadAsync(full);
     players.H = makePlayer('H'); players.O = makePlayer('O');
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball);
     ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
@@ -176,13 +183,13 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   // which clip
   const sk = ov ? null : strokeState(P, S, hz); let name = 'idle', time = (now / 1000) % 2, contact = null;
   if (sk && pl.acts[sk.name]) {
-    const cm = meta.clips[sk.name], tc = (cm.contact || 20) / meta.fps;
+    const cm = meta.clips[sk.name], tc = cm.contact_time ?? (cm.contact || 20) / meta.fps;
     time = sk.elapsed < sk.dur ? (sk.elapsed / sk.dur) * tc : tc + (sk.elapsed - sk.dur); name = sk.name;
     if (Math.abs(time - tc) < 0.25 && S.ball) contact = v3(S.ball.x, S.ball.y, S.ball.z);
   } else if ((now - (vis.hopT || -1e9)) < 600 && pl.acts.split_step) { name = 'split_step'; time = (now - vis.hopT) / 1000; }
   else if (S.phase === 'play' || S.phase === 'toss' || (S.phase === 'ready' && S.server !== pl.who)) { name = pl.acts.ready ? 'ready' : 'idle'; time = (now / 1000) % (pl.acts[name] ? pl.acts[name].getClip().duration : 2); }
   else time = (now / 1000) % (pl.acts.idle ? pl.acts.idle.getClip().duration : 2);
-  pl.rt.restore();
+  pl.rt.restore(name); // the rig skips the first frame of a new clip by itself
   setClip(pl, name, time, name === pl.cur ? 0.35 : 0.25);
   pl.mixer.update(0);
   // a running bob and waddle on top (the model has no run clip yet)
@@ -193,7 +200,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   if (mood && mood.v > 0 && mt < 1.3) pl.holder.position.y += Math.abs(Math.sin(mt * 10)) * 0.12;
   const look = S.ball && !ov ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
   if (mood && mood.v < 0 && mt < 1.6 && look) look.set(x, 0, -y - f * 1.2);
-  pl.rt.apply(dt, { clip: sk ? name : null, time, contactTarget: contact, lookTarget: look, warp: !!contact, look: !!look, springs: true });
+  pl.rt.apply(dt, { clip: sk ? name : null, time, contactTarget: contact, lookTarget: look, warp: !!contact && !R.noWarp, look: !!look && !sk && !R.noLook, springs: true });
   // face: focus in play, happy or sad after a point, blink now and then
   if (pl.face && pl.face.morphTargetDictionary) {
     const d = pl.face.morphTargetDictionary, inf = pl.face.morphTargetInfluences, set = (k, v) => { if (d[k] != null) inf[d[k]] += (v - inf[d[k]]) * 0.25; };

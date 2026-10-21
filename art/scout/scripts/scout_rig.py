@@ -215,6 +215,16 @@ def weight_body(body, rig):
         if sum(w.values()) < 1e-3:
             failed += 1
             w = envelope_weights(co, allowed, T)
+        if r == G.REG_CORE:
+            # The knees sit inside the pear body. Let the thighs take the seat and the lower sides, fading in
+            # smoothly from 0.38 m, and stay weak on the front of the belly: a hard edge here showed as a belt.
+            fade = smoothstep(0.38, 0.10, co.z)
+            front = smoothstep(-0.02, -0.16, co.y)          # 0 at the sides and back, 1 at the front of the belly
+            cap = 0.85 * fade * (1.0 - 0.6 * front)
+            for th in ('thighL', 'thighR'):
+                if w.get(th, 0.0) > cap:
+                    w['hips'] = w.get('hips', 0.0) + w[th] - cap
+                    w[th] = cap
         setw(v, w)
     return failed
 
@@ -337,13 +347,17 @@ def lift_shoulder(rig, side, target):
 
 
 def solve_arm_full(rig, side, paw=None, grip=None, shaft=None, face=None, hand_dir=None, hand_rot=None, pole=None,
-                   face_tol=40.0, shaft_tol=0.0, sweet=None, sweet_len=0.48, relaxed=False, _refine=0):
+                   face_tol=40.0, shaft_tol=0.0, sweet=None, sweet_len=0.48, relaxed=False, _refine=0,
+                   prev=None, fixed=None):
     """Arm IK for Scout.
     Racquet or bat: give grip (socket centre), shaft (socket +Y) and face (socket +Z).
     Free paw: give paw (paw centre) and hand_dir, or hand_rot (a world rotation).
     The elbow swivel is searched so that the wrist stays inside its limits (the redundant degree of
     freedom of a real arm); what the wrist cannot do is clamped; pronation goes to the twist bone.
-    Returns metrics: wrist flex, deviation, forearm twist, grip error (m), swivel used."""
+    Returns metrics: wrist flex, deviation, forearm twist, grip error (m), swivel used.
+    prev: last frame's choice (phi, roll, da, db, twist); the search prefers staying close to it, and a
+    clamped twist keeps the side it was on (no flip from +85 to -85).
+    fixed: use exactly this choice (phi, roll, da, db) with no search (the smoothed second pass)."""
     k = 1 if side == 'L' else -1
     up, lo, tw_b, ha, pr = f'upperArm{side}', f'lowerArm{side}', f'lowerArmTwist{side}', f'hand{side}', f'hand_{side}_prop'
     l1, l2 = arm_rest(rig, side)
@@ -358,17 +372,21 @@ def solve_arm_full(rig, side, paw=None, grip=None, shaft=None, face=None, hand_d
         u = sh0.orthogonal().normalized()
         v = sh0.cross(u)
         devs = [(0.0, 0.0)]
-        if shaft_tol > 0:
+        if fixed is not None:
+            devs = [(fixed['da'], fixed['db'])]
+        elif shaft_tol > 0:
             st = shaft_tol
             grid = (-st, -st / 2, 0.0, st / 2, st) if sweet is not None else (-st, 0.0, st)   # finer at contact
             devs += [(a, b) for a in grid for b in grid if (a, b) != (0.0, 0.0)]
         steps = [0.0] + [s * r for r in range(10 if face_tol <= 30 else 15, int(face_tol) + 1, 10 if face_tol <= 30 else 15) for s in (1, -1)]
+        if fixed is not None:
+            steps = [fixed['roll']]
         for da, db in devs:
             sh = (Matrix.Rotation(math.radians(da), 3, u) @ Matrix.Rotation(math.radians(db), 3, v) @ sh0).normalized()
             tgt = (V(sweet) - sh * sweet_len) if sweet is not None else V(grip)
             for roll in steps:
                 fc = Matrix.Rotation(math.radians(roll), 3, sh) @ V(face)
-                cands.append((0.04 * abs(roll) + 0.06 * math.hypot(da, db), frame_from(sh, fc) @ Rrel.inverted(), tgt))
+                cands.append((0.04 * abs(roll) + 0.06 * math.hypot(da, db), frame_from(sh, fc) @ Rrel.inverted(), tgt, roll, da, db))
         target = V(sweet) if sweet is not None else V(grip)
     else:
         if hand_rot is not None:
@@ -376,13 +394,20 @@ def solve_arm_full(rig, side, paw=None, grip=None, shaft=None, face=None, hand_d
         else:
             hd = V(hand_dir) if hand_dir is not None else V((0.05 * k, -0.35, -1.0))
             Rh_des = frame_from(hd, V((0, -1, 0.3)))
-        cands.append((0.0, Rh_des, V(paw)))
+        cands.append((0.0, Rh_des, V(paw), 0.0, 0.0, 0.0))
         target = V(paw)
     lift_shoulder(rig, side, target)
     S = rig.pose.bones[up].matrix.translation.copy()
     pv = V(pole) if pole is not None else V((0.4 * k, 0.6, -0.5))
     best = None
-    for c0, Rh_des, tgt in cands:
+    if prev is not None and fixed is None:
+        cw = prev.get('w', 1.0)
+        c_prev = lambda phi, roll, da, db: cw * (0.06 * abs(phi - prev['phi']) + 0.05 * abs(roll - prev['roll'])
+                                                 + 0.05 * (abs(da - prev['da']) + abs(db - prev['db'])))
+    else:
+        c_prev = lambda phi, roll, da, db: 0.0
+    phis = [fixed['phi']] if fixed is not None else None
+    for c0, Rh_des, tgt, roll_c, da_c, db_c in cands:
       W_t = tgt - Rh_des @ off_local
       d = W_t - S
       reach = d.length / (l1 + l2)
@@ -396,7 +421,7 @@ def solve_arm_full(rig, side, paw=None, grip=None, shaft=None, face=None, hand_d
           p0 = V((0, 1, 0)) - dn * dn.y
       p0.normalize()
       W = S + dn * L
-      for phi in range(-120, 121, 8 if len(cands) > 20 else 5):
+      for phi in (phis or range(-120, 121, 8 if len(cands) > 20 else 5)):
         p = Matrix.Rotation(math.radians(phi), 3, dn) @ p0
         E = S + dn * a + p * h
         ud, fd = (E - S).normalized(), (W - E).normalized()
@@ -416,13 +441,17 @@ def solve_arm_full(rig, side, paw=None, grip=None, shaft=None, face=None, hand_d
             Rh_des = q.to_matrix() @ neutral
         Rd = Rf.transposed() @ Rh_des @ Rh_rest.transposed() @ Rf_rest
         twist, sx, sz = swing_twist(Rd.to_quaternion())
+        if prev is not None and abs(twist) > 120 and abs(prev['twist']) > 30 and twist * prev['twist'] < 0:
+            twist -= math.copysign(360.0, twist)      # keep the side the forearm was on: clamp, do not flip
         hum, _, _ = swing_twist((Ru_rest.transposed() @ Ru).to_quaternion())
         cost = (4 * max(0, abs(sz) - LIMITS['wrist_flex']) + 6 * max(0, abs(sx) - LIMITS['wrist_dev'])
                 + 3 * max(0, abs(twist) - LIMITS['pronation']) + 2 * max(0, abs(hum) - LIMITS['humeral_twist'])
-                + 0.03 * abs(sz) + 0.03 * abs(sx) + 0.012 * abs(twist) + 0.01 * abs(phi) + c0 + c_reach)
+                + 0.03 * abs(sz) + 0.03 * abs(sx) + 0.012 * abs(twist) + 0.01 * abs(phi) + c0 + c_reach
+                + c_prev(phi, roll_c, da_c, db_c))
         if best is None or cost < best[0]:
-            best = (cost, phi, Ru, Rf, twist, sx, sz, c0, Rh_des, reach, tgt)
-    _, phi, Ru, Rf, twist, sx, sz, roll, Rh_des, reach, target = best
+            best = (cost, phi, Ru, Rf, twist, sx, sz, c0, Rh_des, reach, tgt, (roll_c, da_c, db_c))
+    _, phi, Ru, Rf, twist, sx, sz, roll, Rh_des, reach, target, (roll_c, da_c, db_c) = best
+    params = dict(phi=float(phi), roll=roll_c, da=da_c, db=db_c, twist=twist)
     set_world_rot(rig, up, Ru)
     set_world_rot(rig, lo, Rf)
     twc, sxc, szc = clamp(twist, LIMITS['pronation']), clamp(sx, LIMITS['wrist_dev']), clamp(sz, LIMITS['wrist_flex'])
@@ -444,14 +473,50 @@ def solve_arm_full(rig, side, paw=None, grip=None, shaft=None, face=None, hand_d
         sm = rig.pose.bones[pr].matrix.to_3x3()
         sh_c = sm.col[1].normalized()
         res = solve_arm_full(rig, side, paw=V(sweet) - sh_c * sweet_len, hand_rot=rig.pose.bones[ha].matrix.to_3x3(),
-                             pole=pole, _refine=_refine + 1)
+                             pole=pole, _refine=_refine + 1, prev=dict(params, roll=0.0, da=0.0, db=0.0))
         smm = rig.pose.bones[pr].matrix
         err = (smm.translation + smm.to_3x3().col[1].normalized() * sweet_len - V(sweet)).length
-        res.update(grip_err=round(err, 4), want_over=round(max(over, res['want_over']), 1), reach=round(reach, 3))
+        res.update(grip_err=round(err, 4), want_over=round(max(over, res['want_over']), 1), reach=round(reach, 3), params=params)
         return res
     return dict(flex=round(szc, 1), dev=round(sxc, 1), twist=round(twc, 1), want_over=round(over, 1),
                 grip_err=round((actual - target).length, 4), swivel=phi, roll=roll, reach=round(reach, 3),
-                clamped=over > 0.5)
+                clamped=over > 0.5, params=params)
+
+
+LAST_TWIST = {'L': None, 'R': None}
+
+
+def clamp_wrist(rig, side):
+    """Hold the current hand inside the wrist and forearm limits (continuous, so it adds no twitch).
+    Like the solver, a twist past 180 degrees keeps the side it was on instead of wrapping."""
+    lo, ha, tw_b = f'lowerArm{side}', f'hand{side}', f'lowerArmTwist{side}'
+    Rf = rig.pose.bones[lo].matrix.to_3x3()
+    Rh = rig.pose.bones[ha].matrix.to_3x3()
+    Rf_rest, Rh_rest = rest_rot(rig, lo), rest_rot(rig, ha)
+    Rd = Rf.transposed() @ Rh @ Rh_rest.transposed() @ Rf_rest
+    tw, sx, sz = swing_twist(Rd.to_quaternion())
+    last = LAST_TWIST[side]
+    if last is not None and abs(tw) > 120 and abs(last) > 30 and tw * last < 0:
+        tw -= math.copysign(360.0, tw)
+    LAST_TWIST[side] = max(-LIMITS['pronation'], min(LIMITS['pronation'], tw))
+    twc, sxc, szc = clamp(tw, LIMITS['pronation']), clamp(sx, LIMITS['wrist_dev']), clamp(sz, LIMITS['wrist_flex'])
+    if (twc, sxc, szc) != (tw, sx, sz):
+        Rd_c = compose_twist_swing(twc, sxc, szc).to_matrix()
+        set_world_rot(rig, ha, Rf @ Rd_c @ Rf_rest.transposed() @ Rh_rest)
+    set_local(rig, tw_b, (0, 0.5 * twc, 0))
+    upd()
+
+
+def wrist_metrics(rig, side):
+    """Wrist and forearm angles of the current pose (same decomposition as the solver)."""
+    lo, ha = f'lowerArm{side}', f'hand{side}'
+    Rf = rig.pose.bones[lo].matrix.to_3x3()
+    Rh = rig.pose.bones[ha].matrix.to_3x3()
+    Rd = Rf.transposed() @ Rh @ rest_rot(rig, ha).transposed() @ rest_rot(rig, lo)
+    tw, sx, sz = swing_twist(Rd.to_quaternion())
+    over = max(0, abs(sz) - LIMITS['wrist_flex']) + max(0, abs(sx) - LIMITS['wrist_dev']) + max(0, abs(tw) - LIMITS['pronation'])
+    return dict(flex=round(sz, 1), dev=round(sx, 1), twist=round(tw, 1), want_over=round(over, 1), grip_err=0.0, swivel=0,
+                roll=0.0, reach=0.0, clamped=over > 0.5, params=None)
 
 
 def solve_arm(rig, side, paw_target, grip_dir=None, face_dir=None, pole=None, hand_dir=None):

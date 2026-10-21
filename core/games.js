@@ -1,0 +1,86 @@
+// MM Studios game registry: the one definition of each game's daily challenge, read by the games, the hub and the server.
+// Each daily record is the game's own object; these functions turn it into a rank, a summary, a share text and a sanity check.
+// Plain JS, no DOM. Browser global: window.MMStudiosGames. Node: require('./games.js').
+(function (root) {
+  const DOT = ' \u00B7 ';
+  const squares = (log, group) => { let s = ''; (log || []).forEach((w, i) => { if (i && i % group === 0) s += ' '; s += w === 0 ? '\u25A0' : '\u25A1'; }); return s; };
+  const num = (x, d) => (Number.isFinite(+x) ? +x : d);
+
+  const GAMES = {
+    // ---- Scout Sixes: cricket. Daily Field = 12 balls, 3 wickets, the same deliveries for every batter ----
+    sixes: {
+      id: 'sixes', name: 'Scout Sixes', sport: 'cricket', mode: 'Field', path: '/sixes/', liveUrl: 'https://scout-sixes.vercel.app/',
+      launch: '2026-10-21',              // Daily #1 on the platform (provisional until Sixes adopts the core)
+      rules: { balls: 12, wickets: 3 },
+      // Sixes picks its venue and bowlers in its own code until it adopts the core
+      describe(P) { return { headline: `${this.rules.balls} balls, ${this.rules.wickets} wickets`, context: 'Same deliveries for every batter', label: 'Daily Field' }; },
+      cta: 'Walk out to bat', tagline: 'Same deliveries for every batter today',
+      divisions: null,
+      // record: { key, no, runs, wkts, balls, venue, venueLabel, bowlerName, log: [runs per ball, 'W' for a wicket] }
+      rankKey: r => (r.abandoned && !r.balls ? 0 : num(r.runs, 0) * 1000 + (99 - num(r.wkts, 0)) * 10),
+      summary: r => (r.abandoned && !r.balls ? 'Left before the first ball' : `${num(r.runs, 0)}/${num(r.wkts, 0)} off ${num(r.balls, 0)} balls${r.abandoned ? ' (left early)' : ''}`),
+      headline: r => `${num(r.runs, 0)}/${num(r.wkts, 0)}`, subline: r => `off ${num(r.balls, 0)} balls${r.abandoned ? ', left early' : ''}`,
+      context: r => [r.venueLabel, r.bowlerName].filter(Boolean).join(DOT),
+      result: r => `${num(r.runs, 0)} for ${num(r.wkts, 0)} off ${num(r.balls, 0)} balls`,
+      strip: r => (r.log || []).map(b => (b === 'W' ? 'W' : b === 0 ? '.' : String(b))).join(' '),
+      check(r) {
+        const why = [], R = this.rules;
+        if (!(num(r.balls, -1) >= 0 && r.balls <= R.balls)) why.push('balls out of range');
+        if (!(num(r.wkts, -1) >= 0 && r.wkts <= R.wickets)) why.push('wickets out of range');
+        if (!(num(r.runs, -1) >= 0 && r.runs <= num(r.balls, 0) * 7)) why.push('more runs than the balls allow');
+        if (Array.isArray(r.log)) { const runs = r.log.reduce((t, b) => t + (b === 'W' ? 0 : num(b, 0)), 0), w = r.log.filter(b => b === 'W').length;
+          if (runs !== num(r.runs, -1) || w !== num(r.wkts, -1) || r.log.length !== num(r.balls, -1)) why.push('the ball log does not match the score'); }
+        return why;
+      },
+      minSeconds: r => num(r.balls, 0) * 4,
+    },
+
+    // ---- Scout Smash: tennis. Daily Tiebreak = first to 7, win by 2, against today's opponent on today's surface ----
+    smash: {
+      id: 'smash', name: 'Scout Smash', sport: 'tennis', mode: 'Tiebreak', path: '/smash/',
+      launch: '2026-10-20', pickSalt: 'smash-daily-', seedSalt: 'seed-',   // keeps the picks and seeds Smash already uses
+      rules: { to: 7, by: 2 },
+      daily: { pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'] },
+      cast: { dusty: 'Dusty Warren', borg: 'Bunny Borg', martina: 'Martina Navrabbitova', chomp: 'Michael Chomp', pete: 'Pete Hopras', steffi: 'Steffi Grass' },
+      places: { grass: { label: 'Grass', city: 'London SW19' }, hard: { label: 'Hard court', city: 'Melbourne' }, clay: { label: 'Clay', city: 'Paris' } },
+      // today's challenge from the daily pick (same maths as Smash daily.js)
+      describe(P) { const d = this.daily, opp = d.pool[P.h % d.pool.length], surface = d.surfaces[(P.h >>> 8) % d.surfaces.length], pl = this.places[surface];
+        return { opp, surface, firstServer: (P.h >>> 16) & 1, headline: this.cast[opp], context: pl.label + DOT + pl.city, label: 'Daily Tiebreak' }; },
+      cta: 'Walk on court', tagline: 'Same opponent for every player today',
+      // Helper levels change the timing window a lot, so they rank on two boards (decided 2026-10-21)
+      divisions: [{ id: 'pro', label: 'Pro', helpers: ['Light', 'Off'] }, { id: 'assisted', label: 'Assisted', helpers: ['Coach', 'Hints'] }],
+      division(r) { return this.divisions.find(d => d.helpers.includes(r.helper)) ? this.divisions.find(d => d.helpers.includes(r.helper)).id : 'assisted'; },
+      // record: { key, no, opp, oppName, surface, surfaceLabel, won, score: [you, them], log: [0 = your point, 1 = theirs], helper, racquet, strings, stats }
+      rankKey(r) {
+        if (r.abandoned && !(r.log && r.log.length)) return 0;
+        const s = r.score || [0, 0], errors = Math.min(999, num(r.stats && r.stats.errors, 0));
+        return (r.won ? 1 : 0) * 1e6 + (num(s[0], 0) - num(s[1], 0) + 100) * 1e3 + (999 - errors);
+      },
+      summary: r => (r.abandoned && !(r.log && r.log.length) ? 'Left before the first point' : `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.abandoned ? ' (left early)' : ''}`),
+      headline: r => `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}`, subline: r => (r.abandoned ? 'Left early' : r.won ? 'Tiebreak won' : 'Tiebreak lost'),
+      context: r => [r.oppName, r.surfaceLabel].filter(Boolean).join(DOT),
+      result: r => `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + 'helper ' + r.helper : ''}`,
+      strip: r => squares(r.log, 6),
+      check(r) {
+        const why = [], s = r.score, log = r.log;
+        if (!Array.isArray(s) || s.length !== 2 || !s.every(x => Number.isInteger(x) && x >= 0 && x <= 60)) return ['bad score'];
+        if (Array.isArray(log)) { const a = log.filter(x => x === 0).length, b = log.filter(x => x === 1).length;
+          if (a !== s[0] || b !== s[1] || a + b !== log.length) why.push('the point log does not match the score'); }
+        if (!r.abandoned) { const hi = Math.max(...s), lo = Math.min(...s);
+          if (hi < this.rules.to || hi - lo < this.rules.by || (hi > this.rules.to && hi - lo !== this.rules.by)) why.push('not a finished tiebreak');
+          if (!!r.won !== s[0] > s[1]) why.push('the winner does not match the score'); }
+        return why;
+      },
+      minSeconds: r => (r.log ? r.log.length : 0) * 4,
+    },
+  };
+
+  const list = () => Object.values(GAMES);
+  const get = id => { const g = GAMES[id]; if (!g) throw new Error('unknown game: ' + id); return g; };
+  const today = (id, key) => { const g = get(id), C = typeof module !== 'undefined' ? require('./mm-studios-core.js') : root.MMStudios, P = C.daily(id).pick(key || C.dateKey()); return Object.assign({ game: id, key: P.key, no: P.no, seed: P.seed }, g.describe(P)); };
+  const divisionOf = (id, rec) => { const g = get(id); return g.divisions ? g.division(rec) : null; };
+
+  const API = { GAMES, list, get, divisionOf, today };
+  root.MMStudiosGames = API;
+  if (typeof module !== 'undefined') module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);

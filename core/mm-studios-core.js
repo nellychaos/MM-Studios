@@ -1,82 +1,250 @@
-// mm-studios-core: the parts Scout Sixes and Scout Smash share (see core/CORE.md and PLATFORM.md section 5).
-// Plain JS, no DOM, no dependencies. Works as a browser global (window.MMStudios) and as a Node module.
+// mm-studios-core: the shared platform code for MM Studios games (Scout Sixes, Scout Smash). See core/CORE.md.
+// Daily challenges, device and server storage, accounts, social boards, clubs and friends, share text.
+// Plain JS, no DOM, no dependencies. Browser global: window.MMStudios. Node: require('./mm-studios-core.js').
+// Needs core/games.js loaded first (browser) or next to it (Node).
 (function (root) {
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
+  const Games = typeof module !== 'undefined' ? require('./games.js') : root.MMStudiosGames;
 
-  // ---- hashing and randomness (bit-identical to Smash daily.js and sim.js) ----
+  // ---- hashing and randomness (bit-identical to the Smash daily and sim) ----
   function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return h >>> 0; }
   function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function gauss(r) { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
   // ---- UTC days ----
   const dateKey = d => (d || new Date()).toISOString().slice(0, 10);
-  const prevKey = key => new Date(Date.parse(key) - 864e5).toISOString().slice(0, 10);
+  const addDays = (key, n) => new Date(Date.parse(key) + n * 864e5).toISOString().slice(0, 10);
+  const prevKey = key => addDays(key, -1);
   const dayNo = (launch, key) => Math.round((Date.parse(key) - Date.parse(launch)) / 864e5) + 1;
+  const weekStart = key => addDays(key, -((new Date(Date.parse(key)).getUTCDay() + 6) % 7)); // Monday, UTC
 
-  // one puzzle per UTC day, the same for every player. The game maps h onto its own pools
-  // (Smash: opp = pool[h % n], surface = surfaces[(h >>> 8) % n], firstServer = (h >>> 16) & 1).
+  // days in a row with a daily played, ending today or yesterday (a streak survives until a full day is missed)
+  function streakFromDays(days, today, carry) {
+    const set = new Set(days); let d = set.has(today) ? today : prevKey(today), n = 0;
+    while (set.has(d)) { n++; d = prevKey(d); }
+    // a streak from before the platform (carry: { count, last }) joins on when its last day touches this run
+    if (carry && carry.count) { if (n && carry.last === d) n += carry.count; else if (!n && (carry.last === today || carry.last === prevKey(today))) n = carry.count; }
+    return n;
+  }
+
+  // one puzzle per UTC day per game, the same for every player. The game maps h onto its own pools.
   function daily(o) {
-    if (!o || !o.game || !o.launch) throw new Error('daily() needs { game, launch }');
-    const pickSalt = o.pickSalt || o.game + '-daily-', seedSalt = o.seedSalt || o.game + '-seed-';
+    const g = typeof o === 'string' ? Games.get(o) : o.game && Games.GAMES[o.game] ? Object.assign({}, Games.GAMES[o.game], o) : o;
+    if (!g || !g.id && !g.game || !g.launch) throw new Error('daily() needs a game id or { game, launch }');
+    const id = g.id || g.game, pickSalt = g.pickSalt || id + '-daily-', seedSalt = g.seedSalt || id + '-seed-';
     return {
-      game: o.game, launch: o.launch,
-      today: () => dateKey(o.now ? new Date(o.now()) : undefined),
-      dayNo: key => dayNo(o.launch, key),
-      pick: key => ({ game: o.game, key, no: dayNo(o.launch, key), h: hash(pickSalt + key), seed: hash(seedSalt + key) }),
+      game: id, launch: g.launch,
+      today: now => dateKey(now ? new Date(now) : undefined),
+      dayNo: key => dayNo(g.launch, key),
+      pick: key => ({ game: id, key, no: dayNo(g.launch, key), h: hash(pickSalt + key), seed: hash(seedSalt + key) }),
     };
   }
 
-  // ---- storage adapter: LocalStore (device). ServerStore (core 0.2) keeps this interface. ----
-  // backend is a (key, value?) function like Smash's store(): get when value is undefined, set otherwise.
-  // rule 'first-started' (decided 2026-10-21): the first attempt that starts is the ranked one; an attempt
-  // left open for abandonMin minutes closes as it stood (its last progress() record, marked abandoned).
-  // rule 'first-completed': the first finished attempt counts (the rule before 2026-10-21).
+  // ---- storage backends: a (key, value?) function. get when value is undefined, set otherwise, remove when value is null ----
+  function browserBackend() {
+    return (k, v) => { try { if (v === undefined) return root.localStorage.getItem(k); if (v === null) root.localStorage.removeItem(k); else root.localStorage.setItem(k, v); } catch (e) { return null; } return null; };
+  }
+  function memoryBackend() { const m = new Map(); const fn = (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; fn.map = m; return fn; }
+  const readJSON = (be, k, dflt) => { try { const v = be(k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } };
+  const writeJSON = (be, k, v) => be(k, v == null ? null : JSON.stringify(v));
+  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g };
+
+  // ---- one-time import of the keys each game used before the platform (old keys are left in place) ----
+  const LEGACY = { smash: { daily: 'sm_daily' }, sixes: { streak: 'ss_streak', streakDay: 'ss_streak_day' } };
+  function migrate(be, game, legacy) {
+    const L = legacy === undefined ? LEGACY[game] : legacy; if (!L || be(KEY.migrated(game))) return false;
+    if (L.daily) { const old = readJSON(be, L.daily, {}) || {}, cur = readJSON(be, KEY.daily(game), {}) || {}; for (const k in old) if (!cur[k]) cur[k] = old[k]; writeJSON(be, KEY.daily(game), cur); }
+    if (L.streak) { const count = +(be(L.streak) || 0), last = be(L.streakDay); if (count && last) writeJSON(be, KEY.carry(game), { count, last }); }
+    be(KEY.migrated(game), dateKey());
+    return true;
+  }
+
+  // ---- LocalStore: the device copy of a game's dailies ----
+  // rule 'first-started' (decided 2026-10-21): the first attempt that starts is the ranked one. An attempt left open
+  // for abandonMin minutes closes as it stood (its last progress() record, marked abandoned).
   function localStore(o) {
-    const p = o.prefix, rule = o.rule || 'first-started', abandonMs = (o.abandonMin || 30) * 6e4, now = o.now || Date.now, be = o.backend;
-    const K = Object.assign({ daily: p + '_daily', streak: p + '_daily_streak', last: p + '_daily_last', live: p + '_daily_live' }, o.keys || {});
-    const read = (k, dflt) => { try { const v = be(k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } };
-    const all = () => read(K.daily, {}) || {};
-    const live = () => read(K.live, null);
-    const record = key => all()[key] || null;
-
-    function put(rec) { // store the ranked record and move the streak (days in a row with a daily played)
+    const game = o.game, be = o.backend || browserBackend(), rule = o.rule || 'first-started', abandonMs = (o.abandonMin || 30) * 6e4, now = o.now || Date.now;
+    migrate(be, game, o.legacy);
+    const all = () => readJSON(be, KEY.daily(game), {}) || {};
+    const live = () => readJSON(be, KEY.live(game), null);
+    function put(rec) {
       const a = all(); if (a[rec.key]) return a[rec.key];
-      a[rec.key] = rec; be(K.daily, JSON.stringify(a));
-      const last = be(K.last), streak = +(be(K.streak) || 0);
-      be(K.streak, String(last === prevKey(rec.key) ? streak + 1 : last === rec.key ? streak : 1)); be(K.last, rec.key);
-      return rec;
+      a[rec.key] = rec; writeJSON(be, KEY.daily(game), a); return rec;
     }
-    function closeStale() {
-      const L = live(); if (!L || now() - L.at < abandonMs) return;
-      be(K.live, 'null'); put(Object.assign({ key: L.key }, L.rec || {}, { key: L.key, abandoned: true }));
-    }
-    function state(key) { closeStale(); const L = live(); return record(key) ? 'done' : L && L.key === key ? 'live' : 'open'; }
-
-    return {
-      rule, keys: K, state,
-      record(key) { closeStale(); return record(key); },
-      start(key) {
-        const s = state(key), ranked = s === 'open';
-        if (ranked && rule === 'first-started') be(K.live, JSON.stringify({ key, at: now(), rec: null }));
-        return Promise.resolve({ ranked: rule === 'first-started' ? ranked : !record(key) });
+    function closeStale() { const L = live(); if (!L || now() - L.at < abandonMs) return; writeJSON(be, KEY.live(game), null); put(Object.assign({}, L.rec || {}, { key: L.key, abandoned: true })); }
+    const S = {
+      game, rule, backend: be,
+      record(key) { closeStale(); return all()[key] || null; },
+      state(key) { closeStale(); const L = live(); return all()[key] ? 'done' : L && L.key === key ? 'live' : 'open'; },
+      live() { closeStale(); return live(); },
+      start(key, extra) {
+        const ranked = rule === 'first-started' ? S.state(key) === 'open' : !S.record(key);
+        if (ranked && rule === 'first-started') writeJSON(be, KEY.live(game), Object.assign({ key, at: now(), rec: null }, extra || {}));
+        return Promise.resolve({ ranked });
       },
-      progress(rec) { const L = live(); if (L && L.key === rec.key) { L.rec = rec; be(K.live, JSON.stringify(L)); } },
-      save(rec) {
-        closeStale(); const L = live();
-        if (L && L.key === rec.key) be(K.live, 'null');
-        return Promise.resolve(put(rec)); // a practice replay finds the day already saved and gets the saved record back
-      },
-      streak(today) { closeStale(); const last = be(K.last); if (!last) return 0; return last === today || last === prevKey(today) ? +(be(K.streak) || 0) : 0; },
-      history(n) { return Object.values(all()).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, n || 10); },
+      progress(rec) { const L = live(); if (L && L.key === rec.key) { L.rec = rec; writeJSON(be, KEY.live(game), L); } },
+      save(rec) { closeStale(); const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return Promise.resolve(put(rec)); },
+      adopt(rec) { const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return put(rec); }, // a record the server already holds
+      streak(today) { closeStale(); return streakFromDays(Object.keys(all()), today, readJSON(be, KEY.carry(game), null)); },
+      history(n) { closeStale(); return Object.values(all()).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, n || 10); },
     };
+    return S;
+  }
+  // days in a row with any MM Studios daily played on this device
+  function studioStreak(be, today) {
+    const days = []; Games.list().forEach(g => { migrate(be, g.id); days.push(...Object.keys(readJSON(be, KEY.daily(g.id), {}) || {})); });
+    return streakFromDays(days, today);
+  }
+
+  // ---- connection to the MM Studios API: requests, the player identity, social calls ----
+  // base: false (or { local: true }) = no API at all, for a static build: every rule runs on the device.
+  // A static host that answers the API path with a non-JSON 404 or 405 counts as "no API" too (conn.noApi).
+  function connect(o) {
+    o = o || {};
+    const local = o.base === false || !!o.local;
+    const base = local ? '' : (o.base || '/api/v1').replace(/\/$/, ''), be = o.backend || browserBackend(), timeoutMs = o.timeoutMs || 8000;
+    const doFetch = o.fetch || (typeof fetch !== 'undefined' ? fetch.bind(root) : null);
+    const conn = { base, backend: be, local, noApi: local };
+    const noApi = () => { conn.noApi = true; return Object.assign(new Error('no API in this build'), { status: 0, code: 'no_api' }); };
+    conn.request = async function (method, path, body, opt) {
+      if (conn.local || conn.noApi) throw noApi(); // no API in this page: one probe, then no more requests
+      if (!doFetch) throw Object.assign(new Error('offline'), { status: 0, code: 'offline' });
+      const p = readJSON(be, KEY.player, null), headers = { 'content-type': 'application/json' };
+      if (p && p.token && !(opt && opt.anon)) headers.authorization = 'Bearer ' + p.token;
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), timeoutMs);
+      let res; try { res = await doFetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl && ctl.signal }); }
+      catch (e) { throw Object.assign(new Error('offline'), { status: 0, code: 'offline' }); } finally { if (timer) clearTimeout(timer); }
+      let data = null; try { data = await res.json(); } catch (e) { /* empty body */ }
+      if (!res.ok && !data && [404, 405, 501].includes(res.status)) throw noApi(); // a static host has no API
+      if (!res.ok) throw Object.assign(new Error((data && data.message) || 'request failed'), { status: res.status, code: data && data.error });
+      conn.noApi = false;
+      return data;
+    };
+    conn.identity = identity(conn);
+    conn.social = social(conn);
+    return conn;
+  }
+
+  // ---- identity: an anonymous player per device, a handle, a recovery code. No email, no personal data beyond the handle ----
+  function identity(conn) {
+    const be = conn.backend; let pending = null;
+    const save = p => { writeJSON(be, KEY.player, p); return p; };
+    const I = {
+      player: () => readJSON(be, KEY.player, null),
+      name: p => (p = p || I.player()) ? p.handle || 'Guest ' + String(p.friendCode || '').slice(0, 4) : 'Guest',
+      // a player id for this device; null when the API is out of reach (the games still work)
+      ensure() {
+        if (I.player()) return Promise.resolve(I.player());
+        if (!pending) pending = conn.request('POST', '/players', {}, { anon: true }).then(save).catch(() => null).finally(() => { pending = null; });
+        return pending;
+      },
+      async refresh() { // re-reads the player; a token the server no longer knows starts a new player
+        if (!I.player()) return I.ensure();
+        try { const me = await conn.request('GET', '/players/me'); return save(Object.assign(I.player(), me)); }
+        catch (e) { if (e.status === 401) { be(KEY.player, null); return I.ensure(); } return I.player(); }
+      },
+      async setHandle(handle) { await I.ensure(); const me = await conn.request('PATCH', '/players/me', { handle }); return save(Object.assign(I.player(), me)); },
+      async recoveryCode() { await I.ensure(); return (await conn.request('POST', '/players/me/recovery', {})).code; },
+      async recover(code) { const p = await conn.request('POST', '/recover', { code }, { anon: true }); return save(p); },
+      async remove() { if (I.player()) await conn.request('DELETE', '/players/me'); be(KEY.player, null); },
+      forget() { be(KEY.player, null); },
+    };
+    return I;
+  }
+
+  // ---- ServerStore: the LocalStore calls, with the server as the judge of the ranked attempt ----
+  // Offline, the game keeps working on the device; finished results wait in an outbox and go up later.
+  function serverStore(o) {
+    const conn = o.conn, game = o.game, be = conn.backend, local = localStore(Object.assign({}, o, { backend: be })), results = {};
+    let attempt = null, sending = null, queued = null;
+    const outbox = () => readJSON(be, KEY.outbox, []) || [];
+    async function flush() {
+      const box = outbox(); if (!box.length) return;
+      const keep = [];
+      for (const item of box) {
+        try { results[item.game + item.body.key] = await conn.request('POST', `/daily/${item.game}/submit`, item.body); }
+        catch (e) { if (e.status === 0 || e.status >= 500) keep.push(item); }
+      }
+      writeJSON(be, KEY.outbox, keep);
+    }
+    const S = {
+      game, local, conn,
+      record: local.record, state: local.state, streak: local.streak, history: local.history,
+      // today's daily as the server sees it; brings down a result played on another device
+      async sync(key) {
+        await conn.identity.ensure(); flush().catch(() => {});
+        try { const d = await conn.request('GET', `/daily/${game}?key=${key}`); if (d.attempt && d.attempt.record && d.attempt.status !== 'started' && !local.record(key)) local.adopt(d.attempt.record); return d; }
+        catch (e) { return null; }
+      },
+      async start(key) {
+        await conn.identity.ensure();
+        try {
+          const r = await conn.request('POST', `/daily/${game}/start`, { key });
+          if (r.ranked) { attempt = { key, id: r.attemptId }; await local.start(key, { attemptId: r.attemptId }); return { ranked: true, online: true, attemptId: r.attemptId }; }
+          if (r.attempt && r.attempt.record && r.attempt.status !== 'started') local.adopt(r.attempt.record);
+          attempt = null; return { ranked: false, online: true, reason: r.reason };
+        } catch (e) {
+          const r = await local.start(key); attempt = r.ranked ? { key, id: null } : null; return Object.assign(r, { online: false });
+        }
+      },
+      progress(rec) {
+        local.progress(rec);
+        if (!attempt || !attempt.id || attempt.key !== rec.key) return;
+        queued = rec; if (sending) return;
+        const send = () => { const body = { attemptId: attempt.id, record: queued }; queued = null;
+          sending = conn.request('POST', `/daily/${game}/progress`, body).catch(() => {}).then(() => { sending = null; if (queued && attempt) send(); }); };
+        send();
+      },
+      // the record goes up with the input log (for replay checks later); practice results stay on the device
+      async save(rec, extra) {
+        const ranked = attempt && attempt.key === rec.key; const saved = await local.save(rec);
+        if (!ranked) return saved;
+        const body = { key: rec.key, attemptId: attempt.id, record: rec, inputs: extra && extra.inputs, clientVersion: extra && extra.clientVersion }; attempt = null;
+        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body: Object.assign({}, body, { inputs: undefined }) }])); return null; });
+        return saved;
+      },
+      // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline
+      result(key) { return Promise.resolve(results[game + key] || null); },
+      flush,
+    };
+    return S;
+  }
+
+  // ---- social: boards, the week, clubs, friends, links ----
+  function social(conn) {
+    const q = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    const X = {
+      // scope: 'today' | 'friends' | 'club' (with club code). division: Smash 'pro' | 'assisted' (default: your own)
+      board: (game, o) => conn.request('GET', `/boards/${game}?` + q(Object.assign({ scope: 'today' }, o || {}))),
+      week: o => conn.request('GET', '/week?' + q(o || {})),  // { game: 'smash' | 'sixes' | 'all', scope, club, week }
+      me: () => conn.request('GET', '/me'),
+      clubs: () => conn.request('GET', '/clubs'),
+      createClub: name => conn.request('POST', '/clubs', { name }),
+      joinClub: code => conn.request('POST', `/clubs/${encodeURIComponent(code.toUpperCase())}/join`, {}),
+      leaveClub: code => conn.request('DELETE', `/clubs/${encodeURIComponent(code.toUpperCase())}/members/me`),
+      friends: () => conn.request('GET', '/friends'),
+      addFriend: code => conn.request('POST', '/friends', { code }),
+      removeFriend: code => conn.request('DELETE', `/friends/${encodeURIComponent(code)}`),
+      // a link that makes the reader your friend (and optionally joins your club) when they open it
+      link(url, o) { const p = conn.identity.player(), u = new URL(url, 'https://x.invalid'); if (p && p.friendCode) u.searchParams.set('f', p.friendCode); if (o && o.club) u.searchParams.set('club', o.club); return u.host === 'x.invalid' ? u.pathname + u.search : u.toString(); },
+      // reads ?f= and ?club= from the page address, acts on them once, then removes them from the address bar
+      async acceptLinks(loc, hist) {
+        loc = loc || root.location; if (!loc) return {}; const u = new URL(loc.href), f = u.searchParams.get('f'), club = u.searchParams.get('club'), done = {};
+        if (!f && !club) return done;
+        await conn.identity.ensure();
+        if (f && conn.identity.player() && f !== conn.identity.player().friendCode) { try { done.friend = await X.addFriend(f); } catch (e) { done.friendError = e.message; } }
+        if (club) { try { done.club = await X.joinClub(club); } catch (e) { done.clubError = e.message; } }
+        u.searchParams.delete('f'); u.searchParams.delete('club'); hist = hist || root.history; if (hist && hist.replaceState) hist.replaceState(null, '', u.pathname + u.search + u.hash);
+        return done;
+      },
+    };
+    return X;
   }
 
   // ---- share text: MagicMarkets copy rules are checked, not just written down ----
   const PROBLEMS = [[/\p{Extended_Pictographic}/u, 'emoji'], [/\u2014|&mdash;/, 'em dash'], [/\u2013|&ndash;/, 'en dash'], [/magic\s+markets/i, 'brand must be one word: MagicMarkets']];
   const check = text => PROBLEMS.filter(([re]) => re.test(text)).map(([, why]) => why);
-  // point or ball strip: a filled square for a win, an open one for a loss, a space every `group` entries
   function strip(log, group, winner) { const g = group || 6, w = winner === undefined ? 0 : winner; let s = ''; log.forEach((x, i) => { if (i && i % g === 0) s += ' '; s += x === w ? '\u25A0' : '\u25A1'; }); return s; }
-  // four lines: "Scout <Game> #<n> \u00B7 Daily <Mode>", context, result, strip; then the link if there is one
   function shareText(o) {
     const lines = [`${o.title} #${o.no} \u00B7 Daily ${o.mode}`, o.context, o.result, o.strip].filter(x => x != null && x !== '');
     if (o.url) lines.push(o.url);
@@ -84,8 +252,25 @@
     if (bad.length) throw new Error('share text breaks the copy rules: ' + bad.join(', '));
     return text;
   }
+  // the share text for any game's daily record, from the registry; adds the board line when the server answered
+  function shareFor(gameId, rec, o) {
+    const g = Games.get(gameId), res = o && o.result;
+    const result = g.result(rec) + (res && res.total > 1 ? ` \u00B7 beat ${res.percentile}%` : '');
+    return shareText({ title: g.name, no: rec.no, mode: g.mode, context: g.context(rec), result, strip: g.strip(rec), url: o && o.url });
+  }
+  function percentileLine(res, conn) {
+    if (!res && conn && conn.noApi) return 'Saved on this device. Boards are not in this build yet.';
+    if (!res) return 'Saved on this device. It goes on the board when you are back online.';
+    if (res.status === 'flagged') return 'Saved. This result is under review before it goes on the board.';
+    if (res.total <= 1) return 'First on the board today.';
+    return `You beat ${res.percentile}% of today's players. Rank ${res.rank} of ${res.total}.`;
+  }
 
-  const API = { VERSION, hash, rng, gauss, dateKey, prevKey, dayNo, daily, localStore, share: { check, strip, text: shareText } };
+  const API = {
+    VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, daily,
+    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore,
+    share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
+  };
   root.MMStudios = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

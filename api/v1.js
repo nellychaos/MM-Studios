@@ -1,0 +1,3 @@
+// Vercel Function for the MM Studios API. vercel.json sends every /api/v1/... request here with ?path=...
+const { handle } = require('./_lib/app.js');
+module.exports = (req, res) => handle(req, res);

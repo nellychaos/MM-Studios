@@ -1,92 +1,167 @@
-# mm-studios-core: the contract
+# MM Studios core: the guide for every Scout game
 
-The shared code for the MM Studios games, Scout Sixes (cricket) and Scout Smash (tennis). Written so that the Grok bot that builds Sixes can adopt it without access to this repo. The plan behind it is `PLATFORM.md` section 5.
+The shared platform for MM Studios games: Scout Sixes (cricket) and Scout Smash (tennis). One daily-challenge model, one player across all games, one set of boards and clubs, and one design system. Written so the Grok bot that builds Sixes can adopt it without access to this repo. The plan behind it is `PLATFORM.md`.
 
-Version 0.1.0 (2026-10-21). One file, `mm-studios-core.js`. Plain JS, no DOM, no dependencies, no build step. It works as a browser global (`window.MMStudios`) and as a Node module (`require('./mm-studios-core.js')`). Sixes can also bundle it with esbuild.
+Version 0.2.0 (2026-10-21).
 
-## Rules for a game that uses it
+## What is in it
 
-1. Copy one pinned file into the game (for example `mm-studios-core-0.1.0.js`). Do not edit the copy. Ask for a new version instead.
-2. Run `node conformance.js` next to it. Every line must say PASS.
-3. Use the core for the daily, the storage, the streak and the share text. Do not keep a second copy of these rules in the game.
-
-## What 0.1.0 contains
-
-### Days and the daily
-
-```js
-const D = MMStudios.daily({ game: 'sixes', launch: '2026-09-01' });   // launch = the date of Daily #1
-const key = MMStudios.dateKey();          // today's UTC day, '2026-10-21'
-const P = D.pick(key);                    // { game, key, no, h, seed }
-```
-
-- One daily per UTC day. The day turns at 00:00 UTC.
-- `no` is the daily number (#1 on the launch day).
-- `seed` is the seed for the sim. Every player gets the same seed on the same day.
-- `h` is a hash the game uses to choose today's set-up from its own pools. Smash: opponent `pool[h % n]`, surface `surfaces[(h >>> 8) % n]`, first server `(h >>> 16) & 1`. Sixes chooses its venue, bowler and conditions the same way.
-- Each game gets different seeds from the same day, because the game name is part of the hash. Smash passes `seedSalt: 'seed-'` to keep the seeds it already uses.
-
-### Storage, the ranked attempt and the streak
-
-```js
-const S = MMStudios.localStore({ prefix: 'ss', backend: store });   // store(key) gets, store(key, value) sets
-const { ranked } = await S.start(key);    // call when the daily starts
-S.progress(record);                       // call after each point or ball with the record so far
-await S.save(record);                     // call when the daily ends; returns the saved ranked record
-S.state(key);                             // 'open' | 'live' | 'done'
-S.record(key); S.streak(key); S.history(10);
-```
-
-- **The first attempt that starts is the ranked one** (decided 2026-10-21). `start()` returns `ranked: false` for every later attempt that day. Those are practice and never replace the ranked record.
-- **An abandoned attempt** closes after 30 minutes as it stood: the last `progress()` record, with `abandoned: true`. If no point was played, the record is `{ key, abandoned: true }`. The game shows it as a loss.
-- **The streak** counts days in a row with a daily played (an abandoned daily counts). It still shows on the day after the last daily, and shows 0 after a missed day.
-- **Storage keys** stay as they are today, so no player loses data: `<prefix>_daily` (a map of records by day), `<prefix>_daily_streak`, `<prefix>_daily_last`, and the new `<prefix>_daily_live` (the open attempt). Sixes keeps its own key names through the `keys` option, for example `keys: { streak: 'ss_streak', last: 'ss_streak_day' }`.
-- `start()` and `save()` return promises. Always `await` them. The server store (0.2) has the same calls, and it needs the network for them. `record`, `state`, `streak` and `history` stay instant, because they read a local copy.
-- The old rule (the first *finished* attempt counts) is available as `rule: 'first-completed'`. Do not use it for a ranked daily.
-
-The record is the game's own object. It must have `key` (the day). Smash records are `{ key, no, opp, oppName, surface, surfaceLabel, won, score, log, sets, helper, racquet, strings, stats }`.
-
-### Share text
-
-```js
-MMStudios.share.text({
-  title: 'Scout Sixes', no: P.no, mode: 'Field',
-  context: '<venue> · <bowler>',        // what the day was
-  result: '42 off 12 balls',              // how it went
-  strip: MMStudios.share.strip(log),      // a filled square per win, an open square per loss
-  url: 'https://<domain>/sixes/',         // optional
-});
-```
-
-- The shape is four lines: `Scout <Game> #<n> · Daily <Mode>`, the context, the result, the strip. Then the link, if there is one.
-- `share.text()` throws an error if the text has an emoji, an em dash, an en dash, or the brand written as two words. These are the MagicMarkets copy rules. Write score ranges with a hyphen (`7-5`).
-- `share.check(text)` returns the list of problems without throwing.
-- `share.strip(log, group, winner)` puts a space every `group` entries (default 6). `winner` is the value in `log` that counts as a win (default 0).
-
-### Randomness
-
-- `MMStudios.rng(seed)` returns a function that gives numbers in [0, 1). It is the same mulberry generator both sims use, bit for bit.
-- `MMStudios.gauss(r)` gives a normal random number from an `rng`.
-- `MMStudios.hash(string)` is the daily hash.
-
-## The input log (fixed now, used from core 0.3)
-
-Verified scores (`PLATFORM.md` section 4) replay the game on the server. Every game logs its inputs in this format from now on, even before the server uses them:
-
-```js
-{ tick: 1234, type: 'keys', w: 1, a: 0, s: 0, d: 0 }   // tick = the sim tick at which the sim received the input
-{ tick: 1290, type: 'swing', ax: -0.4, power: 0.8, kind: 'drive' }
-```
-
-- `tick` is the sim tick at which the game passed the input to the sim, not the time the key was pressed.
-- The rest of the object is the input exactly as the sim received it.
-- Log the set-up of each point or ball (seed and anything else the sim takes) next to its inputs.
-- A ranked daily turns off anything that changes real time or plays for the player: slow motion, demo bots, debug panels.
-
-## Coming next
-
-| Version | Adds |
+| File | What it does |
 |---|---|
-| 0.2 | `identity` (device player id, token, handle, recovery code) and `serverStore` with the same calls as `localStore` |
-| 0.3 | `dmath` (sin, cos, atan2, pow, log, hypot that give the same bits on every browser) and the replay pack contract `replayDaily(daily, points) -> record` |
-| 0.4 | `card` (result card and share image) and `title` (title screen parts and shared CSS tokens) |
+| `games.js` | The game registry. The one definition of each game's daily: launch day, rules, what today's challenge is, how a result ranks, how it reads, how it is checked, its boards. The games, the hub and the server all read it |
+| `mm-studios-core.js` | Logic, no DOM: days and seeds, device storage, accounts, the server store, social calls, share text with the copy-rule check |
+| `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
+| `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
+| `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
+| `conformance.js` | `node core/conformance.js`: the device rules (47 checks) |
+| `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
+
+The server is `api/` (one Vercel Function) and its end-to-end test is `node api/test.js` (46 checks against a real Postgres).
+
+Load order in a page: `games.js`, then `mm-studios-core.js`, then `mm-studios-ui.js`, plus the stylesheet.
+
+## The rules every game shares
+
+- **One daily per game per UTC day.** The same seed and the same challenge for every player. The day turns at 00:00 UTC.
+- **The first attempt that starts is the ranked one.** Every later attempt that day is practice and never changes the board. An attempt left open for 30 minutes closes as it stood, with "(left early)".
+- **One player across all games.** The player is anonymous: a random id, a token on the device, and a handle when they pick one. No email. A recovery code moves the player to another device.
+- **Boards:** Today, Friends, Clubs and Week, for each game. Smash has a Pro board (helper Light or Off) and an Assisted board (Coach or Hints).
+- **The percentile line:** "You beat 73% of today's players. Rank 4 of 15."
+- **The Week:** each day earns the percentage of players you beat (0-100). One game is worth up to 700 a week. The MM Studios week adds every game.
+- **Streaks:** a day streak per game, and an MM Studios streak for days with any daily played. Streaks come from the saved results, so they cannot drift.
+- **Checks:** the server checks each result against its own log and rules, and against the time the attempt took. A result that fails is kept off the board and marked "under review".
+- **Copy rules:** share text with an emoji, an em dash, an en dash or the brand written as two words does not build. Write ranges with a hyphen (`7-5`).
+
+## The design system
+
+Built on the MagicMarkets V3 palette and type rules (`MM Brand Assets/design.md` sections 5, 6 and 9).
+
+- **Colour.** Easter Brown `#0A0805` is the ground. Snow Bunny `#F2EBE8` is the text and the "scorecard paper" for anything you read down, such as boards. Carrot Orange `#FF5408` is the one accent: Scout and the single main action on a screen (Easter Brown text on it). Each game has its own colour for chips and tile edges only (Sixes `#196B8E`, Smash `#6CBFA0`). It never colours a heading or the main action.
+- **Type.** Inter for every control, label and list. The display face (Feature Deck Condensed where installed, else Instrument Serif) for headlines and big numbers only. Barlow Condensed is for in-game broadcast graphics, never menus.
+- **One colour per heading.** Never set part of a heading in orange.
+- **Scout** is a solid one-colour rabbit: orange on dark.
+- **Phones first.** 48 px tap targets, safe-area padding, bottom sheets on phones, visible focus rings, and no motion when the player asks for reduced motion.
+
+What changed from the two games: the menus use Inter (Sixes used Barlow Condensed), board ranks use Inter (the display serif "1" reads as a bracket at small sizes), dialogs are one sheet component, and the result has a real percentile line.
+
+## The game registry (`games.js`)
+
+Each game defines:
+
+| Field | Example (Smash) |
+|---|---|
+| `id`, `name`, `sport`, `mode`, `path` | `smash`, `Scout Smash`, `tennis`, `Tiebreak`, `/smash/` |
+| `launch` | `2026-10-20` (Daily #1) |
+| `pickSalt`, `seedSalt` | Smash keeps the salts it already used, so its dailies did not change |
+| `rules` | `{ to: 7, by: 2 }` |
+| `describe(pick)` | Today's challenge: `{ headline: 'Steffi Grass', context: 'Hard court · Melbourne', label: 'Daily Tiebreak', opp, surface, firstServer }` |
+| `rankKey(rec)` | One number, higher is better. Smash: wins, then the margin, then fewer unforced errors |
+| `summary`, `headline`, `subline`, `context`, `result`, `strip` | How the result reads on boards, the result card and the share text |
+| `check(rec)`, `minSeconds(rec)` | The server's checks. Returns the list of problems |
+| `divisions`, `division(rec)` | Separate boards (Smash: Pro and Assisted) |
+
+`MMStudiosGames.today('smash')` gives today's daily for any page.
+
+**Sixes needs from the Grok bot:** the real Daily #1 date, the daily venue and bowler pools (so `describe` can name them), and a confirmed record shape. Today the registry assumes `{ key, no, runs, wkts, balls, venueLabel, bowlerName, log }`, where `log` is the runs per ball and `'W'` for a wicket.
+
+## Using the core in a game
+
+```html
+<link rel="stylesheet" href="../core/brand/mm-studios.css">
+<script src="../core/games.js"></script>
+<script src="../core/mm-studios-core.js"></script>
+<script src="../core/mm-studios-ui.js"></script>
+```
+
+```js
+const conn = MMStudios.connect();                                  // the API at /api/v1 on the same site
+const store = MMStudios.serverStore({ game: 'smash', conn });      // the device copy plus the server
+conn.social.acceptLinks();                                         // a friend or club link opened this page
+
+// title screen
+MMStudiosUI.title(menuEl, { game: 'smash', store, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg' },
+  onPlay: startDaily, onBoard: showBoards,
+  newTo: { text: 'Three drills teach the shots.', label: 'Start', onClick: startDrills },
+  secondary: [{ label: 'Practice', onClick: practice }, { label: 'Boards', onClick: showBoards }, { label: 'Kit', onClick: kit }],
+  links: [{ label: 'How to play', onClick: help }, { label: 'Your player', onClick: () => MMStudiosUI.account(conn) }, { label: 'Settings', onClick: settings }] });
+
+// the daily
+async function startDaily() {
+  const today = MMStudiosGames.today('smash');                     // { key, no, seed, opp, surface, firstServer, ... }
+  const { ranked } = await store.start(today.key);                 // false = practice
+  runMatch({ seed: today.seed, opp: today.opp, surface: today.surface, practice: !ranked });
+}
+// after each point or ball: the result so far (it counts as it stands if the player leaves)
+store.progress(recordSoFar);
+// at the end
+await store.save(record, { inputs: inputLog, clientVersion: 'smash-1.0' });
+MMStudiosUI.result(menuEl, { game: 'smash', rec: record, store, conn, practice, onBoard: showBoards, onAgain: practice, onHome: showTitle });
+
+// boards
+MMStudiosUI.board(boardEl, { conn, game: 'smash' });
+```
+
+### A static build with no API
+
+The core works on a static site with no API, for example a playtest build of one game.
+
+- `MMStudios.connect({ base: false })` turns the API off on purpose. With the default connection, a static host that answers `/api/v1` with a non-JSON 404, 405 or 501 counts as "no API" too (`conn.noApi` becomes true).
+- Every rule still runs on the device: the daily pick, the first-started ranked attempt, the 30-minute close, practice, the streaks and the share text.
+- No player id is made, and nothing goes into the outbox, because a result from a build with no API can never count on a board later.
+- The result says "Saved on this device. Boards are not in this build yet." The board screen says the same. The name chip is hidden.
+- When the same game later runs next to the API, it uses the API with no code change.
+
+### The input log
+
+Verified scores (`PLATFORM.md` section 4) replay the game on the server later. Every game logs its inputs now, in this format:
+
+```js
+{ tick: 1234, point: 5, type: 'keys', w: 1, a: 0, s: 0, d: 0 }
+```
+
+- `tick` is the sim tick at which the game passed the input to the sim, not the time of the key press. In Smash, log where `game.js` drains `G.queue` into `Sim.input`.
+- `point` (or `ball`) is the number of the point or ball the input belongs to.
+- The rest is the input exactly as the sim received it.
+
+A ranked daily turns off slow motion, demo bots and debug panels. A replay cannot see slow motion.
+
+### Smash: the switch
+
+`smash/daily.js` and its `sm_*` keys are replaced by the core. The first time the core runs, it copies `sm_daily` into the shared store (the old key stays). The daily picks, seeds and day numbers stay the same: the conformance test checks 400 days. The changes in `game.js`:
+
+1. Load the core files in `index.html` and use `MMStudiosUI.title`, `result` and `board` for those screens.
+2. `startDaily`: `await store.start(key)`; the answer decides ranked or practice.
+3. After each point: `store.progress(rec)`.
+4. `matchOver`: `store.save(rec, { inputs })`, then `MMStudiosUI.result`.
+5. Log the inputs with ticks, and turn off slow motion, `?demo` and `?debug` in a ranked daily.
+
+Run Smash locally with `node dev.js` from the repo root (not from `smash/`), so `../core/` and `/api/v1` resolve.
+
+### Sixes: the switch (for the Grok bot)
+
+1. Take these files from the MM Studios site at `/core/` (or from Nelson): `games.js`, `mm-studios-core.js`, `mm-studios-ui.js`, `brand/`.
+2. Use `MMStudios.serverStore({ game: 'sixes', conn })` for the Daily Field. The first run carries the `ss_streak` count into the shared streak.
+3. Send the record in the registry shape above, with the ball log.
+4. Use the shared title, result and board screens, and keep the Sixes venue scene behind them.
+5. Run `node conformance.js` until every line passes.
+6. Until Sixes runs on the same site as the API, set `ALLOWED_ORIGINS` on the API to the Sixes address and call `MMStudios.connect({ base: 'https://<platform>/api/v1' })`. On the same site, the player is shared with Smash automatically.
+
+## API (v1)
+
+All under `/api/v1`. JSON in and out. `Authorization: Bearer <token>` for a player.
+
+| Call | Does |
+|---|---|
+| `GET health` | Today's day key, version, games |
+| `POST players` | A new anonymous player: id, token, friend code |
+| `GET`, `PATCH`, `DELETE players/me` | Read, set the handle, delete the player and all their results |
+| `POST players/me/recovery`, `POST recover` | Make a recovery code; move the player to this device |
+| `GET me` | Streaks per game, the MM Studios streak, today per game, clubs, friends |
+| `GET daily/:game` | Today's daily and your attempt |
+| `POST daily/:game/start`, `progress`, `submit` | The ranked attempt |
+| `GET boards/:game?scope=today\|friends\|club&club=CODE&division=` | A board |
+| `GET week?game=all\|sixes\|smash` | The week |
+| `GET`, `POST clubs`; `POST clubs/:code/join`; `DELETE clubs/:code/members/me` | Clubs (6-character codes, 10 per player, 200 members) |
+| `GET`, `POST friends`; `DELETE friends/:code` | Friends (both ways) |
+
+The schema creates itself in an empty Postgres database on first use (`api/_lib/db.js`).

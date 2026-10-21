@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MM Studios sandbox</title>
+<link rel="stylesheet" href="brand/mm-studios.css">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #23201e; }
+  body { padding: 16px; }
+  #ov { padding-top: 56px; }
+  .scene { position: fixed; inset: 0; background: #2f3a2a; }
+  .dev { position: fixed; top: 8px; left: 8px; z-index: 90; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 16px); }
+  .dev .mms-btn { min-height: 32px; font-size: 12px; padding: 0 10px; background: rgba(10,8,5,.85); }
+  .fake { display: flex; flex-direction: column; gap: 12px; }
+  .fake .mms-row input { width: 72px; }
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true"></div>
+<div class="mms dev">
+  <button class="mms-btn" data-g="smash">Smash</button><button class="mms-btn" data-g="sixes">Sixes</button>
+  <button class="mms-btn" id="newdev" title="Forget this device's player, as if on a new phone">New player</button>
+  <button class="mms-btn" id="clear" title="Clear every mms.* key on this device">Clear device</button>
+</div>
+<div class="mms-overlay" id="ov"></div>
+<script src="games.js"></script>
+<script src="mm-studios-core.js"></script>
+<script src="mm-studios-ui.js"></script>
+<script>
+// A stand-in game for testing the platform screens with the real API. Local dev only: it refuses to run anywhere else,
+// so no made-up result can reach a public board.
+(function () {
+  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) { document.body.innerHTML = '<p style="color:#F2EBE8;font:16px system-ui;padding:24px">The sandbox runs on a local dev server only.</p>'; return; }
+  const M = MMStudios, G = MMStudiosGames, UI = MMStudiosUI, ov = document.getElementById('ov');
+  const conn = M.connect({ base: '/api/v1' });
+  let game = new URLSearchParams(location.search).get('game') || 'smash', store;
+  const today = () => M.dateKey();
+
+  function home() {
+    store = M.serverStore({ game, conn });
+    UI.title(ov, { game, store, conn,
+      newTo: { text: 'Three short drills teach the shots. About two minutes.', label: 'Start', onClick: () => UI.toast('Drills live in the game') },
+      onPlay: play, onBoard: boards,
+      secondary: [{ label: 'Practice', onClick: () => play(true) }, { label: 'Boards', onClick: boards }, { label: 'Kit', onClick: () => UI.toast('Kit lives in the game') }],
+      links: [{ label: 'How to play', onClick: () => UI.toast('Help lives in the game') }, { label: 'Your player', onClick: () => UI.account(conn, { onChange: home }) }, { label: 'Settings', onClick: () => UI.toast('Settings live in the game') }] });
+  }
+  async function play(forcePractice) {
+    const key = today(), t = G.today(game, key);
+    const st = forcePractice ? { ranked: false } : await store.start(key);
+    const g = G.get(game);
+    ov.innerHTML = '';
+    const form = UI.el(`<div class="mms mms-col" data-game="${game}"><section class="mms-plate fake">
+      <p class="mms-kicker">${UI.esc(t.label)} #${t.no}${st.ranked ? ' · Ranked' : ' · Practice'}${st.online === false ? ' · Offline' : ''}</p>
+      <h2 class="mms-h2">${UI.esc(t.headline)}</h2><p class="mms-p mms-small">Stand-in game. Set the result, then finish.</p>
+      ${game === 'smash' ? `<div class="mms-row"><input class="mms-input" id="a" type="number" min="0" value="7"> <span>-</span> <input class="mms-input" id="b" type="number" min="0" value="4">
+         <select class="mms-input" id="helper" style="width:auto"><option>Off</option><option>Light</option><option>Hints</option><option>Coach</option></select></div>`
+        : `<div class="mms-row"><label class="mms-small">Balls (each: 0-6 or W)</label><input class="mms-input" id="balls" style="width:100%" value="4 6 0 1 W 6 0 2 0 4 0 0"></div>`}
+      <div class="mms-row"><button class="mms-btn" id="prog">Send progress</button><button class="mms-cta" id="fin" style="width:auto;flex:1">Finish</button></div>
+      <button class="mms-link" id="quit">Quit to menu (the ranked go closes after 30 minutes)</button></section></div>`);
+    ov.append(form);
+    const build = () => {
+      if (game === 'smash') { const a = +form.querySelector('#a').value, b = +form.querySelector('#b').value, w = a > b ? 0 : 1, log = []; let x = a - (w === 0 ? 1 : 0), y = b - (w === 1 ? 1 : 0);
+        while (x || y) { if (x && (log.length % 2 === 0 || !y)) { log.push(0); x--; } else { log.push(1); y--; } } log.push(w);
+        return { key, no: t.no, opp: t.opp, oppName: t.headline, surface: t.surface, surfaceLabel: G.get('smash').places[t.surface].label, won: a > b, score: [a, b], log, helper: form.querySelector('#helper').value, stats: { errors: 2 } }; }
+      const log = form.querySelector('#balls').value.trim().split(/\s+/).map(v => (v.toUpperCase() === 'W' ? 'W' : +v));
+      return { key, no: t.no, runs: log.reduce((s, v) => s + (v === 'W' ? 0 : v), 0), wkts: log.filter(v => v === 'W').length, balls: log.length, venueLabel: 'Sandbox Oval', log };
+    };
+    form.querySelector('#prog').onclick = () => { store.progress(build()); UI.toast('Progress sent'); };
+    form.querySelector('#quit').onclick = home;
+    form.querySelector('#fin').onclick = async () => {
+      const rec = build(); await store.save(rec, { inputs: [{ tick: 0, type: 'sandbox' }], clientVersion: 'sandbox' });
+      UI.result(ov, { game, rec, store, conn, practice: !st.ranked, onBoard: boards, onAgain: () => play(true), onHome: home });
+    };
+  }
+  function boards() {
+    ov.innerHTML = '';
+    const col = UI.el(`<div class="mms mms-col"><div class="mms-topbar"><button class="mms-btn mms-btn--sm" id="back">Back</button><span class="mms-kicker">Boards</span></div><div id="bd"></div></div>`);
+    ov.append(col); col.querySelector('#back').onclick = home;
+    UI.board(col.querySelector('#bd'), { conn, game, games: [game] });
+  }
+  document.querySelectorAll('[data-g]').forEach(b => (b.onclick = () => { game = b.dataset.g; home(); }));
+  document.getElementById('newdev').onclick = () => { conn.identity.forget(); ['smash', 'sixes'].forEach(g => { localStorage.removeItem('mms.daily.' + g); localStorage.removeItem('mms.live.' + g); }); UI.toast('New player on this device'); home(); };
+  document.getElementById('clear').onclick = () => { Object.keys(localStorage).filter(k => k.startsWith('mms.')).forEach(k => localStorage.removeItem(k)); UI.toast('Device cleared'); home(); };
+  conn.social.acceptLinks().then(home);
+})();
+</script>
+</body>
+</html>

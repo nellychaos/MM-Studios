@@ -80,6 +80,12 @@ A clip is data: key poses at frames. Each key sets any of these controls (all in
 6. Left arm: on the handle (its palm faces the other way) or free and relaxed (a neutral wrist, bent at most 35 degrees toward its aim).
 7. Ears in the signature pose plus the clip's ear control.
 
+**How a clip is built (v2.1).** Solving the arm afresh on every frame made the racquet and the bat twitch: where a pose sat at the edge of the wrist's range, neighbouring frames could pick different arm configurations. The baker now works the way an animator keys a swing:
+1. The arms are solved only at the authored key frames and at contact, in order, with a strong preference for the previous key's elbow swivel, face roll and shaft choice (so neighbouring keys share one arm configuration whenever the wrist allows it). A clamped forearm twist keeps the side it was on; it never flips from +85 to -85 degrees.
+2. Every frame, the body, legs and eyes are solved from the controls (smooth inputs, unique analytic leg IK, feet planted). The arm joints are interpolated between the solved key poses as rotations (aligned quaternions on monotone cubic curves), then held inside the wrist and forearm limits by a continuous clamp.
+3. A left paw that is fully on the handle (two-handed backhand, bat) is re-solved every frame so it stays on the handle; while it joins or leaves the handle it is interpolated, so it does not jump.
+4. The racquet or bat orientation in the controls is one rotation track (aligned quaternions), not two direction vectors interpolated separately: between keys that differ by a large angle, separate vectors pass near zero and the direction swings.
+
 **Kinetic chain timing.** In the swing window of a stroke the pelvis and trunk tracks are read 3 and 1.5 frames ahead of the arm (100 ms and 50 ms at 30 fps). The hips start the forward swing, the trunk follows, and the racquet comes last: the proximal-to-distal sequence that drives racquet speed in real players (sources 1 and 3).
 
 **Secondary motion.** After the body is solved, the engine measures the acceleration of each ear root in the head frame and of the tail root in the hip frame, and runs damped springs (ears: three segments at 4.2, 3.4 and 2.7 Hz, softer toward the tip, damping 0.32; tail at 3 Hz). The result is baked into the clip. Looping clips run the springs for three loops so the loop has no seam.
@@ -109,19 +115,31 @@ What each clip encodes. The values are scaled to Scout's body; the order and the
 
 **Cover drive**, 40 frames, contact at frame 25: high backlift with the face open; the front foot strides late to the pitch of the ball, landing just before impact with the ankle inside the line (source 7); head over the front knee (source 8); high front elbow; pelvis-thorax separation at the start of the downswing (source 9); contact under the eyes beside the front pad; bat face to cover; hands through to a high finish; the back toe drags.
 
-## 5. Results (build of 2026-10-21)
+## 5. Results (v2.1 build of 2026-10-21)
 
-From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the largest values in the clip after the limits (limits: flexion 70, deviation 30, twist 85). "Asked over" is how far the key poses asked beyond those limits at worst: the solver clamped it, so the paw is always anatomical; a large number means the key should be re-authored for a cleaner racquet angle. The left paw error is how far the free or top paw falls short of its target.
+From `scout_anims.json` and `renders/clip_metrics.json`. Wrist columns are the largest values in the clip, every frame (limits: flexion 70, deviation 30, twist 85). "Asked over" is how far any key pose still asks beyond those limits after re-authoring (v2 asked up to 59 degrees over). The left paw error is how far the free or top paw falls short of its target.
 
 | Clip | Frames | Contact | Contact error (cm) | Wrist flex / dev / twist (deg) | Asked over (deg) | Left paw short (cm) | Knee max (deg) | Foot error (cm) |
 |---|---|---|---|---|---|---|---|---|
-| `ready` | 24 | - | - | 19 / 3 / 57 | 0 | 0.4 | 95 | 0.0 |
-| `split_step` | 18 | - | - | 48 / 20 / 61 | 0 | 1.8 | 99 | 0.0 |
-| `forehand` | 42 | 23 | 0.6 | 70 / 30 / 85 | 35 | 13.4 | 114 | 0.0 |
-| `backhand` | 42 | 23 | 0.1 | 70 / 30 / 85 | 59 | 3.3 | 109 | 5.2 |
-| `serve` | 56 | 33 | 0.6 | 70 / 30 / 85 | 41 | 13.5 | 124 | 0.0 |
-| `bat_stance` | 48 | - | - | 15 / 26 / 85 | 0 | 6.1 | 94 | 0.0 |
-| `cover_drive` | 40 | 25 | 0.1 | 70 / 30 / 85 | 11 | 4.2 | 115 | 8.8 |
+| `ready` | 24 | - | - | 19 / 3 / 57 | 0 | 0.1 | 95 | 0.0 |
+| `split_step` | 18 | - | - | 21 / 20 / 32 | 0 | 5.4 | 99 | 0.0 |
+| `forehand` | 42 | 23 | 0.6 | 70 / 30 / 85 | 4 | 4.8 | 114 | 0.0 |
+| `backhand` | 42 | 23 | 0.1 | 70 / 30 / 85 | 2 | 3.1 | 109 | 0.0 |
+| `serve` | 56 | 33 | 0.1 | 70 / 30 / 85 | 0 | 0.1 | 124 | 0.0 |
+| `bat_stance` | 48 | - | - | 67 / 9 / 61 | 0 | 0.1 | 94 | 0.0 |
+| `cover_drive` | 40 | 25 | 1.1 | 66 / 30 / 85 | 8 | 0.3 | 118 | 0.2 |
+
+Smoothness (v2.1), from `scripts/jitter.py`: the largest frame-to-frame acceleration of the racquet or bat head, in cm per frame squared, away from contact. v2 solved the arm afresh every frame; v2.1 solves the key poses and interpolates the arm joints.
+
+| Clip | v2 | v2.1 | Where the v2.1 peak is |
+|---|---|---|---|
+| `ready` | 0.30 | 0.31 | the bounce (already smooth in the clip; the jitter seen in the viewer came from the bind-pose reset, fixed in section 6) |
+| `split_step` | 26.7 | 5.2 | the hop |
+| `forehand` | 58.4 | 29.6 | the racquet drop |
+| `backhand` | 104.3 | 29.2 | the racquet drop |
+| `serve` | 83.9 | 69.8 | the drive up out of the racquet drop, the fastest real moment of a serve |
+| `bat_stance` | 13.9 | 0.40 | the bat tap |
+| `cover_drive` | 77.2 | 37.3 | the downswing into contact |
 
 Runtime contact warp, measured in `viewer.html` (three.js r170) at the contact time:
 
@@ -154,15 +172,19 @@ Two three.js facts this protocol handles (both found by measuring, not assumed):
 - **Ear and tail springs** with the same constants as the baked springs, driven by the real motion of the player in the game (runs, stops, turns).
 - `viewer.html` shows all three: pick a stroke, move the ball with the sliders, and Scout hits it.
 
+Files for the games: `scout.glb` (full model and clips), `scout_lod1.glb` and `scout_lod2.glb` (mesh only), `scout_clips.glb` (clips only; bind it to any LOD, the bone names are identical), `scout_anims.json`, `runtime/scout_rig.js`.
+
 How the games should use it:
 - **Smash:** the sim already knows the contact tick, point and stroke. Start the clip so its `contact_time` lands on the contact tick, and pass the sim's contact point as `contactTarget`. Drive running and shuffles from the sim (root motion is in place for these), and fire `split_step` on the opponent's contact.
 - **Sixes:** the batting IK in `applyFrame` can be replaced by the clips plus the warp (the bat is on `hand_R_prop`, the top paw is solved by the warp as well). Sixes needs the retarget notes in `NOTES.md` section 9 for its own FK code.
 
 ## 7. Adding or changing a clip
 
-1. Add a dict to `scripts/scout_clips.py` (copy the closest clip). Put keys at the phases a coach would name (ready, unit turn, drop, contact, extension, finish, recover). Mark `contact` and give the `chain` window.
-2. Run `CLIPS=name STRIP=1 Blender -b --python scripts/clip_test.py`. It prints every frame with the wrist angles, how far the key asked beyond the limits, reach, sweet-spot error, knees and heels, and renders a strip to `renders/_iter/`.
-3. Fix keys until no frame is flagged (wrist over limit by more than 5 degrees, grip error over 2 cm), then run `build_scout.py` and `render_sheets.py`.
+1. Add a dict to `scripts/scout_clips.py` (copy the closest clip). Put keys at the phases a coach would name (ready, unit turn, drop, contact, extension, finish, recover). Mark `contact` and give the `chain` window. Key the left paw's `two` blend explicitly at every phase where it should stay off or on: a blend keyed only far apart ramps slowly through the whole stroke and drags the free paw toward the handle.
+2. Run `CLIPS=name Blender -b --python scripts/key_report.py`. It lists every key with how far it asked beyond the joint limits, the paw's shortfall, the foot error, and the pose the solver actually reached.
+3. Re-author: fix the coaching intent in `scout_clips.py` where the key is simply wrong (a foot beyond leg reach, a bat through the ground), then run with `WRITE=1`. That projects each remaining clamped key (and the contact key) onto the nearest pose Scout can reach and stores it in `scripts/scout_clips_tuned.json`, which overrides the authored values at those key frames only. The authored file keeps the intent; the JSON keeps the fit.
+4. Check smoothness with `REBAKE=name Blender -b --python scripts/jitter.py`. It reports the largest frame-to-frame acceleration of the racquet or bat head, the left paw and an ear tip, away from contact, against the clip's median. A twitch shows as a spike several times the median that is not the swing into contact. `PATHCLIP=name` prints the head velocity per frame: a twitch reverses direction from one frame to the next.
+5. Run `build_scout.py` and `render_sheets.py`.
 
 ## 8. What would make it more accurate
 
