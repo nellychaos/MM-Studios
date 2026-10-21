@@ -114,7 +114,7 @@ const trailMat = new THREE.LineBasicMaterial({ color: 0xffe0b0, transparent: tru
 const trailBuf = [];
 let scoutShadow = null; const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
 // the bowler's-end stumps: the kit set, static (the striker's end above keeps its physics for the bowled clatter). The kit is Y-up.
-const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group);
+const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group); if (matchMedia('(pointer: coarse)').matches) farStumps.group.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.BackSide) o.visible = false; });
 function bootActors() {
   fieldDir = createFieldDirector(scene, C0, Sim, t3, blob); window.__fieldDir = fieldDir;
   castDir = createCastDirector(scene, C0, t3, blob); window.__castDir = castDir;
@@ -289,6 +289,7 @@ window.__render3d = (G, cam, C) => {
     if (S.phase === 'done' && S.result && venue3._cheer !== S) { venue3._cheer = S; if (/FOUR|SIX/.test(S.result.how || '')) venue3.cheer(1); else if (S.result.out && !C.nets) venue3.cheer(0.8); } }
   else if (window.__netsFade) window.__netsFade(camera);
   if (!NETS) lodFielders();
+  renderer.info.autoReset = false; renderer.info.reset(); // count both passes (__r3info is the whole frame)
   if (venue3) { renderer.render(venueScene, venueCam); renderer.autoClear = false; renderer.render(scene, camera); renderer.autoClear = true; }
   else renderer.render(scene, camera);
   window.__lastFrame = { fam: fr.fam, phase: fr.phase };

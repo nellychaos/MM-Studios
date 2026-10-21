@@ -9,7 +9,7 @@ export function createStumps(THREE, scene, C0, t3, toon) {
   const bodies = [];
   // the kit look (art/kit/KIT.md): a thin dark hull outline on every stump and bail (SIXES-SPEC layer L0)
   const line = new THREE.MeshBasicMaterial({ color: 0x5a4a32, side: THREE.BackSide }); line.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.0022;'); };
-  const mk = (geo, m, len, axis, kind) => { const mesh = new THREE.Mesh(geo, kind === 'bail' ? bailMat : mat); mesh.castShadow = true; mesh.add(new THREE.Mesh(geo, line)); scene.add(mesh);
+  const mk = (geo, m, len, axis, kind) => { const mesh = new THREE.Mesh(geo, kind === 'bail' ? bailMat : mat); mesh.castShadow = true; if (!(typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches)) mesh.add(new THREE.Mesh(geo, line)); /* phones: no outline (draw calls) */ scene.add(mesh);
     const b = { mesh, m, len, axis, kind, p: new V3(), v: new V3(), w: new V3(), q: new Q(), I: m * len * len / 12, rest: { p: new V3(), q: new Q() }, free: false, wake: 0 }; bodies.push(b); return b; };
   const sy = C0.stumpsY; const rest = t3(0, sy, 0);
   const st = [-1, 0, 1].map(i => { const b = mk(stGeo, 0.65, L, new V3(0, 0, 1), 'stump'); b.rest.p.set(rest.x + i * hw, rest.y, L / 2 - 0.0); return b; });

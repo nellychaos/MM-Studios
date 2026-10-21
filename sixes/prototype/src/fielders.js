@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { buildScoutMesh, useScoutMesh, sculptFurMats } from './scout_mesh.js'; // single-mesh rabbit (face C) for the whole cast; ?scoutmesh=0 = old
 import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutline, TOK } from './scout.js';
 import { planBall, supportTargets } from './fieldplan.js';
-import { rigReady, rigMeta, makeRabbit, hasClip, clipLen, animate } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
+import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat } from '../../../smash/kit3d.js';
 export const FUR = 0xf7f4ef, INNER = 0xf2dcd6, TEAM = 0x2f5fd8, F_OUTLINE = 0xb0aa9f, F_SCALE = 1.3;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -48,7 +48,7 @@ export function buildFielder(opts = {}) {
   // (code such as handWorld reads it), and its accessories go with it
   if (rigReady()) { const kind = opts.batter ? 'partner' : opts.keeper ? 'keeper' : opts.fur ? 'umpire' : 'fielder';
     sc.group.traverse(o => { if (o.isMesh || o.isLine) o.visible = false; });
-    f.rig = makeRabbit(null, kind, { parent: sc.group, far: !!opts.far });
+    f.rig = makeRabbit(null, kind, { parent: sc.group, far: opts.far ?? (rigTouch() && !opts.keeper) }); // phones: only the keeper keeps the outline and face
     if (opts.batter && f.rig.socket) { f.rig.bat = buildKitBat(THREE, 'greynibbles', { lod: 'lo' }); f.rig.socket.add(f.rig.bat); } }
   return f;
 }

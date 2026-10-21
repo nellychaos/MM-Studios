@@ -15,6 +15,7 @@ export const FUR = { fielder: ['#d9cfc4', '#efe6dc'], keeper: ['#d9cfc4', '#efe6
 const RIG = { ready: false, meta: null, full: null, light: null, lightest: null, touch: false };
 export const rigReady = () => RIG.ready;
 export const rigMeta = () => RIG.meta;
+export const rigTouch = () => RIG.touch; // a phone: the cast uses the lightest mesh (the draw-call budget, STYLE.md section 9)
 
 const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 function toonFrom(map, crease) {
