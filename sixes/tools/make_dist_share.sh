@@ -28,10 +28,9 @@ cp assets/textures.js assets/audio.bundle.js assets/ui.css assets/LICENSES.md "$
 cp -r assets/lightmaps assets/audio assets/fonts assets/textures "$D/assets/"; [ -d assets/models ] && cp -r assets/models "$D/assets/" # the old glTF rabbits (?model=gltf) only
 rm -f "$D"/assets/textures/*.md
 cp -r assets/ui/logo "$D/assets/ui/"
-cp assets/ui/logo/logo-c-roundel.svg "$D/favicon.svg"
 cp assets/ui/mm-ears.png assets/ui/mm-ears-cream.png "$D/assets/ui/"  # publisher credit mark (never the wordmark)
 cp "$SHARE"/favicon-32.png "$SHARE"/apple-touch-icon.png "$SHARE"/og.png "$SHARE"/icon-192.png "$SHARE"/icon-512.png "$D/"
-cp "$SHARE"/apple-touch-icon-167.png "$SHARE"/apple-touch-icon-152.png "$SHARE"/icon-512-maskable.png "$D/"  # v26.1 opaque full-bleed icons
+cp "$SHARE"/apple-touch-icon-167.png "$SHARE"/apple-touch-icon-152.png "$SHARE"/icon-512-maskable.png "$SHARE"/icon.svg "$SHARE"/icon-maskable.svg "$D/"  # the Plate icons (option D, Nelson 2026-10-21; from art/icons/sixes)
 mkdir -p "$D/launch" && cp "$SHARE"/launch/launch-*.png "$D/launch/"  # v26.1 iOS home-screen launch images
 cp manifest.webmanifest "$D/"  # v25.1 Scout Sixes
 cat > "$D/vercel.json" <<'J'
@@ -42,7 +41,7 @@ cat > "$D/vercel.json" <<'J'
 J
 # the shared pieces: the Scout rig (assets/scout), the MM Studios core at /core/ and the venue textures at /smash/assets/venues/
 # (../../core/ and ../../smash/ from the game's index.html resolve there on the site root)
-cp -r assets/scout "$D/assets/"
+cp -r assets/scout "$D/assets/"; [ -f "$D/assets/scout/scout_clips_cricket.glb" ] && rm -f "$D/assets/scout/scout_clips.glb" # Sixes plays only the cricket clips (rig.js falls back to the full file)
 mkdir -p "$D/core" && cp "$REPO"/core/games.js "$REPO"/core/mm-studios-core.js "$REPO"/core/mm-studios-ui.js "$D/core/" && cp -r "$REPO"/core/brand "$D/core/"
 mkdir -p "$D/smash/assets" && cp -r "$REPO"/smash/assets/venues "$D/smash/assets/"
 cp shotlab.html "$D/"
