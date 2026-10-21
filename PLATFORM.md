@@ -394,3 +394,15 @@ All prices are approximate list prices from memory. Check them before committing
 | mmstudios.gg | 129.99 | 129.99 | Gaming feel, costly |
 
 Taken: mm-studios.com, mmstudios.co, mmstudios.io, scout.games, scoutandfriends.com. The legal check should also cover the name "MM Studios" itself before the domain is bought.
+
+## M2 status (started 2026-10-21)
+
+M2 does not depend on M0, so it started while the M0 steps wait for Nelson.
+
+| Step | Status |
+|---|---|
+| `core/mm-studios-core.js` 0.1.0: daily, LocalStore with the first-started rule and 30-minute abandon, streak, history, share text with the copy check, rng | Done. `node core/conformance.js`: 25 checks pass, including the same daily picks, seeds, storage and share text as Smash today (400 days) |
+| `core/CORE.md`: the contract for the Grok bot, including the input-log format | Done |
+| Smash adopts the core | Not started. The Smash game session owns `smash/`; the switch is a small change in `daily.js` and `game.js` (`start()` when the daily starts, `progress()` after each point) |
+| Sixes adopts the core | Waits for M1 (the core is published at `/core/v1/` on the new domain), or Nelson gives the file and `CORE.md` to the Grok bot directly |
+| `card` and `title` parts | Moved to core 0.4, after Smash and Sixes agree the shared layout |
