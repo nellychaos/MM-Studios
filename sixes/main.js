@@ -1,10 +1,10 @@
 (function () {
-  const C0 = window.SCOUT_CFG, Sim = window.ScoutSim; const THREE_MODE = !!window.SCOUT_3D;
+  const C0 = window.SCOUT_CFG, Sim = window.ScoutSim; const three = () => !!(window.SixesR3 && window.SixesR3.ready); // the 3D renderer draws the world once it has loaded; until then (or if WebGL fails) the 2D renderer does
   const url0 = new URLSearchParams(location.search);
   let venue = url0.get('venue') || (function () { try { return localStorage.getItem('ss_venue'); } catch (e) { return null; } })() || C0.defaultVenue; if (!C0.venues[venue]) venue = C0.defaultVenue;
   { const b = url0.get('bat') || (function () { try { return localStorage.getItem('ss_bat'); } catch (e) { return null; } })(); if (b && C0.bats && C0.bats[b]) C0.batId = b; }
   let C = Sim.applyVenue(C0, venue);
-  const cv = document.getElementById('c'), ctx = cv.getContext('2d', { alpha: THREE_MODE });
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d', { alpha: true });
   const url = new URLSearchParams(location.search);
   let W, H, DPR;
   const bg = document.createElement('canvas'), bctx = bg.getContext('2d'); let bgKey = '';
@@ -308,7 +308,7 @@
     if (window.__render3d) window.__render3d(G, cam, C);
     if (kick) for (let i = 0; i < 3; i++) { cam.eye[i] -= kick[i]; cam.tgt[i] -= kick[i] * 0.4; }
     if (G.viewer) { ctx.clearRect(0, 0, W, H); drawHUD(S); return; }
-    if (THREE_MODE) ctx.clearRect(0, 0, W, H); else drawStatic();
+    if (three()) ctx.clearRect(0, 0, W, H); else drawStatic();
     // v22: the guide previews the shot being dragged. A pull/hook meets the ball C.horiz.legFwd further forward, so while the drag points
     // at one the contact box / timing ring / plane line glide (~90 ms time constant) to that forward contact point; exact once swung.
     let intent = S.bat.swing; { const a0 = !intent && G.drag ? dragVec(G.drag) : null; if (a0 && a0.len > 4) { const w = dragToWorld(a0.ax, a0.ay), l = Math.hypot(w[0], w[1]) || 1; intent = { ax: w[0] / l, ay: w[1] / l, speed: a0.speed, open: (G.hip && G.hip.o) || 0 }; } }
@@ -362,7 +362,7 @@
       const bp = proj(B.x, B.y, B.z); if (bp[2] < 0) return; if ((G.stalk || true) && B.z > 0.12) { ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.55, 0.2 + B.z * 0.12)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(bp[0], bp[1]); ctx.stroke(); }
       const r = Math.max(3, C.ballR * 2.4 * pxPerM(bp[2])); circ(ctx, bp[0], bp[1], r); ctx.fillStyle = '#d22'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1;
       if (S.phase === 'flight') { const a2 = S.d.kind === 'pace' ? S.d.tell.seamTilt * Math.PI / 180 : S.tick * 0.5 * Math.sign(S.d.tell.wrist || 0); ctx.beginPath(); ctx.moveTo(bp[0] - Math.sin(a2) * r, bp[1] - Math.cos(a2) * r); ctx.lineTo(bp[0] + Math.sin(a2) * r, bp[1] + Math.cos(a2) * r); ctx.stroke(); } } });
-    for (const A of actors) { const p = proj(A.x, A.y, 0); A.d = p[2]; } actors.sort((a, b) => b.d - a.d); if (!THREE_MODE) for (const A of actors) if (A.d > 4 || A.always) A.fn(); // skip actors right under the lens (keeper/slip behind camera)
+    for (const A of actors) { const p = proj(A.x, A.y, 0); A.d = p[2]; } actors.sort((a, b) => b.d - a.d); if (!three()) for (const A of actors) if (A.d > 4 || A.always) A.fn(); // skip actors right under the lens (keeper/slip behind camera)
     // contact box at the correct height + timing ring (screen space)
     const menuUp = G.paused || !!(window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) || !!(window.__tutorial && window.__tutorial.blocking && window.__tutorial.blocking()); // v26.1: the tutorial lesson menu / learn card are modal too // v26: no gameplay HUD behind the title / pause / any menu
     const showZone = !menuUp && !S.hit && P.cross && (gm === 'full' ? S.tick >= S.releaseTick - 0.4 * C.hz : gm === 'zone' ? B.bounced : false);
