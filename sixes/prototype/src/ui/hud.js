@@ -36,9 +36,9 @@ export function createHUD() {
     bc.update(G, S, C, venue, innings, shown);
     if (!shown) return true;
     const F = window.__getFormat ? window.__getFormat(venue) : null;
-    set('score', `${G.runs}/${G.wkts}`, true);              // HUD always runs/wickets (§7.3); 2/47 lives on the MCG board only
+    set('score', `${G.runs}/${G.wkts}`, true);              // HUD always runs/wickets (§7.3); 2/47 lives on the Melbourne board only
     set('ov', overs(G.ball), true);
-    set('fmt', F && F.practice ? 'Practice' : F ? (F.format === 'T20' ? 'T20' : (F.city === 'Melbourne' ? 'Boxing Day Test' : 'Test')) : 'Nets');
+    set('fmt', F && F.practice ? 'Practice' : F ? (F.format === 'T20' ? 'T20' : (F.city === 'Melbourne' ? 'Melbourne Test' : 'Test')) : 'Nets');
     // bowler line: Shane Warren LB 1–7 (0.5)
     const bw = S.d && S.d.bowler, bs = innings.bowlers(C, venue).find(b => b.id === bw) || { b: 0, r: 0, w: 0 };
     setHTML('bowl', `${pun(bw, venue, C)} <i><u>${BOWL_ABBR[bw] || ''} </u>${bs.w}–${bs.r} (${overs(bs.b)})</i>`);

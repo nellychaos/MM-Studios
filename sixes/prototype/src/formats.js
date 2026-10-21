@@ -21,25 +21,25 @@ export const FORMATS = {
     blurb: 'White ball under lights. Black sightscreens, 30-yard circle, spin on a dry deck.'
   },
   english: {
-    city: 'London NW8', region: 'England', format: 'Test', fmtLabel: 'Test · Dukes red ball',
-    ball: 0x8c1a1a, seam: 0xf2ece0, ballName: 'Dukes',
+    city: 'London NW8', region: 'England', format: 'Test', fmtLabel: 'Test · Bucks red ball',
+    ball: 0x8c1a1a, seam: 0xf2ece0, ballName: 'Bucks',
     kit: { fielder: null, trim: null, batterCuff: 0xf5f2ea },
     sightscreen: 0xf6f4ee, circle: false,
     umpire: { coat: 0xf7f4ec, trousers: 0x141414, sleeves: 0xf7f4ec, label: 'white coat' },
     scoreStyle: 'runs-first',
     boardLine: 'LONDON NW8 · TEST',
-    blurb: 'Red-ball Test. Cloud cover, Dukes swing and seam, white sightscreens.'
+    blurb: 'Red-ball Test. Cloud cover, Bucks swing and seam, white sightscreens.'
   },
   aussie: {
-    city: 'Melbourne', region: 'Australia', format: 'Test', fmtLabel: 'Boxing Day Test · Kookaburra',
-    ball: 0xc8102e, seam: 0xf2ece0, ballName: 'Kookaburra',
+    city: 'Melbourne', region: 'Australia', format: 'Test', fmtLabel: 'Melbourne Test · Hopaburra',
+    ball: 0xc8102e, seam: 0xf2ece0, ballName: 'Hopaburra',
     kit: { fielder: null, trim: null, batterCuff: 0xf5f2ea },
     sightscreen: 0xf6f4ee, circle: false,
     umpire: { coat: 0xf7f4ec, trousers: 0x141414, sleeves: 0xf7f4ec, label: 'white coat' },
     // Australian grounds: wickets-first on the in-world board (approved); HUD stays 47/2.
     scoreStyle: 'wickets-first',
     boardLine: 'MELBOURNE · BOXING DAY',
-    blurb: 'Boxing Day Test. Hard deck, pace and bounce, 2/47 on the board.'
+    blurb: 'Melbourne Test. Hard deck, pace and bounce, 2/47 on the board.'
   }
 };
 export const getFormat = vid => FORMATS[vid] || FORMATS.aussie;

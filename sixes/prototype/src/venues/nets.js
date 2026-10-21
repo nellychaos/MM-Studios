@@ -1,4 +1,4 @@
-// Scout Smash practice nets (v20). One netted lane on a club ground: artificial green-top strip, side + roof nets on
+// Scout Sixes practice nets (v20). One netted lane on a club ground: artificial green-top strip, side + roof nets on
 // galvanised poles, neighbouring lanes, pavilion, trees, sightscreen. Daylight. Visual only — the sim's net box is config.venues.nets.nets.
 // Budget: ~90 meshes, 3 shared canvas textures, CC0 grass/brick/wood/roof from assets/textures.
 export async function buildNets(THREE, world, scene, renderer, C, Q, loadTex, canvasTex) {

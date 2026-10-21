@@ -1,4 +1,4 @@
-// Three.js renderer for Scout Smash. Reads sim state (window.__G) + overlay camera (window.__CAM); never writes to the sim.
+// Three.js renderer for Scout Sixes. Reads sim state (window.__G) + overlay camera (window.__CAM); never writes to the sim.
 import * as THREE from 'three';
 import { placeScout } from './place.js';
 import { createFieldDirector, setKit } from './fielders.js';

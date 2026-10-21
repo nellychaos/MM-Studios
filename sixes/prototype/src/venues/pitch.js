@@ -185,7 +185,7 @@ float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
     col *= 0.86 + 0.2 * m1 + 0.1 * m2;
     col = mix(col, col * vec3(1.12, 1.06, 0.72), wm.g * gP.z);          // dry / patchy
     col = mix(col, vec3(0.17, 0.14, 0.075), wm.r * 0.6);          // worn (fielders, run-ups)
-    col *= 0.94 + 0.12 * wm.b;                                           // slope shading (Lord's)
+    col *= 0.94 + 0.12 * wm.b;                                           // slope shading (London NW8)
     // mowing stripes: alternate mow direction along x; light/dark swaps with view direction (like broadcast)
     float sw = gP.x; float si = floor((wp.x + sw * 0.5) / sw + 0.15 * sin(wp.y * 0.05));
     float dirS = mod(si, 2.0) * 2.0 - 1.0;

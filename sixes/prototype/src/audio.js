@@ -1,4 +1,4 @@
-// Scout Smash dynamic audio — physics-driven bat contact, ambient, crowd, muted rabbit fielder calls.
+// Scout Sixes dynamic audio — physics-driven bat contact, ambient, crowd, muted rabbit fielder calls.
 // Prefer short samples + procedural layers with pitch/filter/gain modulation over canned one-shots per named shot.
 // Pure observer: never writes to the sim. Outcomes come from S.debug / S.result / field director plan.
 

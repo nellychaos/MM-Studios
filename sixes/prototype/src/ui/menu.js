@@ -5,7 +5,7 @@ import { createBallHero, ballFor } from '../ball_hero.js';
 const HERO = {}; // cached hero renders (dataURL) per bat id
 import { createHUD } from './hud.js';
 import { overs } from './innings.js';
-// Scout Smash menus v2 — "the broadcast in your feed" (brief §8, Board D).
+// Scout Sixes menus v2 — "the broadcast in your feed" (brief §8, Board D).
 // Dark plates over the live venue, cream scorecard paper for lists, orange = Scout + the one primary action.
 // Official Scout silhouette only (faceless, unaltered). Publisher credit (v25.1): MM ears mark + 'Published by MM Studios', loading screen and Settings > About only; never the wordmark.
 // No money, odds, betting language, or external brand links. Cricket copy only (§7.6).

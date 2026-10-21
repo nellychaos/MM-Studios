@@ -1,5 +1,5 @@
 // Bowler-select hero ball. Own small WebGL canvas, rendered only while visible, disposed on leave. Visual only (never read by sim).
-// Parody brands (no real marks): HOPABURRA (Kookaburra-style, MCG + white T20), BUCKS (Dukes-style, Lord's), BG Test (SG-style, Eden Tests).
+// Parody brands (no real marks): HOPABURRA (Melbourne + white T20), BUCKS (London NW8), BG Test (Kolkata Tests).
 // Reference notes + sources: BALL_REF.md.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -14,7 +14,7 @@ export const BALL_STYLES = {
 };
 const COLOURS = {
   red: { base: '#7c0f14', dark: '#4e080b', thread: '#efe6d2', scuff: '#c46a5e' },
-  dukesRed: { base: '#5e0a0d', dark: '#3a0506', thread: '#f1e9d6', scuff: '#b8705f' },
+  bucksRed: { base: '#5e0a0d', dark: '#3a0506', thread: '#f1e9d6', scuff: '#b8705f' },
   white: { base: '#f3f0e8', dark: '#d9d4c6', thread: '#3a3d38', scuff: '#c9c1ad' },
   pink: { base: '#e5468f', dark: '#b52f6c', thread: '#1b1b1b', scuff: '#f0a1c0' }
 };
@@ -22,7 +22,7 @@ const COLOURS = {
 export function ballFor(vid, F) {
   if (F && F.dayNight) return { style: vid === 'english' ? 'bucks' : vid === 'subcontinent' ? 'bg' : 'hopaburra', colour: 'pink', label: 'pink ball' };
   if (F && F.format === 'T20') return { style: 'hopaburra', colour: 'white', label: 'Hopaburra white' };
-  if (vid === 'english') return { style: 'bucks', colour: 'dukesRed', label: 'Bucks red' };
+  if (vid === 'english') return { style: 'bucks', colour: 'bucksRed', label: 'Bucks red' };
   if (vid === 'subcontinent') return { style: 'bg', colour: 'red', label: 'BG Test red' };
   return { style: 'hopaburra', colour: 'red', label: vid === 'nets' ? 'Hopaburra net ball' : 'Hopaburra Turf red' };
 }
@@ -64,7 +64,7 @@ function buildMaps(styleId, colourId, W) {
   g.fillStyle = P.dark; g.fillRect(0, y0 - 0.5 * mmPx * 0.5, W, 0.5 * mmPx);
   const stitchLen = 2.6 * mmPx, gap = 0.9 * mmPx;
   for (const side of [-1, 1]) for (const [off, prom, kind] of S.rows) {
-    const mc = kind !== 'hand'; // machine rows: long, thin, steeply slanted, tightly packed (Kookaburra outer rows)
+    const mc = kind !== 'hand'; // machine rows: long, thin, steeply slanted, tightly packed (the real ball's outer rows)
     const y = y0 + side * (off * 1.25 + 0.4) * mmPx, len = mc ? 2.3 * mmPx : stitchLen, step = mc ? 1.05 * mmPx : len + gap;
     const thick = (mc ? 0.42 : 1.05) * mmPx, slant = side * (mc ? 0.78 : 0.38);
     for (let x = (off * 7) % step; x < W + step; x += step) {
@@ -73,7 +73,7 @@ function buildMaps(styleId, colourId, W) {
         ctx.save(); ctx.translate(x + jx, y + jy); ctx.rotate(slant);
         if (fill) {
           const gr = ctx.createLinearGradient(0, -thick / 2, 0, thick / 2); gr.addColorStop(0, fill); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(1, fill);
-          ctx.fillStyle = colourId === 'red' || colourId === 'dukesRed' ? gr : fill; ctx.globalAlpha = 0.93;
+          ctx.fillStyle = colourId === 'red' || colourId === 'bucksRed' ? gr : fill; ctx.globalAlpha = 0.93;
         } else {
           const v = Math.round(128 + 127 * prom), gr = ctx.createRadialGradient(0, 0, 0, 0, 0, len / 2);
           gr.addColorStop(0, `rgb(${v},${v},${v})`); gr.addColorStop(1, 'rgb(150,150,150)'); ctx.fillStyle = gr;

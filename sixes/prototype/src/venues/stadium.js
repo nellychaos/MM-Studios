@@ -1,4 +1,4 @@
-// Scout Smash venues — restored photoreal-leaning baseline + texture / authenticity upgrades.
+// Scout Sixes venues — restored photoreal-leaning baseline + texture / authenticity upgrades.
 // City labels only (Kolkata / London NW8 / Melbourne). No real venue names, crests, or gambling ads.
 import * as THREE from 'three';
 import { getFormat } from '../formats.js';
@@ -41,7 +41,7 @@ const VENUE_VIS = {
   },
   aussie: {
     id: 'aussie', short: 'Melbourne', region: 'Australia',
-    blurb: 'Boxing Day Test. Hard light, deep bowl, wickets-first board.',
+    blurb: 'Melbourne Test. Hard light, deep bowl, wickets-first board.',
     sky: 0x7eb6dc, skyMap: 'sky_clear.jpg', fogNear: 200, fogFar: 560,
     sun: { color: 0xffd090, intensity: 1.85, pos: [-45, 30, 65], hemiSky: 0xffe0b0, hemiGround: 0x4a7a40, hemi: 1.25 },
     pitchTex: 'pitch_bowl.png', grassTint: 0xffffff, wear: 0.4,
