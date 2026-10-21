@@ -12,6 +12,16 @@ export const DRILLS = [
   { id: 'yorker', name: 'Yorkers', blurb: 'Bat down early and straight.', bowler: 'express', balls: [[9.0, 0.0], [9.2, -0.08], [8.8, 0.08]] },
   { id: 'spin', name: 'Use your feet to spin', blurb: 'Off-spin, flighted. Get to the pitch or go right back.', bowler: 'offspin', balls: [[6.5, 0.15], [4.2, 0.1], [7.0, 0.25], [5.0, 0.0]] }
 ];
+// A drill is 10 balls. A ball is good when the batter played the pattern the drill teaches; 5, 7 and 9 good earn 1-3 stars (the Smash
+// drill rule), and the best score per drill stays on the device (ss_drill_best).
+export const DRILL_GOOD = {
+  corridor: S => !S.result.out && (!!S.bat.leave || /defence/.test(S.debug.shot || '') || (S.d.bounceY >= 6.5 && S.debug.contact === 'SWEET')),
+  drive: S => S.bat.hx > 0 && S.debug.contact === 'SWEET' && /drive/.test(S.debug.shot || ''),
+  short: S => !S.result.out && S.bat.hx < 0 && /pull|hook/.test(S.debug.shot || '') && S.debug.contact === 'SWEET',
+  yorker: S => !S.result.out && !!S.hit && !/miss/.test(S.debug.contact || ''),
+  spin: S => !S.result.out && !!S.hit && Math.abs(S.bat.hx) > 0.5 && !/EDGE/.test(S.debug.contact || '')
+};
+export const drillStars = n => (n >= 9 ? 3 : n >= 7 ? 2 : n >= 5 ? 1 : 0);
 const BOWLERS = [['machine', 'Machine (straight)'], ['trundler', 'Club medium'], ['quick', 'Swing quick'], ['express', 'Express'], ['offspin', 'Off-spin'], ['legspin', 'Leg-spin']];
 export function createNetsUI(opts) {
   const st = Object.assign({ mode: 'random', bowler: 'machine', lineCm: 10, lengthM: 4.5, kmh: 0, assist: -1, machine: true, umpire: false, drill: 'drive', open: false }, (() => { try { return JSON.parse(localStorage.getItem('ss_nets') || '{}'); } catch (e) { return {}; } })());
@@ -104,6 +114,7 @@ export function createNetsUI(opts) {
     if (window.__tutorial && window.__tutorial.active()) { window.__tutorial.afterBall(S, C); return; } // v23: the tutorial card replaces the ghost card
     const r = S.result || {}, N = r.nets, D = S.debug || {}; tally.balls++; if (r.out) tally.outs++;
     if (!S.hit) { if (S.bat.swing && !r.out) tally.beaten++; } else if (N && N.quality) { if (/EDGE/.test(N.quality.contact || '')) tally.edges++; else tally.middled++; tally.proj += N.projRuns || 0; }
+    if (st.mode === 'drill') drillBall(S);
     renderTally();
     const tm = D.timingErrMs, tCls = tm == null ? '' : Math.abs(tm) <= 15 ? 'good' : Math.abs(tm) <= 40 ? 'warn' : 'bad';
     const timing = tm == null ? (S.bat.swing ? 'no contact' : 'no shot') : Math.abs(tm) <= 15 ? `on time (${tm >= 0 ? '+' : ''}${tm} ms)` : `${Math.abs(tm)} ms ${tm > 0 ? 'late' : 'early'}`;
@@ -124,7 +135,17 @@ export function createNetsUI(opts) {
     }
     gt.innerHTML = lines.join(''); /* v26.2: the bottom-right card shows this ball; the old ghost box stays hidden (it covered the bowler) */ if (!window.__ssCard) { ghost.style.display = 'block'; window.__netsGhostOn = true; }
   }
-  function renderTally() { tallyEl.innerHTML = `<b>Nets</b> <span title="balls">${tally.balls}</span> · <span class="g" title="middled">● ${tally.middled}</span> · <span title="edges">◐ ${tally.edges}</span> · <span title="out">✗ ${tally.outs}</span> · <span title="projected runs">≈${tally.proj}</span>`; /* v26.2 compact chip */ }
+  const run = { id: null, n: 0, ok: 0, last: null };
+  function drillBall(S) {
+    const D = DRILLS.find(d => d.id === st.drill) || DRILLS[0]; if (run.id !== D.id) { run.id = D.id; run.n = 0; run.ok = 0; }
+    const good = !!(DRILL_GOOD[D.id] && DRILL_GOOD[D.id](S)); run.n++; if (good) run.ok++; run.last = good;
+    if (run.n < 10) return;
+    const ok = run.ok, stars = drillStars(ok); let best = {}; try { best = JSON.parse(localStorage.getItem('ss_drill_best') || '{}'); } catch (e) {}
+    const isBest = best[D.id] == null || ok > best[D.id]; if (isBest) { best[D.id] = ok; try { localStorage.setItem('ss_drill_best', JSON.stringify(best)); } catch (e) {} }
+    run.n = 0; run.ok = 0; run.last = null;
+    if (window.__ssCard) setTimeout(() => window.__ssCard.show({ headline: `${ok} of 10 good`, chip: { t: `${stars} of 3 stars` }, icons: false, tip: ['arrow', `${D.name}${isBest ? ': a new best' : ''}. The next ball starts a new run.`] }), 900);
+  }
+  function renderTally() { tallyEl.innerHTML = `<b>Nets</b> <span title="balls">${tally.balls}</span> · <span class="g" title="middled">● ${tally.middled}</span> · <span title="edges">◐ ${tally.edges}</span> · <span title="out">✗ ${tally.outs}</span> · <span title="projected runs">≈${tally.proj}</span>` + (st.mode === 'drill' ? ` · <b>Drill ${run.n}/10</b>, ${run.ok} good${run.last == null ? '' : run.last ? ' (last: good)' : ' (last: not the pattern)'}` : ''); /* v26.2 compact chip */ }
   function newBall() { ghost.style.display = 'none'; window.__netsGhostOn = false; }
   function show(on) { root.style.display = on ? '' : 'none'; window.__netsGhostOn = false; if (on) { if (matchMedia('(max-width:600px), (max-height:500px)').matches) st.open = false; /* phones start collapsed */ apply(); renderCtl(); renderTally(); } else { window.__netsMachine = false; } }
   apply(); renderTally();

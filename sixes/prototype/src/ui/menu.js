@@ -31,6 +31,12 @@ const MODE_META = [
 const ears = () => '';
 const affil = () => '';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// The MM Studios core (core/CORE.md), loaded by index.html before the bundle: the real daily (one ground and attack per UTC day, the first attempt
+// that starts is ranked), its device store, and the title, result and board screens shared with Scout Smash. Without it the old screens run.
+const HELPERS = { Coach: 'beginner', Hints: 'intermediate', Light: 'advanced', Off: 'elite' }; // helper levels set the assists and guides, never the bowlers
+const HELPER_NOTE = { Coach: 'Big timing window, the guides, the shot preview and a coach for every ball.', Hints: 'A wide timing window, the guides, and the coach names each ball.',
+  Light: 'Close to the real timing window. The guide shows only the contact zone after the bounce.', Off: 'Pure physics. No guides, no preview.' };
+const VENUE_OF = { kolkata: 'subcontinent', nw8: 'english', mcg: 'aussie' }; // registry ground keys (venue3d) -> the config's ground keys
 
 export function createMenu(opts) {
   const { getC, getG, onStart, onResume, onSettings, onVenuePreview, store } = opts;
@@ -43,6 +49,10 @@ export function createMenu(opts) {
   const hud = window.__scoutHUD || (window.__scoutHUD = createHUD());
 
   const S0 = k => store && store(k);
+  const MM = window.MMStudios, MMG = window.MMStudiosGames, MUI = window.MMStudiosUI, core = !!(MM && MMG && MUI);
+  const conn = core ? MM.connect({ base: window.SIXES_API === undefined ? false : window.SIXES_API }) : null; // a static build has no API: every daily rule runs on the device
+  const mstore = core ? MM.serverStore({ game: 'sixes', conn }) : null;
+  const today = () => { const T = MMG.today('sixes'); return Object.assign({}, T, { venue: VENUE_OF[T.ground] || 'aussie' }); };
   const state = {
     screen: 'title', mode: 'daily',
     tier: S0('ss_tier') || 'beginner', venue: S0('ss_venue') || 'aussie', bat: (getC && getC().batId) || S0('ss_bat') || 'hopaburra',
@@ -51,8 +61,9 @@ export function createMenu(opts) {
       volMaster: +S0('ss_vol_master') || 0.85, volSfx: +S0('ss_vol_sfx') || 1, volCrowd: +S0('ss_vol_crowd') || 0.55, volCalls: +S0('ss_vol_calls') || 0.45,
       camera: S0('ss_cam') || 'behind', quality: S0('ss_quality') || 'med', reducedMotion: false
     },
-    result: null, streak: +S0('ss_streak') || 0, lbTab: 'today', settingsBack: 'title'
+    result: null, streak: +S0('ss_streak') || 0, lbTab: 'today', settingsBack: 'title', helper: HELPERS[S0('ss_helper')] ? S0('ss_helper') : 'Hints', coreRec: null
   };
+  if (core && state.mode === 'daily') state.mode = 'ranked'; // the team sheet plays free innings; the daily starts from the title
   const FLOW = ['mode', 'venue', 'bowler', 'batpick'];
 
   function go(name) {
@@ -63,10 +74,10 @@ export function createMenu(opts) {
   }
   function startGame(extra = {}) {
     const s = state.settings;
-    const payload = { mode: state.mode, tier: state.tier, venue: state.venue, bat: state.bat, scheme: s.scheme, quality: s.quality, camera: s.camera,
+    const C = getC(), payload = { mode: state.mode, tier: HELPERS[state.helper], helper: state.helper, attack: state.mode === 'nets' ? null : C.tiers[state.tier].bowlers, venue: state.venue, bat: state.bat, scheme: s.scheme, quality: s.quality, camera: s.camera,
       sensitivity: s.sensitivity, sound: s.sound, volMaster: s.volMaster, volSfx: s.volSfx, volCrowd: s.volCrowd, volCalls: s.volCalls, ...extra };
     if (store) {
-      store('ss_tier', payload.tier); store('ss_venue', payload.venue); store('ss_bat', payload.bat);
+      store('ss_tier', state.tier); if (payload.mode !== 'daily') store('ss_venue', payload.venue); store('ss_bat', payload.bat); store('ss_helper', state.helper);
       store('ss_scheme', payload.scheme); store('ss_quality', payload.quality); store('ss_cam', payload.camera); store('ss_sens', String(payload.sensitivity));
       store('ss_sound', payload.sound ? '1' : '0'); store('ss_vol_master', String(payload.volMaster)); store('ss_vol_sfx', String(payload.volSfx));
       store('ss_vol_crowd', String(payload.volCrowd)); store('ss_vol_calls', String(payload.volCalls));
@@ -75,8 +86,21 @@ export function createMenu(opts) {
     if (!extra.keepTutorial && window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); // share fix: a new innings never inherits tutorial state
     state.screen = 'play'; render(); armBack(); onStart && onStart(payload); if (window.__veil && window.__sceneReady && !window.__sceneReady()) window.__veil(true); // v24: cover the ground the moment the innings starts
   }
-  function showResult(data) {
-    state.result = data;
+  // today's Daily Field: the store decides ranked (the first attempt that starts) or practice; the date fixes the ground and the bowlers
+  async function startDaily() {
+    if (!core) { state.mode = 'daily'; go('venue'); return; }
+    const T = today(), { ranked } = await mstore.start(T.key);
+    state.mode = 'daily'; state.venue = T.venue; onVenuePreview && onVenuePreview(T.venue);
+    startGame({ mode: 'daily', venue: T.venue, attack: T.attack, daily: { key: T.key, no: T.no, seed: T.seed, practice: !ranked } });
+  }
+  async function showResult(data) {
+    state.result = data; state.coreRec = null;
+    const G = getG && getG();
+    if (core && state.mode === 'daily' && G && G.dailyCur && G.dailyRecord) { // save the ranked daily with its input log (only at the end of the innings), then the core result card
+      const rec = G.dailyRecord(data), practice = !!G.dailyCur.practice;
+      if (!practice) { try { await mstore.save(rec, { inputs: G.inputs || [], clientVersion: 'sixes-' + (window.SS_VERSION || 'dev') }); } catch (e) { console.warn('daily save failed', e); } }
+      state.coreRec = { rec, practice }; if (practice) data = Object.assign({}, data, { practice: true });
+    }
     if (data && !data.practice) {
       const day = new Date().toISOString().slice(0, 10), last = S0('ss_streak_day');
       if (last !== day) { const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10); state.streak = last === yest ? state.streak + 1 : 1; store && store('ss_streak_day', day); store && store('ss_streak', String(state.streak)); }
@@ -99,6 +123,23 @@ export function createMenu(opts) {
 
   // ---------- screens ----------
   function screenTitle() {
+    if (!core) return screenTitleOld();
+    const C = getC(), T = today(), names = (T.attack || []).map(b => punName(b, T.venue)).join(' and ');
+    return `<div class="ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
+      <div id="ss-core-title"></div>
+      <p class="ss-meta" style="text-align:center">Today: ${esc(T.context || '')}${names ? ' · ' + esc(names) : ''}</p>
+      <div class="ss-pair" role="group" aria-label="Helper" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${Object.keys(HELPERS).map(h => `<button class="ss-btn${h === state.helper ? '' : ' quiet'}" data-act="helper" data-helper="${h}" aria-pressed="${h === state.helper}">${h}</button>`).join('')}</div>
+      <p class="ss-meta" style="text-align:center">Helper: ${esc(HELPER_NOTE[state.helper])} Board: ${state.helper === 'Light' || state.helper === 'Off' ? 'Pro' : 'Assisted'}.</p>
+    </div></div>`;
+  }
+  function mountTitle() {
+    const el = root.querySelector('#ss-core-title'); if (!el) return;
+    MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, onPlay: startDaily, onBoard: () => go('leaderboard'),
+      newTo: (!S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { text: 'The Tutorial walks you through every major shot in the nets.', label: 'Start the Tutorial', onClick: () => act('tut-prompt-yes') } : null,
+      secondary: [{ label: 'Nets', onClick: () => act('mode-nets') }, { label: 'Boards', onClick: () => act('leaderboard') }, { label: 'Team sheet', onClick: () => act('modes') }],
+      links: [{ label: 'How to bat', onClick: () => act('howto') }, { label: 'Tutorial', onClick: () => act('tutorial') }, { label: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } }, { label: 'Settings', onClick: () => act('settings') }] });
+  }
+  function screenTitleOld() {
     const C = getC(), F = fmt(state.venue), V = C.venues[state.venue];
     const city = F ? F.city : (V ? V.label : '');
     return `<div class="ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
@@ -129,7 +170,7 @@ export function createMenu(opts) {
   }
 
   function screenModes() {
-    const rows = MODE_META.map(m => `<button class="ss-row-item${state.mode === m.id ? ' is-sel' : ''}" data-act="mode" data-mode="${m.id}">
+    const rows = MODE_META.filter(m => !core || m.id !== 'daily').map(m => `<button class="ss-row-item${state.mode === m.id ? ' is-sel' : ''}" data-act="mode" data-mode="${m.id}">
         <span>
           <span class="t">${m.title}${m.chip ? ` <span class="ss-chip ${m.chip[1]}">${m.chip[0]}</span>` : ''}</span>
           <p class="d">${m.blurb}</p>
@@ -311,6 +352,7 @@ export function createMenu(opts) {
     }
     return `<div class="ss-screen on solid" data-s="result"><div class="ss-col">
       ${top('Innings summary', 'title')}
+      ${state.coreRec ? '<div id="ss-core-result" style="margin-bottom:14px"></div>' : ''}
       <div class="ss-card-sheet">
         <div class="ss-sheet-head">
           <span class="k">${esc(state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best Innings' : 'Nets')} · ${esc(F ? F.city : '')} · ${esc(F ? F.format : '')}</span>
@@ -338,7 +380,8 @@ export function createMenu(opts) {
     const body = L.length ? L.map((r, i) => `<div class="ss-lb-row"><span class="rk">${i + 1}</span><span>${esc(r.day || '')} · ${esc(r.mode === 'ranked' ? 'Best Innings' : 'Daily Field')}</span><b>${r.runs | 0}/${r.wkts | 0}</b></div>`).join('')
       : '<p class="ss-meta">No innings yet. Walk out to bat to set your first score.</p>';
     return `<div class="ss-screen on solid" data-s="leaderboard"><div class="ss-col">
-      ${top('Your best innings', 'title')}
+      ${top(core ? 'Boards' : 'Your best innings', 'title')}
+      ${core ? '<div id="ss-core-board" style="margin-bottom:14px"></div>' : ''}
       <h1 class="ss-h1">Your best innings</h1>
       <div class="ss-lb">${body}</div>
       <p class="ss-meta">Saved on this device only.</p>
@@ -348,6 +391,7 @@ export function createMenu(opts) {
 
   function render() {
     const playing = state.screen === 'play';
+    if (window.__sixesAttract) window.__sixesAttract(!playing && state.screen !== 'pause'); // a demo innings plays behind the menus (main.js), never over a paused one
     fab.classList.toggle('on', playing);
     if (playing) { syncBallHero(); root.innerHTML = ''; root.style.pointerEvents = 'none'; return; }
     root.style.pointerEvents = 'auto';
@@ -356,42 +400,45 @@ export function createMenu(opts) {
     const keep = ballHero && ballHero.canvas; if (keep) keep.remove(); // survive innerHTML swap, re-attached below
     root.innerHTML = (map[state.screen] || screenTitle)();
     syncBallHero();
+    if (core && state.screen === 'title') mountTitle();
+    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
+    if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }
 
   const BACK = { mode: 'title', venue: 'mode', bowler: 'venue', batpick: 'bowler', leaderboard: 'title', result: 'title' };
-  root.addEventListener('click', e => {
-    const t = e.target.closest('[data-act]'); if (!t) return;
-    const act = t.getAttribute('data-act');
-    if (act === 'play-daily') { state.mode = 'daily'; go('venue'); }
-    else if (act === 'mode-nets') { state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); go('venue'); }
-    else if (act === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
-    else if (act === 'copy-feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your message to Nelson.' : txt; };
+  function act(a, t) {
+    if (a === 'play-daily') startDaily();
+    else if (a === 'helper') { state.helper = t.getAttribute('data-helper'); store && store('ss_helper', state.helper); render(); }
+    else if (a === 'mode-nets') { state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); go('venue'); }
+    else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
+    else if (a === 'copy-feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your message to Nelson.' : txt; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); else done(false); }
-    else if (act === 'tutorial' || act === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
-    else if (act === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }
-    else if (act === 'modes') go('mode');
-    else if (act === 'title') go('title');
-    else if (act === 'howto') { state.settingsBack = state.screen; go('howto'); }
-    else if (act === 'howto-from-pause') { state.settingsBack = 'pause'; go('howto'); }
-    else if (act === 'back-howto') go(state.settingsBack === 'pause' ? 'pause' : 'title');
-    else if (act === 'settings') { state.settingsBack = 'title'; go('settings'); }
-    else if (act === 'settings-from-pause') { state.settingsBack = 'pause'; go('settings'); }
-    else if (act === 'leaderboard') go('leaderboard');
-    else if (act === 'mode') { state.mode = t.getAttribute('data-mode'); if (state.mode === 'nets' && getC().venues.nets) { state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); } render(); }
-    else if (act === 'to-venue') go('venue');
-    else if (act === 'pick-venue') { state.venue = t.getAttribute('data-venue'); if (state.venue === 'nets') state.mode = 'nets'; onVenuePreview && onVenuePreview(state.venue); render(); }
-    else if (act === 'bowler') go('bowler');
-    else if (act === 'pick-tier') { state.tier = t.getAttribute('data-tier'); render(); }
-    else if (act === 'batpick') go('batpick');
-    else if (act === 'venue-back') go('bowler');
-    else if (act === 'pick-bat') { state.bat = t.getAttribute('data-bat'); if (store) store('ss_bat', state.bat); render(); }
-    else if (act === 'bat') startGame();
-    else if (act === 'resume') resume();
-    else if (act === 'quit') { if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); go('title'); }
-    else if (act === 'play-again') startGame();
-    else if (act === 'back-from-settings') { onSettings && onSettings(state.settings); go(state.settingsBack || 'title'); }
-    else if (act === 'lb-tab') { state.lbTab = t.getAttribute('data-tab'); render(); }
-  });
+    else if (a === 'tutorial' || a === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
+    else if (a === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }
+    else if (a === 'modes') { if (core && state.mode === 'daily') state.mode = 'ranked'; go('mode'); }
+    else if (a === 'title') go('title');
+    else if (a === 'howto') { state.settingsBack = state.screen; go('howto'); }
+    else if (a === 'howto-from-pause') { state.settingsBack = 'pause'; go('howto'); }
+    else if (a === 'back-howto') go(state.settingsBack === 'pause' ? 'pause' : 'title');
+    else if (a === 'settings') { state.settingsBack = 'title'; go('settings'); }
+    else if (a === 'settings-from-pause') { state.settingsBack = 'pause'; go('settings'); }
+    else if (a === 'leaderboard') go('leaderboard');
+    else if (a === 'mode') { state.mode = t.getAttribute('data-mode'); if (state.mode === 'nets' && getC().venues.nets) { state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); } render(); }
+    else if (a === 'to-venue') go('venue');
+    else if (a === 'pick-venue') { state.venue = t.getAttribute('data-venue'); if (state.venue === 'nets') state.mode = 'nets'; onVenuePreview && onVenuePreview(state.venue); render(); }
+    else if (a === 'bowler') go('bowler');
+    else if (a === 'pick-tier') { state.tier = t.getAttribute('data-tier'); render(); }
+    else if (a === 'batpick') go('batpick');
+    else if (a === 'venue-back') go('bowler');
+    else if (a === 'pick-bat') { state.bat = t.getAttribute('data-bat'); if (store) store('ss_bat', state.bat); render(); }
+    else if (a === 'bat') startGame();
+    else if (a === 'resume') resume();
+    else if (a === 'quit') { if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); if (window.__sixesQuit) window.__sixesQuit(); go('title'); }
+    else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else startGame(); }
+    else if (a === 'back-from-settings') { onSettings && onSettings(state.settings); go(state.settingsBack || 'title'); }
+    else if (a === 'lb-tab') { state.lbTab = t.getAttribute('data-tab'); render(); }
+  }
+  root.addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t) act(t.getAttribute('data-act'), t); });
   root.addEventListener('change', e => {
     const el = e.target.closest('[data-set]'); if (!el) return;
     const key = el.getAttribute('data-set'); let val = el.value;
@@ -417,7 +464,7 @@ export function createMenu(opts) {
     else if (BACK[s]) go(BACK[s]);
   });
 
-  const api = { go, startGame, showResult, pause, resume, state, hud,
+  const api = { go, startGame, startDaily, showResult, pause, resume, state, hud, store: mstore, today: core ? today : null,
     isPlaying: () => state.screen === 'play', isBlocking: () => state.screen !== 'play',
     getSettings: () => ({ ...state.settings }), setScreen: go };
 

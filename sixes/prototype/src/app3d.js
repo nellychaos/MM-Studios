@@ -8,6 +8,7 @@ import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stad
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
 import { createNetsUI } from './ui/nets.js';
+import './ui/coach.js'; // the coach read for Coach and Hints (window.SixesCoach)
 window.createNetsUI = createNetsUI;
 import { createTutorialUI } from './ui/tutorial.js';
 import { createBallCard } from './ui/card.js'; // v26.2: the one bottom-right per-ball card
