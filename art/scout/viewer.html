@@ -72,7 +72,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { ScoutRuntime } from './runtime/scout_rig.js?v=6';
+import { ScoutRuntime } from './runtime/scout_rig.js?v=7';
 
 // ---- look constants (match ART_BRIEF.md section 9) -------------------------------------------
 const OUTLINE = '#5A1D00', RIM = '#FFB48A';
@@ -106,13 +106,20 @@ controls.minDistance = 1.0; controls.maxDistance = 12;
 // Outline: an inverted hull, as in Blender. Each body mesh gets a back-face clone pushed out along its
 // bind-pose normals (before skinning), so the line follows the deformation and has a constant width in metres.
 const OUTLINE_W = 0.0035;
-const hullMat = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
-hullMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uOutline = { value: OUTLINE_W };
-  sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nuniform float uOutline;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * uOutline;');
-};
+// The body carries an outline width map (_OUTLINE, 0..1): the line fades inside creases such as the
+// armpits, where one part's hull would otherwise show through the gap as a sliver.
+function makeHull(widthMap) {
+  const m = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uOutline = { value: OUTLINE_W };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uOutline;' + (widthMap ? '\nattribute float _outline;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * uOutline' + (widthMap ? ' * _outline;' : ';'));
+  };
+  m.customProgramCacheKey = () => widthMap ? 'hullW' : 'hull';
+  return m;
+}
+const hullMat = makeHull(false), hullMatW = makeHull(true);
 const hulls = [];
 
 // one directional key light; intensity PI makes the lit band exactly the palette colour
@@ -131,21 +138,26 @@ const gradient = (() => {
 })();
 const rimUniforms = { uRimColor: { value: new THREE.Color(RIM) }, uRimStrength: { value: 0.55 }, uLightDirView: { value: new THREE.Vector3() } };
 
-function toonFrom(src) {
+function toonFrom(src, crease) {
   const map = src.map; if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
   const m = new THREE.MeshToonMaterial({ map, gradientMap: gradient });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, rimUniforms);
+    // the crease map (_OUTLINE) also switches the rim off inside creases such as the armpits
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vCrease;' + (crease ? '\nattribute float _outline;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrease = ' + (crease ? '_outline;' : '1.0;'));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor; uniform float uRimStrength; uniform vec3 uLightDirView;')
+      .replace('#include <common>', '#include <common>\nvarying float vCrease;\nuniform vec3 uRimColor; uniform float uRimStrength; uniform vec3 uLightDirView;')
       .replace('#include <opaque_fragment>', `
         { vec3 vd = normalize(vViewPosition);
           float facing = abs(dot(normal, vd));
           float shadeSide = step(dot(normal, uLightDirView), ${BANDS_AT.toFixed(3)});
           float rim = step(facing, 0.33) * shadeSide;
-          outgoingLight = mix(outgoingLight, uRimColor, rim * uRimStrength); }
+          outgoingLight = mix(outgoingLight, uRimColor, rim * uRimStrength * vCrease); }
         #include <opaque_fragment>`);
   };
+  m.customProgramCacheKey = () => crease ? 'toonC' : 'toon';
   return m;
 }
 
@@ -187,7 +199,7 @@ function onLoaded(gltf) {
     if (o.isMesh) {
       o.frustumCulled = false;
       if (o.name.startsWith('Scout_Face')) { o.material = faceFrom(o.material); faceMesh = o; }
-      else o.material = toonFrom(o.material);
+      else o.material = toonFrom(o.material, !!o.geometry.attributes._outline);
       if (o.name.startsWith('prop_racquet') || o.parent?.name === 'prop_racquet') racquet = o;
       if (o.name.startsWith('prop_bat') || o.parent?.name === 'prop_bat') bat = o;
     }
@@ -195,7 +207,7 @@ function onLoaded(gltf) {
   rt = meta ? new ScoutRuntime(THREE, root, meta) : null;
   meshes.filter(o => !o.name.startsWith('Scout_Face')).forEach(o => {
     const h = o.clone();            // a SkinnedMesh clone shares the geometry and the skeleton
-    h.material = hullMat; h.name = o.name + '_outline'; h.frustumCulled = false;
+    h.material = o.geometry.attributes._outline ? hullMatW : hullMat; h.name = o.name + '_outline'; h.frustumCulled = false;
     o.parent.add(h); hulls.push(h);
   });
   scene.add(root);
