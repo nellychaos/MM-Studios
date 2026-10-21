@@ -1,12 +1,15 @@
 #!/bin/sh
-# Builds /workspace/scout-smash/dist-share (Scout Sixes, MM Studios): game files only, no sculpt data, no QA pages/shots/backups.
+# Builds the Scout Sixes share build (MM Studios): game files only, no sculpt data, no QA pages/shots/backups.
+# In the scout-games repo: sixes/tools/make_dist_share.sh [out dir, default ~/scout-games-deploy/sixes]. Needs three@0.169.0 and esbuild@0.24
+# in a node_modules on NODE_PATH. The deploy folder is outside the repo; its .vercel link stays there.
 set -e
-P=${P:-/workspace/scout-smash/prototype}; D=/workspace/scout-smash/dist-share
+HERE=$(cd "$(dirname "$0")/.." && pwd); REPO=$(cd "$HERE/.." && pwd)
+P=${P:-$HERE/prototype}; D=${1:-$HOME/scout-games-deploy/sixes}; SHARE=$HERE/art/share
 export NODE_PATH=${NODE_PATH:-/tmp/pp/node_modules}
-rm -rf "$D"; mkdir -p "$D/assets/ui"
+mkdir -p "$D"; find "$D" -mindepth 1 -maxdepth 1 ! -name .vercel -exec rm -rf {} +; mkdir -p "$D/assets/ui"
 cd "$P"
-HASH=$(cat config.js sim.js shotinput.js main.js src/*.js src/ui/*.js src/venues/*.js 2>/dev/null | md5sum | cut -c1-7)
-VER="v26.2-share · $(date +%Y-%m-%d) · $HASH"
+HASH=$(cat config.js sim.js shotinput.js main.js src/*.js src/ui/*.js src/venues/*.js 2>/dev/null | (md5sum 2>/dev/null || md5) | cut -c1-7)
+VER="v27.0-share · $(date +%Y-%m-%d) · $HASH"
 # app3d bundle with the Blender sculpt stubbed out (v24 body only)
 cat > /tmp/share_build.cjs <<'J'
 const { build } = require(process.env.NODE_PATH + '/esbuild');
@@ -22,14 +25,14 @@ cp /tmp/share_build.cjs "$P/.share_build.cjs"; OUT="$D/app3d.bundle.js" node "$P
 cp config.js sim.js shotinput.js main.js "$D/"
 sed "s|window.SS_VERSION = window.SS_VERSION \|\| 'v23-share (dev)'|window.SS_VERSION = '$VER'|" index.html > "$D/index.html"
 cp assets/textures.js assets/audio.bundle.js assets/ui.css assets/LICENSES.md "$D/assets/"
-cp -r assets/lightmaps assets/audio assets/fonts assets/textures assets/models "$D/assets/"
+cp -r assets/lightmaps assets/audio assets/fonts assets/textures "$D/assets/"; [ -d assets/models ] && cp -r assets/models "$D/assets/" # the old glTF rabbits (?model=gltf) only
 rm -f "$D"/assets/textures/*.md
 cp -r assets/ui/logo "$D/assets/ui/"
 cp assets/ui/logo/logo-c-roundel.svg "$D/favicon.svg"
 cp assets/ui/mm-ears.png assets/ui/mm-ears-cream.png "$D/assets/ui/"  # publisher credit mark (never the wordmark)
-cp /workspace/scout-smash/art/share/favicon-32.png /workspace/scout-smash/art/share/apple-touch-icon.png /workspace/scout-smash/art/share/og.png /workspace/scout-smash/art/share/icon-192.png /workspace/scout-smash/art/share/icon-512.png "$D/"
-cp /workspace/scout-smash/art/share/apple-touch-icon-167.png /workspace/scout-smash/art/share/apple-touch-icon-152.png /workspace/scout-smash/art/share/icon-512-maskable.png "$D/"  # v26.1 opaque full-bleed icons
-mkdir -p "$D/launch" && cp /workspace/scout-smash/art/share/launch/launch-*.png "$D/launch/"  # v26.1 iOS home-screen launch images
+cp "$SHARE"/favicon-32.png "$SHARE"/apple-touch-icon.png "$SHARE"/og.png "$SHARE"/icon-192.png "$SHARE"/icon-512.png "$D/"
+cp "$SHARE"/apple-touch-icon-167.png "$SHARE"/apple-touch-icon-152.png "$SHARE"/icon-512-maskable.png "$D/"  # v26.1 opaque full-bleed icons
+mkdir -p "$D/launch" && cp "$SHARE"/launch/launch-*.png "$D/launch/"  # v26.1 iOS home-screen launch images
 cp manifest.webmanifest "$D/"  # v25.1 Scout Sixes
 cat > "$D/vercel.json" <<'J'
 { "headers": [
@@ -37,8 +40,16 @@ cat > "$D/vercel.json" <<'J'
   { "source": "/(.*).js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] },
   { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] } ] }
 J
+# the shared pieces: the Scout rig (assets/scout), the MM Studios core at /core/ and the venue textures at /smash/assets/venues/
+# (../../core/ and ../../smash/ from the game's index.html resolve there on the site root)
+cp -r assets/scout "$D/assets/"
+mkdir -p "$D/core" && cp "$REPO"/core/games.js "$REPO"/core/mm-studios-core.js "$REPO"/core/mm-studios-ui.js "$D/core/" && cp -r "$REPO"/core/brand "$D/core/"
+mkdir -p "$D/smash/assets" && cp -r "$REPO"/smash/assets/venues "$D/smash/assets/"
+cp shotlab.html "$D/"
+printf '.env*\n.gitignore\n.vercel\n' > "$D/.vercelignore"; rm -f "$D/.env.local" # the CLI writes a token into .env.local on link: never upload it
 find "$D" -name '*.bak*' -delete
 ! grep -rl "SCULPT_DATA = {" "$D" >/dev/null || { echo "sculpt data leaked"; exit 1; }
-! grep -rIil "magicmarkets\|scout smash" "$D" || { echo "old brand text in dist"; exit 1; }
+! grep -rIil "magicmarkets\|scout smash" "$D" --exclude-dir=core --exclude-dir=smash || { echo "old brand text in dist"; exit 1; }
+! grep -rIl "Boxing Day\|Kookaburra\|Dukes" "$D" --exclude-dir=core --exclude-dir=smash --include='*.js' --include='*.html' --include='*.css' || { echo "real names in dist"; exit 1; }
 ! ls "$D"/assets/ui/mm-wordmark* >/dev/null 2>&1 || { echo "wordmark shipped"; exit 1; }
 echo "$VER"; du -sh "$D"; find "$D" -type f | wc -l
