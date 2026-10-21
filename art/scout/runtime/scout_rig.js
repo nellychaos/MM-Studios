@@ -46,7 +46,7 @@ export class ScoutRuntime {
   }
 
   restore(clip) {
-    if (clip !== undefined && clip !== this._lastClip) { this._snap = null; return; }
+    if (clip !== undefined && clip !== this._lastClip) { this._snap = null; this.resetSprings(); return; }
     if (!this._snap) return;
     for (const [n, b] of Object.entries(this.bones)) {
       const r = this._snap[n];
@@ -183,11 +183,20 @@ export class ScoutRuntime {
 
   // ---- layer 3: springs --------------------------------------------------------------------------
   _accel(key, p, dt) {
-    const h = this.hist[key] || (this.hist[key] = { p: p.clone(), v: new this.T.Vector3() });
-    const v = p.clone().sub(h.p).divideScalar(Math.max(dt, 1e-3));
-    const a = v.clone().sub(h.v).divideScalar(Math.max(dt, 1e-3));
-    h.p.copy(p); h.v.copy(v);
-    return a;
+    // finite differences are noisy at uneven frame rates: low-pass the velocity and the acceleration
+    const T = this.T, d = Math.max(dt, 1e-3), k = 1 - Math.exp(-d * 30);
+    const h = this.hist[key] || (this.hist[key] = { p: p.clone(), v: new T.Vector3(), a: new T.Vector3() });
+    const v = p.clone().sub(h.p).divideScalar(d);
+    const vf = h.v.clone().lerp(v, k);
+    const a = vf.clone().sub(h.v).divideScalar(d);
+    h.a.lerp(a, k);
+    h.p.copy(p); h.v.copy(vf);
+    return h.a.clone();
+  }
+  resetSprings() {
+    this.hist = {};
+    for (const side of ['L', 'R']) for (const s of this.spring[side]) { s.x = [0, 0]; s.v = [0, 0]; }
+    this.spring.tail = { x: [0, 0], v: [0, 0] };
   }
   _step(s, drive, hz, zeta, gain, dt) {
     const w = 2 * Math.PI * hz, k = w * w, c = 2 * zeta * w, n = 4, h = Math.min(dt, 0.05) / n, cl = this.opts.earClampDeg;

@@ -65,8 +65,45 @@ class Tracks:
         ch = clip.get('chain')
         self.window = ch['window'] if ch else None
         self.contact = clip.get('contact')
+        self._build_rq(clip, defaults)
+        self.state = {'R': None, 'L': None}      # last frame's arm choices (temporal coherence)
+        self.cont = 1.0                           # continuity weight (raised between key poses)
         self.prop = clip.get('prop', 'racquet')
         self.lead = ch['lead'] if ch else {}
+
+    def _build_rq(self, clip, defaults):
+        """The racquet or bat orientation as one rotation track. Interpolating the shaft and face vectors one
+        component at a time passes near zero between keys that differ by a large angle, and the normalized
+        direction then swings frame to frame. Aligned quaternions on monotone curves turn smoothly instead."""
+        fr = sorted({k['f'] for k in clip['keys'] if 'shaft' in k or 'face' in k})
+        if not fr:
+            fr = [0]
+        qs, prev = [], None
+        for f in fr:
+            sh = V(self._sample_vec('shaft', f))
+            fc = V(self._sample_vec('face', f))
+            q = R.frame_from(sh, fc).to_quaternion()
+            if prev is not None and prev.dot(q) < 0:
+                q.negate()
+            qs.append((f, (q.w, q.x, q.y, q.z)))
+            prev = q
+        self.keys['rq'] = qs
+
+    def _sample_vec(self, name, f):
+        ks = self.keys[name]
+        for t, v in ks:
+            if t == f:
+                return v
+        return self.sample(name, f)
+
+    def racquet(self, f):
+        """(shaft, face) at frame f from the rotation track."""
+        q = V(self.sample('rq', f))
+        from mathutils import Quaternion as Q
+        qq = Q((q[0], q[1], q[2], q[3])) if len(q) == 4 else Q()
+        qq.normalize()
+        M3 = qq.to_matrix()
+        return M3.col[1].copy(), M3.col[2].copy()
 
     def sample(self, name, f):
         ks = self.keys[name]
@@ -90,8 +127,10 @@ def heading_rot(deg):
     return Matrix.Rotation(math.radians(deg), 3, 'Z')
 
 
-def solve_frame(rig, T, f):
-    """Pose the rig at frame f (0-based). Returns metrics for the frame."""
+def solve_frame(rig, T, f, fixed=None, arms='solve'):
+    """Pose the rig at frame f (0-based). Returns metrics for the frame.
+    fixed: {'R': params, 'L': params} from the smoothed first pass, or None to search (with continuity)."""
+    fixed = fixed or {}
     R.reset_pose(rig)
     rx, ry, ryaw = T.sample('root', f)
     root = rig.pose.bones['root']
@@ -130,17 +169,55 @@ def solve_frame(rig, T, f):
         b, hd, heel, air, toe = feet[side]
         met['leg' + side] = R.solve_leg_full(rig, side, ball=(b.x, b.y), heading=hd, heel=heel, toe=toe, air=air)
     R.upd()
+    if arms == 'skip':
+        R.signature_ears(rig)
+        oL, bL, oR, bR = T.sample('ears', f)
+        add_ears(rig, 'L', oL, bL)
+        add_ears(rig, 'R', oR, bR)
+        R.upd()
+        return met
+    if arms == 'left':
+        _solve_left(rig, T, f, met, W, Wd, fixed)
+        R.signature_ears(rig)
+        oL, bL, oR, bR = T.sample('ears', f)
+        add_ears(rig, 'L', oL, bL)
+        add_ears(rig, 'R', oR, bR)
+        R.upd()
+        return met
     # hitting arm (right paw holds the racquet or bat)
-    grip, shaft, face = W(T.sample('grip', f)), Wd(T.sample('shaft', f)), Wd(T.sample('face', f))
+    sh_c, fc_c = T.racquet(f)
+    grip, shaft, face = W(T.sample('grip', f)), Wd(sh_c), Wd(fc_c)
     ftol = T.sample('ftol', f)[0]
     sweet = None
-    if T.contact is not None and abs(f - T.contact) <= 1:
+    if T.contact is not None and f == T.contact:
         # at contact the racquet head (sweet spot) must be on the ball: keep it fixed, let the shaft and face move a little
         ftol = min(ftol, 20.0)
         sweet = grip + shaft.normalized() * SWEET[T.prop]
     met['armR'] = R.solve_arm_full(rig, 'R', grip=grip, shaft=shaft, face=face, pole=Wd(T.sample('pole', f)), face_tol=ftol,
-                                   shaft_tol=28.0 if sweet is not None else 16.0, sweet=sweet, sweet_len=SWEET[T.prop])
+                                   shaft_tol=28.0 if sweet is not None else 16.0, sweet=sweet, sweet_len=SWEET[T.prop],
+                                   prev=dict(T.state['R'], w=T.cont) if T.state['R'] else None,
+                                   fixed=None if sweet is not None else fixed.get('R'))
+    T.state['R'] = met['armR']['params']
+    _solve_left(rig, T, f, met, W, Wd, fixed)
+    R.signature_ears(rig)
+    oL, bL, oR, bR = T.sample('ears', f)
+    add_ears(rig, 'L', oL, bL)
+    add_ears(rig, 'R', oR, bR)
+    R.upd()
+    return met
+
+
+def _solve_left(rig, T, f, met, W=None, Wd=None, fixed=None):
+    fixed = fixed or {}
+    if W is None:
+        rx, ry, ryaw = T.sample('root', f)
+        Mroot = Matrix.Translation(V((rx, ry, 0))) @ heading_rot(ryaw).to_4x4()
+        W = lambda p: Mroot @ V(p)
+        Wd = lambda d: Mroot.to_3x3() @ V(d)
     # left paw: on the handle, free, or a blend
+    sh_c, fc_c = T.racquet(f)
+    shaft, face = Wd(sh_c), Wd(fc_c)
+    grip = W(T.sample('grip', f))
     off, on = T.sample('two', f)
     on = max(0.0, min(1.0, on))
     sh = shaft.normalized()
@@ -154,17 +231,13 @@ def solve_frame(rig, T, f):
         gpaw = rig.pose.bones['hand_R_prop'].matrix.translation + a_sh * off
         paw = free_p.lerp(gpaw, on)
         met['armL'] = R.solve_arm_full(rig, 'L', grip=paw, shaft=a_sh, face=-a_face, pole=Wd(T.sample('freePole', f)), face_tol=90.0,
-                                       shaft_tol=30.0)   # a mitten paw need not lie exactly along the handle
+                                       shaft_tol=30.0,   # a mitten paw need not lie exactly along the handle
+                                       prev=T.state['L'], fixed=fixed.get('L'))
     else:
         fd = Wd(T.sample('freeDir', f))
         met['armL'] = R.solve_arm_full(rig, 'L', paw=paw, hand_dir=fd, hand_rot=R.frame_from(fd, V((0, -1, 0.3))),
-                                       pole=Wd(T.sample('freePole', f)), relaxed=True)
-    R.signature_ears(rig)
-    oL, bL, oR, bR = T.sample('ears', f)
-    add_ears(rig, 'L', oL, bL)
-    add_ears(rig, 'R', oR, bR)
-    R.upd()
-    return met
+                                       pole=Wd(T.sample('freePole', f)), relaxed=True, prev=T.state['L'], fixed=fixed.get('L'))
+    T.state['L'] = met['armL']['params']
 
 
 def Euler3(x, y, z):
@@ -218,25 +291,117 @@ def spring_series(drive, hz, zeta, gain, loops=1):
     return out
 
 
+def smooth_params(chosen, loop, contact):
+    """Smooth the arm choices (elbow swivel, face roll, shaft cone) over time with a 1-4-6-4-1 kernel.
+    The search picks from a grid, so frame-to-frame choices can step; the smoothed values are continuous."""
+    n = len(chosen)
+    kern = (1, 4, 6, 4, 1)
+    out = []
+    for f in range(n):
+        d = {}
+        for arm in ('R', 'L'):
+            p = {}
+            for key in ('phi', 'roll', 'da', 'db', 'twist'):
+                acc = wsum = 0.0
+                for j, kw in enumerate(kern):
+                    g = f + j - 2
+                    if loop:
+                        g %= n
+                    elif g < 0 or g >= n:
+                        continue
+                    acc += kw * chosen[g][arm][key]
+                    wsum += kw
+                p[key] = acc / wsum
+            d[arm] = p
+        out.append(d)
+    return out
+
+
+def pose_frame(rig, T, f, qtracks, n, loop, keymet=None):
+    """Body solved, arms interpolated from the key poses, left paw re-solved when it is on the handle."""
+    met = solve_frame(rig, T, f, arms='skip')
+    if f == 0:
+        R.LAST_TWIST.update(L=None, R=None)
+    for b, seq in qtracks.items():
+        rig.pose.bones[b].rotation_quaternion = sample_q(seq, f, n, loop)
+    R.upd()
+    if not keymet:
+        R.clamp_wrist(rig, 'R')
+    if T.sample('two', f)[1] >= 0.95:   # fully on the handle: solve; leaving or joining: interpolate (no jump)
+        _solve_left(rig, T, f, met)
+    else:
+        if not keymet:
+            R.clamp_wrist(rig, 'L')
+        met['armL'] = R.wrist_metrics(rig, 'L')
+    met['armR'] = keymet['armR'] if keymet else R.wrist_metrics(rig, 'R')
+    return met
+
+
+ARM_BONES = {s: [f'shoulder{s}', f'upperArm{s}', f'lowerArm{s}', f'lowerArmTwist{s}', f'hand{s}'] for s in ('L', 'R')}
+
+
+def sample_q(seq, f, n, loop):
+    """Monotone cubic through hemisphere-aligned quaternions at key frames (normalized)."""
+    ts = [t for t, _ in seq]
+    vs = [v for _, v in seq]
+    if len(seq) == 1:
+        q = Quaternion(vs[0])
+    else:
+        if loop:
+            ts = [t - n for t in ts[-3:-1]] + ts + [t + n for t in ts[1:3]]
+            vs = vs[-3:-1] + vs + vs[1:3]
+            f = f % n
+        q = Quaternion(tuple(pchip(ts, [v[i] for v in vs], f) for i in range(4)))
+    q.normalize()
+    return q
+
+
 def bake_clip(rig, clip, defaults):
-    """Solve every frame, simulate ears and tail, key the action. Returns clip metadata with metrics."""
+    """Solve the key frames (and contact) with the full solvers, then build every frame: the body and legs
+    are solved per frame (smooth inputs, unique analytic IK, feet planted); the arms are interpolated between
+    the solved key poses as joint rotations (the way an animator keys a swing), so the racquet follows a
+    smooth arc and cannot twitch; a left paw on the handle is re-solved each frame so it stays on the handle.
+    Then the ears and tail are simulated and the action is keyed."""
     T = Tracks(clip, defaults)
     n = clip['frames']
+    loop = clip.get('loop', False)
+    keyf = sorted({k['f'] for k in clip['keys'] if 0 <= k['f'] < n} | ({T.contact} if T.contact is not None else set()))
+    keyq, keymet = {}, {}
+    T.cont = 5.0   # neighbouring key poses should share an arm configuration whenever the wrist allows it
+    for _ in range(2 if loop else 1):
+        for f in keyf:
+            keymet[f] = solve_frame(rig, T, f)
+            keyq[f] = {b: rig.pose.bones[b].rotation_quaternion.copy() for s in ('L', 'R') for b in ARM_BONES[s]}
+    qtracks = {}
+    for b in ARM_BONES['L'] + ARM_BONES['R']:
+        seq, prev = [], None
+        for f in keyf:
+            q = keyq[f][b].copy()
+            if prev is not None and prev.dot(q) < 0:
+                q.negate()
+            seq.append((f, (q.w, q.x, q.y, q.z)))
+            prev = q
+        qtracks[b] = seq
+    T.cont = 1.0
+    T.state = {'R': None, 'L': None}
+    if loop:   # settle the left-paw continuity state over one loop first
+        for f in range(n):
+            pose_frame(rig, T, f, qtracks, n, loop)
+
     act = R.new_action(rig, clip['name'])
     ear_pts = {'L': [], 'R': []}
     ear_rot = {'L': [], 'R': []}
     tail_pts, tail_rot = [], []
     mets = []
     for f in range(n):
-        mets.append(solve_frame(rig, T, f))
+        mets.append(pose_frame(rig, T, f, qtracks, n, loop, keymet.get(f)))
         for side in ('L', 'R'):
-            m = rig.pose.bones[f'ear{side}0'].matrix
-            ear_pts[side].append(m.translation.copy())
+            m_ = rig.pose.bones[f'ear{side}0'].matrix
+            ear_pts[side].append(m_.translation.copy())
             ear_rot[side].append(rig.pose.bones['head'].matrix.to_3x3())
         tm = rig.pose.bones['tail'].matrix
         tail_pts.append(tm.translation.copy())
         tail_rot.append(rig.pose.bones['hips'].matrix.to_3x3())
-    loop = clip.get('loop', False)
 
     def accel(pts, i):
         if loop:
@@ -251,17 +416,19 @@ def bake_clip(rig, clip, defaults):
         drive = []
         for i in range(n):
             a = ear_rot[side][i].transposed() @ accel(ear_pts[side], i)   # head local: X left, Y up, Z front
-            out = -k * a.x + 0.35 * a.y
-            back = a.z + 0.55 * a.y
-            drive.append((out / 9.81, back / 9.81))
+            drive.append(((-k * a.x + 0.35 * a.y) / 9.81, (a.z + 0.55 * a.y) / 9.81))
         springs[side] = [spring_series(drive, hz, EAR_ZETA, EAR_GAIN_DEG, loops=3 if loop else 1) for hz in EAR_HZ]
     tdrive = []
     for i in range(n):
         a = tail_rot[i].transposed() @ accel(tail_pts, i)
         tdrive.append((a.x / 9.81, a.y / 9.81))
     tail = spring_series(tdrive, 3.0, 0.3, 8.0, loops=3 if loop else 1)
+    T.state = {'R': None, 'L': None}
+    if loop:
+        for f in range(n):
+            pose_frame(rig, T, f, qtracks, n, loop)
     for f in range(n):
-        solve_frame(rig, T, f)
+        pose_frame(rig, T, f, qtracks, n, loop)
         for side in ('L', 'R'):
             k = 1 if side == 'L' else -1
             for i in range(3):
@@ -279,7 +446,7 @@ def bake_clip(rig, clip, defaults):
                 notes=clip.get('notes', ''))
     if 'contact' in clip:
         f = clip['contact']
-        solve_frame(rig, T, f)
+        pose_frame(rig, T, f, qtracks, n, loop)
         sock = rig.pose.bones['hand_R_prop'].matrix
         ss = sock.translation + sock.to_3x3() @ V((0, SWEET[meta['prop']], 0))
         meta['contact'] = f + 1
