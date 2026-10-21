@@ -30,6 +30,10 @@ for name in (os.environ['REBAKE'].split(',') if os.environ.get('REBAKE') else ('
         continue
     act = bpy.data.actions[name]
     rig.animation_data.action = act
+    if name not in meta['clips']:   # a clip not built yet: take contact and prop from its definition
+        import scout_clips as _C
+        _d = {c['name']: c for c in _C.CLIPS}[name]
+        meta['clips'][name] = dict(prop=_d.get('prop', 'racquet'), contact=(_d['contact'] + 1) if 'contact' in _d else None)
     a, b = int(act.frame_range[0]), int(act.frame_range[1])
     pts = {'head': [], 'pawL': [], 'ear': []}
     prop_len = 0.50 if meta['clips'][name].get('prop') == 'bat' else 0.48

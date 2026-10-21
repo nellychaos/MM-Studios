@@ -121,6 +121,105 @@
         "foot_err_max_cm": 0.0
       }
     },
+    "backhand_slice": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "One-handed backhand slice. The right foot steps across, shoulders turn fully side-on with the racquet high behind the left shoulder and the left paw on the throat, then a high-to-low swing with an open face, contact in front of the right foot, the hips stay closed, the left arm goes back for balance, and the follow-through extends toward the target.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        0.3601,
+        -0.4597,
+        0.6192
+      ],
+      "contact_point_gltf": [
+        0.3601,
+        0.6192,
+        0.4597
+      ],
+      "metrics": {
+        "wrist_flex_max": 67.8,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 0.2,
+        "left_paw_err_max_cm": 4.5,
+        "left_wrist_flex_max": 67.6,
+        "reach_max": 1.005,
+        "wrist_want_over_max": 0.1,
+        "clamped_frames": 3,
+        "knee_max": 109.7,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "volley_fh": {
+      "frames": 24,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Forehand volley at the net. A small shoulder turn (no backswing), the racquet head up, a short punch in front of the body while the left foot steps forward into the ball, then a short follow-through and back to the net ready position.",
+      "contact": 13,
+      "contact_time": 0.43333,
+      "contact_point_blender": [
+        -0.4195,
+        -0.4801,
+        0.8608
+      ],
+      "contact_point_gltf": [
+        -0.4195,
+        0.8608,
+        0.4801
+      ],
+      "metrics": {
+        "wrist_flex_max": 64.3,
+        "wrist_dev_max": 29.8,
+        "forearm_twist_max": 84.8,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 61.3,
+        "reach_max": 0.733,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 103.0,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "volley_bh": {
+      "frames": 24,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Backhand volley at the net, one-handed. The left paw guides the racquet back on the throat, the right foot steps across into the ball, a short punch with the face slightly open, the left arm goes back for balance, then back to the net ready position.",
+      "contact": 13,
+      "contact_time": 0.43333,
+      "contact_point_blender": [
+        0.4011,
+        -0.4795,
+        0.8606
+      ],
+      "contact_point_gltf": [
+        0.4011,
+        0.8606,
+        0.4795
+      ],
+      "metrics": {
+        "wrist_flex_max": 60.1,
+        "wrist_dev_max": 29.4,
+        "forearm_twist_max": 84.8,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 69.7,
+        "reach_max": 0.921,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 105.7,
+        "foot_err_max_cm": 0.0
+      }
+    },
     "serve": {
       "frames": 56,
       "loop": false,
@@ -152,6 +251,39 @@
         "clamped_frames": 0,
         "knee_max": 123.7,
         "foot_err_max_cm": 0.0
+      }
+    },
+    "smash": {
+      "frames": 46,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Overhead smash. Turn side-on as the right foot drops back, the racquet goes straight up behind the head while the left arm points at the ball, trophy, racquet drop, a hop off both feet, contact high in front at full reach with the left arm pulled down, pronation, land on the left foot with the right leg kicking back, recover to ready.",
+      "contact": 27,
+      "contact_time": 0.9,
+      "contact_point_blender": [
+        -0.0998,
+        -0.3207,
+        1.6198
+      ],
+      "contact_point_gltf": [
+        -0.0998,
+        1.6198,
+        0.3207
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 82.6,
+        "grip_err_max_cm": 0.2,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 67.6,
+        "reach_max": 0.938,
+        "wrist_want_over_max": 1.0,
+        "clamped_frames": 1,
+        "knee_max": 124.2,
+        "foot_err_max_cm": 0.8
       }
     },
     "bat_stance": {
