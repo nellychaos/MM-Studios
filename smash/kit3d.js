@@ -59,11 +59,15 @@ function text(g, t, x, y, size, weight, col, max, italic, rot = 0) {
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 // racquet geometry numbers (metres): the head from config (square inches, aspect), a fixed handle, frame sizes per livery
+// The string-bed centre stays where prop_racquet had it (0.48 m along +Y from the grip centre): the rig's contact warp aims
+// that point at the ball (contact_point_gltf in scout_anims.json). So the head grows round a fixed centre, and the racquets
+// come out 3-6% longer than config.length; config.length still drives the physics.
+export const HEAD_CENTRE_Y = 0.48;
 function shape(id, R) {
   const L = RACQUET_LIVERY[id] || RACQUET_LIVERY.carrot100, aspect = 1.32;
   const area = (R.head || 100) * 6.4516e-4, b = Math.sqrt(area / (Math.PI * aspect)), a = b * aspect;  // inner string bed half-sizes
-  const fw = 0.0125, len = R.length || 0.686, butt = -0.072, top = butt + len;                          // frame width in the face plane
-  const ac = a + fw / 2, bc = b + fw / 2, yc = top - a - fw;                                            // frame centreline
+  const fw = 0.0125, yc = HEAD_CENTRE_Y, butt = -0.05, top = yc + a + fw;                               // fw: frame width in the face plane
+  const ac = a + fw / 2, bc = b + fw / 2;                                                               // frame centreline
   return { L, a, b, ac, bc, yc, fw, beam: L.beam, butt, top, yHandle: 0.085, yShaft: yc - ac * 0.93 - 0.075 };
 }
 
@@ -158,6 +162,16 @@ function octo(THREE, y0, y1, hx0, hz0, hx1, hz1, rows = 1) {
   return g;
 }
 
+// One atlas per racquet and string setup, so the whole racquet is one mesh and one material:
+//   rows 0-1/8: the frame livery; rows 1/8-1/4, first 1/16 of the width: one grip tile; rows 1/4-1: the string bed (aspect 1.32)
+const STR_W = (aw, ah) => (ah * 0.75 / 1.32) / aw;
+function kitAtlas(id, R, strings, W, H) {
+  const c = canvas(W, H), g = c.getContext('2d');
+  g.drawImage(frameAtlas(id), 0, 0, W, H / 8);
+  const grip = gripAtlas(id); for (let x = 0; x < W / 16; x += H / 8) g.drawImage(grip, x, H / 8, H / 8, H / 8);
+  g.drawImage(stringAtlas(id, R, strings, 512), 0, H / 4, STR_W(W, H) * W, H * 0.75);
+  return c;
+}
 const TEX = new Map();
 function texFor(THREE, key, make, setup) { if (TEX.has(key)) return TEX.get(key); const t = new THREE.CanvasTexture(make()); t.colorSpace = THREE.SRGBColorSpace; if (setup) setup(t); TEX.set(key, t); return t; }
 
@@ -165,10 +179,10 @@ function texFor(THREE, key, make, setup) { if (TEX.has(key)) return TEX.get(key)
 export function buildRacquet(THREE, id, opts = {}) {
   const R = { ...DEF_R, ...(opts.cfg || {}) }, S = shape(id, R), L = S.L, lo = opts.lod === 'lo';
   const grp = new THREE.Group(); grp.name = 'racquet_' + id; grp.userData = { id, kit: true };
-  const frameT = texFor(THREE, 'frame_' + id, () => frameAtlas(id), t => { t.anisotropy = 4; });
-  const gripT = texFor(THREE, 'grip_' + id, () => gripAtlas(id), t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); });
-  const strT = texFor(THREE, 'str_' + id + '_' + (opts.strings || 'poly') + '_' + (R.mains) + 'x' + (R.crosses), () => stringAtlas(id, R, opts.strings), t => { t.anisotropy = 4; });
-  const frameMat = kitToon(THREE, frameT, { spec: 0.35 }), gripMat = kitToon(THREE, gripT, { spec: 0 });
+  const AW = lo ? 1024 : 2048, AH = AW / 2;
+  const atlas = texFor(THREE, ['kit', id, opts.strings || 'poly', R.mains, R.crosses, AW].join('_'), () => kitAtlas(id, R, opts.strings, AW, AH), t => { t.anisotropy = 4; });
+  // one material: the toon look, a small highlight, and the strings cut out by alpha (alpha to coverage keeps them soft far away)
+  const mat = kitToon(THREE, atlas, { spec: 0.28, alphaTest: 0.04, side: THREE.DoubleSide }); mat.alphaToCoverage = true;
   // the head: one closed sweep round the ellipse, starting at 12 o'clock and running clockwise seen from the face (+Z)
   const N = lo ? 56 : 120, P = lo ? 8 : 12, ring = [];
   for (let i = 0; i < N; i++) { const s = i / N, a = s * Math.PI * 2; ring.push([S.bc * Math.sin(a), S.yc + S.ac * Math.cos(a), 1]); }
@@ -186,20 +200,18 @@ export function buildRacquet(THREE, id, opts = {}) {
   const buttGeo = octo(THREE, S.butt, S.butt + 0.008, 0.0172, 0.0148, 0.0172, 0.0148, 1);
   const pin = (g, u, v) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, u, v); return g; };
   const frameGeo = mergeGeometries([head, ...arms, pin(shaftGeo, 0.2, 0.52), pin(buttGeo, 0.05, 0.12)]); [head, ...arms, shaftGeo, buttGeo].forEach(g => g.dispose());
-  const frame = new THREE.Mesh(frameGeo, frameMat); frame.name = 'frame';
-  const handleGeo = octo(THREE, S.butt + 0.008, S.yHandle, 0.0162, 0.0138, 0.0152, 0.0128, 6);
-  const handle = new THREE.Mesh(handleGeo, gripMat); handle.name = 'grip';
+  const remap = (geo, fn) => { const a = geo.attributes.uv; for (let i = 0; i < a.count; i++) { const [u, v] = fn(a.getX(i), a.getY(i)); a.setXY(i, u, v); } return geo; };
+  remap(frameGeo, (u, v) => [u, 0.875 + v * 0.125]);
+  const handleGeo = remap(octo(THREE, S.butt + 0.008, S.yHandle, 0.0162, 0.0138, 0.0152, 0.0128, 6), (u, v) => [u / 16, 0.75 + ((v * 3) % 1) * 0.125]);
   // the string bed: an ellipse in the face plane, transparent between the strings
   const shapeE = new THREE.Shape(); shapeE.absellipse(0, S.yc, S.b, S.a, 0, Math.PI * 2, false, 0);
-  const strGeo = new THREE.ShapeGeometry(shapeE, lo ? 24 : 48), sp = strGeo.attributes.position, suv = strGeo.attributes.uv;
-  for (let i = 0; i < sp.count; i++) suv.setXY(i, (sp.getX(i) + S.b) / (2 * S.b), (sp.getY(i) - S.yc + S.a) / (2 * S.a));
-  const strings = new THREE.Mesh(strGeo, new THREE.MeshBasicMaterial({ map: strT, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-  strings.name = 'strings'; strings.renderOrder = 3;
-  grp.add(frame, handle, strings);
-  if (opts.outline !== false) {
-    const line = new THREE.Color(L.line), w = opts.outlineW ?? 0.0028;
-    for (const m of [frame, handle]) { const h = hull(THREE, m.geometry, line, w); h.name = m.name + '_outline'; grp.add(h); }
-  }
+  const strGeo = new THREE.ShapeGeometry(shapeE, lo ? 24 : 48), sp = strGeo.attributes.position, suv = strGeo.attributes.uv, sw = STR_W(AW, AH);
+  for (let i = 0; i < sp.count; i++) suv.setXY(i, (sp.getX(i) + S.b) / (2 * S.b) * sw, (sp.getY(i) - S.yc + S.a) / (2 * S.a) * 0.75);
+  const solid = mergeGeometries([frameGeo, handleGeo]), all = mergeGeometries([solid, strGeo]);
+  frameGeo.dispose(); handleGeo.dispose(); strGeo.dispose();
+  const racquet = new THREE.Mesh(all, mat); racquet.name = 'racquet'; grp.add(racquet);
+  if (opts.outline !== false) { const h = hull(THREE, solid, new THREE.Color(L.line), opts.outlineW ?? 0.0028); h.name = 'racquet_outline'; grp.add(h); }
+  solid.dispose();
   grp.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   grp.userData.tris = () => { let n = 0, c = 0; grp.traverse(o => { if (o.isMesh) { n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; c++; } }); return { tris: Math.round(n), calls: c }; };
   grp.userData.dispose = () => grp.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (!o.material.map) o.material.dispose(); } });
@@ -269,7 +281,7 @@ export async function ballCanvas(styleId, size = 'hi', base = ASSETS) {
   const S = BALL_STYLES[styleId] || BALL_STYLES.practice, img = await loadImg(base + (size === 'hi' ? 'ball_felt.webp' : 'ball_felt_s.webp'));
   const W = img.width, H = img.height, c = canvas(W, H), g = c.getContext('2d'); g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, W, H), a = d.data, F = hex(FELT.color), Sm = hex(FELT.seam);
-  for (let i = 0; i < a.length; i += 4) { const t = 0.86 + (a[i] / 255 - 0.5) * 2 * 0.32, s = a[i + 1] / 255;
+  for (let i = 0; i < a.length; i += 4) { const t = 0.97 + (a[i] / 255 - 0.5) * 2 * 0.22, s = a[i + 1] / 255;   // mean tone near 1: at 6-10 px it is one bright ball
     for (let ch = 0; ch < 3; ch++) a[i + ch] = Math.min(255, (F[ch] * t * (1 - s) + Sm[ch] * (0.92 + (a[i] / 255 - 0.5) * 0.2) * s) * 255); }
   g.putImageData(d, 0, 0);
   const mm = W / 210;                                                                      // pixels per millimetre round the equator
@@ -281,8 +293,10 @@ export async function ballCanvas(styleId, size = 'hi', base = ASSETS) {
 function hex(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
 
 // in-game: unlit, so the ball keeps the highest contrast in the frame; the map arrives when it has loaded
-export function ballMaterial(THREE, styleId, opts = {}) {
-  const m = new THREE.MeshBasicMaterial({ color: 0xffffff });
+// key: a venue surface key ('grass' | 'hard' | 'clay') or a ball style id; opts.mode 'practice' gives the practice ball
+export function ballMaterial(THREE, key, opts = {}) {
+  const styleId = BALL_STYLES[key] ? key : ballFor(key, opts.mode);
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff }); m.name = 'ball_' + styleId;
   ballCanvas(styleId, opts.size || 'lo', opts.base).then(c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.needsUpdate = true; }).catch(() => { m.color.set(FELT.color); });
   return m;
 }

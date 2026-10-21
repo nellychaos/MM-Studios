@@ -22,10 +22,12 @@ Scout Sixes builds its kit the same way for every item (`~/scout-smash-v22/proto
 | `burrow100` | Rabbolat Pure Hare-o 100 | Charcoal, white ink, teal accent, paw mark | 26 mm |
 | `ears110` | Warrenson Hyper Hopper 110 | Sky blue, navy ink and accent, stalk mark | 29 mm |
 
-- **Shape from the spec sheet:** the head's string bed comes from `head` (square inches, aspect 1.32) and the length from `length`, so the 97 is visibly smaller than the 110. Mains and crosses come from `mains` and `crosses`.
+- **Shape from the spec sheet:** the head's string bed comes from `head` (square inches, aspect 1.32), so the 97 is visibly smaller than the 110. Mains and crosses come from `mains` and `crosses`.
+- **The sweet spot stays put:** the string-bed centre sits 0.48 m along +Y from the grip centre, where `prop_racquet` had it, because the rig's contact warp aims that point at the ball (`contact_point_gltf`). The head grows round that centre, so the drawn racquets are 3-6% longer than `config.length`, which still drives the physics.
 - **Strings show the setup:** poly is grey, multifilament white, gut honey, hybrid gut mains with poly crosses (`STRING_LOOK`).
 - **Colours:** no frame uses the ball's yellow-green or brand orange (Scout holds the racquet; it must read against his fur). The livery colours are chosen away from the real models' trade dress.
-- **The model:** a rounded-rectangle profile swept round the head (one closed ring) and down two throat arms (an open throat), an octagonal shaft and handle, a flared butt, and an elliptical string bed. The head, throat, shaft and butt are one mesh on the frame atlas. Measured: 8.0k triangles with the outline (`lod: 'hi'`) or 2.7k (`lod: 'lo'`, phones), and 5 draw calls (frame, grip, strings, two outline hulls). Two players add 10 calls.
+- **The model:** a rounded-rectangle profile swept round the head (one closed ring) and down two throat arms (an open throat), an octagonal shaft and handle, a flared butt, and an elliptical string bed. Everything is one mesh on one atlas (frame livery, a grip tile, the string bed): the strings are cut out by alpha with alpha to coverage, so they stay soft far away. Measured: **2 draw calls** (the racquet and its outline hull), 8.0k triangles with the outline (`lod: 'hi'`, a 2048 x 1024 atlas) or 2.7k (`lod: 'lo'`, phones, a 1024 x 512 atlas).
+- **Brings its own material and outline:** the Smash toon (the same ramp and rim as `toonFrom`) and a world-space hull; it does not need `toonFrom` or `hullMat` from `render3d.js`. It is a plain group (not skinned), so it works on any cloned skeleton, LOD1 included: attach it to that clone's `hand_R_prop`. It is built at the model's own scale, like `prop_racquet`, and scales with Scout's 1.45x.
 - **The frame:** `+Y` from the grip centre toward the head, `+Z` the hitting face: the prop-socket frame of the Scout rig (`art/scout/ART_BRIEF.md` section 13). It attaches to `hand_R_prop` with no offset and sits where `prop_racquet` sat (checked side by side).
 - **The look:** the Smash toon (two bands, shade 0.62, the rim) with a small stepped highlight on the frame, as the Sixes kit; the outline is a deep shade of each frame colour, as the Sixes bats.
 
@@ -38,8 +40,8 @@ Scout Sixes builds its kit the same way for every item (`~/scout-smash-v22/proto
 | RABBOLAT, 3 | Paris (clay) | Terracotta | A paw print |
 | SCOUT, PRACTICE | Drills and the ball machine | Grey | Two ears |
 
-- **One base texture for all:** `smash/assets/kit/ball_felt.webp` (1024 x 512, 150 KB) and `ball_felt_s.webp` (256 x 128, 10 KB), made by `scripts/gen_ball.py`: felt tone, the seam mask (the classic tennis-ball curve, 3.8 mm wide), and height. The stamps are drawn at runtime on the felt panel farthest from the seam.
-- **In game:** `ballMaterial` is unlit (the ball keeps the highest contrast in the frame, STYLE.md 3.1) and keeps the dark 1.5 px ring from `decorateBall`. `spinBall` turns it round the sim's spin axis, with the rate capped at 22 rad/s, so the seam shows the spin's direction without strobing.
+- **One base texture for all:** `smash/assets/kit/ball_felt.webp` (1024 x 512, 150 KB) and `ball_felt_s.webp` (256 x 128, 10 KB), made by `scripts/gen_ball.py`: felt tone, the seam mask (the classic tennis-ball curve, 3.8 mm wide), and height. The stamps are drawn at runtime on the felt panel farthest from the seam. The felt's mean tone matches the ball colour, so at 6-10 px the ball reads as one bright ball.
+- **In game:** `ballMaterial(THREE, surfaceKey, { mode })` (or a style id) is unlit (the ball keeps the highest contrast in the frame, STYLE.md 3.1) and keeps the dark 1.5 px ring from `decorateBall`. `spinBall` turns it round the sim's spin axis, with the rate capped at 22 rad/s, so the seam shows the spin's direction without strobing.
 - **In menus:** `createBallHero` is a small lit WebGL ball: physical felt with sheen, a normal map from the felt height, neutral tone mapping (it keeps optic yellow saturated). It renders only while the page is visible.
 
 ## 4. Names for the legal check
