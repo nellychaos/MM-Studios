@@ -36,7 +36,15 @@ Step 4 keeps `scout-smash-playtest.vercel.app` working as a second address for S
 - `scout-sixes.vercel.app` keeps the same origin, so every Sixes streak, best innings and setting stays. The MM Studios core carries the old `ss_streak` into the shared streak on the first load.
 - A player who used `scout-smash.vercel.app` for Sixes reaches Smash after step 4, and their Sixes data stays on that origin. Option: the Smash page shows a one-line link "Looking for Scout Sixes?" when it finds `ss_*` keys, and passes them to Sixes in the address fragment (the hand-over page in `PLATFORM.md` section 1). It needs the Smash session. Without it, those players start a new streak.
 
-## Decisions for Nelson
+## Decisions (Nelson, 2026-10-21)
+
+- The Grok bot is already stopped (step 0 done).
+- Stay on the Hobby plan for now.
+- Publish both games now: Sixes as `scout-sixes`, Smash as `scout-smash` (this overrides the legal hold in `PLATFORM.md` decision 9).
+- Wait for the Scout session's cast clips before publishing. The cricket boards' text must also be fixed first (the build stops on SCOUT SMASH).
+- Each outward step still needs Nelson's yes in chat when it is due.
+
+## Questions that were asked
 
 1. **Grok bot:** stop it before step 2 (required).
 2. **Vercel plan:** stay on Hobby for now, or move the team to Pro before the links are shared.
