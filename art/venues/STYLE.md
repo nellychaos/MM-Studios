@@ -235,5 +235,5 @@ venue.update(dt, { G, S, now, score, W, H, camera });
 
 1. A frame-rate check on a real phone (an older iPhone and a mid-range Android). The budgets hold; the frame rate is not yet measured on a device.
 2. The opponent's cream fur sits close to the SW19 crowd creams in the Follow camera. If that hurts readability, darken the far-end wall band or give the opponent a light outline boost.
-3. The renderer integration (section 11) belongs to the game session; this branch does not edit `render3d.js`.
+3. Integrated into `smash/render3d.js` on main (2026-10-21, `a6968d6`). The live playtest on Vercel is not rebuilt yet: run `smash/tools/build_playtest.sh` and deploy when Nelson wants it out.
 4. Hard-court scuffs and grass footprints are baked into the wear maps only; live marks exist on clay.
