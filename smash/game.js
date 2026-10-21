@@ -67,7 +67,7 @@
     $('guides').onchange = () => { G.sel.guides = $('guides').value; store('sm_guides', G.sel.guides); };
     $('setSound').onchange = () => { if (G.audio) { G.audio.setEnabled($('setSound').value === '1'); store('sm_sound', $('setSound').value); } };
     $('setCam').onchange = () => { G.cam = +$('setCam').value; store('sm_cam', String(G.cam)); };
-    $('setR3').onchange = () => { G.r3 = $('setR3').value === '1'; store('sm_r3', G.r3 ? '1' : '0'); };
+    $('setR3').onchange = () => { G.r3 = $('setR3').value === '1'; store('sm_r3', G.r3 ? '1' : '0'); if (G.r3 && window.SmashLoad3D) window.SmashLoad3D(); };
     $('bMenu').onclick = () => openMenu();
     $('bCam').onclick = () => { G.cam = (G.cam + 1) % CAMS.length; store('sm_cam', String(G.cam)); toast('Camera: ' + CAMS[G.cam].name); };
     $('bSound').onclick = () => { if (!G.audio) return; G.audio.unlock(); const on = !G.audio.enabled(); G.audio.setEnabled(on); store('sm_sound', on ? '1' : '0'); toast(on ? 'Sound on' : 'Sound off'); };

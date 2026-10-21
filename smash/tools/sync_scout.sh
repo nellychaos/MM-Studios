@@ -1,8 +1,9 @@
 #!/bin/sh
 # Copy the current Scout model and runtime from the art folder (the source of truth) into the game.
+# The art folder is read from the main checkout, so this also works from a git worktree.
 set -e
 cd "$(dirname "$0")/.."
-A=../art/scout
+A="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/art/scout"
 cp "$A/scout.glb" "$A/scout_lod1.glb" "$A/scout_anims.json" assets/scout/
 cp "$A/runtime/scout_rig.js" assets/scout/runtime/
 echo "synced Scout from $A"

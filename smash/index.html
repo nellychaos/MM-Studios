@@ -182,8 +182,10 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
 <script type="module">
-  // the 3D renderer loads after the game; until it is ready (or if WebGL or the network fails) the 2D renderer draws everything
-  import('./render3d.js').then(() => window.SmashR3.init(document.getElementById('gl'), window.SMASH_CFG)).catch(e => console.warn('3D renderer not loaded:', e));
+  // the 3D renderer loads after the game, and only when 3D is on; until it is ready (or if WebGL or the network fails) the 2D renderer draws everything
+  let loading = null;
+  window.SmashLoad3D = () => loading || (loading = import('./render3d.js').then(() => window.SmashR3.init(document.getElementById('gl'), window.SMASH_CFG)).catch(e => console.warn('3D renderer not loaded:', e)));
+  if (window.__smash && window.__smash.r3) window.SmashLoad3D();
 </script>
 </body>
 </html>

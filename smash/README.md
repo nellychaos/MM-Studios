@@ -100,7 +100,9 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 | `racquet.js` | Racquet impact physics: effective mass, apparent COR, pace, spin, twist, strings and tension. Pure, deterministic |
 | `sim.js` | One point: serve, faults and lets, rally rules, movement assist, two-phase WASD, split step, dive, contact model (`shotModel`, `serveModel`), opponent AI with shot mixes, demo bot (`read: true` = reads the ball) |
 | `scoring.js` | Tennis scoring: deuce and advantage, tiebreaks, sets, break/set/match point calls |
-| `game.js`, `index.html` | Canvas renderer (perspective, five cameras), input, HUD, screens, match flow |
+| `game.js`, `index.html` | The 2D greybox renderer (perspective, five cameras), input, HUD, overlays, screens, match flow |
+| `render3d.js` | The three.js renderer: the Scout model with toon shading, sim-timed stroke clips, the stadium. It draws the world; `game.js` keeps drawing the overlays on top with the same camera |
+| `assets/scout/`, `tools/sync_scout.sh` | A copy of the Scout model, clips and rig runtime. The source of truth is `../art/scout/` (the art session). Run `sh tools/sync_scout.sh` to copy the newest export |
 | `daily.js`, `touch.js` | Daily Tiebreak rules and storage; the phone thumb pad |
 | `lab.js`, `lab.html` | Rally Lab: side view, top view with scatter, timing sweep, surface and racquet comparisons |
 | `test.js`, `tools/balance.js`, `tools/variety.js`, `tools/tempo.js` | Checks, the balance sweep, what each opponent sends Scout, and rally tempo per surface |
@@ -121,3 +123,13 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 - The drag-shape thresholds (whip ratio 1.3, stop ratio 0.35, hook 5 px) are first guesses and need a playtest.
 - No change of ends, no doubles, no wind, no sound, no art. Scout is a capsule with ears.
 - No shared leaderboard yet: daily results stay on the device. The sim is deterministic, so a server can replay a seed plus an input log to verify a score.
+
+## The 3D renderer
+
+- **On by default.** Settings > Graphics switches to the 2D greybox, and `?2d` forces it for one visit. In 2D mode the page does not download three.js or the model. If WebGL or the network fails, the 2D renderer draws everything.
+- **three.js 0.170.0** from jsdelivr through an import map in `index.html`. No build step. Sim coordinates map to three.js as `(x, y, z) -> (x, z, -y)`.
+- **Scout** is `assets/scout/scout.glb` (phones load `scout_lod1.glb`, and fall back to the full model if a LOD file has no clips). The look is MeshToonMaterial with two bands, a rim light and an inverted-hull outline. The opponent is the same model with a recoloured texture.
+- **Strokes are timed by the sim, not the clock.** The forehand, backhand and serve clips are scrubbed so that the clip's contact frame (from `scout_anims.json`) lands on the tick the sim makes contact. The rig runtime then bends the arm toward the real ball (contact warp), turns the head to the ball and springs the ears.
+- **The stadium** turns 180 degrees at the change of ends; the court does not. A stand the camera sits in or behind is hidden, as a TV camera in the stands never shows the seats under it (the Follow camera is 6.5 m behind Scout, and the Broadcast camera is behind the end stand).
+- **The venues** are being redesigned by the venue art session into `venue3d.js` (`art/venues/STYLE.md`). The current stadium in `buildWorld` is a placeholder.
+

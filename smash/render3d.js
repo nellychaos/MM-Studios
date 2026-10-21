@@ -11,7 +11,7 @@ window.SmashR3 = R;
 const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0, BANDS_AT = 0.0;
 let renderer, scene, camera, C, K, meta, gltfSrc;
-let world = null, worldKey = '', props = null, net = null, ball, ballShadow, trail, parts, marks = [], scoreTex = null, scoreKey = null;
+let world = null, worldKey = '', props = null, stands = [], net = null, ball, ballShadow, trail, parts, marks = [], scoreTex = null, scoreKey = null;
 const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }; // fixed scatter for the crowd
 // a flat quad from four corners in sim coordinates (x across, y along, z up)
 function quad(a, b, c, d, mat) { const g = new THREE.BufferGeometry(), P = [a, b, c, d].map(q => v3(q[0], q[1], q[2]));
@@ -93,27 +93,29 @@ function buildWorld(sf) {
   props = new THREE.Group(); world.add(props);
   const fx = K.fenceX, fy = K.fenceY, wallMat = flat(0x3b302a);
   const crowdCols = [0xc9b8a6, 0x8f7f73, 0xd9634a, 0xe6d9c6, 0x5a6f8f, 0xb88b5a, 0xf2ebe8, 0x7a9a6a];
-  const dot = new THREE.SphereGeometry(0.16, 6, 4), cm = new THREE.MeshBasicMaterial(), crowd = new THREE.InstancedMesh(dot, cm, 900); let ci = 0;
-  const mtx = new THREE.Matrix4(), col = new THREE.Color();
-  const addDot = (x, y, z) => { if (ci >= 900) return; mtx.makeTranslation(x, z, -y); crowd.setMatrixAt(ci, mtx); crowd.setColorAt(ci, col.setHex(crowdCols[ci % 8])); ci++; };
+  // each stand is its own group with its own crowd, so the stand behind the camera can be hidden (see hideStands)
+  const dot = new THREE.SphereGeometry(0.16, 6, 4), cm = new THREE.MeshBasicMaterial(), mtx = new THREE.Matrix4(), col = new THREE.Color();
+  stands = [];
+  const stand = (axis, sign, front, n) => { const g = new THREE.Group(), crowd = new THREE.InstancedMesh(dot, cm, n); crowd.count = 0; g.add(crowd); props.add(g); stands.push({ g, axis, sign, front }); return g; };
+  const addDot = (g, x, y, z) => { const crowd = g.children[0], ci = crowd.count; if (ci >= crowd.instanceMatrix.count) return; mtx.makeTranslation(x, z, -y); crowd.setMatrixAt(ci, mtx); crowd.setColorAt(ci, col.setHex(crowdCols[ci % 8])); crowd.count++; };
   for (const s of [-1, 1]) {
     const x0 = s * (fx + 0.2), x1 = s * (fx + 8);
-    const xa = x0 + s * 0.4; props.add(quad([xa, -17, 1.1], [xa, 17, 1.1], [x1, 17, 6.6], [x1, -17, 6.6], new THREE.MeshBasicMaterial({ color: 0x2a2420, side: THREE.DoubleSide })));
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 34), wallMat); wall.position.set(x0, 0.5, 0); props.add(wall);
-    for (let i = 0; i < 260; i++) { const u = rnd(i + (s > 0 ? 1000 : 2000)), y = -16 + rnd(i * 7 + (s > 0 ? 3000 : 4000)) * 32; addDot(x0 + s * (0.7 + u * 7), y, 1.3 + u * 5.1); }
+    const g = stand('x', s, fx, 260), xa = x0 + s * 0.4; g.add(quad([xa, -17, 1.1], [xa, 17, 1.1], [x1, 17, 6.6], [x1, -17, 6.6], new THREE.MeshBasicMaterial({ color: 0x2a2420, side: THREE.DoubleSide })));
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 34), wallMat); wall.position.set(x0, 0.5, 0); g.add(wall);
+    for (let i = 0; i < 260; i++) { const u = rnd(i + (s > 0 ? 1000 : 2000)), y = -16 + rnd(i * 7 + (s > 0 ? 3000 : 4000)) * 32; addDot(g, x0 + s * (0.7 + u * 7), y, 1.3 + u * 5.1); }
   }
   for (const e of [-1, 1]) {
     const y0 = e * (fy + 0.1), y1 = e * (fy + 7);
-    const ya = y0 + e * 0.4; props.add(quad([-16, ya, 1.1], [16, ya, 1.1], [16, y1, 6.2], [-16, y1, 6.2], new THREE.MeshBasicMaterial({ color: 0x2a2420, side: THREE.DoubleSide })));
-    for (let i = 0; i < 160; i++) { const u = rnd(i + (e > 0 ? 5000 : 6000)), x = -15 + rnd(i * 7 + (e > 0 ? 7000 : 8000)) * 30; addDot(x, y0 + e * (0.7 + u * 6.1), 1.3 + u * 4.7); }
+    const g = stand('y', e, fy, 160), ya = y0 + e * 0.4; g.add(quad([-16, ya, 1.1], [16, ya, 1.1], [16, y1, 6.2], [-16, y1, 6.2], new THREE.MeshBasicMaterial({ color: 0x2a2420, side: THREE.DoubleSide })));
+    for (let i = 0; i < 160; i++) { const u = rnd(i + (e > 0 ? 5000 : 6000)), x = -15 + rnd(i * 7 + (e > 0 ? 7000 : 8000)) * 30; addDot(g, x, y0 + e * (0.7 + u * 6.1), 1.3 + u * 4.7); }
     const BOARDS = ['SCOUT SMASH', 'EARS UP', 'SWEET SPOT', 'FOLLOW THE RABBIT', 'DAILY TIEBREAK', 'MM STUDIOS'];
     for (let i = 0; i < 6; i++) { const bg = e > 0 ? (i % 2 ? '#FF5408' : '#d9480a') : (i % 2 ? '#3a2a1e' : '#2a1d14'), fg = e > 0 ? '#F2EBE8' : '#FF5408';
       const b = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.95), new THREE.MeshBasicMaterial({ map: boardTexture(BOARDS[(i + (e > 0 ? 0 : 3)) % 6], bg, fg) }));
-      b.position.set(-7.5 + i * 3, 0.475, -y0); b.rotation.y = e > 0 ? 0 : Math.PI; props.add(b); }
+      b.position.set(-7.5 + i * 3, 0.475, -y0); b.rotation.y = e > 0 ? 0 : Math.PI; g.add(b); }
     if (e > 0) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360; scoreTex = new THREE.CanvasTexture(cv); scoreTex.colorSpace = THREE.SRGBColorSpace;
-      const sb = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.8), new THREE.MeshBasicMaterial({ map: scoreTex })); sb.position.set(0, 8.0, -(e * (fy + 3.5))); props.add(sb); scoreKey = null; }
+      const sb = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.8), new THREE.MeshBasicMaterial({ map: scoreTex })); sb.position.set(0, 8.0, -(e * (fy + 3.5))); g.add(sb); scoreKey = null; }
   }
-  crowd.count = ci; crowd.instanceMatrix.needsUpdate = true; if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true; props.add(crowd);
+  for (const { g } of stands) { const crowd = g.children[0]; crowd.instanceMatrix.needsUpdate = true; if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true; }
   // umpire's chair
   const ux = K.WD + 1.3, chair = new THREE.Group(); chair.position.set(ux, 0, 0); props.add(chair);
   for (const [a, b] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), flat(0x6f6660)); leg.position.set(a * 0.8, 0.95, b * 0.8); chair.add(leg); }
@@ -135,7 +137,9 @@ R.init = async (canvas, cfg) => {
     const key = new THREE.DirectionalLight(0xffffff, Math.PI); key.position.set(-6, 14, 8); scene.add(key);
     meta = await fetch('assets/scout/scout_anims.json').then(r => r.json());
     const touch = matchMedia('(pointer: coarse)').matches;
-    gltfSrc = await new GLTFLoader().loadAsync(touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout.glb');
+    const loader = new GLTFLoader();
+    gltfSrc = await loader.loadAsync(touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout.glb');
+    if (!gltfSrc.animations.length) gltfSrc = await loader.loadAsync('assets/scout/scout.glb'); // a LOD exported without its clips: use the full model
     players.H = makePlayer('H'); players.O = makePlayer('O');
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball);
     ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
@@ -176,8 +180,8 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     time = sk.elapsed < sk.dur ? (sk.elapsed / sk.dur) * tc : tc + (sk.elapsed - sk.dur); name = sk.name;
     if (Math.abs(time - tc) < 0.25 && S.ball) contact = v3(S.ball.x, S.ball.y, S.ball.z);
   } else if ((now - (vis.hopT || -1e9)) < 600 && pl.acts.split_step) { name = 'split_step'; time = (now - vis.hopT) / 1000; }
-  else if (S.phase === 'play' || S.phase === 'toss' || (S.phase === 'ready' && S.server !== pl.who)) { name = pl.acts.ready ? 'ready' : 'idle'; time = (now / 1000) % (pl.acts[name].getClip().duration); }
-  else time = (now / 1000) % pl.acts.idle.getClip().duration;
+  else if (S.phase === 'play' || S.phase === 'toss' || (S.phase === 'ready' && S.server !== pl.who)) { name = pl.acts.ready ? 'ready' : 'idle'; time = (now / 1000) % (pl.acts[name] ? pl.acts[name].getClip().duration : 2); }
+  else time = (now / 1000) % (pl.acts.idle ? pl.acts.idle.getClip().duration : 2);
   pl.rt.restore();
   setClip(pl, name, time, name === pl.cur ? 0.35 : 0.25);
   pl.mixer.update(0);
@@ -212,6 +216,13 @@ function updateScoreboard(st) {
   c.font = '700 84px Inter, system-ui, sans-serif'; c.fillText(k || 'SCOUT SMASH', 512, 180); scoreTex.needsUpdate = true;
 }
 
+// a stand the camera sits in or behind is hidden, as a TV camera in the stands never shows the seats under it
+function hideStands(p, ends) {
+  const ph = ends ? -1 : 1, cx = p[0] * ph, cy = p[1] * ph; // the camera in the props frame (props turn 180 degrees with the ends)
+  for (const s of stands) s.g.visible = (s.axis === 'x' ? cx : cy) * s.sign < s.front - 0.3;
+}
+R.debug = () => ({ H: players.H && { cur: players.H.cur, w: players.H.w }, O: players.O && { cur: players.O.cur, w: players.O.w } });
+
 R.render = st => {
   if (!R.ready) return;
   const { S, G, W, H, cam, dt, now, walk } = st;
@@ -219,6 +230,7 @@ R.render = st => {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) renderer.setSize(W, H, false);
   const key = st.surface; if (key !== worldKey) { buildWorld(C.surfaces[key]); worldKey = key; }
   props.rotation.y = G.ends ? Math.PI : 0;
+  hideStands(cam.p, G.ends);
   camera.fov = cam.fov; camera.aspect = W / H; camera.up.copy(v3(cam.up[0], cam.up[1], cam.up[2])); camera.position.copy(v3(...cam.p)); camera.lookAt(v3(...cam.t)); camera.updateProjectionMatrix();
   updateNet(G, now); updateScoreboard(st);
   updatePlayer(players.H, S.pl.H, S, st, walk && walk.H, dt); updatePlayer(players.O, S.pl.O, S, st, walk && walk.O, dt);
