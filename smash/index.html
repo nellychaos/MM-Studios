@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Scout Smash">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../core/brand/mm-studios.css">
 <style>
   :root { --orange: #FF5408; --brown: #0A0805; --cream: #F2EBE8; --grey: #8f8a86; --card: rgba(23, 19, 16, 0.92); --line: #3a322c; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -84,18 +85,21 @@
 <div id="menu">
   <!-- title: the Scout Sixes layout, for tennis -->
   <section class="screen on" id="s-title">
-    <img class="logo" src="assets/ui/logo/logo-a-transparent-light.svg" alt="Scout Smash">
-    <div class="card daily">
-      <div class="l"><div class="lbl" id="dLabel">Daily Tiebreak</div><div class="big" id="dBig">Tiebreak to 7</div><div class="small" id="dSub"></div></div>
-      <div class="streak"><b id="dStreak">0</b><span>DAY STREAK</span></div>
-    </div>
-    <div class="card new" id="newCard"><b>New to Scout Smash?</b><div class="small">The drills walk you through every shot pattern, with the coach at your side.</div>
-      <div class="row2"><button class="quiet" id="startDrills">Start the drills</button><button class="ghost" id="notNow">Not now</button></div></div>
-    <button class="cta" id="walkOn">Walk on court</button>
-    <button class="quiet cta" id="resume" style="display:none">Resume</button>
-    <div class="row3"><button class="quiet" data-go="practice">Practice</button><button class="quiet" data-go="history">Best results</button><button class="quiet" data-go="setup">Kit and match</button></div>
-    <div class="links"><a data-go="howto">How to play</a><a href="lab.html">Rally Lab</a><a data-go="settings">Settings</a></div>
-    <div class="foot">PUBLISHED BY MM STUDIOS</div>
+    <button class="quiet cta" id="resume" style="display:none">Resume the match</button>
+    <!-- the MM Studios title screen (core/mm-studios-ui.js): logo, daily card, streak, call to action, buttons, links -->
+    <div id="titleMount"></div>
+  </section>
+
+  <!-- boards: the MM Studios boards for Smash (Today, Friends, Clubs, Week) -->
+  <section class="screen" id="s-board">
+    <div class="top"><button class="back" data-go="title" aria-label="Back">&larr;</button><h2>Boards</h2></div>
+    <div id="boardMount"></div>
+    <div class="mms" style="margin-top:12px"><button class="mms-btn mms-btn--block" id="boardReplay">Replay today (practice)</button></div>
+  </section>
+
+  <!-- the daily result: the MM Studios result card, plus the match stats -->
+  <section class="screen" id="s-mresult">
+    <div id="mresultMount"></div>
   </section>
 
   <!-- practice: drills and free hitting -->
@@ -183,7 +187,9 @@
 <script src="sim.js"></script>
 <script src="scoring.js"></script>
 <script src="audio.js"></script>
-<script src="daily.js"></script>
+<script src="../core/games.js"></script>
+<script src="../core/mm-studios-core.js"></script>
+<script src="../core/mm-studios-ui.js"></script>
 <script src="touch.js"></script>
 <script src="game.js"></script>
 <script type="importmap">

@@ -193,6 +193,7 @@
     },
     drillBalls: 10, drillStars: [5, 7, 9],
     // ---- DAILY TIEBREAK (daily.js): one puzzle per UTC day for every player, like the Scout Sixes Daily Field ----
+    api: '/api/v1',                // the MM Studios API on the same site; tools/build_playtest.sh sets false for a static build
     daily: { pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'], format: 'tiebreak', shareUrl: 'https://scout-smash-playtest.vercel.app' },
     // ---- MATCH FORMATS (tennis scoring) ----
     formats: {
