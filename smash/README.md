@@ -72,7 +72,7 @@ The checks live in `sim.drillCheck`. In the tests, the reading bot scores 19-20 
 
 Grass plays fast and clay slow, from two real effects: the bounce (grass: low COR and low friction, so the ball skids through low and keeps its pace; clay: high friction, so the ball grips, slows and sits up) and court position (players hug the baseline on grass and play from well back on clay, so they meet the ball earlier or later). `node tools/tempo.js steffi` measures it: about 1.5 s between shots on grass, 1.75 s on hard and 2.0 s on clay. Each legend also has a favourite surface (`comfort` in the opponent config): Pete Hopras and Martina are at home on grass, Bunny Borg and Michael Chomp on clay.
 
-Racquet names are puns on the real brands: Hare Speed MP 100 (Head), Warrenson Pro Stalk 97 and Warrenson Hyper Hopper 110 (Wilson), Rabbolat Pure Hare-o 100 (Babolat).
+Racquet names are puns on the real brands: Cabbagehead Speed MP 100 (Head), Wilsnout Pro Stalk 97 (Wilson), Rabbolat Pure Hare-o 100 (Babolat) and Prance Hyper Nibbler 110 (Prince). The balls are SLAZENGRAZER (grass), DUNLOPEAR (hard) and PENNY BUN (clay). Names rule (Nelson, 2026-10-21): every name is unique, funny and not repetitive; no name part is used twice across players, racquets and balls.
 
 ## Difficulty is a helper, not a feature list
 
