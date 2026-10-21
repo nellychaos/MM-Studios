@@ -878,7 +878,11 @@ export function decorateBall(THREE, ballMesh, opts = {}) {
   const hull = new THREE.Mesh(ballMesh.geometry, m); hull.name = 'ball_outline'; ballMesh.add(hull);
   return { setResolution: (w, h) => m.uniforms.uRes.value.set(w, h), setOutline: c => m.uniforms.uCol.value.set(c) };
 }
-export function ballMinSize(ballMesh, camera, viewH, baseR = 0.052) {
+// opts.soft: the square root of the full factor (Smash, 2026-10-21). A full 6 px floor drew the far ball about 3x its true size, so
+// it shrank as it came in and lost its perspective against the far player; the soft floor keeps it growing as it nears, and the
+// dark ring keeps it visible. Without opts the hard floor applies (unchanged).
+export function ballMinSize(ballMesh, camera, viewH, baseR = 0.052, opts = {}) {
   const d = camera.position.distanceTo(ballMesh.position), px = (2 * baseR) / (2 * d * Math.tan(camera.fov * Math.PI / 360)) * viewH;
-  return px < BALL.minPx ? BALL.minPx / px : 1;
+  const k = px < BALL.minPx ? BALL.minPx / px : 1;
+  return opts.soft ? Math.sqrt(k) : k;
 }
