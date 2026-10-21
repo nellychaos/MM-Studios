@@ -5,18 +5,25 @@
   const DOT = ' \u00B7 ';
   const squares = (log, group) => { let s = ''; (log || []).forEach((w, i) => { if (i && i % group === 0) s += ' '; s += w === 0 ? '\u25A0' : '\u25A1'; }); return s; };
   const num = (x, d) => (Number.isFinite(+x) ? +x : d);
+  // Helper levels change the timing window a lot, so every game ranks them on two boards (decided 2026-10-21)
+  const HELPER_DIVISIONS = [{ id: 'pro', label: 'Pro', helpers: ['Light', 'Off'] }, { id: 'assisted', label: 'Assisted', helpers: ['Coach', 'Hints'] }];
+  const helperDivision = r => { const d = HELPER_DIVISIONS.find(x => x.helpers.includes(r.helper)); return d ? d.id : 'assisted'; };
 
   const GAMES = {
     // ---- Scout Sixes: cricket. Daily Field = 12 balls, 3 wickets, the same deliveries for every batter ----
     sixes: {
       id: 'sixes', name: 'Scout Sixes', sport: 'cricket', mode: 'Field', path: '/sixes/', liveUrl: 'https://scout-sixes.vercel.app/',
-      launch: '2026-10-21',              // Daily #1 on the platform (provisional until Sixes adopts the core)
+      launch: '2026-10-21',              // Daily #1 (changing it later renumbers every daily)
       rules: { balls: 12, wickets: 3 },
-      // Sixes picks its venue and bowlers in its own code until it adopts the core
-      describe(P) { return { headline: `${this.rules.balls} balls, ${this.rules.wickets} wickets`, context: 'Same deliveries for every batter', label: 'Daily Field' }; },
+      // Daily Field (Nelson, 2026-10-21): the date fixes the ground and a two-bowler attack, the same for every batter.
+      // The player picks only the bat and the helper level. Ground keys match sixes venue3d.js; attack keys match its bowler types.
+      daily: { grounds: ['kolkata', 'nw8', 'mcg'], attacks: [['quick', 'offspin'], ['express', 'legspin'], ['trundler', 'quick'], ['quick', 'legspin'], ['express', 'offspin']] },
+      places: { kolkata: { label: 'Kolkata', format: 'T20' }, nw8: { label: 'London NW8', format: 'Test' }, mcg: { label: 'Melbourne', format: 'Test' } },
+      describe(P) { const d = this.daily, ground = d.grounds[P.h % d.grounds.length], attack = d.attacks[(P.h >>> 8) % d.attacks.length], pl = this.places[ground];
+        return { ground, attack, headline: `${this.rules.balls} balls, ${this.rules.wickets} wickets`, context: `${pl.label} ${pl.format}`, label: 'Daily Field' }; },
       cta: 'Walk out to bat', tagline: 'Same deliveries for every batter today',
-      divisions: null,
-      // record: { key, no, runs, wkts, balls, venue, venueLabel, bowlerName, log: [runs per ball, 'W' for a wicket] }
+      divisions: HELPER_DIVISIONS, division: helperDivision,
+      // record: { key, no, runs, wkts, balls, ground, venueLabel, bowlerName (the attack, for example 'Curtly Ambrabbit and Shane Warren'), bat, helper, log: [runs per ball, 'W' for a wicket] }
       rankKey: r => (r.abandoned && !r.balls ? 0 : num(r.runs, 0) * 1000 + (99 - num(r.wkts, 0)) * 10),
       summary: r => (r.abandoned && !r.balls ? 'Left before the first ball' : `${num(r.runs, 0)}/${num(r.wkts, 0)} off ${num(r.balls, 0)} balls${r.abandoned ? ' (left early)' : ''}`),
       headline: r => `${num(r.runs, 0)}/${num(r.wkts, 0)}`, subline: r => `off ${num(r.balls, 0)} balls${r.abandoned ? ', left early' : ''}`,
@@ -30,6 +37,7 @@
         if (!(num(r.runs, -1) >= 0 && r.runs <= num(r.balls, 0) * 7)) why.push('more runs than the balls allow');
         if (Array.isArray(r.log)) { const runs = r.log.reduce((t, b) => t + (b === 'W' ? 0 : num(b, 0)), 0), w = r.log.filter(b => b === 'W').length;
           if (runs !== num(r.runs, -1) || w !== num(r.wkts, -1) || r.log.length !== num(r.balls, -1)) why.push('the ball log does not match the score'); }
+        if (!r.abandoned && num(r.wkts, 0) < R.wickets && num(r.balls, 0) < R.balls) why.push('the innings is not finished');
         return why;
       },
       minSeconds: r => num(r.balls, 0) * 4,
@@ -47,9 +55,7 @@
       describe(P) { const d = this.daily, opp = d.pool[P.h % d.pool.length], surface = d.surfaces[(P.h >>> 8) % d.surfaces.length], pl = this.places[surface];
         return { opp, surface, firstServer: (P.h >>> 16) & 1, headline: this.cast[opp], context: pl.label + DOT + pl.city, label: 'Daily Tiebreak' }; },
       cta: 'Walk on court', tagline: 'Same opponent for every player today',
-      // Helper levels change the timing window a lot, so they rank on two boards (decided 2026-10-21)
-      divisions: [{ id: 'pro', label: 'Pro', helpers: ['Light', 'Off'] }, { id: 'assisted', label: 'Assisted', helpers: ['Coach', 'Hints'] }],
-      division(r) { return this.divisions.find(d => d.helpers.includes(r.helper)) ? this.divisions.find(d => d.helpers.includes(r.helper)).id : 'assisted'; },
+      divisions: HELPER_DIVISIONS, division: helperDivision,
       // record: { key, no, opp, oppName, surface, surfaceLabel, won, score: [you, them], log: [0 = your point, 1 = theirs], helper, racquet, strings, stats }
       rankKey(r) {
         if (r.abandoned && !(r.log && r.log.length)) return 0;
@@ -80,7 +86,7 @@
   const today = (id, key) => { const g = get(id), C = typeof module !== 'undefined' ? require('./mm-studios-core.js') : root.MMStudios, P = C.daily(id).pick(key || C.dateKey()); return Object.assign({ game: id, key: P.key, no: P.no, seed: P.seed }, g.describe(P)); };
   const divisionOf = (id, rec) => { const g = get(id); return g.divisions ? g.division(rec) : null; };
 
-  const API = { GAMES, list, get, divisionOf, today };
+  const API = { GAMES, list, get, divisionOf, today, HELPER_DIVISIONS };
   root.MMStudiosGames = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

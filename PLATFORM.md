@@ -418,7 +418,7 @@ Nelson asked for the common core (daily challenges, accounts, social, brand) to 
 | Design system and screens (`core/brand/`, `core/mm-studios-ui.js`) | Done. Title, daily card, result with the percentile line, boards (Today, Friends, Clubs, Week, Pro and Assisted), account, clubs, share image card |
 | API `api/` (Vercel Function, Postgres) | Done. Players, handles, recovery codes, ranked attempts with the 30-minute close, checks, boards, week, clubs, friends, CORS for Sixes |
 | Hub `index.html` | Done. Both games, today's dailies, streaks, boards |
-| Tests | `node core/conformance.js` 47 pass; `node api/test.js` 46 pass (end to end on local Postgres) |
+| Tests | `node core/conformance.js` 50 pass; `node api/test.js` 46 pass (end to end on local Postgres) |
 | Browser check | Done on the local dev server, phone and desktop widths |
 | Smash adopts the core | Not started. The Smash game session owns `smash/`; the steps are in `core/CORE.md` |
 | Sixes adopts the core | Waits for the Grok bot; the steps are in `core/CORE.md` |
@@ -429,3 +429,9 @@ Nelson asked for the common core (daily challenges, accounts, social, brand) to 
 - Vercel has no project named `scout-sixes`. The project `scout-smash` owns `scout-sixes.vercel.app` and serves the live Sixes. Do not deploy Smash to it. The Smash mobile playtest goes to a new project (proposed: `scout-smash-playtest`). The rename of `scout-smash` to `scout-sixes` is still an open M0 step.
 - Smash now has home-screen icons, a web manifest and `smash/tools/build_playtest.sh` (commit 8b243b7). The build copies the player files to `~/scout-games-deploy/smash`, outside the repo. When Smash moves to `/smash/` on the platform project, its `manifest.webmanifest` and `assets/icons/` must be served at that path, with the manifest scope set to `/smash/`.
 - The core works in a static build with no API (local-only mode, tested 2026-10-21), so the Smash playtest build can use the core before the API is hosted.
+
+### Facts from the Sixes rebuild session (2026-10-21)
+
+- The Vercel team is on the **Hobby** plan, which is for non-commercial use only. M0 step "Vercel plan" is now answered: the team needs Pro before any public MM Studios launch.
+- The project `scout-smash` serves Sixes on both `scout-sixes.vercel.app` and `scout-smash.vercel.app`.
+- The live "Daily Field" was never a daily: it used the fixed seed 20261015 every day, and the player picked the ground, the bowlers and the bat. Sixes is being rebuilt on the core in `sixes/` (branch `sixes`). The registry now holds the Daily Field Nelson approved: the date fixes the ground and a two-bowler attack; the player picks the bat and the helper level; Pro and Assisted boards.
