@@ -33,7 +33,7 @@ if (Smash) {
   const L = M.localStore({ game: 'smash', backend: be });
   ok(L.record('2026-10-21') && L.record('2026-10-21').score[0] === 7 && L.streak('2026-10-21') === 2, 'Smash records from before the platform move into mms.daily.smash, streak 2');
   ok(be('sm_daily') && be('mms.migrated.smash'), 'the old sm_daily key stays in place and the move happens once');
-  const r = rec('2026-10-21'), text = M.share.text({ title: 'Scout Smash', no: r.no, mode: 'Tiebreak', context: `${r.oppName} \u00B7 ${r.surfaceLabel}`, result: `Won ${r.score[0]}-${r.score[1]} \u00B7 helper ${r.helper}`, strip: M.share.strip(r.log) });
+  const r = rec('2026-10-21'), text = M.share.text({ title: 'Scout Smash', no: r.no, mode: 'Tiebreak', context: `${r.oppName} \u00B7 ${r.surfaceLabel}`, result: `Won ${r.score[0]}-${r.score[1]} \u00B7 helper ${r.helper}`, strip: M.share.strip(r.log), url: SmashC.daily.shareUrl });
   ok(text === Smash.shareText(SmashC, r), 'share text has the same shape as Smash today');
 }
 
@@ -107,6 +107,10 @@ if (Smash) {
     ok(M.share.percentileLine(res, conn) === 'Saved on this device. Boards are not in this build yet.', `${label}: the result says ${M.share.percentileLine(res, conn)}`);
     let code = null; try { await conn.social.board('smash'); } catch (e) { code = e.code; } ok(code === 'no_api', `${label}: a board call says no_api, so the board screen can say so`);
   }
+  { // after the first "no API" answer, a page stops asking (a static host is not probed on every screen)
+    let calls = 0; const conn = M.connect({ backend: mem(), fetch: async () => { calls++; return { ok: false, status: 501, json: async () => { throw new Error('not JSON'); } }; } });
+    await conn.identity.ensure(); const S = M.serverStore({ game: 'smash', conn, now }); await S.sync('2026-10-21'); await S.start('2026-10-21'); try { await conn.social.board('smash'); } catch (e) { /* no_api */ }
+    ok(calls === 1 && conn.noApi, `a static host gets one probe per page, then none (${calls} request)`); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
