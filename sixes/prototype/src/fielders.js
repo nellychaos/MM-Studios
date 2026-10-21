@@ -309,9 +309,11 @@ const STAND_IN = { stand: ['idle'], ready: ['ready'], squat: ['ready'], keeper: 
   catchChest: ['volley_fh'], catch: ['volley_fh', 0.433, 0.30], runCatch: ['volley_fh', 0.433, 0.30], boundaryCatch: ['volley_fh', 0.433, 0.30], diveCatch: ['volley_fh', 0.433, 0.40],
   catchHigh: ['smash'], highCatch: ['smash', 0.9, 0.36], pickup: ['serve', 1.1, 0.74], slide: ['ready'], celebrate: ['split_step'], bowl: ['serve', 1.1, 0] };
 function rigFollow(f, pose, opts, dt) {
-  const R = f.rig, kind = pose._kind || 'stand', t = pose._t, ev = (rigMeta().clips[kind] || {}).events || {};
+  const R = f.rig, kind = pose._kind || 'stand', t = pose._t;
   let clip, time = null;
-  if (kind !== 'run' && hasClip(R, kind)) { clip = kind; time = t == null ? null : t; } // a real cast clip: its own timeline
+  const named = pose._variant && hasClip(R, kind + '_' + pose._variant) ? kind + '_' + pose._variant : kind; // bowl_pace, bowl_spin
+  if (kind !== 'run' && hasClip(R, named)) { clip = named; const ev2 = (rigMeta().clips[named] || {}).events || {}, zero = kind === 'bowl' ? (ev2.release ? ev2.release.time ?? ev2.release : 0) : 0;
+    time = t == null ? null : Math.max(0, zero + t); } // a real cast clip: the action's time (the bowl lines up on its release event)
   else if (kind === 'run') clip = hasClip(R, 'run') ? 'run' : 'idle';
   else { const m = STAND_IN[kind] || ['idle']; clip = m[0]; if (m[1] != null && t != null) time = Math.max(0, m[1] + (t - m[2])); }
   if (time == null && clip === 'run' && pose._speed) time = ((performance.now() / 1000) * Math.max(0.6, pose._speed / 4)) % clipLen(R, 'run');
