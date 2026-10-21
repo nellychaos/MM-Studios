@@ -5,7 +5,8 @@ const squash = s => String(s).toLowerCase().replace(/[0@]/g, 'o').replace(/[1!|]
 // brand, staff-like and game cast names nobody may take
 const RESERVED_PARTS = ['magicmarkets', 'mmstudios', 'scoutsixes', 'scoutsmash', 'admin', 'moderator', 'official', 'support', 'staff'];
 const RESERVED_EXACT = ['scout', 'mm', 'system', 'guest', 'null', 'undefined'];
-const CAST_PARTS = ['bunnyborg', 'navrabbitova', 'michaelchomp', 'petehopras', 'steffigrass', 'dustywarren'];
+// every player character in both games (NAMES.md), squashed
+const CAST_PARTS = ['abdehoppiers', 'adamgilchrabbit', 'alastaircookbun', 'andrewflintfluff', 'anilbunble', 'babarhazel', 'benstrokes', 'brianharea', 'bunnyborg', 'chrishayle', 'curtlyambrabbit', 'daleburrow', 'davidwarrener', 'dustywarren', 'fredtruebun', 'glennmaxwhisker', 'glennmcgrass', 'graemeswun', 'herschellegibunny', 'ianbellbunny', 'jacqueskallhop', 'jaspritbunrah', 'jimmyhopperson', 'joerootcarrot', 'jontyhopes', 'josbuttail', 'kanebunliamson', 'kevinpietersniff', 'kieronpawllard', 'markwaughren', 'martinanavrabbitova', 'michaelchomp', 'mitchellcarrotson', 'msdhonibun', 'muttiahmuralibunny', 'paulcollingwarren', 'petehopras', 'rahuldravidbun', 'ravijadhopa', 'rickypawnting', 'shahidafurdi', 'shanewarren', 'steffigrass', 'stevesmiff', 'viratbunli', 'wasimhakram'];
 // a short list of words that are never acceptable in a public name
 const BLOCKED_PARTS = ['fuck', 'shit', 'cunt', 'bitch', 'nigg', 'fagg', 'rape', 'nazi', 'hitler', 'porn', 'whore', 'slut', 'dick', 'cock', 'pussy', 'wank', 'twat', 'retard', 'kike', 'spic', 'chink'];
 
