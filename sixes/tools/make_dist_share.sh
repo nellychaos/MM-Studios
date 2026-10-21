@@ -49,7 +49,10 @@ cp shotlab.html "$D/"
 printf '.env*\n.gitignore\n.vercel\n' > "$D/.vercelignore"; rm -f "$D/.env.local" # the CLI writes a token into .env.local on link: never upload it
 find "$D" -name '*.bak*' -delete
 ! grep -rl "SCULPT_DATA = {" "$D" >/dev/null || { echo "sculpt data leaked"; exit 1; }
-! grep -rIil "magicmarkets\|scout smash" "$D" --exclude-dir=core --exclude-dir=smash || { echo "old brand text in dist"; exit 1; }
+# Sixes's own files only: the bundle also carries the shared venue module's tennis text and the shared rig's comments
+! grep -rIil "magicmarkets\|scout smash" "$D" --exclude-dir=core --exclude-dir=smash --exclude-dir=scout --exclude=app3d.bundle.js || { echo "old brand text in dist"; exit 1; }
+! grep -il "magicmarkets" "$D/app3d.bundle.js" || { echo "MagicMarkets text in the bundle"; exit 1; }
+grep -q '"SCOUT SIXES"' "$D/app3d.bundle.js" || { echo "the cricket boards lack SCOUT SIXES (venue3d)"; exit 1; }
 ! grep -rIl "Boxing Day\|Kookaburra\|Dukes" "$D" --exclude-dir=core --exclude-dir=smash --include='*.js' --include='*.html' --include='*.css' || { echo "real names in dist"; exit 1; }
 ! ls "$D"/assets/ui/mm-wordmark* >/dev/null 2>&1 || { echo "wordmark shipped"; exit 1; }
 echo "$VER"; du -sh "$D"; find "$D" -type f | wc -l
