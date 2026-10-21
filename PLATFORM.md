@@ -332,7 +332,7 @@ Sixes goes first on the service (M3) because it has players today. Verification 
 ### Parody players and brand names
 
 - The legends are rabbit-name puns on real, living players (for example Bunny Borg, Martina Navrabbitova, Pete Hopras, Steffi Grass, Michael Chomp). The racquets are puns on Head, Wilson and Babolat. Sixes has the same pattern for cricket. A legal check is already flagged.
-- A public leaderboard and share text spread these names further: "Steffi Grass" appears in every shared Smash result. Hold public share images and any paid promotion until the legal check is done.
+- A public leaderboard and share text spread these names further: "Steffi Grass" appears in every shared Smash result. Hold public share images and any paid promotion until the legal check is done. **Superseded 2026-10-21:** no legal check; the rule is now unique, funny and not repetitive (`NAMES.md`).
 - Keep every name in `config.js` (Smash already does), so a rename is a config change and a new deploy. Keep the share text built from those config names, never typed in.
 - MM Studios and MagicMarkets: all copy follows the MagicMarkets rules (no emoji, no em dashes, "MagicMarkets" one word). The core's share check enforces the first and last.
 
@@ -369,7 +369,7 @@ All prices are approximate list prices from memory. Check them before committing
 6. **Store.** Vercel Functions with Neon Postgres (recommended), or Supabase.
 7. **Unverified scores at launch.** Launch the Sixes board with plausibility checks and an "unverified" mark before replay exists (recommended), or wait for full replay.
 8. **Analytics.** A separate analytics project for MM Studios (recommended), none at launch, or the MagicMarkets PostHog project.
-9. **Names before going public.** Hold Smash's public launch, share images and any promotion until the legal check on the parody players and racquet brands is done (recommended), or launch with names that can be changed by config.
+9. **Names before going public.** Hold Smash's public launch, share images and any promotion until the legal check on the parody players and racquet brands is done (recommended), or launch with names that can be changed by config. **Superseded 2026-10-21:** Nelson: "Ignore legal names issues, just make them unique, funny and not repetitive." No hold for a legal check; names follow `NAMES.md`.
 10. **Prizes.** No prizes at launch (recommended). Any prize later needs sign-in, a minimum account age and a legal view on skill-game and promotion rules.
 
 
@@ -381,7 +381,7 @@ All prices are approximate list prices from memory. Check them before committing
 | Domain name | Nelson picks, then the agent buys it on Vercel with his yes | Shortlist checked on the Vercel registry on 2026-10-21 (see below) |
 | Vercel plan | Nelson (dashboard, Settings, Billing) | To check: the API does not report the plan. Pro is needed for commercial use |
 | Rename project `scout-smash` to `scout-sixes` | The agent, with Nelson's yes | Waiting for his yes. Tell the Grok bot first; its CLI link uses the project id, so deploys keep working |
-| Legal check on names | Nelson sends `LEGAL-NAMES.md` to legal | Brief ready |
+| Legal check on names | Nelson | Not needed (Nelson, 2026-10-21): "Ignore legal names issues, just make them unique, funny and not repetitive." The names list is `NAMES.md`, checked by `node tools/names-check.js` |
 
 **Domain shortlist** (available on 2026-10-21, Vercel registry prices in USD):
 
@@ -393,7 +393,7 @@ All prices are approximate list prices from memory. Check them before committing
 | mmstudios.club | 6.99 | 18.46 | Fits clubs and friends boards; less clear |
 | mmstudios.gg | 129.99 | 129.99 | Gaming feel, costly |
 
-Taken: mm-studios.com, mmstudios.co, mmstudios.io, scout.games, scoutandfriends.com. The legal check should also cover the name "MM Studios" itself before the domain is bought.
+Taken: mm-studios.com, mmstudios.co, mmstudios.io, scout.games, scoutandfriends.com. (The plan to have legal check the name "MM Studios" fell away with the legal check, 2026-10-21.)
 
 ## M2 status (started 2026-10-21)
 
