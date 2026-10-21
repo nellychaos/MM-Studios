@@ -1,0 +1,287 @@
+// MM Studios API v1: players, daily attempts, boards, the week, clubs and friends.
+// One handler for every route. Vercel calls it through api/v1.js; dev.js calls it locally.
+const crypto = require('crypto');
+const db = require('./db.js');
+const Core = require('../../core/mm-studios-core.js');
+const Games = require('../../core/games.js');
+const words = require('./words.js');
+
+const ABANDON_MIN = 30, GRACE_MIN = 15, MAX_INPUT_BYTES = 512 * 1024, MAX_CLUBS = 10, MAX_MEMBERS = 200, BOARD_TOP = 100;
+const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+// ---- small helpers ----
+class HttpError extends Error { constructor(status, code, message) { super(message || code); this.status = status; this.code = code; } }
+const bad = (code, message) => new HttpError(400, code, message);
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const code = n => { const b = crypto.randomBytes(n); let s = ''; for (let i = 0; i < n; i++) s += CODE_ABC[b[i] % CODE_ABC.length]; return s; };
+const today = () => Core.dateKey();
+const gameOf = id => { if (!Games.GAMES[id]) throw new HttpError(404, 'unknown_game', 'No game called ' + id); return Games.GAMES[id]; };
+const name = r => r.handle || 'Guest ' + String(r.friend_code || '').slice(0, 4);
+
+async function auth(req, required) {
+  const h = req.headers.authorization || '', m = /^Bearer ([0-9a-f-]{36})\.([A-Za-z0-9_-]{20,})$/.exec(h);
+  if (!m) { if (required) throw new HttpError(401, 'no_token', 'Sign-in token missing'); return null; }
+  const p = await db.one('update players set seen_at = now() where id = $1 and token_hash = $2 returning *', [m[1], sha(m[2])]);
+  if (!p && required) throw new HttpError(401, 'bad_token', 'This device is not known. Start again.');
+  if (p && p.flags.includes('banned')) throw new HttpError(403, 'banned', 'This player is blocked');
+  return p;
+}
+const meOut = p => ({ id: p.id, handle: p.handle, friendCode: p.friend_code, createdAt: p.created_at });
+// attempts left open past the limit close as they stood (decided 2026-10-21)
+const closeStale = () => db.query(`update attempts set status = 'abandoned', submitted_at = now(),
+    record = coalesce(record, '{}'::jsonb) || jsonb_build_object('abandoned', true, 'key', to_char(day, 'YYYY-MM-DD')),
+    summary = case when summary = '' then 'Left before the start' else summary end
+  where status = 'started' and started_at < now() - interval '${ABANDON_MIN} minutes'`);
+// which day a request may play: today, or yesterday in the first minutes after 00:00 UTC (a daily that started just before midnight)
+function playableDay(key) {
+  const t = today(); if (!key || key === t) return t;
+  if (key === Core.prevKey(t) && new Date().getUTCHours() === 0 && new Date().getUTCMinutes() < GRACE_MIN) return key;
+  throw new HttpError(409, 'wrong_day', `Today's daily is ${t}`);
+}
+const scored = (g, rec) => ({ rank_key: Math.max(0, Math.round(g.rankKey(rec))), summary: g.summary(rec).slice(0, 80), division: Games.divisionOf(g.id, rec) || '' });
+
+// ---- players ----
+async function newPlayer() {
+  const secret = crypto.randomBytes(24).toString('base64url');
+  for (let i = 0; i < 5; i++) {
+    try { const p = await db.one('insert into players (friend_code, token_hash) values ($1, $2) returning *', [code(8), sha(secret)]); return Object.assign(meOut(p), { token: p.id + '.' + secret }); }
+    catch (e) { if (e.code !== '23505') throw e; }
+  }
+  throw new HttpError(500, 'busy', 'Try again');
+}
+function checkHandle(h) {
+  if (typeof h !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(h)) throw bad('bad_handle', 'Use 3-16 letters, numbers or _');
+  const why = words.handleProblem(h); if (why) throw bad('bad_handle', why);
+  return h;
+}
+async function recoveryCode(p) {
+  const c = code(12); await db.query('update players set recovery_hash = $2 where id = $1', [p.id, sha(c)]);
+  return { code: c.match(/.{4}/g).join('-') };
+}
+async function recover(body) {
+  const c = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.length !== 12) throw bad('bad_code', 'A recovery code has 12 letters and numbers');
+  const secret = crypto.randomBytes(24).toString('base64url');
+  const p = await db.one('update players set token_hash = $2, seen_at = now() where recovery_hash = $1 returning *', [sha(c), sha(secret)]);
+  if (!p) throw new HttpError(404, 'unknown_code', 'That code does not match a player');
+  return Object.assign(meOut(p), { token: p.id + '.' + secret });
+}
+
+// ---- daily attempts ----
+const attemptOut = a => a && ({ id: a.id, status: a.status, record: a.record, summary: a.summary, division: a.division, offline: a.offline });
+async function dailyInfo(p, game, key) {
+  const g = gameOf(game), day = key || today(), pick = Core.daily(g.id).pick(day);
+  await closeStale();
+  const a = p ? await db.one('select * from attempts where game = $1 and day = $2 and player_id = $3', [g.id, day, p.id]) : null;
+  return { game: g.id, key: day, no: pick.no, seed: pick.seed, today: today(), attempt: attemptOut(a) };
+}
+async function start(p, game, body) {
+  const g = gameOf(game), day = playableDay(body.key);
+  await closeStale();
+  const a = await db.one(`insert into attempts (game, day, player_id, status) values ($1, $2, $3, 'started')
+    on conflict (game, day, player_id) do nothing returning *`, [g.id, day, p.id]);
+  if (a) return { ranked: true, attemptId: a.id, key: day };
+  const old = await db.one('select * from attempts where game = $1 and day = $2 and player_id = $3', [g.id, day, p.id]);
+  return { ranked: false, key: day, reason: old.status === 'started' ? 'already_started' : 'already_played', attempt: attemptOut(old) };
+}
+async function progress(p, game, body) {
+  const g = gameOf(game), rec = body.record;
+  if (!rec || typeof rec !== 'object') throw bad('no_record');
+  const s = scored(g, Object.assign({}, rec, { abandoned: true })); // how it stands if the player leaves now
+  await db.query(`update attempts set record = $3, rank_key = $4, summary = $5, division = $6, updated_at = now() where id = $1 and player_id = $2 and status = 'started'`,
+    [body.attemptId, p.id, rec, s.rank_key, s.summary, s.division]);
+  return { ok: true };
+}
+async function submit(p, game, body) {
+  const g = gameOf(game), rec = body.record;
+  if (!rec || typeof rec !== 'object' || !rec.key) throw bad('no_record', 'The result is missing');
+  const inputs = body.inputs == null ? null : body.inputs;
+  if (inputs && JSON.stringify(inputs).length > MAX_INPUT_BYTES) throw bad('inputs_too_large');
+  await closeStale();
+  let a = body.attemptId ? await db.one('select * from attempts where id = $1 and player_id = $2', [body.attemptId, p.id]) : null;
+  if (body.attemptId && !a) throw new HttpError(404, 'unknown_attempt');
+  if (!a) { // played offline: it counts only when this player has no attempt for that day yet
+    const day = rec.key; if (day !== today() && day !== Core.prevKey(today())) throw new HttpError(409, 'too_late', 'Offline results count for one day');
+    a = await db.one(`insert into attempts (game, day, player_id, status, offline, started_at) values ($1, $2, $3, 'started', true, now())
+      on conflict (game, day, player_id) do nothing returning *`, [g.id, day, p.id]);
+    if (!a) return { status: 'practice', reason: 'already_played' };
+  }
+  if (a.status !== 'started') return { status: a.status, reason: 'already_submitted', ...(await standing(a)) };
+  if (a.day !== rec.key) throw bad('wrong_day', 'The result is for a different day');
+  const why = g.check(rec), secs = (Date.now() - new Date(a.started_at).getTime()) / 1000;
+  if (!a.offline && secs < g.minSeconds(rec)) why.push(`finished in ${Math.round(secs)} s`);
+  const s = scored(g, rec), status = why.length ? 'flagged' : 'submitted';
+  const done = await db.one(`update attempts set status = $3, record = $4, rank_key = $5, summary = $6, division = $7, checks = $8, inputs = $9,
+    client_ver = $10, submitted_at = now(), updated_at = now() where id = $1 and player_id = $2 returning *`,
+    [a.id, p.id, status, rec, s.rank_key, s.summary, s.division, JSON.stringify({ problems: why, seconds: Math.round(secs) }), inputs == null ? null : JSON.stringify(inputs), String(body.clientVersion || '').slice(0, 40)]);
+  return Object.assign({ status }, await standing(done));
+}
+// rank, total and percentile of one attempt among today's results in its division ("you beat N% of today's players")
+async function standing(a) {
+  const r = await db.one(`select count(*) filter (where rank_key > $4)::int as above, count(*) filter (where rank_key < $4)::int as below, count(*)::int as total
+    from attempts where game = $1 and day = $2 and division = $3 and status in ('submitted','verified','abandoned')`, [a.game, a.day, a.division, a.rank_key]);
+  const counted = a.status !== 'flagged';
+  return { rank: r.above + 1, total: r.total, percentile: r.total > 1 ? Math.round(100 * r.below / (r.total - 1)) : 100, division: a.division, counted };
+}
+
+// ---- boards ----
+async function scopeFilter(p, o, params) {
+  if (o.scope === 'friends') { if (!p) throw new HttpError(401, 'no_token'); params.push(p.id); return ` and a.player_id in (select friend_id from friends where player_id = $${params.length} union select $${params.length}::uuid)`; }
+  if (o.scope === 'club') {
+    const c = await db.one('select * from clubs where code = $1', [String(o.club || '').toUpperCase()]);
+    if (!c) throw new HttpError(404, 'unknown_club', 'No club with that code');
+    params.push(c.id); return ` and a.player_id in (select player_id from club_members where club_id = $${params.length})`;
+  }
+  return '';
+}
+async function board(p, game, o) {
+  const g = gameOf(game), day = o.day || today(); await closeStale();
+  let division = o.division || '';
+  if (g.divisions && !division) { const mine = p && await db.one('select division from attempts where game = $1 and day = $2 and player_id = $3', [g.id, day, p.id]); division = (mine && mine.division) || g.divisions[0].id; }
+  const params = [g.id, day, division], filter = await scopeFilter(p, o, params);
+  const rows = await db.query(`select a.player_id, a.rank_key, a.summary, a.status, a.offline, pl.handle, pl.friend_code,
+      rank() over (order by a.rank_key desc)::int as rank, (rank() over (order by a.rank_key asc) - 1)::int as below, count(*) over ()::int as total
+    from attempts a join players pl on pl.id = a.player_id
+    where a.game = $1 and a.day = $2 and a.division = $3 and a.status in ('submitted','verified','abandoned')${filter}
+    order by a.rank_key desc, a.submitted_at asc`, params);
+  const out = r => ({ rank: r.rank, name: name(r), summary: r.summary, verified: r.status === 'verified', me: !!p && r.player_id === p.id, percentile: r.total > 1 ? Math.round(100 * r.below / (r.total - 1)) : 100 });
+  const meIdx = p ? rows.findIndex(r => r.player_id === p.id) : -1;
+  const near = meIdx >= BOARD_TOP ? rows.slice(Math.max(BOARD_TOP, meIdx - 3), meIdx + 4).map(out) : [];
+  return { game: g.id, day, no: Core.daily(g.id).pick(day).no, scope: o.scope || 'today', club: o.club || null, division: division || null,
+    divisions: g.divisions ? g.divisions.map(d => ({ id: d.id, label: d.label })) : null, total: rows.length, rows: rows.slice(0, BOARD_TOP).map(out), near, me: meIdx >= 0 ? out(rows[meIdx]) : null };
+}
+// the week: each day earns the percentile you beat (0-100); a week is worth up to 700 per game
+async function week(p, o) {
+  const ws = Core.weekStart(o.week || today()), we = Core.addDays(ws, 6), game = o.game && o.game !== 'all' ? gameOf(o.game).id : null;
+  await closeStale();
+  const params = [ws, we]; let gf = ''; if (game) { params.push(game); gf = ` and a.game = $${params.length}`; }
+  const filter = await scopeFilter(p, o, params);
+  const rows = await db.query(`with d as (
+      select a.player_id, a.game, a.day, case when count(*) over w = 1 then 100 else round(100.0 * (rank() over (w order by a.rank_key asc) - 1) / (count(*) over w - 1)) end as pct
+      from attempts a where a.day between $1 and $2 and a.status in ('submitted','verified','abandoned')${gf}
+      window w as (partition by a.game, a.day, a.division))
+    select d.player_id, pl.handle, pl.friend_code, sum(d.pct)::int as points, count(*)::int as days
+    from d join players pl on pl.id = d.player_id where true${filter.replace(/a\.player_id/g, 'd.player_id')}
+    group by d.player_id, pl.handle, pl.friend_code order by points desc, days desc`, params);
+  const out = (r, i) => ({ rank: i + 1, name: name(r), points: r.points, days: r.days, me: !!p && r.player_id === p.id });
+  const meIdx = p ? rows.findIndex(r => r.player_id === p.id) : -1;
+  return { week: ws, to: we, game: game || 'all', max: (game ? 1 : Games.list().length) * 700, total: rows.length, rows: rows.slice(0, BOARD_TOP).map(out), me: meIdx >= 0 ? out(rows[meIdx], meIdx) : null };
+}
+
+// ---- the player's overview: streaks, today per game ----
+async function me(p) {
+  await closeStale();
+  const t = today(), rows = await db.query(`select game, to_char(day, 'YYYY-MM-DD') as day, status, summary from attempts where player_id = $1 and day > $2::date - 400 order by day desc`, [p.id, t]);
+  const games = {}, all = [];
+  for (const g of Games.list()) {
+    const mine = rows.filter(r => r.game === g.id && r.status !== 'started'); mine.forEach(r => all.push(r.day));
+    const now = rows.find(r => r.game === g.id && r.day === t);
+    games[g.id] = { no: Core.daily(g.id).pick(t).no, streak: Core.streakFromDays(mine.map(r => r.day), t), played: mine.length, today: now ? { status: now.status, summary: now.summary } : null };
+  }
+  const clubs = await db.query('select c.code, c.name from club_members m join clubs c on c.id = m.club_id where m.player_id = $1 order by m.joined_at', [p.id]);
+  const nf = await db.one('select count(*)::int as n from friends where player_id = $1', [p.id]);
+  return Object.assign(meOut(p), { today: t, studioStreak: Core.streakFromDays(all, t), games, clubs, friends: nf.n });
+}
+
+// ---- clubs and friends ----
+async function clubs(p) {
+  return { clubs: await db.query(`select c.code, c.name, (c.owner_id = $1) as owner, (select count(*)::int from club_members x where x.club_id = c.id) as members
+    from club_members m join clubs c on c.id = m.club_id where m.player_id = $1 order by m.joined_at`, [p.id]) };
+}
+async function createClub(p, body) {
+  const nm = String(body.name || '').trim().replace(/\s+/g, ' ');
+  if (nm.length < 3 || nm.length > 30) throw bad('bad_name', 'A club name has 3-30 characters');
+  const why = words.textProblem(nm); if (why) throw bad('bad_name', why);
+  const n = await db.one('select count(*)::int as n from club_members where player_id = $1', [p.id]); if (n.n >= MAX_CLUBS) throw bad('too_many_clubs', `You can be in ${MAX_CLUBS} clubs`);
+  for (let i = 0; i < 5; i++) {
+    try { const c = await db.one('insert into clubs (code, name, owner_id) values ($1, $2, $3) returning *', [code(6), nm, p.id]);
+      await db.query('insert into club_members (club_id, player_id) values ($1, $2)', [c.id, p.id]); return { code: c.code, name: c.name, owner: true, members: 1 }; }
+    catch (e) { if (e.code !== '23505') throw e; }
+  }
+  throw new HttpError(500, 'busy');
+}
+async function joinClub(p, cd) {
+  const c = await db.one('select * from clubs where code = $1', [cd.toUpperCase()]); if (!c) throw new HttpError(404, 'unknown_club', 'No club with that code');
+  const n = await db.one('select (select count(*)::int from club_members where player_id = $1) as mine, (select count(*)::int from club_members where club_id = $2) as members', [p.id, c.id]);
+  if (n.mine >= MAX_CLUBS) throw bad('too_many_clubs', `You can be in ${MAX_CLUBS} clubs`);
+  if (n.members >= MAX_MEMBERS) throw bad('club_full', 'This club is full');
+  await db.query('insert into club_members (club_id, player_id) values ($1, $2) on conflict do nothing', [c.id, p.id]);
+  return { code: c.code, name: c.name, owner: c.owner_id === p.id, members: n.members + 1 };
+}
+async function leaveClub(p, cd) {
+  await db.query('delete from club_members where player_id = $1 and club_id = (select id from clubs where code = $2)', [p.id, cd.toUpperCase()]);
+  await db.query('delete from clubs c where code = $1 and not exists (select 1 from club_members m where m.club_id = c.id)', [cd.toUpperCase()]);
+  return { ok: true };
+}
+async function friendsList(p) {
+  return { friendCode: p.friend_code, friends: (await db.query('select pl.handle, pl.friend_code from friends f join players pl on pl.id = f.friend_id where f.player_id = $1 order by f.created_at', [p.id])).map(r => ({ name: name(r), code: r.friend_code })) };
+}
+async function addFriend(p, body) {
+  const f = await db.one('select * from players where friend_code = $1', [String(body.code || '').toUpperCase()]);
+  if (!f) throw new HttpError(404, 'unknown_friend', 'No player with that code'); if (f.id === p.id) throw bad('self', 'That is your own code');
+  await db.query('insert into friends (player_id, friend_id) values ($1, $2), ($2, $1) on conflict do nothing', [p.id, f.id]); // friends both ways
+  return { name: name(f), code: f.friend_code };
+}
+async function removeFriend(p, cd) {
+  await db.query('delete from friends where (player_id = $1 and friend_id = (select id from players where friend_code = $2)) or (friend_id = $1 and player_id = (select id from players where friend_code = $2))', [p.id, cd.toUpperCase()]);
+  return { ok: true };
+}
+
+// ---- routing ----
+const ROUTES = [
+  ['GET', /^health$/, async () => ({ ok: true, today: today(), version: Core.VERSION, games: Games.list().map(g => g.id) })],
+  ['POST', /^players$/, () => newPlayer()],
+  ['GET', /^players\/me$/, async (q) => meOut(await auth(q.req, true))],
+  ['PATCH', /^players\/me$/, async (q) => { const p = await auth(q.req, true), h = checkHandle(q.body.handle);
+    try { return meOut(await db.one('update players set handle = $2, handle_lc = $3 where id = $1 returning *', [p.id, h, h.toLowerCase()])); }
+    catch (e) { if (e.code === '23505') throw new HttpError(409, 'handle_taken', 'That name is taken'); throw e; } }],
+  ['POST', /^players\/me\/recovery$/, async (q) => recoveryCode(await auth(q.req, true))],
+  ['DELETE', /^players\/me$/, async (q) => { const p = await auth(q.req, true); await db.query('delete from players where id = $1', [p.id]); return { ok: true }; }],
+  ['POST', /^recover$/, (q) => recover(q.body)],
+  ['GET', /^me$/, async (q) => me(await auth(q.req, true))],
+  ['GET', /^daily\/([a-z]+)$/, async (q, m) => dailyInfo(await auth(q.req, false), m[1], q.query.key)],
+  ['POST', /^daily\/([a-z]+)\/start$/, async (q, m) => start(await auth(q.req, true), m[1], q.body)],
+  ['POST', /^daily\/([a-z]+)\/progress$/, async (q, m) => progress(await auth(q.req, true), m[1], q.body)],
+  ['POST', /^daily\/([a-z]+)\/submit$/, async (q, m) => submit(await auth(q.req, true), m[1], q.body)],
+  ['GET', /^boards\/([a-z]+)$/, async (q, m) => board(await auth(q.req, false), m[1], q.query)],
+  ['GET', /^week$/, async (q) => week(await auth(q.req, false), q.query)],
+  ['GET', /^clubs$/, async (q) => clubs(await auth(q.req, true))],
+  ['POST', /^clubs$/, async (q) => createClub(await auth(q.req, true), q.body)],
+  ['POST', /^clubs\/([A-Za-z0-9]{6})\/join$/, async (q, m) => joinClub(await auth(q.req, true), m[1])],
+  ['DELETE', /^clubs\/([A-Za-z0-9]{6})\/members\/me$/, async (q, m) => leaveClub(await auth(q.req, true), m[1])],
+  ['GET', /^friends$/, async (q) => friendsList(await auth(q.req, true))],
+  ['POST', /^friends$/, async (q) => addFriend(await auth(q.req, true), q.body)],
+  ['DELETE', /^friends\/([A-Za-z0-9]{8})$/, async (q, m) => removeFriend(await auth(q.req, true), m[1])],
+];
+
+function cors(req, res) {
+  const origin = req.headers.origin, allow = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (origin && allow.includes(origin)) {
+    res.setHeader('access-control-allow-origin', origin); res.setHeader('vary', 'origin');
+    res.setHeader('access-control-allow-headers', 'content-type, authorization'); res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+  }
+}
+async function readBody(req) {
+  if (req.body !== undefined && req.body !== null && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
+  let raw = typeof req.body === 'string' || Buffer.isBuffer(req.body) ? String(req.body) : '';
+  if (!raw && req.readable !== false && typeof req.on === 'function' && req.body === undefined) raw = await new Promise((ok, no) => { let s = ''; req.on('data', c => { s += c; if (s.length > 2 * MAX_INPUT_BYTES) no(bad('too_large')); }); req.on('end', () => ok(s)); req.on('error', no); });
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch (e) { throw bad('bad_json', 'The request body is not JSON'); }
+}
+function send(res, status, data) { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(data)); }
+
+async function handle(req, res) {
+  cors(req, res);
+  if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
+  const url = new URL(req.url, 'http://x'), query = Object.assign(Object.fromEntries(url.searchParams), req.query || {});
+  let path = query.path != null ? [].concat(query.path).join('/') : url.pathname.replace(/^\/api\/v1\/?/, ''); path = path.replace(/^\/+|\/+$/g, ''); delete query.path;
+  try {
+    for (const [method, re, fn] of ROUTES) { const m = re.exec(path); if (m && method === req.method) return send(res, 200, await fn({ req, query, body: method === 'GET' ? {} : await readBody(req) }, m)); }
+    throw new HttpError(404, 'not_found', 'No such route: ' + req.method + ' /' + path);
+  } catch (e) {
+    if (e instanceof HttpError || e.status) return send(res, e.status || 500, { error: e.code || 'error', message: e.message });
+    console.error(e); return send(res, 500, { error: 'server_error', message: 'Something went wrong' });
+  }
+}
+
+module.exports = { handle, HttpError };

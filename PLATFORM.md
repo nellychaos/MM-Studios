@@ -406,3 +406,20 @@ M2 does not depend on M0, so it started while the M0 steps wait for Nelson.
 | Smash adopts the core | Not started. The Smash game session owns `smash/`; the switch is a small change in `daily.js` and `game.js` (`start()` when the daily starts, `progress()` after each point) |
 | Sixes adopts the core | Waits for M1 (the core is published at `/core/v1/` on the new domain), or Nelson gives the file and `CORE.md` to the Grok bot directly |
 | `card` and `title` parts | Moved to core 0.4, after Smash and Sixes agree the shared layout |
+
+## Core build status (2026-10-21)
+
+Nelson asked for the common core (daily challenges, accounts, social, brand) to be built now, unified and improved, ready for a playtest deploy on a plain `*.vercel.app` address. Domains and public launch come later.
+
+| Part | Status |
+|---|---|
+| Game registry `core/games.js` | Done. One definition per game of the daily, rank, summaries, checks and boards; read by the games, the hub and the server |
+| Core logic `core/mm-studios-core.js` 0.2.0 | Done. Shared `mms.*` storage with a one-time move from `sm_*` and `ss_*`, derived streaks plus an MM Studios streak, anonymous accounts, the server store with an offline outbox, social calls, share text |
+| Design system and screens (`core/brand/`, `core/mm-studios-ui.js`) | Done. Title, daily card, result with the percentile line, boards (Today, Friends, Clubs, Week, Pro and Assisted), account, clubs, share image card |
+| API `api/` (Vercel Function, Postgres) | Done. Players, handles, recovery codes, ranked attempts with the 30-minute close, checks, boards, week, clubs, friends, CORS for Sixes |
+| Hub `index.html` | Done. Both games, today's dailies, streaks, boards |
+| Tests | `node core/conformance.js` 39 pass; `node api/test.js` 46 pass (end to end on local Postgres) |
+| Browser check | Done on the local dev server, phone and desktop widths |
+| Smash adopts the core | Not started. The Smash game session owns `smash/`; the steps are in `core/CORE.md` |
+| Sixes adopts the core | Waits for the Grok bot; the steps are in `core/CORE.md` |
+| Playtest deploy | Waits for Nelson's yes: a new Vercel project for this repo and a Neon Postgres database from the Vercel Marketplace (`DATABASE_URL`) |

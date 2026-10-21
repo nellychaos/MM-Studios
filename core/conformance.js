@@ -27,12 +27,12 @@ if (Smash) {
   ok(eq === 400, `daily pick (number, opponent, surface, seed, first server) matches Smash for 400 days (${eq}/400)`);
   const r1 = M.rng(20261020), r2 = SmashSim.rng(20261020); let rs = 0; for (let i = 0; i < 1000; i++) if (r1() === r2()) rs++;
   ok(rs === 1000, `rng matches the Smash sim (${rs}/1000)`);
-  // storage: records and streaks written by today's Smash read back through the core, and the other way
+  // storage: Smash device records from before the platform move into the shared store once; old keys stay
   const be = mem(), rec = k => ({ key: k, no: Smash.pick(SmashC, k).no, won: true, score: [7, 4], log: [0, 0, 1, 0], oppName: 'Steffi Grass', surfaceLabel: 'Grass', helper: 'Off' });
   Smash.save(be, rec('2026-10-20')); Smash.save(be, rec('2026-10-21'));
-  const L = M.localStore({ prefix: 'sm', backend: be });
-  ok(L.record('2026-10-21') && L.record('2026-10-21').score[0] === 7 && L.streak('2026-10-21') === 2, 'core reads Smash device records and streak (sm_* keys)');
-  L.save(rec('2026-10-22')).then(() => ok(Smash.streak(be, '2026-10-22') === 3 && Smash.record(be, '2026-10-22'), 'Smash reads a record and streak the core wrote'));
+  const L = M.localStore({ game: 'smash', backend: be });
+  ok(L.record('2026-10-21') && L.record('2026-10-21').score[0] === 7 && L.streak('2026-10-21') === 2, 'Smash records from before the platform move into mms.daily.smash, streak 2');
+  ok(be('sm_daily') && be('mms.migrated.smash'), 'the old sm_daily key stays in place and the move happens once');
   const r = rec('2026-10-21'), text = M.share.text({ title: 'Scout Smash', no: r.no, mode: 'Tiebreak', context: `${r.oppName} \u00B7 ${r.surfaceLabel}`, result: `Won ${r.score[0]}-${r.score[1]} \u00B7 helper ${r.helper}`, strip: M.share.strip(r.log) });
   ok(text === Smash.shareText(SmashC, r), 'share text has the same shape as Smash today');
 }
@@ -40,30 +40,58 @@ if (Smash) {
 // ---- one ranked attempt: first-started (decided 2026-10-21) ----
 (async () => {
   let t = Date.parse('2026-10-21T10:00:00Z'); const now = () => t;
-  { const S = M.localStore({ prefix: 't1', backend: mem(), now });
+  { const S = M.localStore({ game: 't1', backend: mem(), now });
     const a = await S.start('2026-10-21'), b = await S.start('2026-10-21');
     ok(a.ranked && !b.ranked && S.state('2026-10-21') === 'live', 'first-started: the first start is ranked, a second start is practice');
     await S.save({ key: '2026-10-21', won: false, score: [3, 7] }); await S.save({ key: '2026-10-21', won: true, score: [7, 0] });
     ok(S.record('2026-10-21').score[0] === 3 && S.state('2026-10-21') === 'done', 'a practice result never replaces the ranked one'); }
-  { const S = M.localStore({ prefix: 't2', backend: mem(), now });
+  { const S = M.localStore({ game: 't2', backend: mem(), now });
     await S.start('2026-10-21'); S.progress({ key: '2026-10-21', won: false, score: [2, 5] });
     t += 29 * 6e4; ok(S.state('2026-10-21') === 'live', 'an open attempt is still live after 29 minutes');
     t += 2 * 6e4; ok(S.state('2026-10-21') === 'done' && S.record('2026-10-21').abandoned && S.record('2026-10-21').score[1] === 5, 'after 30 minutes an abandoned attempt closes as it stood');
     ok(S.streak('2026-10-21') === 1, 'an abandoned daily still counts as a day played for the streak'); }
-  { const S = M.localStore({ prefix: 't3', backend: mem(), now });
+  { const S = M.localStore({ game: 't3', backend: mem(), now });
     await S.start('2026-10-21'); t += 31 * 6e4; ok(S.record('2026-10-21') && S.record('2026-10-21').abandoned, 'an attempt quit before any point closes as abandoned'); }
   // ---- first-completed (the old rule, still available) ----
-  { const S = M.localStore({ prefix: 't4', backend: mem(), rule: 'first-completed', now });
+  { const S = M.localStore({ game: 't4', backend: mem(), rule: 'first-completed', now });
     const a = await S.start('2026-10-21'), b = await S.start('2026-10-21');
     ok(a.ranked && b.ranked, 'first-completed: restarts stay ranked until one finishes');
     await S.save({ key: '2026-10-21', score: [7, 1] }); ok(!(await S.start('2026-10-21')).ranked, 'first-completed: after a finish, starts are practice'); }
   // ---- streaks ----
-  { const S = M.localStore({ prefix: 't5', backend: mem(), now }), d0 = '2026-10-01';
+  { const S = M.localStore({ game: 't5', backend: mem(), now }), d0 = '2026-10-01';
     for (let i = 0; i < 5; i++) await S.save({ key: addDays(d0, i) });
     ok(S.streak(addDays(d0, 4)) === 5 && S.streak(addDays(d0, 5)) === 5, 'five days in a row: streak 5, still shown the next day');
     ok(S.streak(addDays(d0, 6)) === 0, 'a missed day shows streak 0');
     await S.save({ key: addDays(d0, 7) }); ok(S.streak(addDays(d0, 7)) === 1, 'playing after a gap starts again at 1');
     ok(S.history(3).map(r => r.key).join() === [addDays(d0, 7), addDays(d0, 4), addDays(d0, 3)].join(), 'history lists the newest day first'); }
+  // ---- Sixes: the old streak carries into the platform ----
+  { const be = mem(); be('ss_streak', '6'); be('ss_streak_day', '2026-10-20');
+    const S = M.localStore({ game: 'sixes', backend: be, now });
+    ok(S.streak('2026-10-21') === 6, 'a 6-day Sixes streak from before the platform still shows the next day');
+    await S.save({ key: '2026-10-21', runs: 20, wkts: 0, balls: 12 });
+    ok(S.streak('2026-10-21') === 7, 'playing today joins the old Sixes streak: 7');
+    ok(S.streak('2026-10-23') === 0, 'a missed day ends it'); }
+  // ---- one streak across all MM Studios games on the device ----
+  { const be = mem(); await M.localStore({ game: 'smash', backend: be, now }).save({ key: '2026-10-19' });
+    await M.localStore({ game: 'sixes', backend: be, now }).save({ key: '2026-10-20' }); await M.localStore({ game: 'smash', backend: be, now }).save({ key: '2026-10-21' });
+    ok(M.studioStreak(be, '2026-10-21') === 3, 'the MM Studios streak counts days with any daily: 3'); }
+  // ---- the game registry: one definition of rank, summary and checks ----
+  { const G = M.Games.get('smash'), k = r => G.rankKey(r);
+    const r74 = { won: true, score: [7, 4], log: [0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0], stats: { errors: 2 } }, r75 = { won: true, score: [7, 5], stats: { errors: 0 } }, r57 = { won: false, score: [5, 7] };
+    ok(k(r74) > k(r75) && k(r75) > k(r57) && k({ abandoned: true }) === 0, 'Smash ranks wins, then the margin, then fewer errors; a quit with no point ranks last');
+    ok(k({ won: true, score: [7, 5], stats: { errors: 1 } }) > k({ won: true, score: [7, 5], stats: { errors: 4 } }), 'Smash: with the same score, fewer unforced errors rank higher');
+    ok(G.check(r74).length === 0 && G.check({ won: true, score: [7, 6] }).includes('not a finished tiebreak') && G.check({ won: true, score: [9, 7] }).length === 0, 'Smash checks: 7-4 and 9-7 are finished tiebreaks, 7-6 is not');
+    ok(M.Games.divisionOf('smash', { helper: 'Off' }) === 'pro' && M.Games.divisionOf('smash', { helper: 'Coach' }) === 'assisted' && M.Games.divisionOf('sixes', {}) === null, 'Smash helper levels map to the Pro and Assisted boards');
+    const X = M.Games.get('sixes'), x = { runs: 23, wkts: 1, balls: 12, log: [4, 6, 0, 1, 'W', 6, 0, 2, 0, 4, 0, 0] };
+    ok(X.rankKey({ runs: 23, wkts: 1 }) > X.rankKey({ runs: 23, wkts: 2 }) && X.rankKey({ runs: 24, wkts: 3 }) > X.rankKey({ runs: 23, wkts: 0 }), 'Sixes ranks runs, then fewer wickets');
+    ok(X.check(x).length === 0 && X.check(Object.assign({}, x, { runs: 30 })).length === 1 && X.check({ runs: 90, wkts: 0, balls: 12 }).length === 1, 'Sixes checks the ball log against the score'); }
+  if (SmashC) { const g = M.Games.get('smash');
+    ok(JSON.stringify(g.daily.pool) === JSON.stringify(SmashC.daily.pool) && JSON.stringify(g.daily.surfaces) === JSON.stringify(SmashC.daily.surfaces), 'the registry daily pools match smash/config.js');
+    ok(Object.entries(g.cast).every(([id, n]) => SmashC.opponents[id] && SmashC.opponents[id].name === n) && Object.entries(g.places).every(([id, p]) => SmashC.surfaces[id].label === p.label && SmashC.surfaces[id].city === p.city), 'the registry names and places match smash/config.js');
+    let same = 0; for (let i = 0; i < 100; i++) { const key = addDays('2026-10-20', i), a = Smash.pick(SmashC, key), b = M.Games.today('smash', key); if (a.opp === b.opp && a.surface === b.surface && a.seed === b.seed && a.firstServer === b.firstServer) same++; }
+    ok(same === 100, `the registry describes the same Smash daily as daily.js (${same}/100): today ${M.Games.today('smash', '2026-10-21').headline}, ${M.Games.today('smash', '2026-10-21').context}`); }
+  { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
+    ok(M2, 'every game in the registry defines launch, name, mode, rankKey, summary, context, result, strip, check and minSeconds'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
