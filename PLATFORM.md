@@ -357,6 +357,10 @@ All prices are approximate list prices from memory. Check them before committing
 
 ## 8. Decisions for Nelson
 
+**Decided 2026-10-21: Nelson accepted every recommendation below.** Still open inside decision 1: the exact domain name (see M0 status).
+
+
+
 1. **Home domain.** A dedicated MM Studios domain with paths (`/sixes/`, `/smash/`) (recommended), or `games.magicmarkets.com`. If dedicated: which name.
 2. **Vercel plan and projects.** Confirm the team moves to Pro (needed for commercial use), the rename of project `scout-smash` to `scout-sixes`, and a new `mm-studios` hub project.
 3. **Sign-in.** Launch anonymous with a handle and a recovery code and no email (recommended). Add email magic link only if lost-device complaints appear. Privy only if wallet features come. A MagicMarkets account link only after legal and age review.
@@ -367,3 +371,26 @@ All prices are approximate list prices from memory. Check them before committing
 8. **Analytics.** A separate analytics project for MM Studios (recommended), none at launch, or the MagicMarkets PostHog project.
 9. **Names before going public.** Hold Smash's public launch, share images and any promotion until the legal check on the parody players and racquet brands is done (recommended), or launch with names that can be changed by config.
 10. **Prizes.** No prizes at launch (recommended). Any prize later needs sign-in, a minimum account age and a legal view on skill-game and promotion rules.
+
+
+## M0 status (started 2026-10-21)
+
+| Step | Owner | Status |
+|---|---|---|
+| Section 8 decisions | Nelson | Done: all recommendations accepted |
+| Domain name | Nelson picks, then the agent buys it on Vercel with his yes | Shortlist checked on the Vercel registry on 2026-10-21 (see below) |
+| Vercel plan | Nelson (dashboard, Settings, Billing) | To check: the API does not report the plan. Pro is needed for commercial use |
+| Rename project `scout-smash` to `scout-sixes` | The agent, with Nelson's yes | Waiting for his yes. Tell the Grok bot first; its CLI link uses the project id, so deploys keep working |
+| Legal check on names | Nelson sends `LEGAL-NAMES.md` to legal | Brief ready |
+
+**Domain shortlist** (available on 2026-10-21, Vercel registry prices in USD):
+
+| Domain | First year | Renewal | Note |
+|---|---|---|---|
+| mmstudios.games | 14.99 | 31.82 | Recommended: says what it is, short |
+| mmstudios.app | 9.99 | 15.00 | Cheapest long term; .app forces HTTPS (fine on Vercel) |
+| playmmstudios.com | 11.25 | 11.25 | A .com, but longer |
+| mmstudios.club | 6.99 | 18.46 | Fits clubs and friends boards; less clear |
+| mmstudios.gg | 129.99 | 129.99 | Gaming feel, costly |
+
+Taken: mm-studios.com, mmstudios.co, mmstudios.io, scout.games, scoutandfriends.com. The legal check should also cover the name "MM Studios" itself before the domain is bought.
