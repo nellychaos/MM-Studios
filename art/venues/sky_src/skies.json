@@ -1,0 +1,38 @@
+{
+ "sw19": {
+  "hdri": "kloofendal_overcast_puresky",
+  "az": 0.528,
+  "el": 0.405,
+  "horizon": "#888c95",
+  "zenith": "#96a0af",
+  "kb_4k": 33,
+  "kb_2k": 12
+ },
+ "paris": {
+  "hdri": "qwantani_dusk_2_puresky",
+  "az": 0.65,
+  "el": 0.209,
+  "horizon": "#a0848b",
+  "zenith": "#7c81a5",
+  "kb_4k": 25,
+  "kb_2k": 7
+ },
+ "melbourne_night": {
+  "hdri": "kloppenheim_07_puresky",
+  "az": 0.626,
+  "el": 0.675,
+  "horizon": "#2f3441",
+  "zenith": "#2b374e",
+  "kb_4k": 50,
+  "kb_2k": 19
+ },
+ "melbourne_day": {
+  "hdri": "kloofendal_43d_clear_puresky",
+  "az": 0.626,
+  "el": 0.749,
+  "horizon": "#dae1e7",
+  "zenith": "#a2b5cd",
+  "kb_4k": 19,
+  "kb_2k": 6
+ }
+}

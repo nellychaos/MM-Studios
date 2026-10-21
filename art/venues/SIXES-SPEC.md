@@ -17,12 +17,12 @@ The reference is real code, not a mock-up. It runs in the same three.js version 
 | File (in `~/scout-games`, branch `venues`) | What |
 |---|---|
 | `smash/venue3d.js` | The venue module. `buildVenue(THREE, 'kolkata' \| 'nw8' \| 'mcg', {}, { scene, renderer, keyLight })` builds a whole cricket ground. It also builds the Smash courts (`grass`, `hard`, `clay`) |
-| `smash/assets/venues/` | Runtime textures. A cricket ground loads `detail_grass`, `detail_pitch` (each in 512 px for phones and `_hi` 1024 px), `wear_pitch` and `mark_clay` |
+| `smash/assets/venues/` | Runtime textures. A cricket ground loads `detail_grass`, `detail_pitch` (each in 512 px for phones and `_hi` 1024 px), `wear_pitch`, `mark_clay` and its sky (`sky_*_2k` or `_4k`) |
 | `art/venues/sixes-ref/index.html` | A standalone page: the ground, Scout batting (`bat_stance`), a cream bowler, a ball on a good length, three cameras. Open `/art/venues/sixes-ref/?ground=kolkata&cam=batter` from a server at the repository root |
 | `art/venues/scripts/gen_textures.py` | Generates every texture from seeded noise, so the textures are free of licence questions and repeatable |
 | `art/venues/renders/sixes_*.webp` | The reference renders (section 9) |
 
-**Option 1, use the module (recommended).** Copy `venue3d.js` and the four textures into Sixes. Then:
+**Option 1, use the module (recommended).** Copy `venue3d.js` and the ground's textures and sky into Sixes. Then:
 
 ```js
 import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from './venue3d.js';
@@ -90,6 +90,10 @@ Wear is in two stages, as on the Smash grass: thin and discoloured first, bare a
 - An idle bob and a ripple of hops after a boundary or a wicket, in the vertex shader. Call `venue.cheer(1)` on a boundary or a wicket (0.5 for a smaller moment).
 - Density: about 4.4-6.4k dots on desktop, 2.4k on phones.
 
+## 6b. The sky
+
+The sky is the one photoreal part of the background (`STYLE.md` section 4.1): a CC0 HDRI, tone-mapped offline into a small equirect of the upper hemisphere (6-50 KB). The venue turns it to match its key light, takes the fog and air colours from its horizon, and cuts its contrast near the horizon, where the ball is seen in the air. Kolkata uses the cloudy night sky, London NW8 the overcast sky, Melbourne the clear day sky. Copy `sky_melbourne_night`, `sky_sw19` and `sky_melbourne_day` (`_2k` for phones, `_4k` for desktop) with the other textures.
+
 ## 7. The three grounds (and the nets)
 
 City labels only. No event, club or sponsor names, no real logos (`LEGAL-NAMES.md`).
@@ -107,10 +111,10 @@ The same two tiers as Smash (`STYLE.md` section 9). Measured with the reference 
 
 | Ground | Tier | Draw calls (whole frame) | Triangles (whole frame) | Venue textures |
 |---|---|---|---|---|
-| Kolkata | desktop | 28 | 302k | 15.5 MB |
-| London NW8 | desktop | 27 | 245k | 15.5 MB |
-| Melbourne | desktop | 28 | 327k | 15.5 MB |
-| Kolkata | phone (390 x 844) | 28 | 112k | 7.5 MB |
+| Kolkata | desktop | 28 | 302k | 31.5 MB |
+| London NW8 | desktop | 27 | 245k | 31.5 MB |
+| Melbourne | desktop | 28 | 327k | 31.5 MB |
+| Kolkata | phone (390 x 844) | 28 | 112k | 11.5 MB |
 
 Limits: phone 40 calls, 150k triangles, 12 MB venue textures; desktop 80 calls, 400k triangles, 48 MB. Most triangles are crowd dots; lower `rows` or raise the dot spacing first if a device struggles. A frame-rate check on real phones is still to do.
 

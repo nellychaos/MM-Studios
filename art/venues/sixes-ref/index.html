@@ -75,7 +75,7 @@ function rabbit(src, clip, t, fur) {
 let venue = null, ball = null, deco = null;
 async function build() {
   if (venue) { scene.remove(venue.group); venue.dispose(); }
-  venue = buildVenue(THREE, ground, {}, { scene, renderer, keyLight: key, base: ROOT + 'assets/venues/', tier: Q.get('tier') || undefined });
+  venue = buildVenue(THREE, ground, {}, { scene, renderer, keyLight: key, base: ROOT + 'assets/venues/', tier: Q.get('tier') || undefined, sky: Q.get('sky') || undefined });
   scene.add(venue.group); window.__venue = venue;
   const bc = CRICKET_BALL[venue.venue.ball] || CRICKET_BALL.red;
   ball.material.color.set(bc.color); deco.setColor(bc.outline);

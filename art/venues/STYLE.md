@@ -2,13 +2,15 @@
 
 The art style for every ground in the MM Studios games: the Scout Smash courts now, the Scout Sixes cricket grounds next (see `SIXES-SPEC.md`). Code: `smash/venue3d.js`. Source assets and tools: this folder.
 
-Status: v1, 2026-10-21. Style A ("falloff") chosen by Nelson on 2026-10-21 from three explorations (`explorations/explorations_sheet.webp`).
+Status: v1.1, 2026-10-21. Style A ("falloff") chosen by Nelson on 2026-10-21 from three explorations (`explorations/explorations_sheet.webp`). Photo sky boxes added the same day at Nelson's request, chosen over a procedural sky (`explorations/sky_comparison.webp`).
 
 ---
 
 ## 1. The idea: the play is the subject
 
 **Realism falls off with distance from the play.** The playing surface gets real material detail: grain, wear, mowing, marks, sun and shadow. Everything behind the fence is flat, cel shaded and quieter the further it is from the ball. The ball and Scout are always the highest-contrast things on screen.
+
+**The sky is the one exception.** It is a real, photographic sky (section 4.1), so the frame is real at both ends, the surface and the sky, with the stylised stands and crowd between them. The sky sets the time of day and most of the location mood, and it is kept calm near the horizon, where the ball flies.
 
 Why this and not the alternatives (tested on London SW19, same frame, same rally, both game cameras):
 
@@ -31,7 +33,8 @@ Every object belongs to one layer. The layer sets its material, how much colour 
 | **L2 Fence line** | Front walls, boards, trims, ivy, flower boxes | Two-band toon, shade 0.76, or flat | 85% | 3% | 15% | No |
 | **L3 Bowl** | Stepped stands, aisles, portals, the crowd | Toon 0.76 (crowd 0.70) | 70% | 4% | 50% | No |
 | **L4 Rim** | Roof, truss, back wall, pennants, pylons, pavilion | Toon 0.76 | 55% | 10% | 55% | No |
-| **L5 Distance** | Skyline silhouettes, sky, clouds | Flat, unlit, no fog | 35% | 50% | 0 | No |
+| **L5 Distance** | Skyline silhouettes | Flat, unlit, no fog, leaning to the sky's horizon colour | 35% | 50% | 0 | No |
+| **Sky** | The sky box | Photo (CC0 HDRI), contrast reduced near the horizon (section 4.1) | as shot | | | No |
 
 Rules:
 
@@ -64,13 +67,30 @@ Rules:
 
 | Venue | Court | Bowl | Air and sky | Accent |
 |---|---|---|---|---|
-| London SW19 | Grass `#3f7d34` / `#4d8f3e` stripes, worn `#b2a175` | Bottle green seats `#1f4a33`, dark green risers | Soft blue sky, cel clouds, air `#cdd6cf` | Cream trims, ivy, pale pink flowers |
-| Melbourne | Blue `#2f5f9e` court, `#4f86c0` surround | Navy `#1d2f5c` | Night navy, stars, city glow | Cyan `#5fb6e0` trims, white flood lamps |
-| Paris | Clay `#b5603a`, dust `#c98a63` | Dark green `#2b4f3c`, warm stone risers | Warm blue sky, golden low sun | Cream and terracotta pennants |
+| London SW19 | Grass `#3f7d34` / `#4d8f3e` stripes, worn `#b2a175` | Bottle green seats `#1f4a33`, dark green risers | Overcast photo sky, air `#888c95` | Cream trims, ivy, pale pink flowers |
+| Melbourne | Blue `#2f5f9e` court, `#4f86c0` surround | Navy `#1d2f5c` | Cloudy night photo sky with a few stars, air `#2f3441` | Cyan `#5fb6e0` trims, white flood lamps |
+| Paris | Clay `#b5603a`, dust `#c98a63` | Dark green `#2b4f3c`, warm stone risers | Dusk photo sky, low warm sun, air `#a0848b` | Cream and terracotta pennants |
 
-## 4. Lighting
+## 4. Lighting and sky
 
-- **One key light per venue,** a directional light: the sun, or the floods at night. The venue sets the renderer's key light (`opts.keyLight`): direction, colour (always near white, so Scout stays brand orange) and intensity `PI`.
+### 4.1 The sky box
+
+| Venue | Sky (CC0 HDRI, `sky_src/SOURCES.md`) | Time and light |
+|---|---|---|
+| London SW19 | `kloofendal_overcast_puresky` | Soft overcast afternoon: high ambient, weak soft stand shadow |
+| Melbourne | `kloppenheim_07_puresky` | Night session: a dark, cloudy sky with a few stars, lit by the floods |
+| Paris | `qwantani_dusk_2_puresky` | Low, warm evening sun (12 degrees): a long sun-side shadow, warm key light |
+| Sixes: Kolkata / London NW8 / Melbourne | night / overcast / `kloofendal_43d_clear_puresky` (a hard, bright day) | As the ground's mood |
+
+- **Source:** each HDRI is tone-mapped once, offline (`scripts/convert_skies.py`): exposure set from its median sky, ACES curve, a little less contrast, a white-balance tint per venue. Only the upper hemisphere is kept, as an equirect: 4096 x 1024 (desktop) and 2048 x 512 (phone). The files are 6-50 KB each.
+- **Matching light:** the script finds the sun (or the bright patch under overcast). The venue turns the sky so that patch sits where the venue's key light comes from, and takes the sun height from the photo. The fog, the air colour (bowl and skyline lean) and the clear colour come from the photo's horizon. Overcast venues raise the court's ambient light and soften the stand shadow.
+- **The horizon calm:** below 23 degrees of elevation the sky's contrast is cut by up to 45% toward its horizon colour. That band is where the ball is seen against the sky in the Follow and Broadcast cameras.
+- **Fallbacks:** `opts.sky = 'procedural'` draws the three.js `Sky` addon plus a lit cloud layer once into a cube at load (no files; it could later move through the time of day). `opts.sky = 'toon'` is the first cel sky.
+- **Phones in portrait** see much more sky than landscape. The photo sky fills that area with no extra cost.
+
+### 4.2 Light
+
+- **One key light per venue,** a directional light: the sun (its height from the sky photo), or the floods at night. The venue sets the renderer's key light (`opts.keyLight`): direction, colour (always near white, so Scout stays brand orange) and intensity `PI`.
 - **The court shader lights itself** with the same sun direction: sky ambient 0.30, direct 0.74, a micro bump from the detail tile's height channel, and a sheen on the hard court.
 - **One analytic shadow:** the stand on the sun side throws a soft-edged shadow across the court (a half-plane in the court shader, from the sun direction). No shadow maps: they cost too much on phones and would put noise on Scout. Scout and the ball keep their blob shadows. Scout receives no shadow (brand rule).
 - **Change of ends:** the stadium, its shadow, the sky and the sun turn 180 degrees together, so the light on Scout stays consistent with the world.
@@ -128,9 +148,9 @@ Location charm comes from shape, colour and a few signature objects, never from 
 
 | Venue | Signatures |
 |---|---|
-| **London SW19** (grass, late afternoon) | Bottle green and cream bowl; ivy on the end walls behind the baselines; pale flower boxes at the corners; a roof truss band over the side stands; a scoreboard with a plain analogue clock that shows the player's local time; the long sun-side shadow over the near corner; a tree line and one spire on the skyline |
+| **London SW19** (grass, overcast afternoon) | Bottle green and cream bowl; ivy on the end walls behind the baselines; pale flower boxes at the corners; a roof truss band over the side stands; a scoreboard with a plain analogue clock that shows the player's local time; a soft stand shadow under the overcast sky; a tree line and one spire on the skyline |
 | **Melbourne** (hard, night session) | Two-tone blue court with a sheen; navy bowl with cyan trims; a canopy over the side stands with a ring of flood lamps; a pool of light on the court; a low city skyline with lit windows and a few stars |
-| **Paris** (clay, golden late sun) | Terracotta clay with dust, footprints and slide marks; dark green walls with cream lettering; an open, lower bowl; pennants on the rim; a long low-sun shadow down the sun-side alley; zinc-roofed blocks, plane-tree silhouettes and a distant iron lattice tower on the skyline |
+| **Paris** (clay, low evening sun) | Terracotta clay with dust, footprints and slide marks; dark green walls with cream lettering; an open, lower bowl; pennants on the rim; a long low-sun shadow down the sun-side alley; zinc-roofed blocks, plane-tree silhouettes and a distant iron lattice tower on the skyline |
 
 ## 9. Device budgets
 
@@ -140,7 +160,7 @@ Two tiers. `tier` is automatic (coarse pointer or a small screen = phone) and ca
 |---|---|---|
 | Draw calls | 40 or fewer | 80 or fewer |
 | Triangles | 150k or fewer | 400k or fewer |
-| Venue texture memory | 12 MB or less | 48 MB or less |
+| Venue texture memory (sky included) | 12 MB or less | 48 MB or less |
 | Detail tile | 512 px | 1024 px |
 | Crowd dots (tennis / cricket) | about 1.0-1.5k / 2.5k | about 3.7k / 4.4-6.4k |
 | Stand rows | 70% of the venue's rows | All rows |
@@ -148,26 +168,28 @@ Two tiers. `tier` is automatic (coarse pointer or a small screen = phone) and ca
 
 Measured on 2026-10-21 with `scripts/capture.mjs` (headless Chrome on Nelson's Mac, Metal; the game's own renderer with the venue swapped in):
 
-| Venue | Tier | Calls | Triangles | Venue textures | Frame rate |
+| Venue | Tier | Calls | Triangles | Venue textures (with the sky) | Frame rate |
 |---|---|---|---|---|---|
-| London SW19 | desktop | 34 | 226k | 10.7 MB | 60 (vsync) |
-| Melbourne | desktop | 34 | 222k | 10.3 MB | 60 |
-| Paris | desktop | 32 | 175k | 10.4 MB | 60 |
-| London SW19 | phone (390 x 844, DPR 2) | 31 | 111k | 6.7 MB | 60 |
-| Melbourne | phone | 31 | 111k | 6.3 MB | 60 |
-| Paris | phone | 32 | 95k | 6.4 MB | 60 |
-| Kolkata (Sixes reference) | desktop / phone | 28 / 28 | 302k / 112k | 15.5 / 7.5 MB | |
-| Melbourne cricket (Sixes reference) | desktop | 28 | 327k | 15.5 MB | |
+| London SW19 | desktop | 34 | 226k | 26.7 MB | 60 (vsync) |
+| Melbourne | desktop | 35 | 222k | 26.3 MB | 60 |
+| Paris | desktop | 32 | 175k | 26.4 MB | 60 |
+| London SW19 | phone (390 x 844, DPR 2) | 31 | 82k | 10.7 MB | 60 |
+| Melbourne | phone | 31 | 81k | 10.3 MB | 60 |
+| Paris | phone | 32 | 66k | 10.4 MB | 60 |
+| Kolkata (Sixes reference) | desktop / phone | 28 / 28 | 302k / 112k | 31.5 / 11.5 MB | |
+| Melbourne cricket (Sixes reference) | desktop | 28 | 327k | 31.5 MB | |
+
+The photo sky adds 16 MB on desktop and 4 MB on phones (one RGBA texture, no mipmaps). The procedural sky instead uses a half-float cube: 12.6 MB on desktop, 3.1 MB on phones.
 
 The phone figures come from an emulated phone viewport on a desktop GPU. They prove the budget (calls, triangles, memory), not the frame rate on a real phone. A real-device check is an open item (section 12).
 
-Where the triangles go (desktop SW19): crowd about 157k (3.7k dots x 42), Scout and opponent about 48k, bowl and props about 20k, court 2 triangles.
+Where the triangles go (desktop SW19): crowd about 157k (3.7k dots x 42), Scout and opponent about 48k, bowl and props about 20k, court 2 triangles. (The phone triangle count fell from about 111k to 82k after the game session's renderer update on main.)
 
 ## 10. Cameras
 
 - **The near end stays clear.** The game cameras (Follow, Broadcast, Low) sit above and behind the near baseline, and the stadium turns at the change of ends. So nothing tall stands at either end: no roof over the end stands, no scoreboard at the near end, no ball kids in the near corners.
-- **Stand hiding:** every bowl triangle and crowd dot carries its side (east, west, far, near). A side the camera sits in or behind collapses in the vertex shader (the same rule as the game session's `hideStands`, in one draw call).
-- **The scoreboard** is fixed at the far end (it does not turn with the ends).
+- **Stand hiding:** every bowl triangle and crowd dot carries its side (east, west, far, near). A side the camera sits in or behind collapses in the vertex shader, so the whole bowl stays one draw call. `buildVenue` also returns `stands: [{ g, axis, sign, front }]`, the shape the renderer's `hideStands()` expects; setting `g.visible` drives the same switch.
+- **The scoreboard** is fixed at the far end (it does not turn with the ends) and hides when the camera is behind that end.
 
 ## 11. Integration (the renderer)
 
@@ -180,7 +202,7 @@ scene.add(venue.group);
 venue.update(dt, { G, S, now, score, W, H, camera });
 ```
 
-`buildVenue(THREE, surfaceKey, cfg, opts)` returns `{ group, props, update(dt, state), updateScoreboard(score), setNet(fn), cheer(v), env, info(), dispose(), venue }`.
+`buildVenue(THREE, surfaceKey, cfg, opts)` returns `{ group, props, stands, update(dt, state), updateScoreboard(score), setNet(fn), cheer(v), env, info(), dispose(), venue, sky }`.
 
 | Hook | Input | What it does |
 |---|---|---|
@@ -193,18 +215,19 @@ venue.update(dt, { G, S, now, score, W, H, camera });
 | Stand hiding | `camera` | Section 10 |
 | Line weight | `W`, `H` | Keeps the screen-space outline at 1.5 px |
 
-`opts.style` (`falloff`, `graphic`, `real`) exists only to repeat the explorations. `opts.tier` forces a tier. `opts.base` is the asset folder (default `assets/venues/`).
+`opts.sky` is `photo` (default), `procedural` or `toon`; the procedural sky needs `opts.renderer`. `opts.style` (`falloff`, `graphic`, `real`) exists only to repeat the explorations. `opts.tier` forces a tier. `opts.base` is the asset folder (default `assets/venues/`).
 
 ## 12. Files and tools
 
 | Path | What |
 |---|---|
 | `smash/venue3d.js` | The module: the three Smash venues and the three Sixes reference grounds |
-| `smash/assets/venues/*.webp` | Runtime textures (about 2.4 MB in total; a venue loads 3 or 4 of them) |
+| `smash/assets/venues/*.webp` | Runtime textures and skies (about 2.3 MB in total; a venue loads 4 or 5 of them) |
+| `art/venues/scripts/convert_skies.py`, `art/venues/sky_src/` | The sky converter (run with `Blender -b --python`), the HDRI source record (`SOURCES.md`) and `skies.json`. The `.hdr` files are not in git |
 | `art/venues/scripts/gen_textures.py` | Makes every texture from seeded noise (repeatable, no photo sources to license). Run with Blender's Python: `/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 art/venues/scripts/gen_textures.py` |
 | `art/venues/textures/*.png` | Lossless sources of the runtime textures |
 | `art/venues/scripts/capture.mjs` | Headless Chrome capture of game frames and budget figures (`node capture.mjs <url> <jobs.json>`) |
-| `art/venues/explorations/` | The three style explorations and the comparison sheet |
+| `art/venues/explorations/` | The three style explorations, the comparison sheet and the sky comparison |
 | `art/venues/renders/` | Reference renders of the chosen style, all venues, both cameras, phone and desktop |
 | `art/venues/sixes-ref/` | A standalone page that builds the cricket grounds with the same module (SIXES-SPEC) |
 

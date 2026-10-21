@@ -7,6 +7,7 @@
 // opts: { tier: 'phone' | 'desktop' (auto), base: asset folder, style: 'falloff' (default) | 'graphic' | 'real' (explorations),
 //         scene, renderer, keyLight (the venue sets fog, clear colour and the key light when they are given) }
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 
 // ---------------------------------------------------------------- shared look (the same numbers as the Scout model)
 export const LOOK = { shadeFG: 0.62, shadeBG: 0.76, shadeCrowd: 0.70, rim: '#ffd2b0', outlinePx: 1.5 };
@@ -93,6 +94,23 @@ Object.assign(VENUES, {
     skyline: 'melbourne', pylons: 6
   }
 });
+// ---------------------------------------------------------------- atmosphere: the one photoreal layer of the background (STYLE.md 4.1)
+// photo: a tone-mapped CC0 HDRI (upper hemisphere, sky_<photo>_2k/4k.webp); az/el: its sun in the three.js frame (convert_skies.py);
+// air: the colour just above its horizon (fog, skyline). proc: the three.js Sky addon plus a lit cloud layer, baked once to a cube.
+const ATMOS = {
+  grass: { photo: 'sw19', az: 0.528, el: 0.405, air: '#888c95', overcast: true, sunColor: '#f1efe9', shadowK: 0.22, shadowSoft: 1.6,
+    proc: { el: 0.42, turbidity: 9, rayleigh: 1.0, mie: 0.02, mieG: 0.75, cover: 0.82, sharp: 0.55, lum: 0.85, exposure: 0.62 } },
+  hard: { photo: 'melbourne_night', az: 0.626, el: null, air: '#2f3441', night: true,
+    proc: { el: -0.3, turbidity: 2, rayleigh: 0.5, mie: 0.005, mieG: 0.8, cover: 0.5, sharp: 0.4, lum: 0.022, exposure: 1.0, night: true } },
+  clay: { photo: 'paris', az: 0.65, el: 0.209, air: '#a0848b', sunColor: '#ffd6a0', shadowK: 0.45, shadowSoft: 0.4,
+    proc: { el: 0.2, turbidity: 3.5, rayleigh: 2.6, mie: 0.006, mieG: 0.86, cover: 0.32, sharp: 0.3, lum: 1.1, exposure: 0.42 } },
+  kolkata: { photo: 'melbourne_night', az: 0.626, el: null, air: '#2f3441', night: true,
+    proc: { el: -0.3, turbidity: 2, rayleigh: 0.5, mie: 0.005, mieG: 0.8, cover: 0.45, sharp: 0.4, lum: 0.022, exposure: 1.0, night: true } },
+  nw8: { photo: 'sw19', az: 0.528, el: 0.405, air: '#888c95', overcast: true, sunColor: '#f1efe9', shadowK: 0.18, shadowSoft: 4,
+    proc: { el: 0.5, turbidity: 9, rayleigh: 1.0, mie: 0.02, mieG: 0.75, cover: 0.85, sharp: 0.55, lum: 0.85, exposure: 0.62 } },
+  mcg: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#c9d6de', sunColor: '#fff6e6', shadowK: 0.32, shadowSoft: 1.5,
+    proc: { el: 1.05, turbidity: 2.5, rayleigh: 1.4, mie: 0.004, mieG: 0.85, cover: 0.18, sharp: 0.25, lum: 1.3, exposure: 0.45 } }
+};
 export const VENUE_KEYS = Object.keys(VENUES);
 // cricket balls: the same contrast rule, inverted for each colour
 export const CRICKET_BALL = { red: { color: '#c3142c', outline: '#f6efe2' }, white: { color: '#f7f5ef', outline: '#14161c' } };
@@ -108,7 +126,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const phone = tier === 'phone', base = opts.base || 'assets/venues/';
   const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
   const C = h => new THREE.Color(h);
-  const air = C(V.air);
+  // the sky mode: 'photo' (default), 'procedural', or 'toon' (the first cel sky). A real sky sets the air, the sun height and the light
+  const AT = ATMOS[surfaceKey] || {}, skyMode = opts.sky || 'photo', realSky = skyMode !== 'toon' && !!AT.photo;
+  const air = C(realSky ? AT.air : V.air);
   // layer falloff: saturation and contrast fall, and colours lean to the air colour, with distance from the play (STYLE.md 3)
   // per layer: [saturation kept, lean to the air colour, value compression toward the venue's background lightness]
   const LAYER = style === 'real' ? [[1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0], [0.9, 0.35, 0]]
@@ -126,10 +146,13 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
 
   // ---- materials: two-band toon (vertex colours) for everything off the court; the foreground adds the rim and the outline
   const ramp = s => { const t = new THREE.DataTexture(new Uint8Array([Math.round(s * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return track(t); };
-  const fogU = { uFogC: { value: C(V.air) }, uFogN: { value: V.fog[0] }, uFogF: { value: V.fog[1] } };
+  const fogU = { uFogC: { value: air.clone() }, uFogN: { value: V.fog[0] }, uFogF: { value: V.fog[1] } };
   // stand hiding: every bowl triangle carries the side it belongs to (aSide 0 east, 1 west, 2 far end, 3 near end, -1 none); a side
   // the camera sits in or behind collapses in the vertex shader, as a TV camera in the stands never shows the seats under it
   const hideU = { uHide: { value: new THREE.Vector4() } };
+  // the same stands as the renderer's hideStands() expects: [{ g, axis, sign, front }]; g.visible drives the shader switch
+  const stands = [['x', 1], ['x', -1], ['y', 1], ['y', -1]].map(([axis, sign], k) => ({ axis, sign, front: axis === 'x' ? (CR ? V.field.rx : K.fenceX) : (CR ? V.field.ry : K.fenceY),
+    g: { get visible() { return hideU.uHide.value.getComponent(k) < 0.5; }, set visible(v) { hideU.uHide.value.setComponent(k, v ? 0 : 1); } } }));
   const SIDE_GLSL = `{ if (aSide > -0.5) { float h = aSide < 0.5 ? uHide.x : aSide < 1.5 ? uHide.y : aSide < 2.5 ? uHide.z : uHide.w; if (h > 0.5) transformed *= 0.0; } }`;
   const withSides = m => { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); Object.assign(sh.uniforms, hideU);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSide; uniform vec4 uHide;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SIDE_GLSL); }; return m; };
@@ -182,12 +205,15 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const pitchTex = CR ? tex('detail_pitch' + (phone ? '' : '_hi'), false, true) : detail;
   const wear = tex(CR ? 'wear_pitch' : 'wear_' + surfaceKey, false, false); wear.wrapS = wear.wrapT = THREE.ClampToEdgeWrapping; wear.flipY = false;
   const sunV = new THREE.Vector3(...V.sun.dir).normalize();
+  const sunEl = realSky ? (skyMode === 'procedural' ? AT.proc.el : AT.el) : null;
+  if (sunEl != null && !AT.night && sunEl > 0) { const az = Math.atan2(sunV.z, sunV.x); sunV.set(Math.cos(az) * Math.cos(sunEl), Math.sin(sunEl), Math.sin(az) * Math.cos(sunEl)); }
+  const sunCol = C(realSky && AT.sunColor ? AT.sunColor : V.sun.color);
   const cs = V.court, sh = V.shadow;
   const courtU = {
     tDetail: { value: detail }, tWear: { value: wear }, uSurf: { value: cs.surf }, uFlat: { value: style === 'graphic' ? 1 : 0 },
     cA: { value: C(cs.a) }, cB: { value: C(cs.b) }, cOut: { value: C(cs.out) }, cWorn: { value: C(cs.worn) }, cWorn2: { value: C(cs.worn2) }, cLine: { value: C(cs.line) },
-    uSun: { value: sunV.clone() }, uSunC: { value: C(V.sun.color) }, uSky: { value: C(V.sky.mid) },
-    uShadow: { value: sh ? new THREE.Vector4(...new THREE.Vector2(sunV.x, -sunV.z).normalize().toArray(), sh.c, sh.soft) : new THREE.Vector4(0, 0, 1e4, 1) }, uShadowK: { value: sh ? sh.k : 0 }, uEnds: { value: 1 },
+    uSun: { value: sunV.clone() }, uSunC: { value: sunCol }, uSky: { value: realSky ? air.clone() : C(V.sky.mid) }, uAmbK: { value: realSky && AT.overcast ? 0.46 : 0.30 }, uDirK: { value: realSky && AT.overcast ? 0.58 : 0.74 },
+    uShadow: { value: sh ? new THREE.Vector4(...new THREE.Vector2(sunV.x, -sunV.z).normalize().toArray(), sh.c, realSky && AT.shadowSoft ? AT.shadowSoft : sh.soft) : new THREE.Vector4(0, 0, 1e4, 1) }, uShadowK: { value: sh ? (realSky && AT.shadowK != null ? AT.shadowK : sh.k) : 0 }, uEnds: { value: 1 },
     tPitch: { value: pitchTex }, cP: { value: C(cs.pitch || cs.a) }, cP2: { value: C(cs.pitch2 || cs.a) }, uLive: { value: cs.live || 0 }, uCircle: { value: cs.circle || 0 },
     uCourt: { value: CR ? new THREE.Vector4(10.06, 1.32, 1.83, 1.22) : new THREE.Vector4(Lc, K.W, K.WD, K.svc) }, uFence: { value: new THREE.Vector2(FX, FY) }, uStripe: { value: cs.stripe }, uDetailK: { value: 1 / cs.detailM },
     uPool: { value: V.pool || 0 }, ...fogU
@@ -196,7 +222,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     uniforms: courtU,
     vertexShader: `varying vec2 vP; varying vec3 vW;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D tDetail, tWear, tPitch; uniform vec3 cP, cP2; uniform float uLive, uCircle; uniform float uSurf, uFlat, uShadowK, uEnds, uStripe, uDetailK, uPool, uFogN, uFogF;
+    fragmentShader: `uniform sampler2D tDetail, tWear, tPitch; uniform vec3 cP, cP2; uniform float uLive, uCircle; uniform float uAmbK, uDirK; uniform float uSurf, uFlat, uShadowK, uEnds, uStripe, uDetailK, uPool, uFogN, uFogF;
       uniform vec3 cA, cB, cOut, cWorn, cWorn2, cLine, uSun, uSunC, uSky, uFogC; uniform vec4 uShadow, uCourt; uniform vec2 uFence;
       varying vec2 vP; varying vec3 vW;
       float bx(vec2 p, vec2 c, vec2 h) { vec2 d = abs(p - c) - h; return max(d.x, d.y); }
@@ -278,7 +304,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         vec3 n = normalize(vec3(-hx * 3.0 * dk, 1.0, hy * 3.0 * dk));
         vec2 ps = vP * uEnds; float shd = uShadowK * smoothstep(uShadow.z - uShadow.w, uShadow.z + uShadow.w, dot(ps, uShadow.xy));
         float ndl = max(dot(n, uSun), 0.0) / max(uSun.y, 0.35);
-        vec3 light = fl > 0.5 ? vec3(1.0 - shd * 0.6) : uSky * 0.30 + uSunC * (0.74 * ndl * (1.0 - shd * 1.6));
+        vec3 light = fl > 0.5 ? vec3(1.0 - shd * 0.6) : uSky * uAmbK + uSunC * (uDirK * ndl * (1.0 - shd * 1.6));
         if (uSurf > 0.5 && uSurf < 1.5) { vec3 vd = normalize(cameraPosition - vW); vec3 hv = normalize(vd + uSun); light += uSunC * pow(max(dot(n, hv), 0.0), 40.0) * (0.10 + w * 0.18) * dk; }
         light *= 1.0 + uPool * (1.0 - smoothstep(6.0, 26.0, length(vP * vec2(1.5, 1.0))));
         col *= light;
@@ -474,7 +500,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   // ---- the scoreboard: one canvas, two faces (one at each end, so it shows after the change of ends)
   const sbc = document.createElement('canvas'); sbc.width = 1024; sbc.height = 320; const sbx = sbc.getContext('2d');
   const scoreTex = track(new THREE.CanvasTexture(sbc)); scoreTex.colorSpace = THREE.SRGBColorSpace; scoreTex.anisotropy = phone ? 2 : 8;
-  let scoreKey = null, clockMin = -1;
+  let scoreKey = null, clockMin = -1; const farEnd = [];   // fixed far-end objects, hidden when the camera is behind that end
   function drawScore(text) {
     const B = V.score, c = sbx; c.fillStyle = B.frame; c.fillRect(0, 0, 1024, 320); c.fillStyle = B.bg; c.fillRect(10, 10, 1004, 300);
     c.textBaseline = 'middle'; c.textAlign = 'center';
@@ -508,11 +534,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // one board at the far end, fixed (it does not turn with the ends: the near end must stay clear for the cameras)
     const sw = CR ? 16 : 9.0, shh = CR ? 5 : 2.8, yE = HY + TREAD * Math.round(ROWS * 0.55), zE = Z0 + RISE * ROWS + 0.6, zM = Z0 + RISE * Math.round(ROWS * 0.55);
     const p = track(new THREE.PlaneGeometry(sw, shh)); p.translate(0, zE + shh / 2, -yE);
-    const sb = new THREE.Mesh(p, track(new THREE.MeshBasicMaterial({ map: scoreTex }))); sb.name = 'scoreboard'; group.add(sb);
+    const sb = new THREE.Mesh(p, track(new THREE.MeshBasicMaterial({ map: scoreTex }))); sb.name = 'scoreboard'; group.add(sb); farEnd.push(sb);
     const fr = [paint(clean(new THREE.BoxGeometry(sw + 0.4, shh + 0.6, 0.4)).applyMatrix4(M(0, yE + 0.25, zE + shh / 2)), layer(V.score.frame, 3))];
     for (const s of [-1, 1]) fr.push(paint(clean(new THREE.BoxGeometry(0.3, zE - zM, 0.3)).applyMatrix4(M(s * 3.2, yE + 0.4, zM + (zE - zM) / 2)), layer(S.wall, 3)));
     const frGeo = track(mergeGeometries(fr)); frGeo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(frGeo.attributes.position.count).fill(-1), 1));
-    const frame = new THREE.Mesh(frGeo, matBG); frame.name = 'scoreboard_frame'; group.add(frame);
+    const frame = new THREE.Mesh(frGeo, matBG); frame.name = 'scoreboard_frame'; group.add(frame); farEnd.push(frame);
   }
 
   // ================================================================ 5. venue signatures: roof, ivy, flowers, flags, trees, floods
@@ -609,11 +635,71 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         #include <colorspace_fragment>
       }`
   }));
-  const skyMesh = new THREE.Mesh(track(new THREE.SphereGeometry(140, 24, 12)), skyMat); skyMesh.name = 'sky'; skyMesh.renderOrder = -10; skyMesh.frustumCulled = false; group.add(skyMesh);
+  // the real sky: a photo (equirect of the upper hemisphere) or the Sky addon baked once into a cube, with the same horizon calm
+  let realMat = null;
+  if (realSky) {
+    let cube = null;
+    if (skyMode === 'procedural') cube = bakeSky(AT.proc);
+    const eq = cube ? null : tex('sky_' + AT.photo + (phone ? '_2k' : '_4k'), true, false);
+    if (eq) { eq.wrapS = THREE.RepeatWrapping; eq.generateMipmaps = false; eq.minFilter = THREE.LinearFilter; eq.anisotropy = 1; }
+    const az = Math.atan2(sunV.z, sunV.x);
+    realMat = track(new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { tEq: { value: eq }, tCube: { value: cube }, uMode: { value: cube ? 1 : 0 }, uRot: { value: AT.night ? 0 : az - AT.az }, uEnds: courtU.uEnds,
+        uExp: { value: AT.proc.exposure }, cHor: { value: air.clone() }, uNight: { value: AT.night ? 1 : 0 } },
+      vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform sampler2D tEq; uniform samplerCube tCube; uniform float uMode, uRot, uEnds, uExp, uNight; uniform vec3 cHor; varying vec3 vD;
+        float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+        void main() {
+          vec3 d = normalize(vD); d.xz *= uEnds; float y = d.y; vec3 col;
+          if (uMode < 0.5) { float a = atan(d.z, d.x) - uRot; col = texture2D(tEq, vec2(fract(a / 6.2831853 + 0.5), asin(clamp(y, 0.0, 1.0)) / 1.5707963)).rgb; }
+          else { col = aces(textureCube(tCube, d).rgb * uExp);
+            if (uNight > 0.5) { col += mix(vec3(0.025, 0.03, 0.06), vec3(0.006, 0.009, 0.025), smoothstep(0.0, 0.7, y)); vec2 q = floor(d.xz / (y + 0.3) * 170.0); col += step(0.9975, h2(q)) * smoothstep(0.25, 0.6, y) * 0.5 * (1.0 - smoothstep(0.02, 0.08, dot(col, vec3(0.33)))); } }
+          // the horizon calm: less contrast low down, where the ball flies against the sky (STYLE.md 4.1)
+          col = mix(cHor, col, mix(0.55, 1.0, smoothstep(0.02, 0.4, y)));
+          col = mix(cHor, col, smoothstep(-0.03, 0.0, y));
+          gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
+        }`
+    }));
+  }
+  function bakeSky(P) {
+    const r = opts.renderer; if (!r) return null;
+    const bs = new THREE.Scene(), sky = new Sky(); sky.scale.setScalar(1000); bs.add(sky);
+    const u = sky.material.uniforms; u.turbidity.value = P.turbidity; u.rayleigh.value = P.rayleigh; u.mieCoefficient.value = P.mie; u.mieDirectionalG.value = P.mieG;
+    const sd = P.night ? new THREE.Vector3(0.4, -0.3, 0.5).normalize() : sunV.clone(); u.sunPosition.value.copy(sd);
+    // a lit cloud layer: domain-warped noise on a high plane, self-shadowed toward the sun, silver at thin edges, glow under at night
+    const cm = new THREE.ShaderMaterial({
+      side: THREE.BackSide, transparent: true, depthWrite: false,
+      uniforms: { uSun: { value: sd }, cSun: { value: P.night ? C('#ffb36b') : sunCol.clone() }, cAmb: { value: P.night ? C('#2a2f45') : air.clone() }, uCover: { value: P.cover }, uSharp: { value: P.sharp }, uLum: { value: P.lum }, uNight: { value: P.night ? 1 : 0 } },
+      vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform vec3 uSun, cSun, cAmb; uniform float uCover, uSharp, uLum, uNight; varying vec3 vD;
+        float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+        float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int k = 0; k < 6; k++) { s += a * vn(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+        void main() {
+          vec3 d = normalize(vD); if (d.y < 0.0) discard;
+          vec2 p = d.xz / (d.y + 0.12) * 1.6; vec2 q = vec2(fbm(p + 1.7), fbm(p + 9.2));
+          float n = fbm(p + q * 1.5), den = smoothstep(1.0 - uCover, 1.0 - uCover + uSharp, n);
+          vec2 so = normalize(uSun.xz + 1e-4) * 0.25; float sh = clamp((fbm(p + so + q * 1.5) - n) * 4.0 + 0.5, 0.0, 1.0);
+          float fwd = pow(max(dot(d, normalize(uSun)), 0.0), 6.0);
+          vec3 col = uNight > 0.5 ? cAmb * (0.6 + 0.4 * sh) + cSun * 0.5 * (1.0 - smoothstep(0.0, 0.35, d.y))
+                                  : mix(cAmb * 0.9, cSun * (1.25 - 0.55 * sh), 0.7) + cSun * fwd * 1.4 * (1.0 - den);
+          gl_FragColor = vec4(col * uLum * 3.0, den * smoothstep(0.0, 0.15, d.y));
+        }`
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 64, 32), cm); bs.add(dome);
+    const rt = track(new THREE.WebGLCubeRenderTarget(phone ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter }));
+    new THREE.CubeCamera(1, 3000, rt).update(r, bs);
+    sky.geometry.dispose(); sky.material.dispose(); dome.geometry.dispose(); cm.dispose();
+    return rt.texture;
+  }
+  const skyMesh = new THREE.Mesh(track(new THREE.SphereGeometry(140, 32, 16)), realMat || skyMat); skyMesh.name = 'sky'; skyMesh.renderOrder = -10; skyMesh.frustumCulled = false; group.add(skyMesh);
   // skyline: two flat layers of silhouettes at 110 m and 135 m; the far one sits closer to the horizon colour
   {
     const near = [], far = [], win = [];
-    const hor = C(sk.horizon), nearC = layer(V.skyCol || (V.skyline === 'melbourne' ? '#060912' : V.skyline === 'paris' ? '#5f6b62' : '#5b6e62'), 5).lerp(C(sk.mid), V.sky.stars ? 0 : 0.3), farC = nearC.clone().lerp(hor, 0.45);
+    const hor = C(sk.horizon), nearC = layer(V.skyCol || (V.skyline === 'melbourne' ? '#060912' : V.skyline === 'paris' ? '#5f6b62' : '#5b6e62'), 5).lerp(realSky ? air : C(sk.mid), (realSky ? AT.night : V.sky.stars) ? 0 : 0.3), farC = nearC.clone().lerp(realSky ? air : hor, 0.45);
     const shape = (list, R, th, pts) => { const sh2 = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); const g = new THREE.ShapeGeometry(sh2); g.translate(0, -2, 0); g.rotateY(th + Math.PI / 2); g.translate(Math.cos(th) * R, 0, -Math.sin(th) * R); list.push(clean(g)); };
     const rectT = (list, R, th, w, h, cap) => shape(list, R, th, cap === 'spire' ? [[-w / 2, 0], [w / 2, 0], [w / 2, h], [0.0, h + w * 3.2], [-w / 2, h]] : cap === 'step' ? [[-w / 2, 0], [w / 2, 0], [w / 2, h * 0.8], [w * 0.3, h * 0.8], [w * 0.3, h], [-w * 0.3, h], [-w * 0.3, h * 0.8], [-w / 2, h * 0.8]] : cap === 'roof' ? [[-w / 2, 0], [w / 2, 0], [w / 2, h], [w * 0.38, h + w * 0.18], [-w * 0.38, h + w * 0.18], [-w / 2, h]] : [[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]]);
     const treeT = (list, R, th, w, h) => { const P3 = []; for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16; P3.push([Math.cos(a) * w / 2 * (0.96 + rnd(th * 99 + k) * 0.08), h * 0.45 + Math.sin(a) * h * 0.55 * (0.94 + rnd(th * 77 + k) * 0.12)]); } shape(list, R, th, [[-w / 2, 0], [w / 2, 0], ...P3]); };
@@ -660,7 +746,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   if (fgGeo) track(fgGeo); track(bgGeo); bucket.fg.concat(bucket.bg).forEach(g => g.dispose());
 
   // ================================================================ 8. environment, hooks and the per-frame update
-  const env = { clear: C(sk.horizon), fog: { color: C(V.air), near: V.fog[0], far: V.fog[1] }, sun: sunV.clone(), sunColor: C(V.sun.color) };
+  const env = { clear: realSky ? air.clone() : C(sk.horizon), fog: { color: air.clone(), near: V.fog[0], far: V.fog[1] }, sun: sunV.clone(), sunColor: sunCol.clone() };
   if (opts.scene) opts.scene.fog = new THREE.Fog(env.fog.color, env.fog.near, env.fog.far);
   if (opts.renderer) opts.renderer.setClearColor(env.clear);
   const keyLight = opts.keyLight || null;
@@ -678,7 +764,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     if (st.W && st.H) resU.value.set(st.W * Math.min(2, devicePixelRatio || 1), st.H * Math.min(2, devicePixelRatio || 1));
     if (st.camera) { const cp = st.camera.position; crowdU.uCam.value.copy(cp);
       const ph = G.ends ? -1 : 1, cx = cp.x * ph, cy = -cp.z * ph;                 // the camera in the props frame
-      hideU.uHide.value.set(cx > FX - 0.3 ? 1 : 0, -cx > FX - 0.3 ? 1 : 0, cy > FY - 0.3 ? 1 : 0, -cy > FY - 0.3 ? 1 : 0); }
+      hideU.uHide.value.set(cx > FX - 0.3 ? 1 : 0, -cx > FX - 0.3 ? 1 : 0, cy > FY - 0.3 ? 1 : 0, -cy > FY - 0.3 ? 1 : 0);
+      for (const o of farEnd) o.visible = -cp.z < FY - 0.3; }
     // change of ends: the stadium, its shadow and the sun turn together
     const e = !!G.ends; if (e !== ends) { ends = e; props.rotation.y = e ? Math.PI : 0; courtU.uEnds.value = e ? -1 : 1; setKey(e); }
     // net wobble (the same impulse the 2D renderer uses)
@@ -719,7 +806,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     return { key: surfaceKey, tier, style, tris: Math.round(tris), calls, crowd: seatsXYZ.length, texMB: +(tex / 1048576).toFixed(1) }; };
   const dispose = () => { group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); disposables.forEach(d => d.dispose && d.dispose()); };
   const cheer = (v = 1) => { excite = Math.max(excite, v); };   // a crowd reaction from any game event (Sixes: a boundary, a wicket)
-  return { group, props, update, updateScoreboard, setNet, cheer, env, info, dispose, venue: V };
+  return { group, props, stands, update, updateScoreboard, setNet, cheer, env, info, dispose, venue: V, sky: realSky ? skyMode : 'toon' };
 }
 
 // ---------------------------------------------------------------- the ball: the highest contrast in the frame (STYLE.md 4.1)
