@@ -72,7 +72,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { ScoutRuntime } from './runtime/scout_rig.js?v=7';
+import { ScoutRuntime } from './runtime/scout_rig.js?v=8';
 
 // ---- look constants (match ART_BRIEF.md section 9) -------------------------------------------
 const OUTLINE = '#5A1D00', RIM = '#FFB48A';
@@ -294,7 +294,7 @@ function applyToggles() {
   if (racquet) racquet.visible = showRacquet;
   const cm = meta && meta.clips[clipName];
   const prop = cm ? cm.prop : 'racquet';
-  if (racquet) racquet.visible = showRacquet && prop !== 'bat';
+  if (racquet) racquet.visible = showRacquet && prop !== 'bat' && prop !== 'none';   // 'none': an empty paw (runs, fielding)
   if (bat) bat.visible = showRacquet && prop === 'bat';
   hulls.forEach(h => {
     const isR = h.name.startsWith('prop_racquet'), isB = h.name.startsWith('prop_bat');

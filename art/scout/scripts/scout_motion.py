@@ -36,7 +36,7 @@ from scout_geo import pchip
 FPS = 30
 DIMS = dict(footL=6, footR=6, w=1, crouch=1, offset=2, pelvis=3, trunk=3, look=3, tilt=1, grip=3, shaft=3, face=3,
             pole=3, two=2, free=3, freeDir=3, freePole=3, ears=4, root=3, ftol=1)
-SWEET = dict(racquet=0.48, bat=0.50)   # sweet spot along the socket +Y
+SWEET = dict(racquet=0.48, bat=0.50, none=0.0)   # sweet spot along the socket +Y (none: an empty paw)
 
 
 def rest_defaults(rig):
@@ -444,6 +444,10 @@ def bake_clip(rig, clip, defaults):
         return max(abs(m[arm][key]) for m in mets)
     meta = dict(frames=n, loop=loop, face=clip.get('face', 'neutral'), sport=clip.get('sport'), prop=clip.get('prop', 'racquet'),
                 notes=clip.get('notes', ''))
+    if clip.get('speed'):   # ground speed of a locomotion cycle (Scout metres per second at 1.0x scale)
+        meta['speed'] = clip['speed']
+    if clip.get('root_yaw_deg'):   # total turn of the root over the clip (the turn at the crease)
+        meta['root_yaw_deg'] = clip['root_yaw_deg']
     if 'contact' in clip:
         f = clip['contact']
         pose_frame(rig, T, f, qtracks, n, loop)
@@ -454,7 +458,14 @@ def bake_clip(rig, clip, defaults):
         meta['contact_point_blender'] = [round(x, 4) for x in ss]
         meta['contact_point_gltf'] = [round(ss.x, 4), round(ss.z, 4), round(-ss.y, 4)]
     if clip.get('events'):   # named moments that are not a bat or racquet contact (the ball passing, a release)
-        meta['events'] = {name: dict(frame=f + 1, time=round((f + 1) / FPS, 5)) for name, f in clip['events'].items()}
+        meta['events'] = {}
+        for name, f in clip['events'].items():
+            pose_frame(rig, T, f, qtracks, n, loop)
+            ev = dict(frame=f + 1, time=round((f + 1) / FPS, 5))
+            for side in ('R', 'L'):   # paw sockets at the event, for the runtime's hand targets (catch, throw, release)
+                p = rig.pose.bones['hand_%s_prop' % side].matrix.translation
+                ev['hand_%s_gltf' % side] = [round(p.x, 4), round(p.z, 4), round(-p.y, 4)]
+            meta['events'][name] = ev
     meta['metrics'] = dict(
         wrist_flex_max=mx('flex', 'armR'), wrist_dev_max=mx('dev', 'armR'), forearm_twist_max=mx('twist', 'armR'),
         grip_err_max_cm=round(100 * mx('grip_err', 'armR'), 1), left_paw_err_max_cm=round(100 * mx('grip_err', 'armL'), 1),

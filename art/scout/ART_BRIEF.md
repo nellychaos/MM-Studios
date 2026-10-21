@@ -226,7 +226,7 @@ root                       ground, between the feet (root motion lives here)
 | `idle` | both | yes | Weight shift, breath, ear twitch, one glance. Signature ears. Built |
 | `ready` | Smash | yes | Low ready stance, racquet in front, weight on the toes, small bounce. Built |
 | `walk` | both | yes | Between points; to the crease |
-| `run` | both | yes | In place. Ears stream back |
+| `run`, `sprint` | both | yes | In place, with `speed` in the sidecar. Ears stream back. Built |
 | `shuffle_L`, `shuffle_R` | Smash | yes | Side steps along the baseline |
 | `backpedal` | Smash | yes | |
 | `split_step` | Smash | no | A small hop to land as the opponent hits. Root motion: none. Built |
@@ -249,8 +249,8 @@ root                       ground, between the feet (root motion lives here)
 | `bpunch` | Sixes | no | Back-foot punch through cover, up on the toes. Built |
 | `slog` | Sixes | no | Lofted slog over midwicket, front leg cleared, full finish. Built |
 | `leave` | Sixes | no | Bat raised high, pads in line; `events.ball_passes` in the sidecar. Built |
-| `run_wicket` | Sixes | yes | Run with the bat |
-| `slide_crease` | Sixes | no | Dive and slide the bat in |
+| `run_bat` | Sixes | yes | Run with the bat. Built |
+| `run_turn`, `run_dive` | Sixes | no | Turn at the crease (hop-turn), and the dive to make the ground. Built |
 | `celebrate_six` | Sixes | no | Bat raised, ears up |
 
 ## 15. Deliverables and file naming
