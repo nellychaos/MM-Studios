@@ -339,3 +339,512 @@ function normalFromBlue(img, k) {
     d[i] = (dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255; }
   g.putImageData(o, 0, 0); return c;
 }
+
+// ================================================================ ported Sixes v2 kit art (bats.js, ball_hero.js), verbatim except for names
+// v16 parody bat brands. Original marks drawn in code (no real trademarks/logos). Feel numbers live in config.bats (sim).
+export const BAT_LIVERY = {
+  hopaburra:   { brand: 'HOPABURRA', model: 'Kahuna Carrot', bg: '#0f5a3a', fg: '#f2c230', ac: '#ff5408', mark: 'leap' },
+  greynibbles: { brand: 'GREY-NIBBLES', model: 'Scoop Hop', bg: '#dcdcd6', fg: '#c8202f', ac: '#1d1d1d', mark: 'nibble' },
+  mrb:         { brand: 'MRB', model: 'Burrow Force', bg: '#ffffff', fg: '#d4141c', ac: '#1b3a8a', mark: 'flex' }
+};
+// Draw a vertical sticker (w x h, portrait) for a bat id onto a 2D context.
+export function drawLivery(g, w, h, id) {
+  const L = BAT_LIVERY[id] || BAT_LIVERY.hopaburra; g.save(); g.fillStyle = L.bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = L.fg; g.strokeStyle = L.ac; g.lineWidth = w * 0.03;
+  const cx = w / 2;
+  if (L.mark === 'leap') { // leaping rabbit over a carrot swoosh
+    g.beginPath(); g.ellipse(cx, h * 0.3, w * 0.28, h * 0.08, -0.4, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(cx + w * 0.2, h * 0.2, w * 0.05, h * 0.09, 0.5, 0, 7); g.ellipse(cx + w * 0.3, h * 0.21, w * 0.04, h * 0.08, 0.8, 0, 7); g.fill();
+    g.fillStyle = L.ac; g.beginPath(); g.moveTo(w * 0.12, h * 0.44); g.quadraticCurveTo(cx, h * 0.5, w * 0.9, h * 0.4); g.lineTo(w * 0.85, h * 0.45); g.quadraticCurveTo(cx, h * 0.55, w * 0.12, h * 0.44); g.fill();
+  } else if (L.mark === 'nibble') { // stacked chevrons with a bite taken out
+    for (let i = 0; i < 3; i++) { g.fillStyle = i === 1 ? L.ac : L.fg; g.beginPath(); const y = h * (0.14 + i * 0.1); g.moveTo(w * 0.15, y); g.lineTo(cx, y + h * 0.07); g.lineTo(w * 0.85, y); g.lineTo(w * 0.85, y + h * 0.05); g.lineTo(cx, y + h * 0.12); g.lineTo(w * 0.15, y + h * 0.05); g.fill(); }
+    g.fillStyle = L.bg; for (const [x, y] of [[0.82, 0.2], [0.86, 0.26], [0.8, 0.31]]) { g.beginPath(); g.arc(w * x, h * y, w * 0.07, 0, 7); g.fill(); }
+  } else { // flexing carrot-arm
+    g.fillStyle = L.ac; g.beginPath(); g.ellipse(cx - w * 0.12, h * 0.3, w * 0.14, h * 0.06, -0.3, 0, 7); g.fill();
+    g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(cx + w * 0.02, h * 0.28); g.lineTo(cx + w * 0.3, h * 0.12); g.lineTo(cx + w * 0.12, h * 0.36); g.fill();
+    g.fillStyle = '#2f9a3a'; g.fillRect(cx + w * 0.27, h * 0.08, w * 0.06, h * 0.05);
+  }
+  g.fillStyle = L.mark === 'flex' ? L.fg : L.mark === 'leap' ? L.fg : L.ac; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fs = L.brand.length > 6 ? w * 0.15 : w * 0.34; g.font = `900 ${fs}px Inter, system-ui, sans-serif`;
+  g.save(); g.translate(cx, h * 0.72); if (L.brand.length > 6) { g.rotate(-Math.PI / 2); } g.fillText(L.brand, 0, 0); g.restore();
+  g.font = `600 ${w * 0.09}px Inter, system-ui, sans-serif`; g.fillStyle = L.mark === 'nibble' ? L.fg : L.ac; g.fillText(L.model.toUpperCase(), cx, h * 0.95);
+  g.restore();
+}
+export function liveryCanvas(id, w = 128, h = 256) { const c = document.createElement('canvas'); c.width = w; c.height = h; drawLivery(c.getContext('2d'), w, h, id); return c; }
+
+// ======================= v2 premium bat art (original marks only — no real-maker logos/trade dress) =======================
+// Visual shape per bat (mirrors config.bats for the LOOK only; the sim reads its own physics from config).
+export const BAT_SHAPE = {
+  hopaburra:   { peak: 0.20, depth: 0.064, edge: 0.040, grip: ['#17251d', '#2f5a42'], willow: '#ead3a3' },
+  greynibbles: { peak: 0.26, depth: 0.060, edge: 0.038, grip: ['#1c1c1e', '#8f1a24'], willow: '#eed9ad' },
+  mrb:         { peak: 0.15, depth: 0.070, edge: 0.044, grip: ['#202a44', '#c8d0de'], willow: '#e6cc98' }
+};
+const PAL = {
+  hopaburra:   { a: '#0f5a3a', b: '#f2c230', c: '#f08a1c', d: '#0a3b26', ink: '#0a2a1b' },
+  greynibbles: { a: '#c9ccd0', b: '#c8202f', c: '#1d1d1f', d: '#9ea3a9', ink: '#1d1d1f' },
+  mrb:         { a: '#ffffff', b: '#d4141c', c: '#1b3a8a', d: '#e9edf5', ink: '#1b3a8a' }
+};
+// atlas layout (u across the unwrapped cross-section): front face | edge(+x) | back | edge(-x)
+export const BAT_UV = { face: [0, 0.42], edgeA: [0.42, 0.5], back: [0.5, 0.92], edgeB: [0.92, 1] };
+export const BLADE_MM = { w: 108, len: 560 };
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function vtext(g, txt, x, y, size, weight, color, opts = {}) { // text reading bottom-to-top along the blade, centred at (x,y), fit to maxLen
+  g.save(); g.translate(x, y); g.rotate(-Math.PI / 2); g.font = `${opts.italic ? 'italic ' : ''}${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (opts.spacing) g.letterSpacing = opts.spacing + 'px';
+  const w = g.measureText(txt).width; if (opts.max && w > opts.max) g.scale(opts.max / w, 1);
+  if (opts.stroke) { g.lineJoin = 'round'; g.lineWidth = opts.strokeW || size * 0.16; g.strokeStyle = opts.stroke; g.strokeText(txt, 0, 0); }
+  g.fillStyle = color; g.fillText(txt, 0, 0); g.restore(); }
+function htext(g, txt, x, y, size, weight, color, max, italic) { g.save(); g.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(txt).width; g.translate(x, y); if (max && w > max) g.scale(max / w, 1); g.fillStyle = color; g.fillText(txt, 0, 0); g.restore(); }
+// --- original marks ---
+function markHop(g, cx, cy, s, col) { // leaping hare in a roundel (Hopaburra)
+  g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = col;
+  g.beginPath(); g.ellipse(0, 2, 13, 7, -0.35, 0, 7); g.fill();                        // body
+  g.beginPath(); g.ellipse(11, -6, 5.5, 4.6, -0.2, 0, 7); g.fill();                    // head
+  g.beginPath(); g.ellipse(12, -16, 2.2, 8, 0.25, 0, 7); g.fill(); g.beginPath(); g.ellipse(16.5, -14.5, 2, 7.5, 0.7, 0, 7); g.fill(); // ears
+  g.beginPath(); g.moveTo(-9, 6); g.quadraticCurveTo(-22, 12, -27, 5); g.lineTo(-24, 3); g.quadraticCurveTo(-18, 8, -10, 2); g.fill();   // hind leg stretch
+  g.beginPath(); g.arc(-13, -1, 3.2, 0, 7); g.fill();                                   // tail
+  g.restore(); }
+function markBite(g, cx, cy, s, cols, bg) { // stacked chevrons with a nibble out (Grey-Nibbles)
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  for (let i = 0; i < 3; i++) { g.fillStyle = cols[i % cols.length]; const y = -14 + i * 11; g.beginPath(); g.moveTo(-20, y); g.lineTo(0, y + 9); g.lineTo(20, y); g.lineTo(20, y + 6); g.lineTo(0, y + 15); g.lineTo(-20, y + 6); g.closePath(); g.fill(); }
+  g.fillStyle = bg; for (const [x, y, r] of [[19, -8, 5], [21, -1, 4.2], [18, 5, 3.6]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  g.restore(); }
+function markBurrow(g, cx, cy, s, c1, c2) { // burrow arch with two ears (MRB)
+  g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = c1;
+  g.beginPath(); g.moveTo(-20, 12); g.lineTo(-20, 2); g.arc(0, 2, 20, Math.PI, 0); g.lineTo(20, 12); g.lineTo(11, 12); g.lineTo(11, 3); g.arc(0, 3, 11, 0, Math.PI, true); g.lineTo(-11, 12); g.closePath(); g.fill();
+  g.fillStyle = c2; g.beginPath(); g.ellipse(-4, -22, 3, 9, -0.2, 0, 7); g.fill(); g.beginPath(); g.ellipse(5, -21, 3, 9, 0.3, 0, 7); g.fill();
+  g.restore(); }
+// face livery in blade millimetres: x 0..108 (left->right seen from the front), y 0 (shoulder) .. 560 (toe)
+export function drawFace(g, id) {
+  const P = PAL[id] || PAL.hopaburra, L = BAT_LIVERY[id] || BAT_LIVERY.hopaburra, W = 108;
+  if (id === 'greynibbles') {
+    // main: silver panel with a scooped top, red/black chevron stack, vertical wordmark
+    g.fillStyle = P.a; g.beginPath(); g.moveTo(6, 170); g.quadraticCurveTo(54, 140, 102, 170); g.lineTo(102, 440); g.lineTo(54, 462); g.lineTo(6, 440); g.closePath(); g.fill();
+    g.strokeStyle = P.b; g.lineWidth = 2.2; g.stroke();
+    markBite(g, 54, 205, 1.75, [P.b, P.c, P.b], P.a);
+    vtext(g, 'GREY-NIBBLES', 54, 340, 30, 900, P.c, { max: 180, spacing: 1 });
+    g.fillStyle = P.b; g.fillRect(16, 255, 6, 170); g.fillRect(86, 255, 6, 170);
+    htext(g, 'SCOOP HOP', 54, 446, 10, 800, P.b, 70);
+    // toe sticker
+    g.fillStyle = P.c; rr(g, 14, 510, 80, 26, 4); g.fill(); markBite(g, 30, 523, 0.45, [P.b, P.a, P.b], P.c); htext(g, 'GREY-NIBBLES', 62, 523, 9, 900, P.a, 52);
+  } else if (id === 'mrb') {
+    // main: white panel, blue diagonal sash, huge italic MRB stacked, red/blue keylines
+    g.fillStyle = P.a; g.beginPath(); g.moveTo(5, 150); g.lineTo(103, 130); g.lineTo(103, 450); g.lineTo(5, 470); g.closePath(); g.fill();
+    g.fillStyle = P.c; g.beginPath(); g.moveTo(5, 395); g.lineTo(103, 360); g.lineTo(103, 384); g.lineTo(5, 419); g.closePath(); g.fill();
+    g.fillStyle = P.b; g.beginPath(); g.moveTo(5, 425); g.lineTo(103, 390); g.lineTo(103, 398); g.lineTo(5, 433); g.closePath(); g.fill();
+    for (const [ch, y] of [['M', 200], ['R', 262], ['B', 324]]) htext(g, ch, 56, y, 62, 900, P.b, 84, true);
+    for (const [ch, y] of [['M', 200], ['R', 262], ['B', 324]]) { g.save(); g.globalCompositeOperation = 'destination-over'; htext(g, ch, 60, y + 3, 62, 900, P.c, 84, true); g.restore(); }
+    markBurrow(g, 54, 452, 0.55, P.c, P.b);
+    htext(g, 'BURROW FORCE', 54, 140 + 18, 9.5, 800, P.c, 80);
+    g.fillStyle = P.b; rr(g, 16, 508, 76, 28, 3); g.fill(); htext(g, 'MRB', 54, 522, 20, 900, P.a, 60, true);
+  } else {
+    // Hopaburra: green angular wing panel with gold keylines, roundel mark, vertical gold wordmark, amber carrot flash
+    g.fillStyle = P.a; g.beginPath(); g.moveTo(4, 190); g.lineTo(54, 150); g.lineTo(104, 190); g.lineTo(104, 430); g.lineTo(54, 470); g.lineTo(4, 430); g.closePath(); g.fill();
+    g.strokeStyle = P.b; g.lineWidth = 2; g.beginPath(); g.moveTo(10, 194); g.lineTo(54, 159); g.lineTo(98, 194); g.lineTo(98, 426); g.lineTo(54, 461); g.lineTo(10, 426); g.closePath(); g.stroke();
+    g.fillStyle = P.c; g.beginPath(); g.moveTo(10, 395); g.quadraticCurveTo(54, 372, 98, 352); g.lineTo(98, 366); g.quadraticCurveTo(54, 388, 10, 410); g.closePath(); g.fill();
+    g.fillStyle = P.b; g.beginPath(); g.arc(54, 210, 24, 0, 7); g.fill(); g.fillStyle = P.a; g.beginPath(); g.arc(54, 210, 21, 0, 7); g.fill(); markHop(g, 56, 213, 0.72, P.b);
+    vtext(g, 'HOPABURRA', 54, 312, 31, 900, P.b, { max: 128, spacing: 1.5, italic: true });
+    htext(g, 'KAHUNA CARROT', 54, 440, 9.5, 800, P.b, 70);
+    g.fillStyle = P.a; rr(g, 14, 508, 80, 28, 5); g.fill(); g.strokeStyle = P.b; g.lineWidth = 1.4; rr(g, 17, 511, 74, 22, 4); g.stroke(); markHop(g, 30, 523, 0.33, P.b); htext(g, 'HOPABURRA', 62, 522, 9, 900, P.b, 48, true);
+  }
+  // fine print common to all
+  htext(g, 'ENGLISH WILLOW · GRADE 1', 54, 482, 5.2, 700, 'rgba(60,40,20,.55)', 90);
+}
+// back (spine side) in mm: x 0..108 seen from behind, y 0 (shoulder) .. 560 (toe)
+export function drawBack(g, id) {
+  const P = PAL[id] || PAL.hopaburra, L = BAT_LIVERY[id] || BAT_LIVERY.hopaburra;
+  g.fillStyle = P.a; rr(g, 26, 40, 56, 150, 8); g.fill(); g.strokeStyle = P.b; g.lineWidth = 2; rr(g, 30, 44, 48, 142, 6); g.stroke();
+  if (id === 'greynibbles') markBite(g, 54, 70, 0.9, [P.b, P.c, P.b], P.a); else if (id === 'mrb') markBurrow(g, 54, 74, 0.8, P.c, P.b); else markHop(g, 56, 70, 0.62, P.b);
+  vtext(g, L.model.toUpperCase(), 54, 140, 14, 900, id === 'mrb' ? P.b : id === 'greynibbles' ? P.c : P.b, { max: 80 });
+  htext(g, 'PLAYERS', 54, 178, 6, 800, id === 'mrb' ? P.c : P.b, 40);
+  // lower spine band
+  g.fillStyle = P.b; g.fillRect(36, 300, 36, 5); g.fillStyle = P.a; g.fillRect(36, 307, 36, 3);
+}
+export function drawEdge(g, id, lenMm, thickMm) { // edge strip: x 0..thick, y 0..len; vertical wordmark
+  const P = PAL[id] || PAL.hopaburra, L = BAT_LIVERY[id] || BAT_LIVERY.hopaburra;
+  g.fillStyle = P.a; rr(g, 6, 210, thickMm - 12, 210, 4); g.fill();
+  vtext(g, L.brand, thickMm / 2, 315, thickMm * 0.5, 900, id === 'mrb' ? P.b : P.b, { max: 190 });
+}
+function grain(g, x0, w, h, base, seed, density = 1) { // soft straight willow grain (vertical lines) + faint butterfly marks
+  g.fillStyle = base; g.fillRect(x0, 0, w, h);
+  let r = seed * 9301 + 49297; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  const gr = g.createLinearGradient(x0, 0, x0 + w, 0); gr.addColorStop(0, 'rgba(255,255,255,0.08)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(120,80,30,0.06)'); g.fillStyle = gr; g.fillRect(x0, 0, w, h);
+  const n = Math.round(w / 6 * density);
+  for (let i = 0; i < n; i++) { const x = x0 + rnd() * w, a = 0.05 + rnd() * 0.12, lw = 0.4 + rnd() * 1.2; g.strokeStyle = `rgba(140,96,48,${a})`; g.lineWidth = lw; g.beginPath(); g.moveTo(x, 0);
+    for (let y = 0; y <= h; y += h / 16) g.lineTo(x + Math.sin(y * 0.01 + i) * 1.4 + (rnd() - 0.5) * 0.6, y); g.stroke(); }
+  for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(150,105,55,${0.05 + rnd() * 0.05})`; g.beginPath(); g.ellipse(x0 + rnd() * w, rnd() * h, 2 + rnd() * 3, 6 + rnd() * 10, 0, 0, 7); g.fill(); }
+}
+// Unwrapped blade atlas (1 texture per bat): front | edge | back | edge. W x H px; v=1 (canvas top) = shoulders, v=0 = toe.
+export function batAtlasCanvas(id, W = 256, H = 1024) {
+  const S = BAT_SHAPE[id] || BAT_SHAPE.hopaburra, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const reg = (k, fn, mmW) => { const [u0, u1] = BAT_UV[k]; const px0 = u0 * W, pw = (u1 - u0) * W; g.save(); g.beginPath(); g.rect(px0, 0, pw, H); g.clip(); g.translate(px0, 0); g.scale(pw / mmW, H / BLADE_MM.len); fn(); g.restore(); };
+  const edgeMm = S.edge * 1000;
+  reg('face', () => { grain(g, 0, 108, 560, S.willow, 3); drawFace(g, id); }, 108);
+  reg('back', () => { grain(g, 0, 108, 560, S.willow, 7, 1.3); drawBack(g, id); }, 108);
+  for (const k of ['edgeA', 'edgeB']) reg(k, () => { grain(g, 0, edgeMm, 560, '#cdae74', 11, 2); g.fillStyle = 'rgba(90,60,20,0.18)'; g.fillRect(0, 0, edgeMm, 560); drawEdge(g, id, 560, edgeMm); }, edgeMm);
+  return c;
+}
+// Ribbed rubber grip (tileable): diagonal raised ribs with light/shade
+export function batGripCanvas(id, W = 64, H = 128) {
+  const S = BAT_SHAPE[id] || BAT_SHAPE.hopaburra, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = S.grip[0]; g.fillRect(0, 0, W, H);
+  const n = 8, step = H / n;
+  for (let k = -1; k <= n + 1; k++) { const y = k * step; // diagonal rib: wraps once across u (tileable)
+    g.lineWidth = step * 0.42; g.strokeStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + step); g.stroke();
+    g.lineWidth = step * 0.12; g.strokeStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.moveTo(0, y - step * 0.12); g.lineTo(W, y + step * 0.88); g.stroke();
+    g.lineWidth = step * 0.1; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.moveTo(0, y + step * 0.26); g.lineTo(W, y + step * 1.26); g.stroke(); }
+  g.fillStyle = S.grip[1]; g.globalAlpha = 0.85; g.fillRect(0, H * 0.46, W, H * 0.06); g.globalAlpha = 1; // brand colour band
+  return c;
+}
+// side-profile depth (mm) along the blade at t (0 toe .. 1 shoulder) — shared by the mesh and the edge-view illustration
+export function spineDepth(S, t) { const pk = S.peak; const d = t < pk ? Math.pow(t / pk, 0.55) : Math.pow(Math.cos((t - pk) / (1 - pk) * Math.PI / 2), 0.9);
+  const toeRoll = Math.min(1, t / 0.035); return S.edge * (0.92 + 0.08 * toeRoll) + (S.depth - S.edge) * d * toeRoll; }
+// ---------- menu hero illustration: front + edge views, vector-crisp at any size ----------
+export function batHeroCanvas(id, W = 240, H = 380) {
+  const S = BAT_SHAPE[id] || BAT_SHAPE.hopaburra, P = PAL[id] || PAL.hopaburra, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const atlas = batAtlasCanvas(id, 256, 1024), grip = batGripCanvas(id);
+  const k = H / 880, bladeL = 560 * k, handleL = 300 * k, bw = 108 * k, top = 14;           // mm -> px
+  const fx = W * 0.36, bladeTop = top + handleL + 16 * k;
+  const shadow = (fn) => { g.save(); g.shadowColor = 'rgba(40,25,10,0.28)'; g.shadowBlur = 10; g.shadowOffsetY = 5; fn(); g.restore(); };
+  // --- front view ---
+  const front = () => { g.beginPath(); const x0 = fx - bw / 2, x1 = fx + bw / 2, y1 = bladeTop + bladeL, r = 14 * k;
+    g.moveTo(fx - 16 * k, bladeTop - 18 * k); g.quadraticCurveTo(x0 + 6 * k, bladeTop - 8 * k, x0, bladeTop + 22 * k); g.lineTo(x0, y1 - r); g.quadraticCurveTo(x0, y1, x0 + r, y1); g.lineTo(x1 - r, y1); g.quadraticCurveTo(x1, y1, x1, y1 - r); g.lineTo(x1, bladeTop + 22 * k); g.quadraticCurveTo(x1 - 6 * k, bladeTop - 8 * k, fx + 16 * k, bladeTop - 18 * k); g.closePath(); };
+  shadow(() => { front(); g.fillStyle = S.willow; g.fill(); });
+  g.save(); front(); g.clip(); g.drawImage(atlas, 0, 0, BAT_UV.face[1] * 256, 1024, fx - bw / 2, bladeTop, bw, bladeL);
+  const sh = g.createLinearGradient(fx - bw / 2, 0, fx + bw / 2, 0); sh.addColorStop(0, 'rgba(80,50,20,.30)'); sh.addColorStop(0.12, 'rgba(80,50,20,0)'); sh.addColorStop(0.62, 'rgba(255,255,255,.16)'); sh.addColorStop(0.72, 'rgba(255,255,255,0)'); sh.addColorStop(0.9, 'rgba(80,50,20,.08)'); sh.addColorStop(1, 'rgba(80,50,20,.35)');
+  g.fillStyle = sh; g.fillRect(fx - bw / 2, bladeTop - 30, bw, bladeL + 40);
+  g.fillStyle = 'rgba(120,80,30,.25)'; g.beginPath(); g.moveTo(fx - 7 * k, bladeTop - 18 * k); g.lineTo(fx, bladeTop + 70 * k); g.lineTo(fx + 7 * k, bladeTop - 18 * k); g.fill(); // V-splice
+  g.restore(); front(); g.strokeStyle = 'rgba(70,45,15,.55)'; g.lineWidth = 1.2; g.stroke();
+  const handle = (cx) => { const hw = 34 * k; shadow(() => { rr(g, cx - hw / 2, top, hw, handleL + 12 * k, hw / 2.4); g.fillStyle = S.grip[0]; g.fill(); });
+    g.save(); rr(g, cx - hw / 2, top, hw, handleL + 12 * k, hw / 2.4); g.clip(); const pat = g.createPattern(grip, 'repeat'); g.fillStyle = pat; g.setTransform(hw / 64, 0, 0, hw / 64, cx - hw / 2, top); g.fillRect(0, 0, 64, (handleL + 12 * k) * 64 / hw); g.setTransform(1, 0, 0, 1, 0, 0);
+    const hg = g.createLinearGradient(cx - hw / 2, 0, cx + hw / 2, 0); hg.addColorStop(0, 'rgba(0,0,0,.45)'); hg.addColorStop(0.4, 'rgba(255,255,255,.14)'); hg.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = hg; g.fillRect(cx - hw / 2, top, hw, handleL + 12 * k); g.restore(); };
+  handle(fx);
+  // --- edge view (spine profile, bow, toe) ---
+  const ex = W * 0.78, prof = t => spineDepth(S, t) * 1000 * k, edgeW = S.edge * 1000 * k;
+  const edgeShape = () => { g.beginPath(); const N = 40; g.moveTo(ex - edgeW / 2, bladeTop - 10 * k);
+    for (let i = 0; i <= N; i++) { const t = 1 - i / N, y = bladeTop + bladeL * (1 - t); const bow = Math.sin(Math.PI * t) * 4 * k; g.lineTo(ex - edgeW / 2 + bow, y); }
+    for (let i = 0; i <= N; i++) { const t = i / N, y = bladeTop + bladeL * (1 - t); const bow = Math.sin(Math.PI * t) * 4 * k; g.lineTo(ex - edgeW / 2 + bow + prof(t), y); }
+    const hc = ex - edgeW / 2 + S.depth * 500 * k; g.quadraticCurveTo(hc + 14 * k, bladeTop - 4 * k, hc + 9 * k, bladeTop - 22 * k); g.lineTo(hc - 9 * k, bladeTop - 22 * k); g.quadraticCurveTo(hc - 14 * k, bladeTop - 4 * k, ex - edgeW / 2, bladeTop - 10 * k); g.closePath(); };
+  shadow(() => { edgeShape(); g.fillStyle = '#d9bb84'; g.fill(); });
+  g.save(); edgeShape(); g.clip(); g.drawImage(atlas, BAT_UV.edgeA[0] * 256, 0, (BAT_UV.edgeA[1] - BAT_UV.edgeA[0]) * 256, 1024, ex - edgeW / 2, bladeTop, edgeW, bladeL);
+  const eg = g.createLinearGradient(ex - edgeW / 2, 0, ex + S.depth * 1000 * k, 0); eg.addColorStop(0, 'rgba(255,255,255,.12)'); eg.addColorStop(0.45, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(90,55,20,.35)'); g.fillStyle = eg; g.fillRect(ex - 40, bladeTop - 30, 120, bladeL + 40); g.restore();
+  edgeShape(); g.strokeStyle = 'rgba(70,45,15,.55)'; g.lineWidth = 1.2; g.stroke();
+  handle(ex - edgeW / 2 + S.depth * 500 * k);
+  g.font = `700 ${Math.round(10 * W / 240)}px ${FONT}`; g.fillStyle = 'rgba(60,40,20,.55)'; g.textAlign = 'center'; g.fillText('FACE', fx, H - 6); g.fillText('EDGE', ex, H - 6);
+  return c;
+}
+
+
+export const CRICKET_BALL_STYLES = {
+  hopaburra: { brand: 'HOPABURRA', line2: 'TURF', line3: 'MADE IN AUSTRALIA', spec: '156g', mark: 'leap',
+    rows: [[1, 1.0, 'hand'], [2, 0.42, 'mc'], [3, 0.42, 'mc']], clearcoat: 1.0, ccRough: 0.12, rough: 0.42 },
+  bucks: { brand: 'BUCKS', line2: 'SPECIAL TEST', line3: 'HAND STITCHED', spec: '5\u00BD oz', mark: 'crown',
+    rows: [[1, 1.0, 'hand'], [2, 0.95, 'hand'], [3, 0.9, 'hand']], clearcoat: 0.55, ccRough: 0.3, rough: 0.5 },
+  scoutnets: { brand: 'SCOUT', line2: 'NETS', line3: 'PRACTICE BALL', spec: 'MM STUDIOS', mark: 'ears',
+    rows: [[1, 1.0, 'hand'], [2, 0.6, 'mc'], [3, 0.6, 'mc']], clearcoat: 0.25, ccRough: 0.5, rough: 0.62 },
+  bg: { brand: 'BG', line2: 'TEST', line3: 'BURROW GREENLANDS', spec: 'HAND MADE', mark: 'shield',
+    rows: [[0.85, 1.15, 'hand'], [1.7, 1.1, 'hand'], [2.55, 1.05, 'hand']], clearcoat: 0.45, ccRough: 0.35, rough: 0.55 }
+};
+export const CRICKET_COLOURS = {
+  red: { base: '#7c0f14', dark: '#4e080b', thread: '#efe6d2', scuff: '#c46a5e' },
+  dukesRed: { base: '#5e0a0d', dark: '#3a0506', thread: '#f1e9d6', scuff: '#b8705f' },
+  white: { base: '#f3f0e8', dark: '#d9d4c6', thread: '#3a3d38', scuff: '#c9c1ad' },
+  pink: { base: '#e5468f', dark: '#b52f6c', thread: '#1b1b1b', scuff: '#f0a1c0' }
+};
+// deterministic hash noise
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+// Equirect maps. W x H, equator (primary seam) at y = H/2. Quarter seam: top half along meridians u=.25/.75, bottom half u=0/.5.
+export function cricketBallMaps(styleId, colourId, W, palette) {   // palette: an optional colour set in place of CRICKET_COLOURS[colourId]
+  const S = CRICKET_BALL_STYLES[styleId], P = palette || CRICKET_COLOURS[colourId], H = W / 2, R = rng(styleId.length * 977 + colourId.length * 31);
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const col = mk(), hgt = mk(), mr = mk(); // mr: R unused, G roughness, B metalness
+  const g = col.getContext('2d'), h = hgt.getContext('2d'), m = mr.getContext('2d');
+  const k = W / 2048, mmPx = W / (Math.PI * 72); // px per mm along equator (72 mm ball)
+  // base + leather grain
+  g.fillStyle = P.base; g.fillRect(0, 0, W, H);
+  h.fillStyle = 'rgb(128,128,128)'; h.fillRect(0, 0, W, H);
+  m.fillStyle = `rgb(0,${Math.round(S.rough * 255)},0)`; m.fillRect(0, 0, W, H);
+  for (let i = 0; i < 9000 * k * k * 4; i++) {
+    const x = R() * W, y = R() * H, r = (0.6 + R() * 1.6) * k * 1.4, sx = 1 / Math.max(0.2, Math.cos((y / H - 0.5) * Math.PI));
+    const a = 0.05 + R() * 0.08;
+    g.fillStyle = R() < 0.5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a * 0.5})`;
+    g.beginPath(); g.ellipse(x, y, r * sx, r, 0, 0, 7); g.fill();
+    h.fillStyle = `rgba(${R() < 0.5 ? 0 : 255},${R() < 0.5 ? 0 : 255},${R() < 0.5 ? 0 : 255},0.06)`;
+    h.beginPath(); h.ellipse(x, y, r * sx, r, 0, 0, 7); h.fill();
+  }
+  // subtle hemisphere tone shift (two cups dyed separately)
+  g.fillStyle = 'rgba(0,0,0,0.05)'; g.fillRect(0, H / 2, W, H / 2);
+  // quarter seam: fine flush groove + tiny invisible stitch dimples
+  const quarter = (x, y0, y1) => {
+    h.strokeStyle = 'rgba(60,60,60,0.9)'; h.lineWidth = 1.6 * k; h.beginPath(); h.moveTo(x, y0); h.lineTo(x, y1); h.stroke();
+    g.strokeStyle = 'rgba(0,0,0,0.16)'; g.lineWidth = 1.3 * k; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+  };
+  const qTop = [0.25, 0.75], qBot = [0, 0.5];
+  qTop.forEach(u => quarter(u * W, H * 0.04, H * 0.5 - 3 * mmPx * 1.0)); qBot.forEach(u => { quarter(u * W + 0.5, H * 0.5 + 3 * mmPx, H * 0.96); if (u === 0) quarter(W - 0.5, H * 0.5 + 3 * mmPx, H * 0.96); });
+  // primary seam: central joint groove + rows each side
+  const y0 = H / 2;
+  h.fillStyle = 'rgb(70,70,70)'; h.fillRect(0, y0 - 0.9 * mmPx * 0.5, W, 0.9 * mmPx);
+  g.fillStyle = P.dark; g.fillRect(0, y0 - 0.5 * mmPx * 0.5, W, 0.5 * mmPx);
+  const stitchLen = 2.6 * mmPx, gap = 0.9 * mmPx;
+  for (const side of [-1, 1]) for (const [off, prom, kind] of S.rows) {
+    const mc = kind !== 'hand'; // machine rows: long, thin, steeply slanted, tightly packed (Kookaburra outer rows)
+    const y = y0 + side * (off * 1.25 + 0.4) * mmPx, len = mc ? 2.3 * mmPx : stitchLen, step = mc ? 1.05 * mmPx : len + gap;
+    const thick = (mc ? 0.42 : 1.05) * mmPx, slant = side * (mc ? 0.78 : 0.38);
+    for (let x = (off * 7) % step; x < W + step; x += step) {
+      const jx = kind === 'hand' ? (R() - 0.5) * 0.35 * mmPx : 0, jy = kind === 'hand' ? (R() - 0.5) * 0.18 * mmPx : 0;
+      for (const [ctx, fill] of [[g, P.thread], [h, null]]) {
+        ctx.save(); ctx.translate(x + jx, y + jy); ctx.rotate(slant);
+        if (fill) {
+          const gr = ctx.createLinearGradient(0, -thick / 2, 0, thick / 2); gr.addColorStop(0, fill); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(1, fill);
+          ctx.fillStyle = colourId === 'red' || colourId === 'dukesRed' ? gr : fill; ctx.globalAlpha = 0.93;
+        } else {
+          const v = Math.round(128 + 127 * prom), gr = ctx.createRadialGradient(0, 0, 0, 0, 0, len / 2);
+          gr.addColorStop(0, `rgb(${v},${v},${v})`); gr.addColorStop(1, 'rgb(150,150,150)'); ctx.fillStyle = gr;
+        }
+        ctx.beginPath(); if (mc && ctx.roundRect) ctx.roundRect(-len / 2, -thick / 2, len, thick, thick / 2); else ctx.ellipse(0, 0, len / 2, thick / 2, 0, 0, 7); ctx.fill(); ctx.restore();
+      }
+      // shadow notch between stitches on albedo
+      if (!mc) { g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + len / 2, y - thick * 0.3, gap * 0.5, thick * 0.6); }
+      else { g.save(); g.translate(x + jx + 0.5 * mmPx, y); g.rotate(slant); g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(-len / 2, -0.12 * mmPx, len, 0.24 * mmPx); g.restore(); }
+    }
+  }
+  // thread rows also rougher, non-metal
+  m.fillStyle = 'rgb(0,200,0)'; m.fillRect(0, y0 - 5 * mmPx, W, 10 * mmPx);
+  // gold-foil stamping. Crest on top hemisphere centred between the quarter seams (u=0.5, lat ~32deg); spec on the far side.
+  const gold = (ctx, foilBright) => {
+    if (colourId === 'white') return '#1c1c1c'; // white balls carry black print
+    const gr = ctx.createLinearGradient(-60, -40, 60, 40); gr.addColorStop(0, '#8a6514'); gr.addColorStop(0.35, '#f7d873'); gr.addColorStop(0.55, '#c9971f'); gr.addColorStop(1, '#f3cf62'); return gr;
+  };
+  const stamp = (u, lat, draw) => {
+    const sx = 1 / Math.cos(lat), cx = u * W, cy = H / 2 - (lat / Math.PI) * H;
+    for (const [ctx, layer] of [[g, 'col'], [h, 'h'], [m, 'm']]) {
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(sx * k * 1.6, k * 1.6); ctx.globalAlpha = 1; draw(ctx, layer); ctx.restore();
+    }
+  };
+  const ink = (ctx, layer) => layer === 'col' ? gold(ctx, true) : layer === 'h' ? 'rgb(112,112,112)' : colourId === 'white' ? 'rgb(0,90,0)' : 'rgb(0,70,255)';
+  const crest = (ctx, layer) => {
+    const f = ink(ctx, layer); ctx.fillStyle = f; ctx.strokeStyle = f; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3;
+    ctx.font = `900 ${S.brand.length > 4 ? 30 : 46}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText(S.brand, 0, -46);
+    // mark
+    ctx.save(); ctx.translate(0, 4);
+    if (S.mark === 'leap') { // leaping rabbit in an oval
+      ctx.beginPath(); ctx.ellipse(0, 0, 34, 22, 0, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(-2, 4, 15, 8, -0.25, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(13, -3, 6, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(14, -14, 2.4, 8, 0.35, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(19, -12, 2.2, 7, 0.75, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-16, 10, 9, 2.6, 0.4, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(-17, 1, 3, 0, 7); ctx.fill();
+    } else if (S.mark === 'crown') { // carrot-topped crown over a shield
+      ctx.beginPath(); ctx.moveTo(-22, 2); ctx.lineTo(-22, -14); ctx.lineTo(-11, -4); ctx.lineTo(0, -20); ctx.lineTo(11, -4); ctx.lineTo(22, -14); ctx.lineTo(22, 2); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-20, 8); ctx.lineTo(20, 8); ctx.lineTo(20, 16); ctx.quadraticCurveTo(0, 34, -20, 16); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 18, 3, 8, 0, 0, 7); ctx.fill();
+    } else if (S.mark === 'ears') { // two ears (the Scout practice ball)
+      ctx.beginPath(); ctx.ellipse(-8, -2, 4.5, 15, -0.2, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(8, -2, 4.5, 15, 0.2, 0, 7); ctx.fill();
+    } else { // shield with ears
+      ctx.beginPath(); ctx.moveTo(-20, -10); ctx.lineTo(20, -10); ctx.lineTo(20, 6); ctx.quadraticCurveTo(0, 28, -20, 6); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(-7, -20, 3.2, 10, -0.2, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(7, -20, 3.2, 10, 0.2, 0, 7); ctx.fill();
+      ctx.font = '900 18px Georgia, serif'; ctx.fillText('BG', 0, 2);
+    }
+    ctx.restore();
+    ctx.font = '700 17px Georgia, serif'; ctx.fillText(S.line2, 0, 44);
+    ctx.font = '600 9px Georgia, serif'; ctx.fillText(S.line3, 0, 60);
+  };
+  stamp(0.5, 0.56, crest);
+  stamp(0.0, 0.5, (ctx, layer) => { const f = ink(ctx, layer); ctx.fillStyle = f; ctx.textAlign = 'center'; ctx.font = '700 16px Georgia, serif'; ctx.fillText(S.spec, 0, 0); });
+  // foil wear: knock flecks out of the stamped areas, then scuffs
+  for (let i = 0; i < 260; i++) {
+    const x = W * (0.42 + R() * 0.16), y = H * (0.12 + R() * 0.24), r = (0.5 + R() * 2) * k;
+    g.fillStyle = P.base; g.globalAlpha = 0.7; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1;
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = R() * W, y = H * (0.15 + R() * 0.7), rx = (8 + R() * 30) * k, ry = (2 + R() * 6) * k, a = R() * 3;
+    g.fillStyle = P.scuff; g.globalAlpha = 0.12 + R() * 0.12; g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, 7); g.fill(); g.globalAlpha = 1;
+    m.fillStyle = 'rgb(0,190,0)'; m.beginPath(); m.ellipse(x, y, rx, ry, a, 0, 7); m.fill();
+    h.fillStyle = 'rgba(100,100,100,0.4)'; h.beginPath(); h.ellipse(x, y, rx * 0.8, ry * 0.6, a, 0, 7); h.fill();
+  }
+  return { col, hgt, mr, normal: heightToNormal(hgt, 3.2) };
+}
+
+function heightToNormal(src, strength) {
+  const W = src.width, H = src.height, d = src.getContext('2d').getImageData(0, 0, W, H).data;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const oc = out.getContext('2d'), img = oc.createImageData(W, H), o = img.data;
+  const hv = (x, y) => d[(((y + H) % H) * W + ((x + W) % W)) * 4] / 255;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dx = (hv(x - 1, y) - hv(x + 1, y)) * strength, dy = (hv(x, y + 1) - hv(x, y - 1)) * strength;
+    const l = Math.hypot(dx, dy, 1), i = (y * W + x) * 4;
+    o[i] = (dx / l * 0.5 + 0.5) * 255; o[i + 1] = (dy / l * 0.5 + 0.5) * 255; o[i + 2] = (1 / l * 0.5 + 0.5) * 255; o[i + 3] = 255;
+  }
+  oc.putImageData(img, 0, 0); return out;
+}
+
+// createCricketBallHero(THREE, RoomEnvironment, container, { style, colour, size, spin, still, angle }); see cricketBallHero() for the easy form
+export function createCricketBallHero(THREE, RoomEnvironment, container, opts = {}) {
+  const style = CRICKET_BALL_STYLES[opts.style] ? opts.style : 'hopaburra', colour = CRICKET_COLOURS[opts.colour] ? opts.colour : 'red';
+  const size = opts.size || 180, mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: !!opts.still });
+  renderer.setPixelRatio(dpr); renderer.setSize(size, size); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const canvas = renderer.domElement; canvas.className = 'ss-ball-canvas'; canvas.style.cssText = `position:static;display:block;width:${size}px;height:${size}px;inset:auto;z-index:auto;pointer-events:none`; canvas.setAttribute('aria-hidden', 'true');
+  container.appendChild(canvas);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.01, 10); cam.position.set(0, 0.01, 0.215);
+  const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; scene.environment = env; pmrem.dispose();
+  const key = new THREE.DirectionalLight(0xfff1dc, 2.4); key.position.set(0.4, 0.5, 0.6); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xcfe0ff, 1.1); rim.position.set(-0.6, 0.3, -0.5); scene.add(rim);
+  const maps = cricketBallMaps(style, colour, mobile ? 1024 : 2048);
+  const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.wrapS = THREE.RepeatWrapping; return t; };
+  const S = CRICKET_BALL_STYLES[style], T = [tex(maps.col, true), tex(maps.normal), tex(maps.mr), tex(maps.hgt)];
+  const mat = new THREE.MeshPhysicalMaterial({ map: T[0], normalMap: T[1], normalScale: new THREE.Vector2(1, 1), roughnessMap: T[2], metalnessMap: T[2],
+    roughness: 1, metalness: 1, displacementMap: T[3], displacementScale: 0.0011, displacementBias: -0.00055,
+    clearcoat: S.clearcoat, clearcoatRoughness: S.ccRough, envMapIntensity: 0.9 });
+  const geo = new THREE.SphereGeometry(0.036, mobile ? 160 : 256, mobile ? 80 : 128);
+  const ball = new THREE.Mesh(geo, mat), pivot = new THREE.Group(); pivot.add(ball); scene.add(pivot);
+  pivot.rotation.set(0.42, 0, -0.22); // seam tilted like a wobble-seam release
+  ball.rotation.y = opts.angle != null ? opts.angle : -Math.PI / 2; // crest toward camera first
+  let raf = 0, visible = true, last = 0, alive = true;
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { visible = es[0].isIntersecting; kick(); }) : null; io && io.observe(canvas);
+  const onVis = () => kick(); document.addEventListener('visibilitychange', onVis);
+  function frame(t) {
+    raf = 0; if (!alive || !visible || document.hidden) return;
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+    if (!opts.still) ball.rotation.y += dt * (opts.spin != null ? opts.spin : 0.35);
+    renderer.render(scene, cam);
+    if (!opts.still) raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf && alive) { last = 0; raf = requestAnimationFrame(frame); } }
+  kick();
+  return {
+    canvas, style, colour,
+    attach(el) { if (canvas.parentNode !== el) el.appendChild(canvas); io && (io.disconnect(), io.observe(canvas)); kick(); },
+    render() { renderer.render(scene, cam); },
+    dispose() {
+      alive = false; if (raf) cancelAnimationFrame(raf); io && io.disconnect(); document.removeEventListener('visibilitychange', onVis);
+      geo.dispose(); mat.dispose(); T.forEach(t => t.dispose()); env.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
+    }
+  };
+}
+
+// ================================================================ cricket (Scout Sixes): bats, balls, stumps
+// The bat art and the leather ball maps are the Sixes v2 art (ported from the old Sixes src/bats.js and src/ball_hero.js),
+// rebuilt here on the shared Scout rig: the bat sits on hand_R_prop in the prop-socket frame, like the racquets.
+
+// the blade in the socket frame, as prop_bat in scout.glb: grip end at y -0.09, shoulders at 0.235, toe at 0.795, face +Z.
+// (The old Sixes blade ran toe down; a half turn about Z puts it on the socket with the face still toward +Z.)
+const BAT_TOE_Y = 0.795, BLADE_TOP_OLD = -0.19, BLADE_LEN_OLD = 0.56, BAT_HALF_W = 0.054;
+const BAT_SHIFT = BAT_TOE_Y + (BLADE_TOP_OLD - BLADE_LEN_OLD);   // old toe y (-0.75) -> socket toe y (0.795) after the half turn
+function bladeGeometry(THREE, id) {
+  const S = BAT_SHAPE[id] || BAT_SHAPE.hopaburra, KF = 12, KE = 4, rows = [], NR = 40; for (let i = 0; i <= NR; i++) rows.push(i / NR);
+  const pos = [], uv = [];
+  const sec = t => {
+    let a = BAT_HALF_W, d = spineDepth(S, t), e = S.edge * (0.9 + 0.1 * Math.min(1, t / 0.05));
+    const toe = Math.min(1, t / 0.022); a *= 0.86 + 0.14 * Math.sqrt(toe);
+    const sh = Math.max(0, (t - 0.9) / 0.1); if (sh > 0) { const q = sh * sh * (3 - 2 * sh); a = a * (1 - q) + 0.021 * q; d = d * (1 - q) + 0.036 * q; e = e * (1 - q) + 0.034 * q; }
+    const bow = 0.004 * Math.sin(Math.PI * t), zf = x => e * 0.42 + 0.0025 * (1 - (x / a) ** 2) + bow, zb = x => -(e * 0.58 + (d - e) * Math.pow(Math.max(0, 1 - (x / a) ** 2), 1.4)) + bow;
+    const out = [], r = Math.min(0.006, e * 0.2);
+    for (let i = 0; i <= KF; i++) { const x = -a + 2 * a * i / KF; out.push([x * (i === 0 || i === KF ? 0.985 : 1), zf(x), BAT_UV.face[0] + (BAT_UV.face[1] - BAT_UV.face[0]) * i / KF]); }
+    for (let i = 1; i < KE; i++) { const q = i / KE; out.push([a + r * Math.sin(Math.PI * q), zf(a) * (1 - q) + zb(a) * q, BAT_UV.edgeA[0] + (BAT_UV.edgeA[1] - BAT_UV.edgeA[0]) * q]); }
+    for (let i = 0; i <= KF; i++) { const x = a - 2 * a * i / KF; out.push([x * (i === 0 || i === KF ? 0.985 : 1), zb(x), BAT_UV.back[0] + (BAT_UV.back[1] - BAT_UV.back[0]) * i / KF]); }
+    for (let i = 1; i <= KE; i++) { const q = i / KE; out.push(i === KE ? [-a * 0.985, zf(-a), 1] : [-a - r * Math.sin(Math.PI * q), zb(-a) * (1 - q) + zf(-a) * q, BAT_UV.edgeB[0] + (BAT_UV.edgeB[1] - BAT_UV.edgeB[0]) * q]); }
+    return out; };
+  const toeY = BLADE_TOP_OLD - BLADE_LEN_OLD;
+  const cap = sec(0).map(([x, z, u]) => [x * 0.7, z * 0.45, u]), M = cap.length; for (const [x, z, u] of cap) { pos.push(x, toeY - 0.006, z); uv.push(u, 0); }
+  for (const t of rows) for (const [x, z, u] of sec(t)) { pos.push(x, toeY + BLADE_LEN_OLD * t, z); uv.push(u, t); }
+  const R = rows.length + 1, idx = [];
+  for (let r = 0; r < R - 1; r++) for (let c = 0; c < M - 1; c++) { const a = r * M + c, b = a + 1, d = a + M, e2 = d + 1; idx.push(a, d, b, b, d, e2); }
+  const ci = pos.length / 3; pos.push(0, toeY - 0.008, 0); uv.push(0.2, 0); for (let c = 0; c < M - 1; c++) idx.push(ci, c + 1, c);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  const n = g.attributes.normal, mid = M + Math.floor(rows.length / 2) * M + Math.floor(KF / 2); if (n.getZ(mid) < 0) { const I = g.index.array; for (let k = 0; k < I.length; k += 3) { const t = I[k]; I[k] = I[k + 1]; I[k + 1] = t; } g.computeVertexNormals(); }
+  g.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI)); g.translate(0, BAT_SHIFT, 0);
+  return g;
+}
+// one atlas per bat: the blade atlas in the left half, a column of grip tiles at u 0.5-0.625
+function batKitAtlas(id, W, H) {
+  const c = canvas(W, H), g = c.getContext('2d'); g.drawImage(batAtlasCanvas(id, 256, 1024), 0, 0, W / 2, H);
+  const grip = batGripCanvas(id), tw = W / 8, th = tw * 2; for (let y = 0; y < H; y += th) g.drawImage(grip, W / 2, y, tw, th);
+  return c;
+}
+// buildBat(THREE, id, { lod }): a Group for hand_R_prop. One mesh on one atlas plus one outline hull: 2 draw calls.
+export function buildBat(THREE, id = 'hopaburra', opts = {}) {
+  if (!BAT_SHAPE[id]) id = 'hopaburra';
+  const lo = opts.lod === 'lo', AW = lo ? 256 : 512, AH = AW * 2;
+  const atlas = texFor(THREE, ['bat', id, AW].join('_'), () => batKitAtlas(id, AW, AH), t => { t.anisotropy = 4; });
+  const mat = kitToon(THREE, atlas, { spec: 0.3 });
+  const blade = bladeGeometry(THREE, id), bu = blade.attributes.uv; for (let i = 0; i < bu.count; i++) bu.setX(i, bu.getX(i) * 0.5);
+  // the handle: shoulders (0.235) to the grip end (-0.085), a rubber grip with a cane splice into the blade
+  const handle = new THREE.CylinderGeometry(0.0175, 0.0168, 0.32, lo ? 10 : 14, 1); handle.translate(0, 0.075, 0);
+  const hu = handle.attributes.uv; for (let i = 0; i < hu.count; i++) hu.setXY(i, 0.5 + hu.getX(i) * 0.125, hu.getY(i));
+  const geo = mergeGeometries([blade, handle]); blade.dispose(); handle.dispose();
+  const grp = new THREE.Group(); grp.name = 'bat_' + id; grp.userData = { id, kit: true, sport: 'cricket' };
+  const mesh = new THREE.Mesh(geo, mat); mesh.name = 'bat'; grp.add(mesh);
+  if (opts.outline !== false) { const h = hull(THREE, geo, new THREE.Color(TOK_BAT_LINE), opts.outlineW ?? 0.003); h.name = 'bat_outline'; grp.add(h); }
+  grp.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  grp.userData.sweetY = BAT_TOE_Y - ((BAT_SHAPE[id].peak || 0.2) * BLADE_LEN_OLD);   // the middle, along +Y from the grip centre
+  grp.userData.tris = () => { let n = 0, c = 0; grp.traverse(o => { if (o.isMesh) { n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; c++; } }); return { tris: Math.round(n), calls: c }; };
+  grp.userData.dispose = () => grp.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+  return grp;
+}
+const TOK_BAT_LINE = '#5a4422';
+
+// ---------------- cricket balls: one per ground and format (SIXES-SPEC section 3). Parody brands only:
+// HOPABURRA (refers to Kookaburra) red and white, BUCKS (refers to Dukes) red for London, SCOUT NETS for practice.
+export function cricketBallFor(ground, format) {
+  if (format === 'T20' || ground === 'kolkata') return { style: 'hopaburra', colour: 'white', label: 'Hopaburra white' };
+  if (ground === 'nw8') return { style: 'bucks', colour: 'dukesRed', label: 'Bucks red' };
+  if (ground === 'nets') return { style: 'scoutnets', colour: 'red', label: 'Scout nets ball' };
+  return { style: 'hopaburra', colour: 'red', label: 'Hopaburra Turf red' };
+}
+// the in-game ball: unlit (it keeps the highest contrast; venue3d decorateBall adds the ring), brighter than the hero's
+// leather so it still reads at 6-10 px, with the seam and stamp so its spin shows
+const GAME_COLOURS = { red: { base: '#b3142a', dark: '#7c0d1b', thread: '#f4ecd8', scuff: '#d77a6c' }, dukesRed: { base: '#a2111f', dark: '#6c0a14', thread: '#f4ecd8', scuff: '#cf7a68' },
+  white: { base: '#f7f5ef', dark: '#dcd7ca', thread: '#3a3d38', scuff: '#d3cbb7' }, pink: { base: '#ef5a9c', dark: '#c23b78', thread: '#1b1b1b', scuff: '#f4a9c8' } };
+export function cricketBallMaterial(THREE, spec = {}, opts = {}) {
+  const S = typeof spec === 'string' ? cricketBallFor(spec, opts.format) : spec;
+  const style = CRICKET_BALL_STYLES[S.style] ? S.style : 'hopaburra', colour = GAME_COLOURS[S.colour] ? S.colour : 'red';
+  const key = 'cball_' + style + '_' + colour;
+  const t = texFor(THREE, key, () => cricketBallMaps(style, colour, opts.size || 256, GAME_COLOURS[colour]).col, x => { x.wrapS = THREE.RepeatWrapping; x.anisotropy = 4; });
+  const m = new THREE.MeshBasicMaterial({ map: t }); m.name = key; return m;
+}
+// the menu ball (lit, leather, seams, gold foil): the easy form of createCricketBallHero
+export async function cricketBallHero(THREE, container, opts = {}) {
+  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  const S = opts.ground ? cricketBallFor(opts.ground, opts.format) : { style: opts.style || 'hopaburra', colour: opts.colour || 'red' };
+  return createCricketBallHero(THREE, RoomEnvironment, container, { ...opts, style: S.style, colour: S.colour });
+}
+// spin in any frame: turn a mesh about an axis given in three.js world space (rad/s), capped so it never strobes
+const _spinAx = { v: null };
+export function spinMesh(mesh, ax, ay, az, dt, cap = 22) {
+  const w = Math.hypot(ax, ay, az); if (w < 1e-3 || !dt) return;
+  const v = _spinAx.v || (_spinAx.v = new mesh.position.constructor()); v.set(ax / w, ay / w, az / w);
+  mesh.rotateOnWorldAxis(v, Math.min(w, cap) * dt);
+}
+
+// ---------------- stumps and bails (SIXES-SPEC layer L0: toon, outline). The bails are separate so they can fly.
+// Laws sizes: three stumps 71.1 cm tall and 3.5 cm across, the set 22.86 cm wide; bails 10.95 cm long.
+// buildStumps(THREE, { led, colour }) -> { group, stumps, bails: [b0, b1], reset(), light(on) }. Origin: the base centre,
+// stumps along x, the bowler toward -z (three.js); place and turn the group for each end.
+export function buildStumps(THREE, opts = {}) {
+  const col = new THREE.Color(opts.colour || '#efe8d8'), line = new THREE.Color(opts.line || '#5a4a32');
+  const grp = new THREE.Group(); grp.name = 'stumps';
+  const mat = kitToon(THREE, null, { spec: 0.2 }); mat.color = col;
+  const xs = [-0.0968, 0, 0.0968], H = 0.711, parts = [];
+  for (const x of xs) {
+    const pts = [[0.0001, 0], [0.0175, 0], [0.0175, H - 0.014], [0.0165, H - 0.01], [0.0105, H - 0.008], [0.0105, H], [0.0001, H]].map(p => new THREE.Vector2(p[0], p[1]));
+    const g = new THREE.LatheGeometry(pts, 12); g.translate(x, 0, 0); parts.push(g);
+  }
+  const sg = mergeGeometries(parts); parts.forEach(g => g.dispose());
+  const stumps = new THREE.Mesh(sg, mat); stumps.name = 'stumps_set'; grp.add(stumps); stumps.add(hull(THREE, sg, line, 0.0022));
+  const bails = [];
+  for (const sx of [-1, 1]) {
+    const pts = [[0.0001, -0.05475], [0.0045, -0.05475], [0.0045, -0.037], [0.0085, -0.031], [0.009, 0], [0.0085, 0.031], [0.0045, 0.037], [0.0045, 0.05475], [0.0001, 0.05475]].map(p => new THREE.Vector2(p[0], p[1]));
+    const g = new THREE.LatheGeometry(pts, 10); g.rotateZ(Math.PI / 2);
+    const bm = new THREE.Mesh(g, opts.led ? new THREE.MeshBasicMaterial({ color: col }) : mat); bm.name = 'bail'; bm.add(hull(THREE, g, line, 0.0018));
+    bm.position.set(sx * 0.0484, H + 0.009, 0); bm.userData.rest = bm.position.clone(); grp.add(bm); bails.push(bm);
+  }
+  grp.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  const reset = () => { for (const b of bails) { b.position.copy(b.userData.rest); b.rotation.set(0, 0, 0); } stumps.position.set(0, 0, 0); stumps.rotation.set(0, 0, 0); if (opts.led) light(false); };
+  // LED stumps (T20 under lights): the bails glow when the wicket is broken
+  const light = on => { if (!opts.led) return; for (const b of bails) b.material.color.set(on ? '#ff3b2f' : col); };
+  return { group: grp, stumps, bails, reset, light, dispose: () => grp.traverse(o => { if (o.isMesh) o.geometry.dispose(); }) };
+}

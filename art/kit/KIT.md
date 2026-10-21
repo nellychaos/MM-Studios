@@ -58,3 +58,19 @@ New parody names, to add to `LEGAL-NAMES.md` (owned by the platform session): **
 | `art/kit/scripts/shot.mjs` | Full-page headless screenshot of the preview |
 | `art/kit/index.html` | The preview page |
 | `art/kit/renders/` | The kit sheets |
+
+## 6. Cricket kit (Scout Sixes)
+
+Added 2026-10-21 at the request of the Sixes rebuild session (approved by Nelson). The Sixes v2 kit art (the old Sixes `src/bats.js` and `src/ball_hero.js`) is ported into `kit3d.js` with only the names changed, and rebuilt on the shared Scout rig. Preview: `art/kit/cricket.html`; sheet: `renders/cricket_sheet.webp`.
+
+| Function | What |
+|---|---|
+| `buildBat(THREE, id, { lod })` | One of the three bats (`hopaburra` Kahuna Carrot, `greynibbles` Scoop Hop, `mrb` Burrow Force; the ids of `sixes/config.js` `bats`) for `hand_R_prop`: the Sixes blade profile per bat (peak, depth, edge from the spec: `sweetPos` and `edgeMm`), the face, edge and back livery atlas, a ribbed grip. In the socket frame of `prop_bat`: the grip end at y -0.09, the shoulders at 0.235, the toe at 0.795, the face +Z, so the contact points of the batting clips are unchanged. One mesh on one atlas plus one outline hull: 2 draw calls, 5.4k triangles with the outline. `userData.sweetY` gives the middle along +Y |
+| `batHeroCanvas(id, W, H)` | The bat menu picture (face and edge), as in Sixes. `liveryCanvas(id)` is the small sticker swatch |
+| `cricketBallFor(ground, format)` | `kolkata` or T20: HOPABURRA white; `nw8`: BUCKS red; `mcg`: HOPABURRA Turf red; `nets`: SCOUT nets ball |
+| `cricketBallMaterial(THREE, ground or { style, colour })` | The unlit in-game ball (a brighter leather than the hero, the seam and the stamp, so the spin shows). Use with `decorateBall(THREE, ball, { color: null, outline: CRICKET_BALL.red.outline })` (or `.white.outline`) and `ballMinSize` from `venue3d.js` |
+| `spinMesh(mesh, ax, ay, az, dt)` | Turns any mesh about a spin axis given in three.js world space (rad/s, capped at 22 rad/s): for a sim in any frame |
+| `cricketBallHero(THREE, el, { ground, size })` | The lit menu ball with leather, seams and gold foil, as in Sixes |
+| `buildStumps(THREE, { led })` | Three stumps (one merged mesh) and two separate bails, toon with outlines, Laws sizes. Returns `{ group, stumps, bails, reset(), light(on) }`; `led: true` gives LED bails that glow when `light(true)` (T20 under lights). 6 draw calls per set. Build the venue with `{ stumps: false }` to leave out its own static stumps |
+
+Parody names: HOPABURRA (refers to Kookaburra), BUCKS (refers to Dukes; replaces the live build's "Dukes red ball"), GREY-NIBBLES (Gray-Nicolls), MRB (MRF), SCOUT. They need the same legal check as the tennis names.

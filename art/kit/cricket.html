@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sixes Kit Sheet</title>
+<style>
+  html, body { margin: 0; background: #0A0805; color: #F2EBE8; font: 14px/1.4 Inter, system-ui, sans-serif; }
+  .wrap { padding: 22px 26px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p.sub { margin: 0 0 16px; color: #bfb6ae; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #bfb6ae; margin: 18px 0 8px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; } .row3 { grid-template-columns: repeat(3, 1fr); }
+  .card { background: #f2ece1; color: #2b2119; border-radius: 10px; padding: 10px 10px 8px; text-align: center; }
+  .card b { display: block; font-size: 13px; } .card span { font-size: 11px; color: #6b5d50; }
+  .card canvas { display: block; margin: 0 auto 6px; }
+  .dark { background: #17140f; color: #F2EBE8; } .dark span { color: #bfb6ae; }
+  canvas.stage { width: 100%; height: 400px; display: block; border-radius: 10px; }
+</style>
+</head>
+<body>
+<!-- Sixes kit preview: bats, balls, stumps (smash/kit3d.js) and the nets ground (smash/venue3d.js). Serve the repository root. -->
+<div class="wrap">
+  <h1>Scout Sixes kit: bats, balls, stumps, and the nets</h1>
+  <p class="sub">The Sixes v2 kit art on the shared Scout rig and the MM Studios venue style. Parody brands only.</p>
+  <h2>Bat menu pictures</h2><div class="row row3" id="heroes"></div>
+  <h2>In the hands (game look), the in-game balls, and the stumps with the bails knocked off</h2><canvas class="stage" id="stage"></canvas>
+  <h2>Balls (one per ground and format)</h2><div class="row" id="balls"></div>
+  <h2>The nets ground (batting camera)</h2><canvas class="stage" id="nets"></canvas>
+</div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { BAT_LIVERY, buildBat, batHeroCanvas, cricketBallFor, cricketBallMaterial, cricketBallHero, buildStumps } from '../../smash/kit3d.js';
+import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../smash/venue3d.js';
+const ROOT = '../../smash/', ids = Object.keys(BAT_LIVERY), stats = {}, Q_ROT = +(new URLSearchParams(location.search).get('rot') ?? 0.9);
+const el = document.getElementById('heroes');
+for (const id of ids) { const d = document.createElement('div'); d.className = 'card'; d.append(batHeroCanvas(id, 240, 380)); d.insertAdjacentHTML('beforeend', `<b>${BAT_LIVERY[id].brand} ${BAT_LIVERY[id].model}</b><span>${id}</span>`); el.append(d); }
+// ---- the stage
+const cv = document.getElementById('stage'), renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fb7c9');
+const cam = new THREE.PerspectiveCamera(30, 2, 0.05, 50); cam.position.set(0.3, 1.5, 4.6); cam.lookAt(0.2, 0.9, 0);
+const key = new THREE.DirectionalLight(0xffffff, Math.PI); key.position.set(-3, 6, 5); scene.add(key);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ color: '#4f8f3c' })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const grad = new THREE.DataTexture(new Uint8Array([158, 255]), 2, 1, THREE.RedFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const hullM = new THREE.MeshBasicMaterial({ color: 0x3a1a0a, side: THREE.BackSide }); hullM.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009;'); };
+const src = await new GLTFLoader().loadAsync(ROOT + 'assets/scout/scout.glb');
+ids.forEach((id, n) => {
+  const root = SkeletonUtils.clone(src.scene), list = []; root.traverse(o => { if (o.isMesh) list.push(o); });
+  for (const o of list) { o.frustumCulled = false;
+    if (o.name.startsWith('prop_') || o.parent && o.parent.name.startsWith('prop_')) { o.visible = false; continue; }
+    if (o.name.startsWith('Scout_Face')) { o.material = new THREE.MeshBasicMaterial({ map: o.material.map, transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }); continue; }
+    const map = o.material.map; if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
+    o.material = new THREE.MeshToonMaterial({ map, gradientMap: grad }); const h = o.clone(); h.material = hullM; o.parent.add(h); }
+  const mixer = new THREE.AnimationMixer(root), clip = src.animations.find(c => c.name === 'bat_stance') || src.animations[0];
+  if (clip) { const a = mixer.clipAction(clip); a.play(); a.paused = true; a.time = 0.4; mixer.update(0); }
+  const bat = buildBat(THREE, id); (root.getObjectByName('hand_R_prop') || root).add(bat); stats[id] = bat.userData.tris();
+  const holder = new THREE.Group(); holder.add(root); holder.position.set(-2.2 + n * 1.5, 0, 0); holder.rotation.y = Q_ROT; scene.add(holder);
+});
+// in-game balls (unlit, with the ring), and the stumps: one set standing, one broken with the bails off and lit (LED)
+const balls = [];
+['kolkata', 'nw8', 'mcg', 'nets'].forEach((g, i) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 16), cricketBallMaterial(THREE, g)); const spec = cricketBallFor(g);
+  decorateBall(THREE, b, { color: null, outline: spec.colour === 'white' ? CRICKET_BALL.white.outline : CRICKET_BALL.red.outline }).setResolution(cv.width, cv.height); b.position.set(1.85 + i * 0.22, 1.25, 0.6); scene.add(b); balls.push(b); });
+const s1 = buildStumps(THREE); s1.group.position.set(2.1, 0, -0.6); scene.add(s1.group);
+const s2 = buildStumps(THREE, { led: true }); s2.group.position.set(2.75, 0, -0.6); scene.add(s2.group); s2.light(true);
+s2.bails[0].position.set(-0.2, 0.9, 0.1); s2.bails[0].rotation.set(0.6, 0.4, 1.2); s2.bails[1].position.set(0.25, 0.05, 0.2); s2.bails[1].rotation.set(0, 1.0, 0.3);
+s2.stumps.rotation.x = -0.12;
+stats.stumps = { calls: 6 };
+// ---- the nets ground
+const nv = document.getElementById('nets'), r2 = new THREE.WebGLRenderer({ canvas: nv, antialias: true }); r2.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r2.outputColorSpace = THREE.SRGBColorSpace;
+const sc2 = new THREE.Scene(), cam2 = new THREE.PerspectiveCamera(48, 2, 0.1, 260), key2 = new THREE.DirectionalLight(0xffffff, Math.PI); sc2.add(key2, key2.target);
+const venue = buildVenue(THREE, 'nets', {}, { scene: sc2, renderer: r2, keyLight: key2, base: ROOT + 'assets/venues/', stumps: false, tier: 'desktop' }); sc2.add(venue.group);
+const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
+for (const e of [-1, 1]) { const st = buildStumps(THREE); st.group.position.copy(v3(0, e * 10.06, 0)); sc2.add(st.group); }
+const batter = SkeletonUtils.clone(src.scene); batter.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.name.startsWith('prop_') || o.parent && o.parent.name.startsWith('prop_')) o.visible = false; else if (!o.name.startsWith('Scout_Face')) { const map = o.material.map; o.material = new THREE.MeshToonMaterial({ map, gradientMap: grad }); } } });
+{ const mixer = new THREE.AnimationMixer(batter), clip = src.animations.find(c => c.name === 'bat_stance'); if (clip) { const a = mixer.clipAction(clip); a.play(); a.paused = true; a.time = 0.4; mixer.update(0); } }
+(batter.getObjectByName('hand_R_prop') || batter).add(buildBat(THREE, 'hopaburra')); batter.position.copy(v3(0.25, -9.19, 0)); batter.rotation.y = -Math.PI / 2; sc2.add(batter);
+const nball = new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 16), cricketBallMaterial(THREE, 'nets')); const nd = decorateBall(THREE, nball, { color: null, outline: CRICKET_BALL.red.outline }); nball.position.copy(v3(0.1, -2.5, 1.0)); sc2.add(nball);
+cam2.position.copy(v3(1.2, -15.2, 2.6)); cam2.lookAt(v3(0, 10, 0.6));
+let t0 = performance.now();
+function frame(t) {
+  for (const [c, r, k] of [[cv, renderer, cam], [nv, r2, cam2]]) { const W = c.clientWidth, H = c.clientHeight; if (c.width !== Math.round(W * r.getPixelRatio())) { r.setSize(W, H, false); k.aspect = W / H; k.updateProjectionMatrix(); } }
+  const s = (t - t0) / 1000; balls.forEach((b, i) => { b.rotation.x = s * (1 + i * 0.3); });
+  venue.update(0.016, { now: t, camera: cam2, W: nv.clientWidth, H: nv.clientHeight }); nd.setResolution(nv.width, nv.height); nball.scale.setScalar(ballMinSize(nball, cam2, nv.clientHeight, 0.06));
+  renderer.render(scene, cam); r2.render(sc2, cam2); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// ball heroes
+const bl = document.getElementById('balls');
+for (const [g, label] of [['mcg', 'Melbourne Test'], ['nw8', 'London NW8 Test'], ['kolkata', 'Kolkata T20'], ['nets', 'Nets']]) {
+  const d = document.createElement('div'); d.className = 'card dark'; bl.append(d); const spec = cricketBallFor(g);
+  await cricketBallHero(THREE, d, { ground: g, size: 170, still: true }); d.insertAdjacentHTML('beforeend', `<b>${spec.label}</b><span>${label}</span>`); }
+window.__stats = { bats: stats, nets: venue.info() };
+window.__ready = true;
+</script>
+</body>
+</html>

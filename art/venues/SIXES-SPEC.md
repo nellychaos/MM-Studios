@@ -38,6 +38,10 @@ Coordinates in the module: x across the pitch, y along it (the batter's stumps a
 
 **Option 2, port the rules.** If the module does not fit the Sixes code, port the rules in sections 3 to 8. The court shader's cricket branch (`uSurf > 2.5`) and `linesC` hold the pitch recipe.
 
+## 2b. The cricket kit
+
+Bats, balls and stumps are in `smash/kit3d.js` (`art/kit/KIT.md` section 6): `buildBat`, `batHeroCanvas`, `cricketBallFor`, `cricketBallMaterial`, `cricketBallHero`, `spinMesh`, `buildStumps` (separate bails, LED option). Build a ground with `{ stumps: false }` when the game uses `buildStumps`.
+
 ## 3. The ball and the sightscreen
 
 The ball is the subject. It must have the highest contrast in the frame from the batting camera.
@@ -103,7 +107,7 @@ City labels only. No event, club or sponsor names, no real logos (`LEGAL-NAMES.m
 | **Kolkata** (`kolkata`) | T20 under lights | Navy bowl with pale-blue trims, four light towers with bright lamp banks, a black sightscreen and a white ball, a dashed fielding circle, a dry spinning strip, a dense mid-rise skyline with palms, a night sky with a warm city glow |
 | **London NW8** (`nw8`) | Test, cloud cover | A red-brick pavilion with cream trim and two towers behind the far sightscreen, cream stands, a green-top strip, a grey cloudy sky, a tree line and one spire |
 | **Melbourne** (`mcg`) | Test, hot clear day | A big navy and grey bowl, six light towers, a white sightscreen, a hard, bare strip, a low city skyline, a clear blue sky |
-| Nets (not built) | Practice | Same rules, smaller: a club ground with a low grass bank in place of stands, no crowd, net cages as L1 (outlined) |
+| **Nets** (`nets`, built 2026-10-21) | Practice | A club ground: a low grass bank in mown bands in place of stands, no crowd and no boards, a timber clubhouse beyond the far bank, practice net lanes round the batter's end (poles outlined as L1, netting as a light veil; desktop adds a lane each side), a worn practice strip, the clear day sky. `venue.backNet` hides itself when the camera is behind it |
 
 ## 8. Budgets
 

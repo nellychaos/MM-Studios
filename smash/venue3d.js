@@ -81,6 +81,18 @@ Object.assign(VENUES, {
     boards: { bg: '#2c4a38', fg: '#ece6d2' }, score: { bg: '#1f3a2b', fg: '#f1ecdf', dim: '#9fb3a0', frame: '#ece6d2' },
     skyline: 'sw19', pavilion: true
   },
+  nets: {
+    sport: 'cricket', nets: true, bank: true, noScore: true, city: 'SCOUT NETS', mood: 'club practice nets', bgL: 0.26, field: { rx: 34, ry: 44 }, ball: 'red', screen: '#f2efe6',
+    sky: { top: '#3f7fc8', mid: '#86b3df', horizon: '#dbe6ea', cloud: '#f7f7f4', cloudShade: '#dfe5ea', cover: 0.3, sun: '#fff4dc', stars: 0 },
+    sun: { dir: [-0.4, 0.8, 0.45], color: '#fff6e6' }, air: '#c9d6de', fog: [120, 330], skyCol: '#3d5a45',
+    court: { surf: 3, a: '#4f8f3c', b: '#5c9e46', out: '#4f8f3c', worn: '#b9a77a', worn2: '#7b6845', line: '#f1f0ea', stripe: 2.6, detailM: 1.6, pitch: '#c9b585', pitch2: '#a48e5f', live: 0.35, circle: 0 },
+    shadow: null,
+    stands: { seat: '#3f7a35', seat2: '#478640', riser: '#3f7a35', aisle: '#3f7a35', wall: '#2f5a3c', trim: '#e9e3d0', roof: '#2f5a3c', roofUnder: '#2a2f2a', rows: 0, bank: '#4a8a3a' },
+    crowd: [['#efe9dc', 1]],
+    kit: { stumps: '#efe8d8', umpire: '#e8e2d4', outline: '#14261b', rope: '#efe9dc', poles: '#2b3b30', net: '#3a4146' },
+    boards: { bg: '#2c4a38', fg: '#ece6d2' }, score: { bg: '#1f3a2b', fg: '#f1ecdf', dim: '#9fb3a0', frame: '#ece6d2' },
+    skyline: 'sw19', clubhouse: true
+  },
   mcg: {
     sport: 'cricket', city: 'MELBOURNE', mood: 'Test match, hot clear day', bgL: 0.22, field: { rx: 66, ry: 72 }, ball: 'red', screen: '#f2efe6',
     sky: { top: '#3f7fc8', mid: '#86b3df', horizon: '#dbe6ea', cloud: '#f7f7f4', cloudShade: '#dfe5ea', cover: 0.18, sun: '#fff4dc', stars: 0 },
@@ -108,6 +120,8 @@ const ATMOS = {
     proc: { el: -0.3, turbidity: 2, rayleigh: 0.5, mie: 0.005, mieG: 0.8, cover: 0.45, sharp: 0.4, lum: 0.022, exposure: 1.0, night: true } },
   nw8: { photo: 'sw19', az: 0.528, el: 0.405, air: '#888c95', overcast: true, sunColor: '#f1efe9', shadowK: 0.18, shadowSoft: 4,
     proc: { el: 0.5, turbidity: 9, rayleigh: 1.0, mie: 0.02, mieG: 0.75, cover: 0.85, sharp: 0.55, lum: 0.85, exposure: 0.62 } },
+  nets: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#c9d6de', sunColor: '#fff6e6',
+    proc: { el: 0.9, turbidity: 2.5, rayleigh: 1.4, mie: 0.004, mieG: 0.85, cover: 0.3, sharp: 0.25, lum: 1.3, exposure: 0.45 } },
   mcg: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#c9d6de', sunColor: '#fff6e6', shadowK: 0.32, shadowSoft: 1.5,
     proc: { el: 1.05, turbidity: 2.5, rayleigh: 1.4, mie: 0.004, mieG: 0.85, cover: 0.18, sharp: 0.25, lum: 1.3, exposure: 0.45 } }
 };
@@ -391,12 +405,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   } else {
   // ================================================================ 2-3 (cricket). stumps and bails, the umpire, the rope, sightscreens
   const st = layer(kit.stumps, 0), S0 = 10.06;
-  for (const e of [-1, 1]) {
+  if (opts.stumps !== false) for (const e of [-1, 1]) {
     for (const x of [-0.114, 0, 0.114]) cyl('fx', st, x, e * S0, 0, 0.026, 0.71, 8);
     for (const x of [-0.057, 0.057]) put('fx', new THREE.CylinderGeometry(0.014, 0.014, 0.11, 6), st, new THREE.Matrix4().compose(v3(x, e * S0, 0.725), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2), new THREE.Vector3(1, 1, 1)));
   }
-  rabbit(-0.6, S0 + 1.4, 0, 0, layer(kit.umpire, 1), 0, 'fx');       // the umpire at the bowler's end
-  rabbit(-28, -S0 + 2, 0, 0, layer(kit.umpire, 1), 0, 'fx');         // square leg
+  if (!V.nets) { rabbit(-0.6, S0 + 1.4, 0, 0, layer(kit.umpire, 1), 0, 'fx'); rabbit(-28, -S0 + 2, 0, 0, layer(kit.umpire, 1), 0, 'fx'); }   // bowler's end, square leg
   }
 
   // ================================================================ 4. the bowl: front walls, boards, stepped stands, the crowd
@@ -428,18 +441,23 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const seat = layer(S.seat, 3), seat2 = layer(S.seat2, 3), riser = layer(S.riser, 3), aisle = layer(S.aisle, 3), dark = layer('#141414', 3).lerp(seat, 0.3);
   // front wall (the fence line): wall colour, a light trim, and the board strip on top of it
   const wallC = layer(S.wall, 2), trimC = layer(S.trim, 2);
+  if (V.bank) {   // the club ground: a low grass bank round the outfield, in mown bands, no seats and no crowd
+    const b1 = layer(S.bank, 3), b2 = layer(S.bank, 3).multiplyScalar(1.08), bands = i => (i % 2 ? b1 : b2);
+    strip('bg', at(ring(0), 0.0), at(ring(4), 0.8), bands, true); strip('bg', at(ring(4), 0.8), at(ring(9), 1.5), bands, true); strip('bg', at(ring(9), 1.5), at(ring(14), 1.25), bands, true);
+  } else {
   strip('bg', at(ring(-0.25), 0), at(ring(-0.25), 1.1), wallC, true);
   strip('bg', at(ring(-0.25), 1.1), at(ring(0), 1.1), trimC, true);
   strip('bg', at(ring(0), 1.1), at(ring(0), Z0), wallC, true);
+  }
   for (let r = 0; r < ROWS; r++) {
     const o = r * TREAD, z = Z0 + r * RISE, A = ring(o), B = ring(o + TREAD);
     strip('bg', at(A, z), at(B, z), i => isAisle(i) ? aisle : (r % 2 ? seat2 : seat), true);
     strip('bg', at(B, z), at(B, z + RISE), i => isPortal(i, r) ? dark : isAisle(i) ? aisle : riser, true);
   }
-  const TOP_O = ROWS * TREAD, TOP_Z = Z0 + ROWS * RISE;
+  const TOP_O = V.bank ? 14 : ROWS * TREAD, TOP_Z = V.bank ? 1.25 : Z0 + ROWS * RISE;
   // the back wall above the last row
-  strip('bg', at(ring(TOP_O), TOP_Z), at(ring(TOP_O), TOP_Z + 1.6), layer(S.wall, 4), true);
-  strip('bg', at(ring(TOP_O), TOP_Z + 1.6), at(ring(TOP_O + 0.4), TOP_Z + 1.6), layer(S.trim, 4), true);
+  if (!V.bank) { strip('bg', at(ring(TOP_O), TOP_Z), at(ring(TOP_O), TOP_Z + 1.6), layer(S.wall, 4), true);
+    strip('bg', at(ring(TOP_O), TOP_Z + 1.6), at(ring(TOP_O + 0.4), TOP_Z + 1.6), layer(S.trim, 4), true); }
 
   // ---- the crowd: Nelson's abstract dots, seated in rows, cel shaded, never the ball hue and never Scout orange
   const occ = phone ? 0.62 : (CR ? 0.78 : 0.84), step = CR ? (phone ? 1.1 : 0.85) : (phone ? 0.62 : 0.5);
@@ -490,7 +508,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       for (const p of [a, b, c, d]) P2.push(p.x, p.y, p.z); U2.push(0, 1 - v1, 1, 1 - v1, 1, 1 - v, 0, 1 - v); I2.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3); vi += 4; };
     const yb = FY - 0.01, xb = FX - 0.01;
     // a board faces the court: its left edge (seen from the court) comes first
-    if (CR) { const pts = ring(-0.27); for (let i = 0; i < NP; i++) { if (isAisle(i)) continue; const a = pts[i], b = pts[(i + 1) % NP]; board(b[0], b[1], a[0], a[1], 0.08, 0.88, i); } }
+    if (CR && V.bank) { /* the club ground has a rope and no boards */ }
+    else if (CR) { const pts = ring(-0.27); for (let i = 0; i < NP; i++) { if (isAisle(i)) continue; const a = pts[i], b = pts[(i + 1) % NP]; board(b[0], b[1], a[0], a[1], 0.08, 0.88, i); } }
     else if (!V.ivy) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const x0 = -6 + i * 4; board(e > 0 ? x0 : x0 + 4, e * yb, e > 0 ? x0 + 4 : x0, e * yb, 0.12, 0.95, i + (e > 0 ? 0 : 3)); }
     if (!CR) for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const y0 = -15 + i * 5; board(s * xb, s > 0 ? y0 + 5 : y0, s * xb, s > 0 ? y0 : y0 + 5, 0.12, 0.95, i + (s > 0 ? 2 : 5)); }
     const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2)); g.setIndex(I2);
@@ -532,6 +551,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   drawScore('');
   {
     // one board at the far end, fixed (it does not turn with the ends: the near end must stay clear for the cameras)
+    if (!V.noScore) {
     const sw = CR ? 16 : 9.0, shh = CR ? 5 : 2.8, yE = HY + TREAD * Math.round(ROWS * 0.55), zE = Z0 + RISE * ROWS + 0.6, zM = Z0 + RISE * Math.round(ROWS * 0.55);
     const p = track(new THREE.PlaneGeometry(sw, shh)); p.translate(0, zE + shh / 2, -yE);
     const sb = new THREE.Mesh(p, track(new THREE.MeshBasicMaterial({ map: scoreTex }))); sb.name = 'scoreboard'; group.add(sb); farEnd.push(sb);
@@ -539,6 +559,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     for (const s of [-1, 1]) fr.push(paint(clean(new THREE.BoxGeometry(0.3, zE - zM, 0.3)).applyMatrix4(M(s * 3.2, yE + 0.4, zM + (zE - zM) / 2)), layer(S.wall, 3)));
     const frGeo = track(mergeGeometries(fr)); frGeo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(frGeo.attributes.position.count).fill(-1), 1));
     const frame = new THREE.Mesh(frGeo, matBG); frame.name = 'scoreboard_frame'; group.add(frame); farEnd.push(frame);
+    }
   }
 
   // ================================================================ 5. venue signatures: roof, ivy, flowers, flags, trees, floods
@@ -603,6 +624,33 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       const g = new THREE.BoxGeometry(9, 4.5, 0.6); g.rotateX(0.5); g.rotateY(Math.atan2(-x, y)); g.translate(x, h + 1.5, -y); lamps.push(clean(g));
     }
     pylonMesh = new THREE.Mesh(track(mergeGeometries(lamps)), track(new THREE.MeshBasicMaterial({ color: C(V.sky.stars ? '#fff8e8' : '#e8ecf0') }))); pylonMesh.name = 'pylons'; props.add(pylonMesh);
+  }
+  let netsMesh = null, backNet = null;
+  if (V.nets) {
+    // practice nets: a lane round the batter's end (open toward the bowler), poles outlined as L1 props, netting as the tennis net.
+    // Desktop adds a lane on each side. backNet is its own mesh, so a camera behind the batter can hide it.
+    const W2 = 1.7, Y0 = -13.2, Y1 = 3.0, HN = 3.2, lanes = phone ? [0] : [-1, 0, 1], poleC = layer(kit.poles, 1), sides = [], backs = [];
+    const quadNet = (list, ax, ay, az, bx, by, bz, cx, cy, cz) => {          // a net panel from three corners (a, b, c; d = a + c - b)
+      const g = new THREE.BufferGeometry(), A = v3(ax, ay, az), B = v3(bx, by, bz), Cn = v3(cx, cy, cz), D = A.clone().add(Cn).sub(B);
+      g.setAttribute('position', new THREE.Float32BufferAttribute([A, B, Cn, D].flatMap(p => [p.x, p.y, p.z]), 3));
+      const lu = A.distanceTo(B) / 0.05, lv = B.distanceTo(Cn) / 0.05; g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, lu, 0, lu, lv, 0, lv], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); list.push(g); };
+    for (const l of lanes) {
+      const xc = l * W2 * 2;
+      for (const sx of [-1, 1]) quadNet(sides, xc + sx * W2, Y0, 0, xc + sx * W2, Y1, 0, xc + sx * W2, Y1, HN);
+      quadNet(sides, xc - W2, Y0, HN, xc - W2, Y1, HN, xc + W2, Y1, HN);
+      quadNet(backs, xc - W2, Y0, 0, xc + W2, Y0, 0, xc + W2, Y0, HN);
+      for (const sx of [-1, 1]) for (let y = Y0; y <= Y1 + 0.01; y += (Y1 - Y0) / 4) cyl('fx', poleC, xc + sx * W2, y, 0, 0.035, HN, 8);
+    }
+    const netM = track(new THREE.MeshBasicMaterial({ map: tex('net_cell', true, true), color: C(kit.net), transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, alphaTest: 0.02 }));   // a veil, not a wall
+    netsMesh = new THREE.Mesh(track(mergeGeometries(sides)), netM); netsMesh.name = 'nets'; netsMesh.renderOrder = 2; group.add(netsMesh);
+    backNet = new THREE.Mesh(track(mergeGeometries(backs)), netM); backNet.name = 'nets_back'; backNet.userData.y = Y0; backNet.renderOrder = 2; group.add(backNet);
+    sides.concat(backs).forEach(g => g.dispose());
+  }
+  if (V.clubhouse) {
+    // the club pavilion beyond the bank at the far end: a timber hut, a veranda and a pitched green roof
+    const y0 = HY + 16, wood = layer('#e9e1cc', 3), green = layer('#2f5a3c', 3), white = layer('#f4f1e8', 3);
+    box('bg', wood, 0, y0, 0, 16, 7, 4.2); box('bg', green, 0, y0, 4.2, 17, 8, 0.4); put('bg', new THREE.ConeGeometry(6, 3, 4), green, M(0, y0, 5.9, Math.PI / 4, 2.0, 1, 0.95));
+    for (let k = -3; k <= 3; k++) box('bg', white, k * 2.4, y0 - 4, 0, 0.18, 0.18, 3.0); box('bg', white, 0, y0 - 4, 3.0, 16, 0.3, 0.25);
   }
   if (V.pavilion) {
     // NW8: a red-brick pavilion with cream trim and two corner towers, set into the far stand
@@ -765,7 +813,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     if (st.camera) { const cp = st.camera.position; crowdU.uCam.value.copy(cp);
       const ph = G.ends ? -1 : 1, cx = cp.x * ph, cy = -cp.z * ph;                 // the camera in the props frame
       hideU.uHide.value.set(cx > FX - 0.3 ? 1 : 0, -cx > FX - 0.3 ? 1 : 0, cy > FY - 0.3 ? 1 : 0, -cy > FY - 0.3 ? 1 : 0);
-      for (const o of farEnd) o.visible = -cp.z < FY - 0.3; }
+      for (const o of farEnd) o.visible = -cp.z < FY - 0.3;
+      if (backNet) backNet.visible = -cp.z > backNet.userData.y + 0.2; }   // a camera behind the batter looks through, not at, the back net
     // change of ends: the stadium, its shadow and the sun turn together
     const e = !!G.ends; if (e !== ends) { ends = e; props.rotation.y = e ? Math.PI : 0; courtU.uEnds.value = e ? -1 : 1; setKey(e); }
     // net wobble (the same impulse the 2D renderer uses)
@@ -806,22 +855,23 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     return { key: surfaceKey, tier, style, tris: Math.round(tris), calls, crowd: seatsXYZ.length, texMB: +(tex / 1048576).toFixed(1) }; };
   const dispose = () => { group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); disposables.forEach(d => d.dispose && d.dispose()); };
   const cheer = (v = 1) => { excite = Math.max(excite, v); };   // a crowd reaction from any game event (Sixes: a boundary, a wicket)
-  return { group, props, stands, update, updateScoreboard, setNet, cheer, env, info, dispose, venue: V, sky: realSky ? skyMode : 'toon' };
+  return { group, props, stands, netsMesh, backNet, update, updateScoreboard, setNet, cheer, env, info, dispose, venue: V, sky: realSky ? skyMode : 'toon' };
 }
 
 // ---------------------------------------------------------------- the ball: the highest contrast in the frame (STYLE.md 4.1)
 // decorateBall adds a dark 1.5 px screen-space ring; ballMinSize keeps it at least BALL.minPx wide on any screen.
-export function decorateBall(THREE, ballMesh) {
-  ballMesh.material.color = new THREE.Color(BALL.color);
+// opts: { outline: ring colour (the cricket balls: CRICKET_BALL.red.outline / .white.outline), color: the ball colour, or null to keep it }
+export function decorateBall(THREE, ballMesh, opts = {}) {
+  if (opts.color !== null) ballMesh.material.color = new THREE.Color(opts.color || BALL.color);
   const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, uniforms: { uCol: { value: new THREE.Color(BALL.outline) }, uPx: { value: 1.5 }, uRes: { value: new THREE.Vector2(1280, 720) } },
+    side: THREE.BackSide, uniforms: { uCol: { value: new THREE.Color(opts.outline || BALL.outline) }, uPx: { value: 1.5 }, uRes: { value: new THREE.Vector2(1280, 720) } },
     vertexShader: `uniform float uPx; uniform vec2 uRes; void main() { vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vec2 d = (projectionMatrix * vec4(n, 0.0)).xy; float l = length(d); if (l > 1e-5) c.xy += d / l * uPx * 2.0 / uRes * c.w; gl_Position = c; }`,
     fragmentShader: `uniform vec3 uCol; void main() { gl_FragColor = vec4(uCol, 1.0);
       #include <colorspace_fragment>
       }`
   });
   const hull = new THREE.Mesh(ballMesh.geometry, m); hull.name = 'ball_outline'; ballMesh.add(hull);
-  return { setResolution: (w, h) => m.uniforms.uRes.value.set(w, h) };
+  return { setResolution: (w, h) => m.uniforms.uRes.value.set(w, h), setOutline: c => m.uniforms.uCol.value.set(c) };
 }
 export function ballMinSize(ballMesh, camera, viewH, baseR = 0.052) {
   const d = camera.position.distanceTo(ballMesh.position), px = (2 * baseR) / (2 * d * Math.tan(camera.fov * Math.PI / 360)) * viewH;
