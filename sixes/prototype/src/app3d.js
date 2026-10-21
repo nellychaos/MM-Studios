@@ -22,8 +22,8 @@ import { setBatLivery } from './scout.js';
 import { buildScoutMesh, useScoutMesh } from './scout_mesh.js'; import { idlePre, idlePost } from './scout_idle.js'; import { setKitBrand } from './scout_kit.js'; // ?scoutmesh=1 -> single skinned-mesh Scout (compare)
 import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
 import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood } from './rig.js'; // the shared Scout rig (art/scout/)
-import { buildBat as buildKitBat } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
-import { buildVenue } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
+import { buildBat as buildKitBat, cricketBallFor, cricketBallMaterial, spinMesh, buildStumps as buildKitStumps } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
+import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
 applyVenueLabels(window.SCOUT_CFG); window.__bowlerPun = bowlerPun; window.__formats = FORMATS; window.__getFormat = getFormat;
 const Sim = window.ScoutSim, C0 = window.SCOUT_CFG; window.__dynStumps = true;
 const t3 = (x, y, z) => new THREE.Vector3(x, -y, z); // sim (x off, y toward batter, z up) -> three (right-handed, +x shows on screen right)
@@ -104,13 +104,17 @@ function person(color) { const g = new THREE.Group(); const body = new THREE.Mes
 let fieldDir = null, castDir = null, scout = null;
 let bowlerDir = null, fmtApplied = null;
 const hzTrack = { S: null, tick: 0, hz: 0, v: 0 }; // v26 shuffle velocity for the stepping feet
-const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036 * 1.6, 14, 10), toon(0xc8102e)); const seam = new THREE.Mesh(new THREE.TorusGeometry(0.036 * 1.6, 0.006, 4, 20), new THREE.MeshBasicMaterial({ color: 0xffffff })); ball.add(seam); scene.add(ball);
+// the ball: the kit's cricket ball for the ground and format (unlit, seam and stamp), a 1.5 px ring and a 6 px floor (SIXES-SPEC section 3)
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball);
+const ballDeco = decorateBall(THREE, ball, { color: null, outline: CRICKET_BALL.red.outline }); const seam = { rotation: new THREE.Euler(), material: { color: new THREE.Color() } }; // the old seam ring is gone (the texture carries the seam)
 const ballShadow = blob(0.22, 0.85); scene.add(ballShadow);
 // faint ball trail (Line of recent positions)
 const trailN = 22; const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 3), 3));
 const trailMat = new THREE.LineBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.45, depthWrite: false }); const ballTrail = new THREE.Line(trailGeo, trailMat); ballTrail.frustumCulled = false; scene.add(ballTrail);
 const trailBuf = [];
 let scoutShadow = null; const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
+// the bowler's-end stumps: the kit set, static (the striker's end above keeps its physics for the bowled clatter). The kit is Y-up.
+const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group);
 function bootActors() {
   fieldDir = createFieldDirector(scene, C0, Sim, t3, blob); window.__fieldDir = fieldDir;
   castDir = createCastDirector(scene, C0, t3, blob); window.__castDir = castDir;
@@ -224,7 +228,7 @@ function lodFielders() { if (!fieldDir || !fieldDir.team) return; if (!_olCache)
   fieldDir.team.forEach((f, i) => { const g = f.group; if (!g.visible) return; _sph.center.set(g.position.x, g.position.y, g.position.z + 0.8);
     if (!_fr.intersectsSphere(_sph)) { g.visible = false; cu++; return; } const far = camera.position.distanceTo(_sph.center) > 30; for (const o of _olCache[i]) o.visible = !far; if (far) no++; });
   window.__lodStats.culled = cu; window.__lodStats.noOutline = no; }
-function applyFmt(vid) { if (fmtApplied === vid || !bowlerDir || !castDir) return; fmtApplied = vid; const F = getFormat(vid); bowlerDir.setFormat(F); castDir.setFormat(F); setKit(scene, F.kit.fielder); ball.material.color.setHex(F.ball); seam.material.color.setHex(F.seam); }
+function applyFmt(vid) { if (fmtApplied === vid || !bowlerDir || !castDir) return; fmtApplied = vid; const F = getFormat(vid); bowlerDir.setFormat(F); castDir.setFormat(F); setKit(scene, F.kit.fielder); const spec = cricketBallFor(GROUND_OF[vid] || 'mcg', F.format); ball.material.dispose(); ball.material = cricketBallMaterial(THREE, spec); ballDeco.setOutline(CRICKET_BALL[spec.colour === 'white' ? 'white' : 'red'].outline); }
 // ---------- frame ----------
 window.__render3d = (G, cam, C) => {
   if (!scout || !fieldDir || !castDir) return;
@@ -261,7 +265,10 @@ window.__render3d = (G, cam, C) => {
   const vid = G.venue || C0.defaultVenue; applyFmt(vid);
   const bfr = bowlerDir.update(S, C, live ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0, live && !(NETS && window.__netsMachine !== false), window.__BOWLER_KIND, window.__BOWLER_TR); window.__bowlerPhase = bfr && bfr.phase; if (window.__netsSetMachine) window.__netsSetMachine(NETS && window.__netsMachine !== false);
   const showBall = live && (S.phase !== 'runup' || S.tick >= S.releaseTick); ball.visible = ballShadow.visible = showBall; ballTrail.visible = showBall && (S.phase === 'flight' || S.phase === 'hit');
-  if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(0.058, S.ball.z))); seam.rotation.set(Math.PI / 2, S.d.kind === 'pace' ? S.d.tell.seamTilt * Math.PI / 180 : S.tick * 0.4, 0);
+  if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(C.ballR, S.ball.z)));
+    // spin the seam (presentation only): backspin for pace, side spin by the wrist for spin, over-spin along the flight after the bat
+    { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1; if (S.hit) spinMesh(ball, B.vy / sp, B.vx / sp, 0, dt * 15); else if (S.d.kind === 'pace') spinMesh(ball, -1, 0, 0, dt * 20); else spinMesh(ball, 0, Math.sign(S.d.tell.wrist || 1), 0, dt * 18); }
+    ball.scale.setScalar(1); ballDeco.setResolution(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, innerHeight, C.ballR));
     // stronger contact shadow: larger & darker when ball is low so height reads against grass
     ballShadow.position.set(ball.position.x, ball.position.y, 0.02); const h = Math.max(0, S.ball.z); ballShadow.scale.setScalar(1.15 + h * 0.22); ballShadow.material.opacity = Math.max(0.28, 0.92 - h * 0.16);
     if (S.phase === 'flight' || S.phase === 'hit') { trailBuf.push(ball.position.x, ball.position.y, ball.position.z); while (trailBuf.length > trailN * 3) { trailBuf.shift(); trailBuf.shift(); trailBuf.shift(); }
