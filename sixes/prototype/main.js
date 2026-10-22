@@ -248,6 +248,7 @@
   // ---------- loop: fixed timestep with catch-up cap ----------
   let acc = 0, lastT = performance.now(); const STOP_AT = +url.get('stopat') || 0;
   function frame(t) {
+    requestAnimationFrame(frame); // the next frame is asked for first (QA): an error anywhere below costs one frame, never the game
     G.timeK = bowledSlow(G.S, G.timeK); acc += Math.min(0.1, (t - lastT) / 1000) * C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); lastT = t; // v19 hitstop: presentation only, sim ticks unchanged
     const S = G.S, dt = 1 / C.hz; let n = 0;
     if (G.viewer) acc = 0;
@@ -266,7 +267,7 @@
     const k = G.S.hit ? (0.03 + 0.035 * (1 - pwr)) : 0.15; // slower than pre-hit 0.15; big shots slowest
     let mv = 0; for (let i = 0; i < 3; i++) { mv = Math.max(mv, Math.abs(tc.eye[i] - cam.eye[i]), Math.abs(tc.tgt[i] - cam.tgt[i])); } mv = Math.max(mv, Math.abs(tc.fov - cam.fov));
     if (mv < 0.01) { cam.eye = tc.eye; cam.tgt = tc.tgt; cam.fov = tc.fov; } else { for (let i = 0; i < 3; i++) { cam.eye[i] += (tc.eye[i] - cam.eye[i]) * k; cam.tgt[i] += (tc.tgt[i] - cam.tgt[i]) * k; } cam.fov += (tc.fov - cam.fov) * k; } camBasis(); G.camMoving = mv >= 0.01; G.camPwr = pwr;
-    draw(); fitOverlays(); placeCard(); if (audio) audio.tick(S, G, C); requestAnimationFrame(frame);
+    draw(); fitOverlays(); placeCard(); if (audio) { try { audio.tick(S, G, C); } catch (e) { if (!G.audioErr) { G.audioErr = true; console.warn('audio tick failed (the game goes on):', e); } } }
   }
 
   // ---------- draw (3D) ----------
