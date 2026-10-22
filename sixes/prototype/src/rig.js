@@ -40,11 +40,11 @@ const hull = [hullFor(false), hullFor(true)];
 export const castMaterials = () => ({ toon: map => toonFrom(map, false), hull: hull[0] });
 // a signature item on a rig (src/cast3d.js): built on its Scout_Body, the rig's own toon; phones get the low LOD and no outline (1 call)
 let buildItem = null; export const setCastBuilder = fn => { buildItem = fn; };
-export function castItemOn(R, spec, THREE_) {
-  if (R.castItem) { R.castItem.userData.dispose(); R.castItem = null; } if (!buildItem || !spec) return null;
+export function castItemOn(R, spec, THREE_, slot = 'main') { // one item per slot (Scout wears a head item and wristbands)
+  const items = R.castItems || (R.castItems = {}); if (items[slot]) { items[slot].userData.dispose(); items[slot] = null; } if (slot === 'main') R.castItem = null; if (!buildItem || !spec) return null;
   let body = null; R.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; }); if (!body) return null;
-  const M = castMaterials(), phone = RIG.touch; R.castItem = buildItem(THREE_ || THREE, spec, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
-  if (R.castItem) body.parent.add(R.castItem); return R.castItem;
+  const M = castMaterials(), phone = RIG.touch, it = buildItem(THREE_ || THREE, spec, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
+  items[slot] = it; if (slot === 'main') R.castItem = it; if (it) body.parent.add(it); return it;
 }
 const furTex = {}, mats = new Map();
 function recolour(tex, fur, inner) {
@@ -109,15 +109,18 @@ export function placeRabbit(R, pos, heading, show = true) {
 }
 // the run cycle for a ground speed (m/s): run, sprint or run_bat (the bat carried), played at the rate that matches the speed
 // (a clip's speed is in Scout m/s at 1.0x; Scout is drawn at 1.45x). The phase lives on the rabbit, so changing speed never jumps.
+// a looping clip's keys run from frame 1 (t = 1/30 s) to its last frame, which repeats frame 1 (scout_anims.json time_note), so its real
+// cycle is [1/30, duration]; played from 0 it holds frame 1 for 1/30 s each cycle and the planted foot slides (mechanics, the Smash loopAt)
+const LOOP_T0 = () => 1 / ((RIG.meta && RIG.meta.fps) || 30);
 export function runCycle(R, dt, speed, withBat) {
   const slow = speed < 1.0, name = withBat ? (slow && R.acts.walk_bat ? 'walk_bat' : 'run_bat') : slow && R.acts.walk ? 'walk' : speed > 2.2 && R.acts.sprint ? 'sprint' : 'run'; if (!R.acts[name]) return null; // walk, jog, sprint
   const cs = (RIG.meta.clips[name] && RIG.meta.clips[name].speed) || 1, rate = Math.max(0.25, speed / (cs * SCOUT_SCALE));
-  R.runT = ((R.runT || 0) + dt * rate) % clipLen(R, name); return { clip: name, time: R.runT };
+  const t0 = LOOP_T0(), loop = clipLen(R, name) - t0; R.runT = ((R.runT || 0) + dt * rate) % loop; return { clip: name, time: t0 + R.runT }; // the cycle is [1/30, duration] (no held first frame)
 }
 // one frame of animation: the clip at its time, then the runtime layers (contact warp, eyes on the ball, ear and tail springs)
 // hands: [{ event, hand: 'R' | 'L' | 'both', target, pre, post }] puts a paw on a world point at a clip event (a catch, the bowler's release)
 export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null } = {}) {
-  const t = time == null ? ((performance.now() / 1000 + R.ph) % clipLen(R, clip)) : time;
+  const t = time == null ? LOOP_T0() + ((performance.now() / 1000 + R.ph) % (clipLen(R, clip) - LOOP_T0())) : time; // a clock-driven loop: the same [1/30, duration] cycle
   R.rt.restore(clip); setClip(R, clip, t, fade ?? (clip === R.cur ? 0.35 : 0.22)); R.mixer.update(0);
   if (R.far && !hands && !(warp && contact)) return t; // QA perf: a far character on a phone skips the runtime (ear springs and the look are below a pixel there)
   R.rt.apply(dt, { clip: warp || hands ? clip : null, time: t, contactTarget: contact, handTargets: hands, lookTarget: look, warp: warp && !!contact, look: !!look, springs: true });

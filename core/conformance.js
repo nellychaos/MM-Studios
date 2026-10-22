@@ -208,6 +208,18 @@ if (Smash) {
     H.receive({ location: { hash: u2.slice(u2.indexOf('#')), pathname: '/smash/', search: '' }, history: hist, backend: n2, referrer: 'https://scout-smash.vercel.app/' });
     const days = M.localStore({ game: 'smash', backend: n2, now }).history(10).map(r => r.key).sort().join(', ');
     ok(n2('mms.migrated.smash') !== '2026-10-19' && days === '2026-10-19, 2026-10-20, 2026-10-22', `after a move the new address has every day: ${days}`); }
+  { // progress saves move too: on their own, merged with the progress module's merge(), or waiting for it
+    const H = M.handover, src = mem(); src('mms.progress.smash', '{"v":1,"game":"smash","ach":{"first":{"at":"2026-10-01"}}}');
+    const u = H.link('https://mmstudios.games/smash/', H.pack([...src.map.keys()], src)), loc = { hash: u.slice(u.indexOf('#')), pathname: '/smash/', search: '' }, hist = { replaceState() {} };
+    const a = mem(); H.receive({ location: loc, history: hist, backend: a, referrer: 'https://scout-smash.vercel.app/' });
+    ok(JSON.parse(a('mms.progress.smash')).ach.first, 'a progress save moves to a new address that has none');
+    const b = mem(); b('mms.progress.smash', '{"v":1,"game":"smash","ach":{"other":{"at":"2026-10-02"}}}'); delete globalThis.MMStudiosProgress;
+    H.receive({ location: loc, history: hist, backend: b, referrer: 'https://scout-smash.vercel.app/' });
+    ok(b('mms.pending.progress.smash') && JSON.parse(b('mms.progress.smash')).ach.other, 'without the progress module, the old save waits in mms.pending.progress.smash');
+    let PG = null; try { PG = require('./mm-studios-progress.js'); } catch (e) { /* not on this branch */ }
+    if (PG) { globalThis.MMStudiosProgress = PG; const c = mem(); c('mms.progress.smash', '{"v":1,"game":"smash","ach":{"other":{"at":"2026-10-02"}}}');
+      H.receive({ location: loc, history: hist, backend: c, referrer: 'https://scout-smash.vercel.app/' }); const m = JSON.parse(c('mms.progress.smash')).ach;
+      ok(m.first && m.other && !c('mms.pending.progress.smash'), 'with the progress module loaded, the two saves merge'); } }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];

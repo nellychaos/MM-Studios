@@ -515,6 +515,10 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('scout-fielder', { detail: d })); if (opt.onEvent) opt.onEvent(d); }
     return { ballOverride, plan, events };
   }
+  // the mechanics bench (foot slip): each fielder's ground speed (m/s), its world position and its clip, weight and loop time; the rig
+  // (root, bones) is there for the toes. Read only, nothing writes back.
+  window.__fieldDbg = () => team.map(f => ({ name: f.name, cycleSpeed: f.pose && f.pose._kind === 'run' ? f.pose._speed || 0 : 0, dirSpeed: f.speed || 0, // cycleSpeed: the ground speed the run cycle is timed to; dirSpeed: the director's own estimate (not always the ground speed) x: f.group.position.x, y: f.group.position.y, visible: f.group.visible,
+    clip: f.rig ? f.rig.cur : null, weight: f.rig ? (f.rig.w[f.rig.cur] || 0) : 0, loopT: f.rig ? f.rig.runT ?? null : null, rig: f.rig || null }));
   return { team, update, get plan() { return plan; } };
 }
 export const mixPose = mix, locoPoseExport = locoPose, makePose = P, divePoseExport = divePose;

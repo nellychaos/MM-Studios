@@ -286,6 +286,116 @@
         "foot_err_max_cm": 0.8
       }
     },
+    "forehand_low": {
+      "frames": 42,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Low forehand: the open-stance forehand to a ball at knee height (contact 0.31 m). Deeper knee and hip bend, a lower drop, the racquet head below the wrist and the face a little open to lift the ball.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        -0.6166,
+        -0.4177,
+        0.3172
+      ],
+      "contact_point_gltf": [
+        -0.6166,
+        0.3172,
+        0.4177
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 67.6,
+        "reach_max": 0.998,
+        "wrist_want_over_max": 0.3,
+        "clamped_frames": 0,
+        "knee_max": 127.3,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "backhand_low": {
+      "frames": 42,
+      "loop": false,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Low backhand: the two-handed backhand to a ball at knee height (contact 0.31 m). Deeper bend, a lower drop, the racquet head below the hands and the face a little open.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        0.3995,
+        -0.3333,
+        0.3329
+      ],
+      "contact_point_gltf": [
+        0.3995,
+        0.3329,
+        0.3333
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 4.5,
+        "left_paw_err_max_cm": 3.0,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 1.15,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 3,
+        "knee_max": 124.1,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "shuffle_L": {
+      "frames": 9,
+      "loop": true,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Side shuffle to Scout's left, facing the net with the racquet in the ready position: the lead foot reaches out, the trail foot closes, a small bounce. In place; the game moves the root sideways at `speed` (Scout m/s at 1.0x).",
+      "speed": 0.762,
+      "metrics": {
+        "wrist_flex_max": 24.4,
+        "wrist_dev_max": 5.4,
+        "forearm_twist_max": 55.7,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.2,
+        "left_wrist_flex_max": 35.9,
+        "reach_max": 0.681,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 116.5,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "shuffle_R": {
+      "frames": 9,
+      "loop": true,
+      "face": "focus",
+      "sport": "tennis",
+      "prop": "racquet",
+      "notes": "Side shuffle to Scout's right, facing the net with the racquet in the ready position: the lead foot reaches out, the trail foot closes, a small bounce. In place; the game moves the root sideways at `speed` (Scout m/s at 1.0x).",
+      "speed": 0.762,
+      "metrics": {
+        "wrist_flex_max": 27.4,
+        "wrist_dev_max": 4.6,
+        "forearm_twist_max": 63.2,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 32.1,
+        "reach_max": 0.761,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 116.5,
+        "foot_err_max_cm": 0.0
+      }
+    },
     "bat_stance": {
       "frames": 48,
       "loop": true,

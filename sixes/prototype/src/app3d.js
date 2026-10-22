@@ -7,7 +7,8 @@ import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from 
 import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
 import { installPerfOverlay } from './venues/perf.js';
 import { buildMachine } from './venues/nets.js';
-import { buildCastItem } from './cast3d.js'; import { setCastBuilder } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items // the Grok bowling machine (v27.2: the venue3d nets had none)
+import { buildCastItem } from './cast3d.js'; import { setCastBuilder, castItemOn } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items
+import { UNLOCKS } from './progress.js'; // Scout's unlocked looks (the locker) // the Grok bowling machine (v27.2: the venue3d nets had none)
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
 import { createNetsUI } from './ui/nets.js';
@@ -146,7 +147,7 @@ function bootActors() {
   bowlerDir = createBowler(scene, t3, playerBlob); window.__bowlerDir = bowlerDir;
   scout = useScoutMesh() ? buildScoutMesh() : buildScout(); scene.add(scout.group);
   scoutShadow = playerBlob(0.45); scene.add(scoutShadow);
-  if (rigReady()) { batter = makeRabbit(scene, 'scout'); scout.group.visible = false; } // the new rig bats; the old rabbit only supplies the stance spot
+  if (rigReady()) { batter = makeRabbit(scene, 'scout'); scout.group.visible = false; if (window.__sixesWear) window.__sixesWear(); } // the new rig bats; the old rabbit only supplies the stance spot
 }
 // ---------- the batter on the shared rig: the stroke clip for the sim's stroke, timed by the sim, the bat warped onto the ball ----------
 let batter = null, batKey = '';
@@ -169,6 +170,11 @@ function runBatter(R, dt) {
   else { if (moving) runSt.heading = R.sv < 0 ? -Math.PI / 2 : Math.PI / 2; const rc = moving ? runCycle(batter, dt, Math.abs(R.sv), true) : null; clip = rc ? rc.clip : 'bat_stance'; time = rc ? rc.time : null; }
   placeRabbit(batter, scout.group.position, runSt.heading); animate(batter, dt, { clip, time });
 }
+// Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
+// the gap from the bat's sweet spot to the ball, in metres (the mechanics bench, X2)
+window.__batGap = () => { if (!batter || !batter.rt) return null; return +batter.rt.sweetSpot('bat').distanceTo(ball.position).toFixed(3); }; // the bat's sweet spot (the point the warp puts on the ball)
+window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
+  for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && UNLOCKS.find(u => u.id === id); castItemOn(batter, U ? U.item : null, THREE, slot); } };
 function updateBatter(G, S, C, dt) {
   const b = S.bat, sw = b.swing, hz = C.hz, meta = rigMeta(), heading = Math.PI / 2; // faces the bowler (world +Y)
   setBat(C.batId || C0.batId);
@@ -177,16 +183,21 @@ function updateBatter(G, S, C, dt) {
 
   if (sw) {
     clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz, pre = Math.min(tc, 0.35);
-    time = el < dur ? (tc - pre) + (el / dur) * pre : tc + (el - dur); // the clip's contact frame lands on the sim's planned contact
-    if (Math.abs(time - tc) < 0.25 && S.ball) { contact = t3(S.ball.x, S.ball.y, S.ball.z); warp = true; }
     const P = G.predFor(b.hx, sw), cr = P && P.cross; // stand where the clip's own contact point meets the planned contact
+    // mechanics X2 (the Smash contactOf pattern): the clip's contact frame lands on the real contact (the hit's tick once it exists, the
+    // predicted crossing before), not on the swing's planned end, so a timing error no longer shifts the bat; the warp aims at the contact
+    // point, and a play-and-miss is not warped onto the passing ball
+    const cTick = S.hit ? S.hit.tick : cr ? cr.tick : sw.tick + dur * hz, dc = Math.max(0.05, (cTick - sw.tick) / hz), miss = !S.hit && S.tick > cTick + 2;
+    time = el < dc ? (tc - pre) + (el / dc) * pre : tc + (el - dc);
+    if (Math.abs(time - tc) < 0.25 && !miss) { const hp = S.hitAt; contact = hp ? t3(hp.x, hp.y, hp.z) : cr ? t3(cr.x, cr.y, cr.z ?? S.ball.z) : null; warp = !!contact; }
     if (cr && cm.contact_point_gltf) { placeRabbit(batter, stance, heading); batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp);
       const tgt = t3(cr.x, cr.y, 0), k = Math.min(1, Math.max(0, time / Math.max(0.01, tc - 0.15))), u = k * k * (3 - 2 * k); x += (tgt.x - _cp.x) * u; y += (tgt.y - _cp.y) * u; }
   } else if (b.leave && hasClip(batter, 'leave')) { const ev = (meta.clips.leave.events || {}).ball_passes || { time: 0.63 }, P = G.predFor(b.hx), pass = P && P.cross ? P.cross.tick : b.leave.tick + 0.5 * hz;
     clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
   else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { clip = 'cover_drive'; time = Math.min(0.35, Math.max(0, (S.tick - S.releaseTick) / hz + 0.15) * 0.6); } // the backlift as the bowler lets go
   const after = S.phase === 'done' && reactStart ? (performance.now() - reactStart) / 1000 : 0; // a six: the bat goes up once the stroke has finished
-  if (after > 0.9 && /SIX/.test((S.result && S.result.how) || '') && hasClip(batter, 'celebrate_bat')) { clip = 'celebrate_bat'; time = Math.min(after - 0.9, 1.5); contact = null; warp = false; } // holds between the wave and the lower
+  const celClip = (window.__sixesProgress && window.__sixesProgress.wearing('celebrate') === 'cel_jump') ? 'celebrate' : 'celebrate_bat'; // the six celebration from the locker
+  if (after > 0.9 && /SIX/.test((S.result && S.result.how) || '') && hasClip(batter, celClip)) { clip = celClip; time = Math.min(after - 0.9, 1.5); contact = null; warp = false; } // holds between the wave and the lower
   placeRabbit(batter, { x, y, z: 0 }, heading);
   const look = S.phase === 'runup' ? t3(0.6, -C.stumpsY, 1.8) : t3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z));
   animate(batter, dt, { clip, time, contact, warp, look: sw ? null : look });
