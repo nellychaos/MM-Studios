@@ -413,7 +413,7 @@
     const n = el('<div class="mms-locker"></div>');
     groups.forEach(g => {
       const items = (g.none ? [{ id: '', name: g.none, text: g.noneText || '', have: true, worn: !g.items.some(i => i.worn) }] : []).concat(g.items);
-      const box = el(`<div><p class="mms-kicker mms-locker__label">${esc(g.label)}<span class="mms-tiny mms-ink-3">${g.items.filter(i => i.have).length} of ${g.items.length}</span></p>
+      const box = el(`<div><p class="mms-kicker mms-locker__label">${esc(g.label)}<span class="mms-tiny">${g.items.filter(i => i.have).length} of ${g.items.length}</span></p>
         <div class="mms-list" role="radiogroup" aria-label="${esc(g.label)}">${items.map(it => `<button type="button" class="mms-opt${it.have ? '' : ' mms-locker__locked'}" role="radio" aria-checked="${!!it.worn}" data-wear="${esc(it.id)}"${it.have ? '' : ' aria-disabled="true"'}>
           <span class="mms-opt__t">${it.swatch ? `<span class="mms-locker__swatch" style="background:${esc(it.swatch)}" aria-hidden="true"></span>` : ''}${esc(it.name)}</span>
           ${(it.have ? it.text : it.how) ? `<span class="mms-opt__d">${esc(it.have ? it.text : it.how)}</span>` : ''}
@@ -432,5 +432,5 @@
     return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
   }
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, ladder, achievements, locker, earned, BUG };
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);

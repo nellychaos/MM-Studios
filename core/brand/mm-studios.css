@@ -323,7 +323,7 @@ button.mms-chip::after { content: ''; position: absolute; inset: -6px -2px; } /*
 .mms-medal.on { background: #A86A12; border-color: #A86A12; color: var(--mms-cream); } /* the paper star gold, 3.8:1 on cream */
 .mms-medal .mms-icon { width: 16px; height: 16px; stroke-width: 3; }
 .mms-locker { display: flex; flex-direction: column; gap: var(--mms-s4); }
-.mms-locker__label { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 var(--mms-s2) var(--mms-s1); }
+.mms-locker__label { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 var(--mms-s2) var(--mms-s1); color: var(--mms-ink-2); } /* on the scrim: ink-2 */
 .mms-opt.mms-locker__locked { cursor: default; }
 .mms-opt.mms-locker__locked .mms-opt__t { color: var(--mms-paper-ink-2); }
 .mms-locker__swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--mms-paper-line); flex: none; }

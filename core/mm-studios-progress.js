@@ -8,7 +8,22 @@
 (function (root) {
   const VERSION = '0.1.0', KEY = g => 'mms.progress.' + g;
   const iso = t => new Date(t).toISOString();
-  const earlier = (a, b) => (!a ? b : !b ? a : (a.at <= b.at ? a : b));
+  // the earlier of two dated entries; a tie goes to the smaller JSON, so the answer never depends on which copy came first
+  const earlier = (a, b) => { if (!a) return b; if (!b) return a; const x = a.at || '', y = b.at || ''; if (x !== y) return x < y ? a : b; return JSON.stringify(a) <= JSON.stringify(b) ? a : b; };
+  // the size limit per game: the stop records of the last 20 seasons, 100 titles, 100 achievements, 100 unlocks, 20 counters of
+  // 100 keys. With these a save stays well under 64 KB (core/progress-test.js checks a full one). limit() is deterministic.
+  const LIMITS = { seasons: 20, titles: 100, ach: 100, have: 100, counters: 20, keys: 100, bytes: 65536 };
+  const firstN = (obj, n, order) => { const ks = Object.keys(obj); if (ks.length <= n) return obj; const out = {}; ks.sort(order).slice(0, n).forEach(k => { out[k] = obj[k]; }); return out; };
+  function limit(o) {
+    const byAt = m => (a, b) => { const x = (m[a] && m[a].at) || '', y = (m[b] && m[b].at) || ''; return x < y ? -1 : x > y ? 1 : a < b ? -1 : a > b ? 1 : 0; };
+    o.ach = firstN(o.ach, LIMITS.ach, byAt(o.ach)); o.have = firstN(o.have, LIMITS.have, byAt(o.have));
+    const keep = new Set([...new Set(Object.values(o.tour.stops).flatMap(r => Object.keys(r)).map(Number))].sort((a, b) => b - a).slice(0, LIMITS.seasons).map(String)); // each season once
+    for (const id in o.tour.stops) for (const se in o.tour.stops[id]) if (!keep.has(se)) delete o.tour.stops[id][se];
+    o.tour.titles = o.tour.titles.slice(-LIMITS.titles);
+    const abc = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    o.seen = firstN(o.seen, LIMITS.counters, abc); for (const c in o.seen) o.seen[c] = firstN(o.seen[c], LIMITS.keys, abc);
+    return o;
+  }
   function browserBackend() {
     return (k, v) => { try { if (v === undefined) return root.localStorage.getItem(k); if (v === null) root.localStorage.removeItem(k); else root.localStorage.setItem(k, v); } catch (e) { return null; } return null; };
   }
@@ -16,16 +31,19 @@
   // a save from storage or the server, made safe to use (unknown fields stay, missing ones are filled)
   function clean(s, game) {
     const b = blank(game); if (!s || typeof s !== 'object') return b;
+    s = JSON.parse(JSON.stringify(s)); // a copy: clean() and merge() never change what they are given
     const o = Object.assign(b, s); o.tour = Object.assign(blank(game).tour, s.tour || {});
     ['ach', 'have', 'seen'].forEach(k => { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; });
     if (!o.wear || typeof o.wear !== 'object') o.wear = { at: null };
     if (!Array.isArray(o.tour.titles)) o.tour.titles = []; if (!o.tour.stops || typeof o.tour.stops !== 'object') o.tour.stops = {};
     o.tour.season = Math.max(1, o.tour.season | 0);
-    return o;
+    return limit(o);
   }
 
   // ---- merge: achievements and unlocks join (the earlier date wins), stars and counters take the higher value,
-  // the season the higher one, titles join by season, and the worn items come from the newer copy ----
+  // the season the higher one, titles join by season, and the worn items come from the newer copy.
+  // Pure, and the same whichever copy comes first: merge(a, b) equals merge(b, a), and merge(a, a) equals a.
+  // The server will use this function unchanged. The result keeps the size limit (LIMITS). ----
   function merge(a, b) {
     const game = (a && a.game) || (b && b.game); a = clean(a, game); b = clean(b, game);
     const out = blank(game);
@@ -39,8 +57,8 @@
       const A = a.tour.stops[id] || {}, B = b.tour.stops[id] || {}, S = {};
       for (const se of new Set([...Object.keys(A), ...Object.keys(B)])) {
         const x = A[se], y = B[se]; if (!x || !y) { S[se] = JSON.parse(JSON.stringify(x || y)); continue; }
-        const stars = [0, 1, 2].map(i => ((x.stars || [])[i] || (y.stars || [])[i]) ? 1 : 0), first = earlier(x, y);
-        S[se] = { stars, best: first.best || x.best || y.best || null, at: first.at };
+        const stars = [0, 1, 2].map(i => ((x.stars || [])[i] || (y.stars || [])[i]) ? 1 : 0), first = earlier(x, y), other = first === x ? y : x;
+        S[se] = { stars, best: first.best || other.best || null, at: first.at };
       }
       out.tour.stops[id] = S;
     }
@@ -49,8 +67,9 @@
       for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) m[k] = Math.max(+x[k] || 0, +y[k] || 0);
       out.seen[c] = m;
     }
-    out.wear = (a.wear.at || '') >= (b.wear.at || '') ? Object.assign({}, a.wear) : Object.assign({}, b.wear);
-    return out;
+    const wa = a.wear.at || '', wb = b.wear.at || '';
+    out.wear = Object.assign({}, wa !== wb ? (wa > wb ? a.wear : b.wear) : JSON.stringify(a.wear) >= JSON.stringify(b.wear) ? a.wear : b.wear);
+    return limit(out);
   }
 
   // ---- the progress of one game ----
@@ -151,7 +170,7 @@
     return P;
   }
 
-  const API = { VERSION, KEY, blank, clean, merge, create, browserBackend };
+  const API = { VERSION, KEY, LIMITS, blank, clean, limit, merge, create, browserBackend };
   root.MMStudiosProgress = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

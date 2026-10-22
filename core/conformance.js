@@ -215,30 +215,6 @@ if (Smash) {
   let threw = false; try { M.share.text({ title: 'Scout Sixes', no: 1, mode: 'Field', result: 'Won \u{1F525}' }); } catch (e) { threw = true; }
   ok(threw, 'share text refuses to build when it breaks a copy rule');
 
-  // ---- progression (mm-studios-progress.js, PROGRESSION.md): any game's tour, achievements and unlocks ----
-  { const PG = require('./mm-studios-progress.js'), fs = require('fs'), be = mem(); let t = Date.parse('2026-10-22T00:00:00Z'); const now = () => (t += 1000);
-    const defs = { stops: [{ id: 'a' }, { id: 'b' }, { id: 'f', final: true }],
-      achievements: [{ id: 'six', name: 'Six', text: 'x', on: 'ball', test: c => c.runs === 6 }, { id: 'any', name: 'Any', text: 'x', test: c => c.n > 2 }],
-      unlocks: [{ id: 'base', slot: 'bat', from: { start: true } }, { id: 'sticker', slot: 'bat', from: { ach: 'six' } }, { id: 'cap', slot: 'head', from: { stop: 'a' } }, { id: 'gold', slot: 'head', from: { titles: 1 } }, { id: 'week', slot: 'head', from: { streak: 7 } }] };
-    const P = PG.create({ game: 'sixes', backend: be, defs, now });
-    ok(P.stopState('a') === 'next' && P.stopState('b') === 'locked' && P.recordStop('b', { won: true }).gained === 0, 'progress: the first stop is open; a locked stop earns nothing');
-    const r = P.recordStop('a', { won: true, goal: true }); ok(r.gained === 2 && r.opened.id === 'b' && P.recordStop('a', { won: false }).gained === 0 && P.stars('a') === 2, 'progress: stars only go up, and a win opens the next stop');
-    const ach = l => l.filter(x => !x.unlock).map(x => x.id).join();
-    ok(ach(P.check('ball', { runs: 4 })) === '' && ach(P.check('innings', { runs: 6 })) === '' && P.check('ball', { runs: 6 }).map(x => x.id).join() === 'six,sticker' && P.check('ball', { runs: 6 }).length === 0, 'progress: an achievement runs only at its own event, once, and earns its unlock');
-    ok(P.check('ball', {}).length === 0 && P.check('innings', { n: 3 }).some(x => x.id === 'any'), 'progress: an achievement with no event runs at every event');
-    ok(P.unlocked('cap') && P.refresh({ streak: 6 }).length === 0 && P.refresh({ streak: 7 }).map(x => x.id).join() === 'week', 'progress: unlocks from a stop and a daily streak');
-    P.recordStop('b', { won: true }); const f = P.recordStop('f', { won: true }); ok(f.champion && P.refresh().some(x => x.id === 'gold') && P.newSeason() === 2 && P.stopState('a') === 'next', 'progress: the final makes a champion, and a new season starts the stops again');
-    ok(!P.wear('head', 'nope') && P.wear('head', 'cap') && PG.create({ game: 'sixes', backend: be, defs, now }).wearing('head') === 'cap' && P.wearing('bat') === null, 'progress: only an unlocked item is worn, and the save is read back by a new page');
-    ok([...be.map.keys()].join() === 'mms.progress.sixes', 'progress: one save key per game (mms.progress.<game>)');
-    const A = PG.create({ game: 'sixes', backend: mem(), defs, now }), B = PG.create({ game: 'sixes', backend: mem(), defs, now });
-    A.recordStop('a', { won: true, pro: true }); A.award('six'); B.recordStop('a', { won: true, goal: true }); B.award('six'); B.wear('bat', 'base');
-    const m1 = PG.merge(A.state(), B.state()), m2 = PG.merge(B.state(), A.state()), z = x => JSON.stringify(Object.assign({}, x, { updated: null }));
-    ok(JSON.stringify(m1.tour.stops.a['1'].stars) === '[1,1,1]' && m1.ach.six.at === A.state().ach.six.at && z(m1) === z(m2) && z(PG.merge(m1, m1)) === z(m1), 'progress: merge joins stars, keeps the earlier date, and does not depend on the order');
-    const src = fs.readFileSync(path.join(__dirname, 'mm-studios-progress.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-    ok(!/\.(start|progress|save|leave)\(|serverStore|mms\.daily|Sim\b/.test(src), 'progress: the module never calls the daily store or a sim, so the daily stays the same for everyone');
-    const ui = fs.readFileSync(path.join(__dirname, 'mm-studios-ui.js'), 'utf8');
-    ok(['ladder', 'achievements', 'locker', 'earned'].every(n => new RegExp(`function ${n}\\(`).test(ui) && new RegExp(`MMStudiosUI = \\{[^}]*\\b${n}\\b`).test(ui)), 'progress: the UI parts ladder, achievements, locker and earned are in mm-studios-ui.js'); }
-
   console.log(`\n${pass} passed, ${fail} failed (mm-studios-core ${M.VERSION})`);
   process.exitCode = fail ? 1 : 0;
 })();
