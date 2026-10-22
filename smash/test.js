@@ -77,7 +77,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 }
 { const rate = opp => { let w = 0, n = 0, stuck = 0; const rand = Sim.rng(11); for (let i = 0; i < 50; i++) { const S = Sim.run(C, { seed: 500 + i, opp, surface: 'hard', server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25 }), 150); if (S.result) { n++; if (S.result.winner === 'H') w++; } else stuck++; } return { r: w / n, stuck }; };
   const d = rate('dusty'), b = rate('borg'), s = rate('steffi');
-  ok(d.r > b.r && b.r > s.r, `difficulty ladder for a 25 ms bot: Dusty ${(d.r * 100).toFixed(0)}% > Borg ${(b.r * 100).toFixed(0)}% > Steffi ${(s.r * 100).toFixed(0)}%`);
+  ok(d.r > b.r && b.r > s.r, `difficulty ladder for a 25 ms bot: Tim ${(d.r * 100).toFixed(0)}% > Borg ${(b.r * 100).toFixed(0)}% > Steffi ${(s.r * 100).toFixed(0)}%`);
   ok(d.stuck + b.stuck + s.stuck <= 3, `points finish (unfinished after 150 s: ${d.stuck + b.stuck + s.stuck}/150)`); }
 { let ins = 0; const rand = Sim.rng(2); for (let i = 0; i < 30; i++) { const S = Sim.run(C, { seed: 900 + i, opp: 'machine', surface: 'hard' }, [], S => Sim.bot(S, { rand, noiseMs: 10 }), 20); if (S.result && S.result.winner === 'H') ins++; }
   ok(ins >= 18, `ball machine practice: a 10 ms bot puts ${ins}/30 feeds back in`); }
@@ -277,6 +277,20 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(txt.startsWith('Scout Smash #2 · Daily Tiebreak') && txt.includes('Won 7-5 · helper Coach') && txt.includes('■□■■□■ ■□□■■□'), 'share text: title, opponent, score, helper and the point strip grouped by change of ends');
   ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(txt) && !/[–—]/.test(txt), 'the share text has no emoji and no dashes (MagicMarkets copy rule)');
   ok(Dl.history(store, 10).map(r => r.key).join(',') === '2026-10-25,2026-10-22,2026-10-21', 'history lists the latest daily first'); }
+
+// ---- the cast (CAST.md): every opponent is a character, and every reaction clip is in the Smash clip file ----
+{ const fs = require('fs'), path = require('path'), glb = fs.readFileSync(path.join(__dirname, 'assets/scout/scout_clips.glb'));
+  const clips = new Set(JSON.parse(glb.slice(20, 20 + glb.readUInt32LE(12))).animations.map(a => a.name));
+  const kinds = new Set([...fs.readFileSync(path.join(__dirname, 'cast3d.js'), 'utf8').matchAll(/^ {2}(\w+)\(q(?:, spec)?\) \{/gm)].map(m => m[1]));
+  const cast = Object.entries(C.opponents).filter(([, o]) => !o.machine), bad = [];
+  for (const [id, o] of cast) {
+    const c = o.cast; if (!c) { bad.push(id + ': no cast'); continue; }
+    if (!kinds.has(c.item && c.item.kind)) bad.push(`${id}: item kind ${c.item && c.item.kind}`);
+    for (const k of ['win', 'error', 'winner']) if (!c[k] || !clips.has(c[k].clip)) bad.push(`${id}: ${k} clip ${c[k] && c[k].clip}`);
+    if (!c.line || /[–—]/.test(c.line) || /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(c.line)) bad.push(id + ': line');
+  }
+  ok(!bad.length, `all ${cast.length} opponents have an item (${[...kinds].join(', ')}), three reactions from the ${clips.size} Smash clips, and a line with no dashes or emoji${bad.length ? ': ' + bad.join('; ') : ''}`);
+  ok(new Set(cast.map(([, o]) => o.cast.item.kind)).size === cast.length, 'every opponent wears a different item'); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

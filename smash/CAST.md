@@ -2,7 +2,7 @@
 
 The six Smash opponents as characters. Each one has one signature item (a small 3D prop on a bone of their own skeleton), one habit after a point won and one after a point lost (Scout clips), and one line for the menus.
 
-Status: draft for Nelson, 2026-10-22. Nothing below is built yet.
+Status: approved by Nelson and built, 2026-10-22 (branch `characters`). Names: Nelson kept Bjorn Boing, Pete Hopras and Steffi Grass, and picked Tim Henmunch (was Dusty Moonballer), Martina Netratilova (was Martina Navrabbitova) and Novak Jogovic (was Michael Chomp). The config ids `dusty`, `martina` and `chomp` stay, because the daily pick uses them.
 
 ## Rules
 
@@ -14,7 +14,7 @@ Status: draft for Nelson, 2026-10-22. Nothing below is built yet.
 
 ## The cast
 
-### Dusty Moonballer (beginner, club hitter)
+### Tim Henmunch (beginner, club hitter)
 
 - **Item:** a faded denim bucket hat with a cream moon patch on the front. The ears come out through two holes in the top.
 - **After a point won:** `split_step` three times in a row. Three giddy hops. Every point is a final at his club.
@@ -26,10 +26,10 @@ Status: draft for Nelson, 2026-10-22. Nothing below is built yet.
 
 - **Item:** a sky-blue terry headband with two thin navy stripes, worn low across the forehead under the ears.
 - **After a point won:** `idle`, and the face does not change.
-- **After a point lost:** `idle`, and the face does not change. You cannot tell a won point from a lost one.
+- **After a point lost:** `idle`, and the face does not change. You cannot tell a won point from a lost one. (In play `idle` shows as his ready stance: he does not move at all.)
 - **Line:** "Shows no feelings. Shows a lot of topspin."
 
-### Martina Navrabbitova (advanced, lefty serve and volley)
+### Martina Netratilova (advanced, lefty serve and volley)
 
 - **Item:** a white sun visor with a teal brim. The only hat made for ears: the top is open.
 - **After a point won:** `volley_fh` as a shadow stroke. She punches one more volley at the air.
@@ -37,7 +37,7 @@ Status: draft for Nelson, 2026-10-22. Nothing below is built yet.
 - **After your winner:** `dejected`.
 - **Line:** "At the net before the ball lands. Lefty, so it all curls the wrong way."
 
-### Michael Chomp (advanced, counterpuncher)
+### Novak Jogovic (advanced, counterpuncher)
 
 - **Item:** a red baseball cap, peak forward, with a small carrot stitched on the front.
 - **After a point won:** `run` on the spot, fast (1.3x), for about one second. A victory jog. He does not stop running.
@@ -80,4 +80,23 @@ cast: {
 }
 ```
 
-Item kinds in `smash/cast3d.js`: `bucket`, `headband`, `visor`, `cap`, `wristbands`, `scrunchie`. Each kind takes its bones from the rig (`head`, `handL`, `handR`, `earL0`), so Scout Sixes can use the same module for its bowlers and fielders.
+Reaction fields: `clip`, `rate` (default 1), `reps` (default 1; the last frame holds after the last repeat), `face` (`happy`, `sad` or `none`; default by the point). A reaction whose clip is missing falls back to the default (`celebrate`, `groan`, `dejected`).
+
+Item kinds in `smash/cast3d.js`: `bucket`, `headband`, `visor`, `cap`, `wristbands`, `scrunchie` (`ear: 'L'` or `'R'`). Each kind skins to bones of the rig (`head`, `lowerArmTwistL`, `lowerArmTwistR`, `earL0`, `earR0`), so Scout Sixes can use the same module for its bowlers and fielders.
+
+## Measured (2026-10-22)
+
+| Item | Desktop triangles | Phone triangles | Draw calls |
+|---|---|---|---|
+| bucket (Tim) | 452 | 302 | 2 |
+| headband (Bjorn) | 528 | 352 | 2 |
+| visor (Martina) | 312 | 208 | 2 |
+| cap (Novak) | 464 | 344 | 2 |
+| wristbands, both (Pete) | 392 | 280 | 2 |
+| scrunchie (Steffi) | 720 | 320 | 2 |
+
+Every opponent at all three venues, in a match: desktop 34-36 draw calls a frame (192-243k triangles), phone 32-33 calls (71-87k triangles, LOD1 body). The phone tier (touch devices) uses 16 lathe segments, desktop 24. No console errors (the local static server rejects the API POSTs; that is not the game).
+
+## How to check
+
+On a local server, open `/smash/` and run `await import('./tools/cast_check.js')` in the console. Then `cast.hold('pete', 'clay')` starts a paused match, `cast.face()` puts a close camera on the opponent, `cast.react('win' | 'error' | 'winner')` plays a reaction, and `cast.info()` gives the item and the frame's draw calls. `node smash/test.js` checks that every opponent has an item kind, three reactions from the Smash clip file and a clean line.
