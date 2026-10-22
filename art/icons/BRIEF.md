@@ -2,6 +2,8 @@
 
 Status: **decided 2026-10-21: option D (Plate)**, with Scout holding a racquet (Smash) or a bat with the stumps beside him (Sixes), and no balls. The final set is made by `make_icons.py` into `art/icons/smash/` and `art/icons/sixes/`. The options below are kept for the record. Sheet: [`options.png`](options.png). Mockups: `options/<option>-<game>.png`. Generator: `make_options.py`.
 
+The share images (`og.png`, 1200x630) and the iPhone launch screens (`launch/launch-<w>x<h>.png`) use the same plate design. `make_share.py` makes them into `art/icons/<game>/` and copies the Smash set to `smash/assets/share/`. It also prints the head tags for each game.
+
 ## The job
 
 The app icon is the first thing a player sees on the home screen, in the share sheet and in the browser tab. It must say "Scout" and say which game, at a glance.
