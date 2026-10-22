@@ -214,7 +214,11 @@
     if (S.result && S.result.how !== 'NETS') lines.push(S.result.how + (S.result.runs ? ` +${S.result.runs}` : ''));
     G.fb = { lines, col, t: performance.now(), out: S.result && S.result.out };
   }
-  function score(S) { const prac = !!C.nets; G.ball++; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.onResult(S); progress(); }
+  function score(S) { const prac = !!C.nets; G.ball++; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.onResult(S); progress(); announce(S); }
+  // the live region (index.html #ss-sr): one sentence after each ball, for screen readers
+  function announce(S) { const el = document.getElementById('ss-sr'); if (!el || G.attract || !S.result) return; const r = S.result, how = String(r.how || '').toLowerCase().replace(/\s*\(.*\)/, '');
+    const call = r.out ? 'Out, ' + how + '.' : r.runs === 6 ? 'Six.' : r.runs === 4 ? 'Four.' : r.runs > 0 ? r.runs + (r.runs === 1 ? ' run.' : ' runs.') : (S.bat && S.bat.leave ? 'Left alone.' : 'No run.');
+    const left = C.nets ? '' : ` ${Math.max(0, C.ballsPerInnings - G.ball)} balls left.`; el.textContent = `${call} Scout ${G.runs} for ${G.wkts}.${left}`; }
   // the daily record so far: if the batter leaves, the innings counts as it stands
   G.dailyRecord = res => { const T = G.dailyCur, at = G.attack || [], nm = id => (window.__bowlerPun ? window.__bowlerPun(id, venue) : C.bowlers[id].name), ground = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }[venue] || venue, lab = { kolkata: 'Kolkata', nw8: 'London NW8', mcg: 'Melbourne' }[ground] || venue; // registry ground keys (venue3d) vs the config's ground keys
     // one entry per ball from G.ballLog (the display string cannot hold a 10 or the runs of a run-out): runs, 'W', or 'W<n>' for a wicket after n completed runs
@@ -323,6 +327,7 @@
   }
   function draw() {
     const S = G.S, gm = guides(); let kick = null;
+    if (G.camKick && document.documentElement.getAttribute('data-mms-motion') === 'reduce') G.camKick = null; // Reduce motion: no camera kick (MMStudios.access)
     if (G.camKick) { const a = (performance.now() - G.camKick.t0) / 1000, K = G.camKick, d = Math.exp(-a * (K.edge ? 26 : 14)) * K.amp; if (a > 0.5) G.camKick = null; else { const w = K.edge ? 70 : 34; kick = [Math.sin(a * w) * d, 0, Math.cos(a * w * 1.3) * d * 0.7]; for (let i = 0; i < 3; i++) { cam.eye[i] += kick[i]; cam.tgt[i] += kick[i] * 0.4; } } }
     if (window.__render3d) window.__render3d(G, cam, C);
     if (kick) for (let i = 0; i < 3; i++) { cam.eye[i] -= kick[i]; cam.tgt[i] -= kick[i] * 0.4; }

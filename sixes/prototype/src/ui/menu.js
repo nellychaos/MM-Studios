@@ -74,6 +74,9 @@ export function createMenu(opts) {
     state.screen = name; render(); armBack();
     requestAnimationFrame(() => { const el = root.querySelector('.ss-screen.on .ss-cta, .ss-screen.on .mms-opt[aria-checked="true"], .ss-screen.on .is-sel'); if (el) el.focus({ preventScroll: true }); });
   }
+  // accessibility (core MMStudios.access): Reduce motion, Larger text, High-contrast HUD; each follows the device until the player chooses
+  const ACC = window.MMStudios && window.MMStudios.access; let acc = ACC ? ACC.init() : null;
+  if (ACC && window.matchMedia) for (const q of ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)', '(forced-colors: active)']) { try { matchMedia(q).addEventListener('change', () => { acc = ACC.init(); if (state.screen === 'settings') render(); }); } catch (e) { /* old browsers */ } }
   const FM = createFirstMatch();
   function startFirstMatch(fresh) { if (!FM) return; state.mode = 'guided'; startGame({ mode: 'guided', venue: 'nets', attack: ['machine'], helper: 'Coach', tier: 'beginner' }); FM.start(fresh); }
   if (FM) FM.onFinish(() => { state.mode = 'daily'; if (window.__sixesQuit) window.__sixesQuit(); go('title'); if (!MUI || !MUI.sheet) return;
@@ -93,7 +96,7 @@ export function createMenu(opts) {
     }
     hud.innings.reset();
     if (!extra.keepTutorial && window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); // share fix: a new innings never inherits tutorial state
-    state.screen = 'play'; render(); armBack(); onStart && onStart(payload); if (window.__veil && window.__sceneReady && !window.__sceneReady()) window.__veil(true); // v24: cover the ground the moment the innings starts
+    state.screen = 'play'; render(); armBack(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); onStart && onStart(payload); if (window.__veil && window.__sceneReady && !window.__sceneReady()) window.__veil(true); // v24: cover the ground the moment the innings starts
   }
   // today's Daily Field: the store decides ranked (the first attempt that starts) or practice; the date fixes the ground and the bowlers
   async function startDaily() {
@@ -133,7 +136,7 @@ export function createMenu(opts) {
   // ---------- screens ----------
   function screenTitle() {
     if (!core) return screenTitleOld();
-    return `<div class="ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
       <div id="ss-core-title"></div>
     </div></div>`;
   }
@@ -153,7 +156,7 @@ export function createMenu(opts) {
   function screenTitleOld() {
     const C = getC(), F = fmt(state.venue), V = C.venues[state.venue];
     const city = F ? F.city : (V ? V.label : '');
-    return `<div class="ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
       ${top('')}
       <div class="ss-logo-plate"><img class="ss-logo" src="${LOGO}/logo-a-transparent-light.svg" alt="Scout Sixes." decoding="async"/></div>
       <div class="ss-fixture">
@@ -188,7 +191,7 @@ export function createMenu(opts) {
         </span>
         <span class="mms-opt__r ss-opt-r"><b>${m.right[0]}</b>${m.right[1]}</span>
       </button>`).join('');
-    return `<div class="ss-screen on" data-s="mode"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on" data-s="mode"><div class="ss-col">
       ${top('Step 1 of 4', 'title')}
       <h1 class="ss-h1">Mode</h1>
       <div class="mms-list" role="radiogroup" aria-label="Mode">${rows}</div>
@@ -212,7 +215,7 @@ export function createMenu(opts) {
         <span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span>
       </button>`;
     }).join('');
-    return `<div class="ss-screen on" data-s="venue"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on" data-s="venue"><div class="ss-col">
       ${top('Step 2 of 4', 'modes')}
       <h1 class="ss-h1">Ground</h1>
       <div class="mms-list" role="radiogroup" aria-label="Ground">${rows}</div>
@@ -251,7 +254,7 @@ export function createMenu(opts) {
         <span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span>
       </button>`;
     }).join('');
-    return `<div class="ss-screen on" data-s="bowler"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on" data-s="bowler"><div class="ss-col">
       ${top('Step 3 of 4', 'to-venue')}
       <h1 class="ss-h1">Bowling</h1>
       ${ballPlate(vid)}
@@ -271,7 +274,7 @@ export function createMenu(opts) {
         <div class="ss-batstats"><label>Sweet spot</label>${bars(B.sweetSize, 0.85, 1.2)}<label>Pick-up</label>${bars(0.6 - B.balance, 0.03, 0.11)}<label>Mass</label>${bars(B.mass, 1.08, 1.3)}<label>Edges</label>${bars(B.edgeMm, 36, 45)}</div><div class="ss-card-blurb ss-batspec" style="opacity:.75">${B.mass.toFixed(2)} kg · balance ${Math.round(B.balance * 100)} cm · middle ${Math.round(B.sweetPos * 100)} cm up · ${B.edgeMm} mm edges · COR ${B.cor.toFixed(2)}</div>
       </button>`; }).join('');
     const F = fmt(state.venue), T = getC().tiers[state.tier];
-    return `<div class="ss-screen on" data-s="batpick"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on" data-s="batpick"><div class="ss-col">
       ${top('Step 4 of 4', 'venue-back')}
       <h1 class="ss-h1">Bat</h1>
       <p class="ss-lede">${esc(F ? F.city : '')}${F ? ' · ' + esc(F.format) : ''} · ${esc(T ? T.label : '')} bowling</p>
@@ -285,7 +288,7 @@ export function createMenu(opts) {
     const rng = (k, lo, hi, st) => `<input type="range" min="${lo}" max="${hi}" step="${st}" value="${s[k]}" data-set="${k}"/>`;
     const seg = (k, opts) => `<div class="mms-tabs ss-seg" role="radiogroup">${opts.map(([v, l]) => `<button class="mms-tab" role="radio" data-act="setopt" data-key="${k}" data-val="${v}" aria-checked="${String(s[k]) === String(v)}" aria-selected="${String(s[k]) === String(v)}">${l}</button>`).join('')}</div>`;
     const camRows = ['behind', 'high', 'side', 'broadcast', 'top'].map(c => `<button type="button" class="mms-opt" role="radio" aria-checked="${s.camera === c}" tabindex="${(s.camera === c) ? 0 : -1}" data-act="setopt" data-key="camera" data-val="${c}"><span class="mms-opt__t">${c[0].toUpperCase() + c.slice(1)}</span><span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span></button>`).join('');
-    return `<div class="ss-screen on solid" data-s="settings"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on solid" data-s="settings"><div class="ss-col">
       ${top('Settings', 'back-from-settings')}
       <h1 class="ss-h1">Settings</h1>
       <p class="ss-kicker">Controls</p>
@@ -305,6 +308,10 @@ export function createMenu(opts) {
       </div>
       <p class="ss-kicker">Graphics</p>
       <div class="ss-list"><div class="mms-prow">Stadium detail${seg('quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']])}</div><p class="ss-meta" style="margin:0 16px 12px;text-align:left">Low saves battery on a phone.</p></div>
+      ${ACC && acc ? `<p class="ss-kicker">Accessibility</p>
+      <div class="ss-list">${[['motion', 'Reduce motion', 'No camera kick, no slides.'], ['text', 'Larger text', 'Menus and the HUD at 125%.'], ['contrast', 'High-contrast HUD', 'Solid plates and brighter edges.']].map(([k, label, note]) => {
+        const cur = acc.chosen[k] ? (k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast) ? 'on' : 'off' : 'device';
+        return `<div class="mms-prow ss-acc">${label}<div class="mms-tabs ss-seg" role="radiogroup" aria-label="${label}">${[['device', 'Device'], ['on', 'On'], ['off', 'Off']].map(([v, l]) => `<button class="mms-tab" role="radio" data-act="acc" data-key="${k}" data-val="${v}" aria-checked="${cur === v}" aria-selected="${cur === v}" tabindex="${cur === v ? 0 : -1}">${l}</button>`).join('')}</div></div><p class="ss-meta" style="margin:0 16px 10px;text-align:left">${note}${cur === 'device' ? ' Set by your device until you choose.' : ''}</p>`; }).join('')}</div>` : ''}
       <p class="ss-kicker">About</p>
       <div class="ss-list"><div class="mms-prow">Scout Sixes<span class="ss-credit"><img src="assets/ui/mm-ears-cream.png" alt="" width="9" height="12">Published by MM Studios</span></div>
         <div class="mms-prow">Build<span class="ss-ver">${esc(window.SS_VERSION || 'dev')}</span></div>
@@ -316,7 +323,7 @@ export function createMenu(opts) {
 
   function screenHowto() {
     const hm = state.howMode || (isTouch() ? 'touch' : 'keys');
-    return `<div class="ss-screen on solid ss-howmode" data-s="howto" data-mode="${hm}"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on solid ss-howmode" data-s="howto" data-mode="${hm}"><div class="ss-col">
       ${top('How to bat', 'back-howto')}
       <h1 class="ss-h1">How to bat</h1>
       <div class="mms-tabs" role="tablist" aria-label="Controls" style="margin:6px 0 12px">${[['touch', 'Touch'], ['keys', 'Keyboard and mouse']].map(([m, l]) => `<button class="mms-tab" role="tab" data-act="howmode" data-mode="${m}" aria-selected="${hm === m}">${l}</button>`).join('')}</div>
@@ -338,7 +345,7 @@ export function createMenu(opts) {
   }
 
   function screenPause() {
-    return `<div class="ss-screen on glass" data-s="pause" role="dialog" aria-label="Paused"><div class="ss-pause">
+    return `<div class="mms-scale ss-screen on glass" data-s="pause" role="dialog" aria-label="Paused"><div class="ss-pause">
       <h1 class="ss-h1">Paused</h1>
       ${(() => { const g = window.__G; if (!g || g.attract) return ''; const b = g.ball | 0; return `<p class="ss-lede" style="margin:0">${g.runs | 0}/${g.wkts | 0} · ${Math.floor(b / 6)}.${b % 6} overs</p>`; })()}
       <div class="ss-actions">
@@ -369,7 +376,7 @@ export function createMenu(opts) {
       const seg = log.slice(o * 6, o * 6 + 6); const runs = seg.reduce((a, c) => a + (+c || 0), 0);
       overRows += `<div class="ss-over"><em>Over ${o + 1}</em>${seg.map(c => `<span class="ss-ball ${c === 'W' ? 'bw' : c === '4' ? 'b4' : c === '6' ? 'b6' : c === '·' ? 'dot' : ''}">${c === '·' ? '•' : c}</span>`).join('')}<strong>${runs}${seg.length === 6 && runs === 0 ? ' · maiden' : ''}</strong></div>`;
     }
-    return `<div class="ss-screen on solid" data-s="result"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on solid" data-s="result"><div class="ss-col">
       ${top('Innings summary', 'title')}
       ${state.coreRec ? '<div id="ss-core-result" style="margin-bottom:14px"></div>' : ''}
       <div class="ss-card-sheet">
@@ -398,7 +405,7 @@ export function createMenu(opts) {
     let L = []; try { L = JSON.parse(S0('ss_bests') || '[]'); } catch (e) {}
     const body = L.length ? L.map((r, i) => `<div class="ss-lb-row"><span class="rk">${i + 1}</span><span>${esc(r.day || '')} · ${esc(r.mode === 'ranked' ? 'Best Innings' : 'Daily Field')}</span><b>${r.runs | 0}/${r.wkts | 0}</b></div>`).join('')
       : '<p class="ss-meta">No innings yet. Walk out to bat to set your first score.</p>';
-    return `<div class="ss-screen on solid" data-s="leaderboard"><div class="ss-col">
+    return `<div class="mms-scale ss-screen on solid" data-s="leaderboard"><div class="ss-col">
       ${top(core ? 'Boards' : 'Your best innings', 'title')}
       ${core ? '<div id="ss-core-board" style="margin-bottom:14px"></div>' : ''}
       <h2 class="ss-h2" style="margin:6px 0 8px">Your best innings</h2>
@@ -455,7 +462,8 @@ export function createMenu(opts) {
     else if (a === 'pick-bat') { state.bat = t.getAttribute('data-bat'); if (store) store('ss_bat', state.bat); render(); }
     else if (a === 'bat') startGame();
     else if (a === 'resume') resume();
-    else if (a === 'setopt') { setOpt(t.dataset.key, t.dataset.val); render(); }
+    else if (a === 'acc') { if (ACC) { ACC.set(null, t.dataset.key, t.dataset.val === 'device' ? null : t.dataset.val === 'on'); acc = ACC.init(); } render(); requestAnimationFrame(() => { const b = root.querySelector(`[data-act="acc"][data-key="${t.dataset.key}"][aria-checked="true"]`); if (b) b.focus(); }); }
+    else if (a === 'setopt') { setOpt(t.dataset.key, t.dataset.val); render(); requestAnimationFrame(() => { const b = root.querySelector(`[data-act="setopt"][data-key="${t.dataset.key}"][data-val="${t.dataset.val}"]`); if (b) b.focus(); }); } // a redraw keeps the focus on the same control
     else if (a === 'quit' && state.mode === 'daily' && window.__G && window.__G.ranked && !state.quitArm) { state.quitArm = true; render(); }
     else if (a === 'quit') { state.quitArm = false; if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); if (window.__sixesQuit) window.__sixesQuit(); go('title'); }
     else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else startGame(); }
