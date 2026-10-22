@@ -311,7 +311,7 @@
   // It moves the dailies, streaks and settings (mms.daily.*, mms.live.*, mms.carry.*, mms.access.* and the old sm_/ss_ keys),
   // never the player id or the outbox, never overwrites a key the new address already has, and accepts a move only from a
   // known old address. The #fragment never reaches a server.
-  const MOVE = 'mms-move=', MOVE_KEYS = /^(mms\.(daily|live|carry|access|guide)\.|sm_|ss_)/, MERGE_KEYS = /^(mms\.daily\.|sm_daily$)/;
+  const MOVE = 'mms-move=', MOVE_KEYS = /^(mms\.(daily|live|carry|access|guide|progress)\.|sm_|ss_)/, MERGE_KEYS = /^(mms\.daily\.|sm_daily$)/;
   // (mms.migrated.* never moves: the new address runs its own one-time import of the old sm_/ss_ keys)
   const OLD_ADDRESSES = ['https://scout-smash.vercel.app', 'https://scout-sixes.vercel.app'];
   const b64 = s => (typeof btoa !== 'undefined' ? btoa(unescape(encodeURIComponent(s))) : Buffer.from(s, 'utf8').toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -342,6 +342,13 @@
         if (here == null) { be(k, v); moved++; continue; }
         // a map of dailies by day merges: the days played here stay as they are, the older days come in
         if (MERGE_KEYS.test(k)) { try { const a = JSON.parse(here) || {}, b = JSON.parse(v) || {}; let n = 0; for (const d in b) if (!a[d]) { a[d] = b[d]; n++; } if (n) { be(k, JSON.stringify(a)); moved++; } else kept++; continue; } catch (e) { /* keep what is here */ } }
+        // a progress save merges with the progress module's own merge(); before that module has loaded, the old save waits in
+        // mms.pending.progress.<game> and the module merges it when it starts
+        if (/^mms\.progress\./.test(k)) {
+          const P = root.MMStudiosProgress;
+          if (P && P.merge) { try { be(k, JSON.stringify(P.merge(JSON.parse(here), JSON.parse(v)))); moved++; continue; } catch (e) { /* keep what is here */ } }
+          else { be('mms.pending.' + k.slice(4), v); moved++; continue; }
+        }
         kept++;
       }
       clean(); return { moved, kept };
