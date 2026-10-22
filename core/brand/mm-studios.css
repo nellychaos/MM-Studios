@@ -148,6 +148,7 @@ button.mms-chip { cursor: pointer; height: 32px; }
 .mms-board__rank { font: 800 17px/1 var(--mms-font-ui); text-align: right; color: var(--mms-paper-ink-2); }
 .mms-board__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mms-board__sum { font-size: 13px; color: var(--mms-paper-ink-2); text-align: right; white-space: nowrap; }
+.mms-verified { display: inline-flex; vertical-align: -3px; color: var(--mms-good); } .mms-verified .mms-icon { width: 15px; height: 15px; stroke-width: 3; }
 .mms-board__row--me { background: rgba(255, 84, 8, 0.1); box-shadow: inset 4px 0 0 var(--mms-orange); }
 .mms-board__row--me .mms-board__rank { color: var(--mms-brown); }
 .mms-board__gap { text-align: center; color: var(--mms-paper-ink-2); letter-spacing: 0.3em; padding: 2px 0; font-size: 12px; }

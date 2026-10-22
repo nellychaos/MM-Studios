@@ -169,6 +169,9 @@ Verified scores (`PLATFORM.md` section 4) replay the game on the server later. E
 
 - `tick` is the sim tick at which the game passed the input to the sim, not the time of the key press. In Smash, log where `game.js` drains `G.queue` into `Sim.input`.
 - `point` (or `ball`) is the number of the point or ball the input belongs to.
+- `ms` (recommended): `Math.round(performance.now())` when the input reached the sim. The server compares real time with game time to catch slow motion.
+- Send the kit ids with the record (`rec.kit = { racquet, strings, tension, guides }` in Smash), so the replay does not depend on display names.
+- The server replays the log: a match gives `verified` (a check mark on the board), a mismatch gives `flagged` (under review), no log gives an unverified result.
 - The rest is the input exactly as the sim received it.
 
 A ranked daily turns off slow motion, demo bots and debug panels. A replay cannot see slow motion.

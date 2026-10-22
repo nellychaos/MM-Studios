@@ -206,12 +206,12 @@
         if (wasLive && !conn.local) results[game + key] = conn.request('POST', `/daily/${game}/leave`, { key, attemptId: id }).catch(() => null);
         return rec;
       },
-      // the record goes up with the input log (for replay checks later); practice results stay on the device
+      // the record goes up with the input log for the replay check (offline, both wait in the outbox); practice results stay on the device
       async save(rec, extra) {
         const ranked = attempt && attempt.key === rec.key; const saved = await local.save(rec);
         if (!ranked) return saved;
         const body = { key: rec.key, attemptId: attempt.id, record: rec, inputs: extra && extra.inputs, clientVersion: extra && extra.clientVersion }; attempt = null;
-        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body: Object.assign({}, body, { inputs: undefined }) }])); return null; });
+        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body }])); return null; });
         return saved;
       },
       // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline

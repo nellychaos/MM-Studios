@@ -440,3 +440,23 @@ Nelson asked for the common core (daily challenges, accounts, social, brand) to 
 ### Platform decision (2026-10-22): leaving a ranked go ends it
 
 The Smash menus session found a dead end: after a reload during a ranked go, the title screen locked the daily for up to 30 minutes, and the game cannot resume a match in a new page. The Smash session left the rule to the platform owner. The rule is now: leaving a ranked go (a quit, a reload or a closed page) ends it at once, and it counts as it stood. The title screen does this for any go that is not running in the page; the server records it with `POST /daily/:game/leave`; the board shows it at once. A go left early never ranks as a win, and the server now checks every progress record. The 30-minute close stays as a backstop. Tests: conformance 56 pass, API 49 pass.
+
+## Verified scores status (2026-10-22)
+
+Built for Scout Smash (`api/_lib/replay/smash.js`), local only. A ranked Daily Tiebreak sent with its input log is re-run on the server with the game's own sim (`smash/config.js`, `sim.js`, `scoring.js`), following `smash/game.js`: the daily's first server, point p on seed (daily seed + (p - 1) x 7919), the match's kit and helper, and the server and side the score gives.
+
+| Result | Status | Board |
+|---|---|---|
+| The replay gives the same point log, score, winner and unforced errors | `verified` | shown, with a check mark |
+| The replay disagrees, or the log is malformed, truncated or slowed down | `flagged` (the reasons are stored) | hidden, "under review" for the player |
+| No input log (an old client), or the replay code itself fails | `submitted` (unverified) | shown, no mark |
+
+**Measured (this Mac, Node 23):** 0.6-0.9 s of CPU per Daily Tiebreak (about 2 ms per second of play; 10-12 points, 365-390 s of play). The input log is 11-14 KB of JSON (130-150 inputs). On Vercel's active-CPU pricing that is well under $0.001 per daily.
+
+**Tested** (`node api/replay-test.js`, 13 checks; `node api/test.js` adds 4 through the API): an honest log, an edited score, an edited error count, an edited input log, a truncated log, a slow-motion log (4x real time), malformed entries, ticks that run backwards, an unknown racquet, kit ids sent with the record, a second day with another opponent and helper, and a log from the real game: `smash/game.js` played a ranked daily in Chrome through its logged input queue, and Node replayed it to the same 5-7 (`api/fixtures/`).
+
+**Open points:**
+- **Slow motion** is caught only when each logged input carries a wall-clock `ms` stamp. Smash does not send `ms` yet (asked).
+- **Other browsers:** Safari and Firefox may round `Math.sin`, `Math.hypot` and similar at the last bit. Chrome and Node agree. A Safari log that drifts would be flagged, not lost: check one Safari log before launch, and add the `dmath` module if it drifts.
+- **Sim changes:** a change to the Smash sim breaks the replay of logs from before the change. The browser fixture test fails first. Before such a change goes live, give the sim a dated version, so a day replays with the sim it was played on.
+- **Sixes** needs a replay function from the Sixes session (asked); the server check and tests are ready for it.
