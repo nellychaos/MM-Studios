@@ -70,10 +70,11 @@
   const M = MMStudios, G = MMStudiosGames, UI = MMStudiosUI, $ = id => document.getElementById(id);
   M.access.init(); // reduce motion, larger text, high contrast: the same choice as in the games
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  const mode = new URLSearchParams(location.search).get('links') || (local ? 'paths' : document.documentElement.dataset.links || 'urls'); // ?links=urls tests the separate-address mode
-  // where each game lives: its own address now, a path under one domain later (local dev serves Sixes from its prototype folder)
-  const LOCAL_PATH = { smash: 'smash/', sixes: 'sixes/prototype/' };
-  const href = g => (mode === 'urls' ? g.liveUrl : local ? LOCAL_PATH[g.id] : g.path);
+  // on the MM Studios domain (and locally) the games are paths on this site; on any other address, links go to each game's own address
+  const onSite = local || /(^|\.)mmstudios\.games$/.test(location.hostname);
+  const mode = new URLSearchParams(location.search).get('links') || (onSite ? 'paths' : document.documentElement.dataset.links || 'urls'); // ?links=urls tests the other mode
+  // where each game lives: a path on this site (/smash/, /sixes/), or the game's own address
+  const href = g => (mode === 'urls' ? g.liveUrl : g.path);
   // the device's dailies are readable only when the games share this page's address
   const sameOrigin = mode === 'paths';
   const conn = M.connect({ base: '/api/v1' }), be = conn.backend, today = M.dateKey();

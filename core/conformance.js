@@ -192,6 +192,16 @@ if (Smash) {
     ok(!bad.length, 'contrast holds: ' + list.map(([n, v]) => `${n} ${v}`).join(', ') + (bad.length ? ' | TOO LOW: ' + bad.map(b => b[0]).join(', ') : '')); }
   { const g = M.Games.get('smash'), x = M.Games.get('sixes');
     ok(g.stripText({ log: [0, 1, 0, 0] }) === 'Scout won 3 of 4 points' && x.stripText({ log: [4, 6, 0, 'W', 1, 'W2'] }) === '6 balls: 1 four, 1 six, 2 wickets', 'the result strip has a sentence for screen readers in both games'); }
+  // ---- hand-over from an old address (MMStudios.handover) ----
+  { const H = M.handover, old = mem(); old('sm_daily', '{"2026-10-20":{"key":"2026-10-20","won":true}}'); old('mms.daily.smash', '{"2026-10-21":{"key":"2026-10-21"}}'); old('mms.player', '{"id":"x","token":"secret"}'); old('mms.outbox', '[1]'); old('ss_streak', '4'); old('other', 'no');
+    const keys = [...old.map.keys()], url = H.link('https://mmstudios.games/smash/', H.pack(keys, old));
+    const fresh = mem(), seen = {}; fresh('mms.daily.sixes', 'here already'); fresh('ss_streak', '9');
+    const loc = { hash: url.slice(url.indexOf('#')), pathname: '/smash/', search: '' }, hist = { replaceState(a, b, u) { seen.url = u; } };
+    const r = H.receive({ location: loc, history: hist, backend: fresh, referrer: 'https://scout-smash.vercel.app/' });
+    ok(r.moved === 2 && r.kept === 1 && fresh('sm_daily') && fresh('mms.daily.smash') && fresh('ss_streak') === '9' && seen.url === '/smash/', `the hand-over moves the dailies and streaks (${r.moved} moved, ${r.kept} kept as they were) and cleans the address`);
+    ok(fresh('mms.player') === null && fresh('mms.outbox') === null && fresh('other') === null, 'the hand-over never moves the player id, the outbox or other keys');
+    const f2 = mem(), r2 = H.receive({ location: loc, history: hist, backend: f2, referrer: 'https://evil.example/' }); ok(r2.refused && f2.map.size === 0, 'a hand-over from an unknown address is refused');
+    ok(H.receive({ location: { hash: '', pathname: '/', search: '' }, backend: mem() }) === null, 'a page with no hand-over does nothing'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
