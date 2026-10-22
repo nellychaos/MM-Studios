@@ -16,7 +16,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (73 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (78 checks) |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -159,6 +159,10 @@ CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug
 - `MMStudiosGuide.ghost`: canvas hints in screen pixels, in Carrot Orange and Snow Bunny: `swipe`, `pad`, `tap` (and double tap), `pulse`, `release`, `key`, `keys`, `wasd`, `groundRing`, `caption`.
 - `MMStudiosGuide.card({ onSkip, parent })`: the step card (`mms-guide` classes in the stylesheet): `set({ kicker, title, text, marks, goal, met, nudge, skip })`, `show(on)`, `place(top, left, width)`, `bottom()`. The game places it clear of its HUD.
 - The game keeps its own steps: how each one is set up, what counts toward its target, its words and its ghost.
+
+**Daily stats.** `store.stats(today, { days })` (or `MMStudios.dailyStats(records, today, game)`) gives `{ played, wins, rate, best, current, longest, cal }`. `wins` and `rate` are null for a game with no winner (Sixes). `best` is the best go by the registry `rankKey`. `current` uses the same streak rule as the title screen (with the carried Sixes streak). `cal` is the last 30 days, oldest first, each `{ key, state, rec }`, where the state comes from the registry `dayState`: `won`, `lost`, `left` or `none` in Smash, and `played`, `left` or `none` in Sixes. Show them with `UI.statTiles([[value, label], ...])` and `UI.calendar(cal, { game, today })` (classes `mms-cal`, `mms-legend`); the calendar legend shows only the states the game uses, and screen readers get a one-line summary.
+
+**The late server answer.** The title screen redraws when `store.sync()` answers. It never ends a ranked go that started after the screen was made, and it stops redrawing once the player taps an action on it. On a quit to the title, call `store.leave(key)` yourself, or make a new title screen; a refresh of the old one keeps a go it started.
 
 **The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.
 

@@ -40,6 +40,11 @@
     col.append(UI.el('<button class="mms-btn" id="lift">Toast above a bottom prompt</button>'));
     document.getElementById('lift').onclick = () => { document.documentElement.style.setProperty('--mms-toast-bottom', '120px'); UI.toast('This toast sits 120 px up'); };
   }
+  // daily stats: tiles and a calendar from a store (here a made-up week on a test backend)
+  (async () => { const be = MMStudios.memoryBackend(), S = MMStudios.localStore({ game: 'smash', backend: be }), t = MMStudios.dateKey();
+    for (let i = 9; i >= 0; i--) if (i !== 4) await S.save({ key: MMStudios.addDays(t, -i), won: i % 3 !== 1, abandoned: i === 7, score: i % 3 !== 1 ? [7, 4] : [5, 7], log: [0], stats: { errors: 2 } });
+    const st = S.stats(t), box = UI.el('<section class="mms-plate" style="display:flex;flex-direction:column;gap:12px"><p class="mms-kicker">Your dailies</p></section>');
+    box.append(UI.statTiles([[st.played, 'Played'], [st.rate + '%', 'Won'], [st.current, 'Day streak']]), UI.calendar(st.cal, { game: 'smash', today: t })); col.append(box); })();
   // the guided first match: a step card and a ghost swipe on a canvas (mm-studios-guide.js)
   const Gd = MMStudiosGuide, gc = document.createElement('canvas'); gc.width = 340; gc.height = 160; gc.style.cssText = 'width:100%;max-width:340px;border-radius:14px;background:#24301f';
   const gcard = Gd.card({ parent: document.body, onSkip: () => UI.toast('Skipped') });

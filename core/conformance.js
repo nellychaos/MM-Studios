@@ -119,7 +119,7 @@ if (Smash) {
       for (const m of obj('VENUE_PUNS').matchAll(/(\w+): \{([^}]*)\}/g)) at[GROUND[m[1]]] = Object.fromEntries([...m[2].matchAll(/(\w+): '([^']+)'/g)].map(x => [x[1], x[2]]));
       ok(JSON.stringify(base) === JSON.stringify(X.cast) && JSON.stringify(at) === JSON.stringify(X.castAt), 'the registry Sixes bowlers match sixes/prototype/src/formats.js');
       const t = M.Games.today('sixes', '2026-10-22'); ok(t.bowlers.split(' and ').length === 2, `today's Sixes attack has names: ${t.context}, ${t.bowlers}`); } }
-  { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
+  { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline', 'dayState'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
     ok(M2, 'every game in the registry defines launch, name, mode, rankKey, summary, context, result, strip, check and minSeconds'); }
   // ---- a static build with no API: every rule runs on the device ----
   for (const [label, conn] of [
@@ -163,6 +163,17 @@ if (Smash) {
     ok(R2.begin(true).id === 'move' && R2.status() === 'part', 'a replay starts again from step 1');
     be('mms.guide.bad', '{not json'); ok(Gd.runner({ key: 'mms.guide.bad', steps, store: be }).status() === 'new', 'a broken save starts fresh');
     ok(typeof Gd.ghost.swipe === 'function' && typeof Gd.card === 'function' && globalThis.MMStudiosGuide === globalThis.MMGuide, 'the ghost drawings and the card are there; MMGuide is an alias'); }
+  // ---- daily stats (dailyStats, store.stats) ----
+  { const be = mem(), S = M.localStore({ game: 'smash', backend: be, now }), sm = (k, w, ab) => ({ key: k, won: w, score: w ? [7, 3] : [4, 7], log: [0], abandoned: ab, stats: { errors: 2 } });
+    for (const [k, w, ab] of [['2026-10-01', true], ['2026-10-02', false], ['2026-10-03', false, true], ['2026-10-05', true], ['2026-10-06', true], ['2026-10-07', false], ['2026-10-08', true]]) await S.save(sm(k, w, ab));
+    const st = S.stats('2026-10-08');
+    ok(st.played === 7 && st.wins === 4 && st.rate === 57 && st.current === 4 && st.longest === 4, `Smash stats: 7 played, 4 won (${st.rate}%), streak ${st.current}, longest ${st.longest}`);
+    ok(st.cal.length === 30 && st.cal[29].key === '2026-10-08' && st.cal[29].state === 'won' && st.cal.find(c => c.key === '2026-10-03').state === 'left' && st.cal.find(c => c.key === '2026-10-04').state === 'none', 'the calendar runs 30 days to today: won, lost, left early, none');
+    ok(st.best && st.best.key === '2026-10-01', 'the best go uses the registry rank: the first 7-3 (ties keep the earlier day)');
+    const X = M.localStore({ game: 'sixes', backend: be, now }); await X.save({ key: '2026-10-08', runs: 30, wkts: 1, balls: 12 });
+    const sx = X.stats('2026-10-08'); ok(sx.wins === null && sx.rate === null && sx.cal[29].state === 'played' && sx.best.runs === 30, 'Sixes stats: no wins in a solo innings, a day is played, best by runs');
+    const be2 = mem(); be2('ss_streak', '9'); be2('ss_streak_day', '2026-10-07'); const X2 = M.localStore({ game: 'sixes', backend: be2, now }); await X2.save({ key: '2026-10-08', runs: 5, wkts: 3, balls: 6 });
+    ok(X2.stats('2026-10-08').current === 10 && X2.stats('2026-10-08').longest === 10, 'stats carry the old Sixes streak, the same as the title screen'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];

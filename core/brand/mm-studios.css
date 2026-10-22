@@ -221,6 +221,18 @@ button.mms-chip { cursor: pointer; height: 32px; }
 .mms-stars--big { gap: 8px; justify-content: center; }
 .mms-stars--big i { width: 34px; height: 34px; }
 
+/* ---- the daily calendar (UI.calendar): one square per day, today outlined ---- */
+.mms-calp { display: flex; flex-direction: column; gap: var(--mms-s3); }
+.mms-cal { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+.mms-cal i, .mms-legend i { aspect-ratio: 1; border-radius: 5px; background: var(--mms-plate-2); border: 1px solid var(--mms-line); }
+.mms-cal i.won, .mms-legend i.won, .mms-cal i.played, .mms-legend i.played { background: var(--mms-good); border-color: var(--mms-good); }
+.mms-cal i.lost, .mms-legend i.lost { background: var(--mms-bad); border-color: var(--mms-bad); }
+.mms-cal i.left, .mms-legend i.left { background: var(--mms-bad); border-color: var(--mms-bad); opacity: 0.55; }
+.mms-cal i.today { outline: 2px solid var(--mms-cream); outline-offset: 1px; }
+.mms-legend { display: flex; flex-wrap: wrap; gap: var(--mms-s2) var(--mms-s4); margin: 0; font-size: 12px; color: var(--mms-ink-3); }
+.mms-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mms-legend i { width: 12px; }
+
 /* ---- key caps for help screens ---- */
 .mms-keys { display: grid; grid-template-columns: auto 1fr; gap: var(--mms-s2) var(--mms-s3); align-items: center; font-size: 14px; color: var(--mms-ink-2); }
 .mms-key { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 7px; margin-right: 3px; border-radius: 6px; border: 1px solid var(--mms-line); border-bottom-width: 2px; background: var(--mms-plate-2); color: var(--mms-ink); font: 600 12px/1 var(--mms-font-mono); }

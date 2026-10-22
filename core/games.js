@@ -53,6 +53,8 @@
         return why;
       },
       minSeconds: r => num(r.balls, 0) * 4,
+      // a day on the stats calendar: an innings has no win or loss, so a day is played or left early
+      dayState: r => (r.abandoned ? 'left' : 'played'), hasWins: false,
     },
 
     // ---- Scout Smash: tennis. Daily Tiebreak = first to 7, win by 2, against today's opponent on today's surface ----
@@ -90,6 +92,7 @@
         return why;
       },
       minSeconds: r => (r.log ? r.log.length : 0) * 4,
+      dayState: r => (r.abandoned ? 'left' : r.won ? 'won' : 'lost'), hasWins: true,
     },
   };
 
