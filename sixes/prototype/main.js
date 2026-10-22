@@ -200,7 +200,7 @@
   function contactFeel(S) { const D = S.debug || {}, col = D.collide, now = performance.now(); const edge = /EDGE/.test(D.contact || ''), def = /defence/.test(D.shot || '');
     const q = def ? 0.15 : edge ? 0.25 : col ? Math.max(0, Math.min(1, (col.e / 0.5) * (D.batSpeedF || 0) * Math.min(1, (D.exitSpeed || 0) / 34))) : 0.3;
     G.hitstopUntil = now + (def ? 0 : edge ? 22 : 18 + 52 * q * q); G.camKick = { t0: now, amp: def ? 0.004 : edge ? 0.01 : 0.006 + 0.03 * q * q, edge };
-    if (navigator.vibrate && !G.attract && (edge || q > 0.8)) try { navigator.vibrate(edge ? [14, 22, 10, 18, 6] : 18); /* QA X1: never in the demo innings behind the title, no vibrate(0) */ } catch (e) {} G.contactQ = q; }
+    if (navigator.vibrate && !G.attract && (!navigator.userActivation || navigator.userActivation.hasBeenActive) && (edge || q > 0.8)) try { navigator.vibrate(edge ? [14, 22, 10, 18, 6] : 18); /* QA X1: never in the demo innings behind the title, no vibrate(0) */ } catch (e) {} G.contactQ = q; }
   function makeFeedback(S) {
     const d = S.debug, sw = S.bat.swing, lines = []; let col = '#fff';
     if (!sw) lines.push(S.result && S.result.how === 'BOWLED' ? 'NO SWING' : 'LEFT');
