@@ -28,7 +28,8 @@
   if (url0.has('mute') || store('ss_sound') === '0') audio && audio.setEnabled(false);
   // the daily: today's seed and attack, the same for every batter. A free innings: a fresh seed and the chosen attack. G.tier is the helper's tier.
   const seedFor = n => G.dailyCur ? (G.dailyCur.seed + n * 7919) >>> 0 : (G.seedBase ?? C.seed) + n * 7919 + tierIds.indexOf(G.tier) * 104729;
-  const bowlerFor = n => { const L = G.attack || C.tiers[G.tier].bowlers; return L[n % L.length]; };
+  // the bowlers change ends each over (Nelson, 2026-10-22); a Daily Field before 2026-10-23 keeps the old every-ball change, as replay.js does
+  const bowlerFor = n => { const L = G.attack || C.tiers[G.tier].bowlers, k = G.dailyCur && G.dailyCur.key; const off = G.dailyCur ? 0 : ((G.seedBase ?? 0) >>> 0) % L.length; return L[(off + (!k || k >= '2026-10-23' ? Math.floor(n / 6) : n)) % L.length]; }; // free play: each innings opens with a different bowler, so a three-bowler attack all bowl across innings
   // the innings is over: its balls or wickets are used up, or a chase (the Super Over) has reached its target
   function innOver() { return G.ball >= C.ballsPerInnings || G.wkts >= C.wickets || (G.target > 0 && G.runs >= G.target); }
   // v27.3 the Super Over (Nelson: a new format): 6 balls, 2 wickets, chase a target of 13-20 set by the bowling side; C is rebuilt when the
