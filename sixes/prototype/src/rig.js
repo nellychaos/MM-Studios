@@ -79,7 +79,7 @@ export function makeRabbit(scene, kind, opts = {}) {
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of src.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  const R = { kind, holder, root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
+  const R = { far: !!opts.far, kind, holder, root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
   (window.__rigs = window.__rigs || []).push(R); // for the clip census probe
   return R;
 }
@@ -111,6 +111,7 @@ export function runCycle(R, dt, speed, withBat) {
 export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null } = {}) {
   const t = time == null ? ((performance.now() / 1000 + R.ph) % clipLen(R, clip)) : time;
   R.rt.restore(clip); setClip(R, clip, t, fade ?? (clip === R.cur ? 0.35 : 0.22)); R.mixer.update(0);
+  if (R.far && !hands && !(warp && contact)) return t; // QA perf: a far character on a phone skips the runtime (ear springs and the look are below a pixel there)
   R.rt.apply(dt, { clip: warp || hands ? clip : null, time: t, contactTarget: contact, handTargets: hands, lookTarget: look, warp: warp && !!contact, look: !!look, springs: true });
   return t;
 }

@@ -48,6 +48,7 @@ export function buildFielder(opts = {}) {
   // (code such as handWorld reads it), and its accessories go with it
   if (rigReady()) { const kind = opts.batter ? 'partner' : opts.keeper ? 'keeper' : opts.fur ? 'umpire' : 'fielder';
     sc.group.traverse(o => { if (o.isMesh || o.isLine) o.visible = false; });
+    for (const c of sc.group.children) c.matrixWorldAutoUpdate = false; // QA perf: the hidden old rabbit is not walked every frame (a bone read still updates its own chain)
     f.rig = makeRabbit(null, kind, { parent: sc.group, far: opts.far ?? (rigTouch() && !opts.keeper) }); // phones: only the keeper keeps the outline and face
     if (opts.batter && f.rig.socket) { f.rig.bat = buildKitBat(THREE, 'greynibbles', { lod: 'lo' }); f.rig.socket.add(f.rig.bat); } }
   return f;
@@ -301,7 +302,7 @@ export function applyFielderPose(f, pose, worldPos, heading, dt, opts = {}) {
       const tx = clamp(aL.z * gain, -lim, lim) + (opts.droop || 0) * (0.3 + 0.2 * i), tz = clamp(-aL.x * gain * 0.6, -lim * 0.6, lim * 0.6) + Math.sin(tt * 2.3 + i * 0.7 + (s === 'L' ? 0 : 1.3)) * 0.02 * (i + 1);
       if (dt > 0) { const k = opts.impact ? 95 : 72, c = opts.impact ? 14 : 9.5, n = Math.ceil(dt / 0.008), h = dt / n; for (let j = 0; j < n; j++) { e.vx += (k * (tx - e.ox) - c * e.vx) * h; e.vz += (k * (tz - e.oz) - c * e.vz) * h; e.ox += e.vx * h; e.oz += e.vz * h; } } else { e.ox = tx; e.oz = tz; }
       const bone = B[`ear${s}${i}`]; bone.rotation.set(e.ox, 0, rest[i] + e.oz, 'XYZ'); if (i === 0) bone.quaternion.premultiply(qUp); } }
-  B.root.updateMatrixWorld(true);
+  if (!f.rig) B.root.updateMatrixWorld(true); // the rig draws the character; the old skeleton updates only where it is read
   if (f.rig) { g.position.z = (pose.lift || 0) + (opts.lift || 0); g.updateMatrixWorld(true); rigFollow(f, pose, opts, dt); } // the rig stands on the grass
 }
 // the action -> the cast clip on the shared rig (the Scout session's batch 3, events in scout_anims.json). [clip, offset]: the clip
@@ -338,7 +339,7 @@ function rigFollow(f, pose, opts, dt) {
   }
   animate(R, dt, { clip, time, look: opts.lookAt || null, hands });
 }
-export function handWorld(f, side = 'R') { const v = V(); f.bones['handEnd' + side].getWorldPosition(v); return v; }
+export function handWorld(f, side = 'R') { const v = V(), b = f.rig && f.rig.bones['handEnd' + side]; (b || f.bones['handEnd' + side]).getWorldPosition(v); return v; } // the rig's own paw when there is one
 
 // ---------------- in-game director ----------------
 // t3: sim (x, y, z) -> three. Everything here reads S; nothing writes to it.

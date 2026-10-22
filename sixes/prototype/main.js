@@ -200,7 +200,7 @@
   function contactFeel(S) { const D = S.debug || {}, col = D.collide, now = performance.now(); const edge = /EDGE/.test(D.contact || ''), def = /defence/.test(D.shot || '');
     const q = def ? 0.15 : edge ? 0.25 : col ? Math.max(0, Math.min(1, (col.e / 0.5) * (D.batSpeedF || 0) * Math.min(1, (D.exitSpeed || 0) / 34))) : 0.3;
     G.hitstopUntil = now + (def ? 0 : edge ? 22 : 18 + 52 * q * q); G.camKick = { t0: now, amp: def ? 0.004 : edge ? 0.01 : 0.006 + 0.03 * q * q, edge };
-    if (navigator.vibrate) try { navigator.vibrate(edge ? [14, 22, 10, 18, 6] : q > 0.8 ? 18 : 0); } catch (e) {} G.contactQ = q; }
+    if (navigator.vibrate && !G.attract && (edge || q > 0.8)) try { navigator.vibrate(edge ? [14, 22, 10, 18, 6] : 18); /* QA X1: never in the demo innings behind the title, no vibrate(0) */ } catch (e) {} G.contactQ = q; }
   function makeFeedback(S) {
     const d = S.debug, sw = S.bat.swing, lines = []; let col = '#fff';
     if (!sw) lines.push(S.result && S.result.how === 'BOWLED' ? 'NO SWING' : 'LEFT');
@@ -415,7 +415,7 @@
   function controlRects() { const S = G.S, out = []; if (!S) return out; const M = window.__scoutMenu;
     if (G.paused || (M && M.isBlocking && M.isBlocking()) || (window.__tutorial && window.__tutorial.blocking && window.__tutorial.blocking())) return out;
     const touch = G.touchUI, P = touch ? padGeom() : { x: 66 + SAFE.l, y: H - 100 - SAFE.b, r: 44 };
-    out.push({ id: 'pad', x0: Math.max(0, Math.min(4, P.x - P.r - 44)), y0: P.y - P.r - 34, x1: Math.max(P.x + P.r + 48, 184), y1: Math.min(H, P.y + P.r + 28) });
+    out.push({ id: 'pad', x0: Math.max(0, Math.min(4, P.x - P.r - 44)), y0: P.y - P.r - 46, x1: Math.max(P.x + P.r + 48, 184), y1: Math.min(H, P.y + P.r + 46) }); // QA X7: the labels above and below the pad ('FOOTWORK · locked') are part of it
     for (const b of buttons()) out.push({ id: b.id, x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h });
     for (const [id, sel] of [['pause', '#ss-pause-fab']]) { const e = document.querySelector(sel); if (e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden') { const r = e.getBoundingClientRect(); if (r.width) out.push({ id, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }); } }
     { const sh = S.bat.shift || 0, f = proj(C.batX + sh, C.stumpsY, 0), h = proj(C.batX + sh, C.stumpsY, 1.75);
