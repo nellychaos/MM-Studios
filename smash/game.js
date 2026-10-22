@@ -858,7 +858,7 @@
     const now = S.tick;
     if (S.fb && now - S.fb.tick < 1.8 * HZ) { const t = S.fb.text, col = t === 'PERFECT' ? COL.good : t === 'FRAME' || t === 'MISSED' || t === 'TOO LATE' ? COL.bad : COL.gold, fy = B.narrow ? below + 36 : B.top + 30;
       ctx.textAlign = 'center'; font(800, B.narrow ? 26 : 30, HUDF); halo(t, W / 2, fy, col); font(400, 13);
-      wrap(S.fb.sub, B.narrow ? Math.max(160, W - 2 * B.btnW) : W - 40).slice(0, 2).forEach((l, k) => halo(l, W / 2, fy + 19 + k * 17, COL.cream)); ctx.textAlign = 'left'; } // a phone: two lines between the button column and its mirror
+      wrap(S.fb.sub, B.narrow ? Math.max(160, W - 2 * B.btnW) : W - 40).forEach((l, k) => halo(l, W / 2, fy + 19 + k * 17, COL.cream)); ctx.textAlign = 'left'; } // a phone: wrapped between the button column and its mirror (three lines with Larger text)
     // the umpire's call (FAULT, OUT, ACE, WINNER)
     if (S.call && now - S.call.tick < 1.6 * HZ && !G.drillDone) { font(800, 36, HUDF); const cw = Math.min(W - 24, Math.max(220, ctx.measureText(S.call.text).width + 56)), cy = H * 0.36;
       plate(W / 2 - cw / 2, cy - 38, cw, 62, 12, 0.8); ctx.textAlign = 'center'; ctx.fillStyle = S.result && S.result.winner === 'H' ? COL.good : COL.cream; ctx.fillText(S.call.text, W / 2, cy);
