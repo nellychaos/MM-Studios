@@ -18,9 +18,9 @@ const LOGO = `${ASSET}/logo`;
 
 const TIER_META = {
   beginner:     { pips: 1, blurb: 'Straight and full. Guides on.' },
-  intermediate: { pips: 2, blurb: 'Club medium. Some swing and seam.' },
-  advanced:     { pips: 3, blurb: 'Swing bowling and off-spin. Fewer guides.' },
-  elite:        { pips: 4, blurb: 'Express pace and leg-spin. No guides.' }
+  intermediate: { pips: 2, blurb: 'Club medium and club off-spin. Some swing, seam and turn.' },
+  advanced:     { pips: 3, blurb: 'Swing, off-spin and short balls at the body. Fewer guides.' },
+  elite:        { pips: 4, blurb: 'Express pace, leg-spin and a mystery spinner. No guides.' }
 };
 const KIND_LABEL = { pace: 'Pace', spin: 'Spin' };
 const VENUE_BAND = { nets: '#6CBFA0', subcontinent: '#1d3f8f', english: '#3f6b3a', aussie: '#2f7d3b' };

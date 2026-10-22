@@ -28,13 +28,19 @@
       express:   { paceVar: { p: 0.10, cut: 0.15, up: 0.05 }, jaffa: { p: 0.03, len: [4.8, 6.0], line: 0.06, seamMul: 2.2, swingMul: 1.3 },  name: 'Express quick', kind: 'pace', speed: 42, releaseZ: 2.3, bounceE: 0.66, bounceFric: 0.08, swingAccel: 4.4, seamDev: 0.35, lineSpread: 1.1,
                    lengths: { full: [7.2, 8.4], good: [3.5, 6.0], short: [-2.0, 0.5] }, mix: { out: 0.4, in: 0.4, short: 0.2 }, tellS: 0.4, subtle: true },
       legspin:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: -0.05, turnMul: 1.5 },  name: 'Leg-spinner', kind: 'spin', speed: 21, releaseZ: 2.0, bounceE: 0.5, bounceFric: 0.24, dip: 2.0, lineSpread: 1.0, lengths: [4.0, 7.5],
-                   vars: { leg: { p: 0.55, turn: 3.6, drift: -1.3, wrist: 1 }, googly: { p: 0.25, turn: -4.0, drift: 0.9, wrist: 2 }, top: { p: 0.2, turn: 0.5, drift: 0, wrist: 1, dipX: 2.0 } }, tellS: 0.35, subtle: true }
+                   vars: { leg: { p: 0.55, turn: 3.6, drift: -1.3, wrist: 1 }, googly: { p: 0.25, turn: -4.0, drift: 0.9, wrist: 2 }, top: { p: 0.2, turn: 0.5, drift: 0, wrist: 1, dipX: 2.0 } }, tellS: 0.35, subtle: true },
+      // v27.3 two new bowlers (Nelson: more bowlers with their own styles): a mystery spinner who turns it both ways off the same action,
+      // and a bouncer specialist who bowls short at the throat. The bouncer bowls in Advanced and the mystery spinner in Elite (free play only, not the daily)
+      mystery:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: 0.0, turnMul: 1.4 },  name: 'Mystery spinner', kind: 'spin', speed: 26, releaseZ: 2.0, bounceE: 0.52, bounceFric: 0.18, dip: 0.6, lineSpread: 0.8, lengths: [3.6, 6.4],
+                   vars: { off: { p: 0.45, turn: -1.4, drift: 0.4, wrist: -1 }, carrom: { p: 0.35, turn: 1.3, drift: -0.3, wrist: 1 }, top: { p: 0.2, turn: 0.1, drift: 0, wrist: 0, dipX: 1.2 } }, tellS: 0.7 },
+      bouncer:   { paceVar: { p: 0.12, cut: 0.15, up: 0.04 }, jaffa: { p: 0.06, len: [-1.5, 0.5], line: 0.04, seamMul: 1.8, swingMul: 1.0 },  name: 'Bouncer specialist', kind: 'pace', speed: 43, releaseZ: 2.3, bounceE: 0.72, bounceFric: 0.07, swingAccel: 3.6, seamDev: 0.5, lineSpread: 1.0,
+                   lengths: { full: [7.0, 8.0], good: [3.8, 5.8], short: [-2.2, 0.8] }, mix: { out: 0.2, in: 0.2, short: 0.6 }, tellS: 0.35, subtle: true }
     },
     tiers: {
       beginner:     { label: 'Beginner',     bowlers: ['machine'],             guides: 'full', outfield: 0.75, fielderSpeed: 0.8 },
       intermediate: { label: 'Intermediate', bowlers: ['trundler', 'clubspin'],            guides: 'full', outfield: 1.0, fielderSpeed: 0.92 },
-      advanced:     { label: 'Advanced',     bowlers: ['quick', 'offspin'],    guides: 'zone', fielderSpeed: 1.0, outfield: 1.4 },
-      elite:        { label: 'Elite',        bowlers: ['express', 'legspin'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
+      advanced:     { label: 'Advanced',     bowlers: ['quick', 'offspin', 'bouncer'],    guides: 'zone', fielderSpeed: 1.0, outfield: 1.4 },
+      elite:        { label: 'Elite',        bowlers: ['express', 'legspin', 'mystery'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
     },
     defaultTier: 'beginner',
     // v27.3 the fielding side's items (src/cast3d.js): the umpires' white sun hats, the keeper's cap and the fielders' items, on desktop
@@ -56,6 +62,8 @@
       machine:  { item: { kind: 'visor', colours: { main: '#2b2d31', trim: '#d9d4c8', accent: '#FF5408', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Straight, full and never tired. Oiled before every over.' },
       trundler: { item: { kind: 'bucket', colours: { main: '#e9e2c9', trim: '#2f5d3a', accent: '#c23b33', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'Club medium. A gentle wobble and a gentler appeal.' },
       quick:    { item: { kind: 'headband', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Swings it both ways. Stares down the pitch after every ball.' },
+      mystery:  { item: { kind: 'cap', colours: { main: '#0A0805', trim: '#2E2421', accent: '#F5C563', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Nobody, not even the keeper, knows which way it turns.' },
+      bouncer:  { item: { kind: 'headband', colours: { main: '#E65C3B', trim: '#8a2a18', accent: '#0A0805', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'Every ball at the badge on your helmet. Then a grin.' },
       clubspin: { item: { kind: 'headband', colours: { main: '#F2EBE8', trim: '#c23b33', accent: '#196B8E', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Bowls off-spin on Saturdays and talks about it all week.' },
       offspin:  { item: { kind: 'cap', colours: { main: '#2e7d4f', trim: '#1b4d30', accent: '#F5C563', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A wrist like a rubber band. Turns it away from the bat.' },
       express:  { item: { kind: 'wristbands', colours: { main: '#E65C3B', trim: '#8a2a18', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Runs in from the sightscreen. Every ball at the throat.' },
