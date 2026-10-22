@@ -18,8 +18,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../core/brand/mm-studios.css">
 <style>
-  /* the game page: canvases, the menu overlay and the HUD buttons. Every screen uses the MM Studios classes (core/brand/mm-studios.css);
-     the sm- parts below are Smash-local until the core has them (see MENUS.md section 5). */
+  /* the game page: canvases and the menu overlay. Every screen uses the MM Studios classes (core/brand/mm-studios.css), including the
+     shared head, steps, list, option, row, stars, key and HUD button parts; the sm- rules below are the parts only Smash needs. */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #23201e; color: var(--mms-cream); font: 15px/1.45 var(--mms-font-ui); overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
   canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
@@ -30,46 +30,15 @@
   .screen { display: none; width: min(var(--mms-col), 100%); margin: auto; }
   .screen.wide { width: min(640px, 100%); }
   .screen.on { display: block; }
-  /* screen header: back, kicker, display headline (the Sixes pattern) */
-  .sm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--mms-s2); margin-bottom: var(--mms-s1); }
-  .sm-head .mms-kicker { flex: 1; }
-  .sm-head .mms-h1 { flex-basis: 100%; margin-top: var(--mms-s1); }
-  .sm-back { width: var(--mms-tap); height: var(--mms-tap); margin-left: -12px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--mms-ink); cursor: pointer; }
-  .sm-back svg, .sm-hudb svg, .sm-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .sm-steps { display: flex; gap: 6px; }
-  .sm-steps button { width: 30px; height: var(--mms-tap); padding: 0; border: 0; background: none; cursor: pointer; }
-  .sm-steps button::before { content: ''; display: block; height: 4px; border-radius: 2px; background: var(--mms-line); }
-  .sm-steps button.done::before { background: var(--mms-warm); }
-  .sm-steps button[aria-current='step']::before { background: var(--mms-cream); }
   .sm-label { margin: var(--mms-s2) 0 0; }
-  /* paper lists: radio rows and plain rows */
-  .sm-list { margin: 0; padding: 0; list-style: none; background: var(--mms-paper); color: var(--mms-paper-ink); border-radius: var(--mms-r); overflow: hidden; }
-  .sm-opt { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--mms-s3); align-items: center; width: 100%; min-height: 60px; padding: var(--mms-s3) var(--mms-s4); border: 0; border-bottom: 1px solid var(--mms-paper-line); background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
-  .sm-opt:last-child { border-bottom: 0; }
-  .sm-opt[aria-checked='true'] { background: rgba(255, 84, 8, 0.08); box-shadow: inset 4px 0 0 var(--mms-orange); }
-  .sm-opt__t { font: 600 16px/1.25 var(--mms-font-ui); display: flex; align-items: center; gap: var(--mms-s2); flex-wrap: wrap; }
-  .sm-opt__m, .sm-opt__d { font-size: 13px; line-height: 1.35; color: var(--mms-paper-ink-2); }
-  .sm-opt__r { grid-column: 2; grid-row: 1 / span 3; display: flex; align-items: center; gap: var(--mms-s2); white-space: nowrap; font: 600 13px/1 var(--mms-font-ui); color: var(--mms-paper-ink-2); }
-  .sm-radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--mms-warm-light); flex: none; }
-  .sm-opt[aria-checked='true'] .sm-radio { border-color: var(--mms-orange); background: radial-gradient(circle, var(--mms-orange) 0 44%, transparent 48%); }
   .sm-swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; }
   .sm-tier { display: inline-flex; gap: 2px; } .sm-tier i { width: 4px; height: 12px; border-radius: 1px; background: var(--mms-stone); } .sm-tier i.on { background: var(--mms-paper-ink); }
-  .sm-row { display: flex; align-items: center; justify-content: space-between; gap: var(--mms-s3); min-height: 60px; padding: var(--mms-s2) var(--mms-s4); border-bottom: 1px solid var(--mms-paper-line); }
-  .sm-row:last-child { border-bottom: 0; }
-  .sm-row > span { font-weight: 600; }
-  .sm-list .mms-tabs { background: var(--mms-bone); border-color: var(--mms-paper-line); min-width: 150px; }
-  .sm-list .mms-tab { color: var(--mms-paper-ink-2); min-height: 40px; }
-  .sm-list .mms-tab[aria-selected='true'] { background: var(--mms-brown); color: var(--mms-cream); }
   .sm-note { padding: 0 var(--mms-s4) var(--mms-s3); margin: -4px 0 0; font-size: 12px; color: var(--mms-paper-ink-2); }
-  .mms-plate.sm-rows { padding: 0; } .sm-rows .sm-row { border-color: var(--mms-line); } .sm-rows .sm-note { color: var(--mms-ink-3); } .sm-row:has(+ .sm-note) { border-bottom: 0; } /* control rows on a dark plate; choices stay on paper */
-  /* stars, drawn (no glyphs) */
-  .sm-stars { display: inline-flex; gap: 3px; } .sm-stars i { width: 16px; height: 16px; background: var(--mms-stone); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
-  .sm-stars i.on { background: var(--mms-gold); } .sm-list .sm-stars i.on { background: #D9952B; }
-  .sm-stars--big i { width: 34px; height: 34px; } .sm-stars--big { gap: 8px; justify-content: center; }
+  .mms-plate.sm-rows { padding: 0; } .sm-rows .mms-prow { border-color: var(--mms-line); } .sm-rows .sm-note { color: var(--mms-ink-3); } .mms-prow:has(+ .sm-note) { border-bottom: 0; } /* control rows on a dark plate; choices stay on paper */
   .sm-balls { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; } .sm-balls i { width: 12px; height: 12px; border-radius: 50%; background: var(--mms-bad); } .sm-balls i.ok { background: var(--mms-good); }
   /* a dark plate that is a button (free practice) */
   .sm-card { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--mms-s3); align-items: center; width: 100%; text-align: left; color: var(--mms-ink); cursor: pointer; font: inherit; }
-  .sm-card .sm-icon { grid-column: 2; grid-row: 1 / span 2; color: var(--mms-ink-3); }
+  .sm-card .mms-icon { grid-column: 2; grid-row: 1 / span 2; color: var(--mms-ink-3); }
   /* the racquet picture and specs on the kit step */
   .sm-kit { display: grid; grid-template-columns: auto 1fr; gap: var(--mms-s3); align-items: start; }
   .sm-kit .sm-hero canvas { display: block; width: 92px; height: 146px; }
@@ -88,26 +57,18 @@
   /* how to play */
   .sm-help p { margin: 0 0 var(--mms-s2); color: var(--mms-ink-2); font-size: 14px; } .sm-help p:last-child { margin-bottom: 0; } .sm-help b { color: var(--mms-ink); font-weight: 600; }
   .sm-help .mms-kicker { margin-bottom: var(--mms-s2); }
-  .sm-keys { display: grid; grid-template-columns: auto 1fr; gap: var(--mms-s2) var(--mms-s3); align-items: center; font-size: 14px; color: var(--mms-ink-2); }
-  .sm-key { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 7px; margin-right: 3px; border-radius: 6px; border: 1px solid var(--mms-line); border-bottom-width: 2px; background: var(--mms-plate-2); color: var(--mms-ink); font: 600 12px/1 var(--mms-font-mono); }
-  /* in-game buttons: 44 px icons, a column on a narrow screen so the score box keeps the top-left corner */
-  .sm-hudb { position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 5; display: none; gap: var(--mms-s2); }
-  .sm-hudb.on { display: flex; }
-  .sm-hudb button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--mms-line); background: rgba(10, 8, 5, 0.72); color: var(--mms-cream); cursor: pointer; touch-action: manipulation; }
-  .sm-hudb button:active { transform: scale(0.95); }
-  .sm-hudb button:focus-visible { outline: 2px solid var(--mms-orange); outline-offset: 2px; }
-  @media (max-width: 599px) { .sm-hudb { flex-direction: column; } }
   #s-howto[data-mode='touch'] [data-for='keys'], #s-howto[data-mode='keys'] [data-for='touch'] { display: none; }
+  .mms-hudb button:focus-visible { outline: 2px solid var(--mms-orange); outline-offset: 2px; }
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="cv"></canvas>
 <div id="safe" aria-hidden="true"></div>
-<div class="sm-hudb" id="hudb" role="toolbar" aria-label="Game controls">
-  <button id="bCam" aria-label="Change camera" title="Camera (C)"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+<div class="mms-hudb" id="hudb" role="toolbar" aria-label="Game controls">
+  <button id="bCam" aria-label="Change camera" title="Camera (C)"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="bSound" aria-label="Sound" aria-pressed="true" title="Sound (M)"></button>
-  <button id="bMenu" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24" style="stroke-width:3"><path d="M9 6v12M15 6v12"/></svg></button>
+  <button id="bMenu" aria-label="Pause" title="Pause (Esc)"><svg class="mms-icon" viewBox="0 0 24 24" style="stroke-width:3"><path d="M9 6v12M15 6v12"/></svg></button>
 </div>
 <div id="menu" class="mms">
   <!-- title: the MM Studios title screen (core/mm-studios-ui.js): logo, daily card, streak, call to action, buttons, links -->
@@ -116,7 +77,7 @@
   <!-- boards: the MM Studios boards for Smash (Today, Friends, Clubs, Week) -->
   <section class="screen" id="s-board">
     <div class="mms-col" data-game="smash">
-      <header class="sm-head"><button class="sm-back" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Daily Tiebreak</p><h1 class="mms-h1">Boards</h1></header>
+      <header class="mms-head"><button class="mms-back" data-back aria-label="Back"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Daily Tiebreak</p><h1 class="mms-h1">Boards</h1></header>
       <div id="boardMount"></div>
       <button class="mms-btn mms-btn--block" id="boardReplay">Replay today (practice)</button>
     </div>
@@ -140,7 +101,7 @@
   <!-- how to play: touch or keyboard and mouse (a tab for each, set to the device first) -->
   <section class="screen wide sm-help" id="s-howto">
     <div class="mms-col mms-col--wide" data-game="smash">
-      <header class="sm-head"><button class="sm-back" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Scout Smash</p><h1 class="mms-h1">How to play</h1></header>
+      <header class="mms-head"><button class="mms-back" data-back aria-label="Back"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Scout Smash</p><h1 class="mms-h1">How to play</h1></header>
       <div class="mms-tabs" role="tablist" id="helpTabs"><button class="mms-tab" role="tab" data-help="touch">Touch</button><button class="mms-tab" role="tab" data-help="keys">Keyboard and mouse</button></div>
       <section class="mms-plate">
         <p class="mms-kicker">The swing</p>
@@ -191,15 +152,15 @@
       </section>
       <section class="mms-plate" data-for="keys">
         <p class="mms-kicker">Keys</p>
-        <div class="sm-keys">
-          <span><span class="sm-key">J</span><span class="sm-key">O</span><span class="sm-key">I</span></span><span>Hold and release to swing: topspin, heavy topspin, flat</span>
-          <span><span class="sm-key">K</span><span class="sm-key">L</span><span class="sm-key">U</span></span><span>Slice, lob, drop shot</span>
-          <span><span class="sm-key">&larr;</span><span class="sm-key">&rarr;</span></span><span>Aim a keyboard swing</span>
-          <span><span class="sm-key">Shift</span></span><span>Hold for a slice swing</span>
-          <span><span class="sm-key">C</span></span><span>Camera</span>
-          <span><span class="sm-key">M</span></span><span>Sound</span>
-          <span><span class="sm-key">Esc</span></span><span>Pause</span>
-          <span><span class="sm-key">Z</span></span><span>Slow motion (not in a ranked daily)</span>
+        <div class="mms-keys">
+          <span><span class="mms-key">J</span><span class="mms-key">O</span><span class="mms-key">I</span></span><span>Hold and release to swing: topspin, heavy topspin, flat</span>
+          <span><span class="mms-key">K</span><span class="mms-key">L</span><span class="mms-key">U</span></span><span>Slice, lob, drop shot</span>
+          <span><span class="mms-key">&larr;</span><span class="mms-key">&rarr;</span></span><span>Aim a keyboard swing</span>
+          <span><span class="mms-key">Shift</span></span><span>Hold for a slice swing</span>
+          <span><span class="mms-key">C</span></span><span>Camera</span>
+          <span><span class="mms-key">M</span></span><span>Sound</span>
+          <span><span class="mms-key">Esc</span></span><span>Pause</span>
+          <span><span class="mms-key">Z</span></span><span>Slow motion (not in a ranked daily)</span>
         </div>
       </section>
       <button class="mms-cta" data-back>Done</button>

@@ -55,8 +55,9 @@ Status: each item says what was done. "Core" means a request to the platform ses
 | 3.7b | Phone HUD | The tag under Scout ("SERVE · pad: ...") runs off the screen when Scout is near the side. | The tag stays inside the screen. | Done |
 | 3.7c | Touch wording | `tw()` made sentence starts lower case ("It kicks high. pull the pad down"). | It keeps the capital. | Done |
 | 3.8 | Drill end, phone | Only "tap" goes again. There is no way to the next drill. | See 1.5. Space still goes again on a keyboard. | Done |
-| 3.9 | Title after a reload in a live ranked go | The orange button reads "Today's go is open" and is disabled for up to 30 minutes, with no practice option. A dead end. | Core: the title belongs to the core. Request sent to the platform session (proposal: an enabled "Practice today's match" with the hint that the ranked go counts as it stood). | Core |
-| 3.10 | Stadium scoreboard | It shows games and points only. No sets, no server, no tiebreak label. | Venue: request sent to the venue session (draw it from `G.match`, with sets, the serve marker and "TIEBREAK"). | Venue |
+| 3.9 | Title after a reload in a live ranked go | The orange button read "Today's go is open" and was disabled for up to 30 minutes, with no practice option. A dead end. | Core (main b40f2fe): a go not running in the page ends at once, as it stood. The title shows "See the board", the hint and Practice. "Leave the court" calls `store.leave` itself. Checked after a reload and after a quit. | Done (core) |
+| 3.10 | Stadium scoreboard | It showed games and points only. No sets, no server, no tiebreak label. | Venue (main 4217b7c, dc5b36f): it reads `G.match`, with the finished sets, the serve dot, "TIEBREAK" or "DAILY TIEBREAK", and the points on a cream cell, in the HUD face. | Done (venue) |
+| 3.11 | Toast in a match | The core toast covered the bottom prompt. | Core `--mms-toast-bottom`: 64 px in a match, 176 px on a touch screen (above the thumb pad), and back to the default in the menus. | Done |
 
 ## 4. Kept as it was
 
@@ -65,20 +66,17 @@ Status: each item says what was done. "Core" means a request to the platform ses
 - The `sm_*` storage keys, so players keep their choices.
 - The `<head>` of `index.html` (the share-art session edits it). Only the inline `<style>` block and the body changed.
 
-## 5. Shared parts for the core (proposal)
+## 5. Shared parts in the core
 
-These parts are local to Smash (`sm-` classes in `index.html`) until the platform session decides. Sixes has the same patterns in its own `ss-` classes, so they are good candidates for `mm-studios.css`:
+The platform session moved these Smash parts into `core/brand/mm-studios.css` (main b40f2fe). Smash now uses the core names: `mms-head`, `mms-back`, `mms-steps`, `mms-list`, `mms-opt`, `mms-radio`, `mms-prow`, `mms-stars`, `mms-keys`, `mms-key`, `mms-hudb` and `mms-icon`. Sixes moves to the same names.
 
-- `sm-head`: back button, kicker, display headline.
-- `sm-list` and `sm-opt`: a paper list of radio rows (title, meta, description, a mark on the right).
-- `sm-steps`: the step kicker and dots of a stepped flow.
-- `sm-stars`: three drawn stars (no glyphs).
-- `sm-keys`: key caps for the help screens.
-- `sm-hudb`: the 44 px in-game icon buttons.
+Agreed with the Sixes menus session (2026-10-22): lists of choices are cream paper radio lists, and control rows are dark plates. The settings order is Helper or Controls, Camera, Sound, Graphics, About. The pause sheet has one orange Resume, and the leave button needs a second tap in a ranked daily. The scorebug plate is rgba(10,8,5,0.86) with a 1 px line and a radius of 10, and the order inside follows the sport.
+
+Still local to Smash (`sm-` in `index.html`): the tier marks, the surface swatch, the kit picture and bars, the tension stepper, the Scout-against-opponent stats grid, the ball-by-ball dots, the dark-plate control rows (`sm-rows`) and the help text.
 
 ## 6. Tests (2026-10-22)
 
-- `node smash/test.js`: all passed. `node core/conformance.js`: 50 passed, 0 failed. `node tools/names-check.js`: 0 to fix.
+- `node smash/test.js`: all passed. `node core/conformance.js`: 56 passed, 0 failed (after the merge of main b40f2fe). `node tools/names-check.js`: 0 to fix.
 - Phone view (375x812, touch) in the in-app browser, by real taps: ranked daily start, toss and serve, the pause button, Settings from the pause, a camera change, Done back to the pause, Resume, the camera and sound buttons with the core toast.
 - Scripted clicks on the real buttons (phone and desktop): daily result, Board, Esc back to the title (Esc on the title now does nothing), the board's practice replay, leaving a practice replay in one tap, leaving a ranked daily in two taps with the warning, every drill result button (Go again, Next drill, All drills, Menu), the star count, the four setup steps with back and the step dots, kit, strings and tension saved, Play the match with the chosen kit, the match result and New match, Results, How to play tabs, Settings for helper, graphics 2D and Done, Esc to pause and to resume, M for sound.
 - Headless Chrome captures of 20 screens and states at both sizes, with no page errors.

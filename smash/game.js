@@ -38,14 +38,14 @@
   // ---------- menu ----------
   // Every screen uses the MM Studios classes (core/brand/mm-studios.css) plus the sm- parts in index.html. MENUS.md has the audit behind them.
   const esc = UI.esc, DOT = ' · ', plural = (n, w) => `${n} ${n === 1 ? w : w + 's'}`;
-  const SVG = p => `<svg class="sm-icon" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const SVG = p => `<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ICON = { back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', minus: '<path d="M6 12h12"/>', plus: '<path d="M12 6v12M6 12h12"/>',
     soundOn: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', soundOff: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>' };
-  const head = (kicker, title, extra) => `<header class="sm-head"><button class="sm-back" data-back aria-label="Back">${SVG(ICON.back)}</button><p class="mms-kicker">${esc(kicker)}</p>${extra || ''}<h1 class="mms-h1">${esc(title)}</h1></header>`;
+  const head = (kicker, title, extra) => `<header class="mms-head"><button class="mms-back" data-back aria-label="Back">${SVG(ICON.back)}</button><p class="mms-kicker">${esc(kicker)}</p>${extra || ''}<h1 class="mms-h1">${esc(title)}</h1></header>`;
   // a radio row on the paper list: title, meta and description on the left, a mark and the radio on the right
-  const opt = (attr, val, on, t, m, d, right) => `<button class="sm-opt" role="radio" aria-checked="${on}" data-${attr}="${esc(val)}"><span class="sm-opt__t">${t}</span>${m ? `<span class="sm-opt__m">${m}</span>` : ''}${d ? `<span class="sm-opt__d">${d}</span>` : ''}<span class="sm-opt__r">${right || ''}<span class="sm-radio"></span></span></button>`;
+  const opt = (attr, val, on, t, m, d, right) => `<button class="mms-opt" role="radio" aria-checked="${on}" data-${attr}="${esc(val)}"><span class="mms-opt__t">${t}</span>${m ? `<span class="mms-opt__m">${m}</span>` : ''}${d ? `<span class="mms-opt__d">${d}</span>` : ''}<span class="mms-opt__r">${right || ''}<span class="mms-radio"></span></span></button>`;
   const tabs = (attr, items, cur, label) => `<div class="mms-tabs" role="tablist" aria-label="${esc(label)}">${items.map(([v, t]) => `<button class="mms-tab" role="tab" aria-selected="${v === cur}" data-${attr}="${v}">${esc(t)}</button>`).join('')}</div>`;
-  const stars = (n, big) => `<span class="sm-stars${big ? ' sm-stars--big' : ''}" role="img" aria-label="${n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+  const stars = (n, big) => `<span class="mms-stars${big ? ' mms-stars--big' : ''}" role="img" aria-label="${n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   function drillBest() { try { return JSON.parse(store('sm_drill_best') || '{}'); } catch (e) { return {}; } }
   const starsFor = n => C.drillStars.filter(t => n >= t).length;
   const drillKeys = Object.keys(C.drills);
@@ -79,7 +79,7 @@
   function soundIcon() { const on = !G.audio || G.audio.enabled(); $('bSound').innerHTML = SVG(on ? ICON.soundOn : ICON.soundOff); $('bSound').setAttribute('aria-pressed', String(on)); $('bSound').setAttribute('aria-label', on ? 'Sound on' : 'Sound off'); }
   function showScreen(name) {
     if (G.pauseSheet) { const s = G.pauseSheet; G.pauseSheet = null; s.close('nav'); }
-    $('menu').classList.remove('hide'); $('hudb').classList.remove('on');
+    $('menu').classList.remove('hide'); $('hudb').classList.remove('on'); toastLift(false);
     document.querySelectorAll('#menu .screen').forEach(el => el.classList.toggle('on', el.id === (name === 'result' ? 'result' : 's-' + name)));
     if (name === 'title') { G.ret = null; refreshTitle(); } else if (name === 'practice') fillPractice(); else if (name === 'history') fillHistory(); else if (name === 'settings') fillSettings();
     else if (name === 'setup') fillSetup(); else if (name === 'board') fillBoard(); else if (name === 'howto') helpMode(G.helpMode || (G.touch ? 'touch' : 'keys'));
@@ -90,7 +90,9 @@
   // leave a match or a result for the title, with the attract rally running behind it again
   function toTitle() { clearTimeout(G.resultT); clearTimeout(G.drillT); startAttract(); openMenu(); }
   const menuHidden = () => $('menu').classList.contains('hide');
-  function hideMenu() { $('menu').classList.add('hide'); $('hudb').classList.add('on'); G.paused = false; }
+  // in a match the core toast sits above the prompt (and above the thumb pad on a touch screen); in the menus it goes back to the bottom
+  const toastLift = on => { if (on) document.documentElement.style.setProperty('--mms-toast-bottom', G.touch ? '176px' : '64px'); else document.documentElement.style.removeProperty('--mms-toast-bottom'); };
+  function hideMenu() { $('menu').classList.add('hide'); $('hudb').classList.add('on'); G.paused = false; toastLift(true); }
   function refreshTitle() {
     const go = name => () => showScreen(name);
     UI.title($('titleMount'), { game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' },
@@ -126,7 +128,7 @@
       const q = b.querySelector('[data-quit]');
       q.onclick = () => {
         if (isRanked && q.dataset.sure !== '1') { q.dataset.sure = '1'; q.textContent = 'Tap again to leave'; q.classList.add('mms-btn--danger'); const n = b.querySelector('[data-note]'); n.hidden = false; n.textContent = `Your ranked go counts as it stands: ${score}. Later goes today are practice.`; return; }
-        close('quit'); toTitle();
+        close('quit'); if (isRanked) mstore.leave(G.cur.daily.key); toTitle(); // the core rule: leaving ends the go, as it stood
       };
     } });
   }
@@ -137,8 +139,8 @@
     $('practiceMount').innerHTML = head('Practice', 'Drills') +
       `<button class="mms-plate sm-card" data-drill="free"><span class="mms-h3">Free practice</span><span class="mms-p mms-small">The ball machine mixes every feed. No score.</span>${SVG(ICON.next)}</button>
       <p class="mms-kicker sm-label">Drills${DOT}${earned} of ${drillKeys.length * 3} stars</p>
-      <div class="sm-list" role="list">${drillKeys.map(k => { const D = C.drills[k], b = best[k];
-        return `<button class="sm-opt" role="listitem" data-drill="${k}"><span class="sm-opt__t">${esc(D.label)}</span><span class="sm-opt__d">${esc(tw(D.teach))}</span><span class="sm-opt__r">${b != null ? `${b}/${C.drillBalls}` : 'New'}${stars(b != null ? starsFor(b) : 0)}</span></button>`; }).join('')}</div>
+      <div class="mms-list" role="list">${drillKeys.map(k => { const D = C.drills[k], b = best[k];
+        return `<button class="mms-opt" role="listitem" data-drill="${k}"><span class="mms-opt__t">${esc(D.label)}</span><span class="mms-opt__d">${esc(tw(D.teach))}</span><span class="mms-opt__r">${b != null ? `${b}/${C.drillBalls}` : 'New'}${stars(b != null ? starsFor(b) : 0)}</span></button>`; }).join('')}</div>
       <p class="mms-hint">${C.drillBalls} balls a drill. ${C.drillStars.join(', ').replace(/, (\d+)$/, ' and $1')} good earn one, two and three stars.</p>`;
     $('practiceMount').querySelectorAll('[data-drill]').forEach(b => b.onclick = () => { store('sm_seen_new', '1'); startMatch({ mode: 'practice', drill: b.dataset.drill === 'free' ? '' : b.dataset.drill }); });
   }
@@ -164,18 +166,18 @@
     const perf = !G.r3 ? 'The 2D court draws fastest. 3D shows the Scout model and the venues.' : R3 && R3.failed ? '3D did not load on this device, so the game runs in 2D.' : pf ? `Last match: ${pf.fps} fps at ${pf.pixelRatio}x resolution. The resolution drops by itself if the frame rate falls.` : 'The resolution drops by itself if the frame rate falls.';
     $('settingsMount').innerHTML = head('Scout Smash', 'Settings') +
       `<p class="mms-kicker sm-label">Helper</p>
-      <div class="sm-list" role="radiogroup" aria-label="Helper">${HELPERS.map(([k, t, d, b]) => opt('helper', k, G.sel.guides === k, esc(t), b ? esc(b) : '', esc(d))).join('')}</div>
+      <div class="mms-list" role="radiogroup" aria-label="Helper">${HELPERS.map(([k, t, d, b]) => opt('helper', k, G.sel.guides === k, esc(t), b ? esc(b) : '', esc(d))).join('')}</div>
       <p class="mms-hint">Every level has every shot. The helper only changes how forgiving it is. Your daily result shows the level you played.</p>
       <p class="mms-kicker sm-label">Camera</p>
-      <div class="sm-list" role="radiogroup" aria-label="Camera">${CAMS.map((c, i) => opt('cam', i, G.cam === i, esc(c.name), '', esc(CAM_NOTE[i] || ''))).join('')}</div>
+      <div class="mms-list" role="radiogroup" aria-label="Camera">${CAMS.map((c, i) => opt('cam', i, G.cam === i, esc(c.name), '', esc(CAM_NOTE[i] || ''))).join('')}</div>
       <p class="mms-hint">${G.touch ? 'The camera button in a match changes it too.' : 'C changes it in a match.'}</p>
       <p class="mms-kicker sm-label">Sound</p>
-      <div class="mms-plate sm-rows"><div class="sm-row"><span>Sound</span>${tabs('sound', [['1', 'On'], ['0', 'Off']], snd ? '1' : '0', 'Sound')}</div></div>
+      <div class="mms-plate sm-rows"><div class="mms-prow"><span>Sound</span>${tabs('sound', [['1', 'On'], ['0', 'Off']], snd ? '1' : '0', 'Sound')}</div></div>
       <p class="mms-kicker sm-label">Graphics</p>
-      <div class="mms-plate sm-rows"><div class="sm-row"><span>Graphics</span>${tabs('r3', [['1', '3D'], ['0', '2D']], G.r3 ? '1' : '0', 'Graphics')}</div><p class="sm-note">${esc(perf)}</p></div>
+      <div class="mms-plate sm-rows"><div class="mms-prow"><span>Graphics</span>${tabs('r3', [['1', '3D'], ['0', '2D']], G.r3 ? '1' : '0', 'Graphics')}</div><p class="sm-note">${esc(perf)}</p></div>
       <p class="mms-kicker sm-label">About</p>
-      <div class="mms-plate sm-rows"><div class="sm-row"><span>Build</span><span class="mms-small mms-ink-2" data-build>${esc(CLIENT)}</span></div>
-        <div class="sm-row"><span>Feedback</span><button class="mms-btn mms-btn--sm" data-fb>Copy feedback info</button></div><p class="sm-note">It copies the build, the screen size, the graphics and the frame rate, for a bug report. Nothing is sent.</p></div>
+      <div class="mms-plate sm-rows"><div class="mms-prow"><span>Build</span><span class="mms-small mms-ink-2" data-build>${esc(CLIENT)}</span></div>
+        <div class="mms-prow"><span>Feedback</span><button class="mms-btn mms-btn--sm" data-fb>Copy feedback info</button></div><p class="sm-note">It copies the build, the screen size, the graphics and the frame rate, for a bug report. Nothing is sent.</p></div>
       <button class="mms-cta" data-back>Done</button>`;
     const m = $('settingsMount');
     m.querySelectorAll('[data-helper]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.helper; store('sm_guides', G.sel.guides); fillSettings(); });
@@ -199,30 +201,30 @@
   function saveSel(k, v) { G.sel[k] = v; store('sm_' + k, v); }
   function fillSetup() {
     const i = G.step, [key, name] = STEPS[i], m = $('setupMount');
-    const dots = `<nav class="sm-steps" aria-label="Steps">${STEPS.map(([, n], j) => `<button data-step="${j}" aria-label="${n}"${j === i ? ' aria-current="step"' : ''} class="${j < i ? 'done' : ''}"></button>`).join('')}</nav>`;
+    const dots = `<nav class="mms-steps" aria-label="Steps">${STEPS.map(([, n], j) => `<button data-step="${j}" aria-label="${n}"${j === i ? ' aria-current="step"' : ''} class="${j < i ? 'done' : ''}"></button>`).join('')}</nav>`;
     let body = '';
     if (key === 'opp') {
       const list = Object.entries(C.opponents).filter(([, o]) => !o.machine).sort((a, b) => TIERS.indexOf(a[1].tier) - TIERS.indexOf(b[1].tier));
-      body = `<div class="sm-list" role="radiogroup" aria-label="Opponent">${list.map(([k, o]) => { const n = TIERS.indexOf(o.tier);
+      body = `<div class="mms-list" role="radiogroup" aria-label="Opponent">${list.map(([k, o]) => { const n = TIERS.indexOf(o.tier);
         return opt('v', k, G.sel.opp === k, `${esc(o.name)}<span class="sm-tier" aria-label="${esc(C.tiers[o.tier].label)}">${[1, 2, 3, 4].map(t => `<i class="${t <= n ? 'on' : ''}"></i>`).join('')}</span>`,
           `${esc(C.tiers[o.tier].label)}${DOT}${esc(o.style)}`, `${o.hand < 0 ? 'Left-handed' : 'Right-handed'}${DOT}first serve ${Math.round(o.serve1 * 3.6)} km/h`); }).join('')}</div>`;
     } else if (key === 'surface') {
-      body = `<div class="sm-list" role="radiogroup" aria-label="Surface">${Object.entries(C.surfaces).map(([k, s]) => opt('v', k, G.sel.surface === k, esc(s.label), esc(s.city), esc(s.blurb), `<span class="sm-swatch" style="background:${s.court}"></span>`)).join('')}</div>`;
+      body = `<div class="mms-list" role="radiogroup" aria-label="Surface">${Object.entries(C.surfaces).map(([k, s]) => opt('v', k, G.sel.surface === k, esc(s.label), esc(s.city), esc(s.blurb), `<span class="sm-swatch" style="background:${s.court}"></span>`)).join('')}</div>`;
     } else if (key === 'format') {
-      body = `<div class="sm-list" role="radiogroup" aria-label="Format">${Object.entries(C.formats).map(([k, f]) => opt('v', k, G.sel.format === k, esc(f.label.replace(/ \(.*\)$/, '')), '', esc(fmtNote(f)))).join('')}</div>`;
+      body = `<div class="mms-list" role="radiogroup" aria-label="Format">${Object.entries(C.formats).map(([k, f]) => opt('v', k, G.sel.format === k, esc(f.label.replace(/ \(.*\)$/, '')), '', esc(fmtNote(f)))).join('')}</div>`;
     } else {
       const R = C.racquets[G.sel.racquet], St = C.strings[G.sel.strings], kit = Sim.racquetKit(C, G.sel.racquet, G.sel.strings, +G.sel.tension);
       body = `<section class="mms-plate sm-kit"><div class="sm-hero" id="racHero"></div><div><p class="mms-h3">${esc(R.name)}</p><p class="mms-p mms-small">${esc(R.blurb)} ${esc(St.name)}: ${esc(St.blurb.toLowerCase())}</p>
           <p class="sm-specs">${R.head} sq in${DOT}${R.mass} g strung${DOT}balance ${R.balance} mm${DOT}swingweight ${R.sw}${DOT}twistweight ${R.tw}${DOT}${R.mains}x${R.crosses}${DOT}RA ${R.ra}${DOT}${kit.tension} lb</p>
           <div class="sm-bars">${bar('Sweet zone', kit.sweetR - 0.035, 0.025)}${bar('Power', kit.power - 0.85, 0.3)}${bar('Spin', kit.spin - 0.8, 0.6)}${bar('Control', kit.control - 0.8, 0.45)}${bar('Stability', kit.stability - 0.7, 0.6)}${bar('Swing speed', kit.vSwing - 20.5, 2.5)}</div></div></section>
-        <p class="mms-kicker sm-label">Racquet</p><div class="sm-list" role="radiogroup" aria-label="Racquet">${Object.entries(C.racquets).map(([k, r]) => opt('racquet', k, G.sel.racquet === k, esc(r.name), `${r.head} sq in${DOT}${r.mass} g`, '')).join('')}</div>
-        <p class="mms-kicker sm-label">Strings</p><div class="sm-list" role="radiogroup" aria-label="Strings">${Object.entries(C.strings).map(([k, s]) => opt('strings', k, G.sel.strings === k, esc(s.name), '', esc(s.blurb))).join('')}
-          <div class="sm-row"><span>Tension</span><div class="sm-stepper"><button class="mms-iconbtn" data-ten="-1" aria-label="Looser">${SVG(ICON.minus)}</button><output aria-live="polite">${G.sel.tension} lb</output><button class="mms-iconbtn" data-ten="1" aria-label="Tighter">${SVG(ICON.plus)}</button></div></div>
+        <p class="mms-kicker sm-label">Racquet</p><div class="mms-list" role="radiogroup" aria-label="Racquet">${Object.entries(C.racquets).map(([k, r]) => opt('racquet', k, G.sel.racquet === k, esc(r.name), `${r.head} sq in${DOT}${r.mass} g`, '')).join('')}</div>
+        <p class="mms-kicker sm-label">Strings</p><div class="mms-list" role="radiogroup" aria-label="Strings">${Object.entries(C.strings).map(([k, s]) => opt('strings', k, G.sel.strings === k, esc(s.name), '', esc(s.blurb))).join('')}
+          <div class="mms-prow"><span>Tension</span><div class="sm-stepper"><button class="mms-iconbtn" data-ten="-1" aria-label="Looser">${SVG(ICON.minus)}</button><output aria-live="polite">${G.sel.tension} lb</output><button class="mms-iconbtn" data-ten="1" aria-label="Tighter">${SVG(ICON.plus)}</button></div></div>
           <p class="sm-note">${C.racquet.tensionMin}-${C.racquet.tensionMax} lb. Looser is livelier, tighter is more control.</p></div>
         <p class="mms-hint">Your racquet and strings are also used in the daily. Helper: ${esc(C.guides[helperKey()].label)}${G.sel.guides ? '' : ' (follows the opponent)'}. <button class="mms-link" data-go="settings">Change it in Settings</button></p>`;
     }
     const next = STEPS[i + 1];
-    m.innerHTML = `<header class="sm-head"><button class="sm-back" data-sback aria-label="Back">${SVG(ICON.back)}</button><p class="mms-kicker">Step ${i + 1} of ${STEPS.length}</p>${dots}<h1 class="mms-h1">${name}</h1></header>${body}
+    m.innerHTML = `<header class="mms-head"><button class="mms-back" data-sback aria-label="Back">${SVG(ICON.back)}</button><p class="mms-kicker">Step ${i + 1} of ${STEPS.length}</p>${dots}<h1 class="mms-h1">${name}</h1></header>${body}
       <button class="mms-cta" data-next>${next ? `Next: ${next[1].toLowerCase()}` : 'Play the match'}</button>
       ${next ? '' : `<p class="mms-hint" style="text-align:center">${esc(C.opponents[G.sel.opp].name)}${DOT}${esc(surfName(G.sel.surface))}${DOT}${esc(C.formats[G.sel.format].label)}</p>`}`;
     m.querySelector('[data-sback]').onclick = () => { if (G.step > 0) { G.step--; fillSetup(); } else goBack(); };
