@@ -11,7 +11,9 @@ import { ScoutRuntime } from '../assets/scout/runtime/scout_rig.js';
 export const SCOUT_SCALE = 1.45; // the family scale (Smash): the model's short limbs meet human contact heights, the warp does the rest
 const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0;
 // furs: Scout is orange (the texture); the cast is the same model recoloured (SIXES-SPEC section 4)
-export const FUR = { fielder: ['#d9cfc4', '#efe6dc'], keeper: ['#d9cfc4', '#efe6dc'], bowler: ['#d9cfc4', '#efe6dc'], umpire: ['#cdbfa8', '#e8e2d4'], partner: ['#e6d3bd', '#f3e8da'] };
+// the Grok build's cast colours (src/toon.js TOK, cast.js): the fielding side are white rabbits, the umpires oat-grey (never confusable with
+// white fielders or orange batters), and the non-striker is an orange rabbit of Scout's family, so he keeps Scout's own fur
+export const FUR = { fielder: ['#f7f4ef', '#f2dcd6'], keeper: ['#f7f4ef', '#f2dcd6'], bowler: ['#f7f4ef', '#f2dcd6'], umpire: ['#bfb3a7', '#f1e8dd'] };
 const RIG = { ready: false, meta: null, full: null, light: null, lightest: null, touch: false };
 export const rigReady = () => RIG.ready;
 export const rigMeta = () => RIG.meta;

@@ -27,6 +27,7 @@ import { buildScoutMesh, useScoutMesh } from './scout_mesh.js'; import { idlePre
 import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
 import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood, runCycle } from './rig.js'; // the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat, cricketBallFor, cricketBallMaterial, spinMesh, buildStumps as buildKitStumps } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
+import * as SixesPlacement from './ui/placement.js'; window.SixesPlacement = SixesPlacement; // the protected corridor and card spots (main.js, the first match)
 import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
 applyVenueLabels(window.SCOUT_CFG); window.__bowlerPun = bowlerPun; window.__formats = FORMATS; window.__getFormat = getFormat;
 const Sim = window.ScoutSim, C0 = window.SCOUT_CFG; window.__dynStumps = true;
@@ -306,7 +307,7 @@ window.__render3d = (G, cam, C) => {
   if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); } // the shared rig
   else if (batter && viewer.on) { scout.group.visible = false; batter.holder.visible = true; viewerRig(C, dt); } // v27.1 the pose viewer shows the same rig and clips as the game
   else { scout.group.visible = true; if (batter) batter.holder.visible = false; if (scout.hero) idlePre(scout, fr, S, C); applyFrame(scout, fr, dt, look); if (scout.hero) idlePost(scout, fr, S, C, dt); } // v24 character layer (scout_idle.js)
-  const dbg = viewer.on && !batter && !url.has('nodbg'); // the swing plane and face arrows belong to the old rabbit's frame for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;
+  const dbg = viewer.on && !batter && !url.has('nodbg'); /* the swing plane and face arrows belong to the old rabbit's frame */ for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;
   if (dbg && fr.contactBat) { const gq = scout.group.quaternion, toW = v => v.clone().applyQuaternion(gq).add(scout.group.position);
     const strike = new THREE.Vector3(0, -fr.contactBat.d, 0).applyQuaternion(fr.bat.q).add(fr.bat.H), sW = toW(strike), nW = fr.faceN.clone().applyQuaternion(gq);
     faceArrow.position.copy(sW); faceArrow.setDirection(nW); faceArrow.visible = true;

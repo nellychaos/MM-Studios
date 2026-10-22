@@ -431,13 +431,8 @@
   window.__ssControlRects = () => controlRects();
   // v26.2 PROTECTED CORRIDOR: the screen rect of the pitch from the batter's crease to the bowler's stumps plus the bowler's run-up, sliced
   // along the pitch (x ±1.5 m, 0 .. ball-flight height) so a perspective view is covered tightly. No overlay may sit on it.
-  function corridorRects() { const S = G.S, out = []; if (!S) return out; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return out;
-    const yN = C.stumpsY - 1.0, yB = C.stumpsY - 20.12, yR = yB - 16, cuts = [yN, yN - 1.5, yN - 3.5, yN - 6.5, yN - 10.5, yB + 2.5, yB, yB - 5, yB - 10, yR];
-    for (let i = 0; i + 1 < cuts.length; i++) { const ya = cuts[i], yb = cuts[i + 1], za = (u => 1.9 + 0.7 * u)(Math.min(1, (yN - ya) / (yN - yB))), zb = (u => 1.9 + 0.7 * u)(Math.min(1, (yN - yb) / (yN - yB)));
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, ok = true;
-      for (const [y, zt] of [[ya, za], [yb, zb]]) for (const x of [-1.5, 1.5]) for (const z of [0, zt]) { const q = proj(x, y, z); if (!(q[2] > 0)) { ok = false; break; } x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
-      if (!ok) continue; x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1); if (x1 > x0 && y1 > y0) out.push({ id: 'corridor' + i, x0, y0, x1, y1 }); }
-    return out; }
+  function corridorRects() { const S = G.S; if (!S || !window.SixesPlacement) return []; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return [];
+    return window.SixesPlacement.corridor(proj, C, W, H); } // the corridor's slices live in src/ui/placement.js (one copy, under test)
   window.__ssCorridorRects = () => corridorRects();
   const protectedRects = () => controlRects().concat(corridorRects());
   // the broadcast HUD (scorebug rows, speed panel) is also off-limits for the small chips (tally / nets options / lesson chip)
@@ -578,7 +573,7 @@
     if (payload.quality) { G.quality = payload.quality; if (window.__setStadiumQuality) window.__setStadiumQuality(payload.quality); }
     if (payload.camera) { const i = PRESETS.findIndex(p => p.id === payload.camera); if (i >= 0) { G.camIdx = i; store('ss_cam', PRESETS[i].id); } }
     G.mode = payload.mode || 'innings'; G.target = payload.target || (G.mode === 'superover' ? 13 + Math.floor(Math.random() * 8) : 0); G.limits = payload.balls ? { balls: payload.balls, wkts: payload.wkts } : null;
-    if (window.__sixesProg && G.mode !== 'guided') window.__sixesProg.begin({ venue: payload.venue || venue, stop: payload.stop || null, mode: G.mode }); // the progression tracker (src/progress.js): facts after each ball, checks at the end G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
+    if (window.__sixesProg && G.mode !== 'guided') window.__sixesProg.begin({ venue: payload.venue || venue, stop: payload.stop || null, mode: G.mode }); /* the progression tracker (src/progress.js): facts after each ball, checks at the end */ G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
     G.rankedDone = false; G.rankedBalls = 0; G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
     if (G.ranked) { G.slow = false; G.assist = false; G.debug = false; demo = false; } // a ranked daily: no slow motion, no demo bot, no debug panel
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');
@@ -639,7 +634,15 @@
     const T = window.__scoutMenu && window.__scoutMenu.today ? window.__scoutMenu.today() : null; if (T) setVenue(T.venue);
     G.attack = T ? T.attack : null; G.dailyCur = null; G.ranked = false; G.assistLevel = null; G.mode = 'attract'; G.ball = C.ballsPerInnings; newBall(); snapCam(); };
   // v27.3 the first match's view of the game (src/ui/firstmatch.js): restart a step on its ground, read the screen helpers
-  window.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66,
+  // the first match's step card: a spot clear of the corridor (the bowler and the pitch), the HUD and the controls, or null (placement.js)
+  const spotCache = new Map(); let spotSig = '';
+  function cardSpot(el) { const P = window.SixesPlacement; if (!P || !el) return null;
+    const prot = corridorRects().concat(hudRects(), controlRects()), sig = W + 'x' + H + ':' + prot.map(c => [c.x0, c.y0, c.x1, c.y1].map(v => Math.round(v / 4)).join(',')).join(';');
+    if (sig !== spotSig) { spotSig = sig; spotCache.clear(); } const key = el.innerHTML.length; if (spotCache.has(key)) return spotCache.get(key);
+    const hid = el.hidden, vis = el.style.visibility, w0 = el.style.width; el.hidden = false; el.style.visibility = 'hidden';
+    const spot = P.cardSpot({ W, H, safe: SAFE, prot, measure: w => { el.style.width = w + 'px'; return el.offsetHeight; } });
+    el.hidden = hid; el.style.visibility = vis; el.style.width = w0; spotCache.set(key, spot); return spot; }
+  window.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66, cardSpot,
     restart(step) { setVenue(step.ground); G.mode = 'guided'; G.attack = ['machine']; G.tier = 'beginner'; G.helper = 'Coach'; G.assistLevel = C.assist.tier.beginner;
       G.dailyCur = null; G.ranked = false; G.inProgress = true; G.attract = false; G.inputs = []; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G._inningsShown = false;
       G.ball = C.nets ? 0 : C.ballsPerInnings; if (G.netsUI) G.netsUI.show(false); newBall(); snapCam(); } };

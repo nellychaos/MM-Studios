@@ -7,6 +7,7 @@ import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutli
 import { planBall, supportTargets } from './fieldplan.js';
 import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate, runCycle, castItemOn } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat } from '../../../smash/kit3d.js';
+import { keeperGloves } from './dress.js'; // the game's own meshes on the rig (the keeper's gloves)
 export const FUR = 0xf7f4ef, INNER = 0xf2dcd6, TEAM = 0x2f5fd8, F_OUTLINE = 0xb0aa9f, F_SCALE = 1.3;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -50,6 +51,7 @@ export function buildFielder(opts = {}) {
     sc.group.traverse(o => { if (o.isMesh || o.isLine) o.visible = false; });
     for (const c of sc.group.children) c.matrixWorldAutoUpdate = false; // QA perf: the hidden old rabbit is not walked every frame (a bone read still updates its own chain)
     f.rig = makeRabbit(null, kind, { parent: sc.group, far: opts.far ?? (rigTouch() && !opts.keeper) }); // phones: only the keeper keeps the outline and face
+    if (opts.keeper) f.rig.gloves = keeperGloves(f.rig); // the Grok rule: the keeper wears team-coloured gloves
     if (opts.batter && f.rig.socket) { f.rig.bat = buildKitBat(THREE, 'greynibbles', { lod: 'lo' }); f.rig.socket.add(f.rig.bat); } }
   return f;
 }
@@ -310,7 +312,7 @@ export function applyFielderPose(f, pose, worldPos, heading, dt, opts = {}) {
 // rabbit or state. hand: [event, 'R' | 'L' | 'both'] puts that paw on the ball at that event.
 const CAST_CLIP = {
   stand: R => (R.kind === 'umpire' ? 'ump_stand' : 'idle'), ready: 'field_ready', deep: 'field_ready', backerCollect: 'field_ready', squat: 'keeper_up',
-  keeper: (R, p) => (p._up ? 'keeper_up' : 'keeper_crouch'), glovePresent: 'keeper_crouch', gloveTake: ['keeper_take', 0, ['take', 'both']],
+  keeper: (R, p) => (p._t != null ? ['keeper_take', 0.02, ['take', 'both']] : p._up ? 'keeper_up' : 'keeper_crouch'), glovePresent: 'keeper_crouch', gloveTake: ['keeper_take', 0, ['take', 'both']],
   catch: ['catch', 0, ['take', 'both']], catchChest: ['catch', 0, ['take', 'both']], runCatch: ['run_catch', 0, ['take', 'both']],
   highCatch: ['high_catch', 0, ['take', 'both']], catchHigh: ['high_catch', 0, ['take', 'both']], boundaryCatch: ['boundary_catch', 0, ['take', 'both']],
   dive: (R, p) => (p._side < 0 ? 'dive_R' : 'dive_L'), diveDrop: (R, p) => [p._side < 0 ? 'dive_drop_R' : 'dive_drop_L', 0, ['contact', 'both']],
@@ -427,6 +429,9 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           if (ta >= 0) { const r = actionPose('keeper', ta, { from: POSE.glovePresent }); pose = r.pose; extra.impact = r.impact || 0; extra.kHold = ta > 0.15; } else pose = mix(mix(POSE.squat, POSE.glovePresent, 0.35), POSE.glovePresent, sm(-0.6, -0.1, post - tA));
           extra.kBall = post < tA ? kf.at(post) : null; lookAt = extra.kBall ? t3(extra.kBall[0], extra.kBall[1], Math.max(0.06, extra.kBall[2])) : ballW; desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x);
         }
+        // the rig: the keeper's stance is his own clip, by where the sim stands him (keeper_up up to the stumps, keeper_crouch standing back);
+        // the take of a missed ball (the 'keeper' action) is keeper_take. The old squat pose would always pick keeper_up.
+        if (keeper && pose._kind !== 'stand') { if (pose._kind !== 'keeper') { pose._kind = 'keeper'; pose._t = null; } pose._up = !!F.up; }
       } else {
         // ---- after contact ----
         const chasing = F.chase || (plan && plan.chasers[i]);
@@ -493,7 +498,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       v.x = x; v.y = y;
       if (desiredHead !== null) { let d = desiredHead - f.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); f.heading += d * (1 - Math.exp(-dtv * (act ? 20 : 9))); }
       // smooth pose blending (critically damped toward target; actions already blend internally so follow them tightly)
-      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
+      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side', '_up']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
       const wp = t3(x, y, 0); const show = !(opt.hideBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
       if (!f.group.visible) return;
       applyFielderPose(f, f.pose, wp, f.heading, dtv, { lookAt, lift: extra.lift || 0, time: tNow + i, impact: extra.impact || 0, impactSide: extra.impactSide || 0 });
