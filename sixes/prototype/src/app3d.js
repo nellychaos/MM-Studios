@@ -109,6 +109,11 @@ let bowlerDir = null, fmtApplied = null;
 const hzTrack = { S: null, tick: 0, hz: 0, v: 0 }; // v26 shuffle velocity for the stepping feet
 // the ball: the kit's cricket ball for the ground and format (unlit, seam and stamp), a 1.5 px ring and a 6 px floor (SIXES-SPEC section 3)
 const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball);
+// v27.2 x-ray (as Smash 63383ec): where Scout or anyone stands between the camera and the ball, a see-through ball with a dark rim shows
+// through, so the ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
+{ const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));
+    m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); };
+  xray(0x0a0805, 0.55, 1.3, 10); xray(0xf2ebe8, 0.7, 1.0, 11); }
 const ballDeco = decorateBall(THREE, ball, { color: null, outline: CRICKET_BALL.red.outline }); const seam = { rotation: new THREE.Euler(), material: { color: new THREE.Color() } }; // the old seam ring is gone (the texture carries the seam)
 const ballShadow = blob(0.22, 0.85); scene.add(ballShadow);
 // one draw call for every player's blob shadow (phones: the draw-call budget). playerBlob(r) returns a stand-in Object3D that the
