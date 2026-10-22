@@ -477,3 +477,26 @@ The MM Studios hub (`index.html`, icons in `hub/`) is built and tested locally. 
 4. A Neon Postgres database from the Vercel Marketplace (its terms need his acceptance), for `DATABASE_URL`.
 
 Then the work is mechanical: set `data-links="paths"`, put the hand-over page on the old game addresses (it moves the device data), and set `ALLOWED_ORIGINS` for the old addresses during the move.
+
+## Launch on mmstudios.games: ready, and the steps (2026-10-22)
+
+Nelson's decisions: the domain mmstudios.games; the Hobby plan for the playtest (Pro before any public promotion); Neon Postgres.
+
+**Ready and tested locally** (nothing deployed, bought or created):
+
+- **One Vercel project for the whole site** (the hub, the core, the API and both games), built from one commit by `tools/build_site.sh`. Each game is built by its own script in a clean worktree, with the API on and the hub's `/core/`. One project means the server's replay check always runs the same game code the players have. (A hub that proxies to the two game projects was considered and dropped: the replay could then run a different game version and flag honest players.) Tested: the built site, served locally with its API, loads the hub, `/smash/` and `/sixes/` with every file found, and both games use the API.
+- **The database:** `api/migrations/` (001: players, attempts, clubs, friends), applied in order and tracked in `schema_migrations`, on the API's first query (under a lock) and with `npm run migrate`. Tested on an empty and on an existing database.
+- **The hand-over:** the core moves a player's dailies, streaks and settings from a game's old address in the link's #fragment (`MMStudios.handover.go(...)` on the old address; the new page receives it at load). It never moves the player id, never overwrites, merges dailies by day, and accepts only the two old addresses. Tested across two local addresses.
+- **Environment variables:** `DATABASE_URL`, set by the Neon integration (the API also reads `POSTGRES_URL`). Nothing else is needed on one domain; `ALLOWED_ORIGINS` stays unset.
+
+**Nelson's steps, in order** (each is his action: buying, creating accounts, accepting terms, or changing account settings), **and what the platform session does after each:**
+
+| # | Nelson | Then the platform session |
+|---|---|---|
+| 1 | Confirm and buy mmstudios.games on Vercel (the game session is checking the price). | Nothing yet. |
+| 2 | Say yes to a new Vercel project, `mm-studios`, in "Nelson's projects" (Hobby). | Build the site, create the project from the build folder, and deploy a preview (previews stay behind Vercel's login). Report the preview address. |
+| 3 | In Vercel: project `mm-studios`, Storage, Create, Neon. Accept Neon's terms, pick the region (Singapore is closest to Hong Kong), connect it to Production and Preview, and turn on a separate database branch for previews if Neon offers it. | Read the variable names (`vercel env ls`), run `npm run migrate` on the database, redeploy the preview, and smoke-test it: a player, a ranked daily for each game, a verified replay, a board. Report the results. |
+| 4 | In Vercel: project `mm-studios`, Settings, Domains: add mmstudios.games (and www, sent to it). | Deploy to production, then check https://mmstudios.games, `/api/v1/health`, `/smash/` and `/sixes/` on a phone-size screen. |
+| 5 | Say yes to hand-over builds on the old addresses (scout-smash.vercel.app, scout-sixes.vercel.app), made by the game sessions. | Test a move from each old address with a real device's data. After 90 days the old addresses become plain redirects. |
+| 6 | Later, before any public promotion: Vercel Pro (Hobby is for non-commercial use). | Nothing. |
+

@@ -311,7 +311,8 @@
   // It moves the dailies, streaks and settings (mms.daily.*, mms.live.*, mms.carry.*, mms.access.* and the old sm_/ss_ keys),
   // never the player id or the outbox, never overwrites a key the new address already has, and accepts a move only from a
   // known old address. The #fragment never reaches a server.
-  const MOVE = 'mms-move=', MOVE_KEYS = /^(mms\.(daily|live|carry|migrated|access|guide)\.|sm_|ss_)/;
+  const MOVE = 'mms-move=', MOVE_KEYS = /^(mms\.(daily|live|carry|access|guide)\.|sm_|ss_)/, MERGE_KEYS = /^(mms\.daily\.|sm_daily$)/;
+  // (mms.migrated.* never moves: the new address runs its own one-time import of the old sm_/ss_ keys)
   const OLD_ADDRESSES = ['https://scout-smash.vercel.app', 'https://scout-sixes.vercel.app'];
   const b64 = s => (typeof btoa !== 'undefined' ? btoa(unescape(encodeURIComponent(s))) : Buffer.from(s, 'utf8').toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); return typeof atob !== 'undefined' ? decodeURIComponent(escape(atob(s))) : Buffer.from(s, 'base64').toString('utf8'); };
@@ -335,7 +336,14 @@
       if (!known) { clean(); return { moved: 0, kept: 0, refused: 'unknown sender' }; }
       let msg; try { msg = JSON.parse(unb64(loc.hash.slice(i + MOVE.length))); } catch (e) { clean(); return { moved: 0, kept: 0, refused: 'unreadable' }; }
       let moved = 0, kept = 0;
-      for (const [k, v] of Object.entries((msg && msg.data) || {})) { if (!MOVE_KEYS.test(k) || typeof v !== 'string') continue; if (be(k) != null) { kept++; continue; } be(k, v); moved++; }
+      for (const [k, v] of Object.entries((msg && msg.data) || {})) {
+        if (!MOVE_KEYS.test(k) || typeof v !== 'string') continue;
+        const here = be(k);
+        if (here == null) { be(k, v); moved++; continue; }
+        // a map of dailies by day merges: the days played here stay as they are, the older days come in
+        if (MERGE_KEYS.test(k)) { try { const a = JSON.parse(here) || {}, b = JSON.parse(v) || {}; let n = 0; for (const d in b) if (!a[d]) { a[d] = b[d]; n++; } if (n) { be(k, JSON.stringify(a)); moved++; } else kept++; continue; } catch (e) { /* keep what is here */ } }
+        kept++;
+      }
       clean(); return { moved, kept };
     },
   };
