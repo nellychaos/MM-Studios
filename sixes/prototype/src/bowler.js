@@ -50,7 +50,7 @@ export function bowlerFrame(kind, tr) {
 }
 
 export function createBowler(scene, t3, blobFn) {
-  const f = buildFielder({}); f.group.scale.setScalar(1.18); scene.add(f.group); // bowlers are tall: hand reaches ~2.1-2.3 m at release
+  const f = buildFielder({}); f.group.scale.setScalar(f.rig ? 1 : 1.18); scene.add(f.group); // the rig's leaping delivery reaches 2.0-2.1 m at 1.45x (art/scout bfa59c7); the old rabbit needed 1.18x
   const sh = blobFn ? blobFn(0.45, 0.35) : null; if (sh) scene.add(sh);
   const grad = toonGradient(), handBall = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), charToon(0xc8102e, { spec: 1.0, shade: 0x7d0a1d, unique: true }));
   f.bones.handR.add(handBall); handBall.position.set(0, -0.06, 0.03); handBall.scale.setScalar(1 / 1.3 / 1.18 * 1.1);
@@ -62,7 +62,7 @@ export function createBowler(scene, t3, blobFn) {
     const kind = kindOverride || (S.d && S.d.kind === 'spin' ? 'spin' : 'pace');
     const tr = trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz;
     const fr = bowlerFrame(kind, tr), rel = (S.d && S.d.releaseZ) || (C.bowlers && S.d && C.bowlers[S.d.bowler] ? C.bowlers[S.d.bowler].releaseZ : 2.1);
-    const baseY = C.releaseY - 0.55, baseX = 0.85;
+    const baseY = C.releaseY - 0.55 + (f.rig ? 0.39 : 0), baseX = 0.85; // the rig's leap releases 0.15 m ahead of the body: stand 0.39 m nearer, so the paw meets the release point
     // the shared rig: one delivery clip from the run-up to the settle (bowl_pace / bowl_spin), its release event on tr = 0, the bowling paw
     // pulled onto the release point; after the settle the old walk back (a walk or jog cycle)
     const tagged = f.rig ? (tr < 1.6 ? Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null }) : fr.pose)

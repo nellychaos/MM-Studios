@@ -49,10 +49,11 @@ function recolour(tex, fur, inner) {
 export async function loadRig(base = 'assets/scout/') {
   RIG.touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const L = new GLTFLoader(), get = f => L.loadAsync(base + f).catch(() => null);
-  const [meta, full, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.glb').then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips
+  const [meta, lod0, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout_lod0.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.glb').then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips
+  const full = lod0 && clips ? lod0 : await get('scout.glb'); // LOD0 is the full mesh without clips (0.5 MB, not 3 MB); scout.glb only if a file is missing
   if (!full || !meta) throw new Error('Scout model not found at ' + base);
   const anims = (clips || full).animations;
-  for (const g of [lod1, lod2]) if (g) g.animations = anims;
+  for (const g of [full, lod1, lod2]) if (g) g.animations = anims; // one version of every clip for the whole cast
   RIG.meta = meta; RIG.full = RIG.touch && lod1 ? lod1 : full; RIG.light = lod1 || full; RIG.lightest = lod2 || lod1 || full; RIG.ready = true;
   return RIG;
 }

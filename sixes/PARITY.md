@@ -37,5 +37,5 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 ## Known gaps
 
 - Draw calls (2026-10-22, every frame over 40 s of the demo, headless): the player shadows are one instanced mesh now (was one plane per player, 14 calls). Phone median 56 to 42, maximum 59 to 45, at all three grounds (Melbourne 33-45, Kolkata 35-45, London NW8 34-44); 52-55% of frames are still over the guideline of 40. Desktop median 80 to 66, maximum 89 to 75. The rest is the venue (14 calls, venue session) and one skinned mesh per player, which cannot share a call. The earlier single-frame numbers (40-49 phone) were low. No real-device frame rate yet (the same is true for Smash).
-- The bowler is drawn 1.18x larger than the rest of the cast. The clip's paw is at 1.61 m at release on the 1.45x rig, and the sim releases at 2.0-2.3 m; at 1.18x the paw is at 1.90 m, and the hand warp lifts it the last 0.1-0.4 m. A taller release in the clip would remove the extra scale.
+- The bowler is on the 1.45x rig like the rest of the cast (art/scout bfa59c7, the leaping delivery). The rig bowler stands 0.39 m nearer the batter than the old rabbit did, so the paw meets the sim's release point (measured: 1 cm off at release, 2.18 m high for pace).
 - The pose viewer (P) still shows the old procedural rabbit.
