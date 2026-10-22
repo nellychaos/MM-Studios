@@ -635,7 +635,7 @@
         case 'point': {
           const big = e.how === 'winner' || e.how === 'ace' || e.how === 'service winner' || e.how === 'good';
           if (A) { if (e.how === 'out') A.call('out'); A.applause(Math.min(1, (big ? 0.55 : 0.2) + e.shots / 25)); A.crowd(0.1); }
-          G.vis.mood[e.winner] = { v: 1, t0: now }; G.vis.mood[e.winner === 'H' ? 'O' : 'H'] = { v: -1, t0: now }; G.rally = 0; break;
+          G.vis.mood[e.winner] = { v: 1, t0: now, how: e.how }; G.vis.mood[e.winner === 'H' ? 'O' : 'H'] = { v: -1, t0: now, how: e.how }; G.rally = 0; break;
         }
       }
     }
