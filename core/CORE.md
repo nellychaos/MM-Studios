@@ -128,6 +128,21 @@ The core works on a static site with no API, for example a playtest build of one
 | Key caps | `mms-keys`, `mms-key` | none |
 | In-game icon buttons (44 px, a column on a narrow screen) | `mms-hudb`, `.on` | `UI.icon('camera' or 'sound', 'mute', 'menu', 'back', 'close', 'next', 'check', 'share', 'help')` |
 
+**The scorebug** (agreed by both games, 2026-10-22; Smash draws it on a canvas, Sixes builds it as page elements):
+
+| Part | Value |
+|---|---|
+| Plate | `rgba(10, 8, 5, 0.86)`, a 1 px `rgba(242, 235, 232, 0.14)` line, radius 10 px, top left inside the safe area |
+| Divider between rows | 1 px `rgba(242, 235, 232, 0.1)` |
+| Face | The HUD face (Barlow Condensed, `--mms-font-hud`): 700 for names, 800 for numbers, upper case, tabular numbers |
+| Names | Scout in Carrot Orange; every other name in Snow Bunny. Orange marks only Scout |
+| Finished parts (sets, overs) | Dim: `#C2BAB8` for a part the player won, `#877A78` for one they lost |
+| The live score | A Snow Bunny cell with Easter Brown numbers, inset 3 px, radius 7 px |
+| The tag under it (deuce, break point, need 12 off 5) | The same plate, radius 8 px, 24 px high, Inter 600 12 px upper case; orange only when the big point is Scout's |
+| In-game buttons | Top right (`mms-hudb`), a column on a narrow screen so the scorebug keeps the top-left corner |
+
+CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug-r`, `--mms-bug-cell-r`, `--mms-bug-tag-r`. Classes for a page-element scorebug: `mms-bug`, `mms-bug__rows`, `mms-bug__row`, `mms-bug__name` (`--scout`), `mms-bug__done` (`--won`), `mms-bug__score`, `mms-bug__tag` (`--scout`). For a canvas scorebug: `MMStudiosUI.BUG` holds the same numbers and colours.
+
 **The toast in a match.** Set `--mms-toast-bottom` on `:root` (for example `120px`) while a bottom prompt is on screen, so the toast sits above it. Reset it after the match.
 
 **The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.

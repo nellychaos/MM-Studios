@@ -25,6 +25,9 @@
   --mms-plate: rgba(10, 8, 5, 0.9); --mms-plate-2: rgba(46, 36, 33, 0.72); --mms-line: rgba(242, 235, 232, 0.14); --mms-scrim: rgba(10, 8, 5, 0.62);
   --mms-paper: var(--mms-cream); --mms-paper-ink: var(--mms-brown); --mms-paper-ink-2: var(--mms-cocoa); --mms-paper-line: var(--mms-stone);
   --mms-game: var(--mms-orange);
+  /* the in-game scorebug (both games, agreed 2026-10-22) */
+  --mms-bug-plate: rgba(10, 8, 5, 0.86); --mms-bug-line: rgba(242, 235, 232, 0.14); --mms-bug-divider: rgba(242, 235, 232, 0.1);
+  --mms-bug-r: 10px; --mms-bug-cell-r: 7px; --mms-bug-tag-r: 8px;
   /* type */
   --mms-font-ui: 'MMS Inter', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --mms-font-display: 'MMS Display', 'Feature Deck Condensed', 'Instrument Serif', Georgia, serif;
@@ -227,6 +230,19 @@ button.mms-chip { cursor: pointer; height: 32px; }
 .mms-hudb button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--mms-line); background: rgba(10, 8, 5, 0.72); color: var(--mms-cream); cursor: pointer; touch-action: manipulation; }
 .mms-hudb button:active { transform: scale(0.95); }
 @media (max-width: 599px) { .mms-hudb { flex-direction: column; } }
+
+/* ---- the in-game scorebug: a dark plate top left, names in the HUD face (Scout in orange, everyone else cream),
+   finished parts dim, the live score on a cream cell. Orange marks only Scout (and a big point that is Scout's). ---- */
+.mms-bug { display: inline-flex; align-items: stretch; min-height: 30px; max-width: 100%; border-radius: var(--mms-bug-r); overflow: hidden; background: var(--mms-bug-plate); border: 1px solid var(--mms-bug-line); color: var(--mms-cream); font: 700 15px/1 var(--mms-font-hud); letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.mms-bug__rows { display: grid; align-content: center; padding: 0 8px; }
+.mms-bug__row { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.mms-bug__row + .mms-bug__row { border-top: 1px solid var(--mms-bug-divider); }
+.mms-bug__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mms-bug__name--scout { color: var(--mms-orange); }
+.mms-bug__done { color: var(--mms-ink-3); font-weight: 600; } .mms-bug__done--won { color: var(--mms-ink-2); }
+.mms-bug__score { display: grid; align-content: center; justify-items: center; min-width: 40px; margin: 3px; padding: 0 8px; border-radius: var(--mms-bug-cell-r); background: var(--mms-cream); color: var(--mms-brown); font-weight: 800; font-size: 19px; }
+.mms-bug__tag { display: inline-flex; align-items: center; height: 24px; margin-top: 4px; padding: 0 10px; border-radius: var(--mms-bug-tag-r); background: var(--mms-bug-plate); border: 1px solid var(--mms-bug-line); font: 600 12px/1 var(--mms-font-ui); letter-spacing: 0.08em; text-transform: uppercase; }
+.mms-bug__tag--scout { color: var(--mms-orange); }
 
 /* ---- hub ---- */
 .mms-tiles { display: grid; grid-template-columns: 1fr; gap: var(--mms-s3); }
