@@ -812,8 +812,8 @@ const TOK_BAT_LINE = '#5a4422';
 // ---------------- cricket balls: one per ground and format (SIXES-SPEC section 3). Parody brands only:
 // BOOMERANG red and white, BUCKS red for London, NETTLES for the nets (Nelson 2026-10-21: unique, funny, not repetitive).
 export function cricketBallFor(ground, format) {
-  if (format === 'T20' || ground === 'kolkata') return { style: 'hopaburra', colour: 'white', label: 'Boomerang white' };
-  if (ground === 'nw8') return { style: 'bucks', colour: 'dukesRed', label: 'Bucks red' };
+  if (format === 'T20' || ground === 'kolkata' || ground === 'bridgetown') return { style: 'hopaburra', colour: 'white', label: 'Boomerang white' };
+  if (ground === 'nw8' || ground === 'village') return { style: 'bucks', colour: 'dukesRed', label: 'Bucks red' };
   if (ground === 'nets') return { style: 'scoutnets', colour: 'red', label: 'Nettles nets ball' };
   return { style: 'hopaburra', colour: 'red', label: 'Boomerang Turf red' };
 }

@@ -17,7 +17,7 @@
 <body>
 <!-- A reference build of the MM Studios venue style on a cricket ground, for the Sixes hand-off (SIXES-SPEC.md).
      It uses the same module as Scout Smash (smash/venue3d.js) and the shared Scout model. Serve the repository root and open
-     /art/venues/sixes-ref/?ground=kolkata|nw8|mcg&cam=batter|broadcast|wide&tier=phone|desktop -->
+     /art/venues/sixes-ref/?ground=kolkata|nw8|mcg|nets|village|bridgetown&cam=batter|broadcast|wide&tier=phone|desktop -->
 <canvas id="gl"></canvas>
 <div id="ui"></div>
 <div id="stats"></div>
@@ -79,7 +79,7 @@ async function build() {
   scene.add(venue.group); window.__venue = venue;
   const bc = CRICKET_BALL[venue.venue.ball] || CRICKET_BALL.red;
   ball.material.color.set(bc.color); deco.setColor(bc.outline);
-  venue.updateScoreboard(ground === 'kolkata' ? 'SCOUT XI  48/2\n12.3 OVERS' : 'SCOUT XI  212/4\n61.2 OVERS');
+  venue.updateScoreboard(ground === 'kolkata' || ground === 'bridgetown' ? 'SCOUT XI  48/2\n12.3 OVERS' : 'SCOUT XI  212/4\n61.2 OVERS');
   ui();
 }
 const src = await new GLTFLoader().loadAsync(ROOT + 'assets/scout/' + ((Q.get('tier') === 'phone') ? 'scout_lod1.glb' : 'scout.glb')).catch(() => new GLTFLoader().loadAsync(ROOT + 'assets/scout/scout.glb'));
@@ -94,7 +94,7 @@ await build();
 
 function ui() {
   const el = document.getElementById('ui'); el.innerHTML = '';
-  for (const g of ['kolkata', 'nw8', 'mcg']) { const b = document.createElement('button'); b.textContent = g; b.className = g === ground ? 'on' : ''; b.onclick = () => { ground = g; build(); }; el.append(b); }
+  for (const g of ['kolkata', 'nw8', 'mcg', 'nets', 'village', 'bridgetown']) { const b = document.createElement('button'); b.textContent = g; b.className = g === ground ? 'on' : ''; b.onclick = () => { ground = g; build(); }; el.append(b); }
   for (const c of Object.keys(CAMS)) { const b = document.createElement('button'); b.textContent = c; b.className = c === cam ? 'on' : ''; b.onclick = () => { cam = c; ui(); }; el.append(b); }
 }
 let last = performance.now(), fps = 0, acc = 0, n = 0;

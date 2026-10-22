@@ -2,7 +2,8 @@
 // Drives Google Chrome over the DevTools protocol (Node 22+, no packages). The page must have the venue preview hooks:
 // window.__grab (set by the preview renderer) and a POST /__shot/<name> sink on the same server.
 //   node capture.mjs <baseUrl> <jobs.json>
-// jobs.json: [{ "name": "A_follow.png", "query": "vstyle=falloff", "cam": 1, "surface": "grass", "device": "desktop" | "phone", "stats": true }]
+// jobs.json: [{ "name": "A_follow.png", "query": "vstyle=falloff", "cam": 1, "surface": "grass", "device": "desktop" | "phone", "stats": true,
+//   "shotDir": dir (Page.captureScreenshot instead of the page hook), "pre": an expression run before the capture }]
 import { spawn } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,13 +49,16 @@ const CAP = `window.__cap = async (name, cam, surf, settle) => {
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'pointer', value: phone ? 'coarse' : 'fine' }] }).catch(() => {});
     if (j.expr) {                                                            // any other page with its own capture hook (the Sixes reference)
       await send('Page.navigate', { url: `${j.url || base}?${j.query || ''}` }); await sleep(4000);
-      try { const r = await evaluate(j.expr, 90000); out.push(r); console.log(JSON.stringify(r)); } catch (e) { console.log('FAIL', j.name, e.message); }
+      try { const r = await evaluate(j.expr, 90000);
+        if (j.shotDir) { await sleep(j.settle || 2500); const shot = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(j.shotDir, j.name), Buffer.from(shot.data, 'base64')); }
+        out.push(r); console.log(JSON.stringify(r)); } catch (e) { console.log('FAIL', j.name, e.message); }
       continue;
     }
     await send('Page.navigate', { url: `${base}?${j.query || ''}` }); await sleep(2500);
     await evaluate(`localStorage.setItem('sm_r3', '1'); localStorage.setItem('sm_seen_new', '1'); true`);
     await send('Page.navigate', { url: `${base}?${j.query || ''}` }); await sleep(2500);
     await evaluate(CAP);
+    if (j.pre) await evaluate(j.pre);                                         // e.g. a config patch for a venue the game does not list yet
     // j.shotDir: no page hook; the frame is taken with Page.captureScreenshot once the ball is in the air (HUD hidden)
     if (j.shotDir) await evaluate('window.__screenshotOnly = true; true');
     try { const r = await evaluate(`__cap(${JSON.stringify(j.name)}, ${j.cam ?? 1}, ${JSON.stringify(j.surface || 'grass')}, ${j.settle || 2500})`, 90000);

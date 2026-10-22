@@ -38,6 +38,14 @@ const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: OUTLI
 const hull = [hullFor(false), hullFor(true)];
 // the cast items (src/cast3d.js) take the rig's own toon and outline, so a hat or band matches the body
 export const castMaterials = () => ({ toon: map => toonFrom(map, false), hull: hull[0] });
+// a signature item on a rig (src/cast3d.js): built on its Scout_Body, the rig's own toon; phones get the low LOD and no outline (1 call)
+let buildItem = null; export const setCastBuilder = fn => { buildItem = fn; };
+export function castItemOn(R, spec, THREE_) {
+  if (R.castItem) { R.castItem.userData.dispose(); R.castItem = null; } if (!buildItem || !spec) return null;
+  let body = null; R.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; }); if (!body) return null;
+  const M = castMaterials(), phone = RIG.touch; R.castItem = buildItem(THREE_ || THREE, spec, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
+  if (R.castItem) body.parent.add(R.castItem); return R.castItem;
+}
 const furTex = {}, mats = new Map();
 function recolour(tex, fur, inner) {
   const k = fur + inner; if (furTex[k]) return furTex[k];

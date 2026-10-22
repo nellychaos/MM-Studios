@@ -59,6 +59,13 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | Dale Burrow | bowler | Sixes | |
 | Muttiah Muralitwitch | bowler | Sixes | |
 | Saqlain Mustard | bowler (club off-spin, Intermediate) | Sixes | |
+| Ajantha Mendisnack | bowler (mystery spin, Elite) | Sixes | |
+| Shoaib Akhtail | bowler (bouncers, Advanced) | Sixes | |
+| Monty Parsnipsar | bowler (off-spin at Nether Snuffling) | Sixes | |
+| Jack Leachberry | bowler (club off-spin at Nether Snuffling) | Sixes | |
+| Malcolm Marshmallow | bowler (express at Bridgetown) | Sixes | |
+| Joel Garnip | bowler (swing quick at Bridgetown) | Sixes | |
+| Courtney Wallflower | bowler (bouncers at Bridgetown) | Sixes | |
 | Jasprit Binkrah | bowler | Sixes | |
 | Shane Lawn | bowler | Sixes | |
 | Anil Crumble | bowler | Sixes | |

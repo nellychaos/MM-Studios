@@ -258,4 +258,8 @@ html[data-mms-motion='reduce'] .ss-cta:active,html[data-mms-motion='reduce'] .ss
 /* QA X3: on a short phone the title keeps "Walk out to bat" above the fold (the browser bars take about 150 px of an 812 px screen) */
 @media (max-height:900px){.ss-title-screen .mms-logo{width:min(210px,56%);margin:2px auto 0}.ss-title-screen .mms-col{gap:10px}
   .ss-helper{padding:10px 14px;gap:6px}.ss-helper .mms-hint{display:none}.ss-title-screen .mms-daily{padding:12px 14px}.ss-title-screen .mms-daily__title{font-size:26px}}
+/* v27.3 the Stats screen (src/ui/stats.js): the last-10 bars and the record rows */
+.ss-stats{display:flex;flex-direction:column;gap:10px}.ss-stats .mms-kicker{margin-top:6px}
+.ss-trend{display:flex;flex-direction:column;gap:8px}.ss-bars{display:flex;align-items:flex-end;gap:6px;height:60px}.ss-bars i{flex:1;background:var(--orange);border-radius:3px 3px 0 0;min-height:4px}
+.ss-records .mms-prow{min-height:44px;font:600 14px var(--ui)}.ss-records .mms-prow b{font:800 15px var(--ui);text-align:right}
 

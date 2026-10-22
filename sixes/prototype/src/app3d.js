@@ -6,7 +6,8 @@ import { buildScout, applyFrame, toonGradient, outlineMaterial, loadScoutAssets 
 import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from './anim.js';
 import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
 import { installPerfOverlay } from './venues/perf.js';
-import { buildMachine } from './venues/nets.js'; // the Grok bowling machine (v27.2: the venue3d nets had none)
+import { buildMachine } from './venues/nets.js';
+import { buildCastItem } from './cast3d.js'; import { setCastBuilder } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items // the Grok bowling machine (v27.2: the venue3d nets had none)
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
 import { createNetsUI } from './ui/nets.js';
@@ -53,7 +54,7 @@ function buildWorld(C, vid) {
 // the MM Studios ground (venue3d.js). Its shaders work in a Y-up world, so it has its own scene, drawn first with the game camera turned into
 // that frame (Z-up (x, y, z) -> Y-up (x, z, -y), which puts the batter's stumps at venue y -10.06 under t3(sim)); the game scene then draws
 // on top with the same view, so the depth buffer is shared. The venue's key light is mirrored into the game scene for the rabbits.
-const GROUND_OF = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', nets: 'nets' };
+const GROUND_OF = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', nets: 'nets', village: 'village', bridgetown: 'bridgetown' };
 const venueScene = new THREE.Scene(), venueCam = new THREE.PerspectiveCamera(40, 1, 0.1, 900), Q_YUP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), Q_ZUP = Q_YUP.clone().invert();
 const keyLight = new THREE.DirectionalLight(0xffffff, Math.PI); venueScene.add(keyLight, keyLight.target);
 const keyMirror = new THREE.DirectionalLight(0xffffff, Math.PI); keyMirror.visible = false; scene.add(keyMirror, keyMirror.target);

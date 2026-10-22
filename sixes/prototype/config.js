@@ -28,21 +28,42 @@
       express:   { paceVar: { p: 0.10, cut: 0.15, up: 0.05 }, jaffa: { p: 0.03, len: [4.8, 6.0], line: 0.06, seamMul: 2.2, swingMul: 1.3 },  name: 'Express quick', kind: 'pace', speed: 42, releaseZ: 2.3, bounceE: 0.66, bounceFric: 0.08, swingAccel: 4.4, seamDev: 0.35, lineSpread: 1.1,
                    lengths: { full: [7.2, 8.4], good: [3.5, 6.0], short: [-2.0, 0.5] }, mix: { out: 0.4, in: 0.4, short: 0.2 }, tellS: 0.4, subtle: true },
       legspin:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: -0.05, turnMul: 1.5 },  name: 'Leg-spinner', kind: 'spin', speed: 21, releaseZ: 2.0, bounceE: 0.5, bounceFric: 0.24, dip: 2.0, lineSpread: 1.0, lengths: [4.0, 7.5],
-                   vars: { leg: { p: 0.55, turn: 3.6, drift: -1.3, wrist: 1 }, googly: { p: 0.25, turn: -4.0, drift: 0.9, wrist: 2 }, top: { p: 0.2, turn: 0.5, drift: 0, wrist: 1, dipX: 2.0 } }, tellS: 0.35, subtle: true }
+                   vars: { leg: { p: 0.55, turn: 3.6, drift: -1.3, wrist: 1 }, googly: { p: 0.25, turn: -4.0, drift: 0.9, wrist: 2 }, top: { p: 0.2, turn: 0.5, drift: 0, wrist: 1, dipX: 2.0 } }, tellS: 0.35, subtle: true },
+      // v27.3 two new bowlers (Nelson: more bowlers with their own styles): a mystery spinner who turns it both ways off the same action,
+      // and a bouncer specialist who bowls short at the throat. The bouncer bowls in Advanced and the mystery spinner in Elite (free play only, not the daily)
+      mystery:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: 0.0, turnMul: 1.4 },  name: 'Mystery spinner', kind: 'spin', speed: 26, releaseZ: 2.0, bounceE: 0.52, bounceFric: 0.18, dip: 0.6, lineSpread: 0.8, lengths: [3.6, 6.4],
+                   vars: { off: { p: 0.45, turn: -1.4, drift: 0.4, wrist: -1 }, carrom: { p: 0.35, turn: 1.3, drift: -0.3, wrist: 1 }, top: { p: 0.2, turn: 0.1, drift: 0, wrist: 0, dipX: 1.2 } }, tellS: 0.7 },
+      bouncer:   { paceVar: { p: 0.12, cut: 0.15, up: 0.04 }, jaffa: { p: 0.06, len: [-1.5, 0.5], line: 0.04, seamMul: 1.8, swingMul: 1.0 },  name: 'Bouncer specialist', kind: 'pace', speed: 43, releaseZ: 2.3, bounceE: 0.72, bounceFric: 0.07, swingAccel: 3.6, seamDev: 0.5, lineSpread: 1.0,
+                   lengths: { full: [7.0, 8.0], good: [3.8, 5.8], short: [-2.2, 0.8] }, mix: { out: 0.2, in: 0.2, short: 0.6 }, tellS: 0.35, subtle: true }
     },
     tiers: {
       beginner:     { label: 'Beginner',     bowlers: ['machine'],             guides: 'full', outfield: 0.75, fielderSpeed: 0.8 },
       intermediate: { label: 'Intermediate', bowlers: ['trundler', 'clubspin'],            guides: 'full', outfield: 1.0, fielderSpeed: 0.92 },
-      advanced:     { label: 'Advanced',     bowlers: ['quick', 'offspin'],    guides: 'zone', fielderSpeed: 1.0, outfield: 1.4 },
-      elite:        { label: 'Elite',        bowlers: ['express', 'legspin'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
+      advanced:     { label: 'Advanced',     bowlers: ['quick', 'offspin', 'bouncer'],    guides: 'zone', fielderSpeed: 1.0, outfield: 1.4 },
+      elite:        { label: 'Elite',        bowlers: ['express', 'legspin', 'mystery'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
     },
     defaultTier: 'beginner',
+    // v27.3 the fielding side's items (src/cast3d.js): the umpires' white sun hats, the keeper's cap and the fielders' items, on desktop
+    // only (each is a draw call; on phones three items cost the median 37-40 -> 43, past the 40-call guideline; the bowler keeps his). Item descriptions are not names (NAMES.md).
+    castField: {
+      umpire: { kind: 'bucket', colours: { main: '#F2EBE8', trim: '#d8d0c4', accent: '#0A0805', leaf: '#4f9a3a' } },
+      keeper: { kind: 'cap', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+      fielders: [
+        { kind: 'cap', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+        { kind: 'bucket', colours: { main: '#e9e2c9', trim: '#196B8E', accent: '#c23b33', leaf: '#4f9a3a' } },
+        { kind: 'headband', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+        { kind: 'wristbands', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+        { kind: 'visor', colours: { main: '#196B8E', trim: '#F2EBE8', accent: '#FF5408', leaf: '#4f9a3a' } }
+      ]
+    },
     // v27.3 the bowlers' signature items and reactions (src/cast3d.js, the shared cast pattern from Smash smash/CAST.md): one item on the
     // bowler (2 draw calls, 1 on phones), a reaction after a wicket and after a six off them; the line is for the menus
     cast: {
       machine:  { item: { kind: 'visor', colours: { main: '#2b2d31', trim: '#d9d4c8', accent: '#FF5408', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Straight, full and never tired. Oiled before every over.' },
       trundler: { item: { kind: 'bucket', colours: { main: '#e9e2c9', trim: '#2f5d3a', accent: '#c23b33', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'Club medium. A gentle wobble and a gentler appeal.' },
       quick:    { item: { kind: 'headband', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Swings it both ways. Stares down the pitch after every ball.' },
+      mystery:  { item: { kind: 'cap', colours: { main: '#0A0805', trim: '#2E2421', accent: '#F5C563', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Nobody, not even the keeper, knows which way it turns.' },
+      bouncer:  { item: { kind: 'headband', colours: { main: '#E65C3B', trim: '#8a2a18', accent: '#0A0805', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'Every ball at the badge on your helmet. Then a grin.' },
       clubspin: { item: { kind: 'headband', colours: { main: '#F2EBE8', trim: '#c23b33', accent: '#196B8E', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Bowls off-spin on Saturdays and talks about it all week.' },
       offspin:  { item: { kind: 'cap', colours: { main: '#2e7d4f', trim: '#1b4d30', accent: '#F5C563', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A wrist like a rubber band. Turns it away from the bat.' },
       express:  { item: { kind: 'wristbands', colours: { main: '#E65C3B', trim: '#8a2a18', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Runs in from the sightscreen. Every ball at the throat.' },
@@ -58,7 +79,12 @@
       english:      { pitchChar: { ref: 'London NW8 green seamer with slope', base: '#d4c58e', bare: '#c2b07c', green: 0.32, grassTint: '#9fb05a', dryPatch: 0.30, cracks: 0.15, crackLen: 0.5, footmarks: 0.6, ends: 0.55, sheen: 0.06, square: '#6a9448', outfield: '#3f8f46', stripeW: 2.6, stripe: 0.14, patch: 0.18, wear: 0.45, dew: 0.55, slopeShade: 0.06 }, label: 'Overcast shire (England)', bounce: 0.95, grip: 1.0, swing: 1.45, seam: 1.4, turn: 0.85, outfield: 1.15, slope: 0.02,
                       pitch: '#bfb685', grass: '#3f8f46', sky: '#b9c3cc', stands: '#8f8478', crowd: 0.6, overcast: true },
       aussie:       { pitchChar: { ref: 'Melbourne drop-in, firm and tan', base: '#d2b680', bare: '#c2a46e', green: 0.22, dryPatch: 0.55, cracks: 0.45, crackLen: 0.7, footmarks: 0.7, ends: 0.7, sheen: 0.14, square: '#7c9a4c', outfield: '#3d9a4a', stripeW: 3.4, stripe: 0.12, patch: 0.22, wear: 0.6, dew: 0.15, slopeShade: 0 }, label: 'Big bowl (Australia)', bounce: 1.18, grip: 0.85, swing: 0.9, seam: 1.0, turn: 0.9, outfield: 0.85,
-                      pitch: '#c9b27a', grass: '#3d9a4a', sky: '#8fc3e6', stands: '#a59a8f', crowd: 0.9, overcast: false, glare: { kind: 'sun', az: 250, halfDeg: 25, add: 0.14 } }
+                      pitch: '#c9b27a', grass: '#3d9a4a', sky: '#8fc3e6', stands: '#a59a8f', crowd: 0.9, overcast: false, glare: { kind: 'sun', az: 250, halfDeg: 25, add: 0.14 } },
+      // v27.3 two new grounds from the venue session (art: venue3d 'village' and 'bridgetown'); free play only, not in the daily
+      village:      { pitchChar: { ref: 'Nether Snuffling village green, slow and low', base: '#cdbf8a', bare: '#b9a978', green: 0.38, grassTint: '#8fa85a', dryPatch: 0.35, cracks: 0.3, crackLen: 0.5, footmarks: 0.8, ends: 0.9, sheen: 0.06, square: '#6f8f46', outfield: '#4a8f3e', stripeW: 4.2, stripe: 0.05, patch: 0.45, wear: 0.8, dew: 0.1, slopeShade: 0.04 }, label: 'Village green (England)', bounce: 0.82, grip: 1.2, swing: 1.15, seam: 1.25, turn: 1.05, outfield: 1.3, boundaryR: 50,
+                      pitch: '#c4b682', grass: '#4a8f3e', sky: '#a9c6dc', stands: '#7a6a55', crowd: 0.25, overcast: true, glare: { kind: 'none' } },
+      bridgetown:   { pitchChar: { ref: 'Bridgetown, true with pace and bounce', base: '#d6bc84', bare: '#c6a872', green: 0.18, dryPatch: 0.4, cracks: 0.3, crackLen: 0.6, footmarks: 0.5, ends: 0.6, sheen: 0.18, square: '#7fa04e', outfield: '#3fa04c', stripeW: 3.0, stripe: 0.14, patch: 0.15, wear: 0.5, dew: 0.35, slopeShade: 0 }, label: 'Caribbean T20 (Bridgetown)', bounce: 1.15, grip: 0.82, swing: 0.95, seam: 0.95, turn: 0.85, outfield: 0.8, boundaryR: 65,
+                      pitch: '#cfb47c', grass: '#3fa04c', sky: '#f2a46a', stands: '#c27a4a', crowd: 1.0, overcast: false, glare: { kind: 'sun', az: 280, halfDeg: 20, add: 0.12 } }
     },
     defaultVenue: 'aussie',
     // batting

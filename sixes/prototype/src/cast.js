@@ -1,6 +1,7 @@
 // Non-striker (white rabbit teammate) + Test-match umpires. Visual only; does not touch the sim.
 // Avoids editing scout.js face mesh / menu.js — uses fielders' white rabbit build + simple humanoid umpires.
 import * as THREE from 'three';
+import { castItemOn } from './rig.js';
 import { buildFielder, applyFielderPose, POSE, mixPose, locoPoseExport as locoPose, makePose, divePoseExport as divePose } from './fielders.js';
 import { toonGradient, outlineMaterial, buildBat, charToon, toonOutline, TOK } from './scout.js';
 
@@ -69,6 +70,7 @@ export function createCastDirector(scene, C0, t3, blobFn) {
 
   const umpBowl = buildUmpire({ kind: 'bowlers' });
   const umpSq = buildUmpire({ kind: 'squareleg' });
+  for (const u of [umpBowl, umpSq]) if (u.rig && !(window.matchMedia && matchMedia('(pointer: coarse)').matches)) castItemOn(u.rig, (C0.castField || {}).umpire, THREE); // v27.3 the umpires' white sun hats
   scene.add(umpBowl.group, umpSq.group);
   const umpShadows = [blobFn && blobFn(0.4, 0.3), blobFn && blobFn(0.4, 0.3)].filter(Boolean);
   umpShadows.forEach(s => scene.add(s));
