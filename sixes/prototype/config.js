@@ -22,6 +22,9 @@
                    lengths: { full: [7.0, 8.0], good: [4.0, 6.0], short: [-1.5, 1.0] }, mix: { out: 0.35, in: 0.3, short: 0.35 }, tellS: 0.8 },
       offspin:   { jaffa: { p: 0.05, len: [5.0, 6.2], line: 0.12, turnMul: 1.5 },  name: 'Off-spinner', kind: 'spin', speed: 22, releaseZ: 2.0, bounceE: 0.48, bounceFric: 0.22, dip: 1.8, lineSpread: 0.8, lengths: [4.5, 7.5],
                    vars: { off: { p: 0.6, turn: -3.8, drift: 1.1, wrist: -1 }, arm: { p: 0.4, turn: 0.9, drift: -0.7, wrist: 0 } }, tellS: 0.75 },
+      // v27.3 the Intermediate attack's second bowler (QA X6, Nelson: two bowlers per attack): a club off-spinner, slower and with less turn
+      clubspin:  { jaffa: { p: 0.02, len: [5.0, 6.2], line: 0.1, turnMul: 1.2 },  name: 'Club off-spin', kind: 'spin', speed: 21, releaseZ: 1.95, bounceE: 0.5, bounceFric: 0.18, dip: 0.8, lineSpread: 0.55, lengths: [3.4, 6.4],
+                 vars: { off: { p: 0.8, turn: -1.0, drift: 0.3, wrist: -1 }, arm: { p: 0.2, turn: 0.3, drift: -0.15, wrist: 0 } }, tellS: 0.9 },
       express:   { paceVar: { p: 0.10, cut: 0.15, up: 0.05 }, jaffa: { p: 0.03, len: [4.8, 6.0], line: 0.06, seamMul: 2.2, swingMul: 1.3 },  name: 'Express quick', kind: 'pace', speed: 42, releaseZ: 2.3, bounceE: 0.66, bounceFric: 0.08, swingAccel: 4.4, seamDev: 0.35, lineSpread: 1.1,
                    lengths: { full: [7.2, 8.4], good: [3.5, 6.0], short: [-2.0, 0.5] }, mix: { out: 0.4, in: 0.4, short: 0.2 }, tellS: 0.4, subtle: true },
       legspin:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: -0.05, turnMul: 1.5 },  name: 'Leg-spinner', kind: 'spin', speed: 21, releaseZ: 2.0, bounceE: 0.5, bounceFric: 0.24, dip: 2.0, lineSpread: 1.0, lengths: [4.0, 7.5],
@@ -29,7 +32,7 @@
     },
     tiers: {
       beginner:     { label: 'Beginner',     bowlers: ['machine'],             guides: 'full', outfield: 0.75, fielderSpeed: 0.8 },
-      intermediate: { label: 'Intermediate', bowlers: ['trundler'],            guides: 'full', outfield: 1.0, fielderSpeed: 0.92 },
+      intermediate: { label: 'Intermediate', bowlers: ['trundler', 'clubspin'],            guides: 'full', outfield: 1.0, fielderSpeed: 0.92 },
       advanced:     { label: 'Advanced',     bowlers: ['quick', 'offspin'],    guides: 'zone', fielderSpeed: 1.0, outfield: 1.4 },
       elite:        { label: 'Elite',        bowlers: ['express', 'legspin'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
     },
@@ -40,6 +43,7 @@
       machine:  { item: { kind: 'visor', colours: { main: '#2b2d31', trim: '#d9d4c8', accent: '#FF5408', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Straight, full and never tired. Oiled before every over.' },
       trundler: { item: { kind: 'bucket', colours: { main: '#e9e2c9', trim: '#2f5d3a', accent: '#c23b33', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'Club medium. A gentle wobble and a gentler appeal.' },
       quick:    { item: { kind: 'headband', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Swings it both ways. Stares down the pitch after every ball.' },
+      clubspin: { item: { kind: 'headband', colours: { main: '#F2EBE8', trim: '#c23b33', accent: '#196B8E', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Bowls off-spin on Saturdays and talks about it all week.' },
       offspin:  { item: { kind: 'cap', colours: { main: '#2e7d4f', trim: '#1b4d30', accent: '#F5C563', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A wrist like a rubber band. Turns it away from the bat.' },
       express:  { item: { kind: 'wristbands', colours: { main: '#E65C3B', trim: '#8a2a18', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Runs in from the sightscreen. Every ball at the throat.' },
       legspin:  { item: { kind: 'bucket', colours: { main: '#F5C563', trim: '#a87a22', accent: '#196B8E', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A floppy hat and a floppier wrist. The ball of the century, now and then.' }
