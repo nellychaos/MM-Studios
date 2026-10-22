@@ -75,11 +75,15 @@ async function openPage(cdp, prof) {
   const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId: s } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-  const P = { s, targetId, browserContextId, prof, errors: [], warns: [], interventions: [], send: (m, p) => cdp.send(m, p, s) };
+  const P = { s, targetId, browserContextId, prof, errors: [], warns: [], interventions: [], net: [], urls: new Map(), send: (m, p) => cdp.send(m, p, s) };
   cdp.on('Runtime.exceptionThrown', p => P.errors.push('exception: ' + (p.exceptionDetails.exception ? p.exceptionDetails.exception.description || p.exceptionDetails.exception.value : p.exceptionDetails.text).toString().split('\n').slice(0, 3).join(' | ')), s);
   cdp.on('Runtime.consoleAPICalled', p => { const t = p.args.map(a => a.value ?? a.description ?? '').join(' ').slice(0, 300); if (p.type === 'error' || p.type === 'assert') P.errors.push('console.error: ' + t); else if (p.type === 'warning') P.warns.push(t); }, s);
   cdp.on('Log.entryAdded', p => { if (p.entry.level === 'error' && p.entry.source === 'intervention') P.interventions.push(p.entry.text.slice(0, 160)); else if (p.entry.level === 'error') P.errors.push(`${p.entry.source}: ${p.entry.text}${p.entry.url ? ' ' + p.entry.url : ''}`.slice(0, 300)); }, s);
-  await Promise.all(['Runtime.enable', 'Log.enable', 'Page.enable'].map(m => P.send(m)));
+  // every request must load: a 404 or a failed request fails the run (a missing module once dropped Smash to 2D with no visible error)
+  cdp.on('Network.requestWillBeSent', p => P.urls.set(p.requestId, p.request.url), s);
+  cdp.on('Network.responseReceived', p => { if (p.response.status >= 400) P.net.push(`${p.response.status} ${p.response.url}`); }, s);
+  cdp.on('Network.loadingFailed', p => { if (!p.canceled && p.errorText !== 'net::ERR_ABORTED') P.net.push(`${p.errorText} ${P.urls.get(p.requestId) || ''}`); }, s); // aborted = the page navigated on
+  await Promise.all(['Runtime.enable', 'Log.enable', 'Page.enable', 'Network.enable'].map(m => P.send(m)));
   await P.send('Emulation.setDeviceMetricsOverride', { width: prof.width, height: prof.height, deviceScaleFactor: prof.dpr, mobile: prof.mobile });
   if (prof.mobile) { await P.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await P.send('Emulation.setUserAgentOverride', { userAgent: prof.ua, platform: 'Android' }); }
   if (prof.cpu > 1) await P.send('Emulation.setCPUThrottlingRate', { rate: prof.cpu });
@@ -95,7 +99,7 @@ async function openPage(cdp, prof) {
     if (r.exceptionDetails) throw new Error('page: ' + (r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text).split('\n')[0]);
     return r.result.value;
   };
-  P.until = async (expr, ms, what) => { const t0 = Date.now(); for (;;) { let v; try { v = await P.ev(expr, 15000); } catch (e) { v = false; } if (v) return v; if (Date.now() - t0 > ms) throw new Error(`timed out after ${Math.round(ms / 1000)} s: ${what || expr}`); await sleep(250); } };
+  P.until = async (expr, ms, what, abort) => { const t0 = Date.now(); for (;;) { let v; try { v = await P.ev(expr, 15000); } catch (e) { v = false; } if (v) return v; const why = abort && abort(); if (why) throw new Error(why); if (Date.now() - t0 > ms) throw new Error(`timed out after ${Math.round(ms / 1000)} s: ${what || expr}`); await sleep(250); } };
   P.goto = async url => { const done = new Promise(r => cdp.on('Page.loadEventFired', r, s)); await P.send('Page.navigate', { url }); await Promise.race([done, sleep(45000)]); };
   // tap or click the centre of an element, through real input events (so an overlay that covers it fails the test)
   P.tap = async sel => {
@@ -138,8 +142,10 @@ const perfLine = m => `${m.fps} fps (95% of frames within ${m.p95} ms), ${m.call
 const smashOn = id => `(() => { const m = document.getElementById('menu'), s = document.getElementById('${id}'); return !!m && !m.classList.contains('hide') && !!s && s.classList.contains('on'); })()`; // a screen counts only while the menu shows
 const SMASH_STATS = 'window.SmashR3 && window.SmashR3.ready && (() => { const s = window.SmashR3.stats(); return { calls: s.calls, tris: s.tris }; })()';
 async function smash(P, url, R, name) {
+  await swStamp(url, R);
   await P.goto(url);
-  await P.until('window.__smash && window.SmashR3 && (window.SmashR3.ready || window.SmashR3.failed)', 90000, '3D renderer ready');
+  await P.until('window.__smash && window.SmashR3 && (window.SmashR3.ready || window.SmashR3.failed)', 90000, '3D renderer ready',
+    () => P.warns.find(w => /3D renderer not loaded/.test(w)) && `3D renderer did not load (the game fell back to 2D): ${P.warns.find(w => /3D renderer not loaded/.test(w))}${P.net.length ? '; ' + P.net[0] : ''}`);
   R.check('3D renderer ready', await P.ev('window.SmashR3.ready === true'), await P.ev('String(window.SmashR3.error || "")'));
   R.check('title screen renders', await P.until(`(() => { const m = document.getElementById('menu'), t = document.getElementById('s-title'); return !!m && !m.classList.contains('hide') && !!t && t.classList.contains('on') && !!t.querySelector('[data-play]') && t.querySelector('[data-play]').getBoundingClientRect().height > 0; })()`, 20000, 'title').catch(() => false));
   R.info('touch mode', await P.ev('window.__smash.touch'));
@@ -195,6 +201,7 @@ async function smash(P, url, R, name) {
 // ---------- Scout Sixes ----------
 const SIXES_STATS = 'window.__r3info && window.__r3info()';
 async function sixes(P, url, R, name) {
+  await swStamp(url, R);
   await P.goto(url);
   await P.until('window.__scoutMenu && window.__G && window.__G.S && window.__sceneReady', 90000, 'game loaded');
   await P.until('window.SCOUT_3D_READY && window.__sceneReady()', 120000, '3D scene ready').then(() => R.check('3D renderer ready', true), e => R.check('3D renderer ready', false, e.message));
@@ -244,6 +251,12 @@ async function sixes(P, url, R, name) {
   }
 }
 
+// the build stamps sw.js with the commit (smash/tools/build_playtest.sh); an unstamped sw.js never clears old caches. Fetched from Node, so a game without one adds no 404
+async function swStamp(url, R) {
+  const res = await fetch(new URL('sw.js', url), { cache: 'no-store' }).catch(() => null);
+  if (res && res.ok) { const v = ((await res.text()).match(/const VERSION = '([^']*)'/) || [])[1];
+    R.check('sw.js is stamped with the commit', !!v && !/-dev$/.test(v), v ? `VERSION = '${v}'` : 'no VERSION line'); }
+}
 async function serviceWorker(P, url, R, required) {
   if (!url.startsWith('https:')) { R.info('service worker', 'not checked (not https)'); return; }
   const sw = await P.until(`navigator.serviceWorker.getRegistration().then(r => r && (r.active || r.waiting || r.installing) ? (r.active ? 'active' : 'installing') : false)`, 15000, 'service worker').catch(() => false);
@@ -274,6 +287,8 @@ async function main() {
       R.info('CPU probe', `${await P.ev('(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i % 7; return Math.round(performance.now() - t) + " ms for a fixed loop" + (x < 0 ? "" : ""); })()')}`);
       try { await (game === 'sixes' ? sixes : smash)(P, url, R, `${game}-${pname}`); }
       catch (e) { R.check('flow completes', false, e.message); await P.shot(`${game}-${pname}-failure`).catch(() => {}); }
+      const nets = [...new Set(P.net)].filter(e => !ALLOW || !ALLOW.test(e));
+      R.check('every request loads (no 404 or failed request)', !nets.length, nets.length ? `${nets.length}: ${nets.slice(0, 6).join(' || ')}` : '');
       const errs = P.errors.filter(e => !ALLOW || !ALLOW.test(e));
       R.check('no console errors', !errs.length, errs.length ? `${errs.length}: ${[...new Set(errs)].slice(0, 6).join(' || ')}` : '');
       if (P.interventions.length) R.warn(`browser interventions (blocked browser calls, not script errors): ${P.interventions.length}: ${[...new Set(P.interventions)].slice(0, 2).join(' || ')}`);

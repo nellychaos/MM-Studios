@@ -27,8 +27,8 @@ node tools/smoke.mjs https://scout-smash.vercel.app https://scout-sixes.vercel.a
 ```
 
 - Each URL runs twice: desktop (1280x800) and phone (375x812, touch, CPU 4x slower).
-- It checks: the title renders, the 3D renderer is ready, the console has no errors, the game's bot plays points or balls, the first daily of the day saves a ranked record, a practice replay leaves that record alone, and the service worker registers (https only; Sixes has none, so it warns).
+- It checks: `sw.js` is stamped with the commit (not `smash-dev`), every request loads (a 404 or a failed request fails the run, for example a module the build left out), the title renders, the 3D renderer is ready, the console has no errors, the game's bot plays points or balls, the first daily of the day saves a ranked record, a practice replay leaves that record alone, and the service worker registers (https only; Sixes has none, so it warns).
 - It prints the frame rate, the frame time that 95% of frames meet, and the draw calls. It exits 1 on a failure.
-- `--venues` also measures every venue. `--only phone` runs one profile. `--shots <dir>` saves a screenshot of each step. `--game smash|sixes` is needed when the URL does not name the game.
+- `--venues` also measures every venue. `--profile` prints the top CPU costs of the play window. `--only phone` runs one profile. `--shots <dir>` saves a screenshot of each step. `--game smash|sixes` is needed when the URL does not name the game.
 - Headless Chrome draws with the Mac's GPU. The 4x CPU slowdown models a slow phone's CPU, not its GPU, so check a real phone with `?perf` (Sixes) or Settings > Graphics (Smash) too.
 - Chrome picks its own free debugging port, the tool checks that it talks only to the Chrome it started, and it deletes that Chrome's temp profile at the end.
