@@ -1,7 +1,8 @@
 """Per-game clip files: scout_clips_tennis.glb (Smash) and scout_clips_cricket.glb (Sixes).
 
 Run after build_scout.py:  Blender -b --python export_split.py
-Each file holds the skeleton and the clips for one game (plus the clips marked 'both' and idle), no mesh.
+Each file holds the skeleton and the clips for one game (plus the clips marked 'both', the clips whose `games`
+list names the game, and idle), no mesh.
 scout_clips.glb (all clips) stays for tools and the viewer. The glTF exporter writes every action in the file,
 so this opens the saved scout.blend, removes the other game's actions and exports; the .blend is not saved.
 """
@@ -16,7 +17,7 @@ sizes = {}
 for sport in ('tennis', 'cricket'):
     bpy.ops.wm.open_mainfile(filepath=BLEND)
     rig = bpy.data.objects['Scout_Rig']
-    keep = {n for n, c in meta.items() if c.get('sport') in (sport, 'both') or n == 'idle'}
+    keep = {n for n, c in meta.items() if c.get('sport') in (sport, 'both') or sport in c.get('games', []) or n == 'idle'}
     for a in list(bpy.data.actions):
         if a.name in meta and a.name not in keep:
             bpy.data.actions.remove(a)

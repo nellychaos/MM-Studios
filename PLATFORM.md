@@ -436,3 +436,7 @@ Nelson asked for the common core (daily challenges, accounts, social, brand) to 
 - The project `scout-smash` serves Sixes on both `scout-sixes.vercel.app` and `scout-smash.vercel.app`.
 - The live "Daily Field" was never a daily: it used the fixed seed 20261015 every day, and the player picked the ground, the bowlers and the bat. Sixes is being rebuilt on the core in `sixes/` (branch `sixes`). The registry now holds the Daily Field Nelson approved: the date fixes the ground and a two-bowler attack; the player picks the bat and the helper level; Pro and Assisted boards.
 - The Sixes hosting plan draft is `sixes/HOSTING.md` on the `sixes` branch (worktree `~/scout-games-sixes`). It is not approved and nothing has run. Nelson paused the Sixes rebuild on 2026-10-21 to discuss the approach.
+
+### Platform decision (2026-10-22): leaving a ranked go ends it
+
+The Smash menus session found a dead end: after a reload during a ranked go, the title screen locked the daily for up to 30 minutes, and the game cannot resume a match in a new page. The Smash session left the rule to the platform owner. The rule is now: leaving a ranked go (a quit, a reload or a closed page) ends it at once, and it counts as it stood. The title screen does this for any go that is not running in the page; the server records it with `POST /daily/:game/leave`; the board shows it at once. A go left early never ranks as a win, and the server now checks every progress record. The 30-minute close stays as a backstop. Tests: conformance 56 pass, API 49 pass.

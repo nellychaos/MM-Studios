@@ -444,6 +444,8 @@ def bake_clip(rig, clip, defaults):
         return max(abs(m[arm][key]) for m in mets)
     meta = dict(frames=n, loop=loop, face=clip.get('face', 'neutral'), sport=clip.get('sport'), prop=clip.get('prop', 'racquet'),
                 notes=clip.get('notes', ''))
+    if clip.get('games'):   # games that load this clip when it is not the clip's own sport (export_split.py)
+        meta['games'] = clip['games']
     if clip.get('speed'):   # ground speed of a locomotion cycle (Scout metres per second at 1.0x scale)
         meta['speed'] = clip['speed']
     if clip.get('root_yaw_deg'):   # total turn of the root over the clip (the turn at the crease)

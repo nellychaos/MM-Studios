@@ -265,7 +265,8 @@ All in `~/scout-games/art/scout/`:
 | `NOTES.md` | What was done, decisions, open questions, the Sixes bone mapping |
 | `scout.blend` | Source scene: mesh, face, rig, materials, outline, clips, lights |
 | `scout.glb` | glTF 2.0: LOD0 mesh, face with morphs, rig, `idle` and `forehand`, racquet prop |
-| `scout_lod1.glb`, `scout_lod2.glb` | Same rig and clips, lighter meshes |
+| `scout_lod0.glb`, `scout_lod1.glb`, `scout_lod2.glb` | The same rig, mesh only (full, lighter, lightest); they share the clip files |
+| `scout_clips.glb`, `scout_clips_tennis.glb`, `scout_clips_cricket.glb` | The skeleton and the clips, no mesh: all clips, the Smash set, the Sixes set |
 | `scout_anims.json` | Clip metadata: frame counts, loop flags, contact frames |
 | `scout_palette.png` | The palette atlas |
 | `viewer.html` | three.js viewer (pinned version) with the toon look and outline |

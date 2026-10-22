@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MM Studios parts</title>
+<link rel="stylesheet" href="brand/mm-studios.css">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #2f3a2a; }
+  body { padding: 16px; }
+</style>
+</head>
+<body>
+<!-- A reference page for the shared parts in mm-studios.css and mm-studios-ui.js. Local only (in .vercelignore). -->
+<div class="mms mms-hudb on" id="hudb"></div>
+<main class="mms mms-col" id="col"></main>
+<script src="games.js"></script>
+<script src="mm-studios-core.js"></script>
+<script src="mm-studios-ui.js"></script>
+<script>
+(function () {
+  const UI = MMStudiosUI, col = document.getElementById('col');
+  let step = 1;
+  function draw() {
+    col.innerHTML = '';
+    col.append(UI.head({ kicker: 'Kit and match', title: 'Choose a racquet', onBack: () => UI.toast('Back') }));
+    col.append(UI.steps({ count: 4, current: step, names: ['Opponent', 'Racquet', 'Strings', 'Format'], onStep: i => { step = i; draw(); } }));
+    const box = document.createElement('div'); col.append(box);
+    UI.options(box, { label: 'Racquet', value: 'b', onChange: id => UI.toast('Chose ' + id), items: [
+      { id: 'a', title: 'Cabbagehead Speed MP 100', meta: '300 g · 16x19', desc: 'Easy power and spin. The all-rounder.', right: 'Power' },
+      { id: 'b', title: 'Wilsnout Pro Stalk 97', meta: '315 g · 16x19', desc: 'Heavy and head-light.', badge: 'Pro pick' },
+      { id: 'c', title: 'Drill: deep topspin', meta: 'Best 7 of 10', html: UI.stars(2).outerHTML },
+      { id: 'd', title: 'Locked drill', meta: 'Finish the drill above first', disabled: true },
+    ] });
+    col.append(UI.el(`<div class="mms-list"><div class="mms-prow"><span>Format</span><div class="mms-tabs" role="tablist"><button class="mms-tab" role="tab" aria-selected="true">Tiebreak</button><button class="mms-tab" role="tab" aria-selected="false">Set</button></div></div><div class="mms-prow"><span>Best</span>${UI.stars(3, 3).outerHTML}</div></div>`));
+    col.append(UI.el('<section class="mms-plate"><p class="mms-kicker">How to play</p><div class="mms-keys" style="margin-top:12px"><span><kbd class="mms-key">W</kbd><kbd class="mms-key">S</kbd></span><span>Step in, drop back</span><span><kbd class="mms-key">Space</kbd></span><span>Toss and serve</span></div></section>'));
+    col.append(UI.el('<div class="mms-row" style="justify-content:center">' + UI.stars(1, 3, true).outerHTML + '</div>'));
+    col.append(UI.el('<button class="mms-btn" id="lift">Toast above a bottom prompt</button>'));
+    document.getElementById('lift').onclick = () => { document.documentElement.style.setProperty('--mms-toast-bottom', '120px'); UI.toast('This toast sits 120 px up'); };
+  }
+  document.getElementById('hudb').innerHTML = ['camera', 'sound', 'menu'].map(n => `<button aria-label="${n}">${UI.icon(n)}</button>`).join('');
+  draw();
+})();
+</script>
+</body>
+</html>

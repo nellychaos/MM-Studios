@@ -915,49 +915,65 @@ JOG14 = run_cycle('_jog14', 14, 0.22, 0.36, 0.08, 0.04, 0.025, 14)
 
 
 def bowl_clip(name, kind):
+    """A rabbit's delivery: a leap. Scout's arm reaches 1.13 m standing tall, below the sim's release height
+    (2.0-2.3 m at 1.45x = 1.38-1.59 m here), so he springs off the back foot and releases at the top of the leap with
+    the arm straight over the top, then lands on the front foot. Flight times follow the rise (t = sqrt(2h/g) at 1.45x)."""
     pace = kind == 'pace'
     rel = 39                                     # release frame index; t = 1.3333 s from the start of the run-up
-    g, c, pl = (26, 33, 37) if pace else (29, 34, 37)
-    fol, settle = (60, 87) if pace else (55, 81)
-    lift = 0.19 if pace else 0.08
+    lift = 0.32 if pace else 0.24                # hip rise at release (Scout metres)
+    g, c, to, ld = (21, 27, 30, 48) if pace else (25, 29, 31, 47)
+    fol, settle = (62, 88) if pace else (58, 84)
     runup = cycle_keys(SPRINT if pace else JOG14, 0, g - 2, **BALL_HELD)
     side = -90 if pace else -60
     keys = runup + [
-        # gather: a jump off the right foot, left knee up, both paws by the chin, the body starts to turn
+        # gather: a bound off the right foot, left knee up, both paws by the chin, the body starts to turn
         k(g, footL=(0.08, -0.22, 0, 10, 0.09, 5), footR=(-0.08, 0.10, -10, 40, 0.02, 20), w=(0.5,), crouch=(0.02,),
           offset=(0.0, -0.02), pelvis=(-25, 10, 0), trunk=(-10, 4, 0), look=(0.0, -10.0, 0.9), tilt=(0,),
           grip=(-0.06, -0.16, 0.80), shaft=(0.0, 0.59, 0.88), face=(1.0, 0.0, 0.0), pole=(-0.5, 0.6, -0.4),
           two=(0.22, 0.0), free=(0.08, -0.18, 0.80), freeDir=(-0.1, -0.3, 0.9), freePole=(0.5, 0.6, -0.4),
           ears=(0, 20, 0, 20)),
-        # bound: in the air, turning side-on
-        k(g + 3, footL=(0.06, -0.22, -30, 5, lift + 0.02, 0), footR=(-0.06, 0.06, -60, 30, lift, 15),
-          crouch=(-lift * 0.5,), pelvis=(side * 0.7, 6, 0), trunk=(-15, 0, 0),
-          grip=(-0.10, 0.02, 0.82), free=(0.0, -0.22, 0.98), freeDir=(0.0, -0.4, 0.9), look=(0.0, -10.0, 0.9)),
-        # back-foot coil: the right foot lands side-on, the front arm high at the batter, the ball hand low behind
-        k(c, footR=(-0.04, 0.08, side, 0, 0, 0), footL=(0.02, -0.26, side + 20, 5, 0.06, 0), w=(0.85,),
-          crouch=(0.10,), offset=(0.0, 0.03), pelvis=(side, 4, 6), trunk=(-15 if pace else -8, -12, 8),
+        k(g + 3, footL=(0.06, -0.20, -30, 5, 0.10, 0), footR=(-0.06, 0.06, -60, 30, 0.08, 15), crouch=(-0.04,),
+          pelvis=(side * 0.7, 6, 0), trunk=(-15, 0, 0), grip=(-0.10, 0.02, 0.82), free=(0.0, -0.22, 0.98),
+          freeDir=(0.0, -0.4, 0.9)),
+        # back-foot load: the right foot lands side-on and the legs load for the spring; front arm high
+        k(c, footR=(-0.04, 0.08, side, 0, 0, 0), footL=(0.02, -0.22, side + 20, 5, 0.05, 0), w=(0.85,),
+          crouch=(0.12,), offset=(0.0, 0.03), pelvis=(side, 6, 6), trunk=(-15 if pace else -8, -10, 8),
           look=(0.0, -10.0, 0.9), grip=(-0.18, 0.26, 0.62), shaft=(0.0, -1.0, -0.2), face=(1.0, 0.0, 0.0),
           pole=(-0.3, 0.8, -0.3), free=(0.04, -0.34, 1.10), freeDir=(0.0, -0.5, 0.85), freePole=(0.6, 0.0, -0.6),
           ears=(0, 10, 0, 10)),
-        # front-foot plant: the left foot lands ahead, the ball hand goes up behind, the front arm starts to pull
-        k(pl, footL=(0.02, -0.34, side + 30, 0, 0, 0), footR=(-0.04, 0.08, side, 15, 0, 8), w=(0.5,), crouch=(0.12,),
-          offset=(0.0, -0.04), pelvis=(side + 20, 6, 4), trunk=(-10, -6, 6), grip=(-0.16, 0.22, 0.98),
-          shaft=(0.0, 0.85, -0.5), face=(1.0, 0.0, 0.0), pole=(-0.4, 0.6, -0.2), free=(0.10, -0.26, 0.92),
-          freeDir=(0.1, -0.7, 0.3), look=(0.0, -10.0, 0.9)),
-        # release: the arm just past vertical, the chest turning to the batter, weight on the braced front leg
-        k(rel, footL=(0.02, -0.34, side + 30, 0, 0, 0), footR=(-0.04, 0.06, side + 10, 40, 0.02, 20), w=(0.22,),
-          crouch=(0.02,), offset=(0.0, -0.08), pelvis=(-30 if pace else -20, 5, 0), trunk=(20 if pace else 15, 4, -4),
-          grip=(-0.20, -0.10, 1.13), shaft=(0.0, 1.0, 0.25) if pace else (0.4, 0.8, 0.45), face=(1.0, 0.0, 0.0),
-          pole=(-0.6, 0.4, 0.3), free=(0.22, 0.02, 0.58), freeDir=(0.2, 0.3, -0.9), freePole=(0.6, 0.6, -0.3),
-          look=(0.0, -10.0, 0.7)),
-        # follow-through: the arm comes down across the body, the trunk bends, the right leg swings through
-        k(rel + 6, footL=(0.02, -0.34, -30, 15, 0, 8), footR=(-0.06, -0.20, -10, 20, 0.10, 10), w=(0.15,),
-          crouch=(0.12,), offset=(0.0, -0.12), pelvis=(0, 22 if pace else 15, 0), trunk=(15, 22 if pace else 12, 0),
+        # take-off: the back leg drives, the front knee comes up, the ball hand swings up behind
+        k(to, footR=(-0.04, 0.08, side, 55, 0.0, 30), footL=(0.02, -0.18, side + 20, 15, 0.12, 5), w=(0.95,),
+          crouch=(0.0,), offset=(0.0, 0.0), pelvis=(side + 10, 4, 4), trunk=(-12, -8, 6),
+          grip=(-0.18, 0.24, 0.92), shaft=(0.0, 0.85, -0.5), face=(1.0, 0.0, 0.0), pole=(-0.4, 0.6, -0.2),
+          free=(0.06, -0.30, 1.06), freeDir=(0.0, -0.6, 0.8)),
+        # rising: the ball hand goes over the top behind the head
+        k(rel - 4, footR=(-0.04, 0.12 if pace else 0.06, side + 10, 60, lift - 0.10, 30), footL=(0.02, -0.20, side + 30, 20,
+          lift - 0.06, 10), w=(0.5,), crouch=(-(lift - 0.06),), offset=(0.0, -0.02), pelvis=(side + 30, 3, 2),
+          trunk=(-5, -6, 4), grip=(-0.18, 0.14, 1.04 + lift - 0.06), shaft=(0.0, 0.85, 0.2), face=(1.0, 0.0, 0.0),
+          pole=(-0.5, 0.5, 0.0), free=(0.10, -0.24, 0.90 + lift - 0.06), freeDir=(0.1, -0.7, 0.2)),
+        # release at the top of the leap: the arm straight over the top, the chest turning to the batter
+        k(rel, footR=(-0.04, 0.12 if pace else 0.06, side + 10, 60, lift - 0.08 if pace else lift - 0.05, 30), footL=(0.02, -0.24, side + 30, 20,
+          lift - 0.04, 10), w=(0.5,), crouch=(-lift,), offset=(0.0, -0.04), pelvis=(-30 if pace else -20, 3, 0),
+          trunk=(20 if pace else 15, 2, -4), grip=(-0.20, -0.10, 1.13 + lift),
+          shaft=(0.0, 1.0, 0.25) if pace else (0.4, 0.8, 0.45), face=(1.0, 0.0, 0.0), pole=(-0.6, 0.4, 0.3),
+          free=(0.22, 0.02, 0.58 + lift), freeDir=(0.2, 0.3, -0.9), freePole=(0.6, 0.6, -0.3), look=(0.0, -10.0, 0.7),
+          ears=(0, -10, 0, -10)),
+        # coming down: the arm comes over and down in front
+        k(rel + 4, footR=(-0.04, 0.10 if pace else 0.05, side + 20, 55, lift - 0.12, 30), footL=(0.02, -0.28, -30, 10,
+          lift - 0.10, 5), crouch=(-(lift - 0.08),), offset=(0.0, -0.06), pelvis=(-15, 8, 0), trunk=(15, 10, 0),
+          grip=(-0.04, -0.30, 0.96 + lift * 0.5), shaft=(0.2, -0.6, 0.77), face=(1.0, 0.0, 0.0),
+          pole=(-0.4, 0.7, -0.2), free=(0.24, 0.06, 0.60 + lift * 0.5), ears=(0, 20, 0, 20)),
+        # landing on the front foot: absorb, the arm across the body
+        k(ld, footL=(0.02, -0.30, -30, 0, 0, 0), footR=(-0.06, 0.10, -20, 50, 0.08, 25), w=(0.15,), crouch=(0.14,),
+          offset=(0.0, -0.10), pelvis=(-5, 22 if pace else 15, 0), trunk=(15, 20 if pace else 12, 0),
           grip=(0.14, -0.30, 0.54), shaft=(0.4, -0.8, -0.4), face=(1.0, 0.0, 0.0), pole=(-0.3, 0.8, -0.3),
           free=(0.24, 0.10, 0.60), freeDir=(0.1, 0.5, -0.8), look=(-1.0, -8.0, 0.4), ears=(0, 30, 0, 30)),
+        # follow-through: the right leg swings through
+        k(ld + 6, footL=(0.02, -0.30, -30, 15, 0, 8), footR=(-0.06, -0.20, -10, 20, 0.10, 10), w=(0.15,),
+          crouch=(0.12,), offset=(0.0, -0.12), pelvis=(0, 20 if pace else 14, 0), trunk=(12, 18 if pace else 10, 0)),
     ]
     # run-on, veering off the pitch (the game moves the root), then settle to a stand
-    runon = cycle_keys(JOG14, rel + 12, fol, **dict(BALL_HELD, grip=(-0.15, -0.10, 0.62)))
+    runon = cycle_keys(JOG14, ld + 11, fol, **dict(BALL_HELD, grip=(-0.15, -0.10, 0.62)))
     keys += runon
     keys += [
         k(settle - 12, footL=(0.09, -0.04, 8, 0, 0, 0), footR=(-0.09, 0.04, -8, 0, 0, 0), w=(0.5,), crouch=(0.05,),
@@ -967,15 +983,15 @@ def bowl_clip(name, kind):
         k(settle, footL=(0.09, -0.04, 8, 0, 0, 0), footR=(-0.09, 0.04, -8, 0, 0, 0), w=(0.5,), crouch=(0.04,),
           pelvis=(0, 5, 0), trunk=(0, 3, 0), grip=(-0.22, -0.16, 0.55), free=(0.24, -0.10, 0.55)),
     ]
-    ev = dict(gather=g, coil=c, plant=pl, release=rel, follow=fol, settle=settle)
+    ev = dict(gather=g, coil=c, takeoff=to, release=rel, plant=ld, follow=fol, settle=settle)
     return dict(name=name, sport='cricket', frames=settle + 1, face='focus', prop='none', events=ev,
-                notes=('Pace delivery: a fast run-up, a bounding gather, a side-on back-foot coil with the front arm '
-                       'high, the front-foot plant, release just past vertical with the chest turning to the batter, '
-                       'a long follow-through across the body and a run-on off the pitch. ' if pace else
-                       'Spin delivery: a short skipping run-up, a small hop, a more front-on coil, the arm high and '
-                       'the wrist turned at release, a short pivoting follow-through. ') +
-                      'In place (the game moves the root). events.release is the sync point; the other events are '
-                      'the phases of the Sixes bowler timeline.',
+                notes=('Pace delivery as a rabbit leap: a fast run-up, a bounding gather, a side-on load on the back '
+                       'foot, a spring (events.takeoff), release at the top of the leap with the arm straight over '
+                       'the top and the chest turning to the batter, landing on the front foot (events.plant), a '
+                       'follow-through across the body and a run-on off the pitch. ' if pace else
+                       'Spin delivery as a smaller leap: a skipping run-up, a hop, a more front-on load, a spring, '
+                       'release at the top with the wrist turned, land on the front foot, a short pivot. ') +
+                      'In place (the game moves the root). events.release is the sync point.',
                 keys=sorted(keys, key=lambda d: d['f']))
 
 
@@ -1353,6 +1369,10 @@ CELEBRATE_BAT = dict(name='celebrate_bat', sport='cricket', frames=72, face='hap
 FIELDING = [FIELD_READY, WALK, PICKUP_THROW, CATCH, RUN_CATCH, HIGH_CATCH, BOUNDARY_CATCH, DIVE_L, DIVE_R, DIVE_CATCH_L,
             DIVE_CATCH_R, SLIDE, FUMBLE, DROP, GROAN, DEJECTED, CELEBRATE, KEEPER_CROUCH, KEEPER_UP, KEEPER_TAKE,
             UMP_STAND, SIGNAL_FOUR, SIGNAL_SIX, SIGNAL_OUT, SIGNAL_WIDE, BACKING_UP, WALK_BAT, SLIDE_MISS, CELEBRATE_BAT, DIVE_DROP_L, DIVE_DROP_R]
+
+# clips that Smash also plays (its movement and reactions), so they go in the tennis clip file as well
+for _c in (RUN_TURN, DIVE_L, DIVE_R, SLIDE, CELEBRATE, DEJECTED, GROAN):
+    _c['games'] = ['cricket', 'tennis']
 
 BATTING = [FORWARD_DEFENCE, BACK_DEFENCE, STRAIGHT_DRIVE, ON_DRIVE, FLICK, LEG_GLANCE, SQUARE_CUT, LATE_CUT, PULL,
            HOOK, BACK_FOOT_PUNCH, SLOG, LEAVE]
