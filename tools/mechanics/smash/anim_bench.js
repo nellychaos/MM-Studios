@@ -28,7 +28,8 @@ function wantClip(L) {
   if (L.kind === 'smash') return 'smash';
   if (L.kind === 'volley' || (L.volley && L.kind === 'block')) return L.fore ? 'volley_fh' : 'volley_bh';
   if (L.kind === 'slice' && !L.fore) return 'backhand_slice';
-  return L.fore ? 'forehand' : 'backhand';
+  const low = L.z < 0.74 && R.players.H.acts.forehand_low; // the renderer's low clips (LOW_Z in render3d.js)
+  return L.fore ? (low ? 'forehand_low' : 'forehand') : (low ? 'backhand_low' : 'backhand');
 }
 
 let META = null, TOE_GROUND = null;
@@ -70,7 +71,7 @@ window.runBench = async (o) => {
         nextFrame += HZ / o.fps;
         draw(false);
         for (const who of ['H', 'O']) {
-          const pl = R.players[who], P = S.pl[who], b = pl.rt.bones, row = { clip: pl.cur, w: pl.w[pl.cur] || 0, sp: Math.hypot(P.vx, P.vy), t: S.tick, face: Math.abs(Math.atan2(Math.sin(pl.holder.rotation.y - Math.atan2(P.vx, -P.vy)), Math.cos(pl.holder.rotation.y - Math.atan2(P.vx, -P.vy)))) };
+          const pl = R.players[who], P = S.pl[who], b = pl.rt.bones, row = { clip: pl.cur, w: pl.w[pl.cur] || 0, sp: Math.hypot(P.vx, P.vy), t: S.tick, net: Math.abs(Math.atan2(Math.sin(pl.holder.rotation.y - (P.f > 0 ? Math.PI : 0)), Math.cos(pl.holder.rotation.y - (P.f > 0 ? Math.PI : 0)))), lat: Math.abs(P.vx * Math.cos(P.f > 0 ? Math.PI : 0) + P.vy * Math.sin(P.f > 0 ? Math.PI : 0)) / Math.max(1e-6, Math.hypot(P.vx, P.vy)), face: Math.abs(Math.atan2(Math.sin(pl.holder.rotation.y - Math.atan2(P.vx, -P.vy)), Math.cos(pl.holder.rotation.y - Math.atan2(P.vx, -P.vy)))) };
           for (const n of KEY) row[n] = wp(b[n]);
           hist[who].push(row); const H = hist[who], n = H.length;
           if (n >= 3) {
@@ -86,7 +87,7 @@ window.runBench = async (o) => {
               if (m[f].y < yMin + 0.0145 && c[f].y < yMin + 0.0145) {
                 const d = Math.hypot(c[f].x - m[f].x, c[f].z - m[f].z) / dtF / 60; // metres per 60 fps frame
                 (res.feet[c.clip] = res.feet[c.clip] || []).push(+d.toFixed(4));
-                if (/^(walk|run|sprint)$/.test(c.clip) && c.w > 0.9) (res.move[c.clip] = res.move[c.clip] || []).push([+(d * 60).toFixed(3), +c.sp.toFixed(2), +c.face.toFixed(2), +m.w.toFixed(2)]);
+                if (/^(walk|run|sprint|shuffle_L|shuffle_R)$/.test(c.clip) && c.w > 0.9) (res.move[c.clip] = res.move[c.clip] || []).push([+(d * 60).toFixed(3), +c.sp.toFixed(2), +c.face.toFixed(2), +m.w.toFixed(2), +c.net.toFixed(2), +c.lat.toFixed(2), f === 'toeL' ? 'L' : 'R']);
               }
             }
           }
@@ -117,7 +118,8 @@ window.clipSpeed = (name) => {
   for (const [n, a] of Object.entries(pl.acts)) { a.setEffectiveWeight(n === name ? 1 : 0); }
   pl.holder.position.set(0, 0, 0); pl.holder.rotation.set(0, 0, 0);
   const d = act.getClip().duration, dt = 1 / 240, rows = [];
-  for (let t = 0; t < d * 2; t += dt) { act.time = t % d; pl.mixer.update(0); pl.root.updateMatrixWorld(true);
+  const t0 = 1 / 30, len = d - t0; // the loop's keys run from frame 1 (1/30 s) to the end, which repeats frame 1
+  for (let t = 0; t < len * 2; t += dt) { act.time = t0 + (t % len); pl.mixer.update(0); pl.root.updateMatrixWorld(true);
     rows.push({ L: wp(pl.rt.bones.toeL), R: wp(pl.rt.bones.toeR) }); }
   const sp = [], min = { L: Math.min(...rows.map(r => r.L.y)), R: Math.min(...rows.map(r => r.R.y)) };
   for (let i = 1; i < rows.length; i++) for (const f of ['L', 'R']) { const a = rows[i - 1][f], b = rows[i][f];

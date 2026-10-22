@@ -49,7 +49,7 @@ try {
   const ch_ = all60.flatMap(x => x.pops.change), st = all60.flatMap(x => x.pops.steady), p99 = pct(st.map(p => p.pop), 0.99);
   const big = ch_.filter(p => p.pop > 3 * p99), tr = {}; for (const p of big) { const k = p.from + ' > ' + p.to; tr[k] = (tr[k] || 0) + 1; }
   sum.pops = { steadyP99: r3(p99), changeP99: r3(pct(ch_.map(p => p.pop), 0.99)), changeMax: r3(Math.max(...ch_.map(p => p.pop))), changes: ch_.length, over3x: big.length, worst: Object.entries(tr).sort((a, b) => b[1] - a[1]).slice(0, 10) };
-  sum.clipSpeed = {}; for (const n of ['walk', 'run', 'sprint']) sum.clipSpeed[n] = await ch.page.eval(`clipSpeed(${JSON.stringify(n)})`);
+  sum.clipSpeed = {}; for (const n of ['walk', 'run', 'sprint', 'shuffle_L', 'shuffle_R']) sum.clipSpeed[n] = await ch.page.eval(`clipSpeed(${JSON.stringify(n)})`);
   out.sum = sum; out.errors = ch.page.errors.slice(0, 10);
   const txt = JSON.stringify(argJson > 0 ? out : sum, null, 1);
   if (argJson > 0) fs.writeFileSync(process.argv[argJson + 1], txt); console.log(JSON.stringify(sum, null, 1));

@@ -201,7 +201,8 @@ function clipFor(P, sw) {
   if (pl && z >= C.hit.smashZ && (pl.volley || z >= 2.3) && !lobDrop) return 'smash';
   if (pl && pl.volley && !lobDrop) return fore ? 'volley_fh' : 'volley_bh';
   if (!fore && kind === 'slice') return 'backhand_slice';
-  return fore ? 'forehand' : 'backhand';
+  const low = pl && z < LOW_Z; // a low ball: the low clips meet it at 0.46 / 0.48 m drawn, the standard ones at 1.0 m
+  return fore ? (low ? 'forehand_low' : 'forehand') : (low ? 'backhand_low' : 'backhand');
 }
 // the player's racquet from kit3d.js on the hand_R_prop socket (the prop-socket frame needs no offset); null = no racquet
 function setRacquet(pl, id, strings) {
@@ -245,12 +246,17 @@ function strokeState(pl, P, S, hz) {
 // walk, run and sprint by ground speed: each cycle stores its ground `speed` at 1.0x, so the rate is the sim speed over
 // speed x SCOUT_SCALE and the feet do not slide. Moving backwards at a walking pace plays the walk in reverse, facing the net.
 const MOVE_SP = 0.35, BACK_SP = 2.2;
+const SHUFFLE = { maxSp: 3.0, side: 0.75 };                // side shuffle: below 3 m/s, when at least 75 percent of the motion is sideways to the net
+const LOW_Z = 0.74;                                       // contact below this: forehand_low / backhand_low (halfway between the clips' contact heights)
 const REACH_FREE = 0.05, REACH_STEP = 0.7;                // contact: the arm warp takes the first 0.05 m sideways; the body steps the rest (up to 0.7 m)
 const SLIDE = { dec: 7, sp: 1.5, hold: 0.3 };            // clay: the venue's slide-mark rule (venue3d.js footprints); the clip holds before the fall
 const TURN = { dec: 9, sp: 4.0, brake: 0.2, ground: 0.333, rate: 2.4 }; // run_turn: a hard stop from a sprint plays the braking steps (to `brake`); the lunge and the hop-turn play only if the run reverses
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const headingOf = (vx, vy) => Math.atan2(vx, -vy);       // the holder yaw that faces the sim direction (vx, vy); the model faces +Z
 const clipDur = (pl, n) => pl.acts[n] ? pl.acts[n].getClip().duration : 1;
+// a looping clip's keys run from frame 1 (t = 1/30) to its last frame, which repeats frame 1 (scout_anims.json time_note), so the
+// real cycle is [1/30, duration]. Played from 0 the clip holds frame 1 for 1/30 s every cycle and the feet stop while the body moves on
+const loopT0 = () => 1 / (meta.fps || 30), loopLen = (pl, n) => clipDur(pl, n) - loopT0(), loopAt = (pl, n, c) => loopT0() + c * loopLen(pl, n);
 function gaitFor(cur, sp) {                              // with hysteresis, so the gait does not flicker at a threshold
   if (cur === 'sprint') return sp > 2.3 ? 'sprint' : sp > 0.9 ? 'run' : 'walk';
   if (cur === 'run') return sp > 2.7 ? 'sprint' : sp > 0.8 ? 'run' : 'walk';
@@ -315,17 +321,21 @@ function updatePlayer(pl, P, S, st, ov, dt) {
       name = rc; time = e >= d * (rx.reps || 1) ? d - 1e-3 : e % d; look = false; if (rx.shout) shout = { text: rx.shout, t: (now - m.reactAt) / 1000 };
     }
     else if (sp > MOVE_SP) {
-      const rel = wrapA(hv - yawNet), back = Math.abs(rel) > 2.0 && sp < BACK_SP, g = back ? 'walk' : gaitFor(m.gait, sp);
-      if (pl.acts[g] && meta.clips[g].speed) {
-        m.gait = g; const d = clipDur(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
-        m.cyc = ((m.cyc + (back ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = m.cyc * d;
+      // sideways at a moderate pace: the side shuffle, facing the net (a tennis player keeps the chest to the net between shots)
+      const latL = vx * Math.cos(yawNet) + vy * Math.sin(yawNet), sh = latL > 0 ? 'shuffle_L' : 'shuffle_R'; // + = toward Scout's left (the model's +X)
+      const shuffle = sp < SHUFFLE.maxSp && Math.abs(latL) > SHUFFLE.side * sp && pl.acts[sh] && meta.clips[sh].speed;
+      const rel = wrapA(hv - yawNet), back = Math.abs(rel) > 2.0 && sp < BACK_SP, g = shuffle ? sh : back ? 'walk' : gaitFor(m.gait, sp);
+      if (shuffle) { m.gait = 'walk'; const d = loopLen(pl, g); m.cyc = ((m.cyc + dts * Math.abs(latL) / (meta.clips[g].speed * SCOUT_SCALE) / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc); yawT = yawNet; }
+      else if (pl.acts[g] && meta.clips[g].speed) {
+        m.gait = g; const d = loopLen(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
+        m.cyc = ((m.cyc + (back ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc);
         yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hv + Math.PI - yawNet))) : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
       }
     }
     if (name === 'idle') {
       if ((now - (vis.hopT || -1e9)) < 600 && pl.acts.split_step) { name = 'split_step'; time = (now - vis.hopT) / 1000; }
-      else if (S.phase === 'play' || S.phase === 'toss' || (S.phase === 'ready' && S.server !== pl.who)) { name = pl.acts.ready ? 'ready' : 'idle'; time = (now / 1000) % clipDur(pl, name); }
-      else time = (now / 1000) % clipDur(pl, 'idle');
+      else if (S.phase === 'play' || S.phase === 'toss' || (S.phase === 'ready' && S.server !== pl.who)) { name = pl.acts.ready ? 'ready' : 'idle'; time = loopAt(pl, name, (now / 1000 / loopLen(pl, name)) % 1); }
+      else time = loopAt(pl, 'idle', (now / 1000 / loopLen(pl, 'idle')) % 1);
     }
   }
   if (dts > 0) m.prevSp = sp;

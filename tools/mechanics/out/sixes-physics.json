@@ -122,6 +122,42 @@
    "tFront": 0.93,
    "zStumpsMed": 0.76
   },
+  "mystery @ aussie": {
+   "kind": "spin",
+   "kmh": 94,
+   "kmhMin": 94,
+   "kmhMax": 94,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 6,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -3.3,
+    "carrom": 3.1,
+    "top": 0.2
+   },
+   "bounceE": 0.61,
+   "keep": 0.84,
+   "tFront": 0.75,
+   "zStumpsMed": 0.67
+  },
+  "bouncer @ aussie": {
+   "kind": "pace",
+   "kmh": 155,
+   "kmhMin": 132,
+   "kmhMax": 161,
+   "releaseZ": 2.3,
+   "swingCm": 20,
+   "driftCm": null,
+   "seamDeg": 0.36,
+   "seamDegP90": 0.65,
+   "turnDeg": null,
+   "bounceE": 0.85,
+   "keep": 0.94,
+   "tFront": 0.45,
+   "zStumpsMed": 1.91
+  },
   "machine @ english": {
    "kind": "pace",
    "kmh": 83,
@@ -244,6 +280,42 @@
    "tFront": 0.94,
    "zStumpsMed": 0.54
   },
+  "mystery @ english": {
+   "kind": "spin",
+   "kmh": 94,
+   "kmhMin": 94,
+   "kmhMax": 94,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 6,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -3.2,
+    "carrom": 3,
+    "top": 0.2
+   },
+   "bounceE": 0.49,
+   "keep": 0.81,
+   "tFront": 0.75,
+   "zStumpsMed": 0.49
+  },
+  "bouncer @ english": {
+   "kind": "pace",
+   "kmh": 155,
+   "kmhMin": 132,
+   "kmhMax": 161,
+   "releaseZ": 2.3,
+   "swingCm": 32,
+   "driftCm": null,
+   "seamDeg": 0.5,
+   "seamDegP90": 0.92,
+   "turnDeg": null,
+   "bounceE": 0.68,
+   "keep": 0.92,
+   "tFront": 0.45,
+   "zStumpsMed": 1.51
+  },
   "machine @ subcontinent": {
    "kind": "pace",
    "kmh": 83,
@@ -365,6 +437,42 @@
    "keep": 0.69,
    "tFront": 0.95,
    "zStumpsMed": 0.47
+  },
+  "mystery @ subcontinent": {
+   "kind": "spin",
+   "kmh": 94,
+   "kmhMin": 94,
+   "kmhMax": 94,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 5,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -5.8,
+    "carrom": 5.4,
+    "top": 0.4
+   },
+   "bounceE": 0.46,
+   "keep": 0.76,
+   "tFront": 0.76,
+   "zStumpsMed": 0.43
+  },
+  "bouncer @ subcontinent": {
+   "kind": "pace",
+   "kmh": 155,
+   "kmhMin": 132,
+   "kmhMax": 161,
+   "releaseZ": 2.3,
+   "swingCm": 16,
+   "driftCm": null,
+   "seamDeg": 0.22,
+   "seamDegP90": 0.4,
+   "turnDeg": null,
+   "bounceE": 0.63,
+   "keep": 0.9,
+   "tFront": 0.45,
+   "zStumpsMed": 1.4
   }
  },
  "lengths": {
@@ -431,6 +539,28 @@
     "zFront": 1.93
    }
   },
+  "bouncer @ aussie": {
+   "full (0-3.5 m)": {
+    "n": 67,
+    "zStumps": 0.4,
+    "zFront": 0.21
+   },
+   "good (3.5-6 m)": {
+    "n": 149,
+    "zStumps": 0.83,
+    "zFront": 0.64
+   },
+   "back of a length (6-8 m)": {
+    "n": 22,
+    "zStumps": 1.01,
+    "zFront": 0.81
+   },
+   "short (8-12 m)": {
+    "n": 324,
+    "zStumps": 2.27,
+    "zFront": 2.04
+   }
+  },
   "machine @ english": {
    "full (0-3.5 m)": {
     "n": 172,
@@ -494,6 +624,28 @@
     "zFront": 1.52
    }
   },
+  "bouncer @ english": {
+   "full (0-3.5 m)": {
+    "n": 67,
+    "zStumps": 0.33,
+    "zFront": 0.17
+   },
+   "good (3.5-6 m)": {
+    "n": 140,
+    "zStumps": 0.67,
+    "zFront": 0.51
+   },
+   "back of a length (6-8 m)": {
+    "n": 22,
+    "zStumps": 0.79,
+    "zFront": 0.65
+   },
+   "short (8-12 m)": {
+    "n": 324,
+    "zStumps": 1.77,
+    "zFront": 1.6
+   }
+  },
   "machine @ subcontinent": {
    "full (0-3.5 m)": {
     "n": 171,
@@ -555,6 +707,28 @@
     "n": 99,
     "zStumps": 1.54,
     "zFront": 1.4
+   }
+  },
+  "bouncer @ subcontinent": {
+   "full (0-3.5 m)": {
+    "n": 66,
+    "zStumps": 0.3,
+    "zFront": 0.16
+   },
+   "good (3.5-6 m)": {
+    "n": 139,
+    "zStumps": 0.61,
+    "zFront": 0.48
+   },
+   "back of a length (6-8 m)": {
+    "n": 22,
+    "zStumps": 0.74,
+    "zFront": 0.6
+   },
+   "short (8-12 m)": {
+    "n": 324,
+    "zStumps": 1.64,
+    "zFront": 1.48
    }
   }
  },
@@ -1291,28 +1465,28 @@
    "sigmaMs": 87.8,
    "halfSpeedMs": 73.1,
    "missMs": 224,
-   "ringGreenMs": 21.6
+   "ringGreenMs": null
   },
   "intermediate": {
    "level": 0.6,
    "sigmaMs": 55.4,
    "halfSpeedMs": 46.2,
    "missMs": 140,
-   "ringGreenMs": 21.6
+   "ringGreenMs": null
   },
   "advanced": {
    "level": 0.35,
    "sigmaMs": 47.3,
    "halfSpeedMs": 39.4,
    "missMs": 140,
-   "ringGreenMs": 21.6
+   "ringGreenMs": null
   },
   "elite": {
    "level": 0.1,
    "sigmaMs": 39.2,
    "halfSpeedMs": 32.7,
    "missMs": 140,
-   "ringGreenMs": 21.6
+   "ringGreenMs": null
   },
   "swingMs": {
    "hopaburra": {
