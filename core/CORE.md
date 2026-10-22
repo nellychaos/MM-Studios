@@ -2,7 +2,9 @@
 
 The shared platform for MM Studios games: Scout Sixes (cricket) and Scout Smash (tennis). One daily-challenge model, one player across all games, one set of boards and clubs, and one design system. Written so the Grok bot that builds Sixes can adopt it without access to this repo. The plan behind it is `PLATFORM.md`.
 
-Version 0.2.0 (2026-10-21).
+Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static builds, the `afterCard` slot, the leave rule (`running`, `leave`, `onResume`), the shared screen parts, the scorebug spec, Sixes run-outs (`W<n>`), dated daily pools, and the guide kit.
+
+**Caching:** a game's service worker must load `core/*.js` and `core/brand/*.css` network first, like its own code. Only fonts, images and audio may come from the cache first. Otherwise a player keeps an old core after a deploy.
 
 ## What is in it
 
@@ -12,8 +14,9 @@ Version 0.2.0 (2026-10-21).
 | `mm-studios-core.js` | Logic, no DOM: days and seeds, device storage, accounts, the server store, social calls, share text with the copy-rule check |
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
+| `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (56 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (71 checks) |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -63,6 +66,8 @@ Each game defines:
 | `divisions`, `division(rec)` | Separate boards (Smash: Pro and Assisted) |
 
 `MMStudiosGames.today('smash')` gives today's daily for any page.
+
+**Changing a daily pool.** Smash keeps its opponents in `daily.pools`, a list of `{ from, pool, surfaces }`. A day uses the last entry whose `from` is on or before it, so a new pool never changes a past day. To add opponents: append an entry with a `from` date that is still in the future when the change is live in every place (the game, the hub, the server), usually the next Monday UTC. Never edit or remove an old entry. `smash/config.js` must hold the same list, and `smash/daily.js` must choose the pool the same way; conformance compares all three and proves that a new entry keeps every earlier day.
 
 **Sixes Daily Field** (Nelson, 2026-10-21): the date fixes the ground (`kolkata`, `nw8`, `mcg`) and a two-bowler attack, the same for every batter. The player picks only the bat and the helper level. Pro and Assisted boards, as in Smash. `describe` returns `{ ground, attack, headline: '12 balls, 3 wickets', context: 'Melbourne Test', label: 'Daily Field' }`. The record is `{ key, no, runs, wkts, balls, ground, venueLabel, bowlerName, bat, helper, log }`, where `log` has one entry per ball: the runs, `'W'` for a wicket, or `'W<n>'` for a wicket after n completed runs (a run-out, for example `'W2'`). The strip shows `W2`. An innings ends at 12 balls or 3 wickets. In `sixes/config.js` (branch `sixes`) the grounds are the keys of `venues` (`kolkata`, `nw8`, `mcg`, plus `nets`), the bowler types are the keys of `bowlers`, and each ball's seed is the daily seed + ball number x 7919. When that file reaches `main`, conformance gets a drift check against it, as Smash has.
 
@@ -144,6 +149,13 @@ The core works on a static site with no API, for example a playtest build of one
 CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug-r`, `--mms-bug-cell-r`, `--mms-bug-tag-r`. Classes for a page-element scorebug: `mms-bug`, `mms-bug__rows`, `mms-bug__row`, `mms-bug__name` (`--scout`), `mms-bug__done` (`--won`), `mms-bug__score`, `mms-bug__tag` (`--scout`). For a canvas scorebug: `MMStudiosUI.BUG` holds the same numbers and colours.
 
 **The toast in a match.** Set `--mms-toast-bottom` on `:root` (for example `120px`) while a bottom prompt is on screen, so the toast sits above it. Reset it after the match.
+
+**The guided first match** (`mm-studios-guide.js`, from the Smash onboarding work):
+
+- `MMStudiosGuide.runner({ key: 'mms.guide.<game>', steps: [{ id, target }], store })`: `begin(fresh)`, `mark(k)`, `miss()`, `met()`, `nudge()`, `next()`, `skip()`, `finish()`, `status()` ('new', 'part' or 'done'), `on(fn)`. It saves after each step, never inside one, so a reload carries on from the step it was on. `store` is a core storage function (`MMStudios.browserBackend()`, the default when the core is loaded) or `{ get, set }`. It runs in Node, so a game can test its steps.
+- `MMStudiosGuide.ghost`: canvas hints in screen pixels, in Carrot Orange and Snow Bunny: `swipe`, `pad`, `tap` (and double tap), `pulse`, `release`, `key`, `keys`, `wasd`, `groundRing`, `caption`.
+- `MMStudiosGuide.card({ onSkip, parent })`: the step card (`mms-guide` classes in the stylesheet): `set({ kicker, title, text, marks, goal, met, nudge, skip })`, `show(on)`, `place(top, left, width)`, `bottom()`. The game places it clear of its HUD.
+- The game keeps its own steps: how each one is set up, what counts toward its target, its words and its ghost.
 
 **The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.
 
