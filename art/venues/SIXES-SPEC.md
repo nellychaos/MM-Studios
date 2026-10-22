@@ -96,9 +96,9 @@ Wear is in two stages, as on the Smash grass: thin and discoloured first, bare a
 
 ## 6b. The sky
 
-The sky is the one photoreal part of the background (`STYLE.md` section 4.1): a CC0 HDRI, tone-mapped offline into a small equirect of the upper hemisphere (6-50 KB). The venue turns it to match its key light, takes the fog and air colours from its horizon, and cuts its contrast near the horizon, where the ball is seen in the air. Kolkata uses the cloudy night sky, London NW8 the overcast sky, Melbourne the clear day sky. Copy `sky_melbourne_night`, `sky_sw19` and `sky_melbourne_day` (`_2k` for phones, `_4k` for desktop) with the other textures.
+The sky is the one photoreal part of the background (`STYLE.md` section 4.1): a CC0 HDRI, tone-mapped offline into a small equirect of the upper hemisphere (6-50 KB). The venue turns it to match its key light, takes the fog and air colours from its horizon, and cuts its contrast near the horizon, where the ball is seen in the air. Kolkata uses the cloudy night sky, London NW8 the overcast sky, Melbourne the clear day sky. Nether Snuffling grades the clear day sky warmer, and Bridgetown grades the dusk sky pinker and more saturated (`ATMOS` `tint` and `sat`), so they need no new files. Copy `sky_melbourne_night`, `sky_sw19` and `sky_melbourne_day` (`_2k` for phones, `_4k` for desktop) with the other textures.
 
-## 7. The three grounds (and the nets)
+## 7. The grounds (and the nets)
 
 City labels only. No event, club or sponsor names, no real logos (`LEGAL-NAMES.md`).
 
@@ -108,6 +108,8 @@ City labels only. No event, club or sponsor names, no real logos (`LEGAL-NAMES.m
 | **London NW8** (`nw8`) | Test, cloud cover | A red-brick pavilion with cream trim and two towers behind the far sightscreen, cream stands, a green-top strip, a grey cloudy sky, a tree line and one spire |
 | **Melbourne** (`mcg`) | Test, hot clear day | A big navy and grey bowl, six light towers, a white sightscreen, a hard, bare strip, a low city skyline, a clear blue sky |
 | **Nets** (`nets`, built 2026-10-21) | Practice | A club ground: a low grass bank in mown bands in place of stands, no crowd and no boards, a timber clubhouse beyond the far bank, practice net lanes round the batter's end (poles outlined as L1, netting as a light veil; desktop adds a lane each side), a worn practice strip, the clear day sky. `venue.backNet` hides itself when the camera is behind it |
+| **Nether Snuffling** (`village`, built 2026-10-22) | Village green, Sunday afternoon | No stands and no boards: a low grass bank with spectators in striped deckchairs and on rugs, a hedge on top of the bank and fields past it, big oaks (the ends behind the sightscreens stay open), a cream timber pavilion with a white veranda, a clock cupola and a flag square of the wicket, a timber score hut beside the far sightscreen, a tree line with cottages and a church spire, a slow strip with live grass. Red ball (BUCKS) |
+| **Bridgetown** (`bridgetown`, built 2026-10-22) | T20 at sunset, lights on | Low stands with blue seats and pastel canopies (coral, mint, cream, sky blue, pink, one colour for each bay), no stand on the sunset side: a grass bank, a beach and the sea with a glitter path under the sun, palms round the outside, four light towers, green hills and pastel houses on the skyline, a hard, true strip, a dashed fielding circle, a black sightscreen. White ball (BOOMERANG) |
 
 ## 8. Budgets
 
@@ -119,6 +121,8 @@ The same two tiers as Smash (`STYLE.md` section 9). Measured with the reference 
 | London NW8 | desktop | 27 | 245k | 31.5 MB |
 | Melbourne | desktop | 28 | 327k | 31.5 MB |
 | Kolkata | phone (390 x 844) | 28 | 112k | 11.5 MB |
+| Nether Snuffling | desktop / phone | 24 / 23 | 68k / 30k | 31.5 / 11.5 MB |
+| Bridgetown | desktop / phone | 24 / 23 | 157k / 58k | 31.5 / 11.5 MB |
 
 Limits: phone 40 calls, 150k triangles, 12 MB venue textures; desktop 80 calls, 400k triangles, 48 MB. Most triangles are crowd dots; lower `rows` or raise the dot spacing first if a device struggles. A frame-rate check on real phones is still to do.
 

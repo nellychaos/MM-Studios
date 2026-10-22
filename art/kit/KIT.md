@@ -67,7 +67,7 @@ Added 2026-10-21 at the request of the Sixes rebuild session (approved by Nelson
 |---|---|
 | `buildBat(THREE, id, { lod })` | One of the three bats (`hopaburra` KOOKALAUGHA Kahuna Carrot, `greynibbles` GRAY-NUZZLES Scoop Thump, `mrb` MRB Big Dig; the ids of `sixes/config.js` `bats`) for `hand_R_prop`: the Sixes blade profile per bat (peak, depth, edge from the spec: `sweetPos` and `edgeMm`), the face, edge and back livery atlas, a ribbed grip. In the socket frame of `prop_bat`: the grip end at y -0.09, the shoulders at 0.235, the toe at 0.795, the face +Z, so the contact points of the batting clips are unchanged. One mesh on one atlas plus one outline hull: 2 draw calls, 5.4k triangles with the outline. `userData.sweetY` gives the middle along +Y |
 | `batHeroCanvas(id, W, H)` | The bat menu picture (face and edge), as in Sixes. `liveryCanvas(id)` is the small sticker swatch |
-| `cricketBallFor(ground, format)` | `kolkata` or T20: BOOMERANG white; `nw8`: BUCKS red; `mcg`: BOOMERANG Turf red; `nets`: NETTLES |
+| `cricketBallFor(ground, format)` | `kolkata`, `bridgetown` or T20: BOOMERANG white; `nw8` and `village`: BUCKS red; `mcg`: BOOMERANG Turf red; `nets`: NETTLES |
 | `cricketBallMaterial(THREE, ground or { style, colour })` | The unlit in-game ball (a brighter leather than the hero, the seam and the stamp, so the spin shows). Use with `decorateBall(THREE, ball, { color: null, outline: CRICKET_BALL.red.outline })` (or `.white.outline`) and `ballMinSize` from `venue3d.js` |
 | `spinMesh(mesh, ax, ay, az, dt)` | Turns any mesh about a spin axis given in three.js world space (rad/s, capped at 22 rad/s): for a sim in any frame |
 | `cricketBallHero(THREE, el, { ground, size })` | The lit menu ball with leather, seams and gold foil, as in Sixes |
