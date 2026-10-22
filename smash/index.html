@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A0805">
 <title>Scout Smash</title>
 <meta name="description" content="Tennis with Scout. A daily tiebreak, real tennis scoring and real racquet physics. Published by MM Studios.">
@@ -45,7 +45,7 @@
   canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
   #gl, #cv { position: fixed; inset: 0; }
   #safe { position: fixed; left: 0; top: 0; width: 1px; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); visibility: hidden; pointer-events: none; }
-  #menu { position: fixed; inset: 0; z-index: 20; display: flex; overflow: auto; overscroll-behavior: contain; background: var(--mms-scrim); padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); touch-action: pan-y; }
+  #menu { position: fixed; inset: 0; z-index: 20; display: flex; overflow: auto; overscroll-behavior: contain; background: var(--mms-scrim); padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); touch-action: pan-y pinch-zoom; }
   #menu.hide { display: none; }
   .screen { display: none; width: min(var(--mms-col), 100%); margin: auto; }
   .screen.wide { width: min(640px, 100%); }
@@ -92,23 +92,30 @@
   .sm-help .mms-kicker { margin-bottom: var(--mms-s2); }
   #s-howto[data-mode='touch'] [data-for='keys'], #s-howto[data-mode='keys'] [data-for='touch'] { display: none; }
   .mms-hudb button:focus-visible { outline: 2px solid var(--mms-orange); outline-offset: 2px; }
+  /* access (ACCESSIBILITY.md): the core (MMStudios.access, mm-studios.css) has the settings, the zoom, the radio-group tabs and the 44 px targets */
+  .sm-rows .mms-tabs[role='radiogroup'] .mms-tab { min-width: 64px; } /* On/Off: wide enough to hit */
+  .sm-group .mms-opt:last-child { border-bottom: 1px solid var(--mms-paper-line); }
+  .sm-balls i:not(.ok) { border-radius: 0; background: var(--mms-bad); clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); } /* missed: a cross, not only red */
+  #menu .sm-label { color: var(--mms-ink-2); } /* a kicker on the scrim, not on a plate */
+  html[data-mms-text='large'] .mms-guide { zoom: 1.25; } /* the step card with the HUD at 125% (game.js places it with the HUD's numbers) */
 </style>
 </head>
 <body>
-<canvas id="gl"></canvas>
-<canvas id="cv"></canvas>
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="cv" role="img" aria-label="The court. The score and the calls are read out after each point."></canvas>
 <div id="safe" aria-hidden="true"></div>
-<div class="mms-hudb" id="hudb" role="toolbar" aria-label="Game controls">
+<div id="sr" class="mms-sr" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="mms-hudb" id="hudb" role="group" aria-label="Game controls">
   <button id="bCam" aria-label="Change camera" title="Camera (C)"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="bSound" aria-label="Sound" aria-pressed="true" title="Sound (M)"></button>
   <button id="bMenu" aria-label="Pause" title="Pause (Esc)"><svg class="mms-icon" viewBox="0 0 24 24" style="stroke-width:3"><path d="M9 6v12M15 6v12"/></svg></button>
 </div>
 <div id="menu" class="mms">
   <!-- title: the MM Studios title screen (core/mm-studios-ui.js): logo, daily card, streak, call to action, buttons, links -->
-  <section class="screen on" id="s-title"><div id="titleMount"></div></section>
+  <section class="screen mms-scale on" id="s-title"><div id="titleMount"></div></section>
 
   <!-- boards: the MM Studios boards for Smash (Today, Friends, Clubs, Week) -->
-  <section class="screen" id="s-board">
+  <section class="screen mms-scale" id="s-board">
     <div class="mms-col" data-game="smash">
       <header class="mms-head"><button class="mms-back" data-back aria-label="Back"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Daily Tiebreak</p><h1 class="mms-h1">Boards</h1></header>
       <div id="boardMount"></div>
@@ -117,22 +124,22 @@
   </section>
 
   <!-- the daily result: the MM Studios result card, plus the match stats -->
-  <section class="screen" id="s-mresult"><div id="mresultMount"></div></section>
+  <section class="screen mms-scale" id="s-mresult"><div id="mresultMount"></div></section>
 
   <!-- practice: free practice and the drills, with stars -->
-  <section class="screen" id="s-practice"><div class="mms-col" id="practiceMount" data-game="smash"></div></section>
+  <section class="screen mms-scale" id="s-practice"><div class="mms-col" id="practiceMount" data-game="smash"></div></section>
 
   <!-- stats: the daily, matches, shots, records and drills on this device (stats.js); it took over the old Results screen -->
-  <section class="screen" id="s-stats"><div class="mms-col" id="statsMount" data-game="smash"></div></section>
+  <section class="screen mms-scale" id="s-stats"><div class="mms-col" id="statsMount" data-game="smash"></div></section>
 
   <!-- kit and match: a stepped flow (opponent, surface, format, kit), as in Sixes -->
-  <section class="screen" id="s-setup"><div class="mms-col" id="setupMount" data-game="smash"></div></section>
+  <section class="screen mms-scale" id="s-setup"><div class="mms-col" id="setupMount" data-game="smash"></div></section>
 
   <!-- settings: helper, sound, graphics, camera -->
-  <section class="screen" id="s-settings"><div class="mms-col" id="settingsMount" data-game="smash"></div></section>
+  <section class="screen mms-scale" id="s-settings"><div class="mms-col" id="settingsMount" data-game="smash"></div></section>
 
   <!-- how to play: touch or keyboard and mouse (a tab for each, set to the device first) -->
-  <section class="screen wide sm-help" id="s-howto">
+  <section class="screen mms-scale wide sm-help" id="s-howto">
     <div class="mms-col mms-col--wide" data-game="smash">
       <header class="mms-head"><button class="mms-back" data-back aria-label="Back"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Scout Smash</p><h1 class="mms-h1">How to play</h1></header>
       <div id="tutHelp"></div>
@@ -202,13 +209,13 @@
   </section>
 
   <!-- the match result (not the daily) -->
-  <section class="screen" id="result"><div id="resultMount"></div></section>
+  <section class="screen mms-scale" id="result"><div id="resultMount"></div></section>
 
   <!-- the end of the guided first match: the daily card -->
-  <section class="screen" id="s-tutdone"><div id="tutMount"></div></section>
+  <section class="screen mms-scale" id="s-tutdone"><div id="tutMount"></div></section>
 
   <!-- the drill result -->
-  <section class="screen" id="s-drill"><div id="drillMount"></div></section>
+  <section class="screen mms-scale" id="s-drill"><div id="drillMount"></div></section>
 </div>
 <script src="config.js"></script>
 <script src="physics.js"></script>
@@ -216,6 +223,7 @@
 <script src="sim.js"></script>
 <script src="scoring.js"></script>
 <script src="audio.js"></script>
+<script src="a11y.js"></script>
 <script src="../core/games.js"></script>
 <script src="../core/mm-studios-core.js"></script>
 <script src="../core/mm-studios-ui.js"></script>
