@@ -75,7 +75,7 @@ export function createMenu(opts) {
   }
   function startGame(extra = {}) {
     const s = state.settings;
-    const C = getC(), payload = { mode: state.mode, tier: HELPERS[state.helper], helper: state.helper, attack: state.mode === 'nets' ? null : C.tiers[state.tier].bowlers, venue: state.venue, bat: state.bat, scheme: s.scheme, quality: s.quality, camera: s.camera,
+    const C = getC(), payload = { mode: state.mode, tier: HELPERS[state.helper], helper: state.helper, attack: C.tiers[state.tier].bowlers, /* v27.2 the nets take the Bowling choice too (Beginner: the machine) */ venue: state.venue, bat: state.bat, scheme: s.scheme, quality: s.quality, camera: s.camera,
       sensitivity: s.sensitivity, sound: s.sound, volMaster: s.volMaster, volSfx: s.volSfx, volCrowd: s.volCrowd, volCalls: s.volCalls, ...extra };
     if (store) {
       store('ss_tier', state.tier); if (payload.mode !== 'daily') store('ss_venue', payload.venue); store('ss_bat', payload.bat); store('ss_helper', state.helper);

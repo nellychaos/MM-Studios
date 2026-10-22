@@ -5,6 +5,7 @@ import { createFieldDirector, setKit } from './fielders.js';
 import { buildScout, applyFrame, toonGradient, outlineMaterial, loadScoutAssets } from './scout.js';
 import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from './anim.js';
 import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
+import { buildMachine } from './venues/nets.js'; // the Grok bowling machine (v27.2: the venue3d nets had none)
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
 import { createNetsUI } from './ui/nets.js';
@@ -120,6 +121,11 @@ function syncBlobs() { let n = 0; for (const o of blobProxies) { if (!o.visible 
 const trailN = 22; const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 3), 3));
 const trailMat = new THREE.LineBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.45, depthWrite: false }); const ballTrail = new THREE.Line(trailGeo, trailMat); ballTrail.frustumCulled = false; scene.add(ballTrail);
 const trailBuf = [];
+// v27.2 the ball is drawn 1.6x real size (the Grok build's 0.058 m read), visual only: the sim keeps C.ballR; the soft floor sits on top
+const BALL_VIS = 1.6;
+// v27.2 the nets bowling machine at the bowler's crease, where the Grok nets ground had it; the nets show it while 'Machine' is on
+const netsMachine = buildMachine(THREE); netsMachine.position.copy(t3(0.6, C0.releaseY - 0.35, 0)); netsMachine.visible = false; scene.add(netsMachine);
+window.__netsSetMachine = on => { netsMachine.visible = !!on; };
 let scoutShadow = null; const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
 // the bowler's-end stumps: the kit set, static (the striker's end above keeps its physics for the bowled clatter). The kit is Y-up.
 const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group); if (matchMedia('(pointer: coarse)').matches) farStumps.group.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.BackSide) o.visible = false; });
@@ -299,7 +305,7 @@ window.__render3d = (G, cam, C) => {
   if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(C.ballR, S.ball.z)));
     // spin the seam (presentation only): backspin for pace, side spin by the wrist for spin, over-spin along the flight after the bat
     { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1; if (S.hit) spinMesh(ball, B.vy / sp, B.vx / sp, 0, dt * 15); else if (S.d.kind === 'pace') spinMesh(ball, -1, 0, 0, dt * 20); else spinMesh(ball, 0, Math.sign(S.d.tell.wrist || 1), 0, dt * 18); }
-    ball.scale.setScalar(1); ballDeco.setResolution(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, innerHeight, C.ballR, { soft: true }));
+    ball.scale.setScalar(BALL_VIS); ballDeco.setResolution(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, innerHeight, C.ballR * BALL_VIS, { soft: true }));
     // stronger contact shadow: larger & darker when ball is low so height reads against grass
     ballShadow.position.set(ball.position.x, ball.position.y, 0.02); const h = Math.max(0, S.ball.z); ballShadow.scale.setScalar(1.15 + h * 0.22); ballShadow.material.opacity = Math.max(0.28, 0.92 - h * 0.16);
     if (S.phase === 'flight' || S.phase === 'hit') { trailBuf.push(ball.position.x, ball.position.y, ball.position.z); while (trailBuf.length > trailN * 3) { trailBuf.shift(); trailBuf.shift(); trailBuf.shift(); }

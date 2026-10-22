@@ -35,6 +35,21 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 | Launch screens and `og.png` in the Plate design | Smash session | Later; the old ones stay until then |
 | Sixes text on the cricket boards | Venue session | Done (86bd92e); the share build passes |
 
+## Difficulty restored (v27.2, 2026-10-22)
+
+Nelson found batting harder after the rebuild. The sim was unchanged; three rebuild changes caused it, and are fixed:
+
+| | Grok build (492edc5) | Rebuild before the fix | Now |
+|---|---|---|---|
+| Assist, free innings, Beginner bowling (helper Hints) | 1.6 (from the bowler's tier) | 0.6 (from the helper) | 1.6 (the higher of the two) |
+| Miss window, Beginner | 0.224 s | 0.140 s | 0.224 s |
+| Nets bowler (menu, default Beginner) | machine, 23 m/s | trundler, 30 m/s | machine, 23 m/s |
+| Nets machine model | drawn | missing (the ball came out of empty air) | drawn (the Grok model at the bowler's crease) |
+| Ball radius on screen, desktop, 11 m | 10.2 px | 6.3 px | 9.9 px (drawn 1.6x real, soft floor on top) |
+| Ranked daily assist (helper Hints) | not in the Grok build | 0.6 | 0.6 (the helper's level; boards are split by helper) |
+
+qa_tiers.js (2000 balls per bowler) hits its targets at every level. Frame rate 60 fps headless in both builds.
+
 ## Known gaps
 
 - Draw calls (2026-10-22, every frame over 40 s of the demo, headless): the player shadows are one instanced mesh now (was one plane per player, 14 calls). Phone median 56 to 42, maximum 59 to 45, at all three grounds (Melbourne 33-45, Kolkata 35-45, London NW8 34-44); 52-55% of frames are still over the guideline of 40. Desktop median 80 to 66, maximum 89 to 75. The rest is the venue (14 calls, venue session) and one skinned mesh per player, which cannot share a call. The earlier single-frame numbers (40-49 phone) were low. No real-device frame rate yet (the same is true for Smash).
