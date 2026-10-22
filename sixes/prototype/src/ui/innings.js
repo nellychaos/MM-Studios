@@ -1,6 +1,6 @@
 // Ball-by-ball innings record + cricket notation helpers (shared by HUD and scorecard). Observer only: never writes to G or the sim.
 export const BAT_NAMES = ['Scout', 'Partner', 'No. 3', 'No. 4', 'No. 5'];
-export const BOWL_ABBR = { machine: 'MCH', trundler: 'RM', quick: 'RFM', offspin: 'OB', express: 'RF', legspin: 'LB' };
+export const BOWL_ABBR = { machine: 'MCH', trundler: 'RM', quick: 'RFM', offspin: 'OB', clubspin: 'OB', express: 'RF', legspin: 'LB' };
 export const overs = b => `${Math.floor(b / 6)}.${b % 6}`;
 export const pun = (id, venue, C) => (window.__bowlerPun ? window.__bowlerPun(id, venue) : (C && C.bowlers[id] ? C.bowlers[id].name : id));
 const fielderOf = how => { const m = /\(([^)]+)\)/.exec(how || ''); return m ? m[1] : ''; };

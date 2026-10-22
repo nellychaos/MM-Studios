@@ -42,6 +42,7 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | Glenn McGrass | bowler | Sixes | |
 | Dale Burrow | bowler | Sixes | |
 | Muttiah Muralitwitch | bowler | Sixes | |
+| Saqlain Mustard | bowler (club off-spin, Intermediate) | Sixes | |
 | Jasprit Binkrah | bowler | Sixes | |
 | Shane Lawn | bowler | Sixes | |
 | Anil Crumble | bowler | Sixes | |

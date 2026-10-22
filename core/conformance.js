@@ -117,7 +117,8 @@ if (Smash) {
       const base = Object.fromEntries([...obj('BOWLER_PUNS').matchAll(/(\w+): '([^']+)'/g)].map(m => [m[1], m[2]]));
       const GROUND = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }, at = {};
       for (const m of obj('VENUE_PUNS').matchAll(/(\w+): \{([^}]*)\}/g)) at[GROUND[m[1]]] = Object.fromEntries([...m[2].matchAll(/(\w+): '([^']+)'/g)].map(x => [x[1], x[2]]));
-      ok(JSON.stringify(base) === JSON.stringify(X.cast) && JSON.stringify(at) === JSON.stringify(X.castAt), 'the registry Sixes bowlers match sixes/prototype/src/formats.js');
+      const sorted = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k] && typeof o[k] === 'object' ? JSON.parse(sorted(o[k])) : o[k]])); // key order does not matter
+      ok(sorted(base) === sorted(X.cast) && sorted(at) === sorted(X.castAt), 'the registry Sixes bowlers match sixes/prototype/src/formats.js (in any order)');
       const t = M.Games.today('sixes', '2026-10-22'); ok(t.bowlers.split(' and ').length === 2, `today's Sixes attack has names: ${t.context}, ${t.bowlers}`); } }
   { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline', 'dayState'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
     ok(M2, 'every game in the registry defines launch, name, mode, rankKey, summary, context, result, strip, check and minSeconds'); }
