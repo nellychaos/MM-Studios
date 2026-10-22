@@ -38,8 +38,8 @@ The server replays ranked dailies with each game's sim (`api/_lib/replay/`): for
 
 The physics of both games is mostly inside the real-world ranges. The biggest problems were visual, and the main one is fixed on this branch.
 
-1. **Fixed (render): the racquet missed the ball on screen.** At the tick the sim hits the ball, Scout's racquet was 0.80 m (serve), 0.62 m (smash), 0.44 m (forehand) and 0.29 m (backhand) from it (medians). The stroke clips were timed to the swing's ideal moment, not to the real contact, so every timing error put the racquet somewhere else. Now the clip's contact frame lands on the real contact tick, the arm reaches for the contact point (not the ball flying away), and on a serve or smash the body steps and jumps to the sim's height. Medians now: serve 0.05 m, forehand 0.05 m, smash 0.04 m, backhand slice 0.01 m, backhand 0.13 m (low backhands are beyond the arm: an art request).
-2. **Art requests (render):** the run and sprint clips carry the wrong speed in `scout_anims.json` (in place, their feet move at 1.04 and 1.90 m/s; the file says 1.33 and 4.94 m/s), so the feet slide at 35 to 40 percent of the ground speed in Smash and Sixes. A tennis side shuffle and low forehand and backhand clips are missing. Sent to the Scout model session.
+1. **Fixed (render): the racquet missed the ball on screen.** At the tick the sim hits the ball, Scout's racquet was 0.80 m (serve), 0.62 m (smash), 0.44 m (forehand) and 0.29 m (backhand) from it (medians). The stroke clips were timed to the swing's ideal moment, not to the real contact, so every timing error put the racquet somewhere else. Now the clip's contact frame lands on the real contact tick, the arm reaches for the contact point (not the ball flying away), and on a serve or smash the body steps and jumps to the sim's height. Medians now (full run, 361 contacts): serve 0.05 m, forehand 0.07 m, smash 0.04 m, backhand slice 0.01 m, backhand 0.13 m (low backhands are beyond the arm: an art request).
+2. **Feet slide when Scout moves (render and art).** The clip speeds are right (the grounded toe moves at the stored speed). The slide comes from the body facing away from the run (Scout keeps facing the net while he walks sideways or backwards: the toe slides at 42 percent of the ground speed in a walk, 80 percent in a sprint) and from the cross-fades between walk, run and sprint (42 to 56 percent). Facing the run on a steady gait it is 11 percent (sprint) to 18 percent (walk). A tennis side shuffle (being built by the Scout model session) fixes the first; phase-matched gait changes fix the second (S2). Low forehand and backhand clips are also being built (S3).
 3. **Sixes has the same contact problem** in its batting clips (0.1 to 0.8 m off for 25 to 50 ms of clip offset, before the warp) and a timing-ring bug: the ring ignores the bat, so a green release is 29 ms late with the MRB Big Dig and 24 ms early with the Gray-Nuzzles Scoop Thump. Sent to the Sixes session with the fix.
 4. **Decisions for you (sim or input; nothing changed):**
    - Smash court pace: grass and carpet are far faster than any real court (ITF pace rating 98 and 79; real grass about 46; the fast band starts at 45), and hard is a little fast (49; the hard band is 35 to 44). The fix (S4) puts every court in its real band and hardly changes the tempo.
@@ -75,12 +75,12 @@ Targets come from REFERENCES.md where a real value exists. Where the game delibe
 
 | Mechanic | Target and tolerance | Before | After (this branch) |
 |---|---|---|---|
-| Racquet string-bed centre to the ball at the contact tick | median 0.06 m or less; p90 0.15 m or less | median 0.17 to 0.80 m by clip | serve, forehand, smash, slice 0.01 to 0.05 m; backhand 0.13 m (S3) |
-| Stroke clip against the shot played | no mismatch | 0 of 133 | 0 of 133 |
+| Racquet string-bed centre to the ball at the contact tick | median 0.06 m or less; p90 0.15 m or less | median 0.17 to 0.80 m by clip | serve, forehand, smash, slice 0.01 to 0.07 m; backhand 0.13 m (S3) |
+| Stroke clip against the shot played | no mismatch | 0 of 133 | 0 of 361 |
 | Pops at clip changes | no clip-change frame above 3x the steady p99 | 0 | 0 |
 | Stored contact point against the drawn racquet | 1 cm or less | 6 mm | 6 mm |
 | Planted foot, strokes and the ready | median 5 mm per 60 fps frame or less | 1 to 41 mm | unchanged (S2, S3) |
-| Movement clips: planted foot against ground speed | under 10 percent of the ground speed | 35 to 40 percent | unchanged (S2) |
+| Movement clips: planted toe against ground speed | under 10 percent of the ground speed | facing the run on a steady gait 11 to 18 percent; facing away 42 to 80 percent; in a cross-fade 42 to 56 percent | unchanged (S2, S3) |
 
 ### Smash input and timing
 
@@ -119,7 +119,7 @@ Targets: each tier is harder than the one before on every surface; at 25 ms timi
 | Ring green against the sim | the band the sim rewards, for the bat in hand and the helper | plus or minus 21.6 ms; ignores the bat (Gray-Nuzzles 24 ms early, MRB 29 ms late) and the helper | Bug (X1) |
 | Bat on ball at the contact tick | as Smash | the clip's contact is on the ideal moment: 0.1 to 0.8 m off for 25 to 50 ms of clip offset, before the warp | Off (X2) |
 | Frame-rate effect | as Smash | -10 ms at 60, -19 ms at 30 | Off (X5) |
-| Fielder and runner clip speed | as Smash | the same wrong run and sprint values | Off (S2) |
+| Fielder and runner clip speed | the planted foot still | not measured in Sixes (the clip speed values are right) | Open |
 
 ## Findings and proposed fixes
 
@@ -143,9 +143,13 @@ In order of impact on feel.
 
 The first drawn frame after a contact (racquet to the ball as it flies off, what the player sees) at 60 fps: median 0.27 to 0.25 m, p90 0.88 to 0.41 m.
 
-**S2 (art, sent to the Scout model session). The run and sprint speed values are wrong.** Played in place at 1x, the planted foot moves at 0.643 (walk), 1.038 (run) and 1.897 m/s (sprint) at the drawn size; `scout_anims.json` gives 0.644, 1.330 and 4.943. The renderer sets the clip rate from that value, so the run plays 22 percent too slow and the sprint 2.6x too slow for the ground speed: the planted foot slides at 35 to 40 percent of the ground speed. The values should be run 0.716 and sprint 1.308 (model metres per second). A sprint with a 0.4 s cycle would then turn over 3.2 cycles a second at Scout's 6 m/s, so the sprint also needs a longer stride (about 0.9 m per step in model metres). The same values drive the Sixes fielders and runners.
+**S2 (render, decision for the game session). Feet slide when Scout moves.** The clip speed values in `scout_anims.json` are right: played in place, the grounded toe moves at 0.643 (walk), 1.329 (run) and 4.869 m/s (sprint) at the drawn size, against 0.644, 1.330 and 4.943 stored. (The first version of this probe averaged the lower foot over every frame, including the run's and sprint's flight phase, and read the speeds wrong; the Scout model session pointed it out.) In play the planted toe slides because of two things, measured with the toe on the court (`anim.mjs`, the gait table below):
+- Facing: Scout keeps facing the net when he walks sideways or backwards, so the walk's feet move along the body while the body moves another way. Facing away by more than 0.5 rad, the toe slides at 42 percent (walk) and 80 percent (sprint) of the ground speed (the run, rarely steady, more).
+- Gait cross-fades: walk, run and sprint blend over several frames at the same cycle phase; the toe slides at 42 to 56 percent during a blend. The run is mostly a blend (the player passes through it while speeding up).
+- Facing the run on a steady gait: 11 percent (sprint) and 18 percent (walk), the floor of this measurement.
+Fixes: the tennis side shuffle (S3) for the first; for the second, shorter gait cross-fades or a phase offset per gait so that the feet are down at the same phase in each clip (render, `updatePlayer`).
 
-**S3 (art). Tennis movement and low balls.** Tennis players move sideways facing the net; Scout has walk, run and sprint, which turn the body. A side shuffle (left and right) would remove most of the slide in the ready and the short steps. Low forehand and low backhand clips (contact about 0.45 m drawn) would close the last gap on low balls (backhand median 0.13 m, up to 0.38 m below 0.5 m).
+**S3 (art, being built by the Scout model session). Tennis movement and low balls.** Tennis players move sideways facing the net; Scout has walk, run and sprint, which turn the body. A side shuffle (left and right) would remove most of the slide in the ready and the short steps. Low forehand and low backhand clips (contact about 0.45 m drawn) would close the last gap on low balls (backhand median 0.13 m, up to 0.38 m below 0.5 m).
 
 **S4 (sim, decision). Court pace.** On the ITF test grass (98) and carpet (79) are far above any real court, and hard (49) is above the hard-court band. The cause is the sliding friction: grass 0.30 and carpet 0.40, against about 0.55 to 0.6 on real grass. The candidate `surfaces` puts every court in its band (grass 51, carpet 49, hard 42, clay 25 unchanged) and hardly changes the tempo (table below): the time between shots comes from where the players stand and the pace of the shots. Recommended: `surfaces`, with a dated sim version.
 
@@ -402,37 +406,37 @@ Misses: of 8177 Scout groundstrokes, 5756 were inside the green band (plus or mi
 
 Clip choice: 0 of 361 contacts drew a different stroke clip from the shot the sim played. The first drawn frame after a contact (racquet to ball, m): 30 fps median 0.463, p90 0.895; 45 fps median 0.327, p90 0.552; 60 fps median 0.264, p90 0.458.
 
-| Clip | Planted-foot frames | Drift median mm per 60 fps frame | p95 | max |
+| Clip | Planted-toe frames | Toe drift median mm per 60 fps frame | p95 | max |
 |---|---|---|---|---|
-| ready | 4831 | 1.2 | 75.7 | 1439.3 |
-| idle | 3418 | 0.1 | 14.1 | 1713 |
-| serve | 1754 | 9.2 | 82.2 | 297 |
-| split_step | 250 | 19.3 | 117.7 | 240.7 |
-| walk | 773 | 40.9 | 129.7 | 208 |
-| run | 537 | 29.6 | 135.2 | 234.3 |
-| sprint | 840 | 50.1 | 118.6 | 300.5 |
-| forehand | 1196 | 41.1 | 138.1 | 283.1 |
-| run_turn | 446 | 42.2 | 108.1 | 177.2 |
-| backhand | 648 | 42.5 | 125.4 | 267 |
-| smash | 133 | 28.9 | 112.3 | 180.2 |
-| celebrate | 128 | 0.1 | 37.8 | 79.9 |
-| backhand_slice | 245 | 46 | 118.8 | 241.5 |
-| groan | 301 | 0 | 42 | 150.7 |
-| slide | 196 | 39.4 | 125.1 | 163.7 |
+| ready | 60600 | 0.1 | 41.9 | 1629.6 |
+| idle | 5988 | 0.1 | 19.6 | 1713 |
+| serve | 2173 | 11.7 | 108.6 | 509.5 |
+| split_step | 4904 | 6.2 | 38.8 | 270.5 |
+| walk | 4012 | 42.6 | 114.3 | 487 |
+| run | 2693 | 43 | 136.7 | 399.2 |
+| sprint | 8781 | 36.2 | 138.8 | 372.8 |
+| forehand | 10858 | 41.2 | 131.3 | 372.4 |
+| run_turn | 4803 | 44.8 | 135.4 | 302.2 |
+| backhand | 7274 | 42.9 | 117.6 | 347.6 |
+| smash | 1550 | 12.3 | 105.9 | 293.8 |
+| celebrate | 580 | 0.1 | 34.5 | 91.6 |
+| backhand_slice | 2006 | 40 | 111.1 | 382.6 |
+| groan | 2266 | 0 | 17 | 197.8 |
+| slide | 3080 | 34.7 | 178.7 | 319.7 |
 
-| Gait | Frames | Planted foot speed median m/s | Ground speed median m/s | Slip share |
-|---|---|---|---|---|
-| run | 74 | 0.56 | 1.43 | 0.394 |
-| sprint | 440 | 1.951 | 5.8 | 0.409 |
-| walk | 70 | 1.001 | 1.96 | 0.53 |
+| Gait | Frames | Planted toe speed median m/s | Ground speed median m/s | Slip share (toe / ground) | Facing the run, steady gait | Facing away (over 0.5 rad) | In a gait cross-fade |
+|---|---|---|---|---|---|---|---|
+| run | 600 | 0.713 | 1.21 | 0.533 | 0.56 | 4.501 | 0.54 |
+| sprint | 5777 | 1.423 | 6 | 0.243 | 0.11 | 0.795 | 0.559 |
+| walk | 578 | 0.801 | 1.95 | 0.42 | 0.175 | 0.42 | 0.423 |
 
-| Clip | Planted foot speed in place at 1x, m/s (drawn size) | scout_anims.json speed x 1.45 |
-|---|---|---|
-| walk | 0.643 | 0.644 |
-| run | 1.038 | 1.33 |
-| sprint | 1.897 | 4.943 |
+| Clip | Grounded toe speed in place at 1x, m/s (drawn size) | Share of frames with a toe down | scout_anims.json speed x 1.45 |
+|---|---|---|---|
+| walk | 0.643 | 0.66 | 0.644 |
+| run | 1.329 | 0.44 | 1.33 |
+| sprint | 4.869 | 0.29 | 4.943 |
 
-Pops at clip changes: the largest second difference of a key bone per 60 fps frame is 1.652 m at a clip change (p99 0.535) against p99 0.385 in steady play; 7 of 8589 clip changes are above 3x the steady p99.
+Pops at clip changes: the largest second difference of a key bone per 60 fps frame is 1.652 m at a clip change (p99 0.703) against p99 0.522 in steady play; 2 of 8589 clip changes are above 3x the steady p99.
 
 #### Sixes: deliveries (ball left alone; swing and drift = sideways metres at the bounce, seam and turn = degrees off the pitch)
 

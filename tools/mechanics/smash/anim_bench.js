@@ -11,7 +11,7 @@ const R = window.SmashR3, C = window.SMASH_CFG, Sim = window.SmashSim, HZ = C.hz
 await R.init(document.getElementById('gl'), C);
 if (!R.ready) throw new Error('renderer failed: ' + R.error);
 const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
-const KEY = ['footL', 'footR', 'handR', 'handL', 'head', 'hips'];
+const KEY = ['footL', 'footR', 'toeL', 'toeR', 'handR', 'handL', 'head', 'hips'];
 const wp = o => o.getWorldPosition(new THREE.Vector3());
 
 // the racquet's string-bed centre in the socket frame: the head is the top of the racquet, its centre one head half-length below the tip
@@ -31,9 +31,10 @@ function wantClip(L) {
   return L.fore ? 'forehand' : 'backhand';
 }
 
-let META = null;
+let META = null, TOE_GROUND = null;
 const cpOf = pl => { const cm = META && META.clips[pl.cur]; if (!cm || !cm.contact_point_gltf) return null; pl.root.updateMatrixWorld(true); return pl.root.localToWorld(new THREE.Vector3().fromArray(cm.contact_point_gltf)); };
 window.runBench = async (o) => {
+  if (TOE_GROUND == null) TOE_GROUND = window.clipSpeed('walk').toeGround;
   META = META || await (await fetch('assets/scout/scout_anims.json')).json();
   R.noWarp = !o.warp;
   const res = { contact: [], seen: [], feet: {}, pops: { change: [], steady: [] }, move: {}, frames: 0, points: 0 };
@@ -69,7 +70,7 @@ window.runBench = async (o) => {
         nextFrame += HZ / o.fps;
         draw(false);
         for (const who of ['H', 'O']) {
-          const pl = R.players[who], P = S.pl[who], b = pl.rt.bones, row = { clip: pl.cur, w: pl.w[pl.cur] || 0, sp: Math.hypot(P.vx, P.vy), t: S.tick };
+          const pl = R.players[who], P = S.pl[who], b = pl.rt.bones, row = { clip: pl.cur, w: pl.w[pl.cur] || 0, sp: Math.hypot(P.vx, P.vy), t: S.tick, face: Math.abs(Math.atan2(Math.sin(pl.holder.rotation.y - Math.atan2(P.vx, -P.vy)), Math.cos(pl.holder.rotation.y - Math.atan2(P.vx, -P.vy)))) };
           for (const n of KEY) row[n] = wp(b[n]);
           hist[who].push(row); const H = hist[who], n = H.length;
           if (n >= 3) {
@@ -80,12 +81,12 @@ window.runBench = async (o) => {
             const changed = a.clip !== c.clip || m.clip !== c.clip;
             (changed ? res.pops.change : res.pops.steady).push({ pop: +pop.toFixed(4), from: a.clip, to: c.clip, who });
             // feet: a foot is planted when it is within 3 cm of its lowest height this point; its drift is the ground-plane motion
-            for (const f of ['footL', 'footR']) {
-              const yMin = Math.min(...H.map(h => h[f].y));
-              if (m[f].y < yMin + 0.03 && c[f].y < yMin + 0.03) {
+            for (const f of ['toeL', 'toeR']) { // a toe on the ground: within 1 cm (model) of the court, at both ends of the step
+              const yMin = TOE_GROUND; // the toe's height when it stands on the court (measured from the walk clip in place)
+              if (m[f].y < yMin + 0.0145 && c[f].y < yMin + 0.0145) {
                 const d = Math.hypot(c[f].x - m[f].x, c[f].z - m[f].z) / dtF / 60; // metres per 60 fps frame
                 (res.feet[c.clip] = res.feet[c.clip] || []).push(+d.toFixed(4));
-                if (/^(walk|run|sprint)$/.test(c.clip) && c.w > 0.9) (res.move[c.clip] = res.move[c.clip] || []).push([+(d * 60).toFixed(3), +c.sp.toFixed(2)]);
+                if (/^(walk|run|sprint)$/.test(c.clip) && c.w > 0.9) (res.move[c.clip] = res.move[c.clip] || []).push([+(d * 60).toFixed(3), +c.sp.toFixed(2), +c.face.toFixed(2), +m.w.toFixed(2)]);
               }
             }
           }
@@ -107,22 +108,23 @@ window.runBench = async (o) => {
 const await_meta = Object.fromEntries(Object.entries(await (await fetch('assets/scout/scout_anims.json')).json()).filter(([k]) => k === 'clips').flatMap(([, c]) => Object.entries(c).filter(([, v]) => v.speed).map(([k, v]) => [k, v.speed])));
 window.benchReady = true;
 
-// a movement clip's own ground speed: play it in place at 1x and measure how fast the lower (planted) foot moves backwards.
+// a movement clip's own ground speed: play it in place at 1x and measure how fast a grounded toe moves backwards.
 // A clip whose `speed` in scout_anims.json matches this plays with no foot slide at the renderer's rate (sim speed / (speed x scale)).
 window.clipSpeed = (name) => {
-  const pl = R.players.H, act = pl.acts[name]; if (!act) return null;
+  // gated on the ground: a toe counts only on frames where it is within 1 cm of its lowest height at both ends of the step
+  // (run and sprint have a flight phase, so the lower foot is often the swing foot)
+  const pl = R.players['H'], act = pl.acts[name]; if (!act) return null;
   for (const [n, a] of Object.entries(pl.acts)) { a.setEffectiveWeight(n === name ? 1 : 0); }
   pl.holder.position.set(0, 0, 0); pl.holder.rotation.set(0, 0, 0);
   const d = act.getClip().duration, dt = 1 / 240, rows = [];
   for (let t = 0; t < d * 2; t += dt) { act.time = t % d; pl.mixer.update(0); pl.root.updateMatrixWorld(true);
-    rows.push({ t, L: wp(pl.rt.bones.footL), R: wp(pl.rt.bones.footR) }); }
-  const sp = [];
-  for (let i = 1; i < rows.length; i++) { const a = rows[i - 1], b = rows[i], low = a.L.y < a.R.y ? 'L' : 'R';
-    if (Math.abs(a.L.y - a.R.y) < 0.02) continue; // both feet down: skip
-    sp.push(Math.hypot(b[low].x - a[low].x, b[low].z - a[low].z) / dt); }
+    rows.push({ L: wp(pl.rt.bones.toeL), R: wp(pl.rt.bones.toeR) }); }
+  const sp = [], min = { L: Math.min(...rows.map(r => r.L.y)), R: Math.min(...rows.map(r => r.R.y)) };
+  for (let i = 1; i < rows.length; i++) for (const f of ['L', 'R']) { const a = rows[i - 1][f], b = rows[i][f];
+    if (a.y < min[f] + 0.01 * 1.45 && b.y < min[f] + 0.01 * 1.45) sp.push(Math.hypot(b.x - a.x, b.z - a.z) / dt); }
   sp.sort((x, y) => x - y);
   const meta = await_meta[name];
-  return { name, duration: +d.toFixed(3), plantedFootMed: +sp[sp.length >> 1].toFixed(3), metaSpeedScaled: meta ? +(meta * pl.holder.scale.x).toFixed(3) : null };
+  return { name, duration: +d.toFixed(3), plantedFootMed: sp.length ? +sp[sp.length >> 1].toFixed(3) : null, groundedShare: +(sp.length / (2 * (rows.length - 1))).toFixed(2), toeGround: Math.min(min.L, min.R), metaSpeedScaled: meta ? +(meta * pl.holder.scale.x).toFixed(3) : null };
 };
 
 // each stroke clip at its contact frame: where the clip's stored contact point (scout_anims.json contact_point_gltf) sits against the

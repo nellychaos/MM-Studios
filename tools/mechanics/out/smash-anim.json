@@ -119,130 +119,135 @@
  },
  "feet": {
   "ready": {
-   "frames": 4831,
-   "medMm": 1.2,
-   "p95Mm": 75.7,
-   "maxMm": 1439.3
+   "frames": 60600,
+   "medMm": 0.1,
+   "p95Mm": 41.9,
+   "maxMm": 1629.6
   },
   "idle": {
-   "frames": 3418,
+   "frames": 5988,
    "medMm": 0.1,
-   "p95Mm": 14.1,
+   "p95Mm": 19.6,
    "maxMm": 1713
   },
   "serve": {
-   "frames": 1754,
-   "medMm": 9.2,
-   "p95Mm": 82.2,
-   "maxMm": 297
+   "frames": 2173,
+   "medMm": 11.7,
+   "p95Mm": 108.6,
+   "maxMm": 509.5
   },
   "split_step": {
-   "frames": 250,
-   "medMm": 19.3,
-   "p95Mm": 117.7,
-   "maxMm": 240.7
+   "frames": 4904,
+   "medMm": 6.2,
+   "p95Mm": 38.8,
+   "maxMm": 270.5
   },
   "walk": {
-   "frames": 773,
-   "medMm": 40.9,
-   "p95Mm": 129.7,
-   "maxMm": 208
+   "frames": 4012,
+   "medMm": 42.6,
+   "p95Mm": 114.3,
+   "maxMm": 487
   },
   "run": {
-   "frames": 537,
-   "medMm": 29.6,
-   "p95Mm": 135.2,
-   "maxMm": 234.3
+   "frames": 2693,
+   "medMm": 43,
+   "p95Mm": 136.7,
+   "maxMm": 399.2
   },
   "sprint": {
-   "frames": 840,
-   "medMm": 50.1,
-   "p95Mm": 118.6,
-   "maxMm": 300.5
+   "frames": 8781,
+   "medMm": 36.2,
+   "p95Mm": 138.8,
+   "maxMm": 372.8
   },
   "forehand": {
-   "frames": 1196,
-   "medMm": 41.1,
-   "p95Mm": 138.1,
-   "maxMm": 283.1
+   "frames": 10858,
+   "medMm": 41.2,
+   "p95Mm": 131.3,
+   "maxMm": 372.4
   },
   "run_turn": {
-   "frames": 446,
-   "medMm": 42.2,
-   "p95Mm": 108.1,
-   "maxMm": 177.2
+   "frames": 4803,
+   "medMm": 44.8,
+   "p95Mm": 135.4,
+   "maxMm": 302.2
   },
   "backhand": {
-   "frames": 648,
-   "medMm": 42.5,
-   "p95Mm": 125.4,
-   "maxMm": 267
+   "frames": 7274,
+   "medMm": 42.9,
+   "p95Mm": 117.6,
+   "maxMm": 347.6
   },
   "smash": {
-   "frames": 133,
-   "medMm": 28.9,
-   "p95Mm": 112.3,
-   "maxMm": 180.2
+   "frames": 1550,
+   "medMm": 12.3,
+   "p95Mm": 105.9,
+   "maxMm": 293.8
   },
   "celebrate": {
-   "frames": 128,
+   "frames": 580,
    "medMm": 0.1,
-   "p95Mm": 37.8,
-   "maxMm": 79.9
+   "p95Mm": 34.5,
+   "maxMm": 91.6
   },
   "backhand_slice": {
-   "frames": 245,
-   "medMm": 46,
-   "p95Mm": 118.8,
-   "maxMm": 241.5
+   "frames": 2006,
+   "medMm": 40,
+   "p95Mm": 111.1,
+   "maxMm": 382.6
   },
   "groan": {
-   "frames": 301,
+   "frames": 2266,
    "medMm": 0,
-   "p95Mm": 42,
-   "maxMm": 150.7
+   "p95Mm": 17,
+   "maxMm": 197.8
   },
   "slide": {
-   "frames": 196,
-   "medMm": 39.4,
-   "p95Mm": 125.1,
-   "maxMm": 163.7
+   "frames": 3080,
+   "medMm": 34.7,
+   "p95Mm": 178.7,
+   "maxMm": 319.7
   }
  },
  "move": {
   "run": {
-   "frames": 74,
-   "footSpeedMed": 0.56,
-   "groundSpeedMed": 1.43,
-   "slipShare": 0.394
+   "frames": 600,
+   "footSpeedMed": 0.713,
+   "groundSpeedMed": 1.21,
+   "slipShare": 0.533,
+   "slipFacingSteady": 0.56,
+   "slipFacingAway": 4.501,
+   "slipBlending": 0.54
   },
   "sprint": {
-   "frames": 440,
-   "footSpeedMed": 1.951,
-   "groundSpeedMed": 5.8,
-   "slipShare": 0.409
+   "frames": 5777,
+   "footSpeedMed": 1.423,
+   "groundSpeedMed": 6,
+   "slipShare": 0.243,
+   "slipFacingSteady": 0.11,
+   "slipFacingAway": 0.795,
+   "slipBlending": 0.559
   },
   "walk": {
-   "frames": 70,
-   "footSpeedMed": 1.001,
-   "groundSpeedMed": 1.96,
-   "slipShare": 0.53
+   "frames": 578,
+   "footSpeedMed": 0.801,
+   "groundSpeedMed": 1.95,
+   "slipShare": 0.42,
+   "slipFacingSteady": 0.175,
+   "slipFacingAway": 0.42,
+   "slipBlending": 0.423
   }
  },
  "pops": {
-  "steadyP99": 0.385,
-  "changeP99": 0.535,
+  "steadyP99": 0.522,
+  "changeP99": 0.703,
   "changeMax": 1.652,
   "changes": 8589,
-  "over3x": 7,
+  "over3x": 2,
   "worst": [
    [
     "idle > ready",
-    6
-   ],
-   [
-    "walk > run",
-    1
+    2
    ]
   ]
  },
@@ -251,18 +256,24 @@
    "name": "walk",
    "duration": 0.8,
    "plantedFootMed": 0.643,
+   "groundedShare": 0.66,
+   "toeGround": 0.033633654321340106,
    "metaSpeedScaled": 0.644
   },
   "run": {
    "name": "run",
    "duration": 0.6,
-   "plantedFootMed": 1.038,
+   "plantedFootMed": 1.329,
+   "groundedShare": 0.44,
+   "toeGround": 0.040078400996532024,
    "metaSpeedScaled": 1.33
   },
   "sprint": {
    "name": "sprint",
    "duration": 0.4,
-   "plantedFootMed": 1.897,
+   "plantedFootMed": 4.869,
+   "groundedShare": 0.29,
+   "toeGround": 0.03626093351060569,
    "metaSpeedScaled": 4.943
   }
  }

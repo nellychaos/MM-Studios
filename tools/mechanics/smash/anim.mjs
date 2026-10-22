@@ -42,7 +42,10 @@ try {
   const feet = {}; for (const x of all60) for (const [k, a] of Object.entries(x.feet)) (feet[k] = feet[k] || []).push(...a);
   sum.feet = Object.fromEntries(Object.entries(feet).filter(([, a]) => a.length >= 10).map(([k, a]) => [k, { frames: a.length, medMm: r3(pct(a, 0.5) * 1000), p95Mm: r3(pct(a, 0.95) * 1000), maxMm: r3(Math.max(...a) * 1000) }]));
   const mv = {}; for (const x of all60) for (const [k, a] of Object.entries(x.move)) (mv[k] = mv[k] || []).push(...a);
-  sum.move = Object.fromEntries(Object.entries(mv).map(([k, a]) => [k, { frames: a.length, footSpeedMed: r3(pct(a.map(q => q[0]), 0.5)), groundSpeedMed: r3(pct(a.map(q => q[1]), 0.5)), slipShare: r3(pct(a.map(q => q[0] / Math.max(0.3, q[1])), 0.5)) }]));
+  const slip = a => a.length ? r3(pct(a.map(q => q[0] / Math.max(0.3, q[1])), 0.5)) : null; // planted-toe speed over ground speed
+  // split by cause: facing the run (within 0.15 rad) on a steady gait, facing away from the run (over 0.5 rad), in a gait cross-fade
+  sum.move = Object.fromEntries(Object.entries(mv).map(([k, a]) => [k, { frames: a.length, footSpeedMed: r3(pct(a.map(q => q[0]), 0.5)), groundSpeedMed: r3(pct(a.map(q => q[1]), 0.5)), slipShare: slip(a),
+    slipFacingSteady: slip(a.filter(q => q[2] < 0.15 && q[3] > 0.97)), slipFacingAway: slip(a.filter(q => q[2] > 0.5)), slipBlending: slip(a.filter(q => q[3] <= 0.97)) }]));
   const ch_ = all60.flatMap(x => x.pops.change), st = all60.flatMap(x => x.pops.steady), p99 = pct(st.map(p => p.pop), 0.99);
   const big = ch_.filter(p => p.pop > 3 * p99), tr = {}; for (const p of big) { const k = p.from + ' > ' + p.to; tr[k] = (tr[k] || 0) + 1; }
   sum.pops = { steadyP99: r3(p99), changeP99: r3(pct(ch_.map(p => p.pop), 0.99)), changeMax: r3(Math.max(...ch_.map(p => p.pop))), changes: ch_.length, over3x: big.length, worst: Object.entries(tr).sort((a, b) => b[1] - a[1]).slice(0, 10) };
