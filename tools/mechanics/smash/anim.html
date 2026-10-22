@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Smash animation bench</title>
+<!-- the renderer fetches its art relative to the page, so the page sits at the game's base -->
+<base href="/smash/">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script src="config.js"></script><script src="physics.js"></script><script src="racquet.js"></script><script src="sim.js"></script>
+</head><body style="margin:0;background:#000">
+<canvas id="gl" width="480" height="270"></canvas>
+<script type="module" src="/tools/mechanics/smash/anim_bench.js"></script>
+</body></html>

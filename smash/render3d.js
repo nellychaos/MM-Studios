@@ -210,6 +210,26 @@ function setRacquet(pl, id, strings) {
   if (!id || !pl.socket) return;
   pl.racquet = buildRacquet(THREE, id, { cfg: C.racquets[id], strings, lod: isTouch ? 'lo' : 'hi' }); pl.socket.add(pl.racquet);
 }
+// the tick the sim meets the ball for this stroke: the real contact once it has happened (kept with the stroke, with the contact
+// point), before that the best estimate (the toss for a serve, the plan's crossing tick for Scout, the AI's own timed swing).
+// The clip's contact frame is put on this tick, not on the swing's ideal moment, so an early or late swing still meets the ball on screen.
+function contactOf(pl, P, S, t0, sw) {
+  const st = pl.stroke, hz = C.hz;
+  if (st && st.tick === t0) {
+    if (st.hit == null && S.lastHitter === P.who && S.lastHitTick >= t0 && !(P.swing && P.swing.tick === t0)) {
+      st.hit = S.lastHitTick; const B = S.ball, k = (S.tick - S.lastHitTick) / hz; // the ball has flown on since the contact: step back to it
+      st.at = B ? { x: B.x - B.vx * k, y: B.y - B.vy * k, z: B.z - B.vz * k } : null;
+    }
+    if (st.hit != null) return { tick: st.hit, at: st.at };
+  }
+  const keep = est => { if (st && st.tick === t0 && est) st.est = est; return est || (st && st.tick === t0 && st.est) || null; }; // a missed swing keeps its last estimate (no jump)
+  if (!sw) return keep(null);
+  if (sw.serve) { if (S.phase !== 'toss' || !S.ball) return keep(null); const s = C.serve, B = S.ball, t = (B.vz + Math.sqrt(Math.max(0, B.vz * B.vz - 2 * C.g * (s.contactZ - B.z)))) / C.g;
+    return keep({ tick: S.tick + Math.round(t * hz), at: { x: B.x, y: B.y, z: s.contactZ } }); }
+  const pl0 = P.plan; if (!pl0) return keep(null);
+  const tick = sw.ai ? sw.tick + Math.round(sw.dur * hz) - Math.round((sw.ai.err || 0) * hz) : pl0.tick;
+  return keep({ tick, at: { x: pl0.cx, y: pl0.cy, z: pl0.cz } });
+}
 function strokeState(pl, P, S, hz) {
   const sw = P.swing, A = P.anim;
   let t0 = null, dur = 0.3, name = null;
@@ -217,12 +237,15 @@ function strokeState(pl, P, S, hz) {
   else if (A && S.tick - A.tick < (A.dur + 0.9) * hz) { t0 = A.tick; dur = A.dur; name = pl.stroke && pl.stroke.tick === A.tick ? pl.stroke.name : A.serve ? 'serve' : A.fore !== false ? 'forehand' : 'backhand'; }
   if (t0 == null) return null;
   if (!pl.acts[name]) name = name === 'serve' ? 'serve' : /bh|backhand/.test(name) ? 'backhand' : 'forehand'; // a model without the newer clips
-  return { name, elapsed: (S.tick - t0) / hz, dur, t0 };
+  const ct = contactOf(pl, P, S, t0, sw && S.tick >= sw.tick ? sw : null);
+  const toContact = ct ? Math.min(1.6 * dur, Math.max(0.6 * dur, (ct.tick - t0) / hz)) : dur; // the clip runs at most 1.6x slower or faster than planned
+  return { name, elapsed: (S.tick - t0) / hz, dur, toContact, at: ct && ct.at, t0 };
 }
 // ---- movement (art/scout/RIGGING.md section 4). The movement clips run in place and the sim moves the root.
 // walk, run and sprint by ground speed: each cycle stores its ground `speed` at 1.0x, so the rate is the sim speed over
 // speed x SCOUT_SCALE and the feet do not slide. Moving backwards at a walking pace plays the walk in reverse, facing the net.
 const MOVE_SP = 0.35, BACK_SP = 2.2;
+const REACH_FREE = 0.05, REACH_STEP = 0.7;                // contact: the arm warp takes the first 0.05 m sideways; the body steps the rest (up to 0.7 m)
 const SLIDE = { dec: 7, sp: 1.5, hold: 0.3 };            // clay: the venue's slide-mark rule (venue3d.js footprints); the clip holds before the fall
 const TURN = { dec: 9, sp: 4.0, brake: 0.2, ground: 0.333, rate: 2.4 }; // run_turn: a hard stop from a sprint plays the braking steps (to `brake`); the lunge and the hop-turn play only if the run reverses
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -265,8 +288,8 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     if (S.ball && Math.abs(time - 0.4) < 0.3) hands = [{ event: 'contact', hand: 'R', target: v3(S.ball.x, S.ball.y, S.ball.z) }];
   } else if (sk && pl.acts[sk.name]) {
     const cm = meta.clips[sk.name], tc = cm.contact_time ?? (cm.contact || 20) / meta.fps;
-    time = sk.elapsed < sk.dur ? (sk.elapsed / sk.dur) * tc : tc + (sk.elapsed - sk.dur); name = sk.name; m.act = null; turnK = 18;
-    if (Math.abs(time - tc) < 0.25 && S.ball) contact = v3(S.ball.x, S.ball.y, S.ball.z);
+    time = sk.elapsed < sk.toContact ? (sk.elapsed / sk.toContact) * tc : tc + (sk.elapsed - sk.toContact); name = sk.name; m.act = null; turnK = 18;
+    if (Math.abs(time - tc) < 0.25 && (sk.at || S.ball)) { const q = sk.at || S.ball; contact = v3(q.x, q.y, q.z); } // the contact point, not the ball flying away
   } else {
     const rx = mood && mood.how !== 'let' ? reactionFor(pl, mood) : null, rc = rx && rx.clip;
     // a hard stop from a run: on clay a slide (the venue stamps its marks by the same rule), elsewhere the braking steps of run_turn
@@ -313,6 +336,19 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   pl.mixer.update(0);
   const lookAt = look ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
   const rigClip = sk && name === sk.name || hands ? name : null;
+  // a big gap between the clip's contact point and the ball (the smash meets the ball overhead, the sim beside the body; the serve
+  // reaches 2.40 m, the sim 2.75 m) is more than the arm warp can take: the body steps toward it, and on a serve or smash it leaves the
+  // ground, on the same bell as the warp. The warp then closes the rest.
+  if (contact && rigClip && !R.noWarp) {
+    const cm = meta.clips[rigClip], w = pl.rt.contactWeight(cm, time);
+    if (w > 0 && cm.contact_point_gltf) {
+      pl.holder.updateMatrixWorld(true); const cp = pl.root.localToWorld(new THREE.Vector3().fromArray(cm.contact_point_gltf)), D = contact.clone().sub(cp);
+      const air = rigClip === 'serve' || rigClip === 'smash', up = air ? Math.max(0, Math.min(0.4, D.y)) : 0; D.y = 0;
+      const ex = D.length() - REACH_FREE; if (ex > 0) D.setLength(Math.min(ex, REACH_STEP)); else D.set(0, 0, 0);
+      D.y = up; pl.holder.position.addScaledVector(D, w); pl.holder.updateMatrixWorld(true); // the rig reads the world matrix next
+      pl.shadow.position.x += D.x * w; pl.shadow.position.z += D.z * w; // the shadow follows the step (it stays on the ground in a jump)
+    }
+  }
   pl.miss = pl.rt.apply(dt, { clip: rigClip, time, contactTarget: contact, handTargets: hands, lookTarget: lookAt, warp: !!(contact || hands) && !R.noWarp, look: !!lookAt && !rigClip && !R.noLook, springs: true });
   setShout(pl, shout);
   // face: focus in play, happy or sad after a point, blink now and then
