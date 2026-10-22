@@ -421,7 +421,7 @@ export function createMenu(opts) {
     else if (a === 'helper') { state.helper = t.getAttribute('data-helper'); store && store('ss_helper', state.helper); render(); }
     else if (a === 'mode-nets') { state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); go('venue'); }
     else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
-    else if (a === 'copy-feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your message to Nelson.' : txt; };
+    else if (a === 'copy-feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your feedback.' : txt; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); else done(false); }
     else if (a === 'tutorial' || a === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
     else if (a === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }
