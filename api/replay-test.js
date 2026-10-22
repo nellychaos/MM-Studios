@@ -89,11 +89,18 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
     const y = SX.replay(Q.rec, inputs); ok(y.pace.checked && y.pace.median > 3 && y.problems.some(p => /slow motion/.test(p)), `Sixes: a slow-motion log is caught (${y.pace.median}x)`); }
   // a real innings from the game in a browser, when the Sixes session has saved one (api/fixtures)
   const fx = path.join(__dirname, 'fixtures/sixes-browser-2026-10-22.json');
-  if (fs.existsSync(fx)) { const f = require(fx), y = SX.replay(f.record, f.inputs);
-    ok(y.matched, `Sixes: a real innings from the game in a browser replays: ${f.record.runs}/${f.record.wkts} off ${f.record.balls}, ${f.inputs.length} inputs, ${y.cpuMs} ms`);
-    const cut = f.inputs.filter(e => e.ball < Math.max(1, f.record.balls - 2)), z = SX.replay(f.record, cut); ok(!z.matched, 'Sixes: a real log cut short is caught: ' + (z.problems[0] || ''));
-    const ed = clone(f.inputs).filter(e => !(e.ball === 0 && e.type !== 'hips' && e.type !== 'foot')), w = SX.replay(f.record, ed);
-    ok(!w.matched || f.inputs.filter(e => e.ball === 0 && e.type !== 'hips' && e.type !== 'foot').length === 0, 'Sixes: a real log with the first ball’s shot removed is caught: ' + (w.problems[0] || '(no shot on ball 1)')); }
+  if (fs.existsSync(fx)) { const f = require(fx); f.record = f.record || f.rec;
+    // this capture has one input logged after the innings, numbered ball 0 (a Sixes logging bug, reported 2026-10-22):
+    // the raw log must be caught; without that entry the innings must replay exactly
+    const raw = SX.replay(f.record, f.inputs); ok(!raw.matched && /balls run backwards/.test(raw.problems[0]), 'Sixes: an input logged after the innings (the reported Sixes bug) is caught');
+    let top = -1; const clean = f.inputs.filter(x => { if (x.ball < top) return false; top = x.ball; return true; });
+    const y = SX.replay(f.record, clean);
+    ok(y.matched && clean.length === f.inputs.length - 2, `Sixes: a real innings from the game in a browser replays: ${f.record.runs}/${f.record.wkts} off ${f.record.balls}, ${clean.length} inputs with swings, ${y.cpuMs} ms of CPU for ${y.simSeconds} s of play`);
+    const cut = clean.filter(x => x.ball < f.record.balls - 3), z = SX.replay(f.record, cut); ok(!z.matched && z.problems.some(p => /does not match/.test(p)), 'Sixes: a real log cut short is caught: ' + (z.problems.find(p => /does not match/.test(p)) || ''));
+    // this innings scored no runs, so its swings change nothing; an edited real record is the tamper check (a fixture with runs and a
+    // run-out from the Sixes session would test swings too)
+    const ed = clone(f.record), wi = ed.log.indexOf('W'); ed.log[wi] = 4; ed.runs += 4; ed.wkts -= 1;
+    const w = SX.replay(ed, clean); ok(!w.matched && w.problems.some(p => /does not match/.test(p)), 'Sixes: a real record with a wicket changed to a four is caught'); }
   else console.log('SKIP Sixes real-innings checks (api/fixtures/sixes-browser-2026-10-22.json not there yet)'); }
 
 console.log(`\n${pass} passed, ${fail} failed (Smash and Sixes replay checks, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
