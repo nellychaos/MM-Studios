@@ -36,7 +36,7 @@ export function howOut(how, bowler) {
 }
 
 const CSS = `
-#ss-bc{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:"Inter","Helvetica Neue",Roboto,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+#ss-bc{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:var(--mms-font-ui);color:#fff;-webkit-font-smoothing:antialiased}
 #ss-bc .bc-speed{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 86px);display:flex;align-items:stretch;
   border-radius:3px;overflow:hidden;opacity:0;transform:translateX(24px);transition:opacity .22s ease,transform .32s cubic-bezier(.2,.8,.2,1);will-change:transform,opacity}
 #ss-bc .bc-speed.on{opacity:1;transform:none}

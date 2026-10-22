@@ -1,6 +1,6 @@
 import { liveryCanvas, batHeroCanvas } from '../../../../smash/kit3d.js'; // the shared kit's bat art (art/kit/KIT.md section 6), as in the game
 import { shotCardsHTML } from './shotcards.js';
-import { dual } from './controls.js';
+import { dual, shotMapHTML } from './controls.js';
 import { createBallHero, ballFor } from '../ball_hero.js';
 const HERO = {}; // cached hero renders (dataURL) per bat id
 import { createHUD } from './hud.js';
@@ -316,11 +316,7 @@ export function createMenu(opts) {
         <div><dt>Risks</dt><dd>Get across to a straight ball and miss, and your pads are in line (LBW). Back away from a ball at your body and you are cramped. Go too far across and you reach for wide balls (edges).</dd></div>
       </dl></div>
       <h2 class="ss-h2" style="margin:14px 0 6px">Shot map</h2>
-      <div class="ss-howto"><table class="ss-shotmap"><thead><tr><th>Feet</th><th>Hips</th><th>Drag to</th><th>Stroke</th></tr></thead><tbody>
-        ${[['Front', 'Square', 'Straight', 'Straight drive'], ['Front', 'Closed', 'Leg side', 'Flick or on drive'], ['Front', 'Open', 'Off side', 'Cover drive'], ['Back', 'Square', 'Off side', 'Back-foot punch'],
-          ['Back', 'Open', 'Square', 'Cut (fine: late cut)'], ['Back', 'Closed', 'Square leg', 'Pull (behind square: hook)'], ['Across', 'Closed', 'Fine leg', 'Glance'], ['Away', 'Open', 'Off side, lofted', 'Slog']]
-          .map(r => `<tr>${r.map((c, k) => k === 3 ? `<td><b>${c}</b></td>` : `<td>${c}</td>`).join('')}</tr>`).join('')}
-      </tbody></table></div>
+      <div class="ss-howto">${shotMapHTML()}</div>
       <h2 class="ss-h2" style="margin:14px 0 6px">How to play each shot</h2>
       <div class="ss-shotcards">${shotCardsHTML()}</div>
       <div class="ss-actions"><button class="ss-cta" data-act="back-howto">Got it</button></div>

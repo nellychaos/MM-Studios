@@ -62,17 +62,17 @@ export function hipsHint(hips, move) { if (!hips || hips === 'neutral') return p
   return hips === 'open' ? pick(`slide the Footwork pad ${far ? 'well ' : ''}left to back away and open your hips`, `${far ? 'hold' : 'tap'} A to back away and open your hips`)
     : pick(`slide the Footwork pad ${far ? 'far ' : ''}right to get across and close your hips`, `${far ? 'hold' : 'tap'} D to shuffle across and close your hips`); }
 // the model, taught first (tutorial + How to bat)
+// v27.1 the shot map (footwork, hips and drag direction to the stroke): one table for How to bat and the tutorial
+export const SHOT_MAP = [['Front', 'Square', 'Straight', 'Straight drive'], ['Front', 'Closed', 'Leg side', 'Flick or on drive'], ['Front', 'Open', 'Off side', 'Cover drive'], ['Back', 'Square', 'Off side', 'Back-foot punch'],
+  ['Back', 'Open', 'Square', 'Cut (fine: late cut)'], ['Back', 'Closed', 'Square leg', 'Pull (behind square: hook)'], ['Across', 'Closed', 'Fine leg', 'Glance'], ['Away', 'Open', 'Off side, lofted', 'Slog']];
+export function shotMapHTML() {
+  return `<table class="ss-shotmap"><thead><tr><th>Feet</th><th>Hips</th><th>Drag to</th><th>Stroke</th></tr></thead><tbody>${SHOT_MAP.map(r => `<tr>${r.map((c, k) => (k === 3 ? `<td><b>${c}</b></td>` : `<td>${c}</td>`)).join('')}</tr>`).join('')}</tbody></table>`;
+}
 export function modelHTML() {
-  return `<p><b>Every stroke = Footwork + Shot.</b></p>
-  <p><b>1. Footwork</b> is your body moving while the ball comes down. Commit before it reaches you.<br>
-  <b>Front foot</b> steps into the ball (weight forward), <b>Back foot</b> rocks back (weight back): ${dual('Footwork pad (bottom left) <b>up</b> / <b>down</b>.', '<kbd>W</kbd> / <kbd>S</kbd>.')}<br>
-  <b>Shuffle</b> across the crease ${dual('(pad <b>left</b> / <b>right</b>)', '(<kbd>A</kbd> / <kbd>D</kbd>)')}: it turns your hips, and your hips set the bat face.
-  ${dual('<b>Right</b>', '<kbd>D</kbd>')} = across toward off stump, hips <b>closed</b>: leg-side shots (flick, on drive, pull, hook, glance).
-  ${dual('<b>Left</b>', '<kbd>A</kbd>')} = back away toward leg, hips <b>open</b>: off-side shots (cover drive, cut, late cut, room to slog).
-  ${dual('A short slide is one step; slide further to go further.', 'A tap is one step; hold to go further.')} Your paw prints (bottom left) show where your feet are.</p>
-  <p><b>2. Shot</b> is the drag. ${dual('Drag anywhere on the pitch:', 'Drag with the mouse:')} direction is where it goes, length is power, letting go is your timing, ${dual('a flick up at the end', 'a flick up at the end (or <kbd>Shift</kbd>)')} lofts it. Or <b>Defend</b> (tiny drag) or <b>Leave</b> (${dual('two-finger tap', 'right-click or <kbd>Space</kbd>')}).</p>
-  <p class="muted">Front + square on + straight = straight drive. Front + closed + leg = flick or on drive. Front + open + off = cover drive. Back + square on + off = back-foot punch. Back + open + square = cut, fine = late cut. Back + closed + square leg = pull, behind square = hook. Right across + fine = glance. Well away + off + lofted = slog.</p>
-  <p class="muted">Risks: get across to a straight ball and miss, and your pads are in line (LBW). Back away from a ball at your body and you are cramped. Go too far across and you are stretching for wide ones (edges).</p>`; }
-const API = { isTouch, inputMode, onInputChange, dual, pick, FOOT, HIPS, SHOT, footText, footworkText, comboText, twistText, leaveText, hipsHint, modelHTML };
+  return `<p><b>Every stroke is your footwork plus a shot.</b></p>
+  <p><b>Footwork</b> while the ball comes down: ${dual('the pad, bottom left, <b>up</b> for the front foot, <b>down</b> for the back foot, <b>right</b> to shuffle across (hips closed, leg side), <b>left</b> to back away (hips open, off side).', '<kbd>W</kbd> front foot, <kbd>S</kbd> back foot, <kbd>D</kbd> shuffle across (hips closed, leg side), <kbd>A</kbd> back away (hips open, off side).')}</p>
+  <p><b>Shot:</b> ${dual('drag on the pitch', 'drag with the mouse')}. The direction is where it goes, the length is the power, and letting go is your timing. ${dual('Flick up at the end', 'Flick up at the end (or hold <kbd>Shift</kbd>)')} to loft it. A tiny drag defends; ${dual('a two-finger tap', 'right-click or <kbd>Space</kbd>')} leaves.</p>
+  ${shotMapHTML()}`; }
+const API = { isTouch, inputMode, onInputChange, dual, pick, FOOT, HIPS, SHOT, footText, footworkText, comboText, twistText, leaveText, hipsHint, modelHTML, shotMapHTML };
 if (hasWin) window.__ctl = API;
 export default API;

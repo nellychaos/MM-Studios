@@ -114,14 +114,14 @@ export function unlocked(p, i) { return i === 0 || LESSONS.slice(0, i).every(L =
 export function createTutorialUI(opts) {
   const P = loadProgress(); let cur = null; // { i, stage: 'learn'|'practise'|'master'|'exam', n, res: [] }
   const css = document.createElement('style'); css.textContent = `
-  #ss-tut{position:fixed;inset:0;pointer-events:none;z-index:32;font:13px/1.4 Inter,system-ui,sans-serif;color:#F2EBE8}
+  #ss-tut{position:fixed;inset:0;pointer-events:none;z-index:32;font:13px/1.4 var(--mms-font-ui);color:#F2EBE8}
   #ss-tut .card{position:absolute;background:rgba(10,8,5,.86);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.35);pointer-events:auto;box-sizing:border-box}
   #ss-tut h3{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#FF5408}
   #ss-tut .menu{left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);max-height:88vh;overflow:auto;padding:12px 14px}
   #ss-tut .ls{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;background:#2E2421;margin:4px 0;cursor:pointer;border:0;width:100%;color:inherit;font:inherit;text-align:left}
   #ss-tut .ls[disabled]{opacity:.4;cursor:default}#ss-tut .ls .nm{flex:1}#ss-tut .st{letter-spacing:2px;font-size:14px}
   #ss-tut .b{color:#cd7f32}#ss-tut .s{color:#c9d1d9}#ss-tut .g{color:#ffd34d}#ss-tut .o{color:#4a3d38}
-  #ss-tut .btn{border:0;border-radius:8px;padding:7px 12px;background:#2E2421;color:#F2EBE8;font:inherit;font-weight:600;cursor:pointer;margin:4px 4px 0 0}
+  #ss-tut .btn{border:0;border-radius:999px;padding:7px 12px;background:#2E2421;color:#F2EBE8;font:inherit;font-weight:600;cursor:pointer;margin:4px 4px 0 0}
   #ss-tut .btn.pri{background:#FF5408;color:#0A0805}#ss-tut .seg{display:flex;gap:3px;margin:6px 0}#ss-tut .seg .btn{flex:1;margin:0;padding:5px 4px;font-size:12px}#ss-tut .seg .on{background:#FF5408;color:#0A0805}
   #ss-tut .learn{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,94vw);max-height:90vh;overflow:auto;padding:12px 14px}
   #ss-tut .learn canvas{position:static!important;inset:auto!important;height:auto!important;display:block;width:100%;max-width:300px;aspect-ratio:3/2;margin:6px auto;border-radius:8px;background:#2f7d3b}

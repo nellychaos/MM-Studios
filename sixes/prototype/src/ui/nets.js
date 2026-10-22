@@ -28,7 +28,7 @@ export function createNetsUI(opts) {
   const tally = { balls: 0, middled: 0, edges: 0, beaten: 0, outs: 0, proj: 0 };
   const save = () => { try { localStorage.setItem('ss_nets', JSON.stringify(st)); } catch (e) {} };
   const css = document.createElement('style'); css.textContent = `
-  #ss-nets{position:fixed;inset:0;pointer-events:none;z-index:30;font:13px/1.35 Inter,system-ui,sans-serif;color:#F2EBE8}
+  #ss-nets{position:fixed;inset:0;pointer-events:none;z-index:30;font:13px/1.35 var(--mms-font-ui);color:#F2EBE8}
   #ss-nets .card{position:absolute;background:rgba(10,8,5,.82);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.35);pointer-events:auto}
   #ss-nets .ctl{top:58px;right:10px;width:250px;padding:10px 12px}
   #ss-nets .ctl h3,#ss-nets .ghost h3{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#FF5408}

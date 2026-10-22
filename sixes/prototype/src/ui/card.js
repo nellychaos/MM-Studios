@@ -2,31 +2,31 @@
 // area and the bowler/ball corridor). Everything after a ball goes here: headline, result chip, timing meter, stroke glyph, paws,
 // sweet-spot bat, at most one short coach tip, and (tutorial) a lesson chip + end-of-stage buttons. Icons over words.
 const CSS = `
-#ss-card{position:fixed;z-index:40;right:8px;bottom:120px;width:200px;box-sizing:border-box;padding:6px 8px 7px;border-radius:12px;background:rgba(16,12,8,.84);
-  color:#fff7ea;font:600 12px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;pointer-events:none;overflow:hidden;opacity:0;transform:translateY(6px) scale(.98);
-  transition:opacity .22s,transform .22s;box-shadow:0 2px 10px rgba(0,0,0,.35);border:1px solid rgba(255,247,234,.14)}
+#ss-card{position:fixed;z-index:40;right:8px;bottom:120px;width:200px;box-sizing:border-box;padding:6px 8px 7px;border-radius:12px;background:rgba(10,8,5,.9);
+  color:#F2EBE8;font:600 12px/1.2 var(--mms-font-ui);pointer-events:none;overflow:hidden;opacity:0;transform:translateY(6px) scale(.98);
+  transition:opacity .22s,transform .22s;box-shadow:0 2px 10px rgba(0,0,0,.35);border:1px solid rgba(242,235,232,.14)}
 #ss-card.on{opacity:1;transform:none}
 #ss-card.pill{opacity:.78}
 #ss-card.pill .ic,#ss-card.pill .tip,#ss-card.pill .acts{display:none}
 #ss-card.tight .tip{display:none}
 #ss-card.tighter .ic{display:none}
 #ss-card .hd{display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
-#ss-card .hl{font:800 17px/1.1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
-#ss-card .chip{flex:0 0 auto;font:800 12px/1 system-ui,sans-serif;padding:3px 7px;border-radius:9px;background:#3a2f25;color:#fff7ea}
-#ss-card .chip.run{background:#ff5408;color:#fff}#ss-card .chip.out{background:#c62828;color:#fff}#ss-card .chip.ok{background:#2e7d32;color:#fff}#ss-card .chip.no{background:#6d4c41}
-#ss-card .chip.ls{background:rgba(255,247,234,.14);font-weight:700}
+#ss-card .hl{font:800 17px/1.1 var(--mms-font-ui);letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
+#ss-card .chip{flex:0 0 auto;font:800 12px/1 var(--mms-font-ui);padding:3px 7px;border-radius:9px;background:#2E2421;color:#F2EBE8}
+#ss-card .chip.run{background:#FF5408;color:#0A0805}#ss-card .chip.out{background:#E65C3B;color:#0A0805}#ss-card .chip.ok{background:#6CBFA0;color:#0A0805}#ss-card .chip.no{background:#664D47}
+#ss-card .chip.ls{background:rgba(242,235,232,.14);font-weight:700}
 #ss-card .ic{display:flex;align-items:center;gap:7px;margin-top:5px;white-space:nowrap;min-width:0}
 #ss-card .ic svg{flex:0 0 auto;display:block}
 #ss-card .sn{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;font-weight:700;font-size:12px}
-#ss-card .tip{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:600;font-size:11.5px;color:#ffd9b8;white-space:nowrap;min-width:0}
+#ss-card .tip{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:600;font-size:11.5px;color:#F5C563;white-space:nowrap;min-width:0}
 #ss-card .tip span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #ss-card .acts{display:flex;gap:5px;margin-top:6px;pointer-events:auto}
-#ss-card .acts button{flex:1 1 0;min-width:0;font:700 11px/1 system-ui,sans-serif;padding:7px 4px;border-radius:8px;border:1px solid rgba(255,247,234,.3);background:#3a2f25;color:#fff7ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ss-card .acts button.pri{background:#ff5408;border-color:#ff5408}
+#ss-card .acts button{flex:1 1 0;min-width:0;font:700 11px/1 var(--mms-font-ui);padding:7px 4px;border-radius:999px;border:1px solid rgba(242,235,232,.3);background:#2E2421;color:#F2EBE8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ss-card .acts button.pri{background:#FF5408;border-color:#FF5408;color:#0A0805}
 html:not([data-input=touch]) #ss-card{width:244px;font-size:13px}
 html:not([data-input=touch]) #ss-card .hl{font-size:19px}
 `;
-const GOOD = '#7dff8a', WARN = '#ffe066', BAD = '#ff8a5c', DIM = 'rgba(255,247,234,.35)';
+const GOOD = '#6CBFA0', WARN = '#F5C563', BAD = '#E65C3B', DIM = 'rgba(242,235,232,.35)'; // the MM Studios system colours
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const isTouch = () => document.documentElement.dataset.input === 'touch' || (window.__ctl && window.__ctl.isTouch && window.__ctl.isTouch());
@@ -39,16 +39,16 @@ function timingSVG(ms) { const w = 58, h = 16, mid = w / 2, pz = 15 / 80 * (w / 
     ${has ? `<path d="M${x - 4} 1 L${x + 4} 1 L${x} 7 Z" fill="${c}" stroke="#000" stroke-width=".6"/><rect x="${x - 1}" y="6" width="2" height="7" fill="${c}"/>` : `<text x="${mid - 2}" y="15.5" font-size="7" fill="${DIM}">-</text>`}</svg>`; }
 // stroke glyph: the batter at the centre of a mini field, an arrow along the shot direction (0 = straight back, + = off side, right on screen)
 function strokeSVG(dirDeg, kind, lofted) { const s = 24, c = 12, r = 10.5; let arrow = '';
-  if (kind === 'leave') arrow = `<path d="M${c} ${c + 6} L${c} ${c - 6}" stroke="#fff7ea" stroke-width="2" stroke-linecap="round"/><path d="M${c - 4} ${c - 3} L${c} ${c - 7} L${c + 4} ${c - 3}" fill="none" stroke="#fff7ea" stroke-width="1.6"/>`;
-  else if (kind === 'block') arrow = `<rect x="${c - 5}" y="${c - 6}" width="10" height="3" rx="1" fill="#fff7ea"/><circle cx="${c}" cy="${c - 1}" r="1.8" fill="#ff5408"/>`;
+  if (kind === 'leave') arrow = `<path d="M${c} ${c + 6} L${c} ${c - 6}" stroke="#F2EBE8" stroke-width="2" stroke-linecap="round"/><path d="M${c - 4} ${c - 3} L${c} ${c - 7} L${c + 4} ${c - 3}" fill="none" stroke="#F2EBE8" stroke-width="1.6"/>`;
+  else if (kind === 'block') arrow = `<rect x="${c - 5}" y="${c - 6}" width="10" height="3" rx="1" fill="#F2EBE8"/><circle cx="${c}" cy="${c - 1}" r="1.8" fill="#ff5408"/>`;
   else if (dirDeg != null && isFinite(dirDeg)) { const a = dirDeg * Math.PI / 180, ex = c + Math.sin(a) * (r - 1), ey = c - Math.cos(a) * (r - 1), hx = Math.sin(a), hy = -Math.cos(a), px = -hy, py = hx;
     arrow = `<path d="M${c} ${c} L${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="#ff5408" stroke-width="2.2" stroke-linecap="round" ${lofted ? 'stroke-dasharray="2.5 2"' : ''}/>
       <path d="M${(ex - hx * 4 + px * 3).toFixed(1)} ${(ey - hy * 4 + py * 3).toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex - hx * 4 - px * 3).toFixed(1)} ${(ey - hy * 4 - py * 3).toFixed(1)}" fill="none" stroke="#ff5408" stroke-width="1.8" stroke-linejoin="round"/>`; }
   else arrow = `<path d="M${c - 4} ${c - 4} L${c + 4} ${c + 4} M${c + 4} ${c - 4} L${c - 4} ${c + 4}" stroke="${DIM}" stroke-width="1.8"/>`;
-  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><circle cx="${c}" cy="${c}" r="${r}" fill="rgba(80,140,60,.35)" stroke="rgba(255,247,234,.35)"/><rect x="${c - 1}" y="${c - 4}" width="2" height="8" fill="rgba(230,210,160,.6)"/>${arrow}<circle cx="${c}" cy="${c}" r="1.6" fill="#fff7ea"/></svg>`; }
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><circle cx="${c}" cy="${c}" r="${r}" fill="rgba(80,140,60,.35)" stroke="rgba(242,235,232,.35)"/><rect x="${c - 1}" y="${c - 4}" width="2" height="8" fill="rgba(230,210,160,.6)"/>${arrow}<circle cx="${c}" cy="${c}" r="1.6" fill="#F2EBE8"/></svg>`; }
 // paws: two cat paws, front (toward the bowler, up) and back; weight paw lit; rotated open (toes to off/right) / closed
 function pawSVG(foot, hips, far) { const rot = hips === 'open' ? 28 : hips === 'closed' ? -28 : 0, sh = hips === 'open' ? -3 : hips === 'closed' ? 3 : 0, k = far ? 1.6 : 1;
-  const paw = (x, y, on) => `<g transform="translate(${x} ${y}) rotate(${rot})"><ellipse cx="0" cy="1.2" rx="3.1" ry="2.6" fill="${on ? '#ff5408' : 'rgba(255,247,234,.5)'}"/>${[-2.6, -0.9, 0.9, 2.6].map((tx, i) => `<circle cx="${tx}" cy="${i % 3 ? -3 : -2.1}" r="1.05" fill="${on ? '#ff5408' : 'rgba(255,247,234,.5)'}"/>`).join('')}</g>`;
+  const paw = (x, y, on) => `<g transform="translate(${x} ${y}) rotate(${rot})"><ellipse cx="0" cy="1.2" rx="3.1" ry="2.6" fill="${on ? '#ff5408' : 'rgba(242,235,232,.5)'}"/>${[-2.6, -0.9, 0.9, 2.6].map((tx, i) => `<circle cx="${tx}" cy="${i % 3 ? -3 : -2.1}" r="1.05" fill="${on ? '#ff5408' : 'rgba(242,235,232,.5)'}"/>`).join('')}</g>`;
   return `<svg width="22" height="24" viewBox="0 0 22 24" aria-label="footwork">${paw(11 + sh * k, 6.5, foot === 'front')}${paw(11 + sh * k * 0.4, 18, foot === 'back')}</svg>`; }
 // bat glyph with the contact dot: along = 0 toe .. 1 shoulder, across = -1..1 (edges); kind SWEET/EDGE/MISS
 function batSVG(along, across, kind) { const has = along != null && isFinite(along), y = 25 - clamp(has ? along : 0.35, 0, 1) * 17, x = 7 + clamp(across || 0, -1, 1) * 3.4;
@@ -111,12 +111,12 @@ export function createBallCard() {
     const ic = m.icons === false ? '' : `<div class="ic">${strokeSVG(m.dir, m.kind, m.lofted)}<span class="sn">${esc(m.shot || '')}</span>${m.paws ? pawSVG(m.paws.foot, m.paws.hips, m.paws.far) : ''}${m.bat ? batSVG(m.bat.along, m.bat.across, m.bat.kind) : ''}${m.timing === false ? '' : timingSVG(m.timingMs)}</div>`;
     const tip = m.tip ? `<div class="tip">${ICON[m.tip[0]] || ICON.arrow}<span>${esc(words(m.tip[1]))}</span></div>` : '';
     const acts = m.acts && m.acts.length ? `<div class="acts">${m.acts.map(a => `<button class="${a.pri ? 'pri' : ''}" data-act="${esc(a.act)}">${esc(a.label)}</button>`).join('')}</div>` : '';
-    el.innerHTML = `<div class="hd"><span class="hl" style="color:${m.col || '#fff7ea'}">${esc(words(m.headline, 3))}</span>${ls}${ch}</div>${ic}${tip}${acts}`; }
+    el.innerHTML = `<div class="hd"><span class="hl" style="color:${m.col || '#F2EBE8'}">${esc(words(m.headline, 3))}</span>${ls}${ch}</div>${ic}${tip}${acts}`; }
   function set(s) { state = s; el.classList.toggle('on', s !== 'hidden'); el.classList.toggle('pill', s === 'pill'); }
   // the full card for a finished ball. extra: { lesson, pass, tip:[icon,text], acts:[{label,act,pri}], onAct, nets }
   function fromBall(S, C, extra = {}) { const d = S.debug || {}, sw = S.bat && S.bat.swing, R = S.result || {};
     const hl = extra.headline || headline(S, d, extra), out = !!R.out, e = d.timingErrMs;
-    const col = out ? '#ff8a80' : /SIX|FOUR/.test(hl) ? '#ffb27a' : /Middled|run/.test(hl) ? GOOD : /Edged|Beaten|Cramped|Mistimed|Dropped/.test(hl) ? WARN : '#fff7ea';
+    const col = out ? '#ff8a80' : /SIX|FOUR/.test(hl) ? '#ffb27a' : /Middled|run/.test(hl) ? GOOD : /Edged|Beaten|Cramped|Mistimed|Dropped/.test(hl) ? WARN : '#F2EBE8';
     const leave = S.bat && S.bat.leave, block = /defence/.test(d.shot || '');
     const fw = d.footwork || null, paws = fw ? { foot: fw.foot || (S.bat && S.bat.foot), hips: fw.hips, far: fw.far } : S.bat && S.bat.foot ? { foot: S.bat.foot, hips: S.bat.open > 0.2 ? 'open' : S.bat.open < -0.2 ? 'closed' : 'neutral' } : null;
     const cK = !sw ? null : !S.hit ? 'MISS' : d.contact || '', along = d.c != null ? d.c : null;

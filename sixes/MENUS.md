@@ -54,4 +54,7 @@
 | 9 Title | The helper picker is a core segmented control on a plate, right under the daily card, with the board it plays for and today's bowlers | this commit |
 | 10 Bat cards | One column under 440 px, the art on the left, the specs line hidden | this commit |
 | 11 Canvas buttons | Pills: orange with Easter Brown text for the action, else a dark plate; "Next ball", "Run", "Back" in sentence case | this commit |
+| In-play overlays | The per-ball card, the nets panel, the tutorial panel and the speed graphic use the core font and palette (the neon timing colours are now the system good, gold and bad) | next commit |
+| Tutorial model text | The tutorial and How to bat share one shot map (`shotMapHTML` in `controls.js`); the tutorial text is three short lines | next commit |
+| Shot cards | Titles in the display face, Easter Brown (orange is for Scout and the main action only) | next commit |
 | Buttons | `ss-cta` is the core action (Easter Brown 800 text on orange); `ss-btn` is the core plate button | this commit |
