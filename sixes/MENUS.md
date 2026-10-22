@@ -63,7 +63,7 @@ Not matched yet: Smash's How to play has Touch and Keyboard tabs; Sixes shows th
 | 6 How to bat | One list (Footwork, Shot, Leave, Run, Risks), each label above its text, and a shot map table; the long text that repeated the list is gone | bd23d58 |
 | 7 Result | With the core card, the scorecard drops its own verdict and big score | this commit. "1 balls" is in `core/games.js` (platform session) |
 | 8 Empty best innings | Padding and the `mms-empty` text colour | bd23d58 |
-| 9 Title | The helper picker is a core segmented control on a plate, right under the daily card, with the board it plays for and today's bowlers | bd23d58 |
+| 9 Title | The helper picker is a core segmented control on a plate, right under the daily card, with the board it plays for and today's bowlers. It fills the core title's `afterCard` slot (core 417f47a), so the CSS work-around is gone | bd23d58, this commit |
 | 10 Bat cards | One column under 440 px, the art on the left, the specs line hidden | bd23d58 |
 | 11 Canvas buttons | Pills: orange with Easter Brown text for the action, else a dark plate; "Next ball", "Run", "Back" in sentence case | bd23d58 |
 | In-play overlays | The per-ball card, the nets panel, the tutorial panel and the speed graphic use the core font and palette (the neon timing colours are now the system good, gold and bad) | 2a631eb |

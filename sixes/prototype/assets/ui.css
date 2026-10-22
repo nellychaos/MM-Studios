@@ -57,11 +57,8 @@
 .ss-affil img{height:11px;width:auto;opacity:.7}
 
 /* ---------- title ---------- */
-/* v27.1: the core title's parts join this column, so the helper picker can sit right under the daily card */
-.ss-title-screen #ss-core-title,.ss-title-screen #ss-core-title>.mms-col{display:contents}
-.ss-title-screen>.ss-col{gap:12px}
-.ss-title-screen .mms-daily~*{order:2}
-.ss-helper{order:1;display:flex;flex-direction:column;gap:8px;background:var(--mms-plate);border:1px solid var(--mms-line);border-radius:var(--mms-r);padding:var(--mms-s4)}
+/* v27.1: the helper picker fills the core title's slot under the daily card (afterCard) */
+.ss-helper{display:flex;flex-direction:column;gap:8px;background:var(--mms-plate);border:1px solid var(--mms-line);border-radius:var(--mms-r);padding:var(--mms-s4)}
 .ss-title-screen .ss-logo-plate{background:#0A0805;border-radius:var(--radius);padding:22px 22px 18px;margin:min(6vh,44px) 0 0;border:1px solid rgba(242,235,232,.10)}
 .ss-title-screen .ss-logo{width:min(70vw,320px);height:auto;display:block;margin:0 auto}
 .ss-title-screen .ss-tagline{font:600 11px/1 var(--ui);letter-spacing:.2em;text-transform:uppercase;color:var(--cream-200);margin:6px 0 0}

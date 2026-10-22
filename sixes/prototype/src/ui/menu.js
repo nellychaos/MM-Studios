@@ -124,17 +124,19 @@ export function createMenu(opts) {
   // ---------- screens ----------
   function screenTitle() {
     if (!core) return screenTitleOld();
-    const C = getC(), T = today(), names = (T.attack || []).map(b => punName(b, T.venue)).join(' and ');
     return `<div class="ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
       <div id="ss-core-title"></div>
-      <section class="ss-helper mms" aria-label="Helper"><div class="mms-spread"><p class="mms-kicker">Helper</p><p class="mms-tiny mms-ink-3">${state.helper === 'Light' || state.helper === 'Off' ? 'Pro' : 'Assisted'} board</p></div>
-        <div class="mms-tabs" role="radiogroup" aria-label="Helper">${Object.keys(HELPERS).map(h => `<button class="mms-tab" role="radio" data-act="helper" data-helper="${h}" aria-checked="${h === state.helper}" aria-selected="${h === state.helper}">${h}</button>`).join('')}</div>
-        <p class="mms-hint">${esc(HELPER_NOTE[state.helper])}${names ? ' Bowling today: ' + esc(names) + '.' : ''}</p></section>
     </div></div>`;
+  }
+  function helperHTML() { // the helper picker, in the core title's slot under the daily card (afterCard, core 417f47a)
+    const T = today(), names = (T.attack || []).map(b => punName(b, T.venue)).join(' and ');
+    return `<section class="ss-helper mms" aria-label="Helper"><div class="mms-spread"><p class="mms-kicker">Helper</p><p class="mms-tiny mms-ink-3">${state.helper === 'Light' || state.helper === 'Off' ? 'Pro' : 'Assisted'} board</p></div>
+        <div class="mms-tabs" role="radiogroup" aria-label="Helper">${Object.keys(HELPERS).map(h => `<button class="mms-tab" role="radio" data-act="helper" data-helper="${h}" aria-checked="${h === state.helper}" aria-selected="${h === state.helper}">${h}</button>`).join('')}</div>
+        <p class="mms-hint">${esc(HELPER_NOTE[state.helper])}${names ? ' Bowling today: ' + esc(names) + '.' : ''}</p></section>`;
   }
   function mountTitle() {
     const el = root.querySelector('#ss-core-title'); if (!el) return;
-    MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, onPlay: startDaily, onBoard: () => go('leaderboard'),
+    MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, onPlay: startDaily, onBoard: () => go('leaderboard'), afterCard: slot => { slot.innerHTML = helperHTML(); },
       newTo: (!S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { text: 'The Tutorial walks you through every major shot in the nets.', label: 'Start the Tutorial', onClick: () => act('tut-prompt-yes') } : null,
       secondary: [{ label: 'Nets', onClick: () => act('mode-nets') }, { label: 'Boards', onClick: () => act('leaderboard') }, { label: 'Team sheet', onClick: () => act('modes') }],
       links: [{ label: 'How to bat', onClick: () => act('howto') }, { label: 'Tutorial', onClick: () => act('tutorial') }, { label: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } }, { label: 'Settings', onClick: () => act('settings') }] });
