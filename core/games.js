@@ -6,6 +6,8 @@
   const squares = (log, group) => { let s = ''; (log || []).forEach((w, i) => { if (i && i % group === 0) s += ' '; s += w === 0 ? '\u25A0' : '\u25A1'; }); return s; };
   const num = (x, d) => (Number.isFinite(+x) ? +x : d);
   const ballsText = n => `${n} ${n === 1 ? 'ball' : 'balls'}`;
+  // a Sixes ball log entry: runs (a number), or a wicket 'W', or 'W<n>' for a wicket after n completed runs (a run-out)
+  const ball = b => { const m = /^W(\d*)$/.exec(String(b)); return m ? { wicket: true, runs: +(m[1] || 0) } : { wicket: false, runs: num(b, NaN) }; };
   // Helper levels change the timing window a lot, so every game ranks them on two boards (decided 2026-10-21)
   const HELPER_DIVISIONS = [{ id: 'pro', label: 'Pro', helpers: ['Light', 'Off'] }, { id: 'assisted', label: 'Assisted', helpers: ['Coach', 'Hints'] }];
   const helperDivision = r => { const d = HELPER_DIVISIONS.find(x => x.helpers.includes(r.helper)); return d ? d.id : 'assisted'; };
@@ -24,19 +26,21 @@
         return { ground, attack, headline: `${this.rules.balls} balls, ${this.rules.wickets} wickets`, context: `${pl.label} ${pl.format}`, label: 'Daily Field' }; },
       cta: 'Walk out to bat', tagline: 'Same deliveries for every batter today',
       divisions: HELPER_DIVISIONS, division: helperDivision,
-      // record: { key, no, runs, wkts, balls, ground, venueLabel, bowlerName (the attack, for example 'Curtly Ambrabbit and Shane Lawn'), bat, helper, log: [runs per ball, 'W' for a wicket] }
+      // record: { key, no, runs, wkts, balls, ground, venueLabel, bowlerName (the attack, for example 'Curtly Ambrabbit and Shane Lawn'), bat, helper,
+      //   log: one entry per ball: runs, 'W' for a wicket, 'W<n>' for a wicket after n completed runs (a run-out) }
       rankKey: r => (r.abandoned && !r.balls ? 0 : num(r.runs, 0) * 1000 + (99 - num(r.wkts, 0)) * 10),
       summary: r => (r.abandoned && !r.balls ? 'Left before the first ball' : `${num(r.runs, 0)}/${num(r.wkts, 0)} off ${ballsText(num(r.balls, 0))}${r.abandoned ? ' (left early)' : ''}`),
       headline: r => `${num(r.runs, 0)}/${num(r.wkts, 0)}`, subline: r => `off ${ballsText(num(r.balls, 0))}${r.abandoned ? ', left early' : ''}`,
       context: r => [r.venueLabel, r.bowlerName].filter(Boolean).join(DOT),
       result: r => `${num(r.runs, 0)} for ${num(r.wkts, 0)} off ${ballsText(num(r.balls, 0))}`,
-      strip: r => (r.log || []).map(b => (b === 'W' ? 'W' : b === 0 ? '.' : String(b))).join(' '),
+      strip: r => (r.log || []).map(b => { const x = ball(b); return x.wicket ? (x.runs ? 'W' + x.runs : 'W') : x.runs === 0 ? '.' : String(b); }).join(' '),
       check(r) {
         const why = [], R = this.rules;
         if (!(num(r.balls, -1) >= 0 && r.balls <= R.balls)) why.push('balls out of range');
         if (!(num(r.wkts, -1) >= 0 && r.wkts <= R.wickets)) why.push('wickets out of range');
         if (!(num(r.runs, -1) >= 0 && r.runs <= num(r.balls, 0) * 7)) why.push('more runs than the balls allow');
-        if (Array.isArray(r.log)) { const runs = r.log.reduce((t, b) => t + (b === 'W' ? 0 : num(b, 0)), 0), w = r.log.filter(b => b === 'W').length;
+        if (Array.isArray(r.log)) { const bs = r.log.map(ball), runs = bs.reduce((t, x) => t + x.runs, 0), w = bs.filter(x => x.wicket).length;
+          if (bs.some(x => !(x.runs >= 0) || x.runs > 12)) why.push('a ball in the log is not a score');
           if (runs !== num(r.runs, -1) || w !== num(r.wkts, -1) || r.log.length !== num(r.balls, -1)) why.push('the ball log does not match the score'); }
         if (!r.abandoned && num(r.wkts, 0) < R.wickets && num(r.balls, 0) < R.balls) why.push('the innings is not finished');
         return why;
