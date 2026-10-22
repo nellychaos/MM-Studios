@@ -14,9 +14,11 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `mm-studios-core.js` | Logic, no DOM: days and seeds, device storage, accounts, the server store, social calls, share text with the copy-rule check |
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
+| `mm-studios-progress.js` | Progression for any game (`PROGRESSION.md`): a tour of stops with stars and seasons, achievements, and unlocks for looks. Global `MMStudiosProgress` |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (84 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (89 checks) |
+| `progress-test.js` | `node core/progress-test.js`: the progression rules (24 checks), in their own file. `npm test` runs it after conformance |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -162,6 +164,17 @@ CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug
 
 **Daily stats.** `store.stats(today, { days })` (or `MMStudios.dailyStats(records, today, game)`) gives `{ played, wins, rate, best, current, longest, cal }`. `wins` and `rate` are null for a game with no winner (Sixes). `best` is the best go by the registry `rankKey`. `current` uses the same streak rule as the title screen (with the carried Sixes streak). `cal` is the last 30 days, oldest first, each `{ key, state, rec }`, where the state comes from the registry `dayState`: `won`, `lost`, `left` or `none` in Smash, and `played`, `left` or `none` in Sixes. Show them with `UI.statTiles([[value, label], ...])` and `UI.calendar(cal, { game, today })` (classes `mms-cal`, `mms-legend`); the calendar legend shows only the states the game uses, and screen readers get a one-line summary.
 
+**Progression** (`mm-studios-progress.js`, global `MMStudiosProgress`; the design is `PROGRESSION.md` at the repo root):
+
+- `MMStudiosProgress.create({ game, defs: { stops, achievements, unlocks }, backend })`. One save per game: `mms.progress.<game>`. Every entry has a date.
+- **The tour:** `stops` is a list `{ id, final }` in order. `stopState(id)` is `next`, `won` or `locked`; `recordStop(id, { won, goal, pro, best })` keeps the best three stars (win, the stop's goal, a Pro helper) and returns `{ stars, gained, opened, champion }`. Winning the `final` stop adds a title; `newSeason()` then starts the stops again. The game sets each stop's opponent, ground and format, and how a season changes them.
+- **Achievements:** `{ id, name, text, secret, on, test(ctx, P) }`. The game calls `check(event, ctx)` at its own moments (Smash: `point`, `match`, `stop`, `drill`, `title`); each unearned achievement whose `on` names that event runs once. It returns the new achievements and unlocks.
+- **Unlocks:** `{ id, slot, name, text, how, from }`, where `from` is `{ start: true }`, `{ ach }`, `{ stop }`, `{ stars }` (one season), `{ drillStars }`, `{ streak }`, `{ titles }` or `{ test(ctx, P) }`. `wear(slot, id)` and `wearing(slot)`; only an unlocked item can be worn. `locker(slots)` and `list()` feed the screens.
+- **The rule:** unlocks are for looks only. Nothing in the module calls the daily store or a sim; `core/progress-test.js` checks the source.
+- **The hand-over:** a save that moved from an old address before the module loaded waits in `mms.pending.progress.<game>` (`MMStudiosProgress.PENDING(game)`). `create()` merges it into the save with `merge()`, saves, and removes the key. An unreadable copy is dropped.
+- **Two copies:** `MMStudiosProgress.merge(a, b)` joins achievements and unlocks (the earlier date wins), takes the higher stars, counters and season, and the newer worn items. It is pure: `merge(a, b)` equals `merge(b, a)` (a tie on a date goes to the smaller JSON), and `merge(a, a)` equals `a`. **The size limit** (`MMStudiosProgress.LIMITS`): the stop records of the last 20 seasons, 100 titles, 100 achievements, 100 unlocks, 20 counters of 100 keys; a save at every limit is about 55 KB, under 64 KB. `clean()` and `merge()` apply it. The server will use the same function for `GET` and `PUT /api/v1/progress/:game` when accounts go live (not built yet).
+- **Screens** (`mm-studios-ui.js`, classes in the stylesheet): `UI.ladder(rows, { onPick, onLocked })` (`mms-ladder`), `UI.achievements(list)` (`mms-ach`, `mms-medal`), `UI.locker(groups, { onWear, onLocked })` (`mms-locker`), and `UI.earned(list)` for a result card (`mms-earned`). Four title-screen buttons sit two by two.
+
 **The late server answer.** The title screen redraws when `store.sync()` answers. It never ends a ranked go that started after the screen was made, and it stops redrawing once the player taps an action on it. On a quit to the title, call `store.leave(key)` yourself, or make a new title screen; a refresh of the old one keeps a go it started.
 
 **Accessibility** (from the Smash accessibility pass, 2026-10-22):
@@ -170,6 +183,8 @@ CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug
 - **Targets of at least 44 px:** tabs, text links, step dots, icon buttons, small buttons, the guide's Skip, and chips (by an invisible margin).
 - **Keyboard and screen reader:** the title screen keeps the focus across a redraw; a sheet focuses its first control at once; the result's point strip is hidden from screen readers and replaced by one sentence from the registry `stripText` ("Scout won 18 of 30 points"; "12 balls: 2 fours, 1 six, 1 wicket"); `UI.segmented({ label, items, value, onChange })` makes an On/Off choice a radio group.
 - **Shared access settings:** `MMStudios.access.init()` at page load reads the player's choice (`mms.access.motion`, `.text`, `.contrast`; the old Smash keys move over once), else the device, and sets `data-mms-motion="reduce"`, `data-mms-text="large"` and `data-mms-contrast="high"` on `<html>`. `access.set(backend, 'motion', true | false | null)` changes one (null follows the device again). The stylesheet then stops motion, zooms the menus, sheets and toasts to 125% (mark a game's own screen with `mms-scale`), and raises the contrast. `access.ratio(a, b)` and `access.over(fg, alpha, bg)` give WCAG contrast for tests.
+
+**The hand-over and progress.** `mms.progress.<game>` moves with the hand-over. If the new address has no save, the old one moves as it is. If both have one and `MMStudiosProgress` is loaded, they merge with its `merge()`. If it is not loaded yet (the core receives the move at load, before the progress module), the old save waits in `mms.pending.progress.<game>`, and the progress module should merge it the first time it starts and then remove it.
 
 **The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.
 

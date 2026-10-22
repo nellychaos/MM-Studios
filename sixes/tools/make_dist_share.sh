@@ -45,7 +45,7 @@ J
 # the shared pieces: the Scout rig (assets/scout), the MM Studios core at /core/ and the venue textures at /smash/assets/venues/
 # (../../core/ and ../../smash/ from the game's index.html resolve there on the site root)
 cp -r assets/scout "$D/assets/"; [ -f "$D/assets/scout/scout_clips_cricket.glb" ] && rm -f "$D/assets/scout/scout_clips.glb" "$D/assets/scout/scout_clips_tennis.glb"; [ -f "$D/assets/scout/scout_lod0.glb" ] && rm -f "$D/assets/scout/scout.glb" # Sixes plays only the cricket clips (rig.js falls back to the full file)
-mkdir -p "$D/core" && cp "$REPO"/core/games.js "$REPO"/core/mm-studios-core.js "$REPO"/core/mm-studios-ui.js "$REPO"/core/mm-studios-guide.js "$D/core/" && cp -r "$REPO"/core/brand "$D/core/"
+mkdir -p "$D/core" && cp "$REPO"/core/games.js "$REPO"/core/mm-studios-core.js "$REPO"/core/mm-studios-ui.js "$REPO"/core/mm-studios-guide.js "$REPO"/core/mm-studios-progress.js "$D/core/" && cp -r "$REPO"/core/brand "$D/core/"
 mkdir -p "$D/smash/assets" && cp -r "$REPO"/smash/assets/venues "$D/smash/assets/"
 cp shotlab.html "$D/"
 printf '.env*\n.gitignore\n.vercel\n' > "$D/.vercelignore"; rm -f "$D/.env.local" # the CLI writes a token into .env.local on link: never upload it

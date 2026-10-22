@@ -43,6 +43,13 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | Dale Burrow | bowler | Sixes | |
 | Muttiah Muralitwitch | bowler | Sixes | |
 | Saqlain Mustard | bowler (club off-spin, Intermediate) | Sixes | |
+| Ajantha Mendisnack | bowler (mystery spin, Elite) | Sixes | |
+| Shoaib Akhtail | bowler (bouncers, Advanced) | Sixes | |
+| Monty Parsnipsar | bowler (off-spin at Nether Snuffling) | Sixes | |
+| Jack Leachberry | bowler (club off-spin at Nether Snuffling) | Sixes | |
+| Malcolm Marshmallow | bowler (express at Bridgetown) | Sixes | |
+| Joel Garnip | bowler (swing quick at Bridgetown) | Sixes | |
+| Courtney Wallflower | bowler (bouncers at Bridgetown) | Sixes | |
 | Jasprit Binkrah | bowler | Sixes | |
 | Shane Lawn | bowler | Sixes | |
 | Anil Crumble | bowler | Sixes | |
@@ -87,6 +94,24 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | BOOMERANG white | ball (Kolkata) | Sixes | BOOMERANG |
 | BUCKS red | ball (London NW8) | Sixes | BUCKS |
 | NETTLES | ball (nets) | Sixes | NETTLES |
+
+## Scout Sixes series (PROGRESSION.md section 7)
+
+The series, its fixtures and its titles, from `sixes/prototype/src/progress.js`.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| The Little Urn Series | series | Sixes | |
+| Throwdowns at dawn | fixture (London NW8) | Sixes | |
+| First morning | fixture (Nether Snuffling) | Sixes | |
+| Turning pitch | fixture (Kolkata) | Sixes | |
+| Swing and a prayer | fixture (London NW8) | Sixes | |
+| Dust bowl | fixture (Kolkata) | Sixes | |
+| The leg-spin riddle | fixture (Melbourne) | Sixes | |
+| Chin music | fixture (Bridgetown) | Sixes | |
+| The Boxing Day Brawl | fixture, the Super Over final (Melbourne) | Sixes | |
+| Machine breaker | title | Sixes | |
+| Keeper of the ashtray | title | Sixes | |
 
 ## What the check finds (2026-10-21, after the renames)
 

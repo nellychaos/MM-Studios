@@ -121,6 +121,16 @@ What each clip encodes. The values are scaled to Scout's body; the order and the
 
 **Cover drive**, 40 frames, contact at frame 25: high backlift with the face open; the front foot strides late to the pitch of the ball, landing just before impact with the ankle inside the line (source 7); head over the front knee (source 8); high front elbow; pelvis-thorax separation at the start of the downswing (source 9); contact under the eyes beside the front pad; bat face to cover; hands through to a high finish; the back toe drags.
 
+**Low groundstrokes and side shuffles** (Smash):
+
+| Clip | Frames | Contact or speed | What it encodes |
+|---|---|---|---|
+| `forehand_low` | 42 | contact 0.767 s at 0.32 m (0.46 m at 1.45x) | The forehand to a knee-high ball: deeper knee and hip bend, a lower drop, the racquet head below the wrist, the face a little open |
+| `backhand_low` | 42 | contact 0.767 s at 0.33 m (0.48 m at 1.45x) | The two-handed backhand to a knee-high ball; two paws on the handle shorten the reach, so the body gets lower at contact |
+| `shuffle_L`, `shuffle_R` | 9 loop | speed 0.762 (1.10 m/s at 1.45x), sideways | Facing the net, racquet ready: the lead foot reaches out, the trail foot closes, a small bounce, the weight near the middle. L moves toward Scout's left (+X) |
+
+The run cycles share one phase: the right foot lands at cycle fraction 0 and the left foot at 0.5 in `walk`, `run`, `sprint` and `run_bat`, so a renderer can cross-fade them at the same normalized time.
+
 **Batting strokes for Sixes** (clip names are the sim's stroke names). All start from `bat_stance`, use the same trigger (a small back-and-across step at frame 4) and keep both paws on the handle. Clip space: the bowler is at -Y, the off side is -X, Scout's guard is at the origin.
 
 | Clip | Frames | Contact | Footwork | What the stroke encodes |

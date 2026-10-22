@@ -227,7 +227,8 @@ root                       ground, between the feet (root motion lives here)
 | `ready` | Smash | yes | Low ready stance, racquet in front, weight on the toes, small bounce. Built |
 | `walk` | both | yes | Between points; to the crease. Built |
 | `run`, `sprint` | both | yes | In place, with `speed` in the sidecar. Ears stream back. Built |
-| `shuffle_L`, `shuffle_R` | Smash | yes | Side steps along the baseline |
+| `shuffle_L`, `shuffle_R` | Smash | yes | Side steps along the baseline, facing the net. Built |
+| `forehand_low`, `backhand_low` | Smash | no | Groundstrokes to a knee-high ball. Built |
 | `backpedal` | Smash | yes | |
 | `split_step` | Smash | no | A small hop to land as the opponent hits. Root motion: none. Built |
 | `forehand` | Smash | no | Topspin forehand: unit turn, low to high, follow-through over the left shoulder. Contact frame in the sidecar. Built |

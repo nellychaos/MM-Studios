@@ -28,12 +28,13 @@
   if (url0.has('mute') || store('ss_sound') === '0') audio && audio.setEnabled(false);
   // the daily: today's seed and attack, the same for every batter. A free innings: a fresh seed and the chosen attack. G.tier is the helper's tier.
   const seedFor = n => G.dailyCur ? (G.dailyCur.seed + n * 7919) >>> 0 : (G.seedBase ?? C.seed) + n * 7919 + tierIds.indexOf(G.tier) * 104729;
-  const bowlerFor = n => { const L = G.attack || C.tiers[G.tier].bowlers; return L[n % L.length]; };
+  // the bowlers change ends each over (Nelson, 2026-10-22); a Daily Field before 2026-10-23 keeps the old every-ball change, as replay.js does
+  const bowlerFor = n => { const L = G.attack || C.tiers[G.tier].bowlers, k = G.dailyCur && G.dailyCur.key; const off = G.dailyCur ? 0 : ((G.seedBase ?? 0) >>> 0) % L.length; return L[(off + (!k || k >= '2026-10-23' ? Math.floor(n / 6) : n)) % L.length]; }; // free play: each innings opens with a different bowler, so a three-bowler attack all bowl across innings
   // the innings is over: its balls or wickets are used up, or a chase (the Super Over) has reached its target
   function innOver() { return G.ball >= C.ballsPerInnings || G.wkts >= C.wickets || (G.target > 0 && G.runs >= G.target); }
   // v27.3 the Super Over (Nelson: a new format): 6 balls, 2 wickets, chase a target of 13-20 set by the bowling side; C is rebuilt when the
   // ground changes, so the limits are applied again after every applyVenue
-  function applyFormat() { const so = G.mode === 'superover'; C.ballsPerInnings = so ? 6 : C0.ballsPerInnings; C.wickets = so ? 2 : C0.wickets; }
+  function applyFormat() { const L = G.limits || (G.mode === 'superover' ? { balls: 6, wkts: 2 } : null); C.ballsPerInnings = L ? L.balls : C0.ballsPerInnings; C.wickets = L ? L.wkts : C0.wickets; } // a series fixture brings its own limits
   function newBall() {
     if (G.ranked && G.rankedBalls > 0 && !C.nets && (innOver())) { G.rankedDone = true; return; } // this ranked innings is over: no new innings, and the log stops (replay.js); the daily's own start (G.rankedBalls 0) still resets
     if (!C.nets && (innOver())) { G.ball = 0; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G.onStrike = 0; }
@@ -220,7 +221,7 @@
     if (S.result && S.result.how !== 'NETS') lines.push(S.result.how + (S.result.runs ? ` +${S.result.runs}` : ''));
     G.fb = { lines, col, t: performance.now(), out: S.result && S.result.out };
   }
-  function score(S) { const prac = !!C.nets; G.ball++; if (G.ranked) G.rankedBalls = (G.rankedBalls || 0) + 1; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.onResult(S); progress(); announce(S); }
+  function score(S) { const prac = !!C.nets; G.ball++; if (G.ranked) G.rankedBalls = (G.rankedBalls || 0) + 1; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.onResult(S); if (window.__sixesProg && !G.attract && G.mode !== 'guided') window.__sixesProg.ball(S, G); progress(); announce(S); }
   // the live region (index.html #ss-sr): one sentence after each ball, for screen readers
   function announce(S) { const el = document.getElementById('ss-sr'); if (!el || G.attract || !S.result) return; const r = S.result, how = String(r.how || '').toLowerCase().replace(/\s*\(.*\)/, '');
     const call = r.out ? 'Out, ' + how + '.' : r.runs === 6 ? 'Six.' : r.runs === 4 ? 'Four.' : r.runs > 0 ? r.runs + (r.runs === 1 ? ' run.' : ' runs.') : (S.bat && S.bat.leave ? 'Left alone.' : 'No run.');
@@ -253,7 +254,7 @@
     const menuUp = G.paused || (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()), menuBlock = menuUp && !G.attract; // the demo innings plays on behind the title
     if (menuBlock) acc = 0;
     const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (window.__veil) window.__veil(true); } // v24: no ball is bowled until the ground is built and warm (no pop-in)
-    while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { contactFeel(S); acc = 0; break; } } }
+    while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { S.hitAt = { x: S.ball.x, y: S.ball.y, z: S.ball.z }; S.launchAz = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; /* the shot's direction, for the series goals (never read by the sim) */ contactFeel(S); acc = 0; break; } } }
     if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.tick(S);
     if (G.mode === 'guided' && !menuUp && S.phase === 'done') { if (G.guideDoneS !== S) { G.guideDoneS = S; G.guideDoneAt = performance.now(); } else if (performance.now() - G.guideDoneAt > 2200) { G.guideDoneS = null; newBall(); } } // the first match rolls on by itself (the sim tick stops when a ball is done)
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
@@ -354,7 +355,7 @@
     if (gm === 'full' && !S.hit && S.tick >= S.releaseTick) { const pa = P.path; ctx.fillStyle = 'rgba(255,255,255,.75)';
       for (let i = 0; i < pa.length; i += 6) { if (pa[i + 1] > planeY) break; const p = proj(pa[i], pa[i + 1], pa[i + 2]); if (p[2] > 0) ctx.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3); }
       if (P.bounce) { const p = proj(P.bounce.x, P.bounce.y, 0); if (p[2] > 0) { const w = 0.3 * pxPerM(p[2]); ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.35 + 1, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(255,240,180,.95)'; ctx.lineWidth = 2; ctx.stroke(); } } } // a bounce behind the camera is not drawn
-    if (S.bounce) { const p = proj(S.bounce.x, S.bounce.y, 0); const w = 0.12 * pxPerM(p[2]) + 2; ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.4, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(110,55,20,.9)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    if (S.bounce) { const p = proj(S.bounce.x, S.bounce.y, 0); if (p[2] > 0) { const w = 0.12 * pxPerM(p[2]) + 2; ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.4, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(110,55,20,.9)'; ctx.lineWidth = 1.5; ctx.stroke(); } } // behind the camera: no mark
     // aim arrow on the ground (camera-relative drag -> world direction)
     const aim = G.drag ? dragVec(G.drag) : null, sw = S.bat.swing, bcx = C.batX + G.shift; G.aimW = null;
     let aimW = null; if (aim && aim.len > 4 && !sw) { const w = dragToWorld(aim.ax, aim.ay), l = Math.hypot(w[0], w[1]) || 1; aimW = [w[0] / l, w[1] / l]; G.aimW = aimW;
@@ -399,8 +400,8 @@
     if (showZone) { const c0 = proj(P.cross.x, planeY, P.cross.z); if (c0[2] > 0) { const zx = c0[0], zy = c0[1], hs = Math.max(8, 0.16 * pxPerM(c0[2]));
       ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.strokeRect(zx - hs, zy - hs, hs * 2, hs * 2); ctx.setLineDash([2, 3]); const g0 = proj(P.cross.x, planeY, 0); ctx.beginPath(); ctx.moveTo(zx, zy + hs); ctx.lineTo(g0[0], g0[1]); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#ffd34d'; ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`contact ${P.cross.z.toFixed(1)}m high`, zx + hs + 6, zy - 4);
-      if (!sw) { const spd = aim ? aim.speed : 0.7, tRem = (P.cross.tick - now) / C.hz - Sim.swingDur(C, spd);
-        if (tRem > -0.15) { const r = hs + 4 + Math.max(0, tRem) * 160, good = Math.abs(tRem) < (S.d.kind === 'pace' ? C.timingSigmaPace : C.timingSigmaSpin) * 0.6;
+      if (!sw) { const spd = aim ? aim.speed : 0.7, tRem = (P.cross.tick - now) / C.hz - Sim.swingDur(C, spd, S.bat.kit); // the bat's own swing time (mechanics X1)
+        if (tRem > -0.15) { const r = hs + 4 + Math.max(0, tRem) * 160, good = Math.abs(tRem) < (S.d.kind === 'pace' ? C.timingSigmaPace : C.timingSigmaSpin) * (1 + Sim.assistOf(C, S.d.bowler).timing) * 0.6; // green = 0.6 x the helper's assisted spread, as the sim judges it
           ctx.strokeStyle = good ? '#7dff8a' : 'rgba(255,255,255,.9)'; ctx.lineWidth = good ? 4 : 2; circ(ctx, zx, zy, r); ctx.stroke(); if (good) { ctx.fillStyle = '#7dff8a'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE!', zx, zy - r - 6); } } } } }
     if (!menuUp && G.scheme === 'flick' && G.drag && G.drag.hist.length > 1 && !sw) { const now = performance.now(), h = G.drag.hist.filter(p => now - p[0] <= C.flickCtl.windowMs * 1.6); // subtle flick trail (last ~window)
       for (let i = 1; i < h.length; i++) { const a = 1 - (now - h[i][0]) / (C.flickCtl.windowMs * 1.6); ctx.strokeStyle = `rgba(255,214,90,${(0.15 + 0.6 * a).toFixed(2)})`; ctx.lineWidth = 1 + 3 * a; ctx.beginPath(); ctx.moveTo(h[i - 1][1], h[i - 1][2]); ctx.lineTo(h[i][1], h[i][2]); ctx.stroke(); } }
@@ -575,7 +576,8 @@
     }
     if (payload.quality) { G.quality = payload.quality; if (window.__setStadiumQuality) window.__setStadiumQuality(payload.quality); }
     if (payload.camera) { const i = PRESETS.findIndex(p => p.id === payload.camera); if (i >= 0) { G.camIdx = i; store('ss_cam', PRESETS[i].id); } }
-    G.mode = payload.mode || 'innings'; G.target = G.mode === 'superover' ? 13 + Math.floor(Math.random() * 8) : 0; G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
+    G.mode = payload.mode || 'innings'; G.target = payload.target || (G.mode === 'superover' ? 13 + Math.floor(Math.random() * 8) : 0); G.limits = payload.balls ? { balls: payload.balls, wkts: payload.wkts } : null;
+    if (window.__sixesProg && G.mode !== 'guided') window.__sixesProg.begin({ venue: payload.venue || venue, stop: payload.stop || null, mode: G.mode }); // the progression tracker (src/progress.js): facts after each ball, checks at the end G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
     G.rankedDone = false; G.rankedBalls = 0; G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
     if (G.ranked) { G.slow = false; G.assist = false; G.debug = false; demo = false; } // a ranked daily: no slow motion, no demo bot, no debug panel
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');

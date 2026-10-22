@@ -42,19 +42,38 @@ export const FORMATS = {
     blurb: 'Melbourne Test. Hard deck, pace and bounce, 2/47 on the board.'
   }
 };
+FORMATS.village = {
+  city: 'Nether Snuffling', region: 'England', format: '20 overs', fmtLabel: 'Village green · Bucks red ball',
+  ball: 0x8c1a1a, seam: 0xf2ece0, ballName: 'Bucks', kit: { fielder: null, trim: null, batterCuff: 0xf5f2ea },
+  sightscreen: 0xf6f4ee, circle: false, umpire: { coat: 0xf7f4ec, trousers: 0x141414, sleeves: 0xf7f4ec, label: 'white coat' },
+  scoreStyle: 'runs-first', boardLine: 'NETHER SNUFFLING CC',
+  blurb: 'A Sunday on the green. A short rope, a slow and low pitch, deckchairs and a church spire.'
+};
+FORMATS.bridgetown = {
+  city: 'Bridgetown', region: 'Barbados', format: 'T20', fmtLabel: 'T20 at sunset · Boomerang white ball',
+  ball: 0xf4f1ea, seam: 0x8a8a8a, ballName: 'Boomerang white', kit: { fielder: null, trim: null, batterCuff: 0xf5f2ea },
+  sightscreen: 0x0b0b0b, circle: true, umpire: { coat: 0x2a2f3a, trousers: 0x111111, sleeves: 0x2a2f3a, label: 'T20 shirt' },
+  scoreStyle: 'runs-first', boardLine: 'BRIDGETOWN · T20',
+  blurb: 'A T20 at sunset. A big rope, a true pitch with pace and bounce, the sea past one end.'
+};
 export const getFormat = vid => FORMATS[vid] || FORMATS.aussie;
 
 // Fictional rabbit puns on great bowlers. Base by bowler type, with per-venue overrides.
 export const BOWLER_PUNS = {
   machine: 'Fred Truehutch', trundler: 'Glenn McGrass', quick: 'Dale Burrow',
-  offspin: 'Muttiah Muralitwitch', express: 'Jasprit Binkrah', legspin: 'Shane Lawn', clubspin: 'Saqlain Mustard' // the registry (core/games.js) lists them in this order
+  offspin: 'Muttiah Muralitwitch', express: 'Jasprit Binkrah', legspin: 'Shane Lawn', clubspin: 'Saqlain Mustard', mystery: 'Ajantha Mendisnack', bouncer: 'Shoaib Akhtail' // the registry (core/games.js) lists them in this order
 };
 const VENUE_PUNS = {
   subcontinent: { offspin: 'Anil Crumble', quick: 'Wasim Hakram' },
   english: { trundler: 'Jimmy Andersprout', quick: 'Jimmy Andersprout' },
   aussie: { express: 'Curtly Ambush' }
 };
-export const bowlerPun = (id, vid) => (VENUE_PUNS[vid] && VENUE_PUNS[vid][id]) || BOWLER_PUNS[id] || id;
+// the free-play grounds' own bowlers (not daily grounds, so not in the registry's castAt)
+const GROUND_PUNS = {
+  village: { offspin: 'Monty Parsnipsar', clubspin: 'Jack Leachberry' },
+  bridgetown: { express: 'Malcolm Marshmallow', quick: 'Joel Garnip', bouncer: 'Courtney Wallflower' }
+};
+export const bowlerPun = (id, vid) => (VENUE_PUNS[vid] && VENUE_PUNS[vid][id]) || (GROUND_PUNS[vid] && GROUND_PUNS[vid][id]) || BOWLER_PUNS[id] || id;
 
 // Overwrite display labels at runtime (config.js is owned by the rules worker; ids unchanged).
 export function applyVenueLabels(C0) {
