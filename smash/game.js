@@ -669,11 +669,14 @@
   // MM Studios broadcast graphics: dark rounded plates, the HUD face (Barlow Condensed) for the score and the calls, Inter for words.
   // Scout is the one orange. The Cam, Sound and Pause buttons are DOM (index.html, 44 px); on a narrow screen they stand in a column
   // at the right edge, and everything here keeps clear of them.
-  const HUDF = '"MMS HUD", "Barlow Condensed", "Arial Narrow", sans-serif', UIF = '"MMS Inter", Inter, system-ui, sans-serif';
-  const COL = { orange: '#FF5408', cream: '#F2EBE8', ink2: '#C2BAB8', ink3: '#877A78', brown: '#0A0805', ball: '#e2f55a', good: '#6CBFA0', bad: '#E65C3B', gold: '#F5C563' };
+  // the scorebug numbers are shared with Sixes (MMStudiosUI.BUG, core/CORE.md "The scorebug")
+  const BUG = UI.BUG || { plate: 'rgba(10,8,5,0.86)', line: 'rgba(242,235,232,0.14)', divider: 'rgba(242,235,232,0.1)', radius: 10, cellRadius: 7, tagRadius: 8, lineWidth: 1,
+    cream: '#F2EBE8', brown: '#0A0805', orange: '#FF5408', ink2: '#C2BAB8', ink3: '#877A78', font: '"MMS HUD", "Barlow Condensed", "Arial Narrow", sans-serif', tagFont: '"MMS Inter", Inter, system-ui, sans-serif' };
+  const HUDF = BUG.font, UIF = BUG.tagFont;
+  const COL = { orange: BUG.orange, cream: BUG.cream, ink2: BUG.ink2, ink3: BUG.ink3, brown: BUG.brown, ball: '#e2f55a', good: '#6CBFA0', bad: '#E65C3B', gold: '#F5C563' };
   if (document.fonts && document.fonts.load) for (const f of [`800 20px ${HUDF}`, `600 20px ${HUDF}`, `600 14px ${UIF}`, `400 14px ${UIF}`]) document.fonts.load(f).catch(() => {});
   function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
-  function plate(x, y, w, h, r, a) { rr(x, y, w, h, r == null ? 10 : r); ctx.fillStyle = `rgba(10,8,5,${a || 0.86})`; ctx.fill(); ctx.strokeStyle = 'rgba(242,235,232,0.14)'; ctx.lineWidth = 1; ctx.stroke(); }
+  function plate(x, y, w, h, r, a) { rr(x, y, w, h, r == null ? BUG.radius : r); ctx.fillStyle = a ? `rgba(10,8,5,${a})` : BUG.plate; ctx.fill(); ctx.strokeStyle = BUG.line; ctx.lineWidth = BUG.lineWidth; ctx.stroke(); } // a = a stronger or lighter plate for calls and banners
   const font = (w, px, f) => { ctx.font = `${w} ${px}px ${f || UIF}`; };
   // shrink a line to fit, then cut it with a full stop if it still does not fit
   function fitText(t, w, px, min, f, maxW) { let s = px; font(w, s, f); while (s > min && ctx.measureText(t).width > maxW) font(w, --s, f); if (ctx.measureText(t).width <= maxW) return t; let c = t; while (c.length > 2 && ctx.measureText(c + '.').width > maxW) c = c.slice(0, -1); return c + '.'; }
@@ -701,9 +704,9 @@
     font(700, px, HUDF); const natural = Math.max(ctx.measureText('SCOUT').width, ctx.measureText(full).width);
     const nameW = Math.min(natural, Math.max(64, B.maxW - fixedW)), opp = ctx.measureText(full).width <= nameW ? full : short;
     const w = fixedW + nameW, h = rowH * 2 + 4, x = B.pad, y = B.top;
-    plate(x, y, w, h, 10);
-    const cellX = x + w - pW - 3; rr(cellX, y + 3, pW, h - 6, 7); ctx.fillStyle = COL.cream; ctx.fill(); // the points cell
-    ctx.strokeStyle = 'rgba(242,235,232,0.1)'; ctx.beginPath(); ctx.moveTo(x + 8, y + 2 + rowH); ctx.lineTo(cellX - 6, y + 2 + rowH); ctx.stroke();
+    plate(x, y, w, h);
+    const cellX = x + w - pW - 3; rr(cellX, y + 3, pW, h - 6, BUG.cellRadius); ctx.fillStyle = COL.cream; ctx.fill(); // the points cell
+    ctx.strokeStyle = BUG.divider; ctx.beginPath(); ctx.moveTo(x + 8, y + 2 + rowH); ctx.lineTo(cellX - 6, y + 2 + rowH); ctx.stroke();
     const pts = M.tiebreak ? [String(M.points[0]), String(M.points[1])] : lab.pts.map((p, i) => p || (lab.pts[1 - i] === 'AD' ? '40' : p));
     [['SCOUT', 0], [opp, 1]].forEach(([name, i]) => {
       const yb = y + 2 + rowH * i + rowH * 0.72, my = y + 2 + rowH * i + rowH / 2;
@@ -719,7 +722,7 @@
     const p = M.points, base = M.tiebreak ? (tbo ? `Tiebreak${DOT}first to ${M.fmt.tbTo || 7}` : 'Tiebreak') : p[0] >= 3 && p[1] >= 3 ? (p[0] === p[1] ? 'Deuce' : 'Advantage ' + (p[0] > p[1] ? 'Scout' : oppName().split(' ').pop())) : '';
     const big = done ? null : bigCall(M), tag = [base, big && big.text].filter(Boolean).join(DOT);
     let bottom = y + h;
-    if (tag && !done) { font(600, 12, UIF); const t = tag.toUpperCase(); const tw0 = Math.min(ctx.measureText(t).width, B.maxW - 20); plate(x, bottom + 4, tw0 + 20, 24, 8);
+    if (tag && !done) { font(600, 12, UIF); const t = tag.toUpperCase(); const tw0 = Math.min(ctx.measureText(t).width, B.maxW - 20); plate(x, bottom + 4, tw0 + 20, 24, BUG.tagRadius);
       ctx.fillStyle = big && big.who === 0 ? COL.orange : COL.cream; ctx.fillText(fitText(t, 600, 12, 10, UIF, tw0), x + 10, bottom + 20); bottom += 28; }
     return bottom;
   }
