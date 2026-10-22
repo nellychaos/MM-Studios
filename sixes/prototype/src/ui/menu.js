@@ -1,6 +1,6 @@
 import { liveryCanvas, batHeroCanvas } from '../../../../smash/kit3d.js'; // the shared kit's bat art (art/kit/KIT.md section 6), as in the game
 import { shotCardsHTML } from './shotcards.js';
-import { dual, modelHTML } from './controls.js';
+import { dual } from './controls.js';
 import { createBallHero, ballFor } from '../ball_hero.js';
 const HERO = {}; // cached hero renders (dataURL) per bat id
 import { createHUD } from './hud.js';
@@ -24,7 +24,7 @@ const KIND_LABEL = { pace: 'Pace', spin: 'Spin' };
 const VENUE_BAND = { nets: '#6CBFA0', subcontinent: '#1d3f8f', english: '#3f6b3a', aussie: '#2f7d3b' };
 const MODE_META = [
   { id: 'daily', title: 'Daily Field', blurb: "Today's deliveries, the same for every batter.", right: ['12 balls', '3 wkts'], chip: ['Daily', 'daily'] },
-  { id: 'nets', title: 'Nets', blurb: 'Practice nets: no fielders, no running. Choose the delivery or a drill; ghost shot map after every ball.', right: ['Unlimited', ''], chip: ['Practice', ''] },
+  { id: 'nets', title: 'Nets', blurb: 'Practice nets: no fielders, no running. Choose the delivery or a drill; ghost shot map after every ball.', right: ['Unlimited', ''], chip: ['Practice', 'practice'] },
   { id: 'ranked', title: 'Best Innings', blurb: 'Scored on runs, strike rate and wickets in hand. Your best innings are kept on this device.', right: ['12 balls', '3 wkts'], chip: ['Best', ''] }
 ];
 
@@ -118,7 +118,7 @@ export function createMenu(opts) {
     const steps = i >= 0 ? `<div class="ss-steps" aria-hidden="true">${FLOW.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>` : '';
     return `<header class="ss-top">${back ? `<button class="ss-back" data-act="${back}" aria-label="Back">←</button>` : ''}<span class="ss-label" style="margin-right:auto">${label}</span>${steps}${ears()}</header>`;
   }
-  const chipFor = vid => { const F = fmt(vid); if (!F) return ''; if (F.practice) return `<span class="ss-chip" style="background:#6CBFA0;color:#0A0805">Practice</span>`; return `<span class="ss-chip ${F.format === 'T20' ? 't20' : 'test'}">${F.format}</span>`; };
+  const chipFor = vid => { const F = fmt(vid); if (!F) return ''; if (F.practice) return `<span class="ss-chip practice">Practice</span>`; return `<span class="ss-chip ${F.format === 'T20' ? 't20' : 'test'}">${F.format}</span>`; };
   const ballChip = vid => { const F = fmt(vid); if (!F) return ''; const red = F.format !== 'T20'; return `<span class="ss-chip ${red ? 'test' : 't20'} ball-${red ? 'red' : 'white'}" style="background:transparent;color:inherit;box-shadow:none;padding-left:0">${esc(F.ballName)}</span>`; };
 
   // ---------- screens ----------
@@ -127,9 +127,9 @@ export function createMenu(opts) {
     const C = getC(), T = today(), names = (T.attack || []).map(b => punName(b, T.venue)).join(' and ');
     return `<div class="ss-screen on ss-title-screen" data-s="title" role="dialog" aria-label="Scout Sixes"><div class="ss-col">
       <div id="ss-core-title"></div>
-      <p class="ss-meta" style="text-align:center">Today: ${esc(T.context || '')}${names ? ' · ' + esc(names) : ''}</p>
-      <div class="ss-pair" role="group" aria-label="Helper" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${Object.keys(HELPERS).map(h => `<button class="ss-btn${h === state.helper ? '' : ' quiet'}" data-act="helper" data-helper="${h}" aria-pressed="${h === state.helper}">${h}</button>`).join('')}</div>
-      <p class="ss-meta" style="text-align:center">Helper: ${esc(HELPER_NOTE[state.helper])} Board: ${state.helper === 'Light' || state.helper === 'Off' ? 'Pro' : 'Assisted'}.</p>
+      <section class="ss-helper mms" aria-label="Helper"><div class="mms-spread"><p class="mms-kicker">Helper</p><p class="mms-tiny mms-ink-3">${state.helper === 'Light' || state.helper === 'Off' ? 'Pro' : 'Assisted'} board</p></div>
+        <div class="mms-tabs" role="radiogroup" aria-label="Helper">${Object.keys(HELPERS).map(h => `<button class="mms-tab" role="radio" data-act="helper" data-helper="${h}" aria-checked="${h === state.helper}" aria-selected="${h === state.helper}">${h}</button>`).join('')}</div>
+        <p class="mms-hint">${esc(HELPER_NOTE[state.helper])}${names ? ' Bowling today: ' + esc(names) + '.' : ''}</p></section>
     </div></div>`;
   }
   function mountTitle() {
@@ -229,7 +229,7 @@ export function createMenu(opts) {
     const C = getC(), vid = state.venue;
     const rows = Object.keys(C.tiers).map(id => {
       const T = C.tiers[id], M = TIER_META[id] || TIER_META.beginner;
-      const bowlers = T.bowlers.map(b => { const B = C.bowlers[b]; return `<li>${esc(punName(b, vid))} <span>${esc(B.name)}</span> <span class="ss-chip ${B.kind}" style="font-size:9px;padding:3px 5px 2px">${KIND_LABEL[B.kind] || B.kind}</span></li>`; }).join('');
+      const bowlers = T.bowlers.map(b => { const B = C.bowlers[b]; return `<li>${esc(punName(b, vid))} <span>${esc(B.name)}</span> <span class="ss-chip ${B.kind}">${KIND_LABEL[B.kind] || B.kind}</span></li>`; }).join('');
       const pips = `<span class="ss-pips" aria-label="Difficulty ${M.pips} of 4">${[1, 2, 3, 4].map(k => `<i class="${k <= M.pips ? 'on' : ''}"></i>`).join('')}</span>`;
       return `<button class="ss-row-item${state.tier === id ? ' is-sel' : ''}" data-act="pick-tier" data-tier="${id}">
         <span>
@@ -257,7 +257,7 @@ export function createMenu(opts) {
       return `<button class="ss-card ss-card--bat${sel}" data-act="pick-bat" data-bat="${id}">
         <div class="ss-bat-art"><img class="ss-bat-hero" src="${img}" alt="${esc(B.name)}: face and edge" width="120" height="190"></div>
         <div><div class="ss-card-title">${esc(B.name)}</div><div class="ss-card-blurb">${esc(B.blurb)}</div></div>
-        <div class="ss-batstats"><label>Sweet spot</label>${bars(B.sweetSize, 0.85, 1.2)}<label>Pick-up</label>${bars(0.6 - B.balance, 0.03, 0.11)}<label>Mass</label>${bars(B.mass, 1.08, 1.3)}<label>Edges</label>${bars(B.edgeMm, 36, 45)}</div><div class="ss-card-blurb" style="opacity:.75">${B.mass.toFixed(2)} kg · balance ${Math.round(B.balance * 100)} cm · middle ${Math.round(B.sweetPos * 100)} cm up · ${B.edgeMm} mm edges · COR ${B.cor.toFixed(2)}</div>
+        <div class="ss-batstats"><label>Sweet spot</label>${bars(B.sweetSize, 0.85, 1.2)}<label>Pick-up</label>${bars(0.6 - B.balance, 0.03, 0.11)}<label>Mass</label>${bars(B.mass, 1.08, 1.3)}<label>Edges</label>${bars(B.edgeMm, 36, 45)}</div><div class="ss-card-blurb ss-batspec" style="opacity:.75">${B.mass.toFixed(2)} kg · balance ${Math.round(B.balance * 100)} cm · middle ${Math.round(B.sweetPos * 100)} cm up · ${B.edgeMm} mm edges · COR ${B.cor.toFixed(2)}</div>
       </button>`; }).join('');
     const F = fmt(state.venue), T = getC().tiers[state.tier];
     return `<div class="ss-screen on" data-s="batpick"><div class="ss-col">
@@ -277,12 +277,13 @@ export function createMenu(opts) {
     return `<div class="ss-screen on solid" data-s="settings"><div class="ss-col">
       ${top('Settings', 'back-from-settings')}
       <h1 class="ss-h1">Settings</h1>
-      <p class="ss-kicker">Batting</p>
+      <p class="ss-kicker">Controls</p>
       <div class="ss-list">
         <label class="ss-li">Swing scheme<select data-set="scheme"><option value="flick" ${s.scheme === 'flick' ? 'selected' : ''}>Flick (default)</option><option value="classic" ${s.scheme === 'classic' ? 'selected' : ''}>Classic</option></select></label>
         <label class="ss-li">Sensitivity ${rng('sensitivity', 0.6, 1.4, 0.1)}</label>
-        <label class="ss-li">Camera<select data-set="camera">${camOpts}</select></label>
       </div>
+      <p class="ss-kicker">Camera</p>
+      <div class="ss-list"><label class="ss-li">View<select data-set="camera">${camOpts}</select></label></div>
       <p class="ss-kicker">Sound</p>
       <div class="ss-list">
         <label class="ss-li">Sound<select data-set="sound"><option value="1" ${s.sound ? 'selected' : ''}>On</option><option value="0" ${!s.sound ? 'selected' : ''}>Off</option></select></label>
@@ -291,13 +292,12 @@ export function createMenu(opts) {
         <label class="ss-li">Crowd ${rng('volCrowd', 0, 1, 0.05)}</label>
         <label class="ss-li">Fielder calls ${rng('volCalls', 0, 1, 0.05)}</label>
       </div>
-      <p class="ss-kicker">Ground</p>
+      <p class="ss-kicker">Graphics</p>
       <div class="ss-list"><label class="ss-li">Stadium detail<select data-set="quality">${qOpts}</select></label></div>
-      <p class="ss-kicker">Testing</p>
-      <div class="ss-list"><div class="ss-li">Build<span class="ss-ver">${esc(window.SS_VERSION || 'dev')}</span></div>
-        <button class="ss-btn" data-act="copy-feedback">Copy feedback info</button><p class="ss-meta" data-fbstatus>Copies the build, seed and your last ball so a bug can be replayed.</p></div>
       <p class="ss-kicker">About</p>
-      <div class="ss-list"><div class="ss-li">Scout Sixes<span class="ss-credit"><img src="assets/ui/mm-ears.png" alt="" width="9" height="12">Published by MM Studios</span></div></div>
+      <div class="ss-list"><div class="ss-li">Scout Sixes<span class="ss-credit"><img src="assets/ui/mm-ears-cream.png" alt="" width="9" height="12">Published by MM Studios</span></div>
+        <div class="ss-li">Build<span class="ss-ver">${esc(window.SS_VERSION || 'dev')}</span></div>
+        <button class="ss-btn" data-act="copy-feedback">Copy feedback info</button><p class="ss-meta" data-fbstatus style="margin:0 16px 12px;text-align:left">Copies the build, the seed and your last ball, so that a bug can be replayed.</p></div>
       <div class="ss-actions"><button class="ss-cta" data-act="back-from-settings">Done</button></div>
       ${affil()}
     </div></div>`;
@@ -307,13 +307,20 @@ export function createMenu(opts) {
     return `<div class="ss-screen on solid" data-s="howto"><div class="ss-col">
       ${top('How to bat', 'back-howto')}
       <h1 class="ss-h1">How to bat</h1>
-      <div class="ss-howto">${modelHTML()}<dl>
-        <div><dt>Footwork</dt><dd>${dual('Footwork pad, bottom left. <b>Up</b> = Front foot (step in, weight forward), <b>down</b> = Back foot (rock back). <b>Right</b> = shuffle across toward off stump, hips closed (leg-side shots). <b>Left</b> = back away toward leg, hips open (off-side shots). A short slide is one step, further goes further, and your feet stay there. Move while the ball comes down; it is locked once you swing.', '<kbd>W</kbd> = Front foot (step in, weight forward), <kbd>S</kbd> = Back foot (rock back). <kbd>D</kbd> = shuffle across toward off stump, hips closed (leg-side shots). <kbd>A</kbd> = back away toward leg, hips open (off-side shots). A tap is one step, hold to go further, and your feet stay there. Move while the ball comes down; it is locked once you swing.')} The paw prints show your feet: front/back, across the crease, and the angle of your hips.</dd></div>
+      <p class="ss-lede">Every stroke is your footwork plus a shot.</p>
+      <div class="ss-howto"><dl>
+        <div><dt>Footwork</dt><dd>${dual('Use the footwork pad, bottom left. <b>Up</b>: front foot (step in). <b>Down</b>: back foot (rock back). <b>Right</b>: shuffle across toward off stump, hips closed, for leg-side shots. <b>Left</b>: back away toward leg, hips open, for off-side shots. A short slide is one step; slide further to go further.', '<kbd>W</kbd>: front foot (step in). <kbd>S</kbd>: back foot (rock back). <kbd>D</kbd>: shuffle across toward off stump, hips closed, for leg-side shots. <kbd>A</kbd>: back away toward leg, hips open, for off-side shots. A tap is one step; hold to go further.')} Move while the ball comes down. Your footwork locks when you swing, and the paw prints show where your feet are.</dd></div>
         <div><dt>Shot</dt><dd>${dual('Drag anywhere on the pitch with one finger', 'Drag with the mouse')}: direction is where it goes, length is power, letting go is your timing, and ${dual('a flick up at the end', 'a flick up at the end (or holding <kbd>Shift</kbd>)')} lofts it. A tiny drag is a block.</dd></div>
-        <div><dt>Stroke</dt><dd>Footwork at contact + the drag pick the stroke: Front + open + off = cover drive, Back + open + square = cut, Back + closed + square leg = pull, and so on (see the cards below).</dd></div>
         <div><dt>Leave</dt><dd>${dual('Two-finger tap.', 'Right-click or <kbd>Space</kbd>.')} Watch the line: leave a straight one and you can be bowled or LBW.</dd></div>
         <div><dt>Run</dt><dd>${dual('Tap <b>RUN</b> to go, <b>BACK</b> to send your partner back.', '<kbd>R</kbd> (or click) to run, <kbd>B</kbd> to send your partner back.')}</dd></div>
+        <div><dt>Risks</dt><dd>Get across to a straight ball and miss, and your pads are in line (LBW). Back away from a ball at your body and you are cramped. Go too far across and you reach for wide balls (edges).</dd></div>
       </dl></div>
+      <h2 class="ss-h2" style="margin:14px 0 6px">Shot map</h2>
+      <div class="ss-howto"><table class="ss-shotmap"><thead><tr><th>Feet</th><th>Hips</th><th>Drag to</th><th>Stroke</th></tr></thead><tbody>
+        ${[['Front', 'Square', 'Straight', 'Straight drive'], ['Front', 'Closed', 'Leg side', 'Flick or on drive'], ['Front', 'Open', 'Off side', 'Cover drive'], ['Back', 'Square', 'Off side', 'Back-foot punch'],
+          ['Back', 'Open', 'Square', 'Cut (fine: late cut)'], ['Back', 'Closed', 'Square leg', 'Pull (behind square: hook)'], ['Across', 'Closed', 'Fine leg', 'Glance'], ['Away', 'Open', 'Off side, lofted', 'Slog']]
+          .map(r => `<tr>${r.map((c, k) => k === 3 ? `<td><b>${c}</b></td>` : `<td>${c}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>
       <h2 class="ss-h2" style="margin:14px 0 6px">How to play each shot</h2>
       <div class="ss-shotcards">${shotCardsHTML()}</div>
       <div class="ss-actions"><button class="ss-cta" data-act="back-howto">Got it</button></div>
@@ -322,8 +329,9 @@ export function createMenu(opts) {
 
   function screenPause() {
     return `<div class="ss-screen on glass" data-s="pause" role="dialog" aria-label="Paused"><div class="ss-pause">
-      <h1 class="ss-h1" style="margin-top:0">Paused</h1>
-      <div class="ss-actions" style="padding-top:12px">
+      <h1 class="ss-h1">Paused</h1>
+      ${(() => { const g = window.__G; if (!g || g.attract) return ''; const b = g.ball | 0; return `<p class="ss-lede" style="margin:0">${g.runs | 0}/${g.wkts | 0} · ${Math.floor(b / 6)}.${b % 6} overs</p>`; })()}
+      <div class="ss-actions">
         <button class="ss-cta" data-act="resume">Resume innings</button>
         <div class="ss-pair"><button class="ss-btn" data-act="settings-from-pause">Settings</button><button class="ss-btn" data-act="howto-from-pause">How to bat</button></div>
         <button class="ss-btn quiet" data-act="quit">Walk back to the pavilion</button>
@@ -356,8 +364,8 @@ export function createMenu(opts) {
       <div class="ss-card-sheet">
         <div class="ss-sheet-head">
           <span class="k">${esc(state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best Innings' : 'Nets')} · ${esc(F ? F.city : '')} · ${esc(F ? F.format : '')}</span>
-          <div class="ss-verdict">${verdict}</div>
-          <div class="ss-total">${r.runs}/${r.wkts}<small>${overs(balls)} ov</small></div>
+          ${state.coreRec ? '' : `<div class="ss-verdict">${verdict}</div>
+          <div class="ss-total">${r.runs}/${r.wkts}<small>${overs(balls)} ov</small></div>`}
         </div>
         <div class="ss-statgrid">
           <div><b>${f4}</b><span>Fours</span></div><div class="${f6 ? 'hi' : ''}"><b>${f6}</b><span>Sixes</span></div>
@@ -382,7 +390,7 @@ export function createMenu(opts) {
     return `<div class="ss-screen on solid" data-s="leaderboard"><div class="ss-col">
       ${top(core ? 'Boards' : 'Your best innings', 'title')}
       ${core ? '<div id="ss-core-board" style="margin-bottom:14px"></div>' : ''}
-      <h1 class="ss-h1">Your best innings</h1>
+      <h2 class="ss-h2" style="margin:6px 0 8px">Your best innings</h2>
       <div class="ss-lb">${body}</div>
       <p class="ss-meta">Saved on this device only.</p>
       <div class="ss-actions"><button class="ss-cta" data-act="play-daily">Walk out to bat</button></div>

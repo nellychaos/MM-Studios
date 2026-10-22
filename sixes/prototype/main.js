@@ -105,10 +105,11 @@
   // ---------- buttons ----------
   // dev toolbar (bowler/guides/cam/venue/swing/?/dbg) only with ?debug; players keep NEXT only (menus own the rest)
   function runBtns() { const S = G.S; if (!G.touchUI || !S || C.nets || !(S.hit && S.phase === 'hit' && S.run)) return []; const P = padGeom(), x0 = Math.max(W / 2 - 116, P.x + P.r + 12), w = Math.min(110, (W - x0 - 18) / 2), y = H - 52 - SAFE.b - 58; // v24: touch run calling (was keyboard-only for BACK); clear of the Footwork pad
-    return [{ id: 'run', x: x0, y, w, h: 48, label: S.run.going ? `RUNNING ${S.run.completed}→${S.run.intent} · MORE` : 'RUN' }, { id: 'runback', x: x0 + w + 6, y, w, h: 48, label: 'BACK' }]; }
+    return [{ id: 'run', x: x0, y, w, h: 48, label: S.run.going ? `Running ${S.run.completed}→${S.run.intent} · more` : 'Run' }, { id: 'runback', x: x0 + w + 6, y, w, h: 48, label: 'Back' }]; }
   function buttons() { const all = buttonsAll().concat(runBtns()); if (url.has('debug')) return all; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return []; return all.filter(b => b.id === 'next' || b.id === 'run' || b.id === 'runback'); } // share: no NEXT under the menus
   function buttonsAll() { const y = H - 52 - SAFE.b, w = Math.min(86, (W - 40) / 5); const t = 58, sw = Math.min(96, (W - 20) / 4);
-    return [ { id: 'next', x: W - w - 6, y, w, h: 46, label: 'NEXT ▶' }, { id: 'scheme', x: 6, y: t + 72, w: sw * 1.5, h: 28, label: 'Swing: ' + (G.scheme === 'flick' ? 'Flick' : 'Classic') + ' (K)' }, { id: 'venue', x: 12 + sw * 1.5, y: t + 36, w: sw * 1.9, h: 28, label: 'Venue: ' + C0.venues[venue].label.split(' (')[0] + ' (V)' },
+    const nw = Math.min(118, W * 0.32); // v27.1 a pill wide enough for 'Next ball'
+    return [ { id: 'next', x: W - nw - 8, y, w: nw, h: 46, label: 'Next ball' }, { id: 'scheme', x: 6, y: t + 72, w: sw * 1.5, h: 28, label: 'Swing: ' + (G.scheme === 'flick' ? 'Flick' : 'Classic') + ' (K)' }, { id: 'venue', x: 12 + sw * 1.5, y: t + 36, w: sw * 1.9, h: 28, label: 'Venue: ' + C0.venues[venue].label.split(' (')[0] + ' (V)' },
       { id: 'tier', x: 6, y: t, w: sw * 1.5, h: 30, label: 'Bowler: ' + C.tiers[G.tier].label + ' ▾' }, { id: 'assist', x: 12 + sw * 1.5, y: t, w: sw * 0.9, h: 30, label: 'Guides ' + (G.assist ? 'ON' : 'auto') },
       { id: 'help', x: 18 + sw * 2.4, y: t, w: 34, h: 30, label: '?' }, { id: 'debug', x: 58 + sw * 2.4, y: t, w: 50, h: 30, label: 'dbg' }, { id: 'cam', x: 6, y: t + 36, w: sw * 1.5, h: 28, label: 'Cam: ' + PRESETS[G.camIdx].label + ' (C)' } ]; }
   function hitBtn(p) { return buttons().find(b => p[0] >= b.x && p[0] <= b.x + b.w && p[1] >= b.y && p[1] <= b.y + b.h); }
@@ -385,7 +386,10 @@
     if (!menuUp && aim && aim.len > 4 && !sw) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; circ(ctx, G.drag.start[0], G.drag.start[1], 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(G.drag.start[0], G.drag.start[1]); ctx.lineTo(G.drag.cur[0], G.drag.cur[1]); ctx.stroke(); }
     window.__ssHudShown = !menuUp; if (menuUp) { drawHUD(S); return; } // the DOM scorebug hides itself under menus; nothing else is drawn over the menu backdrop
     drawTell(S); drawCoach(S); drawHUD(S); drawFeedback(); drawHips(S); if (G.debug) drawDebug(S);
-    ctx.textAlign = 'center'; for (const b of buttons()) { const on = (b.id === 'next' && S.phase === 'done') || (b.id === 'assist' && G.assist) || (b.id === 'debug' && G.debug); ctx.fillStyle = on ? 'rgba(255,138,30,.92)' : 'rgba(0,0,0,.5)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = '#fff'; ctx.font = (b.h > 40 ? 'bold 13px' : '12px') + ' system-ui'; ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 4); }
+    ctx.textAlign = 'center'; for (const b of buttons()) { const on = (b.id === 'next' && S.phase === 'done') || (b.id === 'assist' && G.assist) || (b.id === 'debug' && G.debug); // v27.1 the MM Studios pill: orange with Easter Brown text when it is the action, else a dark plate with a cream line
+      const r = b.h / 2; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x, b.y, b.w, b.h, r); else ctx.rect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = on ? '#FF5408' : 'rgba(10,8,5,.78)'; ctx.fill(); if (!on) { ctx.strokeStyle = 'rgba(242,235,232,.22)'; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.fillStyle = on ? '#0A0805' : '#F2EBE8'; ctx.font = (b.h > 40 ? '800 15px' : '600 12px') + " 'MMS Inter', Inter, system-ui, sans-serif"; ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.h > 40 ? 5 : 4)); }
     if (G.help) drawHelp();
   }
   // v26.1 LAYOUT: commentary / result / coach-tip boxes get a reserved slot that never overlaps a control. Controls = the Footwork pad

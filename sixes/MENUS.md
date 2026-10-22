@@ -1,0 +1,57 @@
+# Scout Sixes: menus and scorebug audit
+
+2026-10-22. Phone view (390 x 844) and desktop. The aim: Sixes and Smash read as one MM Studios family, built on `core/brand/mm-studios.css` and `core/mm-studios-ui.js`. The Smash audit is `smash/MENUS.md` (smash-menus session). Shared patterns are agreed with that session; changes to `core/` go through the platform session.
+
+## What Sixes has
+
+| Screen | Where | State |
+|---|---|---|
+| Title | `src/ui/menu.js` `screenTitle`, core `MUI.title` | Core daily card and streak. The helper picker and the "Today" line sit below the fold on a phone |
+| Team sheet: Mode, Ground, Bowling, Bat | `menu.js` | Four steps with a step bar. Cream paper rows, one orange action |
+| Settings | `menu.js` `screenSettings` | Cream paper lists. Section kickers in Barlow Condensed. The build line reads `v23-share (dev)`, which is wrong |
+| How to bat | `menu.js` `screenHowto` | One long block of text with `=` and `+` signs |
+| Boards | `menu.js` `screenLeaderboard`, core `MUI.board` | Core tabs and board. The "Your best innings" plate below has no padding when it is empty |
+| Pause | `menu.js` `screenPause` | Its own centred card. Not the core sheet |
+| Result | `menu.js` `showResult`, core `MUI.result`, `src/ui/card.js` | The core card and the Sixes scorecard both show the score (0/3 twice). "off 1 balls" |
+| Nets | `src/ui/nets.js` | Delivery and drill pickers in the play view |
+| Tutorial | `src/ui/tutorial.js` | Step prompts in the play view |
+| Scorebug | `src/ui/broadcast.js`, `src/ui/hud.js` | Barlow Condensed broadcast bug: score, overs, balls left, the format tag, then a batter and bowler row with ball dots. The NEXT button is a square orange block, not a pill |
+
+## Findings
+
+1. **Two token sets.** `assets/ui.css` defines its own palette (`--orange`, `--cream`) and its own font faces. They match the core values today but can drift. Fix: alias every Sixes token to the `--mms-*` token, and load the fonts once from core.
+2. **Chips do not match.** Format tags use four styles: black Barlow (PRACTICE, T20, BEST), green fill (PRACTICE on Ground), outline (TEST), and blue pace or green spin pills. Fix: one chip, `mms-chip` style, Inter caps.
+3. **Kickers in Barlow.** Section kickers (BATTING, SOUND) use the HUD face. The core rule is Inter for every label. Fix: `mms-kicker`.
+4. **Pause is not the core sheet.** Fix: the pause screen uses the `mms-sheet` look (a bottom sheet on phones, a centred card on wide screens), with Resume as the one orange action.
+5. **Settings build line is stale** (`v23-share (dev)`). Fix: read the build stamp the share build writes.
+6. **How to bat is hard to read.** Fix: three short sections (Footwork, Shot, Defend and leave) and a shot map table (front or back foot by direction).
+7. **The result repeats the score.** Fix: the core result card carries the score; the Sixes scorecard below keeps the batting, bowling and over-by-over parts without a second big score. "1 ball", not "1 balls".
+8. **The empty best-innings plate** has no padding. Fix: the `mms-empty` pattern.
+9. **The title pushes the helper picker below the fold** on a phone. Fix: the helper picker goes in a compact row under the daily card.
+10. **The bat cards are tight** at 390 px (three columns, long specs). Fix: on narrow screens, one column with the art on the left, and the specs line hidden.
+11. **The NEXT button** in play is a square orange block. Fix: the pill shape of the core buttons.
+
+## Shared patterns (to agree with Smash)
+
+| Pattern | Proposal |
+|---|---|
+| Pause | The core `mms-sheet` look. Title "Paused", the game's score line under it, Resume (orange), then Settings and How to play as two `mms-btn`, then the quit link as `mms-link` |
+| Settings | Sections with an `mms-kicker` heading, each a dark `mms-plate` list: label on the left, control on the right, 48 px rows. Sections in this order: Controls, Camera, Sound, Graphics, About (build stamp, copy feedback info) |
+| Scorebug | A dark plate top left, `--mms-font-hud`: the game's score in a cream block, then the context (overs or games), then a second row for the players. The orange tile only for Scout. The pause button is an `mms-iconbtn` top right |
+
+## Done
+
+| Finding | Fix | Commit |
+|---|---|---|
+| 1 Two token sets | `ui.css` aliases every token to `--mms-*`; the font faces come from core only | this commit |
+| 2 Chips | One chip: Inter caps, pill outline; pace, spin and practice as a coloured dot | this commit |
+| 3 Kickers | Inter (`mms-kicker` size); Barlow stays only in the in-game scorebug | this commit |
+| 4 Pause | The core sheet look: a bottom sheet on phones, a centred card at 640 px and wider; the score line under the title | this commit |
+| 5 Settings | Dark plate lists, 48 px rows; sections Controls, Camera, Sound, Graphics, About (the build line is in About). The dev page still shows the placeholder build line; the share build writes the real stamp | this commit |
+| 6 How to bat | One list (Footwork, Shot, Leave, Run, Risks), each label above its text, and a shot map table; the long text that repeated the list is gone | this commit |
+| 7 Result | With the core card, the scorecard drops its own verdict and big score | this commit. "1 balls" is in `core/games.js` (platform session) |
+| 8 Empty best innings | Padding and the `mms-empty` text colour | this commit |
+| 9 Title | The helper picker is a core segmented control on a plate, right under the daily card, with the board it plays for and today's bowlers | this commit |
+| 10 Bat cards | One column under 440 px, the art on the left, the specs line hidden | this commit |
+| 11 Canvas buttons | Pills: orange with Easter Brown text for the action, else a dark plate; "Next ball", "Run", "Back" in sentence case | this commit |
+| Buttons | `ss-cta` is the core action (Easter Brown 800 text on orange); `ss-btn` is the core plate button | this commit |
