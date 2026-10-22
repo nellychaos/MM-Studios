@@ -1,10 +1,9 @@
 // Local dev server: the static site and the API on one origin, the same layout as the Vercel deploy.
-// node dev.js   (PORT=8780, DATABASE_URL=postgres://localhost/mmstudios_dev by default)
+// node dev.js   (PORT=8780, DATABASE_URL=postgres://localhost/mmstudios_dev by default; SITE_ROOT=<a built site> serves tools/build_site.sh output)
 const http = require('http'), fs = require('fs'), path = require('path');
 if (!process.env.DATABASE_URL) process.env.DATABASE_URL = 'postgres://localhost/mmstudios_dev';
-const { handle } = require('./api/_lib/app.js');
-
-const ROOT = __dirname, PORT = +process.env.PORT || 8780;
+const ROOT = process.env.SITE_ROOT ? path.resolve(process.env.SITE_ROOT) : __dirname, PORT = +process.env.PORT || 8780;
+const { handle } = require(path.join(ROOT, 'api/_lib/app.js'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav' };
 const HIDDEN = /(^|\/)(\.|node_modules|art\/|api\/_lib)|\.md$/; // the same files .vercelignore keeps off the deploy
