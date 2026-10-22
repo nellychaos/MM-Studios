@@ -302,6 +302,10 @@
     return new Promise(ok => c.toBlob(ok, 'image/png'));
   }
 
+  // ---- the scorebug numbers for a game that draws its HUD on a canvas (the same values as the --mms-bug-* tokens) ----
+  const BUG = { plate: 'rgba(10,8,5,0.86)', line: 'rgba(242,235,232,0.14)', divider: 'rgba(242,235,232,0.1)', radius: 10, cellRadius: 7, tagRadius: 8, lineWidth: 1,
+    cream: '#F2EBE8', brown: '#0A0805', orange: '#FF5408', ink2: '#C2BAB8', ink3: '#877A78', font: '"MMS HUD", "Barlow Condensed", "Arial Narrow", sans-serif', tagFont: '"MMS Inter", Inter, system-ui, sans-serif' };
+
   // ---- shared parts for game screens (classes in mm-studios.css) ----
   const ICONS = { back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', menu: 'M4 7h16M4 12h16M4 17h16', next: 'M9 5l7 7-7 7', check: 'M5 12l5 5 9-10',
     sound: 'M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6',
@@ -343,5 +347,5 @@
   // drawn stars (no glyphs): stars(2) = two of three lit
   const stars = (on, of, big) => el(`<span class="mms-stars${big ? ' mms-stars--big' : ''}" role="img" aria-label="${on} of ${of || 3} stars">${Array.from({ length: of || 3 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`);
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars };
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, BUG };
 })(typeof window !== 'undefined' ? window : globalThis);

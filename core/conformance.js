@@ -88,6 +88,9 @@ if (Smash) {
     ok(X.summary({ runs: 4, wkts: 0, balls: 1 }) === '4/0 off 1 ball' && X.subline({ runs: 4, wkts: 0, balls: 1 }) === 'off 1 ball' && X.result({ runs: 10, wkts: 1, balls: 12 }) === '10 for 1 off 12 balls', 'Sixes says 1 ball, 12 balls');
     ok(X.check(x).length === 0 && X.check(Object.assign({}, x, { runs: 30 })).length === 1 && X.check({ runs: 90, wkts: 0, balls: 12 }).length === 1, 'Sixes checks the ball log against the score');
     ok(X.check({ runs: 10, wkts: 1, balls: 7, log: [4, 0, 'W', 6, 0, 0, 0] }).includes('the innings is not finished') && X.check({ runs: 10, wkts: 3, balls: 7, log: [4, 'W', 'W', 6, 0, 0, 'W'] }).length === 0, 'Sixes: an innings ends at 12 balls or 3 wickets');
+    const ro = { runs: 13, wkts: 1, balls: 12, log: [4, 0, 'W2', 6, 0, 0, 0, 1, 0, 0, 0, 0] }; // a run-out after 2 completed runs
+    ok(X.check(ro).length === 0 && X.strip(ro) === '4 . W2 6 . . . 1 . . . .' && X.check(Object.assign({}, ro, { runs: 11 })).includes('the ball log does not match the score'), 'Sixes: a run-out "W2" keeps its 2 runs; the strip shows W2');
+    ok(X.check({ runs: 12, wkts: 0, balls: 12, log: [12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }).length === 0 && X.check({ runs: 6, wkts: 0, balls: 12, log: ['x', 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }).includes('a ball in the log is not a score'), 'Sixes: a 12 off one ball is one entry; a bad entry is caught');
     const days = []; for (let i = 0; i < 60; i++) days.push(M.Games.today('sixes', addDays('2026-10-21', i)));
     ok(days.every(d => X.daily.grounds.includes(d.ground) && X.daily.attacks.includes(d.attack) && d.context === X.places[d.ground].label + ' ' + X.places[d.ground].format) && new Set(days.map(d => d.ground)).size === 3 && new Set(days.map(d => d.attack.join())).size === 5,
       `Sixes Daily Field: the date fixes the ground and the attack (today ${days[0].context}, ${days[0].attack.join(' and ')})`); }

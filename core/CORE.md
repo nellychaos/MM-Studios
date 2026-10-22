@@ -64,7 +64,7 @@ Each game defines:
 
 `MMStudiosGames.today('smash')` gives today's daily for any page.
 
-**Sixes Daily Field** (Nelson, 2026-10-21): the date fixes the ground (`kolkata`, `nw8`, `mcg`) and a two-bowler attack, the same for every batter. The player picks only the bat and the helper level. Pro and Assisted boards, as in Smash. `describe` returns `{ ground, attack, headline: '12 balls, 3 wickets', context: 'Melbourne Test', label: 'Daily Field' }`. The record is `{ key, no, runs, wkts, balls, ground, venueLabel, bowlerName, bat, helper, log }`, where `log` is the runs per ball and `'W'` for a wicket. An innings ends at 12 balls or 3 wickets. In `sixes/config.js` (branch `sixes`) the grounds are the keys of `venues` (`kolkata`, `nw8`, `mcg`, plus `nets`), the bowler types are the keys of `bowlers`, and each ball's seed is the daily seed + ball number x 7919. When that file reaches `main`, conformance gets a drift check against it, as Smash has.
+**Sixes Daily Field** (Nelson, 2026-10-21): the date fixes the ground (`kolkata`, `nw8`, `mcg`) and a two-bowler attack, the same for every batter. The player picks only the bat and the helper level. Pro and Assisted boards, as in Smash. `describe` returns `{ ground, attack, headline: '12 balls, 3 wickets', context: 'Melbourne Test', label: 'Daily Field' }`. The record is `{ key, no, runs, wkts, balls, ground, venueLabel, bowlerName, bat, helper, log }`, where `log` has one entry per ball: the runs, `'W'` for a wicket, or `'W<n>'` for a wicket after n completed runs (a run-out, for example `'W2'`). The strip shows `W2`. An innings ends at 12 balls or 3 wickets. In `sixes/config.js` (branch `sixes`) the grounds are the keys of `venues` (`kolkata`, `nw8`, `mcg`, plus `nets`), the bowler types are the keys of `bowlers`, and each ball's seed is the daily seed + ball number x 7919. When that file reaches `main`, conformance gets a drift check against it, as Smash has.
 
 ## Using the core in a game
 
@@ -127,6 +127,21 @@ The core works on a static site with no API, for example a playtest build of one
 | Drawn stars | `mms-stars`, `mms-stars--big` | `UI.stars(on, of, big)` |
 | Key caps | `mms-keys`, `mms-key` | none |
 | In-game icon buttons (44 px, a column on a narrow screen) | `mms-hudb`, `.on` | `UI.icon('camera' or 'sound', 'mute', 'menu', 'back', 'close', 'next', 'check', 'share', 'help')` |
+
+**The scorebug** (agreed by both games, 2026-10-22; Smash draws it on a canvas, Sixes builds it as page elements):
+
+| Part | Value |
+|---|---|
+| Plate | `rgba(10, 8, 5, 0.86)`, a 1 px `rgba(242, 235, 232, 0.14)` line, radius 10 px, top left inside the safe area |
+| Divider between rows | 1 px `rgba(242, 235, 232, 0.1)` |
+| Face | The HUD face (Barlow Condensed, `--mms-font-hud`): 700 for names, 800 for numbers, upper case, tabular numbers |
+| Names | Scout in Carrot Orange; every other name in Snow Bunny. Orange marks only Scout |
+| Finished parts (sets, overs) | Dim: `#C2BAB8` for a part the player won, `#877A78` for one they lost |
+| The live score | A Snow Bunny cell with Easter Brown numbers, inset 3 px, radius 7 px |
+| The tag under it (deuce, break point, need 12 off 5) | The same plate, radius 8 px, 24 px high, Inter 600 12 px upper case; orange only when the big point is Scout's |
+| In-game buttons | Top right (`mms-hudb`), a column on a narrow screen so the scorebug keeps the top-left corner |
+
+CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug-r`, `--mms-bug-cell-r`, `--mms-bug-tag-r`. Classes for a page-element scorebug: `mms-bug`, `mms-bug__rows`, `mms-bug__row`, `mms-bug__name` (`--scout`), `mms-bug__done` (`--won`), `mms-bug__score`, `mms-bug__tag` (`--scout`). For a canvas scorebug: `MMStudiosUI.BUG` holds the same numbers and colours.
 
 **The toast in a match.** Set `--mms-toast-bottom` on `:root` (for example `120px`) while a bottom prompt is on screen, so the toast sits above it. Reset it after the match.
 
