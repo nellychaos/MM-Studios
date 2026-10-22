@@ -30,7 +30,7 @@
   const seedFor = n => G.dailyCur ? (G.dailyCur.seed + n * 7919) >>> 0 : (G.seedBase ?? C.seed) + n * 7919 + tierIds.indexOf(G.tier) * 104729;
   const bowlerFor = n => { const L = G.attack || C.tiers[G.tier].bowlers; return L[n % L.length]; };
   function newBall() {
-    if (!C.nets && (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets)) { G.ball = 0; G.runs = 0; G.wkts = 0; G.log = ''; G.onStrike = 0; }
+    if (!C.nets && (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets)) { G.ball = 0; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G.onStrike = 0; }
     G.ballTrail = [];
     const seed = seedFor(G.ball); let bw = bowlerFor(G.ball);
     if (C.nets && G.netsUI) { bw = G.netsUI.prepare(C, G.ball, bw); G.netsUI.newBall(); } else { C.netsPick = null; C.assistLevel = G.assistLevel ?? null; } // the helper level sets the tier assists (not the bowlers) // v20 nets: chosen / drill delivery + assist slider
@@ -207,10 +207,11 @@
     if (S.result && S.result.how !== 'NETS') lines.push(S.result.how + (S.result.runs ? ` +${S.result.runs}` : ''));
     G.fb = { lines, col, t: performance.now(), out: S.result && S.result.out };
   }
-  function score(S) { const prac = !!C.nets; G.ball++; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); progress(); }
+  function score(S) { const prac = !!C.nets; G.ball++; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); progress(); }
   // the daily record so far: if the batter leaves, the innings counts as it stands
   G.dailyRecord = res => { const T = G.dailyCur, at = G.attack || [], nm = id => (window.__bowlerPun ? window.__bowlerPun(id, venue) : C.bowlers[id].name), ground = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }[venue] || venue, lab = { kolkata: 'Kolkata', nw8: 'London NW8', mcg: 'Melbourne' }[ground] || venue; // registry ground keys (venue3d) vs the config's ground keys
-    const log = String(res.log).split('').map(b => (b === 'W' ? 'W' : b === '\u00B7' ? 0 : +b));
+    // one entry per ball from G.ballLog (the display string cannot hold a 10 or the runs of a run-out): runs, 'W', or 'W<n>' for a wicket after n completed runs
+    const log = G.ballLog && G.ballLog.length === G.ball ? G.ballLog.map(b => (b.out ? (b.runs ? 'W' + b.runs : 'W') : b.runs)) : String(res.log).split('').map(b => (b === 'W' ? 'W' : b === '\u00B7' ? 0 : +b));
     return { key: T.key, no: T.no, runs: res.runs, wkts: res.wkts, balls: log.length, ground, venueLabel: lab, bowlerName: at.map(nm).join(' and '), bat: C.batId, helper: G.helper, log, ...(res.abandoned ? { abandoned: true } : {}) }; };
   function progress() { if (G.ranked && !G.attract && window.__scoutMenu && window.__scoutMenu.store) window.__scoutMenu.store.progress(G.dailyRecord({ runs: G.runs, wkts: G.wkts, log: G.log })); }
 
@@ -560,7 +561,7 @@
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');
     if (G.netsUI && C.nets && payload.drill !== undefined) { const ns = G.netsUI.state; if (payload.drill) { ns.mode = 'drill'; ns.drill = payload.drill; } else ns.mode = 'random'; } // the practice menu picks the drill
     if (G.netsUI) G.netsUI.show(!!C.nets);
-    G.ball = C.nets ? 0 : C.ballsPerInnings; if (C.nets) { G.runs = 0; G.wkts = 0; G.log = ''; } newBall(); snapCam();
+    G.ball = C.nets ? 0 : C.ballsPerInnings; if (C.nets) { G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; } newBall(); snapCam();
   }
   function applyMenuSettings(s) {
     if (!s) return;
