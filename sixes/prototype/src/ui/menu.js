@@ -1,6 +1,6 @@
 import { liveryCanvas, batHeroCanvas } from '../../../../smash/kit3d.js'; // the shared kit's bat art (art/kit/KIT.md section 6), as in the game
 import { shotCardsHTML } from './shotcards.js';
-import { dual, shotMapHTML } from './controls.js';
+import { dual, shotMapHTML, isTouch } from './controls.js';
 import { createBallHero, ballFor } from '../ball_hero.js';
 const HERO = {}; // cached hero renders (dataURL) per bat id
 import { createHUD } from './hud.js';
@@ -136,7 +136,7 @@ export function createMenu(opts) {
   }
   function mountTitle() {
     const el = root.querySelector('#ss-core-title'); if (!el) return;
-    MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, onPlay: startDaily, onBoard: () => go('leaderboard'), afterCard: slot => { slot.innerHTML = helperHTML(); },
+    MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, onPlay: startDaily, onBoard: () => go('leaderboard'), afterCard: (slot, d) => { if (!d.live) slot.innerHTML = helperHTML(); },
       newTo: (!S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { text: 'The Tutorial walks you through every major shot in the nets.', label: 'Start the Tutorial', onClick: () => act('tut-prompt-yes') } : null,
       secondary: [{ label: 'Nets', onClick: () => act('mode-nets') }, { label: 'Boards', onClick: () => act('leaderboard') }, { label: 'Team sheet', onClick: () => act('modes') }],
       links: [{ label: 'How to bat', onClick: () => act('howto') }, { label: 'Tutorial', onClick: () => act('tutorial') }, { label: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } }, { label: 'Settings', onClick: () => act('settings') }] });
@@ -306,9 +306,11 @@ export function createMenu(opts) {
   }
 
   function screenHowto() {
-    return `<div class="ss-screen on solid" data-s="howto"><div class="ss-col">
+    const hm = state.howMode || (isTouch() ? 'touch' : 'keys');
+    return `<div class="ss-screen on solid ss-howmode" data-s="howto" data-mode="${hm}"><div class="ss-col">
       ${top('How to bat', 'back-howto')}
       <h1 class="ss-h1">How to bat</h1>
+      <div class="mms-tabs" role="tablist" aria-label="Controls" style="margin:6px 0 12px">${[['touch', 'Touch'], ['keys', 'Keyboard and mouse']].map(([m, l]) => `<button class="mms-tab" role="tab" data-act="howmode" data-mode="${m}" aria-selected="${hm === m}">${l}</button>`).join('')}</div>
       <p class="ss-lede">Every stroke is your footwork plus a shot.</p>
       <div class="ss-howto"><dl>
         <div><dt>Footwork</dt><dd>${dual('Use the footwork pad, bottom left. <b>Up</b>: front foot (step in). <b>Down</b>: back foot (rock back). <b>Right</b>: shuffle across toward off stump, hips closed, for leg-side shots. <b>Left</b>: back away toward leg, hips open, for off-side shots. A short slide is one step; slide further to go further.', '<kbd>W</kbd>: front foot (step in). <kbd>S</kbd>: back foot (rock back). <kbd>D</kbd>: shuffle across toward off stump, hips closed, for leg-side shots. <kbd>A</kbd>: back away toward leg, hips open, for off-side shots. A tap is one step; hold to go further.')} Move while the ball comes down. Your footwork locks when you swing, and the paw prints show where your feet are.</dd></div>
@@ -415,6 +417,7 @@ export function createMenu(opts) {
   const BACK = { mode: 'title', venue: 'mode', bowler: 'venue', batpick: 'bowler', leaderboard: 'title', result: 'title' };
   function act(a, t) {
     if (a === 'play-daily') startDaily();
+    else if (a === 'howmode') { state.howMode = t.dataset.mode; render(); }
     else if (a === 'helper') { state.helper = t.getAttribute('data-helper'); store && store('ss_helper', state.helper); render(); }
     else if (a === 'mode-nets') { state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); go('venue'); }
     else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }

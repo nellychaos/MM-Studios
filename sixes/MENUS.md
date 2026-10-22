@@ -51,7 +51,7 @@
 
 Agreed with smash-menus (2026-10-22): lists of choices are cream paper radio lists (as in the setup steps), and control rows are dark plates with 48 px rows. Order: Controls or Helper, Camera, Sound, Graphics, About. The leave control is a full-width ghost button; in a ranked daily the first tap turns it into "Tap again to leave" (danger) with the hint "Your ranked go counts as it stands: 24/1. Later goes today are practice." A tap on the backdrop resumes. The scorebug plate is rgba(10,8,5,.86) with a 1 px line and radius 10 in both games; the order inside follows the sport. Sixes has done all of this (this commit).
 
-Not matched yet: Smash's How to play has Touch and Keyboard tabs; Sixes shows the device's own version only.
+How to bat has Touch and Keyboard and mouse tabs, set to the device first, as in Smash. The helper picker hides once today's ranked go has started, as in Smash (this commit).
 
 ## Done
 
