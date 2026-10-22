@@ -6,10 +6,10 @@ import { createInnings, overs, pun, BOWL_ABBR, BAT_NAMES } from './innings.js';
 const ASSET = 'assets/ui';
 export function createHUD() {
   const el = document.createElement('div'); el.id = 'ss-hud'; el.setAttribute('aria-live', 'polite');
-  el.innerHTML = `<div class="hud-bug" role="status">
+  el.innerHTML = `<div class="mms-bug hud-bug" role="status">
       <div class="hud-tab"><img src="${ASSET}/logo/scout-silhouette-cream.svg" alt="" decoding="async"/></div>
       <div class="hud-team">Scout XI</div>
-      <div class="hud-score" data-k="score">0/0</div>
+      <div class="mms-bug__score hud-score" data-k="score">0/0</div>
       <div class="hud-ov">OV <b data-k="ov">0.0</b></div>
       <div class="hud-left" data-k="need"></div>
       <div class="hud-fmt" data-k="fmt">Test</div>

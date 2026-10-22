@@ -55,6 +55,18 @@ How to bat has Touch and Keyboard and mouse tabs, set to the device first, as in
 
 Status 2026-10-22: no differences left (smash-menus 28ed7b4). Control rows on dark plates are 48 px in both games; Smash reads the scorebug numbers from `MMStudiosUI.BUG`. Next step when wanted: move the Sixes `ss-` classes and the bug markup to the core `mms-` parts (core b40f2fe, a1c25d2).
 
+## On the core parts (core b40f2fe, a1c25d2)
+
+| Sixes before | Core part now | Sixes keeps (labelled block at the end of `assets/ui.css`) |
+|---|---|---|
+| `ss-top`, `ss-back`, `ss-label`, `ss-steps` | `mms-head`, `mms-back` (core back icon), `mms-kicker`, `mms-steps` (done steps go back; done dim, current bright) | the slim 18 x 3 px step bar, a 40 px back button |
+| `ss-paper` + `ss-row-item` + `ss-tick` (Mode, Ground, Bowling, Camera) | `mms-list` + `mms-opt` (`role=radio`, `aria-checked`) + `mms-radio` | display-face titles, 72 px rows, white for the chosen row; one grid row |
+| `ss-li` (settings control rows) | `mms-prow` | 48 px rows and the line colour on the dark plates |
+| `#ss-pause-fab` | inside `mms-hudb` | the drawn pause bars (core has no pause icon) |
+| `hud-bug`, `hud-score` | `mms-bug`, `mms-bug__score` (the inset cream cell) | the orange Scout tab, overs, balls left and format cells, a 21 px score |
+
+Before and after screenshots (phone and desktop, every screen) match except: list rows about 4 px taller, the step bar dims done steps, the back arrow is the core icon, and the score sits in the core inset cell.
+
 ## Done
 
 | Finding | Fix | Commit |

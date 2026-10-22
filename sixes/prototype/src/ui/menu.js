@@ -44,8 +44,9 @@ export function createMenu(opts) {
   const punName = (id, vid) => (window.__bowlerPun ? window.__bowlerPun(id, vid) : getC().bowlers[id].name);
 
   const root = document.createElement('div'); root.id = 'ss-ui'; document.body.appendChild(root);
-  const fab = document.createElement('button'); fab.id = 'ss-pause-fab'; fab.type = 'button'; fab.setAttribute('aria-label', 'Pause');
-  document.body.appendChild(fab);
+  const hudb = document.createElement('div'); hudb.id = 'ss-hudb'; hudb.className = 'mms-hudb'; // the core in-game icon buttons
+  const fab = document.createElement('button'); fab.id = 'ss-pause-fab'; fab.type = 'button'; fab.setAttribute('aria-label', 'Pause'); hudb.appendChild(fab);
+  document.body.appendChild(hudb);
   const hud = window.__scoutHUD || (window.__scoutHUD = createHUD());
 
   const S0 = k => store && store(k);
@@ -70,7 +71,7 @@ export function createMenu(opts) {
     // share fix: every route out of play except pause/settings/how-to (which resume) tears the tutorial down
     if (!['play', 'pause', 'settings', 'howto'].includes(name) && window.__tutorial && window.__tutorial.active()) window.__tutorial.close();
     state.screen = name; render(); armBack();
-    requestAnimationFrame(() => { const el = root.querySelector('.ss-screen.on .ss-cta, .ss-screen.on .is-sel, .ss-screen.on .ss-row-item'); if (el) el.focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { const el = root.querySelector('.ss-screen.on .ss-cta, .ss-screen.on .mms-opt[aria-checked="true"], .ss-screen.on .is-sel'); if (el) el.focus({ preventScroll: true }); });
   }
   function startGame(extra = {}) {
     const s = state.settings;
@@ -115,8 +116,8 @@ export function createMenu(opts) {
 
   function top(label, back) {
     const i = FLOW.indexOf(state.screen);
-    const steps = i >= 0 ? `<div class="ss-steps" aria-hidden="true">${FLOW.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>` : '';
-    return `<header class="ss-top">${back ? `<button class="ss-back" data-act="${back}" aria-label="Back">←</button>` : ''}<span class="ss-label" style="margin-right:auto">${label}</span>${steps}${ears()}</header>`;
+    const steps = i >= 0 ? `<nav class="mms-steps" aria-label="Steps">${FLOW.map((f, k) => `<button type="button" class="${k < i ? 'done' : ''}" ${k === i ? 'aria-current="step"' : ''} ${k > i ? 'disabled' : ''} aria-label="Step ${k + 1}" data-act="step" data-step="${f}"></button>`).join('')}</nav>` : '';
+    return `<header class="mms-head ss-head">${back ? `<button class="mms-back" data-act="${back}" aria-label="Back">${MUI && MUI.icon ? MUI.icon('back') : '←'}</button>` : ''}<p class="mms-kicker">${label}</p>${steps}${ears()}</header>`; // the core head (core/CORE.md)
   }
   const chipFor = vid => { const F = fmt(vid); if (!F) return ''; if (F.practice) return `<span class="ss-chip practice">Practice</span>`; return `<span class="ss-chip ${F.format === 'T20' ? 't20' : 'test'}">${F.format}</span>`; };
   const ballChip = vid => { const F = fmt(vid); if (!F) return ''; const red = F.format !== 'T20'; return `<span class="ss-chip ${red ? 'test' : 't20'} ball-${red ? 'red' : 'white'}" style="background:transparent;color:inherit;box-shadow:none;padding-left:0">${esc(F.ballName)}</span>`; };
@@ -172,17 +173,17 @@ export function createMenu(opts) {
   }
 
   function screenModes() {
-    const rows = MODE_META.filter(m => !core || m.id !== 'daily').map(m => `<button class="ss-row-item${state.mode === m.id ? ' is-sel' : ''}" data-act="mode" data-mode="${m.id}">
-        <span>
-          <span class="t">${m.title}${m.chip ? ` <span class="ss-chip ${m.chip[1]}">${m.chip[0]}</span>` : ''}</span>
-          <p class="d">${m.blurb}</p>
+    const rows = MODE_META.filter(m => !core || m.id !== 'daily').map(m => `<button type="button" class="mms-opt" role="radio" aria-checked="${state.mode === m.id}" data-act="mode" data-mode="${m.id}">
+        <span class="ss-opt-body">
+          <span class="mms-opt__t">${m.title}${m.chip ? ` <span class="ss-chip ${m.chip[1]}">${m.chip[0]}</span>` : ''}</span>
+          <p class="mms-opt__d">${m.blurb}</p>
         </span>
-        <span class="r"><b>${m.right[0]}</b>${m.right[1]}</span>
+        <span class="mms-opt__r ss-opt-r"><b>${m.right[0]}</b>${m.right[1]}</span>
       </button>`).join('');
     return `<div class="ss-screen on" data-s="mode"><div class="ss-col">
       ${top('Step 1 of 4', 'title')}
       <h1 class="ss-h1">Mode</h1>
-      <div class="ss-paper">${rows}</div>
+      <div class="mms-list" role="radiogroup" aria-label="Mode">${rows}</div>
       <div class="ss-actions"><button class="ss-cta" data-act="to-venue">Next: ground</button>
         <button class="ss-btn quiet" data-act="leaderboard">Your bests</button></div>
       ${affil()}
@@ -193,20 +194,20 @@ export function createMenu(opts) {
     const C = getC();
     const rows = Object.keys(C.venues).map(id => {
       const F = fmt(id) || { city: C.venues[id].label, region: '', fmtLabel: '', blurb: '' };
-      return `<button class="ss-row-item${state.venue === id ? ' is-sel' : ''}" data-act="pick-venue" data-venue="${id}">
-        <span>
-          <span class="t">${esc(F.city)} ${chipFor(id)}</span>
-          <p class="m">${esc(F.region)} · ${esc(F.fmtLabel)}</p>
-          <p class="d">${esc(F.blurb)}</p>
+      return `<button type="button" class="mms-opt" role="radio" aria-checked="${state.venue === id}" data-act="pick-venue" data-venue="${id}">
+        <span class="ss-opt-body">
+          <span class="mms-opt__t">${esc(F.city)} ${chipFor(id)}</span>
+          <p class="mms-opt__m">${esc(F.region)} · ${esc(F.fmtLabel)}</p>
+          <p class="mms-opt__d">${esc(F.blurb)}</p>
           <span class="ss-venue-band" style="background:${VENUE_BAND[id] || '#3d6b3a'}"></span>
         </span>
-        <span class="ss-tick" aria-hidden="true"></span>
+        <span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span>
       </button>`;
     }).join('');
     return `<div class="ss-screen on" data-s="venue"><div class="ss-col">
       ${top('Step 2 of 4', 'modes')}
       <h1 class="ss-h1">Ground</h1>
-      <div class="ss-paper">${rows}</div>
+      <div class="mms-list" role="radiogroup" aria-label="Ground">${rows}</div>
       <div class="ss-actions"><button class="ss-cta" data-act="bowler">Next: bowling</button></div>
     </div></div>`;
   }
@@ -217,7 +218,7 @@ export function createMenu(opts) {
     const B = ballFor(vid, fmt(vid));
     return `<div class="ss-ball-plate" style="display:flex;align-items:center;gap:14px;margin:4px 0 12px">
       <div id="ss-ball-mount" style="width:150px;height:150px;flex:0 0 150px;border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.10),rgba(0,0,0,0) 70%)"></div>
-      <div><div class="ss-label" style="opacity:.7">Match ball</div><div class="ss-card-title" style="margin-top:2px">${esc(B.label)}</div></div></div>`;
+      <div><p class="mms-kicker">Match ball</p><div class="ss-card-title" style="margin-top:2px">${esc(B.label)}</div></div></div>`;
   }
   function syncBallHero() {
     const el = state.screen === 'bowler' ? root.querySelector('#ss-ball-mount') : null;
@@ -233,20 +234,20 @@ export function createMenu(opts) {
       const T = C.tiers[id], M = TIER_META[id] || TIER_META.beginner;
       const bowlers = T.bowlers.map(b => { const B = C.bowlers[b]; return `<li>${esc(punName(b, vid))} <span>${esc(B.name)}</span> <span class="ss-chip ${B.kind}">${KIND_LABEL[B.kind] || B.kind}</span></li>`; }).join('');
       const pips = `<span class="ss-pips" aria-label="Difficulty ${M.pips} of 4">${[1, 2, 3, 4].map(k => `<i class="${k <= M.pips ? 'on' : ''}"></i>`).join('')}</span>`;
-      return `<button class="ss-row-item${state.tier === id ? ' is-sel' : ''}" data-act="pick-tier" data-tier="${id}">
-        <span>
-          <span class="t">${esc(T.label)} ${pips}</span>
+      return `<button type="button" class="mms-opt" role="radio" aria-checked="${state.tier === id}" data-act="pick-tier" data-tier="${id}">
+        <span class="ss-opt-body">
+          <span class="mms-opt__t">${esc(T.label)} ${pips}</span>
           <ul class="ss-bowlers">${bowlers}</ul>
-          <p class="d" style="margin-top:6px">${M.blurb}</p>
+          <p class="mms-opt__d" style="margin-top:6px">${M.blurb}</p>
         </span>
-        <span class="ss-tick" aria-hidden="true"></span>
+        <span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span>
       </button>`;
     }).join('');
     return `<div class="ss-screen on" data-s="bowler"><div class="ss-col">
       ${top('Step 3 of 4', 'to-venue')}
       <h1 class="ss-h1">Bowling</h1>
       ${ballPlate(vid)}
-      <div class="ss-paper">${rows}</div>
+      <div class="mms-list" role="radiogroup" aria-label="Bowling">${rows}</div>
       <div class="ss-actions"><button class="ss-cta" data-act="batpick">Next: bat</button></div>
     </div></div>`;
   }
@@ -275,30 +276,30 @@ export function createMenu(opts) {
     const s = state.settings;
     const rng = (k, lo, hi, st) => `<input type="range" min="${lo}" max="${hi}" step="${st}" value="${s[k]}" data-set="${k}"/>`;
     const seg = (k, opts) => `<div class="mms-tabs ss-seg" role="radiogroup">${opts.map(([v, l]) => `<button class="mms-tab" role="radio" data-act="setopt" data-key="${k}" data-val="${v}" aria-checked="${String(s[k]) === String(v)}" aria-selected="${String(s[k]) === String(v)}">${l}</button>`).join('')}</div>`;
-    const camRows = ['behind', 'high', 'side', 'broadcast', 'top'].map(c => `<button class="ss-li ss-radio${s.camera === c ? ' is-sel' : ''}" role="radio" aria-checked="${s.camera === c}" data-act="setopt" data-key="camera" data-val="${c}">${c[0].toUpperCase() + c.slice(1)}<span class="ss-tick" aria-hidden="true"></span></button>`).join('');
+    const camRows = ['behind', 'high', 'side', 'broadcast', 'top'].map(c => `<button type="button" class="mms-opt" role="radio" aria-checked="${s.camera === c}" data-act="setopt" data-key="camera" data-val="${c}"><span class="mms-opt__t">${c[0].toUpperCase() + c.slice(1)}</span><span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span></button>`).join('');
     return `<div class="ss-screen on solid" data-s="settings"><div class="ss-col">
       ${top('Settings', 'back-from-settings')}
       <h1 class="ss-h1">Settings</h1>
       <p class="ss-kicker">Controls</p>
       <div class="ss-list">
-        <div class="ss-li">Swing scheme${seg('scheme', [['flick', 'Flick'], ['classic', 'Classic']])}</div>
-        <label class="ss-li">Sensitivity ${rng('sensitivity', 0.6, 1.4, 0.1)}</label>
+        <div class="mms-prow">Swing scheme${seg('scheme', [['flick', 'Flick'], ['classic', 'Classic']])}</div>
+        <label class="mms-prow">Sensitivity ${rng('sensitivity', 0.6, 1.4, 0.1)}</label>
       </div>
       <p class="ss-kicker">Camera</p>
-      <div class="ss-paper" role="radiogroup" aria-label="Camera">${camRows}</div>
+      <div class="mms-list" role="radiogroup" aria-label="Camera">${camRows}</div>
       <p class="ss-kicker">Sound</p>
       <div class="ss-list">
-        <div class="ss-li">Sound${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
-        <label class="ss-li">Master ${rng('volMaster', 0, 1, 0.05)}</label>
-        <label class="ss-li">Bat on ball ${rng('volSfx', 0, 1.2, 0.05)}</label>
-        <label class="ss-li">Crowd ${rng('volCrowd', 0, 1, 0.05)}</label>
-        <label class="ss-li">Fielder calls ${rng('volCalls', 0, 1, 0.05)}</label>
+        <div class="mms-prow">Sound${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
+        <label class="mms-prow">Master ${rng('volMaster', 0, 1, 0.05)}</label>
+        <label class="mms-prow">Bat on ball ${rng('volSfx', 0, 1.2, 0.05)}</label>
+        <label class="mms-prow">Crowd ${rng('volCrowd', 0, 1, 0.05)}</label>
+        <label class="mms-prow">Fielder calls ${rng('volCalls', 0, 1, 0.05)}</label>
       </div>
       <p class="ss-kicker">Graphics</p>
-      <div class="ss-list"><div class="ss-li">Stadium detail${seg('quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']])}</div><p class="ss-meta" style="margin:0 16px 12px;text-align:left">Low saves battery on a phone.</p></div>
+      <div class="ss-list"><div class="mms-prow">Stadium detail${seg('quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']])}</div><p class="ss-meta" style="margin:0 16px 12px;text-align:left">Low saves battery on a phone.</p></div>
       <p class="ss-kicker">About</p>
-      <div class="ss-list"><div class="ss-li">Scout Sixes<span class="ss-credit"><img src="assets/ui/mm-ears-cream.png" alt="" width="9" height="12">Published by MM Studios</span></div>
-        <div class="ss-li">Build<span class="ss-ver">${esc(window.SS_VERSION || 'dev')}</span></div>
+      <div class="ss-list"><div class="mms-prow">Scout Sixes<span class="ss-credit"><img src="assets/ui/mm-ears-cream.png" alt="" width="9" height="12">Published by MM Studios</span></div>
+        <div class="mms-prow">Build<span class="ss-ver">${esc(window.SS_VERSION || 'dev')}</span></div>
         <button class="ss-btn" data-act="copy-feedback">Copy feedback info</button><p class="ss-meta" data-fbstatus style="margin:0 16px 12px;text-align:left">Copies the build, the seed and your last ball, so that a bug can be replayed.</p></div>
       <div class="ss-actions"><button class="ss-cta" data-act="back-from-settings">Done</button></div>
       ${affil()}
@@ -401,7 +402,7 @@ export function createMenu(opts) {
   function render() {
     const playing = state.screen === 'play';
     if (window.__sixesAttract) window.__sixesAttract(!playing && state.screen !== 'pause'); // a demo innings plays behind the menus (main.js), never over a paused one
-    fab.classList.toggle('on', playing);
+    hudb.classList.toggle('on', playing);
     if (playing) { syncBallHero(); root.innerHTML = ''; root.style.pointerEvents = 'none'; return; }
     root.style.pointerEvents = 'auto';
     const map = { title: screenTitle, mode: screenModes, bowler: screenBowler, venue: screenVenue, batpick: screenBat,
@@ -417,6 +418,7 @@ export function createMenu(opts) {
   const BACK = { mode: 'title', venue: 'mode', bowler: 'venue', batpick: 'bowler', leaderboard: 'title', result: 'title' };
   function act(a, t) {
     if (a === 'play-daily') startDaily();
+    else if (a === 'step') { if (FLOW.indexOf(t.dataset.step) < FLOW.indexOf(state.screen)) go(t.dataset.step); }
     else if (a === 'howmode') { state.howMode = t.dataset.mode; render(); }
     else if (a === 'helper') { state.helper = t.getAttribute('data-helper'); store && store('ss_helper', state.helper); render(); }
     else if (a === 'mode-nets') { state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); go('venue'); }
