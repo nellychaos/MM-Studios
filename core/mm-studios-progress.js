@@ -6,7 +6,7 @@
 // The save is one JSON blob per game (mms.progress.<game>). Every entry has a date, so merge() joins two copies
 // (two devices now, the device and the server later) with no conflict.
 (function (root) {
-  const VERSION = '0.1.0', KEY = g => 'mms.progress.' + g;
+  const VERSION = '0.1.1', KEY = g => 'mms.progress.' + g, PENDING = g => 'mms.pending.progress.' + g;
   const iso = t => new Date(t).toISOString();
   // the earlier of two dated entries; a tie goes to the smaller JSON, so the answer never depends on which copy came first
   const earlier = (a, b) => { if (!a) return b; if (!b) return a; const x = a.at || '', y = b.at || ''; if (x !== y) return x < y ? a : b; return JSON.stringify(a) <= JSON.stringify(b) ? a : b; };
@@ -80,6 +80,10 @@
     const game = o.game, be = o.backend || browserBackend(), now = o.now || Date.now, defs = Object.assign({ stops: [], achievements: [], unlocks: [] }, o.defs || {});
     const read = () => { try { const v = be(KEY(game)); return clean(v == null ? null : JSON.parse(v), game); } catch (e) { return blank(game); } };
     let S = read();
+    // a save that came from an old address before this module loaded waits in mms.pending.progress.<game> (the core hand-over,
+    // MMStudios.handover): join it into this save once with merge(), then remove it. An unreadable copy is dropped.
+    const waiting = be(PENDING(game));
+    if (waiting != null) { try { S = merge(S, JSON.parse(waiting)); be(KEY(game), JSON.stringify(S)); } catch (e) { /* keep this save as it is */ } be(PENDING(game), null); }
     const write = () => { S.updated = iso(now()); be(KEY(game), JSON.stringify(S)); };
     const stopIx = id => defs.stops.findIndex(s => s.id === id);
     const P = {
@@ -170,7 +174,7 @@
     return P;
   }
 
-  const API = { VERSION, KEY, LIMITS, blank, clean, limit, merge, create, browserBackend };
+  const API = { VERSION, KEY, PENDING, LIMITS, blank, clean, limit, merge, create, browserBackend };
   root.MMStudiosProgress = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

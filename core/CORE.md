@@ -18,7 +18,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
 | `conformance.js` | `node core/conformance.js`: the device rules (89 checks) |
-| `progress-test.js` | `node core/progress-test.js`: the progression rules (19 checks), in their own file. `npm test` runs it after conformance |
+| `progress-test.js` | `node core/progress-test.js`: the progression rules (24 checks), in their own file. `npm test` runs it after conformance |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -171,6 +171,7 @@ CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug
 - **Achievements:** `{ id, name, text, secret, on, test(ctx, P) }`. The game calls `check(event, ctx)` at its own moments (Smash: `point`, `match`, `stop`, `drill`, `title`); each unearned achievement whose `on` names that event runs once. It returns the new achievements and unlocks.
 - **Unlocks:** `{ id, slot, name, text, how, from }`, where `from` is `{ start: true }`, `{ ach }`, `{ stop }`, `{ stars }` (one season), `{ drillStars }`, `{ streak }`, `{ titles }` or `{ test(ctx, P) }`. `wear(slot, id)` and `wearing(slot)`; only an unlocked item can be worn. `locker(slots)` and `list()` feed the screens.
 - **The rule:** unlocks are for looks only. Nothing in the module calls the daily store or a sim; `core/progress-test.js` checks the source.
+- **The hand-over:** a save that moved from an old address before the module loaded waits in `mms.pending.progress.<game>` (`MMStudiosProgress.PENDING(game)`). `create()` merges it into the save with `merge()`, saves, and removes the key. An unreadable copy is dropped.
 - **Two copies:** `MMStudiosProgress.merge(a, b)` joins achievements and unlocks (the earlier date wins), takes the higher stars, counters and season, and the newer worn items. It is pure: `merge(a, b)` equals `merge(b, a)` (a tie on a date goes to the smaller JSON), and `merge(a, a)` equals `a`. **The size limit** (`MMStudiosProgress.LIMITS`): the stop records of the last 20 seasons, 100 titles, 100 achievements, 100 unlocks, 20 counters of 100 keys; a save at every limit is about 55 KB, under 64 KB. `clean()` and `merge()` apply it. The server will use the same function for `GET` and `PUT /api/v1/progress/:game` when accounts go live (not built yet).
 - **Screens** (`mm-studios-ui.js`, classes in the stylesheet): `UI.ladder(rows, { onPick, onLocked })` (`mms-ladder`), `UI.achievements(list)` (`mms-ach`, `mms-medal`), `UI.locker(groups, { onWear, onLocked })` (`mms-locker`), and `UI.earned(list)` for a result card (`mms-earned`). Four title-screen buttons sit two by two.
 
