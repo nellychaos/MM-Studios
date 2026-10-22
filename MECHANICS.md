@@ -21,6 +21,7 @@ node tools/mechanics/run.mjs --no-browser --game smash
 | Smash candidates | `tools/mechanics/smash/candidate.js <name>` | A proposed sim change, applied in memory only, against the current config |
 | Sixes physics and timing | `tools/mechanics/sixes/physics.js` | Deliveries per bowler and ground, bounce height by length, bat on ball, the boundary, the timing windows and the ring, frame rate |
 | Sixes clips | `tools/mechanics/sixes/clips.mjs` | The batting clips around contact: how far the bat's sweet spot moves per 10 ms of clip time |
+| Sixes feet | `tools/mechanics/sixes/feet.mjs [--before-loop]` | The fielders' planted-toe slip in the demo innings, through the game's `window.__fieldDbg()` hook |
 | Sixes difficulty | `sixes/qa_tiers.js --rollup` (existing) | Runs per ball and wickets per tier |
 
 Headless Chrome: the bench starts its own Chrome with `--remote-debugging-port=0` in a new temp profile, checks that it reached that browser (one page, at about:blank) before it sends anything, and kills it at the end (`tools/mechanics/cdp.mjs`). Its static server also takes a free port.
@@ -119,7 +120,7 @@ Targets: each tier is harder than the one before on every surface; at 25 ms timi
 | Ring green against the sim | the band the sim rewards, for the bat in hand and the helper | was plus or minus 21.6 ms and ignored the bat (Gray-Nuzzles 24 ms early, MRB 29 ms late) and the helper; now the bat's swing time and 0.6 x the assisted sigma: plus or minus 24 ms (Off), 33 (Hints), 53 (Coach) | Fixed on main 2690c7c (X1) |
 | Bat on ball at the contact tick | as Smash | was on the ideal moment (0.1 to 0.8 m off for 25 to 50 ms of clip offset, before the warp); now on the real contact tick: the bat's sweet spot to the ball 0 to 0.02 m (median about 0.005 m) over 12 contacts with swings 30 ms early to 40 ms late, and misses are not warped (the Sixes session's `window.__batGap()`, on main) | Fixed on main 2690c7c (X2) |
 | Frame-rate effect | as Smash | -10 ms at 60, -19 ms at 30 | Off (X5) |
-| Fielder and runner clip speed | the planted foot still | not measured in Sixes (the clip speed values are right) | Open |
+| Fielders: planted toe against ground speed | under 10 percent | run 7 percent; sprint 23 to 32 percent (two 120 s demo samples). The loop fix (main 5b7d73c) made no difference that two samples can show; the demo is not deterministic | Run OK; sprint open (turns while sprinting, as in Smash S2) |
 
 ## Findings and proposed fixes
 
