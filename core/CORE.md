@@ -12,8 +12,9 @@ Version 0.2.0 (2026-10-21).
 | `mm-studios-core.js` | Logic, no DOM: days and seeds, device storage, accounts, the server store, social calls, share text with the copy-rule check |
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
+| `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (56 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (71 checks) |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -146,6 +147,13 @@ The core works on a static site with no API, for example a playtest build of one
 CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug-r`, `--mms-bug-cell-r`, `--mms-bug-tag-r`. Classes for a page-element scorebug: `mms-bug`, `mms-bug__rows`, `mms-bug__row`, `mms-bug__name` (`--scout`), `mms-bug__done` (`--won`), `mms-bug__score`, `mms-bug__tag` (`--scout`). For a canvas scorebug: `MMStudiosUI.BUG` holds the same numbers and colours.
 
 **The toast in a match.** Set `--mms-toast-bottom` on `:root` (for example `120px`) while a bottom prompt is on screen, so the toast sits above it. Reset it after the match.
+
+**The guided first match** (`mm-studios-guide.js`, from the Smash onboarding work):
+
+- `MMStudiosGuide.runner({ key: 'mms.guide.<game>', steps: [{ id, target }], store })`: `begin(fresh)`, `mark(k)`, `miss()`, `met()`, `nudge()`, `next()`, `skip()`, `finish()`, `status()` ('new', 'part' or 'done'), `on(fn)`. It saves after each step, never inside one, so a reload carries on from the step it was on. `store` is a core storage function (`MMStudios.browserBackend()`, the default when the core is loaded) or `{ get, set }`. It runs in Node, so a game can test its steps.
+- `MMStudiosGuide.ghost`: canvas hints in screen pixels, in Carrot Orange and Snow Bunny: `swipe`, `pad`, `tap` (and double tap), `pulse`, `release`, `key`, `keys`, `wasd`, `groundRing`, `caption`.
+- `MMStudiosGuide.card({ onSkip, parent })`: the step card (`mms-guide` classes in the stylesheet): `set({ kicker, title, text, marks, goal, met, nudge, skip })`, `show(on)`, `place(top, left, width)`, `bottom()`. The game places it clear of its HUD.
+- The game keeps its own steps: how each one is set up, what counts toward its target, its words and its ghost.
 
 **The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.
 

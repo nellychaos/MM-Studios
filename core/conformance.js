@@ -142,6 +142,19 @@ if (Smash) {
     const rec = S2.leave(key);
     ok(rec.abandoned && rec.score.join('-') === '2-4' && S2.state(key) === 'done' && !S.running(key) === false, 'leaving ends it now, as it stood: ' + M.Games.get('smash').summary(rec));
     ok(!(await S2.start(key)).ranked && S2.streak(key) === 1, 'after leaving, a new go is practice and the day counts for the streak'); }
+  // ---- the guided first match: the step runner (mm-studios-guide.js) ----
+  { const Gd = require('./mm-studios-guide.js'), be = mem(), steps = [{ id: 'move', target: 2 }, { id: 'card', target: 0 }, { id: 'swing', target: 1 }];
+    const R = Gd.runner({ key: 'mms.guide.test', steps, store: be }); // a core storage function works as the store
+    ok(R.status() === 'new' && R.begin().id === 'move' && R.status() === 'part', 'a new guide starts at step 1 and is part done');
+    R.mark(); ok(!R.met() && R.count() === 1, 'one mark of two is not enough'); R.mark(); ok(R.met() && !R.mark(), 'two marks meet the target; a third changes nothing');
+    ok(R.next().id === 'card' && JSON.parse(be('mms.guide.test')).step === 1, 'the next step saves at once');
+    const R2 = Gd.runner({ key: 'mms.guide.test', steps, store: be }); ok(R2.begin().id === 'card' && R2.index() === 1, 'after a reload the guide carries on from the saved step');
+    ok(R2.skip().id === 'swing' && R2.state.skipped.includes('card'), 'a skipped step is recorded');
+    for (let i = 0; i < 8; i++) R2.miss(); ok(R2.nudge(), 'after 8 misses the Skip button asks for attention');
+    R2.mark(); ok(R2.next() === null && R2.status() === 'done', 'the last step finishes the guide');
+    ok(R2.begin(true).id === 'move' && R2.status() === 'part', 'a replay starts again from step 1');
+    be('mms.guide.bad', '{not json'); ok(Gd.runner({ key: 'mms.guide.bad', steps, store: be }).status() === 'new', 'a broken save starts fresh');
+    ok(typeof Gd.ghost.swipe === 'function' && typeof Gd.card === 'function' && globalThis.MMStudiosGuide === globalThis.MMGuide, 'the ghost drawings and the card are there; MMGuide is an alias'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
