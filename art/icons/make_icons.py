@@ -7,6 +7,7 @@ Run from the repo root: python3 art/icons/make_icons.py   (macOS: Quick Look ren
 Writes art/icons/<game>/: icon.svg, icon-maskable.svg, icon-512.png, icon-192.png, apple-touch-icon.png (180),
 icon-512-maskable.png and favicon-32.png (the orange part only, no word). Copies the Smash set to smash/assets/icons/.
 The Sixes session copies art/icons/sixes/ into sixes/.
+The share images and the iPhone launch screens come from make_share.py, which uses the drawing here.
 """
 import os, re, shutil, subprocess, tempfile
 
@@ -83,16 +84,17 @@ def render(svg_text, png, size):
     shutil.rmtree(tmp)
 
 
-for game in ('smash', 'sixes'):
-    d = os.path.join(ROOT, 'art', 'icons', game); os.makedirs(d, exist_ok=True)
-    open(os.path.join(d, 'icon.svg'), 'w').write(icon(game)); open(os.path.join(d, 'icon-maskable.svg'), 'w').write(icon(game, True))
-    for name, size in (('icon-512.png', 512), ('icon-192.png', 192), ('apple-touch-icon.png', 180)):
-        render(icon(game), os.path.join(d, name), size)
-    render(icon(game, True), os.path.join(d, 'icon-512-maskable.png'), 512)
-    render(favicon(game), os.path.join(d, 'favicon-32.png'), 32)
-    print('wrote', d)
+if __name__ == '__main__':                 # make_share.py imports the drawing above
+    for game in ('smash', 'sixes'):
+        d = os.path.join(ROOT, 'art', 'icons', game); os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, 'icon.svg'), 'w').write(icon(game)); open(os.path.join(d, 'icon-maskable.svg'), 'w').write(icon(game, True))
+        for name, size in (('icon-512.png', 512), ('icon-192.png', 192), ('apple-touch-icon.png', 180)):
+            render(icon(game), os.path.join(d, name), size)
+        render(icon(game, True), os.path.join(d, 'icon-512-maskable.png'), 512)
+        render(favicon(game), os.path.join(d, 'favicon-32.png'), 32)
+        print('wrote', d)
 
-dst = os.path.join(ROOT, 'smash', 'assets', 'icons')
-for f in ('icon-512.png', 'icon-192.png', 'apple-touch-icon.png', 'icon-512-maskable.png', 'favicon-32.png'):
-    shutil.copy(os.path.join(ROOT, 'art', 'icons', 'smash', f), os.path.join(dst, f))
-print('copied the Smash set to', dst)
+    dst = os.path.join(ROOT, 'smash', 'assets', 'icons')
+    for f in ('icon-512.png', 'icon-192.png', 'apple-touch-icon.png', 'icon-512-maskable.png', 'favicon-32.png'):
+        shutil.copy(os.path.join(ROOT, 'art', 'icons', 'smash', f), os.path.join(dst, f))
+    print('copied the Smash set to', dst)
