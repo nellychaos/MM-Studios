@@ -171,8 +171,8 @@ function runBatter(R, dt) {
   placeRabbit(batter, scout.group.position, runSt.heading); animate(batter, dt, { clip, time });
 }
 // Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
-// the gap from the middle of the bat to the ball, in metres (the mechanics bench, X2)
-window.__batGap = () => { if (!batter || !batter.bat) return null; const c = new THREE.Box3().setFromObject(batter.bat).getCenter(new THREE.Vector3()); return +c.distanceTo(ball.position).toFixed(3); };
+// the gap from the bat's sweet spot to the ball, in metres (the mechanics bench, X2)
+window.__batGap = () => { if (!batter || !batter.rt) return null; return +batter.rt.sweetSpot('bat').distanceTo(ball.position).toFixed(3); }; // the bat's sweet spot (the point the warp puts on the ball)
 window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
   for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && UNLOCKS.find(u => u.id === id); castItemOn(batter, U ? U.item : null, THREE, slot); } };
 function updateBatter(G, S, C, dt) {
