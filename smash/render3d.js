@@ -17,7 +17,7 @@ const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 const SCOUT_SCALE = 1.45;
 const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0, BANDS_AT = 0.0;
 let renderer, scene, camera, keyLight, C, K, meta, gltfSrc;
-let venue = null, worldKey = '', ballKey = '', isTouch = false, ball, ballDeco, ballShadow, trail, parts;
+let phaseRing = null, venue = null, worldKey = '', ballKey = '', isTouch = false, ball, ballDeco, ballShadow, trail, parts;
 const players = {};
 // phones: a weak signal can drop a download, so each file gets three tries with a pause between them
 const retry = async (fn, tries = 3) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 1200 * (i + 1))); } } };
@@ -128,6 +128,9 @@ R.init = async (canvas, cfg) => {
     const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));
       m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); };
     xray(0x1b2208, 0.55, 1.3, 10); xray(0xe6ff3a, 0.7, 1.0, 11);
+    // Scout's phase ring (blue POSITION, orange FOOTWORK) on the court: depth-tested, so Scout stands in front of it
+    phaseRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48), new THREE.MeshBasicMaterial({ color: 0x6cc4ff, transparent: true, opacity: 0.85, depthWrite: false }));
+    phaseRing.rotation.x = -Math.PI / 2; phaseRing.visible = false; scene.add(phaseRing);
     ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30 * 3), 3));
     trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xdef55a, transparent: true, opacity: 0.35 })); scene.add(trail);
@@ -292,6 +295,8 @@ R.render = st => {
   camera.fov = cam.fov; camera.aspect = W / H; camera.up.copy(v3(cam.up[0], cam.up[1], cam.up[2])); camera.position.copy(v3(...cam.p)); camera.lookAt(v3(...cam.t)); camera.updateProjectionMatrix();
   if (R.camHook) R.camHook(camera, players); // debug: a close camera on a player for scripted checks (like R.noWarp)
   venue.update(dt, { G, S, now, score: st.score, W, H, camera }); // net, scoreboard, marks, crowd, ends, stand hiding
+  const rc = G.vis.ringH; G.vis.ringH = null; phaseRing.visible = !!rc && !walk; // game.js sets it each frame from the overlay pass
+  if (rc) { phaseRing.material.color.set(rc); phaseRing.position.set(S.pl.H.x, 0.012, -S.pl.H.y); }
   updatePlayer(players.H, S.pl.H, S, st, walk && walk.H, dt); updatePlayer(players.O, S.pl.O, S, st, walk && walk.O, dt);
   const B = S.ball, showBall = !!B && !walk;
   ball.visible = ballShadow.visible = showBall;
