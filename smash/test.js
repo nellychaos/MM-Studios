@@ -278,6 +278,25 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(txt) && !/[–—]/.test(txt), 'the share text has no emoji and no dashes (MagicMarkets copy rule)');
   ok(Dl.history(store, 10).map(r => r.key).join(',') === '2026-10-25,2026-10-22,2026-10-21', 'history lists the latest daily first'); }
 
+// ---- access (a11y.js, ACCESSIBILITY.md): settings, colour-only signals, contrast, the live region ----
+{ const A = require('./a11y.js'), H = A.HUD, ACC = require('../core/mm-studios-core.js').access;
+  const mem = o => (k, v) => (v === undefined ? (o[k] == null ? null : o[k]) : (o[k] = v));
+  const dev = ACC.read(mem({}), { motion: true, text: true, contrast: false });
+  ok(dev.reduceMotion && dev.largeText && !dev.highContrast && dev.textScale === 1.25 && !dev.chosen.motion, 'each access setting follows the device until the player chooses (core MMStudios.access)');
+  const old = { sm_motion: 'full', sm_contrast: 'high' }, own = ACC.read(mem(old), { motion: true, text: false, contrast: false });
+  ok(!own.reduceMotion && own.highContrast && own.chosen.motion && !own.chosen.text && old['mms.access.motion'] === 'full', 'a Smash choice from before the core keys moves over and wins over the device');
+  const pf = A.worstDelta(H.position, H.footwork), ig = A.worstDelta(H.idle, H.go), gl = A.worstDelta(H.go, H.late), il = A.worstDelta(H.idle, H.late);
+  ok(pf > 40 && ig > 30 && gl > 30 && il > 30, `ring colours stay apart for protan, deutan and tritan vision (worst dE: phase ${pf.toFixed(0)}, timing ${Math.min(ig, gl, il).toFixed(0)})`);
+  const courts = [0.08, 0.10, 0.12]; // measured 3D court medians (grass, hard, clay) in the broadcast camera, 2026-10-22
+  ok(courts.every(l => A.ratioL(A.lum(A.hex(H.edge)), l) >= 3), 'the phase ring edge is 3:1 or more on every court');
+  ok(A.ratio(H.footwork, H.halo) >= 4.5 && A.ratio(H.position, H.halo) >= 4.5 && A.ratio('#C2BAB8', H.halo) >= 4.5, 'tags and labels on their dark halo are 4.5:1 or more');
+  const plate = A.over(A.hex('#0A0805'), 0.86, [255, 255, 255]);
+  ok(A.ratio('#C2BAB8', plate) >= 4.5 && A.ratio('#F2EBE8', plate) >= 4.5, 'HUD words on the scorebug plate are 4.5:1 or more on the brightest scene');
+  const M = Sc.newMatch(C.formats[C.defaultFormat], 0), nm = ['Scout', 'Bjorn Boing'];
+  Sc.point(M, 0); const l1 = A.scoreLine(M, nm, Sc); Sc.point(M, 1); const l2 = A.scoreLine(M, nm, Sc);
+  ok(l1.startsWith('15-love.') && l1.includes('Scout to serve') && l2.startsWith('15 all.'), `live region: "${l1}"`);
+  const T = Sc.newMatch({ tiebreakOnly: true, tbTo: 7 }, 1); Sc.point(T, 0);
+  ok(A.scoreLine(T, nm, Sc).startsWith('Scout 1, Bjorn Boing 0 in the tiebreak.') && !/Games/.test(A.scoreLine(T, nm, Sc)), 'live region: tiebreak points, with no games line'); }
 // ---- stats: the match log, the records and the sums (stats.js) ----
 { const St = require('./stats.js'), Gm = require('../core/games.js'), g = Gm.get('smash');
   const mk = () => { const mem = {}; return (k, v) => (v === undefined ? mem[k] ?? null : (mem[k] = v)); };

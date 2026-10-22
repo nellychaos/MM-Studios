@@ -166,9 +166,16 @@ R.init = async (canvas, cfg) => {
     const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));
       m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); };
     xray(0x1b2208, 0.55, 1.3, 10); xray(0xe6ff3a, 0.7, 1.0, 11);
-    // Scout's phase ring (blue POSITION, orange FOOTWORK) on the court: depth-tested, so Scout stands in front of it
-    phaseRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48), new THREE.MeshBasicMaterial({ color: 0x6cc4ff, transparent: true, opacity: 0.85, depthWrite: false }));
-    phaseRing.rotation.x = -Math.PI / 2; phaseRing.visible = false; scene.add(phaseRing);
+    // Scout's phase ring (blue POSITION, orange FOOTWORK) on the court: depth-tested, so Scout stands in front of it. Not colour alone
+    // (smash/ACCESSIBILITY.md): a cream edge keeps it 3:1 on every court, FOOTWORK adds four marks, the high-contrast HUD adds a dark rim
+    const flat = (geo, color, opacity, order) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = order; return m; };
+    phaseRing = new THREE.Group(); phaseRing.visible = false; scene.add(phaseRing);
+    const pr = phaseRing.userData;
+    pr.rim = flat(new THREE.RingGeometry(0.42, 0.68, 48), 0x0a0805, 0.9, 1); pr.edge = flat(new THREE.RingGeometry(0.47, 0.63, 48), 0xf2ebe8, 0.95, 2); pr.band = flat(new THREE.RingGeometry(0.5, 0.6, 48), 0x6cc4ff, 0.95, 3);
+    pr.marks = new THREE.Group();
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, g = new THREE.Group(); g.add(flat(new THREE.PlaneGeometry(0.24, 0.11), 0xf2ebe8, 0.95, 2), flat(new THREE.PlaneGeometry(0.2, 0.06), 0xff5408, 1, 3));
+      g.position.set(Math.cos(a) * 0.74, 0, Math.sin(a) * 0.74); g.rotation.y = -a; pr.marks.add(g); }
+    phaseRing.add(pr.rim, pr.edge, pr.band, pr.marks);
     ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30 * 3), 3));
     trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xdef55a, transparent: true, opacity: 0.35 })); scene.add(trail);
@@ -339,7 +346,7 @@ R.render = st => {
   if (R.camHook) R.camHook(camera, players); // debug: a close camera on a player for scripted checks (like R.noWarp)
   venue.update(dt, { G, S, now, score: st.score, W, H, camera }); // net, scoreboard, marks, crowd, ends, stand hiding
   const rc = G.vis.ringH; G.vis.ringH = null; phaseRing.visible = !!rc && !walk; // game.js sets it each frame from the overlay pass
-  if (rc) { phaseRing.material.color.set(rc); phaseRing.position.set(S.pl.H.x, 0.012, -S.pl.H.y); }
+  if (rc) { const pr = phaseRing.userData; pr.band.material.color.set(rc); pr.marks.visible = !!G.vis.ringFw; pr.rim.visible = !!G.vis.ringHC; phaseRing.position.set(S.pl.H.x, 0.012, -S.pl.H.y); }
   updatePlayer(players.H, S.pl.H, S, st, walk && walk.H, dt); updatePlayer(players.O, S.pl.O, S, st, walk && walk.O, dt);
   const B = S.ball, showBall = !!B && !walk;
   ball.visible = ballShadow.visible = showBall;

@@ -183,7 +183,7 @@
         const part = R.status() === 'part';
         mount.innerHTML = `<section class="mms-plate mms-plate--accent mms-spread"><div class="mms-grow"><h2 class="mms-h3" style="margin:0 0 4px">Guided first match</h2>
           <p class="mms-p mms-small">${part ? esc(`Step ${T.stepNo()} of ${T.total}: ${cur().title.toLowerCase()}.`) : 'About two minutes. One thing at a time.'}${part ? ' <button class="mms-link" data-tut-new>Start again</button>' : ''}</p></div>
-          <button class="mms-btn mms-btn--sm" data-tut-go>${part ? 'Carry on' : 'Play it'}</button></section>`;
+          <button class="mms-btn" data-tut-go>${part ? 'Carry on' : 'Play it'}</button></section>`;
         mount.querySelector('[data-tut-go]').onclick = () => T.start(!part);
         const n = mount.querySelector('[data-tut-new]'); if (n) n.onclick = () => T.start(true);
       },
