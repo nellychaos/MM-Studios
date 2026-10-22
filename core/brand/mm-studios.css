@@ -107,6 +107,7 @@ button.mms-chip::after { content: ''; position: absolute; inset: -6px -2px; } /*
 .mms-paper .mms-btn { background: transparent; color: var(--mms-paper-ink); border-color: var(--mms-paper-line); }
 .mms-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--mms-s2); }
 .mms-trio .mms-btn { padding: 0 var(--mms-s2); font-size: 14px; }
+.mms-trio:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, 1fr); } /* four buttons: two rows of two */
 .mms-links { display: flex; justify-content: center; gap: var(--mms-s1) var(--mms-s4); flex-wrap: wrap; }
 .mms-link { background: none; border: 0; padding: var(--mms-s2) var(--mms-s1); min-height: 44px; color: var(--mms-ink-2); font: 400 13px/1 var(--mms-font-ui); cursor: pointer; text-decoration: underline; text-decoration-color: var(--mms-line); text-underline-offset: 4px; }
 .mms-link:hover { color: var(--mms-ink); }
@@ -296,6 +297,40 @@ button.mms-chip::after { content: ''; position: absolute; inset: -6px -2px; } /*
 .mms-topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--mms-s3); }
 .mms-brandmark { display: flex; align-items: center; gap: var(--mms-s2); font: 800 13px/1 var(--mms-font-ui); letter-spacing: 0.18em; text-transform: uppercase; }
 .mms-brandmark img { height: 26px; }
+
+/* ---- progression (mm-studios-progress.js): the tour ladder, achievements, the locker, new awards ---- */
+.mms-ladder li { list-style: none; }
+.mms-ladder li:last-child .mms-opt { border-bottom: 0; }
+.mms-ladder__row { grid-template-columns: 32px 1fr auto; }
+.mms-ladder__row .mms-opt__t, .mms-ladder__row .mms-opt__m, .mms-ladder__row .mms-opt__d { grid-column: 2; }
+.mms-ladder__row .mms-opt__r { grid-column: 3; }
+.mms-ladder__no { grid-column: 1; grid-row: 1 / span 3; font: 800 17px/1 var(--mms-font-ui); color: var(--mms-paper-ink-2); text-align: center; }
+.mms-ladder__row--next { background: rgba(255, 84, 8, 0.08); box-shadow: inset 4px 0 0 var(--mms-orange); }
+.mms-ladder__row--next .mms-ladder__no { color: var(--mms-brown); }
+.mms-ladder__row[aria-disabled='true'] { cursor: default; }
+.mms-ladder__row[aria-disabled='true'] .mms-opt__t { color: var(--mms-paper-ink-2); }
+.mms-ladder__chip { font: 700 10px/1 var(--mms-font-ui); letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 6px; border-radius: var(--mms-pill); background: var(--mms-brown); color: var(--mms-cream); }
+.mms-ladder__lock { font: 600 11px/1 var(--mms-font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mms-paper-ink-2); }
+.mms-ach__list { margin: 0; padding: 0; list-style: none; }
+.mms-ach__row { display: grid; grid-template-columns: 30px 1fr auto; gap: var(--mms-s3); align-items: center; padding: 10px var(--mms-s4); border-bottom: 1px solid var(--mms-paper-line); }
+.mms-ach__row:last-child { border-bottom: 0; }
+.mms-ach__t { display: flex; flex-direction: column; gap: 2px; }
+.mms-ach__t b { font: 600 15px/1.25 var(--mms-font-ui); }
+.mms-ach__t span { font-size: 13px; line-height: 1.35; color: var(--mms-paper-ink-2); }
+.mms-ach__row:not(.mms-ach__row--on) .mms-ach__t b { color: var(--mms-paper-ink-2); }
+.mms-ach__d { font-size: 12px; color: var(--mms-paper-ink-2); white-space: nowrap; }
+.mms-medal { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--mms-warm); display: inline-flex; align-items: center; justify-content: center; }
+.mms-medal.on { background: #A86A12; border-color: #A86A12; color: var(--mms-cream); } /* the paper star gold, 3.8:1 on cream */
+.mms-medal .mms-icon { width: 16px; height: 16px; stroke-width: 3; }
+.mms-locker { display: flex; flex-direction: column; gap: var(--mms-s4); }
+.mms-locker__label { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 var(--mms-s2) var(--mms-s1); }
+.mms-opt.mms-locker__locked { cursor: default; }
+.mms-opt.mms-locker__locked .mms-opt__t { color: var(--mms-paper-ink-2); }
+.mms-locker__swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--mms-paper-line); flex: none; }
+.mms-earned { display: flex; flex-direction: column; gap: var(--mms-s3); }
+.mms-earned__row { display: grid; grid-template-columns: auto 1fr; gap: var(--mms-s3); align-items: start; }
+.mms-earned__row b { font: 600 15px/1.25 var(--mms-font-ui); }
+.mms-earned__row .mms-p { margin: 2px 0 0; }
 
 @media (prefers-reduced-motion: reduce) { .mms *, .mms-sheet-wrap, .mms-sheet, .mms-toast { animation: none !important; transition: none !important; } }
 /* shared access settings (MMStudios.access): the player's choice, set on <html>, overrides the device */

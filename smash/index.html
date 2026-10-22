@@ -51,6 +51,11 @@
   .screen.wide { width: min(640px, 100%); }
   .screen.on { display: block; }
   .sm-label { margin: var(--mms-s2) 0 0; }
+  /* the tour (PROGRESSION.md): the season plate, and one row per star on a stop card or a tour result */
+  .sm-tourhead { display: flex; align-items: center; gap: var(--mms-s3); } .sm-tourhead > div { flex: 1; } .sm-tourhead .mms-h3 { margin: 4px 0 2px; }
+  .sm-starrow { display: flex; align-items: center; gap: var(--mms-s3); min-height: 44px; padding: 0 var(--mms-s4); border-bottom: 1px solid var(--mms-line); font-size: 14px; }
+  .sm-starrow:last-child { border-bottom: 0; } .sm-starrow .mms-stars i { width: 18px; height: 18px; }
+  .mms-result .sm-rows { border: 1px solid var(--mms-line); border-radius: var(--mms-r-sm); }
   .sm-swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; }
   .sm-tier { display: inline-flex; gap: 2px; } .sm-tier i { width: 4px; height: 12px; border-radius: 1px; background: var(--mms-stone); } .sm-tier i.on { background: var(--mms-paper-ink); }
   .sm-note { padding: 0 var(--mms-s4) var(--mms-s3); margin: -4px 0 0; font-size: 12px; color: var(--mms-paper-ink-2); }
@@ -131,6 +136,9 @@
 
   <!-- stats: the daily, matches, shots, records and drills on this device (stats.js); it took over the old Results screen -->
   <section class="screen mms-scale" id="s-stats"><div class="mms-col" id="statsMount" data-game="smash"></div></section>
+
+  <!-- the Jumbo Ears Tour, achievements and the locker (PROGRESSION.md, progress.js) -->
+  <section class="screen mms-scale" id="s-tour"><div class="mms-col" id="tourMount" data-game="smash"></div></section>
 
   <!-- kit and match: a stepped flow (opponent, surface, format, kit), as in Sixes -->
   <section class="screen mms-scale" id="s-setup"><div class="mms-col" id="setupMount" data-game="smash"></div></section>
@@ -229,6 +237,8 @@
 <script src="../core/mm-studios-ui.js"></script>
 <script src="touch.js"></script>
 <script src="stats.js"></script>
+<script src="../core/mm-studios-progress.js"></script>
+<script src="progress.js"></script>
 <script src="../core/mm-studios-guide.js"></script>
 <script src="tutorial.js"></script>
 <script src="game.js"></script>

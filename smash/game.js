@@ -37,6 +37,10 @@
   const conn = MM.connect({ base: C.api }), mstore = MM.serverStore({ game: 'smash', conn });
   conn.social.acceptLinks().catch(() => {}); // a friend or club link opened this page
   const ranked = () => G.cur.mode === 'daily' && !!G.cur.daily && !G.cur.daily.practice; // no slow motion, demo bots or debug panel
+  // progression (PROGRESSION.md, progress.js): the Jumbo Ears Tour, achievements and Scout's locker, in the core progress store
+  // (mms.progress.smash). Looks only: nothing here reaches the sim, and it never calls the daily store.
+  const PR = window.SmashProgress, PROG = PR.open(window.MMStudiosProgress);
+  G.scoutKit = PR.scoutKit(PROG);
   G.touch = false;
   G.r3 = store('sm_r3') !== '0' && !url.has('2d'); // 3D world when the renderer is ready; the 2D greybox otherwise
   const TP = window.SmashTouch.create(k => { Object.assign(G.keys, k); sendKeys(); }, dir => push({ type: 'dive', dir }));
@@ -113,7 +117,7 @@
     if (G.pauseSheet) { const s = G.pauseSheet; G.pauseSheet = null; s.close('nav'); }
     $('menu').classList.remove('hide'); $('hudb').classList.remove('on'); toastLift(false); TUT.layout(0, 0, 0, false);
     document.querySelectorAll('#menu .screen').forEach(el => el.classList.toggle('on', el.id === (name === 'result' ? 'result' : 's-' + name)));
-    if (name === 'title') { G.ret = null; refreshTitle(); } else if (name === 'practice') fillPractice(); else if (name === 'stats') fillStats(); else if (name === 'settings') fillSettings();
+    if (name === 'title') { G.ret = null; refreshTitle(); } else if (name === 'practice') fillPractice(); else if (name === 'stats') fillStats(); else if (name === 'settings') fillSettings(); else if (name === 'tour') fillTour();
     else if (name === 'setup') fillSetup(); else if (name === 'board') fillBoard(); else if (name === 'howto') { helpMode(G.helpMode || (G.touch ? 'touch' : 'keys')); TUT.fillHelp($('tutHelp'), esc); }
     $('menu').scrollTop = 0; rove($('menu'));
     const h = document.querySelector('#menu .screen.on h1, #menu .screen.on .mms-cta'); if (h && name !== 'title') { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
@@ -144,8 +148,9 @@
         // the core title redraws again when the server answers; keep the keyboard focus on the helper picker through that redraw
         if (performance.now() - (G.dhFocus || -1e9) < 3000 && document.activeElement === document.body) { const t = slot.querySelector('[aria-checked=true]'); if (t) setTimeout(() => t.focus({ preventScroll: true })); } },
       newTo: TUT.titleCard(mstore.history(30).length), // the guided first match, until it is done or the player has 3 dailies
-      secondary: [{ label: 'Practice', onClick: go('practice') }, { label: 'Boards', onClick: go('board') }, { label: 'Kit and match', onClick: () => { G.step = 0; showScreen('setup'); } }],
+      secondary: [{ label: tourLabel(), onClick: () => { G.tourTab = 'tour'; showScreen('tour'); } }, { label: 'Practice', onClick: go('practice') }, { label: 'Boards', onClick: go('board') }, { label: 'Kit and match', onClick: () => { G.step = 0; showScreen('setup'); } }],
       links: [{ label: 'How to play', onClick: go('howto') }, { label: 'Stats', onClick: go('stats') }, { label: 'Rally Lab', onClick: () => { location.href = 'lab.html'; } }, { label: 'Settings', onClick: go('settings') }] });
+    awards(PROG.check('title', progCtx())); // a daily streak or drill stars can unlock things between visits
   }
   function fillBoard() {
     UI.board($('boardMount'), { conn, game: 'smash', inviteUrl: C.daily.shareUrl || undefined });
@@ -282,6 +287,82 @@
   }
   function toast(t, ms) { UI.toast(t, ms || 1800); }
 
+  // ---------- progression: the tour, achievements and the locker (progress.js, core/mm-studios-progress.js) ----------
+  const progOn = () => !G.demo && !G.guided && !G.attract; // the ?demo bot earns nothing
+  const drillTotals = () => { const b = drillBest(); return { drillStars: drillKeys.reduce((a, k) => a + (b[k] != null ? starsFor(b[k]) : 0), 0), drillMax: drillKeys.length * 3 }; };
+  const progCtx = () => Object.assign({ streak: mstore.streak(today()) }, drillTotals());
+  const tourStop = id => PR.STOPS.find(s => s.id === id);
+  // the title screen's tour button: where the player is on the tour
+  function tourLabel() {
+    const se = PROG.season(), nx = PROG.next(), i = nx ? PR.STOPS.indexOf(nx) + 1 : 0;
+    return !nx ? (PROG.champion() ? 'Tour: champion' : 'Tour') : se > 1 ? `Season ${se}: stop ${i}` : `Tour: stop ${i} of ${PR.STOPS.length}`;
+  }
+  // new achievements and unlocks: a toast now, and a row on the next result card. quiet (a ranked daily): the result card only
+  function awards(list, quiet) {
+    if (!list || !list.length) return;
+    G.awards = (G.awards || []).concat(list);
+    if (list.some(a => a.unlock)) G.scoutKit = PR.scoutKit(PROG);
+    if (!quiet) list.forEach((a, i) => setTimeout(() => toast(`${a.unlock ? 'Unlocked' : 'Achievement'}: ${a.name}`, 2600), i * 2700));
+    announce(list.map(a => `${a.unlock ? 'Unlocked' : 'Achievement'}: ${a.name}.`).join(' '));
+  }
+  // the end of a match, a daily or a tour stop: the counters, the match achievements, the stop's stars
+  function progMatchOver(rec) {
+    const M = G.match, quiet = ranked(), helper = rec.kit.guides;
+    const m = PR.match(G.track, M, G.stats.H, { surface: G.cur.surface, opp: G.cur.opp, helper, score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' ') });
+    if (m.won) { PROG.bump('won', G.cur.surface); PROG.bump('beat', G.cur.opp); }
+    awards(PROG.check('match', Object.assign(m, progCtx())), quiet);
+    if (G.cur.mode === 'daily' && !G.cur.daily.practice) awards(PROG.check('daily', progCtx()), quiet);
+    const stop = G.cur.tour && tourStop(G.cur.tour);
+    if (stop) { const r = PROG.recordStop(stop.id, PR.stopResult(stop, m)); G.tourRes = Object.assign({ stop, m, season: PROG.season() }, r);
+      awards(PROG.check('stop', Object.assign({ champion: r.champion, season: PROG.season() }, progCtx()))); }
+  }
+  function startTour(stop) {
+    startMatch({ mode: 'match', opp: stop.opp, surface: stop.surface, format: PR.formatFor(stop, PROG.season()), tour: stop.id });
+  }
+  // a stop's card: the goal, the opponent's line, and Walk on court
+  function stopSheet(stop) {
+    const o = C.opponents[stop.opp], se = PROG.season(), f = PR.formatFor(stop, se), rc = PROG.stopRec(stop.id), st = rc ? rc.stars : [0, 0, 0], i = PR.STOPS.indexOf(stop) + 1;
+    UI.sheet({ title: stop.name, body: (b, close) => {
+      b.innerHTML = `<p class="mms-p mms-small">${stop.final ? 'The final' : `Stop ${i} of ${PR.STOPS.length}`}${DOT}${esc(o.name)}${DOT}${esc(surfName(stop.surface))}${DOT}${esc(C.formats[f].label)}</p>
+        ${castLine(o) ? `<p class="mms-p mms-small mms-ink-2">“${esc(castLine(o))}”</p>` : ''}
+        <div class="mms-plate sm-rows">${[['Win the stop', st[0]], [stop.goalText, st[1]], ['Win with the helper at Light or Off', st[2]]].map(([t, on]) => `<div class="sm-starrow"><span class="mms-stars" role="img" aria-label="${on ? 'Earned' : 'Not earned yet'}"><i class="${on ? 'on' : ''}"></i></span><span>${esc(t)}</span></div>`).join('')}</div>
+        <p class="mms-hint">Your racquet, strings and helper (${esc(C.guides[G.sel.guides || C.tiers[o.tier].guides].label)}) come with you. Change them in Kit and match or Settings.</p>
+        <button class="mms-cta" data-go>Walk on court</button>`;
+      b.querySelector('[data-go]').onclick = () => { close('nav'); startTour(stop); };
+    } });
+  }
+  // the tour screen: Tour, Achievements and Locker tabs
+  function fillTour() {
+    const m = $('tourMount'), tab = G.tourTab || 'tour', se = PROG.season(), ss = PROG.seasonStars(se), max = PR.STOPS.length * 3;
+    const tabs = [['tour', 'Tour'], ['ach', 'Achievements'], ['locker', 'Locker']];
+    m.innerHTML = head(PR.TOUR, tab === 'tour' ? (se > 1 ? `Season ${se}` : 'The tour') : tab === 'ach' ? 'Achievements' : 'Locker') +
+      `<div class="mms-tabs" role="tablist" aria-label="Tour">${tabs.map(([k, t]) => `<button class="mms-tab" role="tab" aria-selected="${k === tab}" data-ttab="${k}">${t}</button>`).join('')}</div><div data-slot="body"></div>`;
+    const body = m.querySelector('[data-slot="body"]');
+    if (tab === 'tour') {
+      const champ = PROG.champion(se);
+      body.append(UI.el(`<section class="mms-plate sm-tourhead"><div><p class="mms-kicker">Season ${se}${DOT}${ss} of ${max} stars</p><p class="mms-h3">${esc(PR.titleOf(PROG))}</p>
+        <p class="mms-p mms-small mms-ink-2">${champ ? `Champion of season ${se}. Season ${se + 1} has the same stops, one format longer.` : se > 1 ? 'The same stops as season 1, one format longer.' : 'Win a stop to open the next. Steffi Grass waits in the final.'}</p></div>
+        ${champ ? `<button class="mms-btn mms-btn--sm" data-season>Start season ${se + 1}</button>` : ''}</section>`));
+      body.append(UI.ladder(PR.STOPS.map((s, i) => { const o = C.opponents[s.opp], state = PROG.stopState(s.id), prev = PR.STOPS[i - 1];
+        return { id: s.id, no: s.final ? 'F' : i + 1, title: s.name, chip: s.final ? 'Final' : '', meta: `${o.name}${DOT}${C.surfaces[s.surface].label}, ${C.surfaces[s.surface].city}${DOT}${C.formats[PR.formatFor(s, se)].label.replace(/ \(.*\)$/, '')}`,
+          desc: s.goalText, stars: PROG.stars(s.id), state, lock: prev ? `Win ${prev.name.replace(/^The /, 'the ')} to open it.` : '' }; }),
+        { label: 'Tour stops', onPick: r => stopSheet(tourStop(r.id)), onLocked: r => toast(r.lock) }));
+      body.append(UI.el(`<p class="mms-hint">Three stars a stop: win it, meet its goal, and win it with the helper at Light or Off. The tour never changes the daily.</p>`));
+      const sb = body.querySelector('[data-season]'); if (sb) sb.onclick = () => { PROG.newSeason(); toast(`Season ${PROG.season()}. Every stop is one format longer.`); refill(fillTour); };
+    } else if (tab === 'ach') {
+      body.append(UI.achievements(PROG.list(), { label: 'Scout Smash' }));
+      body.append(UI.el(`<p class="mms-hint">They count in matches, tour stops and the daily. A ranked daily shows them on its result card.</p>`));
+    } else {
+      const LBL = Object.fromEntries(PR.SLOTS.map(([k, l, none]) => [k, { l, none }]));
+      body.append(UI.locker(PROG.locker(PR.SLOTS.map(x => x[0])).map(g => ({ slot: g.slot, label: LBL[g.slot].l, none: LBL[g.slot].none,
+        items: g.items.map(it => Object.assign(it, { swatch: g.slot === 'colours' ? PR.COLOURS[it.id].main : null, name: g.slot === 'title' && it.id === 'twotime' && PROG.titles() > 2 ? PR.titleOf(PROG) : it.name })) })),
+        { onWear: (slot, id) => { PROG.wear(slot, id); G.scoutKit = PR.scoutKit(PROG); refill(fillTour); }, onLocked: it => toast(it.how || 'Locked') }));
+      body.append(UI.el(`<p class="mms-hint">Looks only. Nothing in the locker changes how Scout plays, so the daily is the same for everyone.</p>`));
+    }
+    m.querySelectorAll('[data-ttab]').forEach(b => b.onclick = () => { G.tourTab = b.dataset.ttab; refill(fillTour); });
+    rove(m);
+  }
+
   // ---------- match flow ----------
   function hashStr(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
   // today's daily: the store decides ranked (the first attempt that starts) or practice
@@ -293,14 +374,15 @@
   function startMatch(o) {
     o = o || { mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format };
     G.attract = false; clearTimeout(G.resultT); clearTimeout(G.drillT); G.ret = null;
-    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null };
+    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null, tour: o.tour || null };
     G.guided = o.mode === 'guided'; if (!G.guided) TUT.stop();
     G.practice = o.mode === 'practice' || (G.guided && !!o.practice);
     G.inputs = []; if (ranked()) { G.slow = false; G.demo = false; G.debug = false; }
     G.drillId = G.practice && C.drills[G.cur.drill] ? G.cur.drill : null; G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false;
     G.baseSeed = G.cur.daily ? G.cur.daily.seed : (C.seed + hashStr(G.cur.opp + G.cur.surface)) >>> 0;
     G.match = G.guided ? (o.scored ? Sc.newMatch(C.formats[G.cur.format], 0) : null) : G.practice ? null : Sc.newMatch(C.formats[G.cur.format], G.cur.daily ? G.cur.daily.firstServer : G.baseSeed & 1);
-    G.resultShown = false;
+    G.resultShown = false; G.awards = []; G.tourRes = null;
+    G.track = G.match && !G.guided ? PR.track() : null; // the facts for the achievements and the tour goal (progress.js); read only
     G.pointNo = 0; G.tally = Stats.tally(); G.stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 }, practice: { n: 0, good: 0, streak: 0, best: 0 } };
     G.marks = []; G.over = false; G.ends = 0; G.orbit = 0; G.endsAnim = null; G.pendingEnds = false;
     newPoint(); hideMenu();
@@ -314,6 +396,7 @@
     G.S = Sim.create(G.guided ? TUT.cfg : C, setup); G.trail = []; G.path = null; G.pathKey = null; G.scored = false; G.nextAt = 0; G.queue = [];
     G.lastFx = 0; G.vis.marks = []; G.vis.parts = []; G.vis.H.trail = []; G.vis.O.trail = []; G.vis.H.pv = [0, 0]; G.vis.O.pv = [0, 0]; G.rally = 0; if (G.audio) G.audio.crowd(0.05);
     G.queue.push({ type: 'keys', ...G.keys });
+    if (G.track && !G.attract) PR.prePoint(G.track, M, Sc); // does the opponent have match point, who serves (for Rabbit's foot and the breaks)
     G.pointNo++;
   }
   function onResult() {
@@ -325,6 +408,7 @@
       const D = G.drill, good = R.winner === 'H'; D.n++; if (good) D.ok++; D.results.push(good);
       announce(`Ball ${D.n} of ${C.drillBalls}: ${good ? 'good' : 'missed'}. ${D.ok} good.`);
       if (D.n >= C.drillBalls) { G.drillDone = true; const b = drillBest(); if (b[G.drillId] == null || D.ok > b[G.drillId]) { b[G.drillId] = D.ok; store('sm_drill_best', JSON.stringify(b)); }
+        awards(PROG.check('drill', progCtx())); // drill stars: Machine whisperer and the volley salute
         clearTimeout(G.drillT); G.drillT = setTimeout(showDrillResult, 1100); }
       return;
     }
@@ -332,6 +416,7 @@
     const st = G.stats, w = R.winner, l = w === 'H' ? 'O' : 'H'; Stats.notePoint(G.tally, S.log, R); // the fastest serve in and the longest rally
     if (R.how === 'ace') st[w].aces++; else if (R.how === 'double fault') st[l].df++; else if (R.how === 'winner' || R.how === 'service winner') st[w].winners++; else st[l].errors++;
     const e0 = G.match.ends, res = Sc.point(G.match, w === 'H' ? 0 : 1);
+    if (G.track && progOn()) awards(PROG.check('point', PR.point(G.track, S, res)), ranked()); // in a ranked daily they wait for the result card
     if (res === 'match') { G.over = true; matchOver(); }
     else if (ranked()) mstore.progress(dailyRec()); // the result so far: it counts as it stands if the player leaves
     else if (G.match.ends !== e0) G.pendingEnds = true; // the next point starts with a change of ends
@@ -441,6 +526,7 @@
     Stats.add(store, Stats.entry({ at: today(), mode: G.cur.mode === 'daily' ? (ranked() ? 'daily' : 'replay') : 'match', no: rec.no, opp: G.cur.opp, oppName: rec.oppName, tier: C.opponents[G.cur.opp].tier,
       surface: G.cur.surface, format: G.cur.format, won: rec.won, score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '), pts: [M.log.filter(x => x === 0).length, M.log.filter(x => x === 1).length],
       st: G.stats.H, os: G.stats.O, tally: G.tally, helper: rec.helper })); // the match log on this device (stats.js)
+    if (G.track && progOn()) progMatchOver(rec);
     clearTimeout(G.resultT); G.resultT = setTimeout(() => showResult(), 1700);
   }
   // the kit chips and both players' stats, under the match result and the daily result card
@@ -459,6 +545,7 @@
     const r = G.lastRec, M = G.match, tb = M && M.fmt.tiebreakOnly; if (!r || G.resultShown) return;
     G.paused = true; G.resultShown = true;
     if (G.cur.mode === 'daily') return showDailyResult(r);
+    if (G.tourRes) return showTourResult(r);
     const st = G.stats.H;
     $('resultMount').innerHTML = `<div class="mms mms-col" data-game="smash"><section class="mms-plate mms-result" aria-live="polite">
       <p class="mms-kicker">Match${DOT}${esc(C.formats[G.cur.format].label)}</p>
@@ -469,7 +556,7 @@
       <button class="mms-cta" data-again>Play again</button>
       <div class="mms-trio"><button class="mms-btn" data-setup>New match</button><button class="mms-btn" data-practice>Practice</button><button class="mms-btn" data-home>Menu</button></div>
       <button class="mms-btn mms-btn--ghost mms-btn--block" data-stats>Your stats</button></div>`;
-    const col = $('resultMount').firstElementChild; col.querySelector('.mms-result').after(statsPlate(r));
+    const col = $('resultMount').firstElementChild; col.querySelector('.mms-result').after(statsPlate(r)); earnedRows(col);
     col.querySelector('[data-again]').onclick = () => startMatch({ ...G.cur });
     col.querySelector('[data-setup]').onclick = () => { toTitle(); G.step = 0; showScreen('setup'); };
     col.querySelector('[data-practice]').onclick = () => { toTitle(); showScreen('practice'); };
@@ -482,9 +569,33 @@
     showScreen('mresult');
     const res = UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined,
       onBoard: () => { toTitle(); showScreen('board'); }, onAgain: () => startDaily(), onHome: () => toTitle() });
-    res.el.querySelector('.mms-result').after(statsPlate(r));
+    res.el.querySelector('.mms-result').after(statsPlate(r)); earnedRows(res.el);
     const sb = UI.el('<button class="mms-btn mms-btn--ghost mms-btn--block" data-stats>Your stats</button>'); sb.onclick = () => { toTitle(); showScreen('stats'); };
     res.el.querySelector('.mms-trio').after(sb);
+  }
+  // new achievements and unlocks from this match, under the result
+  function earnedRows(col) { const n = UI.earned(G.awards, { label: 'New from this match' }); if (n) col.querySelector('.mms-trio').after(n); } // under the actions, so the next step stays in view
+  // a tour stop: won or lost, the three stars, and the next stop as the one orange action
+  function showTourResult(r) {
+    const T = G.tourRes, stop = T.stop, M = G.match, tb = M.fmt.tiebreakOnly, i = PR.STOPS.indexOf(stop) + 1, nx = PROG.next(), have = T.stars;
+    const cta = T.champion ? 'See the locker' : r.won && nx ? `Next: ${nx.name}` : 'Play it again';
+    $('resultMount').innerHTML = `<div class="mms mms-col" data-game="smash"><section class="mms-plate mms-result" aria-live="polite">
+      <p class="mms-kicker">${esc(PR.TOUR)}${DOT}${stop.final ? 'The final' : `Stop ${i} of ${PR.STOPS.length}`}${T.season > 1 ? DOT + 'Season ' + T.season : ''}</p>
+      <h1 class="mms-h1">${T.champion ? 'Champion' : r.won ? 'Won' : 'Lost'}</h1><p class="mms-h2">${esc(tb ? r.score.join('-') : r.sets.join('  '))}</p>
+      <p class="mms-p mms-small">${esc(stop.name)}${DOT}v ${esc(r.oppName)}${DOT}${esc(surfName(r.surface))}</p>
+      ${UI.stars(have.reduce((a, x) => a + x, 0), 3, true).outerHTML}
+      <div class="sm-rows" style="text-align:left">${[['Win the stop', have[0]], [stop.goalText, have[1]], ['Win with the helper at Light or Off', have[2]]].map(([t, on]) => `<div class="sm-starrow"><span class="mms-stars" role="img" aria-label="${on ? 'Earned' : 'Not earned yet'}"><i class="${on ? 'on' : ''}"></i></span><span>${esc(t)}</span></div>`).join('')}</div>
+      <p class="mms-p mms-small">${T.gained > 0 ? `${plural(T.gained, 'new star')}.` : r.won ? 'No new stars this time.' : 'Win it to open the next stop.'}${T.champion ? ` Season ${T.season + 1} is open on the tour screen.` : T.opened ? ` ${esc(T.opened.name)} is open.` : ''}</p></section>
+      <button class="mms-cta" data-again>${esc(cta)}</button>
+      <div class="mms-trio"><button class="mms-btn" data-tour>Tour</button><button class="mms-btn" data-replay>Replay stop</button><button class="mms-btn" data-home>Menu</button></div>
+      <button class="mms-btn mms-btn--ghost mms-btn--block" data-stats>Your stats</button></div>`;
+    const col = $('resultMount').firstElementChild; col.querySelector('.mms-result').after(statsPlate(r)); earnedRows(col);
+    col.querySelector('[data-again]').onclick = () => { if (T.champion) { toTitle(); G.tourTab = 'locker'; showScreen('tour'); } else if (r.won && nx) startTour(nx); else startTour(stop); };
+    col.querySelector('[data-tour]').onclick = () => { toTitle(); G.tourTab = 'tour'; showScreen('tour'); };
+    col.querySelector('[data-replay]').onclick = () => startTour(stop);
+    col.querySelector('[data-home]').onclick = () => toTitle();
+    col.querySelector('[data-stats]').onclick = () => { toTitle(); showScreen('stats'); };
+    showScreen('result'); col.querySelector('[data-again]').focus({ preventScroll: true });
   }
   // the drill result: the score, the stars, ball by ball, and the way on to the next drill
   function showDrillResult() {

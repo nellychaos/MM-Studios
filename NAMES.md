@@ -32,6 +32,22 @@ Sixes player names come from the `sixes` branch (worktree `~/scout-games-sixes`)
 | DUNLOPEAR | ball (hard court) | Smash | DUNLOPEAR |
 | PENNE ARRABBIATA | ball (clay) | Smash | PENNE ARRABBIATA |
 
+## Scout Smash tour (PROGRESSION.md)
+
+The tour and its stops, from `smash/progress.js`. Each stop name is a joke about that opponent's line in `smash/config.js`.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| The Jumbo Ears Tour | tour | Smash | |
+| The Sandwich Invitational | tour stop | Smash | |
+| The Net Post Cup | tour stop | Smash | |
+| The Poker Face Trophy | tour stop | Smash | |
+| The Wrong Way Round Robin | tour stop | Smash | |
+| The Changeover Snack Masters | tour stop | Smash | |
+| The Woolly Hat Marathon | tour stop | Smash | |
+| The Yawning Grand Prix | tour stop | Smash | |
+| The Chompionships | tour final | Smash | |
+
 ## Scout Sixes
 
 The player names below are from the `sixes` branch, commit a1387ea ("Sixes: unique, funny names", 2026-10-21). Some fielders keep one name in two positions (slip and first slip never share a field), so each player is listed once.

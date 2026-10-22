@@ -105,6 +105,14 @@ function setCast(pl, id, cast) {
   pl.item = buildCastItem(THREE, cast.item, pl.body, { toon: map => toonFrom(map), hull: hullMat, lod: isTouch ? 'lo' : 'hi' });
   if (pl.item) pl.body.parent.add(pl.item);
 }
+// Scout's locker (smash/progress.js scoutKit, PROGRESSION.md): the souvenirs he wears in his own colours, and his celebration.
+// Looks only. sk = { key, items: [cast3d specs], win: { clip, rate, reps, face } }; built again only when the key changes
+function setScout(pl, sk) {
+  const key = sk ? sk.key : ''; if (key === pl.castKey) return; pl.castKey = key; pl.cast = sk ? { win: sk.win } : null;
+  (pl.items || []).forEach(i => i.userData.dispose()); pl.items = [];
+  if (!sk || !pl.body) return;
+  for (const spec of sk.items) { const it = buildCastItem(THREE, spec, pl.body, { toon: map => toonFrom(map), hull: hullMat, lod: isTouch ? 'lo' : 'hi' }); if (it) { pl.body.parent.add(it); pl.items.push(it); } }
+}
 // which reaction: after a point won, lost by their own error (out, net, fault) or lost to the other player's winner
 const ERR = /out|net|fault|in, but/;
 function reactionFor(pl, mood) {
@@ -341,6 +349,7 @@ R.render = st => {
   setRacquet(players.H, G.sel.racquet, G.sel.strings); setRacquet(players.O, opp && !opp.machine ? opp.racquet : null, opp && opp.strings);
   setLook(players.O, (opp || C.opponents.machine).look); // each opponent's fur and inner ears; the ball machine's feeder has its own
   setCast(players.O, G.practice ? 'machine' : G.cur.opp, opp && opp.cast);
+  setScout(players.H, G.scoutKit); // what Scout wears and how he celebrates (the locker)
   const bk = ballFor(key, G.practice ? 'practice' : 'match'); if (bk !== ballKey) { ballKey = bk; if (ball.material.map) ball.material.map.dispose(); ball.material.dispose(); ball.material = ballMaterial(THREE, bk); }
   camera.fov = cam.fov; camera.aspect = W / H; camera.up.copy(v3(cam.up[0], cam.up[1], cam.up[2])); camera.position.copy(v3(...cam.p)); camera.lookAt(v3(...cam.t)); camera.updateProjectionMatrix();
   if (R.camHook) R.camHook(camera, players); // debug: a close camera on a player for scripted checks (like R.noWarp)

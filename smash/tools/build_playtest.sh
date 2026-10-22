@@ -13,7 +13,7 @@ V="smash-$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo -dirt
 for f in *.js; do case "$f" in test.js|sw.js) ;; *) cp "$f" "$OUT"/ ;; esac; done # sw.js is copied and stamped above
 cp -R assets "$OUT"/
 # the MM Studios core, at /core/ next to the game (../core/ from the game's index.html resolves there on the site root)
-mkdir -p "$OUT/core" && cp ../core/games.js ../core/mm-studios-core.js ../core/mm-studios-ui.js ../core/mm-studios-guide.js "$OUT/core/" && cp -R ../core/brand "$OUT/core/"
+mkdir -p "$OUT/core" && cp ../core/games.js ../core/mm-studios-core.js ../core/mm-studios-ui.js ../core/mm-studios-guide.js ../core/mm-studios-progress.js "$OUT/core/" && cp -R ../core/brand "$OUT/core/"
 # a static build has no API: every daily rule runs on the device, and no requests go out
 sed -i '' "s|api: '/api/v1',|api: false,|" "$OUT/config.js" && grep -q "api: false," "$OUT/config.js"
 printf '.env*\n.gitignore\n.vercel\n' > "$OUT/.vercelignore" # the CLI writes a token into .env.local on link: never upload it
