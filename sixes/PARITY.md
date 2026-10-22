@@ -20,6 +20,7 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 | Venue style | `venue3d.js` grounds (Kolkata, London NW8, Melbourne, nets), rope on the sim's 60 m circle | `src/app3d.js` |
 | Kit style | Kit bats (in the paw and in the team sheet), the ball per ground and format with ring and 6 px floor, kit stumps | `src/app3d.js`, `src/stumps.js` |
 | Cast on the rig | Bowler (pace and spin deliveries, the paw on the sim's release point), fielders (ready, walk, run, sprint, catches, dives, dive catches, slides, pick-up throw, fumble, drop, celebrate), keeper (crouch, standing up, the take), partner (backing up, running with the bat), umpires (stand; four, six, wide and out signals). Each old pose carries its action, and the rig plays that action's clip on the sim's time | `src/fielders.js`, `src/bowler.js`, `src/cast.js` |
+| Pose viewer (P) | On the Scout rig: the game's batting clips on Scout with the kit bat, the clip's contact point in yellow, five camera angles; `?viewer=cover_drive&vt=0.75` holds a clip at a time | `src/app3d.js` |
 | LOD on phones | Scout LOD1, cast LOD2 without outline except the keeper | `src/rig.js`, `src/fielders.js` |
 | Demo play behind the title | A demo innings on today's ground | `main.js` |
 | Lab page, manifest, icons, build script | Shot Lab (`shotlab.html`), manifest, the Plate icons (option D, from `art/icons/sixes/`, maskable in the manifest); `tools/make_dist_share.sh` | |
@@ -38,4 +39,3 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 
 - Draw calls (2026-10-22, every frame over 40 s of the demo, headless): the player shadows are one instanced mesh now (was one plane per player, 14 calls). Phone median 56 to 42, maximum 59 to 45, at all three grounds (Melbourne 33-45, Kolkata 35-45, London NW8 34-44); 52-55% of frames are still over the guideline of 40. Desktop median 80 to 66, maximum 89 to 75. The rest is the venue (14 calls, venue session) and one skinned mesh per player, which cannot share a call. The earlier single-frame numbers (40-49 phone) were low. No real-device frame rate yet (the same is true for Smash).
 - The bowler is on the 1.45x rig like the rest of the cast (art/scout bfa59c7, the leaping delivery). The rig bowler stands 0.39 m nearer the batter than the old rabbit did, so the paw meets the sim's release point (measured: 1 cm off at release, 2.18 m high for pace).
-- The pose viewer (P) still shows the old procedural rabbit.

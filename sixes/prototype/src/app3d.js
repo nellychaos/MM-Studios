@@ -224,13 +224,22 @@ function liveInput(G, C) {
 function classifyHoriz(C, hx, ax, ay) { const d = Math.abs(Math.atan2(ax, -ay) * 180 / Math.PI); return hx <= C.horizMaxHx && d >= C.horiz.minAngleDeg + Math.max(0, hx) * C.horizHxPenaltyDeg; }
 
 // ---------- pose viewer (P) ----------
+// v27.1: on the shared rig it plays the game's batting clips on Scout (N or ] next clip, [ next angle), the clip's contact point in yellow
+const VIEW_CLIPS = ['bat_stance', 'fdef', 'bdef', 'straight', 'cover_drive', 'ondrive', 'flick', 'glance', 'bpunch', 'cut', 'latecut', 'pull', 'hook', 'slog', 'leave', 'celebrate_bat', 'run_bat'];
+function viewerClip() { const L = VIEW_CLIPS.filter(c => batter && hasClip(batter, c)); return L.length ? L[viewer.i % L.length] : 'idle'; }
+function viewerRig(C, dt) {
+  const clip = viewerClip(), cm = rigMeta().clips[clip] || {}, len = clipLen(batter, clip), t = viewer.fixedT !== null && viewer.fixedT[0] !== 'c' ? Math.min(len, +viewer.fixedT) : ((performance.now() - viewer.t0) / 1000 * viewer.speed) % len;
+  setBat(C.batId || C0.batId); placeRabbit(batter, scout.group.position, Math.PI / 2); animate(batter, dt, { clip, time: t, look: t3(0.5, -C.stumpsY, 1.8) });
+  if (cm.contact_point_gltf) { batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp); contactMarker.position.copy(_cp); contactMarker.visible = true; } else contactMarker.visible = false;
+  return { clip, t, len, tc: cm.contact_time };
+}
 const VIEW = [ ['fdef', 1, 0.05, -1, 0.08, 0, 0.5], ['straight', 1, 0, -1, 0.85, 0, 0.45], ['cover', 1, 0.6, -0.8, 0.85, 0, 0.45], ['ondrive', 1, -0.35, -0.94, 0.85, 0, 0.45], ['flick', 0.8, -0.92, -0.4, 0.7, 0, 0.4],
   ['loft', 1, 0.05, -1, 1, 1, 0.45], ['bdef', -1, 0.05, -1, 0.08, 0, 0.95], ['bpunch', -1, 0.3, -0.95, 0.65, 0, 0.9], ['cut', -1, 1, 0.1, 0.85, 0, 0.95], ['latecut', -1, 0.8, 0.6, 0.6, 0, 0.85], ['fcut', 0.6, 1, 0.1, 0.8, 0, 0.55],
   ['pull', -1, -0.95, -0.3, 0.9, 0, 1.15], ['hook', -1, -0.9, -0.1, 0.9, 0, 1.55], ['leave', 1, 0, -1, 0, 0, 0.8] ];
 const ANGLES = [['broadcast front-on (behind bowler\'s arm)', [0.9, -53, 4.4], 4.2], ['side-on (point)', [6.4, -0.3, 1.5]], ['front (bowler)', [0.3, -6.8, 1.6]], ['behind', [0.6, 6.8, 2.0]], ['square leg', [-6.4, 0.3, 1.5]]];
-const label = document.createElement('div'); label.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);color:#fff;font:600 15px system-ui;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:6px;display:none;text-align:center;pointer-events:none'; document.body.appendChild(label);
+const label = document.createElement('div'); label.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);color:#fff;font:600 15px system-ui;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:6px;display:none;text-align:center;pointer-events:none;z-index:25'; document.body.appendChild(label);
 const viewer = { on: url.has('viewer'), i: 0, a: +(url.get('vangle') || 0), t0: performance.now(), fixedT: url.has('vt') ? url.get('vt') : null, speed: 0.3 };
-if (url.has('viewer')) { const k = VIEW.findIndex(v => v[0] === url.get('viewer')); if (k >= 0) viewer.i = k; }
+if (url.has('viewer')) { const k = VIEW.findIndex(v => v[0] === url.get('viewer')), kc = VIEW_CLIPS.indexOf(url.get('viewer')); if (k >= 0) viewer.i = k; if (kc >= 0) viewer.i = kc; } // a rig clip name (cover_drive) or an old shot name
 addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'p') { viewer.on = !viewer.on; viewer.t0 = performance.now(); }
   if (viewer.on && (k === ']' || k === 'n')) { viewer.i = (viewer.i + 1) % VIEW.length; viewer.t0 = performance.now(); } if (viewer.on && k === '[') { viewer.a = (viewer.a + 1) % ANGLES.length; } });
 function viewerInput(C) { const [name, hx, ax, ay, speed, loft, bz] = VIEW[viewer.i]; const tB = C.runupS, st = C.runupS + 0.5, dur = Sim.swingDur(C, Math.max(0.05, speed)); const total = st + dur + 1.1;
@@ -262,13 +271,14 @@ window.__render3d = (G, cam, C) => {
   placeS(C, inp.shift, fr.root);
   if (viewer.on) { let A = ANGLES[viewer.a]; const r = rootSim(C, 0); if (url.has('vcam')) { const [az, h, d, fv] = url.get('vcam').split(',').map(Number), ar = az * Math.PI / 180; A = [`custom az ${az}°`, [Math.sin(ar) * d, -Math.cos(ar) * d, h], fv]; } camera.position.copy(t3(r.x + A[1][0], r.y + A[1][1], A[1][2])); camera.fov = A[2] || 40; camera.lookAt(t3(r.x + 0.25, r.y - 0.35, 0.95)); camera.updateProjectionMatrix();
     contactMarker.visible = !!inp.contactSim; if (inp.contactSim) contactMarker.position.copy(t3(...inp.contactSim));
-    label.style.display = 'block'; label.innerHTML = `POSE VIEWER (P to exit) — <b>${inp._name === 'loft' ? 'lofted straight drive' : FAMILY_LABEL[fr.fam] || fr.fam}</b> · ${A[0]} · ${fr.phase} · t=${inp.t.toFixed(2)}s<br><span style="font-weight:400;font-size:12px">N / ] next shot · [ next angle · slow ${viewer.speed}×</span>`;
+    label.style.display = 'block'; if (batter) { const c = viewerClip(), cm = rigMeta().clips[c] || {}; label.innerHTML = `POSE VIEWER (P to exit): <b>${c}</b> on the Scout rig · ${ANGLES[viewer.a][0]} · slow ${viewer.speed}x${cm.contact_time != null ? ` · contact ${cm.contact_time.toFixed(2)} s` : ''}<br><span style="font-weight:400;font-size:12px">N or ] next clip · [ next angle</span>`; } else label.innerHTML = `POSE VIEWER (P to exit): <b>${inp._name === 'loft' ? 'lofted straight drive' : FAMILY_LABEL[fr.fam] || fr.fam}</b> · ${A[0]} · ${fr.phase} · t=${inp.t.toFixed(2)}s<br><span style="font-weight:400;font-size:12px">N / ] next shot · [ next angle · slow ${viewer.speed}×</span>`;
     look = (inp.swing && inp.t > inp.swing.t - 0.1 && inp.contactSim) ? t3(...inp.contactSim) : t3(0.5, -C.stumpsY, 2.1); } // watch the bowler's hand, then the ball onto the bat
   else { label.style.display = 'none'; contactMarker.visible = false; const p = cam.eye, q = cam.tgt; camera.position.copy(t3(p[0], p[1], p[2])); camera.fov = cam.fov; camera.up.set(...((window.__PRESETS && window.__PRESETS[G.camIdx] && window.__PRESETS[G.camIdx].top) ? [0, 1, 0] : [0, 0, 1])); camera.lookAt(t3(q[0], q[1], q[2])); camera.updateProjectionMatrix();
     look = (S.phase === 'flight' || S.phase === 'runup') ? t3(S.ball.x, S.ball.y, S.ball.z) : (inp.contactSim ? t3(...inp.contactSim) : t3(S.ball.x, S.ball.y, S.ball.z)); }
-  if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); } // the shared rig (the pose viewer still shows the old rabbit)
+  if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); } // the shared rig
+  else if (batter && viewer.on) { scout.group.visible = false; batter.holder.visible = true; viewerRig(C, dt); } // v27.1 the pose viewer shows the same rig and clips as the game
   else { scout.group.visible = true; if (batter) batter.holder.visible = false; if (scout.hero) idlePre(scout, fr, S, C); applyFrame(scout, fr, dt, look); if (scout.hero) idlePost(scout, fr, S, C, dt); } // v24 character layer (scout_idle.js)
-  const dbg = viewer.on && !url.has('nodbg'); for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;
+  const dbg = viewer.on && !batter && !url.has('nodbg'); // the swing plane and face arrows belong to the old rabbit's frame for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;
   if (dbg && fr.contactBat) { const gq = scout.group.quaternion, toW = v => v.clone().applyQuaternion(gq).add(scout.group.position);
     const strike = new THREE.Vector3(0, -fr.contactBat.d, 0).applyQuaternion(fr.bat.q).add(fr.bat.H), sW = toW(strike), nW = fr.faceN.clone().applyQuaternion(gq);
     faceArrow.position.copy(sW); faceArrow.setDirection(nW); faceArrow.visible = true;
