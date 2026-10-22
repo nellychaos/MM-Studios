@@ -111,7 +111,7 @@ export function createMenu(opts) {
     setTimeout(() => { if (state.screen === 'result') render(); }, 80); // pick up the final delivery once the HUD has observed it
   }
   function pause() { if (state.screen === 'play') go('pause'); }
-  function resume() { state.screen = 'play'; render(); onResume && onResume(); }
+  function resume() { state.quitArm = false; state.screen = 'play'; render(); onResume && onResume(); }
 
   function top(label, back) {
     const i = FLOW.indexOf(state.screen);
@@ -271,29 +271,29 @@ export function createMenu(opts) {
 
   function screenSettings() {
     const s = state.settings;
-    const camOpts = ['behind', 'high', 'side', 'broadcast', 'top'].map(c => `<option value="${c}" ${s.camera === c ? 'selected' : ''}>${c[0].toUpperCase() + c.slice(1)}</option>`).join('');
-    const qOpts = [['low', 'Low (battery)'], ['med', 'Medium'], ['high', 'High']].map(([q, l]) => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${l}</option>`).join('');
     const rng = (k, lo, hi, st) => `<input type="range" min="${lo}" max="${hi}" step="${st}" value="${s[k]}" data-set="${k}"/>`;
+    const seg = (k, opts) => `<div class="mms-tabs ss-seg" role="radiogroup">${opts.map(([v, l]) => `<button class="mms-tab" role="radio" data-act="setopt" data-key="${k}" data-val="${v}" aria-checked="${String(s[k]) === String(v)}" aria-selected="${String(s[k]) === String(v)}">${l}</button>`).join('')}</div>`;
+    const camRows = ['behind', 'high', 'side', 'broadcast', 'top'].map(c => `<button class="ss-li ss-radio${s.camera === c ? ' is-sel' : ''}" role="radio" aria-checked="${s.camera === c}" data-act="setopt" data-key="camera" data-val="${c}">${c[0].toUpperCase() + c.slice(1)}<span class="ss-tick" aria-hidden="true"></span></button>`).join('');
     return `<div class="ss-screen on solid" data-s="settings"><div class="ss-col">
       ${top('Settings', 'back-from-settings')}
       <h1 class="ss-h1">Settings</h1>
       <p class="ss-kicker">Controls</p>
       <div class="ss-list">
-        <label class="ss-li">Swing scheme<select data-set="scheme"><option value="flick" ${s.scheme === 'flick' ? 'selected' : ''}>Flick (default)</option><option value="classic" ${s.scheme === 'classic' ? 'selected' : ''}>Classic</option></select></label>
+        <div class="ss-li">Swing scheme${seg('scheme', [['flick', 'Flick'], ['classic', 'Classic']])}</div>
         <label class="ss-li">Sensitivity ${rng('sensitivity', 0.6, 1.4, 0.1)}</label>
       </div>
       <p class="ss-kicker">Camera</p>
-      <div class="ss-list"><label class="ss-li">View<select data-set="camera">${camOpts}</select></label></div>
+      <div class="ss-list" role="radiogroup" aria-label="Camera">${camRows}</div>
       <p class="ss-kicker">Sound</p>
       <div class="ss-list">
-        <label class="ss-li">Sound<select data-set="sound"><option value="1" ${s.sound ? 'selected' : ''}>On</option><option value="0" ${!s.sound ? 'selected' : ''}>Off</option></select></label>
+        <div class="ss-li">Sound${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
         <label class="ss-li">Master ${rng('volMaster', 0, 1, 0.05)}</label>
         <label class="ss-li">Bat on ball ${rng('volSfx', 0, 1.2, 0.05)}</label>
         <label class="ss-li">Crowd ${rng('volCrowd', 0, 1, 0.05)}</label>
         <label class="ss-li">Fielder calls ${rng('volCalls', 0, 1, 0.05)}</label>
       </div>
       <p class="ss-kicker">Graphics</p>
-      <div class="ss-list"><label class="ss-li">Stadium detail<select data-set="quality">${qOpts}</select></label></div>
+      <div class="ss-list"><div class="ss-li">Stadium detail${seg('quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']])}</div><p class="ss-meta" style="margin:0 16px 12px;text-align:left">Low saves battery on a phone.</p></div>
       <p class="ss-kicker">About</p>
       <div class="ss-list"><div class="ss-li">Scout Sixes<span class="ss-credit"><img src="assets/ui/mm-ears-cream.png" alt="" width="9" height="12">Published by MM Studios</span></div>
         <div class="ss-li">Build<span class="ss-ver">${esc(window.SS_VERSION || 'dev')}</span></div>
@@ -330,7 +330,8 @@ export function createMenu(opts) {
       <div class="ss-actions">
         <button class="ss-cta" data-act="resume">Resume innings</button>
         <div class="ss-pair"><button class="ss-btn" data-act="settings-from-pause">Settings</button><button class="ss-btn" data-act="howto-from-pause">How to bat</button></div>
-        <button class="ss-btn quiet" data-act="quit">Walk back to the pavilion</button>
+        ${state.quitArm ? '<p class="ss-lede" style="margin:0;color:var(--gold)">Your ranked go counts as it stands. Tap again to leave.</p>' : ''}
+        <button class="ss-btn quiet${state.quitArm ? ' ss-danger' : ''}" data-act="quit">${state.quitArm ? 'Leave the innings' : 'Walk back to the pavilion'}</button>
       </div>
     </div></div>`;
   }
@@ -437,7 +438,9 @@ export function createMenu(opts) {
     else if (a === 'pick-bat') { state.bat = t.getAttribute('data-bat'); if (store) store('ss_bat', state.bat); render(); }
     else if (a === 'bat') startGame();
     else if (a === 'resume') resume();
-    else if (a === 'quit') { if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); if (window.__sixesQuit) window.__sixesQuit(); go('title'); }
+    else if (a === 'setopt') { setOpt(t.dataset.key, t.dataset.val); render(); }
+    else if (a === 'quit' && state.mode === 'daily' && window.__G && window.__G.ranked && !state.quitArm) { state.quitArm = true; render(); }
+    else if (a === 'quit') { state.quitArm = false; if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); if (window.__sixesQuit) window.__sixesQuit(); go('title'); }
     else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else startGame(); }
     else if (a === 'back-from-settings') { onSettings && onSettings(state.settings); go(state.settingsBack || 'title'); }
     else if (a === 'lb-tab') { state.lbTab = t.getAttribute('data-tab'); render(); }
@@ -445,11 +448,13 @@ export function createMenu(opts) {
   root.addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t) act(t.getAttribute('data-act'), t); });
   root.addEventListener('change', e => {
     const el = e.target.closest('[data-set]'); if (!el) return;
-    const key = el.getAttribute('data-set'); let val = el.value;
-    if (['sensitivity', 'volMaster', 'volSfx', 'volCrowd', 'volCalls'].includes(key)) val = +val;
-    if (key === 'sound') val = val === '1';
-    state.settings[key] = val; onSettings && onSettings({ ...state.settings });
+    setOpt(el.getAttribute('data-set'), el.value);
   });
+  function setOpt(key, val) {
+    if (['sensitivity', 'volMaster', 'volSfx', 'volCrowd', 'volCalls'].includes(key)) val = +val;
+    if (key === 'sound') val = val === true || val === '1' || val === 'true';
+    state.settings[key] = val; onSettings && onSettings({ ...state.settings });
+  }
   fab.addEventListener('click', pause);
   // v24: phone/browser Back acts like Escape (pause in play, step back in menus) instead of leaving the game
   function backAct() { const s = state.screen;

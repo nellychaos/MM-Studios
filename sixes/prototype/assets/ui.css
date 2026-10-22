@@ -129,6 +129,10 @@
 .ss-list .ss-btn{margin:10px 14px}.ss-list .ss-btn.quiet{color:var(--cream-300);border-color:transparent;background:transparent}
 .ss-li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;min-height:var(--tap);border-bottom:1px solid var(--mms-line);font:600 15px var(--ui)}
 .ss-li:last-child{border-bottom:0}
+.ss-seg{width:min(58%,220px);flex:0 0 auto}.ss-seg .mms-tab{min-height:34px}
+.ss-radio{appearance:none;border:0;border-bottom:1px solid var(--mms-line);background:transparent;color:inherit;width:100%;text-align:left;cursor:pointer}
+.ss-radio:last-child{border-bottom:0}
+.ss-danger{color:var(--danger)!important}
 .ss-li select,.ss-li input[type=range]{accent-color:var(--orange);font:600 13px var(--ui);max-width:55%;min-height:36px}
 .ss-li select{background:var(--mms-plate-2);border:1px solid var(--mms-line);border-radius:var(--mms-r-sm);padding:6px 10px;color:var(--cream)}
 .ss-li input[type=range]{width:55%}
@@ -208,10 +212,10 @@
 .hud-tab{width:34px;background:var(--orange);display:grid;place-items:end center;position:relative;overflow:visible}
 .hud-tab img{height:34px;width:auto;margin-bottom:2px;position:relative;top:-4px}
 .hud-team{padding:0 8px 0 9px;display:flex;align-items:center;font:800 15px var(--bug);letter-spacing:.06em;text-transform:uppercase}
-.hud-score{padding:0 10px;display:flex;align-items:center;font:800 23px/1 var(--bug);font-variant-numeric:tabular-nums;background:rgba(242,235,232,.06)}
+.hud-score{padding:0 10px;display:flex;align-items:center;font:800 23px/1 var(--bug);font-variant-numeric:tabular-nums;background:var(--cream);color:var(--brown)} /* v27.1 the live score on the cream cell, as in the Smash scorebug */
 .hud-ov{padding:0 10px;display:flex;align-items:center;gap:5px;font:600 15px var(--bug);font-variant-numeric:tabular-nums;color:var(--cream-200)}
 .hud-ov b{font-weight:800;color:var(--cream)}
-.hud-fmt{padding:0 9px;display:flex;align-items:center;font:800 11px var(--bug);letter-spacing:.12em;text-transform:uppercase;background:var(--cream);color:var(--brown);white-space:nowrap}
+.hud-fmt{padding:0 9px;display:flex;align-items:center;font:800 11px var(--bug);letter-spacing:.12em;text-transform:uppercase;background:transparent;color:var(--cream-300);white-space:nowrap;border-left:1px solid var(--mms-line)}
 .hud-line2{display:flex;align-items:center;gap:6px;margin-top:3px;height:20px}
 .hud-bowl{background:var(--plate);border-radius:4px;padding:0 8px;height:20px;display:flex;align-items:center;gap:6px;font:600 13px var(--bug);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hud-bowl i{font-style:normal;color:var(--cream-300);font-weight:600}

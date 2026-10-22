@@ -39,22 +39,34 @@
 | Settings | Sections with an `mms-kicker` heading, each a dark `mms-plate` list: label on the left, control on the right, 48 px rows. Sections in this order: Controls, Camera, Sound, Graphics, About (build stamp, copy feedback info) |
 | Scorebug | A dark plate top left, `--mms-font-hud`: the game's score in a cream block, then the context (overs or games), then a second row for the players. The orange tile only for Scout. The pause button is an `mms-iconbtn` top right |
 
+## Matched to the Smash audit (smash/MENUS.md, smash-menus session)
+
+| Smash pattern | Sixes now |
+|---|---|
+| Pause sheet with one orange Resume; Settings and How to play open from it | Same (bd23d58) |
+| Leaving a ranked daily needs a second tap and says the result counts as it stands | "Walk back to the pavilion" turns into "Leave the innings" with that line (this commit) |
+| Settings: segmented controls for short choices, a radio list for the camera | Swing scheme, Sound and Stadium detail are segmented; the five camera views are a radio list (this commit) |
+| Scorebug: dark plate, HUD face, Scout in orange, the live score on a cream cell, context dim | The score cell is cream; the format tag is dim on the plate (this commit) |
+| 44 px icon buttons in the HUD | The pause button is a 44 px round icon button (bd23d58) |
+
+Not matched yet: Smash's How to play has Touch and Keyboard tabs; Sixes shows the device's own version only.
+
 ## Done
 
 | Finding | Fix | Commit |
 |---|---|---|
-| 1 Two token sets | `ui.css` aliases every token to `--mms-*`; the font faces come from core only | this commit |
-| 2 Chips | One chip: Inter caps, pill outline; pace, spin and practice as a coloured dot | this commit |
-| 3 Kickers | Inter (`mms-kicker` size); Barlow stays only in the in-game scorebug | this commit |
-| 4 Pause | The core sheet look: a bottom sheet on phones, a centred card at 640 px and wider; the score line under the title | this commit |
-| 5 Settings | Dark plate lists, 48 px rows; sections Controls, Camera, Sound, Graphics, About (the build line is in About). The dev page still shows the placeholder build line; the share build writes the real stamp | this commit |
-| 6 How to bat | One list (Footwork, Shot, Leave, Run, Risks), each label above its text, and a shot map table; the long text that repeated the list is gone | this commit |
+| 1 Two token sets | `ui.css` aliases every token to `--mms-*`; the font faces come from core only | bd23d58 |
+| 2 Chips | One chip: Inter caps, pill outline; pace, spin and practice as a coloured dot | bd23d58 |
+| 3 Kickers | Inter (`mms-kicker` size); Barlow stays only in the in-game scorebug | bd23d58 |
+| 4 Pause | The core sheet look: a bottom sheet on phones, a centred card at 640 px and wider; the score line under the title | bd23d58 |
+| 5 Settings | Dark plate lists, 48 px rows; sections Controls, Camera, Sound, Graphics, About (the build line is in About). The dev page still shows the placeholder build line; the share build writes the real stamp | bd23d58 |
+| 6 How to bat | One list (Footwork, Shot, Leave, Run, Risks), each label above its text, and a shot map table; the long text that repeated the list is gone | bd23d58 |
 | 7 Result | With the core card, the scorecard drops its own verdict and big score | this commit. "1 balls" is in `core/games.js` (platform session) |
-| 8 Empty best innings | Padding and the `mms-empty` text colour | this commit |
-| 9 Title | The helper picker is a core segmented control on a plate, right under the daily card, with the board it plays for and today's bowlers | this commit |
-| 10 Bat cards | One column under 440 px, the art on the left, the specs line hidden | this commit |
-| 11 Canvas buttons | Pills: orange with Easter Brown text for the action, else a dark plate; "Next ball", "Run", "Back" in sentence case | this commit |
-| In-play overlays | The per-ball card, the nets panel, the tutorial panel and the speed graphic use the core font and palette (the neon timing colours are now the system good, gold and bad) | next commit |
-| Tutorial model text | The tutorial and How to bat share one shot map (`shotMapHTML` in `controls.js`); the tutorial text is three short lines | next commit |
-| Shot cards | Titles in the display face, Easter Brown (orange is for Scout and the main action only) | next commit |
-| Buttons | `ss-cta` is the core action (Easter Brown 800 text on orange); `ss-btn` is the core plate button | this commit |
+| 8 Empty best innings | Padding and the `mms-empty` text colour | bd23d58 |
+| 9 Title | The helper picker is a core segmented control on a plate, right under the daily card, with the board it plays for and today's bowlers | bd23d58 |
+| 10 Bat cards | One column under 440 px, the art on the left, the specs line hidden | bd23d58 |
+| 11 Canvas buttons | Pills: orange with Easter Brown text for the action, else a dark plate; "Next ball", "Run", "Back" in sentence case | bd23d58 |
+| In-play overlays | The per-ball card, the nets panel, the tutorial panel and the speed graphic use the core font and palette (the neon timing colours are now the system good, gold and bad) | 2a631eb |
+| Tutorial model text | The tutorial and How to bat share one shot map (`shotMapHTML` in `controls.js`); the tutorial text is three short lines | 2a631eb |
+| Shot cards | Titles in the display face, Easter Brown (orange is for Scout and the main action only) | 2a631eb |
+| Buttons | `ss-cta` is the core action (Easter Brown 800 text on orange); `ss-btn` is the core plate button | bd23d58 |
