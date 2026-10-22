@@ -171,6 +171,8 @@ function runBatter(R, dt) {
   placeRabbit(batter, scout.group.position, runSt.heading); animate(batter, dt, { clip, time });
 }
 // Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
+// the gap from the middle of the bat to the ball, in metres (the mechanics bench, X2)
+window.__batGap = () => { if (!batter || !batter.bat) return null; const c = new THREE.Box3().setFromObject(batter.bat).getCenter(new THREE.Vector3()); return +c.distanceTo(ball.position).toFixed(3); };
 window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
   for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && UNLOCKS.find(u => u.id === id); castItemOn(batter, U ? U.item : null, THREE, slot); } };
 function updateBatter(G, S, C, dt) {
@@ -181,9 +183,13 @@ function updateBatter(G, S, C, dt) {
 
   if (sw) {
     clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz, pre = Math.min(tc, 0.35);
-    time = el < dur ? (tc - pre) + (el / dur) * pre : tc + (el - dur); // the clip's contact frame lands on the sim's planned contact
-    if (Math.abs(time - tc) < 0.25 && S.ball) { contact = t3(S.ball.x, S.ball.y, S.ball.z); warp = true; }
     const P = G.predFor(b.hx, sw), cr = P && P.cross; // stand where the clip's own contact point meets the planned contact
+    // mechanics X2 (the Smash contactOf pattern): the clip's contact frame lands on the real contact (the hit's tick once it exists, the
+    // predicted crossing before), not on the swing's planned end, so a timing error no longer shifts the bat; the warp aims at the contact
+    // point, and a play-and-miss is not warped onto the passing ball
+    const cTick = S.hit ? S.hit.tick : cr ? cr.tick : sw.tick + dur * hz, dc = Math.max(0.05, (cTick - sw.tick) / hz), miss = !S.hit && S.tick > cTick + 2;
+    time = el < dc ? (tc - pre) + (el / dc) * pre : tc + (el - dc);
+    if (Math.abs(time - tc) < 0.25 && !miss) { const hp = S.hitAt; contact = hp ? t3(hp.x, hp.y, hp.z) : cr ? t3(cr.x, cr.y, cr.z ?? S.ball.z) : null; warp = !!contact; }
     if (cr && cm.contact_point_gltf) { placeRabbit(batter, stance, heading); batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp);
       const tgt = t3(cr.x, cr.y, 0), k = Math.min(1, Math.max(0, time / Math.max(0.01, tc - 0.15))), u = k * k * (3 - 2 * k); x += (tgt.x - _cp.x) * u; y += (tgt.y - _cp.y) * u; }
   } else if (b.leave && hasClip(batter, 'leave')) { const ev = (meta.clips.leave.events || {}).ball_passes || { time: 0.63 }, P = G.predFor(b.hx), pass = P && P.cross ? P.cross.tick : b.leave.tick + 0.5 * hz;
