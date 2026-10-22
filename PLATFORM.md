@@ -460,3 +460,20 @@ Built for Scout Smash (`api/_lib/replay/smash.js`), local only. A ranked Daily T
 - **Other browsers:** Safari and Firefox may round `Math.sin`, `Math.hypot` and similar at the last bit. Chrome and Node agree. A Safari log that drifts would be flagged, not lost: check one Safari log before launch, and add the `dmath` module if it drifts.
 - **Sim changes:** a change to the Smash sim breaks the replay of logs from before the change. The browser fixture test fails first. Before such a change goes live, give the sim a dated version, so a day replays with the sim it was played on.
 - **Sixes** needs a replay function from the Sixes session (asked); the server check and tests are ready for it.
+
+## M1 hub status (2026-10-22)
+
+The MM Studios hub (`index.html`, icons in `hub/`) is built and tested locally. Nothing is deployed.
+
+- **What it shows:** both games with their plate icons, today's daily for each (Smash: the opponent and the court; Sixes: the attack, the ground and the format), and a Play link (Practice after today's ranked go).
+- **Now (each game on its own address):** `<html data-links="urls">` links to https://scout-smash.vercel.app and https://scout-sixes.vercel.app. Each address has its own device storage, so a separate hub cannot read the games' streaks. It shows only what it knows: today's dailies and the links. It probes the API once, then stops.
+- **Later (one domain):** set `data-links="paths"`. The links become `/smash/` and `/sixes/`, the device streaks show (the MM Studios streak and one per game), and with the API next to it the hub also shows the boards (Today, Friends, Clubs, Week), the player's name and friend and club links.
+- **Checked** in the browser at phone size, in both modes (`?links=urls` forces the separate-address mode for a test).
+
+**What Nelson needs to decide when he picks the domain:**
+1. The domain (shortlist in "M0 status"); buying it on Vercel needs his yes, because it uses the card on file.
+2. Vercel Pro for the team (Hobby is for non-commercial use only).
+3. One Vercel project for the hub, the API and both games from this repo (recommended; the repo already has that layout), or a hub project that rewrites `/smash/` and `/sixes/` to the two game projects.
+4. A Neon Postgres database from the Vercel Marketplace (its terms need his acceptance), for `DATABASE_URL`.
+
+Then the work is mechanical: set `data-links="paths"`, put the hand-over page on the old game addresses (it moves the device data), and set `ALLOWED_ORIGINS` for the old addresses during the move.

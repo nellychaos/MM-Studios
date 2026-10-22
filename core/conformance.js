@@ -111,6 +111,14 @@ if (Smash) {
     ok(Object.entries(g.cast).every(([id, n]) => SmashC.opponents[id] && SmashC.opponents[id].name === n) && Object.entries(g.places).every(([id, p]) => SmashC.surfaces[id].label === p.label && SmashC.surfaces[id].city === p.city), 'the registry names and places match smash/config.js');
     let same = 0; for (let i = 0; i < 100; i++) { const key = addDays('2026-10-20', i), a = Smash.pick(SmashC, key), b = M.Games.today('smash', key); if (a.opp === b.opp && a.surface === b.surface && a.seed === b.seed && a.firstServer === b.firstServer) same++; }
     ok(same === 100, `the registry describes the same Smash daily as daily.js (${same}/100): today ${M.Games.today('smash', '2026-10-21').headline}, ${M.Games.today('smash', '2026-10-21').context}`); }
+  { // the Sixes bowler names match the game's own tables (sixes/prototype/src/formats.js); its venue ids map to the registry grounds
+    let src = null; try { src = require('fs').readFileSync(path.join(__dirname, '../sixes/prototype/src/formats.js'), 'utf8'); } catch (e) { console.log('SKIP Sixes bowler names (sixes/ not found)'); }
+    if (src) { const X = M.Games.get('sixes'), obj = name => { const m = new RegExp(name + ' = \\{([\\s\\S]*?)\\n\\};').exec(src); return m ? m[1] : ''; };
+      const base = Object.fromEntries([...obj('BOWLER_PUNS').matchAll(/(\w+): '([^']+)'/g)].map(m => [m[1], m[2]]));
+      const GROUND = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }, at = {};
+      for (const m of obj('VENUE_PUNS').matchAll(/(\w+): \{([^}]*)\}/g)) at[GROUND[m[1]]] = Object.fromEntries([...m[2].matchAll(/(\w+): '([^']+)'/g)].map(x => [x[1], x[2]]));
+      ok(JSON.stringify(base) === JSON.stringify(X.cast) && JSON.stringify(at) === JSON.stringify(X.castAt), 'the registry Sixes bowlers match sixes/prototype/src/formats.js');
+      const t = M.Games.today('sixes', '2026-10-22'); ok(t.bowlers.split(' and ').length === 2, `today's Sixes attack has names: ${t.context}, ${t.bowlers}`); } }
   { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
     ok(M2, 'every game in the registry defines launch, name, mode, rankKey, summary, context, result, strip, check and minSeconds'); }
   // ---- a static build with no API: every rule runs on the device ----
