@@ -95,6 +95,10 @@
     const go = name => () => showScreen(name);
     UI.title($('titleMount'), { game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' },
       onPlay: startDaily, onBoard: go('board'),
+      afterCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits by the daily
+        const T = MMG.today('smash'), auto = C.tiers[C.opponents[T.opp].tier].guides, cur = G.sel.guides || auto, pro = cur === 'advanced' || cur === 'elite';
+        slot.innerHTML = `<section class="mms-plate" style="padding:12px"><div class="mms-spread" style="margin-bottom:8px"><span class="mms-kicker">Helper</span><span class="mms-tiny mms-ink-3">${pro ? 'Pro board' : 'Assisted board'}${G.sel.guides ? '' : DOT + 'set by the opponent'}</span></div>${tabs('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, 'Helper for the daily')}</section>`;
+        slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); refreshTitle(); }); },
       newTo: store('sm_seen_new') === '1' ? null : { text: 'The drills walk you through every shot pattern, with the coach at your side.', label: 'Start the drills', onClick: () => { store('sm_seen_new', '1'); startMatch({ mode: 'practice', drill: 'rally' }); } },
       secondary: [{ label: 'Practice', onClick: go('practice') }, { label: 'Boards', onClick: go('board') }, { label: 'Kit and match', onClick: () => { G.step = 0; showScreen('setup'); } }],
       links: [{ label: 'How to play', onClick: go('howto') }, { label: 'Results', onClick: go('history') }, { label: 'Rally Lab', onClick: () => { location.href = 'lab.html'; } }, { label: 'Settings', onClick: go('settings') }] });
@@ -162,12 +166,12 @@
       `<p class="mms-kicker sm-label">Helper</p>
       <div class="sm-list" role="radiogroup" aria-label="Helper">${HELPERS.map(([k, t, d, b]) => opt('helper', k, G.sel.guides === k, esc(t), b ? esc(b) : '', esc(d))).join('')}</div>
       <p class="mms-hint">Every level has every shot. The helper only changes how forgiving it is. Your daily result shows the level you played.</p>
-      <p class="mms-kicker sm-label">Sound and graphics</p>
-      <div class="sm-list"><div class="sm-row"><span>Sound</span>${tabs('sound', [['1', 'On'], ['0', 'Off']], snd ? '1' : '0', 'Sound')}</div>
-        <div class="sm-row"><span>Graphics</span>${tabs('r3', [['1', '3D'], ['0', '2D']], G.r3 ? '1' : '0', 'Graphics')}</div><p class="sm-note">${esc(perf)}</p></div>
       <p class="mms-kicker sm-label">Camera</p>
       <div class="sm-list" role="radiogroup" aria-label="Camera">${CAMS.map((c, i) => opt('cam', i, G.cam === i, esc(c.name), '', esc(CAM_NOTE[i] || ''))).join('')}</div>
       <p class="mms-hint">${G.touch ? 'The camera button in a match changes it too.' : 'C changes it in a match.'}</p>
+      <p class="mms-kicker sm-label">Sound and graphics</p>
+      <div class="sm-list"><div class="sm-row"><span>Sound</span>${tabs('sound', [['1', 'On'], ['0', 'Off']], snd ? '1' : '0', 'Sound')}</div>
+        <div class="sm-row"><span>Graphics</span>${tabs('r3', [['1', '3D'], ['0', '2D']], G.r3 ? '1' : '0', 'Graphics')}</div><p class="sm-note">${esc(perf)}</p></div>
       <button class="mms-cta" data-back>Done</button>`;
     const m = $('settingsMount');
     m.querySelectorAll('[data-helper]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.helper; store('sm_guides', G.sel.guides); fillSettings(); });
