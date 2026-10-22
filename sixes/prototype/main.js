@@ -29,9 +29,14 @@
   // the daily: today's seed and attack, the same for every batter. A free innings: a fresh seed and the chosen attack. G.tier is the helper's tier.
   const seedFor = n => G.dailyCur ? (G.dailyCur.seed + n * 7919) >>> 0 : (G.seedBase ?? C.seed) + n * 7919 + tierIds.indexOf(G.tier) * 104729;
   const bowlerFor = n => { const L = G.attack || C.tiers[G.tier].bowlers; return L[n % L.length]; };
+  // the innings is over: its balls or wickets are used up, or a chase (the Super Over) has reached its target
+  function innOver() { return G.ball >= C.ballsPerInnings || G.wkts >= C.wickets || (G.target > 0 && G.runs >= G.target); }
+  // v27.3 the Super Over (Nelson: a new format): 6 balls, 2 wickets, chase a target of 13-20 set by the bowling side; C is rebuilt when the
+  // ground changes, so the limits are applied again after every applyVenue
+  function applyFormat() { const so = G.mode === 'superover'; C.ballsPerInnings = so ? 6 : C0.ballsPerInnings; C.wickets = so ? 2 : C0.wickets; }
   function newBall() {
-    if (G.ranked && G.rankedBalls > 0 && !C.nets && (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets)) { G.rankedDone = true; return; } // this ranked innings is over: no new innings, and the log stops (replay.js); the daily's own start (G.rankedBalls 0) still resets
-    if (!C.nets && (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets)) { G.ball = 0; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G.onStrike = 0; }
+    if (G.ranked && G.rankedBalls > 0 && !C.nets && (innOver())) { G.rankedDone = true; return; } // this ranked innings is over: no new innings, and the log stops (replay.js); the daily's own start (G.rankedBalls 0) still resets
+    if (!C.nets && (innOver())) { G.ball = 0; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G.onStrike = 0; }
     G.ballTrail = [];
     const seed = seedFor(G.ball); let bw = bowlerFor(G.ball);
     // v27.2 timing help: the daily uses the helper's level (its boards are split by helper); free innings and the nets use the higher of the
@@ -200,7 +205,7 @@
   function contactFeel(S) { const D = S.debug || {}, col = D.collide, now = performance.now(); const edge = /EDGE/.test(D.contact || ''), def = /defence/.test(D.shot || '');
     const q = def ? 0.15 : edge ? 0.25 : col ? Math.max(0, Math.min(1, (col.e / 0.5) * (D.batSpeedF || 0) * Math.min(1, (D.exitSpeed || 0) / 34))) : 0.3;
     G.hitstopUntil = now + (def ? 0 : edge ? 22 : 18 + 52 * q * q); G.camKick = { t0: now, amp: def ? 0.004 : edge ? 0.01 : 0.006 + 0.03 * q * q, edge };
-    if (navigator.vibrate && !G.attract && (edge || q > 0.8)) try { navigator.vibrate(edge ? [14, 22, 10, 18, 6] : 18); /* QA X1: never in the demo innings behind the title, no vibrate(0) */ } catch (e) {} G.contactQ = q; }
+    if (navigator.vibrate && !G.attract && (!navigator.userActivation || navigator.userActivation.hasBeenActive) && (edge || q > 0.8)) try { navigator.vibrate(edge ? [14, 22, 10, 18, 6] : 18); /* QA X1: never in the demo innings behind the title, no vibrate(0) */ } catch (e) {} G.contactQ = q; }
   function makeFeedback(S) {
     const d = S.debug, sw = S.bat.swing, lines = []; let col = '#fff';
     if (!sw) lines.push(S.result && S.result.how === 'BOWLED' ? 'NO SWING' : 'LEFT');
@@ -251,8 +256,8 @@
     while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { contactFeel(S); acc = 0; break; } } }
     if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.tick(S);
     if (G.mode === 'guided' && !menuUp && S.phase === 'done') { if (G.guideDoneS !== S) { G.guideDoneS = S; G.guideDoneAt = performance.now(); } else if (performance.now() - G.guideDoneAt > 2200) { G.guideDoneS = null; newBall(); } } // the first match rolls on by itself (the sim tick stops when a ball is done)
-    if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets) G.ball = C.ballsPerInnings; newBall(); }
-    if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets) && window.__scoutMenu) endOfInningsCard();
+    if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
+    if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
     if (n >= C.maxStepsPerFrame) acc = 0; G.perfSteps = n;
     const tc = targetCam();
     // After contact: zoom out slower; bigger shots settle even more slowly (no sudden jumps).
@@ -534,7 +539,7 @@
     const bw = Math.min(W - 16 - SAFE.l - SAFE.r, 400), bx = Math.max(SAFE.l + 8, W / 2 - bw / 2), wrap = (t, font, max) => { ctx.font = font; const out = []; let line = ''; for (const w of String(t).split(' ')) { const tr = line ? line + ' ' + w : w; if (ctx.measureText(tr).width > max && line) { out.push(line); line = w; } else line = tr; } if (line) out.push(line); return out; };
     const rows = []; wrap(f.lines[0], 'bold 26px system-ui', bw - 16).forEach(t => rows.push({ t, font: 'bold 26px system-ui', h: 28, col: f.col }));
     for (let i = 1; i < f.lines.length; i++) { const col = i === f.lines.length - 1 && G.S.result ? (f.out ? '#ff6b6b' : '#ffd34d') : '#fff'; wrap(f.lines[i], 'bold 15px system-ui', bw - 16).forEach(t => rows.push({ t, font: 'bold 15px system-ui', h: 21, col, last: i === f.lines.length - 1 })); }
-    if (done) wrap(G.ball >= C.ballsPerInnings || G.wkts >= C.wickets ? `Innings over ${G.runs}/${G.wkts}: tap for new innings` : (G.touchUI ? 'tap for next ball' : 'click / Space for next ball'), '12px system-ui', bw - 16).forEach(t => rows.push({ t, font: '12px system-ui', h: 18, col: '#ddd', last: true }));
+    if (done) wrap(innOver() ? `Innings over ${G.runs}/${G.wkts}: tap for new innings` : (G.touchUI ? 'tap for next ball' : 'click / Space for next ball'), '12px system-ui', bw - 16).forEach(t => rows.push({ t, font: '12px system-ui', h: 18, col: '#ddd', last: true }));
     const needH = 14 + rows.reduce((s, r) => s + r.h, 0), slot = pickSlot(freeSlots(controlRects(), bx, bx + bw, fitTopMin || SAFE.t + 6), y0 - 34, needH) || [y0 - 34, H - SAFE.b];
     let avail = slot[1] - slot[0] - 14 - rows.filter(r => r.last).reduce((s, r) => s + r.h, 0); const keep = []; for (const r of rows) { if (r.last) { keep.push(r); continue; } if (avail - r.h < 0) continue; keep.push(r); avail -= r.h; } // the result line(s) always stay
     const top = slot[0], hh = 14 + keep.reduce((s, r) => s + r.h, 0); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(bx, top, bw, hh); window.__ssFbRect = { t: f.t, x0: bx, y0: top, x1: bx + bw, y1: top + hh };
@@ -570,13 +575,13 @@
     }
     if (payload.quality) { G.quality = payload.quality; if (window.__setStadiumQuality) window.__setStadiumQuality(payload.quality); }
     if (payload.camera) { const i = PRESETS.findIndex(p => p.id === payload.camera); if (i >= 0) { G.camIdx = i; store('ss_cam', PRESETS[i].id); } }
-    G.mode = payload.mode || 'innings'; G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
+    G.mode = payload.mode || 'innings'; G.target = G.mode === 'superover' ? 13 + Math.floor(Math.random() * 8) : 0; G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
     G.rankedDone = false; G.rankedBalls = 0; G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
     if (G.ranked) { G.slow = false; G.assist = false; G.debug = false; demo = false; } // a ranked daily: no slow motion, no demo bot, no debug panel
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');
     if (G.netsUI && C.nets && payload.drill !== undefined) { const ns = G.netsUI.state; if (payload.drill) { ns.mode = 'drill'; ns.drill = payload.drill; } else ns.mode = 'random'; } // the practice menu picks the drill
     if (G.netsUI) G.netsUI.show(!!C.nets && G.mode !== 'guided');
-    G.ball = C.nets ? 0 : C.ballsPerInnings; if (C.nets) { G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; } newBall(); snapCam();
+    applyFormat(); G.ball = C.nets ? 0 : C.ballsPerInnings; if (C.nets) { G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; } newBall(); snapCam();
   }
   function applyMenuSettings(s) {
     if (!s) return;
@@ -626,7 +631,7 @@
       'screen: ' + innerWidth + 'x' + innerHeight + ' @' + (devicePixelRatio || 1), 'device: ' + navigator.userAgent, 'What happened: '].join('\n'); };
   // the demo innings behind the title (as Smash's demo rally): today's ground and attack, the demo bot batting, nothing saved.
   // It runs only when no innings of the player's is open; menu.js turns it on for the menus and off for play and pause.
-  function setVenue(v) { if (!C0.venues[v] || v === venue) return; venue = v; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = ''; if (window.__rebuildStadium) window.__rebuildStadium(C, venue); }
+  function setVenue(v) { if (!C0.venues[v] || v === venue) return; venue = v; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); applyFormat(); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = ''; if (window.__rebuildStadium) window.__rebuildStadium(C, venue); }
   window.__sixesAttract = on => { if (!window.__scoutMenu) { setTimeout(() => window.__sixesAttract(on), 0); return; } const want = !!on && !G.inProgress && !url.has('noattract'); if (want === !!G.attract) return; G.attract = want; if (!want) return;
     const T = window.__scoutMenu && window.__scoutMenu.today ? window.__scoutMenu.today() : null; if (T) setVenue(T.venue);
     G.attack = T ? T.attack : null; G.dailyCur = null; G.ranked = false; G.assistLevel = null; G.mode = 'attract'; G.ball = C.ballsPerInnings; newBall(); snapCam(); };

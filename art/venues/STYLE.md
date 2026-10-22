@@ -70,6 +70,8 @@ Rules:
 | London SW19 | Grass `#3f7d34` / `#4d8f3e` stripes, worn `#b2a175` | Bottle green seats `#1f4a33`, dark green risers | Overcast photo sky, air `#888c95` | Cream trims, ivy, pale pink flowers |
 | Melbourne | Blue `#2f5f9e` court, `#4f86c0` surround | Navy `#1d2f5c` | Cloudy night photo sky with a few stars, air `#2f3441` | Cyan `#5fb6e0` trims, white flood lamps |
 | Paris | Clay `#b5603a`, dust `#c98a63` | Dark green `#2b4f3c`, warm stone risers | Dusk photo sky, low warm sun, air `#a0848b` | Cream and terracotta pennants |
+| New York | Violet `#5c4d96` court, teal `#3b6d6a` surround | Royal blue `#2a4f9a` seats, a deep bowl | The clear photo sky graded warm and hazy, air `#dcd8cc` | A white open-roof ring, a tower skyline, a bridge |
+| Stockholm (indoors) | Teal carpet `#2f6f73`, charcoal `#2a3239` surround | Near-black seats `#1b1d24` | No sky: a dark arena, air `#0e1016` | Birch panels `#c9b48e`, a cyan LED ribbon, a light rig |
 
 ## 4. Lighting and sky
 
@@ -81,11 +83,15 @@ Rules:
 | Melbourne | `kloppenheim_07_puresky` | Night session: a dark, cloudy sky with a few stars, lit by the floods |
 | Paris | `qwantani_dusk_2_puresky` | Low, warm evening sun (12 degrees): a long sun-side shadow, warm key light |
 | Sixes: Kolkata / London NW8 / Melbourne | night / overcast / `kloofendal_43d_clear_puresky` (a hard, bright day) | As the ground's mood |
+| New York (2026-10-22) | `kloofendal_43d_clear_puresky`, graded warm and less saturated | A hot, hazy afternoon: a high sun, a firm stand shadow |
+| Stockholm (2026-10-22) | none (indoors) | A dark sky dome, a ceiling, the court lit from above (`pool`), no stand shadow |
+| Sixes: Nether Snuffling / Bridgetown (2026-10-22) | the clear sky graded warm / the dusk sky graded pinker and more saturated | A Sunday afternoon / a sunset T20 with the lights on |
 
 - **Source:** each HDRI is tone-mapped once, offline (`scripts/convert_skies.py`): exposure set from its median sky, ACES curve, a little less contrast, a white-balance tint per venue. Only the upper hemisphere is kept, as an equirect: 4096 x 1024 (desktop) and 2048 x 512 (phone). The files are 6-50 KB each.
 - **Matching light:** the script finds the sun (or the bright patch under overcast). The venue turns the sky so that patch sits where the venue's key light comes from, and takes the sun height from the photo. The fog, the air colour (bowl and skyline lean) and the clear colour come from the photo's horizon. Overcast venues raise the court's ambient light and soften the stand shadow.
 - **The horizon calm:** below 23 degrees of elevation the sky's contrast is cut by up to 45% toward its horizon colour. That band is where the ball is seen against the sky in the Follow and Broadcast cameras.
 - **Fallbacks:** `opts.sky = 'procedural'` draws the three.js `Sky` addon plus a lit cloud layer once into a cube at load (no files; it could later move through the time of day). `opts.sky = 'toon'` is the first cel sky.
+- **One photo, several venues:** a venue can grade a shared photo (`ATMOS[key].tint`, `.sat`), so a new venue does not need a new download. The four photos cover the seven outdoor venues.
 - **Phones in portrait** see much more sky than landscape. The photo sky fills that area with no extra cost.
 
 ### 4.2 Light
@@ -127,7 +133,12 @@ All surfaces use one shader (`courtMat`) with: a tiling **detail texture** (512 
 - Live marks: the sim's ball marks (an oval with a compacted rim), **footprints** that follow both players, and **slide marks** when a player brakes hard. One instanced draw call each.
 - Tape lines carry clay dust.
 
-### 6.4 Cricket pitch (Sixes)
+### 6.4 Carpet (Stockholm, added 2026-10-22)
+
+- A dense needle-punch pile (very fine fibres, small loops) with a slow nap, so large areas shift tone a little. Two-tone like the hard court, with almost no sheen (`court.sheen` 0.12).
+- Wear: pile flattened behind the baselines and at the T, and a few light burn marks from sliding shoes (`detail_carpet`, `wear_carpet`; `gen_textures.py --carpet`).
+
+### 6.5 Cricket pitch (Sixes)
 
 See `SIXES-SPEC.md` section 2. The same two-stage idea: footmarks, the rough outside off stump, guard marks and the polished length area on a dry, cracked strip, with live grass left on it per ground.
 
@@ -150,6 +161,8 @@ Location charm comes from shape, colour and a few signature objects, never from 
 |---|---|
 | **London SW19** (grass, overcast afternoon) | Bottle green and cream bowl; ivy on the end walls behind the baselines; pale flower boxes at the corners; a roof truss band over the side stands; a scoreboard with a plain analogue clock that shows the player's local time; a soft stand shadow under the overcast sky; a tree line and one spire on the skyline |
 | **Melbourne** (hard, night session) | Two-tone blue court with a sheen; navy bowl with cyan trims; a canopy over the side stands with a ring of flood lamps; a pool of light on the court; a low city skyline with lit windows and a few stars |
+| **New York** (hard, hot hazy afternoon; added 2026-10-22) | A violet court on a teal surround; a deep, steep royal-blue bowl (24 rows); the white frame of an open retractable roof over the side stands; a tower skyline across the river on one side, low boroughs elsewhere, and a suspension bridge; an airliner that crosses high over the bowl now and then |
+| **Stockholm** (carpet, indoors, winter; added 2026-10-22) | A teal carpet court in a dark arena; near-black seats; birch-panelled walls up to a ceiling that faces down only (the Top camera looks straight through it); a cyan LED ribbon round the bowl; a light rig with lamp rows over the side and far fences (the near end stays clear for the cameras); no sky and no stand shadow |
 | **Paris** (clay, low evening sun) | Terracotta clay with dust, footprints and slide marks; dark green walls with cream lettering; an open, lower bowl; pennants on the rim; a long low-sun shadow down the sun-side alley; zinc-roofed blocks, plane-tree silhouettes and a distant iron lattice tower on the skyline |
 
 ## 9. Device budgets
@@ -221,7 +234,7 @@ venue.update(dt, { G, S, now, score, W, H, camera });
 
 | Path | What |
 |---|---|
-| `smash/venue3d.js` | The module: the three Smash venues and the three Sixes reference grounds |
+| `smash/venue3d.js` | The module: the five Smash venues (grass, hard, clay, nyc, carpet) and the six Sixes grounds (kolkata, nw8, mcg, nets, village, bridgetown) |
 | `smash/assets/venues/*.webp` | Runtime textures and skies (about 2.3 MB in total; a venue loads 4 or 5 of them) |
 | `art/venues/scripts/convert_skies.py`, `art/venues/sky_src/` | The sky converter (run with `Blender -b --python`), the HDRI source record (`SOURCES.md`) and `skies.json`. The `.hdr` files are not in git |
 | `art/venues/scripts/gen_textures.py` | Makes every texture from seeded noise (repeatable, no photo sources to license). Run with Blender's Python: `/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 art/venues/scripts/gen_textures.py` |
@@ -230,6 +243,7 @@ venue.update(dt, { G, S, now, score, W, H, camera });
 | `art/venues/explorations/` | The three style explorations, the comparison sheet and the sky comparison |
 | `art/venues/renders/` | Reference renders of the chosen style, all venues, both cameras, phone and desktop |
 | `art/venues/sixes-ref/` | A standalone page that builds the cricket grounds with the same module (SIXES-SPEC) |
+| `art/venues/smash-ref/` | A standalone page that builds the Smash venues with the game's cameras and prints the budget figures (`?venue=nyc&cam=top&tier=phone`) |
 
 ## 13. Open items
 
@@ -237,3 +251,4 @@ venue.update(dt, { G, S, now, score, W, H, camera });
 2. The opponent's cream fur sits close to the SW19 crowd creams in the Follow camera. If that hurts readability, darken the far-end wall band or give the opponent a light outline boost.
 3. Integrated into `smash/render3d.js` on main (2026-10-21, `a6968d6`). The live playtest on Vercel is not rebuilt yet: run `smash/tools/build_playtest.sh` and deploy when Nelson wants it out.
 4. Hard-court scuffs and grass footprints are baked into the wear maps only; live marks exist on clay.
+5. New York and Stockholm (2026-10-22) are built and measured; the game must add their config surfaces before they can be played. Neither may join a daily pool without a dated change to the daily pools (the platform session's rule).

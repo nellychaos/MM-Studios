@@ -306,6 +306,48 @@
     over: (fg, alpha, bg) => (typeof fg === 'string' ? access.hex(fg) : fg).map((v, i) => Math.round(v * alpha + (typeof bg === 'string' ? access.hex(bg) : bg)[i] * (1 - alpha))),
   };
 
+  // ---- hand-over: move a player's device data from a game's old address to its new one (once, in the link's #fragment) ----
+  // The old address calls handover.go('https://mmstudios.games/smash/'); the new page calls handover.receive() at load.
+  // It moves the dailies, streaks and settings (mms.daily.*, mms.live.*, mms.carry.*, mms.access.* and the old sm_/ss_ keys),
+  // never the player id or the outbox, never overwrites a key the new address already has, and accepts a move only from a
+  // known old address. The #fragment never reaches a server.
+  const MOVE = 'mms-move=', MOVE_KEYS = /^(mms\.(daily|live|carry|access|guide)\.|sm_|ss_)/, MERGE_KEYS = /^(mms\.daily\.|sm_daily$)/;
+  // (mms.migrated.* never moves: the new address runs its own one-time import of the old sm_/ss_ keys)
+  const OLD_ADDRESSES = ['https://scout-smash.vercel.app', 'https://scout-sixes.vercel.app'];
+  const b64 = s => (typeof btoa !== 'undefined' ? btoa(unescape(encodeURIComponent(s))) : Buffer.from(s, 'utf8').toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); return typeof atob !== 'undefined' ? decodeURIComponent(escape(atob(s))) : Buffer.from(s, 'base64').toString('utf8'); };
+  const handover = {
+    OLD_ADDRESSES,
+    pack(keys, get) { const out = {}; keys.filter(k => MOVE_KEYS.test(k)).forEach(k => { const v = get(k); if (v != null) out[k] = v; }); return out; },
+    link(target, data) { return target.split('#')[0] + '#' + MOVE + b64(JSON.stringify({ v: 1, data })); },
+    // on the old address: send the player on, with their data
+    go(target, o) {
+      o = o || {}; const ls = o.storage || root.localStorage, keys = []; try { for (let i = 0; i < ls.length; i++) keys.push(ls.key(i)); } catch (e) { /* no storage: move without data */ }
+      const url = handover.link(target, handover.pack(keys, k => { try { return ls.getItem(k); } catch (e) { return null; } }));
+      if (o.dryRun) return url; (o.location || root.location).replace(url); return url;
+    },
+    // on the new address: take the data once, keep what is already here, clean the address bar; returns { moved, kept } or null
+    receive(o) {
+      o = o || {}; const loc = o.location || root.location, be = o.backend || browserBackend(), from = o.referrer != null ? o.referrer : (root.document && root.document.referrer) || '';
+      const i = loc && loc.hash ? loc.hash.indexOf(MOVE) : -1; if (i < 0) return null;
+      const hist = o.history || root.history, clean = () => { if (hist && hist.replaceState) hist.replaceState(null, '', loc.pathname + loc.search); };
+      const devHost = /^(localhost|127\.0\.0\.1)$/.test((loc && loc.hostname) || ''), senders = (o.from || OLD_ADDRESSES).concat(devHost ? ['http://localhost:', 'http://127.0.0.1:'] : []);
+      const known = senders.some(a => from.indexOf(a) === 0);
+      if (!known) { clean(); return { moved: 0, kept: 0, refused: 'unknown sender' }; }
+      let msg; try { msg = JSON.parse(unb64(loc.hash.slice(i + MOVE.length))); } catch (e) { clean(); return { moved: 0, kept: 0, refused: 'unreadable' }; }
+      let moved = 0, kept = 0;
+      for (const [k, v] of Object.entries((msg && msg.data) || {})) {
+        if (!MOVE_KEYS.test(k) || typeof v !== 'string') continue;
+        const here = be(k);
+        if (here == null) { be(k, v); moved++; continue; }
+        // a map of dailies by day merges: the days played here stay as they are, the older days come in
+        if (MERGE_KEYS.test(k)) { try { const a = JSON.parse(here) || {}, b = JSON.parse(v) || {}; let n = 0; for (const d in b) if (!a[d]) { a[d] = b[d]; n++; } if (n) { be(k, JSON.stringify(a)); moved++; } else kept++; continue; } catch (e) { /* keep what is here */ } }
+        kept++;
+      }
+      clean(); return { moved, kept };
+    },
+  };
+
   // ---- share text: MagicMarkets copy rules are checked, not just written down ----
   const PROBLEMS = [[/\p{Extended_Pictographic}/u, 'emoji'], [/\u2014|&mdash;/, 'em dash'], [/\u2013|&ndash;/, 'en dash'], [/magic\s+markets/i, 'brand must be one word: MagicMarkets']];
   const check = text => PROBLEMS.filter(([re]) => re.test(text)).map(([, why]) => why);
@@ -333,9 +375,11 @@
 
   const API = {
     VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily,
-    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access,
+    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access, handover,
     share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
   };
   root.MMStudios = API;
+  // a page reached from a game's old address takes the player's data now, before any game reads its storage
+  if (root.location && root.document) { try { API.handover.lastMove = handover.receive(); } catch (e) { API.handover.lastMove = null; } }
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

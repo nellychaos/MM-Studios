@@ -38,7 +38,7 @@ export function createHUD() {
     const F = window.__getFormat ? window.__getFormat(venue) : null;
     set('score', `${G.runs}/${G.wkts}`, true);              // HUD always runs/wickets (§7.3); 2/47 lives on the Melbourne board only
     set('ov', overs(G.ball), true);
-    set('fmt', F && F.practice ? 'Practice' : F ? (F.format === 'T20' ? 'T20' : (F.city === 'Melbourne' ? 'Melbourne Test' : 'Test')) : 'Nets');
+    set('fmt', F && F.practice ? 'Practice' : F ? (F.city === 'Melbourne' ? 'Melbourne Test' : F.format) : 'Nets'); // the ground's own format (T20, Test, 20 overs)
     // bowler line: Shane Warren LB 1-7 (0.5)
     const bw = S.d && S.d.bowler, bs = innings.bowlers(C, venue).find(b => b.id === bw) || { b: 0, r: 0, w: 0 };
     const machine = C.nets && window.__netsMachine !== false && bw !== 'machine'; // QA X5: the nets machine bowls this type's deliveries: say so
@@ -49,7 +49,7 @@ export function createHUD() {
       else strip += c === 'W' ? '<span class="bw">W</span>' : c === '4' ? '<span class="b4">4</span>' : c === '6' ? '<span class="b6">6</span>' : `<span>${c === '·' ? '•' : c}</span>`; }
     setHTML('over', strip);
     const left = Math.max(0, C.ballsPerInnings - G.ball), bat = innings.batters(C, venue).find(r => r.id === innings.order[G.onStrike]) || { name: BAT_NAMES[0], r: 0, b: 0 };
-    set('need', C.nets ? '' : `${left} left`); set('bat', `${bat.name} ${bat.r}* (${bat.b})`);
+    const G2 = window.__G; set('need', C.nets ? '' : G2 && G2.target > 0 ? `Need ${Math.max(0, G2.target - G.runs)} off ${left}` : `${left} left`); set('bat', `${bat.name} ${bat.r}* (${bat.b})`);
     return true;
   }
   const api = { el, update, innings, hide() { el.classList.remove('on'); shown = false; bc.hide(); } };
