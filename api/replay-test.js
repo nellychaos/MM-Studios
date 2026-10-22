@@ -101,6 +101,14 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
     // run-out from the Sixes session would test swings too)
     const ed = clone(f.record), wi = ed.log.indexOf('W'); ed.log[wi] = 4; ed.runs += 4; ed.wkts -= 1;
     const w = SX.replay(ed, clean); ok(!w.matched && w.problems.some(p => /does not match/.test(p)), 'Sixes: a real record with a wicket changed to a four is caught'); }
+  // an innings with runs (from the Sixes session): three fours and a six; every swing that scored must count
+  const fr = path.join(__dirname, 'fixtures/sixes-browser-runs.json');
+  if (fs.existsSync(fr)) { const f = require(fr), y = SX.replay(f.record, f.inputs);
+    ok(y.matched, `Sixes: a real innings with runs replays: ${f.record.runs}/${f.record.wkts} off ${f.record.balls} (${f.record.log.join(' ')}), ${y.cpuMs} ms of CPU for ${y.simSeconds} s of play`);
+    const scoring = f.record.log.map((r, b) => (typeof r === 'number' && r > 0 ? b : -1)).filter(b => b >= 0);
+    const caught = scoring.filter(b => !SX.replay(f.record, f.inputs.filter(x => !(x.ball === b && x.type === 'swing'))).matched);
+    ok(caught.length === scoring.length, `Sixes: removing the swing of any scoring ball is caught (${caught.length} of ${scoring.length})`);
+    const forged = clone(f.record); forged.log[1] = 6; forged.runs += 6; ok(!SX.replay(forged, f.inputs).matched, 'Sixes: a six added to a dot ball is caught'); }
   else console.log('SKIP Sixes real-innings checks (api/fixtures/sixes-browser-2026-10-22.json not there yet)'); }
 
 console.log(`\n${pass} passed, ${fail} failed (Smash and Sixes replay checks, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
