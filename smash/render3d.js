@@ -123,6 +123,11 @@ R.init = async (canvas, cfg) => {
     players.H = makePlayer('H'); players.O = makePlayer('O');
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball);
     ballDeco = decorateBall(THREE, ball); // the ball owns its hue, with a 1.5 px dark ring (STYLE.md 3.1)
+    // x-ray: where Scout (or anything) stands between the camera and the ball, a see-through ball with a dark rim shows
+    // through, so a ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
+    const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));
+      m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); };
+    xray(0x1b2208, 0.55, 1.3, 10); xray(0xe6ff3a, 0.7, 1.0, 11);
     ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30 * 3), 3));
     trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xdef55a, transparent: true, opacity: 0.35 })); scene.add(trail);
