@@ -16,12 +16,14 @@ Sixes player names come from the `sixes` branch (worktree `~/scout-games-sixes`)
 
 | Name | What | Game | Brand |
 |---|---|---|---|
-| Dusty Moonballer | opponent | Smash | |
+| Tim Henmunch | opponent | Smash | |
 | Bjorn Boing | opponent | Smash | |
-| Martina Navrabbitova | opponent | Smash | |
-| Michael Chomp | opponent | Smash | |
+| Martina Netratilova | opponent | Smash | |
+| Novak Jogovic | opponent | Smash | |
 | Pete Hopras | opponent | Smash | |
 | Steffi Grass | opponent | Smash | |
+| Andy Furry | opponent | Smash | |
+| Lleyton Chewitt | opponent | Smash | |
 | Cabbagehead Speed MP 100 | racquet | Smash | Cabbagehead |
 | Wilsnout Pro Stalk 97 | racquet | Smash | Wilsnout |
 | Rabbolat Pure Hare-o 100 | racquet | Smash | Rabbolat |
@@ -94,6 +96,9 @@ The renames that cleared the earlier problems:
 | Before | After | Why |
 |---|---|---|
 | Dusty Warren (Smash) | Dusty Moonballer | "Warren" was shared with Sixes |
+| Dusty Moonballer (Smash) | Tim Henmunch | Nelson's pick (2026-10-22): the legend must be clear at once |
+| Martina Navrabbitova (Smash) | Martina Netratilova | Nelson's pick (2026-10-22): a net joke for a serve-and-volley player; "rabbit" was a used stem |
+| Michael Chomp (Smash) | Novak Jogovic | Nelson's pick (2026-10-22): the victory jog |
 | Bunny Borg (Smash) | Bjorn Boing | the "bun" pun was in 13 names |
 | PENNY BUN (Smash clay ball) | PENNE ARRABBIATA | the "bun" pun |
 | Shane Warren (Sixes, bowler and fielder) | Shane Lawn (bowler), Merv Chews (fielder) | one name in two roles |

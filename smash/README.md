@@ -105,6 +105,7 @@ Each opponent has a neutral-ball shot mix (rally, heavy topspin, flat, slice, sh
 | `render3d.js` | The three.js renderer: the Scout model with toon shading, sim-timed stroke clips, the stadium. It draws the world; `game.js` keeps drawing the overlays on top with the same camera |
 | `assets/scout/`, `tools/sync_scout.sh` | A copy of the Scout model, clips and rig runtime. The source of truth is `../art/scout/` (the art session). Run `sh tools/sync_scout.sh` to copy the newest export |
 | `touch.js` | The phone thumb pad |
+| `tutorial.js` | The guided first match (`ONBOARDING.md`): the Smash steps. The step runner, ghost hints and step card are the core guide kit, `../core/mm-studios-guide.js` |
 | `../core/` (MM Studios core) | The daily rules, device and server storage, the title, result and board screens, and the share text. See `core/CORE.md`. `config.js` `api` is the API path; `tools/build_playtest.sh` sets it to `false` for a static build, so every daily rule runs on the device and no requests go out |
 | `daily.js` | The old Daily Tiebreak helpers. The game no longer loads it; `test.js` and `core/conformance.js` keep it as the reference for the daily picks and seeds |
 | `lab.js`, `lab.html` | Rally Lab: side view, top view with scatter, timing sweep, surface and racquet comparisons |

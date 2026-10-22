@@ -77,7 +77,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 }
 { const rate = opp => { let w = 0, n = 0, stuck = 0; const rand = Sim.rng(11); for (let i = 0; i < 50; i++) { const S = Sim.run(C, { seed: 500 + i, opp, surface: 'hard', server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25 }), 150); if (S.result) { n++; if (S.result.winner === 'H') w++; } else stuck++; } return { r: w / n, stuck }; };
   const d = rate('dusty'), b = rate('borg'), s = rate('steffi');
-  ok(d.r > b.r && b.r > s.r, `difficulty ladder for a 25 ms bot: Dusty ${(d.r * 100).toFixed(0)}% > Borg ${(b.r * 100).toFixed(0)}% > Steffi ${(s.r * 100).toFixed(0)}%`);
+  ok(d.r > b.r && b.r > s.r, `difficulty ladder for a 25 ms bot: Tim ${(d.r * 100).toFixed(0)}% > Borg ${(b.r * 100).toFixed(0)}% > Steffi ${(s.r * 100).toFixed(0)}%`);
   ok(d.stuck + b.stuck + s.stuck <= 3, `points finish (unfinished after 150 s: ${d.stuck + b.stuck + s.stuck}/150)`); }
 { let ins = 0; const rand = Sim.rng(2); for (let i = 0; i < 30; i++) { const S = Sim.run(C, { seed: 900 + i, opp: 'machine', surface: 'hard' }, [], S => Sim.bot(S, { rand, noiseMs: 10 }), 20); if (S.result && S.result.winner === 'H') ins++; }
   ok(ins >= 18, `ball machine practice: a 10 ms bot puts ${ins}/30 feeds back in`); }
@@ -330,6 +330,75 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   // drills: stars and total
   const DR = St.drills({ rally: 9, high: 5, short: 4 }, C);
   ok(DR.stars === 4 && DR.max === Object.keys(C.drills).length * 3 && DR.list.find(d => d.id === 'short').stars === 0 && DR.list.find(d => d.id === 'drop').best === null, `drills: ${DR.stars} of ${DR.max} stars`); }
+// ---- the cast (CAST.md): every opponent is a character, and every reaction clip is in the Smash clip file ----
+{ const fs = require('fs'), path = require('path'), glb = fs.readFileSync(path.join(__dirname, 'assets/scout/scout_clips.glb'));
+  const clips = new Set(JSON.parse(glb.slice(20, 20 + glb.readUInt32LE(12))).animations.map(a => a.name));
+  const kinds = new Set([...fs.readFileSync(path.join(__dirname, 'cast3d.js'), 'utf8').matchAll(/^ {2}(\w+)\(q(?:, spec)?\) \{/gm)].map(m => m[1]));
+  const cast = Object.entries(C.opponents).filter(([, o]) => !o.machine), bad = [];
+  for (const [id, o] of cast) {
+    const c = o.cast; if (!c) { bad.push(id + ': no cast'); continue; }
+    if (!kinds.has(c.item && c.item.kind)) bad.push(`${id}: item kind ${c.item && c.item.kind}`);
+    for (const k of ['win', 'error', 'winner']) if (!c[k] || !clips.has(c[k].clip)) bad.push(`${id}: ${k} clip ${c[k] && c[k].clip}`);
+    if (!c.line || /[–—]/.test(c.line) || /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(c.line)) bad.push(id + ': line');
+  }
+  ok(!bad.length, `all ${cast.length} opponents have an item (${[...kinds].join(', ')}), three reactions from the ${clips.size} Smash clips, and a line with no dashes or emoji${bad.length ? ': ' + bad.join('; ') : ''}`);
+  ok(new Set(cast.map(([, o]) => o.cast.item.kind + (o.cast.item.back ? ' backwards' : ''))).size === cast.length, 'every opponent wears a different item (a cap worn backwards counts as its own)'); }
+// ---- guided first match (core/mm-studios-guide.js runner, tutorial.js steps; ONBOARDING.md) ----
+{ const MG = require('../core/mm-studios-guide.js'), Tut = require('./tutorial.js');
+  const mem = {}, kv = { get: k => mem[k] ?? null, set: (k, v) => { mem[k] = v; } };
+  const R = MG.runner({ key: 't', steps: [{ id: 'a', target: 2 }, { id: 'b', target: 1 }, { id: 'c', target: 0 }], store: kv });
+  ok(R.status() === 'new' && R.begin().id === 'a' && R.status() === 'part', 'runner: a new run starts at step 1 and is part done');
+  R.mark(); ok(!R.met() && R.count() === 1, 'runner: one mark of two is not the target'); R.mark(); ok(R.met(), 'runner: two marks meet it');
+  R.next(); R.skip(); ok(R.index() === 2 && R.state.skipped.join() === 'b', 'runner: Skip moves on and remembers the skipped step');
+  const R2 = MG.runner({ key: 't', steps: R.steps, store: kv }); ok(R2.status() === 'part' && R2.index() === 2, 'runner: a saved run carries on from the same step');
+  for (let i = 0; i < 8; i++) R2.miss(); ok(R2.index() === 2, 'runner: misses never move it on');
+  R2.next(); ok(R2.status() === 'done' && MG.runner({ key: 't', steps: R.steps, store: kv }).status() === 'done', 'runner: the last step ends the run, and it stays done');
+  R2.begin(true); ok(R2.status() === 'part' && R2.index() === 0 && !R2.state.skipped.length, 'runner: playing it again starts fresh at step 1');
+  const R3 = MG.runner({ key: 'n', steps: [{ id: 'x', target: 3 }], store: kv }); R3.begin(); for (let i = 0; i < 7; i++) R3.miss(); const n7 = R3.nudge(); R3.miss();
+  ok(!n7 && R3.nudge(), 'runner: Skip asks for attention after 8 tries without the target');
+
+  // a whole guided run on the sim, driven the way a keyboard player would, through the tutorial's own setups and checks
+  const env = () => { const m = {}, E = { C, Sim, Sc, store: { get: k => m[k] ?? null, set: (k, v) => { m[k] = v; } }, touch: () => false, restarts: [], done: 0, slow: [], M: null, match: () => E.M,
+    restart: o => { E.restarts.push(o); E.M = o.scored ? Sc.newMatch(C.formats.shortset, 0) : null; }, showDone: () => { E.done++; }, setSlow: on => { if (on) E.slow.push(1); }, proj: () => [0, 0, 1], padHome: () => [0, 0, 56], hudRect: () => null }; return E; };
+  const tap = k => [{ type: 'keys', [k]: 1 }, { type: 'keys' }];
+  const drivers = {
+    move: (S, T) => { const k = ['w', 's', 'a', 'd'][T.runner.marks.indexOf(false)]; return [{ type: 'keys', [k || 'w']: k ? 1 : 0 }]; },
+    timing: S => Sim.bot(S, {}),
+    aim: S => Sim.bot(S, {}).map(e => (e.type === 'swing' ? { ...e, ax: -0.6 } : e)),
+    serve: (S, T) => Sim.bot(S, { serveFoot: ['flat', 'kick', 'slice'][T.runner.marks.indexOf(false)] }),
+    split: (S, T, st) => { const H = S.pl.H, evs = Sim.bot(S, {}), pos = S.phase === 'play' && S.lastHitter === 'H' && !Sim.footworkPhase(S, H);
+      if (pos && st.from !== S.lastHitTick) { st.from = S.lastHitTick; st.until = S.tick + (st.wrong ? 9999 : 60); evs.push({ type: 'keys', w: 1 }); }
+      if (st.until && (S.tick >= st.until || (!pos && !st.wrong))) { st.until = 0; evs.push({ type: 'keys' }); } return evs; },
+    dive: S => { const H = S.pl.H; return Sim.footworkPhase(S, H) && H.plan && !H.plan.ok && H.diveUntil < 0 ? [{ type: 'dive', dir: 'd' }] : []; },
+    score: S => Sim.bot(S, { serveFoot: 'kick' })
+  };
+  const play = (T, E, maxPts, st) => { const id = T.cur().id; let now = 1000, pts = 0; st = st || {};
+    while (T.active && T.cur().id === id && pts < maxPts) {
+      const M = E.M, setup = { seed: 5000 + pts * 7919, surface: 'hard', racquet: 'carrot100', strings: 'poly', tension: 55, server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : 'deuce' };
+      T.pointSetup(setup); const S = Sim.create(T.cfg, setup); pts++;
+      for (let t = 0; t < 240 * 25 && !S.result; t++) { for (const e of drivers[id](S, T, st)) Sim.input(S, e); Sim.step(S); if (t % 4 === 3) { now += 1000 / 60; T.tick(S, 1 / 60, now); } }
+      if (S.result) T.onResult(S, M ? Sc.point(M, S.result.winner === 'H' ? 0 : 1) : null);
+      for (let k = 0; k < 120 && T.active && T.cur().id === id; k++) { now += 1000 / 60; T.tick(S, 1 / 60, now); } }
+    return pts; };
+  const E = env(), T = Tut.create(E); T.start(false);
+  const caps = { move: 1, timing: 8, aim: 10, serve: 12, split: 16, dive: 4, score: 24 }, used = {};
+  for (const id of Object.keys(caps)) { ok(T.cur().id === id, `guided: step ${T.stepNo()} is ${id}`); used[id] = play(T, E, caps[id]); }
+  ok(E.done === 1 && T.status() === 'done' && !T.runner.state.skipped.length, `guided: a keyboard bot meets every target (${Object.entries(used).map(([k, v]) => k + ' ' + v).join(', ')} points)`);
+  ok(E.restarts.every(o => o.opp === 'machine' || o.opp === 'dusty') && E.restarts.filter(o => o.scored).length === 1, 'guided: the steps use the ball machine and the beginner opponent, with one scored game');
+  ok(E.slow.length > 0, 'guided: time slows while the dive ball is out of reach');
+  ok(!Object.keys(C.drills).some(k => k.startsWith('_t_')) && Object.keys(T.cfg.drills).filter(k => k.startsWith('_t_')).length === 5, 'guided: its feeds live in its own config copy, not in the Practice drill list');
+  { const s = {}; T.runner.state.step = 0; T.pointSetup(s); ok(s.guides === 'beginner' && s.surface === 'hard' && s.opp === 'machine', 'guided: every point plays at the Coach helper on the hard court'); }
+  ok(T.titleCard(0) === null, 'guided: the title card goes once the first match is done');
+  const E2 = env(), T2 = Tut.create(E2); ok(T2.titleCard(0).label === 'Start' && T2.titleCard(3) === null, 'guided: the title offers it to a new player, and not after 3 dailies');
+  T2.start(false); T2.skip(); T2.skip(); T2.skip(); T2.stop();
+  const T3 = Tut.create(E2); ok(T3.titleCard(1).label === 'Carry on' && T3.titleCard(1).text.startsWith('Step 4 of 8') && T3.cur().id === 'serve', 'guided: after leaving at step 4 the title says Carry on, and it resumes at the serve');
+  T3.start(false); T3.skip(); const nm = C.opponents.dusty.name; C.opponents.dusty.name = 'Test Name';
+  ok(T3.cur().id === 'split' && T3.text().includes('Test Name'), 'guided: the opponent name comes from config.js'); C.opponents.dusty.name = nm;
+  // the split step: still when they hit counts; still moving when they hit (wrong-footed) never counts
+  const E4 = env(), T4 = Tut.create(E4); T4.start(false); for (let i = 0; i < 4; i++) T4.skip();
+  play(T4, E4, 8, { wrong: true }); ok(T4.cur().id === 'split' && T4.runner.count() === 0, 'guided: a bot still moving when the opponent hits earns no split steps');
+  const txt = Tut.STEPS.map(s => [s.title, s.goal, ...['touch', 'keys'].map(d => { const w = s[d]; return typeof w === 'function' ? w('X') : w && typeof w === 'object' ? Object.values(w).join(' ') : w || ''; })].join(' ')).join(' ');
+  ok(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]|!|Magic Markets/u.test(txt), 'guided: the step words have no dashes, emoji or exclamation marks'); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

@@ -84,24 +84,25 @@
     const tierLabel = t => (C.tiers[t] ? C.tiers[t].label : '');
     const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '-');
     const fmt1 = v => (Math.round(v * 10) / 10).toFixed(1);
-    const when = r => (r ? `v ${esc(r.oppName)}${DOT}${esc(day(r.at))}` : '');
+    const nameOf = r => (C.opponents[r.opp] ? C.opponents[r.opp].name : r.oppName); // today's name for the id: names can change after a match
+    const when = r => (r ? `v ${esc(nameOf(r))}${DOT}${esc(day(r.at))}` : '');
     const back = '<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', next = '<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 
     // the daily
     let html = `<header class="mms-head"><button class="mms-back" data-back aria-label="Back">${back}</button><p class="mms-kicker">Your games</p><h1 class="mms-h1">Stats</h1></header>
       <p class="mms-kicker sm-label">Daily Tiebreak</p>
       <div data-slot="dtiles"></div>
-      ${D.best ? `<p class="mms-hint">Best go: ${esc(g.summary(D.best))} v ${esc(D.best.oppName)}${D.best.no > 0 ? `, Daily #${D.best.no}` : ''}, ${esc(day(D.best.key))}.</p>` : ''}
+      ${D.best ? `<p class="mms-hint">Best go: ${esc(g.summary(D.best))} v ${esc(nameOf(D.best))}${D.best.no > 0 ? `, Daily #${D.best.no}` : ''}, ${esc(day(D.best.key))}.</p>` : ''}
       <section class="mms-plate sm-calp"><p class="mms-kicker">Last ${CAL} days</p>
         <div data-slot="cal"></div></section>`;
     const H = x.mstore.history(10);
-    html += H.length ? `<section class="mms-paper"><ol class="mms-board sm-days">${H.map(r => `<li class="mms-board__row"><span class="mms-board__rank">${r.no > 0 ? '#' + r.no : ''}</span><span class="mms-board__name">${esc(g.summary(r))} v ${esc(r.oppName)}</span><span class="mms-board__sum">${esc(day(r.key))}${r.helper ? DOT + esc(r.helper) : ''}</span></li>`).join('')}</ol></section>`
+    html += H.length ? `<section class="mms-paper"><ol class="mms-board sm-days">${H.map(r => `<li class="mms-board__row"><span class="mms-board__rank">${r.no > 0 ? '#' + r.no : ''}</span><span class="mms-board__name">${esc(g.summary(r))} v ${esc(nameOf(r))}</span><span class="mms-board__sum">${esc(day(r.key))}${r.helper ? DOT + esc(r.helper) : ''}</span></li>`).join('')}</ol></section>`
       : '<section class="mms-paper"><div class="mms-empty"><p>No daily played yet. Today’s is on the title screen.</p></div></section>';
 
     // matches: every finished match and daily, all time
     html += `<p class="mms-kicker sm-label">Matches</p>
       <div data-slot="mtiles"></div>
-      ${R.bestWin ? `<section class="mms-plate"><p class="mms-kicker">Best win</p><p class="mms-h3">${esc(R.bestWin.score)} v ${esc(R.bestWin.oppName)}</p><p class="mms-p mms-small mms-ink-2">${esc(tierLabel(R.bestWin.tier))}${DOT}${esc(C.formats[R.bestWin.format] ? C.formats[R.bestWin.format].label : '')}${DOT}${esc(day(R.bestWin.at))}</p></section>` : ''}
+      ${R.bestWin ? `<section class="mms-plate"><p class="mms-kicker">Best win</p><p class="mms-h3">${esc(R.bestWin.score)} v ${esc(nameOf(R.bestWin))}</p><p class="mms-p mms-small mms-ink-2">${esc(tierLabel(R.bestWin.tier))}${DOT}${esc(C.formats[R.bestWin.format] ? C.formats[R.bestWin.format].label : '')}${DOT}${esc(day(R.bestWin.at))}</p></section>` : ''}
       <section class="mms-paper"><div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">Head to head</span><span class="mms-tiny mms-ink-2">Won-lost</span></div><ol class="mms-board">${opponents(R, C).map(o => {
         const n = tierRank(o.tier);
         return `<li class="mms-board__row sm-h2h"><span class="sm-tier" role="img" aria-label="${esc(tierLabel(o.tier) || 'Retired')}">${[1, 2, 3, 4].map(t => `<i class="${t <= n ? 'on' : ''}"></i>`).join('')}</span><span class="mms-board__name">${esc(o.name)}</span><span class="mms-board__sum">${o.w + o.l ? `<b>${o.w}-${o.l}</b>` : 'Not played'}</span></li>`; }).join('')}</ol></section>`;

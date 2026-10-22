@@ -135,6 +135,7 @@
   <section class="screen wide sm-help" id="s-howto">
     <div class="mms-col mms-col--wide" data-game="smash">
       <header class="mms-head"><button class="mms-back" data-back aria-label="Back"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Scout Smash</p><h1 class="mms-h1">How to play</h1></header>
+      <div id="tutHelp"></div>
       <div class="mms-tabs" role="tablist" id="helpTabs"><button class="mms-tab" role="tab" data-help="touch">Touch</button><button class="mms-tab" role="tab" data-help="keys">Keyboard and mouse</button></div>
       <section class="mms-plate">
         <p class="mms-kicker">The swing</p>
@@ -203,6 +204,9 @@
   <!-- the match result (not the daily) -->
   <section class="screen" id="result"><div id="resultMount"></div></section>
 
+  <!-- the end of the guided first match: the daily card -->
+  <section class="screen" id="s-tutdone"><div id="tutMount"></div></section>
+
   <!-- the drill result -->
   <section class="screen" id="s-drill"><div id="drillMount"></div></section>
 </div>
@@ -217,6 +221,8 @@
 <script src="../core/mm-studios-ui.js"></script>
 <script src="touch.js"></script>
 <script src="stats.js"></script>
+<script src="../core/mm-studios-guide.js"></script>
+<script src="tutorial.js"></script>
 <script src="game.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }

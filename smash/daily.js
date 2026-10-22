@@ -9,7 +9,9 @@
 
   // today's opponent, surface and seed (everyone gets the same)
   function pick(C, key) {
-    const h = hash('smash-daily-' + key), pool = C.daily.pool, surfs = C.daily.surfaces;
+    // the dated pools (config.js daily.pools): the last pool whose from date is on or before the day; an old config has one pool
+    const ps = C.daily.pools || [{ from: LAUNCH, pool: C.daily.pool, surfaces: C.daily.surfaces }]; let d = ps[0]; for (const x of ps) if (x.from <= key) d = x;
+    const h = hash('smash-daily-' + key), pool = d.pool, surfs = d.surfaces;
     return { key, no: dayNo(key), opp: pool[h % pool.length], surface: surfs[(h >>> 8) % surfs.length], seed: hash('seed-' + key), firstServer: (h >>> 16) & 1 };
   }
 
