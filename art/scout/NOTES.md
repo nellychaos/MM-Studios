@@ -173,13 +173,22 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | 27 cast clips: fielders (ready, walk, pickup throw, five catches, dives both ways with and without the hug, slide, fumble, drop, reactions), keeper (two crouches, take), umpire (stand, four signals), non-striker (backing up, walk with the bat) | Nelson: every Sixes character uses the new rig and clips. Event times follow FIELD_ANIM.md |
 | `pickup_throw` starts 0.1 s before the reach | The Sixes pose code runs the throw at 0.1 s + THROW_T, so the release lands at 0.83 s as in the game |
 | `scripts/export_split.py`: `scout_clips_tennis.glb` and `scout_clips_cricket.glb` | 59 clips make the all-clips file 2.3 MB; the tennis file is 0.52 MB (13 clips) and the cricket file 1.96 MB (50 clips) |
-| Known limits | Scout's short arms keep the bowling release at 1.13 m and the high catch near head height; the game lifts the bowler for the sim's release height. The side dive reads as a dark shape from a low, close camera, because the head turns away; it reads from the broadcast camera |
+| Known limits | Scout's short arms keep the high catch near head height (the bowler's release height is solved by the leap in v4.6). The side dive reads as a dark shape from a low, close camera, because the head turns away; it reads from the broadcast camera |
 
 ### v4.5 (2026-10-21): raised-bat celebration, slide miss and dive drop
 
 | Change | Why |
 |---|---|
 | `celebrate_bat` (events raise, wave, lower; happy face), `slide_miss` (events slide, miss, getUp, groan), `dive_drop_L` and `dive_drop_R` (events contact, nearMiss, land, getUp, recover, groan) | Nelson asked for the raised-bat celebration (Sixes item 5), the slide miss (Sixes slideMiss) and the dive drop (Sixes diveDrop). 63 clips in total |
+
+### v4.6 (2026-10-22): the bowler leaps
+
+| Change | Why |
+|---|---|
+| `bowl_pace` and `bowl_spin` re-authored as a leap: load on the back foot, spring, release at the top with the arm straight over the top, land on the front foot | At the shared 1.45x scale the release paw now reaches 2.10 m (pace) and 1.99 m (spin), the sim's release heights, so Sixes can draw the bowler at 1.45x like the rest of the cast instead of 1.18x. The flight times follow real physics at 1.45x |
+| Events: `takeoff` added; `plant` is now the front-foot landing after release | The release time (1.3333 s) is unchanged |
+| A `games` list on a clip; `run_turn`, `dive_L`, `dive_R`, `slide`, `celebrate`, `dejected` and `groan` list both games | Smash plays these too, so `export_split.py` puts them in `scout_clips_tennis.glb` as well |
+| `scout_lod0.glb`: the full mesh, no clips | Desktop Smash loads the full mesh plus the tennis clip file instead of `scout.glb` with every clip |
 
 ## 7. Open questions for Nelson
 

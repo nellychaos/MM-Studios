@@ -248,7 +248,8 @@ def main():
                  bones=len(rig.data.bones), deform_bones=sum(b.use_deform for b in rig.data.bones))
     mats = [toon, face_mat]
     files = {}
-    for name, fn in (('Scout_Body_LOD0', 'scout.glb'), ('Scout_Body_LOD1', 'scout_lod1.glb'), ('Scout_Body_LOD2', 'scout_lod2.glb')):
+    for name, fn in (('Scout_Body_LOD0', 'scout.glb'), ('Scout_Body_LOD0', 'scout_lod0.glb'), ('Scout_Body_LOD1', 'scout_lod1.glb'),
+                     ('Scout_Body_LOD2', 'scout_lod2.glb')):
         ob = lods[name]
         stats[name + '_tris'] = tri_count(ob)
         orig = ob.name
@@ -256,7 +257,7 @@ def main():
         body.data.name = 'Scout_Body_cage'
         ob.name = 'Scout_Body'
         ob.data.name = 'Scout_Body'
-        # LOD0 carries the clips; LOD1 and LOD2 share them (same skeleton), so they ship mesh only
+        # scout.glb carries every clip; scout_lod0/1/2.glb are mesh only and share the clip files (same skeleton)
         size = export_glb(os.path.join(ART, fn), rig, [ob, face, racquet, bat], mats, animations=(fn == 'scout.glb'))
         ob.name = orig
         ob.data.name = orig

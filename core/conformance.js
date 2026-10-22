@@ -84,6 +84,7 @@ if (Smash) {
     ok(M.Games.divisionOf('smash', { helper: 'Off' }) === 'pro' && M.Games.divisionOf('smash', { helper: 'Coach' }) === 'assisted' && M.Games.divisionOf('sixes', { helper: 'Light' }) === 'pro' && M.Games.divisionOf('sixes', { helper: 'Hints' }) === 'assisted', 'helper levels map to the Pro and Assisted boards in both games');
     const X = M.Games.get('sixes'), x = { runs: 23, wkts: 1, balls: 12, log: [4, 6, 0, 1, 'W', 6, 0, 2, 0, 4, 0, 0] };
     ok(X.rankKey({ runs: 23, wkts: 1 }) > X.rankKey({ runs: 23, wkts: 2 }) && X.rankKey({ runs: 24, wkts: 3 }) > X.rankKey({ runs: 23, wkts: 0 }), 'Sixes ranks runs, then fewer wickets');
+    ok(X.summary({ runs: 4, wkts: 0, balls: 1 }) === '4/0 off 1 ball' && X.subline({ runs: 4, wkts: 0, balls: 1 }) === 'off 1 ball' && X.result({ runs: 10, wkts: 1, balls: 12 }) === '10 for 1 off 12 balls', 'Sixes says 1 ball, 12 balls');
     ok(X.check(x).length === 0 && X.check(Object.assign({}, x, { runs: 30 })).length === 1 && X.check({ runs: 90, wkts: 0, balls: 12 }).length === 1, 'Sixes checks the ball log against the score');
     ok(X.check({ runs: 10, wkts: 1, balls: 7, log: [4, 0, 'W', 6, 0, 0, 0] }).includes('the innings is not finished') && X.check({ runs: 10, wkts: 3, balls: 7, log: [4, 'W', 'W', 6, 0, 0, 'W'] }).length === 0, 'Sixes: an innings ends at 12 balls or 3 wickets');
     const days = []; for (let i = 0; i < 60; i++) days.push(M.Games.today('sixes', addDays('2026-10-21', i)));

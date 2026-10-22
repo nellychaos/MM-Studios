@@ -5,6 +5,7 @@
   const DOT = ' \u00B7 ';
   const squares = (log, group) => { let s = ''; (log || []).forEach((w, i) => { if (i && i % group === 0) s += ' '; s += w === 0 ? '\u25A0' : '\u25A1'; }); return s; };
   const num = (x, d) => (Number.isFinite(+x) ? +x : d);
+  const ballsText = n => `${n} ${n === 1 ? 'ball' : 'balls'}`;
   // Helper levels change the timing window a lot, so every game ranks them on two boards (decided 2026-10-21)
   const HELPER_DIVISIONS = [{ id: 'pro', label: 'Pro', helpers: ['Light', 'Off'] }, { id: 'assisted', label: 'Assisted', helpers: ['Coach', 'Hints'] }];
   const helperDivision = r => { const d = HELPER_DIVISIONS.find(x => x.helpers.includes(r.helper)); return d ? d.id : 'assisted'; };
@@ -23,12 +24,12 @@
         return { ground, attack, headline: `${this.rules.balls} balls, ${this.rules.wickets} wickets`, context: `${pl.label} ${pl.format}`, label: 'Daily Field' }; },
       cta: 'Walk out to bat', tagline: 'Same deliveries for every batter today',
       divisions: HELPER_DIVISIONS, division: helperDivision,
-      // record: { key, no, runs, wkts, balls, ground, venueLabel, bowlerName (the attack, for example 'Curtly Ambrabbit and Shane Warren'), bat, helper, log: [runs per ball, 'W' for a wicket] }
+      // record: { key, no, runs, wkts, balls, ground, venueLabel, bowlerName (the attack, for example 'Curtly Ambrabbit and Shane Lawn'), bat, helper, log: [runs per ball, 'W' for a wicket] }
       rankKey: r => (r.abandoned && !r.balls ? 0 : num(r.runs, 0) * 1000 + (99 - num(r.wkts, 0)) * 10),
-      summary: r => (r.abandoned && !r.balls ? 'Left before the first ball' : `${num(r.runs, 0)}/${num(r.wkts, 0)} off ${num(r.balls, 0)} balls${r.abandoned ? ' (left early)' : ''}`),
-      headline: r => `${num(r.runs, 0)}/${num(r.wkts, 0)}`, subline: r => `off ${num(r.balls, 0)} balls${r.abandoned ? ', left early' : ''}`,
+      summary: r => (r.abandoned && !r.balls ? 'Left before the first ball' : `${num(r.runs, 0)}/${num(r.wkts, 0)} off ${ballsText(num(r.balls, 0))}${r.abandoned ? ' (left early)' : ''}`),
+      headline: r => `${num(r.runs, 0)}/${num(r.wkts, 0)}`, subline: r => `off ${ballsText(num(r.balls, 0))}${r.abandoned ? ', left early' : ''}`,
       context: r => [r.venueLabel, r.bowlerName].filter(Boolean).join(DOT),
-      result: r => `${num(r.runs, 0)} for ${num(r.wkts, 0)} off ${num(r.balls, 0)} balls`,
+      result: r => `${num(r.runs, 0)} for ${num(r.wkts, 0)} off ${ballsText(num(r.balls, 0))}`,
       strip: r => (r.log || []).map(b => (b === 'W' ? 'W' : b === 0 ? '.' : String(b))).join(' '),
       check(r) {
         const why = [], R = this.rules;
