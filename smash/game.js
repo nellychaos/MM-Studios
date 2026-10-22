@@ -24,6 +24,7 @@
   const endDots = []; for (let i = 0; i < 260; i++) endDots.push({ end: i % 2 ? 1 : -1, x: -15 + Math.random() * 30, u: Math.random(), col: ['#c9b8a6', '#d9634a', '#e6d9c6', '#5a6f8f', '#f2ebe8'][i % 5], ph: Math.random() * 6 });
   G.cur = { opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format, mode: 'match', daily: null };
   const oppName = () => (G.practice ? C.opponents.machine.name : C.opponents[G.cur.opp].name);
+  const castLine = o => (o && o.cast && o.cast.line) || ''; // the opponent's menu line (config.js cast, smash/CAST.md)
   // MM Studios core (core/CORE.md): the daily rules, device and server storage, boards and the shared screens.
   // On a static build with no API every rule runs on the device, and the boards say they are not in the build yet.
   const MM = window.MMStudios, MMG = window.MMStudiosGames, UI = window.MMStudiosUI, today = () => MM.dateKey(), CLIENT = 'smash-0.3';
@@ -99,7 +100,8 @@
       onPlay: startDaily, onBoard: go('board'),
       afterCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits by the daily
         const T = MMG.today('smash'), auto = C.tiers[C.opponents[T.opp].tier].guides, cur = G.sel.guides || auto, pro = cur === 'advanced' || cur === 'elite';
-        slot.innerHTML = `<section class="mms-plate" style="padding:12px"><div class="mms-spread" style="margin-bottom:8px"><span class="mms-kicker">Helper</span><span class="mms-tiny mms-ink-3">${pro ? 'Pro board' : 'Assisted board'}${G.sel.guides ? '' : DOT + 'set by the opponent'}</span></div>${tabs('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, 'Helper for the daily')}</section>`;
+        const line = castLine(C.opponents[T.opp]);
+        slot.innerHTML = `${line ? `<p class="mms-p mms-small mms-ink-2" style="margin:0 0 8px 4px">“${esc(line)}”</p>` : ''}<section class="mms-plate" style="padding:12px"><div class="mms-spread" style="margin-bottom:8px"><span class="mms-kicker">Helper</span><span class="mms-tiny mms-ink-3">${pro ? 'Pro board' : 'Assisted board'}${G.sel.guides ? '' : DOT + 'set by the opponent'}</span></div>${tabs('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, 'Helper for the daily')}</section>`;
         slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); refreshTitle(); }); },
       newTo: store('sm_seen_new') === '1' ? null : { text: 'The drills walk you through every shot pattern, with the coach at your side.', label: 'Start the drills', onClick: () => { store('sm_seen_new', '1'); startMatch({ mode: 'practice', drill: 'rally' }); } },
       secondary: [{ label: 'Practice', onClick: go('practice') }, { label: 'Boards', onClick: go('board') }, { label: 'Kit and match', onClick: () => { G.step = 0; showScreen('setup'); } }],
@@ -207,7 +209,7 @@
       const list = Object.entries(C.opponents).filter(([, o]) => !o.machine).sort((a, b) => TIERS.indexOf(a[1].tier) - TIERS.indexOf(b[1].tier));
       body = `<div class="mms-list" role="radiogroup" aria-label="Opponent">${list.map(([k, o]) => { const n = TIERS.indexOf(o.tier);
         return opt('v', k, G.sel.opp === k, `${esc(o.name)}<span class="sm-tier" aria-label="${esc(C.tiers[o.tier].label)}">${[1, 2, 3, 4].map(t => `<i class="${t <= n ? 'on' : ''}"></i>`).join('')}</span>`,
-          `${esc(C.tiers[o.tier].label)}${DOT}${esc(o.style)}`, `${o.hand < 0 ? 'Left-handed' : 'Right-handed'}${DOT}first serve ${Math.round(o.serve1 * 3.6)} km/h`); }).join('')}</div>`;
+          `${esc(C.tiers[o.tier].label)}${DOT}${esc(o.style)}`, `${castLine(o) ? esc(castLine(o)) + '<br>' : ''}${o.hand < 0 ? 'Left-handed' : 'Right-handed'}${DOT}first serve ${Math.round(o.serve1 * 3.6)} km/h`); }).join('')}</div>`;
     } else if (key === 'surface') {
       body = `<div class="mms-list" role="radiogroup" aria-label="Surface">${Object.entries(C.surfaces).map(([k, s]) => opt('v', k, G.sel.surface === k, esc(s.label), esc(s.city), esc(s.blurb), `<span class="sm-swatch" style="background:${s.court}"></span>`)).join('')}</div>`;
     } else if (key === 'format') {
@@ -393,7 +395,8 @@
     const el = UI.el(`<section class="mms-plate" style="display:flex;flex-direction:column;gap:12px">
       <div class="sm-vs"><span></span><span class="h">Scout</span><span class="h">${esc(oppName().split(' ').pop())}</span>
         ${rows.map(([t, k]) => `<span>${t}</span><b>${st.H[k]}</b><b class="mms-ink-2">${st.O[k]}</b>`).join('')}</div>
-      <div class="mms-row">${[`Helper ${r.helper}`, r.racquet, r.strings].map(b => `<span class="mms-chip">${esc(b)}</span>`).join('')}</div></section>`);
+      <div class="mms-row">${[`Helper ${r.helper}`, r.racquet, r.strings].map(b => `<span class="mms-chip">${esc(b)}</span>`).join('')}</div>
+      ${castLine(C.opponents[r.opp]) ? `<p class="mms-p mms-small mms-ink-2" style="margin:0">${esc(r.oppName)}: ${esc(castLine(C.opponents[r.opp]))}</p>` : ''}</section>`);
     return el;
   }
   // the match result (not the daily): the core result layout, with Play again as the one orange action
