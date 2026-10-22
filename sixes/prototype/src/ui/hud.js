@@ -38,7 +38,7 @@ export function createHUD() {
     const F = window.__getFormat ? window.__getFormat(venue) : null;
     set('score', `${G.runs}/${G.wkts}`, true);              // HUD always runs/wickets (§7.3); 2/47 lives on the Melbourne board only
     set('ov', overs(G.ball), true);
-    set('fmt', F && F.practice ? 'Practice' : F ? (F.format === 'T20' ? 'T20' : (F.city === 'Melbourne' ? 'Melbourne Test' : 'Test')) : 'Nets');
+    set('fmt', F && F.practice ? 'Practice' : F ? (F.city === 'Melbourne' ? 'Melbourne Test' : F.format) : 'Nets'); // the ground's own format (T20, Test, 20 overs)
     // bowler line: Shane Warren LB 1-7 (0.5)
     const bw = S.d && S.d.bowler, bs = innings.bowlers(C, venue).find(b => b.id === bw) || { b: 0, r: 0, w: 0 };
     const machine = C.nets && window.__netsMachine !== false && bw !== 'machine'; // QA X5: the nets machine bowls this type's deliveries: say so

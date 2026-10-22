@@ -23,7 +23,7 @@ const TIER_META = {
   elite:        { pips: 4, blurb: 'Express pace, leg-spin and a mystery spinner. No guides.' }
 };
 const KIND_LABEL = { pace: 'Pace', spin: 'Spin' };
-const VENUE_BAND = { nets: '#6CBFA0', subcontinent: '#1d3f8f', english: '#3f6b3a', aussie: '#2f7d3b' };
+const VENUE_BAND = { nets: '#6CBFA0', subcontinent: '#1d3f8f', english: '#3f6b3a', aussie: '#2f7d3b', village: '#7a9a4a', bridgetown: '#e07a3a' };
 const MODE_META = [
   { id: 'daily', title: 'Daily Field', blurb: "Today's deliveries, the same for every batter.", right: ['12 balls', '3 wkts'], chip: ['Daily', 'daily'] },
   { id: 'nets', title: 'Nets', blurb: 'Practice nets: no fielders, no running. Choose the delivery or a drill; ghost shot map after every ball.', right: ['Unlimited', ''], chip: ['Practice', 'practice'] },

@@ -54,7 +54,7 @@ function buildWorld(C, vid) {
 // the MM Studios ground (venue3d.js). Its shaders work in a Y-up world, so it has its own scene, drawn first with the game camera turned into
 // that frame (Z-up (x, y, z) -> Y-up (x, z, -y), which puts the batter's stumps at venue y -10.06 under t3(sim)); the game scene then draws
 // on top with the same view, so the depth buffer is shared. The venue's key light is mirrored into the game scene for the rabbits.
-const GROUND_OF = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', nets: 'nets' };
+const GROUND_OF = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', nets: 'nets', village: 'village', bridgetown: 'bridgetown' };
 const venueScene = new THREE.Scene(), venueCam = new THREE.PerspectiveCamera(40, 1, 0.1, 900), Q_YUP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), Q_ZUP = Q_YUP.clone().invert();
 const keyLight = new THREE.DirectionalLight(0xffffff, Math.PI); venueScene.add(keyLight, keyLight.target);
 const keyMirror = new THREE.DirectionalLight(0xffffff, Math.PI); keyMirror.visible = false; scene.add(keyMirror, keyMirror.target);
