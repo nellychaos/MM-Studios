@@ -846,6 +846,10 @@
       "sport": "cricket",
       "prop": "bat",
       "notes": "Turn at the crease: two braking steps, a lunge on the left leg with the bat grounded over the line (events.ground), then a rabbit hop-turn: Scout springs off both feet and spins 180 degrees to his left in the air (the root yaw carries the turn, events.turn to events.pushoff), lands and drives off into the run back. The last frame matches run_bat frame 0 in the new direction.",
+      "games": [
+        "cricket",
+        "tennis"
+      ],
       "root_yaw_deg": 180,
       "events": {
         "ground": {
@@ -999,193 +1003,100 @@
       }
     },
     "bowl_pace": {
-      "frames": 88,
+      "frames": 89,
       "loop": false,
       "face": "focus",
       "sport": "cricket",
       "prop": "none",
-      "notes": "Pace delivery: a fast run-up, a bounding gather, a side-on back-foot coil with the front arm high, the front-foot plant, release just past vertical with the chest turning to the batter, a long follow-through across the body and a run-on off the pitch. In place (the game moves the root). events.release is the sync point; the other events are the phases of the Sixes bowler timeline.",
+      "notes": "Pace delivery as a rabbit leap: a fast run-up, a bounding gather, a side-on load on the back foot, a spring (events.takeoff), release at the top of the leap with the arm straight over the top and the chest turning to the batter, landing on the front foot (events.plant), a follow-through across the body and a run-on off the pitch. In place (the game moves the root). events.release is the sync point.",
       "events": {
         "gather": {
-          "frame": 27,
-          "time": 0.9,
+          "frame": 22,
+          "time": 0.73333,
           "hand_R_gltf": [
-            -0.0596,
-            0.7997,
-            0.1597
+            -0.0598,
+            0.8005,
+            0.1601
           ],
           "hand_L_gltf": [
-            -0.0306,
-            0.582,
-            0.2181
+            0.0625,
+            0.6919,
+            0.2499
           ]
         },
         "coil": {
-          "frame": 34,
-          "time": 1.13333,
+          "frame": 28,
+          "time": 0.93333,
           "hand_R_gltf": [
             -0.18,
-            0.6194,
-            -0.2599
+            0.6199,
+            -0.2594
           ],
           "hand_L_gltf": [
-            0.0654,
-            1.0482,
-            0.2608
+            0.0595,
+            1.0347,
+            0.247
           ]
         },
-        "plant": {
-          "frame": 38,
-          "time": 1.26667,
-          "hand_R_gltf": [
-            -0.16,
-            0.9797,
-            -0.2205
-          ],
-          "hand_L_gltf": [
-            -0.1048,
-            0.8912,
-            0.0966
-          ]
-        },
-        "release": {
-          "frame": 40,
-          "time": 1.33333,
-          "hand_R_gltf": [
-            -0.1924,
-            1.1128,
-            0.1135
-          ],
-          "hand_L_gltf": [
-            0.2049,
-            0.6347,
-            0.0517
-          ]
-        },
-        "follow": {
-          "frame": 61,
-          "time": 2.03333,
-          "hand_R_gltf": [
-            -0.1519,
-            0.6106,
-            0.1107
-          ],
-          "hand_L_gltf": [
-            0.0923,
-            0.5418,
-            -0.006
-          ]
-        },
-        "settle": {
-          "frame": 88,
-          "time": 2.93333,
-          "hand_R_gltf": [
-            -0.2188,
-            0.5523,
-            0.1654
-          ],
-          "hand_L_gltf": [
-            0.2335,
-            0.5598,
-            0.1202
-          ]
-        }
-      },
-      "metrics": {
-        "wrist_flex_max": 70.0,
-        "wrist_dev_max": 30.0,
-        "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 0.4,
-        "left_paw_err_max_cm": 0.0,
-        "left_wrist_flex_max": 34.8,
-        "reach_max": 1.011,
-        "wrist_want_over_max": 2.9,
-        "clamped_frames": 7,
-        "knee_max": 141.0,
-        "foot_err_max_cm": 3.4
-      }
-    },
-    "bowl_spin": {
-      "frames": 82,
-      "loop": false,
-      "face": "focus",
-      "sport": "cricket",
-      "prop": "none",
-      "notes": "Spin delivery: a short skipping run-up, a small hop, a more front-on coil, the arm high and the wrist turned at release, a short pivoting follow-through. In place (the game moves the root). events.release is the sync point; the other events are the phases of the Sixes bowler timeline.",
-      "events": {
-        "gather": {
-          "frame": 30,
-          "time": 1.0,
-          "hand_R_gltf": [
-            -0.0596,
-            0.8004,
-            0.16
-          ],
-          "hand_L_gltf": [
-            0.3173,
-            0.7187,
-            0.155
-          ]
-        },
-        "coil": {
-          "frame": 35,
-          "time": 1.16667,
+        "takeoff": {
+          "frame": 31,
+          "time": 1.03333,
           "hand_R_gltf": [
             -0.1799,
-            0.6198,
-            -0.2595
+            0.92,
+            -0.2394
           ],
           "hand_L_gltf": [
-            0.0781,
-            1.0184,
-            0.2295
-          ]
-        },
-        "plant": {
-          "frame": 38,
-          "time": 1.26667,
-          "hand_R_gltf": [
-            -0.1602,
-            0.9802,
-            -0.2195
-          ],
-          "hand_L_gltf": [
-            -0.0306,
-            0.9273,
-            0.0504
+            0.0755,
+            1.0609,
+            0.2989
           ]
         },
         "release": {
           "frame": 40,
           "time": 1.33333,
           "hand_R_gltf": [
-            -0.1995,
-            1.1301,
-            0.0998
+            -0.1999,
+            1.45,
+            0.1005
           ],
           "hand_L_gltf": [
-            0.2113,
-            0.606,
-            0.0093
+            0.2192,
+            0.9007,
+            -0.022
+          ]
+        },
+        "plant": {
+          "frame": 49,
+          "time": 1.63333,
+          "hand_R_gltf": [
+            0.1403,
+            0.5403,
+            0.3004
+          ],
+          "hand_L_gltf": [
+            0.2034,
+            0.6336,
+            0.0792
           ]
         },
         "follow": {
-          "frame": 56,
-          "time": 1.86667,
+          "frame": 63,
+          "time": 2.1,
           "hand_R_gltf": [
-            -0.1487,
-            0.6111,
-            0.1171
+            -0.1448,
+            0.6192,
+            0.1048
           ],
           "hand_L_gltf": [
-            0.2329,
-            0.6507,
-            0.1004
+            0.1925,
+            0.6036,
+            0.2014
           ]
         },
         "settle": {
-          "frame": 82,
-          "time": 2.73333,
+          "frame": 89,
+          "time": 2.96667,
           "hand_R_gltf": [
             -0.2198,
             0.5533,
@@ -1199,17 +1110,138 @@
         }
       },
       "metrics": {
-        "wrist_flex_max": 68.6,
+        "wrist_flex_max": 70.0,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.3,
         "left_paw_err_max_cm": 0.0,
         "left_wrist_flex_max": 34.8,
         "reach_max": 1.007,
-        "wrist_want_over_max": 0.3,
+        "wrist_want_over_max": 1.0,
+        "clamped_frames": 5,
+        "knee_max": 141.0,
+        "foot_err_max_cm": 1.4
+      }
+    },
+    "bowl_spin": {
+      "frames": 85,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Spin delivery as a smaller leap: a skipping run-up, a hop, a more front-on load, a spring, release at the top with the wrist turned, land on the front foot, a short pivot. In place (the game moves the root). events.release is the sync point.",
+      "events": {
+        "gather": {
+          "frame": 26,
+          "time": 0.86667,
+          "hand_R_gltf": [
+            -0.0596,
+            0.8004,
+            0.16
+          ],
+          "hand_L_gltf": [
+            0.0877,
+            0.6803,
+            0.244
+          ]
+        },
+        "coil": {
+          "frame": 30,
+          "time": 1.0,
+          "hand_R_gltf": [
+            -0.1799,
+            0.62,
+            -0.2594
+          ],
+          "hand_L_gltf": [
+            0.0675,
+            1.017,
+            0.2159
+          ]
+        },
+        "takeoff": {
+          "frame": 32,
+          "time": 1.06667,
+          "hand_R_gltf": [
+            -0.1797,
+            0.9201,
+            -0.2396
+          ],
+          "hand_L_gltf": [
+            0.0753,
+            1.0525,
+            0.2876
+          ]
+        },
+        "release": {
+          "frame": 40,
+          "time": 1.33333,
+          "hand_R_gltf": [
+            -0.1998,
+            1.37,
+            0.1005
+          ],
+          "hand_L_gltf": [
+            0.215,
+            0.8151,
+            -0.0028
+          ]
+        },
+        "plant": {
+          "frame": 48,
+          "time": 1.6,
+          "hand_R_gltf": [
+            0.1402,
+            0.5405,
+            0.3
+          ],
+          "hand_L_gltf": [
+            0.2063,
+            0.6407,
+            0.0069
+          ]
+        },
+        "follow": {
+          "frame": 59,
+          "time": 1.96667,
+          "hand_R_gltf": [
+            0.0629,
+            0.4778,
+            0.2385
+          ],
+          "hand_L_gltf": [
+            0.1922,
+            0.5406,
+            0.0222
+          ]
+        },
+        "settle": {
+          "frame": 85,
+          "time": 2.83333,
+          "hand_R_gltf": [
+            -0.2185,
+            0.5518,
+            0.1652
+          ],
+          "hand_L_gltf": [
+            0.2335,
+            0.5598,
+            0.1202
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 68.6,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 78.5,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.7,
+        "reach_max": 0.964,
+        "wrist_want_over_max": 0.1,
         "clamped_frames": 0,
         "knee_max": 131.2,
-        "foot_err_max_cm": 0.0
+        "foot_err_max_cm": 1.6
       }
     },
     "field_ready": {
@@ -1629,6 +1661,10 @@
       "sport": "cricket",
       "prop": "none",
       "notes": "Diving stop to Scout's left: load onto the near foot, launch sideways and stretch out with the paws at the ball (events.contact at 0.40 s), land on the side and slide, the paws stay at the ball, push up to the knees (events.getUp) and recover to stand. Hand target: the near paw (or both) at contact.",
+      "games": [
+        "cricket",
+        "tennis"
+      ],
       "events": {
         "contact": {
           "frame": 12,
@@ -1708,6 +1744,10 @@
       "sport": "cricket",
       "prop": "none",
       "notes": "Diving stop to Scout's right: load onto the near foot, launch sideways and stretch out with the paws at the ball (events.contact at 0.40 s), land on the side and slide, the paws stay at the ball, push up to the knees (events.getUp) and recover to stand. Hand target: the near paw (or both) at contact.",
+      "games": [
+        "cricket",
+        "tennis"
+      ],
       "events": {
         "contact": {
           "frame": 12,
@@ -1945,6 +1985,10 @@
       "sport": "cricket",
       "prop": "none",
       "notes": "Feet-first slide to stop a ball near the rope: sprint in, drop onto the left hip with the legs out in front, the right paw sweeps the ball back (events.sweep, 0.48 s lead), push up, recover to stand.",
+      "games": [
+        "cricket",
+        "tennis"
+      ],
       "events": {
         "slide": {
           "frame": 6,
@@ -2126,6 +2170,10 @@
       "sport": "cricket",
       "prop": "none",
       "notes": "Groan: both paws on the head, the trunk folds, ears flat, then a slow straighten.",
+      "games": [
+        "cricket",
+        "tennis"
+      ],
       "events": {
         "groan": {
           "frame": 9,
@@ -2163,6 +2211,10 @@
       "sport": "cricket",
       "prop": "none",
       "notes": "Dejected: ears droop, shoulders drop, head down, the paws hang. Held.",
+      "games": [
+        "cricket",
+        "tennis"
+      ],
       "events": {
         "down": {
           "frame": 13,
@@ -2200,6 +2252,10 @@
       "sport": "cricket",
       "prop": "none",
       "notes": "Celebrate: a hop with both paws up, an ear flick at the top, land and pump.",
+      "games": [
+        "cricket",
+        "tennis"
+      ],
       "events": {
         "top": {
           "frame": 11,
