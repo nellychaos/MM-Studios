@@ -190,6 +190,14 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | A `games` list on a clip; `run_turn`, `dive_L`, `dive_R`, `slide`, `celebrate`, `dejected` and `groan` list both games | Smash plays these too, so `export_split.py` puts them in `scout_clips_tennis.glb` as well |
 | `scout_lod0.glb`: the full mesh, no clips | Desktop Smash loads the full mesh plus the tennis clip file instead of `scout.glb` with every clip |
 
+### v4.7 (2026-10-22): low groundstrokes and side shuffles for Smash
+
+| Change | Why |
+|---|---|
+| `forehand_low` and `backhand_low` (contact at 0.32 m and 0.33 m) | The mechanics bench: balls below 0.5 m drawn were out of the warp's reach from the 0.70 m contact of the normal strokes |
+| `shuffle_L` and `shuffle_R` (speed 0.762, measured on the baked feet) | Most tennis movement is sideways; walk and run turn the body, so the ready position and short steps slid |
+| The speed values were checked again | The bench's first probe counted flight frames; gated on the foot being on the ground, it matches the stored `speed` values |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

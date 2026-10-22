@@ -104,6 +104,32 @@ BACKHAND = dict(
         k(41, READY),
     ])
 
+import copy as _copy
+
+
+def low_variant(base, name, contact, shaft, face, notes):
+    """A low-ball version of a groundstroke: contact at about knee height (0.31 m), more knee and hip bend through
+    the swing, a lower racquet drop and follow-through, the racquet head below the wrist with the face a little open."""
+    c = _copy.deepcopy(base)
+    c['name'], c['notes'] = name, notes
+    grip, sh = grip_from_contact(contact, shaft, 0.48)
+    drop = {12: 0.08, 17: 0.22, 26: 0.12, 27: 0.12}
+    for kk in c['keys']:
+        f = kk['f']
+        if 'grip' in kk and f in drop:
+            kk['grip'] = (kk['grip'][0], kk['grip'][1], kk['grip'][2] - drop[f])
+        if 12 <= f <= 27:
+            if 'crouch' in kk:
+                kk['crouch'] = (kk['crouch'][0] + 0.03,)
+            if 'pelvis' in kk:
+                kk['pelvis'] = (kk['pelvis'][0], kk['pelvis'][1] + 10, kk['pelvis'][2])
+            if 'trunk' in kk:
+                kk['trunk'] = (kk['trunk'][0], kk['trunk'][1] + 8, kk['trunk'][2])
+        if f == base['contact']:
+            kk.update(look=contact, grip=grip, shaft=sh, face=face)
+    return c
+
+
 SV_C = (-0.12, -0.30, 1.66)
 SV_GRIP, SV_SHAFT = grip_from_contact(SV_C, (0.0, -0.35, 0.94), 0.48)
 SERVE_STANCE = dict(footL=(0.05, -0.14, -45, 0, 0, 0), footR=(-0.22, 0.10, -88, 0, 0, 0), w=(0.42,), crouch=(0.04,),
@@ -149,6 +175,60 @@ SERVE = dict(
           look=(-0.2, -6.0, 0.9)),
         k(55, READY, root=(0.0, -0.30, 0.0)),
     ])
+
+FH_LOW = low_variant(FOREHAND, 'forehand_low', (-0.62, -0.42, 0.31), (-0.88, -0.15, -0.45), (-0.05, -0.97, 0.25),
+                     'Low forehand: the open-stance forehand to a ball at knee height (contact 0.31 m). Deeper knee and hip '
+                     'bend, a lower drop, the racquet head below the wrist and the face a little open to lift the ball.')
+BH_LOW = low_variant(BACKHAND, 'backhand_low', (0.44, -0.38, 0.31), (0.82, -0.35, -0.45), (0.0, 0.97, -0.25),
+                     'Low backhand: the two-handed backhand to a ball at knee height (contact 0.31 m). Deeper bend, a lower '
+                     'drop, the racquet head below the hands and the face a little open.')
+
+for _kk in BH_LOW['keys']:   # two paws on the handle shorten the reach: get lower at contact
+    if _kk['f'] == 22:
+        _kk.update(crouch=(0.135,), pelvis=(-8, 21, 0), trunk=(-8, 21, 4))
+
+def shuffle_cycle(name, dirn, frames=9, span=0.16):
+    """Tennis side shuffle facing the net. dirn -1 = moving to Scout's right (-X), +1 = to his left (+X). The lead
+    foot reaches out while the trail foot pushes, then the trail foot closes; the planted feet slide at `speed`."""
+    def lerp(a, b, t):
+        return a + (b - a) * t
+
+    lead, trail = ('footR', 'footL') if dirn < 0 else ('footL', 'footR')
+    li, lo = dirn * 0.12, dirn * (0.12 + span)            # lead foot range (in, out)
+    ti, to = -dirn * 0.10, -dirn * (0.10 + span)          # trail foot range (in, out)
+    keys = []
+    for f in range(frames):
+        u = f / frames
+        if u < 0.3:                                       # lead swing out
+            t = u / 0.3
+            lx, la = lerp(li, lo, t), 0.045 * math.sin(math.pi * t)
+        else:                                             # lead planted, sliding back in
+            t = (u - 0.3) / 0.7
+            lx, la = lerp(lo, li, t), 0.0
+        if 0.5 <= u < 0.8:                                # trail swing, closing
+            t = (u - 0.5) / 0.3
+            tx, ta = lerp(to, ti, t), 0.04 * math.sin(math.pi * t)
+        else:                                             # trail planted, sliding out
+            t = ((u - 0.8) % 1.0) / 0.7
+            tx, ta = lerp(ti, to, t), 0.0
+        w_lead = 0.35 if u < 0.3 else 0.65 if 0.5 <= u < 0.8 else 0.5   # the weight stays near the middle
+        w = w_lead if lead == 'footR' else 1.0 - w_lead
+        cr = 0.085 - 0.012 * (math.sin(math.pi * min(1.0, u / 0.3)) if u < 0.3 else math.sin(math.pi * (u - 0.5) / 0.3) if 0.5 <= u < 0.8 else 0.0)
+        hd = 25 if dirn > 0 else -25
+        key = dict(READY, w=(w,), crouch=(cr,))
+        key[lead] = (lx, -0.10, hd if lead == 'footL' else -25, 10 if la > 0 else 5, la, 0)
+        key[trail] = (tx, -0.10, 25 if trail == 'footL' else -25, 10 if ta > 0 else 5, ta, 0)
+        key['ears'] = (0, -2, 0, -2)
+        keys.append(k(f, **key))
+    return dict(name=name, sport='tennis', frames=frames, loop=True, face='focus', prop='racquet',
+                speed=round(span / (0.7 * frames / 30.0), 3),
+                notes='Side shuffle to Scout\'s %s, facing the net with the racquet in the ready position: the lead foot '
+                      'reaches out, the trail foot closes, a small bounce. In place; the game moves the root sideways '
+                      'at `speed` (Scout m/s at 1.0x).' % ('left' if dirn > 0 else 'right'), keys=keys)
+
+
+SHUFFLE_L, SHUFFLE_R = shuffle_cycle('shuffle_L', 1), shuffle_cycle('shuffle_R', -1)
+
 
 SPLIT_STEP = dict(
     name='split_step', sport='tennis', frames=18, face='focus', prop='racquet',
@@ -1377,7 +1457,8 @@ for _c in (RUN_TURN, DIVE_L, DIVE_R, SLIDE, CELEBRATE, DEJECTED, GROAN):
 BATTING = [FORWARD_DEFENCE, BACK_DEFENCE, STRAIGHT_DRIVE, ON_DRIVE, FLICK, LEG_GLANCE, SQUARE_CUT, LATE_CUT, PULL,
            HOOK, BACK_FOOT_PUNCH, SLOG, LEAVE]
 
-CLIPS = [READY_LOOP, SPLIT_STEP, FOREHAND, BACKHAND, BACKHAND_SLICE, VOLLEY_FH, VOLLEY_BH, SERVE, SMASH, BAT_STANCE,
+CLIPS = [READY_LOOP, SPLIT_STEP, FOREHAND, BACKHAND, BACKHAND_SLICE, VOLLEY_FH, VOLLEY_BH, SERVE, SMASH, FH_LOW, BH_LOW,
+         SHUFFLE_L, SHUFFLE_R, BAT_STANCE,
          COVER_DRIVE] + BATTING + LOCOMOTION + BOWLING + FIELDING
 
 # ---------------------------------------------------------------------------
