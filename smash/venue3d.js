@@ -330,7 +330,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         #include <colorspace_fragment>
       }`
   }));
-  const courtGeo = track(new THREE.PlaneGeometry(2 * FX + 1.2, 2 * FY + 1.2)); courtGeo.rotateX(-Math.PI / 2);
+  const GE = CR ? 1.2 : 40;   // tennis: a wide skirt past the fence (the near stand hides when the camera sits in it)
+  const courtGeo = track(new THREE.PlaneGeometry(2 * FX + GE, 2 * FY + GE)); courtGeo.rotateX(-Math.PI / 2);
   const courtMesh = new THREE.Mesh(courtGeo, courtMat); courtMesh.name = 'court'; group.add(courtMesh);
 
   const kit = V.kit, fur = layer('#e6dccd', 1);
@@ -525,6 +526,34 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const sbc = document.createElement('canvas'); sbc.width = 1024; sbc.height = 320; const sbx = sbc.getContext('2d');
   const scoreTex = track(new THREE.CanvasTexture(sbc)); scoreTex.colorSpace = THREE.SRGBColorSpace; scoreTex.anisotropy = phone ? 2 : 8;
   let scoreKey = null, clockMin = -1; const farEnd = [];   // fixed far-end objects, hidden when the camera is behind that end
+  // the match board (Smash): name | finished sets (dim) | games | points (cream cell), a ball-coloured dot for the server,
+  // TIEBREAK over the points in a tiebreak; the daily (tiebreak only) shows the points alone. The order and colours follow the
+  // in-game scorebug (smash-menus): Scout's name in brand orange, points on a cream cell, the HUD face if it has loaded.
+  const HUD = "'MMS HUD', 'Barlow Condensed', Inter, system-ui, sans-serif";
+  function drawMatch(M, names) {
+    const B = V.score, c = sbx, Sc = window.SmashScore, L = Sc.label(M, names), srv = Sc.serverOf(M), tbOnly = !!M.fmt.tiebreakOnly;
+    drawScore(null);                                                            // frame, background and the SW19 clock
+    const x0 = V.clock ? 290 : 30, right = 1000, rowY = [118, 228], cellW = 120, cellX = right - cellW;
+    const sets = tbOnly ? [] : L.sets, colW = 70, gamesX = cellX - 24, setsX0 = gamesX - (tbOnly ? 0 : colW) - sets.length * colW;
+    c.textBaseline = 'middle';
+    if (M.tiebreak) { c.font = `700 30px ${HUD}`; c.fillStyle = B.dim; c.textAlign = 'right'; c.fillText(tbOnly ? 'DAILY TIEBREAK' : 'TIEBREAK', right, 46); }
+    for (let i = 0; i < 2; i++) {
+      const y = rowY[i];
+      if (srv === i && M.winner == null) { c.fillStyle = BALL.color; c.beginPath(); c.arc(x0 + 12, y, 11, 0, Math.PI * 2); c.fill(); }
+      c.textAlign = 'left'; c.font = `800 64px ${HUD}`; c.fillStyle = i === 0 ? '#FF5408' : B.fg;
+      let nm = String(names[i]).toUpperCase(); const maxW = setsX0 - (x0 + 36) - 16; while (c.measureText(nm).width > maxW && nm.length > 3) nm = nm.slice(0, -1);
+      c.fillText(nm, x0 + 36, y + 2);
+      c.textAlign = 'center';
+      sets.forEach((st, k) => { c.font = `700 56px ${HUD}`; c.fillStyle = B.dim; c.fillText(String(st[i]), setsX0 + k * colW + colW / 2, y + 2); });
+      if (!tbOnly) { c.font = `800 64px ${HUD}`; c.fillStyle = B.fg; c.fillText(String(L.games[i]), gamesX - colW / 2, y + 2); }
+      // points: a cream cell; against AD the other side reads 40 (as the HUD)
+      const pt = L.pts[i] === '' ? '40' : L.pts[i];
+      c.fillStyle = '#F2EBE8'; c.fillRect(cellX, y - 46, cellW, 92); c.fillStyle = '#0A0805'; c.font = `800 62px ${HUD}`; c.fillText(M.winner != null ? '' : pt, cellX + cellW / 2, y + 3);
+    }
+    if (sets.length) { c.fillStyle = B.dim; c.fillRect(gamesX - colW - 4, 72, 3, 200); }    // the line between finished sets and this set
+    scoreTex.needsUpdate = true;
+  }
+  let matchKey = '';
   function drawScore(text) {
     const B = V.score, c = sbx; c.fillStyle = B.frame; c.fillRect(0, 0, 1024, 320); c.fillStyle = B.bg; c.fillRect(10, 10, 1004, 300);
     c.textBaseline = 'middle'; c.textAlign = 'center';
@@ -536,6 +565,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       const hand = (a, len, w) => { c.save(); c.translate(cx, cy); c.rotate(a); c.fillRect(-w / 2, -len, w, len + 12); c.restore(); };
       hand(hr / 12 * Math.PI * 2, 58, 12); hand(mi / 60 * Math.PI * 2, 88, 7); clockMin = mi;
     }
+    if (text === null) return;                       // the match board draws the rest
     const parts = String(text || '').trim();
     if (parts.includes('\n')) {                     // two free lines (the Sixes board: score, then overs)
       const [a, b] = parts.split('\n'); c.textAlign = 'center'; c.fillStyle = B.fg; c.font = '800 76px Inter, system-ui, sans-serif'; c.fillText(a, 512, 112);
@@ -554,6 +584,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
   function updateScoreboard(score) { const k = score || ''; const mi = new Date().getMinutes(); if (k === scoreKey && (!V.clock || mi === clockMin)) return; scoreKey = k; drawScore(k); }
   drawScore('');
+  if (typeof document !== 'undefined' && document.fonts) document.fonts.ready.then(() => { matchKey = ''; scoreKey = null; });
   {
     // one board at the far end, fixed (it does not turn with the ends: the near end must stay clear for the cameras)
     if (!V.noScore) {
@@ -827,7 +858,13 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     if (W0 && tn < 1.3) setNet(x => W0.amp * W0.dir * Math.exp(-((x - W0.x0) ** 2) / 1.5) * Math.exp(-tn * 4) * Math.sin(tn * 30)); else if (netMoving) setNet(null);
     netMoving = !!(W0 && tn < 1.3);
     // scoreboard
-    if (st.score !== undefined) updateScoreboard(st.score);
+    // the scoreboard: the live match when the game passes one (Smash), else the score string (Sixes, attract, practice)
+    const Mt = G.match;
+    if (Mt && typeof window !== 'undefined' && window.SmashScore && !CR) {
+      const opp = cfg.opponents && G.cur && cfg.opponents[G.cur.opp], sur = opp ? String(opp.name).split(' ').pop() : 'OPPONENT';
+      const key = JSON.stringify([Mt.sets, Mt.games, Mt.points, Mt.tiebreak, Mt.server, Mt.winner, sur, V.clock ? new Date().getMinutes() : 0]);
+      if (key !== matchKey) { matchKey = key; scoreKey = null; drawMatch(Mt, ['Scout', sur]); }
+    } else if (st.score !== undefined) { matchKey = ''; updateScoreboard(st.score); }
     // crowd: a hop that ripples round the bowl after each point, quiet during the rally
     const mood = vis.mood || {};
     for (const w of ['H', 'O']) if (mood[w] && mood[w].t0 !== moodT[w]) { moodT[w] = mood[w].t0; excite = mood[w].v > 0 ? 1 : 0.55; }
