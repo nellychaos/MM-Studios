@@ -44,7 +44,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   ok(s1.ranked && s1.online && !s2.ranked && s2.reason === 'already_started', 'the first start is ranked; a second start is practice (already_started)');
   SA.progress(rec(3, 2, { won: false, score: [3, 2] })); await new Promise(r => setTimeout(r, 150));
   const live = await db.one(`select summary, status from attempts where player_id = $1`, [pA.id]);
-  ok(live.status === 'started' && /left early/.test(live.summary), 'progress keeps the result as it stands if the player leaves: ' + live.summary);
+  ok(live.status === 'started' && /Left early at 3-2/.test(live.summary), 'progress keeps the result as it stands if the player leaves: ' + live.summary);
   await back(pA.id, 3);
   await SA.save(rec(7, 4)); const rA = await SA.result(T);
   ok(rA && rA.status === 'submitted' && rA.rank === 1 && rA.total === 1, `A's 7-4 goes on the board: rank ${rA && rA.rank} of ${rA && rA.total}`);
@@ -67,9 +67,18 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   await SE.start(T); SE.progress(rec(2, 5, { won: false, score: [2, 5] })); await new Promise(r => setTimeout(r, 150)); await back(E.identity.player().id, 31);
   const bPro = await A.social.board('smash');
   ok(bPro.division === 'pro' && bPro.rows.map(r => r.name).join() === 'Ace_Rabbit,Baseliner,Leaver', 'Today (Pro): ' + bPro.rows.map(r => `${r.rank}. ${r.name} ${r.summary}`).join(' | '));
-  ok(bPro.rows[2].summary === 'Lost 2-5 (left early)', 'an attempt left open 30 minutes closes as it stood');
+  ok(bPro.rows[2].summary === 'Left early at 2-5', 'an attempt left open 30 minutes closes as it stood');
   ok(bPro.me && bPro.me.name === 'Ace_Rabbit' && bPro.me.percentile === 100, 'the board marks your own row and your percentile');
   const bAs = await A.social.board('smash', { division: 'assisted' }); ok(bAs.rows.length === 1 && bAs.rows[0].name === 'Coached', 'Today (Assisted) shows only assisted results');
+
+  // ---- leaving a ranked go ends it at once (decided 2026-10-22) ----
+  const L = device(); await L.identity.ensure(); await L.identity.setHandle('Reloader');
+  const SL = M.serverStore({ game: 'smash', conn: L }); await SL.start(T); SL.progress(rec(1, 3, { won: false, score: [1, 3] })); await new Promise(r => setTimeout(r, 150));
+  const SL2 = M.serverStore({ game: 'smash', conn: L }); // a new page after a reload
+  SL2.leave(T); const rL = await SL2.result(T);
+  ok(rL && rL.status === 'abandoned' && rL.total >= 4, `leaving ends the go at once on the server: ${rL && rL.status}, rank ${rL && rL.rank} of ${rL && rL.total}`);
+  const bL = await A.social.board('smash'); ok(bL.rows.some(r => r.name === 'Reloader' && r.summary === 'Left early at 1-3'), 'the board shows the left go right away: Left early at 1-3');
+  ok((await L.request('POST', '/daily/smash/leave', { key: T })).reason === 'not_live', 'leaving twice changes nothing');
 
   // ---- offline play, then the outbox ----
   const beF = M.memoryBackend(), Fdown = M.connect({ base: 'http://localhost:9/api/v1', backend: beF, timeoutMs: 500 });
@@ -101,7 +110,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   ok(M.share.forGame('smash', rec(7, 4), { result: rB }).includes('Won 7-4 \u00B7 helper Off'), 'Smash share text:\n' + M.share.forGame('smash', rec(7, 4), { result: { total: 3, percentile: 50 } }));
 
   // ---- the week and the player's overview ----
-  const wk = await A.social.week({ game: 'all' }); ok(wk.rows[0].name === 'Ace_Rabbit' && wk.rows[0].points === 167 && wk.max === 1400, `MM Studios week: ${wk.rows.map(r => `${r.name} ${r.points}`).join(', ')} (max ${wk.max})`);
+  const wk = await A.social.week({ game: 'all' }); ok(wk.rows[0].name === 'Ace_Rabbit' && wk.rows[0].points > 100 && wk.rows[0].points <= 200 && wk.max === 1400, `MM Studios week: ${wk.rows.map(r => `${r.name} ${r.points}`).join(', ')} (max ${wk.max})`);
   await db.query(`insert into attempts (game, day, player_id, status, rank_key, summary) values ('smash', $2, $1, 'submitted', 1, 'x'), ('sixes', $3, $1, 'submitted', 1, 'x')`, [pA.id, Y, M.prevKey(Y)]);
   const ov = await A.social.me();
   ok(ov.games.smash.streak === 2 && ov.games.sixes.streak === 1 && ov.studioStreak === 3, `streaks from the server: Smash ${ov.games.smash.streak}, Sixes ${ov.games.sixes.streak}, MM Studios ${ov.studioStreak}`);

@@ -87,10 +87,23 @@ async function start(p, game, body) {
 async function progress(p, game, body) {
   const g = gameOf(game), rec = body.record;
   if (!rec || typeof rec !== 'object') throw bad('no_record');
-  const s = scored(g, Object.assign({}, rec, { abandoned: true })); // how it stands if the player leaves now
+  const now = Object.assign({}, rec, { abandoned: true }), why = g.check(now); // how it stands if the player leaves now
+  if (why.length) return { ok: false, problems: why }; // a progress record that does not add up is ignored
+  const s = scored(g, now);
   await db.query(`update attempts set record = $3, rank_key = $4, summary = $5, division = $6, updated_at = now() where id = $1 and player_id = $2 and status = 'started'`,
     [body.attemptId, p.id, rec, s.rank_key, s.summary, s.division]);
   return { ok: true };
+}
+// the player left the ranked go: it ends now and counts as it stood (the 30-minute close is the backstop)
+async function leave(p, game, body) {
+  const g = gameOf(game), day = playableDay(body.key);
+  const a = await db.one(`update attempts set status = 'abandoned', submitted_at = now(), updated_at = now(),
+      record = coalesce(record, '{}'::jsonb) || jsonb_build_object('abandoned', true, 'key', to_char(day, 'YYYY-MM-DD')),
+      summary = case when summary = '' then 'Left before the start' else summary end
+    where game = $1 and day = $2 and player_id = $3 and status = 'started' returning *`, [g.id, day, p.id]);
+  if (a) return Object.assign({ status: 'abandoned' }, await standing(a));
+  const old = await db.one('select * from attempts where game = $1 and day = $2 and player_id = $3', [g.id, day, p.id]);
+  return old ? Object.assign({ status: old.status, reason: 'not_live' }, await standing(old)) : { status: 'none' };
 }
 async function submit(p, game, body) {
   const g = gameOf(game), rec = body.record;
@@ -243,6 +256,7 @@ const ROUTES = [
   ['POST', /^daily\/([a-z]+)\/start$/, async (q, m) => start(await auth(q.req, true), m[1], q.body)],
   ['POST', /^daily\/([a-z]+)\/progress$/, async (q, m) => progress(await auth(q.req, true), m[1], q.body)],
   ['POST', /^daily\/([a-z]+)\/submit$/, async (q, m) => submit(await auth(q.req, true), m[1], q.body)],
+  ['POST', /^daily\/([a-z]+)\/leave$/, async (q, m) => leave(await auth(q.req, true), m[1], q.body)],
   ['GET', /^boards\/([a-z]+)$/, async (q, m) => board(await auth(q.req, false), m[1], q.query)],
   ['GET', /^week$/, async (q) => week(await auth(q.req, false), q.query)],
   ['GET', /^clubs$/, async (q) => clubs(await auth(q.req, true))],

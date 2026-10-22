@@ -83,6 +83,8 @@
         return Promise.resolve({ ranked });
       },
       progress(rec) { const L = live(); if (L && L.key === rec.key) { L.rec = rec; writeJSON(be, KEY.live(game), L); } },
+      // the player left a ranked go (quit, reload, closed the page): it ends now and counts as it stood
+      leave(key) { const L = live(); if (!L || L.key !== key) return S.record(key); writeJSON(be, KEY.live(game), null); return put(Object.assign({}, L.rec || {}, { key, abandoned: true })); },
       save(rec) { closeStale(); const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return Promise.resolve(put(rec)); },
       adopt(rec) { const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return put(rec); }, // a record the server already holds
       streak(today) { closeStale(); return streakFromDays(Object.keys(all()), today, readJSON(be, KEY.carry(game), null)); },
@@ -194,6 +196,15 @@
         const send = () => { const body = { attemptId: attempt.id, record: queued }; queued = null;
           sending = conn.request('POST', `/daily/${game}/progress`, body).catch(() => {}).then(() => { sending = null; if (queued && attempt) send(); }); };
         send();
+      },
+      // is a ranked go for this day running in this page? (a reload or a new page cannot resume one)
+      running: key => !!attempt && attempt.key === key,
+      // the player left the ranked go: it ends now, as it stood, on the device and on the server
+      leave(key) {
+        const L = local.live(), id = (attempt && attempt.key === key && attempt.id) || (L && L.key === key && L.attemptId) || null;
+        const wasLive = local.state(key) === 'live', rec = local.leave(key); if (attempt && attempt.key === key) attempt = null;
+        if (wasLive && !conn.local) results[game + key] = conn.request('POST', `/daily/${game}/leave`, { key, attemptId: id }).catch(() => null);
+        return rec;
       },
       // the record goes up with the input log (for replay checks later); practice results stay on the device
       async save(rec, extra) {

@@ -13,17 +13,19 @@ Version 0.2.0 (2026-10-21).
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (51 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (56 checks) |
+| `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
-The server is `api/` (one Vercel Function) and its end-to-end test is `node api/test.js` (46 checks against a real Postgres).
+The server is `api/` (one Vercel Function) and its end-to-end test is `node api/test.js` (49 checks against a real Postgres).
 
 Load order in a page: `games.js`, then `mm-studios-core.js`, then `mm-studios-ui.js`, plus the stylesheet.
 
 ## The rules every game shares
 
 - **One daily per game per UTC day.** The same seed and the same challenge for every player. The day turns at 00:00 UTC.
-- **The first attempt that starts is the ranked one.** Every later attempt that day is practice and never changes the board. An attempt left open for 30 minutes closes as it stood, with "(left early)".
+- **The first attempt that starts is the ranked one.** Every later attempt that day is practice and never changes the board.
+- **Leaving a ranked go ends it, and it counts as it stood** (2026-10-22). Leaving means a quit to the menu, a reload or a closed page, because a match cannot resume in a new page. The title screen ends a go that is not running in this page (`store.running(key)` is false) with `store.leave(key)`, and the board shows it at once as "Left early at 3-5". A go left early never ranks as a win. The 30-minute close stays as a backstop for a page that never comes back.
 - **One player across all games.** The player is anonymous: a random id, a token on the device, and a handle when they pick one. No email. A recovery code moves the player to another device.
 - **Boards:** Today, Friends, Clubs and Week, for each game. Smash has a Pro board (helper Light or Off) and an Assisted board (Coach or Hints).
 - **The percentile line:** "You beat 73% of today's players. Rank 4 of 15."
@@ -111,6 +113,22 @@ The core works on a static site with no API, for example a playtest build of one
 - No player id is made, and nothing goes into the outbox, because a result from a build with no API can never count on a board later.
 - The result says "Saved on this device. Boards are not in this build yet." The board screen says the same. The name chip is hidden.
 - When the same game later runs next to the API, it uses the API with no code change.
+
+**Pause menus.** If a game shows the title screen while its ranked match is still running in the page (a pause menu), pass `onResume`. The main button then reads "Back to the match". Without `onResume`, the title screen ends the go.
+
+**Shared parts for game screens** (classes in `brand/mm-studios.css`, builders in `mm-studios-ui.js`, all on `core/parts.html`):
+
+| Part | Classes | Builder |
+|---|---|---|
+| Screen header: back, kicker, headline on its own line | `mms-head`, `mms-back` | `UI.head({ kicker, title, onBack, level })` |
+| Step dots ("Step 2 of 4") | `mms-steps` | `UI.steps({ count, current, names, onStep })` |
+| Radio list on paper: title, meta, description, a right-hand mark, a radio | `mms-list`, `mms-opt`, `mms-opt__t/__m/__d/__r`, `mms-radio` | `UI.options(mount, { label, items, value, onChange })`: arrow keys move and choose; one tab stop |
+| A paper row with a label and a control (tabs restyle on paper) | `mms-prow` | none |
+| Drawn stars | `mms-stars`, `mms-stars--big` | `UI.stars(on, of, big)` |
+| Key caps | `mms-keys`, `mms-key` | none |
+| In-game icon buttons (44 px, a column on a narrow screen) | `mms-hudb`, `.on` | `UI.icon('camera' or 'sound', 'mute', 'menu', 'back', 'close', 'next', 'check', 'share', 'help')` |
+
+**The toast in a match.** Set `--mms-toast-bottom` on `:root` (for example `120px`) while a bottom prompt is on screen, so the toast sits above it. Reset it after the match.
 
 **The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.
 

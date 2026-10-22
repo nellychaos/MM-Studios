@@ -172,8 +172,61 @@ button.mms-chip { cursor: pointer; height: 32px; }
 @keyframes mms-up { from { transform: translateY(24px); opacity: 0; } }
 
 /* ---- toast ---- */
-.mms-toast { position: fixed; left: 50%; bottom: calc(24px + var(--mms-safe-b)); transform: translate(-50%, 8px); z-index: 80; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: var(--mms-pill); background: var(--mms-cream); color: var(--mms-brown); font: 600 14px/1.3 var(--mms-font-ui); opacity: 0; pointer-events: none; transition: opacity var(--mms-fast), transform var(--mms-fast) var(--mms-ease); }
+.mms-toast { position: fixed; left: 50%; bottom: calc(var(--mms-toast-bottom, 24px) + var(--mms-safe-b)); transform: translate(-50%, 8px); z-index: 80; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: var(--mms-pill); background: var(--mms-cream); color: var(--mms-brown); font: 600 14px/1.3 var(--mms-font-ui); opacity: 0; pointer-events: none; transition: opacity var(--mms-fast), transform var(--mms-fast) var(--mms-ease); }
 .mms-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---- screen header: back, kicker, then the display headline on its own line ---- */
+.mms-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--mms-s2); margin-bottom: var(--mms-s1); }
+.mms-head .mms-kicker { flex: 1; }
+.mms-head .mms-h1, .mms-head .mms-h2 { flex-basis: 100%; margin-top: var(--mms-s1); }
+.mms-back { width: var(--mms-tap); height: var(--mms-tap); margin-left: -12px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--mms-ink); cursor: pointer; }
+.mms-icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- step dots for a stepped flow ("Step 2 of 4") ---- */
+.mms-steps { display: flex; gap: 6px; }
+.mms-steps button { width: 30px; height: var(--mms-tap); padding: 0; border: 0; background: none; cursor: pointer; }
+.mms-steps button::before { content: ''; display: block; height: 4px; border-radius: 2px; background: var(--mms-line); }
+.mms-steps button.done::before { background: var(--mms-warm); }
+.mms-steps button[aria-current='step']::before { background: var(--mms-cream); }
+
+/* ---- option lists on paper: radio rows (title, meta, description, a mark and a radio on the right) and plain rows ---- */
+.mms-list { margin: 0; padding: 0; list-style: none; background: var(--mms-paper); color: var(--mms-paper-ink); border-radius: var(--mms-r); overflow: hidden; }
+.mms-opt { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--mms-s3); align-items: center; width: 100%; min-height: 60px; padding: var(--mms-s3) var(--mms-s4); border: 0; border-bottom: 1px solid var(--mms-paper-line); background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.mms-opt:last-child { border-bottom: 0; }
+.mms-opt:disabled { cursor: default; opacity: 0.5; }
+.mms-opt[aria-checked='true'] { background: rgba(255, 84, 8, 0.08); box-shadow: inset 4px 0 0 var(--mms-orange); }
+.mms-opt:focus-visible { outline-offset: -3px; }
+.mms-opt__t { font: 600 16px/1.25 var(--mms-font-ui); display: flex; align-items: center; gap: var(--mms-s2); flex-wrap: wrap; }
+.mms-opt__m, .mms-opt__d { font-size: 13px; line-height: 1.35; color: var(--mms-paper-ink-2); }
+.mms-opt__r { grid-column: 2; grid-row: 1 / span 3; display: flex; align-items: center; gap: var(--mms-s2); white-space: nowrap; font: 600 13px/1 var(--mms-font-ui); color: var(--mms-paper-ink-2); }
+.mms-radio { position: relative; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--mms-warm-light); flex: none; }
+.mms-opt[aria-checked='true'] .mms-radio { border-color: var(--mms-orange); }
+.mms-opt[aria-checked='true'] .mms-radio::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--mms-orange); }
+.mms-prow { display: flex; align-items: center; justify-content: space-between; gap: var(--mms-s3); min-height: 60px; padding: var(--mms-s2) var(--mms-s4); border-bottom: 1px solid var(--mms-paper-line); }
+.mms-prow:last-child { border-bottom: 0; }
+.mms-prow > span { font-weight: 600; }
+.mms-paper .mms-tabs, .mms-list .mms-tabs { background: var(--mms-bone); border-color: var(--mms-paper-line); min-width: 150px; }
+.mms-paper .mms-tab, .mms-list .mms-tab { color: var(--mms-paper-ink-2); min-height: 40px; }
+.mms-paper .mms-tab[aria-selected='true'], .mms-list .mms-tab[aria-selected='true'] { background: var(--mms-brown); color: var(--mms-cream); }
+
+/* ---- stars, drawn (no glyphs) ---- */
+.mms-stars { display: inline-flex; gap: 3px; }
+.mms-stars i { width: 16px; height: 16px; background: var(--mms-stone); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.mms-stars i.on { background: var(--mms-gold); }
+.mms-list .mms-stars i.on, .mms-paper .mms-stars i.on { background: #D9952B; }
+.mms-stars--big { gap: 8px; justify-content: center; }
+.mms-stars--big i { width: 34px; height: 34px; }
+
+/* ---- key caps for help screens ---- */
+.mms-keys { display: grid; grid-template-columns: auto 1fr; gap: var(--mms-s2) var(--mms-s3); align-items: center; font-size: 14px; color: var(--mms-ink-2); }
+.mms-key { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 7px; margin-right: 3px; border-radius: 6px; border: 1px solid var(--mms-line); border-bottom-width: 2px; background: var(--mms-plate-2); color: var(--mms-ink); font: 600 12px/1 var(--mms-font-mono); }
+
+/* ---- in-game buttons: 44 px icons top right; a column on a narrow screen so the score box keeps the top-left corner ---- */
+.mms-hudb { position: fixed; top: max(10px, var(--mms-safe-t)); right: max(10px, env(safe-area-inset-right, 0px)); z-index: 5; display: none; gap: var(--mms-s2); }
+.mms-hudb.on { display: flex; }
+.mms-hudb button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--mms-line); background: rgba(10, 8, 5, 0.72); color: var(--mms-cream); cursor: pointer; touch-action: manipulation; }
+.mms-hudb button:active { transform: scale(0.95); }
+@media (max-width: 599px) { .mms-hudb { flex-direction: column; } }
 
 /* ---- hub ---- */
 .mms-tiles { display: grid; grid-template-columns: 1fr; gap: var(--mms-s3); }
