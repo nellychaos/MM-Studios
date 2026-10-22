@@ -204,6 +204,14 @@ Each game keeps its own content: its stops, its achievements and how it detects 
 
 ## 7. Scout Sixes: the same pattern (the Sixes session builds it)
 
+**As built** (Sixes session, main 40eb30e, `sixes/prototype/src/progress.js`, menu Title > Series). The plan below is the approved design; the build changed these points:
+
+- Fixture 1 is at London NW8, not the nets (the nets have no innings end). Fixture 2 is at Nether Snuffling, against the club medium and the club off-spinner. Fixture 7 is at Bridgetown, against the express and the bouncer bowlers.
+- The final is a Super Over at Melbourne: 16 off 6.
+- "Out of the ground (90 m)" became "Over the long rope" (a six at Bridgetown), because the sim does not keep the carry. "Hat-trick ducker" became "Weathered the storm" (three short fast balls survived).
+- Titles: "Machine breaker" (not "Net bowler's nightmare": "Net" is taken) and "Keeper of the ashtray" (not "Little Urn winner": it shared words with the series). Both are in `NAMES.md`.
+- Every achievement is checked at the end of an innings, so a ranked Daily Field shows nothing in play. `progress.test.mjs` (15 checks) replays an innings with a full and an empty save and gets the same result.
+
 ### The series: The Little Urn Series
 
 A ladder of 7 fixtures and a final across the three grounds (Kolkata, Lord's NW8, the Melbourne Test). Each fixture is an innings against one attack with a target. Win it (meet the target) to open the next.
