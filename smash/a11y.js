@@ -1,34 +1,8 @@
-// Scout Smash access settings and checks: reduce motion, larger text and a high-contrast HUD, plus the colour and
-// contrast maths the tests use and the score line for the screen-reader live region. Each setting follows the device
-// (prefers-reduced-motion, the browser text size, prefers-contrast) until the player picks On or Off in Settings.
-// Presentation only: nothing here reaches the sim, so the rules and the daily are the same for every player.
+// Scout Smash access helpers: the HUD colours with their non-colour cues, the contrast and colour-vision maths the tests use,
+// and the score line for the screen-reader live region. The settings themselves (reduce motion, larger text, high contrast)
+// live in the core, MMStudios.access, shared with Sixes and the hub. Presentation only: nothing here reaches the sim.
 // ACCESSIBILITY.md has the audit behind it. Pure JS: it runs in the browser (window.SmashA11y) and in node (test.js).
 (function (root) {
-  const KEYS = { motion: 'sm_motion', text: 'sm_text', contrast: 'sm_contrast' };
-  const ON = { motion: 'reduce', text: 'large', contrast: 'high' }, OFF = { motion: 'full', text: 'normal', contrast: 'normal' };
-  const TEXT_SCALE = 1.25; // Larger text: the HUD and the menus at 125%
-
-  // what the device asks for; a root font of 19 px or more means the player has set a larger browser text size
-  function device(win) {
-    const mq = q => { try { return !!(win && win.matchMedia && win.matchMedia(q).matches); } catch (e) { return false; } };
-    let fs = 16; try { fs = parseFloat(win.getComputedStyle(win.document.documentElement).fontSize) || 16; } catch (e) { /* no DOM */ }
-    return { motion: mq('(prefers-reduced-motion: reduce)'), text: fs >= 19, contrast: mq('(prefers-contrast: more)') || mq('(forced-colors: active)') };
-  }
-  // get(key) reads the stored choice ('' or null = not chosen, so the device decides)
-  function read(get, dev) {
-    const out = { chosen: {} };
-    for (const k of ['motion', 'text', 'contrast']) { const v = get(KEYS[k]); out.chosen[k] = v === ON[k] || v === OFF[k]; out[k] = out.chosen[k] ? v === ON[k] : !!(dev && dev[k]); }
-    return { reduceMotion: out.motion, largeText: out.text, highContrast: out.contrast, chosen: out.chosen, textScale: out.text ? TEXT_SCALE : 1 };
-  }
-  const value = (k, on) => (on ? ON[k] : OFF[k]);
-  // the page attributes the CSS keys on (the same names are proposed for the core, so Sixes can share the rules)
-  function apply(doc, P) {
-    const h = doc.documentElement;
-    h.toggleAttribute('data-mms-motion', P.reduceMotion); if (P.reduceMotion) h.setAttribute('data-mms-motion', 'reduce');
-    h.toggleAttribute('data-mms-text', P.largeText); if (P.largeText) h.setAttribute('data-mms-text', 'large');
-    h.toggleAttribute('data-mms-contrast', P.highContrast); if (P.highContrast) h.setAttribute('data-mms-contrast', 'high');
-  }
-
   // ---- the HUD colours. Each signal has a second cue that is not colour (ACCESSIBILITY.md, colour-only signals) ----
   // phase ring: blue = POSITION (a plain ring), orange = FOOTWORK (the ring with four marks); a cream edge keeps it 3:1 on every court
   // timing ring: cream while it shrinks, green and double at the release window, magenta and dashed once it is late
@@ -73,6 +47,6 @@
     return [pts, big, games, serve].filter(Boolean).join('. ') + '.';
   }
 
-  const API = { KEYS, ON, OFF, TEXT_SCALE, device, read, value, apply, HUD, hex, lum, ratio, ratioL, over, simulate, worstDelta, scoreLine };
+  const API = { HUD, hex, lum, ratio, ratioL, over, simulate, worstDelta, scoreLine };
   if (typeof module !== 'undefined') module.exports = API; else root.SmashA11y = API;
 })(this);

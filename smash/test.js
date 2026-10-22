@@ -279,15 +279,12 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(Dl.history(store, 10).map(r => r.key).join(',') === '2026-10-25,2026-10-22,2026-10-21', 'history lists the latest daily first'); }
 
 // ---- access (a11y.js, ACCESSIBILITY.md): settings, colour-only signals, contrast, the live region ----
-{ const A = require('./a11y.js'), H = A.HUD;
-  const mem = o => k => (o[k] == null ? null : o[k]);
-  const dev = A.read(mem({}), { motion: true, text: true, contrast: false });
-  ok(dev.reduceMotion && dev.largeText && !dev.highContrast && dev.textScale === 1.25 && !dev.chosen.motion, 'each access setting follows the device until the player chooses');
-  const own = A.read(mem({ sm_motion: 'full', sm_contrast: 'high' }), { motion: true, text: false, contrast: false });
-  ok(!own.reduceMotion && own.highContrast && own.chosen.motion && own.chosen.contrast && !own.chosen.text, 'a stored choice wins over the device');
-  const fake = (q, fs) => ({ matchMedia: m => ({ matches: q.includes(m) }), getComputedStyle: () => ({ fontSize: fs + 'px' }), document: { documentElement: {} } });
-  const d = A.device(fake(['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)'], 20)), d0 = A.device(fake([], 16));
-  ok(d.motion && d.contrast && d.text && !d0.motion && !d0.contrast && !d0.text, 'device: prefers-reduced-motion, prefers-contrast and a browser text size of 19 px or more');
+{ const A = require('./a11y.js'), H = A.HUD, ACC = require('../core/mm-studios-core.js').access;
+  const mem = o => (k, v) => (v === undefined ? (o[k] == null ? null : o[k]) : (o[k] = v));
+  const dev = ACC.read(mem({}), { motion: true, text: true, contrast: false });
+  ok(dev.reduceMotion && dev.largeText && !dev.highContrast && dev.textScale === 1.25 && !dev.chosen.motion, 'each access setting follows the device until the player chooses (core MMStudios.access)');
+  const old = { sm_motion: 'full', sm_contrast: 'high' }, own = ACC.read(mem(old), { motion: true, text: false, contrast: false });
+  ok(!own.reduceMotion && own.highContrast && own.chosen.motion && !own.chosen.text && old['mms.access.motion'] === 'full', 'a Smash choice from before the core keys moves over and wins over the device');
   const pf = A.worstDelta(H.position, H.footwork), ig = A.worstDelta(H.idle, H.go), gl = A.worstDelta(H.go, H.late), il = A.worstDelta(H.idle, H.late);
   ok(pf > 40 && ig > 30 && gl > 30 && il > 30, `ring colours stay apart for protan, deutan and tritan vision (worst dE: phase ${pf.toFixed(0)}, timing ${Math.min(ig, gl, il).toFixed(0)})`);
   const courts = [0.08, 0.10, 0.12]; // measured 3D court medians (grass, hard, clay) in the broadcast camera, 2026-10-22
@@ -300,6 +297,58 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(l1.startsWith('15-love.') && l1.includes('Scout to serve') && l2.startsWith('15 all.'), `live region: "${l1}"`);
   const T = Sc.newMatch({ tiebreakOnly: true, tbTo: 7 }, 1); Sc.point(T, 0);
   ok(A.scoreLine(T, nm, Sc).startsWith('Scout 1, Bjorn Boing 0 in the tiebreak.') && !/Games/.test(A.scoreLine(T, nm, Sc)), 'live region: tiebreak points, with no games line'); }
+// ---- stats: the match log, the records and the sums (stats.js) ----
+{ const St = require('./stats.js'), Gm = require('../core/games.js'), g = Gm.get('smash');
+  const mk = () => { const mem = {}; return (k, v) => (v === undefined ? mem[k] ?? null : (mem[k] = v)); };
+  // serves: only Scout's serves that land in count; a fault or a let cancels a serve
+  const t = St.notePoint(St.tally(), [{ type: 'serve', who: 'H', speed: 55 }, { type: 'fault' }, { type: 'serve', who: 'H', speed: 40 }, { type: 'hit', who: 'O' }, { type: 'point' }], { shots: 4 });
+  ok(t.serve === 144 && t.rally === 4, `the fastest serve counts the serve in (144 km/h), not the fault (198 km/h); rally ${t.rally} shots`);
+  St.notePoint(t, [{ type: 'serve', who: 'H', speed: 60 }, { type: 'let' }, { type: 'serve', who: 'O', speed: 70 }], { shots: 1 });
+  ok(t.serve === 144 && t.rally === 4, 'a let and the opponent\'s serves do not count; a shorter rally keeps the record');
+  // a real match against the sim with the bot, as game.js counts it
+  const fmt = C.formats.shortset, M = Sc.newMatch(fmt, 0), stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 } }, tl = St.tally(), rand = Sim.rng(11);
+  let n = 0, maxServe = 0, maxRally = 0;
+  while (M.winner == null && n < 400) {
+    const S = Sim.run(C, { seed: 1000 + n * 7919, opp: 'borg', surface: 'hard', racquet: C.defaultRacquet, strings: C.defaultStrings, tension: C.defaultTension, server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) }, [], S => Sim.bot(S, { rand, noiseMs: 12, read: true }), 60);
+    n++; const R = S.result; if (!R) continue;
+    const w = R.winner, l = w === 'H' ? 'O' : 'H';
+    if (R.how === 'ace') stats[w].aces++; else if (R.how === 'double fault') stats[l].df++; else if (R.how === 'winner' || R.how === 'service winner') stats[w].winners++; else stats[l].errors++;
+    St.notePoint(tl, S.log, R); maxRally = Math.max(maxRally, R.shots);
+    let pend = null; for (const e of S.log) { if (e.type === 'serve') { if (pend) maxServe = Math.max(maxServe, Math.round(pend * 3.6)); pend = e.who === 'H' ? e.speed : null; } else if (e.type === 'fault' || e.type === 'let') pend = null; } if (pend) maxServe = Math.max(maxServe, Math.round(pend * 3.6));
+    Sc.point(M, w === 'H' ? 0 : 1);
+  }
+  const won = M.log.filter(x => x === 0).length, lost = M.log.length - won;
+  ok(M.winner != null, `a bot match against Bjorn Boing finishes (${M.log.length} points, ${M.winner === 0 ? 'won' : 'lost'})`);
+  ok(won === stats.H.aces + stats.H.winners + stats.O.df + stats.O.errors && lost === stats.O.aces + stats.O.winners + stats.H.df + stats.H.errors, `every point is an ace, a winner, a double fault or an error (${won} won, ${lost} lost)`);
+  ok(tl.serve === maxServe && tl.rally === maxRally && tl.serve > 0, `the match tally: fastest serve in ${tl.serve} km/h, longest rally ${tl.rally} shots`);
+  const store = mk(), e = St.entry({ at: '2026-10-22', mode: 'match', opp: 'borg', oppName: 'Bjorn Boing', tier: 'intermediate', surface: 'hard', format: 'shortset', won: M.winner === 0, score: M.sets.map(x => x.join('-')).join(' '), pts: [won, lost], st: stats.H, os: stats.O, tally: tl, helper: 'Hints' });
+  St.add(store, e); const back = St.load(store)[0];
+  ok(JSON.stringify(back) === JSON.stringify(e) && back.pts[0] + back.pts[1] === M.log.length && back.serve === tl.serve, 'the match log keeps the match as recorded: score, points, shots, serve and rally');
+  // 205 matches: the log keeps the last 200, the all-time numbers keep all of them
+  const s2 = mk(), opps = [['dusty', 'beginner'], ['borg', 'intermediate'], ['chomp', 'advanced'], ['steffi', 'elite']], all = [];
+  for (let i = 0; i < 205; i++) { const [o, tier] = opps[i % 4], w = i % 3 !== 0, a = i === 2 ? 9 : i % 4, x = St.entry({ at: '2026-' + (i < 100 ? '09' : '10') + '-' + String(1 + i % 28).padStart(2, '0'), mode: 'match', opp: o, oppName: C.opponents[o].name, tier, surface: 'clay', format: 'tiebreak', won: w, score: w ? '7-' + (i % 6) : (i % 6) + '-7', pts: w ? [7, i % 6] : [i % 6, 7], st: { winners: i % 7, errors: i % 5, aces: a, df: i % 2 }, tally: { serve: 150 + (i * 37) % 60, rally: 3 + (i * 13) % 20 } }); all.push(x); St.add(s2, x); }
+  const L = St.load(s2), R2 = St.records(s2);
+  ok(L.length === 200 && JSON.stringify(L[0]) === JSON.stringify(all[5]) && JSON.stringify(L[199]) === JSON.stringify(all[204]), 'the log keeps the last 200 matches, oldest first');
+  const hw = Object.values(R2.h2h).reduce((a, h) => a + h.w, 0), hl = Object.values(R2.h2h).reduce((a, h) => a + h.l, 0);
+  ok(R2.n === 205 && R2.won === all.filter(x => x.won).length && hw === R2.won && hw + hl === 205, `head to head adds up over all 205 matches (${hw} won, ${hl} lost)`);
+  ok(Object.entries(R2.h2h).every(([k, h]) => h.w === all.filter(x => x.opp === k && x.won).length && h.l === all.filter(x => x.opp === k && !x.won).length), 'the record against each opponent matches the matches played');
+  ok(R2.aces.v === 9 && R2.aces.at === all[2].at && !L.some(x => x.st.aces === 9), 'a record set in a match that left the log stays (9 aces in match 3)');
+  ok(R2.serve.v === Math.max(...all.map(x => x.serve)) && R2.serve.at === all.find(x => x.serve === R2.serve.v).at && R2.rally.v === Math.max(...all.map(x => x.rally)) && R2.rally.at === all.find(x => x.rally === R2.rally.v).at, `records: fastest serve ${R2.serve.v} km/h, longest rally ${R2.rally.v} shots, from the first match to reach them`);
+  const elite = all.filter(x => x.won && x.tier === 'elite'), bw = elite.reduce((b, x) => (!b || x.pts[0] - x.pts[1] > b.pts[0] - b.pts[1] ? x : b), null);
+  ok(R2.bestWin.tier === 'elite' && R2.bestWin.margin === bw.pts[0] - bw.pts[1] && R2.bestWin.at === bw.at, `best win: the highest tier beaten, then the widest margin (${R2.bestWin.score} v ${R2.bestWin.oppName})`);
+  const op = St.opponents(R2, C);
+  ok(op[0].opp === 'dusty' && op.reduce((a, o) => a + o.w + o.l, 0) === 205 && op.some(o => o.opp === 'pete' && o.w + o.l === 0), 'head to head lists every opponent by tier, the unplayed ones at 0-0');
+  // shot trend: last 10 against the 10 before
+  const sh = St.shots(L), last = L.slice(-10), prev = L.slice(-20, -10), avg = (A, k) => A.reduce((a, x) => a + x.st[k], 0) / A.length;
+  ok(sh.every(s => Math.abs(s.last - avg(last, s.key)) < 1e-9 && Math.abs(s.before - avg(prev, s.key)) < 1e-9 && Math.abs(s.all - avg(L, s.key)) < 1e-9 && s.series.join() === last.map(x => x.st[s.key]).join()), 'shots per match: the last 10, the 10 before and all, with the 10 values in order');
+  const sw = St.shots(L.slice(0, 20).map((x, i) => Object.assign({}, x, { st: { winners: i < 10 ? 1 : 3, errors: i < 10 ? 1 : 3, aces: 2, df: 0 } })));
+  ok(sw[0].dir === 1 && sw[0].better === 1 && sw[1].dir === 1 && sw[1].better === -1 && sw[2].dir === 0, 'the trend: more winners is better, more errors is worse, no change has no arrow');
+  // the daily numbers now come from the core (MMStudios.dailyStats, checked in core/conformance.js); Smash's day states
+  const Mc = require('../core/mm-studios-core.js'), D = Mc.dailyStats([{ key: '2026-10-21', won: true, score: [7, 5], log: [] }, { key: '2026-10-22', won: false, score: [2, 1], log: [], abandoned: true }], '2026-10-22', 'smash');
+  ok(D.wins === 1 && D.cal[29].state === 'left' && D.cal[28].state === 'won' && D.current === 2, 'daily: a go left early is not a win, and the calendar shows it as left early');
+  // drills: stars and total
+  const DR = St.drills({ rally: 9, high: 5, short: 4 }, C);
+  ok(DR.stars === 4 && DR.max === Object.keys(C.drills).length * 3 && DR.list.find(d => d.id === 'short').stars === 0 && DR.list.find(d => d.id === 'drop').best === null, `drills: ${DR.stars} of ${DR.max} stars`); }
 // ---- the cast (CAST.md): every opponent is a character, and every reaction clip is in the Smash clip file ----
 { const fs = require('fs'), path = require('path'), glb = fs.readFileSync(path.join(__dirname, 'assets/scout/scout_clips.glb'));
   const clips = new Set(JSON.parse(glb.slice(20, 20 + glb.readUInt32LE(12))).animations.map(a => a.name));

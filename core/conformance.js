@@ -174,6 +174,23 @@ if (Smash) {
     const sx = X.stats('2026-10-08'); ok(sx.wins === null && sx.rate === null && sx.cal[29].state === 'played' && sx.best.runs === 30, 'Sixes stats: no wins in a solo innings, a day is played, best by runs');
     const be2 = mem(); be2('ss_streak', '9'); be2('ss_streak_day', '2026-10-07'); const X2 = M.localStore({ game: 'sixes', backend: be2, now }); await X2.save({ key: '2026-10-08', runs: 5, wkts: 3, balls: 6 });
     ok(X2.stats('2026-10-08').current === 10 && X2.stats('2026-10-08').longest === 10, 'stats carry the old Sixes streak, the same as the title screen'); }
+  // ---- access settings (MMStudios.access) ----
+  { const A = M.access, be = mem();
+    ok(A.read(be, { motion: true, text: false, contrast: false }).reduceMotion && !A.read(be, {}).reduceMotion, 'access follows the device until the player picks');
+    A.set(be, 'motion', false); ok(!A.read(be, { motion: true }).reduceMotion && A.read(be, {}).chosen.motion, "the player's Off beats the device");
+    A.set(be, 'motion', null); ok(A.read(be, { motion: true }).reduceMotion, 'clearing the choice follows the device again');
+    const old = mem(); old('sm_text', 'large'); const P = A.read(old, {}); ok(P.largeText && P.textScale === 1.25 && old('mms.access.text') === 'large', 'the old Smash setting moves to mms.access.text once'); }
+  { // the design system keeps its contrast (WCAG 2.2) on the worst background: a white scene behind the scrim or the plate
+    const A = M.access, css = require('fs').readFileSync(path.join(__dirname, 'brand/mm-studios.css'), 'utf8');
+    const tok = n => { const m = new RegExp('--mms-' + n + ':\\s*([^;]+);').exec(css); return m && m[1].trim(); }, alpha = v => +/rgba\([^)]*,\s*([\d.]+)\)/.exec(v)[1];
+    const W = '#ffffff', scrim = A.over('#0A0805', alpha(tok('scrim')), W), plate = A.over('#0A0805', alpha(tok('plate')), W), bug = A.over('#0A0805', alpha(tok('bug-plate')), W), cream = '#F2EBE8';
+    const r = (f, b) => Math.round(A.ratio(f, b) * 100) / 100, ink3 = tok('ink-3'), BUG3 = '#A0938F';
+    const list = [['ink-2 text on the scrim', r('#C2BAB8', scrim), 4.5], ['ink-3 text on a plate', r(ink3, plate), 4.5], ['cream text on a plate', r(cream, plate), 4.5], ['scorebug dim numbers', r(BUG3, bug), 4.5],
+      ['Easter Brown on the orange button', r('#0A0805', '#FF5408'), 4.5], ['radio ring on paper', r('#877A78', cream), 3], ['gold star on paper', r('#A86A12', cream), 3], ['brown focus ring on paper', r('#0A0805', cream), 3], ['cocoa text on paper', r('#664D47', cream), 4.5]];
+    const bad = list.filter(([, v, need]) => v < need);
+    ok(!bad.length, 'contrast holds: ' + list.map(([n, v]) => `${n} ${v}`).join(', ') + (bad.length ? ' | TOO LOW: ' + bad.map(b => b[0]).join(', ') : '')); }
+  { const g = M.Games.get('smash'), x = M.Games.get('sixes');
+    ok(g.stripText({ log: [0, 1, 0, 0] }) === 'Scout won 3 of 4 points' && x.stripText({ log: [4, 6, 0, 'W', 1, 'W2'] }) === '6 balls: 1 four, 1 six, 2 wickets', 'the result strip has a sentence for screen readers in both games'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
