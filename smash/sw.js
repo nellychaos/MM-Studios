@@ -9,7 +9,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => !k.startsWith(VERSION + '-')).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 
-const isArt = u => /\/assets\//.test(u.pathname) || /\.(glb|webp|png|jpg|svg|woff2|mp3|ogg|m4a|wav)$/.test(u.pathname) || u.host === 'cdn.jsdelivr.net' || u.host === 'fonts.gstatic.com';
+const isArt = u => /\/assets\//.test(u.pathname) || /\.(glb|webp|png|jpg|svg|woff2|mp3|ogg|m4a|wav)$/.test(u.pathname) || u.host === 'fonts.gstatic.com';
 
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
