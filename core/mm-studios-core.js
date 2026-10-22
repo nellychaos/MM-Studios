@@ -3,7 +3,7 @@
 // Plain JS, no DOM, no dependencies. Browser global: window.MMStudios. Node: require('./mm-studios-core.js').
 // Needs core/games.js loaded first (browser) or next to it (Node).
 (function (root) {
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const Games = typeof module !== 'undefined' ? require('./games.js') : root.MMStudiosGames;
 
   // ---- hashing and randomness (bit-identical to the Smash daily and sim) ----

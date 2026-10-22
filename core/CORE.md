@@ -2,7 +2,9 @@
 
 The shared platform for MM Studios games: Scout Sixes (cricket) and Scout Smash (tennis). One daily-challenge model, one player across all games, one set of boards and clubs, and one design system. Written so the Grok bot that builds Sixes can adopt it without access to this repo. The plan behind it is `PLATFORM.md`.
 
-Version 0.2.0 (2026-10-21).
+Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static builds, the `afterCard` slot, the leave rule (`running`, `leave`, `onResume`), the shared screen parts, the scorebug spec, Sixes run-outs (`W<n>`), dated daily pools, and the guide kit.
+
+**Caching:** a game's service worker must load `core/*.js` and `core/brand/*.css` network first, like its own code. Only fonts, images and audio may come from the cache first. Otherwise a player keeps an old core after a deploy.
 
 ## What is in it
 
