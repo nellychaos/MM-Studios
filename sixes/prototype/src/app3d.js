@@ -81,7 +81,7 @@ function warmVenue(vid, q) { const key = vid + '|' + q; if (warmed[key]) return;
   vis.forEach(o => { o.visible = false; }); // the program list is collected synchronously; restore visibility at once
   Promise.race([pr, new Promise(r => setTimeout(r, 8000))]).then(fin, fin); }
 window.__sceneReady = () => { const G = window.__G, vid = (G && G.venue) || C0.defaultVenue; return !!(window.SCOUT_3D_READY && fieldDir && !stadiumBusy && venueBuilt === vid && qualityBuilt === stadiumQuality && warmed[vid + '|' + stadiumQuality]); };
-if (url.has('debug') || url.has('perf')) window.__r3scene = scene;
+if (url.has('debug') || url.has('perf')) { window.__r3scene = scene; window.__r3venue = venueScene; }
 window.__r3info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, texs: renderer.info.memory.textures, progs: renderer.info.programs ? renderer.info.programs.length : 0 });
 window.__warmState = () => ({ warmed: Object.keys(warmed), busy: stadiumBusy, venueBuilt, qualityBuilt, warmBusy });
 // veil: covers the pitch while the ground is building/warming once an innings has started (the sim is held, see main.js)
@@ -108,6 +108,14 @@ const hzTrack = { S: null, tick: 0, hz: 0, v: 0 }; // v26 shuffle velocity for t
 const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball);
 const ballDeco = decorateBall(THREE, ball, { color: null, outline: CRICKET_BALL.red.outline }); const seam = { rotation: new THREE.Euler(), material: { color: new THREE.Color() } }; // the old seam ring is gone (the texture carries the seam)
 const ballShadow = blob(0.22, 0.85); scene.add(ballShadow);
+// one draw call for every player's blob shadow (phones: the draw-call budget). playerBlob(r) returns a stand-in Object3D that the
+// callers move and hide as before; syncBlobs() copies the visible stand-ins into the instanced mesh just before the render
+const blobProxies = [], _bm = new THREE.Matrix4(), _bs = new THREE.Vector3();
+const blobMesh = (() => { const t = canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), 24); m.renderOrder = 1; m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
+function playerBlob(r) { const o = new THREE.Object3D(); o.position.z = 0.02; o.userData.r = r; blobProxies.push(o); return o; }
+function syncBlobs() { let n = 0; for (const o of blobProxies) { if (!o.visible || !o.parent || n >= blobMesh.instanceMatrix.count) continue; _bm.compose(o.position, o.quaternion, _bs.copy(o.scale).multiplyScalar(o.userData.r)); blobMesh.setMatrixAt(n++, _bm); }
+  blobMesh.count = n; blobMesh.instanceMatrix.needsUpdate = true; window.__blobs = n; }
 // faint ball trail (Line of recent positions)
 const trailN = 22; const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 3), 3));
 const trailMat = new THREE.LineBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.45, depthWrite: false }); const ballTrail = new THREE.Line(trailGeo, trailMat); ballTrail.frustumCulled = false; scene.add(ballTrail);
@@ -116,11 +124,11 @@ let scoutShadow = null; const stumps = createStumps(THREE, scene, C0, t3, toon);
 // the bowler's-end stumps: the kit set, static (the striker's end above keeps its physics for the bowled clatter). The kit is Y-up.
 const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group); if (matchMedia('(pointer: coarse)').matches) farStumps.group.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.BackSide) o.visible = false; });
 function bootActors() {
-  fieldDir = createFieldDirector(scene, C0, Sim, t3, blob); window.__fieldDir = fieldDir;
-  castDir = createCastDirector(scene, C0, t3, blob); window.__castDir = castDir;
-  bowlerDir = createBowler(scene, t3, blob); window.__bowlerDir = bowlerDir;
+  fieldDir = createFieldDirector(scene, C0, Sim, t3, playerBlob); window.__fieldDir = fieldDir;
+  castDir = createCastDirector(scene, C0, t3, playerBlob); window.__castDir = castDir;
+  bowlerDir = createBowler(scene, t3, playerBlob); window.__bowlerDir = bowlerDir;
   scout = useScoutMesh() ? buildScoutMesh() : buildScout(); scene.add(scout.group);
-  scoutShadow = blob(0.45, 0.4); scene.add(scoutShadow);
+  scoutShadow = playerBlob(0.45); scene.add(scoutShadow);
   if (rigReady()) { batter = makeRabbit(scene, 'scout'); scout.group.visible = false; } // the new rig bats; the old rabbit only supplies the stance spot
 }
 // ---------- the batter on the shared rig: the stroke clip for the sim's stroke, timed by the sim, the bat warped onto the ball ----------
@@ -303,6 +311,7 @@ window.__render3d = (G, cam, C) => {
   else if (window.__netsFade) window.__netsFade(camera);
   if (!NETS) lodFielders();
   renderer.info.autoReset = false; renderer.info.reset(); // count both passes (__r3info is the whole frame)
+  syncBlobs();
   if (venue3) { renderer.render(venueScene, venueCam); renderer.autoClear = false; renderer.render(scene, camera); renderer.autoClear = true; }
   else renderer.render(scene, camera);
   window.__lastFrame = { fam: fr.fam, phase: fr.phase };
