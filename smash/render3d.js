@@ -17,7 +17,7 @@ const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 const SCOUT_SCALE = 1.45;
 const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0, BANDS_AT = 0.0;
 let renderer, scene, camera, keyLight, C, K, meta, gltfSrc;
-let venue = null, worldKey = '', ballKey = '', isTouch = false, ball, ballDeco, ballShadow, trail, parts;
+let phaseRing = null, venue = null, worldKey = '', ballKey = '', isTouch = false, ball, ballDeco, ballShadow, trail, parts;
 const players = {};
 // phones: a weak signal can drop a download, so each file gets three tries with a pause between them
 const retry = async (fn, tries = 3) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 1200 * (i + 1))); } } };
@@ -57,7 +57,7 @@ const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: OUTLI
   m.customProgramCacheKey = () => (crease ? 'scout-hull-crease' : 'scout-hull'); return m; };
 const hullMat = hullFor(false), hullMatCrease = hullFor(true);
 
-// recolour the palette texture for the opponent (cream fur instead of orange)
+// recolour the palette texture for an opponent: the orange fur and the inner-ear swatches take the opponent's `look` (config.js)
 function recolour(tex, fur, inner) {
   const img = tex.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
   const c2 = cv.getContext('2d'); c2.drawImage(img, 0, 0); const d = c2.getImageData(0, 0, cv.width, cv.height), a = d.data;
@@ -67,14 +67,14 @@ function recolour(tex, fur, inner) {
 }
 
 function makePlayer(who) {
-  const root = SkeletonUtils.clone(gltfSrc.scene), meshes = []; let face = null;
+  const root = SkeletonUtils.clone(gltfSrc.scene), meshes = [], fur = []; let face = null;
   root.traverse(o => { if (o.isMesh) meshes.push(o); });
   for (const o of meshes) {
     o.frustumCulled = false;
     if (o.name.startsWith('Scout_Face')) { const m = o.material; face = o; o.material = new THREE.MeshBasicMaterial({ map: m.map, transparent: m.transparent, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); continue; }
     if (/^prop_(bat|racquet)/.test(o.name) || o.parent && /^prop_(bat|racquet)/.test(o.parent.name)) { o.visible = false; continue; } // the kit racquet (kit3d.js) replaces prop_racquet
-    let map = o.material.map; if (who === 'O' && map && !o.name.startsWith('prop_')) map = recolour(map, '#d9cfc4', '#efe6dc');
-    const crease = !!o.geometry.attributes._outline; o.material = toonFrom(map, crease);
+    const map = o.material.map, crease = !!o.geometry.attributes._outline; o.material = toonFrom(map, crease);
+    if (who === 'O' && map && !o.name.startsWith('prop_')) fur.push({ m: o.material, map });
     const h = o.clone(); h.material = crease ? hullMatCrease : hullMat; h.frustumCulled = false; o.parent.add(h);
   }
   const holder = new THREE.Group(); holder.add(root); holder.scale.setScalar(SCOUT_SCALE); scene.add(holder);
@@ -83,8 +83,18 @@ function makePlayer(who) {
   const rt = new ScoutRuntime(THREE, root, meta);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42 * SCOUT_SCALE, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.006; scene.add(shadow);
-  return { who, holder, root, mixer, acts, rt, face, shadow, w: {}, blinkT: 0, cur: 'idle', socket: root.getObjectByName('hand_R_prop'), racquet: null, racquetKey: null };
+  return { who, holder, root, mixer, acts, rt, face, shadow, w: {}, blinkT: 0, cur: 'idle', socket: root.getObjectByName('hand_R_prop'), racquet: null, racquetKey: null,
+    fur, looks: new Map(), lookKey: null, mv: { yaw: null, cyc: 0, gait: 'walk', prevSp: 0, act: null } };
 }
+// the opponent's fur and inner ears (config.js opponents[id].look); each look is made once and kept
+function setLook(pl, look) {
+  const key = look ? look.fur + look.inner : ''; if (key === pl.lookKey || !pl.fur.length) return; pl.lookKey = key;
+  for (const f of pl.fur) {
+    let t = f.map; if (look) { const k = key + f.map.uuid; t = pl.looks.get(k); if (!t) { t = toonTex(recolour(f.map, look.fur, look.inner)); pl.looks.set(k, t); } }
+    f.m.map = t;
+  }
+}
+const toonTex = t => { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
 
 // ---- the venue: court, net, stadium, crowd and sky come from venue3d.js (art/venues/STYLE.md); rebuilt when the surface changes.
 // It also turns the stadium at the change of ends, hides the stand the camera sits in, and sets the fog, clear colour and key light.
@@ -105,16 +115,22 @@ R.init = async (canvas, cfg) => {
     keyLight = new THREE.DirectionalLight(0xffffff, Math.PI); keyLight.position.set(-6, 14, 8); scene.add(keyLight, keyLight.target);
     meta = await retry(() => fetch('assets/scout/scout_anims.json').then(r => { if (!r.ok) throw new Error('anims ' + r.status); return r.json(); }));
     const touch = isTouch = matchMedia('(pointer: coarse)').matches;
-    // phones: the light mesh plus the clips-only file; the full model if either is missing
-    const loader = new GLTFLoader(), full = 'assets/scout/scout.glb';
-    if (touch) {
-      const [lod, clips] = await Promise.all([retry(() => loader.loadAsync('assets/scout/scout_lod1.glb')).catch(() => null), retry(() => loader.loadAsync('assets/scout/scout_clips.glb')).catch(() => null)]);
-      if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
-      gltfSrc = lod && lod.animations.length ? lod : await retry(() => loader.loadAsync(full));
-    } else gltfSrc = await retry(() => loader.loadAsync(full));
+    // a mesh-only LOD (lod0 on desktop, the lighter lod1 on phones) plus the Smash clip file; the full model if either is missing
+    const loader = new GLTFLoader(), full = 'assets/scout/scout.glb', mesh = touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout_lod0.glb';
+    const [lod, clips] = await Promise.all([retry(() => loader.loadAsync(mesh)).catch(() => null), retry(() => loader.loadAsync('assets/scout/scout_clips.glb')).catch(() => null)]);
+    if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
+    gltfSrc = lod && lod.animations.length ? lod : await retry(() => loader.loadAsync(full));
     players.H = makePlayer('H'); players.O = makePlayer('O');
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball);
     ballDeco = decorateBall(THREE, ball); // the ball owns its hue, with a 1.5 px dark ring (STYLE.md 3.1)
+    // x-ray: where Scout (or anything) stands between the camera and the ball, a see-through ball with a dark rim shows
+    // through, so a ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
+    const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));
+      m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); };
+    xray(0x1b2208, 0.55, 1.3, 10); xray(0xe6ff3a, 0.7, 1.0, 11);
+    // Scout's phase ring (blue POSITION, orange FOOTWORK) on the court: depth-tested, so Scout stands in front of it
+    phaseRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48), new THREE.MeshBasicMaterial({ color: 0x6cc4ff, transparent: true, opacity: 0.85, depthWrite: false }));
+    phaseRing.rotation.x = -Math.PI / 2; phaseRing.visible = false; scene.add(phaseRing);
     ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30 * 3), 3));
     trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xdef55a, transparent: true, opacity: 0.35 })); scene.add(trail);
@@ -156,44 +172,113 @@ function strokeState(pl, P, S, hz) {
   else if (A && S.tick - A.tick < (A.dur + 0.9) * hz) { t0 = A.tick; dur = A.dur; name = pl.stroke && pl.stroke.tick === A.tick ? pl.stroke.name : A.serve ? 'serve' : A.fore !== false ? 'forehand' : 'backhand'; }
   if (t0 == null) return null;
   if (!pl.acts[name]) name = name === 'serve' ? 'serve' : /bh|backhand/.test(name) ? 'backhand' : 'forehand'; // a model without the newer clips
-  return { name, elapsed: (S.tick - t0) / hz, dur };
+  return { name, elapsed: (S.tick - t0) / hz, dur, t0 };
+}
+// ---- movement (art/scout/RIGGING.md section 4). The movement clips run in place and the sim moves the root.
+// walk, run and sprint by ground speed: each cycle stores its ground `speed` at 1.0x, so the rate is the sim speed over
+// speed x SCOUT_SCALE and the feet do not slide. Moving backwards at a walking pace plays the walk in reverse, facing the net.
+const MOVE_SP = 0.35, BACK_SP = 2.2;
+const SLIDE = { dec: 7, sp: 1.5, hold: 0.3 };            // clay: the venue's slide-mark rule (venue3d.js footprints); the clip holds before the fall
+const TURN = { dec: 9, sp: 4.0, brake: 0.2, ground: 0.333, rate: 2.4 }; // run_turn: a hard stop from a sprint plays the braking steps (to `brake`); the lunge and the hop-turn play only if the run reverses
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const headingOf = (vx, vy) => Math.atan2(vx, -vy);       // the holder yaw that faces the sim direction (vx, vy); the model faces +Z
+const clipDur = (pl, n) => pl.acts[n] ? pl.acts[n].getClip().duration : 1;
+function gaitFor(cur, sp) {                              // with hysteresis, so the gait does not flicker at a threshold
+  if (cur === 'sprint') return sp > 2.3 ? 'sprint' : sp > 0.9 ? 'run' : 'walk';
+  if (cur === 'run') return sp > 2.7 ? 'sprint' : sp > 0.8 ? 'run' : 'walk';
+  return sp > 2.7 ? 'sprint' : sp > 1.0 ? 'run' : 'walk';
+}
+// the sim dive (P.diveUntil, P.downUntil, P.diveDir): dive_L or dive_R from the dive start, so the clip's contact (0.40 s) lands at
+// the end of the dive and its get-up near P.downUntil. It wins over the dive's own block swing; a new stroke after the dive wins over it.
+function diveState(pl, P, S, sk, sp) {
+  if (!(P.diveUntil >= 0)) return null;
+  const hz = C.hz, t0 = P.diveUntil - Math.round(C.foot.dive.dur * hz), t = (S.tick - t0) / hz, m = pl.mv;
+  if (t < 0) return null;
+  if (m.diveT0 !== t0) { // which side, once per dive: the key's direction, else where the ball is (dive_L is Scout's left)
+    const dx = P.diveDir === 'a' ? -1 : P.diveDir === 'd' ? 1 : (S.ball ? S.ball.x : P.plan ? P.plan.px : P.x) - P.x;
+    m.diveT0 = t0; m.diveName = dx * P.f > 0 ? 'dive_R' : 'dive_L';
+  }
+  const name = m.diveName; if (!pl.acts[name] || t >= clipDur(pl, name)) return null;
+  if (S.tick >= P.downUntil && (sp > 0.8 || (sk && sk.t0 > P.downUntil))) return null;
+  return { name, time: t };
 }
 function updatePlayer(pl, P, S, st, ov, dt) {
-  const G = st.G, hz = C.hz, now = st.now, vis = G.vis[pl.who] || {}, mood = G.vis.mood[pl.who], mt = mood ? (now - mood.t0) / 1000 : 9;
+  const G = st.G, hz = C.hz, now = st.now, vis = G.vis[pl.who] || {}, mood = G.vis.mood[pl.who], mt = mood ? (now - mood.t0) / 1000 : 9, m = pl.mv;
   const x = ov ? ov.x : P.x, y = ov ? ov.y : P.y, f = ov ? ov.f : P.f, vx = ov ? ov.vx : P.vx, vy = ov ? ov.vy : P.vy, sp = Math.hypot(vx, vy);
-  pl.holder.position.copy(v3(x, y, 0)); pl.holder.rotation.set(0, f > 0 ? Math.PI : 0, 0);
+  // movement runs on sim time (slow motion and pause stop the feet too); the walk round the net at the change of ends on real time
+  const dts = ov ? dt : Math.max(0, Math.min(0.1, (S.tick - (m.tick ?? S.tick)) / hz)); m.tick = S.tick;
+  const dec = dts > 0.004 ? (m.prevSp - sp) / dts : 0, yawNet = f > 0 ? Math.PI : 0, hv = headingOf(vx, vy);
+  if (m.yaw == null) m.yaw = yawNet;
+  pl.holder.position.copy(v3(x, y, 0));
   pl.shadow.position.set(x, 0.006, -y);
-  // which clip
-  const sk = ov ? null : strokeState(pl, P, S, hz); let name = 'idle', time = (now / 1000) % 2, contact = null;
-  if (sk && pl.acts[sk.name]) {
+  // which clip: a stroke, then the dive, then a reaction after the point, then a turn or a clay slide, then walk / run / sprint, then the ready loop
+  let sk = ov ? null : strokeState(pl, P, S, hz); const dv = ov ? null : diveState(pl, P, S, sk, sp);
+  if (sk && sk.elapsed > sk.dur + 0.3 && sp > 1.2) sk = null; // after contact and a short follow-through, the run back wins
+  let name = 'idle', time = (now / 1000) % 2, contact = null, hands = null, yawT = yawNet, turnK = 10, fade = null, look = !!S.ball && !ov;
+  if (dv) {
+    name = dv.name; time = dv.time; m.act = null; turnK = 18; look = false;
+    if (S.ball && Math.abs(time - 0.4) < 0.3) hands = [{ event: 'contact', hand: 'R', target: v3(S.ball.x, S.ball.y, S.ball.z) }];
+  } else if (sk && pl.acts[sk.name]) {
     const cm = meta.clips[sk.name], tc = cm.contact_time ?? (cm.contact || 20) / meta.fps;
-    time = sk.elapsed < sk.dur ? (sk.elapsed / sk.dur) * tc : tc + (sk.elapsed - sk.dur); name = sk.name;
+    time = sk.elapsed < sk.dur ? (sk.elapsed / sk.dur) * tc : tc + (sk.elapsed - sk.dur); name = sk.name; m.act = null; turnK = 18;
     if (Math.abs(time - tc) < 0.25 && S.ball) contact = v3(S.ball.x, S.ball.y, S.ball.z);
-  } else if ((now - (vis.hopT || -1e9)) < 600 && pl.acts.split_step) { name = 'split_step'; time = (now - vis.hopT) / 1000; }
-  else if (S.phase === 'play' || S.phase === 'toss' || (S.phase === 'ready' && S.server !== pl.who)) { name = pl.acts.ready ? 'ready' : 'idle'; time = (now / 1000) % (pl.acts[name] ? pl.acts[name].getClip().duration : 2); }
-  else time = (now / 1000) % (pl.acts.idle ? pl.acts.idle.getClip().duration : 2);
+  } else {
+    const rc = mood && mood.how !== 'let' ? (mood.v > 0 ? 'celebrate' : /out|net|fault|in, but/.test(mood.how) ? 'groan' : 'dejected') : null;
+    // a hard stop from a run: on clay a slide (the venue stamps its marks by the same rule), elsewhere the braking steps of run_turn
+    if (!m.act && sp > MOVE_SP * 0.5) {
+      if (st.surface === 'clay' && dec > SLIDE.dec && m.prevSp > SLIDE.sp && pl.acts.slide) m.act = { kind: 'slide', t: 0, y0: hv };
+      else if (st.surface !== 'clay' && dec > TURN.dec && m.prevSp > TURN.sp && pl.acts.run_turn) m.act = { kind: 'turn', t: 0, y0: hv, rate: Math.min(2.5, Math.max(0.8, TURN.brake / Math.max(0.08, sp / Math.max(dec, 12)))), hold: 0 };
+    }
+    const a = m.act, rev = a && vx * Math.sin(a.y0) - vy * Math.cos(a.y0) < -0.25; // moving back along the run it braked from
+    if (a && a.kind === 'turn') {
+      if (!a.turning) { a.t = Math.min(TURN.brake, a.t + dts * a.rate); if (a.t >= TURN.brake) a.hold += dts; if (rev) a.turning = true; }
+      else a.t += dts * TURN.rate;
+      if (!a.turning && (a.hold > 0.1 || (sp > m.prevSp && sp > 2 && Math.cos(hv - a.y0) > 0.5))) m.act = null;   // a stop, not a turn (or it ran on)
+      else if (a.t >= clipDur(pl, 'run_turn')) { m.act = null; m.yaw = wrapA(a.y0 + Math.PI); fade = 1; }      // turned: the root yaw is 180, hand over to the run at once
+      else { name = 'run_turn'; time = a.t; yawT = a.y0; turnK = 30; }
+    } else if (a && a.kind === 'slide') {
+      a.t += dts; if ((a.t > 0.25 && (sp < 0.3 || (sp > 1.2 && sp > m.prevSp))) || a.t > 0.45) m.act = null; // stopped, running again, or done
+      else { name = 'slide'; time = Math.min(a.t, SLIDE.hold); yawT = a.y0; turnK = 30; }
+    }
+    if (m.act) { /* the turn or slide above */ }
+    else if (rc && pl.acts[rc] && sp < 0.8 && (m.react === mood.t0 ? now - m.reactAt < (clipDur(pl, rc) + 0.4) * 1000 : mt < 2)) {
+      if (m.react !== mood.t0) { m.react = mood.t0; m.reactAt = now; } // the reaction starts once the player is at rest (players often jog back first)
+      name = rc; time = (now - m.reactAt) / 1000; look = false;
+    }
+    else if (sp > MOVE_SP) {
+      const rel = wrapA(hv - yawNet), back = Math.abs(rel) > 2.0 && sp < BACK_SP, g = back ? 'walk' : gaitFor(m.gait, sp);
+      if (pl.acts[g] && meta.clips[g].speed) {
+        m.gait = g; const d = clipDur(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
+        m.cyc = ((m.cyc + (back ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = m.cyc * d;
+        yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hv + Math.PI - yawNet))) : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
+      }
+    }
+    if (name === 'idle') {
+      if ((now - (vis.hopT || -1e9)) < 600 && pl.acts.split_step) { name = 'split_step'; time = (now - vis.hopT) / 1000; }
+      else if (S.phase === 'play' || S.phase === 'toss' || (S.phase === 'ready' && S.server !== pl.who)) { name = pl.acts.ready ? 'ready' : 'idle'; time = (now / 1000) % clipDur(pl, name); }
+      else time = (now / 1000) % clipDur(pl, 'idle');
+    }
+  }
+  if (dts > 0) m.prevSp = sp;
+  if (fade !== 1) m.yaw = wrapA(m.yaw + wrapA(yawT - m.yaw) * (1 - Math.exp(-turnK * dt)));
+  pl.holder.rotation.set(0, m.yaw, 0);
   pl.rt.restore(name); // the rig skips the first frame of a new clip by itself
-  setClip(pl, name, time, name === pl.cur ? 0.35 : 0.25);
+  setClip(pl, name, time, fade ?? (name === pl.cur ? 0.35 : 0.25));
   pl.mixer.update(0);
-  // a running bob and waddle on top (the model has no run clip yet)
-  if (sp > 0.6 && !sk) { vis.ph3 = (vis.ph3 || 0) + sp * dt * 2.6; pl.holder.position.y += Math.abs(Math.sin(vis.ph3)) * 0.05 * Math.min(1, sp / 4); pl.holder.rotation.z = Math.sin(vis.ph3) * 0.07 * Math.min(1, sp / 4); }
-  // dive: on the floor
-  if (!ov && S.tick < P.downUntil && S.tick > P.diveUntil && P.diveUntil >= 0) { const s = P.diveDir === 'a' ? -1 : 1; pl.holder.rotation.z = s * f * 1.35; pl.holder.position.y = 0.25; }
-  // celebrate hops, dejected head
-  if (mood && mood.v > 0 && mt < 1.3) pl.holder.position.y += Math.abs(Math.sin(mt * 10)) * 0.12;
-  const look = S.ball && !ov ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
-  if (mood && mood.v < 0 && mt < 1.6 && look) look.set(x, 0, -y - f * 1.2);
-  pl.rt.apply(dt, { clip: sk ? name : null, time, contactTarget: contact, lookTarget: look, warp: !!contact && !R.noWarp, look: !!look && !sk && !R.noLook, springs: true });
+  const lookAt = look ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
+  const rigClip = sk && name === sk.name || hands ? name : null;
+  pl.miss = pl.rt.apply(dt, { clip: rigClip, time, contactTarget: contact, handTargets: hands, lookTarget: lookAt, warp: !!(contact || hands) && !R.noWarp, look: !!lookAt && !rigClip && !R.noLook, springs: true });
   // face: focus in play, happy or sad after a point, blink now and then
   if (pl.face && pl.face.morphTargetDictionary) {
     const d = pl.face.morphTargetDictionary, inf = pl.face.morphTargetInfluences, set = (k, v) => { if (d[k] != null) inf[d[k]] += (v - inf[d[k]]) * 0.25; };
-    const won = mood && mood.v > 0 && mt < 1.8, lost = mood && mood.v < 0 && mt < 1.8, focus = !won && !lost && (S.phase === 'play' || S.phase === 'toss');
+    const won = mood && mood.v > 0 && (mt < 1.8 || name === 'celebrate'), lost = mood && mood.v < 0 && (mt < 1.8 || name === 'groan' || name === 'dejected'), focus = !won && !lost && (S.phase === 'play' || S.phase === 'toss');
     set('happy', won ? 1 : 0); set('mouth_smile', won ? 1 : 0); set('sad', lost ? 1 : 0); set('mouth_frown', lost ? 0.8 : 0); set('focus', focus ? 0.7 : 0);
     pl.blinkT -= dt; if (pl.blinkT < -0.12) pl.blinkT = 2 + Math.random() * 3; if (d.blink != null) inf[d.blink] = pl.blinkT < 0 ? 1 : 0;
   }
 }
 R.stats = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, venue: venue && venue.info() });
-R.debug = () => ({ H: players.H && { cur: players.H.cur, w: players.H.w }, O: players.O && { cur: players.O.cur, w: players.O.w } });
+const dbg = pl => pl && { cur: pl.cur, w: pl.w, yaw: pl.mv.yaw, gait: pl.mv.gait, act: pl.mv.act && pl.mv.act.kind, actT: pl.mv.act && pl.mv.act.t, look: pl.lookKey, miss: pl.miss, warp: pl.rt.lastWarp };
+R.debug = () => ({ H: dbg(players.H), O: dbg(players.O) });
 
 R.render = st => {
   if (!R.ready) return;
@@ -205,9 +290,13 @@ R.render = st => {
   // kit: each player's racquet and strings, and the venue's ball (the practice ball for drills and the machine)
   const opp = G.practice ? null : C.opponents[G.cur.opp];
   setRacquet(players.H, G.sel.racquet, G.sel.strings); setRacquet(players.O, opp && !opp.machine ? opp.racquet : null, opp && opp.strings);
+  setLook(players.O, (opp || C.opponents.machine).look); // each opponent's fur and inner ears; the ball machine's feeder has its own
   const bk = ballFor(key, G.practice ? 'practice' : 'match'); if (bk !== ballKey) { ballKey = bk; if (ball.material.map) ball.material.map.dispose(); ball.material.dispose(); ball.material = ballMaterial(THREE, bk); }
   camera.fov = cam.fov; camera.aspect = W / H; camera.up.copy(v3(cam.up[0], cam.up[1], cam.up[2])); camera.position.copy(v3(...cam.p)); camera.lookAt(v3(...cam.t)); camera.updateProjectionMatrix();
+  if (R.camHook) R.camHook(camera, players); // debug: a close camera on a player for scripted checks (like R.noWarp)
   venue.update(dt, { G, S, now, score: st.score, W, H, camera }); // net, scoreboard, marks, crowd, ends, stand hiding
+  const rc = G.vis.ringH; G.vis.ringH = null; phaseRing.visible = !!rc && !walk; // game.js sets it each frame from the overlay pass
+  if (rc) { phaseRing.material.color.set(rc); phaseRing.position.set(S.pl.H.x, 0.012, -S.pl.H.y); }
   updatePlayer(players.H, S.pl.H, S, st, walk && walk.H, dt); updatePlayer(players.O, S.pl.O, S, st, walk && walk.O, dt);
   const B = S.ball, showBall = !!B && !walk;
   ball.visible = ballShadow.visible = showBall;
