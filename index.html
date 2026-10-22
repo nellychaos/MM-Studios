@@ -68,6 +68,7 @@
 <script>
 (async function () {
   const M = MMStudios, G = MMStudiosGames, UI = MMStudiosUI, $ = id => document.getElementById(id);
+  M.access.init(); // reduce motion, larger text, high contrast: the same choice as in the games
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const mode = new URLSearchParams(location.search).get('links') || (local ? 'paths' : document.documentElement.dataset.links || 'urls'); // ?links=urls tests the separate-address mode
   // where each game lives: its own address now, a path under one domain later (local dev serves Sixes from its prototype folder)

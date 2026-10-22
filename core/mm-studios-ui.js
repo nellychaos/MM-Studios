@@ -36,7 +36,7 @@
     doc.addEventListener('keydown', key, true);
     if (typeof o.body === 'function') o.body(body, close); else if (o.body) body.append(typeof o.body === 'string' ? el(o.body) : o.body);
     doc.body.appendChild(wrap);
-    const first = body.querySelector('input, button'); if (first) setTimeout(() => first.focus(), 30);
+    const first = body.querySelector('input, button'); if (first) first.focus(); // at once: a fast Tab must not land behind the sheet
     return { el: wrap, body, close };
   }
   const field = (id, label, o) => `<div class="mms-field"><label for="${id}">${esc(label)}</label><input class="mms-input" id="${id}" ${o || ''}><p class="mms-error" data-err="${id}"></p></div>`;
@@ -138,6 +138,11 @@
     const g = G.get(o.game), store = o.store, conn = o.conn || (store && store.conn);
     const born = Date.now(); let acted = false; // when this screen was made; set once the player taps an action on it
     function draw() {
+      // the keyboard focus survives a redraw: note the focused control by its data-* key and focus the same one after
+      const fa = doc.activeElement, fkey = fa && mount.contains(fa) ? [...fa.attributes].filter(x => x.name.startsWith('data-')).map(x => `[${x.name}${x.value ? `="${CSS.escape(x.value)}"` : ''}]`).join('') : '';
+      try { drawNow(); } finally { if (fkey) { const n = mount.querySelector(fkey); if (n) n.focus(); } }
+    }
+    function drawNow() {
       const key = M.dateKey();
       let live = !!store && store.state(key) === 'live';
       // A ranked go that is not running in this page (a reload, a new page, a quit) cannot resume: it ends now, as it stood.
@@ -186,7 +191,7 @@
       <p class="mms-kicker">${esc(g.name)} #${rec.no}${DOT}Daily ${esc(g.mode)}${o.practice ? DOT + 'Practice' : ''}</p>
       <h1 class="mms-h1">${esc(head)}</h1><p class="mms-p">${esc(sub)}</p>
       <p class="mms-p mms-small">${esc(g.context(rec))}</p>
-      <p class="mms-result__strip" aria-label="Point by point">${esc(g.strip(rec))}</p>
+      <p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p>${g.stripText ? `<p class="mms-sr">${esc(g.stripText(rec))}</p>` : ''}
       <div data-pl></div>
       <div class="mms-result__meta" data-meta></div></section>
       <button class="mms-cta" data-share>${o.practice ? 'Share today\u2019s ranked result' : 'Share'}</button>
@@ -309,7 +314,7 @@
 
   // ---- the scorebug numbers for a game that draws its HUD on a canvas (the same values as the --mms-bug-* tokens) ----
   const BUG = { plate: 'rgba(10,8,5,0.86)', line: 'rgba(242,235,232,0.14)', divider: 'rgba(242,235,232,0.1)', radius: 10, cellRadius: 7, tagRadius: 8, lineWidth: 1,
-    cream: '#F2EBE8', brown: '#0A0805', orange: '#FF5408', ink2: '#C2BAB8', ink3: '#877A78', font: '"MMS HUD", "Barlow Condensed", "Arial Narrow", sans-serif', tagFont: '"MMS Inter", Inter, system-ui, sans-serif' };
+    cream: '#F2EBE8', brown: '#0A0805', orange: '#FF5408', ink2: '#C2BAB8', ink3: '#A0938F', /* ink3: 4.8:1 on the plate over a bright court */ font: '"MMS HUD", "Barlow Condensed", "Arial Narrow", sans-serif', tagFont: '"MMS Inter", Inter, system-ui, sans-serif' };
 
   // ---- shared parts for game screens (classes in mm-studios.css) ----
   const ICONS = { back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', menu: 'M4 7h16M4 12h16M4 17h16', next: 'M9 5l7 7-7 7', check: 'M5 12l5 5 9-10',
@@ -349,6 +354,17 @@
     n.addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b && !b.disabled && o.onStep) o.onStep(+b.dataset.step); });
     return n;
   }
+  // a segmented choice with no tab panel (On/Off, 3D/2D): a radio group that looks like the tabs; arrow keys move and choose
+  function segmented(o) {
+    let value = o.value;
+    const n = el(`<div class="mms-tabs${o.sub ? ' mms-tabs--sub' : ''}" role="radiogroup" aria-label="${esc(o.label || '')}"></div>`);
+    const draw = () => { n.innerHTML = o.items.map(it => `<button type="button" class="mms-tab" role="radio" aria-checked="${it.id === value}" tabindex="${it.id === value ? 0 : -1}" data-seg="${esc(it.id)}">${esc(it.label)}</button>`).join(''); };
+    const pick = (id, focus) => { if (id === value) return; value = id; draw(); if (focus) n.querySelector(`[data-seg="${CSS.escape(id)}"]`).focus(); if (o.onChange) o.onChange(id); };
+    n.addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) pick(b.dataset.seg); });
+    n.addEventListener('keydown', e => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault();
+      const ids = o.items.map(it => it.id), i = ids.indexOf(value); pick(ids[(i + s + ids.length) % ids.length], true); });
+    draw(); Object.defineProperty(n, 'value', { get: () => value }); return n;
+  }
   // stat tiles: statTiles([[value, label], ...]) builds the .mms-stats grid (three to a row)
   const statTiles = items => el(`<section class="mms-stats">${items.map(([v, l]) => `<div class="mms-stat"><b>${esc(v == null ? '-' : v)}</b><span>${esc(l)}</span></div>`).join('')}</section>`);
   // a daily calendar from store.stats(today).cal: one square per day, a legend with only the states the game uses
@@ -365,5 +381,5 @@
   // drawn stars (no glyphs): stars(2) = two of three lit
   const stars = (on, of, big) => el(`<span class="mms-stars${big ? ' mms-stars--big' : ''}" role="img" aria-label="${on} of ${of || 3} stars">${Array.from({ length: of || 3 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`);
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, BUG };
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG };
 })(typeof window !== 'undefined' ? window : globalThis);

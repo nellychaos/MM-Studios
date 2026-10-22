@@ -266,6 +266,46 @@
     return X;
   }
 
+  // ---- access settings, shared by every game and the hub: reduce motion, larger text, high contrast ----
+  // Each follows the device (prefers-reduced-motion, a browser text size of 19 px or more, prefers-contrast) until the player
+  // picks On or Off. The page sets data-mms-motion, data-mms-text and data-mms-contrast on <html>; mm-studios.css keys on them.
+  // Presentation only: nothing here reaches a sim, so the daily is the same for every player. (From the Smash a11y work.)
+  const ACCESS = { motion: ['reduce', 'full'], text: ['large', 'normal'], contrast: ['high', 'normal'] };
+  const ACCESS_LEGACY = { motion: 'sm_motion', text: 'sm_text', contrast: 'sm_contrast' };
+  const access = {
+    keys: { motion: 'mms.access.motion', text: 'mms.access.text', contrast: 'mms.access.contrast' }, TEXT_SCALE: 1.25,
+    device(win) {
+      win = win || root; const mq = q => { try { return !!(win.matchMedia && win.matchMedia(q).matches); } catch (e) { return false; } };
+      let fs = 16; try { fs = parseFloat(win.getComputedStyle(win.document.documentElement).fontSize) || 16; } catch (e) { /* no DOM */ }
+      return { motion: mq('(prefers-reduced-motion: reduce)'), text: fs >= 19, contrast: mq('(prefers-contrast: more)') || mq('(forced-colors: active)') };
+    },
+    // the settings: the player's choice where there is one (the old Smash keys count once), else the device
+    read(be, dev) {
+      be = be || browserBackend(); const out = { chosen: {} };
+      for (const k of Object.keys(ACCESS)) {
+        let v = be(access.keys[k]); if (v == null && be(ACCESS_LEGACY[k]) != null) { v = be(ACCESS_LEGACY[k]); if (ACCESS[k].includes(v)) be(access.keys[k], v); }
+        out.chosen[k] = ACCESS[k].includes(v); out[k] = out.chosen[k] ? v === ACCESS[k][0] : !!(dev && dev[k]);
+      }
+      return { reduceMotion: out.motion, largeText: out.text, highContrast: out.contrast, chosen: out.chosen, textScale: out.text ? access.TEXT_SCALE : 1 };
+    },
+    // set(be, 'motion', true | false | null): null goes back to following the device
+    set(be, k, on) { be = be || browserBackend(); be(access.keys[k], on == null ? null : ACCESS[k][on ? 0 : 1]); },
+    apply(doc, P) {
+      const h = (doc || root.document).documentElement;
+      [['data-mms-motion', P.reduceMotion, 'reduce'], ['data-mms-text', P.largeText, 'large'], ['data-mms-contrast', P.highContrast, 'high']].forEach(([a, on, v]) => (on ? h.setAttribute(a, v) : h.removeAttribute(a)));
+      return P;
+    },
+    // read and apply in one call; a page calls it at load and after a change in its settings
+    init(o) { o = o || {}; return access.apply(o.doc, access.read(o.backend, access.device(o.win))); },
+    // WCAG 2.2 contrast, for tests and for checking a colour choice
+    hex: h => { const s = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16)); },
+    ratio(a, b) {
+      const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, lum = x => { const c = typeof x === 'string' ? access.hex(x) : x; return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); };
+      const p = lum(a), q = lum(b); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+    },
+    over: (fg, alpha, bg) => (typeof fg === 'string' ? access.hex(fg) : fg).map((v, i) => Math.round(v * alpha + (typeof bg === 'string' ? access.hex(bg) : bg)[i] * (1 - alpha))),
+  };
+
   // ---- share text: MagicMarkets copy rules are checked, not just written down ----
   const PROBLEMS = [[/\p{Extended_Pictographic}/u, 'emoji'], [/\u2014|&mdash;/, 'em dash'], [/\u2013|&ndash;/, 'en dash'], [/magic\s+markets/i, 'brand must be one word: MagicMarkets']];
   const check = text => PROBLEMS.filter(([re]) => re.test(text)).map(([, why]) => why);
@@ -293,7 +333,7 @@
 
   const API = {
     VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily,
-    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore,
+    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access,
     share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
   };
   root.MMStudios = API;

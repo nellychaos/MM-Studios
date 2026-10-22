@@ -16,7 +16,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (78 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (84 checks) |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -163,6 +163,13 @@ CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug
 **Daily stats.** `store.stats(today, { days })` (or `MMStudios.dailyStats(records, today, game)`) gives `{ played, wins, rate, best, current, longest, cal }`. `wins` and `rate` are null for a game with no winner (Sixes). `best` is the best go by the registry `rankKey`. `current` uses the same streak rule as the title screen (with the carried Sixes streak). `cal` is the last 30 days, oldest first, each `{ key, state, rec }`, where the state comes from the registry `dayState`: `won`, `lost`, `left` or `none` in Smash, and `played`, `left` or `none` in Sixes. Show them with `UI.statTiles([[value, label], ...])` and `UI.calendar(cal, { game, today })` (classes `mms-cal`, `mms-legend`); the calendar legend shows only the states the game uses, and screen readers get a one-line summary.
 
 **The late server answer.** The title screen redraws when `store.sync()` answers. It never ends a ranked go that started after the screen was made, and it stops redrawing once the player taps an action on it. On a quit to the title, call `store.leave(key)` yourself, or make a new title screen; a refresh of the old one keeps a go it started.
+
+**Accessibility** (from the Smash accessibility pass, 2026-10-22):
+
+- **Contrast on the worst background** (a white scene behind the scrim or the plate): text on the scrim uses `ink-2` (5.6:1); `--mms-ink-3` is a UI tint, `#A0938F` (5.4:1 on a plate; Warm grey was 3.9:1); the scrim is 0.78. On paper: the radio ring is Warm grey (3.5:1), a checked ring is Easter Brown, the focus ring is Easter Brown (orange is 2.7:1 on cream), and a lit star is `#A86A12` (3.8:1). The scorebug's dim numbers are `#A0938F` (4.8:1). Conformance reads these from the stylesheet and checks every ratio.
+- **Targets of at least 44 px:** tabs, text links, step dots, icon buttons, small buttons, the guide's Skip, and chips (by an invisible margin).
+- **Keyboard and screen reader:** the title screen keeps the focus across a redraw; a sheet focuses its first control at once; the result's point strip is hidden from screen readers and replaced by one sentence from the registry `stripText` ("Scout won 18 of 30 points"; "12 balls: 2 fours, 1 six, 1 wicket"); `UI.segmented({ label, items, value, onChange })` makes an On/Off choice a radio group.
+- **Shared access settings:** `MMStudios.access.init()` at page load reads the player's choice (`mms.access.motion`, `.text`, `.contrast`; the old Smash keys move over once), else the device, and sets `data-mms-motion="reduce"`, `data-mms-text="large"` and `data-mms-contrast="high"` on `<html>`. `access.set(backend, 'motion', true | false | null)` changes one (null follows the device again). The stylesheet then stops motion, zooms the menus, sheets and toasts to 125% (mark a game's own screen with `mms-scale`), and raises the contrast. `access.ratio(a, b)` and `access.over(fg, alpha, bg)` give WCAG contrast for tests.
 
 **The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.
 
