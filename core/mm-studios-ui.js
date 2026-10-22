@@ -143,6 +143,9 @@
       col.append(el(`<div class="mms-topbar"><span class="mms-chip mms-chip--game">${esc(g.sport)}</span>${conn && !conn.noApi ? `<button class="mms-chip" data-me>${esc(conn.identity.player() && conn.identity.player().handle ? conn.identity.name() : 'Pick a name')}</button>` : ''}</div>`));
       col.append(o.logo ? el(`<img class="mms-logo" src="${esc(o.logo.src)}" alt="${esc(o.logo.alt || g.name)}">`) : el(`<h1 class="mms-wordmark">${esc(g.name)}</h1>`));
       const card = dailyCard({ game: g.id, key, record: rec, streak: store ? store.streak(key) : 0 }); col.append(card);
+      // a slot under the daily card for the game's own controls (for example the helper picker). Called on every draw,
+      // because the title redraws when the server answers; the game fills the slot again each time.
+      if (o.afterCard) { const slot = el('<div class="mms-slot" data-slot="after-card"></div>'); col.append(slot); o.afterCard(slot, { key, record: rec, live, game: g.id }); if (!slot.childNodes.length) slot.remove(); }
       if (o.newTo && !rec) col.append(el(`<section class="mms-plate mms-plate--accent mms-spread"><div class="mms-grow"><p class="mms-h3">${esc(o.newTo.title || 'New to ' + g.name + '?')}</p><p class="mms-p mms-small">${esc(o.newTo.text || '')}</p></div><button class="mms-btn mms-btn--sm" data-new>${esc(o.newTo.label || 'Learn')}</button></section>`));
       const ctaLabel = rec ? 'See the board' : live ? 'Today\u2019s go is open' : g.cta;
       col.append(el(`<button class="mms-cta" data-play ${live ? 'disabled' : ''}>${esc(ctaLabel)}</button>`));
