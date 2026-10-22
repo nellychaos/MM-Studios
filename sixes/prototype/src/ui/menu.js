@@ -173,7 +173,7 @@ export function createMenu(opts) {
   }
 
   function screenModes() {
-    const rows = MODE_META.filter(m => !core || m.id !== 'daily').map(m => `<button type="button" class="mms-opt" role="radio" aria-checked="${state.mode === m.id}" data-act="mode" data-mode="${m.id}">
+    const rows = MODE_META.filter(m => !core || m.id !== 'daily').map(m => `<button type="button" class="mms-opt" role="radio" aria-checked="${state.mode === m.id}" tabindex="${(state.mode === m.id) ? 0 : -1}" data-act="mode" data-mode="${m.id}">
         <span class="ss-opt-body">
           <span class="mms-opt__t">${m.title}${m.chip ? ` <span class="ss-chip ${m.chip[1]}">${m.chip[0]}</span>` : ''}</span>
           <p class="mms-opt__d">${m.blurb}</p>
@@ -194,7 +194,7 @@ export function createMenu(opts) {
     const C = getC();
     const rows = Object.keys(C.venues).map(id => {
       const F = fmt(id) || { city: C.venues[id].label, region: '', fmtLabel: '', blurb: '' };
-      return `<button type="button" class="mms-opt" role="radio" aria-checked="${state.venue === id}" data-act="pick-venue" data-venue="${id}">
+      return `<button type="button" class="mms-opt" role="radio" aria-checked="${state.venue === id}" tabindex="${(state.venue === id) ? 0 : -1}" data-act="pick-venue" data-venue="${id}">
         <span class="ss-opt-body">
           <span class="mms-opt__t">${esc(F.city)} ${chipFor(id)}</span>
           <p class="mms-opt__m">${esc(F.region)} · ${esc(F.fmtLabel)}</p>
@@ -234,7 +234,7 @@ export function createMenu(opts) {
       const T = C.tiers[id], M = TIER_META[id] || TIER_META.beginner;
       const bowlers = T.bowlers.map(b => { const B = C.bowlers[b]; return `<li>${esc(punName(b, vid))} <span>${esc(B.name)}</span> <span class="ss-chip ${B.kind}">${KIND_LABEL[B.kind] || B.kind}</span></li>`; }).join('');
       const pips = `<span class="ss-pips" aria-label="Difficulty ${M.pips} of 4">${[1, 2, 3, 4].map(k => `<i class="${k <= M.pips ? 'on' : ''}"></i>`).join('')}</span>`;
-      return `<button type="button" class="mms-opt" role="radio" aria-checked="${state.tier === id}" data-act="pick-tier" data-tier="${id}">
+      return `<button type="button" class="mms-opt" role="radio" aria-checked="${state.tier === id}" tabindex="${(state.tier === id) ? 0 : -1}" data-act="pick-tier" data-tier="${id}">
         <span class="ss-opt-body">
           <span class="mms-opt__t">${esc(T.label)} ${pips}</span>
           <ul class="ss-bowlers">${bowlers}</ul>
@@ -276,7 +276,7 @@ export function createMenu(opts) {
     const s = state.settings;
     const rng = (k, lo, hi, st) => `<input type="range" min="${lo}" max="${hi}" step="${st}" value="${s[k]}" data-set="${k}"/>`;
     const seg = (k, opts) => `<div class="mms-tabs ss-seg" role="radiogroup">${opts.map(([v, l]) => `<button class="mms-tab" role="radio" data-act="setopt" data-key="${k}" data-val="${v}" aria-checked="${String(s[k]) === String(v)}" aria-selected="${String(s[k]) === String(v)}">${l}</button>`).join('')}</div>`;
-    const camRows = ['behind', 'high', 'side', 'broadcast', 'top'].map(c => `<button type="button" class="mms-opt" role="radio" aria-checked="${s.camera === c}" data-act="setopt" data-key="camera" data-val="${c}"><span class="mms-opt__t">${c[0].toUpperCase() + c.slice(1)}</span><span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span></button>`).join('');
+    const camRows = ['behind', 'high', 'side', 'broadcast', 'top'].map(c => `<button type="button" class="mms-opt" role="radio" aria-checked="${s.camera === c}" tabindex="${(s.camera === c) ? 0 : -1}" data-act="setopt" data-key="camera" data-val="${c}"><span class="mms-opt__t">${c[0].toUpperCase() + c.slice(1)}</span><span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span></button>`).join('');
     return `<div class="ss-screen on solid" data-s="settings"><div class="ss-col">
       ${top('Settings', 'back-from-settings')}
       <h1 class="ss-h1">Settings</h1>
@@ -453,6 +453,13 @@ export function createMenu(opts) {
     else if (a === 'lb-tab') { state.lbTab = t.getAttribute('data-tab'); render(); }
   }
   root.addEventListener('click', e => { if (state.screen === 'pause' && e.target.matches('.ss-screen.glass')) { resume(); return; } const t = e.target.closest('[data-act]'); if (t) act(t.getAttribute('data-act'), t); });
+  // the core radio list behaviour (MMStudiosUI.options): arrow keys move and choose, as in a native radio group
+  root.addEventListener('keydown', e => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key], opt = e.target.closest && e.target.closest('.mms-list .mms-opt'); if (!step || !opt) return;
+    e.preventDefault(); const L = [...opt.parentElement.querySelectorAll('.mms-opt:not(:disabled)')], nx = L[(L.indexOf(opt) + step + L.length) % L.length];
+    const sel = nx.getAttribute('data-act') + '|' + [...nx.attributes].filter(a => a.name.startsWith('data-') && a.name !== 'data-act').map(a => a.name + '=' + a.value).join(',');
+    nx.click(); requestAnimationFrame(() => { const again = [...root.querySelectorAll('.mms-list .mms-opt')].find(b => b.getAttribute('data-act') + '|' + [...b.attributes].filter(a => a.name.startsWith('data-') && a.name !== 'data-act').map(a => a.name + '=' + a.value).join(',') === sel); if (again) again.focus(); });
+  });
   root.addEventListener('change', e => {
     const el = e.target.closest('[data-set]'); if (!el) return;
     setOpt(el.getAttribute('data-set'), el.value);
