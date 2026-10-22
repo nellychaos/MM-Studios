@@ -381,5 +381,56 @@
   // drawn stars (no glyphs): stars(2) = two of three lit
   const stars = (on, of, big) => el(`<span class="mms-stars${big ? ' mms-stars--big' : ''}" role="img" aria-label="${on} of ${of || 3} stars">${Array.from({ length: of || 3 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`);
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG };
+  // ---- progression (mm-studios-progress.js, PROGRESSION.md): the tour ladder, the achievements list, the locker, new awards ----
+  const dayShort = at => new Date(Date.parse(at)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  // the tour: rows [{ id, no, title, meta, desc, stars (0-3), state: 'won' | 'next' | 'locked', lock (why it is locked), chip }].
+  // Every row is a button; a locked row says what opens it and calls onLocked. The next stop has the orange edge.
+  function ladder(rows, o) {
+    o = o || {};
+    const n = el(`<ol class="mms-list mms-ladder" aria-label="${esc(o.label || 'Stops')}">${rows.map(r => `<li><button type="button" class="mms-opt mms-ladder__row mms-ladder__row--${r.state}" data-stop="${esc(r.id)}"${r.state === 'locked' ? ' aria-disabled="true"' : ''}${r.state === 'next' ? ' aria-current="step"' : ''}>
+        <span class="mms-ladder__no" aria-hidden="true">${esc(r.no)}</span>
+        <span class="mms-opt__t">${esc(r.title)}${r.chip ? `<span class="mms-ladder__chip">${esc(r.chip)}</span>` : ''}</span>
+        ${r.meta ? `<span class="mms-opt__m">${esc(r.meta)}</span>` : ''}
+        <span class="mms-opt__d">${esc(r.state === 'locked' && r.lock ? r.lock : r.desc || '')}</span>
+        <span class="mms-opt__r">${r.state === 'locked' ? '<span class="mms-ladder__lock">Locked</span>' : stars(r.stars || 0).outerHTML}</span></button></li>`).join('')}</ol>`);
+    on(n, '[data-stop]', 'click', (e, t) => { const r = rows.find(x => String(x.id) === t.dataset.stop); if (!r) return; if (r.state === 'locked') { if (o.onLocked) o.onLocked(r); } else if (o.onPick) o.onPick(r); });
+    return n;
+  }
+  // achievements: list from progress.list(): [{ id, name, text, secret, at }]. Earned ones first, then the rest in their order;
+  // a secret one shows as "Secret" until it is earned
+  function achievements(list, o) {
+    o = o || {}; const got = list.filter(a => a.at), rest = list.filter(a => !a.at);
+    const medal = on => `<span class="mms-medal${on ? ' on' : ''}" aria-hidden="true">${on ? icon('check') : ''}</span>`;
+    const row = a => { const hide = a.secret && !a.at;
+      return `<li class="mms-ach__row${a.at ? ' mms-ach__row--on' : ''}">${medal(!!a.at)}<span class="mms-ach__t"><b>${esc(hide ? 'Secret' : a.name)}</b><span>${esc(hide ? (o.secretText || 'Keep playing. This one is a surprise.') : a.text)}</span></span><span class="mms-ach__d">${a.at ? esc(dayShort(a.at)) : '<span class="mms-sr">Not earned yet</span>'}</span></li>`; };
+    return el(`<section class="mms-paper mms-ach"><div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">${esc(o.label || 'Achievements')}</span><span class="mms-tiny mms-ink-2">${got.length} of ${list.length}</span></div>
+      <ol class="mms-ach__list">${got.concat(rest).map(row).join('')}</ol></section>`);
+  }
+  // the locker: groups [{ slot, label, none (a label for "wear nothing", or omit), items: progress.locker() items }].
+  // Each group is a radio list; a locked item says how to earn it. onWear(slot, id or null).
+  function locker(groups, o) {
+    o = o || {};
+    const n = el('<div class="mms-locker"></div>');
+    groups.forEach(g => {
+      const items = (g.none ? [{ id: '', name: g.none, text: g.noneText || '', have: true, worn: !g.items.some(i => i.worn) }] : []).concat(g.items);
+      const box = el(`<div><p class="mms-kicker mms-locker__label">${esc(g.label)}<span class="mms-tiny">${g.items.filter(i => i.have).length} of ${g.items.length}</span></p>
+        <div class="mms-list" role="radiogroup" aria-label="${esc(g.label)}">${items.map(it => `<button type="button" class="mms-opt${it.have ? '' : ' mms-locker__locked'}" role="radio" aria-checked="${!!it.worn}" data-wear="${esc(it.id)}"${it.have ? '' : ' aria-disabled="true"'}>
+          <span class="mms-opt__t">${it.swatch ? `<span class="mms-locker__swatch" style="background:${esc(it.swatch)}" aria-hidden="true"></span>` : ''}${esc(it.name)}</span>
+          ${(it.have ? it.text : it.how) ? `<span class="mms-opt__d">${esc(it.have ? it.text : it.how)}</span>` : ''}
+          <span class="mms-opt__r">${it.have ? '<span class="mms-radio"></span>' : '<span class="mms-ladder__lock">Locked</span>'}</span></button>`).join('')}</div></div>`);
+      on(box, '[data-wear]', 'click', (e, t) => { const it = items.find(x => String(x.id) === t.dataset.wear); if (!it) return; if (!it.have) { if (o.onLocked) o.onLocked(it); return; } if (o.onWear) o.onWear(g.slot, it.id || null); });
+      box.querySelector('[role=radiogroup]').addEventListener('keydown', e => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault();
+        const bs = [...box.querySelectorAll('[data-wear]:not([aria-disabled])')], i = bs.indexOf(e.target.closest('[data-wear]')); const t = bs[(i + s + bs.length) % bs.length]; if (t) { t.focus(); t.click(); } });
+      const bs = [...box.querySelectorAll('[data-wear]')], cur = bs.find(b => b.getAttribute('aria-checked') === 'true') || bs.find(b => !b.hasAttribute('aria-disabled')); bs.forEach(b => { b.tabIndex = b === cur ? 0 : -1; });
+      n.append(box);
+    });
+    return n;
+  }
+  // new awards for a result card: [{ unlock (true for an unlock), name, text }]
+  function earned(list, o) {
+    o = o || {}; if (!list || !list.length) return null;
+    return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
+  }
+
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);
