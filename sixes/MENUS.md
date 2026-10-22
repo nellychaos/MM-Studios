@@ -53,6 +53,8 @@ Agreed with smash-menus (2026-10-22): lists of choices are cream paper radio lis
 
 How to bat has Touch and Keyboard and mouse tabs, set to the device first, as in Smash. The helper picker hides once today's ranked go has started, as in Smash (this commit).
 
+Status 2026-10-22: no differences left (smash-menus 28ed7b4). Control rows on dark plates are 48 px in both games; Smash reads the scorebug numbers from `MMStudiosUI.BUG`. Next step when wanted: move the Sixes `ss-` classes and the bug markup to the core `mms-` parts (core b40f2fe, a1c25d2).
+
 ## Done
 
 | Finding | Fix | Commit |
