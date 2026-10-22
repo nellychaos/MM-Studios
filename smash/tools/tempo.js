@@ -2,7 +2,7 @@
 // node tools/tempo.js [opp=borg]
 const C = require('../config.js'), Sim = require('../sim.js');
 const opp = process.argv[2] || 'borg';
-for (const surf of ['grass', 'hard', 'clay']) {
+for (const surf of ['grass', 'carpet', 'hard', 'clay']) {
   const gaps = [], v = [], z = [], shots = []; let wins = 0, n = 0; const rand = Sim.rng(5);
   for (let i = 0; i < 60; i++) {
     const S = Sim.create(C, { seed: 2000 + i, opp, surface: surf, server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }); let last = null;
