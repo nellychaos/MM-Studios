@@ -87,6 +87,16 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
     ok(Q.rec.balls === 12 || y.problems.some(p => /after the innings ended/.test(p)), 'Sixes: inputs after the innings ended are caught'); }
   { const inputs = []; for (let b = 0; b < Q.rec.balls; b++) for (let k = 0; k < 4; k++) inputs.push({ tick: k * 240, ball: b, type: 'foot', v: k % 2 ? 'back' : 'front', ms: b * 20000 + k * 240 / 240 * 1000 * 4 });
     const y = SX.replay(Q.rec, inputs); ok(y.pace.checked && y.pace.median > 3 && y.problems.some(p => /slow motion/.test(p)), `Sixes: a slow-motion log is caught (${y.pace.median}x)`); }
+  // the bowler rule by date (sixes replay.js): from 2026-10-23 the bowlers change each over, before that each ball
+  { const R = require('../sixes/prototype/replay.js'), at = ['quick', 'legspin'], seq = k => [...Array(12).keys()].map(n => R.bowlerAt(at, n, k)[0]).join('');
+    ok(seq('2026-10-22') === 'qlqlqlqlqlql' && seq('2026-10-23') === 'qqqqqqllllll' && R.OVER_BY_OVER_FROM === '2026-10-23', 'Sixes bowlers: each ball until 2026-10-22, each over from 2026-10-23');
+    const K2 = '2026-10-24', d2 = Object.assign({}, Games.today('sixes', K2), { rules: Games.get('sixes').rules }), inputs = [];
+    for (let b = 0; b < 12; b++) inputs.push({ tick: 0, ball: b, type: 'foot', v: 'front' });
+    const r = R.replayInnings(d2, { key: K2, bat: 'hopaburra', helper: 'Hints' }, inputs), used = inputs.filter(e => e.ball < r.balls);
+    const rec = { key: K2, no: d2.no, runs: r.runs, wkts: r.wkts, balls: r.balls, log: r.log, bat: 'hopaburra', helper: 'Hints', ground: d2.ground };
+    const y = SX.replay(rec, used); ok(y.matched, `Sixes: a day under the over-by-over rule replays (${K2}, ${d2.context}, ${d2.bowlers}: ${rec.runs}/${rec.wkts} off ${rec.balls})`);
+    const old = R.replayInnings(Object.assign({}, d2, { key: '2026-10-22' }), { key: '2026-10-22', bat: 'hopaburra', helper: 'Hints' }, used);
+    ok(SX.replay(Object.assign({}, rec, { log: old.log, runs: old.runs, wkts: old.wkts, balls: old.balls }), used).matched === (old.log.join() === r.log.join()), 'Sixes: the server uses the rule of the record’s own day'); }
   // a real innings from the game in a browser, when the Sixes session has saved one (api/fixtures)
   const fx = path.join(__dirname, 'fixtures/sixes-browser-2026-10-22.json');
   if (fs.existsSync(fx)) { const f = require(fx); f.record = f.record || f.rec;
