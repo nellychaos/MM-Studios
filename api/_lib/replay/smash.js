@@ -21,32 +21,8 @@ function kitOf(rec) {
   return { racquet, strings, tension, guides, missing };
 }
 
-// a log that cannot be real: bad shapes, ticks that run backwards, points out of order
-function shape(inputs) {
-  if (!Array.isArray(inputs) || !inputs.length) return 'no input log';
-  let lastP = 0, lastT = -1;
-  for (const e of inputs) {
-    if (!e || typeof e !== 'object' || !Number.isInteger(e.tick) || e.tick < 0 || !Number.isInteger(e.point) || e.point < 1 || e.point > MAX_POINTS) return 'a log entry is not { tick, point, type }';
-    if (e.point < lastP) return 'points run backwards in the log';
-    if (e.point === lastP && e.tick < lastT) return 'ticks run backwards inside a point';
-    lastP = e.point; lastT = e.tick;
-  }
-  return null;
-}
-
-// slow motion: with wall-clock stamps (ms), the real time between inputs must match the sim time. At 0.25x speed it is 4x.
-function pace(inputs) {
-  const ratios = [];
-  for (let i = 1; i < inputs.length; i++) {
-    const a = inputs[i - 1], b = inputs[i];
-    if (a.point !== b.point || !Number.isFinite(a.ms) || !Number.isFinite(b.ms)) continue;
-    const simS = (b.tick - a.tick) / HZ; if (simS < 0.5) continue; // short gaps are frame jitter
-    ratios.push((b.ms - a.ms) / 1000 / simS);
-  }
-  if (ratios.length < 5) return { checked: false };
-  ratios.sort((x, y) => x - y); const median = ratios[ratios.length >> 1];
-  return { checked: true, median: Math.round(median * 100) / 100, samples: ratios.length, ok: median >= 0.7 && median <= 1.5 };
-}
+const common = require('./common.js');
+const shape = inputs => common.shape(inputs, 'point', 1, MAX_POINTS), pace = inputs => common.pace(inputs, 'point', HZ);
 
 function replay(rec, inputs) {
   const t0 = process.hrtime.bigint(), out = { game: 'smash', matched: false, problems: [] };
@@ -77,7 +53,7 @@ function replay(rec, inputs) {
   if (!!rec.won !== out.replayed.won) out.problems.push('the winner does not match the replay');
   if (rec.stats && Number.isFinite(+rec.stats.errors) && +rec.stats.errors !== st.H.errors) out.problems.push(`unforced errors do not match the replay (sent ${rec.stats.errors}, replay ${st.H.errors})`);
   const sp = pace(inputs); out.pace = sp;
-  if (sp.checked && !sp.ok) out.problems.push(`the real time between inputs is ${sp.median}x the game time (slow motion or a sped-up clock)`);
+  const pp = common.paceProblem(sp); if (pp) out.problems.push(pp);
   out.matched = !out.problems.length;
   return done();
 }
