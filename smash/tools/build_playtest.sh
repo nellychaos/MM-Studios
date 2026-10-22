@@ -10,7 +10,7 @@ cp index.html manifest.webmanifest lab.html sw.js "$OUT"/
 # the service worker caches carry the commit, so each deploy starts fresh caches
 V="smash-$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo -dirty)"; sed -i '' "s/const VERSION = 'smash-dev'/const VERSION = '$V'/" "$OUT/sw.js" && grep -q "$V" "$OUT/sw.js"
 # every game script except the tests, so a new module (cast3d.js, tutorial.js, ...) can never be left out of the build
-for f in *.js; do [ "$f" = test.js ] || cp "$f" "$OUT"/; done
+for f in *.js; do case "$f" in test.js|sw.js) ;; *) cp "$f" "$OUT"/ ;; esac; done # sw.js is copied and stamped above
 cp -R assets "$OUT"/
 # the MM Studios core, at /core/ next to the game (../core/ from the game's index.html resolves there on the site root)
 mkdir -p "$OUT/core" && cp ../core/games.js ../core/mm-studios-core.js ../core/mm-studios-ui.js ../core/mm-studios-guide.js "$OUT/core/" && cp -R ../core/brand "$OUT/core/"
