@@ -20,9 +20,11 @@ try { Smash = require(path.join(__dirname, '../smash/daily.js')); SmashC = requi
 if (Smash) {
   let same = 0; for (let i = 0; i < 300; i++) { const s = 'x' + i + '-' + (i * 7919); if (M.hash(s) === Smash.hash(s)) same++; }
   ok(same === 300, `hash matches Smash daily.js (${same}/300)`);
-  const D = M.daily({ game: 'smash', launch: Smash.LAUNCH, seedSalt: 'seed-' }), pool = SmashC.daily.pool, surfs = SmashC.daily.surfaces;
+  // Smash's own pools: a dated list once Smash adopts it, else its single pool from launch
+  const smashPools = SmashC.daily.pools || [{ from: Smash.LAUNCH, pool: SmashC.daily.pool, surfaces: SmashC.daily.surfaces }];
+  const D = M.daily({ game: 'smash', launch: Smash.LAUNCH, seedSalt: 'seed-' });
   let eq = 0; for (let i = 0; i < 400; i++) { const key = addDays('2026-10-20', i), a = Smash.pick(SmashC, key), P = D.pick(key);
-    const b = { key, no: P.no, opp: pool[P.h % pool.length], surface: surfs[(P.h >>> 8) % surfs.length], seed: P.seed, firstServer: (P.h >>> 16) & 1 };
+    const sp = M.Games.datedPool(smashPools, key), b = { key, no: P.no, opp: sp.pool[P.h % sp.pool.length], surface: sp.surfaces[(P.h >>> 8) % sp.surfaces.length], seed: P.seed, firstServer: (P.h >>> 16) & 1 };
     if (JSON.stringify(a) === JSON.stringify(b)) eq++; }
   ok(eq === 400, `daily pick (number, opponent, surface, seed, first server) matches Smash for 400 days (${eq}/400)`);
   const r1 = M.rng(20261020), r2 = SmashSim.rng(20261020); let rs = 0; for (let i = 0; i < 1000; i++) if (r1() === r2()) rs++;
@@ -95,7 +97,17 @@ if (Smash) {
     ok(days.every(d => X.daily.grounds.includes(d.ground) && X.daily.attacks.includes(d.attack) && d.context === X.places[d.ground].label + ' ' + X.places[d.ground].format) && new Set(days.map(d => d.ground)).size === 3 && new Set(days.map(d => d.attack.join())).size === 5,
       `Sixes Daily Field: the date fixes the ground and the attack (today ${days[0].context}, ${days[0].attack.join(' and ')})`); }
   if (SmashC) { const g = M.Games.get('smash');
-    ok(JSON.stringify(g.daily.pool) === JSON.stringify(SmashC.daily.pool) && JSON.stringify(g.daily.surfaces) === JSON.stringify(SmashC.daily.surfaces), 'the registry daily pools match smash/config.js');
+    const smashPools = SmashC.daily.pools || [{ from: g.launch, pool: SmashC.daily.pool, surfaces: SmashC.daily.surfaces }];
+    const norm = ps => JSON.stringify(ps.map(p => [p.from, p.pool, p.surfaces]));
+    ok(norm(g.daily.pools) === norm(smashPools), 'the registry daily pools (with their dates) match smash/config.js');
+    ok(g.daily.pools.every((p, i) => i === 0 ? p.from <= g.launch : p.from > g.daily.pools[i - 1].from) && g.daily.pools.every(p => p.pool.every(id => g.cast[id])), 'Smash pools start on or before launch, run in date order, and name only cast members');
+    { // a dated pool change never changes a day before its date
+      const add = { from: '2026-10-26', pool: g.daily.pools[0].pool.concat(['furry', 'chewitt']), surfaces: g.daily.pools[0].surfaces };
+      const g2 = Object.assign({}, g, { daily: { pools: g.daily.pools.concat([add]) }, cast: Object.assign({}, g.cast, { furry: 'New One', chewitt: 'New Two' }) });
+      const D2 = M.daily('smash'); let sameBefore = 0, newAfter = 0, before = 0;
+      for (let i = 0; i < 90; i++) { const key = addDays('2026-10-20', i), P = D2.pick(key), a = g.describe(P), b2 = g2.describe(P);
+        if (key < add.from) { before++; if (JSON.stringify(a) === JSON.stringify(b2)) sameBefore++; } else if (['furry', 'chewitt'].includes(b2.opp)) newAfter++; }
+      ok(sameBefore === before && newAfter > 0, `adding opponents from 2026-10-26 keeps all ${before} earlier dailies and brings the new ones in after (${newAfter} days in 84)`); }
     ok(Object.entries(g.cast).every(([id, n]) => SmashC.opponents[id] && SmashC.opponents[id].name === n) && Object.entries(g.places).every(([id, p]) => SmashC.surfaces[id].label === p.label && SmashC.surfaces[id].city === p.city), 'the registry names and places match smash/config.js');
     let same = 0; for (let i = 0; i < 100; i++) { const key = addDays('2026-10-20', i), a = Smash.pick(SmashC, key), b = M.Games.today('smash', key); if (a.opp === b.opp && a.surface === b.surface && a.seed === b.seed && a.firstServer === b.firstServer) same++; }
     ok(same === 100, `the registry describes the same Smash daily as daily.js (${same}/100): today ${M.Games.today('smash', '2026-10-21').headline}, ${M.Games.today('smash', '2026-10-21').context}`); }
@@ -130,6 +142,19 @@ if (Smash) {
     const rec = S2.leave(key);
     ok(rec.abandoned && rec.score.join('-') === '2-4' && S2.state(key) === 'done' && !S.running(key) === false, 'leaving ends it now, as it stood: ' + M.Games.get('smash').summary(rec));
     ok(!(await S2.start(key)).ranked && S2.streak(key) === 1, 'after leaving, a new go is practice and the day counts for the streak'); }
+  // ---- the guided first match: the step runner (mm-studios-guide.js) ----
+  { const Gd = require('./mm-studios-guide.js'), be = mem(), steps = [{ id: 'move', target: 2 }, { id: 'card', target: 0 }, { id: 'swing', target: 1 }];
+    const R = Gd.runner({ key: 'mms.guide.test', steps, store: be }); // a core storage function works as the store
+    ok(R.status() === 'new' && R.begin().id === 'move' && R.status() === 'part', 'a new guide starts at step 1 and is part done');
+    R.mark(); ok(!R.met() && R.count() === 1, 'one mark of two is not enough'); R.mark(); ok(R.met() && !R.mark(), 'two marks meet the target; a third changes nothing');
+    ok(R.next().id === 'card' && JSON.parse(be('mms.guide.test')).step === 1, 'the next step saves at once');
+    const R2 = Gd.runner({ key: 'mms.guide.test', steps, store: be }); ok(R2.begin().id === 'card' && R2.index() === 1, 'after a reload the guide carries on from the saved step');
+    ok(R2.skip().id === 'swing' && R2.state.skipped.includes('card'), 'a skipped step is recorded');
+    for (let i = 0; i < 8; i++) R2.miss(); ok(R2.nudge(), 'after 8 misses the Skip button asks for attention');
+    R2.mark(); ok(R2.next() === null && R2.status() === 'done', 'the last step finishes the guide');
+    ok(R2.begin(true).id === 'move' && R2.status() === 'part', 'a replay starts again from step 1');
+    be('mms.guide.bad', '{not json'); ok(Gd.runner({ key: 'mms.guide.bad', steps, store: be }).status() === 'new', 'a broken save starts fresh');
+    ok(typeof Gd.ghost.swipe === 'function' && typeof Gd.card === 'function' && globalThis.MMStudiosGuide === globalThis.MMGuide, 'the ghost drawings and the card are there; MMGuide is an alias'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];

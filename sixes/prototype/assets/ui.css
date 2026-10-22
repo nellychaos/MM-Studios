@@ -1,0 +1,249 @@
+/* Scout Sixes UI v2 — "the broadcast in your feed" (Board D / brief §8, §9, §12.5).
+   Dark plates over the live venue, cream scorecard paper for lists, orange for Scout + the single primary action.
+   Cheap to render: no backdrop-filter, no shadows on text, no gradients on buttons, transforms/opacity only. */
+/* v27.1: the faces and colours come from the MM Studios core (core/brand/mm-studios.css, loaded first); these names alias its tokens */
+:root{
+  --orange:var(--mms-orange); --cream:var(--mms-cream); --brown:var(--mms-brown); --plate:var(--mms-plate);
+  --brown-800:var(--mms-espresso); --brown-600:var(--mms-cocoa); --brown-400:var(--mms-warm);
+  --cream-300:var(--mms-warm-light); --cream-200:var(--mms-stone); --cream-100:var(--mms-bone); --cream-50:var(--mms-offwhite);
+  --info:var(--mms-info); --spin:var(--mms-good); --danger:var(--mms-bad); --gold:var(--mms-gold);
+  --ui:var(--mms-font-ui); --display:var(--mms-font-display); --bug:var(--mms-font-hud);
+  --ease:var(--mms-ease); --radius:var(--mms-r); --max:var(--mms-col); --tap:var(--mms-tap);
+}
+
+/* ---------- shell ---------- */
+#ss-ui{position:fixed;inset:0;z-index:20;pointer-events:none;font-family:var(--ui);color:var(--cream);-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+#ss-ui *{box-sizing:border-box}
+#ss-ui button{font-family:inherit;touch-action:manipulation}
+#ss-ui .ss-screen{position:absolute;inset:0;display:none;pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:max(14px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(10,8,5,.82) 0%,rgba(10,8,5,.45) 34%,rgba(10,8,5,.88) 62%,rgba(10,8,5,.96) 100%);
+  animation:ss-in .22s var(--ease)}
+#ss-ui .ss-screen.on{display:flex;flex-direction:column;align-items:center}
+#ss-ui .ss-col{width:100%;max-width:var(--max);display:flex;flex-direction:column;flex:1 0 auto}
+#ss-ui .ss-screen.solid{background:rgba(10,8,5,.94)}
+#ss-ui .ss-screen.glass{background:rgba(10,8,5,.7);justify-content:flex-end;padding:0}
+@media (min-width:640px){#ss-ui .ss-screen.glass{justify-content:center;padding:16px}}
+@keyframes ss-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* top bar: step label left, official MM ears right */
+.ss-ears{width:18px;height:auto;display:block;opacity:.9}
+
+.ss-h1{font-family:var(--display);font-weight:400;font-size:clamp(38px,10vw,52px);line-height:.98;letter-spacing:-.012em;margin:2px 0 6px}
+.ss-h1 em{font-style:italic;color:var(--cream-200)}
+.ss-h2{font:400 30px/1.02 var(--display);margin:0}
+.ss-lede{font-size:14px;line-height:1.45;color:var(--cream-300);margin:0 0 16px;max-width:34ch}
+.ss-kicker{font:600 11px/1.2 var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--cream-300);margin:18px 0 8px}
+
+/* ---------- buttons ---------- */
+.ss-cta{appearance:none;border:0;cursor:pointer;min-height:54px;padding:0 24px;border-radius:999px;width:100%;
+  font:800 17px/1 var(--ui);letter-spacing:.01em;background:var(--orange);color:var(--brown);transition:transform .12s var(--ease),opacity .12s}
+.ss-cta:disabled{opacity:.4}
+.ss-btn{appearance:none;cursor:pointer;min-height:var(--tap);padding:0 18px;border-radius:999px;font:600 15px/1.1 var(--ui);
+  background:var(--mms-plate-2);color:var(--cream);border:1px solid var(--mms-line);transition:transform .12s var(--ease)}
+.ss-btn.quiet{border-color:transparent;background:transparent;color:var(--cream-300)}
+.ss-cta:active,.ss-btn:active,.mms-opt:active,.ss-tile:active{transform:scale(.98)}
+#ss-ui :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.ss-actions{display:flex;flex-direction:column;gap:10px;margin-top:auto;padding-top:18px}
+.ss-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ss-trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.ss-affil{font:400 11px var(--ui);letter-spacing:.02em;color:var(--brown-400);text-align:center;margin:14px 0 0;display:flex;align-items:center;justify-content:center;gap:8px}
+.ss-affil img{height:11px;width:auto;opacity:.7}
+
+/* ---------- title ---------- */
+/* v27.1: the helper picker fills the core title's slot under the daily card (afterCard) */
+.ss-helper{display:flex;flex-direction:column;gap:8px;background:var(--mms-plate);border:1px solid var(--mms-line);border-radius:var(--mms-r);padding:var(--mms-s4)}
+.ss-title-screen .ss-logo-plate{background:#0A0805;border-radius:var(--radius);padding:22px 22px 18px;margin:min(6vh,44px) 0 0;border:1px solid rgba(242,235,232,.10)}
+.ss-title-screen .ss-logo{width:min(70vw,320px);height:auto;display:block;margin:0 auto}
+.ss-title-screen .ss-tagline{font:600 11px/1 var(--ui);letter-spacing:.2em;text-transform:uppercase;color:var(--cream-200);margin:6px 0 0}
+.ss-title-screen .ss-tagline b{color:var(--cream);font-weight:800}
+.ss-fixture{margin-top:auto;background:var(--plate);border-radius:var(--radius);padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;border:1px solid rgba(242,235,232,.08)}
+.ss-fixture .k{font:600 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--cream-300)}
+.ss-fixture .v{font:600 17px var(--ui);color:var(--cream)}
+.ss-fixture .s{font:400 12px var(--ui);color:var(--cream-300)}
+.ss-fixture .streak{grid-row:1/4;grid-column:2;text-align:right;font:400 38px/.9 var(--display);font-variant-numeric:tabular-nums}
+.ss-fixture .streak small{display:block;font:600 10px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--cream-300);margin-top:3px}
+
+/* ---------- scorecard paper list (modes, venues, tiers) ---------- */
+
+.ss-chip{display:inline-flex;align-items:center;gap:5px;height:20px;font:600 10.5px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;padding:0 8px;border-radius:var(--mms-pill);background:transparent;color:var(--brown-600);box-shadow:inset 0 0 0 1px var(--cream-300);vertical-align:middle;font-family:var(--ui)}
+.ss-chip.pace::before,.ss-chip.spin::before,.ss-chip.practice::before{content:'';width:7px;height:7px;border-radius:50%}
+.ss-chip.pace::before{background:var(--info)}
+.ss-chip.spin::before,.ss-chip.practice::before{background:var(--spin)}
+.ss-chip.daily{color:var(--brown);box-shadow:inset 0 0 0 1px var(--brown)}
+.ss-chip.ball-red::before,.ss-chip.ball-white::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:-0px}
+.ss-chip.ball-red::before{background:#C8102E}
+.ss-chip.ball-white::before{background:#F4F1EA;box-shadow:inset 0 0 0 1px #8a8a8a}
+.ss-venue-band{display:block;height:6px;width:100%;margin-top:10px;border-radius:3px}
+
+/* difficulty meter: 4 pips, no bars of colour noise */
+.ss-pips{display:inline-flex;gap:3px;vertical-align:middle}
+.ss-pips i{width:6px;height:14px;border-radius:1px;background:var(--cream-200)}
+.ss-pips i.on{background:var(--brown)}
+.ss-bowlers{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}
+.ss-bowlers li{font:600 13px var(--ui);color:var(--brown);display:flex;gap:8px;align-items:center}
+.ss-bowlers li span{font:400 12px var(--ui);color:var(--brown-600)}
+
+/* ---------- bat picker (kept from bat worker, restyled) ---------- */
+.ss-cards--bat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ss-card--bat{appearance:none;border:0;cursor:pointer;background:var(--cream);color:var(--brown);border-radius:var(--radius);padding:12px 10px 12px;text-align:left;display:flex;flex-direction:column;min-height:var(--tap);box-shadow:inset 0 0 0 0 var(--orange);transition:box-shadow .12s var(--ease)}
+.ss-card--bat.is-sel{box-shadow:inset 0 0 0 2px var(--orange);background:#fff}
+.ss-bat-art{display:flex;flex-direction:column;align-items:center;margin:2px 0 10px}
+.ss-bat-handle{order:-1;width:9px;height:34px;background:#1b1714;border-radius:4px 4px 0 0}
+.ss-bat-blade{width:40px;height:118px;border-radius:3px 3px 13px 13px;background:#e8d3a0 center 14px/30px 90px no-repeat;box-shadow:inset 0 0 0 2px #e2c98f}
+.ss-card-title{font-family:var(--display);font-size:19px;line-height:1.02}
+.ss-card-blurb{font:400 11.5px/1.35 var(--ui);color:var(--brown-600);margin-top:4px}
+.ss-batstats{display:grid;grid-template-columns:1fr;gap:3px;font:600 10px var(--ui);letter-spacing:.04em;text-transform:uppercase;color:var(--brown-600);margin-top:auto;padding-top:10px}
+.ss-batbar{height:4px;background:var(--cream-200);border-radius:2px;overflow:hidden;margin-bottom:4px}
+.ss-batbar i{display:block;height:100%;background:var(--brown)}
+.is-sel .ss-batbar i{background:var(--orange)}
+@media (max-width:440px){.ss-cards--bat{grid-template-columns:1fr}.ss-card--bat{display:grid;grid-template-columns:64px 1fr;gap:4px 14px;align-items:start}.ss-card--bat .ss-bat-art{grid-row:1/4;margin:0}.ss-card--bat .ss-bat-hero{max-width:64px}.ss-card--bat .ss-batstats{grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding-top:8px}.ss-card--bat .ss-batbar{margin:0}.ss-card--bat .ss-batspec{display:none}}
+
+/* ---------- settings / how to ---------- */
+.ss-list{background:var(--plate);color:var(--cream);border:1px solid var(--mms-line);border-radius:var(--radius);overflow:hidden}
+.ss-list .ss-btn{margin:10px 14px}.ss-list .ss-btn.quiet{color:var(--cream-300);border-color:transparent;background:transparent}
+.ss-seg{width:min(58%,220px);flex:0 0 auto}.ss-seg .mms-tab{min-height:34px}
+.ss-danger{color:var(--danger)!important}
+.ss-howto{background:var(--cream);color:var(--brown);border-radius:var(--radius);padding:6px 18px}
+.ss-howto dl{margin:0}
+.ss-howto div{display:grid;grid-template-columns:1fr;gap:4px;padding:12px 0;border-bottom:1px solid var(--cream-200)}
+.ss-howto div:last-child{border-bottom:0}
+.ss-howto dt{font:600 11px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--brown-600);padding-top:2px}
+.ss-howto dd{margin:0;font:400 14px/1.45 var(--ui);color:var(--brown)}
+/* How to bat: the Touch or Keyboard tab beats the device rule in controls.js */
+html .ss-howmode[data-mode=keys] .t-desk,html .ss-howmode[data-mode=touch] .t-touch{display:inline!important}
+html .ss-howmode[data-mode=keys] .t-touch,html .ss-howmode[data-mode=touch] .t-desk{display:none!important}
+.ss-shotmap{width:100%;border-collapse:collapse;font:400 13px/1.3 var(--ui);margin:6px 0}
+.ss-shotmap th{font:600 10.5px/1.2 var(--ui);letter-spacing:.1em;text-transform:uppercase;color:inherit;opacity:.7;text-align:left;padding:8px 6px 6px 0;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.ss-shotmap td{padding:8px 6px 8px 0;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent);vertical-align:top}
+.ss-shotmap tr:last-child td{border-bottom:0}
+.ss-howto kbd{font:600 11px var(--ui);background:var(--cream-100);border-radius:4px;padding:1px 5px;box-shadow:inset 0 -1px 0 var(--cream-300)}
+
+/* ---------- pause ---------- */
+.ss-pause{width:min(480px,100%);background:#15100d;border:1px solid var(--mms-line);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:mms-up var(--mms-med) var(--mms-ease)}
+@media (min-width:640px){.ss-pause{border-radius:20px;border-bottom:1px solid var(--mms-line)}}
+.ss-pause .ss-h1{font-size:40px;margin:0}.ss-pause .ss-actions{margin-top:0;padding-top:4px}
+
+/* ---------- innings summary / scorecard ---------- */
+.ss-card-sheet{background:var(--cream);color:var(--brown);border-radius:var(--radius);overflow:hidden}
+.ss-sheet-head{padding:16px 18px 6px}
+.ss-sheet-head .k{font:600 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--brown-600)}
+.ss-verdict{font-family:var(--display);font-size:38px;line-height:1;color:var(--orange);margin:8px 0 2px}
+.ss-total{display:flex;align-items:baseline;gap:10px;font:400 72px/0.9 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ss-total small{font:600 17px var(--ui);color:var(--brown-600);letter-spacing:.02em}
+.ss-statgrid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--cream-200);border-bottom:1px solid var(--cream-200);margin-top:12px}
+.ss-statgrid div{padding:10px 8px 9px 18px;border-right:1px solid var(--cream-200)}
+.ss-statgrid div:last-child{border-right:0}
+.ss-statgrid b{display:block;font:400 30px/1 var(--display);font-variant-numeric:tabular-nums}
+.ss-statgrid span{font:600 10px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--brown-600)}
+.ss-statgrid .hi b{color:var(--orange)}
+.ss-batrows{padding:4px 18px 2px}
+.ss-batrow{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;padding:9px 0;border-bottom:1px dashed var(--cream-300);font:600 14px var(--ui);align-items:baseline}
+.ss-batrow:last-child{border-bottom:0}
+.ss-batrow .how{grid-column:1/2;font:400 12px var(--ui);color:var(--brown-600)}
+.ss-batrow .n{font:800 18px var(--ui);font-variant-numeric:tabular-nums;text-align:right}
+.ss-batrow .b{font:600 13px var(--ui);color:var(--brown-600);font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+.ss-overs{padding:8px 18px 14px}
+.ss-overs .k{font:600 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--brown-600);margin:6px 0 6px}
+.ss-over{display:flex;align-items:center;gap:5px;margin:0 0 6px}
+.ss-over em{font:600 11px var(--ui);font-style:normal;color:var(--brown-600);width:44px}
+.ss-ball{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font:700 12px var(--ui);font-variant-numeric:tabular-nums;background:var(--cream-100);color:var(--brown)}
+.ss-ball.b4{background:var(--gold)}
+.ss-ball.b6{background:var(--brown);color:var(--gold)}
+.ss-ball.bw{background:var(--danger);color:#fff}
+.ss-ball.dot{color:var(--brown-400)}
+.ss-over strong{margin-left:auto;font:800 14px var(--ui);font-variant-numeric:tabular-nums}
+.ss-sheet-foot{background:var(--orange);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 18px;font:600 11px var(--ui)}
+.ss-sheet-foot img{height:20px;width:auto;display:block}
+
+/* ---------- leaderboard ---------- */
+.ss-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:rgba(242,235,232,.08);border-radius:999px;padding:4px;margin:0 0 12px}
+.ss-tabs button{appearance:none;border:0;min-height:40px;border-radius:999px;font:600 13px var(--ui);background:transparent;color:var(--cream-300);cursor:pointer}
+.ss-tabs button.on{background:var(--cream);color:var(--brown)}
+.ss-lb{background:var(--cream);color:var(--brown);border-radius:var(--radius);overflow:hidden}
+.ss-lb-row{display:grid;grid-template-columns:34px 1fr auto;gap:8px;padding:0 16px;min-height:50px;align-items:center;font:600 14px var(--ui);border-bottom:1px solid var(--cream-200)}
+.ss-lb-row:last-child{border-bottom:0}
+.ss-lb-row .rk{font:800 17px var(--ui);color:var(--brown-400);font-variant-numeric:tabular-nums}
+.ss-lb-row b{font:800 17px var(--ui);font-variant-numeric:tabular-nums}
+.ss-lb-row.you{background:var(--brown);color:var(--cream)}
+.ss-lb-row.you .rk{color:var(--orange)}
+.ss-meta{font:400 12px var(--ui);color:var(--brown-400);text-align:center;margin:10px 0 0}
+.ss-lb>.ss-meta{padding:22px 16px;margin:0;font-size:13px;color:var(--brown-600)}
+
+#ss-hudb{z-index:21}#ss-pause-fab{position:relative}
+#ss-pause-fab::before,#ss-pause-fab::after{content:'';position:absolute;top:15px;width:4px;height:14px;border-radius:1px;background:var(--cream)}
+#ss-pause-fab::before{left:16px}#ss-pause-fab::after{right:16px}
+
+/* ---------- broadcast HUD (src/ui/hud.js) ---------- */
+#ss-hud{position:fixed;left:0;right:0;top:0;z-index:15;pointer-events:none;padding:max(6px,env(safe-area-inset-top)) 60px 0 6px;display:none;font-family:var(--bug);color:var(--cream);contain:layout paint}
+#ss-hud.on{display:block}
+.hud-bug{height:30px} /* the core scorebug (mms-bug: plate, line, radius from --mms-bug-*) */
+.hud-tab{width:34px;background:var(--orange);display:grid;place-items:end center;position:relative;overflow:visible}
+.hud-tab img{height:34px;width:auto;margin-bottom:2px;position:relative;top:-4px}
+.hud-team{padding:0 8px 0 9px;display:flex;align-items:center;font:800 15px var(--bug);letter-spacing:.06em;text-transform:uppercase}
+.hud-score{padding:0 9px;font:800 21px/1 var(--bug);font-variant-numeric:tabular-nums} /* the core cream cell (mms-bug__score); Sixes keeps a larger figure */
+.hud-ov{padding:0 10px;display:flex;align-items:center;gap:5px;font:600 15px var(--bug);font-variant-numeric:tabular-nums;color:var(--cream-200)}
+.hud-ov b{font-weight:800;color:var(--cream)}
+.hud-fmt{padding:0 9px;display:flex;align-items:center;font:800 11px var(--bug);letter-spacing:.12em;text-transform:uppercase;background:transparent;color:var(--cream-300);white-space:nowrap;border-left:1px solid var(--mms-line)}
+.hud-line2{display:flex;align-items:center;gap:6px;margin-top:3px;height:20px}
+.hud-bowl{background:var(--plate);border-radius:4px;padding:0 8px;height:20px;display:flex;align-items:center;gap:6px;font:600 13px var(--bug);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-bowl i{font-style:normal;color:var(--cream-300);font-weight:600}
+.hud-over{display:flex;gap:3px}
+.hud-over span{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font:800 11px var(--bug);background:rgba(10,8,5,.72);color:var(--cream)}
+.hud-over span.e{background:rgba(10,8,5,.35)}
+.hud-over span.b4{background:var(--gold);color:var(--brown)}
+.hud-over span.b6{background:var(--cream);color:var(--brown)}
+.hud-over span.bw{background:var(--danger)}
+.hud-need{background:var(--cream);color:var(--brown);border-radius:4px;padding:0 7px;height:20px;display:flex;align-items:center;font:800 13px var(--bug);letter-spacing:.02em;white-space:nowrap;flex:0 0 auto;font-variant-numeric:tabular-nums}
+.hud-left{padding:0 9px;display:flex;align-items:center;font:600 13px var(--bug);letter-spacing:.06em;text-transform:uppercase;color:var(--cream-300);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hud-bowl{min-width:0;flex:0 1 auto}.hud-bowl i u{text-decoration:none}
+.hud-over{flex:0 0 auto}
+.hud-roll{display:inline-block;animation:hud-roll .18s var(--ease)}
+@keyframes hud-roll{from{transform:translateY(55%);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:440px){.hud-team{display:none}.hud-bowl i u{display:none}}
+@media (max-width:360px){.hud-left{display:none}.hud-fmt{font-size:10px;padding:0 6px}}
+
+@media (prefers-reduced-motion:reduce){#ss-ui .ss-screen{animation:none}.hud-roll{animation:none}.ss-cta:active,.ss-btn:active,.mms-opt:active{transform:none}}
+
+.ss-bat-hero{display:block;width:100%;max-width:132px;height:auto;aspect-ratio:240/380;margin:0 auto;image-rendering:auto}
+.ss-card--bat .ss-bat-art{background:radial-gradient(ellipse at 50% 40%,#fff 0,rgba(255,255,255,0) 70%);border-radius:10px}
+/* v20 shot cards (src/ui/shotcards.js) on the How-to-bat screen */
+.ss-shotcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.ss-shotcards .shotcard{background:var(--cream);color:var(--brown);border-radius:var(--radius);padding:10px 14px}
+.ss-shotcards .shotcard h4{margin:0 0 6px;font:400 22px/1.05 var(--display);color:var(--brown)}
+.ss-shotcards .shotcard p{margin:3px 0;font-size:13px;line-height:1.35}
+.ss-shotcards .shotcard .tip{font-style:italic;opacity:.8}
+
+/* share build */
+.ss-firstrun{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:rgba(255,84,8,.14);border:1px solid rgba(255,84,8,.5);color:#fff;display:flex;flex-direction:column;gap:6px;font:400 13px var(--ui)}
+.ss-firstrun b{font-weight:700}.ss-firstrun .ss-pair{display:flex;gap:8px;margin-top:4px}.ss-firstrun .ss-btn{flex:1}
+.ss-ver{float:right;opacity:.75;font-variant-numeric:tabular-nums}
+#ss-boot{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0A0805;color:#F4EDE4;font:500 14px var(--ui);transition:opacity .35s}
+#ss-boot.done{opacity:0;pointer-events:none}#ss-boot .ss-boot-credit{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;margin:0;display:flex;align-items:center;justify-content:center;gap:7px;font:500 11px var(--ui);letter-spacing:.03em;color:rgba(244,237,228,.55)}#ss-boot .ss-boot-credit img{height:12px;width:auto;opacity:.8}.ss-credit{display:inline-flex;align-items:center;gap:7px;font:500 12px var(--ui);color:var(--brown-400)}.ss-credit img{height:12px;width:auto}#ss-boot .bar{width:180px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}#ss-boot .bar i{display:block;height:100%;width:0;background:#FF5408;transition:width .2s}
+#ss-fail{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#0A0805;color:#F4EDE4;font:400 15px var(--ui);padding:24px;text-align:center}
+#ss-fail .card{max-width:360px}#ss-fail h2{margin:12px 0 8px;font-size:20px}#ss-fail pre{white-space:pre-wrap;font-size:11px;opacity:.6;max-height:120px;overflow:auto;text-align:left}
+#ss-fail button,#ss-resume button{margin-top:14px;padding:10px 18px;border-radius:999px;border:0;background:#FF5408;color:#fff;font:600 14px var(--ui)}
+#ss-resume{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(10,8,5,.6);color:#fff;font:600 16px var(--ui);flex-direction:column}
+#ss-resume.on{display:flex}
+
+/* ---------- v27.1 Sixes on the core parts (core b40f2fe: mms-head, mms-back, mms-steps, mms-list, mms-opt, mms-radio, mms-prow, mms-hudb) ----------
+   The core parts carry the behaviour and the shared look; these lines keep the Sixes numbers where they differ: display-face titles in the
+   setup lists, 72 px option rows, white for the chosen row, the slim step bar, and 48 px control rows on the dark settings plates. */
+.ss-head{min-height:32px;margin-bottom:14px;flex-wrap:nowrap}
+.ss-head .mms-kicker{flex:1;letter-spacing:.14em;color:var(--cream-300)}
+.ss-head .mms-back{width:40px;height:40px;margin-left:-10px}
+.ss-head .mms-steps{gap:4px}.ss-head .mms-steps button{width:18px;height:32px}.ss-head .mms-steps button::before{height:3px}
+#ss-ui .mms-opt{min-height:72px;padding:14px 16px;row-gap:0}#ss-ui .mms-opt .mms-opt__r{grid-row:1} /* one body block, so one grid row */
+#ss-ui .mms-opt[aria-checked='true']{background:#fff}
+#ss-ui .mms-opt__t{font:400 26px/1 var(--display);letter-spacing:-.005em;gap:10px;align-items:baseline;margin:0 0 4px}
+#ss-ui .mms-opt__m{font:600 12px/1.35 var(--ui);color:var(--brown);margin:4px 0 0}
+#ss-ui .mms-opt__d{font:400 13px/1.4 var(--ui);color:var(--brown-600);margin:0}
+.ss-opt-body{display:flex;flex-direction:column;min-width:0}
+.ss-opt-r{flex-direction:column;align-items:flex-end;text-align:right;font:600 12px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--brown-600)}
+.ss-opt-r b{display:block;font:400 28px/1 var(--display);color:var(--brown);letter-spacing:0;text-transform:none}
+#ss-ui [data-s='settings'] .mms-opt{min-height:var(--tap);padding:0 16px}
+#ss-ui [data-s='settings'] .mms-opt__t{font:600 15px var(--ui);margin:0}
+.ss-list .mms-prow{min-height:var(--tap);padding:0 16px;border-bottom-color:var(--mms-line);font:600 15px var(--ui)}
+.mms-prow select,.mms-prow input[type=range]{accent-color:var(--orange);font:600 13px var(--ui);max-width:55%;min-height:36px}
+.mms-prow input[type=range]{width:55%}
+

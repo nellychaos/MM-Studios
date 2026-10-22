@@ -1,0 +1,24 @@
+machine   ±20ms line±0 RPB 2.05 out% 0.0 {"FOUR":92,"fielded":208}
+machine   ±20ms line±0.1 RPB 1.76 out% 0.0 {"FOUR":79,"fielded":221}
+machine   ±40ms line±0.1 RPB 1.51 out% 1.7 {"fielded":251,"FOUR":44,"CAUGHT":5}
+trundler  ±20ms line±0 RPB 1.98 out% 0.0 {"FOUR":85,"fielded":215}
+trundler  ±20ms line±0.1 RPB 1.75 out% 0.3 {"FOUR":72,"fielded":227,"CAUGHT":1}
+trundler  ±40ms line±0.1 RPB 1.51 out% 1.0 {"fielded":259,"FOUR":38,"CAUGHT":3}
+quick     ±20ms line±0 RPB 1.72 out% 9.7 {"FOUR":63,"fielded":198,"CAUGHT":29,"beaten":10}
+quick     ±20ms line±0.1 RPB 1.66 out% 11.3 {"FOUR":52,"CAUGHT":34,"fielded":203,"beaten":11}
+quick     ±40ms line±0.1 RPB 1.46 out% 9.7 {"FOUR":33,"fielded":227,"CAUGHT":29,"beaten":11}
+offspin   ±20ms line±0 RPB 1.51 out% 0.0 {"fielded":234,"FOUR":66}
+offspin   ±20ms line±0.1 RPB 1.39 out% 10.3 {"FOUR":60,"fielded":209,"CAUGHT":28,"BOWLED":3}
+offspin   ±40ms line±0.1 RPB 1.24 out% 11.7 {"fielded":236,"FOUR":29,"CAUGHT":32,"BOWLED":3}
+express   ±20ms line±0 RPB 1.22 out% 14.7 {"CAUGHT":44,"beaten":47,"fielded":179,"FOUR":30}
+express   ±20ms line±0.1 RPB 1.27 out% 15.7 {"CAUGHT":47,"beaten":47,"fielded":179,"FOUR":27}
+express   ±40ms line±0.1 RPB 1.23 out% 11.3 {"fielded":203,"beaten":47,"CAUGHT":34,"FOUR":16}
+legspin   ±20ms line±0 RPB 1.22 out% 13.0 {"BOWLED":35,"FOUR":29,"fielded":203,"beaten":29,"CAUGHT":4}
+legspin   ±20ms line±0.1 RPB 0.93 out% 19.7 {"BOWLED":35,"FOUR":24,"fielded":187,"beaten":30,"CAUGHT":24}
+legspin   ±40ms line±0.1 RPB 0.91 out% 22.0 {"BOWLED":35,"fielded":190,"beaten":30,"CAUGHT":31,"FOUR":14}
+
+--- tier rollup (±40ms ±10cm gauss, gap-aim lined-up, auto-run) ---
+beginner       RPB 1.57 (target 2) out% 1.5 (target 3%) {"4":59,"dot":63,"1-3":272,"CAUGHT":6}
+intermediate   RPB 1.50 (target 1.6) out% 0.8 (target 6%) {"4":41,"dot":52,"1-3":304,"CAUGHT":3}
+advanced       RPB 1.41 (target 1.2) out% 8.9 (target 10%) {"4":103,"dot":147,"1-3":479,"CAUGHT":70,"BOWLED":1}
+elite          RPB 1.14 (target 1) out% 13.4 (target 15%) {"4":50,"1-3":459,"dot":184,"CAUGHT":66,"BOWLED":41}

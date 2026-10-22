@@ -1,0 +1,682 @@
+// Scout Sixes dynamic audio — physics-driven bat contact, ambient, crowd, muted rabbit fielder calls.
+// Prefer short samples + procedural layers with pitch/filter/gain modulation over canned one-shots per named shot.
+// Pure observer: never writes to the sim. Outcomes come from S.debug / S.result / field director plan.
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+const pick = (arr, last) => {
+  if (!arr || !arr.length) return null;
+  if (arr.length === 1) return arr[0];
+  let i = (Math.random() * arr.length) | 0;
+  if (arr[i] === last) i = (i + 1) % arr.length;
+  return arr[i];
+};
+
+const SAMPLE_FILES = {
+  woodH: ['impactWood_heavy_000', 'impactWood_heavy_001', 'impactWood_heavy_002'],
+  woodM: ['impactWood_medium_000', 'impactWood_medium_001', 'impactWood_medium_002'],
+  woodL: ['impactWood_light_000', 'impactWood_light_001', 'impactWood_light_002'],
+  plank: ['impactPlank_medium_000', 'impactPlank_medium_001', 'impactPlank_medium_002'],
+  nick: ['impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002'],
+  soft: ['impactSoft_medium_000', 'impactSoft_medium_001', 'impactSoft_heavy_000'],
+  punch: ['impactPunch_medium_000', 'impactPunch_heavy_000'],
+  step: ['footstep_grass_000', 'footstep_grass_001', 'footstep_grass_002', 'footstep_grass_003', 'footstep_grass_004'],
+  bell: ['impactBell_heavy_000'],
+  uiClick: ['click_001', 'click_002'],
+  uiOk: ['confirmation_001', 'confirmation_002'],
+  uiBong: ['bong_001'],
+};
+
+/**
+ * Contact → sound mapping (driven by sim debug, not shot name):
+ *
+ * | Signal              | Source                         | Sound effect                                      |
+ * |---------------------|--------------------------------|---------------------------------------------------|
+ * | contact=EDGE        | |e| > edgeT                     | thin high nick + short scrape; gasp crowd         |
+ * | contact=SWEET       | sweet>0.8, mid face            | bright wood crack + short room; ear flick optional|
+ * | contact=mistimed    | sweet low / timing off         | muffled low thud, duller filter                   |
+ * | timingErrMs         | ms late(+)/early(-)            | skews pitch slightly; large |err| softens attack  |
+ * | sweet (0..1)        | height on blade vs sweet spot  | toe/heel → duller, shorter; middle → brighter     |
+ * | |e| (line)          | lateral on face                | toward edge → more scrape / less body             |
+ * | batSpeedF (0..1)    | timing gaussian                | gain & brightness ∝ speed                         |
+ * | exitSpeed (m/s)     | post-contact velocity          | pitch & room wetness ∝ exit                       |
+ * | launchDeg / loft    | elev                           | lofted → slightly airier high shelf               |
+ * | shot speed<0.15     | defence                        | soft dead-bat thock, almost no room               |
+ * | result 4/6          | boundary                       | rope thump + clap/roar                            |
+ * | result out          | bowled/caught                  | stumps clatter or glove thump + groan             |
+ * | bounce              | B.bounced rising edge          | leather-on-pitch thud scaled by vz                |
+ * | runup               | phase=runup                    | grass footfalls, tempo from runup progress        |
+ * | fielder dive/slide  | field plan actor action start  | muted rabbit effort chirp (sparse, spatial)       |
+ * | fielder catch/throw | plan kind / throw release      | short whoop / chirp, ducked under bat crack       |
+ */
+
+export function createAudio(opts = {}) {
+  const base = opts.baseUrl || 'assets/audio/';
+  const url = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+  const quietUrl = url.has('mute') || url.get('audio') === 'off';
+  const debugOn = url.has('audiodebug') || url.get('audio') === 'debug';
+
+  let ctx = null, master = null, sfxBus = null, crowdBus = null, ambBus = null, callBus = null;
+  let duckGain = null; // multiplies call+crowd under impacts
+  let bedNode = null, bedFilter = null, bedGain = null;
+  const buffers = Object.create(null);
+  const lastPlayed = Object.create(null);
+  const pool = []; // {src, started}
+  let unlocked = false;
+  let enabled = !quietUrl;
+  let vols = {
+    master: numStore('ss_vol_master', 0.85),
+    sfx: numStore('ss_vol_sfx', 1),
+    crowd: numStore('ss_vol_crowd', 0.55),
+    calls: numStore('ss_vol_calls', 0.45),
+  };
+  if (quietUrl) vols.master = 0;
+
+  // observer state
+  let lastS = null, lastPhase = null, hadHit = false, hadBounce = false, hadResult = false;
+  let lastContactAt = 0, lastCallAt = 0, lastStepAt = 0, lastStepIdx = -1;
+  let lastActKey = null, lastThrowKey = null, lastChaseChirp = false;
+  let contactDuckUntil = 0;
+  let lastHud = null;
+  let hudEl = null;
+
+  function numStore(k, def) {
+    try { const v = localStorage.getItem(k); if (v != null && v !== '') return clamp(+v, 0, 1.5); } catch (e) {}
+    return def;
+  }
+  function setStore(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+
+  let gestured = false; // share: never create the AudioContext before a user gesture (autoplay policy)
+  function ensureCtx() {
+    if (ctx) return ctx;
+    if (!gestured) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = vols.master; master.connect(ctx.destination);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = vols.sfx; sfxBus.connect(master);
+    crowdBus = ctx.createGain(); crowdBus.gain.value = vols.crowd;
+    callBus = ctx.createGain(); callBus.gain.value = vols.calls;
+    ambBus = ctx.createGain(); ambBus.gain.value = 0.35; ambBus.connect(master);
+    duckGain = ctx.createGain(); duckGain.gain.value = 1;
+    duckGain.connect(master);
+    crowdBus.connect(duckGain);
+    callBus.connect(duckGain);
+    startCrowdBed();
+    return ctx;
+  }
+
+  function applyVols() {
+    if (!ctx) return;
+    master.gain.setTargetAtTime(enabled ? vols.master : 0, ctx.currentTime, 0.05);
+    sfxBus.gain.setTargetAtTime(vols.sfx, ctx.currentTime, 0.05);
+    crowdBus.gain.setTargetAtTime(vols.crowd, ctx.currentTime, 0.05);
+    callBus.gain.setTargetAtTime(vols.calls, ctx.currentTime, 0.05);
+  }
+
+  async function resume() {
+    const c = ensureCtx();
+    if (!c) return;
+    if (c.state === 'suspended') try { await c.resume(); } catch (e) {}
+    unlocked = c.state === 'running';
+    if (unlocked && !Object.keys(buffers).length) loadAll();
+  }
+
+  function unlockOnGesture() {
+    const once = () => { gestured = true; resume(); window.removeEventListener('pointerdown', once, true); window.removeEventListener('keydown', once, true); };
+    window.addEventListener('pointerdown', once, true);
+    window.addEventListener('keydown', once, true);
+  }
+  unlockOnGesture();
+
+  async function loadBuf(name) {
+    if (buffers[name]) return buffers[name];
+    try {
+      const res = await fetch(base + name + '.ogg');
+      if (!res.ok) return null;
+      const ab = await res.arrayBuffer();
+      const c = ensureCtx(); if (!c) return null;
+      const buf = await c.decodeAudioData(ab.slice(0));
+      buffers[name] = buf;
+      return buf;
+    } catch (e) { return null; }
+  }
+  function loadAll() {
+    const names = new Set();
+    for (const k of Object.keys(SAMPLE_FILES)) for (const n of SAMPLE_FILES[k]) names.add(n);
+    names.forEach(n => loadBuf(n));
+  }
+
+  function playBuf(name, { bus = sfxBus, gain = 1, rate = 1, when = 0, offset = 0, dur = 0, pan = 0 } = {}) {
+    if (!enabled || !ctx || !unlocked) return null;
+    const buf = buffers[name]; if (!buf) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.playbackRate.value = clamp(rate, 0.4, 2.4);
+    const g = ctx.createGain(); g.gain.value = Math.max(0, gain);
+    let node = src;
+    if (ctx.createStereoPanner && Math.abs(pan) > 0.02) {
+      const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1);
+      src.connect(p); node = p;
+    }
+    node.connect(g); g.connect(bus || sfxBus);
+    const t0 = ctx.currentTime + when;
+    try {
+      if (dur > 0) src.start(t0, offset, dur); else src.start(t0, offset);
+    } catch (e) { return null; }
+    lastPlayed[name] = name;
+    return src;
+  }
+
+  function playGroup(group, opts) {
+    const list = SAMPLE_FILES[group]; if (!list) return null;
+    const name = pick(list, lastPlayed['g:' + group]);
+    lastPlayed['g:' + group] = name;
+    return playBuf(name, opts);
+  }
+
+  // ---- procedural helpers ----
+  function noiseBuffer(seconds = 0.2) {
+    const c = ensureCtx(); if (!c) return null;
+    const n = Math.max(1, (seconds * c.sampleRate) | 0);
+    const buf = c.createBuffer(1, n, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  let sharedNoise = null;
+  function getNoise() { return sharedNoise || (sharedNoise = noiseBuffer(1.0)); }
+
+  function envGain(g, t0, a, d, s, r, peak = 1) {
+    const p = g.gain; p.cancelScheduledValues(t0);
+    p.setValueAtTime(0.0001, t0);
+    p.exponentialRampToValueAtTime(Math.max(0.0001, peak), t0 + Math.max(0.001, a));
+    p.exponentialRampToValueAtTime(Math.max(0.0001, peak * s), t0 + a + Math.max(0.001, d));
+    p.exponentialRampToValueAtTime(0.0001, t0 + a + d + Math.max(0.01, r));
+  }
+
+  function buzz(freq, dur, { bus = sfxBus, gain = 0.2, type = 'triangle', detune = 0, when = 0 } = {}) {
+    if (!enabled || !ctx || !unlocked) return;
+    const t0 = ctx.currentTime + when;
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = detune;
+    const g = ctx.createGain(); envGain(g, t0, 0.002, dur * 0.3, 0.4, dur * 0.7, gain);
+    o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+
+  function noiseBurst({ bus = sfxBus, gain = 0.3, hp = 200, lp = 8000, dur = 0.08, when = 0, pan = 0 } = {}) {
+    if (!enabled || !ctx || !unlocked) return;
+    const t0 = ctx.currentTime + when;
+    const src = ctx.createBufferSource(); src.buffer = getNoise(); src.loop = true;
+    const hpF = ctx.createBiquadFilter(); hpF.type = 'highpass'; hpF.frequency.value = hp;
+    const lpF = ctx.createBiquadFilter(); lpF.type = 'lowpass'; lpF.frequency.value = lp; lpF.Q.value = 0.7;
+    const g = ctx.createGain(); envGain(g, t0, 0.001, dur * 0.25, 0.35, dur * 0.75, gain);
+    let node = src; src.connect(hpF); hpF.connect(lpF);
+    if (ctx.createStereoPanner && Math.abs(pan) > 0.02) {
+      const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); lpF.connect(p); node = p;
+    } else node = lpF;
+    node.connect(g); g.connect(bus);
+    src.start(t0); src.stop(t0 + dur + 0.05);
+  }
+
+  function duck(ms = 180, depth = 0.25) {
+    if (!ctx || !duckGain) return;
+    const t0 = ctx.currentTime;
+    const g = duckGain.gain;
+    g.cancelScheduledValues(t0);
+    g.setValueAtTime(g.value, t0);
+    g.linearRampToValueAtTime(depth, t0 + 0.02);
+    g.linearRampToValueAtTime(1, t0 + ms / 1000);
+    contactDuckUntil = performance.now() + ms;
+  }
+
+  // ---- crowd bed (procedural murmur) ----
+  function startCrowdBed() {
+    if (!ctx || bedNode) return;
+    const src = ctx.createBufferSource(); src.buffer = getNoise(); src.loop = true;
+    bedFilter = ctx.createBiquadFilter(); bedFilter.type = 'bandpass'; bedFilter.frequency.value = 480; bedFilter.Q.value = 0.6;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+    bedGain = ctx.createGain(); bedGain.gain.value = 0.04;
+    src.connect(bedFilter); bedFilter.connect(lp); lp.connect(bedGain); bedGain.connect(crowdBus);
+    src.start();
+    bedNode = src;
+  }
+
+  function setBedLevel(v) {
+    if (!bedGain || !ctx) return;
+    bedGain.gain.setTargetAtTime(clamp(v, 0, 0.12), ctx.currentTime, 0.3);
+  }
+
+  // ---- contact synthesis (core) ----
+  function classifyContact(d, sw) {
+    const edge = d.contact === 'EDGE';
+    const miss = !d.contact || String(d.contact).startsWith('miss');
+    const sweet = d.collide ? clamp(d.collide.e / 0.5, 0, 1) : (+d.sweet || 0); // v19: collision restitution at the impact point (middle ≈ 1, toe/splice/edge-ward lower)
+    const eAbs = Math.abs(+d.e || 0);
+    const timingMs = +d.timingErrMs || 0;
+    const batF = +d.batSpeedF || 0;
+    const exit = +d.exitSpeed || 0;
+    const launch = +d.launchDeg || 0;
+    const defence = sw && sw.speed < 0.15;
+    const loft = (sw && sw.loft > 0) || launch > 18;
+    // blade height: c ~0..1, sweet around 0.45–0.55 typically; toe = high c, heel = low c
+    const c = d.c == null ? 0.5 : +d.c;
+    const toe = clamp((c - 0.72) / 0.35, 0, 1);
+    const heel = clamp((0.28 - c) / 0.28, 0, 1);
+    const offCentre = clamp(toe + heel + eAbs * 0.85, 0, 1);
+    const quality = miss ? 0 : edge ? 0.15 + 0.2 * batF : clamp(sweet * 0.55 + batF * 0.3 + (1 - eAbs) * 0.15, 0, 1);
+    let kind = 'miss';
+    if (!miss) {
+      if (edge) kind = eAbs > 0.85 ? 'nick_thin' : 'nick_thick';
+      else if (defence) kind = 'dead';
+      else if (sweet > 0.8 && eAbs < 0.35 && Math.abs(timingMs) < 40) kind = 'sweet';
+      else if (sweet < 0.45 || Math.abs(timingMs) > 55 || offCentre > 0.7) kind = 'mistimed';
+      else kind = 'solid';
+    }
+    return { kind, edge, miss, sweet, eAbs, timingMs, batF, exit, launch, defence, loft, toe, heel, offCentre, quality, c };
+  }
+
+  function playContact(S) {
+    const d = S.debug || {}, sw = S.bat && S.bat.swing;
+    const info = classifyContact(d, sw);
+    lastHud = { ...info, shot: d.shot, contact: d.contact, t: performance.now() };
+    if (info.miss) {
+      // air swing: faint whoosh only
+      noiseBurst({ gain: 0.04 * info.batF, hp: 400, lp: 2400, dur: 0.06 });
+      updateHud();
+      return info;
+    }
+
+    const rel = clamp(info.exit / 38, 0, 1.4); // ~38 m/s big hit
+    const bright = clamp(0.35 + info.quality * 0.55 - info.offCentre * 0.35 + (info.loft ? 0.08 : 0), 0.15, 1);
+    const pitch = lerp(0.82, 1.18, clamp(rel * 0.6 + info.batF * 0.4, 0, 1)) * (1 + clamp(-info.timingMs / 400, -0.06, 0.06));
+    const bodyGain = lerp(0.25, 0.95, info.quality) * lerp(0.7, 1.05, info.batF);
+    const pan = clamp((+d.e || 0) * 0.55 + (S.ball ? S.ball.x * 0.04 : 0), -0.7, 0.7);
+
+    duck(info.kind.startsWith('nick') ? 120 : 200, info.kind.startsWith('nick') ? 0.45 : 0.22);
+
+    if (info.kind === 'nick_thin' || info.kind === 'nick_thick') {
+      // thin high transient + short scrape
+      const thin = info.kind === 'nick_thin';
+      noiseBurst({ gain: thin ? 0.22 : 0.28, hp: thin ? 2800 : 1600, lp: thin ? 12000 : 9000, dur: thin ? 0.035 : 0.055, pan });
+      noiseBurst({ gain: 0.12, hp: 900, lp: 4500, dur: 0.09, when: 0.01, pan }); // scrape
+      playGroup('nick', { gain: 0.45 * bodyGain, rate: pitch * (thin ? 1.35 : 1.1), pan });
+      playGroup('plank', { gain: 0.18, rate: pitch * 1.25, pan });
+      buzz(thin ? 2200 : 1400, 0.03, { gain: 0.05, type: 'square' });
+      crowdReact('gasp', 0.55 + (thin ? 0.15 : 0));
+    } else if (info.kind === 'dead') {
+      noiseBurst({ gain: 0.14, hp: 120, lp: 900, dur: 0.07, pan });
+      playGroup('soft', { gain: 0.5, rate: pitch * 0.9, pan });
+      playGroup('woodL', { gain: 0.25, rate: pitch * 0.85, pan });
+      crowdReact('polite', 0.25);
+    } else if (info.kind === 'mistimed') {
+      noiseBurst({ gain: 0.2 * bodyGain, hp: 80, lp: lerp(600, 1400, bright), dur: 0.09, pan });
+      playGroup('woodL', { gain: 0.55 * bodyGain, rate: pitch * 0.88, pan });
+      playGroup('soft', { gain: 0.35, rate: pitch * 0.95, pan });
+      if (info.toe > 0.4 || info.heel > 0.4) playGroup('plank', { gain: 0.2, rate: pitch * 0.8, pan });
+      crowdReact('polite', 0.3);
+    } else if (info.kind === 'sweet') {
+      // clean middle crack + short room
+      noiseBurst({ gain: 0.32 * bodyGain, hp: 200, lp: lerp(4000, 11000, bright), dur: 0.045, pan });
+      buzz(lerp(180, 320, rel), 0.055, { gain: 0.08 * bodyGain, type: 'triangle' });
+      playGroup('woodH', { gain: 0.7 * bodyGain, rate: pitch, pan });
+      playGroup('plank', { gain: 0.25 * bright, rate: pitch * 1.05, pan });
+      // short room / early reflection
+      noiseBurst({ gain: 0.08 * rel, hp: 400, lp: 5000, dur: 0.16, when: 0.03, pan: pan * 0.3 });
+      playGroup('woodM', { gain: 0.2 * rel, rate: pitch * 0.92, when: 0.04, pan: -pan * 0.4 });
+      if (info.quality > 0.85) playGroup('uiBong', { gain: 0.08, rate: 1.6, bus: sfxBus }); // ear flick sparkle
+      crowdReact(info.exit > 28 ? 'cheer' : 'polite', 0.45 + rel * 0.3);
+    } else { // solid
+      noiseBurst({ gain: 0.26 * bodyGain, hp: 150, lp: lerp(2500, 8000, bright), dur: 0.055, pan });
+      playGroup('woodM', { gain: 0.6 * bodyGain, rate: pitch, pan });
+      if (info.offCentre > 0.35) playGroup('woodL', { gain: 0.3 * info.offCentre, rate: pitch * 0.9, pan });
+      else playGroup('woodH', { gain: 0.25 * bright, rate: pitch * 1.02, pan });
+      if (info.loft) noiseBurst({ gain: 0.06, hp: 1500, lp: 7000, dur: 0.1, when: 0.02, pan });
+      crowdReact('polite', 0.35 + info.quality * 0.25);
+    }
+
+    lastContactAt = performance.now();
+    updateHud();
+    return info;
+  }
+
+  // ---- crowd one-shots (procedural, no canned cheer packs yet) ----
+  function crowdReact(kind, intensity = 0.5) {
+    if (!enabled || !ctx || !unlocked) return;
+    const t0 = ctx.currentTime;
+    const n = kind === 'roar' ? 14 : kind === 'cheer' ? 9 : kind === 'gasp' ? 5 : kind === 'groan' ? 6 : 4;
+    const baseGain = (kind === 'roar' ? 0.045 : kind === 'cheer' ? 0.035 : kind === 'gasp' ? 0.04 : kind === 'groan' ? 0.03 : 0.02) * intensity;
+    for (let i = 0; i < n; i++) {
+      const when = rand(0, kind === 'gasp' ? 0.06 : 0.22);
+      const f0 = kind === 'gasp' ? rand(700, 1400) : kind === 'groan' ? rand(120, 280) : rand(220, 680);
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f0;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = f0 * 1.2; f.Q.value = 2.5;
+      const g = ctx.createGain();
+      const peak = baseGain * rand(0.5, 1.2);
+      envGain(g, t0 + when, 0.01, kind === 'gasp' ? 0.05 : 0.12, 0.4, kind === 'roar' ? 0.55 : 0.28, peak);
+      const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (p) p.pan.value = rand(-0.85, 0.85);
+      o.connect(f); f.connect(g);
+      if (p) { g.connect(p); p.connect(crowdBus); } else g.connect(crowdBus);
+      o.start(t0 + when); o.stop(t0 + when + 0.8);
+    }
+    if (kind === 'roar' || kind === 'cheer') {
+      noiseBurst({ bus: crowdBus, gain: 0.06 * intensity, hp: 200, lp: 2500, dur: kind === 'roar' ? 0.5 : 0.28 });
+    }
+  }
+
+  // ---- fielder calls: muted rabbit chirps (not English) ----
+  // Formant-ish blips: short noise + two oscillators, pitched a bit high, sparse.
+  function rabbitCall(kind, { dist = 20, pan = 0, force = false } = {}) {
+    if (!enabled || !ctx || !unlocked) return;
+    const now = performance.now();
+    if (!force && now - lastCallAt < 700) return; // anti-spam
+    if (!force && now < contactDuckUntil + 80) return; // stay under the crack
+    // probability sparsity by kind
+    const p = { mine: 0.55, yes: 0.4, wait: 0.35, catch: 0.7, effort: 0.8, throw: 0.5, backup: 0.25, near: 0.45 }[kind] || 0.4;
+    if (!force && Math.random() > p) return;
+
+    const distGain = clamp(1.15 - dist / 55, 0.12, 1) * 0.55;
+    if (distGain < 0.14 && !force) return;
+
+    const t0 = ctx.currentTime + rand(0, 0.04);
+    // rabbit character: slightly high, soft, short — not cartoon squeak
+    const shapes = {
+      mine: { f: rand(420, 560), f2: rand(780, 980), dur: 0.09, nHp: 600 },
+      yes: { f: rand(480, 620), f2: rand(900, 1100), dur: 0.07, nHp: 800 },
+      wait: { f: rand(300, 380), f2: rand(520, 640), dur: 0.12, nHp: 350 },
+      catch: { f: rand(520, 700), f2: rand(1000, 1300), dur: 0.08, nHp: 900 },
+      effort: { f: rand(240, 340), f2: rand(400, 520), dur: 0.11, nHp: 200 },
+      throw: { f: rand(400, 520), f2: rand(700, 860), dur: 0.06, nHp: 500 },
+      backup: { f: rand(360, 460), f2: rand(600, 760), dur: 0.08, nHp: 450 },
+      near: { f: rand(500, 640), f2: rand(860, 1050), dur: 0.05, nHp: 1000 },
+    };
+    const sh = shapes[kind] || shapes.mine;
+    const bus = callBus;
+    const gPeak = distGain * vols.calls * rand(0.7, 1.05);
+
+    // body tone
+    const o1 = ctx.createOscillator(); o1.type = 'triangle'; o1.frequency.value = sh.f;
+    const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = sh.f2;
+    const mix = ctx.createGain(); mix.gain.value = 1;
+    const g = ctx.createGain(); envGain(g, t0, 0.008, sh.dur * 0.35, 0.45, sh.dur * 0.65, gPeak * 0.35);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = sh.f * 1.1; bp.Q.value = 1.4;
+    o1.connect(mix); o2.connect(mix); mix.connect(bp); bp.connect(g);
+    if (ctx.createStereoPanner) {
+      const panner = ctx.createStereoPanner(); panner.pan.value = clamp(pan, -1, 1);
+      g.connect(panner); panner.connect(bus);
+    } else g.connect(bus);
+    o1.start(t0); o2.start(t0); o1.stop(t0 + sh.dur + 0.05); o2.stop(t0 + sh.dur + 0.05);
+
+    // soft breath / chirp noise
+    noiseBurst({ bus, gain: gPeak * 0.18, hp: sh.nHp, lp: sh.nHp * 3, dur: sh.dur * 0.85, when: t0 - ctx.currentTime, pan });
+
+    lastCallAt = now;
+    if (debugOn) lastHud = { ...(lastHud || {}), call: kind, dist: +dist.toFixed(1), pan: +pan.toFixed(2) };
+  }
+
+  function spatialFrom(F, C) {
+    // distance from striker end; pan from off-side x
+    const dx = F.x, dy = F.y - (C ? C.stumpsY : 0);
+    const dist = Math.hypot(dx, dy);
+    const pan = clamp(dx / 30, -0.85, 0.85);
+    return { dist, pan };
+  }
+
+  // ---- bounce / footsteps / results ----
+  function playBounce(S) {
+    const vz = Math.abs(S.ball.vz || 0);
+    const g = clamp(0.15 + vz * 0.08, 0.12, 0.55);
+    playGroup('soft', { gain: g, rate: lerp(0.95, 1.2, clamp(vz / 12, 0, 1)) });
+    noiseBurst({ gain: g * 0.35, hp: 200, lp: 1800, dur: 0.05 });
+  }
+
+  function playFootstep(progress) {
+    const now = performance.now();
+    // cadence accelerates into delivery
+    const interval = lerp(320, 160, clamp(progress, 0, 1));
+    if (now - lastStepAt < interval) return;
+    lastStepAt = now;
+    const rate = lerp(0.92, 1.12, progress) * rand(0.97, 1.03);
+    playGroup('step', { bus: ambBus, gain: lerp(0.12, 0.28, progress), rate });
+  }
+
+  function playResult(S) {
+    const r = S.result; if (!r) return;
+    if (r.how === 'FOUR') {
+      playGroup('soft', { gain: 0.45, rate: 0.85 }); // rope
+      noiseBurst({ gain: 0.1, hp: 100, lp: 800, dur: 0.12 });
+      crowdReact('cheer', 0.75);
+    } else if (r.how === 'SIX') {
+      playGroup('soft', { gain: 0.35, rate: 0.7 });
+      crowdReact('roar', 1);
+      buzz(220, 0.4, { gain: 0.04, type: 'sine' });
+    } else if (r.out && /BOWLED/.test(r.how)) {
+      clatter(1); // v16: sharp stump hit; the crowd waits for the slow-mo pause to end
+    } else if (r.out && /CAUGHT/.test(r.how)) {
+      playGroup('punch', { gain: 0.55, rate: 1.05 });
+      noiseBurst({ gain: 0.12, hp: 400, lp: 3000, dur: 0.06 });
+      crowdReact('cheer', 0.55);
+      // catcher whoop
+      const actor = findActor(S);
+      if (actor) { const sp = spatialFrom(actor, S.C); rabbitCall('catch', { ...sp, force: true }); }
+    } else if (/fielded/.test(r.how)) {
+      playGroup('soft', { gain: 0.3, rate: 1 });
+    }
+  }
+
+  function findActor(S) {
+    const plan = window.__fieldDir && window.__fieldDir.plan;
+    if (plan && plan.actor != null && S.fielders) return S.fielders[plan.actor];
+    return S.fielders && S.fielders.find(F => F.chase);
+  }
+
+  // ---- main observer tick ----
+  function tick(S, G, C) {
+    if (!S) return;
+    if (!unlocked && enabled) { /* wait for gesture */ }
+    else if (enabled) ensureCtx();
+
+    // sound preference from menu / url
+    const prefOn = (function () {
+      try { if (url.has('mute')) return false; const v = localStorage.getItem('ss_sound'); if (v === '0') return false; } catch (e) {}
+      return true;
+    })();
+    if (prefOn !== enabled) { enabled = prefOn; applyVols(); if (enabled) resume(); }
+
+    if (S !== lastS) {
+      lastS = S; lastPhase = S.phase; hadHit = !!S.hit; hadBounce = !!(S.ball && S.ball.bounced); hadResult = !!S.result;
+      lastActKey = null; lastThrowKey = null; lastChaseChirp = false; lastStepAt = 0;
+      setBedLevel(0.035);
+    }
+
+    // run-up footfalls
+    if (S.phase === 'runup' && enabled) {
+      const p = S.releaseTick ? S.tick / S.releaseTick : 0;
+      playFootstep(p);
+      setBedLevel(0.03 + 0.02 * p);
+    }
+
+    // release: slight crowd lift
+    if (lastPhase === 'runup' && S.phase === 'flight') {
+      setBedLevel(0.05);
+    }
+
+    // pitch bounce
+    if (S.ball && S.ball.bounced && !hadBounce) {
+      hadBounce = true;
+      playBounce(S);
+    }
+
+    // bat contact
+    if (S.hit && !hadHit) {
+      hadHit = true;
+      const info = playContact(S);
+      // sparse "mine" from nearest chaser shortly after
+      const chasers = (S.fielders || []).filter(F => F.chase);
+      if (chasers.length && info && !info.miss) {
+        const F = chasers[0];
+        const sp = spatialFrom(F, C || S.C);
+        setTimeout(() => rabbitCall(info.edge ? 'catch' : 'mine', sp), 180 + Math.random() * 120);
+      }
+    }
+
+    // fielder actions from field director plan / actor state
+    observeFielders(S, C || S.C);
+
+    // result
+    if (S.phase === 'done' && S.result && !hadResult) {
+      hadResult = true;
+      playResult(S);
+      setBedLevel(S.result.runs >= 4 ? 0.07 : 0.04);
+    }
+
+    lastPhase = S.phase;
+    if (debugOn) updateHud();
+  }
+
+  function observeFielders(S, C) {
+    const dir = window.__fieldDir;
+    if (!dir || !S.hit) return;
+    const plan = dir.plan;
+    const team = dir.team;
+    if (!plan || !team) return;
+
+    // action start on actor
+    if (plan.actor != null && team[plan.actor]) {
+      const f = team[plan.actor];
+      const act = f.act;
+      if (act && act.kind) {
+        const key = plan.actor + ':' + act.kind;
+        if (key !== lastActKey && act.ta >= 0 && act.ta < 0.25) {
+          lastActKey = key;
+          const F = S.fielders[plan.actor];
+          const sp = spatialFrom(F || { x: 0, y: 20 }, C);
+          if (/dive/.test(act.kind)) rabbitCall('effort', sp);
+          else if (/slide/.test(act.kind)) rabbitCall('effort', { ...sp, force: Math.random() > 0.3 });
+          else if (act.kind === 'catch' || act.kind === 'keeper' || act.kind === 'diveCatch') rabbitCall('catch', { ...sp, force: true });
+          else if (act.kind === 'pickup') rabbitCall('mine', sp);
+        }
+        // throw release
+        if (act.rel && !lastThrowKey) {
+          lastThrowKey = key + ':throw';
+          const F = S.fielders[plan.actor];
+          rabbitCall('throw', spatialFrom(F || { x: 0, y: 20 }, C));
+        }
+      }
+    }
+
+    // backing-up chirp (support runners) — very sparse, once per ball
+    if (!lastChaseChirp && plan.chasers) {
+      const supporters = team.filter((f, i) => !plan.chasers[i] && i > 1 && f.speed > 2.5);
+      if (supporters.length && performance.now() - lastContactAt > 400) {
+        lastChaseChirp = true;
+        if (Math.random() < 0.35) {
+          const i = team.indexOf(supporters[0]);
+          rabbitCall('backup', spatialFrom(S.fielders[i], C));
+        }
+      }
+    }
+
+    // near-miss slide
+    if (plan.kind === 'slideMiss' && S.phase === 'done' && lastActKey && !/near/.test(lastActKey)) {
+      // fire once when we notice slideMiss after action
+      if (team[plan.actor] && team[plan.actor].act && team[plan.actor].act.ta > 0.5) {
+        lastActKey = (lastActKey || '') + ':near';
+        rabbitCall('near', spatialFrom(S.fielders[plan.actor], C));
+      }
+    }
+  }
+
+  // v19: fielding-error reactions from the field director's event stream (misfield, overthrow, backer-up)
+  if (typeof window !== 'undefined') window.addEventListener('scout-fielder', e => { const d = e.detail || {}; if (!enabled || !ctx) return;
+    const sp = { dist: d.x != null ? Math.hypot(d.x, d.y) : 25, pan: d.x != null ? clamp(d.x / 40, -1, 1) : 0 };
+    if (d.type === 'misfield') { rabbitCall('near', { ...sp, force: true }); crowdReact('gasp', 0.6); }
+    else if (d.type === 'overthrow') { crowdReact(d.boundary ? 'cheer' : 'gasp', d.boundary ? 0.9 : 0.6); rabbitCall('backup', { ...sp, force: true }); }
+    else if (d.type === 'backerUp') rabbitCall('backup', sp);
+    else if (d.type === 'backerSave') rabbitCall('catch', sp); });
+  // ---- UI helpers ----
+  function ui(kind) {
+    if (kind === 'tap') playGroup('uiClick', { gain: 0.35, rate: rand(0.95, 1.05) });
+    else if (kind === 'ok') playGroup('uiOk', { gain: 0.4 });
+    else if (kind === 'back') playGroup('uiClick', { gain: 0.3, rate: 0.85 });
+  }
+
+  function setEnabled(on) {
+    enabled = !!on; setStore('ss_sound', enabled ? '1' : '0'); applyVols();
+    if (enabled) resume();
+  }
+  function setVolumes(v = {}) {
+    if (v.master != null) { vols.master = clamp(+v.master, 0, 1.5); setStore('ss_vol_master', vols.master); }
+    if (v.sfx != null) { vols.sfx = clamp(+v.sfx, 0, 1.5); setStore('ss_vol_sfx', vols.sfx); }
+    if (v.crowd != null) { vols.crowd = clamp(+v.crowd, 0, 1.5); setStore('ss_vol_crowd', vols.crowd); }
+    if (v.calls != null) { vols.calls = clamp(+v.calls, 0, 1.5); setStore('ss_vol_calls', vols.calls); }
+    applyVols();
+  }
+  function getVolumes() { return { ...vols, enabled }; }
+
+  function updateHud() {
+    if (!debugOn) return;
+    if (!hudEl) {
+      hudEl = document.createElement('div');
+      hudEl.id = 'ss-audio-hud';
+      hudEl.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:9999;max-width:320px;background:rgba(0,0,0,.72);color:#9fefb0;font:11px/1.35 ui-monospace,monospace;padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre-wrap';
+      document.body.appendChild(hudEl);
+    }
+    const v = getVolumes();
+    const h = lastHud;
+    hudEl.textContent = `AUDIO ${v.enabled ? 'on' : 'MUTE'}  master ${v.master.toFixed(2)} sfx ${v.sfx.toFixed(2)} crowd ${v.crowd.toFixed(2)} calls ${v.calls.toFixed(2)}\n`
+      + (h ? `contact ${h.contact || '-'} → ${h.kind}\nq ${h.quality != null ? h.quality.toFixed(2) : '-'} sweet ${h.sweet != null ? h.sweet.toFixed(2) : '-'} |e| ${h.eAbs != null ? h.eAbs.toFixed(2) : '-'} batF ${h.batF != null ? h.batF.toFixed(2) : '-'}\nexit ${h.exit != null ? h.exit : '-'} m/s  timing ${h.timingMs != null ? h.timingMs : '-'}ms  toe/heel ${h.toe != null ? h.toe.toFixed(2) : '-'}/${h.heel != null ? h.heel.toFixed(2) : '-'}\n${h.call ? 'call ' + h.call + ' d' + h.dist + ' pan' + h.pan : ''}` : '(no contact yet)');
+  }
+
+  // deterministic test helper: synthesize a fake debug contact
+  function debugContact(partial = {}) {
+    ensureCtx(); resume();
+    const fake = {
+      debug: {
+        contact: 'SWEET', sweet: 0.9, e: 0.1, c: 0.5, timingErrMs: 5, batSpeedF: 0.9,
+        exitSpeed: 32, launchDeg: 12, shot: 'drive', ...partial,
+      },
+      bat: { swing: { speed: partial.speed != null ? partial.speed : 0.85, loft: partial.loft || 0 } },
+      ball: { x: 0.2 },
+    };
+    return playContact(fake);
+  }
+
+  // expose mapping table for docs / parent
+  const MAPPING = [
+    ['EDGE thin/thick', '|e| high, contact=EDGE', 'high nick + scrape; crowd gasp; duck calls'],
+    ['SWEET', 'sweet>0.8, |e|<0.35, |timing|<40ms', 'bright woodH crack + room; optional ear flick'],
+    ['solid', 'mid sweet / face', 'woodM body + brightness from exit/batF'],
+    ['mistimed', 'low sweet / big timing / toe-heel', 'muffled woodL + soft thud'],
+    ['dead bat', 'swing speed<0.15', 'soft thock, almost no room'],
+    ['miss', 'contact starts with miss', 'faint whoosh only'],
+    ['bounce', 'B.bounced rising edge', 'soft leather thud ∝ |vz|'],
+    ['runup', 'phase=runup', 'grass footfalls, tempo↑ into release'],
+    ['FOUR/SIX', 'result.how', 'rope thump + cheer/roar'],
+    ['BOWLED', 'result out', 'wood clatter + bell ping + groan'],
+    ['CAUGHT', 'result out', 'glove punch + catcher whoop + cheer'],
+    ['fielder mine/yes/catch/effort/throw/backup/near', 'plan actor / chasers / support', 'muted rabbit chirps, spatial, sparse, ducked under bat'],
+  ];
+
+  // v16 bowled: hard transient (ball on ash), hollow stump knock, two bail ticks, then the groan lands after the hit-stop
+  function clatter(intensity = 1) {
+    duck(420, 0.15);
+    noiseBurst({ gain: 0.55 * intensity, hp: 2200, lp: 11000, dur: 0.035 });
+    noiseBurst({ gain: 0.25 * intensity, hp: 300, lp: 2400, dur: 0.09 });
+    playGroup('woodH', { gain: 0.9 * intensity, rate: 1.28 });
+    playGroup('plank', { gain: 0.55 * intensity, rate: 1.45, when: 0.012 });
+    buzz(1850, 0.05, { gain: 0.09, type: 'triangle', when: 0.05 }); buzz(2320, 0.04, { gain: 0.07, type: 'triangle', when: 0.13 });
+    playGroup('woodM', { gain: 0.35, rate: 1.6, when: 0.62 }); // stump landing as time ramps back
+    setTimeout(() => crowdReact('groan', 0.8), 650);
+  }
+  function suspendAll() { if (ctx && ctx.state === 'running') try { ctx.suspend(); } catch (e) {} }
+  function resumeAll() { if (ctx && ctx.state === 'suspended' && gestured) try { ctx.resume(); } catch (e) {} }
+  return {
+    suspendAll, resumeAll,
+    clatter, resume, tick, ui, setEnabled, setVolumes, getVolumes,
+    debugContact, playContact, rabbitCall, crowdReact,
+    MAPPING, get lastHud() { return lastHud; },
+  };
+}
+
+export default createAudio;

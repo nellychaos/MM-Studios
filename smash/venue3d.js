@@ -195,7 +195,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }));
 
   // ---- geometry builders: everything static is merged into a few meshes with vertex colours (one draw call per material)
-  const bucket = { fg: [], fx: [], bg: [] };   // fg turns with the ends (umpire side), fx never turns, bg is the bowl
+  const bucket = { fg: [], fx: [], bg: [] }; const flatGeos = [];   // flatGeos: every unlit flat-colour part (skyline, lamps, sightscreens): one mesh   // fg turns with the ends (umpire side), fx never turns, bg is the bowl
   const paint = (g, col) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const clean = g => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; };
   const put = (which, g, col, m) => { g = clean(g); if (m) g.applyMatrix4(m); bucket[which].push(paint(g, col)); return g; };
@@ -349,7 +349,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     const im = new THREE.InstancedMesh(g, m, n); im.count = 0; im.frustumCulled = false; group.add(im); return im;
   };
   const clay = cs.surf === 2;
-  const marks = decal('mark_clay', 48, clay ? '#6e2f16' : '#2a2a2a', clay ? 0.75 : 0.0);
+  const marks = clay ? decal('mark_clay', 48, '#6e2f16', 0.75) : null;   // ball marks show on clay only
   const feet = clay ? decal('foot', phone ? 120 : 240, '#7a3519', 0.42) : null;
   const slides = clay ? decal('mark_clay', 40, '#8f4222', 0.38) : null;
 
@@ -591,10 +591,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     const sw = CR ? 16 : 9.0, shh = CR ? 5 : 2.8, yE = HY + TREAD * Math.round(ROWS * 0.55), zE = Z0 + RISE * ROWS + 0.6, zM = Z0 + RISE * Math.round(ROWS * 0.55);
     const p = track(new THREE.PlaneGeometry(sw, shh)); p.translate(0, zE + shh / 2, -yE);
     const sb = new THREE.Mesh(p, track(new THREE.MeshBasicMaterial({ map: scoreTex }))); sb.name = 'scoreboard'; group.add(sb); farEnd.push(sb);
-    const fr = [paint(clean(new THREE.BoxGeometry(sw + 0.4, shh + 0.6, 0.4)).applyMatrix4(M(0, yE + 0.25, zE + shh / 2)), layer(V.score.frame, 3))];
-    for (const s of [-1, 1]) fr.push(paint(clean(new THREE.BoxGeometry(0.3, zE - zM, 0.3)).applyMatrix4(M(s * 3.2, yE + 0.4, zM + (zE - zM) / 2)), layer(S.wall, 3)));
-    const frGeo = track(mergeGeometries(fr)); frGeo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(frGeo.attributes.position.count).fill(-1), 1));
-    const frame = new THREE.Mesh(frGeo, matBG); frame.name = 'scoreboard_frame'; group.add(frame); farEnd.push(frame);
+    for (const s of [-1, 1]) box('fx', layer(S.wall, 3), s * 3.2, yE + 0.4, zM, 0.3, 0.3, zE - zM);   // the posts (the canvas draws the frame)
     }
   }
 
@@ -617,7 +614,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // Melbourne: a ring of flood lamps under the canopy edge (unlit, bright), and the court pool of light in the court shader
     const pts = ring(TOP_O - 7.5), g = [];
     for (let i = 0; i < NP; i += 1) { if (isEnd[i]) continue; const p = pts[i], s = track(new THREE.SphereGeometry(0.22, 6, 4)); s.translate(p[0], TOP_Z + 2.4 - 1.25, -p[1]); g.push(clean(s)); }
-    lightsMesh = new THREE.Mesh(mergeGeometries(g), track(new THREE.MeshBasicMaterial({ color: C('#fff7e6') }))); lightsMesh.name = 'floods'; props.add(lightsMesh);
+    const lampC = C('#fff7e6'); g.forEach(x => flatGeos.push(paint(x, lampC)));
   }
   let ivyMesh = null;
   if (V.ivy) {
@@ -648,7 +645,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // sightscreens behind each end, beyond the boundary: flat colour, unlit, the ball's backdrop (SIXES-SPEC 3)
     const sc = []; const scC = C(V.screen);
     for (const e of [-1, 1]) { const g = new THREE.BoxGeometry(14, 7.5, 0.4); g.translate(0, 3.75 + 0.3, -e * (HY + 0.6)); sc.push(paint(clean(g), scC)); }
-    const scr = new THREE.Mesh(track(mergeGeometries(sc)), track(new THREE.MeshBasicMaterial({ vertexColors: true }))); scr.name = 'sightscreens'; group.add(scr);
+    flatGeos.push(...sc);   // in the flat mesh (cricket grounds never turn with the ends)
   }
   let pylonMesh = null;
   if (V.pylons) {
@@ -659,7 +656,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       put('bg', new THREE.CylinderGeometry(0.6, 1.4, h, 6), layer(S.trim, 4), M(x, y, h / 2));
       const g = new THREE.BoxGeometry(9, 4.5, 0.6); g.rotateX(0.5); g.rotateY(Math.atan2(-x, y)); g.translate(x, h + 1.5, -y); lamps.push(clean(g));
     }
-    pylonMesh = new THREE.Mesh(track(mergeGeometries(lamps)), track(new THREE.MeshBasicMaterial({ color: C(V.sky.stars ? '#fff8e8' : '#e8ecf0') }))); pylonMesh.name = 'pylons'; props.add(pylonMesh);
+    const pyC = C(V.sky.stars ? '#fff8e8' : '#e8ecf0'); lamps.forEach(x => flatGeos.push(paint(x, pyC)));
   }
   let netsMesh = null, backNet = null;
   if (V.nets) {
@@ -812,8 +809,12 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       const th = Math.PI / 2 + 0.42, w = 17, h = 40, T = [[-w / 2, 0], [-w * 0.26, 0], [-w * 0.2, h * 0.08], [0, h * 0.16], [w * 0.2, h * 0.08], [w * 0.26, 0], [w / 2, 0], [w * 0.3, h * 0.2], [w * 0.17, h * 0.4], [w * 0.1, h * 0.56], [w * 0.05, h * 0.8], [0.35, h], [-0.35, h], [-w * 0.05, h * 0.8], [-w * 0.1, h * 0.56], [-w * 0.17, h * 0.4], [-w * 0.3, h * 0.2]];
       shape(near, 140, th, T);
     }
-    const mk = (list, col, name) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeometries(list), track(new THREE.MeshBasicMaterial({ color: col, fog: false, side: THREE.DoubleSide }))); m.name = name; m.renderOrder = -5; props.add(m); };
-    mk(far, farC, 'skyline_far'); mk(near, nearC, 'skyline_near'); mk(win, layer('#f3d995', 4).lerp(nearC, 0.35), 'skyline_windows');
+    const winC = layer('#f3d995', 4).lerp(nearC, 0.35);
+    far.forEach(x => flatGeos.push(paint(x, farC))); near.forEach(x => flatGeos.push(paint(x, nearC))); win.forEach(x => flatGeos.push(paint(x, winC)));
+  }
+  if (flatGeos.length) {   // the skyline, the lamps and the sightscreens: unlit, no fog, one draw call
+    const fm = new THREE.Mesh(track(mergeGeometries(flatGeos)), track(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+    fm.name = 'flat'; fm.renderOrder = -5; props.add(fm); flatGeos.forEach(g => g.dispose());
   }
 
   // ================================================================ 7. merge the static buckets
@@ -823,7 +824,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     bgGeo.setAttribute('aSide', new THREE.BufferAttribute(a, 1)); }
   const bgMesh = new THREE.Mesh(bgGeo, matBG); bgMesh.name = 'venue_bg'; props.add(bgMesh);
   // the umpire side turns with the ends, so the fg bucket lives in props (the net posts are symmetric); cricket has no fg bucket
-  const hullOf = (geo, parent, name) => { if (style === 'real') return; const hg = geo.clone(); hg.deleteAttribute('color'); hg.deleteAttribute('normal'); const hm = mergeVertices(hg, 1e-3); hm.computeVertexNormals(); hg.dispose();
+  const hullOf = (geo, parent, name) => { if (style === 'real' || (phone && !opts.outlines)) return; /* phones: no prop outlines (2 draw calls) */ const hg = geo.clone(); hg.deleteAttribute('color'); hg.deleteAttribute('normal'); const hm = mergeVertices(hg, 1e-3); hm.computeVertexNormals(); hg.dispose();
     const hull = new THREE.Mesh(hm, hullMat(kit.outline, LOOK.outlinePx)); hull.name = name; parent.add(hull); track(hm); };
   if (fgGeo) { const fgMesh = new THREE.Mesh(fgGeo, matFG); fgMesh.name = 'venue_fg'; props.add(fgMesh); hullOf(fgGeo, props, 'venue_fg_outline'); }
   if (bucket.fx.length) { const fxGeo = track(mergeGeometries(bucket.fx)); const fxMesh = new THREE.Mesh(fxGeo, matFG); fxMesh.name = 'venue_fixed'; group.add(fxMesh); hullOf(fxGeo, group, 'venue_fixed_outline'); bucket.fx.forEach(g => g.dispose()); }
@@ -871,7 +872,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     excite = Math.max(0, excite - (dt || 0) * 0.6); crowdU.uExcite.value = excite;
     // clay ball marks from the sim
     const MK = vis.marks;
-    if (MK && (MK !== marksRef || MK.length !== marksN)) {
+    if (marks && MK && (MK !== marksRef || MK.length !== marksN)) {
       if (MK !== marksRef) { if (feet) feet.count = 0; if (slides) slides.count = 0; footI = slideI = 0; }
       marksRef = MK; marksN = MK.length; const n = Math.min(MK.length, 48), off = MK.length - n;
       for (let i = 0; i < n; i++) { const k = MK[off + i]; stamp(marks, i, k.x, k.y, k.ang || 0, 0.22, 0.10); }

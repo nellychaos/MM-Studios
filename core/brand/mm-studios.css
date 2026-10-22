@@ -244,6 +244,24 @@ button.mms-chip { cursor: pointer; height: 32px; }
 .mms-bug__tag { display: inline-flex; align-items: center; height: 24px; margin-top: 4px; padding: 0 10px; border-radius: var(--mms-bug-tag-r); background: var(--mms-bug-plate); border: 1px solid var(--mms-bug-line); font: 600 12px/1 var(--mms-font-ui); letter-spacing: 0.08em; text-transform: uppercase; }
 .mms-bug__tag--scout { color: var(--mms-orange); }
 
+/* ---- the guided first match: the step card (core/mm-studios-guide.js). The game places it clear of its HUD ---- */
+.mms-guide { position: fixed; z-index: 6; top: 10px; left: 10px; width: min(420px, calc(100vw - 20px)); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; touch-action: manipulation; }
+.mms-guide[hidden] { display: none; }
+.mms-guide__top { display: flex; align-items: center; justify-content: space-between; gap: var(--mms-s2); }
+.mms-guide .mms-kicker { margin: 0; }
+.mms-guide__title { margin: 0; font: 700 17px/1.2 var(--mms-font-ui); color: var(--mms-ink); }
+.mms-guide__text { margin: 0; font-size: 14px; line-height: 1.4; color: var(--mms-ink-2); }
+.mms-guide__foot { display: flex; align-items: center; gap: var(--mms-s2); min-height: 20px; }
+.mms-guide__dots { display: flex; gap: 6px; }
+.mms-guide__dots i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--mms-ink-3); }
+.mms-guide__dots i.on { background: var(--mms-good); border-color: var(--mms-good); }
+.mms-guide__goal { font-size: 12px; color: var(--mms-ink-3); }
+.mms-guide__skip { min-height: 36px; }
+.mms-guide__skip.nudge { border: 1px solid var(--mms-orange); animation: mms-guide-nudge 1.2s ease-in-out infinite; }
+.mms-guide.met { border-color: var(--mms-good); }
+.mms-guide.met .mms-guide__title { color: var(--mms-good); }
+@keyframes mms-guide-nudge { 50% { box-shadow: 0 0 0 4px rgba(255, 84, 8, 0.35); } }
+
 /* ---- hub ---- */
 .mms-tiles { display: grid; grid-template-columns: 1fr; gap: var(--mms-s3); }
 @media (min-width: 720px) { .mms-tiles { grid-template-columns: 1fr 1fr; } }

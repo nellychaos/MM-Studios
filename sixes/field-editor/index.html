@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Scout Smash — Field Editor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./src/style.css"></head>
+<body>
+<header><h1>🥕 Scout Smash · Field Editor</h1><span class="hint">Drag fielders · double-click ground to add · right-click / Del to remove · coordinates in metres, right-handed batter</span></header>
+<main>
+  <section id="ground-wrap"><svg id="ground" viewBox="-80 -80 160 160"></svg>
+    <div id="readout"></div></section>
+  <aside>
+    <div class="row"><button id="new">New</button><select id="preset"></select><button id="import">Import JSON</button><button id="export">Export JSON</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    <form id="params"></form>
+    <h3>Fielders <span id="count"></span></h3><table id="fielders"></table>
+    <h3>Validation</h3><ul id="issues"></ul>
+    <h3>JSON</h3><textarea id="json" spellcheck="false"></textarea><button id="apply-json">Apply JSON from box</button>
+  </aside>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body></html>
