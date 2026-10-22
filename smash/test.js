@@ -324,14 +324,9 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(sh.every(s => Math.abs(s.last - avg(last, s.key)) < 1e-9 && Math.abs(s.before - avg(prev, s.key)) < 1e-9 && Math.abs(s.all - avg(L, s.key)) < 1e-9 && s.series.join() === last.map(x => x.st[s.key]).join()), 'shots per match: the last 10, the 10 before and all, with the 10 values in order');
   const sw = St.shots(L.slice(0, 20).map((x, i) => Object.assign({}, x, { st: { winners: i < 10 ? 1 : 3, errors: i < 10 ? 1 : 3, aces: 2, df: 0 } })));
   ok(sw[0].dir === 1 && sw[0].better === 1 && sw[1].dir === 1 && sw[1].better === -1 && sw[2].dir === 0, 'the trend: more winners is better, more errors is worse, no change has no arrow');
-  // the daily: days played, wins, best, streaks and the calendar, from the core records
-  const dr = (key, won, score, ab) => ({ key, no: 0, won, score, log: [], abandoned: ab });
-  const recs = [dr('2026-10-01', true, [7, 5]), dr('2026-10-02', false, [3, 7]), dr('2026-10-03', true, [7, 1]), dr('2026-10-04', false, [2, 1], true), dr('2026-10-10', true, [9, 7]), dr('2026-10-21', false, [5, 7]), dr('2026-10-22', true, [7, 4])];
-  const D = St.daily(recs, '2026-10-22', g, 2);
-  ok(D.played === 7 && D.wins === 4 && D.rate === 57, `daily: ${D.played} days, ${D.wins} wins (a go left early is not a win), ${D.rate}%`);
-  ok(D.longest === 4 && D.current === 2, `daily: longest streak ${D.longest}, current ${D.current}`);
-  ok(D.best.key === '2026-10-03', 'daily: the best go is the registry rank (7-1 beats 7-5 and 9-7)');
-  ok(D.cal.length === 30 && D.cal[29].key === '2026-10-22' && D.cal[0].key === '2026-09-23' && D.cal[29].state === 'won' && D.cal[28].state === 'lost' && D.cal.find(c => c.key === '2026-10-04').state === 'left' && D.cal.filter(c => c.state !== 'none').length === 7, 'daily: the calendar is the last 30 days, oldest first: won, lost, left early or not played');
+  // the daily numbers now come from the core (MMStudios.dailyStats, checked in core/conformance.js); Smash's day states
+  const Mc = require('../core/mm-studios-core.js'), D = Mc.dailyStats([{ key: '2026-10-21', won: true, score: [7, 5], log: [] }, { key: '2026-10-22', won: false, score: [2, 1], log: [], abandoned: true }], '2026-10-22', 'smash');
+  ok(D.wins === 1 && D.cal[29].state === 'left' && D.cal[28].state === 'won' && D.current === 2, 'daily: a go left early is not a win, and the calendar shows it as left early');
   // drills: stars and total
   const DR = St.drills({ rally: 9, high: 5, short: 4 }, C);
   ok(DR.stars === 4 && DR.max === Object.keys(C.drills).length * 3 && DR.list.find(d => d.id === 'short').stars === 0 && DR.list.find(d => d.id === 'drop').best === null, `drills: ${DR.stars} of ${DR.max} stars`); }

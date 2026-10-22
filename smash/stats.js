@@ -8,7 +8,6 @@
   const tierRank = t => Math.max(0, TIERS.indexOf(t));
   const kmh = v => Math.round((v || 0) * 3.6);
   const readJSON = (store, k, d) => { try { const v = store(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-  const addDays = (key, n) => new Date(Date.parse(key) + n * 864e5).toISOString().slice(0, 10);
 
   // ---- per point: what the sim's point log adds to the match (Scout's fastest serve in, the longest rally) ----
   const tally = () => ({ serve: 0, rally: 0 });
@@ -54,16 +53,6 @@
   }
 
   // ---- sums ----
-  // the daily, from the core's records: days played, wins, the best go, the streaks and the last 30 days
-  function daily(recs, today, g, current) {
-    const by = {}; recs.forEach(r => { by[r.key] = r; });
-    const keys = Object.keys(by).sort(), wins = recs.filter(r => r.won && !r.abandoned).length;
-    let longest = 0, run = 0, prev = null;
-    for (const k of keys) { run = prev && addDays(prev, 1) === k ? run + 1 : 1; longest = Math.max(longest, run); prev = k; }
-    let best = null; recs.forEach(r => { const v = g.rankKey(r); if (v > 0 && (!best || v > g.rankKey(best))) best = r; });
-    const cal = []; for (let i = CAL - 1; i >= 0; i--) { const k = addDays(today, -i), r = by[k]; cal.push({ key: k, state: !r ? 'none' : r.won && !r.abandoned ? 'won' : r.abandoned ? 'left' : 'lost', rec: r || null }); }
-    return { played: keys.length, wins, rate: keys.length ? Math.round(wins / keys.length * 100) : 0, best, current: current | 0, longest: Math.max(longest, current | 0), cal };
-  }
   // shot stats per match: the average over the log, the last 10 matches, and the trend against the 10 before
   function shots(log) {
     const avg = (L, k) => (L.length ? L.reduce((a, e) => a + e.st[k], 0) / L.length : 0);
@@ -90,32 +79,28 @@
   // x: { C, UI, MMG, store, mstore, today, drillBest, onDrills }
   function render(mount, x) {
     const C = x.C, esc = x.UI.esc, g = x.MMG.get('smash'), DOT = ' · ';
-    const log = load(x.store), R = records(x.store), D = daily(x.mstore.history(1e5), x.today, g, x.mstore.streak(x.today));
+    const log = load(x.store), R = records(x.store), D = x.mstore.stats(x.today); // the core's daily numbers and calendar (MMStudios.dailyStats)
     const day = k => { const d = new Date(k + 'T00:00:00Z'); return isNaN(d) ? k : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
     const tierLabel = t => (C.tiers[t] ? C.tiers[t].label : '');
-    const tile = (v, label) => `<div class="mms-stat"><b>${esc(String(v))}</b><span>${esc(label)}</span></div>`;
     const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '-');
     const fmt1 = v => (Math.round(v * 10) / 10).toFixed(1);
     const when = r => (r ? `v ${esc(r.oppName)}${DOT}${esc(day(r.at))}` : '');
     const back = '<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', next = '<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-    const STATE = { won: 'won', lost: 'lost', left: 'left early', none: 'not played' };
-    const counts = { won: 0, lost: 0, none: 0 }; D.cal.forEach(c => { counts[c.state === 'left' ? 'lost' : c.state]++; });
 
     // the daily
     let html = `<header class="mms-head"><button class="mms-back" data-back aria-label="Back">${back}</button><p class="mms-kicker">Your games</p><h1 class="mms-h1">Stats</h1></header>
       <p class="mms-kicker sm-label">Daily Tiebreak</p>
-      <div class="mms-stats">${tile(D.played, 'Days played')}${tile(D.wins, 'Wins')}${tile(D.played ? D.rate + '%' : '-', 'Win rate')}${tile(D.current, 'Day streak')}${tile(D.longest, 'Best streak')}${tile(D.best ? D.best.score.join('-') : '-', 'Best score')}</div>
+      <div data-slot="dtiles"></div>
       ${D.best ? `<p class="mms-hint">Best go: ${esc(g.summary(D.best))} v ${esc(D.best.oppName)}${D.best.no > 0 ? `, Daily #${D.best.no}` : ''}, ${esc(day(D.best.key))}.</p>` : ''}
-      <section class="mms-plate sm-calp"><div class="mms-spread"><span class="mms-kicker">Last ${CAL} days</span><span class="mms-tiny mms-ink-3">${counts.won} won${DOT}${counts.lost} lost</span></div>
-        <div class="sm-cal" role="img" aria-label="Last ${CAL} days: ${counts.won} won, ${counts.lost} lost, ${counts.none} not played">${D.cal.map(c => `<i class="${c.state}${c.key === x.today ? ' today' : ''}" title="${esc(day(c.key))}: ${STATE[c.state]}${c.rec ? DOT + esc(g.summary(c.rec)) : ''}"></i>`).join('')}</div>
-        <div class="sm-legend" aria-hidden="true"><span><i class="won"></i>Won</span><span><i class="lost"></i>Lost</span><span><i class="left"></i>Left early</span><span><i class="none"></i>Not played</span></div></section>`;
+      <section class="mms-plate sm-calp"><p class="mms-kicker">Last ${CAL} days</p>
+        <div data-slot="cal"></div></section>`;
     const H = x.mstore.history(10);
     html += H.length ? `<section class="mms-paper"><ol class="mms-board sm-days">${H.map(r => `<li class="mms-board__row"><span class="mms-board__rank">${r.no > 0 ? '#' + r.no : ''}</span><span class="mms-board__name">${esc(g.summary(r))} v ${esc(r.oppName)}</span><span class="mms-board__sum">${esc(day(r.key))}${r.helper ? DOT + esc(r.helper) : ''}</span></li>`).join('')}</ol></section>`
       : '<section class="mms-paper"><div class="mms-empty"><p>No daily played yet. Today’s is on the title screen.</p></div></section>';
 
     // matches: every finished match and daily, all time
     html += `<p class="mms-kicker sm-label">Matches</p>
-      <div class="mms-stats">${tile(R.n, 'Played')}${tile(R.won, 'Won')}${tile(pct(R.won, R.n), 'Win rate')}</div>
+      <div data-slot="mtiles"></div>
       ${R.bestWin ? `<section class="mms-plate"><p class="mms-kicker">Best win</p><p class="mms-h3">${esc(R.bestWin.score)} v ${esc(R.bestWin.oppName)}</p><p class="mms-p mms-small mms-ink-2">${esc(tierLabel(R.bestWin.tier))}${DOT}${esc(C.formats[R.bestWin.format] ? C.formats[R.bestWin.format].label : '')}${DOT}${esc(day(R.bestWin.at))}</p></section>` : ''}
       <section class="mms-paper"><div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">Head to head</span><span class="mms-tiny mms-ink-2">Won-lost</span></div><ol class="mms-board">${opponents(R, C).map(o => {
         const n = tierRank(o.tier);
@@ -146,9 +131,13 @@
       <p class="mms-hint">Everything here is kept on this device. The boards show everyone’s dailies.</p>
       <button class="mms-cta" data-back>Done</button>`;
     mount.innerHTML = html;
+    const put = (k, node) => mount.querySelector(`[data-slot="${k}"]`).replaceWith(node);
+    put('dtiles', x.UI.statTiles([[D.played, 'Days played'], [D.wins, 'Wins'], [D.played ? D.rate + '%' : null, 'Win rate'], [D.current, 'Day streak'], [D.longest, 'Best streak'], [D.best ? D.best.score.join('-') : null, 'Best score']]));
+    put('mtiles', x.UI.statTiles([[R.n, 'Played'], [R.won, 'Won'], [R.n ? pct(R.won, R.n) : null, 'Win rate']]));
+    put('cal', x.UI.calendar(D.cal, { game: 'smash', today: x.today }));
     mount.querySelector('[data-go]').onclick = () => x.onDrills && x.onDrills();
   }
 
-  const API = { LOG_KEY, REC_KEY, MAX, TREND, CAL, tally, notePoint, entry, load, records, add, daily, shots, opponents, drills, render };
+  const API = { LOG_KEY, REC_KEY, MAX, TREND, CAL, tally, notePoint, entry, load, records, add, shots, opponents, drills, render };
   if (typeof module !== 'undefined') module.exports = API; else root.SmashStats = API;
 })(this);
