@@ -51,6 +51,19 @@ ok([...be.map.keys()].join() === 'mms.progress.sixes', 'one save key per game (m
   ok(Object.keys(L.tour.stops.s0).join() === Array.from({ length: 20 }, (_, i) => String(281 + i)).join() && L.ach.a0 && !L.ach.a599 && L.tour.season === 300, 'the stop records of the last 20 seasons stay, and the earliest achievements stay');
   ok(n < PG.LIMITS.bytes && J(M) === J(L) && J(PG.merge(L, L)) === J(L), `a save at every limit is ${(n / 1024).toFixed(0)} KB, under ${PG.LIMITS.bytes / 1024} KB; a merge keeps the limit`); }
 
+// ---- the hand-over: a save that moved from an old address before this module loaded waits in mms.pending.progress.<game> ----
+{ const here = mem(), old = PG.create({ game: 'sixes', backend: mem(), defs, now }), mine = PG.create({ game: 'sixes', backend: here, defs, now });
+  old.recordStop('a', { won: true, goal: true }); old.award('six'); mine.award('any'); mine.wear('bat', 'base');
+  here(PG.PENDING('sixes'), J(old.state())); const want = J(PG.merge(mine.state(), old.state()));
+  const P2 = PG.create({ game: 'sixes', backend: here, defs, now });
+  ok(PG.PENDING('sixes') === 'mms.pending.progress.sixes' && J(P2.state()) === want && here(PG.PENDING('sixes')) === null && J(JSON.parse(here('mms.progress.sixes'))) === want, 'a waiting save merges into this one at start with merge(), is saved, and its key is removed');
+  ok(P2.has('six') && P2.has('any') && P2.stars('a') === 2 && P2.wearing('bat') === 'base', 'after the hand-over: both copies\' achievements and stars, and this device\'s worn items');
+  const fresh = mem(); fresh(PG.PENDING('sixes'), J(old.state())); const P3 = PG.create({ game: 'sixes', backend: fresh, defs, now });
+  ok(P3.has('six') && P3.stars('a') === 2 && fresh(PG.PENDING('sixes')) === null, 'a waiting save on a device with no save becomes the save');
+  const bad = mem(); bad('mms.progress.sixes', J(mine.state())); bad(PG.PENDING('sixes'), '{not json'); const P4 = PG.create({ game: 'sixes', backend: bad, defs, now });
+  ok(J(P4.state()) === J(PG.clean(mine.state(), 'sixes')) && bad(PG.PENDING('sixes')) === null, 'an unreadable waiting save is dropped, and this save stays as it was');
+  const none = mem(); PG.create({ game: 'sixes', backend: none, defs, now }); ok(none.map.size === 0, 'with nothing waiting, starting writes nothing'); }
+
 // ---- the fair daily, and the UI parts ----
 const src = fs.readFileSync(path.join(__dirname, 'mm-studios-progress.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
 ok(!/\.(start|progress|save|leave)\(|serverStore|mms\.daily|Sim\b/.test(src), 'the module never calls the daily store or a sim, so the daily stays the same for everyone');
