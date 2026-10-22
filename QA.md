@@ -97,4 +97,4 @@ Desktop: both games hold 60 fps (Smash 31-35 calls, Sixes 70 calls and 202k tria
 
 1. S6: how the match result strip groups points in a set or a best-of-three.
 2. X4: a service worker for Sixes (the live site now has one; confirm with the Sixes session).
-3. X6: let one bowler bowl consecutive overs in Best Innings, or rotate the attack.
+3. X6: decided by Nelson on 2026-10-22: bowlers change ends each over (main 778d926).
