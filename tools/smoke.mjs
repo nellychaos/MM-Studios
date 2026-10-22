@@ -24,10 +24,11 @@ const valued = new Set(['only', 'shots', 'chrome', 'game', 'allow']);
 const urls = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && valued.has(argv[i - 1].slice(2))));
 const MAIN = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href; // imported by a QA script: export the helpers only
 if (MAIN && (!urls.length || flag('help'))) {
-  console.log(`usage: node tools/smoke.mjs <url> [<url>...] [--game smash|sixes] [--only desktop|phone] [--venues] [--shots <dir>] [--allow <regex>] [--chrome <path>]
+  console.log(`usage: node tools/smoke.mjs <url> [<url>...] [--game smash|sixes] [--only desktop|phone] [--venues] [--shots <dir>] [--allow <regex>] [--profile] [--chrome <path>]
   --venues  also measure the frame rate and draw calls at every venue (Smash surfaces, Sixes grounds)
   --shots   save a screenshot of each step into <dir>
-  --allow   ignore console errors that match the regex`);
+  --allow   ignore console errors that match the regex
+  --profile record a CPU profile of the play window and print the top costs`);
   process.exit(urls.length ? 0 : 2);
 }
 const CHROME = opt('chrome') || process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
@@ -111,12 +112,25 @@ async function openPage(cdp, prof) {
 }
 
 // the frame rate (real frames, warp off) and the draw calls over a window of play
-async function measure(P, secs, callsExpr) {
+async function measure(P, secs, callsExpr, profileAs) {
   await P.ev('window.__smokeWarp = 1');
+  if (profileAs) { await P.send('Profiler.enable'); await P.send('Profiler.setSamplingInterval', { interval: 250 }); await P.send('Profiler.start'); }
   const f0 = await P.ev('window.__smokeFrames()'), t0 = Date.now(), calls = [], tris = [];
   while (Date.now() - t0 < secs * 1000) { await sleep(400); const c = await P.ev(callsExpr).catch(() => null); if (c && c.calls) { calls.push(c.calls); tris.push(c.tris); } }
+  if (profileAs) { const { profile } = await P.send('Profiler.stop'); topCosts(profile, profileAs); }
   const n = await P.ev('window.__smokeFrames()') - f0, fps = n / ((Date.now() - t0) / 1000), gaps = (await P.ev(`window.__smokeGaps(${n})`)).sort((a, b) => a - b);
   return { fps: Math.round(fps * 10) / 10, p95: gaps.length ? Math.round(gaps[Math.floor(gaps.length * 0.95)] * 10) / 10 : null, calls: median(calls), callsMax: calls.length ? Math.max(...calls) : null, tris: median(tris) };
+}
+// --profile: the functions with the most self time in a CPU profile of the play window (and the .cpuprofile in --shots)
+function topCosts(prof, name) {
+  const self = new Map(), byId = new Map(prof.nodes.map(n => [n.id, n])); let total = 0;
+  prof.samples.forEach((id, i) => { const dt = prof.timeDeltas[i] || 0, n = byId.get(id), f = n.callFrame; total += dt;
+    const key = `${f.functionName || '(anonymous)'} ${f.url ? f.url.split('/').pop() + ':' + (f.lineNumber + 1) : ''}`.trim(); self.set(key, (self.get(key) || 0) + dt); });
+  const top = [...self].filter(([k]) => !/^\((idle|program)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const busy = total - (self.get('(idle)') || 0);
+  console.log(`  profile ${name}: main thread busy ${Math.round(busy / total * 100)}% of the window; top self time:`);
+  for (const [k, v] of top) console.log(`        ${(v / total * 100).toFixed(1).padStart(5)}%  ${k}`);
+  if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${name}.cpuprofile`), JSON.stringify(prof)); }
 }
 const perfLine = m => `${m.fps} fps (95% of frames within ${m.p95} ms), ${m.calls ?? '?'} draw calls (max ${m.callsMax ?? '?'}), ${m.tris != null ? Math.round(m.tris / 1000) + 'k' : '?'} triangles`;
 
@@ -164,7 +178,7 @@ async function smash(P, url, R, name) {
   // a match at real speed with the game's own demo bot: points get played, and the frame rate and draw calls are measured
   await P.ev(`(() => { const G = window.__smash; G.demo = true; G.api.startMatch({ mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format }); })()`);
   await sleep(1500);
-  R.perf(`match play (${await P.ev('window.__smash.cur.surface')})`, await measure(P, 8, SMASH_STATS));
+  R.perf(`match play (${await P.ev('window.__smash.cur.surface')})`, await measure(P, 8, SMASH_STATS, flag('profile') && `${name}-match`));
   await P.shot(`${name}-match`);
   await P.ev('window.__smokeWarp = 4');
   const pts = await P.until('window.__smash.pointNo >= 6 && window.__smash.pointNo', 120000, 'bot plays points').catch(() => 0);
@@ -217,7 +231,7 @@ async function sixes(P, url, R, name) {
   await P.until('window.__G && window.__G.S && window.SCOUT_3D_READY && window.__sceneReady && window.__sceneReady()', 120000, 'demo innings ready');
   await sleep(1500);
   const b0 = await P.ev('(window.__G.log || "").length');
-  R.perf(`innings play (${await P.ev('window.__G.venue')})`, await measure(P, 8, SIXES_STATS));
+  R.perf(`innings play (${await P.ev('window.__G.venue')})`, await measure(P, 8, SIXES_STATS, flag('profile') && `${name}-innings`));
   await P.shot(`${name}-innings`);
   await P.ev('window.__smokeWarp = 3');
   const balls = await P.until(`((window.__G.log || '').length - ${b0}) >= 3 && ((window.__G.log || '').length - ${b0})`, 120000, 'demo bot faces balls').catch(() => 0);
@@ -247,28 +261,29 @@ function results(label) {
 }
 export { launch, openPage, measure, perfLine, results, sleep };
 const only = opt('only'), all = [];
-if (MAIN) {
-const { cdp, kill } = await launch();
-const stop = () => { cdp.close(); kill(); };
-process.on('SIGINT', () => { stop(); process.exit(130); });
-try {
-  for (const url of urls) for (const [pname, prof] of Object.entries(PROFILES)) {
-    if (only && only !== pname) continue;
-    const game = opt('game') || (/sixes/i.test(url) ? 'sixes' : 'smash'), R = results(`${game} ${pname} ${url}`); all.push(R);
-    console.log(`\n${R.label}${prof.cpu > 1 ? ` (CPU ${prof.cpu}x slower)` : ''}`);
-    const P = await openPage(cdp, prof), t0 = Date.now();
-    R.info('CPU probe', `${await P.ev('(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i % 7; return Math.round(performance.now() - t) + " ms for a fixed loop" + (x < 0 ? "" : ""); })()')}`);
-    try { await (game === 'sixes' ? sixes : smash)(P, url, R, `${game}-${pname}`); }
-    catch (e) { R.check('flow completes', false, e.message); await P.shot(`${game}-${pname}-failure`).catch(() => {}); }
-    const errs = P.errors.filter(e => !ALLOW || !ALLOW.test(e));
-    R.check('no console errors', !errs.length, errs.length ? `${errs.length}: ${[...new Set(errs)].slice(0, 6).join(' || ')}` : '');
-    if (P.interventions.length) R.warn(`browser interventions (blocked browser calls, not script errors): ${P.interventions.length}: ${[...new Set(P.interventions)].slice(0, 2).join(' || ')}`);
-    if (P.warns.length) R.info('console warnings', `${P.warns.length}: ${[...new Set(P.warns)].slice(0, 3).join(' || ').slice(0, 300)}`);
-    R.info('time', `${Math.round((Date.now() - t0) / 1000)} s`);
-    await P.close();
-  }
-} finally { stop(); }
-const failed = all.filter(r => r.fails);
-console.log(`\n${failed.length ? 'FAILED' : 'PASSED'}: ${all.length - failed.length} of ${all.length} runs passed${failed.length ? ' (' + failed.map(r => r.label).join('; ') + ')' : ''}`);
-process.exit(failed.length ? 1 : 0);
+async function main() {
+  const { cdp, kill } = await launch();
+  const stop = () => { cdp.close(); kill(); };
+  process.on('SIGINT', () => { stop(); process.exit(130); });
+  try {
+    for (const url of urls) for (const [pname, prof] of Object.entries(PROFILES)) {
+      if (only && only !== pname) continue;
+      const game = opt('game') || (/sixes/i.test(url) ? 'sixes' : 'smash'), R = results(`${game} ${pname} ${url}`); all.push(R);
+      console.log(`\n${R.label}${prof.cpu > 1 ? ` (CPU ${prof.cpu}x slower)` : ''}`);
+      const P = await openPage(cdp, prof), t0 = Date.now();
+      R.info('CPU probe', `${await P.ev('(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i % 7; return Math.round(performance.now() - t) + " ms for a fixed loop" + (x < 0 ? "" : ""); })()')}`);
+      try { await (game === 'sixes' ? sixes : smash)(P, url, R, `${game}-${pname}`); }
+      catch (e) { R.check('flow completes', false, e.message); await P.shot(`${game}-${pname}-failure`).catch(() => {}); }
+      const errs = P.errors.filter(e => !ALLOW || !ALLOW.test(e));
+      R.check('no console errors', !errs.length, errs.length ? `${errs.length}: ${[...new Set(errs)].slice(0, 6).join(' || ')}` : '');
+      if (P.interventions.length) R.warn(`browser interventions (blocked browser calls, not script errors): ${P.interventions.length}: ${[...new Set(P.interventions)].slice(0, 2).join(' || ')}`);
+      if (P.warns.length) R.info('console warnings', `${P.warns.length}: ${[...new Set(P.warns)].slice(0, 3).join(' || ').slice(0, 300)}`);
+      R.info('time', `${Math.round((Date.now() - t0) / 1000)} s`);
+      await P.close();
+    }
+  } finally { stop(); }
+  const failed = all.filter(r => r.fails);
+  console.log(`\n${failed.length ? 'FAILED' : 'PASSED'}: ${all.length - failed.length} of ${all.length} runs passed${failed.length ? ' (' + failed.map(r => r.label).join('; ') + ')' : ''}`);
+  process.exit(failed.length ? 1 : 0);
 }
+if (MAIN) await main();

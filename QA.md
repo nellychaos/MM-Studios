@@ -1,0 +1,73 @@
+# QA: Scout Smash and Scout Sixes (2026-10-22)
+
+Pre-deploy smoke test, a bug hunt on desktop and on the phone profile, and performance on the slow-phone profile. Branch `qa-fixes` (worktree `~/scout-games-qa`), from main `8a30235`.
+
+## How the games were played
+
+- **Smoke test:** `node tools/smoke.mjs` (see `README.md`). It passes on both live sites and on local builds, at desktop size and at phone size.
+- **Bug hunt:** QA drivers on the same DevTools client played every mode with the games' own bots, and I read the screenshots of each step.
+  - **Smash:** every drill, free practice, the pause sheet, all 6 opponents on all 3 surfaces, all 4 formats to the end, a set tiebreak at 6-6, all 5 cameras, the 2D renderer, the ranked daily, its practice replay and leaving a ranked go.
+  - **Sixes:** every menu screen, the Daily Field and its practice replay, Best Innings at every ground and every bowling tier, a full innings, the nets, the 3 stadium detail levels and all 5 cameras.
+- **Profiles:** desktop is 1280x800 at 2x. The phone profile is 375x812 at 3x, touch, an Android user agent and the CPU slowed 4x.
+- **Not covered:** a real phone's GPU (headless Chrome draws with the Mac's GPU), sound, iOS Safari, and the Sixes tutorial played through.
+
+Severity: **High** = it breaks a daily or a record, **Medium** = a player sees it often or it breaks a rule, **Low** = cosmetic or rare.
+
+## Scout Smash
+
+| # | Severity | Bug | Steps to reproduce | Status |
+|---|---|---|---|---|
+| S1 | Medium | A ranked Daily Tiebreak never changes ends. The practice replay of the same daily does. | Play today's daily (first go). After 6 points the players stay at their ends; `__smash.match.ends` is 1, `__smash.ends` stays 0. In `onResult` the change-of-ends check was in an `else if` after the ranked progress save. | Fixed on `qa-fixes` (e735aaf). Checked: ranked daily after 7 points, rule 1, shown 1, one walk round the net |
+| S2 | Medium (phone) | The shot feedback line under PERFECT runs under the Pause button and gets cut. | Phone, any match. Hit a long shot ("+0 ms · sweet spot · 100 km/h · 2,635 rpm forehand drive"). The line is centred on the full width and passes behind the button column. | Fixed (e735aaf): on a narrow screen it wraps to two lines between the button column and its mirror |
+| S3 | Medium (phone) | A tap on the lower-left of the screen (the thumb-pad zone) does nothing, although the prompt says "Tap to toss" and "Tap for the next point". | Phone. Serve in the serve drill, or finish a point in a match. Tap the lower-left quarter: no toss, no next point. A tap elsewhere works. | Fixed (e735aaf): a short tap on the pad that never leaves the dead zone acts as a tap on the court (toss, next point, drill again). A drag on the pad still moves Scout |
+| S4 | Low (desktop) | The venue and camera lines at the top right are cream on a pale sky and hard to read. | Desktop, clay or grass, Camera Follow or Low. | Fixed: a dark text shadow (e735aaf) |
+| S5 | Low | 2D renderer: the stadium scoreboard text (SCOUT 0 0 : 0 0 GRASS) runs into the PERFECT feedback at the top centre. | Settings > Graphics > 2D, Camera Broadcast, any rally. | Open (2D is the fallback renderer; move the 2D scoreboard or the feedback) |
+| S6 | Low | The match result strip groups points in sixes in every format, but in a set a six-point group means nothing (the daily uses six because the tiebreak changes ends every 6 points). | Play a one-set match. The result strip shows groups of 6 squares. | Open: needs a decision (group by game, or by set, or no groups) |
+| S7 | Low | The reading test bot scores 0 of 10 on the drop-shot drill (it never plays a drop). Not a game bug, but the drill has no bot check in `test.js`. | `node` QA driver: drill `drop`. | Note only |
+| V1 | Low (venue, phone) | Grass venue on the phone tier: three small dark triangles float in the near foreground, below the court. | Phone profile, a match on grass (today's daily), Camera Broadcast. Look about two thirds down the screen. Present on main and on the live site. | Sent to the venue art session |
+| V2 | Low (venue) | Camera Top: the net is not drawn, only the posts. | Settings > Camera > Top, any match. | Sent to the venue art session |
+
+Checked and correct: tiebreak serve order, change of ends after odd games and at the end of a set with an odd number of games, a 7-6 set and the next set's server, all 4 formats to the end, leaving a ranked go (the record keeps the score as it stood and the title then says "See the board"), the practice replay record, drill stars and best scores, the pause sheet, 2D and 3D, all 5 cameras, the service worker (the game starts offline after one online visit). No console errors in any mode on either profile.
+
+## Scout Sixes (sent to the Sixes session)
+
+| # | Severity | Bug | Steps to reproduce |
+|---|---|---|---|
+| X1 | Medium (phone) | The demo innings behind the title vibrates the phone on each middled or edged shot, once the player has tapped anything. Before a tap, Chrome blocks the call and logs an intervention (12 in one smoke run). Found by reading the code and the interventions; I did not feel it on a device. | Phone. Open the title and tap any menu button, then wait on the title. `contactFeel()` (main.js line 200) calls `navigator.vibrate` for every contact, also when `G.attract` is true. Fix: skip the vibrate when `G.attract` (and call it only for a non-zero pattern) |
+| X2 | Medium | Settings > Stadium detail (Low, Medium, High) changes nothing. The new ground (`venue3d.js` via `buildGround`) ignores the quality; only `?oldground` reads it. A change still rebuilds the ground under the "Rolling the pitch" veil. | Settings > Stadium detail, then play. Measured at the nets: 35-36 draw calls and 20k triangles at Low, Medium and High on the phone profile (36k on desktop). The code reads `stadiumQuality` only in the `?oldground` path (`src/app3d.js` line 50). A working Low setting is the lever for slow phones (Sixes uses twice the CPU time of Smash, see the performance section) |
+| X3 | Low (phone) | On a 375x812 phone the title's main button "Walk out to bat" is below the fold. The player must scroll to find it. Smash fits its button on the same screen. | Phone, first visit, title screen. The helper text and "New to Scout Sixes?" card push the button down |
+| X4 | Low | No service worker. The manifest makes the game installable, but a home-screen copy cannot start offline. | `https://scout-sixes.vercel.app/sw.js` is 404. Needs a decision (copy the Smash `sw.js` pattern) |
+| X5 | Low | Nets: the scorebug names a bowler ("Glenn McGrass 0-0") while the bowling machine delivers. | Nets with the bowling tier at Elite, then look at the far end and the scorebug. Check which one is right |
+| X6 | Low, decision | Best Innings at the Intermediate tier: one bowler bowls both overs in a row ("Jimmy Andersprout 0-24, 2.0 overs"). Real cricket does not allow consecutive overs. | Best Innings, London NW8, Intermediate, play 12 balls, read the scorecard |
+| X7 | Low | Nets on the phone: the NETS PRACTICE / OPTIONS bar at the bottom left sits against the footwork pad labels ("FOOTWORK · locked" touches the bar). | Phone, nets, any ball |
+
+No console errors in any Sixes mode on either profile (the vibrate interventions are browser warnings, not script errors).
+
+## Performance on the slow-phone profile
+
+Live sites, headless Chrome, 375x812 at 3x, CPU 4x slower, the Mac's GPU, no other Chrome running (`node tools/smoke.mjs <urls> --only phone --venues --profile`). Frame rate over 6-8 s of play with the bot; draw calls are the median per frame (the maximum in brackets).
+
+| Game | Venue | fps | 95% of frames within | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| Smash | Title (attract rally) | 59.9 | 16.7 ms | 33 | 85k |
+| Smash | Grass (London SW19) | 59.9 | 16.7 ms | 36 (44) | 86k |
+| Smash | Hard (Melbourne) | 59.9 | 16.8 ms | 43 | 85k |
+| Smash | Clay (Paris) | 60.0 | 16.8 ms | 38 (46) | 70k |
+| Sixes | Title (demo innings) | 59.8 | 16.8 ms | 42 | 134k |
+| Sixes | Nets | 60.1 | 16.7 ms | 36 | 20k |
+| Sixes | Kolkata (subcontinent) | 59.9 | 16.7 ms | 40 (43) | 122k |
+| Sixes | London NW8 (english) | 60.0 | 16.7 ms | 41 | 109k |
+| Sixes | Melbourne (aussie) | 60.0 | 16.8 ms | 37 (43) | 124k |
+
+Desktop: both games hold 60 fps (Smash 31-35 calls, Sixes 70 calls and 202k triangles).
+
+- Smash never drops below 50 fps on the 4x profile, so no Smash fix was needed. Its CPU profile: the main thread is busy 24% of the time; the largest costs are three.js animation blending (`slerpFlat` 2.1%) and matrix updates.
+- Sixes also holds 60 fps, but with half the headroom: the main thread is busy 49% of the time. The largest costs are scene-graph matrix updates (`updateMatrixWorld` 9.7%, `multiplyMatrices` 5.4%, `updateWorldMatrix` 1.8%), so about 17% of the time goes to the transforms of the fielders, the cast and the crowd. Static objects with `matrixAutoUpdate = false` are the usual cure. A slower phone, or a busy one, will drop frames in Sixes first.
+- With other Chrome processes running on the same Mac, Sixes fell to 36-52 fps on the phone profile and Smash stayed at 60. This is a stress result, not a device measurement.
+- A real phone's GPU is slower than the Mac's. Measure on a device with Settings > Graphics (Smash) or `?perf` (Sixes).
+
+## Decisions for Nelson (via the game session)
+
+1. S6: how the match result strip groups points in a set or a best-of-three.
+2. X4: give Sixes a service worker like Smash (offline start, faster repeat visits).
+3. X6: let one bowler bowl consecutive overs in Best Innings, or rotate the attack.
