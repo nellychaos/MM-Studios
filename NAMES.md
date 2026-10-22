@@ -22,6 +22,8 @@ Sixes player names come from the `sixes` branch (worktree `~/scout-games-sixes`)
 | Novak Jogovic | opponent | Smash | |
 | Pete Hopras | opponent | Smash | |
 | Steffi Grass | opponent | Smash | |
+| Andy Furry | opponent | Smash | |
+| Lleyton Chewitt | opponent | Smash | |
 | Cabbagehead Speed MP 100 | racquet | Smash | Cabbagehead |
 | Wilsnout Pro Stalk 97 | racquet | Smash | Wilsnout |
 | Rabbolat Pure Hare-o 100 | racquet | Smash | Rabbolat |

@@ -101,18 +101,33 @@ const KINDS = {
       [r + L * 0.6, -w + 0.004, 'main'], [r + 0.006, -w + 0.012, 'main']], { seg: Math.round(q.seg * 0.5), phi0: -1.15, phiLen: 2.3, sx }), { t: [0, yc, HEAD.cz], rx: 0.06 });
     return [{ part: band, bone: 'head' }, { part: brim, bone: 'head' }];
   },
-  // a baseball cap, peak forward: a crown over the skull (the ears pass through it), a button, a long peak and a small
-  // stitched carrot on the front. main = crown and peak top, trim = peak underside, accent = carrot, leaf = carrot top
-  cap(q) {
+  // a baseball cap: a crown over the skull (the ears pass through it), a button, a long peak and a small stitched carrot on the
+  // front. main = crown and peak top, trim = peak underside, accent = carrot, leaf = carrot top.
+  // spec.back: worn backwards (the peak at the back); spec.badge false: no carrot
+  cap(q, spec) {
     const yb = 1.18, h0 = headAt(yb, 0.01), r0 = h0.z, sx = h0.x / h0.z;
     const crown = lathe([[0, 1.322, 'main'], [r0 * 0.45, 1.318, 'main'], [r0 * 0.78, 1.29, 'main'], [r0 * 0.97, 1.22, 'main'], [r0 + 0.004, yb + 0.006, 'main'], [r0 - 0.006, yb - 0.004, 'trim']].reverse(), { seg: q.seg, sx });
     const button = lathe([[0, 1.322, 'main'], [0.016, 1.324, 'main'], [0.012, 1.336, 'main'], [0, 1.339, 'main']], { seg: 8 });
     const L = 0.135, peak = place(lathe([[r0 - 0.01, 0.004, 'trim'], [r0 + L * 0.55, -0.01, 'trim'], [r0 + L, -0.024, 'trim'], [r0 + L + 0.004, -0.017, 'main'],
-      [r0 + L * 0.55, -0.002, 'main'], [r0 - 0.008, 0.012, 'main']], { seg: Math.round(q.seg * 0.5), phi0: -0.8, phiLen: 1.6, sx }), { t: [0, yb, 0] });
+      [r0 + L * 0.55, -0.002, 'main'], [r0 - 0.008, 0.012, 'main']], { seg: Math.round(q.seg * 0.5), phi0: (spec.back ? Math.PI : 0) - 0.8, phiLen: 1.6, sx }), { t: [0, yb, 0], rx: spec.back ? 0.12 : 0 }); // backwards: the peak tips up a little
     // the carrot: a short cone lying on the crown front, leaves up and to the side
     const carrot = place(lathe([[0, -0.034, 'accent'], [0.011, 0.008, 'accent'], [0.009, 0.014, 'accent'], [0, 0.016, 'accent']], { seg: 6 }), { t: [0.03, 1.25, r0 * 0.9 + 0.012], rx: -0.5, rz: 0.55 });
     const leaf = place(lathe([[0, 0, 'leaf'], [0.007, 0.006, 'leaf'], [0, 0.026, 'leaf']], { seg: 5 }), { t: [0.019, 1.271, r0 * 0.85 + 0.012], rx: -0.6, rz: 0.75 });
-    return [{ part: crown, bone: 'head' }, { part: button, bone: 'head' }, { part: peak, bone: 'head' }, { part: carrot, bone: 'head' }, { part: leaf, bone: 'head' }];
+    const parts = [{ part: crown, bone: 'head' }, { part: button, bone: 'head' }, { part: peak, bone: 'head' }];
+    return spec.badge === false ? parts : parts.concat([{ part: carrot, bone: 'head' }, { part: leaf, bone: 'head' }]);
+  },
+  // a woolly bobble hat: a ribbed knit crown over the skull (the ears pass through it), a thick turn-up band with a stripe, and
+  // a fluffy bobble on top between the ears. main = knit, trim = the band stripe, accent = the bobble
+  beanie(q) {
+    const yb = 1.175, h0 = headAt(yb, 0.012), r0 = h0.z, sx = h0.x / h0.z, w = 0.026, o = 0.016, s1 = 0.006;
+    const rib = a => 1 + 0.012 * Math.cos(a * q.seg / 2); // one knit rib per two segments
+    const band = lathe([[r0 - 0.004, yb - w, 'main'], [r0 + o, yb - w + 0.004, 'main'], [r0 + o + 0.003, yb - s1, 'main'], [r0 + o + 0.003, yb - s1, 'trim'],
+      [r0 + o + 0.003, yb + s1, 'trim'], [r0 + o + 0.003, yb + s1, 'main'], [r0 + o, yb + w - 0.002, 'main'], [r0 + 0.006, yb + w, 'main']], { seg: q.seg, sx });
+    const crown = lathe([[r0 + 0.006, yb + w, 'main'], [r0 * 0.98, 1.235, 'main'], [r0 * 0.84, 1.295, 'main'], [r0 * 0.5, 1.333, 'main'], [0, 1.342, 'main']], { seg: q.seg, sx, wob: rib });
+    const R = 0.042, n = Math.max(6, Math.round(q.seg / 3)), prof = [];
+    for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI; prof.push([Math.sin(a) * R, 1.365 - Math.cos(a) * R, 'accent']); }
+    const bobble = lathe(prof, { seg: Math.round(q.seg * 0.6), wob: a => 1 + 0.1 * Math.sin(a * 5) });
+    return [{ part: band, bone: 'head' }, { part: crown, bone: 'head' }, { part: bobble, bone: 'head' }];
   },
   // oversized terry wristbands on both forearms, just above the wrists. main = terry, trim = the thin centre stripe
   wristbands(q) {

@@ -111,6 +111,26 @@ function reactionFor(pl, mood) {
   const err = ERR.test(mood.how), c = pl.cast || {}, r = mood.v > 0 ? c.win : err ? c.error : c.winner;
   return r && pl.acts[r.clip] ? r : { clip: mood.v > 0 ? 'celebrate' : err ? 'groan' : 'dejected' };
 }
+// a shout (cast reaction `shout`, for example Lleyton's "C'mon!"): a speech label above the head while the reaction plays.
+// One sprite per player, its texture redrawn when the text changes; 1 draw call, only while it shows
+function setShout(pl, sh) {
+  if (!sh) { if (pl.shout) pl.shout.s.visible = false; return; }
+  if (!pl.shout) {
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 112;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
+    s.renderOrder = 10; s.frustumCulled = false; scene.add(s); pl.shout = { s, cv, text: null };
+  }
+  const S = pl.shout;
+  if (S.text !== sh.text) {
+    S.text = sh.text; const c = S.cv.getContext('2d'), W = S.cv.width, H = S.cv.height; c.clearRect(0, 0, W, H);
+    c.font = '800 58px system-ui, sans-serif'; const tw = Math.min(W - 24, c.measureText(sh.text).width + 44), x0 = (W - tw) / 2;
+    c.fillStyle = '#fffaf2'; c.strokeStyle = '#3a1a0a'; c.lineWidth = 6; c.beginPath(); c.roundRect(x0, 8, tw, 74, 20); c.moveTo(W / 2 - 12, 80); c.lineTo(W / 2, 104); c.lineTo(W / 2 + 12, 80); c.fill(); c.stroke();
+    c.fillStyle = '#fffaf2'; c.fillRect(W / 2 - 9, 76, 18, 8); c.fillStyle = '#3a1a0a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sh.text, W / 2, 47);
+    S.s.material.map.needsUpdate = true;
+  }
+  const top = pl.root.getObjectByName('headTop') || pl.root, p = top.getWorldPosition(S.s.position), k = Math.min(1, sh.t / 0.12); // a quick pop
+  p.y += 0.62; S.s.scale.set(0.95 * k, 0.333 * k, 1); S.s.visible = sh.t < 1.3;
+}
 const reactLen = (pl, r) => clipDur(pl, r.clip) * (r.reps || 1) / (r.rate || 1);
 const toonTex = t => { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
 
@@ -232,7 +252,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   // which clip: a stroke, then the dive, then a reaction after the point, then a turn or a clay slide, then walk / run / sprint, then the ready loop
   let sk = ov ? null : strokeState(pl, P, S, hz); const dv = ov ? null : diveState(pl, P, S, sk, sp);
   if (sk && sk.elapsed > sk.dur + 0.3 && sp > 1.2) sk = null; // after contact and a short follow-through, the run back wins
-  let name = 'idle', time = (now / 1000) % 2, contact = null, hands = null, yawT = yawNet, turnK = 10, fade = null, look = !!S.ball && !ov;
+  let name = 'idle', time = (now / 1000) % 2, contact = null, hands = null, yawT = yawNet, turnK = 10, fade = null, look = !!S.ball && !ov, shout = null;
   if (dv) {
     name = dv.name; time = dv.time; m.act = null; turnK = 18; look = false;
     if (S.ball && Math.abs(time - 0.4) < 0.3) hands = [{ event: 'contact', hand: 'R', target: v3(S.ball.x, S.ball.y, S.ball.z) }];
@@ -262,7 +282,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     else if (rc && pl.acts[rc] && sp < 0.8 && (m.react === mood.t0 ? now - m.reactAt < (reactLen(pl, rx) + 0.4) * 1000 : mt < 2)) {
       if (m.react !== mood.t0) { m.react = mood.t0; m.reactAt = now; } // the reaction starts once the player is at rest (players often jog back first)
       const d = clipDur(pl, rc), e = (now - m.reactAt) / 1000 * (rx.rate || 1); // a rate and a number of repeats, then hold the last frame
-      name = rc; time = e >= d * (rx.reps || 1) ? d - 1e-3 : e % d; look = false;
+      name = rc; time = e >= d * (rx.reps || 1) ? d - 1e-3 : e % d; look = false; if (rx.shout) shout = { text: rx.shout, t: (now - m.reactAt) / 1000 };
     }
     else if (sp > MOVE_SP) {
       const rel = wrapA(hv - yawNet), back = Math.abs(rel) > 2.0 && sp < BACK_SP, g = back ? 'walk' : gaitFor(m.gait, sp);
@@ -287,6 +307,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   const lookAt = look ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
   const rigClip = sk && name === sk.name || hands ? name : null;
   pl.miss = pl.rt.apply(dt, { clip: rigClip, time, contactTarget: contact, handTargets: hands, lookTarget: lookAt, warp: !!(contact || hands) && !R.noWarp, look: !!lookAt && !rigClip && !R.noLook, springs: true });
+  setShout(pl, shout);
   // face: focus in play, happy or sad after a point, blink now and then
   if (pl.face && pl.face.morphTargetDictionary) {
     const d = pl.face.morphTargetDictionary, inf = pl.face.morphTargetInfluences, set = (k, v) => { if (d[k] != null) inf[d[k]] += (v - inf[d[k]]) * 0.25; };

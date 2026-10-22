@@ -2,7 +2,7 @@
 
 The six Smash opponents as characters. Each one has one signature item (a small 3D prop on a bone of their own skeleton), one habit after a point won and one after a point lost (Scout clips), and one line for the menus.
 
-Status: approved by Nelson and built, 2026-10-22 (branch `characters`). Names: Nelson kept Bjorn Boing, Pete Hopras and Steffi Grass, and picked Tim Henmunch (was Dusty Moonballer), Martina Netratilova (was Martina Navrabbitova) and Novak Jogovic (was Michael Chomp). The config ids `dusty`, `martina` and `chomp` stay, because the daily pick uses them.
+Status: approved by Nelson and built, 2026-10-22 (branch `characters`). Eight opponents: Andy Furry and Lleyton Chewitt were added the same day (Nelson approved both); they join the daily pool on 2026-10-26 (a dated pool, so no past day changes). Names: Nelson kept Bjorn Boing, Pete Hopras and Steffi Grass, and picked Tim Henmunch (was Dusty Moonballer), Martina Netratilova (was Martina Navrabbitova) and Novak Jogovic (was Michael Chomp). The config ids `dusty`, `martina` and `chomp` stay, because the daily pick uses them.
 
 ## Rules
 
@@ -59,6 +59,41 @@ Status: approved by Nelson and built, 2026-10-22 (branch `characters`). Names: N
 - **After your winner:** `split_step` at 1.3x. She is already bouncing for the next point.
 - **Line:** "Runs round her backhand to hit forehands. All of them."
 
+### Andy Furry (advanced, slice and lob grinder)
+
+- **Fur:** slate grey.
+- **Item:** a navy woolly bobble hat with a white turn-up stripe and a white bobble. The ears come out through two holes. It might rain.
+- **After a point won:** `dejected`, and the face does not change. He wins the point and looks as if he lost it.
+- **After an error:** `groan` twice, fast (1.3x). A long talk with himself.
+- **After your winner:** `celebrate`, slow (0.6x), with a sad face. Sarcastic applause.
+- **Line:** "Runs down every ball and moans about each one. Brings a woolly hat, just in case."
+- **Game:** slices a lot of backhands, lobs often and drops now and then (Novak Jogovic plays deep, heavy balls instead).
+
+### Lleyton Chewitt (intermediate, returner and runner)
+
+- **Fur:** silver grey (agouti brown read too close to Novak at range).
+- **Item:** a plain white cap worn backwards (peak at the back, no badge). Nelson chose it over sunglasses. Novak's cap is red, faces forward and has the carrot.
+- **After a point won:** `celebrate` twice, fast (1.5x), with a happy face, and a "C'mon!" speech label above his head.
+- **After an error:** `groan`, fast (1.4x).
+- **After your winner:** `backhand` as a fast shadow stroke (1.3x). He shows you how he would have hit it.
+- **Line:** "Takes your serve on the rise. Shouts C'mon at the umpire, the crowd and the net post."
+- **Game:** flat drives, fast legs, a big lob. The second intermediate, between Bjorn Boing and the advanced players.
+
+### Balance of the two new opponents (smash/tools/balance.js, a bot with 25 ms timing noise, 100 points; Scout's win rate)
+
+| Opponent | Hard | Clay | Grass |
+|---|---|---|---|
+| Tim Henmunch (beginner) | 97% | 96% | 91% |
+| Bjorn Boing (intermediate) | 62% | 71% | 61% |
+| **Lleyton Chewitt (intermediate)** | **63%** | **68%** | **63%** |
+| Martina Netratilova (advanced) | 46% | 57% | 47% |
+| **Andy Furry (advanced)** | **38%** | **52%** | **45%** |
+| Novak Jogovic (advanced) | 30% | 23% | 34% |
+| Pete Hopras (elite) | 32% | 40% | 21% |
+| Steffi Grass (elite) | 28% | 36% | 20% |
+
+Andy's first numbers (err 2.0, timing 12 ms) made him as hard as the elite players on hard and grass (28%, 26%). He now has err 2.6, depthErr 1.05 and timing 14 ms.
+
 ## Where it shows
 
 - **In every match:** the item on the opponent, at all three venues, on desktop and phone.
@@ -82,7 +117,9 @@ cast: {
 
 Reaction fields: `clip`, `rate` (default 1), `reps` (default 1; the last frame holds after the last repeat), `face` (`happy`, `sad` or `none`; default by the point). A reaction whose clip is missing falls back to the default (`celebrate`, `groan`, `dejected`).
 
-Item kinds in `smash/cast3d.js`: `bucket`, `headband`, `visor`, `cap`, `wristbands`, `scrunchie` (`ear: 'L'` or `'R'`). Each kind skins to bones of the rig (`head`, `lowerArmTwistL`, `lowerArmTwistR`, `earL0`, `earR0`), so Scout Sixes can use the same module for its bowlers and fielders.
+A reaction can also carry `shout` (text): a speech label above the head while it plays (Lleyton's "C'mon!").
+
+Item kinds in `smash/cast3d.js`: `bucket`, `headband`, `visor`, `cap` (`back: true` worn backwards, `badge: false` no carrot), `beanie`, `wristbands`, `scrunchie` (`ear: 'L'` or `'R'`). Each kind skins to bones of the rig (`head`, `lowerArmTwistL`, `lowerArmTwistR`, `earL0`, `earR0`), so Scout Sixes can use the same module for its bowlers and fielders.
 
 ## Measured (2026-10-22)
 
@@ -94,8 +131,11 @@ Item kinds in `smash/cast3d.js`: `bucket`, `headband`, `visor`, `cap`, `wristban
 | cap (Novak) | 464 | 344 | 2 |
 | wristbands, both (Pete) | 392 | 280 | 2 |
 | scrunchie (Steffi) | 720 | 320 | 2 |
+| beanie (Andy) | 752 | 472 | 2 |
+| cap, backwards, no badge (Lleyton) | 408 | 288 | 2 |
+| "C'mon!" label (Lleyton's win, while it shows) | 2 | 2 | 1 |
 
-Every opponent at all three venues, in a match: desktop 34-36 draw calls a frame (192-243k triangles), phone 32-33 calls (71-87k triangles, LOD1 body). The phone tier (touch devices) uses 16 lathe segments, desktop 24. No console errors (the local static server rejects the API POSTs; that is not the game).
+Every opponent at all three venues, in a match: desktop 34-36 draw calls a frame (192-243k triangles), phone 32-34 calls (70-87k triangles, LOD1 body). Andy and Lleyton measured after the main merge: desktop 35-36, phone 33-34. The phone tier (touch devices) uses 16 lathe segments, desktop 24. No console errors (the local static server rejects the API POSTs; that is not the game).
 
 ## How to check
 
