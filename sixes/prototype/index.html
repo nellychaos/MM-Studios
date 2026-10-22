@@ -50,4 +50,9 @@ window.SCOUT_3D = true; window.SS_VERSION = window.SS_VERSION || 'v23-share (dev
     document.body.appendChild(s); });
 })();
 </script><div id="ss-sr" class="mms-sr" role="status" aria-live="polite" aria-atomic="true"></div>
+<script>// the service worker (sw.js, the Smash pattern): after one visit the game starts offline; https only (or ?sw), never with ?nosw
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search.includes('sw')) && !location.search.includes('nosw'))
+    { const reg = () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker not registered:', e));
+      if (document.readyState === 'complete') reg(); else addEventListener('load', reg); }
+</script>
 </body></html>

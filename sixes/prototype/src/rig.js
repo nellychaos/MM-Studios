@@ -38,6 +38,14 @@ const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: OUTLI
 const hull = [hullFor(false), hullFor(true)];
 // the cast items (src/cast3d.js) take the rig's own toon and outline, so a hat or band matches the body
 export const castMaterials = () => ({ toon: map => toonFrom(map, false), hull: hull[0] });
+// a signature item on a rig (src/cast3d.js): built on its Scout_Body, the rig's own toon; phones get the low LOD and no outline (1 call)
+let buildItem = null; export const setCastBuilder = fn => { buildItem = fn; };
+export function castItemOn(R, spec, THREE_) {
+  if (R.castItem) { R.castItem.userData.dispose(); R.castItem = null; } if (!buildItem || !spec) return null;
+  let body = null; R.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; }); if (!body) return null;
+  const M = castMaterials(), phone = RIG.touch; R.castItem = buildItem(THREE_ || THREE, spec, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
+  if (R.castItem) body.parent.add(R.castItem); return R.castItem;
+}
 const furTex = {}, mats = new Map();
 function recolour(tex, fur, inner) {
   const k = fur + inner; if (furTex[k]) return furTex[k];
@@ -79,7 +87,7 @@ export function makeRabbit(scene, kind, opts = {}) {
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of src.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  const R = { kind, holder, root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
+  const R = { far: !!opts.far, kind, holder, root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
   (window.__rigs = window.__rigs || []).push(R); // for the clip census probe
   return R;
 }
@@ -111,6 +119,7 @@ export function runCycle(R, dt, speed, withBat) {
 export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null } = {}) {
   const t = time == null ? ((performance.now() / 1000 + R.ph) % clipLen(R, clip)) : time;
   R.rt.restore(clip); setClip(R, clip, t, fade ?? (clip === R.cur ? 0.35 : 0.22)); R.mixer.update(0);
+  if (R.far && !hands && !(warp && contact)) return t; // QA perf: a far character on a phone skips the runtime (ear springs and the look are below a pixel there)
   R.rt.apply(dt, { clip: warp || hands ? clip : null, time: t, contactTarget: contact, handTargets: hands, lookTarget: look, warp: warp && !!contact, look: !!look, springs: true });
   return t;
 }

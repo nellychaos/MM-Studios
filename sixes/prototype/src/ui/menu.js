@@ -5,7 +5,8 @@ import { createBallHero, ballFor } from '../ball_hero.js';
 const HERO = {}; // cached hero renders (dataURL) per bat id
 import { createHUD } from './hud.js';
 import { overs } from './innings.js';
-import { createFirstMatch } from './firstmatch.js'; // v27.3 the guided first match (the Smash pattern)
+import { createFirstMatch } from './firstmatch.js';
+import * as SixesStats from './stats.js'; // v27.3 the Stats screen (the Smash pattern) // v27.3 the guided first match (the Smash pattern)
 // Scout Sixes menus v2: "the broadcast in your feed" (brief §8, Board D).
 // Dark plates over the live venue, cream scorecard paper for lists, orange = Scout + the one primary action.
 // Official Scout silhouette only (faceless, unaltered). Publisher credit (v25.1): MM ears mark + 'Published by MM Studios', loading screen and Settings > About only; never the wordmark.
@@ -108,6 +109,7 @@ export function createMenu(opts) {
   async function showResult(data) {
     state.result = data; state.coreRec = null;
     const G = getG && getG();
+    try { SixesStats.add({ mode: state.mode === 'daily' && G && G.dailyCur && G.dailyCur.practice ? 'practice' : state.mode, venue: state.venue, attack: (G && G.attack) || [], helper: state.helper, runs: data.runs, wkts: data.wkts, log: data.log }); } catch (e) { /* stats never stop the result */ }
     if (core && state.mode === 'daily' && G && G.dailyCur && G.dailyRecord) { // save the ranked daily with its input log (only at the end of the innings), then the core result card
       const rec = G.dailyRecord(data), practice = !!G.dailyCur.practice;
       if (!practice) { try { await mstore.save(rec, { inputs: G.inputs || [], clientVersion: 'sixes-' + (window.SS_VERSION || 'dev') }); } catch (e) { console.warn('daily save failed', e); } }
@@ -151,7 +153,7 @@ export function createMenu(opts) {
     MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, onPlay: startDaily, onBoard: () => go('leaderboard'), afterCard: (slot, d) => { if (!d.live) slot.innerHTML = helperHTML(); },
       newTo: FM ? (c => c && Object.assign({}, c, { onClick: () => startFirstMatch(false) }))(FM.titleCard(mstore && mstore.history ? mstore.history(30).length : 0)) : (!S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { text: 'The Tutorial walks you through every major shot in the nets.', label: 'Start the Tutorial', onClick: () => act('tut-prompt-yes') } : null, // v27.3 the first match; the nets Tutorial stays under How to bat
       secondary: [{ label: 'Nets', onClick: () => act('mode-nets') }, { label: 'Boards', onClick: () => act('leaderboard') }, { label: 'Team sheet', onClick: () => act('modes') }],
-      links: [{ label: 'How to bat', onClick: () => act('howto') }, { label: 'Tutorial', onClick: () => act('tutorial') }, { label: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } }, { label: 'Settings', onClick: () => act('settings') }] });
+      links: [{ label: 'How to bat', onClick: () => act('howto') }, { label: 'Tutorial', onClick: () => act('tutorial') }, { label: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } }, { label: 'Stats', onClick: () => go('stats') }, { label: 'Settings', onClick: () => act('settings') }] });
   }
   function screenTitleOld() {
     const C = getC(), F = fmt(state.venue), V = C.venues[state.venue];
@@ -283,6 +285,14 @@ export function createMenu(opts) {
     </div></div>`;
   }
 
+  function screenStats() {
+    return `<div class="mms-scale ss-screen on solid" data-s="stats"><div class="ss-col">
+      ${top('Stats', 'title')}
+      <h1 class="ss-h1">Stats</h1>
+      <div id="ss-stats-mount"></div>
+      <div class="ss-actions"><button class="ss-cta" data-act="play-daily">Walk out to bat</button></div>
+    </div></div>`;
+  }
   function screenSettings() {
     const s = state.settings;
     const rng = (k, lo, hi, st) => `<input type="range" min="${lo}" max="${hi}" step="${st}" value="${s[k]}" data-set="${k}"/>`;
@@ -422,11 +432,12 @@ export function createMenu(opts) {
     if (playing) { syncBallHero(); root.innerHTML = ''; root.style.pointerEvents = 'none'; return; }
     root.style.pointerEvents = 'auto';
     const map = { title: screenTitle, mode: screenModes, bowler: screenBowler, venue: screenVenue, batpick: screenBat,
-      settings: screenSettings, howto: screenHowto, pause: screenPause, result: screenResult, leaderboard: screenLeaderboard };
+      stats: screenStats, settings: screenSettings, howto: screenHowto, pause: screenPause, result: screenResult, leaderboard: screenLeaderboard };
     const keep = ballHero && ballHero.canvas; if (keep) keep.remove(); // survive innerHTML swap, re-attached below
     root.innerHTML = (map[state.screen] || screenTitle)();
     syncBallHero();
     if (core && state.screen === 'title') mountTitle();
+    if (state.screen === 'stats') { const m = root.querySelector('#ss-stats-mount'); if (m && MUI && MUI.statTiles) SixesStats.render(m, { store: mstore, today: today ? today().key : null, attackName: k => k.split('+').map(b => punName(b, state.venue)).join(' and ') }); }
     if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }

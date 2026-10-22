@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { buildFielder, applyFielderPose, handWorld, makePose, mixPose, locoPoseExport as locoPose, setKit } from './fielders.js';
 import { toonGradient, charToon } from './scout.js';
-import { buildCastItem } from './cast3d.js'; import { castMaterials, rigTouch } from './rig.js'; // v27.3 the bowlers' signature items
+import { castItemOn } from './rig.js'; // v27.3 the bowlers' signature items
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
 // bowling arm (upperArmR x) rotates MONOTONICALLY positive: hang 0 -> pendulum back +1 -> behind-up +PI -> release PI+0.25 -> follow 2PI-0.6
@@ -60,11 +60,7 @@ export function createBowler(scene, t3, blobFn) {
   // v27.3 the bowler's item (C.cast[bowler].item) on the rig body; built when the bowler changes. Phones: the low LOD and no outline (1 call)
   let castId = null, castItem = null, reactS = null, reactT0 = null, reactPos = null;
   function setCast(C, id) {
-    castId = id; if (castItem) { castItem.userData.dispose(); castItem = null; }
-    const spec = C.cast && C.cast[id]; if (!f.rig || !spec || !spec.item) return;
-    let body = null; f.rig.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; }); if (!body) return;
-    const M = castMaterials(), phone = rigTouch(); castItem = buildCastItem(THREE, spec.item, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
-    if (castItem) body.parent.add(castItem);
+    castId = id; const spec = C.cast && C.cast[id]; if (!f.rig) return; castItem = castItemOn(f.rig, spec && spec.item, THREE);
   }
   function update(S, C, dt, live, kindOverride, trOverride) {
     if (S !== curS) { curS = S; f.first = true; }

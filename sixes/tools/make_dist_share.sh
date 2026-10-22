@@ -33,11 +33,14 @@ cp "$SHARE"/favicon-32.png "$SHARE"/apple-touch-icon.png "$SHARE"/og.png "$SHARE
 cp "$SHARE"/apple-touch-icon-167.png "$SHARE"/apple-touch-icon-152.png "$SHARE"/icon-512-maskable.png "$SHARE"/icon.svg "$SHARE"/icon-maskable.svg "$D/"  # the Plate icons (option D, Nelson 2026-10-21; from art/icons/sixes)
 mkdir -p "$D/launch" && cp "$SHARE"/launch/launch-*.png "$D/launch/"  # v26.1 iOS home-screen launch images
 cp manifest.webmanifest "$D/"  # v25.1 Scout Sixes
+# the service worker: its VERSION carries the commit, so each deploy starts fresh caches (the Smash pattern)
+V="sixes-$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo -dirty)"; sed "s/const VERSION = 'sixes-dev'/const VERSION = '$V'/" sw.js > "$D/sw.js"
 cat > "$D/vercel.json" <<'J'
 { "headers": [
   { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] },
   { "source": "/(.*).js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] },
-  { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] } ] }
+  { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+  { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] } ] }
 J
 # the shared pieces: the Scout rig (assets/scout), the MM Studios core at /core/ and the venue textures at /smash/assets/venues/
 # (../../core/ and ../../smash/ from the game's index.html resolve there on the site root)

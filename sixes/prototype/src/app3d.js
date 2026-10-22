@@ -6,7 +6,8 @@ import { buildScout, applyFrame, toonGradient, outlineMaterial, loadScoutAssets 
 import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from './anim.js';
 import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
 import { installPerfOverlay } from './venues/perf.js';
-import { buildMachine } from './venues/nets.js'; // the Grok bowling machine (v27.2: the venue3d nets had none)
+import { buildMachine } from './venues/nets.js';
+import { buildCastItem } from './cast3d.js'; import { setCastBuilder } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items // the Grok bowling machine (v27.2: the venue3d nets had none)
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
 import { createNetsUI } from './ui/nets.js';
@@ -33,7 +34,7 @@ const url = new URLSearchParams(location.search);
 const glc = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-function size() { const W = innerWidth, H = innerHeight; let pr = Math.min(1.5, devicePixelRatio || 1); if (W * H * pr * pr > 2.2e6) pr = Math.max(1, Math.sqrt(2.2e6 / (W * H))); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
+function size() { const W = innerWidth, H = innerHeight, q = (() => { try { return localStorage.getItem('ss_quality'); } catch (e) { return null; } })(); let pr = Math.min(q === 'low' ? 1 : q === 'high' ? 2 : 1.5, devicePixelRatio || 1); /* the pixel-ratio cap follows Stadium detail */ if (W * H * pr * pr > 2.2e6) pr = Math.max(1, Math.sqrt(2.2e6 / (W * H))); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
 const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 900); camera.up.set(0, 0, 1);
 addEventListener('resize', size); size();
 const _hemi0 = new THREE.HemisphereLight(0xdfefff, 0x4a6a3a, 1.3); _hemi0.userData._stadiumLight = true; scene.add(_hemi0); const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(30, 20, 60); sun.userData._stadiumLight = true; scene.add(sun);
@@ -62,11 +63,14 @@ function buildGround(C, vid) {
   if (venue3) { venueScene.remove(venue3.group); venue3.dispose(); venue3 = null; }
   while (world.children.length) world.remove(world.children[0]); // the old stadium, if one was built
   venue3 = buildVenue(THREE, GROUND_OF[vid] || 'mcg', C, { scene: venueScene, renderer, keyLight, base: '../../smash/assets/venues/', boundary: C.boundaryR || 60, stumps: false, umpires: false,
-    tier: matchMedia('(pointer: coarse)').matches ? 'phone' : undefined });
+    tier: stadiumQuality === 'low' ? 'phone' : stadiumQuality === 'high' ? 'desktop' : matchMedia('(pointer: coarse)').matches ? 'phone' : undefined }); // v27.3 Settings > Stadium detail: Low = the phone venue, High = the full venue, Medium = the device's
   venueScene.add(venue3.group); window.__venue3 = venue3; scene.fog = venueScene.fog; keyMirror.visible = true;
+  // QA perf: the cricket venue never moves an object after it is built (its update changes uniforms, visibility, the scoreboard and the
+  // net shape; only a change of ends turns it, which Sixes never does), so its matrices are set once here, not walked every frame
+  venueScene.updateMatrixWorld(true); venueScene.matrixWorldAutoUpdate = false;
   for (const o of [_hemi0, sun]) o.visible = false; // the venue lights the scene (its key light, fog and clear colour)
 }
-window.__setStadiumQuality = (q) => { stadiumQuality = q || 'med'; try { localStorage.setItem('ss_quality', stadiumQuality); } catch (e) {} qualityBuilt = null; };
+window.__setStadiumQuality = (q) => { stadiumQuality = q || 'med'; try { localStorage.setItem('ss_quality', stadiumQuality); } catch (e) {} qualityBuilt = null; size(); };
 window.__getStadiumQuality = () => stadiumQuality;
 // v24 sweep: only rebuild when the venue or quality actually changed. The old version tore the stadium down and rebuilt it at
 // innings start even after the venue screen had already built it, which is what made the ground pop in under the first ball.

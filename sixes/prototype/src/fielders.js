@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { buildScoutMesh, useScoutMesh, sculptFurMats } from './scout_mesh.js'; // single-mesh rabbit (face C) for the whole cast; ?scoutmesh=0 = old
 import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutline, TOK } from './scout.js';
 import { planBall, supportTargets } from './fieldplan.js';
-import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate, runCycle } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
+import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate, runCycle, castItemOn } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat } from '../../../smash/kit3d.js';
 export const FUR = 0xf7f4ef, INNER = 0xf2dcd6, TEAM = 0x2f5fd8, F_OUTLINE = 0xb0aa9f, F_SCALE = 1.3;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -48,6 +48,7 @@ export function buildFielder(opts = {}) {
   // (code such as handWorld reads it), and its accessories go with it
   if (rigReady()) { const kind = opts.batter ? 'partner' : opts.keeper ? 'keeper' : opts.fur ? 'umpire' : 'fielder';
     sc.group.traverse(o => { if (o.isMesh || o.isLine) o.visible = false; });
+    for (const c of sc.group.children) c.matrixWorldAutoUpdate = false; // QA perf: the hidden old rabbit is not walked every frame (a bone read still updates its own chain)
     f.rig = makeRabbit(null, kind, { parent: sc.group, far: opts.far ?? (rigTouch() && !opts.keeper) }); // phones: only the keeper keeps the outline and face
     if (opts.batter && f.rig.socket) { f.rig.bat = buildKitBat(THREE, 'greynibbles', { lod: 'lo' }); f.rig.socket.add(f.rig.bat); } }
   return f;
@@ -301,7 +302,7 @@ export function applyFielderPose(f, pose, worldPos, heading, dt, opts = {}) {
       const tx = clamp(aL.z * gain, -lim, lim) + (opts.droop || 0) * (0.3 + 0.2 * i), tz = clamp(-aL.x * gain * 0.6, -lim * 0.6, lim * 0.6) + Math.sin(tt * 2.3 + i * 0.7 + (s === 'L' ? 0 : 1.3)) * 0.02 * (i + 1);
       if (dt > 0) { const k = opts.impact ? 95 : 72, c = opts.impact ? 14 : 9.5, n = Math.ceil(dt / 0.008), h = dt / n; for (let j = 0; j < n; j++) { e.vx += (k * (tx - e.ox) - c * e.vx) * h; e.vz += (k * (tz - e.oz) - c * e.vz) * h; e.ox += e.vx * h; e.oz += e.vz * h; } } else { e.ox = tx; e.oz = tz; }
       const bone = B[`ear${s}${i}`]; bone.rotation.set(e.ox, 0, rest[i] + e.oz, 'XYZ'); if (i === 0) bone.quaternion.premultiply(qUp); } }
-  B.root.updateMatrixWorld(true);
+  if (!f.rig) B.root.updateMatrixWorld(true); // the rig draws the character; the old skeleton updates only where it is read
   if (f.rig) { g.position.z = (pose.lift || 0) + (opts.lift || 0); g.updateMatrixWorld(true); rigFollow(f, pose, opts, dt); } // the rig stands on the grass
 }
 // the action -> the cast clip on the shared rig (the Scout session's batch 3, events in scout_anims.json). [clip, offset]: the clip
@@ -338,7 +339,7 @@ function rigFollow(f, pose, opts, dt) {
   }
   animate(R, dt, { clip, time, look: opts.lookAt || null, hands });
 }
-export function handWorld(f, side = 'R') { const v = V(); f.bones['handEnd' + side].getWorldPosition(v); return v; }
+export function handWorld(f, side = 'R') { const v = V(), b = f.rig && f.rig.bones['handEnd' + side]; (b || f.bones['handEnd' + side]).getWorldPosition(v); return v; } // the rig's own paw when there is one
 
 // ---------------- in-game director ----------------
 // t3: sim (x, y, z) -> three. Everything here reads S; nothing writes to it.
@@ -350,6 +351,8 @@ function keeperFlight(S, C, F) { const b = { ...S.ball }, d = S.d || {}, dt = 1 
 const RETURN_AFTER_S = 3.2, RETURN_SPEED = 3.4, RETURN_SNAP_M = 14; // v25 between-ball return: start after the play settles, jog pace, snap beyond this
 export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   const team = C0.fielders.map(([n]) => { const f = buildFielder({ keeper: n === 'keeper' }); f.name = n; scene.add(f.group); f.shadow = blobFn ? blobFn(0.42, 0.33) : null; if (f.shadow) scene.add(f.shadow); return f; });
+  { const CF = C0.castField || {}; team.forEach((f, i) => { if (!f.rig) return; // v27.3 the fielding side's items (config castField)
+    if (rigTouch()) return; /* phones: the bowler's item only (the 40-call guideline) */ if (f.keeper) castItemOn(f.rig, CF.keeper, THREE); else if (CF.fielders && CF.fielders.length) castItemOn(f.rig, CF.fielders[i % CF.fielders.length], THREE); }); }
   let curS = null, plan = null, post = 0, lastTick = -1, vis = null, wall = 0;
   const plans = new WeakMap(); let events = [], emitted = 0, lastNow = -1;
   // Audio/behaviour hooks: deterministic schedule in sim seconds (from S.tick / plan.finishTick), emitted once when the visual clock passes them.

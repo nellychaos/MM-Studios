@@ -117,7 +117,8 @@ if (Smash) {
       const base = Object.fromEntries([...obj('BOWLER_PUNS').matchAll(/(\w+): '([^']+)'/g)].map(m => [m[1], m[2]]));
       const GROUND = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }, at = {};
       for (const m of obj('VENUE_PUNS').matchAll(/(\w+): \{([^}]*)\}/g)) at[GROUND[m[1]]] = Object.fromEntries([...m[2].matchAll(/(\w+): '([^']+)'/g)].map(x => [x[1], x[2]]));
-      ok(JSON.stringify(base) === JSON.stringify(X.cast) && JSON.stringify(at) === JSON.stringify(X.castAt), 'the registry Sixes bowlers match sixes/prototype/src/formats.js');
+      const sorted = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k] && typeof o[k] === 'object' ? JSON.parse(sorted(o[k])) : o[k]])); // key order does not matter
+      ok(sorted(base) === sorted(X.cast) && sorted(at) === sorted(X.castAt), 'the registry Sixes bowlers match sixes/prototype/src/formats.js (in any order)');
       const t = M.Games.today('sixes', '2026-10-22'); ok(t.bowlers.split(' and ').length === 2, `today's Sixes attack has names: ${t.context}, ${t.bowlers}`); } }
   { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline', 'dayState'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
     ok(M2, 'every game in the registry defines launch, name, mode, rankKey, summary, context, result, strip, check and minSeconds'); }
@@ -191,6 +192,22 @@ if (Smash) {
     ok(!bad.length, 'contrast holds: ' + list.map(([n, v]) => `${n} ${v}`).join(', ') + (bad.length ? ' | TOO LOW: ' + bad.map(b => b[0]).join(', ') : '')); }
   { const g = M.Games.get('smash'), x = M.Games.get('sixes');
     ok(g.stripText({ log: [0, 1, 0, 0] }) === 'Scout won 3 of 4 points' && x.stripText({ log: [4, 6, 0, 'W', 1, 'W2'] }) === '6 balls: 1 four, 1 six, 2 wickets', 'the result strip has a sentence for screen readers in both games'); }
+  // ---- hand-over from an old address (MMStudios.handover) ----
+  { const H = M.handover, old = mem(); old('sm_daily', '{"2026-10-20":{"key":"2026-10-20","won":true}}'); old('mms.daily.smash', '{"2026-10-21":{"key":"2026-10-21"}}'); old('mms.player', '{"id":"x","token":"secret"}'); old('mms.outbox', '[1]'); old('ss_streak', '4'); old('other', 'no');
+    const keys = [...old.map.keys()], url = H.link('https://mmstudios.games/smash/', H.pack(keys, old));
+    const fresh = mem(), seen = {}; fresh('mms.daily.sixes', 'here already'); fresh('ss_streak', '9');
+    const loc = { hash: url.slice(url.indexOf('#')), pathname: '/smash/', search: '' }, hist = { replaceState(a, b, u) { seen.url = u; } };
+    const r = H.receive({ location: loc, history: hist, backend: fresh, referrer: 'https://scout-smash.vercel.app/' });
+    ok(r.moved === 2 && r.kept === 1 && fresh('sm_daily') && fresh('mms.daily.smash') && fresh('ss_streak') === '9' && seen.url === '/smash/', `the hand-over moves the dailies and streaks (${r.moved} moved, ${r.kept} kept as they were) and cleans the address`);
+    ok(fresh('mms.player') === null && fresh('mms.outbox') === null && fresh('other') === null, 'the hand-over never moves the player id, the outbox or other keys');
+    const f2 = mem(), r2 = H.receive({ location: loc, history: hist, backend: f2, referrer: 'https://evil.example/' }); ok(r2.refused && f2.map.size === 0, 'a hand-over from an unknown address is refused');
+    ok(H.receive({ location: { hash: '', pathname: '/', search: '' }, backend: mem() }) === null, 'a page with no hand-over does nothing');
+    // the migrated flag never moves, so the new address imports the old sm_daily itself; a dailies map merges by day
+    const o2 = mem(); o2('sm_daily', '{"2026-10-19":{"key":"2026-10-19","won":true}}'); o2('mms.migrated.smash', '2026-10-19'); o2('mms.daily.smash', '{"2026-10-20":{"key":"2026-10-20"}}');
+    const u2 = H.link('https://mmstudios.games/smash/', H.pack([...o2.map.keys()], o2)), n2 = mem(); n2('mms.daily.smash', '{"2026-10-22":{"key":"2026-10-22"}}');
+    H.receive({ location: { hash: u2.slice(u2.indexOf('#')), pathname: '/smash/', search: '' }, history: hist, backend: n2, referrer: 'https://scout-smash.vercel.app/' });
+    const days = M.localStore({ game: 'smash', backend: n2, now }).history(10).map(r => r.key).sort().join(', ');
+    ok(n2('mms.migrated.smash') !== '2026-10-19' && days === '2026-10-19, 2026-10-20, 2026-10-22', `after a move the new address has every day: ${days}`); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
