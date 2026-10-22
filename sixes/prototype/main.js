@@ -45,7 +45,8 @@
     G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
   }
   // every input goes through here; in a ranked daily it is logged with its sim tick for a later server replay (core/CORE.md)
-  function send(ev) { if (!G.S) return; if (G.ranked && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ...ev }); Sim.input(G.S, ev); }
+  function send(ev) { if (!G.S) return; if (G.ranked && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
+  window.__sixesSend = send; // tests drive a ranked innings through the same path (replay.js checks it on the server either way)
   function predFor(hx, sw) { const q = Math.round(hx * 10) / 10, lh = !!(sw && Sim.legHoriz(C, q, sw)); const k = String(q) + (lh ? 'L' : ''); if (!G.predCache[k]) G.predCache[k] = Sim.predict(C, G.seedNow, G.bwNow, q >= 0 ? 'front' : 'back', q, lh ? sw : undefined); return G.predCache[k]; } // v22: pull/hook use their forward contact plane
   G.predFor = predFor;
   // ---- analog hips: integrated per sim tick (deterministic given recorded events) ----
