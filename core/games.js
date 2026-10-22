@@ -40,6 +40,9 @@
       headline: r => `${num(r.runs, 0)}/${num(r.wkts, 0)}`, subline: r => `off ${ballsText(num(r.balls, 0))}${r.abandoned ? ', left early' : ''}`,
       context: r => [r.venueLabel, r.bowlerName].filter(Boolean).join(DOT),
       result: r => `${num(r.runs, 0)} for ${num(r.wkts, 0)} off ${ballsText(num(r.balls, 0))}`,
+      // the strip as one sentence for a screen reader (the squares and digits are hidden from it)
+      stripText: r => { const bs = (r.log || []).map(ball), n = v => bs.filter(x => !x.wicket && x.runs === v).length, w = bs.filter(x => x.wicket).length, pl = (k, s) => `${k} ${s}${k === 1 ? '' : s === 'six' ? 'es' : 's'}`;
+        return `${pl(bs.length, 'ball')}: ${pl(n(4), 'four')}, ${pl(n(6), 'six')}, ${pl(w, 'wicket')}`; },
       strip: r => (r.log || []).map(b => { const x = ball(b); return x.wicket ? (x.runs ? 'W' + x.runs : 'W') : x.runs === 0 ? '.' : String(b); }).join(' '),
       check(r) {
         const why = [], R = this.rules;
@@ -82,6 +85,7 @@
       context: r => [r.oppName, r.surfaceLabel].filter(Boolean).join(DOT),
       result: r => `${r.abandoned ? 'Left early at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + 'helper ' + r.helper : ''}`,
       strip: r => squares(r.log, 6),
+      stripText: r => { const l = r.log || []; return `Scout won ${l.filter(x => x === 0).length} of ${l.length} points`; },
       check(r) {
         const why = [], s = r.score, log = r.log;
         if (!Array.isArray(s) || s.length !== 2 || !s.every(x => Number.isInteger(x) && x >= 0 && x <= 60)) return ['bad score'];

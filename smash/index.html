@@ -74,6 +74,19 @@
   .sm-vs b { font: 600 15px/1 var(--mms-font-ui); text-align: right; min-width: 40px; }
   .sm-vs .h { font: 600 11px/1.2 var(--mms-font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mms-ink-3); text-align: right; }
   .sm-duo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--mms-s2); }
+  /* stats (stats.js): the shot trend, head to head and the records */
+  .sm-calp { display: flex; flex-direction: column; gap: var(--mms-s3); } /* the calendar itself is the core's (UI.calendar, mms-cal) */
+  .sm-trend { display: flex; flex-direction: column; gap: var(--mms-s2); }
+  .sm-trend__h, .sm-trend__r { display: grid; grid-template-columns: 100px minmax(60px, 1fr) 52px 36px; gap: var(--mms-s3); align-items: center; }
+  .sm-trend__h span { font: 600 10px/1.2 var(--mms-font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mms-ink-3); text-align: right; } .sm-trend__h span:nth-child(2) { text-align: left; }
+  .sm-trend__r > span:first-child { font-size: 14px; } .sm-trend__r b { font: 600 15px/1 var(--mms-font-ui); text-align: right; white-space: nowrap; }
+  .sm-trend__r em { font-style: normal; font-size: 13px; } .sm-trend__r em.up { color: var(--mms-good); } .sm-trend__r em.down { color: var(--mms-bad); }
+  .sm-spark { display: flex; align-items: flex-end; gap: 2px; height: 24px; } .sm-spark i { flex: 1; max-width: 10px; border-radius: 2px 2px 0 0; background: var(--mms-cream); opacity: 0.75; } .sm-spark i.z { background: var(--mms-stone); opacity: 0.25; }
+  .sm-h2h { grid-template-columns: 30px 1fr auto; } .sm-h2h .sm-tier { justify-self: end; } .sm-h2h b { font: 700 15px/1 var(--mms-font-ui); color: var(--mms-paper-ink); }
+  .sm-days .mms-board__name { white-space: normal; } /* the full opponent name on a phone */
+  .sm-drillrow { grid-template-columns: 1fr auto auto; } .sm-drillrow .mms-board__name { font-weight: 400; font-size: 14px; }
+  .sm-sub { margin: 2px 0 0; font-size: 12px; color: var(--mms-ink-3); }
+  .sm-big { font: 400 32px/0.9 var(--mms-font-display); white-space: nowrap; } .sm-big small { font: 600 11px/1 var(--mms-font-ui); color: var(--mms-ink-3); }
   /* how to play */
   .sm-help p { margin: 0 0 var(--mms-s2); color: var(--mms-ink-2); font-size: 14px; } .sm-help p:last-child { margin-bottom: 0; } .sm-help b { color: var(--mms-ink); font-weight: 600; }
   .sm-help .mms-kicker { margin-bottom: var(--mms-s2); }
@@ -109,8 +122,8 @@
   <!-- practice: free practice and the drills, with stars -->
   <section class="screen" id="s-practice"><div class="mms-col" id="practiceMount" data-game="smash"></div></section>
 
-  <!-- results: the daily history on this device -->
-  <section class="screen" id="s-history"><div class="mms-col" id="historyMount" data-game="smash"></div></section>
+  <!-- stats: the daily, matches, shots, records and drills on this device (stats.js); it took over the old Results screen -->
+  <section class="screen" id="s-stats"><div class="mms-col" id="statsMount" data-game="smash"></div></section>
 
   <!-- kit and match: a stepped flow (opponent, surface, format, kit), as in Sixes -->
   <section class="screen" id="s-setup"><div class="mms-col" id="setupMount" data-game="smash"></div></section>
@@ -207,6 +220,7 @@
 <script src="../core/mm-studios-core.js"></script>
 <script src="../core/mm-studios-ui.js"></script>
 <script src="touch.js"></script>
+<script src="stats.js"></script>
 <script src="../core/mm-studios-guide.js"></script>
 <script src="tutorial.js"></script>
 <script src="game.js"></script>
