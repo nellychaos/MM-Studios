@@ -419,5 +419,69 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   const txt = Tut.STEPS.map(s => [s.title, s.goal, ...['touch', 'keys'].map(d => { const w = s[d]; return typeof w === 'function' ? w('X') : w && typeof w === 'object' ? Object.values(w).join(' ') : w || ''; })].join(' ')).join(' ');
   ok(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]|!|Magic Markets/u.test(txt), 'guided: the step words have no dashes, emoji or exclamation marks'); }
 
+// ---- guided first match: the step card and the feedback words never cover the server, the toss or the opponent's contact ----
+// (camera.js, the default Broadcast camera; tutorial.js placeCard and feedbackSpot, with the card height estimated as the game would measure it)
+{ const Cam = require('./camera.js'), Tut = require('./tutorial.js');
+  // where the opponent (or the ball machine) and Scout stand at every contact in a guided run: a whole run on the sim, as a bot plays it
+  const m = {}, E = { C, Sim, Sc, store: { get: k => m[k] ?? null, set: (k, v) => { m[k] = v; } }, touch: () => true, M: null, match: () => E.M,
+    restart: o => { E.M = o.scored ? Sc.newMatch(C.formats.shortset, 0) : null; }, showDone: () => {}, setSlow: () => {}, proj: () => [0, 0, 1], padHome: () => [0, 0, 56], hudRect: () => null };
+  const T = Tut.create(E); T.start(false); const samples = []; let now = 1000;
+  for (let stepNo = 0; stepNo < 7 && T.active; stepNo++) { const id = T.cur().id;
+    for (let pt = 0; pt < 12 && T.active && T.cur().id === id; pt++) {
+      const M = E.M, setup = { seed: 9100 + stepNo * 97 + pt * 7919, surface: 'hard', racquet: 'carrot100', strings: 'poly', tension: 55, server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : pt % 2 ? 'ad' : 'deuce' };
+      T.pointSetup(setup); const S = Sim.create(T.cfg, setup); let seen = 0;
+      for (let t = 0; t < 240 * 20 && !S.result; t++) {
+        const bot = id === 'move' ? [{ type: 'keys', [['w', 's', 'a', 'd'][Math.max(0, T.runner.marks.indexOf(false))]]: 1 }] : id === 'dive' ? (Sim.footworkPhase(S, S.pl.H) && S.pl.H.plan && !S.pl.H.plan.ok && S.pl.H.diveUntil < 0 ? [{ type: 'dive', dir: 'd' }] : [])
+          : Sim.bot(S, { serveFoot: id === 'serve' ? ['flat', 'kick', 'slice'][Math.max(0, T.runner.marks.indexOf(false))] : id === 'score' ? 'kick' : undefined });
+        for (const e of bot) Sim.input(S, e); Sim.step(S);
+        for (const e of S.log.slice(seen)) { const O = S.pl.O, H = S.pl.H;
+          if (e.type === 'feed' || (e.who === 'O' && (e.type === 'serve' || e.type === 'hit'))) samples.push({ step: id, what: e.type === 'feed' ? 'machine feed' : 'opponent ' + e.type, x: O.x, y: O.y, z: e.type === 'serve' ? 3.4 : 2.2 });
+          if (e.who === 'H' && e.type === 'serve') samples.push({ step: id, what: 'Scout serve', x: H.x, y: H.y, z: 3.4 }); }
+        seen = S.log.length; if (t % 4 === 3) { now += 1000 / 60; T.tick(S, 1 / 60, now); } }
+      if (S.result) T.onResult(S, M ? Sc.point(M, S.result.winner === 'H' ? 0 : 1) : null);
+      for (let k = 0; k < 120 && T.active && T.cur().id === id; k++) { now += 1000 / 60; T.tick(S, 1 / 60, now); } }
+    if (T.active && T.cur().id === id) T.skip(); }
+  const steps = Tut.STEPS.filter(s => s.mode !== 'card').map(s => s.id);
+  ok(steps.every(id => samples.some(q => q.step === id)), `layout: contacts sampled in every step (${samples.length}: ${steps.map(id => id + ' ' + samples.filter(q => q.step === id).length).join(', ')})`);
+  // every screen: phones (portrait and landscape, touch), desktops (keys), each at normal and Larger text (125%)
+  const screens = [[375, 812, 1], [375, 667, 1], [390, 844, 1], [414, 896, 1], [812, 375, 1], [667, 375, 1], [768, 1024, 1], [800, 600, 0], [1280, 720, 0], [1440, 900, 0], [1920, 1080, 0]];
+  let checks = 0; const worst = [], hidden = [], tight = [];
+  for (const [W0, H0, touch] of screens) for (const k of [1, 1.25]) {
+    const cam = Cam.broadcast(K), V = Cam.view(cam.pos, cam.tgt, [0, 0, 1], cam.fov, W0, H0), W = W0 / k, H = H0 / k, sc = r => r && r.map(v => v / k);
+    const zone = sc(Cam.farZone(V, K)), narrow = W < 600, pad = narrow ? 10 : 14, btnW = narrow ? 44 + 10 + 10 : 3 * 44 + 2 * 8 + 10 + 14, maxW = Math.min(narrow ? W - pad - btnW : 460, W - pad * 2);
+    const bugBottom = pad + (narrow ? 60 : 68), maxBottom = touch ? (H0 - 2 * 56 - 94) / k : null; // the scorebug (game.js scorebug); the idle thumb pad and its hint (touch.js)
+    for (const s of Tut.STEPS.filter(q => q.mode !== 'card')) {
+      const text = [s.touch, s.keys].map(w => (typeof w === 'function' ? w(C.opponents.dusty.name) : w && typeof w === 'object' ? Object.values(w).sort((a, b) => b.length - a.length)[0] : w || '')).sort((a, b) => b.length - a.length)[0];
+      const top = s.mode === 'game' ? bugBottom + 8 : pad, near = sc(Cam.nearZone(V, K)), pl = Tut.placeCardSafe({ top, left: pad, maxW, zone, maxBottom, reserve: Tut.fbReserve(narrow, zone, near), measure: (mode, w) => Tut.estimateHeight(mode, w, text) });
+      const fbs = Tut.feedbackSpot({ W, narrow, top: pad, below: pl.rect[3], card: pl.rect, zone, near, btnW: narrow ? 0 : 3 * 44 + 2 * 8 + 14 }), fb = fbs.box; if (fbs.hide) hidden.push(`${W0}x${H0}${k > 1 ? ' large text' : ''} ${s.id}`);
+      // the coach panel (game.js coachPanel, 3 lines) is drawn only when it is clear of the far end and of Scout, so check that rule here
+      const bh = 24 + 3 * 19 + 8, cy = H - (touch ? 172 : 58) - bh, coach = [W / 2 - Math.min(W - 24, 640) / 2, cy, W / 2 + Math.min(W - 24, 640) / 2, cy + bh];
+      const where = `${W0}x${H0}${k > 1 ? ' large text' : ''} ${s.id}`;
+      checks++;
+      if (!pl.clear) tight.push(where);
+      if (pl.rect[2] > W - (narrow ? btnW - 10 : 10)) worst.push(`${where}: card under the buttons`);
+      if (s.mode === 'game' && pl.rect[1] < bugBottom) worst.push(`${where}: card over the scorebug`);
+      for (const q of samples.filter(q => q.step === s.id)) { const b = sc(Cam.playerBox(V, q.x, q.y, q.z));
+        if (pl.clear && Tut.hits(pl.rect, [b[0] - 4, b[1] - 4, b[2] + 4, b[3] + 4])) worst.push(`${where}: the card covers the ${q.what} at x ${q.x.toFixed(1)} y ${q.y.toFixed(1)}`);
+        if (Tut.hits(fb, b)) worst.push(`${where}: the feedback words cover the ${q.what}`);
+        if (s.mode === 'game' && q.what !== 'Scout serve' && !Tut.hits(coach, zone) && Tut.hits(coach, b)) worst.push(`${where}: the coach panel covers the ${q.what}`); } } } // game.js hides the panel when it meets the far end or Scout
+  ok(!worst.length, `layout: at ${screens.length} screen sizes x 2 text sizes x ${steps.length} steps (${checks} layouts), the step card and the shot feedback stay clear of every sampled contact, the buttons and the scorebug${worst.length ? ': ' + [...new Set(worst)].slice(0, 6).join('; ') : ''}`);
+  ok(tight.every(h => / large text /.test(h)), `layout: the card is clear of the whole far end at every normal text size; with Larger text it has no clear place in ${tight.length} layouts, and there it fades at every opponent moment (${[...new Set(tight.map(h => h.split(' ')[0]))].join(', ') || 'none'})`);
+  ok(hidden.every(h => / large text /.test(h)), `layout: the feedback words find a clear place at every normal text size; with Larger text they are left out in ${hidden.length} of ${checks} layouts (${[...new Set(hidden.map(h => h.split(' ')[0]))].join(', ') || 'none'})`);
+  // every sampled contact is an opponent moment (busyAt), so a card with no clear place is faded at each of them
+  { let n = 0, miss = 0; const m2 = {}, E2 = { ...E, store: { get: k => m2[k] ?? null, set: (k, v) => { m2[k] = v; } } }, T2 = Tut.create(E2); T2.start(false); for (let i = 0; i < 4; i++) T2.skip();
+    for (let pt = 0; pt < 6; pt++) { const setup = { seed: 9900 + pt * 7919, surface: 'hard', racquet: 'carrot100', strings: 'poly', tension: 55, side: pt % 2 ? 'ad' : 'deuce' }; T2.pointSetup(setup); const S = Sim.create(T2.cfg, setup); let seen = 0;
+      for (let t = 0; t < 240 * 20 && !S.result; t++) { for (const e of Sim.bot(S, {})) Sim.input(S, e); const pre = Tut.busyAt(S, C.hz); Sim.step(S);
+        for (const e of S.log.slice(seen)) if (e.who === 'O' && (e.type === 'serve' || e.type === 'hit')) { n++; if (!pre) miss++; } seen = S.log.length; } }
+    ok(n > 10 && !miss, `layout: the card's fade covers every opponent serve and hit in a rally (${n} contacts, ${miss} outside the fade)`); }
+  // and the far zone really holds every opponent contact (so the card, placed outside it, never hides one)
+  { const cam = Cam.broadcast(K), V = Cam.view(cam.pos, cam.tgt, [0, 0, 1], cam.fov, 375, 812), z = Cam.farZone(V, K), inside = b => b[0] >= z[0] - 1 && b[2] <= z[2] + 1 && b[1] >= z[1] - 1 && b[3] <= z[3] + 1;
+    const opp = samples.filter(q => q.what !== 'Scout serve'), out = opp.filter(q => !inside(Cam.playerBox(V, q.x, q.y, q.z)));
+    ok(!out.length, `layout: all ${opp.length} sampled opponent and machine contacts sit inside the far zone${out.length ? ' (outside: ' + out.slice(0, 3).map(q => `${q.what} x ${q.x.toFixed(1)} y ${q.y.toFixed(1)}`).join(', ') + ')' : ''}`); }
+  // the old layout failed: a full-width card on a desktop covers the server (the bug this guards)
+  { const cam = Cam.broadcast(K), V = Cam.view(cam.pos, cam.tgt, [0, 0, 1], cam.fov, 800, 600), b = Cam.playerBox(V, 0.7, 12, 3.4);
+    ok(Tut.hits([14, 14, 474, 182], b) && !Tut.placeCard({ top: 14, left: 14, maxW: 460, zone: Cam.farZone(V, K), measure: () => 168 }).rect.some((v, i) => i === 2 && v > b[0] - 12), 'layout: at 800x600 the old 460 px card covered the server; the placed card ends left of the far end'); }
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

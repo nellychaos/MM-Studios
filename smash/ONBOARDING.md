@@ -87,6 +87,8 @@ The Sixes session gets this file, `core/mm-studios-guide.js` and the step table 
 
 ## Built notes
 
+- **Clear view (2026-10-23, Nelson: the tutorial hid the server).** With the default Broadcast camera, the far end of the court (camera.js `farZone`: the doubles width, from 9 m out to 4.5 m behind the baseline, up to the top of the toss) is kept clear. The card takes the first of full, compact (title, dots and Skip in one row, then the words) and mini (that row only), at full width or narrowed to end left of the far end, that stays clear (tutorial.js `placeCard`). On a touch screen it also ends above the idle thumb pad and its hint, and touches pass through the card (only Skip takes a tap). The shot feedback words go under the card, or in a clear gap between the card, the far end and Scout's end (`feedbackSpot`). The coach panel steps aside in the guided match when it would cover the far end or Scout. With Larger text on a small landscape phone there is no clear place; there the card fades while the opponent serves, feeds or hits, and the feedback words are left out. `node smash/test.js` checks it at 11 screen sizes and both text sizes against every opponent and Scout contact of a guided run.
+
 - The beginner opponent is `opponents.dusty`; every prompt reads its name from `config.js`, so a rename flows through.
 - The card sits top left under the scorebug (when there is one), clear of the Cam, Sound and Pause buttons, and it hides under the pause sheet. Key-cap ghosts sit lower right on a wide screen, clear of Scout.
 - The dive ball: the machine feeds a hard short angle (31-33 m/s, 3-4 m past the net, 4.3-4.7 m wide) with Scout starting across the court. In the sim the assist marks it out of reach on every surface, so the dive is always allowed.
