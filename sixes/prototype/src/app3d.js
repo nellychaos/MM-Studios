@@ -5,6 +5,7 @@ import { createFieldDirector, setKit } from './fielders.js';
 import { buildScout, applyFrame, toonGradient, outlineMaterial, loadScoutAssets } from './scout.js';
 import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from './anim.js';
 import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
+import { installPerfOverlay } from './venues/perf.js';
 import { buildMachine } from './venues/nets.js'; // the Grok bowling machine (v27.2: the venue3d nets had none)
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
@@ -83,6 +84,7 @@ function warmVenue(vid, q) { const key = vid + '|' + q; if (warmed[key]) return;
   Promise.race([pr, new Promise(r => setTimeout(r, 8000))]).then(fin, fin); }
 window.__sceneReady = () => { const G = window.__G, vid = (G && G.venue) || C0.defaultVenue; return !!(window.SCOUT_3D_READY && fieldDir && !stadiumBusy && venueBuilt === vid && qualityBuilt === stadiumQuality && warmed[vid + '|' + stadiumQuality]); };
 if (url.has('debug') || url.has('perf')) { window.__r3scene = scene; window.__r3venue = venueScene; }
+if (url.has('perf')) installPerfOverlay(renderer); // v27.2 the ?perf overlay (fps, frame time, draw calls) for real devices; the old ground builder used to start it
 window.__r3info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, texs: renderer.info.memory.textures, progs: renderer.info.programs ? renderer.info.programs.length : 0 });
 window.__warmState = () => ({ warmed: Object.keys(warmed), busy: stadiumBusy, venueBuilt, qualityBuilt, warmBusy });
 // veil: covers the pitch while the ground is building/warming once an innings has started (the sim is held, see main.js)
