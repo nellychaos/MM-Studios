@@ -285,7 +285,7 @@ export function createMenu(opts) {
         <label class="ss-li">Sensitivity ${rng('sensitivity', 0.6, 1.4, 0.1)}</label>
       </div>
       <p class="ss-kicker">Camera</p>
-      <div class="ss-list" role="radiogroup" aria-label="Camera">${camRows}</div>
+      <div class="ss-paper" role="radiogroup" aria-label="Camera">${camRows}</div>
       <p class="ss-kicker">Sound</p>
       <div class="ss-list">
         <div class="ss-li">Sound${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
@@ -332,8 +332,8 @@ export function createMenu(opts) {
       <div class="ss-actions">
         <button class="ss-cta" data-act="resume">Resume innings</button>
         <div class="ss-pair"><button class="ss-btn" data-act="settings-from-pause">Settings</button><button class="ss-btn" data-act="howto-from-pause">How to bat</button></div>
-        ${state.quitArm ? '<p class="ss-lede" style="margin:0;color:var(--gold)">Your ranked go counts as it stands. Tap again to leave.</p>' : ''}
-        <button class="ss-btn quiet${state.quitArm ? ' ss-danger' : ''}" data-act="quit">${state.quitArm ? 'Leave the innings' : 'Walk back to the pavilion'}</button>
+        ${state.quitArm ? `<p class="mms-hint" style="margin:0;color:var(--gold)">Your ranked go counts as it stands: ${(window.__G.runs | 0)}/${(window.__G.wkts | 0)}. Later goes today are practice.</p>` : ''}
+        <button class="mms-btn mms-btn--ghost mms-btn--block${state.quitArm ? ' mms-btn--danger' : ''}" data-act="quit">${state.quitArm ? 'Tap again to leave' : 'Walk back to the pavilion'}</button>
       </div>
     </div></div>`;
   }
@@ -447,7 +447,7 @@ export function createMenu(opts) {
     else if (a === 'back-from-settings') { onSettings && onSettings(state.settings); go(state.settingsBack || 'title'); }
     else if (a === 'lb-tab') { state.lbTab = t.getAttribute('data-tab'); render(); }
   }
-  root.addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t) act(t.getAttribute('data-act'), t); });
+  root.addEventListener('click', e => { if (state.screen === 'pause' && e.target.matches('.ss-screen.glass')) { resume(); return; } const t = e.target.closest('[data-act]'); if (t) act(t.getAttribute('data-act'), t); });
   root.addEventListener('change', e => {
     const el = e.target.closest('[data-set]'); if (!el) return;
     setOpt(el.getAttribute('data-set'), el.value);
