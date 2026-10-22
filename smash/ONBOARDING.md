@@ -50,7 +50,7 @@ About 10 s for step 1, 15-25 s for each of steps 2-6, 40 s for the game: about t
 ## Never forced, saves progress
 
 - Skip on every step. The pause sheet (Esc, or the pause button) works as in any practice: Resume, Settings, How to play, Leave the court.
-- Progress is saved on the device after every step: `sm_tut = { v: 1, step, done, skipped: [...] }`. A player who leaves comes back to the start of the step they left (the count inside a step is not saved).
+- Progress is saved on the device after every step: key `mms.guide.smash` in the core storage, `{ v: 1, step, done, skipped: [...] }`. A player who leaves comes back to the start of the step they left (the count inside a step is not saved).
 - Starting it again from How to play resets the run.
 
 ## It never touches the daily
@@ -69,16 +69,16 @@ About 10 s for step 1, 15-25 s for each of steps 2-6, 40 s for the game: about t
 
 | Part | File | What |
 |---|---|---|
-| Step runner | `smash/guide-kit.js` | Game-free: the step list, counts, skip, save and resume (a storage key), change events. Proposed for `core/` (see below) |
-| Ghost hints | `smash/guide-kit.js` | Game-free canvas drawings: thumb ring, swipe (finger dot with trail and arrow), double tap, pulse ring, key cap, "let go" ring. Brand colours from `MMStudiosUI.BUG` |
-| Step card | `smash/guide-kit.js` | A DOM card in the MM Studios classes: kicker ("First match, 3 of 8"), prompt, target dots, Skip |
+| Step runner | `core/mm-studios-guide.js` | Game-free: the step list, counts, skip, save and resume (a storage key), change events. In the core since 2026-10-22 (the platform session) |
+| Ghost hints | `core/mm-studios-guide.js` | Game-free canvas drawings: thumb ring, swipe (finger dot with trail and arrow), double tap, pulse ring, key cap, "let go" ring. MM orange and cream |
+| Step card | `core/mm-studios-guide.js` | A DOM card in the MM Studios classes: kicker ("First match, 3 of 8"), prompt, target dots, Skip |
 | Smash steps | `smash/tutorial.js` | The 8 steps: setup (feeds, opponent, server, start spot), the check on sim events (hits, serves, dives, split steps, the score), the ghost for each, the words for touch and keys |
 | Hooks | `smash/game.js` | A `guided` mode in `startMatch` and `newPoint`, a tick and a draw call in `frame`, `onResult` for the guided mode, the title card, the How to play plate, the HUD space under the card. No sim change: the tutorial feeds are passed as extra drills in a copy of the config |
 | Hook | `smash/touch.js` | `T.home(W, H)`: where the idle pad sits, for the ghost |
 
 ## Sixes
 
-The Sixes session gets this file, `guide-kit.js` and the step table shape, so it can build the batting version in `sixes/` (for example: move the feet, the timing ring, the aim, leave the ball, run between the wickets, then the Daily Field). If both games use the same runner, ghosts and card, I propose to the platform session that `guide-kit.js` moves into `core/` as `mm-studios-guide.js`.
+The Sixes session gets this file, `core/mm-studios-guide.js` and the step table shape, so it can build the batting version in `sixes/` (for example: move the feet, the timing ring, the aim, leave the ball, run between the wickets, then the Daily Field). Both games load the same runner, ghosts and card from the core (the platform session moved them there on 2026-10-22).
 
 ## Tests
 

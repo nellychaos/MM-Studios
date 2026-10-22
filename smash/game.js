@@ -34,7 +34,7 @@
   G.r3 = store('sm_r3') !== '0' && !url.has('2d'); // 3D world when the renderer is ready; the 2D greybox otherwise
   const TP = window.SmashTouch.create(k => { Object.assign(G.keys, k); sendKeys(); }, dir => push({ type: 'dive', dir }));
   // the guided first match (tutorial.js, ONBOARDING.md): its own practice mode, so it never reaches the daily store
-  const TUT = window.SmashTutorial.create({ C, Sim, Sc, store: { get: k => store(k), set: (k, v) => store(k, v) }, touch: () => G.touch,
+  const TUT = window.SmashTutorial.create({ C, Sim, Sc, touch: () => G.touch, // progress saves in the core storage, key mms.guide.smash
     restart: o => startMatch({ mode: 'guided', opp: o.opp === 'machine' ? 'dusty' : o.opp, surface: 'hard', format: 'shortset', practice: o.practice, scored: o.scored }),
     showDone: () => showTutDone(), setSlow: on => { G.slow = on; }, proj: (x, y, z) => proj(x, y, z), padHome: (W, H) => TP.home(W, H), hudRect: () => G.hudRect, match: () => G.match });
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { G.touch = true; TP.enabled = true; document.body.classList.add('touch'); } // a phone starts in touch mode

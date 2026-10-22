@@ -1,8 +1,8 @@
 // Scout Smash guided first match (ONBOARDING.md): eight steps, one thing at a time, in play. The runner, ghosts and card come from
-// guide-kit.js; this file holds the Smash steps: how each one is set up, what counts toward its target, its words and its ghost.
+// the core guide kit (core/mm-studios-guide.js); this file holds the Smash steps: how each one is set up, what counts toward its target, its words and its ghost.
 // It is practice: game.js runs it as the 'guided' mode, so it never reaches the daily store.
 (function (root) {
-  const MG = root.MMGuide || (typeof require !== 'undefined' ? require('./guide-kit.js') : null), DOT = ' · ';
+  const MG = root.MMStudiosGuide || (typeof require !== 'undefined' ? require('../core/mm-studios-guide.js') : null), DOT = ' · ';
   // the ball machine feeds for the steps (passed to the sim as extra drills in a copy of the config; the Practice list never sees them)
   const DRILLS = {
     _t_move:   { label: 'Move', teach: '', check: 'in', feeds: { rally: { p: 1, speed: [20, 22], top: 1600, x: [0.8, 2.0], depth: [8.5, 10.0] } } },
@@ -33,11 +33,11 @@
   ];
   const MOVE_KEYS = ['w', 's', 'a', 'd'], MOVE_DIR = { w: 'up', s: 'down', a: 'left', d: 'right' };
 
-  // env (from game.js): C, Sim, Sc, store, touch(), restart(), showDone(), setSlow(on), proj(x, y, z), padHome(W, H), hudRect(), match()
+  // env (from game.js): C, Sim, Sc, store (optional: the core browser storage by default), touch(), restart(), showDone(), setSlow(on), proj(x, y, z), padHome(W, H), hudRect(), match()
   function create(env) {
     const C = env.C, Sim = env.Sim, HZ = C.hz;
     const cfg = Object.assign({}, C, { drills: Object.assign({}, C.drills, DRILLS) });
-    const R = MG.runner({ key: 'sm_tut', steps: STEPS.map(s => ({ id: s.id, target: s.target })), store: env.store });
+    const R = MG.runner({ key: 'mms.guide.smash', steps: STEPS.map(s => ({ id: s.id, target: s.target })), store: env.store });
     let card = null; const getCard = () => card || (card = MG.card({ onSkip: () => T.skip() })); // made on first use (node tests have no DOM)
     const oppId = 'dusty', oppName = () => C.opponents[oppId].name; // read live: the name can change in config.js
     let watch = { S: null, n: 0 }, hold = {}, moved = false, metAt = 0, pointN = 0, dived = false, t0 = 0;

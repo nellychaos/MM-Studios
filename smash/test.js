@@ -278,8 +278,8 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(txt) && !/[–—]/.test(txt), 'the share text has no emoji and no dashes (MagicMarkets copy rule)');
   ok(Dl.history(store, 10).map(r => r.key).join(',') === '2026-10-25,2026-10-22,2026-10-21', 'history lists the latest daily first'); }
 
-// ---- guided first match (guide-kit.js runner, tutorial.js steps; ONBOARDING.md) ----
-{ const MG = require('./guide-kit.js'), Tut = require('./tutorial.js');
+// ---- guided first match (core/mm-studios-guide.js runner, tutorial.js steps; ONBOARDING.md) ----
+{ const MG = require('../core/mm-studios-guide.js'), Tut = require('./tutorial.js');
   const mem = {}, kv = { get: k => mem[k] ?? null, set: (k, v) => { mem[k] = v; } };
   const R = MG.runner({ key: 't', steps: [{ id: 'a', target: 2 }, { id: 'b', target: 1 }, { id: 'c', target: 0 }], store: kv });
   ok(R.status() === 'new' && R.begin().id === 'a' && R.status() === 'part', 'runner: a new run starts at step 1 and is part done');
