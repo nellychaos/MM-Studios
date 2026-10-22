@@ -1,6 +1,6 @@
 # QA: Scout Smash and Scout Sixes (2026-10-22)
 
-Pre-deploy smoke test, a bug hunt on desktop and on the phone profile, and performance on the slow-phone profile. Branch `qa-fixes` (worktree `~/scout-games-qa`), from main `8a30235`.
+Pre-deploy smoke test, a bug hunt on desktop and on the phone profile, and performance on the slow-phone profile. Branch `qa-fixes` (worktree `~/scout-games-qa`), from main `8a30235`, with main `7b69e1d` merged in for the second pass (below).
 
 ## How the games were played
 
@@ -20,14 +20,31 @@ Severity: **High** = it breaks a daily or a record, **Medium** = a player sees i
 | S1 | Medium | A ranked Daily Tiebreak never changes ends. The practice replay of the same daily does. | Play today's daily (first go). After 6 points the players stay at their ends; `__smash.match.ends` is 1, `__smash.ends` stays 0. In `onResult` the change-of-ends check was in an `else if` after the ranked progress save. | Fixed on `qa-fixes` (e735aaf). Checked: ranked daily after 7 points, rule 1, shown 1, one walk round the net |
 | S2 | Medium (phone) | The shot feedback line under PERFECT runs under the Pause button and gets cut. | Phone, any match. Hit a long shot ("+0 ms · sweet spot · 100 km/h · 2,635 rpm forehand drive"). The line is centred on the full width and passes behind the button column. | Fixed (e735aaf): on a narrow screen it wraps to two lines between the button column and its mirror |
 | S3 | Medium (phone) | A tap on the lower-left of the screen (the thumb-pad zone) does nothing, although the prompt says "Tap to toss" and "Tap for the next point". | Phone. Serve in the serve drill, or finish a point in a match. Tap the lower-left quarter: no toss, no next point. A tap elsewhere works. | Fixed (e735aaf): a short tap on the pad that never leaves the dead zone acts as a tap on the court (toss, next point, drill again). A drag on the pad still moves Scout |
-| S4 | Low (desktop) | The venue and camera lines at the top right are cream on a pale sky and hard to read. | Desktop, clay or grass, Camera Follow or Low. | Fixed: a dark text shadow (e735aaf) |
+| S4 | Low (desktop) | The venue and camera lines at the top right are cream on a pale sky and hard to read. | Desktop, clay or grass, Camera Follow or Low. | Fixed on main by the accessibility pass (`halo()` outlines); my shadow fix was dropped in the merge |
 | S5 | Low | 2D renderer: the stadium scoreboard text (SCOUT 0 0 : 0 0 GRASS) runs into the PERFECT feedback at the top centre. | Settings > Graphics > 2D, Camera Broadcast, any rally. | Open (2D is the fallback renderer; move the 2D scoreboard or the feedback) |
 | S6 | Low | The match result strip groups points in sixes in every format, but in a set a six-point group means nothing (the daily uses six because the tiebreak changes ends every 6 points). | Play a one-set match. The result strip shows groups of 6 squares. | Open: needs a decision (group by game, or by set, or no groups) |
 | S7 | Low | The reading test bot scores 0 of 10 on the drop-shot drill (it never plays a drop). Not a game bug, but the drill has no bot check in `test.js`. | `node` QA driver: drill `drop`. | Note only |
-| V1 | Low (venue, phone) | Grass venue on the phone tier: three small dark triangles float in the near foreground, below the court. | Phone profile, a match on grass (today's daily), Camera Broadcast. Look about two thirds down the screen. Present on main and on the live site. | Sent to the venue art session |
-| V2 | Low (venue) | Camera Top: the net is not drawn, only the posts. | Settings > Camera > Top, any match. | Sent to the venue art session |
+| V1 | Low (venue, phone) | Grass venue on the phone tier: three small dark triangles float in the near foreground, below the court. | Phone profile, a match on grass (today's daily), Camera Broadcast. Look about two thirds down the screen. | Fixed by the venue session (2184c49: the SW19 flower boxes now hide with their stand) |
+| V2 | Low (venue) | Camera Top: the net is not drawn, only the posts. | Settings > Camera > Top, any match. | Fixed by the venue session (2184c49: a flat cap on the tape) |
 
 Checked and correct: tiebreak serve order, change of ends after odd games and at the end of a set with an odd number of games, a 7-6 set and the next set's server, all 4 formats to the end, leaving a ranked go (the record keeps the score as it stood and the title then says "See the board"), the practice replay record, drill stars and best scores, the pause sheet, 2D and 3D, all 5 cameras, the service worker (the game starts offline after one online visit). No console errors in any mode on either profile.
+
+## Second pass: main 7b69e1d (eight opponents, the guided first match, accessibility, stats)
+
+The game session asked for two more smoke checks and a bug hunt on the new build. Built from `qa-fixes` after the merge of main.
+
+- **Smoke checks added:** every request must load (a 404 or a failed request fails the run), the 3D wait stops at once when the renderer import fails, and `sw.js` must carry the commit, not `smash-dev`. Proved on two broken copies of the build: one without `cast3d.js` (fails in 1 s: "3D renderer did not load", "404 cast3d.js") and one with the repo's unstamped `sw.js` (fails at the start: `VERSION = 'smash-dev'`).
+- **Smoke results:** 8 of 8 runs pass (live Smash and Sixes, the local Smash build of `qa-fixes`, the local Sixes build, each at desktop and phone size). Live Smash reports `sw.js` version `smash-e35739d`; live Sixes `sixes-a546c91` (Sixes now has a service worker).
+- **Smash, all modes again on both profiles:** every drill, the pause sheet, all **8 opponents** on all 3 surfaces, all 4 formats to the end, a set tiebreak, the cameras, 2D, and Reduce motion + Larger text + High contrast together. No script errors and no failed requests.
+- **The guided first match on the phone, with real touch events:** pad drags (move), swipes released on the green ring (timing, aim), pad flicks, a tap to toss and a swipe at the top (flat, kick, slice serves), pad moves after the shot (split step), a pad double-tap toward the ball (dive), and the bot's swings for the scoring game. Every step was met without a skip; the done card offers "Play today's Daily (ranked)"; `mms.guide.smash` is `done`; the daily store stays empty. No script errors.
+- **My fixes after the merge:** S1, S2 and S3 checked again on the merged build (ranked ends 1/1 with a walk, pad tap tosses and moves on, the long feedback line wraps).
+
+| # | Severity | Bug | Steps to reproduce | Status |
+|---|---|---|---|---|
+| S8 | Low (phone, Larger text) | My S2 fix capped the feedback line at two lines. With Larger text it needs three, so the last word ("drive") was lost. | Settings > Larger text on, phone, a long shot readout. | Fixed (58900c4): every wrapped line shows |
+| D1 | Low (docs) | `smash/ONBOARDING.md` names "Dusty Moonballer" for steps 5 and 7, but the game shows "Tim Henmunch" (the `dusty` opponent was renamed in `config.js`; `tutorial.js` reads the name live). | Play the guided match to step 5. | Open: update the doc |
+
+Sixes fixes checked on the live site: X1 is live (`contactFeel` skips `navigator.vibrate` when `G.attract`). The 3 vibrate interventions left come from the smoke test's `?demo` load, where no tap ever happens; a player always taps first, so they are not a bug.
 
 ## Scout Sixes (sent to the Sixes session)
 
@@ -42,6 +59,8 @@ Checked and correct: tiebreak serve order, change of ends after odd games and at
 | X7 | Low | Nets on the phone: the NETS PRACTICE / OPTIONS bar at the bottom left sits against the footwork pad labels ("FOOTWORK · locked" touches the bar). | Phone, nets, any ball |
 
 No console errors in any Sixes mode on either profile (the vibrate interventions are browser warnings, not script errors).
+
+Status from the Sixes session (main `798bd44`): X1, X2, X3, X5 and X7 are fixed, and its main-thread work is lower. X4 and X6 went to Nelson as decisions. The live Sixes now serves a stamped `sw.js` (`sixes-a546c91`), so X4 looks done; the Sixes session can confirm.
 
 ## Performance on the slow-phone profile
 
@@ -69,5 +88,5 @@ Desktop: both games hold 60 fps (Smash 31-35 calls, Sixes 70 calls and 202k tria
 ## Decisions for Nelson (via the game session)
 
 1. S6: how the match result strip groups points in a set or a best-of-three.
-2. X4: give Sixes a service worker like Smash (offline start, faster repeat visits).
+2. X4: a service worker for Sixes (the live site now has one; confirm with the Sixes session).
 3. X6: let one bowler bowl consecutive overs in Best Innings, or rotate the attack.
