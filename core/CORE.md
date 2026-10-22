@@ -17,7 +17,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `mm-studios-progress.js` | Progression for any game (`PROGRESSION.md`): a tour of stops with stars and seasons, achievements, and unlocks for looks. Global `MMStudiosProgress` |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (95 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (100 checks) |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
