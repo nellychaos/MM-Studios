@@ -117,7 +117,7 @@ Targets: each tier is harder than the one before on every surface; at 25 ms timi
 | Mechanic | Target | Now | Status |
 |---|---|---|---|
 | Ring green against the sim | the band the sim rewards, for the bat in hand and the helper | was plus or minus 21.6 ms and ignored the bat (Gray-Nuzzles 24 ms early, MRB 29 ms late) and the helper; now the bat's swing time and 0.6 x the assisted sigma: plus or minus 24 ms (Off), 33 (Hints), 53 (Coach) | Fixed on main 2690c7c (X1) |
-| Bat on ball at the contact tick | as Smash | was on the ideal moment (0.1 to 0.8 m off for 25 to 50 ms of clip offset, before the warp); now on the real contact tick: bat centre to ball 0.15 to 0.21 m for swings 20 ms early to 40 ms late (the Sixes session's `window.__batGap()`; the bat centre sits about 0.2 m from the sweet spot) | Fixed on main 2690c7c (X2) |
+| Bat on ball at the contact tick | as Smash | was on the ideal moment (0.1 to 0.8 m off for 25 to 50 ms of clip offset, before the warp); now on the real contact tick: the bat's sweet spot to the ball 0 to 0.02 m (median about 0.005 m) over 12 contacts with swings 30 ms early to 40 ms late, and misses are not warped (the Sixes session's `window.__batGap()`, on main) | Fixed on main 2690c7c (X2) |
 | Frame-rate effect | as Smash | -10 ms at 60, -19 ms at 30 | Off (X5) |
 | Fielder and runner clip speed | the planted foot still | not measured in Sixes (the clip speed values are right) | Open |
 
