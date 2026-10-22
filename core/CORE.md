@@ -13,7 +13,7 @@ Version 0.2.0 (2026-10-21).
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (50 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (51 checks) |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
 The server is `api/` (one Vercel Function) and its end-to-end test is `node api/test.js` (46 checks against a real Postgres).
@@ -81,6 +81,7 @@ conn.social.acceptLinks();                                         // a friend o
 // title screen
 MMStudiosUI.title(menuEl, { game: 'smash', store, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg' },
   onPlay: startDaily, onBoard: showBoards,
+  afterCard: (slot, { key, record, live }) => { /* fill the slot under the daily card, for example the helper picker */ },
   newTo: { text: 'Three drills teach the shots.', label: 'Start', onClick: startDrills },
   secondary: [{ label: 'Practice', onClick: practice }, { label: 'Boards', onClick: showBoards }, { label: 'Kit', onClick: kit }],
   links: [{ label: 'How to play', onClick: help }, { label: 'Your player', onClick: () => MMStudiosUI.account(conn) }, { label: 'Settings', onClick: settings }] });
@@ -110,6 +111,8 @@ The core works on a static site with no API, for example a playtest build of one
 - No player id is made, and nothing goes into the outbox, because a result from a build with no API can never count on a board later.
 - The result says "Saved on this device. Boards are not in this build yet." The board screen says the same. The name chip is hidden.
 - When the same game later runs next to the API, it uses the API with no code change.
+
+**The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.
 
 ### The input log
 

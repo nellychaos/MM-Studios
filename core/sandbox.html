@@ -35,6 +35,7 @@
   const M = MMStudios, G = MMStudiosGames, UI = MMStudiosUI, ov = document.getElementById('ov');
   const conn = M.connect({ base: '/api/v1' });
   let game = new URLSearchParams(location.search).get('game') || 'smash', store;
+  let helper = 'Off';
   const today = () => M.dateKey();
 
   function home() {
@@ -42,6 +43,9 @@
     UI.title(ov, { game, store, conn,
       newTo: { text: 'Three short drills teach the shots. About two minutes.', label: 'Start', onClick: () => UI.toast('Drills live in the game') },
       onPlay: play, onBoard: boards,
+      // the game's own control under the daily card: here, the helper level (it decides the Pro or Assisted board)
+      afterCard: slot => { slot.innerHTML = `<div class="mms-row" role="group" aria-label="Helper">${['Coach', 'Hints', 'Light', 'Off'].map(h => `<button class="mms-chip" aria-pressed="${h === helper}" data-h="${h}" style="${h === helper ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${h}</button>`).join('')}<span class="mms-tiny mms-ink-3">${['Light', 'Off'].includes(helper) ? 'Pro board' : 'Assisted board'}</span></div>`;
+        slot.querySelectorAll('[data-h]').forEach(b => (b.onclick = () => { helper = b.dataset.h; home(); })); },
       secondary: [{ label: 'Practice', onClick: () => play(true) }, { label: 'Boards', onClick: boards }, { label: 'Kit', onClick: () => UI.toast('Kit lives in the game') }],
       links: [{ label: 'How to play', onClick: () => UI.toast('Help lives in the game') }, { label: 'Your player', onClick: () => UI.account(conn, { onChange: home }) }, { label: 'Settings', onClick: () => UI.toast('Settings live in the game') }] });
   }
@@ -54,7 +58,7 @@
       <p class="mms-kicker">${UI.esc(t.label)} #${t.no}${st.ranked ? ' · Ranked' : ' · Practice'}${st.online === false ? ' · Offline' : ''}</p>
       <h2 class="mms-h2">${UI.esc(t.headline)}</h2><p class="mms-p mms-small">Stand-in game. Set the result, then finish.</p>
       ${game === 'smash' ? `<div class="mms-row"><input class="mms-input" id="a" type="number" min="0" value="7"> <span>-</span> <input class="mms-input" id="b" type="number" min="0" value="4">
-         <select class="mms-input" id="helper" style="width:auto"><option>Off</option><option>Light</option><option>Hints</option><option>Coach</option></select></div>`
+         <select class="mms-input" id="helper" style="width:auto">${['Off', 'Light', 'Hints', 'Coach'].map(h => `<option${h === helper ? ' selected' : ''}>${h}</option>`).join('')}</select></div>`
         : `<div class="mms-row"><label class="mms-small">Balls (each: 0-6 or W)</label><input class="mms-input" id="balls" style="width:100%" value="4 6 0 1 W 6 0 2 0 4 0 0"></div>`}
       <div class="mms-row"><button class="mms-btn" id="prog">Send progress</button><button class="mms-cta" id="fin" style="width:auto;flex:1">Finish</button></div>
       <button class="mms-link" id="quit">Quit to menu (the ranked go closes after 30 minutes)</button></section></div>`);
