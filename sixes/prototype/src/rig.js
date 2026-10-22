@@ -40,11 +40,11 @@ const hull = [hullFor(false), hullFor(true)];
 export const castMaterials = () => ({ toon: map => toonFrom(map, false), hull: hull[0] });
 // a signature item on a rig (src/cast3d.js): built on its Scout_Body, the rig's own toon; phones get the low LOD and no outline (1 call)
 let buildItem = null; export const setCastBuilder = fn => { buildItem = fn; };
-export function castItemOn(R, spec, THREE_) {
-  if (R.castItem) { R.castItem.userData.dispose(); R.castItem = null; } if (!buildItem || !spec) return null;
+export function castItemOn(R, spec, THREE_, slot = 'main') { // one item per slot (Scout wears a head item and wristbands)
+  const items = R.castItems || (R.castItems = {}); if (items[slot]) { items[slot].userData.dispose(); items[slot] = null; } if (slot === 'main') R.castItem = null; if (!buildItem || !spec) return null;
   let body = null; R.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; }); if (!body) return null;
-  const M = castMaterials(), phone = RIG.touch; R.castItem = buildItem(THREE_ || THREE, spec, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
-  if (R.castItem) body.parent.add(R.castItem); return R.castItem;
+  const M = castMaterials(), phone = RIG.touch, it = buildItem(THREE_ || THREE, spec, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
+  items[slot] = it; if (slot === 'main') R.castItem = it; if (it) body.parent.add(it); return it;
 }
 const furTex = {}, mats = new Map();
 function recolour(tex, fur, inner) {

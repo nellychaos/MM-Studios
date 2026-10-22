@@ -111,6 +111,24 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | BUCKS red | ball (London NW8) | Sixes | BUCKS |
 | NETTLES | ball (nets) | Sixes | NETTLES |
 
+## Scout Sixes series (PROGRESSION.md section 7)
+
+The series, its fixtures and its titles, from `sixes/prototype/src/progress.js`.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| The Little Urn Series | series | Sixes | |
+| Throwdowns at dawn | fixture (London NW8) | Sixes | |
+| First morning | fixture (Nether Snuffling) | Sixes | |
+| Turning pitch | fixture (Kolkata) | Sixes | |
+| Swing and a prayer | fixture (London NW8) | Sixes | |
+| Dust bowl | fixture (Kolkata) | Sixes | |
+| The leg-spin riddle | fixture (Melbourne) | Sixes | |
+| Chin music | fixture (Bridgetown) | Sixes | |
+| The Boxing Day Brawl | fixture, the Super Over final (Melbourne) | Sixes | |
+| Machine breaker | title | Sixes | |
+| Keeper of the ashtray | title | Sixes | |
+
 ## What the check finds (2026-10-21, after the renames)
 
 `node tools/names-check.js --src ~/scout-games-sixes/sixes` passes: 61 names, no two the same, no shared word, no pun stem in more than two names, and every name is in the game files.
