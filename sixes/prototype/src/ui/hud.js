@@ -49,7 +49,7 @@ export function createHUD() {
       else strip += c === 'W' ? '<span class="bw">W</span>' : c === '4' ? '<span class="b4">4</span>' : c === '6' ? '<span class="b6">6</span>' : `<span>${c === '·' ? '•' : c}</span>`; }
     setHTML('over', strip);
     const left = Math.max(0, C.ballsPerInnings - G.ball), bat = innings.batters(C, venue).find(r => r.id === innings.order[G.onStrike]) || { name: BAT_NAMES[0], r: 0, b: 0 };
-    set('need', C.nets ? '' : `${left} left`); set('bat', `${bat.name} ${bat.r}* (${bat.b})`);
+    const G2 = window.__G; set('need', C.nets ? '' : G2 && G2.target > 0 ? `Need ${Math.max(0, G2.target - G.runs)} off ${left}` : `${left} left`); set('bat', `${bat.name} ${bat.r}* (${bat.b})`);
     return true;
   }
   const api = { el, update, innings, hide() { el.classList.remove('on'); shown = false; bc.hide(); } };
