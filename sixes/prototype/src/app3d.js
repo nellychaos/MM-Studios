@@ -33,7 +33,7 @@ const url = new URLSearchParams(location.search);
 const glc = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-function size() { const W = innerWidth, H = innerHeight, q = (() => { try { return localStorage.getItem('ss_quality'); } catch (e) { return null; } })(); let pr = Math.min(q === 'low' ? 1 : q === 'high' ? 2 : 1.5, devicePixelRatio || 1); // the pixel-ratio cap follows Stadium detail if (W * H * pr * pr > 2.2e6) pr = Math.max(1, Math.sqrt(2.2e6 / (W * H))); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
+function size() { const W = innerWidth, H = innerHeight, q = (() => { try { return localStorage.getItem('ss_quality'); } catch (e) { return null; } })(); let pr = Math.min(q === 'low' ? 1 : q === 'high' ? 2 : 1.5, devicePixelRatio || 1); /* the pixel-ratio cap follows Stadium detail */ if (W * H * pr * pr > 2.2e6) pr = Math.max(1, Math.sqrt(2.2e6 / (W * H))); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
 const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 900); camera.up.set(0, 0, 1);
 addEventListener('resize', size); size();
 const _hemi0 = new THREE.HemisphereLight(0xdfefff, 0x4a6a3a, 1.3); _hemi0.userData._stadiumLight = true; scene.add(_hemi0); const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(30, 20, 60); sun.userData._stadiumLight = true; scene.add(sun);
