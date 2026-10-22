@@ -148,6 +148,7 @@ button.mms-chip { cursor: pointer; height: 32px; }
 .mms-board__rank { font: 800 17px/1 var(--mms-font-ui); text-align: right; color: var(--mms-paper-ink-2); }
 .mms-board__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mms-board__sum { font-size: 13px; color: var(--mms-paper-ink-2); text-align: right; white-space: nowrap; }
+.mms-verified { display: inline-flex; vertical-align: -3px; color: var(--mms-good); } .mms-verified .mms-icon { width: 15px; height: 15px; stroke-width: 3; }
 .mms-board__row--me { background: rgba(255, 84, 8, 0.1); box-shadow: inset 4px 0 0 var(--mms-orange); }
 .mms-board__row--me .mms-board__rank { color: var(--mms-brown); }
 .mms-board__gap { text-align: center; color: var(--mms-paper-ink-2); letter-spacing: 0.3em; padding: 2px 0; font-size: 12px; }
@@ -219,6 +220,18 @@ button.mms-chip { cursor: pointer; height: 32px; }
 .mms-list .mms-stars i.on, .mms-paper .mms-stars i.on { background: #D9952B; }
 .mms-stars--big { gap: 8px; justify-content: center; }
 .mms-stars--big i { width: 34px; height: 34px; }
+
+/* ---- the daily calendar (UI.calendar): one square per day, today outlined ---- */
+.mms-calp { display: flex; flex-direction: column; gap: var(--mms-s3); }
+.mms-cal { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+.mms-cal i, .mms-legend i { aspect-ratio: 1; border-radius: 5px; background: var(--mms-plate-2); border: 1px solid var(--mms-line); }
+.mms-cal i.won, .mms-legend i.won, .mms-cal i.played, .mms-legend i.played { background: var(--mms-good); border-color: var(--mms-good); }
+.mms-cal i.lost, .mms-legend i.lost { background: var(--mms-bad); border-color: var(--mms-bad); }
+.mms-cal i.left, .mms-legend i.left { background: var(--mms-bad); border-color: var(--mms-bad); opacity: 0.55; }
+.mms-cal i.today { outline: 2px solid var(--mms-cream); outline-offset: 1px; }
+.mms-legend { display: flex; flex-wrap: wrap; gap: var(--mms-s2) var(--mms-s4); margin: 0; font-size: 12px; color: var(--mms-ink-3); }
+.mms-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mms-legend i { width: 12px; }
 
 /* ---- key caps for help screens ---- */
 .mms-keys { display: grid; grid-template-columns: auto 1fr; gap: var(--mms-s2) var(--mms-s3); align-items: center; font-size: 14px; color: var(--mms-ink-2); }

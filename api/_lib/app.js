@@ -5,6 +5,8 @@ const db = require('./db.js');
 const Core = require('../../core/mm-studios-core.js');
 const Games = require('../../core/games.js');
 const words = require('./words.js');
+// replay checks: a game listed here has its ranked dailies re-run from the input log (PLATFORM.md section 4)
+const REPLAY = { smash: require('./replay/smash.js') };
 
 const ABANDON_MIN = 30, GRACE_MIN = 15, MAX_INPUT_BYTES = 512 * 1024, MAX_CLUBS = 10, MAX_MEMBERS = 200, BOARD_TOP = 100;
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -123,10 +125,18 @@ async function submit(p, game, body) {
   if (a.day !== rec.key) throw bad('wrong_day', 'The result is for a different day');
   const why = g.check(rec), secs = (Date.now() - new Date(a.started_at).getTime()) / 1000;
   if (!a.offline && secs < g.minSeconds(rec)) why.push(`finished in ${Math.round(secs)} s`);
-  const s = scored(g, rec), status = why.length ? 'flagged' : 'submitted';
+  // the replay: verified when it matches, flagged when it disagrees; a log-less result stays unverified, and a crash in our
+  // own replay code never counts against the player
+  let rp = null;
+  if (REPLAY[g.id] && Array.isArray(inputs) && inputs.length && !rec.abandoned) {
+    try { rp = REPLAY[g.id].replay(rec, inputs); } catch (e) { console.error('replay', e); rp = { matched: false, error: true, problems: ['the replay could not run'] }; }
+  }
+  const replayBad = rp && !rp.matched && !rp.error;
+  const s = scored(g, rec), status = why.length || replayBad ? 'flagged' : rp && rp.matched ? 'verified' : 'submitted';
   const done = await db.one(`update attempts set status = $3, record = $4, rank_key = $5, summary = $6, division = $7, checks = $8, inputs = $9,
     client_ver = $10, submitted_at = now(), updated_at = now() where id = $1 and player_id = $2 returning *`,
-    [a.id, p.id, status, rec, s.rank_key, s.summary, s.division, JSON.stringify({ problems: why, seconds: Math.round(secs) }), inputs == null ? null : JSON.stringify(inputs), String(body.clientVersion || '').slice(0, 40)]);
+    [a.id, p.id, status, rec, s.rank_key, s.summary, s.division, JSON.stringify({ problems: why.concat(replayBad ? rp.problems : []), seconds: Math.round(secs),
+      replay: rp && { matched: rp.matched, error: !!rp.error, points: rp.points, simSeconds: rp.simSeconds, cpuMs: rp.cpuMs, pace: rp.pace, problems: rp.problems } }), inputs == null ? null : JSON.stringify(inputs), String(body.clientVersion || '').slice(0, 40)]);
   return Object.assign({ status }, await standing(done));
 }
 // rank, total and percentile of one attempt among today's results in its division ("you beat N% of today's players")
