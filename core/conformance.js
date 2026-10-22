@@ -78,6 +78,7 @@ if (Smash) {
   // ---- the game registry: one definition of rank, summary and checks ----
   { const G = M.Games.get('smash'), k = r => G.rankKey(r);
     const r74 = { won: true, score: [7, 4], log: [0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0], stats: { errors: 2 } }, r75 = { won: true, score: [7, 5], stats: { errors: 0 } }, r57 = { won: false, score: [5, 7] };
+    ok(k({ won: true, score: [7, 1], log: [0], abandoned: true }) < k(r57) + 1e6 && k({ won: true, score: [7, 1], abandoned: true, log: [0] }) < 1e6, 'Smash: a go left early never ranks as a win, whatever its record says');
     ok(k(r74) > k(r75) && k(r75) > k(r57) && k({ abandoned: true }) === 0, 'Smash ranks wins, then the margin, then fewer errors; a quit with no point ranks last');
     ok(k({ won: true, score: [7, 5], stats: { errors: 1 } }) > k({ won: true, score: [7, 5], stats: { errors: 4 } }), 'Smash: with the same score, fewer unforced errors rank higher');
     ok(G.check(r74).length === 0 && G.check({ won: true, score: [7, 6] }).includes('not a finished tiebreak') && G.check({ won: true, score: [9, 7] }).length === 0, 'Smash checks: 7-4 and 9-7 are finished tiebreaks, 7-6 is not');
@@ -116,6 +117,16 @@ if (Smash) {
     let calls = 0; const conn = M.connect({ backend: mem(), fetch: async () => { calls++; return { ok: false, status: 501, json: async () => { throw new Error('not JSON'); } }; } });
     await conn.identity.ensure(); const S = M.serverStore({ game: 'smash', conn, now }); await S.sync('2026-10-21'); await S.start('2026-10-21'); try { await conn.social.board('smash'); } catch (e) { /* no_api */ }
     ok(calls === 1 && conn.noApi, `a static host gets one probe per page, then none (${calls} request)`); }
+  // ---- leaving a ranked go ends it at once, as it stood (decided 2026-10-22) ----
+  { const be = mem(), key = '2026-10-21';
+    const S = M.serverStore({ game: 'smash', conn: M.connect({ base: false, backend: be }), now });
+    await S.start(key); S.progress({ key, won: false, score: [2, 4], log: [0, 1, 1, 0, 1, 1] });
+    ok(S.running(key) && S.state(key) === 'live', 'a ranked go started in this page is running');
+    const S2 = M.serverStore({ game: 'smash', conn: M.connect({ base: false, backend: be }), now });
+    ok(!S2.running(key) && S2.state(key) === 'live', 'after a reload the go is still live but not running in the new page');
+    const rec = S2.leave(key);
+    ok(rec.abandoned && rec.score.join('-') === '2-4' && S2.state(key) === 'done' && !S.running(key) === false, 'leaving ends it now, as it stood: ' + M.Games.get('smash').summary(rec));
+    ok(!(await S2.start(key)).ranked && S2.streak(key) === 1, 'after leaving, a new go is practice and the day counts for the streak'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];

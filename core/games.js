@@ -61,12 +61,12 @@
       rankKey(r) {
         if (r.abandoned && !(r.log && r.log.length)) return 0;
         const s = r.score || [0, 0], errors = Math.min(999, num(r.stats && r.stats.errors, 0));
-        return (r.won ? 1 : 0) * 1e6 + (num(s[0], 0) - num(s[1], 0) + 100) * 1e3 + (999 - errors);
+        return (r.won && !r.abandoned ? 1 : 0) * 1e6 + (num(s[0], 0) - num(s[1], 0) + 100) * 1e3 + (999 - errors); // a go left early is never a win
       },
-      summary: r => (r.abandoned && !(r.log && r.log.length) ? 'Left before the first point' : `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.abandoned ? ' (left early)' : ''}`),
-      headline: r => `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}`, subline: r => (r.abandoned ? 'Left early' : r.won ? 'Tiebreak won' : 'Tiebreak lost'),
+      summary: r => (r.abandoned ? (r.log && r.log.length ? `Left early at ${(r.score || [0, 0]).join('-')}` : 'Left before the first point') : `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}`),
+      headline: r => `${r.abandoned ? 'Left at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}`, subline: r => (r.abandoned ? 'Counts as it stood' : r.won ? 'Tiebreak won' : 'Tiebreak lost'),
       context: r => [r.oppName, r.surfaceLabel].filter(Boolean).join(DOT),
-      result: r => `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + 'helper ' + r.helper : ''}`,
+      result: r => `${r.abandoned ? 'Left early at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + 'helper ' + r.helper : ''}`,
       strip: r => squares(r.log, 6),
       check(r) {
         const why = [], s = r.score, log = r.log;
