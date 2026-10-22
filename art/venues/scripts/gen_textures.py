@@ -140,6 +140,17 @@ def detail_hard(n, seed=31):
     return np.dstack([centred(alb, 0.10), centred(blot, 0.2), h])
 
 
+def detail_carpet(n, seed=101):
+    # indoor carpet: a dense needle-punch pile (very fine isotropic fibres), tiny loops, and a slow nap (the pile leans in patches)
+    fibre = spectral(n, n, -0.2, lo=n / 5, hi=n / 1.5, seed=seed)
+    loops = sparse_dots(n, int(n * n / 30), 0.4, 0.9, seed + 1, soft=1.0)
+    nap = spectral(n, n, 1.8, lo=1, hi=n / 28, seed=seed + 2)
+    alb = fibre * 0.7 + loops * 0.6 + nap * 0.25
+    alb = (alb - alb.mean()) / alb.std()
+    h = norm01(blur_wrap(fibre * 0.6 + loops, 0.5))
+    return np.dstack([centred(alb, 0.09), centred(nap, 0.22), h])
+
+
 def detail_pitch(n, seed=41):
     # a dry cricket pitch: cracks (cell edges), bare earth, a few dead grass tufts
     rng = np.random.default_rng(seed)
@@ -233,6 +244,24 @@ def wear_hard(seed=71):
     return np.dstack([w, scuff, macro])
 
 
+def wear_carpet(seed=111):
+    X, Y = court_grid(); rng = np.random.default_rng(seed)
+    n1 = spectral(512, 256, 1.3, lo=2, hi=60, seed=seed)
+    w = np.zeros_like(X)
+    for s in (-1, 1):                                                      # R: pile flattened behind the baselines and at the T
+        w += 0.75 * blob(X, Y, 0, s * (L + 0.9), 3.4, 1.6)
+        w += 0.25 * blob(X, Y, 0, s * (SVC - 0.6), 1.2, 0.9)
+    w = np.clip(w + n1 * 0.14, 0, 1)
+    scuff = np.zeros_like(X)                                               # G: light burn marks from sliding shoes (fewer than on hard)
+    for _ in range(50):
+        s = rng.choice([-1, 1]); cx = rng.normal(0, 3.0); cy = s * (L + rng.normal(0.8, 1.2))
+        a = rng.uniform(0, np.pi); dx, dy = X - cx, Y - cy
+        u = dx * np.cos(a) + dy * np.sin(a); v = -dx * np.sin(a) + dy * np.cos(a)
+        scuff = np.maximum(scuff, np.exp(-(u / rng.uniform(0.2, 0.6)) ** 2 - (v / rng.uniform(0.04, 0.08)) ** 2) * rng.uniform(0.2, 0.6))
+    macro = centred(spectral(512, 256, 1.6, lo=1, hi=24, seed=seed + 2), 0.10)
+    return np.dstack([w, scuff, macro])
+
+
 def wear_pitch(seed=91):
     """cricket strip, pitch space: x across (-2..2 m), y along (-12..12 m), 128 x 768 px (3 cm per px).
     R = wear (footmarks, the rough, guard marks, the length area), G = live grass left on the strip, B = crack emphasis."""
@@ -311,6 +340,9 @@ def foot_sprite(w=32, h=64):
 
 if __name__ == '__main__':
     hi = '--hi' in sys.argv
+    if '--carpet' in sys.argv:                                              # only the Stockholm carpet (added 2026-10-22)
+        for tier, n in (('', 512), ('_hi', 1024)): save('detail_carpet' + tier, detail_carpet(n), q=86)
+        save('wear_carpet', wear_carpet(), q=90); sys.exit(0)
     for tier, n in (('', 512), ('_hi', 1024)):
         save('detail_grass' + tier, detail_grass(n), q=86)
         save('detail_clay' + tier, detail_clay(n), q=86)
