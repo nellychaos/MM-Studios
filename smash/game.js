@@ -54,7 +54,8 @@
   const surfName = k => `${C.surfaces[k].label}, ${C.surfaces[k].city}`;
   const helperKey = () => G.sel.guides || C.tiers[C.opponents[G.sel.opp].tier].guides;
   // the helper levels: what each one does, and which board a daily played at it goes on
-  const HELPERS = [['', 'Match the opponent', 'The level follows the opponent’s tier: Coach for a beginner, Off for the elite.', ''],
+  const DAILY_HELPER = 'intermediate'; // the daily's helper until the player picks one: Hints, with the timing ring (Nelson 2026-10-22)
+  const HELPERS = [['', 'Match the opponent', 'In matches the level follows the opponent’s tier: Coach for a beginner, Off for the elite. The daily uses Hints.', ''],
     ['beginner', 'Coach', 'Big timing windows. Reads the ball and tells you the pattern.', 'Assisted board'],
     ['intermediate', 'Hints', 'Names the ball. Wide timing windows.', 'Assisted board'],
     ['advanced', 'Light', 'Reviews your shot. Near-real timing windows.', 'Pro board'],
@@ -99,9 +100,9 @@
     UI.title($('titleMount'), { game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' },
       onPlay: startDaily, onBoard: go('board'),
       afterCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits by the daily
-        const T = MMG.today('smash'), auto = C.tiers[C.opponents[T.opp].tier].guides, cur = G.sel.guides || auto, pro = cur === 'advanced' || cur === 'elite';
+        const T = MMG.today('smash'), auto = DAILY_HELPER, cur = G.sel.guides || auto, pro = cur === 'advanced' || cur === 'elite';
         const line = castLine(C.opponents[T.opp]);
-        slot.innerHTML = `${line ? `<p class="mms-p mms-small mms-ink-2" style="margin:0 0 8px 4px">“${esc(line)}”</p>` : ''}<section class="mms-plate" style="padding:12px"><div class="mms-spread" style="margin-bottom:8px"><span class="mms-kicker">Helper</span><span class="mms-tiny mms-ink-3">${pro ? 'Pro board' : 'Assisted board'}${G.sel.guides ? '' : DOT + 'set by the opponent'}</span></div>${tabs('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, 'Helper for the daily')}</section>`;
+        slot.innerHTML = `${line ? `<p class="mms-p mms-small mms-ink-2" style="margin:0 0 8px 4px">“${esc(line)}”</p>` : ''}<section class="mms-plate" style="padding:12px"><div class="mms-spread" style="margin-bottom:8px"><span class="mms-kicker">Helper</span><span class="mms-tiny mms-ink-3">${pro ? 'Pro board' : 'Assisted board'}${G.sel.guides ? '' : DOT + 'Hints until you choose'}</span></div>${tabs('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, 'Helper for the daily')}</section>`;
         slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); refreshTitle(); }); },
       newTo: store('sm_seen_new') === '1' ? null : { text: 'The drills walk you through every shot pattern, with the coach at your side.', label: 'Start the drills', onClick: () => { store('sm_seen_new', '1'); startMatch({ mode: 'practice', drill: 'rally' }); } },
       secondary: [{ label: 'Practice', onClick: go('practice') }, { label: 'Boards', onClick: go('board') }, { label: 'Kit and match', onClick: () => { G.step = 0; showScreen('setup'); } }],
@@ -266,7 +267,7 @@
   function newPoint() {
     const M = G.match;
     const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.practice ? 'machine' : G.cur.opp, surface: G.cur.surface, racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, drill: G.drillId || undefined,
-      guides: G.sel.guides || undefined,
+      guides: G.sel.guides || (G.cur.mode === 'daily' ? DAILY_HELPER : undefined),
       server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : G.drill.n % 2 ? 'ad' : 'deuce' };
     G.S = Sim.create(C, setup); G.trail = []; G.path = null; G.pathKey = null; G.scored = false; G.nextAt = 0; G.queue = [];
     G.lastFx = 0; G.vis.marks = []; G.vis.parts = []; G.vis.H.trail = []; G.vis.O.trail = []; G.vis.H.pv = [0, 0]; G.vis.O.pv = [0, 0]; G.rally = 0; if (G.audio) G.audio.crowd(0.05);
@@ -565,10 +566,11 @@
   function drawPlayer(P0, S, col, dark, sel, ov, overlayOnly) {
     const P = ov ? { ...P0, ...ov } : P0, vis = G.vis[P0.who], now = performance.now();
     const base = proj(P.x, P.y, 0); if (!base) return;
-    ellipseG(P.x, P.y, 0.42, 'rgba(0,0,0,0.25)');
+    if (!overlayOnly) ellipseG(P.x, P.y, 0.42, 'rgba(0,0,0,0.25)'); // in 3D the renderer draws the shadow under the model
     if (P.who === 'H' && !ov) { // phase ring: blue = POSITION (WASD moves you), orange = FOOTWORK (WASD sets the stroke)
       const srv = S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss'), fw = Sim.footworkPhase(S, P) || srv;
-      ringG(P.x, P.y, 0.55, fw ? 'rgba(255,84,8,0.9)' : 'rgba(108,196,255,0.85)', 2.5);
+      if (overlayOnly) G.vis.ringH = fw ? '#FF5408' : '#6cc4ff'; // in 3D the ring lies on the court under Scout, so it never covers him
+      else ringG(P.x, P.y, 0.55, fw ? 'rgba(255,84,8,0.9)' : 'rgba(108,196,255,0.85)', 2.5);
       if (S.guides.path || srv) { const stance = P.plan && (P.stanceDir || Math.abs(P.shuffle) > 0.05) ? ((P.stanceDir || Math.sign(P.shuffle)) === (Math.sign(P.plan.cx - P.x) || 1) ? 'CLOSED' : 'OPEN') : '';
           const tag = srv ? 'SERVE · ' + (P.serveFoot ? P.serveFoot.toUpperCase() : G.touch ? (S.phase === 'ready' ? 'pad: sideways walk · up flat · down kick' : 'flick the pad sideways: slice') : S.phase === 'ready' ? 'A/D walk · W flat · S kick' : 'W flat · S kick · A/D slice') : fw ? ['FOOTWORK', P.fwd === 'in' ? 'IN' : P.fwd === 'back' ? 'BACK' : '', stance, Math.abs(P.shuffle) > 0.05 ? 'RUN ROUND' : '', P.plan && !Sim.earlyFoot(S, P) ? 'SET' : ''].filter(Boolean).join(' · ') : (S.phase === 'play' || S.phase === 'ready' || S.phase === 'toss') ? 'POSITION' : '';
         if (tag) { ctx.fillStyle = fw ? '#FF5408' : '#6cc4ff'; ctx.font = `600 ${G.touch ? 12 : 11}px ${UIF}`; ctx.textAlign = 'center'; const tw2 = ctx.measureText(tag).width / 2 + 8; ctx.fillText(tag, Math.max(tw2, Math.min(innerWidth - tw2, base[0])), base[1] + 22); ctx.textAlign = 'left'; } }

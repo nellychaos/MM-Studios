@@ -44,8 +44,8 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | Shane Lawn | bowler | Sixes | |
 | Anil Crumble | bowler | Sixes | |
 | Wasim Hakram | bowler | Sixes | |
-| Jimmy Hopperson | bowler | Sixes | |
-| Curtly Ambrabbit | bowler | Sixes | |
+| Jimmy Andersprout | bowler | Sixes | |
+| Curtly Ambush | bowler | Sixes | |
 | Adam Gillettuce | fielder | Sixes | |
 | Mark Waughren | fielder | Sixes | |
 | Jonty Lopes | fielder | Sixes | |

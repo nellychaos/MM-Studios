@@ -331,7 +331,7 @@ Sixes goes first on the service (M3) because it has players today. Verification 
 
 ### Parody players and brand names
 
-- The legends are rabbit-name puns on real, living players (for example Bunny Borg, Martina Navrabbitova, Pete Hopras, Steffi Grass, Michael Chomp). The racquets are puns on Head, Wilson and Babolat. Sixes has the same pattern for cricket. A legal check is already flagged.
+- The legends are rabbit-name puns on real, living players (the current names are in `NAMES.md`). The racquets are puns on Head, Wilson and Babolat. Sixes has the same pattern for cricket. A legal check is already flagged.
 - A public leaderboard and share text spread these names further: "Steffi Grass" appears in every shared Smash result. Hold public share images and any paid promotion until the legal check is done. **Superseded 2026-10-21:** no legal check; the rule is now unique, funny and not repetitive (`NAMES.md`).
 - Keep every name in `config.js` (Smash already does), so a rename is a config change and a new deploy. Keep the share text built from those config names, never typed in.
 - MM Studios and MagicMarkets: all copy follows the MagicMarkets rules (no emoji, no em dashes, "MagicMarkets" one word). The core's share check enforces the first and last.

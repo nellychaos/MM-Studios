@@ -10,6 +10,9 @@
   const ball = b => { const m = /^W(\d*)$/.exec(String(b)); return m ? { wicket: true, runs: +(m[1] || 0) } : { wicket: false, runs: num(b, NaN) }; };
   // Helper levels change the timing window a lot, so every game ranks them on two boards (decided 2026-10-21)
   const HELPER_DIVISIONS = [{ id: 'pro', label: 'Pro', helpers: ['Light', 'Off'] }, { id: 'assisted', label: 'Assisted', helpers: ['Coach', 'Hints'] }];
+  // A daily pool can change on a set date without changing any past day: a day uses the last pool whose 'from' is on or
+  // before it. To add opponents, append { from: '<a future Monday>', pool: [...], surfaces: [...] }; never edit an old entry.
+  const datedPool = (pools, key) => { let p = pools[0]; for (const x of pools) if (x.from <= key) p = x; return p; };
   const helperDivision = r => { const d = HELPER_DIVISIONS.find(x => x.helpers.includes(r.helper)); return d ? d.id : 'assisted'; };
 
   const GAMES = {
@@ -53,11 +56,11 @@
       id: 'smash', name: 'Scout Smash', sport: 'tennis', mode: 'Tiebreak', path: '/smash/',
       launch: '2026-10-20', pickSalt: 'smash-daily-', seedSalt: 'seed-',   // keeps the picks and seeds Smash already uses
       rules: { to: 7, by: 2 },
-      daily: { pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'] },
+      daily: { pools: [{ from: '2026-10-20', pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'] }] },
       cast: { dusty: 'Tim Henmunch', borg: 'Bjorn Boing', martina: 'Martina Netratilova', chomp: 'Novak Jogovic', pete: 'Pete Hopras', steffi: 'Steffi Grass' },
       places: { grass: { label: 'Grass', city: 'London SW19' }, hard: { label: 'Hard court', city: 'Melbourne' }, clay: { label: 'Clay', city: 'Paris' } },
       // today's challenge from the daily pick (same maths as Smash daily.js)
-      describe(P) { const d = this.daily, opp = d.pool[P.h % d.pool.length], surface = d.surfaces[(P.h >>> 8) % d.surfaces.length], pl = this.places[surface];
+      describe(P) { const d = datedPool(this.daily.pools, P.key), opp = d.pool[P.h % d.pool.length], surface = d.surfaces[(P.h >>> 8) % d.surfaces.length], pl = this.places[surface];
         return { opp, surface, firstServer: (P.h >>> 16) & 1, headline: this.cast[opp], context: pl.label + DOT + pl.city, label: 'Daily Tiebreak' }; },
       cta: 'Walk on court', tagline: 'Same opponent for every player today',
       divisions: HELPER_DIVISIONS, division: helperDivision,
@@ -91,7 +94,7 @@
   const today = (id, key) => { const g = get(id), C = typeof module !== 'undefined' ? require('./mm-studios-core.js') : root.MMStudios, P = C.daily(id).pick(key || C.dateKey()); return Object.assign({ game: id, key: P.key, no: P.no, seed: P.seed }, g.describe(P)); };
   const divisionOf = (id, rec) => { const g = get(id); return g.divisions ? g.division(rec) : null; };
 
-  const API = { GAMES, list, get, divisionOf, today, HELPER_DIVISIONS };
+  const API = { GAMES, list, get, divisionOf, today, datedPool, HELPER_DIVISIONS };
   root.MMStudiosGames = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

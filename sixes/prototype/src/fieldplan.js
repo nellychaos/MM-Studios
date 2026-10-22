@@ -1,0 +1,48 @@
+// Fielding visual planner (pure JS, no three). READ-ONLY w.r.t. the sim: it clones the state after contact and runs the
+// deterministic sim ahead to learn the outcome (who fields/catches, where, when), so the renderer can start a dive or slide
+// *before* the sim's finishing tick. Outcomes are never changed here — sim.js stays the single source of truth.
+export function cloneS(S) {
+  return { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: S.hit && { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], result: S.result };
+}
+// Run ahead from a post-contact state. Returns the plan used by the fielder animator.
+export function planBall(Sim, S) {
+  const C = S.C, T = cloneS(S), track = [], ftrack = []; let n = 0;
+  while (T.phase !== 'done' && n < 25 * C.hz) { Sim.step(T); n++; if (T.tick % 4 === 0 || T.phase === 'done') { track.push([T.tick, T.ball.x, T.ball.y, T.ball.z, T.ball.vx, T.ball.vy, T.ball.vz]); ftrack.push([T.tick, T.fielders.map(f => [f.x, f.y])]); } }
+  const r = T.result || { how: 'dead', runs: 0 }, B = T.ball;
+  const m = /CAUGHT \((.+)\)|fielded by (.+)|overthrow.*\((.+)\)/i.exec(r.how); const name = m && (m[1] || m[2] || m[3]);
+  let actor = name ? T.fielders.findIndex(f => f.n === name) : -1;
+  const plan = { finishTick: T.tick, hitTick: S.hit ? S.hit.tick : T.tick, result: r, actor, kind: 'none', side: 1, ball: [B.x, B.y, B.z], ballV: [B.vx, B.vy, B.vz], track, ftrack, chasers: T.fielders.map(f => f.chase), roles: T.fielders.map(f => f.role), drop: T.drop || null };
+  // v19: misfields (sim-decided) and the throw's backer-up / deeper helper / overthrow, for the animator
+  plan.misfields = T.misfields || []; if (r.runPlan) { plan.backer = r.runPlan.backer || null; plan.helper = r.runPlan.helper || null; plan.throwErr = r.runPlan.throwErr || null; } plan.overthrow = r.overthrow || null;
+  const F = actor >= 0 ? T.fielders[actor] : null;
+  // fielder's run direction just before the finish (for "lateral" = across the run)
+  const runDir = i => { const a = ftrack[Math.max(0, ftrack.length - 8)][1][i], b = ftrack[ftrack.length - 1][1][i]; let dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+    if (l < 0.05) { dx = B.x - b[0]; dy = B.y - b[1]; l = Math.hypot(dx, dy) || 1; } return [dx / l, dy / l]; };
+  const vh = Math.hypot(B.vx, B.vy), dist0 = F ? Math.hypot(F.x, F.y) : 0;
+  if (F) {
+    const [ux, uy] = runDir(actor), ox = B.x - F.x, oy = B.y - F.y, lat = ox * uy - oy * ux; // + = ball to the fielder's right (sim coords, z up)
+    plan.side = lat >= 0 ? 1 : -1; plan.lat = lat; plan.off = Math.hypot(ox, oy); plan.face = [ux, uy];
+    const caught = /CAUGHT/.test(r.how);
+    // v13: the sim decides the catch type (standing / running / diving / high / boundary / keeper)
+    const CT = { keeper: 'keeperCatch', diving: 'diveCatch', running: 'runCatch', high: 'highCatch', boundary: 'boundaryCatch', standing: 'catch' };
+    if (caught) plan.kind = r.catchType ? CT[r.catchType] || 'catch' : (Math.abs(lat) > 0.75 || B.z < 0.45) && actor > 1 ? 'diveCatch' : (actor === 0 ? 'keeperCatch' : 'catch');
+    else if (dist0 > C.boundaryR - 9) plan.kind = 'slideStop';
+    else if ((vh > 9 && Math.abs(lat) > 0.45) || (vh > 14 && Math.abs(lat) > 0.3)) plan.kind = 'diveStop';
+    else plan.kind = actor === 0 ? 'keeperTake' : 'pickup';
+    if (r.runPlan && plan.kind === 'diveStop') plan.kind = 'pickup'; // v18: explicit running — the sim's throw is released 0.62 s after the gather (pick-up timing)
+    const toKeeper = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6; // throw to the striker's end unless much closer to the bowler's
+    plan.throwTo = (r.runPlan ? r.runPlan.throwEnd === 0 : toKeeper) ? [0, C.stumpsY - 0.4] : [0, -C.stumpsY + 0.4]; // v18: the sim picks the end in most danger
+  } else if (/FOUR/.test(r.how)) {
+    // closest fielder to where the ball crossed the rope: chase + desperate slide that just misses
+    let best = -1, bd = 1e9; T.fielders.forEach((f, i) => { const d = Math.hypot(f.x - B.x, f.y - B.y); if (d < bd) { bd = d; best = i; } });
+    if (bd < 14) { plan.kind = 'slideMiss'; plan.actor = best; const f = T.fielders[best]; const [ux, uy] = runDir(best); const lat = (B.x - f.x) * uy - (B.y - f.y) * ux; plan.side = lat >= 0 ? 1 : -1; plan.lat = lat; }
+  } else if (/SIX/.test(r.how)) plan.kind = 'six';
+  return plan;
+}
+// visual "backing up" targets for non-chasing fielders (sim coords). Keeper to the stumps, the nearest ring fielder backs up the
+// keeper, a straight fielder covers the bowler's stumps, the rest walk in a few steps toward the ball and watch.
+export function supportTargets(C, S, plan) {
+  // v13: the sim owns every post-contact position (keeper to stumps, small ring adjustments, one backup); the renderer just follows them
+  if (!S.hit) return S.fielders.map(() => null);
+  return S.fielders.map(f => (f.chase ? null : [f.x, f.y]));
+}

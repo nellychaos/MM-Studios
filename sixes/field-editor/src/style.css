@@ -1,0 +1,17 @@
+body{margin:0;font:14px system-ui,sans-serif;background:#13221a;color:#eee}
+header{padding:8px 14px;background:#ff7a1a;color:#1b1b1b;display:flex;gap:16px;align-items:baseline}
+header h1{font-size:18px;margin:0}.hint{font-size:12px}
+main{display:flex;gap:12px;padding:12px;flex-wrap:wrap}
+#ground-wrap{flex:1 1 560px;max-width:780px;position:relative}
+#ground{width:100%;aspect-ratio:1;background:#0d1a12;border-radius:8px;touch-action:none;user-select:none}
+#readout{position:absolute;left:8px;bottom:8px;font:12px monospace;background:#0008;padding:2px 6px}
+aside{flex:1 1 380px;max-width:520px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+form{display:grid;grid-template-columns:150px 1fr;gap:4px 8px;align-items:center}
+form fieldset{grid-column:1/3;border:1px solid #345;display:grid;grid-template-columns:140px 1fr;gap:4px 8px}
+input,select,button,textarea{font:inherit;background:#203528;color:#eee;border:1px solid #456;border-radius:4px;padding:3px 6px}
+button{cursor:pointer;background:#ff7a1a;color:#111;border:0}
+table{width:100%;border-collapse:collapse;font-size:12px}td{padding:1px 3px}td input{width:100%;box-sizing:border-box}
+#issues li.error{color:#ff8b8b}#issues li.warning{color:#ffd27a}#issues li.ok{color:#8f8}
+textarea{width:100%;height:180px;font:11px monospace}
+.fielder{cursor:grab}.fielder.sel circle{stroke:#ff7a1a;stroke-width:.8}.fielder.bad circle{fill:#e33}
