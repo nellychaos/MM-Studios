@@ -102,7 +102,7 @@
 /* ---------- settings / how to ---------- */
 .ss-list{background:var(--plate);color:var(--cream);border:1px solid var(--mms-line);border-radius:var(--radius);overflow:hidden}
 .ss-list .ss-btn{margin:10px 14px}.ss-list .ss-btn.quiet{color:var(--cream-300);border-color:transparent;background:transparent}
-.ss-seg{width:min(58%,220px);flex:0 0 auto}.ss-seg .mms-tab{min-height:34px}
+.ss-seg{width:min(58%,240px);flex:0 0 auto}.ss-seg .mms-tab{min-height:44px}
 .ss-danger{color:var(--danger)!important}
 .ss-howto{background:var(--cream);color:var(--brown);border-radius:var(--radius);padding:6px 18px}
 .ss-howto dl{margin:0}
@@ -231,8 +231,8 @@ html .ss-howmode[data-mode=keys] .t-touch,html .ss-howmode[data-mode=touch] .t-d
    setup lists, 72 px option rows, white for the chosen row, the slim step bar, and 48 px control rows on the dark settings plates. */
 .ss-head{min-height:32px;margin-bottom:14px;flex-wrap:nowrap}
 .ss-head .mms-kicker{flex:1;letter-spacing:.14em;color:var(--cream-300)}
-.ss-head .mms-back{width:40px;height:40px;margin-left:-10px}
-.ss-head .mms-steps{gap:4px}.ss-head .mms-steps button{width:18px;height:32px}.ss-head .mms-steps button::before{height:3px}
+.ss-head .mms-back{width:44px;height:44px;margin-left:-12px}
+.ss-head .mms-steps{gap:4px}.ss-head .mms-steps button{width:24px;height:44px}.ss-head .mms-steps button::before{height:3px}
 #ss-ui .mms-opt{min-height:72px;padding:14px 16px;row-gap:0}#ss-ui .mms-opt .mms-opt__r{grid-row:1} /* one body block, so one grid row */
 #ss-ui .mms-opt[aria-checked='true']{background:#fff}
 #ss-ui .mms-opt__t{font:400 26px/1 var(--display);letter-spacing:-.005em;gap:10px;align-items:baseline;margin:0 0 4px}
@@ -246,4 +246,16 @@ html .ss-howmode[data-mode=keys] .t-touch,html .ss-howmode[data-mode=touch] .t-d
 .ss-list .mms-prow{min-height:var(--tap);padding:0 16px;border-bottom-color:var(--mms-line);font:600 15px var(--ui)}
 .mms-prow select,.mms-prow input[type=range]{accent-color:var(--orange);font:600 13px var(--ui);max-width:55%;min-height:36px}
 .mms-prow input[type=range]{width:55%}
+
+/* ---------- v27.3 accessibility (core MMStudios.access sets data-mms-motion, data-mms-text, data-mms-contrast on <html>) ----------
+   Menus scale through the core .mms-scale rule; these are the Sixes HUD parts the core cannot see. */
+html[data-mms-text='large'] #ss-hud,html[data-mms-text='large'] #ss-card,html[data-mms-text='large'] #ss-nets .card,html[data-mms-text='large'] #ss-tut .panel,html[data-mms-text='large'] #ss-hudb{zoom:1.25}
+@media (max-width:520px){html[data-mms-text='large'] .hud-left,html[data-mms-text='large'] .hud-fmt{display:none}html[data-mms-text='large'] #ss-hud{padding-right:76px}} /* the 125% bug fits beside the pause button */
+html[data-mms-contrast='high'] .hud-bug,html[data-mms-contrast='high'] .hud-bowl,html[data-mms-contrast='high'] #ss-card{background:rgba(10,8,5,.97);border:1px solid rgba(242,235,232,.5)}
+html[data-mms-contrast='high'] .hud-ov,html[data-mms-contrast='high'] .hud-left,html[data-mms-contrast='high'] .hud-fmt,html[data-mms-contrast='high'] .hud-bowl i{color:var(--cream)}
+html[data-mms-motion='reduce'] #ss-ui .ss-screen,html[data-mms-motion='reduce'] .hud-roll,html[data-mms-motion='reduce'] .ss-pause{animation:none}
+html[data-mms-motion='reduce'] .ss-cta:active,html[data-mms-motion='reduce'] .ss-btn:active,html[data-mms-motion='reduce'] .mms-opt:active{transform:none}
+/* QA X3: on a short phone the title keeps "Walk out to bat" above the fold (the browser bars take about 150 px of an 812 px screen) */
+@media (max-height:900px){.ss-title-screen .mms-logo{width:min(210px,56%);margin:2px auto 0}.ss-title-screen .mms-col{gap:10px}
+  .ss-helper{padding:10px 14px;gap:6px}.ss-helper .mms-hint{display:none}.ss-title-screen .mms-daily{padding:12px 14px}.ss-title-screen .mms-daily__title{font-size:26px}}
 

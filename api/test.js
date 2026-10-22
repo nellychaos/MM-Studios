@@ -109,6 +109,22 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   ok(M.share.forGame('sixes', six, { result: rX }).split('\n')[2] === '23 for 1 off 12 balls', 'Sixes share text:\n' + M.share.forGame('sixes', six, { result: rX }));
   ok(M.share.forGame('smash', rec(7, 4), { result: rB }).includes('Won 7-4 \u00B7 helper Off'), 'Smash share text:\n' + M.share.forGame('smash', rec(7, 4), { result: { total: 3, percentile: 50 } }));
 
+  // ---- the replay check: a real Daily Tiebreak and its input log (api/replay-test.js plays it like smash/game.js) ----
+  { const { playDaily } = require('./replay-test.js'), honest = playDaily(T);
+    const V = device(); await V.identity.ensure(); await V.identity.setHandle('Replayed');
+    const SV = M.serverStore({ game: 'smash', conn: V }); await SV.start(T); await back(V.identity.player().id, 10);
+    await SV.save(honest.rec, { inputs: honest.inputs, clientVersion: 'test' }); const rv = await SV.result(T);
+    const row = await db.one('select status, checks from attempts where player_id = $1', [V.identity.player().id]);
+    ok(rv.status === 'verified' && row.checks.replay.matched, `an honest daily is verified by the replay (${honest.rec.score.join('-')}, ${row.checks.replay.cpuMs} ms of CPU)`);
+    const bv = await V.social.board('smash', { division: rv.division }); ok(bv.rows.some(r => r.name === 'Replayed' && r.verified), 'the board marks the verified row');
+    const X = device(); await X.identity.ensure(); await X.identity.setHandle('Edited');
+    const SX = M.serverStore({ game: 'smash', conn: X }); await SX.start(T); await back(X.identity.player().id, 10);
+    const forged = JSON.parse(JSON.stringify(honest.rec)); forged.won = true; forged.score = [7, Math.min(5, honest.rec.score[1])]; forged.log = forged.score[0] === 7 ? [...Array(forged.score[1]).fill(1), ...Array(7).fill(0)] : forged.log;
+    await SX.save(forged, { inputs: honest.inputs }); const rx = await SX.result(T);
+    const rowX = await db.one('select status, checks from attempts where player_id = $1', [X.identity.player().id]);
+    ok(rx.status === 'flagged' && rowX.checks.problems.some(p => /does not match the replay/.test(p)), 'an edited score with a real log is flagged: ' + rowX.checks.problems.find(p => /replay/.test(p)));
+    const bx = await V.social.board('smash', { division: rx.division }); ok(!bx.rows.some(r => r.name === 'Edited'), 'a flagged result stays off the board'); }
+
   // ---- the week and the player's overview ----
   const wk = await A.social.week({ game: 'all' }); ok(wk.rows[0].name === 'Ace_Rabbit' && wk.rows[0].points > 100 && wk.rows[0].points <= 200 && wk.max === 1400, `MM Studios week: ${wk.rows.map(r => `${r.name} ${r.points}`).join(', ')} (max ${wk.max})`);
   await db.query(`insert into attempts (game, day, player_id, status, rank_key, summary) values ('smash', $2, $1, 'submitted', 1, 'x'), ('sixes', $3, $1, 'submitted', 1, 'x')`, [pA.id, Y, M.prevKey(Y)]);

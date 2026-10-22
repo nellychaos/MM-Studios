@@ -41,7 +41,8 @@ export function createHUD() {
     set('fmt', F && F.practice ? 'Practice' : F ? (F.format === 'T20' ? 'T20' : (F.city === 'Melbourne' ? 'Melbourne Test' : 'Test')) : 'Nets');
     // bowler line: Shane Warren LB 1-7 (0.5)
     const bw = S.d && S.d.bowler, bs = innings.bowlers(C, venue).find(b => b.id === bw) || { b: 0, r: 0, w: 0 };
-    setHTML('bowl', `${pun(bw, venue, C)} <i><u>${BOWL_ABBR[bw] || ''} </u>${bs.w}-${bs.r} (${overs(bs.b)})</i>`);
+    const machine = C.nets && window.__netsMachine !== false && bw !== 'machine'; // QA X5: the nets machine bowls this type's deliveries: say so
+    setHTML('bowl', `${machine ? 'Bowling machine' : pun(bw, venue, C)} <i><u>${machine ? (BOWL_ABBR[bw] || bw) + ' ' : (BOWL_ABBR[bw] || '') + ' '}</u>${bs.w}-${bs.r} (${overs(bs.b)})</i>`);
     // this-over strip: completed balls of the current over, empties for the rest
     const inOver = G.ball % 6, start = G.ball - inOver; let strip = '';
     for (let i = 0; i < 6; i++) { const c = G.log[start + i]; if (c == null) strip += '<span class="e"></span>';

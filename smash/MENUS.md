@@ -37,8 +37,8 @@ Status: each item says what was done. "Core" means a request to the platform ses
 | 2.7b | Title | The helper decides the Pro or Assisted board, but you can only pick it in Settings, away from the daily. | A helper picker (Coach, Hints, Light, Off, with the board it gives) under the daily card, in the core `afterCard` slot (main 417f47a). It hides once today's ranked go has started. Settings order now matches Sixes: Helper, Camera, Sound and graphics. | Done |
 | 2.8 | How to play | One block of text. On a phone you can only read the touch version, on a desktop only the keys. | Sections with headings (Swing, Swing shape, Moving, Serve, Rhythm). Tabs for "Touch" and "Keyboard and mouse", set to the device first. Keys show as key caps. | Done |
 | 2.9 | Drill HUD | The lesson uses key words ("Press S", "Tap A/D") on a phone. | The touch wording (`tw()`) now applies to the drill lesson too. | Done |
-| 2.10 | Score box | "Tiebreak · Match point" does not say whose match point. | The call names the player: "Match point Navrabbitova". | Done |
-| 2.11 | Banners | "Game" and "Set" do not say who won it. | "Game Scout", "Set Navrabbitova". | Done |
+| 2.10 | Score box | "Tiebreak · Match point" does not say whose match point. | The call names the player: "Match point Netratilova". | Done |
+| 2.11 | Banners | "Game" and "Set" do not say who won it. | "Game Scout", "Set Netratilova". | Done |
 
 ## 3. Does not work well
 

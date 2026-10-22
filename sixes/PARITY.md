@@ -26,6 +26,22 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 | Lab page, manifest, icons, build script | Shot Lab (`shotlab.html`), manifest, the Plate icons (option D, from `art/icons/sixes/`, maskable in the manifest); `tools/make_dist_share.sh` | |
 | Names | Unique and funny (Nelson's rule, 2026-10-21): Melbourne Test; the kit as drawn (Kookalaugha, Gray-Nuzzles and MRB bats; Boomerang, Bucks and Nettles balls); 20 cast renames so no name part repeats across both games; no dashes in player-facing text | |
 
+## Guided first match (v27.3, 2026-10-22)
+
+The Smash pattern (onboarding session, core/mm-studios-guide.js), in `src/ui/firstmatch.js`: seven steps, about two minutes, in play.
+
+| Step | Where | Target | Hint |
+|---|---|---|---|
+| Footwork | nets, the machine | front, back, across, away (a move by the player) | the pad push, or WASD |
+| Timing | nets | 3 balls on the bat | a swipe up that lets go at the planned moment (G.predFor) |
+| Aim | nets | 3 into the off side (30-125 degrees) | a swipe up and right, a ring on the off side |
+| Leave | nets, 0.5 m wide of off stump | leave 2 | a two-finger tap, or Space |
+| Running | Melbourne, the machine | 1 run | a pulse on Run, or the R key |
+| An over | Melbourne | 6 balls, the coach on | |
+| The Daily Field | a sheet: the daily, its one ranked go, and a button to play it | | |
+
+The title's "New to Scout Sixes?" card starts it, then says "Step n of 7" with Carry on; it goes when the run is done or after 3 dailies. How to bat has a plate to play it again; the nets Tutorial stays. It never reaches the daily store, keeps the player's saved ground, uses the Beginner assist, hides the speed graphic and rolls on to the next ball by itself. Checked: every step by hand or with the demo bot (leave with real leave inputs), the finish sheet, the daily store untouched; test.js, the tutorial test and the core checks pass.
+
 ## Waiting on other sessions
 
 | Item | Owner | State |

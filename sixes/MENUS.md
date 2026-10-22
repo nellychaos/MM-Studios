@@ -86,3 +86,18 @@ Before and after screenshots (phone and desktop, every screen) match except: lis
 | Tutorial model text | The tutorial and How to bat share one shot map (`shotMapHTML` in `controls.js`); the tutorial text is three short lines | 2a631eb |
 | Shot cards | Titles in the display face, Easter Brown (orange is for Scout and the main action only) | 2a631eb |
 | Buttons | `ss-cta` is the core action (Easter Brown 800 text on orange); `ss-btn` is the core plate button | bd23d58 |
+
+## Accessibility (2026-10-22, the Smash checklist a11y-checklist-for-sixes.md, core MMStudios.access)
+
+| Point | Sixes now |
+|---|---|
+| Settings | Settings > Accessibility: Reduce motion, Larger text, High-contrast HUD, each Device / On / Off ("Set by your device until you choose"); the device follows `matchMedia` changes |
+| Larger text | Every menu screen has `mms-scale` (125%); the HUD panels (scorebug, per-ball card, nets card, pause button) zoom too; on phones the large scorebug drops the balls-left and format cells |
+| Contrast | High contrast: solid HUD plates with a brighter edge, dim HUD labels in cream (the core handles the menus) |
+| Motion | Reduce motion: no camera kick on contact, no screen or roll animations, no press scale |
+| Screen reader | A polite live region with one sentence after each ball ("Four. Scout 24 for 1. 7 balls left."); the canvas has a name, the WebGL canvas is hidden |
+| Focus | Radio lists have one tab stop and arrow keys; a redraw keeps the focus on the same control; play takes the focus from the menu, so Space reaches the game |
+| Targets | 44 px for the back button, step dots and segmented controls (the core parts) |
+| Zoom | The viewport allows zoom; only the canvases keep `touch-action: none` |
+| Not done | The canvas HUD (footwork pad, Next, Run and Back pills, coach line) does not scale with Larger text; no measured contrast pass on the WebGL frame; sound-only cues not audited (Sixes sounds are crowd, bat and calls, each with a picture already) |
+

@@ -440,3 +440,40 @@ Nelson asked for the common core (daily challenges, accounts, social, brand) to 
 ### Platform decision (2026-10-22): leaving a ranked go ends it
 
 The Smash menus session found a dead end: after a reload during a ranked go, the title screen locked the daily for up to 30 minutes, and the game cannot resume a match in a new page. The Smash session left the rule to the platform owner. The rule is now: leaving a ranked go (a quit, a reload or a closed page) ends it at once, and it counts as it stood. The title screen does this for any go that is not running in the page; the server records it with `POST /daily/:game/leave`; the board shows it at once. A go left early never ranks as a win, and the server now checks every progress record. The 30-minute close stays as a backstop. Tests: conformance 56 pass, API 49 pass.
+
+## Verified scores status (2026-10-22)
+
+Built for Scout Smash (`api/_lib/replay/smash.js`), local only. A ranked Daily Tiebreak sent with its input log is re-run on the server with the game's own sim (`smash/config.js`, `sim.js`, `scoring.js`), following `smash/game.js`: the daily's first server, point p on seed (daily seed + (p - 1) x 7919), the match's kit and helper, and the server and side the score gives.
+
+| Result | Status | Board |
+|---|---|---|
+| The replay gives the same point log, score, winner and unforced errors | `verified` | shown, with a check mark |
+| The replay disagrees, or the log is malformed, truncated or slowed down | `flagged` (the reasons are stored) | hidden, "under review" for the player |
+| No input log (an old client), or the replay code itself fails | `submitted` (unverified) | shown, no mark |
+
+**Measured (this Mac, Node 23):** 0.6-0.9 s of CPU per Daily Tiebreak (about 2 ms per second of play; 10-12 points, 365-390 s of play). The input log is 11-14 KB of JSON (130-150 inputs). On Vercel's active-CPU pricing that is well under $0.001 per daily.
+
+**Tested** (`node api/replay-test.js`, 13 checks; `node api/test.js` adds 4 through the API): an honest log, an edited score, an edited error count, an edited input log, a truncated log, a slow-motion log (4x real time), malformed entries, ticks that run backwards, an unknown racquet, kit ids sent with the record, a second day with another opponent and helper, and a log from the real game: `smash/game.js` played a ranked daily in Chrome through its logged input queue, and Node replayed it to the same 5-7 (`api/fixtures/`).
+
+**Open points:**
+- **Slow motion** is caught only when each logged input carries a wall-clock `ms` stamp. Smash does not send `ms` yet (asked).
+- **Other browsers:** Safari and Firefox may round `Math.sin`, `Math.hypot` and similar at the last bit. Chrome and Node agree. A Safari log that drifts would be flagged, not lost: check one Safari log before launch, and add the `dmath` module if it drifts.
+- **Sim changes:** a change to the Smash sim breaks the replay of logs from before the change. The browser fixture test fails first. Before such a change goes live, give the sim a dated version, so a day replays with the sim it was played on.
+- **Sixes** is wired in too (2026-10-22): `api/_lib/replay/sixes.js` calls the Sixes session's `sixes/prototype/replay.js` and compares the ball log (runs, `W`, `W<n>`), runs, wickets and balls; the log checks and slow-motion check are shared (`api/_lib/replay/common.js`). Six Sixes checks pass on an innings with no batting inputs. A real innings from the browser (`api/fixtures/sixes-browser-2026-10-22.json`, 768 inputs with swings, 0/2 off 12) replays exactly, in about 3 ms of CPU. One Sixes finding from it: the game logged two inputs after the innings, numbered ball 0, which would have flagged an honest player's daily; the Sixes session fixed it (32c4c4b). (A second report, that `replayInnings` changed the shared config, was a mistake: `batId` is the config default, and the replay works on a copy.) A second real innings with runs (`api/fixtures/sixes-browser-runs.json`, 18/0 with three fours and a six) replays in about 20 ms; removing the swing of any scoring ball, or adding a six to a dot ball, is caught. `replay.js` now copies the config on every call, so an unknown ground cannot change the shared config. That innings scored no runs, so a fixture with runs and a run-out is asked for, to test swings.
+
+## M1 hub status (2026-10-22)
+
+The MM Studios hub (`index.html`, icons in `hub/`) is built and tested locally. Nothing is deployed.
+
+- **What it shows:** both games with their plate icons, today's daily for each (Smash: the opponent and the court; Sixes: the attack, the ground and the format), and a Play link (Practice after today's ranked go).
+- **Now (each game on its own address):** `<html data-links="urls">` links to https://scout-smash.vercel.app and https://scout-sixes.vercel.app. Each address has its own device storage, so a separate hub cannot read the games' streaks. It shows only what it knows: today's dailies and the links. It probes the API once, then stops.
+- **Later (one domain):** set `data-links="paths"`. The links become `/smash/` and `/sixes/`, the device streaks show (the MM Studios streak and one per game), and with the API next to it the hub also shows the boards (Today, Friends, Clubs, Week), the player's name and friend and club links.
+- **Checked** in the browser at phone size, in both modes (`?links=urls` forces the separate-address mode for a test).
+
+**What Nelson needs to decide when he picks the domain:**
+1. The domain (shortlist in "M0 status"); buying it on Vercel needs his yes, because it uses the card on file.
+2. Vercel Pro for the team (Hobby is for non-commercial use only).
+3. One Vercel project for the hub, the API and both games from this repo (recommended; the repo already has that layout), or a hub project that rewrites `/smash/` and `/sixes/` to the two game projects.
+4. A Neon Postgres database from the Vercel Marketplace (its terms need his acceptance), for `DATABASE_URL`.
+
+Then the work is mechanical: set `data-links="paths"`, put the hand-over page on the old game addresses (it moves the device data), and set `ALLOWED_ORIGINS` for the old addresses during the move.
