@@ -536,7 +536,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     const x0 = V.clock ? 290 : 30, right = 1000, rowY = [118, 228], cellW = 120, cellX = right - cellW;
     const sets = tbOnly ? [] : L.sets, colW = 70, gamesX = cellX - 24, setsX0 = gamesX - (tbOnly ? 0 : colW) - sets.length * colW;
     c.textBaseline = 'middle';
-    if (M.tiebreak) { c.font = `700 30px ${HUD}`; c.fillStyle = B.dim; c.textAlign = 'right'; c.fillText(tbOnly ? 'DAILY TIEBREAK' : 'TIEBREAK', right, 46); }
+    if (M.tiebreak) { c.font = `800 30px ${HUD}`; c.fillStyle = B.dim; c.textAlign = 'right'; c.fillText(tbOnly ? 'DAILY TIEBREAK' : 'TIEBREAK', right, 46); }
     for (let i = 0; i < 2; i++) {
       const y = rowY[i];
       if (srv === i && M.winner == null) { c.fillStyle = BALL.color; c.beginPath(); c.arc(x0 + 12, y, 11, 0, Math.PI * 2); c.fill(); }
@@ -544,7 +544,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       let nm = String(names[i]).toUpperCase(); const maxW = setsX0 - (x0 + 36) - 16; while (c.measureText(nm).width > maxW && nm.length > 3) nm = nm.slice(0, -1);
       c.fillText(nm, x0 + 36, y + 2);
       c.textAlign = 'center';
-      sets.forEach((st, k) => { c.font = `700 56px ${HUD}`; c.fillStyle = B.dim; c.fillText(String(st[i]), setsX0 + k * colW + colW / 2, y + 2); });
+      sets.forEach((st, k) => { c.font = `800 56px ${HUD}`; c.fillStyle = B.dim; c.fillText(String(st[i]), setsX0 + k * colW + colW / 2, y + 2); });
       if (!tbOnly) { c.font = `800 64px ${HUD}`; c.fillStyle = B.fg; c.fillText(String(L.games[i]), gamesX - colW / 2, y + 2); }
       // points: a cream cell; against AD the other side reads 40 (as the HUD)
       const pt = L.pts[i] === '' ? '40' : L.pts[i];
