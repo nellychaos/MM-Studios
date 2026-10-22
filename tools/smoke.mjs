@@ -57,7 +57,11 @@ async function launch() {
   const pages = list.filter(t => t.type === 'page');
   if (!ver.webSocketDebuggerUrl.endsWith(wsPath) || pages.length !== 1 || pages[0].url !== 'about:blank') { kill(); throw new Error(`port ${port} is not the Chrome this tool started; stopped without sending commands`); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-  return { cdp: new CDP(ws), kill, port };
+  const cdp = new CDP(ws);
+  // Chrome gone (a crash, or another process killed it): say so and stop, instead of waiting for ever on calls that cannot answer
+  let ending = false; const lost = why => { if (ending || cdp.closing) return; console.log(`\nFAIL  Chrome ended during the run (${why}); the results above are incomplete`); kill(); process.exit(1); };
+  proc.on('exit', (code, sig) => lost(`exit code ${code}, signal ${sig}`)); ws.onclose = () => lost('the DevTools connection closed');
+  return { cdp, kill: () => { ending = true; kill(); }, port };
 }
 class CDP {
   constructor(ws) { this.ws = ws; this.id = 0; this.wait = new Map(); this.subs = []; ws.onmessage = m => this.msg(JSON.parse(m.data)); }
@@ -67,7 +71,7 @@ class CDP {
   }
   send(method, params = {}, sessionId) { const id = ++this.id; this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })); return new Promise((res, rej) => this.wait.set(id, { res, rej, method })); }
   on(method, fn, session) { this.subs.push({ method, fn, session }); }
-  close() { try { this.ws.close(); } catch (e) { /* closed */ } }
+  close() { this.closing = true; try { this.ws.close(); } catch (e) { /* closed */ } }
 }
 
 // a page in its own browser context (fresh storage, so every run starts as a new player)
@@ -75,7 +79,7 @@ async function openPage(cdp, prof) {
   const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId: s } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-  const P = { s, targetId, browserContextId, prof, errors: [], warns: [], interventions: [], net: [], urls: new Map(), send: (m, p) => cdp.send(m, p, s) };
+  const P = { s, targetId, browserContextId, prof, errors: [], warns: [], interventions: [], net: [], urls: new Map(), crashed: false, send: (m, p) => cdp.send(m, p, s) };
   cdp.on('Runtime.exceptionThrown', p => P.errors.push('exception: ' + (p.exceptionDetails.exception ? p.exceptionDetails.exception.description || p.exceptionDetails.exception.value : p.exceptionDetails.text).toString().split('\n').slice(0, 3).join(' | ')), s);
   cdp.on('Runtime.consoleAPICalled', p => { const t = p.args.map(a => a.value ?? a.description ?? '').join(' ').slice(0, 300); if (p.type === 'error' || p.type === 'assert') P.errors.push('console.error: ' + t); else if (p.type === 'warning') P.warns.push(t); }, s);
   cdp.on('Log.entryAdded', p => { if (p.entry.level === 'error' && p.entry.source === 'intervention') P.interventions.push(p.entry.text.slice(0, 160)); else if (p.entry.level === 'error') P.errors.push(`${p.entry.source}: ${p.entry.text}${p.entry.url ? ' ' + p.entry.url : ''}`.slice(0, 300)); }, s);
@@ -83,7 +87,8 @@ async function openPage(cdp, prof) {
   cdp.on('Network.requestWillBeSent', p => P.urls.set(p.requestId, p.request.url), s);
   cdp.on('Network.responseReceived', p => { if (p.response.status >= 400) P.net.push(`${p.response.status} ${p.response.url}`); }, s);
   cdp.on('Network.loadingFailed', p => { if (!p.canceled && p.errorText !== 'net::ERR_ABORTED') P.net.push(`${p.errorText} ${P.urls.get(p.requestId) || ''}`); }, s); // aborted = the page navigated on
-  await Promise.all(['Runtime.enable', 'Log.enable', 'Page.enable', 'Network.enable'].map(m => P.send(m)));
+  cdp.on('Inspector.targetCrashed', () => { P.crashed = true; }, s); // the tab died (out of memory, a GPU or renderer crash): every later call would wait for ever
+  await Promise.all(['Runtime.enable', 'Log.enable', 'Page.enable', 'Network.enable', 'Inspector.enable'].map(m => P.send(m)));
   await P.send('Emulation.setDeviceMetricsOverride', { width: prof.width, height: prof.height, deviceScaleFactor: prof.dpr, mobile: prof.mobile });
   if (prof.mobile) { await P.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await P.send('Emulation.setUserAgentOverride', { userAgent: prof.ua, platform: 'Android' }); }
   if (prof.cpu > 1) await P.send('Emulation.setCPUThrottlingRate', { rate: prof.cpu });
@@ -93,9 +98,24 @@ async function openPage(cdp, prof) {
     window.requestAnimationFrame = cb => raf(t => { const r = pn(); if (window.__smokeWarp > 1) off += (r - last) * (window.__smokeWarp - 1); last = r; cb(t + off); });
     let prev = 0; const gaps = []; const tick = t => { frames++; if (prev) { gaps.push(t - prev); if (gaps.length > 2000) gaps.shift(); } prev = t; raf(tick); }; raf(tick);
     window.__smokeFrames = () => frames; window.__smokeGaps = n => gaps.slice(-n); })();` });
+  // the JS heap and the renderer's GPU objects, read after each step, so a crash report says how memory grew
+  P.mem = []; P.memNote = () => P.mem.length ? '; JS heap by step: ' + P.mem.map(m => `${m.step} ${m.heapMB} MB` + (m.tex !== '?' ? ` (${m.tex} textures, ${m.geo} geometries)` : '')).join(' > ') : '';
+  P.sample = async step => { if (P.crashed) return; try { const h = await Promise.race([P.send('Runtime.getHeapUsage'), sleep(5000).then(() => null)]); if (!h) return;
+    const g = await Promise.race([P.send('Runtime.evaluate', { expression: '(() => { const r = window.SmashR3 && window.SmashR3.renderer || window.__r3info && window.__r3info(); const m = r && r.info ? r.info.memory : r; return m && (m.textures ?? m.texs) != null ? { tex: m.textures ?? m.texs, geo: m.geometries ?? m.geos } : null; })()', returnByValue: true }), sleep(5000).then(() => null)]);
+    const v = g && g.result && g.result.value || {}; P.mem.push({ step, heapMB: Math.round(h.usedSize / 1048576), tex: v.tex ?? '?', geo: v.geo ?? '?' }); } catch (e) { /* the page is busy */ } };
+  // a stuck page: pause it and name the frames it is stuck in
+  const stuckAt = async () => { try {
+    let hit = null; cdp.on('Debugger.paused', p => { hit = hit || p; }, s); await P.send('Debugger.enable'); await P.send('Debugger.pause');
+    for (let i = 0; i < 40 && !hit; i++) await sleep(250); if (!hit) return '; could not pause it';
+    const at = hit.callFrames.slice(0, 8).map(f => `${f.functionName || '(anonymous)'} ${f.url.split('/').pop()}:${f.location.lineNumber + 1}`).join(' < ');
+    await P.send('Debugger.resume').catch(() => {}); return '; stuck in ' + at; } catch (e) { return '; ' + e.message; } };
   P.ev = async (expr, timeout = 60000) => {
-    const r = await Promise.race([P.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }), sleep(timeout).then(() => ({ timedOut: true }))]);
-    if (r.timedOut) throw new Error('evaluate timed out: ' + expr.slice(0, 80));
+    if (P.crashed) throw new Error('the page crashed' + P.memNote());
+    let done = false, t = 0; // the crash watch and the time limit stop with the call, so nothing keeps Node alive afterwards
+    const r = await Promise.race([P.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }), new Promise(res => { t = setTimeout(() => res({ timedOut: true }), timeout); }),
+      (async () => { while (!P.crashed && !done) await sleep(250); return { crashed: true }; })()]).finally(() => { done = true; clearTimeout(t); });
+    if (r.crashed) throw new Error('the page crashed' + P.memNote());
+    if (r.timedOut) throw new Error('evaluate timed out (the page is stuck): ' + expr.slice(0, 80) + await stuckAt());
     if (r.exceptionDetails) throw new Error('page: ' + (r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text).split('\n')[0]);
     return r.result.value;
   };
@@ -110,18 +130,21 @@ async function openPage(cdp, prof) {
     if (prof.mobile) { const pt = [{ x: box.x, y: box.y }]; await P.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt }); await sleep(60); await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
     else { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await P.send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 }); }
   };
-  P.shot = async name => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); const { data } = await P.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(data, 'base64')); };
+  P.shot = async name => { if (!SHOTS || P.crashed) return; fs.mkdirSync(SHOTS, { recursive: true }); const { data } = await P.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(data, 'base64')); };
   P.close = () => cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
   return P;
 }
 
 // the frame rate (real frames, warp off) and the draw calls over a window of play
+// the frame rate counts the browser's frames; tickExpr reads the game's own sim tick, so a game loop that died (an exception
+// before its next requestAnimationFrame) shows as stuck even while the browser still paints
 async function measure(P, secs, callsExpr, profileAs) {
-  await P.ev('window.__smokeWarp = 1');
+  await P.ev('window.__smokeWarp = 1'); const tickExpr = P.tickExpr, k0 = tickExpr ? await P.ev(tickExpr).catch(() => null) : null;
   if (profileAs) { await P.send('Profiler.enable'); await P.send('Profiler.setSamplingInterval', { interval: 250 }); await P.send('Profiler.start'); }
   const f0 = await P.ev('window.__smokeFrames()'), t0 = Date.now(), calls = [], tris = [];
   while (Date.now() - t0 < secs * 1000) { await sleep(400); const c = await P.ev(callsExpr).catch(() => null); if (c && c.calls) { calls.push(c.calls); tris.push(c.tris); } }
   if (profileAs) { const { profile } = await P.send('Profiler.stop'); topCosts(profile, profileAs); }
+  const k1 = tickExpr ? await P.ev(tickExpr).catch(() => null) : null; if (tickExpr && P.R) P.R.check('the game loop runs (the sim tick moves)', k1 != null && k0 != null && k1 !== k0, `tick ${k0} -> ${k1}`);
   const n = await P.ev('window.__smokeFrames()') - f0, fps = n / ((Date.now() - t0) / 1000), gaps = (await P.ev(`window.__smokeGaps(${n})`)).sort((a, b) => a - b);
   return { fps: Math.round(fps * 10) / 10, p95: gaps.length ? Math.round(gaps[Math.floor(gaps.length * 0.95)] * 10) / 10 : null, calls: median(calls), callsMax: calls.length ? Math.max(...calls) : null, tris: median(tris) };
 }
@@ -142,6 +165,7 @@ const perfLine = m => `${m.fps} fps (95% of frames within ${m.p95} ms), ${m.call
 const smashOn = id => `(() => { const m = document.getElementById('menu'), s = document.getElementById('${id}'); return !!m && !m.classList.contains('hide') && !!s && s.classList.contains('on'); })()`; // a screen counts only while the menu shows
 const SMASH_STATS = 'window.SmashR3 && window.SmashR3.ready && (() => { const s = window.SmashR3.stats(); return { calls: s.calls, tris: s.tris }; })()';
 async function smash(P, url, R, name) {
+  P.tickExpr = 'window.__smash && window.__smash.S ? window.__smash.S.tick + ":" + window.__smash.pointNo : null'; P.R = R;
   await swStamp(url, R);
   await P.goto(url);
   await P.until('window.__smash && window.SmashR3 && (window.SmashR3.ready || window.SmashR3.failed)', 90000, '3D renderer ready',
@@ -150,7 +174,7 @@ async function smash(P, url, R, name) {
   R.check('title screen renders', await P.until(`(() => { const m = document.getElementById('menu'), t = document.getElementById('s-title'); return !!m && !m.classList.contains('hide') && !!t && t.classList.contains('on') && !!t.querySelector('[data-play]') && t.querySelector('[data-play]').getBoundingClientRect().height > 0; })()`, 20000, 'title').catch(() => false));
   R.info('touch mode', await P.ev('window.__smash.touch'));
   await sleep(1500); await P.shot(`${name}-title`);
-  R.perf('title (attract rally)', await measure(P, 4, SMASH_STATS));
+  R.perf('title (attract rally)', await measure(P, 4, SMASH_STATS)); await P.sample('title');
 
   // the ranked daily: the title's Play button, the game's bot on Scout's side (its inputs go in the input log, as a player's do)
   const store = `JSON.parse(localStorage.getItem('mms.daily.smash') || '{}')`;
@@ -168,7 +192,7 @@ async function smash(P, url, R, name) {
   const rec = await P.ev(`${store}[${JSON.stringify(d.key)}] || null`), live = await P.ev(`localStorage.getItem('mms.live.smash')`);
   R.check('ranked daily saves a record', !!rec && !rec.abandoned && Array.isArray(rec.score), rec ? `${rec.won ? 'won' : 'lost'} ${rec.score.join('-')}, ${rec.log.length} points` : 'no record');
   R.check('no open ranked go after the result', !live || live === 'null', live);
-  await sleep(800); await P.shot(`${name}-daily-result`);
+  await sleep(800); await P.shot(`${name}-daily-result`); await P.sample('daily');
 
   // the practice replay from the result card: it plays, and the record stays as it was
   await P.tap('#s-mresult [data-again]');
@@ -179,6 +203,7 @@ async function smash(P, url, R, name) {
   const rec2 = await P.ev(`${store}[${JSON.stringify(d.key)}] || null`);
   R.check('practice replay plays to the end', await P.ev('window.__smash.over && window.__smash.match.winner != null && window.__smash.match.log.length >= 7'), await P.ev('window.__smash.match.points.join("-")'));
   R.check('practice replay leaves the record alone', JSON.stringify(rec2) === JSON.stringify(rec));
+  await P.sample('replay');
   R.check('practice replay result says practice', await P.ev(`/practice/i.test(document.getElementById('s-mresult').textContent)`));
 
   // a match at real speed with the game's own demo bot: points get played, and the frame rate and draw calls are measured
@@ -189,11 +214,11 @@ async function smash(P, url, R, name) {
   await P.ev('window.__smokeWarp = 4');
   const pts = await P.until('window.__smash.pointNo >= 6 && window.__smash.pointNo', 120000, 'bot plays points').catch(() => 0);
   await P.ev('window.__smokeWarp = 1');
-  R.check('the bot plays several points', pts >= 6, `${pts ? pts - 1 : 0} points finished`);
+  R.check('the bot plays several points', pts >= 6, `${pts ? pts - 1 : 0} points finished`); await P.sample('match');
 
   if (flag('venues')) for (const sf of await P.ev('Object.keys(window.SMASH_CFG.surfaces)')) {
     await P.ev(`(() => { const G = window.__smash; G.demo = true; G.api.startMatch({ mode: 'match', opp: G.sel.opp, surface: ${JSON.stringify(sf)}, format: G.sel.format }); })()`);
-    await sleep(3000); R.perf(`venue ${sf}`, await measure(P, 6, SMASH_STATS)); await P.shot(`${name}-venue-${sf}`);
+    await sleep(3000); R.perf(`venue ${sf}`, await measure(P, 6, SMASH_STATS)); await P.shot(`${name}-venue-${sf}`); await P.sample(sf);
   }
   await serviceWorker(P, url, R, true);
 }
@@ -201,13 +226,14 @@ async function smash(P, url, R, name) {
 // ---------- Scout Sixes ----------
 const SIXES_STATS = 'window.__r3info && window.__r3info()';
 async function sixes(P, url, R, name) {
+  P.tickExpr = 'window.__G && window.__G.S ? window.__G.S.tick + ":" + (window.__G.log || "").length : null'; P.R = R;
   await swStamp(url, R);
   await P.goto(url);
   await P.until('window.__scoutMenu && window.__G && window.__G.S && window.__sceneReady', 90000, 'game loaded');
   await P.until('window.SCOUT_3D_READY && window.__sceneReady()', 120000, '3D scene ready').then(() => R.check('3D renderer ready', true), e => R.check('3D renderer ready', false, e.message));
   R.check('title screen renders', await P.until(`window.__scoutMenu.state.screen === 'title' && (() => { const b = document.querySelector('[data-play]'); return !!b && b.getBoundingClientRect().height > 0; })()`, 20000, 'title').catch(() => false), await P.ev('window.__scoutMenu.state.screen'));
   await sleep(1500); await P.shot(`${name}-title`);
-  R.perf('title (demo innings)', await measure(P, 4, SIXES_STATS));
+  R.perf('title (demo innings)', await measure(P, 4, SIXES_STATS)); await P.sample('title');
 
   // the ranked daily from the title: no swings (every ball is left), so the innings runs to its end on its own
   const store = `JSON.parse(localStorage.getItem('mms.daily.sixes') || '{}')`, key = await P.ev('window.__scoutMenu.today().key');
@@ -229,7 +255,7 @@ async function sixes(P, url, R, name) {
   R.check('replay is practice', await P.ev('window.__G.ranked === false && !!window.__G.dailyCur && window.__G.dailyCur.practice === true'));
   await playOut('practice replay');
   const rec2 = await P.ev(`${store}[${JSON.stringify(key)}] || null`);
-  R.check('practice replay leaves the record alone', JSON.stringify(rec2) === JSON.stringify(rec));
+  R.check('practice replay leaves the record alone', JSON.stringify(rec2) === JSON.stringify(rec)); await P.sample('daily and replay');
   await serviceWorker(P, url, R, false);
 
   // a free innings with the game's own demo bot batting (?demo skips the menus): balls get bowled and hit
@@ -247,7 +273,7 @@ async function sixes(P, url, R, name) {
   if (flag('venues')) for (const v of await P.ev('Object.keys(window.__getC().venues || {})')) {
     await P.ev(`window.__scoutMenu.state.venue = ${JSON.stringify(v)}; window.__scoutMenu.state.mode = ${JSON.stringify(v === 'nets' ? 'nets' : 'ranked')}; window.__scoutMenu.startGame({ venue: ${JSON.stringify(v)} })`);
     await P.until('window.__sceneReady()', 60000, 'venue ' + v).catch(() => false); await sleep(2500);
-    R.perf(`venue ${v}`, await measure(P, 6, SIXES_STATS)); await P.shot(`${name}-venue-${v}`);
+    R.perf(`venue ${v}`, await measure(P, 6, SIXES_STATS)); await P.shot(`${name}-venue-${v}`); await P.sample(v);
   }
 }
 
@@ -293,6 +319,7 @@ async function main() {
       R.check('no console errors', !errs.length, errs.length ? `${errs.length}: ${[...new Set(errs)].slice(0, 6).join(' || ')}` : '');
       if (P.interventions.length) R.warn(`browser interventions (blocked browser calls, not script errors): ${P.interventions.length}: ${[...new Set(P.interventions)].slice(0, 2).join(' || ')}`);
       if (P.warns.length) R.info('console warnings', `${P.warns.length}: ${[...new Set(P.warns)].slice(0, 3).join(' || ').slice(0, 300)}`);
+      if (P.mem.length) R.info('memory', P.memNote().slice(2));
       R.info('time', `${Math.round((Date.now() - t0) / 1000)} s`);
       await P.close();
     }

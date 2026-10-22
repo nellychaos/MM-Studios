@@ -44,6 +44,14 @@ The game session asked for two more smoke checks and a bug hunt on the new build
 | S8 | Low (phone, Larger text) | My S2 fix capped the feedback line at two lines. With Larger text it needs three, so the last word ("drive") was lost. | Settings > Larger text on, phone, a long shot readout. | Fixed (58900c4): every wrapped line shows |
 | D1 | Low (docs) | `smash/ONBOARDING.md` names "Dusty Moonballer" for steps 5 and 7, but the game shows "Tim Henmunch" (the `dusty` opponent was renamed in `config.js`; `tutorial.js` reads the name live). | Play the guided match to step 5. | Open: update the doc |
 
+**Third pass: main 150eb1c (Smash New York and Stockholm, Sixes Nether Snuffling, Bridgetown and the Super Over), merged into `qa-fixes`.** All 5 Smash venues pass the smoke test on both profiles at about 60 fps (phone 35-44 draw calls, 70-107k triangles; New York is the heaviest). The Sixes grounds switch and play on the phone.
+
+| # | Severity | Bug | Steps to reproduce | Status |
+|---|---|---|---|---|
+| X8 | **High** (Sixes) | One exception in the audio code stops the Sixes game loop for good: the game freezes. `observeFielders` (`assets/audio.bundle.js` line 614) indexes `S.fielders` with an index taken from the presentation team, so `S.fielders[i]` can be undefined, and `spatialFrom` reads `.x` of it. `frame()` (`main.js` line 268) calls `audio.tick` before `requestAnimationFrame(frame)`, with no try. | Intermittent (a 35% roll during a chase). Seen once on the phone profile: after it, every ground measured the nets' numbers, because the ground never rebuilt. Proof: make `window.__scoutAudio.tick` throw once; the sim tick stays at 447 for 3 s. In the code since the Grok source, so it is on the live site too. | Sent to the Sixes session with a fix (guard the index; request the next frame first, as Smash does) |
+| T1 | Medium (tool) | A smoke run on the phone once stopped with "evaluate timed out" after the match; the page target was gone, Chrome was still up. In a later QA script the whole Chrome was gone with no crash report. Not reproduced in three more full runs. A process that kills headless Chrome by pattern would explain both, but I have no proof. | Seen twice, 19:45-20:30. | The tool now fails at once with a clear line when the tab crashes or Chrome exits, prints the stack when a page is stuck, and logs the JS heap by step (9-35 MB in Smash, no growth) |
+| V3 | Low (venue) | New York, Camera Broadcast: the stadium scoreboard sits above the top of the view (only its lower edge shows). | Desktop, Kit and match > Surface: New York. | Open, for the venue session |
+
 Sixes fixes checked on the live site: X1 is live (`contactFeel` skips `navigator.vibrate` when `G.attract`). The 3 vibrate interventions left come from the smoke test's `?demo` load, where no tap ever happens; a player always taps first, so they are not a bug.
 
 ## Scout Sixes (sent to the Sixes session)
