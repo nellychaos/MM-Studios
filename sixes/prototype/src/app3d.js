@@ -6,7 +6,8 @@ import { buildScout, applyFrame, toonGradient, outlineMaterial, loadScoutAssets 
 import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from './anim.js';
 import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
 import { installPerfOverlay } from './venues/perf.js';
-import { buildMachine } from './venues/nets.js'; // the Grok bowling machine (v27.2: the venue3d nets had none)
+import { buildMachine } from './venues/nets.js';
+import { buildCastItem } from './cast3d.js'; import { setCastBuilder } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items // the Grok bowling machine (v27.2: the venue3d nets had none)
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
 import { createNetsUI } from './ui/nets.js';

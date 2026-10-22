@@ -37,6 +37,19 @@
       elite:        { label: 'Elite',        bowlers: ['express', 'legspin'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
     },
     defaultTier: 'beginner',
+    // v27.3 the fielding side's items (src/cast3d.js): the umpires' white sun hats, the keeper's cap and the fielders' items, on desktop
+    // only (each is a draw call; on phones three items cost the median 37-40 -> 43, past the 40-call guideline; the bowler keeps his). Item descriptions are not names (NAMES.md).
+    castField: {
+      umpire: { kind: 'bucket', colours: { main: '#F2EBE8', trim: '#d8d0c4', accent: '#0A0805', leaf: '#4f9a3a' } },
+      keeper: { kind: 'cap', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+      fielders: [
+        { kind: 'cap', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+        { kind: 'bucket', colours: { main: '#e9e2c9', trim: '#196B8E', accent: '#c23b33', leaf: '#4f9a3a' } },
+        { kind: 'headband', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+        { kind: 'wristbands', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+        { kind: 'visor', colours: { main: '#196B8E', trim: '#F2EBE8', accent: '#FF5408', leaf: '#4f9a3a' } }
+      ]
+    },
     // v27.3 the bowlers' signature items and reactions (src/cast3d.js, the shared cast pattern from Smash smash/CAST.md): one item on the
     // bowler (2 draw calls, 1 on phones), a reaction after a wicket and after a six off them; the line is for the menus
     cast: {
