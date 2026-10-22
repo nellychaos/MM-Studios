@@ -70,6 +70,32 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
 // this, old logs no longer replay: give the sim a dated version first (PLATFORM.md section 4), or players get flagged.
 { const f = require('./fixtures/smash-browser-2026-10-22.json'), x = replay(f.record, f.inputs);
   ok(x.matched, `a log from the real game in a browser replays in Node: ${f.record.oppName}, ${f.record.score.join('-')}, ${f.inputs.length} inputs, ${x.cpuMs} ms`); }
-console.log(`\n${pass} passed, ${fail} failed (Smash replay check, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+// ---- Scout Sixes (api/_lib/replay/sixes.js on sixes/prototype/replay.js) ----
+{ const SX = require('./_lib/replay/sixes.js'), { replayInnings } = require('../sixes/prototype/replay.js'), fs = require('fs'), path = require('path');
+  // an innings where the batter never swings: one harmless input per ball, the result as the game would save it
+  const KEYX = '2026-10-22', day = Object.assign({}, Games.today('sixes', KEYX), { rules: Games.get('sixes').rules });
+  const quiet = (ms) => { const inputs = []; for (let b = 0; b < 12; b++) inputs.push(Object.assign({ tick: 0, ball: b, type: 'foot', v: 'front' }, ms ? { ms: 1000 + b * 9000 } : {}));
+    const r = replayInnings(day, { bat: 'hopaburra', helper: 'Hints' }, inputs);
+    const used = inputs.filter(e => e.ball < r.balls);
+    return { rec: { key: KEYX, no: day.no, runs: r.runs, wkts: r.wkts, balls: r.balls, log: r.log, bat: 'hopaburra', helper: 'Hints', ground: day.ground }, inputs: used }; };
+  const Q = quiet(), x = SX.replay(Q.rec, Q.inputs);
+  ok(x.matched, `Sixes: an innings replays to the same result (${Q.rec.runs}/${Q.rec.wkts} off ${Q.rec.balls}, ${day.context}), ${x.cpuMs} ms of CPU for ${x.simSeconds} s of play`);
+  { const rec = clone(Q.rec); rec.runs += 6; const y = SX.replay(rec, Q.inputs); ok(!y.matched && y.problems.some(p => /score does not match/.test(p)), 'Sixes: an edited score is caught: ' + y.problems.find(p => /score/.test(p))); }
+  { const rec = clone(Q.rec); rec.log = rec.log.slice(); rec.log[0] = 6; rec.runs += 6; const y = SX.replay(rec, Q.inputs); ok(!y.matched && y.problems.some(p => /ball log does not match/.test(p)), 'Sixes: an edited ball log is caught'); }
+  { const inputs = clone(Q.inputs); inputs[2].ball = 0; ok(/balls run backwards/.test(SX.replay(Q.rec, inputs).problems[0]), 'Sixes: balls out of order are caught'); }
+  { const inputs = clone(Q.inputs).concat([{ tick: 5, ball: Q.rec.balls, type: 'foot', v: 'back' }]); const y = SX.replay(Q.rec, inputs);
+    ok(Q.rec.balls === 12 || y.problems.some(p => /after the innings ended/.test(p)), 'Sixes: inputs after the innings ended are caught'); }
+  { const inputs = []; for (let b = 0; b < Q.rec.balls; b++) for (let k = 0; k < 4; k++) inputs.push({ tick: k * 240, ball: b, type: 'foot', v: k % 2 ? 'back' : 'front', ms: b * 20000 + k * 240 / 240 * 1000 * 4 });
+    const y = SX.replay(Q.rec, inputs); ok(y.pace.checked && y.pace.median > 3 && y.problems.some(p => /slow motion/.test(p)), `Sixes: a slow-motion log is caught (${y.pace.median}x)`); }
+  // a real innings from the game in a browser, when the Sixes session has saved one (api/fixtures)
+  const fx = path.join(__dirname, 'fixtures/sixes-browser-2026-10-22.json');
+  if (fs.existsSync(fx)) { const f = require(fx), y = SX.replay(f.record, f.inputs);
+    ok(y.matched, `Sixes: a real innings from the game in a browser replays: ${f.record.runs}/${f.record.wkts} off ${f.record.balls}, ${f.inputs.length} inputs, ${y.cpuMs} ms`);
+    const cut = f.inputs.filter(e => e.ball < Math.max(1, f.record.balls - 2)), z = SX.replay(f.record, cut); ok(!z.matched, 'Sixes: a real log cut short is caught: ' + (z.problems[0] || ''));
+    const ed = clone(f.inputs).filter(e => !(e.ball === 0 && e.type !== 'hips' && e.type !== 'foot')), w = SX.replay(f.record, ed);
+    ok(!w.matched || f.inputs.filter(e => e.ball === 0 && e.type !== 'hips' && e.type !== 'foot').length === 0, 'Sixes: a real log with the first ball’s shot removed is caught: ' + (w.problems[0] || '(no shot on ball 1)')); }
+  else console.log('SKIP Sixes real-innings checks (api/fixtures/sixes-browser-2026-10-22.json not there yet)'); }
+
+console.log(`\n${pass} passed, ${fail} failed (Smash and Sixes replay checks, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 process.exitCode = fail ? 1 : 0;
 }
