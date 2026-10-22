@@ -36,6 +36,8 @@ const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: OUTLI
     .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009' + (crease ? ' * _outline;' : ';')); };
   m.customProgramCacheKey = () => (crease ? 'scout-hull-crease' : 'scout-hull'); return m; };
 const hull = [hullFor(false), hullFor(true)];
+// the cast items (src/cast3d.js) take the rig's own toon and outline, so a hat or band matches the body
+export const castMaterials = () => ({ toon: map => toonFrom(map, false), hull: hull[0] });
 const furTex = {}, mats = new Map();
 function recolour(tex, fur, inner) {
   const k = fur + inner; if (furTex[k]) return furTex[k];

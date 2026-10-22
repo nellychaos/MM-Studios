@@ -34,6 +34,16 @@
       elite:        { label: 'Elite',        bowlers: ['express', 'legspin'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
     },
     defaultTier: 'beginner',
+    // v27.3 the bowlers' signature items and reactions (src/cast3d.js, the shared cast pattern from Smash smash/CAST.md): one item on the
+    // bowler (2 draw calls, 1 on phones), a reaction after a wicket and after a six off them; the line is for the menus
+    cast: {
+      machine:  { item: { kind: 'visor', colours: { main: '#2b2d31', trim: '#d9d4c8', accent: '#FF5408', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Straight, full and never tired. Oiled before every over.' },
+      trundler: { item: { kind: 'bucket', colours: { main: '#e9e2c9', trim: '#2f5d3a', accent: '#c23b33', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'Club medium. A gentle wobble and a gentler appeal.' },
+      quick:    { item: { kind: 'headband', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Swings it both ways. Stares down the pitch after every ball.' },
+      offspin:  { item: { kind: 'cap', colours: { main: '#2e7d4f', trim: '#1b4d30', accent: '#F5C563', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A wrist like a rubber band. Turns it away from the bat.' },
+      express:  { item: { kind: 'wristbands', colours: { main: '#E65C3B', trim: '#8a2a18', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Runs in from the sightscreen. Every ball at the throat.' },
+      legspin:  { item: { kind: 'bucket', colours: { main: '#F5C563', trim: '#a87a22', accent: '#196B8E', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A floppy hat and a floppier wrist. The ball of the century, now and then.' }
+    },
     // ---- VENUES (inspired-by, no real names): multipliers on pitch/outfield/weather + visuals ----
     venues: {
       // v20 practice nets: neutral pitch, netted lane, no fielders, no running (sim.netsStep / netsProject)
