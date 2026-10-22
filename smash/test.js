@@ -278,5 +278,63 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(txt) && !/[–—]/.test(txt), 'the share text has no emoji and no dashes (MagicMarkets copy rule)');
   ok(Dl.history(store, 10).map(r => r.key).join(',') === '2026-10-25,2026-10-22,2026-10-21', 'history lists the latest daily first'); }
 
+// ---- stats: the match log, the records and the sums (stats.js) ----
+{ const St = require('./stats.js'), Gm = require('../core/games.js'), g = Gm.get('smash');
+  const mk = () => { const mem = {}; return (k, v) => (v === undefined ? mem[k] ?? null : (mem[k] = v)); };
+  // serves: only Scout's serves that land in count; a fault or a let cancels a serve
+  const t = St.notePoint(St.tally(), [{ type: 'serve', who: 'H', speed: 55 }, { type: 'fault' }, { type: 'serve', who: 'H', speed: 40 }, { type: 'hit', who: 'O' }, { type: 'point' }], { shots: 4 });
+  ok(t.serve === 144 && t.rally === 4, `the fastest serve counts the serve in (144 km/h), not the fault (198 km/h); rally ${t.rally} shots`);
+  St.notePoint(t, [{ type: 'serve', who: 'H', speed: 60 }, { type: 'let' }, { type: 'serve', who: 'O', speed: 70 }], { shots: 1 });
+  ok(t.serve === 144 && t.rally === 4, 'a let and the opponent\'s serves do not count; a shorter rally keeps the record');
+  // a real match against the sim with the bot, as game.js counts it
+  const fmt = C.formats.shortset, M = Sc.newMatch(fmt, 0), stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 } }, tl = St.tally(), rand = Sim.rng(11);
+  let n = 0, maxServe = 0, maxRally = 0;
+  while (M.winner == null && n < 400) {
+    const S = Sim.run(C, { seed: 1000 + n * 7919, opp: 'borg', surface: 'hard', racquet: C.defaultRacquet, strings: C.defaultStrings, tension: C.defaultTension, server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) }, [], S => Sim.bot(S, { rand, noiseMs: 12, read: true }), 60);
+    n++; const R = S.result; if (!R) continue;
+    const w = R.winner, l = w === 'H' ? 'O' : 'H';
+    if (R.how === 'ace') stats[w].aces++; else if (R.how === 'double fault') stats[l].df++; else if (R.how === 'winner' || R.how === 'service winner') stats[w].winners++; else stats[l].errors++;
+    St.notePoint(tl, S.log, R); maxRally = Math.max(maxRally, R.shots);
+    let pend = null; for (const e of S.log) { if (e.type === 'serve') { if (pend) maxServe = Math.max(maxServe, Math.round(pend * 3.6)); pend = e.who === 'H' ? e.speed : null; } else if (e.type === 'fault' || e.type === 'let') pend = null; } if (pend) maxServe = Math.max(maxServe, Math.round(pend * 3.6));
+    Sc.point(M, w === 'H' ? 0 : 1);
+  }
+  const won = M.log.filter(x => x === 0).length, lost = M.log.length - won;
+  ok(M.winner != null, `a bot match against Bjorn Boing finishes (${M.log.length} points, ${M.winner === 0 ? 'won' : 'lost'})`);
+  ok(won === stats.H.aces + stats.H.winners + stats.O.df + stats.O.errors && lost === stats.O.aces + stats.O.winners + stats.H.df + stats.H.errors, `every point is an ace, a winner, a double fault or an error (${won} won, ${lost} lost)`);
+  ok(tl.serve === maxServe && tl.rally === maxRally && tl.serve > 0, `the match tally: fastest serve in ${tl.serve} km/h, longest rally ${tl.rally} shots`);
+  const store = mk(), e = St.entry({ at: '2026-10-22', mode: 'match', opp: 'borg', oppName: 'Bjorn Boing', tier: 'intermediate', surface: 'hard', format: 'shortset', won: M.winner === 0, score: M.sets.map(x => x.join('-')).join(' '), pts: [won, lost], st: stats.H, os: stats.O, tally: tl, helper: 'Hints' });
+  St.add(store, e); const back = St.load(store)[0];
+  ok(JSON.stringify(back) === JSON.stringify(e) && back.pts[0] + back.pts[1] === M.log.length && back.serve === tl.serve, 'the match log keeps the match as recorded: score, points, shots, serve and rally');
+  // 205 matches: the log keeps the last 200, the all-time numbers keep all of them
+  const s2 = mk(), opps = [['dusty', 'beginner'], ['borg', 'intermediate'], ['chomp', 'advanced'], ['steffi', 'elite']], all = [];
+  for (let i = 0; i < 205; i++) { const [o, tier] = opps[i % 4], w = i % 3 !== 0, a = i === 2 ? 9 : i % 4, x = St.entry({ at: '2026-' + (i < 100 ? '09' : '10') + '-' + String(1 + i % 28).padStart(2, '0'), mode: 'match', opp: o, oppName: C.opponents[o].name, tier, surface: 'clay', format: 'tiebreak', won: w, score: w ? '7-' + (i % 6) : (i % 6) + '-7', pts: w ? [7, i % 6] : [i % 6, 7], st: { winners: i % 7, errors: i % 5, aces: a, df: i % 2 }, tally: { serve: 150 + (i * 37) % 60, rally: 3 + (i * 13) % 20 } }); all.push(x); St.add(s2, x); }
+  const L = St.load(s2), R2 = St.records(s2);
+  ok(L.length === 200 && JSON.stringify(L[0]) === JSON.stringify(all[5]) && JSON.stringify(L[199]) === JSON.stringify(all[204]), 'the log keeps the last 200 matches, oldest first');
+  const hw = Object.values(R2.h2h).reduce((a, h) => a + h.w, 0), hl = Object.values(R2.h2h).reduce((a, h) => a + h.l, 0);
+  ok(R2.n === 205 && R2.won === all.filter(x => x.won).length && hw === R2.won && hw + hl === 205, `head to head adds up over all 205 matches (${hw} won, ${hl} lost)`);
+  ok(Object.entries(R2.h2h).every(([k, h]) => h.w === all.filter(x => x.opp === k && x.won).length && h.l === all.filter(x => x.opp === k && !x.won).length), 'the record against each opponent matches the matches played');
+  ok(R2.aces.v === 9 && R2.aces.at === all[2].at && !L.some(x => x.st.aces === 9), 'a record set in a match that left the log stays (9 aces in match 3)');
+  ok(R2.serve.v === Math.max(...all.map(x => x.serve)) && R2.serve.at === all.find(x => x.serve === R2.serve.v).at && R2.rally.v === Math.max(...all.map(x => x.rally)) && R2.rally.at === all.find(x => x.rally === R2.rally.v).at, `records: fastest serve ${R2.serve.v} km/h, longest rally ${R2.rally.v} shots, from the first match to reach them`);
+  const elite = all.filter(x => x.won && x.tier === 'elite'), bw = elite.reduce((b, x) => (!b || x.pts[0] - x.pts[1] > b.pts[0] - b.pts[1] ? x : b), null);
+  ok(R2.bestWin.tier === 'elite' && R2.bestWin.margin === bw.pts[0] - bw.pts[1] && R2.bestWin.at === bw.at, `best win: the highest tier beaten, then the widest margin (${R2.bestWin.score} v ${R2.bestWin.oppName})`);
+  const op = St.opponents(R2, C);
+  ok(op[0].opp === 'dusty' && op.reduce((a, o) => a + o.w + o.l, 0) === 205 && op.some(o => o.opp === 'pete' && o.w + o.l === 0), 'head to head lists every opponent by tier, the unplayed ones at 0-0');
+  // shot trend: last 10 against the 10 before
+  const sh = St.shots(L), last = L.slice(-10), prev = L.slice(-20, -10), avg = (A, k) => A.reduce((a, x) => a + x.st[k], 0) / A.length;
+  ok(sh.every(s => Math.abs(s.last - avg(last, s.key)) < 1e-9 && Math.abs(s.before - avg(prev, s.key)) < 1e-9 && Math.abs(s.all - avg(L, s.key)) < 1e-9 && s.series.join() === last.map(x => x.st[s.key]).join()), 'shots per match: the last 10, the 10 before and all, with the 10 values in order');
+  const sw = St.shots(L.slice(0, 20).map((x, i) => Object.assign({}, x, { st: { winners: i < 10 ? 1 : 3, errors: i < 10 ? 1 : 3, aces: 2, df: 0 } })));
+  ok(sw[0].dir === 1 && sw[0].better === 1 && sw[1].dir === 1 && sw[1].better === -1 && sw[2].dir === 0, 'the trend: more winners is better, more errors is worse, no change has no arrow');
+  // the daily: days played, wins, best, streaks and the calendar, from the core records
+  const dr = (key, won, score, ab) => ({ key, no: 0, won, score, log: [], abandoned: ab });
+  const recs = [dr('2026-10-01', true, [7, 5]), dr('2026-10-02', false, [3, 7]), dr('2026-10-03', true, [7, 1]), dr('2026-10-04', false, [2, 1], true), dr('2026-10-10', true, [9, 7]), dr('2026-10-21', false, [5, 7]), dr('2026-10-22', true, [7, 4])];
+  const D = St.daily(recs, '2026-10-22', g, 2);
+  ok(D.played === 7 && D.wins === 4 && D.rate === 57, `daily: ${D.played} days, ${D.wins} wins (a go left early is not a win), ${D.rate}%`);
+  ok(D.longest === 4 && D.current === 2, `daily: longest streak ${D.longest}, current ${D.current}`);
+  ok(D.best.key === '2026-10-03', 'daily: the best go is the registry rank (7-1 beats 7-5 and 9-7)');
+  ok(D.cal.length === 30 && D.cal[29].key === '2026-10-22' && D.cal[0].key === '2026-09-23' && D.cal[29].state === 'won' && D.cal[28].state === 'lost' && D.cal.find(c => c.key === '2026-10-04').state === 'left' && D.cal.filter(c => c.state !== 'none').length === 7, 'daily: the calendar is the last 30 days, oldest first: won, lost, left early or not played');
+  // drills: stars and total
+  const DR = St.drills({ rally: 9, high: 5, short: 4 }, C);
+  ok(DR.stars === 4 && DR.max === Object.keys(C.drills).length * 3 && DR.list.find(d => d.id === 'short').stars === 0 && DR.list.find(d => d.id === 'drop').best === null, `drills: ${DR.stars} of ${DR.max} stars`); }
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
