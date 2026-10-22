@@ -115,13 +115,11 @@ R.init = async (canvas, cfg) => {
     keyLight = new THREE.DirectionalLight(0xffffff, Math.PI); keyLight.position.set(-6, 14, 8); scene.add(keyLight, keyLight.target);
     meta = await retry(() => fetch('assets/scout/scout_anims.json').then(r => { if (!r.ok) throw new Error('anims ' + r.status); return r.json(); }));
     const touch = isTouch = matchMedia('(pointer: coarse)').matches;
-    // phones: the light mesh plus the clips-only file; the full model if either is missing
-    const loader = new GLTFLoader(), full = 'assets/scout/scout.glb';
-    if (touch) {
-      const [lod, clips] = await Promise.all([retry(() => loader.loadAsync('assets/scout/scout_lod1.glb')).catch(() => null), retry(() => loader.loadAsync('assets/scout/scout_clips.glb')).catch(() => null)]);
-      if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
-      gltfSrc = lod && lod.animations.length ? lod : await retry(() => loader.loadAsync(full));
-    } else gltfSrc = await retry(() => loader.loadAsync(full));
+    // a mesh-only LOD (lod0 on desktop, the lighter lod1 on phones) plus the Smash clip file; the full model if either is missing
+    const loader = new GLTFLoader(), full = 'assets/scout/scout.glb', mesh = touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout_lod0.glb';
+    const [lod, clips] = await Promise.all([retry(() => loader.loadAsync(mesh)).catch(() => null), retry(() => loader.loadAsync('assets/scout/scout_clips.glb')).catch(() => null)]);
+    if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
+    gltfSrc = lod && lod.animations.length ? lod : await retry(() => loader.loadAsync(full));
     players.H = makePlayer('H'); players.O = makePlayer('O');
     ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball);
     ballDeco = decorateBall(THREE, ball); // the ball owns its hue, with a 1.5 px dark ring (STYLE.md 3.1)
