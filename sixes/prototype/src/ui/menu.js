@@ -27,6 +27,7 @@ const VENUE_BAND = { nets: '#6CBFA0', subcontinent: '#1d3f8f', english: '#3f6b3a
 const MODE_META = [
   { id: 'daily', title: 'Daily Field', blurb: "Today's deliveries, the same for every batter.", right: ['12 balls', '3 wkts'], chip: ['Daily', 'daily'] },
   { id: 'nets', title: 'Nets', blurb: 'Practice nets: no fielders, no running. Choose the delivery or a drill; ghost shot map after every ball.', right: ['Unlimited', ''], chip: ['Practice', 'practice'] },
+  { id: 'superover', title: 'Super Over', blurb: 'Six balls, two wickets, and a target to chase. Win it with a boundary off the last ball.', right: ['6 balls', '2 wkts'], chip: ['Chase', ''] },
   { id: 'ranked', title: 'Best Innings', blurb: 'Scored on runs, strike rate and wickets in hand. Your best innings are kept on this device.', right: ['12 balls', '3 wkts'], chip: ['Best', ''] }
 ];
 
@@ -119,7 +120,7 @@ export function createMenu(opts) {
       const day = new Date().toISOString().slice(0, 10), last = S0('ss_streak_day');
       if (last !== day) { const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10); state.streak = last === yest ? state.streak + 1 : 1; store && store('ss_streak_day', day); store && store('ss_streak', String(state.streak)); }
     }
-    if (data && !data.practice) { try { const L = JSON.parse(S0('ss_bests') || '[]'); L.push({ runs: data.runs | 0, wkts: data.wkts | 0, balls: data.balls | 0, mode: state.mode, venue: state.venue, day: new Date().toISOString().slice(0, 10) });
+    if (data && !data.practice && state.mode !== 'superover') { try { const L = JSON.parse(S0('ss_bests') || '[]'); L.push({ runs: data.runs | 0, wkts: data.wkts | 0, balls: data.balls | 0, mode: state.mode, venue: state.venue, day: new Date().toISOString().slice(0, 10) });
       L.sort((a, b) => b.runs - a.runs || a.wkts - b.wkts); store && store('ss_bests', JSON.stringify(L.slice(0, 8))); } catch (e) {} }
     go('result');
     setTimeout(() => { if (state.screen === 'result') render(); }, 80); // pick up the final delivery once the HUD has observed it
@@ -379,6 +380,8 @@ export function createMenu(opts) {
     const allOut = r.wkts >= (C.wickets || 1);
     const scout = I.batters(C, vid)[0];
     const verdict = scout.r >= 100 ? 'A ton.' : scout.r >= 50 ? (scout.out ? 'Fifty.' : 'Fifty, not out.') : (scout.out && scout.r === 0 ? (scout.b === 1 ? 'Golden duck.' : 'Out for a duck.') : allOut ? 'All out.' : 'Innings complete.');
+    const G9 = getG && getG(); const chase = state.mode === 'superover' && G9 && G9.target > 0 ? G9.target : 0; // the Super Over: won or lost
+    const verdictC = chase ? (r.runs >= chase ? `Won with ${(C.ballsPerInnings || 6) - balls} ball${(C.ballsPerInnings || 6) - balls === 1 ? '' : 's'} to spare.` : `Lost by ${chase - 1 - r.runs} run${chase - 1 - r.runs === 1 ? '' : 's'}.`) : ''; 
     const batRows = I.batters(C, vid).filter(b => b.b > 0 || b.id < 2).map(b => `<div class="ss-batrow"><span>${esc(b.name)}${b.out ? '' : '*'}</span><span class="n">${b.r}</span><span class="b">${b.b}</span><span class="how">${b.out ? esc(b.out) : 'not out'}${b.f4 || b.f6 ? ` · ${b.f4}×4 ${b.f6}×6` : ''}</span></div>`).join('');
     const bowlRows = I.bowlers(C, vid).map(b => `<div class="ss-batrow"><span>${esc(b.name)}</span><span class="n">${b.w}-${b.r}</span><span class="b">${overs(b.b)}</span></div>`).join('');
     let overRows = '';
@@ -391,8 +394,8 @@ export function createMenu(opts) {
       ${state.coreRec ? '<div id="ss-core-result" style="margin-bottom:14px"></div>' : ''}
       <div class="ss-card-sheet">
         <div class="ss-sheet-head">
-          <span class="k">${esc(state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best Innings' : 'Nets')} · ${esc(F ? F.city : '')} · ${esc(F ? F.format : '')}</span>
-          ${state.coreRec ? '' : `<div class="ss-verdict">${verdict}</div>
+          <span class="k">${esc(state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best Innings' : state.mode === 'superover' ? 'Super Over' : 'Nets')} · ${esc(F ? F.city : '')} · ${esc(F ? F.format : '')}</span>
+          ${state.coreRec ? '' : `<div class="ss-verdict">${verdictC || verdict}</div>${chase ? `<p class="ss-lede" style="margin:4px 0 0;color:var(--brown-600)">Target ${chase} off 6.</p>` : ''}
           <div class="ss-total">${r.runs}/${r.wkts}<small>${overs(balls)} ov</small></div>`}
         </div>
         <div class="ss-statgrid">
