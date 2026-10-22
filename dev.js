@@ -12,6 +12,9 @@ const HIDDEN = /(^|\/)(\.|node_modules|art\/|api\/_lib)|\.md$/; // the same file
 function serveStatic(req, res) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (HIDDEN.test(p.slice(1))) { res.statusCode = 404; return res.end('Not found'); }
+  if (p === '/smash' || p === '/sixes') { res.statusCode = 308; res.setHeader('location', p + '/'); return res.end(); }
+  // the site's one rewrite (vercel.json): /sixes/... is the Sixes game in sixes/prototype/, where no file of that path exists
+  if (p.startsWith('/sixes/') && !fs.existsSync(path.join(ROOT, p))) p = '/sixes/prototype/' + p.slice('/sixes/'.length);
   let file = path.join(ROOT, p);
   if (!file.startsWith(ROOT)) { res.statusCode = 403; return res.end(); }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
