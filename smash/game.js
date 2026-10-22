@@ -169,17 +169,27 @@
       <p class="mms-kicker sm-label">Camera</p>
       <div class="sm-list" role="radiogroup" aria-label="Camera">${CAMS.map((c, i) => opt('cam', i, G.cam === i, esc(c.name), '', esc(CAM_NOTE[i] || ''))).join('')}</div>
       <p class="mms-hint">${G.touch ? 'The camera button in a match changes it too.' : 'C changes it in a match.'}</p>
-      <p class="mms-kicker sm-label">Sound and graphics</p>
-      <div class="sm-list"><div class="sm-row"><span>Sound</span>${tabs('sound', [['1', 'On'], ['0', 'Off']], snd ? '1' : '0', 'Sound')}</div>
-        <div class="sm-row"><span>Graphics</span>${tabs('r3', [['1', '3D'], ['0', '2D']], G.r3 ? '1' : '0', 'Graphics')}</div><p class="sm-note">${esc(perf)}</p></div>
+      <p class="mms-kicker sm-label">Sound</p>
+      <div class="mms-plate sm-rows"><div class="sm-row"><span>Sound</span>${tabs('sound', [['1', 'On'], ['0', 'Off']], snd ? '1' : '0', 'Sound')}</div></div>
+      <p class="mms-kicker sm-label">Graphics</p>
+      <div class="mms-plate sm-rows"><div class="sm-row"><span>Graphics</span>${tabs('r3', [['1', '3D'], ['0', '2D']], G.r3 ? '1' : '0', 'Graphics')}</div><p class="sm-note">${esc(perf)}</p></div>
+      <p class="mms-kicker sm-label">About</p>
+      <div class="mms-plate sm-rows"><div class="sm-row"><span>Build</span><span class="mms-small mms-ink-2" data-build>${esc(CLIENT)}</span></div>
+        <div class="sm-row"><span>Feedback</span><button class="mms-btn mms-btn--sm" data-fb>Copy feedback info</button></div><p class="sm-note">It copies the build, the screen size, the graphics and the frame rate, for a bug report. Nothing is sent.</p></div>
       <button class="mms-cta" data-back>Done</button>`;
     const m = $('settingsMount');
     m.querySelectorAll('[data-helper]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.helper; store('sm_guides', G.sel.guides); fillSettings(); });
     m.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { G.cam = +b.dataset.cam; store('sm_cam', String(G.cam)); fillSettings(); });
     m.querySelectorAll('[data-sound]').forEach(b => b.onclick = () => { if (G.audio) G.audio.unlock(); setSound(b.dataset.sound === '1'); fillSettings(); });
+    buildStamp().then(v => { const el = m.querySelector('[data-build]'); if (el) el.textContent = v; });
+    m.querySelector('[data-fb]').onclick = async () => { const R3 = window.SmashR3, pf = R3 && R3.perf;
+      UI.copy([`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3 && R3.failed ? '3D failed, 2D' : '3D') : '2D', pf ? `${pf.fps} fps at ${pf.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT), 'Copied. Paste it into your feedback.'); };
     m.querySelectorAll('[data-r3]').forEach(b => b.onclick = () => { G.r3 = b.dataset.r3 === '1'; store('sm_r3', G.r3 ? '1' : '0'); if (G.r3 && window.SmashLoad3D) window.SmashLoad3D(); fillSettings(); });
   }
 
+  // the build stamp: the client version, plus the deploy commit that tools/build_playtest.sh stamps into sw.js
+  let stamp = null;
+  const buildStamp = () => stamp || (stamp = fetch('sw.js', { cache: 'no-store' }).then(r => r.text()).then(t => { const v = (t.match(/VERSION = '([^']+)'/) || [])[1]; return v && v !== 'smash-dev' ? `${CLIENT} (${v.replace(/^smash-/, '')})` : `${CLIENT} (local build)`; }).catch(() => CLIENT));
   // how to play: touch or keyboard, set to the device first
   function helpMode(m) { G.helpMode = m; $('s-howto').dataset.mode = m; document.querySelectorAll('#helpTabs [data-help]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.help === m))); }
 
