@@ -27,6 +27,19 @@
     return n;
   }
 
+  // a game's daily numbers from its saved records: days played, wins (for a game with a winner), the best go by the registry
+  // rankKey, the current and longest streak, and the last `days` days for a calendar (oldest first)
+  function dailyStats(recs, today, gameId, o) {
+    o = o || {}; const g = Games.get(gameId), n = o.days || 30, by = {};
+    (recs || []).forEach(r => { if (r && r.key) by[r.key] = r; });
+    const keys = Object.keys(by).sort(), wins = g.hasWins ? keys.filter(k => g.dayState(by[k]) === 'won').length : null;
+    let longest = 0, run = 0, prev = null; for (const k of keys) { run = prev && addDays(prev, 1) === k ? run + 1 : 1; longest = Math.max(longest, run); prev = k; }
+    let best = null; keys.forEach(k => { const r = by[k], v = g.rankKey(r); if (v > 0 && (!best || v > g.rankKey(best))) best = r; });
+    const current = streakFromDays(keys, today, o.carry);
+    const cal = []; for (let i = n - 1; i >= 0; i--) { const k = addDays(today, -i), r = by[k]; cal.push({ key: k, state: r ? g.dayState(r) : 'none', rec: r || null }); }
+    return { played: keys.length, wins, rate: g.hasWins && keys.length ? Math.round(100 * wins / keys.length) : null, best, current, longest: Math.max(longest, current), cal };
+  }
+
   // one puzzle per UTC day per game, the same for every player. The game maps h onto its own pools.
   function daily(o) {
     const g = typeof o === 'string' ? Games.get(o) : o.game && Games.GAMES[o.game] ? Object.assign({}, Games.GAMES[o.game], o) : o;
@@ -89,6 +102,7 @@
       adopt(rec) { const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return put(rec); }, // a record the server already holds
       streak(today) { closeStale(); return streakFromDays(Object.keys(all()), today, readJSON(be, KEY.carry(game), null)); },
       history(n) { closeStale(); return Object.values(all()).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, n || 10); },
+      stats(today, o) { closeStale(); return dailyStats(Object.values(all()), today, game, Object.assign({ carry: readJSON(be, KEY.carry(game), null) }, o || {})); },
     };
     return S;
   }
@@ -171,7 +185,7 @@
     }
     const S = {
       game, local, conn,
-      record: local.record, state: local.state, streak: local.streak, history: local.history,
+      record: local.record, state: local.state, streak: local.streak, history: local.history, stats: local.stats,
       // today's daily as the server sees it; brings down a result played on another device
       async sync(key) {
         await conn.identity.ensure(); flush().catch(() => {});
@@ -206,12 +220,12 @@
         if (wasLive && !conn.local) results[game + key] = conn.request('POST', `/daily/${game}/leave`, { key, attemptId: id }).catch(() => null);
         return rec;
       },
-      // the record goes up with the input log (for replay checks later); practice results stay on the device
+      // the record goes up with the input log for the replay check (offline, both wait in the outbox); practice results stay on the device
       async save(rec, extra) {
         const ranked = attempt && attempt.key === rec.key; const saved = await local.save(rec);
         if (!ranked) return saved;
         const body = { key: rec.key, attemptId: attempt.id, record: rec, inputs: extra && extra.inputs, clientVersion: extra && extra.clientVersion }; attempt = null;
-        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body: Object.assign({}, body, { inputs: undefined }) }])); return null; });
+        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body }])); return null; });
         return saved;
       },
       // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline
@@ -278,7 +292,7 @@
   }
 
   const API = {
-    VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, daily,
+    VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily,
     browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore,
     share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
   };

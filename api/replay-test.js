@@ -1,0 +1,75 @@
+// node api/replay-test.js: the Smash replay check (api/_lib/replay/smash.js) against real Daily Tiebreaks.
+// Each match is played the way smash/game.js plays one: the same seeds, kit, helper, server and side per point, with the game's
+// own bot as the player, and every input logged as { tick, point, ...ev } at the tick the sim got it.
+const C = require('../smash/config.js'), Sim = require('../smash/sim.js'), Sc = require('../smash/scoring.js');
+const Games = require('../core/games.js'), { replay } = require('./_lib/replay/smash.js');
+
+let pass = 0, fail = 0;
+const ok = (c, msg) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + msg); };
+const clone = x => JSON.parse(JSON.stringify(x));
+
+function playDaily(key, o) {
+  o = Object.assign({ racquet: 'carrot100', strings: 'poly', tension: 55, guides: 'intermediate', noiseMs: 25, botSeed: 7, msScale: 0 }, o);
+  const day = Games.today('smash', key), M = Sc.newMatch(C.formats[C.daily.format], day.firstServer), rand = Sim.rng(o.botSeed);
+  const st = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 } }, inputs = [];
+  let wall = 1000, simTicks = 0;
+  for (let p = 1; M.winner == null && p <= 80; p++) {
+    const S = Sim.create(C, { seed: (day.seed + (p - 1) * 7919) >>> 0, opp: day.opp, surface: day.surface, racquet: o.racquet, strings: o.strings, tension: o.tension, guides: o.guides,
+      server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) });
+    const push = e => { inputs.push(Object.assign({ tick: S.tick, point: p }, e, o.msScale ? { ms: Math.round(wall + S.tick / 240 * 1000 * o.msScale) } : {})); Sim.input(S, e); };
+    push({ type: 'keys', w: 0, a: 0, s: 0, d: 0 }); // game.js sends the held keys at the start of every point
+    while (S.phase !== 'over' && S.tick < 300 * 240) { for (const e of Sim.bot(S, { rand, noiseMs: o.noiseMs })) push(e); Sim.step(S); }
+    simTicks += S.tick; wall += S.tick / 240 * 1000 * (o.msScale || 1) + 900;
+    const w = S.result.winner, l = w === 'H' ? 'O' : 'H', how = S.result.how;
+    if (how === 'ace') st[w].aces++; else if (how === 'double fault') st[l].df++; else if (how === 'winner' || how === 'service winner') st[w].winners++; else st[l].errors++;
+    Sc.point(M, w === 'H' ? 0 : 1);
+  }
+  const kit = Sim.racquetKit(C, o.racquet, o.strings, o.tension);
+  const rec = { key, no: day.no, opp: day.opp, oppName: day.headline, surface: day.surface, surfaceLabel: C.surfaces[day.surface].label, won: M.winner === 0, score: [...M.points], log: [...M.log],
+    helper: C.guides[o.guides].label, racquet: kit.name, strings: `${kit.stringsName} ${kit.tension} lb`, stats: { winners: st.H.winners, errors: st.H.errors, aces: st.H.aces, df: st.H.df } };
+  return { rec, inputs, simSeconds: simTicks / 240 };
+}
+
+module.exports = { playDaily };
+if (require.main === module) main();
+function main() {
+const KEY = '2026-10-22';
+const t0 = Date.now(), A = playDaily(KEY), r = replay(A.rec, A.inputs);
+ok(r.matched, `an honest log replays to the same result: ${A.rec.won ? 'won' : 'lost'} ${A.rec.score.join('-')} in ${r.points} points, ${A.inputs.length} inputs (${JSON.stringify(A.inputs).length} bytes)`);
+console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r.cpuMs / r.simSeconds).toFixed(1)} ms per second of play) on this machine`);
+
+// an edited score: the record claims the other result
+{ const rec = clone(A.rec); rec.score = rec.score.slice().reverse(); rec.won = !rec.won; rec.log = rec.log.map(x => 1 - x);
+  const x = replay(rec, A.inputs); ok(!x.matched && x.problems.some(p => /score does not match/.test(p)), 'an edited score is caught: ' + x.problems[0]); }
+// an edited error count (it changes the rank)
+{ const rec = clone(A.rec); rec.stats.errors = Math.max(0, rec.stats.errors - 2) === rec.stats.errors ? rec.stats.errors + 1 : rec.stats.errors - 2;
+  const x = replay(rec, A.inputs); ok(!x.matched && x.problems.some(p => /unforced errors/.test(p)), 'an edited error count is caught: ' + x.problems[0]); }
+// an edited input: the swings of a point Scout won are removed, so the replay plays that point without them
+{ const won = A.rec.log.indexOf(0) + 1, inputs = clone(A.inputs).filter(e => !(e.point === won && e.type !== 'keys'));
+  const x = replay(A.rec, inputs); ok(!x.matched && x.problems.length > 0, `an edited input log is caught (point ${won} without its swings): ${x.problems[0]}`); }
+// a truncated log: the last point's inputs are missing
+{ const last = Math.max(...A.inputs.map(e => e.point)), inputs = A.inputs.filter(e => e.point !== last);
+  const x = replay(A.rec, inputs); ok(!x.matched && x.problems.some(p => /ends before the match/.test(p)), 'a truncated log is caught: ' + x.problems.find(p => /ends before/.test(p))); }
+// slow motion: wall-clock stamps show the real time ran 4x slower than the game
+{ const S4 = playDaily(KEY, { msScale: 4 }), x = replay(S4.rec, S4.inputs);
+  ok(!x.matched && x.pace.checked && x.pace.median > 3, `a slow-motion log is caught: real time ${x.pace.median}x game time over ${x.pace.samples} gaps`);
+  const S1 = playDaily(KEY, { msScale: 1 }), y = replay(S1.rec, S1.inputs);
+  ok(y.matched && y.pace.checked && y.pace.ok, `the same log at normal speed passes: ${y.pace.median}x`); }
+// broken logs and an unknown kit
+{ const inputs = clone(A.inputs); inputs[3].tick = -5; ok(/not \{ tick, point, type \}/.test(replay(A.rec, inputs).problems[0]), 'a malformed entry is caught'); }
+{ const inputs = clone(A.inputs); const i = inputs.findIndex((e, k) => k > 0 && e.point === inputs[k - 1].point && inputs[k - 1].tick > 10 && e.tick > inputs[k - 1].tick); inputs[i].tick = inputs[i - 1].tick - 1;
+  ok(/ticks run backwards/.test(replay(A.rec, inputs).problems[0]), 'ticks that run backwards are caught'); }
+{ const rec = clone(A.rec); rec.racquet = 'Golden Wand 200'; ok(/unknown kit: racquet/.test(replay(rec, A.inputs).problems[0]), 'an unknown racquet is caught'); }
+{ const rec = clone(A.rec); rec.kit = { racquet: 'prohop97', strings: 'gut', tension: 58, guides: 'elite' }; const B = playDaily(KEY, rec.kit);
+  ok(replay(Object.assign(B.rec, { kit: rec.kit }), B.inputs).matched, 'kit ids sent with the record (rec.kit) replay too'); }
+// another day, another opponent and helper
+{ const D = playDaily('2026-10-24', { guides: 'beginner', racquet: 'ears110', strings: 'multi', tension: 50, botSeed: 3 }), x = replay(D.rec, D.inputs);
+  ok(x.matched, `a second day (${D.rec.oppName}, ${D.rec.surfaceLabel}, Coach helper) replays: ${D.rec.score.join('-')}`); }
+
+// a log from the real game: smash/game.js in Chrome, saved by the server (api/fixtures). If a change to the Smash sim breaks
+// this, old logs no longer replay: give the sim a dated version first (PLATFORM.md section 4), or players get flagged.
+{ const f = require('./fixtures/smash-browser-2026-10-22.json'), x = replay(f.record, f.inputs);
+  ok(x.matched, `a log from the real game in a browser replays in Node: ${f.record.oppName}, ${f.record.score.join('-')}, ${f.inputs.length} inputs, ${x.cpuMs} ms`); }
+console.log(`\n${pass} passed, ${fail} failed (Smash replay check, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+process.exitCode = fail ? 1 : 0;
+}
