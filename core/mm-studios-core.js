@@ -3,7 +3,7 @@
 // Plain JS, no DOM, no dependencies. Browser global: window.MMStudios. Node: require('./mm-studios-core.js').
 // Needs core/games.js loaded first (browser) or next to it (Node).
 (function (root) {
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const Games = typeof module !== 'undefined' ? require('./games.js') : root.MMStudiosGames;
 
   // ---- hashing and randomness (bit-identical to the Smash daily and sim) ----
@@ -25,6 +25,19 @@
     // a streak from before the platform (carry: { count, last }) joins on when its last day touches this run
     if (carry && carry.count) { if (n && carry.last === d) n += carry.count; else if (!n && (carry.last === today || carry.last === prevKey(today))) n = carry.count; }
     return n;
+  }
+
+  // a game's daily numbers from its saved records: days played, wins (for a game with a winner), the best go by the registry
+  // rankKey, the current and longest streak, and the last `days` days for a calendar (oldest first)
+  function dailyStats(recs, today, gameId, o) {
+    o = o || {}; const g = Games.get(gameId), n = o.days || 30, by = {};
+    (recs || []).forEach(r => { if (r && r.key) by[r.key] = r; });
+    const keys = Object.keys(by).sort(), wins = g.hasWins ? keys.filter(k => g.dayState(by[k]) === 'won').length : null;
+    let longest = 0, run = 0, prev = null; for (const k of keys) { run = prev && addDays(prev, 1) === k ? run + 1 : 1; longest = Math.max(longest, run); prev = k; }
+    let best = null; keys.forEach(k => { const r = by[k], v = g.rankKey(r); if (v > 0 && (!best || v > g.rankKey(best))) best = r; });
+    const current = streakFromDays(keys, today, o.carry);
+    const cal = []; for (let i = n - 1; i >= 0; i--) { const k = addDays(today, -i), r = by[k]; cal.push({ key: k, state: r ? g.dayState(r) : 'none', rec: r || null }); }
+    return { played: keys.length, wins, rate: g.hasWins && keys.length ? Math.round(100 * wins / keys.length) : null, best, current, longest: Math.max(longest, current), cal };
   }
 
   // one puzzle per UTC day per game, the same for every player. The game maps h onto its own pools.
@@ -89,6 +102,7 @@
       adopt(rec) { const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return put(rec); }, // a record the server already holds
       streak(today) { closeStale(); return streakFromDays(Object.keys(all()), today, readJSON(be, KEY.carry(game), null)); },
       history(n) { closeStale(); return Object.values(all()).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, n || 10); },
+      stats(today, o) { closeStale(); return dailyStats(Object.values(all()), today, game, Object.assign({ carry: readJSON(be, KEY.carry(game), null) }, o || {})); },
     };
     return S;
   }
@@ -171,7 +185,7 @@
     }
     const S = {
       game, local, conn,
-      record: local.record, state: local.state, streak: local.streak, history: local.history,
+      record: local.record, state: local.state, streak: local.streak, history: local.history, stats: local.stats,
       // today's daily as the server sees it; brings down a result played on another device
       async sync(key) {
         await conn.identity.ensure(); flush().catch(() => {});
@@ -206,12 +220,12 @@
         if (wasLive && !conn.local) results[game + key] = conn.request('POST', `/daily/${game}/leave`, { key, attemptId: id }).catch(() => null);
         return rec;
       },
-      // the record goes up with the input log (for replay checks later); practice results stay on the device
+      // the record goes up with the input log for the replay check (offline, both wait in the outbox); practice results stay on the device
       async save(rec, extra) {
         const ranked = attempt && attempt.key === rec.key; const saved = await local.save(rec);
         if (!ranked) return saved;
         const body = { key: rec.key, attemptId: attempt.id, record: rec, inputs: extra && extra.inputs, clientVersion: extra && extra.clientVersion }; attempt = null;
-        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body: Object.assign({}, body, { inputs: undefined }) }])); return null; });
+        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body }])); return null; });
         return saved;
       },
       // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline
@@ -252,6 +266,46 @@
     return X;
   }
 
+  // ---- access settings, shared by every game and the hub: reduce motion, larger text, high contrast ----
+  // Each follows the device (prefers-reduced-motion, a browser text size of 19 px or more, prefers-contrast) until the player
+  // picks On or Off. The page sets data-mms-motion, data-mms-text and data-mms-contrast on <html>; mm-studios.css keys on them.
+  // Presentation only: nothing here reaches a sim, so the daily is the same for every player. (From the Smash a11y work.)
+  const ACCESS = { motion: ['reduce', 'full'], text: ['large', 'normal'], contrast: ['high', 'normal'] };
+  const ACCESS_LEGACY = { motion: 'sm_motion', text: 'sm_text', contrast: 'sm_contrast' };
+  const access = {
+    keys: { motion: 'mms.access.motion', text: 'mms.access.text', contrast: 'mms.access.contrast' }, TEXT_SCALE: 1.25,
+    device(win) {
+      win = win || root; const mq = q => { try { return !!(win.matchMedia && win.matchMedia(q).matches); } catch (e) { return false; } };
+      let fs = 16; try { fs = parseFloat(win.getComputedStyle(win.document.documentElement).fontSize) || 16; } catch (e) { /* no DOM */ }
+      return { motion: mq('(prefers-reduced-motion: reduce)'), text: fs >= 19, contrast: mq('(prefers-contrast: more)') || mq('(forced-colors: active)') };
+    },
+    // the settings: the player's choice where there is one (the old Smash keys count once), else the device
+    read(be, dev) {
+      be = be || browserBackend(); const out = { chosen: {} };
+      for (const k of Object.keys(ACCESS)) {
+        let v = be(access.keys[k]); if (v == null && be(ACCESS_LEGACY[k]) != null) { v = be(ACCESS_LEGACY[k]); if (ACCESS[k].includes(v)) be(access.keys[k], v); }
+        out.chosen[k] = ACCESS[k].includes(v); out[k] = out.chosen[k] ? v === ACCESS[k][0] : !!(dev && dev[k]);
+      }
+      return { reduceMotion: out.motion, largeText: out.text, highContrast: out.contrast, chosen: out.chosen, textScale: out.text ? access.TEXT_SCALE : 1 };
+    },
+    // set(be, 'motion', true | false | null): null goes back to following the device
+    set(be, k, on) { be = be || browserBackend(); be(access.keys[k], on == null ? null : ACCESS[k][on ? 0 : 1]); },
+    apply(doc, P) {
+      const h = (doc || root.document).documentElement;
+      [['data-mms-motion', P.reduceMotion, 'reduce'], ['data-mms-text', P.largeText, 'large'], ['data-mms-contrast', P.highContrast, 'high']].forEach(([a, on, v]) => (on ? h.setAttribute(a, v) : h.removeAttribute(a)));
+      return P;
+    },
+    // read and apply in one call; a page calls it at load and after a change in its settings
+    init(o) { o = o || {}; return access.apply(o.doc, access.read(o.backend, access.device(o.win))); },
+    // WCAG 2.2 contrast, for tests and for checking a colour choice
+    hex: h => { const s = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16)); },
+    ratio(a, b) {
+      const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, lum = x => { const c = typeof x === 'string' ? access.hex(x) : x; return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); };
+      const p = lum(a), q = lum(b); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+    },
+    over: (fg, alpha, bg) => (typeof fg === 'string' ? access.hex(fg) : fg).map((v, i) => Math.round(v * alpha + (typeof bg === 'string' ? access.hex(bg) : bg)[i] * (1 - alpha))),
+  };
+
   // ---- share text: MagicMarkets copy rules are checked, not just written down ----
   const PROBLEMS = [[/\p{Extended_Pictographic}/u, 'emoji'], [/\u2014|&mdash;/, 'em dash'], [/\u2013|&ndash;/, 'en dash'], [/magic\s+markets/i, 'brand must be one word: MagicMarkets']];
   const check = text => PROBLEMS.filter(([re]) => re.test(text)).map(([, why]) => why);
@@ -278,8 +332,8 @@
   }
 
   const API = {
-    VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, daily,
-    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore,
+    VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily,
+    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access,
     share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
   };
   root.MMStudios = API;

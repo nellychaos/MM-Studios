@@ -73,7 +73,7 @@
     form.querySelector('#prog').onclick = () => { store.progress(build()); UI.toast('Progress sent'); };
     form.querySelector('#quit').onclick = home;
     form.querySelector('#fin').onclick = async () => {
-      const rec = build(); await store.save(rec, { inputs: [{ tick: 0, type: 'sandbox' }], clientVersion: 'sandbox' });
+      const rec = build(); await store.save(rec, { clientVersion: 'sandbox' }); // no input log: a stand-in result stays unverified
       UI.result(ov, { game, rec, store, conn, practice: !st.ranked, onBoard: boards, onAgain: () => play(true), onHome: home });
     };
   }

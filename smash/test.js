@@ -77,7 +77,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 }
 { const rate = opp => { let w = 0, n = 0, stuck = 0; const rand = Sim.rng(11); for (let i = 0; i < 50; i++) { const S = Sim.run(C, { seed: 500 + i, opp, surface: 'hard', server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' }, [], S => Sim.bot(S, { rand, noiseMs: 25 }), 150); if (S.result) { n++; if (S.result.winner === 'H') w++; } else stuck++; } return { r: w / n, stuck }; };
   const d = rate('dusty'), b = rate('borg'), s = rate('steffi');
-  ok(d.r > b.r && b.r > s.r, `difficulty ladder for a 25 ms bot: Dusty ${(d.r * 100).toFixed(0)}% > Borg ${(b.r * 100).toFixed(0)}% > Steffi ${(s.r * 100).toFixed(0)}%`);
+  ok(d.r > b.r && b.r > s.r, `difficulty ladder for a 25 ms bot: Tim ${(d.r * 100).toFixed(0)}% > Borg ${(b.r * 100).toFixed(0)}% > Steffi ${(s.r * 100).toFixed(0)}%`);
   ok(d.stuck + b.stuck + s.stuck <= 3, `points finish (unfinished after 150 s: ${d.stuck + b.stuck + s.stuck}/150)`); }
 { let ins = 0; const rand = Sim.rng(2); for (let i = 0; i < 30; i++) { const S = Sim.run(C, { seed: 900 + i, opp: 'machine', surface: 'hard' }, [], S => Sim.bot(S, { rand, noiseMs: 10 }), 20); if (S.result && S.result.winner === 'H') ins++; }
   ok(ins >= 18, `ball machine practice: a 10 ms bot puts ${ins}/30 feeds back in`); }
@@ -277,6 +277,147 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(txt.startsWith('Scout Smash #2 · Daily Tiebreak') && txt.includes('Won 7-5 · helper Coach') && txt.includes('■□■■□■ ■□□■■□'), 'share text: title, opponent, score, helper and the point strip grouped by change of ends');
   ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(txt) && !/[–—]/.test(txt), 'the share text has no emoji and no dashes (MagicMarkets copy rule)');
   ok(Dl.history(store, 10).map(r => r.key).join(',') === '2026-10-25,2026-10-22,2026-10-21', 'history lists the latest daily first'); }
+
+// ---- access (a11y.js, ACCESSIBILITY.md): settings, colour-only signals, contrast, the live region ----
+{ const A = require('./a11y.js'), H = A.HUD, ACC = require('../core/mm-studios-core.js').access;
+  const mem = o => (k, v) => (v === undefined ? (o[k] == null ? null : o[k]) : (o[k] = v));
+  const dev = ACC.read(mem({}), { motion: true, text: true, contrast: false });
+  ok(dev.reduceMotion && dev.largeText && !dev.highContrast && dev.textScale === 1.25 && !dev.chosen.motion, 'each access setting follows the device until the player chooses (core MMStudios.access)');
+  const old = { sm_motion: 'full', sm_contrast: 'high' }, own = ACC.read(mem(old), { motion: true, text: false, contrast: false });
+  ok(!own.reduceMotion && own.highContrast && own.chosen.motion && !own.chosen.text && old['mms.access.motion'] === 'full', 'a Smash choice from before the core keys moves over and wins over the device');
+  const pf = A.worstDelta(H.position, H.footwork), ig = A.worstDelta(H.idle, H.go), gl = A.worstDelta(H.go, H.late), il = A.worstDelta(H.idle, H.late);
+  ok(pf > 40 && ig > 30 && gl > 30 && il > 30, `ring colours stay apart for protan, deutan and tritan vision (worst dE: phase ${pf.toFixed(0)}, timing ${Math.min(ig, gl, il).toFixed(0)})`);
+  const courts = [0.08, 0.10, 0.12]; // measured 3D court medians (grass, hard, clay) in the broadcast camera, 2026-10-22
+  ok(courts.every(l => A.ratioL(A.lum(A.hex(H.edge)), l) >= 3), 'the phase ring edge is 3:1 or more on every court');
+  ok(A.ratio(H.footwork, H.halo) >= 4.5 && A.ratio(H.position, H.halo) >= 4.5 && A.ratio('#C2BAB8', H.halo) >= 4.5, 'tags and labels on their dark halo are 4.5:1 or more');
+  const plate = A.over(A.hex('#0A0805'), 0.86, [255, 255, 255]);
+  ok(A.ratio('#C2BAB8', plate) >= 4.5 && A.ratio('#F2EBE8', plate) >= 4.5, 'HUD words on the scorebug plate are 4.5:1 or more on the brightest scene');
+  const M = Sc.newMatch(C.formats[C.defaultFormat], 0), nm = ['Scout', 'Bjorn Boing'];
+  Sc.point(M, 0); const l1 = A.scoreLine(M, nm, Sc); Sc.point(M, 1); const l2 = A.scoreLine(M, nm, Sc);
+  ok(l1.startsWith('15-love.') && l1.includes('Scout to serve') && l2.startsWith('15 all.'), `live region: "${l1}"`);
+  const T = Sc.newMatch({ tiebreakOnly: true, tbTo: 7 }, 1); Sc.point(T, 0);
+  ok(A.scoreLine(T, nm, Sc).startsWith('Scout 1, Bjorn Boing 0 in the tiebreak.') && !/Games/.test(A.scoreLine(T, nm, Sc)), 'live region: tiebreak points, with no games line'); }
+// ---- stats: the match log, the records and the sums (stats.js) ----
+{ const St = require('./stats.js'), Gm = require('../core/games.js'), g = Gm.get('smash');
+  const mk = () => { const mem = {}; return (k, v) => (v === undefined ? mem[k] ?? null : (mem[k] = v)); };
+  // serves: only Scout's serves that land in count; a fault or a let cancels a serve
+  const t = St.notePoint(St.tally(), [{ type: 'serve', who: 'H', speed: 55 }, { type: 'fault' }, { type: 'serve', who: 'H', speed: 40 }, { type: 'hit', who: 'O' }, { type: 'point' }], { shots: 4 });
+  ok(t.serve === 144 && t.rally === 4, `the fastest serve counts the serve in (144 km/h), not the fault (198 km/h); rally ${t.rally} shots`);
+  St.notePoint(t, [{ type: 'serve', who: 'H', speed: 60 }, { type: 'let' }, { type: 'serve', who: 'O', speed: 70 }], { shots: 1 });
+  ok(t.serve === 144 && t.rally === 4, 'a let and the opponent\'s serves do not count; a shorter rally keeps the record');
+  // a real match against the sim with the bot, as game.js counts it
+  const fmt = C.formats.shortset, M = Sc.newMatch(fmt, 0), stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 } }, tl = St.tally(), rand = Sim.rng(11);
+  let n = 0, maxServe = 0, maxRally = 0;
+  while (M.winner == null && n < 400) {
+    const S = Sim.run(C, { seed: 1000 + n * 7919, opp: 'borg', surface: 'hard', racquet: C.defaultRacquet, strings: C.defaultStrings, tension: C.defaultTension, server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) }, [], S => Sim.bot(S, { rand, noiseMs: 12, read: true }), 60);
+    n++; const R = S.result; if (!R) continue;
+    const w = R.winner, l = w === 'H' ? 'O' : 'H';
+    if (R.how === 'ace') stats[w].aces++; else if (R.how === 'double fault') stats[l].df++; else if (R.how === 'winner' || R.how === 'service winner') stats[w].winners++; else stats[l].errors++;
+    St.notePoint(tl, S.log, R); maxRally = Math.max(maxRally, R.shots);
+    let pend = null; for (const e of S.log) { if (e.type === 'serve') { if (pend) maxServe = Math.max(maxServe, Math.round(pend * 3.6)); pend = e.who === 'H' ? e.speed : null; } else if (e.type === 'fault' || e.type === 'let') pend = null; } if (pend) maxServe = Math.max(maxServe, Math.round(pend * 3.6));
+    Sc.point(M, w === 'H' ? 0 : 1);
+  }
+  const won = M.log.filter(x => x === 0).length, lost = M.log.length - won;
+  ok(M.winner != null, `a bot match against Bjorn Boing finishes (${M.log.length} points, ${M.winner === 0 ? 'won' : 'lost'})`);
+  ok(won === stats.H.aces + stats.H.winners + stats.O.df + stats.O.errors && lost === stats.O.aces + stats.O.winners + stats.H.df + stats.H.errors, `every point is an ace, a winner, a double fault or an error (${won} won, ${lost} lost)`);
+  ok(tl.serve === maxServe && tl.rally === maxRally && tl.serve > 0, `the match tally: fastest serve in ${tl.serve} km/h, longest rally ${tl.rally} shots`);
+  const store = mk(), e = St.entry({ at: '2026-10-22', mode: 'match', opp: 'borg', oppName: 'Bjorn Boing', tier: 'intermediate', surface: 'hard', format: 'shortset', won: M.winner === 0, score: M.sets.map(x => x.join('-')).join(' '), pts: [won, lost], st: stats.H, os: stats.O, tally: tl, helper: 'Hints' });
+  St.add(store, e); const back = St.load(store)[0];
+  ok(JSON.stringify(back) === JSON.stringify(e) && back.pts[0] + back.pts[1] === M.log.length && back.serve === tl.serve, 'the match log keeps the match as recorded: score, points, shots, serve and rally');
+  // 205 matches: the log keeps the last 200, the all-time numbers keep all of them
+  const s2 = mk(), opps = [['dusty', 'beginner'], ['borg', 'intermediate'], ['chomp', 'advanced'], ['steffi', 'elite']], all = [];
+  for (let i = 0; i < 205; i++) { const [o, tier] = opps[i % 4], w = i % 3 !== 0, a = i === 2 ? 9 : i % 4, x = St.entry({ at: '2026-' + (i < 100 ? '09' : '10') + '-' + String(1 + i % 28).padStart(2, '0'), mode: 'match', opp: o, oppName: C.opponents[o].name, tier, surface: 'clay', format: 'tiebreak', won: w, score: w ? '7-' + (i % 6) : (i % 6) + '-7', pts: w ? [7, i % 6] : [i % 6, 7], st: { winners: i % 7, errors: i % 5, aces: a, df: i % 2 }, tally: { serve: 150 + (i * 37) % 60, rally: 3 + (i * 13) % 20 } }); all.push(x); St.add(s2, x); }
+  const L = St.load(s2), R2 = St.records(s2);
+  ok(L.length === 200 && JSON.stringify(L[0]) === JSON.stringify(all[5]) && JSON.stringify(L[199]) === JSON.stringify(all[204]), 'the log keeps the last 200 matches, oldest first');
+  const hw = Object.values(R2.h2h).reduce((a, h) => a + h.w, 0), hl = Object.values(R2.h2h).reduce((a, h) => a + h.l, 0);
+  ok(R2.n === 205 && R2.won === all.filter(x => x.won).length && hw === R2.won && hw + hl === 205, `head to head adds up over all 205 matches (${hw} won, ${hl} lost)`);
+  ok(Object.entries(R2.h2h).every(([k, h]) => h.w === all.filter(x => x.opp === k && x.won).length && h.l === all.filter(x => x.opp === k && !x.won).length), 'the record against each opponent matches the matches played');
+  ok(R2.aces.v === 9 && R2.aces.at === all[2].at && !L.some(x => x.st.aces === 9), 'a record set in a match that left the log stays (9 aces in match 3)');
+  ok(R2.serve.v === Math.max(...all.map(x => x.serve)) && R2.serve.at === all.find(x => x.serve === R2.serve.v).at && R2.rally.v === Math.max(...all.map(x => x.rally)) && R2.rally.at === all.find(x => x.rally === R2.rally.v).at, `records: fastest serve ${R2.serve.v} km/h, longest rally ${R2.rally.v} shots, from the first match to reach them`);
+  const elite = all.filter(x => x.won && x.tier === 'elite'), bw = elite.reduce((b, x) => (!b || x.pts[0] - x.pts[1] > b.pts[0] - b.pts[1] ? x : b), null);
+  ok(R2.bestWin.tier === 'elite' && R2.bestWin.margin === bw.pts[0] - bw.pts[1] && R2.bestWin.at === bw.at, `best win: the highest tier beaten, then the widest margin (${R2.bestWin.score} v ${R2.bestWin.oppName})`);
+  const op = St.opponents(R2, C);
+  ok(op[0].opp === 'dusty' && op.reduce((a, o) => a + o.w + o.l, 0) === 205 && op.some(o => o.opp === 'pete' && o.w + o.l === 0), 'head to head lists every opponent by tier, the unplayed ones at 0-0');
+  // shot trend: last 10 against the 10 before
+  const sh = St.shots(L), last = L.slice(-10), prev = L.slice(-20, -10), avg = (A, k) => A.reduce((a, x) => a + x.st[k], 0) / A.length;
+  ok(sh.every(s => Math.abs(s.last - avg(last, s.key)) < 1e-9 && Math.abs(s.before - avg(prev, s.key)) < 1e-9 && Math.abs(s.all - avg(L, s.key)) < 1e-9 && s.series.join() === last.map(x => x.st[s.key]).join()), 'shots per match: the last 10, the 10 before and all, with the 10 values in order');
+  const sw = St.shots(L.slice(0, 20).map((x, i) => Object.assign({}, x, { st: { winners: i < 10 ? 1 : 3, errors: i < 10 ? 1 : 3, aces: 2, df: 0 } })));
+  ok(sw[0].dir === 1 && sw[0].better === 1 && sw[1].dir === 1 && sw[1].better === -1 && sw[2].dir === 0, 'the trend: more winners is better, more errors is worse, no change has no arrow');
+  // the daily numbers now come from the core (MMStudios.dailyStats, checked in core/conformance.js); Smash's day states
+  const Mc = require('../core/mm-studios-core.js'), D = Mc.dailyStats([{ key: '2026-10-21', won: true, score: [7, 5], log: [] }, { key: '2026-10-22', won: false, score: [2, 1], log: [], abandoned: true }], '2026-10-22', 'smash');
+  ok(D.wins === 1 && D.cal[29].state === 'left' && D.cal[28].state === 'won' && D.current === 2, 'daily: a go left early is not a win, and the calendar shows it as left early');
+  // drills: stars and total
+  const DR = St.drills({ rally: 9, high: 5, short: 4 }, C);
+  ok(DR.stars === 4 && DR.max === Object.keys(C.drills).length * 3 && DR.list.find(d => d.id === 'short').stars === 0 && DR.list.find(d => d.id === 'drop').best === null, `drills: ${DR.stars} of ${DR.max} stars`); }
+// ---- the cast (CAST.md): every opponent is a character, and every reaction clip is in the Smash clip file ----
+{ const fs = require('fs'), path = require('path'), glb = fs.readFileSync(path.join(__dirname, 'assets/scout/scout_clips.glb'));
+  const clips = new Set(JSON.parse(glb.slice(20, 20 + glb.readUInt32LE(12))).animations.map(a => a.name));
+  const kinds = new Set([...fs.readFileSync(path.join(__dirname, 'cast3d.js'), 'utf8').matchAll(/^ {2}(\w+)\(q(?:, spec)?\) \{/gm)].map(m => m[1]));
+  const cast = Object.entries(C.opponents).filter(([, o]) => !o.machine), bad = [];
+  for (const [id, o] of cast) {
+    const c = o.cast; if (!c) { bad.push(id + ': no cast'); continue; }
+    if (!kinds.has(c.item && c.item.kind)) bad.push(`${id}: item kind ${c.item && c.item.kind}`);
+    for (const k of ['win', 'error', 'winner']) if (!c[k] || !clips.has(c[k].clip)) bad.push(`${id}: ${k} clip ${c[k] && c[k].clip}`);
+    if (!c.line || /[–—]/.test(c.line) || /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(c.line)) bad.push(id + ': line');
+  }
+  ok(!bad.length, `all ${cast.length} opponents have an item (${[...kinds].join(', ')}), three reactions from the ${clips.size} Smash clips, and a line with no dashes or emoji${bad.length ? ': ' + bad.join('; ') : ''}`);
+  ok(new Set(cast.map(([, o]) => o.cast.item.kind + (o.cast.item.back ? ' backwards' : ''))).size === cast.length, 'every opponent wears a different item (a cap worn backwards counts as its own)'); }
+// ---- guided first match (core/mm-studios-guide.js runner, tutorial.js steps; ONBOARDING.md) ----
+{ const MG = require('../core/mm-studios-guide.js'), Tut = require('./tutorial.js');
+  const mem = {}, kv = { get: k => mem[k] ?? null, set: (k, v) => { mem[k] = v; } };
+  const R = MG.runner({ key: 't', steps: [{ id: 'a', target: 2 }, { id: 'b', target: 1 }, { id: 'c', target: 0 }], store: kv });
+  ok(R.status() === 'new' && R.begin().id === 'a' && R.status() === 'part', 'runner: a new run starts at step 1 and is part done');
+  R.mark(); ok(!R.met() && R.count() === 1, 'runner: one mark of two is not the target'); R.mark(); ok(R.met(), 'runner: two marks meet it');
+  R.next(); R.skip(); ok(R.index() === 2 && R.state.skipped.join() === 'b', 'runner: Skip moves on and remembers the skipped step');
+  const R2 = MG.runner({ key: 't', steps: R.steps, store: kv }); ok(R2.status() === 'part' && R2.index() === 2, 'runner: a saved run carries on from the same step');
+  for (let i = 0; i < 8; i++) R2.miss(); ok(R2.index() === 2, 'runner: misses never move it on');
+  R2.next(); ok(R2.status() === 'done' && MG.runner({ key: 't', steps: R.steps, store: kv }).status() === 'done', 'runner: the last step ends the run, and it stays done');
+  R2.begin(true); ok(R2.status() === 'part' && R2.index() === 0 && !R2.state.skipped.length, 'runner: playing it again starts fresh at step 1');
+  const R3 = MG.runner({ key: 'n', steps: [{ id: 'x', target: 3 }], store: kv }); R3.begin(); for (let i = 0; i < 7; i++) R3.miss(); const n7 = R3.nudge(); R3.miss();
+  ok(!n7 && R3.nudge(), 'runner: Skip asks for attention after 8 tries without the target');
+
+  // a whole guided run on the sim, driven the way a keyboard player would, through the tutorial's own setups and checks
+  const env = () => { const m = {}, E = { C, Sim, Sc, store: { get: k => m[k] ?? null, set: (k, v) => { m[k] = v; } }, touch: () => false, restarts: [], done: 0, slow: [], M: null, match: () => E.M,
+    restart: o => { E.restarts.push(o); E.M = o.scored ? Sc.newMatch(C.formats.shortset, 0) : null; }, showDone: () => { E.done++; }, setSlow: on => { if (on) E.slow.push(1); }, proj: () => [0, 0, 1], padHome: () => [0, 0, 56], hudRect: () => null }; return E; };
+  const tap = k => [{ type: 'keys', [k]: 1 }, { type: 'keys' }];
+  const drivers = {
+    move: (S, T) => { const k = ['w', 's', 'a', 'd'][T.runner.marks.indexOf(false)]; return [{ type: 'keys', [k || 'w']: k ? 1 : 0 }]; },
+    timing: S => Sim.bot(S, {}),
+    aim: S => Sim.bot(S, {}).map(e => (e.type === 'swing' ? { ...e, ax: -0.6 } : e)),
+    serve: (S, T) => Sim.bot(S, { serveFoot: ['flat', 'kick', 'slice'][T.runner.marks.indexOf(false)] }),
+    split: (S, T, st) => { const H = S.pl.H, evs = Sim.bot(S, {}), pos = S.phase === 'play' && S.lastHitter === 'H' && !Sim.footworkPhase(S, H);
+      if (pos && st.from !== S.lastHitTick) { st.from = S.lastHitTick; st.until = S.tick + (st.wrong ? 9999 : 60); evs.push({ type: 'keys', w: 1 }); }
+      if (st.until && (S.tick >= st.until || (!pos && !st.wrong))) { st.until = 0; evs.push({ type: 'keys' }); } return evs; },
+    dive: S => { const H = S.pl.H; return Sim.footworkPhase(S, H) && H.plan && !H.plan.ok && H.diveUntil < 0 ? [{ type: 'dive', dir: 'd' }] : []; },
+    score: S => Sim.bot(S, { serveFoot: 'kick' })
+  };
+  const play = (T, E, maxPts, st) => { const id = T.cur().id; let now = 1000, pts = 0; st = st || {};
+    while (T.active && T.cur().id === id && pts < maxPts) {
+      const M = E.M, setup = { seed: 5000 + pts * 7919, surface: 'hard', racquet: 'carrot100', strings: 'poly', tension: 55, server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : 'deuce' };
+      T.pointSetup(setup); const S = Sim.create(T.cfg, setup); pts++;
+      for (let t = 0; t < 240 * 25 && !S.result; t++) { for (const e of drivers[id](S, T, st)) Sim.input(S, e); Sim.step(S); if (t % 4 === 3) { now += 1000 / 60; T.tick(S, 1 / 60, now); } }
+      if (S.result) T.onResult(S, M ? Sc.point(M, S.result.winner === 'H' ? 0 : 1) : null);
+      for (let k = 0; k < 120 && T.active && T.cur().id === id; k++) { now += 1000 / 60; T.tick(S, 1 / 60, now); } }
+    return pts; };
+  const E = env(), T = Tut.create(E); T.start(false);
+  const caps = { move: 1, timing: 8, aim: 10, serve: 12, split: 16, dive: 4, score: 24 }, used = {};
+  for (const id of Object.keys(caps)) { ok(T.cur().id === id, `guided: step ${T.stepNo()} is ${id}`); used[id] = play(T, E, caps[id]); }
+  ok(E.done === 1 && T.status() === 'done' && !T.runner.state.skipped.length, `guided: a keyboard bot meets every target (${Object.entries(used).map(([k, v]) => k + ' ' + v).join(', ')} points)`);
+  ok(E.restarts.every(o => o.opp === 'machine' || o.opp === 'dusty') && E.restarts.filter(o => o.scored).length === 1, 'guided: the steps use the ball machine and the beginner opponent, with one scored game');
+  ok(E.slow.length > 0, 'guided: time slows while the dive ball is out of reach');
+  ok(!Object.keys(C.drills).some(k => k.startsWith('_t_')) && Object.keys(T.cfg.drills).filter(k => k.startsWith('_t_')).length === 5, 'guided: its feeds live in its own config copy, not in the Practice drill list');
+  { const s = {}; T.runner.state.step = 0; T.pointSetup(s); ok(s.guides === 'beginner' && s.surface === 'hard' && s.opp === 'machine', 'guided: every point plays at the Coach helper on the hard court'); }
+  ok(T.titleCard(0) === null, 'guided: the title card goes once the first match is done');
+  const E2 = env(), T2 = Tut.create(E2); ok(T2.titleCard(0).label === 'Start' && T2.titleCard(3) === null, 'guided: the title offers it to a new player, and not after 3 dailies');
+  T2.start(false); T2.skip(); T2.skip(); T2.skip(); T2.stop();
+  const T3 = Tut.create(E2); ok(T3.titleCard(1).label === 'Carry on' && T3.titleCard(1).text.startsWith('Step 4 of 8') && T3.cur().id === 'serve', 'guided: after leaving at step 4 the title says Carry on, and it resumes at the serve');
+  T3.start(false); T3.skip(); const nm = C.opponents.dusty.name; C.opponents.dusty.name = 'Test Name';
+  ok(T3.cur().id === 'split' && T3.text().includes('Test Name'), 'guided: the opponent name comes from config.js'); C.opponents.dusty.name = nm;
+  // the split step: still when they hit counts; still moving when they hit (wrong-footed) never counts
+  const E4 = env(), T4 = Tut.create(E4); T4.start(false); for (let i = 0; i < 4; i++) T4.skip();
+  play(T4, E4, 8, { wrong: true }); ok(T4.cur().id === 'split' && T4.runner.count() === 0, 'guided: a bot still moving when the opponent hits earns no split steps');
+  const txt = Tut.STEPS.map(s => [s.title, s.goal, ...['touch', 'keys'].map(d => { const w = s[d]; return typeof w === 'function' ? w('X') : w && typeof w === 'object' ? Object.values(w).join(' ') : w || ''; })].join(' ')).join(' ');
+  ok(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]|!|Magic Markets/u.test(txt), 'guided: the step words have no dashes, emoji or exclamation marks'); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

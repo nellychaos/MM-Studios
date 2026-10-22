@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { buildFielder, applyFielderPose, handWorld, makePose, mixPose, locoPoseExport as locoPose, setKit } from './fielders.js';
 import { toonGradient, charToon } from './scout.js';
+import { buildCastItem } from './cast3d.js'; import { castMaterials, rigTouch } from './rig.js'; // v27.3 the bowlers' signature items
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
 // bowling arm (upperArmR x) rotates MONOTONICALLY positive: hang 0 -> pendulum back +1 -> behind-up +PI -> release PI+0.25 -> follow 2PI-0.6
@@ -56,8 +57,18 @@ export function createBowler(scene, t3, blobFn) {
   f.bones.handR.add(handBall); handBall.position.set(0, -0.06, 0.03); handBall.scale.setScalar(1 / 1.3 / 1.18 * 1.1);
   let curS = null;
   function setFormat(fmt) { setKit(f.group, fmt.kit.fielder); handBall.material.color.setHex(fmt.ball); }
+  // v27.3 the bowler's item (C.cast[bowler].item) on the rig body; built when the bowler changes. Phones: the low LOD and no outline (1 call)
+  let castId = null, castItem = null, reactS = null, reactT0 = null, reactPos = null;
+  function setCast(C, id) {
+    castId = id; if (castItem) { castItem.userData.dispose(); castItem = null; }
+    const spec = C.cast && C.cast[id]; if (!f.rig || !spec || !spec.item) return;
+    let body = null; f.rig.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; }); if (!body) return;
+    const M = castMaterials(), phone = rigTouch(); castItem = buildCastItem(THREE, spec.item, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
+    if (castItem) body.parent.add(castItem);
+  }
   function update(S, C, dt, live, kindOverride, trOverride) {
     if (S !== curS) { curS = S; f.first = true; }
+    const bid = S.d && S.d.bowler; if (f.rig && bid !== castId) setCast(C, bid);
     f.group.visible = live; if (sh) sh.visible = live; if (!live) return null;
     const kind = kindOverride || (S.d && S.d.kind === 'spin' ? 'spin' : 'pace');
     const tr = trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz;
@@ -67,7 +78,13 @@ export function createBowler(scene, t3, blobFn) {
     // pulled onto the release point; after the settle the old walk back (a walk or jog cycle)
     const tagged = f.rig ? (tr < 1.6 ? Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null }) : fr.pose)
       : fr.phase === 'run-up' || fr.phase === 'walk back' ? fr.pose : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null });
-    applyFielderPose(f, tagged, t3(baseX + fr.veer, baseY + fr.along, 0), -Math.PI / 2, dt, { lift: f.rig ? 0 : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
+    // v27.3 a reaction after the ball (C.cast): a wicket or a six off them, once the delivery has settled, standing where the bowler is
+    let pose = tagged, pos = t3(baseX + fr.veer, baseY + fr.along, 0); const cs = C.cast && C.cast[bid], res = S.phase === 'done' && S.result;
+    const pick = f.rig && cs && res ? (res.out ? cs.wicket : res.runs >= 6 ? cs.six : null) : null;
+    if (reactS !== S) { reactS = S; reactT0 = null; reactPos = null; }
+    if (pick && pick.clip) { if (reactT0 == null) { reactT0 = Math.max(tr, 1.7); reactPos = null; } const rt = tr - reactT0;
+      if (rt >= 0 && rt < 2.6) { if (!reactPos) reactPos = pos.clone(); pos = reactPos; pose = Object.assign({}, fr.pose, { _kind: pick.clip, _t: rt, _speed: null }); } }
+    applyFielderPose(f, pose, pos, -Math.PI / 2, dt, { lift: f.rig ? 0 : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
     // release alignment: pull the bowling hand onto the sim's release point around tr = 0 (bell, +-0.18 s)
     const w = Math.exp(-Math.pow(tr / 0.14, 2));
     if (w > 0.01 && !f.rig) { const hw = handWorld(f, 'R'), tgt = t3(0.6, C.releaseY, rel), d = tgt.sub(hw); d.z = clamp(d.z, -0.3, 0.3); d.x = clamp(d.x, -0.6, 0.6); d.y = clamp(d.y, -0.8, 0.8); f.group.position.addScaledVector(d, w); f.group.updateMatrixWorld(true); }

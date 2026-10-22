@@ -20,9 +20,11 @@ try { Smash = require(path.join(__dirname, '../smash/daily.js')); SmashC = requi
 if (Smash) {
   let same = 0; for (let i = 0; i < 300; i++) { const s = 'x' + i + '-' + (i * 7919); if (M.hash(s) === Smash.hash(s)) same++; }
   ok(same === 300, `hash matches Smash daily.js (${same}/300)`);
-  const D = M.daily({ game: 'smash', launch: Smash.LAUNCH, seedSalt: 'seed-' }), pool = SmashC.daily.pool, surfs = SmashC.daily.surfaces;
+  // Smash's own pools: a dated list once Smash adopts it, else its single pool from launch
+  const smashPools = SmashC.daily.pools || [{ from: Smash.LAUNCH, pool: SmashC.daily.pool, surfaces: SmashC.daily.surfaces }];
+  const D = M.daily({ game: 'smash', launch: Smash.LAUNCH, seedSalt: 'seed-' });
   let eq = 0; for (let i = 0; i < 400; i++) { const key = addDays('2026-10-20', i), a = Smash.pick(SmashC, key), P = D.pick(key);
-    const b = { key, no: P.no, opp: pool[P.h % pool.length], surface: surfs[(P.h >>> 8) % surfs.length], seed: P.seed, firstServer: (P.h >>> 16) & 1 };
+    const sp = M.Games.datedPool(smashPools, key), b = { key, no: P.no, opp: sp.pool[P.h % sp.pool.length], surface: sp.surfaces[(P.h >>> 8) % sp.surfaces.length], seed: P.seed, firstServer: (P.h >>> 16) & 1 };
     if (JSON.stringify(a) === JSON.stringify(b)) eq++; }
   ok(eq === 400, `daily pick (number, opponent, surface, seed, first server) matches Smash for 400 days (${eq}/400)`);
   const r1 = M.rng(20261020), r2 = SmashSim.rng(20261020); let rs = 0; for (let i = 0; i < 1000; i++) if (r1() === r2()) rs++;
@@ -95,11 +97,29 @@ if (Smash) {
     ok(days.every(d => X.daily.grounds.includes(d.ground) && X.daily.attacks.includes(d.attack) && d.context === X.places[d.ground].label + ' ' + X.places[d.ground].format) && new Set(days.map(d => d.ground)).size === 3 && new Set(days.map(d => d.attack.join())).size === 5,
       `Sixes Daily Field: the date fixes the ground and the attack (today ${days[0].context}, ${days[0].attack.join(' and ')})`); }
   if (SmashC) { const g = M.Games.get('smash');
-    ok(JSON.stringify(g.daily.pool) === JSON.stringify(SmashC.daily.pool) && JSON.stringify(g.daily.surfaces) === JSON.stringify(SmashC.daily.surfaces), 'the registry daily pools match smash/config.js');
+    const smashPools = SmashC.daily.pools || [{ from: g.launch, pool: SmashC.daily.pool, surfaces: SmashC.daily.surfaces }];
+    const norm = ps => JSON.stringify(ps.map(p => [p.from, p.pool, p.surfaces]));
+    ok(norm(g.daily.pools) === norm(smashPools), 'the registry daily pools (with their dates) match smash/config.js');
+    ok(g.daily.pools.every((p, i) => i === 0 ? p.from <= g.launch : p.from > g.daily.pools[i - 1].from) && g.daily.pools.every(p => p.pool.every(id => g.cast[id])), 'Smash pools start on or before launch, run in date order, and name only cast members');
+    { // a dated pool change never changes a day before its date
+      const add = { from: '2026-10-26', pool: g.daily.pools[0].pool.concat(['furry', 'chewitt']), surfaces: g.daily.pools[0].surfaces };
+      const g2 = Object.assign({}, g, { daily: { pools: g.daily.pools.concat([add]) }, cast: Object.assign({}, g.cast, { furry: 'New One', chewitt: 'New Two' }) });
+      const D2 = M.daily('smash'); let sameBefore = 0, newAfter = 0, before = 0;
+      for (let i = 0; i < 90; i++) { const key = addDays('2026-10-20', i), P = D2.pick(key), a = g.describe(P), b2 = g2.describe(P);
+        if (key < add.from) { before++; if (JSON.stringify(a) === JSON.stringify(b2)) sameBefore++; } else if (['furry', 'chewitt'].includes(b2.opp)) newAfter++; }
+      ok(sameBefore === before && newAfter > 0, `adding opponents from 2026-10-26 keeps all ${before} earlier dailies and brings the new ones in after (${newAfter} days in 84)`); }
     ok(Object.entries(g.cast).every(([id, n]) => SmashC.opponents[id] && SmashC.opponents[id].name === n) && Object.entries(g.places).every(([id, p]) => SmashC.surfaces[id].label === p.label && SmashC.surfaces[id].city === p.city), 'the registry names and places match smash/config.js');
     let same = 0; for (let i = 0; i < 100; i++) { const key = addDays('2026-10-20', i), a = Smash.pick(SmashC, key), b = M.Games.today('smash', key); if (a.opp === b.opp && a.surface === b.surface && a.seed === b.seed && a.firstServer === b.firstServer) same++; }
     ok(same === 100, `the registry describes the same Smash daily as daily.js (${same}/100): today ${M.Games.today('smash', '2026-10-21').headline}, ${M.Games.today('smash', '2026-10-21').context}`); }
-  { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
+  { // the Sixes bowler names match the game's own tables (sixes/prototype/src/formats.js); its venue ids map to the registry grounds
+    let src = null; try { src = require('fs').readFileSync(path.join(__dirname, '../sixes/prototype/src/formats.js'), 'utf8'); } catch (e) { console.log('SKIP Sixes bowler names (sixes/ not found)'); }
+    if (src) { const X = M.Games.get('sixes'), obj = name => { const m = new RegExp(name + ' = \\{([\\s\\S]*?)\\n\\};').exec(src); return m ? m[1] : ''; };
+      const base = Object.fromEntries([...obj('BOWLER_PUNS').matchAll(/(\w+): '([^']+)'/g)].map(m => [m[1], m[2]]));
+      const GROUND = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }, at = {};
+      for (const m of obj('VENUE_PUNS').matchAll(/(\w+): \{([^}]*)\}/g)) at[GROUND[m[1]]] = Object.fromEntries([...m[2].matchAll(/(\w+): '([^']+)'/g)].map(x => [x[1], x[2]]));
+      ok(JSON.stringify(base) === JSON.stringify(X.cast) && JSON.stringify(at) === JSON.stringify(X.castAt), 'the registry Sixes bowlers match sixes/prototype/src/formats.js');
+      const t = M.Games.today('sixes', '2026-10-22'); ok(t.bowlers.split(' and ').length === 2, `today's Sixes attack has names: ${t.context}, ${t.bowlers}`); } }
+  { const M2 = Object.keys(M.Games.GAMES).every(id => { const g = M.Games.get(id); return ['rankKey', 'summary', 'context', 'result', 'strip', 'check', 'minSeconds', 'describe', 'headline', 'subline', 'dayState'].every(f => typeof g[f] === 'function') && g.launch && g.name && g.mode; });
     ok(M2, 'every game in the registry defines launch, name, mode, rankKey, summary, context, result, strip, check and minSeconds'); }
   // ---- a static build with no API: every rule runs on the device ----
   for (const [label, conn] of [
@@ -130,6 +150,47 @@ if (Smash) {
     const rec = S2.leave(key);
     ok(rec.abandoned && rec.score.join('-') === '2-4' && S2.state(key) === 'done' && !S.running(key) === false, 'leaving ends it now, as it stood: ' + M.Games.get('smash').summary(rec));
     ok(!(await S2.start(key)).ranked && S2.streak(key) === 1, 'after leaving, a new go is practice and the day counts for the streak'); }
+  // ---- the guided first match: the step runner (mm-studios-guide.js) ----
+  { const Gd = require('./mm-studios-guide.js'), be = mem(), steps = [{ id: 'move', target: 2 }, { id: 'card', target: 0 }, { id: 'swing', target: 1 }];
+    const R = Gd.runner({ key: 'mms.guide.test', steps, store: be }); // a core storage function works as the store
+    ok(R.status() === 'new' && R.begin().id === 'move' && R.status() === 'part', 'a new guide starts at step 1 and is part done');
+    R.mark(); ok(!R.met() && R.count() === 1, 'one mark of two is not enough'); R.mark(); ok(R.met() && !R.mark(), 'two marks meet the target; a third changes nothing');
+    ok(R.next().id === 'card' && JSON.parse(be('mms.guide.test')).step === 1, 'the next step saves at once');
+    const R2 = Gd.runner({ key: 'mms.guide.test', steps, store: be }); ok(R2.begin().id === 'card' && R2.index() === 1, 'after a reload the guide carries on from the saved step');
+    ok(R2.skip().id === 'swing' && R2.state.skipped.includes('card'), 'a skipped step is recorded');
+    for (let i = 0; i < 8; i++) R2.miss(); ok(R2.nudge(), 'after 8 misses the Skip button asks for attention');
+    R2.mark(); ok(R2.next() === null && R2.status() === 'done', 'the last step finishes the guide');
+    ok(R2.begin(true).id === 'move' && R2.status() === 'part', 'a replay starts again from step 1');
+    be('mms.guide.bad', '{not json'); ok(Gd.runner({ key: 'mms.guide.bad', steps, store: be }).status() === 'new', 'a broken save starts fresh');
+    ok(typeof Gd.ghost.swipe === 'function' && typeof Gd.card === 'function' && globalThis.MMStudiosGuide === globalThis.MMGuide, 'the ghost drawings and the card are there; MMGuide is an alias'); }
+  // ---- daily stats (dailyStats, store.stats) ----
+  { const be = mem(), S = M.localStore({ game: 'smash', backend: be, now }), sm = (k, w, ab) => ({ key: k, won: w, score: w ? [7, 3] : [4, 7], log: [0], abandoned: ab, stats: { errors: 2 } });
+    for (const [k, w, ab] of [['2026-10-01', true], ['2026-10-02', false], ['2026-10-03', false, true], ['2026-10-05', true], ['2026-10-06', true], ['2026-10-07', false], ['2026-10-08', true]]) await S.save(sm(k, w, ab));
+    const st = S.stats('2026-10-08');
+    ok(st.played === 7 && st.wins === 4 && st.rate === 57 && st.current === 4 && st.longest === 4, `Smash stats: 7 played, 4 won (${st.rate}%), streak ${st.current}, longest ${st.longest}`);
+    ok(st.cal.length === 30 && st.cal[29].key === '2026-10-08' && st.cal[29].state === 'won' && st.cal.find(c => c.key === '2026-10-03').state === 'left' && st.cal.find(c => c.key === '2026-10-04').state === 'none', 'the calendar runs 30 days to today: won, lost, left early, none');
+    ok(st.best && st.best.key === '2026-10-01', 'the best go uses the registry rank: the first 7-3 (ties keep the earlier day)');
+    const X = M.localStore({ game: 'sixes', backend: be, now }); await X.save({ key: '2026-10-08', runs: 30, wkts: 1, balls: 12 });
+    const sx = X.stats('2026-10-08'); ok(sx.wins === null && sx.rate === null && sx.cal[29].state === 'played' && sx.best.runs === 30, 'Sixes stats: no wins in a solo innings, a day is played, best by runs');
+    const be2 = mem(); be2('ss_streak', '9'); be2('ss_streak_day', '2026-10-07'); const X2 = M.localStore({ game: 'sixes', backend: be2, now }); await X2.save({ key: '2026-10-08', runs: 5, wkts: 3, balls: 6 });
+    ok(X2.stats('2026-10-08').current === 10 && X2.stats('2026-10-08').longest === 10, 'stats carry the old Sixes streak, the same as the title screen'); }
+  // ---- access settings (MMStudios.access) ----
+  { const A = M.access, be = mem();
+    ok(A.read(be, { motion: true, text: false, contrast: false }).reduceMotion && !A.read(be, {}).reduceMotion, 'access follows the device until the player picks');
+    A.set(be, 'motion', false); ok(!A.read(be, { motion: true }).reduceMotion && A.read(be, {}).chosen.motion, "the player's Off beats the device");
+    A.set(be, 'motion', null); ok(A.read(be, { motion: true }).reduceMotion, 'clearing the choice follows the device again');
+    const old = mem(); old('sm_text', 'large'); const P = A.read(old, {}); ok(P.largeText && P.textScale === 1.25 && old('mms.access.text') === 'large', 'the old Smash setting moves to mms.access.text once'); }
+  { // the design system keeps its contrast (WCAG 2.2) on the worst background: a white scene behind the scrim or the plate
+    const A = M.access, css = require('fs').readFileSync(path.join(__dirname, 'brand/mm-studios.css'), 'utf8');
+    const tok = n => { const m = new RegExp('--mms-' + n + ':\\s*([^;]+);').exec(css); return m && m[1].trim(); }, alpha = v => +/rgba\([^)]*,\s*([\d.]+)\)/.exec(v)[1];
+    const W = '#ffffff', scrim = A.over('#0A0805', alpha(tok('scrim')), W), plate = A.over('#0A0805', alpha(tok('plate')), W), bug = A.over('#0A0805', alpha(tok('bug-plate')), W), cream = '#F2EBE8';
+    const r = (f, b) => Math.round(A.ratio(f, b) * 100) / 100, ink3 = tok('ink-3'), BUG3 = '#A0938F';
+    const list = [['ink-2 text on the scrim', r('#C2BAB8', scrim), 4.5], ['ink-3 text on a plate', r(ink3, plate), 4.5], ['cream text on a plate', r(cream, plate), 4.5], ['scorebug dim numbers', r(BUG3, bug), 4.5],
+      ['Easter Brown on the orange button', r('#0A0805', '#FF5408'), 4.5], ['radio ring on paper', r('#877A78', cream), 3], ['gold star on paper', r('#A86A12', cream), 3], ['brown focus ring on paper', r('#0A0805', cream), 3], ['cocoa text on paper', r('#664D47', cream), 4.5]];
+    const bad = list.filter(([, v, need]) => v < need);
+    ok(!bad.length, 'contrast holds: ' + list.map(([n, v]) => `${n} ${v}`).join(', ') + (bad.length ? ' | TOO LOW: ' + bad.map(b => b[0]).join(', ') : '')); }
+  { const g = M.Games.get('smash'), x = M.Games.get('sixes');
+    ok(g.stripText({ log: [0, 1, 0, 0] }) === 'Scout won 3 of 4 points' && x.stripText({ log: [4, 6, 0, 'W', 1, 'W2'] }) === '6 balls: 1 four, 1 six, 2 wickets', 'the result strip has a sentence for screen readers in both games'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];

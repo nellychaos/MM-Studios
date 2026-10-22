@@ -10,6 +10,9 @@
   const ball = b => { const m = /^W(\d*)$/.exec(String(b)); return m ? { wicket: true, runs: +(m[1] || 0) } : { wicket: false, runs: num(b, NaN) }; };
   // Helper levels change the timing window a lot, so every game ranks them on two boards (decided 2026-10-21)
   const HELPER_DIVISIONS = [{ id: 'pro', label: 'Pro', helpers: ['Light', 'Off'] }, { id: 'assisted', label: 'Assisted', helpers: ['Coach', 'Hints'] }];
+  // A daily pool can change on a set date without changing any past day: a day uses the last pool whose 'from' is on or
+  // before it. To add opponents, append { from: '<a future Monday>', pool: [...], surfaces: [...] }; never edit an old entry.
+  const datedPool = (pools, key) => { let p = pools[0]; for (const x of pools) if (x.from <= key) p = x; return p; };
   const helperDivision = r => { const d = HELPER_DIVISIONS.find(x => x.helpers.includes(r.helper)); return d ? d.id : 'assisted'; };
 
   const GAMES = {
@@ -22,8 +25,12 @@
       // The player picks only the bat and the helper level. Ground keys match sixes venue3d.js; attack keys match its bowler types.
       daily: { grounds: ['kolkata', 'nw8', 'mcg'], attacks: [['quick', 'offspin'], ['express', 'legspin'], ['trundler', 'quick'], ['quick', 'legspin'], ['express', 'offspin']] },
       places: { kolkata: { label: 'Kolkata', format: 'T20' }, nw8: { label: 'London NW8', format: 'Test' }, mcg: { label: 'Melbourne', format: 'Test' } },
+      // the bowlers by type, and the ground's own bowlers (sixes/prototype/src/formats.js BOWLER_PUNS and VENUE_PUNS; conformance checks it)
+      cast: { machine: 'Fred Truehutch', trundler: 'Glenn McGrass', quick: 'Dale Burrow', offspin: 'Muttiah Muralitwitch', express: 'Jasprit Binkrah', legspin: 'Shane Lawn' },
+      castAt: { kolkata: { offspin: 'Anil Crumble', quick: 'Wasim Hakram' }, nw8: { trundler: 'Jimmy Andersprout', quick: 'Jimmy Andersprout' }, mcg: { express: 'Curtly Ambush' } },
+      bowler(type, ground) { return (this.castAt[ground] && this.castAt[ground][type]) || this.cast[type] || type; },
       describe(P) { const d = this.daily, ground = d.grounds[P.h % d.grounds.length], attack = d.attacks[(P.h >>> 8) % d.attacks.length], pl = this.places[ground];
-        return { ground, attack, headline: `${this.rules.balls} balls, ${this.rules.wickets} wickets`, context: `${pl.label} ${pl.format}`, label: 'Daily Field' }; },
+        return { ground, attack, bowlers: attack.map(t => this.bowler(t, ground)).join(' and '), headline: `${this.rules.balls} balls, ${this.rules.wickets} wickets`, context: `${pl.label} ${pl.format}`, label: 'Daily Field' }; },
       cta: 'Walk out to bat', tagline: 'Same deliveries for every batter today',
       divisions: HELPER_DIVISIONS, division: helperDivision,
       // record: { key, no, runs, wkts, balls, ground, venueLabel, bowlerName (the attack, for example 'Curtly Ambrabbit and Shane Lawn'), bat, helper,
@@ -33,6 +40,9 @@
       headline: r => `${num(r.runs, 0)}/${num(r.wkts, 0)}`, subline: r => `off ${ballsText(num(r.balls, 0))}${r.abandoned ? ', left early' : ''}`,
       context: r => [r.venueLabel, r.bowlerName].filter(Boolean).join(DOT),
       result: r => `${num(r.runs, 0)} for ${num(r.wkts, 0)} off ${ballsText(num(r.balls, 0))}`,
+      // the strip as one sentence for a screen reader (the squares and digits are hidden from it)
+      stripText: r => { const bs = (r.log || []).map(ball), n = v => bs.filter(x => !x.wicket && x.runs === v).length, w = bs.filter(x => x.wicket).length, pl = (k, s) => `${k} ${s}${k === 1 ? '' : s === 'six' ? 'es' : 's'}`;
+        return `${pl(bs.length, 'ball')}: ${pl(n(4), 'four')}, ${pl(n(6), 'six')}, ${pl(w, 'wicket')}`; },
       strip: r => (r.log || []).map(b => { const x = ball(b); return x.wicket ? (x.runs ? 'W' + x.runs : 'W') : x.runs === 0 ? '.' : String(b); }).join(' '),
       check(r) {
         const why = [], R = this.rules;
@@ -46,18 +56,21 @@
         return why;
       },
       minSeconds: r => num(r.balls, 0) * 4,
+      // a day on the stats calendar: an innings has no win or loss, so a day is played or left early
+      dayState: r => (r.abandoned ? 'left' : 'played'), hasWins: false,
     },
 
     // ---- Scout Smash: tennis. Daily Tiebreak = first to 7, win by 2, against today's opponent on today's surface ----
     smash: {
-      id: 'smash', name: 'Scout Smash', sport: 'tennis', mode: 'Tiebreak', path: '/smash/',
+      id: 'smash', name: 'Scout Smash', sport: 'tennis', mode: 'Tiebreak', path: '/smash/', liveUrl: 'https://scout-smash.vercel.app/',
       launch: '2026-10-20', pickSalt: 'smash-daily-', seedSalt: 'seed-',   // keeps the picks and seeds Smash already uses
       rules: { to: 7, by: 2 },
-      daily: { pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'] },
-      cast: { dusty: 'Dusty Moonballer', borg: 'Bjorn Boing', martina: 'Martina Navrabbitova', chomp: 'Michael Chomp', pete: 'Pete Hopras', steffi: 'Steffi Grass' },
+      daily: { pools: [{ from: '2026-10-20', pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi'], surfaces: ['hard', 'clay', 'grass'] },
+                       { from: '2026-10-26', pool: ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi', 'furry', 'chewitt'], surfaces: ['hard', 'clay', 'grass'] }] },
+      cast: { dusty: 'Tim Henmunch', borg: 'Bjorn Boing', martina: 'Martina Netratilova', chomp: 'Novak Jogovic', pete: 'Pete Hopras', steffi: 'Steffi Grass', furry: 'Andy Furry', chewitt: 'Lleyton Chewitt' },
       places: { grass: { label: 'Grass', city: 'London SW19' }, hard: { label: 'Hard court', city: 'Melbourne' }, clay: { label: 'Clay', city: 'Paris' } },
       // today's challenge from the daily pick (same maths as Smash daily.js)
-      describe(P) { const d = this.daily, opp = d.pool[P.h % d.pool.length], surface = d.surfaces[(P.h >>> 8) % d.surfaces.length], pl = this.places[surface];
+      describe(P) { const d = datedPool(this.daily.pools, P.key), opp = d.pool[P.h % d.pool.length], surface = d.surfaces[(P.h >>> 8) % d.surfaces.length], pl = this.places[surface];
         return { opp, surface, firstServer: (P.h >>> 16) & 1, headline: this.cast[opp], context: pl.label + DOT + pl.city, label: 'Daily Tiebreak' }; },
       cta: 'Walk on court', tagline: 'Same opponent for every player today',
       divisions: HELPER_DIVISIONS, division: helperDivision,
@@ -72,6 +85,7 @@
       context: r => [r.oppName, r.surfaceLabel].filter(Boolean).join(DOT),
       result: r => `${r.abandoned ? 'Left early at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + 'helper ' + r.helper : ''}`,
       strip: r => squares(r.log, 6),
+      stripText: r => { const l = r.log || []; return `Scout won ${l.filter(x => x === 0).length} of ${l.length} points`; },
       check(r) {
         const why = [], s = r.score, log = r.log;
         if (!Array.isArray(s) || s.length !== 2 || !s.every(x => Number.isInteger(x) && x >= 0 && x <= 60)) return ['bad score'];
@@ -83,6 +97,7 @@
         return why;
       },
       minSeconds: r => (r.log ? r.log.length : 0) * 4,
+      dayState: r => (r.abandoned ? 'left' : r.won ? 'won' : 'lost'), hasWins: true,
     },
   };
 
@@ -91,7 +106,7 @@
   const today = (id, key) => { const g = get(id), C = typeof module !== 'undefined' ? require('./mm-studios-core.js') : root.MMStudios, P = C.daily(id).pick(key || C.dateKey()); return Object.assign({ game: id, key: P.key, no: P.no, seed: P.seed }, g.describe(P)); };
   const divisionOf = (id, rec) => { const g = get(id); return g.divisions ? g.division(rec) : null; };
 
-  const API = { GAMES, list, get, divisionOf, today, HELPER_DIVISIONS };
+  const API = { GAMES, list, get, divisionOf, today, datedPool, HELPER_DIVISIONS };
   root.MMStudiosGames = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

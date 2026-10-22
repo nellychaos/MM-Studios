@@ -2,7 +2,9 @@
 
 The shared platform for MM Studios games: Scout Sixes (cricket) and Scout Smash (tennis). One daily-challenge model, one player across all games, one set of boards and clubs, and one design system. Written so the Grok bot that builds Sixes can adopt it without access to this repo. The plan behind it is `PLATFORM.md`.
 
-Version 0.2.0 (2026-10-21).
+Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static builds, the `afterCard` slot, the leave rule (`running`, `leave`, `onResume`), the shared screen parts, the scorebug spec, Sixes run-outs (`W<n>`), dated daily pools, and the guide kit.
+
+**Caching:** a game's service worker must load `core/*.js` and `core/brand/*.css` network first, like its own code. Only fonts, images and audio may come from the cache first. Otherwise a player keeps an old core after a deploy.
 
 ## What is in it
 
@@ -12,8 +14,9 @@ Version 0.2.0 (2026-10-21).
 | `mm-studios-core.js` | Logic, no DOM: days and seeds, device storage, accounts, the server store, social calls, share text with the copy-rule check |
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
+| `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (56 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (84 checks) |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -56,6 +59,7 @@ Each game defines:
 | `launch` | `2026-10-20` (Daily #1) |
 | `pickSalt`, `seedSalt` | Smash keeps the salts it already used, so its dailies did not change |
 | `rules` | `{ to: 7, by: 2 }` |
+| `liveUrl` | The game's own address until the games share one domain (the hub links there) |
 | `describe(pick)` | Today's challenge: `{ headline: 'Steffi Grass', context: 'Hard court · Melbourne', label: 'Daily Tiebreak', opp, surface, firstServer }` |
 | `rankKey(rec)` | One number, higher is better. Smash: wins, then the margin, then fewer unforced errors |
 | `summary`, `headline`, `subline`, `context`, `result`, `strip` | How the result reads on boards, the result card and the share text |
@@ -63,6 +67,10 @@ Each game defines:
 | `divisions`, `division(rec)` | Separate boards (Smash: Pro and Assisted) |
 
 `MMStudiosGames.today('smash')` gives today's daily for any page.
+
+**Changing a daily pool.** Smash keeps its opponents in `daily.pools`, a list of `{ from, pool, surfaces }`. A day uses the last entry whose `from` is on or before it, so a new pool never changes a past day. To add opponents: append an entry with a `from` date that is still in the future when the change is live in every place (the game, the hub, the server), usually the next Monday UTC. Never edit or remove an old entry. `smash/config.js` must hold the same list, and `smash/daily.js` must choose the pool the same way; conformance compares all three and proves that a new entry keeps every earlier day.
+
+**Sixes bowler names:** `cast` (by bowler type) and `castAt` (a ground's own bowlers), checked against `sixes/prototype/src/formats.js`; `describe` returns `bowlers`, for example 'Dale Burrow and Shane Lawn'.
 
 **Sixes Daily Field** (Nelson, 2026-10-21): the date fixes the ground (`kolkata`, `nw8`, `mcg`) and a two-bowler attack, the same for every batter. The player picks only the bat and the helper level. Pro and Assisted boards, as in Smash. `describe` returns `{ ground, attack, headline: '12 balls, 3 wickets', context: 'Melbourne Test', label: 'Daily Field' }`. The record is `{ key, no, runs, wkts, balls, ground, venueLabel, bowlerName, bat, helper, log }`, where `log` has one entry per ball: the runs, `'W'` for a wicket, or `'W<n>'` for a wicket after n completed runs (a run-out, for example `'W2'`). The strip shows `W2`. An innings ends at 12 balls or 3 wickets. In `sixes/config.js` (branch `sixes`) the grounds are the keys of `venues` (`kolkata`, `nw8`, `mcg`, plus `nets`), the bowler types are the keys of `bowlers`, and each ball's seed is the daily seed + ball number x 7919. When that file reaches `main`, conformance gets a drift check against it, as Smash has.
 
@@ -145,6 +153,24 @@ CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug
 
 **The toast in a match.** Set `--mms-toast-bottom` on `:root` (for example `120px`) while a bottom prompt is on screen, so the toast sits above it. Reset it after the match.
 
+**The guided first match** (`mm-studios-guide.js`, from the Smash onboarding work):
+
+- `MMStudiosGuide.runner({ key: 'mms.guide.<game>', steps: [{ id, target }], store })`: `begin(fresh)`, `mark(k)`, `miss()`, `met()`, `nudge()`, `next()`, `skip()`, `finish()`, `status()` ('new', 'part' or 'done'), `on(fn)`. It saves after each step, never inside one, so a reload carries on from the step it was on. `store` is a core storage function (`MMStudios.browserBackend()`, the default when the core is loaded) or `{ get, set }`. It runs in Node, so a game can test its steps.
+- `MMStudiosGuide.ghost`: canvas hints in screen pixels, in Carrot Orange and Snow Bunny: `swipe`, `pad`, `tap` (and double tap), `pulse`, `release`, `key`, `keys`, `wasd`, `groundRing`, `caption`.
+- `MMStudiosGuide.card({ onSkip, parent })`: the step card (`mms-guide` classes in the stylesheet): `set({ kicker, title, text, marks, goal, met, nudge, skip })`, `show(on)`, `place(top, left, width)`, `bottom()`. The game places it clear of its HUD.
+- The game keeps its own steps: how each one is set up, what counts toward its target, its words and its ghost.
+
+**Daily stats.** `store.stats(today, { days })` (or `MMStudios.dailyStats(records, today, game)`) gives `{ played, wins, rate, best, current, longest, cal }`. `wins` and `rate` are null for a game with no winner (Sixes). `best` is the best go by the registry `rankKey`. `current` uses the same streak rule as the title screen (with the carried Sixes streak). `cal` is the last 30 days, oldest first, each `{ key, state, rec }`, where the state comes from the registry `dayState`: `won`, `lost`, `left` or `none` in Smash, and `played`, `left` or `none` in Sixes. Show them with `UI.statTiles([[value, label], ...])` and `UI.calendar(cal, { game, today })` (classes `mms-cal`, `mms-legend`); the calendar legend shows only the states the game uses, and screen readers get a one-line summary.
+
+**The late server answer.** The title screen redraws when `store.sync()` answers. It never ends a ranked go that started after the screen was made, and it stops redrawing once the player taps an action on it. On a quit to the title, call `store.leave(key)` yourself, or make a new title screen; a refresh of the old one keeps a go it started.
+
+**Accessibility** (from the Smash accessibility pass, 2026-10-22):
+
+- **Contrast on the worst background** (a white scene behind the scrim or the plate): text on the scrim uses `ink-2` (5.6:1); `--mms-ink-3` is a UI tint, `#A0938F` (5.4:1 on a plate; Warm grey was 3.9:1); the scrim is 0.78. On paper: the radio ring is Warm grey (3.5:1), a checked ring is Easter Brown, the focus ring is Easter Brown (orange is 2.7:1 on cream), and a lit star is `#A86A12` (3.8:1). The scorebug's dim numbers are `#A0938F` (4.8:1). Conformance reads these from the stylesheet and checks every ratio.
+- **Targets of at least 44 px:** tabs, text links, step dots, icon buttons, small buttons, the guide's Skip, and chips (by an invisible margin).
+- **Keyboard and screen reader:** the title screen keeps the focus across a redraw; a sheet focuses its first control at once; the result's point strip is hidden from screen readers and replaced by one sentence from the registry `stripText` ("Scout won 18 of 30 points"; "12 balls: 2 fours, 1 six, 1 wicket"); `UI.segmented({ label, items, value, onChange })` makes an On/Off choice a radio group.
+- **Shared access settings:** `MMStudios.access.init()` at page load reads the player's choice (`mms.access.motion`, `.text`, `.contrast`; the old Smash keys move over once), else the device, and sets `data-mms-motion="reduce"`, `data-mms-text="large"` and `data-mms-contrast="high"` on `<html>`. `access.set(backend, 'motion', true | false | null)` changes one (null follows the device again). The stylesheet then stops motion, zooms the menus, sheets and toasts to 125% (mark a game's own screen with `mms-scale`), and raises the contrast. `access.ratio(a, b)` and `access.over(fg, alpha, bg)` give WCAG contrast for tests.
+
 **The `afterCard` slot.** `title()` redraws the whole screen when the server answers (`store.sync`), so a node a game inserts by hand disappears. Put the game's own controls under the daily card with `afterCard(slot, { key, record, live, game })` instead. The core calls it on every draw with an empty slot; an empty slot is removed. `core/sandbox.html` uses it for a helper picker.
 
 ### The input log
@@ -157,6 +183,9 @@ Verified scores (`PLATFORM.md` section 4) replay the game on the server later. E
 
 - `tick` is the sim tick at which the game passed the input to the sim, not the time of the key press. In Smash, log where `game.js` drains `G.queue` into `Sim.input`.
 - `point` (or `ball`) is the number of the point or ball the input belongs to.
+- `ms` (recommended): `Math.round(performance.now())` when the input reached the sim. The server compares real time with game time to catch slow motion.
+- Send the kit ids with the record (`rec.kit = { racquet, strings, tension, guides }` in Smash), so the replay does not depend on display names.
+- The server replays the log: a match gives `verified` (a check mark on the board), a mismatch gives `flagged` (under review), no log gives an unverified result.
 - The rest is the input exactly as the sim received it.
 
 A ranked daily turns off slow motion, demo bots and debug panels. A replay cannot see slow motion.

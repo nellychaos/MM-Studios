@@ -1,11 +1,15 @@
 <!doctype html>
-<html lang="en">
+<!-- data-links: "urls" while each game has its own address (scout-smash.vercel.app, scout-sixes.vercel.app);
+     "paths" when the hub and both games share one domain (/smash/, /sixes/). Local dev servers use paths by themselves. -->
+<html lang="en" data-links="urls">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A0805">
 <title>MM Studios</title>
-<meta name="description" content="Scout Sixes and Scout Smash. One daily per game, the same for everyone, and only your first go counts.">
+<meta name="description" content="Scout Smash and Scout Sixes. One daily per game, the same for everyone, and only your first go counts.">
+<meta property="og:title" content="MM Studios">
+<meta property="og:description" content="Scout Smash and Scout Sixes. One daily per game, the same for everyone.">
 <link rel="icon" href="core/brand/scout-silhouette.svg">
 <link rel="preload" href="core/brand/fonts/Inter-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="core/brand/fonts/InstrumentSerif-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,15 +21,18 @@
   .hub-intro { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; padding-top: 8px; }
   .hub-intro .mms-scout { height: 120px; }
   .hub-section { display: flex; flex-direction: column; gap: 12px; }
+  .tile-head { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; }
+  .tile-icon { width: 64px; height: 64px; border-radius: 16px; display: block; }
   .tile-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--mms-ink-2); min-height: 24px; }
   .tile-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+  .tile-foot .mms-btn { min-width: 120px; }
 </style>
 </head>
 <body>
 <main class="mms hub">
   <div class="mms-topbar">
     <span class="mms-brandmark"><img src="core/brand/mm-ears-cream.png" alt="">MM Studios</span>
-    <button class="mms-chip" id="me">Your player</button>
+    <button class="mms-chip" id="me" hidden>Your player</button>
   </div>
 
   <section class="hub-intro">
@@ -36,21 +43,21 @@
     <img class="mms-scout" src="core/brand/scout-silhouette.svg" alt="">
   </section>
 
-  <section class="mms-stats" aria-label="Your numbers">
+  <section class="mms-stats" id="stats" aria-label="Your numbers" hidden>
     <div class="mms-stat"><b id="st-streak">0</b><span>MM Studios streak</span></div>
-    <div class="mms-stat"><b id="st-friends">0</b><span>Friends</span></div>
-    <div class="mms-stat"><b id="st-clubs">0</b><span>Clubs</span></div>
+    <div class="mms-stat"><b id="st-smash">0</b><span>Smash streak</span></div>
+    <div class="mms-stat"><b id="st-sixes">0</b><span>Sixes streak</span></div>
   </section>
 
   <section class="mms-tiles" id="tiles" aria-label="Games"></section>
 
-  <section class="hub-section">
+  <section class="hub-section" id="boards" hidden>
     <div class="mms-spread"><h2 class="mms-h2">Boards</h2><span class="mms-tiny mms-ink-3">Updated as results come in</span></div>
     <div id="board"></div>
   </section>
 
   <footer class="hub-section" style="text-align:center">
-    <p class="mms-hint">We store your name, your results and a random player id. No email, no phone number.</p>
+    <p class="mms-hint" id="privacy">Your results stay on your device. No email, no phone number.</p>
     <p class="mms-publisher"><img src="core/brand/mm-ears-cream.png" alt="">Published by MM Studios</p>
   </footer>
 </main>
@@ -61,42 +68,55 @@
 <script>
 (async function () {
   const M = MMStudios, G = MMStudiosGames, UI = MMStudiosUI, $ = id => document.getElementById(id);
-  const conn = M.connect({ base: '/api/v1' });
-  const today = M.dateKey(), be = conn.backend;
+  M.access.init(); // reduce motion, larger text, high contrast: the same choice as in the games
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const mode = new URLSearchParams(location.search).get('links') || (local ? 'paths' : document.documentElement.dataset.links || 'urls'); // ?links=urls tests the separate-address mode
+  // where each game lives: its own address now, a path under one domain later (local dev serves Sixes from its prototype folder)
+  const LOCAL_PATH = { smash: 'smash/', sixes: 'sixes/prototype/' };
+  const href = g => (mode === 'urls' ? g.liveUrl : local ? LOCAL_PATH[g.id] : g.path);
+  // the device's dailies are readable only when the games share this page's address
+  const sameOrigin = mode === 'paths';
+  const conn = M.connect({ base: '/api/v1' }), be = conn.backend, today = M.dateKey();
 
   function tiles(me) {
     $('tiles').innerHTML = '';
     for (const g of G.list()) {
-      const t = G.today(g.id, today), local = M.localStore({ game: g.id, backend: be }), rec = local.record(today);
-      const server = me && me.games[g.id], streak = server ? server.streak : local.streak(today), played = (server && server.today && server.today.status !== 'started') ? server.today : rec ? { summary: g.summary(rec) } : null;
-      const onPlatform = g.id !== 'sixes'; // Sixes joins the platform when the Grok bot adopts the core
-      const href = onPlatform ? g.path.replace(/^\//, '') : g.liveUrl;
-      const tile = UI.el(`<article class="mms-plate mms-tile" data-game="${g.id}">
-        <div class="mms-spread"><span class="mms-chip mms-chip--game">${UI.esc(g.sport)}</span><span class="mms-tiny mms-ink-3">${UI.esc(t.label)} #${t.no}</span></div>
-        <h2 class="mms-tile__name">${UI.esc(g.name)}</h2>
-        <div><p class="mms-h3">${UI.esc(t.headline)}</p><p class="mms-p mms-small">${UI.esc(t.context)}</p></div>
-        <div class="tile-status">${played ? `<span class="mms-chip mms-chip--good">Played</span><span>${UI.esc(played.summary)}</span>` : '<span class="mms-chip">Not played today</span>'}</div>
-        <div class="tile-foot"><span class="mms-tiny mms-ink-3">Day streak <b class="mms-orange">${streak}</b></span>
-          <a class="mms-btn" href="${UI.esc(href)}"${onPlatform ? '' : ' rel="noopener"'}>${played ? 'Practice' : 'Play'}${onPlatform ? '' : ' (opens Sixes)'}</a></div></article>`);
-      $('tiles').append(tile);
+      const t = G.today(g.id, today), headline = g.id === 'sixes' ? t.bowlers : t.headline, context = g.id === 'sixes' ? `${t.context}${' · '}${t.headline}` : t.context;
+      const rec = sameOrigin ? M.localStore({ game: g.id, backend: be }).record(today) : null;
+      const server = me && me.games[g.id], played = server && server.today && server.today.status !== 'started' ? server.today : rec ? { summary: g.summary(rec) } : null;
+      const known = !!me || sameOrigin, url = href(g);
+      const status = !known ? '' : played ? `<span class="mms-chip mms-chip--good">Played</span><span>${UI.esc(played.summary)}</span>` : '<span class="mms-chip">Not played today</span>';
+      $('tiles').append(UI.el(`<article class="mms-plate mms-tile" data-game="${g.id}">
+        <div class="tile-head"><img class="tile-icon" src="hub/${g.id}-icon.svg" alt=""><div>
+          <div class="mms-spread"><span class="mms-chip mms-chip--game">${UI.esc(g.sport)}</span><span class="mms-tiny mms-ink-3">${UI.esc(t.label)} #${t.no}</span></div>
+          <h2 class="mms-tile__name" style="margin-top:6px">${UI.esc(g.name)}</h2></div></div>
+        <div><p class="mms-h3">${UI.esc(headline)}</p><p class="mms-p mms-small">${UI.esc(context)}</p></div>
+        ${status ? `<div class="tile-status">${status}</div>` : ''}
+        <div class="tile-foot"><span class="mms-tiny mms-ink-3">${UI.esc(g.tagline)}.</span>
+          <a class="mms-btn" href="${UI.esc(url)}">${played ? 'Practice' : 'Play'}</a></div></article>`));
     }
   }
   function numbers(me) {
+    const known = !!me || sameOrigin; $('stats').hidden = !known; if (!known) return;
+    const streak = id => (me ? me.games[id].streak : M.localStore({ game: id, backend: be }).streak(today));
     $('st-streak').textContent = me ? me.studioStreak : M.studioStreak(be, today);
-    $('st-friends').textContent = me ? me.friends : 0; $('st-clubs').textContent = me ? me.clubs.length : 0;
-    const p = conn.identity.player(); $('me').textContent = p && p.handle ? p.handle : 'Pick a name';
-  }
-  async function refresh() {
-    let me = null; try { await conn.identity.ensure(); me = await conn.social.me(); } catch (e) { /* offline: device numbers */ }
-    numbers(me); tiles(me);
+    $('st-smash').textContent = streak('smash'); $('st-sixes').textContent = streak('sixes');
   }
 
   tiles(null); numbers(null);
-  const got = await conn.social.acceptLinks();
-  if (got.friend) UI.toast(`You and ${got.friend.name} are now friends`); else if (got.club) UI.toast(`You joined ${got.club.name}`); else if (got.friendError || got.clubError) UI.toast(got.friendError || got.clubError);
-  await refresh();
-  const b = UI.board($('board'), { conn, games: ['smash', 'sixes'], scope: got.club ? 'club' : got.friend ? 'friends' : 'today' });
-  $('me').onclick = () => UI.account(conn, { onChange: () => { refresh(); b.refresh(); } });
+  // the API exists only when the hub runs next to it (one domain); a static hub stops after one probe
+  let me = null;
+  try { await conn.identity.ensure(); if (!conn.noApi && conn.identity.player()) me = await conn.social.me(); } catch (e) { me = null; }
+  if (me) {
+    const got = await conn.social.acceptLinks();
+    if (got.friend) UI.toast(`You and ${got.friend.name} are now friends`); else if (got.club) UI.toast(`You joined ${got.club.name}`);
+    $('privacy').textContent = 'We store your name, your results and a random player id. No email, no phone number.';
+    $('me').hidden = false; $('me').textContent = me.handle || 'Pick a name';
+    $('boards').hidden = false;
+    const b = UI.board($('board'), { conn, games: ['smash', 'sixes'], scope: got.club ? 'club' : got.friend ? 'friends' : 'today' });
+    $('me').onclick = () => UI.account(conn, { onChange: async () => { me = await conn.social.me().catch(() => me); numbers(me); tiles(me); $('me').textContent = (me && me.handle) || 'Pick a name'; b.refresh(); } });
+  }
+  numbers(me); tiles(me);
 })();
 </script>
 </body>

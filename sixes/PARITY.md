@@ -26,6 +26,22 @@ Status on 2026-10-21. The work is on the Grok bot's own source (`prototype/`, fr
 | Lab page, manifest, icons, build script | Shot Lab (`shotlab.html`), manifest, the Plate icons (option D, from `art/icons/sixes/`, maskable in the manifest); `tools/make_dist_share.sh` | |
 | Names | Unique and funny (Nelson's rule, 2026-10-21): Melbourne Test; the kit as drawn (Kookalaugha, Gray-Nuzzles and MRB bats; Boomerang, Bucks and Nettles balls); 20 cast renames so no name part repeats across both games; no dashes in player-facing text | |
 
+## Guided first match (v27.3, 2026-10-22)
+
+The Smash pattern (onboarding session, core/mm-studios-guide.js), in `src/ui/firstmatch.js`: seven steps, about two minutes, in play.
+
+| Step | Where | Target | Hint |
+|---|---|---|---|
+| Footwork | nets, the machine | front, back, across, away (a move by the player) | the pad push, or WASD |
+| Timing | nets | 3 balls on the bat | a swipe up that lets go at the planned moment (G.predFor) |
+| Aim | nets | 3 into the off side (30-125 degrees) | a swipe up and right, a ring on the off side |
+| Leave | nets, 0.5 m wide of off stump | leave 2 | a two-finger tap, or Space |
+| Running | Melbourne, the machine | 1 run | a pulse on Run, or the R key |
+| An over | Melbourne | 6 balls, the coach on | |
+| The Daily Field | a sheet: the daily, its one ranked go, and a button to play it | | |
+
+The title's "New to Scout Sixes?" card starts it, then says "Step n of 7" with Carry on; it goes when the run is done or after 3 dailies. How to bat has a plate to play it again; the nets Tutorial stays. It never reaches the daily store, keeps the player's saved ground, uses the Beginner assist, hides the speed graphic and rolls on to the next ball by itself. Checked: every step by hand or with the demo bot (leave with real leave inputs), the finish sheet, the daily store untouched; test.js, the tutorial test and the core checks pass.
+
 ## Waiting on other sessions
 
 | Item | Owner | State |
@@ -52,7 +68,7 @@ qa_tiers.js (2000 balls per bowler) hits its targets at every level. Frame rate 
 
 ## Known gaps
 
-- Draw calls (2026-10-22, every frame over 40 s of the demo, headless): the player shadows are one instanced mesh now (was one plane per player, 14 calls). Phone median 56 to 42, maximum 59 to 45, at all three grounds (Melbourne 33-45, Kolkata 35-45, London NW8 34-44); 52-55% of frames are still over the guideline of 40. Desktop median 80 to 66, maximum 89 to 75. The rest is the venue (14 calls, venue session) and one skinned mesh per player, which cannot share a call. The earlier single-frame numbers (40-49 phone) were low. 
+- Draw calls, phone view, every frame over 40 s of the demo: median 56 at the start of 2026-10-22, 42 after the instanced player shadows (sixes 1d18e7d), 37-40 after the venue session's phone cut (venue 14 to 8 calls, main a75e2a3) with the bowler's item (+1). By ground: Melbourne median 37, max 43, 31% of frames over 40; Kolkata 39, 43, 14%; London NW8 40, 43, 39%. The rest is one skinned mesh per player. Desktop median 66.
 - The bowler is on the 1.45x rig like the rest of the cast (art/scout bfa59c7, the leaping delivery), 0.39 m nearer the batter than the old rabbit. At the release tick the rig paw is at y 10.01 m, 2.18 m high for pace and y 10.04 m, 2.08 m high for spin (release point y 10.00 m), before the hand warp (checked 2026-10-22).
 - Real-device frame rate: not measured. Open `https://scout-sixes.vercel.app/?perf` on a laptop or phone for fps, frame time and draw calls (the overlay works again since v27.2).
 - Dead code: the old ground builders and the single-mesh test rabbit are about 60 KB of the 1.17 MB bundle (about 18 KB of the 357 KB sent with brotli); three.js is 742 KB. Not removed: the quality settings still use the old ground module.
