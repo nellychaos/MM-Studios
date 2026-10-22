@@ -368,10 +368,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const cell = tex('net_cell', true, true); cell.anisotropy = phone ? 4 : 16;
   const netMat = track(new THREE.MeshBasicMaterial({ map: cell, color: C('#2a2a2c'), transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: 0.02 }));
   const netMesh = new THREE.Mesh(netGeo, netMat); netMesh.name = 'net'; netMesh.renderOrder = 2; group.add(netMesh);
-  // the white tape along the top and the centre strap (one toon strip, rebuilt in place when the net moves)
-  const tapeN = NX + 1, tapePos = new Float32Array(tapeN * 2 * 3 + 4 * 3), tIdx = [];
-  for (let i = 0; i < NX; i++) { const a = i * 2; tIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-  const sA = tapeN * 2; tIdx.push(sA, sA + 2, sA + 1, sA + 1, sA + 2, sA + 3);
+  // the white tape along the top, the centre strap, and a flat cap on the tape (so the Top camera, looking straight down, still sees the net line)
+  const tapeN = NX + 1, tapePos = new Float32Array(tapeN * 4 * 3 + 4 * 3), tIdx = [];
+  const sA = tapeN * 2, cA = sA + 4;
+  for (let i = 0; i < NX; i++) { const a = i * 2, c = cA + i * 2; tIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3, c, c + 2, c + 1, c + 1, c + 2, c + 3); }
+  tIdx.push(sA, sA + 2, sA + 1, sA + 1, sA + 2, sA + 3);
   const tapeGeo = track(new THREE.BufferGeometry()); tapeGeo.setAttribute('position', new THREE.BufferAttribute(tapePos, 3)); tapeGeo.setIndex(tIdx);
   const tapeMat = track(new THREE.MeshBasicMaterial({ color: layer('#f3f1ea', 0), side: THREE.DoubleSide }));
   const tapeMesh = new THREE.Mesh(tapeGeo, tapeMat); tapeMesh.frustumCulled = false; group.add(tapeMesh);
@@ -380,7 +381,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     for (let i = 0; i <= NX; i++) {
       const x = netBase[i * (NZ + 1) * 3], d = dfun ? dfun(x) : 0;
       for (let j = 0; j <= NZ; j++) { const v = j / NZ, prof = 0.45 * v + 0.75 * Math.sin(Math.PI * v); p.setZ(i * (NZ + 1) + j, -d * prof * 0.8); }
-      const h = topH(x), dz = -d * 0.45; tapePos.set([x, h, dz, x, h - 0.06, dz], i * 6);
+      const h = topH(x), dz = -d * 0.45; tapePos.set([x, h, dz, x, h - 0.06, dz], i * 6); tapePos.set([x, h, dz - 0.03, x, h, dz + 0.03], (cA + i * 2) * 3);
     }
     const dc = dfun ? dfun(0) : 0, dz = -dc * 0.45, dm = -dc * 0.8 * (0.45 * 0.5 + 0.75);
     tapePos.set([-0.025, netH, dz, -0.025, 0, 0, 0.025, netH, dz, 0.025, 0, 0], sA * 3);
@@ -629,8 +630,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // SW19: flower boxes along the trim of the front wall at the corners (pink and white, kept pale)
     const pts = ring(-0.12), fl = [layer('#e7b3c4', 2), layer('#f3eee6', 2), layer('#c98aa8', 2)];
     for (let i = 0; i < NP; i++) { const p = pts[i]; if (Math.abs(p[1]) < FY - 1 && Math.abs(p[0]) < FX - 1) continue; if (i % 2) continue;
-      box('bg', layer('#2b4a35', 2), p[0], p[1], 1.1, 0.5, 0.5, 0.18);
-      if (!phone) for (let k = 0; k < 3; k++) ball('bg', fl[(i + k) % 3], p[0] + (k - 1) * 0.15, p[1], 1.34, 0.12, 1, 1, 0.8, 6); }
+      const sd = sideOf(p[0] * 1.2, p[1] * 1.2);   // a box straddles the fence line: it hides with the stand behind it, as one piece
+      box('bg', layer('#2b4a35', 2), p[0], p[1], 1.1, 0.5, 0.5, 0.18).userData.side = sd;
+      if (!phone) for (let k = 0; k < 3; k++) ball('bg', fl[(i + k) % 3], p[0] + (k - 1) * 0.15, p[1], 1.34, 0.12, 1, 1, 0.8, 6).userData.side = sd; }
   }
   if (V.flags) {
     // Paris: pennants on poles along the rim (venue colours, no national or event flags)
@@ -818,10 +820,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
 
   // ================================================================ 7. merge the static buckets
+  // the bowl's side per triangle (by its centre), or per part where the part sets userData.side
+  for (const g of bucket.bg) { const P4 = g.attributes.position, n = P4.count, a = new Float32Array(n), sd = g.userData.side;
+    for (let i = 0; i < n; i += 3) { const x = (P4.getX(i) + P4.getX(i + 1) + P4.getX(i + 2)) / 3, y = -(P4.getZ(i) + P4.getZ(i + 1) + P4.getZ(i + 2)) / 3; a[i] = a[i + 1] = a[i + 2] = sd ?? sideOf(x, y); }
+    g.setAttribute('aSide', new THREE.BufferAttribute(a, 1)); }
   const fgGeo = bucket.fg.length ? mergeGeometries(bucket.fg) : null, bgGeo = mergeGeometries(bucket.bg);
-  { const P4 = bgGeo.attributes.position, n = P4.count, a = new Float32Array(n);
-    for (let i = 0; i < n; i += 3) { const x = (P4.getX(i) + P4.getX(i + 1) + P4.getX(i + 2)) / 3, y = -(P4.getZ(i) + P4.getZ(i + 1) + P4.getZ(i + 2)) / 3; a[i] = a[i + 1] = a[i + 2] = sideOf(x, y); }
-    bgGeo.setAttribute('aSide', new THREE.BufferAttribute(a, 1)); }
   const bgMesh = new THREE.Mesh(bgGeo, matBG); bgMesh.name = 'venue_bg'; props.add(bgMesh);
   // the umpire side turns with the ends, so the fg bucket lives in props (the net posts are symmetric); cricket has no fg bucket
   const hullOf = (geo, parent, name) => { if (style === 'real' || (phone && !opts.outlines)) return; /* phones: no prop outlines (2 draw calls) */ const hg = geo.clone(); hg.deleteAttribute('color'); hg.deleteAttribute('normal'); const hm = mergeVertices(hg, 1e-3); hm.computeVertexNormals(); hg.dispose();
