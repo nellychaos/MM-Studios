@@ -397,6 +397,7 @@
     const M = G.match, st = G.stats, tb = !!M.fmt.tiebreakOnly;
     return { key: G.cur.daily ? G.cur.daily.key : today(), no: G.cur.daily ? G.cur.daily.no : 0, opp: G.cur.opp, oppName: oppName(), surface: G.cur.surface, surfaceLabel: C.surfaces[G.cur.surface].label,
       won: M.winner === 0, score: tb ? [...M.points] : [M.setsWon[0], M.setsWon[1]], log: [...M.log], sets: M.sets.map(x => x.join('-')), helper: G.S.guides.label, racquet: G.S.kit.name, strings: `${G.S.kit.stringsName} ${G.S.kit.tension} lb`,
+      kit: { racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, guides: G.sel.guides || (G.cur.mode === 'daily' ? DAILY_HELPER : C.tiers[C.opponents[G.cur.opp].tier].guides) }, // the ids the server replay uses (names can change)
       stats: { winners: st.H.winners, errors: st.H.errors, aces: st.H.aces, df: st.H.df } };
   }
   // the match is over: save a ranked daily with its input log, then show the result card
@@ -926,7 +927,7 @@
     if (S && !G.paused && !G.endsAnim) {
       G.acc += dt * (G.slow ? 0.25 : 1); let n = 0;
       while (G.acc >= 1 / HZ && n < 48) {
-        while (G.queue.length) { const ev = G.queue.shift(); if (ranked()) G.inputs.push({ tick: S.tick, point: G.pointNo, ...ev }); Sim.input(S, ev); } // the input log for a later replay check
+        while (G.queue.length) { const ev = G.queue.shift(); if (ranked()) G.inputs.push({ tick: S.tick, point: G.pointNo, ms: Math.round(performance.now()), ...ev }); Sim.input(S, ev); } // the input log for a later replay check
         if (G.demo) for (const e of Sim.bot(S, { rand: G.botRand, noiseMs: 12 })) Sim.input(S, e);
         Sim.step(S); G.acc -= 1 / HZ; n++;
         if (S.ball && S.tick % 3 === 0 && (S.phase === 'play' || S.phase === 'dead')) { G.trail.push([S.ball.x, S.ball.y, S.ball.z]); if (G.trail.length > 26) G.trail.shift(); }
