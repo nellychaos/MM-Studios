@@ -102,6 +102,21 @@ Measured backgrounds (relative luminance, broadcast camera): court medians grass
 | 7.3 | Drill balls (HUD and drill result) | Good green and missed red, the same dot. | Missed is a cross. | Done |
 | 7.4 | Bounce marks, calls, feedback words, the scorebug | Pass: the marks are one colour, the calls and feedback are words, Scout is named as well as orange, the server has the ball dot and the live region. | None | Pass |
 
+## 7b. The guided first match (tutorial.js, the core guide kit; added after the merge of main)
+
+| # | Where | Finding | Fix | Status |
+|---|---|---|---|---|
+| G.1 | Step card text | The card sits on the live scene with no scrim. Its kicker ("FIRST MATCH · 1 OF 8") and goal line use `ink-3`: 4.0:1 on the plate over a bright sky (11-12 px needs 4.5:1). The title and text pass. | `ink-2` for the card's kicker and goal (local rule in `index.html`). Asked of the core for every game. | Done, Core |
+| G.2 | Step card with Larger text | The HUD is drawn at 125%, but the card took the HUD's numbers as screen pixels, so it sat in the wrong place, and its text stayed small. | The card is zoomed by the same 125% and takes the HUD's numbers; its bottom comes back in screen px. Checked on the phone view: the card clears the button column, Skip is 66 x 45 px. | Done |
+| G.3 | Skip by keyboard | Pass: Skip is a real button with a visible focus, the 4th tab stop in a match (after the three HUD buttons), and Enter skips. Space stays the toss. | None | Pass |
+| G.4 | Skip size | 36 px high (`mms-btn--sm`, core). 45 px with Larger text. | Asked of the core (with 4.3). | Core |
+| G.5 | Step dots | Done is a filled dot, not done a ring, so the shape says it too. The dots' `aria-label` sits on a plain span (core). | Asked of the core: `role="img"` on the dots. | Pass (shape), Core (label) |
+| G.6 | Screen reader | The card is a polite live region, so each new step and each mark is read. In the guided match the score line is not read (the card is the one voice, as designed). | None | Pass |
+| G.7 | Ghost hints (canvas) | The pulses and blinks run at 0.6 to 1.3 Hz on small areas: no flash risk (2.3.1 pass). With Reduce motion they still loop and pulse. | Reduce motion: the ghosts run at half speed (the timing hints still follow the sim's clock, not the animation clock). A calm mode in the core kit (steady rings, a swipe that plays once and holds) is asked of the core. | Done (half speed), Core |
+| G.8 | Ghost colours | Orange strokes (rings, arrows, the finger edge) on the court are 1.9 to 2.5:1, as the phase ring was. Captions are cream on a dark plate (4.9:1 or more). | Asked of the core: a cream or dark edge under the orange strokes, as Smash did for the phase ring. | Core |
+| G.9 | How to play, the "Guided first match" plate | "Carry on" or "Play it" was 36 px high. | The normal 48 px button (`tutorial.js`). | Done |
+| G.10 | Ghost captions with Larger text | The ghosts draw at screen points (the pad, the ball), so they are not scaled. Captions stay 13 px. | Left as it is; noted. | Open |
+
 ## 8. Sound-only cues
 
 Pass. Every sound has a picture: hits (the swing, PERFECT / LATE / FRAME), bounces (the ball and the marks), the net and a net cord (the net moves, LET), fault and out (FAULT, OUT on screen), a dive (DIVE), and the crowd and shoe squeaks (ambience only). Haptics on Android are extra.
@@ -118,10 +133,11 @@ Pass. Every sound has a picture: hits (the swing, PERFECT / LATE / FRAME), bounc
 
 ## 11. Tests (2026-10-22)
 
-- `node smash/test.js`: all 141 passed, with the new access checks (settings defaults, colour-vision distance of the ring colours, contrast of the ring edge, labels and plates, the live-region sentences).
+- After the merge of main (f6196f4): `node smash/test.js` and `node core/conformance.js`, results in the report to the game session. Before the merge: `node smash/test.js` all 141 passed, with the new access checks (settings defaults, colour-vision distance of the ring colours, contrast of the ring edge, labels and plates, the live-region sentences).
 - Keyboard only, in the in-app browser: the title (helper picker with arrows, one tab stop), Settings (every row, the three access rows, Done), Kit and match (arrows in each list, Next, the step dots, Shift+Tab, Play the match), the match (Space to toss), Esc to the pause sheet, Enter to resume.
 - 200% zoom (640 x 400): no sideways scroll on four screens. Phone view (375 x 812, touch) with Larger text and Reduce motion: title, Settings, the HUD in a match.
 - Reduce motion: the change-of-ends camera takes two values only (0 and 180 degrees), shake stays 0. The device default was checked in node with a fake `matchMedia` (the in-app browser cannot emulate `prefers-reduced-motion`).
+- The guided first match on the phone view with Larger text and Reduce motion: the card placement and size, Tab to Skip, Enter skips a step.
 - High-contrast HUD on clay: the FOOTWORK ring with its marks, the POSITION ring without them, the haloed labels.
 - The new timing ring shapes (double, dashed) were not caught on screen in the release window; they are checked by the code and the colour test only.
 - Not tested with a real screen reader (VoiceOver or TalkBack) or on a real phone.

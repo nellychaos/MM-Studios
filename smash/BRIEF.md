@@ -24,7 +24,7 @@ Scout Smash is a tennis game in the Scout family, published by MM Studios. It is
 
 ## The game today (greybox)
 
-- **Opponents (retired legends, rabbit names):** Dusty Moonballer (club hitter), Bjorn Boing (topspin baseliner), Martina Navrabbitova (lefty serve and volley), Michael Chomp (counterpuncher), Pete Hopras (big server), Steffi Grass (forehand hunter), and a ball machine for practice.
+- **Opponents (retired legends, rabbit names):** Tim Henmunch (club hitter), Bjorn Boing (topspin baseliner), Martina Netratilova (lefty serve and volley), Novak Jogovic (counterpuncher), Pete Hopras (big server), Steffi Grass (forehand hunter), and a ball machine for practice.
 - **Surfaces:** grass (London SW19), hard (Melbourne), clay (Paris).
 - **Racquets:** Cabbagehead Speed MP 100, Wilsnout Pro Stalk 97, Rabbolat Pure Hare-o 100, Prance Hyper Nibbler 110. Each has real specs (head, mass, balance, pattern, stiffness) that drive the physics.
 - **Formats:** tiebreak, short set, one set, best of three.

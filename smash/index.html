@@ -85,8 +85,9 @@
   .sm-group .mms-opt:last-child { border-bottom: 1px solid var(--mms-paper-line); }
   .sm-balls i:not(.ok) { border-radius: 0; background: var(--mms-bad); clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); } /* missed: a cross, not only red */
   #menu .sm-label, #menu .mms-hint { color: var(--mms-ink-2); } /* text on the scrim, not on a plate: ink-3 is under 4.5:1 there */
+  .mms-guide .mms-kicker, .mms-guide__goal { color: var(--mms-ink-2); } /* the step card sits on the live scene with no scrim: ink-3 is 4.0:1 there on a bright sky */
   html[data-mms-motion='reduce'] .mms *, html[data-mms-motion='reduce'] .mms-sheet-wrap, html[data-mms-motion='reduce'] .mms-sheet, html[data-mms-motion='reduce'] .mms-toast { animation: none !important; transition: none !important; }
-  html[data-mms-text='large'] #menu > .screen, html[data-mms-text='large'] .mms-sheet, html[data-mms-text='large'] .mms-toast { zoom: 1.25; } /* Larger text: the menus at 125% (the core sizes are in px) */
+  html[data-mms-text='large'] #menu > .screen, html[data-mms-text='large'] .mms-sheet, html[data-mms-text='large'] .mms-toast, html[data-mms-text='large'] .mms-guide { zoom: 1.25; } /* Larger text: the menus at 125% (the core sizes are in px) */
 </style>
 </head>
 <body>
@@ -131,6 +132,7 @@
   <section class="screen wide sm-help" id="s-howto">
     <div class="mms-col mms-col--wide" data-game="smash">
       <header class="mms-head"><button class="mms-back" data-back aria-label="Back"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Scout Smash</p><h1 class="mms-h1">How to play</h1></header>
+      <div id="tutHelp"></div>
       <div class="mms-tabs" role="tablist" id="helpTabs"><button class="mms-tab" role="tab" data-help="touch">Touch</button><button class="mms-tab" role="tab" data-help="keys">Keyboard and mouse</button></div>
       <section class="mms-plate">
         <p class="mms-kicker">The swing</p>
@@ -199,6 +201,9 @@
   <!-- the match result (not the daily) -->
   <section class="screen" id="result"><div id="resultMount"></div></section>
 
+  <!-- the end of the guided first match: the daily card -->
+  <section class="screen" id="s-tutdone"><div id="tutMount"></div></section>
+
   <!-- the drill result -->
   <section class="screen" id="s-drill"><div id="drillMount"></div></section>
 </div>
@@ -213,6 +218,8 @@
 <script src="../core/mm-studios-core.js"></script>
 <script src="../core/mm-studios-ui.js"></script>
 <script src="touch.js"></script>
+<script src="../core/mm-studios-guide.js"></script>
+<script src="tutorial.js"></script>
 <script src="game.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }

@@ -136,13 +136,16 @@
   // ---- title screen: logo, daily card, "new to" card, one orange action, three buttons, three links, publisher ----
   function title(mount, o) {
     const g = G.get(o.game), store = o.store, conn = o.conn || (store && store.conn);
+    const born = Date.now(); let acted = false; // when this screen was made; set once the player taps an action on it
     function draw() {
       const key = M.dateKey();
       let live = !!store && store.state(key) === 'live';
       // A ranked go that is not running in this page (a reload, a new page, a quit) cannot resume: it ends now, as it stood.
       // A game that shows this screen as a pause menu passes onResume, and the main button goes back to the match.
       const resumable = live && o.onResume && store.running && store.running(key);
-      if (live && !resumable && store.leave) { store.leave(key); live = false; }
+      // a go that started after this screen was made was started from it (the late redraw after store.sync): never end that one
+      const L = live ? (store.live ? store.live() : store.local && store.local.live ? store.local.live() : null) : null, startedHere = !!L && L.at >= born;
+      if (live && !resumable && !startedHere && store.leave) { store.leave(key); live = false; }
       const rec = store ? store.record(key) : null;
       mount.innerHTML = '';
       const col = el(`<div class="mms mms-col" data-game="${g.id}"></div>`);
@@ -168,7 +171,9 @@
       if (rec && store && store.result) store.result(key).then(r => { const s = card.querySelector('[data-standing]'); if (s && r && r.total > 1) s.textContent = `beat ${r.percentile}%`; });
     }
     draw();
-    if (store && store.sync) store.sync(M.dateKey()).then(() => draw()).catch(() => {});
+    // the server's answer can arrive after the player has acted (up to the request timeout): then the screen is no longer theirs
+    mount.addEventListener('click', e => { if (e.target.closest('[data-play], [data-sec], [data-link], [data-new]')) acted = true; }, true);
+    if (store && store.sync) store.sync(M.dateKey()).then(() => { if (!acted) draw(); }).catch(() => {});
     return { refresh: draw };
   }
 
@@ -208,7 +213,7 @@
     const st = { game: o.game || games[0], scope: o.scope || 'today', club: null, division: null, weekGame: games.length > 1 ? 'all' : games[0] };
     const col = el('<div class="mms mms-col" style="width:100%"></div>'); mount.innerHTML = ''; mount.append(col);
     const tabs = (items, cur, attr, sub) => `<div class="mms-tabs${sub ? ' mms-tabs--sub' : ''}" role="tablist">${items.map(([id, label]) => `<button class="mms-tab" role="tab" aria-selected="${id === cur}" data-${attr}="${esc(id)}">${esc(label)}</button>`).join('')}</div>`;
-    const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.days} ${r.days === 1 ? 'day' : 'days'}` : esc(r.summary)}</span></li>`).join('');
+    const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.days} ${r.days === 1 ? 'day' : 'days'}` : esc(r.summary) + (r.verified ? ` <span class="mms-verified" title="Score checked by a replay">${icon('check')}<span class="mms-sr">checked</span></span>` : '')}</span></li>`).join('');
     let clubs = null;
     async function draw() {
       const g = st.scope === 'week' ? null : G.get(st.game), player = conn.identity.player();
@@ -344,8 +349,21 @@
     n.addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b && !b.disabled && o.onStep) o.onStep(+b.dataset.step); });
     return n;
   }
+  // stat tiles: statTiles([[value, label], ...]) builds the .mms-stats grid (three to a row)
+  const statTiles = items => el(`<section class="mms-stats">${items.map(([v, l]) => `<div class="mms-stat"><b>${esc(v == null ? '-' : v)}</b><span>${esc(l)}</span></div>`).join('')}</section>`);
+  // a daily calendar from store.stats(today).cal: one square per day, a legend with only the states the game uses
+  function calendar(cal, o) {
+    o = o || {}; const g = o.game ? G.get(o.game) : null, today = o.today || M.dateKey();
+    const NAME = { won: 'won', lost: 'lost', left: 'left early', played: 'played', none: 'not played' };
+    const states = g && !g.hasWins ? ['played', 'left', 'none'] : ['won', 'lost', 'left', 'none'], counts = {};
+    cal.forEach(c => { counts[c.state] = (counts[c.state] || 0) + 1; });
+    const day = k => new Date(Date.parse(k)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const summary = states.filter(s => counts[s]).map(s => `${counts[s]} ${NAME[s]}`).join(', ');
+    return el(`<div class="mms-calp"><div class="mms-cal" role="img" aria-label="Last ${cal.length} days: ${esc(summary)}">${cal.map(c => `<i class="${c.state}${c.key === today ? ' today' : ''}" title="${esc(day(c.key))}: ${NAME[c.state]}${c.rec && g ? DOT + esc(g.summary(c.rec)) : ''}"></i>`).join('')}</div>
+      <p class="mms-legend" aria-hidden="true">${states.map(s => `<span><i class="${s}"></i>${NAME[s][0].toUpperCase() + NAME[s].slice(1)}</span>`).join('')}</p></div>`);
+  }
   // drawn stars (no glyphs): stars(2) = two of three lit
   const stars = (on, of, big) => el(`<span class="mms-stars${big ? ' mms-stars--big' : ''}" role="img" aria-label="${on} of ${of || 3} stars">${Array.from({ length: of || 3 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`);
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, BUG };
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, BUG };
 })(typeof window !== 'undefined' ? window : globalThis);

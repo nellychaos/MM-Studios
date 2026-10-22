@@ -5,6 +5,7 @@ import { createBallHero, ballFor } from '../ball_hero.js';
 const HERO = {}; // cached hero renders (dataURL) per bat id
 import { createHUD } from './hud.js';
 import { overs } from './innings.js';
+import { createFirstMatch } from './firstmatch.js'; // v27.3 the guided first match (the Smash pattern)
 // Scout Sixes menus v2: "the broadcast in your feed" (brief §8, Board D).
 // Dark plates over the live venue, cream scorecard paper for lists, orange = Scout + the one primary action.
 // Official Scout silhouette only (faceless, unaltered). Publisher credit (v25.1): MM ears mark + 'Published by MM Studios', loading screen and Settings > About only; never the wordmark.
@@ -73,11 +74,18 @@ export function createMenu(opts) {
     state.screen = name; render(); armBack();
     requestAnimationFrame(() => { const el = root.querySelector('.ss-screen.on .ss-cta, .ss-screen.on .mms-opt[aria-checked="true"], .ss-screen.on .is-sel'); if (el) el.focus({ preventScroll: true }); });
   }
+  const FM = createFirstMatch();
+  function startFirstMatch(fresh) { if (!FM) return; state.mode = 'guided'; startGame({ mode: 'guided', venue: 'nets', attack: ['machine'], helper: 'Coach', tier: 'beginner' }); FM.start(fresh); }
+  if (FM) FM.onFinish(() => { state.mode = 'daily'; if (window.__sixesQuit) window.__sixesQuit(); go('title'); if (!MUI || !MUI.sheet) return;
+    MUI.sheet({ title: 'First match done', body: (b, close) => { b.innerHTML = `<p class="mms-p">You have the basics: footwork, timing, aim, leaving and running.</p>
+      <p class="mms-p">The Daily Field is 12 balls and 3 wickets, the same deliveries for every batter today. Your first go is the ranked one. Later goes today are practice.</p>
+      <button class="mms-cta" data-fm-daily>Play today's Daily Field</button><button class="mms-btn mms-btn--ghost mms-btn--block" data-fm-close>Back to the title</button>`;
+      b.querySelector('[data-fm-daily]').onclick = () => { close(); startDaily(); }; b.querySelector('[data-fm-close]').onclick = () => close(); } }); });
   function startGame(extra = {}) {
     const s = state.settings;
     const C = getC(), payload = { mode: state.mode, tier: HELPERS[state.helper], helper: state.helper, attack: C.tiers[state.tier].bowlers, /* v27.2 the nets take the Bowling choice too (Beginner: the machine) */ venue: state.venue, bat: state.bat, scheme: s.scheme, quality: s.quality, camera: s.camera,
       sensitivity: s.sensitivity, sound: s.sound, volMaster: s.volMaster, volSfx: s.volSfx, volCrowd: s.volCrowd, volCalls: s.volCalls, ...extra };
-    if (store) {
+    if (store && payload.mode !== 'guided') { // the first match keeps the player's own choices
       store('ss_tier', state.tier); if (payload.mode !== 'daily') store('ss_venue', payload.venue); store('ss_bat', payload.bat); store('ss_helper', state.helper);
       store('ss_scheme', payload.scheme); store('ss_quality', payload.quality); store('ss_cam', payload.camera); store('ss_sens', String(payload.sensitivity));
       store('ss_sound', payload.sound ? '1' : '0'); store('ss_vol_master', String(payload.volMaster)); store('ss_vol_sfx', String(payload.volSfx));
@@ -138,7 +146,7 @@ export function createMenu(opts) {
   function mountTitle() {
     const el = root.querySelector('#ss-core-title'); if (!el) return;
     MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, onPlay: startDaily, onBoard: () => go('leaderboard'), afterCard: (slot, d) => { if (!d.live) slot.innerHTML = helperHTML(); },
-      newTo: (!S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { text: 'The Tutorial walks you through every major shot in the nets.', label: 'Start the Tutorial', onClick: () => act('tut-prompt-yes') } : null,
+      newTo: FM ? (c => c && Object.assign({}, c, { onClick: () => startFirstMatch(false) }))(FM.titleCard(mstore && mstore.history ? mstore.history(30).length : 0)) : (!S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { text: 'The Tutorial walks you through every major shot in the nets.', label: 'Start the Tutorial', onClick: () => act('tut-prompt-yes') } : null, // v27.3 the first match; the nets Tutorial stays under How to bat
       secondary: [{ label: 'Nets', onClick: () => act('mode-nets') }, { label: 'Boards', onClick: () => act('leaderboard') }, { label: 'Team sheet', onClick: () => act('modes') }],
       links: [{ label: 'How to bat', onClick: () => act('howto') }, { label: 'Tutorial', onClick: () => act('tutorial') }, { label: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } }, { label: 'Settings', onClick: () => act('settings') }] });
   }
@@ -324,6 +332,7 @@ export function createMenu(opts) {
       <div class="ss-howto">${shotMapHTML()}</div>
       <h2 class="ss-h2" style="margin:14px 0 6px">How to play each shot</h2>
       <div class="ss-shotcards">${shotCardsHTML()}</div>
+      ${FM ? `<section class="mms mms-plate mms-spread" style="margin-top:14px"><div class="mms-grow"><p class="mms-h3">First match</p><p class="mms-p mms-small">A guided match of about two minutes: footwork, timing, aim, leaving, running and an over.</p></div><button class="mms-btn mms-btn--sm" data-act="fm-again">${FM.status() === 'part' ? 'Carry on' : 'Play it'}</button></section>` : ''}
       <div class="ss-actions"><button class="ss-cta" data-act="back-howto">Got it</button></div>
     </div></div>`;
   }
@@ -418,6 +427,7 @@ export function createMenu(opts) {
   const BACK = { mode: 'title', venue: 'mode', bowler: 'venue', batpick: 'bowler', leaderboard: 'title', result: 'title' };
   function act(a, t) {
     if (a === 'play-daily') startDaily();
+    else if (a === 'fm-again') startFirstMatch(FM.status() !== 'part');
     else if (a === 'step') { if (FLOW.indexOf(t.dataset.step) < FLOW.indexOf(state.screen)) go(t.dataset.step); }
     else if (a === 'howmode') { state.howMode = t.dataset.mode; render(); }
     else if (a === 'helper') { state.helper = t.getAttribute('data-helper'); store && store('ss_helper', state.helper); render(); }

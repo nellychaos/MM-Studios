@@ -3,7 +3,7 @@
 const C = require('../config.js'), Sim = require('../sim.js');
 const surf = process.argv[2] || 'hard';
 const q = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.floor((b.length - 1) * p)]; };
-for (const opp of ['dusty', 'borg', 'martina', 'chomp', 'pete', 'steffi']) {
+for (const opp of Object.keys(C.opponents).filter(k => !C.opponents[k].machine).sort((a, b) => Object.keys(C.tiers).indexOf(C.opponents[a].tier) - Object.keys(C.tiers).indexOf(C.opponents[b].tier))) {
   const z = [], v = [], spin = [], shots = {}, rand = Sim.rng(3);
   for (let i = 0; i < 60; i++) {
     const S = Sim.create(C, { seed: 4000 + i, opp, surface: surf, server: i % 2 ? 'H' : 'O', side: i % 4 < 2 ? 'deuce' : 'ad' });
