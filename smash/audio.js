@@ -40,6 +40,7 @@
     // bounce: each surface has its own sound
     A.bounce = (v, surface) => {
       if (!ok()) return; const at = t0(), L = Math.min(1, 0.15 + v / 28);
+      if (surface === 'carpet') { burst(at, 'lowpass', 760, 0.9, 0.45 * L, 0.04); tone(at, 'sine', 210, 130, 0.35 * L, 0.05); return; } // indoor carpet: a dull, soft thud
       if (surface === 'grass') { burst(at, 'lowpass', 520, 0.8, 0.5 * L, 0.05); tone(at, 'sine', 150, 90, 0.35 * L, 0.06); }
       else if (surface === 'clay') { burst(at, 'lowpass', 900, 0.6, 0.55 * L, 0.08); burst(at + 0.005, 'bandpass', 3200, 1, 0.12 * L, 0.05); tone(at, 'sine', 170, 110, 0.25 * L, 0.05); }
       else { burst(at, 'bandpass', 1400, 1.5, 0.5 * L, 0.03); tone(at, 'sine', 270, 180, 0.4 * L, 0.04); }
@@ -51,6 +52,8 @@
     A.toss = () => { if (!ok()) return; const at = t0(); const f = burst(at, 'bandpass', 600, 1.5, 0.08, 0.22); f.frequency.exponentialRampToValueAtTime(1300, at + 0.22); };
     A.squeak = (surface, hard) => { // shoes: squeak on hard court, scrape on clay, nothing on grass
       if (!ok()) return; const at = t0(); if (at - lastSqueak < 0.18) return; lastSqueak = at;
+      if (surface === 'nyc') surface = 'hard'; // New York plays and sounds like hard court; carpet barely squeaks
+      if (surface === 'carpet') { burst(at, 'bandpass', 2400, 1.2, 0.04 * hard, 0.06); return; }
       if (surface === 'hard') { const o = tone(at, 'sine', 2100 + Math.random() * 300, 2900, 0.06 * hard, 0.09); const vib = ac.createOscillator(); vib.frequency.value = 45; const vg = ac.createGain(); vg.gain.value = 120; vib.connect(vg); vg.connect(o.frequency); vib.start(at); vib.stop(at + 0.1); }
       else if (surface === 'clay') burst(at, 'bandpass', 1800, 0.8, 0.12 * hard, 0.18);
     };
