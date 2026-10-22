@@ -7,7 +7,8 @@ import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from 
 import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
 import { installPerfOverlay } from './venues/perf.js';
 import { buildMachine } from './venues/nets.js';
-import { buildCastItem } from './cast3d.js'; import { setCastBuilder } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items // the Grok bowling machine (v27.2: the venue3d nets had none)
+import { buildCastItem } from './cast3d.js'; import { setCastBuilder, castItemOn } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items
+import { UNLOCKS } from './progress.js'; // Scout's unlocked looks (the locker) // the Grok bowling machine (v27.2: the venue3d nets had none)
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
 import { createNetsUI } from './ui/nets.js';
@@ -146,7 +147,7 @@ function bootActors() {
   bowlerDir = createBowler(scene, t3, playerBlob); window.__bowlerDir = bowlerDir;
   scout = useScoutMesh() ? buildScoutMesh() : buildScout(); scene.add(scout.group);
   scoutShadow = playerBlob(0.45); scene.add(scoutShadow);
-  if (rigReady()) { batter = makeRabbit(scene, 'scout'); scout.group.visible = false; } // the new rig bats; the old rabbit only supplies the stance spot
+  if (rigReady()) { batter = makeRabbit(scene, 'scout'); scout.group.visible = false; if (window.__sixesWear) window.__sixesWear(); } // the new rig bats; the old rabbit only supplies the stance spot
 }
 // ---------- the batter on the shared rig: the stroke clip for the sim's stroke, timed by the sim, the bat warped onto the ball ----------
 let batter = null, batKey = '';
@@ -169,6 +170,9 @@ function runBatter(R, dt) {
   else { if (moving) runSt.heading = R.sv < 0 ? -Math.PI / 2 : Math.PI / 2; const rc = moving ? runCycle(batter, dt, Math.abs(R.sv), true) : null; clip = rc ? rc.clip : 'bat_stance'; time = rc ? rc.time : null; }
   placeRabbit(batter, scout.group.position, runSt.heading); animate(batter, dt, { clip, time });
 }
+// Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
+window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
+  for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && UNLOCKS.find(u => u.id === id); castItemOn(batter, U ? U.item : null, THREE, slot); } };
 function updateBatter(G, S, C, dt) {
   const b = S.bat, sw = b.swing, hz = C.hz, meta = rigMeta(), heading = Math.PI / 2; // faces the bowler (world +Y)
   setBat(C.batId || C0.batId);
@@ -186,7 +190,8 @@ function updateBatter(G, S, C, dt) {
     clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
   else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { clip = 'cover_drive'; time = Math.min(0.35, Math.max(0, (S.tick - S.releaseTick) / hz + 0.15) * 0.6); } // the backlift as the bowler lets go
   const after = S.phase === 'done' && reactStart ? (performance.now() - reactStart) / 1000 : 0; // a six: the bat goes up once the stroke has finished
-  if (after > 0.9 && /SIX/.test((S.result && S.result.how) || '') && hasClip(batter, 'celebrate_bat')) { clip = 'celebrate_bat'; time = Math.min(after - 0.9, 1.5); contact = null; warp = false; } // holds between the wave and the lower
+  const celClip = (window.__sixesProgress && window.__sixesProgress.wearing('celebrate') === 'cel_jump') ? 'celebrate' : 'celebrate_bat'; // the six celebration from the locker
+  if (after > 0.9 && /SIX/.test((S.result && S.result.how) || '') && hasClip(batter, celClip)) { clip = celClip; time = Math.min(after - 0.9, 1.5); contact = null; warp = false; } // holds between the wave and the lower
   placeRabbit(batter, { x, y, z: 0 }, heading);
   const look = S.phase === 'runup' ? t3(0.6, -C.stumpsY, 1.8) : t3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z));
   animate(batter, dt, { clip, time, contact, warp, look: sw ? null : look });
