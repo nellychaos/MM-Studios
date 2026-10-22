@@ -30,6 +30,7 @@
   const seedFor = n => G.dailyCur ? (G.dailyCur.seed + n * 7919) >>> 0 : (G.seedBase ?? C.seed) + n * 7919 + tierIds.indexOf(G.tier) * 104729;
   const bowlerFor = n => { const L = G.attack || C.tiers[G.tier].bowlers; return L[n % L.length]; };
   function newBall() {
+    if (G.ranked && G.rankedBalls > 0 && !C.nets && (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets)) { G.rankedDone = true; return; } // this ranked innings is over: no new innings, and the log stops (replay.js); the daily's own start (G.rankedBalls 0) still resets
     if (!C.nets && (G.ball >= C.ballsPerInnings || G.wkts >= C.wickets)) { G.ball = 0; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G.onStrike = 0; }
     G.ballTrail = [];
     const seed = seedFor(G.ball); let bw = bowlerFor(G.ball);
@@ -45,7 +46,7 @@
     G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
   }
   // every input goes through here; in a ranked daily it is logged with its sim tick for a later server replay (core/CORE.md)
-  function send(ev) { if (!G.S) return; if (G.ranked && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
+  function send(ev) { if (!G.S) return; if (G.ranked && !G.rankedDone && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
   window.__sixesSend = send; // tests drive a ranked innings through the same path (replay.js checks it on the server either way)
   function predFor(hx, sw) { const q = Math.round(hx * 10) / 10, lh = !!(sw && Sim.legHoriz(C, q, sw)); const k = String(q) + (lh ? 'L' : ''); if (!G.predCache[k]) G.predCache[k] = Sim.predict(C, G.seedNow, G.bwNow, q >= 0 ? 'front' : 'back', q, lh ? sw : undefined); return G.predCache[k]; } // v22: pull/hook use their forward contact plane
   G.predFor = predFor;
@@ -214,7 +215,7 @@
     if (S.result && S.result.how !== 'NETS') lines.push(S.result.how + (S.result.runs ? ` +${S.result.runs}` : ''));
     G.fb = { lines, col, t: performance.now(), out: S.result && S.result.out };
   }
-  function score(S) { const prac = !!C.nets; G.ball++; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.onResult(S); progress(); announce(S); }
+  function score(S) { const prac = !!C.nets; G.ball++; if (G.ranked) G.rankedBalls = (G.rankedBalls || 0) + 1; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.onResult(S); progress(); announce(S); }
   // the live region (index.html #ss-sr): one sentence after each ball, for screen readers
   function announce(S) { const el = document.getElementById('ss-sr'); if (!el || G.attract || !S.result) return; const r = S.result, how = String(r.how || '').toLowerCase().replace(/\s*\(.*\)/, '');
     const call = r.out ? 'Out, ' + how + '.' : r.runs === 6 ? 'Six.' : r.runs === 4 ? 'Four.' : r.runs > 0 ? r.runs + (r.runs === 1 ? ' run.' : ' runs.') : (S.bat && S.bat.leave ? 'Left alone.' : 'No run.');
@@ -570,7 +571,7 @@
     if (payload.quality) { G.quality = payload.quality; if (window.__setStadiumQuality) window.__setStadiumQuality(payload.quality); }
     if (payload.camera) { const i = PRESETS.findIndex(p => p.id === payload.camera); if (i >= 0) { G.camIdx = i; store('ss_cam', PRESETS[i].id); } }
     G.mode = payload.mode || 'innings'; G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
-    G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
+    G.rankedDone = false; G.rankedBalls = 0; G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
     if (G.ranked) { G.slow = false; G.assist = false; G.debug = false; demo = false; } // a ranked daily: no slow motion, no demo bot, no debug panel
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');
     if (G.netsUI && C.nets && payload.drill !== undefined) { const ns = G.netsUI.state; if (payload.drill) { ns.mode = 'drill'; ns.drill = payload.drill; } else ns.mode = 'random'; } // the practice menu picks the drill
