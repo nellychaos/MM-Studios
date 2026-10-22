@@ -16,7 +16,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
-| `conformance.js` | `node core/conformance.js`: the device rules (71 checks) |
+| `conformance.js` | `node core/conformance.js`: the device rules (73 checks) |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -59,6 +59,7 @@ Each game defines:
 | `launch` | `2026-10-20` (Daily #1) |
 | `pickSalt`, `seedSalt` | Smash keeps the salts it already used, so its dailies did not change |
 | `rules` | `{ to: 7, by: 2 }` |
+| `liveUrl` | The game's own address until the games share one domain (the hub links there) |
 | `describe(pick)` | Today's challenge: `{ headline: 'Steffi Grass', context: 'Hard court · Melbourne', label: 'Daily Tiebreak', opp, surface, firstServer }` |
 | `rankKey(rec)` | One number, higher is better. Smash: wins, then the margin, then fewer unforced errors |
 | `summary`, `headline`, `subline`, `context`, `result`, `strip` | How the result reads on boards, the result card and the share text |
@@ -68,6 +69,8 @@ Each game defines:
 `MMStudiosGames.today('smash')` gives today's daily for any page.
 
 **Changing a daily pool.** Smash keeps its opponents in `daily.pools`, a list of `{ from, pool, surfaces }`. A day uses the last entry whose `from` is on or before it, so a new pool never changes a past day. To add opponents: append an entry with a `from` date that is still in the future when the change is live in every place (the game, the hub, the server), usually the next Monday UTC. Never edit or remove an old entry. `smash/config.js` must hold the same list, and `smash/daily.js` must choose the pool the same way; conformance compares all three and proves that a new entry keeps every earlier day.
+
+**Sixes bowler names:** `cast` (by bowler type) and `castAt` (a ground's own bowlers), checked against `sixes/prototype/src/formats.js`; `describe` returns `bowlers`, for example 'Dale Burrow and Shane Lawn'.
 
 **Sixes Daily Field** (Nelson, 2026-10-21): the date fixes the ground (`kolkata`, `nw8`, `mcg`) and a two-bowler attack, the same for every batter. The player picks only the bat and the helper level. Pro and Assisted boards, as in Smash. `describe` returns `{ ground, attack, headline: '12 balls, 3 wickets', context: 'Melbourne Test', label: 'Daily Field' }`. The record is `{ key, no, runs, wkts, balls, ground, venueLabel, bowlerName, bat, helper, log }`, where `log` has one entry per ball: the runs, `'W'` for a wicket, or `'W<n>'` for a wicket after n completed runs (a run-out, for example `'W2'`). The strip shows `W2`. An innings ends at 12 balls or 3 wickets. In `sixes/config.js` (branch `sixes`) the grounds are the keys of `venues` (`kolkata`, `nw8`, `mcg`, plus `nets`), the bowler types are the keys of `bowlers`, and each ball's seed is the daily seed + ball number x 7919. When that file reaches `main`, conformance gets a drift check against it, as Smash has.
 
