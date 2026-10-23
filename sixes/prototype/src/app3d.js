@@ -126,7 +126,7 @@ const ballShadow = blob(0.22, 0.85); scene.add(ballShadow);
 // callers move and hide as before; syncBlobs() copies the visible stand-ins into the instanced mesh just before the render
 const blobProxies = [], _bm = new THREE.Matrix4(), _bs = new THREE.Vector3();
 const blobMesh = (() => { const t = canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
-  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), 24); m.renderOrder = 1; m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), 24); m.renderOrder = 1; m.frustumCulled = false; m.count = 0; m.name = 'playerShadows'; /* tools/pitch_ghost.mjs finds the drawn shadows by this name */ scene.add(m); return m; })();
 function playerBlob(r) { const o = new THREE.Object3D(); o.position.z = 0.02; o.userData.r = r; blobProxies.push(o); return o; }
 function syncBlobs() { let n = 0; for (const o of blobProxies) { if (!o.visible || !o.parent || n >= blobMesh.instanceMatrix.count) continue; _bm.compose(o.position, o.quaternion, _bs.copy(o.scale).multiplyScalar(o.userData.r)); blobMesh.setMatrixAt(n++, _bm); }
   blobMesh.count = n; blobMesh.instanceMatrix.needsUpdate = true; window.__blobs = n; }
@@ -139,7 +139,7 @@ const BALL_VIS = 1.6;
 // v27.2 the nets bowling machine at the bowler's crease, where the Grok nets ground had it; the nets show it while 'Machine' is on
 const netsMachine = buildMachine(THREE); netsMachine.position.copy(t3(0.6, C0.releaseY - 0.35, 0)); netsMachine.visible = false; scene.add(netsMachine);
 window.__netsSetMachine = on => { netsMachine.visible = !!on; };
-let scoutShadow = null; const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
+let scoutShadow = null; const _shv = new THREE.Vector3(); const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
 // the bowler's-end stumps: the kit set, static (the striker's end above keeps its physics for the bowled clatter). The kit is Y-up.
 const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group); if (matchMedia('(pointer: coarse)').matches) farStumps.group.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.BackSide) o.visible = false; });
 function bootActors() {
@@ -397,7 +397,7 @@ window.__render3d = (G, cam, C) => {
     look = (inp.swing && inp.t > inp.swing.t - 0.1 && inp.contactSim) ? t3(...inp.contactSim) : t3(0.5, -C.stumpsY, 2.1); } // watch the bowler's hand, then the ball onto the bat
   else { label.style.display = 'none'; contactMarker.visible = false; const p = cam.eye, q = cam.tgt; camera.position.copy(t3(p[0], p[1], p[2])); camera.fov = cam.fov; camera.up.set(...((window.__PRESETS && window.__PRESETS[G.camIdx] && window.__PRESETS[G.camIdx].top) ? [0, 1, 0] : [0, 0, 1])); camera.lookAt(t3(q[0], q[1], q[2])); camera.updateProjectionMatrix();
     look = (S.phase === 'flight' || S.phase === 'runup') ? t3(S.ball.x, S.ball.y, S.ball.z) : (inp.contactSim ? t3(...inp.contactSim) : t3(S.ball.x, S.ball.y, S.ball.z)); }
-  if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); } // the shared rig
+  if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); if (scoutShadow && batter.bones.hips) { batter.bones.hips.getWorldPosition(_shv); scoutShadow.position.set(_shv.x, _shv.y, 0.02); } } // the shared rig; Scout's shadow under the rig's hips (the old Scout it followed stays at the crease when the rig runs)
   else if (batter && viewer.on) { scout.group.visible = false; batter.holder.visible = true; viewerRig(C, dt); } // v27.1 the pose viewer shows the same rig and clips as the game
   else { scout.group.visible = true; if (batter) batter.holder.visible = false; if (scout.hero) idlePre(scout, fr, S, C); applyFrame(scout, fr, dt, look); if (scout.hero) idlePost(scout, fr, S, C, dt); } // v24 character layer (scout_idle.js)
   const dbg = viewer.on && !batter && !url.has('nodbg'); /* the swing plane and face arrows belong to the old rabbit's frame */ for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;

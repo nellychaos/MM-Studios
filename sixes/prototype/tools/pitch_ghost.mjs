@@ -4,6 +4,7 @@
 //      meshes stay hidden; its skeleton is frozen at the ground's centre, so a shown old mesh is a ghost in the middle of the pitch)
 //   2. nobody else on the pitch strip: between the popping creases and within 1.5 m of the middle stump line, before the ball is hit,
 //      only the bowler, the two batters and the bowler's-end umpire may stand
+//   3. every drawn shadow lies under a character, and no shadows stack on one spot
 // Scenes: the title demo, free play on every ground with every kind of bowler (each field setting, keeper up and back, the keeper view
 // after a ball that is left), the nets with the machine and the first match; desktop and phone.
 //   node tools/pitch_ghost.mjs [url] [--phone|--desktop] [--quick]   (url default http://127.0.0.1:8793/sixes/prototype/index.html?debug)
@@ -34,14 +35,24 @@ const PAGE = `(${function () {
       if (a.pitch || (S && S.hit)) return;
       if (o.isSkinnedMesh && o.skeleton && o.skeleton.bones[0]) o.skeleton.bones[0].getWorldPosition(v); else o.getWorldPosition(v);
       if (Math.abs(v.x) < 1.5 && Math.abs(v.y) < strip && v.z < 3) bad.push('on the pitch: ' + a.who + ' (' + (o.name || o.type) + ') at ' + v.x.toFixed(1) + ', ' + (-v.y).toFixed(1)); });
+    // 3. every drawn shadow lies under a character (the hips, within 0.9 m), and no two shadows stack on one spot (09a9f65: ten
+    //    fielder shadows read the old frozen skeleton and stacked as a black circle at the ground's centre)
+    let blobs = null; window.__r3scene.traverse(o => { if (o.isInstancedMesh && (o.name === 'playerShadows' || (!o.name && o.geometry.type === 'PlaneGeometry' && o.count === window.__blobs && o.material.transparent))) blobs = o; }); // builds before the name: the plane instanced mesh with __blobs instances
+    if (blobs) { const hips = [], m4 = new (window.__r3scene.matrix.constructor)(), p = new (window.__r3scene.position.constructor)(), pts = [];
+      for (const a of actors) { const b = a.f.rig && a.f.rig.bones.hips; /* hidden or culled actors too: a culled fielder keeps his shadow off screen */ if (b) b.getWorldPosition(p); else a.f.group.getWorldPosition(p); hips.push([p.x, p.y]); }
+      for (const R of window.__rigs || []) if (R.kind === 'scout' && vis(R.holder)) { (R.bones.hips || R.root).getWorldPosition(p); hips.push([p.x, p.y]); }
+      for (let i = 0; i < blobs.count; i++) { blobs.getMatrixAt(i, m4); p.setFromMatrixPosition(m4); pts.push([p.x, p.y]);
+        const d = Math.min(...hips.map(h => Math.hypot(h[0] - p.x, h[1] - p.y))); if (!(d < 0.9)) bad.push('shadow ' + i + ' under nobody: ' + p.x.toFixed(1) + ', ' + (-p.y).toFixed(1) + ' (nearest character ' + d.toFixed(1) + ' m)'); }
+      const close = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) < 0.05) close.push(i + '+' + j);
+      if (close.length > 1) bad.push('shadows stacked on one spot: ' + close.slice(0, 4).join(', ')); }
     return [...new Set(bad)]; };
 }})()`;
 
 const SCENES = [['english', 'quick'], ['aussie', 'express'], ['english', 'trundler'], ['aussie', 'machine'], ['subcontinent', 'offspin'], ['subcontinent', 'legspin'], ['village', 'clubspin'], ['bridgetown', 'bouncer'], ['aussie', 'mystery']];
-const RUN = (scenes, balls) => `(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), G = window.__G, M = window.__scoutMenu, out = [];
-  for (let i = 0; i < 400 && !(window.__r3scene && G && G.S && window.__fieldDir && window.__castDir && window.__bowlerDir); i++) await w(25);
-  ${PAGE}; const watch = async (name, ms) => { const t0 = performance.now(); let n = 0; while (performance.now() - t0 < ms) { const b = window.__ghostScan(); n++; for (const x of b) out.push(name + ': ' + x); await w(120); } return n; };
-  let scans = await watch('title demo', ${quick ? 3000 : 8000});
+const RUN = (scenes, balls) => `(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), G = window.__G, out = [];
+  for (let i = 0; i < 800 && !(window.__r3scene && G && G.S && window.__fieldDir && window.__castDir && window.__bowlerDir && window.__scoutMenu); i++) await w(25);
+  const M = window.__scoutMenu; ${PAGE}; const watch = async (name, ms) => { const t0 = performance.now(); let n = 0; while (performance.now() - t0 < ms) { const b = window.__ghostScan(); n++; for (const x of b) out.push(name + ': ' + x); await w(120); } return n; };
+  let scans = await watch('title demo', ${quick ? 3000 : 20000}); // the demo batter hits and runs
   for (const [venue, bw] of ${JSON.stringify(scenes)}) { M.startGame({ mode: 'free', venue, attack: [bw], tier: 'advanced', camera: 'behind' }); let done = 0, last = null; const t0 = performance.now();
     while (done < ${balls} && performance.now() - t0 < 40000) { const S = G.S; if (S !== last && S && S.phase === 'done') { last = S; done++; for (const x of window.__ghostScan()) out.push(venue + '/' + bw + ': ' + x); scans += await watch(venue + '/' + bw, 1800); if (window.__newBall) window.__newBall(); } else { for (const x of window.__ghostScan()) out.push(venue + '/' + bw + ': ' + x); scans++; await w(120); } } }
   M.startGame({ mode: 'nets', venue: 'nets', attack: ['machine'], tier: 'beginner', helper: 'Coach' }); scans += await watch('nets', ${quick ? 3000 : 8000});
@@ -70,6 +81,6 @@ async function run(device) {
 let fails = 0;
 for (const d of devices) { const r = await run(d);
   if (r.bad.length) { fails++; console.log(`FAIL ${d}: ${r.bad.length} problems in ${r.scans} scans`); for (const b of r.bad.slice(0, 20)) console.log('  ' + b); }
-  else console.log(`PASS ${d}: no old rabbit shown and nobody else on the pitch strip (${r.scans} scans)`);
+  else console.log(`PASS ${d}: no old rabbit shown, nobody else on the pitch strip, every shadow under a character (${r.scans} scans)`);
   if (r.errs.length) { fails++; console.log(`FAIL ${d}: page errors`, r.errs.slice(0, 3)); } }
 console.log(fails ? 'PITCH GHOST CHECK FAILED' : 'PITCH GHOST CHECK PASS'); process.exitCode = fails ? 1 : 0;
