@@ -11,8 +11,9 @@ const r3 = v => Math.round(v * 1000) / 1000;
 // a top-level block of a source file, by bracket matching from its first line
 function block(s, start, o = '{', c = '}') { const i = s.indexOf(start); if (i < 0) throw new Error('no ' + start); let d = 0, j = s.indexOf(o, i); for (; j < s.length; j++) { if (s[j] === o) d++; else if (s[j] === c && --d === 0) break; } return s.slice(i, j + 1); }
 
-// 1. the field: every Grok ground, bowler and over gives the Grok build's layout (names, spots, kinds, the keeper up or back)
-let n = 0; for (const [key, want] of Object.entries(GROK.field)) { const [venue, b, over] = key.split('/'); const C = JSON.parse(JSON.stringify(Sim.applyVenue(C0, venue))); C.fieldOver = +over;
+// 1. the field: every Grok ground, bowler and over gives the Grok build's layout (names, spots, kinds, the keeper up or back) at the
+// Grok rope (60 m); since 2026-10-23 each ground has its own rope and the deep spots move with it (checked below: inside the rope)
+let n = 0; for (const [key, want] of Object.entries(GROK.field)) { const [venue, b, over] = key.split('/'); const C = JSON.parse(JSON.stringify(Sim.applyVenue(C0, venue))); C.fieldOver = +over; C.boundaryR = 60;
   const got = Sim.fieldLayout(C, b).map(f => [f.n, r3(f.x), r3(f.y), f.kind, !!f.up]); ok(JSON.stringify(got) === JSON.stringify(want), `field ${key} is the Grok layout`); n++; }
 ok(n === 54, `54 Grok field layouts checked (${n})`);
 // the new bowlers and grounds: legal fields (Law 28.4 and 28.5, the T20 circle, no overlaps), every deep fielder inside the ground's rope
@@ -71,9 +72,8 @@ ok(FUR.umpire[0] === '#bfb3a7', 'the umpires are oat-grey (Grok TOK.oat)'); ok(!
 ok(/keeperGloves\(f\.rig\)/.test(src('./src/fielders.js')) && /umpireDress\(f\.rig\)/.test(src('./src/cast.js')), 'the keeper\'s gloves and the umpire\'s coat are on the rig');
 
 // 7. no line comment swallows code (40eb30e lost G.attack, G.helper, G.dailyCur and G.ranked this way). The Grok build's own case is listed.
-const KNOWN = ['v24: below the nets chip / speed panel on portrait phones circ(ctx', // main.js drawTell: the release-cam backdrop (Grok, kept as found)
-  'dead bat: ball pushed down into the pitch B.bounced = false;']; // sim.js: Grok physics; a fix changes the sim and the replay of past dailies (for Nelson)
-for (const f of ['main.js', 'sim.js', 'config.js', 'replay.js', ...['app3d', 'fielders', 'bowler', 'cast', 'rig', 'dress', 'progress', 'cast3d'].map(x => `src/${x}.js`), ...['menu', 'firstmatch', 'hud', 'stats', 'placement', 'tutorial', 'nets', 'card'].map(x => `src/ui/${x}.js`)]) {
+const KNOWN = []; // the Grok build's two cases (main.js drawTell, sim.js dead bat) are fixed (Nelson 2026-10-23)
+for (const f of ['main.js', 'sim.js', 'config.js', 'replay.js', 'qa_core.js', 'test.js', 'progress.test.mjs', 'placement.test.mjs', ...['app3d', 'fielders', 'bowler', 'cast', 'rig', 'dress', 'progress', 'cast3d'].map(x => `src/${x}.js`), ...['menu', 'firstmatch', 'hud', 'stats', 'placement', 'tutorial', 'nets', 'card'].map(x => `src/ui/${x}.js`)]) {
   src('./' + f).split('\n').forEach((line, i) => { let q = null, esc = false;
     for (let j = 0; j < line.length - 1; j++) { const c = line[j]; if (esc) { esc = false; continue; } if (c === '\\') { esc = true; continue; } if (q) { if (c === q) q = null; continue; }
       if (c === '"' || c === "'" || c === '`') { q = c; continue; } if (c === '/' && line[j + 1] === '*') { const e = line.indexOf('*/', j + 2); if (e < 0) break; j = e + 1; continue; }

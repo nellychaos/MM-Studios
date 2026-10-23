@@ -11,7 +11,7 @@ The original is the Grok bot's source of the live build, commit `492edc5` ("the 
 - **The first match's step card covered the bowler on phones.** The new card ignored the Grok rule that no overlay sits on the protected corridor (the pitch and the run-up). It now finds a spot clear of the corridor, drops its text when it must, and waits for the end of the ball when nothing fits. The nets lessons were already clear.
 - **A high-severity bug on main, found by this audit.** In `main.js` a line comment swallowed the code that sets the attack, the helper, the Daily Field and the ranked flag (`40eb30e`, the progression commit). On main, a Daily Field is not ranked and the bowling choice is ignored. It is not on the live site (the live build is `778d926`). It is fixed on this branch. **Do not deploy main without this branch.**
 
-Counts: 52 rules. 31 kept, 9 lost and restored, 4 wrong and fixed, 8 changed on purpose (marked). The section "Not in the original" lists 2 rules that the Grok build never had.
+Counts at the audit: 52 rules. 31 kept, 9 lost and restored, 4 wrong and fixed, 8 changed on purpose (marked). After Nelson's answers of 2026-10-23, rules 20, 31, 51 and 52 are also fixed. The section "Not in the original" lists 2 rules that the Grok build never had.
 
 ## The table
 
@@ -45,7 +45,7 @@ Status: **kept** (the same as Grok), **lost, restored** (Grok had it, main did n
 | 17 | Keeper takes a missed ball | Present, take at 0.18 s, hug, stand | The crouch loop, no take | **lost, restored**: keeper_take, timed to the ball |
 | 18 | Keeper's gloves | Team blue gloves on both hands | None (on the hidden old rabbit) | **lost, restored** on the rig's paws |
 | 19 | Fielding side colour | White rabbits (`TOK.white` #f7f4ef) | Tan (#d9cfc4), close to the umpires | **lost, restored** |
-| 20 | No headbands | "NO headbands on any rabbits" | Fielders and bowlers wear caps, sun hats and headbands on desktop (v27.3 cast items) | changed (cast items for parity), **for Nelson** |
+| 20 | No headbands | "NO headbands on any rabbits" | Fielders and bowlers wear caps, sun hats and headbands on desktop (v27.3 cast items) | **restored for the fielders** (Nelson 2026-10-23: the rule was for the fielders): no headband and no visor; caps, sun hats and wristbands stay. The bowlers keep their items |
 | 21 | Format kit vest | A coloured vest for white-ball formats | The rig shows no vest. Every format is Test whites since 16 Oct, so nothing shows today | kept in effect; if T20 colours come back, the rig needs a vest |
 
 ### Umpires (src/cast.js)
@@ -57,7 +57,7 @@ Status: **kept** (the same as Grok), **lost, restored** (Grok had it, main did n
 | 24 | Umpire fur | Oat-grey (`TOK.oat` #bfb3a7): "never confusable with white fielders or orange batters" | Tan (#cdbfa8), like the fielders | **lost, restored** |
 | 25 | Umpire dress | Test: long white coat and black trousers; white-ball: a dark shirt | None (on the hidden old rabbit) | **lost, restored**: a skinned coat, sleeves and trousers on the rig, coloured by the format |
 | 26 | Signals | Four, six, out (every dismissal), wide | The rig's signal clips for the same calls | kept |
-| 27 | Umpire's hat | None | A white sun hat on desktop | changed (cast items), for Nelson |
+| 27 | Umpire's hat | None | A white sun hat on desktop | changed (cast items); kept (the headband rule is for the fielders) |
 | 28 | Nets | No umpire unless the nets ask for one | Same | kept |
 
 ### Non-striker (src/cast.js)
@@ -66,7 +66,7 @@ Status: **kept** (the same as Grok), **lost, restored** (Grok had it, main did n
 |---|---|---|---|---|
 | 29 | Spot | Inside the bowling crease, leg side (x -2.05) | Same | kept |
 | 30 | Backing up | Backs up with the bowler's release, runs after a hit | Same, with the rig's backing_up clip | kept |
-| 31 | Look | An orange rabbit of Scout's family with a different bat, a touch shorter than Scout | Tan; the different bat; the same height as Scout | **lost, restored** (orange). The height is a small change, not restored |
+| 31 | Look | An orange rabbit of Scout's family with a different bat, a touch shorter than Scout | Tan; the different bat; the same height as Scout | **lost, restored**: orange, and 0.93x Scout's height (Nelson 2026-10-23) |
 
 ### Bowler (src/bowler.js)
 
@@ -75,7 +75,7 @@ Status: **kept** (the same as Grok), **lost, restored** (Grok had it, main did n
 | 32 | Run-up and delivery timeline | Pace 7 m/s, spin 3 m/s; gather and bound, back-foot coil, front-foot plant, release on the sim's release tick; follow-through veers 1.4 m to the off side | Same (the timeline is identical at 10 sample times for pace and spin) | kept |
 | 33 | Line of the run-up | x 0.85 on the off side (right-arm over the wicket) | Same | kept |
 | 34 | Release lock | The bowling hand on the sim's release point (x 0.6, the release height) | Same rule; the rig's paw reaches 2.18 m against the 2.2 m target (Grok's hand stopped at 1.96 m) | kept, more exact |
-| 35 | Size and stance | 1.18x, so the hand reaches the release height | The rig at 1.45x with a leaping delivery, standing 0.39 m nearer so the paw meets the release point | changed (the Scout session's rig), for Nelson |
+| 35 | Size and stance | 1.18x, so the hand reaches the release height | The rig at 1.45x with a leaping delivery, standing 0.39 m nearer so the paw meets the release point | changed (the Scout session's rig); kept (Nelson 2026-10-23) |
 | 36 | Ball in the hand | The venue's ball in the bowling hand until the release | None | **lost, restored** on the rig's paw |
 | 37 | Bowler colour | White rabbit (fielding side) | Tan | **lost, restored** |
 | 38 | Bowler items and reactions | None | A signature item and a reaction to a wicket or a six | changed (cast items), for Nelson |
@@ -106,20 +106,20 @@ Status: **kept** (the same as Grok), **lost, restored** (Grok had it, main did n
 |---|---|---|---|---|
 | 49 | The start of a match sets the attack, the helper, the Daily Field and the ranked flag | Not in Grok | `main.js:581`: a line comment swallowed the code (`40eb30e`). On main, a daily is not ranked and the bowling choice is ignored. Not live | **wrong, fixed** (high) |
 | 50 | Pose viewer | Not in Grok | `app3d.js:310`: a comment swallowed the line that hides the old debug arrows | **wrong, fixed** |
-| 51 | Grok's own swallowed line, physics | `sim.js:406`: `B.bounced = false` after a dead-bat push never runs | Same | kept as found. A fix changes the sim and the replay of past dailies, **for Nelson** |
-| 52 | Grok's own swallowed line, release cam | `main.js:528`: the release-cam backdrop circle is never drawn | Same | kept as found (cosmetic) |
+| 51 | Grok's own swallowed line, physics | `sim.js:406`: `B.bounced = false` after a dead-bat push never runs | Same | **fixed** (Nelson 2026-10-23: no backward compatibility): a defensive edge can carry to a catcher. See PHYSICS.md |
+| 52 | Grok's own swallowed line, release cam | `main.js:528`: the release-cam backdrop circle is never drawn | Same | **fixed** (2026-10-23) |
 
 ### Not in the original
 
 - **Per batter hand.** The Grok build is right-handed only (FIELD_REF.md: "Right-handed batter only, bowling over the wicket"). No field, umpire or camera rule changes with the batter's hand.
 - **Per bowler hand, over or round the wicket.** Every bowler is right-arm over. BOWLER_ANIM.md lists left-arm and round the wicket as known gaps ("they'd be a mirror flag").
 
-## For Nelson
+## Nelson's answers (2026-10-23)
 
-1. **Headbands and items** (rules 20, 27, 38): the Grok rule was "NO headbands on any rabbits". The cast items (caps, sun hats, headbands, bowler signature items) came in with the parity work. Keep them, or go back to bare heads?
-2. **The bowler's size** (rule 35): the rig bowler is 1.45x with a leap, so he stands 0.39 m nearer. Keep?
-3. **The dead-bat bounce flag** (rule 51): a Grok bug in the sim. Fixing it changes the physics and the replay check of past Daily Fields, so it needs a date rule like the over-by-over change. Fix it, or leave it?
-4. **The non-striker's height** (rule 31): he is now as tall as Scout. Make him a touch shorter again?
+1. Headbands: the Grok rule was for the fielders only. The fielders wear no headband (and no visor, which reads as one from the stands); the bowlers keep their items.
+2. The rig bowler's size and leap: keep.
+3. The dead-bat bug: fix it, with no backward compatibility, and improve the physics and gameplay as much as possible. That work is in PHYSICS.md.
+4. The non-striker: shorter (0.93x Scout).
 
 ## What changed on this branch
 

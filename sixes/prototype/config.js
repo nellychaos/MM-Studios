@@ -8,7 +8,7 @@
     wickets: 3,
     // geometry (metres). +x = off side (RH batter), -y = toward bowler
     stumpsY: 10, releaseY: -10, stumpHalfW: 0.115, stumpH: 0.72, ballR: 0.036,
-    boundaryR: 60,
+    boundaryR: 66, // X4: the rope by ground (venues below); the ICC range is 59.43-82.29 m. The Grok build had 60 m at every ground
     runupS: 1.3,             // run-up time before release
     // ---- BOWLER LADDER: difficulty = who you face ----
     // pace: swingAccel m/s^2 lateral in air, seamDev m/s off pitch, lengths = bounce y ranges, mix = variation weights
@@ -16,24 +16,24 @@
     bowlers: {
       machine:   { name: 'Bowling machine', kind: 'pace', speed: 23, releaseZ: 2.0, bounceE: 0.55, bounceFric: 0.05, swingAccel: 0, seamDev: 0, lineSpread: 0.45,
                    lengths: { good: [5.0, 6.0], full: [6.5, 7.5] }, mix: { straight: 1 }, tellS: 1.0 },
-      trundler:  { paceVar: { p: 0.07, cut: 0.15, up: 0.03 }, jaffa: { p: 0.05, len: [4.8, 6.0], line: 0.06, seamMul: 1.8, swingMul: 1.1 },  name: 'Club medium', kind: 'pace', speed: 30, releaseZ: 2.1, bounceE: 0.58, bounceFric: 0.07, swingAccel: 2.2, seamDev: 0.32, lineSpread: 0.48,
+      trundler:  { paceVar: { p: 0.07, cut: 0.15, up: 0.03 }, jaffa: { p: 0.05, len: [4.8, 6.0], line: 0.06, seamMul: 1.8, swingMul: 1.1 },  name: 'Club medium', kind: 'pace', speed: 30, releaseZ: 2.1, bounceE: 0.58, bounceFric: 0.07, swingAccel: 2.2, seamDev: 0.416, lineSpread: 0.48,
                    lengths: { good: [4.0, 6.0], full: [6.5, 8.0] }, mix: { out: 0.4, in: 0.3, straight: 0.3 }, tellS: 0.9 },
-      quick:     { paceVar: { p: 0.16, cut: 0.12, up: 0.04 }, jaffa: { p: 0.03, len: [4.8, 6.0], line: 0.06, seamMul: 2.0, swingMul: 1.2 },  name: 'Swing quick', kind: 'pace', speed: 37, releaseZ: 2.2, bounceE: 0.62, bounceFric: 0.08, swingAccel: 3.5, seamDev: 0.42, lineSpread: 1.0,
+      quick:     { paceVar: { p: 0.16, cut: 0.12, up: 0.04 }, jaffa: { p: 0.03, len: [4.8, 6.0], line: 0.06, seamMul: 2.0, swingMul: 1.2 },  name: 'Swing quick', kind: 'pace', speed: 37, releaseZ: 2.2, bounceE: 0.62, bounceFric: 0.08, swingAccel: 3.5, seamDev: 0.546, lineSpread: 1.0,
                    lengths: { full: [7.0, 8.0], good: [4.0, 6.0], short: [-1.5, 1.0] }, mix: { out: 0.35, in: 0.3, short: 0.35 }, tellS: 0.8 },
-      offspin:   { jaffa: { p: 0.05, len: [5.0, 6.2], line: 0.12, turnMul: 1.5 },  name: 'Off-spinner', kind: 'spin', speed: 22, releaseZ: 2.0, bounceE: 0.48, bounceFric: 0.22, dip: 1.8, lineSpread: 0.8, lengths: [4.5, 7.5],
-                   vars: { off: { p: 0.6, turn: -3.8, drift: 1.1, wrist: -1 }, arm: { p: 0.4, turn: 0.9, drift: -0.7, wrist: 0 } }, tellS: 0.75 },
+      offspin:   { jaffa: { p: 0.05, len: [5.0, 6.2], line: 0.12, turnMul: 1.5 },  name: 'Off-spinner', kind: 'spin', speed: 23.5, releaseZ: 2.0, bounceE: 0.48, bounceFric: 0.22, dip: 1.8, lineSpread: 0.8, lengths: [4.5, 7.5],
+                   vars: { off: { p: 0.6, turn: -1.52, drift: 1.1, wrist: -1 }, arm: { p: 0.4, turn: 0.36, drift: -0.7, wrist: 0 } }, tellS: 0.75 },
       // v27.3 the Intermediate attack's second bowler (QA X6, Nelson: two bowlers per attack): a club off-spinner, slower and with less turn
       clubspin:  { jaffa: { p: 0.02, len: [5.0, 6.2], line: 0.1, turnMul: 1.2 },  name: 'Club off-spin', kind: 'spin', speed: 21, releaseZ: 1.95, bounceE: 0.5, bounceFric: 0.18, dip: 0.8, lineSpread: 0.55, lengths: [3.4, 6.4],
                  vars: { off: { p: 0.8, turn: -1.0, drift: 0.3, wrist: -1 }, arm: { p: 0.2, turn: 0.3, drift: -0.15, wrist: 0 } }, tellS: 0.9 },
-      express:   { paceVar: { p: 0.10, cut: 0.15, up: 0.05 }, jaffa: { p: 0.03, len: [4.8, 6.0], line: 0.06, seamMul: 2.2, swingMul: 1.3 },  name: 'Express quick', kind: 'pace', speed: 42, releaseZ: 2.3, bounceE: 0.66, bounceFric: 0.08, swingAccel: 4.4, seamDev: 0.35, lineSpread: 1.1,
+      express:   { paceVar: { p: 0.10, cut: 0.15, up: 0.05 }, jaffa: { p: 0.03, len: [4.8, 6.0], line: 0.06, seamMul: 2.2, swingMul: 1.3 },  name: 'Express quick', kind: 'pace', speed: 42, releaseZ: 2.3, bounceE: 0.66, bounceFric: 0.08, swingAccel: 4.4, seamDev: 0.455, lineSpread: 1.1,
                    lengths: { full: [7.2, 8.4], good: [3.5, 6.0], short: [-2.0, 0.5] }, mix: { out: 0.4, in: 0.4, short: 0.2 }, tellS: 0.4, subtle: true },
-      legspin:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: -0.05, turnMul: 1.5 },  name: 'Leg-spinner', kind: 'spin', speed: 21, releaseZ: 2.0, bounceE: 0.5, bounceFric: 0.24, dip: 2.0, lineSpread: 1.0, lengths: [4.0, 7.5],
-                   vars: { leg: { p: 0.55, turn: 3.6, drift: -1.3, wrist: 1 }, googly: { p: 0.25, turn: -4.0, drift: 0.9, wrist: 2 }, top: { p: 0.2, turn: 0.5, drift: 0, wrist: 1, dipX: 2.0 } }, tellS: 0.35, subtle: true },
+      legspin:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: -0.05, turnMul: 1.5 },  name: 'Leg-spinner', kind: 'spin', speed: 23.0, releaseZ: 2.0, bounceE: 0.5, bounceFric: 0.24, dip: 2.0, lineSpread: 1.0, lengths: [4.0, 7.5],
+                   vars: { leg: { p: 0.55, turn: 1.44, drift: -1.3, wrist: 1 }, googly: { p: 0.25, turn: -1.6, drift: 0.9, wrist: 2 }, top: { p: 0.2, turn: 0.2, drift: 0, wrist: 1, dipX: 2.0 } }, tellS: 0.35, subtle: true },
       // v27.3 two new bowlers (Nelson: more bowlers with their own styles): a mystery spinner who turns it both ways off the same action,
       // and a bouncer specialist who bowls short at the throat. The bouncer bowls in Advanced and the mystery spinner in Elite (free play only, not the daily)
       mystery:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: 0.0, turnMul: 1.4 },  name: 'Mystery spinner', kind: 'spin', speed: 26, releaseZ: 2.0, bounceE: 0.52, bounceFric: 0.18, dip: 0.6, lineSpread: 0.8, lengths: [3.6, 6.4],
                    vars: { off: { p: 0.45, turn: -1.4, drift: 0.4, wrist: -1 }, carrom: { p: 0.35, turn: 1.3, drift: -0.3, wrist: 1 }, top: { p: 0.2, turn: 0.1, drift: 0, wrist: 0, dipX: 1.2 } }, tellS: 0.7 },
-      bouncer:   { paceVar: { p: 0.12, cut: 0.15, up: 0.04 }, jaffa: { p: 0.06, len: [-1.5, 0.5], line: 0.04, seamMul: 1.8, swingMul: 1.0 },  name: 'Bouncer specialist', kind: 'pace', speed: 43, releaseZ: 2.3, bounceE: 0.72, bounceFric: 0.07, swingAccel: 3.6, seamDev: 0.5, lineSpread: 1.0,
+      bouncer:   { paceVar: { p: 0.12, cut: 0.15, up: 0.04 }, jaffa: { p: 0.06, len: [-1.5, 0.5], line: 0.04, seamMul: 1.8, swingMul: 1.0 },  name: 'Bouncer specialist', kind: 'pace', speed: 43, releaseZ: 2.3, bounceE: 0.72, bounceFric: 0.07, swingAccel: 3.6, seamDev: 0.65, lineSpread: 1.0,
                    lengths: { full: [7.0, 8.0], good: [3.8, 5.8], short: [-2.2, 0.8] }, mix: { out: 0.2, in: 0.2, short: 0.6 }, tellS: 0.35, subtle: true }
     },
     tiers: {
@@ -45,15 +45,14 @@
     defaultTier: 'beginner',
     // v27.3 the fielding side's items (src/cast3d.js): the umpires' white sun hats, the keeper's cap and the fielders' items, on desktop
     // only (each is a draw call; on phones three items cost the median 37-40 -> 43, past the 40-call guideline; the bowler keeps his). Item descriptions are not names (NAMES.md).
+    // No headbands on the fielders (the Grok rule, Nelson 2026-10-23), and no visor: from the stands its band reads as one. The bowlers keep theirs.
     castField: {
       umpire: { kind: 'bucket', colours: { main: '#F2EBE8', trim: '#d8d0c4', accent: '#0A0805', leaf: '#4f9a3a' } },
       keeper: { kind: 'cap', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
       fielders: [
         { kind: 'cap', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
         { kind: 'bucket', colours: { main: '#e9e2c9', trim: '#196B8E', accent: '#c23b33', leaf: '#4f9a3a' } },
-        { kind: 'headband', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
         { kind: 'wristbands', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
-        { kind: 'visor', colours: { main: '#196B8E', trim: '#F2EBE8', accent: '#FF5408', leaf: '#4f9a3a' } }
       ]
     },
     // v27.3 the bowlers' signature items and reactions (src/cast3d.js, the shared cast pattern from Smash smash/CAST.md): one item on the
@@ -74,11 +73,11 @@
       // v20 practice nets: neutral pitch, netted lane, no fielders, no running (sim.netsStep / netsProject)
       nets: { label: 'Nets (practice)', bounce: 1.0, grip: 1.0, swing: 1.0, seam: 1.0, turn: 1.0, outfield: 1.0, pitch: '#6f9a4a', grass: '#4f8f3f', sky: '#9cc8e8', stands: '#8f8478', crowd: 0, overcast: false,
               nets: { halfW: 1.6, laneY0: -9, backY: 13.6, roofY0: -2, roofZ: 3.2, netE: 0.12, netKeep: 0.25, endY: -14, maxS: 4, keeperY: 13.2, slipX: 1.9, slipY: 13.8, catchR: 1.5, catchZ: 2.4, runM: [12, 30, 48] } },
-      subcontinent: { pitchChar: { ref: 'Kolkata dry turner', base: '#cfb27a', bare: '#b89a64', green: 0.06, dryPatch: 0.85, cracks: 0.95, crackLen: 1.0, footmarks: 1.0, ends: 0.9, sheen: 0.10, square: '#84944e', outfield: '#5f9a3f', stripeW: 3.0, stripe: 0.10, patch: 0.35, wear: 0.9, dew: 0.25, slopeShade: 0 }, label: 'Dustbowl (subcontinent)', bounce: 0.88, grip: 1.25, swing: 0.7, seam: 0.6, turn: 1.45, outfield: 0.9,
+      subcontinent: { pitchChar: { ref: 'Kolkata dry turner', base: '#cfb27a', bare: '#b89a64', green: 0.06, dryPatch: 0.85, cracks: 0.95, crackLen: 1.0, footmarks: 1.0, ends: 0.9, sheen: 0.10, square: '#84944e', outfield: '#5f9a3f', stripeW: 3.0, stripe: 0.10, patch: 0.35, wear: 0.9, dew: 0.25, slopeShade: 0 }, label: 'Dustbowl (subcontinent)', bounce: 0.88, grip: 1.25, swing: 0.7, seam: 1.0, turn: 1.45, outfield: 0.9, boundaryR: 62,
                       pitch: '#d8c08a', grass: '#5f9a3f', sky: '#d9e6ef', stands: '#b9a58a', crowd: 1.0, overcast: false, glare: { kind: 'lights', az: 180, halfDeg: 30, add: 0.10 } },
-      english:      { pitchChar: { ref: 'London NW8 green seamer with slope', base: '#d4c58e', bare: '#c2b07c', green: 0.32, grassTint: '#9fb05a', dryPatch: 0.30, cracks: 0.15, crackLen: 0.5, footmarks: 0.6, ends: 0.55, sheen: 0.06, square: '#6a9448', outfield: '#3f8f46', stripeW: 2.6, stripe: 0.14, patch: 0.18, wear: 0.45, dew: 0.55, slopeShade: 0.06 }, label: 'Overcast shire (England)', bounce: 0.95, grip: 1.0, swing: 1.45, seam: 1.4, turn: 0.85, outfield: 1.15, slope: 0.02,
+      english:      { pitchChar: { ref: 'London NW8 green seamer with slope', base: '#d4c58e', bare: '#c2b07c', green: 0.32, grassTint: '#9fb05a', dryPatch: 0.30, cracks: 0.15, crackLen: 0.5, footmarks: 0.6, ends: 0.55, sheen: 0.06, square: '#6a9448', outfield: '#3f8f46', stripeW: 2.6, stripe: 0.14, patch: 0.18, wear: 0.45, dew: 0.55, slopeShade: 0.06 }, label: 'Overcast shire (England)', bounce: 0.95, grip: 1.0, swing: 1.45, seam: 1.4, turn: 0.85, outfield: 1.15, boundaryR: 66, slope: 0.02,
                       pitch: '#bfb685', grass: '#3f8f46', sky: '#b9c3cc', stands: '#8f8478', crowd: 0.6, overcast: true },
-      aussie:       { pitchChar: { ref: 'Melbourne drop-in, firm and tan', base: '#d2b680', bare: '#c2a46e', green: 0.22, dryPatch: 0.55, cracks: 0.45, crackLen: 0.7, footmarks: 0.7, ends: 0.7, sheen: 0.14, square: '#7c9a4c', outfield: '#3d9a4a', stripeW: 3.4, stripe: 0.12, patch: 0.22, wear: 0.6, dew: 0.15, slopeShade: 0 }, label: 'Big bowl (Australia)', bounce: 1.18, grip: 0.85, swing: 0.9, seam: 1.0, turn: 0.9, outfield: 0.85,
+      aussie:       { pitchChar: { ref: 'Melbourne drop-in, firm and tan', base: '#d2b680', bare: '#c2a46e', green: 0.22, dryPatch: 0.55, cracks: 0.45, crackLen: 0.7, footmarks: 0.7, ends: 0.7, sheen: 0.14, square: '#7c9a4c', outfield: '#3d9a4a', stripeW: 3.4, stripe: 0.12, patch: 0.22, wear: 0.6, dew: 0.15, slopeShade: 0 }, label: 'Big bowl (Australia)', bounce: 1.18, grip: 0.85, swing: 0.9, seam: 1.0, turn: 0.9, outfield: 0.85, boundaryR: 72,
                       pitch: '#c9b27a', grass: '#3d9a4a', sky: '#8fc3e6', stands: '#a59a8f', crowd: 0.9, overcast: false, glare: { kind: 'sun', az: 250, halfDeg: 25, add: 0.14 } },
       // v27.3 two new grounds from the venue session (art: venue3d 'village' and 'bridgetown'); free play only, not in the daily
       village:      { pitchChar: { ref: 'Nether Snuffling village green, slow and low', base: '#cdbf8a', bare: '#b9a978', green: 0.38, grassTint: '#8fa85a', dryPatch: 0.35, cracks: 0.3, crackLen: 0.5, footmarks: 0.8, ends: 0.9, sheen: 0.06, square: '#6f8f46', outfield: '#4a8f3e', stripeW: 4.2, stripe: 0.05, patch: 0.45, wear: 0.8, dew: 0.1, slopeShade: 0.04 }, label: 'Village green (England)', bounce: 0.82, grip: 1.2, swing: 1.15, seam: 1.25, turn: 1.05, outfield: 1.3, boundaryR: 50,
@@ -89,7 +88,7 @@
     defaultVenue: 'aussie',
     // batting
     swingDurSlow: 0.36, swingDurFast: 0.18,   // swing time at speed 0 / 1
-    timingSigmaPace: 0.036, timingSigmaSpin: 0.038, // s; bat speed falls off as gaussian (spin no longer more forgiving)
+    timingSigmaPace: 0.043, timingSigmaSpin: 0.045, // s; bat speed falls off as gaussian (spin no longer more forgiving). 2026-10-23: from 36/38 ms, so scoring holds with real bat speed and drag (qa_tiers)
     missWindow: 0.14,          // |timing err| beyond this = bat not there
     skewDegPerS: 480,          // early -> leg, late -> off
     contactFront: 1.3, contactBack: 0.5, contactMid: 0.85, // contact plane distance in front of stumps (continuous from hips hx)
@@ -115,13 +114,14 @@
     // v19 collision + tier assists (see sim.collide / assistOf). level: 1 = full help (Beginner) … ~0 = pure physics (Elite)
     collide: { sweetFallM: 0.17, acrossLoss: 0.55, Iroll: 0.0016, domeR: 0.3, domeSign: 1, spinKick: 0.12 },
     assist: { default: 0.5, levelMax: 1.6, reprieve: 0.75, tier: { beginner: 1.6, intermediate: 0.6, advanced: 0.35, elite: 0.1 }, faceMax: 0.5, sweetMax: 0.8, timingMax: 0.9 },
-    batMax: 38,                // m/s exit at perfect full swing
+    batMax: 36,                // m/s exit at perfect full swing (X4: the Grok build had 38: a perfect lofted drive left at 162 km/h. 36 gives 151 km/h, still above real power hitting (121 km/h mean, about 140 at the top), so sixes stay possible on 62-72 m ropes; PHYSICS.md)
     vinCOR: 0.18,
     loftMinDeg: 14, loftMaxDeg: 40, groundDeg: 3,
     faceLiftDeg: { drive: 12, defence: 15, loft: 6, horiz: 12, hook: 0 }, // bat face = launch - path lift (handle ahead on drives/defence, rolled over on cut/pull); render only
     topEdgeDegPerUnit: 80,     // horizontal bat above sweet -> ball goes up
     // post hit ball
-    airDrag: 0.004, groundE: 0.35, rollDecel: 4.0,
+    airDrag: 0.005, deliveryDrag: 0.0068, /* X4, X6: per metre. The delivery: a cricket ball's drag (Cd 0.45, 72 mm, 160 g, 1.2 kg/m3); it keeps about 0.8 of its pace to the batter.
+      After the hit: drag less the lift of backspin, set so a 33.5 m/s hit at 35 degrees carries 80 m (power hitting, McErlain-Naylor 2021). The Grok build had 0.004 after and none before */ groundE: 0.35, rollDecel: 4.0,
     // fielding
     fielderSpeed: 6.7, fielderReact: 0.2, keeperReact: 0.08, reach: 1.4, catchZ: [0.15, 2.6], fieldZ: 1.0,
     // aerial catching (v13): envelope per catch type + deterministic drop chance (hash of seed, tick, fielder)
@@ -151,7 +151,7 @@
       thrBase: 0.35, thrPerM: 0.022, thrRushedMul: 1.6, collectR: 1.1, stretchR: 3.0, collectFumble: 0.01, cleanDelayPerM: 0.12, wideDelay: 0.25, wideDelayPerM: 0.2,
       backDist: 10, bowlerFollowM: 3, backerSlackS: 0.2, backerReach: 2.6, backerFumble: 0.03, helperBehindM: 9,
       backersKeeperEnd: ['fine leg', 'slip', 'third man', 'sq leg'], backersBowlerEnd: ['bowler', 'mid-on', 'mid-off'],
-      passKeep: 0.8, overRollMul: 1.0, overRunS: 3.0,
+      passKeep: 0.8, overRollMul: 1.1, overRunS: 3.0,
       // v26.3 overthrow realism (Nelson): shy at the stumps only on a run-out chance (batter projected within chanceM m of ground), else a
       // return to the gloves (retBase/retPerM error, rare fumble, never an overthrow). Throwing scales with tier far less than ground fielding
       // (thrTierShare of tierK); wildP of shies get away (wildSig m). The collector moves up to collectMoveMax m to the line; longer than flatThrowM comes in on one bounce (bounceKeep).

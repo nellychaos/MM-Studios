@@ -52,6 +52,7 @@ export function buildFielder(opts = {}) {
     for (const c of sc.group.children) c.matrixWorldAutoUpdate = false; // QA perf: the hidden old rabbit is not walked every frame (a bone read still updates its own chain)
     f.rig = makeRabbit(null, kind, { parent: sc.group, far: opts.far ?? (rigTouch() && !opts.keeper) }); // phones: only the keeper keeps the outline and face
     if (opts.keeper) f.rig.gloves = keeperGloves(f.rig); // the Grok rule: the keeper wears team-coloured gloves
+    if (opts.batter) f.rig.holder.scale.setScalar(0.93); // the Grok non-striker: a touch shorter than Scout (Nelson 2026-10-23)
     if (opts.batter && f.rig.socket) { f.rig.bat = buildKitBat(THREE, 'greynibbles', { lod: 'lo' }); f.rig.socket.add(f.rig.bat); } }
   return f;
 }
