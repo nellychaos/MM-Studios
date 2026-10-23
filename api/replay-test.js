@@ -66,10 +66,8 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
 { const D = playDaily('2026-10-24', { guides: 'beginner', racquet: 'ears110', strings: 'multi', tension: 50, botSeed: 3 }), x = replay(D.rec, D.inputs);
   ok(x.matched, `a second day (${D.rec.oppName}, ${D.rec.surfaceLabel}, Coach helper) replays: ${D.rec.score.join('-')}`); }
 
-// a log from the real game: smash/game.js in Chrome, saved by the server (api/fixtures). If a change to the Smash sim breaks
-// this, old logs no longer replay: give the sim a dated version first (PLATFORM.md section 4), or players get flagged.
-{ const f = require('./fixtures/smash-browser-2026-10-22.json'), x = replay(f.record, f.inputs);
-  ok(x.matched, `a log from the real game in a browser replays in Node: ${f.record.oppName}, ${f.record.score.join('-')}, ${f.inputs.length} inputs, ${x.cpuMs} ms`); }
+// No old logs are kept: a change to the Smash sim drops the replays of the sim before it (Nelson, 2026-10-23). The bot
+// matches above play the live sim, so they always test it.
 // ---- Scout Sixes (api/_lib/replay/sixes.js on sixes/prototype/replay.js) ----
 { const SX = require('./_lib/replay/sixes.js'), { replayInnings } = require('../sixes/prototype/replay.js'), fs = require('fs'), path = require('path');
   // an innings where the batter never swings: one harmless input per ball, the result as the game would save it
