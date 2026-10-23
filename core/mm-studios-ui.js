@@ -345,7 +345,7 @@
     nets: 'M4 20V5M20 20V5M4 5h16M4 10h16M4 15h16M9 5v15M15 5v15', trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7',
     motion: 'M4 12h4l2-5 4 10 2-5h4', text: 'M4 19L9 5l5 14M6 14h6M15 19l2.5-7 2.5 7M16 17h3', contrast: 'M12 21a9 9 0 1 0 0-18v18zM12 3a9 9 0 0 1 0 18', cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5L12 12l8-4.5M12 12v9',
     star: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.4l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z', report: 'M5 20V4h10l-1.5 3.5L15 11H5', lab: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7 15h10',
-    mix: 'M5 4v16M12 4v16M19 4v16M3 15h4M10 9h4M17 13h4', hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5A5.5 5.5 0 0 1 6 17l-2.3-4a1.5 1.5 0 0 1 2.6-1.5L8 14' });
+    mix: 'M5 4v16M12 4v16M19 4v16M3 15h4M10 9h4M17 13h4', music: 'M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', voice: 'M4 5h16v11H10l-4 4v-4H4z', hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5A5.5 5.5 0 0 1 6 17l-2.3-4a1.5 1.5 0 0 1 2.6-1.5L8 14' });
   const icon = (name, cls) => `<svg class="mms-icon${name === 'play' ? ' mms-icon--fill' : ''}${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}"/></svg>`;
   // screen header: an optional back button, the kicker, the headline on its own line
   function head(o) {
