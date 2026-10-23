@@ -355,8 +355,8 @@ function keeperFlight(S, C, F) { const b = { ...S.ball }, d = S.d || {}, dt = 1 
   const lim = F.x0 + clamp(b.x - F.x0, -1.4, 1.4), fix = lim - b.x; if (fix) pts.forEach((p, i) => { p[0] += fix * (i + 1) / pts.length; });
   const tArr = t, at = tt => { const k = Math.min(pts.length - 1, Math.max(0, Math.round(tt / dt) - 1)); return pts[k] || [S.ball.x, S.ball.y, S.ball.z]; };
   return { S, tArr, at, bx: lim }; }
-const RETURN_AFTER_S = 1.0, RETURN_SPEED = 4.5, RETURN_SNAP_M = 14; // v25 between-ball return: start after the play settles, jog pace, snap beyond this (mechanics: sooner and quicker, the next ball often comes 1.5 s after the last)
-const CARRY_SPEED = 7.0, CATCH_UP = 9.0, KEEPER_STEP = 0.95, KEEPER_DIVE_AT = 0.6; // m/s: back to the mark during the run-up; a chaser closing on the sim's spot; the keeper's step across to the ball's line (m/s) and the line he dives for (m)
+const RETURN_AFTER_S = 0.4, RETURN_SPEED = 1.6, RETURN_SNAP_M = 14; // v25 between-ball return: start after the play settles, an easy jog (the jog clip near its own pace), snap beyond this; pacing: the run-up pre-roll gives the rest of the way time
+const CARRY_SPEED = 4.94, CARRY_MIN = 1.4, CARRY_JOG = 1.7, CUT_NEAR = 5, CATCH_UP = 9.0, KEEPER_STEP = 0.95, KEEPER_DIVE_AT = 0.6; // m/s: back to the mark during the run-up (the pace that gets him there 0.3 s before the release, from an easy jog to the sprint clip's own pace, never more); a chaser closing on the sim's spot; the keeper's step across to the ball's line (m/s) and the line he dives for (m)
 export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   const team = C0.fielders.map(([n]) => { const f = buildFielder({ keeper: n === 'keeper' }); f.name = n; scene.add(f.group); f.shadow = blobFn ? blobFn(0.42, 0.33) : null; if (f.shadow) scene.add(f.shadow); return f; });
   { const CF = C0.castField || {}; team.forEach((f, i) => { if (!f.rig) return; // v27.3 the fielding side's items (config castField)
@@ -400,7 +400,10 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     return ev.sort((x, y) => x.t - y.t).map(e => ({ ...e, t: +e.t.toFixed(4), name: e.fielder >= 0 ? S.fielders[e.fielder].n : null })); }
   function reset(S) { const prevVis = vis; curS = S; plan = null; events = []; post = 0; vis = S.fielders.map(F => ({ x: F.x, y: F.y }));
     // v25: carry each fielder's last visual spot into the next ball so they jog back to their mark instead of snapping (far ones snap)
-    team.forEach((f, i) => { const pv = prevVis && prevVis[i], F0 = S.fielders[i]; f.carry = pv && F0 && Math.hypot(pv.x - F0.x0, pv.y - F0.y0) < RETURN_SNAP_M ? { x: pv.x, y: pv.y } : null; if (f.carry) vis[i] = { x: pv.x, y: pv.y }; }); team.forEach(f => { f.first = true; const F0 = S.fielders[team.indexOf(f)]; f.heading = Math.atan2(-(C0.stumpsY - F0.y), -F0.x); f.act = null; }); }
+    // pacing: after a camera cut (main.js newBall, window.__cutS) a fielder farther than CUT_NEAR from his mark stands CUT_NEAR away on his line
+    const cut = window.__cutS === S;
+    team.forEach((f, i) => { const F0 = S.fielders[i]; let pv = prevVis && prevVis[i]; if (cut && pv && F0) { const ddx = pv.x - F0.x0, ddy = pv.y - F0.y0, dd = Math.hypot(ddx, ddy); if (dd > CUT_NEAR) pv = { x: F0.x0 + ddx / dd * CUT_NEAR, y: F0.y0 + ddy / dd * CUT_NEAR }; }
+      f.carry = pv && F0 && Math.hypot(pv.x - F0.x0, pv.y - F0.y0) < RETURN_SNAP_M ? { x: pv.x, y: pv.y } : null; if (f.carry) vis[i] = { x: pv.x, y: pv.y }; }); team.forEach(f => { f.first = true; const F0 = S.fielders[team.indexOf(f)]; f.heading = Math.atan2(-(C0.stumpsY - F0.y), -F0.x); f.act = null; }); }
   const F_y = (S, f) => S.fielders[team.indexOf(f)].y;
   function update(S, C, dtReal, opt = {}) {
     if (S !== curS) reset(S);
@@ -417,11 +420,12 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       const isActor = plan && plan.actor === i, keeper = i === 0, WI = C.fieldSets && C.fieldSets.walkIn, walkM = keeper || F.close ? 0 : WI ? (F.kind === 'deep' ? WI.deep : WI.ring) : 3.2;
       // ---- pre-delivery: walk in with the bowler, set at release ----
       if (!S.hit) {
-        const p = clamp(tSim / rel, 0, 1.2), walk = walkM * (1 - sm(0.12, 0.92, p)), dx = F.x0 - striker[0], dy = F.y0 - striker[1], l = Math.hypot(dx, dy) || 1;
+        const pr = window.__preRoll, preT = pr && pr.S === S ? pr.dur : 0, tv = tSim + preT - (pr && pr.S === S && S.phase === 'runup' ? pr.left : 0), relV = rel + preT; // the visible run-up (main.js PRE_ROLL)
+        const p = clamp(tv / relV, 0, 1.2), walk = walkM * (1 - sm(0.12, 0.92, p)), dx = F.x0 - striker[0], dy = F.y0 - striker[1], l = Math.hypot(dx, dy) || 1;
         x = F.x0 + dx / l * walk; y = F.y0 + dy / l * walk; desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x);
-        let speed = walkM * (sm(0.12, 0.92, p + 0.01) - sm(0.12, 0.92, p)) / 0.01 / rel;
-        if (f.carry) { const dx0 = x - v.x, dy0 = y - v.y, l0 = Math.hypot(dx0, dy0), st0 = Math.min(l0, CARRY_SPEED * dtv), cx = l0 > 1e-6 ? v.x + dx0 / l0 * st0 : x, cy = l0 > 1e-6 ? v.y + dy0 / l0 * st0 : y; // back to his spot at a run, never faster
-          if (dtv > 0 && tSim > 0) speed = Math.max(speed, st0 / dtv); x = cx; y = cy; if (l0 - st0 < 0.05) f.carry = null; const cw = f.carry ? 0 : 1;
+        let speed = walkM * (sm(0.12, 0.92, p + 0.01) - sm(0.12, 0.92, p)) / 0.01 / relV;
+        if (f.carry) { const dx0 = x - v.x, dy0 = y - v.y, l0 = Math.hypot(dx0, dy0), need = l0 / Math.max(0.3, relV - tv - 0.3), cs = need <= CARRY_JOG ? Math.max(CARRY_MIN, need) : CARRY_SPEED, /* a jog or the sprint at its own pace (no clip fits between: the legs would cycle at the wrong rate) */ st0 = Math.min(l0, cs * dtv), cx = l0 > 1e-6 ? v.x + dx0 / l0 * st0 : x, cy = l0 > 1e-6 ? v.y + dy0 / l0 * st0 : y; // back to his spot at a run, never faster
+          if (dtv > 0 && tv > 0) speed = Math.max(speed, st0 / dtv); x = cx; y = cy; if (l0 - st0 < 0.05) f.carry = null; const cw = f.carry ? 0 : 1;
           desiredHead = Math.atan2(-(y - v.y) || -(striker[1] - y), (x - v.x) || (striker[0] - x)); if (cw > 0.8) desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x); }
         f.phase += speed * dtv / 0.55; f.speed = speed; // current at the hit (the after-contact smoothing starts from it, not from the last ball's end)
         const setW = F.close ? sm(0.55, 0.85, p) : sm(0.84, 1.0, p); // v25: close catchers are crouched before the bowler reaches the crease

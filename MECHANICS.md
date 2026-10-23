@@ -227,6 +227,33 @@ Measured on the merge with the Sixes branch (aec9671), 400 s: every actor 0 jump
 
 Watch: the striker's jumps at a new ball (2 in the last 150 s check, at the limit) should now be 0 with the ease to the mark. Between balls the demo gives 1.6 s, so the kit move is often cut short there; a player who taps for the next ball later sees all of it.
 
+## Sixes pacing (2026-10-23, Nelson: "the fielding and bowling all looks too sped up")
+
+Branch `pacing` (from main 2220b04), not merged. Measured with `node tools/mechanics/sixes/pacing.mjs` (the demo with run calls, 100 s); a before / after video with `tools/mechanics/sixes/video.mjs --ref <commit>`.
+
+| Per ball | Before | After | Real cricket |
+|---|---|---|---|
+| Bowler's run-up (time) | 1.28 s | 2.7 s pace, 2.0 s spin | pace 3 to 4 s, spin 2 to 2.5 s |
+| Bowler's run-up (length) | 5.3 m (the clip's last strides) | 8.4 m, a build-up from a stand to the clip's speed | pace 15 to 25 m, spin 5 to 8 m |
+| Fielders off their mark at the release | at most 3.4 m, 3 still running | at most 0.1 m, none running | all set |
+| Fielders back on their mark after the dead ball | 1.5 s (p90 2.9), at 4.5 m/s then 7 m/s | 2.9 s (p90 4.6), a jog then the pace that gets them there in time | they walk back |
+| Fielders' walk-in during the run-up | 4 m in about 1.2 s (3.3 m/s) | 4 m over the 2.7 s run-up (about 1.5 m/s) | a walk |
+| Ball to ball (demo) | 4.5 s (p90 7.5) | 6.0 s (p90 9) | about 40 s |
+| Tap "next" to the release | 1.3 s | 2.7 s pace, 2.0 s spin | |
+
+What changed (presentation only; the sim, its ticks and the ranked replay are unchanged):
+- A run-up pre-roll: each new ball holds the sim at tick 0 for 1.4 s (pace) or 0.7 s (spin) while the bowler runs in from a longer mark, from a stand up to the delivery clip's own entry speed (walk, jog, sprint, then the clip). The sim's 1.3 s run-up was the clip's last strides only.
+- A camera cut at a new ball after a shot (the camera out wide or on the keeper), as television cuts there. On that frame the bowler stands at the top of his mark and a fielder farther than 5 m from his mark stands 5 m away on his line; the rest is walked and run in view.
+- The field's walk-in runs over the whole visible run-up. Between balls the fielders jog back from 0.4 s after the dead ball at 1.6 m/s, then close at the pace that gets them there 0.3 s before the release: a jog up to 1.7 m/s, else the sprint clip at its own 4.94 m/s, never between (no clip fits there).
+- The batter's take-guard and walk back count the pre-roll.
+
+Still fast: the chases in play. The sim's fielders run at 6.7 m/s (a real sprint); the clips are a jog authored at 1.33 m/s and a sprint at 4.94 m/s, so between them a clip plays at up to 1.9x (the jog) or 0.7x (the sprint). Asked of the Scout session: a `stride` run at 3.0 m/s; with it every speed is within 1.3x of a clip. No sim change is proposed: fielder speed, throw speed (26 m/s) and reaction (0.2 s) are realistic.
+
+Decisions for Nelson:
+- The pre-roll length (1.4 s pace, 0.7 s spin): the time from "next" to the release goes from 1.3 s to 2.7 s. Shorter is possible (1.0 s: 2.3 s, a 6.5 m run-up).
+- A tap during the run-up to skip it (the bowler joins the clip at once, behind a cut): not built.
+- A sim change is not needed for any of this. Making the sim's own run-up longer (runupS) would change ranked replays and need a dated sim version.
+
 ## Candidates (Smash, measured in memory; nothing changed)
 
 `node tools/mechanics/smash/candidate.js surfaces` (also `surfacesHalf`, `serveSpin`). Last run 2026-10-22:

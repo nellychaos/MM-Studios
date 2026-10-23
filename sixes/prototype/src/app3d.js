@@ -209,6 +209,7 @@ window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P
 // same twice running), and he stands. At the next ball he walks back to his mark, and now and then (the first ball, after a wicket or a
 // boundary, one ball in four) takes guard, timed so it ends as the backlift starts. Bowled or stumped: a look back at the stumps;
 // caught: the slump from the moment it is held; lbw: the slump. Nelson 2026-10-23
+const preLeftOf = S => { const p = window.__preRoll; return p && p.S === S && S.phase === 'runup' ? p.left : 0; }; // seconds of the run-up pre-roll still to come
 const WALK_BACK = 0.85, MICRO = ['adjust_gloves', 'wipe_brow', 'tap_pads'], bm = { S: null, seq: null, doneT: null, n: 0, full: true, last: null, pos: null, from: null, heading: Math.PI / 2 };
 const bClip = { len: n => clipLen(batter, n) - 0.01, ev: (n, e, d) => ((((rigMeta().clips[n] || {}).events || {})[e]) || { time: d }).time };
 function batterDone(S) { if (S.phase !== 'done') return 0; if (bm.doneS !== S) { bm.doneS = S; bm.doneT = performance.now(); } return (performance.now() - bm.doneT) / 1000; }
@@ -222,7 +223,7 @@ function betweenBalls(S, C, sw, clip, time, after) {
   if (bm.S !== S) { const P = bm.S; bm.S = S; bm.seq = null; bm.n++; bm.full = !P || !P.result || !!P.result.out || P.result.runs >= 4 || bm.n % 4 === 1; }
   if ((r && r.out) || /SIX/.test(how)) return null; // the response (outReact) or the six's celebration
   if (!S.hit && S.phase === 'runup' && !sw && !S.bat.leave) { // the next ball: take guard now and then; else straight into the stance
-    const toBack = (S.releaseTick - 0.15 * hz - S.tick) / hz;
+    const toBack = (S.releaseTick - 0.15 * hz - S.tick) / hz + preLeftOf(S); // the run-up pre-roll (main.js PRE_ROLL) counts too
     return bm.full && toBack > 0 && has('take_guard') ? { clip: 'take_guard', time: Math.max(0, bClip.len('take_guard') - toBack) } : null; // frame 0 is the bat-carry stand
   }
   const hit = !!S.hit, through = !hit && S.phase === 'done' && /^(left|beaten)/.test(how);
@@ -269,9 +270,9 @@ function updateBatter(G, S, C, dt) {
   // back to his mark at the next ball: a walk (the bat carried) from where the last ball left him (the stroke steps him toward the ball;
   // a run ends him past his crease facing the keeper), turned the way he goes, then round to face the bowler at 6 rad/s; never a jump,
   // a slide or a snap. Farther than 1.5 m (the other end after a run) he is placed as before
-  const tl = Math.max(0.05, (S.releaseTick - 0.15 * hz - S.tick) / hz - 0.25); // he is on his mark and facing the bowler 0.25 s before the backlift, however short the run-up
+  const tl = Math.max(0.05, (S.releaseTick - 0.15 * hz - S.tick) / hz + preLeftOf(S) - 0.25); // he is on his mark and facing the bowler 0.25 s before the backlift, however short the run-up
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), turnTo = (f, h) => { const dh = wrapA(h - f.h), r = Math.max(6, Math.abs(dh) / tl) * dt; f.h += Math.max(-r, Math.min(r, dh)); };
-  if (!sw && S.phase === 'runup' && bm.stS === S && bm.st) { const dx = x - bm.st.x, dy = y - bm.st.y, d = Math.hypot(dx, dy), m = 4 * dt; if (d > m && d < 1) { x = bm.st.x + dx / d * m; y = bm.st.y + dy / d * m; } } // a guard moved in one tick (the demo bot) is followed at 4 m/s, before the backlift only
+  if (!sw && S.phase === 'runup' && bm.stS === S && bm.st && !bm.from && bm.pos) { const d = Math.hypot(x - bm.st.x, y - bm.st.y); if (d > 0.05 && d < 1.5) bm.from = { x: bm.pos.x, y: bm.pos.y, h: bm.heading }; } // a guard moved in one tick (the demo bot): a few steps to it (the walk below), before the backlift only
   bm.st = !sw && S.phase === 'runup' ? { x, y } : null; bm.stS = S;
   if (bm.posS !== S) { bm.posS = S; const d = bm.pos ? Math.hypot(bm.pos.x - x, bm.pos.y - y) : 0, dh = Math.abs(wrapA(bm.heading - heading));
     bm.from = !sw && bm.pos && d < 1.5 && (d > 0.02 || dh > 0.05) ? { x: bm.pos.x, y: bm.pos.y, h: bm.heading } : null; }
