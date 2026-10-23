@@ -126,7 +126,7 @@ const ballShadow = blob(0.22, 0.85); scene.add(ballShadow);
 // callers move and hide as before; syncBlobs() copies the visible stand-ins into the instanced mesh just before the render
 const blobProxies = [], _bm = new THREE.Matrix4(), _bs = new THREE.Vector3();
 const blobMesh = (() => { const t = canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
-  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), 24); m.renderOrder = 1; m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), 24); m.renderOrder = 1; m.frustumCulled = false; m.count = 0; m.name = 'playerShadows'; /* tools/pitch_ghost.mjs finds the drawn shadows by this name */ scene.add(m); return m; })();
 function playerBlob(r) { const o = new THREE.Object3D(); o.position.z = 0.02; o.userData.r = r; blobProxies.push(o); return o; }
 function syncBlobs() { let n = 0; for (const o of blobProxies) { if (!o.visible || !o.parent || n >= blobMesh.instanceMatrix.count) continue; _bm.compose(o.position, o.quaternion, _bs.copy(o.scale).multiplyScalar(o.userData.r)); blobMesh.setMatrixAt(n++, _bm); }
   blobMesh.count = n; blobMesh.instanceMatrix.needsUpdate = true; window.__blobs = n; }
@@ -139,7 +139,7 @@ const BALL_VIS = 1.6;
 // v27.2 the nets bowling machine at the bowler's crease, where the Grok nets ground had it; the nets show it while 'Machine' is on
 const netsMachine = buildMachine(THREE); netsMachine.position.copy(t3(0.6, C0.releaseY - 0.35, 0)); netsMachine.visible = false; scene.add(netsMachine);
 window.__netsSetMachine = on => { netsMachine.visible = !!on; };
-let scoutShadow = null; const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
+let scoutShadow = null; const _shv = new THREE.Vector3(); const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
 // the bowler's-end stumps: the kit set, static (the striker's end above keeps its physics for the bowled clatter). The kit is Y-up.
 const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group); if (matchMedia('(pointer: coarse)').matches) farStumps.group.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.BackSide) o.visible = false; });
 function bootActors() {
@@ -209,6 +209,7 @@ window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P
 // same twice running), and he stands. At the next ball he walks back to his mark, and now and then (the first ball, after a wicket or a
 // boundary, one ball in four) takes guard, timed so it ends as the backlift starts. Bowled or stumped: a look back at the stumps;
 // caught: the slump from the moment it is held; lbw: the slump. Nelson 2026-10-23
+const preLeftOf = S => { const p = window.__preRoll; return p && p.S === S && S.phase === 'runup' ? p.left : 0; }; // seconds of the run-up pre-roll still to come
 const WALK_BACK = 0.85, MICRO = ['adjust_gloves', 'wipe_brow', 'tap_pads'], bm = { S: null, seq: null, doneT: null, n: 0, full: true, last: null, pos: null, from: null, heading: Math.PI / 2 };
 const bClip = { len: n => clipLen(batter, n) - 0.01, ev: (n, e, d) => ((((rigMeta().clips[n] || {}).events || {})[e]) || { time: d }).time };
 function batterDone(S) { if (S.phase !== 'done') return 0; if (bm.doneS !== S) { bm.doneS = S; bm.doneT = performance.now(); } return (performance.now() - bm.doneT) / 1000; }
@@ -222,7 +223,7 @@ function betweenBalls(S, C, sw, clip, time, after) {
   if (bm.S !== S) { const P = bm.S; bm.S = S; bm.seq = null; bm.n++; bm.full = !P || !P.result || !!P.result.out || P.result.runs >= 4 || bm.n % 4 === 1; }
   if ((r && r.out) || /SIX/.test(how)) return null; // the response (outReact) or the six's celebration
   if (!S.hit && S.phase === 'runup' && !sw && !S.bat.leave) { // the next ball: take guard now and then; else straight into the stance
-    const toBack = (S.releaseTick - 0.15 * hz - S.tick) / hz;
+    const toBack = (S.releaseTick - 0.15 * hz - S.tick) / hz + preLeftOf(S); // the run-up pre-roll (main.js PRE_ROLL) counts too
     return bm.full && toBack > 0 && has('take_guard') ? { clip: 'take_guard', time: Math.max(0, bClip.len('take_guard') - toBack) } : null; // frame 0 is the bat-carry stand
   }
   const hit = !!S.hit, through = !hit && S.phase === 'done' && /^(left|beaten)/.test(how);
@@ -269,9 +270,9 @@ function updateBatter(G, S, C, dt) {
   // back to his mark at the next ball: a walk (the bat carried) from where the last ball left him (the stroke steps him toward the ball;
   // a run ends him past his crease facing the keeper), turned the way he goes, then round to face the bowler at 6 rad/s; never a jump,
   // a slide or a snap. Farther than 1.5 m (the other end after a run) he is placed as before
-  const tl = Math.max(0.05, (S.releaseTick - 0.15 * hz - S.tick) / hz - 0.25); // he is on his mark and facing the bowler 0.25 s before the backlift, however short the run-up
+  const tl = Math.max(0.05, (S.releaseTick - 0.15 * hz - S.tick) / hz + preLeftOf(S) - 0.25); // he is on his mark and facing the bowler 0.25 s before the backlift, however short the run-up
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), turnTo = (f, h) => { const dh = wrapA(h - f.h), r = Math.max(6, Math.abs(dh) / tl) * dt; f.h += Math.max(-r, Math.min(r, dh)); };
-  if (!sw && S.phase === 'runup' && bm.stS === S && bm.st) { const dx = x - bm.st.x, dy = y - bm.st.y, d = Math.hypot(dx, dy), m = 4 * dt; if (d > m && d < 1) { x = bm.st.x + dx / d * m; y = bm.st.y + dy / d * m; } } // a guard moved in one tick (the demo bot) is followed at 4 m/s, before the backlift only
+  if (!sw && S.phase === 'runup' && bm.stS === S && bm.st && !bm.from && bm.pos) { const d = Math.hypot(x - bm.st.x, y - bm.st.y); if (d > 0.05 && d < 1.5) bm.from = { x: bm.pos.x, y: bm.pos.y, h: bm.heading }; } // a guard moved in one tick (the demo bot): a few steps to it (the walk below), before the backlift only
   bm.st = !sw && S.phase === 'runup' ? { x, y } : null; bm.stS = S;
   if (bm.posS !== S) { bm.posS = S; const d = bm.pos ? Math.hypot(bm.pos.x - x, bm.pos.y - y) : 0, dh = Math.abs(wrapA(bm.heading - heading));
     bm.from = !sw && bm.pos && d < 1.5 && (d > 0.02 || dh > 0.05) ? { x: bm.pos.x, y: bm.pos.y, h: bm.heading } : null; }
@@ -375,7 +376,7 @@ function viewerInput(C) { const [name, hx, ax, ay, speed, loft, bz] = VIEW[viewe
 // v24 perf: fielder rabbits are skinned meshes with frustumCulled = false (skinned bounds), plus a full skinned outline copy each.
 // Per frame: skip fielders outside the view frustum, and drop the outline pass beyond 30 m where it is under a pixel wide.
 const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 1.4); let _olCache = null; window.__lodStats = { culled: 0, noOutline: 0 };
-function lodFielders() { if (!fieldDir || !fieldDir.team) return; if (!_olCache) _olCache = fieldDir.team.map(f => { const ol = []; f.group.traverse(o => { if (o !== f.group && o.material && !Array.isArray(o.material) && o.material.side === THREE.BackSide) ol.push(o); }); return ol; });
+function lodFielders() { if (!fieldDir || !fieldDir.team) return; if (!_olCache) _olCache = fieldDir.team.map(f => { const ol = [], root = f.rig ? f.rig.holder : f.group; root.traverse(o => { if (o !== root && o.material && !Array.isArray(o.material) && o.material.side === THREE.BackSide) ol.push(o); }); return ol; }); // only the outlines of the body that draws: the rig's hulls. The old rabbit's hidden outline (frozen at the ground's centre) stays hidden: Nelson's grey ghost rabbit (2026-10-23)
   camera.updateMatrixWorld(); _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); let cu = 0, no = 0;
   fieldDir.team.forEach((f, i) => { const g = f.group; if (!g.visible) return; _sph.center.set(g.position.x, g.position.y, g.position.z + 0.8);
     if (!_fr.intersectsSphere(_sph)) { g.visible = false; cu++; return; } const far = camera.position.distanceTo(_sph.center) > 30; for (const o of _olCache[i]) o.visible = !far; if (far) no++; });
@@ -397,7 +398,7 @@ window.__render3d = (G, cam, C) => {
     look = (inp.swing && inp.t > inp.swing.t - 0.1 && inp.contactSim) ? t3(...inp.contactSim) : t3(0.5, -C.stumpsY, 2.1); } // watch the bowler's hand, then the ball onto the bat
   else { label.style.display = 'none'; contactMarker.visible = false; const p = cam.eye, q = cam.tgt; camera.position.copy(t3(p[0], p[1], p[2])); camera.fov = cam.fov; camera.up.set(...((window.__PRESETS && window.__PRESETS[G.camIdx] && window.__PRESETS[G.camIdx].top) ? [0, 1, 0] : [0, 0, 1])); camera.lookAt(t3(q[0], q[1], q[2])); camera.updateProjectionMatrix();
     look = (S.phase === 'flight' || S.phase === 'runup') ? t3(S.ball.x, S.ball.y, S.ball.z) : (inp.contactSim ? t3(...inp.contactSim) : t3(S.ball.x, S.ball.y, S.ball.z)); }
-  if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); } // the shared rig
+  if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); if (scoutShadow && batter.bones.hips) { batter.bones.hips.getWorldPosition(_shv); scoutShadow.position.set(_shv.x, _shv.y, 0.02); } } // the shared rig; Scout's shadow under the rig's hips (the old Scout it followed stays at the crease when the rig runs)
   else if (batter && viewer.on) { scout.group.visible = false; batter.holder.visible = true; viewerRig(C, dt); } // v27.1 the pose viewer shows the same rig and clips as the game
   else { scout.group.visible = true; if (batter) batter.holder.visible = false; if (scout.hero) idlePre(scout, fr, S, C); applyFrame(scout, fr, dt, look); if (scout.hero) idlePost(scout, fr, S, C, dt); } // v24 character layer (scout_idle.js)
   const dbg = viewer.on && !batter && !url.has('nodbg'); /* the swing plane and face arrows belong to the old rabbit's frame */ for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;

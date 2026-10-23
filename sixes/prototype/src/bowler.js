@@ -89,7 +89,8 @@ export function createBowler(scene, t3, blobFn) {
     const bid = S.d && S.d.bowler; if (f.rig && bid !== castId) setCast(C, bid);
     f.group.visible = live; if (sh) sh.visible = live; if (!live) return null;
     const kind = kindOverride || (S.d && S.d.kind === 'spin' ? 'spin' : 'pace');
-    const tr = trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz;
+    const pre = window.__preRoll, preLeft = trOverride === undefined && pre && pre.S === S && S.phase === 'runup' ? pre.left : 0; // the run-up pre-roll (main.js PRE_ROLL): the sim holds at tick 0
+    const tr = (trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz) - preLeft; // so the run-up plays from earlier
     // a visual clock: the sim's while the ball is live; after the ball (the sim clock stops) it runs on with the frame time, so the walk
     // back and a reaction keep moving
     if (vclock.S !== S) { vclock.S = S; vclock.t = tr; } else vclock.t = S.phase === 'done' ? vclock.t + dt : tr; const vt = Math.max(tr, vclock.t);
@@ -107,15 +108,25 @@ export function createBowler(scene, t3, blobFn) {
       if (back.S !== S) back.D = travelOf[clip] || null; // chosen at the ball's start, kept for the whole ball (a switch mid-ball would jump)
       const D = back.D || ((pl => t => travel(pl, t - relT) + 100)(PLANS[kind] || PLANS.pace)); // (+100: only differences are used)
       const tEnd = clipLen(f.rig, clip) - 0.002 - relT, mark = D(1 / 30) - D(relT); // tr at the clip's last frame; the mark (the run-up start), along
+      // pacing: a run-in before the clip (its run-up is its last strides only). The clip's entry speed vE; he walks back to a mark A behind
+      // the clip's start and runs in from wherever he got to, on a rise to vE as the clip starts. After a camera cut (main.js newBall) he
+      // stands at that mark facing the batter: the walk back happened off screen
+      const vE = Math.max(1, (D(1 / 30 + 0.1) - D(1 / 30)) / 0.1), markExt = mark - (pre && pre.dur ? 0.5 * vE * pre.dur : 0), cut = window.__cutS === S; // from a stand: half of what vE covers in the pre-roll
       // a new ball: he runs in from wherever the last ball left him. Short of his mark, he waits there and joins the clip where its run-up
       // has the same distance to go (a shorter run-up); never a jump or a slide. Sideways and his facing ease back over the wait
+      if (back.S !== S && cut) { prev.pos = null; prev.heading = -Math.PI / 2; } // placed at the top of his mark in the cut
       if (back.S !== S) { back.S = S; back.walk = 0; back.lastTr = tr; back.tr0 = tr;
-        const ap = prev.pos ? -prev.pos.y - baseY : null; back.startAlong = ap != null && ap > mark + 0.05 && ap < -0.5 ? ap : mark;
+        const ap = prev.pos ? -prev.pos.y - baseY : markExt; back.startAlong = ap != null && ap > mark + 0.05 && ap < -0.5 ? ap : mark;
+        const P0 = 1 / 30 - relT - tr, turn = back.h0 != null && Math.abs(Math.atan2(Math.sin(back.h0 + Math.PI / 2), Math.cos(back.h0 + Math.PI / 2))) > 1 ? 0.45 : 0, P = P0 - turn; back.app = null;
+        if (ap < mark - 0.05 && P > 0.2) { const d = mark - ap; let v0 = Math.min(vE, 2 * d / P - vE), w = 0; if (v0 < 0) { v0 = 0; w = P - 2 * d / vE; } // from a stand after a wait when the way is short
+          back.app = { from: ap, d, v0, t0: tr + turn + w, T: P - w }; }
         let tS = 1 / 30; while (tS < relT && D(tS) - D(relT) < back.startAlong) tS += 1 / 120; back.tStart = back.startAlong > mark ? tS : 1 / 30;
         back.x0 = prev.pos ? prev.pos.x : null; back.h0 = prev.heading; }
       const clipT = relT + Math.min(tr, tEnd), waiting = clipT < back.tStart;
       along = waiting ? back.startAlong : D(clipT) - D(relT); // 0 at the release, as the paw meets the sim's release point
       tagged = waiting ? Object.assign({}, fr.pose, { _kind: 'stand' }) : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: Math.min(tr, tEnd), _speed: null });
+      const A = back.app; if (A && clipT < 1 / 30) { const t = Math.max(0, Math.min(A.T, tr - A.t0)), v = tr < A.t0 ? 0 : A.v0 + (vE - A.v0) * t / A.T; // the run-in before the clip
+        along = A.from + Math.min(A.d, A.v0 * t + (vE - A.v0) * t * t / (2 * A.T)); tagged = Object.assign({}, fr.pose, v > 0.3 ? { _kind: 'run', _speed: v } : { _kind: 'stand' }); }
       // sideways back to the run-up line during the run-in (a slight diagonal), the facing during the wait
       const ex = Math.min(1, Math.max(0, (clipT - back.tStart) / 0.6)), ekx = 1 - ex * ex * (3 - 2 * ex), ease = Math.min(1, (tr - back.tr0) / Math.max(0.5, back.tStart - 1 / 30)), ek = 1 - ease * ease * (3 - 2 * ease);
       if (back.x0 != null && ekx > 0) xEase = (back.x0 - (baseX + fr.veer)) * ekx;
@@ -127,9 +138,9 @@ export function createBowler(scene, t3, blobFn) {
       const after = back.walk;
       if (after > 0) { // turn round (heading -PI/2, facing the batter, to +PI/2) and jog back toward the mark
         const k = Math.min(1, after / AFTER.turn), sp = AFTER.jog * k, d = after < AFTER.turn ? AFTER.jog * after * after / (2 * AFTER.turn) : AFTER.jog * (after - AFTER.turn / 2); // d = the integral of sp
-        const along0 = along; heading = -Math.PI / 2 + Math.PI * k * k * (3 - 2 * k); along = Math.max(mark, along - d);
-        xEase -= fr.veer * Math.min(1, (along0 - along) / Math.max(0.5, along0 - mark)); // back across to the run-up line as he goes
-        tagged = along > mark + 0.05 ? Object.assign({}, fr.pose, { _kind: 'run', _speed: sp }) : Object.assign({}, fr.pose, { _kind: 'stand' }); }
+        const along0 = along; heading = -Math.PI / 2 + Math.PI * k * k * (3 - 2 * k); along = Math.max(markExt, along - d);
+        xEase -= fr.veer * Math.min(1, (along0 - along) / Math.max(0.5, along0 - markExt)); // back across to the run-up line as he goes
+        tagged = along > markExt + 0.05 ? Object.assign({}, fr.pose, { _kind: 'run', _speed: sp }) : Object.assign({}, fr.pose, { _kind: 'stand' }); }
     }
     // v27.3 a reaction after the ball (C.cast): a wicket or a six off them, once the delivery has settled, standing where the bowler is
     let pose = tagged, pos = t3(baseX + fr.veer + xEase, baseY + along, 0); const cs = C.cast && C.cast[bid], res = S.phase === 'done' && S.result;

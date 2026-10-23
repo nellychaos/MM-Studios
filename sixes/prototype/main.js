@@ -49,6 +49,13 @@
     else { C.netsPick = null; C.assistLevel = G.dailyCur ? (G.assistLevel ?? null) : helpOrTier(bw); }
     if (!C.nets) C.fieldOver = Math.floor(G.ball / 6) + 1 + ((C.fieldSets && C.fieldSets.pick.t20OverOffset) || 0); // v25: current over -> T20 field (1-6 powerplay, 7-15 middle, 16-20 death)
     G.S = Sim.create(C, seed, bw); G.predCache = {}; G.seedNow = seed; G.bwNow = bw;
+    G.preRoll = window.__preRoll = url.has('nopre') ? null : (P => ({ S: G.S, dur: P, left: P }))(PRE_ROLL[G.S.d && G.S.d.kind === 'spin' ? 'spin' : 'pace']); // pacing: see PRE_ROLL
+    // pacing: a new ball after a shot (the camera out wide, or on the keeper) cuts back to the batter's end, as television cuts there. On that
+    // frame the bowler stands at the top of his longer mark and far fielders stand nearer their marks (bowler.js, fielders.js read
+    // window.__cutS): what would take a real field 30 s happens in the cut, and the rest is walked and run where you can see it
+    window.__cutS = null; if (!url.has('nopre')) { const t = targetCam(), d = Math.hypot(cam.eye[0] - t.eye[0], cam.eye[1] - t.eye[1], cam.eye[2] - t.eye[2]);
+      // window.__CUT_ALWAYS: the mechanics filmstrip's fixed camera never moves, so it never cuts
+      if (cam.keeper || d > 2 || window.__CUT_ALWAYS) { cam.keeper = false; cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; camBasis(); window.__cutS = G.S; } }
     G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
   }
   // every input goes through here; in a ranked daily it is logged with its sim tick for a later server replay (core/CORE.md)
@@ -262,6 +269,11 @@
     if (S.bat.swing && !S.bat.swing.gram && dy > 1.4) return 1; return Math.max(0.2, k - 0.12); }
   // ---------- loop: fixed timestep with catch-up cap ----------
   let acc = 0, lastT = performance.now(); const STOP_AT = +url.get('stopat') || 0;
+  // pacing (presentation only: the sim's ticks and the ranked replay are unchanged): the sim's run-up is 1.3 s, too short for a bowler's
+  // run-in, the fielders' walk-in and their return to their marks, so all of it ran at fast-forward. Each new ball holds the sim at tick 0
+  // for this long (sim seconds: slow motion slows it, a menu stops it) while the bowler runs in from a longer mark (bowler.js) and the
+  // field walks in (fielders.js); window.__preRoll { S, dur, left } tells the renderer. ?nopre turns it off
+  const PRE_ROLL = { pace: 1.4, spin: 0.7 };
   function frame(t) {
     requestAnimationFrame(frame); // the next frame is asked for first (QA): an error anywhere below costs one frame, never the game
     G.timeK = bowledSlow(G.S, G.timeK); G.lastRate = C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); /* sim seconds per wall second (X5) */ acc += Math.min(0.1, (t - lastT) / 1000) * G.lastRate; lastT = t; // v19 hitstop: presentation only, sim ticks unchanged
@@ -274,6 +286,7 @@
         if (p.tick == null) p.tick = Math.max(S.tick, Math.min(end, end - Math.round(Math.max(0, t - p.at) / 1000 * rate * C.hz) - lag)); }
       if (menuBlock) { while (pend.length) apply(pend.shift().ev); } } // a paused game applies it now (nothing steps)
     const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (window.__veil) window.__veil(true); } // v24: no ball is bowled until the ground is built and warm (no pop-in)
+    { const pre = G.preRoll; if (!menuBlock && !holdScene && pre && pre.S === S && pre.left > 0 && S.phase === 'runup') { pre.left = Math.max(0, pre.left - acc); acc = 0; } } // the run-up pre-roll (PRE_ROLL)
     inStep = true; // the demo bot and the footwork tick send inside the loop: they apply at once
     while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; while (pend.length && pend[0].tick <= S.tick) apply(pend.shift().ev); Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { S.hitAt = { x: S.ball.x, y: S.ball.y, z: S.ball.z }; S.launchAz = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; /* the shot's direction, for the series goals (never read by the sim) */ contactFeel(S); acc = 0; break; } } }
     inStep = false;
