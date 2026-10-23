@@ -525,7 +525,8 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (!f.group.visible) { f.hid = true; return; }
       if (f.hid) { f.hid = false; f.pose._fade = 1; } // back in view (the keeper view's cut): the rig cuts to his clip, no blend from the clip it held while he was hidden
       applyFielderPose(f, f.pose, wp, f.heading, dtv, { lookAt, lift: extra.lift || 0, time: tNow + i, impact: extra.impact || 0, impactSide: extra.impactSide || 0 });
-      if (f.shadow) { f.shadow.position.set(f.group.position.x, f.group.position.y, 0.02); const hipW = V(); f.bones.hips.getWorldPosition(hipW); f.shadow.position.x = hipW.x; f.shadow.position.y = hipW.y; f.shadow.scale.setScalar(1 + (f.group.position.z > 0.05 ? 0.1 : 0)); }
+      // the shadow follows the hips that are drawn: the rig's own (the old skeleton is no longer updated, so its hips stay at the pitch centre)
+      if (f.shadow) { f.shadow.position.set(f.group.position.x, f.group.position.y, 0.02); const hipW = V(); ((f.rig && f.rig.bones.hips) || f.bones.hips).getWorldPosition(hipW); f.shadow.position.x = hipW.x; f.shadow.position.y = hipW.y; f.shadow.scale.setScalar(1 + (f.group.position.z > 0.05 ? 0.1 : 0)); }
       if (isActor && S.phase === 'done' && (extra.holdBall || extra.throw)) {
         const hand = handWorld(f, 'R');
         if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, end = t3(tx, ty, 0.9); const start = f.act.relPos || (f.act.relPos = hand.clone());

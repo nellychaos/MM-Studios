@@ -95,6 +95,7 @@ export function createMenu(opts) {
       b.querySelector('[data-fm-daily]').onclick = () => { close(); startDaily(); }; b.querySelector('[data-fm-close]').onclick = () => close(); } }); });
   function startGame(extra = {}) {
     const s = state.settings;
+    { const A0 = audioApi(); if (A0) { const a = A0.settings(); s.volMaster = a.volume; s.sound = a.sound; s.volCalls = a.calls ? 1 : 0; } } // the audio engine holds the sound settings; the old fields follow it
     const C = getC(), payload = { mode: state.mode, tier: HELPERS[state.helper], helper: state.helper, attack: C.tiers[state.tier].bowlers, /* v27.2 the nets take the Bowling choice too (Beginner: the machine) */ venue: state.venue, bat: state.bat, scheme: s.scheme, quality: s.quality, camera: s.camera,
       sensitivity: s.sensitivity, sound: s.sound, volMaster: s.volMaster, volSfx: s.volSfx, volCrowd: s.volCrowd, volCalls: s.volCalls, ...extra };
     if (store && payload.mode !== 'guided') { // the first match keeps the player's own choices
@@ -183,14 +184,16 @@ export function createMenu(opts) {
     return page('you', appbar('You', { back: fromPause ? 'back-from-settings' : null, right: tabs }) + (tab === 'stats' ? '<div id="ss-stats-mount"></div>' : settingsBody()), { tall: true, bare: fromPause });
   }
   function settingsBody() {
-    const s = state.settings, cap = w => w[0].toUpperCase() + w.slice(1);
+    const s = state.settings, cap = w => w[0].toUpperCase() + w.slice(1), aud = audioApi(), A = audioNow();
     const seg = (k, opts, label) => `<div class="mms-tabs mms-tabs--sm" role="radiogroup" aria-label="${label}">${opts.map(([v, l]) => `<button class="mms-tab" role="radio" data-act="setopt" data-key="${k}" data-val="${v}" aria-checked="${String(s[k]) === String(v)}" tabindex="${String(s[k]) === String(v) ? 0 : -1}">${l}</button>`).join('')}</div>`;
     const accRow = (k, label, ic) => { const on = k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast; return { icon: ic, title: label, value: acc.chosen[k] ? '' : 'Auto', html: MUI.switchHtml(on, label, `data-act="acc-sw" data-key="${k}"`) }; };
     return MUI.rows([{ icon: 'hand', title: 'Swing', html: seg('scheme', [['flick', 'Flick'], ['classic', 'Classic']], 'Swing scheme') },
         { icon: 'motion', title: 'Sensitivity', html: `<input type="range" min="0.6" max="1.4" step="0.1" value="${s.sensitivity}" data-set="sensitivity" aria-label="Sensitivity">` },
         { icon: 'camera', title: 'Camera', value: cap(s.camera), attrs: 'data-act="pick-camera"' }])
-      + MUI.rows([{ icon: 'mix', title: 'Sound', html: MUI.switchHtml(s.sound, 'Sound', 'data-act="sound-sw"') }, { icon: 'mix', title: 'Sound mix', value: 'Bat, crowd, calls', attrs: 'data-act="mix"' },
-        { icon: 'cube', title: 'Detail', html: seg('quality', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], 'Stadium detail') }])
+      + MUI.rows([{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${A.volume}" data-audio="volume" aria-label="Volume">` },
+        { icon: 'mix', title: 'Sound', html: MUI.switchHtml(A.sound, 'Sound', 'data-act="aud-sw" data-key="sound"') }, aud ? { icon: 'music', title: 'Music', html: MUI.switchHtml(A.music, 'Music', 'data-act="aud-sw" data-key="music"') } : null,
+        { icon: 'voice', title: 'Calls', html: MUI.switchHtml(A.calls, "The umpire's calls", 'data-act="aud-sw" data-key="calls"') }])
+      + MUI.rows([{ icon: 'cube', title: 'Detail', html: seg('quality', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], 'Stadium detail') }])
       + (ACC && acc ? '<p class="mms-sect">Access</p>' + MUI.rows([accRow('motion', 'Reduce motion', 'motion'), accRow('text', 'Larger text', 'text'), accRow('contrast', 'High-contrast HUD', 'contrast')]) : '')
       + MUI.rows([{ icon: 'help', title: 'How to bat', attrs: 'data-act="howto"' }, { icon: 'lab', title: 'Shot Lab', attrs: 'data-act="shotlab"' }, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-act="copy-feedback"' }])
       + '<p class="mms-hint" data-fbstatus style="text-align:center"></p>' + MUI.foot([window.SS_VERSION || 'dev']);
@@ -199,11 +202,17 @@ export function createMenu(opts) {
     MUI.picker({ title: 'Camera', value: state.settings.camera, onPick: v => { setOpt('camera', v); render(); },
       items: [['behind', 'Behind'], ['high', 'High'], ['side', 'Side'], ['broadcast', 'Broadcast'], ['top', 'Top']].map(([id, title]) => ({ id, title })) });
   }
-  function mixSheet() {
-    const s = state.settings, rng = (k, label, hi) => `<label class="mms-r"><span class="mms-r__t">${label}</span><input type="range" min="0" max="${hi}" step="0.05" value="${s[k]}" data-set="${k}"></label>`;
-    MUI.sheet({ title: 'Sound mix', body: b => { b.innerHTML = `<div class="mms-rows">${rng('volMaster', 'Master', 1)}${rng('volSfx', 'Bat on ball', 1.2)}${rng('volCrowd', 'Crowd', 1)}${rng('volCalls', 'Fielder calls', 1)}</div>`;
-      b.addEventListener('input', e => { const el = e.target.closest('[data-set]'); if (el) setOpt(el.getAttribute('data-set'), el.value); }); } });
+  // the sound settings (the shared MM Studios rule, Nelson 2026-10-23): one volume, plus Sound, Music and Calls switches. They live in the
+  // audio engine (window.__scoutAudio, the key mms.audio); the old payload fields mirror them, so a new innings never sets them back
+  const audioApi = () => (window.__scoutAudio && window.__scoutAudio.settings && window.__scoutAudio.setSettings ? window.__scoutAudio : null);
+  const audioNow = () => { const a = audioApi(), s = state.settings; return a ? a.settings() : { volume: s.volMaster, sound: s.sound, music: false, calls: s.volCalls > 0 }; };
+  function setAudio(patch) {
+    const a = audioApi(); if (a) a.setSettings(patch);
+    if (patch.volume != null) setOpt('volMaster', patch.volume);
+    if (patch.sound != null) setOpt('sound', patch.sound);
+    if (patch.calls != null) setOpt('volCalls', patch.calls ? 1 : 0);
   }
+
 
   // ---------- screens ----------
   function screenTitle() {
@@ -507,11 +516,10 @@ export function createMenu(opts) {
     else if (a === 'pick-bowling') pickBowling();
     else if (a === 'pick-batsheet') pickBat();
     else if (a === 'pick-camera') pickCamera();
-    else if (a === 'mix') mixSheet();
     else if (a === 'shotmap') shotMapSheet();
     else if (a === 'shotlab') location.href = 'shotlab.html';
     else if (a === 'you-tab') { state.youTab = t.dataset.tab; render(); refocus(`[data-act="you-tab"][data-tab="${state.youTab}"]`); }
-    else if (a === 'sound-sw') { setOpt('sound', !state.settings.sound); render(); refocus('[data-act="sound-sw"]'); }
+    else if (a === 'aud-sw') { const k = t.dataset.key; setAudio({ [k]: !audioNow()[k] }); render(); refocus(`[data-act="aud-sw"][data-key="${k}"]`); }
     else if (a === 'acc-sw') { if (ACC) { const k = t.dataset.key, cur = k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast; ACC.set(null, k, !cur); acc = ACC.init(); } render(); refocus(`[data-act="acc-sw"][data-key="${t.dataset.key}"]`); }
     else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
     else if (a === 'copy-feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your feedback.' : txt; };
@@ -556,6 +564,7 @@ export function createMenu(opts) {
     const sel = nx.getAttribute('data-act') + '|' + [...nx.attributes].filter(a => a.name.startsWith('data-') && a.name !== 'data-act').map(a => a.name + '=' + a.value).join(',');
     nx.click(); requestAnimationFrame(() => { const again = [...root.querySelectorAll('.mms-list .mms-opt')].find(b => b.getAttribute('data-act') + '|' + [...b.attributes].filter(a => a.name.startsWith('data-') && a.name !== 'data-act').map(a => a.name + '=' + a.value).join(',') === sel); if (again) again.focus(); });
   });
+  root.addEventListener('input', e => { const el = e.target.closest('[data-audio="volume"]'); if (el) setAudio({ volume: +el.value }); });
   root.addEventListener('change', e => {
     const el = e.target.closest('[data-set]'); if (!el) return;
     setOpt(el.getAttribute('data-set'), el.value);
