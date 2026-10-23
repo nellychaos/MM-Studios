@@ -10,14 +10,15 @@
   // each venue has its own crowd: a blend of the shared beds. The level runs 0..1: 0.02 in a point (a held breath), 0.18 between
   // points (a low murmur), higher only after a big point or at the end. Nelson (2026-10-23): subtle, the atmosphere of tennis,
   // never prominent. SW19 is the most hushed, Paris and New York the most alive, Stockholm a small indoor hall.
-  // The busy layer only comes in above 0.5: big moments and the end of the match.
+  // The busy layer only comes in above 0.5: big moments and the end of the match. Applause is a swell of the same crowd
+  // (crowd_clap, silent until a point ends), never a separate track on top (Nelson 2026-10-23).
   const calm = (k, v) => k * (0.06 + 0.94 * Math.min(1, v / 0.25)), busy = (k, v) => k * Math.pow(Math.max(0, v - 0.5) / 0.5, 1.5);
   const VENUES = {
-    grass: [{ name: 'crowd_bed_vintage', gain: v => calm(0.55, v) }, { name: 'crowd_bed_short', gain: v => calm(0.15, v), lp: 2500, rate: 0.97 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v) }],
-    hard: [{ name: 'crowd_bed', gain: v => calm(0.5, v) }, { name: 'crowd_bed_short', gain: v => calm(0.2, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.55, v) }],
-    clay: [{ name: 'crowd_bed', gain: v => calm(0.55, v), rate: 1.03 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), rate: 1.05 }, { name: 'crowd_bed_hot', gain: v => busy(0.65, v) }],
-    nyc: [{ name: 'crowd_bed', gain: v => calm(0.6, v), rate: 1.02 }, { name: 'crowd_bed_short', gain: v => calm(0.25, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.7, v) }],
-    carpet: [{ name: 'crowd_bed_short', gain: v => calm(0.5, v), lp: 2200 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), lp: 1800, rate: 0.96 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v), lp: 3000 }]
+    grass: [{ name: 'crowd_bed_vintage', gain: v => calm(0.55, v) }, { name: 'crowd_bed_short', gain: v => calm(0.15, v), lp: 2500, rate: 0.97 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v) }, { name: 'crowd_clap', swell: 0.5, lp: 5000 }],
+    hard: [{ name: 'crowd_bed', gain: v => calm(0.5, v) }, { name: 'crowd_bed_short', gain: v => calm(0.2, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.55, v) }, { name: 'crowd_clap', swell: 0.6 }],
+    clay: [{ name: 'crowd_bed', gain: v => calm(0.55, v), rate: 1.03 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), rate: 1.05 }, { name: 'crowd_bed_hot', gain: v => busy(0.65, v) }, { name: 'crowd_clap', swell: 0.65 }],
+    nyc: [{ name: 'crowd_bed', gain: v => calm(0.6, v), rate: 1.02 }, { name: 'crowd_bed_short', gain: v => calm(0.25, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.7, v) }, { name: 'crowd_clap', swell: 0.7 }],
+    carpet: [{ name: 'crowd_bed_short', gain: v => calm(0.5, v), lp: 2200 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), lp: 1800, rate: 0.96 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v), lp: 3000 }, { name: 'crowd_clap', swell: 0.5, lp: 3500 }]
   };
   const MURMUR = 0.18, HUSH = 0.02;
 
@@ -41,8 +42,8 @@
     const bank = {
       crowd_bed: sh('crowd_bed', 0, { lazy: true }), crowd_bed_hot: sh('crowd_bed_hot', 0, { lazy: true }),
       crowd_bed_short: sh('crowd_bed_short', 0, { lazy: true }), crowd_bed_vintage: sh('crowd_bed_vintage', 0, { lazy: true }),
-      crowd_arrive: sh('crowd_arrive', 1, { lazy: true }),
-      crowd_applause_small: sh('crowd_applause_small', 3), crowd_applause_big: sh('crowd_applause_big', 1), crowd_cheer: sh('crowd_cheer', 2),
+      crowd_arrive: sh('crowd_arrive', 1, { lazy: true }), crowd_clap: sh('crowd_clap', 0),
+      crowd_cheer: sh('crowd_cheer', 2), // no applause clips: applause is the bed's swell (crowd_clap); the code layer covers the first seconds
       crowd_ooh: sh('crowd_ooh', 4), crowd_gasp: sh('crowd_gasp', 1), crowd_groan: sh('crowd_groan', 3), crowd_settle: sh('crowd_settle', 1),
       hit_flat: { files: F('hit_flat', 6), pri: 2 }, hit_drive: { files: F('hit_drive', 4), pri: 2 }, hit_slice: { files: F('hit_slice', 4), pri: 2 },
       hit_volley: { files: F('hit_volley', 4), pri: 2 }, hit_serve: { files: F('hit_serve', 5), pri: 2 }, hit_smash: { files: F('hit_smash', 1), pri: 2 }, hit_frame: { files: F('hit_frame', 2), pri: 2 },
@@ -163,6 +164,7 @@
     // a reaction: applause, cheer, ooh, gasp, groan, settle. strength 0..1 sets the level (and the length of applause).
     A.react = (kind, strength) => {
       if (!ok()) return; const s = clamp(strength == null ? 0.6 : strength, 0, 1);
+      if (kind === 'applause' && E.crowdSwell(0.25 + 0.75 * s, 0.35 + 0.3 * s, 0.5 + 1.8 * s, 1.8 + 1.6 * s)) return; // the crowd's own applause rises and falls
       const name = 'crowd_' + (kind === 'applause' ? (s > 0.6 && E.has('crowd_applause_big') ? 'applause_big' : 'applause_small') : kind);
       const r = E.play(name, { bus: 'crowd', gain: 0.3 + 0.7 * s, rate: rnd(0.96, 1.04) });
       if (r && kind === 'applause') { const g = r.g.gain, end = r.at + 1.0 + 2.6 * s * s; if (end < r.at + r.dur) { g.setValueAtTime(g.value, end); g.linearRampToValueAtTime(0.0001, end + 0.9); } } // short applause for a dull point
@@ -205,7 +207,7 @@
     // the match ends: the crowd is the sting. A roar and an ovation for a win, a sigh and kind applause for a loss.
     A.matchEnd = won => {
       if (!ok()) return; stingAt = now();
-      if (won) { A.react('cheer', 0.9); A.react('applause', 1); E.crowdLevel(0.8, 0.3); }
+      if (won) { A.react('cheer', 0.9); E.crowdSwell(1, 0.5, 3.5, 3.5) || A.react('applause', 1); E.crowdLevel(0.8, 0.3); }
       else { A.react('groan', 0.55); setTimeout(() => A.react('applause', 0.55), 1100); E.crowdLevel(0.35, 0.5); }
       clearTimeout(A._calm); A._calm = setTimeout(() => E.crowdLevel(MURMUR, 2), 4000);
     };

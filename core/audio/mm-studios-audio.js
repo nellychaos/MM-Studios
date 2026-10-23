@@ -277,6 +277,8 @@
 
     // ---------- crowd bed ----------
     // layers: [{ name, gain(level), rate?, lp? }]: each layer is a loop whose level follows the crowd level (0..1).
+    // A swell layer ({ name, swell: k, lp? }) is silent until crowdSwell(): applause that rises and falls inside the same crowd,
+    // never a separate track starting on top (Nelson 2026-10-23).
     // A venue sets its own layers; a new set cross-fades from the old one. fallback(): the code-made bed while files load,
     // it returns { set(level), stop() }.
     A.bed = (layers, fallback) => {
@@ -295,8 +297,15 @@
         setBed(bed.level, 2.0);
       } else if (bed.fallback && !bed.fb) { bed.fb = bed.fallback(); if (bed.fb) bed.fb.set(bed.level); }
     }
-    function setBed(v, tc) { for (const n of bed.nodes) n.g.gain.setTargetAtTime(Math.max(0, n.L.gain(v)), ac.currentTime, tc); if (bed.fb) bed.fb.set(v); }
+    function setBed(v, tc) { for (const n of bed.nodes) if (!n.L.swell) n.g.gain.setTargetAtTime(Math.max(0, n.L.gain(v)), ac.currentTime, tc); if (bed.fb) bed.fb.set(v); }
     A.crowdLevel = (v, tc) => { bed.level = clamp(v, 0, 1); if (ac) setBed(bed.level, tc == null ? 0.5 : tc); };
+    // swell the bed's swell layers: amount 0..1, rising over attack, held, then falling over release (seconds). Returns false
+    // when no swell layer is playing yet (the caller may play a one-shot instead).
+    A.crowdSwell = (amount, attack, hold, release) => {
+      const ns = bed.nodes.filter(n => n.L.swell); if (!ac || !ns.length) return false; const t = ac.currentTime, a = attack || 0.6;
+      for (const n of ns) { const g = n.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(n.L.swell * clamp(amount, 0, 1), t, a / 3); g.setTargetAtTime(0, t + a + (hold || 0.8), (release || 2.5) / 3); }
+      note('swell:' + clamp(amount, 0, 1).toFixed(2), 'crowd'); return true;
+    };
     A.crowdLevelNow = () => bed.level;
 
     // ---------- music ----------

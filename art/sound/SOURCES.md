@@ -97,6 +97,8 @@ Each licence was read on the sound's own page. The freesound files are the site'
 | `art/sound/sixes/sfx/nets_amb_0.m4a` (and `sixes/prototype/assets/audio/`) | freesound 640600 "Small_City_Birds_Distant_Vehicles_Ambient.wav" by gokalp_gonen | https://freesound.org/people/gokalp_gonen/sounds/640600/ | CC0 1.0 | 4-18 s, a seamless loop |
 | `art/sound/sixes/sfx/nets_amb_1.m4a` (and `sixes/prototype/assets/audio/`) | freesound 481080 "Morning in Yarkon park - Tel Aviv Israel.wav" by khenshom | https://freesound.org/people/khenshom/sounds/481080/ | CC0 1.0 | 1-13 s, a seamless loop |
 
+| `core/audio/shared/crowd_clap.m4a` | freesound 40719 "200 people applause 2" by jaava73 | https://freesound.org/people/jaava73/sounds/40719/ | CC0 1.0 | 2-14 s, a seamless loop (the applause swell) |
+
 ## Music
 
 | Shipped file | Source | Page | Licence |
