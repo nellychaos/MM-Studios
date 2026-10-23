@@ -191,7 +191,7 @@ Short legs set the gait. A leg reaches about 0.30 m, so a stride on the ground i
 | `backing_up` | 40 | release 0.83 | Non-striker backing up with the bat |
 | `walk_bat` | 24 loop | | Walk with the bat |
 | `call_no` | 36 | up 0.27, hold 0.43, down 0.97 | "No run": the left paw out, palm to the partner, a firm push; legs only shift weight, so it plays over braking |
-| `run_slide_bat` | 32 | bat_down 0.33, over 0.43, lift 0.57 | Making the ground without a dive: a long last stride, the bat toe slides over the crease, run on through (`speed` 3.41, the run-in) |
+| `run_slide_bat` | 32 | bat_down 0.33, over 0.43, lift 0.57 | Making the ground without a dive: a long last stride, the bat toe slides over the crease, run on through. `speed` 3.41 is the run-in (frames 1-8) and the run-on (frames 21-32); during the slide (frames 9-16) the planted foot moves at about 1.1, so the root slows there |
 | `bowled_react` | 84 | look 0.30, drop 1.17, turn 1.70 | Look back at the stumps, the head drops, the bat to the carry, turn 180 degrees (`root_yaw_deg`) and walk off. A bat tucked under the arm needs about 90 degrees of wrist bend, past the 70-degree limit |
 | `caught_react` | 96 | watch 0.23, held 0.90, walk 1.97 | Watch the ball up, slump when held, a bat swish, turn 180 degrees and walk off |
 | `adjust_gloves`, `wipe_brow`, `tap_pads` | 60, 54, 60 | grab 0.37, wipe 0.57, strap 0.57 | Between-ball moves; start and end in the bat-carry stand |
