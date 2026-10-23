@@ -11,15 +11,15 @@ const CSS = `
 #ss-card.tight .tip{display:none}
 #ss-card.tighter .ic{display:none}
 #ss-card .hd{display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
-#ss-card .hl{font:800 17px/1.1 var(--mms-font-ui);letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
+#ss-card .hl{font:800 17px/1.1 var(--mms-font-ui);letter-spacing:.02em;white-space:normal;overflow-wrap:anywhere;flex:1 1 auto;min-width:0}
 #ss-card .chip{flex:0 0 auto;font:800 12px/1 var(--mms-font-ui);padding:3px 7px;border-radius:9px;background:#2E2421;color:#F2EBE8}
 #ss-card .chip.run{background:#FF5408;color:#0A0805}#ss-card .chip.out{background:#E65C3B;color:#0A0805}#ss-card .chip.ok{background:#6CBFA0;color:#0A0805}#ss-card .chip.no{background:#664D47}
 #ss-card .chip.ls{background:rgba(242,235,232,.14);font-weight:700}
-#ss-card .ic{display:flex;align-items:center;gap:7px;margin-top:5px;white-space:nowrap;min-width:0}
+#ss-card .ic{display:flex;align-items:center;gap:7px;margin-top:5px;min-width:0} /* Nelson 2026-10-23: the shot's name was cut short; it wraps now */
 #ss-card .ic svg{flex:0 0 auto;display:block}
-#ss-card .sn{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;font-weight:700;font-size:12px}
-#ss-card .tip{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:600;font-size:11.5px;color:#F5C563;white-space:nowrap;min-width:0}
-#ss-card .tip span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#ss-card .sn{white-space:normal;overflow-wrap:anywhere;line-height:1.2;min-width:0;flex:1 1 auto;font-weight:700;font-size:12px}
+#ss-card .tip{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:600;font-size:11.5px;color:#F5C563;min-width:0}
+#ss-card .tip span{white-space:normal;overflow-wrap:anywhere;line-height:1.2;min-width:0}
 #ss-card .acts{display:flex;gap:5px;margin-top:6px;pointer-events:auto}
 #ss-card .acts button{flex:1 1 0;min-width:0;font:700 11px/1 var(--mms-font-ui);padding:7px 4px;border-radius:999px;border:1px solid rgba(242,235,232,.3);background:#2E2421;color:#F2EBE8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ss-card .acts button.pri{background:#FF5408;border-color:#FF5408;color:#0A0805}

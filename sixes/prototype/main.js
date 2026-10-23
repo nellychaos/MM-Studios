@@ -481,17 +481,18 @@
     if (S && K.state() !== 'hidden' && (S.phase === 'flight' || S.phase === 'hit')) K.hide(); // released: the ball and bowler own the view
     el.style.visibility = blocked ? 'hidden' : '';
     if (K.state() === 'hidden' || blocked) { cardKey = ''; return; }
-    const prot = protectedRects(), key = W + 'x' + H + K.state() + el.innerHTML.length + prot.map(c => Math.round(c.x0) + ',' + Math.round(c.y0) + ',' + Math.round(c.x1) + ',' + Math.round(c.y1)).join(';');
+    const z = parseFloat(getComputedStyle(el).zoom) || 1; // Larger text zooms the card to 1.25: its own left, top and width scale too, so they are written as screen px / z
+    const prot = protectedRects(), key = W + 'x' + H + 'z' + z + K.state() + el.innerHTML.length + prot.map(c => Math.round(c.x0) + ',' + Math.round(c.y0) + ',' + Math.round(c.x1) + ',' + Math.round(c.y1)).join(';');
     if (key === cardKey) return; cardKey = key; const m = 8, right = W - SAFE.r - m;
     const topMin = Math.max(fitTopMin || 0, SAFE.t + 6, H * (W > H ? 0.34 : 0.42));
     el.classList.remove('tight', 'tighter'); el.style.width = ''; el.style.maxHeight = '';
-    const padR = (prot.find(c => c.id === 'pad') || { x1: 0 }).x1, natW = parseFloat(getComputedStyle(el).width), fitW = right - padR - m; // prefer a width that clears the pad's column, so the card can sit low (above NEXT)
-    for (const wcap of [...new Set([fitW >= 160 ? Math.min(natW, fitW) : natW, Math.min(natW, 172), Math.min(natW, 150)])]) { el.style.width = wcap + 'px';
-      const cw = Math.min(el.offsetWidth, right - SAFE.l - m), x0 = right - cw, slots = freeSlots(prot, x0, right, topMin).sort((a, b) => b[1] - a[1]);
-      for (const cls of ['', 'tight', 'tighter']) { el.classList.remove('tight', 'tighter'); if (cls) el.classList.add(cls); if (cls === 'tighter') el.classList.add('tight'); const h = el.offsetHeight;
-        const s = slots.find(q => q[1] - q[0] >= h); if (s) { el.style.left = x0 + 'px'; el.style.top = (s[1] - h) + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.width = cw + 'px'; return; } } }
+    const padR = (prot.find(c => c.id === 'pad') || { x1: 0 }).x1, natW = parseFloat(getComputedStyle(el).width) * z, fitW = right - padR - m; // prefer a width that clears the pad's column, so the card can sit low (above NEXT)
+    for (const wcap of [...new Set([fitW >= 160 ? Math.min(natW, fitW) : natW, Math.min(natW, 172), Math.min(natW, 150)])]) { el.style.width = (wcap / z) + 'px';
+      const cw = Math.min(el.offsetWidth * z, right - SAFE.l - m), x0 = right - cw, slots = freeSlots(prot, x0, right, topMin).sort((a, b) => b[1] - a[1]);
+      for (const cls of ['', 'tight', 'tighter']) { el.classList.remove('tight', 'tighter'); if (cls) el.classList.add(cls); if (cls === 'tighter') el.classList.add('tight'); const h = el.offsetHeight * z;
+        const s = slots.find(q => q[1] - q[0] >= h); if (s) { el.style.left = (x0 / z) + 'px'; el.style.top = ((s[1] - h) / z) + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.width = (cw / z) + 'px'; return; } } }
     // nothing free (tiny window): smallest form, bottom-right above the safe area, height-clamped
-    el.classList.add('tight', 'tighter'); el.style.top = 'auto'; el.style.left = 'auto'; el.style.right = (SAFE.r + m) + 'px'; el.style.bottom = (SAFE.b + 60) + 'px'; }
+    el.classList.add('tight', 'tighter'); el.style.top = 'auto'; el.style.left = 'auto'; el.style.right = ((SAFE.r + m) / z) + 'px'; el.style.bottom = ((SAFE.b + 60) / z) + 'px'; }
   // free vertical intervals in the column [x0, x1]: from the top inset (below the scorebug) to the bottom safe edge, minus blocking controls
   function freeSlots(ctl, x0, x1, topMin) { const m = 8, lo = topMin, hi = H - SAFE.b - 6, blk = ctl.filter(c => c.x1 > x0 - m && c.x0 < x1 + m).map(c => [c.y0 - m, c.y1 + m]).sort((a, b) => a[0] - b[0]);
     const out = []; let y = lo; for (const [a, b] of blk) { if (a > y) out.push([y, Math.min(a, hi)]); y = Math.max(y, b); } if (y < hi) out.push([y, hi]); return out.filter(s => s[1] - s[0] > 0); }
@@ -502,7 +503,7 @@
     const hud = document.getElementById('ss-hud'), hr = hud && getComputedStyle(hud).display !== 'none' ? hud.getBoundingClientRect() : null; fitTopMin = Math.max(SAFE.t + 6, hr && hr.height ? Math.min(hr.bottom, H * 0.3) : 0);
     for (const el of document.querySelectorAll(FIT_SEL)) { if (getComputedStyle(el).display === 'none') continue; const key = ck + '|' + el.innerHTML.length + '|' + el.className; if (fitKey.get(el) === key) continue; fitKey.set(el, key); fitOne(el, ctl); } }
   function fitOne(el, ctl) { const st = el.style; for (const k of ['top', 'bottom', 'left', 'right', 'width', 'maxHeight', 'transform', 'overflowY']) st[k] = '';
-    const b = el.getBoundingClientRect(), cs = getComputedStyle(el), bottomAnch = cs.top === 'auto' || (cs.bottom !== 'auto' && parseFloat(cs.bottom) < parseFloat(cs.top)), need = Math.min(el.scrollHeight, H), m = 8;
+    const b = el.getBoundingClientRect(), cs = getComputedStyle(el), bottomAnch = cs.top === 'auto' || (cs.bottom !== 'auto' && parseFloat(cs.bottom) < parseFloat(cs.top)), z = parseFloat(cs.zoom) || 1, need = Math.min(el.scrollHeight * z, H), m = 8; // z: Larger text zooms some panels; positions are written as screen px / z
     const clash = (x0, y0, x1, y1) => ctl.some(c => c.x1 > x0 && c.x0 < x1 && c.y1 > y0 && c.y0 < y1);
     if (!clash(b.left, b.top, b.right, b.bottom) && b.top >= SAFE.t && b.bottom <= H - SAFE.b && b.left >= SAFE.l && b.right <= W - SAFE.r) return;
     const topMin = Math.min(Math.max(fitTopMin, SAFE.t + 6), !bottomAnch && b.top < fitTopMin ? Math.max(SAFE.t + 4, b.top) : fitTopMin); // boxes designed to sit on the top band (tutorial bar) may stay there
@@ -511,10 +512,10 @@
     if (!s || s[1] - s[0] < Math.min(need, 70)) { // sideways: the widest column clear of the blocking controls
       const cols = []; const xs = [SAFE.l + m, ...ctl.flatMap(c => [c.x0 - m, c.x1 + m]), W - SAFE.r - m].filter(x => x >= SAFE.l + m && x <= W - SAFE.r - m).sort((a, c) => a - c);
       for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) { const w = Math.min(xs[j] - xs[i], b.width); if (w < Math.min(220, b.width)) continue; const cx0 = xs[i], ss = place(cx0, cx0 + w); if (ss) cols.push({ x0: cx0, w, s: ss, h: ss[1] - ss[0] }); }
-      cols.sort((a, c) => Math.min(c.h, need) - Math.min(a.h, need) || c.w - a.w); if (cols[0] && (!s || cols[0].h > s[1] - s[0])) { s = cols[0].s; x0 = cols[0].x0; x1 = x0 + cols[0].w; st.left = x0 + 'px'; st.right = 'auto'; st.width = (x1 - x0) + 'px'; st.transform = 'none'; } }
+      cols.sort((a, c) => Math.min(c.h, need) - Math.min(a.h, need) || c.w - a.w); if (cols[0] && (!s || cols[0].h > s[1] - s[0])) { s = cols[0].s; x0 = cols[0].x0; x1 = x0 + cols[0].w; st.left = (x0 / z) + 'px'; st.right = 'auto'; st.width = ((x1 - x0) / z) + 'px'; st.transform = 'none'; } }
     if (!s) return;
-    if (x0 !== b.left && !st.left) { st.left = x0 + 'px'; st.right = 'auto'; st.width = (x1 - x0) + 'px'; st.transform = 'none'; }
-    const top = bottomAnch ? Math.max(s[0], Math.min(b.bottom, s[1]) - need) : s[0]; st.top = top + 'px'; st.bottom = 'auto'; st.maxHeight = Math.max(40, s[1] - top) + 'px'; st.overflowY = 'auto';
+    if (x0 !== b.left && !st.left) { st.left = (x0 / z) + 'px'; st.right = 'auto'; st.width = ((x1 - x0) / z) + 'px'; st.transform = 'none'; }
+    const top = bottomAnch ? Math.max(s[0], Math.min(b.bottom, s[1]) - need) : s[0]; st.top = (top / z) + 'px'; st.bottom = 'auto'; st.maxHeight = (Math.max(40, s[1] - top) / z) + 'px'; st.overflowY = 'auto';
     if (cs.transform && cs.transform !== 'none' && !st.transform) { /* keep translateX centring, drop any vertical translate */ const mtx = new DOMMatrix(cs.transform); st.transform = `translateX(${mtx.e}px)`; } }
   window.__ssOverlayRects = () => [...document.querySelectorAll(FIT_SEL + ', #ss-card.on')].filter(e => getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().height > 0).map(e => { const r = e.getBoundingClientRect(); return { id: e.id ? '#' + e.id : (e.parentNode.id || '') + ' .' + e.className.split(' ').filter(c => c !== 'card').join('.'), x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, scroll: e.scrollHeight > e.clientHeight + 1 }; }).concat(window.__ssFbRect && G.fb && window.__ssFbRect.t === G.fb.t ? [{ id: 'canvas feedback', ...window.__ssFbRect }] : []);
   // v26 RABBIT PAW footwork indicator: two hind-paw prints seen from behind the batter (toes to the off side, front paw toward the bowler).
@@ -551,9 +552,15 @@
   function drawCoach(S) { if ((G.mode === 'guided' && window.__firstMatch) && !window.__firstMatch.coach()) return; const lvl = G.tier === 'beginner' ? 2 : G.tier === 'intermediate' ? 1 : 0, U = window.SixesCoach;
     if (!lvl || !U || !U.readBall || G.attract || (window.__tutorial && window.__tutorial.active()) || S.hit || S.tick < S.releaseTick || S.phase === 'done') return;
     if (S.coachRead === undefined) { const P = predFor(1); S.coachRead = P && P.cross ? U.readBall(C, S, P.cross.x, G.touchUI) : null; } const R0 = S.coachRead; if (!R0) return;
-    const y = Math.max(64, SAFE.t + 64), t1 = R0.name, t2 = lvl === 2 ? R0.tip : ''; ctx.textAlign = 'center'; ctx.font = 'bold 15px Inter, system-ui'; const w = Math.max(ctx.measureText(t1).width, t2 ? (ctx.font = '13px Inter, system-ui', ctx.measureText(t2).width) : 0) + 28;
-    ctx.fillStyle = 'rgba(10,8,5,.78)'; ctx.fillRect(W / 2 - w / 2, y, w, t2 ? 46 : 26); ctx.fillStyle = '#FF5408'; ctx.fillRect(W / 2 - w / 2, y, 3, t2 ? 46 : 26);
-    ctx.fillStyle = '#F2EBE8'; ctx.font = 'bold 15px Inter, system-ui'; ctx.fillText(t1, W / 2, y + 18); if (t2) { ctx.font = '13px Inter, system-ui'; ctx.fillStyle = '#d6cfca'; ctx.fillText(t2, W / 2, y + 38); } }
+    // the ball's name and the shot: never cut (Nelson 2026-10-23); each line wraps inside the screen, and Larger text makes it bigger
+    const y = Math.max(64, SAFE.t + 64), big = document.documentElement.getAttribute('data-mms-text') === 'large' ? 1.2 : 1, f1 = `bold ${Math.round(15 * big)}px Inter, system-ui`, f2 = `${Math.round(13 * big)}px Inter, system-ui`;
+    const maxW = W - SAFE.l - SAFE.r - 16 - 28, wrap = (t, f) => { ctx.font = f; const out = []; let line = ''; for (const wd of String(t).split(' ')) { const tryL = line ? line + ' ' + wd : wd; if (line && ctx.measureText(tryL).width > maxW) { out.push(line); line = wd; } else line = tryL; } if (line) out.push(line); return out; };
+    const L1 = wrap(R0.name, f1), L2 = lvl === 2 && R0.tip ? wrap(R0.tip, f2) : [], h1 = Math.round(19 * big), h2 = Math.round(17 * big);
+    let w = 0; ctx.font = f1; for (const l of L1) w = Math.max(w, ctx.measureText(l).width); ctx.font = f2; for (const l of L2) w = Math.max(w, ctx.measureText(l).width); w += 28;
+    const hBox = 8 + L1.length * h1 + L2.length * h2 + (L2.length ? 2 : 0); ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(10,8,5,.78)'; ctx.fillRect(W / 2 - w / 2, y, w, hBox); ctx.fillStyle = '#FF5408'; ctx.fillRect(W / 2 - w / 2, y, 3, hBox);
+    ctx.fillStyle = '#F2EBE8'; ctx.font = f1; L1.forEach((l, i) => ctx.fillText(l, W / 2, y + 4 + (i + 0.75) * h1));
+    ctx.font = f2; ctx.fillStyle = '#d6cfca'; L2.forEach((l, i) => ctx.fillText(l, W / 2, y + 6 + L1.length * h1 + (i + 0.75) * h2)); window.__coachBox = { w, h: hBox, lines: L1.length + L2.length, fits: w <= W - SAFE.l - SAFE.r }; }
   function drawTell(S) { const d = S.d; if (!(S.tick > S.releaseTick - d.tellS * C.hz && S.tick < S.releaseTick + 0.2 * C.hz)) return;
     const x = W - 56, y = W < 600 && H > W ? 300 : 140, r = 42; /* v24: below the nets chip / speed panel on portrait phones */ circ(ctx, x, y, r); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE CAM', x, y - r - 5); ctx.fillStyle = '#e8c39e'; ctx.fillRect(x - 10, y + 6, 20, 24); circ(ctx, x, y, 15); ctx.fillStyle = '#c22'; ctx.fill();

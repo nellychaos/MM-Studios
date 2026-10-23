@@ -242,12 +242,25 @@ function betweenBalls(S, C, sw, clip, time, after) {
   let cur = base; for (const g of bm.seq) if (bt >= g.at) cur = { clip: g.clip, time: Math.min(bClip.len(g.clip), bt - g.at) };
   return cur === base && S.phase !== 'done' ? null : cur;
 }
+const STANCE_FWD = 0.35, STUMP_CLEAR = 0.12, _sv = new THREE.Vector3();
+// how far (m) the batter's feet or bat reach past the line STUMP_CLEAR in front of the stumps, near the stumps (0 when clear). Three's
+// y is minus the sim's y, so the batting stumps' face is at y = -stumpsY and the bowler's side is +y
+function stumpOverlap(C, clear = STUMP_CLEAR) {
+  batter.holder.updateMatrixWorld(true); const lim = -C.stumpsY + clear, band = (C.stumpHalfW || 0.115) + 0.1; let need = 0;
+  const test = v => { if (Math.abs(v.x) < band && v.z < 0.8 && v.y < lim) need = Math.max(need, lim - v.y); };
+  for (const n of ['footL', 'footR', 'toeL', 'toeR']) { const b = batter.bones[n]; if (b) { b.getWorldPosition(_sv); test(_sv); } }
+  if (batter.bat) batter.bat.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox;
+    for (const px of [bb.min.x, bb.max.x]) for (const py of [bb.min.y, bb.max.y]) for (const pz of [bb.min.z, bb.max.z]) test(_sv.set(px, py, pz).applyMatrix4(o.matrixWorld)); });
+  return need;
+}
 function updateBatter(G, S, C, dt) {
   const b = S.bat, sw = b.swing, hz = C.hz, meta = rigMeta(); let heading = Math.PI / 2; // faces the bowler (world +Y)
   setBat(C.batId || C0.batId);
-  const stance = scout.group.position; let x = stance.x, y = stance.y, clip = 'bat_stance', time = null, contact = null, warp = false, own = false;
+  // his mark: the old Scout's stance spot, 0.35 m nearer the bowler, so his feet straddle the popping crease (Nelson 2026-10-23: he stood
+  // half a metre behind it, 0.36 m from the stumps, and a back-foot stroke took him into them)
+  const stance = scout.group.position; let x = stance.x, y = stance.y + STANCE_FWD, clip = 'bat_stance', time = null, contact = null, warp = false, own = false;
   const done = batterDone(S), out = outReact(S, done);
-  if (out) { const p = batter.holder.position; placeRabbit(batter, { x: p.x, y: p.y, z: 0 }, bm.heading); animate(batter, dt, { clip: out.clip, time: out.time }); bm.pos = { x: p.x, y: p.y };
+  if (out) { const p = batter.holder.position; placeRabbit(batter, { x: p.x, y: p.y, z: 0 }, bm.heading); animate(batter, dt, { clip: out.clip, time: out.time }); { const o2 = stumpOverlap(C, 0.10); if (o2 > 0) { placeRabbit(batter, { x: p.x, y: p.y + o2, z: 0 }, bm.heading); animate(batter, 0, { clip: out.clip, time: out.time }); } } bm.pos = { x: p.x, y: p.y };
     faceMood(batter, dt, 'sad'); window.__batterDbg = { clip: out.clip, time: out.time, cur: batter.cur, tick: S.tick }; return; } // where he stands, running or not
   if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runSt.heading; return; } // running between the wickets
 
@@ -285,7 +298,15 @@ function updateBatter(G, S, C, dt) {
   placeRabbit(batter, { x, y, z: 0 }, heading); bm.pos = { x, y }; bm.heading = heading;
   const look = S.phase === 'runup' ? t3(0.6, -C.stumpsY, 1.8) : t3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z));
   animate(batter, dt, { clip, time, contact, warp, look: sw || own ? null : look }); // his own moves carry their own head
-  window.__batterDbg = { clip, time, warp, cur: batter.cur, gram: sw && sw.gram, swingTick: sw && sw.tick, tick: S.tick };
+  // never into the wicket (Nelson 2026-10-23: "steps into the wickets which clip"): a foot, a toe or the bat's blade near the stump
+  // line must stay STUMP_CLEAR in front of the stumps; if the clip's stride or swing passes it, he moves toward the bowler by that
+  // much and the clip is posed again (the contact warp re-aims at the ball)
+  // the push is smooth for each ball (a forward press, up at 2.5 m/s, back at 1 m/s), never a jump: a low backlift asks for up to 0.46 m
+  if (bm.pushS !== S) { bm.pushS = S; bm.push = 0; }
+  const need = stumpOverlap(C), rate = need > bm.push ? 2.5 : 1.0, stepMax = rate * Math.max(dt, 1 / 120); // need: measured where the clip put him, before any push
+  bm.push += Math.max(-stepMax, Math.min(stepMax, need - bm.push)); bm.push = Math.max(bm.push, need > 0 ? stumpOverlap(C, 0.10) : 0); // through the stumps themselves: never, not for one frame
+  if (bm.push > 0.0005) { y += bm.push; placeRabbit(batter, { x, y, z: 0 }, heading); bm.pos = { x, y }; animate(batter, 0, { clip, time, contact, warp, look: sw || own ? null : look }); }
+  window.__batterDbg = { clip, time, warp, cur: batter.cur, gram: sw && sw.gram, swingTick: sw && sw.tick, tick: S.tick, stumpPush: +bm.push.toFixed(3) };
   const R0 = S.phase === 'done' && S.result; faceMood(batter, dt, R0 && R0.out ? 'sad' : R0 && R0.runs >= 4 ? 'happy' : S.phase === 'runup' || S.phase === 'flight' ? 'focus' : null);
 }
 const contactMarker = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.8 })); contactMarker.visible = false; scene.add(contactMarker);
