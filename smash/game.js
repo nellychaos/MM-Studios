@@ -13,10 +13,9 @@
     keys: { w: 0, a: 0, s: 0, d: 0, left: 0, right: 0 }, charge: null, drag: null, shift: false, trail: [], path: null, pathKey: null,
     queue: [], demo: url.has('demo'), botRand: Sim.rng(7), scored: false, nextAt: 0, stats: null, marks: [],
     ends: 0, orbit: 0, endsAnim: null, pendingEnds: false, lastFx: 0, rally: 0,
-    audio: window.SmashAudio ? window.SmashAudio.create() : null,
+    audio: window.SmashAudio ? window.SmashAudio.create({ opponents: Object.keys(C.opponents).filter(k => !C.opponents[k].machine) }) : null,
     vis: { H: null, O: null, parts: [], marks: [], net: null, squash: null, shake: 0, mood: {} }
   };
-  if (G.audio) G.audio.setEnabled(store('sm_sound') !== '0');
   const newVis = () => ({ ph: 0, ears: [{ a: 0, v: 0 }, { a: 0, v: 0 }], hopT: -1e9, pv: [0, 0], trail: [] });
   G.vis.H = newVis(); G.vis.O = newVis();
   // static crowd for the stands (presentation only, so Math.random is fine)
@@ -75,12 +74,13 @@
     $('helpTabs').addEventListener('click', e => { const t = e.target.closest('[data-help]'); if (t) helpMode(t.dataset.help); });
     soundIcon();
   }
-  function setSound(on) { if (!G.audio) return; G.audio.setEnabled(on); store('sm_sound', on ? '1' : '0'); soundIcon(); }
+  function setSound(on) { if (!G.audio) return; G.audio.setEnabled(on); soundIcon(); } // the shared audio settings keep it (core/audio)
   function soundIcon() { const on = !G.audio || G.audio.enabled(); $('bSound').innerHTML = SVG(on ? ICON.soundOn : ICON.soundOff); $('bSound').setAttribute('aria-pressed', String(on)); $('bSound').setAttribute('aria-label', on ? 'Sound on' : 'Sound off'); }
   function showScreen(name) {
     if (G.pauseSheet) { const s = G.pauseSheet; G.pauseSheet = null; s.close('nav'); }
     $('menu').classList.remove('hide'); $('hudb').classList.remove('on'); toastLift(false);
     document.querySelectorAll('#menu .screen').forEach(el => el.classList.toggle('on', el.id === (name === 'result' ? 'result' : 's-' + name)));
+    if (G.audio && !liveMatch()) { G.audio.menu(true); G.audio.quiet(); } // the menu loop plays on the menus, never in a match (a pause keeps the crowd)
     if (name === 'title') { G.ret = null; refreshTitle(); } else if (name === 'practice') fillPractice(); else if (name === 'history') fillHistory(); else if (name === 'settings') fillSettings();
     else if (name === 'setup') fillSetup(); else if (name === 'board') fillBoard(); else if (name === 'howto') helpMode(G.helpMode || (G.touch ? 'touch' : 'keys'));
     $('menu').scrollTop = 0;
@@ -92,7 +92,8 @@
   const menuHidden = () => $('menu').classList.contains('hide');
   // in a match the core toast sits above the prompt (and above the thumb pad on a touch screen); in the menus it goes back to the bottom
   const toastLift = on => { if (on) document.documentElement.style.setProperty('--mms-toast-bottom', G.touch ? '176px' : '64px'); else document.documentElement.style.removeProperty('--mms-toast-bottom'); };
-  function hideMenu() { $('menu').classList.add('hide'); $('hudb').classList.add('on'); G.paused = false; toastLift(true); }
+  const liveMatch = () => !!(G.S && !G.attract && !G.over && !G.drillDone && !G.resultShown);
+  function hideMenu() { if (G.audio) G.audio.menu(false); $('menu').classList.add('hide'); $('hudb').classList.add('on'); G.paused = false; toastLift(true); }
   function refreshTitle() {
     const go = name => () => showScreen(name);
     UI.title($('titleMount'), { game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' },
@@ -162,7 +163,7 @@
 
   // settings: the helper (which also picks the daily board), sound, graphics with the frame-rate note, and the camera
   function fillSettings() {
-    const R3 = window.SmashR3, pf = R3 && R3.perf, snd = !G.audio || G.audio.enabled();
+    const R3 = window.SmashR3, pf = R3 && R3.perf, snd = !G.audio || G.audio.enabled(), au = G.audio ? G.audio.settings() : { volume: 0.8, music: true, calls: true };
     const perf = !G.r3 ? 'The 2D court draws fastest. 3D shows the Scout model and the venues.' : R3 && R3.failed ? '3D did not load on this device, so the game runs in 2D.' : pf ? `Last match: ${pf.fps} fps at ${pf.pixelRatio}x resolution. The resolution drops by itself if the frame rate falls.` : 'The resolution drops by itself if the frame rate falls.';
     $('settingsMount').innerHTML = head('Scout Smash', 'Settings') +
       `<p class="mms-kicker sm-label">Helper</p>
@@ -172,7 +173,11 @@
       <div class="mms-list" role="radiogroup" aria-label="Camera">${CAMS.map((c, i) => opt('cam', i, G.cam === i, esc(c.name), '', esc(CAM_NOTE[i] || ''))).join('')}</div>
       <p class="mms-hint">${G.touch ? 'The camera button in a match changes it too.' : 'C changes it in a match.'}</p>
       <p class="mms-kicker sm-label">Sound</p>
-      <div class="mms-plate sm-rows"><div class="mms-prow"><span>Sound</span>${tabs('sound', [['1', 'On'], ['0', 'Off']], snd ? '1' : '0', 'Sound')}</div></div>
+      <div class="mms-plate sm-rows"><div class="mms-prow"><span>Sound</span>${tabs('sound', [['1', 'On'], ['0', 'Off']], snd ? '1' : '0', 'Sound')}</div>
+        <div class="mms-prow"><label for="smVol">Volume</label><input id="smVol" type="range" min="0" max="100" step="5" value="${Math.round(au.volume * 100)}" aria-label="Volume" style="flex:1;max-width:220px;min-height:44px;accent-color:var(--mms-orange)"></div>
+        <div class="mms-prow"><span>Music</span>${tabs('music', [['1', 'On'], ['0', 'Off']], au.music ? '1' : '0', 'Music')}</div>
+        <div class="mms-prow"><span>Umpire calls</span>${tabs('calls', [['1', 'On'], ['0', 'Off']], au.calls ? '1' : '0', 'Umpire calls')}</div>
+        <p class="sm-note">Music plays on the menus only. ${G.touch ? 'On an iPhone, the silent switch mutes the game.' : 'M turns the sound on and off.'}</p></div>
       <p class="mms-kicker sm-label">Graphics</p>
       <div class="mms-plate sm-rows"><div class="mms-prow"><span>Graphics</span>${tabs('r3', [['1', '3D'], ['0', '2D']], G.r3 ? '1' : '0', 'Graphics')}</div><p class="sm-note">${esc(perf)}</p></div>
       <p class="mms-kicker sm-label">About</p>
@@ -183,6 +188,9 @@
     m.querySelectorAll('[data-helper]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.helper; store('sm_guides', G.sel.guides); fillSettings(); });
     m.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { G.cam = +b.dataset.cam; store('sm_cam', String(G.cam)); fillSettings(); });
     m.querySelectorAll('[data-sound]').forEach(b => b.onclick = () => { if (G.audio) G.audio.unlock(); setSound(b.dataset.sound === '1'); fillSettings(); });
+    m.querySelectorAll('[data-music]').forEach(b => b.onclick = () => { if (G.audio) { G.audio.unlock(); G.audio.set({ music: b.dataset.music === '1' }); } fillSettings(); });
+    m.querySelectorAll('[data-calls]').forEach(b => b.onclick = () => { if (G.audio) { G.audio.unlock(); G.audio.set({ calls: b.dataset.calls === '1' }); } fillSettings(); });
+    const vol = m.querySelector('#smVol'); if (vol) { vol.oninput = () => { if (G.audio) G.audio.set({ volume: vol.value / 100 }); }; vol.onchange = () => { if (G.audio) { G.audio.unlock(); G.audio.strike(30, true, false, 'drive'); } }; } // a hit at the new level
     buildStamp().then(v => { const el = m.querySelector('[data-build]'); if (el) el.textContent = v; });
     m.querySelector('[data-fb]').onclick = async () => { const R3 = window.SmashR3, pf = R3 && R3.perf;
       UI.copy([`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3 && R3.failed ? '3D failed, 2D' : '3D') : '2D', pf ? `${pf.fps} fps at ${pf.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT), 'Copied. Paste it into your feedback.'); };
@@ -259,6 +267,7 @@
     G.resultShown = false;
     G.pointNo = 0; G.stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 }, practice: { n: 0, good: 0, streak: 0, best: 0 } };
     G.marks = []; G.over = false; G.ends = 0; G.orbit = 0; G.endsAnim = null; G.pendingEnds = false;
+    if (G.audio) { G.audio.venue(G.cur.surface, !G.practice); if (G.practice) G.audio.quiet(); } // the venue's crowd and umpire; practice has empty stands
     newPoint(); hideMenu();
   }
   function newPoint() {
@@ -267,7 +276,7 @@
       guides: G.sel.guides || undefined,
       server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : G.drill.n % 2 ? 'ad' : 'deuce' };
     G.S = Sim.create(C, setup); G.trail = []; G.path = null; G.pathKey = null; G.scored = false; G.nextAt = 0; G.queue = [];
-    G.lastFx = 0; G.vis.marks = []; G.vis.parts = []; G.vis.H.trail = []; G.vis.O.trail = []; G.vis.H.pv = [0, 0]; G.vis.O.pv = [0, 0]; G.rally = 0; if (G.audio) G.audio.crowd(0.05);
+    G.lastFx = 0; G.vis.marks = []; G.vis.parts = []; G.vis.H.trail = []; G.vis.O.trail = []; G.vis.H.pv = [0, 0]; G.vis.O.pv = [0, 0]; G.rally = 0; G.lastBounce = null; if (G.audio && !G.attract && !G.practice) G.audio.newPoint();
     G.queue.push({ type: 'keys', ...G.keys });
     G.pointNo++;
   }
@@ -282,7 +291,9 @@
     if (G.practice) { const P = G.stats.practice; P.n++; if (R.winner === 'H') { P.good++; P.streak++; P.best = Math.max(P.best, P.streak); } else P.streak = 0; return; }
     const st = G.stats, w = R.winner, l = w === 'H' ? 'O' : 'H';
     if (R.how === 'ace') st[w].aces++; else if (R.how === 'double fault') st[l].df++; else if (R.how === 'winner' || R.how === 'service winner') st[w].winners++; else st[l].errors++;
+    G.wasBig = !!Sc.bigPoint(G.match); // for the crowd: a break, set or match point
     const e0 = G.match.ends, res = Sc.point(G.match, w === 'H' ? 0 : 1);
+    if (G.audio) G.audio.scoreCall(G.match, res, G.cur.opp);
     if (res === 'match') { G.over = true; matchOver(); }
     else if (ranked()) mstore.progress(dailyRec()); // the result so far: it counts as it stands if the player leaves
     else if (G.match.ends !== e0) G.pendingEnds = true; // the next point starts with a change of ends
@@ -384,6 +395,7 @@
   // the match is over: save a ranked daily with its input log, then show the result card
   function matchOver() {
     const rec = dailyRec(); G.lastRec = rec;
+    if (G.audio) G.audio.matchEnd(G.match.winner === 0);
     if (ranked()) mstore.save(rec, { inputs: G.inputs, clientVersion: CLIENT });
     clearTimeout(G.resultT); G.resultT = setTimeout(() => showResult(), 1700);
   }
@@ -452,7 +464,7 @@
   function advance() {
     if (G.over || G.drillDone || G.endsAnim) return;
     const old = G.S; newPoint();
-    if (G.pendingEnds) { G.pendingEnds = false; G.endsAnim = { t0: performance.now(), dur: 2800, H0: { x: old.pl.H.x, y: old.pl.H.y }, O0: { x: old.pl.O.x, y: old.pl.O.y } }; if (G.audio) G.audio.crowd(0.25); }
+    if (G.pendingEnds) { G.pendingEnds = false; G.endsAnim = { t0: performance.now(), dur: 2800, H0: { x: old.pl.H.x, y: old.pl.H.y }, O0: { x: old.pl.O.x, y: old.pl.O.y } }; if (G.audio) G.audio.crowd(0.35); }
   }
   function restartDrill() { G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false; G.pointNo = 0; newPoint(); }
 
@@ -825,34 +837,34 @@
 
   // ---------- sound and effects from the sim's events ----------
   function processFx(S, now) {
-    const A = G.audio, surf = G.cur.surface;
+    const A = G.audio, surf = G.cur.surface, side = Math.sign(S.pl.H.f || 1), pan = x => x == null ? 0 : Math.max(-0.6, Math.min(0.6, x * side / 8));
     for (const e of S.fx) {
       if (e.id <= G.lastFx) continue; G.lastFx = e.id;
       switch (e.t) {
         case 'strike': {
-          if (A) A.strike(e.v, e.sweet, e.frame, e.kind);
+          if (A) A.strike(e.v, e.sweet, e.frame, e.kind, { far: e.who === 'O', pan: pan(e.x) });
           if (e.who === 'H' && G.touch && navigator.vibrate) try { navigator.vibrate(e.frame ? 30 : e.sweet ? 12 : 18); } catch (err) { /* no haptics */ } // Android; iOS has no web vibration
           if (e.kind === 'smash' || e.v > 40) G.vis.shake = Math.max(G.vis.shake, 0.05); else if (e.frame) G.vis.shake = Math.max(G.vis.shake, 0.03);
           const other = e.who === 'H' ? 'O' : 'H', P = S.pl[other]; if (Math.hypot(P.vx, P.vy) < 1.5) G.vis[other].hopT = now; // split step
-          if (!e.serve) { G.rally++; if (A) A.crowd(Math.min(1, G.rally / 12)); } break;
+          if (!e.serve) { G.rally++; if (A) A.rally(G.rally); } break;
         }
         case 'bounce': {
-          if (A) A.bounce(e.v, surf); G.vis.squash = now;
+          if (A) A.bounce(e.v, surf, { far: e.y * (S.pl.H.f || 1) > 0, pan: pan(e.x) }); G.vis.squash = now; G.lastBounce = e;
           const B = S.ball, ang = B ? Math.atan2(B.vy, B.vx) : 0;
           if (surf === 'clay') { G.vis.marks.push({ x: e.x, y: e.y, ang }); for (let i = 0; i < 8; i++) G.vis.parts.push({ x: e.x, y: e.y, z: 0.03, vx: (Math.random() - 0.5) * 1.2 + (B ? B.vx * 0.05 : 0), vy: (Math.random() - 0.5) * 1.2 + (B ? B.vy * 0.05 : 0), vz: 0.4 + Math.random() * 0.8, life: 0.6, max: 0.6, col: '200,140,100', r: 0.05 }); }
           else if (surf === 'grass') for (let i = 0; i < 4; i++) G.vis.parts.push({ x: e.x, y: e.y, z: 0.03, vx: (Math.random() - 0.5), vy: (Math.random() - 0.5), vz: 0.6 + Math.random() * 0.6, life: 0.4, max: 0.4, col: '120,190,90', r: 0.03 });
           break;
         }
-        case 'net': if (A) A.net(e.v); G.vis.net = { x0: e.x, t0: now, amp: Math.min(0.25, e.v / 60), dir: S.lastHitter === 'O' ? -1 : 1 }; if (A && e.v > 15) A.ooh(0.8); break;
+        case 'net': if (A) A.net(e.v); G.vis.net = { x0: e.x, t0: now, amp: Math.min(0.25, e.v / 60), dir: S.lastHitter === 'O' ? -1 : 1 }; break; // the crowd waits for the point to end
         case 'cord': if (A) A.cord(); G.vis.net = { x0: e.x, t0: now, amp: 0.06, dir: S.lastHitter === 'O' ? -1 : 1 }; break;
         case 'fence': if (A) A.fence(e.v); G.vis.shake = Math.max(G.vis.shake, 0.015); break;
         case 'toss': if (A) A.toss(); break;
         case 'dive': if (A) { A.squeak(surf, 1); setTimeout(() => A.thud(), 250); } break;
         case 'fault': if (A) A.call('fault'); break;
-        case 'let': if (A) A.ooh(0.5); break;
+        case 'let': if (A) A.call('let'); break;
         case 'point': {
-          const big = e.how === 'winner' || e.how === 'ace' || e.how === 'service winner' || e.how === 'good';
-          if (A) { if (e.how === 'out') A.call('out'); A.applause(Math.min(1, (big ? 0.55 : 0.2) + e.shots / 25)); A.crowd(0.1); }
+          const K = C.court, LB = G.lastBounce, m = LB ? Math.max(Math.abs(LB.y) - K.L, Math.abs(LB.x) - K.W) : -1, near = e.how === 'out' && m >= 0 && m < 0.25; // just out: the crowd gasps
+          if (A) A.pointEnd({ winner: e.winner, how: e.how, shots: e.shots, big: !!G.wasBig && !G.practice, near: !!near, over: !!G.over });
           G.vis.mood[e.winner] = { v: 1, t0: now, how: e.how }; G.vis.mood[e.winner === 'H' ? 'O' : 'H'] = { v: -1, t0: now, how: e.how }; G.rally = 0; break;
         }
       }

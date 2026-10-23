@@ -1,0 +1,314 @@
+// MM Studios audio engine: one WebAudio graph for every Scout game. Plain script, no build step, global MMStudiosAudio.
+// The engine owns the context, the buses, the mix, the settings and the sample files. Each game keeps its own sound bank
+// (what a strike or a bat edge sounds like) and calls the engine. Presentation only: nothing here touches a sim.
+//
+// Rules it keeps:
+// - No sound before the first tap or key (browser rule). Until then there is no AudioContext at all.
+// - Silent mode: Safari's audio session is set to 'ambient', so an iPhone on silent stays silent. Music also goes through
+//   WebAudio, never an <audio> tag, because an <audio> tag ignores the silent switch.
+// - One master volume, plus Sound, Music and Calls switches. The keys are shared by every game on the origin.
+// - Calls sit over the crowd: a call ducks the crowd and the music, then they come back.
+(function (root) {
+  const KEYS = { vol: 'mms_vol', sound: 'mms_sound', music: 'mms_music', calls: 'mms_calls' };
+  const DEF = { volume: 0.8, sound: true, music: true, calls: true };
+  const BUSES = ['sfx', 'crowd', 'calls', 'music'];
+  const ls = {
+    get(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; } },
+    set(k, v) { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (e) { /* private mode or blocked storage: the setting lasts for this page only */ } }
+  };
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const dB = d => Math.pow(10, d / 20);
+
+  // settings: the shared keys first; a game's old key (sm_sound, ss_sound) is read once and moved over
+  function readSettings(legacy) {
+    const s = { ...DEF }, v = ls.get(KEYS.vol), on = ls.get(KEYS.sound), mu = ls.get(KEYS.music), ca = ls.get(KEYS.calls);
+    if (v != null && isFinite(+v)) s.volume = clamp(+v, 0, 1);
+    if (on != null) s.sound = on !== '0';
+    else if (legacy && legacy.sound && ls.get(legacy.sound) != null) { s.sound = ls.get(legacy.sound) !== '0'; ls.set(KEYS.sound, s.sound ? '1' : '0'); }
+    if (v == null && legacy && legacy.volume && ls.get(legacy.volume) != null && isFinite(+ls.get(legacy.volume))) { s.volume = clamp(+ls.get(legacy.volume), 0, 1); ls.set(KEYS.vol, String(s.volume)); }
+    if (mu != null) s.music = mu !== '0';
+    if (ca != null) s.calls = ca !== '0';
+    return s;
+  }
+
+  // opts: { base: the game's audio folder ('assets/audio/'), shared: the shared folder ('../core/audio/shared/'),
+  //         bank: { name: { files: [...], shared?: true, bus?: 'sfx', gain?: 1, pri?: 2 } }, legacy: { sound: 'sm_sound' } }
+  function create(opts) {
+    opts = opts || {};
+    const base = opts.base || 'assets/audio/', sharedBase = opts.shared || '../core/audio/shared/';
+    const bank = {};                          // name -> { bus, gain, bufs: [], segs: [], last }
+    const set = readSettings(opts.legacy), listeners = [];
+    let ac = null, out = null, master = null, room = null, noiseBuf = null, unlocked = false, loadStarted = false;
+    const bus = {}, duck = {};
+    const log = [];                           // the last 80 sounds, for tests and the debug panel
+    let callAt = 0; const callSrcs = [];      // the call queue: calls never overlap
+    const music = { want: null, cur: null };  // the menu loop the game asked for, and the one that plays
+    const bed = { layers: [], level: 0, nodes: [] };
+    const A = { KEYS };
+
+    // ---------- the graph ----------
+    function build() {
+      const Ctx = root.AudioContext || root.webkitAudioContext; if (!Ctx) return false;
+      // ambient: obeys the iPhone silent switch and mixes with the player's own music (Safari 16.4 and later)
+      try { if (root.navigator && root.navigator.audioSession) root.navigator.audioSession.type = 'ambient'; } catch (e) { /* not supported: the browser default applies */ }
+      ac = new Ctx();
+      out = ac.createDynamicsCompressor(); out.threshold.value = -10; out.knee.value = 6; out.ratio.value = 8; out.attack.value = 0.003; out.release.value = 0.2; // a soft limiter: a roar plus a call never clips
+      out.connect(ac.destination);
+      master = ac.createGain(); master.gain.value = set.sound ? set.volume : 0; master.connect(out);
+      for (const b of BUSES) {
+        bus[b] = ac.createGain(); duck[b] = ac.createGain();
+        bus[b].connect(duck[b]); duck[b].connect(master);
+      }
+      bus.music.gain.value = set.music ? 1 : 0; bus.calls.gain.value = set.calls ? 1 : 0;
+      // a short stadium tail for the calls: a generated impulse response, no file
+      room = ac.createConvolver(); room.buffer = impulse(1.1, 2.6);
+      const send = ac.createGain(); send.gain.value = 0.22; bus.calls.connect(send); send.connect(room); room.connect(duck.calls);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      return true;
+    }
+    function impulse(sec, decay) {
+      const n = Math.round(ac.sampleRate * sec), b = ac.createBuffer(2, n, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) { const t = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (i < ac.sampleRate * 0.02 ? 0.3 : 1); } }
+      return b;
+    }
+
+    // ---------- unlock: the first tap or key ----------
+    A.unlock = () => {
+      if (!ac) { if (!build()) return; }
+      if (ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
+      if (!unlocked) {
+        unlocked = true;
+        const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0); // old iOS needs a sound inside the gesture
+        A.load(); decodeAll(); if (bed.layers.length) startBed(); if (music.want) startMusic(music.want, 1.2);
+      }
+    };
+    // listens on the whole page for the first gesture (and later ones: iOS can interrupt the context after a call)
+    A.unlockOn = target => {
+      target = target || root; const h = () => A.unlock();
+      for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) target.addEventListener(ev, h, { capture: true, passive: true });
+      if (root.document) root.document.addEventListener('visibilitychange', () => {
+        if (!ac) return;
+        if (root.document.hidden) { if (ac.state === 'running') ac.suspend().catch(() => {}); }
+        else if (unlocked) ac.resume().catch(() => {});
+      });
+    };
+    A.ready = () => !!(ac && unlocked && ac.state === 'running');
+    A.ctx = () => ac;
+    A.now = () => ac ? ac.currentTime : 0;
+
+    // ---------- settings ----------
+    A.settings = () => ({ ...set });
+    A.set = patch => {
+      for (const k of Object.keys(patch || {})) if (k in DEF) set[k] = k === 'volume' ? clamp(+patch[k], 0, 1) : !!patch[k];
+      ls.set(KEYS.vol, String(set.volume)); ls.set(KEYS.sound, set.sound ? '1' : '0'); ls.set(KEYS.music, set.music ? '1' : '0'); ls.set(KEYS.calls, set.calls ? '1' : '0');
+      if (ac) {
+        const t = ac.currentTime;
+        master.gain.setTargetAtTime(set.sound ? set.volume : 0, t, 0.05);
+        bus.music.gain.setTargetAtTime(set.music ? 1 : 0, t, 0.15);
+        bus.calls.gain.setTargetAtTime(set.calls ? 1 : 0, t, 0.05);
+        if (!set.calls) clearCalls();
+        if (!set.music) stopMusic(0.5); else if (music.want && !music.cur && unlocked) startMusic(music.want, 0.8);
+      }
+      for (const f of listeners) try { f({ ...set }); } catch (e) { /* a listener's own error */ }
+    };
+    A.onChange = f => listeners.push(f);
+    A.enabled = () => set.sound;
+    A.setEnabled = on => A.set({ sound: !!on });
+
+    // ---------- sample files ----------
+    // Two kinds of source: plain files (one bank sound, one or more variants), and sprites (one file holding many short
+    // clips, with a .json index), used for the calls. A lazy source loads only when the game asks for it with need().
+    const sources = [];                       // { key, url, pri, lazy, wanted, tried, raw, done, onBuf }
+    const url = (d, f) => (d.shared ? sharedBase : base) + f;
+    function entry(name, d, n) { return bank[name] = { bus: d.bus || 'sfx', gain: d.gain == null ? 1 : d.gain, bufs: new Array(n), segs: new Array(n), last: -1 }; }
+    // add sounds: { name: { files: [...], shared?, bus?, gain?, pri? (0 first), lazy? } }
+    A.add = defs => {
+      for (const [name, d] of Object.entries(defs || {})) {
+        const files = Array.isArray(d) ? d : d.files || [], e = entry(name, d, files.length);
+        files.forEach((f, i) => sources.push({ key: name, url: url(d, f), pri: d.pri == null ? 2 : d.pri, lazy: !!d.lazy, onBuf: buf => { e.bufs[i] = buf; } }));
+      }
+      if (loadStarted) fetchAll();
+    };
+    // a sprite: d = { file: 'calls/grass' (with .m4a and .json next to it), shared?, bus?, gain?, pri?, lazy? }.
+    // Each clip in the index becomes a bank sound named '<key>/<clip>'. The index gives each clip's start and length, and
+    // t0, the time of the first sound; the decoder's start delay (AAC priming) is measured on the decoded file and removed.
+    A.sprite = (key, d) => {
+      sources.push({ key, url: url(d, d.file + '.m4a'), map: url(d, d.file + '.json'), pri: d.pri == null ? 2 : d.pri, lazy: !!d.lazy, onBuf: (buf, map) => {
+        const ch = buf.getChannelData(0), thr = 0.02; let i = 0; while (i < ch.length && Math.abs(ch[i]) < thr) i++;
+        const shift = clamp(i / buf.sampleRate - map.t0, -0.2, 0.2);
+        for (const [clip, [st, du]] of Object.entries(map.clips)) { const e = entry(key + '/' + clip, d, 1); e.bufs[0] = buf; e.segs[0] = [Math.max(0, st + shift), du]; }
+      } });
+      if (loadStarted) fetchAll();
+    };
+    // ask for lazy sources by key (a sound name or a sprite key); they load at once, ahead of the rest
+    A.need = (...keys) => { for (const s of sources) if (keys.includes(s.key)) { s.wanted = true; s.pri = -1; } if (loadStarted) fetchAll(); };
+    // starts the downloads. The game calls it once it has started (or the first gesture does). Low priority, in order.
+    A.load = () => { if (loadStarted) return; loadStarted = true; fetchAll(); };
+    let fetching = false;
+    async function fetchAll() {
+      if (fetching || typeof fetch !== 'function') return; fetching = true;
+      let s;
+      // each source is fetched once per page; a missing file is not asked for again
+      while ((s = sources.filter(x => !x.tried && (!x.lazy || x.wanted)).sort((a, b) => a.pri - b.pri)[0])) {
+        s.tried = true;
+        try {
+          if (s.map) { const r = await fetch(s.map); if (!r.ok) continue; s.mapData = await r.json(); }
+          const r = await fetch(s.url, { priority: s.pri < 0 ? 'high' : 'low' }); if (r.ok) { s.raw = await r.arrayBuffer(); if (ac) decode(s); }
+        } catch (e) { /* offline or missing: the code layer plays instead */ }
+      }
+      fetching = false;
+    }
+    function decode(s) {
+      if (!s.raw) return; const data = s.raw; s.raw = null;
+      new Promise((res, rej) => { const q = ac.decodeAudioData(data, res, rej); if (q && q.then) q.then(res, rej); })
+        .then(buf => { s.onBuf(buf, s.mapData); s.done = true; onDecoded(); }).catch(() => { /* a file the browser cannot decode: the code layer plays */ });
+    }
+    function decodeAll() { for (const s of sources) if (s.raw) decode(s); }
+    function onDecoded() { if (bed.layers.length && unlocked) startBed(); if (music.want && !music.cur && unlocked && set.music) startMusic(music.want, 1.2); }
+    A.has = name => !!(bank[name] && bank[name].bufs.some(Boolean));
+    A.loaded = () => Object.entries(bank).filter(([, s]) => s.bufs.some(Boolean)).map(([n]) => n);
+
+    // pick a variant at random, never the same one twice in a row
+    function pick(s) {
+      const ok = s.bufs.map((b, i) => b ? i : -1).filter(i => i >= 0); if (!ok.length) return -1;
+      let i = ok[Math.floor(Math.random() * ok.length)]; if (ok.length > 1 && i === s.last) i = ok[(ok.indexOf(i) + 1) % ok.length];
+      return s.last = i;
+    }
+    // a loop plays between its first and last sound, so the silence a codec adds at the ends never makes a gap
+    function loopBounds(buf) {
+      if (buf._lb) return buf._lb; const d = buf.getChannelData(0); let a = 0, b = d.length - 1;
+      while (a < b && Math.abs(d[a]) < 1e-4) a++; while (b > a && Math.abs(d[b]) < 1e-4) b--;
+      return buf._lb = [a / buf.sampleRate, (b + 1) / buf.sampleRate];
+    }
+    // play a bank sound: o = { bus, gain, rate, pan, when, lp, hp, offset, dur, loop, variant, fadeIn }
+    // returns { src, g, dur, at } or null when the file is not ready (the caller plays its code layer instead)
+    A.play = (name, o) => {
+      o = o || {}; const s = bank[name]; if (!s || !ac || !unlocked) return null;
+      const i = o.variant != null ? o.variant % s.bufs.length : pick(s), buf = i >= 0 ? s.bufs[i] : null; if (!buf) return null;
+      const seg = s.segs[i], rate = o.rate || 1, at = Math.max(ac.currentTime, o.when || 0), src = ac.createBufferSource(); src.buffer = buf;
+      src.playbackRate.value = rate;
+      let off = (seg ? seg[0] : 0) + (o.offset || 0);
+      if (o.loop) { const lb = loopBounds(buf); src.loop = true; src.loopStart = lb[0]; src.loopEnd = lb[1]; off = lb[0] + (o.offset || 0) % (lb[1] - lb[0]); }
+      let node = src;
+      if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; node.connect(f); node = f; }
+      if (o.hp) { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = o.hp; f.Q.value = 0.5; node.connect(f); node = f; }
+      const g = ac.createGain(), lvl = (o.gain == null ? 1 : o.gain) * s.gain;
+      if (o.fadeIn) { g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(lvl, at + o.fadeIn); } else g.gain.value = lvl;
+      node.connect(g); node = g;
+      if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); node.connect(p); node = p; }
+      node.connect(bus[o.bus || s.bus] || bus.sfx);
+      const dur = o.dur || ((seg ? seg[1] : buf.duration) - (o.offset || 0)) / rate;
+      src.start(at, off); if (!o.loop) src.stop(at + dur + 0.02); else if (o.dur) src.stop(at + o.dur);
+      note(name, o.bus || s.bus);
+      return { src, g, dur, at };
+    };
+    function note(name, b) { log.push({ t: ac ? +ac.currentTime.toFixed(3) : 0, name, bus: b }); if (log.length > 80) log.shift(); }
+    A.note = note;
+
+    // ---------- code-made sound: shared helpers for the banks ----------
+    const S = {};
+    S.env = (g, at, peak, attack, decay) => { g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay); };
+    // filtered noise burst
+    S.burst = (at, type, freq, q, peak, decay, dest) => {
+      const s = ac.createBufferSource(); s.buffer = noiseBuf; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+      const g = ac.createGain(); S.env(g, at, peak, 0.002, decay); s.connect(f); f.connect(g); g.connect(dest || bus.sfx); s.start(at, Math.random() * 1.5); s.stop(at + decay + 0.05); return f;
+    };
+    // pitched blip with a pitch drop
+    S.tone = (at, type, f0, f1, peak, decay, dest) => {
+      const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + decay);
+      const g = ac.createGain(); S.env(g, at, peak, 0.002, decay); o.connect(g); g.connect(dest || bus.sfx); o.start(at); o.stop(at + decay + 0.05); return o;
+    };
+    S.bus = name => bus[name];
+    S.noise = () => noiseBuf;
+    A.synth = S;
+    // true when a code layer may play (the context runs and Sound is on)
+    A.ok = () => !!(ac && unlocked && set.sound);
+
+    // ---------- the mix: ducking ----------
+    // lowers a bus (crowd, music, sfx) by depth dB for hold seconds, then brings it back over release seconds
+    A.duck = (b, depth, hold, release, attack) => {
+      if (!ac || !duck[b]) return; const t = ac.currentTime, g = duck[b].gain;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+      g.setTargetAtTime(dB(-depth), t, (attack || 0.06) / 3);
+      g.setTargetAtTime(1, t + (attack || 0.06) + (hold || 0), (release || 0.6) / 3);
+    };
+
+    // ---------- calls ----------
+    // say one call or a chain of clips ('sc_30_15', or ['tb_3_2', 'name_scout']). Calls queue and never overlap.
+    // o = { gap: seconds before this call, delay: seconds from now, interrupt: drop the queue first }
+    A.say = (names, o) => {
+      o = o || {}; if (!ac || !unlocked || !set.sound || !set.calls) return false;
+      names = [].concat(names); const s0 = names.map(n => bank[n]); if (s0.some(s => !s || !s.bufs.some(Boolean))) return false; // a clip still loading: no half call
+      if (o.interrupt) clearCalls();
+      const now = ac.currentTime; let at = Math.max(now + (o.delay || 0), callAt + (o.gap == null ? 0.15 : o.gap)), start = at;
+      for (let i = 0; i < names.length; i++) {
+        const r = A.play(names[i], { bus: 'calls', when: at }); if (!r) break;
+        callSrcs.push(r.src); r.src.onended = () => { const k = callSrcs.indexOf(r.src); if (k >= 0) callSrcs.splice(k, 1); };
+        at += r.dur + (i < names.length - 1 ? 0.04 : 0);
+      }
+      callAt = at;
+      // the crowd and the music drop under the call
+      const t = ac.currentTime, lead = Math.max(0, start - t);
+      for (const [b, d] of [['crowd', 10], ['music', 12]]) {
+        const g = duck[b].gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+        g.setTargetAtTime(dB(-d), t + Math.max(0, lead - 0.08), 0.03); g.setTargetAtTime(1, at + 0.1, 0.2);
+      }
+      return true;
+    };
+    function clearCalls() { for (const s of callSrcs.splice(0)) try { s.stop(); } catch (e) { /* already stopped */ } if (ac) callAt = ac.currentTime; }
+    A.clearCalls = clearCalls;
+    A.callsBusy = () => !!ac && callAt > ac.currentTime;
+
+    // ---------- crowd bed ----------
+    // layers: [{ name, gain(level), rate?, lp? }]: each layer is a loop whose level follows the crowd level (0..1).
+    // A venue sets its own layers; a new set cross-fades from the old one. fallback(): the code-made bed while files load,
+    // it returns { set(level), stop() }.
+    A.bed = (layers, fallback) => {
+      stopBed(1.5); bed.layers = layers || []; bed.fallback = fallback || bed.fallback || null; if (unlocked) startBed();
+    };
+    function stopBed(fade) {
+      if (!ac) { bed.nodes = []; return; } const t = ac.currentTime;
+      for (const n of bed.nodes) { n.g.gain.cancelScheduledValues(t); n.g.gain.setTargetAtTime(0, t, fade / 3); try { n.src.stop(t + fade + 0.1); } catch (e) { /* stopped */ } }
+      bed.nodes = [];
+    }
+    function startBed() {
+      if (!ac || bed.nodes.length || !bed.layers.length) return;
+      if (bed.layers.every(L => A.has(L.name))) {
+        if (bed.fb) { bed.fb.stop(); bed.fb = null; }
+        for (const L of bed.layers) { const r = A.play(L.name, { bus: 'crowd', loop: true, gain: 0, offset: Math.random() * 4, rate: L.rate || 1, lp: L.lp || 0 }); if (r) { r.g.gain.value = 0; bed.nodes.push({ L, g: r.g, src: r.src }); } }
+        setBed(bed.level, 2.0);
+      } else if (bed.fallback && !bed.fb) { bed.fb = bed.fallback(); if (bed.fb) bed.fb.set(bed.level); }
+    }
+    function setBed(v, tc) { for (const n of bed.nodes) n.g.gain.setTargetAtTime(Math.max(0, n.L.gain(v)), ac.currentTime, tc); if (bed.fb) bed.fb.set(v); }
+    A.crowdLevel = (v, tc) => { bed.level = clamp(v, 0, 1); if (ac) setBed(bed.level, tc == null ? 0.5 : tc); };
+    A.crowdLevelNow = () => bed.level;
+
+    // ---------- music ----------
+    function startMusic(name, fade) {
+      if (!set.music || !A.has(name)) return;
+      if (music.cur && music.cur.name === name) return;
+      stopMusic(0.6);
+      const r = A.play(name, { bus: 'music', loop: true, fadeIn: fade || 1 }); if (r) music.cur = { name, ...r };
+    }
+    function stopMusic(fade) {
+      const m = music.cur; music.cur = null; if (!m || !ac) return;
+      const t = ac.currentTime; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t); m.g.gain.linearRampToValueAtTime(0.0001, t + (fade || 0.5));
+      try { m.src.stop(t + (fade || 0.5) + 0.05); } catch (e) { /* already stopped */ }
+    }
+    // the loop for menus; null stops it. Asked before the first tap, it starts on the tap.
+    A.music = (name, fade) => { music.want = name || null; if (!ac || !unlocked) return; if (name) startMusic(name, fade); else stopMusic(fade); };
+    A.musicPlaying = () => music.cur ? music.cur.name : null;
+    // a short sting (win, loss): the loop stops first
+    A.sting = name => { if (!ac || !unlocked || !set.music) return false; stopMusic(0.3); return !!A.play(name, { bus: 'music' }); };
+
+    // ---------- debug ----------
+    A.debug = () => ({ state: ac ? ac.state : 'none', unlocked, session: root.navigator && root.navigator.audioSession ? root.navigator.audioSession.type : 'n/a',
+      settings: { ...set }, loaded: A.loaded(), pending: Object.entries(bank).filter(([, s]) => !s.bufs.some(Boolean)).map(([n]) => n), music: A.musicPlaying(), crowd: bed.level, duck: ac ? { crowd: +duck.crowd.gain.value.toFixed(3), music: +duck.music.gain.value.toFixed(3) } : null, bed: bed.nodes.length ? 'files' : bed.fb ? 'code' : 'off', log: log.slice() });
+
+    if (opts.bank) A.add(opts.bank);
+    return A;
+  }
+
+  const API = { create, KEYS, version: '0.1.0' };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MMStudiosAudio = API;
+})(typeof window !== 'undefined' ? window : this);
