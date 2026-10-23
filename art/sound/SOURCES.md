@@ -1,6 +1,6 @@
 # Scout games sound sources
 
-Every sound file that ships in Scout Smash or Scout Sixes, where it came from and its licence. Updated 2026-10-23 (sound v2: new shot clips and footsteps; Nelson said yes to the 11 extra CC0 downloads in chat).
+Every sound file that ships in Scout Smash or Scout Sixes, where it came from and its licence. Updated 2026-10-23 (sound v2: new shot clips and footsteps; Nelson said yes to the 11 extra CC0 downloads in chat, and to the two nets ambiences).
 
 Rule: only CC0 (or a licence that allows commercial use with no attribution, after Nelson says yes). Every download had Nelson's yes in chat first (2026-10-22: the Kokoro tool, and the CC0 audition set).
 
@@ -47,10 +47,6 @@ Each licence was read on the sound's own page. The freesound files are the site'
 | `art/sound/sixes/sfx/bat_drive_0.m4a` | freesound 860786 "Softball/Baseball Hit" by bowlingballout | https://freesound.org/people/bowlingballout/sounds/860786/ | CC0 1.0 | 0.52-1.22 s |
 | `art/sound/sixes/sfx/bat_drive_1.m4a` | freesound 860786 "Softball/Baseball Hit" by bowlingballout | https://freesound.org/people/bowlingballout/sounds/860786/ | CC0 1.0 | 2.25-2.95 s |
 | `art/sound/sixes/sfx/bat_drive_2.m4a` | freesound 860786 "Softball/Baseball Hit" by bowlingballout | https://freesound.org/people/bowlingballout/sounds/860786/ | CC0 1.0 | 3.87-4.57 s |
-| `art/sound/sixes/sfx/bat_block_0.m4a` | freesound 594342 "Cricket ball bouncing on a bat" by GH0STY_XD | https://freesound.org/people/GH0STY_XD/sounds/594342/ | CC0 1.0 | 2.48-2.78 s |
-| `art/sound/sixes/sfx/bat_block_1.m4a` | freesound 594342 "Cricket ball bouncing on a bat" by GH0STY_XD | https://freesound.org/people/GH0STY_XD/sounds/594342/ | CC0 1.0 | 7.56-7.86 s |
-| `art/sound/sixes/sfx/bat_block_2.m4a` | freesound 594342 "Cricket ball bouncing on a bat" by GH0STY_XD | https://freesound.org/people/GH0STY_XD/sounds/594342/ | CC0 1.0 | 12.28-12.58 s |
-| `art/sound/sixes/sfx/bat_block_3.m4a` | freesound 594342 "Cricket ball bouncing on a bat" by GH0STY_XD | https://freesound.org/people/GH0STY_XD/sounds/594342/ | CC0 1.0 | 19.64-19.94 s |
 | `art/sound/sixes/sfx/stumps_0.m4a` | freesound 593178 "dropping wooden stick" by Stefan21100190 | https://freesound.org/people/Stefan21100190/sounds/593178/ | CC0 1.0 | 2.05-2.65 s |
 | `art/sound/sixes/sfx/stumps_1.m4a` | Kenney Impact Sounds, `impactWood_heavy_000.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
 | `art/sound/sixes/sfx/stumps_2.m4a` | Kenney Impact Sounds, `impactWood_heavy_001.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
@@ -93,6 +89,13 @@ Each licence was read on the sound's own page. The freesound files are the site'
 | `smash/assets/audio/step_carpet_0.m4a` | Kenney Impact Sounds, `footstep_carpet_000.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
 | `smash/assets/audio/step_carpet_1.m4a` | Kenney Impact Sounds, `footstep_carpet_001.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
 | `smash/assets/audio/step_carpet_2.m4a` | Kenney Impact Sounds, `footstep_carpet_002.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
+
+| `art/sound/sixes/sfx/bat_block_0.m4a` (and `sixes/prototype/assets/audio/`) | freesound 141249 "Cricket (Sport)" by OroborosNZ | https://freesound.org/people/OroborosNZ/sounds/141249/ | CC0 1.0 | 10.34-10.56 s |
+| `art/sound/sixes/sfx/bat_block_1.m4a` (and `sixes/prototype/assets/audio/`) | freesound 141249 "Cricket (Sport)" by OroborosNZ | https://freesound.org/people/OroborosNZ/sounds/141249/ | CC0 1.0 | 28.27-28.49 s |
+| `art/sound/sixes/sfx/bat_block_2.m4a` (and `sixes/prototype/assets/audio/`) | freesound 141249 "Cricket (Sport)" by OroborosNZ | https://freesound.org/people/OroborosNZ/sounds/141249/ | CC0 1.0 | 21.15-21.37 s |
+| `art/sound/sixes/sfx/bat_block_3.m4a` (and `sixes/prototype/assets/audio/`) | freesound 141249 "Cricket (Sport)" by OroborosNZ | https://freesound.org/people/OroborosNZ/sounds/141249/ | CC0 1.0 | 0.25-0.47 s |
+| `art/sound/sixes/sfx/nets_amb_0.m4a` (and `sixes/prototype/assets/audio/`) | freesound 640600 "Small_City_Birds_Distant_Vehicles_Ambient.wav" by gokalp_gonen | https://freesound.org/people/gokalp_gonen/sounds/640600/ | CC0 1.0 | 4-18 s, a seamless loop |
+| `art/sound/sixes/sfx/nets_amb_1.m4a` (and `sixes/prototype/assets/audio/`) | freesound 481080 "Morning in Yarkon park - Tel Aviv Israel.wav" by khenshom | https://freesound.org/people/khenshom/sounds/481080/ | CC0 1.0 | 1-13 s, a seamless loop |
 
 ## Music
 

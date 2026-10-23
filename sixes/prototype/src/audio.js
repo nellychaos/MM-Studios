@@ -63,6 +63,12 @@ export function createAudio(opts = {}) {
   const MA = typeof window !== 'undefined' ? window.MMStudiosAudio : null;
   const E = MA ? MA.create({ base, shared: opts.sharedUrl || '../../core/audio/shared/', legacy: { sound: 'ss_sound', volume: 'ss_vol_master' } }) : null;
   const sh = (name, n, bus, pri = 1) => ({ files: Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`), shared: true, bus, pri });
+  // the crowd (Nelson 2026-10-23: gentle murmuring and chatter, not raucous): the vintage murmur with a little chatter; the busy
+  // layer only comes in for a boundary. The nets have no crowd at all, only a park: birds, a little wind, distant traffic.
+  const CROWD_BED = [{ name: 'crowd_bed_vintage', gain: v => 0.08 + 0.55 * Math.min(1, v * 1.4) }, { name: 'crowd_bed_short', gain: v => 0.3 * Math.min(1, v * 1.6), lp: 3000 },
+    { name: 'crowd_bed_hot', gain: v => 0.45 * Math.pow(Math.max(0, v - 0.55) / 0.45, 1.5) }];
+  const NETS_BED = [{ name: 'nets_amb', gain: () => 0.9 }];
+  let netsMode = false;
   // the ground's umpire (art/sound/sixes/calls): the village plays the London voice, Bridgetown the Melbourne one; the nets have none
   const CALLS = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', village: 'nw8', bridgetown: 'mcg' };
   if (E) {
@@ -71,9 +77,12 @@ export function createAudio(opts = {}) {
       crowd_cheer: sh('crowd_cheer', 2, 'crowd'), crowd_gasp: sh('crowd_gasp', 1, 'crowd'), crowd_groan: sh('crowd_groan', 3, 'crowd'), crowd_ooh: sh('crowd_ooh', 4, 'crowd'),
       crowd_applause_small: sh('crowd_applause_small', 3, 'crowd'), crowd_applause_big: sh('crowd_applause_big', 1, 'crowd'), crowd_settle: sh('crowd_settle', 1, 'crowd', 2),
       crowd_bed: { files: ['crowd_bed.m4a'], shared: true, bus: 'crowd', pri: 1 }, crowd_bed_hot: { files: ['crowd_bed_hot.m4a'], shared: true, bus: 'crowd', pri: 2 },
+      crowd_bed_vintage: { files: ['crowd_bed_vintage.m4a'], shared: true, bus: 'crowd', pri: 1 }, crowd_bed_short: { files: ['crowd_bed_short.m4a'], shared: true, bus: 'crowd', pri: 1 },
+      nets_amb: { files: ['nets_amb_0.m4a', 'nets_amb_1.m4a'], bus: 'crowd', pri: 1 },
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 3 } });
     for (const g of new Set(Object.values(CALLS))) E.sprite('calls_' + g, { file: 'calls/' + g, bus: 'calls', pri: 0, lazy: true });
-    E.bed([{ name: 'crowd_bed', gain: v => 0.1 + 0.6 * v }, { name: 'crowd_bed_hot', gain: v => 0.8 * v * v }]);
+    E.trim('crowd', 0.55); // the crowd sits well under the bat and the calls
+    E.bed(CROWD_BED);
     if (!quietUrl) E.unlockOn(window);
   }
   let ground = null; const callsKey = C => { const v = C && C.venue; return v && !(C && C.nets) ? CALLS[v] || null : null; };
@@ -277,7 +286,7 @@ export function createAudio(opts = {}) {
   }
 
   function setBedLevel(v) {
-    if (E) { E.crowdLevel(clamp(v * 7, 0, 1), 0.4); return; } // the old 0.03-0.07 murmur scale onto the engine's 0..1
+    if (E) { if (!netsMode) E.crowdLevel(clamp(v * 7, 0, 1), 0.4); return; } // the old 0.03-0.07 murmur scale onto the engine's 0..1
     if (!bedGain || !ctx) return;
     bedGain.gain.setTargetAtTime(clamp(v, 0, 0.12), ctx.currentTime, 0.3);
   }
@@ -331,8 +340,9 @@ export function createAudio(opts = {}) {
     duck(info.kind.startsWith('nick') ? 120 : 200, info.kind.startsWith('nick') ? 0.45 : 0.22);
     // the recorded bat (art/sound/sixes/sfx): a drive for a middled or solid hit, by exit speed; a block for defence and a mistime (low-passed)
     if (info.kind === 'sweet' || info.kind === 'solid') sample('bat_drive', { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.94, 1.06, clamp(rel, 0, 1)), pan });
-    else if (info.kind === 'mistimed') sample('bat_block', { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan });
-    else if (info.kind === 'dead') sample('bat_block', { gain: 0.6, rate: pitch, pan });
+    // a block or a mistime: a firm, dull willow thud (Nelson 2026-10-23: it sounded like the stumps)
+    const thud = info.kind === 'mistimed' ? sample('bat_block', { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan })
+      : info.kind === 'dead' ? sample('bat_block', { gain: 0.7, rate: pitch * 0.97, lp: 2600, pan }) : null;
 
     if (info.kind === 'nick_thin' || info.kind === 'nick_thick') {
       // thin high transient + short scrape
@@ -345,14 +355,11 @@ export function createAudio(opts = {}) {
       crowdReact('gasp', 0.55 + (thin ? 0.15 : 0));
     } else if (info.kind === 'dead') {
       noiseBurst({ gain: 0.14, hp: 120, lp: 900, dur: 0.07, pan });
-      playGroup('soft', { gain: 0.5, rate: pitch * 0.9, pan });
-      playGroup('woodL', { gain: 0.25, rate: pitch * 0.85, pan });
+      if (!thud) { playGroup('soft', { gain: 0.5, rate: pitch * 0.9, pan }); playGroup('woodL', { gain: 0.25, rate: pitch * 0.85, pan }); } // the old knock only while the file loads
       crowdReact('polite', 0.25);
     } else if (info.kind === 'mistimed') {
       noiseBurst({ gain: 0.2 * bodyGain, hp: 80, lp: lerp(600, 1400, bright), dur: 0.09, pan });
-      playGroup('woodL', { gain: 0.55 * bodyGain, rate: pitch * 0.88, pan });
-      playGroup('soft', { gain: 0.35, rate: pitch * 0.95, pan });
-      if (info.toe > 0.4 || info.heel > 0.4) playGroup('plank', { gain: 0.2, rate: pitch * 0.8, pan });
+      if (!thud) { playGroup('woodL', { gain: 0.55 * bodyGain, rate: pitch * 0.88, pan }); playGroup('soft', { gain: 0.35, rate: pitch * 0.95, pan }); if (info.toe > 0.4 || info.heel > 0.4) playGroup('plank', { gain: 0.2, rate: pitch * 0.8, pan }); }
       crowdReact('polite', 0.3);
     } else if (info.kind === 'sweet') {
       // clean middle crack + short room
@@ -382,10 +389,11 @@ export function createAudio(opts = {}) {
   // ---- crowd one-shots (procedural, no canned cheer packs yet) ----
   function crowdReact(kind, intensity = 0.5) {
     if (E) syncEngine();
-    if (!enabled || !ctx || !unlocked) return;
-    const rec = kind === 'roar' ? [['crowd_cheer', 1], ['crowd_applause_big', 0.7]] : kind === 'cheer' ? [['crowd_cheer', 0.6], ['crowd_applause_small', 0.5]]
+    if (!enabled || !ctx || !unlocked || netsMode) return; // the nets have no crowd
+    const rec = kind === 'wicket' ? [['crowd_ooh', 0.35]] : kind === 'catch' ? [['crowd_ooh', 0.3], ['crowd_applause_small', 0.3]] : kind === 'roar' ? [['crowd_cheer', 1], ['crowd_applause_big', 0.7]] : kind === 'cheer' ? [['crowd_cheer', 0.6], ['crowd_applause_small', 0.5]]
       : kind === 'gasp' ? [['crowd_gasp', 0.8]] : kind === 'groan' ? [['crowd_groan', 0.8]] : intensity > 0.4 ? [['crowd_applause_small', 0.35]] : [];
     let played = false; for (const [n, g] of rec) if (sample(n, { gain: g * clamp(intensity * 1.2, 0.3, 1.1) })) played = true;
+    if (E) { if (kind === 'wicket' || kind === 'catch') setBedLevel(0.055); return; } // the recorded crowd only: the old code-made layer read as an obtuse groan
     if (played) intensity *= 0.45; // the recorded crowd leads; the code layer stays under it
     const t0 = ctx.currentTime;
     const n = kind === 'roar' ? 14 : kind === 'cheer' ? 9 : kind === 'gasp' ? 5 : kind === 'groan' ? 6 : 4;
@@ -511,7 +519,7 @@ export function createAudio(opts = {}) {
     } else if (r.out && /CAUGHT/.test(r.how)) {
       playGroup('punch', { gain: 0.55, rate: 1.05 });
       noiseBurst({ gain: 0.12, hp: 400, lp: 3000, dur: 0.06 });
-      crowdReact('cheer', 0.55);
+      crowdReact('catch', 0.55);
       // catcher whoop
       const actor = findActor(S);
       if (actor) { const sp = spatialFrom(actor, S.C); rabbitCall('catch', { ...sp, force: true }); }
@@ -547,11 +555,13 @@ export function createAudio(opts = {}) {
       lastActKey = null; lastThrowKey = null; lastChaseChirp = false; lastStepAt = 0;
       setBedLevel(0.035);
       const g = callsKey(C || S.C); if (g !== ground) { ground = g; if (E && g) E.need('calls_' + g); } // the ground's umpire loads first
+      const nets = !!(C || S.C).nets; if (E && nets !== netsMode) { netsMode = nets; E.bed(nets ? NETS_BED : CROWD_BED); E.crowdLevel(nets ? 1 : 0.25, 0.8); } // the nets: a park, no crowd
       if (G && !G.attract && (G.ball | 0) === 0 && !(C || S.C).nets) say('ump_play', { delay: 0.6 }); // the first ball of an innings
     }
 
     // run-up footfalls
-    if (S.phase === 'runup' && enabled) {
+    const machine = netsMode && typeof window !== 'undefined' && window.__netsMachine !== false;
+    if (S.phase === 'runup' && enabled && !machine) {
       const p = S.releaseTick ? S.tick / S.releaseTick : 0;
       playFootstep(p);
       setBedLevel(0.03 + 0.02 * p);
@@ -560,6 +570,7 @@ export function createAudio(opts = {}) {
     // release: slight crowd lift
     if (lastPhase === 'runup' && S.phase === 'flight') {
       setBedLevel(0.05);
+      if (machine && enabled && ctx) { noiseBurst({ gain: 0.22, hp: 60, lp: 420, dur: 0.09 }); buzz(85, 0.28, { gain: 0.035, type: 'sawtooth' }); noiseBurst({ gain: 0.05, hp: 1200, lp: 5000, dur: 0.05, when: 0.02 }); } // the bowling machine: a pneumatic thunk and its motor
     }
 
     // pitch bounce
@@ -742,7 +753,7 @@ export function createAudio(opts = {}) {
     playGroup('plank', { gain: 0.55 * intensity, rate: 1.45, when: 0.012 });
     buzz(1850, 0.05, { gain: 0.09, type: 'triangle', when: 0.05 }); buzz(2320, 0.04, { gain: 0.07, type: 'triangle', when: 0.13 });
     playGroup('woodM', { gain: 0.35, rate: 1.6, when: 0.62 }); // stump landing as time ramps back
-    setTimeout(() => crowdReact('groan', 0.8), 650);
+    setTimeout(() => crowdReact('wicket', 0.6), 650); // a short polite ooh and a murmur, not a groan
   }
   function suspendAll() { if (E) return; /* the engine suspends on a hidden page */ if (ctx && ctx.state === 'running') try { ctx.suspend(); } catch (e) {} }
   function resumeAll() { if (E) return; if (ctx && ctx.state === 'suspended' && gestured) try { ctx.resume(); } catch (e) {} }

@@ -31,7 +31,9 @@ Every purchase and every licence is Nelson's to make. I have bought nothing and 
 
 ## Samples
 
-I can make samples only with option C (Chatterbox) on this Mac. That needs a download, and the download needs Nelson's yes first. Options A, B and D need an account or a purchase.
+Nelson said yes (2026-10-23) to the Chatterbox download, and the samples are on the A/B page (section 4: A is today's Kokoro call, B is Chatterbox). Options A, B and D need an account or a purchase, so they have no samples.
+
+How the Chatterbox samples were made: Chatterbox 0.1.7 (MIT) on this Mac, with the English model for SW19, Melbourne, New York and Stockholm, and the multilingual model for Paris (French). Each voice clones a short reference clip. To clone no real person, each reference is that venue's Kokoro voice (synthetic, Apache 2.0) reading a neutral passage. Chatterbox keeps the timbre and gives a more human delivery. The umpire is calm (exaggeration 0.35), and the line judge shouts (0.9). Chatterbox puts an inaudible watermark (Perth) in every output, to mark it as made by AI. Scripts: `cbx_refs.py` and `cbx_samples.py` in the session scratchpad.
 
 ## Size in the game
 
