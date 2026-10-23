@@ -2,7 +2,7 @@
 
 Branch `menus-redesign`, 2026-10-23. Nelson's request: "the menus are clunky and verbose and don't look great, improve them end to end on both games".
 
-Status: audit done, three directions mocked. Nothing is built until Nelson picks a direction.
+Status: audit done, four directions mocked. Nelson asked for a mix of A, B and C (2026-10-23): direction D, "Matchday" (section 6b). Nothing is built until Nelson confirms D.
 
 Screenshots are outside the repo, in the shared notes folder `side-session-notes/local_0f8557ed-3c42-46fc-8b58-a23bcc0f7eff/menus-redesign/`:
 - `before/`: 82 screens, both games, 375 x 812 (touch) and 1280 x 800, with a `-full` image for each screen that scrolls, and `metrics.json` (words, controls, orange buttons, small targets per screen).
@@ -104,6 +104,25 @@ Kept as they are: the boards, the percentile line, the share card, the scorebug,
 | Helper on the title | One row that opens a picker (2 taps) | Four pills (1 tap) | One row in the ticket (2 taps) |
 | Risk | Lowest. Closest to what works now | The lower third uses the HUD face (Barlow Condensed) on a menu, which CORE.md keeps for in-game graphics. A tab bar is a new pattern for both games | Cream for the main card turns the "paper is for lists" rule round |
 | Work | Smallest | Largest (tab bar, sheet navigation in both games) | Medium |
+
+## 6b. Direction D: Matchday (the mix)
+
+Mock: `mocks/direction-D-matchday.png` (source `mocks/mockD.html`). Nelson's brief: tighter graphic design, more mature language, authentic to the sport, simple and clean, icons and drawings in place of descriptions.
+
+| Taken from | What |
+|---|---|
+| B | The venue stays on screen. The daily is a lower third at the bottom. A tab bar: Today, Practice, Boards, You. Sub-screens are sheets over the venue |
+| C | The daily is a fixture: facts as icons (surface swatch, format, ball, wickets, the bowlers with a pace or spin dot) in place of sentences. The streak sits in a cream cell, as on the scorebug |
+| A | One compact header per screen. Rows are a label and a value. Switches for on and off |
+
+New in D:
+- Sport words, not instructions. The opponent carries a seed, as on a draw sheet: "Pete Hopras (1)", "(8)", "Q" for a beginner. Cricket shows the bowlers by name and type, and the result is a scorecard with the ball-by-ball line.
+- Drills are a grid of drawn ball paths (side view: the net, the path, the bounce) with stars.
+- How to play and How to bat are four drawings with a five-word caption each. The full shot map sits behind one row.
+- The result shows the score as a big scorebug (Smash) or a scorecard (Sixes), once. Share is the one orange action; Board and Again are quiet.
+- The Labs and "Copy feedback info" move under You ("Report a problem").
+
+Open questions for Nelson: the seeds (an invented number per tier), the main button words ("Play" in Smash, "Bat" in Sixes), and the HUD face on the scorebug parts of menus (the pause and the result).
 
 ## 7. Build constraints
 
