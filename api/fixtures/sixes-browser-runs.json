@@ -1,0 +1,179 @@
+{
+"note": "A ranked Scout Sixes Daily Field (2026-10-22, Melbourne, quick and legspin) played in headless Chrome on 2026-10-22 through main.js send(). The script picked each swing with ScoutSim.run on the ball's own seed and inputs, then sent it live at its tick: 18/0 off 12 (three fours and a six). No run-out came up. record = window.__scoutMenu.store.record(key); inputs = window.__G.inputs (with ms).",
+"record": {
+"key": "2026-10-22",
+"no": 2,
+"runs": 18,
+"wkts": 0,
+"balls": 12,
+"ground": "mcg",
+"venueLabel": "Melbourne",
+"bowlerName": "Dale Burrow and Shane Lawn",
+"bat": "hopaburra",
+"helper": "Hints",
+"log": [
+4,
+0,
+0,
+0,
+0,
+0,
+6,
+0,
+4,
+0,
+4,
+0
+]
+},
+"inputs": [
+{
+"tick": 0,
+"ball": 0,
+"ms": 9022,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 399,
+"ball": 0,
+"ms": 10703,
+"type": "swing",
+"ax": 0.05,
+"ay": -1,
+"speed": 0.85,
+"loft": 1
+},
+{
+"tick": 0,
+"ball": 1,
+"ms": 16162,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 0,
+"ball": 2,
+"ms": 19057,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 0,
+"ball": 3,
+"ms": 21489,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 0,
+"ball": 4,
+"ms": 24505,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 0,
+"ball": 5,
+"ms": 26938,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 0,
+"ball": 6,
+"ms": 29938,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 380,
+"ball": 6,
+"ms": 31518,
+"type": "swing",
+"ax": 0.05,
+"ay": -1,
+"speed": 0.85,
+"loft": 1
+},
+{
+"tick": 0,
+"ball": 7,
+"ms": 36056,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 0,
+"ball": 8,
+"ms": 39070,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 384,
+"ball": 8,
+"ms": 40671,
+"type": "swing",
+"ax": -0.6,
+"ay": -1,
+"speed": 0.85,
+"loft": 0
+},
+{
+"tick": 0,
+"ball": 9,
+"ms": 45023,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 0,
+"ball": 10,
+"ms": 48054,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+},
+{
+"tick": 380,
+"ball": 10,
+"ms": 49633,
+"type": "swing",
+"ax": -0.6,
+"ay": -1,
+"speed": 0.85,
+"loft": 1
+},
+{
+"tick": 0,
+"ball": 11,
+"ms": 55019,
+"type": "hips",
+"hx": 0,
+"hz": 0,
+"open": 0
+}
+]
+}

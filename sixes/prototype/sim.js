@@ -1,0 +1,896 @@
+// Deterministic fixed-timestep sim. Pure JS, no DOM. Same inputs+seed => same result.
+(function (root) {
+  function hash01(a, b, c) { let h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F); h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 12; h = Math.imul(h, 0x297A2D39); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
+  function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pick = (r, mix) => { let x = r(), acc = 0; for (const k in mix) { acc += mix[k]; if (x < acc) return k; } return Object.keys(mix)[0]; };
+
+  function makeDelivery(C, seed, bowlerId) {
+    const r = rng(seed), P = C.bowlers[bowlerId];
+    const d = { bowler: bowlerId, kind: P.kind, tellS: P.tellS, subtle: !!P.subtle };
+    let bounceY, swing = 0, turn = 0, drift = 0, dip = 0;
+    if (P.kind === 'pace') {
+      d.variation = pick(r, P.mix);
+      const L = d.variation === 'short' ? P.lengths.short : (r() < 0.3 && P.lengths.full ? P.lengths.full : P.lengths.good);
+      bounceY = lerp(L[0], L[1], r());
+      swing = d.variation === 'out' ? P.swingAccel : d.variation === 'in' ? -P.swingAccel : (r() < 0.5 ? 1 : -1) * P.swingAccel * 0.3;
+      d.seamDev = (r() * 2 - 1) * P.seamDev;
+      d.tell = { seamTilt: P.swingAccel ? Math.sign(swing) * 30 : 0, armHigh: d.variation === 'short' };
+    } else {
+      const mix = {}; for (const k in P.vars) mix[k] = P.vars[k].p; d.variation = pick(r, mix); const V = P.vars[d.variation];
+      bounceY = lerp(P.lengths[0], P.lengths[1], r());
+      turn = V.turn; drift = V.drift; dip = P.dip + (V.dipX ? V.dipX : 0); d.seamDev = 0;
+      d.tell = { wrist: V.wrist };
+    }
+    const NP = C.netsPick; if (NP && (NP.bowler == null || NP.bowler === bowlerId)) { if (NP.bounceY != null) bounceY = NP.bounceY; } // v20 nets: chosen length (line/pace below); rng order unchanged
+    let xT = lerp(0.12 - P.lineSpread / 2, 0.12 + P.lineSpread / 2, r()) - 0.07; // line at stumps
+    let v = NP && NP.speed != null ? NP.speed : P.speed;
+    // v20 deception (only bowlers that declare it; the draws come after every existing draw, so other bowlers are bit-identical):
+    // slower ball / pace change, and an occasional jaffa — good length on off stump that seams/turns away hard to find the edge
+    if (P.paceVar && !(NP && NP.speed != null)) { const u = r(); if (u < P.paceVar.p) { v *= 1 - P.paceVar.cut; d.slower = true; } else v *= 1 + P.paceVar.up * (u - P.paceVar.p) / (1 - P.paceVar.p); }
+    if (P.jaffa && !NP) { const u = r(); if (u < P.jaffa.p) { d.jaffa = true; bounceY = lerp(P.jaffa.len[0], P.jaffa.len[1], r()); xT = P.jaffa.line;
+      if (P.kind === 'pace') { d.seamDev = P.seamDev * P.jaffa.seamMul; swing = P.swingAccel * P.jaffa.swingMul; } else { turn *= P.jaffa.turnMul; drift *= P.jaffa.turnMul; } } }
+    const x0 = 0.6, y0 = C.releaseY, z0 = P.releaseZ, gE = C.g + dip;
+    const t1 = (bounceY - y0) / v;
+    const vz0 = (-z0 + 0.5 * gE * t1 * t1) / t1;
+    const vy2 = v * (1 - P.bounceFric), t2 = t1 + (C.stumpsY - bounceY) / vy2;
+    const lat = swing + drift;
+    if (NP && NP.line != null) xT = NP.line;
+    const vx0 = (xT - x0 - 0.5 * lat * t1 * t1 - lat * t1 * (t2 - t1) - turn * (t2 - t1)) / t2;
+    Object.assign(d, { x0, y0, z0, vx0, vy0: v, vz0, lat, turn, gE, bounceE: P.bounceE, bounceFric: P.bounceFric, bounceY, xT });
+    return d;
+  }
+
+  // ---------------- v25 field settings (config.fieldSets; FIELD_REF.md). Deterministic, pure geometry. ----------------
+  // 30-yard circle: two semicircles centred on the middle stumps (y = ±stumpsY) joined by straight lines at x = ±R
+  function inCircle(C, x, y, pad = 0) { const R = ((C.fieldSets && C.fieldSets.circleR) || 27.43) + pad, sy = C.stumpsY;
+    return (Math.abs(y) <= sy && Math.abs(x) <= R) || Math.hypot(x, y - sy) <= R || Math.hypot(x, y + sy) <= R; }
+  function fieldFormat(C) { const FS = C.fieldSets; return (FS && FS.venueFormat[C.venue || C.defaultVenue]) || 'Test'; }
+  function fieldSit(C) { if (C.fieldSit) return C.fieldSit; const o = C.fieldOver; if (o != null) return o <= 6 ? 'powerplay' : o <= 15 ? 'middle' : 'death';
+    return (C.fieldSets && C.fieldSets.pick.t20DefaultSit) || 'death'; }
+  function fieldPresetFor(C, bowlerId) { const FS = C.fieldSets; if (!FS) return null; if (C.fieldPreset && FS.presets[C.fieldPreset]) return C.fieldPreset;
+    const B = C.bowlers[bowlerId] || {}, spin = B.kind === 'spin', fmt = fieldFormat(C);
+    if (fmt === 'T20') { const sit = fieldSit(C); return spin ? (sit === 'powerplay' ? 't20_spin_powerplay' : 't20_spin_middle') : 't20_pace_' + sit; }
+    if (spin) return (B.vars && B.vars.leg) ? 'test_legspin' : 'test_offspin';
+    const v = B.speed || 0, V = (C.venues || {})[C.venue || C.defaultVenue] || {};
+    if (v < FS.keeper.upBelow) return 'test_pace_slow'; if (v < FS.pick.testAttackFrom) return 'test_pace_medium';
+    return C.fieldSit === 'newball' || (V.swing || 1) >= FS.pick.attackSwing ? 'test_pace_attack' : 'test_pace_standard'; }
+  function keeperSpot(C, bowlerId, P) { const K = C.fieldSets.keeper, B = C.bowlers[bowlerId] || {}, v = B.speed || 0;
+    if ((P && P.keeper === 'up') || B.kind === 'spin' || v < K.upBelow) return { x: K.up.x, y: C.stumpsY + K.up.dy, up: true, depth: K.up.dy };
+    let depth = K.back[0][1]; for (const [sp, dd] of K.back) if (v >= sp) depth = dd; return { x: K.backX, y: C.stumpsY + depth, up: false, depth }; }
+  // returns [{ n, x, y, kind }] with the keeper first (index 0 is the keeper everywhere in the sim) + `bowler` meta on the array
+  function fieldLayout(C, bowlerId) {
+    const FS = C.fieldSets; if (C.nets || !FS) return (C.fielders || []).map(([n, x, y]) => ({ n, x, y, kind: n === 'keeper' ? 'keeper' : /slip/.test(n) ? 'close' : Math.hypot(x, y) > 40 ? 'deep' : 'ring' }));
+    const id = fieldPresetFor(C, bowlerId), P = FS.presets[id], sx = 0, sy = C.stumpsY - (C.crease || 1.22), R = C.boundaryR, k = keeperSpot(C, bowlerId, P);
+    const out = [{ n: 'keeper', x: k.x, y: k.y, kind: 'keeper', up: k.up }];
+    for (const n of P.fielders) { const p = FS.spots[n]; let x, y;
+      if (p.rel === 'keeper') { x = k.x + p.dx; y = k.y + p.dy; if (k.up && /slip/.test(n)) { x = k.x + Math.sign(p.dx) * Math.max(1.7, Math.abs(p.dx) * 0.9); y = k.y + 0.4; /* keeper up: slip ~1.7 m wide, a touch deeper */ } }
+      else { const a = p.a * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a);
+        let d = p.d; if (p.deep != null) { const r = R - p.deep, b = sx * ux + sy * uy; d = -b + Math.sqrt(b * b - (sx * sx + sy * sy - r * r)); }
+        x = sx + ux * d; y = sy + uy * d; }
+      out.push({ n, x: +x.toFixed(3), y: +y.toFixed(3), kind: p.kind || (p.deep != null ? 'deep' : 'ring') }); }
+    const L = out; L.preset = id; L.label = P.label; L.format = P.format; L.maxOut = P.maxOut; L.keeperUp = k.up; L.keeperDepth = k.depth;
+    L.bowler = { n: 'bowler', x: FS.bowler.followX, y: -C.stumpsY + FS.bowler.followDy, kind: 'bowler' };
+    return L; }
+  // legality / sanity report for a layout (used by the QA test and the field-map page)
+  function fieldCheck(C, L, officials) { const FS = C.fieldSets, sy = C.stumpsY - (C.crease || 1.22), errs = [];
+    const fs = L.slice(1), outN = fs.filter(f => !inCircle(C, f.x, f.y)).length, legBehind = fs.filter(f => f.x < 0 && f.y > sy).length, legSide = fs.filter(f => f.x < 0).length;
+    const players = 1 + L.length; // bowler + keeper + fielders
+    if (players !== 11 || L[0].n !== 'keeper' || !L.bowler) errs.push('count ' + players + ' (need 11: bowler + keeper + 9)');
+    if (legBehind > FS.laws.legBehindMax) errs.push('Law 28.4: ' + legBehind + ' leg-side fielders behind the popping crease');
+    if (L.format === 'T20' && legSide > FS.laws.legSideMaxLimited) errs.push(legSide + ' on the leg side (T20 max ' + FS.laws.legSideMaxLimited + ')');
+    if (L.maxOut != null && outN > L.maxOut) errs.push(outN + ' outside the circle (max ' + L.maxOut + ')');
+    const G = FS.minGap; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], d = Math.hypot(a.x - b.x, a.y - b.y), lim = a.kind === 'close' || b.kind === 'close' || a.kind === 'keeper' || b.kind === 'keeper' ? G.any : G.outfield;
+      if (d < lim) errs.push('overlap ' + a.n + ' / ' + b.n + ' ' + d.toFixed(2) + ' m'); }
+    for (const o of (officials || []).concat([L.bowler])) for (const f of L) if (Math.hypot(o.x - f.x, o.y - f.y) < G.official) errs.push(f.n + ' within ' + G.official + ' m of ' + o.n);
+    for (const f of fs) { if (Math.hypot(f.x, f.y) > C.boundaryR - 2) errs.push(f.n + ' on/over the rope');
+      if (Math.abs(f.x) < 1.52 && Math.abs(f.y) < C.stumpsY + 0.1) errs.push(f.n + ' on the pitch (Law 28.5)'); }
+    if (L.keeperUp ? L[0].y - C.stumpsY > 1.5 : L[0].y - C.stumpsY < 5) errs.push('keeper depth ' + (L[0].y - C.stumpsY).toFixed(1) + ' m wrong for ' + (L.keeperUp ? 'standing up' : 'standing back'));
+    return { ok: errs.length === 0, errs, players, outside: outN, inside: fs.length - outN, legBehind, legSide, offSide: fs.length - legSide }; }
+
+  function create(C, seed, bowlerId) {
+    { const t = tierOf(C, bowlerId), om = t && C.tiers[t].outfield; const fm = t && C.tiers[t].fielderSpeed; if ((om || fm) && !C.__tier) C = { ...C, rollDecel: C.rollDecel * (om || 1), fielderSpeed: C.fielderSpeed * (fm || 1), __tier: t }; } // v19: club grounds play quicker (fewer runs saved)
+    const d = makeDelivery(C, seed, bowlerId);
+    const crease = C.crease || 1.22;
+    return { seed: seed >>> 0,
+      C, d, tick: 0, phase: 'runup', releaseTick: Math.round(C.runupS * C.hz),
+      ball: { x: d.x0, y: d.y0, z: d.z0, vx: 0, vy: 0, vz: 0, bounced: false },
+      bat: { foot: 'front', shift: 0, guard: 0, hx: 1, hz: 0, open: 0, swing: null, leave: null, kit: batKit(C) }, // hx: weight back(-1)..forward(+1), hz: across crease (-1 leg .. +1 off)
+      hit: null, fielders: fieldLayout(C, bowlerId).map(({ n, x, y, kind, up }) => ({ n, x, y, x0: x, y0: y, chase: false, role: null, bx: 0, by: 0, tx: x, ty: y, vx: 0, vy: 0, spd: 0, tried: false, kind, close: kind === 'close', sk: fieldSkill(C, n, kind), ...(kind === 'keeper' && up ? { up: true } : {}) })), // v25 preset field (fieldLayout)
+      // running: sProg 0 = striker crease, 1 = bowler's end. Both orange rabbits; cast renders.
+      run: newRun(C),
+      creaseS: C.stumpsY - crease, creaseN: -C.stumpsY + crease,
+      result: null, debug: {}, trail: []
+    };
+  }
+
+  function input(S, ev) {
+    if (S.phase === 'done') return;
+    // running calls are legal after contact (and ignored before)
+    if (ev.type === 'run') {
+      if (!S.hit || !S.run || S.phase !== 'hit' || S.C.nets) return; // v20: no running in the nets
+      runCall(S, ev.call || ev.v || 'go');
+      return;
+    }
+    if (S.hit) return;
+    const b = S.bat, C = S.C;
+    // v20 hip-twist grace: A/D (open) pressed just after the swing starts still counts — the twist is felt through the downswing
+    // v26: footwork already under way when the swing starts finishes through the grace (the feet land, the hips finish turning); weight is locked
+    if (ev.type === 'hips' && b.swing && !b.leave && ev.open != null && (S.tick - b.swing.tick) <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz)) {
+      if (ev.hz != null) { b.hz = clamp(ev.hz, -1, 1); b.shift = (b.guard || 0) + b.hz * C.shiftMax; }
+      b.open = clamp(Math.round(ev.open * 50) / 50, -1, 1); b.swing.open = b.open; b.swing.hz = b.hz; b.swing.gram = grammar(C, b.hx, b.open, b.swing.ax, b.swing.ay, b.swing.speed, b.swing.loft, b.hz); return; }
+    if (b.swing || b.leave) return;            // committed (swing or leave)
+    if (ev.type === 'leave') { b.leave = { tick: S.tick, foot: b.hx >= 0 ? 'front' : 'back', open: b.open }; S.debug.shot = 'leave'; return; }
+    if (ev.type === 'foot') { b.hx = ev.v === 'front' ? 1 : -1; b.foot = ev.v; }           // legacy discrete input
+    else if (ev.type === 'shift') { b.guard = clamp(ev.v, -C.shiftMax, C.shiftMax); b.shift = b.guard + (b.hz || 0) * C.shiftMax; } // legacy guard line (no footwork)
+    // v26 'hips' with open = FOOTWORK (hz = shuffle across the crease, open = hip/face yaw); without open = legacy guard alignment (bots, old tests)
+    else if (ev.type === 'hips') { b.hx = clamp(ev.hx, -1, 1); b.foot = b.hx >= 0 ? 'front' : 'back';
+      if (ev.open != null) { b.hz = clamp(ev.hz ?? 0, -1, 1); b.open = clamp(Math.round(ev.open * 50) / 50, -1, 1); b.shift = (b.guard || 0) + b.hz * C.shiftMax; }
+      else if (ev.hz != null) { b.guard = clamp(ev.hz, -1, 1) * C.shiftMax; b.shift = b.guard + (b.hz || 0) * C.shiftMax; } }
+    else if (ev.type === 'guard') { b.guard = clamp(ev.v, -1.2, 1.2); b.shift = b.guard + (b.hz || 0) * C.shiftMax; }
+    else if (ev.type === 'swing') {
+      const len = Math.hypot(ev.ax, ev.ay) || 1;
+      b.swing = { tick: S.tick, ax: ev.ax / len, ay: ev.ay / len, speed: clamp(ev.speed, 0, 1), loft: clamp(ev.loft || 0, 0, 1) };
+      b.swing.open = b.open; b.swing.hz = b.hz; b.swing.gram = grammar(C, b.hx, b.open, b.swing.ax, b.swing.ay, b.swing.speed, b.swing.loft, b.hz);
+      if (ev.adj > 0) Object.assign(b.swing, { adj: clamp(ev.adj, 0, 180), late: clamp(ev.late ?? 1, 0, 1), fx: ev.fx, fy: ev.fy, scheme: 'flick' }); // Flick scheme re-aim (logged)
+    }
+  }
+
+  // v16 bats: deterministic feel modifiers. pickup scales swing duration (lighter = quicker), sweet scales sweet-spot sigma, power scales bat speed.
+  function batKit(C) { const B = (C.bats || {})[C.batId], R = C.batRef;
+    if (!B || !R) return { id: 'std', sweet: 1, pickup: 1, power: 1, cor: 1, sweetDz: 0, edgeExtra: 0, edgeV: 1, vbat: 1, M: 0.87, e: 0.51, mb: 0.16, rS: 0.62 };
+    const I = B.mass * B.balance * B.balance, I0 = R.mass * R.balance * R.balance, d = R.strikeFromHands, mb = R.ballMass;
+    const vbat = Math.pow(I / I0, -0.12) /* bat speed vs MOI is weak (~I^-0.1…-0.15) */, M = I / (d * d), M0 = I0 / (d * d);
+    const transfer = (vbat * (1 + B.cor) * M / (M + mb)) / ((1 + R.cor) * M0 / (M0 + mb));
+    return { id: C.batId, mass: B.mass, sweet: B.sweetSize, pickup: +Math.sqrt(I / I0).toFixed(4), power: +transfer.toFixed(4), cor: B.cor / R.cor,
+      sweetDz: (B.sweetPos - R.sweetPos) * 0.9, edgeExtra: (B.edgeMm - R.edgeMm) * 0.0022, edgeV: B.edgeMm / R.edgeMm,
+      vbat: +vbat.toFixed(4), M: +M.toFixed(4), e: B.cor, mb, rS: d, M0: +M0.toFixed(4), e0: R.cor }; }
+  // v19 tier assist (deterministic). level 0 = pure physics, 1 = full help. Lab/override: C.assistLevel; else tier of the bowler; else default.
+  function assistOf(C, bowler) { const A = C.assist || {}; let L = C.assistLevel;
+    if (L == null) { let t = null; for (const k in (C.tiers || {})) if (C.tiers[k].bowlers.includes(bowler)) t = k; L = t && A.tier && A.tier[t] != null ? A.tier[t] : (A.default ?? 0.5); }
+    L = clamp(L, 0, A.levelMax ?? 1); return { level: L, face: Math.min(1, L * (A.faceMax ?? 0.6)), sweet: L * (A.sweetMax ?? 0.8), timing: L * (A.timingMax ?? 0.4) }; }
+  // v19 true face azimuth at the impact point: swing face (aim + timing skew [+ across-line drag]) + dome/edge curvature at eX, then the
+  // tier's face correction back toward intent. Shared by tryContact and contactGeom so the drawn bat face is the collision face.
+  function impactFaceAz(C, sw, ang, faceAng, eX, horiz, A) { const K = C.collide || {};
+    const intent = Math.atan2(sw.ay, sw.ax) + (ang - faceAng), dome = Math.asin(clamp(eX / (K.domeR ?? 0.3), -0.9, 0.9));
+    let az = ang + dome * (horiz ? -1 : 1) * (K.domeSign ?? 1); const dAz = Math.atan2(Math.sin(intent - az), Math.cos(intent - az)); return { az: az + dAz * A.face, dome, corr: dAz * A.face }; }
+  // v19 bat–ball collision (pure). All vectors sim space (x off, y toward keeper, z up). Returns exit velocity + diagnostics.
+  // n = face normal at the impact point (incl. dome/edge curvature), Vb = bat velocity at that point (ω × r about the hands),
+  // e = restitution at that point (falls away from the sweet spot along the blade and toward the edges), Meff = effective bat mass
+  // there (rotation about the hands + roll about the long axis), carry = fraction of relative tangential speed the face doesn't grip.
+  function collide(vin, n, Vb, e, Meff, mb, carry, spinKick) {
+    const rel = [vin[0] - Vb[0], vin[1] - Vb[1], vin[2] - Vb[2]], un = rel[0] * n[0] + rel[1] * n[1] + rel[2] * n[2];
+    if (un >= 0) return null; // separating: no impact
+    const k = (1 + e) * Meff / (Meff + mb), out = [0, 0, 0];
+    for (let i = 0; i < 3; i++) { const rt = rel[i] - un * n[i]; out[i] = vin[i] - k * un * n[i] - (1 - carry) * rt + (spinKick ? spinKick[i] : 0); }
+    return out; }
+  function swingDur(C, s, kit) { return lerp(C.swingDurSlow, C.swingDurFast, s) * (kit ? kit.pickup : 1); }
+  // v26 STROKE = FOOTWORK at contact (front/back weight x hips open/neutral/closed from the A/D shuffle, + crease position) + SHOT (the drag:
+  // direction, power, release timing, loft). Pure; shared with shotinput/anim/tutorial. aimDeg 0 = straight back, + off, 180 = keeper.
+  // Returns the stroke from the mapping table, a block, or null (no clean stroke for that footwork: legacy plane rules + mismatch penalties).
+  const VERT_G = { straight: 1, ondrive: 1, flick: 1, cover: 1, bpunch: 1, glance: 1, scoop: 1, slog: 1 }, HORIZ_G = { cut: 1, latecut: 1, fcut: 1, pull: 1, hook: 1 };
+  function hipsOf(C, open) { const T = (C.footwork || {}).openT ?? 0.3; return open <= -T ? 'open' : open >= T ? 'closed' : 'neutral'; }
+  function grammar(C, hx, open, ax, ay, speed, loft, hz) {
+    const G = C.grammar || {}, FW = C.footwork || {}, aimDeg = Math.atan2(ax, -ay) * 180 / Math.PI, a = Math.abs(aimDeg);
+    const defMax = G.defSpeedMax ?? 0.3;
+    { const z = hz || 0, hs = hipsOf(C, open || 0); // v26: right across with the hips closed, a soft drag fine is a glance (soft hands), not a block
+      if (speed >= 0.12 && hx >= 0 && z >= (FW.farT ?? 0.8) && hs === 'closed' && (aimDeg <= -100 || aimDeg >= (FW.scoopDeg ?? 160))) return a >= (FW.scoopDeg ?? 160) ? 'scoop' : 'glance'; }
+    if (speed < 0.12) return hx >= 0 ? 'fdef' : 'bdef';                    // dead bat whatever the direction
+    if (speed < defMax) {
+      if (hx >= -0.15 && a >= (G.fdefBackDeg ?? 110)) return 'fdef';      // front foot + small drag BACK (toward keeper) = cushion
+      if (hx < 0.15 && a <= (G.bdefFwdDeg ?? 55)) return 'bdef';           // back foot + short drag toward bowler = high soft bat
+      if (hx >= 0 && a <= 40) return 'fdef';
+    }
+    const hs = hipsOf(C, open || 0), z = hz || 0, far = z >= (FW.farT ?? 0.8), away = z <= -(FW.farT ?? 0.8), front = hx >= 0;
+    if (away && loft > 0 && aimDeg >= 15 && aimDeg <= 115) return 'slog';                           // backed right away + lofted through the off side
+    if (front && far && hs === 'closed' && (aimDeg <= -100 || aimDeg >= (FW.scoopDeg ?? 160))) return a >= (FW.scoopDeg ?? 160) ? 'scoop' : 'glance'; // right across, fine: glance / scoop
+    if (front) {
+      if (hs === 'neutral' && a <= 22) return 'straight';
+      if (hs === 'closed' && aimDeg < 5 && aimDeg >= -95) return aimDeg >= -42 ? 'ondrive' : 'flick';  // closed hips turn a straight-ish drag to the on side
+      if (hs === 'open' && aimDeg > -5 && aimDeg <= 75) return 'cover';                                // open hips push a straight-ish drag to the off side
+      if (hs === 'open' && aimDeg > 75 && aimDeg <= 135) return 'fcut';
+    } else {
+      if ((hs === 'neutral' && aimDeg >= 8 && aimDeg <= 70) || (hs === 'open' && aimDeg >= 8 && aimDeg <= 55)) return 'bpunch';
+      if (hs === 'open' && aimDeg > 55) return aimDeg > (G.lateCutDeg ?? 110) ? 'latecut' : 'cut';
+      if (hs === 'closed' && aimDeg <= -55) return aimDeg < -(FW.hookDeg ?? 110) ? 'hook' : 'pull';
+    }
+    return null;
+  }
+  // v26 footwork fit for a swing: where the bat meets the line, how far the hands can adjust, and the penalty for hips that don't suit the drag.
+  // soft = share of the penalty the tier assist removes. Pure (shared by tryContact and contactGeom so the drawn bat is the sim's).
+  function needHips(aimDeg) { const a = Math.abs(aimDeg), s = aimDeg >= 0 ? -1 : 1; return a <= 15 ? [0, 0.45] : a <= 75 ? [0.6 * s, 0.3] : [s, 0.4]; }
+  function footFit(C, b, sw, gram, A, horiz) {
+    const FW = C.footwork || {}, open = sw.open ?? b.open ?? 0, aimDeg = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI, bodyX = C.batX + (b.shift || 0);
+    const soft = clamp((A ? Math.min(1, A.level) : 0) * (FW.softK ?? 0.75), 0, 1), off = FW.off || {};
+    if (gram && off[gram] != null && gram !== 'straight') return { bodyX, line: bodyX + off[gram], track: horiz ? 0 : (FW.track ?? 0.1) * clamp(A ? A.level : 0, 0, 1), /* hands adjust more with more help */ faceDeg: 0, q: 1, soft, matched: true };
+    const reach = horiz ? C.horiz.reach : C.vert.reach, [need, tol] = needHips(aimDeg), m = open - need, ex = Math.sign(m) * Math.max(0, Math.abs(m) - tol);
+    const matched = gram === 'straight';
+    return { bodyX, line: bodyX + sw.ax * reach, track: 0, faceDeg: -ex * (FW.faceDeg ?? 16) * (1 - soft), q: 1 - (FW.mismatchQ ?? 0.22) * Math.abs(ex) * (1 - soft), soft, matched, mis: +ex.toFixed(2) }; }
+  // v18: which bat plane / height zone the sim uses for a swing (shared with anim so the drawn bat matches).
+  // Front-foot cross-bat attempts (pull/cut with weight forward) are now played horizontally but CRAMPED: the bat arc is ~0.55 m
+  // lower than the ball (head has gone forward, ball climbs over the arc) -> top edges, not a free vertical-bat flick.
+  function batPlane(C, hx, ax, ay, gram) {
+    const aimDeg = Math.abs(Math.atan2(ax, -ay) * 180 / Math.PI), cutRock = gram === 'cut' || gram === 'latecut', cutFwd = gram === 'fcut';
+    const vg = !!VERT_G[gram], backHoriz = !vg && (gram === 'pull' || gram === 'hook' || (hx <= C.horizMaxHx && aimDeg >= C.horiz.minAngleDeg + Math.max(0, hx) * C.horizHxPenaltyDeg)); // v26: table strokes pick their own bat plane
+    const ffCross = !vg && !cutRock && !cutFwd && !backHoriz && gram !== 'fdef' && gram !== 'bdef' && aimDeg >= (C.ffCross ? C.ffCross.minDeg : 75);
+    const horiz = cutRock || cutFwd || backHoriz || ffCross;
+    // v23: back/late cuts (and off-side back-foot horizontal bats) are played to balls stump-to-waist high: their sweet height sits
+    // C.cutDrop lower than the pull/hook zone, so a short-and-wide ball bouncing ~0.55-1.15 m at the batter can be middled (was bottom edge < 0.85 m)
+    const offCut = !cutFwd && !ffCross && (cutRock || (backHoriz && ax > 0));
+    const drop = cutFwd ? (C.fcutDrop ?? 0.45) : ffCross ? (C.ffCross ? C.ffCross.drop : 0.55) : 0;
+    const cd = offCut ? (C.cutDrop ?? 0) : 0; // cut: widen the zone DOWNWARD only (upper cuts still middled up to ~1.45 m)
+    const Z = horiz ? (offCut ? { ...C.horiz, lo: C.horiz.lo - cd, hi: C.horiz.hi, sweet: C.horiz.sweet - cd / 2 } : { ...C.horiz, lo: C.horiz.lo - drop, hi: C.horiz.hi - drop, sweet: C.horiz.sweet - drop }) : C.vert[hx >= 0 ? 'front' : 'back'];
+    return { horiz, Z, cutRock, cutFwd, ffCross, halfW: horiz ? C.horiz.halfW : C.vert.halfW, reach: horiz ? C.horiz.reach : C.vert.reach, band: ffCross ? 0 : horiz ? C.sweetBand.horiz + cd / 2 : C.sweetBand[hx >= 0 ? 'front' : 'back'] };
+  }
+  // contact plane distance in front of stumps from hip weight: hx=+1 full stride (contactFront), hx=-1 deep back (contactBack)
+  function planeDist(C, hx, sw) { const mid = C.contactMid, base = hx >= 0 ? lerp(mid, C.contactFront, hx) : lerp(mid, C.contactBack, -hx);
+    // v23: the pull/hook plane is a fixed spot in front of the body (the batter is back in the crease for these), not base + legFwd —
+    // with the weight forward that put the ball ~1 m in front of the body, out of arm's reach, and the drawn arms tore off the handle
+    return sw && legHoriz(C, hx, sw) ? Math.max(base, C.contactBack + (C.horiz.legFwd || 0)) : base; }
+  // v22: pull/hook (leg-side horizontal bat, back-ish foot, not a cut / cramped front-foot cross-bat) meet the ball in FRONT of the body,
+  // ~level with the front hip at arm's length, not beside the stumps. Only the contact plane moves (body/pads/LBW still use the base plane).
+  function legHoriz(C, hx, sw) { if (!sw || !(sw.ax < 0)) return false; const gram = sw.gram !== undefined ? sw.gram : grammar(C, hx, sw.open || 0, sw.ax, sw.ay, sw.speed || 0.5, sw.loft, sw.hz);
+    if (gram === 'pull' || gram === 'hook') return true; if (gram) return false; const BP = batPlane(C, hx, sw.ax, sw.ay, gram); return BP.horiz && !BP.cutRock && !BP.cutFwd && !BP.ffCross; }
+
+  // Sim face model at contact: azimuth = aim + timing skew (early -> leg, late -> off); elevation = launch angle rule.
+  // Pure; exported so the 3D bat face is drawn from exactly the same numbers.
+  function faceDir(C, sw, err, horiz, c, sweetC, z) {
+    const ang = Math.atan2(sw.ay, sw.ax) - (err * C.skewDegPerS) * Math.PI / 180; // v18 fix: err = tBall − tBat (+ = bat EARLY) → face closed → leg side; late → open → off/finer
+    let deg = sw.loft > 0 ? lerp(C.loftMinDeg, C.loftMaxDeg, sw.loft) : C.groundDeg;
+    if (horiz) deg += Math.max(0, (c - sweetC)) * C.topEdgeDegPerUnit * 1.0 + (z > 1.4 ? 10 : 0); // hook/upper-cut rise
+    else if (c > 0.75) deg += 20;            // high on bat -> pop up
+    else if (c < sweetC - 0.2) deg = -4;     // jammed into ground
+    // face elevation (render/teaching quantity, not used by physics): launch = face angle + bat-path lift
+    const L = C.faceLiftDeg || {}; const lift = sw.speed < 0.15 ? L.defence : sw.loft > 0 ? L.loft : horiz ? (z > 1.4 ? L.hook : L.horiz) : L.drive;
+    return { ang, elev: deg * Math.PI / 180, faceElev: (deg - (lift || 0)) * Math.PI / 180 };
+  }
+
+  // v18: pure contact geometry for the renderer (same rules as tryContact): which plane, where on the blade, the face at contact.
+  // ball = {x, z, vx, vy} at the contact plane; err = tBall − tBat (s). Returns sim-space contact point + face so anim draws the sim's bat.
+  function contactGeom(C, hx, shift, sw, kit, ball, err, bowler) {
+    kit = kit || batKit(C); const gram = sw.gram !== undefined ? sw.gram : grammar(C, hx, sw.open || 0, sw.ax, sw.ay, sw.speed);
+    const BP = batPlane(C, hx, sw.ax, sw.ay, gram), horiz = BP.horiz, Z = horiz ? BP.Z : { ...BP.Z, sweet: BP.Z.sweet + (kit.sweetDz || 0) };
+    const c = (ball.z - Z.lo) / (Z.hi - Z.lo), sweetC = (Z.sweet - Z.lo) / (Z.hi - Z.lo);
+    const paceK = clamp(1 - Math.max(0, Math.hypot(ball.vx || 0, ball.vy || 30) - C.sweetBandPace.free) / C.sweetBandPace.span, 0.5, 1);
+    const zErr = Math.max(0, Math.abs(ball.z - Z.sweet) - BP.band * paceK) / (Z.hi - Z.lo), cEff = sweetC + Math.sign(ball.z - Z.sweet) * zErr;
+    const def = gram === 'fdef' || gram === 'bdef', face = faceDir(C, sw, err || 0, horiz, horiz ? c : cEff, sweetC, ball.z);
+    let batX = def ? clamp(ball.x, C.batX + shift - 0.12, C.batX + shift + 0.12) : C.batX + shift + sw.ax * BP.reach; let FF = null;
+    if (!def) { FF = footFit(C, { shift, open: sw.open, hz: sw.hz }, sw, gram, assistOf(C, bowler), horiz); batX = FF.line + (FF.track ? clamp(ball.x - FF.line, -FF.track, FF.track) : 0); face.ang += FF.faceDeg * Math.PI / 180; }
+    if (!def && !BP.ffCross) { const eX = horiz ? clamp((ball.z - Z.sweet) * 0.15, -0.05, 0.05) /* v20: horizontal blade — across-face = height */ : clamp(ball.x - batX, -BP.halfW, BP.halfW), IF = impactFaceAz(C, sw, face.ang, face.ang, eX, horiz, assistOf(C, bowler)); face.ang = IF.az; face.domeDeg = IF.dome * 180 / Math.PI; }
+    return { gram, horiz, Z, c, sweetC, cEff, face, plane: horiz ? (BP.ffCross ? 'cramped' : 'horizontal') : 'vertical', sim: [batX, C.stumpsY - planeDist(C, hx, { ...sw, gram }), ball.z], strikeOffset: (ball.x - batX) };
+  }
+  function tryContact(S, prevY) {
+    const C = S.C, b = S.bat, B = S.ball, sw = b.swing;
+    const planeY = C.stumpsY - planeDist(C, b.hx, sw);
+    if (!(prevY < planeY && B.y >= planeY)) return;
+    S.debug.planeCrossed = true;
+    if (!sw) return;
+    const kit = b.kit || { sweet: 1, pickup: 1, power: 1 }, gram = sw.gram;
+    if (gram === 'fdef' || gram === 'bdef') return defendContact(S, sw, gram, kit);
+    const dt = 1 / C.hz, tNow = S.tick * dt, tIdeal = sw.tick * dt + swingDur(C, sw.speed, kit);
+    const err = tNow - tIdeal;                  // + = bat EARLY (ball arrives after the bat's ideal moment), - = bat late
+    S.debug.timingErrMs = Math.round(-err * 1000); // v18: reported as + = late, - = early (HUD/audio/lab convention)
+    if (Math.abs(err) > C.missWindow * (1 + Math.max(0, assistOf(C, S.d.bowler).level - 1))) { S.debug.contact = 'miss (timing)'; return; }
+    S.assist = S.assist || assistOf(C, S.d.bowler);
+    const sigma = (S.d.kind === 'pace' ? C.timingSigmaPace : C.timingSigmaSpin) * (1 + S.assist.timing);
+    const f = Math.exp(-((err / sigma) ** 2));
+    const BP = batPlane(C, b.hx, sw.ax, sw.ay, gram), horiz = BP.horiz, Z = horiz ? BP.Z : { ...BP.Z, sweet: BP.Z.sweet + (kit.sweetDz || 0) }, cutRock = BP.cutRock, cutFwd = BP.cutFwd;
+    const halfW = BP.halfW, reach = BP.reach;
+    let c = (B.z - Z.lo) / (Z.hi - Z.lo); const sweetC = (Z.sweet - Z.lo) / (Z.hi - Z.lo);
+    // v26 footwork: the shuffle moved the body line; the stroke meets the ball where that footwork puts the bat (FF.line), hands adjust ±track
+    const FW = C.footwork || {}, FF = footFit(C, b, sw, gram, S.assist || assistOf(C, S.d.bowler), horiz); let batX = FF.line; if (FF.track) batX += clamp(B.x - batX, -FF.track, FF.track);
+    const room = B.x - FF.bodyX, openT = FW.openT ?? 0.3; let cramp = 0, stretch = 0;
+    if ((b.hz || 0) <= -openT && sw.ax > 0.2 && room < (FW.crampRoom ?? 0.25)) cramp = clamp(((FW.crampRoom ?? 0.25) - room) / (FW.crampSpan ?? 0.25), 0, 1) * (1 - FF.soft); // backed away, ball followed you: no room
+    if (!horiz && (((b.hz || 0) >= (FW.farT ?? 0.8) && sw.ax > 0.15) || Math.abs(room) > 0.8)) stretch = 1 - FF.soft;                // right across and reaching for the off side / lunging wide
+    S.debug.footwork = { hips: hipsOf(C, sw.open ?? b.open ?? 0), hz: +(b.hz || 0).toFixed(2), body: +FF.bodyX.toFixed(2), room: +room.toFixed(2), matched: FF.matched, faceDeg: +FF.faceDeg.toFixed(1), q: +FF.q.toFixed(2), cramp: +cramp.toFixed(2), stretch: +stretch.toFixed(2) };
+    let e = (B.x - batX) / halfW;
+    // v20 horizontal bat: the blade lies ACROSS the line, so the ball's x offset is a position ALONG the blade (toe ↔ splice), not across the
+    // face. The hands meet the ball within ±horizTrack along the arc; beyond that the strike slides toward toe/splice; off the blade = miss.
+    // Edges on a horizontal bat come from HEIGHT (bottom edge below the comfort band; top edge above, handled below).
+    let hAlong = 0; if (horiz) { const tr = C.horizTrack ?? 0.32, ax0 = B.x - batX; hAlong = Math.sign(ax0) * Math.max(0, Math.abs(ax0) - tr); e = hAlong / halfW; }
+    if (sw.adj > 0) { const K = C.flickCtl, sc = Math.min(K.maxScatter, K.scatterPerDeg * sw.adj * (sw.late ?? 1) * (kit.pickup || 1)), u = hash01(S.seed, sw.tick, 1) * 2 - 1, w = hash01(S.seed, sw.tick, 2) * 2 - 1;
+      e += u * sc; S.debug.lateAdjDeg = +sw.adj.toFixed(1); S.debug.scatter = +sc.toFixed(2); c += w * sc * K.heightShare; }
+    S.debug.c = +c.toFixed(2); S.debug.e = +e.toFixed(2); S.debug.plane = horiz ? (BP.ffCross ? 'horizontal (cramped, front foot)' : 'horizontal') : 'vertical';
+    if (c < -0.05 || c > 1.05 || Math.abs(e) > 1) { S.debug.contact = c > 1.05 ? 'miss (over bat)' : c < -0.05 ? 'miss (under bat)' : 'miss (line)'; return; }
+    // v18 sweet spot: hands adjust height within a comfort band around the zone's natural sweet height, so a ball at a normal height for
+    // the shot is middled when timed; outside the band the strike slides toward the toe / splice.
+    const paceK = clamp(1 - Math.max(0, Math.hypot(B.vx, B.vy) - C.sweetBandPace.free) / C.sweetBandPace.span, 0.5, 1); // less time to adjust the hands vs real pace
+    const band = BP.band * paceK, zErr = Math.max(0, Math.abs(B.z - Z.sweet) - band) / (Z.hi - Z.lo);
+    // v18 across the line: vertical-bat aim far from the ball's natural direction (line -> natural aim) narrows the middle and pulls the aim back
+    const aimDeg = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI, natural = clamp((B.x - 0.0) * (C.acrossLine.degPerM), -70, 95);
+    const defl = gram === 'glance' || gram === 'scoop'; // v26: glance / scoop use the ball's pace off an angled face, not a swing across the line
+    const across = horiz || defl || sw.speed < 0.3 ? 0 : clamp((Math.abs(aimDeg - natural) - C.acrossLine.freeDeg) / C.acrossLine.spanDeg, 0, 1);
+    const sweet = Math.max(0.15, Math.exp(-((zErr / (C.sweetSigma * kit.sweet)) ** 2)) * (1 - C.acrossLine.sweetLoss * across));
+    const eAbs = Math.abs(e) * halfW;
+    const edgeLimit = ((C.edgeAbs != null ? C.edgeAbs : C.edgeT * halfW) + (kit.edgeExtra || 0)) * (1 - C.acrossLine.edgeShrink * across) * (1 - (FW.stretchEdge ?? 0.5) * stretch);
+    let edge = horiz ? false : eAbs > edgeLimit;
+    if (horiz && !BP.ffCross) { const below = (Z.sweet - (BP.band * clamp(1 - Math.max(0, Math.hypot(B.vx, B.vy) - C.sweetBandPace.free) / C.sweetBandPace.span, 0.5, 1))) - B.z; if (below > edgeLimit) { edge = true; e = Math.sign(e || -1) * Math.min(1, (edgeLimit + below) / halfW); } } // bottom edge
+    const vin = Math.hypot(B.vx, B.vy);
+    const cEff = sweetC + Math.sign(B.z - Z.sweet) * zErr; // band-adjusted strike height for the launch rule
+    const face = faceDir(C, sw, err, horiz, horiz ? c : cEff, sweetC, B.z); face.ang += FF.faceDeg * Math.PI / 180; // v26: hips that don't suit the drag open/close the face
+    let ang = face.ang - Math.sign(aimDeg - natural) * across * C.acrossLine.pullBack * Math.PI / 180; // ang (math) = aimDeg - 90°, so this pulls the aim back toward the ball's natural side
+    let v, elev, topEdge = false, jam = 0, faceAz = null;
+    // v18 jammed: back-foot vertical bat to a ball below ~knee height at a 0.5 m contact plane (full ball) = squeezed off the bottom/inside edge
+    if (!horiz && b.foot === 'back' && B.z < C.jam.z && sw.speed >= 0.3) jam = clamp((C.jam.z - B.z) / C.jam.span, 0, 1);
+    if (cramp > 0.15 && !edge) { jam = Math.max(jam, cramp); S.debug.cramped = true; } // v26 cramped for room: squeezed off the inside / bottom edge
+    const above = (B.z - Z.sweet - band) / (Z.hi - Z.lo); if (horiz && above > C.topEdge.cAbove && !edge) topEdge = true;
+    if (edge) {
+      const thin = Math.min(1, (eAbs - edgeLimit) / Math.max(0.02, halfW - edgeLimit));
+      const fat = 1 - thin;
+      const base = Math.atan2(B.vy, B.vx);
+      const dev = (10 + 55 * fat) * Math.PI / 180;
+      ang = base - Math.sign(e) * dev;
+      v = vin * (0.28 + 0.2 * f + 0.2 * thin) * (kit.edgeV || 1);
+      const up = thin > 0.55 ? (1.6 + 1.4 * thin) : (0.1 + 0.35 * thin);
+      elev = Math.atan2(Math.max(0.05, B.vz * 0.2 * fat + up), Math.max(3.5, v));
+      if (thin <= 0.55) elev = Math.min(elev, 3 * Math.PI / 180);
+      S.debug.contact = 'EDGE'; S.debug.edgeCm = +(eAbs * 100).toFixed(1); S.debug.edgeThin = +thin.toFixed(2);
+    } else if (topEdge) {
+      // top edge off a horizontal bat: ball balloons off the upper edge, loses most pace, flies finer than the aim (behind square on the pull)
+      const k = clamp((above - C.topEdge.cAbove) / 0.3, 0, 1);
+      v = vin * 0.35 + C.batMax * sw.speed * f * 0.22;
+      elev = (C.topEdge.minDeg + (C.topEdge.maxDeg - C.topEdge.minDeg) * k) * Math.PI / 180;
+      ang = face.ang + Math.sign(aimDeg) * C.topEdge.finerDeg * Math.PI / 180; // finer than the aim on either side
+      S.debug.contact = 'TOP EDGE';
+    } else if (jam > 0) {
+      // squeezed out: bottom/inside edge into the ground; heavy jam can drag it onto the stumps (played on)
+      v = vin * (0.12 + 0.1 * (1 - jam)) + 2;
+      ang = Math.atan2(B.vy, B.vx) + (hash01(S.seed, sw.tick, 11) - 0.65) * 0.9 * jam;
+      elev = -8 * Math.PI / 180; edge = jam > 0.4;
+      S.debug.contact = jam > 0.4 ? 'EDGE' : 'mistimed'; if (S.debug.cramped) S.debug.contact = jam > 0.4 ? 'EDGE' : 'CRAMPED'; S.debug.jam = +jam.toFixed(2); if (edge) S.debug.edgeCm = 'bottom';
+    } else {
+      const q = cutRock ? 1 - C.hipQuality * 0.3 * Math.max(0, b.hx) : cutFwd ? 1 - C.hipQuality * 0.4 * Math.max(0, -b.hx) : BP.ffCross ? 1 - C.hipQuality : horiz ? 1 - C.hipQuality * Math.max(0, b.hx) : b.foot === 'front' ? 1 - C.hipQuality * (1 - b.hx) : 1 - C.hipQuality * (1 + b.hx);
+      S.debug.bodyQ = +q.toFixed(2); const qF = FF.q * (1 - (FW.stretchQ ?? 0.15) * stretch); // v26 footwork quality
+      // v19: REAL COLLISION. The swing only supplies bat path (azimuth/lift), face normal, bat speed and timing; exit = impulse at the impact point.
+      const K = C.collide || {}, A = S.assist || assistOf(C, S.d.bowler), zl = Z.hi - Z.lo;
+      const dS = horiz ? hAlong : (cEff - sweetC) * zl, eX = horiz ? clamp((B.z - Z.sweet) * 0.15, -0.05, 0.05) : e * halfW;                                    // m from the sweet spot along the blade (+ toward handle), m across (+ off)
+      const fall = (K.sweetFallM ?? 0.17) * kit.sweet * (1 + A.sweet);                       // COR falls away along the blade (vibration node)
+      const eAlong = Math.exp(-((dS / fall) ** 2)), eAcross = 1 - (K.acrossLoss ?? 0.55) * (eX / halfW) ** 2;
+      const eCol = Math.max(0.12, (kit.e || 0.51) * (0.35 + 0.65 * eAlong) * eAcross * (1 - C.acrossLine.sweetLoss * across * 0.6));
+      const r = Math.max(0.25, (kit.rS || 0.62) - dS);                                       // impact radius from the hands (toe = longer lever)
+      const Mrot = (kit.M || 0.87) * ((kit.rS || 0.62) / r) ** 2, Iroll = K.Iroll ?? 0.0016;  // effective mass: swing rotation + roll about the spine
+      const Meff = 1 / (1 / Mrot + (eX * eX) / Iroll);
+      // face normal: intended face (aim + timing skew + across-line drag) + dome/edge curvature, then the tier's face correction back toward intent
+      const IF = impactFaceAz(C, sw, ang, face.ang, eX, horiz, A), az = defl ? (((gram === 'scoop' ? 0 : aimDeg * 0.5) - 90) * Math.PI / 180 + (face.ang - Math.atan2(sw.ay, sw.ax)) * 0.5) : IF.az, dome = IF.dome, dAz = A.face ? IF.corr / A.face : 0; faceAz = az; // assist never undoes the across-the-line drag
+      const fEl = gram === 'scoop' ? 1.05 : face.faceElev, pEl = face.elev;                                            // face tilt, bat-path lift
+      const n = [Math.cos(fEl) * Math.cos(az), Math.cos(fEl) * Math.sin(az), Math.sin(fEl)];
+      // bat speed at the impact point: calibrated so a middled, perfectly timed full swing of the reference bat gives batMax exit off a static ball
+      const kRef = (1 + (kit.e0 || 0.51)) * (kit.M0 || 0.87) / ((kit.M0 || 0.87) + (kit.mb || 0.16));
+      const Vs = C.batMax * (kit.vbat || 1) * sw.speed * f * q * qF * (1 - 0.6 * e * e) * (1 - (K.acrossV ?? 1.0) * across) / kRef /* glancing: bat path crosses the ball line */ * (r / (kit.rS || 0.62)) * (defl ? 0.3 : 1);
+      const pAz = Math.atan2(sw.ay, sw.ax) + (az - Math.atan2(sw.ay, sw.ax)) * (K.pathFollow ?? 1); // bat PATH: the swing line; the face can be open/closed to it
+      const Vb = [Vs * Math.cos(pEl) * Math.cos(pAz), Vs * Math.cos(pEl) * Math.sin(pAz), Vs * Math.sin(pEl)];
+      const sp = S.d.turn ? (K.spinKick ?? 0.12) * S.d.turn : 0, spinKick = sp ? [-sp * Math.sin(az), sp * Math.cos(az), 0] : null;
+      const out = collide([B.vx, B.vy, B.vz], n, Vb, eCol, Meff, kit.mb || 0.16, defl ? 0.7 : C.tangCarry, spinKick) || [Vb[0], Vb[1], Vb[2]];
+      const vh2 = Math.hypot(out[0], out[1]); v = Math.hypot(vh2, out[2]); elev = Math.atan2(out[2], vh2); ang = Math.atan2(out[1], out[0]);
+      S.debug.collide = { e: +eCol.toFixed(3), Meff: +Meff.toFixed(3), batMs: +Vs.toFixed(1), domeDeg: +(dome * 180 / Math.PI).toFixed(1), assist: +A.level.toFixed(2), faceCorrDeg: +(dAz * A.face * 180 / Math.PI).toFixed(1) };
+      S.debug.intentDeg = Math.round(Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI);
+      S.debug.contact = eAlong * eAcross > 0.8 && f > 0.5 ? 'SWEET' : 'mistimed'; var collided = true;
+    }
+    if (across > 0) S.debug.acrossLine = +across.toFixed(2);
+    S.debug.faceAngDeg = +(((faceAz ?? ang) * 180 / Math.PI) + 90).toFixed(2); // bat-face azimuth (cricket deg) before the incoming ball's tangential carry
+    const vh = v * Math.cos(elev);
+    const vinx = B.vx, viny = B.vy;
+    B.vx = vh * Math.cos(ang); B.vy = vh * Math.sin(ang); B.vz = v * Math.sin(elev); B.bounced = false;
+    if (!edge && !jam && !collided) { // v18: the face only reverses the normal component of the incoming ball; part of its tangential pace carries on (deflects late/fine)
+      const nx = Math.cos(ang), ny = Math.sin(ang), dn = vinx * nx + viny * ny, tx = vinx - dn * nx, ty = viny - dn * ny, mu = C.tangCarry;
+      B.vx += tx * mu; B.vy += ty * mu; }
+    S.hit = { tick: S.tick };
+    S.phase = 'hit';
+    // v18 played on: an inside/bottom edge whose new path reaches the stumps breaks the wicket
+    if (edge && B.vy > 0) { const P = { ...B }; for (let i = 0; i < C.hz && P.y < C.stumpsY; i++) stepBall(C, P, 1 / C.hz);
+      if (P.y >= C.stumpsY && Math.abs(P.x) < C.stumpHalfW + C.ballR && P.z < C.stumpH) { if (reprieve(S, 3)) { const t = Math.max(0.05, (C.stumpsY - B.y) / Math.max(1, B.vy)), side = P.x >= 0 ? 1 : -1; B.vx += (side * (C.stumpHalfW + C.ballR + 0.04) - P.x) / t; S.debug.dodge = 'past'; S.reprieve = true; } // v26.2 beginner assist: the edge is softened so it runs just past the stumps (never 'hits but bails stay on')
+        else { S.debug.shot = 'played on'; S.debug.contact = 'EDGE'; return finish(S, { runs: 0, out: true, how: 'BOWLED (played on)', playedOn: true, impact: { x: +P.x.toFixed(3), z: +P.z.toFixed(3), vx: +P.vx.toFixed(2), vy: +P.vy.toFixed(2), vz: +P.vz.toFixed(2) } }); } } }
+    const GL = { cut: 'back cut', latecut: 'late cut', fcut: 'forward cut', pull: 'pull', hook: 'hook' }, GV = { straight: 'straight drive', cover: 'cover drive', ondrive: 'on drive', flick: 'flick', bpunch: 'back-foot punch', glance: 'leg glance', scoop: 'scoop', slog: 'slog' };
+    const shot = topEdge ? 'top edge' : edge ? 'edge' : S.debug.cramped ? 'cramped' : GL[gram] && horiz ? GL[gram] : GV[gram] && !horiz ? GV[gram] : sw.speed < 0.15 ? 'defence' : horiz ? (sw.ax < 0 ? (B.z > 1.4 ? 'hook' : 'pull') : (B.z > 1.3 ? 'upper cut' : 'cut')) : (b.foot === 'front' ? (sw.speed < 0.45 ? 'check drive' : 'drive') : 'back-foot punch');
+    Object.assign(S.debug, { shot: shot + (sw.loft > 0 && !edge ? ' (lofted)' : ''), exitSpeed: +v.toFixed(1), exitAngleDeg: Math.round(Math.atan2(B.vx, -B.vy) * 180 / Math.PI), launchDeg: Math.round(elev * 180 / Math.PI), sweet: +sweet.toFixed(2), batSpeedF: +f.toFixed(2) });
+    assignField(S);
+  }
+
+  // v16: defensive block. Forgiving by design: the bat is put in front of the pad early and held (no swing-timing gaussian),
+  // widened effective face (bat + pad line), auto-lines a little toward the ball, edges only past defEdge, ball dies.
+  function defendContact(S, sw, gram, kit) {
+    const C = S.C, b = S.bat, B = S.ball, D = C.defence || {}, dt = 1 / C.hz;
+    const ready = sw.tick * dt + (D.placeS ?? 0.16) * kit.pickup, tNow = S.tick * dt;
+    S.debug.timingErrMs = Math.round((ready - tNow) * 1000); // + = late
+    if (tNow < ready - (D.lateS ?? 0.06)) { S.debug.contact = 'miss (too late to defend)'; return; }
+    const Z = C.vert[gram === 'fdef' ? 'front' : 'back'], hi = Z.hi + (gram === 'bdef' ? (D.bdefLift ?? 0.25) : 0);
+    const c = (B.z - Z.lo) / (hi - Z.lo);
+    const lineX = C.batX + b.shift, track = clamp(B.x - lineX, -(D.track ?? 0.12), D.track ?? 0.12), batX = lineX + track;
+    const halfW = D.halfW ?? 0.24, e = (B.x - batX) / halfW;
+    S.debug.c = +c.toFixed(2); S.debug.e = +e.toFixed(2); S.debug.plane = 'vertical'; S.debug.defence = gram;
+    if (c < -0.05 || c > 1.08 || Math.abs(e) > 1) { S.debug.contact = c > 1.08 ? 'miss (over bat)' : c < -0.05 ? 'miss (under bat)' : 'miss (line)'; return; }
+    const eAbs = Math.abs(e) * halfW, edge = eAbs > (D.edgeAbs ?? 0.1), vin = Math.hypot(B.vx, B.vy);
+    let ang, v, elev;
+    if (edge) { const base = Math.atan2(B.vy, B.vx); ang = base - Math.sign(e) * 14 * Math.PI / 180; v = vin * 0.3; elev = (0.6 + 1.2 * hash01(S.seed, sw.tick, 7)) / Math.max(4, v); S.debug.contact = 'EDGE'; S.debug.edgeCm = +(eAbs * 100).toFixed(1); }
+    else { ang = -Math.PI / 2 + (hash01(S.seed, sw.tick, 5) - 0.5) * 0.9 + e * 0.5; v = (D.cor ?? 0.09) * vin + 1.2 * sw.speed; elev = (gram === 'bdef' ? -6 : -3) * Math.PI / 180; S.debug.contact = 'SWEET'; }
+    const vh = v * Math.cos(elev); B.vx = vh * Math.cos(ang); B.vy = vh * Math.sin(ang); B.vz = edge ? v * Math.sin(elev) : -Math.min(5, 1 + B.z * 5); if (B.z <= 0.01 && B.vz < 0) B.vz = 0; // dead bat: ball pushed down into the pitch B.bounced = false;
+    S.hit = { tick: S.tick }; S.phase = 'hit';
+    Object.assign(S.debug, { shot: edge ? 'edge' : gram === 'fdef' ? 'forward defence' : 'back-foot defence', exitSpeed: +v.toFixed(1), exitAngleDeg: Math.round(Math.atan2(B.vx, -B.vy) * 180 / Math.PI), launchDeg: Math.round(elev * 180 / Math.PI), sweet: 1, batSpeedF: 1 });
+    assignField(S);
+  }
+
+  // ---------------- fielding (v13: aerial catches + one primary chaser) ----------------
+  // ball-only post-contact physics, shared by step() and the intercept planner so predictions match the sim exactly
+  function stepBall(C, B, dt) {
+    const vh = Math.hypot(B.vx, B.vy);
+    if (B.z > 0 || B.vz > 0) { const k = 1 - C.airDrag * Math.hypot(vh, B.vz) * dt; B.vx *= k; B.vy *= k; B.vz -= C.g * dt; }
+    else if (vh > 0) { const nv = Math.max(0, vh - C.rollDecel * dt); B.vx *= nv / vh; B.vy *= nv / vh; }
+    B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt;
+    if (B.z <= 0 && B.vz < 0) { B.z = 0; B.bounced = true; B.vz = -B.vz * C.groundE; if (B.vz < 0.5) B.vz = 0; }
+  }
+  function ballPath(C, B0, every = 2) {
+    const B = { ...B0 }, dt = 1 / C.hz, out = []; let n = 0;
+    while (n < 14 * C.hz) { stepBall(C, B, dt); n++; if (n % every === 0) out.push([n * dt, B.x, B.y, B.z, B.bounced]);
+      if (Math.hypot(B.x, B.y) > C.boundaryR || (B.z === 0 && Math.hypot(B.vx, B.vy) < 0.05)) { out.push([n * dt, B.x, B.y, B.z, B.bounced]); break; } }
+    return out;
+  }
+  const FC = C => C.catching;
+  const isKeeper = i => i === 0;
+  // earliest time fielder i can meet the ball: airborne (catch envelope incl. dive) or on the ground
+  function interceptFor(C, F, i, path, t0) {
+    const K = FC(C), react = (isKeeper(i) || F.close ? C.keeperReact : C.fielderReact), v = C.fielderSpeed;
+    for (const [t, x, y, z, bounced] of path) {
+      const tt = t - t0 - react; if (tt < -0.05) continue;
+      const d = Math.hypot(x - F.x, y - F.y), run = v * Math.max(0, tt);
+      if (!bounced && z > K.minZ && z < K.highZ && d - K.standR <= run) {
+        // settle under it: prefer the point where the ball has come down to chest height (more time, comfortable take)
+        const j0 = path.findIndex(p => p[0] === t); let best = { t, x, y, z, air: true, run: Math.max(0, d - K.standR) };
+        for (let j = j0 + 1; j < path.length && !path[j][4] && path[j][3] >= K.comfortZ - 0.3; j++) { const q = path[j]; if (q[3] <= K.comfortZ && Math.hypot(q[1] - F.x, q[2] - F.y) - K.standR <= v * Math.max(0, q[0] - t0 - react)) { best = { t: q[0], x: q[1], y: q[2], z: q[3], air: true, run: Math.hypot(q[1] - F.x, q[2] - F.y) }; break; } }
+        return best;
+      }
+      if (!bounced && z > K.minZ && z < K.diveZ && tt > K.diveWind && d - K.diveR <= v * (tt - K.diveWind)) return { t, x, y, z, air: true, dive: true, run: Math.max(0, d - K.diveR) };
+      if (z < C.fieldZ && d - C.reach <= run) return { t, x, y, z, air: false, run: Math.max(0, d - C.reach) };
+    }
+    return null;
+  }
+  // exactly one primary chaser (best intercept time); at most one secondary (backup / cut-off) only when it is useful;
+  // everyone else holds with small realistic adjustments (keeper to stumps, ring steps toward the line)
+  function assignField(S) {
+    if (S.C.nets) { S.netProj = netsProject(S); return; } // v20 nets: no fielders — project the shot on an open field instead
+    const C = S.C, B = S.ball, K = FC(C), t0 = S.hit && S.hit.tick !== S.tick ? 0 : 0, path = ballPath(C, B);
+    const last = path[path.length - 1], toRope = Math.hypot(last[1], last[2]) > C.boundaryR;
+    const ints = S.fielders.map((F, i) => interceptFor(C, F, i, path, t0));
+    let prim = -1, bt = 1e9; ints.forEach((r, i) => { if (r && r.t < bt) { bt = r.t; prim = i; } });
+    const ropeT = i => Math.hypot(last[1] - S.fielders[i].x, last[2] - S.fielders[i].y) / C.fielderSpeed;
+    if (prim < 0) { let bd = 1e9; S.fielders.forEach((F, i) => { if (i > 0 && !F.close && ropeT(i) < bd) { bd = ropeT(i); prim = i; } }); }
+    for (const F of S.fielders) { F.chase = false; F.role = 'hold'; F.tx = F.x; F.ty = F.y; F.tInt = null; }
+    const P = S.fielders[prim], I = ints[prim];
+    P.chase = true; P.role = 'chase';
+    if (I) { P.tx = I.x; P.ty = I.y; P.tInt = I.t; P.air = !!I.air; } else { P.tx = last[1]; P.ty = last[2]; P.air = false; }
+    // secondary: cut-off behind the primary when the ball is fast past him / he must dive / ball is racing to the rope
+    let sec = -1;
+    if (I || toRope) {
+      const ix = I ? I.x : last[1], iy = I ? I.y : last[2], sp = Math.hypot(B.vx, B.vy), dl = Math.hypot(ix - B.x, iy - B.y) || 1, ux = (ix - B.x) / dl, uy = (iy - B.y) / dl;
+      const useful = !I ? true : (I.dive || (!I.air && sp > K.backupSpeed && dl > 8));
+      if (useful) {
+        const bx = ix + ux * K.backupGap, by = iy + uy * K.backupGap; let bd = K.backupMaxRun;
+        S.fielders.forEach((F, i) => { if (i === prim || i === 0) return; const d = Math.hypot(bx - F.x, by - F.y); if (d < bd) { bd = d; sec = i; } });
+        if (sec >= 0) { const F = S.fielders[sec]; F.role = 'backup'; F.tx = Math.hypot(bx, by) > C.boundaryR - 1 ? bx * (C.boundaryR - 1) / Math.hypot(bx, by) : bx; F.ty = Math.hypot(bx, by) > C.boundaryR - 1 ? by * (C.boundaryR - 1) / Math.hypot(bx, by) : by; F.bx = F.tx; F.by = F.ty; }
+      }
+    }
+    // holders: small adjustments only (≤ K.holdStep m)
+    S.fielders.forEach((F, i) => {
+      if (F.role !== 'hold') return;
+      if (isKeeper(i)) { F.role = 'stumps'; F.tx = 0.15; F.ty = C.stumpsY + K.keeperStumpsGap; return; }
+      const ax = (I ? I.x : last[1]) - F.x0, ay = (I ? I.y : last[2]) - F.y0, l = Math.hypot(ax, ay) || 1, k = Math.min(K.holdStep, l * 0.08);
+      F.role = 'adjust'; F.tx = F.x0 + ax / l * k; F.ty = F.y0 + ay / l * k;  // from the set position, so a re-plan never accumulates
+    });
+    S.debug.field = { primary: P.n, secondary: sec >= 0 ? S.fielders[sec].n : null, tInt: I ? +I.t.toFixed(2) : null, air: I ? !!I.air : false, dive: I ? !!I.dive : false };
+  }
+  // catch attempt at the ball's closest approach inside the fielder's envelope. Returns null (not in envelope yet) or a catch record
+  function catchCheck(S, F, i, tSince) {
+    const C = S.C, K = FC(C), B = S.ball, dt = 1 / C.hz;
+    if (B.bounced || F.tried || B.z < K.minZ || B.z > K.highZ + 0.05) return null;
+    const react = isKeeper(i) || F.close ? C.keeperReact : C.fielderReact; if (tSince < react) return null;
+    const KU = F.up && C.fieldSets ? C.fieldSets.keeper : null, keep = isKeeper(i) ? K.keeperReachMul * (KU ? KU.upReachMul : 1) : 1, d = Math.hypot(B.x - F.x, B.y - F.y); // v25: standing up = reflex takes, little dive
+    { const nd0 = Math.hypot(B.x + B.vx * dt - F.x, B.y + B.vy * dt - F.y); if (B.vz < 0 && B.z > K.comfortZ && nd0 <= K.standR * keep * 0.95) return null; } // dropping in on top: let it come down to the hands
+    const canDive = tSince > react + K.diveWind && B.z < K.diveZ, maxR = (canDive ? K.diveR : B.z > K.standZ ? K.highR : K.standR) * keep;
+    if (d > maxR) return null;
+    const nd = Math.hypot(B.x + B.vx * dt - F.x, B.y + B.vy * dt - F.y), nz = B.z + B.vz * dt;
+    if (nd < d && nz > K.minZ) return null;  // still closing: wait for the best moment (closest approach)
+    const rope = Math.hypot(F.x, F.y) > C.boundaryR - K.ropeBand;
+    const type = d > K.standR * keep ? 'diving' : isKeeper(i) ? 'keeper' : rope ? 'boundary' : B.z > K.highTakeZ ? 'high' : (S.tick - (F.runTick ?? -1e9)) * dt < K.runWindow ? 'running' : 'standing';
+    const vrel = Math.hypot(B.vx - (F.vx || 0), B.vy - (F.vy || 0), B.vz), reachF = d / (K.diveR * keep);
+    const E = C.fieldErr, shin = B.z < E.shinZ ? E.shinAdd * (1 - B.z / E.shinZ) : 0, react0 = clamp(1 - (tSince - react) / E.rushS, 0, 1), gl = glare(S, F);
+    const sitter = (type === 'standing' || type === 'running') && reachF < 0.3 && vrel < K.paceFree + 2 && B.z < 2.0 && !shin && !gl; // comfortable, at the body, not quick
+    const raw = (K.base[type] + K.reachDrop * reachF * reachF + K.paceDrop * Math.max(0, vrel - K.paceFree) + (type === 'high' ? K.heightDrop * (B.z - K.highTakeZ) : 0) + shin + E.catchRushed * react0 + gl + (KU ? KU.upDropAdd : 0)) * errK(S) / skillOf(S, i);
+    const p = sitter ? Math.min(E.sitterMax, raw) : clamp(raw, K.pMin, K.pMax);
+    const u = hash01(S.seed, S.tick, 977 + i);
+    return { type, sitter, glare: +gl.toFixed(2), p: +p.toFixed(3), u: +u.toFixed(3), dropped: u < p, d: +d.toFixed(2), z: +B.z.toFixed(2), vrel: +vrel.toFixed(1), tick: S.tick, fielder: i, x: +B.x.toFixed(2), y: +B.y.toFixed(2) };
+  }
+
+
+  // ---------------- LBW / stumpings / running (v14) ----------------
+  function padX(S) { return S.C.batX + S.bat.shift; }
+  function pitchedOutsideLeg(S) { // RHB: −x = leg. Full toss (no bounce yet) treated as in-line for pitch.
+    if (!S.bounce) return false;
+    const m = (S.C.lbw && S.C.lbw.pitchMargin) || 0.06;
+    return S.bounce.x < -(S.C.stumpHalfW + m);
+  }
+  // project ball from current state to the stumps plane; return {x,z,t} or null
+  function projectToStumps(C, B) {
+    const dy = C.stumpsY - B.y; if (dy <= 0 || B.vy <= 0.05) return null;
+    const t = dy / B.vy; const x = B.x + B.vx * t; const z = B.z + B.vz * t - 0.5 * C.g * t * t;
+    return { x, z, t };
+  }
+  function checkLBW(S, prevY) {
+    const C = S.C, B = S.ball, L = C.lbw || {}; if (S.hit) return false;
+    if (!S.bounce) return false; // no full-toss LBW in v14
+    const padY = C.stumpsY - Math.min(planeDist(C, S.bat.hx), (C.crease || 1.22) + 0.08);
+    if (!(prevY < padY && B.y >= padY)) return false;
+    { const hw = C.padHalfW || 0.14, px = padX(S), across = Math.max(0, (S.bat.hz || 0) * C.shiftMax), lo = px - hw - ((C.footwork || {}).padTrail ?? 0.8) * across; // v26: shuffled across, the back pad trails in front of the stumps
+      if (B.x < lo || B.x > px + hw) return false; if (across > 0.05) S.debug.lbwShuffle = true; }
+    if (B.z < 0.05 || B.z > (C.padH || 0.52)) return false;
+    if (pitchedOutsideLeg(S)) return false;
+    // must pitch in line (not outside off beyond margin either for easy tiers — still allow outside-off pitching for LBW as real cricket)
+    const impactM = L.impactMargin != null ? L.impactMargin : 0.1;
+    if (Math.abs(B.x) > C.stumpHalfW + impactM) return false;
+    const pr = projectToStumps(C, B); if (!pr || pr.z < 0.08 || pr.z > C.stumpH - 0.05) return false;
+    const clip = Math.abs(pr.x) - C.stumpHalfW; const uc = L.umpireCall != null ? L.umpireCall : 0.045;
+    if (clip > uc) return false;
+    if (clip > -uc) { S.debug.lbw = 'umpire-call'; return false; }
+    S.debug.lbw = 'out'; S.debug.lbwX = +pr.x.toFixed(3); return true;
+  }
+  function checkStumping(S) {
+    const C = S.C, B = S.ball, K = C.stump || {}; if (S.hit || S.d.kind !== 'spin') return false;
+    // out of crease = contact plane / front pad beyond the popping crease (not merely "weight forward")
+    const outCrease = planeDist(C, S.bat.hx) > (C.crease || 1.22) + 0.02;
+    if (!outCrease) return false;
+    // keeper gathers: ball near keeper and low enough to glove
+    const ky = K.keeperGatherY != null ? K.keeperGatherY : 12.4, kr = K.keeperGatherR != null ? K.keeperGatherR : 1.1;
+    if (Math.hypot(B.x - 0.15, B.y - ky) > kr) return false;
+    if (B.z > 1.4 || B.z < 0) return false;
+    // must have passed the stumps (missed / beaten)
+    if (B.y < C.stumpsY) return false;
+    return true;
+  }
+  // ---------------- v18 running between the wickets (kinematic, deterministic) ----------------
+  // Each batter is a point on the pitch line: p = metres from the striker's popping crease (0) toward the bowler's (L = 17.56).
+  // Accelerate (a), cruise (vmax), plant-brake (d) to stop with the bat grounded one reach short of the crease when turning,
+  // plant/turn (turnS), run through on the last run. A batter is IN once body + grounded-bat reach crosses the line. Dive adds reach.
+  function RK(C) { return C.running; }
+  function newRun(C) { const K = RK(C), L = 2 * C.stumpsY - 2 * (C.crease || 1.22);
+    const mk = (p, end) => ({ p, v: 0, end, goal: end, start: null, turnT: 0, reach: K.groundReach, dive: null, state: 'set' });
+    return { L, intent: 0, called: false, going: false, completed: 0, s: mk(0, 0), n: mk(L - K.backUp, 1), sProg: 0, nProg: (L - K.backUp) / L, gatherTick: null, throwEnd: null, throwArrive: null, track: [] }; }
+  const safeLine = (R, r, end) => end === 1 ? R.L - r.reach : r.reach;
+  function runCall(S, call) {
+    const C = S.C, R = S.run, K = RK(C); R.called = true;
+    if (call === 'go' || call === 'yes') {
+      if (!R.going) { R.going = true; R.intent = Math.min(C.maxRuns, R.completed + 1); R.legFrom = R.s.end;
+        for (const [r, rec] of [[R.s, K.strikerRecoverS], [R.n, 0]]) { r.goal = 1 - r.end; r.start = Math.max(S.tick, (S.hit ? S.hit.tick : 0) + Math.round(rec * C.hz)); r.state = 'run'; } }
+      else if (R.intent <= R.completed) { R.intent = Math.min(C.maxRuns, R.completed + 1); for (const r of [R.s, R.n]) { r.goal = 1 - r.end; r.state = 'run'; } } // v24: "yes!" again after "no": turn round and go (was: became a phantom two with both still heading home)
+      else R.intent = Math.min(C.maxRuns, Math.max(R.intent, R.completed + 2)); // "two!" — both will plant and turn at the end they are running to
+    } else if (call === 'stop' || call === 'no' || call === 'wait' || call === 'turn' || call === 'back') {
+      if (R.going) { R.intent = R.completed; for (const r of [R.s, R.n]) { r.goal = r.end; r.state = 'back'; } } // "no! get back": brake, turn, return to the end they left
+    }
+  }
+  function stepRunner(C, R, r, tick, dt) {
+    const K = RK(C); if (r.start == null || tick < r.start) return;
+    if (r.turnT > 0) { r.turnT -= dt; r.v = 0; r.state = 'turn'; return; }
+    const moreAfter = R.going && R.intent > R.completed + 1 && r.goal !== r.end, home = r.goal === r.end, target = safeLine(R, r, r.goal) + (home ? (r.goal === 1 ? 1 : -1) * K.settleIn : 0), dir = Math.sign(target - r.p) || (r.goal === 1 ? 1 : -1);
+    const stopHere = moreAfter || home || !R.going; // turning, returning, or finished: brake to a stop
+    const rem = Math.max(0, (target - r.p) * dir), vDes = !R.going && r.goal === r.end && rem < 0.05 ? 0 : stopHere ? Math.min(K.vmax, Math.sqrt(2 * K.decel * rem)) : K.vmax;
+    if (r.v * dir < -1e-6) { const nv = r.v - Math.sign(r.v) * K.decel * dt; r.v = Math.sign(nv) === Math.sign(r.v) ? nv : 0; r.state = 'brake'; }
+    else { let sp = Math.abs(r.v); sp = sp < vDes ? Math.min(vDes, sp + K.accel * dt) : Math.max(vDes, sp - K.decel * dt); r.v = dir * sp; r.state = sp < vDes - 0.01 ? 'accel' : sp > vDes + 0.01 || (stopHere && rem < 1.5) ? 'brake' : 'run'; }
+    r.p = clamp(r.p + r.v * dt, -2.5, R.L + 2.5);
+  }
+  function stepRunners(S, dt) {
+    const C = S.C, R = S.run, K = RK(C); if (R.s.start == null) return;
+    const prevS = R.s.p, prevN = R.n.p;
+    stepRunner(C, R, R.s, S.tick, dt); stepRunner(C, R, R.n, S.tick, dt);
+    // dive: a throw is on its way to the end a batter is short of, arriving inside diveWindowS, and the line is within reach of a dive
+    if (R.throwEnd != null && R.throwTick != null) for (const r of [R.s, R.n]) { if (r.dive || r.goal !== R.throwEnd) continue;
+      const rem = (safeLine(R, r, r.goal) - r.p) * (r.goal === 1 ? 1 : -1), tLeft = (R.throwTick - S.tick) * dt;
+      const sp = Math.abs(r.v); if (rem > 0 && tLeft > 0 && tLeft < K.diveWindowS && sp > 2 && rem > sp * tLeft && rem <= sp * tLeft + K.diveReach) { r.dive = S.tick; r.reach += K.diveReach; r.state = 'dive'; } }
+    for (const r of [R.s, R.n]) if (r.dive && r.dive !== S.tick) { r.state = 'dive'; r.v *= 1 - 3 * dt; }
+    // arrivals
+    const crossed = (r, prev) => { const L1 = safeLine(R, r, r.goal); return r.goal === 1 ? prev < L1 && r.p >= L1 : prev > L1 && r.p <= L1; };
+    const sArr = r => r.goal !== r.end && crossed(r, r === R.s ? prevS : prevN);
+    if (sArr(R.s)) R.s.end = R.s.goal; if (sArr(R.n)) R.n.end = R.n.goal;
+    if (R.going && R.s.end === R.s.goal && R.n.end === R.n.goal) {
+      if (R.intent > R.completed && R.s.end !== R.legFrom) { // both grounded at the far ends: run completed
+        R.completed++; R.legFrom = R.s.end;
+        if (R.completed < R.intent) for (const r of [R.s, R.n]) { r.goal = 1 - r.end; r.turnT = K.turnS; r.state = 'turn'; }
+        else R.going = false;
+      } else if (R.intent === R.completed && [R.s, R.n].every(r => (safeLine(R, r, r.end) - r.p) * (r.end === 1 ? 1 : -1) <= 0)) R.going = false; // got back after "no"
+    }
+    R.sProg = R.s.p / R.L; R.nProg = R.n.p / R.L;
+    if (S.tick % 8 === 0) R.track.push([S.tick, +R.s.p.toFixed(3), +R.n.p.toFixed(3), R.s.state, R.n.state]);
+  }
+  // in-ground test for the batter who must make end `end`
+  function outOfGround(R, end) { // the batter nearer the broken end is the one at risk (Law 38)
+    const cy = end === 1 ? R.L : 0, r = Math.abs(R.s.p - cy) <= Math.abs(R.n.p - cy) ? R.s : R.n, short = (safeLine(R, r, end) - r.p) * (end === 1 ? 1 : -1);
+    return short > 0.005 ? { r, short } : null; }
+  function groundMargin(R, end) { // v26.3: metres the at-risk batter is short of ground (negative = in by that much)
+    const cy = end === 1 ? R.L : 0, r = Math.abs(R.s.p - cy) <= Math.abs(R.n.p - cy) ? R.s : R.n; return (safeLine(R, r, end) - r.p) * (end === 1 ? 1 : -1); }
+  // when a fielder gathers: no call -> legacy auto-judge; explicit running -> the throw is released after the pick-up (same timing as the
+  // fielder animation) at the end where a batter is in most danger; runners keep running tick by tick until it arrives; run-out iff short of ground then.
+  function resolveFielded(S, F, tSince) {
+    const C = S.C, R = S.run, K = RK(C);
+    if (!R.called) {
+      const throwT = Math.hypot(F.x, F.y - C.stumpsY) / C.throwSpeed;
+      const runs = Math.min(C.maxRuns, Math.floor((tSince + throwT) / C.runTime));
+      return finish(S, { runs, out: false, how: 'fielded by ' + F.n, autoRun: true, ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (runs % 2) === 1 });
+    }
+    const arrive = end => C.throwReleaseS + Math.hypot(F.x - 0.1, F.y - (end === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed;
+    const toKeeper = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6;
+    let end = toKeeper ? 0 : 1; const marg = [-1e9, -1e9];
+    if (R.going) { // forward-project the runners without a throw to find the end where the throw beats them by the most
+      let best = -1e9; for (const e of [0, 1]) { const P = JSON.parse(JSON.stringify(R)), T = Math.round(arrive(e) * C.hz); let tick = S.tick;
+        for (let i = 0; i < T; i++) { tick++; stepRunner(C, P, P.s, tick, 1 / C.hz); stepRunner(C, P, P.n, tick, 1 / C.hz); }
+        marg[e] = groundMargin(P, e); const w = outOfGround(P, e), m = w ? w.short : -1 + (e === end ? 0.01 : 0); if (m > best) { best = m; end = e; } } }
+    // v26.3: a shy at the stumps only on a genuine run-out chance (a batter projected within chanceM of making ground when it arrives);
+    // otherwise the ball goes back to the keeper / bowler on the full or one bounce, gloves height, and cannot become an overthrow
+    const atStumps = marg[end] > -C.fieldErr.chanceM;
+    const TE = throwError(S, F, end, arrive(end), atStumps); // v19: throw accuracy, collection delay, backer-up
+    R.gatherTick = S.tick; R.throwEnd = end; R.throwTick = S.tick + Math.round((arrive(end) + TE.delay) * C.hz); R.throwArrive = tSince + arrive(end); R.throwFrom = [+F.x.toFixed(2), +F.y.toFixed(2)];
+    // advance the runners to the throw's arrival (same integrator as live play), recording the track the renderer replays
+    const gTick = S.tick; while (S.tick < R.throwTick) { S.tick++; stepRunners(S, 1 / C.hz); } S.tick = gTick; // ball/fielder state stays at the gather; the track runs on to the throw's arrival
+    const w = outOfGround(R, end), dives = [R.s, R.n].filter(r => r.dive).map(r => r === R.s ? 'striker' : 'non-striker');
+    const runs = R.completed, plan = { throwEnd: end, throwT: +(arrive(end) + TE.delay).toFixed(2), gatherT: +tSince.toFixed(2), fielder: F.n, ...(dives.length ? { dive: dives } : {}), throwErr: TE.rec, backer: TE.backer, ...(TE.helper ? { helper: TE.helper } : {}) };
+    const halfway = () => R.going && R.intent > R.completed && [R.s, R.n].every(r => r.goal !== r.end && (r.goal === 1 ? r.p > R.L / 2 : r.p < R.L / 2));
+    if (TE.rec.kind === 'overthrow') { // ball beat the stumps and the collector: nobody is out at this instant; batters run on
+      const O = overthrow(S, end, TE), done = runs + (halfway() ? 1 : 0); plan.overthrow = O;
+      const tot = O.boundary ? done + 4 : Math.min(C.maxRuns + 2, done + O.extra); // Law 19.8: boundary overthrow = runs completed (+ the run in progress if crossed) + 4
+      return finish(S, { runs: tot, out: false, how: O.boundary ? 'OVERTHROW: 4 more (' + F.n + ')' : 'overthrow' + (O.extra ? ' +' + O.extra : '') + ' (' + F.n + ')', overthrow: O, runPlan: plan, ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (tot % 2) === 1 });
+    }
+    if (w) return finish(S, { runs, out: true, how: 'RUN OUT (' + F.n + ')', runOut: w.r === R.s ? 'striker' : 'non-striker', shortBy: +w.short.toFixed(2), runPlan: plan, strikeRotated: (runs % 2) === 1 });
+    let r2 = runs; if (R.going && R.intent > R.completed) { // throw missed nobody: the run in progress is completed if both are past halfway
+      const half = r => r.goal !== r.end && (r.goal === 1 ? r.p > R.L / 2 : r.p < R.L / 2); if (half(R.s) && half(R.n)) /* v24: only a run actually being run counts */ r2 = Math.min(C.maxRuns, runs + 1); }
+    return finish(S, { runs: r2, out: false, how: 'fielded by ' + F.n, runPlan: plan, ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (r2 % 2) === 1 });
+  }
+  // v19 throw: lateral error at the stumps grows with distance, a rushed (post-misfield) gather and lower skill/tier.
+  // v26.3 realism: the tier scales throwing far less than ground fielding (thrTierShare); the collector at the stumps (keeper, or the
+  // bowler at his end) moves to the line while the ball is in the air; a return (no run-out chance) is aimed at the gloves and is never an overthrow.
+  function throwError(S, F, end, tArr, atStumps = true) {
+    const C = S.C, E = C.fieldErr, i = S.fielders.indexOf(F), endY = end === 0 ? C.stumpsY : -C.stumpsY, dist = Math.hypot(F.x - 0.1, F.y - endY);
+    const thK = 1 + (errK(S) - 1) * (E.thrTierShare ?? 1);
+    const base = atStumps ? E.thrBase + E.thrPerM * dist : (E.retBase ?? E.thrBase) + (E.retPerM ?? E.thrPerM) * dist;
+    const wild = atStumps && hash01(S.seed, S.tick, 1603) < (E.wildP ?? 0) * thK * (F.misfielded ? E.thrRushedMul : 1); // a shy under pressure that gets away from him
+    const oneBounce = dist > (E.flatThrowM ?? 1e9) || wild; // long throws and wild ones come in on the bounce, slower
+    const sig = wild ? E.wildSig : base * thK / skillOf(S, i) * (F.misfielded ? E.thrRushedMul : 1), off = gauss(S, S.tick, 1600) * sig, ao = Math.abs(off);
+    const fumble = hash01(S.seed, S.tick, 1602) < (atStumps ? E.collectFumble : (E.retFumble ?? E.collectFumble)) * thK;
+    const reach = E.stretchR + Math.min(E.collectMoveMax ?? 0, Math.max(0, tArr - C.throwReleaseS - (E.collectReactS ?? 0)) * (E.collectMoveV ?? 0));
+    const kind = atStumps ? (ao > reach || fumble ? 'overthrow' : ao > E.collectR ? 'wide' : 'clean') : (ao > E.collectR || fumble ? 'wide' : 'clean');
+    const delay = kind === 'clean' ? E.cleanDelayPerM * ao : kind === 'wide' ? E.wideDelay + E.wideDelayPerM * Math.max(0, ao - E.collectR) + (fumble && !atStumps ? (E.retFumbleDelay ?? 0.5) : 0) : 0;
+    // backer-up: stands in line with the throw, backDist beyond the stumps, on the far side from the thrower
+    const ux = (0.1 - F.x) / dist, uy = (endY - F.y) / dist, bx = 0.1 + ux * E.backDist, by = endY + uy * E.backDist;
+    const FSb = C.fieldSets || E, names = end === 0 ? FSb.backersKeeperEnd : FSb.backersBowlerEnd, react = C.fielderReact; // v25: preset position names
+    const cand = names.map(n => n === 'bowler' ? { n: 'bowler', x: 0.6, y: -C.stumpsY + E.bowlerFollowM, i: -1 } : (() => { const j = S.fielders.findIndex(f => f.n === n), G = S.fielders[j]; return G && G !== F && G.role !== 'chase' ? { n, x: G.x, y: G.y, i: j } : null; })()).filter(Boolean)
+      .map(c => ({ ...c, t: react + Math.hypot(bx - c.x, by - c.y) / (C.fielderSpeed * 0.9) })).sort((a, b) => a.t - b.t);
+    // v26.3: at the bowler's end the bowler is the collector at the stumps, so the line is backed up by mid-on / mid-off when they can get there
+    const lineCand = end === 1 ? cand.filter(c => c.n !== 'bowler') : cand, b = (lineCand[0] && lineCand[0].t <= tArr + E.backerSlackS + 1.5 ? lineCand[0] : cand[0]);
+    const backer = b ? { name: b.n, i: b.i, from: [+b.x.toFixed(2), +b.y.toFixed(2)], to: [+bx.toFixed(2), +by.toFixed(2)], t: +b.t.toFixed(2), inPlace: b.t <= tArr + E.backerSlackS } : null;
+    // deeper helper: a second fielder runs behind the line of the first chaser (covering the misfield/overthrow lane)
+    let helper = null; { const dx = -ux, dy = -uy, hx = F.x + dx * E.helperBehindM, hy = F.y + dy * E.helperBehindM; let bt = 1e9;
+      S.fielders.forEach((G, j) => { if (G === F || j === 0 || G.close || (b && j === b.i)) return; const t = Math.hypot(hx - G.x, hy - G.y); if (t < bt) { bt = t; helper = { name: G.n, i: j, to: [+hx.toFixed(2), +hy.toFixed(2)] }; } }); }
+    return { delay, off, kind, backer, helper, ux, uy, endY, dist, tArr, oneBounce, reach, fumble, thrower: i, rec: { kind, target: atStumps ? 'stumps' : 'return', off: +off.toFixed(2), sigma: +sig.toFixed(2), ...(oneBounce ? { bounce: 1 } : {}), ...(wild ? { wild: true } : {}), ...(fumble ? { collectorFumble: true } : {}) } };
+  }
+  // v26.3 ball beat the collector at the stumps. Physics: a clean miss keeps the throw's arrival speed (less after a bounce), a fingertip
+  // takes most of the pace off, a fumble just spills. The line backer-up gets to it if he is in place and can cover the lateral error; any
+  // other fielder in the line can cut it off. It reaches the rope only if nobody can and it really rolls that far. Batters run an extra
+  // only when the run is safe: it completes overSafeS before the ball can be back at the stumps.
+  function overthrow(S, end, TE) {
+    const C = S.C, E = C.fieldErr, b = TE.backer, thK = 1 + (errK(S) - 1) * (E.thrTierShare ?? 1), a = C.rollDecel * E.overRollMul;
+    const nx = -TE.uy, ny = TE.ux, p0x = 0.1 + nx * TE.off, p0y = TE.endY + ny * TE.off; // where the ball passes the stumps
+    let v = C.throwSpeed * E.passKeep * (TE.oneBounce ? (E.bounceKeep ?? 1) : 1), dx = TE.ux, dy = TE.uy, how = 'missed';
+    const u1 = hash01(S.seed, S.tick, 1611), u2 = hash01(S.seed, S.tick, 1612);
+    if (TE.fumble) { v = E.spillV[0] + (E.spillV[1] - E.spillV[0]) * u1; how = 'fumbled'; }
+    else if (Math.abs(TE.off) < TE.reach + (E.tipR ?? 0)) { v *= E.tipKeep[0] + (E.tipKeep[1] - E.tipKeep[0]) * u1; const r = (u2 - 0.5) * 2 * (E.tipDevDeg ?? 0) * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r); [dx, dy] = [dx * c - dy * sn, dx * sn + dy * c]; how = 'fingertip'; }
+    const D = v * v / (2 * a), tAt = s => s >= D ? 1e9 : (v - Math.sqrt(Math.max(0, v * v - 2 * a * s))) / a;
+    const bd = p0x * dx + p0y * dy, rope = -bd + Math.sqrt(Math.max(0, bd * bd - (p0x * p0x + p0y * p0y - C.boundaryR * C.boundaryR)));
+    let stop = null, lineBacked = false;
+    // 1) the backer-up on the line, backDist beyond the stumps
+    if (b) { const sB = Math.max(0.5, E.backDist), latB = Math.abs(TE.off) * (TE.dist + sB) / TE.dist * (how === 'fingertip' ? 1.4 : 1), tAvail = TE.tArr + tAt(sB) - b.t;
+      const reachB = Math.min(E.backerMoveMax ?? E.backerReach, E.backerReach + tAvail * C.fielderSpeed * 0.7);
+      if (sB < D && reachB >= latB) { lineBacked = b.inPlace;
+        if (hash01(S.seed, S.tick, 1610) > E.backerFumble * thK) stop = { s: sB, t: tAt(sB), by: b.name, backer: true };
+        else { v = Math.sqrt(Math.max(0, v * v - 2 * a * sB)) * 0.4; return finishOT(S, TE, { s0: sB, v, dx, dy, p0x, p0y, how: how + ', backer fumbled', lineBacked: false, byFumble: b.name }); } } }
+    // 2) anyone else who can cut it off in the line before it stops / reaches the rope
+    if (!stop) stop = cutOff(S, TE, p0x, p0y, dx, dy, Math.min(D, rope), tAt, b);
+    if (stop) return otRuns(S, TE, { s: stop.s, tStop: stop.t, by: stop.by, stopped: true, how, v0: +v.toFixed(1), lineBacked, p0x, p0y, dx, dy });
+    if (D >= rope) return { stopped: false, by: b ? b.name : null, boundary: true, extra: 4, rollM: +rope.toFixed(1), v0: +v.toFixed(1), how, lineBacked: false };
+    return otRuns(S, TE, { s: D, tStop: tAt(D * 0.999), by: null, stopped: false, how, v0: +v.toFixed(1), lineBacked, p0x, p0y, dx, dy });
+  }
+  function finishOT(S, TE, o) { // after a backer fumble: the ball rolls on slowly from the backer
+    const C = S.C, a = C.rollDecel * C.fieldErr.overRollMul, v = o.v, D = v * v / (2 * a), tAt = s => s >= D ? 1e9 : (v - Math.sqrt(Math.max(0, v * v - 2 * a * s))) / a;
+    const sx = o.p0x + o.dx * o.s0, sy = o.p0y + o.dy * o.s0, st = cutOff(S, TE, sx, sy, o.dx, o.dy, D, tAt, null), s = st ? st.s : D;
+    const R = otRuns(S, TE, { s: o.s0 + s, tStop: 1.2 + (st ? st.t : tAt(D * 0.999)), by: st ? st.by : o.byFumble, stopped: !!st, how: o.how, v0: +v.toFixed(1), lineBacked: false, p0x: o.p0x, p0y: o.p0y, dx: o.dx, dy: o.dy });
+    return R; }
+  function cutOff(S, TE, px, py, dx, dy, smax, tAt, b) { // first point on the line a fielder (not the thrower / collector / backer) reaches before the ball
+    const C = S.C, E = C.fieldErr; let best = null;
+    S.fielders.forEach((G, j) => { if (j === TE.thrower || (b && j === b.i) || (TE.endY > 0 && j === 0)) return;
+      const rx = G.x - px, ry = G.y - py, s = rx * dx + ry * dy; if (s < 0 || s > smax + C.reach) return; const d = Math.abs(rx * -dy + ry * dx), sC = Math.min(s, smax);
+      const tF = (E.lineReactS ?? 0.3) + Math.max(0, d - C.reach) / C.fielderSpeed; if (tF <= tAt(sC * 0.999) && (!best || sC < best.s)) best = { s: sC, t: Math.max(tF, tAt(sC * 0.999)), by: G.n }; });
+    return best; }
+  function otRuns(S, TE, o) { // retrieve + throw back, then only the safe extra runs
+    const C = S.C, E = C.fieldErr, rx = o.p0x + o.dx * o.s, ry = o.p0y + o.dy * o.s;
+    let tGet = o.tStop; if (!o.by) { let near = 1e9; S.fielders.forEach((G, j) => { if (j !== TE.thrower) near = Math.min(near, Math.hypot(rx - G.x, ry - G.y)); }); tGet = Math.max(o.tStop, (E.lineReactS ?? 0.3) + near / C.fielderSpeed); }
+    const back = Math.min(Math.hypot(rx - 0.1, ry - C.stumpsY), Math.hypot(rx - 0.1, ry + C.stumpsY)), tBack = tGet + C.throwReleaseS + back / C.throwSpeed;
+    const extra = Math.max(0, Math.floor((tBack - (E.overSafeS ?? 0)) / E.overRunS));
+    return { stopped: extra === 0, by: o.by || (TE.backer ? TE.backer.name : null), boundary: false, extra, rollM: +o.s.toFixed(1), retrieveS: +tBack.toFixed(2), v0: o.v0, how: o.how, lineBacked: o.lineBacked }; }
+  // ---------------- v20 nets: netted lane, imaginary keeper + slip, projected open-field shot ----------------
+  function netsProject(S) {
+    const C = S.C, N = C.nets, B0 = S.ball, path = ballPath(C, { ...B0 }, 2), sx = C.batX + S.bat.shift, sy = C.stumpsY - 1;
+    let carry = null, rope = null, catchBy = null; const keep = [['keeper', 0, N.keeperY], ['slip', N.slipX, N.slipY]];
+    let landed = B0.z <= 0.02 && B0.vz <= 0; for (const [t, x, y, z] of path) { const bounced = landed || z <= 0.02; if (bounced) landed = true; // ground contact by height (the pitched delivery left B.bounced set)
+      if (!bounced && carry === null) { for (const [n, kx, ky] of keep) if (!catchBy && Math.hypot(x - kx, y - ky) < N.catchR && z > 0.15 && z < N.catchZ) catchBy = n; }
+      if (bounced && carry === null) carry = { x, y, t, m: Math.hypot(x - sx, y - sy) };
+      if (Math.hypot(x, y) > C.boundaryR) { rope = { x, y, t, inAir: carry === null }; break; } }
+    const last = path[path.length - 1], restM = Math.hypot(last[1] - sx, last[2] - sy);
+    const dir = Math.round(Math.atan2(B0.vx, -B0.vy) * 180 / Math.PI), runs = rope ? (rope.inAir ? 6 : 4) : restM < N.runM[0] ? 0 : restM < N.runM[1] ? 1 : restM < N.runM[2] ? 2 : 3;
+    // edges and nicks only: a clean drive "caught" by the slip is not a practice dismissal unless it came off the edge or was a gentle dolly
+    const edgy = /EDGE/.test(S.debug.contact || '') || /edge/.test(S.debug.shot || '');
+    // contact quality: distance from the bat's sweet spot along the blade and across the face (cm), timing, and why the shot was read as it was
+    const D = S.debug, sw = S.bat.swing; let alongCm = null, acrossCm = D.edgeCm ?? null, why = '';
+    if (sw && D.c != null) { const BP = batPlane(C, S.bat.hx, sw.ax, sw.ay, sw.gram), Z = BP.Z, hw = BP.horiz ? C.horiz.halfW : C.vert.halfW;
+      const sw0 = Z.sweet + (BP.horiz ? 0 : (S.bat.kit.sweetDz || 0)); alongCm = +(((D.c * (Z.hi - Z.lo) + Z.lo) - sw0) * 100).toFixed(1); var bandCm = +((BP.band || 0) * 100).toFixed(1); if (acrossCm == null && D.e != null) acrossCm = +(Math.abs(D.e) * hw * 100).toFixed(1);
+      const aimDeg = Math.round(Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI);
+      why = (S.bat.hx >= 0 ? 'front foot' : 'back foot') + ', ' + (BP.horiz ? 'horizontal bat' : 'vertical bat') + ', aimed ' + (Math.abs(aimDeg) < 8 ? 'straight' : Math.abs(aimDeg) + '° ' + (aimDeg > 0 ? 'off side' : 'leg side')) + (sw.speed < 0.15 ? ', no swing speed (block)' : sw.loft > 0 ? ', lofted' : '') + (D.timingErrMs != null ? ', ' + (Math.abs(D.timingErrMs) <= 15 ? 'on time' : Math.abs(D.timingErrMs) + ' ms ' + (D.timingErrMs > 0 ? 'late' : 'early')) : ''); }
+    const quality = { contact: D.contact || null, alongCm, bandCm: typeof bandCm === 'number' ? bandCm : null, acrossCm, timingMs: D.timingErrMs ?? null, shot: D.shot || null, why, exitSpeed: D.exitSpeed ?? null, launchDeg: D.launchDeg ?? null };
+    return { quality, dir, carryM: carry ? +carry.m.toFixed(1) : rope ? +Math.hypot(rope.x - sx, rope.y - sy).toFixed(1) : null, restM: rope ? null : +restM.toFixed(1), rope: !!rope, inAir: !!(rope && rope.inAir),
+      projRuns: catchBy && edgy ? 0 : runs, wouldBeCaught: catchBy && edgy ? catchBy : null,
+      path: path.filter((p, i) => i % 6 === 0).slice(0, 120).map(p => [+p[1].toFixed(2), +p[2].toFixed(2), +p[3].toFixed(2)]) };
+  }
+  function netsStep(S) {
+    const C = S.C, N = C.nets, B = S.ball, dt = 1 / C.hz;
+    stepBall(C, B, dt);
+    const inLane = B.y > N.laneY0 && B.y < N.backY;
+    if (inLane && Math.abs(B.x) > N.halfW) { B.x = Math.sign(B.x) * N.halfW; B.vx *= -N.netE; B.vy *= N.netKeep; B.vz *= N.netKeep; S.netHit = S.netHit || S.tick; }
+    if (B.y > N.roofY0 && B.y < N.backY && B.z > N.roofZ) { B.z = N.roofZ; B.vz = -Math.abs(B.vz) * N.netE; B.vx *= N.netKeep; B.vy *= N.netKeep; S.netHit = S.netHit || S.tick; }
+    if (B.y >= N.backY) { B.y = N.backY; B.vy *= -N.netE; B.vx *= N.netKeep; B.vz *= N.netKeep; S.netHit = S.netHit || S.tick; }
+    const tSince = (S.tick - S.hit.tick) * dt, still = Math.hypot(B.vx, B.vy, B.vz) < 0.3 && B.z < 0.05;
+    if (still || tSince > N.maxS || B.y < N.endY) {
+      const P = S.netProj || netsProject(S);
+      if (P.wouldBeCaught) return finish(S, { runs: 0, out: true, how: 'WOULD BE CAUGHT (' + P.wouldBeCaught + ')', nets: P, practice: true });
+      return finish(S, { runs: 0, out: false, how: 'NETS', nets: P, practice: true, practiceRuns: P.projRuns });
+    }
+  }
+  function runnerAt(S, tick) { const T = S.run.track; if (!T.length) return null; let i = 0; while (i < T.length - 1 && T[i + 1][0] <= tick) i++; const a = T[i], b = T[Math.min(T.length - 1, i + 1)], u = b[0] > a[0] ? clamp((tick - a[0]) / (b[0] - a[0]), 0, 1) : 0;
+    const dtk = Math.max(1, b[0] - a[0]) / S.C.hz; return { s: lerp(a[1], b[1], u), n: lerp(a[2], b[2], u), sv: (b[1] - a[1]) / dtk, nv: (b[2] - a[2]) / dtk, sState: a[3], nState: a[4], L: S.run.L, end: tick > T[T.length - 1][0] }; }
+
+  // ---------------- v19 fielding errors (deterministic: every roll is hash01(seed, tick, salt)) ----------------
+  // v24 beginner reprieve: above assist level 1 a share of dismissals are let off (v26.2: ball nudged to just miss the stumps, LBW not out on umpire's call, a genuine drop). Deterministic.
+  function reprieve(S, salt) { const A = assistOf(S.C, S.d.bowler), mx = (S.C.assist || {}).levelMax ?? 1; if (A.level <= 1 || mx <= 1 || S.bat.leave) return false; // a leave is a decision: no let-off for leaving a straight one
+    return hash01(S.seed, S.tick, 2400 + salt) < ((S.C.assist || {}).reprieve ?? 0) * (A.level - 1) / (mx - 1); }
+  // v26.2: replaces the old 'bails stayed on' let-off. Once the ball is past the bat's plane untouched, predict its path to the stumps; if it would hit and the
+  // beginner assist rolls a let-off, nudge it (seam/carry, a few cm) so it passes just over or just past. Contact with the stumps never happens.
+  function predictAtStumps(S) { const C = S.C, d = S.d, dt = 1 / C.hz, P = { x: S.ball.x, y: S.ball.y, z: S.ball.z, vx: S.ball.vx, vy: S.ball.vy, vz: S.ball.vz, b: S.ball.bounced }; let n = 0;
+    while (P.y < C.stumpsY && n++ < 4 * C.hz) { if (!P.b) P.vx += d.lat * dt; P.vz -= (P.b ? C.g : d.gE) * dt; P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
+      if (P.z <= 0 && P.vz < 0 && !P.b) { P.z = 0; P.vz = -P.vz * d.bounceE; P.vy *= 1 - d.bounceFric; P.vx += d.turn + d.seamDev; P.b = true; } else if (P.z <= 0 && P.vz < 0) { P.z = 0; P.vz = -P.vz * 0.4; } }
+    return { x: P.x, z: P.z, t: n * dt, bounced: P.b }; }
+  function dodgeStumps(S) { S.dodgeRolled = true; const C = S.C, B = S.ball; let p = predictAtStumps(S); const hits = q => Math.abs(q.x) < C.stumpHalfW + C.ballR && q.z < C.stumpH;
+    if (!hits(p) || !reprieve(S, 2)) return; S.reprieve = true;
+    for (let k = 0; k < 3 && hits(p); k++) { const t = Math.max(0.04, p.t);
+      if (B.bounced && p.z > C.stumpH - 0.18) { B.vz += (C.stumpH + C.ballR + 0.03 - p.z) / t; S.debug.dodge = 'over'; }
+      else { const side = p.x >= 0 ? 1 : -1; B.vx += (side * (C.stumpHalfW + C.ballR + 0.04) - p.x) / t; S.debug.dodge = 'past'; }
+      p = predictAtStumps(S); } }
+  function lateStumps(S) { const C = S.C, B = S.ball, P = { ...B }; let n = 0; while (P.y < C.stumpsY && n++ < C.hz) stepBall(C, P, 1 / C.hz);
+    if (!(P.y >= C.stumpsY && Math.abs(P.x) < C.stumpHalfW + C.ballR && P.z < C.stumpH)) return null; S.poLate = true;
+    if (Math.hypot(P.vx, P.vy) >= 1.5 && !reprieve(S, 5)) { S.debug.shot = 'played on'; return { runs: 0, out: true, how: 'BOWLED (played on)', playedOn: true, impact: { x: +P.x.toFixed(3), z: +P.z.toFixed(3), vx: +P.vx.toFixed(2), vy: +P.vy.toFixed(2), vz: +P.vz.toFixed(2) } }; }
+    const t = Math.max(0.05, n / C.hz), side = P.x >= 0 ? 1 : -1; B.vx += (side * (C.stumpHalfW + C.ballR + 0.04) - P.x) / t; S.debug.dodge = 'past'; return null; }
+  function tierOf(C, bowler) { for (const k in C.tiers) if (C.tiers[k].bowlers.includes(bowler)) return k; return null; }
+  function errK(S) { const E = S.C.fieldErr, t = tierOf(S.C, S.d.bowler); return t && E.tierK[t] != null ? E.tierK[t] : E.tierK.default; }
+  function fieldSkill(C, n, kind) { const k = C.fieldErr.skill, FS = C.fieldSets; return k[n] ?? (FS && FS.skill[n]) ?? (FS && FS.kindSkill[kind]) ?? k.default; }
+  function skillOf(S, i) { return S.fielders[i].sk; } // v25: per-fielder skill resolved at create (name, then position kind)
+  function glare(S, F) { // looking into the sun / floodlights: fielder→ball bearing within glare.halfDeg of the venue's glare azimuth, ball up high
+    const V = S.C.venues && S.C.venues[S.C.venue], G = V && V.glare; if (!G) return 0;
+    const brg = Math.atan2(S.ball.x - F.x, -(S.ball.y - F.y)) * 180 / Math.PI, d = Math.abs(((brg - G.az + 540) % 360) - 180);
+    return d < G.halfDeg && S.flightMaxZ > 6 ? G.add * (1 - d / G.halfDeg) : 0; }
+  function gauss(S, tick, salt) { const u = Math.max(1e-6, hash01(S.seed, tick, salt)), v = hash01(S.seed, tick, salt + 1); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  // ground-fielding error chance at the moment of the stop
+  function misfieldP(S, F, i, dd, groundR, tSince, react) {
+    const C = S.C, E = C.fieldErr, B = S.ball, vh = Math.hypot(B.vx, B.vy), stretch = clamp((dd - C.reach * 0.5) / (groundR - C.reach * 0.5 + 1e-6), 0, 1);
+    const rope = Math.hypot(F.x, F.y) > C.boundaryR - 9, bounce = B.z > 0.25 && B.z < C.fieldZ ? 1 : 0, rushed = clamp(1 - (tSince - react) / E.rushS, 0, 1);
+    const p = (E.mfBase + E.mfSpeed * Math.max(0, vh - E.mfSpeedFree) + E.mfStretch * stretch * stretch + (rope ? E.mfSlide : 0) + E.mfBounce * bounce + E.mfRushed * rushed) * errK(S) / skillOf(S, i);
+    return { p: clamp(p, E.pMin, E.mfMax), vh, stretch, rushed }; }
+  function finish(S, res) { if (S.misfields && S.misfields.length) res.misfield = S.misfields.map(m => m.kind + ' (' + S.fielders[m.fielder].n + ')').join(', '); S.result = res; S.phase = 'done'; }
+
+  function step(S) {
+    if (S.phase === 'done') return;
+    const C = S.C, dt = 1 / C.hz, B = S.ball, d = S.d;
+    S.tick++;
+    if (S.phase === 'runup') {
+      if (S.tick >= S.releaseTick) { S.phase = 'flight'; B.vx = d.vx0; B.vy = d.vy0; B.vz = d.vz0; }
+      return;
+    }
+    const prevY = B.y;
+    if (S.phase === 'flight') {
+      if (!B.bounced) B.vx += d.lat * dt;
+      B.vz -= (B.bounced ? C.g : d.gE) * dt;
+      B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt;
+      if (B.z <= 0 && B.vz < 0 && !B.bounced) { B.z = 0; B.vz = -B.vz * d.bounceE; B.vy *= 1 - d.bounceFric; B.vx += d.turn + d.seamDev; B.bounced = true; S.bounce = { x: B.x, y: B.y }; }
+      else if (B.z <= 0 && B.vz < 0) { B.z = 0; B.vz = -B.vz * 0.4; }
+      tryContact(S, prevY);
+      if (S.phase === 'flight' && !S.dodgeRolled && S.debug.planeCrossed) dodgeStumps(S); // v26.2 beginner assist: past the bat without contact, a ball that would hit the stumps is nudged to just miss
+      if (S.phase === 'flight' && checkLBW(S, prevY)) return reprieve(S, 1) ? finish(S, { runs: 0, out: false, how: "NOT OUT (umpire's call)", reprieve: true }) : finish(S, { runs: 0, out: true, how: 'LBW', ...(S.bat.leave ? { leaving: true } : {}) });
+      if (S.phase === 'flight' && prevY < C.stumpsY && B.y >= C.stumpsY) {
+        if (Math.abs(B.x) < C.stumpHalfW + C.ballR && B.z < C.stumpH) return finish(S, { runs: 0, out: true, how: 'BOWLED', ...(S.bat.leave ? { leaving: true } : {}), impact: { x: +B.x.toFixed(3), z: +B.z.toFixed(3), vx: +B.vx.toFixed(2), vy: +B.vy.toFixed(2), vz: +B.vz.toFixed(2) } });
+      }
+      if (S.phase === 'flight' && checkStumping(S)) return finish(S, { runs: 0, out: true, how: 'STUMPED' });
+      if (S.phase === 'flight' && B.y > 13.5) return finish(S, { runs: 0, out: false, how: S.bat.swing ? 'beaten' : 'left', ...(S.bat.leave ? { leave: 'shouldered arms' } : {}) });
+    } else if (S.phase === 'hit' && C.nets) { netsStep(S);
+    } else if (S.phase === 'hit') {
+      stepBall(C, B, dt); S.flightMaxZ = Math.max(S.flightMaxZ || 0, B.z);
+      if (!S.poLate && B.vy > 0 && B.y < C.stumpsY && B.y > C.stumpsY - 1.5) { const r = lateStumps(S); if (r) return finish(S, r); } // v26.2: a ball coming back onto the stumps breaks them (or, slow / beginner let-off, runs just past)
+      const tSince = (S.tick - S.hit.tick) * dt, K = FC(C);
+      for (let i = 0; i < S.fielders.length; i++) {
+        const F = S.fielders[i], px = F.x, py = F.y;
+        const react = isKeeper(i) || F.close ? C.keeperReact : C.fielderReact;
+        if (tSince >= react && !(F.stunUntil && S.tick < F.stunUntil)) {
+          if (F.role === 'chase') {
+            // run to the planned intercept; switch to pursuing the ball once it's on the ground and close, or the plan is stale
+            const dist = Math.hypot(B.x - F.x, B.y - F.y), atPlan = Math.hypot(F.tx - F.x, F.ty - F.y) < 0.3;
+            let tx = F.tx, ty = F.ty;
+            if ((B.bounced || B.z < C.fieldZ) && (dist < 6 || atPlan || F.tInt === null || tSince > F.tInt + 0.3)) { const lead = Math.min(dist / Math.max(1, C.fielderSpeed), 1.4); tx = B.x + B.vx * lead; ty = B.y + B.vy * lead; }
+            else if (F.air && atPlan) { tx = F.x; ty = F.y; }  // set under the catch
+            const dx = tx - F.x, dy = ty - F.y, dl = Math.hypot(dx, dy), stepL = Math.min(dl, C.fielderSpeed * (dl > 4 ? 1 : 1.05) * dt);
+            if (dl > 1e-6) { F.x += dx / dl * stepL; F.y += dy / dl * stepL; }
+          } else if (F.role) {
+            const spd = F.role === 'backup' ? C.fielderSpeed * 0.8 : K.holdSpeed, dx = F.tx - F.x, dy = F.ty - F.y, dl = Math.hypot(dx, dy), stepL = Math.min(dl, spd * dt);
+            if (dl > 1e-6) { F.x += dx / dl * stepL; F.y += dy / dl * stepL; }
+          }
+        }
+        F.vx = (F.x - px) / dt; F.vy = (F.y - py) / dt; F.spd = Math.hypot(F.vx, F.vy); if (F.spd > K.runSpeed) F.runTick = S.tick;
+        // aerial catch (any fielder: the ball can come straight to a holder)
+        const cc = catchCheck(S, F, i, tSince);
+        if (cc) {
+          F.tried = true; if (!cc.dropped && reprieve(S, 4)) { cc.dropped = true; cc.reprieve = true; } S.catches = (S.catches || []).concat([cc]);
+          if (!cc.dropped) return finish(S, { runs: 0, out: true, how: 'CAUGHT (' + F.n + ')', catchType: cc.type, pDrop: cc.p });
+          // dropped: ball spills off the hands (deterministic), dead-ish; re-plan the chase for the loose ball
+          const a = hash01(S.seed, S.tick, 991) * Math.PI * 2, sp = Math.hypot(B.vx, B.vy, B.vz) * K.spill;
+          B.vx = B.vx * 0.15 + Math.cos(a) * sp; B.vy = B.vy * 0.15 + Math.sin(a) * sp; B.vz = 1.2 + hash01(S.seed, S.tick, 992); B.z = Math.max(B.z, 0.3);
+          S.drop = cc; S.debug.drop = cc.type + ' (' + F.n + ', p=' + cc.p + ')'; assignField(S); break;
+        }
+        if (F.role !== 'chase' && F.role !== 'backup' && F.role !== 'adjust' && F.role !== 'stumps') continue;
+        const dd = Math.hypot(B.x - F.x, B.y - F.y);
+        // ground stop: chaser/backup gather, or dive/slide stop just past the hands; holders only field what comes straight to them
+        const groundR = F.role === 'chase' || F.role === 'backup' ? (B.z < C.fieldZ * 0.55 && Math.hypot(B.vx, B.vy) > 10 ? C.reach * 1.15 : C.reach * 0.7) : C.reach * 0.6;
+        if (B.z < C.fieldZ && dd < groundR && tSince >= react && !(F.stunUntil && S.tick < F.stunUntil)) {
+          if (!F.misfielded && !isKeeper(i)) { const M = misfieldP(S, F, i, dd, groundR, tSince, react), u = hash01(S.seed, S.tick, 1500 + i);
+            if (u < M.p) { // misfield: physics of the deflection depends on the type
+              const E = C.fieldErr, w = hash01(S.seed, S.tick, 1520 + i), dev = (hash01(S.seed, S.tick, 1540 + i) - 0.5) * 2, sp = Math.hypot(B.vx, B.vy);
+              const kind = M.vh > E.throughSpeed && w < E.throughShare ? (B.z < 0.12 ? 'through the legs' : 'through the hands') : w < E.throughShare + E.fumbleShare ? 'fumble' : 'bobble';
+              if (/through/.test(kind)) { const k = E.throughKeep[0] + (E.throughKeep[1] - E.throughKeep[0]) * hash01(S.seed, S.tick, 1560 + i), a = Math.atan2(B.vy, B.vx) + dev * E.throughDevDeg * Math.PI / 180; B.vx = Math.cos(a) * sp * k; B.vy = Math.sin(a) * sp * k; B.vz = Math.min(1.2, Math.abs(B.vz) * 0.3); }
+              else { const a = Math.atan2(B.vy, B.vx) + Math.PI + dev * 1.6, v0 = kind === 'fumble' ? E.fumbleV[0] + (E.fumbleV[1] - E.fumbleV[0]) * w : E.bobbleV; B.vx = Math.cos(a) * v0 + B.vx * 0.05; B.vy = Math.sin(a) * v0 + B.vy * 0.05; B.vz = kind === 'fumble' ? 1.4 : 0.8; B.z = Math.max(B.z, 0.25); }
+              F.misfielded = true; F.stunUntil = S.tick + Math.round((/through/.test(kind) ? E.stunThroughS : kind === 'fumble' ? E.stunFumbleS : E.stunBobbleS) * C.hz);
+              const rec = { fielder: i, kind, tick: S.tick, p: +M.p.toFixed(3), u: +u.toFixed(3), v: +sp.toFixed(1), x: +B.x.toFixed(2), y: +B.y.toFixed(2) };
+              S.misfields = (S.misfields || []).concat([rec]); S.debug.misfield = kind + ' (' + F.n + ')';
+              const keep = F.role; assignField(S); if (!/through/.test(kind)) { for (const G of S.fielders) if (G.role === 'chase' && G !== F) { G.role = 'adjust'; G.chase = false; G.tx = G.x; G.ty = G.y; } F.role = 'chase'; F.chase = true; F.tx = B.x; F.ty = B.y; F.tInt = null; F.air = false; }
+              break; } }
+          return resolveFielded(S, F, tSince);
+        }
+      }
+      stepRunners(S, dt);
+      if (S.phase === 'done') return;
+      if (Math.hypot(B.x, B.y) > C.boundaryR) { const runs = B.bounced ? 4 : 6; return finish(S, { runs, out: false, how: B.bounced ? 'FOUR' : 'SIX', strikeRotated: false }); }
+      if (S.tick - S.hit.tick > 20 * C.hz) return finish(S, { runs: S.run.completed, out: false, how: 'dead', strikeRotated: (S.run.completed % 2) === 1 });
+    }
+  }
+
+  // run a whole ball with an event list [{tick, ...ev}] — used by tests & server verification
+  function run(C, seed, bowlerId, events) {
+    const S = create(C, seed, bowlerId); const evs = [...events].sort((a, b) => a.tick - b.tick); let k = 0;
+    while (S.phase !== 'done' && S.tick < 30 * C.hz) { while (k < evs.length && evs[k].tick <= S.tick) input(S, evs[k++]); step(S); }
+    return S;
+  }
+  // tick at which ball crosses a contact plane with no batting (for tests/ghost hints)
+  function crossTick(C, seed, bowlerId, foot, hx, sw) { // v22: optional planned swing {ax, ay, gram} -> that shot's contact plane (pull/hook in front)
+    const S = create(C, seed, bowlerId); S.bat.foot = foot; S.bat.hx = hx !== undefined ? hx : foot === 'front' ? 1 : -1; const planeY = C.stumpsY - planeDist(C, S.bat.hx, sw);
+    while (S.tick < 10 * C.hz) { const py = S.ball.y; step(S); if (py < planeY && S.ball.y >= planeY) return { tick: S.tick, ball: { ...S.ball } }; if (S.phase === 'done') break; }
+    return null;
+  }
+  function predict(C, seed, bowlerId, foot, hx, sw) { // v22: optional planned swing {ax, ay, gram} -> that shot's contact plane (pull/hook in front)
+    const S = create(C, seed, bowlerId); S.bat.foot = foot; S.bat.hx = hx !== undefined ? hx : foot === 'front' ? 1 : -1; const planeY = C.stumpsY - planeDist(C, S.bat.hx, sw);
+    const path = []; let cross = null;
+    while (S.tick < 10 * C.hz && S.phase !== 'done') { const py = S.ball.y; step(S); if (S.phase === 'flight' && S.tick % 6 === 0) path.push(S.ball.x, S.ball.y, S.ball.z);
+      if (!cross && py < planeY && S.ball.y >= planeY) cross = { tick: S.tick, x: S.ball.x, y: S.ball.y, z: S.ball.z }; if (cross && S.ball.y > C.stumpsY + 0.5) break; }
+    return { path, bounce: S.bounce || null, cross };
+  }
+    // venue: returns a derived config with pitch/outfield/weather multipliers applied (deterministic per venue id)
+  function applyVenue(C, id) { const V = (C.venues || {})[id]; if (!V) return C; const D = JSON.parse(JSON.stringify(C)); D.venue = id;
+    for (const k in D.bowlers) { const b = D.bowlers[k]; b.bounceE *= V.bounce; b.bounceFric *= V.grip; if (b.kind === 'pace') { b.swingAccel *= V.swing; b.seamDev *= V.seam; } else { for (const v in b.vars) b.vars[v].turn *= V.turn; } }
+    D.rollDecel *= V.outfield; if (V.boundaryR) D.boundaryR = V.boundaryR; if (V.nets) { D.nets = V.nets; D.fielders = []; } return D; }
+  const API = { hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded };
+  if (typeof module !== 'undefined') module.exports = API; else root.ScoutSim = API;
+})(this);

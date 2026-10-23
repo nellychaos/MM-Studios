@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Scout Smash · field map (debug)</title>
+<style>body{margin:0;background:#11161c;color:#e8ecf1;font:13px Inter,system-ui,sans-serif}#wrap{display:flex;flex-wrap:wrap;gap:10px;padding:10px}canvas{background:#0d1217;border-radius:6px}
+select,button{font:inherit;margin:8px 4px;padding:3px 6px}</style></head><body>
+<div style="padding:6px 10px">Field map (debug; v25 field settings). Right-handed batter, over the wicket. Striker at the bottom, looking up the pitch to the bowler: off side on the right.
+<select id="p"></select><select id="v"><option value="">auto venue</option><option>english</option><option>aussie</option><option>subcontinent</option></select>
+<select id="b"><option value="">preset's bowler</option></select> <a href="?all" style="color:#9cf">all presets</a></div>
+<div id="wrap"></div>
+<script src="config.js"></script><script src="sim.js"></script>
+<script>
+// ?preset=id  ?venue=english&bowler=quick (automatic pick)  ?all  — read-only: sim.fieldLayout / fieldCheck / inCircle
+const C0 = window.SCOUT_CFG, Sim = window.ScoutSim, FS = C0.fieldSets, Q = new URLSearchParams(location.search);
+const sel = document.getElementById('p'), vsel = document.getElementById('v'), bsel = document.getElementById('b');
+for (const id of Object.keys(FS.presets)) sel.add(new Option(FS.presets[id].label + '  [' + id + ']', id));
+for (const b of Object.keys(C0.bowlers)) bsel.add(new Option(C0.bowlers[b].name + ' (' + b + ')', b));
+const bowlerFor = id => { const P = FS.presets[id]; return P.kind === 'spin' ? (/leg/.test(id) ? 'legspin' : 'offspin') : /slow/.test(id) ? 'machine' : /medium/.test(id) ? 'trundler' : 'express'; };
+const COL = { keeper: '#ffcc33', close: '#ff6a3d', ring: '#f5f5f5', deep: '#5fb7ff', bowler: '#b4ff6a' };
+function draw(id, vid, bowler, W = 760) {
+  const P = id ? FS.presets[id] : null; vid = vid || (P ? (P.format === 'T20' ? 'subcontinent' : 'english') : 'aussie');
+  const C = Sim.applyVenue(C0, vid); if (id) C.fieldPreset = id; bowler = bowler || (id ? bowlerFor(id) : 'quick');
+  const L = Sim.fieldLayout(C, bowler), off = [{ n: 'square-leg umpire', x: -17.5, y: C.stumpsY - 0.8 }, { n: 'non-striker', x: -2.05, y: -C.stumpsY + 1.15 }, { n: 'umpire', x: -0.55, y: -C.stumpsY - 3 }];
+  const r = Sim.fieldCheck(C, L, off), R = C.boundaryR, H = W + 170, cv = document.createElement('canvas'); cv.width = W; cv.height = H; document.getElementById('wrap').appendChild(cv);
+  const g = cv.getContext('2d'), s = (W - 40) / (2 * R + 6), cx = W / 2, cy = 20 + (R + 3) * s, X = x => cx + x * s, Y = y => cy + y * s;
+  g.fillStyle = '#2f6b33'; g.beginPath(); g.arc(cx, cy, R * s, 0, 7); g.fill();
+  g.save(); g.beginPath(); g.arc(cx, cy, R * s, 0, 7); g.clip(); for (let i = -R; i < R; i += 6) { g.fillStyle = (Math.round(i / 6) & 1) ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.03)'; g.fillRect(X(i), Y(-R), 6 * s, 2 * R * s); } g.restore();
+  g.strokeStyle = '#f4f0e6'; g.lineWidth = 2.5; g.beginPath(); g.arc(cx, cy, R * s, 0, 7); g.stroke();
+  // 30-yard circle: two semicircles on the middle stumps joined by straight lines
+  const Rc = FS.circleR, sy = C.stumpsY; g.setLineDash(L.format === 'T20' ? [] : [6, 6]); g.strokeStyle = L.format === 'T20' ? '#ffffff' : 'rgba(255,255,255,.45)'; g.lineWidth = 1.6; g.beginPath();
+  g.arc(X(0), Y(sy), Rc * s, 0, Math.PI); g.lineTo(X(-Rc), Y(-sy)); g.arc(X(0), Y(-sy), Rc * s, Math.PI, 2 * Math.PI); g.lineTo(X(Rc), Y(sy)); g.stroke(); g.setLineDash([]);
+  // pitch, creases, stumps
+  g.fillStyle = '#c9b27c'; g.fillRect(X(-1.52), Y(-sy - 1.22), 3.04 * s, (2 * sy + 2.44) * s); g.strokeStyle = '#fff'; g.lineWidth = 1;
+  for (const e of [1, -1]) { g.beginPath(); g.moveTo(X(-1.83), Y(e * (sy - 1.22))); g.lineTo(X(1.83), Y(e * (sy - 1.22))); g.stroke(); g.fillStyle = '#fff'; g.fillRect(X(-0.12), Y(e * sy) - 1.5, 0.24 * s, 3); }
+  // striker
+  g.fillStyle = '#ff5408'; g.beginPath(); g.arc(X(0.25), Y(sy - 1.1), 4, 0, 7); g.fill();
+  g.font = '600 11px Inter,system-ui'; g.textAlign = 'center';
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('OFF SIDE', X(R * 0.62), Y(-R * 0.86)); g.fillText('LEG SIDE', X(-R * 0.62), Y(-R * 0.86)); g.fillText('square', X(R * 0.97) - 22, Y(sy - 1.22) - 4); g.fillText('square', X(-R * 0.97) + 22, Y(sy - 1.22) - 4);
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.setLineDash([3, 5]); g.beginPath(); g.moveTo(X(-R), Y(sy - 1.22)); g.lineTo(X(R), Y(sy - 1.22)); g.stroke(); g.setLineDash([]);
+  for (const o of off) { g.fillStyle = '#9a9a9a'; g.beginPath(); g.arc(X(o.x), Y(o.y), 3.5, 0, 7); g.fill(); }
+  g.fillStyle = '#bbb'; g.font = '10px Inter,system-ui'; g.fillText('umpire', X(-17.5), Y(sy - 0.8) - 8);
+  // fielders + bowler
+  const all = L.concat([L.bowler]); const placed = [];
+  // callouts for the close cordon (keeper, slips, gully, bat-pad): labels in columns beside the cluster with leader lines
+  const near = all.filter(f => f.kind === 'keeper' || f.kind === 'close'); const callout = new Map();
+  for (const side of [1, -1]) { const grp = near.filter(f => side > 0 ? f.x >= 0.2 || f.kind === 'keeper' : f.x < 0.2 && f.kind !== 'keeper').sort((a, b) => b.y - a.y);
+    grp.forEach((f, k) => { const colX = side > 0 ? Math.max(...grp.map(q => X(q.x))) + 26 : Math.min(...grp.map(q => X(q.x))) - 26; callout.set(f, { x: colX, y: Y(Math.max(...grp.map(q => q.y))) + 18 - k * 15, side }); }); }
+  for (const f of all) { const px = X(f.x), py = Y(f.y); g.fillStyle = COL[f.kind] || '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.arc(px, py, 6, 0, 7); g.fill(); g.stroke();
+    const dist = Math.hypot(f.x, f.y - (sy - 1.22)), inC = Sim.inCircle(C, f.x, f.y); let ly = py - 10, lx = px; const lab = f.n + (f.kind === 'keeper' ? (L.keeperUp ? ' (up)' : ` (back ${(f.y - sy).toFixed(1)} m)`) : f.kind === 'bowler' ? ' (follow-through)' : '');
+    for (const q of placed) if (Math.abs(q[0] - lx) < 70 && Math.abs(q[1] - ly) < 12) ly = q[1] + (f.x > 0 ? -12 : 12) ; placed.push([lx, ly]);
+    const co = callout.get(f); if (co) { g.textAlign = co.side > 0 ? 'left' : 'right'; lx = co.x; ly = co.y; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, py); g.lineTo(lx - co.side * 3, ly - 4); g.stroke(); } else g.textAlign = 'center';
+    g.font = '600 11px Inter,system-ui'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.65)'; g.strokeText(lab, lx, ly); g.fillStyle = '#fff'; g.fillText(lab, lx, ly);
+    if (f.kind !== 'bowler' && f.kind !== 'keeper' && !co) { g.font = '10px Inter,system-ui'; g.fillStyle = inC ? '#d8ffd0' : '#a8d8ff'; g.strokeText(dist.toFixed(0) + ' m', lx, ly + 11 + (f.kind === 'close' ? 0 : 0)); g.fillText(dist.toFixed(0) + ' m', lx, ly + 11); } }
+  // panel
+  g.textAlign = 'left'; const y0 = Y(R) + 26; g.fillStyle = '#fff'; g.font = '700 15px Inter,system-ui'; g.fillText((P ? P.label : L.label) + '   [' + L.preset + ']', 14, y0);
+  g.font = '12px Inter,system-ui'; g.fillStyle = '#cfd6de';
+  g.fillText(`${vid} · ${C.bowlers[bowler].name} ${C.bowlers[bowler].speed} m/s · keeper ${L.keeperUp ? 'up to the stumps' : 'back ' + L.keeperDepth + ' m'} · boundary ${R} m from the middle`, 14, y0 + 20);
+  g.fillText(`${r.players} fielding players (bowler + keeper + 9) · inside circle ${r.inside} · outside ${r.outside}${L.maxOut != null ? ' (T20 max ' + L.maxOut + ')' : ''} · off side ${r.offSide} / leg side ${r.legSide}`, 14, y0 + 38);
+  g.fillText(`leg side behind square ${r.legBehind} (Law 28.4: max 2)` + (L.format === 'T20' ? ` · leg side ${r.legSide} (T20 max 5)` : ''), 14, y0 + 54);
+  g.fillStyle = r.ok ? '#8f8' : '#f88'; g.fillText(r.ok ? 'CHECKS PASS: count, circle limit, leg-side rule, no overlaps, nobody on the pitch' : 'FAIL: ' + r.errs.join('; '), 14, y0 + 72);
+  let lx = 14; for (const [k, c] of Object.entries({ keeper: COL.keeper, 'close catcher': COL.close, 'inside circle': COL.ring, 'outfield (deep)': COL.deep, bowler: COL.bowler })) { g.fillStyle = c; g.beginPath(); g.arc(lx + 5, y0 + 92, 5, 0, 7); g.fill(); g.fillStyle = '#cfd6de'; g.fillText(k, lx + 14, y0 + 96); lx += g.measureText(k).width + 34; }
+  g.fillStyle = '#8b96a3'; g.fillText('distances from the striker (popping crease) · 30-yard circle = two 27.43 m semicircles', 14, y0 + 116); g.fillText('on the middle stumps joined by straight lines' + (L.format === 'T20' ? '' : ' (dashed: no circle restriction in Tests)'), 14, y0 + 131);
+  window.__fieldmap = { preset: L.preset, check: r };
+}
+const go = () => { const u = new URLSearchParams(); if (sel.value) u.set('preset', sel.value); if (vsel.value) u.set('venue', vsel.value); if (bsel.value) u.set('bowler', bsel.value); location.search = u; };
+sel.onchange = vsel.onchange = bsel.onchange = go;
+if (Q.has('all')) for (const id of Object.keys(FS.presets)) draw(id, null, null, 620);
+else if (Q.get('preset')) { sel.value = Q.get('preset'); draw(Q.get('preset'), Q.get('venue'), Q.get('bowler')); }
+else { vsel.value = Q.get('venue') || ''; bsel.value = Q.get('bowler') || ''; draw(null, Q.get('venue') || 'aussie', Q.get('bowler') || 'quick'); }
+window.__fieldmapReady = true;
+</script></body></html>

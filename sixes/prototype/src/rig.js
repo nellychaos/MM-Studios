@@ -1,0 +1,135 @@
+// The shared Scout rig (art/scout/, the same model, clips and runtime as Scout Smash), for every Sixes character.
+// The look is the Smash one: two-band toon (shade 0.62), a rim on the shade side, an inverted-hull outline with the crease mask.
+// This renderer is Z-up (app3d.js t3: sim (x, y, z) -> three (x, -y, z)); the glTF rig is Y-up, so each rabbit sits in a holder
+// turned +90 degrees about X. A heading here is the old fielders.js convention: the direction the rabbit faces, as an angle in the
+// world XY plane (0 = world +X).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { ScoutRuntime } from '../assets/scout/runtime/scout_rig.js';
+
+export const SCOUT_SCALE = 1.45; // the family scale (Smash): the model's short limbs meet human contact heights, the warp does the rest
+const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0;
+// furs: Scout is orange (the texture); the cast is the same model recoloured (SIXES-SPEC section 4)
+export const FUR = { fielder: ['#d9cfc4', '#efe6dc'], keeper: ['#d9cfc4', '#efe6dc'], bowler: ['#d9cfc4', '#efe6dc'], umpire: ['#cdbfa8', '#e8e2d4'], partner: ['#e6d3bd', '#f3e8da'] };
+const RIG = { ready: false, meta: null, full: null, light: null, lightest: null, touch: false };
+export const rigReady = () => RIG.ready;
+export const rigMeta = () => RIG.meta;
+export const rigTouch = () => RIG.touch; // a phone: the cast uses the lightest mesh (the draw-call budget, STYLE.md section 9)
+
+const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+function toonFrom(map, crease) {
+  if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
+  const m = new THREE.MeshToonMaterial({ map, gradientMap: gradient });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uRim = { value: new THREE.Color(RIM) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrease;' + (crease ? '\nattribute float _outline;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrease = ' + (crease ? '_outline;' : '1.0;'));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nvarying float vCrease;')
+      .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float facing = abs(dot(normal, vd)); outgoingLight = mix(outgoingLight, uRim, step(facing, 0.3) * 0.35 * vCrease); }\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => (crease ? 'scout-toon-crease' : 'scout-toon');
+  return m;
+}
+const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + (crease ? '\nattribute float _outline;' : ''))
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009' + (crease ? ' * _outline;' : ';')); };
+  m.customProgramCacheKey = () => (crease ? 'scout-hull-crease' : 'scout-hull'); return m; };
+const hull = [hullFor(false), hullFor(true)];
+// the cast items (src/cast3d.js) take the rig's own toon and outline, so a hat or band matches the body
+export const castMaterials = () => ({ toon: map => toonFrom(map, false), hull: hull[0] });
+// a signature item on a rig (src/cast3d.js): built on its Scout_Body, the rig's own toon; phones get the low LOD and no outline (1 call)
+let buildItem = null; export const setCastBuilder = fn => { buildItem = fn; };
+export function castItemOn(R, spec, THREE_, slot = 'main') { // one item per slot (Scout wears a head item and wristbands)
+  const items = R.castItems || (R.castItems = {}); if (items[slot]) { items[slot].userData.dispose(); items[slot] = null; } if (slot === 'main') R.castItem = null; if (!buildItem || !spec) return null;
+  let body = null; R.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; }); if (!body) return null;
+  const M = castMaterials(), phone = RIG.touch, it = buildItem(THREE_ || THREE, spec, body, { toon: M.toon, hull: phone ? null : M.hull, lod: phone ? 'lo' : 'hi' });
+  items[slot] = it; if (slot === 'main') R.castItem = it; if (it) body.parent.add(it); return it;
+}
+const furTex = {}, mats = new Map();
+function recolour(tex, fur, inner) {
+  const k = fur + inner; if (furTex[k]) return furTex[k];
+  const img = tex.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const c2 = cv.getContext('2d'); c2.drawImage(img, 0, 0); const d = c2.getImageData(0, 0, cv.width, cv.height), a = d.data, F = new THREE.Color(fur), I = new THREE.Color(inner);
+  for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2]; if (r > 180 && g < 170 && b < 120) { const t = g > 110 ? I : F; a[i] = t.r * 255; a[i + 1] = t.g * 255; a[i + 2] = t.b * 255; } }
+  c2.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(cv); t.flipY = tex.flipY; return (furTex[k] = t);
+}
+
+// load once: Scout's full model (LOD1 on phones), LOD1 for the near cast, LOD2 for far fielders, and the clips (one file for all)
+export async function loadRig(base = 'assets/scout/') {
+  RIG.touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  const L = new GLTFLoader(), get = f => L.loadAsync(base + f).catch(() => null);
+  const [meta, lod0, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout_lod0.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.glb').then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips
+  const full = lod0 && clips ? lod0 : await get('scout.glb'); // LOD0 is the full mesh without clips (0.5 MB, not 3 MB); scout.glb only if a file is missing
+  if (!full || !meta) throw new Error('Scout model not found at ' + base);
+  const anims = (clips || full).animations;
+  for (const g of [full, lod1, lod2]) if (g) g.animations = anims; // one version of every clip for the whole cast
+  RIG.meta = meta; RIG.full = RIG.touch && lod1 ? lod1 : full; RIG.light = lod1 || full; RIG.lightest = lod2 || lod1 || full; RIG.ready = true;
+  return RIG;
+}
+
+// one rabbit. kind: 'scout' | 'partner' | 'fielder' | 'keeper' | 'bowler' | 'umpire'. far: the lightest mesh, no outline, no face.
+export function makeRabbit(scene, kind, opts = {}) {
+  const src = opts.far ? RIG.lightest : kind === 'scout' ? RIG.full : RIG.light, root = SkeletonUtils.clone(src.scene), meshes = [];
+  let face = null; root.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    o.frustumCulled = false;
+    if (o.name.startsWith('Scout_Face')) { if (opts.far) { o.visible = false; continue; } const m = o.material; face = o; o.material = new THREE.MeshBasicMaterial({ map: m.map, transparent: m.transparent, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); continue; }
+    if (/^prop_/.test(o.name) || o.parent && /^prop_/.test(o.parent.name)) { o.visible = false; continue; } // the kit bat (kit3d.js) replaces prop_bat
+    let map = o.material.map; const fur = FUR[kind]; if (fur && map) map = recolour(map, fur[0], fur[1]);
+    const crease = !!o.geometry.attributes._outline, key = (map ? map.uuid : '-') + crease;
+    if (!mats.has(key)) mats.set(key, toonFrom(map, crease)); o.material = mats.get(key);
+    if (!opts.far) { const h = o.clone(); h.material = hull[crease ? 1 : 0]; h.frustumCulled = false; o.parent.add(h); }
+  }
+  // opts.parent: a group that already turns the Y-up model upright and faces it (the old fielders.js group); else a Z-up holder in the scene
+  const upright = new THREE.Group(); if (!opts.parent) upright.rotation.x = Math.PI / 2; upright.scale.setScalar(SCOUT_SCALE); upright.add(root);
+  const holder = new THREE.Group(); holder.add(upright); (opts.parent || scene).add(holder);
+  const mixer = new THREE.AnimationMixer(root), acts = {};
+  for (const a of src.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
+  const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  const R = { far: !!opts.far, kind, holder, root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
+  (window.__rigs = window.__rigs || []).push(R); // for the clip census probe
+  return R;
+}
+export const hasClip = (R, n) => !!R.acts[n];
+export const clipLen = (R, n) => (R.acts[n] ? R.acts[n].getClip().duration : 2);
+// blend toward one clip; its time is set directly (actions are timed by the sim, not the clock)
+export function setClip(R, name, time, fade = 0.3) {
+  if (!R.acts[name]) name = 'idle';
+  for (const [n, act] of Object.entries(R.acts)) {
+    const tgt = n === name ? 1 : 0; let w = (R.w[n] ?? 0) + (tgt - (R.w[n] ?? 0)) * fade; if (w < 1e-3) w = 0; R.w[n] = w;
+    act.setEffectiveWeight(w); if (n === name) act.time = Math.max(0, Math.min(time, act.getClip().duration - 1e-3));
+  }
+  R.cur = name;
+}
+// place a rabbit at a world (Z-up) position, facing heading (radians in the world XY plane)
+export function placeRabbit(R, pos, heading, show = true) {
+  R.holder.visible = show; if (!show) return;
+  R.holder.position.set(pos.x, pos.y, pos.z || 0); R.holder.rotation.set(0, 0, heading + Math.PI / 2); // the upright model faces world -Y at 0
+}
+// the run cycle for a ground speed (m/s): run, sprint or run_bat (the bat carried), played at the rate that matches the speed
+// (a clip's speed is in Scout m/s at 1.0x; Scout is drawn at 1.45x). The phase lives on the rabbit, so changing speed never jumps.
+// a looping clip's keys run from frame 1 (t = 1/30 s) to its last frame, which repeats frame 1 (scout_anims.json time_note), so its real
+// cycle is [1/30, duration]; played from 0 it holds frame 1 for 1/30 s each cycle and the planted foot slides (mechanics, the Smash loopAt)
+const LOOP_T0 = () => 1 / ((RIG.meta && RIG.meta.fps) || 30);
+export function runCycle(R, dt, speed, withBat) {
+  const slow = speed < 1.0, name = withBat ? (slow && R.acts.walk_bat ? 'walk_bat' : 'run_bat') : slow && R.acts.walk ? 'walk' : speed > 2.2 && R.acts.sprint ? 'sprint' : 'run'; if (!R.acts[name]) return null; // walk, jog, sprint
+  const cs = (RIG.meta.clips[name] && RIG.meta.clips[name].speed) || 1, rate = Math.max(0.25, speed / (cs * SCOUT_SCALE));
+  const t0 = LOOP_T0(), loop = clipLen(R, name) - t0; R.runT = ((R.runT || 0) + dt * rate) % loop; return { clip: name, time: t0 + R.runT }; // the cycle is [1/30, duration] (no held first frame)
+}
+// one frame of animation: the clip at its time, then the runtime layers (contact warp, eyes on the ball, ear and tail springs)
+// hands: [{ event, hand: 'R' | 'L' | 'both', target, pre, post }] puts a paw on a world point at a clip event (a catch, the bowler's release)
+export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null } = {}) {
+  const t = time == null ? LOOP_T0() + ((performance.now() / 1000 + R.ph) % (clipLen(R, clip) - LOOP_T0())) : time; // a clock-driven loop: the same [1/30, duration] cycle
+  R.rt.restore(clip); setClip(R, clip, t, fade ?? (clip === R.cur ? 0.35 : 0.22)); R.mixer.update(0);
+  if (R.far && !hands && !(warp && contact)) return t; // QA perf: a far character on a phone skips the runtime (ear springs and the look are below a pixel there)
+  R.rt.apply(dt, { clip: warp || hands ? clip : null, time: t, contactTarget: contact, handTargets: hands, lookTarget: look, warp: warp && !!contact, look: !!look, springs: true });
+  return t;
+}
+// the face: focus in play, happy after a boundary, sad after a wicket, a blink now and then
+export function faceMood(R, dt, mood) {
+  if (!R.face || !R.face.morphTargetDictionary) return;
+  const d = R.face.morphTargetDictionary, inf = R.face.morphTargetInfluences, set = (k, v) => { if (d[k] != null) inf[d[k]] += (v - inf[d[k]]) * 0.25; };
+  set('happy', mood === 'happy' ? 1 : 0); set('mouth_smile', mood === 'happy' ? 1 : 0); set('sad', mood === 'sad' ? 1 : 0); set('mouth_frown', mood === 'sad' ? 0.8 : 0); set('focus', mood === 'focus' ? 0.7 : 0);
+  R.blinkT -= dt; if (R.blinkT < -0.12) R.blinkT = 2 + Math.random() * 3; if (d.blink != null) inf[d.blink] = R.blinkT < 0 ? 1 : 0;
+}

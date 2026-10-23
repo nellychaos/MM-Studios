@@ -13,3 +13,5 @@ dev.js
 .DS_Store
 tools/
 core/parts.html
+api/replay-test.js
+api/fixtures/

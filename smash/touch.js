@@ -17,14 +17,16 @@
       if (T.dbl && !T.dove && (keys.w || keys.a || keys.s || keys.d)) { T.dove = true; onDive(keys.a ? 'a' : keys.d ? 'd' : keys.w ? 'w' : 's'); }
     };
     T.end = e => { if (e.pointerId !== T.id) return; T.id = null; T.lastEnd = performance.now(); setKeys({ w: 0, a: 0, s: 0, d: 0 }); };
+    T.home = (W, H) => [24 + T.R + 10, H - T.R - 46, T.R]; // where the idle pad sits (the guided first match draws its ghost there)
     // drawn by the game each frame (canvas 2D, screen pixels)
     T.draw = (ctx, W, H) => {
       if (!T.enabled) return;
-      const active = T.id != null, cx = active ? T.cx : 24 + T.R + 10, cy = active ? T.cy : H - T.R - 46;
+      const active = T.id != null, home = T.home(W, H), cx = active ? T.cx : home[0], cy = active ? T.cy : home[1];
       ctx.lineWidth = 2; ctx.strokeStyle = active ? 'rgba(242,235,232,0.6)' : 'rgba(242,235,232,0.22)'; ctx.fillStyle = 'rgba(10,8,5,0.25)';
       ctx.beginPath(); ctx.arc(cx, cy, T.R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = active ? 'rgba(255,84,8,0.85)' : 'rgba(242,235,232,0.25)'; ctx.beginPath(); ctx.arc(active ? T.x : cx, active ? T.y : cy, T.R * 0.42, 0, Math.PI * 2); ctx.fill();
-      if (!active) { ctx.fillStyle = 'rgba(242,235,232,0.45)'; ctx.font = '11px Inter, system-ui'; ctx.textAlign = 'center'; ctx.fillText('MOVE', cx, cy + T.R + 14); ctx.textAlign = 'left'; }
+      if (!active) { ctx.font = '600 11px Inter, system-ui'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(10,8,5,0.85)'; ctx.strokeText('MOVE', cx, cy + T.R + 14); // a dark edge: readable on every court
+        ctx.fillStyle = T.hc ? '#F2EBE8' : 'rgba(242,235,232,0.85)'; ctx.fillText('MOVE', cx, cy + T.R + 14); ctx.textAlign = 'left'; }
     };
     return T;
   }

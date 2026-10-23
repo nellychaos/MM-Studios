@@ -1,0 +1,362 @@
+// Three.js renderer for Scout Sixes. Reads sim state (window.__G) + overlay camera (window.__CAM); never writes to the sim.
+import * as THREE from 'three';
+import { placeScout } from './place.js';
+import { createFieldDirector, setKit } from './fielders.js';
+import { buildScout, applyFrame, toonGradient, outlineMaterial, loadScoutAssets } from './scout.js';
+import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from './anim.js';
+import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
+import { installPerfOverlay } from './venues/perf.js';
+import { buildMachine } from './venues/nets.js';
+import { buildCastItem } from './cast3d.js'; import { setCastBuilder, castItemOn } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items
+import { UNLOCKS } from './progress.js'; // Scout's unlocked looks (the locker) // the Grok bowling machine (v27.2: the venue3d nets had none)
+import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
+import { createMenu } from './ui/menu.js';
+import { createNetsUI } from './ui/nets.js';
+import './ui/coach.js'; // the coach read for Coach and Hints (window.SixesCoach)
+window.createNetsUI = createNetsUI;
+import { createTutorialUI } from './ui/tutorial.js';
+import { createBallCard } from './ui/card.js'; // v26.2: the one bottom-right per-ball card
+window.createBallCard = createBallCard; addEventListener('load', () => createBallCard());
+window.createTutorialUI = createTutorialUI;
+addEventListener('load', () => { if (!window.__tutorial) createTutorialUI({ getG: () => window.__G, onOpen: () => { for (const c of document.querySelectorAll('#ss-nets .ctl, #ss-nets .tally')) c.style.display = 'none'; }, onClose: () => { for (const c of document.querySelectorAll('#ss-nets .ctl, #ss-nets .tally')) c.style.display = ''; } }); });
+import { createCastDirector } from './cast.js';
+import { createBowler } from './bowler.js';
+import { createStumps } from './stumps.js';
+import { setBatLivery } from './scout.js';
+import { buildScoutMesh, useScoutMesh } from './scout_mesh.js'; import { idlePre, idlePost } from './scout_idle.js'; import { setKitBrand } from './scout_kit.js'; // ?scoutmesh=1 -> single skinned-mesh Scout (compare)
+import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
+import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood, runCycle } from './rig.js'; // the shared Scout rig (art/scout/)
+import { buildBat as buildKitBat, cricketBallFor, cricketBallMaterial, spinMesh, buildStumps as buildKitStumps } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
+import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
+applyVenueLabels(window.SCOUT_CFG); window.__bowlerPun = bowlerPun; window.__formats = FORMATS; window.__getFormat = getFormat;
+const Sim = window.ScoutSim, C0 = window.SCOUT_CFG; window.__dynStumps = true;
+const t3 = (x, y, z) => new THREE.Vector3(x, -y, z); // sim (x off, y toward batter, z up) -> three (right-handed, +x shows on screen right)
+const url = new URLSearchParams(location.search);
+const glc = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+function size() { const W = innerWidth, H = innerHeight, q = (() => { try { return localStorage.getItem('ss_quality'); } catch (e) { return null; } })(); let pr = Math.min(q === 'low' ? 1 : q === 'high' ? 2 : 1.5, devicePixelRatio || 1); /* the pixel-ratio cap follows Stadium detail */ if (W * H * pr * pr > 2.2e6) pr = Math.max(1, Math.sqrt(2.2e6 / (W * H))); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
+const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 900); camera.up.set(0, 0, 1);
+addEventListener('resize', size); size();
+const _hemi0 = new THREE.HemisphereLight(0xdfefff, 0x4a6a3a, 1.3); _hemi0.userData._stadiumLight = true; scene.add(_hemi0); const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(30, 20, 60); sun.userData._stadiumLight = true; scene.add(sun);
+const grad = toonGradient(); const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: grad });
+
+// ---------- world (photoreal venues: src/venues/stadium.js) ----------
+const world = new THREE.Group(); scene.add(world); let venueBuilt = null, qualityBuilt = null, stadiumBusy = false;
+let stadiumQuality = (function () { try { return localStorage.getItem('ss_quality') || 'med'; } catch (e) { return 'med'; } })();
+function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+let stadiumPending = null;
+function buildWorld(C, vid) {
+  if (stadiumBusy) { stadiumPending = [C, vid]; return; } stadiumBusy = true; venueBuilt = vid; qualityBuilt = stadiumQuality; applyFmt(vid);
+  const done = () => { warmVenue(vid, qualityBuilt); stadiumBusy = false; const p = stadiumPending; stadiumPending = null; if (p && (p[1] !== venueBuilt || qualityBuilt !== stadiumQuality)) buildWorld(p[0], p[1]); };
+  if (url.has('oldground')) { buildStadium(THREE, world, scene, renderer, C, vid, stadiumQuality).then(done).catch(err => { console.error('stadium build failed', vid, err); done(); }); return; }
+  try { buildGround(C, vid); } catch (err) { console.error('ground build failed', vid, err); } done();
+}
+// the MM Studios ground (venue3d.js). Its shaders work in a Y-up world, so it has its own scene, drawn first with the game camera turned into
+// that frame (Z-up (x, y, z) -> Y-up (x, z, -y), which puts the batter's stumps at venue y -10.06 under t3(sim)); the game scene then draws
+// on top with the same view, so the depth buffer is shared. The venue's key light is mirrored into the game scene for the rabbits.
+const GROUND_OF = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', nets: 'nets', village: 'village', bridgetown: 'bridgetown' };
+const venueScene = new THREE.Scene(), venueCam = new THREE.PerspectiveCamera(40, 1, 0.1, 900), Q_YUP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), Q_ZUP = Q_YUP.clone().invert();
+const keyLight = new THREE.DirectionalLight(0xffffff, Math.PI); venueScene.add(keyLight, keyLight.target);
+const keyMirror = new THREE.DirectionalLight(0xffffff, Math.PI); keyMirror.visible = false; scene.add(keyMirror, keyMirror.target);
+let venue3 = null;
+function buildGround(C, vid) {
+  if (venue3) { venueScene.remove(venue3.group); venue3.dispose(); venue3 = null; }
+  while (world.children.length) world.remove(world.children[0]); // the old stadium, if one was built
+  venue3 = buildVenue(THREE, GROUND_OF[vid] || 'mcg', C, { scene: venueScene, renderer, keyLight, base: '../../smash/assets/venues/', boundary: C.boundaryR || 60, stumps: false, umpires: false,
+    tier: stadiumQuality === 'low' ? 'phone' : stadiumQuality === 'high' ? 'desktop' : matchMedia('(pointer: coarse)').matches ? 'phone' : undefined }); // v27.3 Settings > Stadium detail: Low = the phone venue, High = the full venue, Medium = the device's
+  venueScene.add(venue3.group); window.__venue3 = venue3; scene.fog = venueScene.fog; keyMirror.visible = true;
+  // QA perf: the cricket venue never moves an object after it is built (its update changes uniforms, visibility, the scoreboard and the
+  // net shape; only a change of ends turns it, which Sixes never does), so its matrices are set once here, not walked every frame
+  venueScene.updateMatrixWorld(true); venueScene.matrixWorldAutoUpdate = false;
+  for (const o of [_hemi0, sun]) o.visible = false; // the venue lights the scene (its key light, fog and clear colour)
+}
+window.__setStadiumQuality = (q) => { stadiumQuality = q || 'med'; try { localStorage.setItem('ss_quality', stadiumQuality); } catch (e) {} qualityBuilt = null; size(); };
+window.__getStadiumQuality = () => stadiumQuality;
+// v24 sweep: only rebuild when the venue or quality actually changed. The old version tore the stadium down and rebuilt it at
+// innings start even after the venue screen had already built it, which is what made the ground pop in under the first ball.
+window.__rebuildStadium = (C, vid) => { vid = vid || venueBuilt || C0.defaultVenue; if (vid === venueBuilt && qualityBuilt === stadiumQuality && (stadiumBusy || warmed[vid + '|' + stadiumQuality])) return; venueBuilt = null; qualityBuilt = null; buildWorld(C, vid); };
+// v24 preload/warm: after a build, upload every texture and compile every shader (renderer.compileAsync) before the scene is shown.
+const warmed = {}; let warmBusy = 0;
+function warmVenue(vid, q) { const key = vid + '|' + q; if (warmed[key]) return; warmBusy++;
+  const texs = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture) texs.add(v); } });
+  if (scene.background && scene.background.isTexture) texs.add(scene.background);
+  try { texs.forEach(t => renderer.initTexture(t)); } catch (e) {}
+  const vis = []; scene.traverse(o => { if (o.visible === false) { vis.push(o); o.visible = true; } }); // compile hidden actors (bowler kinds, fielders, clatter) too
+  const fin = () => { warmBusy--; if (venueBuilt === vid && qualityBuilt === q) warmed[key] = true; };
+  let pr; try { renderer.compile(scene, camera); pr = new Promise(r => setTimeout(r, 0)); /* sync compile under the veil: compileAsync races stadium rebuilds (three r169 checkMaterialsReady on disposed materials) */ } catch (e) { pr = Promise.resolve(); }
+  vis.forEach(o => { o.visible = false; }); // the program list is collected synchronously; restore visibility at once
+  Promise.race([pr, new Promise(r => setTimeout(r, 8000))]).then(fin, fin); }
+window.__sceneReady = () => { const G = window.__G, vid = (G && G.venue) || C0.defaultVenue; return !!(window.SCOUT_3D_READY && fieldDir && !stadiumBusy && venueBuilt === vid && qualityBuilt === stadiumQuality && warmed[vid + '|' + stadiumQuality]); };
+if (url.has('debug') || url.has('perf')) { window.__r3scene = scene; window.__r3venue = venueScene; }
+if (url.has('perf')) installPerfOverlay(renderer); // v27.2 the ?perf overlay (fps, frame time, draw calls) for real devices; the old ground builder used to start it
+window.__r3info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, texs: renderer.info.memory.textures, progs: renderer.info.programs ? renderer.info.programs.length : 0 });
+window.__warmState = () => ({ warmed: Object.keys(warmed), busy: stadiumBusy, venueBuilt, qualityBuilt, warmBusy });
+// veil: covers the pitch while the ground is building/warming once an innings has started (the sim is held, see main.js)
+const veil = document.createElement('div'); veil.id = 'ss-veil'; veil.innerHTML = '<div><div class="sp"></div>Rolling the pitch…</div>';
+veil.style.cssText = 'position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:#0A0805;color:#F2EBE8;font:600 15px Inter,system-ui,sans-serif;letter-spacing:.02em;transition:opacity .25s';
+{ const st = document.createElement('style'); st.textContent = '#ss-veil .sp{width:28px;height:28px;margin:0 auto 10px;border-radius:50%;border:3px solid rgba(255,84,8,.25);border-top-color:#FF5408;animation:ssv 0.8s linear infinite}@keyframes ssv{to{transform:rotate(360deg)}}'; document.head.appendChild(st); }
+addEventListener('DOMContentLoaded', () => document.body.appendChild(veil)); if (document.body) document.body.appendChild(veil);
+let veilOn = false; function setVeil(on) { if (on === veilOn) return; veilOn = on; if (on) { veil.style.display = 'flex'; veil.style.opacity = '1'; } else { veil.style.opacity = '0'; setTimeout(() => { if (!veilOn) veil.style.display = 'none'; }, 260); } }
+window.__veil = setVeil;
+setInterval(() => { const M = window.__scoutMenu, playing = M && M.state && M.state.screen === 'play'; setVeil(!!(playing && window.__sceneReady && !window.__sceneReady())); }, 100);
+window.createScoutMenu = createMenu;
+window.__venueVis = getVenueVis;
+window.__applyQualityToRenderer = (q) => applyQualityToRenderer(renderer, q || stadiumQuality);
+
+// ---------- actors (glTF rabbits preferred; procedural fallback until load finishes) ----------
+function blob(r, op) { const t = canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, `rgba(0,0,0,${op})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.position.z = 0.02; m.renderOrder = 1; return m; }
+function person(color) { const g = new THREE.Group(); const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.85, 4, 10), toon(color)); body.rotation.x = Math.PI / 2; body.position.z = 0.75; const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), toon(0xf0c8a0)); head.position.z = 1.55;
+  const ol = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.85, 4, 10), outlineMaterial(0x101830, 0.03)); ol.rotation.x = Math.PI / 2; ol.position.z = 0.75; const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.55, 3, 6), toon(color)); arm.position.set(0.3, 0, 1.2); g.add(body, ol, head, arm, blob(0.5, 0.35)); g.userData.arm = arm; return g; }
+let fieldDir = null, castDir = null, scout = null;
+let bowlerDir = null, fmtApplied = null;
+const hzTrack = { S: null, tick: 0, hz: 0, v: 0 }; // v26 shuffle velocity for the stepping feet
+// the ball: the kit's cricket ball for the ground and format (unlit, seam and stamp), a 1.5 px ring and a 6 px floor (SIXES-SPEC section 3)
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball);
+// v27.2 x-ray (as Smash 63383ec): where Scout or anyone stands between the camera and the ball, a see-through ball with a dark rim shows
+// through, so the ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
+{ const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));
+    m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); };
+  xray(0x0a0805, 0.55, 1.3, 10); xray(0xf2ebe8, 0.7, 1.0, 11); }
+const ballDeco = decorateBall(THREE, ball, { color: null, outline: CRICKET_BALL.red.outline }); const seam = { rotation: new THREE.Euler(), material: { color: new THREE.Color() } }; // the old seam ring is gone (the texture carries the seam)
+const ballShadow = blob(0.22, 0.85); scene.add(ballShadow);
+// one draw call for every player's blob shadow (phones: the draw-call budget). playerBlob(r) returns a stand-in Object3D that the
+// callers move and hide as before; syncBlobs() copies the visible stand-ins into the instanced mesh just before the render
+const blobProxies = [], _bm = new THREE.Matrix4(), _bs = new THREE.Vector3();
+const blobMesh = (() => { const t = canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), 24); m.renderOrder = 1; m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
+function playerBlob(r) { const o = new THREE.Object3D(); o.position.z = 0.02; o.userData.r = r; blobProxies.push(o); return o; }
+function syncBlobs() { let n = 0; for (const o of blobProxies) { if (!o.visible || !o.parent || n >= blobMesh.instanceMatrix.count) continue; _bm.compose(o.position, o.quaternion, _bs.copy(o.scale).multiplyScalar(o.userData.r)); blobMesh.setMatrixAt(n++, _bm); }
+  blobMesh.count = n; blobMesh.instanceMatrix.needsUpdate = true; window.__blobs = n; }
+// faint ball trail (Line of recent positions)
+const trailN = 22; const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 3), 3));
+const trailMat = new THREE.LineBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.45, depthWrite: false }); const ballTrail = new THREE.Line(trailGeo, trailMat); ballTrail.frustumCulled = false; scene.add(ballTrail);
+const trailBuf = [];
+// v27.2 the ball is drawn 1.6x real size (the Grok build's 0.058 m read), visual only: the sim keeps C.ballR; the soft floor sits on top
+const BALL_VIS = 1.6;
+// v27.2 the nets bowling machine at the bowler's crease, where the Grok nets ground had it; the nets show it while 'Machine' is on
+const netsMachine = buildMachine(THREE); netsMachine.position.copy(t3(0.6, C0.releaseY - 0.35, 0)); netsMachine.visible = false; scene.add(netsMachine);
+window.__netsSetMachine = on => { netsMachine.visible = !!on; };
+let scoutShadow = null; const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
+// the bowler's-end stumps: the kit set, static (the striker's end above keeps its physics for the bowled clatter). The kit is Y-up.
+const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group); if (matchMedia('(pointer: coarse)').matches) farStumps.group.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.BackSide) o.visible = false; });
+function bootActors() {
+  fieldDir = createFieldDirector(scene, C0, Sim, t3, playerBlob); window.__fieldDir = fieldDir;
+  castDir = createCastDirector(scene, C0, t3, playerBlob); window.__castDir = castDir;
+  bowlerDir = createBowler(scene, t3, playerBlob); window.__bowlerDir = bowlerDir;
+  scout = useScoutMesh() ? buildScoutMesh() : buildScout(); scene.add(scout.group);
+  scoutShadow = playerBlob(0.45); scene.add(scoutShadow);
+  if (rigReady()) { batter = makeRabbit(scene, 'scout'); scout.group.visible = false; if (window.__sixesWear) window.__sixesWear(); } // the new rig bats; the old rabbit only supplies the stance spot
+}
+// ---------- the batter on the shared rig: the stroke clip for the sim's stroke, timed by the sim, the bat warped onto the ball ----------
+let batter = null, batKey = '';
+const STROKE_CLIP = { fdef: 'fdef', bdef: 'bdef', straight: 'straight', cover: 'cover_drive', ondrive: 'ondrive', flick: 'flick', glance: 'glance', scoop: 'glance', bpunch: 'bpunch',
+  cut: 'cut', latecut: 'latecut', fcut: 'cut', pull: 'pull', hook: 'hook', slog: 'slog' };
+function strokeClip(sw, hx) { // the clip for a swing: the sim's grammar cell, else the drive family by aim and foot
+  let n = STROKE_CLIP[sw.gram]; if (!n) { const aim = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; n = hx < 0 ? (aim < -40 ? 'pull' : aim > 40 ? 'cut' : 'bpunch') : sw.loft > 0.5 ? 'slog' : aim > 25 ? 'cover_drive' : aim < -25 ? 'ondrive' : 'straight'; }
+  return hasClip(batter, n) ? n : 'cover_drive'; }
+function setBat(id) { if (!batter || !batter.socket || id === batKey) return; batKey = id; if (batter.bat) { batter.socket.remove(batter.bat); batter.bat.userData.dispose(); }
+  batter.bat = buildKitBat(THREE, id, { lod: matchMedia('(pointer: coarse)').matches ? 'lo' : 'hi' }); batter.socket.add(batter.bat); }
+const _cp = new THREE.Vector3(), runSt = { state: null, t0: 0, heading: Math.PI / 2 };
+// the striker running: run_bat at the sim's speed; run_turn when the sim turns him at the crease (the clip turns the root 180 degrees,
+// so the heading changes only when the sim runs him the other way); run_dive when the sim dives him for the line (lined up on the clip's launch)
+function runBatter(R, dt) {
+  const now = performance.now() / 1000, st = R.sState, ev = n => ((rigMeta().clips[n] || {}).events || {});
+  if (st !== runSt.state) { runSt.state = st; runSt.t0 = now; }
+  const el = now - runSt.t0, moving = Math.abs(R.sv) > 0.3; let clip, time;
+  if (st === 'turn' && hasClip(batter, 'run_turn')) { clip = 'run_turn'; time = Math.min(clipLen(batter, 'run_turn') - 0.01, (ev('run_turn').ground || { time: 0.33 }).time - 0.08 + el); } // the heading stays: the clip turns Scout; the new heading comes with the run state
+  else if (st === 'dive' && hasClip(batter, 'run_dive')) { clip = 'run_dive'; time = Math.min(clipLen(batter, 'run_dive') - 0.01, (ev('run_dive').launch || { time: 0.27 }).time + el); }
+  else { if (moving) runSt.heading = R.sv < 0 ? -Math.PI / 2 : Math.PI / 2; const rc = moving ? runCycle(batter, dt, Math.abs(R.sv), true) : null; clip = rc ? rc.clip : 'bat_stance'; time = rc ? rc.time : null; }
+  placeRabbit(batter, scout.group.position, runSt.heading); animate(batter, dt, { clip, time });
+}
+// Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
+// the gap from the bat's sweet spot to the ball, in metres (the mechanics bench, X2)
+window.__batGap = () => { if (!batter || !batter.rt) return null; return +batter.rt.sweetSpot('bat').distanceTo(ball.position).toFixed(3); }; // the bat's sweet spot (the point the warp puts on the ball)
+window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
+  for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && UNLOCKS.find(u => u.id === id); castItemOn(batter, U ? U.item : null, THREE, slot); } };
+function updateBatter(G, S, C, dt) {
+  const b = S.bat, sw = b.swing, hz = C.hz, meta = rigMeta(), heading = Math.PI / 2; // faces the bowler (world +Y)
+  setBat(C.batId || C0.batId);
+  const stance = scout.group.position; let x = stance.x, y = stance.y, clip = 'bat_stance', time = null, contact = null, warp = false;
+  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); return; } // running between the wickets
+
+  if (sw) {
+    clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz, pre = Math.min(tc, 0.35);
+    const P = G.predFor(b.hx, sw), cr = P && P.cross; // stand where the clip's own contact point meets the planned contact
+    // mechanics X2 (the Smash contactOf pattern): the clip's contact frame lands on the real contact (the hit's tick once it exists, the
+    // predicted crossing before), not on the swing's planned end, so a timing error no longer shifts the bat; the warp aims at the contact
+    // point, and a play-and-miss is not warped onto the passing ball
+    const cTick = S.hit ? S.hit.tick : cr ? cr.tick : sw.tick + dur * hz, dc = Math.max(0.05, (cTick - sw.tick) / hz), miss = !S.hit && S.tick > cTick + 2;
+    time = el < dc ? (tc - pre) + (el / dc) * pre : tc + (el - dc);
+    if (Math.abs(time - tc) < 0.25 && !miss) { const hp = S.hitAt; contact = hp ? t3(hp.x, hp.y, hp.z) : cr ? t3(cr.x, cr.y, cr.z ?? S.ball.z) : null; warp = !!contact; }
+    if (cr && cm.contact_point_gltf) { placeRabbit(batter, stance, heading); batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp);
+      const tgt = t3(cr.x, cr.y, 0), k = Math.min(1, Math.max(0, time / Math.max(0.01, tc - 0.15))), u = k * k * (3 - 2 * k); x += (tgt.x - _cp.x) * u; y += (tgt.y - _cp.y) * u; }
+  } else if (b.leave && hasClip(batter, 'leave')) { const ev = (meta.clips.leave.events || {}).ball_passes || { time: 0.63 }, P = G.predFor(b.hx), pass = P && P.cross ? P.cross.tick : b.leave.tick + 0.5 * hz;
+    clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
+  else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { clip = 'cover_drive'; time = Math.min(0.35, Math.max(0, (S.tick - S.releaseTick) / hz + 0.15) * 0.6); } // the backlift as the bowler lets go
+  const after = S.phase === 'done' && reactStart ? (performance.now() - reactStart) / 1000 : 0; // a six: the bat goes up once the stroke has finished
+  const celClip = (window.__sixesProgress && window.__sixesProgress.wearing('celebrate') === 'cel_jump') ? 'celebrate' : 'celebrate_bat'; // the six celebration from the locker
+  if (after > 0.9 && /SIX/.test((S.result && S.result.how) || '') && hasClip(batter, celClip)) { clip = celClip; time = Math.min(after - 0.9, 1.5); contact = null; warp = false; } // holds between the wave and the lower
+  placeRabbit(batter, { x, y, z: 0 }, heading);
+  const look = S.phase === 'runup' ? t3(0.6, -C.stumpsY, 1.8) : t3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z));
+  animate(batter, dt, { clip, time, contact, warp, look: sw ? null : look });
+  window.__batterDbg = { clip, time, warp, cur: batter.cur, gram: sw && sw.gram, swingTick: sw && sw.tick, tick: S.tick };
+  const R0 = S.phase === 'done' && S.result; faceMood(batter, dt, R0 && R0.out ? 'sad' : R0 && R0.runs >= 4 ? 'happy' : S.phase === 'runup' || S.phase === 'flight' ? 'focus' : null);
+}
+const contactMarker = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.8 })); contactMarker.visible = false; scene.add(contactMarker);
+// pose-viewer bat debug: drawn face normal (yellow), sim face normal (green), swing plane (blue disc)
+const faceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 0.45, 0xffd400, 0.09, 0.05), simArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 0.6, 0x22dd55, 0.07, 0.035);
+const planeDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+const planeRing = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 64), new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+for (const o of [faceArrow, simArrow, planeDisc, planeRing]) { o.visible = false; o.renderOrder = 5; scene.add(o); }
+function placeS(C, shift, root) { if (!scout) return; placeScout(scout, C, shift, root); if (scoutShadow) scoutShadow.position.set(scout.group.position.x, scout.group.position.y, 0.02); }
+
+// ---------- live game -> anim input ----------
+let beatS = null, beatT0 = 0; // renderer-local (never written into the sim)
+const springSt = { reset: true }; let springBall = null;
+const runV = { t: null, p: 0, v: 0, S: null }; // v23 run-velocity estimate (live track lags the sim tick)
+function runVel(R, t, S) { if (runV.S !== S) { runV.S = S; runV.t = null; runV.v = 0; }   if (runV.t == null) { runV.t = t; runV.p = R.s; return (runV.v = R.sv); } // finite difference of the runner position (R.sv is 0 at the live end of the track)
+  if (t > runV.t + 1e-6) { const v = (R.s - runV.p) / (t - runV.t); runV.v += (v - runV.v) * Math.min(1, (t - runV.t) / 0.06); runV.t = t; runV.p = R.s; } return runV.v; }
+let reactStart = null, lastPhase = null, lastBallId = null, lastT = performance.now();
+function liveInput(G, C) {
+  const S = G.S, hz = C.hz, sw = S.bat.swing, hx = S.bat.hx; const P = G.predFor(hx, sw);
+  // v18: the drawn contact uses the sim's own contact geometry (plane incl. grammar cuts + cramped front-foot cross-bat, bat's sweet height, face)
+  const errC = sw && P.cross ? P.cross.tick / hz - (sw.tick / hz + Sim.swingDur(C, sw.speed, S.bat.kit)) : 0;
+  const geom = sw && P.cross ? Sim.contactGeom(C, hx, S.bat.shift, sw, S.bat.kit, { x: P.cross.x, z: P.cross.z, vx: 0, vy: S.d.vy0 }, errC, S.d.bowler) : null;
+  const cpt = sw ? contactPoint(C, Sim.planeDist(C, hx), hx, S.bat.shift, sw.ax, sw.ay, P.cross ? P.cross.z : 0.5, geom) : null, contactSim = cpt && cpt.sim;
+  if (S !== lastBallId) { lastBallId = S; reactStart = null; scout.first = true; }
+  // v18 sim-driven running: replay the sim's runner track (it runs on past the gather to the throw's arrival) on the same visual clock as the fielders
+  const hasRun = S.hit && S.run && S.run.track && S.run.track.length && S.run.s.start != null;
+  if (hasRun) { const tick = S.phase === 'done' ? S.tick + (window.__runPost || 0) * hz : S.tick, R = Sim.runnerAt(S, tick); window.__runNow = R;
+    if (!reactStart) reactStart = performance.now(); const L = R.L; // v23: while the run is live the track's last key is behind the sim tick (runnerAt reports sv = 0); estimate v from the position history
+    const rv = runVel(R, tick / hz, S), home = R.end && Math.abs(rv) < 0.2;
+    return finishInput({ type: 'run', t: (tick - S.run.s.start) / hz, sim: { p: R.s, v: rv, state: R.sState, L, home } }); }
+  window.__runNow = null;
+  // v19 reactions + feel: admire a middled drive while it races away; grimace at a play-and-miss; edges make the blade buzz
+  const tSinceHit = S.hit ? (S.tick - S.hit.tick) / hz : 0, Dg = S.debug || {};
+  const buzz = S.hit && Dg.contact === 'EDGE' ? Math.max(0, 1 - tSinceHit / 0.3) : 0;
+  if (S.phase !== 'done' && S.hit && Dg.contact === 'SWEET' && (Dg.exitSpeed || 0) > 24 && /drive|punch/.test(Dg.shot || '')) return finishInput({ type: 'admire', t: Math.max(0, tSinceHit - 0.45) }, buzz);
+  const pj = !S.hit && S.ball.y < C.stumpsY ? Sim.projectToStumps(C, S.ball) : null, toStumps = pj && Math.abs(pj.x) < C.stumpHalfW + C.ballR && pj.z < C.stumpH; // v19 fix: a ball on its way into the stumps is bowled, not a play-and-miss
+  if (sw && !S.hit && !S.bat.leave && !toStumps && S.ball.y > C.stumpsY - 0.25 && !(S.result && S.result.out)) { if (beatS !== S) { beatS = S; beatT0 = performance.now(); } return finishInput({ type: 'beaten', t: (performance.now() - beatT0) / 1000 }, 0); }
+  let react = null; if (S.phase === 'done') { if (!reactStart) reactStart = performance.now(); const tr = (performance.now() - reactStart) / 1000; const r = S.result;
+    react = { type: r.out ? 'out' : r.runs === 6 ? 'six' : (S.hit && r.runs > 0) ? 'run' : 'none', t: tr }; if (react.type === 'none') react = null; }
+  return finishInput(react, buzz);
+  // v26 shuffle velocity (A/D steps) for the stepping feet: smoothed d(hz)/dt per sim tick
+  if (hzTrack.S !== S || S.tick < hzTrack.tick) { hzTrack.S = S; hzTrack.tick = S.tick; hzTrack.hz = S.bat.hz || 0; hzTrack.v = 0; }
+  else if (S.tick > hzTrack.tick) { const dt = (S.tick - hzTrack.tick) / hz, v = ((S.bat.hz || 0) - hzTrack.hz) / dt; hzTrack.v += (v - hzTrack.v) * Math.min(1, dt * 12); hzTrack.tick = S.tick; hzTrack.hz = S.bat.hz || 0; }
+  function finishInput(react, buzz = 0) { return { buzz, C, t: S.tick / hz, tB: S.releaseTick / hz, hx, hz: S.bat.hz, hzVel: hzTrack.v, shift: S.bat.shift, cross: P.cross ? { t: P.cross.tick / hz, z: P.cross.z } : null,
+    swing: sw ? { t: sw.tick / hz, dur: Sim.swingDur(C, sw.speed, S.bat.kit), ax: sw.ax, ay: sw.ay, speed: sw.speed, loft: sw.loft, gram: sw.gram, open: sw.open, plane: geom && geom.plane } : null, leave: S.bat.leave ? { t: S.bat.leave.tick / hz } : null, open: S.bat.open, contactSim, contactD: cpt && cpt.d, react, ballZ: P.cross ? P.cross.z : 0.4, aimPreview: G.aimW || null,
+    face: geom ? geom.face : null }; }
+}
+function classifyHoriz(C, hx, ax, ay) { const d = Math.abs(Math.atan2(ax, -ay) * 180 / Math.PI); return hx <= C.horizMaxHx && d >= C.horiz.minAngleDeg + Math.max(0, hx) * C.horizHxPenaltyDeg; }
+
+// ---------- pose viewer (P) ----------
+// v27.1: on the shared rig it plays the game's batting clips on Scout (N or ] next clip, [ next angle), the clip's contact point in yellow
+const VIEW_CLIPS = ['bat_stance', 'fdef', 'bdef', 'straight', 'cover_drive', 'ondrive', 'flick', 'glance', 'bpunch', 'cut', 'latecut', 'pull', 'hook', 'slog', 'leave', 'celebrate_bat', 'run_bat'];
+function viewerClip() { const L = VIEW_CLIPS.filter(c => batter && hasClip(batter, c)); return L.length ? L[viewer.i % L.length] : 'idle'; }
+function viewerRig(C, dt) {
+  const clip = viewerClip(), cm = rigMeta().clips[clip] || {}, len = clipLen(batter, clip), t = viewer.fixedT !== null && viewer.fixedT[0] !== 'c' ? Math.min(len, +viewer.fixedT) : ((performance.now() - viewer.t0) / 1000 * viewer.speed) % len;
+  setBat(C.batId || C0.batId); placeRabbit(batter, scout.group.position, Math.PI / 2); animate(batter, dt, { clip, time: t, look: t3(0.5, -C.stumpsY, 1.8) });
+  if (cm.contact_point_gltf) { batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp); contactMarker.position.copy(_cp); contactMarker.visible = true; } else contactMarker.visible = false;
+  return { clip, t, len, tc: cm.contact_time };
+}
+const VIEW = [ ['fdef', 1, 0.05, -1, 0.08, 0, 0.5], ['straight', 1, 0, -1, 0.85, 0, 0.45], ['cover', 1, 0.6, -0.8, 0.85, 0, 0.45], ['ondrive', 1, -0.35, -0.94, 0.85, 0, 0.45], ['flick', 0.8, -0.92, -0.4, 0.7, 0, 0.4],
+  ['loft', 1, 0.05, -1, 1, 1, 0.45], ['bdef', -1, 0.05, -1, 0.08, 0, 0.95], ['bpunch', -1, 0.3, -0.95, 0.65, 0, 0.9], ['cut', -1, 1, 0.1, 0.85, 0, 0.95], ['latecut', -1, 0.8, 0.6, 0.6, 0, 0.85], ['fcut', 0.6, 1, 0.1, 0.8, 0, 0.55],
+  ['pull', -1, -0.95, -0.3, 0.9, 0, 1.15], ['hook', -1, -0.9, -0.1, 0.9, 0, 1.55], ['leave', 1, 0, -1, 0, 0, 0.8] ];
+const ANGLES = [['broadcast front-on (behind bowler\'s arm)', [0.9, -53, 4.4], 4.2], ['side-on (point)', [6.4, -0.3, 1.5]], ['front (bowler)', [0.3, -6.8, 1.6]], ['behind', [0.6, 6.8, 2.0]], ['square leg', [-6.4, 0.3, 1.5]]];
+const label = document.createElement('div'); label.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);color:#fff;font:600 15px system-ui;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:6px;display:none;text-align:center;pointer-events:none;z-index:25'; document.body.appendChild(label);
+const viewer = { on: url.has('viewer'), i: 0, a: +(url.get('vangle') || 0), t0: performance.now(), fixedT: url.has('vt') ? url.get('vt') : null, speed: 0.3 };
+if (url.has('viewer')) { const k = VIEW.findIndex(v => v[0] === url.get('viewer')), kc = VIEW_CLIPS.indexOf(url.get('viewer')); if (k >= 0) viewer.i = k; if (kc >= 0) viewer.i = kc; } // a rig clip name (cover_drive) or an old shot name
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'p') { viewer.on = !viewer.on; viewer.t0 = performance.now(); }
+  if (viewer.on && (k === ']' || k === 'n')) { viewer.i = (viewer.i + 1) % VIEW.length; viewer.t0 = performance.now(); } if (viewer.on && k === '[') { viewer.a = (viewer.a + 1) % ANGLES.length; } });
+function viewerInput(C) { const [name, hx, ax, ay, speed, loft, bz] = VIEW[viewer.i]; const tB = C.runupS, st = C.runupS + 0.5, dur = Sim.swingDur(C, Math.max(0.05, speed)); const total = st + dur + 1.1;
+  let t = viewer.fixedT !== null ? (viewer.fixedT[0] === 'c' ? st + dur + (+viewer.fixedT.slice(1) || 0) : +viewer.fixedT) : ((performance.now() - viewer.t0) / 1000 * viewer.speed); if (viewer.fixedT === null && t > total) { viewer.t0 = performance.now(); t = 0; viewer.a = (viewer.a + 1) % ANGLES.length; if (viewer.a === 0) viewer.i = (viewer.i + 1) % VIEW.length; }
+  const leave = name === 'leave', gram = { fdef: 'fdef', bdef: 'bdef', cut: 'cut', latecut: 'latecut', fcut: 'fcut' }[name] || null, sw0 = { ax, ay, speed, loft, gram };
+  const geom = leave ? null : Sim.contactGeom(C, hx, 0, sw0, Sim.batKit(C), { x: C.batX, z: bz, vx: 0, vy: 30 }, 0);
+  const cpt = leave ? null : contactPoint(C, Sim.planeDist(C, hx), hx, 0, ax, ay, bz, geom), contactSim = cpt && cpt.sim;
+  return { C, t, tB, hx, hz: 0, shift: 0, cross: { t: st + dur, z: bz }, swing: leave ? null : { t: st, dur, ax, ay, speed, loft, gram, plane: geom.plane }, contactSim, contactD: cpt && cpt.d, react: null, ballZ: bz, face: geom ? geom.face : null, _name: name, _total: total };
+}
+
+// v24 perf: fielder rabbits are skinned meshes with frustumCulled = false (skinned bounds), plus a full skinned outline copy each.
+// Per frame: skip fielders outside the view frustum, and drop the outline pass beyond 30 m where it is under a pixel wide.
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 1.4); let _olCache = null; window.__lodStats = { culled: 0, noOutline: 0 };
+function lodFielders() { if (!fieldDir || !fieldDir.team) return; if (!_olCache) _olCache = fieldDir.team.map(f => { const ol = []; f.group.traverse(o => { if (o !== f.group && o.material && !Array.isArray(o.material) && o.material.side === THREE.BackSide) ol.push(o); }); return ol; });
+  camera.updateMatrixWorld(); _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); let cu = 0, no = 0;
+  fieldDir.team.forEach((f, i) => { const g = f.group; if (!g.visible) return; _sph.center.set(g.position.x, g.position.y, g.position.z + 0.8);
+    if (!_fr.intersectsSphere(_sph)) { g.visible = false; cu++; return; } const far = camera.position.distanceTo(_sph.center) > 30; for (const o of _olCache[i]) o.visible = !far; if (far) no++; });
+  window.__lodStats.culled = cu; window.__lodStats.noOutline = no; }
+function applyFmt(vid) { if (fmtApplied === vid || !bowlerDir || !castDir) return; fmtApplied = vid; const F = getFormat(vid); bowlerDir.setFormat(F); castDir.setFormat(F); setKit(scene, F.kit.fielder); const spec = cricketBallFor(GROUND_OF[vid] || 'mcg', F.format); ball.material.dispose(); ball.material = cricketBallMaterial(THREE, spec); ballDeco.setOutline(CRICKET_BALL[spec.colour === 'white' ? 'white' : 'red'].outline); }
+// ---------- frame ----------
+window.__render3d = (G, cam, C) => {
+  if (!scout || !fieldDir || !castDir) return;
+  const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; G.viewer = viewer.on;
+  if (venueBuilt !== (G.venue || C0.defaultVenue) || qualityBuilt !== stadiumQuality) buildWorld(C, G.venue || C0.defaultVenue);
+  const S = G.S; let inp, look;
+  if (viewer.on) { inp = viewerInput(C); }
+  else inp = liveInput(G, C);
+  if (S !== springBall) { springBall = S; springSt.reset = true; } const fr = springFrame(springSt, computeFrame(inp), dt); // v23: critically damped blend over keyframe/shot/state switches (pinned exact at contact)
+  placeS(C, inp.shift, fr.root);
+  if (viewer.on) { let A = ANGLES[viewer.a]; const r = rootSim(C, 0); if (url.has('vcam')) { const [az, h, d, fv] = url.get('vcam').split(',').map(Number), ar = az * Math.PI / 180; A = [`custom az ${az}°`, [Math.sin(ar) * d, -Math.cos(ar) * d, h], fv]; } camera.position.copy(t3(r.x + A[1][0], r.y + A[1][1], A[1][2])); camera.fov = A[2] || 40; camera.lookAt(t3(r.x + 0.25, r.y - 0.35, 0.95)); camera.updateProjectionMatrix();
+    contactMarker.visible = !!inp.contactSim; if (inp.contactSim) contactMarker.position.copy(t3(...inp.contactSim));
+    label.style.display = 'block'; if (batter) { const c = viewerClip(), cm = rigMeta().clips[c] || {}; label.innerHTML = `POSE VIEWER (P to exit): <b>${c}</b> on the Scout rig · ${ANGLES[viewer.a][0]} · slow ${viewer.speed}x${cm.contact_time != null ? ` · contact ${cm.contact_time.toFixed(2)} s` : ''}<br><span style="font-weight:400;font-size:12px">N or ] next clip · [ next angle</span>`; } else label.innerHTML = `POSE VIEWER (P to exit): <b>${inp._name === 'loft' ? 'lofted straight drive' : FAMILY_LABEL[fr.fam] || fr.fam}</b> · ${A[0]} · ${fr.phase} · t=${inp.t.toFixed(2)}s<br><span style="font-weight:400;font-size:12px">N / ] next shot · [ next angle · slow ${viewer.speed}×</span>`;
+    look = (inp.swing && inp.t > inp.swing.t - 0.1 && inp.contactSim) ? t3(...inp.contactSim) : t3(0.5, -C.stumpsY, 2.1); } // watch the bowler's hand, then the ball onto the bat
+  else { label.style.display = 'none'; contactMarker.visible = false; const p = cam.eye, q = cam.tgt; camera.position.copy(t3(p[0], p[1], p[2])); camera.fov = cam.fov; camera.up.set(...((window.__PRESETS && window.__PRESETS[G.camIdx] && window.__PRESETS[G.camIdx].top) ? [0, 1, 0] : [0, 0, 1])); camera.lookAt(t3(q[0], q[1], q[2])); camera.updateProjectionMatrix();
+    look = (S.phase === 'flight' || S.phase === 'runup') ? t3(S.ball.x, S.ball.y, S.ball.z) : (inp.contactSim ? t3(...inp.contactSim) : t3(S.ball.x, S.ball.y, S.ball.z)); }
+  if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); } // the shared rig
+  else if (batter && viewer.on) { scout.group.visible = false; batter.holder.visible = true; viewerRig(C, dt); } // v27.1 the pose viewer shows the same rig and clips as the game
+  else { scout.group.visible = true; if (batter) batter.holder.visible = false; if (scout.hero) idlePre(scout, fr, S, C); applyFrame(scout, fr, dt, look); if (scout.hero) idlePost(scout, fr, S, C, dt); } // v24 character layer (scout_idle.js)
+  const dbg = viewer.on && !batter && !url.has('nodbg'); // the swing plane and face arrows belong to the old rabbit's frame for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;
+  if (dbg && fr.contactBat) { const gq = scout.group.quaternion, toW = v => v.clone().applyQuaternion(gq).add(scout.group.position);
+    const strike = new THREE.Vector3(0, -fr.contactBat.d, 0).applyQuaternion(fr.bat.q).add(fr.bat.H), sW = toW(strike), nW = fr.faceN.clone().applyQuaternion(gq);
+    faceArrow.position.copy(sW); faceArrow.setDirection(nW); faceArrow.visible = true;
+    if (fr.simFaceN) { simArrow.position.copy(toW(fr.contactL)); simArrow.setDirection(fr.simFaceN.clone().applyQuaternion(gq)); simArrow.visible = true; }
+    const pl = fr.plane; for (const o of [planeDisc, planeRing]) { o.position.copy(toW(pl.pivot)); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), pl.A.clone().applyQuaternion(gq)); o.scale.setScalar(pl.r + 0.05); o.visible = true; }
+    const errDeg = fr.simFaceN ? fr.faceN.angleTo(fr.simFaceN) * 180 / Math.PI : 0, az = v => (Math.atan2(v.z, v.x) * 180 / Math.PI).toFixed(1), el = v => (Math.asin(Math.max(-1, Math.min(1, v.y))) * 180 / Math.PI).toFixed(1);
+    label.innerHTML += `<br><span style="font-weight:400;font-size:12px"><span style="color:#ffd400">■ bat face</span> az ${az(fr.faceN)}° el ${el(fr.faceN)}° · <span style="color:#22dd55">■ sim face</span> az ${fr.simFaceN ? az(fr.simFaceN) : '-'}° el ${fr.simFaceN ? el(fr.simFaceN) : '-'}° · Δ ${errDeg.toFixed(2)}° · <span style="color:#3aa0ff">■ swing plane</span></span>`; }
+  // fielders, bowler, ball (hidden in viewer)
+  { const k = live0 => live0 ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0; if (S.phase === 'done') window.__runPost = (window.__runPostS === S ? window.__runPost : 0) + k(!viewer.on); else window.__runPost = 0; window.__runPostS = S; }
+  const live = !viewer.on; const NETS = !!C.nets; const fo = NETS ? (fieldDir.team.forEach(f => { f.group.visible = false; if (f.shadow) f.shadow.visible = false; }), {}) : fieldDir.update(S, C, live ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0, { live, hideBehind: (G.camIdx || 0) <= 1, post: window.__FIELD_POST, dtVis: window.__FIELD_DT });
+  castDir.update(S, C, live ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0, { live, hideBehind: (G.camIdx || 0) <= 1, post: window.__FIELD_POST, run: window.__runNow, nets: NETS, umpire: !!window.__netsUmpire });
+  if (NETS) { // v20 nets: no fielders, no non-striker or square-leg umpire; bowler's-end umpire optional; bowling machine or rabbit bowler
+    const hide = o => { if (o && o.group) o.group.visible = false; }; hide(castDir.ns); hide(castDir.umpSq); if (!window.__netsUmpire) hide(castDir.umpBowl);
+  }
+  const vid = G.venue || C0.defaultVenue; applyFmt(vid);
+  const bfr = bowlerDir.update(S, C, live ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0, live && !(NETS && window.__netsMachine !== false), window.__BOWLER_KIND, window.__BOWLER_TR); window.__bowlerPhase = bfr && bfr.phase; if (window.__netsSetMachine) window.__netsSetMachine(NETS && window.__netsMachine !== false);
+  const showBall = live && (S.phase !== 'runup' || S.tick >= S.releaseTick); ball.visible = ballShadow.visible = showBall; ballTrail.visible = showBall && (S.phase === 'flight' || S.phase === 'hit');
+  if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(C.ballR, S.ball.z)));
+    // spin the seam (presentation only): backspin for pace, side spin by the wrist for spin, over-spin along the flight after the bat
+    { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1; if (S.hit) spinMesh(ball, B.vy / sp, B.vx / sp, 0, dt * 15); else if (S.d.kind === 'pace') spinMesh(ball, -1, 0, 0, dt * 20); else spinMesh(ball, 0, Math.sign(S.d.tell.wrist || 1), 0, dt * 18); }
+    ball.scale.setScalar(BALL_VIS); ballDeco.setResolution(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, innerHeight, C.ballR * BALL_VIS, { soft: true }));
+    // stronger contact shadow: larger & darker when ball is low so height reads against grass
+    ballShadow.position.set(ball.position.x, ball.position.y, 0.02); const h = Math.max(0, S.ball.z); ballShadow.scale.setScalar(1.15 + h * 0.22); ballShadow.material.opacity = Math.max(0.28, 0.92 - h * 0.16);
+    if (S.phase === 'flight' || S.phase === 'hit') { trailBuf.push(ball.position.x, ball.position.y, ball.position.z); while (trailBuf.length > trailN * 3) { trailBuf.shift(); trailBuf.shift(); trailBuf.shift(); }
+      const pos = ballTrail.geometry.attributes.position.array; pos.fill(0); for (let i = 0; i < trailBuf.length; i++) pos[i] = trailBuf[i]; // pad remainder with last
+      if (trailBuf.length >= 3) { const lx = trailBuf[trailBuf.length - 3], ly = trailBuf[trailBuf.length - 2], lz = trailBuf[trailBuf.length - 1]; for (let i = trailBuf.length; i < trailN * 3; i += 3) { pos[i] = lx; pos[i + 1] = ly; pos[i + 2] = lz; } }
+      ballTrail.geometry.attributes.position.needsUpdate = true; ballTrail.material.opacity = 0.2 + 0.35 * Math.min(1, trailBuf.length / (trailN * 3)); }
+    else trailBuf.length = 0;
+  } else trailBuf.length = 0;
+  // v16 bowled clatter: presentation-only stump/bail rigid bodies + hit-stop time curve (sim already finished, deterministic)
+  if (scout) setBatLivery(THREE, scout, C.batId || C0.batId); if (scout && scout.hero) setKitBrand(scout, C.batId || C0.batId);
+  const sfx = stumps.update(S, C, dt, live); if (sfx.ball && showBall) { ball.position.copy(t3(...sfx.ball)); ballShadow.position.set(ball.position.x, ball.position.y, 0.02); }
+  window.__timeFx = sfx.ts;
+  if (venue3) { venueCam.fov = camera.fov; venueCam.aspect = camera.aspect; venueCam.near = camera.near; venueCam.far = camera.far; venueCam.updateProjectionMatrix();
+    camera.updateMatrixWorld(); venueCam.position.copy(camera.position).applyQuaternion(Q_YUP); venueCam.quaternion.copy(Q_YUP).multiply(camera.quaternion); venueCam.updateMatrixWorld();
+    venue3.update(dt, { now, camera: venueCam, W: innerWidth, H: innerHeight });
+    keyMirror.position.copy(keyLight.position).applyQuaternion(Q_ZUP); keyMirror.color.copy(keyLight.color); keyMirror.intensity = keyLight.intensity;
+    const sc = C.nets ? 'NETS\nPRACTICE' : `SCOUT XI  ${G.runs}/${G.wkts}\n${Math.floor(G.ball / 6)}.${G.ball % 6} OVERS`; if (sc !== venue3._score) { venue3._score = sc; venue3.updateScoreboard(sc); }
+    if (S.phase === 'done' && S.result && venue3._cheer !== S) { venue3._cheer = S; if (/FOUR|SIX/.test(S.result.how || '')) venue3.cheer(1); else if (S.result.out && !C.nets) venue3.cheer(0.8); } }
+  else if (window.__netsFade) window.__netsFade(camera);
+  if (!NETS) lodFielders();
+  renderer.info.autoReset = false; renderer.info.reset(); // count both passes (__r3info is the whole frame)
+  syncBlobs();
+  if (venue3) { renderer.render(venueScene, venueCam); renderer.autoClear = false; renderer.render(scene, camera); renderer.autoClear = true; }
+  else renderer.render(scene, camera);
+  window.__lastFrame = { fam: fr.fam, phase: fr.phase };
+};
+window.SCOUT_3D_READY = false;
+function rewarm() { for (const k in warmed) delete warmed[k]; if (!stadiumBusy && venueBuilt) warmVenue(venueBuilt, qualityBuilt); } // actors arrived: compile their shaders too
+// the shared Scout rig and the old rabbit assets load together; the old rabbits stay as the fallback if the rig cannot load
+const rigLoad = loadRig('assets/scout/').catch(e => console.warn('[scout] shared rig not loaded, old rabbits only', e));
+const boot = () => rigLoad.then(() => { bootActors(); rewarm(); window.SCOUT_3D_READY = true; });
+loadScoutAssets('').then(boot).catch(err => { if (!String(err && err.message).startsWith('procedural default')) console.warn('[scout] glTF load failed, procedural fallback', err); boot(); });

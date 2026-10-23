@@ -331,7 +331,7 @@ Sixes goes first on the service (M3) because it has players today. Verification 
 
 ### Parody players and brand names
 
-- The legends are rabbit-name puns on real, living players (for example Bunny Borg, Martina Navrabbitova, Pete Hopras, Steffi Grass, Michael Chomp). The racquets are puns on Head, Wilson and Babolat. Sixes has the same pattern for cricket. A legal check is already flagged.
+- The legends are rabbit-name puns on real, living players (the current names are in `NAMES.md`). The racquets are puns on Head, Wilson and Babolat. Sixes has the same pattern for cricket. A legal check is already flagged.
 - A public leaderboard and share text spread these names further: "Steffi Grass" appears in every shared Smash result. Hold public share images and any paid promotion until the legal check is done. **Superseded 2026-10-21:** no legal check; the rule is now unique, funny and not repetitive (`NAMES.md`).
 - Keep every name in `config.js` (Smash already does), so a rename is a config change and a new deploy. Keep the share text built from those config names, never typed in.
 - MM Studios and MagicMarkets: all copy follows the MagicMarkets rules (no emoji, no em dashes, "MagicMarkets" one word). The core's share check enforces the first and last.
@@ -440,3 +440,63 @@ Nelson asked for the common core (daily challenges, accounts, social, brand) to 
 ### Platform decision (2026-10-22): leaving a ranked go ends it
 
 The Smash menus session found a dead end: after a reload during a ranked go, the title screen locked the daily for up to 30 minutes, and the game cannot resume a match in a new page. The Smash session left the rule to the platform owner. The rule is now: leaving a ranked go (a quit, a reload or a closed page) ends it at once, and it counts as it stood. The title screen does this for any go that is not running in the page; the server records it with `POST /daily/:game/leave`; the board shows it at once. A go left early never ranks as a win, and the server now checks every progress record. The 30-minute close stays as a backstop. Tests: conformance 56 pass, API 49 pass.
+
+## Verified scores status (2026-10-22)
+
+Built for Scout Smash (`api/_lib/replay/smash.js`), local only. A ranked Daily Tiebreak sent with its input log is re-run on the server with the game's own sim (`smash/config.js`, `sim.js`, `scoring.js`), following `smash/game.js`: the daily's first server, point p on seed (daily seed + (p - 1) x 7919), the match's kit and helper, and the server and side the score gives.
+
+| Result | Status | Board |
+|---|---|---|
+| The replay gives the same point log, score, winner and unforced errors | `verified` | shown, with a check mark |
+| The replay disagrees, or the log is malformed, truncated or slowed down | `flagged` (the reasons are stored) | hidden, "under review" for the player |
+| No input log (an old client), or the replay code itself fails | `submitted` (unverified) | shown, no mark |
+
+**Measured (this Mac, Node 23):** 0.6-0.9 s of CPU per Daily Tiebreak (about 2 ms per second of play; 10-12 points, 365-390 s of play). The input log is 11-14 KB of JSON (130-150 inputs). On Vercel's active-CPU pricing that is well under $0.001 per daily.
+
+**Tested** (`node api/replay-test.js`, 13 checks; `node api/test.js` adds 4 through the API): an honest log, an edited score, an edited error count, an edited input log, a truncated log, a slow-motion log (4x real time), malformed entries, ticks that run backwards, an unknown racquet, kit ids sent with the record, a second day with another opponent and helper, and a log from the real game: `smash/game.js` played a ranked daily in Chrome through its logged input queue, and Node replayed it to the same 5-7 (`api/fixtures/`).
+
+**Open points:**
+- **Slow motion** is caught only when each logged input carries a wall-clock `ms` stamp. Smash does not send `ms` yet (asked).
+- **Other browsers:** Safari and Firefox may round `Math.sin`, `Math.hypot` and similar at the last bit. Chrome and Node agree. A Safari log that drifts would be flagged, not lost: check one Safari log before launch, and add the `dmath` module if it drifts.
+- **Sim changes:** a change to the Smash sim breaks the replay of logs from before the change. The browser fixture test fails first. Before such a change goes live, give the sim a dated version, so a day replays with the sim it was played on.
+- **Sixes** is wired in too (2026-10-22): `api/_lib/replay/sixes.js` calls the Sixes session's `sixes/prototype/replay.js` and compares the ball log (runs, `W`, `W<n>`), runs, wickets and balls; the log checks and slow-motion check are shared (`api/_lib/replay/common.js`). Six Sixes checks pass on an innings with no batting inputs. A real innings from the browser (`api/fixtures/sixes-browser-2026-10-22.json`, 768 inputs with swings, 0/2 off 12) replays exactly, in about 3 ms of CPU. One Sixes finding from it: the game logged two inputs after the innings, numbered ball 0, which would have flagged an honest player's daily; the Sixes session fixed it (32c4c4b). (A second report, that `replayInnings` changed the shared config, was a mistake: `batId` is the config default, and the replay works on a copy.) A second real innings with runs (`api/fixtures/sixes-browser-runs.json`, 18/0 with three fours and a six) replays in about 20 ms; removing the swing of any scoring ball, or adding a six to a dot ball, is caught. `replay.js` now copies the config on every call, so an unknown ground cannot change the shared config. That innings scored no runs, so a fixture with runs and a run-out is asked for, to test swings.
+
+## M1 hub status (2026-10-22)
+
+The MM Studios hub (`index.html`, icons in `hub/`) is built and tested locally. Nothing is deployed.
+
+- **What it shows:** both games with their plate icons, today's daily for each (Smash: the opponent and the court; Sixes: the attack, the ground and the format), and a Play link (Practice after today's ranked go).
+- **Now (each game on its own address):** `<html data-links="urls">` links to https://scout-smash.vercel.app and https://scout-sixes.vercel.app. Each address has its own device storage, so a separate hub cannot read the games' streaks. It shows only what it knows: today's dailies and the links. It probes the API once, then stops.
+- **Later (one domain):** set `data-links="paths"`. The links become `/smash/` and `/sixes/`, the device streaks show (the MM Studios streak and one per game), and with the API next to it the hub also shows the boards (Today, Friends, Clubs, Week), the player's name and friend and club links.
+- **Checked** in the browser at phone size, in both modes (`?links=urls` forces the separate-address mode for a test).
+
+**What Nelson needs to decide when he picks the domain:**
+1. The domain (shortlist in "M0 status"); buying it on Vercel needs his yes, because it uses the card on file.
+2. Vercel Pro for the team (Hobby is for non-commercial use only).
+3. One Vercel project for the hub, the API and both games from this repo (recommended; the repo already has that layout), or a hub project that rewrites `/smash/` and `/sixes/` to the two game projects.
+4. A Neon Postgres database from the Vercel Marketplace (its terms need his acceptance), for `DATABASE_URL`.
+
+Then the work is mechanical: set `data-links="paths"`, put the hand-over page on the old game addresses (it moves the device data), and set `ALLOWED_ORIGINS` for the old addresses during the move.
+
+## Launch on mmstudios.games: ready, and the steps (2026-10-22)
+
+Nelson's decisions: the domain mmstudios.games; the Hobby plan for the playtest (Pro before any public promotion); Neon Postgres.
+
+**Ready and tested locally** (nothing deployed, bought or created):
+
+- **One Vercel project for the whole site** (the hub, the core, the API and both games), built from one commit by `tools/build_site.sh`. Each game is built by its own script in a clean worktree, with the API on and the hub's `/core/`. One project means the server's replay check always runs the same game code the players have. (A hub that proxies to the two game projects was considered and dropped: the replay could then run a different game version and flag honest players.) Tested: the built site, served locally with its API, loads the hub, `/smash/` and `/sixes/` with every file found, and both games use the API.
+- **The database:** `api/migrations/` (001: players, attempts, clubs, friends), applied in order and tracked in `schema_migrations`, on the API's first query (under a lock) and with `npm run migrate`. Tested on an empty and on an existing database.
+- **The hand-over:** the core moves a player's dailies, streaks and settings from a game's old address in the link's #fragment (`MMStudios.handover.go(...)` on the old address; the new page receives it at load). It never moves the player id, never overwrites, merges dailies by day, and accepts only the two old addresses. Tested across two local addresses.
+- **Environment variables:** `DATABASE_URL`, set by the Neon integration (the API also reads `POSTGRES_URL`). Nothing else is needed on one domain; `ALLOWED_ORIGINS` stays unset.
+
+**Nelson's steps, in order** (each is his action: buying, creating accounts, accepting terms, or changing account settings), **and what the platform session does after each:**
+
+| # | Nelson | Then the platform session |
+|---|---|---|
+| 1 | Confirm and buy mmstudios.games on Vercel (the game session is checking the price). | Nothing yet. |
+| 2 | Say yes to a new Vercel project, `mm-studios`, in "Nelson's projects" (Hobby). | Build the site, create the project from the build folder, and deploy a preview (previews stay behind Vercel's login). Report the preview address. |
+| 3 | In Vercel: project `mm-studios`, Storage, Create, Neon. Accept Neon's terms, pick the region (Singapore is closest to Hong Kong), connect it to Production and Preview, and turn on a separate database branch for previews if Neon offers it. | Read the variable names (`vercel env ls`), run `npm run migrate` on the database, redeploy the preview, and smoke-test it: a player, a ranked daily for each game, a verified replay, a board. Report the results. |
+| 4 | In Vercel: project `mm-studios`, Settings, Domains: add mmstudios.games (and www, sent to it). | Deploy to production, then check https://mmstudios.games, `/api/v1/health`, `/smash/` and `/sixes/` on a phone-size screen. |
+| 5 | Say yes to hand-over builds on the old addresses (scout-smash.vercel.app, scout-sixes.vercel.app), made by the game sessions. | Test a move from each old address with a real device's data. After 90 days the old addresses become plain redirects. |
+| 6 | Later, before any public promotion: Vercel Pro (Hobby is for non-commercial use). | Nothing. |
+

@@ -16,12 +16,14 @@ Sixes player names come from the `sixes` branch (worktree `~/scout-games-sixes`)
 
 | Name | What | Game | Brand |
 |---|---|---|---|
-| Dusty Moonballer | opponent | Smash | |
+| Tim Henmunch | opponent | Smash | |
 | Bjorn Boing | opponent | Smash | |
-| Martina Navrabbitova | opponent | Smash | |
-| Michael Chomp | opponent | Smash | |
+| Martina Netratilova | opponent | Smash | |
+| Novak Jogovic | opponent | Smash | |
 | Pete Hopras | opponent | Smash | |
 | Steffi Grass | opponent | Smash | |
+| Andy Furry | opponent | Smash | |
+| Lleyton Chewitt | opponent | Smash | |
 | Cabbagehead Speed MP 100 | racquet | Smash | Cabbagehead |
 | Wilsnout Pro Stalk 97 | racquet | Smash | Wilsnout |
 | Rabbolat Pure Hare-o 100 | racquet | Smash | Rabbolat |
@@ -40,12 +42,20 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | Glenn McGrass | bowler | Sixes | |
 | Dale Burrow | bowler | Sixes | |
 | Muttiah Muralitwitch | bowler | Sixes | |
+| Saqlain Mustard | bowler (club off-spin, Intermediate) | Sixes | |
+| Ajantha Mendisnack | bowler (mystery spin, Elite) | Sixes | |
+| Shoaib Akhtail | bowler (bouncers, Advanced) | Sixes | |
+| Monty Parsnipsar | bowler (off-spin at Nether Snuffling) | Sixes | |
+| Jack Leachberry | bowler (club off-spin at Nether Snuffling) | Sixes | |
+| Malcolm Marshmallow | bowler (express at Bridgetown) | Sixes | |
+| Joel Garnip | bowler (swing quick at Bridgetown) | Sixes | |
+| Courtney Wallflower | bowler (bouncers at Bridgetown) | Sixes | |
 | Jasprit Binkrah | bowler | Sixes | |
 | Shane Lawn | bowler | Sixes | |
 | Anil Crumble | bowler | Sixes | |
 | Wasim Hakram | bowler | Sixes | |
-| Jimmy Hopperson | bowler | Sixes | |
-| Curtly Ambrabbit | bowler | Sixes | |
+| Jimmy Andersprout | bowler | Sixes | |
+| Curtly Ambush | bowler | Sixes | |
 | Adam Gillettuce | fielder | Sixes | |
 | Mark Waughren | fielder | Sixes | |
 | Jonty Lopes | fielder | Sixes | |
@@ -85,6 +95,24 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | BUCKS red | ball (London NW8) | Sixes | BUCKS |
 | NETTLES | ball (nets) | Sixes | NETTLES |
 
+## Scout Sixes series (PROGRESSION.md section 7)
+
+The series, its fixtures and its titles, from `sixes/prototype/src/progress.js`.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| The Little Urn Series | series | Sixes | |
+| Throwdowns at dawn | fixture (London NW8) | Sixes | |
+| First morning | fixture (Nether Snuffling) | Sixes | |
+| Turning pitch | fixture (Kolkata) | Sixes | |
+| Swing and a prayer | fixture (London NW8) | Sixes | |
+| Dust bowl | fixture (Kolkata) | Sixes | |
+| The leg-spin riddle | fixture (Melbourne) | Sixes | |
+| Chin music | fixture (Bridgetown) | Sixes | |
+| The Boxing Day Brawl | fixture, the Super Over final (Melbourne) | Sixes | |
+| Machine breaker | title | Sixes | |
+| Keeper of the ashtray | title | Sixes | |
+
 ## What the check finds (2026-10-21, after the renames)
 
 `node tools/names-check.js --src ~/scout-games-sixes/sixes` passes: 61 names, no two the same, no shared word, no pun stem in more than two names, and every name is in the game files.
@@ -94,6 +122,9 @@ The renames that cleared the earlier problems:
 | Before | After | Why |
 |---|---|---|
 | Dusty Warren (Smash) | Dusty Moonballer | "Warren" was shared with Sixes |
+| Dusty Moonballer (Smash) | Tim Henmunch | Nelson's pick (2026-10-22): the legend must be clear at once |
+| Martina Navrabbitova (Smash) | Martina Netratilova | Nelson's pick (2026-10-22): a net joke for a serve-and-volley player; "rabbit" was a used stem |
+| Michael Chomp (Smash) | Novak Jogovic | Nelson's pick (2026-10-22): the victory jog |
 | Bunny Borg (Smash) | Bjorn Boing | the "bun" pun was in 13 names |
 | PENNY BUN (Smash clay ball) | PENNE ARRABBIATA | the "bun" pun |
 | Shane Warren (Sixes, bowler and fielder) | Shane Lawn (bowler), Merv Chews (fielder) | one name in two roles |

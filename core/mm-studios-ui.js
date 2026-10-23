@@ -36,7 +36,7 @@
     doc.addEventListener('keydown', key, true);
     if (typeof o.body === 'function') o.body(body, close); else if (o.body) body.append(typeof o.body === 'string' ? el(o.body) : o.body);
     doc.body.appendChild(wrap);
-    const first = body.querySelector('input, button'); if (first) setTimeout(() => first.focus(), 30);
+    const first = body.querySelector('input, button'); if (first) first.focus(); // at once: a fast Tab must not land behind the sheet
     return { el: wrap, body, close };
   }
   const field = (id, label, o) => `<div class="mms-field"><label for="${id}">${esc(label)}</label><input class="mms-input" id="${id}" ${o || ''}><p class="mms-error" data-err="${id}"></p></div>`;
@@ -136,13 +136,21 @@
   // ---- title screen: logo, daily card, "new to" card, one orange action, three buttons, three links, publisher ----
   function title(mount, o) {
     const g = G.get(o.game), store = o.store, conn = o.conn || (store && store.conn);
+    const born = Date.now(); let acted = false; // when this screen was made; set once the player taps an action on it
     function draw() {
+      // the keyboard focus survives a redraw: note the focused control by its data-* key and focus the same one after
+      const fa = doc.activeElement, fkey = fa && mount.contains(fa) ? [...fa.attributes].filter(x => x.name.startsWith('data-')).map(x => `[${x.name}${x.value ? `="${CSS.escape(x.value)}"` : ''}]`).join('') : '';
+      try { drawNow(); } finally { if (fkey) { const n = mount.querySelector(fkey); if (n) n.focus(); } }
+    }
+    function drawNow() {
       const key = M.dateKey();
       let live = !!store && store.state(key) === 'live';
       // A ranked go that is not running in this page (a reload, a new page, a quit) cannot resume: it ends now, as it stood.
       // A game that shows this screen as a pause menu passes onResume, and the main button goes back to the match.
       const resumable = live && o.onResume && store.running && store.running(key);
-      if (live && !resumable && store.leave) { store.leave(key); live = false; }
+      // a go that started after this screen was made was started from it (the late redraw after store.sync): never end that one
+      const L = live ? (store.live ? store.live() : store.local && store.local.live ? store.local.live() : null) : null, startedHere = !!L && L.at >= born;
+      if (live && !resumable && !startedHere && store.leave) { store.leave(key); live = false; }
       const rec = store ? store.record(key) : null;
       mount.innerHTML = '';
       const col = el(`<div class="mms mms-col" data-game="${g.id}"></div>`);
@@ -168,7 +176,9 @@
       if (rec && store && store.result) store.result(key).then(r => { const s = card.querySelector('[data-standing]'); if (s && r && r.total > 1) s.textContent = `beat ${r.percentile}%`; });
     }
     draw();
-    if (store && store.sync) store.sync(M.dateKey()).then(() => draw()).catch(() => {});
+    // the server's answer can arrive after the player has acted (up to the request timeout): then the screen is no longer theirs
+    mount.addEventListener('click', e => { if (e.target.closest('[data-play], [data-sec], [data-link], [data-new]')) acted = true; }, true);
+    if (store && store.sync) store.sync(M.dateKey()).then(() => { if (!acted) draw(); }).catch(() => {});
     return { refresh: draw };
   }
 
@@ -181,7 +191,7 @@
       <p class="mms-kicker">${esc(g.name)} #${rec.no}${DOT}Daily ${esc(g.mode)}${o.practice ? DOT + 'Practice' : ''}</p>
       <h1 class="mms-h1">${esc(head)}</h1><p class="mms-p">${esc(sub)}</p>
       <p class="mms-p mms-small">${esc(g.context(rec))}</p>
-      <p class="mms-result__strip" aria-label="Point by point">${esc(g.strip(rec))}</p>
+      <p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p>${g.stripText ? `<p class="mms-sr">${esc(g.stripText(rec))}</p>` : ''}
       <div data-pl></div>
       <div class="mms-result__meta" data-meta></div></section>
       <button class="mms-cta" data-share>${o.practice ? 'Share today\u2019s ranked result' : 'Share'}</button>
@@ -208,7 +218,7 @@
     const st = { game: o.game || games[0], scope: o.scope || 'today', club: null, division: null, weekGame: games.length > 1 ? 'all' : games[0] };
     const col = el('<div class="mms mms-col" style="width:100%"></div>'); mount.innerHTML = ''; mount.append(col);
     const tabs = (items, cur, attr, sub) => `<div class="mms-tabs${sub ? ' mms-tabs--sub' : ''}" role="tablist">${items.map(([id, label]) => `<button class="mms-tab" role="tab" aria-selected="${id === cur}" data-${attr}="${esc(id)}">${esc(label)}</button>`).join('')}</div>`;
-    const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.days} ${r.days === 1 ? 'day' : 'days'}` : esc(r.summary)}</span></li>`).join('');
+    const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.days} ${r.days === 1 ? 'day' : 'days'}` : esc(r.summary) + (r.verified ? ` <span class="mms-verified" title="Score checked by a replay">${icon('check')}<span class="mms-sr">checked</span></span>` : '')}</span></li>`).join('');
     let clubs = null;
     async function draw() {
       const g = st.scope === 'week' ? null : G.get(st.game), player = conn.identity.player();
@@ -304,7 +314,7 @@
 
   // ---- the scorebug numbers for a game that draws its HUD on a canvas (the same values as the --mms-bug-* tokens) ----
   const BUG = { plate: 'rgba(10,8,5,0.86)', line: 'rgba(242,235,232,0.14)', divider: 'rgba(242,235,232,0.1)', radius: 10, cellRadius: 7, tagRadius: 8, lineWidth: 1,
-    cream: '#F2EBE8', brown: '#0A0805', orange: '#FF5408', ink2: '#C2BAB8', ink3: '#877A78', font: '"MMS HUD", "Barlow Condensed", "Arial Narrow", sans-serif', tagFont: '"MMS Inter", Inter, system-ui, sans-serif' };
+    cream: '#F2EBE8', brown: '#0A0805', orange: '#FF5408', ink2: '#C2BAB8', ink3: '#A0938F', /* ink3: 4.8:1 on the plate over a bright court */ font: '"MMS HUD", "Barlow Condensed", "Arial Narrow", sans-serif', tagFont: '"MMS Inter", Inter, system-ui, sans-serif' };
 
   // ---- shared parts for game screens (classes in mm-studios.css) ----
   const ICONS = { back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', menu: 'M4 7h16M4 12h16M4 17h16', next: 'M9 5l7 7-7 7', check: 'M5 12l5 5 9-10',
@@ -344,8 +354,83 @@
     n.addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b && !b.disabled && o.onStep) o.onStep(+b.dataset.step); });
     return n;
   }
+  // a segmented choice with no tab panel (On/Off, 3D/2D): a radio group that looks like the tabs; arrow keys move and choose
+  function segmented(o) {
+    let value = o.value;
+    const n = el(`<div class="mms-tabs${o.sub ? ' mms-tabs--sub' : ''}" role="radiogroup" aria-label="${esc(o.label || '')}"></div>`);
+    const draw = () => { n.innerHTML = o.items.map(it => `<button type="button" class="mms-tab" role="radio" aria-checked="${it.id === value}" tabindex="${it.id === value ? 0 : -1}" data-seg="${esc(it.id)}">${esc(it.label)}</button>`).join(''); };
+    const pick = (id, focus) => { if (id === value) return; value = id; draw(); if (focus) n.querySelector(`[data-seg="${CSS.escape(id)}"]`).focus(); if (o.onChange) o.onChange(id); };
+    n.addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) pick(b.dataset.seg); });
+    n.addEventListener('keydown', e => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault();
+      const ids = o.items.map(it => it.id), i = ids.indexOf(value); pick(ids[(i + s + ids.length) % ids.length], true); });
+    draw(); Object.defineProperty(n, 'value', { get: () => value }); return n;
+  }
+  // stat tiles: statTiles([[value, label], ...]) builds the .mms-stats grid (three to a row)
+  const statTiles = items => el(`<section class="mms-stats">${items.map(([v, l]) => `<div class="mms-stat"><b>${esc(v == null ? '-' : v)}</b><span>${esc(l)}</span></div>`).join('')}</section>`);
+  // a daily calendar from store.stats(today).cal: one square per day, a legend with only the states the game uses
+  function calendar(cal, o) {
+    o = o || {}; const g = o.game ? G.get(o.game) : null, today = o.today || M.dateKey();
+    const NAME = { won: 'won', lost: 'lost', left: 'left early', played: 'played', none: 'not played' };
+    const states = g && !g.hasWins ? ['played', 'left', 'none'] : ['won', 'lost', 'left', 'none'], counts = {};
+    cal.forEach(c => { counts[c.state] = (counts[c.state] || 0) + 1; });
+    const day = k => new Date(Date.parse(k)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const summary = states.filter(s => counts[s]).map(s => `${counts[s]} ${NAME[s]}`).join(', ');
+    return el(`<div class="mms-calp"><div class="mms-cal" role="img" aria-label="Last ${cal.length} days: ${esc(summary)}">${cal.map(c => `<i class="${c.state}${c.key === today ? ' today' : ''}" title="${esc(day(c.key))}: ${NAME[c.state]}${c.rec && g ? DOT + esc(g.summary(c.rec)) : ''}"></i>`).join('')}</div>
+      <p class="mms-legend" aria-hidden="true">${states.map(s => `<span><i class="${s}"></i>${NAME[s][0].toUpperCase() + NAME[s].slice(1)}</span>`).join('')}</p></div>`);
+  }
   // drawn stars (no glyphs): stars(2) = two of three lit
   const stars = (on, of, big) => el(`<span class="mms-stars${big ? ' mms-stars--big' : ''}" role="img" aria-label="${on} of ${of || 3} stars">${Array.from({ length: of || 3 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`);
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, BUG };
+  // ---- progression (mm-studios-progress.js, PROGRESSION.md): the tour ladder, the achievements list, the locker, new awards ----
+  const dayShort = at => new Date(Date.parse(at)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  // the tour: rows [{ id, no, title, meta, desc, stars (0-3), state: 'won' | 'next' | 'locked', lock (why it is locked), chip }].
+  // Every row is a button; a locked row says what opens it and calls onLocked. The next stop has the orange edge.
+  function ladder(rows, o) {
+    o = o || {};
+    const n = el(`<ol class="mms-list mms-ladder" aria-label="${esc(o.label || 'Stops')}">${rows.map(r => `<li><button type="button" class="mms-opt mms-ladder__row mms-ladder__row--${r.state}" data-stop="${esc(r.id)}"${r.state === 'locked' ? ' aria-disabled="true"' : ''}${r.state === 'next' ? ' aria-current="step"' : ''}>
+        <span class="mms-ladder__no" aria-hidden="true">${esc(r.no)}</span>
+        <span class="mms-opt__t">${esc(r.title)}${r.chip ? `<span class="mms-ladder__chip">${esc(r.chip)}</span>` : ''}</span>
+        ${r.meta ? `<span class="mms-opt__m">${esc(r.meta)}</span>` : ''}
+        <span class="mms-opt__d">${esc(r.state === 'locked' && r.lock ? r.lock : r.desc || '')}</span>
+        <span class="mms-opt__r">${r.state === 'locked' ? '<span class="mms-ladder__lock">Locked</span>' : stars(r.stars || 0).outerHTML}</span></button></li>`).join('')}</ol>`);
+    on(n, '[data-stop]', 'click', (e, t) => { const r = rows.find(x => String(x.id) === t.dataset.stop); if (!r) return; if (r.state === 'locked') { if (o.onLocked) o.onLocked(r); } else if (o.onPick) o.onPick(r); });
+    return n;
+  }
+  // achievements: list from progress.list(): [{ id, name, text, secret, at }]. Earned ones first, then the rest in their order;
+  // a secret one shows as "Secret" until it is earned
+  function achievements(list, o) {
+    o = o || {}; const got = list.filter(a => a.at), rest = list.filter(a => !a.at);
+    const medal = on => `<span class="mms-medal${on ? ' on' : ''}" aria-hidden="true">${on ? icon('check') : ''}</span>`;
+    const row = a => { const hide = a.secret && !a.at;
+      return `<li class="mms-ach__row${a.at ? ' mms-ach__row--on' : ''}">${medal(!!a.at)}<span class="mms-ach__t"><b>${esc(hide ? 'Secret' : a.name)}</b><span>${esc(hide ? (o.secretText || 'Keep playing. This one is a surprise.') : a.text)}</span></span><span class="mms-ach__d">${a.at ? esc(dayShort(a.at)) : '<span class="mms-sr">Not earned yet</span>'}</span></li>`; };
+    return el(`<section class="mms-paper mms-ach"><div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">${esc(o.label || 'Achievements')}</span><span class="mms-tiny mms-ink-2">${got.length} of ${list.length}</span></div>
+      <ol class="mms-ach__list">${got.concat(rest).map(row).join('')}</ol></section>`);
+  }
+  // the locker: groups [{ slot, label, none (a label for "wear nothing", or omit), items: progress.locker() items }].
+  // Each group is a radio list; a locked item says how to earn it. onWear(slot, id or null).
+  function locker(groups, o) {
+    o = o || {};
+    const n = el('<div class="mms-locker"></div>');
+    groups.forEach(g => {
+      const items = (g.none ? [{ id: '', name: g.none, text: g.noneText || '', have: true, worn: !g.items.some(i => i.worn) }] : []).concat(g.items);
+      const box = el(`<div><p class="mms-kicker mms-locker__label">${esc(g.label)}<span class="mms-tiny">${g.items.filter(i => i.have).length} of ${g.items.length}</span></p>
+        <div class="mms-list" role="radiogroup" aria-label="${esc(g.label)}">${items.map(it => `<button type="button" class="mms-opt${it.have ? '' : ' mms-locker__locked'}" role="radio" aria-checked="${!!it.worn}" data-wear="${esc(it.id)}"${it.have ? '' : ' aria-disabled="true"'}>
+          <span class="mms-opt__t">${it.swatch ? `<span class="mms-locker__swatch" style="background:${esc(it.swatch)}" aria-hidden="true"></span>` : ''}${esc(it.name)}</span>
+          ${(it.have ? it.text : it.how) ? `<span class="mms-opt__d">${esc(it.have ? it.text : it.how)}</span>` : ''}
+          <span class="mms-opt__r">${it.have ? '<span class="mms-radio"></span>' : '<span class="mms-ladder__lock">Locked</span>'}</span></button>`).join('')}</div></div>`);
+      on(box, '[data-wear]', 'click', (e, t) => { const it = items.find(x => String(x.id) === t.dataset.wear); if (!it) return; if (!it.have) { if (o.onLocked) o.onLocked(it); return; } if (o.onWear) o.onWear(g.slot, it.id || null); });
+      box.querySelector('[role=radiogroup]').addEventListener('keydown', e => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault();
+        const bs = [...box.querySelectorAll('[data-wear]:not([aria-disabled])')], i = bs.indexOf(e.target.closest('[data-wear]')); const t = bs[(i + s + bs.length) % bs.length]; if (t) { t.focus(); t.click(); } });
+      const bs = [...box.querySelectorAll('[data-wear]')], cur = bs.find(b => b.getAttribute('aria-checked') === 'true') || bs.find(b => !b.hasAttribute('aria-disabled')); bs.forEach(b => { b.tabIndex = b === cur ? 0 : -1; });
+      n.append(box);
+    });
+    return n;
+  }
+  // new awards for a result card: [{ unlock (true for an unlock), name, text }]
+  function earned(list, o) {
+    o = o || {}; if (!list || !list.length) return null;
+    return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
+  }
+
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);

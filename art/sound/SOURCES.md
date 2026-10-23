@@ -84,7 +84,7 @@ The win and loss stings are the crowd (Nelson, 2026-10-23): no music file.
 
 | Shipped file | Made with | Licence |
 |---|---|---|
-| `smash/assets/audio/calls/{grass,hard,clay}.m4a` and `.json` | Kokoro-82M (hexgrad), ONNX build by thewh1teagle (`kokoro-v1.0.onnx`, `voices-v1.0.bin`), script `tools/make_calls.py`. Voices: grass `bf_isabella` and `bm_george`, hard `bm_fable` and `bm_lewis`, clay `ff_siwis` | Model and voices: Apache 2.0, commercial use allowed. The clips are our output. The model does not ship |
+| `smash/assets/audio/calls/{grass,hard,clay,nyc,carpet}.m4a` and `.json` | Kokoro-82M (hexgrad), ONNX build by thewh1teagle (`kokoro-v1.0.onnx`, `voices-v1.0.bin`), script `tools/make_calls.py`. Voices: grass `bf_isabella` and `bm_george`, hard `bm_fable` and `bm_lewis`, clay `ff_siwis`, nyc `af_heart` and `am_michael`, carpet `bf_emma` and `bm_daniel` | Model and voices: Apache 2.0, commercial use allowed. The clips are our output. The model does not ship |
 | `art/sound/sixes/calls/{kolkata,nw8,mcg}.m4a` and `.json` | The same model, script `tools/make_cricket_calls.py`. Voices: kolkata `hm_omega`, nw8 `bm_daniel`, mcg `bm_fable`, the appeal `bm_lewis` | Apache 2.0 |
 
 The text to phonemes step uses espeak-ng (GPL-3) through `espeakng-loader`, only on the Mac that makes the clips. Nothing from it ships.

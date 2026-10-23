@@ -11,11 +11,14 @@ from kokoro_onnx import Kokoro, EspeakConfig
 KDIR, EDIR, REPO = sys.argv[1], sys.argv[2], sys.argv[3]
 OUT = os.path.join(REPO, 'smash/assets/audio/calls')
 
-# the venues: the chair umpire, the line judge, the language (Nelson's picks, 2026-10-23)
+# the venues: the chair umpire, the line judge, the language (Nelson's picks for SW19, Melbourne and Paris, 2026-10-23;
+# New York and Stockholm are the sound session's picks, for Nelson to hear)
 VENUES = {
     'grass': {'umpire': 'bf_isabella', 'line': 'bm_george', 'lang': 'en-gb'},   # London SW19
     'hard':  {'umpire': 'bm_fable', 'line': 'bm_lewis', 'lang': 'en-gb'},       # Melbourne (the line voice plays the electronic line calls)
     'clay':  {'umpire': 'ff_siwis', 'line': 'ff_siwis', 'lang': 'fr-fr'},       # Paris, in French
+    'nyc':   {'umpire': 'af_heart', 'line': 'am_michael', 'lang': 'en-us'},     # New York, American English
+    'carpet': {'umpire': 'bf_emma', 'line': 'bm_daniel', 'lang': 'en-gb'},      # Stockholm: English, as at the indoor events (Kokoro has no Swedish voice)
 }
 EN = {'pts': ['love', 'fifteen', 'thirty', 'forty'], 'all': '{} all.', 'deuce': 'Deuce.', 'adv': 'Advantage, {}.', 'game': 'Game, {}.',
       'set': 'Game and set, {}.', 'match': 'Game, set and match, {}.', 'tiebreak': 'Tiebreak.', 'let': 'Let.', 'quiet': 'Quiet, please.',

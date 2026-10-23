@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "name": "scout-smash-field-editor",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": { "typescript": "6.0.3", "vite": "8.3.2", "vitest": "^3" }
+}

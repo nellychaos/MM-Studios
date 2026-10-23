@@ -8,14 +8,20 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const SOFT = { slice: 1, drop: 1, block: 1, volley: 1, lob: 1 };
   // each venue has its own crowd: a blend of the shared beds (level 0..1: 0.03 in a point, 0.3 between points, higher after a
-  // big point). SW19 is hushed and polite, Melbourne is lively, Paris is loud. The busy layer only comes in after big points.
+  // big point). SW19 is hushed and polite, Melbourne is lively, Paris is loud, New York is loudest, Stockholm is a small indoor hall.
+  // The busy layer only comes in after big points (New York keeps a little of it all the time).
   const VENUES = {
     grass: [{ name: 'crowd_bed_vintage', gain: v => 0.06 + 0.9 * Math.min(1, v * 1.5) }, { name: 'crowd_bed_short', gain: v => 0.25 * Math.min(1, v * 2), lp: 2500, rate: 0.97 },
       { name: 'crowd_bed_hot', gain: v => 0.35 * Math.pow(Math.max(0, v - 0.45) / 0.55, 1.5) }],
     hard: [{ name: 'crowd_bed', gain: v => 0.06 + 0.8 * Math.min(1, v * 1.5) }, { name: 'crowd_bed_short', gain: v => 0.35 * Math.min(1, v * 2) },
       { name: 'crowd_bed_hot', gain: v => 0.7 * Math.pow(Math.max(0, v - 0.4) / 0.6, 1.4) }],
     clay: [{ name: 'crowd_bed', gain: v => 0.08 + 0.9 * Math.min(1, v * 1.4), rate: 1.03 }, { name: 'crowd_bed_vintage', gain: v => 0.3 * Math.min(1, v * 2), rate: 1.05 },
-      { name: 'crowd_bed_hot', gain: v => 0.9 * Math.pow(Math.max(0, v - 0.35) / 0.65, 1.3) }]
+      { name: 'crowd_bed_hot', gain: v => 0.9 * Math.pow(Math.max(0, v - 0.35) / 0.65, 1.3) }],
+    // New York: the loudest crowd, never fully quiet; Stockholm: indoors, a small hall, close and muffled
+    nyc: [{ name: 'crowd_bed', gain: v => 0.12 + 0.9 * Math.min(1, v * 1.4), rate: 1.02 }, { name: 'crowd_bed_short', gain: v => 0.45 * Math.min(1, v * 2) },
+      { name: 'crowd_bed_hot', gain: v => 0.15 + 0.85 * Math.pow(Math.max(0, v - 0.3) / 0.7, 1.2) }],
+    carpet: [{ name: 'crowd_bed_short', gain: v => 0.06 + 0.8 * Math.min(1, v * 1.5), lp: 2200 }, { name: 'crowd_bed_vintage', gain: v => 0.3 * Math.min(1, v * 2), lp: 1800, rate: 0.96 },
+      { name: 'crowd_bed_hot', gain: v => 0.45 * Math.pow(Math.max(0, v - 0.45) / 0.55, 1.5), lp: 3000 }]
   };
 
   // the umpire's clips: line calls, then every score the game can reach. who: the opponent ids plus 'scout'.
@@ -107,13 +113,16 @@
     // bounce: each surface has its own sound. Clay is the hard bounce made dull, plus the grit of the code layer.
     A.bounce = (v, surface, o) => {
       if (!ok()) return; o = o || {};
+      if (surface === 'nyc') surface = 'hard'; // New York plays and sounds like hard court
       const at = now(), L = Math.min(1, 0.15 + v / 28), far = o.far ? 0.55 : 1, pan = o.pan || 0, r = rnd(0.95, 1.05) * (0.92 + 0.1 * clamp(v / 30, 0, 1)), dest = S.bus('sfx');
       let body = null;
       if (surface === 'grass') body = E.play('bounce_grass', { gain: 0.9 * L * far, rate: r, pan, lp: o.far ? 2500 : 0 }) || E.play('bounce_hard', { gain: 0.7 * L * far, rate: r * 0.75, pan, lp: 900 });
       else if (surface === 'clay') body = E.play('bounce_hard', { gain: 0.75 * L * far, rate: r * 0.82, pan, lp: 1500 });
+      else if (surface === 'carpet') body = E.play('bounce_hard', { gain: 0.7 * L * far, rate: r * 0.9, pan, lp: 1900 }); // indoor carpet: a dull, soft thud
       else body = E.play('bounce_hard', { gain: L * far, rate: r, pan, lp: o.far ? 3500 : 0 });
       const c = body ? 0.35 : 1;
       if (surface === 'grass') { S.burst(at, 'lowpass', 520, 0.8, 0.5 * L * far * c, 0.05, dest); S.tone(at, 'sine', 150, 90, 0.35 * L * far * c, 0.06, dest); }
+      else if (surface === 'carpet') { S.burst(at, 'lowpass', 760, 0.9, 0.45 * L * far * c, 0.04, dest); S.tone(at, 'sine', 210, 130, 0.35 * L * far * c, 0.05, dest); }
       else if (surface === 'clay') { S.burst(at, 'lowpass', 900, 0.6, 0.55 * L * far * c, 0.08, dest); S.burst(at + 0.005, 'bandpass', 3200, 1, 0.16 * L * far, 0.06, dest); S.tone(at, 'sine', 170, 110, 0.25 * L * far * c, 0.05, dest); }
       else { S.burst(at, 'bandpass', 1400, 1.5, 0.5 * L * far * c, 0.03, dest); S.tone(at, 'sine', 270, 180, 0.4 * L * far * c, 0.04, dest); }
     };
@@ -127,8 +136,10 @@
     A.fence = v => { if (!ok()) return; const at = now(), L = Math.min(1, 0.2 + v / 20); for (const f of [900, 1340, 2210, 3170]) S.tone(at, 'sine', f, f * 0.98, 0.12 * L, 0.35); S.burst(at, 'bandpass', 2500, 2, 0.35 * L, 0.09); };
     // the toss: a soft whoosh, and the crowd goes quiet for the serve
     A.toss = () => { if (!ok()) return; const at = now(); const f = S.burst(at, 'bandpass', 600, 1.5, 0.08, 0.22); f.frequency.exponentialRampToValueAtTime(1300, at + 0.22); E.crowdLevel(0.02, 0.25); };
-    A.squeak = (surface, hard) => { // shoes: squeak on hard court, scrape on clay, nothing on grass
+    A.squeak = (surface, hard) => { // shoes: squeak on hard court, scrape on clay, a whisper on carpet, nothing on grass
       if (!ok()) return; const at = now(); if (at - lastSqueak < 0.18) return; lastSqueak = at;
+      if (surface === 'nyc') surface = 'hard'; // New York sounds like hard court; carpet barely squeaks
+      if (surface === 'carpet') { S.burst(at, 'bandpass', 2400, 1.2, 0.04 * hard, 0.06); return; }
       if (surface === 'hard') { const o = S.tone(at, 'sine', 2100 + Math.random() * 300, 2900, 0.06 * hard, 0.09), ac = E.ctx(), vib = ac.createOscillator(); vib.frequency.value = 45; const vg = ac.createGain(); vg.gain.value = 120; vib.connect(vg); vg.connect(o.frequency); vib.start(at); vib.stop(at + 0.1); }
       else if (surface === 'clay') S.burst(at, 'bandpass', 1800, 0.8, 0.12 * hard, 0.18);
     };

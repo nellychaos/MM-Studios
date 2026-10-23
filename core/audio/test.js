@@ -72,9 +72,10 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
   const sfx = dir(path.join(ROOT, 'smash/assets/audio')).reduce((a, f) => a + sz(f), 0);
   const shared = dir(path.join(ROOT, 'core/audio/shared')).filter(f => !/crowd_bed|crowd_arrive/.test(f)).reduce((a, f) => a + sz(f), 0);
   const beds = ['crowd_bed', 'crowd_bed_short', 'crowd_bed_hot', 'crowd_arrive_0'].reduce((a, b) => a + sz(path.join(ROOT, 'core/audio/shared', b + '.m4a')), 0);
-  const calls = Math.max(...['grass', 'hard', 'clay'].map(v => sz(path.join(ROOT, 'smash/assets/audio/calls', v + '.m4a'))));
+  const venues = fs.readdirSync(path.join(ROOT, 'smash/assets/audio/calls')).filter(f => f.endsWith('.m4a'));
+  const calls = Math.max(...venues.map(v => sz(path.join(ROOT, 'smash/assets/audio/calls', v))));
   const total = sfx + shared + beds + calls;
-  ok(total < 1.5 * 1024 * 1024, `one Smash match loads ${(total / 1024 / 1024).toFixed(2)} MB of audio at most (target under 1.5 MB)`); }
+  ok(total < 1.5 * 1024 * 1024, `one Smash match loads ${(total / 1024 / 1024).toFixed(2)} MB of audio at most, with the largest of ${venues.length} umpires (target under 1.5 MB)`); }
 
 console.log(`\n${pass} passed, ${fail} failed (mm-studios-audio ${MA.version})`);
 process.exitCode = fail ? 1 : 0;

@@ -2,7 +2,7 @@
 // the playing surface gets material detail (grain, wear, mowing, marks), everything behind the fence is flat, cel shaded and
 // quieter the further it is from the ball. The module builds a whole venue as one group and gives the renderer its hooks.
 //   buildVenue(THREE, surfaceKey, cfg, opts) -> { group, props, update(dt, state), updateScoreboard(score), setNet, cheer(v), env, info, dispose }
-// surfaceKey: 'grass' | 'hard' | 'clay' (Smash) or 'kolkata' | 'nw8' | 'mcg' (the Sixes reference grounds; cfg may be {}).
+// surfaceKey: 'grass' | 'hard' | 'clay' | 'nyc' | 'carpet' (Smash) or 'kolkata' | 'nw8' | 'mcg' | 'nets' | 'village' | 'bridgetown' (Sixes; cfg may be {}).
 // Coordinates: the sim is x across, y along the court, z up. three.js is y up, so sim (x, y, z) -> (x, z, -y).
 // opts: { tier: 'phone' | 'desktop' (auto), base: asset folder, style: 'falloff' (default) | 'graphic' | 'real' (explorations),
 //         scene, renderer, keyLight (the venue sets fog, clear colour and the key light when they are given) }
@@ -51,6 +51,31 @@ const VENUES = {
     kit: { post: '#1f4532', chair: '#1f4532', bench: '#1f4532', kids: '#2a3a5e', umpire: '#e8e2d4', outline: '#2a140a' },
     boards: { bg: '#1f4532', fg: '#efe6d3' }, score: { bg: '#18382a', fg: '#f3ecdd', dim: '#9fb3a0', frame: '#c98a63' },
     roof: 'open', skyline: 'paris', flags: true
+  },
+  // added 2026-10-22 (more content): a daylight hard court and an indoor carpet court. tex: the detail and wear maps to use
+  nyc: {
+    city: 'NEW YORK', mood: 'hot hazy afternoon, roof open', bgL: 0.24, tex: 'hard', skyCol: '#59606f',
+    sky: { top: '#4f86c4', mid: '#9dbbd6', horizon: '#e6e1d2', cloud: '#f7f4ec', cloudShade: '#dedfe0', cover: 0.12, sun: '#fff1d0', stars: 0 },
+    sun: { dir: [0.62, 0.6, -0.5], color: '#fff1d8' }, air: '#dcd8cc', fog: [90, 300],
+    court: { surf: 1, a: '#5c4d96', b: '#5c4d96', out: '#3b6d6a', worn: '#6b5ca6', worn2: '#1c1c22', line: '#f3f1ea', stripe: 0, detailM: 1.2 },
+    shadow: { c: 4.5, soft: 0.3, k: 0.45 },               // the high west stand shades the far side line
+    stands: { seat: '#2a4f9a', seat2: '#2f58a8', riser: '#384561', aisle: '#6b7389', wall: '#1d2a4a', trim: '#c9cfdb', roof: '#d3d6dc', roofUnder: '#5b6070', rows: 24, rise: 0.5 },
+    crowd: [['#f1ede4', 4], ['#d7dbe2', 2], ['#7fa6d6', 2], ['#2f3b55', 2], ['#d98f8f', 1], ['#c9b48a', 1.5], ['#6a5a8a', 1], ['#3d4a3d', 1]],
+    kit: { post: '#252a40', chair: '#252a40', bench: '#252a40', kids: '#4a3d80', umpire: '#e8e2d4', outline: '#120d24' },
+    boards: { bg: '#241d45', fg: '#e9e4ff' }, score: { bg: '#14102b', fg: '#ffffff', dim: '#9a92c8', frame: '#c9cfdb' },
+    roof: 'ring', skyline: 'nyc', planes: true
+  },
+  carpet: {
+    city: 'STOCKHOLM', mood: 'indoor winter session', bgL: 0.12, indoor: true,
+    sky: { top: '#050608', mid: '#0b0d12', horizon: '#15171e', cloud: '#0b0d12', cloudShade: '#0b0d12', cover: 0, sun: '#000000', stars: 0 },
+    sun: { dir: [0.12, 1.0, 0.18], color: '#f3f5ff' }, air: '#0e1016', fog: [60, 170],
+    court: { surf: 1, a: '#2f6f73', b: '#2f6f73', out: '#2a3239', worn: '#3a7c80', worn2: '#1a1d22', line: '#f2f1ea', stripe: 0, detailM: 0.9, sheen: 0.12 },
+    shadow: null, pool: 0.32,
+    stands: { seat: '#1b1d24', seat2: '#1f2129', riser: '#2a2d36', aisle: '#3a3e48', wall: '#1a1c22', trim: '#d9c7a4', roof: '#0c0d11', roofUnder: '#0c0d11', rows: 16, back: '#c9b48e' },
+    crowd: [['#d9d6cf', 2], ['#9aa3b0', 2], ['#3b4252', 3], ['#1f2430', 3], ['#6f88a8', 1.5], ['#a8584f', 0.8], ['#e0d6c0', 1], ['#4a5a4a', 1]],
+    kit: { post: '#1a1c22', chair: '#1a1c22', bench: '#b9a47e', kids: '#2f6f73', umpire: '#e8e2d4', outline: '#05070a' },
+    boards: { bg: '#0b0d12', fg: '#7fe0e6' }, score: { bg: '#07080b', fg: '#ffffff', dim: '#7fa3a6', frame: '#d9c7a4' },
+    roof: 'indoor', skyline: null, rig: true
   }
 };
 // ---------------------------------------------------------------- the Sixes grounds: the same style on a cricket ground (SIXES-SPEC.md)
@@ -104,6 +129,31 @@ Object.assign(VENUES, {
     kit: { stumps: '#efe8d8', umpire: '#e8e2d4', outline: '#101a30', rope: '#efe9dc' },
     boards: { bg: '#1d2a48', fg: '#d9e6f5' }, score: { bg: '#121c33', fg: '#ffffff', dim: '#8fa6c8', frame: '#d9dde6' },
     skyline: 'melbourne', pylons: 6
+  },
+  // added 2026-10-22 (more content): an English village green and a Caribbean ground at sunset
+  village: {
+    sport: 'cricket', city: 'NETHER SNUFFLING', mood: 'village green, Sunday afternoon', bgL: 0.26, field: { rx: 50, ry: 54 }, ball: 'red', screen: '#f2efe6',
+    sky: { top: '#4f86c4', mid: '#9dbbd6', horizon: '#e6e6d8', cloud: '#f7f7f4', cloudShade: '#dfe5ea', cover: 0.3, sun: '#fff4dc', stars: 0 },
+    sun: { dir: [-0.55, 0.7, 0.45], color: '#fff3de' }, air: '#dcdcd0', fog: [120, 330], skyCol: '#45663f',
+    court: { surf: 3, a: '#5a9a42', b: '#67a84d', out: '#5a9a42', worn: '#bfae7c', worn2: '#7d6a45', line: '#f1f0ea', stripe: 2.4, detailM: 1.6, pitch: '#c4b07c', pitch2: '#a08a58', live: 0.5, circle: 0 },
+    shadow: null,
+    stands: { seat: '#3f7a35', seat2: '#478640', riser: '#3f7a35', aisle: '#3f7a35', wall: '#2f5a3c', trim: '#e9e3d0', roof: '#2f5a3c', roofUnder: '#2a2f2a', rows: 0, bank: '#5a9443' },
+    crowd: [['#f3efe6', 3], ['#d8cfbf', 2], ['#8fa9c8', 2], ['#c97f7f', 1], ['#3c4652', 1.5], ['#e2cf8a', 1], ['#6f8f6a', 1], ['#9a7fb0', 0.6]],
+    kit: { stumps: '#efe8d8', umpire: '#e8e2d4', outline: '#1d2a17', rope: '#efe9dc' },
+    boards: { bg: '#2c4a38', fg: '#ece6d2' }, score: { bg: '#20291e', fg: '#f4f1e8', dim: '#a8b89a', frame: '#cdb98f' },
+    bank: true, picnic: true, skyline: 'village', villagePav: true, oaks: true, scoreHut: true
+  },
+  bridgetown: {
+    sport: 'cricket', city: 'BRIDGETOWN', mood: 'T20 at sunset, lights on', bgL: 0.2, field: { rx: 64, ry: 68 }, ball: 'white', screen: '#101116',
+    sky: { top: '#5d6a9e', mid: '#a58fb0', horizon: '#f2c7a6', cloud: '#f6d9c4', cloudShade: '#b994a4', cover: 0.25, sun: '#ffcf94', stars: 0 },
+    sun: { dir: [0.8, 0.2, -0.55], color: '#ffd6b0' }, air: '#c49a9a', fog: [140, 380], skyCol: '#2c4a3a',
+    court: { surf: 3, a: '#4f9a3a', b: '#5cab44', out: '#4f9a3a', worn: '#c9b98a', worn2: '#8a7550', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#e0cfa0', pitch2: '#c2ad7a', live: 0.08, circle: 27.43 },
+    shadow: null, pool: 0.08,
+    stands: { seat: '#3b7f9a', seat2: '#4a8fa8', riser: '#d9d2c0', aisle: '#a8a294', wall: '#1f5a6a', trim: '#f2ece0', roof: '#e9a091', roofUnder: '#5a4a48', rows: 9, bank: '#4f9a3a' },
+    crowd: [['#f2ece0', 2.5], ['#3fa7d6', 2], ['#e76f8a', 1.5], ['#2a9d8f', 1.5], ['#8e5ea2', 1], ['#264653', 2], ['#d9c8a9', 1.5], ['#c1121f', 0.6]],
+    kit: { stumps: '#efe8d8', umpire: '#e8e2d4', outline: '#101a24', rope: '#f2ece0' },
+    boards: { bg: '#14324a', fg: '#ffe8c2' }, score: { bg: '#0f2436', fg: '#ffffff', dim: '#9fc3d8', frame: '#f2ece0' },
+    roof: 'canopy', skyline: 'caribbean', pylons: 4, sea: true, palms: true
   }
 });
 // ---------------------------------------------------------------- atmosphere: the one photoreal layer of the background (STYLE.md 4.1)
@@ -123,7 +173,14 @@ const ATMOS = {
   nets: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#c9d6de', sunColor: '#fff6e6',
     proc: { el: 0.9, turbidity: 2.5, rayleigh: 1.4, mie: 0.004, mieG: 0.85, cover: 0.3, sharp: 0.25, lum: 1.3, exposure: 0.45 } },
   mcg: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#c9d6de', sunColor: '#fff6e6', shadowK: 0.32, shadowSoft: 1.5,
-    proc: { el: 1.05, turbidity: 2.5, rayleigh: 1.4, mie: 0.004, mieG: 0.85, cover: 0.18, sharp: 0.25, lum: 1.3, exposure: 0.45 } }
+    proc: { el: 1.05, turbidity: 2.5, rayleigh: 1.4, mie: 0.004, mieG: 0.85, cover: 0.18, sharp: 0.25, lum: 1.3, exposure: 0.45 } },
+  // the new venues reuse the four photos with a grade (tint, saturation): no new downloads. Stockholm is indoors: no sky.
+  nyc: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#dcd8cc', sunColor: '#fff0d4', shadowK: 0.4, shadowSoft: 0.5, tint: [1.06, 1.0, 0.9], sat: 0.8,
+    proc: { el: 0.8, turbidity: 7, rayleigh: 1.2, mie: 0.012, mieG: 0.8, cover: 0.1, sharp: 0.3, lum: 1.2, exposure: 0.5 } },
+  village: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#dedfd4', sunColor: '#fff3de', tint: [1.04, 1.02, 0.95], sat: 1.05,
+    proc: { el: 0.75, turbidity: 3, rayleigh: 1.4, mie: 0.005, mieG: 0.85, cover: 0.35, sharp: 0.3, lum: 1.3, exposure: 0.45 } },
+  bridgetown: { photo: 'paris', az: 0.65, el: 0.209, air: '#b88b8c', sunColor: '#ffd4a8', tint: [1.1, 0.95, 0.92], sat: 1.25,
+    proc: { el: 0.18, turbidity: 4, rayleigh: 3.0, mie: 0.008, mieG: 0.88, cover: 0.35, sharp: 0.3, lum: 1.1, exposure: 0.42 } }
 };
 export const VENUE_KEYS = Object.keys(VENUES);
 // cricket balls: the same contrast rule, inverted for each colour
@@ -195,7 +252,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }));
 
   // ---- geometry builders: everything static is merged into a few meshes with vertex colours (one draw call per material)
-  const bucket = { fg: [], fx: [], bg: [] };   // fg turns with the ends (umpire side), fx never turns, bg is the bowl
+  const bucket = { fg: [], fx: [], bg: [] }; const flatGeos = [];   // flatGeos: every unlit flat-colour part (skyline, lamps, sightscreens): one mesh   // fg turns with the ends (umpire side), fx never turns, bg is the bowl
   const paint = (g, col) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const clean = g => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; };
   const put = (which, g, col, m) => { g = clean(g); if (m) g.applyMatrix4(m); bucket[which].push(paint(g, col)); return g; };
@@ -204,23 +261,25 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const cyl = (which, col, x, y, z, r, h, seg = 8, r2) => put(which, new THREE.CylinderGeometry(r2 ?? r, r, h, seg), col, M(x, y, z + h / 2));
   const ball = (which, col, x, y, z, r, sx = 1, sy = 1, sz = 1, seg = 8) => put(which, new THREE.SphereGeometry(r, seg, Math.max(4, seg >> 1)), col, M(x, y, z, 0, sx, sz, sy));
   // a quad strip from two rows of sim points with one colour per quad (flat shading suits the toon look)
-  function strip(which, A, B, cols, closed) {
+  function strip(which, A, B, cols, closed) { const g = stripGeo(A, B, cols, closed); bucket[which].push(g); return g; }
+  function stripGeo(A, B, cols, closed) {
     const P = [], Cc = [], n = A.length - (closed ? 0 : 1);
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % A.length, q = [A[i], B[i], B[j], A[j]].map(p => v3(p[0], p[1], p[2])), c = typeof cols === 'function' ? cols(i) : cols;
       for (const k of [0, 1, 2, 0, 2, 3]) { P.push(q[k].x, q[k].y, q[k].z); Cc.push(c.r, c.g, c.b); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals();
-    bucket[which].push(g); return g;
+    return g;
   }
 
   // ================================================================ 1. the court (one shader: surface, lines, wear, light)
   // opts.boundary (cricket): the rope is a circle of that radius (the sim's boundary), the ground a circle just outside it
   const BND = CR && opts.boundary > 0 ? opts.boundary : 0;
   const FX = CR ? (BND ? BND + 3 : V.field.rx) : K.fenceX, FY = CR ? (BND ? BND + 3 : V.field.ry) : K.fenceY, Lc = CR ? 10.06 : K.L;
-  const detail = tex('detail_' + (CR ? 'grass' : surfaceKey) + (phone ? '' : '_hi'), false, true);
+  const TK = V.tex || surfaceKey, IN = !!V.indoor;
+  const detail = tex('detail_' + (CR ? 'grass' : TK) + (phone ? '' : '_hi'), false, true);
   const pitchTex = CR ? tex('detail_pitch' + (phone ? '' : '_hi'), false, true) : detail;
-  const wear = tex(CR ? 'wear_pitch' : 'wear_' + surfaceKey, false, false); wear.wrapS = wear.wrapT = THREE.ClampToEdgeWrapping; wear.flipY = false;
+  const wear = tex(CR ? 'wear_pitch' : 'wear_' + TK, false, false); wear.wrapS = wear.wrapT = THREE.ClampToEdgeWrapping; wear.flipY = false;
   const sunV = new THREE.Vector3(...V.sun.dir).normalize();
   const sunEl = realSky ? (skyMode === 'procedural' ? AT.proc.el : AT.el) : null;
   if (sunEl != null && !AT.night && sunEl > 0) { const az = Math.atan2(sunV.z, sunV.x); sunV.set(Math.cos(az) * Math.cos(sunEl), Math.sin(sunEl), Math.sin(az) * Math.cos(sunEl)); }
@@ -233,13 +292,13 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     uShadow: { value: sh ? new THREE.Vector4(...new THREE.Vector2(sunV.x, -sunV.z).normalize().toArray(), sh.c, realSky && AT.shadowSoft ? AT.shadowSoft : sh.soft) : new THREE.Vector4(0, 0, 1e4, 1) }, uShadowK: { value: sh ? (realSky && AT.shadowK != null ? AT.shadowK : sh.k) : 0 }, uEnds: { value: 1 },
     tPitch: { value: pitchTex }, cP: { value: C(cs.pitch || cs.a) }, cP2: { value: C(cs.pitch2 || cs.a) }, uLive: { value: cs.live || 0 }, uCircle: { value: cs.circle || 0 },
     uCourt: { value: CR ? new THREE.Vector4(10.06, 1.32, 1.83, 1.22) : new THREE.Vector4(Lc, K.W, K.WD, K.svc) }, uFence: { value: new THREE.Vector2(FX, FY) }, uStripe: { value: cs.stripe }, uDetailK: { value: 1 / cs.detailM },
-    uPool: { value: V.pool || 0 }, ...fogU
+    uPool: { value: V.pool || 0 }, uSheen: { value: cs.sheen ?? 1 }, ...fogU
   };
   const courtMat = track(new THREE.ShaderMaterial({
     uniforms: courtU,
     vertexShader: `varying vec2 vP; varying vec3 vW;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D tDetail, tWear, tPitch; uniform vec3 cP, cP2; uniform float uLive, uCircle; uniform float uAmbK, uDirK; uniform float uSurf, uFlat, uShadowK, uEnds, uStripe, uDetailK, uPool, uFogN, uFogF;
+    fragmentShader: `uniform sampler2D tDetail, tWear, tPitch; uniform vec3 cP, cP2; uniform float uLive, uCircle; uniform float uAmbK, uDirK; uniform float uSurf, uFlat, uShadowK, uEnds, uStripe, uDetailK, uPool, uSheen, uFogN, uFogF;
       uniform vec3 cA, cB, cOut, cWorn, cWorn2, cLine, uSun, uSunC, uSky, uFogC; uniform vec4 uShadow, uCourt; uniform vec2 uFence;
       varying vec2 vP; varying vec3 vW;
       float bx(vec2 p, vec2 c, vec2 h) { vec2 d = abs(p - c) - h; return max(d.x, d.y); }
@@ -322,7 +381,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         vec2 ps = vP * uEnds; float shd = uShadowK * smoothstep(uShadow.z - uShadow.w, uShadow.z + uShadow.w, dot(ps, uShadow.xy));
         float ndl = max(dot(n, uSun), 0.0) / max(uSun.y, 0.35);
         vec3 light = fl > 0.5 ? vec3(1.0 - shd * 0.6) : uSky * uAmbK + uSunC * (uDirK * ndl * (1.0 - shd * 1.6));
-        if (uSurf > 0.5 && uSurf < 1.5) { vec3 vd = normalize(cameraPosition - vW); vec3 hv = normalize(vd + uSun); light += uSunC * pow(max(dot(n, hv), 0.0), 40.0) * (0.10 + w * 0.18) * dk; }
+        if (uSurf > 0.5 && uSurf < 1.5) { vec3 vd = normalize(cameraPosition - vW); vec3 hv = normalize(vd + uSun); light += uSunC * pow(max(dot(n, hv), 0.0), 40.0) * (0.10 + w * 0.18) * dk * uSheen; }
         light *= 1.0 + uPool * (1.0 - smoothstep(6.0, 26.0, length(vP * vec2(1.5, 1.0))));
         col *= light;
         float f = smoothstep(uFogN, uFogF, length(vW - cameraPosition)); col = mix(col, uFogC, f);
@@ -349,7 +408,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     const im = new THREE.InstancedMesh(g, m, n); im.count = 0; im.frustumCulled = false; group.add(im); return im;
   };
   const clay = cs.surf === 2;
-  const marks = decal('mark_clay', 48, clay ? '#6e2f16' : '#2a2a2a', clay ? 0.75 : 0.0);
+  const marks = clay ? decal('mark_clay', 48, '#6e2f16', 0.75) : null;   // ball marks show on clay only
   const feet = clay ? decal('foot', phone ? 120 : 240, '#7a3519', 0.42) : null;
   const slides = clay ? decal('mark_clay', 40, '#8f4222', 0.38) : null;
 
@@ -368,10 +427,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const cell = tex('net_cell', true, true); cell.anisotropy = phone ? 4 : 16;
   const netMat = track(new THREE.MeshBasicMaterial({ map: cell, color: C('#2a2a2c'), transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: 0.02 }));
   const netMesh = new THREE.Mesh(netGeo, netMat); netMesh.name = 'net'; netMesh.renderOrder = 2; group.add(netMesh);
-  // the white tape along the top and the centre strap (one toon strip, rebuilt in place when the net moves)
-  const tapeN = NX + 1, tapePos = new Float32Array(tapeN * 2 * 3 + 4 * 3), tIdx = [];
-  for (let i = 0; i < NX; i++) { const a = i * 2; tIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-  const sA = tapeN * 2; tIdx.push(sA, sA + 2, sA + 1, sA + 1, sA + 2, sA + 3);
+  // the white tape along the top, the centre strap, and a flat cap on the tape (so the Top camera, looking straight down, still sees the net line)
+  const tapeN = NX + 1, tapePos = new Float32Array(tapeN * 4 * 3 + 4 * 3), tIdx = [];
+  const sA = tapeN * 2, cA = sA + 4;
+  for (let i = 0; i < NX; i++) { const a = i * 2, c = cA + i * 2; tIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3, c, c + 2, c + 1, c + 1, c + 2, c + 3); }
+  tIdx.push(sA, sA + 2, sA + 1, sA + 1, sA + 2, sA + 3);
   const tapeGeo = track(new THREE.BufferGeometry()); tapeGeo.setAttribute('position', new THREE.BufferAttribute(tapePos, 3)); tapeGeo.setIndex(tIdx);
   const tapeMat = track(new THREE.MeshBasicMaterial({ color: layer('#f3f1ea', 0), side: THREE.DoubleSide }));
   const tapeMesh = new THREE.Mesh(tapeGeo, tapeMat); tapeMesh.frustumCulled = false; group.add(tapeMesh);
@@ -380,7 +440,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     for (let i = 0; i <= NX; i++) {
       const x = netBase[i * (NZ + 1) * 3], d = dfun ? dfun(x) : 0;
       for (let j = 0; j <= NZ; j++) { const v = j / NZ, prof = 0.45 * v + 0.75 * Math.sin(Math.PI * v); p.setZ(i * (NZ + 1) + j, -d * prof * 0.8); }
-      const h = topH(x), dz = -d * 0.45; tapePos.set([x, h, dz, x, h - 0.06, dz], i * 6);
+      const h = topH(x), dz = -d * 0.45; tapePos.set([x, h, dz, x, h - 0.06, dz], i * 6); tapePos.set([x, h, dz - 0.03, x, h, dz + 0.03], (cA + i * 2) * 3);
     }
     const dc = dfun ? dfun(0) : 0, dz = -dc * 0.45, dm = -dc * 0.8 * (0.45 * 0.5 + 0.75);
     tapePos.set([-0.025, netH, dz, -0.025, 0, 0, 0.025, netH, dz, 0.025, 0, 0], sA * 3);
@@ -417,7 +477,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
 
   // ================================================================ 4. the bowl: front walls, boards, stepped stands, the crowd
-  const S = V.stands, ROWS = phone ? Math.round(S.rows * 0.7) : S.rows, TREAD = CR ? 0.9 : 0.82, RISE = CR ? 0.5 : 0.44, Z0 = CR ? 1.0 : 1.25, R0 = CR ? (BND ? FX + 0.25 : Math.min(FX, FY) * 0.82) : 3.2;   // BND: corner radius = half size, a circle
+  const S = V.stands, ROWS = phone ? Math.round(S.rows * 0.7) : S.rows, TREAD = S.tread ?? (CR ? 0.9 : 0.82), RISE = S.rise ?? (CR ? 0.5 : 0.44), Z0 = CR ? 1.0 : 1.25, R0 = CR ? (BND ? FX + 0.25 : Math.min(FX, FY) * 0.82) : 3.2;   // BND: corner radius = half size, a circle
   const HX = FX + 0.25, HY = FY + 0.25;
   // a rounded rectangle around the court (an oval round a cricket field), offset o; the same number of points for every offset
   const ARC = CR ? (phone ? 10 : 16) : (phone ? 5 : 8), SIDE_X = BND ? 1 : CR ? 3 : 6, SIDE_Y = BND ? 1 : CR ? 3 : 12;
@@ -440,6 +500,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const isEnd = base0.map(p => Math.abs(p[0]) < HX - R0 - 0.01);
   const runs = keep => { const out = []; let cur = []; const start = base0.findIndex((p, j) => !keep(j)); for (let k = 1; k <= NP; k++) { const i = (start + k) % NP; if (keep(i)) cur.push(i); else if (cur.length) { out.push(cur); cur = []; } } if (cur.length) out.push(cur); return out; };
   const sub = (pts, idx) => idx.map(i => pts[i]);
+  // Bridgetown: no stand on the sunset side, so the sea shows past a low bank (isOpen marks those ring points)
+  const thSun0 = Math.atan2(-sunV.z, sunV.x), isOpen = i => !!V.sea && Math.abs(Math.atan2(Math.sin(Math.atan2(base0[i][1], base0[i][0]) - thSun0), Math.cos(Math.atan2(base0[i][1], base0[i][0]) - thSun0))) < 0.7;
+  const bowl = (A, B, cols) => { if (!V.sea) return strip('bg', A, B, cols, true); for (const run of runs(i => !isOpen(i))) strip('bg', sub(A, run), sub(B, run), k => typeof cols === 'function' ? cols(run[k]) : cols, false); };
   // aisles: every few points along the ring; portals (vomitories) on a few risers
   const isAisle = i => i % 7 === 3, isPortal = (i, r) => r === Math.round(ROWS * 0.45) && i % 7 === 0;
   const seat = layer(S.seat, 3), seat2 = layer(S.seat2, 3), riser = layer(S.riser, 3), aisle = layer(S.aisle, 3), dark = layer('#141414', 3).lerp(seat, 0.3);
@@ -455,13 +518,33 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
   for (let r = 0; r < ROWS; r++) {
     const o = r * TREAD, z = Z0 + r * RISE, A = ring(o), B = ring(o + TREAD);
-    strip('bg', at(A, z), at(B, z), i => isAisle(i) ? aisle : (r % 2 ? seat2 : seat), true);
-    strip('bg', at(B, z), at(B, z + RISE), i => isPortal(i, r) ? dark : isAisle(i) ? aisle : riser, true);
+    bowl(at(A, z), at(B, z), i => isAisle(i) ? aisle : (r % 2 ? seat2 : seat));
+    bowl(at(B, z), at(B, z + RISE), i => isPortal(i, r) ? dark : isAisle(i) ? aisle : riser);
   }
+  if (V.sea) { const b1 = layer(S.bank, 3), b2 = layer(S.bank, 3).multiplyScalar(1.08);   // the open side: a grass bank in mown bands
+    for (const run0 of runs(isOpen)) { const run = [(run0[0] - 1 + NP) % NP, ...run0, (run0[run0.length - 1] + 1) % NP], bands = k => (run[k] % 2 ? b1 : b2);
+      strip('bg', sub(at(ring(0), Z0), run), sub(at(ring(5), 1.6), run), bands, false); strip('bg', sub(at(ring(5), 1.6), run), sub(at(ring(14), 1.2), run), bands, false); } }
   const TOP_O = V.bank ? 14 : ROWS * TREAD, TOP_Z = V.bank ? 1.25 : Z0 + ROWS * RISE;
   // the back wall above the last row
-  if (!V.bank) { strip('bg', at(ring(TOP_O), TOP_Z), at(ring(TOP_O), TOP_Z + 1.6), layer(S.wall, 4), true);
-    strip('bg', at(ring(TOP_O), TOP_Z + 1.6), at(ring(TOP_O + 0.4), TOP_Z + 1.6), layer(S.trim, 4), true); }
+  if (!V.bank) { bowl(at(ring(TOP_O), TOP_Z), at(ring(TOP_O), TOP_Z + 1.6), layer(S.wall, 4));
+    bowl(at(ring(TOP_O), TOP_Z + 1.6), at(ring(TOP_O + 0.4), TOP_Z + 1.6), layer(S.trim, 4)); }
+  if (IN) {
+    // Stockholm (indoors): birch panels from the back wall to the ceiling, a ceiling that faces down only (the Top camera looks
+    // through it from above), a cyan LED ribbon round the bowl, and a light rig over the side and far fences (the near end stays clear)
+    const zC = TOP_Z + 7, birch = [layer(S.back, 4), layer(S.back, 4).multiplyScalar(0.9)];
+    strip('bg', at(ring(TOP_O), TOP_Z + 1.6), at(ring(TOP_O), zC), i => birch[i % 2], true);
+    const rim = ring(TOP_O + 0.4), P = [], ceil = layer(S.roof, 4);
+    for (let i = 0; i < NP; i++) { const a = rim[i], b = rim[(i + 1) % NP]; for (const q of [v3(0, 0, zC), v3(b[0], b[1], zC), v3(a[0], a[1], zC)]) P.push(q.x, q.y, q.z); }
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); cg.computeVertexNormals();
+    if (cg.attributes.normal.getY(0) > 0) { const pa = cg.attributes.position.array; for (let k = 0; k < pa.length; k += 9) for (let c = 0; c < 3; c++) { const t = pa[k + 3 + c]; pa[k + 3 + c] = pa[k + 6 + c]; pa[k + 6 + c] = t; } cg.computeVertexNormals(); }
+    bucket.bg.push(paint(cg, ceil)); cg.userData.side = -1;
+    flatGeos.push(stripGeo(at(ring(TOP_O - 0.02), TOP_Z + 2.3), at(ring(TOP_O - 0.02), TOP_Z + 2.8), C('#62d6dd').lerp(air, 0.15), true));
+    const zR = 12.5, bar = layer('#20232b', 2), lamps = [], lampC = C('#fffaf0');
+    for (const sx of [-1, 1]) { box('bg', bar, sx * (FX + 0.6), (FY - 6) / 2, zR, 0.35, FY + 6, 0.35); for (let y = -5; y <= FY; y += 2.2) lamps.push([sx * (FX + 0.6), y]); }
+    box('bg', bar, 0, FY + 0.6, zR, 2 * FX + 1.55, 0.35, 0.35); for (let x = -FX + 1; x <= FX - 1; x += 2.2) lamps.push([x, FY + 0.6]);
+    for (const [x, y] of lamps) { const g = new THREE.BoxGeometry(0.45, 0.3, 0.45); g.translate(x, zR - 0.3, -y); flatGeos.push(paint(clean(g), lampC)); }
+    for (const [x, y] of [[-(FX + 0.6), -5], [FX + 0.6, -5], [-(FX + 0.6), FY + 0.6], [FX + 0.6, FY + 0.6]]) cyl('bg', bar, x, y, zR, 0.05, zC - zR, 4);
+  }
 
   // ---- the crowd: Nelson's abstract dots, seated in rows, cel shaded, never the ball hue and never Scout orange
   const occ = phone ? 0.62 : (CR ? 0.78 : 0.84), step = CR ? (phone ? 1.1 : 0.85) : (phone ? 0.62 : 0.5);
@@ -469,13 +552,34 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   for (let r = 0; r < ROWS; r++) {
     const pts = ring(r * TREAD + TREAD * 0.58), z = Z0 + r * RISE + 0.36;
     for (let i = 0; i < NP; i++) {
-      if (isAisle(i)) continue;
+      if (isAisle(i) || isOpen(i) || isOpen((i + 1) % NP)) continue;
       const a = pts[i], b = pts[(i + 1) % NP], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(len / step)); if (len < 0.01) continue;
       for (let k = 0; k < n; k++) {
         const id = r * 10007 + i * 131 + k; if (rnd(id) > occ) continue;
         const t = (k + 0.5) / n + (rnd(id + 7) - 0.5) * 0.3 / n;
         seatsXYZ.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z + (rnd(id + 3) - 0.5) * 0.08]);
         seatsCol.push(pickWeighted(V.crowd, rnd(id + 11)));
+      }
+    }
+  }
+  if (V.picnic) {
+    // the village: spectators on the bank in deckchairs and on rugs, thin and never behind the sightscreens
+    const bz = o => o < 4 ? o / 4 * 0.8 : o < 9 ? 0.8 + (o - 4) / 5 * 0.7 : 1.5 - (o - 9) / 5 * 0.25;
+    const canvas = ['#2f6f9e', '#c74a4a', '#e9d7a8', '#3f7f5a', '#f2efe6'].map(c => layer(c, 3)), frame = layer('#8a6a48', 3);
+    for (const o of [1.6, 3.2, 5.4]) { const pts = ring(o);
+      for (let i = 0; i < NP; i++) {
+        const a = pts[i], b = pts[(i + 1) % NP], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(len / 1.7);
+        for (let k = 0; k < n; k++) {
+          const id = 70001 + Math.round(o * 10) * 977 + i * 131 + k; if (rnd(id) > (phone ? 0.22 : 0.32)) continue;
+          const t = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = bz(o);
+          if (Math.abs(x) < 9 && Math.abs(y) > HY - 3) continue;
+          const chair = rnd(id + 5) < 0.55, yaw = Math.atan2(-x, -y);
+          seatsXYZ.push([x, y, z + (chair ? 0.55 : 0.32)]); seatsCol.push(pickWeighted(V.crowd, rnd(id + 11)));
+          if (chair) { const ry = Math.atan2(-x, y), cc = canvas[Math.floor(rnd(id + 9) * canvas.length)], q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45, ry, 0, 'YXZ'));   // faces the pitch, leans back
+            put('bg', new THREE.BoxGeometry(0.6, 0.75, 0.06), cc, new THREE.Matrix4().compose(v3(x - Math.sin(yaw) * 0.32, y - Math.cos(yaw) * 0.32, z + 0.55), q, new THREE.Vector3(1, 1, 1))).userData.side = sideOf(x, y);
+            box('bg', cc, x, y, z + 0.28, 0.6, 0.5, 0.05, ry).userData.side = sideOf(x, y);
+          } else if (rnd(id + 13) < 0.5) box('bg', canvas[Math.floor(rnd(id + 17) * canvas.length)], x + 0.4, y, z, 1.4, 1.2, 0.03).userData.side = sideOf(x, y);   // a rug
+        }
       }
     }
   }
@@ -588,28 +692,40 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   {
     // one board at the far end, fixed (it does not turn with the ends: the near end must stay clear for the cameras)
     if (!V.noScore) {
-    const sw = CR ? 16 : 9.0, shh = CR ? 5 : 2.8, yE = HY + TREAD * Math.round(ROWS * 0.55), zE = Z0 + RISE * ROWS + 0.6, zM = Z0 + RISE * Math.round(ROWS * 0.55);
-    const p = track(new THREE.PlaneGeometry(sw, shh)); p.translate(0, zE + shh / 2, -yE);
+    // the village has a timber score hut on the bank, beside the far sightscreen
+    const hut = V.scoreHut, sw = hut ? 7 : CR ? 16 : 9.0, shh = hut ? 2.6 : CR ? 5 : 2.8, xS = hut ? -16 : 0;
+    const yE = hut ? HY + 10 : HY + TREAD * Math.round(ROWS * 0.55), zE = hut ? 2.3 : Z0 + RISE * ROWS + 0.6, zM = Z0 + RISE * Math.round(ROWS * 0.55);
+    const p = track(new THREE.PlaneGeometry(sw, shh)); p.translate(xS, zE + shh / 2, -yE);
     const sb = new THREE.Mesh(p, track(new THREE.MeshBasicMaterial({ map: scoreTex }))); sb.name = 'scoreboard'; group.add(sb); farEnd.push(sb);
-    const fr = [paint(clean(new THREE.BoxGeometry(sw + 0.4, shh + 0.6, 0.4)).applyMatrix4(M(0, yE + 0.25, zE + shh / 2)), layer(V.score.frame, 3))];
-    for (const s of [-1, 1]) fr.push(paint(clean(new THREE.BoxGeometry(0.3, zE - zM, 0.3)).applyMatrix4(M(s * 3.2, yE + 0.4, zM + (zE - zM) / 2)), layer(S.wall, 3)));
-    const frGeo = track(mergeGeometries(fr)); frGeo.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(frGeo.attributes.position.count).fill(-1), 1));
-    const frame = new THREE.Mesh(frGeo, matBG); frame.name = 'scoreboard_frame'; group.add(frame); farEnd.push(frame);
+    if (hut) { const wood = layer('#8c6a4a', 3), roofG = new THREE.CylinderGeometry(2.4, 2.4, sw + 1.6, 3); roofG.rotateX(-Math.PI / 2); roofG.rotateY(Math.PI / 2);
+      box('bg', wood, xS, yE + 1.45, 1.45, sw + 0.8, 2.8, shh + 1.8); put('bg', roofG, layer('#2f5a3c', 3), M(xS, yE + 1.45, 1.45 + shh + 1.8 + 0.5, 0, 1, 0.42, 1)); }
+    else for (const s of [-1, 1]) box('fx', layer(S.wall, 3), s * 3.2, yE + 0.4, zM, 0.3, 0.3, zE - zM);   // the posts (the canvas draws the frame)
     }
   }
 
   // ================================================================ 5. venue signatures: roof, ivy, flowers, flags, trees, floods
   const roofC = layer(S.roof, 4), underC = layer(S.roofUnder, 4);
-  if (V.roof === 'truss' || V.roof === 'arch') {
+  if (V.roof === 'truss' || V.roof === 'arch' || V.roof === 'ring') {
     // a cantilever canopy over the upper rows of the side stands: fascia, underside, and a light truss rhythm
-    const z1 = TOP_Z + 2.4, inner = TOP_O - (V.roof === 'arch' ? 7.5 : 5.5);
+    // ('ring', New York: the deep, high frame of an open retractable roof)
+    const z1 = TOP_Z + (V.roof === 'ring' ? 4.5 : 2.4), inner = TOP_O - (V.roof === 'arch' ? 7.5 : V.roof === 'ring' ? 11 : 5.5);
     for (const run of runs(i => !isEnd[i])) {
       const A = at(sub(ring(TOP_O + 0.4), run), z1), B = at(sub(ring(inner), run), z1 - 0.25), B2 = at(sub(ring(inner), run), z1 - 1.1);
       strip('bg', B, A, roofC, false); strip('bg', A.map(p => [p[0], p[1], p[2] - 0.35]), B, underC, false);
       strip('bg', B2, B, i => (run[i] % 3 === 0 ? layer(S.trim, 4) : roofC), false);
-      for (const i of run) if (i % (V.roof === 'arch' ? 2 : 3) === 0) { const a = ring(TOP_O)[i], b = ring(inner)[i]; put('bg', new THREE.CylinderGeometry(0.06, 0.06, 1, 4), layer(S.trim, 4), lineM(a[0], a[1], TOP_Z + 1.6, b[0], b[1], z1 - 1.1)); }
+      for (const i of run) if (i % (V.roof === 'truss' ? 3 : 2) === 0) { const a = ring(TOP_O)[i], b = ring(inner)[i]; put('bg', new THREE.CylinderGeometry(0.06, 0.06, 1, 4), layer(S.trim, 4), lineM(a[0], a[1], TOP_Z + 1.6, b[0], b[1], z1 - 1.1)); }
     }
     // the roof shades the top rows
+  }
+  if (V.roof === 'canopy') {
+    // Bridgetown: pastel canopies on thin posts over the side stands, one colour for each bay
+    const z1 = TOP_Z + 3.0, inner = TOP_O - 4.6, r0 = Math.round(inner / TREAD), pastel = ['#e9a091', '#9fd8cb', '#f3e2a6', '#a9c6ea', '#e8b4cf'].map(c => layer(c, 4));
+    for (const run of runs(i => !isEnd[i] && !isOpen(i))) {
+      const A = at(sub(ring(TOP_O + 0.5), run), z1), B = at(sub(ring(inner), run), z1 - 0.8);
+      strip('bg', B, A, i => pastel[Math.floor(run[i] / 3) % pastel.length], false);
+      strip('bg', A.map(q => [q[0], q[1], q[2] - 0.15]), B.map(q => [q[0], q[1], q[2] - 0.15]), underC, false);
+      for (const i of run) if (i % 3 === 0) { const b = ring(inner + 0.3)[i], zb = Z0 + r0 * RISE; cyl('bg', layer(S.trim, 4), b[0], b[1], zb, 0.07, z1 - 0.8 - zb, 5); }
+    }
   }
   function lineM(x0, y0, z0, x1, y1, z1) { const a = v3(x0, y0, z0), b = v3(x1, y1, z1), d = b.clone().sub(a), l = d.length(); return new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, l, 1)); }
   let lightsMesh = null;
@@ -617,7 +733,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // Melbourne: a ring of flood lamps under the canopy edge (unlit, bright), and the court pool of light in the court shader
     const pts = ring(TOP_O - 7.5), g = [];
     for (let i = 0; i < NP; i += 1) { if (isEnd[i]) continue; const p = pts[i], s = track(new THREE.SphereGeometry(0.22, 6, 4)); s.translate(p[0], TOP_Z + 2.4 - 1.25, -p[1]); g.push(clean(s)); }
-    lightsMesh = new THREE.Mesh(mergeGeometries(g), track(new THREE.MeshBasicMaterial({ color: C('#fff7e6') }))); lightsMesh.name = 'floods'; props.add(lightsMesh);
+    const lampC = C('#fff7e6'); g.forEach(x => flatGeos.push(paint(x, lampC)));
   }
   let ivyMesh = null;
   if (V.ivy) {
@@ -632,8 +748,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // SW19: flower boxes along the trim of the front wall at the corners (pink and white, kept pale)
     const pts = ring(-0.12), fl = [layer('#e7b3c4', 2), layer('#f3eee6', 2), layer('#c98aa8', 2)];
     for (let i = 0; i < NP; i++) { const p = pts[i]; if (Math.abs(p[1]) < FY - 1 && Math.abs(p[0]) < FX - 1) continue; if (i % 2) continue;
-      box('bg', layer('#2b4a35', 2), p[0], p[1], 1.1, 0.5, 0.5, 0.18);
-      if (!phone) for (let k = 0; k < 3; k++) ball('bg', fl[(i + k) % 3], p[0] + (k - 1) * 0.15, p[1], 1.34, 0.12, 1, 1, 0.8, 6); }
+      const sd = sideOf(p[0] * 1.2, p[1] * 1.2);   // a box straddles the fence line: it hides with the stand behind it, as one piece
+      box('bg', layer('#2b4a35', 2), p[0], p[1], 1.1, 0.5, 0.5, 0.18).userData.side = sd;
+      if (!phone) for (let k = 0; k < 3; k++) ball('bg', fl[(i + k) % 3], p[0] + (k - 1) * 0.15, p[1], 1.34, 0.12, 1, 1, 0.8, 6).userData.side = sd; }
   }
   if (V.flags) {
     // Paris: pennants on poles along the rim (venue colours, no national or event flags)
@@ -648,7 +765,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // sightscreens behind each end, beyond the boundary: flat colour, unlit, the ball's backdrop (SIXES-SPEC 3)
     const sc = []; const scC = C(V.screen);
     for (const e of [-1, 1]) { const g = new THREE.BoxGeometry(14, 7.5, 0.4); g.translate(0, 3.75 + 0.3, -e * (HY + 0.6)); sc.push(paint(clean(g), scC)); }
-    const scr = new THREE.Mesh(track(mergeGeometries(sc)), track(new THREE.MeshBasicMaterial({ vertexColors: true }))); scr.name = 'sightscreens'; group.add(scr);
+    flatGeos.push(...sc);   // in the flat mesh (cricket grounds never turn with the ends)
   }
   let pylonMesh = null;
   if (V.pylons) {
@@ -659,7 +776,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       put('bg', new THREE.CylinderGeometry(0.6, 1.4, h, 6), layer(S.trim, 4), M(x, y, h / 2));
       const g = new THREE.BoxGeometry(9, 4.5, 0.6); g.rotateX(0.5); g.rotateY(Math.atan2(-x, y)); g.translate(x, h + 1.5, -y); lamps.push(clean(g));
     }
-    pylonMesh = new THREE.Mesh(track(mergeGeometries(lamps)), track(new THREE.MeshBasicMaterial({ color: C(V.sky.stars ? '#fff8e8' : '#e8ecf0') }))); pylonMesh.name = 'pylons'; props.add(pylonMesh);
+    const pyC = C(V.sky.stars ? '#fff8e8' : '#e8ecf0'); lamps.forEach(x => flatGeos.push(paint(x, pyC)));
   }
   let netsMesh = null, backNet = null;
   if (V.nets) {
@@ -696,6 +813,64 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     for (const sx of [-1, 1]) { box('bg', brick, sx * 21, y0 + 5, 0, 6, 6, 21); put('bg', new THREE.ConeGeometry(4.4, 5, 4), zinc, M(sx * 21, y0 + 5, 23.5, Math.PI / 4)); }
     box('bg', cream, 0, y0 + 6, 15, 47, 12.6, 0.8); box('bg', zinc, 0, y0 + 7, 15.8, 40, 8, 1.6);
   }
+  // a part that hides as one piece with the stand nearest to it (big props beyond the fence)
+  const whole = (g, x, y) => { g.userData.side = sideOf(x, y); return g; };
+  if (V.villagePav) {
+    // the village pavilion, square of the wicket on the bank: cream weatherboard, a white veranda, a green gabled roof, a clock
+    // cupola on the ridge, and a flag on a white pole
+    const x0 = HX + 16, z0 = 1.25, wood = layer('#efe6cf', 3), green = layer('#2f5a3c', 3), white = layer('#f6f3ea', 3), ink = layer('#22261f', 3);
+    const W = (g) => whole(g, x0, 0);
+    W(box('bg', wood, x0 + 2, 0, z0, 7, 18, 4.2));
+    const rg = new THREE.CylinderGeometry(4.6, 4.6, 19.2, 3); rg.rotateX(-Math.PI / 2); W(put('bg', rg, green, M(x0 + 2, 0, z0 + 4.2 + 0.5 * 4.6 * 0.42, 0, 1, 0.42, 1)));
+    W(box('bg', white, x0 - 2.1, 0, z0 + 3.0, 2.6, 18, 0.16));
+    for (let k = 0; k < 7; k++) W(box('bg', white, x0 - 3.2, -8.4 + k * 2.8, z0, 0.18, 0.18, 3.0));
+    W(box('bg', white, x0 - 2.0, 0, z0, 3.0, 18, 0.22));                                        // the veranda deck
+    W(box('bg', wood, x0 + 2, 0, z0 + 6.1, 1.8, 1.8, 1.6)); put('bg', new THREE.ConeGeometry(1.5, 1.6, 4), green, M(x0 + 2, 0, z0 + 8.5, Math.PI / 4)).userData.side = 0;
+    const face = new THREE.CylinderGeometry(0.62, 0.62, 0.06, 14); face.rotateZ(Math.PI / 2); W(put('bg', face, white, M(x0 + 1.07, 0, z0 + 6.9)));
+    W(box('bg', ink, x0 + 1.03, 0, z0 + 6.9, 0.04, 0.06, 0.42)); W(box('bg', ink, x0 + 1.03, 0.14, z0 + 6.88, 0.04, 0.32, 0.06));
+    W(cyl('bg', white, x0 - 1, 11, z0, 0.07, 9, 5)); W(put('bg', new THREE.PlaneGeometry(1.8, 1.1), green, M(x0 - 1, 11.9, z0 + 8.3, -Math.PI / 2)));
+  }
+  if (V.oaks) {
+    // the village: big oaks beyond the bank and a hedge along its top; the ends behind the sightscreens and the pavilion stay open
+    const leaf = [layer('#3d6b33', 3), layer('#4a7a3c', 3), layer('#355e2e', 3)], bark = layer('#4a3b2c', 3), hedge = layer('#33582c', 3);
+    strip('bg', at(ring(14), 1.25), at(ring(14), 2.2), hedge, true); strip('bg', at(ring(14), 2.2), at(ring(14.9), 2.2), hedge, true);
+    strip('bg', at(ring(14.9), 1.2), at(ring(55), 1.2), layer('#6a9a50', 4), true);                // the fields past the hedge
+    const n = phone ? 10 : 16;
+    for (let k = 0; k < n; k++) {
+      const a = (k + 0.5) / n * Math.PI * 2 + (rnd(k) - 0.5) * 0.25; if (Math.abs(Math.sin(a)) > 0.9 || Math.cos(a) > 0.9) continue;
+      const R = 19 + rnd(k + 3) * 9, x = Math.cos(a) * (HX + R), y = Math.sin(a) * (HY + R), h = 4.5 + rnd(k + 1) * 2, sc = 1 + rnd(k + 5) * 0.45;
+      whole(cyl('bg', bark, x, y, 1.2, 0.45 * sc, h, 6), x, y);
+      for (let j = 0; j < 4; j++) whole(ball('bg', leaf[(j + k) % 3], x + (rnd(k * 7 + j) - 0.5) * 4.5 * sc, y + (rnd(k * 11 + j) - 0.5) * 4.5 * sc, 1.2 + h + 1.2 + j * 1.1 * sc, 3.3 * sc, 1, 1, 0.8, phone ? 7 : 9), x, y);
+    }
+  }
+  if (V.palms) {
+    // Bridgetown: palms outside the bowl, leaning, with drooping fronds; never behind the sightscreens
+    const trunkC = layer('#8a7558', 3), frond = [layer('#3f7a3a', 3), layer('#4f8c44', 3)], n = phone ? 9 : 16;
+    for (let k = 0; k < n; k++) {
+      const a = (k + 0.5) / n * Math.PI * 2 + (rnd(k + 40) - 0.5) * 0.3; if (Math.abs(Math.sin(a)) > 0.92) continue;
+      const R = TOP_O + 3 + rnd(k + 41) * 7, x = Math.cos(a) * (HX + R), y = Math.sin(a) * (HY + R), h = 9 + rnd(k + 42) * 4, lean = 0.12 + rnd(k + 43) * 0.18;
+      const la = a + (rnd(k + 44) - 0.5) * 1.5, tx = x + Math.cos(la) * Math.sin(lean) * h, ty = y + Math.sin(la) * Math.sin(lean) * h, tz = Math.cos(lean) * h;
+      whole(put('bg', new THREE.CylinderGeometry(0.17, 0.27, 1, 6), trunkC, lineM(x, y, 0, tx, ty, tz)), x, y);
+      for (let j = 0; j < 7; j++) { const g = new THREE.BoxGeometry(0.9, 0.06, 4.0); g.translate(0, 0, 2.0); g.rotateX(0.45 + rnd(k * 9 + j) * 0.3); g.rotateY(j / 7 * Math.PI * 2 + k);
+        whole(put('bg', g, frond[j % 2], M(tx, ty, tz)), x, y); }
+    }
+  }
+  if (V.sea) {
+    // Bridgetown: the sea past the bowl on the sunset side (unlit flat colour): deep near the beach, the air colour at the horizon,
+    // and a glitter path under the sun
+    const thS = Math.atan2(-sunV.z, sunV.x), Rin = Math.max(HX, HY) + 20, Rout = 136, NA = phone ? 32 : 56, NR = 8, P = [], Cc = [], N3 = [];
+    // (the sea tilts up toward the horizon, so it reads over the bank from the low cameras)
+    const deep = C('#1f6b7d').lerp(air, 0.2), glit = C('#ffe6c2'), sand = C('#e6d3ab').lerp(air, 0.2);
+    const colAt = (th, R) => { const f = (R - Rin) / (Rout - Rin); if (f < 0) return sand; const c = deep.clone().lerp(air, Math.pow(f, 0.8) * 0.85); let d = th - thS; d = Math.atan2(Math.sin(d), Math.cos(d));
+      return c.lerp(glit, Math.exp(-((d / (0.05 + f * 0.06)) ** 2)) * (0.25 + f * 0.6)); };
+    const radii = [Rin - 6, ...Array.from({ length: NR + 1 }, (_, r) => Rin + (Rout - Rin) * Math.pow(r / NR, 1.4))];
+    for (let ia = 0; ia < NA; ia++) for (let ir = 0; ir < radii.length - 1; ir++) {
+      const t0 = thS - 1.15 + 2.3 * ia / NA, t1 = thS - 1.15 + 2.3 * (ia + 1) / NA, r0 = radii[ir], r1 = radii[ir + 1];
+      const q = [[t0, r0], [t1, r0], [t1, r1], [t0, r1]], cs2 = q.map(([t, r]) => ir === 0 ? sand : colAt(t, r));
+      for (const k of [0, 2, 1, 0, 3, 2]) { const [t, r] = q[k], w = v3(Math.cos(t) * r, Math.sin(t) * r, 0.9 + 2.6 * Math.max(0, (r - Rin) / (Rout - Rin)) ** 1.2); P.push(w.x, w.y, w.z); Cc.push(cs2[k].r, cs2[k].g, cs2[k].b); N3.push(0, 1, 0); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); flatGeos.push(g);
+  }
   // ================================================================ 6. sky and skyline (flat; the air colour takes most of their contrast)
   const sk = V.sky;
   const skyMat = track(new THREE.ShaderMaterial({
@@ -730,9 +905,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     realMat = track(new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { tEq: { value: eq }, tCube: { value: cube }, uMode: { value: cube ? 1 : 0 }, uRot: { value: AT.night ? 0 : az - AT.az }, uEnds: courtU.uEnds,
-        uExp: { value: AT.proc.exposure }, cHor: { value: air.clone() }, uNight: { value: AT.night ? 1 : 0 } },
+        uExp: { value: AT.proc.exposure }, cHor: { value: air.clone() }, uNight: { value: AT.night ? 1 : 0 }, uTint: { value: new THREE.Vector3(...(AT.tint || [1, 1, 1])) }, uSat: { value: AT.sat ?? 1 } },
       vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform sampler2D tEq; uniform samplerCube tCube; uniform float uMode, uRot, uEnds, uExp, uNight; uniform vec3 cHor; varying vec3 vD;
+      fragmentShader: `uniform sampler2D tEq; uniform samplerCube tCube; uniform float uMode, uRot, uEnds, uExp, uNight, uSat; uniform vec3 cHor, uTint; varying vec3 vD;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main() {
@@ -740,6 +915,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
           if (uMode < 0.5) { float a = atan(d.z, d.x) - uRot; col = texture2D(tEq, vec2(fract(a / 6.2831853 + 0.5), asin(clamp(y, 0.0, 1.0)) / 1.5707963)).rgb; }
           else { col = aces(textureCube(tCube, d).rgb * uExp);
             if (uNight > 0.5) { col += mix(vec3(0.025, 0.03, 0.06), vec3(0.006, 0.009, 0.025), smoothstep(0.0, 0.7, y)); vec2 q = floor(d.xz / (y + 0.3) * 170.0); col += step(0.9975, h2(q)) * smoothstep(0.25, 0.6, y) * 0.5 * (1.0 - smoothstep(0.02, 0.08, dot(col, vec3(0.33)))); } }
+          col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat) * uTint;   // the venue's grade of a shared photo
           // the horizon calm: less contrast low down, where the ball flies against the sky (STYLE.md 4.1)
           col = mix(cHor, col, mix(0.55, 1.0, smoothstep(0.02, 0.4, y)));
           col = mix(cHor, col, smoothstep(-0.03, 0.0, y));
@@ -787,8 +963,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     const shape = (list, R, th, pts) => { const sh2 = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); const g = new THREE.ShapeGeometry(sh2); g.translate(0, -2, 0); g.rotateY(th + Math.PI / 2); g.translate(Math.cos(th) * R, 0, -Math.sin(th) * R); list.push(clean(g)); };
     const rectT = (list, R, th, w, h, cap) => shape(list, R, th, cap === 'spire' ? [[-w / 2, 0], [w / 2, 0], [w / 2, h], [0.0, h + w * 3.2], [-w / 2, h]] : cap === 'step' ? [[-w / 2, 0], [w / 2, 0], [w / 2, h * 0.8], [w * 0.3, h * 0.8], [w * 0.3, h], [-w * 0.3, h], [-w * 0.3, h * 0.8], [-w / 2, h * 0.8]] : cap === 'roof' ? [[-w / 2, 0], [w / 2, 0], [w / 2, h], [w * 0.38, h + w * 0.18], [-w * 0.38, h + w * 0.18], [-w / 2, h]] : [[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]]);
     const treeT = (list, R, th, w, h) => { const P3 = []; for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16; P3.push([Math.cos(a) * w / 2 * (0.96 + rnd(th * 99 + k) * 0.08), h * 0.45 + Math.sin(a) * h * 0.55 * (0.94 + rnd(th * 77 + k) * 0.12)]); } shape(list, R, th, [[-w / 2, 0], [w / 2, 0], ...P3]); };
-    const N = phone ? 70 : 110;
-    for (let i = 0; i < N; i++) {
+    const N = phone ? 70 : 110, thSea = Math.atan2(-sunV.z, sunV.x);
+    if (V.skyline) for (let i = 0; i < N; i++) {
       const th = i / N * Math.PI * 2 + rnd(i) * 0.03, u = rnd(i + 50);
       if (V.skyline === 'sw19') {
         treeT(far, 135, th, 8 + u * 7, 10 + u * 6); if (u > 0.55) treeT(near, 112, th + 0.02, 6 + u * 5, 9 + u * 4);
@@ -797,6 +973,22 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       } else if (V.skyline === 'kolkata') {
         rectT(u > 0.5 ? near : far, u > 0.5 ? 112 : 135, th, 7 + u * 8, 9 + rnd(i + 3) * 16 + (rnd(i + 8) > 0.9 ? 25 : 0), rnd(i + 5) > 0.75 ? 'step' : null);   // dense mid-rise blocks
         if (rnd(i + 21) > 0.6) { const pw = 3, ph = 14 + u * 4; shape(near, 110, th + 0.015, [[-0.2, 0], [0.2, 0], [0.25, ph], [pw, ph + 1.2], [0, ph + 0.6], [-pw, ph + 1.2], [-0.25, ph]]); }   // palms
+      } else if (V.skyline === 'nyc') {
+        const mid = (Math.cos(th - 2.3) + 1) * 0.5;                                     // Manhattan across the river on one side
+        if (mid > 0.62) { const f = (mid - 0.62) / 0.38, h = 12 + u * 8 + f * f * (8 + rnd(i + 9) * 10), w = 4 + rnd(i + 4) * 5;   // capped: the towers stay under the roof line
+          rectT(near, 114, th, rnd(i + 2) > 0.94 ? 2.2 : w, h, rnd(i + 2) > 0.94 ? 'spire' : rnd(i + 2) > 0.55 ? 'step' : null);
+          if (rnd(i + 6) > 0.4) rectT(far, 135, th + 0.012, w * 1.3, h * 0.8, 'step'); }
+        else rectT(far, 135, th, 9 + u * 9, 5 + u * 6, rnd(i + 2) > 0.6 ? 'roof' : null);  // the boroughs: low and wide
+      } else if (V.skyline === 'village') {
+        treeT(far, 135, th, 9 + u * 8, 9 + u * 6); if (u > 0.5) treeT(near, 114, th + 0.02, 7 + u * 5, 8 + u * 4);
+        if (i % 17 === 6) rectT(near, 116, th + 0.01, 9, 5, 'roof');                    // cottages
+        if (i === Math.round(N * 0.62)) { rectT(near, 112, th, 4.5, 15, null); rectT(near, 112, th, 2.4, 15, 'spire'); }   // the church tower and its spire
+      } else if (V.skyline === 'caribbean') {
+        const dS = Math.abs(Math.atan2(Math.sin(th - thSea), Math.cos(th - thSea))); if (dS < 1.3) continue;   // the sea side stays open
+        treeT(far, 135, th, 16 + u * 8, 7 + Math.pow(Math.max(0, Math.cos(th - thSea - Math.PI)), 1.5) * 20 + u * 4);   // green hills behind the town
+        if (u > 0.45) rectT(near, 114, th + 0.01, 6 + u * 5, 4 + u * 4, 'roof');
+        if (rnd(i + 21) > 0.55) { const pw = 3.2, ph = 11 + u * 4;                       // a palm: a thin trunk and a crown of drooping fronds
+          shape(near, 110, th + 0.015, [[-0.2, 0], [0.2, 0], [0.25, ph], [pw, ph - 1.1], [0.7, ph + 0.4], [pw * 0.8, ph + 1.5], [0.25, ph + 0.7], [0, ph + 2.0], [-0.25, ph + 0.7], [-pw * 0.8, ph + 1.5], [-0.7, ph + 0.4], [-pw, ph - 1.1], [-0.25, ph]]); }
       } else if (V.skyline === 'paris') {
         rectT(far, 135, th, 8 + u * 6, 15 + u * 5, 'roof');                          // Haussmann blocks: one height, zinc roofs
         if (u > 0.35) treeT(near, 112, th + 0.01, 8 + u * 5, 13 + u * 4);             // clipped plane trees in front of them
@@ -807,23 +999,46 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         if (!phone && sk.stars && tall > 0.6) for (let k = 0; k < 6; k++) { const wx = (rnd(i * 13 + k) - 0.5) * w * 0.7, wy = 4 + rnd(i * 17 + k) * (h - 8), g = new THREE.PlaneGeometry(0.6, 0.8); g.translate(wx, wy - 2, 0.2); g.rotateY(th + Math.PI / 2); g.translate(Math.cos(th) * 111.5, 0, -Math.sin(th) * 111.5); win.push(clean(g)); }
       }
     }
+    if (V.skyline === 'nyc') {
+      // a suspension bridge across the river, side on: the deck, two towers and the main cables
+      const th = 2.3 + 0.8, R = 128, sp = 64, tw = 24, dk = 7, cab = []; shape(far, R, th, [[-sp / 2 - 22, dk], [sp / 2 + 22, dk], [sp / 2 + 22, dk + 1.3], [-sp / 2 - 22, dk + 1.3]]);
+      for (const sx of [-1, 1]) shape(far, R, th, [[sx * sp / 2 - 1.3, 0], [sx * sp / 2 + 1.3, 0], [sx * sp / 2 + 1, tw], [sx * sp / 2 - 1, tw]]);
+      for (let k = 0; k <= 16; k++) { const x = -sp / 2 + sp * k / 16, yv = dk + 1.6 + (tw - dk - 1.6) * Math.pow(2 * x / sp, 2); cab.push([x, yv + 0.45]); }
+      shape(far, R, th, [...cab, ...cab.slice().reverse().map(q => [q[0], q[1] - 0.9])]);
+      for (const sx of [-1, 1]) shape(far, R, th, [[sx * sp / 2, tw], [sx * (sp / 2 + 22), dk + 1.3], [sx * (sp / 2 + 21), dk + 1.3], [sx * sp / 2, tw - 1.2]]);
+    }
     if (V.skyline === 'paris') {
       // an iron lattice tower far off (a generic silhouette)
       const th = Math.PI / 2 + 0.42, w = 17, h = 40, T = [[-w / 2, 0], [-w * 0.26, 0], [-w * 0.2, h * 0.08], [0, h * 0.16], [w * 0.2, h * 0.08], [w * 0.26, 0], [w / 2, 0], [w * 0.3, h * 0.2], [w * 0.17, h * 0.4], [w * 0.1, h * 0.56], [w * 0.05, h * 0.8], [0.35, h], [-0.35, h], [-w * 0.05, h * 0.8], [-w * 0.1, h * 0.56], [-w * 0.17, h * 0.4], [-w * 0.3, h * 0.2]];
       shape(near, 140, th, T);
     }
-    const mk = (list, col, name) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeometries(list), track(new THREE.MeshBasicMaterial({ color: col, fog: false, side: THREE.DoubleSide }))); m.name = name; m.renderOrder = -5; props.add(m); };
-    mk(far, farC, 'skyline_far'); mk(near, nearC, 'skyline_near'); mk(win, layer('#f3d995', 4).lerp(nearC, 0.35), 'skyline_windows');
+    const winC = layer('#f3d995', 4).lerp(nearC, 0.35);
+    far.forEach(x => flatGeos.push(paint(x, farC))); near.forEach(x => flatGeos.push(paint(x, nearC))); win.forEach(x => flatGeos.push(paint(x, winC)));
+  }
+  if (flatGeos.length) {   // the skyline, the lamps and the sightscreens: unlit, no fog, one draw call
+    const fm = new THREE.Mesh(track(mergeGeometries(flatGeos)), track(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+    fm.name = 'flat'; fm.renderOrder = -5; props.add(fm); flatGeos.forEach(g => g.dispose());
+  }
+
+  let plane = null;
+  if (V.planes) {
+    // New York: an airliner crosses high over the bowl now and then (a flat silhouette seen from below, the haze takes its contrast)
+    const o = [[14, 0], [11, 1.2], [4, 1.6], [-1, 15], [-4, 15], [-2, 1.6], [-10, 1.4], [-12, 6], [-14, 6], [-13.5, 0.6], [-14, 0]];
+    const sh2 = new THREE.Shape([...o, ...o.slice(1, -1).reverse().map(q => [q[0], -q[1]])].map(q => new THREE.Vector2(q[0], q[1])));
+    const g = track(new THREE.ShapeGeometry(sh2)); g.rotateX(-Math.PI / 2);
+    plane = new THREE.Mesh(g, track(new THREE.MeshBasicMaterial({ color: C('#4d5462').lerp(air, 0.45), side: THREE.DoubleSide, fog: false })));
+    plane.name = 'plane'; plane.frustumCulled = false; plane.visible = false; group.add(plane);
   }
 
   // ================================================================ 7. merge the static buckets
+  // the bowl's side per triangle (by its centre), or per part where the part sets userData.side
+  for (const g of bucket.bg) { const P4 = g.attributes.position, n = P4.count, a = new Float32Array(n), sd = g.userData.side;
+    for (let i = 0; i < n; i += 3) { const x = (P4.getX(i) + P4.getX(i + 1) + P4.getX(i + 2)) / 3, y = -(P4.getZ(i) + P4.getZ(i + 1) + P4.getZ(i + 2)) / 3; a[i] = a[i + 1] = a[i + 2] = sd ?? sideOf(x, y); }
+    g.setAttribute('aSide', new THREE.BufferAttribute(a, 1)); }
   const fgGeo = bucket.fg.length ? mergeGeometries(bucket.fg) : null, bgGeo = mergeGeometries(bucket.bg);
-  { const P4 = bgGeo.attributes.position, n = P4.count, a = new Float32Array(n);
-    for (let i = 0; i < n; i += 3) { const x = (P4.getX(i) + P4.getX(i + 1) + P4.getX(i + 2)) / 3, y = -(P4.getZ(i) + P4.getZ(i + 1) + P4.getZ(i + 2)) / 3; a[i] = a[i + 1] = a[i + 2] = sideOf(x, y); }
-    bgGeo.setAttribute('aSide', new THREE.BufferAttribute(a, 1)); }
   const bgMesh = new THREE.Mesh(bgGeo, matBG); bgMesh.name = 'venue_bg'; props.add(bgMesh);
   // the umpire side turns with the ends, so the fg bucket lives in props (the net posts are symmetric); cricket has no fg bucket
-  const hullOf = (geo, parent, name) => { if (style === 'real') return; const hg = geo.clone(); hg.deleteAttribute('color'); hg.deleteAttribute('normal'); const hm = mergeVertices(hg, 1e-3); hm.computeVertexNormals(); hg.dispose();
+  const hullOf = (geo, parent, name) => { if (style === 'real' || (phone && !opts.outlines)) return; /* phones: no prop outlines (2 draw calls) */ const hg = geo.clone(); hg.deleteAttribute('color'); hg.deleteAttribute('normal'); const hm = mergeVertices(hg, 1e-3); hm.computeVertexNormals(); hg.dispose();
     const hull = new THREE.Mesh(hm, hullMat(kit.outline, LOOK.outlinePx)); hull.name = name; parent.add(hull); track(hm); };
   if (fgGeo) { const fgMesh = new THREE.Mesh(fgGeo, matFG); fgMesh.name = 'venue_fg'; props.add(fgMesh); hullOf(fgGeo, props, 'venue_fg_outline'); }
   if (bucket.fx.length) { const fxGeo = track(mergeGeometries(bucket.fx)); const fxMesh = new THREE.Mesh(fxGeo, matFG); fxMesh.name = 'venue_fixed'; group.add(fxMesh); hullOf(fxGeo, group, 'venue_fixed_outline'); bucket.fx.forEach(g => g.dispose()); }
@@ -851,6 +1066,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       hideU.uHide.value.set(cx > FX - 0.3 ? 1 : 0, -cx > FX - 0.3 ? 1 : 0, cy > FY - 0.3 ? 1 : 0, -cy > FY - 0.3 ? 1 : 0);
       for (const o of farEnd) o.visible = -cp.z < FY - 0.3;
       if (backNet) backNet.visible = -cp.z > backNet.userData.y + 0.2; }   // a camera behind the batter looks through, not at, the back net
+    if (plane) { const k = ((t + 12) % 46) / 18 - 1, hd = 2.75; plane.visible = k < 1;   // 36 s across, then 10 s of empty sky
+      if (k < 1) { plane.position.set(Math.cos(hd) * k * 95 - Math.sin(hd) * 38, 82, Math.sin(hd) * k * 95 + Math.cos(hd) * 38); plane.rotation.y = -hd; } }
     // change of ends: the stadium, its shadow and the sun turn together
     const e = !!G.ends; if (e !== ends) { ends = e; props.rotation.y = e ? Math.PI : 0; courtU.uEnds.value = e ? -1 : 1; setKey(e); }
     // net wobble (the same impulse the 2D renderer uses)
@@ -871,7 +1088,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     excite = Math.max(0, excite - (dt || 0) * 0.6); crowdU.uExcite.value = excite;
     // clay ball marks from the sim
     const MK = vis.marks;
-    if (MK && (MK !== marksRef || MK.length !== marksN)) {
+    if (marks && MK && (MK !== marksRef || MK.length !== marksN)) {
       if (MK !== marksRef) { if (feet) feet.count = 0; if (slides) slides.count = 0; footI = slideI = 0; }
       marksRef = MK; marksN = MK.length; const n = Math.min(MK.length, 48), off = MK.length - n;
       for (let i = 0; i < n; i++) { const k = MK[off + i]; stamp(marks, i, k.x, k.y, k.ang || 0, 0.22, 0.10); }
