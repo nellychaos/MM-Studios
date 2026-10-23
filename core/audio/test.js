@@ -67,6 +67,22 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
   ok(['appeal_howzat_0', 'ump_out', 'ump_not_out', 'ump_four', 'ump_six', 'ump_wide', 'ump_no_ball'].every(c => map.clips[c]) && fs.existsSync(p.replace('.json', '.m4a')), `the ${g} cricket umpire sprite has its calls`);
 }
 
+// ---- Smash footsteps: a soft step per stride, never bunched (Nelson 2026-10-23: the clay steps bunched) ----
+{ const C = require(path.join(ROOT, 'smash/config.js')), Sim = require(path.join(ROOT, 'smash/sim.js')), Steps = require(path.join(ROOT, 'smash/steps.js'));
+  let T = 0, steps = 0, slides = 0, close = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const S = Sim.create(C, { seed, opp: 'borg', surface: 'clay', server: 'O', side: 'deuce' }), rand = Sim.rng(seed), st = Steps.create(), last = { H: -9, O: -9 };
+    let acc = 0, t = 0;
+    while (!S.result && t < 40) {
+      const dt = (1 / 60) * (0.5 + Math.random()); t += dt; acc += dt; let n = 0; // uneven frames, as on a phone
+      while (acc >= 1 / C.hz && n < 48) { for (const e of Sim.bot(S, { rand, noiseMs: 18 })) Sim.input(S, e); Sim.step(S); acc -= 1 / C.hz; n++; }
+      for (const who of ['H', 'O']) for (const ev of Steps.update(st, who, S.pl[who], dt, t)) { if (ev.k === 'step') steps++; else slides++; if (t - last[who] < 0.22) close++; last[who] = t; }
+    }
+    T += t;
+  }
+  ok(close === 0, `no player has two footsteps closer than 0.22 s (${steps} steps, ${slides} slides in ${T.toFixed(0)} s of clay rallies)`);
+  ok(steps / T > 1 && steps / T < 7 && slides / T < 1.5, `a running pace for two players: ${(steps / T).toFixed(1)} steps and ${(slides / T).toFixed(2)} slides a second`); }
+
 // ---- size: one Smash match on a phone (one venue) stays under 1.5 MB ----
 { const sz = f => fs.statSync(f).size, dir = d => fs.readdirSync(d).filter(f => f.endsWith('.m4a')).map(f => path.join(d, f));
   const sfx = dir(path.join(ROOT, 'smash/assets/audio')).reduce((a, f) => a + sz(f), 0);
