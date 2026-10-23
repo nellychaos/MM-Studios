@@ -129,6 +129,8 @@ What each clip encodes. The values are scaled to Scout's body; the order and the
 | `backhand_low` | 42 | contact 0.767 s at 0.33 m (0.48 m at 1.45x) | The two-handed backhand to a knee-high ball; two paws on the handle shorten the reach, so the body gets lower at contact |
 | `shuffle_L`, `shuffle_R` | 9 loop | speed 0.762 (1.10 m/s at 1.45x), sideways | Facing the net, racquet ready: the lead foot reaches out, the trail foot closes, a small bounce, the weight near the middle. L moves toward Scout's left (+X) |
 
+Tennis walk-backs after a point (`walkback_shake`, `walkback_strings`, `walkback_fist`, `walkback_shrug`, `walkback_bounce`; 48 frames each): an in-place walk at `speed` 0.444 with the racquet carried and a gesture over it (a head shake; the racquet up to look at and straighten the strings; a small low fist pump; a shrug with the paws turned out; two light bounces on the toes before the walk starts at events.walk 0.57 s). They end in step with `walk` frame 0.
+
 The run cycles share one phase: the right foot lands at cycle fraction 0 and the left foot at 0.5 in `walk`, `run`, `sprint` and `run_bat`, so a renderer can cross-fade them at the same normalized time.
 
 **Batting strokes for Sixes** (clip names are the sim's stroke names). All start from `bat_stance`, use the same trigger (a small back-and-across step at frame 4) and keep both paws on the handle. Clip space: the bowler is at -Y, the off side is -X, Scout's guard is at the origin.
@@ -188,6 +190,13 @@ Short legs set the gait. A leg reaches about 0.30 m, so a stride on the ground i
 | `signal_four`, `signal_six`, `signal_out`, `signal_wide` | 45 | signal 0.37 | Umpire signals (names as the Sixes cast code expects) |
 | `backing_up` | 40 | release 0.83 | Non-striker backing up with the bat |
 | `walk_bat` | 24 loop | | Walk with the bat |
+| `call_no` | 36 | up 0.27, hold 0.43, down 0.97 | "No run": the left paw out, palm to the partner, a firm push; legs only shift weight, so it plays over braking |
+| `run_slide_bat` | 32 | bat_down 0.33, over 0.43, lift 0.57 | Making the ground without a dive: a long last stride, the bat toe slides over the crease, run on through (`speed` 3.41, the run-in) |
+| `bowled_react` | 84 | look 0.30, drop 1.17, turn 1.70 | Look back at the stumps, the head drops, the bat to the carry, turn 180 degrees (`root_yaw_deg`) and walk off. A bat tucked under the arm needs about 90 degrees of wrist bend, past the 70-degree limit |
+| `caught_react` | 96 | watch 0.23, held 0.90, walk 1.97 | Watch the ball up, slump when held, a bat swish, turn 180 degrees and walk off |
+| `adjust_gloves`, `wipe_brow`, `tap_pads` | 60, 54, 60 | grab 0.37, wipe 0.57, strap 0.57 | Between-ball moves; start and end in the bat-carry stand |
+| `take_guard` | 96 | guard 0.50, look_umpire 0.83, mark 1.37, look_field 2.03, ready 2.97 | From the carry stand into the stance, look at the umpire, scrape the mark, look round the field; ends in the batting stance |
+| `watch_through` | 48 | follow 0.23, back 1.17 | From the stance, the head follows the ball through to the keeper and back |
 | `dive_drop_L`, `dive_drop_R` | 72 | contact 0.40, nearMiss 0.47, land, getUp, recover, groan 1.90 | The dive without the hug: the ball bursts out of the paws, land spread, slap the turf, get up, paws on the head |
 | `slide_miss` | 60 | slide, miss 0.47, getUp, groan 1.50 | The slide, an empty sweep, a look back after the ball, a slap at the turf, get up, paws on the head |
 | `celebrate_bat` | 72 | raise 0.57, wave 1.03, lower 1.90 | Raised bat for a fifty: bat and other paw up, a turn to the crowd with two waves, bat down (hold between wave and lower for longer) |
