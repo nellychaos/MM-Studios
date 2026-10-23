@@ -159,6 +159,8 @@ Scout's contact heights follow his body: vertical-bat front-foot contacts at 0.1
 |---|---|---|---|---|
 | `run` | 18 | yes | 0.92 | A jog: alternating steps with a short flight, fists swinging opposite the legs, ears back |
 | `sprint` | 12 | yes | 3.41 | A rabbit bound: short ground contacts (22 percent of the cycle per foot), a long flight, a 30-degree lean, ears flat |
+| `walk_brisk` | 14 | yes | 1.00 | A quick walk with a short double support |
+| `stride` | 15 | yes | 2.10 | A purposeful run between the jog and the bound: a long stride with a short flight, the arms driving, a 22-degree lean |
 | `run_bat` | 12 | yes | 3.41 | The sprint with the bat carried in the right paw, angled forward and down, the left arm driving |
 | `run_turn` | 34 | no | | Two braking steps, a lunge with the bat grounded over the line (`ground`), a hop-turn of 180 degrees to the left in the air (`turn` to `pushoff`; the root yaw carries it, `root_yaw_deg` 180), then the first strides of `run_bat` |
 | `run_dive` | 56 | no | | A flat launch (`launch`), the bat lands first (`bat_down`), then the belly (`land`); a slide, a push-up (`getUp`) and back to standing (`up`) |

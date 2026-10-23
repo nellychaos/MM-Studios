@@ -972,7 +972,16 @@ RUN_DIVE = dict(
           pelvis=(0, 5, 0), trunk=(0, 3, 0), grip=(-0.17, -0.12, 0.55), shaft=(-0.10, -0.97, -0.20)),
     ])
 
-LOCOMOTION = [RUN, SPRINT, RUN_BAT, RUN_TURN, RUN_DIVE]
+STRIDE = run_cycle('stride', 15, 0.30, 0.286, 0.08, 0.04, 0.03, 22, step=1,
+                   notes='Stride: a purposeful run between the jog and the bound, a long stride with a short flight, the '
+                         'arms driving, a forward lean. In place at `speed`; in phase with run and sprint (the right foot '
+                         'lands at frame 1, the left foot halfway).')
+WALK_BRISK = run_cycle('walk_brisk', 14, 0.24, 0.514, 0.06, 0.035, 0.012, 8, step=1,
+                       notes='Brisk walk: a quick walk with a short double support, the arms swinging. In place at '
+                             '`speed`; in phase with walk and run.')
+WALK_BRISK['keys'] = [dict(kk, ears=(0, 8, 0, 8)) for kk in WALK_BRISK['keys']]
+
+LOCOMOTION = [RUN, SPRINT, RUN_BAT, RUN_TURN, RUN_DIVE, STRIDE, WALK_BRISK]
 
 # ---------------------------------------------------------------------------
 # bowling (right-arm over the wicket; Scout runs in toward -Y; side-on = pelvis yaw -90, left shoulder to the batter)

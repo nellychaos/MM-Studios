@@ -1112,6 +1112,50 @@
         "foot_err_max_cm": 0.0
       }
     },
+    "stride": {
+      "frames": 15,
+      "loop": true,
+      "face": "focus",
+      "sport": "both",
+      "prop": "none",
+      "notes": "Stride: a purposeful run between the jog and the bound, a long stride with a short flight, the arms driving, a forward lean. In place at `speed`; in phase with run and sprint (the right foot lands at frame 1, the left foot halfway).",
+      "speed": 2.098,
+      "metrics": {
+        "wrist_flex_max": 63.9,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 58.7,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 0.936,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 139.6,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "walk_brisk": {
+      "frames": 14,
+      "loop": true,
+      "face": "focus",
+      "sport": "both",
+      "prop": "none",
+      "notes": "Brisk walk: a quick walk with a short double support, the arms swinging. In place at `speed`; in phase with walk and run.",
+      "speed": 1.001,
+      "metrics": {
+        "wrist_flex_max": 35.3,
+        "wrist_dev_max": 27.7,
+        "forearm_twist_max": 49.3,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 0.923,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 116.9,
+        "foot_err_max_cm": 0.0
+      }
+    },
     "bowl_pace": {
       "frames": 89,
       "loop": false,

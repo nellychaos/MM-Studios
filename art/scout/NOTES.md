@@ -208,6 +208,12 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | `overlay()` in scout_clips.py | Blends an upper-body gesture into a walk over a time window, so the legs keep walking |
 | Limit | A bat tucked under the arm is past the wrist range: `bowled_react` drops the bat to the carry instead |
 
+### v4.9 (2026-10-23): stride and brisk walk
+
+| Change | Why |
+|---|---|
+| `stride` (speed 2.10) and `walk_brisk` (speed 1.00), in phase with the other cycles, in both game files | Nelson: the Sixes fielding looked sped up. Between the jog (0.92) and the bound (3.41) the jog played at up to 1.9 times its rate. The mechanics bench switches gait at walk below 1.1, stride 1.1 to 3.8, sprint above 3.8 m/s drawn |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.
