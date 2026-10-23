@@ -55,6 +55,7 @@ find "$D" -name '*.bak*' -delete
 ! grep -rIil "magicmarkets\|scout smash" "$D" --exclude-dir=core --exclude-dir=smash --exclude-dir=scout --exclude=app3d.bundle.js || { echo "old brand text in dist"; exit 1; }
 ! grep -il "magicmarkets" "$D/app3d.bundle.js" || { echo "MagicMarkets text in the bundle"; exit 1; }
 grep -q '"SCOUT SIXES"' "$D/app3d.bundle.js" || { echo "the cricket boards lack SCOUT SIXES (venue3d)"; exit 1; }
-! grep -rIl "Boxing Day\|Kookaburra\|Dukes" "$D" --exclude-dir=core --exclude-dir=smash --include='*.js' --include='*.html' --include='*.css' || { echo "real names in dist"; exit 1; }
+# real ball brands only; event names such as Boxing Day are fine (Nelson 2026-10-21: ignore legal name checks, keep names unique and funny)
+! grep -rIl "Kookaburra\|Dukes" "$D" --exclude-dir=core --exclude-dir=smash --include='*.js' --include='*.html' --include='*.css' || { echo "real ball brand names in dist"; exit 1; }
 ! ls "$D"/assets/ui/mm-wordmark* >/dev/null 2>&1 || { echo "wordmark shipped"; exit 1; }
 echo "$VER"; du -sh "$D"; find "$D" -type f | wc -l
