@@ -18,6 +18,19 @@ const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 const SCOUT_SCALE = 1.45;
 const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0, BANDS_AT = 0.0;
 let renderer, scene, camera, keyLight, C, K, meta, gltfSrc;
+let xrayMeshes = []; // the ball's x-ray shells (init)
+// the ball and its ring draw after the x-ray shells (the transparent pass, renderOrder 12 and 13) so the shells never see the ball's depth
+function ballLate() { if (!ball) return; ball.material.transparent = true; ball.renderOrder = 12; const o = ball.getObjectByName('ball_outline'); if (o) { o.material.transparent = true; o.renderOrder = 13; } }
+// is a player between the camera and the ball? The segment camera to ball against each player's upright capsule (0.1 to 1.75 m, r 0.38)
+const _xa = new THREE.Vector3(), _xb = new THREE.Vector3();
+function playerBlocks(cam, b) {
+  for (const pl of [players.H, players.O]) { if (!pl || !pl.holder) continue; const h = pl.holder.position;
+    _xa.copy(cam); _xb.copy(b).sub(cam); const L = _xb.length(); if (L < 1e-3) continue; _xb.divideScalar(L);
+    // the closest approach of the sight line to the capsule's axis, by a few samples along the line (cheap and enough at this size)
+    for (let i = 1; i < 24; i++) { const t = L * i / 24, x = _xa.x + _xb.x * t, y = _xa.y + _xb.y * t, z = _xa.z + _xb.z * t;
+      if (L - t < 0.15) break; if (y > 0.1 && y < 1.75 && Math.hypot(x - h.x, z - h.z) < 0.38) return true; } }
+  return false;
+}
 let phaseRing = null, venue = null, worldKey = '', ballKey = '', isTouch = false, ball, ballDeco, ballShadow, trail, parts;
 const players = {};
 // phones: a weak signal can drop a download, so each file gets three tries with a pause between them
@@ -163,9 +176,12 @@ R.init = async (canvas, cfg) => {
     ballDeco = decorateBall(THREE, ball); // the ball owns its hue, with a 1.5 px dark ring (STYLE.md 3.1)
     // x-ray: where Scout (or anything) stands between the camera and the ball, a see-through ball with a dark rim shows
     // through, so a ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
+    // Only while a player stands between the camera and the ball (xrayOn, tested each frame): the depth test alone also passed behind
+    // the ball's own surface (far away, the shells won over it and the ball read dark olive in clear view), the court near a bounce and
+    // the see-through net. The shells draw before the ball, so they never test against the ball itself (Nelson: "the ball appears x-rayed")
     const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));
-      m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); };
-    xray(0x1b2208, 0.55, 1.3, 10); xray(0xe6ff3a, 0.7, 1.0, 11);
+      m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; m.visible = false; ball.add(m); return m; };
+    xrayMeshes = [xray(0x1b2208, 0.55, 1.3, 10), xray(0xe6ff3a, 0.7, 1.0, 11)]; ballLate();
     // Scout's phase ring (blue POSITION, orange FOOTWORK) on the court: depth-tested, so Scout stands in front of it. Not colour alone
     // (smash/ACCESSIBILITY.md): a cream edge keeps it 3:1 on every court, FOOTWORK adds four marks, the high-contrast HUD adds a dark rim
     const flat = (geo, color, opacity, order) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = order; return m; };
@@ -450,6 +466,7 @@ R.render = st => {
   setLook(players.O, (opp || C.opponents.machine).look); // each opponent's fur and inner ears; the ball machine's feeder has its own
   setCast(players.O, G.practice ? 'machine' : G.cur.opp, opp && opp.cast);
   const bk = ballFor(key, G.practice ? 'practice' : 'match'); if (bk !== ballKey) { ballKey = bk; if (ball.material.map) ball.material.map.dispose(); ball.material.dispose(); ball.material = ballMaterial(THREE, bk); }
+  if (ball.material && !ball.material.transparent) ballLate(); // a new ball material draws late too
   camera.fov = cam.fov; camera.aspect = W / H; camera.up.copy(v3(cam.up[0], cam.up[1], cam.up[2])); camera.position.copy(v3(...cam.p)); camera.lookAt(v3(...cam.t)); camera.updateProjectionMatrix();
   if (R.camHook) R.camHook(camera, players); // debug: a close camera on a player for scripted checks (like R.noWarp)
   venue.update(dt, { G, S, now, score: st.score, W, H, camera }); // net, scoreboard, marks, crowd, ends, stand hiding
@@ -464,6 +481,7 @@ R.render = st => {
   const pp = parts.geometry.attributes.position, pc = parts.geometry.attributes.color, Q = G.vis.parts; let n = 0;
   for (const q of Q) { if (n >= 80) break; pp.setXYZ(n, q.x, q.z, -q.y); const c = q.col.split(',').map(v => +v / 255); pc.setXYZ(n, c[0], c[1], c[2]); n++; }
   parts.geometry.setDrawRange(0, n); pp.needsUpdate = pc.needsUpdate = true;
+  { const on = showBall && playerBlocks(camera.position, ball.position); for (const m of xrayMeshes) m.visible = on; R.xrayOn = on; } // the x-ray only behind a player (R.xrayOn: scripted checks)
   ballDeco.setResolution(W * dpr, H * dpr); if (showBall) ball.scale.multiplyScalar(ballMinSize(ball, camera, H, undefined, { soft: true })); // the soft floor (STYLE.md 3.1): a far ball stays visible but still grows as it comes closer
   renderer.render(scene, camera);
 };
