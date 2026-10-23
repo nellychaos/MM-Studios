@@ -44,10 +44,10 @@
       crowd_arrive: sh('crowd_arrive', 1, { lazy: true }),
       crowd_applause_small: sh('crowd_applause_small', 3), crowd_applause_big: sh('crowd_applause_big', 1), crowd_cheer: sh('crowd_cheer', 2),
       crowd_ooh: sh('crowd_ooh', 4), crowd_gasp: sh('crowd_gasp', 1), crowd_groan: sh('crowd_groan', 3), crowd_settle: sh('crowd_settle', 1),
-      hit_flat: { files: F('hit_flat', 6), pri: 2 }, hit_serve: { files: F('hit_serve', 5), pri: 2 }, hit_soft: { files: F('hit_soft', 5), pri: 2 },
-      hit_smash: { files: F('hit_smash', 1), pri: 2 }, hit_frame: { files: F('hit_frame', 2), pri: 2 },
+      hit_flat: { files: F('hit_flat', 6), pri: 2 }, hit_drive: { files: F('hit_drive', 4), pri: 2 }, hit_slice: { files: F('hit_slice', 4), pri: 2 },
+      hit_volley: { files: F('hit_volley', 4), pri: 2 }, hit_serve: { files: F('hit_serve', 5), pri: 2 }, hit_smash: { files: F('hit_smash', 1), pri: 2 }, hit_frame: { files: F('hit_frame', 2), pri: 2 },
       step_hard: { files: F('step_hard', 3), pri: 2 }, step_clay: { files: F('step_clay', 3), pri: 2 }, step_grass: { files: F('step_grass', 3), pri: 2 }, step_carpet: { files: F('step_carpet', 3), pri: 2 },
-      bounce_hard: { files: F('bounce_hard', 5), pri: 2 }, bounce_grass: { files: F('bounce_grass', 4), pri: 2 }, net: { files: F('net', 3), pri: 2 },
+      bounce_hard: { files: F('bounce_hard', 8), pri: 2 }, bounce_grass: { files: F('bounce_grass', 4), pri: 2 }, net: { files: F('net', 3), pri: 2 },
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 0.5 } // the title screen needs it first
     };
     E.add(bank);
@@ -90,18 +90,18 @@
     // ---------- the ball ----------
     // racquet strike: a recorded hit picked by the shot, then shaped by the pace (level, pitch, brightness), the contact (an
     // off-centre hit is duller), the spin and the distance (the far end is quieter and duller), and panned by where it was hit.
-    // drive: topspin, flat: flat; slice, drop, block, lob: the brushed soft hit; volley: a short punched block; serve; smash:
-    // the hardest serve hit, a touch lower, with a flat hit under it for weight. o = { far, pan }
+    // drive: topspin, flat: flat; slice, drop, block, lob: a brushed slice; volley: a real short volley; serve; smash: a hard clean
+    // hit over a serve's body, all real recordings (art/sound/SOURCES.md). o = { far, pan }
     A.strike = (v, sweet, frame, kind, o) => {
       if (!ok()) return; o = o || {};
       const at = now(), pace = clamp(v / 45, 0, 1), L = 0.3 + 0.7 * pace, far = o.far ? 0.5 : 1, pan = o.pan || 0, soft = !!SOFT[kind], dest = S.bus('sfx');
       const lp = o.far ? 4000 : frame ? 0 : sweet ? 0 : 2600 + 6000 * pace, rate = 0.94 + 0.12 * clamp((v - 15) / 35, 0, 1) + rnd(-0.015, 0.015);
       let body = null;
       if (frame) body = E.play('hit_frame', { gain: 0.7 * L * far, rate: rnd(0.9, 1.05), pan, lp: o.far ? 4000 : 0 });
-      else if (kind === 'smash') { body = E.play(E.has('hit_smash') ? 'hit_smash' : 'hit_serve', { gain: far, rate: rnd(0.95, 1.0), pan, lp: o.far ? 5000 : 0 }); E.play('hit_flat', { gain: 0.35 * far, rate: 0.92, pan, lp: 5000 }); }
+      else if (kind === 'smash') { body = E.play('hit_smash', { gain: far, rate: rnd(0.95, 1.0), pan, lp: o.far ? 5000 : 0 }); E.play('hit_serve', { gain: 0.45 * far, rate: 0.94, pan, lp: o.far ? 4000 : 0 }); } // a hard clean hit over a serve's body
       else if (/^serve/.test(kind)) body = E.play('hit_serve', { gain: (sweet ? 1 : 0.8) * L * far, rate: rate - (kind === 'serve slice' ? 0.03 : 0), pan, lp });
-      else if (kind === 'volley') body = E.play('hit_flat', { gain: 0.85 * L * far, rate: rate + 0.05, pan, lp: lp || 7000, dur: 0.11, fadeOut: 0.05 }); // a punch: no follow-through
-      else if (soft) body = E.play(E.has('hit_slice') ? 'hit_slice' : 'hit_soft', { gain: 0.8 * L * far, rate: rate - 0.03, pan, lp: lp || 5000 });
+      else if (kind === 'volley') body = E.has('hit_volley') ? E.play('hit_volley', { gain: 0.9 * L * far, rate, pan, lp }) : E.play('hit_flat', { gain: 0.85 * L * far, rate: rate + 0.05, pan, lp: lp || 7000, dur: 0.11, fadeOut: 0.05 }); // a punch: no follow-through
+      else if (soft) body = E.play('hit_slice', { gain: (kind === 'drop' ? 0.6 : 0.8) * L * far, rate: rate - 0.02, pan, lp: lp || 6000 });
       else body = E.play(kind === 'drive' && E.has('hit_drive') ? 'hit_drive' : 'hit_flat', { gain: (sweet ? 1 : 0.8) * L * far, rate: rate - (sweet ? 0 : 0.03), pan, lp });
       if (body) return;
       // the file is still loading: the old code-made hit

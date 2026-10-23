@@ -1,6 +1,6 @@
 # Scout games sound sources
 
-Every sound file that ships in Scout Smash or Scout Sixes, where it came from and its licence. Updated 2026-10-23.
+Every sound file that ships in Scout Smash or Scout Sixes, where it came from and its licence. Updated 2026-10-23 (sound v2: new shot clips and footsteps; Nelson said yes to the 11 extra CC0 downloads in chat).
 
 Rule: only CC0 (or a licence that allows commercial use with no attribution, after Nelson says yes). Every download had Nelson's yes in chat first (2026-10-22: the Kokoro tool, and the CC0 audition set).
 
@@ -10,23 +10,6 @@ Each licence was read on the sound's own page. The freesound files are the site'
 
 | Shipped file | Source | Page | Licence | Part used |
 |---|---|---|---|---|
-| `smash/assets/audio/hit_flat_0.m4a` | freesound 662263 "Tennis Forehand 2" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662263/ | CC0 1.0 | 0.68-1.00 s |
-| `smash/assets/audio/hit_flat_1.m4a` | freesound 662263 "Tennis Forehand 2" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662263/ | CC0 1.0 | 1.34-1.66 s |
-| `smash/assets/audio/hit_flat_2.m4a` | freesound 662263 "Tennis Forehand 2" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662263/ | CC0 1.0 | 2.78-3.10 s |
-| `smash/assets/audio/hit_flat_3.m4a` | freesound 662263 "Tennis Forehand 2" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662263/ | CC0 1.0 | 3.39-3.71 s |
-| `smash/assets/audio/hit_flat_4.m4a` | freesound 662263 "Tennis Forehand 2" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662263/ | CC0 1.0 | 0.13-0.45 s |
-| `smash/assets/audio/hit_flat_5.m4a` | freesound 710041 "Tennis-Ball-Hit" by kletton97 | https://freesound.org/people/kletton97/sounds/710041/ | CC0 1.0 | 0.48-0.80 s |
-| `smash/assets/audio/hit_serve_0.m4a` | freesound 662266 "Tennis Serves 3" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662266/ | CC0 1.0 | 0.11-0.47 s |
-| `smash/assets/audio/hit_serve_1.m4a` | freesound 662266 "Tennis Serves 3" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662266/ | CC0 1.0 | 1.07-1.43 s |
-| `smash/assets/audio/hit_serve_2.m4a` | freesound 662266 "Tennis Serves 3" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662266/ | CC0 1.0 | 5.74-6.10 s |
-| `smash/assets/audio/hit_serve_3.m4a` | freesound 662266 "Tennis Serves 3" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662266/ | CC0 1.0 | 10.92-11.28 s |
-| `smash/assets/audio/hit_serve_4.m4a` | freesound 662266 "Tennis Serves 3" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662266/ | CC0 1.0 | 14.04-14.40 s |
-| `smash/assets/audio/hit_soft_0.m4a` | freesound 662270 "Tennis Slices 1" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662270/ | CC0 1.0 | 0.18-0.48 s |
-| `smash/assets/audio/hit_soft_1.m4a` | freesound 662270 "Tennis Slices 1" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662270/ | CC0 1.0 | 2.71-3.01 s |
-| `smash/assets/audio/hit_soft_2.m4a` | freesound 662270 "Tennis Slices 1" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662270/ | CC0 1.0 | 4.52-4.82 s |
-| `smash/assets/audio/hit_soft_3.m4a` | freesound 662270 "Tennis Slices 1" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662270/ | CC0 1.0 | 5.26-5.56 s |
-| `smash/assets/audio/hit_soft_4.m4a` | freesound 457039 "Hit a ball" by Breviceps | https://freesound.org/people/Breviceps/sounds/457039/ | CC0 1.0 | whole file |
-| `smash/assets/audio/hit_smash_0.m4a` | freesound 412863 "Tennis smash" by gprosser | https://freesound.org/people/gprosser/sounds/412863/ | CC0 1.0 | 0.00-0.60 s |
 | `smash/assets/audio/hit_frame_0.m4a` | Kenney Impact Sounds, `impactWood_light_000.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
 | `smash/assets/audio/hit_frame_1.m4a` | Kenney Impact Sounds, `impactWood_light_001.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
 | `smash/assets/audio/bounce_hard_0.m4a` | freesound 788264 "Sports Tennis Ball Bouncing" by amsaenz03 | https://freesound.org/people/amsaenz03/sounds/788264/ | CC0 1.0 | 0.10-0.34 s |
@@ -71,6 +54,45 @@ Each licence was read on the sound's own page. The freesound files are the site'
 | `art/sound/sixes/sfx/stumps_0.m4a` | freesound 593178 "dropping wooden stick" by Stefan21100190 | https://freesound.org/people/Stefan21100190/sounds/593178/ | CC0 1.0 | 2.05-2.65 s |
 | `art/sound/sixes/sfx/stumps_1.m4a` | Kenney Impact Sounds, `impactWood_heavy_000.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
 | `art/sound/sixes/sfx/stumps_2.m4a` | Kenney Impact Sounds, `impactWood_heavy_001.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
+| `smash/assets/audio/hit_flat_0.m4a` | freesound 379335 "Tennis.wav" by 13FPanska_Marval_Lukas | https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379335/ | CC0 1.0 | 0.51-0.81 s |
+| `smash/assets/audio/hit_flat_1.m4a` | freesound 379335 "Tennis.wav" by 13FPanska_Marval_Lukas | https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379335/ | CC0 1.0 | 1.12-1.42 s |
+| `smash/assets/audio/hit_flat_2.m4a` | freesound 379335 "Tennis.wav" by 13FPanska_Marval_Lukas | https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379335/ | CC0 1.0 | 2.94-3.24 s |
+| `smash/assets/audio/hit_flat_3.m4a` | freesound 379335 "Tennis.wav" by 13FPanska_Marval_Lukas | https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379335/ | CC0 1.0 | 9.26-9.56 s |
+| `smash/assets/audio/hit_flat_4.m4a` | freesound 662256 "Tennis Forehand" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662256/ | CC0 1.0 | 0.10-0.40 s |
+| `smash/assets/audio/hit_flat_5.m4a` | freesound 662256 "Tennis Forehand" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662256/ | CC0 1.0 | 0.77-1.07 s |
+| `smash/assets/audio/hit_drive_0.m4a` | freesound 379335 "Tennis.wav" by 13FPanska_Marval_Lukas | https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379335/ | CC0 1.0 | 0.08-0.38 s |
+| `smash/assets/audio/hit_drive_1.m4a` | freesound 662256 "Tennis Forehand" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662256/ | CC0 1.0 | 1.63-1.93 s |
+| `smash/assets/audio/hit_drive_2.m4a` | freesound 662256 "Tennis Forehand" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662256/ | CC0 1.0 | 2.12-2.42 s |
+| `smash/assets/audio/hit_drive_3.m4a` | freesound 662263 "Tennis Forehand 2" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662263/ | CC0 1.0 | 2.78-3.08 s |
+| `smash/assets/audio/hit_slice_0.m4a` | freesound 662268 "Tennis Slices 4" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662268/ | CC0 1.0 | 0.16-0.46 s |
+| `smash/assets/audio/hit_slice_1.m4a` | freesound 662268 "Tennis Slices 4" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662268/ | CC0 1.0 | 1.39-1.69 s |
+| `smash/assets/audio/hit_slice_2.m4a` | freesound 662268 "Tennis Slices 4" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662268/ | CC0 1.0 | 3.28-3.58 s |
+| `smash/assets/audio/hit_slice_3.m4a` | freesound 662268 "Tennis Slices 4" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662268/ | CC0 1.0 | 5.01-5.31 s |
+| `smash/assets/audio/hit_volley_0.m4a` | freesound 245428 "tennis ball.wav" by rasskot | https://freesound.org/people/rasskot/sounds/245428/ | CC0 1.0 | 1.55-1.73 s |
+| `smash/assets/audio/hit_volley_1.m4a` | freesound 245428 "tennis ball.wav" by rasskot | https://freesound.org/people/rasskot/sounds/245428/ | CC0 1.0 | 8.92-9.10 s |
+| `smash/assets/audio/hit_volley_2.m4a` | freesound 245428 "tennis ball.wav" by rasskot | https://freesound.org/people/rasskot/sounds/245428/ | CC0 1.0 | 13.29-13.47 s |
+| `smash/assets/audio/hit_volley_3.m4a` | freesound 245428 "tennis ball.wav" by rasskot | https://freesound.org/people/rasskot/sounds/245428/ | CC0 1.0 | 22.39-22.57 s |
+| `smash/assets/audio/hit_serve_0.m4a` | freesound 662265 "Tennis Serves 1" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662265/ | CC0 1.0 | 0.14-0.48 s |
+| `smash/assets/audio/hit_serve_1.m4a` | freesound 662265 "Tennis Serves 1" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662265/ | CC0 1.0 | 0.91-1.25 s |
+| `smash/assets/audio/hit_serve_2.m4a` | freesound 662265 "Tennis Serves 1" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662265/ | CC0 1.0 | 2.61-2.95 s |
+| `smash/assets/audio/hit_serve_3.m4a` | freesound 662265 "Tennis Serves 1" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662265/ | CC0 1.0 | 3.66-4.00 s |
+| `smash/assets/audio/hit_serve_4.m4a` | freesound 662264 "Tennis Serve 2" by jamesdrake89 | https://freesound.org/people/jamesdrake89/sounds/662264/ | CC0 1.0 | 11.66-12.00 s |
+| `smash/assets/audio/hit_smash_0.m4a` | freesound 418547 "Tennis hit.WAV" by 14FPanskaBubik_Lukas | https://freesound.org/people/14FPanskaBubik_Lukas/sounds/418547/ | CC0 1.0 | 0.59-1.04 s |
+| `smash/assets/audio/bounce_hard_5.m4a` | freesound 445515 "bouncing ball.wav" by 180007 | https://freesound.org/people/180007/sounds/445515/ | CC0 1.0 | 0.39-0.63 s |
+| `smash/assets/audio/bounce_hard_6.m4a` | freesound 445515 "bouncing ball.wav" by 180007 | https://freesound.org/people/180007/sounds/445515/ | CC0 1.0 | 5.83-6.07 s |
+| `smash/assets/audio/bounce_hard_7.m4a` | freesound 394355 "bola de tenis caindo.wav" by Negraovictor | https://freesound.org/people/Negraovictor/sounds/394355/ | CC0 1.0 | 2.38-2.62 s |
+| `smash/assets/audio/step_hard_0.m4a` | Kenney Impact Sounds, `footstep_concrete_000.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
+| `smash/assets/audio/step_hard_1.m4a` | Kenney Impact Sounds, `footstep_concrete_001.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
+| `smash/assets/audio/step_hard_2.m4a` | Kenney Impact Sounds, `footstep_concrete_002.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
+| `smash/assets/audio/step_clay_0.m4a` | Kenney Impact Sounds, `footstep_snow_000.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | 0-0.24 s |
+| `smash/assets/audio/step_clay_1.m4a` | Kenney Impact Sounds, `footstep_snow_001.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | 0-0.24 s |
+| `smash/assets/audio/step_clay_2.m4a` | Kenney Impact Sounds, `footstep_snow_002.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | 0-0.24 s |
+| `smash/assets/audio/step_grass_0.m4a` | Kenney Impact Sounds, `footstep_grass_000.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | 0-0.22 s |
+| `smash/assets/audio/step_grass_1.m4a` | Kenney Impact Sounds, `footstep_grass_001.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | 0-0.22 s |
+| `smash/assets/audio/step_grass_2.m4a` | Kenney Impact Sounds, `footstep_grass_002.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | 0-0.22 s |
+| `smash/assets/audio/step_carpet_0.m4a` | Kenney Impact Sounds, `footstep_carpet_000.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
+| `smash/assets/audio/step_carpet_1.m4a` | Kenney Impact Sounds, `footstep_carpet_001.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
+| `smash/assets/audio/step_carpet_2.m4a` | Kenney Impact Sounds, `footstep_carpet_002.ogg` | kenney.nl/assets/impact-sounds | CC0 1.0 | whole file |
 
 ## Music
 
