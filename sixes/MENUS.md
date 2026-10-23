@@ -1,5 +1,7 @@
 # Scout Sixes: menus and scorebug audit
 
+Superseded 2026-10-23 by the Matchday redesign (`core/MENUS-REDESIGN.md`, direction D). The audit below is the record of the earlier pass.
+
 2026-10-22. Phone view (390 x 844) and desktop. The aim: Sixes and Smash read as one MM Studios family, built on `core/brand/mm-studios.css` and `core/mm-studios-ui.js`. The Smash audit is `smash/MENUS.md` (smash-menus session). Shared patterns are agreed with that session; changes to `core/` go through the platform session.
 
 ## What Sixes has

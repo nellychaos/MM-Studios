@@ -165,25 +165,22 @@
       },
       // the last card (the daily), on a menu screen
       fillDone(mount, o) {
-        const skipped = R.state.skipped.map(id => (STEPS.find(s => s.id === id) || {}).title).filter(Boolean);
-        mount.innerHTML = `<div class="mms mms-col" data-game="smash"><section class="mms-plate mms-result" aria-live="polite">
-          <p class="mms-kicker">First match</p><h1 class="mms-h1">Done</h1>
-          <p class="mms-p mms-small">${skipped.length ? `Skipped: ${o.esc(skipped.join(', ').toLowerCase())}. How to play has the first match to play again.` : 'Every step done.'}</p></section>
-          <section class="mms-plate" style="display:flex;flex-direction:column;gap:8px"><p class="mms-kicker">The Daily Tiebreak</p>
-          <p class="mms-p">One tiebreak a day, first to 7. Every player gets the same opponent and court.</p>
-          <p class="mms-p mms-small">Your first go each day is the ranked one. Later goes that day are practice.</p></section>
-          <button class="mms-cta" data-daily>${o.played ? 'Play today’s Daily (practice)' : 'Play today’s Daily (ranked)'}</button>
-          <div class="sm-duo"><button class="mms-btn" data-drills>Try the drills</button><button class="mms-btn" data-home>Menu</button></div></div>`;
+        const skipped = R.state.skipped.map(id => (STEPS.find(s => s.id === id) || {}).title).filter(Boolean), UI = root.MMStudiosUI;
+        mount.innerHTML = `<div class="mms mms-col mms-res" data-game="smash"><div class="mms-res__hd"><p class="mms-kicker">First match</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
+          <section aria-live="polite" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">Done</h1>
+          <p class="mms-p">${skipped.length ? `Skipped: ${o.esc(skipped.join(', ').toLowerCase())}. Play it again from How to play.` : 'Every step done.'}</p>
+          <section class="mms-l3"><p class="mms-kicker">The Daily Tiebreak</p><p class="mms-p">One tiebreak a day, first to 7. The same opponent for everyone. Your first go is ranked.</p></section></section>
+          <div class="mms-res__acts"><button class="mms-cta" data-daily>${UI.icon('play')}${o.played ? 'Play today’s daily (practice)' : 'Play today’s daily'}</button>
+          <div class="mms-duo">${UI.qb('Drills', 'practice', 'data-drills')}${UI.qb('Menu', 'today', 'data-menu')}</div></div></div>`;
         const col = mount.firstElementChild;
-        col.querySelector('[data-daily]').onclick = o.onDaily; col.querySelector('[data-drills]').onclick = o.onDrills; col.querySelector('[data-home]').onclick = o.onHome;
+        col.querySelector('[data-daily]').onclick = o.onDaily; col.querySelector('[data-drills]').onclick = o.onDrills; col.querySelector('[data-home]').onclick = o.onHome; col.querySelector('[data-menu]').onclick = o.onHome;
         return col;
       },
-      // the plate at the top of How to play
+      // the row at the end of How to play
       fillHelp(mount, esc) {
-        const part = R.status() === 'part';
-        mount.innerHTML = `<section class="mms-plate mms-plate--accent mms-spread"><div class="mms-grow"><h2 class="mms-h3" style="margin:0 0 4px">Guided first match</h2>
-          <p class="mms-p mms-small">${part ? esc(`Step ${T.stepNo()} of ${T.total}: ${cur().title.toLowerCase()}.`) : 'About two minutes. One thing at a time.'}${part ? ' <button class="mms-link" data-tut-new>Start again</button>' : ''}</p></div>
-          <button class="mms-btn" data-tut-go>${part ? 'Carry on' : 'Play it'}</button></section>`;
+        const part = R.status() === 'part', UI = root.MMStudiosUI;
+        mount.innerHTML = UI.rows([{ icon: 'practice', title: part ? 'Carry on the first match' : 'Play the first match', sub: part ? `Step ${T.stepNo()} of ${T.total}: ${cur().title.toLowerCase()}` : '', value: '2 min', attrs: 'data-tut-go' },
+          part ? { icon: 'again', title: 'Start it again', attrs: 'data-tut-new' } : null]);
         mount.querySelector('[data-tut-go]').onclick = () => T.start(!part);
         const n = mount.querySelector('[data-tut-new]'); if (n) n.onclick = () => T.start(true);
       },

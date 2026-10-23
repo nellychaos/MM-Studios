@@ -76,7 +76,7 @@
   }
 
   // ---- the screen ----
-  // x: { C, UI, MMG, store, mstore, today, drillBest, onDrills }
+  // x: { C, UI, MMG, store, mstore, today, drillBest, onDrills, bare }. bare (the Matchday You page): no header, no notes, no Done
   function render(mount, x) {
     const C = x.C, esc = x.UI.esc, g = x.MMG.get('smash'), DOT = ' · ';
     const log = load(x.store), R = records(x.store), D = x.mstore.stats(x.today); // the core's daily numbers and calendar (MMStudios.dailyStats)
@@ -89,15 +89,16 @@
     const back = '<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', next = '<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 
     // the daily
-    let html = `<header class="mms-head"><button class="mms-back" data-back aria-label="Back">${back}</button><p class="mms-kicker">Your games</p><h1 class="mms-h1">Stats</h1></header>
+    const bare = !!x.bare, hint = t => (bare ? '' : t);
+    let html = `${bare ? '' : `<header class="mms-head"><button class="mms-back" data-back aria-label="Back">${back}</button><p class="mms-kicker">Your games</p><h1 class="mms-h1">Stats</h1></header>`}
       <p class="mms-kicker sm-label">Daily Tiebreak</p>
       <div data-slot="dtiles"></div>
-      ${D.best ? `<p class="mms-hint">Best go: ${esc(g.summary(D.best))} v ${esc(nameOf(D.best))}${D.best.no > 0 ? `, Daily #${D.best.no}` : ''}, ${esc(day(D.best.key))}.</p>` : ''}
+      ${D.best && !bare ? `<p class="mms-hint">Best go: ${esc(g.summary(D.best))} v ${esc(nameOf(D.best))}${D.best.no > 0 ? `, Daily #${D.best.no}` : ''}, ${esc(day(D.best.key))}.</p>` : ''}
       <section class="mms-plate sm-calp"><p class="mms-kicker">Last ${CAL} days</p>
         <div data-slot="cal"></div></section>`;
     const H = x.mstore.history(10);
     html += H.length ? `<section class="mms-paper"><ol class="mms-board sm-days">${H.map(r => `<li class="mms-board__row"><span class="mms-board__rank">${r.no > 0 ? '#' + r.no : ''}</span><span class="mms-board__name">${esc(g.summary(r))} v ${esc(nameOf(r))}</span><span class="mms-board__sum">${esc(day(r.key))}${r.helper ? DOT + esc(r.helper) : ''}</span></li>`).join('')}</ol></section>`
-      : '<section class="mms-paper"><div class="mms-empty"><p>No daily played yet. Today’s is on the title screen.</p></div></section>';
+      : '<section class="mms-paper"><div class="mms-empty"><p>No daily yet.</p></div></section>';
 
     // matches: every finished match and daily, all time
     html += `<p class="mms-kicker sm-label">Matches</p>
@@ -115,28 +116,28 @@
           const top = Math.max(1, ...s.series);
           return `<div class="sm-trend__r"><span>${esc(s.label)}</span><span class="sm-spark" role="img" aria-label="${esc(s.label)} in the last ${s.series.length} matches: ${s.series.join(', ')}">${s.series.map(v => `<i style="height:${Math.max(8, Math.round(v / top * 100))}%"${v ? '' : ' class="z"'}></i>`).join('')}</span>
             <b>${fmt1(s.last)}${s.before != null && s.dir ? ` <em class="${s.better > 0 ? 'up' : 'down'}" title="${s.better > 0 ? 'Better' : 'Worse'} than the ${TREND} before (${fmt1(s.before)})">${arrow(s)}</em>` : ''}</b><b class="mms-ink-3">${fmt1(s.all)}</b></div>`; }).join('')}</section>
-        <p class="mms-hint">Scout’s shots in each finished match and daily. The arrow compares the last ${TREND} matches with the ${TREND} before them.${log.length >= MAX ? ` The log keeps the last ${MAX} matches.` : ''}</p>`;
-    } else html += `<p class="mms-kicker sm-label">Shots per match</p><section class="mms-paper"><div class="mms-empty"><p>Finish a match or a daily and your winners, errors, aces and double faults show here.</p></div></section>`;
+        ${hint(`<p class="mms-hint">Scout’s shots in each finished match and daily. The arrow compares the last ${TREND} matches with the ${TREND} before them.${log.length >= MAX ? ` The log keeps the last ${MAX} matches.` : ''}</p>`)}`;
+    } else html += `<p class="mms-kicker sm-label">Shots per match</p><section class="mms-paper"><div class="mms-empty"><p>No matches yet.</p></div></section>`;
 
     // personal records
     const rec = (label, r, unit) => `<div class="mms-prow"><div><span>${label}</span><p class="sm-sub">${r ? when(r) : 'Not set yet'}</p></div><b class="sm-big">${r ? `${r.v}<small> ${unit}</small>` : '-'}</b></div>`;
     html += `<p class="mms-kicker sm-label">Personal records</p>
       <div class="mms-plate sm-rows">${rec('Fastest serve', R.serve, 'km/h')}${rec('Longest rally', R.rally, 'shots')}${rec('Most aces in a match', R.aces, R.aces && R.aces.v === 1 ? 'ace' : 'aces')}</div>
-      <p class="mms-hint">From matches and dailies. The serve counts when it lands in.</p>`;
+      ${hint('<p class="mms-hint">From matches and dailies. The serve counts when it lands in.</p>')}`;
 
     // drills
     const DR = drills(x.drillBest(), C), star = n => `<span class="mms-stars" role="img" aria-label="${n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
     html += `<p class="mms-kicker sm-label">Drills${DOT}${DR.stars} of ${DR.max} stars</p>
       <section class="mms-paper"><ol class="mms-board">${DR.list.map(d => `<li class="mms-board__row sm-drillrow"><span class="mms-board__name">${esc(d.label)}</span><span class="mms-board__sum">${d.best != null ? `${d.best}/${C.drillBalls}` : 'New'}</span>${star(d.stars)}</li>`).join('')}</ol></section>
-      <button class="mms-plate sm-card" data-go="practice"><span class="mms-h3">Go to the drills</span><span class="mms-p mms-small">${C.drillBalls} balls a drill. Every star is kept on this device.</span>${next}</button>
+      ${bare ? '' : `<button class="mms-plate sm-card" data-go="practice"><span class="mms-h3">Go to the drills</span><span class="mms-p mms-small">${C.drillBalls} balls a drill. Every star is kept on this device.</span>${next}</button>
       <p class="mms-hint">Everything here is kept on this device. The boards show everyone’s dailies.</p>
-      <button class="mms-cta" data-back>Done</button>`;
+      <button class="mms-cta" data-back>Done</button>`}`;
     mount.innerHTML = html;
     const put = (k, node) => mount.querySelector(`[data-slot="${k}"]`).replaceWith(node);
     put('dtiles', x.UI.statTiles([[D.played, 'Days played'], [D.wins, 'Wins'], [D.played ? D.rate + '%' : null, 'Win rate'], [D.current, 'Day streak'], [D.longest, 'Best streak'], [D.best ? D.best.score.join('-') : null, 'Best score']]));
     put('mtiles', x.UI.statTiles([[R.n, 'Played'], [R.won, 'Won'], [R.n ? pct(R.won, R.n) : null, 'Win rate']]));
     put('cal', x.UI.calendar(D.cal, { game: 'smash', today: x.today }));
-    mount.querySelector('[data-go]').onclick = () => x.onDrills && x.onDrills();
+    const gd = mount.querySelector('[data-go]'); if (gd) gd.onclick = () => x.onDrills && x.onDrills();
   }
 
   const API = { LOG_KEY, REC_KEY, MAX, TREND, CAL, tally, notePoint, entry, load, records, add, shots, opponents, drills, render };
