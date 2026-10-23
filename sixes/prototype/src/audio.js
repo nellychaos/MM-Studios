@@ -1,4 +1,7 @@
-// Scout Sixes dynamic audio — physics-driven bat contact, ambient, crowd, muted rabbit fielder calls.
+// Scout Sixes dynamic audio: physics-driven bat contact, ambient, crowd, muted rabbit fielder calls, the umpire's calls.
+// 2026-10-23: on the shared MM Studios engine (core/audio/mm-studios-audio.js, art/sound/SIXES.md): its context, buses, settings
+// (one master volume plus Sound, Music and Calls; Nelson), the recorded bat, stumps and crowd files, the menu music and one umpire
+// voice per ground. The code-made layers below play on the engine's buses. Without the engine the old graph still works.
 // Prefer short samples + procedural layers with pitch/filter/gain modulation over canned one-shots per named shot.
 // Pure observer: never writes to the sim. Outcomes come from S.debug / S.result / field director plan.
 
@@ -57,6 +60,26 @@ export function createAudio(opts = {}) {
   const quietUrl = url.has('mute') || url.get('audio') === 'off';
   const debugOn = url.has('audiodebug') || url.get('audio') === 'debug';
 
+  const MA = typeof window !== 'undefined' ? window.MMStudiosAudio : null;
+  const E = MA ? MA.create({ base, shared: opts.sharedUrl || '../../core/audio/shared/', legacy: { sound: 'ss_sound', volume: 'ss_vol_master' } }) : null;
+  const sh = (name, n, bus, pri = 1) => ({ files: Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`), shared: true, bus, pri });
+  // the ground's umpire (art/sound/sixes/calls): the village plays the London voice, Bridgetown the Melbourne one; the nets have none
+  const CALLS = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', village: 'nw8', bridgetown: 'mcg' };
+  if (E) {
+    E.add({ bat_drive: { files: ['bat_drive_0.m4a', 'bat_drive_1.m4a', 'bat_drive_2.m4a'], pri: 0 }, bat_block: { files: ['bat_block_0.m4a', 'bat_block_1.m4a', 'bat_block_2.m4a', 'bat_block_3.m4a'], pri: 0 },
+      stumps: { files: ['stumps_0.m4a', 'stumps_1.m4a', 'stumps_2.m4a'], pri: 0 },
+      crowd_cheer: sh('crowd_cheer', 2, 'crowd'), crowd_gasp: sh('crowd_gasp', 1, 'crowd'), crowd_groan: sh('crowd_groan', 3, 'crowd'), crowd_ooh: sh('crowd_ooh', 4, 'crowd'),
+      crowd_applause_small: sh('crowd_applause_small', 3, 'crowd'), crowd_applause_big: sh('crowd_applause_big', 1, 'crowd'), crowd_settle: sh('crowd_settle', 1, 'crowd', 2),
+      crowd_bed: { files: ['crowd_bed.m4a'], shared: true, bus: 'crowd', pri: 1 }, crowd_bed_hot: { files: ['crowd_bed_hot.m4a'], shared: true, bus: 'crowd', pri: 2 },
+      music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 3 } });
+    for (const g of new Set(Object.values(CALLS))) E.sprite('calls_' + g, { file: 'calls/' + g, bus: 'calls', pri: 0, lazy: true });
+    E.bed([{ name: 'crowd_bed', gain: v => 0.1 + 0.6 * v }, { name: 'crowd_bed_hot', gain: v => 0.8 * v * v }]);
+    if (!quietUrl) E.unlockOn(window);
+  }
+  let ground = null; const callsKey = C => { const v = C && C.venue; return v && !(C && C.nets) ? CALLS[v] || null : null; };
+  function say(clips, o) { if (!E || !ground) return false; return E.say([].concat(clips).map(c => `calls_${ground}/${c}`), o); }
+  const sample = (name, o) => (E && E.ok() ? E.play(name, o) : null); // a recorded layer; null until it has loaded (the code layer plays anyway)
+
   let ctx = null, master = null, sfxBus = null, crowdBus = null, ambBus = null, callBus = null;
   let duckGain = null; // multiplies call+crowd under impacts
   let bedNode = null, bedFilter = null, bedGain = null;
@@ -89,6 +112,12 @@ export function createAudio(opts = {}) {
 
   let gestured = false; // share: never create the AudioContext before a user gesture (autoplay policy)
   function ensureCtx() {
+    if (E) { // the engine owns the context (made on the first tap) and the buses; the code layers play on them
+      const c = E.ctx(); if (!c || quietUrl) return null; if (ctx === c) return ctx;
+      ctx = c; gestured = true; sfxBus = E.synth.bus('sfx'); crowdBus = E.synth.bus('crowd'); callBus = sfxBus; master = sfxBus; // the rabbits' chirps are effects; Calls is the umpire
+      ambBus = ctx.createGain(); ambBus.gain.value = 0.35; ambBus.connect(sfxBus); duckGain = null;
+      return ctx;
+    }
     if (ctx) return ctx;
     if (!gestured) return null;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -108,7 +137,7 @@ export function createAudio(opts = {}) {
   }
 
   function applyVols() {
-    if (!ctx) return;
+    if (!ctx || E) return; // the engine applies its own settings
     master.gain.setTargetAtTime(enabled ? vols.master : 0, ctx.currentTime, 0.05);
     sfxBus.gain.setTargetAtTime(vols.sfx, ctx.currentTime, 0.05);
     crowdBus.gain.setTargetAtTime(vols.crowd, ctx.currentTime, 0.05);
@@ -116,6 +145,7 @@ export function createAudio(opts = {}) {
   }
 
   async function resume() {
+    if (E) { if (!quietUrl && gestured) E.unlock(); const c = ensureCtx(); unlocked = !!(c && E.ready()); if (unlocked && !Object.keys(buffers).length) loadAll(); return; }
     const c = ensureCtx();
     if (!c) return;
     if (c.state === 'suspended') try { await c.resume(); } catch (e) {}
@@ -123,6 +153,8 @@ export function createAudio(opts = {}) {
     if (unlocked && !Object.keys(buffers).length) loadAll();
   }
 
+  // the engine's state into this module's flags: the context after the first tap, and the Sound switch
+  function syncEngine() { if (!E) return; ensureCtx(); unlocked = !!(ctx && E.ready()); enabled = !quietUrl && E.enabled(); if (unlocked && !Object.keys(buffers).length) loadAll(); }
   function unlockOnGesture() {
     const once = () => { gestured = true; resume(); window.removeEventListener('pointerdown', once, true); window.removeEventListener('keydown', once, true); };
     window.addEventListener('pointerdown', once, true);
@@ -149,6 +181,7 @@ export function createAudio(opts = {}) {
   }
 
   function playBuf(name, { bus = sfxBus, gain = 1, rate = 1, when = 0, offset = 0, dur = 0, pan = 0 } = {}) {
+    if (E) syncEngine();
     if (!enabled || !ctx || !unlocked) return null;
     const buf = buffers[name]; if (!buf) return null;
     const src = ctx.createBufferSource();
@@ -219,6 +252,7 @@ export function createAudio(opts = {}) {
   }
 
   function duck(ms = 180, depth = 0.25) {
+    if (E) { if (ctx) E.duck('crowd', -20 * Math.log10(Math.max(0.05, depth)), ms / 1000 * 0.4, ms / 1000 * 0.6, 0.02); contactDuckUntil = performance.now() + ms; return; }
     if (!ctx || !duckGain) return;
     const t0 = ctx.currentTime;
     const g = duckGain.gain;
@@ -231,6 +265,7 @@ export function createAudio(opts = {}) {
 
   // ---- crowd bed (procedural murmur) ----
   function startCrowdBed() {
+    if (E) return; // the engine plays the recorded bed (crowdLevel)
     if (!ctx || bedNode) return;
     const src = ctx.createBufferSource(); src.buffer = getNoise(); src.loop = true;
     bedFilter = ctx.createBiquadFilter(); bedFilter.type = 'bandpass'; bedFilter.frequency.value = 480; bedFilter.Q.value = 0.6;
@@ -242,6 +277,7 @@ export function createAudio(opts = {}) {
   }
 
   function setBedLevel(v) {
+    if (E) { E.crowdLevel(clamp(v * 7, 0, 1), 0.4); return; } // the old 0.03-0.07 murmur scale onto the engine's 0..1
     if (!bedGain || !ctx) return;
     bedGain.gain.setTargetAtTime(clamp(v, 0, 0.12), ctx.currentTime, 0.3);
   }
@@ -258,7 +294,7 @@ export function createAudio(opts = {}) {
     const launch = +d.launchDeg || 0;
     const defence = sw && sw.speed < 0.15;
     const loft = (sw && sw.loft > 0) || launch > 18;
-    // blade height: c ~0..1, sweet around 0.45–0.55 typically; toe = high c, heel = low c
+    // blade height: c ~0..1, sweet around 0.45-0.55 typically; toe = high c, heel = low c
     const c = d.c == null ? 0.5 : +d.c;
     const toe = clamp((c - 0.72) / 0.35, 0, 1);
     const heel = clamp((0.28 - c) / 0.28, 0, 1);
@@ -293,6 +329,10 @@ export function createAudio(opts = {}) {
     const pan = clamp((+d.e || 0) * 0.55 + (S.ball ? S.ball.x * 0.04 : 0), -0.7, 0.7);
 
     duck(info.kind.startsWith('nick') ? 120 : 200, info.kind.startsWith('nick') ? 0.45 : 0.22);
+    // the recorded bat (art/sound/sixes/sfx): a drive for a middled or solid hit, by exit speed; a block for defence and a mistime (low-passed)
+    if (info.kind === 'sweet' || info.kind === 'solid') sample('bat_drive', { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.94, 1.06, clamp(rel, 0, 1)), pan });
+    else if (info.kind === 'mistimed') sample('bat_block', { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan });
+    else if (info.kind === 'dead') sample('bat_block', { gain: 0.6, rate: pitch, pan });
 
     if (info.kind === 'nick_thin' || info.kind === 'nick_thick') {
       // thin high transient + short scrape
@@ -341,7 +381,12 @@ export function createAudio(opts = {}) {
 
   // ---- crowd one-shots (procedural, no canned cheer packs yet) ----
   function crowdReact(kind, intensity = 0.5) {
+    if (E) syncEngine();
     if (!enabled || !ctx || !unlocked) return;
+    const rec = kind === 'roar' ? [['crowd_cheer', 1], ['crowd_applause_big', 0.7]] : kind === 'cheer' ? [['crowd_cheer', 0.6], ['crowd_applause_small', 0.5]]
+      : kind === 'gasp' ? [['crowd_gasp', 0.8]] : kind === 'groan' ? [['crowd_groan', 0.8]] : intensity > 0.4 ? [['crowd_applause_small', 0.35]] : [];
+    let played = false; for (const [n, g] of rec) if (sample(n, { gain: g * clamp(intensity * 1.2, 0.3, 1.1) })) played = true;
+    if (played) intensity *= 0.45; // the recorded crowd leads; the code layer stays under it
     const t0 = ctx.currentTime;
     const n = kind === 'roar' ? 14 : kind === 'cheer' ? 9 : kind === 'gasp' ? 5 : kind === 'groan' ? 6 : 4;
     const baseGain = (kind === 'roar' ? 0.045 : kind === 'cheer' ? 0.035 : kind === 'gasp' ? 0.04 : kind === 'groan' ? 0.03 : 0.02) * intensity;
@@ -379,7 +424,7 @@ export function createAudio(opts = {}) {
     if (distGain < 0.14 && !force) return;
 
     const t0 = ctx.currentTime + rand(0, 0.04);
-    // rabbit character: slightly high, soft, short — not cartoon squeak
+    // rabbit character: slightly high, soft, short: not a cartoon squeak
     const shapes = {
       mine: { f: rand(420, 560), f2: rand(780, 980), dur: 0.09, nHp: 600 },
       yes: { f: rand(480, 620), f2: rand(900, 1100), dur: 0.07, nHp: 800 },
@@ -441,8 +486,18 @@ export function createAudio(opts = {}) {
     playGroup('step', { bus: ambBus, gain: lerp(0.12, 0.28, progress), rate });
   }
 
+  // the umpire's call for a result (art/sound/SIXES.md): a four or a six; an appeal, then the decision, for a wicket the batter
+  // waits for (caught, LBW, stumped, an umpire's-call reprieve); out for bowled and run out after the replay pause
+  function umpireCall(r) {
+    if (!r) return; const how = r.how || '', appeal = ['appeal_howzat_0', 'appeal_howzat_1'][(Math.random() * 2) | 0];
+    if (how === 'FOUR') say('ump_four', { delay: 0.7 });
+    else if (how === 'SIX') say('ump_six', { delay: 0.9 });
+    else if (/NOT OUT/.test(how)) { say(appeal, { delay: 0.25 }); say('ump_not_out', { gap: 0.6 + Math.random() * 0.5 }); }
+    else if (r.out && /^(CAUGHT|LBW|STUMPED)/.test(how)) { say(appeal, { delay: 0.2 }); say('ump_out', { gap: 0.6 + Math.random() * 0.5 }); }
+    else if (r.out) say('ump_out', { delay: /BOWLED/.test(how) ? 1.3 : 0.9 });
+  }
   function playResult(S) {
-    const r = S.result; if (!r) return;
+    const r = S.result; if (!r) return; umpireCall(r);
     if (r.how === 'FOUR') {
       playGroup('soft', { gain: 0.45, rate: 0.85 }); // rope
       noiseBurst({ gain: 0.1, hp: 100, lp: 800, dur: 0.12 });
@@ -477,17 +532,22 @@ export function createAudio(opts = {}) {
     if (!unlocked && enabled) { /* wait for gesture */ }
     else if (enabled) ensureCtx();
 
-    // sound preference from menu / url
-    const prefOn = (function () {
-      try { if (url.has('mute')) return false; const v = localStorage.getItem('ss_sound'); if (v === '0') return false; } catch (e) {}
-      return true;
-    })();
-    if (prefOn !== enabled) { enabled = prefOn; applyVols(); if (enabled) resume(); }
+    // sound preference from menu / url (the engine's Sound switch when it is there)
+    if (E) { syncEngine(); menuMusic(G); if (musicOn) { lastS = S; lastPhase = S.phase; hadHit = !!S.hit; hadBounce = !!(S.ball && S.ball.bounced); hadResult = !!S.result; return; } } // under a menu only the music plays
+    else {
+      const prefOn = (function () {
+        try { if (url.has('mute')) return false; const v = localStorage.getItem('ss_sound'); if (v === '0') return false; } catch (e) {}
+        return true;
+      })();
+      if (prefOn !== enabled) { enabled = prefOn; applyVols(); if (enabled) resume(); }
+    }
 
     if (S !== lastS) {
       lastS = S; lastPhase = S.phase; hadHit = !!S.hit; hadBounce = !!(S.ball && S.ball.bounced); hadResult = !!S.result;
       lastActKey = null; lastThrowKey = null; lastChaseChirp = false; lastStepAt = 0;
       setBedLevel(0.035);
+      const g = callsKey(C || S.C); if (g !== ground) { ground = g; if (E && g) E.need('calls_' + g); } // the ground's umpire loads first
+      if (G && !G.attract && (G.ball | 0) === 0 && !(C || S.C).nets) say('ump_play', { delay: 0.6 }); // the first ball of an innings
     }
 
     // run-up footfalls
@@ -527,8 +587,10 @@ export function createAudio(opts = {}) {
     // result
     if (S.phase === 'done' && S.result && !hadResult) {
       hadResult = true;
-      playResult(S);
+      if (!(G && G.attract)) playResult(S); else if (!E) playResult(S); // the demo innings behind the title plays no umpire and no crowd (the menu music does)
       setBedLevel(S.result.runs >= 4 ? 0.07 : 0.04);
+      const CC = C || S.C, n = G ? G.ball | 0 : 0; // the end of an over (the innings goes on)
+      if (G && !G.attract && !CC.nets && n > 0 && n % 6 === 0 && n < (CC.ballsPerInnings || 12) && (G.wkts | 0) < (CC.wickets || 3)) say('ump_over', { gap: 0.8 });
     }
 
     lastPhase = S.phase;
@@ -566,7 +628,7 @@ export function createAudio(opts = {}) {
       }
     }
 
-    // backing-up chirp (support runners) — very sparse, once per ball
+    // backing-up chirp (support runners): very sparse, once per ball
     if (!lastChaseChirp && plan.chasers) {
       const supporters = team.filter((f, i) => !plan.chasers[i] && i > 1 && f.speed > 2.5);
       if (supporters.length && performance.now() - lastContactAt > 400) {
@@ -602,18 +664,30 @@ export function createAudio(opts = {}) {
     else if (kind === 'back') playGroup('uiClick', { gain: 0.3, rate: 0.85 });
   }
 
+  // the menus: the shared menu music, no crowd; in play the crowd comes back
+  let musicOn = null;
+  function menuMusic(G) {
+    const M = typeof window !== 'undefined' && window.__scoutMenu, scr = M && M.state && M.state.screen, m = !!(M && M.isBlocking && M.isBlocking() && scr !== 'pause'); // the title also pauses the game
+    if (m === musicOn) return; musicOn = m; E.music(m ? 'music_menu' : null, 1.0); E.crowdLevel(m ? 0 : 0.25, m ? 0.5 : 1.5);
+  }
   function setEnabled(on) {
+    if (E) { E.setEnabled(!!on); syncEngine(); setStore('ss_sound', on ? '1' : '0'); return; }
     enabled = !!on; setStore('ss_sound', enabled ? '1' : '0'); applyVols();
     if (enabled) resume();
   }
+  // the shared settings (Nelson 2026-10-23): one master volume, plus Sound, Music and Calls switches. The old effects and crowd
+  // sliders are gone with them; a calls slider still maps onto the Calls switch until the menu changes.
+  function settings() { return E ? E.settings() : { volume: vols.master, sound: enabled, music: false, calls: vols.calls > 0 }; }
+  function setSettings(patch) { if (E) { E.set(patch || {}); syncEngine(); } else { if (patch.volume != null) setVolumes({ master: patch.volume }); if (patch.sound != null) setEnabled(patch.sound); } }
   function setVolumes(v = {}) {
+    if (E) { const p = {}; if (v.master != null) p.volume = clamp(+v.master, 0, 1); if (v.calls != null) p.calls = +v.calls > 0; if (Object.keys(p).length) E.set(p); return; }
     if (v.master != null) { vols.master = clamp(+v.master, 0, 1.5); setStore('ss_vol_master', vols.master); }
     if (v.sfx != null) { vols.sfx = clamp(+v.sfx, 0, 1.5); setStore('ss_vol_sfx', vols.sfx); }
     if (v.crowd != null) { vols.crowd = clamp(+v.crowd, 0, 1.5); setStore('ss_vol_crowd', vols.crowd); }
     if (v.calls != null) { vols.calls = clamp(+v.calls, 0, 1.5); setStore('ss_vol_calls', vols.calls); }
     applyVols();
   }
-  function getVolumes() { return { ...vols, enabled }; }
+  function getVolumes() { if (E) { const s = E.settings(); return { master: s.volume, sfx: 1, crowd: 1, calls: s.calls ? 1 : 0, enabled: s.sound }; } return { ...vols, enabled }; }
 
   function updateHud() {
     if (!debugOn) return;
@@ -661,7 +735,7 @@ export function createAudio(opts = {}) {
 
   // v16 bowled: hard transient (ball on ash), hollow stump knock, two bail ticks, then the groan lands after the hit-stop
   function clatter(intensity = 1) {
-    duck(420, 0.15);
+    duck(420, 0.15); sample('stumps', { gain: 0.95 * intensity });
     noiseBurst({ gain: 0.55 * intensity, hp: 2200, lp: 11000, dur: 0.035 });
     noiseBurst({ gain: 0.25 * intensity, hp: 300, lp: 2400, dur: 0.09 });
     playGroup('woodH', { gain: 0.9 * intensity, rate: 1.28 });
@@ -670,11 +744,11 @@ export function createAudio(opts = {}) {
     playGroup('woodM', { gain: 0.35, rate: 1.6, when: 0.62 }); // stump landing as time ramps back
     setTimeout(() => crowdReact('groan', 0.8), 650);
   }
-  function suspendAll() { if (ctx && ctx.state === 'running') try { ctx.suspend(); } catch (e) {} }
-  function resumeAll() { if (ctx && ctx.state === 'suspended' && gestured) try { ctx.resume(); } catch (e) {} }
+  function suspendAll() { if (E) return; /* the engine suspends on a hidden page */ if (ctx && ctx.state === 'running') try { ctx.suspend(); } catch (e) {} }
+  function resumeAll() { if (E) return; if (ctx && ctx.state === 'suspended' && gestured) try { ctx.resume(); } catch (e) {} }
   return {
     suspendAll, resumeAll,
-    clatter, resume, tick, ui, setEnabled, setVolumes, getVolumes,
+    clatter, resume, tick, ui, setEnabled, setVolumes, getVolumes, settings, setSettings, umpireCall, engine: E,
     debugContact, playContact, rabbitCall, crowdReact,
     MAPPING, get lastHud() { return lastHud; },
   };

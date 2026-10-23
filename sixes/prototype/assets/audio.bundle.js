@@ -52,6 +52,40 @@ var ScoutAudio = (() => {
     const url = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
     const quietUrl = url.has("mute") || url.get("audio") === "off";
     const debugOn = url.has("audiodebug") || url.get("audio") === "debug";
+    const MA = typeof window !== "undefined" ? window.MMStudiosAudio : null;
+    const E = MA ? MA.create({ base, shared: opts.sharedUrl || "../../core/audio/shared/", legacy: { sound: "ss_sound", volume: "ss_vol_master" } }) : null;
+    const sh = (name, n, bus, pri = 1) => ({ files: Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`), shared: true, bus, pri });
+    const CALLS = { subcontinent: "kolkata", english: "nw8", aussie: "mcg", village: "nw8", bridgetown: "mcg" };
+    if (E) {
+      E.add({
+        bat_drive: { files: ["bat_drive_0.m4a", "bat_drive_1.m4a", "bat_drive_2.m4a"], pri: 0 },
+        bat_block: { files: ["bat_block_0.m4a", "bat_block_1.m4a", "bat_block_2.m4a", "bat_block_3.m4a"], pri: 0 },
+        stumps: { files: ["stumps_0.m4a", "stumps_1.m4a", "stumps_2.m4a"], pri: 0 },
+        crowd_cheer: sh("crowd_cheer", 2, "crowd"),
+        crowd_gasp: sh("crowd_gasp", 1, "crowd"),
+        crowd_groan: sh("crowd_groan", 3, "crowd"),
+        crowd_ooh: sh("crowd_ooh", 4, "crowd"),
+        crowd_applause_small: sh("crowd_applause_small", 3, "crowd"),
+        crowd_applause_big: sh("crowd_applause_big", 1, "crowd"),
+        crowd_settle: sh("crowd_settle", 1, "crowd", 2),
+        crowd_bed: { files: ["crowd_bed.m4a"], shared: true, bus: "crowd", pri: 1 },
+        crowd_bed_hot: { files: ["crowd_bed_hot.m4a"], shared: true, bus: "crowd", pri: 2 },
+        music_menu: { files: ["music_menu.m4a"], shared: true, bus: "music", pri: 3 }
+      });
+      for (const g of new Set(Object.values(CALLS))) E.sprite("calls_" + g, { file: "calls/" + g, bus: "calls", pri: 0, lazy: true });
+      E.bed([{ name: "crowd_bed", gain: (v) => 0.1 + 0.6 * v }, { name: "crowd_bed_hot", gain: (v) => 0.8 * v * v }]);
+      if (!quietUrl) E.unlockOn(window);
+    }
+    let ground = null;
+    const callsKey = (C) => {
+      const v = C && C.venue;
+      return v && !(C && C.nets) ? CALLS[v] || null : null;
+    };
+    function say(clips, o) {
+      if (!E || !ground) return false;
+      return E.say([].concat(clips).map((c) => `calls_${ground}/${c}`), o);
+    }
+    const sample = (name, o) => E && E.ok() ? E.play(name, o) : null;
     let ctx = null, master = null, sfxBus = null, crowdBus = null, ambBus = null, callBus = null;
     let duckGain = null;
     let bedNode = null, bedFilter = null, bedGain = null;
@@ -89,6 +123,22 @@ var ScoutAudio = (() => {
     }
     let gestured = false;
     function ensureCtx() {
+      if (E) {
+        const c = E.ctx();
+        if (!c || quietUrl) return null;
+        if (ctx === c) return ctx;
+        ctx = c;
+        gestured = true;
+        sfxBus = E.synth.bus("sfx");
+        crowdBus = E.synth.bus("crowd");
+        callBus = sfxBus;
+        master = sfxBus;
+        ambBus = ctx.createGain();
+        ambBus.gain.value = 0.35;
+        ambBus.connect(sfxBus);
+        duckGain = null;
+        return ctx;
+      }
       if (ctx) return ctx;
       if (!gestured) return null;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -116,13 +166,20 @@ var ScoutAudio = (() => {
       return ctx;
     }
     function applyVols() {
-      if (!ctx) return;
+      if (!ctx || E) return;
       master.gain.setTargetAtTime(enabled ? vols.master : 0, ctx.currentTime, 0.05);
       sfxBus.gain.setTargetAtTime(vols.sfx, ctx.currentTime, 0.05);
       crowdBus.gain.setTargetAtTime(vols.crowd, ctx.currentTime, 0.05);
       callBus.gain.setTargetAtTime(vols.calls, ctx.currentTime, 0.05);
     }
     async function resume() {
+      if (E) {
+        if (!quietUrl && gestured) E.unlock();
+        const c2 = ensureCtx();
+        unlocked = !!(c2 && E.ready());
+        if (unlocked && !Object.keys(buffers).length) loadAll();
+        return;
+      }
       const c = ensureCtx();
       if (!c) return;
       if (c.state === "suspended") try {
@@ -130,6 +187,13 @@ var ScoutAudio = (() => {
       } catch (e) {
       }
       unlocked = c.state === "running";
+      if (unlocked && !Object.keys(buffers).length) loadAll();
+    }
+    function syncEngine() {
+      if (!E) return;
+      ensureCtx();
+      unlocked = !!(ctx && E.ready());
+      enabled = !quietUrl && E.enabled();
       if (unlocked && !Object.keys(buffers).length) loadAll();
     }
     function unlockOnGesture() {
@@ -164,6 +228,7 @@ var ScoutAudio = (() => {
       names.forEach((n) => loadBuf(n));
     }
     function playBuf(name, { bus = sfxBus, gain = 1, rate = 1, when = 0, offset = 0, dur = 0, pan = 0 } = {}) {
+      if (E) syncEngine();
       if (!enabled || !ctx || !unlocked) return null;
       const buf = buffers[name];
       if (!buf) return null;
@@ -263,6 +328,11 @@ var ScoutAudio = (() => {
       src.stop(t0 + dur + 0.05);
     }
     function duck(ms = 180, depth = 0.25) {
+      if (E) {
+        if (ctx) E.duck("crowd", -20 * Math.log10(Math.max(0.05, depth)), ms / 1e3 * 0.4, ms / 1e3 * 0.6, 0.02);
+        contactDuckUntil = performance.now() + ms;
+        return;
+      }
       if (!ctx || !duckGain) return;
       const t0 = ctx.currentTime;
       const g = duckGain.gain;
@@ -273,6 +343,7 @@ var ScoutAudio = (() => {
       contactDuckUntil = performance.now() + ms;
     }
     function startCrowdBed() {
+      if (E) return;
       if (!ctx || bedNode) return;
       const src = ctx.createBufferSource();
       src.buffer = getNoise();
@@ -294,6 +365,10 @@ var ScoutAudio = (() => {
       bedNode = src;
     }
     function setBedLevel(v) {
+      if (E) {
+        E.crowdLevel(clamp(v * 7, 0, 1), 0.4);
+        return;
+      }
       if (!bedGain || !ctx) return;
       bedGain.gain.setTargetAtTime(clamp(v, 0, 0.12), ctx.currentTime, 0.3);
     }
@@ -338,6 +413,9 @@ var ScoutAudio = (() => {
       const bodyGain = lerp(0.25, 0.95, info.quality) * lerp(0.7, 1.05, info.batF);
       const pan = clamp((+d.e || 0) * 0.55 + (S.ball ? S.ball.x * 0.04 : 0), -0.7, 0.7);
       duck(info.kind.startsWith("nick") ? 120 : 200, info.kind.startsWith("nick") ? 0.45 : 0.22);
+      if (info.kind === "sweet" || info.kind === "solid") sample("bat_drive", { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.94, 1.06, clamp(rel, 0, 1)), pan });
+      else if (info.kind === "mistimed") sample("bat_block", { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan });
+      else if (info.kind === "dead") sample("bat_block", { gain: 0.6, rate: pitch, pan });
       if (info.kind === "nick_thin" || info.kind === "nick_thick") {
         const thin = info.kind === "nick_thin";
         noiseBurst({ gain: thin ? 0.22 : 0.28, hp: thin ? 2800 : 1600, lp: thin ? 12e3 : 9e3, dur: thin ? 0.035 : 0.055, pan });
@@ -379,7 +457,12 @@ var ScoutAudio = (() => {
       return info;
     }
     function crowdReact(kind, intensity = 0.5) {
+      if (E) syncEngine();
       if (!enabled || !ctx || !unlocked) return;
+      const rec = kind === "roar" ? [["crowd_cheer", 1], ["crowd_applause_big", 0.7]] : kind === "cheer" ? [["crowd_cheer", 0.6], ["crowd_applause_small", 0.5]] : kind === "gasp" ? [["crowd_gasp", 0.8]] : kind === "groan" ? [["crowd_groan", 0.8]] : intensity > 0.4 ? [["crowd_applause_small", 0.35]] : [];
+      let played = false;
+      for (const [n2, g] of rec) if (sample(n2, { gain: g * clamp(intensity * 1.2, 0.3, 1.1) })) played = true;
+      if (played) intensity *= 0.45;
       const t0 = ctx.currentTime;
       const n = kind === "roar" ? 14 : kind === "cheer" ? 9 : kind === "gasp" ? 5 : kind === "groan" ? 6 : 4;
       const baseGain = (kind === "roar" ? 0.045 : kind === "cheer" ? 0.035 : kind === "gasp" ? 0.04 : kind === "groan" ? 0.03 : 0.02) * intensity;
@@ -431,22 +514,22 @@ var ScoutAudio = (() => {
         backup: { f: rand(360, 460), f2: rand(600, 760), dur: 0.08, nHp: 450 },
         near: { f: rand(500, 640), f2: rand(860, 1050), dur: 0.05, nHp: 1e3 }
       };
-      const sh = shapes[kind] || shapes.mine;
+      const sh2 = shapes[kind] || shapes.mine;
       const bus = callBus;
       const gPeak = distGain * vols.calls * rand(0.7, 1.05);
       const o1 = ctx.createOscillator();
       o1.type = "triangle";
-      o1.frequency.value = sh.f;
+      o1.frequency.value = sh2.f;
       const o2 = ctx.createOscillator();
       o2.type = "sine";
-      o2.frequency.value = sh.f2;
+      o2.frequency.value = sh2.f2;
       const mix = ctx.createGain();
       mix.gain.value = 1;
       const g = ctx.createGain();
-      envGain(g, t0, 8e-3, sh.dur * 0.35, 0.45, sh.dur * 0.65, gPeak * 0.35);
+      envGain(g, t0, 8e-3, sh2.dur * 0.35, 0.45, sh2.dur * 0.65, gPeak * 0.35);
       const bp = ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.value = sh.f * 1.1;
+      bp.frequency.value = sh2.f * 1.1;
       bp.Q.value = 1.4;
       o1.connect(mix);
       o2.connect(mix);
@@ -460,9 +543,9 @@ var ScoutAudio = (() => {
       } else g.connect(bus);
       o1.start(t0);
       o2.start(t0);
-      o1.stop(t0 + sh.dur + 0.05);
-      o2.stop(t0 + sh.dur + 0.05);
-      noiseBurst({ bus, gain: gPeak * 0.18, hp: sh.nHp, lp: sh.nHp * 3, dur: sh.dur * 0.85, when: t0 - ctx.currentTime, pan });
+      o1.stop(t0 + sh2.dur + 0.05);
+      o2.stop(t0 + sh2.dur + 0.05);
+      noiseBurst({ bus, gain: gPeak * 0.18, hp: sh2.nHp, lp: sh2.nHp * 3, dur: sh2.dur * 0.85, when: t0 - ctx.currentTime, pan });
       lastCallAt = now;
       if (debugOn) lastHud = { ...lastHud || {}, call: kind, dist: +dist.toFixed(1), pan: +pan.toFixed(2) };
     }
@@ -487,9 +570,23 @@ var ScoutAudio = (() => {
       const rate = lerp(0.92, 1.12, progress) * rand(0.97, 1.03);
       playGroup("step", { bus: ambBus, gain: lerp(0.12, 0.28, progress), rate });
     }
+    function umpireCall(r) {
+      if (!r) return;
+      const how = r.how || "", appeal = ["appeal_howzat_0", "appeal_howzat_1"][Math.random() * 2 | 0];
+      if (how === "FOUR") say("ump_four", { delay: 0.7 });
+      else if (how === "SIX") say("ump_six", { delay: 0.9 });
+      else if (/NOT OUT/.test(how)) {
+        say(appeal, { delay: 0.25 });
+        say("ump_not_out", { gap: 0.6 + Math.random() * 0.5 });
+      } else if (r.out && /^(CAUGHT|LBW|STUMPED)/.test(how)) {
+        say(appeal, { delay: 0.2 });
+        say("ump_out", { gap: 0.6 + Math.random() * 0.5 });
+      } else if (r.out) say("ump_out", { delay: /BOWLED/.test(how) ? 1.3 : 0.9 });
+    }
     function playResult(S) {
       const r = S.result;
       if (!r) return;
+      umpireCall(r);
       if (r.how === "FOUR") {
         playGroup("soft", { gain: 0.45, rate: 0.85 });
         noiseBurst({ gain: 0.1, hp: 100, lp: 800, dur: 0.12 });
@@ -522,19 +619,32 @@ var ScoutAudio = (() => {
       if (!S) return;
       if (!unlocked && enabled) {
       } else if (enabled) ensureCtx();
-      const prefOn = function() {
-        try {
-          if (url.has("mute")) return false;
-          const v = localStorage.getItem("ss_sound");
-          if (v === "0") return false;
-        } catch (e) {
+      if (E) {
+        syncEngine();
+        menuMusic(G);
+        if (musicOn) {
+          lastS = S;
+          lastPhase = S.phase;
+          hadHit = !!S.hit;
+          hadBounce = !!(S.ball && S.ball.bounced);
+          hadResult = !!S.result;
+          return;
         }
-        return true;
-      }();
-      if (prefOn !== enabled) {
-        enabled = prefOn;
-        applyVols();
-        if (enabled) resume();
+      } else {
+        const prefOn = function() {
+          try {
+            if (url.has("mute")) return false;
+            const v = localStorage.getItem("ss_sound");
+            if (v === "0") return false;
+          } catch (e) {
+          }
+          return true;
+        }();
+        if (prefOn !== enabled) {
+          enabled = prefOn;
+          applyVols();
+          if (enabled) resume();
+        }
       }
       if (S !== lastS) {
         lastS = S;
@@ -547,6 +657,12 @@ var ScoutAudio = (() => {
         lastChaseChirp = false;
         lastStepAt = 0;
         setBedLevel(0.035);
+        const g = callsKey(C || S.C);
+        if (g !== ground) {
+          ground = g;
+          if (E && g) E.need("calls_" + g);
+        }
+        if (G && !G.attract && (G.ball | 0) === 0 && !(C || S.C).nets) say("ump_play", { delay: 0.6 });
       }
       if (S.phase === "runup" && enabled) {
         const p = S.releaseTick ? S.tick / S.releaseTick : 0;
@@ -573,8 +689,11 @@ var ScoutAudio = (() => {
       observeFielders(S, C || S.C);
       if (S.phase === "done" && S.result && !hadResult) {
         hadResult = true;
-        playResult(S);
+        if (!(G && G.attract)) playResult(S);
+        else if (!E) playResult(S);
         setBedLevel(S.result.runs >= 4 ? 0.07 : 0.04);
+        const CC = C || S.C, n = G ? G.ball | 0 : 0;
+        if (G && !G.attract && !CC.nets && n > 0 && n % 6 === 0 && n < (CC.ballsPerInnings || 12) && (G.wkts | 0) < (CC.wickets || 3)) say("ump_over", { gap: 0.8 });
       }
       lastPhase = S.phase;
       if (debugOn) updateHud();
@@ -641,13 +760,46 @@ var ScoutAudio = (() => {
       else if (kind === "ok") playGroup("uiOk", { gain: 0.4 });
       else if (kind === "back") playGroup("uiClick", { gain: 0.3, rate: 0.85 });
     }
+    let musicOn = null;
+    function menuMusic(G) {
+      const M = typeof window !== "undefined" && window.__scoutMenu, scr = M && M.state && M.state.screen, m = !!(M && M.isBlocking && M.isBlocking() && scr !== "pause");
+      if (m === musicOn) return;
+      musicOn = m;
+      E.music(m ? "music_menu" : null, 1);
+      E.crowdLevel(m ? 0 : 0.25, m ? 0.5 : 1.5);
+    }
     function setEnabled(on) {
+      if (E) {
+        E.setEnabled(!!on);
+        syncEngine();
+        setStore("ss_sound", on ? "1" : "0");
+        return;
+      }
       enabled = !!on;
       setStore("ss_sound", enabled ? "1" : "0");
       applyVols();
       if (enabled) resume();
     }
+    function settings() {
+      return E ? E.settings() : { volume: vols.master, sound: enabled, music: false, calls: vols.calls > 0 };
+    }
+    function setSettings(patch) {
+      if (E) {
+        E.set(patch || {});
+        syncEngine();
+      } else {
+        if (patch.volume != null) setVolumes({ master: patch.volume });
+        if (patch.sound != null) setEnabled(patch.sound);
+      }
+    }
     function setVolumes(v = {}) {
+      if (E) {
+        const p = {};
+        if (v.master != null) p.volume = clamp(+v.master, 0, 1);
+        if (v.calls != null) p.calls = +v.calls > 0;
+        if (Object.keys(p).length) E.set(p);
+        return;
+      }
       if (v.master != null) {
         vols.master = clamp(+v.master, 0, 1.5);
         setStore("ss_vol_master", vols.master);
@@ -667,6 +819,10 @@ var ScoutAudio = (() => {
       applyVols();
     }
     function getVolumes() {
+      if (E) {
+        const s = E.settings();
+        return { master: s.volume, sfx: 1, crowd: 1, calls: s.calls ? 1 : 0, enabled: s.sound };
+      }
       return { ...vols, enabled };
     }
     function updateHud() {
@@ -722,6 +878,7 @@ ${h.call ? "call " + h.call + " d" + h.dist + " pan" + h.pan : ""}` : "(no conta
     ];
     function clatter(intensity = 1) {
       duck(420, 0.15);
+      sample("stumps", { gain: 0.95 * intensity });
       noiseBurst({ gain: 0.55 * intensity, hp: 2200, lp: 11e3, dur: 0.035 });
       noiseBurst({ gain: 0.25 * intensity, hp: 300, lp: 2400, dur: 0.09 });
       playGroup("woodH", { gain: 0.9 * intensity, rate: 1.28 });
@@ -732,12 +889,14 @@ ${h.call ? "call " + h.call + " d" + h.dist + " pan" + h.pan : ""}` : "(no conta
       setTimeout(() => crowdReact("groan", 0.8), 650);
     }
     function suspendAll() {
+      if (E) return;
       if (ctx && ctx.state === "running") try {
         ctx.suspend();
       } catch (e) {
       }
     }
     function resumeAll() {
+      if (E) return;
       if (ctx && ctx.state === "suspended" && gestured) try {
         ctx.resume();
       } catch (e) {
@@ -753,6 +912,10 @@ ${h.call ? "call " + h.call + " d" + h.dist + " pan" + h.pan : ""}` : "(no conta
       setEnabled,
       setVolumes,
       getVolumes,
+      settings,
+      setSettings,
+      umpireCall,
+      engine: E,
       debugContact,
       playContact,
       rabbitCall,

@@ -73,7 +73,7 @@ ok(/keeperGloves\(f\.rig\)/.test(src('./src/fielders.js')) && /umpireDress\(f\.r
 
 // 7. no line comment swallows code (40eb30e lost G.attack, G.helper, G.dailyCur and G.ranked this way). The Grok build's own case is listed.
 const KNOWN = []; // the Grok build's two cases (main.js drawTell, sim.js dead bat) are fixed (Nelson 2026-10-23)
-for (const f of ['main.js', 'sim.js', 'config.js', 'replay.js', 'qa_core.js', 'test.js', 'progress.test.mjs', 'placement.test.mjs', ...['app3d', 'fielders', 'bowler', 'cast', 'rig', 'dress', 'progress', 'cast3d'].map(x => `src/${x}.js`), ...['menu', 'firstmatch', 'hud', 'stats', 'placement', 'tutorial', 'nets', 'card'].map(x => `src/ui/${x}.js`)]) {
+for (const f of ['main.js', 'sim.js', 'config.js', 'replay.js', 'qa_core.js', 'test.js', 'progress.test.mjs', 'placement.test.mjs', ...['app3d', 'fielders', 'bowler', 'cast', 'rig', 'dress', 'progress', 'cast3d', 'audio'].map(x => `src/${x}.js`), ...['menu', 'firstmatch', 'hud', 'stats', 'placement', 'tutorial', 'nets', 'card'].map(x => `src/ui/${x}.js`)]) {
   src('./' + f).split('\n').forEach((line, i) => { let q = null, esc = false;
     for (let j = 0; j < line.length - 1; j++) { const c = line[j]; if (esc) { esc = false; continue; } if (c === '\\') { esc = true; continue; } if (q) { if (c === q) q = null; continue; }
       if (c === '"' || c === "'" || c === '`') { q = c; continue; } if (c === '/' && line[j + 1] === '*') { const e = line.indexOf('*/', j + 2); if (e < 0) break; j = e + 1; continue; }
