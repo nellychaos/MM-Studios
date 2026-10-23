@@ -59,6 +59,14 @@
     S.phase = 'ready'; S.ball = handBall(S, sv); S.lastHitter = null; S.bounces = 0; S.serving = false; S.cord = false; S.netHit = false; S.touched = false;
     if (S.server === 'O') S.aiTossTick = S.tick + Math.round((0.9 + 0.4 * S.r()) * C.hz);
   }
+  // where the AI returner stands against Scout's serve: his usual spot, moved by as much as the middle of the serve's angle moves when Scout
+  // walks along the baseline (the angle from the server to the T and to the wide corner of the box, at the returner's depth). Moving off
+  // line opened an angle the returner did not cover (a hard wide serve from 3 m wide aced Bjorn Boing 3 times in 4)
+  function returnSpot(S, rc) {
+    const K = S.C.court, sv = S.pl[S.server], side = (S.side === 'deuce' ? 1 : -1) * rc.f, yb = -rc.f * K.svc, sy = sv.f * -(K.L + 0.15);
+    const mid = sx => { const at = px => sx + (px - sx) * (rc.y - sy) / (yb - sy); return (at(0) + at(side * K.W)) / 2; };
+    return side * 2.6 + mid(sv.x) - mid((S.side === 'deuce' ? 1 : -1) * sv.f * 0.7);
+  }
   function handBall(S, P) { return { x: P.x + P.f * P.hand * 0.3, y: P.y + P.f * 0.25, z: 1.0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 }; }
 
   // ---- practice: ball machine feeds ----
@@ -307,6 +315,7 @@
       const side = (S.side === 'deuce' ? 1 : -1) * P.f, dir = P.keys.d - P.keys.a;
       P.vx = dir * F.serveWalk; P.vy = 0; P.x = side * clamp((P.x + P.vx * dt) * side, 0.15, K.W - 0.1); return;
     }
+    if (!isH && S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss')) { const dx = returnSpot(S, P) - P.x, st = Math.min(Math.abs(dx), 2.0 * dt); P.vx = Math.sign(dx) * st / dt; P.vy = 0; P.x += Math.sign(dx) * st; return; } // he moves with the server
     const frozen = S.phase === 'between' || (S.phase === 'feedwait' && !isH) || ((S.phase === 'ready' || S.phase === 'toss') && (!isH || S.server === 'H'));
     if (frozen) { P.vx = P.vy = 0; return; }
     const boost = S.tick <= P.diveUntil ? F.dive.boost : 1, k = P.keys, mx = k.d - k.a, my = k.w - k.s;
@@ -316,7 +325,9 @@
     else if (isH && (P.posHeld || S.phase === 'ready' || S.phase === 'toss')) { tx = P.x; ty = P.y; } // hold the spot you chose (or your return position)
     else {
       const homeY = P.atNet ? P.f * -C.ai.netY : P.f * -(K.L + (S.sf.standBack ?? C.ai.recoverBehind)); // grass: hug the baseline; clay: play from well back
-      if (isH && Math.abs(P.y) < 7) { tx = P.x; ty = P.y; } else { tx = clamp(P.x, -1.2, 1.2) * 0.5; ty = homeY; }
+      if (isH && Math.abs(P.y) < 7) { tx = P.x; ty = P.y; }
+      else if (S.serving && S.lastHitter !== P.who) { tx = P.x; ty = P.y; } // the returner holds his spot until he reads the serve (he ran toward the centre for his reaction time, the wrong way for a wide serve: every hard wide serve was an ace)
+      else { tx = clamp(P.x, -1.2, 1.2) * 0.5; ty = homeY; }
     }
     const top = P.speed * boost, acc = P.accel * boost;
     if (vxDes == null) { const dx = tx - P.x, dy = ty - P.y, d = Math.hypot(dx, dy); const sp = Math.min(top, Math.sqrt(2 * acc * d)); vxDes = d > 1e-4 ? dx / d * sp : 0; vyDes = d > 1e-4 ? dy / d * sp : 0; }
