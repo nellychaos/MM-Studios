@@ -307,6 +307,7 @@
       { svg: HOW.shape, title: 'Shape the end', text: 'Whip up, stop, or hook down.' },
       { svg: HOW.pad, title: t ? 'Thumb pad' : 'W A S D', text: 'Move, then set your feet before the bounce.' },
       { svg: HOW.serve, title: 'Serve', text: t ? 'Tap to toss. Swipe at the top.' : 'Space to toss. Drag at the top.' },
+      { svg: HOW.pad, title: 'Volley', text: t ? 'Push the pad toward the net and keep it there. Scout takes the ball before it bounces.' : 'Hold W to move in, and keep holding. Scout takes the ball before it bounces.' },
       { svg: HOW.split, title: 'Split step', text: 'Be still as they hit.' },
       { svg: HOW.dive, title: 'Dive', text: t ? 'Double-tap the pad toward the ball.' : 'Double-tap a key toward the ball.' }])
       + (t ? '' : `<div class="mms-rows sm-keyrows"><div class="mms-keys" style="padding:14px">

@@ -168,7 +168,9 @@
   function computePlan(S, P) {
     const C = S.C, A = C.ai, H = C.hit, f = P.f, fl = Ph.flight(C, S.ball, S.sf, { maxBounces: 2, maxT: 4 });
     const pref = P.who === 'H' ? P.fwd : 'neutral';
-    const nearNet = Math.abs(P.y) < A.volleyZoneY || P.atNet, canVolley = !S.serving && (nearNet || (pref === 'in' && Math.abs(P.y) < 8.5));
+    // W (in) asks for the ball early: on the full wherever he stands when he can get there (it was only inside 8.5 m, so holding W from
+    // mid-court planned a bounce behind him and the assist ran him back: Nelson, "it stops and runs back towards the bounce")
+    const nearNet = Math.abs(P.y) < A.volleyZoneY || P.atNet, canVolley = !S.serving && (nearNet || pref === 'in');
     const cands = [];
     for (const p of fl.pts) {
       const [t, x, y, z, vx, vy, vz, b] = p;
@@ -192,7 +194,8 @@
       // ideal: first point after the apex at comfortable height, or the point where it goes far behind the baseline
       // W: take it on the rise; S: let it fall and go deeper
       let iIdeal = -1;
-      if (pref === 'in') { const apex = gs.reduce((m, c) => Math.max(m, c.z), 0); iIdeal = gs.findIndex(c => c.vz > 0 && c.z >= Math.max(0.7, Math.min(1.0, 0.85 * apex))); } // near the top of the bounce, or waist height on a high kicker
+      if (pref === 'in' && Math.abs(P.y) < 8) iIdeal = gs.findIndex(c => c.z >= A.zLo); // in, already near the net: a half-volley, just after the bounce (not back to the top of it)
+      else if (pref === 'in') { const apex = gs.reduce((m, c) => Math.max(m, c.z), 0); iIdeal = gs.findIndex(c => c.vz > 0 && c.z >= Math.max(0.7, Math.min(1.0, 0.85 * apex))); } // near the top of the bounce, or waist height on a high kicker
       if (iIdeal < 0) {
         iIdeal = gs.findIndex(c => c.vz < 0 && c.z <= (pref === 'back' ? 0.8 : A.idealZ));
         const deep = gs.findIndex(c => c.y * f < -(C.court.L + (S.sf.deep ?? 3.5) + (pref === 'back' ? (S.sf.backExtra ?? 1.5) : 0))); // clay courts have room (and time) to let it drop; on grass you stay close
@@ -299,7 +302,7 @@
 
   function humanThink(S) {
     const C = S.C, H = S.pl.H, F = C.foot;
-    if (S.phase === 'play' && S.lastHitter === 'O' && !H.plan && !H.passed && S.tick >= S.lastHitTick + Math.round(H.reactBall * C.hz)) { H.plan = computePlan(S, H) || null; H.rec = readBall(S, H); }
+    if (S.phase === 'play' && S.lastHitter === 'O' && !H.plan && !H.passed && S.tick >= S.lastHitTick + Math.round(H.reactBall * C.hz)) { if (H.keys.w !== H.keys.s) H.fwd = H.keys.w ? 'in' : 'back'; H.plan = computePlan(S, H) || null; H.rec = readBall(S, H); } // W or S already held (walking in, or back) counts as the footwork: only a new press did, so a W held from walking in planned the bounce behind him
     if (S.phase === 'play' && H.plan && !H.passed && S.tick % 4 === 0) { const ct = crossTick(S, H); if (ct) H.plan.tick = ct; }
     // holding A/D early runs Scout round the ball (inside the commit window the feet are set)
     if (footworkPhase(S, H) && H.keys.a !== H.keys.d && earlyFoot(S, H)) { const key = H.keys.a ? 'a' : 'd'; if (S.tick - H.keyT[key] > F.holdRunS * C.hz) H.shuffle = clamp(H.shuffle + (key === 'd' ? 1 : -1) * H.f * F.shuffleRate / C.hz, -F.shuffleMax, F.shuffleMax); }
