@@ -26,7 +26,7 @@
   function sheet(o) {
     const back = doc.activeElement;
     const wrap = el(`<div class="mms mms-sheet-wrap"><div class="mms-sheet" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
-      <div class="mms-sheet__head"><h2 class="mms-h2">${esc(o.title)}</h2><button class="mms-iconbtn" data-x aria-label="Close">\u00D7</button></div><div class="mms-col" style="width:100%"></div></div></div>`);
+      <div class="mms-sheet__head"><h2 class="mms-h2">${esc(o.title)}</h2><button class="mms-iconbtn" data-x aria-label="Close">${icon('close')}</button></div><div class="mms-col" style="width:100%"></div></div></div>`);
     const body = wrap.querySelector('.mms-col');
     let closed = false;
     const close = v => { if (closed) return; closed = true; wrap.remove(); doc.removeEventListener('keydown', key, true); if (back && back.focus) back.focus(); if (o.onClose) o.onClose(v); };
@@ -133,7 +133,9 @@
       <div class="mms-streak${o.streak ? '' : ' mms-streak--off'}"><b>${o.streak || 0}</b><span>Day<br>streak</span></div></section>`);
   }
 
-  // ---- title screen: logo, daily card, "new to" card, one orange action, three buttons, three links, publisher ----
+  // ---- title screen (Matchday, core/MENUS-REDESIGN.md): logo and the player at the top, the daily as a lower third at the bottom.
+  // The card holds the facts (o.facts, icons), the streak, the game's own row (o.inCard, for example the helper) and the one orange
+  // button. The guided first match is one row above it (o.newTo). The game draws its own tab bar (MMStudiosUI.tabbar).
   function title(mount, o) {
     const g = G.get(o.game), store = o.store, conn = o.conn || (store && store.conn);
     const born = Date.now(); let acted = false; // when this screen was made; set once the player taps an action on it
@@ -151,65 +153,79 @@
       // a go that started after this screen was made was started from it (the late redraw after store.sync): never end that one
       const L = live ? (store.live ? store.live() : store.local && store.local.live ? store.local.live() : null) : null, startedHere = !!L && L.at >= born;
       if (live && !resumable && !startedHere && store.leave) { store.leave(key); live = false; }
-      const rec = store ? store.record(key) : null;
+      const rec = store ? store.record(key) : null, t = G.today(g.id, key), streak = store ? store.streak(key) : 0;
       mount.innerHTML = '';
-      const col = el(`<div class="mms mms-col" data-game="${g.id}"></div>`);
-      col.append(el(`<div class="mms-topbar"><span class="mms-chip mms-chip--game">${esc(g.sport)}</span>${conn && !conn.noApi ? `<button class="mms-chip" data-me>${esc(conn.identity.player() && conn.identity.player().handle ? conn.identity.name() : 'Pick a name')}</button>` : ''}</div>`));
-      col.append(o.logo ? el(`<img class="mms-logo" src="${esc(o.logo.src)}" alt="${esc(o.logo.alt || g.name)}">`) : el(`<h1 class="mms-wordmark">${esc(g.name)}</h1>`));
-      const card = dailyCard({ game: g.id, key, record: rec, streak: store ? store.streak(key) : 0 }); col.append(card);
-      // a slot under the daily card for the game's own controls (for example the helper picker). Called on every draw,
-      // because the title redraws when the server answers; the game fills the slot again each time.
-      if (o.afterCard) { const slot = el('<div class="mms-slot" data-slot="after-card"></div>'); col.append(slot); o.afterCard(slot, { key, record: rec, live, game: g.id }); if (!slot.childNodes.length) slot.remove(); }
-      if (o.newTo && !rec) col.append(el(`<section class="mms-plate mms-plate--accent mms-spread"><div class="mms-grow"><p class="mms-h3">${esc(o.newTo.title || 'New to ' + g.name + '?')}</p><p class="mms-p mms-small">${esc(o.newTo.text || '')}</p></div><button class="mms-btn mms-btn--sm" data-new>${esc(o.newTo.label || 'Learn')}</button></section>`));
-      const ctaLabel = rec ? 'See the board' : resumable ? 'Back to the match' : g.cta;
-      col.append(el(`<button class="mms-cta" data-play>${esc(ctaLabel)}</button>`));
-      if (rec) col.append(el(`<p class="mms-hint" style="text-align:center">${rec.abandoned ? 'Your ranked go ended when you left. It counts as it stood. Play again as practice.' : 'Your ranked go is done. Play again as practice.'}</p>`));
-      if (o.secondary && o.secondary.length) { const trio = el('<div class="mms-trio"></div>'); o.secondary.forEach((b, i) => trio.append(el(`<button class="mms-btn" data-sec="${i}">${esc(b.label)}</button>`))); col.append(trio); }
-      if (o.links && o.links.length) { const lk = el('<nav class="mms-links"></nav>'); o.links.forEach((b, i) => lk.append(el(`<button class="mms-link" data-link="${i}">${esc(b.label)}</button>`))); col.append(lk); }
-      col.append(el(`<p class="mms-publisher"><img src="${asset('mm-ears-cream.png')}" alt="">Published by MM Studios</p>`));
+      const col = el(`<div class="mms mms-col mms-tl" data-game="${g.id}"></div>`);
+      const me = conn && !conn.noApi ? `<button class="mms-x" data-me aria-label="${esc(conn.identity.player() && conn.identity.player().handle ? 'Your player: ' + conn.identity.name() : 'Your player')}">${icon('you')}</button>` : '';
+      col.append(el(`<div class="mms-tl__top">${o.logo ? `<img class="mms-logo" src="${esc(o.logo.src)}" alt="${esc(o.logo.alt || g.name)}">` : `<h1 class="mms-wordmark">${esc(g.name)}</h1>`}${me}</div>`));
+      const low = el('<div class="mms-tl__low"></div>'); col.append(low);
+      if (o.newTo && !rec) low.append(el(`<button class="mms-first" data-new><b>${esc(o.newTo.title || 'Your first match')}</b><span>${esc(o.newTo.text || '')}</span>${icon('next')}</button>`));
+      const facts = (o.facts ? o.facts(t) : [{ text: t.context }]).filter(Boolean).map(f => `<li>${f.swatch ? `<i class="mms-swatch${f.ball ? ' mms-swatch--ball' : ''}" style="background:${esc(f.swatch)}"></i>` : f.pip ? `<i class="mms-pip mms-pip--${esc(f.pip)}" aria-hidden="true"></i>` : f.icon ? icon(f.icon) : ''}${esc(f.text)}</li>`).join('');
+      const seed = o.seed ? o.seed(t) : '';
+      const ctaLabel = rec ? 'See the board' : resumable ? 'Back to the match' : o.cta || g.cta;
+      const card = el(`<section class="mms-l3" data-game="${g.id}" aria-label="Today's daily">
+        <div class="mms-l3__hd"><div><p class="mms-kicker">${esc(t.label)}${DOT}No. ${t.no}</p><h2 class="mms-l3__title">${esc(o.headline ? o.headline(t) : t.headline)}${seed ? `<span class="mms-l3__seed">${esc(seed)}</span>` : ''}</h2></div>
+          <div class="mms-cell${streak ? '' : ' mms-cell--off'}" role="img" aria-label="Day streak ${streak}"><b>${streak}</b><span>Streak</span></div></div>
+        ${facts ? `<ul class="mms-facts">${facts}</ul>` : ''}
+        ${rec ? `<p class="mms-l3__done"><span class="mms-chip mms-chip--good">${rec.abandoned ? 'Left early' : 'Played'}</span><span>${esc(g.summary(rec))}</span><span data-standing></span></p>` : ''}
+        <div class="mms-slot" data-slot="in-card"></div>
+        <button class="mms-cta" data-play>${icon(rec ? 'boards' : 'play')}${esc(ctaLabel)}</button>
+        ${rec ? '<button class="mms-qb mms-qb--ghost" data-replay>Practice replay</button>' : ''}</section>`);
+      low.append(card);
+      // the game's row in the card (the helper picker), and the old slot under it. Called on every draw, because the title redraws
+      // when the server answers; the game fills the slot again each time.
+      const slot = card.querySelector('[data-slot="in-card"]');
+      if (o.inCard) o.inCard(slot, { key, record: rec, live, game: g.id }); if (!slot.childNodes.length) slot.remove();
+      if (o.afterCard) { const s2 = el('<div class="mms-slot" data-slot="after-card"></div>'); low.append(s2); o.afterCard(s2, { key, record: rec, live, game: g.id }); if (!s2.childNodes.length) s2.remove(); }
+      if (o.secondary && o.secondary.length) { const trio = el('<div class="mms-trio"></div>'); o.secondary.forEach((b, i) => trio.append(el(`<button class="mms-btn" data-sec="${i}">${esc(b.label)}</button>`))); low.append(trio); }
+      if (o.links && o.links.length) { const lk = el('<nav class="mms-links"></nav>'); o.links.forEach((b, i) => lk.append(el(`<button class="mms-link" data-link="${i}">${esc(b.label)}</button>`))); low.append(lk); }
       mount.append(col);
       on(col, '[data-play]', 'click', () => (rec ? o.onBoard && o.onBoard() : resumable ? o.onResume() : o.onPlay && o.onPlay()));
+      on(col, '[data-replay]', 'click', () => (o.onReplay || o.onPlay)());
       on(col, '[data-new]', 'click', () => o.newTo.onClick && o.newTo.onClick());
-      on(col, '[data-sec]', 'click', (e, t) => o.secondary[+t.dataset.sec].onClick());
-      on(col, '[data-link]', 'click', (e, t) => o.links[+t.dataset.link].onClick());
+      on(col, '[data-sec]', 'click', (e, t2) => o.secondary[+t2.dataset.sec].onClick());
+      on(col, '[data-link]', 'click', (e, t2) => o.links[+t2.dataset.link].onClick());
       on(col, '[data-me]', 'click', () => account(conn, { onChange: draw }));
       if (rec && store && store.result) store.result(key).then(r => { const s = card.querySelector('[data-standing]'); if (s && r && r.total > 1) s.textContent = `beat ${r.percentile}%`; });
     }
     draw();
     // the server's answer can arrive after the player has acted (up to the request timeout): then the screen is no longer theirs
-    mount.addEventListener('click', e => { if (e.target.closest('[data-play], [data-sec], [data-link], [data-new]')) acted = true; }, true);
+    mount.addEventListener('click', e => { if (e.target.closest('[data-play], [data-replay], [data-sec], [data-link], [data-new]')) acted = true; }, true);
     if (store && store.sync) store.sync(M.dateKey()).then(() => { if (!acted) draw(); }).catch(() => {});
     return { refresh: draw };
   }
 
-  // ---- result card ----
+  // ---- result card (Matchday): the kicker with a close button, the headline, the game's score panel (o.panel), the streak and the
+  // board, the percentile line, then Share (the one orange action) and two quiet buttons ----
   function result(mount, o) {
-    const g = G.get(o.game), rec = o.rec, store = o.store, conn = o.conn || (store && store.conn), key = rec.key;
+    const g = G.get(o.game), rec = o.rec, store = o.store, conn = o.conn || (store && store.conn), key = rec.key, T = G.today(g.id, key);
     const head = g.headline ? g.headline(rec) : g.summary(rec), sub = g.subline ? g.subline(rec) : '';
     mount.innerHTML = '';
-    const col = el(`<div class="mms mms-col" data-game="${g.id}"><section class="mms-plate mms-result" aria-live="polite">
-      <p class="mms-kicker">${esc(g.name)} #${rec.no}${DOT}Daily ${esc(g.mode)}${o.practice ? DOT + 'Practice' : ''}</p>
-      <h1 class="mms-h1">${esc(head)}</h1><p class="mms-p">${esc(sub)}</p>
-      <p class="mms-p mms-small">${esc(g.context(rec))}</p>
-      <p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p>${g.stripText ? `<p class="mms-sr">${esc(g.stripText(rec))}</p>` : ''}
-      <div data-pl></div>
-      <div class="mms-result__meta" data-meta></div></section>
-      <button class="mms-cta" data-share>${o.practice ? 'Share today\u2019s ranked result' : 'Share'}</button>
-      <div class="mms-trio"><button class="mms-btn" data-board>Board</button><button class="mms-btn" data-again>${o.practice ? 'Again' : 'Practice'}</button><button class="mms-btn" data-home>Menu</button></div>
-      <p class="mms-publisher"><img src="${asset('mm-ears-cream.png')}" alt="">Published by MM Studios</p></div>`);
+    const col = el(`<div class="mms mms-col mms-res" data-game="${g.id}">
+      <div class="mms-res__hd"><p class="mms-kicker">${esc(T.label)}${DOT}No. ${rec.no}${DOT}${o.practice ? 'Practice' : 'Final'}</p><button class="mms-x" data-home aria-label="Menu">${icon('close')}</button></div>
+      <section class="mms-res__body" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">
+        <h1 class="mms-res__h" tabindex="-1">${esc(head)}</h1>
+        <div data-panel></div>
+        ${g.stripText ? `<p class="mms-sr">${esc(g.stripText(rec))}</p>` : ''}
+        <div class="mms-res__meta" data-meta></div>
+        <div data-pl></div></section>
+      <div class="mms-res__acts"><button class="mms-cta" data-share>${icon('share')}${o.practice ? 'Share the ranked result' : 'Share'}</button>
+        <div class="mms-duo"><button class="mms-qb" data-board>${icon('boards')}Board</button><button class="mms-qb" data-again>${icon('again')}Again</button></div></div></div>`);
     mount.append(col);
+    const panel = col.querySelector('[data-panel]');
+    if (o.panel) o.panel(panel, rec); else panel.append(el(`<div style="display:flex;flex-direction:column;gap:8px"><p class="mms-p">${esc([sub, g.context(rec)].filter(Boolean).join(DOT))}</p><p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p></div>`));
     const pl = pline(o.practice ? { status: 'practice' } : undefined, conn); col.querySelector('[data-pl]').append(pl);
-    if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice does not change the board. Your ranked result for today stays as it was.';
-    const meta = col.querySelector('[data-meta]'), today = M.dateKey();
-    if (store) meta.append(el(`<span class="mms-chip">Day streak ${store.streak(today)}</span>`));
-    meta.append(el(`<span class="mms-chip">MM Studios streak ${M.studioStreak(conn ? conn.backend : M.browserBackend(), today)}</span>`));
+    if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice. The board keeps your ranked go.';
+    const meta = col.querySelector('[data-meta]'), today = M.dateKey(), left = el('<span class="mms-kicker"></span>'), right = el('<span class="mms-kicker"></span>'); meta.append(left, right);
+    left.textContent = `Day streak ${store ? store.streak(today) : 0}${DOT}MM Studios ${M.studioStreak(conn ? conn.backend : M.browserBackend(), today)}`;
+    if (o.metaRight) right.textContent = o.metaRight;
     let res = null;
-    if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); if (r && r.division && r.counted !== false) meta.append(el(`<span class="mms-chip">${esc(r.division[0].toUpperCase() + r.division.slice(1))} board</span>`)); }); else if (!o.practice) pl.set(null);
+    if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); if (r && r.division && r.counted !== false) right.textContent = `${r.division[0].toUpperCase() + r.division.slice(1)} board`; }); else if (!o.practice) pl.set(null);
     on(col, '[data-share]', 'click', () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url }); });
     on(col, '[data-board]', 'click', () => o.onBoard && o.onBoard());
     on(col, '[data-again]', 'click', () => o.onAgain && o.onAgain());
     on(col, '[data-home]', 'click', () => o.onHome && o.onHome());
-    return { el: col };
+    return { el: col, panel };
   }
 
   // ---- boards: Today, Friends, Clubs, Week ----
@@ -319,8 +335,18 @@
   // ---- shared parts for game screens (classes in mm-studios.css) ----
   const ICONS = { back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', menu: 'M4 7h16M4 12h16M4 17h16', next: 'M9 5l7 7-7 7', check: 'M5 12l5 5 9-10',
     sound: 'M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6',
-    camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', share: 'M12 3v12M7 8l5-5 5 5M5 13v7h14v-7', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01' };
-  const icon = name => `<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}"/></svg>`;
+    camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', share: 'M12 3v12M7.5 7.5L12 3l4.5 4.5M5 13v7h14v-7', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01' };
+  // Matchday icons (2026-10-23): the tab bar, the facts, the settings rows. One stroke weight, round caps, a 24 px grid
+  Object.assign(ICONS, { play: 'M7 4.5v15l13-7.5z', today: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', practice: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+    boards: 'M4 20h16M6 20v-5h3v5M10.5 20V9h3v11M15 20v-8h3v8', you: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0', again: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4',
+    gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8',
+    flag: 'M5 21V4h11l-2 4 2 4H5', ball: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.5 6.5c3 2 3 9 0 11M18.5 6.5c-3 2-3 9 0 11', wkt: 'M8 5v15M12 5v15M16 5v15M7 5h10',
+    court: 'M4 4h16v16H4zM4 12h16M8 4v16M16 4v16', racquet: 'M14.5 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM10.6 11.9L4 18.5l1.5 1.5 6.6-6.6', bat: 'M15.5 3.5l5 5-9.5 9.5-5-5zM8.5 15.5L4 20',
+    nets: 'M4 20V5M20 20V5M4 5h16M4 10h16M4 15h16M9 5v15M15 5v15', trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7',
+    motion: 'M4 12h4l2-5 4 10 2-5h4', text: 'M4 19L9 5l5 14M6 14h6M15 19l2.5-7 2.5 7M16 17h3', contrast: 'M12 21a9 9 0 1 0 0-18v18zM12 3a9 9 0 0 1 0 18', cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5L12 12l8-4.5M12 12v9',
+    star: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.4l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z', report: 'M5 20V4h10l-1.5 3.5L15 11H5', lab: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7 15h10',
+    mix: 'M5 4v16M12 4v16M19 4v16M3 15h4M10 9h4M17 13h4', hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5A5.5 5.5 0 0 1 6 17l-2.3-4a1.5 1.5 0 0 1 2.6-1.5L8 14' });
+  const icon = (name, cls) => `<svg class="mms-icon${name === 'play' ? ' mms-icon--fill' : ''}${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}"/></svg>`;
   // screen header: an optional back button, the kicker, the headline on its own line
   function head(o) {
     const n = el(`<header class="mms-head">${o.onBack ? `<button class="mms-back" aria-label="${esc(o.backLabel || 'Back')}">${icon('back')}</button>` : ''}<p class="mms-kicker">${esc(o.kicker || '')}</p>${o.right || ''}<h${o.level || 1} class="mms-h${o.level || 1}">${esc(o.title || '')}</h${o.level || 1}></header>`);
@@ -335,7 +361,7 @@
     const draw = () => {
       const has = o.items.some(it => it.id === value);
       list.innerHTML = o.items.map((it, i) => `<button type="button" class="mms-opt" role="radio" aria-checked="${it.id === value}" tabindex="${it.id === value || (!has && i === 0) ? 0 : -1}" data-id="${esc(it.id)}"${it.disabled ? ' disabled' : ''}>
-        <span class="mms-opt__t">${esc(it.title)}${it.badge ? ` <span class="mms-chip">${esc(it.badge)}</span>` : ''}</span>${it.meta ? `<span class="mms-opt__m">${esc(it.meta)}</span>` : ''}${it.desc ? `<span class="mms-opt__d">${esc(it.desc)}</span>` : ''}
+        <span class="mms-opt__t">${esc(it.title)}${it.badge ? ` <span class="mms-chip">${esc(it.badge)}</span>` : ''}</span>${it.meta ? `<span class="mms-opt__m">${esc(it.meta)}</span>` : ''}${it.desc && (!o.descOnlyChosen || it.id === value) ? `<span class="mms-opt__d">${esc(it.desc)}</span>` : ''}
         <span class="mms-opt__r">${it.right ? esc(it.right) : ''}${it.html || ''}<span class="mms-radio" aria-hidden="true"></span></span></button>`).join('');
     };
     const pick = (id, focus) => { if (id === value) return; value = id; draw(); if (focus) { const b = list.querySelector(`[data-id="${CSS.escape(id)}"]`); if (b) b.focus(); } if (o.onChange) o.onChange(id); };
@@ -380,6 +406,47 @@
   }
   // drawn stars (no glyphs): stars(2) = two of three lit
   const stars = (on, of, big) => el(`<span class="mms-stars${big ? ' mms-stars--big' : ''}" role="img" aria-label="${on} of ${of || 3} stars">${Array.from({ length: of || 3 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`);
+
+  // ---- Matchday parts (core/MENUS-REDESIGN.md) ----
+  // the screen header: back (optional), the title (it takes the focus on a new screen), one thing on the right (trusted markup)
+  function appbar(o) {
+    const n = el(`<header class="mms-appbar">${o.onBack ? `<button class="mms-back" data-appback aria-label="${esc(o.backLabel || 'Back')}">${icon('back')}</button>` : ''}<h${o.level || 1} class="mms-appbar__t" tabindex="-1">${esc(o.title || '')}</h${o.level || 1}>${o.right || ''}</header>`);
+    if (o.onBack) n.querySelector('[data-appback]').onclick = o.onBack;
+    return n;
+  }
+  // a row: { icon, title, sub, value, html (a control, trusted), chevron, attrs (trusted, makes the row a button) }
+  const row = it => { const tag = it.attrs ? 'button' : 'div';
+    return `<${tag} class="mms-r"${it.attrs ? ` type="button" ${it.attrs}` : ''}>${it.icon ? icon(it.icon, 'mms-r__i') : ''}<span class="mms-r__t">${esc(it.title)}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.value != null && it.value !== '' ? `<span class="mms-r__v">${esc(it.value)}</span>` : ''}${it.html || ''}${it.chevron || it.attrs ? icon('next', 'mms-r__c') : ''}</${tag}>`; };
+  const rows = items => `<div class="mms-rows">${items.filter(Boolean).map(row).join('')}</div>`;
+  // an on/off switch for a row (role=switch); the game binds the click and redraws
+  const switchHtml = (on, label, attrs) => `<button type="button" class="mms-switch" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}" ${attrs || ''}></button>`;
+  // a quiet button with an icon
+  const qb = (label, ic, attrs, cls) => `<button type="button" class="mms-qb${cls ? ' ' + cls : ''}" ${attrs || ''}>${ic ? icon(ic) : ''}${esc(label)}</button>`;
+  // tier bars (1-4), drawn
+  const bars = (n, label) => `<span class="mms-bars"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}>${[1, 2, 3, 4].map(t => `<i class="${t <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+  // the tab bar: items [{ id, label, icon }]. A navigation bar, so the current tab has aria-current="page"
+  function tabbar(o) {
+    const n = el(`<nav class="mms mms-tabbar" aria-label="${esc(o.label || 'Main')}">${o.items.map(it => `<button type="button" data-tab="${esc(it.id)}">${icon(it.icon)}<span>${esc(it.label)}</span></button>`).join('')}</nav>`);
+    const set = id => n.querySelectorAll('[data-tab]').forEach(b => { if (b.dataset.tab === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    n.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b && o.onPick) o.onPick(b.dataset.tab); });
+    set(o.current); return { el: n, set, show(v) { n.hidden = !v; } };
+  }
+  // a picker: a sheet with a radio list; the chosen row shows its description. Picking closes it unless o.stay
+  function picker(o) {
+    return sheet({ title: o.title, onClose: o.onClose, body: (b, close) => {
+      if (o.before) b.append(typeof o.before === 'string' ? el(o.before) : o.before);
+      const list = options(null, { label: o.title, items: o.items, value: o.value, descOnlyChosen: o.descOnlyChosen !== false, onChange: id => { if (o.onPick) o.onPick(id); if (!o.stay) setTimeout(() => close('pick'), 140); } });
+      b.append(list.el);
+      if (o.after) b.append(typeof o.after === 'string' ? el(o.after) : o.after);
+      const cur = list.el.querySelector('[aria-checked="true"]') || list.el.querySelector('.mms-opt'); if (cur) cur.focus();
+    } });
+  }
+  // the big scorebug for the pause and the result: rows [{ name, scout, sets: [done scores], cell, on (the cream cell), extra }]
+  const bigbug = (rws, o) => { o = o || {};
+    return el(`<div class="mms-bigbug${o.sm ? ' mms-bigbug--sm' : ''}" role="img" aria-label="${esc(o.label || '')}">${rws.map(r => `<div class="mms-bigbug__r">${r.name != null ? `<span class="mms-bigbug__n${r.scout ? ' mms-bigbug__n--scout' : ''}">${esc(r.name)}</span>` : ''}${(r.sets || []).map(x => `<span class="mms-bigbug__s">${esc(x)}</span>`).join('')}${r.cell != null ? `<span class="mms-bigbug__p${r.on ? ' mms-bigbug__p--on' : ''}">${esc(r.cell)}</span>` : ''}${r.extra ? `<span class="mms-bigbug__x">${esc(r.extra)}</span>` : ''}</div>`).join('')}</div>`); };
+  // drawn help cards: [{ svg (trusted), title, text }]
+  const howCards = cards => `<div class="mms-how">${cards.map(c => `<div class="mms-howc">${c.svg}<b>${esc(c.title)}</b><span>${esc(c.text)}</span></div>`).join('')}</div>`;
+  const foot = lines => `<div class="mms-foot"><p class="mms-publisher"><img src="${asset('mm-ears-cream.png')}" alt="">Published by MM Studios</p>${(lines || []).map(l => `<p>${esc(l)}</p>`).join('')}</div>`;
 
   // ---- progression (mm-studios-progress.js, PROGRESSION.md): the tour ladder, the achievements list, the locker, new awards ----
   const dayShort = at => new Date(Date.parse(at)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -432,5 +499,6 @@
     return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
   }
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG, ladder, achievements, locker, earned };
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
+    appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);
