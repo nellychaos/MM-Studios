@@ -2,7 +2,7 @@
 
 Branch `menus-redesign`, 2026-10-23. Nelson's request: "the menus are clunky and verbose and don't look great, improve them end to end on both games".
 
-Status: audit done, four directions mocked. Nelson asked for a mix of A, B and C (2026-10-23): direction D, "Matchday" (section 6b). Nothing is built until Nelson confirms D.
+Status: direction D, "Matchday", is built on both games on this branch (Nelson: "go with D, build it on both games", 2026-10-23). Section 9 has what was built and checked. Not merged, not deployed.
 
 Screenshots are outside the repo, in the shared notes folder `side-session-notes/local_0f8557ed-3c42-46fc-8b58-a23bcc0f7eff/menus-redesign/`:
 - `before/`: 82 screens, both games, 375 x 812 (touch) and 1280 x 800, with a `-full` image for each screen that scrolls, and `metrics.json` (words, controls, orange buttons, small targets per screen).
@@ -138,3 +138,26 @@ Open questions for Nelson: the seeds (an invented number per tier), the main but
 - Keyboard: Esc (pause, back, nothing on the title), arrow keys in radio groups, focus kept through redraws, focus moved to the screen title on a screen change (without a visible ring on a heading). Touch: 44 px targets at least.
 - The guided first match entry on the title and in How to play.
 - The HUD hides while a menu is open and comes back on resume.
+
+## 9. Built (2026-10-23)
+
+Defaults for the open questions, as in the mock: the seeds are on, the main buttons are "Play" (Smash) and "Bat" (Sixes), and the HUD face is used only in the scorebug parts (the pause and the result).
+
+| Screen | Smash | Sixes |
+|---|---|---|
+| Title | Lower third: seed, surface swatch, "First to 7", the helper in the card, Play | Lower third: the ground, the ball, 12 balls, 3 wickets, the bowlers with a pace or spin dot, the helper, Bat |
+| Practice | The opponents as a draw (seeds, tier bars), the cast line, court, format and kit rows (each a picker), Play, the ball machine, nine drawn drill tiles | The Little Urn Series row, Best innings, Super Over or Nets, ground, bowling and bat rows (pickers), Bat, the Tutorial row |
+| Boards | The core boards, Practice replay | The core boards, your best innings as rows |
+| You | Stats or Settings. Settings: helper and camera (pickers), sound and 3D (switches), access (switches), How to play, Rally Lab, your player, Report a problem, the build | Stats or Settings. Settings: swing, sensitivity, camera, sound, the sound mix (a sheet), detail, access, How to bat, Shot Lab, Report a problem, the build |
+| How to play | Six drawings (swing, shape, thumb pad or WASD, serve, split step, dive), Touch or Keys, the keys list on Keys, the first match row | Four drawings (footwork, drag, leave, run), Touch or Keys, the shot map in a sheet, the first match row |
+| Pause | The core sheet: where and the score, Resume, Settings, How to play, Leave (second tap in a ranked daily) | The same; "Walk back to the pavilion" |
+| Results | Daily, match and drill: the verdict, the scorebug, the points as dots, one line of numbers, one orange action | Daily and innings: the verdict, the scorecard (total, ball by ball, batters, bowlers), one orange action |
+
+Numbers at 375 x 812 (before, then after): the title 80 to 28 words (Smash) and 67 to 32 (Sixes); Settings 271 to 45 words and 2.5 screens to 1.2 (Smash); How to bat 940 words over 5.1 screens to 67 words on one screen (Sixes); a match with the last choices 5 taps to 2 in both games; the daily stays 1 tap.
+
+Kept: every saved key (`sm_*`, `ss_*`), the ranked and practice rules, Larger text, Reduce motion and High contrast (checked with all three on), screen-reader labels (switches, tab bar `aria-current`, the radio groups), Escape and phone Back, the guided first match entry, and the HUD hiding while a menu is open.
+
+Merge notes:
+- `sixes/prototype/app3d.bundle.js` holds the menus. Rebuild it after any merge that touches `sixes/prototype/src/` (the share-build way: esbuild 0.24, three 0.169, the sculpt stub). A trial merge with `sixes-audit` conflicted only in the bundle; a rebuild from the merged source resolved it and the ranked daily, the two-tap leave and the daily result card worked.
+- Smash `game.js`: the changes sit in the menu block (`// ---------- menu ----------` to `toast`) and the result functions. `progression`, `onboarding-clear` and `qa-fixes` also change `game.js` and will need a hand merge there.
+- The Sixes QA scripts `sweep.qa.cjs` and `tut_exit.qa.cjs` open the Tutorial from Practice now (the row moved from the title).

@@ -1,5 +1,7 @@
 # Scout Smash menus and scoreboard: audit and changes
 
+Superseded 2026-10-23 by the Matchday redesign (`core/MENUS-REDESIGN.md`, direction D). The audit below is the record of the earlier pass.
+
 Branch `smash-menus`, 2026-10-22. Audited at 1280x800 (desktop) and 375x812 (phone, touch) in the in-app browser and in headless Chrome. Before and after screenshots are outside the repo (they are 20 MB), in the shared session notes folder: `side-session-notes/local_0f8557ed-3c42-46fc-8b58-a23bcc0f7eff/smash-menus/` (`before/`, `after/` and four `compare-*.png` sheets).
 
 The title, the daily result and the boards already used the MM Studios core. Every other screen used the greybox styles (`.card`, `.quiet`, `.cta`). Live Scout Sixes was the reference for the shared patterns: a back arrow and a display headline on each screen, cream "paper" lists with radio rows, a stepped setup ("Step 2 of 4"), grouped settings rows, and a "Paused" card with one orange action.

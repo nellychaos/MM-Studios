@@ -473,9 +473,13 @@ button.mms-r { cursor: pointer; } button.mms-r:active { background: rgba(242, 23
 .mms-foot .mms-publisher { margin: 0; }
 .mms-foot p { margin: 0; font: 600 10px/1 var(--mms-font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mms-ink-3); }
 
+/* Larger text zooms the menus by 1.25, so a full-height rule inside them divides by the same; the tab bar keeps its size and grows its labels */
+html[data-mms-text='large'] .mms-tl { min-height: calc((100vh - var(--mms-tabbar-h) - 40px) / 1.25); min-height: calc((100dvh - var(--mms-tabbar-h) - 40px) / 1.25); }
+html[data-mms-text='large'] .mms-res { min-height: calc((100vh - 48px) / 1.25); min-height: calc((100dvh - 48px) / 1.25); }
+html[data-mms-text='large'] .mms-tabbar button { font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .mms *, .mms-sheet-wrap, .mms-sheet, .mms-toast, .mms-page, .mms-switch::before, .mms-switch::after { animation: none !important; transition: none !important; } }
 /* shared access settings (MMStudios.access): the player's choice, set on <html>, overrides the device */
 html[data-mms-motion='reduce'] .mms *, html[data-mms-motion='reduce'] .mms-page, html[data-mms-motion='reduce'] .mms-switch::before, html[data-mms-motion='reduce'] .mms-switch::after, html[data-mms-motion='reduce'] .mms-sheet-wrap, html[data-mms-motion='reduce'] .mms-sheet, html[data-mms-motion='reduce'] .mms-toast { animation: none !important; transition: none !important; }
-html[data-mms-text='large'] .mms-scale, html[data-mms-text='large'] .mms-overlay > .mms-col, html[data-mms-text='large'] .mms-page > *, html[data-mms-text='large'] .mms-tabbar, html[data-mms-text='large'] .mms-sheet, html[data-mms-text='large'] .mms-toast { zoom: 1.25; } /* menus at 125%; the core sizes are px */
+html[data-mms-text='large'] .mms-scale, html[data-mms-text='large'] .mms-overlay > .mms-col, html[data-mms-text='large'] .mms-page > *, html[data-mms-text='large'] .mms-sheet, html[data-mms-text='large'] .mms-toast { zoom: 1.25; } /* menus at 125%; the core sizes are px */
 html[data-mms-contrast='high'] { --mms-ink-3: var(--mms-ink-2); --mms-line: rgba(242, 235, 232, 0.42); --mms-scrim: rgba(10, 8, 5, 0.9); --mms-plate: rgba(10, 8, 5, 0.97); --mms-bug-plate: rgba(10, 8, 5, 0.95); --mms-bug-line: rgba(242, 235, 232, 0.42); }
 @media (max-width: 380px) { .mms-h1 { font-size: 38px; } .mms-result .mms-h1 { font-size: 52px; } .mms-trio .mms-btn { font-size: 13px; } }

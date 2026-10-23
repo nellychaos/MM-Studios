@@ -51,6 +51,17 @@ Built on the MagicMarkets V3 palette and type rules (`MM Brand Assets/design.md`
 
 What changed from the two games: the menus use Inter (Sixes used Barlow Condensed), board ranks use Inter (the display serif "1" reads as a bracket at small sizes), dialogs are one sheet component, and the result has a real percentile line.
 
+### The menus: Matchday (2026-10-23)
+
+Both games use one menu system, direction D in `core/MENUS-REDESIGN.md` (Nelson chose it on 2026-10-23).
+
+- **The title** (`MMStudiosUI.title`): the logo and the player button at the top; the daily at the bottom as a lower third. The card holds the kicker (`Daily Tiebreak · No. 4`), the headline (`o.headline`), an optional seed (`o.seed`), the facts as icons (`o.facts(t)` gives `[{ icon | swatch | pip, text }]`), the streak in a cream cell, the game's row (`o.inCard`, for example the helper) and the one orange button (`o.cta`). `o.newTo` is one row above the card. After the ranked go the button is "See the board" and a quiet "Practice replay" calls `o.onReplay`.
+- **The tab bar** (`MMStudiosUI.tabbar`): Today, Practice, Boards, You. The game adds it and hides it in play.
+- **Pages**: `.mms-page` is a sheet over the venue (`--tall` higher, `--bare` with no tab bar). The game's menu layer takes `mms-stage--title`, `--sheet` or `--full`.
+- **Parts**: `appbar`, `rows` and `row` (a label and a value; `attrs` makes the row a button with a chevron), `switchHtml` (`role=switch`), `qb` (a quiet button with an icon), `bars` (tier bars), `picker` (a sheet with a radio list; the chosen row shows its description), `bigbug` (the scorebug at menu size), `howCards` (drawn help cards), `foot` (the publisher line and the build).
+- **The result** (`MMStudiosUI.result`): the kicker and a close button, the headline (`o.head`, the game's verdict), the game's score panel (`o.panel`), the streak and the board, the percentile line, Share as the one orange action, then Board and Again.
+- **Copy**: a row is a label and a value. No notes under lists; a picker says what each choice does. Sport words in the facts (the surface, the ball, the seed).
+
 ## The game registry (`games.js`)
 
 Each game defines:

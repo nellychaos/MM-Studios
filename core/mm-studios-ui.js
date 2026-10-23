@@ -199,7 +199,7 @@
   // board, the percentile line, then Share (the one orange action) and two quiet buttons ----
   function result(mount, o) {
     const g = G.get(o.game), rec = o.rec, store = o.store, conn = o.conn || (store && store.conn), key = rec.key, T = G.today(g.id, key);
-    const head = g.headline ? g.headline(rec) : g.summary(rec), sub = g.subline ? g.subline(rec) : '';
+    const head = o.head || (g.headline ? g.headline(rec) : g.summary(rec)), sub = g.subline ? g.subline(rec) : ''; // o.head: the game's verdict when its panel carries the score
     mount.innerHTML = '';
     const col = el(`<div class="mms mms-col mms-res" data-game="${g.id}">
       <div class="mms-res__hd"><p class="mms-kicker">${esc(T.label)}${DOT}No. ${rec.no}${DOT}${o.practice ? 'Practice' : 'Final'}</p><button class="mms-x" data-home aria-label="Menu">${icon('close')}</button></div>

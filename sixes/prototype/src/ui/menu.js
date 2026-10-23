@@ -427,7 +427,7 @@ export function createMenu(opts) {
       <div class="mms-appbar"><h1 class="mms-appbar__t" tabindex="-1">Paused</h1><span class="mms-kicker">${esc(where)}</span></div>
       <button class="mms-cta" data-act="resume">${MUI.icon('play')}Resume</button>
       <div class="mms-duo"><button class="mms-qb" data-act="settings-from-pause">${MUI.icon('gear')}Settings</button><button class="mms-qb" data-act="howto-from-pause">${MUI.icon('help')}How to bat</button></div>
-      <button class="mms-qb ${state.quitArm ? 'mms-qb--danger' : 'mms-qb--ghost'}" data-act="quit">${state.quitArm ? 'Tap again to leave' : 'Back to the pavilion'}</button>
+      <button class="mms-qb ${state.quitArm ? 'mms-qb--danger' : 'mms-qb--ghost'}" data-act="quit">${state.quitArm ? 'Tap again to leave' : 'Walk back to the pavilion'}</button>
       ${state.quitArm ? `<p class="mms-hint" style="margin:0;text-align:center">Your ranked go counts as it stands: ${g.runs | 0}/${g.wkts | 0}.</p>` : ''}
     </div></div>`;
   }
@@ -451,7 +451,7 @@ export function createMenu(opts) {
       <div class="ss-sc__balls" aria-hidden="true">${log.map(c => `<i class="${c === 'W' ? 'w' : c === '4' ? 'f' : c === '6' ? 's' : ''}">${c === '·' ? '•' : c}</i>`).join('')}</div>
       <table class="ss-sc__t">${I.batters(C, vid).filter(b => b.b > 0 || b.id < 2).map(b => `<tr><td>${esc(b.name)}${b.out ? '' : '*'}</td><td class="m">${b.out ? esc(b.out) : 'not out'}</td><td class="n">${b.r}</td><td class="n m">${b.b}</td></tr>`).join('')}
         ${I.bowlers(C, vid).map(b => `<tr class="bw"><td>${esc(b.name)}</td><td class="m">${overs(b.b)} ov</td><td class="n">${b.w}-${b.r}</td><td></td></tr>`).join('')}</table></div>`;
-    state.panel = panel;
+    state.panel = panel; state.verdict = (verdictC || verdict).replace(/\.$/, '');
     const label = state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best innings' : state.mode === 'superover' ? 'Super Over' : state.mode === 'tour' ? 'The Little Urn Series' : 'Nets';
     if (state.coreRec) return `<div class="mms-scale ss-screen on mms-stage--full" data-s="result"><div class="ss-col">${progCard()}<div id="ss-core-result"></div></div></div>`;
     return `<div class="mms-scale ss-screen on mms-stage--full" data-s="result"><div class="ss-col"><div class="mms mms-col mms-res">
@@ -488,7 +488,7 @@ export function createMenu(opts) {
     if (core && state.screen === 'title') mountTitle();
     if (state.screen === 'tour') mountTour();
     if (state.screen === 'you') { const m = root.querySelector('#ss-stats-mount'); if (m && MUI && MUI.statTiles) SixesStats.render(m, { store: mstore, today: today ? today().key : null, attackName: k => k.split('+').map(b => punName(b, state.venue)).join(' and ') }); }
-    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${state.helper} helper`, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
+    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${state.helper} helper`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }
 
