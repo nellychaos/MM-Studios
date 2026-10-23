@@ -1,6 +1,6 @@
 // Scout Smash service worker: repeat visits load from the phone, and the game still opens on a weak or lost connection.
 // Code and pages: network first (a new deploy shows at once), the cache when offline.
-// Art (models, textures, icons, fonts) and the pinned three.js files: from the cache, refreshed in the background.
+// Art (models, textures, icons, fonts, sound) and the pinned three.js files: from the cache, refreshed in the background.
 // The core stylesheet (core/brand/mm-studios.css) is code, so it goes network first like core/*.js (core/CORE.md); only its fonts and images are art.
 // tools/build_playtest.sh stamps VERSION with the commit, so each deploy starts fresh caches and deletes the old ones.
 const VERSION = 'smash-dev', CODE = VERSION + '-code', ART = VERSION + '-art';
