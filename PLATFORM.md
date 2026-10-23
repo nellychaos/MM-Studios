@@ -232,7 +232,7 @@ Replay runs after the response, so the player sees a provisional rank at once. V
 | Match-level replay | Needs a small `replayMatch(daily, points)` that loops points with `scoring.js` and `Sim.run`, using `baseSeed + pointNo * 7919` and the server and side that scoring decides | Needs the same for a Daily Field innings |
 | Same maths on every browser | **Risk.** The sim uses `Math.hypot` (24 times), `Math.cos`, `Math.sin`, `Math.pow`, `Math.atan2`, `Math.log`. JavaScript does not require these to give the same last bit on every engine. Safari, Chrome and Firefox can differ, and a small difference grows in a long rally | Same risk |
 | Fix for the maths risk | A `dmath` module in the core: `hypot` as `sqrt(x*x + y*y)`, and `sin`, `cos`, `atan2`, `pow`, `log` as fixed pure-JS versions built only from `+ - * /` and `sqrt` (these are exact in IEEE 754, so every engine agrees). Then a test: record points in Safari on iPhone, Chrome on Android and desktop Firefox, and replay them in Node | Same |
-| A sim version per day | `dailies.sim_version`. A release that changes the sim must not change the sim for a day already in progress. The server keeps every replay pack it has used | Same |
+| A sim version per day | Not used during the playtest (Nelson, 2026-10-23). The server checks every result with the live sim only, and a sim change drops the replays of the old sim. No old replay packs or old logs are kept | Same |
 
 **Replay packs.** The server must run the exact sim the player ran. Each game release that changes the sim publishes one file, `replay-<game>-<version>.js`, that exports `replayDaily(daily, points) -> record`. The hub repo keeps all packs. For Sixes, the Grok bot builds the pack with its esbuild step, and Nelson (or a session here) copies it into the hub repo.
 
@@ -352,7 +352,7 @@ All prices are approximate list prices from memory. Check them before committing
 ### Delivery
 
 - **One builder for Sixes.** The Grok bot builds Sixes and the source is not here. Keep a local copy of every Sixes release and replay pack (`~/scout-games/sixes/`).
-- **Sim changes break old replays.** Pin a sim version per day and keep every replay pack.
+- **Sim changes break old replays.** Accepted for the playtest (Nelson, 2026-10-23): old replays are dropped, not versioned. A daily played on the old sim and sent after a sim release is flagged. Release sim changes between dailies to keep this small.
 - **Maths drift between browsers.** `dmath` and the cross-browser test before verification goes live; log every mismatch.
 
 ## 8. Decisions for Nelson
