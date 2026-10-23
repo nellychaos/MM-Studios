@@ -349,6 +349,17 @@ function walkBack(pl, P, S, mood, now, wdt) {
   w.vx = dx / d * nv; w.vy = dy / d * nv; w.x += dx / d * s; w.y += dy / d * s;
   return { x: w.x, y: w.y, vx: w.vx, vy: w.vy, rx, walk: true, d };
 }
+// The racquet held while he moves (Nelson: "every step the racquet wags erratically, rather than looking like it's smoothly held"). The
+// gait clips swing both arms (they are shared with the cricket fielders), so the racquet turned at 500 to 1000 deg/s against the body.
+// While a gait clip plays, the arm bones take the ready stance's arms (its first key): the racquet arm fully, the other 80 percent,
+// and the spine and chest 40 percent of the way (their twist each step turned the held racquet too), faded in and out at 8 per second. Strokes, dives, reactions and walk-back gestures keep their own arms
+const ARM_R = ['shoulderR', 'upperArmR', 'lowerArmR', 'lowerArmTwistR', 'handR'], ARM_L = ['shoulderL', 'upperArmL', 'lowerArmL', 'lowerArmTwistL', 'handL'], TORSO = ['spine', 'chest'], ARM_W = { R: 1, L: 0.8, torso: 0.4, rate: 8 };
+function holdArms(pl, on, dt) {
+  const m = pl.mv; m.armW = (m.armW || 0) + ((on ? 1 : 0) - (m.armW || 0)) * Math.min(1, ARM_W.rate * dt); if (m.armW < 0.01) return;
+  if (!pl.armPose) { const clip = pl.acts.ready && pl.acts.ready.getClip(); pl.armPose = {};
+    if (clip) for (const tr of clip.tracks) { const [b, prop] = tr.name.split('.'); if (prop === 'quaternion' && (ARM_R.includes(b) || ARM_L.includes(b) || TORSO.includes(b))) pl.armPose[b] = new THREE.Quaternion().fromArray(tr.values, 0); } }
+  for (const [list, w] of [[TORSO, ARM_W.torso], [ARM_R, ARM_W.R], [ARM_L, ARM_W.L]]) for (const n of list) { const b = pl.root.getObjectByName(n), q = pl.armPose[n]; if (b && q) b.quaternion.slerp(q, w * m.armW); }
+}
 function updatePlayer(pl, P, S, st, ov, dt) {
   const G = st.G, hz = C.hz, now = st.now, vis = G.vis[pl.who] || {}, mood = G.vis.mood[pl.who], mt = mood ? (now - mood.t0) / 1000 : 9, m = pl.mv;
   // movement runs on sim time (slow motion and pause stop the feet too); the walk round the net at the change of ends on real time
@@ -422,6 +433,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   pl.rt.restore(name); // the rig skips the first frame of a new clip by itself
   setClip(pl, name, time, fade ?? (name === pl.cur ? 0.35 : 0.25));
   pl.mixer.update(0);
+  holdArms(pl, /^(walk|run|sprint|shuffle_L|shuffle_R)$/.test(name) && !hands && !contact, dt); // the racquet held while he moves
   const lookAt = look ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
   const rigClip = sk && name === sk.name || hands ? name : null;
   // a big gap between the clip's contact point and the ball (the smash meets the ball overhead, the sim beside the body; the serve
