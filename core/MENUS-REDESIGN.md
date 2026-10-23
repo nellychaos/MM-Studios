@@ -161,3 +161,9 @@ Merge notes:
 - `sixes/prototype/app3d.bundle.js` holds the menus. Rebuild it after any merge that touches `sixes/prototype/src/` (the share-build way: esbuild 0.24, three 0.169, the sculpt stub). A trial merge with `sixes-audit` conflicted only in the bundle; a rebuild from the merged source resolved it and the ranked daily, the two-tap leave and the daily result card worked.
 - Smash `game.js`: the changes sit in the menu block (`// ---------- menu ----------` to `toast`) and the result functions. `progression`, `onboarding-clear` and `qa-fixes` also change `game.js` and will need a hand merge there.
 - The Sixes QA scripts `sweep.qa.cjs` and `tut_exit.qa.cjs` open the Tutorial from Practice now (the row moved from the title).
+- The branch merges `sixes-audit` at `e79bc2f` (the Sixes session asked for this base, 2026-10-23): the `main.js:581` fix makes the Daily Field ranked again, which the menus need for the two-tap leave and the daily result card. Merging this branch to main brings `sixes-audit` with it.
+
+Tests (2026-10-23, on the branch with `sixes-audit` merged):
+- `node smash/test.js`: all passed. `node core/conformance.js`: 93 passed. `node core/progress-test.js`: 24 passed. `node tools/names-check.js`: 0 to fix.
+- Sixes: `test.js`, `qa_exec.js` (12 strokes x 4 tiers), `field.qa.cjs`, `qa_tiers.js --rollup --n 2000` (beginner RPB 2.07, out 0.3%), `progress.test.mjs`, `placement.test.mjs`, the tutorial and innings tests: all pass. `tut_exit.qa.cjs`: 15 of 15.
+- `sweep.qa.cjs` (parts a, b, d, e): 135 pass, 16 fail. Every failure is also on `sixes-audit` alone or is outside the menus: the c0 "quit, then title" check (a direct `startGame` daily is ranked, so the leave needs its second tap), shader and texture growth on the first ball, two 404s from `index.html` (`icon.svg`, `apple-touch-icon.png`), and body touch-action from `index.html`. The same sweep stopped early with an error on main (87 pass) and on `sixes-audit` (92 pass).
