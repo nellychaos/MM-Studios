@@ -5,7 +5,8 @@
 //   blinks:   an actor turns invisible and visible again within 1 s while the ball is live
 //   snaps:    the facing turns more than 1 rad between two frames
 //   flicker:  the clip goes A > B > A within 0.25 s
-//   statues:  the body moves over 1 m/s on a clip that does not move the feet (idle, ready, stance, signals)
+//   statues:  the body moves over 1 m/s on a clip that does not move the feet (idle, ready, stance, signals); between two visible
+//             frames (a fielder shown again after the hit was not placed while hidden: that move is not seen)
 //   treadmill: a run or walk cycle plays while the body stands still (under 0.2 m/s)
 //   slip:     a planted toe's speed over the body's speed, per clip (the toe within 1 cm, model, of the actor's lowest toe while moving)
 //   runner:   the batters' sim state against the clip on screen (turn > run_turn, dive > run_dive, hold > a no-run call)
@@ -54,8 +55,8 @@ function analyse(frames) {
       if (a.vis && !b.vis && b.hit) { const back = L.slice(i, i + 70).findIndex(c => c.vis && c.ball === b.ball); if (back >= 0) { R.blinks++; ex('blink', b, `hidden for ${back} frames while the ball is live`); } }
       if (a.vis && b.vis) { let dy = b.yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 1.0) { R.snaps++; ex('snap', b, `turned ${(dy * 57.3).toFixed(0)} deg in one frame (${a.clip} > ${b.clip})`); } }
       const c = L[i + 1]; if (c && c.ball === b.ball && c.t - a.t < 0.25 && a.clip === c.clip && b.clip !== a.clip) { R.flicker++; ex('flicker', b, `${a.clip} > ${b.clip} > ${c.clip}`); }
-      if (b.vis && sp > 1.0 && STILL.test(b.clip) && b.w > 0.9) { R.statues++; ex('statue', b, `moving ${sp.toFixed(1)} m/s on ${b.clip}`); }
-      if (b.vis && sp < 0.2 && /^(run|sprint|walk|run_bat|walk_bat)$/.test(b.clip) && b.w > 0.9) { R.treadmill++; ex('treadmill', b, `${b.clip} with the body at ${sp.toFixed(2)} m/s`); }
+      if (a.vis && b.vis && sp > 1.0 && STILL.test(b.clip) && b.w > 0.9) { R.statues++; ex('statue', b, `moving ${sp.toFixed(1)} m/s on ${b.clip}`); }
+      if (a.vis && b.vis && sp < 0.2 && /^(run|sprint|walk|run_bat|walk_bat)$/.test(b.clip) && b.w > 0.9) { R.treadmill++; ex('treadmill', b, `${b.clip} with the body at ${sp.toFixed(2)} m/s`); }
       if (b.toeL && b.toeR && b.vis && sp > 0.3) {
         minToe = Math.min(minToe, b.toeL[2], b.toeR[2]);
         if (minToe < 1e8) for (const k of ['toeL', 'toeR']) if (a[k] && a[k][2] < minToe + 0.0145 && b[k][2] < minToe + 0.0145) (slips[b.clip] = slips[b.clip] || []).push(Math.hypot(b[k][0] - a[k][0], b[k][1] - a[k][1]) / dt / sp);

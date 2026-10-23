@@ -97,6 +97,14 @@
     return Math.max(0, Math.min(1, Math.max(speedP + loftBoost * 0.5, rangeP * 0.9)));
   }
   function targetCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE) return window.__CAM_OVERRIDE;
+    // a ball through to the keeper (left, beaten, a miss): the camera behind the batter stands about where the keeper does, so the ball
+    // went off screen and the take was never seen. Cut to a view of the take. From the stumps' line on
+    // only: the sim decides bowled at that line, so a bowled ball never starts the pull
+    // (the two presets behind the batter only: the others already see the keeper). A cut in and a cut back (frame()), as television
+    // does: a smooth pull would pass through the keeper and slips, and they would pop in at the edge of the frame
+    if (S && !S.hit && (p.id === 'behind' || p.id === 'high') && S.phase !== 'runup' && S.ball.y > C.stumpsY + 0.05 && !(S.result && /BOWLED/.test(S.result.how || ''))) {
+      const K = S.fielders && S.fielders[0], ky = K ? K.y : C.stumpsY + 8;
+      return { eye: [7, ky + 5, 3.5], tgt: [0, ky - 3, 0.8], fov: p.fov + 6, _keeper: true }; } // from the off side behind the keeper: the ball's path, the take and the batter in one frame
     if (S && S.hit) {
       const u = shotCamPower(S), B = S.ball;
       // mild pull even on blocks so soft contact reads; full hitEye only on powered shots
@@ -262,6 +270,7 @@
     if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
     if (n >= C.maxStepsPerFrame) acc = 0; G.perfSteps = n;
     const tc = targetCam();
+    if (!!tc._keeper !== !!cam.keeper) { cam.keeper = !!tc._keeper; cam.eye = tc.eye.slice(); cam.tgt = tc.tgt.slice(); cam.fov = tc.fov; } // the keeper view: a cut in and out (app3d shows the fielders behind the stumps while cam.keeper)
     // After contact: zoom out slower; bigger shots settle even more slowly (no sudden jumps).
     const pwr = (G.S.hit && tc._pwr !== undefined) ? tc._pwr : (G.S.hit ? shotCamPower(G.S) : 0);
     const k = G.S.hit ? (0.03 + 0.035 * (1 - pwr)) : 0.15; // slower than pre-hit 0.15; big shots slowest
