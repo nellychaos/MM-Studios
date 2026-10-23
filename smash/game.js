@@ -293,7 +293,7 @@
   function fillHowto() {
     const mode = G.helpMode || (G.touch ? 'touch' : 'keys'), t = mode === 'touch', m = $('howMount');
     m.innerHTML = '';
-    m.append(UI.appbar({ title: 'How to play', onBack: goBack, right: seg('help', [['touch', 'Touch'], ['keys', 'Keys']], mode, 'Controls', 'mms-tabs--sm') }));
+    m.append(UI.appbar({ title: 'How to play', onBack: goBack, right: seg('help', [['touch', 'Touch'], ['keys', 'Desktop']], mode, 'Controls', 'mms-tabs--sm') }));
     m.insertAdjacentHTML('beforeend', UI.howCards([
       { svg: HOW.swing, title: t ? 'Swipe to swing' : 'Drag to swing', text: 'Direction aims. Length is pace. Let go to hit.' },
       { svg: HOW.shape, title: 'Shape the end', text: 'Whip up, stop, or hook down.' },

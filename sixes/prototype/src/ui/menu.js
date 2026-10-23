@@ -404,7 +404,7 @@ export function createMenu(opts) {
     run: '<svg viewBox="0 0 140 92" aria-hidden="true"><rect x="16" y="30" width="48" height="34" rx="17" fill="#F2EBE8"/><text x="27" y="52" style="font:800 14px var(--mms-font-hud);fill:#0A0805">RUN</text><rect x="76" y="30" width="48" height="34" rx="17" fill="none" stroke="#C2BAB8" stroke-width="1.5"/><text x="83" y="52" style="font:800 14px var(--mms-font-hud);fill:#C2BAB8">BACK</text></svg>' };
   function screenHowto() {
     const hm = state.howMode || (isTouch() ? 'touch' : 'keys'), t = hm === 'touch';
-    const tabs = `<div class="mms-tabs mms-tabs--sm" role="tablist" aria-label="Controls">${[['touch', 'Touch'], ['keys', 'Keys']].map(([m, l]) => `<button class="mms-tab" role="tab" data-act="howmode" data-mode="${m}" aria-selected="${hm === m}">${l}</button>`).join('')}</div>`;
+    const tabs = `<div class="mms-tabs mms-tabs--sm" role="tablist" aria-label="Controls">${[['touch', 'Touch'], ['keys', 'Desktop']].map(([m, l]) => `<button class="mms-tab" role="tab" data-act="howmode" data-mode="${m}" aria-selected="${hm === m}">${l}</button>`).join('')}</div>`;
     return `<div class="ss-screen on mms-stage--full ss-howmode" data-s="howto" data-mode="${hm}"><div class="mms-page mms-page--tall mms-page--bare"><div class="mms mms-col">
       ${appbar('How to bat', { back: 'back-howto', right: tabs })}
       ${MUI.howCards([
