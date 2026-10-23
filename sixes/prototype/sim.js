@@ -36,9 +36,32 @@
     const vy2 = v * (1 - P.bounceFric), t2 = t1 + (C.stumpsY - bounceY) / vy2;
     const lat = swing + drift;
     if (NP && NP.line != null) xT = NP.line;
-    const vx0 = (xT - x0 - 0.5 * lat * t1 * t1 - lat * t1 * (t2 - t1) - turn * (t2 - t1)) / t2;
-    Object.assign(d, { x0, y0, z0, vx0, vy0: v, vz0, lat, turn, gE, bounceE: P.bounceE, bounceFric: P.bounceFric, bounceY, xT });
+    let vx0 = (xT - x0 - 0.5 * lat * t1 * t1 - lat * t1 * (t2 - t1) - turn * (t2 - t1)) / t2;
+    Object.assign(d, { x0, y0, z0, vx0, vy0: v, vz0, lat, turn, gE, bounceE: P.bounceE, bounceFric: P.bounceFric, bounceY, xT, kd: C.deliveryDrag || 0 });
+    if (d.kd) aimDelivery(C, d); // X6: with air drag the closed form is off; shoot with the stepper's own tick so the ball still pitches at bounceY and reaches xT
     return d;
+  }
+  // the delivery's flight for one tick (the stepper, the stumps predictor and the aim share it): swing or drift before the bounce,
+  // gravity (with the spinner's dip), air drag (X6: a real ball keeps about 0.78 of its release speed to the batter), and the bounce
+  function flightTick(P, d, C, dt) {
+    if (!P.bounced) P.vx += d.lat * dt; P.vz -= (P.bounced ? C.g : d.gE) * dt;
+    if (d.kd) { const k = 1 - d.kd * Math.hypot(P.vx, P.vy, P.vz) * dt; P.vx *= k; P.vy *= k; P.vz *= k; }
+    P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
+    if (P.z <= 0 && P.vz < 0 && !P.bounced) { P.zHit = P.z; P.z = 0; P.vz = -P.vz * d.bounceE; P.vy *= 1 - d.bounceFric; P.vx += d.turn + d.seamDev; P.bounced = true; return 1; }
+    if (P.z <= 0 && P.vz < 0) { P.z = 0; P.vz = -P.vz * 0.4; } return 0;
+  }
+  function flyTo(C, d, vx0, vz0) { // where it pitches and its line at the stumps, interpolated inside the tick (a tick is about 0.1 m of flight)
+    const dt = 1 / C.hz, P = { x: d.x0, y: d.y0, z: d.z0, vx: vx0, vy: d.vy0, vz: vz0, bounced: false }; let yb = null, n = 0, px = P.x, py = P.y, pz = P.z;
+    while (P.y < C.stumpsY && n++ < 6 * C.hz) { px = P.x; py = P.y; pz = P.z; if (flightTick(P, d, C, dt) && yb == null) yb = py + (P.y - py) * pz / Math.max(1e-9, pz - P.zHit); }
+    const f = P.y > py ? (C.stumpsY - py) / (P.y - py) : 1; return { yb: yb ?? P.y, x: px + (P.x - px) * f }; }
+  function aimDelivery(C, d0) { // the secant on vz0 for the length, then on vx0 for the line (deterministic, a few hundred ticks each).
+    // The bowler aims for his swing, drift and turn, as the closed form does, but not for the seam: that moves the ball off his line
+    const d = Object.assign({}, d0, { seamDev: 0 });
+    let a = d.vz0, fa = flyTo(C, d, d.vx0, a).yb - d.bounceY, b = a + 0.3, fb = flyTo(C, d, d.vx0, b).yb - d.bounceY;
+    for (let i = 0; i < 8 && Math.abs(fb) > 0.005 && fb !== fa; i++) { const c = b - fb * (b - a) / (fb - fa); a = b; fa = fb; b = c; fb = flyTo(C, d, d.vx0, b).yb - d.bounceY; }
+    d.vz0 = b; let u = d.vx0, fu = flyTo(C, d, u, b).x - d.xT, w = u + 0.05, fw = flyTo(C, d, w, b).x - d.xT;
+    for (let i = 0; i < 6 && Math.abs(fw) > 0.002 && fw !== fu; i++) { const c = w - fw * (w - u) / (fw - fu); u = w; fu = fw; w = c; fw = flyTo(C, d, w, b).x - d.xT; }
+    d0.vz0 = b; d0.vx0 = w;
   }
 
   // ---------------- v25 field settings (config.fieldSets; FIELD_REF.md). Deterministic, pure geometry. ----------------
@@ -403,7 +426,7 @@
     let ang, v, elev;
     if (edge) { const base = Math.atan2(B.vy, B.vx); ang = base - Math.sign(e) * 14 * Math.PI / 180; v = vin * 0.3; elev = (0.6 + 1.2 * hash01(S.seed, sw.tick, 7)) / Math.max(4, v); S.debug.contact = 'EDGE'; S.debug.edgeCm = +(eAbs * 100).toFixed(1); }
     else { ang = -Math.PI / 2 + (hash01(S.seed, sw.tick, 5) - 0.5) * 0.9 + e * 0.5; v = (D.cor ?? 0.09) * vin + 1.2 * sw.speed; elev = (gram === 'bdef' ? -6 : -3) * Math.PI / 180; S.debug.contact = 'SWEET'; }
-    const vh = v * Math.cos(elev); B.vx = vh * Math.cos(ang); B.vy = vh * Math.sin(ang); B.vz = edge ? v * Math.sin(elev) : -Math.min(5, 1 + B.z * 5); if (B.z <= 0.01 && B.vz < 0) B.vz = 0; // dead bat: ball pushed down into the pitch B.bounced = false;
+    const vh = v * Math.cos(elev); B.vx = vh * Math.cos(ang); B.vy = vh * Math.sin(ang); B.vz = edge ? v * Math.sin(elev) : -Math.min(5, 1 + B.z * 5); if (B.z <= 0.01 && B.vz < 0) B.vz = 0; /* dead bat: ball pushed down into the pitch */ B.bounced = false; // a defensive edge can carry to a catcher (the Grok comment had swallowed this)
     S.hit = { tick: S.tick }; S.phase = 'hit';
     Object.assign(S.debug, { shot: edge ? 'edge' : gram === 'fdef' ? 'forward defence' : 'back-foot defence', exitSpeed: +v.toFixed(1), exitAngleDeg: Math.round(Math.atan2(B.vx, -B.vy) * 180 / Math.PI), launchDeg: Math.round(elev * 180 / Math.PI), sweet: 1, batSpeedF: 1 });
     assignField(S);
@@ -755,10 +778,9 @@
     return hash01(S.seed, S.tick, 2400 + salt) < ((S.C.assist || {}).reprieve ?? 0) * (A.level - 1) / (mx - 1); }
   // v26.2: replaces the old 'bails stayed on' let-off. Once the ball is past the bat's plane untouched, predict its path to the stumps; if it would hit and the
   // beginner assist rolls a let-off, nudge it (seam/carry, a few cm) so it passes just over or just past. Contact with the stumps never happens.
-  function predictAtStumps(S) { const C = S.C, d = S.d, dt = 1 / C.hz, P = { x: S.ball.x, y: S.ball.y, z: S.ball.z, vx: S.ball.vx, vy: S.ball.vy, vz: S.ball.vz, b: S.ball.bounced }; let n = 0;
-    while (P.y < C.stumpsY && n++ < 4 * C.hz) { if (!P.b) P.vx += d.lat * dt; P.vz -= (P.b ? C.g : d.gE) * dt; P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
-      if (P.z <= 0 && P.vz < 0 && !P.b) { P.z = 0; P.vz = -P.vz * d.bounceE; P.vy *= 1 - d.bounceFric; P.vx += d.turn + d.seamDev; P.b = true; } else if (P.z <= 0 && P.vz < 0) { P.z = 0; P.vz = -P.vz * 0.4; } }
-    return { x: P.x, z: P.z, t: n * dt, bounced: P.b }; }
+  function predictAtStumps(S) { const C = S.C, d = S.d, dt = 1 / C.hz, P = { x: S.ball.x, y: S.ball.y, z: S.ball.z, vx: S.ball.vx, vy: S.ball.vy, vz: S.ball.vz, bounced: S.ball.bounced }; let n = 0;
+    while (P.y < C.stumpsY && n++ < 4 * C.hz) flightTick(P, d, C, dt);
+    return { x: P.x, z: P.z, t: n * dt, bounced: P.bounced }; }
   function dodgeStumps(S) { S.dodgeRolled = true; const C = S.C, B = S.ball; let p = predictAtStumps(S); const hits = q => Math.abs(q.x) < C.stumpHalfW + C.ballR && q.z < C.stumpH;
     if (!hits(p) || !reprieve(S, 2)) return; S.reprieve = true;
     for (let k = 0; k < 3 && hits(p); k++) { const t = Math.max(0.04, p.t);
@@ -796,11 +818,7 @@
     }
     const prevY = B.y;
     if (S.phase === 'flight') {
-      if (!B.bounced) B.vx += d.lat * dt;
-      B.vz -= (B.bounced ? C.g : d.gE) * dt;
-      B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt;
-      if (B.z <= 0 && B.vz < 0 && !B.bounced) { B.z = 0; B.vz = -B.vz * d.bounceE; B.vy *= 1 - d.bounceFric; B.vx += d.turn + d.seamDev; B.bounced = true; S.bounce = { x: B.x, y: B.y }; }
-      else if (B.z <= 0 && B.vz < 0) { B.z = 0; B.vz = -B.vz * 0.4; }
+      if (flightTick(B, d, C, dt)) S.bounce = { x: B.x, y: B.y };
       tryContact(S, prevY);
       if (S.phase === 'flight' && !S.dodgeRolled && S.debug.planeCrossed) dodgeStumps(S); // v26.2 beginner assist: past the bat without contact, a ball that would hit the stumps is nudged to just miss
       if (S.phase === 'flight' && checkLBW(S, prevY)) return reprieve(S, 1) ? finish(S, { runs: 0, out: false, how: "NOT OUT (umpire's call)", reprieve: true }) : finish(S, { runs: 0, out: true, how: 'LBW', ...(S.bat.leave ? { leaving: true } : {}) });

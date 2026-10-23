@@ -1,179 +1,667 @@
 {
-"note": "A ranked Scout Sixes Daily Field (2026-10-22, Melbourne, quick and legspin) played in headless Chrome on 2026-10-22 through main.js send(). The script picked each swing with ScoutSim.run on the ball's own seed and inputs, then sent it live at its tick: 18/0 off 12 (three fours and a six). No run-out came up. record = window.__scoutMenu.store.record(key); inputs = window.__G.inputs (with ms).",
-"record": {
-"key": "2026-10-22",
-"no": 2,
-"runs": 18,
-"wkts": 0,
-"balls": 12,
-"ground": "mcg",
-"venueLabel": "Melbourne",
-"bowlerName": "Dale Burrow and Shane Lawn",
-"bat": "hopaburra",
-"helper": "Hints",
-"log": [
-4,
-0,
-0,
-0,
-0,
-0,
-6,
-0,
-4,
-0,
-4,
-0
-]
-},
-"inputs": [
-{
-"tick": 0,
-"ball": 0,
-"ms": 9022,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 399,
-"ball": 0,
-"ms": 10703,
-"type": "swing",
-"ax": 0.05,
-"ay": -1,
-"speed": 0.85,
-"loft": 1
-},
-{
-"tick": 0,
-"ball": 1,
-"ms": 16162,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 0,
-"ball": 2,
-"ms": 19057,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 0,
-"ball": 3,
-"ms": 21489,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 0,
-"ball": 4,
-"ms": 24505,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 0,
-"ball": 5,
-"ms": 26938,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 0,
-"ball": 6,
-"ms": 29938,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 380,
-"ball": 6,
-"ms": 31518,
-"type": "swing",
-"ax": 0.05,
-"ay": -1,
-"speed": 0.85,
-"loft": 1
-},
-{
-"tick": 0,
-"ball": 7,
-"ms": 36056,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 0,
-"ball": 8,
-"ms": 39070,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 384,
-"ball": 8,
-"ms": 40671,
-"type": "swing",
-"ax": -0.6,
-"ay": -1,
-"speed": 0.85,
-"loft": 0
-},
-{
-"tick": 0,
-"ball": 9,
-"ms": 45023,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 0,
-"ball": 10,
-"ms": 48054,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-},
-{
-"tick": 380,
-"ball": 10,
-"ms": 49633,
-"type": "swing",
-"ax": -0.6,
-"ay": -1,
-"speed": 0.85,
-"loft": 1
-},
-{
-"tick": 0,
-"ball": 11,
-"ms": 55019,
-"type": "hips",
-"hx": 0,
-"hz": 0,
-"open": 0
-}
-]
+ "note": "A ranked Scout Sixes Daily Field (2026-10-23, Melbourne, Curtly Ambush and Shane Lawn) played in headless Chrome on 2026-10-23 through main.js send(), after the physics update (air drag, real bat speed, ropes by ground, realistic turn and seam) and the swing applied at the tick of its event (X5). The script picked each swing with ScoutSim.run on the ball's own seed and inputs, then sent it live: 16/2 off 12 (four fours, a bowled and a catch). record = window.__scoutMenu.store.record(key); inputs = window.__G.inputs (with ms).",
+ "record": {
+  "key": "2026-10-23",
+  "no": 3,
+  "runs": 16,
+  "wkts": 2,
+  "balls": 12,
+  "ground": "mcg",
+  "venueLabel": "Melbourne",
+  "bowlerName": "Curtly Ambush and Shane Lawn",
+  "bat": "hopaburra",
+  "helper": "Hints",
+  "log": [
+   0,
+   0,
+   4,
+   0,
+   0,
+   4,
+   "W",
+   "W",
+   0,
+   4,
+   4,
+   0
+  ]
+ },
+ "inputs": [
+  {
+   "tick": 0,
+   "ball": 0,
+   "ms": 7060,
+   "type": "hips",
+   "hx": 1,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 6,
+   "ball": 0,
+   "ms": 7116,
+   "type": "hips",
+   "hx": 0.98,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 11,
+   "ball": 0,
+   "ms": 7196,
+   "type": "hips",
+   "hx": 0.96,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 15,
+   "ball": 0,
+   "ms": 7196,
+   "type": "hips",
+   "hx": 0.9400000000000001,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 18,
+   "ball": 0,
+   "ms": 7196,
+   "type": "hips",
+   "hx": 0.92,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 22,
+   "ball": 0,
+   "ms": 7196,
+   "type": "hips",
+   "hx": 0.9,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 24,
+   "ball": 0,
+   "ms": 7196,
+   "type": "hips",
+   "hx": 0.88,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 27,
+   "ball": 0,
+   "ms": 7196,
+   "type": "hips",
+   "hx": 0.86,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 30,
+   "ball": 0,
+   "ms": 7206,
+   "type": "hips",
+   "hx": 0.84,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 33,
+   "ball": 0,
+   "ms": 7222,
+   "type": "hips",
+   "hx": 0.8200000000000001,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 35,
+   "ball": 0,
+   "ms": 7222,
+   "type": "hips",
+   "hx": 0.8,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 38,
+   "ball": 0,
+   "ms": 7239,
+   "type": "hips",
+   "hx": 0.78,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 40,
+   "ball": 0,
+   "ms": 7256,
+   "type": "hips",
+   "hx": 0.76,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 43,
+   "ball": 0,
+   "ms": 7256,
+   "type": "hips",
+   "hx": 0.74,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 46,
+   "ball": 0,
+   "ms": 7273,
+   "type": "hips",
+   "hx": 0.72,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 48,
+   "ball": 0,
+   "ms": 7288,
+   "type": "hips",
+   "hx": 0.7000000000000001,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 51,
+   "ball": 0,
+   "ms": 7288,
+   "type": "hips",
+   "hx": 0.68,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 53,
+   "ball": 0,
+   "ms": 7306,
+   "type": "hips",
+   "hx": 0.66,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 56,
+   "ball": 0,
+   "ms": 7323,
+   "type": "hips",
+   "hx": 0.64,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 59,
+   "ball": 0,
+   "ms": 7323,
+   "type": "hips",
+   "hx": 0.62,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 62,
+   "ball": 0,
+   "ms": 7339,
+   "type": "hips",
+   "hx": 0.6,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 64,
+   "ball": 0,
+   "ms": 7356,
+   "type": "hips",
+   "hx": 0.58,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 67,
+   "ball": 0,
+   "ms": 7356,
+   "type": "hips",
+   "hx": 0.56,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 70,
+   "ball": 0,
+   "ms": 7371,
+   "type": "hips",
+   "hx": 0.54,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 73,
+   "ball": 0,
+   "ms": 7388,
+   "type": "hips",
+   "hx": 0.52,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 76,
+   "ball": 0,
+   "ms": 7406,
+   "type": "hips",
+   "hx": 0.5,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 79,
+   "ball": 0,
+   "ms": 7421,
+   "type": "hips",
+   "hx": 0.48,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 83,
+   "ball": 0,
+   "ms": 7421,
+   "type": "hips",
+   "hx": 0.46,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 86,
+   "ball": 0,
+   "ms": 7439,
+   "type": "hips",
+   "hx": 0.44,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 90,
+   "ball": 0,
+   "ms": 7456,
+   "type": "hips",
+   "hx": 0.42,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 93,
+   "ball": 0,
+   "ms": 7473,
+   "type": "hips",
+   "hx": 0.4,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 97,
+   "ball": 0,
+   "ms": 7489,
+   "type": "hips",
+   "hx": 0.38,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 101,
+   "ball": 0,
+   "ms": 7506,
+   "type": "hips",
+   "hx": 0.36,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 105,
+   "ball": 0,
+   "ms": 7521,
+   "type": "hips",
+   "hx": 0.34,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 109,
+   "ball": 0,
+   "ms": 7539,
+   "type": "hips",
+   "hx": 0.32,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 114,
+   "ball": 0,
+   "ms": 7556,
+   "type": "hips",
+   "hx": 0.3,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 119,
+   "ball": 0,
+   "ms": 7573,
+   "type": "hips",
+   "hx": 0.28,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 124,
+   "ball": 0,
+   "ms": 7606,
+   "type": "hips",
+   "hx": 0.26,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 130,
+   "ball": 0,
+   "ms": 7623,
+   "type": "hips",
+   "hx": 0.24,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 136,
+   "ball": 0,
+   "ms": 7655,
+   "type": "hips",
+   "hx": 0.22,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 142,
+   "ball": 0,
+   "ms": 7671,
+   "type": "hips",
+   "hx": 0.2,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 149,
+   "ball": 0,
+   "ms": 7706,
+   "type": "hips",
+   "hx": 0.18,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 157,
+   "ball": 0,
+   "ms": 7739,
+   "type": "hips",
+   "hx": 0.16,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 166,
+   "ball": 0,
+   "ms": 7771,
+   "type": "hips",
+   "hx": 0.14,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 176,
+   "ball": 0,
+   "ms": 7822,
+   "type": "hips",
+   "hx": 0.12,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 188,
+   "ball": 0,
+   "ms": 7873,
+   "type": "hips",
+   "hx": 0.1,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 202,
+   "ball": 0,
+   "ms": 7922,
+   "type": "hips",
+   "hx": 0.08,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 219,
+   "ball": 0,
+   "ms": 7989,
+   "type": "hips",
+   "hx": 0.06,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 243,
+   "ball": 0,
+   "ms": 8089,
+   "type": "hips",
+   "hx": 0.04,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 278,
+   "ball": 0,
+   "ms": 8238,
+   "type": "hips",
+   "hx": 0.02,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 354,
+   "ball": 0,
+   "ms": 8556,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 0,
+   "ball": 1,
+   "ms": 9583,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 0,
+   "ball": 2,
+   "ms": 11911,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 376,
+   "ball": 2,
+   "ms": 13488,
+   "type": "swing",
+   "ax": 0.35,
+   "ay": -1,
+   "speed": 0.85,
+   "loft": 1
+  },
+  {
+   "tick": 0,
+   "ball": 3,
+   "ms": 19398,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 0,
+   "ball": 4,
+   "ms": 21943,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 0,
+   "ball": 5,
+   "ms": 24360,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 372,
+   "ball": 5,
+   "ms": 25920,
+   "type": "swing",
+   "ax": -0.3,
+   "ay": -1,
+   "speed": 0.85,
+   "loft": 1
+  },
+  {
+   "tick": 428,
+   "ball": 5,
+   "ms": 26143,
+   "type": "run",
+   "call": "go"
+  },
+  {
+   "tick": 1264,
+   "ball": 5,
+   "ms": 29658,
+   "type": "run",
+   "call": "go"
+  },
+  {
+   "tick": 0,
+   "ball": 6,
+   "ms": 32111,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 0,
+   "ball": 7,
+   "ms": 34911,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 487,
+   "ball": 7,
+   "ms": 37020,
+   "type": "swing",
+   "ax": 0.6,
+   "ay": -1,
+   "speed": 0.85,
+   "loft": 1
+  },
+  {
+   "tick": 0,
+   "ball": 8,
+   "ms": 40596,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 0,
+   "ball": 9,
+   "ms": 43593,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 484,
+   "ball": 9,
+   "ms": 45621,
+   "type": "swing",
+   "ax": -0.3,
+   "ay": -1,
+   "speed": 0.85,
+   "loft": 1
+  },
+  {
+   "tick": 534,
+   "ball": 9,
+   "ms": 45824,
+   "type": "run",
+   "call": "go"
+  },
+  {
+   "tick": 1370,
+   "ball": 9,
+   "ms": 49340,
+   "type": "run",
+   "call": "go"
+  },
+  {
+   "tick": 0,
+   "ball": 10,
+   "ms": 51744,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  },
+  {
+   "tick": 484,
+   "ball": 10,
+   "ms": 53771,
+   "type": "swing",
+   "ax": -0.3,
+   "ay": -1,
+   "speed": 0.85,
+   "loft": 1
+  },
+  {
+   "tick": 0,
+   "ball": 11,
+   "ms": 59926,
+   "type": "hips",
+   "hx": 0,
+   "hz": 0,
+   "open": 0
+  }
+ ]
 }

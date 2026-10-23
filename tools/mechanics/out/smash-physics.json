@@ -1,0 +1,572 @@
+{
+ "cpr": {
+  "grass": {
+   "e": 0.62,
+   "mu": 0.3,
+   "cpr": 97.9,
+   "keep": 0.84,
+   "angOut": 11.8,
+   "grip": false
+  },
+  "carpet": {
+   "e": 0.69,
+   "mu": 0.4,
+   "cpr": 78.7,
+   "keep": 0.8,
+   "angOut": 13.7,
+   "grip": false
+  },
+  "hard": {
+   "e": 0.76,
+   "mu": 0.58,
+   "cpr": 48.9,
+   "keep": 0.71,
+   "angOut": 17.2,
+   "grip": false
+  },
+  "clay": {
+   "e": 0.79,
+   "mu": 0.78,
+   "cpr": 25.4,
+   "keep": 0.62,
+   "angOut": 20.6,
+   "grip": true
+  }
+ },
+ "bounce": {
+  "grass": {
+   "topspin": {
+    "launchKmh": 108,
+    "rpm": 2500,
+    "nc": 1.08,
+    "inKmh": 70,
+    "angIn": 20.3,
+    "outKmh": 56,
+    "keep": 0.8,
+    "angOut": 16,
+    "apex": 0.72,
+    "zBaseline": 0.56,
+    "tBaseline": 1.12,
+    "grip": false
+   },
+   "heavy": {
+    "launchKmh": 97,
+    "rpm": 3600,
+    "nc": 1.53,
+    "inKmh": 64,
+    "angIn": 25,
+    "outKmh": 55,
+    "keep": 0.86,
+    "angOut": 18,
+    "apex": 0.86,
+    "zBaseline": 0.64,
+    "tBaseline": 1.24,
+    "grip": true
+   },
+   "flat": {
+    "launchKmh": 119,
+    "rpm": 700,
+    "nc": 0.57,
+    "inKmh": 77,
+    "angIn": 14.8,
+    "outKmh": 66,
+    "keep": 0.86,
+    "angOut": 11,
+    "apex": 0.49,
+    "zBaseline": 0.39,
+    "tBaseline": 0.99,
+    "grip": false
+   },
+   "slice": {
+    "launchKmh": 94,
+    "rpm": -1800,
+    "nc": 0.51,
+    "inKmh": 61,
+    "angIn": 14.7,
+    "outKmh": 53,
+    "keep": 0.86,
+    "angOut": 10.9,
+    "apex": 0.44,
+    "zBaseline": 0.36,
+    "tBaseline": 1.25,
+    "grip": false
+   }
+  },
+  "carpet": {
+   "topspin": {
+    "launchKmh": 108,
+    "rpm": 2500,
+    "nc": 1.08,
+    "inKmh": 70,
+    "angIn": 20.3,
+    "outKmh": 55,
+    "keep": 0.77,
+    "angOut": 18.1,
+    "apex": 0.86,
+    "zBaseline": 0.65,
+    "tBaseline": 1.12,
+    "grip": true
+   },
+   "heavy": {
+    "launchKmh": 97,
+    "rpm": 3600,
+    "nc": 1.53,
+    "inKmh": 64,
+    "angIn": 25,
+    "outKmh": 56,
+    "keep": 0.87,
+    "angOut": 19.6,
+    "apex": 1.03,
+    "zBaseline": 0.71,
+    "tBaseline": 1.24,
+    "grip": true
+   },
+   "flat": {
+    "launchKmh": 119,
+    "rpm": 700,
+    "nc": 0.57,
+    "inKmh": 77,
+    "angIn": 14.8,
+    "outKmh": 62,
+    "keep": 0.81,
+    "angOut": 12.7,
+    "apex": 0.58,
+    "zBaseline": 0.45,
+    "tBaseline": 1,
+    "grip": false
+   },
+   "slice": {
+    "launchKmh": 94,
+    "rpm": -1800,
+    "nc": 0.51,
+    "inKmh": 61,
+    "angIn": 14.7,
+    "outKmh": 50,
+    "keep": 0.81,
+    "angOut": 12.6,
+    "apex": 0.5,
+    "zBaseline": 0.41,
+    "tBaseline": 1.26,
+    "grip": false
+   }
+  },
+  "hard": {
+   "topspin": {
+    "launchKmh": 108,
+    "rpm": 2500,
+    "nc": 1.08,
+    "inKmh": 70,
+    "angIn": 20.3,
+    "outKmh": 55,
+    "keep": 0.78,
+    "angOut": 20,
+    "apex": 1.06,
+    "zBaseline": 0.74,
+    "tBaseline": 1.12,
+    "grip": true
+   },
+   "heavy": {
+    "launchKmh": 97,
+    "rpm": 3600,
+    "nc": 1.53,
+    "inKmh": 64,
+    "angIn": 25,
+    "outKmh": 56,
+    "keep": 0.88,
+    "angOut": 21.7,
+    "apex": 1.26,
+    "zBaseline": 0.81,
+    "tBaseline": 1.24,
+    "grip": true
+   },
+   "flat": {
+    "launchKmh": 119,
+    "rpm": 700,
+    "nc": 0.57,
+    "inKmh": 77,
+    "angIn": 14.8,
+    "outKmh": 56,
+    "keep": 0.73,
+    "angOut": 15.8,
+    "apex": 0.71,
+    "zBaseline": 0.55,
+    "tBaseline": 1.02,
+    "grip": false
+   },
+   "slice": {
+    "launchKmh": 94,
+    "rpm": -1800,
+    "nc": 0.51,
+    "inKmh": 61,
+    "angIn": 14.7,
+    "outKmh": 45,
+    "keep": 0.73,
+    "angOut": 15.7,
+    "apex": 0.56,
+    "zBaseline": 0.49,
+    "tBaseline": 1.28,
+    "grip": false
+   }
+  },
+  "clay": {
+   "topspin": {
+    "launchKmh": 108,
+    "rpm": 2500,
+    "nc": 1.08,
+    "inKmh": 70,
+    "angIn": 20.3,
+    "outKmh": 55,
+    "keep": 0.79,
+    "angOut": 20.6,
+    "apex": 1.11,
+    "zBaseline": 0.76,
+    "tBaseline": 1.12,
+    "grip": true
+   },
+   "heavy": {
+    "launchKmh": 97,
+    "rpm": 3600,
+    "nc": 1.53,
+    "inKmh": 64,
+    "angIn": 25,
+    "outKmh": 57,
+    "keep": 0.88,
+    "angOut": 22.3,
+    "apex": 1.33,
+    "zBaseline": 0.84,
+    "tBaseline": 1.24,
+    "grip": true
+   },
+   "flat": {
+    "launchKmh": 119,
+    "rpm": 700,
+    "nc": 0.57,
+    "inKmh": 77,
+    "angIn": 14.8,
+    "outKmh": 51,
+    "keep": 0.66,
+    "angOut": 18.1,
+    "apex": 0.77,
+    "zBaseline": 0.62,
+    "tBaseline": 1.04,
+    "grip": true
+   },
+   "slice": {
+    "launchKmh": 94,
+    "rpm": -1800,
+    "nc": 0.51,
+    "inKmh": 61,
+    "angIn": 14.7,
+    "outKmh": 36,
+    "keep": 0.58,
+    "angOut": 20.5,
+    "apex": 0.57,
+    "zBaseline": 0.55,
+    "tBaseline": 1.34,
+    "grip": false
+   }
+  }
+ },
+ "serve": {
+  "scout": {
+   "flat@0.3": {
+    "kmh": 132,
+    "rpm": 705,
+    "nc": 0.33,
+    "tBounce": 0.56,
+    "inKmh": 95,
+    "kickApex": 1.09
+   },
+   "flat@0.6": {
+    "kmh": 158,
+    "rpm": 843,
+    "nc": 0.29,
+    "tBounce": 0.48,
+    "inKmh": 112,
+    "kickApex": 1.07
+   },
+   "flat@1": {
+    "kmh": 192,
+    "rpm": 1026,
+    "nc": 0.27,
+    "tBounce": 0.4,
+    "inKmh": 135,
+    "kickApex": 1.08
+   },
+   "slice@0.3": {
+    "kmh": 113,
+    "rpm": 3369,
+    "nc": 0.5,
+    "tBounce": 0.66,
+    "inKmh": 82,
+    "kickApex": 1.15
+   },
+   "slice@0.6": {
+    "kmh": 135,
+    "rpm": 4027,
+    "nc": 0.41,
+    "tBounce": 0.57,
+    "inKmh": 96,
+    "kickApex": 1.12
+   },
+   "slice@1": {
+    "kmh": 164,
+    "rpm": 4905,
+    "nc": 0.36,
+    "tBounce": 0.48,
+    "inKmh": 115,
+    "kickApex": 1.12
+   },
+   "kick@0.3": {
+    "kmh": 105,
+    "rpm": 3933,
+    "nc": 0.78,
+    "tBounce": 0.71,
+    "inKmh": 77,
+    "kickApex": 1.35
+   },
+   "kick@0.6": {
+    "kmh": 125,
+    "rpm": 4701,
+    "nc": 0.66,
+    "tBounce": 0.61,
+    "inKmh": 90,
+    "kickApex": 1.35
+   },
+   "kick@1": {
+    "kmh": 152,
+    "rpm": 5726,
+    "nc": 0.63,
+    "tBounce": 0.51,
+    "inKmh": 107,
+    "kickApex": 1.34
+   }
+  },
+  "ai": {
+   "dusty 1": {
+    "kmh": 122,
+    "rpm": 1400
+   },
+   "dusty 2": {
+    "kmh": 97,
+    "rpm": 3451
+   },
+   "borg 1": {
+    "kmh": 169,
+    "rpm": 1400
+   },
+   "borg 2": {
+    "kmh": 137,
+    "rpm": 4012
+   },
+   "chewitt 1": {
+    "kmh": 158,
+    "rpm": 1400
+   },
+   "chewitt 2": {
+    "kmh": 130,
+    "rpm": 4488
+   },
+   "martina 1": {
+    "kmh": 180,
+    "rpm": 1400
+   },
+   "martina 2": {
+    "kmh": 144,
+    "rpm": 3478
+   },
+   "chomp 1": {
+    "kmh": 166,
+    "rpm": 1400
+   },
+   "chomp 2": {
+    "kmh": 133,
+    "rpm": 4505
+   },
+   "furry 1": {
+    "kmh": 176,
+    "rpm": 1400
+   },
+   "furry 2": {
+    "kmh": 137,
+    "rpm": 3766
+   },
+   "pete 1": {
+    "kmh": 209,
+    "rpm": 1400
+   },
+   "pete 2": {
+    "kmh": 162,
+    "rpm": 3432
+   },
+   "steffi 1": {
+    "kmh": 187,
+    "rpm": 1400
+   },
+   "steffi 2": {
+    "kmh": 148,
+    "rpm": 3717
+   }
+  }
+ },
+ "aero": {
+  "Cd": 0.56,
+  "liftScale": 1.01,
+  "CL": {
+   "S=0.1": 0.08,
+   "S=0.2": 0.14,
+   "S=0.3": 0.19,
+   "S=0.5": 0.25
+  },
+  "serve180": {
+   "t18m": 0.45,
+   "keep": 0.69
+  }
+ },
+ "rally": {
+  "grass": {
+   "H": {
+    "shots": 360,
+    "fhKmh": 98,
+    "bhKmh": 97,
+    "p90Kmh": 118,
+    "topRpm": 2600,
+    "sliceRpm": null,
+    "ncMed": 1.77,
+    "ncP10": 0.4,
+    "ncP90": 2.77,
+    "contactZ": 0.7,
+    "gap": 1.56,
+    "gapP10": 0.98,
+    "rally": 10.2,
+    "serve1Kmh": 158,
+    "serve2Kmh": null
+   },
+   "O": {
+    "shots": 359,
+    "fhKmh": 104,
+    "bhKmh": 92,
+    "p90Kmh": 145,
+    "topRpm": 2639,
+    "sliceRpm": 2113,
+    "ncMed": 1.34,
+    "ncP10": 0.4,
+    "ncP90": 3.6,
+    "contactZ": 0.9,
+    "gap": 1.56,
+    "gapP10": 0.98,
+    "rally": 10.2,
+    "serve1Kmh": 164,
+    "serve2Kmh": 134
+   }
+  },
+  "carpet": {
+   "H": {
+    "shots": 467,
+    "fhKmh": 98,
+    "bhKmh": 98,
+    "p90Kmh": 118,
+    "topRpm": 2458,
+    "sliceRpm": null,
+    "ncMed": 1.81,
+    "ncP10": 0.55,
+    "ncP90": 2.63,
+    "contactZ": 0.77,
+    "gap": 1.6,
+    "gapP10": 1.03,
+    "rally": 13.2,
+    "serve1Kmh": 158,
+    "serve2Kmh": null
+   },
+   "O": {
+    "shots": 476,
+    "fhKmh": 107,
+    "bhKmh": 92,
+    "p90Kmh": 145,
+    "topRpm": 2303,
+    "sliceRpm": 2119,
+    "ncMed": 1.22,
+    "ncP10": 0.51,
+    "ncP90": 3.7,
+    "contactZ": 1.1,
+    "gap": 1.6,
+    "gapP10": 1.03,
+    "rally": 13.2,
+    "serve1Kmh": 164,
+    "serve2Kmh": 134
+   }
+  },
+  "hard": {
+   "H": {
+    "shots": 385,
+    "fhKmh": 96,
+    "bhKmh": 95,
+    "p90Kmh": 120,
+    "topRpm": 2648,
+    "sliceRpm": null,
+    "ncMed": 2.25,
+    "ncP10": 0.91,
+    "ncP90": 6.63,
+    "contactZ": 1.01,
+    "gap": 1.84,
+    "gapP10": 1.15,
+    "rally": 10.8,
+    "serve1Kmh": 158,
+    "serve2Kmh": null
+   },
+   "O": {
+    "shots": 391,
+    "fhKmh": 110,
+    "bhKmh": 104,
+    "p90Kmh": 145,
+    "topRpm": 2099,
+    "sliceRpm": 2126,
+    "ncMed": 1.58,
+    "ncP10": 0.71,
+    "ncP90": 3.7,
+    "contactZ": 1.52,
+    "gap": 1.84,
+    "gapP10": 1.15,
+    "rally": 10.8,
+    "serve1Kmh": 164,
+    "serve2Kmh": 134
+   }
+  },
+  "clay": {
+   "H": {
+    "shots": 396,
+    "fhKmh": 101,
+    "bhKmh": 99,
+    "p90Kmh": 145,
+    "topRpm": 2558,
+    "sliceRpm": null,
+    "ncMed": 2.32,
+    "ncP10": 0.87,
+    "ncP90": 6.09,
+    "contactZ": 1.07,
+    "gap": 2.13,
+    "gapP10": 1.3,
+    "rally": 11.1,
+    "serve1Kmh": 158,
+    "serve2Kmh": null
+   },
+   "O": {
+    "shots": 402,
+    "fhKmh": 106,
+    "bhKmh": 95,
+    "p90Kmh": 136,
+    "topRpm": 2752,
+    "sliceRpm": 2138,
+    "ncMed": 2.38,
+    "ncP10": 0.91,
+    "ncP90": 4.65,
+    "contactZ": 1.35,
+    "gap": 2.13,
+    "gapP10": 1.3,
+    "rally": 11.1,
+    "serve1Kmh": 164,
+    "serve2Kmh": 134
+   }
+  }
+ }
+}
