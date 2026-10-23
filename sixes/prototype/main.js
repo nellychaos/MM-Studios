@@ -101,6 +101,16 @@
     const rangeP = Math.max(0, Math.min(1, (dist - 4) / Math.max(20, C.boundaryR - 8)));
     return Math.max(0, Math.min(1, Math.max(speedP + loftBoost * 0.5, rangeP * 0.9)));
   }
+  // a ball through to the keeper (left, beaten, a miss): the camera behind the batter stands about where the keeper does, so the ball
+  // went off screen and the take was never seen. Cut to a view of the take, from the stumps' line on only (the sim decides bowled at
+  // that line, so a bowled ball never starts it); the two presets behind the batter only (the others already see the keeper). A cut in
+  // and a cut back (frame()), as television does: a smooth pull would pass through the keeper and slips, and they would pop in at the
+  // edge of the frame. Kept apart from targetCam, which stays the Grok rule (placement.test.mjs)
+  function keeperCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE) return null;
+    if (S && !S.hit && (p.id === 'behind' || p.id === 'high') && S.phase !== 'runup' && S.ball.y > C.stumpsY + 0.05 && !(S.result && /BOWLED/.test(S.result.how || ''))) {
+      const K = S.fielders && S.fielders[0], ky = K ? K.y : C.stumpsY + 8;
+      return { eye: [7, ky + 5, 3.5], tgt: [0, ky - 3, 0.8], fov: p.fov + 6, _keeper: true }; } // from the off side behind the keeper: the ball's path, the take and the batter in one frame
+    return null; }
   function targetCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE) return window.__CAM_OVERRIDE;
     if (S && S.hit) {
       const u = shotCamPower(S), B = S.ball;
@@ -272,7 +282,8 @@
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
     if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
     if (n >= C.maxStepsPerFrame) acc = 0; G.perfSteps = n;
-    const tc = targetCam();
+    const tc = keeperCam() || targetCam();
+    if (!!tc._keeper !== !!cam.keeper) { cam.keeper = !!tc._keeper; cam.eye = tc.eye.slice(); cam.tgt = tc.tgt.slice(); cam.fov = tc.fov; } // the keeper view: a cut in and out (app3d shows the fielders behind the stumps while cam.keeper)
     // After contact: zoom out slower; bigger shots settle even more slowly (no sudden jumps).
     const pwr = (G.S.hit && tc._pwr !== undefined) ? tc._pwr : (G.S.hit ? shotCamPower(G.S) : 0);
     const k = G.S.hit ? (0.03 + 0.035 * (1 - pwr)) : 0.15; // slower than pre-hit 0.15; big shots slowest

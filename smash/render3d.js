@@ -276,11 +276,71 @@ function diveState(pl, P, S, sk, sp) {
   if (S.tick >= P.downUntil && (sp > 0.8 || (sk && sk.t0 > P.downUntil))) return null;
   return { name, time: t };
 }
+// Between points (render only: the sim and ranked replays are untouched). The sim stops both players where the point ended and starts
+// the next point with them on their marks. The drawn player lets the run die out, maybe reacts (rxPick), then goes back toward his
+// baseline turned the way he goes, and on to his new mark once the next point is set up. The game gives about 3 s between points
+// (deadS 2.2 + the pause), so it is a walk from near the baseline and a jog from the net (2.6 m/s at most: the run clip, never the sprint); a run once the toss is up, and anything
+// still left when the serve is struck closes in 0.2 s (never a jump). His eyes leave the ball once it is past him or the point is over.
+const WB = { stop: 8, settle: 0.35, pace: [0.9, 2.6], within: 2.0, ready: 1.2, catchUp: 6.0, glide: 0.2, accel: 4.0, homeX: 0.35, homeBack: [0, 1.2], far: 1.5 };
+// the reaction after a point, picked once per point: often none (a lost point mostly gets none), never the same clip twice in a row,
+// and the dejected slump rarely. A fixed sequence per player (render only), so a scripted check sees the same picks
+function rxPick(pl, mood, S) {
+  const m = pl.mv; if (m.rxFor === mood.t0) return m.rxPick;
+  m.rxFor = mood.t0; m.rxN = (m.rxN || 0) + 1;
+  const r = ((Math.sin(m.rxN * 12.9898 + (pl.who === 'H' ? 0 : 78.233)) * 43758.5453) % 1 + 1) % 1;
+  const err = ERR.test(mood.how), c = pl.cast || {}, own = mood.v > 0 ? c.win : err ? c.error : c.winner, long = S.result && S.result.shots >= 8;
+  const p = Math.max(mood.v > 0 ? (long ? 0.6 : 0.3) : err ? 0.35 : 0.25, own ? 0.5 : 0); // a cast reaction (Lleyton's "C'mon!") is who he is
+  let pick = r < p ? reactionFor(pl, mood) : null;
+  if (pick && pick.clip === 'dejected' && r > 0.12) pick = pl.acts.groan ? { clip: 'groan' } : null;
+  if (pick && pick.clip === m.rxLast) pick = null;
+  m.rxLast = pick ? pick.clip : null; m.rxPick = pick; return pick;
+}
+// the first steps of a walk back can be a gesture clip (the Scout session's walkback_*: an in-place walk at the walk's speed with a
+// fist pump, a head shake, a look at the strings, two bounces or a shrug), picked like the reactions: never the same twice in a row,
+// a plain walk now and then, only when he walks (not a jog from the net) and not after a big reaction. The body moves at the clip's
+// own walk speed while it plays (still until events.walk for the bounce), then the walk takes over
+const WB_CLIPS = { won: ['walkback_fist', 'walkback_bounce', 'walkback_strings'], error: ['walkback_shake', 'walkback_strings', 'walkback_bounce'], winner: ['walkback_shrug', 'walkback_shake', 'walkback_strings'] };
+function wbClipPick(pl, mood, rx) {
+  const m = pl.mv; if (rx || !mood) return null;
+  const L = WB_CLIPS[mood.v > 0 ? 'won' : ERR.test(mood.how) ? 'error' : 'winner'].filter(c => pl.acts[c] && c !== m.wbLast), n = (m.wbN = (m.wbN || 0) + 1);
+  const r = ((Math.sin(n * 7.1373 + (pl.who === 'H' ? 3.1 : 41.7)) * 24634.6345) % 1 + 1) % 1, pick = L.length && r < 0.8 ? L[Math.floor(r / 0.8 * L.length)] : null;
+  m.wbLast = pick; return pick;
+}
+function walkBack(pl, P, S, mood, now, wdt) {
+  const m = pl.mv, fault = S.phase === 'between', dead = fault || S.phase === 'dead' || S.phase === 'over'; // a fault: the run dies out where he is, then on to the second serve's mark
+  if (!dead && !(m.wb && /^(ready|toss|feedwait|play)$/.test(S.phase))) return (m.wb = null);
+  if (dead && (!m.wb || m.wb.S !== S || m.wb.fault !== fault)) m.wb = { S, fault, t0: now, x: m.wb ? m.wb.x : P.x, y: m.wb ? m.wb.y : P.y, vx: P.vx, vy: P.vy, t: 0,
+    home: fault ? { x: P.x, y: P.y } : { x: Math.max(-2, Math.min(2, P.x * WB.homeX)), y: -P.f * Math.max(C.court.L + WB.homeBack[0], Math.min(C.court.L + WB.homeBack[1], Math.abs(P.y))) } }; // near his baseline he keeps his depth
+  const w = m.wb; w.t += wdt;
+  const rx = dead && !fault && mood && mood.how !== 'let' && mood.t0 >= w.t0 - 1500 ? rxPick(pl, mood, S) : null; // this point's mood only
+  if (dead && !w.going) { // the run dies out (8 m/s each second: on clay that is the slide), a beat, then the reaction if there is one
+    const v = Math.hypot(w.vx, w.vy), nv = Math.max(0, v - WB.stop * wdt), len = rx ? reactLen(pl, rx) : 0;
+    const reacting = rx && w.t < WB.settle + 1.2 + len && !(m.react === mood.t0 && now - m.reactAt >= len * 1000 + 150);
+    if (v > 0.01 || w.t < WB.settle || reacting) { if (v > 0) { w.vx *= nv / v; w.vy *= nv / v; } w.x += w.vx * wdt; w.y += w.vy * wdt; return { x: w.x, y: w.y, vx: w.vx, vy: w.vy, rx, walk: false, d: 0 }; }
+    w.going = true;
+    if (!fault && w.v0 == null) { const hx = w.home.x - w.x, hy = w.home.y - w.y, c = Math.hypot(hx, hy) / WB.within < 1.2 ? wbClipPick(pl, mood, rx) : null, cm = c && meta.clips[c];
+      w.v0 = 1; if (cm) w.clip = { name: c, t: 0, len: clipDur(pl, c), v: (cm.speed || 0) * SCOUT_SCALE, from: ((cm.events || {}).walk || { time: 0 }).time }; }
+    if (w.clip) { const k = w.clip, hx = w.home.x - w.x, hy = w.home.y - w.y, d = Math.hypot(hx, hy), sp = k.t >= k.from && d > 0.05 ? k.v : 0, st = Math.min(d, sp * wdt);
+      k.t += wdt; if (d > 1e-6) { w.vx = hx / d * sp; w.vy = hy / d * sp; w.x += hx / d * st; w.y += hy / d * st; } else w.vx = w.vy = 0;
+      if (k.t >= k.len) { w.clip = null; w.leg = null; } // the walk takes over at the pace for what is left
+      else return { x: w.x, y: w.y, vx: w.vx, vy: w.vy, rx, walk: true, d, clip: k.name, clipT: k.t, hd: headingOf(hx, hy) }; }
+  }
+  const to = dead ? w.home : P, dx = to.x - w.x, dy = to.y - w.y, d = Math.hypot(dx, dy);
+  if (d < 0.05) { if (!dead) return (m.wb = null); w.vx = w.vy = 0; return { x: w.x, y: w.y, vx: 0, vy: 0, rx, walk: true, d }; }
+  if (w.leg !== to) { w.leg = to; w.pace = Math.min(WB.pace[1], Math.max(WB.pace[0], d / (dead ? WB.within : WB.ready))); }
+  const goal = S.phase === 'play' ? Math.max(WB.catchUp, d / WB.glide) : S.phase === 'toss' ? Math.max(w.pace, WB.catchUp) : w.pace;
+  const v = Math.hypot(w.vx, w.vy), tv = S.phase === 'play' ? goal : Math.min(goal, d * 2), nv = S.phase === 'play' || v >= tv ? tv : Math.min(tv, v + WB.accel * wdt), s = Math.min(d, nv * wdt);
+  w.vx = dx / d * nv; w.vy = dy / d * nv; w.x += dx / d * s; w.y += dy / d * s;
+  return { x: w.x, y: w.y, vx: w.vx, vy: w.vy, rx, walk: true, d };
+}
 function updatePlayer(pl, P, S, st, ov, dt) {
   const G = st.G, hz = C.hz, now = st.now, vis = G.vis[pl.who] || {}, mood = G.vis.mood[pl.who], mt = mood ? (now - mood.t0) / 1000 : 9, m = pl.mv;
-  const x = ov ? ov.x : P.x, y = ov ? ov.y : P.y, f = ov ? ov.f : P.f, vx = ov ? ov.vx : P.vx, vy = ov ? ov.vy : P.vy, sp = Math.hypot(vx, vy);
   // movement runs on sim time (slow motion and pause stop the feet too); the walk round the net at the change of ends on real time
   const dts = ov ? dt : Math.max(0, Math.min(0.1, (S.tick - (m.tick ?? S.tick)) / hz)); m.tick = S.tick;
+  if (ov && !m.ovOff) { const w = m.wb; m.ovOff = { dx: w ? w.x - ov.x : 0, dy: w ? w.y - ov.y : 0, t0: now }; m.wb = null; } else if (!ov) m.ovOff = null; // the change of ends walks from where he stood
+  const wb = ov ? null : walkBack(pl, P, S, mood, now, S.phase === 'over' ? (G.paused && !G.attract ? 0 : dt) : dts), ok = ov ? 1 - smooth(0, 600, now - m.ovOff.t0) : 0;
+  const x = ov ? ov.x + m.ovOff.dx * ok : wb ? wb.x : P.x, y = ov ? ov.y + m.ovOff.dy * ok : wb ? wb.y : P.y, f = ov ? ov.f : P.f, vx = ov ? ov.vx : wb ? wb.vx : P.vx, vy = ov ? ov.vy : wb ? wb.vy : P.vy, sp = Math.hypot(vx, vy);
+  const far = !!(wb && wb.walk && wb.d > WB.far); // a long way back: walk turned the way he goes (no side shuffle, no backpedal)
   const dec = dts > 0.004 ? (m.prevSp - sp) / dts : 0, yawNet = f > 0 ? Math.PI : 0, hv = headingOf(vx, vy);
   if (m.yaw == null) m.yaw = yawNet;
   pl.holder.position.copy(v3(x, y, 0));
@@ -288,7 +348,8 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   // which clip: a stroke, then the dive, then a reaction after the point, then a turn or a clay slide, then walk / run / sprint, then the ready loop
   let sk = ov ? null : strokeState(pl, P, S, hz); const dv = ov ? null : diveState(pl, P, S, sk, sp);
   if (sk && sk.elapsed > sk.dur + 0.3 && sp > 1.2) sk = null; // after contact and a short follow-through, the run back wins
-  let name = 'idle', time = (now / 1000) % 2, contact = null, hands = null, yawT = yawNet, turnK = 10, fade = null, look = !!S.ball && !ov, shout = null;
+  const away = -f, past = S.phase === 'play' && S.ball && (S.ball.y - y) * away > 0.4 && S.ball.vy * away > 0 && vy * away < 1; // the ball gone past him (and he is not running back after it)
+  let name = 'idle', time = (now / 1000) % 2, contact = null, hands = null, yawT = yawNet, turnK = 10, fade = null, look = !!S.ball && !ov && !wb && !past, shout = null;
   if (dv) {
     name = dv.name; time = dv.time; m.act = null; turnK = 18; look = false;
     if (S.ball && Math.abs(time - 0.4) < 0.3) hands = [{ event: 'contact', hand: 'R', target: v3(S.ball.x, S.ball.y, S.ball.z) }];
@@ -297,7 +358,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     time = sk.elapsed < sk.toContact ? (sk.elapsed / sk.toContact) * tc : tc + (sk.elapsed - sk.toContact); name = sk.name; m.act = null; turnK = 18;
     if (Math.abs(time - tc) < 0.25 && (sk.at || S.ball)) { const q = sk.at || S.ball; contact = v3(q.x, q.y, q.z); } // the contact point, not the ball flying away
   } else {
-    const rx = mood && mood.how !== 'let' ? reactionFor(pl, mood) : null, rc = rx && rx.clip;
+    const rx = wb ? wb.rx : mood && mood.how !== 'let' && m.rxFor !== mood.t0 ? reactionFor(pl, mood) : null, rc = rx && rx.clip; // a point the walk-back handled reacts there only
     // a hard stop from a run: on clay a slide (the venue stamps its marks by the same rule), elsewhere the braking steps of run_turn
     if (!m.act && sp > MOVE_SP * 0.5) {
       if (st.surface === 'clay' && dec > SLIDE.dec && m.prevSp > SLIDE.sp && pl.acts.slide) m.act = { kind: 'slide', t: 0, y0: hv };
@@ -315,21 +376,22 @@ function updatePlayer(pl, P, S, st, ov, dt) {
       else { name = 'slide'; time = Math.min(a.t, SLIDE.hold); yawT = a.y0; turnK = 30; }
     }
     if (m.act) { /* the turn or slide above */ }
-    else if (rc && pl.acts[rc] && sp < 0.8 && (m.react === mood.t0 ? now - m.reactAt < (reactLen(pl, rx) + 0.4) * 1000 : mt < 2)) {
+    else if (rc && pl.acts[rc] && sp < 0.8 && !(wb && wb.walk) && (m.react === mood.t0 ? now - m.reactAt < (reactLen(pl, rx) + 0.4) * 1000 : mt < 2)) {
       if (m.react !== mood.t0) { m.react = mood.t0; m.reactAt = now; } // the reaction starts once the player is at rest (players often jog back first)
       const d = clipDur(pl, rc), e = (now - m.reactAt) / 1000 * (rx.rate || 1); // a rate and a number of repeats, then hold the last frame
       name = rc; time = e >= d * (rx.reps || 1) ? d - 1e-3 : e % d; look = false; if (rx.shout) shout = { text: rx.shout, t: (now - m.reactAt) / 1000 };
     }
+    else if (wb && wb.clip && pl.acts[wb.clip]) { name = wb.clip; time = wb.clipT; yawT = wb.hd; } // a walk-back gesture (walkBack)
     else if (sp > MOVE_SP) {
       // sideways at a moderate pace: the side shuffle, facing the net (a tennis player keeps the chest to the net between shots)
       const latL = vx * Math.cos(yawNet) + vy * Math.sin(yawNet), sh = latL > 0 ? 'shuffle_L' : 'shuffle_R'; // + = toward Scout's left (the model's +X)
-      const shuffle = sp < SHUFFLE.maxSp && Math.abs(latL) > SHUFFLE.side * sp && pl.acts[sh] && meta.clips[sh].speed;
-      const rel = wrapA(hv - yawNet), back = Math.abs(rel) > 2.0 && sp < BACK_SP, g = shuffle ? sh : back ? 'walk' : gaitFor(m.gait, sp);
+      const shuffle = !far && sp < SHUFFLE.maxSp && Math.abs(latL) > SHUFFLE.side * sp && pl.acts[sh] && meta.clips[sh].speed;
+      const rel = wrapA(hv - yawNet), back = !far && Math.abs(rel) > 2.0 && sp < BACK_SP, g = shuffle ? sh : back ? 'walk' : gaitFor(m.gait, sp);
       if (shuffle) { m.gait = 'walk'; const d = loopLen(pl, g); m.cyc = ((m.cyc + dts * Math.abs(latL) / (meta.clips[g].speed * SCOUT_SCALE) / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc); yawT = yawNet; }
       else if (pl.acts[g] && meta.clips[g].speed) {
         m.gait = g; const d = loopLen(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
         m.cyc = ((m.cyc + (back ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc);
-        yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hv + Math.PI - yawNet))) : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
+        yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hv + Math.PI - yawNet))) : far ? hv : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
       }
     }
     if (name === 'idle') {
@@ -392,8 +454,8 @@ R.render = st => {
   if (R.camHook) R.camHook(camera, players); // debug: a close camera on a player for scripted checks (like R.noWarp)
   venue.update(dt, { G, S, now, score: st.score, W, H, camera }); // net, scoreboard, marks, crowd, ends, stand hiding
   const rc = G.vis.ringH; G.vis.ringH = null; phaseRing.visible = !!rc && !walk; // game.js sets it each frame from the overlay pass
-  if (rc) { const pr = phaseRing.userData; pr.band.material.color.set(rc); pr.marks.visible = !!G.vis.ringFw; pr.rim.visible = !!G.vis.ringHC; phaseRing.position.set(S.pl.H.x, 0.012, -S.pl.H.y); }
   updatePlayer(players.H, S.pl.H, S, st, walk && walk.H, dt); updatePlayer(players.O, S.pl.O, S, st, walk && walk.O, dt);
+  if (rc) { const pr = phaseRing.userData, hp = players.H.holder.position; pr.band.material.color.set(rc); pr.marks.visible = !!G.vis.ringFw; pr.rim.visible = !!G.vis.ringHC; phaseRing.position.set(hp.x, 0.012, hp.z); } // under the drawn Scout (between points he walks back while the sim stands still)
   const B = S.ball, showBall = !!B && !walk;
   ball.visible = ballShadow.visible = showBall;
   if (showBall) { ball.position.copy(v3(B.x, B.y, B.z)); spinBall(ball, B, dt); const sq = G.vis.squash && now - G.vis.squash < 70; ball.scale.set(sq ? 1.35 : 1, sq ? 0.6 : 1, sq ? 1.35 : 1);

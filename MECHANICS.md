@@ -204,7 +204,28 @@ The fixes:
 - Fielders: the gait from the real displacement speed (it used to decay over 0.3 s after a stop); walk below 0.9 m/s, sprint above 2.6 (back below 2.2), with hysteresis; the return to the mark at 7 m/s at most, and from 1.0 s after the ball instead of 3.2 s; a chaser closes on the sim's spot at 9 m/s.
 - Fielder foot slide (`feet.mjs`): run 6 percent, sprint 27 percent (touchdowns and turns while sprinting).
 
-Not yet: the "no run" call with a raised hand and the bat slide for a close run-out need new clips (`call_no`, `run_slide_bat`, asked of the Scout model session). The keeper and slips are hidden before the hit in the two cameras behind the batter; in the default camera they are behind the camera, so it does not show.
+## After the ball and after the point (2026-10-23, Nelson's second ask)
+
+Render only again (Sixes `main.js`, `app3d.js`, `cast.js`, `fielders.js`; Smash `render3d.js`); the sims and the ranked replays are unchanged. The Scout model session's new clips (8528942) are synced into both games.
+
+Sixes, a ball through to the keeper:
+- The camera: a ball past the stumps' line without a hit (left, beaten, stumped; not bowled) cuts to a view from the off side behind the keeper (the batter, the ball's path and the take in one frame), and cuts back at the next ball. Only the two presets behind the batter, which stood about where the keeper does: the ball went off screen there and the take was never seen. A cut, not a pull: a pull passes through the keeper and slips, and they popped in at the edge of the frame.
+- The keeper: he played his crouch loop through the take; now `keeper_take`, its take event on the ball's arrival, a glance at the gloves, then back up the pitch. He moves across to the ball's line from the pitch on at 5 m/s at most (it was 0.5 to 0.85 m in one frame, unseen while he was hidden). A fielder shown again after being hidden cuts to his clip (no blend from the one he held while hidden). Near him he steps across under 1 m/s and the gloves reach the rest; wider than 0.6 m he dives (`dive_catch_L` / `_R`, the contact on the arrival, 0.9 m of travel at most, clear of the slip); a ball past his reach bends into the gloves over the last 2.5 m, after the sim has ended it (the Sixes branch's wider deliveries had him sliding across at 5 m/s in the crouch).
+
+Sixes, the batters:
+- No run: the batter with the view calls it, a paw up to his partner (`call_no`): the striker for a ball in front of square, the non-striker behind it.
+- A close run-out: the bat slides over the line (`run_slide_bat`, its bat_down on the sim's dive) for both batters; the dive only on a rig without it.
+- Out: bowled or stumped, a look back at the stumps (`bowled_react`); caught, the slump from the moment it is held (`caught_react`); lbw, the slump. Where he stands, running or not.
+- Between balls: the sim stops its tick when a ball is dead, so a stroke or a leave froze on its frame (the bat in the air for the whole wait); now the clips go on. Then one move with his kit (`adjust_gloves`, `wipe_brow`, `tap_pads`; never the same twice running); a play and miss first looks round at the take (`watch_through`). At the next ball he eases back to his mark from where the stroke stepped him (it was a jump of up to 0.53 m), and now and then (the first ball, after a wicket or a boundary, one ball in four) takes guard, timed to end as the backlift starts.
+
+Smash, after a point:
+- His eyes leave the ball once it is past him (and he is not running back after it) or the point is over.
+- The sim stands both players still at the point's end and starts the next point on their marks (a jump of up to 10 m; 1.5 m after a fault). The drawn player lets the run die out, maybe reacts, then walks back to his baseline turned the way he goes (a jog from the net, 2.6 m/s at most), and on to his mark: a run once the toss is up, and anything left at the serve closes in 0.2 s. Measured over 150 s of a match: no frame moves a player more than a step.
+- Reactions vary: picked per point, often none (a lost point mostly gets none), never the same clip twice running, the dejected slump rarely; a cast reaction stays likely. The first steps back can be a walk-back gesture (fist pump, head shake, strings, two bounces, shrug), by the point's result, never twice running.
+
+Measured on the merge with the Sixes branch (aec9671), 400 s: every actor 0 jumps, 0 snaps, 0 statues, 0 blinks, 0 flicker; the bat slide played for both batters in an earlier 400 s run.
+
+Watch: the striker's jumps at a new ball (2 in the last 150 s check, at the limit) should now be 0 with the ease to the mark. Between balls the demo gives 1.6 s, so the kit move is often cut short there; a player who taps for the next ball later sees all of it.
 
 ## Candidates (Smash, measured in memory; nothing changed)
 
