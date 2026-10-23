@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { buildFielder, applyFielderPose, handWorld, makePose, mixPose, locoPoseExport as locoPose, setKit } from './fielders.js';
 import { toonGradient, charToon } from './scout.js';
-import { castItemOn } from './rig.js'; // v27.3 the bowlers' signature items
+import { castItemOn, hasClip, clipLen, rigMeta } from './rig.js'; // v27.3 the bowlers' signature items
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
 // bowling arm (upperArmR x) rotates MONOTONICALLY positive: hang 0 -> pendulum back +1 -> behind-up +PI -> release PI+0.25 -> follow 2PI-0.6
@@ -50,6 +50,25 @@ export function bowlerFrame(kind, tr) {
   return { pose, lift, along, veer, phase, ballInHand: tr < 0 };
 }
 
+// The shared rig's delivery clip runs in place and the game moves the root. For the feet not to slide, the root must travel at the clip's
+// own ground speed: sampled once from the clip (a grounded toe's speed, the toe within 1 cm of its lowest height; airborne gaps carry the
+// speed across), integrated to the distance from the clip's start. D(t) in metres at the drawn size, t in clip seconds.
+function groundTravel(R, clip, air) { // air: the forward speed while no foot is on the ground (the leap), m/s
+  const g = R.holder, pos0 = g.position.clone(), dur = clipLen(R, clip), dt = 1 / 120, t0 = 1 / 30, V3 = () => new THREE.Vector3(), w0 = { ...R.w };
+  for (const [n, a] of Object.entries(R.acts)) a.setEffectiveWeight(n === clip ? 1 : 0);
+  const S = []; for (let t = t0; t <= dur + 1e-6; t += dt) { R.acts[clip].time = t; R.mixer.update(0); R.root.updateMatrixWorld(true); S.push([t, R.bones.toeL.getWorldPosition(V3()), R.bones.toeR.getWorldPosition(V3())]); }
+  for (const [n, a] of Object.entries(R.acts)) a.setEffectiveWeight(w0[n] || 0); g.position.copy(pos0);
+  const up = new THREE.Vector3(0, 0, 1), h = v => v.clone().sub(up.clone().multiplyScalar(v.dot(up))), min = Math.min(...S.map(r => Math.min(r[1].dot(up), r[2].dot(up))));
+  const sp = S.map((r, i) => { if (!i) return null; const q = S[i - 1], v = []; for (const k of [1, 2]) if (r[k].dot(up) < min + 0.0145 && q[k].dot(up) < min + 0.0145) v.push(h(r[k].clone().sub(q[k])).length() / dt); return v.length ? Math.max(...v) : null; });
+  const grounded = sp.filter(v => v != null).length / sp.length; // a valid sample has feet on the ground most of the time (a rig not ready yet gives none)
+  for (let i = 1; i < sp.length; i++) if (sp[i] == null) sp[i] = air; // airborne (the leap): the bound's own speed, the clip has none to give
+  const D = [0]; for (let i = 1; i < S.length; i++) D.push(D[i - 1] + (sp[i] || 0) * dt);
+  const fn = t => { const k = Math.max(0, Math.min(S.length - 1, (t - t0) / dt)), i = Math.floor(k), f = k - i; return D[i] + ((D[Math.min(D.length - 1, i + 1)] ?? D[i]) - D[i]) * f; };
+  fn.ok = grounded > 0.2 && grounded < 0.95; return fn;
+}
+// after the delivery clip: hold its last frame, turn round and jog back to the mark (between balls), then the next run-up eases on from
+// where he got to. Seconds after the clip's end
+const AFTER = { hold: 0.25, turn: 0.5, jog: 2.5 }; // jog: on the run cycle (the sprint starts above 2.6 m/s)
 export function createBowler(scene, t3, blobFn) {
   const f = buildFielder({}); f.group.scale.setScalar(f.rig ? 1 : 1.18); scene.add(f.group); // the rig's leaping delivery reaches 2.0-2.1 m at 1.45x (art/scout bfa59c7); the old rabbit needed 1.18x
   const sh = blobFn ? blobFn(0.45, 0.35) : null; if (sh) scene.add(sh);
@@ -59,6 +78,8 @@ export function createBowler(scene, t3, blobFn) {
   function setFormat(fmt) { setKit(f.group, fmt.kit.fielder); handBall.material.color.setHex(fmt.ball); }
   // v27.3 the bowler's item (C.cast[bowler].item) on the rig body; built when the bowler changes. Phones: the low LOD and no outline (1 call)
   let castId = null, castItem = null, reactS = null, reactT0 = null, reactPos = null;
+  const travelOf = {}, travelTry = {}, prev = { pos: null, S: null }, back = { S: null }, reactH = { S: null }, vclock = { S: null, t: 0 }; // the clip's own travel per clip; where he was last frame; the walk back
+  window.__bowlerTravel = clip => travelOf[clip] ? Array.from({ length: 30 }, (_, i) => +travelOf[clip](i * 0.1).toFixed(3)) : null; // the mechanics bench
   function setCast(C, id) {
     castId = id; const spec = C.cast && C.cast[id]; if (!f.rig) return; castItem = castItemOn(f.rig, spec && spec.item, THREE);
   }
@@ -68,24 +89,63 @@ export function createBowler(scene, t3, blobFn) {
     f.group.visible = live; if (sh) sh.visible = live; if (!live) return null;
     const kind = kindOverride || (S.d && S.d.kind === 'spin' ? 'spin' : 'pace');
     const tr = trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz;
+    // a visual clock: the sim's while the ball is live; after the ball (the sim clock stops) it runs on with the frame time, so the walk
+    // back and a reaction keep moving
+    if (vclock.S !== S) { vclock.S = S; vclock.t = tr; } else vclock.t = S.phase === 'done' ? vclock.t + dt : tr; const vt = Math.max(tr, vclock.t);
     const fr = bowlerFrame(kind, tr), rel = (S.d && S.d.releaseZ) || (C.bowlers && S.d && C.bowlers[S.d.bowler] ? C.bowlers[S.d.bowler].releaseZ : 2.1);
     const baseY = C.releaseY - 0.55 + (f.rig ? 0.39 : 0), baseX = 0.85; // the rig's leap releases 0.15 m ahead of the body: stand 0.39 m nearer, so the paw meets the release point
     // the shared rig: one delivery clip from the run-up to the settle (bowl_pace / bowl_spin), its release event on tr = 0, the bowling paw
     // pulled onto the release point; after the settle the old walk back (a walk or jog cycle)
-    const tagged = f.rig ? (tr < 1.6 ? Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null }) : fr.pose)
-      : fr.phase === 'run-up' || fr.phase === 'walk back' ? fr.pose : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null });
+    let tagged = f.rig ? null : fr.phase === 'run-up' || fr.phase === 'walk back' ? fr.pose : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: tr, _speed: null });
+    let along = fr.along, heading = -Math.PI / 2, xEase = 0;
+    if (f.rig) { // the delivery clip, the root on the clip's own travel; then the walk back to the mark
+      const clip = hasClip(f.rig, 'bowl_' + kind) ? 'bowl_' + kind : 'bowl_pace', rel = ((rigMeta().clips[clip] || {}).events || {}).release, relT = rel ? rel.time : 1.333;
+      // the clip's travel, sampled once the delivery clip has played a few frames (a rig not ready gives no feet); one try per ball,
+      // and the old procedural travel until then
+      if (!travelOf[clip] && tr > -1.0 && travelTry[clip] !== S) { travelTry[clip] = S; const d = groundTravel(f.rig, clip, PLANS[kind].boundV); if (d.ok) travelOf[clip] = d; }
+      if (back.S !== S) back.D = travelOf[clip] || null; // chosen at the ball's start, kept for the whole ball (a switch mid-ball would jump)
+      const D = back.D || ((pl => t => travel(pl, t - relT) + 100)(PLANS[kind] || PLANS.pace)); // (+100: only differences are used)
+      const tEnd = clipLen(f.rig, clip) - 0.002 - relT, mark = D(1 / 30) - D(relT); // tr at the clip's last frame; the mark (the run-up start), along
+      // a new ball: he runs in from wherever the last ball left him. Short of his mark, he waits there and joins the clip where its run-up
+      // has the same distance to go (a shorter run-up); never a jump or a slide. Sideways and his facing ease back over the wait
+      if (back.S !== S) { back.S = S; back.walk = 0; back.lastTr = tr; back.tr0 = tr;
+        const ap = prev.pos ? -prev.pos.y - baseY : null; back.startAlong = ap != null && ap > mark + 0.05 && ap < -0.5 ? ap : mark;
+        let tS = 1 / 30; while (tS < relT && D(tS) - D(relT) < back.startAlong) tS += 1 / 120; back.tStart = back.startAlong > mark ? tS : 1 / 30;
+        back.x0 = prev.pos ? prev.pos.x : null; back.h0 = prev.heading; }
+      const clipT = relT + Math.min(tr, tEnd), waiting = clipT < back.tStart;
+      along = waiting ? back.startAlong : D(clipT) - D(relT); // 0 at the release, as the paw meets the sim's release point
+      tagged = waiting ? Object.assign({}, fr.pose, { _kind: 'stand' }) : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: Math.min(tr, tEnd), _speed: null });
+      // sideways back to the run-up line during the run-in (a slight diagonal), the facing during the wait
+      const ex = Math.min(1, Math.max(0, (clipT - back.tStart) / 0.6)), ekx = 1 - ex * ex * (3 - 2 * ex), ease = Math.min(1, (tr - back.tr0) / Math.max(0.5, back.tStart - 1 / 30)), ek = 1 - ease * ease * (3 - 2 * ease);
+      if (back.x0 != null && ekx > 0) xEase = (back.x0 - (baseX + fr.veer)) * ekx;
+      if (back.h0 != null && ek > 0) { let dh = back.h0 + Math.PI / 2; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); heading = -Math.PI / 2 + dh * ek; }
+      // after the clip: hold, then the walk back on its own clock, paused while a cast reaction plays (a wicket or a six off him)
+      const cs0 = C.cast && C.cast[bid], res0 = S.phase === 'done' && S.result, pick0 = cs0 && res0 ? (res0.out ? cs0.wicket : res0.runs >= 6 ? cs0.six : null) : null;
+      const dtr = Math.max(0, vt - back.lastTr), reacting = !!(pick0 && pick0.clip) && !(reactS === S && reactT0 != null && vt - reactT0 >= 2.6); back.lastTr = vt;
+      if (vt > tEnd + AFTER.hold && !reacting) back.walk += dtr;
+      const after = back.walk;
+      if (after > 0) { // turn round (heading -PI/2, facing the batter, to +PI/2) and jog back toward the mark
+        const k = Math.min(1, after / AFTER.turn), sp = AFTER.jog * k, d = after < AFTER.turn ? AFTER.jog * after * after / (2 * AFTER.turn) : AFTER.jog * (after - AFTER.turn / 2); // d = the integral of sp
+        const along0 = along; heading = -Math.PI / 2 + Math.PI * k * k * (3 - 2 * k); along = Math.max(mark, along - d);
+        xEase -= fr.veer * Math.min(1, (along0 - along) / Math.max(0.5, along0 - mark)); // back across to the run-up line as he goes
+        tagged = along > mark + 0.05 ? Object.assign({}, fr.pose, { _kind: 'run', _speed: sp }) : Object.assign({}, fr.pose, { _kind: 'stand' }); }
+    }
     // v27.3 a reaction after the ball (C.cast): a wicket or a six off them, once the delivery has settled, standing where the bowler is
-    let pose = tagged, pos = t3(baseX + fr.veer, baseY + fr.along, 0); const cs = C.cast && C.cast[bid], res = S.phase === 'done' && S.result;
+    let pose = tagged, pos = t3(baseX + fr.veer + xEase, baseY + along, 0); const cs = C.cast && C.cast[bid], res = S.phase === 'done' && S.result;
     const pick = f.rig && cs && res ? (res.out ? cs.wicket : res.runs >= 6 ? cs.six : null) : null;
     if (reactS !== S) { reactS = S; reactT0 = null; reactPos = null; }
-    if (pick && pick.clip) { if (reactT0 == null) { reactT0 = Math.max(tr, 1.7); reactPos = null; } const rt = tr - reactT0;
+    if (pick && pick.clip) { if (reactT0 == null) { reactT0 = Math.max(vt, 1.7); reactPos = null; } const rt = vt - reactT0;
       if (rt >= 0 && rt < 2.6) { if (!reactPos) reactPos = pos.clone(); pos = reactPos; pose = Object.assign({}, fr.pose, { _kind: pick.clip, _t: rt, _speed: null }); } }
-    applyFielderPose(f, pose, pos, -Math.PI / 2, dt, { lift: f.rig ? 0 : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
+    if (pose && pose._kind && pose._kind !== 'bowl' && pose._kind !== 'run' && pose._kind !== 'stand') { // a reaction turns to face the batter (0.35 s, from where he faced)
+      if (reactH.S !== S) { reactH.S = S; reactH.h0 = prev.heading ?? -Math.PI / 2; reactH.t0 = vt; }
+      const u = Math.min(1, (vt - reactH.t0) / 0.35); let dh = reactH.h0 + Math.PI / 2; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); heading = -Math.PI / 2 + dh * (1 - u * u * (3 - 2 * u)); }
+    applyFielderPose(f, pose, pos, heading, dt, { lift: f.rig ? 0 : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
     // release alignment: pull the bowling hand onto the sim's release point around tr = 0 (bell, +-0.18 s)
     const w = Math.exp(-Math.pow(tr / 0.14, 2));
     if (w > 0.01 && !f.rig) { const hw = handWorld(f, 'R'), tgt = t3(0.6, C.releaseY, rel), d = tgt.sub(hw); d.z = clamp(d.z, -0.3, 0.3); d.x = clamp(d.x, -0.6, 0.6); d.y = clamp(d.y, -0.8, 0.8); f.group.position.addScaledVector(d, w); f.group.updateMatrixWorld(true); }
     handBall.visible = fr.ballInHand && !f.rig; // the rig has no ball in the paw; the sim's ball shows from the release
     if (sh) sh.position.set(f.group.position.x, f.group.position.y, 0.02);
+    prev.pos = pos.clone(); prev.heading = heading;
     return fr;
   }
   return { f, update, setFormat };

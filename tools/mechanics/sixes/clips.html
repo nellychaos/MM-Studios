@@ -24,5 +24,13 @@ for (const [name, cm] of Object.entries(meta.clips)) {
   const g = dt => +at(name, tc + dt).distanceTo(p0).toFixed(3);
   out[name] = { sweetVsStored: +p0.distanceTo(cp).toFixed(3), per10ms: +((at(name, tc + 0.01).distanceTo(at(name, tc - 0.01))) / 2).toFixed(3), gapAt: { '-50ms': g(-0.05), '-25ms': g(-0.025), '+25ms': g(0.025), '+50ms': g(0.05) } };
 }
+// a clip's own ground speed through time: played in place, how fast a grounded toe (within 1 cm of the clip's lowest toe height) moves,
+// in windows of 0.1 s (drawn size). The game should move the root at this speed for the feet not to slide
+const groundProfile = (name, step = 0.1) => { const d = acts[name].getClip().duration, dt = 1 / 240, rows = [];
+  for (let t = 1 / 30; t <= d; t += dt) { at(name, t); rows.push({ t, L: lod.scene.getObjectByName('toeL').getWorldPosition(new THREE.Vector3()), R: lod.scene.getObjectByName('toeR').getWorldPosition(new THREE.Vector3()) }); }
+  const min = Math.min(...rows.map(r => Math.min(r.L.y, r.R.y))), win = {};
+  for (let i = 1; i < rows.length; i++) for (const f of ['L', 'R']) { const a = rows[i - 1][f], b = rows[i][f]; if (a.y < min + 0.0145 && b.y < min + 0.0145) { const k = (Math.floor(rows[i].t / step) * step).toFixed(1); (win[k] = win[k] || []).push(Math.hypot(b.x - a.x, b.z - a.z) / dt); } }
+  return Object.fromEntries(Object.entries(win).map(([k, v]) => { v.sort((x, y) => x - y); return [k, +v[v.length >> 1].toFixed(2)]; })); };
+out.ground = {}; for (const n of ['bowl_pace', 'bowl_spin', 'run_turn', 'run_dive']) if (acts[n]) out.ground[n] = groundProfile(n);
 window.result = out;
 </script></body></html>

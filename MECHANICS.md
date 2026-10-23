@@ -22,6 +22,8 @@ node tools/mechanics/run.mjs --no-browser --game smash
 | Sixes physics and timing | `tools/mechanics/sixes/physics.js` | Deliveries per bowler and ground, bounce height by length, bat on ball, the boundary, the timing windows and the ring, frame rate |
 | Sixes clips | `tools/mechanics/sixes/clips.mjs` | The batting clips around contact: how far the bat's sweet spot moves per 10 ms of clip time |
 | Sixes feet | `tools/mechanics/sixes/feet.mjs [--before-loop]` | The fielders' planted-toe slip in the demo innings, through the game's `window.__fieldDbg()` hook |
+| Sixes actors | `tools/mechanics/sixes/actors.mjs [--check]` | Every actor each frame: jumps, blinks, facing snaps, clip flicker, sliding statues, running on the spot, foot slip, the batters' sim state against the clip (`--check` locks the rules) |
+| Sixes filmstrip | `tools/mechanics/sixes/filmstrip.mjs` | A contact sheet of frames from the game, with a fixed camera, to check by eye |
 | Sixes difficulty | `sixes/qa_tiers.js --rollup` (existing) | Runs per ball and wickets per tier |
 
 Headless Chrome: the bench starts its own Chrome with `--remote-debugging-port=0` in a new temp profile, checks that it reached that browser (one page, at about:blank) before it sends anything, and kills it at the end (`tools/mechanics/cdp.mjs`). Its static server also takes a free port.
@@ -181,6 +183,28 @@ The rest of the ladder is in order: Tim Henmunch is very easy (98 percent of poi
 **X5 (input). The same frame stamping as Smash (S6).** `main.js send()` stamps an input with the last tick already run.
 
 **X6 (sim, small).** No air drag before the bounce (the ball keeps 0.89 to 0.94 of its release speed to the batter; real about 0.78), and the Dustbowl seam is low (0.15 degrees median; real about 0.5).
+
+## Sixes animation: the batters' running, the bowler and the fielders (2026-10-23, Nelson's ask)
+
+Render only (`sixes/prototype/src/app3d.js`, `cast.js`, `bowler.js`, `fielders.js`, `rig.js` and the bundle): the sim and the ranked replay are unchanged. Measured with `node tools/mechanics/sixes/actors.mjs` (the game's own page in a headless Chrome, the demo innings with run calls: two runs, "go" then "no", no run, greedy runs; 150 s, about 35 balls). `--check` locks the rules below (exit 1 when one breaks); `filmstrip.mjs` makes a contact sheet to check by eye.
+
+| Actor | Before | After | What was wrong |
+|---|---|---|---|
+| Striker | 21 jumps, 14 facing snaps, 858 frames sliding in the batting stance | 1 jump, 0 snaps, 0 frames sliding, 45 frames of run cycle while stopping | The sim reports a speed of 0 at the live end of its run track, so the run clip never played; the run started 0.4 m from where the stroke left him; the turn flipped his facing |
+| Non-striker | 26 jumps, 14 snaps, 1,017 frames sliding on idle; his dive drawn as idle | 0 jumps, 0 snaps, 0 sliding, 85 frames of run cycle while stopping | The same speed fault; a 1.5 m jump at the run's start; no turn clip, and no dive clip on his rig |
+| Bowler | jogged on the spot for the whole time after each delivery; feet slid in the run-up and at the front-foot plant | 0 jumps, 0 snaps, 0 sliding, 0 jogging on the spot | After the clip the old walk-back pose played a run cycle with no movement; the root moved at the old 7.2 m/s while the clip's feet move at 3.5 to 5 m/s |
+| Fielders | 50 jumps (back to their mark at up to 18 m/s), run and sprint flicker | 0 jumps, 0 flicker, 0 sliding | The return to the mark was a blend over the run-up, not a run; no gait hysteresis; a chaser jumped onto the sim's spot |
+| Umpires | 0 | 0 | |
+
+The fixes:
+- The run track is recorded 30 times a second; the renderer now carries both runners on from the last key at its speed (`runnerNow`), so they move every frame and have a real speed. The run clips follow the drawn body speed.
+- The turn: `run_turn` plays from 0.08 s before its ground event to its end in 0.55 s (the sim's 0.32 s turn and the first steps back), so its 180-degree turn ends as the run goes back; its last frame is `run_bat` frame 0, so the switch is a cut. Both batters.
+- The run starts from where the batter stood (a 0.3 s ease).
+- The bowler's root follows the delivery clip's own foot travel (sampled from the clip, the leap at the bound speed), so the feet stay planted. After the clip: a hold, a turn and a jog back to the mark. If the next ball comes before he is back, he runs in from where he is (a shorter run-up, joining the clip where its run-up has that distance to go); when the next ball comes while he is still in front of the crease (the demo's 1.5 s gap), he resets to his mark (30 of 34 demo balls; a human tapping later gives him time).
+- Fielders: the gait from the real displacement speed (it used to decay over 0.3 s after a stop); walk below 0.9 m/s, sprint above 2.6 (back below 2.2), with hysteresis; the return to the mark at 7 m/s at most, and from 1.0 s after the ball instead of 3.2 s; a chaser closes on the sim's spot at 9 m/s.
+- Fielder foot slide (`feet.mjs`): run 6 percent, sprint 27 percent (touchdowns and turns while sprinting).
+
+Not yet: the "no run" call with a raised hand and the bat slide for a close run-out need new clips (`call_no`, `run_slide_bat`, asked of the Scout model session). The keeper and slips are hidden before the hit in the two cameras behind the batter; in the default camera they are behind the camera, so it does not show.
 
 ## Candidates (Smash, measured in memory; nothing changed)
 

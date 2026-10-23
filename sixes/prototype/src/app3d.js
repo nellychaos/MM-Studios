@@ -144,6 +144,16 @@ const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 
 function bootActors() {
   fieldDir = createFieldDirector(scene, C0, Sim, t3, playerBlob); window.__fieldDir = fieldDir;
   castDir = createCastDirector(scene, C0, t3, playerBlob); window.__castDir = castDir;
+  // the mechanics bench (tools/mechanics/sixes): every actor's world position, facing (rad, Z-up world), visibility (the whole parent
+  // chain), clip, clip weight and time, and both toes. Read only
+  window.__actorsDbg = () => { const out = [], V3 = () => new THREE.Vector3(), Q = new THREE.Quaternion();
+    const shown = o => { for (let n = o; n; n = n.parent) if (!n.visible) return false; return true; };
+    const add = (who, R) => { if (!R || !R.holder) return; const p = R.holder.getWorldPosition(V3()), fw = new THREE.Vector3(0, 0, 1).applyQuaternion((R.bones.hips || R.root).getWorldQuaternion(Q)), a = R.acts[R.cur]; // the facing that is drawn: the hips
+      out.push({ who, x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), yaw: +Math.atan2(fw.y, fw.x).toFixed(3), vis: shown(R.holder), clip: R.cur, w: +(R.w[R.cur] || 0).toFixed(3), t: a ? +a.time.toFixed(3) : null,
+        toeL: R.bones.toeL ? R.bones.toeL.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null, toeR: R.bones.toeR ? R.bones.toeR.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null }); };
+    add('striker', batter); if (castDir) { add('nonstriker', castDir.ns.rig); add('umpireB', castDir.umpBowl.rig); add('umpireS', castDir.umpSq.rig); }
+    if (bowlerDir) add('bowler', bowlerDir.f.rig); if (fieldDir) fieldDir.team.forEach(f => add('f:' + f.name, f.rig));
+    const R = window.__runNow; return { actors: out, run: R ? { sState: R.sState, nState: R.nState, sv: +R.sv.toFixed(2), nv: +R.nv.toFixed(2), s: +R.s.toFixed(3), vEst: runSt.v != null ? +runSt.v.toFixed(2) : null, end: !!R.end } : null }; };
   bowlerDir = createBowler(scene, t3, playerBlob); window.__bowlerDir = bowlerDir;
   scout = useScoutMesh() ? buildScoutMesh() : buildScout(); scene.add(scout.group);
   scoutShadow = playerBlob(0.45); scene.add(scoutShadow);
@@ -158,17 +168,31 @@ function strokeClip(sw, hx) { // the clip for a swing: the sim's grammar cell, e
   return hasClip(batter, n) ? n : 'cover_drive'; }
 function setBat(id) { if (!batter || !batter.socket || id === batKey) return; batKey = id; if (batter.bat) { batter.socket.remove(batter.bat); batter.bat.userData.dispose(); }
   batter.bat = buildKitBat(THREE, id, { lod: matchMedia('(pointer: coarse)').matches ? 'lo' : 'hi' }); batter.socket.add(batter.bat); }
-const _cp = new THREE.Vector3(), runSt = { state: null, t0: 0, heading: Math.PI / 2 };
-// the striker running: run_bat at the sim's speed; run_turn when the sim turns him at the crease (the clip turns the root 180 degrees,
-// so the heading changes only when the sim runs him the other way); run_dive when the sim dives him for the line (lined up on the clip's launch)
+const _cp = new THREE.Vector3(), runSt = { state: null, t0: 0, heading: Math.PI / 2, S: null, turn: null, off: null, offT: 0 };
+// the striker running: run_bat at the run's speed; run_turn when the run turns (the clip turns Scout 180 degrees in the air and its last
+// frame is run_bat frame 0 the other way, so the heading flips only when the clip ends); run_dive when the sim dives him for the line.
+// The run's speed: R.sv is 0 at the live end of the sim's track, so it comes from runV (the smoothed finite difference of R.s).
+// Times are sim seconds (runV.t), so slow motion slows the feet too.
+const TURN_S = 0.55; // run_turn from 0.08 s before its ground event to its end in 0.55 s: the sim's 0.32 s turn and the first steps back
 function runBatter(R, dt) {
-  const now = performance.now() / 1000, st = R.sState, ev = n => ((rigMeta().clips[n] || {}).events || {});
+  const now = runV.t != null ? runV.t : performance.now() / 1000, st = R.sState, ev = n => ((rigMeta().clips[n] || {}).events || {});
+  const v = Math.abs(R.sv) > 0.05 ? R.sv : runV.v, moving = Math.abs(v) > 0.3, sinH = Math.sin(runSt.heading); runSt.v = v; runSt.s = R.s;
+  if (runSt.S !== window.__G.S) { runSt.S = window.__G.S; runSt.turn = null; runSt.heading = Math.PI / 2; runSt.t0 = now; // a new run: ease from where the stroke left Scout
+    runSt.off = batter.holder.position.clone().sub(scout.group.position); runSt.off.z = 0; if (runSt.off.length() > 1) runSt.off.setLength(1); runSt.offT = now; }
   if (st !== runSt.state) { runSt.state = st; runSt.t0 = now; }
-  const el = now - runSt.t0, moving = Math.abs(R.sv) > 0.3; let clip, time;
-  if (st === 'turn' && hasClip(batter, 'run_turn')) { clip = 'run_turn'; time = Math.min(clipLen(batter, 'run_turn') - 0.01, (ev('run_turn').ground || { time: 0.33 }).time - 0.08 + el); } // the heading stays: the clip turns Scout; the new heading comes with the run state
-  else if (st === 'dive' && hasClip(batter, 'run_dive')) { clip = 'run_dive'; time = Math.min(clipLen(batter, 'run_dive') - 0.01, (ev('run_dive').launch || { time: 0.27 }).time + el); }
-  else { if (moving) runSt.heading = R.sv < 0 ? -Math.PI / 2 : Math.PI / 2; const rc = moving ? runCycle(batter, dt, Math.abs(R.sv), true) : null; clip = rc ? rc.clip : 'bat_stance'; time = rc ? rc.time : null; }
-  placeRabbit(batter, scout.group.position, runSt.heading); animate(batter, dt, { clip, time });
+  // a turn: the sim turns him at the crease, or the run reverses (a "no" after going)
+  if (runSt.turn == null && hasClip(batter, 'run_turn') && ((st === 'turn' && runSt.turnOf !== runSt.t0) || (moving && Math.sign(v) !== Math.sign(sinH)))) { runSt.turn = now; runSt.turnOf = runSt.t0; } // once per turn state
+  let clip = null, time = null;
+  if (runSt.turn != null) { const t0 = (ev('run_turn').ground || { time: 0.333 }).time - 0.08, len = clipLen(batter, 'run_turn') - 0.01, ct = t0 + (now - runSt.turn) * (len - t0) / TURN_S;
+    if (ct < len) { clip = 'run_turn'; time = ct; } else { runSt.turn = null; runSt.heading = sinH > 0 ? -Math.PI / 2 : Math.PI / 2; batter.runT = 0; runSt.cut = true; } } // turned: a cut to run_bat frame 0 the other way (its exact match); a stop then blends into the stance
+  if (!clip && st === 'dive' && hasClip(batter, 'run_dive')) { clip = 'run_dive'; time = Math.min(clipLen(batter, 'run_dive') - 0.01, (ev('run_dive').launch || { time: 0.27 }).time + now - runSt.t0); }
+  const pos = scout.group.position.clone(); if (runSt.off) pos.addScaledVector(runSt.off, 1 - Math.min(1, (now - runSt.offT) / 0.3)); // 0.3 s from the stroke's spot
+  const bodyRaw = runSt.lastPos && now > runSt.lastT ? Math.hypot(pos.x - runSt.lastPos.x, pos.y - runSt.lastPos.y) / (now - runSt.lastT) : 0; if (now > runSt.lastT) runSt.body = (runSt.body || 0) + (bodyRaw - (runSt.body || 0)) * Math.min(1, (now - runSt.lastT) / 0.08);
+  const body = runSt.body || 0; runSt.lastPos = pos.clone(); runSt.lastT = now; // the drawn body's own speed, smoothed over 0.08 s (the ease from the stroke moves it too) // the drawn body's own speed (the ease from the stroke moves it too)
+  if (!clip && runSt.cut) { const rc = runCycle(batter, dt, Math.max(body, 1.2), true); clip = rc.clip; time = rc.time; } // the frame of the cut is run_bat frame 0
+  // the clip and its rate follow the drawn body (smooth every frame); the sim's speed gives the direction and the turns
+  if (!clip) { runSt.go = runSt.go ? body > 0.3 : body > 0.6; if (moving) runSt.heading = v < 0 ? -Math.PI / 2 : Math.PI / 2; const rc = runSt.go ? runCycle(batter, dt, body, true) : null; clip = rc ? rc.clip : 'bat_stance'; time = rc ? rc.time : null; }
+  placeRabbit(batter, pos, runSt.heading); animate(batter, dt, { clip, time, fade: runSt.cut ? 1 : undefined }); runSt.cut = false; // a cut at the turn's end: a blend would spin the body through 90 degrees
 }
 // Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
 // the gap from the bat's sweet spot to the ball, in metres (the mechanics bench, X2)
@@ -216,6 +240,17 @@ function placeS(C, shift, root) { if (!scout) return; placeScout(scout, C, shift
 let beatS = null, beatT0 = 0; // renderer-local (never written into the sim)
 const springSt = { reset: true }; let springBall = null;
 const runV = { t: null, p: 0, v: 0, S: null }; // v23 run-velocity estimate (live track lags the sim tick)
+// the runners now: the sim records the run every 8 ticks (30 a second), so at the live end of the track the last key is up to 8 ticks
+// old and a 60 fps frame would hold it for two frames (a stop-go walk). Carry both runners on from the last key at the speed of the last
+// two keys (at most 8 ticks), and report that speed
+function runnerNow(S, tick, hz) {
+  const R = Sim.runnerAt(S, tick), T = S.run.track; if (!R || T.length < 2) return R;
+  const a = T[T.length - 2], b = T[T.length - 1], ahead = tick - b[0];
+  if (S.phase === 'done' && ahead > 0) return Object.assign({}, R, { sv: 0, nv: 0 }); // past the end of the track: they have stopped (runnerAt keeps the last pair's speed)
+  if (S.phase === 'done' || ahead <= 0 || ahead > 8) return R;
+  const dtk = (b[0] - a[0]) / hz, sv = (b[1] - a[1]) / dtk, nv = (b[2] - a[2]) / dtk;
+  return Object.assign({}, R, { s: b[1] + sv * ahead / hz, n: b[2] + nv * ahead / hz, sv, nv, live: true });
+}
 function runVel(R, t, S) { if (runV.S !== S) { runV.S = S; runV.t = null; runV.v = 0; }   if (runV.t == null) { runV.t = t; runV.p = R.s; return (runV.v = R.sv); } // finite difference of the runner position (R.sv is 0 at the live end of the track)
   if (t > runV.t + 1e-6) { const v = (R.s - runV.p) / (t - runV.t); runV.v += (v - runV.v) * Math.min(1, (t - runV.t) / 0.06); runV.t = t; runV.p = R.s; } return runV.v; }
 let reactStart = null, lastPhase = null, lastBallId = null, lastT = performance.now();
@@ -228,7 +263,7 @@ function liveInput(G, C) {
   if (S !== lastBallId) { lastBallId = S; reactStart = null; scout.first = true; }
   // v18 sim-driven running: replay the sim's runner track (it runs on past the gather to the throw's arrival) on the same visual clock as the fielders
   const hasRun = S.hit && S.run && S.run.track && S.run.track.length && S.run.s.start != null;
-  if (hasRun) { const tick = S.phase === 'done' ? S.tick + (window.__runPost || 0) * hz : S.tick, R = Sim.runnerAt(S, tick); window.__runNow = R;
+  if (hasRun) { const tick = S.phase === 'done' ? S.tick + (window.__runPost || 0) * hz : S.tick, R = runnerNow(S, tick, hz); window.__runNow = R;
     if (!reactStart) reactStart = performance.now(); const L = R.L; // v23: while the run is live the track's last key is behind the sim tick (runnerAt reports sv = 0); estimate v from the position history
     const rv = runVel(R, tick / hz, S), home = R.end && Math.abs(rv) < 0.2;
     return finishInput({ type: 'run', t: (tick - S.run.s.start) / hz, sim: { p: R.s, v: rv, state: R.sState, L, home } }); }
