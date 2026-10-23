@@ -32,5 +32,12 @@ const groundProfile = (name, step = 0.1) => { const d = acts[name].getClip().dur
   for (let i = 1; i < rows.length; i++) for (const f of ['L', 'R']) { const a = rows[i - 1][f], b = rows[i][f]; if (a.y < min + 0.0145 && b.y < min + 0.0145) { const k = (Math.floor(rows[i].t / step) * step).toFixed(1); (win[k] = win[k] || []).push(Math.hypot(b.x - a.x, b.z - a.z) / dt); } }
   return Object.fromEntries(Object.entries(win).map(([k, v]) => { v.sort((x, y) => x - y); return [k, +v[v.length >> 1].toFixed(2)]; })); };
 out.ground = {}; for (const n of ['bowl_pace', 'bowl_spin', 'run_turn', 'run_dive']) if (acts[n]) out.ground[n] = groundProfile(n);
+// a clip's facing through time: the hips' forward axis on the ground, sampled at 60 per second; the largest turn between two samples
+// (the actors bench flags a facing change over 57 degrees in one frame as a snap)
+const facing = name => { const d = acts[name].getClip().duration, hips = lod.scene.getObjectByName('hips'), q = new THREE.Quaternion(); let prev = null, max = 0, at0 = 0;
+  for (let t = 0; t <= d; t += 1 / 60) { at(name, t); hips.getWorldQuaternion(q); const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q), yaw = Math.atan2(f.x, f.z);
+    if (prev != null) { const dy = Math.abs(Math.atan2(Math.sin(yaw - prev), Math.cos(yaw - prev))); if (dy > max) { max = dy; at0 = t; } } prev = yaw; }
+  return { maxDegPerFrame: +(max * 57.3).toFixed(1), at: +at0.toFixed(3) }; };
+out.facing = {}; for (const n of ['take_guard', 'call_no', 'bowled_react', 'caught_react', 'adjust_gloves', 'wipe_brow', 'tap_pads', 'watch_through', 'run_slide_bat', 'bat_stance', 'leave']) if (acts[n]) out.facing[n] = facing(n);
 window.result = out;
 </script></body></html>

@@ -316,7 +316,7 @@ const CAST_CLIP = {
   highCatch: ['high_catch', 0, ['take', 'both']], catchHigh: ['high_catch', 0, ['take', 'both']], boundaryCatch: ['boundary_catch', 0, ['take', 'both']],
   dive: (R, p) => (p._side < 0 ? 'dive_R' : 'dive_L'), diveDrop: (R, p) => [p._side < 0 ? 'dive_drop_R' : 'dive_drop_L', 0, ['contact', 'both']],
   diveCatch: (R, p) => [p._side < 0 ? 'dive_catch_R' : 'dive_catch_L', 0, ['contact', 'both']],
-  slide: 'slide', slideMiss: 'slide_miss', runTurn: 'run_turn', runDive: 'run_dive', // the batters' turn and dive (cast.js; the clip time comes as _t)
+  slide: 'slide', slideMiss: 'slide_miss', runTurn: 'run_turn', runDive: 'run_dive', runSlide: 'run_slide_bat', callNo: 'call_no', // the batters' turn, dive, bat slide and "no" call (cast.js; the clip time comes as _t)
   pickup: ['pickup_throw', 0], fumble: ['fumble', 0, ['contact', 'both']], bobble: 'fumble', through: 'fumble', drop: ['drop', 0, ['take', 'both']],
   celebrate: 'celebrate', dejected: 'dejected', groan: 'groan', kneel: 'idle', hugBall: 'idle',
   signal_four: 'signal_four', signal_six: 'signal_six', signal_wide: 'signal_wide', signal_out: 'signal_out', signal_bowled: 'signal_out', signal_lbw: 'signal_out',

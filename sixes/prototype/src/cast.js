@@ -133,7 +133,8 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       if (nRun.turn != null) { const t0 = (ev('run_turn').ground || { time: 0.333 }).time - 0.08, len = clipLen(Rg, 'run_turn') - 0.01, ct = t0 + (t - nRun.turn) * (len - t0) / 0.55;
         if (ct < len) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 0.5), { _kind: 'runTurn', _t: ct });
         else { nRun.turn = null; nRun.heading = -nRun.heading; Rg.runT = 0; nRun.cut = true; } }
-      if (!pose && R.nState === 'dive' && Rg && hasClip(Rg, 'run_dive')) pose = Object.assign(divePose(1, 0.2), { _kind: 'runDive', _t: (ev('run_dive').launch || { time: 0.27 }).time + t - nRun.t0 }); // no dive clip on this rig: he keeps running (the idle clip slid)
+      if (!pose && R.nState === 'dive' && Rg && hasClip(Rg, 'run_slide_bat')) pose = Object.assign(divePose(1, 0.2), { _kind: 'runSlide', _t: (ev('run_slide_bat').bat_down || { time: 0.333 }).time + t - nRun.t0 }); // the bat slid over the line (bat_down on the sim's dive)
+      else if (!pose && R.nState === 'dive' && Rg && hasClip(Rg, 'run_dive')) pose = Object.assign(divePose(1, 0.2), { _kind: 'runDive', _t: (ev('run_dive').launch || { time: 0.27 }).time + t - nRun.t0 }); // no dive clip on this rig: he keeps running (the idle clip slid)
       const bodyRaw = nsLast.S === S && dt > 0 ? Math.hypot(nx - nsLast.x, (cy - R.n) - nsLast.y) / dt : 0; nRun.body = (nRun.body || 0) + (bodyRaw - (nRun.body || 0)) * Math.min(1, dt / 0.08); const body = nRun.body; // his drawn speed, smoothed
       // the clip and its rate follow the drawn body; the sim's speed gives the direction and the turns
       if (!pose) { if (moving) nRun.heading = v < 0 ? -Math.PI / 2 : Math.PI / 2; nRun.go = nRun.go ? body > 0.3 : body > 0.6; phase += body * dt / 1.5; pose = nRun.go ? locoPose(Math.min(7, body), phase) : mixPose(POSE.ready, POSE.stand, 0.5); }
@@ -147,6 +148,8 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       const speed = nsLast.S === S && dt > 0 ? Math.abs(ny - nsLast.y) / dt : 0; // his real speed (a fixed jog speed left him jogging on the spot once he stopped)
       phase += speed * dt / 0.55;
       pose = speed > 0.4 ? locoPose(speed, phase) : mixPose(POSE.ready, POSE.stand, sm(0.2, 1.0, since));
+      // no run, the ball behind square: he has the view, so he calls it, a paw up to the striker (app3d.js: the striker calls in front)
+      const Rg = ns.rig, callT = since - 0.6; if (Rg && hasClip(Rg, 'call_no') && speed <= 0.4 && !C.nets && Math.abs(S.launchAz ?? 0) >= 90 && !/FOUR|SIX/.test((S.result && S.result.how) || '') && callT >= 0 && callT < clipLen(Rg, 'call_no') && (S.phase !== 'done' || post < 0.4)) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 1), { _kind: 'callNo', _t: callT });
       heading = -Math.PI / 2; // still facing up the pitch
     }
 

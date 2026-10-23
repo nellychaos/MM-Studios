@@ -170,7 +170,8 @@ function setBat(id) { if (!batter || !batter.socket || id === batKey) return; ba
   batter.bat = buildKitBat(THREE, id, { lod: matchMedia('(pointer: coarse)').matches ? 'lo' : 'hi' }); batter.socket.add(batter.bat); }
 const _cp = new THREE.Vector3(), runSt = { state: null, t0: 0, heading: Math.PI / 2, S: null, turn: null, off: null, offT: 0 };
 // the striker running: run_bat at the run's speed; run_turn when the run turns (the clip turns Scout 180 degrees in the air and its last
-// frame is run_bat frame 0 the other way, so the heading flips only when the clip ends); run_dive when the sim dives him for the line.
+// frame is run_bat frame 0 the other way, so the heading flips only when the clip ends); run_slide_bat when the sim dives him for the line
+// (its bat_down on the dive's start, so the bat crosses the line as the sim's extra reach does; run_dive on a rig without it).
 // The run's speed: R.sv is 0 at the live end of the sim's track, so it comes from runV (the smoothed finite difference of R.s).
 // Times are sim seconds (runV.t), so slow motion slows the feet too.
 const TURN_S = 0.55; // run_turn from 0.08 s before its ground event to its end in 0.55 s: the sim's 0.32 s turn and the first steps back
@@ -185,7 +186,8 @@ function runBatter(R, dt) {
   let clip = null, time = null;
   if (runSt.turn != null) { const t0 = (ev('run_turn').ground || { time: 0.333 }).time - 0.08, len = clipLen(batter, 'run_turn') - 0.01, ct = t0 + (now - runSt.turn) * (len - t0) / TURN_S;
     if (ct < len) { clip = 'run_turn'; time = ct; } else { runSt.turn = null; runSt.heading = sinH > 0 ? -Math.PI / 2 : Math.PI / 2; batter.runT = 0; runSt.cut = true; } } // turned: a cut to run_bat frame 0 the other way (its exact match); a stop then blends into the stance
-  if (!clip && st === 'dive' && hasClip(batter, 'run_dive')) { clip = 'run_dive'; time = Math.min(clipLen(batter, 'run_dive') - 0.01, (ev('run_dive').launch || { time: 0.27 }).time + now - runSt.t0); }
+  if (!clip && st === 'dive') { const sl = hasClip(batter, 'run_slide_bat'), dc = sl ? 'run_slide_bat' : hasClip(batter, 'run_dive') ? 'run_dive' : null; // a close run-out: the bat slid over the line (the dive if the rig lacks it)
+    if (dc) { clip = dc; time = Math.min(clipLen(batter, dc) - 0.01, (sl ? (ev(dc).bat_down || { time: 0.333 }) : (ev(dc).launch || { time: 0.27 })).time + now - runSt.t0); } }
   const pos = scout.group.position.clone(); if (runSt.off) pos.addScaledVector(runSt.off, 1 - Math.min(1, (now - runSt.offT) / 0.3)); // 0.3 s from the stroke's spot
   const bodyRaw = runSt.lastPos && now > runSt.lastT ? Math.hypot(pos.x - runSt.lastPos.x, pos.y - runSt.lastPos.y) / (now - runSt.lastT) : 0; if (now > runSt.lastT) runSt.body = (runSt.body || 0) + (bodyRaw - (runSt.body || 0)) * Math.min(1, (now - runSt.lastT) / 0.08);
   const body = runSt.body || 0; runSt.lastPos = pos.clone(); runSt.lastT = now; // the drawn body's own speed, smoothed over 0.08 s (the ease from the stroke moves it too) // the drawn body's own speed (the ease from the stroke moves it too)
@@ -199,11 +201,53 @@ function runBatter(R, dt) {
 window.__batGap = () => { if (!batter || !batter.rt) return null; return +batter.rt.sweetSpot('bat').distanceTo(ball.position).toFixed(3); }; // the bat's sweet spot (the point the warp puts on the ball)
 window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
   for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && UNLOCKS.find(u => u.id === id); castItemOn(batter, U ? U.item : null, THREE, slot); } };
+// ---------- the striker between strokes (render only): the call, the response to a wicket, the moves between balls ----------
+// The sim stops its tick when a ball is dead, so a stroke or a leave would freeze on its frame: the clips go on in real time from there.
+// After a hit with no run the striker calls it, a paw up to his partner, when the ball went in front of square (behind square his
+// partner calls). A play and miss: he looks round at the keeper's take (a leave watches the ball by itself). Then one move with his kit (gloves, brow, pads; never the
+// same twice running), and he stands. At the next ball he walks back to his mark, and now and then (the first ball, after a wicket or a
+// boundary, one ball in four) takes guard, timed so it ends as the backlift starts. Bowled or stumped: a look back at the stumps;
+// caught: the slump from the moment it is held; lbw: the slump. Nelson 2026-10-23
+const WALK_BACK = 0.85, MICRO = ['adjust_gloves', 'wipe_brow', 'tap_pads'], bm = { S: null, seq: null, doneT: null, n: 0, full: true, last: null, pos: null, from: null, heading: Math.PI / 2 };
+const bClip = { len: n => clipLen(batter, n) - 0.01, ev: (n, e, d) => ((((rigMeta().clips[n] || {}).events || {})[e]) || { time: d }).time };
+function batterDone(S) { if (S.phase !== 'done') return 0; if (bm.doneS !== S) { bm.doneS = S; bm.doneT = performance.now(); } return (performance.now() - bm.doneT) / 1000; }
+function outReact(S, after) {
+  const r = S.result, how = (r && r.how) || ''; if (!(S.phase === 'done' && r && r.out) || /RUN OUT/.test(how)) return null;
+  const pick = /BOWLED|STUMPED/.test(how) ? ['bowled_react', 0] : /CAUGHT/.test(how) ? ['caught_react', bClip.ev('caught_react', 'held', 0.9)] : /LBW/.test(how) ? ['dejected', 0] : null;
+  return pick && hasClip(batter, pick[0]) ? { clip: pick[0], time: Math.min(bClip.len(pick[0]), pick[1] + after) } : null;
+}
+function betweenBalls(S, C, sw, clip, time, after) {
+  const has = n => hasClip(batter, n), r = S.result, how = (r && r.how) || '', hz = C.hz;
+  if (bm.S !== S) { const P = bm.S; bm.S = S; bm.seq = null; bm.n++; bm.full = !P || !P.result || !!P.result.out || P.result.runs >= 4 || bm.n % 4 === 1; }
+  if ((r && r.out) || /SIX/.test(how)) return null; // the response (outReact) or the six's celebration
+  if (!S.hit && S.phase === 'runup' && !sw && !S.bat.leave) { // the next ball: take guard now and then; else straight into the stance
+    const toBack = (S.releaseTick - 0.15 * hz - S.tick) / hz;
+    return bm.full && toBack > 0 && has('take_guard') ? { clip: 'take_guard', time: Math.max(0, bClip.len('take_guard') - toBack) } : null; // frame 0 is the bat-carry stand
+  }
+  const hit = !!S.hit, through = !hit && S.phase === 'done' && /^(left|beaten)/.test(how);
+  if (!hit && !through) return null;
+  if (hit && (S.run.going || S.run.s.start != null)) return null; // running (runBatter)
+  const bt = hit ? (S.tick - S.hit.tick) / hz + after : after, base = { clip, time: S.phase === 'done' ? time + after : time };
+  if (!bm.seq) { // once per ball: what follows the stroke or the leave
+    const L = MICRO.filter(c => has(c) && c !== bm.last), h = ((Math.sin(bm.n * 12.9898) * 43758.5453) % 1 + 1) % 1, micro = L.length ? L[Math.floor(h * L.length)] : null; // a fixed sequence, not the ball's parity bm.last = micro || bm.last;
+    const az = S.launchAz ?? 0, call = hit && !C.nets && !/FOUR/.test(how) && Math.abs(az) < 90 && has('call_no'), seq = [];
+    if (hit) { const endS = Math.max(0.3, bClip.len(clip) - time + (S.tick - S.hit.tick) / hz); // seconds after contact when the stroke clip ends
+      if (call) seq.push({ clip: 'call_no', at: 0.6 }); if (micro) seq.push({ clip: micro, at: (call ? 0.6 + bClip.len('call_no') : endS) + 0.3 }); }
+    else { const rest = Math.max(0, bClip.len(clip) - time), watch = /^beaten/.test(how) && has('watch_through'); // the leave clip watches the ball by itself; a play and miss looks round after it
+      if (watch) seq.push({ clip: 'watch_through', at: rest }); if (micro) seq.push({ clip: micro, at: rest + (watch ? bClip.len('watch_through') : 0) + 0.2 }); }
+    bm.seq = seq;
+  }
+  let cur = base; for (const g of bm.seq) if (bt >= g.at) cur = { clip: g.clip, time: Math.min(bClip.len(g.clip), bt - g.at) };
+  return cur === base && S.phase !== 'done' ? null : cur;
+}
 function updateBatter(G, S, C, dt) {
-  const b = S.bat, sw = b.swing, hz = C.hz, meta = rigMeta(), heading = Math.PI / 2; // faces the bowler (world +Y)
+  const b = S.bat, sw = b.swing, hz = C.hz, meta = rigMeta(); let heading = Math.PI / 2; // faces the bowler (world +Y)
   setBat(C.batId || C0.batId);
-  const stance = scout.group.position; let x = stance.x, y = stance.y, clip = 'bat_stance', time = null, contact = null, warp = false;
-  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); return; } // running between the wickets
+  const stance = scout.group.position; let x = stance.x, y = stance.y, clip = 'bat_stance', time = null, contact = null, warp = false, own = false;
+  const done = batterDone(S), out = outReact(S, done);
+  if (out) { const p = batter.holder.position; placeRabbit(batter, { x: p.x, y: p.y, z: 0 }, bm.heading); animate(batter, dt, { clip: out.clip, time: out.time }); bm.pos = { x: p.x, y: p.y };
+    faceMood(batter, dt, 'sad'); window.__batterDbg = { clip: out.clip, time: out.time, cur: batter.cur, tick: S.tick }; return; } // where he stands, running or not
+  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runSt.heading; return; } // running between the wickets
 
   if (sw) {
     clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz, pre = Math.min(tc, 0.35);
@@ -220,11 +264,24 @@ function updateBatter(G, S, C, dt) {
     clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
   else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { clip = 'cover_drive'; time = Math.min(0.35, Math.max(0, (S.tick - S.releaseTick) / hz + 0.15) * 0.6); } // the backlift as the bowler lets go
   const after = S.phase === 'done' && reactStart ? (performance.now() - reactStart) / 1000 : 0; // a six: the bat goes up once the stroke has finished
+  const mv = betweenBalls(S, C, sw, clip, time, done); if (mv) { clip = mv.clip; time = mv.time; contact = null; warp = false; own = true; }
+  // back to his mark at the next ball: a walk (the bat carried) from where the last ball left him (the stroke steps him toward the ball;
+  // a run ends him past his crease facing the keeper), turned the way he goes, then round to face the bowler at 6 rad/s; never a jump,
+  // a slide or a snap. Farther than 1.5 m (the other end after a run) he is placed as before
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), turnTo = (f, h) => { f.h += Math.max(-6 * dt, Math.min(6 * dt, wrapA(h - f.h))); };
+  if (!sw && S.phase === 'runup' && bm.stS === S && bm.st) { const dx = x - bm.st.x, dy = y - bm.st.y, d = Math.hypot(dx, dy), m = 4 * dt; if (d > m && d < 1) { x = bm.st.x + dx / d * m; y = bm.st.y + dy / d * m; } } // a guard moved in one tick (the demo bot) is followed at 4 m/s, before the backlift only
+  bm.st = !sw && S.phase === 'runup' ? { x, y } : null; bm.stS = S;
+  if (bm.posS !== S) { bm.posS = S; const d = bm.pos ? Math.hypot(bm.pos.x - x, bm.pos.y - y) : 0, dh = Math.abs(wrapA(bm.heading - heading));
+    bm.from = !sw && bm.pos && d < 1.5 && (d > 0.02 || dh > 0.05) ? { x: bm.pos.x, y: bm.pos.y, h: bm.heading } : null; }
+  if (bm.from && !sw && S.phase === 'runup') { const f = bm.from, dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), st = Math.min(d, WALK_BACK * dt);
+    if (d > 0.02) { f.x += dx / d * st; f.y += dy / d * st; turnTo(f, Math.atan2(dy, dx)); const rc = runCycle(batter, dt, WALK_BACK, true); if (rc) { clip = rc.clip; time = rc.time; own = true; contact = null; warp = false; } }
+    else { f.x = x; f.y = y; turnTo(f, heading); if (Math.abs(wrapA(f.h - heading)) < 0.03) bm.from = null; }
+    x = f.x; y = f.y; heading = f.h; } else bm.from = null;
   const celClip = (window.__sixesProgress && window.__sixesProgress.wearing('celebrate') === 'cel_jump') ? 'celebrate' : 'celebrate_bat'; // the six celebration from the locker
   if (after > 0.9 && /SIX/.test((S.result && S.result.how) || '') && hasClip(batter, celClip)) { clip = celClip; time = Math.min(after - 0.9, 1.5); contact = null; warp = false; } // holds between the wave and the lower
-  placeRabbit(batter, { x, y, z: 0 }, heading);
+  placeRabbit(batter, { x, y, z: 0 }, heading); bm.pos = { x, y }; bm.heading = heading;
   const look = S.phase === 'runup' ? t3(0.6, -C.stumpsY, 1.8) : t3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z));
-  animate(batter, dt, { clip, time, contact, warp, look: sw ? null : look });
+  animate(batter, dt, { clip, time, contact, warp, look: sw || own ? null : look }); // his own moves carry their own head
   window.__batterDbg = { clip, time, warp, cur: batter.cur, gram: sw && sw.gram, swingTick: sw && sw.tick, tick: S.tick };
   const R0 = S.phase === 'done' && S.result; faceMood(batter, dt, R0 && R0.out ? 'sad' : R0 && R0.runs >= 4 ? 'happy' : S.phase === 'runup' || S.phase === 'flight' ? 'focus' : null);
 }
