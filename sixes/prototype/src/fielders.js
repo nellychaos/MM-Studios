@@ -7,6 +7,7 @@ import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutli
 import { planBall, supportTargets } from './fieldplan.js';
 import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate, runCycle, castItemOn } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat } from '../../../smash/kit3d.js';
+import { keeperGloves } from './dress.js'; // the game's own meshes on the rig (the keeper's gloves)
 export const FUR = 0xf7f4ef, INNER = 0xf2dcd6, TEAM = 0x2f5fd8, F_OUTLINE = 0xb0aa9f, F_SCALE = 1.3;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -50,6 +51,8 @@ export function buildFielder(opts = {}) {
     sc.group.traverse(o => { if (o.isMesh || o.isLine) o.visible = false; });
     for (const c of sc.group.children) c.matrixWorldAutoUpdate = false; // QA perf: the hidden old rabbit is not walked every frame (a bone read still updates its own chain)
     f.rig = makeRabbit(null, kind, { parent: sc.group, far: opts.far ?? (rigTouch() && !opts.keeper) }); // phones: only the keeper keeps the outline and face
+    if (opts.keeper) f.rig.gloves = keeperGloves(f.rig); // the Grok rule: the keeper wears team-coloured gloves
+    if (opts.batter) f.rig.holder.scale.setScalar(0.93); // the Grok non-striker: a touch shorter than Scout (Nelson 2026-10-23)
     if (opts.batter && f.rig.socket) { f.rig.bat = buildKitBat(THREE, 'greynibbles', { lod: 'lo' }); f.rig.socket.add(f.rig.bat); } }
   return f;
 }
@@ -311,7 +314,7 @@ export function applyFielderPose(f, pose, worldPos, heading, dt, opts = {}) {
 // keeper_take with its take event (0.2 s) on the ball's arrival (the action's lead); without an action time he holds his crouch.
 const CAST_CLIP = {
   stand: R => (R.kind === 'umpire' ? 'ump_stand' : 'idle'), ready: 'field_ready', deep: 'field_ready', backerCollect: 'field_ready', squat: 'keeper_up',
-  keeper: (R, p) => (p._t != null ? ['keeper_take', 0.2 - ACTIONS.keeper.lead, ['take', 'both']] : p._up ? 'keeper_up' : 'keeper_crouch'), glovePresent: 'keeper_crouch', gloveTake: ['keeper_take', 0, ['take', 'both']],
+  keeper: (R, p) => (p._t != null ? ['keeper_take', 0.05, ['take', 'both']] /* 0.05 = the take event 0.2 less ACTIONS.keeper.lead 0.15 */ : p._up ? 'keeper_up' : 'keeper_crouch'), glovePresent: 'keeper_crouch', gloveTake: ['keeper_take', 0, ['take', 'both']],
   catch: ['catch', 0, ['take', 'both']], catchChest: ['catch', 0, ['take', 'both']], runCatch: ['run_catch', 0, ['take', 'both']],
   highCatch: ['high_catch', 0, ['take', 'both']], catchHigh: ['high_catch', 0, ['take', 'both']], boundaryCatch: ['boundary_catch', 0, ['take', 'both']],
   dive: (R, p) => (p._side < 0 ? 'dive_R' : 'dive_L'), diveDrop: (R, p) => [p._side < 0 ? 'dive_drop_R' : 'dive_drop_L', 0, ['contact', 'both']],
@@ -347,10 +350,13 @@ export function handWorld(f, side = 'R') { const v = V(), b = f.rig && f.rig.bon
 // v25: free flight of an unhit ball past the stumps until it reaches the keeper's line (sim coords; same g / bounce model as the sim)
 function keeperFlight(S, C, F) { const b = { ...S.ball }, d = S.d || {}, dt = 1 / 120, pts = []; let t = 0;
   while (t < 2.5 && b.y < F.y0 - 0.2) { b.vz -= C.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.z <= 0 && b.vz < 0) { b.z = 0; b.vz = -b.vz * (b.bounced ? 0.4 : (d.bounceE || 0.55)); b.vy *= 0.9; b.bounced = true; } t += dt; pts.push([b.x, b.y, b.z]); }
+  // a ball wider than his gloves reach (1.4 m from his mark, a dive's 0.9 m and the arms) bends that last bit into them: at most a few
+  // tenths of a metre over the last 2.5 m, after the sim has ended the ball
+  const lim = F.x0 + clamp(b.x - F.x0, -1.4, 1.4), fix = lim - b.x; if (fix) pts.forEach((p, i) => { p[0] += fix * (i + 1) / pts.length; });
   const tArr = t, at = tt => { const k = Math.min(pts.length - 1, Math.max(0, Math.round(tt / dt) - 1)); return pts[k] || [S.ball.x, S.ball.y, S.ball.z]; };
-  return { S, tArr, at, bx: b.x }; }
+  return { S, tArr, at, bx: lim }; }
 const RETURN_AFTER_S = 1.0, RETURN_SPEED = 4.5, RETURN_SNAP_M = 14; // v25 between-ball return: start after the play settles, jog pace, snap beyond this (mechanics: sooner and quicker, the next ball often comes 1.5 s after the last)
-const CARRY_SPEED = 7.0, CATCH_UP = 9.0, KEEPER_SHUFFLE = 5.0; // m/s: back to the mark during the run-up; a chaser closing on the sim's spot; the keeper across to the ball's line
+const CARRY_SPEED = 7.0, CATCH_UP = 9.0, KEEPER_STEP = 0.95, KEEPER_DIVE_AT = 0.6; // m/s: back to the mark during the run-up; a chaser closing on the sim's spot; the keeper's step across to the ball's line (m/s) and the line he dives for (m)
 export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   const team = C0.fielders.map(([n]) => { const f = buildFielder({ keeper: n === 'keeper' }); f.name = n; scene.add(f.group); f.shadow = blobFn ? blobFn(0.42, 0.33) : null; if (f.shadow) scene.add(f.shadow); return f; });
   { const CF = C0.castField || {}; team.forEach((f, i) => { if (!f.rig) return; // v27.3 the fielding side's items (config castField)
@@ -420,18 +426,29 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
         f.phase += speed * dtv / 0.55; f.speed = speed; // current at the hit (the after-contact smoothing starts from it, not from the last ball's end)
         const setW = F.close ? sm(0.55, 0.85, p) : sm(0.84, 1.0, p); // v25: close catchers are crouched before the bowler reaches the crease
         pose = keeper ? mix(POSE.stand, mix(POSE.squat, POSE.glovePresent, 0.35), sm(0.55, 0.9, p)) : speed > 0.6 ? locoPose(speed, f.phase) : mix(mix(POSE.stand, locoPose(speed, f.phase), sm(0.02, 0.3, speed)), POSE.ready, setW); // still on his way (a late carry back): a run, not the ready crouch sliding
-        if (keeper && S.phase === 'flight' && ballSim.vy > 0 && ballSim.y > C.stumpsY - 6 && dtv > 0) { // across to the ball's line from the pitch on (the take is 0.1 s after the sim's end)
-          const pred = ballSim.x + ballSim.vx * Math.max(0, F.y0 - ballSim.y) / ballSim.vy; x = v.x + clamp(F.x0 + clamp(pred - F.x0, -1.6, 1.6) - v.x, -KEEPER_SHUFFLE * dtv, KEEPER_SHUFFLE * dtv); }
+        // a ball through to him: from the pitch on he reads its line. Near him he steps across (under 1 m/s, the crouch's feet hold) and the
+        // gloves reach the rest; wider than KEEPER_DIVE_AT he dives for it (dive_catch_L / _R, its contact on the ball's arrival). It was a
+        // slide across at 5 m/s in the crouch. Times on his own clock, as the sim's tick stops when the ball is dead
+        if (keeper && S.phase === 'flight' && ballSim.vy > 0 && ballSim.y > C.stumpsY - 6 && dtv > 0 && !(f.kd && f.kd.S === S)) {
+          const tArr = Math.max(0, F.y0 - ballSim.y) / ballSim.vy, off = clamp(ballSim.x + ballSim.vx * tArr - F.x0, -1.4, 1.4);
+          if (Math.abs(off) > KEEPER_DIVE_AT) f.kd = { S, side: Math.sign(off), reach: clamp(Math.abs(off) - 0.9, 0.2, 0.5), e: 0, /* the dive travels reach + 0.4 m (0.9 at most, clear of the slip); the arms take the rest */ start: tArr - ACTIONS.dive.lead };
+          else x = v.x + clamp(F.x0 + off - v.x, -KEEPER_STEP * dtv, KEEPER_STEP * dtv); }
+        const kd = keeper && f.kd && f.kd.S === S ? f.kd : null; if (kd) kd.e += dtv;
         if (keeper && S.phase === 'flight') pose = mix(POSE.glovePresent, POSE.gloveTake, sm(0.25, 1.35, ballSim.z) * sm(5, 0, Math.abs(ballSim.y - C.stumpsY)));
         lookAt = S.phase === 'flight' ? ballW : t3(0.5, -C.stumpsY, 2.0);
         // v25: keeper standing back (or up) takes the ball the batter didn't hit. The sim ends the ball 3.5 m behind the stumps; the
         // visual carries it on (same gravity / bounce) into the gloves wherever the keeper stands, and he shuffles across to it.
         if (keeper && S.phase === 'done' && S.result && /^(beaten|left|STUMPED)/.test(S.result.how || '')) {
           const kf = f.kflight && f.kflight.S === S ? f.kflight : (f.kflight = keeperFlight(S, C, F)); const tA = kf.tArr, ta = post - tA + ACTIONS.keeper.lead;
-          x = F.x0 + clamp(kf.bx - F.x0, -1.6, 1.6) * sm(-0.45, -0.05, post - tA); y = F.y0; if (dtv > 0) x = v.x + clamp(x - v.x, -KEEPER_SHUFFLE * dtv, KEEPER_SHUFFLE * dtv);
-          if (ta >= 0) { const r = actionPose('keeper', ta, { from: POSE.glovePresent }); pose = r.pose; extra.impact = r.impact || 0; extra.kHold = ta > 0.15; } else pose = mix(mix(POSE.squat, POSE.glovePresent, 0.35), POSE.glovePresent, sm(-0.6, -0.1, post - tA));
+          y = F.y0; if (!kd) { x = F.x0 + clamp(kf.bx - F.x0, -1.6, 1.6) * sm(-0.45, -0.05, post - tA); if (dtv > 0) x = v.x + clamp(x - v.x, -KEEPER_STEP * dtv, KEEPER_STEP * dtv); }
+          if (kd) extra.kHold = kd.e - kd.start > ACTIONS.dive.lead; // the dive's own pose and travel below
+          else if (ta >= 0) { const r = actionPose('keeper', ta, { from: POSE.glovePresent }); pose = r.pose; extra.impact = r.impact || 0; extra.kHold = ta > 0.15; } else pose = mix(mix(POSE.squat, POSE.glovePresent, 0.35), POSE.glovePresent, sm(-0.6, -0.1, post - tA));
           extra.kBall = post < tA ? kf.at(post) : null; const kb = extra.kBall || kf.at(tA); lookAt = post < tA + 0.35 ? t3(kb[0], kb[1], Math.max(0.06, kb[2])) : t3(0, C.stumpsY - 4, 1.2); /* the ball into the gloves (the sim's ball stopped 3.5 m short), a glance at it, then back up the pitch */ desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x);
         }
+        // the rig: the keeper's stance is his own clip, by where the sim stands him (keeper_up up to the stumps, keeper_crouch standing back);
+        // the take of a missed ball (the 'keeper' action) is keeper_take. The old squat pose would always pick keeper_up.
+        if (kd && kd.e >= kd.start) { const r = actionPose('diveCatch', kd.e - kd.start, { side: -kd.side, reach: kd.reach, from: POSE.glovePresent }); pose = r.pose; x = F.x0 + kd.side * (r.dx || 0); extra.impact = r.impact || 0; lookAt = extra.kBall ? lookAt : t3(x, F.y0 - 6, 0.8); }
+        if (keeper && pose._kind !== 'stand' && pose._kind !== 'diveCatch') { if (pose._kind !== 'keeper') { pose._kind = 'keeper'; pose._t = null; } pose._up = !!F.up; }
       } else {
         // ---- after contact ----
         const chasing = F.chase || (plan && plan.chasers[i]);
@@ -499,7 +516,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (!act) { v.bx = x; v.by = y; } v.x = x; v.y = y;
       if (desiredHead !== null) { let d = desiredHead - f.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); f.heading += d * (1 - Math.exp(-dtv * (act ? 20 : 9))); }
       // smooth pose blending (critically damped toward target; actions already blend internally so follow them tightly)
-      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
+      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side', '_up']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
       const wp = t3(x, y, 0); const show = !(opt.hideBehind && !window.__showBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
       if (!f.group.visible) { f.hid = true; return; }
       if (f.hid) { f.hid = false; f.pose._fade = 1; } // back in view (the keeper view's cut): the rig cuts to his clip, no blend from the clip it held while he was hidden

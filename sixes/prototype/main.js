@@ -52,7 +52,12 @@
     G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
   }
   // every input goes through here; in a ranked daily it is logged with its sim tick for a later server replay (core/CORE.md)
-  function send(ev) { if (!G.S) return; if (G.ranked && !G.rankedDone && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
+  function apply(ev) { if (G.ranked && !G.rankedDone && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
+  // X5 (mechanics, the Smash S6 proposal): a swing from the player applies at the tick of its event, less a 12 ms allowance, not at the
+  // last tick already run (that put it on average 10 ms early at 60 fps and 19 ms at 30). The step loop applies it (frame()); the log
+  // keeps the tick it was applied at, so replay.js replays it unchanged. Footwork and running apply at once (callers read the bat after).
+  const pend = []; let inStep = false;
+  function send(ev) { if (!G.S) return; if (ev.type !== 'swing' || inStep || !C.timeScale) return apply(ev); pend.push({ S: G.S, at: performance.now(), tick: null, ev }); }
   window.__sixesSend = send; // tests drive a ranked innings through the same path (replay.js checks it on the server either way)
   function predFor(hx, sw) { const q = Math.round(hx * 10) / 10, lh = !!(sw && Sim.legHoriz(C, q, sw)); const k = String(q) + (lh ? 'L' : ''); if (!G.predCache[k]) G.predCache[k] = Sim.predict(C, G.seedNow, G.bwNow, q >= 0 ? 'front' : 'back', q, lh ? sw : undefined); return G.predCache[k]; } // v22: pull/hook use their forward contact plane
   G.predFor = predFor;
@@ -96,15 +101,17 @@
     const rangeP = Math.max(0, Math.min(1, (dist - 4) / Math.max(20, C.boundaryR - 8)));
     return Math.max(0, Math.min(1, Math.max(speedP + loftBoost * 0.5, rangeP * 0.9)));
   }
-  function targetCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE) return window.__CAM_OVERRIDE;
-    // a ball through to the keeper (left, beaten, a miss): the camera behind the batter stands about where the keeper does, so the ball
-    // went off screen and the take was never seen. Cut to a view of the take. From the stumps' line on
-    // only: the sim decides bowled at that line, so a bowled ball never starts the pull
-    // (the two presets behind the batter only: the others already see the keeper). A cut in and a cut back (frame()), as television
-    // does: a smooth pull would pass through the keeper and slips, and they would pop in at the edge of the frame
+  // a ball through to the keeper (left, beaten, a miss): the camera behind the batter stands about where the keeper does, so the ball
+  // went off screen and the take was never seen. Cut to a view of the take, from the stumps' line on only (the sim decides bowled at
+  // that line, so a bowled ball never starts it); the two presets behind the batter only (the others already see the keeper). A cut in
+  // and a cut back (frame()), as television does: a smooth pull would pass through the keeper and slips, and they would pop in at the
+  // edge of the frame. Kept apart from targetCam, which stays the Grok rule (placement.test.mjs)
+  function keeperCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE) return null;
     if (S && !S.hit && (p.id === 'behind' || p.id === 'high') && S.phase !== 'runup' && S.ball.y > C.stumpsY + 0.05 && !(S.result && /BOWLED/.test(S.result.how || ''))) {
       const K = S.fielders && S.fielders[0], ky = K ? K.y : C.stumpsY + 8;
       return { eye: [7, ky + 5, 3.5], tgt: [0, ky - 3, 0.8], fov: p.fov + 6, _keeper: true }; } // from the off side behind the keeper: the ball's path, the take and the batter in one frame
+    return null; }
+  function targetCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE) return window.__CAM_OVERRIDE;
     if (S && S.hit) {
       const u = shotCamPower(S), B = S.ball;
       // mild pull even on blocks so soft contact reads; full hitEye only on powered shots
@@ -257,19 +264,25 @@
   let acc = 0, lastT = performance.now(); const STOP_AT = +url.get('stopat') || 0;
   function frame(t) {
     requestAnimationFrame(frame); // the next frame is asked for first (QA): an error anywhere below costs one frame, never the game
-    G.timeK = bowledSlow(G.S, G.timeK); acc += Math.min(0.1, (t - lastT) / 1000) * C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); lastT = t; // v19 hitstop: presentation only, sim ticks unchanged
+    G.timeK = bowledSlow(G.S, G.timeK); G.lastRate = C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); /* sim seconds per wall second (X5) */ acc += Math.min(0.1, (t - lastT) / 1000) * G.lastRate; lastT = t; // v19 hitstop: presentation only, sim ticks unchanged
     const S = G.S, dt = 1 / C.hz; let n = 0;
     if (G.viewer) acc = 0;
     const menuUp = G.paused || (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()), menuBlock = menuUp && !G.attract; // the demo innings plays on behind the title
     if (menuBlock) acc = 0;
+    { const rate = G.lastRate || 0, end = S.tick + Math.min(C.maxStepsPerFrame, Math.floor(acc / dt)), lag = Math.round(0.012 * C.hz); // X5: each queued swing gets its tick
+      for (let i = pend.length - 1; i >= 0; i--) { const p = pend[i]; if (p.S !== S || S.phase === 'done') { pend.splice(i, 1); continue; }
+        if (p.tick == null) p.tick = Math.max(S.tick, Math.min(end, end - Math.round(Math.max(0, t - p.at) / 1000 * rate * C.hz) - lag)); }
+      if (menuBlock) { while (pend.length) apply(pend.shift().ev); } } // a paused game applies it now (nothing steps)
     const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (window.__veil) window.__veil(true); } // v24: no ball is bowled until the ground is built and warm (no pop-in)
-    while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { S.hitAt = { x: S.ball.x, y: S.ball.y, z: S.ball.z }; S.launchAz = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; /* the shot's direction, for the series goals (never read by the sim) */ contactFeel(S); acc = 0; break; } } }
+    inStep = true; // the demo bot and the footwork tick send inside the loop: they apply at once
+    while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; while (pend.length && pend[0].tick <= S.tick) apply(pend.shift().ev); Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { S.hitAt = { x: S.ball.x, y: S.ball.y, z: S.ball.z }; S.launchAz = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; /* the shot's direction, for the series goals (never read by the sim) */ contactFeel(S); acc = 0; break; } } }
+    inStep = false;
     if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.tick(S);
     if (G.mode === 'guided' && !menuUp && S.phase === 'done') { if (G.guideDoneS !== S) { G.guideDoneS = S; G.guideDoneAt = performance.now(); } else if (performance.now() - G.guideDoneAt > 2200) { G.guideDoneS = null; newBall(); } } // the first match rolls on by itself (the sim tick stops when a ball is done)
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
     if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
     if (n >= C.maxStepsPerFrame) acc = 0; G.perfSteps = n;
-    const tc = targetCam();
+    const tc = keeperCam() || targetCam();
     if (!!tc._keeper !== !!cam.keeper) { cam.keeper = !!tc._keeper; cam.eye = tc.eye.slice(); cam.tgt = tc.tgt.slice(); cam.fov = tc.fov; } // the keeper view: a cut in and out (app3d shows the fielders behind the stumps while cam.keeper)
     // After contact: zoom out slower; bigger shots settle even more slowly (no sudden jumps).
     const pwr = (G.S.hit && tc._pwr !== undefined) ? tc._pwr : (G.S.hit ? shotCamPower(G.S) : 0);
@@ -440,13 +453,8 @@
   window.__ssControlRects = () => controlRects();
   // v26.2 PROTECTED CORRIDOR: the screen rect of the pitch from the batter's crease to the bowler's stumps plus the bowler's run-up, sliced
   // along the pitch (x ±1.5 m, 0 .. ball-flight height) so a perspective view is covered tightly. No overlay may sit on it.
-  function corridorRects() { const S = G.S, out = []; if (!S) return out; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return out;
-    const yN = C.stumpsY - 1.0, yB = C.stumpsY - 20.12, yR = yB - 16, cuts = [yN, yN - 1.5, yN - 3.5, yN - 6.5, yN - 10.5, yB + 2.5, yB, yB - 5, yB - 10, yR];
-    for (let i = 0; i + 1 < cuts.length; i++) { const ya = cuts[i], yb = cuts[i + 1], za = (u => 1.9 + 0.7 * u)(Math.min(1, (yN - ya) / (yN - yB))), zb = (u => 1.9 + 0.7 * u)(Math.min(1, (yN - yb) / (yN - yB)));
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, ok = true;
-      for (const [y, zt] of [[ya, za], [yb, zb]]) for (const x of [-1.5, 1.5]) for (const z of [0, zt]) { const q = proj(x, y, z); if (!(q[2] > 0)) { ok = false; break; } x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
-      if (!ok) continue; x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1); if (x1 > x0 && y1 > y0) out.push({ id: 'corridor' + i, x0, y0, x1, y1 }); }
-    return out; }
+  function corridorRects() { const S = G.S; if (!S || !window.SixesPlacement) return []; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return [];
+    return window.SixesPlacement.corridor(proj, C, W, H); } // the corridor's slices live in src/ui/placement.js (one copy, under test)
   window.__ssCorridorRects = () => corridorRects();
   const protectedRects = () => controlRects().concat(corridorRects());
   // the broadcast HUD (scorebug rows, speed panel) is also off-limits for the small chips (tally / nets options / lesson chip)
@@ -534,7 +542,7 @@
     ctx.fillStyle = 'rgba(10,8,5,.78)'; ctx.fillRect(W / 2 - w / 2, y, w, t2 ? 46 : 26); ctx.fillStyle = '#FF5408'; ctx.fillRect(W / 2 - w / 2, y, 3, t2 ? 46 : 26);
     ctx.fillStyle = '#F2EBE8'; ctx.font = 'bold 15px Inter, system-ui'; ctx.fillText(t1, W / 2, y + 18); if (t2) { ctx.font = '13px Inter, system-ui'; ctx.fillStyle = '#d6cfca'; ctx.fillText(t2, W / 2, y + 38); } }
   function drawTell(S) { const d = S.d; if (!(S.tick > S.releaseTick - d.tellS * C.hz && S.tick < S.releaseTick + 0.2 * C.hz)) return;
-    const x = W - 56, y = W < 600 && H > W ? 300 : 140, r = 42; // v24: below the nets chip / speed panel on portrait phones circ(ctx, x, y, r); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+    const x = W - 56, y = W < 600 && H > W ? 300 : 140, r = 42; /* v24: below the nets chip / speed panel on portrait phones */ circ(ctx, x, y, r); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE CAM', x, y - r - 5); ctx.fillStyle = '#e8c39e'; ctx.fillRect(x - 10, y + 6, 20, 24); circ(ctx, x, y, 15); ctx.fillStyle = '#c22'; ctx.fill();
     const al = d.subtle ? 0.55 : 1; ctx.strokeStyle = `rgba(255,255,255,${al})`; ctx.lineWidth = d.subtle ? 1.5 : 3;
     if (d.kind === 'pace') { const a = d.tell.seamTilt * Math.PI / 180; ctx.beginPath(); ctx.moveTo(x - Math.sin(a) * 15, y - Math.cos(a) * 15); ctx.lineTo(x + Math.sin(a) * 15, y + Math.cos(a) * 15); ctx.stroke(); if (d.tell.armHigh && !d.subtle) { ctx.fillStyle = '#ffd34d'; ctx.fillText('arm high', x, y + r - 3); } }
@@ -587,7 +595,7 @@
     if (payload.quality) { G.quality = payload.quality; if (window.__setStadiumQuality) window.__setStadiumQuality(payload.quality); }
     if (payload.camera) { const i = PRESETS.findIndex(p => p.id === payload.camera); if (i >= 0) { G.camIdx = i; store('ss_cam', PRESETS[i].id); } }
     G.mode = payload.mode || 'innings'; G.target = payload.target || (G.mode === 'superover' ? 13 + Math.floor(Math.random() * 8) : 0); G.limits = payload.balls ? { balls: payload.balls, wkts: payload.wkts } : null;
-    if (window.__sixesProg && G.mode !== 'guided') window.__sixesProg.begin({ venue: payload.venue || venue, stop: payload.stop || null, mode: G.mode }); // the progression tracker (src/progress.js): facts after each ball, checks at the end G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
+    if (window.__sixesProg && G.mode !== 'guided') window.__sixesProg.begin({ venue: payload.venue || venue, stop: payload.stop || null, mode: G.mode }); /* the progression tracker (src/progress.js): facts after each ball, checks at the end */ G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
     G.rankedDone = false; G.rankedBalls = 0; G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
     if (G.ranked) { G.slow = false; G.assist = false; G.debug = false; demo = false; } // a ranked daily: no slow motion, no demo bot, no debug panel
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');
@@ -648,7 +656,15 @@
     const T = window.__scoutMenu && window.__scoutMenu.today ? window.__scoutMenu.today() : null; if (T) setVenue(T.venue);
     G.attack = T ? T.attack : null; G.dailyCur = null; G.ranked = false; G.assistLevel = null; G.mode = 'attract'; G.ball = C.ballsPerInnings; newBall(); snapCam(); };
   // v27.3 the first match's view of the game (src/ui/firstmatch.js): restart a step on its ground, read the screen helpers
-  window.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66,
+  // the first match's step card: a spot clear of the corridor (the bowler and the pitch), the HUD and the controls, or null (placement.js)
+  const spotCache = new Map(); let spotSig = '';
+  function cardSpot(el) { const P = window.SixesPlacement; if (!P || !el) return null;
+    const prot = corridorRects().concat(hudRects(), controlRects()), sig = W + 'x' + H + ':' + prot.map(c => [c.x0, c.y0, c.x1, c.y1].map(v => Math.round(v / 4)).join(',')).join(';');
+    if (sig !== spotSig) { spotSig = sig; spotCache.clear(); } const key = el.innerHTML.length; if (spotCache.has(key)) return spotCache.get(key);
+    const hid = el.hidden, vis = el.style.visibility, w0 = el.style.width; el.hidden = false; el.style.visibility = 'hidden';
+    const spot = P.cardSpot({ W, H, safe: SAFE, prot, measure: w => { el.style.width = w + 'px'; return el.offsetHeight; } });
+    el.hidden = hid; el.style.visibility = vis; el.style.width = w0; spotCache.set(key, spot); return spot; }
+  window.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66, cardSpot,
     restart(step) { setVenue(step.ground); G.mode = 'guided'; G.attack = ['machine']; G.tier = 'beginner'; G.helper = 'Coach'; G.assistLevel = C.assist.tier.beginner;
       G.dailyCur = null; G.ranked = false; G.inProgress = true; G.attract = false; G.inputs = []; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G._inningsShown = false;
       G.ball = C.nets ? 0 : C.ballsPerInnings; if (G.netsUI) G.netsUI.show(false); newBall(); snapCam(); } };

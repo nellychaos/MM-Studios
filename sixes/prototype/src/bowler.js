@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { buildFielder, applyFielderPose, handWorld, makePose, mixPose, locoPoseExport as locoPose, setKit } from './fielders.js';
 import { toonGradient, charToon } from './scout.js';
 import { castItemOn, hasClip, clipLen, rigMeta } from './rig.js'; // v27.3 the bowlers' signature items
+import { ballInPaw } from './dress.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
 // bowling arm (upperArmR x) rotates MONOTONICALLY positive: hang 0 -> pendulum back +1 -> behind-up +PI -> release PI+0.25 -> follow 2PI-0.6
@@ -74,8 +75,8 @@ export function createBowler(scene, t3, blobFn) {
   const sh = blobFn ? blobFn(0.45, 0.35) : null; if (sh) scene.add(sh);
   const grad = toonGradient(), handBall = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), charToon(0xc8102e, { spec: 1.0, shade: 0x7d0a1d, unique: true }));
   f.bones.handR.add(handBall); handBall.position.set(0, -0.06, 0.03); handBall.scale.setScalar(1 / 1.3 / 1.18 * 1.1);
-  let curS = null;
-  function setFormat(fmt) { setKit(f.group, fmt.kit.fielder); handBall.material.color.setHex(fmt.ball); }
+  let curS = null; const rigBall = f.rig ? ballInPaw(f.rig, 0xc8102e) : null; // the Grok rule: the ball shows in the bowling paw until the release
+  function setFormat(fmt) { setKit(f.group, fmt.kit.fielder); handBall.material.color.setHex(fmt.ball); if (rigBall) rigBall.material.color.setHex(fmt.ball); }
   // v27.3 the bowler's item (C.cast[bowler].item) on the rig body; built when the bowler changes. Phones: the low LOD and no outline (1 call)
   let castId = null, castItem = null, reactS = null, reactT0 = null, reactPos = null;
   const travelOf = {}, travelTry = {}, prev = { pos: null, S: null }, back = { S: null }, reactH = { S: null }, vclock = { S: null, t: 0 }; // the clip's own travel per clip; where he was last frame; the walk back
@@ -143,7 +144,7 @@ export function createBowler(scene, t3, blobFn) {
     // release alignment: pull the bowling hand onto the sim's release point around tr = 0 (bell, +-0.18 s)
     const w = Math.exp(-Math.pow(tr / 0.14, 2));
     if (w > 0.01 && !f.rig) { const hw = handWorld(f, 'R'), tgt = t3(0.6, C.releaseY, rel), d = tgt.sub(hw); d.z = clamp(d.z, -0.3, 0.3); d.x = clamp(d.x, -0.6, 0.6); d.y = clamp(d.y, -0.8, 0.8); f.group.position.addScaledVector(d, w); f.group.updateMatrixWorld(true); }
-    handBall.visible = fr.ballInHand && !f.rig; // the rig has no ball in the paw; the sim's ball shows from the release
+    handBall.visible = fr.ballInHand && !f.rig; if (rigBall) rigBall.visible = !!fr.ballInHand && tr < 0; // the rig's own paw holds the ball until the release; the sim's ball shows from it
     if (sh) sh.position.set(f.group.position.x, f.group.position.y, 0.02);
     prev.pos = pos.clone(); prev.heading = heading;
     return fr;

@@ -27,6 +27,7 @@ import { buildScoutMesh, useScoutMesh } from './scout_mesh.js'; import { idlePre
 import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
 import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood, runCycle } from './rig.js'; // the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat, cricketBallFor, cricketBallMaterial, spinMesh, buildStumps as buildKitStumps } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
+import * as SixesPlacement from './ui/placement.js'; window.SixesPlacement = SixesPlacement; // the protected corridor and card spots (main.js, the first match)
 import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
 applyVenueLabels(window.SCOUT_CFG); window.__bowlerPun = bowlerPun; window.__formats = FORMATS; window.__getFormat = getFormat;
 const Sim = window.ScoutSim, C0 = window.SCOUT_CFG; window.__dynStumps = true;
@@ -229,7 +230,7 @@ function betweenBalls(S, C, sw, clip, time, after) {
   if (hit && (S.run.going || S.run.s.start != null)) return null; // running (runBatter)
   const bt = hit ? (S.tick - S.hit.tick) / hz + after : after, base = { clip, time: S.phase === 'done' ? time + after : time };
   if (!bm.seq) { // once per ball: what follows the stroke or the leave
-    const L = MICRO.filter(c => has(c) && c !== bm.last), h = ((Math.sin(bm.n * 12.9898) * 43758.5453) % 1 + 1) % 1, micro = L.length ? L[Math.floor(h * L.length)] : null; // a fixed sequence, not the ball's parity bm.last = micro || bm.last;
+    const L = MICRO.filter(c => has(c) && c !== bm.last), h = ((Math.sin(bm.n * 12.9898) * 43758.5453) % 1 + 1) % 1, micro = L.length ? L[Math.floor(h * L.length)] : null; /* a fixed sequence, not the ball's parity */ bm.last = micro || bm.last;
     const az = S.launchAz ?? 0, call = hit && !C.nets && !/FOUR/.test(how) && Math.abs(az) < 90 && has('call_no'), seq = [];
     if (hit) { const endS = Math.max(0.3, bClip.len(clip) - time + (S.tick - S.hit.tick) / hz); // seconds after contact when the stroke clip ends
       if (call) seq.push({ clip: 'call_no', at: 0.6 }); if (micro) seq.push({ clip: micro, at: (call ? 0.6 + bClip.len('call_no') : endS) + 0.3 }); }
@@ -268,13 +269,14 @@ function updateBatter(G, S, C, dt) {
   // back to his mark at the next ball: a walk (the bat carried) from where the last ball left him (the stroke steps him toward the ball;
   // a run ends him past his crease facing the keeper), turned the way he goes, then round to face the bowler at 6 rad/s; never a jump,
   // a slide or a snap. Farther than 1.5 m (the other end after a run) he is placed as before
-  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), turnTo = (f, h) => { f.h += Math.max(-6 * dt, Math.min(6 * dt, wrapA(h - f.h))); };
+  const tl = Math.max(0.05, (S.releaseTick - 0.15 * hz - S.tick) / hz - 0.25); // he is on his mark and facing the bowler 0.25 s before the backlift, however short the run-up
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), turnTo = (f, h) => { const dh = wrapA(h - f.h), r = Math.max(6, Math.abs(dh) / tl) * dt; f.h += Math.max(-r, Math.min(r, dh)); };
   if (!sw && S.phase === 'runup' && bm.stS === S && bm.st) { const dx = x - bm.st.x, dy = y - bm.st.y, d = Math.hypot(dx, dy), m = 4 * dt; if (d > m && d < 1) { x = bm.st.x + dx / d * m; y = bm.st.y + dy / d * m; } } // a guard moved in one tick (the demo bot) is followed at 4 m/s, before the backlift only
   bm.st = !sw && S.phase === 'runup' ? { x, y } : null; bm.stS = S;
   if (bm.posS !== S) { bm.posS = S; const d = bm.pos ? Math.hypot(bm.pos.x - x, bm.pos.y - y) : 0, dh = Math.abs(wrapA(bm.heading - heading));
     bm.from = !sw && bm.pos && d < 1.5 && (d > 0.02 || dh > 0.05) ? { x: bm.pos.x, y: bm.pos.y, h: bm.heading } : null; }
-  if (bm.from && !sw && S.phase === 'runup') { const f = bm.from, dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), st = Math.min(d, WALK_BACK * dt);
-    if (d > 0.02) { f.x += dx / d * st; f.y += dy / d * st; turnTo(f, Math.atan2(dy, dx)); const rc = runCycle(batter, dt, WALK_BACK, true); if (rc) { clip = rc.clip; time = rc.time; own = true; contact = null; warp = false; } }
+  if (bm.from && !sw && S.phase === 'runup') { const f = bm.from, dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), v = Math.max(WALK_BACK, d / (0.6 * tl)), st = Math.min(d, v * dt); // a walk, a jog when the ball comes soon (on the mark with time left to turn)
+    if (d > 0.02) { f.x += dx / d * st; f.y += dy / d * st; turnTo(f, Math.atan2(dy, dx)); const rc = runCycle(batter, dt, v, true); if (rc) { clip = rc.clip; time = rc.time; own = true; contact = null; warp = false; } }
     else { f.x = x; f.y = y; turnTo(f, heading); if (Math.abs(wrapA(f.h - heading)) < 0.03) bm.from = null; }
     x = f.x; y = f.y; heading = f.h; } else bm.from = null;
   const celClip = (window.__sixesProgress && window.__sixesProgress.wearing('celebrate') === 'cel_jump') ? 'celebrate' : 'celebrate_bat'; // the six celebration from the locker
@@ -398,7 +400,7 @@ window.__render3d = (G, cam, C) => {
   if (batter && !viewer.on) { scout.group.visible = false; batter.holder.visible = true; updateBatter(G, S, C, dt); } // the shared rig
   else if (batter && viewer.on) { scout.group.visible = false; batter.holder.visible = true; viewerRig(C, dt); } // v27.1 the pose viewer shows the same rig and clips as the game
   else { scout.group.visible = true; if (batter) batter.holder.visible = false; if (scout.hero) idlePre(scout, fr, S, C); applyFrame(scout, fr, dt, look); if (scout.hero) idlePost(scout, fr, S, C, dt); } // v24 character layer (scout_idle.js)
-  const dbg = viewer.on && !batter && !url.has('nodbg'); // the swing plane and face arrows belong to the old rabbit's frame for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;
+  const dbg = viewer.on && !batter && !url.has('nodbg'); /* the swing plane and face arrows belong to the old rabbit's frame */ for (const o of [faceArrow, simArrow, planeDisc, planeRing]) o.visible = false;
   if (dbg && fr.contactBat) { const gq = scout.group.quaternion, toW = v => v.clone().applyQuaternion(gq).add(scout.group.position);
     const strike = new THREE.Vector3(0, -fr.contactBat.d, 0).applyQuaternion(fr.bat.q).add(fr.bat.H), sW = toW(strike), nW = fr.faceN.clone().applyQuaternion(gq);
     faceArrow.position.copy(sW); faceArrow.setDirection(nW); faceArrow.visible = true;

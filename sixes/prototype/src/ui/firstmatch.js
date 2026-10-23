@@ -75,24 +75,34 @@ export function createFirstMatch() {
       if (ok) R.mark(); else R.miss();
       if (R.met()) metAt = performance.now();
     },
-    // the card under the scorebug, the ghost over the field; after a met target "Done" shows for 1.3 s, then the next step starts
+    // the card clear of the bowler, the ghost over the field; after a met target "Done" shows for 1.3 s, then the next step starts.
+    // The Grok rule (main.js v26.2): no overlay sits on the protected corridor (the pitch and the bowler's run-up). During the delivery the
+    // card takes a spot clear of it (env.cardSpot); if the full card does not fit it drops its text, and if that does not fit it waits
+    // for the end of the ball. Between balls it may also sit in its old place under the scorebug.
     draw(ctx, S, t, W, H) {
       const e = env(); if (!T.active || !e) return; const s = cur(); if (!s || s.card) return;
-      const c = getCard(); c.set({ kicker: `First match · ${T.stepNo()} of ${T.total}`, title: metAt ? 'Done' : s.title, text: words(s), marks: R.marks, goal: s.goal, met: !!metAt, nudge: R.nudge() });
-      c.place(e.cardTop(), 8, Math.min(380, W - 16)); c.show(true);
+      const c = getCard(), want = { kicker: `First match · ${T.stepNo()} of ${T.total}`, title: metAt ? 'Done' : s.title, text: words(s), marks: R.marks, goal: s.goal, met: !!metAt, nudge: R.nudge() };
+      const delivery = !!(S && !S.hit && S.phase !== 'done');
+      c.set(want); let spot = e.cardSpot ? e.cardSpot(c.el) : null;
+      if (!spot && e.cardSpot) { c.set(Object.assign({}, want, { text: '' })); spot = e.cardSpot(c.el); }
+      if (!spot && !delivery) { c.set(want); spot = { top: e.cardTop(), left: 8, width: Math.min(380, W - 16) }; }
+      if (spot) c.place(spot.top, spot.left, spot.width); c.show(!!spot);
       if (metAt) { if (performance.now() - metAt > 1300) { R.next(); T.enter(); } return; }
       if (!S) return; const G = e.G, C = e.C(), touch = e.touch(), gh = MG.ghost;
       if (s.id === 'feet') { const k = Math.max(0, R.marks.indexOf(false)), [dir, key] = FEET[k];
         if (touch) { const P = e.padGeom(); gh.pad(ctx, P.x, P.y, P.r, dir, t); } else gh.wasd(ctx, 110, H - 150, { [key]: 'blink' }, t); return; }
-      const sp = e.proj(C.batX || 0, C.stumpsY, 0.6); if (!sp || sp[2] <= 0) return;
+      const pj = (x, y, z) => { const q = e.proj(x, y, z); return q ? q.slice() : null; }; // main.js proj returns one shared array: copy each point
+      const sp = pj(C.batX || 0, C.stumpsY, 0.6); if (!sp || sp[2] <= 0) return;
+      const PL = window.SixesPlacement, bb = PL ? PL.bowlerBox(pj, C) : null; // the ghost never draws over the bowler (any camera)
       if ((s.id === 'timing' || s.id === 'aim' || s.id === 'run' && !S.hit) && !S.hit && S.phase !== 'done') {
         const P = G.predFor ? G.predFor(1) : null, sw = window.ScoutSim && P && P.cross ? window.ScoutSim.swingDur(C, 0.85, window.ScoutSim.batKit(C)) : 0.2;
         const letGo = P && P.cross ? P.cross.tick - sw * C.hz : null, lead = 0.5 * C.hz, u = letGo == null ? null : (S.tick - (letGo - lead)) / lead;
-        const dx = s.id === 'aim' ? 90 : 0, x1 = sp[0] + dx, y1 = sp[1] - 150;
+        const dx = s.id === 'aim' ? 90 : 0, x1 = sp[0] + dx; let y1 = sp[1] - 150;
+        if (bb && x1 + 24 > bb.x0 && Math.min(sp[0], x1) - 24 < bb.x1 && y1 - 24 < bb.y1) y1 = Math.min(sp[1] - 40, bb.y1 + 28);
         if (u == null || u < 1.3) gh.swipe(ctx, sp[0], sp[1], x1, y1, t, u == null ? null : Math.max(0, Math.min(1, u)));
         if (u != null && u >= 1 && u < 1.6) gh.release(ctx, x1, y1, t);
       }
-      if (s.id === 'aim') { const pts = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; const p = e.proj(5 + Math.cos(a) * 2.5, C.stumpsY - 9 + Math.sin(a) * 2.5, 0); pts.push(p && p[2] > 0 ? p : null); } gh.groundRing(ctx, pts, t); }
+      if (s.id === 'aim') { const pts = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; const p = pj(5 + Math.cos(a) * 2.5, C.stumpsY - 9 + Math.sin(a) * 2.5, 0); pts.push(p && p[2] > 0 ? p : null); } gh.groundRing(ctx, pts, t); }
       if (s.id === 'leave' && !S.hit && S.phase !== 'done') { if (touch) gh.tap(ctx, sp[0], sp[1] - 60, t, 2); else gh.keys(ctx, sp[0], sp[1] - 70, [['Space', 'blink']], t); }
       if (s.id === 'run' && S.hit && S.phase === 'hit') { const r = e.runRect(); if (touch && r) gh.pulse(ctx, 0, 0, r, t); else if (!touch) gh.keys(ctx, W / 2, H - 120, [['R', 'blink']], t); }
     }

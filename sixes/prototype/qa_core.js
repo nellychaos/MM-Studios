@@ -1,7 +1,7 @@
 // v18 core test matrix: grammar cells × line × length × timing on the real sim (same custom-delivery method as shotlab.html).
 // node qa_core.js [--json]  → prints per-cell table; exit 1 on any failing expectation. Required cells must pass for test.js.
 const C0 = require('./config.js'), Sim = require('./sim.js');
-const LEN = { yorker: 1.0, full: 3.0, good: 5.5, short: 8.5, bouncer: 10.5 }, LINE = { leg: -0.12, middle: 0.0, off: 0.12, wide: 0.45 };
+const LEN = { yorker: 1.0, full: 3.0, good: 5.5, short: 8.5, bouncer: 11.0 }, LINE = { leg: -0.12, middle: 0.0, off: 0.12, wide: 0.45 }; // bouncer 10.5 -> 11.0 m (2026-10-23): with air drag on the delivery a 135 km/h ball pitched 10.5 m out reaches the batter at chest height
 function labCfg(pace, bat) { const C = JSON.parse(JSON.stringify(C0)); if (bat) C.batId = bat; C.bowlers.lab = { name: 'Lab', kind: 'pace', speed: pace / 3.6, releaseZ: 2.15, bounceE: 0.6, bounceFric: 0.07, swingAccel: 0, seamDev: 0, lineSpread: 0, lengths: { good: [5, 5], full: [5, 5], short: [5, 5] }, mix: { straight: 1 }, tellS: 1 }; return C; }
 function mkState(C, line, len) { C.bowlers.lab.lengths = { good: [C.stumpsY - len, C.stumpsY - len], full: [C.stumpsY - len, C.stumpsY - len], short: [C.stumpsY - len, C.stumpsY - len] };
   const S = Sim.create(C, 4242, 'lab'), d = S.d, P = C.bowlers.lab, t1 = (d.bounceY - d.y0) / d.vy0, t2 = t1 + (C.stumpsY - d.bounceY) / (d.vy0 * (1 - P.bounceFric)); d.vx0 = (line - d.x0) / t2; d.xT = line; return S; }

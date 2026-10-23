@@ -1,6 +1,6 @@
 // Sixes filmstrip: a contact sheet of frames from the game's own page (a throwaway headless Chrome), for checking an animation by eye.
 // node tools/mechanics/sixes/filmstrip.mjs --out sheet.png [--scenario run2|goNo|noRun|greedy|leave|none] [--from hit|release|done] [--offset 0.1]
-//   [--every 0.12] [--n 12] [--cam "eye x,y,z;target x,y,z;fov"] [--skip 0] [--cw 320 --cols 4] [--keeper] [--want regex] [--nowide] (--want: the leave scenario keeps a ball whose result matches (default left or beaten); --nowide: no push outside off; --keeper: the --cam is a keeper view, the fielders behind the stumps show; --skip: balls to let pass first; --cw: cell width) [--bundle <git ref>]
+//   [--every 0.12] [--n 12] [--cam "eye x,y,z;target x,y,z;fov"] [--skip 0] [--cw 320 --cols 4] [--keeper] [--want regex] [--nowide] [--widev 0.6] (--widev: the push outside off in m/s; --want: the leave scenario keeps a ball whose result matches (default left or beaten); --nowide: no push outside off; --keeper: the --cam is a keeper view, the fielders behind the stumps show; --skip: balls to let pass first; --cw: cell width) [--bundle <git ref>]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { serve, launch } from '../cdp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
-const O = { out: opt('out', 'sheet.png'), sc: opt('scenario', 'run2'), from: opt('from', 'hit'), offset: +opt('offset', 0.1), every: +opt('every', 0.12), n: +opt('n', 12), skip: +opt('skip', 0), cw: +opt('cw', 320), cols: +opt('cols', 4), want: opt('want', '^(left|beaten)'), wide: !argv.includes('--nowide'), cam: opt('cam', null) };
+const O = { out: opt('out', 'sheet.png'), sc: opt('scenario', 'run2'), from: opt('from', 'hit'), offset: +opt('offset', 0.1), every: +opt('every', 0.12), n: +opt('n', 12), skip: +opt('skip', 0), cw: +opt('cw', 320), cols: +opt('cols', 4), want: opt('want', '^(left|beaten)'), wide: !argv.includes('--nowide'), widev: +opt('widev', 0.6), cam: opt('cam', null) };
 const cam = O.cam ? (([e, t, f]) => { const eye = e.split(",").map(Number); return { id: "bench", label: "bench", eye, tgt: t.split(",").map(Number), fov: +f, hitEye: eye, hitFov: +f, _keeper: argv.includes('--keeper') }; })(O.cam.split(";")) : null; // every preset field (the camera code reads hitEye and hitFov)
 const bundleRef = opt('bundle', null);
 const over = bundleRef ? { '/sixes/prototype/app3d.bundle.js': execFileSync('git', ['show', `${bundleRef}:sixes/prototype/app3d.bundle.js`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }) } : {};
@@ -29,7 +29,7 @@ const PAGE = `((O, cam) => new Promise(done => {
       if (O.sc === 'noRun' && e > 0.05 && e < 0.15) go('no');
       if (O.sc === 'greedy' && e > 0.1 && now - lastGo > 150) { go('go'); lastGo = now; } }
     if (O.sc === 'leave' && S && !S.hit && S.phase === 'runup' && !S.bat.leave && !S.bat.swing && window.__sixesSend) window.__sixesSend({ type: 'leave' }); // let it go through to the keeper
-    if (O.sc === 'leave' && O.wide && S && S.phase === 'flight' && !S.hit && !S._wide) { S._wide = true; S.ball.vx += 0.6; } // bench only: the demo bowls at the stumps, so a leave is bowled or lbw; outside off it goes through
+    if (O.sc === 'leave' && O.wide && S && S.phase === 'flight' && !S.hit && !S._wide) { S._wide = true; S.ball.vx += O.widev; } // bench only: the demo bowls at the stumps, so a leave is bowled or lbw; outside off it goes through
     const ok = S && balls >= O.skip && !(O.sc === 'leave' && S.result && !new RegExp(O.want).test(S.result.how || '')) && (O.from === 'hit' ? !!S.hit : O.from === 'done' ? S.phase === 'done' : S.tick >= S.releaseTick);
     if (ok && t0 == null) t0 = now;
     if (t0 != null && (now - t0) / 1000 >= O.offset + k * O.every && k < O.n) { const x = (k % cols) * W, y = Math.floor(k / cols) * H; g.drawImage(cv, x, y, W, H);

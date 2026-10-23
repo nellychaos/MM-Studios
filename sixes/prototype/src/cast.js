@@ -2,6 +2,7 @@
 // Avoids editing scout.js face mesh / menu.js — uses fielders' white rabbit build + simple humanoid umpires.
 import * as THREE from 'three';
 import { castItemOn, rigMeta, hasClip, clipLen } from './rig.js';
+import { umpireDress } from './dress.js';
 import { buildFielder, applyFielderPose, POSE, mixPose, locoPoseExport as locoPose, makePose, divePoseExport as divePose } from './fielders.js';
 import { toonGradient, outlineMaterial, buildBat, charToon, toonOutline, TOK } from './scout.js';
 
@@ -41,11 +42,13 @@ export function buildUmpire(opts = {}) {
     put('thigh' + s, new THREE.CylinderGeometry(0.078, 0.07, 0.25, 10), trouserMat, [0, -0.11, 0]); put('shin' + s, new THREE.CylinderGeometry(0.066, 0.06, 0.23, 10), trouserMat, [0, -0.1, 0]);
     put('foot' + s, new THREE.SphereGeometry(0.06, 8, 6), trouserMat, [0, -0.01, 0.05], [0.8, 0.5, 1.6]); }
   f.dress = { coat: [lo.material, up.material], sleeve: sleeveMat };
+  if (f.rig) f.rigDress = umpireDress(f.rig); // the same dress on the rig (the old rabbit's meshes are hidden)
   f.kind = opts.kind || 'bowlers';
   f.group.userData.kind = f.kind; f.group.userData.signal = 'none';
   return f;
 }
-export function dressUmpire(u, fmt) { if (!fmt) return; for (const m of u.dress.coat) m.color.setHex(fmt.umpire.coat); u.dress.sleeve.color.setHex(fmt.umpire.sleeves); }
+export function dressUmpire(u, fmt) { if (!fmt) return; for (const m of u.dress.coat) m.color.setHex(fmt.umpire.coat); u.dress.sleeve.color.setHex(fmt.umpire.sleeves);
+  if (u.rigDress) u.rigDress.set({ coat: fmt.umpire.coat, sleeve: fmt.umpire.sleeves, trouser: fmt.umpire.trousers }); }
 // signal poses on the rabbit rig (arm up = -x; R arm across body = +z... see fielders.js conventions)
 function umpPose(how, t) {
   const base = mixPose(POSE.stand, POSE.ready, 0.12); if (!how) return base;

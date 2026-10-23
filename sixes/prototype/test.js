@@ -83,7 +83,7 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
   for (const kind of ['quick', 'offspin', 'machine', 'legspin']) for (let s = 1; s <= 120; s++) for (const [foot, ax, ay, sp, loft] of SHOTS) {
     const S = Sim.run(C, s, kind, ev2(s, kind, foot, ax, ay, sp, loft)); h.update(JSON.stringify([S.result, S.tick])); if (!S.hit) continue; plays++;
     // "moved toward the ball": net displacement > 3 m with a positive component toward where the ball ended up
-    const m = S.fielders.filter(f => { if (f.role === 'stumps') return false; /* v25: keeper standing back runs up to the stumps */ const dx = f.x - f.x0, dy = f.y - f.y0; return Math.hypot(dx, dy) > 3 && dx * (S.ball.x - f.x0) + dy * (S.ball.y - f.y0) > 0; }).length;
+    const m = S.fielders.filter(f => { if (f.role === 'stumps') return false; /* v25: keeper standing back runs up to the stumps */ if (S.drop && S.fielders[S.drop.fielder] === f) return false; if (f.role === 'adjust' && (S.misfields || []).length) return false; /* 2026-10-23: the catcher who dropped it, or a chaser stopped by a misfield, ran before the re-plan */ const dx = f.x - f.x0, dy = f.y - f.y0; return Math.hypot(dx, dy) > 3 && dx * (S.ball.x - f.x0) + dy * (S.ball.y - f.y0) > 0; }).length;
     if (m > 2) over++; maxMovers = Math.max(maxMovers, m);
     if (S.fielders.filter(f => f.role === 'chase').length > 1) multiChase++; if (S.fielders.filter(f => f.role === 'backup').length > 1) multiBackup++;
     if (S.result.catchType) { caught++; types[S.result.catchType] = (types[S.result.catchType] || 0) + 1; } drops += (S.catches || []).filter(c => c.dropped).length;
