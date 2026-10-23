@@ -50,6 +50,13 @@
   .screen { display: none; width: min(var(--mms-col), 100%); margin: auto; }
   .screen.wide { width: min(640px, 100%); }
   .screen.on { display: block; }
+  #menu.tabbed { padding-bottom: calc(var(--mms-tabbar-h) + 12px); }
+  #menu:not(.tabbed) .mms-page { bottom: 0; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+  #s-title { margin: 0 auto; align-self: stretch; } /* the title fills the height, so the daily sits at the bottom */
+  #s-title > .mms-scale { height: 100%; }
+  .screen[data-look='sheet'], #s-howto { margin: 0; width: 0; } /* the page is fixed; the section only holds it */
+  .sm-board { color: var(--mms-ink-3); font-weight: 600; letter-spacing: 0.08em; }
+  .sm-cast { margin: -4px 2px 0; font: 400 13px/1.35 var(--mms-font-ui); color: var(--mms-ink-3); }
   .sm-label { margin: var(--mms-s2) 0 0; }
   .sm-swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; }
   .sm-tier { display: inline-flex; gap: 2px; } .sm-tier i { width: 4px; height: 12px; border-radius: 1px; background: var(--mms-stone); } .sm-tier i.on { background: var(--mms-paper-ink); }
@@ -90,7 +97,6 @@
   /* how to play */
   .sm-help p { margin: 0 0 var(--mms-s2); color: var(--mms-ink-2); font-size: 14px; } .sm-help p:last-child { margin-bottom: 0; } .sm-help b { color: var(--mms-ink); font-weight: 600; }
   .sm-help .mms-kicker { margin-bottom: var(--mms-s2); }
-  #s-howto[data-mode='touch'] [data-for='keys'], #s-howto[data-mode='keys'] [data-for='touch'] { display: none; }
   .mms-hudb button:focus-visible { outline: 2px solid var(--mms-orange); outline-offset: 2px; }
   /* access (ACCESSIBILITY.md): the core (MMStudios.access, mm-studios.css) has the settings, the zoom, the radio-group tabs and the 44 px targets */
   .sm-rows .mms-tabs[role='radiogroup'] .mms-tab { min-width: 64px; } /* On/Off: wide enough to hit */
@@ -110,112 +116,19 @@
   <button id="bSound" aria-label="Sound" aria-pressed="true" title="Sound (M)"></button>
   <button id="bMenu" aria-label="Pause" title="Pause (Esc)"><svg class="mms-icon" viewBox="0 0 24 24" style="stroke-width:3"><path d="M9 6v12M15 6v12"/></svg></button>
 </div>
-<div id="menu" class="mms">
-  <!-- title: the MM Studios title screen (core/mm-studios-ui.js): logo, daily card, streak, call to action, buttons, links -->
-  <section class="screen mms-scale on" id="s-title"><div id="titleMount"></div></section>
-
-  <!-- boards: the MM Studios boards for Smash (Today, Friends, Clubs, Week) -->
-  <section class="screen mms-scale" id="s-board">
-    <div class="mms-col" data-game="smash">
-      <header class="mms-head"><button class="mms-back" data-back aria-label="Back"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Daily Tiebreak</p><h1 class="mms-h1">Boards</h1></header>
-      <div id="boardMount"></div>
-      <button class="mms-btn mms-btn--block" id="boardReplay">Replay today (practice)</button>
-    </div>
-  </section>
-
-  <!-- the daily result: the MM Studios result card, plus the match stats -->
-  <section class="screen mms-scale" id="s-mresult"><div id="mresultMount"></div></section>
-
-  <!-- practice: free practice and the drills, with stars -->
-  <section class="screen mms-scale" id="s-practice"><div class="mms-col" id="practiceMount" data-game="smash"></div></section>
-
-  <!-- stats: the daily, matches, shots, records and drills on this device (stats.js); it took over the old Results screen -->
-  <section class="screen mms-scale" id="s-stats"><div class="mms-col" id="statsMount" data-game="smash"></div></section>
-
-  <!-- kit and match: a stepped flow (opponent, surface, format, kit), as in Sixes -->
-  <section class="screen mms-scale" id="s-setup"><div class="mms-col" id="setupMount" data-game="smash"></div></section>
-
-  <!-- settings: helper, sound, graphics, camera -->
-  <section class="screen mms-scale" id="s-settings"><div class="mms-col" id="settingsMount" data-game="smash"></div></section>
-
-  <!-- how to play: touch or keyboard and mouse (a tab for each, set to the device first) -->
-  <section class="screen mms-scale wide sm-help" id="s-howto">
-    <div class="mms-col mms-col--wide" data-game="smash">
-      <header class="mms-head"><button class="mms-back" data-back aria-label="Back"><svg class="mms-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p class="mms-kicker">Scout Smash</p><h1 class="mms-h1">How to play</h1></header>
-      <div id="tutHelp"></div>
-      <div class="mms-tabs" role="tablist" id="helpTabs"><button class="mms-tab" role="tab" data-help="touch">Touch</button><button class="mms-tab" role="tab" data-help="keys">Keyboard and mouse</button></div>
-      <section class="mms-plate">
-        <p class="mms-kicker">The swing</p>
-        <p data-for="touch"><b>Swipe to swing.</b> The direction aims the ball, the length sets the pace, and the moment you let go sets the timing. Early pulls the ball across your body, late pushes it.</p>
-        <p data-for="keys"><b>Drag to swing.</b> The direction aims the ball, the length sets the pace, and the moment you let go sets the timing. Early pulls the ball across your body, late pushes it.</p>
-      </section>
-      <section class="mms-plate">
-        <p class="mms-kicker">Swing shape</p>
-        <p><b>Topspin:</b> whip the end upward. A harder whip gives more spin.</p>
-        <p><b>Flat:</b> stop before you let go.</p>
-        <p><b>Slice:</b> hook back down at the end. Short with a hook is a drop shot.</p>
-        <p><b>Lob:</b> pull back toward yourself.</p>
-      </section>
-      <section class="mms-plate">
-        <p class="mms-kicker">Moving</p>
-        <div data-for="touch">
-          <p><b>The left thumb pad</b> works like the keys W, A, S and D.</p>
-          <p><b>While the ball goes away</b> it moves you. Push up to rush the net.</p>
-          <p><b>While the ball comes to you</b> it sets your footwork: push up to step in, down to drop back, and flick left or right for the stance.</p>
-          <p><b>Dive:</b> double-tap the pad toward a ball out of reach.</p>
-        </div>
-        <div data-for="keys">
-          <p><b>While the ball goes away, WASD is position</b> (blue ring). Hold W to rush the net, S to drop back, A or D to shade. Let go and you hold that spot.</p>
-          <p><b>While the ball comes to you, WASD is footwork</b> (orange ring). W steps in (on the rise), S drops back (let it fall). Tap A or D for the stance: away from the ball is open (cross-court), toward it is closed (down the line). Hold A or D early to run round the ball.</p>
-          <p><b>Feet set:</b> about 0.35 s before contact your feet are set. Keys then change the stroke, not where you stand.</p>
-          <p><b>Dive:</b> double-tap a key toward a ball out of reach.</p>
-        </div>
-      </section>
-      <section class="mms-plate">
-        <p class="mms-kicker">Serve</p>
-        <div data-for="touch">
-          <p><b>Before the toss</b> push the pad left or right to walk the baseline. Flick up for a flat serve, down for a kick.</p>
-          <p><b>Tap to toss.</b> Flick left or right during the toss for a slice. Swipe and let go near the top.</p>
-        </div>
-        <div data-for="keys">
-          <p><b>Before the toss</b> hold A or D to walk the baseline. Tap W for a flat serve, S for a kick.</p>
-          <p><b>Space or click to toss.</b> A or D during the toss gives a slice. Drag and let go near the top.</p>
-        </div>
-      </section>
-      <section class="mms-plate">
-        <p class="mms-kicker">Rhythm</p>
-        <p><b>Split step:</b> be still when they hit. Still moving means wrong-footed.</p>
-        <p><b>Change of ends</b> follows the real rules.</p>
-      </section>
-      <section class="mms-plate" data-for="touch">
-        <p class="mms-kicker">Buttons</p>
-        <p>Top right in a match: camera, sound and pause.</p>
-      </section>
-      <section class="mms-plate" data-for="keys">
-        <p class="mms-kicker">Keys</p>
-        <div class="mms-keys">
-          <span><span class="mms-key">J</span><span class="mms-key">O</span><span class="mms-key">I</span></span><span>Hold and release to swing: topspin, heavy topspin, flat</span>
-          <span><span class="mms-key">K</span><span class="mms-key">L</span><span class="mms-key">U</span></span><span>Slice, lob, drop shot</span>
-          <span><span class="mms-key">&larr;</span><span class="mms-key">&rarr;</span></span><span>Aim a keyboard swing</span>
-          <span><span class="mms-key">Shift</span></span><span>Hold for a slice swing</span>
-          <span><span class="mms-key">C</span></span><span>Camera</span>
-          <span><span class="mms-key">M</span></span><span>Sound</span>
-          <span><span class="mms-key">Esc</span></span><span>Pause</span>
-          <span><span class="mms-key">Z</span></span><span>Slow motion (not in a ranked daily)</span>
-        </div>
-      </section>
-      <button class="mms-cta" data-back>Done</button>
-    </div>
-  </section>
-
-  <!-- the match result (not the daily) -->
-  <section class="screen mms-scale" id="result"><div id="resultMount"></div></section>
-
-  <!-- the end of the guided first match: the daily card -->
-  <section class="screen mms-scale" id="s-tutdone"><div id="tutMount"></div></section>
-
-  <!-- the drill result -->
-  <section class="screen mms-scale" id="s-drill"><div id="drillMount"></div></section>
+<div id="menu" class="mms mms-stage--title">
+  <!-- Matchday (core/MENUS-REDESIGN.md): the title with the daily as a lower third, the tab pages (Practice, Boards, You) as sheets over
+       the venue, How to play and the results as full screens. data-look sets the stage: title, sheet or full. The tab bar is added by game.js -->
+  <section class="screen on" id="s-title" data-look="title"><div class="mms-scale"><div id="titleMount"></div></div></section>
+  <section class="screen" id="s-practice" data-look="sheet"><div class="mms-page"><div class="mms-col" id="practiceMount" data-game="smash"></div></div></section>
+  <section class="screen" id="s-board" data-look="sheet"><div class="mms-page"><div class="mms-col" id="boardPage" data-game="smash"><div id="boardMount"></div><button class="mms-qb mms-qb--ghost" id="boardReplay" hidden>Practice replay</button></div></div></section>
+  <section class="screen" id="s-you" data-look="sheet"><div class="mms-page mms-page--tall"><div class="mms-col" id="youMount" data-game="smash"></div></div></section>
+  <section class="screen" id="s-howto" data-look="full"><div class="mms-page mms-page--tall mms-page--bare"><div class="mms-col" id="howMount" data-game="smash"></div></div></section>
+  <!-- the results: the daily (the core result card), a match, the guided first match, a drill -->
+  <section class="screen mms-scale" id="s-mresult" data-look="full"><div id="mresultMount"></div></section>
+  <section class="screen mms-scale" id="result" data-look="full"><div id="resultMount"></div></section>
+  <section class="screen mms-scale" id="s-tutdone" data-look="full"><div id="tutMount"></div></section>
+  <section class="screen mms-scale" id="s-drill" data-look="full"><div id="drillMount"></div></section>
 </div>
 <script src="config.js"></script>
 <script src="physics.js"></script>

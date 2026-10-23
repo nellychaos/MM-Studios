@@ -19,7 +19,7 @@ const URL = process.env.URL; const sleep = ms => new Promise(r => setTimeout(r, 
   for (const [name, exit] of Object.entries(exits)) for (const v of ['nets', 'aussie']) {
     const p = await b.newPage(); await p.setViewport({ width: 390, height: 844 }); p.on('pageerror', e => errs.push(e.message));
     await p.goto(URL, { waitUntil: 'load' }); await p.waitForFunction(() => window.__scoutMenu && window.__tutorial && window.__G && window.__G.S, { timeout: 90000 });
-    await p.evaluate(() => document.querySelector('[data-act="tutorial"]').click()); await sleep(600);
+    await p.evaluate(() => { window.__scoutMenu.go('practice'); document.querySelector('[data-act="tutorial"]').click(); }); await sleep(600);
     await p.evaluate(() => { window.__tutorial._learn(0); window.__tutorial._stage('practise'); }); await sleep(2500);
     await exit(p); await sleep(2600); // > the 1.5 s auto-bowl timer
     const mid = await snap(p);

@@ -51,6 +51,17 @@ Built on the MagicMarkets V3 palette and type rules (`MM Brand Assets/design.md`
 
 What changed from the two games: the menus use Inter (Sixes used Barlow Condensed), board ranks use Inter (the display serif "1" reads as a bracket at small sizes), dialogs are one sheet component, and the result has a real percentile line.
 
+### The menus: Matchday (2026-10-23)
+
+Both games use one menu system, direction D in `core/MENUS-REDESIGN.md` (Nelson chose it on 2026-10-23).
+
+- **The title** (`MMStudiosUI.title`): the logo and the player button at the top; the daily at the bottom as a lower third. The card holds the kicker (`Daily Tiebreak · No. 4`), the headline (`o.headline`), an optional seed (`o.seed`), the facts as icons (`o.facts(t)` gives `[{ icon | swatch | pip, text }]`), the streak in a cream cell, the game's row (`o.inCard`, for example the helper) and the one orange button (`o.cta`). `o.newTo` is one row above the card. After the ranked go the button is "See the board" and a quiet "Practice replay" calls `o.onReplay`.
+- **The tab bar** (`MMStudiosUI.tabbar`): Today, Practice, Boards, You. The game adds it and hides it in play.
+- **Pages**: `.mms-page` is a sheet over the venue (`--tall` higher, `--bare` with no tab bar). The game's menu layer takes `mms-stage--title`, `--sheet` or `--full`.
+- **Parts**: `appbar`, `rows` and `row` (a label and a value; `attrs` makes the row a button with a chevron), `switchHtml` (`role=switch`), `qb` (a quiet button with an icon), `bars` (tier bars), `picker` (a sheet with a radio list; the chosen row shows its description), `bigbug` (the scorebug at menu size), `howCards` (drawn help cards), `foot` (the publisher line and the build).
+- **The result** (`MMStudiosUI.result`): the kicker and a close button, the headline (`o.head`, the game's verdict), the game's score panel (`o.panel`), the streak and the board, the percentile line, Share as the one orange action, then Board and Again.
+- **Copy**: a row is a label and a value. No notes under lists; a picker says what each choice does. Sport words in the facts (the surface, the ball, the seed).
+
 ## The game registry (`games.js`)
 
 Each game defines:
@@ -183,6 +194,8 @@ CSS tokens: `--mms-bug-plate`, `--mms-bug-line`, `--mms-bug-divider`, `--mms-bug
 - **Targets of at least 44 px:** tabs, text links, step dots, icon buttons, small buttons, the guide's Skip, and chips (by an invisible margin).
 - **Keyboard and screen reader:** the title screen keeps the focus across a redraw; a sheet focuses its first control at once; the result's point strip is hidden from screen readers and replaced by one sentence from the registry `stripText` ("Scout won 18 of 30 points"; "12 balls: 2 fours, 1 six, 1 wicket"); `UI.segmented({ label, items, value, onChange })` makes an On/Off choice a radio group.
 - **Shared access settings:** `MMStudios.access.init()` at page load reads the player's choice (`mms.access.motion`, `.text`, `.contrast`; the old Smash keys move over once), else the device, and sets `data-mms-motion="reduce"`, `data-mms-text="large"` and `data-mms-contrast="high"` on `<html>`. `access.set(backend, 'motion', true | false | null)` changes one (null follows the device again). The stylesheet then stops motion, zooms the menus, sheets and toasts to 125% (mark a game's own screen with `mms-scale`), and raises the contrast. `access.ratio(a, b)` and `access.over(fg, alpha, bg)` give WCAG contrast for tests.
+
+**The hand-over and sound.** The hand-over moves the one sound settings key, `mms.audio` (a JSON object with volume, sound, music and umpire calls), that `core/audio` writes. It does not move keys outside the `mms.*` names, such as `mms_vol`.
 
 **The hand-over and progress.** `mms.progress.<game>` moves with the hand-over. If the new address has no save, the old one moves as it is. If both have one and `MMStudiosProgress` is loaded, they merge with its `merge()`. If it is not loaded yet (the core receives the move at load, before the progress module), the old save waits in `mms.pending.progress.<game>`, and the progress module should merge it the first time it starts and then remove it.
 
