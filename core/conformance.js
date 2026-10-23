@@ -202,6 +202,9 @@ if (Smash) {
     ok(fresh('mms.player') === null && fresh('mms.outbox') === null && fresh('other') === null, 'the hand-over never moves the player id, the outbox or other keys');
     const f2 = mem(), r2 = H.receive({ location: loc, history: hist, backend: f2, referrer: 'https://evil.example/' }); ok(r2.refused && f2.map.size === 0, 'a hand-over from an unknown address is refused');
     ok(H.receive({ location: { hash: '', pathname: '/', search: '' }, backend: mem() }) === null, 'a page with no hand-over does nothing');
+    { const o = mem(); o('mms.audio', '{"vol":0.4,"sound":true,"music":false,"calls":true}'); o('mms_vol', '0.4'); const u = H.link('https://mmstudios.games/smash/', H.pack([...o.map.keys()], o)), n = mem();
+      H.receive({ location: { hash: u.slice(u.indexOf('#')), pathname: '/smash/', search: '' }, history: hist, backend: n, referrer: 'https://scout-smash.vercel.app/' });
+      ok(JSON.parse(n('mms.audio')).vol === 0.4 && n('mms_vol') === null, 'the hand-over moves the sound settings (mms.audio), and no other audio key'); }
     // the migrated flag never moves, so the new address imports the old sm_daily itself; a dailies map merges by day
     const o2 = mem(); o2('sm_daily', '{"2026-10-19":{"key":"2026-10-19","won":true}}'); o2('mms.migrated.smash', '2026-10-19'); o2('mms.daily.smash', '{"2026-10-20":{"key":"2026-10-20"}}');
     const u2 = H.link('https://mmstudios.games/smash/', H.pack([...o2.map.keys()], o2)), n2 = mem(); n2('mms.daily.smash', '{"2026-10-22":{"key":"2026-10-22"}}');

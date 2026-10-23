@@ -198,6 +198,16 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | `shuffle_L` and `shuffle_R` (speed 0.762, measured on the baked feet) | Most tennis movement is sideways; walk and run turn the body, so the ready position and short steps slid |
 | The speed values were checked again | The bench's first probe counted flight frames; gated on the foot being on the ground, it matches the stored `speed` values |
 
+### v4.8 (2026-10-23): batter calls and reactions, between-ball moves, tennis walk-backs
+
+| Change | Why |
+|---|---|
+| `call_no`, `run_slide_bat` | Running between the wickets (the mechanics bench, Nelson's asks of 2026-10-23) |
+| `bowled_react`, `caught_react`, `adjust_gloves`, `wipe_brow`, `tap_pads`, `take_guard`, `watch_through` | Batter reactions and between-ball micro moves that chain through the bat-carry stand or the batting stance |
+| `walkback_shake`, `walkback_strings`, `walkback_fist`, `walkback_shrug`, `walkback_bounce` | Varied, not dejected, tennis walk-backs after a point; in-place walks with `speed` |
+| `overlay()` in scout_clips.py | Blends an upper-body gesture into a walk over a time window, so the legs keep walking |
+| Limit | A bat tucked under the arm is past the wrist range: `bowled_react` drops the bat to the carry instead |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.
