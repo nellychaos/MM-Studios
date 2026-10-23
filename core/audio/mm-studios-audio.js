@@ -9,42 +9,52 @@
 // - One master volume, plus Sound, Music and Calls switches. The keys are shared by every game on the origin.
 // - Calls sit over the crowd: a call ducks the crowd and the music, then they come back.
 (function (root) {
-  const KEYS = { vol: 'mms_vol', sound: 'mms_sound', music: 'mms_music', calls: 'mms_calls' };
+  const KEY = 'mms.audio';                   // one JSON key: { vol, sound, music, calls } (the core's mms. naming rule)
   const DEF = { volume: 0.8, sound: true, music: true, calls: true };
   const BUSES = ['sfx', 'crowd', 'calls', 'music'];
-  const ls = {
-    get(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; } },
-    set(k, v) { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (e) { /* private mode or blocked storage: the setting lasts for this page only */ } }
-  };
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const dB = d => Math.pow(10, d / 20);
 
-  // settings: the shared keys first; a game's old key (sm_sound, ss_sound) is read once and moved over
-  function readSettings(legacy) {
-    const s = { ...DEF }, v = ls.get(KEYS.vol), on = ls.get(KEYS.sound), mu = ls.get(KEYS.music), ca = ls.get(KEYS.calls);
-    if (v != null && isFinite(+v)) s.volume = clamp(+v, 0, 1);
-    if (on != null) s.sound = on !== '0';
-    else if (legacy && legacy.sound && ls.get(legacy.sound) != null) { s.sound = ls.get(legacy.sound) !== '0'; ls.set(KEYS.sound, s.sound ? '1' : '0'); }
-    if (v == null && legacy && legacy.volume && ls.get(legacy.volume) != null && isFinite(+ls.get(legacy.volume))) { s.volume = clamp(+ls.get(legacy.volume), 0, 1); ls.set(KEYS.vol, String(s.volume)); }
-    if (mu != null) s.music = mu !== '0';
-    if (ca != null) s.calls = ca !== '0';
+  // device storage: the core's adapter when the core is loaded (it never throws), else localStorage behind a try,
+  // so the audio never depends on the core. be(key) reads, be(key, value) writes, be(key, null) removes.
+  function backend() {
+    const M = root.MMStudios; if (M && M.browserBackend) return M.browserBackend();
+    return (k, v) => { try { const L = root.localStorage; if (!L) return null; if (v === undefined) return L.getItem(k); if (v === null) L.removeItem(k); else L.setItem(k, v); } catch (e) { /* private mode or full storage: the setting lasts for this page only */ } return null; };
+  }
+  // settings: the shared key first; a game's old keys (sm_sound, ss_sound, ss_vol_master) are read once and moved over
+  function readSettings(be, legacy) {
+    const s = { ...DEF }; let j = null;
+    try { const r = be(KEY); j = r ? JSON.parse(r) : null; } catch (e) { j = null; }
+    if (j && typeof j === 'object') {
+      if (j.vol != null && isFinite(+j.vol)) s.volume = clamp(+j.vol, 0, 1);
+      for (const k of ['sound', 'music', 'calls']) if (typeof j[k] === 'boolean') s[k] = j[k];
+      return s;
+    }
+    if (legacy) {
+      const on = legacy.sound ? be(legacy.sound) : null, v = legacy.volume ? be(legacy.volume) : null;
+      if (on != null) s.sound = on !== '0';
+      if (v != null && isFinite(+v)) s.volume = clamp(+v, 0, 1);
+      if (on != null || v != null) writeSettings(be, s);
+    }
     return s;
   }
+  function writeSettings(be, s) { be(KEY, JSON.stringify({ vol: s.volume, sound: s.sound, music: s.music, calls: s.calls })); }
 
   // opts: { base: the game's audio folder ('assets/audio/'), shared: the shared folder ('../core/audio/shared/'),
-  //         bank: { name: { files: [...], shared?: true, bus?: 'sfx', gain?: 1, pri?: 2 } }, legacy: { sound: 'sm_sound' } }
+  //         bank: { name: { files: [...], shared?: true, bus?: 'sfx', gain?: 1, pri?: 2 } }, legacy: { sound: 'sm_sound' },
+  //         backend: a storage function (tests) }
   function create(opts) {
     opts = opts || {};
     const base = opts.base || 'assets/audio/', sharedBase = opts.shared || '../core/audio/shared/';
     const bank = {};                          // name -> { bus, gain, bufs: [], segs: [], last }
-    const set = readSettings(opts.legacy), listeners = [];
+    const be = opts.backend || backend(), set = readSettings(be, opts.legacy), listeners = [];
     let ac = null, out = null, master = null, room = null, noiseBuf = null, unlocked = false, loadStarted = false;
     const bus = {}, duck = {};
     const log = [];                           // the last 80 sounds, for tests and the debug panel
     let callAt = 0; const callSrcs = [];      // the call queue: calls never overlap
     const music = { want: null, cur: null };  // the menu loop the game asked for, and the one that plays
     const bed = { layers: [], level: 0, nodes: [] };
-    const A = { KEYS };
+    const A = { KEY };
 
     // ---------- the graph ----------
     function build() {
@@ -84,7 +94,7 @@
     };
     // listens on the whole page for the first gesture (and later ones: iOS can interrupt the context after a call)
     A.unlockOn = target => {
-      target = target || root; const h = () => A.unlock();
+      target = target || root; if (!target || !target.addEventListener) return; const h = () => A.unlock(); // no page (Node tests): nothing to listen to
       for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) target.addEventListener(ev, h, { capture: true, passive: true });
       if (root.document) root.document.addEventListener('visibilitychange', () => {
         if (!ac) return;
@@ -100,7 +110,7 @@
     A.settings = () => ({ ...set });
     A.set = patch => {
       for (const k of Object.keys(patch || {})) if (k in DEF) set[k] = k === 'volume' ? clamp(+patch[k], 0, 1) : !!patch[k];
-      ls.set(KEYS.vol, String(set.volume)); ls.set(KEYS.sound, set.sound ? '1' : '0'); ls.set(KEYS.music, set.music ? '1' : '0'); ls.set(KEYS.calls, set.calls ? '1' : '0');
+      writeSettings(be, set);
       if (ac) {
         const t = ac.currentTime;
         master.gain.setTargetAtTime(set.sound ? set.volume : 0, t, 0.05);
@@ -167,6 +177,7 @@
     function onDecoded() { if (bed.layers.length && unlocked) startBed(); if (music.want && !music.cur && unlocked && set.music) startMusic(music.want, 1.2); }
     A.has = name => !!(bank[name] && bank[name].bufs.some(Boolean));
     A.loaded = () => Object.entries(bank).filter(([, s]) => s.bufs.some(Boolean)).map(([n]) => n);
+    A.files = () => sources.map(s => ({ key: s.key, url: s.url, map: s.map || null, lazy: s.lazy }));
 
     // pick a variant at random, never the same one twice in a row
     function pick(s) {
@@ -309,6 +320,6 @@
     return A;
   }
 
-  const API = { create, KEYS, version: '0.1.0' };
+  const API = { create, KEY, version: '0.1.0' };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MMStudiosAudio = API;
 })(typeof window !== 'undefined' ? window : this);

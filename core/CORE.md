@@ -14,6 +14,7 @@ Version 0.2.0 (2026-10-21).
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
 | `conformance.js` | `node core/conformance.js`: the device rules (56 checks) |
+| `audio/mm-studios-audio.js`, `audio/shared/`, `audio/test.js` | The shared audio engine (global `MMStudiosAudio`), the shared crowd and menu music clips, and its checks (`node core/audio/test.js`). See "Audio" below |
 | `parts.html` | A reference page for the shared parts below. Local only |
 | `sandbox.html` | A stand-in game for testing the screens against the real API. Runs on a local dev server only |
 
@@ -65,6 +66,17 @@ Each game defines:
 `MMStudiosGames.today('smash')` gives today's daily for any page.
 
 **Sixes Daily Field** (Nelson, 2026-10-21): the date fixes the ground (`kolkata`, `nw8`, `mcg`) and a two-bowler attack, the same for every batter. The player picks only the bat and the helper level. Pro and Assisted boards, as in Smash. `describe` returns `{ ground, attack, headline: '12 balls, 3 wickets', context: 'Melbourne Test', label: 'Daily Field' }`. The record is `{ key, no, runs, wkts, balls, ground, venueLabel, bowlerName, bat, helper, log }`, where `log` has one entry per ball: the runs, `'W'` for a wicket, or `'W<n>'` for a wicket after n completed runs (a run-out, for example `'W2'`). The strip shows `W2`. An innings ends at 12 balls or 3 wickets. In `sixes/config.js` (branch `sixes`) the grounds are the keys of `venues` (`kolkata`, `nw8`, `mcg`, plus `nets`), the bowler types are the keys of `bowlers`, and each ball's seed is the daily seed + ball number x 7919. When that file reaches `main`, conformance gets a drift check against it, as Smash has.
+
+## Audio
+
+`audio/mm-studios-audio.js` is the one WebAudio engine for every game. Each game keeps its own sound bank on top of it (Smash: `smash/audio.js`). The plan, the sources and the licences are in `art/sound/`.
+
+- **No sound before the first tap or key.** There is no AudioContext until then. Files load after the first tap, the menu music first.
+- **Silent mode.** The Safari audio session is `ambient`, so an iPhone on silent stays silent. Music plays through WebAudio, never an `<audio>` tag.
+- **Buses and the mix.** Master, sfx, crowd, calls and music. A call ducks the crowd by 10 dB and the music by 12 dB. Calls queue and never overlap.
+- **Settings.** One JSON key, `mms.audio` = `{ vol, sound, music, calls }`, through the core storage adapter when the core is loaded (else `localStorage` behind a try). A game's old keys move over once (`legacy`).
+- **Files.** AAC (`.m4a`). Many short clips go in one sprite with a `.json` index (the calls). A source can be lazy: the game asks for it with `need()` (a venue's umpire and crowd beds).
+- **Size.** Under 1.5 MB of audio for one match on a phone. `node core/audio/test.js` checks it.
 
 ## Using the core in a game
 

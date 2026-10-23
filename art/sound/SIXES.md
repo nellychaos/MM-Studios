@@ -7,7 +7,7 @@ For the Sixes session. Branch `sound`, worktree `~/scout-games-sound`. Written 2
 `core/audio/mm-studios-audio.js` (plain script, global `MMStudiosAudio`, no build step). It owns the context, the buses (master, sfx, crowd, calls, music), ducking, the settings and the sample files. Each game keeps its own sound bank. The Smash bank `smash/audio.js` is the worked example.
 
 ```js
-const E = MMStudiosAudio.create({ base: 'assets/audio/', shared: '../core/audio/shared/', legacy: { sound: 'ss_sound', volume: 'ss_vol_master' } });
+const E = MMStudiosAudio.create({ base: 'assets/audio/', shared: '../core/audio/shared/', legacy: { sound: 'ss_sound', volume: 'ss_vol_master' } });   // create it after the core loads
 E.add({ bat_drive: { files: ['bat_drive_0.m4a', 'bat_drive_1.m4a', 'bat_drive_2.m4a'], pri: 2 },
         crowd_cheer: { files: ['crowd_cheer_0.m4a', 'crowd_cheer_1.m4a'], shared: true, bus: 'crowd', pri: 1 } });
 E.sprite('calls_mcg', { file: 'calls/mcg', bus: 'calls', pri: 0, lazy: true });   // one ground's umpire
@@ -23,7 +23,7 @@ E.synth.burst(...), E.synth.tone(...)     // code-made layers on the same buses
 E.debug()                                 // state, loaded files, the last 80 sounds, the duck levels
 ```
 
-Rules it keeps: no sound before the first tap; `navigator.audioSession.type = 'ambient'` so an iPhone on silent stays silent; music through WebAudio (an `<audio>` tag ignores the silent switch); the context suspends when the page is hidden. Settings keys are shared by both games on one origin: `mms_vol`, `mms_sound`, `mms_music`, `mms_calls`. `legacy` moves the old `ss_sound` (and a volume key) over once.
+Rules it keeps: no sound before the first tap; `navigator.audioSession.type = 'ambient'` so an iPhone on silent stays silent; music through WebAudio (an `<audio>` tag ignores the silent switch); the context suspends when the page is hidden. Settings are one JSON key shared by both games on one origin: `mms.audio` = `{ vol, sound, music, calls }`, through `MMStudios.browserBackend()` when the core is loaded. `legacy` moves the old `ss_sound` (and a volume key) over once.
 
 Sixes today has its own buses and `ss_vol_sfx`, `ss_vol_crowd`, `ss_vol_calls` sliders. The shared rule is one master volume plus Music and Calls switches. Whether Sixes keeps its extra sliders is your call with Nelson.
 
