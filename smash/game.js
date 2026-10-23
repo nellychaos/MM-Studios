@@ -122,6 +122,7 @@
   function showScreen(name) {
     if (name === 'settings' || name === 'stats') { G.youTab = name; name = 'you'; } // the old names: both live under You
     if (name === 'setup') name = 'practice';
+    if (name === 'you' && G.youRet) { G.ret = G.youRet; G.youRet = null; } // back from How to play: You opened from the pause goes back to the pause
     if (G.pauseSheet) { const s = G.pauseSheet; G.pauseSheet = null; s.close('nav'); }
     $('menu').classList.remove('hide'); $('hudb').classList.remove('on'); toastLift(false); TUT.layout(0, 0, 0, false);
     const id = name === 'result' ? 'result' : 's-' + name;
@@ -276,7 +277,7 @@
     const vol = body.querySelector('[data-vol]'); if (vol) { vol.oninput = () => { if (G.audio && G.audio.set) G.audio.set({ volume: +vol.value }); }; vol.onchange = () => { if (G.audio && G.audio.strike) { G.audio.unlock(); G.audio.strike(30, true, false, 'drive'); } }; } // a hit at the new level
     body.querySelector('[data-sw="r3"]').onclick = () => { G.r3 = !G.r3; store('sm_r3', G.r3 ? '1' : '0'); if (G.r3 && window.SmashLoad3D) window.SmashLoad3D(); refill(fillYou); };
     body.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const k = b.dataset.acc; ACC.set(null, k, !G.a11y[ACCESS_ON[k]]); readAccess(); refill(fillYou); });
-    body.querySelector('[data-go="howto"]').onclick = () => { G.ret = G.ret === 'pause' ? 'pause' : 'you'; showScreen('howto'); };
+    body.querySelector('[data-go="howto"]').onclick = () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }; // Back returns to You, and You keeps its own way back (the pause)
     body.querySelector('[data-go="lab"]').onclick = () => { location.href = 'lab.html'; };
     const me = body.querySelector('[data-go="me"]'); if (me) me.onclick = () => UI.account(conn, { onChange: () => refill(fillYou) });
     buildStamp().then(v => { const el = body.querySelector('.mms-foot p'); if (el) el.textContent = v; });
