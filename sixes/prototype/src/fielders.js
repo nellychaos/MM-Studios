@@ -318,7 +318,7 @@ const CAST_CLIP = {
   highCatch: ['high_catch', 0, ['take', 'both']], catchHigh: ['high_catch', 0, ['take', 'both']], boundaryCatch: ['boundary_catch', 0, ['take', 'both']],
   dive: (R, p) => (p._side < 0 ? 'dive_R' : 'dive_L'), diveDrop: (R, p) => [p._side < 0 ? 'dive_drop_R' : 'dive_drop_L', 0, ['contact', 'both']],
   diveCatch: (R, p) => [p._side < 0 ? 'dive_catch_R' : 'dive_catch_L', 0, ['contact', 'both']],
-  slide: 'slide', slideMiss: 'slide_miss',
+  slide: 'slide', slideMiss: 'slide_miss', runTurn: 'run_turn', runDive: 'run_dive', // the batters' turn and dive (cast.js; the clip time comes as _t)
   pickup: ['pickup_throw', 0], fumble: ['fumble', 0, ['contact', 'both']], bobble: 'fumble', through: 'fumble', drop: ['drop', 0, ['take', 'both']],
   celebrate: 'celebrate', dejected: 'dejected', groan: 'groan', kneel: 'idle', hugBall: 'idle',
   signal_four: 'signal_four', signal_six: 'signal_six', signal_wide: 'signal_wide', signal_out: 'signal_out', signal_bowled: 'signal_out', signal_lbw: 'signal_out',
@@ -340,7 +340,7 @@ function rigFollow(f, pose, opts, dt) {
     if (t != null && meta[clip] && !meta[clip].loop) time = Math.max(0, t + (m[1] || 0));
     if (m[2] && opts.lookAt && time != null) hands = [{ event: m[2][0], hand: m[2][1], target: opts.lookAt }]; // the ball (the head already watches it)
   }
-  animate(R, dt, { clip, time, look: opts.lookAt || null, hands });
+  animate(R, dt, { clip, time, look: opts.lookAt || null, hands, fade: pose._fade }); // _fade 1: a cut (a clip whose first frame matches the last one's end)
 }
 export function handWorld(f, side = 'R') { const v = V(), b = f.rig && f.rig.bones['handEnd' + side]; (b || f.bones['handEnd' + side]).getWorldPosition(v); return v; } // the rig's own paw when there is one
 
@@ -351,7 +351,8 @@ function keeperFlight(S, C, F) { const b = { ...S.ball }, d = S.d || {}, dt = 1 
   while (t < 2.5 && b.y < F.y0 - 0.2) { b.vz -= C.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.z <= 0 && b.vz < 0) { b.z = 0; b.vz = -b.vz * (b.bounced ? 0.4 : (d.bounceE || 0.55)); b.vy *= 0.9; b.bounced = true; } t += dt; pts.push([b.x, b.y, b.z]); }
   const tArr = t, at = tt => { const k = Math.min(pts.length - 1, Math.max(0, Math.round(tt / dt) - 1)); return pts[k] || [S.ball.x, S.ball.y, S.ball.z]; };
   return { S, tArr, at, bx: b.x }; }
-const RETURN_AFTER_S = 3.2, RETURN_SPEED = 3.4, RETURN_SNAP_M = 14; // v25 between-ball return: start after the play settles, jog pace, snap beyond this
+const RETURN_AFTER_S = 1.0, RETURN_SPEED = 4.5, RETURN_SNAP_M = 14; // v25 between-ball return: start after the play settles, jog pace, snap beyond this (mechanics: sooner and quicker, the next ball often comes 1.5 s after the last)
+const CARRY_SPEED = 7.0, CATCH_UP = 9.0; // m/s: back to the mark during the run-up; a chaser closing on the sim's spot
 export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   const team = C0.fielders.map(([n]) => { const f = buildFielder({ keeper: n === 'keeper' }); f.name = n; scene.add(f.group); f.shadow = blobFn ? blobFn(0.42, 0.33) : null; if (f.shadow) scene.add(f.shadow); return f; });
   { const CF = C0.castField || {}; team.forEach((f, i) => { if (!f.rig) return; // v27.3 the fielding side's items (config castField)
@@ -415,11 +416,12 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
         const p = clamp(tSim / rel, 0, 1.2), walk = walkM * (1 - sm(0.12, 0.92, p)), dx = F.x0 - striker[0], dy = F.y0 - striker[1], l = Math.hypot(dx, dy) || 1;
         x = F.x0 + dx / l * walk; y = F.y0 + dy / l * walk; desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x);
         let speed = walkM * (sm(0.12, 0.92, p + 0.01) - sm(0.12, 0.92, p)) / 0.01 / rel;
-        if (f.carry) { const cw = sm(0, 0.6, p), cx = lerp(f.carry.x, x, cw), cy = lerp(f.carry.y, y, cw), dd = Math.hypot(cx - v.x, cy - v.y); if (dtv > 0 && tSim > 0) speed = Math.max(speed, dd / dtv); x = cx; y = cy; if (cw >= 1) f.carry = null;
+        if (f.carry) { const dx0 = x - v.x, dy0 = y - v.y, l0 = Math.hypot(dx0, dy0), st0 = Math.min(l0, CARRY_SPEED * dtv), cx = l0 > 1e-6 ? v.x + dx0 / l0 * st0 : x, cy = l0 > 1e-6 ? v.y + dy0 / l0 * st0 : y; // back to his spot at a run, never faster
+          if (dtv > 0 && tSim > 0) speed = Math.max(speed, st0 / dtv); x = cx; y = cy; if (l0 - st0 < 0.05) f.carry = null; const cw = f.carry ? 0 : 1;
           desiredHead = Math.atan2(-(y - v.y) || -(striker[1] - y), (x - v.x) || (striker[0] - x)); if (cw > 0.8) desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x); }
         f.phase += speed * dtv / 0.55;
         const setW = F.close ? sm(0.55, 0.85, p) : sm(0.84, 1.0, p); // v25: close catchers are crouched before the bowler reaches the crease
-        pose = keeper ? mix(POSE.stand, mix(POSE.squat, POSE.glovePresent, 0.35), sm(0.55, 0.9, p)) : mix(mix(POSE.stand, locoPose(speed, f.phase), sm(0.02, 0.3, speed)), POSE.ready, setW);
+        pose = keeper ? mix(POSE.stand, mix(POSE.squat, POSE.glovePresent, 0.35), sm(0.55, 0.9, p)) : speed > 0.6 ? locoPose(speed, f.phase) : mix(mix(POSE.stand, locoPose(speed, f.phase), sm(0.02, 0.3, speed)), POSE.ready, setW); // still on his way (a late carry back): a run, not the ready crouch sliding
         if (keeper && S.phase === 'flight') pose = mix(POSE.glovePresent, POSE.gloveTake, sm(0.25, 1.35, ballSim.z) * sm(5, 0, Math.abs(ballSim.y - C.stumpsY)));
         lookAt = S.phase === 'flight' ? ballW : t3(0.5, -C.stumpsY, 2.0);
         // v25: keeper standing back (or up) takes the ball the batter didn't hit. The sim ends the ball 3.5 m behind the stumps; the
@@ -437,7 +439,8 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
         // ---- after contact ----
         const chasing = F.chase || (plan && plan.chasers[i]);
         // primary uses sim chase; second chaser keeps jogging visually toward the ball after finish so they don't freeze mid-stride
-        if (chasing && !(S.phase === 'done' && !isActor && plan)) { x = F.x; y = F.y; }
+        if (chasing && !(S.phase === 'done' && !isActor && plan)) { const bx0 = v.bx ?? v.x, by0 = v.by ?? v.y, dx = F.x - bx0, dy = F.y - by0, l = Math.hypot(dx, dy), st = Math.min(l, CATCH_UP * dtv); // the sim's spot; a fielder still on his way there closes at CATCH_UP, never a jump (from his base spot: a dive's own offset is added below)
+          if (l > 0.02 && dtv > 0) { x = bx0 + dx / l * st; y = by0 + dy / l * st; } else { x = F.x; y = F.y; } }
         else if (chasing && S.phase === 'done' && !isActor && plan && post < 2.2) {
           const [bx, by] = plan.ball, dx = bx - v.x, dy = by - v.y, l = Math.hypot(dx, dy);
           const st = Math.min(l, 6.4 * dtv); if (l > 1.2) { x = v.x + dx / l * st; y = v.y + dy / l * st; } else { x = v.x; y = v.y; }
@@ -466,11 +469,11 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
         if (S.phase === 'done' && plan && post > RETURN_AFTER_S && !act && !isActor && !(plan.backer && plan.backer.i === i)) { const dx = F.x0 - v.x, dy = F.y0 - v.y, l = Math.hypot(dx, dy), st = Math.min(l, RETURN_SPEED * dtv); if (l > 0.3) { x = v.x + dx / l * st; y = v.y + dy / l * st; } }
         const prevSpeed = f.speed;
         if (!act) { // locomotion from visual displacement
-          const sp = dtv > 0 ? Math.hypot(x - v.x, y - v.y) / dtv : prevSpeed; f.speed = lerp(prevSpeed, sp, 1 - Math.exp(-dtv * 10));
+          const sp = dtv > 0 ? Math.hypot(x - v.x, y - v.y) / dtv : prevSpeed; f.speed = lerp(prevSpeed, sp, 1 - Math.exp(-dtv * 25));
           f.phase += f.speed * dtv / lerp(0.55, 1.15, sm(1, 7, f.speed)) * Math.PI;
           const watching = S.phase === 'done' && plan && /CAUGHT/.test(plan.result.how) && Math.hypot(x - plan.ball[0], y - plan.ball[1]) < 30;
           const secondChase = chasing && !isActor;
-          pose = f.speed > (secondChase ? 0.15 : 0.25) ? locoPose(Math.max(f.speed, secondChase ? 3.2 : 0), f.phase) : (tNow - tHit < 0.6 && !keeper ? POSE.ready : keeper ? mix(POSE.ready, POSE.stand, sm(0.3, 1.0, tNow - tHit)) : POSE.stand);
+          pose = f.speed > 0.25 ? locoPose(f.speed, f.phase) : (tNow - tHit < 0.6 && !keeper ? POSE.ready : keeper ? mix(POSE.ready, POSE.stand, sm(0.3, 1.0, tNow - tHit)) : POSE.stand);
           if (watching && post > 0.4) pose = Object.assign(celebratePose(post + i * 0.37), { _kind: 'celebrate', _t: post - 0.4 });
           if (f.speed > 0.35 || secondChase) desiredHead = Math.atan2(-(y - v.y) || -(plan ? plan.ball[1] - y : 0), (x - v.x) || (plan ? plan.ball[0] - x : 1));
           if (S.phase === 'done' && plan && plan.kind === 'slideMiss' && post > 0.6 && !chasing) pose = POSE.stand;
@@ -482,7 +485,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           pose = r.pose; extra.lift = r.lift || 0; extra.impact = r.impact || 0; extra.impactSide = f.act.side; extra.phase = r.phase;
           const hx = Math.cos(f.act.head), hy = Math.sin(f.act.head); // three-space heading at action start
           const lx = -hy * (r.dx || 0) * f.act.side + hx * (r.dy || 0), ly = hx * (r.dx || 0) * f.act.side + hy * (r.dy || 0); // three offset
-          x += lx; y -= ly; desiredHead = f.act.head; f.speed = 0;
+          v.bx = x; v.by = y; x += lx; y -= ly; desiredHead = f.act.head; f.speed = 0;
           // throw phase: crow-hop → plant → release; dive/slide get up first then throwPose
           const throwFrom = act.kind === 'pickup' ? 0.1 : act.kind === 'dive' ? 1.85 : act.kind === 'slide' ? 1.85 : null;
           if (throwFrom !== null && act.ta > throwFrom) { const tt = act.ta - throwFrom + (act.kind === 'pickup' ? 0 : 0.3); if (act.kind !== 'pickup') { pose = mix(POSE.stand, throwPose(tt), sm(0, 0.18, act.ta - throwFrom)); pose._kind = 'pickup'; pose._t = 0.1 + tt; } // the rig: the throw part of pickup_throw
@@ -496,11 +499,11 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
         if (S.phase === 'done' && !act && f.speed < 0.3) desiredHead = desiredHead === null ? Math.atan2(-(plan.ball[1] - y), plan.ball[0] - x) : desiredHead;
         if (desiredHead === null && f.speed < 0.3) desiredHead = Math.atan2(-(ballSim.y - y), ballSim.x - x);
       }
-      v.x = x; v.y = y;
+      if (!act) { v.bx = x; v.by = y; } v.x = x; v.y = y;
       if (desiredHead !== null) { let d = desiredHead - f.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); f.heading += d * (1 - Math.exp(-dtv * (act ? 20 : 9))); }
       // smooth pose blending (critically damped toward target; actions already blend internally so follow them tightly)
       const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side', '_up']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
-      const wp = t3(x, y, 0); const show = !(opt.hideBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
+      const wp = t3(x, y, 0); const show = !(opt.hideBehind && !window.__showBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
       if (!f.group.visible) return;
       applyFielderPose(f, f.pose, wp, f.heading, dtv, { lookAt, lift: extra.lift || 0, time: tNow + i, impact: extra.impact || 0, impactSide: extra.impactSide || 0 });
       if (f.shadow) { f.shadow.position.set(f.group.position.x, f.group.position.y, 0.02); const hipW = V(); f.bones.hips.getWorldPosition(hipW); f.shadow.position.x = hipW.x; f.shadow.position.y = hipW.y; f.shadow.scale.setScalar(1 + (f.group.position.z > 0.05 ? 0.1 : 0)); }

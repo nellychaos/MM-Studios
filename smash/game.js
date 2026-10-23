@@ -998,7 +998,10 @@
       G.acc += dt; let n = 0; while (G.acc >= 1 / HZ && n < 48) { for (const e of Sim.bot(S, { rand: G.botRand, noiseMs: 18, read: true })) Sim.input(S, e); Sim.step(S); G.acc -= 1 / HZ; n++; }
       if (S.phase === 'over') newPoint();
     }
-    if (S && !G.paused && !G.endsAnim) {
+    // while 3D loads, a loading screen shows instead of the 2D court, and the match waits; after 45 s the game gives up and runs in 2D
+    const R3 = window.SmashR3, wait3d = G.r3 && !(R3 && (R3.ready || R3.failed));
+    if (wait3d) { G.wait3dAt = G.wait3dAt || now; if (now - G.wait3dAt > 45000) window.SmashR3 = Object.assign(R3 || {}, { failed: true, error: 'timed out' }); }
+    if (S && !G.paused && !G.endsAnim && !wait3d) {
       G.acc += dt * (G.slow ? 0.25 : 1); let n = 0;
       while (G.acc >= 1 / HZ && n < 48) {
         while (G.queue.length) { const ev = G.queue.shift(); if (ranked()) G.inputs.push({ tick: S.tick, point: G.pointNo, ms: Math.round(performance.now()), ...ev }); Sim.input(S, ev); } // the input log for a later replay check
@@ -1015,6 +1018,8 @@
     else { const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#15161c'); sky.addColorStop(1, '#2a2622'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); }
     $('gl').style.display = use3d ? '' : 'none';
     if (G.r3 && window.SmashR3 && window.SmashR3.failed && !G.r3Told) { G.r3Told = true; toast('3D graphics did not load, so the game runs in 2D. Reload the page to try again.', 6000); }
+    load2dButton(wait3d && now - G.wait3dAt > 10000 && menuHidden());
+    if (wait3d) { drawLoading(W, H, now); return; }
     if (!S) return;
     if (!G.paused || G.attract) { if (!G.attract) processFx(S, now); else G.lastFx = S.fxN || 0; updateVis(S, dt, walk); }
     setCam(W, H); updatePath(S);
@@ -1042,6 +1047,23 @@
     items.sort((a, b) => depth(b) - depth(a));
     for (const it of items) it.d();
     if (!G.attract && menuHidden()) { drawAim(S); hudScaled(S, W, H); TP.draw(ctx, W, H); if (G.guided && !G.paused) TUT.draw(ctx, S, W, H, G.a11y.reduceMotion ? now * 0.5 : now); } // the menu and result screens sit on a clean court
+  }
+
+  function drawLoading(W, H, now) {
+    const s = Math.min(1, W / 420), y = H * 0.46, bw = Math.min(220, W * 0.5);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#F2EBE8'; ctx.font = `700 ${Math.round(20 * s + 4)}px system-ui`; ctx.fillText('Loading the stadium', W / 2, y);
+    ctx.fillStyle = 'rgba(242,235,232,0.18)'; ctx.fillRect(W / 2 - bw / 2, y + 18, bw, 3);
+    const x0 = ((now / 1400) % 1 * 1.3 - 0.3) * bw, a = Math.max(0, x0), b = Math.min(bw, x0 + 0.3 * bw); // a short orange bar sweeps across
+    ctx.fillStyle = '#FF5408'; if (b > a) ctx.fillRect(W / 2 - bw / 2 + a, y + 18, b - a, 3);
+    ctx.textAlign = 'left';
+  }
+  function load2dButton(show) { // after 10 s of loading, the player can play this visit in 2D (the Graphics setting does not change)
+    let b = $('load2d');
+    if (!b && !show) return;
+    if (!b) { b = document.createElement('button'); b.id = 'load2d'; b.className = 'mms-btn'; b.textContent = 'Play in 2D now';
+      b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:max(48px,env(safe-area-inset-bottom));z-index:15';
+      b.onclick = () => { G.r3 = false; b.remove(); }; document.body.appendChild(b); }
+    b.style.display = show ? '' : 'none';
   }
 
   function startAttract() {

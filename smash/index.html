@@ -233,12 +233,12 @@
 <script src="tutorial.js"></script>
 <script src="game.js"></script>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+{ "imports": { "three": "./assets/vendor/three-0.170.0/build/three.module.min.js", "three/addons/": "./assets/vendor/three-0.170.0/examples/jsm/" } }
 </script>
 <script type="module">
-  // the 3D renderer loads after the game, and only when 3D is on; until it is ready (or if WebGL or the network fails) the 2D renderer draws everything
+  // the 3D renderer loads after the game, and only when 3D is on; three.js ships with the game (no CDN). Until it is ready the game shows a loading screen; if WebGL or the network fails, the 2D renderer draws everything
   let loading = null;
-  window.SmashLoad3D = () => loading || (loading = import('./render3d.js').then(() => window.SmashR3.init(document.getElementById('gl'), window.SMASH_CFG)).catch(e => console.warn('3D renderer not loaded:', e)));
+  window.SmashLoad3D = () => loading || (loading = import('./render3d.js').then(() => window.SmashR3.init(document.getElementById('gl'), window.SMASH_CFG)).catch(e => { console.warn('3D renderer not loaded:', e); window.SmashR3 = Object.assign(window.SmashR3 || {}, { failed: true, error: String(e && e.message || e) }); })); // a failed load tells the player, and the game runs in 2D
   if (window.__smash && window.__smash.r3) window.SmashLoad3D();
   // the service worker (sw.js): on the live https site only, so local development always sees fresh files (?sw turns it on locally)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search.includes('sw')) && !location.search.includes('nosw'))

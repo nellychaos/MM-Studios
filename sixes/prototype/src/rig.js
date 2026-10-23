@@ -115,7 +115,11 @@ export function placeRabbit(R, pos, heading, show = true) {
 // cycle is [1/30, duration]; played from 0 it holds frame 1 for 1/30 s each cycle and the planted foot slides (mechanics, the Smash loopAt)
 const LOOP_T0 = () => 1 / ((RIG.meta && RIG.meta.fps) || 30);
 export function runCycle(R, dt, speed, withBat) {
-  const slow = speed < 1.0, name = withBat ? (slow && R.acts.walk_bat ? 'walk_bat' : 'run_bat') : slow && R.acts.walk ? 'walk' : speed > 2.2 && R.acts.sprint ? 'sprint' : 'run'; if (!R.acts[name]) return null; // walk, jog, sprint
+  // the gait, with hysteresis so a speed near a threshold does not flicker between two cycles: walk below 0.9 m/s (back to walk below
+  // 0.9, up to run above 1.1), sprint above 2.6 (back to run below 2.2)
+  const g = R.gait || 'walk', walkUp = g === 'walk' ? 1.1 : 0.9, sprintUp = g === 'sprint' ? 2.2 : 2.6;
+  const slow = speed < walkUp, gait = slow ? 'walk' : speed > sprintUp ? 'sprint' : 'run'; R.gait = gait;
+  const name = withBat ? (slow && R.acts.walk_bat ? 'walk_bat' : 'run_bat') : slow && R.acts.walk ? 'walk' : gait === 'sprint' && R.acts.sprint ? 'sprint' : 'run'; if (!R.acts[name]) return null; // walk, jog, sprint
   const cs = (RIG.meta.clips[name] && RIG.meta.clips[name].speed) || 1, rate = Math.max(0.25, speed / (cs * SCOUT_SCALE));
   const t0 = LOOP_T0(), loop = clipLen(R, name) - t0; R.runT = ((R.runT || 0) + dt * rate) % loop; return { clip: name, time: t0 + R.runT }; // the cycle is [1/30, duration] (no held first frame)
 }
