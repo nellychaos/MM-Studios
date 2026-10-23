@@ -311,7 +311,7 @@
   // It moves the dailies, streaks and settings (mms.daily.*, mms.live.*, mms.carry.*, mms.access.* and the old sm_/ss_ keys),
   // never the player id or the outbox, never overwrites a key the new address already has, and accepts a move only from a
   // known old address. The #fragment never reaches a server.
-  const MOVE = 'mms-move=', MOVE_KEYS = /^(mms\.(daily|live|carry|access|guide|progress|audio)\.|sm_|ss_)/, MERGE_KEYS = /^(mms\.daily\.|sm_daily$)/;
+  const MOVE = 'mms-move=', MOVE_KEYS = /^(mms\.(daily|live|carry|access|guide|progress)\.|mms\.audio$|sm_|ss_)/, MERGE_KEYS = /^(mms\.daily\.|sm_daily$)/;
   // (mms.migrated.* never moves: the new address runs its own one-time import of the old sm_/ss_ keys)
   const OLD_ADDRESSES = ['https://scout-smash.vercel.app', 'https://scout-sixes.vercel.app'];
   const b64 = s => (typeof btoa !== 'undefined' ? btoa(unescape(encodeURIComponent(s))) : Buffer.from(s, 'utf8').toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
