@@ -416,6 +416,7 @@ export function createAudio(opts = {}) {
 
   function spatialFrom(F, C) {
     // distance from striker end; pan from off-side x
+    if (!F) return { dist: 30, pan: 0 }; // QA: a presentation fielder with no sim fielder at that index (the call still plays, centred)
     const dx = F.x, dy = F.y - (C ? C.stumpsY : 0);
     const dist = Math.hypot(dx, dy);
     const pan = clamp(dx / 30, -0.85, 0.85);

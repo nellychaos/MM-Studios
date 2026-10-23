@@ -467,6 +467,7 @@ var ScoutAudio = (() => {
       if (debugOn) lastHud = { ...lastHud || {}, call: kind, dist: +dist.toFixed(1), pan: +pan.toFixed(2) };
     }
     function spatialFrom(F, C) {
+      if (!F) return { dist: 30, pan: 0 };
       const dx = F.x, dy = F.y - (C ? C.stumpsY : 0);
       const dist = Math.hypot(dx, dy);
       const pan = clamp(dx / 30, -0.85, 0.85);
@@ -521,7 +522,7 @@ var ScoutAudio = (() => {
       if (!S) return;
       if (!unlocked && enabled) {
       } else if (enabled) ensureCtx();
-      const prefOn = (function() {
+      const prefOn = function() {
         try {
           if (url.has("mute")) return false;
           const v = localStorage.getItem("ss_sound");
@@ -529,7 +530,7 @@ var ScoutAudio = (() => {
         } catch (e) {
         }
         return true;
-      })();
+      }();
       if (prefOn !== enabled) {
         enabled = prefOn;
         applyVols();
