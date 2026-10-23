@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Smash gait cycles</title>
+<base href="/smash/">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script></head><body>
+<script type="module">
+// Smash gait cycles: each loop clip played in place on Scout's rig (model units, drawn at 1.45x in the game), sampled at 240 per second over
+// its keys (1/30 s to the end, the game's loop). Per clip: the hips' fore-aft (z) and side (x) travel against the root, its range and the
+// jump between the loop's last and first sample (a sawtooth the game shows as a jerk each cycle), and the racquet hand's swing.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const L = new GLTFLoader(), [lod, clips] = await Promise.all([L.loadAsync('assets/scout/scout_lod0.glb'), L.loadAsync('assets/scout/scout_clips.glb')]);
+const root = lod.scene, mixer = new THREE.AnimationMixer(root), acts = {};
+for (const a of clips.animations) { const x = mixer.clipAction(a); x.play(); x.setEffectiveWeight(0); x.paused = true; acts[a.name] = x; }
+const bone = n => root.getObjectByName(n), V = () => new THREE.Vector3();
+const at = (name, t) => { for (const [n, a] of Object.entries(acts)) a.setEffectiveWeight(n === name ? 1 : 0); acts[name].time = t; mixer.update(0); root.updateMatrixWorld(true); };
+const out = {};
+for (const name of ['walk', 'run', 'sprint', 'shuffle_L', 'shuffle_R', 'ready', 'idle'].filter(n => acts[n])) {
+  const d = acts[name].getClip().duration, rows = [];
+  for (let t = 1 / 30; t <= d + 1e-6; t += 1 / 240) { at(name, Math.min(t, d - 1e-4)); const h = bone('hips').getWorldPosition(V()), hr = bone('handR').getWorldPosition(V()); rows.push({ t, hz: h.z, hx: h.x, hy: h.y, rz: hr.z, ry: hr.y }); }
+  const r = k => { const v = rows.map(o => o[k]); return +(Math.max(...v) - Math.min(...v)).toFixed(3); }, last = rows[rows.length - 1], first = rows[0];
+  const step = k => +Math.max(...rows.slice(1).map((o, i) => Math.abs(o[k] - rows[i][k]))).toFixed(4);
+  out[name] = { dur: +d.toFixed(3), hipsZ: r('hz'), hipsX: r('hx'), hipsY: r('hy'), loopJumpZ: +Math.abs(last.hz - first.hz).toFixed(3), maxStepZ: step('hz'), handR_Z: r('rz'), handR_Y: r('ry'),
+    curveZ: rows.filter((o, i) => i % 12 === 0).map(o => +o.hz.toFixed(3)) };
+}
+window.result = out;
+</script></body></html>
