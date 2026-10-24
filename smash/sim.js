@@ -59,6 +59,14 @@
     S.phase = 'ready'; S.ball = handBall(S, sv); S.lastHitter = null; S.bounces = 0; S.serving = false; S.cord = false; S.netHit = false; S.touched = false;
     if (S.server === 'O') S.aiTossTick = S.tick + Math.round((0.9 + 0.4 * S.r()) * C.hz);
   }
+  // where the AI returner stands against Scout's serve: his usual spot, moved by as much as the middle of the serve's angle moves when Scout
+  // walks along the baseline (the angle from the server to the T and to the wide corner of the box, at the returner's depth). Moving off
+  // line opened an angle the returner did not cover (a hard wide serve from 3 m wide aced Bjorn Boing 3 times in 4)
+  function returnSpot(S, rc) {
+    const K = S.C.court, sv = S.pl[S.server], side = (S.side === 'deuce' ? 1 : -1) * rc.f, yb = -rc.f * K.svc, sy = sv.f * -(K.L + 0.15);
+    const mid = sx => { const at = px => sx + (px - sx) * (rc.y - sy) / (yb - sy); return (at(0) + at(side * K.W)) / 2; };
+    return side * 2.6 + mid(sv.x) - mid((S.side === 'deuce' ? 1 : -1) * sv.f * 0.7);
+  }
   function handBall(S, P) { return { x: P.x + P.f * P.hand * 0.3, y: P.y + P.f * 0.25, z: 1.0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 }; }
 
   // ---- practice: ball machine feeds ----
@@ -160,7 +168,9 @@
   function computePlan(S, P) {
     const C = S.C, A = C.ai, H = C.hit, f = P.f, fl = Ph.flight(C, S.ball, S.sf, { maxBounces: 2, maxT: 4 });
     const pref = P.who === 'H' ? P.fwd : 'neutral';
-    const nearNet = Math.abs(P.y) < A.volleyZoneY || P.atNet, canVolley = !S.serving && (nearNet || (pref === 'in' && Math.abs(P.y) < 8.5));
+    // W (in) asks for the ball early: on the full wherever he stands when he can get there (it was only inside 8.5 m, so holding W from
+    // mid-court planned a bounce behind him and the assist ran him back: Nelson, "it stops and runs back towards the bounce")
+    const nearNet = Math.abs(P.y) < A.volleyZoneY || P.atNet, canVolley = !S.serving && (nearNet || pref === 'in');
     const cands = [];
     for (const p of fl.pts) {
       const [t, x, y, z, vx, vy, vz, b] = p;
@@ -184,7 +194,8 @@
       // ideal: first point after the apex at comfortable height, or the point where it goes far behind the baseline
       // W: take it on the rise; S: let it fall and go deeper
       let iIdeal = -1;
-      if (pref === 'in') { const apex = gs.reduce((m, c) => Math.max(m, c.z), 0); iIdeal = gs.findIndex(c => c.vz > 0 && c.z >= Math.max(0.7, Math.min(1.0, 0.85 * apex))); } // near the top of the bounce, or waist height on a high kicker
+      if (pref === 'in' && Math.abs(P.y) < 8) iIdeal = gs.findIndex(c => c.z >= A.zLo); // in, already near the net: a half-volley, just after the bounce (not back to the top of it)
+      else if (pref === 'in') { const apex = gs.reduce((m, c) => Math.max(m, c.z), 0); iIdeal = gs.findIndex(c => c.vz > 0 && c.z >= Math.max(0.7, Math.min(1.0, 0.85 * apex))); } // near the top of the bounce, or waist height on a high kicker
       if (iIdeal < 0) {
         iIdeal = gs.findIndex(c => c.vz < 0 && c.z <= (pref === 'back' ? 0.8 : A.idealZ));
         const deep = gs.findIndex(c => c.y * f < -(C.court.L + (S.sf.deep ?? 3.5) + (pref === 'back' ? (S.sf.backExtra ?? 1.5) : 0))); // clay courts have room (and time) to let it drop; on grass you stay close
@@ -291,7 +302,7 @@
 
   function humanThink(S) {
     const C = S.C, H = S.pl.H, F = C.foot;
-    if (S.phase === 'play' && S.lastHitter === 'O' && !H.plan && !H.passed && S.tick >= S.lastHitTick + Math.round(H.reactBall * C.hz)) { H.plan = computePlan(S, H) || null; H.rec = readBall(S, H); }
+    if (S.phase === 'play' && S.lastHitter === 'O' && !H.plan && !H.passed && S.tick >= S.lastHitTick + Math.round(H.reactBall * C.hz)) { if (H.keys.w !== H.keys.s) H.fwd = H.keys.w ? 'in' : 'back'; H.plan = computePlan(S, H) || null; H.rec = readBall(S, H); } // W or S already held (walking in, or back) counts as the footwork: only a new press did, so a W held from walking in planned the bounce behind him
     if (S.phase === 'play' && H.plan && !H.passed && S.tick % 4 === 0) { const ct = crossTick(S, H); if (ct) H.plan.tick = ct; }
     // holding A/D early runs Scout round the ball (inside the commit window the feet are set)
     if (footworkPhase(S, H) && H.keys.a !== H.keys.d && earlyFoot(S, H)) { const key = H.keys.a ? 'a' : 'd'; if (S.tick - H.keyT[key] > F.holdRunS * C.hz) H.shuffle = clamp(H.shuffle + (key === 'd' ? 1 : -1) * H.f * F.shuffleRate / C.hz, -F.shuffleMax, F.shuffleMax); }
@@ -307,6 +318,7 @@
       const side = (S.side === 'deuce' ? 1 : -1) * P.f, dir = P.keys.d - P.keys.a;
       P.vx = dir * F.serveWalk; P.vy = 0; P.x = side * clamp((P.x + P.vx * dt) * side, 0.15, K.W - 0.1); return;
     }
+    if (!isH && S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss')) { const dx = returnSpot(S, P) - P.x, st = Math.min(Math.abs(dx), 2.0 * dt); P.vx = Math.sign(dx) * st / dt; P.vy = 0; P.x += Math.sign(dx) * st; return; } // he moves with the server
     const frozen = S.phase === 'between' || (S.phase === 'feedwait' && !isH) || ((S.phase === 'ready' || S.phase === 'toss') && (!isH || S.server === 'H'));
     if (frozen) { P.vx = P.vy = 0; return; }
     const boost = S.tick <= P.diveUntil ? F.dive.boost : 1, k = P.keys, mx = k.d - k.a, my = k.w - k.s;
@@ -316,7 +328,9 @@
     else if (isH && (P.posHeld || S.phase === 'ready' || S.phase === 'toss')) { tx = P.x; ty = P.y; } // hold the spot you chose (or your return position)
     else {
       const homeY = P.atNet ? P.f * -C.ai.netY : P.f * -(K.L + (S.sf.standBack ?? C.ai.recoverBehind)); // grass: hug the baseline; clay: play from well back
-      if (isH && Math.abs(P.y) < 7) { tx = P.x; ty = P.y; } else { tx = clamp(P.x, -1.2, 1.2) * 0.5; ty = homeY; }
+      if (isH && Math.abs(P.y) < 7) { tx = P.x; ty = P.y; }
+      else if (S.serving && S.lastHitter !== P.who) { tx = P.x; ty = P.y; } // the returner holds his spot until he reads the serve (he ran toward the centre for his reaction time, the wrong way for a wide serve: every hard wide serve was an ace)
+      else { tx = clamp(P.x, -1.2, 1.2) * 0.5; ty = homeY; }
     }
     const top = P.speed * boost, acc = P.accel * boost;
     if (vxDes == null) { const dx = tx - P.x, dy = ty - P.y, d = Math.hypot(dx, dy); const sp = Math.min(top, Math.sqrt(2 * acc * d)); vxDes = d > 1e-4 ? dx / d * sp : 0; vyDes = d > 1e-4 ? dy / d * sp : 0; }
