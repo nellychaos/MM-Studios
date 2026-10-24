@@ -6,6 +6,8 @@
 //   stance    (1) the paws and the bat's handle stay outside the torso in the stance and through each stroke
 // 2026-10-24 (his next list):
 //   appeal    (1) leaves to spin and pace: never stumped off a leave; an appeal only for an LBW (or not out on the umpire's call)
+//   nonstriker   (live sixes-768169f) the non-striker leaves his ground after a hit only when a run is likely (the ball past the ring),
+//             is back behind his line at the end of every ball, and never drifts out ball by ball
 //   fielding  (2, 3) a fielder with the ball in his hands looks up and away from it (the throw's target, or up the pitch); a ball with
 //             no run on goes back to the gloves (no shy at the stumps); a shy only on the sim's run-out chance
 // node tools/live_fixes_check.mjs [url] [--only name,name]   (url default http://127.0.0.1:8793/sixes/prototype/index.html?debug). Exit 1 on a failure.
@@ -92,6 +94,21 @@ const CHECKS = {
         const k = how.split(' (')[0] + (ap.length ? ' +appeal' : ''); tally[k] = (tally[k] || 0) + 1;
         window.__newBall && window.__newBall(); await w(300); } }
     out.notes.push(JSON.stringify(tally)); return out; })()` },
+  nonstriker: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
+    const C = window.__getC(), cy = -C.stumpsY + (C.crease || 1.22), ns = window.__castDir.ns, v = new (window.__r3scene.position.constructor)(), recs = [];
+    const feet = () => { const b = ns.rig.bones; ns.rig.holder.updateMatrixWorld(true); return Math.max(-b.footL.getWorldPosition(v).y, -b.footR.getWorldPosition(v).y) - cy; }; // metres past his popping crease (+ = out of his ground)
+    for (const kind of ['leave', 'block', 'drive', 'leave', 'drive', 'block', 'drive', 'block', 'leave', 'drive']) { for (let i = 0; i < 3000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      const S = G.S, sp = kind === 'block' ? 0.3 : 0.7; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); let max = -9, far = 0; const start = feet();
+      const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax: 0.4, ay: -0.9, speed: sp }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, sp, S.bat.kit) * S.C.hz) : S.releaseTick + 100;
+      while (G.S === S && S.phase !== 'done') { if (kind === 'leave' && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (kind !== 'leave' && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0.4, ay: -0.9, speed: sp });
+        far = Math.max(far, S.hit ? Math.hypot(S.ball.x, S.ball.y - C.stumpsY) : 0); max = Math.max(max, feet()); await frame(); }
+      const t0 = performance.now(); while (performance.now() - t0 < 2500) { max = Math.max(max, feet()); await frame(); } const end = feet();
+      if (start > 0) fail('ball ' + recs.length + ': he starts ' + start.toFixed(2) + ' m out of his ground');
+      if (end > 0) fail('ball ' + recs.length + ' (' + S.result.how + '): ' + end.toFixed(2) + ' m out of his ground at the end');
+      if (far <= 20 && max > 0.1) fail('ball ' + recs.length + ' (' + kind + ', ' + S.result.how + ', the ball ' + far.toFixed(0) + ' m out): ' + max.toFixed(2) + ' m out with no run likely');
+      recs.push(kind + ' ' + max.toFixed(1)); window.__newBall && window.__newBall(); await w(400); }
+    out.notes.push('furthest out per ball: ' + recs.join(', ')); return out; })()` },
   fielding: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
     const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir; let looks = 0, badLook = 0, shy = 0, ret = 0, n = 0; const where = [], hows = {};
     M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);

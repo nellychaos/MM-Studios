@@ -80,6 +80,8 @@ export function createCastDirector(scene, C0, t3, blobFn) {
 
   let curS = null, phase = 0;
   const nRun = { S: null }, nsLast = { S: null, x: 0, y: 0 }; // the non-striker's run (speed estimate, turn, heading); where he stood last frame
+  const nsBack = { S: null, back: 0, dead: 0 }; // his steps out after a hit with no run called (metres), and the time the ball has been dead
+  const NS_LIKELY_M = 20, NS_BACK_RUN = 2.0, NS_JOG = 3.0, NS_WALK = 1.4; // a run is likely past this; how far he backs up then; his jog and walk back (m/s)
 
   // Fixed sim positions (RHB)
   function basePos(C) {
@@ -144,15 +146,20 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       if (nRun.cut) { pose._fade = 1; nRun.cut = false; } // a cut at the turn's end (its last frame is run_bat frame 0 the other way)
       heading = nRun.heading; if (nRun.off) { const u = Math.min(1, (t - nRun.offT) / 0.3), k = 1 - u * u * (3 - 2 * u); nx += nRun.off.x * k; ny += nRun.off.y * k; if (u >= 1) nRun.off = null; }
     } else {
-      // back up a few metres toward mid-pitch as the ball is live, then return
+      // after the hit with no run called (Nelson 2026-10-24: "the non-striker batsmen moves out of his crease each shot"; he went 4.5 m out
+      // on every hit and stayed there): he leaves his ground only when a run is likely (the ball live past the inner ring), at most
+      // NS_BACK_RUN; otherwise he holds where the backing-up clip left him, in his ground. When the ball is dead he walks back behind his
+      // line, on his own clock (the field's post time is not passed in here)
       const since = (S.tick - S.hit.tick) / C.hz;
-      const back = Math.min(4.5, 5.5 * sm(0.05, 0.55, since)) * (S.phase === 'done' ? (1 - sm(0.4, 1.8, post)) : 1);
-      ny = B.ns.y + back;
+      if (nsBack.S !== S) Object.assign(nsBack, { S, back: 0, dead: 0 });
+      if (S.phase === 'done') { nsBack.dead += dt; nsBack.back = Math.max(0, nsBack.back - NS_WALK * dt); }
+      else if (Math.hypot(S.ball.x, S.ball.y - C.stumpsY) > NS_LIKELY_M) nsBack.back = Math.min(NS_BACK_RUN, nsBack.back + NS_JOG * dt);
+      ny = B.ns.y + nsBack.back;
       const speed = nsLast.S === S && dt > 0 ? Math.abs(ny - nsLast.y) / dt : 0; // his real speed (a fixed jog speed left him jogging on the spot once he stopped)
       phase += speed * dt / 0.55;
       pose = speed > 0.4 ? locoPose(speed, phase) : mixPose(POSE.ready, POSE.stand, sm(0.2, 1.0, since));
       // no run, the ball behind square: he has the view, so he calls it, a paw up to the striker (app3d.js: the striker calls in front)
-      const Rg = ns.rig, callT = since - 0.6; if (Rg && hasClip(Rg, 'call_no') && speed <= 0.4 && !C.nets && Math.abs(S.launchAz ?? 0) >= 90 && !/FOUR|SIX/.test((S.result && S.result.how) || '') && callT >= 0 && callT < clipLen(Rg, 'call_no') && (S.phase !== 'done' || post < 0.4)) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 1), { _kind: 'callNo', _t: callT });
+      const Rg = ns.rig, callT = since - 0.6; if (Rg && hasClip(Rg, 'call_no') && speed <= 0.4 && !C.nets && Math.abs(S.launchAz ?? 0) >= 90 && !/FOUR|SIX/.test((S.result && S.result.how) || '') && callT >= 0 && callT < clipLen(Rg, 'call_no') && (S.phase !== 'done' || nsBack.dead < 0.4)) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 1), { _kind: 'callNo', _t: callT });
       heading = -Math.PI / 2; // still facing up the pitch
     }
 
