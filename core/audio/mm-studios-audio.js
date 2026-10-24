@@ -3,7 +3,8 @@
 // (what a strike or a bat edge sounds like) and calls the engine. Presentation only: nothing here touches a sim.
 //
 // Rules it keeps:
-// - No sound before the first tap or key (browser rule). Until then there is no AudioContext at all.
+// - No sound before the first tap or key (browser rule). The context may be made earlier, in an idle slot after the game is
+//   up: a context made outside a tap starts suspended and plays nothing. The tap only resumes it (no construction in the tap).
 // - Silent mode: Safari's audio session is set to 'ambient', so an iPhone on silent stays silent. Music also goes through
 //   WebAudio, never an <audio> tag, because an <audio> tag ignores the silent switch.
 // - One master volume, plus Sound, Music and Calls switches. The keys are shared by every game on the origin.
@@ -102,8 +103,12 @@
       }
     };
     // listens on the whole page for the first gesture (and later ones: iOS can interrupt the context after a call)
+    // make the context early, suspended, in an idle slot (the constructor can take 100 ms or more on a busy machine, the polish
+    // pass measured); a tap before then makes it in the tap, as before
+    A.prewarm = () => { if (!ac) build(); };
     A.unlockOn = target => {
       target = target || root; if (!target || !target.addEventListener) return; const h = () => A.unlock(); // no page (Node tests): nothing to listen to
+      setTimeout(() => idle(A.prewarm), 1500);
       for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) target.addEventListener(ev, h, { capture: true, passive: true });
       if (root.document) root.document.addEventListener('visibilitychange', () => {
         if (!ac) return;

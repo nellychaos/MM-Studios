@@ -225,6 +225,14 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | The strokes keep their authored paws (`STROKE_STANCE`, the old stance) | Moving every stroke key out with the stance, and the automatic key moves of `scripts/clear_keys.py`, made the swings jerk (bat-head peaks up to 148 against about 40). The game cross-fades from bat_stance into a stroke. Open follow-up: in the strokes the bat still passes through the body on 11 to 35 frames, mostly the backlift (the handle into Scout's head, which fills 0.85-1.28 m and leans over the hands) and the finish. That needs a hand-authored, Scout-specific backlift path per stroke; `scripts/clearance.py` lists the frames |
 | New tools: `scripts/back_views.py`, `scripts/gait_probe.py`, `scripts/clearance.py`, `scripts/clear_keys.py` (an automatic key mover, kept for the stroke follow-up; its output was not used) | Repeatable checks for the next round |
 
+### v5.1 (2026-10-24): Scout-shaped cover drive and straight drive
+
+| Change | Why |
+|---|---|
+| `cover_drive` and `straight` start from the new stance; the paws stay out in front of the belly through the backlift; the raised bat leans out over the off side; the top of the backlift has no bat key (the angle there is out of the wrist's reach, and the projection flipped it); the finish stays high in front, out to the off side | Sixes flagged these two: the bat passed through the body. Bat inside the body: cover drive 5 of 40 frames (was 24), straight 10 of 40 (was 22). Bat-head peaks 35 and 35 (were 37 and 40) |
+| `clearance.py` tests from 0.12 m below the grip | Scout's own right paw wraps the handle to about 0.09 m below the socket; points closer in read as inside the body |
+| What is left | The first frames of the lift (frames 7-11, about 0.13 s) and, in the straight drive, the contact: with two paws on the handle, Scout's short arms and wrist range put the paws near the belly when the bat is upright, so the bat brushes the front leg and belly. The other strokes and `call_no` are not yet redone |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

@@ -243,6 +243,14 @@ function betweenBalls(S, C, sw, clip, time, after) {
   return cur === base && S.phase !== 'done' ? null : cur;
 }
 const STANCE_FWD = 0.35, STUMP_CLEAR = 0.12, _sv = new THREE.Vector3();
+// the stroke's pace (Nelson 2026-10-24: "hitting a shot seems to slow down, then play really late"): the backlift (cover_drive's opening)
+// rose at 0.6x to 0.35 s and held there until the swing; the stroke clip then jumped to tc - 0.35 and played that over the swing's
+// 0.2 s (1.8x), then 1.0x after the contact. Now the backlift reaches its top at the swing the ball asks for (at most the clip's own
+// pace), the downswing runs from where the backlift is to the contact frame at one rate, and the follow-through eases back to 1.0x over
+// FOLLOW_EASE s. BACKLIFT_TOP: the batting paw's highest point before contact in each clip (clip s; scratch FK of scout_clips_cricket.glb)
+const BACKLIFT_TOP = { cover_drive: 0.533, straight: 0.533, ondrive: 0.5, pull: 0.533, cut: 0.533, fdef: 0.467, bdef: 0.267, slog: 0.5, hook: 0.533, bpunch: 0.367, flick: 0.367, glance: 0.5, latecut: 0.667 };
+const FOLLOW_EASE = 0.25, SHIFT_MAX = 0.45; // the follow-through's ease to the clip's pace (s); the most the root moves toward the contact (m, the Smash cap)
+const downFrom = (clip, tc) => Math.min(tc - 0.2, Math.max(tc - 0.4, BACKLIFT_TOP[clip] ?? tc - 0.3)); // a downswing of 0.2 to 0.4 s of clip
 // how far (m) the batter's feet or bat reach past the line STUMP_CLEAR in front of the stumps, near the stumps (0 when clear). Three's
 // y is minus the sim's y, so the batting stumps' face is at y = -stumpsY and the bowler's side is +y
 function stumpOverlap(C, clear = STUMP_CLEAR) {
@@ -260,24 +268,33 @@ function updateBatter(G, S, C, dt) {
   // half a metre behind it, 0.36 m from the stumps, and a back-foot stroke took him into them)
   const stance = scout.group.position; let x = stance.x, y = stance.y + STANCE_FWD, clip = 'bat_stance', time = null, contact = null, warp = false, own = false;
   const done = batterDone(S), out = outReact(S, done);
+  if (bm.blS !== S) { bm.blS = S; bm.bl = 0; } // the backlift's clip time this ball (the downswing starts from it)
   if (out) { const p = batter.holder.position; placeRabbit(batter, { x: p.x, y: p.y, z: 0 }, bm.heading); animate(batter, dt, { clip: out.clip, time: out.time }); { const o2 = stumpOverlap(C, 0.10); if (o2 > 0) { placeRabbit(batter, { x: p.x, y: p.y + o2, z: 0 }, bm.heading); animate(batter, 0, { clip: out.clip, time: out.time }); } } bm.pos = { x: p.x, y: p.y };
     faceMood(batter, dt, 'sad'); window.__batterDbg = { clip: out.clip, time: out.time, cur: batter.cur, tick: S.tick }; return; } // where he stands, running or not
   if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runSt.heading; return; } // running between the wickets
 
   if (sw) {
-    clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz, pre = Math.min(tc, 0.35);
+    clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz;
     const P = G.predFor(b.hx, sw), cr = P && P.cross; // stand where the clip's own contact point meets the planned contact
     // mechanics X2 (the Smash contactOf pattern): the clip's contact frame lands on the real contact (the hit's tick once it exists, the
     // predicted crossing before), not on the swing's planned end, so a timing error no longer shifts the bat; the warp aims at the contact
     // point, and a play-and-miss is not warped onto the passing ball
     const cTick = S.hit ? S.hit.tick : cr ? cr.tick : sw.tick + dur * hz, dc = Math.max(0.05, (cTick - sw.tick) / hz), miss = !S.hit && S.tick > cTick + 2;
-    time = el < dc ? (tc - pre) + (el / dc) * pre : tc + (el - dc);
+    // the downswing starts where the backlift was at the swing (its share of the way to the top), at one rate r to the contact frame
+    if (bm.swing !== sw) { bm.swing = sw; const top = downFrom(clip, tc), bt = BACKLIFT_TOP.cover_drive; bm.s0 = top * Math.min(1, (bm.bl || 0) / bt); }
+    const s0 = Math.min(bm.s0, tc - 0.05), r = (tc - s0) / dc, e = el - dc;
+    time = e < 0 ? s0 + r * el : tc + (e < FOLLOW_EASE ? r * e + (1 - r) * e * e / (2 * FOLLOW_EASE) : (r + 1) * FOLLOW_EASE / 2 + (e - FOLLOW_EASE));
     if (Math.abs(time - tc) < 0.25 && !miss) { const hp = S.hitAt; contact = hp ? t3(hp.x, hp.y, hp.z) : cr ? t3(cr.x, cr.y, cr.z ?? S.ball.z) : null; warp = !!contact; }
+    // the step to the ball: the root moves toward where the clip's contact point meets the ball over the downswing (it was 78 percent
+    // of the way on the stroke's first frame, a 0.25 m jump), at most SHIFT_MAX; the arms' warp reaches the rest
     if (cr && cm.contact_point_gltf) { placeRabbit(batter, stance, heading); batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp);
-      const tgt = t3(cr.x, cr.y, 0), k = Math.min(1, Math.max(0, time / Math.max(0.01, tc - 0.15))), u = k * k * (3 - 2 * k); x += (tgt.x - _cp.x) * u; y += (tgt.y - _cp.y) * u; }
+      const tgt = t3(cr.x, cr.y, 0), k = Math.min(1, Math.max(0, (time - s0) / Math.max(0.01, tc - 0.05 - s0))), u = k * k * (3 - 2 * k);
+      let sx = tgt.x - _cp.x, sy = tgt.y - _cp.y; const sl = Math.hypot(sx, sy); if (sl > SHIFT_MAX) { sx *= SHIFT_MAX / sl; sy *= SHIFT_MAX / sl; } x += sx * u; y += sy * u; }
   } else if (b.leave && hasClip(batter, 'leave')) { const ev = (meta.clips.leave.events || {}).ball_passes || { time: 0.63 }, P = G.predFor(b.hx), pass = P && P.cross ? P.cross.tick : b.leave.tick + 0.5 * hz;
     clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
-  else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { clip = 'cover_drive'; time = Math.min(0.35, Math.max(0, (S.tick - S.releaseTick) / hz + 0.15) * 0.6); } // the backlift as the bowler lets go
+  else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { // the backlift as the bowler lets go, at the top when the swing is due
+    const P = G.predFor(b.hx), tSw = P && P.cross ? P.cross.tick / hz - Sim.swingDur(C, 0.9, b.kit) : S.releaseTick / hz + 0.35, t0 = S.releaseTick / hz - 0.15, top = BACKLIFT_TOP.cover_drive;
+    clip = 'cover_drive'; time = bm.bl = Math.min(top, Math.max(0, S.tick / hz - t0) * Math.min(1, top / Math.max(0.05, tSw - t0))); }
   const after = S.phase === 'done' && reactStart ? (performance.now() - reactStart) / 1000 : 0; // a six: the bat goes up once the stroke has finished
   const mv = betweenBalls(S, C, sw, clip, time, done); if (mv) { clip = mv.clip; time = mv.time; contact = null; warp = false; own = true; }
   // back to his mark at the next ball: a walk (the bat carried) from where the last ball left him (the stroke steps him toward the ball;

@@ -227,7 +227,7 @@
   // v19 contact feel, scaled by the collision's quality: middled = short freeze + firm camera kick; edge = tiny tick + handset buzz.
   function contactFeel(S) { const D = S.debug || {}, col = D.collide, now = performance.now(); const edge = /EDGE/.test(D.contact || ''), def = /defence/.test(D.shot || '');
     const q = def ? 0.15 : edge ? 0.25 : col ? Math.max(0, Math.min(1, (col.e / 0.5) * (D.batSpeedF || 0) * Math.min(1, (D.exitSpeed || 0) / 34))) : 0.3;
-    G.hitstopUntil = now + (def ? 0 : edge ? 22 : 18 + 52 * q * q); G.camKick = { t0: now, amp: def ? 0.004 : edge ? 0.01 : 0.006 + 0.03 * q * q, edge };
+    G.hitstopUntil = now + (def ? 0 : edge ? 22 : 12 + 28 * q * q); /* a middled shot: 12 to 40 ms (was up to 70: with the sim at 0.06x the ball and the bat stopped for four frames, "slow down, then play really late", Nelson 2026-10-24) */ G.camKick = { t0: now, amp: def ? 0.004 : edge ? 0.01 : 0.006 + 0.03 * q * q, edge };
     if (navigator.vibrate && !G.attract && (!navigator.userActivation || navigator.userActivation.hasBeenActive) && (edge || q > 0.8)) try { navigator.vibrate(edge ? [14, 22, 10, 18, 6] : 18); /* QA X1: never in the demo innings behind the title, no vibrate(0) */ } catch (e) {} G.contactQ = q; }
   function makeFeedback(S) {
     const d = S.debug, sw = S.bat.swing, lines = []; let col = '#fff';
