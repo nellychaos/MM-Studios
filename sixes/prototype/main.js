@@ -65,8 +65,8 @@
   // keeps the tick it was applied at, so replay.js replays it unchanged. Footwork and running apply at once (callers read the bat after).
   const pend = []; let inStep = false;
   function send(ev, at) { if (!G.S) return; if (ev.type !== 'swing' || inStep || !C.timeScale) return apply(ev); pend.push({ S: G.S, at: at ?? performance.now(), tick: null, ev }); }
-  // the React scheme (shotinput.js reactFlick): the flick is the shot. The tutorial's lessons teach the drag, so they keep the Flick scheme
-  const schemeNow = () => G.scheme === 'react' && !(window.__tutorial && window.__tutorial.active && window.__tutorial.active()) ? 'react' : G.scheme === 'react' ? 'flick' : G.scheme;
+  // the React scheme (shotinput.js reactFlick): the flick is the shot. The first match and the tutorial's lessons teach the drag, so they keep the Flick scheme
+  const schemeNow = () => G.scheme === 'react' && G.mode !== 'guided' && !(window.__tutorial && window.__tutorial.active && window.__tutorial.active()) ? 'react' : G.scheme === 'react' ? 'flick' : G.scheme; // the first match and the Nets lessons teach the drag
   function reactCommit(d, r) { d.react = r; G.reactLock = G.S; // the flick's swing carries the footwork (sim v28); the keys and the pad no longer move it for this ball
     if (G.hip) Object.assign(G.hip, { x: r.hips.hx, o: r.hips.open, sx: r.hips.hx, so: r.hips.open });
     G.aimAtSwing = Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI; G.lastFlick = null; G.lastCell = r.cell; G.reactShow = { label: r.label, t: performance.now(), at: d.start.slice() }; G.reactInfo = r.info;
