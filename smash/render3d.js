@@ -367,6 +367,22 @@ function holdArms(pl, on, dt, stroke) {
     if (clip) for (const tr of clip.tracks) { const [b, prop] = tr.name.split('.'); if (prop === 'quaternion' && (ARM_R.includes(b) || ARM_L.includes(b) || TORSO.includes(b))) pl.armPose[b] = new THREE.Quaternion().fromArray(tr.values, 0); } }
   for (const [list, w] of [[TORSO, ARM_W.torso], [ARM_R, ARM_W.R], [ARM_L, ARM_W.L]]) for (const n of list) { const b = pl.root.getObjectByName(n), q = pl.armPose[n]; if (b && q) b.quaternion.slerp(q, w * m.armW); }
 }
+// clay marks (venue3d.js draws them): a print where a foot comes down while the player moves (the toe below 5 cm after it was above 7.5),
+// at the middle of the foot and turned the way it points; and one streak per slide, growing from where it began to where he is.
+// From the drawn feet, so the prints follow the steps (the walk back between points too), never one a frame
+const STEP = { down: 0.05, up: 0.075, moving: 0.25 }, _s1 = new THREE.Vector3(), _s2 = new THREE.Vector3(); let markId = 0;
+function clayMarks(pl, G, sp, name) {
+  const vis = G.vis, B = pl.rt && pl.rt.bones, fs = pl.fs = pl.fs || { L: { down: true }, R: { down: true } }; if (!B) return;
+  if (!vis.steps) vis.steps = [];
+  const sliding = name === 'slide';
+  for (const f of ['L', 'R']) { const toe = B['toe' + f], ft = B['foot' + f], s = fs[f]; if (!toe || !ft) continue; const tp = toe.getWorldPosition(_s1);
+    if (!s.down && tp.y < STEP.down) { s.down = true;
+      if (sp > STEP.moving && !sliding) { const fp = ft.getWorldPosition(_s2); vis.steps.push({ id: ++markId, x: (tp.x + fp.x) / 2, y: -(tp.z + fp.z) / 2, ang: Math.atan2(tp.x - fp.x, tp.z - fp.z) }); if (vis.steps.length > 300) vis.steps.splice(0, 100); } }
+    else if (s.down && tp.y > STEP.up) s.down = false; }
+  const h = pl.holder.position;
+  if (sliding) { if (!pl.slideMark || pl.slideMark.done) pl.slideMark = vis.slide = { id: ++markId, x0: h.x, y0: -h.z, x1: h.x, y1: -h.z }; else { pl.slideMark.x1 = h.x; pl.slideMark.y1 = -h.z; } }
+  else if (pl.slideMark) pl.slideMark.done = true;
+}
 function updatePlayer(pl, P, S, st, ov, dt) {
   const G = st.G, hz = C.hz, now = st.now, vis = G.vis[pl.who] || {}, mood = G.vis.mood[pl.who], mt = mood ? (now - mood.t0) / 1000 : 9, m = pl.mv;
   // movement runs on sim time (slow motion and pause stop the feet too); the walk round the net at the change of ends on real time
@@ -462,6 +478,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   }
   pl.miss = pl.rt.apply(dt, { clip: rigClip, time, contactTarget: contact, handTargets: hands, lookTarget: lookAt, warp: !!(contact || hands) && !R.noWarp, look: !!lookAt && !rigClip && !R.noLook, springs: true });
   setShout(pl, shout);
+  if (st.surface === 'clay') clayMarks(pl, st.G, sp, name); // the court marks follow the drawn feet
   // face: focus in play, happy or sad after a point, blink now and then
   if (pl.face && pl.face.morphTargetDictionary) {
     const d = pl.face.morphTargetDictionary, inf = pl.face.morphTargetInfluences, set = (k, v) => { if (d[k] != null) inf[d[k]] += (v - inf[d[k]]) * 0.25; };
