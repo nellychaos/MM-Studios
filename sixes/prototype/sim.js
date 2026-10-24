@@ -645,8 +645,10 @@
         marg[e] = groundMargin(P, e); const w = outOfGround(P, e), m = w ? w.short : -1 + (e === end ? 0.01 : 0); if (m > best) { best = m; end = e; } } }
     // v26.3: a shy at the stumps only on a genuine run-out chance (a batter projected within chanceM of making ground when it arrives);
     // otherwise the ball goes back to the keeper / bowler on the full or one bounce, gloves height, and cannot become an overthrow
-    const atStumps = marg[end] > -C.fieldErr.chanceM;
+    let atStumps = marg[end] > -C.fieldErr.chanceM, risk = null;
+    if (atStumps) { risk = shyRisk(S, F, end, arrive(end), marg[end]); atStumps = risk.go; } // v27: and only when the chance is worth the risk
     const TE = throwError(S, F, end, arrive(end), atStumps); // v19: throw accuracy, collection delay, backer-up
+    if (risk) TE.rec.risk = risk.rec;
     R.gatherTick = S.tick; R.throwEnd = end; R.throwTick = S.tick + Math.round((arrive(end) + TE.delay) * C.hz); R.throwArrive = tSince + arrive(end); R.throwFrom = [+F.x.toFixed(2), +F.y.toFixed(2)];
     // advance the runners to the throw's arrival (same integrator as live play), recording the track the renderer replays
     const gTick = S.tick; while (S.tick < R.throwTick) { S.tick++; stepRunners(S, 1 / C.hz); } S.tick = gTick; // ball/fielder state stays at the gather; the track runs on to the throw's arrival
@@ -690,6 +692,17 @@
       S.fielders.forEach((G, j) => { if (G === F || j === 0 || G.close || (b && j === b.i)) return; const t = Math.hypot(hx - G.x, hy - G.y); if (t < bt) { bt = t; helper = { name: G.n, i: j, to: [+hx.toFixed(2), +hy.toFixed(2)] }; } }); }
     return { delay, off, kind, backer, helper, ux, uy, endY, dist, tArr, oneBounce, reach, fumble, thrower: i, rec: { kind, target: atStumps ? 'stumps' : 'return', off: +off.toFixed(2), sigma: +sig.toFixed(2), ...(oneBounce ? { bounce: 1 } : {}), ...(wild ? { wild: true } : {}), ...(fumble ? { collectorFumble: true } : {}) } };
   }
+  // v27 the fielder weighs a shy before he throws (Nelson 2026-10-24: "a fielder should decide the risk of throwing before doing so"): the
+  // run-out chance (how near the batter is to his ground when the ball arrives, and a clean take at the stumps) against the overthrows a
+  // miss gives away (his distance and so his accuracy, a shy that gets away, a fumbled take; a backer-up in place or not; the runs the
+  // batters could steal). He shies only when the wicket is worth the risk; else a return to the gloves (never an overthrow)
+  function shyRisk(S, F, end, tArr, margin) {
+    const C = S.C, E = C.fieldErr, T = throwError(S, F, end, tArr, true), thK = 1 + (errK(S) - 1) * (E.thrTierShare ?? 1);
+    const sig = (E.thrBase + E.thrPerM * T.dist) * thK / skillOf(S, T.thrower) * (F.misfielded ? E.thrRushedMul : 1);
+    const pBeat = 2 * (1 - normCdf(T.reach / sig)) + (E.wildP ?? 0) * thK + E.collectFumble * thK, pClean = 1 - 2 * (1 - normCdf(E.collectR / sig));
+    const pOut = clamp(1 + margin / E.chanceM, 0, 1) ** 2 * pClean, backed = !!(T.backer && T.backer.inPlace), stolen = backed ? E.riskStolenBacked : E.riskStolenOpen;
+    return { go: pOut * E.riskWicketRuns >= pBeat * stolen, rec: { pOut: +pOut.toFixed(3), pBeat: +pBeat.toFixed(3), backed, go: pOut * E.riskWicketRuns >= pBeat * stolen } }; }
+  function normCdf(x) { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x >= 0 ? 1 - p : p; }
   // v26.3 ball beat the collector at the stumps. Physics: a clean miss keeps the throw's arrival speed (less after a bounce), a fingertip
   // takes most of the pace off, a fumble just spills. The line backer-up gets to it if he is in place and can cover the lateral error; any
   // other fielder in the line can cut it off. It reaches the rope only if nobody can and it really rolls that far. Batters run an extra

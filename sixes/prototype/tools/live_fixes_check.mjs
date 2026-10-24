@@ -7,6 +7,8 @@
 // 2026-10-24 (his next list):
 //   appeal    (1) leaves to spin and pace: never stumped off a leave; an appeal only for an LBW (or not out on the umpire's call)
 //   menus     (live sixes-768169f) pressing a tab (the open one too) never drops the dark behind the menu, not even for a frame
+//   throws    (live sixes-768169f) a shy at the stumps never stops dead there: past the stumps line the ball goes on (into the collector's
+//             gloves, on as an overthrow, or off the stumps after a direct hit, which knocks the wicket at the striker's end)
 //   nonstriker   (live sixes-768169f) the non-striker leaves his ground after a hit only when a run is likely (the ball past the ring),
 //             is back behind his line at the end of every ball, and never drifts out ball by ball
 //   fielding  (2, 3) a fielder with the ball in his hands looks up and away from it (the throw's target, or up the pitch); a ball with
@@ -105,6 +107,25 @@ const CHECKS = {
     const back = document.querySelector('#ss-ui [data-act="back"], #ss-ui .mms-appbar__back'); if (back) { tab('practice').click(); await w(300); const b = document.querySelector('#ss-ui [data-act="back"], #ss-ui .mms-appbar__back'); if (b) { b.click(); await watch('back'); } }
     if (bad) fail(bad + '/' + frames + ' frames without the dark behind the menu: ' + where.join(' | '));
     out.notes.push(frames + ' frames'); return out; })()` },
+  throws: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir, BM = window.__ballMesh, ST = window.__stumps; let shies = 0, hits = 0; const seen = [], hows = {};
+    M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
+    const gaps = [[0.8, -0.55], [-0.8, -0.5], [0.55, -0.85], [-0.5, -0.85], [0.4, -0.9]];
+    for (let b = 0; b < 36 && (shies < 5 || !hits); b++) { const [ax, ay] = gaps[b % gaps.length]; for (let i = 0; i < 4000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      const S = G.S; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax, ay, speed: 0.6 });
+      const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.6, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let called = false;
+      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
+      { const k = S.result.how.split(' (')[0] + (FD.plan && FD.plan.shy ? ' shy' : ''); hows[k] = (hows[k] || 0) + 1; }
+      const P = FD.plan; if (P && P.shy && P.throwTo) { shies++; const A = [P.throwTo[0], P.throwTo[1]], t0 = performance.now(); let tA = null, after = null, bail = 0;
+        const bails = ST.bodies.filter(x => x.kind === 'bail');
+        while (performance.now() - t0 < 3200) { const bx = BM.position.x, by = -BM.position.y; if (tA === null && Math.hypot(bx - A[0], by - A[1]) < 0.3) tA = performance.now();
+          if (tA !== null && after === null && performance.now() - tA > 400) after = Math.hypot(bx - A[0], by - A[1]);
+          for (const q of bails) bail = Math.max(bail, Math.hypot(q.p.x - q.rest.p.x, q.p.y - q.rest.p.y, q.p.z - q.rest.p.z)); await frame(); }
+        const how = S.result.how.split(' (')[0]; seen.push(how + (P.hit ? ' hit' : '') + ' ' + (after === null ? 'never at the stumps' : after.toFixed(1) + ' m on'));
+        if (tA === null) fail('shy ' + shies + ' (' + how + '): the ball never reached the stumps line'); else if (after < 0.5) fail('shy ' + shies + ' (' + how + '): the ball stopped at the stumps (' + after.toFixed(2) + ' m on after 0.4 s)');
+        if (P.hit && A[1] > 0) { hits++; if (bail < 0.3) fail('a direct hit at the striker end left the bails on'); } }
+      window.__newBall && window.__newBall(); await w(300); }
+    if (shies < 3) fail('only ' + shies + ' shies (' + JSON.stringify(hows) + ')'); out.notes.push(seen.join(', ') + ' ' + JSON.stringify(hows)); return out; })()` },
   nonstriker: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
     const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
     const C = window.__getC(), cy = -C.stumpsY + (C.crease || 1.22), ns = window.__castDir.ns, v = new (window.__r3scene.position.constructor)(), recs = [];

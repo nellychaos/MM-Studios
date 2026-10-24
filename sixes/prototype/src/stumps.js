@@ -14,7 +14,7 @@ export function createStumps(THREE, scene, C0, t3, toon) {
   const sy = C0.stumpsY; const rest = t3(0, sy, 0);
   const st = [-1, 0, 1].map(i => { const b = mk(stGeo, 0.65, L, new V3(0, 0, 1), 'stump'); b.rest.p.set(rest.x + i * hw, rest.y, L / 2 - 0.0); return b; });
   const bl = [-0.5, 0.5].map(i => { const b = mk(bailGeo, 0.012, hw + 0.01, new V3(1, 0, 0), 'bail'); b.rest.p.set(rest.x + i * hw, rest.y, L + 0.012); return b; });
-  function reset() { for (const b of bodies) { b.p.copy(b.rest.p); b.q.identity(); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.free = false; b.wake = 0; b.lean = null; sync(b); } fx = null; }
+  function reset() { ext = null; for (const b of bodies) { b.p.copy(b.rest.p); b.q.identity(); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.free = false; b.wake = 0; b.lean = null; sync(b); } fx = null; }
   function sync(b) { b.mesh.position.copy(b.p); b.mesh.quaternion.copy(b.q); }
   const h = (a, k) => { let x = Math.imul((a >>> 0) ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(k + 7, 0xC2B2AE35); x ^= x >>> 15; x = Math.imul(x, 0x2C1B3C6D); x ^= x >>> 13; return (x >>> 0) / 4294967296; };
   const tmp = new V3(), tmp2 = new V3(), ax = new V3(), dq = new Q();
@@ -36,17 +36,18 @@ export function createStumps(THREE, scene, C0, t3, toon) {
         b.v.x *= 0.9; b.v.y *= 0.9; b.w.multiplyScalar(0.94); } }
     if (b.p.z < 0.05 && b.v.lengthSq() < 0.02 && b.w.lengthSq() < 0.2) { b.v.set(0, 0, 0); b.w.multiplyScalar(0.5); }
   }
-  let fx = null, lastS = null;
+  let fx = null, lastS = null, ext = null; // ext: a direct hit from a throw (a run-out at this end), set by the field (fielders.js knock)
   // hit-stop curve on real time since impact: brief slow, near-freeze (the "pause"), then ramp back to full speed
   function curve(r) { if (r < 0.08) return 0.3; if (r < 0.6) return 0.03; const k = Math.min(1, (r - 0.6) / 0.75); return 0.03 + 0.97 * k * k * (3 - 2 * k); }
   reset();
   return {
     reset, bodies, get fx() { return fx; },
+    knock(S, impact) { if (S === lastS && !fx) ext = { S, impact }; }, // a throw's direct hit (no slow motion; the field draws its ball)
     update(S, C, dt, live) {
       if (S !== lastS) { lastS = S; reset(); }
-      const out = { ts: 1, ball: null };
-      if (!live || !S || !S.result || S.result.how !== 'BOWLED' || !S.result.impact) return out;
-      if (!fx) { const I = S.result.impact, seed = S.seed, vin = new V3(I.vx, -I.vy, I.vz), sp = vin.length(), dir = vin.clone().normalize();
+      const out = { ts: 1, ball: null }, bowled = !!(S && S.result && S.result.how === 'BOWLED' && S.result.impact), hitI = bowled ? S.result.impact : ext && ext.S === S ? ext.impact : null;
+      if (!live || !S || !hitI) return out;
+      if (!fx) { const I = hitI, seed = S.seed, vin = new V3(I.vx, -I.vy, I.vz), sp = vin.length(), dir = vin.clone().normalize();
         const hitX = t3(I.x, sy, 0).x, z = Math.min(L - 0.02, Math.max(0.05, I.z)), reach = R + 0.036 + 0.006; // the ball (radius 0.036) meets a stump within reach of its axis
         // each stump the ball meets takes a share of its momentum (a ball between two stumps meets both); the share's speed decides:
         // over RIP m/s the stump is torn out and cartwheels (the higher the hit, the more spin); under it, knocked back to a lean in the ground
@@ -60,12 +61,12 @@ export function createStumps(THREE, scene, C0, t3, toon) {
         fx = { t: 0, real: 0, k, seed, shares, ball: { p: t3(I.x, I.y, I.z), v: vin.clone().multiplyScalar(-0.12).add(new V3((h(seed, 2) - 0.5) * 3, -sp * 0.05, 1.2)) }, pend: [] };
         bl.forEach((b, i) => { const u = h(seed, 20 + i), w = h(seed, 30 + i); b.free = true; b.v.copy(dir).multiplyScalar(2.2 + 2.5 * u); b.v.z = 3.4 + 2.2 * w; b.v.x += (i ? 1 : -1) * (0.6 + u); b.w.set((w - 0.5) * 40, (u - 0.5) * 30, 25 + 25 * w); });
       }
-      fx.real += dt; const ts = curve(fx.real); out.ts = ts; const sdt = dt * ts;
+      fx.throw = !bowled; fx.real += dt; const ts = fx.throw ? 1 : curve(fx.real); out.ts = ts; const sdt = dt * ts;
       for (let i = fx.pend.length - 1; i >= 0; i--) { const P = fx.pend[i]; if (fx.t >= P.t) { impulse(P.b, P.J, new V3(P.b.p.x - 0.01, P.b.p.y, P.z)); fx.pend.splice(i, 1); } }
       const n = Math.max(1, Math.ceil(sdt / 0.004)); for (let s = 0; s < n; s++) for (const b of bodies) step(b, sdt / n);
       fx.t += sdt; const B = fx.ball; B.v.z -= g * sdt; B.p.addScaledVector(B.v, sdt); if (B.p.z < 0.036) { B.p.z = 0.036; B.v.z = Math.abs(B.v.z) * 0.4; B.v.x *= 0.8; B.v.y *= 0.8; }
       for (const b of bodies) sync(b);
-      out.ball = [B.p.x, -B.p.y, B.p.z]; return out;
+      if (!fx.throw) out.ball = [B.p.x, -B.p.y, B.p.z]; return out;
     }
   };
 }

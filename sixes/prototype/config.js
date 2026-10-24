@@ -157,6 +157,7 @@
       // (thrTierShare of tierK); wildP of shies get away (wildSig m). The collector moves up to collectMoveMax m to the line; longer than flatThrowM comes in on one bounce (bounceKeep).
       // Beaten collector: clean miss / fingertip (tipKeep pace) / fumble spill (spillV). Line backer backDist beyond the stumps covers
       // backerReach + his run (≤ backerMoveMax); others cut off after lineReactS. Extra runs only if safe: overSafeS margin, overRunS per run.
+      riskWicketRuns: 6, riskStolenOpen: 2, riskStolenBacked: 0.3, // v27 the shy's risk (sim.js shyRisk): a wicket is worth this many runs; the runs a miss gives away, open or backed up
       chanceM: 2.5, thrTierShare: 0.06, wildP: 0.045, wildSig: 4.5, retBase: 0.25, retPerM: 0.012, retFumble: 0.004, retFumbleDelay: 0.5,
       collectMoveMax: 0.8, collectReactS: 0.35, collectMoveV: 2.5, flatThrowM: 32, bounceKeep: 0.65,
       tipR: 0.6, tipKeep: [0.3, 0.6], tipDevDeg: 35, spillV: [1.5, 4.0], backerMoveMax: 6, lineReactS: 0.3, overSafeS: 1.0

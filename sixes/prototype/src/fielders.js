@@ -536,10 +536,15 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (f.shadow) { f.shadow.position.set(f.group.position.x, f.group.position.y, 0.02); const hipW = V(); ((f.rig && f.rig.bones.hips) || f.bones.hips).getWorldPosition(hipW); f.shadow.position.x = hipW.x; f.shadow.position.y = hipW.y; f.shadow.scale.setScalar(1 + (f.group.position.z > 0.05 ? 0.1 : 0)); }
       if (isActor && S.phase === 'done' && (extra.holdBall || extra.throw)) {
         const hand = handWorld(f, 'R');
-        if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, end = t3(tx, ty, plan.shy === false ? 1.1 : 0.9); const start = f.act.relPos || (f.act.relPos = hand.clone());
+        if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, end = t3(tx, ty, plan.shy === false ? 1.1 : (plan.shyZ ?? 0.9)); const start = f.act.relPos || (f.act.relPos = hand.clone()), spd = plan.throwSpeed || C.throwSpeed;
           const flight = start.distanceTo(end) / (plan.throwSpeed || C.throwSpeed), u = clamp(st / flight, 0, 1); ballOverride = start.clone().lerp(end, u); ballOverride.z += Math.sin(Math.PI * u) * (plan.shy === false ? Math.min(6, start.distanceTo(end) * 0.1) : Math.min(4, start.distanceTo(end) * 0.06)); // a return: gloves height, a higher arc
           const OT = plan.overthrow; if (OT && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), v0 = OT.v0 || C.throwSpeed * C.fieldErr.passKeep, a = C.rollDecel, Dm = OT.boundary ? 1e9 : OT.rollM != null ? OT.rollM : 5, /* v26.3: sim gives the pace past the stumps and where it was stopped */ tt = Math.min(st - flight, v0 / a), D = Math.min(Dm, v0 * tt - 0.5 * a * tt * tt);
-            ballOverride = end.clone().addScaledVector(dir, Math.max(0, D)); ballOverride.z = 0.05; } }
+            ballOverride = end.clone().addScaledVector(dir, Math.max(0, D)); ballOverride.z = 0.05; }
+          else if (plan.shy && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), tt = st - flight; // past the stumps line: never stopped dead in the air there
+            if (plan.hit) { // a direct hit: the wicket is broken (the striker's end has the physics stumps), the ball deflects on with a fifth of its pace
+              if (!f.act.knocked) { f.act.knocked = true; if (ty > 0 && window.__stumps && window.__stumps.knock) window.__stumps.knock(S, { x: tx, y: ty, z: plan.shyZ, vx: dir.x * spd, vy: -dir.y * spd, vz: 0 }); }
+              const v0 = spd * 0.2, a = C.rollDecel, tq = Math.min(tt, v0 / a); ballOverride = end.clone().addScaledVector(dir, v0 * tq - 0.5 * a * tq * tq); ballOverride.z = Math.max(0.04, plan.shyZ - 4.9 * tt * tt); }
+            else { const into = Math.min(1, tt / 0.12); ballOverride = end.clone().addScaledVector(dir, 0.9 * into); ballOverride.z = lerp(end.z, 0.7, into); } } } // by the stumps and on into the collector's gloves
         else if (extra.holdBall) { const hL = handWorld(f, 'L'); ballOverride = act && /catch|Catch|keeper/.test(act.kind) ? hand.clone().lerp(hL, 0.5) : hand; }
       }
       if (keeper && extra.kBall) ballOverride = t3(extra.kBall[0], extra.kBall[1], Math.max(0.058, extra.kBall[2])); else if (keeper && extra.kHold) ballOverride = handWorld(f, 'R').lerp(handWorld(f, 'L'), 0.5);

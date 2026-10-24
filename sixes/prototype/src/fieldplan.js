@@ -11,7 +11,7 @@ export function planBall(Sim, S) {
   const C = S.C, T = cloneS(S), track = [], ftrack = []; let n = 0;
   while (T.phase !== 'done' && n < 25 * C.hz) { Sim.step(T); n++; if (T.tick % 4 === 0 || T.phase === 'done') { track.push([T.tick, T.ball.x, T.ball.y, T.ball.z, T.ball.vx, T.ball.vy, T.ball.vz]); ftrack.push([T.tick, T.fielders.map(f => [f.x, f.y])]); } }
   const r = T.result || { how: 'dead', runs: 0 }, B = T.ball;
-  const m = /CAUGHT \((.+)\)|fielded by (.+)|overthrow.*\((.+)\)/i.exec(r.how); const name = m && (m[1] || m[2] || m[3]);
+  const m = /CAUGHT \((.+)\)|fielded by (.+)|overthrow.*\((.+)\)|RUN OUT \((.+)\)/i.exec(r.how); const name = m && (m[1] || m[2] || m[3] || m[4]); // a run-out names the thrower too
   let actor = name ? T.fielders.findIndex(f => f.n === name) : -1;
   const plan = { finishTick: T.tick, hitTick: S.hit ? S.hit.tick : T.tick, result: r, actor, kind: 'none', side: 1, ball: [B.x, B.y, B.z], ballV: [B.vx, B.vy, B.vz], track, ftrack, chasers: T.fielders.map(f => f.chase), roles: T.fielders.map(f => f.role), drop: T.drop || null };
   // v19: misfields (sim-decided) and the throw's backer-up / deeper helper / overthrow, for the animator
@@ -39,6 +39,11 @@ export function planBall(Sim, S) {
     // there might be a run"). With the batters running the return keeps the sim's throw speed (its timing); with no run on it is a calm lob
     plan.shy = !caught && !!((r.runPlan && r.runPlan.throwErr && r.runPlan.throwErr.target === 'stumps') || /^RUN OUT/.test(r.how) || r.overthrow);
     if (!plan.shy) plan.throwTo = plan.throwTo[1] > 0 ? [0.35, C.stumpsY + 0.7] : [0.35, -C.stumpsY - 0.7];
+    else { // a shy goes to the stumps line where the sim passes it (its throw error), at the stumps for a run-out (a direct hit), and on
+      // past them (Nelson 2026-10-24: "the ball should either hit the wickets, or go past it ... right now it stops at the wicket")
+      const endY = plan.throwTo[1] > 0 ? C.stumpsY : -C.stumpsY, dx = 0.1 - F.x, dy = endY - F.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+      plan.hit = /^RUN OUT/.test(r.how); const off = plan.hit ? 0 : ((plan.throwErr && plan.throwErr.off) || 0);
+      plan.throwTo = [0.1 - uy * off, endY + ux * off]; plan.shyZ = plan.hit ? 0.4 : 0.75; }
     plan.throwSpeed = plan.shy || r.runPlan ? C.throwSpeed : C.throwSpeed * RETURN_PACE;
   } else if (/FOUR/.test(r.how)) {
     // closest fielder to where the ball crossed the rope: chase + desperate slide that just misses
@@ -52,5 +57,5 @@ export function planBall(Sim, S) {
 export function supportTargets(C, S, plan) {
   // v13: the sim owns every post-contact position (keeper to stumps, small ring adjustments, one backup); the renderer just follows them
   if (!S.hit) return S.fielders.map(() => null);
-  return S.fielders.map(f => (f.chase ? null : [f.x, f.y]));
+  return S.fielders.map(f => (f.chase ? null : f.role === 'stumps' && S.phase === 'done' ? [f.tx, f.ty] : [f.x, f.y])); // the keeper goes on to his stumps after the gather (the sim stops at it), so a throw has him there
 }
