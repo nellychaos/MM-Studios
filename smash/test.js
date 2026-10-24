@@ -483,5 +483,158 @@ for (const opp of ['borg', 'martina', 'steffi']) {
     ok(Tut.hits([14, 14, 474, 182], b) && !Tut.placeCard({ top: 14, left: 14, maxW: 460, zone: Cam.farZone(V, K), measure: () => 168 }).rect.some((v, i) => i === 2 && v > b[0] - 12), 'layout: at 800x600 the old 460 px card covered the server; the placed card ends left of the far end'); }
 }
 
+// ---- progression (PROGRESSION.md, progress.js, core/mm-studios-progress.js): the tour, unlocks, achievements, the fair daily ----
+{ const t0 = Date.now(), PRC = require('../core/mm-studios-progress.js'), PR = require('./progress.js'), fs = require('fs'), path = require('path');
+  const mem = () => { const m = new Map(); const f = (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; f.map = m; return f; };
+  let clock = Date.parse('2026-10-22T09:00:00Z'); const now = () => (clock += 1000);
+  const open = be => PR.open(PRC, { backend: be || mem(), now });
+  const A = id => PR.ACH.find(a => a.id === id);
+  // a match the way game.js plays it: prePoint before each point, the sim, the score, the point facts, then the match facts
+  const zero = () => ({ winners: 0, errors: 0, aces: 0, df: 0 });
+  function playMatch(P, o) {
+    const M = Sc.newMatch(C.formats[o.format], o.first || 0), T = PR.track(), st = zero(), got = [], rand = Sim.rng(o.seed); if (o.start) o.start(M); // a match can start from a set score
+    const drive = o.bot || ((S) => Sim.bot(S, { rand, noiseMs: o.noise ?? 12, read: true, servePower: o.servePower }));
+    let n = 0;
+    while (M.winner == null && n < 700) {
+      PR.prePoint(T, M, Sc);
+      const S = Sim.run(C, { seed: (o.seed * 7919 + n * 104729) >>> 0, opp: o.opp, surface: o.surface, racquet: C.defaultRacquet, strings: C.defaultStrings, tension: C.defaultTension, guides: o.guides || 'intermediate',
+        server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) }, [], S => drive(S, rand), 150);
+      n++; const R = S.result; if (!R) continue;
+      if (R.winner === 'H') { if (R.how === 'ace') st.aces++; else if (R.how === 'winner' || R.how === 'service winner') st.winners++; }
+      else if (R.how === 'double fault') st.df++; else if (!['ace', 'winner', 'service winner'].includes(R.how)) st.errors++;
+      const res = Sc.point(M, R.winner === 'H' ? 0 : 1);
+      got.push(...P.check('point', PR.point(T, S, res)));
+    }
+    const m = PR.match(T, M, st, { surface: o.surface, opp: o.opp, helper: o.guides || 'intermediate', score: M.fmt.tiebreakOnly ? M.points.join('-') : M.sets.map(x => x.join('-')).join(' ') });
+    if (m.won) { P.bump('won', o.surface); P.bump('beat', o.opp); }
+    got.push(...P.check('match', m));
+    return { M, m, got: got.map(a => a.id), T };
+  }
+  // search seeds until a match earns the achievement (each search has a fixed budget, so the test always ends)
+  const hunt = (id, o, tries) => { for (let i = 0; i < tries; i++) { const P = open(), r = playMatch(P, Object.assign({}, o, { seed: (o.seed0 || 1) + i })); if (r.got.includes(id)) return { seed: (o.seed0 || 1) + i, r }; } return null; };
+  // single points from the sim (for the point achievements): drive(S, rand) gives the inputs; Mx sets up the score before the point
+  function huntPoint(id, o, tries) {
+    for (let i = 0; i < tries; i++) {
+      const rand = Sim.rng(9000 + i), M = o.M ? o.M() : null, T = PR.track(); if (M) PR.prePoint(T, M, Sc); else T.pre = { srv: o.server === 'O' ? 1 : 0 };
+      if (o.dfGame) T.dfGame = o.dfGame;
+      const S = Sim.run(C, { seed: (o.seed0 || 31000) + i * 7919, opp: o.opp || 'borg', surface: o.surface || 'hard', guides: o.guides || 'intermediate', racquet: o.racquet || C.defaultRacquet, strings: C.defaultStrings, tension: C.defaultTension,
+        server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : o.server || 'O', side: M ? Sc.sideOf(M) : i % 2 ? 'ad' : 'deuce' }, [], S => o.drive(S, rand), 150);
+      if (!S.result) continue;
+      const res = M ? Sc.point(M, S.result.winner === 'H' ? 0 : 1) : 'point', c = PR.point(T, S, res);
+      if (A(id).test(c)) return { i, c };
+    }
+    return null;
+  }
+
+  // the store: a locked stop cannot be played; stars only go up; the final makes a champion; a new season; save and resume
+  const be = mem(), P = open(be);
+  ok(PR.STOPS.length === 8 && PR.STOPS[7].final && PR.STOPS[7].opp === 'steffi' && new Set(PR.STOPS.map(s => s.opp)).size === 8, 'tour: 7 stops and a final, each opponent once, Steffi Grass in the final');
+  ok(PR.STOPS.every(s => C.opponents[s.opp] && C.surfaces[s.surface] && C.formats[s.format] && PR.GOALS[s.goal]), 'tour: every stop has a real opponent, surface, format and goal');
+  ok(P.stopState('s1') === 'next' && P.stopState('s2') === 'locked' && P.recordStop('s2', { won: true }).gained === 0 && !P.stopRec('s2'), 'tour: stop 1 is open, stop 2 is locked and a win there counts for nothing');
+  let r1 = P.recordStop('s1', { won: false });
+  ok(r1.gained === 0 && P.stopState('s1') === 'next' && !P.stopRec('s1'), 'tour: a loss earns no star and opens nothing');
+  r1 = P.recordStop('s1', { won: true, goal: true, pro: false, best: '7-2' });
+  ok(r1.gained === 2 && r1.opened && r1.opened.id === 's2' && P.stopState('s2') === 'next' && P.stopState('s1') === 'won', 'tour: a win with the goal earns 2 stars and opens stop 2');
+  const r2 = P.recordStop('s1', { won: true, goal: false, pro: true, best: '7-5' });
+  ok(r2.gained === 1 && P.stars('s1') === 3 && P.stopRec('s1').best === '7-2' && !r2.opened, 'tour: a replay adds the missing star, keeps the earlier stars and the first winning score');
+  ok(P.recordStop('s1', { won: false }).gained === 0 && P.stars('s1') === 3, 'tour: a later loss never takes a star away');
+  ok(P.has('bucket') === false && P.unlocked('bucket') === false && P.refresh().some(u => u.id === 'bucket') && P.unlocked('bucket'), 'unlock: winning the Sandwich Invitational earns the bucket hat');
+  for (const s of PR.STOPS.slice(1, 7)) P.recordStop(s.id, { won: true, goal: true, pro: true });
+  const fin = P.recordStop('s8', { won: true, goal: true, pro: true });
+  ok(fin.champion && P.champion() && P.titles() === 1 && P.seasonStars(1) === 24, 'tour: winning the Chompionships makes Scout champion of season 1 with 24 stars');
+  const stopAch = P.check('stop', { champion: true, season: 1 }).map(a => a.id);
+  ok(stopAch.includes('jumbo') && stopAch.includes('teachers_pet'), 'achievements: Jumbo Ears and Teacher\'s pet from the final');
+  ok(['wristbands', 'scrunchie', 'gold', 'champion', 'finalist', 'regular', 'hops', 'shadowfh', 'poker'].every(id => P.unlocked(id)), 'unlocks: the souvenirs, the gold colours, the titles, 6 and 12 star celebrations and the poker face');
+  ok(!P.unlocked('twotime') && !P.unlocked('cream') && !P.unlocked('salute'), 'unlocks: a second title, a streak and drill stars are still to earn');
+  ok(PR.formatFor(PR.STOPS[0], 1) === 'tiebreak' && PR.formatFor(PR.STOPS[0], 2) === 'shortset' && PR.formatFor(PR.STOPS[6], 2) === 'match' && PR.formatFor(PR.STOPS[0], 9) === 'match', 'seasons: each later season is one format longer, best of three at most');
+  ok(P.newSeason() === 2 && P.stopState('s1') === 'next' && P.stopState('s2') === 'locked' && P.stars('s1', 1) === 3, 'seasons: season 2 starts the ladder again and keeps season 1');
+  P.recordStop('s8', { won: true }); ok(P.stopRec('s8') === null && P.titles() === 1, 'seasons: the season 2 final is locked until the stops before it are won');
+  for (const s of PR.STOPS) P.recordStop(s.id, { won: true }); ok(P.titles() === 2 && P.refresh().some(u => u.id === 'twotime') && PR.titleOf(Object.assign(Object.create(P), { wearing: () => 'twotime', titles: () => 3 })) === '3-time champion', 'seasons: a second title earns Two-time champion; a third reads 3-time champion');
+  ok(P.wear('head', 'bucket') && P.wearing('head') === 'bucket' && !P.wear('head', 'nonsense') && P.wear('head', null) && P.wearing('head') === null, 'locker: an unlocked item can be worn and taken off; an unknown one cannot');
+  const Q = open(); ok(!Q.wear('celebrate', 'salute') && Q.wearing('celebrate') === 'leap' && Q.wearing('title') === 'club' && Q.wearing('colours') === 'brown', 'locker: a locked item cannot be worn; the start items are worn by default');
+  P.wear('head', 'visor'); P.wear('celebrate', 'poker'); P.wear('colours', 'gold');
+  const P2 = open(be); ok(JSON.stringify(P2.state()) === JSON.stringify(P.state()) && P2.wearing('head') === 'visor' && P2.season() === 2, 'save and resume: a new page reads the same save (mms.progress.smash)');
+  const kit = PR.scoutKit(P2); ok(kit.items.length === 1 && kit.items[0].kind === 'visor' && kit.items[0].colours.main === PR.COLOURS.gold.main && kit.win.clip === 'idle' && kit.win.face === 'none', 'locker: Scout wears the visor in champion gold and celebrates with a poker face');
+  ok([...be.map.keys()].every(k => k === 'mms.progress.smash'), 'storage: progression writes one key only, mms.progress.smash');
+
+  // merge: two devices (or the device and the server later) join with no conflict
+  { const a = open(), b = open();
+    a.recordStop('s1', { won: true, goal: true }); a.award('feather'); clock += 5000; b.recordStop('s1', { won: true, pro: true }); b.award('feather'); b.award('title_track'); a.bump('beat', 'dusty'); b.bump('beat', 'dusty'); b.bump('beat', 'dusty');
+    a.wear('celebrate', 'leap'); clock += 5000; b.wear('celebrate', 'airsmash');
+    const m = PRC.merge(a.state(), b.state()), m2 = PRC.merge(b.state(), a.state());
+    ok(JSON.stringify(m.tour.stops.s1['1'].stars) === '[1,1,1]' && m.ach.feather.at === a.state().ach.feather.at && m.ach.title_track && m.seen.beat.dusty === 2 && m.wear.celebrate === 'airsmash', 'merge: stars join, the earlier date wins, counters take the higher value, the newer worn items win');
+    const strip = x => JSON.stringify(Object.assign({}, x, { updated: null }));
+    ok(strip(m) === strip(m2) && strip(PRC.merge(m, m)) === strip(m), 'merge: the order does not matter, and merging a copy into itself changes nothing');
+    ok(JSON.stringify(PRC.merge(null, a.state()).tour) === JSON.stringify(PRC.merge(a.state(), PRC.blank('smash')).tour), 'merge: an empty or missing copy changes nothing'); }
+
+  // every achievement trigger. The point ones from single sim points, the match ones from whole bot matches
+  const has = (id, x, how) => ok(!!x, `achievement "${A(id).name}": ${x ? how(x) : 'NOT reached in the search budget'}`);
+  const flatOut = (S, rand) => Sim.bot(S, { rand, noiseMs: 0, servePower: 1, serveFoot: 'flat' });
+  has('mp_ace', huntPoint('mp_ace', { drive: flatOut, guides: 'beginner', M: () => { const M = Sc.newMatch(C.formats.tiebreak, 0); M.points = [6, 2]; M.tbFirst = 0; return M; } }, 120), x => `an ace at 6-2 in a tiebreak ends the match (try ${x.i})`);
+  has('speeding', huntPoint('speeding', { drive: flatOut, server: 'H', guides: 'beginner', opp: 'pete' }, 120), x => `a serve in at ${x.c.serveKmh} km/h`);
+  has('pen_pals', huntPoint('pen_pals', { drive: (S, rand) => Sim.bot(S, { rand, noiseMs: 10, read: true }), opp: 'chomp', surface: 'clay' }, 200), x => `a rally of ${x.c.shots} shots`);
+  has('feather', huntPoint('feather', { drive: (S, rand) => Sim.bot(S, { rand, noiseMs: 8, kind: 'drop', power: 0.3 }), opp: 'dusty', surface: 'clay' }, 300), x => `a drop shot winner (${x.c.shots} shots)`);
+  has('title_track', huntPoint('title_track', { drive: (S, rand) => Sim.bot(S, { rand, noiseMs: 10, read: true }), opp: 'martina', surface: 'grass' }, 400), x => `a ${x.c.kind} winner`);
+  // to the net after every shot (W while the ball goes away), then lob or smash what comes back
+  const netBot = kind => (S, rand) => { const H = S.pl.H, away = S.phase === 'play' && S.lastHitter === 'H' && !Sim.footworkPhase(S, H); const ev = Sim.bot(S, { rand, noiseMs: 10, read: !kind, kind }); return away ? ev.filter(e => e.type !== 'keys').concat([{ type: 'keys', w: 1 }]) : ev; };
+  has('over_top', huntPoint('over_top', { drive: (S, rand) => Sim.bot(S, { rand, noiseMs: 8, kind: 'lob' }), opp: 'martina', surface: 'grass' }, 600), x => `a lob winner over a net player (${x.c.shots} shots)`);
+  // a dive: when Scout cannot reach the ball (the plan says so), the double-tap toward it
+  const diver = (S, rand) => { const H = S.pl.H, ev = Sim.bot(S, { rand, noiseMs: 10, read: true }); if (Sim.footworkPhase(S, H) && H.plan && !H.plan.ok && S.tick > (H.diveUntil || 0) + 60) ev.push({ type: 'dive', dir: H.plan.px > H.x ? 'd' : 'a' }); return ev; };
+  has('floor_show', huntPoint('floor_show', { drive: diver, opp: 'steffi', surface: 'hard', guides: 'beginner' }, 800), x => `Scout dived and won the point (${x.c.how})`);
+  { // the yips: three double faults in one game (a toss and swing that is late on purpose)
+    const late = (S, rand) => Sim.bot(S, { rand, noiseMs: 0, errMs: 150 }).map(e => (e.type === 'swing' && S.phase === 'toss' ? Object.assign({}, e, { kind: 'flat', power: 1 }) : e));
+    let found = null;
+    for (let i = 0; i < 10 && !found; i++) { const M = Sc.newMatch(C.formats.set, 0), T = PR.track(); let df = 0, n = 0;
+      while (M.games[0] + M.games[1] === 0 && n < 40) { PR.prePoint(T, M, Sc); const S = Sim.run(C, { seed: 52000 + i * 131 + n, opp: 'dusty', surface: 'grass', guides: 'elite', server: 'H', side: Sc.sideOf(M) }, [], S => late(S, Sim.rng(i * 50 + n)), 60); n++; if (!S.result) continue;
+        const res = Sc.point(M, S.result.winner === 'H' ? 0 : 1), c = PR.point(T, S, res); if (A('yips').test(c)) { found = { i, c }; break; } } }
+    has('yips', found, x => `${x.c.dfInGame} double faults in one service game`); }
+  has('bagel', hunt('bagel', { opp: 'dusty', surface: 'grass', format: 'tiebreak', noise: 5, guides: 'beginner' }, 60), x => `won ${x.r.M.points.join('-')} against Tim Henmunch`);
+  has('spotless', hunt('spotless', { opp: 'dusty', surface: 'hard', format: 'tiebreak', noise: 5, guides: 'beginner' }, 60), x => `won ${x.r.M.points.join('-')} with no errors and no double faults`);
+  has('ace_stack', hunt('ace_stack', { opp: 'dusty', surface: 'grass', format: 'set', noise: 0, servePower: 0.95, guides: 'beginner' }, 30), x => `${x.r.m.st.aces} aces in a set`);
+  has('rabbit_foot', hunt('rabbit_foot', { opp: 'dusty', surface: 'hard', format: 'tiebreak', noise: 6, guides: 'beginner', start: M => { M.points = [5, 6]; M.log = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]; } }, 40), x => `from 5-6 down (Tim Henmunch's match point), won ${x.r.M.points.join('-')}`);
+  has('no_stab', hunt('no_stab', { opp: 'dusty', surface: 'hard', format: 'tiebreak', noise: 4, guides: 'elite' }, 30), x => `won ${x.r.M.points.join('-')} with the helper Off`);
+  has('net_worth', hunt('net_worth', { opp: 'dusty', surface: 'grass', format: 'set', bot: netBot(), guides: 'beginner' }, 30), x => `${x.r.m.netPoints} points won at the net in one set`);
+  { const Pp = open(); const won = ['grass', 'hard', 'clay'].map((sf, i) => { for (let k = 0; k < 20; k++) { const r = playMatch(Pp, { opp: 'dusty', surface: sf, format: 'tiebreak', seed: 70 + i * 100 + k, noise: 6, guides: 'beginner' }); if (r.m.won) return r.got; } return []; });
+    has('passport', won[2].includes('passport') && Pp.count('won') === 3 ? true : null, () => 'a win on grass, then hard court, then clay; it comes with the third'); }
+  { const Pf = open(); let last = [];
+    for (const opp of PR.STOPS.map(s => s.opp)) for (let k = 0; k < 40; k++) { const r = playMatch(Pf, { opp, surface: 'hard', format: 'tiebreak', seed: 800 + k * 3 + opp.length * 1000, noise: 4, guides: 'beginner' }); if (r.m.won) { last = r.got; break; } }
+    has('full_house', last.includes('full_house') && Pf.count('beat') === 8 ? true : null, () => 'one win against each of the eight opponents; it comes with the eighth'); }
+  { const Ps = open(); ok(Ps.check('drill', { drillStars: 17, drillMax: 27 }).length === 0 && Ps.check('drill', { drillStars: 18, drillMax: 27 }).map(a => a.id).join() === 'salute', 'unlock: 17 drill stars are not enough; 18 earn the volley salute');
+    const Pd = open(), w = Pd.check('drill', { drillStars: 27, drillMax: 27 }); ok(Pd.check('drill', { drillStars: 26, drillMax: 27 }).length === 0 && w.filter(a => a.id === 'whisperer').length === 2 && !open().check('drill', { drillStars: 26, drillMax: 27 }).some(a => a.id === 'whisperer'), 'achievement "Machine whisperer": 26 of 27 drill stars is not enough; 27 earns it and the title');
+    ok(Pd.check('title', { streak: 6 }).length === 0 && Pd.check('daily', { streak: 7 }).some(a => a.id === 'habit') && Pd.unlocked('cream') && !Pd.unlocked('green') && Pd.check('title', { streak: 30 }).some(u => u.id === 'green'), 'achievement "Creature of habit" at a 7-day streak, with the cream colours; court green at 30 days'); }
+  ok(PR.ACH.length === 20 && PR.ACH.filter(a => a.secret).length === 3 && new Set(PR.ACH.map(a => a.name)).size === 20, 'achievements: 20, three of them secret, every name different');
+  const words = [PR.TOUR, ...PR.STOPS.map(s => s.name + ' ' + s.goalText), ...PR.ACH.map(a => a.name + ' ' + a.text), ...PR.UNLOCKS.map(u => [u.name, u.text, u.how].join(' '))].join(' ');
+  ok(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]|!|Magic Markets|\b(bets?|odds|wagers?|gambl\w*|jackpots?|punt\w*|stakes?)\b/iu.test(words), 'progression words: no dashes, emoji, exclamation marks or gambling words');
+  { const N = fs.readFileSync(path.join(__dirname, '..', 'NAMES.md'), 'utf8'); ok([PR.TOUR, ...PR.STOPS.map(s => s.name)].every(n => N.includes(`| ${n} |`)), 'the tour and stop names are in NAMES.md, so names-check checks them'); }
+
+  // the fair daily: no unlock reaches the sim, and progression never touches the daily store
+  const src = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const core = src('../core/mm-studios-progress.js'), mine = src('progress.js'), game = src('game.js');
+  ok(!/\b(Sim|SmashSim)\b|\.(start|progress|save|leave)\(|serverStore|mms\.daily/.test(core.replace(/^\s*\/\/.*$/gm, '')) && !/require\(|\bSim\.|SmashSim|\bmstore\b/.test(mine.replace(/^\s*\/\/.*$/gm, '')), 'fair daily: the progress code never calls the sim or the daily store');
+  const setup = (game.match(/const setup = \{[^;]*\};/) || [''])[0];
+  ok(setup && !/PROG|PR\.|scoutKit|wear/.test(setup), 'fair daily: the sim setup for a point has nothing from the locker or the tour');
+  { // the same ranked daily with an empty save and a full one: the same game, tick for tick
+    const Gm = require('../core/games.js'), T = Gm.today('smash', '2026-10-24'), full = open(); for (const s of PR.STOPS) full.recordStop(s.id, { won: true, goal: true, pro: true }); full.wear('head', 'scrunchie'); full.wear('celebrate', 'airsmash');
+    const runDaily = () => { const M = Sc.newMatch(C.formats.tiebreak, T.firstServer), logs = []; let n = 0;
+      while (M.winner == null && n < 200) { const S = Sim.run(C, { seed: (T.seed + n * 7919) >>> 0, opp: T.opp, surface: T.surface, racquet: C.defaultRacquet, strings: C.defaultStrings, tension: C.defaultTension, guides: 'intermediate', server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) }, [], S => Sim.bot(S, { rand: Sim.rng(n), noiseMs: 12, read: true }), 150); n++; logs.push(S.log.map(e => e.tick + e.type).join()); if (S.result) Sc.point(M, S.result.winner === 'H' ? 0 : 1); }
+      return logs.join('|') + M.points.join('-'); };
+    const empty = runDaily(); global.MMStudiosProgress = PRC; const withFull = runDaily();
+    ok(empty === withFull && full.seasonStars(1) === 24, `fair daily: Daily #${T.no} plays the same with an empty save and a full one (${empty.split('|').length} points)`); }
+  console.log(`(progression checks: ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+}
+
+
+// ---- progression on the Matchday menus (progress.js wired into game.js): the default locker, the quiet ranked awards ----
+{ const PRC = require('../core/mm-studios-progress.js'), PR = require('./progress.js'), fs = require('fs'), path = require('path');
+  const mem = () => { const m = new Map(); return (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; };
+  const P = PR.open(PRC, { backend: mem() }), k0 = PR.scoutKit(P);
+  ok(k0.items.length === 0 && k0.win === null, 'locker: a new save puts nothing on Scout and leaves his own reactions as they were (the leap sets no celebration)');
+  const game = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  ok(/awards\(PROG\.check\('point', PR\.point\(G\.track, S, res\)\), ranked\(\) \|\| res === 'match'\)/.test(game) && /function progMatchOver\(rec\) \{\s*const M = G\.match, quiet = true;/.test(game), 'ranked daily: the point awards are quiet (no toast); the match point and match awards are quiet in every match; the result card shows them');
+  ok(/earnedRows\(\$\('mresultMount'\)/.test(game) && /function showTourResult/.test(game), 'results: the daily result and the tour result show the new awards');
+  ok(/data-tour/.test(game) && /id="s-tour"/.test(html) && html.indexOf('src="../core/mm-studios-progress.js"') > 0 && html.indexOf('src="../core/mm-studios-progress.js"') < html.indexOf('src="progress.js"') && html.indexOf('src="progress.js"') < html.indexOf('src="game.js"'), 'menus: the tour row on Practice opens the tour page; the progress scripts load before game.js');
+  ok(!/\.(start|progress|save|leave)\(/.test((game.match(/---------- progression:[\s\S]*?---------- match flow/) || [''])[0]), 'fair daily: the progression block in game.js never calls the daily store');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
