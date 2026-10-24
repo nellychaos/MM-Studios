@@ -87,7 +87,7 @@ window.runBench = async (o) => {
               if (m[f].y < yMin + 0.0145 && c[f].y < yMin + 0.0145) {
                 const d = Math.hypot(c[f].x - m[f].x, c[f].z - m[f].z) / dtF / 60; // metres per 60 fps frame
                 (res.feet[c.clip] = res.feet[c.clip] || []).push(+d.toFixed(4));
-                if (/^(walk|run|sprint|shuffle_L|shuffle_R)$/.test(c.clip) && c.w > 0.9) (res.move[c.clip] = res.move[c.clip] || []).push([+(d * 60).toFixed(3), +c.sp.toFixed(2), +c.face.toFixed(2), +m.w.toFixed(2), +c.net.toFixed(2), +c.lat.toFixed(2), f === 'toeL' ? 'L' : 'R']);
+                if (/^(walk|run|run_carry|stride|sprint|sprint_carry|backpedal|shuffle_L|shuffle_R)$/.test(c.clip) && c.w > 0.9) (res.move[c.clip] = res.move[c.clip] || []).push([+(d * 60).toFixed(3), +c.sp.toFixed(2), +c.face.toFixed(2), +m.w.toFixed(2), +c.net.toFixed(2), +c.lat.toFixed(2), f === 'toeL' ? 'L' : 'R']);
               }
             }
           }

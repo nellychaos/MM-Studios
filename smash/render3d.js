@@ -261,7 +261,7 @@ function strokeState(pl, P, S, hz) {
 // ---- movement (art/scout/RIGGING.md section 4). The movement clips run in place and the sim moves the root.
 // walk, run and sprint by ground speed: each cycle stores its ground `speed` at 1.0x, so the rate is the sim speed over
 // speed x SCOUT_SCALE and the feet do not slide. Moving backwards at a walking pace plays the walk in reverse, facing the net.
-const MOVE_SP = 0.35, BACK_SP = 2.2;
+const MOVE_SP = 0.35, BACK_SP = 2.2, BACKPEDAL_SP = 3.5; // moving back facing the net: the walk reversed up to BACK_SP; with the backpedal clip up to BACKPEDAL_SP (beyond, he turns and runs: a deep lob)
 const SHUFFLE = { maxSp: 3.0, side: 0.75 };                // side shuffle: below 3 m/s, when at least 75 percent of the motion is sideways to the net
 const LOW_Z = 0.74;                                       // contact below this: forehand_low / backhand_low (halfway between the clips' contact heights)
 const REACH_FREE = 0.05, REACH_STEP = 0.7;                // contact: the arm warp takes the first 0.05 m sideways; the body steps the rest (up to 0.7 m)
@@ -273,11 +273,16 @@ const clipDur = (pl, n) => pl.acts[n] ? pl.acts[n].getClip().duration : 1;
 // a looping clip's keys run from frame 1 (t = 1/30) to its last frame, which repeats frame 1 (scout_anims.json time_note), so the
 // real cycle is [1/30, duration]. Played from 0 the clip holds frame 1 for 1/30 s every cycle and the feet stop while the body moves on
 const loopT0 = () => 1 / (meta.fps || 30), loopLen = (pl, n) => clipDur(pl, n) - loopT0(), loopAt = (pl, n, c) => loopT0() + c * loopLen(pl, n);
-function gaitFor(cur, sp) {                              // with hysteresis, so the gait does not flicker at a threshold
-  if (cur === 'sprint') return sp > 2.3 ? 'sprint' : sp > 0.9 ? 'run' : 'walk';
-  if (cur === 'run') return sp > 2.7 ? 'sprint' : sp > 0.8 ? 'run' : 'walk';
-  return sp > 2.7 ? 'sprint' : sp > 1.0 ? 'run' : 'walk';
+// the gait for a speed: walk, run (a jog), stride, sprint. The switch points are the geometric means of the clips' own drawn speeds (0.64,
+// 1.33, 3.04, 4.94 m/s), so no clip plays at more than about 1.5x its pace (the jog ran to 2.7 m/s, 2x: the legs in fast forward); 0.15 of
+// hysteresis either way, so it does not flicker. Without the stride clip the old run / sprint split (2.7) applies
+const GAITS = ['walk', 'run', 'stride', 'sprint'], GAIT_UP = [0.95, 2.0, 3.9], GAIT_HYS = 0.15;
+function gaitFor(cur, sp, hasStride) {
+  if (!hasStride) { if (cur === 'sprint') return sp > 2.3 ? 'sprint' : sp > 0.9 ? 'run' : 'walk'; if (cur === 'run' || cur === 'stride') return sp > 2.7 ? 'sprint' : sp > 0.8 ? 'run' : 'walk'; return sp > 2.7 ? 'sprint' : sp > 1.0 ? 'run' : 'walk'; }
+  let i = Math.max(0, GAITS.indexOf(cur)); while (i < 3 && sp > GAIT_UP[i] + GAIT_HYS) i++; while (i > 0 && sp < GAIT_UP[i - 1] - GAIT_HYS) i--; return GAITS[i];
 }
+// the clip for a gait: the tennis carries (the racquet held in front) where the Scout session made them
+const gaitClip = (pl, g) => (g === 'run' && pl.acts.run_carry ? 'run_carry' : g === 'sprint' && pl.acts.sprint_carry ? 'sprint_carry' : g);
 // the sim dive (P.diveUntil, P.downUntil, P.diveDir): dive_L or dive_R from the dive start, so the clip's contact (0.40 s) lands at
 // the end of the dive and its get-up near P.downUntil. It wins over the dive's own block swing; a new stroke after the dive wins over it.
 function diveState(pl, P, S, sk, sp) {
@@ -351,6 +356,8 @@ function walkBack(pl, P, S, mood, now, wdt) {
 }
 // The racquet held while he moves (Nelson: "every step the racquet wags erratically, rather than looking like it's smoothly held"). The
 // gait clips swing both arms (they are shared with the cricket fielders), so the racquet turned at 500 to 1000 deg/s against the body.
+// The tennis clips (run_carry, sprint_carry, backpedal, the shuffles) hold it themselves; the hold is for walk and stride (and run /
+// sprint on an older clip file without the carries).
 // While a gait clip plays, the arm bones take the ready stance's arms (its first key): the racquet arm fully, the other 80 percent,
 // and the spine and chest 40 percent of the way (their twist each step turned the held racquet too), faded in and out at 8 per second. Strokes, dives, reactions and walk-back gestures keep their own arms
 const ARM_R = ['shoulderR', 'upperArmR', 'lowerArmR', 'lowerArmTwistR', 'handR'], ARM_L = ['shoulderL', 'upperArmL', 'lowerArmL', 'lowerArmTwistL', 'handL'], TORSO = ['spine', 'chest'], ARM_W = { R: 1, L: 0.8, torso: 0.4, rate: 8, strokeRate: 30 };
@@ -413,11 +420,12 @@ function updatePlayer(pl, P, S, st, ov, dt) {
       // sideways at a moderate pace: the side shuffle, facing the net (a tennis player keeps the chest to the net between shots)
       const latL = vx * Math.cos(yawNet) + vy * Math.sin(yawNet), sh = latL > 0 ? 'shuffle_L' : 'shuffle_R'; // + = toward Scout's left (the model's +X)
       const shuffle = !far && sp < SHUFFLE.maxSp && Math.abs(latL) > SHUFFLE.side * sp && pl.acts[sh] && meta.clips[sh].speed;
-      const rel = wrapA(hv - yawNet), back = !far && Math.abs(rel) > 2.0 && sp < BACK_SP, g = shuffle ? sh : back ? 'walk' : gaitFor(m.gait, sp);
+      const bp = !!pl.acts.backpedal, rel = wrapA(hv - yawNet), back = !far && Math.abs(rel) > 2.0 && sp < (bp ? BACKPEDAL_SP : BACK_SP), lv = gaitFor(m.gait, sp, !!pl.acts.stride);
+      const g = shuffle ? sh : back ? (bp ? 'backpedal' : 'walk') : gaitClip(pl, lv), rev = back && !bp; // the walk played backwards only without the backpedal clip
       if (shuffle) { m.gait = 'walk'; const d = loopLen(pl, g); m.cyc = ((m.cyc + dts * Math.abs(latL) / (meta.clips[g].speed * SCOUT_SCALE) / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc); yawT = yawNet; }
       else if (pl.acts[g] && meta.clips[g].speed) {
-        m.gait = g; const d = loopLen(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
-        m.cyc = ((m.cyc + (back ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc);
+        m.gait = back ? 'walk' : lv; const d = loopLen(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
+        m.cyc = ((m.cyc + (rev ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc); // every gait clip lands the right foot at frame 1, so the phase carries over a switch
         yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hv + Math.PI - yawNet))) : far ? hv : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
       }
     }
@@ -433,7 +441,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   pl.rt.restore(name); // the rig skips the first frame of a new clip by itself
   setClip(pl, name, time, fade ?? (name === pl.cur ? 0.35 : 0.25));
   pl.mixer.update(0);
-  holdArms(pl, /^(walk|run|sprint|shuffle_L|shuffle_R)$/.test(name) && !hands && !contact, dt, !!(sk && name === sk.name) || !!dv || name === 'serve'); // the racquet held while he moves
+  holdArms(pl, /^(walk|run|stride|sprint)$/.test(name) && !hands && !contact, dt, !!(sk && name === sk.name) || !!dv || name === 'serve'); // the racquet held while he moves
   const lookAt = look ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
   const rigClip = sk && name === sk.name || hands ? name : null;
   // a big gap between the clip's contact point and the ball (the smash meets the ball overhead, the sim beside the body; the serve

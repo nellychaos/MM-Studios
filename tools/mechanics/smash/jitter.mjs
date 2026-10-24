@@ -27,12 +27,12 @@ const q = (a, p) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y);
 function analyse(F) {
   const by = {}, add = (c, k, v) => { const o = by[c] = by[c] || { hipsFore: [], racquet: [], yawJerk: [], rev: 0, frames: 0 }; if (k) o[k].push(v); return o; };
   for (let i = 1; i < F.length; i++) { const a = F[i - 1], b = F[i], dt = b[0] - a[0]; if (dt <= 0 || dt > 0.05 || a[1] !== b[1]) continue; const c = b[1];
-    if (!/^(walk|run|sprint|shuffle_L|shuffle_R|ready|idle)$/.test(c)) continue; add(c).frames++;
+    if (!/^(walk|run|run_carry|stride|sprint|sprint_carry|backpedal|shuffle_L|shuffle_R|ready|idle)$/.test(c)) continue; add(c).frames++;
     let dy = b[4] - a[4]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); add(c, 'yawJerk', Math.abs(dy) * 57.3);
     if (a[6] && b[6]) { const dot = Math.abs(a[6][0] * b[6][0] + a[6][1] * b[6][1] + a[6][2] * b[6][2] + a[6][3] * b[6][3]); add(c, 'racquet', 2 * Math.acos(Math.min(1, dot)) * 57.3 / dt); } }
   // hips fore-aft range per 0.4 s window, per clip
   for (let i = 0; i < F.length; ) { const c = F[i][1], t0 = F[i][0]; let j = i, lo = 1e9, hi = -1e9; while (j < F.length && F[j][1] === c && F[j][0] - t0 < 0.4) { if (F[j][5] != null) { lo = Math.min(lo, F[j][5]); hi = Math.max(hi, F[j][5]); } j++; }
-    if (j > i + 5 && F[j - 1][0] - t0 > 0.35 && hi > lo && /^(walk|run|sprint|shuffle_L|shuffle_R)$/.test(c)) add(c, 'hipsFore', hi - lo); i = Math.max(j, i + 1); }
+    if (j > i + 5 && F[j - 1][0] - t0 > 0.35 && hi > lo && /^(walk|run|run_carry|stride|sprint|sprint_carry|backpedal|shuffle_L|shuffle_R)$/.test(c)) add(c, 'hipsFore', hi - lo); i = Math.max(j, i + 1); }
   // ground velocity along the facing: sign flips within 0.3 s while moving
   let lastSign = 0, lastFlipT = -9; for (let i = 1; i < F.length; i++) { const a = F[i - 1], b = F[i], dt = b[0] - a[0]; if (dt <= 0 || dt > 0.05) continue;
     const vx = (b[2] - a[2]) / dt, vz = (b[3] - a[3]) / dt, fx = Math.sin(b[4]), fz = Math.cos(b[4]), v = vx * fx + vz * fz; if (Math.abs(v) < 0.3) continue; const sg = Math.sign(v);
