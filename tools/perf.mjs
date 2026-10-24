@@ -74,6 +74,7 @@ async function runOne(cdp, gameName, profName, base) {
   try {
     if (JITTER) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__perfJitter = ${+JITTER};` });
     await P.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
+    if (opt('inject', null)) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: opt('inject') }); // --inject <js>: an experiment before the game starts
     if (opt('storage', null)) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${opt('storage').split(',').map(kv => `localStorage.setItem(${JSON.stringify(kv.split('=')[0])}, ${JSON.stringify(kv.split('=').slice(1).join('='))});`).join(' ')} } catch (e) {}` }); // --storage k=v,k2=v2: settings before the game starts
     await P.send('Network.setCacheDisabled', { cacheDisabled: true });
     if (NET && NETS[NET]) await P.send('Network.emulateNetworkConditions', NETS[NET]);
@@ -139,7 +140,8 @@ async function runOne(cdp, gameName, profName, base) {
       shaderLinks: D.links.filter(x => x[2] === 'linkProgram').length, linkMs: Math.round(D.links.reduce((s, x) => s + x[1], 0)), texUploads: D.tex.length,
       gcs, allocMBs: r1(alloc / SECS), heapMB: r1(heap.length ? heap[heap.length - 1][1] : null),
       calls: pct(m('calls'), 0.5), callsMax: Math.max(0, ...m('calls')), tris: pct(m('tris'), 0.5), pixelRatio: pct(m('pr'), 0.5), progs: pct(m('progs'), 0.5),
-      steps: hist, unevenPct: r1(steps.length ? off / steps.length * 100 : 0), inputMs: D.ev.length ? { n: D.ev.length, p50: r1(pct(D.ev.map(e => e.d), 0.5)), max: r1(Math.max(...D.ev.map(e => e.d))), delayMax: r1(Math.max(...D.ev.map(e => e.delay))) } : 'all under 16 ms',
+      steps: hist, unevenPct: r1(steps.length ? off / steps.length * 100 : 0), inputMs: D.ev.length ? { n: D.ev.length, p50: r1(pct(D.ev.map(e => e.d), 0.5)), max: r1(Math.max(...D.ev.map(e => e.d))), delayMax: r1(Math.max(...D.ev.map(e => e.delay))),
+        byName: Object.fromEntries([...new Set(D.ev.map(e => e.n))].map(n => { const E = D.ev.filter(e => e.n === n); return [n, { n: E.length, p50: r1(pct(E.map(e => e.d), 0.5)), proc: r1(pct(E.map(e => e.proc), 0.5)) }]; })) } : 'all under 16 ms',
       worst: spikes.sort((a, b) => b.ms - a.ms).slice(0, 6),
       loafTop: topScripts(D.loaf)
     };
@@ -171,7 +173,7 @@ function line(r) {
     `  in play: ${p.shaderLinks} shader links (${p.linkMs} ms), ${p.texUploads} texture uploads over 1 ms; ${p.gcs} GCs, ${p.allocMBs} MB/s allocated, heap ${p.heapMB} MB`,
     `  draw calls ${p.calls} (max ${p.callsMax}), ${Math.round((p.tris || 0) / 1000)}k triangles${p.pixelRatio ? ', pixel ratio ' + p.pixelRatio : ''}${p.progs ? ', programs ' + p.progs : ''}`,
     `  first input (starts the audio): longest task ${r.firstInput ? r.firstInput.longTaskMs : '?'} ms`,
-    `  sim steps per frame: ${JSON.stringify(p.steps)} (${p.unevenPct}% one tick off); input to paint: ${typeof p.inputMs === 'string' ? p.inputMs : `${p.inputMs.n} events over 16 ms, p50 ${p.inputMs.p50}, max ${p.inputMs.max}, wait max ${p.inputMs.delayMax}`}`,
+    `  sim steps per frame: ${JSON.stringify(p.steps)} (${p.unevenPct}% one tick off); input to paint: ${typeof p.inputMs === 'string' ? p.inputMs : `${p.inputMs.n} events over 16 ms, p50 ${p.inputMs.p50}, max ${p.inputMs.max}, wait max ${p.inputMs.delayMax} ${JSON.stringify(p.inputMs.byName)}`}`,
     ...p.worst.map(s => `    spike +${s.at} ms: ${s.ms} ms; links ${s.links} (${s.linkMs} ms), tex ${s.tex} (${s.texMs} ms), render ${s.render} ms; ${s.scripts.join(' | ')}${s.cpu ? '\n        cpu: ' + s.cpu.join(' | ') : ''}`),
     ...(p.loafTop.length ? ['  long-frame scripts: ' + p.loafTop.join(' | ')] : []),
     ...(r.loadProfile ? [`  load profile: main thread busy ${r.loadProfile.busyPct}%, GC ${r.loadProfile.gcPct}% of busy; self time:`, ...r.loadProfile.top.map(t => '      ' + t)] : []),

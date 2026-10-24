@@ -294,7 +294,7 @@
     if (G.mode === 'guided' && !menuUp && S.phase === 'done') { if (G.guideDoneS !== S) { G.guideDoneS = S; G.guideDoneAt = performance.now(); } else if (performance.now() - G.guideDoneAt > 2200) { G.guideDoneS = null; newBall(); } } // the first match rolls on by itself (the sim tick stops when a ball is done)
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
     if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
-    if (n >= C.maxStepsPerFrame) acc = 0; else if (!menuBlock && !holdScene) acc += (0.5 * dt - acc) * 0.05; G.perfSteps = n; // steady steps: the remainder eases to the middle of a tick, so frame-clock noise no longer gives 3, 5, 3, 5 ticks a frame at 60 Hz (the ball and runners moved unevenly). Same ticks at the same pace (never more than half a tick from the clock)
+    if (n >= C.maxStepsPerFrame) acc = 0; else if (!menuBlock && !holdScene) acc += (0.5 * dt - acc) * 0.2; G.perfSteps = n; // steady steps: the remainder eases to the middle of a tick, so frame-clock noise no longer gives 3, 5, 3, 5 ticks a frame at 60 Hz (the ball and runners moved unevenly). Same ticks at the same pace (never more than half a tick from the clock)
     const tc = keeperCam() || targetCam();
     if (!!tc._keeper !== !!cam.keeper) { cam.keeper = !!tc._keeper; cam.eye = tc.eye.slice(); cam.tgt = tc.tgt.slice(); cam.fov = tc.fov; } // the keeper view: a cut in and out (app3d shows the fielders behind the stumps while cam.keeper)
     // After contact: zoom out slower; bigger shots settle even more slowly (no sudden jumps).
