@@ -442,7 +442,10 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   setClip(pl, name, time, fade ?? (name === pl.cur ? 0.35 : 0.25));
   pl.mixer.update(0);
   holdArms(pl, /^(walk|run|stride|sprint)$/.test(name) && !hands && !contact, dt, !!(sk && name === sk.name) || !!dv || name === 'serve'); // the racquet held while he moves
-  const lookAt = look ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
+  // the server holding the ball before his toss looks at his opponent, not down at the ball in his hand (Nelson: the eyes "locked on the
+  // ball" looked down); from the toss the eyes take the ball up and on as before. The receiver keeps watching the server's ball
+  const holds = S.phase === 'ready' && S.server === pl.who, opp = holds && players[pl.who === 'H' ? 'O' : 'H'];
+  const lookAt = !look ? null : holds && opp && opp.holder ? opp.holder.position.clone().setY(1.0) : v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z));
   const rigClip = sk && name === sk.name || hands ? name : null;
   // a big gap between the clip's contact point and the ball (the smash meets the ball overhead, the sim beside the body; the serve
   // reaches 2.40 m, the sim 2.75 m) is more than the arm warp can take: the body steps toward it, and on a serve or smash it leaves the
