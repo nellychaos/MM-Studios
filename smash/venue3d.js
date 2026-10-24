@@ -409,8 +409,13 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   };
   const clay = cs.surf === 2;
   const marks = clay ? decal('mark_clay', 48, '#6e2f16', 0.75) : null;   // ball marks show on clay only
-  const feet = clay ? decal('foot', phone ? 120 : 240, '#7a3519', 0.42) : null;
-  const slides = clay ? decal('mark_clay', 40, '#8f4222', 0.38) : null;
+  // footprints and slide streaks: soft marks drawn in code (white on clear; the instance colour gives the tone and fades it into the court).
+  // They were the ball mark's ring repeated (a slide read as a chain of circles) and a hard striped sole stamped every 0.55 m of the sim's path
+  const softDecal = (texture, n, op) => { const g = track(new THREE.PlaneGeometry(1, 1)); g.rotateX(-Math.PI / 2);
+    const m = track(new THREE.MeshBasicMaterial({ map: texture, color: 0xffffff, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
+    const im = new THREE.InstancedMesh(g, m, n); im.count = 0; im.frustumCulled = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); group.add(im); return im; };
+  const feet = clay && typeof document !== 'undefined' ? softDecal(track(clayMarkTex(THREE, 'foot')), phone ? 120 : 240, 0.8) : null;
+  const slides = clay && typeof document !== 'undefined' ? softDecal(track(clayMarkTex(THREE, 'slide')), 24, 0.7) : null;
 
   // ================================================================ 2. the net (wobbles), posts and sticks
   if (!CR) {
@@ -1053,7 +1058,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   setKey(false);
 
   let netMoving = false, ends = null, excite = 0, moodT = { H: 0, O: 0 }, marksRef = null, marksN = -1, t = 0;
-  const foot = { H: { d: 0, side: 1, px: null, py: null, sp: 0 }, O: { d: 0, side: 1, px: null, py: null, sp: 0 } }; let footI = 0, slideI = 0;
+  let footI = 0, slideI = 0, stepId = 0, slideRec = null, fadeT = 0; const born = { feet: [], slides: [] }, markCol = C('#4f2210'), courtCol = C(cs.a || '#b5603a'), _c = new THREE.Color();
+  const MARK_FADE = [6, 25]; // seconds: a mark holds its tone, then fades into the court
   const stamp = (im, i, x, y, ang, sx, sy) => { im.setMatrixAt(i, mtx.compose(v3(x, y, 0.004), q0.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), one.set(sx, 1, sy))); im.instanceMatrix.needsUpdate = true; im.count = Math.max(im.count, i + 1); };
   const tmpV = new THREE.Vector3();
 
@@ -1089,23 +1095,19 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // clay ball marks from the sim
     const MK = vis.marks;
     if (marks && MK && (MK !== marksRef || MK.length !== marksN)) {
-      if (MK !== marksRef) { if (feet) feet.count = 0; if (slides) slides.count = 0; footI = slideI = 0; }
+      // (a new point clears the ball marks only; the footprints and slides fade by themselves)
       marksRef = MK; marksN = MK.length; const n = Math.min(MK.length, 48), off = MK.length - n;
       for (let i = 0; i < n; i++) { const k = MK[off + i]; stamp(marks, i, k.x, k.y, k.ang || 0, 0.22, 0.10); }
       marks.count = n;
     }
-    // footprints and slides on clay
-    if (feet && S.pl) for (const w of ['H', 'O']) {
-      const p = S.pl[w], f = foot[w]; if (!p) continue;
-      if (f.px == null) { f.px = p.x; f.py = p.y; continue; }
-      const dx = p.x - f.px, dy = p.y - f.py, dd = Math.hypot(dx, dy); f.px = p.x; f.py = p.y;
-      if (dd > 1.5) continue;                                            // a teleport between points
-      const sp = Math.hypot(p.vx || 0, p.vy || 0), dec = dt > 0 ? (f.sp - sp) / dt : 0; f.sp = sp;
-      if (sp < 0.4) continue;
-      const ang = Math.atan2(p.vy || dy, p.vx || dx), ox = -Math.sin(ang), oy = Math.cos(ang);
-      if (dec > 7 && sp > 1.5) { f.sl = (f.sl || 0) + dd; if (f.sl > 0.12) { f.sl = 0; stamp(slides, slideI, p.x, p.y, ang - Math.PI / 2, 0.20, 0.55); slideI = (slideI + 1) % slides.instanceMatrix.count; } continue; }
-      f.d += dd; if (f.d > 0.55) { f.d = 0; f.side = -f.side; stamp(feet, footI, p.x + ox * 0.12 * f.side, p.y + oy * 0.12 * f.side, ang - Math.PI / 2, 0.11, 0.26); footI = (footI + 1) % feet.instanceMatrix.count; }
-    }
+    // footprints and slides on clay, from the drawn feet: render3d.js pushes vis.steps ({ id, x, y, ang }) as a foot comes down while a
+    // player moves, and keeps vis.slide ({ id, x0, y0, x1, y1 }) growing while a slide plays. A mark holds its tone, then fades into the court
+    if (feet && vis.steps) { const ST = vis.steps; for (const k of ST) { if (k.id <= stepId) continue; stepId = k.id; stamp(feet, footI, k.x, k.y, k.ang, 0.095, 0.19); born.feet[footI] = t; footI = (footI + 1) % feet.instanceMatrix.count; } }
+    if (slides && vis.slide) { const k = vis.slide; if (!slideRec || slideRec.id !== k.id) { slideRec = { id: k.id, i: slideI }; slideI = (slideI + 1) % slides.instanceMatrix.count; }
+      const dx = k.x1 - k.x0, dy = k.y1 - k.y0, L = Math.hypot(dx, dy); stamp(slides, slideRec.i, (k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2, Math.atan2(dx, -dy), 0.17, Math.max(0.25, L + 0.2)); born.slides[slideRec.i] = t; }
+    if (feet && t - fadeT > 0.25) { fadeT = t; for (const [im, B] of [[feet, born.feet], [slides, born.slides]]) { if (!im) continue;
+      for (let i = 0; i < im.count; i++) { const a = t - (B[i] ?? t), k = Math.min(1, Math.max(0, (a - MARK_FADE[0]) / (MARK_FADE[1] - MARK_FADE[0]))); im.setColorAt(i, _c.copy(markCol).lerp(courtCol, k * k * (3 - 2 * k))); }
+      if (im.instanceColor) im.instanceColor.needsUpdate = true; } }
   }
 
   // budget report: triangles and draw calls of the venue, and its texture memory (RGBA8 with mipmaps, in MB)
@@ -1117,6 +1119,20 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   return { group, props, stands, netsMesh, backNet, update, updateScoreboard, setNet, cheer, env, info, dispose, venue: V, sky: realSky ? skyMode : 'toon' };
 }
 
+// ---------------------------------------------------------------- soft clay marks (Smash), drawn once in code
+// foot: a sole scuff, heel and forefoot as two soft ovals with a little grain, the toe at the bottom of the canvas (the decal's +Z, the way
+// the foot points); slide: a long ragged streak, more clay heaped at its front end (the bottom). Alpha only: the colour comes per instance
+export function clayMarkTex(THREE, kind) {
+  const foot = kind === 'foot', W = 32, H = foot ? 64 : 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const blob = (cx, cy, rx, ry, a) => { g.save(); g.translate(cx, cy); g.scale(rx, ry); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.7, `rgba(255,255,255,${a * 0.9})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); /* solid, soft only at the rim */ g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill(); g.restore(); };
+  if (foot) { blob(16, 15, 8.5, 11, 0.85); blob(16, 43, 11, 18, 0.9); }
+  else { blob(16, 60, 11, 58, 0.6); blob(16, 112, 13, 13, 0.85); }
+  const im = g.getImageData(0, 0, W, H), d = im.data; let r = 9871; // grain: the alpha broken up a little (a fixed sequence, the same every load)
+  for (let i = 3; i < d.length; i += 4) { r = (r * 16807) % 2147483647; d[i] = Math.round(d[i] * (0.72 + 0.28 * (r / 2147483647))); }
+  g.putImageData(im, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 // ---------------------------------------------------------------- the ball: the highest contrast in the frame (STYLE.md 4.1)
 // decorateBall adds a dark 1.5 px screen-space ring; ballMinSize keeps it at least BALL.minPx wide on any screen.
 // opts: { outline: ring colour (the cricket balls: CRICKET_BALL.red.outline / .white.outline), color: the ball colour, or null to keep it }

@@ -16,7 +16,7 @@ for (const a of clips.animations) { const x = mixer.clipAction(a); x.play(); x.s
 const bone = n => root.getObjectByName(n), V = () => new THREE.Vector3();
 const at = (name, t) => { for (const [n, a] of Object.entries(acts)) a.setEffectiveWeight(n === name ? 1 : 0); acts[name].time = t; mixer.update(0); root.updateMatrixWorld(true); };
 const out = {};
-for (const name of ['walk', 'run', 'sprint', 'shuffle_L', 'shuffle_R', 'ready', 'idle'].filter(n => acts[n])) {
+for (const name of ['walk', 'run', 'run_carry', 'stride', 'sprint', 'sprint_carry', 'backpedal', 'shuffle_L', 'shuffle_R', 'ready', 'idle'].filter(n => acts[n])) {
   const d = acts[name].getClip().duration, rows = [];
   for (let t = 1 / 30; t <= d + 1e-6; t += 1 / 240) { at(name, Math.min(t, d - 1e-4)); const h = bone('hips').getWorldPosition(V()), hr = bone('handR').getWorldPosition(V()); rows.push({ t, hz: h.z, hx: h.x, hy: h.y, rz: hr.z, ry: hr.y }); }
   const r = k => { const v = rows.map(o => o[k]); return +(Math.max(...v) - Math.min(...v)).toFixed(3); }, last = rows[rows.length - 1], first = rows[0];
