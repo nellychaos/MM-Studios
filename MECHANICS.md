@@ -277,6 +277,27 @@ What changed:
 
 Video: `walkin_before.mp4` and `walkin_after.mp4` in the notes folder (a fixed camera beside cover, 14 s each).
 
+## Sixes batting: the jump to the contact and the stroke's pace (2026-10-24, Nelson on live sixes-768169f)
+
+"the warp means that if you move across your wicket left to right then play a shot scout jumps over to the area of contact?" and "hitting a shot seems to slow down, then play really late? It seems a bit glitchy?". Branch `sixes-stroke` (on `sixes-walkin`), not merged. Measured with `node tools/mechanics/sixes/stroke.mjs --seconds 90` (the demo innings: plain; `--noise 0.08`, the swing up to 80 ms early or late; `--across --noise 0.05`, Scout shuffles across his crease before he plays), before = `--bundle main`.
+
+| Per stroke (swing to 0.4 s after contact) | Before (main) | After |
+|---|---|---|
+| Largest root move in one frame (plain) | 0.24 m (15 m/s) | 0.044 m (2.6 m/s) |
+| Same, swing timing noise | 0.24 m | 0.04 m (max 0.065) |
+| Same, after a move across | 0.38 m (23 m/s) | 0.07 m (p90 0.08; one stroke in 18 at 0.30 m, not seen again in 36 more) |
+| Downswing clip rate, on time | 1.79x, then 1.0x at once | 1.54x, easing to 1.0x over 0.25 s |
+| Backlift | cover_drive 0 to 0.35 s at 0.6x, then a hold until the swing | to its top (0.53 s) when the swing is due, at most 1.0x |
+| Hit-stop on a middled drive (sim at 0.06x) | 67 ms | 33 ms (12 to 40 ms by quality) |
+| Longest frame in a stroke | 17 ms | 17 ms (no load hitch) |
+
+Causes:
+- The jump: the root's step toward the contact used a smoothstep on the clip time, k = time / (tc - 0.15). The stroke clip starts at tc - 0.35, so k was 0.69 and the step was 78 percent done on the first frame. It is now spread over the downswing (from where the backlift was to 0.05 s before contact) and capped at 0.45 m (the Smash cap). The arms' warp reaches the rest.
+- The pace: the backlift stopped at 0.35 s and held. The swing then jumped the clip to tc - 0.35 and played 0.35 s of clip over the sim's 0.2 s swing, then dropped to 1.0x at the contact, with the hit-stop between. So the stroke stalled, rushed, stopped and went on slower.
+- No sim cause: the contact tick and the swing are the sim's own and unchanged. The hit-stop is presentation (main.js contactFeel); a ranked daily has none.
+
+Video: `stroke_before.mp4` and `stroke_after.mp4` (a fixed camera at square leg, 10 s each).
+
 ## Candidates (Smash, measured in memory; nothing changed)
 
 `node tools/mechanics/smash/candidate.js surfaces` (also `surfacesHalf`, `serveSpin`). Last run 2026-10-22:
