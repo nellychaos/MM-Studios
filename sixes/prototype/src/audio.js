@@ -65,10 +65,19 @@ export function createAudio(opts = {}) {
   const sh = (name, n, bus, pri = 1) => ({ files: Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`), shared: true, bus, pri });
   // the crowd (Nelson 2026-10-23: gentle murmuring and chatter, not raucous): the vintage murmur with a little chatter; the busy
   // layer only comes in for a boundary. The nets have no crowd at all, only a park: birds, a little wind, distant traffic.
-  const CROWD_BED = [{ name: 'crowd_bed_vintage', gain: v => 0.08 + 0.55 * Math.min(1, v * 1.4) }, { name: 'crowd_bed_short', gain: v => 0.3 * Math.min(1, v * 1.6), lp: 3000 },
-    { name: 'crowd_bed_hot', gain: v => 0.45 * Math.pow(Math.max(0, v - 0.55) / 0.45, 1.5) }];
+  // Nelson (2026-10-24): no whistles, a calm warm murmur. The short stadium bed is out (a whistle in about a quarter of its
+  // frames); the calm bed low-passed at 1.5 kHz is the murmur (whistles under 1% of frames), the vintage bed at 1.2 kHz the chatter.
+  const CROWD_BED = [{ name: 'crowd_bed', gain: v => 0.1 + 0.6 * Math.min(1, v * 1.4), lp: 1500 }, { name: 'crowd_bed_vintage', gain: v => 0.25 * Math.min(1, v * 1.6), lp: 1200 },
+    { name: 'crowd_bed_hot', gain: v => 0.45 * Math.pow(Math.max(0, v - 0.55) / 0.45, 1.5), lp: 1800 }];
   const NETS_BED = [{ name: 'nets_amb', gain: () => 0.9 }];
-  let netsMode = false;
+  let netsMode = false, nextClapAt = 0;
+  // a rare, soft clap or two somewhere in the stands (about every 7-18 s): a small sign of life in a calm crowd
+  function standClaps() {
+    if (!E || !E.ok() || netsMode) return; const t = E.now(); if (t < nextClapAt) return;
+    if (nextClapAt) { const S = E.synth, bus = S.bus('crowd'), n = Math.random() < 0.7 ? 1 : 2;
+      for (let i = 0; i < n; i++) S.burst(t + i * rand(0.18, 0.28), 'bandpass', rand(1200, 1900), 1.4, rand(0.012, 0.022), 0.016, bus); }
+    nextClapAt = t + rand(7, 18);
+  }
   // the ground's umpire (art/sound/sixes/calls): the village plays the London voice, Bridgetown the Melbourne one; the nets have none
   const CALLS = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', village: 'nw8', bridgetown: 'mcg' };
   if (E) {
@@ -77,7 +86,7 @@ export function createAudio(opts = {}) {
       crowd_cheer: sh('crowd_cheer', 2, 'crowd'), crowd_gasp: sh('crowd_gasp', 1, 'crowd'), crowd_groan: sh('crowd_groan', 3, 'crowd'), crowd_ooh: sh('crowd_ooh', 4, 'crowd'),
       crowd_applause_small: sh('crowd_applause_small', 3, 'crowd'), crowd_applause_big: sh('crowd_applause_big', 1, 'crowd'), crowd_settle: sh('crowd_settle', 1, 'crowd', 2),
       crowd_bed: { files: ['crowd_bed.m4a'], shared: true, bus: 'crowd', pri: 1 }, crowd_bed_hot: { files: ['crowd_bed_hot.m4a'], shared: true, bus: 'crowd', pri: 2 },
-      crowd_bed_vintage: { files: ['crowd_bed_vintage.m4a'], shared: true, bus: 'crowd', pri: 1 }, crowd_bed_short: { files: ['crowd_bed_short.m4a'], shared: true, bus: 'crowd', pri: 1 },
+      crowd_bed_vintage: { files: ['crowd_bed_vintage.m4a'], shared: true, bus: 'crowd', pri: 1 },
       nets_amb: { files: ['nets_amb_0.m4a', 'nets_amb_1.m4a'], bus: 'crowd', pri: 1 },
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 3 } });
     for (const g of new Set(Object.values(CALLS))) E.sprite('calls_' + g, { file: 'calls/' + g, bus: 'calls', pri: 0, lazy: true });
@@ -550,6 +559,7 @@ export function createAudio(opts = {}) {
       if (prefOn !== enabled) { enabled = prefOn; applyVols(); if (enabled) resume(); }
     }
 
+    standClaps();
     if (S !== lastS) {
       lastS = S; lastPhase = S.phase; hadHit = !!S.hit; hadBounce = !!(S.ball && S.ball.bounced); hadResult = !!S.result;
       lastActKey = null; lastThrowKey = null; lastChaseChirp = false; lastStepAt = 0;
