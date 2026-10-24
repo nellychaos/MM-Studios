@@ -1169,6 +1169,10 @@
         if (S.ball && S.tick % 3 === 0 && (S.phase === 'play' || S.phase === 'dead')) { G.trail.push([S.ball.x, S.ball.y, S.ball.z]); if (G.trail.length > 26) G.trail.shift(); }
         if (S.result && !G.scored) onResult();
       }
+      // steady steps: at 60 Hz a frame is 4 sim ticks, but the remainder could sit on a tick boundary, where frame-clock noise of a
+      // fraction of a millisecond gave 3, 5, 3, 5 ticks a frame (the ball and the players moved unevenly). Ease the remainder to the
+      // middle of a tick: the same ticks at the same pace (never more than half a tick from the clock), a steady count per frame
+      if (n < 48) G.acc += (0.5 / HZ - G.acc) * 0.05;
       if (G.guided) TUT.tick(S, dt, now);
       if (S.phase === 'over' && !G.over && !G.drillDone) { if (!G.nextAt) G.nextAt = now + (G.practice || G.demo ? 300 : 900); else if (now >= G.nextAt) advance(); }
     }

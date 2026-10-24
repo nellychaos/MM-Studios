@@ -45,6 +45,8 @@ const INSTRUMENT = `(() => {
     for (const n of ['texImage2D', 'texSubImage2D', 'compressedTexImage2D', 'texImage3D']) wrap(n, P.tex);
   }
   const raf = window.requestAnimationFrame.bind(window); let prev = 0;
+  // --jitter <ms>: noise on the frame timestamps the game sees (a real phone's frame clock is not exact), so a frame loop that sits on a step boundary shows it
+  const J = +(new URLSearchParams(location.search).get('__jitter') || window.__perfJitter || 0); if (J) { let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); window.requestAnimationFrame = cb => raf(t => cb(t + (r() - 0.5) * 2 * J)); }
   const tick = t => { const now = performance.now(); if (prev) { const G = window.__smash, X = window.__G, S = G ? G.S : X ? X.S : null; P.frames.push([now, now - prev, S ? S.tick : -1, S ? (S.__id || (S.__id = Math.random())) : 0]); } prev = now; if (P.frames.length > 30000) P.frames.splice(0, 10000); raf(tick); };
   raf(tick);
 })();`;
@@ -69,6 +71,7 @@ const GAMES = {
 async function runOne(cdp, gameName, profName, base) {
   const g = GAMES[gameName], prof = PROFILES[profName], P = await openPage(cdp, prof), out = { game: gameName, profile: profName };
   try {
+    if (opt('jitter', null)) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__perfJitter = ${+opt('jitter')};` });
     await P.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
     if (opt('storage', null)) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${opt('storage').split(',').map(kv => `localStorage.setItem(${JSON.stringify(kv.split('=')[0])}, ${JSON.stringify(kv.split('=').slice(1).join('='))});`).join(' ')} } catch (e) {}` }); // --storage k=v,k2=v2: settings before the game starts
     await P.send('Network.setCacheDisabled', { cacheDisabled: true });
