@@ -268,7 +268,8 @@ const REACH_FREE = 0.05, REACH_STEP = 0.7;                // contact: the arm wa
 const SLIDE = { dec: 7, sp: 1.5, hold: 0.3 };            // clay: the venue's slide-mark rule (venue3d.js footprints); the clip holds before the fall
 const TURN = { dec: 9, sp: 4.0, brake: 0.2, ground: 0.333, rate: 2.4 }; // run_turn: a hard stop from a sprint plays the braking steps (to `brake`); the lunge and the hop-turn play only if the run reverses
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const headingOf = (vx, vy) => Math.atan2(vx, -vy);       // the holder yaw that faces the sim direction (vx, vy); the model faces +Z
+const headingOf = (vx, vy) => Math.atan2(vx, -vy);
+const YAW = { tau: 0.12, w: 14, max: 9, acc: 60 }; // the facing: the velocity's low-pass (s), the turn spring (rad/s), its top rate (rad/s) and top change of rate (rad/s2)       // the holder yaw that faces the sim direction (vx, vy); the model faces +Z
 const clipDur = (pl, n) => pl.acts[n] ? pl.acts[n].getClip().duration : 1;
 // a looping clip's keys run from frame 1 (t = 1/30) to its last frame, which repeats frame 1 (scout_anims.json time_note), so the
 // real cycle is [1/30, duration]. Played from 0 the clip holds frame 1 for 1/30 s every cycle and the feet stop while the body moves on
@@ -392,6 +393,10 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   const x = ov ? ov.x + m.ovOff.dx * ok : wb ? wb.x : P.x, y = ov ? ov.y + m.ovOff.dy * ok : wb ? wb.y : P.y, f = ov ? ov.f : P.f, vx = ov ? ov.vx : wb ? wb.vx : P.vx, vy = ov ? ov.vy : wb ? wb.vy : P.vy, sp = Math.hypot(vx, vy);
   const far = !!(wb && wb.walk && wb.d > WB.far); // a long way back: walk turned the way he goes (no side shuffle, no backpedal)
   const dec = dts > 0.004 ? (m.prevSp - sp) / dts : 0, yawNet = f > 0 ? Math.PI : 0, hv = headingOf(vx, vy);
+  // the facing of the walk and the runs follows the ground velocity over YAW.tau (sim s): at a walk the sim's velocity turns step to
+  // step, and the facing turned 3.7 deg a frame at the median (p90 9.9) after it; the clip choices still read the velocity itself
+  if (m.fvx == null || ov) { m.fvx = vx; m.fvy = vy; } else if (dts > 0) { const k = 1 - Math.exp(-dts / YAW.tau); m.fvx += (vx - m.fvx) * k; m.fvy += (vy - m.fvy) * k; }
+  const hvF = headingOf(m.fvx, m.fvy);
   if (m.yaw == null) m.yaw = yawNet;
   pl.holder.position.copy(v3(x, y, 0));
   pl.shadow.position.set(x, 0.006, -y);
@@ -436,13 +441,13 @@ function updatePlayer(pl, P, S, st, ov, dt) {
       // sideways at a moderate pace: the side shuffle, facing the net (a tennis player keeps the chest to the net between shots)
       const latL = vx * Math.cos(yawNet) + vy * Math.sin(yawNet), sh = latL > 0 ? 'shuffle_L' : 'shuffle_R'; // + = toward Scout's left (the model's +X)
       const shuffle = !far && sp < SHUFFLE.maxSp && Math.abs(latL) > SHUFFLE.side * sp && pl.acts[sh] && meta.clips[sh].speed;
-      const bp = !!pl.acts.backpedal, rel = wrapA(hv - yawNet), back = !far && Math.abs(rel) > 2.0 && sp < (bp ? BACKPEDAL_SP : BACK_SP), lv = gaitFor(m.gait, sp, !!pl.acts.stride);
+      const bp = !!pl.acts.backpedal, rel = wrapA(hvF - yawNet), back = !far && Math.abs(rel) > 2.0 && sp < (bp ? BACKPEDAL_SP : BACK_SP), lv = gaitFor(m.gait, sp, !!pl.acts.stride);
       const g = shuffle ? sh : back ? (bp ? 'backpedal' : 'walk') : gaitClip(pl, lv), rev = back && !bp; // the walk played backwards only without the backpedal clip
       if (shuffle) { m.gait = 'walk'; const d = loopLen(pl, g); m.cyc = ((m.cyc + dts * Math.abs(latL) / (meta.clips[g].speed * SCOUT_SCALE) / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc); yawT = yawNet; }
       else if (pl.acts[g] && meta.clips[g].speed) {
         m.gait = back ? 'walk' : lv; const d = loopLen(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
         m.cyc = ((m.cyc + (rev ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc); // every gait clip lands the right foot at frame 1, so the phase carries over a switch
-        yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hv + Math.PI - yawNet))) : far ? hv : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
+        yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hvF + Math.PI - yawNet))) : far ? hvF : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
       }
     }
     if (name === 'idle') {
@@ -452,7 +457,14 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     }
   }
   if (dts > 0) m.prevSp = sp;
-  if (fade !== 1) m.yaw = wrapA(m.yaw + wrapA(yawT - m.yaw) * (1 - Math.exp(-turnK * dt)));
+  // the turn: strokes, dives, the run_turn and the slide hold their facing as before (turnK above 10); the rest (the ready, the walks,
+  // the runs, the shuffles) turn on a critically damped spring at YAW.w with a top rate, so a change of target (the net to the travel
+  // line as he sets off) starts and ends the turn smoothly, not 14 deg in its first frame
+  if (fade === 1) m.yv = 0;
+  else if (turnK > 10) { const d = wrapA(yawT - m.yaw) * (1 - Math.exp(-turnK * dt)); m.yaw = wrapA(m.yaw + d); m.yv = dt > 0 ? Math.max(-YAW.max, Math.min(YAW.max, d / dt)) : 0; } // the spring takes over at this turn rate
+  else if (dt > 0) { const e = wrapA(yawT - m.yaw), n = Math.ceil(dt / 0.01), h = dt / n; let yv = m.yv || 0, yw = 0;
+    for (let i = 0; i < n; i++) { const ac = Math.max(-YAW.acc, Math.min(YAW.acc, YAW.w * YAW.w * (e - yw) - 2 * YAW.w * yv)); yv = Math.max(-YAW.max, Math.min(YAW.max, yv + ac * h)); yw += yv * h; }
+    m.yv = yv; m.yaw = wrapA(m.yaw + yw); }
   pl.holder.rotation.set(0, m.yaw, 0);
   pl.rt.restore(name); // the rig skips the first frame of a new clip by itself
   setClip(pl, name, time, fade ?? (name === pl.cur ? 0.35 : 0.25));

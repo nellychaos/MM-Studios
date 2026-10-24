@@ -254,6 +254,19 @@ Decisions for Nelson:
 - A tap during the run-up to skip it (the bowler joins the clip at once, behind a cut): not built.
 - A sim change is not needed for any of this. Making the sim's own run-up longer (runupS) would change ranked replays and need a dated sim version.
 
+## Smash facing while he moves (2026-10-24, the polish session's jitter numbers)
+
+Branch `smash-gaits`. Visual only. `node tools/mechanics/smash/jitter.mjs --seconds 60` (the demo match is deterministic: two runs of the same build agree), before = `--ref` the commit before. The new `yawAccelDeg` is the change of the turn from one frame to the next: a turn that starts, stops or wobbles at once. `yawJerkDeg` counts a clean fast turn too (the walk frames are mostly the turn as he sets off, from the net to the travel line).
+
+| Per clip | Turn per frame, p90 (deg) | Change of turn per frame, p90 / max (deg) |
+|---|---|---|
+| walk | 9.97 to 6.24 | 1.58 / 3.39 to 0.96 / 0.99 |
+| shuffle_L / shuffle_R | 5.13 / 6.25 to 4.52 / 4.54 | 0.85 / 0.93 to 0.91 / 0.93; max 2.62 to 1.01 |
+| sprint_carry | 5.45 to 6.89 | 0.93 / 3.28 to 0.91 / 1.00 |
+| stride | 0.93 to 1.16 | max 5.63 to 1.00 |
+
+What changed (render3d.js updatePlayer): the walk and run facing reads the ground velocity through a 0.12 s low-pass; outside strokes, dives, the run_turn and the slide, the facing turns on a critically damped spring (14 rad/s) with a top rate of 9 rad/s and a top change of rate of 60 rad/s2, and it takes over at the rate the stroke left. A fast turn now spreads over a few more frames (sprint's turn per frame p90 is higher for that reason). Contact gaps: within 0.01 m of before (raw), warp unchanged. Not changed: the racquet's turn against the body while walking (p90 about 530 to 600 deg/s) comes from the clip and the arm hold, not the facing.
+
 ## Candidates (Smash, measured in memory; nothing changed)
 
 `node tools/mechanics/smash/candidate.js surfaces` (also `surfacesHalf`, `serveSpin`). Last run 2026-10-22:
