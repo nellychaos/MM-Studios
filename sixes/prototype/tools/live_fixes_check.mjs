@@ -1,0 +1,120 @@
+// Scout Sixes: the checks for Nelson's live-play points of 2026-10-23, in a throwaway headless Chrome (the game's own page and renderer).
+//   card      (8) the per-ball card never cuts the shot's name, and stays on the screen, at phone and desktop size, normal and Larger text
+//   mastery   (9) a filled mastery shows "mastered" with a Next button, never the practice count, and the next ball opens the next lesson
+//   stumps    (6) back- and front-foot strokes: Scout's feet and the bat's blade never enter the stumps; his feet straddle the popping crease
+//   skittle   (5) a bowled ball: a stump the ball does not meet stays upright; a met stump is torn out (fast) or knocked to a lean (slow); bails fly
+//   stance    (1) the paws and the bat's handle stay outside the torso in the stance and through each stroke
+// node tools/live_fixes_check.mjs [url] [--only name,name]   (url default http://127.0.0.1:8793/sixes/prototype/index.html?debug). Exit 1 on a failure.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2), url = args.find(a => !a.startsWith('--') && !/^[a-z,]+$/.test(a)) || 'http://127.0.0.1:8793/sixes/prototype/index.html?debug';
+const oi = args.indexOf('--only'), only = oi >= 0 ? args[oi + 1].split(',') : null;
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const BOOT = `const w = ms => new Promise(r => setTimeout(r, ms)), G = window.__G, frame = () => new Promise(r => requestAnimationFrame(r));
+  for (let i = 0; i < 800 && !(window.__scoutMenu && G && G.S && window.__rigs && window.__stumps && window.__ssCard); i++) await w(25);
+  const M = window.__scoutMenu, out = { ok: true, notes: [] }, fail = m => { out.ok = false; out.notes.push(m); };`;
+
+const CHECKS = {
+  card: { devices: [['phone', 0], ['phone', 1], ['desktop', 0], ['desktop', 1]], js: big => `(async () => { ${BOOT}
+    if (${big}) document.documentElement.setAttribute('data-mms-text', 'large');
+    M.startGame({ mode: 'nets', venue: 'nets', attack: ['machine'], tier: 'beginner', helper: 'Coach' }); await w(1200); G.paused = true; await w(100);
+    const K = window.__ssCard;
+    for (const shot of ['Cover drive', 'Back-foot punch through the covers', 'Lofted cover drive over extra cover', 'Late cut past gully']) {
+      K.show({ head: 'Correct', chip: { t: 'OK', c: 'ok' }, shot, dir: 40, kind: 'drive', lofted: false, acts: [] }); G.paused = false; await w(250); G.paused = true; await frame();
+      const sn = K.el.querySelector('.sn'), r = K.el.getBoundingClientRect();
+      if (!sn || sn.scrollWidth > sn.clientWidth + 1 || sn.scrollHeight > sn.clientHeight + 1) fail('cut: ' + shot);
+      if (!(r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5)) fail('off the screen: ' + shot + ' at ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); }
+    return out; })()` },
+  mastery: { devices: [['phone', 0]], js: () => `(async () => { ${BOOT}
+    M.startGame({ mode: 'nets', venue: 'nets', attack: ['machine'], tier: 'beginner', helper: 'Coach' }); await w(800);
+    const TU = window.__tutorial; TU.open(); TU._learn(3); await w(300); TU._stage('master'); await w(300);
+    const cur = TU._cur(); cur.res = Array.from({ length: 10 }, () => ({ pass: true })); cur.n = 10; const i0 = cur.i;
+    for (let k = 0; k < 4000 && !(G.S && G.S.phase === 'done' && TU._cur().n > 10); k++) await w(5); await w(400);
+    const chip = (document.querySelector('#ss-tut .bar .pg') || {}).textContent || '';
+    if (!/mastered/.test(chip) || /6\\/6/.test(chip)) fail('chip after mastery: ' + chip);
+    if (!document.querySelector('#ss-tut .bar [data-act=next]')) fail('no Next button on the chip after mastery');
+    window.__newBall && window.__newBall(); await w(800); const c2 = TU._cur();
+    if (!(c2 && c2.i === i0 + 1 && c2.stage === 'learn')) fail('the next ball did not open the next lesson (' + (c2 && c2.i) + ' ' + (c2 && c2.stage) + ')');
+    return out; })()` },
+  stumps: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['quick'], tier: 'advanced' }); await w(800);
+    const R = window.__rigs.find(r => r.kind === 'scout'), C = window.__getC(), v = new (window.__r3scene.position.constructor)(), sy = C.stumpsY, hw = C.stumpHalfW + 0.04;
+    const P = n => { R.bones[n].getWorldPosition(v); return { x: v.x, y: -v.y, z: v.z }; };
+    const blade = () => { const o2 = []; if (!R.bat) return o2; R.bat.updateMatrixWorld(true); R.bat.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox;
+      for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { v.set(x, y, z).applyMatrix4(o.matrixWorld); o2.push({ x: v.x, y: -v.y, z: v.z }); } }); return o2; };
+    const inStumps = p => Math.abs(p.x) < hw + 0.03 && p.y > sy - 0.06 && p.y < sy + 0.06 && p.z < 0.72;
+    let feet = 0, bat = 0, balls = 0; const where = []; const crease = sy - (C.crease || 1.22), stance = [];
+    for (const [hx, ax, ay] of [[-1, -0.3, -1], [-1, 0.9, -0.3], [-1, -0.9, -0.4], [1, 0.4, -0.9], [-1, 0.2, -1], [1, -0.5, -0.8], [-1, 0.5, -0.8], [1, 0.05, -1]]) {
+      for (let i = 0; i < 2000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      send({ type: 'hips', hx, hz: 0, open: 0 }); const S = G.S, pr = Sim.predict(S.C, G.seedNow, G.bwNow, hx >= 0 ? 'front' : 'back', hx, { ax, ay, speed: 0.85 });
+      const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.85, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let seenRel = false;
+      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.85 });
+        if (!seenRel && S.tick >= S.releaseTick - 30) { seenRel = true; stance.push([P('footL').y, P('footR').y]); }
+        for (const n of ['footL', 'footR', 'toeL', 'toeR']) if (inStumps(P(n))) feet++; for (const p of blade()) if (inStumps(p)) { bat++; if (where.length < 4) where.push(S.phase + ' ' + ((window.__batterDbg || {}).clip || '?') + '@' + (((window.__batterDbg || {}).time) ?? 0).toFixed(2) + ' ' + [p.x, p.y, p.z].map(x => x.toFixed(2))); break; } await frame(); }
+      for (let i = 0; i < 90; i++) { for (const n of ['footL', 'footR', 'toeL', 'toeR']) if (inStumps(P(n))) feet++; for (const p of blade()) if (inStumps(p)) { bat++; if (where.length < 4) where.push('after ' + ((window.__batterDbg || {}).clip || '?') + '@' + (((window.__batterDbg || {}).time) ?? 0).toFixed(2) + ' push ' + (window.__batterDbg || {}).stumpPush + ' tick ' + G.S.tick + '/' + (window.__batterDbg || {}).tick + ' ' + [p.x, p.y, p.z].map(x => x.toFixed(2))); break; } await frame(); }
+      balls++; window.__newBall && window.__newBall(); await w(300); }
+    if (feet) fail(feet + ' frames with a foot in the stumps'); if (bat) fail(bat + ' frames with the bat in the stumps: ' + where.join(' | '));
+    for (const [a, b] of stance) if (!(Math.min(a, b) < crease + 0.25 && Math.max(a, b) > crease - 0.35 && Math.max(a, b) < sy - 0.45)) fail('stance feet ' + a.toFixed(2) + ', ' + b.toFixed(2) + ' (crease ' + crease + ')');
+    out.notes.push(balls + ' balls'); return out; })()` },
+  skittle: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const runs = [];
+    for (const bw of ['trundler', 'offspin', 'express']) { M.startGame({ mode: 'free', venue: 'english', attack: [bw], tier: 'advanced' }); await w(500);
+      let S = null; const t0 = performance.now(); while (performance.now() - t0 < 90000) { S = G.S; if (!S) { await w(20); continue; } if (S.phase === 'done') { if (/^BOWLED/.test(S.result.how) && S.result.impact) break; await w(150); window.__newBall && window.__newBall(); await w(150); } await w(20); }
+      if (!S || !/^BOWLED/.test(S.result.how)) { out.notes.push(bw + ': no bowled ball in 90 s'); continue; }
+      const st = window.__stumps.bodies.filter(b => b.kind === 'stump'), bl = window.__stumps.bodies.filter(b => b.kind === 'bail'), up = new (window.__r3scene.position.constructor)();
+      const t1 = performance.now(); while (performance.now() - t1 < 3200) await frame();
+      const sh = window.__stumps.fx.shares, sp = Math.hypot(S.result.impact.vx, S.result.impact.vy, S.result.impact.vz);
+      st.forEach((b, i) => { up.copy(b.axis).applyQuaternion(b.q); const tilt = Math.acos(Math.max(-1, Math.min(1, up.dot(b.axis)))) * 57.3, d = Math.hypot(b.p.x - b.rest.p.x, b.p.y - b.rest.p.y);
+        if (sh[i] < 0.05 && (tilt > 2 || d > 0.02)) fail(bw + ': stump ' + i + ' was not met and moved (tilt ' + tilt.toFixed(0) + ', ' + d.toFixed(2) + ' m)');
+        if (sh[i] >= 0.05 && sp * sh[i] > 22 && d < 1) fail(bw + ': stump ' + i + ' met at ' + (sp * sh[i]).toFixed(1) + ' m/s stayed within 1 m');
+        if (sh[i] >= 0.05 && sp * sh[i] <= 22 && !(tilt >= 6 && tilt <= 45 && d < 0.4)) fail(bw + ': stump ' + i + ' met at ' + (sp * sh[i]).toFixed(1) + ' m/s: lean ' + tilt.toFixed(0) + ', moved ' + d.toFixed(2) + ' m'); });
+      for (const b of bl) if (Math.hypot(b.p.x - b.rest.p.x, b.p.y - b.rest.p.y) < 0.5) fail(bw + ': a bail stayed on');
+      runs.push(bw + ' ' + sp.toFixed(0) + ' m/s shares ' + sh.map(x => x.toFixed(2)).join('/')); }
+    out.notes.push(...runs); return out; })()` },
+  stance: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['quick'], tier: 'advanced' }); await w(800);
+    const R = window.__rigs.find(r => r.kind === 'scout'), v = new (window.__r3scene.position.constructor)(), q = v.clone(); let body = null; R.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; });
+    // the torso: the body's skinned vertices weighted to hips, spine, chest and neck, in slices by height around the spine's line
+    const names = body.skeleton.bones.map(b => b.name), si = body.geometry.attributes.skinIndex, sw = body.geometry.attributes.skinWeight, trunk = /^(hips|spine|chest|neck)$/, idx = [];
+    for (let i = 0; i < si.count; i++) { let bi = si.getX(i), bw = sw.getX(i); for (const [ci, wi] of [[si.getY(i), sw.getY(i)], [si.getZ(i), sw.getZ(i)], [si.getW(i), sw.getW(i)]]) if (wi > bw) { bw = wi; bi = ci; } if (trunk.test(names[bi])) idx.push(i); }
+    const inside = (pt) => { const a = R.bones.hips, c = R.bones.neck; a.getWorldPosition(v); c.getWorldPosition(q); const ax = q.clone().sub(v), L = ax.length(); ax.normalize();
+      const t = pt.clone().sub(v).dot(ax); if (t < 0 || t > L) return false; const radial = pt.clone().sub(v).addScaledVector(ax, -t), dir = radial.clone().normalize(), rr = radial.length(); let surf = 0;
+      for (const i of idx) { body.getVertexPosition(i, q); body.localToWorld(q); const tv = q.clone().sub(v).dot(ax); if (Math.abs(tv - t) > 0.05) continue; const rv = q.clone().sub(v).addScaledVector(ax, -tv); if (rv.length() > 1e-6 && rv.clone().normalize().dot(dir) > 0.94) surf = Math.max(surf, rv.dot(dir)); }
+      return surf > 0 && rr < surf - 0.01; };
+    const probe = label => { R.root.updateMatrixWorld(true); for (const n of ['handR', 'handL', 'hand_R_prop']) { const b = R.bones[n]; if (!b) continue; b.getWorldPosition(v); const p = v.clone(); if (inside(p)) fail(label + ': ' + n + ' inside the torso'); } };
+    for (let i = 0; i < 2000 && !(G.S.phase === 'runup' && G.S.tick > 30); i++) await w(5); probe('stance');
+    for (const [hx, ax, ay] of [[1, 0.4, -0.9], [-1, 0.9, -0.3], [1, -0.5, -0.8]]) { for (let i = 0; i < 2000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      send({ type: 'hips', hx, hz: 0, open: 0 }); const S = G.S, pr = Sim.predict(S.C, G.seedNow, G.bwNow, hx >= 0 ? 'front' : 'back', hx, { ax, ay, speed: 0.85 }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.85, S.bat.kit) * S.C.hz) : S.releaseTick + 100;
+      let n = 0; while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.85 }); if (n++ % 6 === 0) probe('stroke ' + hx + '/' + ax + ' ' + (S.bat.swing ? 'swing' : S.phase)); await frame(); }
+      window.__newBall && window.__newBall(); await w(300); }
+    out.notes = [...new Set(out.notes)].slice(0, 12); return out; })()` }
+};
+
+async function page(device, js) {
+  const prof = mkdtempSync(join(tmpdir(), 'sixes-live-')), sz = device === 'phone' ? [390, 844] : [1280, 720];
+  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', `--window-size=${sz[0]},${sz[1]}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    let port = 0, wsUrl = null; for (let i = 0; i < 60 && !wsUrl; i++) { try { port = port || +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; const t = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = t.find(x => x.type === 'page'); if (p) wsUrl = p.webSocketDebuggerUrl; } catch {} if (!wsUrl) await sleep(200); }
+    if (!wsUrl) throw new Error('chrome did not start');
+    const ws = new WebSocket(wsUrl); await new Promise(r => ws.addEventListener('open', r)); let id = 0; const wait = new Map(), errs = [];
+    ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) { const x = wait.get(m.id); wait.delete(m.id); m.error ? x.rej(new Error(m.error.message)) : x.res(m.result); } if (m.method === 'Runtime.exceptionThrown') errs.push(JSON.stringify(m.params.exceptionDetails).slice(0, 200)); });
+    const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; wait.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+    await send('Runtime.enable');
+    if (device === 'phone') { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
+    else await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    await send('Page.enable'); await send('Page.navigate', { url }); await sleep(7000);
+    const r = await send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true, timeout: 600000 });
+    if (r.exceptionDetails) return { ok: false, notes: ['page script: ' + JSON.stringify(r.exceptionDetails).slice(0, 300)], errs };
+    return { ...r.result.value, errs };
+  } finally { chrome.kill(); }
+}
+
+let fails = 0;
+for (const [name, c] of Object.entries(CHECKS)) { if (only && !only.includes(name)) continue;
+  for (const [device, big] of c.devices) { const r = await page(device, c.js(big)), tag = `${name} ${device}${big ? ' Larger text' : ''}`;
+    if (!r.ok || r.errs.length) { fails++; console.log(`FAIL ${tag}: ${r.notes.concat(r.errs.slice(0, 2)).join('; ')}`); } else console.log(`PASS ${tag}${r.notes.length ? ' (' + r.notes.join('; ') + ')' : ''}`); } }
+console.log(fails ? 'LIVE FIXES CHECK FAILED' : 'LIVE FIXES CHECK PASS'); process.exitCode = fails ? 1 : 0;

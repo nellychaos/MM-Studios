@@ -1,8 +1,15 @@
 // v23 Nets tutorial headless test: every lesson ball arrives where the spec says; a scripted ideal input masters each lesson
 // on the real sim (varied mastery balls); a bad input fails. node via build.sh (esbuild bundle).
-import { LESSONS, DELIVERIES, deliveryFor, netsPickOf, evaluateBall, masteryOf, PASS, TIERS } from './ui/tutorial.js';
+import { LESSONS, DELIVERIES, deliveryFor, netsPickOf, evaluateBall, masteryOf, PASS, TIERS, lessonChip, nextAfterDone } from './ui/tutorial.js';
 const C0 = require('../config.js'), Sim = require('../sim.js'), SI = require('../shotinput.js');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+// Nelson 2026-10-23: "halfway through mastery for cover drive, finished it, then it went to 6/6 rather than allowing me to progress"
+{ const pass = n => Array.from({ length: n }, () => ({ pass: true })), half = { i: 1, stage: 'master', n: 5, res: pass(5) }, done = { i: 1, stage: 'done', n: 10, res: pass(10) };
+  ok(lessonChip(half, 'Cover') === 'Cover 5/' + PASS.need, 'mastery half done shows its own count (' + lessonChip(half, 'Cover') + ')');
+  ok(/mastered/.test(lessonChip(done, 'Cover')) && !/6\/6/.test(lessonChip(done, 'Cover')), 'a filled mastery shows mastered, not the practice count 6/6 (' + lessonChip(done, 'Cover') + ')');
+  ok(nextAfterDone(done, LESSONS.length) === 2, 'a finished lesson leads to the next lesson');
+  ok(nextAfterDone({ i: LESSONS.length - 1, stage: 'done', res: [] }, LESSONS.length) === null && nextAfterDone({ i: 0, stage: 'done', res: [], order: [1, 2] }, LESSONS.length) === null, 'after the last lesson or the exam: the lesson list');
+  ok(/done/.test(lessonChip({ i: 0, stage: 'done', n: 6, res: pass(6), order: [0] }, 'X')), 'a finished exam shows done, not 6/6'); }
 const CN = Sim.applyVenue(C0, 'nets');
 const SH = { fdef: { hx: 1, aim: 170, spd: 0.12 }, bdef: { hx: -1, aim: 0, spd: 0.2 }, straight: { hx: 1, aim: 3, spd: 0.85 }, cover: { hx: 1, aim: 50, spd: 0.85 }, ondrive: { hx: 1, aim: -25, spd: 0.8 },
   flick: { hx: 1, aim: -65, spd: 0.7 }, cut: { hx: -0.7, aim: 92, spd: 0.85 }, latecut: { hx: -0.6, aim: 132, spd: 0.65 }, fcut: { hx: 0.6, aim: 95, spd: 0.8 }, pull: { hx: -1, aim: -88, spd: 0.9 }, hook: { hx: -1, aim: -132, spd: 0.9 },

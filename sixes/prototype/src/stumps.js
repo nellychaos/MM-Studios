@@ -14,12 +14,17 @@ export function createStumps(THREE, scene, C0, t3, toon) {
   const sy = C0.stumpsY; const rest = t3(0, sy, 0);
   const st = [-1, 0, 1].map(i => { const b = mk(stGeo, 0.65, L, new V3(0, 0, 1), 'stump'); b.rest.p.set(rest.x + i * hw, rest.y, L / 2 - 0.0); return b; });
   const bl = [-0.5, 0.5].map(i => { const b = mk(bailGeo, 0.012, hw + 0.01, new V3(1, 0, 0), 'bail'); b.rest.p.set(rest.x + i * hw, rest.y, L + 0.012); return b; });
-  function reset() { for (const b of bodies) { b.p.copy(b.rest.p); b.q.identity(); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.free = false; b.wake = 0; sync(b); } fx = null; }
+  function reset() { for (const b of bodies) { b.p.copy(b.rest.p); b.q.identity(); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.free = false; b.wake = 0; b.lean = null; sync(b); } fx = null; }
   function sync(b) { b.mesh.position.copy(b.p); b.mesh.quaternion.copy(b.q); }
   const h = (a, k) => { let x = Math.imul((a >>> 0) ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(k + 7, 0xC2B2AE35); x ^= x >>> 15; x = Math.imul(x, 0x2C1B3C6D); x ^= x >>> 13; return (x >>> 0) / 4294967296; };
   const tmp = new V3(), tmp2 = new V3(), ax = new V3(), dq = new Q();
   function impulse(b, J, at) { b.free = true; b.v.addScaledVector(J, 1 / b.m); tmp.subVectors(at, b.p).cross(J); b.w.addScaledVector(tmp, 1 / b.I); }
+  // a stump knocked back but still in the ground (Nelson 2026-10-23: skittle realistically): it turns about its base to its lean, a little
+  // overshoot then settled; its base stays where it is planted
+  function leanStep(b, dt) { const Ln = b.lean; Ln.t += dt; const u = Math.min(1, Ln.t / 0.16), ov = Ln.t < 0.16 ? 0 : 0.12 * Math.exp(-(Ln.t - 0.16) * 9) * Math.sin((Ln.t - 0.16) * 30);
+    const a = Ln.target * (u * u * (3 - 2 * u)) * (1 + ov); dq.setFromAxisAngle(Ln.axis, a); b.q.copy(dq); b.p.copy(b.rest.p).sub(Ln.base).applyQuaternion(dq).add(Ln.base); }
   function step(b, dt) {
+    if (b.lean && !b.free) return leanStep(b, dt);
     if (!b.free) return;
     b.v.z -= g * dt; b.p.addScaledVector(b.v, dt);
     const wl = b.w.length(); if (wl > 1e-6) { dq.setFromAxisAngle(tmp.copy(b.w).divideScalar(wl), wl * dt); b.q.premultiply(dq).normalize(); }
@@ -42,11 +47,17 @@ export function createStumps(THREE, scene, C0, t3, toon) {
       const out = { ts: 1, ball: null };
       if (!live || !S || !S.result || S.result.how !== 'BOWLED' || !S.result.impact) return out;
       if (!fx) { const I = S.result.impact, seed = S.seed, vin = new V3(I.vx, -I.vy, I.vz), sp = vin.length(), dir = vin.clone().normalize();
-        const hitX = t3(I.x, sy, 0).x, z = Math.min(L - 0.02, Math.max(0.05, I.z)); let k = 0, best = 1e9; st.forEach((b, i) => { const d = Math.abs(b.p.x - hitX); if (d < best) { best = d; k = i; } });
-        const J = dir.clone().multiplyScalar(0.16 * sp * 0.42); J.z += 0.35 + 0.4 * h(seed, 1);
-        impulse(st[k], J, new V3(st[k].p.x + (hitX - st[k].p.x), st[k].p.y, z));
-        fx = { t: 0, real: 0, k, seed, ball: { p: t3(I.x, I.y, I.z), v: vin.clone().multiplyScalar(-0.12).add(new V3((h(seed, 2) - 0.5) * 3, -sp * 0.05, 1.2)) }, pend: [] };
-        st.forEach((b, i) => { if (i !== k) fx.pend.push({ t: 0.03 + 0.03 * Math.abs(i - k), b, J: J.clone().multiplyScalar((0.6 - 0.2 * Math.abs(i - k)) * (0.6 + 0.6 * h(seed, 10 + i))), z: L * 0.75 }); });
+        const hitX = t3(I.x, sy, 0).x, z = Math.min(L - 0.02, Math.max(0.05, I.z)), reach = R + 0.036 + 0.006; // the ball (radius 0.036) meets a stump within reach of its axis
+        // each stump the ball meets takes a share of its momentum (a ball between two stumps meets both); the share's speed decides:
+        // over RIP m/s the stump is torn out and cartwheels (the higher the hit, the more spin); under it, knocked back to a lean in the ground
+        let shares = st.map(b => Math.max(0, 1 - Math.abs(b.p.x - hitX) / reach)); const tot = shares.reduce((a, c) => a + c, 0);
+        let k = 0; st.forEach((b, i) => { if (Math.abs(b.p.x - hitX) < Math.abs(st[k].p.x - hitX)) k = i; }); if (!tot) shares = st.map((b, i) => (i === k ? 1 : 0)); else shares = shares.map(c => c / tot);
+        const RIP = 22, side = new V3(dir.y, -dir.x, 0).normalize(); // the lean turns about the horizontal axis across the ball's path
+        st.forEach((b, i) => { const sh = shares[i]; if (sh < 0.05) return; const vs = sp * sh, hz = (z - L / 2) / (L / 2); // hz: -1 at the base, +1 at the top
+          if (vs > RIP) { const J = dir.clone().multiplyScalar(0.16 * vs * 1.15); J.z += 0.25 + 0.5 * h(seed, 1 + i) + 0.04 * vs; impulse(b, J, new V3(hitX, b.p.y, z));
+            b.w.addScaledVector(side, -(8 + 10 * Math.max(0, hz)) * (0.7 + 0.6 * h(seed, 5 + i))); } // the cartwheel: end over end, away from the bowler
+          else { const target = -Math.min(0.7, Math.max(0.14, 0.7 * vs / RIP * (0.6 + 0.4 * Math.max(0, hz + 0.6)))); b.lean = { axis: side.clone(), target, t: 0, base: new V3(b.rest.p.x, b.rest.p.y, -0.2) }; } }); // 8-40 degrees, base 0.2 m down
+        fx = { t: 0, real: 0, k, seed, shares, ball: { p: t3(I.x, I.y, I.z), v: vin.clone().multiplyScalar(-0.12).add(new V3((h(seed, 2) - 0.5) * 3, -sp * 0.05, 1.2)) }, pend: [] };
         bl.forEach((b, i) => { const u = h(seed, 20 + i), w = h(seed, 30 + i); b.free = true; b.v.copy(dir).multiplyScalar(2.2 + 2.5 * u); b.v.z = 3.4 + 2.2 * w; b.v.x += (i ? 1 : -1) * (0.6 + u); b.w.set((w - 0.5) * 40, (u - 0.5) * 30, 25 + 25 * w); });
       }
       fx.real += dt; const ts = curve(fx.real); out.ts = ts; const sdt = dt * ts;

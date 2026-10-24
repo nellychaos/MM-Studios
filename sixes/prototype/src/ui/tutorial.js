@@ -107,6 +107,16 @@ const KEY = 'ss_tutorial';
 export function loadProgress(store) { try { const p = JSON.parse((store || globalThis.localStorage).getItem(KEY) || '{}'); return { stars: p.stars || {}, tier: p.tier || 'beginner', seenModel: p.seenModel || 0, exam: p.exam }; } catch (e) { return { stars: {}, tier: 'beginner' }; } }
 export function saveProgress(p, store) { try { (store || globalThis.localStorage).setItem(KEY, JSON.stringify(p)); } catch (e) {} }
 export function starsOf(p, id, tier = 'beginner') { return ((p.stars[id] || {})[tier]) || 0; }
+// the lesson chip's progress and what comes after a finished lesson (Nelson 2026-10-23: a filled mastery showed "6/6", the practice
+// count, and the lesson stopped with no way forward). cur = { i, stage, n, res, order? }; short = the lesson's short name
+export function lessonChip(cur, short) {
+  const m = masteryOf(cur.res);
+  if (cur.stage === 'exam') return `Exam ${cur.res.filter(r => r.pass).length}/5`;
+  if (cur.stage === 'done') return cur.order ? `Exam ${cur.res.filter(r => r.pass).length}/6 done` : `${short} ★ mastered`;
+  return cur.stage === 'master' ? `${short} ${m.n}/${PASS.need}` : `${short} ${Math.min(cur.n, PASS.practiseBalls)}/${PASS.practiseBalls}`;
+}
+// after a finished lesson: the next lesson (index), or the lesson list (null) after the last one or after the exam
+export function nextAfterDone(cur, count) { return !cur || cur.order ? null : cur.i + 1 < count ? cur.i + 1 : null; }
 export function award(p, id, tier, n) { const s = p.stars[id] = p.stars[id] || {}; s[tier] = Math.max(s[tier] || 0, n); return p; }
 export function unlocked(p, i) { return i === 0 || LESSONS.slice(0, i).every(L => starsOf(p, L.id, 'beginner') >= 3 || TIERS.some(t => starsOf(p, L.id, t) >= 3)); }
 
@@ -175,14 +185,14 @@ export function createTutorialUI(opts) {
     if (window.__drawPaws) window.__drawPaws(g, 262, 150, 22, hx, hz, hz); }
   // v26.2: the lesson bar is a tiny top-left chip (name, progress, last results, two icon buttons) so it never covers the bowler or the ball
   const shortName = n => String(n || '').replace('Forward defence', 'Fwd def').replace('Back-foot defence', 'Back def').replace('Back-foot punch', 'Punch').replace('Leg glance', 'Glance').replace(/ drive$/, '').slice(0, 10);
-  function progressChip() { const L = LESSONS[cur.i] || {}, m = masteryOf(cur.res);
-    return cur.stage === 'exam' ? `Exam ${cur.res.filter(r => r.pass).length}/5` : cur.stage === 'master' ? `${shortName(L.name)} ${m.n}/${PASS.need}` : `${shortName(L.name)} ${Math.min(cur.n, PASS.practiseBalls)}/${PASS.practiseBalls}`; }
+  function progressChip() { return lessonChip(cur, shortName((LESSONS[cur.i] || {}).name)); }
   function bar() { const last = cur.res.slice(-PASS.of);
-    return `<div class="card bar" aria-label="${cur.stage === 'exam' ? 'Exam: mixed over' : esc((LESSONS[cur.i] || {}).name + ' · ' + (cur.stage === 'master' ? 'Master' : 'Practise'))}"><b class="pg">${esc(progressChip())}</b>${last.length ? `<i class="lr ${last[last.length - 1].pass ? 'p' : 'f'}" title="last ball"></i>` : ''}<button class="btn ib" data-act="menu" aria-label="Lessons" title="Lessons">☰</button><button class="btn ib" data-act="pause" aria-label="${paused ? 'Resume auto-bowl' : 'Pause auto-bowl'}" title="${paused ? 'Resume auto-bowl' : 'Pause auto-bowl'}">${paused ? '▶' : '❚❚'}</button></div><div class="card fb"></div>`; }
+    return `<div class="card bar" aria-label="${cur.stage === 'exam' ? 'Exam: mixed over' : esc((LESSONS[cur.i] || {}).name + ' · ' + (cur.stage === 'master' ? 'Master' : 'Practise'))}"><b class="pg">${esc(progressChip())}</b>${last.length ? `<i class="lr ${last[last.length - 1].pass ? 'p' : 'f'}" title="last ball"></i>` : ''}${cur.stage === 'done' && !cur.order ? '<button class="btn ib pri" data-act="next" aria-label="Next shot" title="Next shot">▶▶</button>' : ''}<button class="btn ib" data-act="menu" aria-label="Lessons" title="Lessons">☰</button><button class="btn ib" data-act="pause" aria-label="${paused ? 'Resume auto-bowl' : 'Pause auto-bowl'}" title="${paused ? 'Resume auto-bowl' : 'Pause auto-bowl'}">${paused ? '▶' : '❚❚'}</button></div><div class="card fb"></div>`; }
   function stage(s) { cancelAnimationFrame(demoRAF); cur.stage = s; cur.n = 0; cur.res = []; if (s === 'exam') cur.order = LESSONS.map((_, k) => k).sort(() => Math.random() - 0.5).slice(0, 6); root.innerHTML = bar(); if (window.__newBall) window.__newBall(); }
   function lessonNow() { return cur.stage === 'exam' ? LESSONS[cur.order[cur.n % 6]] : LESSONS[cur.i]; }
   // called by the nets flow before each ball
-  function prepare(C, n, bw) { if (!cur || cur.stage === 'learn') { C.netsPick = { bowler: 'machine', bounceY: C.stumpsY - 3.5, line: 0.3, speed: 30 }; return 'machine'; }
+  function prepare(C, n, bw) { if (cur && cur.stage === 'done') { const nx = nextAfterDone(cur, LESSONS.length); setTimeout(() => (nx != null ? learn(nx) : menu()), 0); } // another ball after a finished lesson: on to the next one
+    if (!cur || cur.stage === 'learn' || cur.stage === 'done') { C.netsPick = { bowler: 'machine', bounceY: C.stumpsY - 3.5, line: 0.3, speed: 30 }; return 'machine'; }
     const L = lessonNow(); cur.spec = deliveryFor(L.id, cur.stage === 'practise' ? 'practise' : 'master', cur.n, (cur.seed = cur.seed || (Date.now() & 0xffff)));
     C.netsPick = netsPickOf(C, cur.spec); C.assistLevel = C.assist.tier[P.tier]; const G = opts.getG && opts.getG(); if (G && C.tiers[P.tier]) G.tier = P.tier; return 'machine'; }
   let autoT = 0, paused = false;
@@ -197,7 +207,7 @@ export function createTutorialUI(opts) {
       ${L.cell === 'leave' || r.faceDeg == null ? '' : row('Face', `${Math.abs(r.faceDeg)}° ${r.faceDeg >= 0 ? 'off side' : 'leg side'}${r.dir != null ? ', went ' + Math.round(Math.abs(r.dir)) + '° ' + (r.dir >= 0 ? 'off' : 'leg') : ''}`, r.dirOk)}
       ${L.foot ? row('Footwork', r.footwork ? `${r.footwork.foot === 'front' ? 'Front' : 'Back'} foot + ${r.footwork.hips === 'neutral' ? 'square on' : r.footwork.hips}${r.footwork.far ? ' (far)' : ''}` : '-', r.footOk) : ''}</div><div style="margin-top:4px">${esc(r.tip)}</div>`;
     if (cur.stage === 'practise' && cur.n >= PASS.practiseBalls) { award(P, L.id, P.tier, 2); saveProgress(P); fb.innerHTML += `<div><button class="btn pri" data-act="master">Go for mastery</button><button class="btn" data-act="practise">Practise again</button></div>`; }
-    if (cur.stage === 'master') { const m = masteryOf(cur.res); if (m.mastered) { award(P, L.id, P.tier, 3); saveProgress(P); fb.innerHTML += `<div class="g" style="font-weight:700;margin-top:4px">★ Mastered at ${P.tier}</div><button class="btn pri" data-act="next">Next shot</button><button class="btn" data-act="menu">Lessons</button>`; cur.stage = 'done'; } }
+    if (cur.stage === 'master') { const m = masteryOf(cur.res); if (m.mastered) { award(P, L.id, P.tier, 3); saveProgress(P); fb.innerHTML += `<div class="g" style="font-weight:700;margin-top:4px">★ Mastered at ${P.tier}</div><button class="btn pri" data-act="next">Next shot</button><button class="btn" data-act="menu">Lessons</button>`; cur.stage = 'done'; root.querySelector('.bar').outerHTML = bar().split('<div class="card fb">')[0]; } }
     if (cur.stage === 'exam' && cur.n >= 6) { const n = cur.res.filter(x => x.pass).length; if (n >= 5) { P.exam = P.exam || {}; P.exam[P.tier] = 1; saveProgress(P); } fb.innerHTML += `<div style="margin-top:4px">${n} of 6. ${n >= 5 ? 'Exam passed.' : 'Need 5.'}</div><button class="btn" data-act="menu">Lessons</button>`; cur.stage = 'done'; }
     if (window.__ssCard) { const acts = [...fb.querySelectorAll('button[data-act]')].map(b => ({ label: b.textContent.replace('Go for mastery', 'Mastery').replace('Practise again', 'Again'), act: b.dataset.act, pri: b.classList.contains('pri') }));
       const ex = cur.stage === 'done' && cur.order ? cur.res.filter(x => x.pass).length : null, done = fb.querySelector('.g') ? '★ Mastered at ' + P.tier : ex != null ? `${ex} of 6: ${ex >= 5 ? 'exam passed' : 'need 5'}` : null;
@@ -217,7 +227,7 @@ export function createTutorialUI(opts) {
     if (!r.dirOk) return L.block ? ['bat', 'Soft hands: shorter drag'] : L.lofted && (D.launchDeg || 0) < 10 ? ['arrow', 'Loft it: flick up at the end'] : ['arrow', L.dragShort ? 'Drag ' + L.dragShort : 'Aim the drag'];
     return null; }
   function act(a) { clearTimeout(autoT); if (a === 'menu') menu(); else if (a === 'close') close(); else if (a === 'practise' || a === 'master') stage(a);
-    else if (a === 'next') { const i = cur ? cur.i + 1 : 0; if (i < LESSONS.length) learn(i); else menu(); } }
+    else if (a === 'next') { const i = nextAfterDone(cur, LESSONS.length); if (i != null) learn(i); else menu(); } }
   root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
     if (b.dataset.tier) { P.tier = b.dataset.tier; saveProgress(P); menu(); return; }
     if (b.dataset.i != null) { learn(+b.dataset.i); return; } if (b.dataset.exam) { cur = { i: 0, stage: 'exam', n: 0, res: [] }; stage('exam'); return; }
