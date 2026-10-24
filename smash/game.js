@@ -378,8 +378,8 @@
     const e0 = G.match.ends, res = Sc.point(G.match, w === 'H' ? 0 : 1);
     if (G.audio) G.audio.scoreCall(G.match, res, G.cur.opp);
     if (res === 'match') { G.over = true; matchOver(); }
-    else if (ranked()) mstore.progress(dailyRec()); // the result so far: it counts as it stands if the player leaves
-    else if (G.match.ends !== e0) G.pendingEnds = true; // the next point starts with a change of ends
+    else { if (ranked()) mstore.progress(dailyRec()); // the result so far: it counts as it stands if the player leaves
+      if (G.match.ends !== e0) G.pendingEnds = true; } // the next point starts with a change of ends (in a ranked daily too)
     const nm = ['Scout', oppName()], wi = w === 'H' ? 0 : 1;
     const err = { out: 'hit out', net: 'hit into the net', 'double fault': 'double fault' }[R.how]; // an error names the player who made it
     announce(`Point ${nm[wi]}${err ? `: ${nm[1 - wi]} ${err}` : R.how ? ', ' + R.how : ''}. ${res === 'game' ? `Game ${nm[wi]}. ` : res === 'set' ? `Set ${nm[wi]}. ` : ''}${A11Y.scoreLine(G.match, nm, Sc)}`);
@@ -451,15 +451,20 @@
     if (ratio < 0.35) return { kind: 'flat', ax, power, spin: 0, label: 'flat (stopped before release)' };
     return { kind: 'drive', ax, power, spin: 0.45, label: 'topspin' };
   }
+  // a tap that moves the game on: the drill again, the next point or the toss. The thumb pad passes its taps here too, so "Tap to toss" works anywhere
+  function tapAct() {
+    if (G.paused || G.over) return G.over;
+    if (G.drillDone) { againDrill(); return true; }
+    if (G.S && G.S.phase === 'over') { advance(); return true; }
+    if (serving() && G.S.phase === 'ready') { push({ type: 'toss' }); return true; }
+    return false;
+  }
   cv.addEventListener('pointerup', e => {
-    if (e.pointerId === TP.id) { TP.end(e); return; }
+    if (e.pointerId === TP.id) { if (TP.end(e)) tapAct(); return; }
     if (G.drag && G.drag.id !== e.pointerId) return;
     const D = G.drag; G.drag = null; if (!D || G.paused) return;
-    if (G.over) return;
-    if (G.drillDone) { againDrill(); return; }
-    if (G.S && G.S.phase === 'over') { advance(); return; }
+    if (tapAct()) return;
     const dx = D.x - D.x0, dy = D.y - D.y0, len = Math.hypot(dx, dy), isServe = serving();
-    if (isServe && G.S.phase === 'ready') { push({ type: 'toss' }); return; }
     const sc = Math.min(innerWidth, innerHeight) / 700;
     if (isServe) {
       if (len < 12 * sc) { push({ type: 'swing', ax: 0, power: 0.3, kind: 'flat' }); return; }
@@ -817,7 +822,7 @@
   function hudBox(W) { // the top-left area the boxes may use, clear of the buttons
     if (safeW !== W) { const s = $('safe'), cs = getComputedStyle(s); safeT = parseFloat(cs.paddingTop) || 0; safeB = parseFloat(cs.paddingBottom) || 0; safeW = W; }
     const narrow = W < 600, pad = narrow ? 10 : 14, btn = narrow ? 44 + 10 + 10 : 3 * 44 + 2 * 8 + 10 + 14;
-    return { narrow, pad, top: Math.max(pad, safeT), maxW: Math.min(narrow ? W - pad - btn : 460, W - pad * 2) };
+    return { narrow, pad, btnW: btn, top: Math.max(pad, safeT), maxW: Math.min(narrow ? W - pad - btn : 460, W - pad * 2) };
   }
   // whose break, set or match point it is (scoring.js knows only that there is one)
   let bigKey = '', bigVal = null;
@@ -893,7 +898,8 @@
     // feedback on Scout's last swing (under the score box on a narrow screen, top centre on a wide one)
     const now = S.tick;
     if (S.fb && now - S.fb.tick < 1.8 * HZ) { const t = S.fb.text, col = t === 'PERFECT' ? COL.good : t === 'FRAME' || t === 'MISSED' || t === 'TOO LATE' ? COL.bad : COL.gold, fy = B.narrow ? below + 36 : B.top + 30;
-      ctx.textAlign = 'center'; font(800, B.narrow ? 26 : 30, HUDF); halo(t, W / 2, fy, col); font(400, 13); halo(S.fb.sub, W / 2, fy + 19, COL.cream); ctx.textAlign = 'left'; }
+      ctx.textAlign = 'center'; font(800, B.narrow ? 26 : 30, HUDF); halo(t, W / 2, fy, col); font(400, 13);
+      wrap(S.fb.sub, B.narrow ? Math.max(160, W - 2 * B.btnW) : W - 40).forEach((l, k) => halo(l, W / 2, fy + 19 + k * 17, COL.cream)); ctx.textAlign = 'left'; } // a phone: wrapped between the button column and its mirror (three lines with Larger text)
     // the umpire's call (FAULT, OUT, ACE, WINNER)
     if (S.call && now - S.call.tick < 1.6 * HZ && !G.drillDone) { font(800, 36, HUDF); const cw = Math.min(W - 24, Math.max(220, ctx.measureText(S.call.text).width + 56)), cy = H * 0.36;
       plate(W / 2 - cw / 2, cy - 38, cw, 62, 12, 0.8); ctx.textAlign = 'center'; ctx.fillStyle = S.result && S.result.winner === 'H' ? COL.good : COL.cream; ctx.fillText(S.call.text, W / 2, cy);
