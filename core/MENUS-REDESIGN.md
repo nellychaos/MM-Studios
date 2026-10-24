@@ -46,7 +46,7 @@ Title
  ├─ First match      shown until it is done (or 3 dailies), as today
  ├─ Practice         Smash: free practice + drills   Sixes: Nets + drills + the Tutorial
  ├─ Match            Smash: opponent, court, format, kit   Sixes: mode, ground, bowling, bat
- ├─ Series           Sixes now (The Little Urn Series); Smash when the progression branch lands
+ ├─ Series           a row on Practice: The Little Urn Series (Sixes), The Jumbo Ears Tour (Smash, branch progression-v2)
  ├─ Boards           Today, Friends, Clubs, Week (core)
  ├─ Stats            this device: daily history, records, drills
  ├─ How to play      one short page; touch or keys set by the device
