@@ -89,9 +89,9 @@ const CHECKS = {
     for (let i = 0; i < 2000 && !(G.S.phase === 'runup' && G.S.tick > 30); i++) await w(5); probe('stance');
     for (const [hx, ax, ay] of [[1, 0.4, -0.9], [-1, 0.9, -0.3], [1, -0.5, -0.8]]) { for (let i = 0; i < 2000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
       send({ type: 'hips', hx, hz: 0, open: 0 }); const S = G.S, pr = Sim.predict(S.C, G.seedNow, G.bwNow, hx >= 0 ? 'front' : 'back', hx, { ax, ay, speed: 0.85 }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.85, S.bat.kit) * S.C.hz) : S.releaseTick + 100;
-      let n = 0; while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.85 }); if (n++ % 6 === 0) probe('stroke ' + hx + '/' + ax + ' ' + (S.bat.swing ? 'swing' : S.phase)); await frame(); }
+      let n = 0; while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.85 }); if (n++ % 6 === 0) probe('stroke ' + hx + '/' + ax + ' ' + (S.bat.swing ? 'swing' : S.phase) + ' [' + ((window.__batterDbg || {}).clip || '?') + ']'); await frame(); }
       window.__newBall && window.__newBall(); await w(300); }
-    out.notes = [...new Set(out.notes)].slice(0, 12); return out; })()` }
+    out.notes = [...new Set(out.notes)].slice(0, 24); return out; })()` }
 };
 
 async function page(device, js) {
