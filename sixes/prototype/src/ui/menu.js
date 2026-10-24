@@ -492,7 +492,9 @@ export function createMenu(opts) {
     const map = { title: screenTitle, mode: screenModes, bowler: screenBowler, venue: screenVenue, batpick: screenBat,
       practice: screenPractice, you: screenYou, tour: screenTour, howto: screenHowto, pause: screenPause, result: screenResult, leaderboard: screenLeaderboard };
     const keep = ballHero && ballHero.canvas; if (keep) keep.remove(); // survive innerHTML swap, re-attached below
+    const was = root.querySelector('.ss-screen'), same = !!(was && was.getAttribute('data-s') === (map[state.screen] ? state.screen : 'title'));
     root.innerHTML = (map[state.screen] || screenTitle)();
+    if (same) { const now = root.querySelector('.ss-screen'); if (now) now.classList.add('still'); } // the same screen again (its tab pressed again): no fade (assets/ui.css)
     syncBallHero();
     if (core && state.screen === 'title') mountTitle();
     if (state.screen === 'tour') mountTour();

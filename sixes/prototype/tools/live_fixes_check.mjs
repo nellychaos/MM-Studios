@@ -6,6 +6,7 @@
 //   stance    (1) the paws and the bat's handle stay outside the torso in the stance and through each stroke
 // 2026-10-24 (his next list):
 //   appeal    (1) leaves to spin and pace: never stumped off a leave; an appeal only for an LBW (or not out on the umpire's call)
+//   menus     (live sixes-768169f) pressing a tab (the open one too) never drops the dark behind the menu, not even for a frame
 //   nonstriker   (live sixes-768169f) the non-striker leaves his ground after a hit only when a run is likely (the ball past the ring),
 //             is back behind his line at the end of every ball, and never drifts out ball by ball
 //   fielding  (2, 3) a fielder with the ball in his hands looks up and away from it (the throw's target, or up the pitch); a ball with
@@ -94,6 +95,16 @@ const CHECKS = {
         const k = how.split(' (')[0] + (ap.length ? ' +appeal' : ''); tally[k] = (tally[k] || 0) + 1;
         window.__newBall && window.__newBall(); await w(300); } }
     out.notes.push(JSON.stringify(tally)); return out; })()` },
+  menus: { devices: [['phone', 0], ['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const tab = id => document.querySelector('.mms-tabbar [data-tab="' + id + '"]'); let frames = 0, bad = 0; const where = [];
+    for (let i = 0; i < 400 && !tab('title'); i++) await w(25); if (!tab('title')) { fail('no tab bar'); return out; }
+    const watch = async label => { const t0 = performance.now(); while (performance.now() - t0 < 450) { await frame(); frames++;
+      const el = document.querySelector('#ss-ui .ss-screen.on'), cs = el && getComputedStyle(el), op = cs ? +cs.opacity : 0, bg = cs ? cs.backgroundImage + cs.backgroundColor : '';
+      if (!el || op < 0.999 || !(bg.includes('gradient') || bg.includes('rgba(10, 8, 5'))) { bad++; if (where.length < 4) where.push(label + ' at ' + Math.round(performance.now() - t0) + ' ms: ' + (el ? 'opacity ' + op.toFixed(2) : 'no screen')); } } };
+    for (const id of ['title', 'title', 'practice', 'practice', 'leaderboard', 'leaderboard', 'you', 'you', 'title']) { tab(id).click(); await watch(id); }
+    const back = document.querySelector('#ss-ui [data-act="back"], #ss-ui .mms-appbar__back'); if (back) { tab('practice').click(); await w(300); const b = document.querySelector('#ss-ui [data-act="back"], #ss-ui .mms-appbar__back'); if (b) { b.click(); await watch('back'); } }
+    if (bad) fail(bad + '/' + frames + ' frames without the dark behind the menu: ' + where.join(' | '));
+    out.notes.push(frames + ' frames'); return out; })()` },
   nonstriker: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
     const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
     const C = window.__getC(), cy = -C.stumpsY + (C.crease || 1.22), ns = window.__castDir.ns, v = new (window.__r3scene.position.constructor)(), recs = [];
