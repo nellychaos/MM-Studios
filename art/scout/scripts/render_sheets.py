@@ -434,7 +434,7 @@ CLIP_VIEWS = dict(forehand=-40, backhand=-40, backhand_slice=-40, volley_fh=-40,
                                       'hook', 'bpunch', 'slog', 'leave')},
                   run=-90, sprint=-90, run_bat=-90, run_turn=-90, run_dive=-40, bowl_pace=-20, bowl_spin=-20,
                   **{n: -20 for n in ('ump_stand', 'signal_four', 'signal_six', 'signal_out', 'signal_wide', 'celebrate_bat')},
-                  slide_miss=-60, shuffle_L=0, shuffle_R=0, stride=-90, walk_brisk=-90)
+                  slide_miss=-60, shuffle_L=0, shuffle_R=0, stride=-90, walk_brisk=-90, backpedal=-90, run_carry=-90, sprint_carry=-90)
 
 
 def sheet_clips():
