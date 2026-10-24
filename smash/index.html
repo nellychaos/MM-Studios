@@ -5,6 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A0805">
 <title>Scout Smash</title>
+<!-- the 3D files start to download at once, while the game's scripts load and run (render3d.js asks for them only after the game
+     has started: on a 4G phone that chain was the 3D load). The import map comes first, so the preloaded modules resolve "three". Phones get the lighter Scout -->
+<script type="importmap">
+{ "imports": { "three": "./assets/vendor/three-0.170.0/build/three.module.min.js", "three/addons/": "./assets/vendor/three-0.170.0/examples/jsm/" } }
+</script>
+<link rel="modulepreload" href="assets/vendor/three-0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="render3d.js">
+<link rel="modulepreload" href="venue3d.js">
+<link rel="modulepreload" href="kit3d.js">
+<link rel="modulepreload" href="cast3d.js">
+<link rel="modulepreload" href="assets/scout/runtime/scout_rig.js">
+<link rel="modulepreload" href="assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="assets/vendor/three-0.170.0/examples/jsm/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="assets/vendor/three-0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="assets/vendor/three-0.170.0/examples/jsm/objects/Sky.js">
+<link rel="preload" href="assets/scout/scout_anims.json" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/scout/scout_clips.glb" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/scout/scout_lod0.glb" as="fetch" crossorigin fetchpriority="low" media="not (pointer: coarse)">
+<link rel="preload" href="assets/scout/scout_lod1.glb" as="fetch" crossorigin fetchpriority="low" media="(pointer: coarse)">
 <meta name="description" content="Tennis with Scout. A daily tiebreak, real tennis scoring and real racquet physics. Published by MM Studios.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
@@ -167,9 +186,6 @@
 <script src="tutorial.js"></script>
 <script src="coach.js"></script>
 <script src="game.js"></script>
-<script type="importmap">
-{ "imports": { "three": "./assets/vendor/three-0.170.0/build/three.module.min.js", "three/addons/": "./assets/vendor/three-0.170.0/examples/jsm/" } }
-</script>
 <script type="module">
   // the 3D renderer loads after the game, and only when 3D is on; three.js ships with the game (no CDN). Until it is ready the game shows a loading screen; if WebGL or the network fails, the 2D renderer draws everything
   let loading = null;
