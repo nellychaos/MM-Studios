@@ -69,7 +69,7 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
 // No old logs are kept: a change to the Smash sim drops the replays of the sim before it (Nelson, 2026-10-23). The bot
 // matches above play the live sim, so they always test it.
 // ---- Scout Sixes (api/_lib/replay/sixes.js on sixes/prototype/replay.js) ----
-{ const SX = require('./_lib/replay/sixes.js'), { replayInnings } = require('../sixes/prototype/replay.js'), fs = require('fs'), path = require('path');
+{ const SX = require('./_lib/replay/sixes.js'), { replayInnings } = require('../sixes/prototype/replay.js');
   // an innings where the batter never swings: one harmless input per ball, the result as the game would save it
   const KEYX = '2026-10-22', day = Object.assign({}, Games.today('sixes', KEYX), { rules: Games.get('sixes').rules });
   const quiet = (ms) => { const inputs = []; for (let b = 0; b < 12; b++) inputs.push(Object.assign({ tick: 0, ball: b, type: 'foot', v: 'front' }, ms ? { ms: 1000 + b * 9000 } : {}));
@@ -95,29 +95,9 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
     const y = SX.replay(rec, used); ok(y.matched, `Sixes: a day under the over-by-over rule replays (${K2}, ${d2.context}, ${d2.bowlers}: ${rec.runs}/${rec.wkts} off ${rec.balls})`);
     const old = R.replayInnings(Object.assign({}, d2, { key: '2026-10-22' }), { key: '2026-10-22', bat: 'hopaburra', helper: 'Hints' }, used);
     ok(SX.replay(Object.assign({}, rec, { log: old.log, runs: old.runs, wkts: old.wkts, balls: old.balls }), used).matched === (old.log.join() === r.log.join()), 'Sixes: the server uses the rule of the record’s own day'); }
-  // a real innings from the game in a browser, when the Sixes session has saved one (api/fixtures)
-  const fx = path.join(__dirname, 'fixtures/sixes-browser-2026-10-22.json');
-  if (fs.existsSync(fx)) { const f = require(fx); f.record = f.record || f.rec;
-    // this capture has one input logged after the innings, numbered ball 0 (a Sixes logging bug, reported 2026-10-22):
-    // the raw log must be caught; without that entry the innings must replay exactly
-    const raw = SX.replay(f.record, f.inputs); ok(!raw.matched && /balls run backwards/.test(raw.problems[0]), 'Sixes: an input logged after the innings (the reported Sixes bug) is caught');
-    let top = -1; const clean = f.inputs.filter(x => { if (x.ball < top) return false; top = x.ball; return true; });
-    const y = SX.replay(f.record, clean);
-    ok(y.matched && clean.length === f.inputs.length - 2, `Sixes: a real innings from the game in a browser replays: ${f.record.runs}/${f.record.wkts} off ${f.record.balls}, ${clean.length} inputs with swings, ${y.cpuMs} ms of CPU for ${y.simSeconds} s of play`);
-    const cut = clean.filter(x => x.ball < f.record.balls - 3), z = SX.replay(f.record, cut); ok(!z.matched && z.problems.some(p => /does not match/.test(p)), 'Sixes: a real log cut short is caught: ' + (z.problems.find(p => /does not match/.test(p)) || ''));
-    // this innings scored no runs, so its swings change nothing; an edited real record is the tamper check (a fixture with runs and a
-    // run-out from the Sixes session would test swings too)
-    const ed = clone(f.record), wi = ed.log.indexOf('W'); ed.log[wi] = 4; ed.runs += 4; ed.wkts -= 1;
-    const w = SX.replay(ed, clean); ok(!w.matched && w.problems.some(p => /does not match/.test(p)), 'Sixes: a real record with a wicket changed to a four is caught'); }
-  // an innings with runs (from the Sixes session): three fours and a six; every swing that scored must count
-  const fr = path.join(__dirname, 'fixtures/sixes-browser-runs.json');
-  if (fs.existsSync(fr)) { const f = require(fr), y = SX.replay(f.record, f.inputs);
-    ok(y.matched, `Sixes: a real innings with runs replays: ${f.record.runs}/${f.record.wkts} off ${f.record.balls} (${f.record.log.join(' ')}), ${y.cpuMs} ms of CPU for ${y.simSeconds} s of play`);
-    const scoring = f.record.log.map((r, b) => (typeof r === 'number' && r > 0 ? b : -1)).filter(b => b >= 0);
-    const caught = scoring.filter(b => !SX.replay(f.record, f.inputs.filter(x => !(x.ball === b && x.type === 'swing'))).matched);
-    ok(caught.length === scoring.length, `Sixes: removing the swing of any scoring ball is caught (${caught.length} of ${scoring.length})`);
-    const forged = clone(f.record); forged.log[1] = 6; forged.runs += 6; ok(!SX.replay(forged, f.inputs).matched, 'Sixes: a six added to a dot ball is caught'); }
-  else console.log('SKIP Sixes real-innings checks (api/fixtures/sixes-browser-2026-10-22.json not there yet)'); }
+  // No old logs are kept for Sixes either: a sim change drops the replays of the sim before it (Nelson, 2026-10-24). The
+  // played innings above use the live replay pack, so they always test it.
+}
 
 console.log(`\n${pass} passed, ${fail} failed (Smash and Sixes replay checks, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 process.exitCode = fail ? 1 : 0;
