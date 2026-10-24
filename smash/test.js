@@ -639,6 +639,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
 // ---- drill coach (coach.js): the swipe grammar, the ghost of each drill's swipe, the comparison after each ball ----
 { const Co = require('./coach.js'), PHONE = Math.min(375, 812) / 700, DESK = Math.min(1280, 800) / 700;
   // the grammar moved from game.js to coach.js unchanged: the old function, as it was in game.js on 2026-10-24, is the reference
+  // (one change since, on Nelson's yes 2026-10-24: a curled swipe is a drop up to 120 px at a 700 px short side, not 85)
   function oldShape(D, sc, shift, alt) {
     const P = D.pts, end = P[P.length - 1], dx = D.x - D.x0, dy = D.y - D.y0, len = Math.hypot(dx, dy);
     const T = Math.max(0.05, (end[0] - P[0][0]) / 1000), k = P.findIndex(p => p[0] >= end[0] - 70), q = P[Math.max(0, Math.min(k, P.length - 2))];
@@ -649,7 +650,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
     const ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180)));
     if (shift) return { kind: 'slice', ax, power, spin: 0.6, label: 'slice (Shift)' };
     if (alt) return { kind: 'flat', ax, power, spin: 0, label: 'flat (Alt)' };
-    if (ey > 5 * sc) { const amt = Math.max(0.2, Math.min(1, ey / (30 * sc))); return len < 85 * sc ? { kind: 'drop', ax, power: Math.min(power, 0.4), spin: amt, label: 'drop shot' } : { kind: 'slice', ax, power, spin: amt, label: `slice ${Math.round(amt * 100)}%` }; }
+    if (ey > 5 * sc) { const amt = Math.max(0.2, Math.min(1, ey / (30 * sc))); return len < 120 * sc ? { kind: 'drop', ax, power: Math.min(power, 0.4), spin: amt, label: 'drop shot' } : { kind: 'slice', ax, power, spin: amt, label: `slice ${Math.round(amt * 100)}%` }; }
     const upAvg = -dy / T, upEnd = -ey / eT, ratio = upEnd / Math.max(1, upAvg);
     if (ratio > 1.3) { const sp = Math.max(0.45, Math.min(1, 0.45 + (ratio - 1.3) * 0.45)); return { kind: 'drive', ax, power, spin: sp, label: `topspin whip ${Math.round(sp * 100)}%` }; }
     if (ratio < 0.35) return { kind: 'flat', ax, power, spin: 0, label: 'flat (stopped before release)' };

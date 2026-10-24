@@ -13,7 +13,7 @@
   // tap = shorter than this is a tap (a drop shot); drop = a hooked swipe shorter than this is a drop, longer is a slice; hook = how far the
   // end must come back down in the last endMs; lob = pulling down this far (toward yourself) is a lob; full = the length for full pace;
   // whip / stop = the end speed against the average speed: above whip = topspin whip, below stop = flat
-  const GR = { tap: 12, drop: 85, hook: 5, lob: 18, full: 230, endMs: 70, whip: 1.3, stop: 0.35 };
+  const GR = { tap: 12, drop: 120, hook: 5, lob: 18, full: 230, endMs: 70, whip: 1.3, stop: 0.35 };
   // swing shape from the drag: whip the end up = topspin (harder whip, more spin), stop before release = flat,
   // hook back down at the end = slice (short + hook = drop shot), drag toward yourself = lob. Shift forces slice, Alt flat.
   // D = { x0, y0, x, y, pts: [[ms, x, y], ...] }. m = the measures behind the call (for the coach; the swing never reads them)
