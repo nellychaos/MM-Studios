@@ -254,6 +254,29 @@ Decisions for Nelson:
 - A tap during the run-up to skip it (the bowler joins the clip at once, behind a cut): not built.
 - A sim change is not needed for any of this. Making the sim's own run-up longer (runupS) would change ranked replays and need a dated sim version.
 
+## Sixes fielders' walk-in (2026-10-24, Nelson: "the rabbits wiggle a lot on their walk-in as fielder which is distracting")
+
+Branch `sixes-walkin` (from main d1906db), not merged. Visual only: the sim and ranked replays are unchanged. Measured with `node tools/mechanics/sixes/walkin.mjs --seconds 400` (the demo innings; every fielder who moves before the hit: the walk-in and the carry back to the mark), before = `--bundle main`.
+
+| 400 s of the demo | Before (main) | After |
+|---|---|---|
+| Clips in the walk-in (frames) | sprint 11444, run (jog) 8879, walk 155 | walk_brisk 10002, stride 6564, walk 1401, sprint 1306 |
+| Body speed over the clip's drawn speed, median (1.0 = the legs match the ground) | sprint 0.55, run 1.07 (p90 1.26), walk 0.72 | 0.90 to 0.91 for every clip, p90 at most 1.01 |
+| Head sway across the line of travel, peak to peak | 14.1 cm (p90 22) | 4.0 cm (p90 15) |
+| Hips' yaw swing on the body, peak to peak | 13.6 deg | 5.9 deg |
+| Gait changes per walk-in | 2 (max 4) | 1 (max 2) |
+| Toe slip, median (toe speed over body speed while planted) | sprint 1.17, run 0.37, walk 0.78 | stride 0.11, walk_brisk 0.17, walk 0.29 |
+
+Why it wiggled: most fielders reach the walk-in from the last ball's spot (the carry). The rig got the walk-in point's speed (2.5 to 3 m/s), not the body's (about 1.5), so the sprint clip played at half its pace, with a big slow swing of the head and hips. And the walk-in itself peaked at about 2.8 m/s (4 m in a smoothstep over about 2 s).
+
+What changed:
+- `rig.js` runCycle: two gait ladders. run: walk, run, stride, sprint. calm (the walks): walk, walk_brisk, stride, sprint. A gait changes at the geometric mean of two neighbours' drawn paces, with a 10 percent band. The gait follows the speed up over 0.15 s and down over 0.05 s, and at once under walking pace. The phase is kept as a share of the cycle (every gait lands the right foot on frame 1), so a gait change never jumps. The batters keep walk_bat and run_bat.
+- `rig.js` animate `sway`: the hips go toward the clip's mean hips pose, keeping a share of the swing. The spine and thighs keep their drawn world pose, so the feet's plants and the upper body are as drawn. The walks keep 35 percent.
+- `fielders.js`: the walk-in is a flat brisk walk at walk_brisk's own 1.45 m/s, eased in and out over 0.5 s, from p 0.12 to the set at p 0.84. The distance is the old walk-in (4.0 m ring, 3.5 m deep) or what that walk covers in the time: about 2.1 m on a 2.7 s pace run-up. The carry back to the mark uses one calm gait at its own pace (plus or minus 10 percent), is chosen once and only changed up, and the rig gets the body's own speed. The return between balls is a brisk walk (1.45 m/s, was a 1.6 m/s jog). A calm tag holds 0.3 s, so a tag that comes and goes cannot swap the ladder.
+- Actors check (150 s, `--check`): PASS. Fielders 0 jumps, 0 statues, 4 flickers (main today: 261, a stride > walk_brisk > stride swap), treadmill 147 (limit 250; it varies run to run, main 65 to 73).
+
+Video: `walkin_before.mp4` and `walkin_after.mp4` in the notes folder (a fixed camera beside cover, 14 s each).
+
 ## Candidates (Smash, measured in memory; nothing changed)
 
 `node tools/mechanics/smash/candidate.js surfaces` (also `surfacesHalf`, `serveSpin`). Last run 2026-10-22:

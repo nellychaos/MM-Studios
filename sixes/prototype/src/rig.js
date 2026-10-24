@@ -109,25 +109,60 @@ export function placeRabbit(R, pos, heading, show = true) {
   R.holder.visible = show; if (!show) return;
   R.holder.position.set(pos.x, pos.y, pos.z || 0); R.holder.rotation.set(0, 0, heading + Math.PI / 2); // the upright model faces world -Y at 0
 }
-// the run cycle for a ground speed (m/s): run, sprint or run_bat (the bat carried), played at the rate that matches the speed
-// (a clip's speed is in Scout m/s at 1.0x; Scout is drawn at 1.45x). The phase lives on the rabbit, so changing speed never jumps.
+// the run cycle for a ground speed (m/s): a gait clip, or run_bat / walk_bat (the bat carried), played at the rate that matches the speed
+// (a clip's speed is in Scout m/s at 1.0x; Scout is drawn at 1.45x). The phase lives on the rabbit as a share of the cycle, so changing
+// speed or gait never jumps: every gait clip lands the right foot on frame 1 (scout_anims.json), so the same share is the same step.
 // a looping clip's keys run from frame 1 (t = 1/30 s) to its last frame, which repeats frame 1 (scout_anims.json time_note), so its real
 // cycle is [1/30, duration]; played from 0 it holds frame 1 for 1/30 s each cycle and the planted foot slides (mechanics, the Smash loopAt)
 const LOOP_T0 = () => 1 / ((RIG.meta && RIG.meta.fps) || 30);
-export function runCycle(R, dt, speed, withBat) {
-  // the gait, with hysteresis so a speed near a threshold does not flicker between two cycles: walk below 0.9 m/s (back to walk below
-  // 0.9, up to run above 1.1), sprint above 2.6 (back to run below 2.2)
-  const g = R.gait || 'walk', walkUp = g === 'walk' ? 1.1 : 0.9, sprintUp = g === 'sprint' ? 2.2 : 2.6;
-  const slow = speed < walkUp, gait = slow ? 'walk' : speed > sprintUp ? 'sprint' : 'run'; R.gait = gait;
-  const name = withBat ? (slow && R.acts.walk_bat ? 'walk_bat' : 'run_bat') : slow && R.acts.walk ? 'walk' : gait === 'sprint' && R.acts.sprint ? 'sprint' : 'run'; if (!R.acts[name]) return null; // walk, jog, sprint
+// the gait ladders (the Smash render3d.js GAITS): the clips in order of their drawn pace (walk 0.64, walk_brisk 1.45, run 1.33,
+// stride 3.04, sprint 4.94 m/s); a gait changes at the geometric mean of two neighbours' paces, with a 10 percent band each side so a
+// speed near a switch does not flicker. calm: the walks (the walk-in with the bowler, the walk back to the mark), no jog
+const LADDER = { run: ['walk', 'run', 'stride', 'sprint'], calm: ['walk', 'walk_brisk', 'stride', 'sprint'] }, GAIT_BAND = 0.1;
+export function runCycle(R, dt, speed, withBat, calm) {
+  let name;
+  if (withBat) { // the batters: walk below 0.9 m/s (back to walk below 0.9, up to run above 1.1), run_bat above
+    const walkUp = (R.gait || 'walk') === 'walk' ? 1.1 : 0.9, slow = speed < walkUp; R.gait = slow ? 'walk' : 'run';
+    name = slow && R.acts.walk_bat ? 'walk_bat' : 'run_bat';
+  } else {
+    const clips = RIG.meta.clips, pace = n => clips[n].speed * SCOUT_SCALE, L = LADDER[calm ? 'calm' : 'run'].filter(n => R.acts[n] && clips[n] && clips[n].speed);
+    if (!L.length) return null;
+    const at = L.indexOf(R.gait), near = at >= 0 || !clips[R.gait] ? at : L.reduce((k, n, j) => (Math.abs(pace(n) - pace(R.gait)) < Math.abs(pace(L[k]) - pace(R.gait)) ? j : k), 0); // from the other ladder: the gait nearest his pace (run 1.33 = walk_brisk 1.45)
+    // the gait follows the speed up over 0.15 s and down over 0.05 s (a speed that jitters frame to frame, 1.7 to 2.5 m/s, flickered
+    // stride > walk_brisk > stride; a slow fall kept a fast gait at half its pace as he pulled up); under walking pace (pulling up) at once.
+    // The legs' rate follows the speed itself
+    R.gaitV = R.gaitV == null || !(dt > 0) || speed < pace(L[0]) ? speed : R.gaitV + (speed - R.gaitV) * (1 - Math.exp(-dt / (speed > R.gaitV ? 0.15 : 0.05))); const gv = R.gaitV;
+    let i = Math.max(0, near);
+    while (i < L.length - 1 && gv > Math.sqrt(pace(L[i]) * pace(L[i + 1])) * (1 + GAIT_BAND)) i++;
+    while (i > 0 && gv < Math.sqrt(pace(L[i - 1]) * pace(L[i])) * (1 - GAIT_BAND)) i--;
+    name = L[i]; R.gait = name;
+  }
+  if (!R.acts[name]) return null;
   const cs = (RIG.meta.clips[name] && RIG.meta.clips[name].speed) || 1, rate = Math.max(0.25, speed / (cs * SCOUT_SCALE));
-  const t0 = LOOP_T0(), loop = clipLen(R, name) - t0; R.runT = ((R.runT || 0) + dt * rate) % loop; return { clip: name, time: t0 + R.runT }; // the cycle is [1/30, duration] (no held first frame)
+  const t0 = LOOP_T0(), loop = clipLen(R, name) - t0; R.runT = ((R.runT || 0) + dt * rate / loop) % 1; return { clip: name, time: t0 + R.runT * loop }; // the cycle is [1/30, duration] (no held first frame)
 }
 // one frame of animation: the clip at its time, then the runtime layers (contact warp, eyes on the ball, ear and tail springs)
 // hands: [{ event, hand: 'R' | 'L' | 'both', target, pre, post }] puts a paw on a world point at a clip event (a catch, the bowler's release)
-export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null } = {}) {
+// the pelvis swing of a gait, damped (Nelson 2026-10-24, the fielders' walk-in: "the rabbits wiggle a lot"; the walks turned the hips
+// 24 to 29 deg each step, a person's pelvis about 10): the hips go toward the clip's mean hips pose, keeping `keep` of the swing. The spine
+// and the thighs keep their drawn world pose (joint and turn), so the legs, the feet's plants and the upper body are as drawn; the pelvis
+// and the tail swing less
+const _hipsMean = new Map(), _q0 = new THREE.Quaternion(), _qd = new THREE.Quaternion();
+function hipsMean(R, clip) {
+  if (_hipsMean.has(clip)) return _hipsMean.get(clip);
+  const tr = R.acts[clip] && R.acts[clip].getClip().tracks.find(t => t.name === 'hips.quaternion'); let m = null;
+  if (tr) { const v = tr.values, a = new THREE.Vector4(); for (let i = 0; i < v.length; i += 4) { const s = i && v[i] * v[0] + v[i + 1] * v[1] + v[i + 2] * v[2] + v[i + 3] * v[3] < 0 ? -1 : 1; a.x += s * v[i]; a.y += s * v[i + 1]; a.z += s * v[i + 2]; a.w += s * v[i + 3]; }
+    m = new THREE.Quaternion(a.x, a.y, a.z, a.w).normalize(); }
+  _hipsMean.set(clip, m); return m; }
+function dampHips(R, clip, keep) {
+  const H = R.bones.hips, m = H && hipsMean(R, clip); if (!m) return;
+  _q0.copy(H.quaternion); H.quaternion.slerpQuaternions(m, _q0, keep); _qd.copy(H.quaternion).invert().multiply(_q0); // new hips^-1 x drawn hips
+  for (const c of [R.bones.spine, R.bones.thighL, R.bones.thighR]) if (c) { c.position.applyQuaternion(_qd); c.quaternion.premultiply(_qd); } }
+// sway: the share of a gait's pelvis swing to keep (dampHips), or none
+export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null, sway = null } = {}) {
   const t = time == null ? LOOP_T0() + ((performance.now() / 1000 + R.ph) % (clipLen(R, clip) - LOOP_T0())) : time; // a clock-driven loop: the same [1/30, duration] cycle
   R.rt.restore(clip); setClip(R, clip, t, fade ?? (clip === R.cur ? 0.35 : 0.22)); R.mixer.update(0);
+  if (sway != null && sway < 1) dampHips(R, clip, sway);
   if (R.far && !hands && !(warp && contact)) return t; // QA perf: a far character on a phone skips the runtime (ear springs and the look are below a pixel there)
   R.rt.apply(dt, { clip: warp || hands ? clip : null, time: t, contactTarget: contact, handTargets: hands, lookTarget: look, warp: warp && !!contact, look: !!look, springs: true });
   return t;
