@@ -54,7 +54,7 @@ const INSTRUMENT = `(() => {
 
 const GAMES = {
   smash: {
-    path: '/smash/',
+    path: '/smash/index.html', // by its file name, so --ref-files smash/index.html applies
     ready: 'window.SmashR3 && (window.SmashR3.ready || window.SmashR3.failed)',
     stats: '(() => { const R = window.SmashR3; if (!R || !R.ready) return null; const s = R.stats(); return { calls: s.calls, tris: s.tris, pr: R.perf && R.perf.pixelRatio }; })()',
     play: `(() => { const G = window.__smash; G.demo = true; G.api.startMatch({ mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format }); return G.cur.surface; })()`,
