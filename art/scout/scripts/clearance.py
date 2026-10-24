@@ -3,7 +3,7 @@
 CLIPS=bat_stance,cover_drive Blender -b --python clearance.py
 REBAKE=bat_stance CLIPS=bat_stance ...    bakes the listed clips from scout_clips.py first (no full build needed)
 For every frame, points along the bat from just below the right paw down the handle and the shoulder of the blade
-(0.07 to 0.28 m below the grip socket) are tested against the deformed body (subdivision on). A point is inside when
+(0.12 to 0.30 m below the grip socket) are tested against the deformed body (subdivision on). A point is inside when
 a ray from it crosses the body surface an odd number of times. The handle inside the paws is a grip, not a fault,
 so the part of the handle the paws hold is not tested. Prints, per clip, the frames with any point inside and the
 first such frame.
@@ -35,7 +35,8 @@ if os.environ.get('REBAKE'):   # bake these clips in memory from scout_clips.py 
         if n in bpy.data.actions:
             bpy.data.actions.remove(bpy.data.actions[n])
         meta[n] = scout_motion.bake_clip(rig, byname[n], scout_motion.rest_defaults(rig))
-BAT = [0.07, 0.14, 0.21, 0.28]   # metres below the grip socket: the handle and the shoulder of the bat
+BAT = [0.12, 0.18, 0.24, 0.30]   # metres below the grip socket: the handle below the paw and the shoulder of the bat
+# (the right paw's own mesh wraps the handle to about 0.09 m below the socket)
 RAY = Vector((0.31, 0.17, 0.94)).normalized()
 
 
