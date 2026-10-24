@@ -63,8 +63,8 @@ const CHECKS = {
   skittle: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
     const runs = [];
     for (const bw of ['trundler', 'offspin', 'express']) { M.startGame({ mode: 'free', venue: 'english', attack: [bw], tier: 'advanced' }); await w(500);
-      let S = null; const t0 = performance.now(); while (performance.now() - t0 < 90000) { S = G.S; if (!S) { await w(20); continue; } if (S.phase === 'done') { if (/^BOWLED/.test(S.result.how) && S.result.impact) break; await w(150); window.__newBall && window.__newBall(); await w(150); } await w(20); }
-      if (!S || !/^BOWLED/.test(S.result.how)) { out.notes.push(bw + ': no bowled ball in 90 s'); continue; }
+      let S = null; const t0 = performance.now(); while (performance.now() - t0 < 90000) { S = G.S; if (!S) { await w(20); continue; } if (S.phase === 'done' && S.result) { if (/^BOWLED/.test(S.result.how) && S.result.impact) break; await w(150); window.__newBall && window.__newBall(); await w(150); } await w(20); }
+      if (!S || !S.result || !/^BOWLED/.test(S.result.how)) { out.notes.push(bw + ': no bowled ball in 90 s'); continue; }
       const st = window.__stumps.bodies.filter(b => b.kind === 'stump'), bl = window.__stumps.bodies.filter(b => b.kind === 'bail'), up = new (window.__r3scene.position.constructor)();
       const t1 = performance.now(); while (performance.now() - t1 < 3200) await frame();
       const sh = window.__stumps.fx.shares, sp = Math.hypot(S.result.impact.vx, S.result.impact.vy, S.result.impact.vz);
