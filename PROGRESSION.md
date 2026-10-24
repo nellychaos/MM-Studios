@@ -1,6 +1,6 @@
 # MM Studios progression: a tour, unlocks and achievements
 
-Design for Nelson's approval, 2026-10-22. Nothing here is built yet. Smash is built first; Sixes gets the shared core parts and the pattern in section 6.
+Design approved by Nelson 2026-10-22 (the defaults). Sixes built its part on main (section 7). Smash is on branch `progression-v2` (2026-10-24), placed in the Matchday menus: see section 2a. The shared core parts are on main (section 6).
 
 The aim: give players reasons to come back besides the daily. A tour to climb, things to earn and wear, and funny achievements to collect.
 
@@ -71,6 +71,18 @@ Each event name is a joke about that opponent's `cast` line in `smash/config.js`
 A ladder on paper, one row per stop: the event name, the opponent, the venue, the format, the three stars, and a state (won, next, locked). The next stop is the one orange action: "Play the Poker Face Trophy". A locked stop says what opens it ("Win the Net Post Cup"). Each row opens a short card with the goal and the opponent's line, then "Walk on court".
 
 A tour match is a normal match (the `match` mode) with the stop's opponent, surface and format, and the player's own kit and helper.
+
+### 2a. As built on the Matchday menus (branch `progression-v2`, 2026-10-24)
+
+The first build (branch `progression`) was for the old menus: a "Tour" button on the title and its own screen. `progression-v2` places it in the Matchday layout (`core/MENUS-REDESIGN.md`), the same way Sixes places The Little Urn Series:
+
+- **Practice:** the top row is "The Jumbo Ears Tour" with where you are ("Stop 3 of 8", "Season 2, stop 3", "Champion"). Today (the title) is unchanged.
+- **The tour page** (a full page with Back, as How to play): tabs Tour, Achievements and Locker. Tour: the season and stars, Scout's title, the ladder. Only the next stop shows its goal; a tap on a locked stop says what opens it. A champion gets "Start season N".
+- **A stop:** a sheet with the opponent, court and format, the opponent's line, three star rows (win, the goal, win at Light or Off with the helper you would play at now) and "Walk on court".
+- **The tour result:** the match result layout (verdict, scorebug, numbers), the three star rows and one line ("2 new stars. The Net Post Cup is open."). One orange action: "Next stop" (opens that stop's sheet), "Play it again" or "See the locker"; Tour and Stats are quiet.
+- **Awards:** a toast during a match for a point award. Awards at match point and at the end of the match have no toast; every result (match, tour, daily) lists them under its actions, so the orange action stays in view. In a ranked daily nothing shows until the result card.
+- **The title under Scout's name** shows on the tour page only. The Matchday title has no name line, so it is not on Today.
+- **The leap** (the default celebration) sets nothing, so Scout's reactions stay as on main until the player picks another one.
 
 ## 3. Unlocks: Scout's locker
 
@@ -247,8 +259,8 @@ The third star is the same as Smash: meet the target at the Light or Off helper.
 
 1. `core/mm-studios-progress.js`, the UI parts and the CSS, with Node tests, reviewed by the platform session.
 2. `smash/progress.js`: the stops, the achievements, the unlocks and the detection from the sim's point log and the match.
-3. Hooks in `smash/game.js`: "Tour" on the title screen, the tour, achievements and locker screens, the tour match, the achievement toasts and result rows, and Scout's worn item and celebration in `render3d.js`.
+3. Hooks in `smash/game.js`: the tour row on Practice, the tour page (tour, achievements and locker tabs), the tour match, the achievement toasts and result rows, and Scout's worn item and celebration in `render3d.js`.
 4. Tests: every achievement trigger driven from the sim, tour progress, unlocks, save and resume, the merge, and the ranked daily unchanged. On a desktop and in the phone view.
 5. Sixes: the core parts and this section 7 go to the Sixes session.
 
-Branch `progression`, worktree `~/scout-games-progression`. Not merged, not deployed.
+Branch `progression-v2`, worktree `~/MM Studios/worktrees/progression-v2` (the first build, branch `progression`, was for the old menus). Not merged, not deployed.
