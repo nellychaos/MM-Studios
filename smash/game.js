@@ -1,6 +1,6 @@
 // Scout Smash greybox: renderer, input and match flow. The sim (sim.js) owns all rules and physics.
 (function () {
-  const C = window.SMASH_CFG, Ph = window.SmashPhysics, Sim = window.SmashSim, Sc = window.SmashScore, Stats = window.SmashStats;
+  const C = window.SMASH_CFG, Ph = window.SmashPhysics, Sim = window.SmashSim, Sc = window.SmashScore, Stats = window.SmashStats, Cam = window.SmashCam;
   const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
   const url = new URLSearchParams(location.search), $ = id => document.getElementById(id);
   const K = C.court, HZ = C.hz;
@@ -565,7 +565,7 @@
 
   // ---------- camera ----------
   const CAMS = [
-    { name: 'Broadcast', pos: () => [0, -K.L - 16, 10.5], tgt: () => [0, -2, 0], fov: 44 },
+    { name: 'Broadcast', pos: () => Cam.broadcast(K).pos, tgt: () => Cam.broadcast(K).tgt, fov: Cam.broadcast(K).fov }, // camera.js: the guided match tests its layout on this view
     { name: 'Follow', pos: () => { const H = G.S.pl.H; return [H.x * 0.55, H.y - 6.5, 3.4]; }, tgt: () => { const H = G.S.pl.H; return [H.x * 0.25, H.y + 15, 0.4]; }, fov: 58 },
     { name: 'Low', pos: () => [0, -K.L - 5.5, 2.3], tgt: () => [0, 5, 0.9], fov: 58 },
     { name: 'Side', pos: () => [25, 0, 6.5], tgt: () => [0, 0, 0.6], fov: 44 },
@@ -579,17 +579,9 @@
       const now = performance.now(), C0 = G.calm, k = C0 && now - C0.t < 250 ? 1 - Math.exp(-(now - C0.t) / 400) : 1;
       if (C0 && k < 1) { p = p.map((v, i) => C0.p[i] + (v - C0.p[i]) * k); t = t.map((v, i) => C0.t3[i] + (v - C0.t3[i]) * k); }
       G.calm = { t: now, p, t3: t }; } else G.calm = null;
-    let f = [t[0] - p[0], t[1] - p[1], t[2] - p[2]]; const fl = Math.hypot(...f); f = f.map(v => v / fl);
-    let r = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl);
-    const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-    const asp = W / H, fov = asp < 1.3 ? Math.max(c.fov, 2 * Math.atan(Math.tan(21 * Math.PI / 180) / asp) * 180 / Math.PI) : c.fov; // portrait phones: widen so the court fits
-    V = { p, f, r, u, t, up, fov, cx: W / 2, cy: H / 2, focal: (H / 2) / Math.tan(fov * Math.PI / 360) };
+    V = Cam.view(p, t, up, c.fov, W, H); // portrait phones widen the view so the court fits (camera.js)
   }
-  function proj(x, y, z) {
-    const dx = x - V.p[0], dy = y - V.p[1], dz = z - V.p[2];
-    const zc = dx * V.f[0] + dy * V.f[1] + dz * V.f[2]; if (zc < 0.2) return null;
-    return [V.cx + V.focal * (dx * V.r[0] + dy * V.r[1] + dz * V.r[2]) / zc, V.cy - V.focal * (dx * V.u[0] + dy * V.u[1] + dz * V.u[2]) / zc, zc];
-  }
+  const proj = (x, y, z) => Cam.project(V, x, y, z);
   const scale = (zc, m) => V.focal * m / zc;
 
   // ---------- drawing helpers ----------
@@ -890,16 +882,23 @@
     const hc = G.a11y.highContrast; COL.ink2 = hc ? BUG.cream : BUG.ink2; COL.ink3 = hc ? BUG.ink2 : BUG.ink3; // the high-contrast HUD lifts the dim labels one step
     let below = B.top;
     if (G.match) below = scorebug(G.match, B); else if (!G.guided && (G.drillId || G.stats)) below = practiceBox(B);
-    if (G.guided) { const tb = TUT.layout(G.match ? below + 8 : B.top, B.pad, B.maxW, !G.paused); below = G.paused ? tb : tb / G.a11y.textScale; } // the step card (hidden under the pause sheet); with Larger text the card is zoomed by the same 125% (index.html), so it takes the HUD's numbers and its bottom comes back in screen px
+    let zone = null, near = null; // the far end of the court (camera.js), in the HUD's units: the guided match keeps its card and words out of it, so the server, the toss and the opponent's contact stay in view
+    if (G.guided && G.cam === 0 && !G.orbit) { const z0 = Cam.farZone(V, K), k = G.a11y.textScale; zone = z0 && z0.map(v => v / k); const n0 = Cam.nearZone(V, K); near = n0 && n0.map(v => v / k); }
+    const sv = S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss'), sb = G.guided && V ? Cam.playerBox(V, S.pl.H.x, S.pl.H.y, sv ? 3.4 : 2.4) : null;
+    G.guideAvoid = G.guided ? [zone, sb && sb.map(v => v / G.a11y.textScale)].filter(Boolean) : null; // the coach panel steps aside in the guided match rather than cover the far end or Scout
+    if (G.guided) { const tb = TUT.layout(G.match ? below + 8 : B.top, B.pad, B.maxW, !G.paused, { zone, near, narrow: B.narrow, busy: window.SmashTutorial.busyAt(S, HZ), scale: G.a11y.textScale, maxBottom: G.touch ? (TP.home(innerWidth, innerHeight)[1] - TP.R - 48) / G.a11y.textScale : null }); /* on a touch screen the card ends above the idle thumb pad and its hint (touches pass through the card, index.html) */ below = G.paused ? tb : tb / G.a11y.textScale; } // the step card (hidden under the pause sheet); with Larger text the card is zoomed by the same 125% (index.html), so it takes the HUD's numbers and its bottom comes back in screen px
     // context, top right under the buttons (wide screens)
     if (W >= 760) { const sf = S.sf; font(400, 12); ctx.textAlign = 'right'; const ty = B.top + 44 + 20;
       halo(`${sf.label}, ${sf.city}${DOT}${oppName()}${DOT}${S.kit.name}`, W - pad, ty, COL.ink2);
       halo(`Camera ${CAMS[G.cam].name}${DOT}helper ${S.guides.label}${G.cur.mode === 'daily' ? DOT + 'Daily #' + G.cur.daily.no + (G.cur.daily.practice ? ' practice' : ' ranked') : ''}${G.slow ? DOT + 'SLOW MOTION' : ''}`, W - pad, ty + 16, COL.ink2); ctx.textAlign = 'left'; }
     // feedback on Scout's last swing (under the score box on a narrow screen, top centre on a wide one)
     const now = S.tick;
-    if (S.fb && now - S.fb.tick < 1.8 * HZ) { const t = S.fb.text, col = t === 'PERFECT' ? COL.good : t === 'FRAME' || t === 'MISSED' || t === 'TOO LATE' ? COL.bad : COL.gold, fy = B.narrow ? below + 36 : B.top + 30;
-      ctx.textAlign = 'center'; font(800, B.narrow ? 26 : 30, HUDF); halo(t, W / 2, fy, col); font(400, 13);
-      wrap(S.fb.sub, B.narrow ? Math.max(160, W - 2 * B.btnW) : W - 40).forEach((l, k) => halo(l, W / 2, fy + 19 + k * 17, COL.cream)); ctx.textAlign = 'left'; } // a phone: wrapped between the button column and its mirror (three lines with Larger text)
+    if (S.fb && now - S.fb.tick < 1.8 * HZ) { const t = S.fb.text, col = t === 'PERFECT' ? COL.good : t === 'FRAME' || t === 'MISSED' || t === 'TOO LATE' ? COL.bad : COL.gold;
+      let fx = W / 2, fy = B.narrow ? below + 36 : B.top + 30, sub = true;
+      if (G.guided) { const sp = window.SmashTutorial.feedbackSpot({ W, narrow: B.narrow, top: B.top, below, card: TUT.cardRect(), zone, near, btnW: B.narrow ? 0 : 3 * 44 + 2 * 8 + 14 }); fx = sp.x; fy = sp.y; sub = sp.sub; if (sp.hide) fy = null; } // clear of the step card and both ends of the court
+      if (fy != null) { ctx.textAlign = 'center'; font(800, B.narrow ? 26 : 30, HUDF); halo(t, fx, fy, col); }
+      if (fy != null && sub) { font(400, 13); wrap(S.fb.sub, B.narrow ? Math.max(160, W - 2 * B.btnW) : W - 40).forEach((l, k) => halo(l, fx, fy + 19 + k * 17, COL.cream)); } // a phone: wrapped between the button column and its mirror (three lines with Larger text)
+      ctx.textAlign = 'left'; }
     // the umpire's call (FAULT, OUT, ACE, WINNER)
     if (S.call && now - S.call.tick < 1.6 * HZ && !G.drillDone) { font(800, 36, HUDF); const cw = Math.min(W - 24, Math.max(220, ctx.measureText(S.call.text).width + 56)), cy = H * 0.36;
       plate(W / 2 - cw / 2, cy - 38, cw, 62, 12, 0.8); ctx.textAlign = 'center'; ctx.fillStyle = S.result && S.result.winner === 'H' ? COL.good : COL.cream; ctx.fillText(S.call.text, W / 2, cy);
@@ -950,6 +949,7 @@
     const lines = t2 ? wrap(t2, maxW - 28) : [];
     font(600, 12); const w1 = t1 ? ctx.measureText(t1).width : 0; font(400, 14);
     const bw = Math.min(maxW, Math.max(w1, ...lines.map(l => ctx.measureText(l).width)) + 28), bh = (t1 ? 24 : 8) + lines.length * 19 + 8, y0 = H - safeB - (G.touch ? 172 : 58) - bh;
+    if (G.guideAvoid && G.guideAvoid.some(b => window.SmashTutorial.hits([W / 2 - bw / 2, y0, W / 2 + bw / 2, y0 + bh], b))) return; // the guided match: the step card speaks instead
     plate(W / 2 - bw / 2, y0, bw, bh, 12, 0.82); ctx.textAlign = 'center';
     if (t1) { ctx.fillStyle = col; font(600, 12); ctx.fillText(t1.toUpperCase(), W / 2, y0 + 19); }
     font(400, 14); ctx.fillStyle = t1 ? COL.cream : col; lines.forEach((l, k) => ctx.fillText(l, W / 2, y0 + (t1 ? 24 : 8) + 14 + k * 19)); ctx.textAlign = 'left';
@@ -1120,5 +1120,5 @@
   buildMenu();
   if (url.has('play')) startMatch(); else { startAttract(); openMenu(); }
   requestAnimationFrame(frame);
-  window.__smash = G; G.api = { newPoint, onResult, restartDrill, startMatch, tut: TUT, readAccess }; // debug hooks for scripted checks
+  window.__smash = G; G.api = { newPoint, onResult, restartDrill, startMatch, tut: TUT, readAccess, proj: (x, y, z) => (V ? proj(x, y, z) : null), zone: () => (V ? Cam.farZone(V, K) : null) }; // debug hooks for scripted checks
 })();

@@ -104,6 +104,17 @@
   .sm-balls i:not(.ok) { border-radius: 0; background: var(--mms-bad); clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); } /* missed: a cross, not only red */
   #menu .sm-label { color: var(--mms-ink-2); } /* a kicker on the scrim, not on a plate */
   html[data-mms-text='large'] .mms-guide { zoom: 1.25; } /* the step card with the HUD at 125% (game.js places it with the HUD's numbers) */
+  /* the step card lets touches through to the thumb pad and the swipe under it; only Skip takes a tap */
+  body .mms-guide { pointer-events: none; } body .mms-guide .mms-guide__skip { pointer-events: auto; }
+  /* the step card made smaller so it stays clear of the far end of the court (tutorial.js placeCard): compact = one row of title, dots
+     and Skip, then the words (no kicker or goal); mini = the one row only */
+  .mms-guide.sm-compact:not([hidden]), .mms-guide.sm-mini:not([hidden]) { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 4px 10px; padding: 8px 10px 8px 14px; }
+  .mms-guide.sm-compact .mms-guide__top, .mms-guide.sm-mini .mms-guide__top { display: contents; }
+  .mms-guide.sm-compact .mms-kicker, .mms-guide.sm-compact .mms-guide__goal, .mms-guide.sm-mini .mms-kicker, .mms-guide.sm-mini .mms-guide__goal, .mms-guide.sm-mini .mms-guide__text { display: none; }
+  .mms-guide.sm-compact .mms-guide__title, .mms-guide.sm-mini .mms-guide__title { grid-row: 1; grid-column: 1; }
+  .mms-guide.sm-compact .mms-guide__foot, .mms-guide.sm-mini .mms-guide__foot { grid-row: 1; grid-column: 2; min-height: 0; }
+  .mms-guide.sm-compact .mms-guide__skip, .mms-guide.sm-mini .mms-guide__skip { grid-row: 1; grid-column: 3; }
+  .mms-guide.sm-compact .mms-guide__text { grid-row: 2; grid-column: 1 / -1; }
 </style>
 </head>
 <body>
@@ -142,6 +153,7 @@
 <script src="../core/games.js"></script>
 <script src="../core/mm-studios-core.js"></script>
 <script src="../core/mm-studios-ui.js"></script>
+<script src="camera.js"></script>
 <script src="touch.js"></script>
 <script src="stats.js"></script>
 <script src="../core/mm-studios-guide.js"></script>

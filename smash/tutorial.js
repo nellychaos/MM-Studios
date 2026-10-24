@@ -28,7 +28,7 @@
     { id: 'dive', target: 1, mode: 'machine', drill: '_t_dive', title: 'Dive', goal: '1 dive',
       touch: 'This one is out of reach. Double-tap the pad, then push toward the ball.', keys: 'This one is out of reach. Double-tap D toward the ball.' },
     { id: 'score', target: 1, mode: 'game', title: 'Scoring', goal: 'Play the game out', coach: true,
-      touch: n => `One game against ${n}. You serve. Points go 15, 30, 40, then game. At 40-40 it is deuce: win two in a row.`, keys: n => `One game against ${n}. You serve. Points go 15, 30, 40, then game. At 40-40 it is deuce: win two in a row.` },
+      touch: 'You serve. Points go 15, 30, 40, then game. At 40-40, win two in a row.', keys: 'You serve. Points go 15, 30, 40, then game. At 40-40, win two in a row.' }, // short, so the card fits above the far end
     { id: 'daily', target: 0, mode: 'card', title: 'The daily' }
   ];
   const MOVE_KEYS = ['w', 's', 'a', 'd'], MOVE_DIR = { w: 'up', s: 'down', a: 'left', d: 'right' };
@@ -40,7 +40,7 @@
     const R = MG.runner({ key: 'mms.guide.smash', steps: STEPS.map(s => ({ id: s.id, target: s.target })), store: env.store });
     let card = null; const getCard = () => card || (card = MG.card({ onSkip: () => T.skip() })); // made on first use (node tests have no DOM)
     const oppId = 'dusty', oppName = () => C.opponents[oppId].name; // read live: the name can change in config.js
-    let watch = { S: null, n: 0 }, hold = {}, moved = false, metAt = 0, pointN = 0, dived = false, t0 = 0;
+    let placed = null, watch = { S: null, n: 0 }, hold = {}, moved = false, metAt = 0, pointN = 0, dived = false, t0 = 0;
     const cur = () => STEPS[R.index()];
     const words = (s, need) => { const w = env.touch() ? s.touch : s.keys; return typeof w === 'function' ? w(oppName()) : w && typeof w === 'object' ? w[need] : w || ''; };
     const need = () => SERVES[Math.max(0, R.marks.indexOf(false))];
@@ -110,16 +110,31 @@
         if (R.met() && !metAt) metAt = T.now || performance.now(); // the same clock as tick
       },
       // the card: placed under the HUD box; returns its bottom edge so the HUD can draw below it
-      layout(top, left, width, show) {
-        if (!T.active || !show) { if (card) card.show(false); return top; }
+      // o = { zone: the far end of the court in the same units (camera.js farZone), near: Scout's end, narrow, maxBottom: the lowest edge allowed,
+      // scale: the HUD text scale, busy: the opponent serves, feeds or hits now (busyAt) }. The card takes the first
+      // of full, compact and mini, at full width or narrowed, that stays clear of the far end (placeCard), so the server, the toss
+      // and the opponent's contact stay in view
+      layout(top, left, width, show, o) {
+        if (!T.active || !show) { if (card) card.show(false); placed = null; return top; }
         const cd = getCard();
         const s = cur(), met = R.met();
         let text = T.text();
-        if (s.id === 'score' && env.match()) { const L = env.Sc.label(env.match(), ['Scout', oppName()]), M = env.match(); text = M.points[0] + M.points[1] === 0 ? text : `${L.pts[0] || '0'}-${L.pts[1] || '0'}${L.call ? DOT + L.call : ''}. Points go 15, 30, 40, then game.`; }
+        if (s.id === 'score' && env.match()) { const L = env.Sc.label(env.match(), ['Scout', oppName()]), M = env.match(); text = M.points[0] + M.points[1] === 0 ? text : `${L.pts[0] || '0'}-${L.pts[1] || '0'}${L.call ? DOT + L.call : ''}. Points go 15, 30, 40, game.`; }
         cd.set({ kicker: `First match${DOT}${T.stepNo()} of ${T.total}`, title: met ? 'Done' : s.title, text: met ? '' : text, marks: R.marks, goal: met ? '' : s.goal, met, nudge: R.nudge() });
-        cd.place(top, left, width); cd.show(true);
+        const zone = o && o.zone, k = (o && o.scale) || 1;
+        const sig = [top, left, width, zone ? zone.map(Math.round).join(',') : '', o && o.near ? o.near.map(Math.round).join(',') : '', o && o.narrow, o && o.maxBottom, s.id, met, text, k].join('|');
+        if (!placed || placed.sig !== sig) {
+          const measure = (mode, w) => { cd.el.classList.toggle('sm-compact', mode === 'compact'); cd.el.classList.toggle('sm-mini', mode === 'mini'); cd.place(top, left, w); cd.show(true); return cd.el.getBoundingClientRect().height / k; };
+          const p = placeCardSafe({ top, left, maxW: width, zone, maxBottom: o && o.maxBottom, reserve: fbReserve(o && o.narrow, zone, o && o.near), measure }); measure(p.mode, p.width);
+          placed = { ...p, sig, k };
+        }
+        cd.show(true);
+        cd.el.style.opacity = !placed.clear && o && o.busy ? '0.12' : ''; // no clear place (Larger text on a small landscape screen): it fades while the opponent serves, feeds or hits
         return cd.bottom();
       },
+      // the card's box in the HUD's units (null when it is hidden)
+      cardRect() { if (!card || card.el.hidden || !placed) return null; const r = card.el.getBoundingClientRect(), k = placed.k; return [r.left / k, r.top / k, r.right / k, r.bottom / k]; },
+      placement: () => placed, // the last placement: mode, width, rect, clear
       // the ghost for the step, drawn over the court
       draw(ctx, S, W, H, now) {
         if (!T.active || !S || metAt) return;
@@ -188,6 +203,47 @@
     };
     return T;
   }
-  root.SmashTutorial = { create, STEPS, DRILLS };
+  // ---------- the step card's place (pure, so test.js can check every step at every screen size) ----------
+  const MODES = ['full', 'compact', 'mini'];
+  const hits = (a, b) => !!(a && b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]);
+  // o = { top, left, maxW, zone, maxBottom, reserve, measure(mode, width) -> height, gap, minW } (reserve = room kept free above the zone): the first of full, compact and mini, at the full
+  // width or narrowed to end left of the zone, whose box stays clear of the zone by the gap and ends above maxBottom (on a touch screen,
+  // above the idle thumb pad and its hint). If none is clear, the last (the smallest) one.
+  function placeCard(o) {
+    const gap = o.gap == null ? 12 : o.gap, minW = o.minW || 220, z = o.zone && [o.zone[0] - gap, o.zone[1] - gap - (o.reserve || 0), o.zone[2] + gap, o.zone[3] + gap];
+    let last = null;
+    for (const mode of MODES) {
+      const ws = [o.maxW]; if (z) { const w = Math.floor(z[0] - o.left); if (w >= minW && w < o.maxW) ws.push(w); }
+      for (const w of ws) { const h = o.measure(mode, w), rect = [o.left, o.top, o.left + w, o.top + h]; last = { mode, width: w, rect, clear: !hits(rect, z) && (o.maxBottom == null || rect[3] <= o.maxBottom) }; if (last.clear) return last; }
+    }
+    return last;
+  }
+  // the opponent's moments: its serve and toss, a ball machine feed, and the ball on its way to it and just after its contact
+  const busyAt = (S, hz) => S.phase === 'feedwait' || (S.server === 'O' && (S.phase === 'ready' || S.phase === 'toss')) || (S.phase === 'play' && (S.lastHitter === 'H' || S.tick - S.lastHitTick < 0.4 * hz));
+  // with o.reserve, and when nothing is clear, again without it (the feedback words may then have no place: feedbackSpot hides them)
+  function placeCardSafe(o) { const p = placeCard(o); return p.clear || !o.reserve ? p : placeCard({ ...o, reserve: 0 }); }
+  // the card's height without a page (test.js): Inter 14 px at about 7.2 px a character; the game measures the real card
+  function estimateHeight(mode, w, text) {
+    const lines = Math.max(1, Math.ceil(text.length * 7.2 / Math.max(80, w - 30)));
+    return mode === 'mini' ? 62 : mode === 'compact' ? 16 + 44 + 4 + lines * 20 + 2 : 24 + 44 + 6 + 21 + 6 + lines * 20 + 6 + 20 + 2; // the Skip button is 44 px (the access rules)
+  }
+  // where the shot feedback words go in the guided match (o = { W, narrow, top, below, card, zone, near, btnW }; zone = the far end,
+  // near = Scout's end). Narrow screens: under the card if that is clear of both ends, else in the larger gap (between the card and the
+  // far end, or between the two ends); without the second line when no gap fits both lines. Wide screens: top centre, or right of the card.
+  // on a narrow screen the feedback words go between the card and the far end when the gap between the two ends is too small for
+  // them, so the card keeps that much room free (placeCard reserve)
+  const fbReserve = (narrow, zone, near) => (narrow && zone && near && near[1] - zone[3] < 64 ? 64 : 0);
+  const fbBox = (x, y, sub) => [x - 140, y - 30, x + 140, y + (sub ? 26 : 6)];
+  function feedbackSpot(o) {
+    const clear = b => !hits(b, o.zone) && !hits(b, o.near);
+    if (!o.narrow) { let x = o.W / 2; const y = o.top + 30; if (o.card && hits(fbBox(x, y, true), o.card)) x = Math.max(o.card[2] + 150, (o.card[2] + o.W - (o.btnW || 0)) / 2); return { x, y, sub: true, box: fbBox(x, y, true) }; }
+    const x = o.W / 2, under = o.below + 36;
+    if (clear(fbBox(x, under, true))) return { x, y: under, sub: true, box: fbBox(x, under, true) };
+    const gaps = []; if (o.zone) { gaps.push([o.below + 4, o.zone[1] - 4]); if (o.near) gaps.push([o.zone[3] + 4, o.near[1] - 4]); }
+    for (const sub of [true, false]) { const need = sub ? 56 : 36, g = gaps.filter(([a, b]) => b - a >= need).sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
+      if (g) { const y = Math.round((g[0] + g[1]) / 2 + (sub ? 2 : 12)); return { x, y, sub, box: fbBox(x, y, sub) }; } }
+    return { x, y: under, sub: false, hide: true, box: null }; // no clear place: the words are left out for this shot
+  }
+  root.SmashTutorial = { create, STEPS, DRILLS, placeCard, placeCardSafe, busyAt, estimateHeight, feedbackSpot, fbReserve, hits };
   if (typeof module !== 'undefined') module.exports = root.SmashTutorial;
 })(typeof window !== 'undefined' ? window : this);
