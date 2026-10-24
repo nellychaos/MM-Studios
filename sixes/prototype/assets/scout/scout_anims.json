@@ -423,30 +423,30 @@
       "face": "focus",
       "sport": "cricket",
       "prop": "bat",
-      "notes": "Front-foot cover drive. High backlift with the face open, the front foot strides late to the pitch of the ball (front ankle inside the line), head over the front knee, high front elbow, contact under the eyes beside the front pad, the bat face to cover, hands through to a high finish, back toe drags. The stride is a small lunge-hop for a rabbit (0.30 m legs).",
+      "notes": "Front-foot cover drive. Backlift with the face open, the front foot strides late to the pitch of the ball (front ankle inside the line), head over the front knee, high front elbow, contact under the eyes beside the front pad, the bat face to cover, hands through to a high finish, back toe drags. The stride is a small lunge-hop for a rabbit (0.30 m legs). Scout-shaped: the paws stay out in front of the belly and the raised bat leans out over the off side, clear of his large head.",
       "contact": 25,
       "contact_time": 0.83333,
       "contact_point_blender": [
-        -0.305,
-        -0.5971,
-        0.1253
+        -0.2993,
+        -0.6006,
+        0.1211
       ],
       "contact_point_gltf": [
-        -0.305,
-        0.1253,
-        0.5971
+        -0.2993,
+        0.1211,
+        0.6006
       ],
       "metrics": {
-        "wrist_flex_max": 67.5,
+        "wrist_flex_max": 70.0,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 0.8,
-        "left_paw_err_max_cm": 1.2,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 7.1,
         "left_wrist_flex_max": 70.0,
-        "reach_max": 1.025,
-        "wrist_want_over_max": 4.6,
-        "clamped_frames": 3,
-        "knee_max": 117.9,
+        "reach_max": 0.998,
+        "wrist_want_over_max": 0.4,
+        "clamped_frames": 8,
+        "knee_max": 117.7,
         "foot_err_max_cm": 0.2
       }
     },
@@ -522,29 +522,29 @@
       "face": "focus",
       "sport": "cricket",
       "prop": "bat",
-      "notes": "Straight drive: a high backlift, the front foot strides straight down the line of the ball, the head over the front knee, the full face of the bat swings down the line, contact under the eyes beside the front pad, the bat follows the ball back past the bowler to a high, straight finish.",
+      "notes": "Straight drive: a backlift, the front foot strides straight down the line of the ball, the head over the front knee, the full face of the bat swings down the line, contact under the eyes beside the front pad, the bat follows the ball back past the bowler to a high finish. Scout-shaped: the paws stay out in front of the belly and the raised bat leans out over the off side, clear of his large head.",
       "contact": 25,
       "contact_time": 0.83333,
       "contact_point_blender": [
-        -0.1991,
-        -0.5797,
-        0.13
+        -0.2176,
+        -0.5529,
+        0.1397
       ],
       "contact_point_gltf": [
-        -0.1991,
-        0.13,
-        0.5797
+        -0.2176,
+        0.1397,
+        0.5529
       ],
       "metrics": {
-        "wrist_flex_max": 66.1,
+        "wrist_flex_max": 68.6,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 2.4,
-        "left_paw_err_max_cm": 0.5,
-        "left_wrist_flex_max": 69.9,
-        "reach_max": 1.078,
-        "wrist_want_over_max": 2.3,
-        "clamped_frames": 3,
+        "grip_err_max_cm": 0.3,
+        "left_paw_err_max_cm": 4.3,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 1.01,
+        "wrist_want_over_max": 0.6,
+        "clamped_frames": 9,
         "knee_max": 121.4,
         "foot_err_max_cm": 0.0
       }
