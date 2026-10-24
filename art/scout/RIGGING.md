@@ -160,10 +160,15 @@ Scout's contact heights follow his body: vertical-bat front-foot contacts at 0.1
 | `run` | 18 | yes | 0.92 | A jog: alternating steps with a short flight, fists swinging opposite the legs, ears back |
 | `sprint` | 12 | yes | 3.41 | A rabbit bound: short ground contacts (22 percent of the cycle per foot), a long flight, a 30-degree lean, ears flat |
 | `walk_brisk` | 14 | yes | 1.00 | A quick walk with a short double support |
+| `backpedal` | 8 | yes | 1.50 | Tennis: stepping backwards facing the net, short quick steps on the balls of the feet, racquet in the ready carry |
+| `run_carry` | 18 | yes | 0.92 | Tennis jog with the racquet held steady in the ready carry (no wag) |
+| `sprint_carry` | 12 | yes | 3.41 | Tennis sprint: the left arm drives, the racquet arm stays bent with the head up |
 | `stride` | 15 | yes | 2.10 | A purposeful run between the jog and the bound: a long stride with a short flight, the arms driving, a 22-degree lean |
 | `run_bat` | 12 | yes | 3.41 | The sprint with the bat carried in the right paw, angled forward and down, the left arm driving |
 | `run_turn` | 34 | no | | Two braking steps, a lunge with the bat grounded over the line (`ground`), a hop-turn of 180 degrees to the left in the air (`turn` to `pushoff`; the root yaw carries it, `root_yaw_deg` 180), then the first strides of `run_bat` |
 | `run_dive` | 56 | no | | A flat launch (`launch`), the bat lands first (`bat_down`), then the belly (`land`); a slide, a push-up (`getUp`) and back to standing (`up`) |
+
+Hips in the cycles: the engine puts the hips over a point between the ankles, set by the weight share. In a gait that point slides with the planted foot and jumps when the weight changes feet, so the hips slid about 0.2 m back and snapped forward on every step (Nelson: "the model jerks back and forth with each step"). The generator now sets the hip offset each frame to cancel that motion: the hips hold a steady fore-and-aft position against the root (measured range 0.000 on every cycle, `scripts/gait_probe.py`), with a smooth sideways sway of 1.4 cm, and the weight share changes smoothly. The shuffles hold the hips in the middle the same way, sideways.
 
 Short legs set the gait. A leg reaches about 0.30 m, so a stride on the ground is short; speed comes from cadence and flight, which is how real rabbits run. In the dive, the bat lies flat on the ground beside the head because the right arm stretches out to the side: with the arm stretched straight ahead, the paw's wrist range cannot bring the bat level.
 

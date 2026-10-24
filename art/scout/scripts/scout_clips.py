@@ -211,13 +211,15 @@ def shuffle_cycle(name, dirn, frames=9, span=0.16):
         else:                                             # trail planted, sliding out
             t = ((u - 0.8) % 1.0) / 0.7
             tx, ta = lerp(ti, to, t), 0.0
-        w_lead = 0.35 if u < 0.3 else 0.65 if 0.5 <= u < 0.8 else 0.5   # the weight stays near the middle
-        w = w_lead if lead == 'footR' else 1.0 - w_lead
+        w = 0.5                                           # the hips hold the middle (offset below)
         cr = 0.085 - 0.012 * (math.sin(math.pi * min(1.0, u / 0.3)) if u < 0.3 else math.sin(math.pi * (u - 0.5) / 0.3) if 0.5 <= u < 0.8 else 0.0)
         hd = 25 if dirn > 0 else -25
         key = dict(READY, w=(w,), crouch=(cr,))
         key[lead] = (lx, -0.10, hd if lead == 'footL' else -25, 10 if la > 0 else 5, la, 0)
         key[trail] = (tx, -0.10, 25 if trail == 'footL' else -25, 10 if ta > 0 else 5, ta, 0)
+        # the support point (midway between the feet) moves as the feet step; cancel it so the hips travel
+        # sideways at a steady speed with the root (no jerk), keeping the ready offset fore and aft
+        key['offset'] = (-0.5 * (lx + tx), -0.01)
         key['ears'] = (0, -2, 0, -2)
         keys.append(k(f, **key))
     return dict(name=name, sport='tennis', frames=frames, loop=True, face='focus', prop='racquet',
@@ -374,11 +376,17 @@ SMASH = dict(
 # ---------------------------------------------------------------------------
 # cricket (right-handed batter; the bowler is at -Y; side-on stance, chest to the off side = -X)
 # ---------------------------------------------------------------------------
-BAT_TOE_REST = (-0.24, 0.12, 0.02)
+# the paws hold the bat out in front of the belly (side-on, facing -X): closer in, the paws and the top of the
+# handle sat inside the torso (Nelson, Sixes live play 2026-10-23)
 STANCE = dict(footL=(-0.10, -0.17, -80, 0, 0, 0), footR=(-0.10, 0.19, -95, 0, 0, 0), w=(0.5,), crouch=(0.085,),
               offset=(0.0, 0.0), pelvis=(-90, 14, 0), trunk=(15, 14, 0), look=(0.0, -12.0, 0.9), tilt=(0,),
-              grip=(-0.16, 0.02, 0.73), shaft=(-0.26, 0.26, -0.93), face=(0.0, -1.0, 0.0), pole=(-0.5, 0.5, -0.6),
+              grip=(-0.31, 0.04, 0.72), shaft=(-0.05, 0.20, -0.98), face=(0.0, -1.0, 0.0), pole=(-0.5, 0.5, -0.6),
               two=(-0.09, 1.0), freePole=(0.2, -0.6, -0.6), ears=(0, -4, 0, -4))
+
+# The strokes start and end with the paws where they were authored (closer in): moving every stroke key out with the
+# stance made the swings jerk. The game cross-fades from bat_stance into a stroke. A Scout-specific backlift path,
+# clear of his large head, is the open follow-up (scripts/clearance.py reports the frames).
+STROKE_STANCE = dict(STANCE, grip=(-0.16, 0.02, 0.73), shaft=(-0.26, 0.26, -0.93))
 
 BAT_STANCE = dict(
     name='bat_stance', sport='cricket', frames=48, loop=True, face='focus', prop='bat',
@@ -386,10 +394,10 @@ BAT_STANCE = dict(
           'bowler, bat tapped behind the back toe, both paws on the handle (left paw on top).',
     keys=[
         k(0, STANCE),
-        k(10, grip=(-0.16, 0.02, 0.765), shaft=(-0.25, 0.26, -0.93), crouch=(0.09,)),
+        k(10, grip=(-0.31, 0.04, 0.755), shaft=(-0.05, 0.20, -0.98), crouch=(0.09,)),
         k(16, STANCE),
         k(30, w=(0.48,), crouch=(0.08,)),
-        k(40, grip=(-0.16, 0.02, 0.755), shaft=(-0.255, 0.26, -0.93)),
+        k(40, grip=(-0.31, 0.04, 0.745), shaft=(-0.05, 0.20, -0.98)),
         k(46, STANCE),
     ])
 
@@ -404,8 +412,8 @@ COVER_DRIVE = dict(
           'The stride is a small lunge-hop for a rabbit (0.30 m legs).',
     chain=dict(window=(14, 28), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
-        k(0, STANCE),
-        k(5, STANCE, footR=(-0.11, 0.19, -95, 0, 0, 0)),
+        k(0, STROKE_STANCE),
+        k(5, STROKE_STANCE, footR=(-0.11, 0.19, -95, 0, 0, 0)),
         k(11, grip=(-0.12, 0.08, 0.80), shaft=(-0.25, 0.55, 0.80), face=(-0.9, -0.1, 0.3), pole=(-0.6, 0.3, -0.4),
           pelvis=(-95, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
         k(15, footL=(-0.16, -0.29, -65, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
@@ -443,8 +451,8 @@ FORWARD_DEFENCE = dict(
           'soft hands), the bat face to the pitch. Held, then back to the guard.',
     chain=dict(window=(14, 24), lead=dict(pelvis=1.0, trunk=0.5)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, BACKLIFT, pelvis=(-92, 13, 0), look=(-0.1, -6.0, 0.6)),
         k(15, footL=(-0.15, -0.28, -62, 0, 0.05, 0), w=(0.55,), crouch=(0.11,),
           grip=(-0.12, -0.12, 0.80), shaft=(-0.15, 0.80, 0.30), face=(-0.95, -0.1, 0.25), look=(-0.2, -2.0, 0.3)),
@@ -456,9 +464,9 @@ FORWARD_DEFENCE = dict(
           face=(0.0, -0.96, -0.28), pole=(-0.5, 0.4, -0.7)),
         k(27, w=(0.27,), crouch=(0.15,), grip=(-0.13, -0.56, 0.63), shaft=(0.0, 0.26, -0.97), face=(0.0, -0.96, -0.26),
           look=(-0.13, -0.50, 0.10)),
-        k(31, STANCE, footL=(-0.13, -0.24, -70, 0, 0.03, 0), footR=(-0.11, 0.19, -95, 0, 0, 0), w=(0.45,),
+        k(31, STROKE_STANCE, footL=(-0.13, -0.24, -70, 0, 0.03, 0), footR=(-0.11, 0.19, -95, 0, 0, 0), w=(0.45,),
           crouch=(0.10,), grip=(-0.15, -0.12, 0.72), shaft=(-0.22, 0.24, -0.94)),
-        k(35, STANCE),
+        k(35, STROKE_STANCE),
     ])
 
 BD_C = (-0.14, -0.06, 0.24)
@@ -471,8 +479,8 @@ BACK_DEFENCE = dict(
           'the back pad, handle ahead of the blade, soft hands. Held, then back to the guard.',
     chain=dict(window=(12, 24), lead=dict(pelvis=1.0, trunk=0.5)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, BACKLIFT, footR=(-0.17, 0.26, -100, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
           look=(-0.1, -6.0, 0.7)),
         k(15, BACK_ACROSS, grip=(-0.14, -0.04, 0.84), shaft=(-0.12, 0.80, 0.35), face=(-0.95, -0.1, 0.2),
@@ -483,9 +491,9 @@ BACK_DEFENCE = dict(
           grip=BD_GRIP, shaft=BD_SHAFT, face=(0.0, -0.97, -0.26), pole=(-0.5, 0.4, -0.7)),
         k(27, BACK_ACROSS, grip=(-0.14, -0.20, 0.71), shaft=(0.0, 0.24, -0.97), face=(0.0, -0.97, -0.24),
           look=(-0.14, -0.10, 0.15)),
-        k(31, STANCE, footR=(-0.14, 0.24, -98, 0, 0, 0), footL=(-0.12, -0.10, -78, 0, 0, 0), w=(0.55,),
+        k(31, STROKE_STANCE, footR=(-0.14, 0.24, -98, 0, 0, 0), footL=(-0.12, -0.10, -78, 0, 0, 0), w=(0.55,),
           crouch=(0.08,), grip=(-0.15, -0.02, 0.73), shaft=(-0.22, 0.25, -0.94)),
-        k(35, STANCE),
+        k(35, STROKE_STANCE),
     ])
 
 SD_C = (-0.20, -0.58, 0.13)
@@ -498,8 +506,8 @@ STRAIGHT_DRIVE = dict(
           'front pad, the bat follows the ball back past the bowler to a high, straight finish.',
     chain=dict(window=(14, 28), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(11, HIGH_LIFT, pelvis=(-94, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
         k(15, footL=(-0.13, -0.29, -55, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
           grip=(-0.05, 0.08, 0.94), shaft=(-0.10, 0.40, 0.91), face=(-0.95, 0.0, 0.2), look=(-0.2, -1.5, 0.3)),
@@ -527,8 +535,8 @@ ON_DRIVE = dict(
           'toward mid-on, the top hand stays in control, finish high over the left shoulder.',
     chain=dict(window=(14, 28), lead=dict(pelvis=2.5, trunk=1.0)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(11, HIGH_LIFT, pelvis=(-94, 12, -2), trunk=(10, 12, -4), look=(-0.05, -6.0, 0.6)),
         k(15, footL=(-0.09, -0.28, -45, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
           grip=(-0.05, 0.06, 0.94), shaft=(-0.10, 0.40, 0.91), face=(-0.95, 0.0, 0.2), look=(-0.1, -1.5, 0.3)),
@@ -556,8 +564,8 @@ FLICK = dict(
           'a short, low wristy follow-through around to the leg side.',
     chain=dict(window=(14, 26), lead=dict(pelvis=1.5, trunk=0.5)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, BACKLIFT, pelvis=(-92, 13, 0), look=(0.0, -6.0, 0.5)),
         k(15, footL=(-0.10, -0.27, -50, 0, 0.05, 0), w=(0.55,), crouch=(0.11,),
           grip=(-0.10, -0.08, 0.80), shaft=(-0.10, 0.30, 0.95), face=(-0.95, -0.1, 0.25), look=(0.0, -2.0, 0.3)),
@@ -585,8 +593,8 @@ LEG_GLANCE = dict(
           'ball runs off the face behind square. Almost no follow-through.',
     chain=dict(window=(12, 22), lead=dict(pelvis=1.0, trunk=0.5)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, BACKLIFT, footR=(-0.14, 0.25, -98, 0, 0, 0), w=(0.68,), crouch=(0.07,), look=(0.05, -6.0, 0.7)),
         k(15, footR=(-0.15, 0.26, -98, 0, 0, 0), footL=(-0.08, -0.05, -70, 0, 0, 0), w=(0.72,), crouch=(0.06,),
           pelvis=(-86, 9, 0), trunk=(4, 12, 0), grip=(-0.10, -0.04, 0.82), shaft=(-0.05, 0.25, 0.97),
@@ -596,9 +604,9 @@ LEG_GLANCE = dict(
           face=(0.75, 0.0, 0.0), pole=(-0.4, 0.4, -0.7)),
         k(25, w=(0.72,), crouch=(0.07,), pelvis=(-76, 9, 0), trunk=(-8, 15, 0), grip=(0.03, -0.22, 0.70),
           shaft=(0.25, 0.30, -0.92), face=(0.80, -0.20, 0.20), look=(0.6, 1.0, 0.2)),
-        k(29, STANCE, footR=(-0.13, 0.23, -97, 0, 0, 0), footL=(-0.10, -0.12, -76, 0, 0, 0), w=(0.56,),
+        k(29, STROKE_STANCE, footR=(-0.13, 0.23, -97, 0, 0, 0), footL=(-0.10, -0.12, -76, 0, 0, 0), w=(0.56,),
           crouch=(0.08,), grip=(-0.14, -0.02, 0.73), shaft=(-0.20, 0.25, -0.95)),
-        k(33, STANCE),
+        k(33, STROKE_STANCE),
     ])
 
 PU_C = (-0.18, -0.12, 0.27)
@@ -610,8 +618,8 @@ BACK_FOOT_PUNCH = dict(
           'front elbow, a vertical bat punched through the line toward cover with a short, checked follow-through.',
     chain=dict(window=(13, 26), lead=dict(pelvis=1.5, trunk=0.5)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, HIGH_LIFT, footR=(-0.17, 0.26, -100, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
           look=(-0.1, -6.0, 0.7)),
         k(16, BACK_ACROSS, grip=(-0.12, 0.0, 0.92), shaft=(-0.10, 0.35, 0.93), face=(-0.95, -0.1, 0.2),
@@ -641,8 +649,8 @@ SQUARE_CUT = dict(
           'the wrists roll over to keep the ball down, the follow-through finishes across the front of the body.',
     chain=dict(window=(12, 26), lead=dict(pelvis=1.5, trunk=1.0)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, HIGH_LIFT, footR=(-0.18, 0.26, -102, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-96, 10, 0),
           look=(-0.4, -6.0, 0.7)),
         k(15, BACK_ACROSS, footR=(-0.22, 0.25, -110, 0, 0, 0), grip=(-0.10, 0.06, 1.00),
@@ -672,8 +680,8 @@ LATE_CUT = dict(
           'no follow-through.',
     chain=dict(window=(12, 24), lead=dict(pelvis=1.0, trunk=0.5)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, BACKLIFT, footR=(-0.18, 0.26, -102, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-96, 10, 0),
           look=(-0.4, -6.0, 0.7)),
         k(15, BACK_ACROSS, footR=(-0.22, 0.27, -112, 0, 0, 0), grip=(-0.12, 0.04, 0.92),
@@ -704,8 +712,8 @@ PULL = dict(
           'foot, the bat wraps round over the left shoulder.',
     chain=dict(window=(12, 26), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, HIGH_LIFT, footR=(-0.15, 0.26, -98, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
           look=(-0.1, -6.0, 1.0)),
         k(15, footR=(-0.14, 0.27, -70, 0, 0, 0), footL=(0.08, 0.02, -30, 0, 0.04, 0), w=(0.70,), crouch=(0.06,),
@@ -736,8 +744,8 @@ HOOK = dict(
           'over the left shoulder.',
     chain=dict(window=(12, 27), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, HIGH_LIFT, footR=(-0.18, 0.27, -100, 0, 0, 0), w=(0.72,), crouch=(0.06,), pelvis=(-95, 10, 0),
           look=(-0.1, -6.0, 1.3)),
         k(15, footR=(-0.18, 0.28, -70, 0, 0, 0), footL=(0.04, 0.04, -35, 0, 0.04, 0), w=(0.74,), crouch=(0.05,),
@@ -768,8 +776,8 @@ SLOG = dict(
           'shoulder.',
     chain=dict(window=(16, 30), lead=dict(pelvis=3.0, trunk=1.5)),
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(12, grip=(-0.04, 0.12, 1.02), shaft=(-0.10, 0.60, 0.79), face=(-0.95, 0.0, 0.2), pole=(-0.6, 0.3, -0.4),
           pelvis=(-98, 10, -2), trunk=(14, 10, -4), look=(-0.1, -6.0, 0.6), w=(0.58,)),
         k(17, footL=(0.02, -0.28, -30, 0, 0.06, 0), w=(0.6,), crouch=(0.10,),
@@ -796,8 +804,8 @@ LEAVE = dict(
           'then the bat comes down and back to the guard. No contact: events.ball_passes is the frame the ball '
           'passes the bat.',
     keys=[
-        k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(0, STROKE_STANCE),
+        k(4, STROKE_STANCE, **TRIGGER),
         k(10, BACKLIFT, footL=(-0.13, -0.26, -70, 0, 0.04, 0), w=(0.5,), crouch=(0.10,),
           look=(-0.25, -3.0, 0.6)),
         k(14, footL=(-0.15, -0.31, -68, 0, 0, 0), w=(0.36,), crouch=(0.12,), offset=(-0.01, -0.04),
@@ -811,7 +819,7 @@ LEAVE = dict(
         k(28, footL=(-0.13, -0.24, -72, 0, 0.03, 0), w=(0.45,), crouch=(0.10,), offset=(0.0, -0.02),
           grip=(-0.10, 0.06, 0.92), shaft=(-0.20, 0.45, 0.87), face=(-0.95, -0.1, 0.25), look=(-0.1, -3.0, 0.7)),
         k(33, BACKLIFT, footL=(-0.11, -0.19, -76, 0, 0, 0), w=(0.48,), crouch=(0.09,), offset=(0.0, 0.0)),
-        k(39, STANCE),
+        k(39, STROKE_STANCE),
     ])
 
 # ---------------------------------------------------------------------------
@@ -837,24 +845,41 @@ def _foot_cycle(u, stride, us, lift, x, hd):
             return (x, _lerp(y0, y1, k), hd, _lerp(h0, h1, k), lift * _lerp(a0, a1, k), _lerp(o0, o1, k))
 
 
-def run_cycle(name, frames, stride, us, lift, crouch, bob, lean, carry=None, notes='', sport='both', step=1):
-    """A looping run. us = stance share of the cycle per foot; the right foot lands at frame 0, the left at
-    frames / 2. Arms swing opposite the legs. carry: None (two fists) or 'bat' (bat in the right paw)."""
-    keys = []
+def run_cycle(name, frames, stride, us, lift, crouch, bob, lean, carry=None, notes='', sport='both', step=1,
+              backward=False):
+    """A looping gait. us = stance share of the cycle per foot; the right foot lands at frame 0, the left at
+    frames / 2. carry: None (two fists swinging opposite the legs), 'bat' (bat in the right paw), 'racquet' (the
+    tennis ready carry: racquet in front, head up, left paw on the throat) or 'racquet_drive' (the racquet arm bent
+    and steady, the left arm driving). backward: stepping backwards while facing forward (the planted feet slide
+    forward). The hips hold a steady fore-and-aft position against the root (the support point slides with the
+    planted foot, so the hip offset cancels it each frame), with a small smooth sway; the weight share is smooth."""
+    sgn = -1.0 if backward else 1.0
+    rows = []
     for f in range(0, frames, step):
         u = f / frames
         uR, uL = u % 1.0, (u + 0.5) % 1.0
-        stanceR, stanceL = uR < us, uL < us
-        # hips lowest in mid-stance, highest in mid-flight
-        dR = min(abs(uR - us / 2), abs(uR - us / 2 - 1))
-        dL = min(abs(uL - us / 2), abs(uL - us / 2 - 1))
+        fR = _foot_cycle(uR, stride, us, lift, -0.085, -6)
+        fL = _foot_cycle(uL, stride, us, lift, 0.085, 6)
+        if backward:   # mirror fore-and-aft: the swing foot reaches back, the planted foot slides forward; land on the ball
+            fR = (fR[0], -fR[1], fR[2], max(fR[3], 15.0), fR[4], fR[5])
+            fL = (fL[0], -fL[1], fL[2], max(fL[3], 15.0), fL[4], fL[5])
+        w = 0.5 + 0.5 * math.cos(2 * math.pi * (u - us / 2))          # 1 in mid right stance, 0 in mid left stance
+        rows.append((f, u, fR, fL, w))
+    # hip offset: hold the hips at the cycle's mean support point (fore-and-aft) and a small sway toward the stance foot
+    base = [(r[3][0] + (r[2][0] - r[3][0]) * r[4], r[3][1] + (r[2][1] - r[3][1]) * r[4]) for r in rows]
+    my = sum(b[1] for b in base) / len(base)
+    keys = []
+    for (f, u, fR, fL, w), (bx, by) in zip(rows, base):
+        uRm, uLm = u % 1.0, (u + 0.5) % 1.0
+        dR = min(abs(uRm - us / 2), abs(uRm - us / 2 - 1))
+        dL = min(abs(uLm - us / 2), abs(uLm - us / 2 - 1))
         near = min(dR, dL) / 0.25
         cr = crouch + bob * (1 - min(1.0, near * 2)) - bob * 0.6 * min(1.0, max(0.0, near * 2 - 1))
-        w = 1.0 if stanceR and not stanceL else 0.0 if stanceL and not stanceR else 0.5
+        sway = -0.02 * math.cos(2 * math.pi * (u - us / 2))               # toward the right foot in right stance
         ph = math.cos(2 * math.pi * u)           # +1 when the right foot lands (right leg forward, left arm forward)
-        key = dict(footR=_foot_cycle(uR, stride, us, lift, -0.085, -6), footL=_foot_cycle(uL, stride, us, lift, 0.085, 6),
-                   w=(w,), crouch=(cr,), offset=(0.0, -0.03), pelvis=(-7 * ph, lean, 0), trunk=(14 * ph, lean * 0.5, 0),
-                   look=(0.0, -8.0, 0.95), tilt=(0,), ears=(0, 28, 0, 28), two=(0.22, 0.0))
+        key = dict(footR=fR, footL=fL, w=(w,), crouch=(cr,), offset=(sway - bx, my - by - 0.03 * sgn),
+                   pelvis=(-7 * ph, lean, 0), trunk=(14 * ph, lean * 0.5, 0), look=(0.0, -8.0, 0.95), tilt=(0,),
+                   ears=(0, 28, 0, 28), two=(0.22, 0.0))
         armL = ph    # left arm forward when the right leg is forward
         key.update(free=(0.15, _lerp(0.06 - 0.002 * lean, -0.24, (armL + 1) / 2), _lerp(0.53, 0.72, (armL + 1) / 2)),
                    freeDir=(0.0, _lerp(0.25, -0.55, (armL + 1) / 2), _lerp(-0.95, 0.6, (armL + 1) / 2)),
@@ -864,23 +889,30 @@ def run_cycle(name, frames, stride, us, lift, crouch, bob, lean, carry=None, not
             key.update(grip=(-0.17, _lerp(-0.07, -0.11, (armR + 1) / 2), _lerp(0.59, 0.62, (armR + 1) / 2)),
                        shaft=(-0.20, -0.70, -0.68), face=(1.0, 0.0, 0.0),
                        pole=(-0.5, 0.7, -0.3))
+        elif carry == 'racquet':     # the ready carry, held steady (only the body's bob moves it)
+            key.update(grip=(-0.09, -0.24 if backward else -0.30, 0.60), shaft=(0.25, -0.45, 0.86), face=(0.95, 0.15, -0.2),
+                       pole=(-0.6, 0.4, -0.6), two=(0.22, 1.0), freePole=(0.6, 0.4, -0.5), trunk=(4 * ph, lean * 0.5, 0))
+        elif carry == 'racquet_drive':   # the racquet arm bent and steady, head up; the left arm drives
+            key.update(grip=(-0.13, -0.24, 0.66), shaft=(0.25, -0.45, 0.86), face=(0.95, 0.15, -0.2),
+                       pole=(-0.6, 0.4, -0.6))
         else:
             # the fist turns with the forearm: rest direction (paw hanging) rotated by the elbow bend
             key.update(grip=(-0.15, _lerp(0.06 - 0.002 * lean, -0.24, (armR + 1) / 2), _lerp(0.53, 0.72, (armR + 1) / 2)),
                        shaft=(0.0, _lerp(-1.0, 0.59, (armR + 1) / 2), _lerp(-0.05, 0.88, (armR + 1) / 2)), face=(1.0, 0.0, 0.0),
                        pole=(-0.5, 0.8, -0.2))
         keys.append(k(f, **key))
-    return dict(name=name, sport=sport, frames=frames, loop=True, face='focus', prop='bat' if carry == 'bat' else 'none',
+    prop = 'bat' if carry == 'bat' else 'racquet' if carry and carry.startswith('racquet') else 'none'
+    return dict(name=name, sport=sport, frames=frames, loop=True, face='focus', prop=prop,
                 speed=round(stride / (us * frames / 30.0), 3), notes=notes, keys=keys)
 
 
 RUN = run_cycle('run', 18, 0.22, 0.40, 0.08, 0.04, 0.025, 18, step=1,
                 notes='Jog: an alternating run with a short flight, fists swinging opposite the legs, ears streaming back. '
                       'In place; the game moves the root at `speed` and scales the playback rate to match.')
-SPRINT = run_cycle('sprint', 12, 0.30, 0.22, 0.11, 0.02, 0.05, 30, step=1,
+SPRINT = run_cycle('sprint', 12, 0.30, 0.22, 0.095, 0.02, 0.05, 30, step=1,
                    notes='Sprint: a rabbit bound. Short ground contacts and a long flight per step, a forward lean, big '
                          'arm drive, ears flat back. In place at `speed`.')
-RUN_BAT = run_cycle('run_bat', 12, 0.30, 0.22, 0.11, 0.02, 0.05, 30, carry='bat', sport='cricket', step=1,
+RUN_BAT = run_cycle('run_bat', 12, 0.30, 0.22, 0.095, 0.02, 0.05, 30, carry='bat', sport='cricket', step=1,
                     notes='Running between the wickets: the sprint with the bat carried in the right paw, angled forward '
                           'and down, the left arm driving. In place at `speed`.')
 
@@ -982,6 +1014,18 @@ WALK_BRISK = run_cycle('walk_brisk', 14, 0.24, 0.514, 0.06, 0.035, 0.012, 8, ste
 WALK_BRISK['keys'] = [dict(kk, ears=(0, 8, 0, 8)) for kk in WALK_BRISK['keys']]
 
 LOCOMOTION = [RUN, SPRINT, RUN_BAT, RUN_TURN, RUN_DIVE, STRIDE, WALK_BRISK]
+
+BACKPEDAL = run_cycle('backpedal', 8, 0.20, 0.50, 0.05, 0.08, 0.01, 10, carry='racquet', sport='tennis', step=1,
+                      backward=True,
+                      notes='Backpedal: stepping backwards while facing the net, short quick steps on the balls of the feet, '
+                            'a slight forward lean, the racquet held in front in the ready carry. In place; the game moves '
+                            'the root backwards at `speed`.')
+RUN_CARRY = run_cycle('run_carry', 18, 0.22, 0.40, 0.08, 0.04, 0.025, 18, carry='racquet', sport='tennis', step=1,
+                      notes='Tennis jog with the racquet held steady in front in the ready carry (no wag). In place at `speed`.')
+SPRINT_CARRY = run_cycle('sprint_carry', 12, 0.30, 0.22, 0.095, 0.02, 0.05, 30, carry='racquet_drive', sport='tennis',
+                         step=1, notes='Tennis sprint: the left arm drives, the racquet arm stays bent with the head up, so the '
+                                       'racquet does not wag. In place at `speed`.')
+TENNIS_GAITS = [BACKPEDAL, RUN_CARRY, SPRINT_CARRY]
 
 # ---------------------------------------------------------------------------
 # bowling (right-arm over the wicket; Scout runs in toward -Y; side-on = pelvis yaw -90, left shoulder to the batter)
@@ -1579,8 +1623,8 @@ TAKE_GUARD = dict(name='take_guard', sport='cricket', frames=96, face='focus', p
           '(events.mark), a look round the field (events.look_field), settle into the stance (events.ready). '
           'Ends in the batting stance (bat_stance frame 0).',
     keys=[F(0, BAT_STAND), F(14, STANCE), F(24, look=(0.0, -12.0, 1.3)),
-          F(40, grip=(-0.16, 0.02, 0.76), shaft=(-0.26, 0.20, -0.95), look=(-0.2, 0.0, 0.0)),
-          F(44, grip=(-0.16, 0.06, 0.73)), F(48, grip=(-0.16, 0.02, 0.76)), F(52, STANCE, look=(-0.2, 0.0, 0.0)),
+          F(40, grip=(-0.31, 0.04, 0.75), shaft=(-0.05, 0.15, -0.99), look=(-0.2, 0.0, 0.0)),
+          F(44, grip=(-0.31, 0.08, 0.72)), F(48, grip=(-0.31, 0.04, 0.75)), F(52, STANCE, look=(-0.2, 0.0, 0.0)),
           F(60, look=(-6.0, -4.0, 1.0)), F(70, look=(-5.0, 3.0, 1.0)), F(80, look=(0.0, -12.0, 1.0)),
           F(88, STANCE), F(95, STANCE)])
 
@@ -1648,7 +1692,7 @@ BATTING = [FORWARD_DEFENCE, BACK_DEFENCE, STRAIGHT_DRIVE, ON_DRIVE, FLICK, LEG_G
 
 CLIPS = [READY_LOOP, SPLIT_STEP, FOREHAND, BACKHAND, BACKHAND_SLICE, VOLLEY_FH, VOLLEY_BH, SERVE, SMASH, FH_LOW, BH_LOW,
          SHUFFLE_L, SHUFFLE_R, BAT_STANCE,
-         COVER_DRIVE] + BATTING + LOCOMOTION + BOWLING + FIELDING
+         COVER_DRIVE] + BATTING + LOCOMOTION + TENNIS_GAITS + BOWLING + FIELDING
 
 # ---------------------------------------------------------------------------
 # Re-authored values. key_report.py (WRITE=1) projects every key the solver had to clamp onto the
@@ -1669,9 +1713,13 @@ def apply_tuned(clips, path=TUNED_PATH):
     for clip in clips:
         t = tuned.get(clip['name'], {})
         byf = {k['f']: k for k in clip['keys']}
-        for fs, vals in sorted(t.items(), key=lambda x: int(x[0])):
-            f = int(fs)
-            if f in byf:   # only authored keys are re-authored; in-between frames follow the smoothed solve
+        for fs, vals in sorted(t.items(), key=lambda x: int(x[0].lstrip('+'))):
+            f = int(fs.lstrip('+'))
+            if fs.startswith('+'):   # a key added by clear_keys.py where the bat passed through the body between keys
+                if f not in byf:
+                    byf[f] = dict({kk: tuple(v) for kk, v in vals.items()}, f=f)
+                    clip['keys'].append(byf[f])
+            elif f in byf:   # only authored keys are re-authored; in-between frames follow the smoothed solve
                 byf[f].update({kk: tuple(v) for kk, v in vals.items()})
         clip['keys'].sort(key=lambda k: k['f'])
     return clips

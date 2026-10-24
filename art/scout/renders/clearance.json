@@ -1,0 +1,23 @@
+{
+ "bat_stance": {
+  "frames_inside": 0,
+  "frames": 48,
+  "first": 0,
+  "point": "",
+  "which": []
+ },
+ "take_guard": {
+  "frames_inside": 0,
+  "frames": 96,
+  "first": 0,
+  "point": "",
+  "which": []
+ },
+ "watch_through": {
+  "frames_inside": 0,
+  "frames": 48,
+  "first": 0,
+  "point": "",
+  "which": []
+ }
+}

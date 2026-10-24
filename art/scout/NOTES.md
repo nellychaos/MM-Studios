@@ -214,6 +214,17 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 |---|---|
 | `stride` (speed 2.10) and `walk_brisk` (speed 1.00), in phase with the other cycles, in both game files | Nelson: the Sixes fielding looked sped up. Between the jog (0.92) and the bound (3.41) the jog played at up to 1.9 times its rate. The mechanics bench switches gait at walk below 1.1, stride 1.1 to 3.8, sprint above 3.8 m/s drawn |
 
+### v5.0 (2026-10-24): volume from behind, steady hips, tennis gaits, batting stance
+
+| Change | Why |
+|---|---|
+| Skin weights: a bug in `weight_body` left some bone-heat weights in place (removing from `v.groups` while iterating it shifts the array). About 70 waist and belly vertices kept arm and thigh weights (weight sums up to 1.67) | Nelson: from behind, the ready stance looked "like a wrung out sock with an hourglass waist" after the plump stand. With the arms forward the arm bones pulled the waist forward and in. Fixed, plus a cap on the shoulder and upper-arm share of the upper chest and back. `renders/back_views_before_after.png` (idle, ready, split step, forehand from behind at the Follow and Broadcast cameras) |
+| The gait generator holds the hips steady against the root; the weight share is smooth; the shuffles hold the middle | The hips slid about 0.2 m and snapped back once per step (the "jerk" Nelson saw, measured by the mechanics bench). Now 0.000 fore and aft on every cycle |
+| `backpedal`, `run_carry`, `sprint_carry` | Nelson: the racquet wagged with every step, and Scout should step backwards rather than turn and run |
+| The batting stance holds the paws and the bat out in front of the belly (`bat_stance`, `take_guard`, `watch_through`): the bat is clear of the body on every frame (`renders/stance_before_after.png`) | Nelson (Sixes live play): "the model is broken at the 'at bat' position, with shoulders and bat handle up inside the body" |
+| The strokes keep their authored paws (`STROKE_STANCE`, the old stance) | Moving every stroke key out with the stance, and the automatic key moves of `scripts/clear_keys.py`, made the swings jerk (bat-head peaks up to 148 against about 40). The game cross-fades from bat_stance into a stroke. Open follow-up: in the strokes the bat still passes through the body on 11 to 35 frames, mostly the backlift (the handle into Scout's head, which fills 0.85-1.28 m and leans over the hands) and the finish. That needs a hand-authored, Scout-specific backlift path per stroke; `scripts/clearance.py` lists the frames |
+| New tools: `scripts/back_views.py`, `scripts/gait_probe.py`, `scripts/clearance.py`, `scripts/clear_keys.py` (an automatic key mover, kept for the stroke follow-up; its output was not used) | Repeatable checks for the next round |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

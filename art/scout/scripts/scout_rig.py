@@ -169,8 +169,10 @@ def weight_body(body, rig):
     idx_name = {g.index: g.name for g in body.vertex_groups}
 
     def setw(v, wd):
-        for g in list(v.groups):
-            body.vertex_groups[g.group].remove([v.index])
+        # collect the group indices first: each remove() shifts v.groups, so iterating over its elements while
+        # removing left some bone-heat weights in place (arm and thigh weights on the waist, sums up to 1.67)
+        for gi in [g.group for g in v.groups]:
+            body.vertex_groups[gi].remove([v.index])
         tot = sum(wd.values())
         for n, w in sorted(wd.items(), key=lambda x: -x[1])[:4]:
             if w / tot > 1e-3:
@@ -225,6 +227,16 @@ def weight_body(body, rig):
                 if w.get(th, 0.0) > cap:
                     w['hips'] = w.get('hips', 0.0) + w[th] - cap
                     w[th] = cap
+            # The upper sides and back of the chest keep the chest's shape when the arms move. Bone heat gave the
+            # shoulder and upper-arm bones most of this skin, so arms forward (ready, split step) pulled the upper
+            # back forward and in: from behind, an hourglass "wrung-out sock" waist. The back side holds firmest.
+            back = smoothstep(-0.04, 0.10, co.y)            # 0 at the front of the chest, 1 at the back
+            for b, cmax in (('upperArm', 0.30 - 0.22 * back), ('shoulder', 0.55 - 0.30 * back)):
+                for sd in 'LR':
+                    n = b + sd
+                    if w.get(n, 0.0) > cmax:
+                        w['chest'] = w.get('chest', 0.0) + w[n] - cmax
+                        w[n] = cmax
         setw(v, w)
     smooth_lower_weights(body, iterations=6)
     return failed
