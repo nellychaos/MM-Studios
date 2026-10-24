@@ -556,6 +556,7 @@
   }
   function checkStumping(S) {
     const C = S.C, B = S.ball, K = C.stump || {}; if (S.hit || S.d.kind !== 'spin') return false;
+    if (S.bat.leave) return false; // a leave keeps the back foot in the ground: never stumped (Nelson 2026-10-24: an appeal and out on a leave)
     // out of crease = contact plane / front pad beyond the popping crease (not merely "weight forward")
     const outCrease = planeDist(C, S.bat.hx) > (C.crease || 1.22) + 0.02;
     if (!outCrease) return false;

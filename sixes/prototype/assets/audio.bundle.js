@@ -588,23 +588,25 @@ var ScoutAudio = (() => {
       const rate = lerp(0.92, 1.12, progress) * rand(0.97, 1.03);
       playGroup("step", { bus: ambBus, gain: lerp(0.12, 0.28, progress), rate });
     }
-    function umpireCall(r) {
+    function umpireCall(r, S) {
       if (!r) return;
       const how = r.how || "", appeal = ["appeal_howzat_0", "appeal_howzat_1"][Math.random() * 2 | 0];
+      const CC = S && S.C, close = /^CAUGHT/.test(how) && S && CC ? Math.hypot(S.ball.x, S.ball.y - CC.stumpsY) < APPEAL_CATCH_M : /^CAUGHT/.test(how);
       if (how === "FOUR") say("ump_four", { delay: 0.7 });
       else if (how === "SIX") say("ump_six", { delay: 0.9 });
       else if (/NOT OUT/.test(how)) {
-        say(appeal, { delay: 0.25 });
+        say(appeal, { delay: 0.12 });
         say("ump_not_out", { gap: 0.6 + Math.random() * 0.5 });
-      } else if (r.out && /^(CAUGHT|LBW|STUMPED)/.test(how)) {
-        say(appeal, { delay: 0.2 });
+      } else if (r.out && (/^(LBW|STUMPED)/.test(how) || close)) {
+        say(appeal, { delay: 0.12 });
         say("ump_out", { gap: 0.6 + Math.random() * 0.5 });
       } else if (r.out) say("ump_out", { delay: /BOWLED/.test(how) ? 1.3 : 0.9 });
     }
+    const APPEAL_CATCH_M = 22;
     function playResult(S) {
       const r = S.result;
       if (!r) return;
-      umpireCall(r);
+      umpireCall(r, S);
       if (r.how === "FOUR") {
         playGroup("soft", { gain: 0.45, rate: 0.85 });
         noiseBurst({ gain: 0.1, hp: 100, lp: 800, dur: 0.12 });

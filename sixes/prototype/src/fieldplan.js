@@ -2,8 +2,10 @@
 // deterministic sim ahead to learn the outcome (who fields/catches, where, when), so the renderer can start a dive or slide
 // *before* the sim's finishing tick. Outcomes are never changed here — sim.js stays the single source of truth.
 export function cloneS(S) {
-  return { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: S.hit && { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], result: S.result };
+  return { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: S.hit && { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], result: S.result,
+    run: S.run && JSON.parse(JSON.stringify(S.run)) }; // the runners move in the look-ahead (a run called): their own copy, never the live one
 }
+const RETURN_PACE = 0.55; // a return with no run on: this share of the throw speed
 // Run ahead from a post-contact state. Returns the plan used by the fielder animator.
 export function planBall(Sim, S) {
   const C = S.C, T = cloneS(S), track = [], ftrack = []; let n = 0;
@@ -32,6 +34,12 @@ export function planBall(Sim, S) {
     if (r.runPlan && plan.kind === 'diveStop') plan.kind = 'pickup'; // v18: explicit running — the sim's throw is released 0.62 s after the gather (pick-up timing)
     const toKeeper = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6; // throw to the striker's end unless much closer to the bowler's
     plan.throwTo = (r.runPlan ? r.runPlan.throwEnd === 0 : toKeeper) ? [0, C.stumpsY - 0.4] : [0, -C.stumpsY + 0.4]; // v18: the sim picks the end in most danger
+    // a shy at the stumps only on the sim's run-out chance (its throwErr.target 'stumps', a run-out, an overthrow); otherwise a return to
+    // the keeper's or the bowler's gloves (Nelson 2026-10-24: "not every fielding action needs to throw at the stumps, only ones where
+    // there might be a run"). With the batters running the return keeps the sim's throw speed (its timing); with no run on it is a calm lob
+    plan.shy = !caught && !!((r.runPlan && r.runPlan.throwErr && r.runPlan.throwErr.target === 'stumps') || /^RUN OUT/.test(r.how) || r.overthrow);
+    if (!plan.shy) plan.throwTo = plan.throwTo[1] > 0 ? [0.35, C.stumpsY + 0.7] : [0.35, -C.stumpsY - 0.7];
+    plan.throwSpeed = plan.shy || r.runPlan ? C.throwSpeed : C.throwSpeed * RETURN_PACE;
   } else if (/FOUR/.test(r.how)) {
     // closest fielder to where the ball crossed the rope: chase + desperate slide that just misses
     let best = -1, bd = 1e9; T.fielders.forEach((f, i) => { const d = Math.hypot(f.x - B.x, f.y - B.y); if (d < bd) { bd = d; best = i; } });
