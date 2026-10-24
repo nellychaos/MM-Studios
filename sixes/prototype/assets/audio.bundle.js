@@ -209,12 +209,16 @@ var ScoutAudio = (() => {
       unlocked = c.state === "running";
       if (unlocked && !Object.keys(buffers).length) loadAll();
     }
+    let loadQueued = false;
     function syncEngine() {
       if (!E) return;
       ensureCtx();
       unlocked = !!(ctx && E.ready());
       enabled = !quietUrl && E.enabled();
-      if (unlocked && !Object.keys(buffers).length) loadAll();
+      if (unlocked && !Object.keys(buffers).length && !loadQueued) {
+        loadQueued = true;
+        setTimeout(loadAll, 0);
+      }
     }
     function unlockOnGesture() {
       const once = () => {

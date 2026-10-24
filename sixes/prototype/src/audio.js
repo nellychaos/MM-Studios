@@ -172,7 +172,8 @@ export function createAudio(opts = {}) {
   }
 
   // the engine's state into this module's flags: the context after the first tap, and the Sound switch
-  function syncEngine() { if (!E) return; ensureCtx(); unlocked = !!(ctx && E.ready()); enabled = !quietUrl && E.enabled(); if (unlocked && !Object.keys(buffers).length) loadAll(); }
+  let loadQueued = false; // the Kenney buffers load on the next task, never inside the first tap (it stalled play, the polish pass found)
+  function syncEngine() { if (!E) return; ensureCtx(); unlocked = !!(ctx && E.ready()); enabled = !quietUrl && E.enabled(); if (unlocked && !Object.keys(buffers).length && !loadQueued) { loadQueued = true; setTimeout(loadAll, 0); } }
   function unlockOnGesture() {
     const once = () => { gestured = true; resume(); window.removeEventListener('pointerdown', once, true); window.removeEventListener('keydown', once, true); };
     window.addEventListener('pointerdown', once, true);
