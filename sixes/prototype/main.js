@@ -276,7 +276,7 @@
   const PRE_ROLL = { pace: 1.4, spin: 0.7 };
   function frame(t) {
     requestAnimationFrame(frame); // the next frame is asked for first (QA): an error anywhere below costs one frame, never the game
-    G.timeK = bowledSlow(G.S, G.timeK); G.lastRate = C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); /* sim seconds per wall second (X5) */ acc += Math.min(0.1, (t - lastT) / 1000) * G.lastRate; lastT = t; // v19 hitstop: presentation only, sim ticks unchanged
+    G.timeK = bowledSlow(G.S, G.timeK); G.lastRate = C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); /* sim seconds per wall second (X5) */ const fdt = Math.min(0.1, (t - lastT) / 1000); acc += fdt * G.lastRate; lastT = t; // v19 hitstop: presentation only, sim ticks unchanged
     const S = G.S, dt = 1 / C.hz; let n = 0;
     if (G.viewer) acc = 0;
     const menuUp = G.paused || (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()), menuBlock = menuUp && !G.attract; // the demo innings plays on behind the title
@@ -294,12 +294,12 @@
     if (G.mode === 'guided' && !menuUp && S.phase === 'done') { if (G.guideDoneS !== S) { G.guideDoneS = S; G.guideDoneAt = performance.now(); } else if (performance.now() - G.guideDoneAt > 2200) { G.guideDoneS = null; newBall(); } } // the first match rolls on by itself (the sim tick stops when a ball is done)
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
     if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
-    if (n >= C.maxStepsPerFrame) acc = 0; G.perfSteps = n;
+    if (n >= C.maxStepsPerFrame) acc = 0; else if (!menuBlock && !holdScene) acc += (0.5 * dt - acc) * 0.05; G.perfSteps = n; // steady steps: the remainder eases to the middle of a tick, so frame-clock noise no longer gives 3, 5, 3, 5 ticks a frame at 60 Hz (the ball and runners moved unevenly). Same ticks at the same pace (never more than half a tick from the clock)
     const tc = keeperCam() || targetCam();
     if (!!tc._keeper !== !!cam.keeper) { cam.keeper = !!tc._keeper; cam.eye = tc.eye.slice(); cam.tgt = tc.tgt.slice(); cam.fov = tc.fov; } // the keeper view: a cut in and out (app3d shows the fielders behind the stumps while cam.keeper)
     // After contact: zoom out slower; bigger shots settle even more slowly (no sudden jumps).
     const pwr = (G.S.hit && tc._pwr !== undefined) ? tc._pwr : (G.S.hit ? shotCamPower(G.S) : 0);
-    const k = G.S.hit ? (0.03 + 0.035 * (1 - pwr)) : 0.15; // slower than pre-hit 0.15; big shots slowest
+    const k = 1 - Math.pow(1 - (G.S.hit ? (0.03 + 0.035 * (1 - pwr)) : 0.15), fdt * 60); // per 1/60 s, so the camera eases the same at any frame rate or after a slow frame; slower than pre-hit 0.15; big shots slowest
     let mv = 0; for (let i = 0; i < 3; i++) { mv = Math.max(mv, Math.abs(tc.eye[i] - cam.eye[i]), Math.abs(tc.tgt[i] - cam.tgt[i])); } mv = Math.max(mv, Math.abs(tc.fov - cam.fov));
     if (mv < 0.01) { cam.eye = tc.eye; cam.tgt = tc.tgt; cam.fov = tc.fov; } else { for (let i = 0; i < 3; i++) { cam.eye[i] += (tc.eye[i] - cam.eye[i]) * k; cam.tgt[i] += (tc.tgt[i] - cam.tgt[i]) * k; } cam.fov += (tc.fov - cam.fov) * k; } camBasis(); G.camMoving = mv >= 0.01; G.camPwr = pwr;
     draw(); fitOverlays(); placeCard(); if (audio) { try { audio.tick(S, G, C); } catch (e) { if (!G.audioErr) { G.audioErr = true; console.warn('audio tick failed (the game goes on):', e); } } }
