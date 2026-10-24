@@ -56,12 +56,22 @@ var ScoutAudio = (() => {
     const E = MA ? MA.create({ base, shared: opts.sharedUrl || "../../core/audio/shared/", legacy: { sound: "ss_sound", volume: "ss_vol_master" } }) : null;
     const sh = (name, n, bus, pri = 1) => ({ files: Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`), shared: true, bus, pri });
     const CROWD_BED = [
-      { name: "crowd_bed_vintage", gain: (v) => 0.08 + 0.55 * Math.min(1, v * 1.4) },
-      { name: "crowd_bed_short", gain: (v) => 0.3 * Math.min(1, v * 1.6), lp: 3e3 },
-      { name: "crowd_bed_hot", gain: (v) => 0.45 * Math.pow(Math.max(0, v - 0.55) / 0.45, 1.5) }
+      { name: "crowd_bed", gain: (v) => 0.1 + 0.6 * Math.min(1, v * 1.4), lp: 1500 },
+      { name: "crowd_bed_vintage", gain: (v) => 0.25 * Math.min(1, v * 1.6), lp: 1200 },
+      { name: "crowd_bed_hot", gain: (v) => 0.45 * Math.pow(Math.max(0, v - 0.55) / 0.45, 1.5), lp: 1800 }
     ];
     const NETS_BED = [{ name: "nets_amb", gain: () => 0.9 }];
-    let netsMode = false;
+    let netsMode = false, nextClapAt = 0;
+    function standClaps() {
+      if (!E || !E.ok() || netsMode) return;
+      const t = E.now();
+      if (t < nextClapAt) return;
+      if (nextClapAt) {
+        const S = E.synth, bus = S.bus("crowd"), n = Math.random() < 0.7 ? 1 : 2;
+        for (let i = 0; i < n; i++) S.burst(t + i * rand(0.18, 0.28), "bandpass", rand(1200, 1900), 1.4, rand(0.012, 0.022), 0.016, bus);
+      }
+      nextClapAt = t + rand(7, 18);
+    }
     const CALLS = { subcontinent: "kolkata", english: "nw8", aussie: "mcg", village: "nw8", bridgetown: "mcg" };
     if (E) {
       E.add({
@@ -78,7 +88,6 @@ var ScoutAudio = (() => {
         crowd_bed: { files: ["crowd_bed.m4a"], shared: true, bus: "crowd", pri: 1 },
         crowd_bed_hot: { files: ["crowd_bed_hot.m4a"], shared: true, bus: "crowd", pri: 2 },
         crowd_bed_vintage: { files: ["crowd_bed_vintage.m4a"], shared: true, bus: "crowd", pri: 1 },
-        crowd_bed_short: { files: ["crowd_bed_short.m4a"], shared: true, bus: "crowd", pri: 1 },
         nets_amb: { files: ["nets_amb_0.m4a", "nets_amb_1.m4a"], bus: "crowd", pri: 1 },
         music_menu: { files: ["music_menu.m4a"], shared: true, bus: "music", pri: 3 }
       });
@@ -200,12 +209,16 @@ var ScoutAudio = (() => {
       unlocked = c.state === "running";
       if (unlocked && !Object.keys(buffers).length) loadAll();
     }
+    let loadQueued = false;
     function syncEngine() {
       if (!E) return;
       ensureCtx();
       unlocked = !!(ctx && E.ready());
       enabled = !quietUrl && E.enabled();
-      if (unlocked && !Object.keys(buffers).length) loadAll();
+      if (unlocked && !Object.keys(buffers).length && !loadQueued) {
+        loadQueued = true;
+        setTimeout(loadAll, 0);
+      }
     }
     function unlockOnGesture() {
       const once = () => {
@@ -664,6 +677,7 @@ var ScoutAudio = (() => {
           if (enabled) resume();
         }
       }
+      standClaps();
       if (S !== lastS) {
         lastS = S;
         lastPhase = S.phase;
