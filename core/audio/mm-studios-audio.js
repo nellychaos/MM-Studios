@@ -3,7 +3,8 @@
 // (what a strike or a bat edge sounds like) and calls the engine. Presentation only: nothing here touches a sim.
 //
 // Rules it keeps:
-// - No sound before the first tap or key (browser rule). Until then there is no AudioContext at all.
+// - No sound before the first tap or key (browser rule). The context may be made earlier, in an idle slot after the game is
+//   up: a context made outside a tap starts suspended and plays nothing. The tap only resumes it (no construction in the tap).
 // - Silent mode: Safari's audio session is set to 'ambient', so an iPhone on silent stays silent. Music also goes through
 //   WebAudio, never an <audio> tag, because an <audio> tag ignores the silent switch.
 // - One master volume, plus Sound, Music and Calls switches. The keys are shared by every game on the origin.
@@ -72,16 +73,23 @@
         bus[b].connect(duck[b]); duck[b].connect(master);
       }
       for (const b of BUSES) bus[b].gain.value = busLevel(b);
-      // a short stadium tail for the calls: a generated impulse response, no file
-      room = ac.createConvolver(); room.buffer = impulse(1.1, 2.6);
+      // a short stadium tail for the calls: a generated impulse response, no file. It and the noise buffer are filled in idle
+      // slices after the first tap, so the tap itself never stalls play (the polish pass measured 83-245 ms when they were made
+      // in the gesture). The convolver gets its buffer when the fill ends; until then the calls are dry.
+      room = ac.createConvolver();
       const send = ac.createGain(); send.gain.value = 0.22; bus.calls.connect(send); send.connect(room); room.connect(duck.calls);
-      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const ir = ac.createBuffer(2, Math.round(ac.sampleRate * 1.1), ac.sampleRate), early = ac.sampleRate * 0.02, decay = 2.6;
+      fillLater(ir, (d, i0, i1) => { const n = d.length; for (let i = i0; i < i1; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay) * (i < early ? 0.3 : 1); }, () => { room.buffer = ir; });
+      const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      fillLater(nb, (d, i0, i1) => { for (let i = i0; i < i1; i++) d[i] = Math.random() * 2 - 1; }, () => { noiseBuf = nb; });
       return true;
     }
-    function impulse(sec, decay) {
-      const n = Math.round(ac.sampleRate * sec), b = ac.createBuffer(2, n, ac.sampleRate);
-      for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) { const t = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (i < ac.sampleRate * 0.02 ? 0.3 : 1); } }
-      return b;
+    // work that must not stall a frame: run when the page is idle (or on the next task), in slices of 8192 samples
+    const idle = f => (root.requestIdleCallback ? root.requestIdleCallback(f, { timeout: 250 }) : setTimeout(f, 0));
+    function fillLater(buf, fill, done) {
+      let ch = 0, i = 0;
+      const step = () => { const d = buf.getChannelData(ch), e = Math.min(d.length, i + 8192); fill(d, i, e); i = e; if (i >= d.length) { ch++; i = 0; } if (ch < buf.numberOfChannels) idle(step); else if (done) done(); };
+      idle(step);
     }
 
     // ---------- unlock: the first tap or key ----------
@@ -91,12 +99,16 @@
       if (!unlocked) {
         unlocked = true;
         const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0); // old iOS needs a sound inside the gesture
-        A.load(); decodeAll(); if (bed.layers.length) startBed(); if (music.want) startMusic(music.want, 1.2);
+        A.load(); idle(decodeAll); if (bed.layers.length) startBed(); if (music.want) startMusic(music.want, 1.2); // decodes start after the tap, not in it
       }
     };
     // listens on the whole page for the first gesture (and later ones: iOS can interrupt the context after a call)
+    // make the context early, suspended, in an idle slot (the constructor can take 100 ms or more on a busy machine, the polish
+    // pass measured); a tap before then makes it in the tap, as before
+    A.prewarm = () => { if (!ac) build(); };
     A.unlockOn = target => {
       target = target || root; if (!target || !target.addEventListener) return; const h = () => A.unlock(); // no page (Node tests): nothing to listen to
+      setTimeout(() => idle(A.prewarm), 1500);
       for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) target.addEventListener(ev, h, { capture: true, passive: true });
       if (root.document) root.document.addEventListener('visibilitychange', () => {
         if (!ac) return;
@@ -172,10 +184,16 @@
       }
       fetching = false;
     }
-    function decode(s) {
-      if (!s.raw) return; const data = s.raw; s.raw = null;
-      new Promise((res, rej) => { const q = ac.decodeAudioData(data, res, rej); if (q && q.then) q.then(res, rej); })
-        .then(buf => { s.onBuf(buf, s.mapData); s.done = true; onDecoded(); }).catch(() => { /* a file the browser cannot decode: the code layer plays */ });
+    // decodes run from a queue, two in each idle slice, so a burst of finished downloads never lands in one frame
+    const decodeQ = []; let pumping = false;
+    function decode(s) { if (!s.raw || decodeQ.includes(s)) return; decodeQ.push(s); if (!pumping) { pumping = true; idle(pump); } }
+    function pump() {
+      for (let k = 0; k < 2 && decodeQ.length; k++) {
+        const s = decodeQ.shift(); if (!s.raw) continue; const data = s.raw; s.raw = null;
+        new Promise((res, rej) => { const q = ac.decodeAudioData(data, res, rej); if (q && q.then) q.then(res, rej); })
+          .then(buf => { s.onBuf(buf, s.mapData); s.done = true; onDecoded(); }).catch(() => { /* a file the browser cannot decode: the code layer plays */ });
+      }
+      if (decodeQ.length) idle(pump); else pumping = false;
     }
     function decodeAll() { for (const s of sources) if (s.raw) decode(s); }
     function onDecoded() { if (bed.layers.length && unlocked) startBed(); if (music.want && !music.cur && unlocked && set.music) startMusic(music.want, 1.2); }
@@ -226,6 +244,7 @@
     S.env = (g, at, peak, attack, decay) => { g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay); };
     // filtered noise burst
     S.burst = (at, type, freq, q, peak, decay, dest) => {
+      if (!noiseBuf) { const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; return f; } // the noise is still being made (the first moments after the tap)
       const s = ac.createBufferSource(); s.buffer = noiseBuf; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
       const g = ac.createGain(); S.env(g, at, peak, 0.002, decay); s.connect(f); f.connect(g); g.connect(dest || bus.sfx); s.start(at, Math.random() * 1.5); s.stop(at + decay + 0.05); return f;
     };
@@ -328,7 +347,7 @@
 
     // ---------- debug ----------
     A.debug = () => ({ state: ac ? ac.state : 'none', unlocked, session: root.navigator && root.navigator.audioSession ? root.navigator.audioSession.type : 'n/a',
-      settings: { ...set }, loaded: A.loaded(), pending: Object.entries(bank).filter(([, s]) => !s.bufs.some(Boolean)).map(([n]) => n), music: A.musicPlaying(), crowd: bed.level, duck: ac ? { crowd: +duck.crowd.gain.value.toFixed(3), music: +duck.music.gain.value.toFixed(3) } : null, trims: { ...trims }, bed: bed.nodes.length ? 'files' : bed.fb ? 'code' : 'off', log: log.slice() });
+      settings: { ...set }, loaded: A.loaded(), pending: Object.entries(bank).filter(([, s]) => !s.bufs.some(Boolean)).map(([n]) => n), music: A.musicPlaying(), crowd: bed.level, room: !!(room && room.buffer), noise: !!noiseBuf, decodeQueue: decodeQ.length, duck: ac ? { crowd: +duck.crowd.gain.value.toFixed(3), music: +duck.music.gain.value.toFixed(3) } : null, trims: { ...trims }, bed: bed.nodes.length ? 'files' : bed.fb ? 'code' : 'off', log: log.slice() });
 
     if (opts.bank) A.add(opts.bank);
     return A;

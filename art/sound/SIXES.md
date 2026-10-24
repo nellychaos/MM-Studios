@@ -38,7 +38,7 @@ Sixes today has its own buses and `ss_vol_sfx`, `ss_vol_crowd`, `ss_vol_calls` s
 | `core/audio/shared/crowd_*.m4a` | shared, `../core/audio/shared/` | beds (`crowd_bed`, `crowd_bed_hot`, `crowd_bed_short`, `crowd_bed_vintage`), `crowd_arrive_0`, applause, cheer, ooh, gasp, groan, settle |
 | `core/audio/shared/music_menu.m4a` | shared | the menu loop (Beach Sports Theme, CC0) |
 
-Voices: Kolkata `hm_omega` (a Hindi voice reading English), London NW8 `bm_daniel`, Melbourne `bm_fable`, the appeal `bm_lewis`. Nelson has not heard the cricket voices yet: they are on the audition page (section 0). `art/sound/tools/make_cricket_calls.py` remakes them. Sources and licences: `SOURCES.md`.
+Voices (2026-10-24, Nelson: the old appeal was cheesy): Chatterbox, cloning Kokoro references. Umpires: Kolkata Omega, London NW8 Daniel, Melbourne Fable, all calm. The appeal is a short "Howzat?" or "How's that?" from the keeper, with a second fielder 60-110 ms behind and further off. `art/sound/tools/make_cricket_calls_chatterbox.py` remakes them; the engine adds the stadium tail. Sources and licences: `SOURCES.md`.
 
 ## The event list (suggested mapping)
 

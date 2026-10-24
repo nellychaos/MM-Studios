@@ -402,34 +402,35 @@ BAT_STANCE = dict(
     ])
 
 CD_C = (-0.30, -0.60, 0.12)
-CD_GRIP, CD_SHAFT = grip_from_contact(CD_C, (-0.10, -0.15, -0.98), 0.50)
+CD_GRIP, CD_SHAFT = grip_from_contact(CD_C, (0.05, -0.15, -0.99), 0.50)   # the bat leans in a little: paws out from the belly
 
 COVER_DRIVE = dict(
     name='cover_drive', sport='cricket', frames=40, contact=24, face='focus', prop='bat',
-    notes='Front-foot cover drive. High backlift with the face open, the front foot strides late to the pitch of '
-          'the ball (front ankle inside the line), head over the front knee, high front elbow, contact under the '
-          'eyes beside the front pad, the bat face to cover, hands through to a high finish, back toe drags. '
-          'The stride is a small lunge-hop for a rabbit (0.30 m legs).',
+    notes='Front-foot cover drive. Backlift with the face open, the front foot strides late to the pitch of the ball '
+          '(front ankle inside the line), head over the front knee, high front elbow, contact under the eyes beside '
+          'the front pad, the bat face to cover, hands through to a high finish, back toe drags. The stride is a '
+          'small lunge-hop for a rabbit (0.30 m legs). Scout-shaped: the paws stay out in front of the belly and the '
+          'raised bat leans out over the off side, clear of his large head.',
     chain=dict(window=(14, 28), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(5, STROKE_STANCE, footR=(-0.11, 0.19, -95, 0, 0, 0)),
-        k(11, grip=(-0.12, 0.08, 0.80), shaft=(-0.25, 0.55, 0.80), face=(-0.9, -0.1, 0.3), pole=(-0.6, 0.3, -0.4),
+        k(0, STANCE),
+        k(5, STANCE, footR=(-0.11, 0.19, -95, 0, 0, 0)),
+        k(13, grip=(-0.32, 0.08, 0.78), shaft=(-0.45, 0.55, 0.70), face=(0.44, -0.54, 0.71), pole=(-0.6, 0.3, -0.4),
           pelvis=(-95, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
-        k(15, footL=(-0.16, -0.29, -65, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
-          grip=(-0.06, 0.10, 0.92), shaft=(-0.15, 0.45, 0.88), face=(-0.95, 0.0, 0.2), look=(-0.25, -1.5, 0.3)),
+        k(16, footL=(-0.16, -0.29, -65, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
+          grip=(-0.30, 0.10, 0.84), look=(-0.25, -1.5, 0.3)),   # the bat interpolates: a top-of-backlift angle is out of the wrist's reach
         k(20, footL=(-0.18, -0.34, -50, 0, 0, 0), w=(0.32,), crouch=(0.13,), offset=(-0.02, -0.04),
-          pelvis=(-72, 10, 0), trunk=(0, 14, 0), grip=(-0.14, -0.20, 0.82), shaft=(-0.10, 0.20, 0.97),
-          face=(-0.80, -0.55, 0.0), look=(-0.30, -0.65, 0.15)),
+          pelvis=(-72, 10, 0), trunk=(0, 14, 0), grip=(-0.30, -0.18, 0.76), shaft=(-0.35, 0.15, 0.92),
+          face=(0.94, 0.06, 0.35), look=(-0.30, -0.65, 0.15)),
         k(24, footR=(-0.11, 0.15, -95, 30, 0, 15), w=(0.24,), crouch=(0.135,), offset=(-0.03, -0.05),
           pelvis=(-60, 11, 0), trunk=(-8, 16, 4), look=CD_C, grip=CD_GRIP, shaft=CD_SHAFT,
           face=(-0.60, -0.80, 0.0), pole=(-0.5, 0.4, -0.7)),
-        k(29, w=(0.2,), crouch=(0.12,), pelvis=(-48, 9, 0), trunk=(4, 13, 2), grip=(-0.30, -0.58, 0.80),
+        k(29, w=(0.2,), crouch=(0.12,), pelvis=(-48, 9, 0), trunk=(4, 13, 2), grip=(-0.36, -0.58, 0.80),
           shaft=(-0.50, -0.55, 0.67), face=(-0.30, 0.60, -0.70), look=(-0.9, -3.0, 0.3)),
-        k(35, w=(0.22,), crouch=(0.11,), pelvis=(-40, 7, 0), trunk=(10, 10, 0), grip=(-0.12, -0.40, 1.02),
-          shaft=(0.35, 0.45, 0.82), face=(0.80, -0.60, 0.0), footR=(-0.12, 0.09, -95, 45, 0, 25)),
-        k(39, w=(0.24,), crouch=(0.11,), pelvis=(-40, 7, 0), trunk=(10, 10, 0), grip=(-0.12, -0.40, 1.03),
-          shaft=(0.35, 0.45, 0.82), face=(0.80, -0.60, 0.0)),
+        k(35, w=(0.22,), crouch=(0.11,), pelvis=(-40, 7, 0), trunk=(10, 10, 0), grip=(-0.34, -0.36, 0.90),
+          shaft=(-0.60, 0.20, 0.77), face=(0.73, -0.24, 0.63), footR=(-0.12, 0.09, -95, 45, 0, 25)),
+        k(39, w=(0.24,), crouch=(0.11,), pelvis=(-40, 7, 0), trunk=(10, 10, 0), grip=(-0.34, -0.36, 0.91),
+          shaft=(-0.60, 0.20, 0.77), face=(0.73, -0.24, 0.63)),
     ])
 
 # Batting strokes for Scout Sixes. Shared phases: the trigger (a small back-and-across step), the backlift, the
@@ -497,32 +498,34 @@ BACK_DEFENCE = dict(
     ])
 
 SD_C = (-0.20, -0.58, 0.13)
-SD_GRIP, SD_SHAFT = grip_from_contact(SD_C, (-0.02, -0.15, -0.99), 0.50)
+SD_GRIP, SD_SHAFT = grip_from_contact(SD_C, (0.08, -0.15, -0.99), 0.50)   # the bat leans in a little: paws out
 
 STRAIGHT_DRIVE = dict(
     name='straight', sport='cricket', frames=40, contact=24, face='focus', prop='bat',
-    notes='Straight drive: a high backlift, the front foot strides straight down the line of the ball, the head '
-          'over the front knee, the full face of the bat swings down the line, contact under the eyes beside the '
-          'front pad, the bat follows the ball back past the bowler to a high, straight finish.',
+    notes='Straight drive: a backlift, the front foot strides straight down the line of the ball, the head over the '
+          'front knee, the full face of the bat swings down the line, contact under the eyes beside the front pad, '
+          'the bat follows the ball back past the bowler to a high finish. Scout-shaped: the paws stay out in front '
+          'of the belly and the raised bat leans out over the off side, clear of his large head.',
     chain=dict(window=(14, 28), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
-        k(11, HIGH_LIFT, pelvis=(-94, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
+        k(0, STANCE),
+        k(4, STANCE, **TRIGGER),
+        k(11, grip=(-0.32, 0.08, 0.78), shaft=(-0.45, 0.55, 0.70), face=(0.44, -0.54, 0.71), pole=(-0.6, 0.3, -0.4),
+          pelvis=(-94, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
         k(15, footL=(-0.13, -0.29, -55, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
-          grip=(-0.05, 0.08, 0.94), shaft=(-0.10, 0.40, 0.91), face=(-0.95, 0.0, 0.2), look=(-0.2, -1.5, 0.3)),
+          grip=(-0.30, 0.10, 0.84), look=(-0.2, -1.5, 0.3)),
         k(20, footL=(-0.14, -0.35, -42, 0, 0, 0), w=(0.32,), crouch=(0.13,), offset=(-0.02, -0.05),
-          pelvis=(-74, 10, 0), trunk=(0, 14, 0), grip=(-0.16, -0.24, 0.84), shaft=(-0.06, 0.22, 0.97),
-          face=(-0.70, -0.70, 0.0), look=(-0.22, -0.70, 0.15)),
+          pelvis=(-74, 10, 0), trunk=(0, 14, 0), grip=(-0.30, -0.24, 0.80), shaft=(-0.30, 0.30, 0.90),
+          face=(0.94, 0.06, 0.35), look=(-0.22, -0.70, 0.15)),
         k(24, footR=(-0.11, 0.15, -95, 30, 0, 15), w=(0.24,), crouch=(0.135,), offset=(-0.03, -0.05),
           pelvis=(-64, 9, 0), trunk=(-6, 10, 3), look=SD_C, grip=SD_GRIP, shaft=SD_SHAFT,
           face=(-0.10, -0.99, 0.0), pole=(-0.5, 0.4, -0.7)),
-        k(29, w=(0.2,), crouch=(0.12,), pelvis=(-52, 9, 0), trunk=(2, 13, 2), grip=(-0.22, -0.62, 0.82),
+        k(29, w=(0.2,), crouch=(0.12,), pelvis=(-52, 9, 0), trunk=(2, 13, 2), grip=(-0.30, -0.62, 0.82),
           shaft=(-0.10, -0.75, 0.65), face=(0.0, 0.65, 0.75), look=(-0.3, -3.0, 0.4)),
-        k(35, w=(0.22,), crouch=(0.11,), pelvis=(-44, 7, 0), trunk=(8, 10, 0), grip=(-0.08, -0.42, 1.04),
-          shaft=(0.15, 0.55, 0.82), face=(0.90, -0.40, 0.0), footR=(-0.12, 0.09, -95, 45, 0, 25)),
-        k(39, w=(0.24,), crouch=(0.11,), pelvis=(-44, 7, 0), trunk=(8, 10, 0), grip=(-0.08, -0.42, 1.05),
-          shaft=(0.15, 0.55, 0.82), face=(0.90, -0.40, 0.0)),
+        k(35, w=(0.22,), crouch=(0.11,), pelvis=(-44, 7, 0), trunk=(8, 10, 0), grip=(-0.32, -0.42, 0.92),
+          shaft=(-0.60, 0.20, 0.77), face=(0.73, -0.24, 0.63), footR=(-0.12, 0.09, -95, 45, 0, 25)),
+        k(39, w=(0.24,), crouch=(0.11,), pelvis=(-44, 7, 0), trunk=(8, 10, 0), grip=(-0.32, -0.42, 0.93),
+          shaft=(-0.60, 0.20, 0.77), face=(0.73, -0.24, 0.63)),
     ])
 
 OD_C = (-0.08, -0.52, 0.14)

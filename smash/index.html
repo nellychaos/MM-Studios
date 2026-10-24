@@ -165,9 +165,16 @@
 <script src="progress.js"></script>
 <script src="../core/mm-studios-guide.js"></script>
 <script src="tutorial.js"></script>
+<script src="coach.js"></script>
 <script src="game.js"></script>
 <script type="importmap">
 { "imports": { "three": "./assets/vendor/three-0.170.0/build/three.module.min.js", "three/addons/": "./assets/vendor/three-0.170.0/examples/jsm/" } }
+</script>
+<script>// Scout's files start to download now that the game's scripts are in, alongside three.js (render3d.js asks for them only after
+  // three.js and its own modules have loaded: on a 4G phone that chain was most of the 3D load). Phones get the lighter Scout.
+  // Not as <link> tags in the head: there they took bandwidth from the game's scripts and the title came later
+  for (const [href, media] of [['assets/scout/scout_anims.json'], ['assets/scout/scout_clips.glb'], ['assets/scout/scout_lod0.glb', 'not (pointer: coarse)'], ['assets/scout/scout_lod1.glb', '(pointer: coarse)']]) {
+    const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = href; if (media) l.media = media; document.head.appendChild(l); }
 </script>
 <script type="module">
   // the 3D renderer loads after the game, and only when 3D is on; three.js ships with the game (no CDN). Until it is ready the game shows a loading screen; if WebGL or the network fails, the 2D renderer draws everything

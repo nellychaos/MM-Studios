@@ -26,7 +26,8 @@ for m in (scout_params, scout_geo, scout_rig, scout_motion, scout_clips):
 M, C = scout_motion, scout_clips
 ART = os.path.dirname(HERE)
 MARGIN = float(os.environ.get('MARGIN', '0.03'))
-BAT = [0.07, 0.14, 0.21, 0.28]
+BAT = [0.12, 0.18, 0.24, 0.30]   # metres below the grip socket: the handle below the paw and the shoulder of the bat
+# (the right paw's own mesh wraps the handle to about 0.09 m below the socket)
 RAY = Vector((0.31, 0.17, 0.94)).normalized()
 bpy.ops.wm.open_mainfile(filepath=os.path.join(ART, 'scout.blend'))
 rig = bpy.data.objects['Scout_Rig']

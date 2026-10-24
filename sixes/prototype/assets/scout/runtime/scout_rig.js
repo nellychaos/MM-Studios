@@ -47,12 +47,16 @@ export class ScoutRuntime {
       tail: { x: [0, 0], v: [0, 0] } };
     this.hist = {};
     this.lastWarp = 0;
+    // per frame without garbage: the bone list once, the snapshot storage kept across clips, scratch vectors for the layers
+    this._list = Object.entries(this.bones);
+    this._snap = null; this._snapOk = false;
+    this._s = { v: [0, 1, 2, 3, 4, 5].map(() => new V()), q: [0, 1, 2, 3, 4].map(() => new THREE.Quaternion()), e: new THREE.Euler(), pq: new THREE.Quaternion() };
   }
 
   restore(clip) {
-    if (clip !== undefined && clip !== this._lastClip) { this._snap = null; this.resetSprings(); return; }
-    if (!this._snap) return;
-    for (const [n, b] of Object.entries(this.bones)) {
+    if (clip !== undefined && clip !== this._lastClip) { this._snapOk = false; this.resetSprings(); return; }
+    if (!this._snapOk) return;
+    for (const [n, b] of this._list) {
       const r = this._snap[n];
       b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s);
     }
@@ -60,11 +64,11 @@ export class ScoutRuntime {
 
   // Bind pose (no clip playing). Clears the snapshot.
   bindPose() {
-    for (const [n, b] of Object.entries(this.bones)) {
+    for (const [n, b] of this._list) {
       const r = this.bind[n];
       b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s);
     }
-    this._snap = null;
+    this._snapOk = false;
   }
 
   snapshot() {
@@ -72,17 +76,18 @@ export class ScoutRuntime {
       this._snap = {};
       for (const n of Object.keys(this.bones)) this._snap[n] = { p: new this.T.Vector3(), q: new this.T.Quaternion(), s: new this.T.Vector3() };
     }
-    for (const [n, b] of Object.entries(this.bones)) {
+    for (const [n, b] of this._list) {
       const r = this._snap[n];
       r.p.copy(b.position); r.q.copy(b.quaternion); r.s.copy(b.scale);
     }
+    this._snapOk = true;
   }
 
   // ---- helpers ------------------------------------------------------------------------------
   wpos(b, out) { return b.getWorldPosition(out || new this.T.Vector3()); }
   wquat(b, out) { return b.getWorldQuaternion(out || new this.T.Quaternion()); }
   setWorldQuat(b, qWorld) {
-    const pq = b.parent.getWorldQuaternion(new this.T.Quaternion());
+    const pq = b.parent.getWorldQuaternion(this._s.pq);
     b.quaternion.copy(pq.invert().multiply(qWorld));
     b.updateMatrixWorld(true);
   }
@@ -202,36 +207,38 @@ export class ScoutRuntime {
   look(targetWorld, weight = 1) {
     const T = this.T, B = this.bones;
     if (!targetWorld || weight <= 0) return;
-    const maxDeg = 70;
+    const maxDeg = 70, { v, q: Q } = this._s;
     for (const [bone, share] of [[B.neck, 0.35], [B.head, 1.0]]) {
-      const q = this.wquat(B.head);
-      const fwd = new T.Vector3(0, 0, 1).applyQuaternion(q);          // the face points along head +Z
-      const eye = this.wpos(B.head).add(new T.Vector3(0, 0.12, 0.12).applyQuaternion(q));
-      const d = targetWorld.clone().sub(eye).normalize();
-      let r = new T.Quaternion().setFromUnitVectors(fwd, d);
-      const ang = 2 * Math.acos(Math.min(1, Math.abs(r.w)));
+      const q = this.wquat(B.head, Q[0]);
+      const fwd = v[0].set(0, 0, 1).applyQuaternion(q);          // the face points along head +Z
+      const eye = this.wpos(B.head, v[1]).add(v[2].set(0, 0.12, 0.12).applyQuaternion(q));
+      const d = v[3].copy(targetWorld).sub(eye).normalize();
+      const r0 = Q[1].setFromUnitVectors(fwd, d);
+      const ang = 2 * Math.acos(Math.min(1, Math.abs(r0.w)));
       const lim = Math.min(ang, maxDeg * Math.PI / 180) / Math.max(ang, 1e-6);
-      r = new T.Quaternion().slerp(r, lim * share * weight);
-      this.setWorldQuat(bone, r.multiply(this.wquat(bone)));
+      const r = Q[2].set(0, 0, 0, 1).slerp(r0, lim * share * weight);
+      this.setWorldQuat(bone, r.multiply(this.wquat(bone, Q[3])));
     }
   }
 
   // ---- layer 3: springs --------------------------------------------------------------------------
-  _accel(key, p, dt) {
+  _accel(key, p, dt, out) {
     // finite differences are noisy at uneven frame rates: low-pass the velocity and the acceleration
-    const T = this.T, d = Math.max(dt, 1e-3), k = 1 - Math.exp(-d * 30);
-    const h = this.hist[key] || (this.hist[key] = { p: p.clone(), v: new T.Vector3(), a: new T.Vector3() });
-    const v = p.clone().sub(h.p).divideScalar(d);
-    const vf = h.v.clone().lerp(v, k);
-    const a = vf.clone().sub(h.v).divideScalar(d);
+    const T = this.T, d = Math.max(dt, 1e-3), k = 1 - Math.exp(-d * 30), sv = this._s.v;
+    let h = this.hist[key];
+    if (!h) h = this.hist[key] = { p: p.clone(), v: new T.Vector3(), a: new T.Vector3(), fresh: false };
+    else if (h.fresh) { h.p.copy(p); h.v.set(0, 0, 0); h.a.set(0, 0, 0); h.fresh = false; } // after resetSprings: as a new entry
+    const v = sv[4].copy(p).sub(h.p).divideScalar(d);
+    const vf = sv[5].copy(h.v).lerp(v, k);
+    const a = v.copy(vf).sub(h.v).divideScalar(d);
     h.a.lerp(a, k);
     h.p.copy(p); h.v.copy(vf);
-    return h.a.clone();
+    return out.copy(h.a);
   }
   resetSprings() {
-    this.hist = {};
-    for (const side of ['L', 'R']) for (const s of this.spring[side]) { s.x = [0, 0]; s.v = [0, 0]; }
-    this.spring.tail = { x: [0, 0], v: [0, 0] };
+    for (const key in this.hist) this.hist[key].fresh = true;
+    for (const side of ['L', 'R']) for (const s of this.spring[side]) { s.x[0] = s.x[1] = 0; s.v[0] = s.v[1] = 0; }
+    const t = this.spring.tail; t.x[0] = t.x[1] = 0; t.v[0] = t.v[1] = 0;
   }
   _step(s, drive, hz, zeta, gain, dt) {
     const w = 2 * Math.PI * hz, k = w * w, c = 2 * zeta * w, n = 4, h = Math.min(dt, 0.05) / n, cl = this.opts.earClampDeg;
@@ -241,25 +248,25 @@ export class ScoutRuntime {
     }
   }
   springs(dt) {
-    const T = this.T, B = this.bones, o = this.opts, D2R = Math.PI / 180;
-    const hq = this.wquat(B.head).invert();
+    const B = this.bones, o = this.opts, D2R = Math.PI / 180, { v, q: Q, e } = this._s;
+    const hq = this.wquat(B.head, Q[0]).invert();
     for (const side of ['L', 'R']) {
       const k = side === 'L' ? 1 : -1;
-      const a = this._accel('ear' + side, this.wpos(B[`ear${side}0`]), dt).applyQuaternion(hq).divideScalar(9.81);
+      const a = this._accel('ear' + side, this.wpos(B[`ear${side}0`], v[0]), dt, v[1]).applyQuaternion(hq).divideScalar(9.81);
       // head local (glTF bone frame = Blender bone frame): X left, Y up, Z front
       const drive = [-k * a.x + 0.35 * a.y, a.z + 0.55 * a.y];
       for (let i = 0; i < 3; i++) {
         const s = this.spring[side][i];
         this._step(s, drive, o.earHz[i], o.earZeta, o.earGainDeg, dt);
-        const e = new T.Euler(-s.x[1] * D2R, 0, -k * s.x[0] * D2R, 'ZYX');
-        B[`ear${side}${i}`].quaternion.multiply(new T.Quaternion().setFromEuler(e));
+        e.set(-s.x[1] * D2R, 0, -k * s.x[0] * D2R, 'ZYX');
+        B[`ear${side}${i}`].quaternion.multiply(Q[1].setFromEuler(e));
       }
     }
     if (B.tail) {
-      const a = this._accel('tail', this.wpos(B.tail), dt).applyQuaternion(this.wquat(B.hips).invert()).divideScalar(9.81);
+      const a = this._accel('tail', this.wpos(B.tail, v[0]), dt, v[1]).applyQuaternion(this.wquat(B.hips, Q[2]).invert()).divideScalar(9.81);
       const s = this.spring.tail;
       this._step(s, [a.x, a.y], o.tailHz, 0.3, 8.0, dt);
-      B.tail.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(-s.x[1] * 1.5 * D2R, 0, s.x[0] * 1.5 * D2R, 'ZYX')));
+      B.tail.quaternion.multiply(Q[1].setFromEuler(e.set(-s.x[1] * 1.5 * D2R, 0, s.x[0] * 1.5 * D2R, 'ZYX')));
     }
   }
 

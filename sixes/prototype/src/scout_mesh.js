@@ -10,6 +10,7 @@ import { toonOutline, charToon, TOK } from './toon.js';
 import { addHeroKit } from './scout_kit.js';
 import { SCULPT_DATA } from './scout_sculpt_data.js';
 import { SCULPT_TEX } from './scout_sculpt_tex.js';
+import { rigReady } from './rig.js';
 // v25: the body is a Blender sculpt (sculpt/build.py: official-silhouette loft + 3D planes -> voxel remesh -> ~11k-tri retopo, LOD1 4.5k)
 // with baked normal / AO / curvature maps. Same bones/rest pose/grips; skin weights computed here from the rig primitives. share build: v24 SDF body is default; ?sculpt=1 = sculpt.
 const sculptParam = () => { try { return new URLSearchParams(location.search).get('sculpt') || ''; } catch (e) { return ''; } };
@@ -59,6 +60,14 @@ function torso(x, y, z) { const q = Math.hypot(x, z / 0.88), y0 = PROF[0][1], y1
 // rabbit-face variants (Nelson: "more alien than rabbit"): '' = v21 current, A subtle, B medium, C stronger
 export const FACE = { '': 0, '0': 0, A: 0.4, B: 0.7, C: 1.0 };
 const faceParam = () => { try { return new URLSearchParams(location.search).get('face') || 'C'; } catch (e) { return 'C'; } }; // default C; ?face=0 = pre-rabbit v21 face
+// one hidden triangle with the attributes the skinned mesh and its morph fix expect (two groups, two morph targets); eye spot for the hidden lids
+function standInGeo() {
+  const g = new THREE.BufferGeometry(), z3 = () => new THREE.Float32BufferAttribute(new Float32Array(9), 3);
+  g.setAttribute('position', z3()); g.setAttribute('normal', z3()); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(6), 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(12), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
+  g.setAttribute('aEar', new THREE.Float32BufferAttribute(new Float32Array(3), 1)); g.addGroup(0, 3, 0); g.addGroup(0, 0, 2); g.morphAttributes.position = [z3(), z3()]; g.morphTargetsRelative = true;
+  return { geo: g, eyeX: 0.06, eyeY: 1.2, eyeZ: 0.13, eyeS: 0.0165 };
+}
 export function buildScoutMesh(opts = {}) {
   const fk = FACE[opts.face != null ? opts.face : faceParam()] || 0, hero = opts.hero !== false && fk > 0, low = (opts.quality || qParam()) === 'low', bare = opts.kit === false;
   const cell = opts.cell || (low ? 0.028 : hero ? 0.0205 : 0.022);
@@ -79,7 +88,10 @@ export function buildScoutMesh(opts = {}) {
   const W = n => new THREE.Vector3().setFromMatrixPosition(bones[n].matrixWorld), idx = n => list.indexOf(bones[n]);
   const chainY = ['hips', 'spine', 'chest', 'neck', 'head'].map(n => [n, W(n).y]);
   const along = y => { for (let i = 0; i < chainY.length - 1; i++) if (y <= chainY[i + 1][1] || i === chainY.length - 2) { const t = Math.max(0, Math.min(1, (y - chainY[i][1]) / (chainY[i + 1][1] - chainY[i][1]))); return [[chainY[i][0], 1 - t], [chainY[i + 1][0], t]]; } };
-  const ckey = [fk, cell, hero, low, bare, sculpt].join('|'); let G = GEO_CACHE.get(ckey); if (!G) { G = (() => { // geometry is identical per variant: build once, share (fielders/umpires/bowlers)
+  // the shared rig draws every rabbit once it has loaded: this one is then hidden (fielders.js, app3d.js) and only its skeleton runs, so it
+  // gets a stand-in body instead of the surface-nets mesh (about 60% of the phone's load time: a 3 s task at 4x CPU). The bones are the same
+  const standIn = rigReady() && !opts.full;
+  const ckey = [fk, cell, hero, low, bare, sculpt, standIn].join('|'); let G = GEO_CACHE.get(ckey); if (!G && standIn) G = standInGeo(); if (!G) { G = (() => { // geometry is identical per variant: build once, share (fielders/umpires/bowlers)
   const hc = W('head').clone().add(new THREE.Vector3(0, 1.1975 - 1.01, 0)); // head centre (old 1.1975 rel. to old head bone 1.01)
   const HR = [0.168, 0.1375 * (1 - 0.12 * fk), 0.138]; hc.y -= 0.1375 * 0.06 * fk; // shorter, less domed cranium (top comes down; chin stays)
   // primitives: [sdf, weightsFn(x,y,z), blendK]

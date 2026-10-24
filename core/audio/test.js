@@ -10,11 +10,36 @@ const mem = init => { const m = new Map(Object.entries(init || {})); const fn = 
 
 // ---- no sound before the first tap ----
 { const A = MA.create({ backend: mem(), bank: { hit: { files: ['hit_0.m4a'] } } });
-  ok(A.debug().state === 'none' && !A.ready(), 'no audio context exists before the first tap or key');
+  ok(A.debug().state === 'none' && !A.ready(), 'with no page (Node), no audio context is made at all');
   ok(A.play('hit') === null && A.say(['hit']) === false && A.sting('hit') === false, 'nothing plays before the first tap');
   A.music('music_menu'); ok(A.musicPlaying() === null, 'menu music asked for before a tap waits for the tap');
   let threw = false; try { A.unlockOn(undefined); A.crowdLevel(0.5); A.duck('crowd', 10, 0.2, 0.5); } catch (e) { threw = true; }
   ok(!threw, 'with no page, unlockOn, the crowd and the duck do nothing and do not throw'); }
+
+// ---- the first tap never stalls play (the polish pass measured 83-245 ms when the reverb and noise were made in the tap) ----
+async function unlockCheck() {
+  class Param { constructor(v) { this.value = v || 0; } setValueAtTime() {} setTargetAtTime() {} linearRampToValueAtTime() {} exponentialRampToValueAtTime() {} cancelScheduledValues() {} }
+  class Node { constructor() { for (const k of ['gain', 'frequency', 'Q', 'threshold', 'knee', 'ratio', 'attack', 'release', 'pan', 'playbackRate', 'detune']) this[k] = new Param(1); this.buffer = null; } connect() {} start() {} stop() {} }
+  class Buf { constructor(c, n, sr) { this.numberOfChannels = c; this.length = n; this.sampleRate = sr; this.duration = n / sr; this.d = Array.from({ length: c }, () => new Float32Array(n)); } getChannelData(c) { return this.d[c]; } }
+  let decodes = 0;
+  class Ctx { constructor() { this.sampleRate = 48000; this.currentTime = 0; this.state = 'suspended'; this.destination = new Node(); }
+    resume() { this.state = 'running'; return Promise.resolve(); } suspend() { return Promise.resolve(); }
+    createGain() { return new Node(); } createDynamicsCompressor() { return new Node(); } createConvolver() { return new Node(); } createBuffer(c, n, sr) { return new Buf(c, n, sr); }
+    createBufferSource() { return new Node(); } createBiquadFilter() { return new Node(); } createOscillator() { return new Node(); } createStereoPanner() { return new Node(); }
+    decodeAudioData(d, res) { decodes++; res(new Buf(1, 100, 48000)); } }
+  const page = { AudioContext: Ctx, setTimeout, clearTimeout, console, performance, Promise, Float32Array, Math };
+  page.window = page; vm.createContext(page); vm.runInContext(fs.readFileSync(path.join(__dirname, 'mm-studios-audio.js'), 'utf8'), page);
+  const A = page.MMStudiosAudio.create({ backend: mem(), bank: { hit: { files: ['hit_0.m4a'] } } });
+  A.prewarm(); const dp = A.debug();
+  ok(dp.state === 'suspended' && !dp.unlocked && !dp.log.length && A.play('hit') === null, 'a context made early (idle, after the game is up) stays suspended and plays nothing before the tap');
+  let made = 0; const C0 = page.AudioContext; page.AudioContext = class extends C0 { constructor() { super(); made++; } };
+  const t0 = performance.now(); A.unlock(); const ms = performance.now() - t0, d0 = A.debug(); page.AudioContext = C0;
+  ok(made === 0 && d0.unlocked, 'the tap only resumes the early context: no construction in the tap');
+  ok(ms < 10, `the first tap returns in ${ms.toFixed(2)} ms (under 10 ms)`);
+  ok(!d0.room && !d0.noise && decodes === 0, 'the tap builds no reverb, no noise and decodes nothing: that work runs after it');
+  for (let i = 0; i < 200 && !(A.debug().room && A.debug().noise); i++) await new Promise(r => setTimeout(r, 5));
+  ok(A.debug().room && A.debug().noise, 'the stadium reverb and the noise are ready a moment after the tap');
+}
 
 // ---- settings: one JSON key, mms.audio ----
 { const be = mem(), A = MA.create({ backend: be });
@@ -93,5 +118,7 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
   const worst = Math.max(...ctx.SmashAudio.VENUES.map(venue)), total = eager + worst;
   ok(total < 1.5 * 1024 * 1024, `one Smash match loads ${(total / 1024 / 1024).toFixed(2)} MB of audio at most (${(eager / 1024).toFixed(0)} KB for every match, ${(worst / 1024).toFixed(0)} KB for the largest venue; target under 1.5 MB)`); }
 
+(async () => { await unlockCheck();
 console.log(`\n${pass} passed, ${fail} failed (mm-studios-audio ${MA.version})`);
 process.exitCode = fail ? 1 : 0;
+})();
