@@ -179,7 +179,9 @@ function line(r) {
 }
 
 async function main() {
-  const over = {}; if (opt('sixes-bundle', null)) over['/sixes/prototype/app3d.bundle.js'] = fs.readFileSync(opt('sixes-bundle'), 'utf8'); // a debug build (unminified) for readable profiles
+  const over = {}; // --ref <git ref> --ref-files a,b: serve those repo files as they are at that ref (a before / after on the same machine and minute)
+  if (opt('ref', null)) for (const f of (opt('ref-files', '') || '').split(',').filter(Boolean)) over['/' + f] = (await import('node:child_process')).execFileSync('git', ['show', `${opt('ref')}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 27 });
+  if (opt('sixes-bundle', null)) over['/sixes/prototype/app3d.bundle.js'] = fs.readFileSync(opt('sixes-bundle'), 'utf8'); // a debug build (unminified) for readable profiles
   const srv = URL0 ? null : await serve(ROOT, over), base = URL0 || srv.url;
   const { cdp, kill } = await launch();
   const stop = () => { cdp.close(); kill(); if (srv) srv.close(); };

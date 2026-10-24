@@ -41,7 +41,8 @@ window.SCOUT_3D = true; window.SS_VERSION = window.SS_VERSION || 'v23-share (dev
   window.addEventListener('error', function (e) { if (!window.__ssBooted) fail('Scout Sixes hit a snag while loading', (e.message || 'error') + ' @ ' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
   var glc = document.getElementById('gl'); glc.addEventListener('webglcontextlost', function (e) { e.preventDefault(); fail('The graphics driver reset', 'webglcontextlost'); });
   // 4. load in order with a progress bar
-  var files = ['assets/textures.js', 'config.js', 'sim.js', 'shotinput.js', 'app3d.bundle.js', 'assets/audio.bundle.js', 'main.js'], i = 0, bar = document.querySelector('#ss-boot .bar i');
+  // assets/textures.js (2 MB of the old stadium's textures) only for ?oldground: the MM Studios grounds never read it, and as the first file in the queue it held up every other one
+  var files = (/[?&]oldground/.test(location.search) ? ['assets/textures.js'] : []).concat(['config.js', 'sim.js', 'shotinput.js', 'app3d.bundle.js', 'assets/audio.bundle.js', 'main.js']), i = 0, bar = document.querySelector('#ss-boot .bar i');
   var done = 0; // all inserted now (ordered, async=false) so they still delay window.load
   files.forEach(function (f) { var s = document.createElement('script'); s.src = f; s.async = false;
     s.onload = function () { done++; bar.style.width = Math.round(100 * done / files.length) + '%';
