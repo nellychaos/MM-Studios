@@ -91,9 +91,54 @@
     const r = deg * Math.PI / 180, q = x => Math.round(x * 1000) / 1000; let ax = Math.sin(r), ay = -Math.cos(r); const cell2 = shotCell(C, hx, open, ax, ay, speed, Sim, o.loftKey ? 1 : loft, hz0); if (cell2 !== cell) { ax = Math.cos(a); ay = Math.sin(a); } // never snap across a border
     const sw = { type: 'swing', ax: q(ax), ay: q(ay), speed: q(speed), loft: o.loftKey ? 1 : q(loft) }; if (adj > 0) Object.assign(sw, { adj, late, scheme: 'flick' });
     return { swing: sw, hips: { hx: Math.round(hx * 50) / 50, hz: o.hz ?? 0, open: Math.round(open * 50) / 50 }, cell: shotCell(C, hx, open, ax, ay, speed, Sim, o.loftKey ? 1 : loft, hz0) }; }
+  // ---- React scheme (the flick is the shot) ----
+  // Touch down = ready: no shot yet, the thumb can rest while the ball is in the air. The swing starts the moment the thumb moves
+  // fast (a flick). The flick's direction picks the shot AND the footwork: up the screen = front foot, across or down = back foot;
+  // left = leg side, right = off side (so down-left is a hook, right a cut, up a drive). Its speed is the power; a gentle push up or
+  // down is a block; a very fast flick up the line is lofted. No flick = no shot (a leave). Pure: main.js and the QA bots call it.
+  // d = { start: [x, y], hist: [[t, x, y], ...] } in screen px and ms. Returns null until a flick is seen, then { at, swing, hips, cell, info }:
+  // at = when the flick started (the swing's time stamp), hips = the footwork it implies (sent just before the swing).
+  function reactFlick(d, now, o) { const C = o.C, K = C.react, D2W = o.dragToWorld, Sim = o.Sim || (typeof require !== 'undefined' ? require('./sim.js') : root.ScoutSim);
+    // a resting thumb sends no move events: after a gap, the thumb was still until one frame (16 ms) before it moved again
+    const h0 = d.hist; if (!h0 || h0.length < 2) return null; const h = [h0[0]];
+    for (let i = 1; i < h0.length; i++) { const a = h0[i - 1], b = h0[i]; if (b[0] - a[0] > K.gapMs) h.push([b[0] - 16, a[1], a[2]]); h.push(b); }
+    const n = h.length - 1, pn = h[n];
+    const back = t => { let k = n; while (k > 0 && h[k][0] > t) k--; return k; };
+    const k0 = back(pn[0] - K.velMs); const dtv = Math.max(4, pn[0] - h[k0][0]), v = Math.hypot(pn[1] - h[k0][1], pn[2] - h[k0][2]) / dtv * 1000;
+    if (v < K.vTrig) return null;
+    // the flick's start: walk back while the thumb was moving faster than vRest
+    let o0 = n; while (o0 > 0) { const a = h[o0 - 1], b = h[o0], sp = Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000; if (sp < K.vRest) break; o0--; }
+    const po = h[o0], dx = pn[1] - po[1], dy = pn[2] - po[2], len = Math.hypot(dx, dy); if (len < K.minPx) return null;
+    let vPeak = 0; for (let i = o0 + 1; i <= n; i++) { const a = h[i - 1], b = h[i]; vPeak = Math.max(vPeak, Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000); }
+    const vAvg = len / Math.max(8, pn[0] - po[0]) * 1000; vPeak = Math.min(vPeak, Math.max(v, vAvg) * 1.6); // one fast pair of samples is not the flick's speed
+    // the flick's angle on the screen is the shot's angle (0 = up the screen = straight, 90 = right), turned only by where the camera
+    // faces (and mirrored if it looks from the other side). Not through the ground projection: its foreshortening and skew bent a
+    // down-left flick past the hook into a block. The behind-the-batter cameras give the screen angle itself
+    const cdeg = v => Math.atan2(v[0], -v[1]) * 180 / Math.PI, wrap = a => ((a + 540) % 360) - 180, upDeg = cdeg(D2W(0, -1)), mir = wrap(cdeg(D2W(1, 0)) - upDeg) < 0;
+    const sdeg = Math.atan2(dx, -dy) * 180 / Math.PI, aimR = wrap(upDeg + (mir ? -sdeg : sdeg)) * Math.PI / 180;
+    const up = -dy / len, front = up > K.frontUp; let ax = Math.sin(aimR), ay = -Math.cos(aimR);
+    let deg = Math.atan2(ax, -ay) * 180 / Math.PI; const A = Math.abs(deg);
+    const hx = front ? K.hxFront : K.hxBack, T = tierK(C, o.tier), q = x => Math.round(x * 1000) / 1000;
+    let speed, loft = o.loftKey ? 1 : 0, block = false;
+    if ((front && A <= K.blockAimDeg || !front && A >= 180 - K.blockAimDeg) && vPeak < K.blockVMax) block = true; // a gentle push up (forward block) or down (back-foot block)
+    if (!front && A >= 150) block = true;                                         // straight back toward the keeper: there is no attacking stroke there
+    if (block) { speed = K.blockSpeed; deg = 0; ax = 0; ay = -1; loft = 0; }
+    else { speed = Math.min(1, K.powerMin + (1 - K.powerMin) * clamp((vPeak - K.vTrig) / (K.vFull - K.vTrig), 0, 1));
+      if (!loft && front && A <= 80 && vPeak >= K.loftV) loft = Math.min(1, (vPeak - K.loftV) / K.loftRange + 0.3); }
+    // the hips the stroke wants (off side open, leg side closed), else the nearest that gives a stroke from the shot table
+    const need = Sim.needHips(deg)[0], tries = [need, 0, -0.6, 0.6, -1, 1]; let open = need, cell = null;
+    for (const op of tries) { const g = Sim.grammar(C, hx, op, ax, ay, speed, loft, 0); if (g && (block || (g !== 'fdef' && g !== 'bdef'))) { open = op; cell = g; break; } }
+    if (!cell) cell = shotCell(C, hx, open, ax, ay, speed, Sim, loft, 0);
+    // the tier's pull toward the shot's natural aim (as the drag schemes)
+    const cd = CANON[cell]; if (!block && cd != null && T.snapDeg > 0) { const diff = ((cd - deg + 540) % 360) - 180; if (Math.abs(diff) < 2.5 * T.snapDeg) { const d2 = deg + clamp(diff, -T.snapDeg, T.snapDeg), r = d2 * Math.PI / 180, ax2 = Math.sin(r), ay2 = -Math.cos(r);
+      if (Sim.grammar(C, hx, open, ax2, ay2, speed, loft, 0) === cell) { ax = ax2; ay = ay2; deg = d2; } } }
+    const hips = { hx, hz: 0, open: Math.round(open * 50) / 50 }, sw = { type: 'swing', ax: q(ax), ay: q(ay), speed: q(speed), loft: q(loft), scheme: 'react', ...hips }; // the swing carries its footwork (sim v28)
+    cell = Sim.grammar(C, hips.hx, hips.open, sw.ax, sw.ay, sw.speed, sw.loft, 0) || shotCell(C, hips.hx, hips.open, sw.ax, sw.ay, sw.speed, Sim, sw.loft, 0); // what the sim will play (after rounding)
+    return { at: po[0], swing: sw, hips, cell, label: LABEL[cell] || cell,
+      info: { v: Math.round(v), vPeak: Math.round(vPeak), len: Math.round(len), up: q(up), deg: Math.round(deg), front, block, ms: Math.round(pn[0] - po[0]) } }; }
   // live preview during the drag (same maths as the release, evaluated now)
   function preview(d, now, o) { const r = interpretV20(d, now, o); return { cell: r.cell, label: LABEL[r.cell] || r.cell, speed: r.swing.speed, swing: r.swing }; }
   let interpret = interpretV20;
-  const API = { hipStep, hipReset, legacyRelease, resample, shotCell, preview, LABEL, CANON, get interpret() { return interpret; }, set interpret(f) { interpret = f; } };
+  const API = { hipStep, hipReset, legacyRelease, resample, shotCell, preview, reactFlick, LABEL, CANON, get interpret() { return interpret; }, set interpret(f) { interpret = f; } };
   if (typeof module !== 'undefined') module.exports = API; else root.ShotInput = API;
 })(this);

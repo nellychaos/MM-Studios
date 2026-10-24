@@ -66,7 +66,7 @@ export function createMenu(opts) {
     screen: 'title', mode: 'daily',
     tier: S0('ss_tier') || 'beginner', venue: S0('ss_venue') || 'aussie', bat: (getC && getC().batId) || S0('ss_bat') || 'hopaburra',
     settings: {
-      scheme: S0('ss_scheme') || 'flick', sensitivity: +S0('ss_sens') || 1, sound: S0('ss_sound') !== '0',
+      scheme: ({ classic: 'react' })[S0('ss_scheme')] || S0('ss_scheme') || 'react', /* Classic is gone: React took its place (2026-10-25) */ sensitivity: +S0('ss_sens') || 1, sound: S0('ss_sound') !== '0',
       volMaster: +S0('ss_vol_master') || 0.85, volSfx: +S0('ss_vol_sfx') || 1, volCrowd: +S0('ss_vol_crowd') || 0.55, volCalls: +S0('ss_vol_calls') || 0.45,
       camera: S0('ss_cam') || 'behind', quality: S0('ss_quality') || 'med', reducedMotion: false
     },
@@ -187,7 +187,7 @@ export function createMenu(opts) {
     const s = state.settings, cap = w => w[0].toUpperCase() + w.slice(1), aud = audioApi(), A = audioNow();
     const seg = (k, opts, label) => `<div class="mms-tabs mms-tabs--sm" role="radiogroup" aria-label="${label}">${opts.map(([v, l]) => `<button class="mms-tab" role="radio" data-act="setopt" data-key="${k}" data-val="${v}" aria-checked="${String(s[k]) === String(v)}" tabindex="${String(s[k]) === String(v) ? 0 : -1}">${l}</button>`).join('')}</div>`;
     const accRow = (k, label, ic) => { const on = k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast; return { icon: ic, title: label, value: acc.chosen[k] ? '' : 'Auto', html: MUI.switchHtml(on, label, `data-act="acc-sw" data-key="${k}"`) }; };
-    return MUI.rows([{ icon: 'hand', title: 'Swing', html: seg('scheme', [['flick', 'Flick'], ['classic', 'Classic']], 'Swing scheme') },
+    return MUI.rows([{ icon: 'hand', title: 'Swing', html: seg('scheme', [['react', 'React'], ['flick', 'Flick']], 'Swing scheme') },
         { icon: 'motion', title: 'Sensitivity', html: `<input type="range" min="0.6" max="1.4" step="0.1" value="${s.sensitivity}" data-set="sensitivity" aria-label="Sensitivity">` },
         { icon: 'camera', title: 'Camera', value: cap(s.camera), attrs: 'data-act="pick-camera"' }])
       + MUI.rows([{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${A.volume}" data-audio="volume" aria-label="Volume">` },
@@ -418,7 +418,8 @@ export function createMenu(opts) {
       ${appbar('How to bat', { back: 'back-howto', right: tabs })}
       ${MUI.howCards([
         { svg: HOW.foot, title: 'Footwork', text: t ? 'Footwork pad, bottom left. Up front foot, down back foot. Left open, right closed.' : 'W: Front foot. S: back foot. A: open. D: closed.' },
-        { svg: HOW.shot, title: 'Drag to hit', text: t ? 'Direction, then length for power. Flick up to loft.' : 'Drag the mouse. Hold Shift to loft.' },
+        state.settings.scheme === 'react' ? { svg: HOW.shot, title: 'Flick to hit', text: t ? 'Hold your thumb down. Read the ball, then flick: up to drive, across to cut or pull, down and left to hook.' : 'Hold the mouse button. Read the ball, then flick: up to drive, across to cut or pull, down and left to hook.' }
+          : { svg: HOW.shot, title: 'Drag to hit', text: t ? 'Direction, then length for power. Flick up to loft.' : 'Drag the mouse. Hold Shift to loft.' },
         { svg: HOW.leave, title: 'Leave', text: t ? 'Two-finger tap. Leave a straight one and it is LBW.' : 'Right-click or Space. Leave a straight one and it is LBW.' },
         { svg: HOW.run, title: 'Run', text: t ? 'RUN to go. BACK sends your partner back.' : 'R to run. B sends your partner back.' }])}
       ${MUI.rows([{ icon: 'wkt', title: 'Shot map', attrs: 'data-act="shotmap"' }, FM ? { icon: 'practice', title: FM.status() === 'part' ? 'Carry on the first match' : 'Play the first match', value: '2 min', attrs: 'data-act="fm-again"' } : null])}

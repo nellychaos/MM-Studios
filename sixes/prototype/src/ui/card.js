@@ -91,8 +91,9 @@ function autoTip(S, d) { const R = S.result || {}, sw = S.bat && S.bat.swing, T 
   if (R.out && /^LBW/.test(R.how || '')) return d.lbwShuffle ? ['paw', 'Shuffled across: pads in line'] : ['bat', 'Get bat, not pad, to it'];
   if (/NOT OUT/.test(R.how || '')) return ['stumps', "Umpire's call: not out"];
   if (!sw) return null;
-  if (/miss/.test(c) && /over/.test(c)) return ['paw', T ? 'Short ball: back foot (pad down)' : 'Short ball: back foot (S)'];
-  if (/miss/.test(c) && /under/.test(c)) return ['paw', T ? 'Full ball: front foot (pad up)' : 'Full ball: front foot (W)'];
+  const RX = typeof window !== 'undefined' && window.__G && window.__G.scheme === 'react'; // React: the flick is the footwork
+  if (/miss/.test(c) && /over/.test(c)) return ['paw', RX ? 'Short ball: flick across or down (back foot)' : T ? 'Short ball: back foot (pad down)' : 'Short ball: back foot (S)'];
+  if (/miss/.test(c) && /under/.test(c)) return ['paw', RX ? 'Full ball: flick up (front foot)' : T ? 'Full ball: front foot (pad up)' : 'Full ball: front foot (W)'];
   if (/miss/.test(c)) return ['paw', 'Move to get in line'];
   if (e != null && Math.abs(e) > 40) return ['clock', e < 0 ? 'Early: let go a little later' : 'Late: let go a little sooner'];
   if (c === 'CRAMPED' || d.cramped) return ['paw', 'Too close: give yourself room'];

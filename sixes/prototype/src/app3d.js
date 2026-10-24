@@ -274,7 +274,7 @@ function updateBatter(G, S, C, dt) {
   if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runSt.heading; return; } // running between the wickets
 
   if (sw) {
-    clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingDur(C, sw.speed, b.kit), el = (S.tick - sw.tick) / hz;
+    clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingTime(C, sw, b.kit), el = (S.tick - Sim.swingStart(sw)) / hz;
     const P = G.predFor(b.hx, sw), cr = P && P.cross; // stand where the clip's own contact point meets the planned contact
     // mechanics X2 (the Smash contactOf pattern): the clip's contact frame lands on the real contact (the hit's tick once it exists, the
     // predicted crossing before), not on the swing's planned end, so a timing error no longer shifts the bat; the warp aims at the contact
@@ -293,7 +293,7 @@ function updateBatter(G, S, C, dt) {
   } else if (b.leave && hasClip(batter, 'leave')) { const ev = (meta.clips.leave.events || {}).ball_passes || { time: 0.63 }, P = G.predFor(b.hx), pass = P && P.cross ? P.cross.tick : b.leave.tick + 0.5 * hz;
     clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
   else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { // the backlift as the bowler lets go, at the top when the swing is due
-    const P = G.predFor(b.hx), tSw = P && P.cross ? P.cross.tick / hz - Sim.swingDur(C, 0.9, b.kit) : S.releaseTick / hz + 0.35, t0 = S.releaseTick / hz - 0.15, top = BACKLIFT_TOP.cover_drive;
+    const P = G.predFor(b.hx), tSw = P && P.cross ? P.cross.tick / hz - (window.__G && window.__G.scheme === 'react' ? Sim.swingTime(C, { react: true }, b.kit) : Sim.swingDur(C, 0.9, b.kit)) : S.releaseTick / hz + 0.35, t0 = S.releaseTick / hz - 0.15, top = BACKLIFT_TOP.cover_drive;
     clip = 'cover_drive'; time = bm.bl = Math.min(top, Math.max(0, S.tick / hz - t0) * Math.min(1, top / Math.max(0.05, tSw - t0))); }
   const after = S.phase === 'done' && reactStart ? (performance.now() - reactStart) / 1000 : 0; // a six: the bat goes up once the stroke has finished
   const mv = betweenBalls(S, C, sw, clip, time, done); if (mv) { clip = mv.clip; time = mv.time; contact = null; warp = false; own = true; }
@@ -355,7 +355,7 @@ let reactStart = null, lastPhase = null, lastBallId = null, lastT = performance.
 function liveInput(G, C) {
   const S = G.S, hz = C.hz, sw = S.bat.swing, hx = S.bat.hx; const P = G.predFor(hx, sw);
   // v18: the drawn contact uses the sim's own contact geometry (plane incl. grammar cuts + cramped front-foot cross-bat, bat's sweet height, face)
-  const errC = sw && P.cross ? P.cross.tick / hz - (sw.tick / hz + Sim.swingDur(C, sw.speed, S.bat.kit)) : 0;
+  const errC = sw && P.cross ? P.cross.tick / hz - (Sim.swingStart(sw) / hz + Sim.swingTime(C, sw, S.bat.kit)) : 0;
   const geom = sw && P.cross ? Sim.contactGeom(C, hx, S.bat.shift, sw, S.bat.kit, { x: P.cross.x, z: P.cross.z, vx: 0, vy: S.d.vy0 }, errC, S.d.bowler) : null;
   const cpt = sw ? contactPoint(C, Sim.planeDist(C, hx), hx, S.bat.shift, sw.ax, sw.ay, P.cross ? P.cross.z : 0.5, geom) : null, contactSim = cpt && cpt.sim;
   if (S !== lastBallId) { lastBallId = S; reactStart = null; scout.first = true; }
@@ -379,7 +379,7 @@ function liveInput(G, C) {
   if (hzTrack.S !== S || S.tick < hzTrack.tick) { hzTrack.S = S; hzTrack.tick = S.tick; hzTrack.hz = S.bat.hz || 0; hzTrack.v = 0; }
   else if (S.tick > hzTrack.tick) { const dt = (S.tick - hzTrack.tick) / hz, v = ((S.bat.hz || 0) - hzTrack.hz) / dt; hzTrack.v += (v - hzTrack.v) * Math.min(1, dt * 12); hzTrack.tick = S.tick; hzTrack.hz = S.bat.hz || 0; }
   function finishInput(react, buzz = 0) { return { buzz, C, t: S.tick / hz, tB: S.releaseTick / hz, hx, hz: S.bat.hz, hzVel: hzTrack.v, shift: S.bat.shift, cross: P.cross ? { t: P.cross.tick / hz, z: P.cross.z } : null,
-    swing: sw ? { t: sw.tick / hz, dur: Sim.swingDur(C, sw.speed, S.bat.kit), ax: sw.ax, ay: sw.ay, speed: sw.speed, loft: sw.loft, gram: sw.gram, open: sw.open, plane: geom && geom.plane } : null, leave: S.bat.leave ? { t: S.bat.leave.tick / hz } : null, open: S.bat.open, contactSim, contactD: cpt && cpt.d, react, ballZ: P.cross ? P.cross.z : 0.4, aimPreview: G.aimW || null,
+    swing: sw ? { t: Sim.swingStart(sw) / hz, dur: Sim.swingTime(C, sw, S.bat.kit), ax: sw.ax, ay: sw.ay, speed: sw.speed, loft: sw.loft, gram: sw.gram, open: sw.open, plane: geom && geom.plane } : null, leave: S.bat.leave ? { t: S.bat.leave.tick / hz } : null, open: S.bat.open, contactSim, contactD: cpt && cpt.d, react, ballZ: P.cross ? P.cross.z : 0.4, aimPreview: G.aimW || null,
     face: geom ? geom.face : null }; }
 }
 function classifyHoriz(C, hx, ax, ay) { const d = Math.abs(Math.atan2(ax, -ay) * 180 / Math.PI); return hx <= C.horizMaxHx && d >= C.horiz.minAngleDeg + Math.max(0, hx) * C.horizHxPenaltyDeg; }
