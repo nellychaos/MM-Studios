@@ -101,11 +101,13 @@ async function runOne(cdp, gameName, profName, base) {
     // play: a match (Smash, the demo bot plays Scout) or the demo innings (Sixes)
     out.venue = await P.ev(g.play);
     // the first input of a visit starts the audio (a one-time cost): it happens here, before the measured window, and is reported apart
+    await sleep(2500); // the match or innings start (world build, first frames) settles first, so its tasks are not put on the input
     const tIn = await P.ev('performance.now()');
     const input = async i => { if (prof.mobile) { const p = g.touchAt(prof.width, prof.height); await P.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }).catch(() => {}); await sleep(120); await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(() => {}); }
       else { const k = g.keys[i % g.keys.length]; await P.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: 'Key' + k.toUpperCase(), text: k }).catch(() => {}); await sleep(120); await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: 'Key' + k.toUpperCase() }).catch(() => {}); } };
     await input(0); await sleep(2500);
-    out.firstInput = { longTaskMs: await P.ev(`Math.round(Math.max(0, ...window.__perf.lt.filter(x => x[0] >= ${tIn}).map(x => x[1])))`) };
+    out.firstInput = { longTaskMs: await P.ev(`Math.round(Math.max(0, ...window.__perf.lt.filter(x => x[0] >= ${tIn}).map(x => x[1])))`),
+      scripts: await P.ev(`window.__perf.loaf.filter(x => x.s >= ${tIn} && x.d > 50).flatMap(x => x.scripts.filter(s => s.d > 10).map(s => s.f + ' ' + s.d + 'ms' + (s.inv ? ' (' + s.inv + ')' : '')))`) };
     const T0 = await P.ev('performance.now()');
     const heap = [], stats = [];
     const sampler = (async () => { while (true) { const now = await P.ev('performance.now()').catch(() => null); if (now == null || now - T0 > SECS * 1000) break;
@@ -172,7 +174,7 @@ function line(r) {
     `  play ${p.seconds} s: ${p.fps} fps, frame p50 ${p.p50} / p95 ${p.p95} / p99 ${p.p99} / max ${p.max} ms; ${p.spikes} frames over ${p.spikeOver} ms; long tasks ${p.longTasks} (max ${p.longTaskMax} ms, ${p.longTasksOver50} over 50)`,
     `  in play: ${p.shaderLinks} shader links (${p.linkMs} ms), ${p.texUploads} texture uploads over 1 ms; ${p.gcs} GCs, ${p.allocMBs} MB/s allocated, heap ${p.heapMB} MB`,
     `  draw calls ${p.calls} (max ${p.callsMax}), ${Math.round((p.tris || 0) / 1000)}k triangles${p.pixelRatio ? ', pixel ratio ' + p.pixelRatio : ''}${p.progs ? ', programs ' + p.progs : ''}`,
-    `  first input (starts the audio): longest task ${r.firstInput ? r.firstInput.longTaskMs : '?'} ms`,
+    `  first input (starts the audio): longest task ${r.firstInput ? r.firstInput.longTaskMs : '?'} ms${r.firstInput && r.firstInput.scripts.length ? ': ' + r.firstInput.scripts.join(' | ') : ''}`,
     `  sim steps per frame: ${JSON.stringify(p.steps)} (${p.unevenPct}% one tick off); input to paint: ${typeof p.inputMs === 'string' ? p.inputMs : `${p.inputMs.n} events over 16 ms, p50 ${p.inputMs.p50}, max ${p.inputMs.max}, wait max ${p.inputMs.delayMax} ${JSON.stringify(p.inputMs.byName)}`}`,
     ...p.worst.map(s => `    spike +${s.at} ms: ${s.ms} ms; links ${s.links} (${s.linkMs} ms), tex ${s.tex} (${s.texMs} ms), render ${s.render} ms; ${s.scripts.join(' | ')}${s.cpu ? '\n        cpu: ' + s.cpu.join(' | ') : ''}`),
     ...(p.loafTop.length ? ['  long-frame scripts: ' + p.loafTop.join(' | ')] : []),
