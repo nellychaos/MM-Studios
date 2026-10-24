@@ -47,7 +47,7 @@ Sixes need better timing now. A batter who lofts every ball keeps about 60-80 pe
 
 - `qa_core.js`: the matrix's bouncer pitches 11.0 m out (it was 10.5 m), because with drag a 10.5 m ball reaches the batter at chest height.
 - `test.js`, "no clustering": the catcher who dropped a catch, and a chaser stopped by a misfield, are not counted (they ran before the re-plan). The new physics produced one such play in 3,318.
-- `api/fixtures/sixes-browser-runs.json`: recorded again in headless Chrome with the new sim and the new swing timing (16/2 off 12, the Daily Field of 2026-10-23). The replay in node matches.
+- The Sixes browser logs (`api/fixtures/sixes-browser-*.json`) are gone: Nelson, 2026-10-24, keeps no old replays for either game, so a sim change needs no new fixture (575e547). The Sixes rule tests in `api/replay-test.js` stay.
 - `placement.test.mjs`: compares the Grok field layouts at the Grok rope (60 m).
 
 ## Deploy note
