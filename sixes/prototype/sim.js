@@ -152,10 +152,19 @@
       else if (ev.hz != null) { b.guard = clamp(ev.hz, -1, 1) * C.shiftMax; b.shift = b.guard + (b.hz || 0) * C.shiftMax; } }
     else if (ev.type === 'guard') { b.guard = clamp(ev.v, -1.2, 1.2); b.shift = b.guard + (b.hz || 0) * C.shiftMax; }
     else if (ev.type === 'swing') {
+      // v28 React: the flick carries its own footwork. A stance held against it (the pad or the keys committed to the other foot or hips)
+      // is a late switch: it is allowed, at a cost in control at contact (C.react.switchScatter). A balanced stance switches free
+      let switchK = 0;
+      if (ev.scheme === 'react' && ev.hx != null) { const K = C.react || {}, pT = K.presetT ?? 0.3, preHx = b.hx || 0, preHips = hipsOf(C, b.open || 0);
+        const footSw = Math.abs(preHx) >= pT && Math.sign(preHx) !== Math.sign(ev.hx) ? Math.min(1, Math.abs(preHx)) : 0;
+        const newHips = hipsOf(C, ev.open || 0), hipSw = preHips !== 'neutral' && newHips !== 'neutral' && preHips !== newHips ? 0.5 : 0;
+        switchK = Math.min(1, footSw + hipSw);
+        b.hx = clamp(ev.hx, -1, 1); b.foot = b.hx >= 0 ? 'front' : 'back'; b.hz = clamp(ev.hz ?? 0, -1, 1); b.open = clamp(Math.round((ev.open || 0) * 50) / 50, -1, 1); b.shift = (b.guard || 0) + b.hz * C.shiftMax; }
       const len = Math.hypot(ev.ax, ev.ay) || 1;
       b.swing = { tick: S.tick, ax: ev.ax / len, ay: ev.ay / len, speed: clamp(ev.speed, 0, 1), loft: clamp(ev.loft || 0, 0, 1) };
       b.swing.open = b.open; b.swing.hz = b.hz; b.swing.gram = grammar(C, b.hx, b.open, b.swing.ax, b.swing.ay, b.swing.speed, b.swing.loft, b.hz);
       if (ev.adj > 0) Object.assign(b.swing, { adj: clamp(ev.adj, 0, 180), late: clamp(ev.late ?? 1, 0, 1), fx: ev.fx, fy: ev.fy, scheme: 'flick' }); // Flick scheme re-aim (logged)
+      if (ev.scheme === 'react' && ev.hx != null) Object.assign(b.swing, { react: true, scheme: 'react', switchK: Math.round(switchK * 100) / 100, back: clamp(Math.round(ev.back || 0), 0, Math.round(((C.react || {}).maxBackMs ?? 60) / 1000 * C.hz)) });
     }
   }
 
@@ -188,6 +197,9 @@
     for (let i = 0; i < 3; i++) { const rt = rel[i] - un * n[i]; out[i] = vin[i] - k * un * n[i] - (1 - carry) * rt + (spinKick ? spinKick[i] : 0); }
     return out; }
   function swingDur(C, s, kit) { return lerp(C.swingDurSlow, C.swingDurFast, s) * (kit ? kit.pickup : 1); }
+  // a placed swing's time: a React flick swings in a fixed, short time (C.react.swingDur), so the shot can be chosen late; a drag by its power
+  const swingStart = sw => sw.tick - (sw.back || 0); // the tick the swing began (a React flick read late is back-dated, up to C.react.maxBackMs)
+  function swingTime(C, sw, kit) { return sw && sw.react && C.react && C.react.swingDur ? C.react.swingDur * (kit ? kit.pickup : 1) : swingDur(C, sw ? sw.speed : 0.85, kit); }
   // v26 STROKE = FOOTWORK at contact (front/back weight x hips open/neutral/closed from the A/D shuffle, + crease position) + SHOT (the drag:
   // direction, power, release timing, loft). Pure; shared with shotinput/anim/tutorial. aimDeg 0 = straight back, + off, 180 = keeper.
   // Returns the stroke from the mapping table, a block, or null (no clean stroke for that footwork: legacy plane rules + mismatch penalties).
@@ -290,7 +302,7 @@
     if (!sw) return;
     const kit = b.kit || { sweet: 1, pickup: 1, power: 1 }, gram = sw.gram;
     if (gram === 'fdef' || gram === 'bdef') return defendContact(S, sw, gram, kit);
-    const dt = 1 / C.hz, tNow = S.tick * dt, tIdeal = sw.tick * dt + swingDur(C, sw.speed, kit);
+    const dt = 1 / C.hz, tNow = S.tick * dt, tIdeal = swingStart(sw) * dt + swingTime(C, sw, kit);
     const err = tNow - tIdeal;                  // + = bat EARLY (ball arrives after the bat's ideal moment), - = bat late
     S.debug.timingErrMs = Math.round(-err * 1000); // v18: reported as + = late, - = early (HUD/audio/lab convention)
     if (Math.abs(err) > C.missWindow * (1 + Math.max(0, assistOf(C, S.d.bowler).level - 1))) { S.debug.contact = 'miss (timing)'; return; }
@@ -313,6 +325,8 @@
     let hAlong = 0; if (horiz) { const tr = C.horizTrack ?? 0.32, ax0 = B.x - batX; hAlong = Math.sign(ax0) * Math.max(0, Math.abs(ax0) - tr); e = hAlong / halfW; }
     if (sw.adj > 0) { const K = C.flickCtl, sc = Math.min(K.maxScatter, K.scatterPerDeg * sw.adj * (sw.late ?? 1) * (kit.pickup || 1)), u = hash01(S.seed, sw.tick, 1) * 2 - 1, w = hash01(S.seed, sw.tick, 2) * 2 - 1;
       e += u * sc; S.debug.lateAdjDeg = +sw.adj.toFixed(1); S.debug.scatter = +sc.toFixed(2); c += w * sc * K.heightShare; }
+    if (sw.switchK > 0) { const K = C.react, sc = Math.min(C.flickCtl.maxScatter, K.switchScatter * sw.switchK * (kit.pickup || 1)), u = hash01(S.seed, sw.tick, 3) * 2 - 1, w = hash01(S.seed, sw.tick, 4) * 2 - 1;
+      e += u * sc; c += w * sc * C.flickCtl.heightShare; S.debug.switchK = sw.switchK; S.debug.scatter = +((S.debug.scatter || 0) + sc).toFixed(2); } // v28 React: a late switch against the held stance
     S.debug.c = +c.toFixed(2); S.debug.e = +e.toFixed(2); S.debug.plane = horiz ? (BP.ffCross ? 'horizontal (cramped, front foot)' : 'horizontal') : 'vertical';
     if (c < -0.05 || c > 1.05 || Math.abs(e) > 1) { S.debug.contact = c > 1.05 ? 'miss (over bat)' : c < -0.05 ? 'miss (under bat)' : 'miss (line)'; return; }
     // v18 sweet spot: hands adjust height within a comfort band around the zone's natural sweet height, so a ball at a normal height for
@@ -909,6 +923,6 @@
   function applyVenue(C, id) { const V = (C.venues || {})[id]; if (!V) return C; const D = JSON.parse(JSON.stringify(C)); D.venue = id;
     for (const k in D.bowlers) { const b = D.bowlers[k]; b.bounceE *= V.bounce; b.bounceFric *= V.grip; if (b.kind === 'pace') { b.swingAccel *= V.swing; b.seamDev *= V.seam; } else { for (const v in b.vars) b.vars[v].turn *= V.turn; } }
     D.rollDecel *= V.outfield; if (V.boundaryR) D.boundaryR = V.boundaryR; if (V.nets) { D.nets = V.nets; D.fielders = []; } return D; }
-  const API = { hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded };
+  const API = { swingTime, swingStart, hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded };
   if (typeof module !== 'undefined') module.exports = API; else root.ScoutSim = API;
 })(this);

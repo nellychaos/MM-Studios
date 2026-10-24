@@ -99,7 +99,10 @@
   // d = { start: [x, y], hist: [[t, x, y], ...] } in screen px and ms. Returns null until a flick is seen, then { at, swing, hips, cell, info }:
   // at = when the flick started (the swing's time stamp), hips = the footwork it implies (sent just before the swing).
   function reactFlick(d, now, o) { const C = o.C, K = C.react, D2W = o.dragToWorld, Sim = o.Sim || (typeof require !== 'undefined' ? require('./sim.js') : root.ScoutSim);
-    const h = d.hist; if (!h || h.length < 2) return null; const n = h.length - 1, pn = h[n];
+    // a resting thumb sends no move events: after a gap, the thumb was still until one frame (16 ms) before it moved again
+    const h0 = d.hist; if (!h0 || h0.length < 2) return null; const h = [h0[0]];
+    for (let i = 1; i < h0.length; i++) { const a = h0[i - 1], b = h0[i]; if (b[0] - a[0] > K.gapMs) h.push([b[0] - 16, a[1], a[2]]); h.push(b); }
+    const n = h.length - 1, pn = h[n];
     const back = t => { let k = n; while (k > 0 && h[k][0] > t) k--; return k; };
     const k0 = back(pn[0] - K.velMs); const dtv = Math.max(4, pn[0] - h[k0][0]), v = Math.hypot(pn[1] - h[k0][1], pn[2] - h[k0][2]) / dtv * 1000;
     if (v < K.vTrig) return null;
@@ -108,11 +111,12 @@
     const po = h[o0], dx = pn[1] - po[1], dy = pn[2] - po[2], len = Math.hypot(dx, dy); if (len < K.minPx) return null;
     let vPeak = 0; for (let i = o0 + 1; i <= n; i++) { const a = h[i - 1], b = h[i]; vPeak = Math.max(vPeak, Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000); }
     const vAvg = len / Math.max(8, pn[0] - po[0]) * 1000; vPeak = Math.min(vPeak, Math.max(v, vAvg) * 1.6); // one fast pair of samples is not the flick's speed
-    // the flick's angle on the screen is the shot's angle on the ground: each screen axis is mapped through the camera on its own and
-    // given its screen share, so the camera's foreshortening (a screen pixel up the pitch is far more ground than one across) does not squash it
-    const wx = dx ? D2W(dx, 0) : [0, 0], wy = dy ? D2W(0, dy) : [0, 0], nx = Math.hypot(wx[0], wx[1]) || 1, ny = Math.hypot(wy[0], wy[1]) || 1;
-    const w = [wx[0] / nx * Math.abs(dx) + wy[0] / ny * Math.abs(dy), wx[1] / nx * Math.abs(dx) + wy[1] / ny * Math.abs(dy)];
-    const up = -dy / len, front = up > K.frontUp, wl = Math.hypot(w[0], w[1]) || 1; let ax = w[0] / wl, ay = w[1] / wl;
+    // the flick's angle on the screen is the shot's angle (0 = up the screen = straight, 90 = right), turned only by where the camera
+    // faces (and mirrored if it looks from the other side). Not through the ground projection: its foreshortening and skew bent a
+    // down-left flick past the hook into a block. The behind-the-batter cameras give the screen angle itself
+    const cdeg = v => Math.atan2(v[0], -v[1]) * 180 / Math.PI, wrap = a => ((a + 540) % 360) - 180, upDeg = cdeg(D2W(0, -1)), mir = wrap(cdeg(D2W(1, 0)) - upDeg) < 0;
+    const sdeg = Math.atan2(dx, -dy) * 180 / Math.PI, aimR = wrap(upDeg + (mir ? -sdeg : sdeg)) * Math.PI / 180;
+    const up = -dy / len, front = up > K.frontUp; let ax = Math.sin(aimR), ay = -Math.cos(aimR);
     let deg = Math.atan2(ax, -ay) * 180 / Math.PI; const A = Math.abs(deg);
     const hx = front ? K.hxFront : K.hxBack, T = tierK(C, o.tier), q = x => Math.round(x * 1000) / 1000;
     let speed, loft = o.loftKey ? 1 : 0, block = false;
@@ -128,7 +132,7 @@
     // the tier's pull toward the shot's natural aim (as the drag schemes)
     const cd = CANON[cell]; if (!block && cd != null && T.snapDeg > 0) { const diff = ((cd - deg + 540) % 360) - 180; if (Math.abs(diff) < 2.5 * T.snapDeg) { const d2 = deg + clamp(diff, -T.snapDeg, T.snapDeg), r = d2 * Math.PI / 180, ax2 = Math.sin(r), ay2 = -Math.cos(r);
       if (Sim.grammar(C, hx, open, ax2, ay2, speed, loft, 0) === cell) { ax = ax2; ay = ay2; deg = d2; } } }
-    const sw = { type: 'swing', ax: q(ax), ay: q(ay), speed: q(speed), loft: q(loft), scheme: 'react' }, hips = { hx, hz: 0, open: Math.round(open * 50) / 50 };
+    const hips = { hx, hz: 0, open: Math.round(open * 50) / 50 }, sw = { type: 'swing', ax: q(ax), ay: q(ay), speed: q(speed), loft: q(loft), scheme: 'react', ...hips }; // the swing carries its footwork (sim v28)
     cell = Sim.grammar(C, hips.hx, hips.open, sw.ax, sw.ay, sw.speed, sw.loft, 0) || shotCell(C, hips.hx, hips.open, sw.ax, sw.ay, sw.speed, Sim, sw.loft, 0); // what the sim will play (after rounding)
     return { at: po[0], swing: sw, hips, cell, label: LABEL[cell] || cell,
       info: { v: Math.round(v), vPeak: Math.round(vPeak), len: Math.round(len), up: q(up), deg: Math.round(deg), front, block, ms: Math.round(pn[0] - po[0]) } }; }

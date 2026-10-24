@@ -67,9 +67,9 @@
   function send(ev, at) { if (!G.S) return; if (ev.type !== 'swing' || inStep || !C.timeScale) return apply(ev); pend.push({ S: G.S, at: at ?? performance.now(), tick: null, ev }); }
   // the React scheme (shotinput.js reactFlick): the flick is the shot. The tutorial's lessons teach the drag, so they keep the Flick scheme
   const schemeNow = () => G.scheme === 'react' && !(window.__tutorial && window.__tutorial.active && window.__tutorial.active()) ? 'react' : G.scheme === 'react' ? 'flick' : G.scheme;
-  function reactCommit(d, r) { d.react = r; G.reactLock = G.S; // the flick sets the footwork; the keys and the pad no longer move it for this ball
+  function reactCommit(d, r) { d.react = r; G.reactLock = G.S; // the flick's swing carries the footwork (sim v28); the keys and the pad no longer move it for this ball
     if (G.hip) Object.assign(G.hip, { x: r.hips.hx, o: r.hips.open, sx: r.hips.hx, so: r.hips.open });
-    send({ type: 'hips', ...r.hips }); G.aimAtSwing = Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI; G.lastFlick = null; G.lastCell = r.cell; G.reactShow = { label: r.label, t: performance.now(), at: d.start.slice() };
+    G.aimAtSwing = Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI; G.lastFlick = null; G.lastCell = r.cell; G.reactShow = { label: r.label, t: performance.now(), at: d.start.slice() }; G.reactInfo = r.info;
     send(r.swing, r.at); }
   window.__sixesSend = send; // tests drive a ranked innings through the same path (replay.js checks it on the server either way)
   function predFor(hx, sw) { const q = Math.round(hx * 10) / 10, lh = !!(sw && Sim.legHoriz(C, q, sw)); const k = String(q) + (lh ? 'L' : ''); if (!G.predCache[k]) G.predCache[k] = Sim.predict(C, G.seedNow, G.bwNow, q >= 0 ? 'front' : 'back', q, lh ? sw : undefined); return G.predCache[k]; } // v22: pull/hook use their forward contact plane
@@ -242,7 +242,7 @@
     else if (d.timingErrMs === undefined) lines.push(sw.tick > S.releaseTick + 2 * C.hz ? 'TOO LATE' : 'SWUNG: MISSED PLANE');
     else { const e = d.timingErrMs; const t = Math.abs(e) <= 15 ? 'PERFECT' : Math.abs(e) <= 40 ? (e < 0 ? 'SLIGHTLY EARLY' : 'SLIGHTLY LATE') : (e < 0 ? 'EARLY' : 'LATE');
       lines.push(`${t}${Math.abs(e) > 15 ? ' by ' + Math.abs(e) + 'ms' : ''}`); col = Math.abs(e) <= 15 ? '#7dff8a' : Math.abs(e) <= 40 ? '#ffe066' : '#ff8a5c';
-      if (d.contact) lines.push(d.contact.startsWith('miss') ? d.contact.toUpperCase() + (d.contact.includes('over') ? ': ball too high: ' + (G.touchUI ? 'Back foot (pad down)' : 'Back foot (S)') : d.contact.includes('under') ? ': ball too low: ' + (G.touchUI ? 'Front foot (pad up)' : 'Front foot (W)') : ': footwork put you off the line') : d.contact === 'SWEET' ? 'SWEET SPOT' : d.contact === 'CRAMPED' ? 'CRAMPED: no room: it followed you' : d.contact === 'EDGE' ? (d.cramped ? 'EDGE: cramped for room' : d.footwork && d.footwork.stretch > 0.3 ? 'EDGE: stretching, too far across' : 'EDGE: off the line') : `OFF THE MIDDLE (${Math.round(d.sweet * 100)}% sweet)`);
+      if (d.contact) lines.push(d.contact.startsWith('miss') ? d.contact.toUpperCase() + (d.contact.includes('over') ? ': ball too high: ' + (schemeNow() === 'react' ? 'Back foot (flick across or down)' : G.touchUI ? 'Back foot (pad down)' : 'Back foot (S)') : d.contact.includes('under') ? ': ball too low: ' + (G.touchUI ? 'Front foot (pad up)' : 'Front foot (W)') : ': footwork put you off the line') : d.contact === 'SWEET' ? 'SWEET SPOT' : d.contact === 'CRAMPED' ? 'CRAMPED: no room: it followed you' : d.contact === 'EDGE' ? (d.cramped ? 'EDGE: cramped for room' : d.footwork && d.footwork.stretch > 0.3 ? 'EDGE: stretching, too far across' : 'EDGE: off the line') : `OFF THE MIDDLE (${Math.round(d.sweet * 100)}% sweet)`);
       if (d.footwork && !d.footwork.matched && Math.abs(d.footwork.faceDeg) >= 3) lines.push(`hips ${d.footwork.hips === 'neutral' ? 'square on' : d.footwork.hips} for that shot: face ${d.footwork.faceDeg < 0 ? 'closed' : 'open'} ${Math.abs(Math.round(d.footwork.faceDeg))}°`);
       if (S.hit && d.exitAngleDeg !== undefined && G.aimAtSwing !== undefined) { const off = Math.round(d.exitAngleDeg - G.aimAtSwing); if (Math.abs(off) >= 3) lines.push(`face ${Math.abs(off)}° ${off > 0 ? 'open (to off)' : 'closed (to leg)'}`); } }
     if (sw && sw.adj > 1) lines.push(`late adjust ${sw.adj >= 0 ? '+' : ''}${Math.round(sw.adj)}°${d.scatter !== undefined ? ` · control −${Math.round(d.scatter / C.flickCtl.maxScatter * 100)}%` : ''}`);
@@ -290,7 +290,8 @@
     if (menuBlock) acc = 0;
     { const rate = G.lastRate || 0, end = S.tick + Math.min(C.maxStepsPerFrame, Math.floor(acc / dt)), lag = Math.round(0.012 * C.hz); // X5: each queued swing gets its tick
       for (let i = pend.length - 1; i >= 0; i--) { const p = pend[i]; if (p.S !== S || S.phase === 'done') { pend.splice(i, 1); continue; }
-        if (p.tick == null) p.tick = Math.max(S.tick, Math.min(end, end - Math.round(Math.max(0, t - p.at) / 1000 * rate * C.hz) - lag)); }
+        if (p.tick == null) { const ideal = end - Math.round(Math.max(0, t - p.at) / 1000 * rate * C.hz) - lag; p.tick = Math.max(S.tick, Math.min(end, ideal));
+          if (p.ev.scheme === 'react') p.ev.back = Math.max(0, S.tick - ideal); } } // React: the flick began before the game could read it; the sim times the swing from then (sim v28, capped)
       if (menuBlock) { while (pend.length) apply(pend.shift().ev); } } // a paused game applies it now (nothing steps)
     const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (window.__veil) window.__veil(true); } // v24: no ball is bowled until the ground is built and warm (no pop-in)
     { const pre = G.preRoll; if (!menuBlock && !holdScene && pre && pre.S === S && pre.left > 0 && S.phase === 'runup') { pre.left = Math.max(0, pre.left - acc); acc = 0; } } // the run-up pre-roll (PRE_ROLL)
@@ -345,7 +346,7 @@
     let lx = cam.r[0], ly = cam.r[1]; const ll = Math.hypot(lx, ly) || 1; lx /= ll; ly /= ll; // lateral axis facing camera
     const P = (u, z) => { const p = proj(x + lx * u, y + ly * u, z); return [p[0], p[1], p[2]]; };
     const ell = (cu, cz, ru, rz, n = 18) => { ctx.beginPath(); for (let i = 0; i <= n; i++) { const t = i / n * 6.2832, p = P(cu + Math.cos(t) * ru, cz + Math.sin(t) * rz); if (p[2] < 0) return false; i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); } ctx.closePath(); return true; };
-    const k = pxPerM(P(0, 0.7)[2]), lw = Math.max(1, 0.015 * k), t = G.tSec || 0, swingP = S.bat.swing ? Math.min(1, (S.tick - S.bat.swing.tick) / (Sim.swingDur(C, S.bat.swing.speed, S.bat.kit) * C.hz)) : 0;
+    const k = pxPerM(P(0, 0.7)[2]), lw = Math.max(1, 0.015 * k), t = G.tSec || 0, swingP = S.bat.swing ? Math.min(1, (S.tick - Sim.swingStart(S.bat.swing)) / (Sim.swingTime(C, S.bat.swing, S.bat.kit) * C.hz)) : 0;
     const bob = Math.sin(t * 2.2) * 0.025 + (S.bat.swing ? Math.sin(swingP * 3.14) * 0.06 : 0);
     ctx.strokeStyle = SC.dark; ctx.lineWidth = lw; ctx.lineJoin = 'round';
     // ground shadow
@@ -419,7 +420,7 @@
     const scX = bcx - 0.42, scY = planeY + (S.bat.foot === 'front' ? 0.5 : 0.35);
     actors.push({ always: true, x: scX, y: scY, fn: () => { drawScout(scX, scY, S);
       // bat: blade in the swing plane, perpendicular to aim; animates from back-lift to face on release
-      let fa = null; if (sw) { const p = Math.min(1, (S.tick - sw.tick) / (Sim.swingDur(C, sw.speed) * C.hz)); fa = Math.atan2(sw.ay, sw.ax) - (1 - p) * 2.2; } else if (aimW) fa = Math.atan2(aimW[1], aimW[0]);
+      let fa = null; if (sw) { const p = Math.min(1, (S.tick - Sim.swingStart(sw)) / (Sim.swingTime(C, sw) * C.hz)); fa = Math.atan2(sw.ay, sw.ax) - (1 - p) * 2.2; } else if (aimW) fa = Math.atan2(aimW[1], aimW[0]);
       const horizBat = S.bat.foot === 'back' && fa !== null && Math.abs(Math.atan2(Math.cos(fa), -Math.sin(fa)) * 180 / Math.PI) >= C.horiz.minAngleDeg;
       const bz = horizBat ? C.horiz.sweet : 0.45, ang = fa === null ? -Math.PI / 2 : fa, px = -Math.sin(ang) * 0.42, py = Math.cos(ang) * 0.42;
       ctx.strokeStyle = sw ? '#fff' : '#e8d9b0'; ctx.lineWidth = Math.max(3, 0.1 * pxPerM(proj(bcx, planeY, bz)[2]));
@@ -443,7 +444,7 @@
     if (showZone) { const c0 = proj(P.cross.x, planeY, P.cross.z); if (c0[2] > 0) { const zx = c0[0], zy = c0[1], hs = Math.max(8, 0.16 * pxPerM(c0[2]));
       ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.strokeRect(zx - hs, zy - hs, hs * 2, hs * 2); ctx.setLineDash([2, 3]); const g0 = proj(P.cross.x, planeY, 0); ctx.beginPath(); ctx.moveTo(zx, zy + hs); ctx.lineTo(g0[0], g0[1]); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#ffd34d'; ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`contact ${P.cross.z.toFixed(1)}m high`, zx + hs + 6, zy - 4);
-      if (!sw) { const spd = aim ? aim.speed : 0.7, tRem = (P.cross.tick - now) / C.hz - Sim.swingDur(C, spd, S.bat.kit); // the bat's own swing time (mechanics X1)
+      if (!sw) { const spd = aim ? aim.speed : 0.7, tRem = (P.cross.tick - now) / C.hz - (schemeNow() === 'react' ? Sim.swingTime(C, { react: true }, S.bat.kit) : Sim.swingDur(C, spd, S.bat.kit)); // the bat's own swing time (mechanics X1)
         if (tRem > -0.15) { const r = hs + 4 + Math.max(0, tRem) * 160, good = Math.abs(tRem) < (S.d.kind === 'pace' ? C.timingSigmaPace : C.timingSigmaSpin) * (1 + Sim.assistOf(C, S.d.bowler).timing) * 0.6; // green = 0.6 x the helper's assisted spread, as the sim judges it
           ctx.strokeStyle = good ? '#7dff8a' : 'rgba(255,255,255,.9)'; ctx.lineWidth = good ? 4 : 2; circ(ctx, zx, zy, r); ctx.stroke(); if (good) { ctx.fillStyle = '#7dff8a'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE!', zx, zy - r - 6); } } } } }
     if (!menuUp && G.scheme === 'flick' && G.drag && G.drag.hist.length > 1 && !sw) { const now = performance.now(), h = G.drag.hist.filter(p => now - p[0] <= C.flickCtl.windowMs * 1.6); // subtle flick trail (last ~window)
