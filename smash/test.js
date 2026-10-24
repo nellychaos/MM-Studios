@@ -483,5 +483,68 @@ for (const opp of ['borg', 'martina', 'steffi']) {
     ok(Tut.hits([14, 14, 474, 182], b) && !Tut.placeCard({ top: 14, left: 14, maxW: 460, zone: Cam.farZone(V, K), measure: () => 168 }).rect.some((v, i) => i === 2 && v > b[0] - 12), 'layout: at 800x600 the old 460 px card covered the server; the placed card ends left of the far end'); }
 }
 
+// ---- drill coach (coach.js): the swipe grammar, the ghost of each drill's swipe, the comparison after each ball ----
+{ const Co = require('./coach.js'), PHONE = Math.min(375, 812) / 700, DESK = Math.min(1280, 800) / 700;
+  // the grammar moved from game.js to coach.js unchanged: the old function, as it was in game.js on 2026-10-24, is the reference
+  function oldShape(D, sc, shift, alt) {
+    const P = D.pts, end = P[P.length - 1], dx = D.x - D.x0, dy = D.y - D.y0, len = Math.hypot(dx, dy);
+    const T = Math.max(0.05, (end[0] - P[0][0]) / 1000), k = P.findIndex(p => p[0] >= end[0] - 70), q = P[Math.max(0, Math.min(k, P.length - 2))];
+    const eT = Math.max(0.016, (end[0] - q[0]) / 1000), ey = end[2] - q[2];
+    const power = Math.max(0.15, Math.min(1, len / (230 * sc)));
+    if (len < 12 * sc) return { kind: 'drop', ax: 0, power: 0.3, spin: 0.6, label: 'tap: drop shot' };
+    if (dy > 18 * sc && dy > Math.abs(dx) * 0.6) return { kind: 'lob', ax: Math.max(-1, Math.min(1, dx / (120 * sc))), power, spin: 0.5, label: 'lob' };
+    const ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180)));
+    if (shift) return { kind: 'slice', ax, power, spin: 0.6, label: 'slice (Shift)' };
+    if (alt) return { kind: 'flat', ax, power, spin: 0, label: 'flat (Alt)' };
+    if (ey > 5 * sc) { const amt = Math.max(0.2, Math.min(1, ey / (30 * sc))); return len < 85 * sc ? { kind: 'drop', ax, power: Math.min(power, 0.4), spin: amt, label: 'drop shot' } : { kind: 'slice', ax, power, spin: amt, label: `slice ${Math.round(amt * 100)}%` }; }
+    const upAvg = -dy / T, upEnd = -ey / eT, ratio = upEnd / Math.max(1, upAvg);
+    if (ratio > 1.3) { const sp = Math.max(0.45, Math.min(1, 0.45 + (ratio - 1.3) * 0.45)); return { kind: 'drive', ax, power, spin: sp, label: `topspin whip ${Math.round(sp * 100)}%` }; }
+    if (ratio < 0.35) return { kind: 'flat', ax, power, spin: 0, label: 'flat (stopped before release)' };
+    return { kind: 'drive', ax, power, spin: 0.45, label: 'topspin' };
+  }
+  { const r = Sim.rng(77); let n = 0, bad = 0, kinds = {};
+    for (let i = 0; i < 3000; i++) { const sc = [PHONE, 1, DESK][i % 3], m = 1 + Math.floor(r() * 24), pts = []; let t = 0, x = 200, y = 500;
+      for (let j = 0; j < m; j++) { pts.push([t, x, y]); t += 4 + r() * 30; x += (r() - 0.5) * 30 * sc * (i % 5 ? 1 : 0.1); y += (r() - 0.65) * 40 * sc * (i % 7 ? 1 : 0.1); }
+      const D = { x0: pts[0][1], y0: pts[0][2], x, y, pts: pts.concat([[t, x, y]]) }, sh = !(i % 11), al = !(i % 13);
+      const a = oldShape(D, sc, sh, al), b = Co.shape(D, sc, sh, al); n++; kinds[a.kind] = 1;
+      if (['kind', 'ax', 'power', 'spin', 'label'].some(k => a[k] !== b[k])) bad++; }
+    ok(!bad && Object.keys(kinds).length === 5, `coach: the swipe grammar in coach.js reads ${n} random drags exactly as the old game.js code did (${bad} differ; all 5 shots seen)`); }
+  // every drill's ghost is a swipe the game reads as the shot the drill asks for, on a phone and on a desktop
+  { const wrong = [];
+    for (const id of Object.keys(C.drills)) { const g = Co.GEST[id]; if (!g) { wrong.push(id + ': no ghost'); continue; }
+      for (const sc of [PHONE, DESK]) { const D = Co.dragFrom(Co.idealPts(id), sc, 200, 500), sh = g.serve ? Co.serveShape(D, sc, false) : Co.shape(D, sc, false, false);
+        if (!g.want.includes(sh.kind) && !(id === 'kick' && sh.kind === 'kick')) wrong.push(`${id} at ${sc.toFixed(2)}: ${sh.label}`); } }
+    ok(!wrong.length, `coach: all ${Object.keys(C.drills).length} drills have a ghost swipe, and each reads as the drill's shot at phone and desktop size${wrong.length ? ': ' + wrong.join('; ') : ''}`); }
+  { const D = Co.dragFrom(Co.idealPts('drop'), PHONE, 200, 500), sh = Co.shape(D, PHONE), m = sh.m;
+    ok(m.len < Co.GR.drop * 0.6 && m.ey > Co.GR.hook * 2 && Math.abs(sh.ax) < 0.25, `coach: the drop ghost is well inside the limits (length ${m.len.toFixed(0)} of ${Co.GR.drop}, curl ${m.ey.toFixed(0)} of ${Co.GR.hook} needed, aim ${sh.ax.toFixed(2)})`); }
+  // the ghost swipes, timed well, do what the drill asks in the sim
+  { const run = (id, n) => { let good = 0; const g = Co.GEST[id], sh = Co.shape(Co.dragFrom(Co.idealPts(id), PHONE, 200, 500), PHONE);
+      for (let i = 0; i < n; i++) { const S = Sim.run(C, { seed: 900 + i * 31, opp: 'machine', surface: 'hard', drill: id }, [], S => Sim.bot(S, { kind: sh.kind, spin: sh.spin, power: sh.power, errMs: ((i % 5) - 2) * 10 }), 25); if (S.result && S.result.winner === 'H') good++; }
+      return good; };
+    const d = run('drop', 20), r = run('rally', 20), l = run('low', 20);
+    ok(d >= 18 && r >= 16 && l >= 16, `coach: the ghost swipes score in the sim at good timing: drop ${d}/20, deep topspin ${r}/20, low slice lifted ${l}/20`); }
+  // the coach's numbers agree with the sim: the drop zone, and the timing window it reports on a miss
+  { const S = Sim.create(C, { seed: 1, opp: 'machine', surface: 'hard', drill: 'drop' }); S.lastShot = { who: 'H', speed: 10 };
+    ok(Sim.drillCheck(S, { x: 0, y: Co.DROP_M - 0.05 }).ok && !Sim.drillCheck(S, { x: 0, y: Co.DROP_M + 0.05 }).ok, `coach: the drop zone it draws (${Co.DROP_M} m) is the sim's drill check`); }
+  { const res = [];
+    for (const [id, kind, err] of [['drop', 'drop', 200], ['rally', 'drive', -220], ['net', 'drive', -200]]) {
+      const coach = Co.create(); coach.begin(id); const S = Sim.create(C, { seed: 42, opp: 'machine', surface: 'hard', drill: id });
+      for (let t = 0; t < 240 * 12 && !S.result; t++) { for (const e of Sim.bot(S, { kind, power: 0.3, errMs: err })) Sim.input(S, e); Sim.step(S); coach.watch(S); }
+      const rv = coach.review(S, 1), c = rv && rv.contact, said = c && +((c.sub || '').match(/window (\d+) ms/) || [])[1], mine = c && Math.round(c.win * 1000), mErr = c && Math.round(c.err * 1000), sErr = c && +((c.sub || '').match(/([+-]?\d+) ms/) || [])[1];
+      res.push({ id, ok: !!c && said === mine && mErr === sErr, txt: `${id} ${c && c.text} ${mErr}/${sErr} ms, window ${mine}/${said}` }); }
+    ok(res.every(r => r.ok), `coach: on a missed ball its timing and window match the sim's words (${res.map(r => r.txt).join('; ')})`); }
+  // the one change it names
+  { const coach = Co.create(), out = {};
+    const play = (id, sh, err, n) => { coach.begin(id); const S = Sim.create(C, { seed: 50 + (n || 0), opp: 'machine', surface: 'hard', drill: id }), D = Co.dragFrom(sh, PHONE, 200, 500), s = Co.shape(D, PHONE);
+      coach.noteSwipe(D, s, PHONE); for (let t = 0; t < 240 * 12 && !S.result; t++) { for (const e of Sim.bot(S, { kind: s.kind, spin: s.spin, power: s.power, errMs: err })) Sim.input(S, e); Sim.step(S); coach.watch(S); } return coach.review(S, 1, t => t.replace(/drag/g, 'swipe')); };
+    const longHook = [[0, 0, 0]]; for (let i = 1; i <= 12; i++) longHook.push([i * 16, 0, -i * 15]); longHook.push([13 * 16 + 30, 0, -165], [13 * 16 + 60, 0, -150]);
+    const plainUp = [[0, 0, 0]]; for (let i = 1; i <= 8; i++) plainUp.push([i * 16, 0, -i * 7]);
+    out.slice = play('drop', longHook, 0).fix; out.noHook = play('drop', plainUp, 0).fix; out.good = play('drop', Co.idealPts('drop'), 0).fix; out.late = play('drop', Co.idealPts('drop'), 170).fix; out.none = play('drop', Co.idealPts('drop'), 400).fix;
+    ok(/^Shorter\. Your swipe was \d\.\d times the ring/.test(out.slice) && /^Curl back down/.test(out.noHook) && /^Good/.test(out.good) && /^Let go \d+ ms earlier/.test(out.late) && /^Swing sooner/.test(out.none) && Object.values(out).every(t => !/[–—]/.test(t)),
+      `coach: the one change for the drop drill: too long "${out.slice}", no curl "${out.noHook}", good "${out.good}", late "${out.late}", no contact "${out.none}"`);
+    const words = Object.values(Co.GEST).flatMap(g => [g.touch, g.keyText, g.cue, g.keyCue]).join(' ');
+    ok(!/[–—]/.test(words) && !/Magic Markets/.test(words) && !/[\u{1F300}-\u{1FAFF}]/u.test(words), 'coach: the ghost words have no em or en dashes and no emojis'); }
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

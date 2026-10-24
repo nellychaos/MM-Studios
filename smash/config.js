@@ -200,7 +200,7 @@
                feeds: { wideFore: { p: 0.5, speed: [22, 25], top: 1800, x: [3.0, 3.8], depth: [6.5, 9.0] }, wideBack: { p: 0.5, speed: [22, 25], top: 1800, x: [-3.8, -3.0], depth: [6.5, 9.0] } } },
       net:   { label: 'At the net: volleys', teach: 'Take it before the bounce. A short drag, no whip. Aim for the open court.', check: 'volley', start: [0.4, -2.8], atNet: true,
                feeds: { pass: { p: 1, speed: [19, 23], top: 600, x: [-1.8, 1.8], depth: [7.0, 9.0] } } },
-      drop:  { label: 'Drop shot touch', teach: 'A short drag with a hook at the end. Land it within 4.5 m of the net.', check: 'drop',
+      drop:  { label: 'Drop shot touch', teach: 'A short drag up, then curl down at the very end. Land it within 4.5 m of the net.', check: 'drop',
                feeds: { mid: { p: 1, speed: [16, 19], top: 1400, x: [-1.5, 1.5], depth: [5.5, 7.5] } } },
       serve: { label: 'Serve: first serve in', teach: 'Toss, then release near the top. Deuce and ad alternate. Every serve is a first serve.', check: 'serve', serve: true },
       kick:  { label: 'Second serve: kick it in', teach: 'Press S before you toss: the toss goes behind your head for a kick serve. It must land in.', check: 'kick', serve: true }
