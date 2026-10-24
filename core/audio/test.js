@@ -10,7 +10,7 @@ const mem = init => { const m = new Map(Object.entries(init || {})); const fn = 
 
 // ---- no sound before the first tap ----
 { const A = MA.create({ backend: mem(), bank: { hit: { files: ['hit_0.m4a'] } } });
-  ok(A.debug().state === 'none' && !A.ready(), 'no audio context exists before the first tap or key');
+  ok(A.debug().state === 'none' && !A.ready(), 'with no page (Node), no audio context is made at all');
   ok(A.play('hit') === null && A.say(['hit']) === false && A.sting('hit') === false, 'nothing plays before the first tap');
   A.music('music_menu'); ok(A.musicPlaying() === null, 'menu music asked for before a tap waits for the tap');
   let threw = false; try { A.unlockOn(undefined); A.crowdLevel(0.5); A.duck('crowd', 10, 0.2, 0.5); } catch (e) { threw = true; }
@@ -30,7 +30,11 @@ async function unlockCheck() {
   const page = { AudioContext: Ctx, setTimeout, clearTimeout, console, performance, Promise, Float32Array, Math };
   page.window = page; vm.createContext(page); vm.runInContext(fs.readFileSync(path.join(__dirname, 'mm-studios-audio.js'), 'utf8'), page);
   const A = page.MMStudiosAudio.create({ backend: mem(), bank: { hit: { files: ['hit_0.m4a'] } } });
-  const t0 = performance.now(); A.unlock(); const ms = performance.now() - t0, d0 = A.debug();
+  A.prewarm(); const dp = A.debug();
+  ok(dp.state === 'suspended' && !dp.unlocked && !dp.log.length && A.play('hit') === null, 'a context made early (idle, after the game is up) stays suspended and plays nothing before the tap');
+  let made = 0; const C0 = page.AudioContext; page.AudioContext = class extends C0 { constructor() { super(); made++; } };
+  const t0 = performance.now(); A.unlock(); const ms = performance.now() - t0, d0 = A.debug(); page.AudioContext = C0;
+  ok(made === 0 && d0.unlocked, 'the tap only resumes the early context: no construction in the tap');
   ok(ms < 10, `the first tap returns in ${ms.toFixed(2)} ms (under 10 ms)`);
   ok(!d0.room && !d0.noise && decodes === 0, 'the tap builds no reverb, no noise and decodes nothing: that work runs after it');
   for (let i = 0; i < 200 && !(A.debug().room && A.debug().noise); i++) await new Promise(r => setTimeout(r, 5));
