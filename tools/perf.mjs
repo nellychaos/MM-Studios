@@ -25,6 +25,7 @@ const PROFILES = {
   desktop: { width: 1280, height: 800, dpr: 2, mobile: false, cpu: 1, spike: 25 },
   phone: { width: 375, height: 812, dpr: 3, mobile: true, cpu: 4, spike: 50, ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36' }
 };
+const JITTER = opt('jitter', flag('check') ? '0.6' : null); // --check runs with 0.6 ms of frame-clock noise, so the steady-steps budget means something
 const NETS = { '4g': { offline: false, latency: 85, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 } };
 const pct = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 const r1 = x => x == null ? null : Math.round(x * 10) / 10;
@@ -71,7 +72,7 @@ const GAMES = {
 async function runOne(cdp, gameName, profName, base) {
   const g = GAMES[gameName], prof = PROFILES[profName], P = await openPage(cdp, prof), out = { game: gameName, profile: profName };
   try {
-    if (opt('jitter', null)) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__perfJitter = ${+opt('jitter')};` });
+    if (JITTER) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__perfJitter = ${+JITTER};` });
     await P.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
     if (opt('storage', null)) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${opt('storage').split(',').map(kv => `localStorage.setItem(${JSON.stringify(kv.split('=')[0])}, ${JSON.stringify(kv.split('=').slice(1).join('='))});`).join(' ')} } catch (e) {}` }); // --storage k=v,k2=v2: settings before the game starts
     await P.send('Network.setCacheDisabled', { cacheDisabled: true });
@@ -98,16 +99,19 @@ async function runOne(cdp, gameName, profName, base) {
 
     // play: a match (Smash, the demo bot plays Scout) or the demo innings (Sixes)
     out.venue = await P.ev(g.play);
-    await sleep(2500);
+    // the first input of a visit starts the audio (a one-time cost): it happens here, before the measured window, and is reported apart
+    const tIn = await P.ev('performance.now()');
+    const input = async i => { if (prof.mobile) { const p = g.touchAt(prof.width, prof.height); await P.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }).catch(() => {}); await sleep(120); await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(() => {}); }
+      else { const k = g.keys[i % g.keys.length]; await P.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: 'Key' + k.toUpperCase(), text: k }).catch(() => {}); await sleep(120); await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: 'Key' + k.toUpperCase() }).catch(() => {}); } };
+    await input(0); await sleep(2500);
+    out.firstInput = { longTaskMs: await P.ev(`Math.round(Math.max(0, ...window.__perf.lt.filter(x => x[0] >= ${tIn}).map(x => x[1])))`) };
     const T0 = await P.ev('performance.now()');
     const heap = [], stats = [];
     const sampler = (async () => { while (true) { const now = await P.ev('performance.now()').catch(() => null); if (now == null || now - T0 > SECS * 1000) break;
       const h = await P.send('Runtime.getHeapUsage').catch(() => null); if (h) heap.push([now, h.usedSize / 1048576]);
       const s = await P.ev(g.stats).catch(() => null); if (s) stats.push(s); await sleep(200); } })();
     // input: a key (desktop) or a touch (phone) every 900 ms, so the Event Timing entries give input-to-next-paint during play
-    const inputs = (async () => { let i = 0; const t0 = Date.now(); while (Date.now() - t0 < SECS * 1000 - 500) { await sleep(900);
-      if (prof.mobile) { const p = g.touchAt(prof.width, prof.height); await P.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }).catch(() => {}); await sleep(120); await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(() => {}); }
-      else { const k = g.keys[i++ % g.keys.length]; await P.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: 'Key' + k.toUpperCase(), text: k }).catch(() => {}); await sleep(120); await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: 'Key' + k.toUpperCase() }).catch(() => {}); } } })();
+    const inputs = (async () => { let i = 1; const t0 = Date.now(); while (Date.now() - t0 < SECS * 1000 - 500) { await sleep(900); await input(i++); } })();
     let profAt = 0; if (flag('profile')) { await P.send('Profiler.enable'); await P.send('Profiler.setSamplingInterval', { interval: 200 }); profAt = await P.ev('performance.now()'); await P.send('Profiler.start'); }
     await Promise.all([sampler, inputs]);
     let cpuProf = null; if (flag('profile')) { const { profile } = await P.send('Profiler.stop'); out.cpu = selfTime(profile); cpuProf = profile; }
@@ -118,6 +122,8 @@ async function runOne(cdp, gameName, profName, base) {
     // sim steps per frame (ticks advanced between two frames of the same sim state): an uneven count moves the ball and players unevenly
     const steps = []; for (let i = 1; i < D.frames.length; i++) { const a = D.frames[i - 1], b = D.frames[i]; if (a[3] === b[3] && a[2] >= 0 && b[2] > a[2]) steps.push(b[2] - a[2]); }
     const hist = {}; for (const s of steps) hist[s] = (hist[s] || 0) + 1;
+    // judder: frames one tick off the usual count (3 or 5 at 60 Hz). Hit-stop, slow motion and dropped frames are not counted as judder
+    const mode = +Object.entries(hist).sort((a, b) => b[1] - a[1])[0]?.[0] || 0, off = (hist[mode - 1] || 0) + (hist[mode + 1] || 0);
     // garbage collection: a drop of the JS heap between two samples
     let gcs = 0, alloc = 0; for (let i = 1; i < heap.length; i++) { const d = heap[i][1] - heap[i - 1][1]; if (d < -0.5) gcs++; else if (d > 0) alloc += d; }
     // what each spike frame held
@@ -133,7 +139,7 @@ async function runOne(cdp, gameName, profName, base) {
       shaderLinks: D.links.filter(x => x[2] === 'linkProgram').length, linkMs: Math.round(D.links.reduce((s, x) => s + x[1], 0)), texUploads: D.tex.length,
       gcs, allocMBs: r1(alloc / SECS), heapMB: r1(heap.length ? heap[heap.length - 1][1] : null),
       calls: pct(m('calls'), 0.5), callsMax: Math.max(0, ...m('calls')), tris: pct(m('tris'), 0.5), pixelRatio: pct(m('pr'), 0.5), progs: pct(m('progs'), 0.5),
-      steps: hist, inputMs: D.ev.length ? { n: D.ev.length, p50: r1(pct(D.ev.map(e => e.d), 0.5)), max: r1(Math.max(...D.ev.map(e => e.d))), delayMax: r1(Math.max(...D.ev.map(e => e.delay))) } : 'all under 16 ms',
+      steps: hist, unevenPct: r1(steps.length ? off / steps.length * 100 : 0), inputMs: D.ev.length ? { n: D.ev.length, p50: r1(pct(D.ev.map(e => e.d), 0.5)), max: r1(Math.max(...D.ev.map(e => e.d))), delayMax: r1(Math.max(...D.ev.map(e => e.delay))) } : 'all under 16 ms',
       worst: spikes.sort((a, b) => b.ms - a.ms).slice(0, 6),
       loafTop: topScripts(D.loaf)
     };
@@ -164,7 +170,8 @@ function line(r) {
     `  play ${p.seconds} s: ${p.fps} fps, frame p50 ${p.p50} / p95 ${p.p95} / p99 ${p.p99} / max ${p.max} ms; ${p.spikes} frames over ${p.spikeOver} ms; long tasks ${p.longTasks} (max ${p.longTaskMax} ms, ${p.longTasksOver50} over 50)`,
     `  in play: ${p.shaderLinks} shader links (${p.linkMs} ms), ${p.texUploads} texture uploads over 1 ms; ${p.gcs} GCs, ${p.allocMBs} MB/s allocated, heap ${p.heapMB} MB`,
     `  draw calls ${p.calls} (max ${p.callsMax}), ${Math.round((p.tris || 0) / 1000)}k triangles${p.pixelRatio ? ', pixel ratio ' + p.pixelRatio : ''}${p.progs ? ', programs ' + p.progs : ''}`,
-    `  sim steps per frame: ${JSON.stringify(p.steps)}; input to paint: ${typeof p.inputMs === 'string' ? p.inputMs : `${p.inputMs.n} events over 16 ms, p50 ${p.inputMs.p50}, max ${p.inputMs.max}, wait max ${p.inputMs.delayMax}`}`,
+    `  first input (starts the audio): longest task ${r.firstInput ? r.firstInput.longTaskMs : '?'} ms`,
+    `  sim steps per frame: ${JSON.stringify(p.steps)} (${p.unevenPct}% one tick off); input to paint: ${typeof p.inputMs === 'string' ? p.inputMs : `${p.inputMs.n} events over 16 ms, p50 ${p.inputMs.p50}, max ${p.inputMs.max}, wait max ${p.inputMs.delayMax}`}`,
     ...p.worst.map(s => `    spike +${s.at} ms: ${s.ms} ms; links ${s.links} (${s.linkMs} ms), tex ${s.tex} (${s.texMs} ms), render ${s.render} ms; ${s.scripts.join(' | ')}${s.cpu ? '\n        cpu: ' + s.cpu.join(' | ') : ''}`),
     ...(p.loafTop.length ? ['  long-frame scripts: ' + p.loafTop.join(' | ')] : []),
     ...(r.loadProfile ? [`  load profile: main thread busy ${r.loadProfile.busyPct}%, GC ${r.loadProfile.gcPct}% of busy; self time:`, ...r.loadProfile.top.map(t => '      ' + t)] : []),

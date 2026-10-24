@@ -1,0 +1,11 @@
+{
+  "note": "tools/perf.mjs --check (with 0.6 ms of frame-clock noise). p95 = frame time, ms; unevenPct = frames one sim tick off the usual count; callsMax = most draw calls in a frame; longTasksOver50 = main-thread tasks over 50 ms in steady play (the first input, which starts the audio, is outside the window); to3d = ms from navigation to the 3D renderer ready, local server, no network limit. Frame times need a quiet machine: other heavy apps make p95 and long tasks fail.",
+  "smash": {
+    "desktop": { "p95": 20, "unevenPct": 2, "callsMax": 50, "longTasksOver50": 0, "to3d": 3000 },
+    "phone": { "p95": 34, "unevenPct": 2, "callsMax": 50, "longTasksOver50": 0, "to3d": 5000 }
+  },
+  "sixes": {
+    "desktop": { "p95": 20, "unevenPct": 3, "callsMax": 110, "longTasksOver50": 0, "to3d": 4000 },
+    "phone": { "p95": 34, "unevenPct": 3, "callsMax": 47, "longTasksOver50": 0, "to3d": 6000 }
+  }
+}
