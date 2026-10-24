@@ -64,7 +64,13 @@
   // last tick already run (that put it on average 10 ms early at 60 fps and 19 ms at 30). The step loop applies it (frame()); the log
   // keeps the tick it was applied at, so replay.js replays it unchanged. Footwork and running apply at once (callers read the bat after).
   const pend = []; let inStep = false;
-  function send(ev) { if (!G.S) return; if (ev.type !== 'swing' || inStep || !C.timeScale) return apply(ev); pend.push({ S: G.S, at: performance.now(), tick: null, ev }); }
+  function send(ev, at) { if (!G.S) return; if (ev.type !== 'swing' || inStep || !C.timeScale) return apply(ev); pend.push({ S: G.S, at: at ?? performance.now(), tick: null, ev }); }
+  // the React scheme (shotinput.js reactFlick): the flick is the shot. The tutorial's lessons teach the drag, so they keep the Flick scheme
+  const schemeNow = () => G.scheme === 'react' && !(window.__tutorial && window.__tutorial.active && window.__tutorial.active()) ? 'react' : G.scheme === 'react' ? 'flick' : G.scheme;
+  function reactCommit(d, r) { d.react = r; G.reactLock = G.S; // the flick sets the footwork; the keys and the pad no longer move it for this ball
+    if (G.hip) Object.assign(G.hip, { x: r.hips.hx, o: r.hips.open, sx: r.hips.hx, so: r.hips.open });
+    send({ type: 'hips', ...r.hips }); G.aimAtSwing = Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI; G.lastFlick = null; G.lastCell = r.cell; G.reactShow = { label: r.label, t: performance.now(), at: d.start.slice() };
+    send(r.swing, r.at); }
   window.__sixesSend = send; // tests drive a ranked innings through the same path (replay.js checks it on the server either way)
   function predFor(hx, sw) { const q = Math.round(hx * 10) / 10, lh = !!(sw && Sim.legHoriz(C, q, sw)); const k = String(q) + (lh ? 'L' : ''); if (!G.predCache[k]) G.predCache[k] = Sim.predict(C, G.seedNow, G.bwNow, q >= 0 ? 'front' : 'back', q, lh ? sw : undefined); return G.predCache[k]; } // v22: pull/hook use their forward contact plane
   G.predFor = predFor;
@@ -145,7 +151,7 @@
   function buttons() { const all = buttonsAll().concat(runBtns()); if (url.has('debug')) return all; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return []; return all.filter(b => b.id === 'next' || b.id === 'run' || b.id === 'runback'); } // share: no NEXT under the menus
   function buttonsAll() { const y = H - 52 - SAFE.b, w = Math.min(86, (W - 40) / 5); const t = 58, sw = Math.min(96, (W - 20) / 4);
     const nw = Math.min(118, W * 0.32); // v27.1 a pill wide enough for 'Next ball'
-    return [ { id: 'next', x: W - nw - 8, y, w: nw, h: 46, label: 'Next ball' }, { id: 'scheme', x: 6, y: t + 72, w: sw * 1.5, h: 28, label: 'Swing: ' + (G.scheme === 'flick' ? 'Flick' : 'Classic') + ' (K)' }, { id: 'venue', x: 12 + sw * 1.5, y: t + 36, w: sw * 1.9, h: 28, label: 'Venue: ' + C0.venues[venue].label.split(' (')[0] + ' (V)' },
+    return [ { id: 'next', x: W - nw - 8, y, w: nw, h: 46, label: 'Next ball' }, { id: 'scheme', x: 6, y: t + 72, w: sw * 1.5, h: 28, label: 'Swing: ' + (G.scheme === 'flick' ? 'Flick' : 'React') + ' (K)' }, { id: 'venue', x: 12 + sw * 1.5, y: t + 36, w: sw * 1.9, h: 28, label: 'Venue: ' + C0.venues[venue].label.split(' (')[0] + ' (V)' },
       { id: 'tier', x: 6, y: t, w: sw * 1.5, h: 30, label: 'Bowler: ' + C.tiers[G.tier].label + ' ▾' }, { id: 'assist', x: 12 + sw * 1.5, y: t, w: sw * 0.9, h: 30, label: 'Guides ' + (G.assist ? 'ON' : 'auto') },
       { id: 'help', x: 18 + sw * 2.4, y: t, w: 34, h: 30, label: '?' }, { id: 'debug', x: 58 + sw * 2.4, y: t, w: 50, h: 30, label: 'dbg' }, { id: 'cam', x: 6, y: t + 36, w: sw * 1.5, h: 28, label: 'Cam: ' + PRESETS[G.camIdx].label + ' (C)' } ]; }
   function hitBtn(p) { return buttons().find(b => p[0] >= b.x && p[0] <= b.x + b.w && p[1] >= b.y && p[1] <= b.y + b.h); }
@@ -154,7 +160,7 @@
     if (id === 'shiftL' || id === 'shiftR') { G.shift = Math.max(-C.shiftMax, Math.min(C.shiftMax, +(G.shift + (id === 'shiftL' ? -1 : 1) * C.shiftStep).toFixed(2))); send({ type: 'shift', v: G.shift }); }
     if (id === 'next' && G.S.phase === 'done') newBall();
     if (id === 'run' && G.S.hit) send({ type: 'run', call: 'go' }); if (id === 'runback' && G.S.hit) send({ type: 'run', call: 'back' });
-    if (id === 'scheme') { G.scheme = G.scheme === 'flick' ? 'classic' : 'flick'; store('ss_scheme', G.scheme); return; }
+    if (id === 'scheme') { G.scheme = G.scheme === 'flick' ? 'react' : 'flick'; store('ss_scheme', G.scheme); return; }
     if (id === 'venue') { const ids = Object.keys(C0.venues); venue = ids[(ids.indexOf(venue) + 1) % ids.length]; store('ss_venue', venue); const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = ''; G.ball = C.ballsPerInnings; newBall(); }
     if (id === 'tier') { G.tier = tierIds[(tierIds.indexOf(G.tier) + 1) % tierIds.length]; store('ss_tier', G.tier); G.ball = C.ballsPerInnings; newBall(); }
     if (id === 'cam') { G.camIdx = (G.camIdx + 1) % PRESETS.length; store('ss_cam', PRESETS[G.camIdx].id); bgKey = ''; }
@@ -173,8 +179,9 @@
   cv.addEventListener('pointerdown', e => { if (e.button === 2) return; if (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) return; const p = ptr(e); if (G.help) { G.help = false; store('ss_help', 'seen'); return; } const b = hitBtn(p); if (b) return press(b.id);
     if (G.touchUI) { const P = padGeom(); if (Math.hypot(p[0] - P.x, p[1] - P.y) < P.r * 1.4) { G.padId = e.pointerId; G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; cv.setPointerCapture(e.pointerId); return; } }
     if (G.S.phase === 'done') return newBall(); if (G.S.hit && G.S.phase === 'hit') { send({ type: 'run', call: 'go' }); return; } if (G.S.bat.swing || (G.drag && G.drag.id !== e.pointerId)) return; /* v24: a second finger never hijacks the shot drag */ G.drag = { id: e.pointerId, start: p, cur: p, hist: [[performance.now(), p[0], p[1]]] }; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return; const p = ptr(e); G.drag.cur = p; const h = G.drag.hist; h.push([performance.now(), p[0], p[1]]); if (h.length > 48) h.shift(); });
-  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { release(G.drag); G.drag = null; } });
+  cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return; const p = ptr(e); G.drag.cur = p; const h = G.drag.hist; h.push([performance.now(), p[0], p[1]]); if (h.length > 48) h.shift();
+    if (schemeNow() === 'react' && !G.drag.react && G.S && !G.S.bat.swing && !G.S.bat.leave && !G.S.hit && G.S.phase !== 'done' && SI && SI.reactFlick) { const r = SI.reactFlick(G.drag, performance.now(), siOpts()); if (r) reactCommit(G.drag, r); } });
+  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { if (schemeNow() !== 'react') release(G.drag); G.drag = null; } }); // React: letting go without a flick plays no shot
   cv.addEventListener('pointercancel', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; } if (G.drag && G.drag.id === e.pointerId) G.drag = null; }); // v24: a cancelled pad touch no longer sticks the weight
   function dragVec(d) { const dx = d.cur[0] - d.start[0], dy = d.cur[1] - d.start[1], len = Math.hypot(dx, dy); return { ax: dx, ay: dy, len, speed: Math.min(1, len / C.dragMaxPx) }; }
   // Flick scheme: the drag (start -> position ~windowMs before release) sets the base face direction + power; the flick velocity
@@ -200,7 +207,7 @@
   }
   // v20 shot input: shared, frame-rate-independent interpretation (shotinput.js): same code the executability QA drives
   const SI = window.ShotInput || null;
-  function siOpts(extra) { const k = G.keys; return Object.assign({ C, Sim, dragToWorld, scheme: G.scheme, tier: G.tier, hx: G.S.bat.hx, hz: G.S.bat.hz, open: G.S.bat.open, loftKey: !!G.loftKey,
+  function siOpts(extra) { const k = G.keys; return Object.assign({ C, Sim, dragToWorld, scheme: schemeNow(), tier: G.tier, hx: G.S.bat.hx, hz: G.S.bat.hz, open: G.S.bat.open, loftKey: !!G.loftKey,
     keys: { w: !!(k.w || k.arrowup), s: !!(k.s || k.arrowdown), a: !!(k.a || k.arrowleft), d: !!(k.d || k.arrowright) } }, extra || {}); }
   const previewOn = () => store('ss_preview') !== '0' && ((C.inputAssist || {}).previewTiers || []).includes(G.tier);
   function release(d) {
@@ -288,7 +295,7 @@
     const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (window.__veil) window.__veil(true); } // v24: no ball is bowled until the ground is built and warm (no pop-in)
     { const pre = G.preRoll; if (!menuBlock && !holdScene && pre && pre.S === S && pre.left > 0 && S.phase === 'runup') { pre.left = Math.max(0, pre.left - acc); acc = 0; } } // the run-up pre-roll (PRE_ROLL)
     inStep = true; // the demo bot and the footwork tick send inside the loop: they apply at once
-    while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; while (pend.length && pend[0].tick <= S.tick) apply(pend.shift().ev); Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { S.hitAt = { x: S.ball.x, y: S.ball.y, z: S.ball.z }; S.launchAz = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; /* the shot's direction, for the series goals (never read by the sim) */ contactFeel(S); acc = 0; break; } } }
+    while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (G.reactLock !== S && (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz)))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; while (pend.length && pend[0].tick <= S.tick) apply(pend.shift().ev); Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { S.hitAt = { x: S.ball.x, y: S.ball.y, z: S.ball.z }; S.launchAz = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; /* the shot's direction, for the series goals (never read by the sim) */ contactFeel(S); acc = 0; break; } } }
     inStep = false;
     if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.tick(S);
     if (G.mode === 'guided' && !menuUp && S.phase === 'done') { if (G.guideDoneS !== S) { G.guideDoneS = S; G.guideDoneAt = performance.now(); } else if (performance.now() - G.guideDoneAt > 2200) { G.guideDoneS = null; newBall(); } } // the first match rolls on by itself (the sim tick stops when a ball is done)
@@ -393,7 +400,7 @@
       if (P.bounce) { const p = proj(P.bounce.x, P.bounce.y, 0); if (p[2] > 0) { const w = 0.3 * pxPerM(p[2]); ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.35 + 1, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(255,240,180,.95)'; ctx.lineWidth = 2; ctx.stroke(); } } } // a bounce behind the camera is not drawn
     if (S.bounce) { const p = proj(S.bounce.x, S.bounce.y, 0); if (p[2] > 0) { const w = 0.12 * pxPerM(p[2]) + 2; ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.4, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(110,55,20,.9)'; ctx.lineWidth = 1.5; ctx.stroke(); } } // behind the camera: no mark
     // aim arrow on the ground (camera-relative drag -> world direction)
-    const aim = G.drag ? dragVec(G.drag) : null, sw = S.bat.swing, bcx = C.batX + G.shift; G.aimW = null;
+    const aim = G.drag && schemeNow() !== 'react' ? dragVec(G.drag) : null, sw = S.bat.swing, bcx = C.batX + G.shift; G.aimW = null;
     let aimW = null; if (aim && aim.len > 4 && !sw) { const w = dragToWorld(aim.ax, aim.ay), l = Math.hypot(w[0], w[1]) || 1; aimW = [w[0] / l, w[1] / l]; G.aimW = aimW;
       const L = 3 + aim.speed * 9; ctx.strokeStyle = `hsl(${120 - aim.speed * 120},90%,55%)`; ctx.lineWidth = 4; if (seg3(ctx, bcx, planeY, 0.02, bcx + aimW[0] * L, planeY + aimW[1] * L, 0.02)) ctx.stroke();
       const e = proj(bcx + aimW[0] * L, planeY + aimW[1] * L, 0.02); const horiz = S.bat.hx <= C.horizMaxHx && Math.abs(Math.atan2(aimW[0], -aimW[1]) * 180 / Math.PI) >= C.horiz.minAngleDeg + Math.max(0, S.bat.hx) * C.horizHxPenaltyDeg;
@@ -441,6 +448,15 @@
           ctx.strokeStyle = good ? '#7dff8a' : 'rgba(255,255,255,.9)'; ctx.lineWidth = good ? 4 : 2; circ(ctx, zx, zy, r); ctx.stroke(); if (good) { ctx.fillStyle = '#7dff8a'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE!', zx, zy - r - 6); } } } } }
     if (!menuUp && G.scheme === 'flick' && G.drag && G.drag.hist.length > 1 && !sw) { const now = performance.now(), h = G.drag.hist.filter(p => now - p[0] <= C.flickCtl.windowMs * 1.6); // subtle flick trail (last ~window)
       for (let i = 1; i < h.length; i++) { const a = 1 - (now - h[i][0]) / (C.flickCtl.windowMs * 1.6); ctx.strokeStyle = `rgba(255,214,90,${(0.15 + 0.6 * a).toFixed(2)})`; ctx.lineWidth = 1 + 3 * a; ctx.beginPath(); ctx.moveTo(h[i - 1][1], h[i - 1][2]); ctx.lineTo(h[i][1], h[i][2]); ctx.stroke(); } }
+    // React: a ready ring under the thumb (with the shot map on the helped tiers), then the shot the flick chose
+    if (!menuUp && schemeNow() === 'react') { const now = performance.now(), d = G.drag;
+      if (d && !d.react && !sw && !S.bat.leave && !S.hit) { const [x, y] = d.start, pulse = 0.5 + 0.5 * Math.sin(now / 160);
+        ctx.strokeStyle = `rgba(255,255,255,${(0.55 + 0.35 * pulse).toFixed(2)})`; ctx.lineWidth = 2; circ(ctx, x, y, 16 + 3 * pulse); ctx.stroke();
+        if (previewOn()) { ctx.font = '600 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          for (const [deg, t] of [[0, 'Drive'], [40, 'Cover'], [-40, 'On side'], [90, 'Cut'], [-90, 'Pull'], [-140, 'Hook'], [140, 'Late cut']]) { const r = deg * Math.PI / 180, R = 62, lx = x + Math.sin(r) * R, ly = y - Math.cos(r) * R;
+            const tw = ctx.measureText(t).width; ctx.fillStyle = 'rgba(10,8,5,.55)'; ctx.fillRect(lx - tw / 2 - 5, ly - 9, tw + 10, 18); ctx.fillStyle = '#F2EBE8'; ctx.fillText(t, lx, ly); }
+          ctx.textBaseline = 'alphabetic'; } }
+      const rs = G.reactShow; if (rs && now - rs.t < 900) { const a = 1 - (now - rs.t) / 900; ctx.font = '800 17px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(255,214,90,${a.toFixed(2)})`; ctx.fillText(rs.label, rs.at[0], rs.at[1] - 28); } }
     if (!menuUp && aim && aim.len > 4 && !sw) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; circ(ctx, G.drag.start[0], G.drag.start[1], 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(G.drag.start[0], G.drag.start[1]); ctx.lineTo(G.drag.cur[0], G.drag.cur[1]); ctx.stroke(); }
     window.__ssHudShown = !menuUp; if (menuUp) { drawHUD(S); return; } // the DOM scorebug hides itself under menus; nothing else is drawn over the menu backdrop
     drawTell(S); drawCoach(S); drawHUD(S); drawFeedback(); drawHips(S); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.draw(ctx, S, performance.now() / 1000, W, H); if (G.debug) drawDebug(S);
@@ -692,7 +708,7 @@
   setTimeout(bootMenu, 0);
 
 
-  G.scheme = url0.get('scheme') || (function () { try { return localStorage.getItem('ss_scheme'); } catch (e) { return null; } })() || 'flick';
+  G.scheme = url0.get('scheme') || (function () { try { return localStorage.getItem('ss_scheme'); } catch (e) { return null; } })() || 'react'; if (G.scheme === 'classic') G.scheme = 'react'; // Classic is gone: React took its place (2026-10-25)
   window.__flickSteer = flickSteer;
   G.venue = venue; window.__G = G; window.__newBall = () => { if (G.S && G.S.phase === 'done') newBall(); }; window.__CAM = cam; window.__PRESETS = PRESETS; window.__getC = () => C; requestAnimationFrame(frame);
 })();

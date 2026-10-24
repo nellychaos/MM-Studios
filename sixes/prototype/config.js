@@ -226,6 +226,11 @@
       laws: { legBehindMax: 2, legSideMaxLimited: 5 } // Law 28.4 (all cricket): ≤2 on-side fielders behind the popping crease; limited overs: ≤5 on the leg side
     },
     // input
+    // React scheme (shotinput.js reactFlick): the flick is the shot. px/s and px are CSS pixels. vTrig = thumb speed that starts the swing
+    // (over the last velMs), vRest = slower than this is the thumb at rest (where the flick began), minPx = flick length before it is read,
+    // frontUp = share of the flick that must point up the screen for the front foot, block = a push slower than blockVMax within
+    // blockAimDeg of straight, power from powerMin at vTrig to 1 at vFull, loft above loftV (front-foot drives), hx = the weight it sets
+    react: { vTrig: 700, vRest: 250, velMs: 32, minPx: 22, frontUp: 0.25, blockVMax: 1000, blockAimDeg: 35, blockSpeed: 0.2, powerMin: 0.45, vFull: 2600, loftV: 2300, loftRange: 1500, hxFront: 0.6, hxBack: -0.7 },
     flickCtl: { windowMs: 110, vMin: 500, vFull: 2600, bend: 0.85, maxBendDeg: 70, powerAdd: 0.15, scatterPerDeg: 0.022, maxScatter: 1.3, heightShare: 0.35 }, // Flick scheme (K)
     // v20 input help per tier (shotinput.js): snapDeg = pull toward the shot's natural aim, hxMin = weight when W/S is held at release,
     // deadSpd = dead-zone at the block/attack borders, hystDeg = hysteresis vs the live preview's cell
