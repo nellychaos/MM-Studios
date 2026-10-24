@@ -13,6 +13,7 @@
     keys: { w: 0, a: 0, s: 0, d: 0, left: 0, right: 0 }, charge: null, drag: null, shift: false, trail: [], path: null, pathKey: null,
     queue: [], demo: url.has('demo'), botRand: Sim.rng(7), scored: false, nextAt: 0, stats: null, marks: [],
     ends: 0, orbit: 0, endsAnim: null, pendingEnds: false, lastFx: 0, rally: 0,
+    steps: window.SmashSteps ? window.SmashSteps.create() : null,
     audio: window.SmashAudio ? window.SmashAudio.create({ opponents: Object.keys(C.opponents).filter(k => !C.opponents[k].machine) }) : null,
     vis: { H: null, O: null, parts: [], marks: [], net: null, squash: null, shake: 0, mood: {} }
   };
@@ -999,8 +1000,8 @@
     for (const who of ['H', 'O']) {
       const P = ov && ov[who] ? { ...S.pl[who], ...ov[who] } : S.pl[who], vis = G.vis[who], sp = Math.hypot(P.vx, P.vy);
       vis.ph += sp * dt * 2.6;
-      const acc = Math.hypot(P.vx - vis.pv[0], P.vy - vis.pv[1]) / Math.max(dt, 1e-3); vis.pv = [P.vx, P.vy];
-      if (G.audio && acc > 14 && sp > 1.5 && !ov) G.audio.squeak(G.cur.surface, Math.min(1, acc / 30));
+      vis.pv = [P.vx, P.vy];
+      if (G.audio && G.steps && !ov) for (const ev of window.SmashSteps.update(G.steps, who, P, dt, performance.now() / 1000)) G.audio[ev.k](G.cur.surface, { far: who === 'O', speed: ev.speed }); // footsteps: smash/steps.js
       const mood = G.vis.mood[who], mt = mood ? (performance.now() - mood.t0) / 1000 : 9, vlat = P.vx * P.f;
       vis.ears.forEach((E, i) => { const s1 = i ? 1 : -1; let target = -Math.max(-0.5, Math.min(0.5, vlat * 0.09)) + Math.sin(vis.ph * 2) * 0.1 * Math.min(1, sp / 5);
         if (mood && mood.v < 0 && mt < 1.6) target = s1 * 1.25; // ears droop after a lost point

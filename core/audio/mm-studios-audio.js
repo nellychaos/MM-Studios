@@ -49,7 +49,9 @@
     const bank = {};                          // name -> { bus, gain, bufs: [], segs: [], last }
     const be = opts.backend || backend(), set = readSettings(be, opts.legacy), listeners = [];
     let ac = null, out = null, master = null, room = null, noiseBuf = null, unlocked = false, loadStarted = false;
-    const bus = {}, duck = {};
+    const bus = {}, duck = {}, trims = { sfx: 1, crowd: 1, calls: 1, music: 1 };
+    // a bus's level: the game's trim for it, times the Music or Calls switch
+    const busLevel = b => trims[b] * (b === 'music' ? (set.music ? 1 : 0) : b === 'calls' ? (set.calls ? 1 : 0) : 1);
     const log = [];                           // the last 80 sounds, for tests and the debug panel
     let callAt = 0; const callSrcs = [];      // the call queue: calls never overlap
     const music = { want: null, cur: null };  // the menu loop the game asked for, and the one that plays
@@ -69,7 +71,7 @@
         bus[b] = ac.createGain(); duck[b] = ac.createGain();
         bus[b].connect(duck[b]); duck[b].connect(master);
       }
-      bus.music.gain.value = set.music ? 1 : 0; bus.calls.gain.value = set.calls ? 1 : 0;
+      for (const b of BUSES) bus[b].gain.value = busLevel(b);
       // a short stadium tail for the calls: a generated impulse response, no file
       room = ac.createConvolver(); room.buffer = impulse(1.1, 2.6);
       const send = ac.createGain(); send.gain.value = 0.22; bus.calls.connect(send); send.connect(room); room.connect(duck.calls);
@@ -114,14 +116,16 @@
       if (ac) {
         const t = ac.currentTime;
         master.gain.setTargetAtTime(set.sound ? set.volume : 0, t, 0.05);
-        bus.music.gain.setTargetAtTime(set.music ? 1 : 0, t, 0.15);
-        bus.calls.gain.setTargetAtTime(set.calls ? 1 : 0, t, 0.05);
+        bus.music.gain.setTargetAtTime(busLevel('music'), t, 0.15);
+        bus.calls.gain.setTargetAtTime(busLevel('calls'), t, 0.05);
         if (!set.calls) clearCalls();
         if (!set.music) stopMusic(0.5); else if (music.want && !music.cur && unlocked) startMusic(music.want, 0.8);
       }
       for (const f of listeners) try { f({ ...set }); } catch (e) { /* a listener's own error */ }
     };
     A.onChange = f => listeners.push(f);
+    // the game's mix: a fixed level for a bus (Smash keeps its crowd low), under the player's own settings
+    A.trim = (b, g) => { if (!(b in trims)) return; trims[b] = clamp(+g, 0, 2); if (ac) bus[b].gain.setTargetAtTime(busLevel(b), ac.currentTime, 0.1); };
     A.enabled = () => set.sound;
     A.setEnabled = on => A.set({ sound: !!on });
 
@@ -191,7 +195,7 @@
       while (a < b && Math.abs(d[a]) < 1e-4) a++; while (b > a && Math.abs(d[b]) < 1e-4) b--;
       return buf._lb = [a / buf.sampleRate, (b + 1) / buf.sampleRate];
     }
-    // play a bank sound: o = { bus, gain, rate, pan, when, lp, hp, offset, dur, loop, variant, fadeIn }
+    // play a bank sound: o = { bus, gain, rate, pan, when, lp, hp, offset, dur, fadeOut, loop, variant, fadeIn }
     // returns { src, g, dur, at } or null when the file is not ready (the caller plays its code layer instead)
     A.play = (name, o) => {
       o = o || {}; const s = bank[name]; if (!s || !ac || !unlocked) return null;
@@ -209,6 +213,7 @@
       if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); node.connect(p); node = p; }
       node.connect(bus[o.bus || s.bus] || bus.sfx);
       const dur = o.dur || ((seg ? seg[1] : buf.duration) - (o.offset || 0)) / rate;
+      if (o.fadeOut && !o.loop) { const f = Math.min(o.fadeOut, dur); g.gain.setValueAtTime(lvl, at + dur - f); g.gain.linearRampToValueAtTime(0.0001, at + dur); } // a cut clip ends without a click
       src.start(at, off); if (!o.loop) src.stop(at + dur + 0.02); else if (o.dur) src.stop(at + o.dur);
       note(name, o.bus || s.bus);
       return { src, g, dur, at };
@@ -272,6 +277,8 @@
 
     // ---------- crowd bed ----------
     // layers: [{ name, gain(level), rate?, lp? }]: each layer is a loop whose level follows the crowd level (0..1).
+    // A swell layer ({ name, swell: k, lp? }) is silent until crowdSwell(): applause that rises and falls inside the same crowd,
+    // never a separate track starting on top (Nelson 2026-10-23).
     // A venue sets its own layers; a new set cross-fades from the old one. fallback(): the code-made bed while files load,
     // it returns { set(level), stop() }.
     A.bed = (layers, fallback) => {
@@ -290,8 +297,15 @@
         setBed(bed.level, 2.0);
       } else if (bed.fallback && !bed.fb) { bed.fb = bed.fallback(); if (bed.fb) bed.fb.set(bed.level); }
     }
-    function setBed(v, tc) { for (const n of bed.nodes) n.g.gain.setTargetAtTime(Math.max(0, n.L.gain(v)), ac.currentTime, tc); if (bed.fb) bed.fb.set(v); }
+    function setBed(v, tc) { for (const n of bed.nodes) if (!n.L.swell) n.g.gain.setTargetAtTime(Math.max(0, n.L.gain(v)), ac.currentTime, tc); if (bed.fb) bed.fb.set(v); }
     A.crowdLevel = (v, tc) => { bed.level = clamp(v, 0, 1); if (ac) setBed(bed.level, tc == null ? 0.5 : tc); };
+    // swell the bed's swell layers: amount 0..1, rising over attack, held, then falling over release (seconds). Returns false
+    // when no swell layer is playing yet (the caller may play a one-shot instead).
+    A.crowdSwell = (amount, attack, hold, release) => {
+      const ns = bed.nodes.filter(n => n.L.swell); if (!ac || !ns.length) return false; const t = ac.currentTime, a = attack || 0.6;
+      for (const n of ns) { const g = n.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(n.L.swell * clamp(amount, 0, 1), t, a / 3); g.setTargetAtTime(0, t + a + (hold || 0.8), (release || 2.5) / 3); }
+      note('swell:' + clamp(amount, 0, 1).toFixed(2), 'crowd'); return true;
+    };
     A.crowdLevelNow = () => bed.level;
 
     // ---------- music ----------
@@ -314,7 +328,7 @@
 
     // ---------- debug ----------
     A.debug = () => ({ state: ac ? ac.state : 'none', unlocked, session: root.navigator && root.navigator.audioSession ? root.navigator.audioSession.type : 'n/a',
-      settings: { ...set }, loaded: A.loaded(), pending: Object.entries(bank).filter(([, s]) => !s.bufs.some(Boolean)).map(([n]) => n), music: A.musicPlaying(), crowd: bed.level, duck: ac ? { crowd: +duck.crowd.gain.value.toFixed(3), music: +duck.music.gain.value.toFixed(3) } : null, bed: bed.nodes.length ? 'files' : bed.fb ? 'code' : 'off', log: log.slice() });
+      settings: { ...set }, loaded: A.loaded(), pending: Object.entries(bank).filter(([, s]) => !s.bufs.some(Boolean)).map(([n]) => n), music: A.musicPlaying(), crowd: bed.level, duck: ac ? { crowd: +duck.crowd.gain.value.toFixed(3), music: +duck.music.gain.value.toFixed(3) } : null, trims: { ...trims }, bed: bed.nodes.length ? 'files' : bed.fb ? 'code' : 'off', log: log.slice() });
 
     if (opts.bank) A.add(opts.bank);
     return A;

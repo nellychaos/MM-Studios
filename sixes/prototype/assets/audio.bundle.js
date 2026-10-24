@@ -55,6 +55,13 @@ var ScoutAudio = (() => {
     const MA = typeof window !== "undefined" ? window.MMStudiosAudio : null;
     const E = MA ? MA.create({ base, shared: opts.sharedUrl || "../../core/audio/shared/", legacy: { sound: "ss_sound", volume: "ss_vol_master" } }) : null;
     const sh = (name, n, bus, pri = 1) => ({ files: Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`), shared: true, bus, pri });
+    const CROWD_BED = [
+      { name: "crowd_bed_vintage", gain: (v) => 0.08 + 0.55 * Math.min(1, v * 1.4) },
+      { name: "crowd_bed_short", gain: (v) => 0.3 * Math.min(1, v * 1.6), lp: 3e3 },
+      { name: "crowd_bed_hot", gain: (v) => 0.45 * Math.pow(Math.max(0, v - 0.55) / 0.45, 1.5) }
+    ];
+    const NETS_BED = [{ name: "nets_amb", gain: () => 0.9 }];
+    let netsMode = false;
     const CALLS = { subcontinent: "kolkata", english: "nw8", aussie: "mcg", village: "nw8", bridgetown: "mcg" };
     if (E) {
       E.add({
@@ -70,10 +77,14 @@ var ScoutAudio = (() => {
         crowd_settle: sh("crowd_settle", 1, "crowd", 2),
         crowd_bed: { files: ["crowd_bed.m4a"], shared: true, bus: "crowd", pri: 1 },
         crowd_bed_hot: { files: ["crowd_bed_hot.m4a"], shared: true, bus: "crowd", pri: 2 },
+        crowd_bed_vintage: { files: ["crowd_bed_vintage.m4a"], shared: true, bus: "crowd", pri: 1 },
+        crowd_bed_short: { files: ["crowd_bed_short.m4a"], shared: true, bus: "crowd", pri: 1 },
+        nets_amb: { files: ["nets_amb_0.m4a", "nets_amb_1.m4a"], bus: "crowd", pri: 1 },
         music_menu: { files: ["music_menu.m4a"], shared: true, bus: "music", pri: 3 }
       });
       for (const g of new Set(Object.values(CALLS))) E.sprite("calls_" + g, { file: "calls/" + g, bus: "calls", pri: 0, lazy: true });
-      E.bed([{ name: "crowd_bed", gain: (v) => 0.1 + 0.6 * v }, { name: "crowd_bed_hot", gain: (v) => 0.8 * v * v }]);
+      E.trim("crowd", 0.55);
+      E.bed(CROWD_BED);
       if (!quietUrl) E.unlockOn(window);
     }
     let ground = null;
@@ -366,7 +377,7 @@ var ScoutAudio = (() => {
     }
     function setBedLevel(v) {
       if (E) {
-        E.crowdLevel(clamp(v * 7, 0, 1), 0.4);
+        if (!netsMode) E.crowdLevel(clamp(v * 7, 0, 1), 0.4);
         return;
       }
       if (!bedGain || !ctx) return;
@@ -414,8 +425,7 @@ var ScoutAudio = (() => {
       const pan = clamp((+d.e || 0) * 0.55 + (S.ball ? S.ball.x * 0.04 : 0), -0.7, 0.7);
       duck(info.kind.startsWith("nick") ? 120 : 200, info.kind.startsWith("nick") ? 0.45 : 0.22);
       if (info.kind === "sweet" || info.kind === "solid") sample("bat_drive", { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.94, 1.06, clamp(rel, 0, 1)), pan });
-      else if (info.kind === "mistimed") sample("bat_block", { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan });
-      else if (info.kind === "dead") sample("bat_block", { gain: 0.6, rate: pitch, pan });
+      const thud = info.kind === "mistimed" ? sample("bat_block", { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan }) : info.kind === "dead" ? sample("bat_block", { gain: 0.7, rate: pitch * 0.97, lp: 2600, pan }) : null;
       if (info.kind === "nick_thin" || info.kind === "nick_thick") {
         const thin = info.kind === "nick_thin";
         noiseBurst({ gain: thin ? 0.22 : 0.28, hp: thin ? 2800 : 1600, lp: thin ? 12e3 : 9e3, dur: thin ? 0.035 : 0.055, pan });
@@ -426,14 +436,18 @@ var ScoutAudio = (() => {
         crowdReact("gasp", 0.55 + (thin ? 0.15 : 0));
       } else if (info.kind === "dead") {
         noiseBurst({ gain: 0.14, hp: 120, lp: 900, dur: 0.07, pan });
-        playGroup("soft", { gain: 0.5, rate: pitch * 0.9, pan });
-        playGroup("woodL", { gain: 0.25, rate: pitch * 0.85, pan });
+        if (!thud) {
+          playGroup("soft", { gain: 0.5, rate: pitch * 0.9, pan });
+          playGroup("woodL", { gain: 0.25, rate: pitch * 0.85, pan });
+        }
         crowdReact("polite", 0.25);
       } else if (info.kind === "mistimed") {
         noiseBurst({ gain: 0.2 * bodyGain, hp: 80, lp: lerp(600, 1400, bright), dur: 0.09, pan });
-        playGroup("woodL", { gain: 0.55 * bodyGain, rate: pitch * 0.88, pan });
-        playGroup("soft", { gain: 0.35, rate: pitch * 0.95, pan });
-        if (info.toe > 0.4 || info.heel > 0.4) playGroup("plank", { gain: 0.2, rate: pitch * 0.8, pan });
+        if (!thud) {
+          playGroup("woodL", { gain: 0.55 * bodyGain, rate: pitch * 0.88, pan });
+          playGroup("soft", { gain: 0.35, rate: pitch * 0.95, pan });
+          if (info.toe > 0.4 || info.heel > 0.4) playGroup("plank", { gain: 0.2, rate: pitch * 0.8, pan });
+        }
         crowdReact("polite", 0.3);
       } else if (info.kind === "sweet") {
         noiseBurst({ gain: 0.32 * bodyGain, hp: 200, lp: lerp(4e3, 11e3, bright), dur: 0.045, pan });
@@ -458,10 +472,14 @@ var ScoutAudio = (() => {
     }
     function crowdReact(kind, intensity = 0.5) {
       if (E) syncEngine();
-      if (!enabled || !ctx || !unlocked) return;
-      const rec = kind === "roar" ? [["crowd_cheer", 1], ["crowd_applause_big", 0.7]] : kind === "cheer" ? [["crowd_cheer", 0.6], ["crowd_applause_small", 0.5]] : kind === "gasp" ? [["crowd_gasp", 0.8]] : kind === "groan" ? [["crowd_groan", 0.8]] : intensity > 0.4 ? [["crowd_applause_small", 0.35]] : [];
+      if (!enabled || !ctx || !unlocked || netsMode) return;
+      const rec = kind === "wicket" ? [["crowd_ooh", 0.35]] : kind === "catch" ? [["crowd_ooh", 0.3], ["crowd_applause_small", 0.3]] : kind === "roar" ? [["crowd_cheer", 1], ["crowd_applause_big", 0.7]] : kind === "cheer" ? [["crowd_cheer", 0.6], ["crowd_applause_small", 0.5]] : kind === "gasp" ? [["crowd_gasp", 0.8]] : kind === "groan" ? [["crowd_groan", 0.8]] : intensity > 0.4 ? [["crowd_applause_small", 0.35]] : [];
       let played = false;
       for (const [n2, g] of rec) if (sample(n2, { gain: g * clamp(intensity * 1.2, 0.3, 1.1) })) played = true;
+      if (E) {
+        if (kind === "wicket" || kind === "catch") setBedLevel(0.055);
+        return;
+      }
       if (played) intensity *= 0.45;
       const t0 = ctx.currentTime;
       const n = kind === "roar" ? 14 : kind === "cheer" ? 9 : kind === "gasp" ? 5 : kind === "groan" ? 6 : 4;
@@ -600,7 +618,7 @@ var ScoutAudio = (() => {
       } else if (r.out && /CAUGHT/.test(r.how)) {
         playGroup("punch", { gain: 0.55, rate: 1.05 });
         noiseBurst({ gain: 0.12, hp: 400, lp: 3e3, dur: 0.06 });
-        crowdReact("cheer", 0.55);
+        crowdReact("catch", 0.55);
         const actor = findActor(S);
         if (actor) {
           const sp = spatialFrom(actor, S.C);
@@ -662,15 +680,27 @@ var ScoutAudio = (() => {
           ground = g;
           if (E && g) E.need("calls_" + g);
         }
+        const nets = !!(C || S.C).nets;
+        if (E && nets !== netsMode) {
+          netsMode = nets;
+          E.bed(nets ? NETS_BED : CROWD_BED);
+          E.crowdLevel(nets ? 1 : 0.25, 0.8);
+        }
         if (G && !G.attract && (G.ball | 0) === 0 && !(C || S.C).nets) say("ump_play", { delay: 0.6 });
       }
-      if (S.phase === "runup" && enabled) {
+      const machine = netsMode && typeof window !== "undefined" && window.__netsMachine !== false;
+      if (S.phase === "runup" && enabled && !machine) {
         const p = S.releaseTick ? S.tick / S.releaseTick : 0;
         playFootstep(p);
         setBedLevel(0.03 + 0.02 * p);
       }
       if (lastPhase === "runup" && S.phase === "flight") {
         setBedLevel(0.05);
+        if (machine && enabled && ctx) {
+          noiseBurst({ gain: 0.22, hp: 60, lp: 420, dur: 0.09 });
+          buzz(85, 0.28, { gain: 0.035, type: "sawtooth" });
+          noiseBurst({ gain: 0.05, hp: 1200, lp: 5e3, dur: 0.05, when: 0.02 });
+        }
       }
       if (S.ball && S.ball.bounced && !hadBounce) {
         hadBounce = true;
@@ -886,7 +916,7 @@ ${h.call ? "call " + h.call + " d" + h.dist + " pan" + h.pan : ""}` : "(no conta
       buzz(1850, 0.05, { gain: 0.09, type: "triangle", when: 0.05 });
       buzz(2320, 0.04, { gain: 0.07, type: "triangle", when: 0.13 });
       playGroup("woodM", { gain: 0.35, rate: 1.6, when: 0.62 });
-      setTimeout(() => crowdReact("groan", 0.8), 650);
+      setTimeout(() => crowdReact("wicket", 0.6), 650);
     }
     function suspendAll() {
       if (E) return;

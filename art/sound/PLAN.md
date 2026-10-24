@@ -164,3 +164,18 @@ After the picks, I list each download (file, source, size, licence) for a yes be
 | Module | `core/audio/` | `core/audio/mm-studios-audio.js` plus the shared crowd and music in `core/audio/shared/` |
 
 Size for one Smash match on a phone (one venue): effects 118 KB, the venue's beds and the reactions about 420 KB, one venue's calls 362-545 KB (five venues), the music 321 KB. About 1.4 MB, below the 1.5 MB target. Nothing loads before the first tap; the calls and the beds of the other venues never load.
+
+## 9. Sound v2 (Nelson's playtest, 2026-10-23), branch `sound-v2`
+
+| Item | Nelson | Change |
+|---|---|---|
+| Smash 4, voice | "The AI voice sounds a 2/10" | Options and costs in `VOICE.md`. Recommended: voice actors (about $750-2,500 for five venues). Chatterbox samples (MIT, on this Mac) on the A/B page for comparison |
+| Smash 5, crowd | "Too prominent" | The crowd bus 6 dB lower; a held breath in the point, a low murmur between points, applause that fits the point; the busy layer only for big moments |
+| Smash 6, footsteps | "Bunch too much. Very subtle" | `smash/steps.js`: one soft step per stride per player, a slide only at a real stop. Quiet Kenney CC0 footsteps; clay is a grit scuff and a soft slide. The old rule fired 151 times in 8 s of a clay rally |
+| Smash 9, shots | "More realistic. The smash sounds artificial" | Real CC0 recordings for flat, topspin, slice, volley, serve and smash; no code-made tone over a file |
+| Sixes 2, wicket | "Groans too loud and obtuse" | A short polite ooh and a murmur; no code-made groan |
+| Sixes 3, crowd | "Gentle murmuring and chatter" | The vintage murmur with chatter, 5 dB lower; the busy layer only for a boundary |
+| Sixes 4, nets | "No audience, just ambient noises" | A park (birds, distant traffic, CC0); the bowling machine thunks; no crowd |
+| Sixes 7, block | "Sounds like stumps" | A firm willow thud from a real nets recording; no wood knocks on top |
+
+The A/B page (local): `http://localhost:8851/ab/`, launch config `scout-sound`.

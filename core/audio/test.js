@@ -67,15 +67,31 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
   ok(['appeal_howzat_0', 'ump_out', 'ump_not_out', 'ump_four', 'ump_six', 'ump_wide', 'ump_no_ball'].every(c => map.clips[c]) && fs.existsSync(p.replace('.json', '.m4a')), `the ${g} cricket umpire sprite has its calls`);
 }
 
-// ---- size: one Smash match on a phone (one venue) stays under 1.5 MB ----
-{ const sz = f => fs.statSync(f).size, dir = d => fs.readdirSync(d).filter(f => f.endsWith('.m4a')).map(f => path.join(d, f));
-  const sfx = dir(path.join(ROOT, 'smash/assets/audio')).reduce((a, f) => a + sz(f), 0);
-  const shared = dir(path.join(ROOT, 'core/audio/shared')).filter(f => !/crowd_bed|crowd_arrive/.test(f)).reduce((a, f) => a + sz(f), 0);
-  const beds = ['crowd_bed', 'crowd_bed_short', 'crowd_bed_hot', 'crowd_arrive_0'].reduce((a, b) => a + sz(path.join(ROOT, 'core/audio/shared', b + '.m4a')), 0);
-  const venues = fs.readdirSync(path.join(ROOT, 'smash/assets/audio/calls')).filter(f => f.endsWith('.m4a'));
-  const calls = Math.max(...venues.map(v => sz(path.join(ROOT, 'smash/assets/audio/calls', v))));
-  const total = sfx + shared + beds + calls;
-  ok(total < 1.5 * 1024 * 1024, `one Smash match loads ${(total / 1024 / 1024).toFixed(2)} MB of audio at most, with the largest of ${venues.length} umpires (target under 1.5 MB)`); }
+// ---- Smash footsteps: a soft step per stride, never bunched (Nelson 2026-10-23: the clay steps bunched) ----
+{ const C = require(path.join(ROOT, 'smash/config.js')), Sim = require(path.join(ROOT, 'smash/sim.js')), Steps = require(path.join(ROOT, 'smash/steps.js'));
+  let T = 0, steps = 0, slides = 0, close = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const S = Sim.create(C, { seed, opp: 'borg', surface: 'clay', server: 'O', side: 'deuce' }), rand = Sim.rng(seed), st = Steps.create(), last = { H: -9, O: -9 };
+    let acc = 0, t = 0;
+    while (!S.result && t < 40) {
+      const dt = (1 / 60) * (0.5 + Math.random()); t += dt; acc += dt; let n = 0; // uneven frames, as on a phone
+      while (acc >= 1 / C.hz && n < 48) { for (const e of Sim.bot(S, { rand, noiseMs: 18 })) Sim.input(S, e); Sim.step(S); acc -= 1 / C.hz; n++; }
+      for (const who of ['H', 'O']) for (const ev of Steps.update(st, who, S.pl[who], dt, t)) { if (ev.k === 'step') steps++; else slides++; if (t - last[who] < 0.22) close++; last[who] = t; }
+    }
+    T += t;
+  }
+  ok(close === 0, `no player has two footsteps closer than 0.22 s (${steps} steps, ${slides} slides in ${T.toFixed(0)} s of clay rallies)`);
+  ok(steps / T > 1 && steps / T < 7 && slides / T < 1.5, `a running pace for two players: ${(steps / T).toFixed(1)} steps and ${(slides / T).toFixed(2)} slides a second`); }
+
+// ---- size: what one Smash match on a phone loads (every eager file, plus the largest venue's umpire and crowd beds) ----
+{ const ctx = { MMStudiosAudio: MA, setTimeout, clearTimeout, console }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'smash/audio.js'), 'utf8'), ctx);
+  const C = require(path.join(ROOT, 'smash/config.js')), opp = Object.keys(C.opponents).filter(k => !C.opponents[k].machine);
+  const files = ctx.SmashAudio.create({ opponents: opp, base: 'assets/audio/', shared: '../core/audio/shared/' }).engine.files();
+  const sz = u => fs.statSync(path.join(ROOT, 'smash', u)).size, eager = files.filter(f => !f.lazy).reduce((a, f) => a + sz(f.url), 0);
+  const BEDS = { grass: ['crowd_bed_vintage', 'crowd_bed_short', 'crowd_bed_hot'], hard: ['crowd_bed', 'crowd_bed_short', 'crowd_bed_hot'], clay: ['crowd_bed', 'crowd_bed_vintage', 'crowd_bed_hot'], nyc: ['crowd_bed', 'crowd_bed_short', 'crowd_bed_hot'], carpet: ['crowd_bed_short', 'crowd_bed_vintage', 'crowd_bed_hot'] };
+  const venue = v => sz(`assets/audio/calls/${v}.m4a`) + BEDS[v].concat('crowd_arrive_0').reduce((a, b) => a + sz(`../core/audio/shared/${b}.m4a`), 0);
+  const worst = Math.max(...ctx.SmashAudio.VENUES.map(venue)), total = eager + worst;
+  ok(total < 1.5 * 1024 * 1024, `one Smash match loads ${(total / 1024 / 1024).toFixed(2)} MB of audio at most (${(eager / 1024).toFixed(0)} KB for every match, ${(worst / 1024).toFixed(0)} KB for the largest venue; target under 1.5 MB)`); }
 
 console.log(`\n${pass} passed, ${fail} failed (mm-studios-audio ${MA.version})`);
 process.exitCode = fail ? 1 : 0;

@@ -1,28 +1,26 @@
 // Scout Smash sound bank: what each tennis event sounds like, on the shared MM Studios audio engine (core/audio).
-// Recorded CC0 clips give the body (art/sound/SOURCES.md). A code layer on top follows the speed, the contact and the
-// distance, so no two hits sound the same, and it plays alone while the files load.
+// Recorded CC0 clips are the sound (art/sound/SOURCES.md): pitch, level and brightness follow the pace, the spin and the
+// distance, so no two hits sound the same. The old code-made layer plays only while a file is still loading.
 // Presentation only: it never touches the sim. Nothing plays before the first tap or key (the engine's rule).
 (function (root) {
   const F = (p, n) => Array.from({ length: n }, (_, i) => `${p}_${i}.m4a`);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const SOFT = { slice: 1, drop: 1, block: 1, volley: 1, lob: 1 };
-  // each venue has its own crowd: a blend of the shared beds (level 0..1: 0.03 in a point, 0.3 between points, higher after a
-  // big point). SW19 is hushed and polite, Melbourne is lively, Paris is loud, New York is loudest, Stockholm is a small indoor hall.
-  // The busy layer only comes in after big points (New York keeps a little of it all the time).
+  const SOFT = { slice: 1, drop: 1, block: 1, lob: 1 };
+  // each venue has its own crowd: a blend of the shared beds. The level runs 0..1: 0.02 in a point (a held breath), 0.18 between
+  // points (a low murmur), higher only after a big point or at the end. Nelson (2026-10-23): subtle, the atmosphere of tennis,
+  // never prominent. SW19 is the most hushed, Paris and New York the most alive, Stockholm a small indoor hall.
+  // The busy layer only comes in above 0.5: big moments and the end of the match. Applause is a swell of the same crowd
+  // (crowd_clap, silent until a point ends), never a separate track on top (Nelson 2026-10-23).
+  const calm = (k, v) => k * (0.06 + 0.94 * Math.min(1, v / 0.25)), busy = (k, v) => k * Math.pow(Math.max(0, v - 0.5) / 0.5, 1.5);
   const VENUES = {
-    grass: [{ name: 'crowd_bed_vintage', gain: v => 0.06 + 0.9 * Math.min(1, v * 1.5) }, { name: 'crowd_bed_short', gain: v => 0.25 * Math.min(1, v * 2), lp: 2500, rate: 0.97 },
-      { name: 'crowd_bed_hot', gain: v => 0.35 * Math.pow(Math.max(0, v - 0.45) / 0.55, 1.5) }],
-    hard: [{ name: 'crowd_bed', gain: v => 0.06 + 0.8 * Math.min(1, v * 1.5) }, { name: 'crowd_bed_short', gain: v => 0.35 * Math.min(1, v * 2) },
-      { name: 'crowd_bed_hot', gain: v => 0.7 * Math.pow(Math.max(0, v - 0.4) / 0.6, 1.4) }],
-    clay: [{ name: 'crowd_bed', gain: v => 0.08 + 0.9 * Math.min(1, v * 1.4), rate: 1.03 }, { name: 'crowd_bed_vintage', gain: v => 0.3 * Math.min(1, v * 2), rate: 1.05 },
-      { name: 'crowd_bed_hot', gain: v => 0.9 * Math.pow(Math.max(0, v - 0.35) / 0.65, 1.3) }],
-    // New York: the loudest crowd, never fully quiet; Stockholm: indoors, a small hall, close and muffled
-    nyc: [{ name: 'crowd_bed', gain: v => 0.12 + 0.9 * Math.min(1, v * 1.4), rate: 1.02 }, { name: 'crowd_bed_short', gain: v => 0.45 * Math.min(1, v * 2) },
-      { name: 'crowd_bed_hot', gain: v => 0.15 + 0.85 * Math.pow(Math.max(0, v - 0.3) / 0.7, 1.2) }],
-    carpet: [{ name: 'crowd_bed_short', gain: v => 0.06 + 0.8 * Math.min(1, v * 1.5), lp: 2200 }, { name: 'crowd_bed_vintage', gain: v => 0.3 * Math.min(1, v * 2), lp: 1800, rate: 0.96 },
-      { name: 'crowd_bed_hot', gain: v => 0.45 * Math.pow(Math.max(0, v - 0.45) / 0.55, 1.5), lp: 3000 }]
+    grass: [{ name: 'crowd_bed_vintage', gain: v => calm(0.55, v) }, { name: 'crowd_bed_short', gain: v => calm(0.15, v), lp: 2500, rate: 0.97 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v) }, { name: 'crowd_clap', swell: 0.5, lp: 5000 }],
+    hard: [{ name: 'crowd_bed', gain: v => calm(0.5, v) }, { name: 'crowd_bed_short', gain: v => calm(0.2, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.55, v) }, { name: 'crowd_clap', swell: 0.6 }],
+    clay: [{ name: 'crowd_bed', gain: v => calm(0.55, v), rate: 1.03 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), rate: 1.05 }, { name: 'crowd_bed_hot', gain: v => busy(0.65, v) }, { name: 'crowd_clap', swell: 0.65 }],
+    nyc: [{ name: 'crowd_bed', gain: v => calm(0.6, v), rate: 1.02 }, { name: 'crowd_bed_short', gain: v => calm(0.25, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.7, v) }, { name: 'crowd_clap', swell: 0.7 }],
+    carpet: [{ name: 'crowd_bed_short', gain: v => calm(0.5, v), lp: 2200 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), lp: 1800, rate: 0.96 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v), lp: 3000 }, { name: 'crowd_clap', swell: 0.5, lp: 3500 }]
   };
+  const MURMUR = 0.18, HUSH = 0.02;
 
   // the umpire's clips: line calls, then every score the game can reach. who: the opponent ids plus 'scout'.
   function callNames(who) {
@@ -44,18 +42,20 @@
     const bank = {
       crowd_bed: sh('crowd_bed', 0, { lazy: true }), crowd_bed_hot: sh('crowd_bed_hot', 0, { lazy: true }),
       crowd_bed_short: sh('crowd_bed_short', 0, { lazy: true }), crowd_bed_vintage: sh('crowd_bed_vintage', 0, { lazy: true }),
-      crowd_arrive: sh('crowd_arrive', 1, { lazy: true }),
-      crowd_applause_small: sh('crowd_applause_small', 3), crowd_applause_big: sh('crowd_applause_big', 1), crowd_cheer: sh('crowd_cheer', 2),
+      crowd_arrive: sh('crowd_arrive', 1, { lazy: true }), crowd_clap: sh('crowd_clap', 0),
+      crowd_cheer: sh('crowd_cheer', 2), // no applause clips: applause is the bed's swell (crowd_clap); the code layer covers the first seconds
       crowd_ooh: sh('crowd_ooh', 4), crowd_gasp: sh('crowd_gasp', 1), crowd_groan: sh('crowd_groan', 3), crowd_settle: sh('crowd_settle', 1),
-      hit_flat: { files: F('hit_flat', 6), pri: 2 }, hit_serve: { files: F('hit_serve', 5), pri: 2 }, hit_soft: { files: F('hit_soft', 5), pri: 2 },
-      hit_smash: { files: F('hit_smash', 1), pri: 2 }, hit_frame: { files: F('hit_frame', 2), pri: 2 },
-      bounce_hard: { files: F('bounce_hard', 5), pri: 2 }, bounce_grass: { files: F('bounce_grass', 4), pri: 2 }, net: { files: F('net', 3), pri: 2 },
+      hit_flat: { files: F('hit_flat', 6), pri: 2 }, hit_drive: { files: F('hit_drive', 4), pri: 2 }, hit_slice: { files: F('hit_slice', 4), pri: 2 },
+      hit_volley: { files: F('hit_volley', 4), pri: 2 }, hit_serve: { files: F('hit_serve', 5), pri: 2 }, hit_smash: { files: F('hit_smash', 1), pri: 2 }, hit_frame: { files: F('hit_frame', 2), pri: 2 },
+      step_hard: { files: F('step_hard', 3), pri: 2 }, step_clay: { files: F('step_clay', 3), pri: 2 }, step_grass: { files: F('step_grass', 3), pri: 2 }, step_carpet: { files: F('step_carpet', 3), pri: 2 },
+      bounce_hard: { files: F('bounce_hard', 8), pri: 2 }, bounce_grass: { files: F('bounce_grass', 4), pri: 2 }, net: { files: F('net', 3), pri: 2 },
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 0.5 } // the title screen needs it first
     };
     E.add(bank);
+    E.trim('crowd', 0.5); // the crowd sits well under the ball and the calls (-6 dB)
     for (const v of Object.keys(VENUES)) E.sprite('calls_' + v, { file: 'calls/' + v, bus: 'calls', pri: 0, lazy: true });
     const S = E.synth;
-    let lastSqueak = 0, quietNext = false, venue = 'hard', stingAt = -1e9, menuT = 0;
+    let quietNext = false, venue = 'hard', stingAt = -1e9, menuT = 0;
     const A = { engine: E };
 
     // ---------- engine pass-through (the game's Sound button, the M key, Settings) ----------
@@ -75,40 +75,40 @@
       const src = ac.createBufferSource(); src.buffer = S.noise(); src.loop = true;
       const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; const pk = ac.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 300; pk.gain.value = 6;
       const g = ac.createGain(); g.gain.value = 0; src.connect(lp); lp.connect(pk); pk.connect(g); g.connect(S.bus('crowd')); src.start();
-      return { set: v => g.gain.setTargetAtTime(0.03 + 0.12 * v, ac.currentTime, 0.4), stop: () => { g.gain.setTargetAtTime(0, ac.currentTime, 0.3); try { src.stop(ac.currentTime + 1.5); } catch (e) { /* stopped */ } } };
+      return { set: v => g.gain.setTargetAtTime(0.012 + 0.06 * v, ac.currentTime, 0.4), stop: () => { g.gain.setTargetAtTime(0, ac.currentTime, 0.3); try { src.stop(ac.currentTime + 1.5); } catch (e) { /* stopped */ } } };
     }
     // the venue: its crowd beds and its umpire. "Take your seats": the crowd settles before the first serve.
     A.venue = (surface, arrive) => {
       venue = VENUES[surface] ? surface : 'hard';
       E.need('calls_' + venue, ...VENUES[venue].map(L => L.name), 'crowd_arrive');
       E.bed(VENUES[venue], codeBed);
-      E.crowdLevel(0.3, 0.8);
-      if (arrive && ok()) setTimeout(() => E.play('crowd_arrive', { bus: 'crowd', gain: 0.7 }), 150);
+      E.crowdLevel(MURMUR, 0.8);
+      if (arrive && ok()) setTimeout(() => E.play('crowd_arrive', { bus: 'crowd', gain: 0.55 }), 150);
     };
     // the menus: no crowd
     A.quiet = () => E.crowdLevel(0, 0.6);
 
     // ---------- the ball ----------
-    // racquet strike: a recorded hit picked by the shot (flat, serve, soft, smash, frame), pitched and filtered by the speed
-    // and the contact, panned by where it was hit, quieter and duller at the far end. The code layer adds the "pock".
-    // o = { far: the far end of the court, pan: -1..1 }
+    // racquet strike: a recorded hit picked by the shot, then shaped by the pace (level, pitch, brightness), the contact (an
+    // off-centre hit is duller), the spin and the distance (the far end is quieter and duller), and panned by where it was hit.
+    // drive: topspin, flat: flat; slice, drop, block, lob: a brushed slice; volley: a real short volley; serve; smash: a hard clean
+    // hit over a serve's body, all real recordings (art/sound/SOURCES.md). o = { far, pan }
     A.strike = (v, sweet, frame, kind, o) => {
       if (!ok()) return; o = o || {};
-      const at = now(), L = Math.min(1, 0.25 + v / 45), far = o.far ? 0.55 : 1, pan = o.pan || 0, soft = !!SOFT[kind], dest = S.bus('sfx');
-      const lp = o.far ? 4200 : sweet || frame ? 0 : 3400, rate = 0.9 + 0.2 * clamp((v - 12) / 38, 0, 1) + rnd(-0.025, 0.025);
+      const at = now(), pace = clamp(v / 45, 0, 1), L = 0.3 + 0.7 * pace, far = o.far ? 0.5 : 1, pan = o.pan || 0, soft = !!SOFT[kind], dest = S.bus('sfx');
+      const lp = o.far ? 4000 : frame ? 0 : sweet ? 0 : 2600 + 6000 * pace, rate = 0.94 + 0.12 * clamp((v - 15) / 35, 0, 1) + rnd(-0.015, 0.015);
       let body = null;
-      if (frame) body = E.play('hit_frame', { gain: 0.8 * L * far, rate: rnd(0.9, 1.05), pan, lp });
-      else if (kind === 'smash' && E.has('hit_smash')) { body = E.play('hit_smash', { gain: 0.85 * L * far, rate: rnd(0.95, 1.05), pan, lp }); E.play('hit_flat', { gain: 0.5 * L * far, rate, pan, lp }); }
-      else {
-        const grp = /^serve/.test(kind) ? 'hit_serve' : soft ? 'hit_soft' : 'hit_flat';
-        body = E.play(grp, { gain: (sweet ? 1 : 0.8) * L * far, rate: rate - (sweet ? 0 : 0.03), pan, lp });
-        if (grp === 'hit_flat' && v > 38) E.play('hit_serve', { gain: clamp((v - 38) / 20, 0, 0.6) * far, rate: rate * 1.02, pan, lp }); // crack on the big ones
-      }
-      const c = body ? 0.35 : 1; // the code layer: full when the file is not loaded yet
-      if (frame) { S.tone(at, 'triangle', 340, 220, 0.5 * L * far * c, 0.05, dest); S.burst(at, 'bandpass', 1100, 3, 0.6 * L * far * c, 0.06, dest); return; }
-      S.tone(at, 'sine', (soft ? 430 : 520) + v * 6, (soft ? 300 : 360) + v * 3, (sweet ? 0.75 : 0.5) * L * far * c, soft ? 0.09 : 0.06, dest);
-      S.burst(at, soft ? 'lowpass' : 'bandpass', soft ? 1800 : 2600, 1.2, (sweet ? 0.55 : 0.4) * L * far * c, soft ? 0.05 : 0.03, dest);
-      if (kind === 'smash' || v > 40) S.burst(at, 'lowpass', 400, 0.7, 0.4 * L * far, 0.08, dest); // weight on the big ones
+      if (frame) body = E.play('hit_frame', { gain: 0.7 * L * far, rate: rnd(0.9, 1.05), pan, lp: o.far ? 4000 : 0 });
+      else if (kind === 'smash') { body = E.play('hit_smash', { gain: far, rate: rnd(0.95, 1.0), pan, lp: o.far ? 5000 : 0 }); E.play('hit_serve', { gain: 0.45 * far, rate: 0.94, pan, lp: o.far ? 4000 : 0 }); } // a hard clean hit over a serve's body
+      else if (/^serve/.test(kind)) body = E.play('hit_serve', { gain: (sweet ? 1 : 0.8) * L * far, rate: rate - (kind === 'serve slice' ? 0.03 : 0), pan, lp });
+      else if (kind === 'volley') body = E.has('hit_volley') ? E.play('hit_volley', { gain: 0.9 * L * far, rate, pan, lp }) : E.play('hit_flat', { gain: 0.85 * L * far, rate: rate + 0.05, pan, lp: lp || 7000, dur: 0.11, fadeOut: 0.05 }); // a punch: no follow-through
+      else if (soft) body = E.play('hit_slice', { gain: (kind === 'drop' ? 0.6 : 0.8) * L * far, rate: rate - 0.02, pan, lp: lp || 6000 });
+      else body = E.play(kind === 'drive' && E.has('hit_drive') ? 'hit_drive' : 'hit_flat', { gain: (sweet ? 1 : 0.8) * L * far, rate: rate - (sweet ? 0 : 0.03), pan, lp });
+      if (body) return;
+      // the file is still loading: the old code-made hit
+      if (frame) { S.tone(at, 'triangle', 340, 220, 0.5 * L * far, 0.05, dest); S.burst(at, 'bandpass', 1100, 3, 0.6 * L * far, 0.06, dest); return; }
+      S.tone(at, 'sine', (soft ? 430 : 520) + v * 6, (soft ? 300 : 360) + v * 3, (sweet ? 0.75 : 0.5) * L * far, soft ? 0.09 : 0.06, dest);
+      S.burst(at, soft ? 'lowpass' : 'bandpass', soft ? 1800 : 2600, 1.2, (sweet ? 0.55 : 0.4) * L * far, soft ? 0.05 : 0.03, dest);
     };
     // bounce: each surface has its own sound. Clay is the hard bounce made dull, plus the grit of the code layer.
     A.bounce = (v, surface, o) => {
@@ -135,29 +135,45 @@
     A.cord = () => { if (!ok()) return; const at = now(); E.play('net', { gain: 0.35, rate: 1.35, lp: 5000 }); S.burst(at, 'bandpass', 3000, 4, 0.5, 0.02); S.tone(at, 'sine', 900, 600, 0.15, 0.05); A.react('ooh', 0.3); }; // a quiet ooh: the point is still on
     A.fence = v => { if (!ok()) return; const at = now(), L = Math.min(1, 0.2 + v / 20); for (const f of [900, 1340, 2210, 3170]) S.tone(at, 'sine', f, f * 0.98, 0.12 * L, 0.35); S.burst(at, 'bandpass', 2500, 2, 0.35 * L, 0.09); };
     // the toss: a soft whoosh, and the crowd goes quiet for the serve
-    A.toss = () => { if (!ok()) return; const at = now(); const f = S.burst(at, 'bandpass', 600, 1.5, 0.08, 0.22); f.frequency.exponentialRampToValueAtTime(1300, at + 0.22); E.crowdLevel(0.02, 0.25); };
-    A.squeak = (surface, hard) => { // shoes: squeak on hard court, scrape on clay, a whisper on carpet, nothing on grass
-      if (!ok()) return; const at = now(); if (at - lastSqueak < 0.18) return; lastSqueak = at;
-      if (surface === 'nyc') surface = 'hard'; // New York sounds like hard court; carpet barely squeaks
-      if (surface === 'carpet') { S.burst(at, 'bandpass', 2400, 1.2, 0.04 * hard, 0.06); return; }
-      if (surface === 'hard') { const o = S.tone(at, 'sine', 2100 + Math.random() * 300, 2900, 0.06 * hard, 0.09), ac = E.ctx(), vib = ac.createOscillator(); vib.frequency.value = 45; const vg = ac.createGain(); vg.gain.value = 120; vib.connect(vg); vg.connect(o.frequency); vib.start(at); vib.stop(at + 0.1); }
-      else if (surface === 'clay') S.burst(at, 'bandpass', 1800, 0.8, 0.12 * hard, 0.18);
+    A.toss = () => { if (!ok()) return; const at = now(); const f = S.burst(at, 'bandpass', 600, 1.5, 0.08, 0.22); f.frequency.exponentialRampToValueAtTime(1300, at + 0.22); E.crowdLevel(HUSH, 0.25); };
+    // footsteps, very quiet (Nelson 2026-10-23): a soft footfall per stride from smash/steps.js, and a slide only at a real stop.
+    // Clay: a soft grit scuff and a short "shh" slide; hard court: a rubber tap and a small squeak on a hard stop; grass: almost
+    // nothing; carpet: a muffled tap. o = { far, speed }
+    const surf = s => s === 'nyc' ? 'hard' : s;
+    A.step = (surface, o) => {
+      if (!ok()) return; o = o || {}; surface = surf(surface);
+      const k = clamp(((o.speed || 3) - 1) / 6, 0.25, 1) * (o.far ? 0.35 : 1), lvl = { hard: 0.07, clay: 0.06, grass: 0.035, carpet: 0.05 }[surface] || 0.05;
+      E.play('step_' + surface, { gain: lvl * k, rate: rnd(0.92, 1.08), lp: o.far ? 2000 : 0 });
     };
+    A.slide = (surface, o) => {
+      if (!ok()) return; o = o || {}; surface = surf(surface);
+      const at = now(), k = clamp(((o.speed || 4) - 3) / 4, 0.3, 1) * (o.far ? 0.35 : 1), ac = E.ctx(), dest = S.bus('sfx');
+      if (surface === 'clay') { // a soft slide: low-passed noise that swells and fades, with a grit step at the start
+        const len = 0.22 + 0.18 * k, src = ac.createBufferSource(); src.buffer = S.noise(); const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1300; f.Q.value = 0.3;
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.03 * k, at + 0.06); g.gain.linearRampToValueAtTime(0.0001, at + len);
+        src.connect(f); f.connect(g); g.connect(dest); src.start(at, Math.random()); src.stop(at + len + 0.05);
+        E.play('step_clay', { gain: 0.05 * k, rate: 0.85 });
+      } else if (surface === 'hard') { const o2 = S.tone(at, 'sine', 2100 + Math.random() * 300, 2700, 0.022 * k, 0.07, dest); o2.detune.value = rnd(-30, 30); E.play('step_hard', { gain: 0.06 * k }); }
+      else if (surface === 'carpet') E.play('step_carpet', { gain: 0.05 * k, rate: 0.9 });
+      else E.play('step_grass', { gain: 0.03 * k, rate: 0.9 });
+    };
+    A.squeak = (surface, hard) => A.slide(surface, { speed: 3 + 4 * (hard || 0.5) }); // a dive
     A.thud = () => { if (!ok()) return; const at = now(); S.tone(at, 'sine', 90, 50, 0.5, 0.15); S.burst(at, 'lowpass', 600, 0.8, 0.3, 0.1); };
 
     // ---------- the crowd ----------
     // a reaction: applause, cheer, ooh, gasp, groan, settle. strength 0..1 sets the level (and the length of applause).
     A.react = (kind, strength) => {
       if (!ok()) return; const s = clamp(strength == null ? 0.6 : strength, 0, 1);
+      if (kind === 'applause' && E.crowdSwell(0.25 + 0.75 * s, 0.35 + 0.3 * s, 0.5 + 1.8 * s, 1.8 + 1.6 * s)) return; // the crowd's own applause rises and falls
       const name = 'crowd_' + (kind === 'applause' ? (s > 0.6 && E.has('crowd_applause_big') ? 'applause_big' : 'applause_small') : kind);
-      const r = E.play(name, { bus: 'crowd', gain: 0.35 + 0.65 * s, rate: rnd(0.96, 1.04) });
-      if (r && kind === 'applause') { const g = r.g.gain, end = r.at + 1.4 + 2.6 * s; if (end < r.at + r.dur) { g.setValueAtTime(g.value, end); g.linearRampToValueAtTime(0.0001, end + 0.9); } } // short applause for a dull point
+      const r = E.play(name, { bus: 'crowd', gain: 0.3 + 0.7 * s, rate: rnd(0.96, 1.04) });
+      if (r && kind === 'applause') { const g = r.g.gain, end = r.at + 1.0 + 2.6 * s * s; if (end < r.at + r.dur) { g.setValueAtTime(g.value, end); g.linearRampToValueAtTime(0.0001, end + 0.9); } } // short applause for a dull point
       if (!r) codeReact(kind, s);
     };
     function codeReact(kind, s) { // the old code-made crowd, while the files load
       const at = now(), ac = E.ctx(), crowd = S.bus('crowd');
       E.note('code:' + kind, 'crowd');
-      if (kind === 'applause' || kind === 'cheer') { const n = Math.round(20 + 70 * s), dur = 1.2 + 1.2 * s; for (let i = 0; i < n; i++) S.burst(at + Math.pow(Math.random(), 1.6) * dur, 'bandpass', 1300 + Math.random() * 1500, 1.2, 0.08 + Math.random() * 0.12 * s, 0.012 + Math.random() * 0.01, crowd); return; }
+      if (kind === 'applause' || kind === 'cheer') { const n = Math.round(20 + 70 * s), dur = 1.2 + 1.2 * s; for (let i = 0; i < n; i++) S.burst(at + Math.pow(Math.random(), 1.6) * dur, 'bandpass', 1300 + Math.random() * 1500, 1.2, 0.04 + Math.random() * 0.06 * s, 0.012 + Math.random() * 0.01, crowd); return; }
       if (kind === 'settle') return;
       const o = ac.createOscillator(), down = kind === 'groan'; o.type = 'sawtooth'; o.frequency.setValueAtTime(down ? 190 : 210, at); o.frequency.linearRampToValueAtTime(down ? 120 : 160, at + 0.7);
       const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(800, at); f.frequency.linearRampToValueAtTime(450, at + 0.7);
@@ -169,29 +185,31 @@
 
     // the end of a point: the line call, then the crowd. p = { winner: 'H' | 'O', how, shots, big, near, over }
     // big: it was a break, set or match point. near: an out ball close to the line. over: the match ended (matchEnd does the crowd).
-    // Tennis is quiet: nothing during the point, then polite applause. The crowd is on Scout's side: more for Scout's winners,
-    // a sigh for Scout's errors at big moments. A cheer only for a long winner at a big point.
+    // Tennis is quiet: nothing in the point, then polite applause that fits the point. A short rally gets a few claps, a long
+    // rally or a winner more, a big point the most. A cheer only for a long winner at a big point; a sigh for Scout's double
+    // fault or an error at a big point.
     A.pointEnd = p => {
       if (!ok()) return;
       if (p.how === 'out') A.call('out');
       const scout = p.winner === 'H', good = p.how === 'winner' || p.how === 'ace' || p.how === 'service winner';
-      const s = clamp(0.15 + p.shots / 24 + (good ? 0.2 : 0) + (p.big ? 0.25 : 0), 0, 1);
-      if (p.near) A.react(scout ? 'gasp' : 'ooh', 0.55);
+      const s = clamp(0.1 + p.shots / 30 + (good ? 0.15 : 0) + (p.big ? 0.3 : 0), 0, 1);
+      if (p.near) A.react(scout ? 'gasp' : 'ooh', 0.35 + 0.3 * s);
       if (p.over) return;
-      if (scout) { A.react('applause', good ? s : 0.4 * s); if (good && p.big && p.shots >= 9) { A.react('cheer', 0.6 * s); quietNext = true; } }
-      else if (good) A.react('applause', 0.45 * s);
-      else if (p.how === 'double fault' || p.big || p.shots >= 10) A.react('groan', 0.4 + 0.4 * s);
-      else A.react('applause', 0.2);
-      E.crowdLevel(0.3 + 0.4 * s, 0.6); clearTimeout(A._calm); A._calm = setTimeout(() => E.crowdLevel(0.3, 1.5), 2500); // a buzz after a big point, then the murmur
+      if (scout) { A.react('applause', good ? s : 0.6 * s); if (good && p.big && p.shots >= 9) { A.react('cheer', 0.45 * s); quietNext = true; } }
+      else if (good) A.react('applause', 0.5 * s);
+      else if (p.how === 'double fault' || (p.big && p.shots >= 4)) A.react('groan', 0.3 + 0.3 * s);
+      else A.react('applause', 0.2 * s);
+      const up = MURMUR + (p.big ? 0.4 * s : 0.12 * s);
+      E.crowdLevel(up, 0.5); clearTimeout(A._calm); A._calm = setTimeout(() => E.crowdLevel(MURMUR, 1.8), 2200); // a buzz after a big point, then the murmur
     };
-    // the rally: the crowd stays hushed, with a little tension in a long one
-    A.rally = n => E.crowdLevel(0.03 + 0.05 * Math.min(1, n / 12), 0.8);
+    // the rally: a held breath, with a little tension in a long one
+    A.rally = n => E.crowdLevel(HUSH + 0.03 * Math.min(1, n / 14), 0.8);
     // the match ends: the crowd is the sting. A roar and an ovation for a win, a sigh and kind applause for a loss.
     A.matchEnd = won => {
       if (!ok()) return; stingAt = now();
-      if (won) { A.react('cheer', 1); A.react('applause', 1); E.crowdLevel(0.85, 0.3); }
-      else { A.react('groan', 0.7); setTimeout(() => A.react('applause', 0.6), 1100); E.crowdLevel(0.4, 0.5); }
-      clearTimeout(A._calm); A._calm = setTimeout(() => E.crowdLevel(0.3, 2), 4000);
+      if (won) { A.react('cheer', 0.9); E.crowdSwell(1, 0.5, 3.5, 3.5) || A.react('applause', 1); E.crowdLevel(0.8, 0.3); }
+      else { A.react('groan', 0.55); setTimeout(() => A.react('applause', 0.55), 1100); E.crowdLevel(0.35, 0.5); }
+      clearTimeout(A._calm); A._calm = setTimeout(() => E.crowdLevel(MURMUR, 2), 4000);
     };
 
     // ---------- calls ----------
@@ -221,7 +239,7 @@
       return say(c, { delay: res === 'match' ? 0.6 : 1.1 });
     };
     // the next point starts: after a big roar the umpire asks for quiet
-    A.newPoint = () => { E.crowdLevel(0.3, 0.6); if (quietNext) { quietNext = false; say('um_quiet', { delay: 0.6 }); } };
+    A.newPoint = () => { E.crowdLevel(MURMUR, 0.6); if (quietNext) { quietNext = false; say('um_quiet', { delay: 0.6 }); } };
 
     // ---------- music ----------
     // the menu loop: on the menu screens only, never in a match. After the match the crowd plays out first.
