@@ -29,8 +29,9 @@ ok(P.has('sticky') && P.state().ach.sticky.on === 'innings', 'Sticky wicket came
 ok(!P.wear('head', 'head_visor') && P.wear('head', 'head_band') && P.wearing('head') === 'head_band', 'a locked item cannot be worn; an unlocked one can');
 ok(Prog.UNLOCKS.every(u => !/bat/.test(u.slot)), 'no unlock locks a bat');
 // the fair daily: the server replay never reads the progress save
-const replay = require('./replay.js'), fx = JSON.parse(readFileSync('../../api/fixtures/sixes-browser-runs.json', 'utf8')), Gm = require('../../core/games.js'), day = Gm.today('sixes', fx.record.key);
-const full = replay.replayInnings(day, fx.record, fx.inputs); for (const k of Object.keys(store)) if (k.startsWith('mms.progress')) delete store[k]; const empty = replay.replayInnings(day, fx.record, fx.inputs);
-ok(JSON.stringify(full) === JSON.stringify(empty) && JSON.stringify(full.log) === JSON.stringify(fx.record.log), 'a ranked daily replays the same with a full and an empty progress save');
+// no stored browser log (Nelson 2026-10-24: no old replays are kept): a fixed day's innings with no swings, so every ball is left, bowled or hits the pad
+const replay = require('./replay.js'), Gm = require('../../core/games.js'), rec = { key: '2026-10-24', helper: 'Hints' }, inputs = [], day = Gm.today('sixes', rec.key);
+const full = replay.replayInnings(day, rec, inputs); for (const k of Object.keys(store)) if (k.startsWith('mms.progress')) delete store[k]; const empty = replay.replayInnings(day, rec, inputs);
+ok(full.log && full.log.length > 0 && JSON.stringify(full) === JSON.stringify(empty), 'a ranked daily replays the same with a full and an empty progress save');
 ok(!/progress/i.test(readFileSync('./replay.js', 'utf8').replace(/\/\/.*$/gm, '')) && !/progress/i.test(readFileSync('./sim.js', 'utf8').replace(/\/\/.*$/gm, '')), 'the sim and the replay do not read progress');
 console.log(fails ? `\n${fails} FAILED` : '\nPROGRESSION ALL PASS'); process.exit(fails ? 1 : 0);
