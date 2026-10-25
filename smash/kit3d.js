@@ -802,12 +802,15 @@ export function buildBat(THREE, id = 'hopaburra', opts = {}) {
   const mesh = new THREE.Mesh(geo, mat); mesh.name = 'bat'; grp.add(mesh);
   if (opts.outline !== false) { const h = hull(THREE, geo, new THREE.Color(TOK_BAT_LINE), opts.outlineW ?? 0.003); h.name = 'bat_outline'; grp.add(h); }
   grp.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-  grp.userData.sweetY = BAT_TOE_Y - ((BAT_SHAPE[id].peak || 0.2) * BLADE_LEN_OLD);   // the middle, along +Y from the grip centre
+  // Scout v5.3 (art/scout 8e5321d): a junior bat for Scout's short arms, 0.68 about the grip centre (the hand_R_prop socket), 0.60 m long;
+  // the clips' contact points and the grounded toe of the guard are built for it (at full size the toe sank 0.21 m into the pitch)
+  grp.scale.setScalar(BAT_SCALE);
+  grp.userData.sweetY = (BAT_TOE_Y - ((BAT_SHAPE[id].peak || 0.2) * BLADE_LEN_OLD)) * BAT_SCALE;   // the middle, along +Y from the grip centre
   grp.userData.tris = () => { let n = 0, c = 0; grp.traverse(o => { if (o.isMesh) { n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; c++; } }); return { tris: Math.round(n), calls: c }; };
   grp.userData.dispose = () => grp.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
   return grp;
 }
-const TOK_BAT_LINE = '#5a4422';
+const TOK_BAT_LINE = '#5a4422', BAT_SCALE = 0.68;
 
 // ---------------- cricket balls: one per ground and format (SIXES-SPEC section 3). Parody brands only:
 // BOOMERANG red and white, BUCKS red for London, NETTLES for the nets (Nelson 2026-10-21: unique, funny, not repetitive).

@@ -143,10 +143,12 @@ const CHECKS = {
       const gram = Sim.grammar(C, 1, 0, 0, -1, 0.85, 0, 0), BP = Sim.batPlane(C, 1, 0, -1, gram), FF = Sim.footFit(C, { shift: 0, open: 0 }, { ax: 0, ay: -1, open: 0, hz: 0 }, gram, { level: 0 }, BP.horiz);
       send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const ct = Sim.crossTick(C, G.seedNow, G.bwNow, 'front', 1); send({ type: 'guard', v: (ct ? ct.ball.x : 0) - FF.line - (0.12 + 0.03 * (b % 3)) }); // the bat a little inside the line: the outside edge
       const tSw = Math.round(pr.cross.tick - Sim.swingDur(C, 0.85, S.bat.kit) * C.hz); window.__says = [];
-      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0, ay: -1, speed: 0.85 }); await frame(); }
+      const got = new Set(); // reactions from the hit on: a nick past the slips early, fielded seconds later, has finished its reaction by the dead ball
+      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0, ay: -1, speed: 0.85 });
+        const P0 = FD.plan; if (P0 && P0.edge) for (const q of P0.edge.near) { const f = FD.team[q.i]; if (f && f.pose && f.pose._kind === 'groan') got.add(q.i); } await frame(); }
       (window.__edgeLog = window.__edgeLog || []).push(b + ':' + (S.debug.contact || '-') + ':' + ((S.result || {}).how || '').split(' (')[0] + ':' + (G.S === S ? 'same' : 'new'));
       if (S.debug.contact !== 'EDGE' || G.S !== S) { window.__newBall && window.__newBall(); await w(300); continue; } nicks++; // G.S !== S: the innings ended on that ball (a new one started)
-      const P = FD.plan, near = (P && P.edge && P.edge.near) || [], t0 = performance.now(), got = new Set(); let cue = false;
+      const P = FD.plan, near = (P && P.edge && P.edge.near) || [], t0 = performance.now(); let cue = false;
       while (performance.now() - t0 < 3000 && G.S === S) { const ev = window.__FIELD_EVENTS || []; if (ev.some(e => e.type === 'edge' && e.done)) cue = true;
         for (const q of near) { const f = FD.team[q.i]; if (f && f.pose && f.pose._kind === 'groan') got.add(q.i); } await frame(); }
       if (cue) cues++; else fail('ball ' + b + ': no edge cue (' + S.result.how + '; events ' + [...new Set((window.__FIELD_EVENTS || []).map(e => e.type + (e.done ? '+' : '')))].join(' ') + '; plan ' + !!P + ' edge ' + !!(P && P.edge) + ')');
