@@ -342,6 +342,14 @@ Share of rally frames with a player out of frame, before to after: Broadcast des
 
 Frames: `camera/` in the notes folder.
 
+## Sixes camera fixes (2026-10-26, Nelson on live 4f6d299: "the camera got stuck in overhead after a four"; "the camera of a ball behind scout reverses 180 degrees, which is a bit disorienting")
+
+Branch `camera-fix` from main 4f6d299. Visual only. Checked with `node tools/mechanics/sixes/camcheck.mjs --real --check` (the title's Play, a real innings; a page bot bats round the wicket and calls the next ball 4 s after each dead ball), on desktop and on a phone, and with `--check` on the demo. Three rules: the batting view at every release; no turn of the view's direction over 60 deg within 0.5 s after contact, cuts included; from 2.5 s after a hit ball is dead, the batting view.
+
+- The 180 deg turn: the far-end cut for a ball behind the wicket looked back at the batter (179 deg in one frame on 6 of 26 phone balls). It is now a cut to a high view along the batting view's own direction (70 deg down; 78 on a tall screen), so the bowler stays up the screen and the keeper down it; behind the wicket the far crease is not framed (it put the camera 20 m higher). Worst turn within 0.5 s: 179 deg to 9 (desktop), 5 (phone). Behind the wicket still reads in 0.01 to 0.02 s; the ball is never out of frame.
+- Stuck overhead: no delivery started in the wrong view, but after a four the high read view stayed up until the next ball was asked for. settleCam: 1.6 s after a hit ball is dead, back to the batting view (a cut from a far view, an ease from a near one). Every four in the real innings now ends base > read > settle; the batting view at all 22 releases.
+- Not seen: a six (the bot hits along the ground); it takes the same dead-ball path.
+
 ## Candidates (Smash, measured in memory; nothing changed)
 
 `node tools/mechanics/smash/candidate.js surfaces` (also `surfacesHalf`, `serveSpin`). Last run 2026-10-22:
