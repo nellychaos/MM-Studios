@@ -402,15 +402,15 @@
       "face": "focus",
       "sport": "cricket",
       "prop": "bat",
-      "notes": "Side-on guard: feet either side of the crease line, knees flexed, head level and turned fully to the bowler, arms and handle in one angled line, the toe grounded out past the back foot, both paws on the handle (left paw on top).",
+      "notes": "Side-on guard: feet either side of the crease line, knees flexed, head level and turned fully to the bowler, bat toe grounded beside the back toes, both paws together at the top of the handle by the front thigh (left paw on top), the arms hanging close to the body.",
       "metrics": {
-        "wrist_flex_max": 45.9,
-        "wrist_dev_max": 21.0,
-        "forearm_twist_max": 84.4,
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 25.9,
+        "forearm_twist_max": 79.3,
         "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 51.3,
-        "reach_max": 0.877,
+        "left_wrist_flex_max": 64.7,
+        "reach_max": 1.003,
         "wrist_want_over_max": 0,
         "clamped_frames": 0,
         "knee_max": 94.4,
@@ -427,24 +427,24 @@
       "contact": 25,
       "contact_time": 0.83333,
       "contact_point_blender": [
-        -0.2993,
-        -0.6006,
-        0.1211
+        -0.3068,
+        -0.5757,
+        0.2787
       ],
       "contact_point_gltf": [
-        -0.2993,
-        0.1211,
-        0.6006
+        -0.3068,
+        0.2787,
+        0.5757
       ],
       "metrics": {
         "wrist_flex_max": 68.9,
         "wrist_dev_max": 30.0,
-        "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 0.1,
-        "left_paw_err_max_cm": 7.2,
+        "forearm_twist_max": 84.2,
+        "grip_err_max_cm": 0.8,
+        "left_paw_err_max_cm": 6.2,
         "left_wrist_flex_max": 70.0,
-        "reach_max": 0.998,
-        "wrist_want_over_max": 0.1,
+        "reach_max": 1.024,
+        "wrist_want_over_max": 0,
         "clamped_frames": 9,
         "knee_max": 117.7,
         "foot_err_max_cm": 0.2
@@ -460,14 +460,14 @@
       "contact": 23,
       "contact_time": 0.76667,
       "contact_point_blender": [
-        -0.1308,
-        -0.4607,
-        0.1892
+        -0.1035,
+        -0.4244,
+        0.3426
       ],
       "contact_point_gltf": [
-        -0.1308,
-        0.1892,
-        0.4607
+        -0.1035,
+        0.3426,
+        0.4244
       ],
       "metrics": {
         "wrist_flex_max": 70.0,
@@ -493,25 +493,25 @@
       "contact": 23,
       "contact_time": 0.76667,
       "contact_point_blender": [
-        -0.1459,
-        -0.058,
-        0.2388
+        -0.1207,
+        -0.0234,
+        0.3929
       ],
       "contact_point_gltf": [
-        -0.1459,
-        0.2388,
-        0.058
+        -0.1207,
+        0.3929,
+        0.0234
       ],
       "metrics": {
-        "wrist_flex_max": 69.7,
+        "wrist_flex_max": 65.1,
         "wrist_dev_max": 30.0,
-        "forearm_twist_max": 84.0,
+        "forearm_twist_max": 83.6,
         "grip_err_max_cm": 0.2,
-        "left_paw_err_max_cm": 0.3,
+        "left_paw_err_max_cm": 1.4,
         "left_wrist_flex_max": 70.0,
         "reach_max": 1.005,
         "wrist_want_over_max": 0,
-        "clamped_frames": 2,
+        "clamped_frames": 3,
         "knee_max": 92.2,
         "foot_err_max_cm": 0.0
       }
@@ -526,25 +526,25 @@
       "contact": 25,
       "contact_time": 0.83333,
       "contact_point_blender": [
-        -0.2176,
-        -0.5529,
-        0.1397
+        -0.2183,
+        -0.5389,
+        0.2924
       ],
       "contact_point_gltf": [
-        -0.2176,
-        0.1397,
-        0.5529
+        -0.2183,
+        0.2924,
+        0.5389
       ],
       "metrics": {
         "wrist_flex_max": 69.5,
         "wrist_dev_max": 30.0,
-        "forearm_twist_max": 84.3,
-        "grip_err_max_cm": 0.4,
-        "left_paw_err_max_cm": 4.7,
+        "forearm_twist_max": 83.3,
+        "grip_err_max_cm": 0.5,
+        "left_paw_err_max_cm": 3.5,
         "left_wrist_flex_max": 70.0,
-        "reach_max": 1.01,
+        "reach_max": 1.016,
         "wrist_want_over_max": 0,
-        "clamped_frames": 8,
+        "clamped_frames": 7,
         "knee_max": 121.4,
         "foot_err_max_cm": 0.0
       }
@@ -559,25 +559,25 @@
       "contact": 25,
       "contact_time": 0.83333,
       "contact_point_blender": [
-        -0.1205,
-        -0.4857,
-        0.1531
+        -0.0502,
+        -0.4359,
+        0.2879
       ],
       "contact_point_gltf": [
-        -0.1205,
-        0.1531,
-        0.4857
+        -0.0502,
+        0.2879,
+        0.4359
       ],
       "metrics": {
-        "wrist_flex_max": 67.7,
+        "wrist_flex_max": 66.8,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 3.5,
-        "left_wrist_flex_max": 68.9,
+        "left_wrist_flex_max": 70.0,
         "reach_max": 1.0,
         "wrist_want_over_max": 0.7,
-        "clamped_frames": 4,
+        "clamped_frames": 5,
         "knee_max": 119.9,
         "foot_err_max_cm": 0.0
       }
@@ -592,14 +592,14 @@
       "contact": 23,
       "contact_time": 0.76667,
       "contact_point_blender": [
-        0.0258,
-        -0.467,
-        0.1838
+        0.0188,
+        -0.4484,
+        0.3426
       ],
       "contact_point_gltf": [
-        0.0258,
-        0.1838,
-        0.467
+        0.0188,
+        0.3426,
+        0.4484
       ],
       "metrics": {
         "wrist_flex_max": 70.0,
@@ -625,25 +625,25 @@
       "contact": 21,
       "contact_time": 0.7,
       "contact_point_blender": [
-        0.0257,
-        -0.1302,
-        0.2647
+        -0.0585,
+        -0.0967,
+        0.3966
       ],
       "contact_point_gltf": [
-        0.0257,
-        0.2647,
-        0.1302
+        -0.0585,
+        0.3966,
+        0.0967
       ],
       "metrics": {
         "wrist_flex_max": 70.0,
         "wrist_dev_max": 30.0,
-        "forearm_twist_max": 81.4,
+        "forearm_twist_max": 81.3,
         "grip_err_max_cm": 0.2,
-        "left_paw_err_max_cm": 0.3,
+        "left_paw_err_max_cm": 0.6,
         "left_wrist_flex_max": 70.0,
         "reach_max": 0.999,
         "wrist_want_over_max": 0.6,
-        "clamped_frames": 3,
+        "clamped_frames": 4,
         "knee_max": 94.3,
         "foot_err_max_cm": 0.0
       }
@@ -658,25 +658,25 @@
       "contact": 23,
       "contact_time": 0.76667,
       "contact_point_blender": [
-        -0.6702,
-        0.1702,
-        0.5207
+        -0.5378,
+        0.1142,
+        0.591
       ],
       "contact_point_gltf": [
-        -0.6702,
-        0.5207,
-        -0.1702
+        -0.5378,
+        0.591,
+        -0.1142
       ],
       "metrics": {
-        "wrist_flex_max": 67.7,
-        "wrist_dev_max": 30.0,
+        "wrist_flex_max": 67.6,
+        "wrist_dev_max": 29.7,
         "forearm_twist_max": 84.0,
         "grip_err_max_cm": 0.6,
-        "left_paw_err_max_cm": 0.4,
-        "left_wrist_flex_max": 67.6,
+        "left_paw_err_max_cm": 0.5,
+        "left_wrist_flex_max": 70.0,
         "reach_max": 1.019,
         "wrist_want_over_max": 0,
-        "clamped_frames": 1,
+        "clamped_frames": 2,
         "knee_max": 91.8,
         "foot_err_max_cm": 0.0
       }
@@ -691,24 +691,24 @@
       "contact": 22,
       "contact_time": 0.73333,
       "contact_point_blender": [
-        -0.4,
-        0.4197,
-        0.3615
+        -0.3602,
+        0.3239,
+        0.4831
       ],
       "contact_point_gltf": [
-        -0.4,
-        0.3615,
-        -0.4197
+        -0.3602,
+        0.4831,
+        -0.3239
       ],
       "metrics": {
         "wrist_flex_max": 70.0,
         "wrist_dev_max": 30.0,
-        "forearm_twist_max": 82.4,
+        "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.1,
-        "left_paw_err_max_cm": 3.2,
+        "left_paw_err_max_cm": 2.3,
         "left_wrist_flex_max": 70.0,
         "reach_max": 0.982,
-        "wrist_want_over_max": 0.4,
+        "wrist_want_over_max": 0.1,
         "clamped_frames": 5,
         "knee_max": 91.8,
         "foot_err_max_cm": 0.0
@@ -724,25 +724,25 @@
       "contact": 23,
       "contact_time": 0.76667,
       "contact_point_blender": [
-        -0.2195,
-        -0.4005,
-        0.7007
+        -0.1475,
+        -0.264,
+        0.6584
       ],
       "contact_point_gltf": [
-        -0.2195,
-        0.7007,
-        0.4005
+        -0.1475,
+        0.6584,
+        0.264
       ],
       "metrics": {
-        "wrist_flex_max": 67.7,
+        "wrist_flex_max": 56.1,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.6,
-        "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 70.0,
+        "left_paw_err_max_cm": 0.2,
+        "left_wrist_flex_max": 69.6,
         "reach_max": 1.02,
         "wrist_want_over_max": 0.8,
-        "clamped_frames": 1,
+        "clamped_frames": 2,
         "knee_max": 98.7,
         "foot_err_max_cm": 0.0
       }
@@ -757,22 +757,22 @@
       "contact": 24,
       "contact_time": 0.8,
       "contact_point_blender": [
-        -0.1996,
-        -0.1398,
-        0.9508
+        -0.1592,
+        -0.03,
+        0.8416
       ],
       "contact_point_gltf": [
-        -0.1996,
-        0.9508,
-        0.1398
+        -0.1592,
+        0.8416,
+        0.03
       ],
       "metrics": {
         "wrist_flex_max": 69.7,
         "wrist_dev_max": 30.0,
-        "forearm_twist_max": 84.4,
+        "forearm_twist_max": 83.9,
         "grip_err_max_cm": 3.3,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 69.9,
+        "left_wrist_flex_max": 69.4,
         "reach_max": 1.109,
         "wrist_want_over_max": 0,
         "clamped_frames": 0,
@@ -790,23 +790,23 @@
       "contact": 24,
       "contact_time": 0.8,
       "contact_point_blender": [
-        -0.1867,
-        -0.1147,
-        0.2748
+        -0.1194,
+        -0.0737,
+        0.4119
       ],
       "contact_point_gltf": [
-        -0.1867,
-        0.2748,
-        0.1147
+        -0.1194,
+        0.4119,
+        0.0737
       ],
       "metrics": {
         "wrist_flex_max": 69.3,
-        "wrist_dev_max": 30.0,
+        "wrist_dev_max": 29.3,
         "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 0.9,
+        "grip_err_max_cm": 0.2,
         "left_paw_err_max_cm": 0.1,
         "left_wrist_flex_max": 70.0,
-        "reach_max": 1.031,
+        "reach_max": 1.007,
         "wrist_want_over_max": 0.1,
         "clamped_frames": 0,
         "knee_max": 94.1,
@@ -823,25 +823,25 @@
       "contact": 27,
       "contact_time": 0.9,
       "contact_point_blender": [
-        -0.099,
-        -0.48,
-        0.2003
+        -0.0787,
+        -0.3588,
+        0.3027
       ],
       "contact_point_gltf": [
-        -0.099,
-        0.2003,
-        0.48
+        -0.0787,
+        0.3027,
+        0.3588
       ],
       "metrics": {
-        "wrist_flex_max": 67.7,
+        "wrist_flex_max": 64.3,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 2.0,
-        "left_paw_err_max_cm": 3.2,
-        "left_wrist_flex_max": 69.8,
+        "left_paw_err_max_cm": 1.8,
+        "left_wrist_flex_max": 70.0,
         "reach_max": 1.065,
         "wrist_want_over_max": 0,
-        "clamped_frames": 2,
+        "clamped_frames": 3,
         "knee_max": 124.1,
         "foot_err_max_cm": 0.0
       }
@@ -870,15 +870,15 @@
         }
       },
       "metrics": {
-        "wrist_flex_max": 69.4,
+        "wrist_flex_max": 68.8,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.1,
-        "left_paw_err_max_cm": 3.4,
+        "left_paw_err_max_cm": 3.5,
         "left_wrist_flex_max": 69.1,
         "reach_max": 0.991,
         "wrist_want_over_max": 1.3,
-        "clamped_frames": 3,
+        "clamped_frames": 4,
         "knee_max": 116.4,
         "foot_err_max_cm": 0.0
       }
@@ -3571,81 +3571,81 @@
           "frame": 15,
           "time": 0.5,
           "hand_R_gltf": [
-            -0.4002,
-            0.6176,
-            0.0396
+            -0.2696,
+            0.4835,
+            0.0788
           ],
           "hand_L_gltf": [
-            -0.3981,
-            0.6936,
-            0.0869
+            -0.2658,
+            0.5402,
+            0.1097
           ]
         },
         "look_umpire": {
           "frame": 25,
           "time": 0.83333,
           "hand_R_gltf": [
-            -0.4002,
-            0.6216,
-            0.0462
+            -0.2668,
+            0.4903,
+            0.088
           ],
           "hand_L_gltf": [
-            -0.3981,
-            0.6975,
-            0.0935
+            -0.2629,
+            0.547,
+            0.1189
           ]
         },
         "mark": {
           "frame": 41,
           "time": 1.36667,
           "hand_R_gltf": [
-            -0.4002,
-            0.6296,
-            0.0596
+            -0.2665,
+            0.4972,
+            0.0946
           ],
           "hand_L_gltf": [
-            -0.3981,
-            0.7056,
-            0.1069
+            -0.2626,
+            0.5538,
+            0.1254
           ]
         },
         "look_field": {
           "frame": 61,
           "time": 2.03333,
           "hand_R_gltf": [
-            -0.4002,
-            0.6177,
-            0.0396
+            -0.2696,
+            0.4835,
+            0.0788
           ],
           "hand_L_gltf": [
-            -0.3981,
-            0.6936,
-            0.0868
+            -0.2658,
+            0.5402,
+            0.1097
           ]
         },
         "ready": {
           "frame": 89,
           "time": 2.96667,
           "hand_R_gltf": [
-            -0.4002,
-            0.6177,
-            0.0396
+            -0.2696,
+            0.4835,
+            0.0788
           ],
           "hand_L_gltf": [
-            -0.3981,
-            0.6936,
-            0.0868
+            -0.2658,
+            0.5402,
+            0.1097
           ]
         }
       },
       "metrics": {
-        "wrist_flex_max": 66.8,
+        "wrist_flex_max": 69.4,
         "wrist_dev_max": 26.7,
-        "forearm_twist_max": 84.4,
-        "grip_err_max_cm": 0.1,
+        "forearm_twist_max": 83.5,
+        "grip_err_max_cm": 0.8,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 67.9,
-        "reach_max": 0.936,
+        "left_wrist_flex_max": 58.0,
+        "reach_max": 1.025,
         "wrist_want_over_max": 0,
         "clamped_frames": 0,
         "knee_max": 91.8,
@@ -3664,40 +3664,40 @@
           "frame": 7,
           "time": 0.23333,
           "hand_R_gltf": [
-            -0.4003,
-            0.6179,
-            0.0395
+            -0.2702,
+            0.4831,
+            0.0799
           ],
           "hand_L_gltf": [
-            -0.3639,
-            0.6863,
-            0.0845
+            -0.2668,
+            0.5398,
+            0.1106
           ]
         },
         "back": {
           "frame": 35,
           "time": 1.16667,
           "hand_R_gltf": [
-            -0.4003,
-            0.618,
-            0.0395
+            -0.2697,
+            0.4836,
+            0.0789
           ],
           "hand_L_gltf": [
-            -0.3639,
-            0.6863,
-            0.0845
+            -0.2659,
+            0.5402,
+            0.1097
           ]
         }
       },
       "metrics": {
-        "wrist_flex_max": 39.3,
-        "wrist_dev_max": 27.3,
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 29.2,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 41.5,
-        "reach_max": 0.877,
-        "wrist_want_over_max": 0.2,
+        "left_wrist_flex_max": 69.1,
+        "reach_max": 1.003,
+        "wrist_want_over_max": 0.4,
         "clamped_frames": 0,
         "knee_max": 91.8,
         "foot_err_max_cm": 0.0

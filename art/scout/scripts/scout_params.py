@@ -123,3 +123,10 @@ COL = dict(
     snow='#F2EBE8', brown='#0A0805',
 )
 PALETTE_ORDER = ['fur', 'inner', 'dark', 'catch', 'frame', 'strings', 'grip', 'wood', 'fur_shade', 'outline']
+
+# The cricket bat is scaled about the grip centre (hand_R_prop). At 1.0 it is 0.885 m (an adult bat): too long for
+# Scout, whose crouched shoulders are at 0.73 m; the toe could not rest by his back foot with the paws at his hip.
+# At 0.68 it is 0.60 m, a junior size (Nelson 2026-10-26: the toe of the bat on the toes, the hands by the front
+# thigh). The Sixes kit bat (smash/kit3d.js buildBat) must use the same scale.
+BAT_SCALE = 0.68
+
