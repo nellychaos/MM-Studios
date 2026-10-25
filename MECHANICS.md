@@ -311,6 +311,37 @@ Branch `smash-gaits`. Visual only. `node tools/mechanics/smash/jitter.mjs --seco
 
 What changed (render3d.js updatePlayer): the walk and run facing reads the ground velocity through a 0.12 s low-pass; outside strokes, dives, the run_turn and the slide, the facing turns on a critically damped spring (14 rad/s) with a top rate of 9 rad/s and a top change of rate of 60 rad/s2, and it takes over at the rate the stroke left. A fast turn now spreads over a few more frames (sprint's turn per frame p90 is higher for that reason). Contact gaps: within 0.01 m of before (raw), warp unchanged. Not changed: the racquet's turn against the body while walking (p90 about 530 to 600 deg/s) comes from the clip and the arm hold, not the facing.
 
+## Camera pass, both games (2026-10-25, Nelson: "fix the camera work across all elements of play, especially seeing the whole field in cricket, and knowing whether to run or not after making a shot")
+
+Branch `camera`: react 0798822 with main 34fff92 merged in (d01c53e), then d08276e (Sixes) and 7a524e1 (Smash). Visual only: no sim, no ranked replay change. Sixes targetCam and the presets stay the Grok rule (placement.test passes).
+
+### Sixes (`tools/mechanics/sixes/camera.mjs --shots`: the demo bot plays round the wicket, aim 0 to 165 deg either side)
+"Read" = seconds from contact until the ball, its fielder and the striker's crease are all in frame (8 percent margin) for 0.25 s.
+
+| Desktop, 90 s | Before | After |
+|---|---|---|
+| Read, in front of square (median) | 0.12 s | 0.06 s |
+| Read, square | 0.38 s | 0.42 s |
+| Read, behind the wicket | never (4 of 5) | 0.02 s (a cut) |
+| Ball out of frame, first 2 s after contact (p90) | 66 percent | 0 |
+| Field seen before the release (most) | 20 percent | 100 percent (the over's first ball) |
+| Aim turn after contact, p90 / max | 17 / 140 deg/s | 11 / 81 deg/s |
+| Aim jerk after contact, p90 | 128 | 43 |
+
+Phone (390 x 844): before, 2 drives and 2 square shots never read; after, every zone within 0.45 s. The other presets (high, side, broadcast, top): behind the wicket was never readable in 3 of the balls on side and broadcast; after, 0.01 to 0.02 s; the ball is never out of frame. Reduce motion: the camera never moves (eye and aim 0), it only cuts.
+
+What changed (main.js, ahead of targetCam):
+- readCam: after contact it frames the ball, where it will be fielded, the fielder who fields it and both creases on any screen shape. A drive that the batting view's own pull-out already shows keeps that view. Behind the wicket (past 115 deg from straight; 75 on a tall screen) it cuts to the far end, high, looking back at the batter, as television cuts to the wide shot.
+- overviewCam: the first ball of each over and a new field open on the whole field for 1.2 s of the pre-roll, then a cut to the run-up. Hold F before the release to see it.
+- The move: a critically damped spring with top speeds (the eye 45 m/s, or 1.2 times its distance a second in the read views; the aim 0.8 rad/s; the fov 60 deg/s). It was an exponential ease, which starts at its top speed (221 m/s, 3 m in the first frame of the pull-out).
+- Reduce motion: a change of view is a cut, and the read views hold where they cut to.
+- The keeper view (a ball through to the keeper) is unchanged. A nick or an edge is a hit, so it gets the far-end cut. Sixes has no in-game replay.
+
+### Smash (`tools/mechanics/smash/camera.mjs`, 60 s per camera)
+Share of rally frames with a player out of frame, before to after: Broadcast desktop 0 to 0; Broadcast phone 13 to 3 percent (camera.js: a tall screen at least 50 deg across, was 42); Follow phone 28 to 1 (follows Scout across more); Low 40 to 2 (lob 56 to 0; 6 m further back); Side 12 to 0 (further out); Top 27 to 0 (wider). The ball was in frame in every phase on Broadcast and Follow. Not changed: the change of ends' 180 deg orbit (about 2.2 s, peak about 120 deg/s; a cut under Reduce motion), during which the players walk out of frame for part of the turn.
+
+Frames: `camera/` in the notes folder.
+
 ## Candidates (Smash, measured in memory; nothing changed)
 
 `node tools/mechanics/smash/candidate.js surfaces` (also `surfacesHalf`, `serveSpin`). Last run 2026-10-22:
