@@ -149,7 +149,7 @@
   // shape. overviewCam opens the first ball of each over and a ball whose field has changed (and holds while F is held before the release): the whole field from above,
   // then a cut back to the batting view for the run-up. The camera moves on a critically damped spring (frame()): it starts and stops at rest
   const CAM_W = { base: 6, read: 7.5 }, CAM_MAX = { eye: 45, eyeK: 1.2, tgt: 60, aim: 0.8, fov: 60 }; // the camera spring (rad/s): the batting views, the read view after contact; the top speeds (eye m/s, or eyeK x its distance to the target per s when high and far; target m/s; the aim's turn rad/s; fov deg/s)
-  const READ = { behindDeg: 115, behindDegTall: 75, front: 34, behind: 48, tallUp: 14, fov: 50, margin: 0.12, dMin: 18, dMax: 150 }; // pitch below level (deg) in front of square and behind it, the fov, the frame margin, the distance limits (m)
+  const READ = { behindDeg: 115, behindDegTall: 75, front: 34, behind: 70, tallUp: 8, fov: 50, margin: 0.12, dMin: 18, dMax: 150 }; // pitch below level (deg) in front of square and behind it, the fov, the frame margin, the distance limits (m)
   function frameOn(pts, az, pitch, fov) { // the eye, target and fov that put every point in frame, looking along azimuth az (a unit [x, y]) and down by pitch
     const cp = Math.cos(pitch), f = [az[0] * cp, az[1] * cp, -Math.sin(pitch)], r = norm(cross([0, 0, 1], f)), u = cross(f, r);
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of pts) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
@@ -166,19 +166,28 @@
     const F = S.fielders || [], near = q => F.reduce((m, f, i) => (i && (!m || Math.hypot(f.x - q[0], f.y - q[1]) < Math.hypot(m.x - q[0], m.y - q[1])) ? f : m), null);
     const a = plan && plan.actor >= 0 && F[plan.actor] ? F[plan.actor] : near(end);
     const dir = plan && plan.ball ? Math.atan2(end[0], -(end[1] - C.stumpsY)) : Math.atan2(B.vx, -B.vy), behind = Math.abs(dir) > (W < H ? READ.behindDegTall : READ.behindDeg) * Math.PI / 180; // from straight: past this, the far-end view (a tall screen takes square too: a crane to frame point and the crease was long and fast)
-    const pts = [[B.x, B.y, Math.min(12, Math.max(0.3, B.z))], [end[0], end[1], 0.3], [0, C.stumpsY, 0.6], [0, -C.stumpsY, 0.6]]; if (a) pts.push([a.x, a.y, 1.2]);
+    const pts = [[B.x, B.y, Math.min(12, Math.max(0.3, B.z))], [end[0], end[1], 0.3], [0, C.stumpsY, 0.6]]; if (a) pts.push([a.x, a.y, 1.2]);
+    if (!(G.camReadS === S ? G.camBehind : behind)) pts.push([0, -C.stumpsY, 0.6]); // the far crease too, in front of square (behind the wicket it would put the camera 20 m higher)
     if (G.camReadS !== S && (plan && plan.ball || S.tick - S.hit.tick > 0.05 * C.hz)) { G.camReadS = S; G.camBehind = behind; G.camSolved = false; } else if (G.camReadS !== S) return null; // the side of the wicket is chosen once, at contact: the view does not swap mid-play
     if (!G.camSolved && !G.camBehind) { const g = targetCam(); if (pts.every(q => viewHas(g, q, 0.1))) return null; G.camSolved = true; } // the batting view's own pull-out already shows it all: no move (most drives); once it does not, the read view holds
-    // behind the wicket: a cut (frame()) to the far end, high, looking back at the batter, as television cuts to the wide shot; a turn or a
-    // crane from behind the batter took 1.5 s and swung the view
-    const az = presetAz(p), t = G.camBehind ? frameOn(pts, [0, 1, 0], (READ.behind + tallUp()) * Math.PI / 180, readFov()) : frameOn(pts, az, (READ.front + tallUp()) * Math.PI / 180, readFov());
+    // behind the wicket: a cut (frame()) to a high view along the batting view's own direction, looking down at the batter's end, so the
+    // bowler stays up the screen and the keeper down it (Nelson 2026-10-26: the far-end view "reverses 180 degrees, which is a bit
+    // disorienting"; a crane from behind the batter took 1.5 s)
+    const az = presetAz(p), t = frameOn(pts, az, Math.min(80, (G.camBehind ? READ.behind : READ.front) + tallUp()) * Math.PI / 180, readFov());
     t._read = true; t._behind = G.camBehind; t._pwr = shotCamPower(S); return t; }
   function overviewCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || S.hit || p.top || C.nets || S.phase !== 'runup') return null;
     const pr = window.__preRoll, inPre = pr && pr.S === S && pr.left > 0, opened = G.overviewS === S && inPre && pr.dur - pr.left < 1.2; // the opening view: the first 1.2 s of the pre-roll
     if (!opened && !G.fieldKey) return null;
     const pts = (S.fielders || []).map(f => [f.x0 ?? f.x, f.y0 ?? f.y, 1]).concat([[0, C.stumpsY, 0.6], [0, -C.stumpsY, 0.6]]);
     const t = frameOn(pts, presetAz(p), 58 * Math.PI / 180, readFov()); t._overview = true; return t; }
-  const camWant = () => keeperCam() || readCam() || overviewCam() || targetCam(); // the view the camera goes to
+  // settleCam: once a ball has been dead for SETTLE_S, back to the batting view (Nelson 2026-10-26: "the camera got stuck in overhead after
+  // a four": the read view stayed up until the next ball was asked for). The Grok rule's pull-out after a hit stays its own; this is the
+  // batting view as targetCam gives it before a hit
+  const SETTLE_S = 1.6;
+  function settleCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || !S.hit || S.phase !== 'done' || C.nets) return null;
+    if (G.camDoneS !== S) { G.camDoneS = S; G.camDoneT = performance.now(); } if (performance.now() - G.camDoneT < SETTLE_S * 1000) return null;
+    const t = W < H && !p.top ? { eye: [p.eye[0], p.eye[1] + (p.id === 'side' ? -4 : 9), p.eye[2] + 3.5], tgt: p.tgt.slice(), fov: p.fov + 6 } : { eye: p.eye.slice(), tgt: p.tgt.slice(), fov: p.fov }; t._settle = true; return t; }
+  const camWant = () => keeperCam() || settleCam() || readCam() || overviewCam() || targetCam(); // the view the camera goes to
   function snapCam() { const t = camWant(); cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; camBasis(); }
   // map a screen drag to a world ground direction around the batter (camera-relative, works for every preset)
   function dragToWorld(dx, dy) { const ox = C.batX + G.shift, oy = C.stumpsY - 1; const s0 = proj(ox, oy, 0).slice(), s1 = proj(ox + 1, oy, 0).slice(), s2 = proj(ox, oy - 1, 0).slice();
@@ -343,11 +352,12 @@
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
     if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
     if (n >= C.maxStepsPerFrame) acc = 0; else if (!menuBlock && !holdScene) acc += (0.5 * dt - acc) * 0.2; G.perfSteps = n; // steady steps: the remainder eases to the middle of a tick, so frame-clock noise no longer gives 3, 5, 3, 5 ticks a frame at 60 Hz (the ball and runners moved unevenly). Same ticks at the same pace (never more than half a tick from the clock)
-    const tc = camWant(), view = tc._keeper ? 'keeper' : tc._behind ? 'behind' : tc._read ? 'read' : tc._overview ? 'overview' : 'base', reduce = document.documentElement.getAttribute('data-mms-motion') === 'reduce';
+    const tc = camWant(), view = tc._keeper ? 'keeper' : tc._settle ? 'settle' : tc._behind ? 'behind' : tc._read ? 'read' : tc._overview ? 'overview' : 'base', reduce = document.documentElement.getAttribute('data-mms-motion') === 'reduce';
     const cut = t => { cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; };
     if (!!tc._keeper !== !!cam.keeper) { cam.keeper = !!tc._keeper; cut(tc); } // the keeper view: a cut in and out (app3d shows the fielders behind the stumps while cam.keeper)
     if (view === 'behind' && cam.view !== 'behind') cut(tc); // behind the wicket: a cut to the far end (readCam); the new ball cuts back
     if ((view === 'overview') !== (cam.view === 'overview')) cut(tc); // the field overview: a cut in and a cut back to the batting view (a crane back down took 2 s and was still moving at the release)
+    if (view === 'settle' && cam.view !== 'settle' && Math.hypot(tc.eye[0] - cam.eye[0], tc.eye[1] - cam.eye[1], tc.eye[2] - cam.eye[2]) > 12) cut(tc); // back to the batting view: a cut from a far view, an ease from a near one
     // Reduce motion (MMStudios.access): cuts, not moves. A change of view is a cut, and the read view and the overview hold where they cut to
     const rv = view === 'base' && G.S.hit ? 'pull' : view; // the batting view's own pull-out after contact counts as a view of its own here
     if (reduce) { if (rv !== cam.rv) { cam.hold = rv !== 'base' && rv !== 'keeper' ? { eye: tc.eye.slice(), tgt: tc.tgt.slice(), fov: tc.fov } : null; cut(cam.hold || tc); } }
