@@ -27,6 +27,8 @@ import { buildScoutMesh, useScoutMesh } from './scout_mesh.js'; import { idlePre
 import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
 import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood, runCycle } from './rig.js'; // the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat, cricketBallFor, cricketBallMaterial, spinMesh, buildStumps as buildKitStumps } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches; // phones: the draw-call budget (STYLE.md section 9: 40)
 import * as SixesPlacement from './ui/placement.js'; window.SixesPlacement = SixesPlacement; // the protected corridor and card spots (main.js, the first match)
 import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
 applyVenueLabels(window.SCOUT_CFG); window.__bowlerPun = bowlerPun; window.__formats = FORMATS; window.__getFormat = getFormat;
@@ -117,8 +119,9 @@ const hzTrack = { S: null, tick: 0, hz: 0, v: 0 }; // v26 shuffle velocity for t
 const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball); window.__ballMesh = ball; // for the checks (tools/live_fixes_check.mjs throws)
 // v27.2 x-ray (as Smash 63383ec): where Scout or anyone stands between the camera and the ball, a see-through ball with a dark rim shows
 // through, so the ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
+const xrayShells = []; // phones: shown only while a rabbit stands between the camera and the ball (ballBlocked); desktop: always (they draw only where the ball is hidden)
 { const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));
-    m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); };
+    m.scale.setScalar(scale); m.renderOrder = order; m.frustumCulled = false; ball.add(m); xrayShells.push(m); };
   xray(0x0a0805, 0.55, 1.3, 10); xray(0xf2ebe8, 0.7, 1.0, 11); }
 const ballDeco = decorateBall(THREE, ball, { color: null, outline: CRICKET_BALL.red.outline }); const seam = { rotation: new THREE.Euler(), material: { color: new THREE.Color() } }; // the old seam ring is gone (the texture carries the seam)
 const ballShadow = blob(0.22, 0.85); scene.add(ballShadow);
@@ -142,6 +145,13 @@ window.__netsSetMachine = on => { netsMachine.visible = !!on; };
 let scoutShadow = null; const _shv = new THREE.Vector3(); const stumps = createStumps(THREE, scene, C0, t3, toon); window.__stumps = stumps;
 // the bowler's-end stumps: the kit set, static (the striker's end above keeps its physics for the bowled clatter). The kit is Y-up.
 const farStumps = buildKitStumps(THREE); farStumps.group.rotation.x = Math.PI / 2; farStumps.group.position.copy(t3(0, -C0.stumpsY, 0)); scene.add(farStumps.group); if (matchMedia('(pointer: coarse)').matches) farStumps.group.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.BackSide) o.visible = false; });
+// phones: the far stumps and bails as one mesh (5 draw calls -> 1); vertex colours carry the stump and bail colours. They never move
+if (PHONE) { farStumps.group.updateMatrixWorld(true); const inv = farStumps.group.matrixWorld.clone().invert(), parts = []; let mat0 = null;
+  farStumps.group.traverse(o => { if (!o.isMesh || !o.visible) return; const g = o.geometry.clone(); g.applyMatrix4(inv.clone().multiply(o.matrixWorld));
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); const n = g.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color;
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(g); mat0 = mat0 || o.material; o.visible = false; });
+  const merged = parts.length ? mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g)) : null;
+  if (merged && mat0) { const m = mat0.clone(); m.color.setRGB(1, 1, 1); m.vertexColors = true; const mesh = new THREE.Mesh(merged, m); mesh.name = 'far_stumps_merged'; farStumps.group.add(mesh); } }
 function bootActors() {
   fieldDir = createFieldDirector(scene, C0, Sim, t3, playerBlob); window.__fieldDir = fieldDir;
   castDir = createCastDirector(scene, C0, t3, playerBlob); window.__castDir = castDir;
@@ -168,7 +178,7 @@ function strokeClip(sw, hx) { // the clip for a swing: the sim's grammar cell, e
   let n = STROKE_CLIP[sw.gram]; if (!n) { const aim = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; n = hx < 0 ? (aim < -40 ? 'pull' : aim > 40 ? 'cut' : 'bpunch') : sw.loft > 0.5 ? 'slog' : aim > 25 ? 'cover_drive' : aim < -25 ? 'ondrive' : 'straight'; }
   return hasClip(batter, n) ? n : 'cover_drive'; }
 function setBat(id) { if (!batter || !batter.socket || id === batKey) return; batKey = id; if (batter.bat) { batter.socket.remove(batter.bat); batter.bat.userData.dispose(); }
-  batter.bat = buildKitBat(THREE, id, { lod: matchMedia('(pointer: coarse)').matches ? 'lo' : 'hi' }); batter.socket.add(batter.bat); }
+  batter.bat = buildKitBat(THREE, id, { lod: PHONE ? 'lo' : 'hi', outline: !PHONE }); batter.socket.add(batter.bat); } // phones: no bat outline (the draw-call budget; a few pixels wide there)
 const _cp = new THREE.Vector3(), runSt = { state: null, t0: 0, heading: Math.PI / 2, S: null, turn: null, off: null, offT: 0 };
 // the striker running: run_bat at the run's speed; run_turn when the run turns (the clip turns Scout 180 degrees in the air and its last
 // frame is run_bat frame 0 the other way, so the heading flips only when the clip ends); run_slide_bat when the sim dives him for the line
@@ -420,6 +430,13 @@ function lodFielders() { if (!fieldDir || !fieldDir.team) return; if (!_olCache)
     if (!_fr.intersectsSphere(_sph)) { g.visible = false; cu++; return; } const far = innerHeight * 1.4 / (2 * camera.position.distanceTo(_sph.center) * Math.tan(camera.fov * Math.PI / 360)) < 44; /* under 44 px tall on screen (30 m in the batting view, as before); the wide views after a shot drew outlines on 20 px fielders and a phone went to 48 draw calls (budget 47) */ for (const o of _olCache[i]) o.visible = !far; if (far) no++; });
   window.__lodStats.culled = cu; window.__lodStats.noOutline = no; }
 function applyFmt(vid) { if (fmtApplied === vid || !bowlerDir || !castDir) return; fmtApplied = vid; const F = getFormat(vid); bowlerDir.setFormat(F); castDir.setFormat(F); setKit(scene, F.kit.fielder); const spec = cricketBallFor(GROUND_OF[vid] || 'mcg', F.format); ball.material.dispose(); ball.material = cricketBallMaterial(THREE, spec); ballDeco.setOutline(CRICKET_BALL[spec.colour === 'white' ? 'white' : 'red'].outline); }
+// is a rabbit between the camera and the ball? Each drawn rig as an upright capsule (0 to 2.2 m, radius 0.45 m) against the sight line, Z-up world
+const _bb = { h: new THREE.Vector3() };
+function ballBlocked() { const c = camera.position, b = ball.position, dx = b.x - c.x, dy = b.y - c.y, dz = b.z - c.z, L2 = dx * dx + dy * dy, L = Math.sqrt(L2 + dz * dz); if (L < 0.3 || L2 < 1e-9) return false;
+  for (const R of window.__rigs || []) { let vis = true; for (let o = R.holder; o; o = o.parent) if (!o.visible) { vis = false; break; } if (!vis) continue;
+    const h = R.holder.getWorldPosition(_bb.h), t = Math.max(0, Math.min(1, ((h.x - c.x) * dx + (h.y - c.y) * dy) / L2)); if (t * L > L - 0.2) continue; // in front of the ball, not behind it
+    const px = c.x + dx * t - h.x, py = c.y + dy * t - h.y, z = c.z + dz * t; if (px * px + py * py < 0.45 * 0.45 && z > 0 && z < 2.2) return true; }
+  return false; }
 // ---------- frame ----------
 window.__render3d = (G, cam, C) => {
   if (!scout || !fieldDir || !castDir) return;
@@ -481,6 +498,7 @@ window.__render3d = (G, cam, C) => {
     if (S.phase === 'done' && S.result && venue3._cheer !== S) { venue3._cheer = S; if (/FOUR|SIX/.test(S.result.how || '')) venue3.cheer(1); else if (S.result.out && !C.nets) venue3.cheer(0.8); } }
   else if (window.__netsFade) window.__netsFade(camera);
   if (!NETS) lodFielders();
+  if (PHONE) { const on = showBall && ballBlocked(); for (const m of xrayShells) m.visible = on; } // the x-ray only while a rabbit hides the ball
   renderer.info.autoReset = false; renderer.info.reset(); // count both passes (__r3info is the whole frame)
   syncBlobs();
   if (venue3) { renderer.render(venueScene, venueCam); renderer.autoClear = false; renderer.render(scene, camera); renderer.autoClear = true; }

@@ -29,7 +29,7 @@
   "phone": {
    "p95": 34,
    "unevenPct": 3,
-   "callsMax": 47,
+   "callsMax": 40,
    "longTasksOver50": 0,
    "to3d": 3000,
    "firstBall": 4000

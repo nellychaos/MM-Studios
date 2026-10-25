@@ -7,10 +7,20 @@ import { castMaterials, rigTouch } from './rig.js';
 const bodyOf = R => { let b = null; R.root.traverse(o => { if (!b && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) b = o; }); return b; };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// the keeper's gloves: team blue (fielders.js TEAM) on handL and handR, a little past the wrist, with the outline on desktop
+// the keeper's gloves: team blue (fielders.js TEAM) on handL and handR, a little past the wrist, with the outline on desktop.
+// Phones: both gloves as one skinned mesh on the body's skeleton (2 draw calls -> 1, the draw-call budget), the same size and place
 export function keeperGloves(R, colour = 0x2f5fd8, shade = 0x1f3f95) {
   const M = castMaterials(), geo = new THREE.SphereGeometry(0.052, 10, 8), mat = M.toon(null); mat.color.setHex(colour);
-  const out = [];
+  const out = [], body = rigTouch() ? bodyOf(R) : null;
+  if (body && body.skeleton) { const sk = body.skeleton, local = new THREE.Matrix4().compose(V(0, 0.07, 0.015), new THREE.Quaternion(), V(1, 1.1, 0.85)), parts = [], SI = [], SW = [];
+    for (const s of ['L', 'R']) { const i = sk.bones.findIndex(b => b.name === 'hand' + s); if (i < 0) continue;
+      const g = geo.clone(); g.applyMatrix4(body.bindMatrixInverse.clone().multiply(sk.boneInverses[i].clone().invert()).multiply(local)); // into the body's bind space, on that paw
+      for (let k = 0; k < g.attributes.position.count; k++) { SI.push(i, 0, 0, 0); SW.push(1, 0, 0, 0); } parts.push(g); }
+    if (parts.length === 2) { const g = new THREE.BufferGeometry(), P = [], N = [], I = []; let base = 0;
+      for (const p of parts) { P.push(...p.attributes.position.array); N.push(...p.attributes.normal.array); for (let k = 0; k < p.index.count; k++) I.push(p.index.getX(k) + base); base += p.attributes.position.count; }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4));
+      const m = new THREE.SkinnedMesh(g, mat); m.name = 'keeper_gloves'; m.frustumCulled = false; m.bind(sk, body.bindMatrix); body.parent.add(m); out.push(m); return out; } }
   for (const s of ['L', 'R']) { const b = R.bones['hand' + s]; if (!b) continue; const g = new THREE.Mesh(geo, mat); g.position.set(0, 0.07, 0.015); g.scale.set(1, 1.1, 0.85); g.frustumCulled = false;
     if (!rigTouch()) { const h = new THREE.Mesh(geo, M.hull); h.scale.setScalar(1.12); g.add(h); } b.add(g); out.push(g); }
   return out;

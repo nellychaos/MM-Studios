@@ -7,15 +7,18 @@ export function createStumps(THREE, scene, C0, t3, toon) {
   const stGeo = new THREE.CylinderGeometry(R, R * 0.9, L, 8); stGeo.rotateX(Math.PI / 2); // axis = local z
   const bailGeo = new THREE.CylinderGeometry(0.008, 0.008, hw + 0.01, 6); bailGeo.rotateZ(Math.PI / 2); // axis = local x
   const bodies = [];
+  // phones: the three stumps and the two bails as two instanced meshes (5 draw calls -> 2, the budget); each body keeps a plain Object3D for its pose
+  const inst = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? { stump: new THREE.InstancedMesh(stGeo, mat, 3), bail: new THREE.InstancedMesh(bailGeo, bailMat, 2), n: { stump: 0, bail: 0 } } : null;
+  if (inst) for (const k of ['stump', 'bail']) { inst[k].frustumCulled = false; inst[k].instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(inst[k]); }
   // the kit look (art/kit/KIT.md): a thin dark hull outline on every stump and bail (SIXES-SPEC layer L0)
   const line = new THREE.MeshBasicMaterial({ color: 0x5a4a32, side: THREE.BackSide }); line.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.0022;'); };
-  const mk = (geo, m, len, axis, kind) => { const mesh = new THREE.Mesh(geo, kind === 'bail' ? bailMat : mat); mesh.castShadow = true; if (!(typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches)) mesh.add(new THREE.Mesh(geo, line)); /* phones: no outline (draw calls) */ scene.add(mesh);
-    const b = { mesh, m, len, axis, kind, p: new V3(), v: new V3(), w: new V3(), q: new Q(), I: m * len * len / 12, rest: { p: new V3(), q: new Q() }, free: false, wake: 0 }; bodies.push(b); return b; };
+  const mk = (geo, m, len, axis, kind) => { const mesh = inst ? new THREE.Object3D() : new THREE.Mesh(geo, kind === 'bail' ? bailMat : mat); mesh.castShadow = true; if (!inst) { mesh.add(new THREE.Mesh(geo, line)); scene.add(mesh); } /* phones: instanced, no outline (draw calls) */
+    const b = { mesh, slot: inst ? inst.n[kind]++ : -1, m, len, axis, kind, p: new V3(), v: new V3(), w: new V3(), q: new Q(), I: m * len * len / 12, rest: { p: new V3(), q: new Q() }, free: false, wake: 0 }; bodies.push(b); return b; };
   const sy = C0.stumpsY; const rest = t3(0, sy, 0);
   const st = [-1, 0, 1].map(i => { const b = mk(stGeo, 0.65, L, new V3(0, 0, 1), 'stump'); b.rest.p.set(rest.x + i * hw, rest.y, L / 2 - 0.0); return b; });
   const bl = [-0.5, 0.5].map(i => { const b = mk(bailGeo, 0.012, hw + 0.01, new V3(1, 0, 0), 'bail'); b.rest.p.set(rest.x + i * hw, rest.y, L + 0.012); return b; });
   function reset() { ext = null; for (const b of bodies) { b.p.copy(b.rest.p); b.q.identity(); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.free = false; b.wake = 0; b.lean = null; sync(b); } fx = null; }
-  function sync(b) { b.mesh.position.copy(b.p); b.mesh.quaternion.copy(b.q); }
+  function sync(b) { b.mesh.position.copy(b.p); b.mesh.quaternion.copy(b.q); if (inst) { b.mesh.updateMatrix(); inst[b.kind].setMatrixAt(b.slot, b.mesh.matrix); inst[b.kind].instanceMatrix.needsUpdate = true; } }
   const h = (a, k) => { let x = Math.imul((a >>> 0) ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(k + 7, 0xC2B2AE35); x ^= x >>> 15; x = Math.imul(x, 0x2C1B3C6D); x ^= x >>> 13; return (x >>> 0) / 4294967296; };
   const tmp = new V3(), tmp2 = new V3(), ax = new V3(), dq = new Q();
   function impulse(b, J, at) { b.free = true; b.v.addScaledVector(J, 1 / b.m); tmp.subVectors(at, b.p).cross(J); b.w.addScaledVector(tmp, 1 / b.I); }
