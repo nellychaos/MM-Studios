@@ -9,6 +9,8 @@ const words = require('./words.js');
 const REPLAY = { smash: require('./replay/smash.js'), sixes: require('./replay/sixes.js') };
 
 const ABANDON_MIN = 30, GRACE_MIN = 15, MAX_INPUT_BYTES = 512 * 1024, MAX_CLUBS = 10, MAX_MEMBERS = 200, BOARD_TOP = 100;
+// open clubs (CLUBS.md): the top ten on a club board, and the joins one player may make in 24 hours
+const CLUB_TOP = 10, CLUB_JOINS_PER_DAY = 6;
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 // ---- small helpers ----
@@ -144,7 +146,16 @@ async function standing(a) {
   const r = await db.one(`select count(*) filter (where rank_key > $4)::int as above, count(*) filter (where rank_key < $4)::int as below, count(*)::int as total
     from attempts where game = $1 and day = $2 and division = $3 and status in ('submitted','verified','abandoned')`, [a.game, a.day, a.division, a.rank_key]);
   const counted = a.status !== 'flagged';
-  return { rank: r.above + 1, total: r.total, percentile: r.total > 1 ? Math.round(100 * r.below / (r.total - 1)) : 100, division: a.division, counted };
+  return { rank: r.above + 1, total: r.total, percentile: r.total > 1 ? Math.round(100 * r.below / (r.total - 1)) : 100, division: a.division, counted,
+    clubs: a.status === 'verified' ? await clubStanding(a) : [] };
+}
+// the rank of a verified attempt on each of its player's open club boards (verified results only, the same division)
+async function clubStanding(a) {
+  const rows = await db.query(`select p.slug, (count(*) filter (where x.rank_key > $4) + 1)::int as rank, count(*)::int as total
+    from club_picks p join club_picks q on q.slug = p.slug
+    join attempts x on x.player_id = q.player_id and x.game = $1 and x.day = $2 and x.division = $3 and x.status = 'verified'
+    where p.player_id = $5 group by p.slug`, [a.game, a.day, a.division, a.rank_key, a.player_id]);
+  return rows.filter(r => Core.clubs.get(r.slug)).map(r => ({ slug: r.slug, name: Core.clubs.get(r.slug).name, rank: r.rank, total: r.total }));
 }
 
 // ---- boards ----
@@ -155,23 +166,35 @@ async function scopeFilter(p, o, params) {
     if (!c) throw new HttpError(404, 'unknown_club', 'No club with that code');
     params.push(c.id); return ` and a.player_id in (select player_id from club_members where club_id = $${params.length})`;
   }
+  if (o.scope === 'open') { params.push(openClub(o.club).slug); return ` and a.player_id in (select player_id from club_picks where slug = $${params.length})`; }
   return '';
 }
 async function board(p, game, o) {
   const g = gameOf(game), day = o.day || today(); await closeStale();
   let division = o.division || '';
   if (g.divisions && !division) { const mine = p && await db.one('select division from attempts where game = $1 and day = $2 and player_id = $3', [g.id, day, p.id]); division = (mine && mine.division) || g.divisions[0].id; }
-  const params = [g.id, day, division], filter = await scopeFilter(p, o, params);
+  const params = [g.id, day, division], filter = await scopeFilter(p, o, params), open = o.scope === 'open', top = open ? CLUB_TOP : BOARD_TOP;
+  // an open club board counts verified results only: the replay check matched (CLUBS.md)
+  const counts = open ? `('verified')` : `('submitted','verified','abandoned')`;
   const rows = await db.query(`select a.player_id, a.rank_key, a.summary, a.status, a.offline, pl.handle, pl.friend_code,
       rank() over (order by a.rank_key desc)::int as rank, (rank() over (order by a.rank_key asc) - 1)::int as below, count(*) over ()::int as total
     from attempts a join players pl on pl.id = a.player_id
-    where a.game = $1 and a.day = $2 and a.division = $3 and a.status in ('submitted','verified','abandoned')${filter}
+    where a.game = $1 and a.day = $2 and a.division = $3 and a.status in ${counts}${filter}
     order by a.rank_key desc, a.submitted_at asc`, params);
   const out = r => ({ rank: r.rank, name: name(r), summary: r.summary, verified: r.status === 'verified', me: !!p && r.player_id === p.id, percentile: r.total > 1 ? Math.round(100 * r.below / (r.total - 1)) : 100 });
   const meIdx = p ? rows.findIndex(r => r.player_id === p.id) : -1;
-  const near = meIdx >= BOARD_TOP ? rows.slice(Math.max(BOARD_TOP, meIdx - 3), meIdx + 4).map(out) : [];
+  const near = meIdx >= top ? rows.slice(Math.max(top, meIdx - 3), meIdx + 4).map(out) : [];
+  const members = open ? (await db.one('select count(*)::int as n from club_picks where slug = $1', [openClub(o.club).slug])).n : undefined;
   return { game: g.id, day, no: Core.daily(g.id).pick(day).no, scope: o.scope || 'today', club: o.club || null, division: division || null,
-    divisions: g.divisions ? g.divisions.map(d => ({ id: d.id, label: d.label })) : null, total: rows.length, rows: rows.slice(0, BOARD_TOP).map(out), near, me: meIdx >= 0 ? out(rows[meIdx]) : null };
+    divisions: g.divisions ? g.divisions.map(d => ({ id: d.id, label: d.label })) : null, total: rows.length, rows: rows.slice(0, top).map(out), near, me: meIdx >= 0 ? out(rows[meIdx]) : null,
+    ...(open ? { name: openClub(o.club).name, members } : {}) };
+}
+// today in each of the player's open clubs, for the "Your clubs" rows under the global board: the top three, your row, the counts
+async function clubBoards(p, game) {
+  const out = [];
+  for (const slug of await mySlugs(p)) { const b = await board(p, game, { scope: 'open', club: slug, division: undefined });
+    out.push({ slug, name: b.name, members: b.members, total: b.total, division: b.division, me: b.me, rows: b.rows.slice(0, 3) }); }
+  return { game: gameOf(game).id, clubs: out };
 }
 // the week: each day earns the percentile you beat (0-100); a week is worth up to 700 per game
 async function week(p, o) {
@@ -203,7 +226,7 @@ async function me(p) {
   }
   const clubs = await db.query('select c.code, c.name from club_members m join clubs c on c.id = m.club_id where m.player_id = $1 order by m.joined_at', [p.id]);
   const nf = await db.one('select count(*)::int as n from friends where player_id = $1', [p.id]);
-  return Object.assign(meOut(p), { today: t, studioStreak: Core.streakFromDays(all, t), games, clubs, friends: nf.n });
+  return Object.assign(meOut(p), { today: t, studioStreak: Core.streakFromDays(all, t), games, clubs, openClubs: await mySlugs(p), friends: nf.n });
 }
 
 // ---- clubs and friends ----
@@ -236,6 +259,36 @@ async function leaveClub(p, cd) {
   await db.query('delete from clubs c where code = $1 and not exists (select 1 from club_members m where m.club_id = c.id)', [cd.toUpperCase()]);
   return { ok: true };
 }
+// ---- open clubs: communities on the approved list (Core.clubs.LIST), up to Core.clubs.MAX each, joins rate limited ----
+function openClub(slug) {
+  const c = Core.clubs.get(slug); if (!c) throw new HttpError(404, 'unknown_club', 'That club is not on the list'); return c;
+}
+// the player's open clubs in the order they joined; a slug taken off the list no longer counts
+const mySlugs = async p => (p ? await db.query('select slug from club_picks where player_id = $1 order by joined_at, slug', [p.id]) : []).map(r => r.slug).filter(s => Core.clubs.get(s));
+async function openClubList(p) {
+  const n = {}; (await db.query('select slug, count(*)::int as n from club_picks group by slug')).forEach(r => { n[r.slug] = r.n; });
+  return { max: Core.clubs.MAX, clubs: Core.clubs.LIST.map(c => ({ slug: c.slug, name: c.name, sport: c.sport, members: n[c.slug] || 0 })), mine: p ? await mySlugs(p) : null };
+}
+async function joinOpenClub(p, slug, body) {
+  const c = openClub(slug), mine = await mySlugs(p), via = body.via === 'link' ? 'link' : 'picker';
+  const done = async () => ({ slug: c.slug, name: c.name, members: (await db.one('select count(*)::int as n from club_picks where slug = $1', [c.slug])).n, mine: await mySlugs(p) });
+  if (mine.includes(c.slug)) return done(); // already in: no change, and not a join for the limit
+  if (mine.length >= Core.clubs.MAX) throw new HttpError(409, 'too_many_clubs', `You can be in ${Core.clubs.MAX} clubs. Leave one first.`);
+  const n = await db.one(`select count(*)::int as n from club_joins where player_id = $1 and at > now() - interval '24 hours'`, [p.id]);
+  if (n.n >= CLUB_JOINS_PER_DAY) throw new HttpError(429, 'slow_down', 'You changed clubs a lot today. Try again tomorrow.');
+  // the count check is in the insert, so two joins at the same moment cannot take a player past the limit
+  const added = await db.one(`insert into club_picks (player_id, slug, via) select $1, $2, $3
+    where (select count(*) from club_picks where player_id = $1 and slug = any($4)) < $5 on conflict do nothing returning slug`, [p.id, c.slug, via, mine, Core.clubs.MAX]);
+  if (!added) throw new HttpError(409, 'too_many_clubs', `You can be in ${Core.clubs.MAX} clubs. Leave one first.`);
+  await db.query('insert into club_joins (player_id, slug) values ($1, $2)', [p.id, c.slug]);
+  await db.query(`delete from club_joins where player_id = $1 and at < now() - interval '2 days'`, [p.id]);
+  return done();
+}
+async function leaveOpenClub(p, slug) {
+  await db.query('delete from club_picks where player_id = $1 and slug = $2', [p.id, String(slug).toLowerCase()]);
+  return { ok: true, mine: await mySlugs(p) };
+}
+
 async function friendsList(p) {
   return { friendCode: p.friend_code, friends: (await db.query('select pl.handle, pl.friend_code from friends f join players pl on pl.id = f.friend_id where f.player_id = $1 order by f.created_at', [p.id])).map(r => ({ name: name(r), code: r.friend_code })) };
 }
@@ -268,11 +321,15 @@ const ROUTES = [
   ['POST', /^daily\/([a-z]+)\/submit$/, async (q, m) => submit(await auth(q.req, true), m[1], q.body)],
   ['POST', /^daily\/([a-z]+)\/leave$/, async (q, m) => leave(await auth(q.req, true), m[1], q.body)],
   ['GET', /^boards\/([a-z]+)$/, async (q, m) => board(await auth(q.req, false), m[1], q.query)],
+  ['GET', /^boards\/([a-z]+)\/clubs$/, async (q, m) => clubBoards(await auth(q.req, true), m[1])],
   ['GET', /^week$/, async (q) => week(await auth(q.req, false), q.query)],
   ['GET', /^clubs$/, async (q) => clubs(await auth(q.req, true))],
   ['POST', /^clubs$/, async (q) => createClub(await auth(q.req, true), q.body)],
   ['POST', /^clubs\/([A-Za-z0-9]{6})\/join$/, async (q, m) => joinClub(await auth(q.req, true), m[1])],
   ['DELETE', /^clubs\/([A-Za-z0-9]{6})\/members\/me$/, async (q, m) => leaveClub(await auth(q.req, true), m[1])],
+  ['GET', /^open-clubs$/, async (q) => openClubList(await auth(q.req, false))],
+  ['POST', /^open-clubs\/([A-Za-z0-9_-]{1,40})$/, async (q, m) => joinOpenClub(await auth(q.req, true), m[1], q.body)],
+  ['DELETE', /^open-clubs\/([A-Za-z0-9_-]{1,40})$/, async (q, m) => leaveOpenClub(await auth(q.req, true), m[1])],
   ['GET', /^friends$/, async (q) => friendsList(await auth(q.req, true))],
   ['POST', /^friends$/, async (q) => addFriend(await auth(q.req, true), q.body)],
   ['DELETE', /^friends\/([A-Za-z0-9]{8})$/, async (q, m) => removeFriend(await auth(q.req, true), m[1])],

@@ -3,7 +3,7 @@
 // Plain JS, no DOM, no dependencies. Browser global: window.MMStudios. Node: require('./mm-studios-core.js').
 // Needs core/games.js loaded first (browser) or next to it (Node).
 (function (root) {
-  const VERSION = '0.3.0';
+  const VERSION = '0.4.0';
   const Games = typeof module !== 'undefined' ? require('./games.js') : root.MMStudiosGames;
 
   // ---- hashing and randomness (bit-identical to the Smash daily and sim) ----
@@ -60,7 +60,7 @@
   function memoryBackend() { const m = new Map(); const fn = (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; fn.map = m; return fn; }
   const readJSON = (be, k, dflt) => { try { const v = be(k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } };
   const writeJSON = (be, k, v) => be(k, v == null ? null : JSON.stringify(v));
-  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g };
+  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs' };
 
   // ---- one-time import of the keys each game used before the platform (old keys are left in place) ----
   const LEGACY = { smash: { daily: 'sm_daily' }, sixes: { streak: 'ss_streak', streakDay: 'ss_streak_day' } };
@@ -235,11 +235,50 @@
     return S;
   }
 
+  // ---- open clubs: a daily board for each community on a short list that Nelson approves (CLUBS.md). No free text, so no
+  // moderation queue. A player is in up to MAX of them; only verified results count on a club board ----
+  // sport: the game whose picker lists the club first ('cricket' Sixes, 'tennis' Smash, 'games' both)
+  const CLUB_LIST = [
+    // the subreddits in launch/CHECKLIST.md
+    { slug: 'r-cricket', name: 'r/Cricket', sport: 'cricket' }, { slug: 'r-cricketgames', name: 'r/CricketGames', sport: 'cricket' },
+    { slug: 'r-tennis', name: 'r/tennis', sport: 'tennis' }, { slug: 'r-10s', name: 'r/10s', sport: 'tennis' },
+    { slug: 'r-webgames', name: 'r/WebGames', sport: 'games' }, { slug: 'r-playmygame', name: 'r/playmygame', sport: 'games' },
+    { slug: 'r-indiegaming', name: 'r/IndieGaming', sport: 'games' }, { slug: 'r-indiedev', name: 'r/IndieDev', sport: 'games' },
+    // proposed cricket and tennis communities (2026-10-25): Nelson checks that each exists before the list ships
+    { slug: 'r-ipl', name: 'r/ipl', sport: 'cricket' }, { slug: 'r-indiancricket', name: 'r/IndianCricket', sport: 'cricket' },
+    { slug: 'r-englandcricket', name: 'r/EnglandCricket', sport: 'cricket' }, { slug: 'r-wta', name: 'r/WTA', sport: 'tennis' },
+  ];
+  const ordinal = n => { const t = n % 100, u = n % 10; return n + (t > 10 && t < 14 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'); };
+  const clubs = {
+    LIST: CLUB_LIST, MAX: 3, SLUG: /^r-[a-z0-9_]{3,21}$/,
+    get: slug => CLUB_LIST.find(c => c.slug === String(slug || '').toLowerCase()) || null,
+    // the picker list: a search on the name, the game's sport first, then the rest in list order
+    find(text, sport) {
+      const s = String(text || '').toLowerCase().replace(/^\/?r\//, '').replace(/[^a-z0-9_]/g, '');
+      const hits = CLUB_LIST.filter(c => !s || c.slug.slice(2).includes(s));
+      return sport ? hits.filter(c => c.sport === sport).concat(hits.filter(c => c.sport !== sport)) : hits;
+    },
+    ordinal,
+    // the best club standing in a server answer ({ clubs: [{ slug, rank, total }] }): the best rank, then the bigger club.
+    // A club board of one player is no news, so it needs at least 2 players
+    best(res) { const cs = ((res && res.clubs) || []).filter(c => c.total > 1 && clubs.get(c.slug)); cs.sort((a, b) => a.rank - b.rank || b.total - a.total); return cs[0] || null; },
+    line: c => (c && clubs.get(c.slug) ? `${ordinal(c.rank)} in ${clubs.get(c.slug).name} today` : ''),
+  };
+
   // ---- social: boards, the week, clubs, friends, links ----
   function social(conn) {
     const q = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    const be = conn.backend, keep = r => { if (r && r.mine) writeJSON(be, KEY.clubs, r.mine.filter(s => clubs.get(s))); return r; };
     const X = {
-      // scope: 'today' | 'friends' | 'club' (with club code). division: Smash 'pro' | 'assisted' (default: your own)
+      // open clubs: the list with member counts ({ clubs, mine, max }). The player's slugs are kept on the device too (myClubs)
+      openClubs: () => conn.request('GET', '/open-clubs').then(keep),
+      myClubs: () => (readJSON(be, KEY.clubs, []) || []).filter(s => clubs.get(s)),
+      joinOpen: async (slug, via) => { await conn.identity.ensure(); return keep(await conn.request('POST', `/open-clubs/${encodeURIComponent(String(slug).toLowerCase())}`, { via: via || 'picker' })); },
+      leaveOpen: slug => conn.request('DELETE', `/open-clubs/${encodeURIComponent(String(slug).toLowerCase())}`).then(keep),
+      // today in each of the player's open clubs: { clubs: [{ slug, name, members, total, division, me, rows (the top 3) }] }
+      clubBoards: game => conn.request('GET', `/boards/${game}/clubs`),
+      // scope: 'today' | 'friends' | 'club' (with a group club code) | 'open' (with an open club slug: the top ten, verified only).
+      // division: Smash 'pro' | 'assisted' (default: your own)
       board: (game, o) => conn.request('GET', `/boards/${game}?` + q(Object.assign({ scope: 'today' }, o || {}))),
       week: o => conn.request('GET', '/week?' + q(o || {})),  // { game: 'smash' | 'sixes' | 'all', scope, club, week }
       me: () => conn.request('GET', '/me'),
@@ -252,13 +291,17 @@
       removeFriend: code => conn.request('DELETE', `/friends/${encodeURIComponent(code)}`),
       // a link that makes the reader your friend (and optionally joins your club) when they open it
       link(url, o) { const p = conn.identity.player(), u = new URL(url, 'https://x.invalid'); if (p && p.friendCode) u.searchParams.set('f', p.friendCode); if (o && o.club) u.searchParams.set('club', o.club); return u.host === 'x.invalid' ? u.pathname + u.search : u.toString(); },
-      // reads ?f= and ?club= from the page address, acts on them once, then removes them from the address bar
+      // reads ?f= and ?club= from the page address, acts on them once, then removes them from the address bar.
+      // ?club=r-cricket joins an open club on the list (done.openClub; done.openClubFull when the player is in MAX already, so the
+      // page can offer a swap); ?club=ABC234 joins a group club; any other value does nothing
       async acceptLinks(loc, hist) {
         loc = loc || root.location; if (!loc) return {}; const u = new URL(loc.href), f = u.searchParams.get('f'), club = u.searchParams.get('club'), done = {};
         if (!f && !club) return done;
         await conn.identity.ensure();
         if (f && conn.identity.player() && f !== conn.identity.player().friendCode) { try { done.friend = await X.addFriend(f); } catch (e) { done.friendError = e.message; } }
-        if (club) { try { done.club = await X.joinClub(club); } catch (e) { done.clubError = e.message; } }
+        if (club && clubs.get(club)) {
+          try { done.openClub = await X.joinOpen(club, 'link'); } catch (e) { if (e.code === 'too_many_clubs') done.openClubFull = clubs.get(club); else done.clubError = e.message; }
+        } else if (club && /^[A-Za-z0-9]{6}$/.test(club)) { try { done.club = await X.joinClub(club); } catch (e) { done.clubError = e.message; } }
         u.searchParams.delete('f'); u.searchParams.delete('club'); hist = hist || root.history; if (hist && hist.replaceState) hist.replaceState(null, '', u.pathname + u.search + u.hash);
         return done;
       },
@@ -360,17 +403,19 @@
   const check = text => PROBLEMS.filter(([re]) => re.test(text)).map(([, why]) => why);
   function strip(log, group, winner) { const g = group || 6, w = winner === undefined ? 0 : winner; let s = ''; log.forEach((x, i) => { if (i && i % g === 0) s += ' '; s += x === w ? '\u25A0' : '\u25A1'; }); return s; }
   function shareText(o) {
-    const lines = [`${o.title} #${o.no} \u00B7 Daily ${o.mode}`, o.context, o.result, o.strip].filter(x => x != null && x !== '');
+    const lines = [`${o.title} #${o.no} \u00B7 Daily ${o.mode}`, o.context, o.result, o.club, o.strip].filter(x => x != null && x !== '');
     if (o.url) lines.push(o.url);
     const text = lines.join('\n'), bad = check(text);
     if (bad.length) throw new Error('share text breaks the copy rules: ' + bad.join(', '));
     return text;
   }
-  // the share text for any game's daily record, from the registry; adds the board line when the server answered
+  // the share text for any game's daily record, from the registry; adds the board line when the server answered, and the club
+  // line ("3rd in r/Cricket today") when the result is verified and ranks in one of the player's open clubs
   function shareFor(gameId, rec, o) {
     const g = Games.get(gameId), res = o && o.result;
     const result = g.result(rec) + (res && res.total > 1 ? ` \u00B7 beat ${res.percentile}%` : '');
-    return shareText({ title: g.name, no: rec.no, mode: g.mode, context: g.context(rec), result, strip: g.strip(rec), url: o && o.url });
+    const club = res && res.status === 'verified' ? clubs.line(clubs.best(res)) : '';
+    return shareText({ title: g.name, no: rec.no, mode: g.mode, context: g.context(rec), result, club, strip: g.strip(rec), url: o && o.url });
   }
   function percentileLine(res, conn) {
     if (!res && conn && conn.noApi) return 'Saved on this device. Boards are not in this build yet.';
@@ -382,7 +427,7 @@
 
   const API = {
     VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily,
-    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access, handover,
+    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access, handover, clubs,
     share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
   };
   root.MMStudios = API;
