@@ -48,7 +48,7 @@ export function createStumps(THREE, scene, C0, t3, toon) {
     knock(S, impact) { if (S === lastS && !fx) ext = { S, impact }; }, // a throw's direct hit (no slow motion; the field draws its ball)
     update(S, C, dt, live) {
       if (S !== lastS) { lastS = S; reset(); }
-      const out = { ts: 1, ball: null }, bowled = !!(S && S.result && S.result.how === 'BOWLED' && S.result.impact), hitI = bowled ? S.result.impact : ext && ext.S === S ? ext.impact : null;
+      const out = { ts: 1, ball: null }, bowled = !!(S && S.result && /^BOWLED/.test(S.result.how) && S.result.impact), /* played on too: the ball was left frozen at the bat */ hitI = bowled ? S.result.impact : ext && ext.S === S ? ext.impact : null;
       if (!live || !S || !hitI) return out;
       if (!fx) { const I = hitI, seed = S.seed, vin = new V3(I.vx, -I.vy, I.vz), sp = vin.length(), dir = vin.clone().normalize();
         const hitX = t3(I.x, sy, 0).x, z = Math.min(L - 0.02, Math.max(0.05, I.z)), reach = R + 0.036 + 0.006; // the ball (radius 0.036) meets a stump within reach of its axis

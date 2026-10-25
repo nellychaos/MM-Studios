@@ -558,20 +558,31 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (f.shadow) { f.shadow.position.set(f.group.position.x, f.group.position.y, 0.02); const hipW = V(); ((f.rig && f.rig.bones.hips) || f.bones.hips).getWorldPosition(hipW); f.shadow.position.x = hipW.x; f.shadow.position.y = hipW.y; f.shadow.scale.setScalar(1 + (f.group.position.z > 0.05 ? 0.1 : 0)); }
       if (isActor && S.phase === 'done' && (extra.holdBall || extra.throw)) {
         const hand = handWorld(f, 'R');
-        if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, end = t3(tx, ty, plan.shy === false ? 1.1 : (plan.shyZ ?? 0.9)); const start = f.act.relPos || (f.act.relPos = hand.clone()), spd = plan.throwSpeed || C.throwSpeed;
-          const flight = start.distanceTo(end) / (plan.throwSpeed || C.throwSpeed), u = clamp(st / flight, 0, 1); ballOverride = start.clone().lerp(end, u); ballOverride.z += Math.sin(Math.PI * u) * (plan.shy === false ? Math.min(6, start.distanceTo(end) * 0.1) : Math.min(4, start.distanceTo(end) * 0.06)); // a return: gloves height, a higher arc
+        if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, start = f.act.relPos || (f.act.relPos = hand.clone()), spd = plan.throwSpeed || C.throwSpeed;
+          // the one who takes it at that end: the keeper's gloves, or the bowler's paw on his walk back (Nelson 2026-10-26: "the ball still
+          // freezes on the wicket": a return stopped in the air at a fixed point by the stumps, where nobody stood)
+          const K0 = team[0], BW = window.__bowlerDir && window.__bowlerDir.f, catcher = ty > 0 ? (K0 && K0 !== f && K0.group.visible ? handWorld(K0, 'R').lerp(handWorld(K0, 'L'), 0.5) : null) : (BW && BW.group.visible ? handWorld(BW, 'R') : null);
+          const end = plan.shy === false && catcher ? catcher : t3(tx, ty, plan.shy === false ? 1.1 : (plan.shyZ ?? 0.9));
+          const flight = start.distanceTo(end) / spd, u = clamp(st / flight, 0, 1); ballOverride = start.clone().lerp(end, u); ballOverride.z += Math.sin(Math.PI * u) * (plan.shy === false ? Math.min(6, start.distanceTo(end) * 0.1) : Math.min(4, start.distanceTo(end) * 0.06)); // a return: into his hands, a higher arc
+          if (plan.shy === false && catcher && st > flight) ballOverride = catcher.clone(); // taken: it stays in his hands
           const OT = plan.overthrow; if (OT && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), v0 = OT.v0 || C.throwSpeed * C.fieldErr.passKeep, a = C.rollDecel, Dm = OT.boundary ? 1e9 : OT.rollM != null ? OT.rollM : 5, /* v26.3: sim gives the pace past the stumps and where it was stopped */ tt = Math.min(st - flight, v0 / a), D = Math.min(Dm, v0 * tt - 0.5 * a * tt * tt);
-            ballOverride = end.clone().addScaledVector(dir, Math.max(0, D)); ballOverride.z = 0.05; }
+            ballOverride = end.clone().addScaledVector(dir, Math.max(0, D)); ballOverride.z = 0.05;
+            const BK = OT.stopped && plan.backer && plan.backer.i >= 0 ? team[plan.backer.i] : null; // stopped by the backer-up: it rolls on to him and he holds it (it lay still by the stumps)
+            if (BK) { const hb = handWorld(BK, 'R'), along = Math.max(0, hb.clone().sub(end).setZ(0).dot(dir)), Dr = Math.max(D, Math.min(along, v0 * tt)); ballOverride = end.clone().addScaledVector(dir, Dr); ballOverride.z = 0.05;
+              if (f.act.otHeld || hb.distanceTo(ballOverride) < 0.9) { f.act.otHeld = true; ballOverride = hb; } } }
           else if (plan.shy && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), tt = st - flight; // past the stumps line: never stopped dead in the air there
             if (plan.hit) { // a direct hit: the wicket is broken (the striker's end has the physics stumps), the ball deflects on with a fifth of its pace
               if (!f.act.knocked) { f.act.knocked = true; if (ty > 0 && window.__stumps && window.__stumps.knock) window.__stumps.knock(S, { x: tx, y: ty, z: plan.shyZ, vx: dir.x * spd, vy: -dir.y * spd, vz: 0 }); }
               const v0 = spd * 0.2, a = C.rollDecel, tq = Math.min(tt, v0 / a); ballOverride = end.clone().addScaledVector(dir, v0 * tq - 0.5 * a * tq * tq); ballOverride.z = Math.max(0.04, plan.shyZ - 4.9 * tt * tt); }
-            else { const into = Math.min(1, tt / 0.12); ballOverride = end.clone().addScaledVector(dir, 0.9 * into); ballOverride.z = lerp(end.z, 0.7, into); } } } // by the stumps and on into the collector's gloves
+            else { const into = Math.min(1, tt / 0.12); if (catcher) ballOverride = end.clone().lerp(catcher, into); else { ballOverride = end.clone().addScaledVector(dir, 0.9 * into); ballOverride.z = lerp(end.z, 0.7, into); } } } } // by the stumps and on into the collector's hands (he keeps it)
         else if (extra.holdBall) { const hL = handWorld(f, 'L'); ballOverride = act && /catch|Catch|keeper/.test(act.kind) ? hand.clone().lerp(hL, 0.5) : hand; }
       }
       if (keeper && extra.kBall) ballOverride = t3(extra.kBall[0], extra.kBall[1], Math.max(0.058, extra.kBall[2])); else if (keeper && extra.kHold) ballOverride = handWorld(f, 'R').lerp(handWorld(f, 'L'), 0.5);
       if (isActor && S.phase !== 'done' && act && extra.holdBall && plan.kind !== 'slideMiss') { /* ball still live in the sim: leave it */ }
     });
+    if (S.phase === 'done' && !S.hit && S.result && /^(LBW|NOT OUT)/.test(S.result.how || '')) { // off the pad: it drops and rolls a little toward the bowler, never hangs at the pad
+      const B = S.ball, t = post, side = (S.seed & 1) ? 1 : -1, vx = -B.vx * 0.1 + 0.5 * side, vy = -B.vy * 0.12, k = 1.6, sx = (1 - Math.exp(-k * t)) / k;
+      ballOverride = t3(B.x + vx * sx, B.y + vy * sx, Math.max(C.ballR, B.z + 0.6 * t - 4.9 * t * t)); }
     if (S.phase === 'done' && plan && plan.kind === 'slideMiss') { const tt = Math.min(post, 1.4); const vx = plan.ballV[0], vy = plan.ballV[1]; ballOverride = t3(plan.ball[0] + vx * tt * (1 - tt / 3), plan.ball[1] + vy * tt * (1 - tt / 3), 0.06); }
     window.__FIELD_EVENTS = events; if (tNow < lastNow - 1e-6) emitted = 0; lastNow = tNow;
     for (const e of events) if (!e.done && e.t <= tNow + 1e-9) { e.done = true; const f = team[e.fielder]; const d = { ...e, x: f ? f.group.position.x : 0, y: f ? -f.group.position.y : 0 }; delete d.done;

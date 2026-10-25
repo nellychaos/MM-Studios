@@ -80,6 +80,7 @@ export function createCastDirector(scene, C0, t3, blobFn) {
 
   let curS = null, phase = 0;
   const nRun = { S: null }, nsLast = { S: null, x: 0, y: 0 }; // the non-striker's run (speed estimate, turn, heading); where he stood last frame
+  const umpT = { S: null, t: 0 }, UMP_AT = { CAUGHT: 0.5, LBW: 0.7, RUN: 0.8, STUMPED: 0.8, FOUR: 0.6, SIX: 0.6, WIDE: 0.6 }; // the umpires' clock and when each signal starts; bowled has none
   const nsBack = { S: null, back: 0, dead: 0 }; // his steps out after a hit with no run called (metres), and the time the ball has been dead
   const NS_LIKELY_M = 20, NS_BACK_RUN = 2.0, NS_JOG = 3.0, NS_WALK = 1.4; // a run is likely past this; how far he backs up then; his jog and walk back (m/s)
 
@@ -178,12 +179,18 @@ export function createCastDirector(scene, C0, t3, blobFn) {
     }
 
     // ---- umpires (rabbits; signals on the rig) ----
-    const how = S.result && S.result.how, sig = S.phase === 'done' && how ? how.split(' ')[0] : null;
-    const bowlSig = sig && /FOUR|SIX|BOWLED|LBW|OUT|CAUGHT|RUN|STUMP|WIDE/.test(sig) ? sig : null, sqSig = sig && /FOUR|SIX/.test(sig) ? sig : null;
+    // the signal on its own clock from the moment the ball is dead (the post time passed in is never set, so the clip stood at its first
+    // frame); out is a raised finger for caught, LBW, run out and stumped (Nelson 2026-10-26: no spoken "out": "the umpire raising their
+    // finger"); bowled needs no signal. The clip's finger is up 0.37 s after it starts.
+    // UMP_AT: seconds from the dead ball to the start of the clip. audio.js fingerAt() plays the crowd on the raised finger (these + 0.37 s):
+    // change both together
+    if (umpT.S !== S) Object.assign(umpT, { S, t: 0 }); if (S.phase === 'done') umpT.t += dt;
+    const how = S.result && S.result.how, sig = S.phase === 'done' && how ? how.split(' ')[0] : null, at = sig ? UMP_AT[sig] ?? null : null;
+    const bowlSig = at != null && umpT.t >= at ? sig : null, sqSig = sig && /FOUR|SIX/.test(sig) && at != null && umpT.t >= at ? sig : null, sigT = bowlSig ? umpT.t - at : null;
     const lookS = t3(0.3, C.stumpsY, 1.0);
     for (const [u, b, h, sg] of [[umpBowl, B.umpB, -Math.PI / 2, bowlSig], [umpSq, B.umpS, 0, sqSig]]) {
       u.group.visible = live; u.group.userData.signal = sg || 'none';
-      if (live) applyFielderPose(u, Object.assign({}, umpPose(sg, post), { _kind: sg ? 'signal_' + sg.toLowerCase() : 'stand', _t: sg ? post : null }), t3(b.x, b.y, 0), h, dt, { lookAt: lookS, time: tSim + (u === umpSq ? 1.7 : 0) }); // signal clips: signal_four, signal_six, signal_out, signal_wide
+      if (live) applyFielderPose(u, Object.assign({}, umpPose(sg, sigT ?? 0), { _kind: sg ? 'signal_' + sg.toLowerCase() : 'stand', _t: sg ? sigT : null }), t3(b.x, b.y, 0), h, dt, { lookAt: lookS, time: tSim + (u === umpSq ? 1.7 : 0) }); // signal clips: signal_four, signal_six, signal_out, signal_wide
     }
     if (umpShadows[0]) { umpShadows[0].visible = live; umpShadows[0].position.set(umpBowl.group.position.x, umpBowl.group.position.y, 0.02); }
     if (umpShadows[1]) { umpShadows[1].visible = live; umpShadows[1].position.set(umpSq.group.position.x, umpSq.group.position.y, 0.02); }

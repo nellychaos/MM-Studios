@@ -11,6 +11,10 @@
 //             gloves, on as an overthrow, or off the stumps after a direct hit, which knocks the wicket at the striker's end)
 //   edges     (2026-10-25) a nick: the 'edge' cue at contact; a close fielder it passes uncaught reacts (hands on head); the appeal only
 //             when it is caught
+//   freeze    (2026-10-26) after every kind of ball (leave, block, drive, run called) the drawn ball never sits still near either set of
+//             stumps unless it is in a player's hand or gloves
+//   umpire    (2026-10-26) caught or LBW: the bowler's-end umpire raises his finger (finger up 0.87 s / 1.07 s after the dead ball, when
+//             the crowd plays, audio.js fingerAt); bowled: no signal
 //   nonstriker   (live sixes-768169f) the non-striker leaves his ground after a hit only when a run is likely (the ball past the ring),
 //             is back behind his line at the end of every ball, and never drifts out ball by ball
 //   fielding  (2, 3) a fielder with the ball in his hands looks up and away from it (the throw's target, or up the pitch); a ball with
@@ -152,6 +156,42 @@ const CHECKS = {
       const k = S.result.how.split(' (')[0] + ' t' + (Math.round((S.debug.edgeThin || 0) * 10) / 10); seen[k] = (seen[k] || 0) + 1;
       window.__newBall && window.__newBall(); await w(300); }
     if (nicks < 3) fail('only ' + nicks + ' nicks: ' + (window.__edgeLog || []).join(' ')); out.notes.push(nicks + ' nicks, ' + cues + ' cues, ' + reacted + '/' + past + ' close fielders reacted; ' + JSON.stringify(seen)); return out; })()` },
+  freeze: { devices: [['desktop', 0], ['phone', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir, BM = window.__ballMesh, v = new (window.__r3scene.position.constructor)(); let balls = 0; const tally = {}, bad = [];
+    const hands = () => { const out = []; for (const R of window.__rigs || []) for (const n of ['handR', 'handL', 'hand_R_prop']) { const b = R.bones && R.bones[n]; if (b) { b.getWorldPosition(v); out.push([v.x, -v.y, v.z]); } } return out; };
+    const plays = ['leave', 'block', 'drive', 'driveRun', 'drive', 'block', 'driveRun', 'leave', 'cutRun', 'drive', 'driveRun', 'block'];
+    for (const bw of ['trundler', 'quick', 'offspin', 'express']) { M.startGame({ mode: 'free', venue: 'english', attack: [bw], tier: 'advanced', helper: 'Hints' }); await w(800);
+      for (let k = 0; k < plays.length; k++) { G.wkts = 0; const kind = plays[k]; for (let i = 0; i < 4000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+        const S = G.S, C = S.C, ax = /cut/.test(kind) ? 0.95 : 0.45, ay = /cut/.test(kind) ? -0.3 : -0.85, sp = kind === 'block' ? 0.25 : 0.7, foot = /cut/.test(kind) ? -1 : 1;
+        send({ type: 'hips', hx: foot, hz: 0, open: 0 }); const pr = Sim.predict(C, G.seedNow, G.bwNow, foot >= 0 ? 'front' : 'back', foot, { ax, ay, speed: sp }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(C, sp, S.bat.kit) * C.hz) : S.releaseTick + 100; let called = false;
+        while (G.S === S && S.phase !== 'done') { if (kind === 'leave' && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (kind !== 'leave' && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: sp }); if (/Run/.test(kind) && S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
+        if (G.S !== S) continue; balls++; const P = FD.plan, how = S.result.how.split(' (')[0], key = kind + ':' + how + (P && P.shy ? ':shy' : P && P.throwTo ? ':return' : ''); tally[key] = (tally[key] || 0) + 1;
+        let still = 0, last = null, flagged = false; const t0 = performance.now();
+        while (performance.now() - t0 < 6000 && G.S === S) { const p = [BM.position.x, -BM.position.y, BM.position.z]; const moved = last ? Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]) : 1; last = p;
+          const atStumps = Math.abs(p[0]) < 1.6 && Math.abs(Math.abs(p[1]) - C.stumpsY) < 2.2, inHand = hands().some(h => Math.hypot(h[0] - p[0], h[1] - p[1], h[2] - p[2]) < 0.3);
+          still = moved < 0.01 && atStumps && !inHand && BM.visible ? still + 1 : 0;
+          if (still > 24 && !flagged) { flagged = true; bad.push(key + ' at ' + p.map(x => x.toFixed(2)) + ' (' + Math.round(performance.now() - t0) + ' ms after the ball)'); }
+          await frame(); }
+        window.__newBall && window.__newBall(); await w(300); } }
+    for (const b of bad) fail('frozen at the stumps: ' + b); out.notes.push(balls + ' balls ' + JSON.stringify(tally)); return out; })()` },
+  umpire: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim, U = window.__castDir.umpBowl, v = new (window.__r3scene.position.constructor)(); const seen = []; let outs = 0, bowled = 0, k = 0;
+    const handZ = () => { const b = U.rig && U.rig.bones && (U.rig.bones.handR || U.rig.bones.hand_R); if (!b) return 0; b.getWorldPosition(v); return v.z; };
+    M.startGame({ mode: 'free', venue: 'english', attack: ['quick'], tier: 'advanced', helper: 'Off' }); await w(800);
+    for (let b = 0; b < 60 && (outs < 3 || !bowled); b++) { G.wkts = 0; for (let i = 0; i < 4000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      const S = G.S, C = S.C, edge = b % 2 === 0, ct = Sim.crossTick(C, G.seedNow, G.bwNow, 'front', 1), gram = Sim.grammar(C, 1, 0, 0, -1, 0.85, 0, 0), BP = Sim.batPlane(C, 1, 0, -1, gram), FF = Sim.footFit(C, { shift: 0, open: 0 }, { ax: 0, ay: -1, open: 0, hz: 0 }, gram, { level: 0 }, BP.horiz);
+      send({ type: 'hips', hx: 1, hz: 0, open: 0 }); if (edge && ct) send({ type: 'guard', v: ct.ball.x - FF.line - 0.13 });
+      const pr = Sim.predict(C, G.seedNow, G.bwNow, 'front', 1, { ax: 0, ay: -1, speed: 0.85 }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(C, 0.85, S.bat.kit) * C.hz) : -1;
+      while (G.S === S && S.phase !== 'done') { if (!edge && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (edge && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0, ay: -1, speed: 0.85 }); await frame(); }
+      const how = (S.result.how || '').split(' (')[0]; if (G.S !== S || !/^(CAUGHT|LBW|BOWLED)/.test(how)) { window.__newBall && window.__newBall(); await w(300); continue; }
+      const z0 = handZ(), t0 = performance.now(); let up = null, sig = 'none';
+      while (performance.now() - t0 < 4500 && G.S === S) { const t = performance.now() - t0;
+        if (U.group.userData.signal !== 'none') sig = U.group.userData.signal; if (up === null && handZ() > z0 + 0.35) up = t; await frame(); }
+      if (/^BOWLED/.test(how)) { bowled++; if (sig !== 'none' || up !== null) fail('bowled: the umpire signalled (' + sig + ')'); seen.push('bowled none'); }
+      else { outs++; const want = /^CAUGHT/.test(how) ? 870 : 1070; if (up === null) fail(how + ': the umpire did not raise his finger'); else if (Math.abs(up - want) > 350) fail(how + ': the finger came at ' + Math.round(up) + ' ms, the crowd at ' + want);
+        seen.push(how + ' finger up ' + (up === null ? 'never' : Math.round(up) + ' ms')); }
+      window.__newBall && window.__newBall(); await w(300); }
+    if (outs < 2) fail('only ' + outs + ' caught or LBW'); out.notes.push(seen.join(', ')); return out; })()` },
   nonstriker: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
     const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
     const C = window.__getC(), cy = -C.stumpsY + (C.crease || 1.22), ns = window.__castDir.ns, v = new (window.__r3scene.position.constructor)(), recs = [];
