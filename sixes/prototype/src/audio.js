@@ -519,17 +519,24 @@ export function createAudio(opts = {}) {
     else if (how === 'SIX') say('ump_six', { delay: 0.9 });
     else if (/NOT OUT/.test(how)) { say(appeal, { delay: 0.12 }); say('ump_not_out', { gap: 0.6 + Math.random() * 0.5 }); }
     // Nelson (2026-10-26): no spoken "Out". At the moment the umpire would have called it, the finger goes up and the crowd responds
-    else if (r.out && (/^(LBW|STUMPED)/.test(how) || close)) { say(appeal, { delay: 0.12 }); outSignal(how, 0.12 + 0.75 + 0.6 + Math.random() * 0.5); } // after the appeal
-    else if (r.out) outSignal(how, /BOWLED/.test(how) ? 1.3 : 0.9);
+    else if (r.out && (/^(LBW|STUMPED)/.test(how) || close)) { say(appeal, { delay: 0.12 }); outSignal(how); }
+    else if (r.out) outSignal(how);
   }
-  // the moment of a dismissal: one trigger for the umpire's raised finger (the 3D code listens for 'scout:umpire-out') and the
-  // crowd's response, so the two always land together. The crowd: a short collective gasp, then warm applause; none in the nets.
-  function outSignal(how, delayS) {
+  // the agreed timing with the Sixes session (2026-10-26): the event starts the umpire's signal_out (src/cast.js listens), and the
+  // finger is up 0.37 s into it, when the crowd responds. Seconds from the dead ball; the same as cast.js's own fallback clock
+  // (UMP_AT). Bowled has no signal: the crowd comes after the replay pause, with no finger delay.
+  const SIGNAL_AT = { CAUGHT: 0.5, LBW: 0.7, 'RUN OUT': 0.8, STUMPED: 0.8 }, FINGER_UP = 0.37;
+  // a dismissal: the page event starts the umpire's signal, and the crowd responds on the raised finger: a short collective gasp, then
+  // warm applause; none in the nets.
+  function outSignal(how) {
+    const bowled = /BOWLED/.test(how), key = Object.keys(SIGNAL_AT).find(k => how.startsWith(k)), start = bowled ? 1.3 : SIGNAL_AT[key] ?? 0.5;
+    const crowd = () => { if (netsMode) return; sample('crowd_gasp', { gain: 0.45 }); setTimeout(() => sample('crowd_applause_small', { gain: 0.4 }), 650); setBedLevel(0.055); };
     setTimeout(() => {
-      if (!netsMode) { sample('crowd_gasp', { gain: 0.45 }); setTimeout(() => sample('crowd_applause_small', { gain: 0.4 }), 650); setBedLevel(0.055); }
       try { if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('scout:umpire-out', { detail: { how, nets: netsMode } })); } catch (e) { /* no page */ }
-    }, Math.round(delayS * 1000));
+      if (bowled) crowd(); else setTimeout(crowd, Math.round(FINGER_UP * 1000)); // the crowd on the raised finger
+    }, Math.round(start * 1000));
   }
+
   const APPEAL_CATCH_M = 22; // a catch within this of the striker's stumps (the keeper, the slips, gully, short leg, the inner ring) is appealed
   function playResult(S) {
     const r = S.result; if (!r) return; umpireCall(r, S);

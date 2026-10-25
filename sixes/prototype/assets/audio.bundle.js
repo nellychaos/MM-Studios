@@ -608,21 +608,26 @@ var ScoutAudio = (() => {
         say("ump_not_out", { gap: 0.6 + Math.random() * 0.5 });
       } else if (r.out && (/^(LBW|STUMPED)/.test(how) || close)) {
         say(appeal, { delay: 0.12 });
-        outSignal(how, 0.12 + 0.75 + 0.6 + Math.random() * 0.5);
-      } else if (r.out) outSignal(how, /BOWLED/.test(how) ? 1.3 : 0.9);
+        outSignal(how);
+      } else if (r.out) outSignal(how);
     }
-    function outSignal(how, delayS) {
+    const SIGNAL_AT = { CAUGHT: 0.5, LBW: 0.7, "RUN OUT": 0.8, STUMPED: 0.8 }, FINGER_UP = 0.37;
+    function outSignal(how) {
+      const bowled = /BOWLED/.test(how), key = Object.keys(SIGNAL_AT).find((k) => how.startsWith(k)), start = bowled ? 1.3 : SIGNAL_AT[key] ?? 0.5;
+      const crowd = () => {
+        if (netsMode) return;
+        sample("crowd_gasp", { gain: 0.45 });
+        setTimeout(() => sample("crowd_applause_small", { gain: 0.4 }), 650);
+        setBedLevel(0.055);
+      };
       setTimeout(() => {
-        if (!netsMode) {
-          sample("crowd_gasp", { gain: 0.45 });
-          setTimeout(() => sample("crowd_applause_small", { gain: 0.4 }), 650);
-          setBedLevel(0.055);
-        }
         try {
           if (typeof window !== "undefined" && window.dispatchEvent && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("scout:umpire-out", { detail: { how, nets: netsMode } }));
         } catch (e) {
         }
-      }, Math.round(delayS * 1e3));
+        if (bowled) crowd();
+        else setTimeout(crowd, Math.round(FINGER_UP * 1e3));
+      }, Math.round(start * 1e3));
     }
     const APPEAL_CATCH_M = 22;
     function playResult(S) {

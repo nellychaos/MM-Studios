@@ -143,10 +143,10 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
   // ---- Sixes: no spoken Out or Play; a dismissal is one trigger for the umpire's finger and the crowd (Nelson 2026-10-26) ----
   if (sixesOut) { const { AU, events, src } = sixesOut;
     ok(!/say\('ump_out'/.test(src) && !/say\('ump_play'/.test(src), 'the umpire never says "Out" or "Play"');
-    const t0 = Date.now(); AU.umpireCall({ how: 'BOWLED', out: true, runs: 0 }, null);
-    for (let i = 0; i < 60 && !events.length; i++) await new Promise(r => setTimeout(r, 50));
-    const e = events[0], ms = Date.now() - t0;
-    ok(e && e.type === 'scout:umpire-out' && e.detail.how === 'BOWLED' && ms >= 1200 && ms < 1700, `bowled: the finger event fires after the replay pause (${ms} ms), with the crowd in the same tick`); }
+    const at = async how => { events.length = 0; const t0 = Date.now(); AU.umpireCall({ how, out: true, runs: 0 }, null); for (let i = 0; i < 80 && !events.length; i++) await new Promise(r => setTimeout(r, 20)); return events.length ? Date.now() - t0 : -1; };
+    const caught = await at('CAUGHT'), lbw = await at('LBW'), bowled = await at('BOWLED');
+    ok(caught >= 480 && caught < 650 && lbw >= 680 && lbw < 850 && bowled >= 1280 && bowled < 1450, `the umpire's signal event: caught ${caught} ms (500), LBW ${lbw} ms (700), bowled ${bowled} ms (no signal; after the replay pause)`);
+    ok(/FINGER_UP = 0\.37/.test(src) && /setTimeout\(crowd, Math\.round\(FINGER_UP \* 1000\)\)/.test(src), 'the crowd responds 0.37 s after the event, on the raised finger'); }
 console.log(`\n${pass} passed, ${fail} failed (mm-studios-audio ${MA.version})`);
 process.exitCode = fail ? 1 : 0;
 })();
