@@ -226,11 +226,13 @@
       laws: { legBehindMax: 2, legSideMaxLimited: 5 } // Law 28.4 (all cricket): ≤2 on-side fielders behind the popping crease; limited overs: ≤5 on the leg side
     },
     // input
-    // React scheme (shotinput.js reactFlick): the flick is the shot. px/s and px are CSS pixels. vTrig = thumb speed that starts the swing
+    // React scheme (shotinput.js reactFlick): draw to prepare, flick to react. A line drawn at once after touch-down is a prepared shot
+    // (played on release, as Flick). A fast move from a thumb that rested restMs (within restPx) is a flick: the shot itself, its own
+    // footwork; along a drawn line (within alongDeg) it plays the prepared shot now. The flick is the shot. px/s and px are CSS pixels. vTrig = thumb speed that starts the swing
     // (over the last velMs), vRest = slower than this is the thumb at rest (where the flick began), minPx = flick length before it is read,
     // frontUp = share of the flick that must point up the screen for the front foot, block = a push slower than blockVMax within
     // blockAimDeg of straight, power from powerMin at vTrig to 1 at vFull, loft above loftV (front-foot drives), hx = the weight it sets
-    react: { vTrig: 450, vRest: 220, velMs: 32, gapMs: 40, minPx: 14, frontUp: 0.25, blockVMax: 750, blockAimDeg: 35, blockSpeed: 0.2, powerMin: 0.45, vFull: 2600, loftV: 2300, loftRange: 1500, hxFront: 0.6, hxBack: -0.7,
+    react: { vTrig: 450, vRest: 220, velMs: 32, gapMs: 90, minPx: 14, restMs: 150, restPx: 8, drawPx: 12, alongDeg: 30, aimSwitch: 0.5, frontUp: 0.25, blockVMax: 750, blockAimDeg: 35, blockSpeed: 0.2, powerMin: 0.45, vFull: 2600, loftV: 2300, loftRange: 1500, hxFront: 0.6, hxBack: -0.7,
       swingDur: 0.16, presetT: 0.3, switchScatter: 0.5, maxBackMs: 60 }, // v28 sim: a React swing takes swingDur s (a drag 0.18-0.36 s by power); a stance held against the flick costs switchScatter x size at contact; a flick read late is timed from its start, up to maxBackMs
     flickCtl: { windowMs: 110, vMin: 500, vFull: 2600, bend: 0.85, maxBendDeg: 70, powerAdd: 0.15, scatterPerDeg: 0.022, maxScatter: 1.3, heightShare: 0.35 }, // Flick scheme (K)
     // v20 input help per tier (shotinput.js): snapDeg = pull toward the shot's natural aim, hxMin = weight when W/S is held at release,

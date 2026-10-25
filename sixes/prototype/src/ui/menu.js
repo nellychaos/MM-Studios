@@ -418,7 +418,7 @@ export function createMenu(opts) {
       ${appbar('How to bat', { back: 'back-howto', right: tabs })}
       ${MUI.howCards([
         { svg: HOW.foot, title: 'Footwork', text: t ? 'Footwork pad, bottom left. Up front foot, down back foot. Left open, right closed.' : 'W: Front foot. S: back foot. A: open. D: closed.' },
-        state.settings.scheme === 'react' ? { svg: HOW.shot, title: 'Flick to hit', text: t ? 'Hold your thumb down. Read the ball, then flick: up to drive, across to cut or pull, down and left to hook.' : 'Hold the mouse button. Read the ball, then flick: up to drive, across to cut or pull, down and left to hook.' }
+        state.settings.scheme === 'react' ? { svg: HOW.shot, title: 'Draw or flick', text: t ? 'Draw a line to set a shot, let go to play it. Or hold still and flick when you read the ball: up to drive, across to cut or pull, down and left to hook.' : 'Drag to set a shot, let go to play it. Or hold the button still and flick when you read the ball: up to drive, across to cut or pull, down and left to hook.' }
           : { svg: HOW.shot, title: 'Drag to hit', text: t ? 'Direction, then length for power. Flick up to loft.' : 'Drag the mouse. Hold Shift to loft.' },
         { svg: HOW.leave, title: 'Leave', text: t ? 'Two-finger tap. Leave a straight one and it is LBW.' : 'Right-click or Space. Leave a straight one and it is LBW.' },
         { svg: HOW.run, title: 'Run', text: t ? 'RUN to go. BACK sends your partner back.' : 'R to run. B sends your partner back.' }])}

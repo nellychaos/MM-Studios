@@ -180,8 +180,8 @@
     if (G.touchUI) { const P = padGeom(); if (Math.hypot(p[0] - P.x, p[1] - P.y) < P.r * 1.4) { G.padId = e.pointerId; G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; cv.setPointerCapture(e.pointerId); return; } }
     if (G.S.phase === 'done') return newBall(); if (G.S.hit && G.S.phase === 'hit') { send({ type: 'run', call: 'go' }); return; } if (G.S.bat.swing || (G.drag && G.drag.id !== e.pointerId)) return; /* v24: a second finger never hijacks the shot drag */ G.drag = { id: e.pointerId, start: p, cur: p, hist: [[performance.now(), p[0], p[1]]] }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return; const p = ptr(e); G.drag.cur = p; const h = G.drag.hist; h.push([performance.now(), p[0], p[1]]); if (h.length > 48) h.shift();
-    if (schemeNow() === 'react' && !G.drag.react && G.S && !G.S.bat.swing && !G.S.bat.leave && !G.S.hit && G.S.phase !== 'done' && SI && SI.reactFlick) { const r = SI.reactFlick(G.drag, performance.now(), siOpts()); if (r) reactCommit(G.drag, r); } });
-  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { if (schemeNow() !== 'react') release(G.drag); G.drag = null; } }); // React: letting go without a flick plays no shot
+    if (schemeNow() === 'react' && !G.drag.react && G.S && !G.S.bat.swing && !G.S.bat.leave && !G.S.hit && G.S.phase !== 'done' && SI && SI.reactFlick) { const r = SI.reactFlick(G.drag, performance.now(), siOpts()); if (r) { if (r.along) { G.drag.react = 'prepared'; release(G.drag); } else reactCommit(G.drag, r); } } }); // a flick along a drawn line plays the prepared shot now (with the flick's punch)
+  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { const d = G.drag; if (schemeNow() !== 'react' || (!d.react && dragVec(d).len >= 6)) release(d); G.drag = null; } }); // React: a drawn line plays on release (prepared); no line and no flick = no shot
   cv.addEventListener('pointercancel', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; } if (G.drag && G.drag.id === e.pointerId) G.drag = null; }); // v24: a cancelled pad touch no longer sticks the weight
   function dragVec(d) { const dx = d.cur[0] - d.start[0], dy = d.cur[1] - d.start[1], len = Math.hypot(dx, dy); return { ax: dx, ay: dy, len, speed: Math.min(1, len / C.dragMaxPx) }; }
   // Flick scheme: the drag (start -> position ~windowMs before release) sets the base face direction + power; the flick velocity
@@ -207,7 +207,7 @@
   }
   // v20 shot input: shared, frame-rate-independent interpretation (shotinput.js): same code the executability QA drives
   const SI = window.ShotInput || null;
-  function siOpts(extra) { const k = G.keys; return Object.assign({ C, Sim, dragToWorld, scheme: schemeNow(), tier: G.tier, hx: G.S.bat.hx, hz: G.S.bat.hz, open: G.S.bat.open, loftKey: !!G.loftKey,
+  function siOpts(extra) { const k = G.keys; return Object.assign({ C, Sim, dragToWorld, scheme: schemeNow() === 'react' ? 'flick' : schemeNow(), tier: G.tier, hx: G.S.bat.hx, hz: G.S.bat.hz, open: G.S.bat.open, loftKey: !!G.loftKey,
     keys: { w: !!(k.w || k.arrowup), s: !!(k.s || k.arrowdown), a: !!(k.a || k.arrowleft), d: !!(k.d || k.arrowright) } }, extra || {}); }
   const previewOn = () => store('ss_preview') !== '0' && ((C.inputAssist || {}).previewTiers || []).includes(G.tier);
   function release(d) {
@@ -401,7 +401,8 @@
       if (P.bounce) { const p = proj(P.bounce.x, P.bounce.y, 0); if (p[2] > 0) { const w = 0.3 * pxPerM(p[2]); ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.35 + 1, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(255,240,180,.95)'; ctx.lineWidth = 2; ctx.stroke(); } } } // a bounce behind the camera is not drawn
     if (S.bounce) { const p = proj(S.bounce.x, S.bounce.y, 0); if (p[2] > 0) { const w = 0.12 * pxPerM(p[2]) + 2; ctx.beginPath(); ctx.ellipse(p[0], p[1], w, w * 0.4, 0, 0, 6.2832); ctx.strokeStyle = 'rgba(110,55,20,.9)'; ctx.lineWidth = 1.5; ctx.stroke(); } } // behind the camera: no mark
     // aim arrow on the ground (camera-relative drag -> world direction)
-    const aim = G.drag && schemeNow() !== 'react' ? dragVec(G.drag) : null, sw = S.bat.swing, bcx = C.batX + G.shift; G.aimW = null;
+    const drawing = !!G.drag && !G.drag.react && dragVec(G.drag).len > 10; // React: a line being drawn is a prepared shot (arrow and preview as Flick)
+    const aim = G.drag && !G.drag.react && (schemeNow() !== 'react' || drawing) ? dragVec(G.drag) : null, sw = S.bat.swing, bcx = C.batX + G.shift; G.aimW = null;
     let aimW = null; if (aim && aim.len > 4 && !sw) { const w = dragToWorld(aim.ax, aim.ay), l = Math.hypot(w[0], w[1]) || 1; aimW = [w[0] / l, w[1] / l]; G.aimW = aimW;
       const L = 3 + aim.speed * 9; ctx.strokeStyle = `hsl(${120 - aim.speed * 120},90%,55%)`; ctx.lineWidth = 4; if (seg3(ctx, bcx, planeY, 0.02, bcx + aimW[0] * L, planeY + aimW[1] * L, 0.02)) ctx.stroke();
       const e = proj(bcx + aimW[0] * L, planeY + aimW[1] * L, 0.02); const horiz = S.bat.hx <= C.horizMaxHx && Math.abs(Math.atan2(aimW[0], -aimW[1]) * 180 / Math.PI) >= C.horiz.minAngleDeg + Math.max(0, S.bat.hx) * C.horizHxPenaltyDeg;
@@ -444,14 +445,14 @@
     if (showZone) { const c0 = proj(P.cross.x, planeY, P.cross.z); if (c0[2] > 0) { const zx = c0[0], zy = c0[1], hs = Math.max(8, 0.16 * pxPerM(c0[2]));
       ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.strokeRect(zx - hs, zy - hs, hs * 2, hs * 2); ctx.setLineDash([2, 3]); const g0 = proj(P.cross.x, planeY, 0); ctx.beginPath(); ctx.moveTo(zx, zy + hs); ctx.lineTo(g0[0], g0[1]); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#ffd34d'; ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`contact ${P.cross.z.toFixed(1)}m high`, zx + hs + 6, zy - 4);
-      if (!sw) { const spd = aim ? aim.speed : 0.7, tRem = (P.cross.tick - now) / C.hz - (schemeNow() === 'react' ? Sim.swingTime(C, { react: true }, S.bat.kit) : Sim.swingDur(C, spd, S.bat.kit)); // the bat's own swing time (mechanics X1)
+      if (!sw) { const spd = aim ? aim.speed : 0.7, tRem = (P.cross.tick - now) / C.hz - (schemeNow() === 'react' && !drawing ? Sim.swingTime(C, { react: true }, S.bat.kit) : Sim.swingDur(C, spd, S.bat.kit)); // the bat's own swing time (mechanics X1)
         if (tRem > -0.15) { const r = hs + 4 + Math.max(0, tRem) * 160, good = Math.abs(tRem) < (S.d.kind === 'pace' ? C.timingSigmaPace : C.timingSigmaSpin) * (1 + Sim.assistOf(C, S.d.bowler).timing) * 0.6; // green = 0.6 x the helper's assisted spread, as the sim judges it
           ctx.strokeStyle = good ? '#7dff8a' : 'rgba(255,255,255,.9)'; ctx.lineWidth = good ? 4 : 2; circ(ctx, zx, zy, r); ctx.stroke(); if (good) { ctx.fillStyle = '#7dff8a'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE!', zx, zy - r - 6); } } } } }
-    if (!menuUp && G.scheme === 'flick' && G.drag && G.drag.hist.length > 1 && !sw) { const now = performance.now(), h = G.drag.hist.filter(p => now - p[0] <= C.flickCtl.windowMs * 1.6); // subtle flick trail (last ~window)
+    if (!menuUp && (G.scheme === 'flick' || drawing) && G.drag && G.drag.hist.length > 1 && !sw) { const now = performance.now(), h = G.drag.hist.filter(p => now - p[0] <= C.flickCtl.windowMs * 1.6); // subtle flick trail (last ~window)
       for (let i = 1; i < h.length; i++) { const a = 1 - (now - h[i][0]) / (C.flickCtl.windowMs * 1.6); ctx.strokeStyle = `rgba(255,214,90,${(0.15 + 0.6 * a).toFixed(2)})`; ctx.lineWidth = 1 + 3 * a; ctx.beginPath(); ctx.moveTo(h[i - 1][1], h[i - 1][2]); ctx.lineTo(h[i][1], h[i][2]); ctx.stroke(); } }
     // React: a ready ring under the thumb (with the shot map on the helped tiers), then the shot the flick chose
     if (!menuUp && schemeNow() === 'react') { const now = performance.now(), d = G.drag;
-      if (d && !d.react && !sw && !S.bat.leave && !S.hit) { const [x, y] = d.start, pulse = 0.5 + 0.5 * Math.sin(now / 160);
+      if (d && !d.react && !drawing && !sw && !S.bat.leave && !S.hit) { const [x, y] = d.start, pulse = 0.5 + 0.5 * Math.sin(now / 160);
         ctx.strokeStyle = `rgba(255,255,255,${(0.55 + 0.35 * pulse).toFixed(2)})`; ctx.lineWidth = 2; circ(ctx, x, y, 16 + 3 * pulse); ctx.stroke();
         if (previewOn()) { ctx.font = '600 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           for (const [deg, t] of [[0, 'Drive'], [40, 'Cover'], [-40, 'On side'], [90, 'Cut'], [-90, 'Pull'], [-140, 'Hook'], [140, 'Late cut']]) { const r = deg * Math.PI / 180, R = 62, lx = x + Math.sin(r) * R, ly = y - Math.cos(r) * R;

@@ -29,6 +29,16 @@ for (const [dir, v, want, front] of cases) { const r = read(path(dir, v, 120));
 { const d = path(-135, 1800, 120, 1000); d.hist = d.hist.filter((p, i) => i === 0 || p[0] > 1000); const r = read(d);
   check(r && r.cell === 'hook' && r.info.ms <= 40 && r.at >= 980, `a flick after a still thumb is read at once (${r && r.cell}, read after ${r && r.info.ms} ms, stamped ${r && r.at})`);
   check(r && r.swing.speed > 0.6, `and at its real speed (${r && r.swing.speed})`); }
+// draw to prepare, flick to react: segments of [ms, screen direction deg or null (still), px/s] from a touch at (200, 500), 8 ms samples
+function gesture(segs) { const h = [[0, 200, 500]]; let t = 0, x = 200, y = 500;
+  for (const [ms, dir, v] of segs) for (let k = 8; k <= ms; k += 8) { t += 8; if (dir != null) { const r = dir * Math.PI / 180; x += Math.sin(r) * v * 0.008; y -= Math.cos(r) * v * 0.008; } h.push([t, x, y]); }
+  return { start: [200, 500], hist: h }; }
+{ const r = read(gesture([[200, 0, 900]])); check(r === null, 'touch and draw at once (no pause) is a prepared line, not a flick'); }
+{ const r = read(gesture([[100, null], [120, -135, 1800]])); check(r === null, 'a pause under 150 ms then a fast move is still drawing'); }
+{ const r = read(gesture([[300, null], [120, -135, 1800]])); check(r && r.cell === 'hook' && !r.drawDeg, `touch, rest, flick down-left: a reactive hook (${r && r.cell})`); }
+{ const r = read(gesture([[150, 0, 600], [300, null], [120, -135, 1800]])); check(r && r.cell === 'hook' && r.drawDeg === 0 && !r.along && r.swing.drawDeg === 0, `draw up (a drive), hold, flick down-left: the hook overrides the drawn drive (drawn ${r && r.drawDeg})`); }
+{ const r = read(gesture([[150, 0, 600], [300, null], [120, 10, 1800]])); check(r && r.along, 'draw up, hold, flick up: along the line (the prepared drive, played now)'); }
+{ const r = read(gesture([[150, 40, 600], [300, null], [120, 90, 1800]])); check(r && !r.along && r.cell === 'cut', `draw to cover, hold, flick right: a cut (${r && r.cell})`); }
 // every stroke the flick picks is one the sim's shot table plays with that footwork
 for (let dir = -170; dir <= 180; dir += 10) for (const v of [900, 1500, 2400]) { const r = read(path(dir, v, 120)); if (!r) { check(false, `flick ${dir} deg ${v} px/s is seen`); continue; }
   const g = Sim.grammar(C, r.hips.hx, r.hips.open, r.swing.ax, r.swing.ay, r.swing.speed, r.swing.loft, 0) || SI.shotCell(C, r.hips.hx, r.hips.open, r.swing.ax, r.swing.ay, r.swing.speed, Sim, r.swing.loft, 0); if (g !== r.cell) check(false, `flick ${dir} deg ${v}: the sim's table gives ${g}, the scheme said ${r.cell}`); }
@@ -52,4 +62,9 @@ const hook = { type: 'swing', ax: -0.707, ay: 0.707, speed: 0.8, loft: 0, scheme
   const P = Sim.predict(C, 77, 'express', 'back', -0.7, { ax: hook.ax, ay: hook.ay, gram: 'hook' }), t0 = Math.round(P.cross.tick - Sim.swingTime(C, { react: true }, Sim.batKit(C)) * C.hz);
   const a = at(t0, 0), b = at(t0 + 10, 10); check(a.debug.timingErrMs === b.debug.timingErrMs && b.bat.swing.back === 10, `back-dated by 10 ticks: the same timing (${a.debug.timingErrMs} vs ${b.debug.timingErrMs} ms)`);
   const c = at(t0, 500); check(c.bat.swing.back === Math.round(C.react.maxBackMs / 1000 * C.hz), `the back-date is capped at ${C.react.maxBackMs} ms (${c.bat.swing.back} ticks)`); }
+// a slow touch screen (or a busy phone) sends the moves of one flick 33-50 ms apart: still a flick, not a pause
+{ const d = path(0, 750, 200, 600); d.hist = d.hist.filter((p, i) => i === 0 || p[0] <= 600 || (p[0] - 600) % 48 === 0); const r = read(d); check(r && r.cell === 'straight', `moves 48 ms apart are one flick (${r && r.cell})`); }
+// the sim: overriding a drawn line by a big change of aim is part of the late switch; a small change is free
+{ const S1 = swingOn({ hx: 0, hz: 0, open: 0 }, { ...hook, drawDeg: 0 }), S2 = swingOn({ hx: 0, hz: 0, open: 0 }, { ...hook, drawDeg: -110 });
+  check(S1.bat.swing.switchK >= 0.4, `a hook over a drawn straight drive is a switch (${S1.bat.swing.switchK})`); check(S2.bat.swing.switchK === 0, `a hook over a drawn pull is not (${S2.bat.swing.switchK})`); }
 console.log(fails ? `FAILED: ${fails}` : 'REACT ALL PASS'); process.exit(fails ? 1 : 0);

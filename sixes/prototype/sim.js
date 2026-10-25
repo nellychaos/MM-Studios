@@ -158,7 +158,9 @@
       if (ev.scheme === 'react' && ev.hx != null) { const K = C.react || {}, pT = K.presetT ?? 0.3, preHx = b.hx || 0, preHips = hipsOf(C, b.open || 0);
         const footSw = Math.abs(preHx) >= pT && Math.sign(preHx) !== Math.sign(ev.hx) ? Math.min(1, Math.abs(preHx)) : 0;
         const newHips = hipsOf(C, ev.open || 0), hipSw = preHips !== 'neutral' && newHips !== 'neutral' && preHips !== newHips ? 0.5 : 0;
-        switchK = Math.min(1, footSw + hipSw);
+        // a flick that overrides a prepared (drawn) line: a big change of aim is part of the switch (more than 30 degrees; full at 120)
+        let aimSw = 0; if (ev.drawDeg != null) { const aNew = Math.atan2(ev.ax, -ev.ay) * 180 / Math.PI, dA = Math.abs(((aNew - ev.drawDeg + 540) % 360) - 180); aimSw = (K.aimSwitch ?? 0.5) * clamp((dA - 30) / 90, 0, 1); }
+        switchK = Math.min(1, footSw + hipSw + aimSw);
         b.hx = clamp(ev.hx, -1, 1); b.foot = b.hx >= 0 ? 'front' : 'back'; b.hz = clamp(ev.hz ?? 0, -1, 1); b.open = clamp(Math.round((ev.open || 0) * 50) / 50, -1, 1); b.shift = (b.guard || 0) + b.hz * C.shiftMax; }
       const len = Math.hypot(ev.ax, ev.ay) || 1;
       b.swing = { tick: S.tick, ax: ev.ax / len, ay: ev.ay / len, speed: clamp(ev.speed, 0, 1), loft: clamp(ev.loft || 0, 0, 1) };
