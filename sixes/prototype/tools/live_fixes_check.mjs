@@ -109,7 +109,7 @@ const CHECKS = {
     const back = document.querySelector('#ss-ui [data-act="back"], #ss-ui .mms-appbar__back'); if (back) { tab('practice').click(); await w(300); const b = document.querySelector('#ss-ui [data-act="back"], #ss-ui .mms-appbar__back'); if (b) { b.click(); await watch('back'); } }
     if (bad) fail(bad + '/' + frames + ' frames without the dark behind the menu: ' + where.join(' | '));
     out.notes.push(frames + ' frames'); return out; })()` },
-  throws: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+  throws: { devices: [['desktop', 0], ['phone', 0]], js: () => `(async () => { ${BOOT}
     const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir, BM = window.__ballMesh, ST = window.__stumps; let shies = 0, hits = 0; const seen = [], hows = {};
     M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
     const gaps = [[0.8, -0.55], [-0.8, -0.5], [0.55, -0.85], [-0.5, -0.85], [0.4, -0.9]];
@@ -118,13 +118,16 @@ const CHECKS = {
       const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.6, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let called = false;
       while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
       { const k = S.result.how.split(' (')[0] + (FD.plan && FD.plan.shy ? ' shy' : ''); hows[k] = (hows[k] || 0) + 1; }
-      const P = FD.plan; if (P && P.shy && P.throwTo) { shies++; const A = [P.throwTo[0], P.throwTo[1]], t0 = performance.now(); let tA = null, after = null, bail = 0;
+      const P = FD.plan; if (P && P.shy && P.throwTo && !(P.actor === 0 && P.throwTo[1] > 0)) { shies++; /* the keeper at his own end breaks the wicket with the ball in his gloves: no throw */ const A = [P.throwTo[0], P.throwTo[1]], t0 = performance.now(); let tA = null, after = null, bail = 0;
         const bails = ST.bodies.filter(x => x.kind === 'bail');
-        while (performance.now() - t0 < 3200) { const bx = BM.position.x, by = -BM.position.y; if (tA === null && Math.hypot(bx - A[0], by - A[1]) < 0.3) tA = performance.now();
+        let px = null, py = null, dMin = 1e9; // the ball's path between two frames (a slow phone frame can carry it a metre or two past the line)
+        while (performance.now() - t0 < 5000) { const bx = BM.position.x, by = -BM.position.y;
+          if (tA === null) { const sx = px === null ? bx : px, sy = py === null ? by : py, dx = bx - sx, dy = by - sy, L2 = dx * dx + dy * dy, u = L2 > 1e-9 ? Math.max(0, Math.min(1, ((A[0] - sx) * dx + (A[1] - sy) * dy) / L2)) : 0;
+            const dd = Math.hypot(sx + dx * u - A[0], sy + dy * u - A[1]); dMin = Math.min(dMin, dd); if (dd < 0.3) tA = performance.now(); } px = bx; py = by;
           if (tA !== null && after === null && performance.now() - tA > 400) after = Math.hypot(bx - A[0], by - A[1]);
           for (const q of bails) bail = Math.max(bail, Math.hypot(q.p.x - q.rest.p.x, q.p.y - q.rest.p.y, q.p.z - q.rest.p.z)); await frame(); }
         const how = S.result.how.split(' (')[0]; seen.push(how + (P.hit ? ' hit' : '') + ' ' + (after === null ? 'never at the stumps' : after.toFixed(1) + ' m on'));
-        if (tA === null) fail('shy ' + shies + ' (' + how + '): the ball never reached the stumps line'); else if (after < 0.5) fail('shy ' + shies + ' (' + how + '): the ball stopped at the stumps (' + after.toFixed(2) + ' m on after 0.4 s)');
+        if (tA === null) fail('shy ' + shies + ' (' + how + '): the ball never reached the stumps line (closest ' + dMin.toFixed(2) + ' m to ' + A.map(v => v.toFixed(1)) + ', ended at ' + [BM.position.x, -BM.position.y].map(v => v.toFixed(1)) + ')'); else if (after < 0.5) fail('shy ' + shies + ' (' + how + '): the ball stopped at the stumps (' + after.toFixed(2) + ' m on after 0.4 s)');
         if (P.hit && A[1] > 0) { hits++; if (bail < 0.3) fail('a direct hit at the striker end left the bails on'); } }
       window.__newBall && window.__newBall(); await w(300); }
     if (shies < 3) fail('only ' + shies + ' shies (' + JSON.stringify(hows) + ')'); out.notes.push(seen.join(', ') + ' ' + JSON.stringify(hows)); return out; })()` },

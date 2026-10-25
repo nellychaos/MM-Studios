@@ -17,10 +17,10 @@ export function planBall(Sim, S) {
   // v19: misfields (sim-decided) and the throw's backer-up / deeper helper / overthrow, for the animator
   // v29 an edge (Nelson 2026-10-25): its thickness and side, and each close fielder or the keeper it passes in the air within 3 m and not
   // caught by him (he flinches, then hands on his head: fielders.js); the events 'edge' and 'edgePast' (schedule) cue the sound and the camera
-  if (S.debug && S.debug.contact === 'EDGE') { const near = [], hz = C.hz;
+  if (S.debug && S.debug.contact === 'EDGE') { const near = [], hz = C.hz, caughtIt = /CAUGHT/.test(r.how); // a caught nick: the others celebrate, nobody groans
     T.fielders.forEach((f, i) => { if (!(i === 0 || f.close) || i === actor) return; let best = null; // not the one who takes it
       for (const q of track) { if (q[3] < 0.1) continue; const d = Math.hypot(q[1] - f.x0, q[2] - f.y0); if (!best || d < best.d) best = { d, t: q[0] / hz }; }
-      if (best && best.d < 3) near.push({ i, t: best.t, d: +best.d.toFixed(2) }); });
+      if (best && best.d < 3 && !caughtIt) near.push({ i, t: best.t, d: +best.d.toFixed(2) }); });
     plan.edge = { thin: S.debug.edgeThin ?? 0, side: S.debug.edgeSide || null, near }; }
   plan.misfields = T.misfields || []; if (r.runPlan) { plan.backer = r.runPlan.backer || null; plan.helper = r.runPlan.helper || null; plan.throwErr = r.runPlan.throwErr || null; } plan.overthrow = r.overthrow || null;
   const F = actor >= 0 ? T.fielders[actor] : null;
@@ -37,7 +37,7 @@ export function planBall(Sim, S) {
     if (caught) plan.kind = r.catchType ? CT[r.catchType] || 'catch' : (Math.abs(lat) > 0.75 || B.z < 0.45) && actor > 1 ? 'diveCatch' : (actor === 0 ? 'keeperCatch' : 'catch');
     else if (dist0 > C.boundaryR - 9) plan.kind = 'slideStop';
     else if ((vh > 9 && Math.abs(lat) > 0.45) || (vh > 14 && Math.abs(lat) > 0.3)) plan.kind = 'diveStop';
-    else plan.kind = actor === 0 ? 'keeperTake' : 'pickup';
+    else plan.kind = actor === 0 && !(r.runPlan && r.runPlan.throwEnd === 1) ? 'keeperTake' : 'pickup'; // the keeper throws when the chance is at the bowler's end
     if (r.runPlan && plan.kind === 'diveStop') plan.kind = 'pickup'; // v18: explicit running — the sim's throw is released 0.62 s after the gather (pick-up timing)
     const toKeeper = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6; // throw to the striker's end unless much closer to the bowler's
     plan.throwTo = (r.runPlan ? r.runPlan.throwEnd === 0 : toKeeper) ? [0, C.stumpsY - 0.4] : [0, -C.stumpsY + 0.4]; // v18: the sim picks the end in most danger
