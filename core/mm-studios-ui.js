@@ -69,7 +69,7 @@
             <div class="mms-row" style="margin-top:12px"><span class="mms-chip">Code ${esc(p.friendCode)}</span><button class="mms-btn mms-btn--sm" data-invite>Copy my link</button></div></div>
           <div class="mms-plate"><p class="mms-kicker">Another phone or browser</p><p class="mms-p mms-small">Your player lives on this device. A recovery code moves it, with your streaks and results.</p>
             <div data-code></div><div class="mms-row" style="margin-top:12px"><button class="mms-btn mms-btn--sm" data-show>Show my recovery code</button><button class="mms-btn mms-btn--sm" data-use>I have a code</button></div></div>
-          <p class="mms-hint">We store your name, your results and a random player id. No email, no phone number. <button class="mms-link" data-del>Delete my player</button></p>`;
+          <p class="mms-hint">We store your name, your results, the clubs you join and a random player id. No email, no phone number. <button class="mms-link" data-del>Delete my player</button></p>`;
       };
       draw();
       on(b, '[data-name]', 'click', async () => { await askHandle(conn); draw(); if (o.onChange) o.onChange(); });
@@ -115,7 +115,7 @@
       on(b, '[data-group]', 'click', () => { close(); clubSheet(conn, 'join', () => o.onChange && o.onChange(mine)); });
       b.querySelector('#mms-cs').addEventListener('input', e => { text = e.target.value; draw(); });
       draw();
-      conn.social.openClubs().then(r => { list = r.clubs; if (r.mine) mine = r.mine; draw(); }).catch(() => {});
+      conn.social.openClubs().then(r => { list = r.clubs; if (r.mine) mine = r.mine; draw(); }).catch(() => {}).finally(() => { b.dataset.loaded = '1'; }); // the counts are in (tests wait for it)
     } });
   }
   // a club link when the player is in MAX clubs already: swap one, or keep them all
@@ -139,6 +139,7 @@
     if (got.openClub) toast(`You joined ${got.openClub.name}. Its board is in Boards.`, 4000);
     else if (got.openClubFull) clubSwap(conn, got.openClubFull, { onChange: o.onChange });
     else if (got.club) toast('You joined ' + got.club.name);
+    else if (got.friend) toast(`You and ${got.friend.name} are now friends`);
     if ((got.openClub || got.club) && o.onChange) o.onChange();
     return got;
   }

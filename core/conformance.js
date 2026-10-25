@@ -228,7 +228,7 @@ if (Smash) {
     ok(C.MAX === 3 && C.LIST.length >= 8 && C.LIST.every(c => C.SLUG.test(c.slug) && C.get(c.slug.toUpperCase()) === c), `the club list: ${C.LIST.length} clubs, at most ${C.MAX} each, slugs match ${C.SLUG}`);
     ok(['r-cricket', 'r-cricketgames', 'r-tennis', 'r-10s', 'r-webgames', 'r-playmygame', 'r-indiegaming', 'r-indiedev'].every(s => C.get(s)), 'every subreddit in the launch checklist has a club');
     ok(C.get('cricket') === null && C.get('r-politics') === null && C.get('') === null, 'anything not on the list is no club');
-    ok(C.find('r/crick').map(c => c.slug).join() === 'r-cricket,r-cricketgames,r-indiancricket,r-englandcricket' && C.find('/r/10S')[0].slug === 'r-10s', 'the picker search takes "r/crick", "/r/10S" and case');
+    ok(C.find('r/crick').map(c => c.slug).join() === 'r-cricket,r-cricketgames,r-indiacricket,r-englandcricket' && C.find('/r/10S')[0].slug === 'r-10s', 'the picker search takes "r/crick", "/r/10S" and case');
     const sx = C.find('', 'cricket'), sm = C.find('', 'tennis');
     ok(sx.length === C.LIST.length && sx.slice(0, C.LIST.filter(c => c.sport === 'cricket').length).every(c => c.sport === 'cricket') && sm[0].sport === 'tennis', 'with no search, the picker lists the game\'s sport first (cricket in Sixes, tennis in Smash)');
     ok([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111, 112].map(C.ordinal).join() === '1st,2nd,3rd,4th,11th,12th,13th,21st,22nd,23rd,101st,111th,112th', 'ordinals: 1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 23rd 101st 111th 112th');

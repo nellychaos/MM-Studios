@@ -244,9 +244,11 @@
     { slug: 'r-tennis', name: 'r/tennis', sport: 'tennis' }, { slug: 'r-10s', name: 'r/10s', sport: 'tennis' },
     { slug: 'r-webgames', name: 'r/WebGames', sport: 'games' }, { slug: 'r-playmygame', name: 'r/playmygame', sport: 'games' },
     { slug: 'r-indiegaming', name: 'r/IndieGaming', sport: 'games' }, { slug: 'r-indiedev', name: 'r/IndieDev', sport: 'games' },
-    // proposed cricket and tennis communities (2026-10-25): Nelson checks that each exists before the list ships
-    { slug: 'r-ipl', name: 'r/ipl', sport: 'cricket' }, { slug: 'r-indiancricket', name: 'r/IndianCricket', sport: 'cricket' },
-    { slug: 'r-englandcricket', name: 'r/EnglandCricket', sport: 'cricket' }, { slug: 'r-wta', name: 'r/WTA', sport: 'tennis' },
+    // more cricket communities, approved by Nelson 2026-10-26 and checked on search sites (Reddit is blocked from the build
+    // machine): r/ipl about 760k members, r/IndiaCricket about 1.4M ("IndianCricket" could not be found), r/EnglandCricket about 31k.
+    // r/WTA was proposed but could not be confirmed, so it is not on the list
+    { slug: 'r-ipl', name: 'r/ipl', sport: 'cricket' }, { slug: 'r-indiacricket', name: 'r/IndiaCricket', sport: 'cricket' },
+    { slug: 'r-englandcricket', name: 'r/EnglandCricket', sport: 'cricket' },
   ];
   const ordinal = n => { const t = n % 100, u = n % 10; return n + (t > 10 && t < 14 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'); };
   const clubs = {

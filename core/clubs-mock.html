@@ -28,7 +28,7 @@
   const names = ['Leg_Glance', 'SilkySweep', 'Yorker_Yuki', 'DuckDodger', 'ThirdManTom', 'NightWatch', 'Googly_G', 'SillyPoint', 'Reverse_Ramp', 'Off_Stump', 'Nurdler', 'Square_Cut'];
   const row = (i, runs, w, me) => ({ rank: i, name: me ? 'Cover_Drive' : names[(i * 5) % names.length], summary: `${runs}/${w} off 12 balls`, verified: true, me: !!me, percentile: 0 });
   const top = (n, meAt) => Array.from({ length: n }, (_, k) => row(k + 1, 46 - k * 3 - (k > 4 ? 2 : 0), k % 3 === 2 ? 2 : 1, k + 1 === meAt));
-  const counts = { 'r-cricket': 112, 'r-webgames': 64, 'r-ipl': 38, 'r-cricketgames': 21, 'r-tennis': 19, 'r-10s': 9, 'r-playmygame': 31, 'r-indiegaming': 12, 'r-indiedev': 8, 'r-indiancricket': 17, 'r-englandcricket': 6, 'r-wta': 3 };
+  const counts = { 'r-cricket': 112, 'r-webgames': 64, 'r-ipl': 38, 'r-cricketgames': 21, 'r-tennis': 19, 'r-10s': 9, 'r-playmygame': 31, 'r-indiegaming': 12, 'r-indiedev': 8, 'r-indiacricket': 17, 'r-englandcricket': 6 };
   const mine = () => JSON.parse(be('mms.clubs') || '[]');
   const api = (method, path) => {
     const u = new URL(path, 'http://x'), q = u.searchParams;

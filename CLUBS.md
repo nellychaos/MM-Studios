@@ -75,11 +75,10 @@ The group clubs (6-character codes, `clubs` and `club_members`, from migration 0
 - Club names come only from the approved list. The API test checks every entry: the slug shape (`r-` plus 2-21 letters, numbers or `_`), the label, no blocked word, no brand or reserved word (the same checks as handles).
 - No reserved or offensive slugs can exist, because there is no free text.
 
-## The proposed list (Nelson to approve)
+## The list (approved 2026-10-26)
 
 Checklist subreddits (`launch/CHECKLIST.md`): r/WebGames, r/IndieGaming, r/IndieDev, r/playmygame, r/CricketGames, r/tennis, r/10s, r/Cricket.
-Proposed extra cricket and tennis communities: r/ipl, r/IndianCricket, r/EnglandCricket, r/WTA.
-The extras are from memory: Reddit is blocked from this machine, so Nelson must check that each one exists before the list ships.
+Extra cricket communities, approved by Nelson on 2026-10-26 and checked on search sites: r/ipl, r/IndiaCricket (the proposed "r/IndianCricket" could not be found), r/EnglandCricket. r/WTA could not be confirmed and is not on the list.
 
 ## Later options (not built now)
 

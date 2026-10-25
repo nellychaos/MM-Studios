@@ -149,7 +149,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
     const R = device(); await R.identity.ensure();
     for (const s of ['r-cricket', 'r-tennis', 'r-10s']) await R.social.joinOpen(s);
     for (const s of ['r-cricket', 'r-tennis', 'r-10s']) await R.social.leaveOpen(s);
-    for (const s of ['r-ipl', 'r-wta', 'r-indiedev']) await R.social.joinOpen(s);
+    for (const s of ['r-ipl', 'r-englandcricket', 'r-indiedev']) await R.social.joinOpen(s);
     await R.social.leaveOpen('r-ipl'); let slow = null; try { await R.social.joinOpen('r-cricket'); } catch (e) { slow = e; }
     ok(slow && slow.status === 429 && slow.code === 'slow_down', 'the seventh join in 24 hours is refused: ' + (slow && slow.message));
     await db.query(`update club_joins set at = now() - interval '25 hours' where player_id = $1`, [R.identity.player().id]);
@@ -185,23 +185,23 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
 
     // a verified daily: the answer carries its club ranks, and the share text says so
     const { playDaily } = require('./replay-test.js'), honest = playDaily(T);
-    const W = device(); await W.identity.ensure(); await W.identity.setHandle('Tennis_Fan'); await W.social.joinOpen('r-tennis'); await W.social.joinOpen('r-wta');
+    const W = device(); await W.identity.ensure(); await W.identity.setHandle('Tennis_Fan'); await W.social.joinOpen('r-tennis'); await W.social.joinOpen('r-10s');
     const SW = M.serverStore({ game: 'smash', conn: W }); await SW.start(T); await back(W.identity.player().id, 10);
     await SW.save(honest.rec, { inputs: honest.inputs, clientVersion: 'test' }); const rw = await SW.result(T);
-    const tennis = rw.clubs.find(c => c.slug === 'r-tennis'), wta = rw.clubs.find(c => c.slug === 'r-wta');
+    const tennis = rw.clubs.find(c => c.slug === 'r-tennis'), ten = rw.clubs.find(c => c.slug === 'r-10s');
     const above = (await db.one(`select count(*)::int as n from attempts a join club_picks p on p.player_id = a.player_id and p.slug = 'r-tennis' where a.game = 'smash' and a.day = $1 and a.division = $2 and a.status = 'verified' and a.rank_key > $3`, [T, rw.division, (await db.one('select rank_key from attempts where player_id = $1', [W.identity.player().id])).rank_key])).n;
-    ok(rw.status === 'verified' && tennis && tennis.rank === above + 1 && tennis.total >= 1 && wta && wta.rank === 1 && wta.total === 1, `the verified answer has the club ranks: r/tennis ${tennis && tennis.rank} of ${tennis && tennis.total}, r/WTA ${wta && wta.rank} of ${wta && wta.total}`);
+    ok(rw.status === 'verified' && tennis && tennis.rank === above + 1 && tennis.total >= 1 && ten && ten.rank === 1 && ten.total === 1, `the verified answer has the club ranks: r/tennis ${tennis && tennis.rank} of ${tennis && tennis.total}, r/10s ${ten && ten.rank} of ${ten && ten.total}`);
     const txt = M.share.forGame('smash', honest.rec, { result: rw, url: W.social.link('https://mmstudios.games/smash/', { club: 'r-tennis' }) });
     const best = M.clubs.best(rw);
     ok(best ? txt.split('\n')[3] === M.clubs.line(best) && /in r\/tennis today$/.test(txt.split('\n')[3]) : !/ today$/m.test(txt), 'the share text has the club line when it ranks in a club of 2 or more:\n' + txt);
     ok(/[?&]club=r-tennis(&|$)/.test(txt.split('\n').pop()), 'the share link carries the club');
     const SU = M.serverStore({ game: 'smash', conn: P1 }); await SU.start(T); await back(P1.identity.player().id, 3); await SU.save(rec(7, 2)); const ru = await SU.result(T);
     ok(ru.status === 'submitted' && ru.clubs.length === 0 && !/ today$/m.test(M.share.forGame('smash', rec(7, 2), { result: ru })), 'an unverified result has no club ranks and no club line');
-    ok((await W.social.me()).openClubs.join() === 'r-tennis,r-wta', 'the overview lists the open clubs');
+    ok((await W.social.me()).openClubs.join() === 'r-tennis,r-10s', 'the overview lists the open clubs');
 
     // a slug taken off the list stops counting; deleting the player deletes the clubs
     await db.query(`insert into club_picks (player_id, slug) values ($1, 'r-retired')`, [W.identity.player().id]);
-    ok((await W.social.openClubs()).mine.join() === 'r-tennis,r-wta', 'a club taken off the list no longer shows for its members');
+    ok((await W.social.openClubs()).mine.join() === 'r-tennis,r-10s', 'a club taken off the list no longer shows for its members');
     const wid = W.identity.player().id; await W.identity.remove();
     const left = await db.one('select (select count(*) from club_picks where player_id = $1)::int as p, (select count(*) from club_joins where player_id = $1)::int as j', [wid]);
     ok(left.p === 0 && left.j === 0, 'delete my player removes the club picks and the join log'); }

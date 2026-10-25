@@ -61,6 +61,8 @@ export function createMenu(opts) {
   if (TB) { TB.show(false); document.body.appendChild(TB.el); }
   const conn = core ? MM.connect({ base: window.SIXES_API === undefined ? false : window.SIXES_API }) : null; // a static build has no API: every daily rule runs on the device
   const mstore = core ? MM.serverStore({ game: 'sixes', conn }) : null;
+  // a friend or club link opened this page (CLUBS.md: ?club=r-cricket joins that club); with no API it does nothing
+  if (core && MUI.acceptLinks && !conn.local) MUI.acceptLinks(conn, { onChange: () => { if (state.screen === 'you' || state.screen === 'leaderboard') render(); } });
   const today = () => { const T = MMG.today('sixes'); return Object.assign({}, T, { venue: VENUE_OF[T.ground] || 'aussie' }); };
   const state = {
     screen: 'title', mode: 'daily',
@@ -195,7 +197,7 @@ export function createMenu(opts) {
         { icon: 'voice', title: 'Calls', html: MUI.switchHtml(A.calls, "The umpire's calls", 'data-act="aud-sw" data-key="calls"') }])
       + MUI.rows([{ icon: 'cube', title: 'Detail', html: seg('quality', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], 'Stadium detail') }])
       + (ACC && acc ? '<p class="mms-sect">Access</p>' + MUI.rows([accRow('motion', 'Reduce motion', 'motion'), accRow('text', 'Larger text', 'text'), accRow('contrast', 'High-contrast HUD', 'contrast')]) : '')
-      + MUI.rows([{ icon: 'help', title: 'How to bat', attrs: 'data-act="howto"' }, { icon: 'lab', title: 'Shot Lab', attrs: 'data-act="shotlab"' }, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-act="copy-feedback"' }])
+      + MUI.rows([{ icon: 'help', title: 'How to bat', attrs: 'data-act="howto"' }, { icon: 'lab', title: 'Shot Lab', attrs: 'data-act="shotlab"' }, core && MUI.clubsRow && !conn.noApi ? MUI.clubsRow(conn, 'data-act="clubs"') : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-act="copy-feedback"' }])
       + '<p class="mms-hint" data-fbstatus style="text-align:center"></p>' + MUI.foot([window.SS_VERSION || 'dev']);
   }
   function pickCamera() {
@@ -521,6 +523,7 @@ export function createMenu(opts) {
     else if (a === 'pick-camera') pickCamera();
     else if (a === 'shotmap') shotMapSheet();
     else if (a === 'shotlab') location.href = 'shotlab.html';
+    else if (a === 'clubs') MUI.clubPicker(conn, { sport: 'cricket', onClose: () => render() }); // the open clubs (CLUBS.md)
     else if (a === 'you-tab') { state.youTab = t.dataset.tab; render(); refocus(`[data-act="you-tab"][data-tab="${state.youTab}"]`); }
     else if (a === 'aud-sw') { const k = t.dataset.key; setAudio({ [k]: !audioNow()[k] }); render(); refocus(`[data-act="aud-sw"][data-key="${k}"]`); }
     else if (a === 'acc-sw') { if (ACC) { const k = t.dataset.key, cur = k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast; ACC.set(null, k, !cur); acc = ACC.init(); } render(); refocus(`[data-act="acc-sw"][data-key="${t.dataset.key}"]`); }
