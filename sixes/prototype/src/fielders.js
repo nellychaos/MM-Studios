@@ -403,6 +403,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (thr !== undefined) ev.push({ type: 'throw', t: fin + thr, fielder: a }, { type: 'throwArrive', t: fin + thr + Math.hypot(plan.ball[0] - plan.throwTo[0], plan.ball[1] - plan.throwTo[1]) / (plan.throwSpeed || C.throwSpeed), fielder: plan.throwTo[1] > 0 ? 0 : -2 });
       for (const m of plan.misfields || []) ev.push({ type: 'misfield', kind: m.kind, t: m.tick / hz, fielder: m.fielder }, { type: 'groan', t: m.tick / hz + 0.5, fielder: m.fielder });
       if (plan.backer && plan.backer.i >= 0) ev.push({ type: 'backerUp', t: fin + 0.3, fielder: plan.backer.i });
+      if (plan.edge) { ev.push({ type: 'edge', t: plan.hitTick / hz, fielder: -1, thin: plan.edge.thin, side: plan.edge.side }); for (const q of plan.edge.near) ev.push({ type: 'edgePast', t: q.t, fielder: q.i, d: q.d }); } // v29 cues for the sound and the camera
       if (plan.overthrow && thr !== undefined) { const ta = fin + thr + Math.hypot(plan.ball[0] - plan.throwTo[0], plan.ball[1] - plan.throwTo[1]) / (plan.throwSpeed || C.throwSpeed); ev.push({ type: plan.overthrow.stopped ? 'backerSave' : 'overthrow', t: ta, fielder: plan.backer ? plan.backer.i : -1, boundary: !!plan.overthrow.boundary }); }
       if (plan.drop) { const dt0 = plan.drop.tick / hz; ev.push({ type: 'drop', t: dt0, fielder: plan.drop.fielder, catchType: plan.drop.type, pDrop: plan.drop.p }, { type: 'groan', t: dt0 + 0.85, fielder: plan.drop.fielder }); }
       if (k === 'runCatch' || k === 'highCatch' || k === 'boundaryCatch') ev.push({ type: k, t: fin, fielder: a });
@@ -424,6 +425,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     else if (S.hit && plan && S.phase !== 'done' && plan.rk !== rk) { // a run called after contact changes the outcome (a shy, a run-out): plan again from now
       plan = planBall(Sim, S); plan.rk = rk; plans.set(S, plan); events = schedule(S, C); for (const e of events) if (e.t <= tSim + 1e-9) e.done = true; } // the cues already played stay played
     if (!events.length || S !== curS) events = schedule(S, C);
+    if (S.phase === 'done' && !S.hit && S.debug.contact === 'EDGE' && !events.some(e => e.type === 'edge')) events.push({ type: 'edge', t: tSim, fielder: -1, thin: S.debug.edgeThin ?? 0, side: S.debug.edgeSide || null, playedOn: true, name: null }); // v29 a played-on edge has no hit (no plan): its cue all the same
     const tNow = S.phase === 'done' && plan ? plan.finishTick / hz + post : tSim; // continuous visual clock (sim time, then extrapolated after the finish)
     const tHit = S.hit ? S.hit.tick / hz : null, sup = plan ? supportTargets(C, S, plan) : null, dtv = opt.dtVis !== undefined ? opt.dtVis : dtReal;
     const ballSim = S.ball, ballW = t3(ballSim.x, ballSim.y, Math.max(0.06, ballSim.z)); let ballOverride = null;
@@ -517,6 +519,8 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           if (f.speed > 0.35 || secondChase) desiredHead = Math.atan2(-(y - v.y) || -(plan ? plan.ball[1] - y : 0), (x - v.x) || (plan ? plan.ball[0] - x : 1));
           if (S.phase === 'done' && plan && plan.kind === 'slideMiss' && post > 0.6 && !chasing) pose = POSE.stand;
           if (S.phase === 'done' && plan && plan.kind === 'slideMiss' && isActor && post > 1.4) pose = mix(POSE.dejected, POSE.groan, sm(1.4, 1.9, post));
+          const ep = plan && plan.edge && !isActor ? plan.edge.near.find(q => q.i === i) : null; // v29 a nick past him: a flinch at the ball, then hands on his head
+          if (ep && tNow >= ep.t - 0.1 && tNow < ep.t + 2.2) { const te = tNow - ep.t; pose = Object.assign(mix(POSE.ready, POSE.groan, sm(0.15, 0.5, te) * (1 - sm(1.7, 2.2, te))), te > 0.15 && te < 1.9 ? { _kind: 'groan', _t: te - 0.15 } : {}); }
         } else {
           const side = (() => { const bx = plan.ball[0] - F.x, by = plan.ball[1] - F.y, hx = Math.cos(f.heading), hy = Math.sin(f.heading); const L3 = [-hy, hx], b3 = [bx, -by]; return (b3[0] * L3[0] + b3[1] * L3[1]) >= 0 ? 1 : -1; })();
           if (!f.act || f.act.kind !== act.kind) { f.act = { kind: act.kind, side, from: f.pose || POSE.ready, head: f.heading, x0: x, y0: y }; }

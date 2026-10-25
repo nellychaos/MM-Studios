@@ -111,6 +111,12 @@
     tangCarry: 0.08,                                   // fraction of the incoming ball's tangential pace kept off the face           // fraction of zone
     edgeAbs: 0.07,             // metres from bat centreline → EDGE (was edgeT 0.8 × halfW 0.2 = 16 cm)
     edgeT: 0.35,               // legacy fraction (edgeAbs preferred); kept for older docs
+    // v29 edges (sim.js): the edge zone (edgeAbs) times limitMul (limitMulSpin), times 1 + assistWiden x the helper's assist level, shrunk by a late / early swing (full at lateFull s), a stroke played away
+    // from the body (its line reachFree..+reachSpan m outside the body on the off side), a ball that moved off the pitch (seam + turnW x turn, full at moveFull m/s); never below floor.
+    // The edge's flight: thin (a nick) to thick: deviation devThin..devThick degrees (+/- devJit/2), pace kept keepThin..keepThick, the
+    // ball's rise kept riseThin..riseThick, less pushDown m/s on a thick edge, +/- vzJit/2
+    edges: { bandM: 0.05, limitMul: 1.5, limitMulSpin: 2.6, assistWiden: 0.6, lateFull: 0.05, lateShrink: 0.45, earlyShrink: 0.2, reachFree: 0.2, reachSpan: 0.35, reachShrink: 0.45, turnW: 0.15, moveFull: 1.0, moveShrink: 0.25, floor: 0.35,
+      devThin: 5, devThick: 38, devJit: 10, insideExtra: 35, upEdgeDrop: 0.2, keepThin: 0.85, keepThick: 0.5, riseThin: 0.85, riseThick: 0.25, pushDown: 0.8, vzJit: 1.0 },
     // v19 collision + tier assists (see sim.collide / assistOf). level: 1 = full help (Beginner) … ~0 = pure physics (Elite)
     collide: { sweetFallM: 0.17, acrossLoss: 0.55, Iroll: 0.0016, domeR: 0.3, domeSign: 1, spinKick: 0.12 },
     assist: { default: 0.5, levelMax: 1.6, reprieve: 0.75, tier: { beginner: 1.6, intermediate: 0.6, advanced: 0.35, elite: 0.1 }, faceMax: 0.5, sweetMax: 0.8, timingMax: 0.9 },

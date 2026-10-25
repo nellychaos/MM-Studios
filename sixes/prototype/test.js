@@ -126,12 +126,12 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
   for (let s = 1; s < 80; s++) {
     const ct = Sim.crossTick(C, s, 'quick', 'front'); if (!ct) continue;
     const sp = 0.85, rel = Math.round(ct.tick - Sim.swingDur(C, sp) * C.hz);
-    // shift so bat centre is ~10 cm off the ball line → was middle (16 cm zone), now edge
-    const shift = ct.ball.x - C.batX - 0.10;
+    // shift so bat centre is 3 cm past the edge zone (v29: edgeAbs x edges.limitMul, 10.5 cm) off the ball line: an edge
+    const shift = ct.ball.x - C.batX - (C.edgeAbs * C.edges.limitMul + 0.03);
     const S = Sim.run(C, s, 'quick', [{ tick: 0, type: 'foot', v: 'front' }, { tick: 0, type: 'shift', v: shift }, { tick: rel, type: 'swing', ax: 0.1, ay: -1, speed: sp }]);
     if (S.debug && S.debug.contact === 'EDGE') edges++; n++;
   }
-  ok(edges / n > 0.45, `~10 cm off-centre is EDGE (${edges}/${n}, edgeAbs=${C.edgeAbs} m)`);
+  ok(edges / n > 0.45, `3 cm past the edge zone is EDGE (${edges}/${n}, zone ${(C.edgeAbs * C.edges.limitMul).toFixed(3)} m)`);
 }
 { // thin edges produce catchable carry toward keeper/slips sometimes
   let edged = 0, caughtBehind = 0, behind = 0;
@@ -177,6 +177,29 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
     if (S.result.how === 'STUMPED') st++;
   }
   ok(st === 0, `no stumping off a leave (${st}/${n})`);
+}
+{ // v29 edges (Nelson 2026-10-25: "make edges off the bat (ie. a nick to the keeper) a possibility, as well as a nick through slips"):
+  // edges by timing and line, thin nicks carry to the keeper and slips, thick edges keep pace and turn away, a leave never edges
+  const g = (s, k) => { const u = Math.max(1e-6, ((Math.sin(s * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1), v = ((Math.sin(s * 39.3468 + k * 11.135) * 24634.6345) % 1 + 1) % 1; return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2832 * v); };
+  // a competent batter: guard taken so that the stroke's own line meets the ball, lineSig m of line error, lateMs off the ideal swing
+  const play = (bw, s, lateMs, lineSig, ax = 0, ay = -1) => { const ct = Sim.crossTick(C, s, bw, 'front', 1); if (!ct) return null; const sp = 0.85;
+    const fz = ax > 0.25 ? -0.4 : 0, gram = Sim.grammar(C, 1, fz, ax, ay, sp, 0, fz), BP = Sim.batPlane(C, 1, ax, ay, gram); // the bot's footwork for the stroke (qa_tiers.js)
+    const FF = Sim.footFit(C, { shift: fz * C.shiftMax, open: fz }, { ax, ay, open: fz, hz: fz }, gram, { level: 0 }, BP.horiz), guard = ct.ball.x - FF.line + g(s, 3) * lineSig;
+    const rel = Math.round(ct.tick - Sim.swingDur(C, sp) * C.hz + lateMs / 1000 * C.hz);
+    const S = Sim.run(C, s, bw, [{ tick: 0, type: 'hips', hx: 1, hz: fz, open: fz }, { tick: 0, type: 'guard', v: guard }, { tick: rel, type: 'swing', ax, ay, speed: sp }]); return { S, ct, gram }; };
+  const rate = (bw, lateMs, ax, ay, lineSig = 0.03) => { let e = 0, n = 0, out = 0, inn = 0, gram = null; for (let s = 1; s <= 700; s++) { const r = play(bw, s, lateMs, lineSig, ax, ay); if (!r) continue; gram = r.gram; n++; if (r.S.debug.contact === 'EDGE') { e++; if (r.S.debug.edgeSide === 'outside') out++; else inn++; } } return { p: e / Math.max(1, n), n, out, inn, gram }; };
+  const on = rate('quick', 0), late = rate('quick', 40), early = rate('quick', -40);
+  ok(on.p < 0.08 && late.p > 1.5 * on.p && early.p > on.p, `edges off pace (straight drive): well-timed ${(100 * on.p).toFixed(1)}%, 40 ms late ${(100 * late.p).toFixed(1)}%, 40 ms early ${(100 * early.p).toFixed(1)}%`);
+  const away = rate('quick', 0, 0.55, -0.85, 0.06), straight = rate('quick', 0, 0, -1, 0.06); // the same line error either side of the bat
+  ok(away.out > 1.5 * away.inn && straight.out < 1.5 * straight.inn + 3, `a stroke away from the body finds the outside edge (${away.gram}: ${away.out} outside, ${away.inn} inside; straight drive: ${straight.out} outside, ${straight.inn} inside)`);
+  let thinN = 0, carry = 0, thickN = 0, thickOk = 0, why = []; for (const bw of ['quick', 'express', 'trundler']) for (let s = 1; s <= 900; s++) { const r = play(bw, s, 30, 0.06); if (!r) continue; const S = r.S, D = S.debug; if (D.contact !== 'EDGE' || D.edgeCm === 'bottom' || D.exitSpeed == null) continue; /* a played-on edge ends at the stumps */
+    const vin = Math.hypot(r.ct.ball.vx, r.ct.ball.vy), dirIn = Math.atan2(r.ct.ball.vx, -r.ct.ball.vy) * 180 / Math.PI, turn = Math.abs(((D.exitAngleDeg - dirIn + 540) % 360) - 180);
+    if (D.edgeThin >= 0.6 && D.edgeSide === 'outside') { thinN++; if ((S.catches || []).length || /CAUGHT \((keeper|.*slip|gully)\)/.test(S.result.how)) carry++; }
+    if (D.edgeThin <= 0.3) { thickN++; if (D.exitSpeed >= 0.4 * vin && turn >= 15) thickOk++; else if (why.length < 2) why.push(D.exitSpeed + ' m/s of ' + vin.toFixed(1) + ', turned ' + turn.toFixed(0)); } }
+  ok(thinN > 20 && carry / thinN >= 0.5, `thin outside nicks off pace carry to the keeper or the slips (${carry}/${thinN})`);
+  ok(thickN > 20 && thickOk / thickN >= 0.85, `thick edges keep real pace and turn away (${thickOk}/${thickN}${why.length ? '; ' + why.join(' | ') : ''})`);
+  let lev = 0; for (let s = 1; s <= 200; s++) { const S = Sim.run(C, s, 'quick', [{ tick: 0, type: 'hips', hx: 1, hz: 0 }, { tick: 1, type: 'leave' }]); if (S.debug.contact === 'EDGE') lev++; }
+  ok(lev === 0, `a leave never edges (${lev}/200)`);
 }
 { // v27 the shy's risk (Nelson 2026-10-24): a shy at the stumps only when the run-out chance is worth the overthrow risk; a declined shy
   // is a return to the gloves and never an overthrow; a missed shy can still run on for overthrows

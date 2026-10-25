@@ -342,7 +342,13 @@
     const sweet = Math.max(0.15, Math.exp(-((zErr / (C.sweetSigma * kit.sweet)) ** 2)) * (1 - C.acrossLine.sweetLoss * across));
     const eAbs = Math.abs(e) * halfW;
     const edgeLimit = ((C.edgeAbs != null ? C.edgeAbs : C.edgeT * halfW) + (kit.edgeExtra || 0)) * (1 - C.acrossLine.edgeShrink * across) * (1 - (FW.stretchEdge ?? 0.5) * stretch);
-    let edge = horiz ? false : eAbs > edgeLimit;
+    // v29 edges (Nelson 2026-10-25: "make edges off the bat ... a possibility"): the edge zone grows with a late (or early) swing, a stroke
+    // played away from the body on the off side (the cover drive, the cut), and a ball that moved off the pitch (seam or turn); a well-timed stroke to a ball on the
+    // line rarely finds an edge (edges.limitMul widens the middle)
+    const EG = C.edges || {}, lateN = clamp(Math.max(0, -err) / (EG.lateFull ?? 0.05), 0, 1), earlyN = clamp(Math.max(0, err) / (EG.lateFull ?? 0.05), 0, 1);
+    const reachN = clamp(((FF.line - FF.bodyX) - (EG.reachFree ?? 0.2)) / (EG.reachSpan ?? 0.35), 0, 1), /* the stroke's line far outside the body on the off side: the hands away from the body */ moveN = clamp((Math.abs(S.d.seamDev || 0) + Math.abs(S.d.turn || 0) * (EG.turnW ?? 0.5)) / (EG.moveFull ?? 1), 0, 1);
+    const edgeZone = edgeLimit * (S.d.kind === 'spin' ? (EG.limitMulSpin ?? 1) : (EG.limitMul ?? 1)) * (1 + (EG.assistWiden ?? 0) * S.assist.level) /* the helper widens the middle */ * Math.max(EG.floor ?? 0.35, 1 - (EG.lateShrink ?? 0) * lateN - (EG.earlyShrink ?? 0) * earlyN - (EG.moveShrink ?? 0) * moveN - (e > 0 ? (EG.reachShrink ?? 0) * reachN : 0)); // the reach finds the outside edge
+    let edge = horiz ? false : eAbs > edgeZone;
     if (horiz && !BP.ffCross) { const below = (Z.sweet - (BP.band * clamp(1 - Math.max(0, Math.hypot(B.vx, B.vy) - C.sweetBandPace.free) / C.sweetBandPace.span, 0.5, 1))) - B.z; if (below > edgeLimit) { edge = true; e = Math.sign(e || -1) * Math.min(1, (edgeLimit + below) / halfW); } } // bottom edge
     const vin = Math.hypot(B.vx, B.vy);
     const cEff = sweetC + Math.sign(B.z - Z.sweet) * zErr; // band-adjusted strike height for the launch rule
@@ -354,16 +360,15 @@
     if (cramp > 0.15 && !edge) { jam = Math.max(jam, cramp); S.debug.cramped = true; } // v26 cramped for room: squeezed off the inside / bottom edge
     const above = (B.z - Z.sweet - band) / (Z.hi - Z.lo); if (horiz && above > C.topEdge.cAbove && !edge) topEdge = true;
     if (edge) {
-      const thin = Math.min(1, (eAbs - edgeLimit) / Math.max(0.02, halfW - edgeLimit));
-      const fat = 1 - thin;
-      const base = Math.atan2(B.vy, B.vx);
-      const dev = (10 + 55 * fat) * Math.PI / 180;
+      // v29: a thin nick barely touches the bat: it keeps most of its pace, its line and its rise, and carries to the keeper and the slips;
+      // a thick edge turns away (gully, third man; off the inside, fine leg) at real pace, lower. Outside edge (e > 0) to the off side
+      const thin = clamp((eAbs - edgeZone) / EG.bandM, 0, 1), u1 = hash01(S.seed, sw.tick, 41), u2 = hash01(S.seed, sw.tick, 42);
+      const base = Math.atan2(B.vy, B.vx), dev = (EG.devThick + (EG.devThin - EG.devThick) * thin + (u1 - 0.5) * EG.devJit + (e < 0 ? EG.insideExtra : 0)) * Math.PI / 180; // an inside edge turns more, toward fine leg and the pad
       ang = base - Math.sign(e) * dev;
-      v = vin * (0.28 + 0.2 * f + 0.2 * thin) * (kit.edgeV || 1);
-      const up = thin > 0.55 ? (1.6 + 1.4 * thin) : (0.1 + 0.35 * thin);
-      elev = Math.atan2(Math.max(0.05, B.vz * 0.2 * fat + up), Math.max(3.5, v));
-      if (thin <= 0.55) elev = Math.min(elev, 3 * Math.PI / 180);
-      S.debug.contact = 'EDGE'; S.debug.edgeCm = +(eAbs * 100).toFixed(1); S.debug.edgeThin = +thin.toFixed(2);
+      v = vin * (EG.keepThick + (EG.keepThin - EG.keepThick) * thin) * (0.92 + 0.16 * f) * (kit.edgeV || 1);
+      const vz = Math.max(0, B.vz) * (EG.riseThick + (EG.riseThin - EG.riseThick) * thin) - EG.pushDown * (1 - thin) + (u2 - 0.5) * EG.vzJit;
+      elev = Math.atan2(vz, Math.max(3.5, v));
+      S.debug.contact = 'EDGE'; S.debug.edgeCm = +(eAbs * 100).toFixed(1); S.debug.edgeThin = +thin.toFixed(2); S.debug.edgeSide = e > 0 ? 'outside' : 'inside';
     } else if (topEdge) {
       // top edge off a horizontal bat: ball balloons off the upper edge, loses most pace, flies finer than the aim (behind square on the pull)
       const k = clamp((above - C.topEdge.cAbove) / 0.3, 0, 1);
@@ -532,7 +537,7 @@
     const vrel = Math.hypot(B.vx - (F.vx || 0), B.vy - (F.vy || 0), B.vz), reachF = d / (K.diveR * keep);
     const E = C.fieldErr, shin = B.z < E.shinZ ? E.shinAdd * (1 - B.z / E.shinZ) : 0, react0 = clamp(1 - (tSince - react) / E.rushS, 0, 1), gl = glare(S, F);
     const sitter = (type === 'standing' || type === 'running') && reachF < 0.3 && vrel < K.paceFree + 2 && B.z < 2.0 && !shin && !gl; // comfortable, at the body, not quick
-    const raw = (K.base[type] + K.reachDrop * reachF * reachF + K.paceDrop * Math.max(0, vrel - K.paceFree) + (type === 'high' ? K.heightDrop * (B.z - K.highTakeZ) : 0) + shin + E.catchRushed * react0 + gl + (KU ? KU.upDropAdd : 0)) * errK(S) / skillOf(S, i);
+    const raw = (K.base[type] + K.reachDrop * reachF * reachF + K.paceDrop * Math.max(0, vrel - K.paceFree) + (type === 'high' ? K.heightDrop * (B.z - K.highTakeZ) : 0) + shin + E.catchRushed * react0 + gl + (KU ? KU.upDropAdd : 0) + (KU && S.debug.contact === 'EDGE' ? ((C.edges || {}).upEdgeDrop ?? 0) : 0)) * errK(S) / skillOf(S, i); // v29: a nick to the keeper standing up is late to read
     const p = sitter ? Math.min(E.sitterMax, raw) : clamp(raw, K.pMin, K.pMax);
     const u = hash01(S.seed, S.tick, 977 + i);
     return { type, sitter, glare: +gl.toFixed(2), p: +p.toFixed(3), u: +u.toFixed(3), dropped: u < p, d: +d.toFixed(2), z: +B.z.toFixed(2), vrel: +vrel.toFixed(1), tick: S.tick, fielder: i, x: +B.x.toFixed(2), y: +B.y.toFixed(2) };
@@ -894,7 +899,10 @@
         const dd = Math.hypot(B.x - F.x, B.y - F.y);
         // ground stop: chaser/backup gather, or dive/slide stop just past the hands; holders only field what comes straight to them
         const groundR = F.role === 'chase' || F.role === 'backup' ? (B.z < C.fieldZ * 0.55 && Math.hypot(B.vx, B.vy) > 10 ? C.reach * 1.15 : C.reach * 0.7) : C.reach * 0.6;
-        if (B.z < C.fieldZ && dd < groundR && tSince >= react && !(F.stunUntil && S.tick < F.stunUntil)) {
+        // v29: to the keeper and the close catchers a nick that has not bounced is a catch chance (catchCheck, at its closest approach),
+        // not a gather; a nick carrying at knee height was "fielded by keeper" 1.4 m before it reached his gloves
+        const airChance = (isKeeper(i) || F.close) && S.debug.contact === 'EDGE' && !B.bounced && B.z >= K.minZ && !F.tried; // a nick only
+        if (!airChance && B.z < C.fieldZ && dd < groundR && tSince >= react && !(F.stunUntil && S.tick < F.stunUntil)) {
           if (!F.misfielded && !isKeeper(i)) { const M = misfieldP(S, F, i, dd, groundR, tSince, react), u = hash01(S.seed, S.tick, 1500 + i);
             if (u < M.p) { // misfield: physics of the deflection depends on the type
               const E = C.fieldErr, w = hash01(S.seed, S.tick, 1520 + i), dev = (hash01(S.seed, S.tick, 1540 + i) - 0.5) * 2, sp = Math.hypot(B.vx, B.vy);

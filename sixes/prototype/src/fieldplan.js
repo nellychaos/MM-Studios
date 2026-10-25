@@ -15,6 +15,13 @@ export function planBall(Sim, S) {
   let actor = name ? T.fielders.findIndex(f => f.n === name) : -1;
   const plan = { finishTick: T.tick, hitTick: S.hit ? S.hit.tick : T.tick, result: r, actor, kind: 'none', side: 1, ball: [B.x, B.y, B.z], ballV: [B.vx, B.vy, B.vz], track, ftrack, chasers: T.fielders.map(f => f.chase), roles: T.fielders.map(f => f.role), drop: T.drop || null };
   // v19: misfields (sim-decided) and the throw's backer-up / deeper helper / overthrow, for the animator
+  // v29 an edge (Nelson 2026-10-25): its thickness and side, and each close fielder or the keeper it passes in the air within 3 m and not
+  // caught by him (he flinches, then hands on his head: fielders.js); the events 'edge' and 'edgePast' (schedule) cue the sound and the camera
+  if (S.debug && S.debug.contact === 'EDGE') { const near = [], hz = C.hz;
+    T.fielders.forEach((f, i) => { if (!(i === 0 || f.close) || i === actor) return; let best = null; // not the one who takes it
+      for (const q of track) { if (q[3] < 0.1) continue; const d = Math.hypot(q[1] - f.x0, q[2] - f.y0); if (!best || d < best.d) best = { d, t: q[0] / hz }; }
+      if (best && best.d < 3) near.push({ i, t: best.t, d: +best.d.toFixed(2) }); });
+    plan.edge = { thin: S.debug.edgeThin ?? 0, side: S.debug.edgeSide || null, near }; }
   plan.misfields = T.misfields || []; if (r.runPlan) { plan.backer = r.runPlan.backer || null; plan.helper = r.runPlan.helper || null; plan.throwErr = r.runPlan.throwErr || null; } plan.overthrow = r.overthrow || null;
   const F = actor >= 0 ? T.fielders[actor] : null;
   // fielder's run direction just before the finish (for "lateral" = across the run)

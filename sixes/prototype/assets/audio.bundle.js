@@ -414,7 +414,7 @@ var ScoutAudio = (() => {
       const quality = miss ? 0 : edge ? 0.15 + 0.2 * batF : clamp(sweet * 0.55 + batF * 0.3 + (1 - eAbs) * 0.15, 0, 1);
       let kind = "miss";
       if (!miss) {
-        if (edge) kind = eAbs > 0.85 ? "nick_thin" : "nick_thick";
+        if (edge) kind = (d.edgeThin ?? (eAbs > 0.85 ? 1 : 0)) >= 0.6 ? "nick_thin" : "nick_thick";
         else if (defence) kind = "dead";
         else if (sweet > 0.8 && eAbs < 0.35 && Math.abs(timingMs) < 40) kind = "sweet";
         else if (sweet < 0.45 || Math.abs(timingMs) > 55 || offCentre > 0.7) kind = "mistimed";

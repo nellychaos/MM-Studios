@@ -9,6 +9,8 @@
 //   menus     (live sixes-768169f) pressing a tab (the open one too) never drops the dark behind the menu, not even for a frame
 //   throws    (live sixes-768169f) a shy at the stumps never stops dead there: past the stumps line the ball goes on (into the collector's
 //             gloves, on as an overthrow, or off the stumps after a direct hit, which knocks the wicket at the striker's end)
+//   edges     (2026-10-25) a nick: the 'edge' cue at contact; a close fielder it passes uncaught reacts (hands on head); the appeal only
+//             when it is caught
 //   nonstriker   (live sixes-768169f) the non-striker leaves his ground after a hit only when a run is likely (the ball past the ring),
 //             is back behind his line at the end of every ball, and never drifts out ball by ball
 //   fielding  (2, 3) a fielder with the ball in his hands looks up and away from it (the throw's target, or up the pitch); a ball with
@@ -126,6 +128,27 @@ const CHECKS = {
         if (P.hit && A[1] > 0) { hits++; if (bail < 0.3) fail('a direct hit at the striker end left the bails on'); } }
       window.__newBall && window.__newBall(); await w(300); }
     if (shies < 3) fail('only ' + shies + ' shies (' + JSON.stringify(hows) + ')'); out.notes.push(seen.join(', ') + ' ' + JSON.stringify(hows)); return out; })()` },
+  edges: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir; let nicks = 0, past = 0, reacted = 0, cues = 0; const seen = {};
+    M.startGame({ mode: 'free', venue: 'english', attack: ['quick'], tier: 'advanced', helper: 'Off' }); await w(800);
+    for (let b = 0; b < 40 && nicks < 6; b++) { G.wkts = 0; /* the check plays on: no innings end */ for (let i = 0; i < 4000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      const S = G.S, C = S.C, pr = Sim.predict(C, G.seedNow, G.bwNow, 'front', 1, { ax: 0, ay: -1, speed: 0.85 }); if (!pr || !pr.cross) { window.__newBall && window.__newBall(); await w(300); continue; }
+      const gram = Sim.grammar(C, 1, 0, 0, -1, 0.85, 0, 0), BP = Sim.batPlane(C, 1, 0, -1, gram), FF = Sim.footFit(C, { shift: 0, open: 0 }, { ax: 0, ay: -1, open: 0, hz: 0 }, gram, { level: 0 }, BP.horiz);
+      send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const ct = Sim.crossTick(C, G.seedNow, G.bwNow, 'front', 1); send({ type: 'guard', v: (ct ? ct.ball.x : 0) - FF.line - (0.12 + 0.03 * (b % 3)) }); // the bat a little inside the line: the outside edge
+      const tSw = Math.round(pr.cross.tick - Sim.swingDur(C, 0.85, S.bat.kit) * C.hz); window.__says = [];
+      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0, ay: -1, speed: 0.85 }); await frame(); }
+      (window.__edgeLog = window.__edgeLog || []).push(b + ':' + (S.debug.contact || '-') + ':' + ((S.result || {}).how || '').split(' (')[0] + ':' + (G.S === S ? 'same' : 'new'));
+      if (S.debug.contact !== 'EDGE' || G.S !== S) { window.__newBall && window.__newBall(); await w(300); continue; } nicks++; // G.S !== S: the innings ended on that ball (a new one started)
+      const P = FD.plan, near = (P && P.edge && P.edge.near) || [], t0 = performance.now(), got = new Set(); let cue = false;
+      while (performance.now() - t0 < 3000 && G.S === S) { const ev = window.__FIELD_EVENTS || []; if (ev.some(e => e.type === 'edge' && e.done)) cue = true;
+        for (const q of near) { const f = FD.team[q.i]; if (f && f.pose && f.pose._kind === 'groan') got.add(q.i); } await frame(); }
+      if (cue) cues++; else fail('ball ' + b + ': no edge cue (' + S.result.how + '; events ' + [...new Set((window.__FIELD_EVENTS || []).map(e => e.type + (e.done ? '+' : '')))].join(' ') + '; plan ' + !!P + ' edge ' + !!(P && P.edge) + ')');
+      past += near.length; reacted += got.size; for (const q of near) if (!got.has(q.i)) fail('ball ' + b + ': ' + FD.team[q.i].name + ' did not react to the nick past him');
+      const ap = (window.__says || []).some(x => /appeal/.test(x.clips)), caught = /^CAUGHT/.test(S.result.how);
+      if (ap && !caught && !/^(LBW|NOT OUT|STUMPED)/.test(S.result.how)) fail('ball ' + b + ': an appeal for a nick that was not caught (' + S.result.how + ')');
+      const k = S.result.how.split(' (')[0] + ' t' + (Math.round((S.debug.edgeThin || 0) * 10) / 10); seen[k] = (seen[k] || 0) + 1;
+      window.__newBall && window.__newBall(); await w(300); }
+    if (nicks < 3) fail('only ' + nicks + ' nicks: ' + (window.__edgeLog || []).join(' ')); out.notes.push(nicks + ' nicks, ' + cues + ' cues, ' + reacted + '/' + past + ' close fielders reacted; ' + JSON.stringify(seen)); return out; })()` },
   nonstriker: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
     const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
     const C = window.__getC(), cy = -C.stumpsY + (C.crease || 1.22), ns = window.__castDir.ns, v = new (window.__r3scene.position.constructor)(), recs = [];
