@@ -38,9 +38,9 @@ const url = new URLSearchParams(location.search);
 const glc = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-function size() { const W = innerWidth, H = innerHeight, q = (() => { try { return localStorage.getItem('ss_quality'); } catch (e) { return null; } })(); let pr = Math.min(q === 'low' ? 1 : q === 'high' ? 2 : 1.5, devicePixelRatio || 1); /* the pixel-ratio cap follows Stadium detail */ if (W * H * pr * pr > 2.2e6) pr = Math.max(1, Math.sqrt(2.2e6 / (W * H))); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
+function size() { const W = glc.clientWidth || innerWidth, H = glc.clientHeight || innerHeight, /* the canvas's own box (see main.js resize) */ q = (() => { try { return localStorage.getItem('ss_quality'); } catch (e) { return null; } })(); let pr = Math.min(q === 'low' ? 1 : q === 'high' ? 2 : 1.5, devicePixelRatio || 1); /* the pixel-ratio cap follows Stadium detail */ if (W * H * pr * pr > 2.2e6) pr = Math.max(1, Math.sqrt(2.2e6 / (W * H))); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
 const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 900); camera.up.set(0, 0, 1);
-addEventListener('resize', size); size();
+addEventListener('resize', size); size(); if (window.ResizeObserver) new ResizeObserver(size).observe(glc); // see main.js: the box can change with no resize event
 const _hemi0 = new THREE.HemisphereLight(0xdfefff, 0x4a6a3a, 1.3); _hemi0.userData._stadiumLight = true; scene.add(_hemi0); const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(30, 20, 60); sun.userData._stadiumLight = true; scene.add(sun);
 const grad = toonGradient(); const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: grad });
 
@@ -427,7 +427,7 @@ const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sph
 function lodFielders() { if (!fieldDir || !fieldDir.team) return; if (!_olCache) _olCache = fieldDir.team.map(f => { const ol = [], root = f.rig ? f.rig.holder : f.group; root.traverse(o => { if (o !== root && o.material && !Array.isArray(o.material) && o.material.side === THREE.BackSide) ol.push(o); }); return ol; }); // only the outlines of the body that draws: the rig's hulls. The old rabbit's hidden outline (frozen at the ground's centre) stays hidden: Nelson's grey ghost rabbit (2026-10-23)
   camera.updateMatrixWorld(); _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); let cu = 0, no = 0;
   fieldDir.team.forEach((f, i) => { const g = f.group; if (!g.visible) return; _sph.center.set(g.position.x, g.position.y, g.position.z + 0.8);
-    if (!_fr.intersectsSphere(_sph)) { g.visible = false; cu++; return; } const far = innerHeight * 1.4 / (2 * camera.position.distanceTo(_sph.center) * Math.tan(camera.fov * Math.PI / 360)) < 44; /* under 44 px tall on screen (30 m in the batting view, as before); the wide views after a shot drew outlines on 20 px fielders and a phone went to 48 draw calls (budget 47) */ for (const o of _olCache[i]) o.visible = !far; if (far) no++; });
+    if (!_fr.intersectsSphere(_sph)) { g.visible = false; cu++; return; } const far = (glc.clientHeight || innerHeight) * 1.4 / (2 * camera.position.distanceTo(_sph.center) * Math.tan(camera.fov * Math.PI / 360)) < 44; /* under 44 px tall on screen (30 m in the batting view, as before); the wide views after a shot drew outlines on 20 px fielders and a phone went to 48 draw calls (budget 47) */ for (const o of _olCache[i]) o.visible = !far; if (far) no++; });
   window.__lodStats.culled = cu; window.__lodStats.noOutline = no; }
 function applyFmt(vid) { if (fmtApplied === vid || !bowlerDir || !castDir) return; fmtApplied = vid; const F = getFormat(vid); bowlerDir.setFormat(F); castDir.setFormat(F); setKit(scene, F.kit.fielder); const spec = cricketBallFor(GROUND_OF[vid] || 'mcg', F.format); ball.material.dispose(); ball.material = cricketBallMaterial(THREE, spec); ballDeco.setOutline(CRICKET_BALL[spec.colour === 'white' ? 'white' : 'red'].outline); }
 // is a rabbit between the camera and the ball? Each drawn rig as an upright capsule (0 to 2.2 m, radius 0.45 m) against the sight line, Z-up world
@@ -477,7 +477,7 @@ window.__render3d = (G, cam, C) => {
   if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(C.ballR, S.ball.z)));
     // spin the seam (presentation only): backspin for pace, side spin by the wrist for spin, over-spin along the flight after the bat
     { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1; if (S.hit) spinMesh(ball, B.vy / sp, B.vx / sp, 0, dt * 15); else if (S.d.kind === 'pace') spinMesh(ball, -1, 0, 0, dt * 20); else spinMesh(ball, 0, Math.sign(S.d.tell.wrist || 1), 0, dt * 18); }
-    ball.scale.setScalar(BALL_VIS); ballDeco.setResolution(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, innerHeight, C.ballR * BALL_VIS, { soft: true }));
+    ball.scale.setScalar(BALL_VIS); ballDeco.setResolution((glc.clientWidth || innerWidth) * renderer.getPixelRatio(), (glc.clientHeight || innerHeight) * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, glc.clientHeight || innerHeight, C.ballR * BALL_VIS, { soft: true }));
     // stronger contact shadow: larger & darker when ball is low so height reads against grass
     ballShadow.position.set(ball.position.x, ball.position.y, 0.02); const h = Math.max(0, S.ball.z); ballShadow.scale.setScalar(1.15 + h * 0.22); ballShadow.material.opacity = Math.max(0.28, 0.92 - h * 0.16);
     if (S.phase === 'flight' || S.phase === 'hit') { trailBuf.push(ball.position.x, ball.position.y, ball.position.z); while (trailBuf.length > trailN * 3) { trailBuf.shift(); trailBuf.shift(); trailBuf.shift(); }
@@ -492,7 +492,7 @@ window.__render3d = (G, cam, C) => {
   window.__timeFx = sfx.ts;
   if (venue3) { venueCam.fov = camera.fov; venueCam.aspect = camera.aspect; venueCam.near = camera.near; venueCam.far = camera.far; venueCam.updateProjectionMatrix();
     camera.updateMatrixWorld(); venueCam.position.copy(camera.position).applyQuaternion(Q_YUP); venueCam.quaternion.copy(Q_YUP).multiply(camera.quaternion); venueCam.updateMatrixWorld();
-    venue3.update(dt, { now, camera: venueCam, W: innerWidth, H: innerHeight });
+    venue3.update(dt, { now, camera: venueCam, W: glc.clientWidth || innerWidth, H: glc.clientHeight || innerHeight });
     keyMirror.position.copy(keyLight.position).applyQuaternion(Q_ZUP); keyMirror.color.copy(keyLight.color); keyMirror.intensity = keyLight.intensity;
     const sc = C.nets ? 'NETS\nPRACTICE' : `SCOUT XI  ${G.runs}/${G.wkts}\n${Math.floor(G.ball / 6)}.${G.ball % 6} OVERS`; if (sc !== venue3._score) { venue3._score = sc; venue3.updateScoreboard(sc); }
     if (S.phase === 'done' && S.result && venue3._cheer !== S) { venue3._cheer = S; if (/FOUR|SIX/.test(S.result.how || '')) venue3.cheer(1); else if (S.result.out && !C.nets) venue3.cheer(0.8); } }

@@ -8,9 +8,10 @@
   const url = new URLSearchParams(location.search);
   let W, H, DPR;
   const bg = document.createElement('canvas'), bctx = bg.getContext('2d'); let bgKey = '';
-  function resize() { W = innerWidth; H = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); if (W * H * DPR * DPR > 2.0e6) DPR = Math.max(1, Math.sqrt(2.0e6 / (W * H)));
+  function resize() { W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight; /* the canvas's own box (CSS 100%): an iOS home-screen app lays out short of the screen by the status bar, and Safari's 100vh is taller than the view */ DPR = Math.min(2, devicePixelRatio || 1); if (W * H * DPR * DPR > 2.0e6) DPR = Math.max(1, Math.sqrt(2.0e6 / (W * H)));
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); bg.width = cv.width; bg.height = cv.height; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); bgKey = ''; }
   addEventListener('resize', () => { resize(); if (typeof camBasis === 'function') camBasis(); }); resize();
+  if (window.ResizeObserver) new ResizeObserver(() => { if (cv.clientWidth !== W || cv.clientHeight !== H) { resize(); if (typeof camBasis === 'function') camBasis(); } }).observe(cv); // the box can change with no resize event (an iOS home-screen app grows to the full screen after boot)
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   // share: keep the thumb pad clear of the home bar / rounded corners (safe-area insets read from CSS env())
   const SAFE = { b: 0, l: 0, t: 0, r: 0 }; { const pr = document.createElement('div'); pr.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-top:env(safe-area-inset-top);padding-right:env(safe-area-inset-right)'; document.body.appendChild(pr);
