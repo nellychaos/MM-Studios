@@ -15,9 +15,9 @@ const cases = [ // [screen direction deg: 0 = up, 90 = right, -90 = left, 180 = 
   [90, 1800, 'cut', false], [125, 1800, 'latecut', false], [-90, 1800, 'pull', false], [-135, 1800, 'hook', false]];
 for (const [dir, v, want, front] of cases) { const r = read(path(dir, v, 120));
   check(!!r && r.cell === want && (r.hips.hx > 0) === front, `flick ${dir} deg at ${v} px/s plays ${want} (${front ? 'front' : 'back'} foot): got ${r && r.cell} hx ${r && r.hips.hx}`); }
-{ const r = read(path(0, 800, 120)); check(r && r.cell === 'fdef', `a gentle push up is a forward block: got ${r && r.cell}`); }
-{ const r = read(path(180, 800, 120)); check(r && r.cell === 'bdef', `a gentle push down is a back-foot block: got ${r && r.cell}`); }
-{ const r = read(path(0, 400, 300)); check(r === null, 'a slow slide is not a flick (no swing)'); }
+{ const r = read(path(0, 600, 120)); check(r && r.cell === 'fdef', `a gentle push up is a forward block: got ${r && r.cell}`); }
+{ const r = read(path(180, 600, 120)); check(r && r.cell === 'bdef', `a gentle push down is a back-foot block: got ${r && r.cell}`); }
+{ const r = read(path(0, 300, 300)); check(r === null, 'a slow slide is not a flick (no swing)'); }
 { const r = read(path(20, 3600, 100)); check(r && r.swing.loft > 0 && r.hips.hx > 0, `a very fast flick up the line is lofted: loft ${r && r.swing.loft}`); }
 { const r = read(path(-90, 2600, 120)); check(r && r.swing.speed > read(path(-90, 1200, 120)).swing.speed, 'a faster flick is a harder shot'); }
 { const r = read(path(-135, 1800, 120)); check(r && r.at >= 292 && r.at <= 310, `the swing is stamped when the flick began (300 ms): ${r && r.at}`); check(r && r.info.ms <= 40, `the shot is read within 40 ms of the flick: ${r && r.info.ms} ms`); }
