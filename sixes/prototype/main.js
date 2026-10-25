@@ -53,9 +53,10 @@
     // pacing: a new ball after a shot (the camera out wide, or on the keeper) cuts back to the batter's end, as television cuts there. On that
     // frame the bowler stands at the top of his longer mark and far fielders stand nearer their marks (bowler.js, fielders.js read
     // window.__cutS): what would take a real field 30 s happens in the cut, and the rest is walked and run where you can see it
-    window.__cutS = null; if (!url.has('nopre')) { const t = targetCam(), d = Math.hypot(cam.eye[0] - t.eye[0], cam.eye[1] - t.eye[1], cam.eye[2] - t.eye[2]);
+    { const sig = G.S.fielders.map(f => f.n + ':' + Math.round(f.x0 ?? f.x) + ',' + Math.round(f.y0 ?? f.y)).join(' '); if ((sig !== G.fieldSig || G.ball % 6 === 0) && !C.nets) G.overviewS = G.S; G.fieldSig = sig; } // a new over or a new field: the ball opens on the overview
+    window.__cutS = null; if (!url.has('nopre')) { const t = camWant(), d = Math.hypot(cam.eye[0] - t.eye[0], cam.eye[1] - t.eye[1], cam.eye[2] - t.eye[2]);
       // window.__CUT_ALWAYS: the mechanics filmstrip's fixed camera never moves, so it never cuts
-      if (cam.keeper || d > 2 || window.__CUT_ALWAYS) { cam.keeper = false; cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; camBasis(); window.__cutS = G.S; } }
+      if (cam.keeper || d > 2 || window.__CUT_ALWAYS) { cam.keeper = false; cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; camBasis(); window.__cutS = G.S; } }
     G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
   }
   // every input goes through here; in a ranked daily it is logged with its sim tick for a later server replay (core/CORE.md)
@@ -139,7 +140,45 @@
     }
     if (W < H && !p.top) return { eye: [p.eye[0], p.eye[1] + (p.id === 'side' ? -4 : 9), p.eye[2] + 3.5], tgt: p.tgt.slice(), fov: p.fov + 6 }; // portrait: pull back so Scout isn't huge
     return { eye: p.eye.slice(), tgt: p.tgt.slice(), fov: p.fov }; }
-  function snapCam() { const t = targetCam(); cam.eye = t.eye; cam.tgt = t.tgt; cam.fov = t.fov; camBasis(); }
+  // ---- the camera pass (Nelson 2026-10-25: "fix the camera work across all elements of play, especially seeing the whole field in cricket,
+  // and knowing whether to run or not after making a shot"). Two layers ahead of the Grok rule (targetCam stays the rule and the fallback):
+  // readCam after contact frames the question "is there a run?": the ball now, where it will be fielded, the fielder who fields it and both
+  // creases, from the preset's own direction, looking down more for a ball behind the wicket (a hook, a glance, an edge to fine leg or third
+  // man) so the area behind the batter is in frame. The distance is solved so every point sits inside the frame with a margin, on any screen
+  // shape. overviewCam opens the first ball of each over and a ball whose field has changed (and holds while F is held before the release): the whole field from above,
+  // then a cut back to the batting view for the run-up. The camera moves on a critically damped spring (frame()): it starts and stops at rest
+  const CAM_W = { base: 6, read: 7.5 }, CAM_MAX = { eye: 45, eyeK: 1.2, tgt: 60, aim: 0.8, fov: 60 }; // the camera spring (rad/s): the batting views, the read view after contact; the top speeds (eye m/s, or eyeK x its distance to the target per s when high and far; target m/s; the aim's turn rad/s; fov deg/s)
+  const READ = { behindDeg: 115, behindDegTall: 75, front: 34, behind: 48, tallUp: 14, fov: 50, margin: 0.12, dMin: 18, dMax: 150 }; // pitch below level (deg) in front of square and behind it, the fov, the frame margin, the distance limits (m)
+  function frameOn(pts, az, pitch, fov) { // the eye, target and fov that put every point in frame, looking along azimuth az (a unit [x, y]) and down by pitch
+    const cp = Math.cos(pitch), f = [az[0] * cp, az[1] * cp, -Math.sin(pitch)], r = norm(cross([0, 0, 1], f)), u = cross(f, r);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of pts) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const c = [(x0 + x1) / 2, (y0 + y1) / 2, 0], tv = Math.tan(fov * Math.PI / 360) * (1 - 2 * READ.margin), th = tv * (W / H); let d = READ.dMin;
+    for (const q of pts) { const v = sub(q, c), x = Math.abs(dot(v, r)), y = Math.abs(dot(v, u)), z = dot(v, f); d = Math.max(d, x / th - z, y / tv - z); }
+    d = Math.min(READ.dMax, d); return { eye: [c[0] - f[0] * d, c[1] - f[1] * d, Math.max(2, c[2] - f[2] * d)], tgt: c, fov }; }
+  const presetAz = p => norm([p.tgt[0] - p.eye[0], p.tgt[1] - p.eye[1], 0]);
+  const tallUp = () => (W < H ? READ.tallUp : 0); // a tall screen's read views look down more: its wide fov reached the stands and the sky
+  const readFov = () => (W < H ? Math.max(READ.fov, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) * H / W) * 180 / Math.PI) : READ.fov); // a tall screen: at least 45 deg across (50 deg up gave 24 across, and a far crane)
+  function viewHas(t, q, m) { const f = norm(sub(t.tgt, t.eye)), rr = cross([0, 0, 1], f), r = Math.hypot(rr[0], rr[1]) < 1e-4 ? [1, 0, 0] : norm(rr), u = cross(f, r), d = sub(q, t.eye), cz = dot(d, f);
+    if (cz < 0.5) return false; const tv = Math.tan(t.fov * Math.PI / 360) * (1 - 2 * m), th = tv * (W / H); return Math.abs(dot(d, r)) / cz <= th && Math.abs(dot(d, u)) / cz <= tv; } // q inside view t with margin m
+  function readCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || !S.hit || p.top || C.nets) return null;
+    const plan = window.__fieldDir && window.__fieldDir.plan, B = S.ball, end = plan && plan.ball ? plan.ball : [B.x, B.y];
+    const F = S.fielders || [], near = q => F.reduce((m, f, i) => (i && (!m || Math.hypot(f.x - q[0], f.y - q[1]) < Math.hypot(m.x - q[0], m.y - q[1])) ? f : m), null);
+    const a = plan && plan.actor >= 0 && F[plan.actor] ? F[plan.actor] : near(end);
+    const dir = plan && plan.ball ? Math.atan2(end[0], -(end[1] - C.stumpsY)) : Math.atan2(B.vx, -B.vy), behind = Math.abs(dir) > (W < H ? READ.behindDegTall : READ.behindDeg) * Math.PI / 180; // from straight: past this, the far-end view (a tall screen takes square too: a crane to frame point and the crease was long and fast)
+    const pts = [[B.x, B.y, Math.min(12, Math.max(0.3, B.z))], [end[0], end[1], 0.3], [0, C.stumpsY, 0.6], [0, -C.stumpsY, 0.6]]; if (a) pts.push([a.x, a.y, 1.2]);
+    if (G.camReadS !== S && (plan && plan.ball || S.tick - S.hit.tick > 0.05 * C.hz)) { G.camReadS = S; G.camBehind = behind; G.camSolved = false; } else if (G.camReadS !== S) return null; // the side of the wicket is chosen once, at contact: the view does not swap mid-play
+    if (!G.camSolved && !G.camBehind) { const g = targetCam(); if (pts.every(q => viewHas(g, q, 0.1))) return null; G.camSolved = true; } // the batting view's own pull-out already shows it all: no move (most drives); once it does not, the read view holds
+    // behind the wicket: a cut (frame()) to the far end, high, looking back at the batter, as television cuts to the wide shot; a turn or a
+    // crane from behind the batter took 1.5 s and swung the view
+    const az = presetAz(p), t = G.camBehind ? frameOn(pts, [0, 1, 0], (READ.behind + tallUp()) * Math.PI / 180, readFov()) : frameOn(pts, az, (READ.front + tallUp()) * Math.PI / 180, readFov());
+    t._read = true; t._behind = G.camBehind; t._pwr = shotCamPower(S); return t; }
+  function overviewCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || S.hit || p.top || C.nets || S.phase !== 'runup') return null;
+    const pr = window.__preRoll, inPre = pr && pr.S === S && pr.left > 0, opened = G.overviewS === S && inPre && pr.dur - pr.left < 1.2; // the opening view: the first 1.2 s of the pre-roll
+    if (!opened && !G.fieldKey) return null;
+    const pts = (S.fielders || []).map(f => [f.x0 ?? f.x, f.y0 ?? f.y, 1]).concat([[0, C.stumpsY, 0.6], [0, -C.stumpsY, 0.6]]);
+    const t = frameOn(pts, presetAz(p), 58 * Math.PI / 180, readFov()); t._overview = true; return t; }
+  const camWant = () => keeperCam() || readCam() || overviewCam() || targetCam(); // the view the camera goes to
+  function snapCam() { const t = camWant(); cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; camBasis(); }
   // map a screen drag to a world ground direction around the batter (camera-relative, works for every preset)
   function dragToWorld(dx, dy) { const ox = C.batX + G.shift, oy = C.stumpsY - 1; const s0 = proj(ox, oy, 0).slice(), s1 = proj(ox + 1, oy, 0).slice(), s2 = proj(ox, oy - 1, 0).slice();
     const a = [s1[0] - s0[0], s1[1] - s0[1]], b = [s2[0] - s0[0], s2[1] - s0[1]], det = a[0] * b[1] - a[1] * b[0]; if (Math.abs(det) < 1e-6) return [dx, dy];
@@ -223,11 +262,11 @@
     G.aimAtSwing = Math.atan2(v.ax, -v.ay) * 180 / Math.PI; G.lastFlick = null;
     send({ type: 'swing', ax: v.ax, ay: v.ay, speed: v.speed, loft });
   }
-  addEventListener('keydown', e => { const k = e.key.toLowerCase();
+  addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'f' && !e.repeat) G.fieldKey = true; // hold F before the release: the whole field (overviewCam)
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { G.keys[k] = true; e.preventDefault(); } const DEV = url.has('debug'); if (DEV && k === 'v') press('venue'); if (DEV && k === 'k') press('scheme');
     if (k === 'shift') G.loftKey = true; if (k === 'r' || (k === ' ' && G.S && G.S.hit && G.S.phase !== 'done')) { send({ type: 'run', call: 'go' }); e.preventDefault(); return; } if (k === 'b' || k === 'x') { if (G.S && G.S.hit) { send({ type: 'run', call: 'back' }); e.preventDefault(); return; } } if (k === ' ' && canLeave()) { doLeave(); e.preventDefault(); return; } if (k === ' ' || k === 'enter') press('next'); if (DEV && k === 'g') G.debug = !G.debug; if (DEV && k === 'z') G.slow = !G.slow; if (k === 'h' || k === '?') G.help = !G.help; if (DEV && k === 'u') G.assist = !G.assist; if (k === 'c') press('cam'); if (DEV && k === 'l') G.stalk = !G.stalk;
     if (DEV && k >= '1' && k <= '4') { G.tier = tierIds[+k - 1]; store('ss_tier', G.tier); G.ball = C.ballsPerInnings; newBall(); } });
-  addEventListener('keyup', e => { if (e.key === 'Shift') G.loftKey = false; G.keys[e.key.toLowerCase()] = false; });
+  addEventListener('keyup', e => { if (e.key === 'Shift') G.loftKey = false; if (e.key.toLowerCase() === 'f') G.fieldKey = false; G.keys[e.key.toLowerCase()] = false; });
   addEventListener('blur', () => { G.keys = {}; });
 
   // ---------- feedback ----------
@@ -303,13 +342,25 @@
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
     if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
     if (n >= C.maxStepsPerFrame) acc = 0; else if (!menuBlock && !holdScene) acc += (0.5 * dt - acc) * 0.2; G.perfSteps = n; // steady steps: the remainder eases to the middle of a tick, so frame-clock noise no longer gives 3, 5, 3, 5 ticks a frame at 60 Hz (the ball and runners moved unevenly). Same ticks at the same pace (never more than half a tick from the clock)
-    const tc = keeperCam() || targetCam();
-    if (!!tc._keeper !== !!cam.keeper) { cam.keeper = !!tc._keeper; cam.eye = tc.eye.slice(); cam.tgt = tc.tgt.slice(); cam.fov = tc.fov; } // the keeper view: a cut in and out (app3d shows the fielders behind the stumps while cam.keeper)
-    // After contact: zoom out slower; bigger shots settle even more slowly (no sudden jumps).
+    const tc = camWant(), view = tc._keeper ? 'keeper' : tc._behind ? 'behind' : tc._read ? 'read' : tc._overview ? 'overview' : 'base', reduce = document.documentElement.getAttribute('data-mms-motion') === 'reduce';
+    const cut = t => { cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; };
+    if (!!tc._keeper !== !!cam.keeper) { cam.keeper = !!tc._keeper; cut(tc); } // the keeper view: a cut in and out (app3d shows the fielders behind the stumps while cam.keeper)
+    if (view === 'behind' && cam.view !== 'behind') cut(tc); // behind the wicket: a cut to the far end (readCam); the new ball cuts back
+    if ((view === 'overview') !== (cam.view === 'overview')) cut(tc); // the field overview: a cut in and a cut back to the batting view (a crane back down took 2 s and was still moving at the release)
+    // Reduce motion (MMStudios.access): cuts, not moves. A change of view is a cut, and the read view and the overview hold where they cut to
+    const rv = view === 'base' && G.S.hit ? 'pull' : view; // the batting view's own pull-out after contact counts as a view of its own here
+    if (reduce) { if (rv !== cam.rv) { cam.hold = rv !== 'base' && rv !== 'keeper' ? { eye: tc.eye.slice(), tgt: tc.tgt.slice(), fov: tc.fov } : null; cut(cam.hold || tc); } }
+    else cam.hold = null;
+    cam.view = view; cam.rv = rv; const want = cam.hold || tc;
     const pwr = (G.S.hit && tc._pwr !== undefined) ? tc._pwr : (G.S.hit ? shotCamPower(G.S) : 0);
-    const k = 1 - Math.pow(1 - (G.S.hit ? (0.03 + 0.035 * (1 - pwr)) : 0.15), fdt * 60); // per 1/60 s, so the camera eases the same at any frame rate or after a slow frame; slower than pre-hit 0.15; big shots slowest
-    let mv = 0; for (let i = 0; i < 3; i++) { mv = Math.max(mv, Math.abs(tc.eye[i] - cam.eye[i]), Math.abs(tc.tgt[i] - cam.tgt[i])); } mv = Math.max(mv, Math.abs(tc.fov - cam.fov));
-    if (mv < 0.01) { cam.eye = tc.eye; cam.tgt = tc.tgt; cam.fov = tc.fov; } else { for (let i = 0; i < 3; i++) { cam.eye[i] += (tc.eye[i] - cam.eye[i]) * k; cam.tgt[i] += (tc.tgt[i] - cam.tgt[i]) * k; } cam.fov += (tc.fov - cam.fov) * k; } camBasis(); G.camMoving = mv >= 0.01; G.camPwr = pwr;
+    // the move: a critically damped spring on the eye, the target and the fov (it was an exponential ease, which starts at its top speed:
+    // up to 3 m in the first frame of the pull-out after a shot, 221 m/s). CAM_W: rad/s, about 0.8 s to settle (the read view about 0.6 s)
+    const w = view === 'read' || view === 'behind' ? CAM_W.read : CAM_W.base, X = [...cam.eye, ...cam.tgt, cam.fov], T = [...want.eye, ...want.tgt, want.fov], V = cam.v || (cam.v = [0, 0, 0, 0, 0, 0, 0]);
+    let mv = 0; for (let i = 0; i < 7; i++) mv = Math.max(mv, Math.abs(T[i] - X[i]), Math.abs(V[i]) * 0.1);
+    if (mv < 0.005) { for (let i = 0; i < 7; i++) { X[i] = T[i]; V[i] = 0; } }
+    else { const n = Math.max(1, Math.ceil(fdt / (1 / 120))), h = fdt / n, cap = (i0, mx) => { const l = Math.hypot(V[i0], V[i0 + 1], V[i0 + 2]); if (l > mx) for (let i = i0; i < i0 + 3; i++) V[i] *= mx / l; };
+      for (let j = 0; j < n; j++) { for (let i = 0; i < 7; i++) V[i] += (w * w * (T[i] - X[i]) - 2 * w * V[i]) * h; cap(0, w === CAM_W.read ? Math.max(CAM_MAX.eye, CAM_MAX.eyeK * Math.hypot(X[3] - X[0], X[4] - X[1], X[5] - X[2])) : CAM_MAX.eye); cap(3, Math.min(CAM_MAX.tgt, CAM_MAX.aim * Math.hypot(X[3] - X[0], X[4] - X[1], X[5] - X[2]))); V[6] = Math.max(-CAM_MAX.fov, Math.min(CAM_MAX.fov, V[6])); for (let i = 0; i < 7; i++) X[i] += V[i] * h; } }
+    cam.eye = X.slice(0, 3); cam.tgt = X.slice(3, 6); cam.fov = X[6]; camBasis(); G.camMoving = mv >= 0.005; G.camPwr = pwr;
     draw(); fitOverlays(); placeCard(); if (audio) { try { audio.tick(S, G, C); } catch (e) { if (!G.audioErr) { G.audioErr = true; console.warn('audio tick failed (the game goes on):', e); } } }
   }
 

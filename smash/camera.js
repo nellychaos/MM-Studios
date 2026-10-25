@@ -8,7 +8,7 @@
     let f = [t[0] - p[0], t[1] - p[1], t[2] - p[2]]; const fl = Math.hypot(...f); f = f.map(v => v / fl);
     let r = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl);
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-    const asp = W / H, fov = asp < 1.3 ? Math.max(fov0, 2 * Math.atan(Math.tan(21 * Math.PI / 180) / asp) * 180 / Math.PI) : fov0;
+    const asp = W / H, fov = asp < 1.3 ? Math.max(fov0, 2 * Math.atan(Math.tan(25 * Math.PI / 180) / asp) * 180 / Math.PI) : fov0; // at least 50 deg across (42 lost Scout off the side in 13 percent of a phone's rally frames, running wide behind the baseline)
     return { p, f, r, u, t, up, fov, cx: W / 2, cy: H / 2, focal: (H / 2) / Math.tan(fov * Math.PI / 360) };
   }
   // court metres (x right, y toward the far end, z up) to [screen x, screen y, depth]; null behind the camera
