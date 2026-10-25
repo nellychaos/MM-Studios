@@ -109,6 +109,11 @@
     // the flick's start: walk back while the thumb was moving faster than vRest
     let o0 = n; while (o0 > 0) { const a = h[o0 - 1], b = h[o0], sp = Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000; if (sp < K.vRest) break; o0--; }
     const po = h[o0], dx = pn[1] - po[1], dy = pn[2] - po[2], len = Math.hypot(dx, dy); if (len < K.minPx) return null;
+    // draw to prepare, flick to react: a fast move is a flick only from a thumb that rested (K.restMs) where it began. A line drawn
+    // straight after touch-down, or with no pause, is a prepared shot that main.js plays on release, as the Flick scheme does
+    let j = o0; while (j > 0 && Math.hypot(h[j - 1][1] - po[1], h[j - 1][2] - po[2]) <= K.restPx) j--;
+    if (po[0] - h[j][0] < K.restMs) return null;
+    const ddx = po[1] - d.start[0], ddy = po[2] - d.start[1], drawn = Math.hypot(ddx, ddy) >= K.drawPx; // a line drawn before the pause
     let vPeak = 0; for (let i = o0 + 1; i <= n; i++) { const a = h[i - 1], b = h[i]; vPeak = Math.max(vPeak, Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000); }
     const vAvg = len / Math.max(8, pn[0] - po[0]) * 1000; vPeak = Math.min(vPeak, Math.max(v, vAvg) * 1.6); // one fast pair of samples is not the flick's speed
     // the flick's angle on the screen is the shot's angle (0 = up the screen = straight, 90 = right), turned only by where the camera
@@ -116,6 +121,8 @@
     // down-left flick past the hook into a block. The behind-the-batter cameras give the screen angle itself
     const cdeg = v => Math.atan2(v[0], -v[1]) * 180 / Math.PI, wrap = a => ((a + 540) % 360) - 180, upDeg = cdeg(D2W(0, -1)), mir = wrap(cdeg(D2W(1, 0)) - upDeg) < 0;
     const sdeg = Math.atan2(dx, -dy) * 180 / Math.PI, aimR = wrap(upDeg + (mir ? -sdeg : sdeg)) * Math.PI / 180;
+    const drawS = drawn ? Math.atan2(ddx, -ddy) * 180 / Math.PI : null, drawDeg = drawn ? Math.round(wrap(upDeg + (mir ? -drawS : drawS))) : null;
+    const along = drawn && Math.abs(wrap(sdeg - drawS)) <= K.alongDeg; // a flick along the drawn line: the prepared shot, played now with more power
     const up = -dy / len, front = up > K.frontUp; let ax = Math.sin(aimR), ay = -Math.cos(aimR);
     let deg = Math.atan2(ax, -ay) * 180 / Math.PI; const A = Math.abs(deg);
     const hx = front ? K.hxFront : K.hxBack, T = tierK(C, o.tier), q = x => Math.round(x * 1000) / 1000;
@@ -133,9 +140,10 @@
     const cd = CANON[cell]; if (!block && cd != null && T.snapDeg > 0) { const diff = ((cd - deg + 540) % 360) - 180; if (Math.abs(diff) < 2.5 * T.snapDeg) { const d2 = deg + clamp(diff, -T.snapDeg, T.snapDeg), r = d2 * Math.PI / 180, ax2 = Math.sin(r), ay2 = -Math.cos(r);
       if (Sim.grammar(C, hx, open, ax2, ay2, speed, loft, 0) === cell) { ax = ax2; ay = ay2; deg = d2; } } }
     const hips = { hx, hz: 0, open: Math.round(open * 50) / 50 }, sw = { type: 'swing', ax: q(ax), ay: q(ay), speed: q(speed), loft: q(loft), scheme: 'react', ...hips }; // the swing carries its footwork (sim v28)
+    if (drawn) sw.drawDeg = drawDeg; // the prepared line it overrides: a big change of aim is part of the late switch (sim v28)
     cell = Sim.grammar(C, hips.hx, hips.open, sw.ax, sw.ay, sw.speed, sw.loft, 0) || shotCell(C, hips.hx, hips.open, sw.ax, sw.ay, sw.speed, Sim, sw.loft, 0); // what the sim will play (after rounding)
     return { at: po[0], swing: sw, hips, cell, label: LABEL[cell] || cell,
-      info: { v: Math.round(v), vPeak: Math.round(vPeak), len: Math.round(len), up: q(up), deg: Math.round(deg), front, block, ms: Math.round(pn[0] - po[0]) } }; }
+      along, drawDeg, info: { v: Math.round(v), vPeak: Math.round(vPeak), len: Math.round(len), up: q(up), deg: Math.round(deg), front, block, ms: Math.round(pn[0] - po[0]), restMs: Math.round(po[0] - h[j][0]), drawn } }; }
   // live preview during the drag (same maths as the release, evaluated now)
   function preview(d, now, o) { const r = interpretV20(d, now, o); return { cell: r.cell, label: LABEL[r.cell] || r.cell, speed: r.swing.speed, swing: r.swing }; }
   let interpret = interpretV20;
