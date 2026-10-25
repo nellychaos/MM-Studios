@@ -608,8 +608,21 @@ var ScoutAudio = (() => {
         say("ump_not_out", { gap: 0.6 + Math.random() * 0.5 });
       } else if (r.out && (/^(LBW|STUMPED)/.test(how) || close)) {
         say(appeal, { delay: 0.12 });
-        say("ump_out", { gap: 0.6 + Math.random() * 0.5 });
-      } else if (r.out) say("ump_out", { delay: /BOWLED/.test(how) ? 1.3 : 0.9 });
+        outSignal(how, 0.12 + 0.75 + 0.6 + Math.random() * 0.5);
+      } else if (r.out) outSignal(how, /BOWLED/.test(how) ? 1.3 : 0.9);
+    }
+    function outSignal(how, delayS) {
+      setTimeout(() => {
+        if (!netsMode) {
+          sample("crowd_gasp", { gain: 0.45 });
+          setTimeout(() => sample("crowd_applause_small", { gain: 0.4 }), 650);
+          setBedLevel(0.055);
+        }
+        try {
+          if (typeof window !== "undefined" && window.dispatchEvent && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("scout:umpire-out", { detail: { how, nets: netsMode } }));
+        } catch (e) {
+        }
+      }, Math.round(delayS * 1e3));
     }
     const APPEAL_CATCH_M = 22;
     function playResult(S) {
@@ -629,7 +642,6 @@ var ScoutAudio = (() => {
       } else if (r.out && /CAUGHT/.test(r.how)) {
         playGroup("punch", { gain: 0.55, rate: 1.05 });
         noiseBurst({ gain: 0.12, hp: 400, lp: 3e3, dur: 0.06 });
-        crowdReact("catch", 0.55);
         const actor = findActor(S);
         if (actor) {
           const sp = spatialFrom(actor, S.C);
@@ -698,7 +710,6 @@ var ScoutAudio = (() => {
           E.bed(nets ? NETS_BED : CROWD_BED);
           E.crowdLevel(nets ? 1 : 0.25, 0.8);
         }
-        if (G && !G.attract && (G.ball | 0) === 0 && !(C || S.C).nets) say("ump_play", { delay: 0.6 });
       }
       const machine = netsMode && typeof window !== "undefined" && window.__netsMachine !== false;
       if (S.phase === "runup" && enabled && !machine) {
@@ -928,7 +939,6 @@ ${h.call ? "call " + h.call + " d" + h.dist + " pan" + h.pan : ""}` : "(no conta
       buzz(1850, 0.05, { gain: 0.09, type: "triangle", when: 0.05 });
       buzz(2320, 0.04, { gain: 0.07, type: "triangle", when: 0.13 });
       playGroup("woodM", { gain: 0.35, rate: 1.6, when: 0.62 });
-      setTimeout(() => crowdReact("wicket", 0.6), 650);
     }
     function suspendAll() {
       if (E) return;

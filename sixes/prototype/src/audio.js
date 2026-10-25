@@ -518,8 +518,17 @@ export function createAudio(opts = {}) {
     if (how === 'FOUR') say('ump_four', { delay: 0.7 });
     else if (how === 'SIX') say('ump_six', { delay: 0.9 });
     else if (/NOT OUT/.test(how)) { say(appeal, { delay: 0.12 }); say('ump_not_out', { gap: 0.6 + Math.random() * 0.5 }); }
-    else if (r.out && (/^(LBW|STUMPED)/.test(how) || close)) { say(appeal, { delay: 0.12 }); say('ump_out', { gap: 0.6 + Math.random() * 0.5 }); }
-    else if (r.out) say('ump_out', { delay: /BOWLED/.test(how) ? 1.3 : 0.9 });
+    // Nelson (2026-10-26): no spoken "Out". At the moment the umpire would have called it, the finger goes up and the crowd responds
+    else if (r.out && (/^(LBW|STUMPED)/.test(how) || close)) { say(appeal, { delay: 0.12 }); outSignal(how, 0.12 + 0.75 + 0.6 + Math.random() * 0.5); } // after the appeal
+    else if (r.out) outSignal(how, /BOWLED/.test(how) ? 1.3 : 0.9);
+  }
+  // the moment of a dismissal: one trigger for the umpire's raised finger (the 3D code listens for 'scout:umpire-out') and the
+  // crowd's response, so the two always land together. The crowd: a short collective gasp, then warm applause; none in the nets.
+  function outSignal(how, delayS) {
+    setTimeout(() => {
+      if (!netsMode) { sample('crowd_gasp', { gain: 0.45 }); setTimeout(() => sample('crowd_applause_small', { gain: 0.4 }), 650); setBedLevel(0.055); }
+      try { if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('scout:umpire-out', { detail: { how, nets: netsMode } })); } catch (e) { /* no page */ }
+    }, Math.round(delayS * 1000));
   }
   const APPEAL_CATCH_M = 22; // a catch within this of the striker's stumps (the keeper, the slips, gully, short leg, the inner ring) is appealed
   function playResult(S) {
@@ -537,7 +546,7 @@ export function createAudio(opts = {}) {
     } else if (r.out && /CAUGHT/.test(r.how)) {
       playGroup('punch', { gain: 0.55, rate: 1.05 });
       noiseBurst({ gain: 0.12, hp: 400, lp: 3000, dur: 0.06 });
-      crowdReact('catch', 0.55);
+      // the crowd waits for the umpire's finger (outSignal)
       // catcher whoop
       const actor = findActor(S);
       if (actor) { const sp = spatialFrom(actor, S.C); rabbitCall('catch', { ...sp, force: true }); }
@@ -575,7 +584,7 @@ export function createAudio(opts = {}) {
       setBedLevel(0.035);
       const g = callsKey(C || S.C); if (g !== ground) { ground = g; if (E && g) E.need('calls_' + g); } // the ground's umpire loads first
       const nets = !!(C || S.C).nets; if (E && nets !== netsMode) { netsMode = nets; E.bed(nets ? NETS_BED : CROWD_BED); E.crowdLevel(nets ? 1 : 0.25, 0.8); } // the nets: a park, no crowd
-      if (G && !G.attract && (G.ball | 0) === 0 && !(C || S.C).nets) say('ump_play', { delay: 0.6 }); // the first ball of an innings
+      // no spoken "Play" at the start of an innings (Nelson 2026-10-26)
     }
 
     // run-up footfalls
@@ -772,7 +781,7 @@ export function createAudio(opts = {}) {
     playGroup('plank', { gain: 0.55 * intensity, rate: 1.45, when: 0.012 });
     buzz(1850, 0.05, { gain: 0.09, type: 'triangle', when: 0.05 }); buzz(2320, 0.04, { gain: 0.07, type: 'triangle', when: 0.13 });
     playGroup('woodM', { gain: 0.35, rate: 1.6, when: 0.62 }); // stump landing as time ramps back
-    setTimeout(() => crowdReact('wicket', 0.6), 650); // a short polite ooh and a murmur, not a groan
+    // the crowd waits for the umpire's finger (outSignal, 1.3 s after the result)
   }
   function suspendAll() { if (E) return; /* the engine suspends on a hidden page */ if (ctx && ctx.state === 'running') try { ctx.suspend(); } catch (e) {} }
   function resumeAll() { if (E) return; if (ctx && ctx.state === 'suspended' && gestured) try { ctx.resume(); } catch (e) {} }
