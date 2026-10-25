@@ -60,6 +60,7 @@ export async function launch() {
   await cdp.send('Runtime.enable', {}, s); await cdp.send('Page.enable', {}, s);
   const page = {
     errors,
+    send: (method, params = {}) => cdp.send(method, params, s), // a raw DevTools call on this page (device emulation, as tools/smoke.mjs does)
     shot: async file => { const r = await cdp.send('Page.captureScreenshot', { format: 'png' }, s); fs.writeFileSync(file, Buffer.from(r.data, 'base64')); },
     size: (width, height) => cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, s),
     goto: async url => { await cdp.send('Page.navigate', { url }, s); for (let i = 0; i < 300; i++) { const r = await page.eval('document.readyState'); if (r === 'complete') return; await sleep(100); } },
