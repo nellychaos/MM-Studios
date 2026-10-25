@@ -485,3 +485,9 @@ html[data-mms-motion='reduce'] .mms *, html[data-mms-motion='reduce'] .mms-page,
 html[data-mms-text='large'] .mms-scale, html[data-mms-text='large'] .mms-overlay > .mms-col, html[data-mms-text='large'] .mms-page > *, html[data-mms-text='large'] .mms-sheet, html[data-mms-text='large'] .mms-toast { zoom: 1.25; } /* menus at 125%; the core sizes are px */
 html[data-mms-contrast='high'] { --mms-ink-3: var(--mms-ink-2); --mms-line: rgba(242, 235, 232, 0.42); --mms-scrim: rgba(10, 8, 5, 0.9); --mms-plate: rgba(10, 8, 5, 0.97); --mms-bug-plate: rgba(10, 8, 5, 0.95); --mms-bug-line: rgba(242, 235, 232, 0.42); }
 @media (max-width: 380px) { .mms-h1 { font-size: 38px; } .mms-result .mms-h1 { font-size: 52px; } .mms-trio .mms-btn { font-size: 13px; } }
+
+/* a home-screen app on iOS (html.mms-app, set in each page's head when navigator.standalone): with the black-translucent status bar
+   WebKit lays the page out short by the status bar (812 of 874 pt on an iPhone 16 Pro, iOS 18.5), so fixed layers stopped 62 pt above the
+   bottom, a strip of canvas showed under the tab bar, and nothing below 812 pt painted. A root taller by the top inset gives the full
+   screen back (innerHeight 874, verified in the Simulator); the safe areas then pad the Dynamic Island and the home indicator */
+html.mms-app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
