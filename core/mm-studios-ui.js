@@ -69,7 +69,7 @@
             <div class="mms-row" style="margin-top:12px"><span class="mms-chip">Code ${esc(p.friendCode)}</span><button class="mms-btn mms-btn--sm" data-invite>Copy my link</button></div></div>
           <div class="mms-plate"><p class="mms-kicker">Another phone or browser</p><p class="mms-p mms-small">Your player lives on this device. A recovery code moves it, with your streaks and results.</p>
             <div data-code></div><div class="mms-row" style="margin-top:12px"><button class="mms-btn mms-btn--sm" data-show>Show my recovery code</button><button class="mms-btn mms-btn--sm" data-use>I have a code</button></div></div>
-          <p class="mms-hint">We store your name, your results and a random player id. No email, no phone number. <button class="mms-link" data-del>Delete my player</button></p>`;
+          <p class="mms-hint">We store your name, your results, the clubs you join and a random player id. No email, no phone number. <button class="mms-link" data-del>Delete my player</button></p>`;
       };
       draw();
       on(b, '[data-name]', 'click', async () => { await askHandle(conn); draw(); if (o.onChange) o.onChange(); });
@@ -87,11 +87,71 @@
     } });
   }
 
-  // ---- clubs ----
+  // ---- open clubs (CLUBS.md): the picker, the swap when the player is in MAX already, and what a club link did ----
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+  // the picker: the player's clubs with Leave, a search, the list with member counts. o.sport puts the game's sport first.
+  // o.onChange(mine) after a join or a leave. Group clubs (a 6-character code) are one link away.
+  function clubPicker(conn, o) {
+    o = o || {}; const C = M.clubs;
+    return sheet({ title: 'Clubs', onClose: o.onClose, body: (b, close) => {
+      let list = null, mine = conn.social.myClubs(), text = '', busy = false;
+      b.innerHTML = `<p class="mms-p mms-small">A club is a daily board for a community. Your ranked result counts on every club you are in. Pick up to ${C.MAX}.</p>
+        <div data-mine></div>${field('mms-cs', 'Find a club', 'type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="cricket, tennis, games"')}
+        <div class="mms-paper" style="padding:0;overflow:hidden" data-all></div>
+        <p class="mms-hint">Only results checked by a replay count on a club board. <button class="mms-link" data-group>Have a group code?</button></p>`;
+      const count = slug => { const c = list && list.find(x => x.slug === slug); return c ? c.members : null; };
+      const draw = () => {
+        const full = mine.length >= C.MAX;
+        b.querySelector('[data-mine]').innerHTML = `<p class="mms-kicker" style="margin:4px 0 8px">Your clubs${DOT}${mine.length} of ${C.MAX}</p>` + (mine.length
+          ? `<div class="mms-paper" style="padding:0;overflow:hidden">${mine.map(s => `<div class="mms-prow"><span><b>${esc(C.get(s).name)}</b>${count(s) != null ? `<br><span class="mms-tiny mms-ink-2">${esc(plural(count(s), 'member'))}</span>` : ''}</span><button class="mms-btn mms-btn--sm" data-leave="${esc(s)}">Leave club</button></div>`).join('')}</div>`
+          : '<p class="mms-hint">None yet. Join one below, or open a club link.</p>');
+        const rowsC = C.find(text, o.sport).filter(c => !mine.includes(c.slug));
+        b.querySelector('[data-all]').innerHTML = rowsC.length ? rowsC.map(c => `<div class="mms-prow"><span><b>${esc(c.name)}</b><br><span class="mms-tiny mms-ink-2">${count(c.slug) != null ? esc(plural(count(c.slug), 'member')) : '&nbsp;'}</span></span><button class="mms-btn mms-btn--sm" data-join="${esc(c.slug)}"${full ? ' disabled' : ''}>Join</button></div>`).join('')
+          : `<div class="mms-empty"><p>No club matches "${esc(text)}". Clubs come from a short list we check by hand.</p></div>`;
+      };
+      const act = async fn => { if (busy) return; busy = true; try { const r = await fn(); mine = r.mine || conn.social.myClubs(); draw(); if (o.onChange) o.onChange(mine); } catch (e) { toast(e.status === 0 ? 'No connection. Try again in a moment.' : e.message); } busy = false; };
+      on(b, '[data-join]', 'click', (e, t) => act(async () => { const r = await conn.social.joinOpen(t.dataset.join, 'picker'); toast('You joined ' + r.name); return r; }));
+      on(b, '[data-leave]', 'click', (e, t) => act(() => conn.social.leaveOpen(t.dataset.leave)));
+      on(b, '[data-group]', 'click', () => { close(); clubSheet(conn, 'join', () => o.onChange && o.onChange(mine)); });
+      b.querySelector('#mms-cs').addEventListener('input', e => { text = e.target.value; draw(); });
+      draw();
+      conn.social.openClubs().then(r => { list = r.clubs; if (r.mine) mine = r.mine; draw(); }).catch(() => {}).finally(() => { b.dataset.loaded = '1'; }); // the counts are in (tests wait for it)
+    } });
+  }
+  // a club link when the player is in MAX clubs already: swap one, or keep them all
+  function clubSwap(conn, club, o) {
+    o = o || {};
+    return sheet({ title: 'Swap a club', onClose: o.onClose, body: (b, close) => {
+      const mine = conn.social.myClubs();
+      b.innerHTML = `<p class="mms-p">You are in ${M.clubs.MAX} clubs. Leave one to join ${esc(club.name)}.</p>
+        <div class="mms-paper" style="padding:0;overflow:hidden">${mine.map(s => `<div class="mms-prow"><b>${esc(M.clubs.get(s).name)}</b><button class="mms-btn mms-btn--sm" data-swap="${esc(s)}">Swap</button></div>`).join('')}</div>
+        <button class="mms-btn mms-btn--block" data-keep>Keep my clubs</button>`;
+      on(b, '[data-swap]', 'click', async (e, t) => {
+        try { await conn.social.leaveOpen(t.dataset.swap); const r = await conn.social.joinOpen(club.slug, 'link'); toast('You joined ' + r.name); close(r); if (o.onChange) o.onChange(r.mine); }
+        catch (err) { toast(err.message); }
+      });
+      b.querySelector('[data-keep]').onclick = () => close();
+    } });
+  }
+  // the game calls this once at load: it acts on ?f= and ?club= and tells the player what happened. Returns what acceptLinks did
+  async function acceptLinks(conn, o) {
+    o = o || {}; let got = {}; try { got = await conn.social.acceptLinks(); } catch (e) { return got; }
+    if (got.openClub) toast(`You joined ${got.openClub.name}. Its board is in Boards.`, 4000);
+    else if (got.openClubFull) clubSwap(conn, got.openClubFull, { onChange: o.onChange });
+    else if (got.club) toast('You joined ' + got.club.name);
+    else if (got.friend) toast(`You and ${got.friend.name} are now friends`);
+    if ((got.openClub || got.club) && o.onChange) o.onChange();
+    return got;
+  }
+  // the You tab row for a game's settings list: "Clubs", with the player's clubs as the value
+  const clubsRow = (conn, attrs) => { const mine = conn.social.myClubs().map(s => M.clubs.get(s).name);
+    return { icon: 'flag', title: 'Clubs', value: !mine.length ? 'Join one' : mine.length < 3 ? mine.join(', ') : `${mine[0]} and ${mine.length - 1} more`, chevron: true, attrs: attrs || 'data-clubs' }; };
+
+  // ---- group clubs: a private board with a 6-character code ----
   function clubSheet(conn, mode, done) {
-    return sheet({ title: mode === 'create' ? 'Start a club' : 'Join a club', onClose: done, body: (b, close) => {
+    return sheet({ title: mode === 'create' ? 'Start a group club' : 'Join with a group code', onClose: done, body: (b, close) => {
       b.innerHTML = mode === 'create'
-        ? `<p class="mms-p">A club is a board for your group chat. You get a code and a link to share.</p>${field('mms-cn', 'Club name', 'maxlength="30" placeholder="Tuesday Hitters"')}<button class="mms-cta" data-go>Start the club</button>`
+        ? `<p class="mms-p">A group club is a private board for your group chat. You get a code and a link to share.</p>${field('mms-cn', 'Club name', 'maxlength="30" placeholder="Tuesday Hitters"')}<button class="mms-cta" data-go>Start the club</button>`
         : `<p class="mms-p">Enter the 6-character code from your group.</p>${field('mms-cc', 'Club code', 'maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC234"')}<button class="mms-cta" data-go>Join</button>`;
       const go = async () => {
         const inp = b.querySelector('input'), err = b.querySelector('.mms-error'); err.textContent = '';
@@ -208,7 +268,7 @@
         <div data-panel></div>
         ${g.stripText ? `<p class="mms-sr">${esc(g.stripText(rec))}</p>` : ''}
         <div class="mms-res__meta" data-meta></div>
-        <div data-pl></div></section>
+        <div data-pl></div><p class="mms-pline__text mms-res__club" data-club hidden></p></section>
       <div class="mms-res__acts"><button class="mms-cta" data-share>${icon('share')}${o.practice ? 'Share the ranked result' : 'Share'}</button>
         <div class="mms-duo"><button class="mms-qb" data-board>${icon('boards')}Board</button><button class="mms-qb" data-again>${icon('again')}Again</button></div></div></div>`);
     mount.append(col);
@@ -220,7 +280,9 @@
     left.textContent = `Day streak ${store ? store.streak(today) : 0}${DOT}MM Studios ${M.studioStreak(conn ? conn.backend : M.browserBackend(), today)}`;
     if (o.metaRight) right.textContent = o.metaRight;
     let res = null;
-    if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); if (r && r.division && r.counted !== false) right.textContent = `${r.division[0].toUpperCase() + r.division.slice(1)} board`; }); else if (!o.practice) pl.set(null);
+    // the club line: the best open-club rank of a verified result ("3rd in r/Cricket today", CLUBS.md)
+    const clubLine = r => { const c = r && r.status === 'verified' ? M.clubs.best(r) : null, n = col.querySelector('[data-club]'); n.hidden = !c; if (c) n.innerHTML = `${icon('flag')}<span><b>${esc(M.clubs.line(c))}</b>${DOT}${esc(plural(c.total, 'player'))}</span>`; };
+    if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); clubLine(r); if (r && r.division && r.counted !== false) right.textContent = `${r.division[0].toUpperCase() + r.division.slice(1)} board`; }); else if (!o.practice) pl.set(null);
     on(col, '[data-share]', 'click', () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url }); });
     on(col, '[data-board]', 'click', () => o.onBoard && o.onBoard());
     on(col, '[data-again]', 'click', () => o.onAgain && o.onAgain());
@@ -228,30 +290,41 @@
     return { el: col, panel };
   }
 
-  // ---- boards: Today, Friends, Clubs, Week ----
+  // ---- boards: Today (with "Your clubs" under it), Clubs, Friends, Week ----
+  // st.club is an open club slug ('r-cricket', CLUBS.md) or a group club code ('ABC234'). An open club board shows the top ten
+  // verified results; a group club board shows every result, as before.
   function board(mount, o) {
     const conn = o.conn, games = o.games || [o.game];
-    const st = { game: o.game || games[0], scope: o.scope || 'today', club: null, division: null, weekGame: games.length > 1 ? 'all' : games[0] };
+    const st = { game: o.game || games[0], scope: o.scope || 'today', club: o.club || null, division: null, weekGame: games.length > 1 ? 'all' : games[0] };
     const col = el('<div class="mms mms-col" style="width:100%"></div>'); mount.innerHTML = ''; mount.append(col);
     const tabs = (items, cur, attr, sub) => `<div class="mms-tabs${sub ? ' mms-tabs--sub' : ''}" role="tablist">${items.map(([id, label]) => `<button class="mms-tab" role="tab" aria-selected="${id === cur}" data-${attr}="${esc(id)}">${esc(label)}</button>`).join('')}</div>`;
     const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.days} ${r.days === 1 ? 'day' : 'days'}` : esc(r.summary) + (r.verified ? ` <span class="mms-verified" title="Score checked by a replay">${icon('check')}<span class="mms-sr">checked</span></span>` : '')}</span></li>`).join('');
-    let clubs = null;
+    const sport = () => (G.get(st.game) || {}).sport;
+    const pick = () => clubPicker(conn, { sport: sport(), onChange: () => { clubs = null; }, onClose: () => { const mine = conn.social.myClubs(); if (M.clubs.get(st.club) && !mine.includes(st.club)) st.club = null; if (!st.club && mine.length) st.club = mine[0]; draw(); } });
+    let clubs = null, openSynced = false;
     async function draw() {
       const g = st.scope === 'week' ? null : G.get(st.game), player = conn.identity.player();
       let html = '';
       if (games.length > 1 && st.scope !== 'week') html += tabs(games.map(id => [id, G.get(id).name]), st.game, 'game', true);
-      html += tabs([['today', 'Today'], ['friends', 'Friends'], ['club', 'Clubs'], ['week', 'Week']], st.scope, 'scope');
+      html += tabs([['today', 'Today'], ['club', 'Clubs'], ['friends', 'Friends'], ['week', 'Week']], st.scope, 'scope');
       if (st.scope === 'week' && games.length > 1) html += tabs([['all', 'All games']].concat(games.map(id => [id, G.get(id).name])), st.weekGame, 'wgame', true);
       if (g && g.divisions) html += tabs(g.divisions.map(d => [d.id, d.label + ' board']), st.division || g.divisions[0].id, 'div', true);
       if (st.scope === 'club') {
+        if (!openSynced && !conn.noApi) { openSynced = true; try { await conn.social.openClubs(); } catch (e) { /* the device copy */ } }
         if (!clubs) { try { clubs = (await conn.social.clubs()).clubs; } catch (e) { clubs = []; } }
-        if (!st.club && clubs.length) st.club = clubs[0].code;
-        if (clubs.length) html += `<div class="mms-row">${clubs.map(c => `<button class="mms-chip" aria-pressed="${c.code === st.club}" data-club="${esc(c.code)}" style="${c.code === st.club ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${esc(c.name)}</button>`).join('')}<button class="mms-chip" data-newclub>+ Start</button><button class="mms-chip" data-joinclub>Join</button></div>`;
+        const all = conn.social.myClubs().map(s => ({ id: s, name: M.clubs.get(s).name })).concat(clubs.map(c => ({ id: c.code, name: c.name })));
+        if (!all.some(c => c.id === st.club)) st.club = all.length ? all[0].id : null;
+        if (all.length) html += `<div class="mms-row">${all.map(c => `<button class="mms-chip" aria-pressed="${c.id === st.club}" data-club="${esc(c.id)}" style="text-transform:none;letter-spacing:0;font-size:13px;${c.id === st.club ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${esc(c.name)}</button>`).join('')}<button class="mms-chip" data-pick style="text-transform:none;letter-spacing:0;font-size:13px">+ Join</button></div>`;
       }
+      // "Your clubs" sits above the global list when the player has clubs (short, and theirs), and under it as a prompt when not
+      const yoursBox = st.scope === 'today' ? '<section class="mms-paper" data-yours hidden aria-label="Your clubs"></section>' : '', yoursFirst = conn.social.myClubs().length > 0;
+      if (yoursFirst) html += yoursBox;
       html += '<section class="mms-paper" aria-live="polite"><div data-list><div class="mms-empty"><div class="mms-skel" style="width:70%"></div><div class="mms-skel" style="width:55%"></div><div class="mms-skel" style="width:62%"></div></div></div></section>';
+      if (!yoursFirst) html += yoursBox;
       col.innerHTML = html;
       const list = col.querySelector('[data-list]');
-      if (st.scope === 'club' && !st.club) { list.innerHTML = `<div class="mms-empty"><p>A club is a board for your group chat. Start one and share the code, or join with a code.</p><div class="mms-row"><button class="mms-btn" data-newclub>Start a club</button><button class="mms-btn" data-joinclub>Join with a code</button></div></div>`; return; }
+      if (st.scope === 'club' && !st.club) { list.innerHTML = `<div class="mms-empty"><p>A club is a daily board for a community, like r/Cricket. Your ranked result counts on every club you are in.</p><button class="mms-btn" data-pick>Find a club</button><button class="mms-link" data-joinclub>Have a group code?</button></div>`; return; }
+      const open = st.scope === 'club' && !!M.clubs.get(st.club);
       try {
         await conn.identity.ensure();
         if (st.scope === 'week') {
@@ -259,26 +332,47 @@
           list.innerHTML = `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">Week of ${esc(w.week)}</span><span class="mms-tiny mms-ink-2">Each day earns the % you beat. Max ${w.max}</span></div>` +
             (w.rows.length ? `<ol class="mms-board">${rowsHtml(w.rows, true)}${w.me && !w.rows.some(r => r.me) ? '<li class="mms-board__gap">...</li>' + rowsHtml([w.me], true) : ''}</ol>` : '<div class="mms-empty"><p>No dailies played this week yet.</p></div>');
         } else {
-          const b = await conn.social.board(st.game, { scope: st.scope === 'club' ? 'club' : st.scope, club: st.club, division: st.division });
+          const b = await conn.social.board(st.game, { scope: open ? 'open' : st.scope, club: st.club, division: st.division });
           st.division = b.division;
-          const head = `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">${esc(g.name)} #${b.no}${b.division ? DOT + esc(b.division) : ''}</span><span class="mms-tiny mms-ink-2">${b.total} ${b.total === 1 ? 'player' : 'players'}</span></div>`;
+          // an open club board: the club's name as the heading (a subreddit keeps its case), then the game, the played and member counts
+          const head = open ? `<div class="mms-board__head" style="flex-wrap:wrap;row-gap:2px"><b style="font:700 19px/1.2 var(--mms-font-ui)">${esc(b.name)}</b><span class="mms-tiny mms-ink-2">${esc(plural(b.total, 'player'))} today</span>
+              <span class="mms-kicker" style="color:var(--mms-paper-ink-2);flex-basis:100%">${esc(g.name)} #${b.no}${b.division ? DOT + esc(b.division) : ''}${DOT}${esc(plural(b.members, 'member'))}</span></div>`
+            : `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">${esc(g.name)} #${b.no}${b.division ? DOT + esc(b.division) : ''}</span><span class="mms-tiny mms-ink-2">${esc(plural(b.total, 'player'))}</span></div>`;
           const meRow = b.me && !b.rows.some(r => r.me) ? '<li class="mms-board__gap">...</li>' + rowsHtml(b.near.length ? b.near : [b.me]) : '';
-          const empty = st.scope === 'friends' ? `<div class="mms-empty"><p>No friends on today's board yet. Send your link: anyone who opens it joins your Friends board.</p><button class="mms-btn" data-invite>Copy my link</button></div>` : `<div class="mms-empty"><p>Nobody has played today's daily yet. The first result sets the mark.</p></div>`;
+          const empty = st.scope === 'friends' ? `<div class="mms-empty"><p>No friends on today's board yet. Send your link: anyone who opens it joins your Friends board.</p><button class="mms-btn" data-invite>Copy my link</button></div>`
+            : open ? `<div class="mms-empty"><p>No checked result in ${esc(b.name)} today yet. The first one sets the mark.</p></div>` : `<div class="mms-empty"><p>Nobody has played today's daily yet. The first result sets the mark.</p></div>`;
           list.innerHTML = head + (b.rows.length ? `<ol class="mms-board">${rowsHtml(b.rows)}${meRow}</ol>` : empty);
           if (b.me && player && !player.handle) list.append(el('<div class="mms-empty" style="padding-top:8px"><button class="mms-btn" data-name>Pick a name for the board</button></div>'));
           if (st.scope === 'friends' && b.rows.length) list.append(el('<div class="mms-empty" style="padding-top:8px"><button class="mms-btn mms-btn--sm" data-invite>Invite a friend</button></div>'));
-          if (st.scope === 'club' && st.club) list.append(el(`<div class="mms-empty" style="padding-top:8px"><div class="mms-row"><span class="mms-chip">Code ${esc(st.club)}</span><button class="mms-btn mms-btn--sm" data-clublink>Copy the club link</button></div></div>`));
+          if (open) list.append(el(`<div class="mms-empty" style="padding-top:8px"><p class="mms-tiny">Top ten today. Only results checked by a replay count here.</p><div class="mms-row"><button class="mms-btn mms-btn--sm" data-clublink>Copy the club link</button><button class="mms-btn mms-btn--sm" data-leaveopen>Leave club</button></div></div>`));
+          else if (st.scope === 'club' && st.club) list.append(el(`<div class="mms-empty" style="padding-top:8px"><div class="mms-row"><span class="mms-chip">Code ${esc(st.club)}</span><button class="mms-btn mms-btn--sm" data-clublink>Copy the club link</button></div></div>`));
+          if (st.scope === 'today') yours();
         }
       } catch (e) {
         list.innerHTML = e.code === 'no_api' ? '<div class="mms-empty"><p>Boards are not in this build yet. Your results and streak are saved on this device.</p></div>'
           : `<div class="mms-empty"><p>${e.status === 0 ? 'The board needs a connection. Your results are safe on this device.' : esc(e.message)}</p><button class="mms-btn" data-retry>Try again</button></div>`;
       }
     }
+    // "Your clubs" under the global board: your rank in each club today, a tap opens that club's board
+    async function yours() {
+      const box = col.querySelector('[data-yours]'); if (!box) return;
+      let r = null; try { r = await conn.social.clubBoards(st.game); } catch (e) { return; }
+      if (!box.isConnected) return;
+      box.hidden = false;
+      box.innerHTML = `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">Your clubs</span><span class="mms-tiny mms-ink-2">${r.clubs.length} of ${M.clubs.MAX}</span></div>` + (r.clubs.length
+        ? `<ol class="mms-board">${r.clubs.map(c => `<li><button type="button" class="mms-board__row mms-board__row--btn" data-goclub="${esc(c.slug)}" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;text-align:left;cursor:pointer">
+            <span class="mms-board__rank">${c.me ? esc(M.clubs.ordinal(c.me.rank)) : '-'}</span><span class="mms-board__name">${esc(c.name)}<br><span class="mms-tiny mms-ink-2" style="font-weight:400">${esc(plural(c.members, 'member'))}</span></span>
+            <span class="mms-board__sum">${c.me ? `of ${c.total}` : `${c.total} played`} ${icon('next')}</span></button></li>`).join('')}</ol>`
+        : `<div class="mms-empty" style="padding-top:4px"><p>Play for your community. Join a club like r/Cricket, and your result counts on its board too.</p><button class="mms-btn mms-btn--sm" data-pick>Find a club</button></div>`);
+    }
     on(col, '[data-scope]', 'click', (e, t) => { st.scope = t.dataset.scope; draw(); });
     on(col, '[data-game]', 'click', (e, t) => { st.game = t.dataset.game; st.division = null; draw(); });
     on(col, '[data-wgame]', 'click', (e, t) => { st.weekGame = t.dataset.wgame; draw(); });
     on(col, '[data-div]', 'click', (e, t) => { st.division = t.dataset.div; draw(); });
     on(col, '[data-club]', 'click', (e, t) => { st.club = t.dataset.club; draw(); });
+    on(col, '[data-goclub]', 'click', (e, t) => { st.scope = 'club'; st.club = t.dataset.goclub; draw(); });
+    on(col, '[data-pick]', 'click', () => pick());
+    on(col, '[data-leaveopen]', 'click', async () => { try { await conn.social.leaveOpen(st.club); toast('You left ' + M.clubs.get(st.club).name); st.club = null; draw(); } catch (e) { toast(e.message); } });
     on(col, '[data-newclub]', 'click', () => clubSheet(conn, 'create', c => { if (c) { clubs = null; st.club = c.code; } draw(); }));
     on(col, '[data-joinclub]', 'click', () => clubSheet(conn, 'join', c => { if (c) { clubs = null; st.club = c.code; } draw(); }));
     on(col, '[data-invite]', 'click', () => copy(conn.social.link(o.inviteUrl || root.location.href.split('?')[0]), 'Link copied. Send it to a friend.'));
@@ -286,12 +380,14 @@
     on(col, '[data-name]', 'click', async () => { await askHandle(conn); draw(); });
     on(col, '[data-retry]', 'click', () => draw());
     draw();
-    return { refresh: () => { clubs = null; return draw(); }, set(o2) { Object.assign(st, o2); return draw(); } };
+    return { refresh: () => { clubs = null; openSynced = false; return draw(); }, set(o2) { Object.assign(st, o2); return draw(); } };
   }
 
   // ---- sharing: the text (copy rules checked by the core) plus an image card where the phone can take one ----
   async function share(o) {
-    const conn = o.conn, url = conn ? conn.social.link(o.url || root.location.href.split('?')[0]) : o.url;
+    // the link carries the club the result names, else the player's first club, so a friend joins the same board (CLUBS.md)
+    const conn = o.conn, best = o.result && o.result.status === 'verified' ? M.clubs.best(o.result) : null, club = best ? best.slug : conn ? conn.social.myClubs()[0] : null;
+    const url = conn ? conn.social.link(o.url || root.location.href.split('?')[0], club ? { club } : undefined) : o.url;
     let text; try { text = M.share.forGame(o.game, o.rec, { result: o.result, url }); } catch (e) { toast(e.message); return 'error'; }
     const nav = root.navigator;
     if (nav.share) {
@@ -323,6 +419,8 @@
       x.beginPath(); x.arc(80 + 920 * res.percentile / 100, 828, 22, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#0A0805'; x.lineWidth = 6; x.stroke();
       x.fillStyle = '#F2EBE8'; x.font = `600 44px ${UI}`; x.fillText(`Beat ${res.percentile}% of today's players`, 80, 920);
     }
+    const club = res && res.status === 'verified' ? M.clubs.best(res) : null;
+    if (club) { x.fillStyle = '#FF5408'; x.font = `600 44px ${UI}`; x.fillText(M.clubs.line(club), 80, 1000); }
     try { const scout = await loadImg(asset('scout-silhouette.svg')); const sh = 330, sw = sh * 0.441; x.drawImage(scout, W - sw - 80, H - sh - 90, sw, sh); } catch (e) { /* no Scout */ }
     x.fillStyle = '#877A78'; x.font = `600 30px ${UI}`; x.fillText(`Same ${g.sport === 'tennis' ? 'opponent' : 'deliveries'} for everyone today. One ranked go.`, 80, H - 140); x.fillText('Published by MM Studios', 80, H - 92);
     return new Promise(ok => c.toBlob(ok, 'image/png'));
@@ -499,6 +597,6 @@
     return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
   }
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
     appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);

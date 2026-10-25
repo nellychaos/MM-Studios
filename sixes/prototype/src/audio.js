@@ -311,7 +311,10 @@ export function createAudio(opts = {}) {
     const batF = +d.batSpeedF || 0;
     const exit = +d.exitSpeed || 0;
     const launch = +d.launchDeg || 0;
-    const defence = sw && sw.speed < 0.15;
+    // a block is the sim's defensive contact (d.defence: fdef or bdef, any swing up to the block speed) or a near-still bat.
+    // The sim marks a block as a perfect middle (sweet 1), so without this a block played the full drive and wood knocks
+    // (Nelson 2026-10-26: "a block sounds the same as being bowled").
+    const defence = !!d.defence || !!(sw && sw.speed < 0.15);
     const loft = (sw && sw.loft > 0) || launch > 18;
     // blade height: c ~0..1, sweet around 0.45-0.55 typically; toe = high c, heel = low c
     const c = d.c == null ? 0.5 : +d.c;
@@ -352,7 +355,7 @@ export function createAudio(opts = {}) {
     if (info.kind === 'sweet' || info.kind === 'solid') sample('bat_drive', { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.94, 1.06, clamp(rel, 0, 1)), pan });
     // a block or a mistime: a firm, dull willow thud (Nelson 2026-10-23: it sounded like the stumps)
     const thud = info.kind === 'mistimed' ? sample('bat_block', { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan })
-      : info.kind === 'dead' ? sample('bat_block', { gain: 0.7, rate: pitch * 0.97, lp: 2600, pan }) : null;
+      : info.kind === 'dead' ? sample('bat_block', { gain: 0.6, rate: lerp(0.94, 1.02, Math.random()), lp: 1800, pan }) : null; // a block: a soft, dull willow thud
 
     if (info.kind === 'nick_thin' || info.kind === 'nick_thick') {
       // thin high transient + short scrape
@@ -364,9 +367,9 @@ export function createAudio(opts = {}) {
       buzz(thin ? 2200 : 1400, 0.03, { gain: 0.05, type: 'square' });
       crowdReact('gasp', 0.55 + (thin ? 0.15 : 0));
     } else if (info.kind === 'dead') {
-      noiseBurst({ gain: 0.14, hp: 120, lp: 900, dur: 0.07, pan });
-      if (!thud) { playGroup('soft', { gain: 0.5, rate: pitch * 0.9, pan }); playGroup('woodL', { gain: 0.25, rate: pitch * 0.85, pan }); } // the old knock only while the file loads
-      crowdReact('polite', 0.25);
+      noiseBurst({ gain: 0.08, hp: 100, lp: 700, dur: 0.06, pan }); // the soft push of the bat
+      if (!thud) playGroup('soft', { gain: 0.4, rate: pitch * 0.9, pan }); // a soft knock only while the file loads, never a wood knock
+      // a block draws no crowd reaction
     } else if (info.kind === 'mistimed') {
       noiseBurst({ gain: 0.2 * bodyGain, hp: 80, lp: lerp(600, 1400, bright), dur: 0.09, pan });
       if (!thud) { playGroup('woodL', { gain: 0.55 * bodyGain, rate: pitch * 0.88, pan }); playGroup('soft', { gain: 0.35, rate: pitch * 0.95, pan }); if (info.toe > 0.4 || info.heel > 0.4) playGroup('plank', { gain: 0.2, rate: pitch * 0.8, pan }); }
@@ -762,7 +765,7 @@ export function createAudio(opts = {}) {
 
   // v16 bowled: hard transient (ball on ash), hollow stump knock, two bail ticks, then the groan lands after the hit-stop
   function clatter(intensity = 1) {
-    duck(420, 0.15); sample('stumps', { gain: 0.95 * intensity });
+    duck(420, 0.15); sample('stumps', { gain: 0.95 * intensity, variant: 0 }); // always the rattle of the stumps (the other two clips are low thumps, close to a block)
     noiseBurst({ gain: 0.55 * intensity, hp: 2200, lp: 11000, dur: 0.035 });
     noiseBurst({ gain: 0.25 * intensity, hp: 300, lp: 2400, dur: 0.09 });
     playGroup('woodH', { gain: 0.9 * intensity, rate: 1.28 });

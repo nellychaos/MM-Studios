@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>if (navigator.standalone === true) document.documentElement.classList.add('mms-app'); /* a home-screen app on iOS: core/brand/mm-studios.css html.mms-app */</script>
 <meta name="theme-color" content="#0A0805">
 <title>Scout Smash</title>
 <meta name="description" content="Tennis with Scout. A daily tiebreak, real tennis scoring and real racquet physics. Published by MM Studios.">
@@ -42,8 +43,8 @@
      shared head, steps, list, option, row, stars, key and HUD button parts; the sm- rules below are the parts only Smash needs. */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #23201e; color: var(--mms-cream); font: 15px/1.45 var(--mms-font-ui); overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
-  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
-  #gl, #cv { position: fixed; inset: 0; }
+  canvas { display: block; cursor: crosshair; }
+  #gl, #cv { position: fixed; inset: 0; width: 100%; height: 100%; } /* the box of the containing block, not 100vh (taller than the laid-out height whenever Safari's toolbar shows); game.js sizes from this box */
   #safe { position: fixed; left: 0; top: 0; width: 1px; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); visibility: hidden; pointer-events: none; }
   #menu { position: fixed; inset: 0; z-index: 20; display: flex; overflow: auto; overscroll-behavior: contain; background: var(--mms-scrim); padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); touch-action: pan-y pinch-zoom; }
   #menu.hide { display: none; }

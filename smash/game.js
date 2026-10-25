@@ -2,6 +2,9 @@
 (function () {
   const C = window.SMASH_CFG, Ph = window.SmashPhysics, Sim = window.SmashSim, Sc = window.SmashScore, Stats = window.SmashStats, Cam = window.SmashCam;
   const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  // the drawing area: the canvas's own box (CSS 100% of its containing block), not innerWidth/innerHeight: in an iOS home-screen app the
+  // layout viewport is short by the status bar while the canvas spans the screen, and in Safari 100vh is taller than the view while the toolbar shows
+  const vw = () => cv.clientWidth || innerWidth, vh = () => cv.clientHeight || innerHeight;
   const url = new URLSearchParams(location.search), $ = id => document.getElementById(id);
   const K = C.court, HZ = C.hz;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
@@ -35,7 +38,7 @@
   // On a static build with no API every rule runs on the device, and the boards say they are not in the build yet.
   const MM = window.MMStudios, MMG = window.MMStudiosGames, UI = window.MMStudiosUI, today = () => MM.dateKey(), CLIENT = 'smash-0.3';
   const conn = MM.connect({ base: C.api }), mstore = MM.serverStore({ game: 'smash', conn });
-  conn.social.acceptLinks().catch(() => {}); // a friend or club link opened this page
+  UI.acceptLinks(conn, { onChange: () => { if ($('youMount') && G.youTab === 'settings') refill(fillYou); } }); // a friend or club link opened this page (CLUBS.md: ?club=r-tennis joins that club)
   const ranked = () => G.cur.mode === 'daily' && !!G.cur.daily && !G.cur.daily.practice; // no slow motion, demo bots or debug panel
   // progression (PROGRESSION.md, progress.js): the Jumbo Ears Tour, achievements and Scout's locker, in the core progress store
   // (mms.progress.smash). Looks only: nothing here reaches the sim, and it never calls the daily store.
@@ -52,7 +55,7 @@
   // the timing and the bounce against the target, with one thing to change. Practice drills only: it reads the sim and holds the
   // first feed while the ghost plays, and never touches a match or the daily
   const COACH = window.SmashCoach.create(), coachBtn = window.SmashCoach.button(() => coachShow());
-  const swipeSc = () => Math.min(innerWidth, innerHeight) / 700;
+  const swipeSc = () => Math.min(vw(), vh()) / 700;
   function coachShow() { if (!G.drillId || G.drillDone || !menuHidden()) return; if (COACH.holding()) { COACH.dismiss(); return; } COACH.show(performance.now()); announce('Show me. ' + coachWords()); }
   const coachWords = () => { const g = window.SmashCoach.GEST[G.drillId]; return g ? (G.touch ? g.touch : g.keyText) : ''; };
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { G.touch = true; TP.enabled = true; document.body.classList.add('touch'); } // a phone starts in touch mode
@@ -280,7 +283,7 @@
         { icon: 'mix', title: 'Sound', html: UI.switchHtml(snd, 'Sound', 'data-sw="sound"') }, { icon: 'music', title: 'Music', html: UI.switchHtml(au.music, 'Music', 'data-aud="music"') },
         { icon: 'voice', title: 'Calls', html: UI.switchHtml(au.calls, "The umpire's calls", 'data-aud="calls"') }])
       + '<p class="mms-sect">Access</p>' + UI.rows([acc('motion', 'Reduce motion', 'motion'), acc('text', 'Larger text', 'text'), acc('contrast', 'High-contrast HUD', 'contrast')])
-      + UI.rows([{ icon: 'help', title: 'How to play', attrs: 'data-go="howto"' }, { icon: 'lab', title: 'Rally Lab', attrs: 'data-go="lab"' }, conn && !conn.noApi ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-fb' }])
+      + UI.rows([{ icon: 'help', title: 'How to play', attrs: 'data-go="howto"' }, { icon: 'lab', title: 'Rally Lab', attrs: 'data-go="lab"' }, conn && !conn.noApi ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, conn && !conn.noApi ? UI.clubsRow(conn) : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-fb' }])
       + UI.foot([CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : '']);
     body.querySelector('[data-pick="helper"]').onclick = () => UI.picker({ title: 'Helper', value: G.sel.guides || 'auto', onPick: v => { G.sel.guides = v === 'auto' ? '' : v; store('sm_guides', G.sel.guides); refill(fillYou); },
       items: HELPERS.map(([k, t, d, b]) => ({ id: k || 'auto', title: t, meta: b, desc: d })) });
@@ -294,6 +297,7 @@
     body.querySelector('[data-go="howto"]').onclick = () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }; // Back returns to You, and You keeps its own way back (the pause)
     body.querySelector('[data-go="lab"]').onclick = () => { location.href = 'lab.html'; };
     const me = body.querySelector('[data-go="me"]'); if (me) me.onclick = () => UI.account(conn, { onChange: () => refill(fillYou) });
+    const cl = body.querySelector('[data-clubs]'); if (cl) cl.onclick = () => UI.clubPicker(conn, { sport: 'tennis', onClose: () => refill(fillYou) }); // the open clubs (CLUBS.md)
     buildStamp().then(v => { const el = body.querySelector('.mms-foot p'); if (el) el.textContent = v; });
     body.querySelector('[data-fb]').onclick = async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
       UI.copy([`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT), 'Copied. Paste it into your report.'); };
@@ -524,7 +528,7 @@
     if (G.paused || G.endsAnim) return;
     if (COACH.holding()) { COACH.dismiss(); return; } // the ghost is up: this touch starts the drill
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not capturable (synthetic or already gone): carry on */ }
-    if (e.pointerType === 'touch' && TP.id == null && TP.zone(e.clientX, e.clientY, innerWidth, innerHeight)) { TP.start(e); return; } // left thumb: the pad
+    if (e.pointerType === 'touch' && TP.id == null && TP.zone(e.clientX, e.clientY, vw(), vh())) { TP.start(e); return; } // left thumb: the pad
     if (G.drag) return; // one swing at a time
     G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pts: [[performance.now(), e.clientX, e.clientY]] };
   });
@@ -547,7 +551,7 @@
     const D = G.drag; G.drag = null; if (!D || G.paused) return;
     if (tapAct()) return;
     const dx = D.x - D.x0, dy = D.y - D.y0, len = Math.hypot(dx, dy), isServe = serving();
-    const sc = Math.min(innerWidth, innerHeight) / 700;
+    const sc = Math.min(vw(), vh()) / 700;
     if (isServe) {
       if (len < 12 * sc) { push({ type: 'swing', ax: 0, power: 0.3, kind: 'flat' }); return; }
       const ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180))), power = Math.max(0.15, Math.min(1, len / (230 * sc)));
@@ -797,7 +801,7 @@
       else phaseRing2D(P.x, P.y, fw);
       if (S.guides.path || srv) { const stance = P.plan && (P.stanceDir || Math.abs(P.shuffle) > 0.05) ? ((P.stanceDir || Math.sign(P.shuffle)) === (Math.sign(P.plan.cx - P.x) || 1) ? 'CLOSED' : 'OPEN') : '';
           const tag = srv ? 'SERVE · ' + (P.serveFoot ? P.serveFoot.toUpperCase() : G.touch ? (S.phase === 'ready' ? 'pad: sideways walk · up flat · down kick' : 'flick the pad sideways: slice') : S.phase === 'ready' ? 'A/D walk · W flat · S kick' : 'W flat · S kick · A/D slice') : fw ? ['FOOTWORK', P.fwd === 'in' ? 'IN' : P.fwd === 'back' ? 'BACK' : '', stance, Math.abs(P.shuffle) > 0.05 ? 'RUN ROUND' : '', P.plan && !Sim.earlyFoot(S, P) ? 'SET' : ''].filter(Boolean).join(' · ') : (S.phase === 'play' || S.phase === 'ready' || S.phase === 'toss') ? 'POSITION' : '';
-        if (tag) { ctx.font = `600 ${Math.round((G.touch ? 12 : 11) * G.a11y.textScale)}px ${UIF}`; ctx.textAlign = 'center'; const tw2 = ctx.measureText(tag).width / 2 + 8; halo(tag, Math.max(tw2, Math.min(innerWidth - tw2, base[0])), base[1] + 22 * G.a11y.textScale, fw ? HC.footwork : HC.position); ctx.textAlign = 'left'; } }
+        if (tag) { ctx.font = `600 ${Math.round((G.touch ? 12 : 11) * G.a11y.textScale)}px ${UIF}`; ctx.textAlign = 'center'; const tw2 = ctx.measureText(tag).width / 2 + 8; halo(tag, Math.max(tw2, Math.min(vw() - tw2, base[0])), base[1] + 22 * G.a11y.textScale, fw ? HC.footwork : HC.position); ctx.textAlign = 'left'; } }
     }
     if (overlayOnly) return; // the 3D renderer draws the body
     if (S.tick < P.downUntil && S.tick > P.diveUntil && P.diveUntil >= 0) { // on the floor after a dive
@@ -882,7 +886,7 @@
   }
   function currentPower() {
     if (G.charge) return Math.min(1, 0.2 + (performance.now() - G.charge.t) / 600);
-    if (G.drag) { const sc = Math.min(innerWidth, innerHeight) / 700; return Math.max(0.15, Math.min(1, Math.hypot(G.drag.x - G.drag.x0, G.drag.y - G.drag.y0) / (230 * sc))); }
+    if (G.drag) { const sc = Math.min(vw(), vh()) / 700; return Math.max(0.15, Math.min(1, Math.hypot(G.drag.x - G.drag.x0, G.drag.y - G.drag.y0) / (230 * sc))); }
     return 0.7;
   }
   function drawAim(S) {
@@ -890,7 +894,7 @@
     const dx = D.x - D.x0, dy = D.y - D.y0, len = Math.hypot(dx, dy); if (len < 6) return;
     ctx.strokeStyle = 'rgba(255,84,8,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(D.x0, D.y0); ctx.lineTo(D.x, D.y); ctx.stroke();
     ctx.fillStyle = 'rgba(255,84,8,0.85)'; ctx.beginPath(); ctx.arc(D.x0, D.y0, 4, 0, Math.PI * 2); ctx.fill();
-    const sc = Math.min(innerWidth, innerHeight) / 700, ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180))), p = Math.max(0.15, Math.min(1, len / (230 * sc)));
+    const sc = Math.min(vw(), vh()) / 700, ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180))), p = Math.max(0.15, Math.min(1, len / (230 * sc)));
     let tx, ty;
     if (serving()) { const sgn = (S.side === 'deuce' ? 1 : -1) * S.pl.O.f; tx = sgn * K.W / 2 + ax * (K.W / 2 - 0.35); ty = K.svc - 0.9; }
     else { tx = ax * (K.W - C.ai.aimMargin); ty = K.L - (C.hit.depthMargin[0] + (C.hit.depthMargin[1] - C.hit.depthMargin[0]) * p); }
@@ -994,7 +998,7 @@
     if (G.guided && G.cam === 0 && !G.orbit) { const z0 = Cam.farZone(V, K), k = G.a11y.textScale; zone = z0 && z0.map(v => v / k); const n0 = Cam.nearZone(V, K); near = n0 && n0.map(v => v / k); }
     const sv = S.server === 'H' && (S.phase === 'ready' || S.phase === 'toss'), sb = G.guided && V ? Cam.playerBox(V, S.pl.H.x, S.pl.H.y, sv ? 3.4 : 2.4) : null;
     G.guideAvoid = G.guided ? [zone, sb && sb.map(v => v / G.a11y.textScale)].filter(Boolean) : null; // the coach panel steps aside in the guided match rather than cover the far end or Scout
-    if (G.guided) { const tb = TUT.layout(G.match ? below + 8 : B.top, B.pad, B.maxW, !G.paused, { zone, near, narrow: B.narrow, busy: window.SmashTutorial.busyAt(S, HZ), scale: G.a11y.textScale, maxBottom: G.touch ? (TP.home(innerWidth, innerHeight)[1] - TP.R - 48) / G.a11y.textScale : null }); /* on a touch screen the card ends above the idle thumb pad and its hint (touches pass through the card, index.html) */ below = G.paused ? tb : tb / G.a11y.textScale; } // the step card (hidden under the pause sheet); with Larger text the card is zoomed by the same 125% (index.html), so it takes the HUD's numbers and its bottom comes back in screen px
+    if (G.guided) { const tb = TUT.layout(G.match ? below + 8 : B.top, B.pad, B.maxW, !G.paused, { zone, near, narrow: B.narrow, busy: window.SmashTutorial.busyAt(S, HZ), scale: G.a11y.textScale, maxBottom: G.touch ? (TP.home(vw(), vh())[1] - TP.R - 48) / G.a11y.textScale : null }); /* on a touch screen the card ends above the idle thumb pad and its hint (touches pass through the card, index.html) */ below = G.paused ? tb : tb / G.a11y.textScale; } // the step card (hidden under the pause sheet); with Larger text the card is zoomed by the same 125% (index.html), so it takes the HUD's numbers and its bottom comes back in screen px
     // context, top right under the buttons (wide screens)
     if (W >= 760) { const sf = S.sf; font(400, 12); ctx.textAlign = 'right'; const ty = B.top + 44 + 20;
       halo(`${sf.label}, ${sf.city}${DOT}${oppName()}${DOT}${S.kit.name}`, W - pad, ty, COL.ink2);
@@ -1141,7 +1145,7 @@
   // ---------- frame ----------
   function frame(now) {
     requestAnimationFrame(frame);
-    const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    const dpr = Math.min(2, devicePixelRatio || 1), W = vw(), H = vh();
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const dt = Math.min(0.1, (now - (G.last || now)) / 1000); G.last = now;
@@ -1214,7 +1218,7 @@
   // the drill ghost over the court (Larger text zooms it like the HUD; the swipe keeps its real size). The Show me button sits on the drill box
   function coachDemo(W, H, now) {
     if (!(G.drillId && COACH.holding() && !G.paused)) return;
-    const k = G.a11y.textScale, pad = TP.home(innerWidth, innerHeight), B = hudBox(W / k);
+    const k = G.a11y.textScale, pad = TP.home(vw(), vh()), B = hudBox(W / k);
     ctx.save(); ctx.scale(k, k);
     window.SmashCoach.drawDemo(ctx, { id: G.drillId, label: drillName(G.drillId), touch: G.touch, sc: swipeSc() / k, W: W / k, H: H / k, t: G.coachT != null ? G.coachT : (now - COACH.holdT()) / 1000 * (G.a11y.reduceMotion ? 0.5 : 1), // G.coachT: a frozen moment for scripted checks
       pad: G.touch ? [pad[0] / k, pad[1] / k, TP.R / k] : null, top: B.top, bottom: safeB, cardX: B.narrow ? B.pad : null, cardW: B.narrow ? B.maxW : null }); // a phone: clear of the button column
@@ -1222,7 +1226,8 @@
   }
 
   function drawLoading(W, H, now) {
-    const s = Math.min(1, W / 420), y = H * 0.46, bw = Math.min(220, W * 0.5);
+    const low = document.querySelector('.mms-tl__low'), lr = low && low.getBoundingClientRect(); // the Today menu's cards: on a short phone H * 0.46 fell behind "Your first match"
+    const s = Math.min(1, W / 420), y = lr && lr.height > 0 ? Math.min(H * 0.46, lr.top - 48) : H * 0.46, bw = Math.min(220, W * 0.5);
     ctx.textAlign = 'center'; ctx.fillStyle = '#F2EBE8'; ctx.font = `700 ${Math.round(20 * s + 4)}px system-ui`; ctx.fillText('Loading the stadium', W / 2, y);
     ctx.fillStyle = 'rgba(242,235,232,0.18)'; ctx.fillRect(W / 2 - bw / 2, y + 18, bw, 3);
     const x0 = ((now / 1400) % 1 * 1.3 - 0.3) * bw, a = Math.max(0, x0), b = Math.min(bw, x0 + 0.3 * bw); // a short orange bar sweeps across

@@ -13,7 +13,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
 
 (async () => {
   await db.query('select 1'); // creates the schema
-  await db.query('truncate players, attempts, clubs, club_members, friends cascade');
+  await db.query('truncate players, attempts, clubs, club_members, friends, club_picks, club_joins cascade');
   const srv = server().listen(0); await new Promise(r => srv.once('listening', r));
   const base = `http://localhost:${srv.address().port}/api/v1`;
   const device = (be) => M.connect({ base, backend: be || M.memoryBackend() });
@@ -124,6 +124,87 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
     const rowX = await db.one('select status, checks from attempts where player_id = $1', [X.identity.player().id]);
     ok(rx.status === 'flagged' && rowX.checks.problems.some(p => /does not match the replay/.test(p)), 'an edited score with a real log is flagged: ' + rowX.checks.problems.find(p => /replay/.test(p)));
     const bx = await V.social.board('smash', { division: rx.division }); ok(!bx.rows.some(r => r.name === 'Edited'), 'a flagged result stays off the board'); }
+
+  // ---- open clubs: a daily top ten per community on the approved list (CLUBS.md) ----
+  { const words = require('./_lib/words.js'), CL = M.clubs.LIST;
+    ok(CL.every(c => M.clubs.SLUG.test(c.slug) && c.name === 'r/' + c.name.slice(2) && c.slug === 'r-' + c.name.slice(2).toLowerCase() && ['cricket', 'tennis', 'games'].includes(c.sport)) && new Set(CL.map(c => c.slug)).size === CL.length,
+      `the club list: ${CL.length} clubs, each slug is r- plus the subreddit name in lower case, no repeats`);
+    const badNames = CL.filter(c => words.handleProblem(c.slug.slice(2)) || words.textProblem(c.name)); ok(!badNames.length, 'no club on the list has a blocked, brand or reserved word' + (badNames.length ? ': ' + badNames.map(c => c.slug).join(', ') : ''));
+    const anon = await (await fetch(base + '/open-clubs')).json();
+    ok(anon.max === 3 && anon.clubs.length === CL.length && anon.mine === null && anon.clubs.every(c => c.members === 0), 'GET /open-clubs lists every club with its member count, and no "mine" without a token');
+
+    const P1 = device(); await P1.identity.ensure(); await P1.identity.setHandle('Cover_Drive');
+    const j1 = await P1.social.joinOpen('r-Cricket'); ok(j1.slug === 'r-cricket' && j1.name === 'r/Cricket' && j1.members === 1 && j1.mine.join() === 'r-cricket', 'a player joins r/Cricket from the picker (the slug ignores case)');
+    ok(P1.social.myClubs().join() === 'r-cricket', 'the device keeps a copy of the player\'s clubs');
+    const j1b = await P1.social.joinOpen('r-cricket'); ok(j1b.mine.length === 1, 'joining a club you are in changes nothing');
+    ok(await throwsWith(() => P1.social.joinOpen('r-politics'), 404) && await throwsWith(() => P1.request('POST', '/open-clubs/ABC234', {}), 404), 'a club that is not on the list is a 404 (no free text)');
+    await P1.social.joinOpen('r-tennis'); await P1.social.joinOpen('r-webgames');
+    let full = null; try { await P1.social.joinOpen('r-10s'); } catch (e) { full = e; }
+    ok(full && full.status === 409 && full.code === 'too_many_clubs', 'a fourth club is refused: ' + (full && full.message));
+    const lv = await P1.social.leaveOpen('r-webgames'); ok(lv.mine.join() === 'r-cricket,r-tennis' && P1.social.myClubs().join() === 'r-cricket,r-tennis', 'leave club: the player has 2 clubs, on the server and on the device');
+    ok((await P1.social.openClubs()).mine.join() === 'r-cricket,r-tennis', 'GET /open-clubs with a token lists the player\'s clubs');
+    const anonNoAuth = await throwsWith(() => device().request('POST', '/open-clubs/r-cricket', {}, { anon: true }), 401); ok(anonNoAuth, 'joining needs a player token');
+
+    // the rate limit: 6 joins in 24 hours; leaving is never limited
+    const R = device(); await R.identity.ensure();
+    for (const s of ['r-cricket', 'r-tennis', 'r-10s']) await R.social.joinOpen(s);
+    for (const s of ['r-cricket', 'r-tennis', 'r-10s']) await R.social.leaveOpen(s);
+    for (const s of ['r-ipl', 'r-englandcricket', 'r-indiedev']) await R.social.joinOpen(s);
+    await R.social.leaveOpen('r-ipl'); let slow = null; try { await R.social.joinOpen('r-cricket'); } catch (e) { slow = e; }
+    ok(slow && slow.status === 429 && slow.code === 'slow_down', 'the seventh join in 24 hours is refused: ' + (slow && slow.message));
+    await db.query(`update club_joins set at = now() - interval '25 hours' where player_id = $1`, [R.identity.player().id]);
+    ok((await R.social.joinOpen('r-cricket')).mine.includes('r-cricket'), 'a day later the player can join again');
+
+    // club links
+    const hist = { replaceState(a, b, u) { hist.url = u; } };
+    const N = device(); const gotL = await N.social.acceptLinks({ href: 'https://mmstudios.games/sixes/?club=r-cricket' }, hist);
+    const via = await db.one('select via from club_picks where player_id = $1', [N.identity.player().id]);
+    ok(gotL.openClub && gotL.openClub.name === 'r/Cricket' && via.via === 'link' && hist.url === '/sixes/', 'a club link makes a new player, joins r/Cricket (via link) and cleans the address');
+    const gotFull = await P1.social.acceptLinks({ href: 'https://mmstudios.games/sixes/?club=r-10s' }, hist); // the third club
+    const gotFull2 = await P1.social.acceptLinks({ href: 'https://mmstudios.games/sixes/?club=r-ipl' }, hist);
+    ok(gotFull.openClub && gotFull2.openClubFull && gotFull2.openClubFull.slug === 'r-ipl' && !gotFull2.clubError && P1.social.myClubs().join() === 'r-cricket,r-tennis,r-10s', 'a club link with 3 clubs already offers a swap and changes nothing');
+    await P1.social.leaveOpen('r-10s');
+    const junk = await N.social.acceptLinks({ href: 'https://mmstudios.games/sixes/?club=r-notonlist' }, hist);
+    ok(!junk.openClub && !junk.club && !junk.clubError && hist.url === '/sixes/', 'a club link that is not on the list does nothing');
+
+    // the club board: verified results only, the top ten, your row, the counts
+    const div = 'pro', mk = async (h, rk, status, o) => { const d = device(); await d.identity.ensure(); await d.identity.setHandle(h); await d.social.joinOpen((o && o.club) || 'r-tennis');
+      await db.query(`insert into attempts (game, day, player_id, status, division, rank_key, summary, submitted_at) values ('smash', $1, $2, $3, $4, $5, $6, now())`, [T, d.identity.player().id, status, (o && o.division) || div, rk, 'Won 7-' + (rk % 7)]); return d; };
+    const crowd = []; for (let i = 0; i < 12; i++) crowd.push(await mk('Club_' + String.fromCharCode(65 + i), 1000000 + (12 - i) * 1000, 'verified'));
+    await mk('Unchecked', 9999999, 'submitted'); await mk('Flagged_One', 9999998, 'flagged'); await mk('Left_Early', 9999997, 'abandoned'); await mk('Assisted_Ace', 9999996, 'verified', { division: 'assisted' });
+    await mk('Cricket_Only', 9999995, 'verified', { club: 'r-cricket' });
+    const cb = await crowd[11].social.board('smash', { scope: 'open', club: 'r-tennis', division: div });
+    ok(cb.rows.length === 10 && cb.rows[0].name === 'Club_A' && cb.rows.every(r => r.verified), 'the r/tennis board shows the top ten, all verified: ' + cb.rows.slice(0, 3).map(r => `${r.rank}. ${r.name}`).join(', ') + ' ...');
+    ok(!cb.rows.some(r => /Unchecked|Flagged_One|Left_Early|Assisted_Ace|Cricket_Only/.test(r.name)), 'an unverified, flagged, left-early, other-division or other-club result stays off the club board');
+    ok(cb.total === 12 && cb.members === 17 && cb.name === 'r/tennis', `the counts: ${cb.total} played today (verified), ${cb.members} members`);
+    ok(cb.me && cb.me.rank === 12 && cb.near.some(r => r.me), 'a player outside the top ten sees their own row and rank: ' + (cb.me && cb.me.rank));
+    ok(await throwsWith(() => crowd[0].social.board('smash', { scope: 'open', club: 'r-nope' }), 404), 'a board for a club not on the list is a 404');
+    const sum = await crowd[1].social.clubBoards('smash');
+    ok(sum.clubs.length === 1 && sum.clubs[0].slug === 'r-tennis' && sum.clubs[0].me.rank === 2 && sum.clubs[0].rows.length === 3 && sum.clubs[0].total === 12 && sum.clubs[0].members === 17,
+      'GET /boards/smash/clubs: each of your clubs with your rank, the top three and the counts');
+
+    // a verified daily: the answer carries its club ranks, and the share text says so
+    const { playDaily } = require('./replay-test.js'), honest = playDaily(T);
+    const W = device(); await W.identity.ensure(); await W.identity.setHandle('Tennis_Fan'); await W.social.joinOpen('r-tennis'); await W.social.joinOpen('r-10s');
+    const SW = M.serverStore({ game: 'smash', conn: W }); await SW.start(T); await back(W.identity.player().id, 10);
+    await SW.save(honest.rec, { inputs: honest.inputs, clientVersion: 'test' }); const rw = await SW.result(T);
+    const tennis = rw.clubs.find(c => c.slug === 'r-tennis'), ten = rw.clubs.find(c => c.slug === 'r-10s');
+    const above = (await db.one(`select count(*)::int as n from attempts a join club_picks p on p.player_id = a.player_id and p.slug = 'r-tennis' where a.game = 'smash' and a.day = $1 and a.division = $2 and a.status = 'verified' and a.rank_key > $3`, [T, rw.division, (await db.one('select rank_key from attempts where player_id = $1', [W.identity.player().id])).rank_key])).n;
+    ok(rw.status === 'verified' && tennis && tennis.rank === above + 1 && tennis.total >= 1 && ten && ten.rank === 1 && ten.total === 1, `the verified answer has the club ranks: r/tennis ${tennis && tennis.rank} of ${tennis && tennis.total}, r/10s ${ten && ten.rank} of ${ten && ten.total}`);
+    const txt = M.share.forGame('smash', honest.rec, { result: rw, url: W.social.link('https://mmstudios.games/smash/', { club: 'r-tennis' }) });
+    const best = M.clubs.best(rw);
+    ok(best ? txt.split('\n')[3] === M.clubs.line(best) && /in r\/tennis today$/.test(txt.split('\n')[3]) : !/ today$/m.test(txt), 'the share text has the club line when it ranks in a club of 2 or more:\n' + txt);
+    ok(/[?&]club=r-tennis(&|$)/.test(txt.split('\n').pop()), 'the share link carries the club');
+    const SU = M.serverStore({ game: 'smash', conn: P1 }); await SU.start(T); await back(P1.identity.player().id, 3); await SU.save(rec(7, 2)); const ru = await SU.result(T);
+    ok(ru.status === 'submitted' && ru.clubs.length === 0 && !/ today$/m.test(M.share.forGame('smash', rec(7, 2), { result: ru })), 'an unverified result has no club ranks and no club line');
+    ok((await W.social.me()).openClubs.join() === 'r-tennis,r-10s', 'the overview lists the open clubs');
+
+    // a slug taken off the list stops counting; deleting the player deletes the clubs
+    await db.query(`insert into club_picks (player_id, slug) values ($1, 'r-retired')`, [W.identity.player().id]);
+    ok((await W.social.openClubs()).mine.join() === 'r-tennis,r-10s', 'a club taken off the list no longer shows for its members');
+    const wid = W.identity.player().id; await W.identity.remove();
+    const left = await db.one('select (select count(*) from club_picks where player_id = $1)::int as p, (select count(*) from club_joins where player_id = $1)::int as j', [wid]);
+    ok(left.p === 0 && left.j === 0, 'delete my player removes the club picks and the join log'); }
 
   // ---- the week and the player's overview ----
   const wk = await A.social.week({ game: 'all' }); ok(wk.rows[0].name === 'Ace_Rabbit' && wk.rows[0].points > 100 && wk.rows[0].points <= 200 && wk.max === 1400, `MM Studios week: ${wk.rows.map(r => `${r.name} ${r.points}`).join(', ')} (max ${wk.max})`);
