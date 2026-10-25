@@ -17,9 +17,13 @@
 #ss-ui button{font-family:inherit;touch-action:manipulation}
 #ss-ui .ss-screen{position:absolute;inset:0;display:none;pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   padding:max(14px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));
-  background:linear-gradient(180deg,rgba(10,8,5,.82) 0%,rgba(10,8,5,.45) 34%,rgba(10,8,5,.88) 62%,rgba(10,8,5,.96) 100%);
-  animation:ss-in .22s var(--ease)}
+  background:linear-gradient(180deg,rgba(10,8,5,.82) 0%,rgba(10,8,5,.45) 34%,rgba(10,8,5,.88) 62%,rgba(10,8,5,.96) 100%)}
 #ss-ui .ss-screen.on{display:flex;flex-direction:column;align-items:center}
+/* the content fades in, never the screen itself: its gradient is the dark behind the menu, and a fade from 0 showed the bright pitch for
+   a moment on every screen change (Nelson 2026-10-24: "pressing today (or the same menu again) flashed the screen bright green"); the
+   same screen drawn again does not fade at all */
+#ss-ui .ss-screen.on>*{animation:ss-in .22s var(--ease)}
+#ss-ui .ss-screen.still>*{animation:none}
 #ss-ui .ss-col{width:100%;max-width:var(--max);display:flex;flex-direction:column;flex:1 0 auto}
 #ss-ui .ss-screen.solid{background:rgba(10,8,5,.94)}
 #ss-ui .ss-screen.glass{background:rgba(10,8,5,.7);justify-content:flex-end;padding:0}
@@ -203,7 +207,7 @@ html .ss-howmode[data-mode=keys] .t-touch,html .ss-howmode[data-mode=touch] .t-d
 @media (max-width:440px){.hud-team{display:none}.hud-bowl i u{display:none}}
 @media (max-width:360px){.hud-left{display:none}.hud-fmt{font-size:10px;padding:0 6px}}
 
-@media (prefers-reduced-motion:reduce){#ss-ui .ss-screen{animation:none}.hud-roll{animation:none}.ss-cta:active,.ss-btn:active,.mms-opt:active{transform:none}}
+@media (prefers-reduced-motion:reduce){#ss-ui .ss-screen,#ss-ui .ss-screen>*{animation:none}.hud-roll{animation:none}.ss-cta:active,.ss-btn:active,.mms-opt:active{transform:none}}
 
 .ss-bat-hero{display:block;width:100%;max-width:132px;height:auto;aspect-ratio:240/380;margin:0 auto;image-rendering:auto}
 .ss-card--bat .ss-bat-art{background:radial-gradient(ellipse at 50% 40%,#fff 0,rgba(255,255,255,0) 70%);border-radius:10px}
@@ -253,7 +257,7 @@ html[data-mms-text='large'] #ss-hud,html[data-mms-text='large'] #ss-card,html[da
 @media (max-width:520px){html[data-mms-text='large'] .hud-left,html[data-mms-text='large'] .hud-fmt{display:none}html[data-mms-text='large'] #ss-hud{padding-right:76px}} /* the 125% bug fits beside the pause button */
 html[data-mms-contrast='high'] .hud-bug,html[data-mms-contrast='high'] .hud-bowl,html[data-mms-contrast='high'] #ss-card{background:rgba(10,8,5,.97);border:1px solid rgba(242,235,232,.5)}
 html[data-mms-contrast='high'] .hud-ov,html[data-mms-contrast='high'] .hud-left,html[data-mms-contrast='high'] .hud-fmt,html[data-mms-contrast='high'] .hud-bowl i{color:var(--cream)}
-html[data-mms-motion='reduce'] #ss-ui .ss-screen,html[data-mms-motion='reduce'] .hud-roll,html[data-mms-motion='reduce'] .ss-pause{animation:none}
+html[data-mms-motion='reduce'] #ss-ui .ss-screen,html[data-mms-motion='reduce'] #ss-ui .ss-screen>*,html[data-mms-motion='reduce'] .hud-roll,html[data-mms-motion='reduce'] .ss-pause{animation:none}
 html[data-mms-motion='reduce'] .ss-cta:active,html[data-mms-motion='reduce'] .ss-btn:active,html[data-mms-motion='reduce'] .mms-opt:active{transform:none}
 /* QA X3 (short phones): the Matchday title puts the daily and its button at the bottom, above the tab bar, so the old fold rule is gone */
 /* v27.3 the Stats screen (src/ui/stats.js): the last-10 bars and the record rows */

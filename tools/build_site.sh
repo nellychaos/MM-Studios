@@ -27,6 +27,15 @@ grep -q "window.SIXES_API = '/api/v1'" "$OUT/sixes/index.html"
 rm -rf "$OUT/sixes/core" "$OUT/sixes/smash" "$OUT/sixes/.vercel" "$OUT/sixes/.vercelignore" "$OUT/sixes/vercel.json"
 mkdir -p "$OUT/sixes/prototype" && cp "$WT/sixes/prototype/replay.js" "$WT/sixes/prototype/config.js" "$WT/sixes/prototype/sim.js" "$OUT/sixes/prototype/"
 
+# on the site everything lives on https://mmstudios.games: the hub links by path, and Smash's share and invite links, and both games'
+# link previews (og:url, og:image), name the site and not the games' own vercel.app addresses (those builds keep their own)
+SITE=https://mmstudios.games
+sed -i '' 's|data-links="urls"|data-links="paths"|' "$OUT/index.html" && grep -q 'data-links="paths"' "$OUT/index.html"
+sed -i '' "s|shareUrl: 'https://scout-smash.vercel.app'|shareUrl: '$SITE/smash/'|" "$OUT/smash/config.js" && grep -q "shareUrl: '$SITE/smash/'" "$OUT/smash/config.js"
+sed -i '' "s|https://scout-smash.vercel.app/|$SITE/smash/|g" "$OUT/smash/index.html"
+sed -i '' "s|https://scout-sixes.vercel.app/|$SITE/sixes/|g" "$OUT/sixes/index.html"
+! grep -lE "https://[a-z0-9-]+\.vercel\.app" "$OUT/index.html" "$OUT/smash/index.html" "$OUT/smash/config.js" "$OUT/sixes/index.html" || { echo "an old vercel.app address is left in the site pages"; exit 1; }
+
 # what the site is, and what Vercel must never upload
 printf '{ "commit": "%s", "built": "%s" }\n' "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUT/build.json"
 printf '.env*\n.gitignore\nnode_modules\n*.md\n' > "$OUT/.vercelignore"

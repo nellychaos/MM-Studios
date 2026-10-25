@@ -269,23 +269,29 @@ function strokeState(pl, P, S, hz) {
 // ---- movement (art/scout/RIGGING.md section 4). The movement clips run in place and the sim moves the root.
 // walk, run and sprint by ground speed: each cycle stores its ground `speed` at 1.0x, so the rate is the sim speed over
 // speed x SCOUT_SCALE and the feet do not slide. Moving backwards at a walking pace plays the walk in reverse, facing the net.
-const MOVE_SP = 0.35, BACK_SP = 2.2;
+const MOVE_SP = 0.35, BACK_SP = 2.2, BACKPEDAL_SP = 3.5; // moving back facing the net: the walk reversed up to BACK_SP; with the backpedal clip up to BACKPEDAL_SP (beyond, he turns and runs: a deep lob)
 const SHUFFLE = { maxSp: 3.0, side: 0.75 };                // side shuffle: below 3 m/s, when at least 75 percent of the motion is sideways to the net
 const LOW_Z = 0.74;                                       // contact below this: forehand_low / backhand_low (halfway between the clips' contact heights)
 const REACH_FREE = 0.05, REACH_STEP = 0.7;                // contact: the arm warp takes the first 0.05 m sideways; the body steps the rest (up to 0.7 m)
 const SLIDE = { dec: 7, sp: 1.5, hold: 0.3 };            // clay: the venue's slide-mark rule (venue3d.js footprints); the clip holds before the fall
 const TURN = { dec: 9, sp: 4.0, brake: 0.2, ground: 0.333, rate: 2.4 }; // run_turn: a hard stop from a sprint plays the braking steps (to `brake`); the lunge and the hop-turn play only if the run reverses
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const headingOf = (vx, vy) => Math.atan2(vx, -vy);       // the holder yaw that faces the sim direction (vx, vy); the model faces +Z
+const headingOf = (vx, vy) => Math.atan2(vx, -vy);
+const YAW = { tau: 0.12, w: 14, max: 9, acc: 60 }; // the facing: the velocity's low-pass (s), the turn spring (rad/s), its top rate (rad/s) and top change of rate (rad/s2)       // the holder yaw that faces the sim direction (vx, vy); the model faces +Z
 const clipDur = (pl, n) => pl.acts[n] ? pl.acts[n].getClip().duration : 1;
 // a looping clip's keys run from frame 1 (t = 1/30) to its last frame, which repeats frame 1 (scout_anims.json time_note), so the
 // real cycle is [1/30, duration]. Played from 0 the clip holds frame 1 for 1/30 s every cycle and the feet stop while the body moves on
 const loopT0 = () => 1 / (meta.fps || 30), loopLen = (pl, n) => clipDur(pl, n) - loopT0(), loopAt = (pl, n, c) => loopT0() + c * loopLen(pl, n);
-function gaitFor(cur, sp) {                              // with hysteresis, so the gait does not flicker at a threshold
-  if (cur === 'sprint') return sp > 2.3 ? 'sprint' : sp > 0.9 ? 'run' : 'walk';
-  if (cur === 'run') return sp > 2.7 ? 'sprint' : sp > 0.8 ? 'run' : 'walk';
-  return sp > 2.7 ? 'sprint' : sp > 1.0 ? 'run' : 'walk';
+// the gait for a speed: walk, run (a jog), stride, sprint. The switch points are the geometric means of the clips' own drawn speeds (0.64,
+// 1.33, 3.04, 4.94 m/s), so no clip plays at more than about 1.5x its pace (the jog ran to 2.7 m/s, 2x: the legs in fast forward); 0.15 of
+// hysteresis either way, so it does not flicker. Without the stride clip the old run / sprint split (2.7) applies
+const GAITS = ['walk', 'run', 'stride', 'sprint'], GAIT_UP = [0.95, 2.0, 3.9], GAIT_HYS = 0.15;
+function gaitFor(cur, sp, hasStride) {
+  if (!hasStride) { if (cur === 'sprint') return sp > 2.3 ? 'sprint' : sp > 0.9 ? 'run' : 'walk'; if (cur === 'run' || cur === 'stride') return sp > 2.7 ? 'sprint' : sp > 0.8 ? 'run' : 'walk'; return sp > 2.7 ? 'sprint' : sp > 1.0 ? 'run' : 'walk'; }
+  let i = Math.max(0, GAITS.indexOf(cur)); while (i < 3 && sp > GAIT_UP[i] + GAIT_HYS) i++; while (i > 0 && sp < GAIT_UP[i - 1] - GAIT_HYS) i--; return GAITS[i];
 }
+// the clip for a gait: the tennis carries (the racquet held in front) where the Scout session made them
+const gaitClip = (pl, g) => (g === 'run' && pl.acts.run_carry ? 'run_carry' : g === 'sprint' && pl.acts.sprint_carry ? 'sprint_carry' : g);
 // the sim dive (P.diveUntil, P.downUntil, P.diveDir): dive_L or dive_R from the dive start, so the clip's contact (0.40 s) lands at
 // the end of the dive and its get-up near P.downUntil. It wins over the dive's own block swing; a new stroke after the dive wins over it.
 function diveState(pl, P, S, sk, sp) {
@@ -359,6 +365,8 @@ function walkBack(pl, P, S, mood, now, wdt) {
 }
 // The racquet held while he moves (Nelson: "every step the racquet wags erratically, rather than looking like it's smoothly held"). The
 // gait clips swing both arms (they are shared with the cricket fielders), so the racquet turned at 500 to 1000 deg/s against the body.
+// The tennis clips (run_carry, sprint_carry, backpedal, the shuffles) hold it themselves; the hold is for walk and stride (and run /
+// sprint on an older clip file without the carries).
 // While a gait clip plays, the arm bones take the ready stance's arms (its first key): the racquet arm fully, the other 80 percent,
 // and the spine and chest 40 percent of the way (their twist each step turned the held racquet too), faded in and out at 8 per second. Strokes, dives, reactions and walk-back gestures keep their own arms
 const ARM_R = ['shoulderR', 'upperArmR', 'lowerArmR', 'lowerArmTwistR', 'handR'], ARM_L = ['shoulderL', 'upperArmL', 'lowerArmL', 'lowerArmTwistL', 'handL'], TORSO = ['spine', 'chest'], ARM_W = { R: 1, L: 0.8, torso: 0.4, rate: 8, strokeRate: 30 };
@@ -367,6 +375,22 @@ function holdArms(pl, on, dt, stroke) {
   if (!pl.armPose) { const clip = pl.acts.ready && pl.acts.ready.getClip(); pl.armPose = {};
     if (clip) for (const tr of clip.tracks) { const [b, prop] = tr.name.split('.'); if (prop === 'quaternion' && (ARM_R.includes(b) || ARM_L.includes(b) || TORSO.includes(b))) pl.armPose[b] = new THREE.Quaternion().fromArray(tr.values, 0); } }
   for (const [list, w] of [[TORSO, ARM_W.torso], [ARM_R, ARM_W.R], [ARM_L, ARM_W.L]]) for (const n of list) { const b = pl.root.getObjectByName(n), q = pl.armPose[n]; if (b && q) b.quaternion.slerp(q, w * m.armW); }
+}
+// clay marks (venue3d.js draws them): a print where a foot comes down while the player moves (the toe below 5 cm after it was above 7.5),
+// at the middle of the foot and turned the way it points; and one streak per slide, growing from where it began to where he is.
+// From the drawn feet, so the prints follow the steps (the walk back between points too), never one a frame
+const STEP = { down: 0.05, up: 0.075, moving: 0.25 }, _s1 = new THREE.Vector3(), _s2 = new THREE.Vector3(); let markId = 0;
+function clayMarks(pl, G, sp, name) {
+  const vis = G.vis, B = pl.rt && pl.rt.bones, fs = pl.fs = pl.fs || { L: { down: true }, R: { down: true } }; if (!B) return;
+  if (!vis.steps) vis.steps = [];
+  const sliding = name === 'slide';
+  for (const f of ['L', 'R']) { const toe = B['toe' + f], ft = B['foot' + f], s = fs[f]; if (!toe || !ft) continue; const tp = toe.getWorldPosition(_s1);
+    if (!s.down && tp.y < STEP.down) { s.down = true;
+      if (sp > STEP.moving && !sliding) { const fp = ft.getWorldPosition(_s2); vis.steps.push({ id: ++markId, x: (tp.x + fp.x) / 2, y: -(tp.z + fp.z) / 2, ang: Math.atan2(tp.x - fp.x, tp.z - fp.z) }); if (vis.steps.length > 300) vis.steps.splice(0, 100); } }
+    else if (s.down && tp.y > STEP.up) s.down = false; }
+  const h = pl.holder.position;
+  if (sliding) { if (!pl.slideMark || pl.slideMark.done) pl.slideMark = vis.slide = { id: ++markId, x0: h.x, y0: -h.z, x1: h.x, y1: -h.z }; else { pl.slideMark.x1 = h.x; pl.slideMark.y1 = -h.z; } }
+  else if (pl.slideMark) pl.slideMark.done = true;
 }
 function updatePlayer(pl, P, S, st, ov, dt) {
   const G = st.G, hz = C.hz, now = st.now, vis = G.vis[pl.who] || {}, mood = G.vis.mood[pl.who], mt = mood ? (now - mood.t0) / 1000 : 9, m = pl.mv;
@@ -377,6 +401,10 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   const x = ov ? ov.x + m.ovOff.dx * ok : wb ? wb.x : P.x, y = ov ? ov.y + m.ovOff.dy * ok : wb ? wb.y : P.y, f = ov ? ov.f : P.f, vx = ov ? ov.vx : wb ? wb.vx : P.vx, vy = ov ? ov.vy : wb ? wb.vy : P.vy, sp = Math.hypot(vx, vy);
   const far = !!(wb && wb.walk && wb.d > WB.far); // a long way back: walk turned the way he goes (no side shuffle, no backpedal)
   const dec = dts > 0.004 ? (m.prevSp - sp) / dts : 0, yawNet = f > 0 ? Math.PI : 0, hv = headingOf(vx, vy);
+  // the facing of the walk and the runs follows the ground velocity over YAW.tau (sim s): at a walk the sim's velocity turns step to
+  // step, and the facing turned 3.7 deg a frame at the median (p90 9.9) after it; the clip choices still read the velocity itself
+  if (m.fvx == null || ov) { m.fvx = vx; m.fvy = vy; } else if (dts > 0) { const k = 1 - Math.exp(-dts / YAW.tau); m.fvx += (vx - m.fvx) * k; m.fvy += (vy - m.fvy) * k; }
+  const hvF = headingOf(m.fvx, m.fvy);
   if (m.yaw == null) m.yaw = yawNet;
   pl.holder.position.copy(v3(x, y, 0));
   pl.shadow.position.set(x, 0.006, -y);
@@ -421,12 +449,13 @@ function updatePlayer(pl, P, S, st, ov, dt) {
       // sideways at a moderate pace: the side shuffle, facing the net (a tennis player keeps the chest to the net between shots)
       const latL = vx * Math.cos(yawNet) + vy * Math.sin(yawNet), sh = latL > 0 ? 'shuffle_L' : 'shuffle_R'; // + = toward Scout's left (the model's +X)
       const shuffle = !far && sp < SHUFFLE.maxSp && Math.abs(latL) > SHUFFLE.side * sp && pl.acts[sh] && meta.clips[sh].speed;
-      const rel = wrapA(hv - yawNet), back = !far && Math.abs(rel) > 2.0 && sp < BACK_SP, g = shuffle ? sh : back ? 'walk' : gaitFor(m.gait, sp);
+      const bp = !!pl.acts.backpedal, rel = wrapA(hvF - yawNet), back = !far && Math.abs(rel) > 2.0 && sp < (bp ? BACKPEDAL_SP : BACK_SP), lv = gaitFor(m.gait, sp, !!pl.acts.stride);
+      const g = shuffle ? sh : back ? (bp ? 'backpedal' : 'walk') : gaitClip(pl, lv), rev = back && !bp; // the walk played backwards only without the backpedal clip
       if (shuffle) { m.gait = 'walk'; const d = loopLen(pl, g); m.cyc = ((m.cyc + dts * Math.abs(latL) / (meta.clips[g].speed * SCOUT_SCALE) / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc); yawT = yawNet; }
       else if (pl.acts[g] && meta.clips[g].speed) {
-        m.gait = g; const d = loopLen(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
-        m.cyc = ((m.cyc + (back ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc);
-        yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hv + Math.PI - yawNet))) : far ? hv : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
+        m.gait = back ? 'walk' : lv; const d = loopLen(pl, g), rate = sp / (meta.clips[g].speed * SCOUT_SCALE);
+        m.cyc = ((m.cyc + (rev ? -1 : 1) * dts * rate / d) % 1 + 1) % 1; name = g; time = loopAt(pl, g, m.cyc); // every gait clip lands the right foot at frame 1, so the phase carries over a switch
+        yawT = back ? yawNet + Math.max(-0.6, Math.min(0.6, wrapA(hvF + Math.PI - yawNet))) : far ? hvF : yawNet + rel * (0.5 + 0.5 * smooth(0.4, 1.4, sp));
       }
     }
     if (name === 'idle') {
@@ -436,13 +465,23 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     }
   }
   if (dts > 0) m.prevSp = sp;
-  if (fade !== 1) m.yaw = wrapA(m.yaw + wrapA(yawT - m.yaw) * (1 - Math.exp(-turnK * dt)));
+  // the turn: strokes, dives, the run_turn and the slide hold their facing as before (turnK above 10); the rest (the ready, the walks,
+  // the runs, the shuffles) turn on a critically damped spring at YAW.w with a top rate, so a change of target (the net to the travel
+  // line as he sets off) starts and ends the turn smoothly, not 14 deg in its first frame
+  if (fade === 1) m.yv = 0;
+  else if (turnK > 10) { const d = wrapA(yawT - m.yaw) * (1 - Math.exp(-turnK * dt)); m.yaw = wrapA(m.yaw + d); m.yv = dt > 0 ? Math.max(-YAW.max, Math.min(YAW.max, d / dt)) : 0; } // the spring takes over at this turn rate
+  else if (dt > 0) { const e = wrapA(yawT - m.yaw), n = Math.ceil(dt / 0.01), h = dt / n; let yv = m.yv || 0, yw = 0;
+    for (let i = 0; i < n; i++) { const ac = Math.max(-YAW.acc, Math.min(YAW.acc, YAW.w * YAW.w * (e - yw) - 2 * YAW.w * yv)); yv = Math.max(-YAW.max, Math.min(YAW.max, yv + ac * h)); yw += yv * h; }
+    m.yv = yv; m.yaw = wrapA(m.yaw + yw); }
   pl.holder.rotation.set(0, m.yaw, 0);
   pl.rt.restore(name); // the rig skips the first frame of a new clip by itself
   setClip(pl, name, time, fade ?? (name === pl.cur ? 0.35 : 0.25));
   pl.mixer.update(0);
-  holdArms(pl, /^(walk|run|sprint|shuffle_L|shuffle_R)$/.test(name) && !hands && !contact, dt, !!(sk && name === sk.name) || !!dv || name === 'serve'); // the racquet held while he moves
-  const lookAt = look ? v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z)) : null;
+  holdArms(pl, /^(walk|run|stride|sprint)$/.test(name) && !hands && !contact, dt, !!(sk && name === sk.name) || !!dv || name === 'serve'); // the racquet held while he moves
+  // the server holding the ball before his toss looks at his opponent, not down at the ball in his hand (Nelson: the eyes "locked on the
+  // ball" looked down); from the toss the eyes take the ball up and on as before. The receiver keeps watching the server's ball
+  const holds = S.phase === 'ready' && S.server === pl.who, opp = holds && players[pl.who === 'H' ? 'O' : 'H'];
+  const lookAt = !look ? null : holds && opp && opp.holder ? opp.holder.position.clone().setY(1.0) : v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z));
   const rigClip = sk && name === sk.name || hands ? name : null;
   // a big gap between the clip's contact point and the ball (the smash meets the ball overhead, the sim beside the body; the serve
   // reaches 2.40 m, the sim 2.75 m) is more than the arm warp can take: the body steps toward it, and on a serve or smash it leaves the
@@ -459,6 +498,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   }
   pl.miss = pl.rt.apply(dt, { clip: rigClip, time, contactTarget: contact, handTargets: hands, lookTarget: lookAt, warp: !!(contact || hands) && !R.noWarp, look: !!lookAt && !rigClip && !R.noLook, springs: true });
   setShout(pl, shout);
+  if (st.surface === 'clay') clayMarks(pl, st.G, sp, name); // the court marks follow the drawn feet
   // face: focus in play, happy or sad after a point, blink now and then
   if (pl.face && pl.face.morphTargetDictionary) {
     const d = pl.face.morphTargetDictionary, inf = pl.face.morphTargetInfluences, set = (k, v) => { if (d[k] != null) inf[d[k]] += (v - inf[d[k]]) * 0.25; };

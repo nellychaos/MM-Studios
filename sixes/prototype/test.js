@@ -170,6 +170,33 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
   }
   ok(st > 0, `stumpings off spin when stranded (${st}/~200)`);
 }
+{ // a leave is never stumped (Nelson 2026-10-24: an appeal and "out" on a leave): the back foot stays in the ground
+  let st = 0, n = 0;
+  for (const bw of ['offspin', 'legspin', 'clubspin', 'mystery']) for (let s = 1; s < 150; s++) {
+    const S = Sim.run(C, s, bw, [{ tick: 0, type: 'hips', hx: 1, hz: 0 }, { tick: 1, type: 'leave' }]); n++;
+    if (S.result.how === 'STUMPED') st++;
+  }
+  ok(st === 0, `no stumping off a leave (${st}/${n})`);
+}
+{ // v27 the shy's risk (Nelson 2026-10-24): a shy at the stumps only when the run-out chance is worth the overthrow risk; a declined shy
+  // is a return to the gloves and never an overthrow; a missed shy can still run on for overthrows
+  const gaps = [[0.55, -0.85], [-0.5, -0.85], [0.8, -0.55], [-0.8, -0.5], [0.4, -0.9], [0.95, -0.25], [-0.95, -0.25]];
+  let shy = 0, ret = 0, declined = 0, bad = 0, over = 0, overRet = 0, again = 0; const why = [];
+  for (let s = 1; s <= 600; s++) for (const bw of ['trundler', 'quick']) {
+    const [ax, ay] = gaps[s % gaps.length], ct = Sim.crossTick(C, s, bw, 'front', 1); if (!ct) continue; const rel = Math.round(ct.tick - Sim.swingDur(C, 0.6) * C.hz);
+    const evs = [{ tick: 0, type: 'hips', hx: 1, hz: 0 }, { tick: rel, type: 'swing', ax, ay, speed: 0.6 }, { tick: ct.tick + 3, type: 'run', call: 'go' }];
+    const S = Sim.run(C, s, bw, evs), rp = S.result.runPlan; if (!rp || !rp.throwErr) continue; const te = rp.throwErr, rk = te.risk;
+    if (te.target === 'stumps') { shy++; if (!rk || !rk.go) { bad++; if (why.length < 3) why.push('shy without a go: ' + JSON.stringify(rk)); } }
+    else { ret++; if (rk && !rk.go) declined++; if (S.result.overthrow) { overRet++; } }
+    if (rk && rk.go === false && te.target === 'stumps') bad++;
+    if (rk && rk.go && rk.pOut * C.fieldErr.riskWicketRuns < rk.pBeat * (rk.backed ? C.fieldErr.riskStolenBacked : C.fieldErr.riskStolenOpen) - 0.01) { /* the record keeps 3 decimals */ bad++; if (why.length < 3) why.push('go against the numbers: ' + JSON.stringify(rk)); }
+    if (S.result.overthrow) over++;
+    if (s % 50 === 0 && JSON.stringify(Sim.run(C, s, bw, evs).result) !== JSON.stringify(S.result)) again++;
+  }
+  ok(!bad && shy > 0 && declined > 0, `a shy only when the chance is worth the risk (${shy} shies, ${ret} returns of which ${declined} declined shies${why.length ? '; ' + why.join(' | ') : ''})`);
+  ok(over > 0 && overRet === 0, `a missed shy can run on for overthrows (${over}), a return never does (${overRet})`);
+  ok(again === 0, 'the shy decision replays the same');
+}
 { // running: call GO right after contact; turn-back; run-out; auto fallback
   const seed = 11, kind = 'machine';
   const id0 = ideal(seed, kind, 'front', 0.55, -0.8, 0.55);

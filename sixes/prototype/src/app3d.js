@@ -114,7 +114,7 @@ let fieldDir = null, castDir = null, scout = null;
 let bowlerDir = null, fmtApplied = null;
 const hzTrack = { S: null, tick: 0, hz: 0, v: 0 }; // v26 shuffle velocity for the stepping feet
 // the ball: the kit's cricket ball for the ground and format (unlit, seam and stamp), a 1.5 px ring and a 6 px floor (SIXES-SPEC section 3)
-const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball);
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball); window.__ballMesh = ball; // for the checks (tools/live_fixes_check.mjs throws)
 // v27.2 x-ray (as Smash 63383ec): where Scout or anyone stands between the camera and the ball, a see-through ball with a dark rim shows
 // through, so the ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
 { const xray = (color, opacity, scale, order) => { const m = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth, side: scale > 1 ? THREE.BackSide : THREE.FrontSide }));

@@ -400,10 +400,10 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       const crowT = { pickup: 0.1 + THROW_T.hop - ACTIONS.pickup.lead, diveStop: 1.85 + THROW_T.hop - 0.3 - ACTIONS.dive.lead, slideStop: 1.85 + THROW_T.hop - 0.3 - ACTIONS.slide.lead }[k];
       if (crowT !== undefined) ev.push({ type: 'crowHop', t: fin + crowT, fielder: a });
       const thr = { pickup: 0.1 + THROW_T.release - ACTIONS.pickup.lead, diveStop: 1.85 + 0.44 - ACTIONS.dive.lead, slideStop: 1.85 + 0.44 - ACTIONS.slide.lead }[k];
-      if (thr !== undefined) ev.push({ type: 'throw', t: fin + thr, fielder: a }, { type: 'throwArrive', t: fin + thr + Math.hypot(plan.ball[0] - plan.throwTo[0], plan.ball[1] - plan.throwTo[1]) / C.throwSpeed, fielder: plan.throwTo[1] > 0 ? 0 : -2 });
+      if (thr !== undefined) ev.push({ type: 'throw', t: fin + thr, fielder: a }, { type: 'throwArrive', t: fin + thr + Math.hypot(plan.ball[0] - plan.throwTo[0], plan.ball[1] - plan.throwTo[1]) / (plan.throwSpeed || C.throwSpeed), fielder: plan.throwTo[1] > 0 ? 0 : -2 });
       for (const m of plan.misfields || []) ev.push({ type: 'misfield', kind: m.kind, t: m.tick / hz, fielder: m.fielder }, { type: 'groan', t: m.tick / hz + 0.5, fielder: m.fielder });
       if (plan.backer && plan.backer.i >= 0) ev.push({ type: 'backerUp', t: fin + 0.3, fielder: plan.backer.i });
-      if (plan.overthrow && thr !== undefined) { const ta = fin + thr + Math.hypot(plan.ball[0] - plan.throwTo[0], plan.ball[1] - plan.throwTo[1]) / C.throwSpeed; ev.push({ type: plan.overthrow.stopped ? 'backerSave' : 'overthrow', t: ta, fielder: plan.backer ? plan.backer.i : -1, boundary: !!plan.overthrow.boundary }); }
+      if (plan.overthrow && thr !== undefined) { const ta = fin + thr + Math.hypot(plan.ball[0] - plan.throwTo[0], plan.ball[1] - plan.throwTo[1]) / (plan.throwSpeed || C.throwSpeed); ev.push({ type: plan.overthrow.stopped ? 'backerSave' : 'overthrow', t: ta, fielder: plan.backer ? plan.backer.i : -1, boundary: !!plan.overthrow.boundary }); }
       if (plan.drop) { const dt0 = plan.drop.tick / hz; ev.push({ type: 'drop', t: dt0, fielder: plan.drop.fielder, catchType: plan.drop.type, pDrop: plan.drop.p }, { type: 'groan', t: dt0 + 0.85, fielder: plan.drop.fielder }); }
       if (k === 'runCatch' || k === 'highCatch' || k === 'boundaryCatch') ev.push({ type: k, t: fin, fielder: a });
       if (k === 'six') ev.push({ type: 'groan', t: fin, fielder: -1 }); }
@@ -419,7 +419,10 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     if (S !== curS) reset(S);
     wall += dtReal; const hz = C.hz, tSim = S.tick / hz, rel = S.releaseTick / hz;
     if (S.phase === 'done') post = opt.post !== undefined ? opt.post : post + dtReal * (opt.timeScale === undefined ? 1 : opt.timeScale); else post = 0;
-    if (S.hit && !plan) { plan = plans.get(S) || planBall(Sim, S); plans.set(S, plan); events = schedule(S, C); }
+    const rk = S.run ? (S.run.called ? 1 : 0) + ':' + (S.run.intent | 0) : ''; // the run calls so far
+    if (S.hit && !plan) { plan = plans.get(S) || planBall(Sim, S); if (plan.rk === undefined) plan.rk = rk; plans.set(S, plan); events = schedule(S, C); }
+    else if (S.hit && plan && S.phase !== 'done' && plan.rk !== rk) { // a run called after contact changes the outcome (a shy, a run-out): plan again from now
+      plan = planBall(Sim, S); plan.rk = rk; plans.set(S, plan); events = schedule(S, C); for (const e of events) if (e.t <= tSim + 1e-9) e.done = true; } // the cues already played stay played
     if (!events.length || S !== curS) events = schedule(S, C);
     const tNow = S.phase === 'done' && plan ? plan.finishTick / hz + post : tSim; // continuous visual clock (sim time, then extrapolated after the finish)
     const tHit = S.hit ? S.hit.tick / hz : null, sup = plan ? supportTargets(C, S, plan) : null, dtv = opt.dtVis !== undefined ? opt.dtVis : dtReal;
@@ -530,7 +533,10 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
             if (act.ta - throwFrom >= relT) { if (!f.act.rel) f.act.rel = { p: null }; }
             extra.throw = { tt, relT, target: plan.throwTo, since: act.ta - throwFrom - relT }; }
           if (r.ballInHand) extra.holdBall = true;
-          lookAt = t3(plan.ball[0], plan.ball[1], Math.max(0.1, plan.ball[2]));
+          // the eyes on the ball only while it comes to him; with it in his hands he looks where it goes: the throw's target, or after a
+          // catch or a take up the pitch (Nelson 2026-10-24: holding the ball they looked down at it)
+          lookAt = !(r.ballInHand || extra.throw) ? t3(plan.ball[0], plan.ball[1], Math.max(0.1, plan.ball[2]))
+            : throwFrom !== null ? t3(plan.throwTo[0], plan.throwTo[1], 1.0) : keeper ? t3(0, C.stumpsY - 6, 1.2) : t3(0, C.stumpsY - 1.2, 1.0);
         }
         if (S.phase === 'done' && !act && f.speed < 0.3) desiredHead = desiredHead === null ? Math.atan2(-(plan.ball[1] - y), plan.ball[0] - x) : desiredHead;
         if (desiredHead === null && f.speed < 0.3) desiredHead = Math.atan2(-(ballSim.y - y), ballSim.x - x);
@@ -543,14 +549,20 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (!f.group.visible) { f.hid = true; return; }
       if (f.hid) { f.hid = false; f.pose._fade = 1; } // back in view (the keeper view's cut): the rig cuts to his clip, no blend from the clip it held while he was hidden
       applyFielderPose(f, f.pose, wp, f.heading, dtv, { lookAt, lift: extra.lift || 0, time: tNow + i, impact: extra.impact || 0, impactSide: extra.impactSide || 0 });
+      f.lookAt = lookAt; f.held = !!(isActor && (extra.holdBall || extra.throw)); // for the checks (tools/live_fixes_check.mjs look)
       // the shadow follows the hips that are drawn: the rig's own (the old skeleton is no longer updated, so its hips stay at the pitch centre)
       if (f.shadow) { f.shadow.position.set(f.group.position.x, f.group.position.y, 0.02); const hipW = V(); ((f.rig && f.rig.bones.hips) || f.bones.hips).getWorldPosition(hipW); f.shadow.position.x = hipW.x; f.shadow.position.y = hipW.y; f.shadow.scale.setScalar(1 + (f.group.position.z > 0.05 ? 0.1 : 0)); }
       if (isActor && S.phase === 'done' && (extra.holdBall || extra.throw)) {
         const hand = handWorld(f, 'R');
-        if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, end = t3(tx, ty, 0.9); const start = f.act.relPos || (f.act.relPos = hand.clone());
-          const flight = start.distanceTo(end) / C.throwSpeed, u = clamp(st / flight, 0, 1); ballOverride = start.clone().lerp(end, u); ballOverride.z += Math.sin(Math.PI * u) * Math.min(4, start.distanceTo(end) * 0.06);
+        if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, end = t3(tx, ty, plan.shy === false ? 1.1 : (plan.shyZ ?? 0.9)); const start = f.act.relPos || (f.act.relPos = hand.clone()), spd = plan.throwSpeed || C.throwSpeed;
+          const flight = start.distanceTo(end) / (plan.throwSpeed || C.throwSpeed), u = clamp(st / flight, 0, 1); ballOverride = start.clone().lerp(end, u); ballOverride.z += Math.sin(Math.PI * u) * (plan.shy === false ? Math.min(6, start.distanceTo(end) * 0.1) : Math.min(4, start.distanceTo(end) * 0.06)); // a return: gloves height, a higher arc
           const OT = plan.overthrow; if (OT && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), v0 = OT.v0 || C.throwSpeed * C.fieldErr.passKeep, a = C.rollDecel, Dm = OT.boundary ? 1e9 : OT.rollM != null ? OT.rollM : 5, /* v26.3: sim gives the pace past the stumps and where it was stopped */ tt = Math.min(st - flight, v0 / a), D = Math.min(Dm, v0 * tt - 0.5 * a * tt * tt);
-            ballOverride = end.clone().addScaledVector(dir, Math.max(0, D)); ballOverride.z = 0.05; } }
+            ballOverride = end.clone().addScaledVector(dir, Math.max(0, D)); ballOverride.z = 0.05; }
+          else if (plan.shy && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), tt = st - flight; // past the stumps line: never stopped dead in the air there
+            if (plan.hit) { // a direct hit: the wicket is broken (the striker's end has the physics stumps), the ball deflects on with a fifth of its pace
+              if (!f.act.knocked) { f.act.knocked = true; if (ty > 0 && window.__stumps && window.__stumps.knock) window.__stumps.knock(S, { x: tx, y: ty, z: plan.shyZ, vx: dir.x * spd, vy: -dir.y * spd, vz: 0 }); }
+              const v0 = spd * 0.2, a = C.rollDecel, tq = Math.min(tt, v0 / a); ballOverride = end.clone().addScaledVector(dir, v0 * tq - 0.5 * a * tq * tq); ballOverride.z = Math.max(0.04, plan.shyZ - 4.9 * tt * tt); }
+            else { const into = Math.min(1, tt / 0.12); ballOverride = end.clone().addScaledVector(dir, 0.9 * into); ballOverride.z = lerp(end.z, 0.7, into); } } } // by the stumps and on into the collector's gloves
         else if (extra.holdBall) { const hL = handWorld(f, 'L'); ballOverride = act && /catch|Catch|keeper/.test(act.kind) ? hand.clone().lerp(hL, 0.5) : hand; }
       }
       if (keeper && extra.kBall) ballOverride = t3(extra.kBall[0], extra.kBall[1], Math.max(0.058, extra.kBall[2])); else if (keeper && extra.kHold) ballOverride = handWorld(f, 'R').lerp(handWorld(f, 'L'), 0.5);

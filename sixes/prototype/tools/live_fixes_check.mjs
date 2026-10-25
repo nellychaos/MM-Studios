@@ -4,6 +4,15 @@
 //   stumps    (6) back- and front-foot strokes: Scout's feet and the bat's blade never enter the stumps; his feet straddle the popping crease
 //   skittle   (5) a bowled ball: a stump the ball does not meet stays upright; a met stump is torn out (fast) or knocked to a lean (slow); bails fly
 //   stance    (1) the paws and the bat's handle stay outside the torso in the stance and through each stroke
+// 2026-10-24 (his next list):
+//   appeal    (1) leaves to spin and pace: never stumped off a leave; an appeal only for an LBW (or not out on the umpire's call)
+//   menus     (live sixes-768169f) pressing a tab (the open one too) never drops the dark behind the menu, not even for a frame
+//   throws    (live sixes-768169f) a shy at the stumps never stops dead there: past the stumps line the ball goes on (into the collector's
+//             gloves, on as an overthrow, or off the stumps after a direct hit, which knocks the wicket at the striker's end)
+//   nonstriker   (live sixes-768169f) the non-striker leaves his ground after a hit only when a run is likely (the ball past the ring),
+//             is back behind his line at the end of every ball, and never drifts out ball by ball
+//   fielding  (2, 3) a fielder with the ball in his hands looks up and away from it (the throw's target, or up the pitch); a ball with
+//             no run on goes back to the gloves (no shy at the stumps); a shy only on the sim's run-out chance
 // node tools/live_fixes_check.mjs [url] [--only name,name]   (url default http://127.0.0.1:8793/sixes/prototype/index.html?debug). Exit 1 on a failure.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -75,6 +84,82 @@ const CHECKS = {
       for (const b of bl) if (Math.hypot(b.p.x - b.rest.p.x, b.p.y - b.rest.p.y) < 0.5) fail(bw + ': a bail stayed on');
       runs.push(bw + ' ' + sp.toFixed(0) + ' m/s shares ' + sh.map(x => x.toFixed(2)).join('/')); }
     out.notes.push(...runs); return out; })()` },
+  appeal: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const tally = {};
+    for (const bw of ['offspin', 'legspin', 'quick']) { M.startGame({ mode: 'free', venue: 'english', attack: [bw], tier: 'advanced', helper: 'Hints' }); await w(600);
+      for (let n = 0; n < 12; n++) { const S = G.S; for (let i = 0; i < 3000 && !(S.phase === 'runup' && S.tick > 5); i++) await w(5);
+        if (n % 2) window.__sixesSend({ type: 'hips', hx: 1, hz: 0, open: 0 }); // every other leave after a press forward
+        for (let i = 0; i < 3000 && S.phase !== 'flight'; i++) await w(5); window.__sixesSend({ type: 'leave' }); window.__says = [];
+        for (let i = 0; i < 3000 && S.phase !== 'done'; i++) await w(5); await w(1500);
+        const how = S.result.how, ap = (window.__says || []).filter(x => /appeal/.test(x.clips));
+        if (how === 'STUMPED') fail(bw + ': stumped off a leave');
+        if (ap.length && !/^(LBW|NOT OUT)/.test(how)) fail(bw + ': an appeal on a leave that ended ' + how);
+        const k = how.split(' (')[0] + (ap.length ? ' +appeal' : ''); tally[k] = (tally[k] || 0) + 1;
+        window.__newBall && window.__newBall(); await w(300); } }
+    out.notes.push(JSON.stringify(tally)); return out; })()` },
+  menus: { devices: [['phone', 0], ['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const tab = id => document.querySelector('.mms-tabbar [data-tab="' + id + '"]'); let frames = 0, bad = 0; const where = [];
+    for (let i = 0; i < 400 && !tab('title'); i++) await w(25); if (!tab('title')) { fail('no tab bar'); return out; }
+    const watch = async label => { const t0 = performance.now(); while (performance.now() - t0 < 450) { await frame(); frames++;
+      const el = document.querySelector('#ss-ui .ss-screen.on'), cs = el && getComputedStyle(el), op = cs ? +cs.opacity : 0, bg = cs ? cs.backgroundImage + cs.backgroundColor : '';
+      if (!el || op < 0.999 || !(bg.includes('gradient') || bg.includes('rgba(10, 8, 5'))) { bad++; if (where.length < 4) where.push(label + ' at ' + Math.round(performance.now() - t0) + ' ms: ' + (el ? 'opacity ' + op.toFixed(2) : 'no screen')); } } };
+    for (const id of ['title', 'title', 'practice', 'practice', 'leaderboard', 'leaderboard', 'you', 'you', 'title']) { tab(id).click(); await watch(id); }
+    const back = document.querySelector('#ss-ui [data-act="back"], #ss-ui .mms-appbar__back'); if (back) { tab('practice').click(); await w(300); const b = document.querySelector('#ss-ui [data-act="back"], #ss-ui .mms-appbar__back'); if (b) { b.click(); await watch('back'); } }
+    if (bad) fail(bad + '/' + frames + ' frames without the dark behind the menu: ' + where.join(' | '));
+    out.notes.push(frames + ' frames'); return out; })()` },
+  throws: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir, BM = window.__ballMesh, ST = window.__stumps; let shies = 0, hits = 0; const seen = [], hows = {};
+    M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
+    const gaps = [[0.8, -0.55], [-0.8, -0.5], [0.55, -0.85], [-0.5, -0.85], [0.4, -0.9]];
+    for (let b = 0; b < 36 && (shies < 5 || !hits); b++) { const [ax, ay] = gaps[b % gaps.length]; for (let i = 0; i < 4000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      const S = G.S; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax, ay, speed: 0.6 });
+      const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.6, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let called = false;
+      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
+      { const k = S.result.how.split(' (')[0] + (FD.plan && FD.plan.shy ? ' shy' : ''); hows[k] = (hows[k] || 0) + 1; }
+      const P = FD.plan; if (P && P.shy && P.throwTo) { shies++; const A = [P.throwTo[0], P.throwTo[1]], t0 = performance.now(); let tA = null, after = null, bail = 0;
+        const bails = ST.bodies.filter(x => x.kind === 'bail');
+        while (performance.now() - t0 < 3200) { const bx = BM.position.x, by = -BM.position.y; if (tA === null && Math.hypot(bx - A[0], by - A[1]) < 0.3) tA = performance.now();
+          if (tA !== null && after === null && performance.now() - tA > 400) after = Math.hypot(bx - A[0], by - A[1]);
+          for (const q of bails) bail = Math.max(bail, Math.hypot(q.p.x - q.rest.p.x, q.p.y - q.rest.p.y, q.p.z - q.rest.p.z)); await frame(); }
+        const how = S.result.how.split(' (')[0]; seen.push(how + (P.hit ? ' hit' : '') + ' ' + (after === null ? 'never at the stumps' : after.toFixed(1) + ' m on'));
+        if (tA === null) fail('shy ' + shies + ' (' + how + '): the ball never reached the stumps line'); else if (after < 0.5) fail('shy ' + shies + ' (' + how + '): the ball stopped at the stumps (' + after.toFixed(2) + ' m on after 0.4 s)');
+        if (P.hit && A[1] > 0) { hits++; if (bail < 0.3) fail('a direct hit at the striker end left the bails on'); } }
+      window.__newBall && window.__newBall(); await w(300); }
+    if (shies < 3) fail('only ' + shies + ' shies (' + JSON.stringify(hows) + ')'); out.notes.push(seen.join(', ') + ' ' + JSON.stringify(hows)); return out; })()` },
+  nonstriker: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
+    const C = window.__getC(), cy = -C.stumpsY + (C.crease || 1.22), ns = window.__castDir.ns, v = new (window.__r3scene.position.constructor)(), recs = [];
+    const feet = () => { const b = ns.rig.bones; ns.rig.holder.updateMatrixWorld(true); return Math.max(-b.footL.getWorldPosition(v).y, -b.footR.getWorldPosition(v).y) - cy; }; // metres past his popping crease (+ = out of his ground)
+    for (const kind of ['leave', 'block', 'drive', 'leave', 'drive', 'block', 'drive', 'block', 'leave', 'drive']) { for (let i = 0; i < 3000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      const S = G.S, sp = kind === 'block' ? 0.3 : 0.7; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); let max = -9, far = 0; const start = feet();
+      const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax: 0.4, ay: -0.9, speed: sp }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, sp, S.bat.kit) * S.C.hz) : S.releaseTick + 100;
+      while (G.S === S && S.phase !== 'done') { if (kind === 'leave' && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (kind !== 'leave' && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0.4, ay: -0.9, speed: sp });
+        far = Math.max(far, S.hit ? Math.hypot(S.ball.x, S.ball.y - C.stumpsY) : 0); max = Math.max(max, feet()); await frame(); }
+      const t0 = performance.now(); while (performance.now() - t0 < 2500) { max = Math.max(max, feet()); await frame(); } const end = feet();
+      if (start > 0) fail('ball ' + recs.length + ': he starts ' + start.toFixed(2) + ' m out of his ground');
+      if (end > 0) fail('ball ' + recs.length + ' (' + S.result.how + '): ' + end.toFixed(2) + ' m out of his ground at the end');
+      if (far <= 20 && max > 0.1) fail('ball ' + recs.length + ' (' + kind + ', ' + S.result.how + ', the ball ' + far.toFixed(0) + ' m out): ' + max.toFixed(2) + ' m out with no run likely');
+      recs.push(kind + ' ' + max.toFixed(1)); window.__newBall && window.__newBall(); await w(400); }
+    out.notes.push('furthest out per ball: ' + recs.join(', ')); return out; })()` },
+  fielding: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir; let looks = 0, badLook = 0, shy = 0, ret = 0, n = 0; const where = [], hows = {};
+    M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
+    const gaps = [[0.55, -0.85], [-0.5, -0.85], [0.8, -0.55], [-0.8, -0.5], [0.4, -0.9], [0.25, -0.95]];
+    for (let b = 0; b < 48 && (n < 10 || !shy); b++) { const [ax, ay] = gaps[b % gaps.length], run = b % 3 === 0;
+      for (let i = 0; i < 3000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
+      const S = G.S; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax, ay, speed: 0.6 });
+      const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.6, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let called = false;
+      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (run && S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
+      const P = FD.plan, t0 = performance.now(); { const k = S.result.how.split(' (')[0]; hows[k] = (hows[k] || 0) + 1; }
+      if (P && P.throwTo && /fielded|RUN OUT|overthrow/.test(S.result.how)) { n++; if (P.shy) shy++; else ret++;
+        const rp = S.result.runPlan, chance = !!(rp && rp.throwErr && rp.throwErr.target === 'stumps') || /^RUN OUT/.test(S.result.how);
+        if (P.shy !== chance) fail('ball ' + b + ' (' + S.result.how + '): shy ' + P.shy + ' but run-out chance ' + chance);
+        if (!rp && P.shy) fail('ball ' + b + ': a shy at the stumps with no run on');
+        while (performance.now() - t0 < 3500) { for (const f of FD.team) if (f.held && f.lookAt) { looks++; const dz = f.lookAt.z, dg = Math.hypot(f.lookAt.x - P.ball[0], -f.lookAt.y - P.ball[1]);
+            if (dz < 0.6 || dg < 1.0) { badLook++; if (where.length < 3) where.push(S.result.how + ' look z ' + dz.toFixed(2) + ' from the gather ' + dg.toFixed(2) + ' m'); } } await frame(); } }
+      window.__newBall && window.__newBall(); await w(300); }
+    if (n < 4) fail('only ' + n + ' fielded balls'); if (!shy) fail('no shy at the stumps seen (results ' + JSON.stringify(hows) + ')'); if (!looks) fail('no fielder held the ball'); if (badLook) fail(badLook + '/' + looks + ' frames with the holder looking down at the ball: ' + where.join(' | '));
+    out.notes.push(n + ' fielded balls: ' + shy + ' shies, ' + ret + ' returns; ' + looks + ' held frames; ' + JSON.stringify(hows)); return out; })()` },
   stance: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
     const send = window.__sixesSend, Sim = window.ScoutSim; M.startGame({ mode: 'free', venue: 'english', attack: ['quick'], tier: 'advanced' }); await w(800);
     const R = window.__rigs.find(r => r.kind === 'scout'), v = new (window.__r3scene.position.constructor)(), q = v.clone(); let body = null; R.root.traverse(o => { if (!body && o.isSkinnedMesh && o.name.startsWith('Scout_Body')) body = o; });
@@ -106,6 +191,8 @@ async function page(device, js) {
     await send('Runtime.enable');
     if (device === 'phone') { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
     else await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    // every call the audio engine says, for the appeal check
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let MA; Object.defineProperty(window, 'MMStudiosAudio', { configurable: true, get() { return MA; }, set(v) { MA = v; const c = v.create; v.create = function (...a) { const E = c.apply(this, a), s = E.say; E.say = function (clips, o) { (window.__says = window.__says || []).push({ t: performance.now(), clips: [].concat(clips).join(',') }); return s.call(this, clips, o); }; return E; }; } }); })();` });
     await send('Page.enable'); await send('Page.navigate', { url }); await sleep(7000);
     const r = await send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true, timeout: 600000 });
     if (r.exceptionDetails) return { ok: false, notes: ['page script: ' + JSON.stringify(r.exceptionDetails).slice(0, 300)], errs };

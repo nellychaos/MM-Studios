@@ -506,16 +506,21 @@ export function createAudio(opts = {}) {
 
   // the umpire's call for a result (art/sound/SIXES.md): a four or a six; an appeal, then the decision, for a wicket the batter
   // waits for (caught, LBW, stumped, an umpire's-call reprieve); out for bowled and run out after the replay pause
-  function umpireCall(r) {
+  // The fielders appeal only when a dismissal is possible (Nelson 2026-10-24: "howzat" on a leave): the pad in line (LBW, or not out on
+  // the umpire's call), a stumping, or a catch off the edge or close to the bat; at the moment of it (the result is that moment). A catch
+  // in the deep needs no appeal: the umpire gives it out
+  function umpireCall(r, S) {
     if (!r) return; const how = r.how || '', appeal = ['appeal_howzat_0', 'appeal_howzat_1'][(Math.random() * 2) | 0];
+    const CC = S && S.C, close = /^CAUGHT/.test(how) && S && CC ? Math.hypot(S.ball.x, S.ball.y - CC.stumpsY) < APPEAL_CATCH_M : /^CAUGHT/.test(how);
     if (how === 'FOUR') say('ump_four', { delay: 0.7 });
     else if (how === 'SIX') say('ump_six', { delay: 0.9 });
-    else if (/NOT OUT/.test(how)) { say(appeal, { delay: 0.25 }); say('ump_not_out', { gap: 0.6 + Math.random() * 0.5 }); }
-    else if (r.out && /^(CAUGHT|LBW|STUMPED)/.test(how)) { say(appeal, { delay: 0.2 }); say('ump_out', { gap: 0.6 + Math.random() * 0.5 }); }
+    else if (/NOT OUT/.test(how)) { say(appeal, { delay: 0.12 }); say('ump_not_out', { gap: 0.6 + Math.random() * 0.5 }); }
+    else if (r.out && (/^(LBW|STUMPED)/.test(how) || close)) { say(appeal, { delay: 0.12 }); say('ump_out', { gap: 0.6 + Math.random() * 0.5 }); }
     else if (r.out) say('ump_out', { delay: /BOWLED/.test(how) ? 1.3 : 0.9 });
   }
+  const APPEAL_CATCH_M = 22; // a catch within this of the striker's stumps (the keeper, the slips, gully, short leg, the inner ring) is appealed
   function playResult(S) {
-    const r = S.result; if (!r) return; umpireCall(r);
+    const r = S.result; if (!r) return; umpireCall(r, S);
     if (r.how === 'FOUR') {
       playGroup('soft', { gain: 0.45, rate: 0.85 }); // rope
       noiseBurst({ gain: 0.1, hp: 100, lp: 800, dur: 0.12 });

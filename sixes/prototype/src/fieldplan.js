@@ -2,14 +2,16 @@
 // deterministic sim ahead to learn the outcome (who fields/catches, where, when), so the renderer can start a dive or slide
 // *before* the sim's finishing tick. Outcomes are never changed here — sim.js stays the single source of truth.
 export function cloneS(S) {
-  return { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: S.hit && { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], result: S.result };
+  return { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: S.hit && { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], result: S.result,
+    run: S.run && JSON.parse(JSON.stringify(S.run)) }; // the runners move in the look-ahead (a run called): their own copy, never the live one
 }
+const RETURN_PACE = 0.55; // a return with no run on: this share of the throw speed
 // Run ahead from a post-contact state. Returns the plan used by the fielder animator.
 export function planBall(Sim, S) {
   const C = S.C, T = cloneS(S), track = [], ftrack = []; let n = 0;
   while (T.phase !== 'done' && n < 25 * C.hz) { Sim.step(T); n++; if (T.tick % 4 === 0 || T.phase === 'done') { track.push([T.tick, T.ball.x, T.ball.y, T.ball.z, T.ball.vx, T.ball.vy, T.ball.vz]); ftrack.push([T.tick, T.fielders.map(f => [f.x, f.y])]); } }
   const r = T.result || { how: 'dead', runs: 0 }, B = T.ball;
-  const m = /CAUGHT \((.+)\)|fielded by (.+)|overthrow.*\((.+)\)/i.exec(r.how); const name = m && (m[1] || m[2] || m[3]);
+  const m = /CAUGHT \((.+)\)|fielded by (.+)|overthrow.*\((.+)\)|RUN OUT \((.+)\)/i.exec(r.how); const name = m && (m[1] || m[2] || m[3] || m[4]); // a run-out names the thrower too
   let actor = name ? T.fielders.findIndex(f => f.n === name) : -1;
   const plan = { finishTick: T.tick, hitTick: S.hit ? S.hit.tick : T.tick, result: r, actor, kind: 'none', side: 1, ball: [B.x, B.y, B.z], ballV: [B.vx, B.vy, B.vz], track, ftrack, chasers: T.fielders.map(f => f.chase), roles: T.fielders.map(f => f.role), drop: T.drop || null };
   // v19: misfields (sim-decided) and the throw's backer-up / deeper helper / overthrow, for the animator
@@ -32,6 +34,17 @@ export function planBall(Sim, S) {
     if (r.runPlan && plan.kind === 'diveStop') plan.kind = 'pickup'; // v18: explicit running — the sim's throw is released 0.62 s after the gather (pick-up timing)
     const toKeeper = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6; // throw to the striker's end unless much closer to the bowler's
     plan.throwTo = (r.runPlan ? r.runPlan.throwEnd === 0 : toKeeper) ? [0, C.stumpsY - 0.4] : [0, -C.stumpsY + 0.4]; // v18: the sim picks the end in most danger
+    // a shy at the stumps only on the sim's run-out chance (its throwErr.target 'stumps', a run-out, an overthrow); otherwise a return to
+    // the keeper's or the bowler's gloves (Nelson 2026-10-24: "not every fielding action needs to throw at the stumps, only ones where
+    // there might be a run"). With the batters running the return keeps the sim's throw speed (its timing); with no run on it is a calm lob
+    plan.shy = !caught && !!((r.runPlan && r.runPlan.throwErr && r.runPlan.throwErr.target === 'stumps') || /^RUN OUT/.test(r.how) || r.overthrow);
+    if (!plan.shy) plan.throwTo = plan.throwTo[1] > 0 ? [0.35, C.stumpsY + 0.7] : [0.35, -C.stumpsY - 0.7];
+    else { // a shy goes to the stumps line where the sim passes it (its throw error), at the stumps for a run-out (a direct hit), and on
+      // past them (Nelson 2026-10-24: "the ball should either hit the wickets, or go past it ... right now it stops at the wicket")
+      const endY = plan.throwTo[1] > 0 ? C.stumpsY : -C.stumpsY, dx = 0.1 - F.x, dy = endY - F.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+      plan.hit = /^RUN OUT/.test(r.how); const off = plan.hit ? 0 : ((plan.throwErr && plan.throwErr.off) || 0);
+      plan.throwTo = [0.1 - uy * off, endY + ux * off]; plan.shyZ = plan.hit ? 0.4 : 0.75; }
+    plan.throwSpeed = plan.shy || r.runPlan ? C.throwSpeed : C.throwSpeed * RETURN_PACE;
   } else if (/FOUR/.test(r.how)) {
     // closest fielder to where the ball crossed the rope: chase + desperate slide that just misses
     let best = -1, bd = 1e9; T.fielders.forEach((f, i) => { const d = Math.hypot(f.x - B.x, f.y - B.y); if (d < bd) { bd = d; best = i; } });
@@ -44,5 +57,5 @@ export function planBall(Sim, S) {
 export function supportTargets(C, S, plan) {
   // v13: the sim owns every post-contact position (keeper to stumps, small ring adjustments, one backup); the renderer just follows them
   if (!S.hit) return S.fielders.map(() => null);
-  return S.fielders.map(f => (f.chase ? null : [f.x, f.y]));
+  return S.fielders.map(f => (f.chase ? null : f.role === 'stumps' && S.phase === 'done' ? [f.tx, f.ty] : [f.x, f.y])); // the keeper goes on to his stumps after the gather (the sim stops at it), so a throw has him there
 }
