@@ -13,7 +13,7 @@ mkdir -p "$OUT"; find "$OUT" -mindepth 1 -maxdepth 1 ! -name .vercel -exec rm -r
 
 # the hub, the core and the API
 cp -R "$WT/index.html" "$WT/hub" "$WT/core" "$WT/api" "$WT/package.json" "$WT/package-lock.json" "$WT/vercel.json" "$OUT/"
-rm -rf "$OUT/core/conformance.js" "$OUT/core/sandbox.html" "$OUT/core/parts.html" "$OUT/api/test.js" "$OUT/api/replay-test.js" "$OUT/api/fixtures"
+rm -rf "$OUT/core/conformance.js" "$OUT/core/sandbox.html" "$OUT/core/parts.html" "$OUT/core/clubs-mock.html" "$OUT/api/test.js" "$OUT/api/replay-test.js" "$OUT/api/fixtures"
 
 # Scout Smash, by its own build; on the site it uses the API next to it and the hub's /core/
 (cd "$WT/smash" && sh tools/build_playtest.sh "$OUT/smash" >/dev/null)
