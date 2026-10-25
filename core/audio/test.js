@@ -86,14 +86,17 @@ async function unlockCheck() {
   ok(files.filter(f => f.lazy).every(f => /calls|crowd_bed|crowd_arrive/.test(f.url)), "only the venue's calls and beds are lazy: the rest loads after the first tap"); }
 
 
+let sixesOut = null;
 // ---- Sixes: a block is a soft willow thud, never a drive (Nelson 2026-10-26: "a block sounds the same as being bowled") ----
 { const SX = path.join(ROOT, 'sixes/prototype'), Csx = require(path.join(SX, 'config.js')), SimX = require(path.join(SX, 'sim.js'));
   class SxCtx { constructor() { this.sampleRate = 48000; this.currentTime = 0; this.state = 'running'; this.destination = new Node(); } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); }
     createGain() { return new Node(); } createDynamicsCompressor() { return new Node(); } createConvolver() { return new Node(); } createBuffer(c, n, sr) { return new Buf(c, n, sr); }
     createBufferSource() { return new Node(); } createBiquadFilter() { return new Node(); } createOscillator() { return new Node(); } createStereoPanner() { return new Node(); } decodeAudioData(d, res) { res(new Buf(1, 100, 48000)); } }
   const page = { AudioContext: SxCtx, setTimeout, clearTimeout, console, performance, Promise, Math, location: { search: '' }, URLSearchParams, localStorage: { getItem() { return null; }, setItem() {} }, addEventListener() {}, removeEventListener() {}, document: { hidden: false, addEventListener() {}, getElementById() { return null; } } };
+  const events = []; page.dispatchEvent = e => { events.push(e); return true; }; page.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } };
   page.window = page; vm.createContext(page); vm.runInContext(fs.readFileSync(path.join(SX, 'assets/audio.bundle.js'), 'utf8'), page);
   const AU = page.ScoutAudio.createAudio({ baseUrl: 'x/', sharedUrl: 'y/' });
+  sixesOut = { AU, events, src: fs.readFileSync(path.join(SX, 'src/audio.js'), 'utf8') };
   const ball = (seed, speed) => { const S = SimX.create(Csx, seed, Object.keys(Csx.bowlers)[0]); let sw = false;
     for (let i = 0; i < Csx.hz * 6 && S.phase !== 'done'; i++) { if (!sw && S.releaseTick && S.tick >= S.releaseTick + Math.round(Csx.hz * 0.25)) { sw = true; SimX.input(S, { type: 'hips', hx: 1, open: 0 }); SimX.input(S, { type: 'swing', ax: 0, ay: 1, speed, loft: 0 }); } SimX.step(S); if (S.hit && !S.kinds) S.kinds = AU.playContact(S).kind; }
     return S; };
@@ -137,6 +140,13 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
   ok(total < 1.5 * 1024 * 1024, `one Smash match loads ${(total / 1024 / 1024).toFixed(2)} MB of audio at most (${(eager / 1024).toFixed(0)} KB for every match, ${(worst / 1024).toFixed(0)} KB for the largest venue; target under 1.5 MB)`); }
 
 (async () => { await unlockCheck();
+  // ---- Sixes: no spoken Out or Play; a dismissal is one trigger for the umpire's finger and the crowd (Nelson 2026-10-26) ----
+  if (sixesOut) { const { AU, events, src } = sixesOut;
+    ok(!/say\('ump_out'/.test(src) && !/say\('ump_play'/.test(src), 'the umpire never says "Out" or "Play"');
+    const at = async how => { events.length = 0; const t0 = Date.now(); AU.umpireCall({ how, out: true, runs: 0 }, null); for (let i = 0; i < 80 && !events.length; i++) await new Promise(r => setTimeout(r, 20)); return events.length ? Date.now() - t0 : -1; };
+    const caught = await at('CAUGHT'), lbw = await at('LBW'), bowled = await at('BOWLED');
+    ok(caught >= 480 && caught < 650 && lbw >= 680 && lbw < 850 && bowled >= 1280 && bowled < 1450, `the umpire's signal event: caught ${caught} ms (500), LBW ${lbw} ms (700), bowled ${bowled} ms (no signal; after the replay pause)`);
+    ok(/FINGER_UP = 0\.37/.test(src) && /setTimeout\(crowd, Math\.round\(FINGER_UP \* 1000\)\)/.test(src), 'the crowd responds 0.37 s after the event, on the raised finger'); }
 console.log(`\n${pass} passed, ${fail} failed (mm-studios-audio ${MA.version})`);
 process.exitCode = fail ? 1 : 0;
 })();
