@@ -402,15 +402,15 @@
       "face": "focus",
       "sport": "cricket",
       "prop": "bat",
-      "notes": "Side-on guard: feet either side of the crease line, knees flexed, head level and turned fully to the bowler, bat tapped behind the back toe, both paws on the handle (left paw on top).",
+      "notes": "Side-on guard: feet either side of the crease line, knees flexed, head level and turned fully to the bowler, arms and handle in one angled line, the toe grounded out past the back foot, both paws on the handle (left paw on top).",
       "metrics": {
-        "wrist_flex_max": 60.4,
-        "wrist_dev_max": 15.3,
-        "forearm_twist_max": 82.6,
+        "wrist_flex_max": 45.9,
+        "wrist_dev_max": 21.0,
+        "forearm_twist_max": 84.4,
         "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 31.5,
-        "reach_max": 0.62,
+        "left_wrist_flex_max": 51.3,
+        "reach_max": 0.877,
         "wrist_want_over_max": 0,
         "clamped_frames": 0,
         "knee_max": 94.4,
@@ -437,15 +437,15 @@
         0.6006
       ],
       "metrics": {
-        "wrist_flex_max": 70.0,
+        "wrist_flex_max": 68.9,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.1,
-        "left_paw_err_max_cm": 7.1,
+        "left_paw_err_max_cm": 7.2,
         "left_wrist_flex_max": 70.0,
         "reach_max": 0.998,
-        "wrist_want_over_max": 0.4,
-        "clamped_frames": 8,
+        "wrist_want_over_max": 0.1,
+        "clamped_frames": 9,
         "knee_max": 117.7,
         "foot_err_max_cm": 0.2
       }
@@ -503,11 +503,11 @@
         0.058
       ],
       "metrics": {
-        "wrist_flex_max": 67.2,
+        "wrist_flex_max": 69.7,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 84.0,
         "grip_err_max_cm": 0.2,
-        "left_paw_err_max_cm": 0.2,
+        "left_paw_err_max_cm": 0.3,
         "left_wrist_flex_max": 70.0,
         "reach_max": 1.005,
         "wrist_want_over_max": 0,
@@ -536,15 +536,15 @@
         0.5529
       ],
       "metrics": {
-        "wrist_flex_max": 68.6,
+        "wrist_flex_max": 69.5,
         "wrist_dev_max": 30.0,
-        "forearm_twist_max": 85.0,
-        "grip_err_max_cm": 0.3,
-        "left_paw_err_max_cm": 4.3,
+        "forearm_twist_max": 84.3,
+        "grip_err_max_cm": 0.4,
+        "left_paw_err_max_cm": 4.7,
         "left_wrist_flex_max": 70.0,
         "reach_max": 1.01,
-        "wrist_want_over_max": 0.6,
-        "clamped_frames": 9,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 8,
         "knee_max": 121.4,
         "foot_err_max_cm": 0.0
       }
@@ -569,7 +569,7 @@
         0.4857
       ],
       "metrics": {
-        "wrist_flex_max": 66.8,
+        "wrist_flex_max": 67.7,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.1,
@@ -606,11 +606,11 @@
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 1.4,
-        "left_paw_err_max_cm": 0.8,
+        "left_paw_err_max_cm": 0.4,
         "left_wrist_flex_max": 70.0,
         "reach_max": 1.047,
         "wrist_want_over_max": 0.8,
-        "clamped_frames": 3,
+        "clamped_frames": 2,
         "knee_max": 123.7,
         "foot_err_max_cm": 0.0
       }
@@ -639,7 +639,7 @@
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 81.4,
         "grip_err_max_cm": 0.2,
-        "left_paw_err_max_cm": 0.2,
+        "left_paw_err_max_cm": 0.3,
         "left_wrist_flex_max": 70.0,
         "reach_max": 0.999,
         "wrist_want_over_max": 0.6,
@@ -668,12 +668,12 @@
         -0.1702
       ],
       "metrics": {
-        "wrist_flex_max": 67.6,
+        "wrist_flex_max": 67.7,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 84.0,
         "grip_err_max_cm": 0.6,
         "left_paw_err_max_cm": 0.4,
-        "left_wrist_flex_max": 69.5,
+        "left_wrist_flex_max": 67.6,
         "reach_max": 1.019,
         "wrist_want_over_max": 0,
         "clamped_frames": 1,
@@ -734,12 +734,12 @@
         0.4005
       ],
       "metrics": {
-        "wrist_flex_max": 66.1,
+        "wrist_flex_max": 67.7,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.6,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 69.5,
+        "left_wrist_flex_max": 70.0,
         "reach_max": 1.02,
         "wrist_want_over_max": 0.8,
         "clamped_frames": 1,
@@ -772,7 +772,7 @@
         "forearm_twist_max": 84.4,
         "grip_err_max_cm": 3.3,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 69.7,
+        "left_wrist_flex_max": 69.9,
         "reach_max": 1.109,
         "wrist_want_over_max": 0,
         "clamped_frames": 0,
@@ -804,8 +804,8 @@
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.9,
-        "left_paw_err_max_cm": 0.3,
-        "left_wrist_flex_max": 69.8,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 70.0,
         "reach_max": 1.031,
         "wrist_want_over_max": 0.1,
         "clamped_frames": 0,
@@ -833,15 +833,15 @@
         0.48
       ],
       "metrics": {
-        "wrist_flex_max": 66.1,
+        "wrist_flex_max": 67.7,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 2.0,
         "left_paw_err_max_cm": 3.2,
-        "left_wrist_flex_max": 69.2,
+        "left_wrist_flex_max": 69.8,
         "reach_max": 1.065,
         "wrist_want_over_max": 0,
-        "clamped_frames": 3,
+        "clamped_frames": 2,
         "knee_max": 124.1,
         "foot_err_max_cm": 0.0
       }
@@ -870,12 +870,12 @@
         }
       },
       "metrics": {
-        "wrist_flex_max": 66.1,
+        "wrist_flex_max": 69.4,
         "wrist_dev_max": 30.0,
         "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.1,
-        "left_paw_err_max_cm": 4.3,
-        "left_wrist_flex_max": 69.2,
+        "left_paw_err_max_cm": 3.4,
+        "left_wrist_flex_max": 69.1,
         "reach_max": 0.991,
         "wrist_want_over_max": 1.3,
         "clamped_frames": 3,
@@ -3571,83 +3571,83 @@
           "frame": 15,
           "time": 0.5,
           "hand_R_gltf": [
-            -0.3125,
-            0.7207,
-            -0.0386
+            -0.4002,
+            0.6176,
+            0.0396
           ],
           "hand_L_gltf": [
-            -0.3083,
-            0.7943,
-            0.0122
+            -0.3981,
+            0.6936,
+            0.0869
           ]
         },
         "look_umpire": {
           "frame": 25,
           "time": 0.83333,
           "hand_R_gltf": [
-            -0.311,
-            0.739,
-            -0.0394
+            -0.4002,
+            0.6216,
+            0.0462
           ],
           "hand_L_gltf": [
-            -0.3076,
-            0.8138,
-            0.0097
+            -0.3981,
+            0.6975,
+            0.0935
           ]
         },
         "mark": {
           "frame": 41,
           "time": 1.36667,
           "hand_R_gltf": [
-            -0.31,
-            0.751,
-            -0.0397
+            -0.4002,
+            0.6296,
+            0.0596
           ],
           "hand_L_gltf": [
-            -0.3061,
-            0.8273,
-            0.0071
+            -0.3981,
+            0.7056,
+            0.1069
           ]
         },
         "look_field": {
           "frame": 61,
           "time": 2.03333,
           "hand_R_gltf": [
-            -0.3125,
-            0.7207,
-            -0.0386
+            -0.4002,
+            0.6177,
+            0.0396
           ],
           "hand_L_gltf": [
-            -0.3083,
-            0.7943,
-            0.0122
+            -0.3981,
+            0.6936,
+            0.0868
           ]
         },
         "ready": {
           "frame": 89,
           "time": 2.96667,
           "hand_R_gltf": [
-            -0.3125,
-            0.7207,
-            -0.0386
+            -0.4002,
+            0.6177,
+            0.0396
           ],
           "hand_L_gltf": [
-            -0.3083,
-            0.7943,
-            0.0122
+            -0.3981,
+            0.6936,
+            0.0868
           ]
         }
       },
       "metrics": {
-        "wrist_flex_max": 70.0,
-        "wrist_dev_max": 30.0,
-        "forearm_twist_max": 82.5,
-        "grip_err_max_cm": 0.3,
+        "wrist_flex_max": 66.8,
+        "wrist_dev_max": 26.7,
+        "forearm_twist_max": 84.4,
+        "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 42.7,
-        "reach_max": 0.809,
-        "wrist_want_over_max": 2.5,
-        "clamped_frames": 9,
+        "left_wrist_flex_max": 67.9,
+        "reach_max": 0.936,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
         "knee_max": 91.8,
         "foot_err_max_cm": 0.0
       }
@@ -3664,40 +3664,40 @@
           "frame": 7,
           "time": 0.23333,
           "hand_R_gltf": [
-            -0.3102,
-            0.7195,
-            -0.0402
+            -0.4003,
+            0.6179,
+            0.0395
           ],
           "hand_L_gltf": [
-            -0.3061,
-            0.8075,
-            -0.0219
+            -0.3639,
+            0.6863,
+            0.0845
           ]
         },
         "back": {
           "frame": 35,
           "time": 1.16667,
           "hand_R_gltf": [
-            -0.3102,
-            0.7195,
-            -0.0402
+            -0.4003,
+            0.618,
+            0.0395
           ],
           "hand_L_gltf": [
-            -0.3061,
-            0.8075,
-            -0.0219
+            -0.3639,
+            0.6863,
+            0.0845
           ]
         }
       },
       "metrics": {
-        "wrist_flex_max": 56.5,
-        "wrist_dev_max": 7.4,
-        "forearm_twist_max": 82.6,
+        "wrist_flex_max": 39.3,
+        "wrist_dev_max": 27.3,
+        "forearm_twist_max": 85.0,
         "grip_err_max_cm": 0.1,
         "left_paw_err_max_cm": 0.1,
-        "left_wrist_flex_max": 24.3,
-        "reach_max": 0.577,
-        "wrist_want_over_max": 0,
+        "left_wrist_flex_max": 41.5,
+        "reach_max": 0.877,
+        "wrist_want_over_max": 0.2,
         "clamped_frames": 0,
         "knee_max": 91.8,
         "foot_err_max_cm": 0.0

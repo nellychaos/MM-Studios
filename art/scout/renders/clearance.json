@@ -21,12 +21,11 @@
   "which": []
  },
  "cover_drive": {
-  "frames_inside": 5,
+  "frames_inside": 4,
   "frames": 40,
-  "first": 8,
+  "first": 9,
   "point": "bat +0.12",
   "which": [
-   8,
    9,
    10,
    11,
@@ -37,7 +36,7 @@
   "frames_inside": 10,
   "frames": 40,
   "first": 7,
-  "point": "bat +0.12",
+  "point": "bat +0.18",
   "which": [
    7,
    8,

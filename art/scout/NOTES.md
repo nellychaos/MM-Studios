@@ -233,6 +233,16 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | `clearance.py` tests from 0.12 m below the grip | Scout's own right paw wraps the handle to about 0.09 m below the socket; points closer in read as inside the body |
 | What is left | The first frames of the lift (frames 7-11, about 0.13 s) and, in the straight drive, the contact: with two paws on the handle, Scout's short arms and wrist range put the paws near the belly when the bat is upright, so the bat brushes the front leg and belly. The other strokes and `call_no` are not yet redone |
 
+### v5.2 (2026-10-25): an angled batting stance
+
+| Change | Why |
+|---|---|
+| `STANCE`: the paws 0.10 m lower and 0.09 m further out (grip (-0.40, -0.04, 0.62)); the arms reach down and forward and the handle carries on their line; the bat leans 40 degrees, the toe grounded out past the back foot on the off side. `bat_stance` taps and the `take_guard` scrape move with it. `renders/stance_angled_before_after.png` (top: before; bowler, off side, above, keeper) | Nelson: "he has his arms straight and the bat upright. In reality the arms and the handle are more in line and angled." Before, the paws were at shoulder height (0.72 m) and the toe was 6 cm under the ground |
+| The grip on the handle is unchanged | The left paw at the top of the handle is right for cricket. The handle is 36% of the bat, as on a real bat (0.32 of 0.885 m). The bat itself is long for Scout: 0.885 m against a crouched shoulder height of 0.73 m (a real batter: 0.86 m against about 1.4 m). With the toe grounded, a long bat needs a steep lean, so the toe sits about 0.5 m out in front of his toes |
+| `cover_drive` and `straight`: the trigger is 2 frames earlier, and a pick-up key (`BACKLIFT_MID`, the old upright stance) comes before the backlift | Straight from the angled stance, the arm joints turned the other way and the bat head swung round behind Scout's back (bat-head peaks 163). Now 36 and 41 (were 35 and 39). Bat inside the body: cover 4 of 40 frames, straight 10 of 40 (unchanged) |
+| `take_guard`: a grip-only key at frame 10 | The bat brushed the body at frame 8 on the way into the new stance. Now clear on every frame |
+| Option, not done: a shorter bat | A bat about 15% shorter (0.75 m, a junior size for Scout's height) would let the toe rest beside the back foot with less lean. It is the shared kit bat (`smash/kit3d.js` `buildBat`, owned by the Sixes and kit work) and moves every batting contact point, so it needs Nelson's call |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

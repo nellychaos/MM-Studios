@@ -491,5 +491,7 @@ window.SCOUT_3D_READY = false;
 function rewarm() { for (const k in warmed) delete warmed[k]; if (!stadiumBusy && venueBuilt) warmVenue(venueBuilt, qualityBuilt); } // actors arrived: compile their shaders too
 // the shared Scout rig and the old rabbit assets load together; the old rabbits stay as the fallback if the rig cannot load
 const rigLoad = loadRig('assets/scout/').catch(e => console.warn('[scout] shared rig not loaded, old rabbits only', e));
-const boot = () => rigLoad.then(() => { bootActors(); rewarm(); window.SCOUT_3D_READY = true; });
+// the ground is built here, not on the first frame: a page that loads unseen (a background tab, a hidden or zero-size window) runs no
+// frames, and the ground then waited for the player to look (the in-app browser pane stalled for a minute). The warm-up runs on timers
+const boot = () => rigLoad.then(() => { bootActors(); if (venueBuilt) rewarm(); else { const Cn = window.__getC ? window.__getC() : C0; buildWorld(Cn, (window.__G && window.__G.venue) || C0.defaultVenue); } window.SCOUT_3D_READY = true; });
 loadScoutAssets('').then(boot).catch(err => { if (!String(err && err.message).startsWith('procedural default')) console.warn('[scout] glTF load failed, procedural fallback', err); boot(); });

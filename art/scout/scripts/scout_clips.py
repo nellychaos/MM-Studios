@@ -377,27 +377,34 @@ SMASH = dict(
 # cricket (right-handed batter; the bowler is at -Y; side-on stance, chest to the off side = -X)
 # ---------------------------------------------------------------------------
 # the paws hold the bat out in front of the belly (side-on, facing -X): closer in, the paws and the top of the
-# handle sat inside the torso (Nelson, Sixes live play 2026-10-23)
+# handle sat inside the torso (Nelson, Sixes live play 2026-10-23). The arms reach down and forward and the handle
+# carries on their line, angled, with the toe grounded out past the back foot (Nelson 2026-10-25: the upright bat
+# with the paws at the chin looked stiff). The bat is long for Scout's short legs, so a grounded toe needs this lean.
+STANCE_GRIP, STANCE_SHAFT = (-0.40, -0.04, 0.618), (-0.403, 0.503, -0.765)
 STANCE = dict(footL=(-0.10, -0.17, -80, 0, 0, 0), footR=(-0.10, 0.19, -95, 0, 0, 0), w=(0.5,), crouch=(0.085,),
               offset=(0.0, 0.0), pelvis=(-90, 14, 0), trunk=(15, 14, 0), look=(0.0, -12.0, 0.9), tilt=(0,),
-              grip=(-0.31, 0.04, 0.72), shaft=(-0.05, 0.20, -0.98), face=(0.0, -1.0, 0.0), pole=(-0.5, 0.5, -0.6),
+              grip=STANCE_GRIP, shaft=STANCE_SHAFT, face=(-0.235, -0.864, -0.446), pole=(-0.5, 0.5, -0.6),
               two=(-0.09, 1.0), freePole=(0.2, -0.6, -0.6), ears=(0, -4, 0, -4))
 
 # The strokes start and end with the paws where they were authored (closer in): moving every stroke key out with the
 # stance made the swings jerk. The game cross-fades from bat_stance into a stroke. A Scout-specific backlift path,
 # clear of his large head, is the open follow-up (scripts/clearance.py reports the frames).
 STROKE_STANCE = dict(STANCE, grip=(-0.16, 0.02, 0.73), shaft=(-0.26, 0.26, -0.93))
+# the pick-up at the start of the backlift: the paws rise and the bat comes upright (the stance before 2026-10-25).
+# Straight from the angled stance into the backlift, the arm joints turned the other way and the bat head swung round
+# behind Scout's back (the drives start from STANCE)
+BACKLIFT_MID = dict(grip=(-0.31, 0.04, 0.74), shaft=(-0.05, 0.20, -0.98), face=(0.0, -1.0, 0.0))
 
 BAT_STANCE = dict(
     name='bat_stance', sport='cricket', frames=48, loop=True, face='focus', prop='bat',
     notes='Side-on guard: feet either side of the crease line, knees flexed, head level and turned fully to the '
-          'bowler, bat tapped behind the back toe, both paws on the handle (left paw on top).',
+          'bowler, arms and handle in one angled line, the toe grounded out past the back foot, both paws on the handle (left paw on top).',
     keys=[
         k(0, STANCE),
-        k(10, grip=(-0.31, 0.04, 0.755), shaft=(-0.05, 0.20, -0.98), crouch=(0.09,)),
+        k(10, grip=(-0.40, -0.04, 0.653), shaft=STANCE_SHAFT, crouch=(0.09,)),   # the bat taps
         k(16, STANCE),
         k(30, w=(0.48,), crouch=(0.08,)),
-        k(40, grip=(-0.31, 0.04, 0.745), shaft=(-0.05, 0.20, -0.98)),
+        k(40, grip=(-0.40, -0.04, 0.643), shaft=STANCE_SHAFT),
         k(46, STANCE),
     ])
 
@@ -414,7 +421,8 @@ COVER_DRIVE = dict(
     chain=dict(window=(14, 28), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
         k(0, STANCE),
-        k(5, STANCE, footR=(-0.11, 0.19, -95, 0, 0, 0)),
+        k(3, STANCE, footR=(-0.11, 0.19, -95, 0, 0, 0)),
+        k(6, BACKLIFT_MID),
         k(13, grip=(-0.32, 0.08, 0.78), shaft=(-0.45, 0.55, 0.70), face=(0.44, -0.54, 0.71), pole=(-0.6, 0.3, -0.4),
           pelvis=(-95, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
         k(16, footL=(-0.16, -0.29, -65, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
@@ -509,7 +517,8 @@ STRAIGHT_DRIVE = dict(
     chain=dict(window=(14, 28), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
         k(0, STANCE),
-        k(4, STANCE, **TRIGGER),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(11, grip=(-0.32, 0.08, 0.78), shaft=(-0.45, 0.55, 0.70), face=(0.44, -0.54, 0.71), pole=(-0.6, 0.3, -0.4),
           pelvis=(-94, 12, -2), trunk=(10, 12, -4), look=(-0.1, -6.0, 0.6)),
         k(15, footL=(-0.13, -0.29, -55, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
@@ -1625,9 +1634,9 @@ TAKE_GUARD = dict(name='take_guard', sport='cricket', frames=96, face='focus', p
           '(events.guard), a look at the umpire (events.look_umpire), the bat toe scrapes the guard mark twice '
           '(events.mark), a look round the field (events.look_field), settle into the stance (events.ready). '
           'Ends in the batting stance (bat_stance frame 0).',
-    keys=[F(0, BAT_STAND), F(14, STANCE), F(24, look=(0.0, -12.0, 1.3)),
-          F(40, grip=(-0.31, 0.04, 0.75), shaft=(-0.05, 0.15, -0.99), look=(-0.2, 0.0, 0.0)),
-          F(44, grip=(-0.31, 0.08, 0.72)), F(48, grip=(-0.31, 0.04, 0.75)), F(52, STANCE, look=(-0.2, 0.0, 0.0)),
+    keys=[F(0, BAT_STAND), F(10, grip=(-0.33, -0.05, 0.73)), F(14, STANCE), F(24, look=(0.0, -12.0, 1.3)),
+          F(40, grip=(-0.40, -0.06, 0.63), shaft=STANCE_SHAFT, look=(-0.2, 0.0, 0.0)),   # the toe scrapes the mark
+          F(44, grip=(-0.40, -0.01, 0.62)), F(48, grip=(-0.40, -0.06, 0.63)), F(52, STANCE, look=(-0.2, 0.0, 0.0)),
           F(60, look=(-6.0, -4.0, 1.0)), F(70, look=(-5.0, 3.0, 1.0)), F(80, look=(0.0, -12.0, 1.0)),
           F(88, STANCE), F(95, STANCE)])
 
