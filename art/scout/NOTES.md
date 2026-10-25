@@ -243,6 +243,16 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | `take_guard`: a grip-only key at frame 10 | The bat brushed the body at frame 8 on the way into the new stance. Now clear on every frame |
 | Option, not done: a shorter bat | A bat about 15% shorter (0.75 m, a junior size for Scout's height) would let the toe rest beside the back foot with less lean. It is the shared kit bat (`smash/kit3d.js` `buildBat`, owned by the Sixes and kit work) and moves every batting contact point, so it needs Nelson's call |
 
+### v5.3 (2026-10-26): the real guard and a junior bat
+
+| Change | Why |
+|---|---|
+| `STANCE`: the bat toe rests on the ground beside the toes of the back foot, just outside them (toe (-0.30, 0.18)); both paws together at the top of the handle by the front thigh (grip (-0.27, -0.08, 0.48), at hip height); the arms hang close to the body; the handle leans 29 degrees toward the bowler. `bat_stance` taps and the `take_guard` scrape move with it. `renders/stance_guard_before_after.png` (side, bowler's view, Sixes game camera; top: v5.2) | Nelson, Sixes live play: "The crease stance is still wrong with the arms and bat too far away from the body, rather than the toe of the bat on the toes, as is realistic." |
+| The bat is scaled 0.68 about the grip (`scout_params.BAT_SCALE`): 0.60 m long, 0.54 m below the paws; the sweet spot moves to 0.34 m (`SWEET`). The left paw sits 0.065 m up the handle in the batting stance (was 0.09; the handle top is at 0.061 m) | With the adult bat (0.885 m, 0.795 m below the paws) a toe by the back foot puts the paws at shoulder height. Scout's crouched shoulders are at 0.73 m and his hip at 0.31 m. Every batting clip's contact point moves in toward the paws; `scout_anims.json` carries the new points |
+| The face is open toward cover, 70 degrees off the bowler line; the stance solves the face to 10 degrees (`ftol`) | A face square to the bowler is beyond Scout's right wrist with the toe grounded: the solver then lifts the toe 7-13 cm. With a loose face tolerance, `take_guard` ended on another elbow turn than `bat_stance` (a pop when the game changes clip). `STROKE_STANCE` and the drives' pick-up key return to the default tolerance, so the other strokes are unchanged |
+| Checks | Bat inside the body: `bat_stance`, `take_guard`, `watch_through` 0 frames; cover drive 4 of 40, straight 9 of 40 (as before). The toe is on the ground on every frame of `watch_through` and of `bat_stance` except the taps |
+| For the games | The Sixes kit bat (`smash/kit3d.js` `buildBat`) must use the same 0.68 scale about the grip (and `sweetY` times 0.68), or the toe goes 0.21 m into the ground (Scout scale). `art/kit/KIT.md` section 6 gives the old socket-frame sizes |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

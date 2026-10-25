@@ -293,6 +293,8 @@ def build_bat():
     for f in bm.faces:
         if f.calc_center_median().y > 0.22:
             f[swl] = sw['wood']
+    for v in bm.verts:   # a junior bat for Scout's short legs, scaled about the grip centre (the socket)
+        v.co *= P.BAT_SCALE
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     return bm
 

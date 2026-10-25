@@ -36,7 +36,7 @@ from scout_geo import pchip
 FPS = 30
 DIMS = dict(footL=6, footR=6, w=1, crouch=1, offset=2, pelvis=3, trunk=3, look=3, tilt=1, grip=3, shaft=3, face=3,
             pole=3, two=2, free=3, freeDir=3, freePole=3, ears=4, root=3, ftol=1)
-SWEET = dict(racquet=0.48, bat=0.50, none=0.0)   # sweet spot along the socket +Y (none: an empty paw)
+SWEET = dict(racquet=0.48, bat=round(0.50 * P.BAT_SCALE, 3), none=0.0)   # sweet spot along the socket +Y (none: an empty paw)
 
 
 def rest_defaults(rig):

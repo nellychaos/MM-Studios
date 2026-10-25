@@ -376,35 +376,38 @@ SMASH = dict(
 # ---------------------------------------------------------------------------
 # cricket (right-handed batter; the bowler is at -Y; side-on stance, chest to the off side = -X)
 # ---------------------------------------------------------------------------
-# the paws hold the bat out in front of the belly (side-on, facing -X): closer in, the paws and the top of the
-# handle sat inside the torso (Nelson, Sixes live play 2026-10-23). The arms reach down and forward and the handle
-# carries on their line, angled, with the toe grounded out past the back foot (Nelson 2026-10-25: the upright bat
-# with the paws at the chin looked stiff). The bat is long for Scout's short legs, so a grounded toe needs this lean.
-STANCE_GRIP, STANCE_SHAFT = (-0.40, -0.04, 0.618), (-0.403, 0.503, -0.765)
+# The real guard (Nelson 2026-10-26): the toe of the bat rests on the ground beside the toes of the back foot, just
+# outside them; both paws together at the top of the handle by the front thigh, the arms hanging close to the body;
+# the handle leaning a little toward the bowler. The face is open toward cover (70 degrees off the bowler line): Scout's
+# right wrist cannot turn it further with the toe grounded (scanned 2026-10-26; a square face lifts the toe 7-13 cm). This needs the junior bat (scout_params.BAT_SCALE):
+# with the adult bat the paws had to sit at the chin (bat upright) or far out in front (bat angled). The paws clear
+# the belly (its front is at x -0.22, out past his toes at -0.16) and the left paw overlaps the right on the short
+# handle (two -0.065: the handle top is at -0.061).
+STANCE_GRIP, STANCE_SHAFT = (-0.27, -0.08, 0.483), (-0.055, 0.481, -0.875)
 STANCE = dict(footL=(-0.10, -0.17, -80, 0, 0, 0), footR=(-0.10, 0.19, -95, 0, 0, 0), w=(0.5,), crouch=(0.085,),
               offset=(0.0, 0.0), pelvis=(-90, 14, 0), trunk=(15, 14, 0), look=(0.0, -12.0, 0.9), tilt=(0,),
-              grip=STANCE_GRIP, shaft=STANCE_SHAFT, face=(-0.235, -0.864, -0.446), pole=(-0.5, 0.5, -0.6),
-              two=(-0.09, 1.0), freePole=(0.2, -0.6, -0.6), ears=(0, -4, 0, -4))
+              grip=STANCE_GRIP, shaft=STANCE_SHAFT, face=(-0.855, -0.476, -0.207), pole=(-0.5, 0.5, -0.6),
+              two=(-0.065, 1.0), ftol=(10.0,), freePole=(0.2, -0.6, -0.6), ears=(0, -4, 0, -4))
 
 # The strokes start and end with the paws where they were authored (closer in): moving every stroke key out with the
 # stance made the swings jerk. The game cross-fades from bat_stance into a stroke. A Scout-specific backlift path,
 # clear of his large head, is the open follow-up (scripts/clearance.py reports the frames).
-STROKE_STANCE = dict(STANCE, grip=(-0.16, 0.02, 0.73), shaft=(-0.26, 0.26, -0.93))
+STROKE_STANCE = dict(STANCE, grip=(-0.16, 0.02, 0.73), shaft=(-0.26, 0.26, -0.93), two=(-0.09, 1.0), ftol=(90.0,))
 # the pick-up at the start of the backlift: the paws rise and the bat comes upright (the stance before 2026-10-25).
 # Straight from the angled stance into the backlift, the arm joints turned the other way and the bat head swung round
 # behind Scout's back (the drives start from STANCE)
-BACKLIFT_MID = dict(grip=(-0.31, 0.04, 0.74), shaft=(-0.05, 0.20, -0.98), face=(0.0, -1.0, 0.0))
+BACKLIFT_MID = dict(grip=(-0.31, 0.04, 0.74), shaft=(-0.05, 0.20, -0.98), face=(0.0, -1.0, 0.0), ftol=(90.0,))
 
 BAT_STANCE = dict(
     name='bat_stance', sport='cricket', frames=48, loop=True, face='focus', prop='bat',
     notes='Side-on guard: feet either side of the crease line, knees flexed, head level and turned fully to the '
-          'bowler, arms and handle in one angled line, the toe grounded out past the back foot, both paws on the handle (left paw on top).',
+          'bowler, bat toe grounded beside the back toes, both paws together at the top of the handle by the front thigh (left paw on top), the arms hanging close to the body.',
     keys=[
         k(0, STANCE),
-        k(10, grip=(-0.40, -0.04, 0.653), shaft=STANCE_SHAFT, crouch=(0.09,)),   # the bat taps
+        k(10, grip=(-0.27, -0.08, 0.513), shaft=STANCE_SHAFT, crouch=(0.09,)),   # the bat taps
         k(16, STANCE),
         k(30, w=(0.48,), crouch=(0.08,)),
-        k(40, grip=(-0.40, -0.04, 0.643), shaft=STANCE_SHAFT),
+        k(40, grip=(-0.27, -0.08, 0.503), shaft=STANCE_SHAFT),
         k(46, STANCE),
     ])
 
@@ -1635,8 +1638,8 @@ TAKE_GUARD = dict(name='take_guard', sport='cricket', frames=96, face='focus', p
           '(events.mark), a look round the field (events.look_field), settle into the stance (events.ready). '
           'Ends in the batting stance (bat_stance frame 0).',
     keys=[F(0, BAT_STAND), F(10, grip=(-0.33, -0.05, 0.73)), F(14, STANCE), F(24, look=(0.0, -12.0, 1.3)),
-          F(40, grip=(-0.40, -0.06, 0.63), shaft=STANCE_SHAFT, look=(-0.2, 0.0, 0.0)),   # the toe scrapes the mark
-          F(44, grip=(-0.40, -0.01, 0.62)), F(48, grip=(-0.40, -0.06, 0.63)), F(52, STANCE, look=(-0.2, 0.0, 0.0)),
+          F(40, grip=(-0.27, -0.10, 0.493), shaft=STANCE_SHAFT, look=(-0.2, 0.0, 0.0)),   # the toe scrapes the mark
+          F(44, grip=(-0.27, -0.05, 0.485)), F(48, grip=(-0.27, -0.10, 0.493)), F(52, STANCE, look=(-0.2, 0.0, 0.0)),
           F(60, look=(-6.0, -4.0, 1.0)), F(70, look=(-5.0, 3.0, 1.0)), F(80, look=(0.0, -12.0, 1.0)),
           F(88, STANCE), F(95, STANCE)])
 
