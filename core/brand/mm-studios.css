@@ -431,6 +431,8 @@ button.mms-r { cursor: pointer; } button.mms-r:active { background: rgba(242, 23
 .mms-res__h { font: 400 54px/0.92 var(--mms-font-display); margin: 4px 0 0; }
 .mms-res__meta { display: flex; justify-content: space-between; gap: var(--mms-s3); flex-wrap: wrap; }
 .mms-res__meta .mms-kicker { color: var(--mms-ink-2); }
+/* the club line under the percentile line: "3rd in r/Cricket today" (CLUBS.md) */
+.mms-res__club { display: flex; align-items: center; gap: 8px; } .mms-res__club[hidden] { display: none; } .mms-res__club .mms-icon { width: 16px; height: 16px; color: var(--mms-orange); flex: none; } .mms-res__club b { color: var(--mms-ink); }
 .mms-res__acts { margin-top: auto; display: flex; flex-direction: column; gap: var(--mms-s2); padding-top: var(--mms-s3); }
 .mms-res .mms-pline__ticks { display: none; } .mms-res .mms-pline__text { font-size: 15px; color: var(--mms-ink); }
 .mms-dots { display: flex; gap: 4px; flex-wrap: wrap; } .mms-dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(242, 235, 232, 0.2); } .mms-dots i.on { background: var(--mms-cream); }

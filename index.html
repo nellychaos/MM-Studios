@@ -109,12 +109,11 @@
   let me = null;
   try { await conn.identity.ensure(); if (!conn.noApi && conn.identity.player()) me = await conn.social.me(); } catch (e) { me = null; }
   if (me) {
-    const got = await conn.social.acceptLinks();
-    if (got.friend) UI.toast(`You and ${got.friend.name} are now friends`); else if (got.club) UI.toast(`You joined ${got.club.name}`);
-    $('privacy').textContent = 'We store your name, your results and a random player id. No email, no phone number.';
+    let b = null; const got = await UI.acceptLinks(conn, { onChange: () => b && b.refresh() }); // a friend link, or a club link (?club=r-cricket, CLUBS.md)
+    $('privacy').textContent = 'We store your name, your results, the clubs you join and a random player id. No email, no phone number.';
     $('me').hidden = false; $('me').textContent = me.handle || 'Pick a name';
     $('boards').hidden = false;
-    const b = UI.board($('board'), { conn, games: ['smash', 'sixes'], scope: got.club ? 'club' : got.friend ? 'friends' : 'today' });
+    b = UI.board($('board'), { conn, games: ['smash', 'sixes'], scope: got.openClub || got.club ? 'club' : got.friend ? 'friends' : 'today', club: got.openClub ? got.openClub.slug : got.club ? got.club.code : null });
     $('me').onclick = () => UI.account(conn, { onChange: async () => { me = await conn.social.me().catch(() => me); numbers(me); tiles(me); $('me').textContent = (me && me.handle) || 'Pick a name'; b.refresh(); } });
   }
   numbers(me); tiles(me);

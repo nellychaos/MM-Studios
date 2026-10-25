@@ -38,7 +38,7 @@
   // On a static build with no API every rule runs on the device, and the boards say they are not in the build yet.
   const MM = window.MMStudios, MMG = window.MMStudiosGames, UI = window.MMStudiosUI, today = () => MM.dateKey(), CLIENT = 'smash-0.3';
   const conn = MM.connect({ base: C.api }), mstore = MM.serverStore({ game: 'smash', conn });
-  conn.social.acceptLinks().catch(() => {}); // a friend or club link opened this page
+  UI.acceptLinks(conn, { onChange: () => { if ($('youMount') && G.youTab === 'settings') refill(fillYou); } }); // a friend or club link opened this page (CLUBS.md: ?club=r-tennis joins that club)
   const ranked = () => G.cur.mode === 'daily' && !!G.cur.daily && !G.cur.daily.practice; // no slow motion, demo bots or debug panel
   // progression (PROGRESSION.md, progress.js): the Jumbo Ears Tour, achievements and Scout's locker, in the core progress store
   // (mms.progress.smash). Looks only: nothing here reaches the sim, and it never calls the daily store.
@@ -283,7 +283,7 @@
         { icon: 'mix', title: 'Sound', html: UI.switchHtml(snd, 'Sound', 'data-sw="sound"') }, { icon: 'music', title: 'Music', html: UI.switchHtml(au.music, 'Music', 'data-aud="music"') },
         { icon: 'voice', title: 'Calls', html: UI.switchHtml(au.calls, "The umpire's calls", 'data-aud="calls"') }])
       + '<p class="mms-sect">Access</p>' + UI.rows([acc('motion', 'Reduce motion', 'motion'), acc('text', 'Larger text', 'text'), acc('contrast', 'High-contrast HUD', 'contrast')])
-      + UI.rows([{ icon: 'help', title: 'How to play', attrs: 'data-go="howto"' }, { icon: 'lab', title: 'Rally Lab', attrs: 'data-go="lab"' }, conn && !conn.noApi ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-fb' }])
+      + UI.rows([{ icon: 'help', title: 'How to play', attrs: 'data-go="howto"' }, { icon: 'lab', title: 'Rally Lab', attrs: 'data-go="lab"' }, conn && !conn.noApi ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, conn && !conn.noApi ? UI.clubsRow(conn) : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-fb' }])
       + UI.foot([CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : '']);
     body.querySelector('[data-pick="helper"]').onclick = () => UI.picker({ title: 'Helper', value: G.sel.guides || 'auto', onPick: v => { G.sel.guides = v === 'auto' ? '' : v; store('sm_guides', G.sel.guides); refill(fillYou); },
       items: HELPERS.map(([k, t, d, b]) => ({ id: k || 'auto', title: t, meta: b, desc: d })) });
@@ -297,6 +297,7 @@
     body.querySelector('[data-go="howto"]').onclick = () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }; // Back returns to You, and You keeps its own way back (the pause)
     body.querySelector('[data-go="lab"]').onclick = () => { location.href = 'lab.html'; };
     const me = body.querySelector('[data-go="me"]'); if (me) me.onclick = () => UI.account(conn, { onChange: () => refill(fillYou) });
+    const cl = body.querySelector('[data-clubs]'); if (cl) cl.onclick = () => UI.clubPicker(conn, { sport: 'tennis', onClose: () => refill(fillYou) }); // the open clubs (CLUBS.md)
     buildStamp().then(v => { const el = body.querySelector('.mms-foot p'); if (el) el.textContent = v; });
     body.querySelector('[data-fb]').onclick = async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
       UI.copy([`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT), 'Copied. Paste it into your report.'); };

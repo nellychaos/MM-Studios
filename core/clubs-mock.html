@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Club boards mock</title>
+<link rel="stylesheet" href="brand/mm-studios.css">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #23201e; }
+  .scene { position: fixed; inset: 0; background: linear-gradient(#3b4a36, #2f3a2a); }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; }
+  pre.share { white-space: pre-wrap; font: 14px/1.45 ui-monospace, Menlo, monospace; color: #F2EBE8; background: #0A0805; border: 1px solid rgba(242,235,232,.14); border-radius: 14px; padding: 14px; margin: 0; }
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true"></div>
+<div id="screen"></div>
+<script src="games.js"></script>
+<script src="mm-studios-core.js"></script>
+<script src="mm-studios-ui.js"></script>
+<script>
+// Mock screens for the club boards design (CLUBS.md), with made-up rows and a stand-in API. Local dev only; not a deploy file.
+(function () {
+  const M = MMStudios, G = MMStudiosGames, UI = MMStudiosUI, $ = s => document.querySelector(s);
+  const T = M.dateKey(), no = M.daily('sixes').pick(T).no, be = M.memoryBackend();
+  be('mms.player', JSON.stringify({ id: '00000000-0000-0000-0000-000000000001', token: '00000000-0000-0000-0000-000000000001.mockmockmockmockmockmock', handle: 'Cover_Drive', friendCode: 'CV9D6JE6' }));
+  be('mms.clubs', JSON.stringify(location.hash === '#swap' ? ['r-cricket', 'r-webgames', 'r-ipl'] : location.hash === '#empty' ? [] : ['r-cricket', 'r-webgames']));
+  const names = ['Leg_Glance', 'SilkySweep', 'Yorker_Yuki', 'DuckDodger', 'ThirdManTom', 'NightWatch', 'Googly_G', 'SillyPoint', 'Reverse_Ramp', 'Off_Stump', 'Nurdler', 'Square_Cut'];
+  const row = (i, runs, w, me) => ({ rank: i, name: me ? 'Cover_Drive' : names[(i * 5) % names.length], summary: `${runs}/${w} off 12 balls`, verified: true, me: !!me, percentile: 0 });
+  const top = (n, meAt) => Array.from({ length: n }, (_, k) => row(k + 1, 46 - k * 3 - (k > 4 ? 2 : 0), k % 3 === 2 ? 2 : 1, k + 1 === meAt));
+  const counts = { 'r-cricket': 112, 'r-webgames': 64, 'r-ipl': 38, 'r-cricketgames': 21, 'r-tennis': 19, 'r-10s': 9, 'r-playmygame': 31, 'r-indiegaming': 12, 'r-indiedev': 8, 'r-indiacricket': 17, 'r-englandcricket': 6 };
+  const mine = () => JSON.parse(be('mms.clubs') || '[]');
+  const api = (method, path) => {
+    const u = new URL(path, 'http://x'), q = u.searchParams;
+    if (u.pathname === '/boards/sixes/clubs') return { game: 'sixes', clubs: mine().map((s, i) => ({ slug: s, name: M.clubs.get(s).name, members: counts[s], total: [41, 23, 12][i], division: 'pro', me: { rank: [3, 7, 2][i] }, rows: top(3, [3, 7, 2][i]) })) };
+    if (u.pathname === '/boards/sixes' && q.get('scope') === 'open') { const s = q.get('club'), meAt = s === 'r-cricket' ? 3 : 7;
+      return { game: 'sixes', day: T, no, scope: 'open', club: s, name: M.clubs.get(s).name, members: counts[s], division: 'pro', divisions: [{ id: 'pro', label: 'Pro' }, { id: 'assisted', label: 'Assisted' }], total: s === 'r-cricket' ? 41 : 23, rows: top(10, meAt), near: [], me: row(meAt, 40, 1, true) }; }
+    if (u.pathname === '/boards/sixes') { const rows = top(10, 0); rows.forEach(r => { r.verified = r.rank % 4 !== 0; });
+      return { game: 'sixes', day: T, no, scope: 'today', division: 'pro', divisions: [{ id: 'pro', label: 'Pro' }, { id: 'assisted', label: 'Assisted' }], total: 486, rows, near: [row(13, 40, 1), row(14, 40, 1, true), row(15, 39, 2)], me: row(14, 40, 1, true) }; }
+    if (u.pathname === '/clubs') return { clubs: [{ code: 'TUE7RB', name: 'Tuesday Nets', owner: false, members: 6 }] };
+    if (u.pathname === '/open-clubs' && method === 'GET') return { max: 3, mine: mine(), clubs: M.clubs.LIST.map(c => ({ slug: c.slug, name: c.name, sport: c.sport, members: counts[c.slug] })) };
+    if (u.pathname.startsWith('/open-clubs/')) { const s = u.pathname.split('/').pop(), m = mine().filter(x => x !== s); if (method === 'POST') m.push(s); return { slug: s, name: M.clubs.get(s).name, members: counts[s], mine: m }; }
+    return { ok: true };
+  };
+  const conn = M.connect({ base: '/mock', backend: be, fetch: async (url, init) => ({ ok: true, status: 200, json: async () => api(init.method, url.replace(/^\/mock/, '')) }) });
+  const screen = $('#screen'), view = location.hash.slice(1) || 'today';
+  const tabbar = () => { const tb = UI.tabbar({ items: [{ id: 'title', label: 'Today', icon: 'today' }, { id: 'practice', label: 'Practice', icon: 'nets' }, { id: 'board', label: 'Boards', icon: 'boards' }, { id: 'you', label: 'You', icon: 'you' }], current: view === 'you' || view === 'picker' ? 'you' : 'board' }); document.body.append(tb.el); };
+  const page = (title, tall) => { const p = UI.el(`<div class="mms"><div class="mms-page${tall ? ' mms-page--tall' : ''}"><div class="mms-col" data-game="sixes"></div></div></div>`); screen.append(p); const c = p.querySelector('.mms-col'); c.append(UI.appbar({ title })); return c; };
+  if (view === 'today' || view === 'club' || view === 'empty') {
+    const c = page('Boards'), m = document.createElement('div'); c.append(m); tabbar();
+    UI.board(m, { conn, game: 'sixes', scope: view === 'today' ? 'today' : 'club', club: view === 'club' ? 'r-cricket' : null });
+  } else if (view === 'you' || view === 'picker') {
+    const c = page('You', true); c.append(UI.el(UI.rows([{ icon: 'you', title: 'Your player', value: 'Cover_Drive', chevron: true, attrs: 'data-me' }, UI.clubsRow(conn), { icon: 'sound', title: 'Sound', value: 'On', chevron: true, attrs: 'data-x' }, { icon: 'help', title: 'How to play', chevron: true, attrs: 'data-x' }])));
+    tabbar(); if (view === 'picker') UI.clubPicker(conn, { sport: 'cricket' });
+  } else if (view === 'swap') { const c = page('Boards'); tabbar(); UI.clubSwap(conn, M.clubs.get('r-10s')); }
+  else if (view === 'result') {
+    const rec = { key: T, no, runs: 40, wkts: 1, balls: 12, venueLabel: 'Kolkata', ground: 'kolkata', bowlerName: 'Dale Burrow and Muttiah Muralitwitch', bat: 'Gray-Fluffs', helper: 'Off', log: [4, 6, 1, 0, 6, 4, 'W', 6, 1, 4, 2, 6] };
+    const res = { status: 'verified', rank: 14, total: 486, percentile: 97, division: 'pro', counted: true, clubs: [{ slug: 'r-cricket', name: 'r/Cricket', rank: 3, total: 41 }, { slug: 'r-webgames', name: 'r/WebGames', rank: 7, total: 23 }] };
+    const store = { conn, streak: () => 4, record: () => rec, result: () => Promise.resolve(res) };
+    const wrap = UI.el('<div class="mms" style="position:relative;min-height:100vh;padding:16px;box-sizing:border-box"></div>'); screen.append(wrap); const m = document.createElement('div'); wrap.append(m);
+    UI.result(m, { game: 'sixes', rec, store, conn, url: 'https://mmstudios.games/sixes/' });
+    const text = M.share.forGame('sixes', rec, { result: res, url: conn.social.link('https://mmstudios.games/sixes/', { club: 'r-cricket' }) });
+    wrap.append(UI.el(`<div style="margin-top:16px"><p class="mms-kicker" style="margin:0 0 8px">The share text</p><pre class="share">${UI.esc(text)}</pre></div>`));
+  }
+})();
+</script>
+</body>
+</html>

@@ -223,6 +223,24 @@ if (Smash) {
     if (PG) { globalThis.MMStudiosProgress = PG; const c = mem(); c('mms.progress.smash', '{"v":1,"game":"smash","ach":{"other":{"at":"2026-10-02"}}}');
       H.receive({ location: loc, history: hist, backend: c, referrer: 'https://scout-smash.vercel.app/' }); const m = JSON.parse(c('mms.progress.smash')).ach;
       ok(m.first && m.other && !c('mms.pending.progress.smash'), 'with the progress module loaded, the two saves merge'); } }
+  // ---- open clubs (CLUBS.md): the approved list, the picker search, the share line ----
+  { const C = M.clubs;
+    ok(C.MAX === 3 && C.LIST.length >= 8 && C.LIST.every(c => C.SLUG.test(c.slug) && C.get(c.slug.toUpperCase()) === c), `the club list: ${C.LIST.length} clubs, at most ${C.MAX} each, slugs match ${C.SLUG}`);
+    ok(['r-cricket', 'r-cricketgames', 'r-tennis', 'r-10s', 'r-webgames', 'r-playmygame', 'r-indiegaming', 'r-indiedev'].every(s => C.get(s)), 'every subreddit in the launch checklist has a club');
+    ok(C.get('cricket') === null && C.get('r-politics') === null && C.get('') === null, 'anything not on the list is no club');
+    ok(C.find('r/crick').map(c => c.slug).join() === 'r-cricket,r-cricketgames,r-indiacricket,r-englandcricket' && C.find('/r/10S')[0].slug === 'r-10s', 'the picker search takes "r/crick", "/r/10S" and case');
+    const sx = C.find('', 'cricket'), sm = C.find('', 'tennis');
+    ok(sx.length === C.LIST.length && sx.slice(0, C.LIST.filter(c => c.sport === 'cricket').length).every(c => c.sport === 'cricket') && sm[0].sport === 'tennis', 'with no search, the picker lists the game\'s sport first (cricket in Sixes, tennis in Smash)');
+    ok([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111, 112].map(C.ordinal).join() === '1st,2nd,3rd,4th,11th,12th,13th,21st,22nd,23rd,101st,111th,112th', 'ordinals: 1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 23rd 101st 111th 112th');
+    const res = { status: 'verified', total: 50, percentile: 80, rank: 11, clubs: [{ slug: 'r-tennis', rank: 5, total: 9 }, { slug: 'r-cricket', rank: 3, total: 41 }, { slug: 'r-10s', rank: 1, total: 1 }, { slug: 'r-gone', rank: 1, total: 8 }] };
+    ok(C.best(res).slug === 'r-cricket' && C.line(C.best(res)) === '3rd in r/Cricket today', 'the best club: the best rank among clubs of 2 or more on the list: ' + C.line(C.best(res)));
+    ok(C.best({ clubs: [{ slug: 'r-tennis', rank: 2, total: 9 }, { slug: 'r-10s', rank: 2, total: 30 }] }).slug === 'r-10s' && C.best({}) === null && C.line(null) === '', 'a tie goes to the bigger club; no clubs, no line');
+    const six = { key: '2026-10-25', no: 5, runs: 23, wkts: 1, balls: 12, venueLabel: 'Lords', log: [4, 6, 0, 1, 'W', 6, 0, 2, 0, 4, 0, 0] };
+    const t = M.share.forGame('sixes', six, { result: res, url: 'https://mmstudios.games/sixes/?club=r-cricket' }).split('\n');
+    ok(t.length === 6 && t[2] === '23 for 1 off 12 balls · beat 80%' && t[3] === '3rd in r/Cricket today' && t[5].endsWith('?club=r-cricket'), 'a verified result that ranks in a club adds the line after the result:\n' + t.join('\n'));
+    ok(!M.share.forGame('sixes', six, { result: Object.assign({}, res, { status: 'submitted' }) }).includes(' today'), 'an unverified result never has the club line');
+    const conn = M.connect({ base: false, backend: mem() });
+    ok(conn.social.link('https://mmstudios.games/sixes/', { club: 'r-cricket' }) === 'https://mmstudios.games/sixes/?club=r-cricket' && conn.social.myClubs().length === 0, 'a share link carries the club; a device with no API has no clubs'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
