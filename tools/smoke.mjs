@@ -46,7 +46,7 @@ async function launch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mms-smoke-'));
   const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required',
-    '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
+    '--enable-unsafe-swiftshader', ...(process.env.CHROME_EXTRA ? process.env.CHROME_EXTRA.split(' ') : []), 'about:blank'], { stdio: 'ignore' }); // CHROME_EXTRA: more flags (e.g. --use-angle=swiftshader for a software GPU)
   const kill = () => { try { proc.kill('SIGKILL'); } catch (e) { /* gone already */ } try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* in use */ } };
   const file = path.join(dir, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !fs.existsSync(file); i++) await sleep(100);

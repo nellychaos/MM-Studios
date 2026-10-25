@@ -69,7 +69,7 @@ const GAMES = {
   }
 };
 
-async function runOne(cdp, gameName, profName, base) {
+async function runOne(cdp, gameName, profName, base, o = {}) { const FLOW = o.flow ?? flag('play-flow');
   const g = GAMES[gameName], prof = PROFILES[profName], P = await openPage(cdp, prof), out = { game: gameName, profile: profName };
   try {
     if (JITTER) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__perfJitter = ${+JITTER};` });
@@ -82,7 +82,7 @@ async function runOne(cdp, gameName, profName, base) {
     const tag = (m, fn) => cdp.on(m, fn, P.s);
     tag('Network.responseReceived', p => urls.set(p.requestId, p.response.url));
     tag('Network.loadingFinished', p => { bytes.total += p.encodedDataLength; bytes.n++; bytes.big.push([p.encodedDataLength, (urls.get(p.requestId) || '').split('/').slice(-2).join('/')]); });
-    const url = base + (base.startsWith('http') && URL0 ? (gameName === 'sixes' ? '?demo' : '') : g.path);
+    const url = base + (base.startsWith('http') && URL0 ? (gameName === 'sixes' && !FLOW ? '?demo' : '') : FLOW && gameName === 'sixes' ? '/sixes/prototype/index.html' : g.path);
     if (flag('profile-load')) { await P.send('Profiler.enable'); await P.send('Profiler.setSamplingInterval', { interval: 500 }); await P.send('Profiler.start'); }
     const tNav = Date.now(); await P.goto(url);
     // time to 3D: poll the page until the renderer is ready (and, for Sixes, the ground is built and warm)
@@ -98,6 +98,13 @@ async function runOne(cdp, gameName, profName, base) {
     out.load.longTasks = await P.ev(`window.__perf.lt.filter(x => x[0] < ${t3d || 1e9}).map(x => Math.round(x[1])).sort((a, b) => b - a).slice(0, 8)`);
     out.load.longTaskTotal = await P.ev(`Math.round(window.__perf.lt.filter(x => x[0] < ${t3d || 1e9}).reduce((s, x) => s + x[1], 0))`);
 
+    // --play-flow (Sixes, from the title): tap Play and time until the first ball can be played (the Daily's ground built and warm)
+    if (FLOW && gameName === 'sixes') { const t0 = await P.ev('performance.now()');
+      await P.until(`window.__scoutMenu && window.__scoutMenu.state.screen === 'title' && !!document.querySelector('[data-play]')`, 60000, 'title').catch(() => {});
+      const tTitle = await P.ev('performance.now()'); await P.tap('[data-play]').catch(e => { out.flowErr = e.message; });
+      await P.until(`window.__scoutMenu.state.screen === 'play' && window.__sceneReady && window.__sceneReady() && window.__G.S.phase === 'runup'`, 120000, 'first ball').catch(e => { out.flowErr = e.message; });
+      const tPlay = await P.ev('performance.now()'); out.flow = { titleAt: r1(tTitle), tapToBallMs: r1(tPlay - tTitle), firstBallAt: r1(tPlay), venue: await P.ev('window.__G.venue') }; }
+    if (o.loadOnly) { await P.close(); return out; }
     // play: a match (Smash, the demo bot plays Scout) or the demo innings (Sixes)
     out.venue = await P.ev(g.play);
     // the first input of a visit starts the audio (a one-time cost): it happens here, before the measured window, and is reported apart
@@ -170,6 +177,7 @@ function line(r) {
   if (r.error) return `${r.game} ${r.profile}: ERROR ${r.error}`;
   const L = r.load, p = r.play;
   return [`${r.game} ${r.profile} (${r.venue}; GL ${r.gl})`,
+    ...(r.flow ? [`  play flow: title at ${r.flow.titleAt} ms, Play tapped -> first ball ${r.flow.tapToBallMs} ms (at ${r.flow.firstBallAt} ms, ${r.flow.venue})${r.flowErr ? ' ERROR ' + r.flowErr : ''}`] : []),
     `  load: DOM ${L.dcl} ms, load ${L.load} ms, 3D ready ${L.to3d} ms; ${r.bytes.totalKB} KB in ${r.bytes.requests} requests; ${L.shaderLinks} shader links, ${L.texUploads} texture uploads; long tasks before 3D: ${L.longTaskTotal} ms (${L.longTasks.join(', ')})`,
     `  play ${p.seconds} s: ${p.fps} fps, frame p50 ${p.p50} / p95 ${p.p95} / p99 ${p.p99} / max ${p.max} ms; ${p.spikes} frames over ${p.spikeOver} ms; long tasks ${p.longTasks} (max ${p.longTaskMax} ms, ${p.longTasksOver50} over 50)`,
     `  in play: ${p.shaderLinks} shader links (${p.linkMs} ms), ${p.texUploads} texture uploads over 1 ms; ${p.gcs} GCs, ${p.allocMBs} MB/s allocated, heap ${p.heapMB} MB`,
@@ -196,11 +204,20 @@ async function main() {
       const r = await runOne(cdp, gname, pname, base); all.push(r); console.log(line(r) + '\n');
     }
   } finally { stop(); }
+  if (flag('check') && (!GAME || GAME === 'sixes')) { const { cdp: cdp2, kill: kill2 } = await launch(); const srv2 = URL0 ? null : await serve(ROOT); const base2 = URL0 || srv2.url;
+    try { for (const pname of ONLY ? [ONLY] : ['desktop', 'phone']) { const r = await runOne(cdp2, 'sixes', pname, base2, { flow: true, loadOnly: true }); console.log(`sixes ${pname} load to the first ball: title at ${r.flow && r.flow.titleAt} ms, first ball at ${r.flow && r.flow.firstBallAt} ms${r.flowErr ? ' ERROR ' + r.flowErr : ''}`);
+        const t = all.find(x => x.game === 'sixes' && x.profile === pname); if (t) t.play.firstBall = r.flow ? r.flow.firstBallAt : null; }
+      // a page that runs no animation frames (a background tab, a hidden or zero-size window) still gets its ground built and warm
+      const P = await openPage(cdp2, PROFILES.desktop); await P.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.requestAnimationFrame = () => 0;' });
+      await P.goto(base2 + (URL0 ? '' : '/sixes/prototype/index.html')); const t0 = Date.now(); let ok = false;
+      while (Date.now() - t0 < 20000) { ok = await P.ev('!!(window.SCOUT_3D_READY && window.__sceneReady && window.__sceneReady())').catch(() => false); if (ok) break; await sleep(250); }
+      await P.close(); const t = all.find(x => x.game === 'sixes'); if (t) t.play.noFramesReady = ok ? 1 : 0; console.log(`sixes with no animation frames: ${ok ? 'ground built and warm' : 'NOT READY after 20 s'}`);
+    } finally { cdp2.close(); kill2(); if (srv2) srv2.close(); } }
   if (JSON_AT) fs.writeFileSync(JSON_AT, JSON.stringify(all, null, 1));
   if (flag('check')) {
     const B = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/perf-budgets.json'), 'utf8')); let bad = 0;
     for (const r of all) { const b = (B[r.game] || {})[r.profile]; if (!b) continue; if (r.error) { console.log(`FAIL ${r.game} ${r.profile}: ${r.error}`); bad++; continue; }
-      for (const [k, max] of Object.entries(b)) { const v = k === 'to3d' ? r.load.to3d : r.play[k]; if (v == null || v > max) { console.log(`FAIL ${r.game} ${r.profile}: ${k} ${v} over the budget ${max}`); bad++; } } }
+      for (const [k, max] of Object.entries(b)) { const v = k === 'to3d' ? r.load.to3d : r.play[k]; if (k === 'noFramesReady' ? v !== 1 : v == null || v > max) { console.log(`FAIL ${r.game} ${r.profile}: ${k} ${v} over the budget ${max}`); bad++; } } }
     console.log(bad ? `FAILED: ${bad} budgets broken` : 'PASSED: every budget holds'); process.exit(bad ? 1 : 0);
   }
 }
