@@ -17,10 +17,11 @@ const mem = init => { const m = new Map(Object.entries(init || {})); const fn = 
   ok(!threw, 'with no page, unlockOn, the crowd and the duck do nothing and do not throw'); }
 
 // ---- the first tap never stalls play (the polish pass measured 83-245 ms when the reverb and noise were made in the tap) ----
+// a stub AudioContext for Node: enough of WebAudio for the engine and the Sixes bank to run
+class Param { constructor(v) { this.value = v || 0; } setValueAtTime() {} setTargetAtTime() {} linearRampToValueAtTime() {} exponentialRampToValueAtTime() {} cancelScheduledValues() {} }
+class Node { constructor() { for (const k of ['gain', 'frequency', 'Q', 'threshold', 'knee', 'ratio', 'attack', 'release', 'pan', 'playbackRate', 'detune']) this[k] = new Param(1); this.buffer = null; } connect() {} start() {} stop() {} }
+class Buf { constructor(c, n, sr) { this.numberOfChannels = c; this.length = n; this.sampleRate = sr; this.duration = n / sr; this.d = Array.from({ length: c }, () => new Float32Array(n)); } getChannelData(c) { return this.d[c]; } }
 async function unlockCheck() {
-  class Param { constructor(v) { this.value = v || 0; } setValueAtTime() {} setTargetAtTime() {} linearRampToValueAtTime() {} exponentialRampToValueAtTime() {} cancelScheduledValues() {} }
-  class Node { constructor() { for (const k of ['gain', 'frequency', 'Q', 'threshold', 'knee', 'ratio', 'attack', 'release', 'pan', 'playbackRate', 'detune']) this[k] = new Param(1); this.buffer = null; } connect() {} start() {} stop() {} }
-  class Buf { constructor(c, n, sr) { this.numberOfChannels = c; this.length = n; this.sampleRate = sr; this.duration = n / sr; this.d = Array.from({ length: c }, () => new Float32Array(n)); } getChannelData(c) { return this.d[c]; } }
   let decodes = 0;
   class Ctx { constructor() { this.sampleRate = 48000; this.currentTime = 0; this.state = 'suspended'; this.destination = new Node(); }
     resume() { this.state = 'running'; return Promise.resolve(); } suspend() { return Promise.resolve(); }
@@ -83,6 +84,23 @@ async function unlockCheck() {
     ok(typeof map.t0 === 'number' && segs.every((s, i) => s[1] > 0 && (i === 0 || segs[i - 1][0] + segs[i - 1][1] <= s[0])), `the ${v} call sprite index is in order with no overlaps`);
   }
   ok(files.filter(f => f.lazy).every(f => /calls|crowd_bed|crowd_arrive/.test(f.url)), "only the venue's calls and beds are lazy: the rest loads after the first tap"); }
+
+
+// ---- Sixes: a block is a soft willow thud, never a drive (Nelson 2026-10-26: "a block sounds the same as being bowled") ----
+{ const SX = path.join(ROOT, 'sixes/prototype'), Csx = require(path.join(SX, 'config.js')), SimX = require(path.join(SX, 'sim.js'));
+  class SxCtx { constructor() { this.sampleRate = 48000; this.currentTime = 0; this.state = 'running'; this.destination = new Node(); } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); }
+    createGain() { return new Node(); } createDynamicsCompressor() { return new Node(); } createConvolver() { return new Node(); } createBuffer(c, n, sr) { return new Buf(c, n, sr); }
+    createBufferSource() { return new Node(); } createBiquadFilter() { return new Node(); } createOscillator() { return new Node(); } createStereoPanner() { return new Node(); } decodeAudioData(d, res) { res(new Buf(1, 100, 48000)); } }
+  const page = { AudioContext: SxCtx, setTimeout, clearTimeout, console, performance, Promise, Math, location: { search: '' }, URLSearchParams, localStorage: { getItem() { return null; }, setItem() {} }, addEventListener() {}, removeEventListener() {}, document: { hidden: false, addEventListener() {}, getElementById() { return null; } } };
+  page.window = page; vm.createContext(page); vm.runInContext(fs.readFileSync(path.join(SX, 'assets/audio.bundle.js'), 'utf8'), page);
+  const AU = page.ScoutAudio.createAudio({ baseUrl: 'x/', sharedUrl: 'y/' });
+  const ball = (seed, speed) => { const S = SimX.create(Csx, seed, Object.keys(Csx.bowlers)[0]); let sw = false;
+    for (let i = 0; i < Csx.hz * 6 && S.phase !== 'done'; i++) { if (!sw && S.releaseTick && S.tick >= S.releaseTick + Math.round(Csx.hz * 0.25)) { sw = true; SimX.input(S, { type: 'hips', hx: 1, open: 0 }); SimX.input(S, { type: 'swing', ax: 0, ay: 1, speed, loft: 0 }); } SimX.step(S); if (S.hit && !S.kinds) S.kinds = AU.playContact(S).kind; }
+    return S; };
+  let blocks = 0, dead = 0; for (let seed = 1; seed <= 20; seed++) { const S = ball(seed, 0.2 + 0.08 * (seed % 2)); if (/defence/.test(S.debug.shot || '')) { blocks++; if (S.kinds === 'dead') dead++; } }
+  ok(blocks > 10 && dead === blocks, `every sim block (swing 0.20-0.28) sounds as a block, not a drive (${dead} of ${blocks})`);
+  const src = fs.readFileSync(path.join(SX, 'src/audio.js'), 'utf8');
+  ok(/sample\('stumps', \{[^}]*variant: 0/.test(src), 'bowled always plays the rattle of the stumps (not the low thump clips, close to a block)'); }
 
 // ---- the Sixes kit ----
 for (const g of ['kolkata', 'nw8', 'mcg']) {

@@ -405,7 +405,7 @@ var ScoutAudio = (() => {
       const batF = +d.batSpeedF || 0;
       const exit = +d.exitSpeed || 0;
       const launch = +d.launchDeg || 0;
-      const defence = sw && sw.speed < 0.15;
+      const defence = !!d.defence || !!(sw && sw.speed < 0.15);
       const loft = sw && sw.loft > 0 || launch > 18;
       const c = d.c == null ? 0.5 : +d.c;
       const toe = clamp((c - 0.72) / 0.35, 0, 1);
@@ -438,7 +438,7 @@ var ScoutAudio = (() => {
       const pan = clamp((+d.e || 0) * 0.55 + (S.ball ? S.ball.x * 0.04 : 0), -0.7, 0.7);
       duck(info.kind.startsWith("nick") ? 120 : 200, info.kind.startsWith("nick") ? 0.45 : 0.22);
       if (info.kind === "sweet" || info.kind === "solid") sample("bat_drive", { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.94, 1.06, clamp(rel, 0, 1)), pan });
-      const thud = info.kind === "mistimed" ? sample("bat_block", { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan }) : info.kind === "dead" ? sample("bat_block", { gain: 0.7, rate: pitch * 0.97, lp: 2600, pan }) : null;
+      const thud = info.kind === "mistimed" ? sample("bat_block", { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan }) : info.kind === "dead" ? sample("bat_block", { gain: 0.6, rate: lerp(0.94, 1.02, Math.random()), lp: 1800, pan }) : null;
       if (info.kind === "nick_thin" || info.kind === "nick_thick") {
         const thin = info.kind === "nick_thin";
         noiseBurst({ gain: thin ? 0.22 : 0.28, hp: thin ? 2800 : 1600, lp: thin ? 12e3 : 9e3, dur: thin ? 0.035 : 0.055, pan });
@@ -448,12 +448,8 @@ var ScoutAudio = (() => {
         buzz(thin ? 2200 : 1400, 0.03, { gain: 0.05, type: "square" });
         crowdReact("gasp", 0.55 + (thin ? 0.15 : 0));
       } else if (info.kind === "dead") {
-        noiseBurst({ gain: 0.14, hp: 120, lp: 900, dur: 0.07, pan });
-        if (!thud) {
-          playGroup("soft", { gain: 0.5, rate: pitch * 0.9, pan });
-          playGroup("woodL", { gain: 0.25, rate: pitch * 0.85, pan });
-        }
-        crowdReact("polite", 0.25);
+        noiseBurst({ gain: 0.08, hp: 100, lp: 700, dur: 0.06, pan });
+        if (!thud) playGroup("soft", { gain: 0.4, rate: pitch * 0.9, pan });
       } else if (info.kind === "mistimed") {
         noiseBurst({ gain: 0.2 * bodyGain, hp: 80, lp: lerp(600, 1400, bright), dur: 0.09, pan });
         if (!thud) {
@@ -924,7 +920,7 @@ ${h.call ? "call " + h.call + " d" + h.dist + " pan" + h.pan : ""}` : "(no conta
     ];
     function clatter(intensity = 1) {
       duck(420, 0.15);
-      sample("stumps", { gain: 0.95 * intensity });
+      sample("stumps", { gain: 0.95 * intensity, variant: 0 });
       noiseBurst({ gain: 0.55 * intensity, hp: 2200, lp: 11e3, dur: 0.035 });
       noiseBurst({ gain: 0.25 * intensity, hp: 300, lp: 2400, dur: 0.09 });
       playGroup("woodH", { gain: 0.9 * intensity, rate: 1.28 });
