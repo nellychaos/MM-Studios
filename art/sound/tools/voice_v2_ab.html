@@ -39,6 +39,11 @@ pre { background: var(--plate); padding: 10px; border-radius: 8px; font-size: 12
 <div class="row"><button class="go" data-cs="cricket">Start the cricket crowd</button><button data-mode="nets">The nets (no crowd)</button><button data-mode="between">Back to the ground</button></div>
 <div class="row"><span class="v">Events</span><button data-ev="four">A four</button><button data-ev="six">A six</button><button data-ev="wicket">A wicket</button><button data-ev="beaten">Beaten</button></div>
 
+<h2>4. Check every grain</h2>
+<p>Play each grain on its own, dry, with no room. Tap "bad" on any grain with music, a clear single voice, or a small-room sound. I read your marks from this page and remove those grains.</p>
+<div class="row"><span class="v">Kind</span><select id="gk"></select><span id="gbad"></span></div>
+<div id="glist"></div>
+
 <h2>Log</h2>
 <pre id="log"></pre>
 
@@ -92,6 +97,26 @@ document.querySelectorAll('[data-re]').forEach(b => b.onclick = () => { go(); co
 document.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { go(); crowdFor(b.dataset.ev); log('event ' + b.dataset.ev); });
 $('#ten').oninput = e => { C.tension(e.target.value / 100); $('#tenv').textContent = e.target.value; };
 $('#stop').onclick = () => { run++; C.stop(0.3); A.clearCalls(); log('stop'); };
-window.__v2 = { A, C };
+// ---------- section 4: the grain check ----------
+const bad = new Set(); try { (JSON.parse(localStorage.getItem('v2.bad') || '[]')).forEach(n => bad.add(n)); } catch (e) { /* no storage */ }
+const saveBad = () => { try { localStorage.setItem('v2.bad', JSON.stringify([...bad])); } catch (e) { /* no storage */ } $('#gbad').textContent = bad.size ? `${bad.size} marked bad` : ''; };
+let GMAP = null;
+fetch('g/crowd_grains.json', { cache: 'no-store' }).then(r => r.json()).then(m => {
+  GMAP = m; const kinds = [...new Set(Object.keys(m.clips).map(n => n.replace(/_\d+$/, '')))];
+  $('#gk').innerHTML = kinds.map(k => `<option>${k}</option>`).join(''); showKind(); saveBad();
+});
+function showKind() {
+  const k = $('#gk').value, el = $('#glist'); el.innerHTML = '';
+  for (const n of Object.keys(GMAP.clips).filter(n => n.replace(/_\d+$/, '') === k)) {
+    const r = document.createElement('div'); r.className = 'row';
+    const p = document.createElement('button'); p.textContent = `${n} (freesound ${GMAP.src ? GMAP.src[n] : '?'}, ${GMAP.clips[n][1].toFixed(1)} s)`;
+    p.onclick = () => { go(); A.play('crowd/' + n, { bus: 'sfx', gain: 1.6 }); log('grain ' + n); };
+    const x = document.createElement('button'); const paint = () => { x.textContent = bad.has(n) ? 'bad (tap to undo)' : 'bad'; x.className = bad.has(n) ? 'go' : ''; };
+    x.onclick = () => { bad.has(n) ? bad.delete(n) : bad.add(n); paint(); saveBad(); };
+    paint(); r.append(p, x); el.appendChild(r);
+  }
+}
+$('#gk').onchange = showKind;
+window.__v2 = { A, C, bad };
 </script>
 </main></body></html>
