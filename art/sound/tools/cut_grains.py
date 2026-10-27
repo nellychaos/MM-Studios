@@ -128,19 +128,38 @@ def loud_runs(y, min_len=2.0, rel_db=-14):
     return runs
 
 
-def quietest(y, win=8.0):
+def quietest(y, win=8.0, ok=None):
+    """The quietest stretch of a recording; with ok, the quietest stretch that passes ok (no music, no voice)."""
     e = rms(y)
     w = int(win / 0.02)
     sm = np.convolve(e, np.ones(w) / w, mode="valid")
-    i = int(np.argmin(sm[:len(sm)]))
-    return y[i * FR:(i + w) * FR]
+    for i in np.argsort(sm)[::max(1, w // 4)][:200] if ok else [int(np.argmin(sm))]:
+        g = y[int(i) * FR:(int(i) + w) * FR]
+        if not ok or ok(g):
+            return g
+    return y[int(np.argmin(sm)) * FR:(int(np.argmin(sm)) + w) * FR]
 
 
-G = {}   # kind -> list of grains
+G, SRC = {}, {}   # kind -> list of grains; kind -> the freesound ID of each grain
 
 
-def add(kind, grains, target, a=0.006, b=0.03):
+def add(kind, grains, target, a=0.006, b=0.03, src=""):
     G.setdefault(kind, []).extend(norm(fade(g, a, b), target) for g in grains)
+    SRC.setdefault(kind, []).extend(src for _ in grains)
+
+
+def tonal(g):
+    """Music or one clear voice: a large harmonic part (HPSS) and a peaky spectrum. Measured 2026-10-27: crowd talk and
+    applause 0.30-0.40 harmonic share; the Cincinnati grains with music or the announcer 0.5-0.77."""
+    H, _ = librosa.effects.hpss(g)
+    S = np.abs(librosa.stft(g, n_fft=4096)) ** 2
+    m = S.mean(1)
+    return float(np.sum(H ** 2) / (np.sum(g ** 2) + 1e-12)), float(np.max(m[20:400]) / (np.median(m[20:400]) + 1e-12))
+
+
+def clean(g, harm=0.42, peak=160):
+    h, pk = tonal(g)
+    return h < harm and pk < peak
 
 
 def airy(g):
@@ -158,7 +177,7 @@ def airy(g):
 for fid in ("399666", "561020", "763819"):
     y = load(fid)
     if y is not None:
-        add("clap", claps(y, max_n=6), 0.12, 0.002, 0.04)
+        add("clap", claps(y, max_n=6), 0.12, 0.002, 0.04, fid)
 
 # applause body: even windows from big crowds' applause, noise-like only (no announcer)
 for fid, n in (("819358", 40), ("453726", 30), ("438391", 4), ("141250", 12), ("763814", 3)):
@@ -168,16 +187,21 @@ for fid, n in (("819358", 40), ("453726", 30), ("438391", 4), ("141250", 12), ("
     got = 0
     for r in loud_runs(y, min_len=1.6, rel_db=-16):
         for g in steady(r, win=1.3, max_n=3, crest=2.8, step=0.4):
-            if got < n and airy(g) > 0.1:
-                add("apl" if fid != "141250" else "aplc", [g], 0.10, 0.1, 0.3)
+            if got < n and airy(g) > 0.1 and clean(g, harm=0.40):
+                add("apl" if fid != "141250" else "aplc", [g], 0.10, 0.1, 0.3, fid)
                 got += 1
     print("apl", fid, got)
 
 # murmur: big rooms and stands, even windows only
-for fid, n in (("819358", 16), ("575763", 10), ("452483", 6), ("852099", 4), ("853576", 6), ("260123", 3), ("141250", 6)):
+# Nelson heard classical music in the murmur (2026-10-27): every murmur grain must pass clean() (no music, no single voice).
+for fid, n in (("819358", 16), ("575763", 12), ("452483", 8), ("853576", 8), ("260123", 3), ("141250", 10)):
     y = load(fid)
-    if y is not None:
-        add("mur", steady(y, win=1.8, max_n=n, crest=2.4), 0.05, 0.3, 0.45)
+    if y is None:
+        continue
+    cand = steady(y, win=1.8, max_n=n * 4, crest=2.4)
+    keep = [g for g in cand if clean(g)][:n]
+    add("mur", keep, 0.05, 0.3, 0.45, fid)
+    print("mur", fid, len(keep), "of", len(cand))
 
 # reactions
 for kind, ids, tgt in (("ooh", ("324890",), 0.10), ("aah", ("324896",), 0.10),
@@ -190,23 +214,30 @@ for kind, ids, tgt in (("ooh", ("324890",), 0.10), ("aah", ("324896",), 0.10),
         if y is None:
             continue
         ts = takes(y, min_len=0.4) if kind in ("ooh", "aah", "sigh") else [y]
-        add(kind, [t[:int(SR * 3.5)] for t in ts], tgt, 0.01, 0.25)
+        add(kind, [t[:int(SR * 3.5)] for t in ts], tgt, 0.01, 0.25, fid)
 y = load("763829")   # a large cheer: the first 3 s, before the whistles
 if y is not None:
-    add("cheer", [y[:int(SR * 3.0)]], 0.10, 0.01, 0.4)
+    add("cheer", [y[:int(SR * 3.0)]], 0.10, 0.01, 0.4, "763829")
 
-# room tone: the quietest stretch of the real tennis crowd and of the cricket ground
-for kind, fid in (("room_tennis", "819358"), ("room_cricket", "575763")):
-    y = load(fid)
-    if y is not None:
-        add(kind, [quietest(y, 8.0)], 0.02, 0.3, 0.3)
+# room tone: the quietest clean stretch (no music, no voice) of the first source that has one. The Cincinnati recording has
+# music or the announcer under every quiet stretch (2026-10-27), so tennis takes the settled theatre audience first.
+for kind, ids in (("room_tennis", ("452483", "853576", "819358")), ("room_cricket", ("575763", "141250"))):
+    ok = lambda g: clean(g, harm=0.40, peak=120)
+    for fid in ids:
+        y = load(fid)
+        g = quietest(y, 8.0, ok=ok) if y is not None else None
+        if g is not None and ok(g):
+            print(kind, fid, "harmonic %.2f peak %.0f" % tonal(g))
+            add(kind, [g], 0.02, 0.3, 0.3, fid)
+            break
 
 # pack: 60 ms of silence between grains; t0 = the first sample above the engine's threshold
 gap = np.zeros(int(SR * 0.06), np.float32)
-parts, clips, t = [np.zeros(int(SR * 0.1), np.float32)], {}, 0.1
+parts, clips, src, t = [np.zeros(int(SR * 0.1), np.float32)], {}, {}, 0.1
 for kind in sorted(G):
     for k, g in enumerate(G[kind]):
         clips[f"{kind}_{k:02d}"] = [round(t, 4), round(len(g) / SR, 4)]
+        src[f"{kind}_{k:02d}"] = SRC[kind][k]
         parts += [g, gap]
         t += (len(g) + len(gap)) / SR
 wav = np.concatenate(parts)
@@ -216,7 +247,7 @@ os.makedirs(OUT, exist_ok=True)
 sf.write(f"{OUT}/crowd_grains.wav", wav, SR)
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/crowd_grains.wav", "-ac", "1", "-c:a", "aac", "-b:a", "48k",
                 f"{OUT}/crowd_grains.m4a"], check=True)
-json.dump({"t0": t0, "clips": clips}, open(f"{OUT}/crowd_grains.json", "w"), indent=0)
+json.dump({"t0": t0, "clips": clips, "src": src}, open(f"{OUT}/crowd_grains.json", "w"), indent=0)
 counts = {k: len(v) for k, v in sorted(G.items())}
 secs = {k: round(sum(len(g) for g in v) / SR, 1) for k, v in sorted(G.items())}
 print(json.dumps(counts))
