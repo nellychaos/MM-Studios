@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scout voice v2</title>
+<style>
+:root { --bg: #0A0805; --ink: #F2EBE8; --ink2: #b9aea8; --acc: #FF5408; --plate: #1a1511; --line: #3a2f27; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 Inter, system-ui, sans-serif; }
+main { max-width: 920px; margin: 0 auto; padding: 20px 16px 80px; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 4px; } h3 { font-size: 15px; margin: 14px 0 2px; color: var(--ink2); }
+p { color: var(--ink2); margin: 4px 0 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.v { width: 150px; font-weight: 700; }
+button { background: var(--plate); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+button.go { border-color: var(--acc); }
+input[type=range] { width: 200px; accent-color: var(--acc); }
+pre { background: var(--plate); padding: 10px; border-radius: 8px; font-size: 12px; max-height: 160px; overflow: auto; color: var(--ink2); white-space: pre-wrap; }
+</style></head>
+<body><main>
+<h1>Scout voice v2: samples</h1>
+<p>The samples for <code>art/sound/VOICE-V2.md</code> on branch <code>sound-v6</code>. All free: made on this Mac, and the crowd is cut from CC0 recordings. Tap anything first: the browser keeps sound off until a tap. The old crowd and voice are on <a href="index.html" style="color:var(--acc)">the first A/B page</a> (sections 3 and 4).</p>
+<div class="row"><button id="stop">Stop all</button></div>
+
+<h2>1. A game at each venue: umpire, line judge and crowd together</h2>
+<p>One game, five points: a hush before each serve, the point in silence (room tone only), then applause sized by the rally, then the call. A long rally gets an "ooh"; an "Out!" gets a sigh. Every applause is built live, so no two are the same. Voice: Qwen3-TTS (free, Apache 2.0), one voice description for each venue.</p>
+<div class="row" id="games"></div>
+
+<h2>2. Chair umpires, line by line (Qwen3-TTS, two takes)</h2>
+<p>Each line was made twice with a different seed. In the game, the engine chooses the take, so the same score does not sound the same twice.</p>
+<div id="umps"></div>
+
+<h2>3. Paris: a second French model (Kyutai, from a real French speaker's voice)</h2>
+<p>Kyutai TTS takes its voice from a recording of a real person. Fabien and the developer are Kyutai's own recordings (CC0). 1406 is from the CML-TTS French set (CC-BY 4.0). The Kyutai model needs a credit line in the game (CC-BY 4.0).</p>
+<div id="kyutai"></div>
+
+<h2>4. Cricket commentators (Qwen3-TTS)</h2>
+<p>London NW8, Melbourne MCG and Kolkata. The same ten lines for each voice, so you can compare the voices. The real pools have about 330 lines for each voice (VOICE-V2 section 2.2).</p>
+<div id="comms"></div>
+
+<h2>5. An over with the commentary engine and the crowd</h2>
+<p>Six balls: beaten, two, four, four again, bowled, and a six off the last ball. The engine talks by importance (a wicket or a six always, a four 90%, runs 40%, a dot ball 15%), never repeats a line inside its memory, and joins lines only at sentence ends with a 150-350 ms pause. Play it twice: the talk and the crowd change. With ten lines a voice it repeats more than the real pools will. No bat or ball sounds in this demo.</p>
+<div class="row"><span class="v">Commentator</span><select id="ovv"><option value="nw8">London NW8</option><option value="mcg">Melbourne MCG</option><option value="kol">Kolkata</option></select><button class="go" id="over">Play an over</button></div>
+
+<h2>6. The crowd on its own</h2>
+<h3>Tennis</h3>
+<div class="row"><button class="go" data-cs="tennis">Start the tennis crowd</button><button data-mode="point">Hush (a point)</button><button data-mode="between">Between points</button></div>
+<div class="row"><span class="v">Applause</span><button data-apl="0.15">After an error</button><button data-apl="0.45">A good point</button><button data-apl="0.8">A great rally</button><button data-apl="1">Match point won</button></div>
+<div class="row"><span class="v">Reactions</span><button data-re="ooh,0.5">Ooh</button><button data-re="aah,0.5">Aah</button><button data-re="gasp,0.6">Gasp</button><button data-re="sigh,0.5">Sigh</button><button data-re="laugh,0.4">Laugh</button><button data-re="cheer,0.6">Cheer</button></div>
+<div class="row"><span class="v">Tension</span><input type="range" id="ten" min="0" max="100" value="0"><span id="tenv">0</span></div>
+<h3>Cricket</h3>
+<div class="row"><button class="go" data-cs="cricket">Start the cricket crowd</button><button data-mode="nets">The nets (no crowd)</button><button data-mode="between">Back to the ground</button></div>
+<div class="row"><span class="v">Events</span><button data-ev="four">A four</button><button data-ev="six">A six</button><button data-ev="wicket">A wicket</button><button data-ev="beaten">Beaten</button></div>
+
+<h2>Log</h2>
+<pre id="log"></pre>
+
+<script src="f/core/audio/mm-studios-audio.js"></script>
+<script src="f/core/audio/mm-studios-crowd.js"></script>
+<script>
+const A = MMStudiosAudio.create({ base: './' });
+A.sprite('crowd', { file: 'g/crowd_grains', bus: 'crowd' });
+const C = MMStudiosCrowd.create(A, { key: 'crowd' });
+const $ = s => document.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms)), rnd = (a, b) => a + Math.random() * (b - a);
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const logEl = $('#log'); const log = m => { logEl.textContent = m + '\n' + logEl.textContent.slice(0, 3000); };
+
+const UMP = {
+  clay: ['Paris (French)', ['15_0', '30_a', 'egalite', 'avantage', 'jeu', 'faute', 'let', 'silence', 'match']],
+  grass: ['London SW19', ['15_0', '30_30', 'deuce', 'adv', 'game', 'let', 'quiet', 'match']],
+  hard: ['Melbourne', ['15_0', '30_30', 'deuce', 'adv', 'game', 'let', 'quiet', 'match']],
+  nyc: ['New York', ['15_0', '30_30', 'deuce', 'adv', 'game', 'let', 'quiet', 'match']],
+  carpet: ['Stockholm', ['15_0', '30_30', 'deuce', 'adv', 'game', 'let', 'quiet', 'match']]
+};
+const COMM = { nw8: 'London NW8', mcg: 'Melbourne MCG', kol: 'Kolkata' };
+const CLINES = ['six', 'four_cover', 'beaten', 'two', 'bowled', 'caught', 'streak', 'last', 'lovely', 'big'];
+const KY = { fabien: 'Fabien (CC0)', dev: 'Developer (CC0)', cml1406: 'CML 1406 (CC-BY)' };
+const KLINES = UMP.clay[1];
+const defs = {};
+for (const [v, [, lines]] of Object.entries(UMP)) for (const l of lines) for (const t of [1, 2]) defs[`u/${v}/${l}/${t}`] = { files: [`q/v2_t${t}/${v}__${l}.wav`], bus: 'calls' };
+for (const v of Object.keys(COMM)) for (const l of CLINES) for (const t of [1, 2]) defs[`c/${v}/${l}/${t}`] = { files: [`q/v2_t${t}/${v}__${l}.wav`], bus: 'calls' };
+for (const v of Object.keys(KY)) for (const l of KLINES) defs[`k/${v}/${l}`] = { files: [`k/${v}__${l}.wav`], bus: 'calls' };
+for (const [lj, ls] of [['lj_uk', ['out', 'fault']], ['lj_fr', ['out', 'faute']]]) for (const l of ls) for (const t of [1, 2]) defs[`l/${lj}/${l}/${t}`] = { files: [`q/v2_t${t}/${lj}__${l}.wav`], bus: 'calls' };
+A.add(defs);
+A.prewarm(); A.load();
+const go = () => { A.unlock(); };
+const say = (name, gap) => { const ok = A.say(name, { gap: gap == null ? 0.15 : gap }); log((ok ? 'say ' : 'not ready ') + name); return ok; };
+const take = base => `${base}/${Math.random() < 0.5 ? 1 : 2}`;
+
+// ---------- sections 2-4: line buttons ----------
+function lineRows(el, groups) {
+  for (const [label, items] of groups) {
+    const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span class="v">${label}</span>`;
+    for (const [txt, name] of items) { const b = document.createElement('button'); b.textContent = txt; b.onclick = () => { go(); say(name); }; r.appendChild(b); }
+    el.appendChild(r);
+  }
+}
+const groupsU = [];
+for (const [v, [label, lines]] of Object.entries(UMP)) {
+  groupsU.push([label + ', take 1', lines.map(l => [l.replace('_', '-'), `u/${v}/${l}/1`])]);
+  groupsU.push([label + ', take 2', lines.map(l => [l.replace('_', '-'), `u/${v}/${l}/2`])]);
+}
+groupsU.push(['Line judges', [['UK Out', 'l/lj_uk/out/1'], ['UK Out 2', 'l/lj_uk/out/2'], ['UK Fault', 'l/lj_uk/fault/1'], ['FR Out', 'l/lj_fr/out/1'], ['FR Faute', 'l/lj_fr/faute/1'], ['FR Faute 2', 'l/lj_fr/faute/2']]]);
+lineRows($('#umps'), groupsU);
+lineRows($('#kyutai'), [['Qwen, Paris', KLINES.map(l => [l.replace('_', '-'), `u/clay/${l}/1`])], ...Object.entries(KY).map(([v, label]) => [label, KLINES.map(l => [l.replace('_', '-'), `k/${v}/${l}`])])]);
+lineRows($('#comms'), Object.entries(COMM).map(([v, label]) => [label, CLINES.map(l => [l.replace('_', ' '), `c/${v}/${l}/1`])]));
+
+// ---------- section 1: a game ----------
+const GAME = { // [call line, rally length 0-1, how it ends]
+  clay: [['15_0', 0.3, 'winner'], ['30_a', 0.6, 'winner'], ['egalite', 0.9, 'long'], ['avantage', 0.4, 'out'], ['jeu', 0.7, 'winner']],
+  en: [['15_0', 0.3, 'winner'], ['30_30', 0.6, 'winner'], ['deuce', 0.9, 'long'], ['adv', 0.4, 'out'], ['game', 0.7, 'winner']]
+};
+let run = 0;
+async function playGame(v) {
+  go(); const my = ++run; C.stop(0.2); await wait(300); C.start('tennis').tension(0.2);
+  const lj = v === 'clay' ? 'lj_fr' : 'lj_uk', pts = v === 'clay' ? GAME.clay : GAME.en;
+  log(`game at ${UMP[v][0]}`); await wait(2500); if (my !== run) return;
+  say(take(`u/${v}/${v === 'clay' ? 'silence' : 'quiet'}`)); await wait(2600);
+  for (const [line, rally, end] of pts) {
+    if (my !== run) return;
+    C.mode('point'); C.tension(line.match(/adv|avantage|egalite|deuce/) ? 0.7 : 0.3); log('hush: the serve');
+    await wait(rnd(1600, 2200) + rally * 5000);
+    if (my !== run) return;
+    if (end === 'long') { C.react('ooh', 0.5); await wait(900); }
+    if (end === 'out') { say(take(`l/${lj}/out`), 0); await wait(350); C.mode('between'); C.react('sigh', 0.4); C.applause(0.15, { delay: 0.5 }); }
+    else { C.mode('between'); C.applause(0.25 + rally * 0.6); }
+    await wait(rnd(700, 1100)); say(take(`u/${v}/${line}`)); await wait(rnd(3500, 5000));
+  }
+  if (my !== run) return; C.tension(0); log('game over');
+}
+for (const [v, [label]] of Object.entries(UMP)) { const b = document.createElement('button'); b.className = 'go'; b.textContent = label; b.onclick = () => playGame(v); $('#games').appendChild(b); }
+
+// ---------- section 5: the commentary engine ----------
+function Commentator(v) {
+  const POOLS = { six: ['six'], four: ['four_cover', 'lovely'], beaten: ['beaten'], runs: ['two'], bowled: ['bowled'], caught: ['caught'], streak: ['streak'], last: ['last'], filler: ['big'] };
+  const TALK = { six: 1, bowled: 1, caught: 1, four: 0.9, runs: 0.4, beaten: 0.15 }, bags = {}, memory = [];
+  function draw(pool) {
+    const bag = bags[pool] = (bags[pool] && bags[pool].length) ? bags[pool] : POOLS[pool].slice().sort(() => Math.random() - 0.5);
+    for (let i = 0; i < bag.length; i++) if (!memory.includes(bag[i])) { const l = bag.splice(i, 1)[0]; memory.push(l); if (memory.length > 25) memory.shift(); return l; }
+    return null; // every line in the pool is in the memory: stay silent rather than repeat
+  }
+  const speak = (line, gap) => line && say(take(`c/${v}/${line}`), gap);
+  return {
+    before(ctx) { if (ctx.lastBall) speak(draw('last')); else if (Math.random() < 0.05) speak(draw('filler')); },
+    after(ev, ctx) {
+      if (Math.random() > (TALK[ev] || 0)) { log(`(silent on ${ev})`); return; }
+      speak(draw(ev), 0.1);
+      if ((ev === 'four' || ev === 'six') && ctx.streak >= 2 && Math.random() < 0.7) speak(draw('streak'), rnd(0.15, 0.35));
+    }
+  };
+}
+const OVER = ['beaten', 'runs', 'four', 'four', 'bowled', 'six'];
+$('#over').onclick = async () => {
+  go(); const my = ++run, v = $('#ovv').value, K = Commentator(v);
+  C.stop(0.2); await wait(300); C.start('cricket').tension(0.2); await wait(2500);
+  let streak = 0;
+  for (let i = 0; i < OVER.length; i++) {
+    if (my !== run) return; const ev = OVER[i], lastBall = i === OVER.length - 1;
+    log(`ball ${i + 1}: ${ev}`); C.tension(lastBall ? 0.8 : 0.2 + i * 0.08);
+    K.before({ lastBall }); await wait(rnd(2400, 3200));
+    streak = ev === 'four' || ev === 'six' ? streak + 1 : 0;
+    crowdFor(ev);
+    await wait(ev === 'six' ? 900 : 350); K.after(ev, { streak });
+    await wait(rnd(4500, 6000));
+  }
+  C.tension(0);
+};
+function crowdFor(ev) {
+  if (ev === 'four') { C.applause(rnd(0.4, 0.55), { delay: 0.3 }); }
+  if (ev === 'six') { C.react('ooh', 0.6); C.react('cheer', 0.6, { delay: 0.9 }); C.applause(0.85, { delay: 1.0 }); }
+  if (ev === 'wicket' || ev === 'bowled') { C.react('gasp', 0.7); C.applause(0.6, { delay: 0.9 }); }
+  if (ev === 'beaten') { C.react('ooh', 0.3); }
+  if (ev === 'runs') { if (Math.random() < 0.5) C.applause(0.1, { delay: 0.4 }); }
+}
+
+// ---------- section 6 ----------
+document.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { go(); run++; C.stop(0.2); setTimeout(() => { C.start(b.dataset.cs); log('crowd ' + b.dataset.cs); }, 300); });
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { go(); C.mode(b.dataset.mode); log('mode ' + b.dataset.mode); });
+document.querySelectorAll('[data-apl]').forEach(b => b.onclick = () => { go(); const len = C.applause(+b.dataset.apl); log(`applause ${b.dataset.apl}: ${len.toFixed(1)} s`); });
+document.querySelectorAll('[data-re]').forEach(b => b.onclick = () => { go(); const [k, s] = b.dataset.re.split(','); C.react(k, +s); log('react ' + k); });
+document.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { go(); crowdFor(b.dataset.ev); log('event ' + b.dataset.ev); });
+$('#ten').oninput = e => { C.tension(e.target.value / 100); $('#tenv').textContent = e.target.value; };
+$('#stop').onclick = () => { run++; C.stop(0.3); A.clearCalls(); log('stop'); };
+window.__v2 = { A, C };
+</script>
+</main></body></html>

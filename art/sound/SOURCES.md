@@ -127,3 +127,15 @@ Kenney Music Jingles (CC0) and the other audition candidates stay in the session
 ## Audio realism pass (2026-10-29)
 
 The new effects, beds and crowd takes on branch `audio-realism` are listed in `LICENSES.md`.
+
+## VOICE-V2 samples (2026-10-27, not shipped)
+
+Nelson said yes in chat on 2026-10-27 to three downloads: the Qwen3-TTS voice model, the CC0 crowd grains and the Kyutai French model. Everything is in `~/MM Studios/tools/sound/` (outside the repo). Nothing here ships until Nelson decides VOICE-V2 section 5.
+
+| What | Source | Licence | Notes |
+|---|---|---|---|
+| Qwen3-TTS 1.7B VoiceDesign, MLX 5-bit (2.5 GB) | huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-5bit | Apache 2.0 | Run with mlx-audio 0.6.2 (MIT). The voices come from text descriptions in `~/MM Studios/tools/sound/qwen/v2_spec.json` |
+| Kyutai TTS 1.6B en_fr (4.1 GB) | huggingface.co/kyutai/tts-1.6b-en_fr | CC-BY 4.0 (a credit line if it ships) | Run with moshi_mlx 0.3.0 (MIT) and kyutai-labs `scripts/tts_mlx.py` |
+| Kyutai voices `unmute-prod-website/fabieng-enhanced-v2`, `developpeuse-3` | huggingface.co/kyutai/tts-voices | CC0 (Kyutai's own recordings, per the repo README) | French speaker embeddings |
+| Kyutai voice `cml-tts/fr/1406_1028_000009-0003_enhanced` | huggingface.co/kyutai/tts-voices (from the CML-TTS set) | CC-BY 4.0 | French speaker embedding |
+| 48 crowd recordings (HQ MP3 previews, 75 MB) | freesound.org IDs: 399666, 763819, 561020, 25310, 453726, 763811, 763814, 462362, 333387, 324890, 324896, 763868-763871, 763873, 763874, 333412, 488472, 25281-25283, 763809, 763810, 333385, 763898, 452483, 260121-260124, 852099, 853576, 333414, 763837, 763843-763845, 333400, 763864, 763878, 763830, 752709, 763829, 819358, 575763, 141250, 438391 | CC0 1.0, read on each sound's page | Cut into grains by `tools/cut_grains.py`. 211144 was left out: its uploader forbids machine-learning use. The list with uploaders and notes is `~/MM Studios/tools/sound/research/crowd-grains.md` |
