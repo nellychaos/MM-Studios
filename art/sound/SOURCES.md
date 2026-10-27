@@ -130,7 +130,7 @@ The new effects, beds and crowd takes on branch `audio-realism` are listed in `L
 
 ## VOICE-V2 samples (2026-10-27, not shipped)
 
-Nelson said yes in chat on 2026-10-27 to three downloads: the Qwen3-TTS voice model, the CC0 crowd grains and the Kyutai French model. Everything is in `~/MM Studios/tools/sound/` (outside the repo). Nothing here ships until Nelson decides VOICE-V2 section 5.
+Nelson said yes in chat on 2026-10-27 to three downloads: the Qwen3-TTS voice model, the CC0 crowd grains and the Kyutai French model. Everything is in `~/MM Studios/tools/sound/` (outside the repo). Nothing here ships until Nelson decides VOICE-V2 section 5. Nelson rejected the Qwen3-TTS and Kyutai voices; on his word the two models, their environments and their samples were deleted the same day. The crowd recordings are kept.
 
 | What | Source | Licence | Notes |
 |---|---|---|---|

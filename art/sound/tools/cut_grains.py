@@ -143,28 +143,41 @@ def add(kind, grains, target, a=0.006, b=0.03):
     G.setdefault(kind, []).extend(norm(fade(g, a, b), target) for g in grains)
 
 
-# single claps (sparse starts and ends of applause)
-for fid in ("399666", "561020", "25310", "763819", "462362", "333387"):
-    y = load(fid)
-    if y is not None:
-        add("clap", claps(y, max_n=14), 0.12, 0.002, 0.04)
+def airy(g):
+    """Applause has as much energy at 2.5-8 kHz as a tenth of its 0.3-1.5 kHz energy, or more (measured: applause 0.11-0.2,
+    talk 0.01-0.06). A voice on the PA or a murmur fails this test, so no announcer ends up inside an applause grain."""
+    S = np.abs(np.fft.rfft(g * np.hanning(len(g)))) ** 2
+    f = np.fft.rfftfreq(len(g), 1 / SR)
+    return float(S[(f > 2500) & (f < 8000)].sum() / (S[(f > 300) & (f < 1500)].sum() + 1e-12))
 
-# applause body: short even windows from real applause, layered by the player for density
-for fid in ("763811", "763814", "462362", "333387"):
-    y = load(fid)
-    if y is not None:
-        add("apl", steady(y, win=1.1, max_n=5, crest=2.2, step=0.5), 0.10, 0.08, 0.25)
-y = load("453726")
-if y is not None:
-    rounds = loud_runs(y)
-    for r in rounds[:14]:
-        add("apl", steady(r, win=1.1, max_n=1, crest=2.2), 0.10, 0.08, 0.25)
 
-# murmur (calm talk)
-for fid, n in (("763898", 6), ("260121", 3), ("260122", 4), ("260123", 4), ("260124", 2), ("852099", 6), ("853576", 6), ("452483", 6), ("333414", 1)):
+# Nelson, 2026-10-27: "have the crowd sound subtle and realistic (not samples of 2-3 people)".
+# So the applause and the murmur come from big crowds only: the real Cincinnati Open tennis crowd (819358), a full
+# theatre (453726, 452483), a large tennis crowd (438391), a T20 cricket crowd (141250) and a members' stand (575763).
+# Single claps stay only for the first and last few clappers, far away.
+for fid in ("399666", "561020", "763819"):
     y = load(fid)
     if y is not None:
-        add("mur", steady(y, win=1.6, max_n=n, crest=3.0), 0.05, 0.25, 0.4)
+        add("clap", claps(y, max_n=6), 0.12, 0.002, 0.04)
+
+# applause body: even windows from big crowds' applause, noise-like only (no announcer)
+for fid, n in (("819358", 40), ("453726", 30), ("438391", 4), ("141250", 12), ("763814", 3)):
+    y = load(fid)
+    if y is None:
+        continue
+    got = 0
+    for r in loud_runs(y, min_len=1.6, rel_db=-16):
+        for g in steady(r, win=1.3, max_n=3, crest=2.8, step=0.4):
+            if got < n and airy(g) > 0.1:
+                add("apl" if fid != "141250" else "aplc", [g], 0.10, 0.1, 0.3)
+                got += 1
+    print("apl", fid, got)
+
+# murmur: big rooms and stands, even windows only
+for fid, n in (("819358", 16), ("575763", 10), ("452483", 6), ("852099", 4), ("853576", 6), ("260123", 3), ("141250", 6)):
+    y = load(fid)
+    if y is not None:
+        add("mur", steady(y, win=1.8, max_n=n, crest=2.4), 0.05, 0.3, 0.45)
 
 # reactions
 for kind, ids, tgt in (("ooh", ("324890",), 0.10), ("aah", ("324896",), 0.10),
