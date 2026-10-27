@@ -7,18 +7,18 @@
 
    const C = MMStudiosCrowd.create(A, { key: 'crowd' });   // A = an MMStudiosAudio instance with A.sprite('crowd', ...)
    C.start('tennis' | 'cricket'); C.mode('between' | 'point' | 'nets'); C.tension(0..1);
-   C.applause(size 0..1); C.react('ooh' | 'aah' | 'gasp' | 'sigh' | 'laugh' | 'cheer', size 0..1); C.stop(); */
+   C.applause(size 0..1); C.react(kind, size 0..1); C.stop(); */
 (function (root) {
   'use strict';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rnd = (a, b) => a + Math.random() * (b - a);
   const db = d => Math.pow(10, d / 20);
 
-  // per profile: murmur grains a second and level in each mode, the room tone, the applause kinds, the room size and the
+  // per profile: murmur grains a second (each grain is about 5 s, so 2-4 overlap) and level in each mode, the room tone, the applause kinds, the room size and the
   // soft claps between balls (cricket only)
   const PROFILES = {
-    tennis: { room: 'room_tennis', roomGain: 0.7, mur: { between: [2.4, 0.3], point: [0, 0], nets: [0, 0] }, apl: ['apl'], lp: 3800, wet: 0.45, sparse: 0 },
-    cricket: { room: 'room_cricket', roomGain: 0.6, mur: { between: [3.0, 0.32], point: [2.0, 0.26], nets: [0, 0] }, apl: ['apl', 'aplc'], lp: 3400, wet: 0.5, sparse: 0.05 }
+    tennis: { room: 'room_tennis', roomGain: 0.7, mur: { between: [0.55, 0.3], point: [0, 0], nets: [0, 0] }, apl: ['apl'], rx: 'rx_tennis', lp: 3800, wet: 0.45, sparse: 0 },
+    cricket: { room: 'room_cricket', roomGain: 0.6, mur: { between: [0.7, 0.32], point: [0.5, 0.26], nets: [0, 0] }, apl: ['apl', 'aplc'], rx: 'rx_cricket', lp: 3400, wet: 0.5, sparse: 0.05 }
   };
   const NO_REPEAT = 4;
 
@@ -51,7 +51,7 @@
       o = o || {};
       return A.play(n, { bus: 'crowd', when: at, gain: (o.gain == null ? 1 : o.gain) * db(rnd(-3, 3)), rate: (o.rate || 1) * rnd(0.96, 1.04),
         pan: o.pan == null ? rnd(-0.85, 0.85) : o.pan, lp: o.lp || (prof ? prof.lp : 4000) * rnd(0.8, 1.15), hp: o.hp || 120,
-        fadeOut: o.fadeOut || 0.05, offset: o.offset || 0, dur: o.dur, send: hall && hall.send });
+        fadeOut: o.fadeOut || 0.05, fadeIn: o.fadeIn, offset: o.offset || 0, dur: o.dur, send: hall && hall.send });
     }
 
     // the scheduler runs ahead of the audio clock, so grains land sample-exact and a busy frame never makes a gap
@@ -61,8 +61,8 @@
       const [rate, lvl] = prof.mur[mode] || [0, 0], dens = rate * (1 - 0.65 * tension);
       if (murT < now) murT = now;
       while (dens > 0.05 && murT < until) {
-        grain('mur', murT, { gain: lvl * (1 - 0.4 * tension), offset: rnd(0, 0.3), fadeOut: 0.45 });
-        murT += rnd(0.5, 1.5) / dens;
+        grain('mur', murT, { gain: lvl * (1 - 0.4 * tension), offset: rnd(0, 1.0), fadeIn: 0.8, fadeOut: 1.2 });
+        murT += rnd(0.6, 1.4) / dens;
       }
       if (dens <= 0.05) murT = until;
       if (prof.sparse && mode !== 'nets') {
@@ -109,12 +109,14 @@
       return len;
     };
 
-    // a reaction: 3-6 grains of one kind spread over 0.3 s, far and wide, so it sounds like a stand, not a few people
+    // a reaction: a real swell of a big crowd (rx_tennis or rx_cricket, cut from the stadium recordings), one or two at a
+    // time. The kind ('ooh', 'gasp', 'cheer' ...) is the caller's intent; the grains are not labelled yet, so the size sets
+    // the level only. The small-studio ooh, aah and cheer recordings are gone (Nelson, 2026-10-27).
     C.react = (kind, size, o) => {
       if (!A.ok() || mode === 'nets' || !prof) return;
       size = clamp(size == null ? 0.5 : size, 0, 1) * (1 + 0.4 * tension); o = o || {};
-      const n = clamp(Math.round(3 + size * 3 * rnd(0.7, 1.2)), 3, 6), t0 = A.now() + (o.delay || 0);
-      for (let i = 0; i < n; i++) at(t0 + rnd(0, 0.3), w => grain(kind, w, { gain: (0.12 + 0.22 * Math.min(size, 1)) / Math.sqrt(n) * 1.6, rate: rnd(0.92, 1.08), fadeOut: 0.35 }));
+      const n = size > 0.6 ? 2 : 1, t0 = A.now() + (o.delay || 0);
+      for (let i = 0; i < n; i++) at(t0 + i * rnd(0.1, 0.3), w => grain(prof.rx, w, { gain: (0.2 + 0.35 * Math.min(size, 1)) / Math.sqrt(n), rate: rnd(0.95, 1.05), fadeOut: 0.4 }));
     };
 
     return C;

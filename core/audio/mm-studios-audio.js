@@ -83,43 +83,10 @@
       const send = ac.createGain(); send.gain.value = 0.22; bus.calls.connect(send); send.connect(room); room.connect(duck.calls);
       const ir = ac.createBuffer(2, Math.round(ac.sampleRate * 1.1), ac.sampleRate), early = ac.sampleRate * 0.02, decay = 2.6;
       fillLater(ir, (d, i0, i1) => { const n = d.length; for (let i = i0; i < i1; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay) * (i < early ? 0.3 : 1); }, () => { room.buffer = ir; });
-      if (pa.want) buildPA();
       const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       fillLater(nb, (d, i0, i1) => { for (let i = i0; i < i1; i++) d[i] = Math.random() * 2 - 1; }, () => { noiseBuf = nb; });
       return true;
     }
-    // ---------- the loudspeaker: the calls as the crowd hears them through a stadium PA ----------
-    // A horn's narrow band and a little drive, then the same call from the far speaker clusters (late, duller, quieter)
-    // and the bowl's tail. Off by default; A.pa({ size }) turns it on (size 0 = a small arena, 1 = a big bowl), A.pa(null) off.
-    const pa = { want: null, nodes: null };
-    function unPA() { if (pa.nodes) for (const n of pa.nodes) try { n.disconnect(); } catch (e) { /* not connected */ } pa.nodes = null; }
-    function buildPA() {
-      unPA(); bus.calls.disconnect();
-      const size = clamp(pa.want.size == null ? 0.6 : pa.want.size, 0, 1), nodes = [];
-      const mk = (type, f, q, g) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; if (g) b.gain.value = g; nodes.push(b); return b; };
-      const hp = mk('highpass', 320, 0.8), honk = mk('peaking', 900, 2.5, 3), body = mk('peaking', 1800, 1.2, 5), lp = mk('lowpass', 4200, 0.9);
-      const drive = ac.createWaveShaper(), curve = new Float32Array(1024);
-      for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); }
-      drive.curve = curve; nodes.push(drive);
-      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.15; nodes.push(comp);
-      bus.calls.connect(hp); hp.connect(honk); honk.connect(body); body.connect(drive); drive.connect(lp); lp.connect(comp);
-      const direct = ac.createGain(); direct.gain.value = 0.8; comp.connect(direct); direct.connect(duck.calls); nodes.push(direct);
-      // the far clusters: 2-4 taps, 30-230 ms late, each duller and quieter, panned apart
-      const taps = [[0.045, 0.45, -0.5, 3200], [0.09, 0.32, 0.6, 2600], [0.14, 0.22, -0.2, 2200], [0.19, 0.15, 0.3, 1800]].slice(0, 2 + Math.round(size * 2));
-      for (const [dt, g, p, f] of taps) {
-        const d = ac.createDelay(0.5), gg = ac.createGain(), l = mk('lowpass', f, 0.7), pn = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
-        d.delayTime.value = dt * (0.7 + 0.6 * size); gg.gain.value = g; if (pn.pan) pn.pan.value = p;
-        comp.connect(d); d.connect(l); l.connect(gg); gg.connect(pn); pn.connect(duck.calls); nodes.push(d, gg, pn);
-      }
-      const send = ac.createGain(); send.gain.value = 0.25 + 0.3 * size; comp.connect(send); send.connect(room); nodes.push(send);
-      pa.nodes = nodes;
-    }
-    A.pa = o => {
-      pa.want = o || null; if (!ac) return;
-      if (pa.want) { buildPA(); return; }
-      unPA(); bus.calls.disconnect(); bus.calls.connect(duck.calls);
-      const s = ac.createGain(); s.gain.value = 0.22; bus.calls.connect(s); s.connect(room);
-    };
     // the input of a bus, for a module that adds its own processing (the crowd's distance and room)
     A.input = b => ac ? bus[b] || null : null;
 

@@ -194,30 +194,53 @@ for fid, n in (("819358", 40), ("453726", 30), ("438391", 4), ("141250", 12), ("
 
 # murmur: big rooms and stands, even windows only
 # Nelson heard classical music in the murmur (2026-10-27): every murmur grain must pass clean() (no music, no single voice).
-for fid, n in (("819358", 16), ("575763", 12), ("452483", 8), ("853576", 8), ("260123", 3), ("141250", 10)):
+# Nelson: the murmur is right but too short, so the grains are about 5 s long (overlapped, with long fades).
+for fid, n in (("575763", 7), ("452483", 5), ("853576", 6), ("260123", 2), ("141250", 6)):
     y = load(fid)
     if y is None:
         continue
-    cand = steady(y, win=1.8, max_n=n * 4, crest=2.4)
+    cand = steady(y, win=5.0, max_n=n * 4, crest=3.2, step=1.5)
     keep = [g for g in cand if clean(g)][:n]
-    add("mur", keep, 0.05, 0.3, 0.45, fid)
+    add("mur", keep, 0.05, 0.8, 1.0, fid)
     print("mur", fid, len(keep), "of", len(cand))
 
-# reactions
-for kind, ids, tgt in (("ooh", ("324890",), 0.10), ("aah", ("324896",), 0.10),
-                       ("gasp", ("763868", "763869", "763870", "763871", "763873", "763874", "333412"), 0.10),
-                       ("sigh", ("25283", "25281", "25282", "763809", "763810", "333385"), 0.08),
-                       ("laugh", ("763837", "763843", "763844", "763845", "333400"), 0.07),
-                       ("cheer", ("763830", "752709"), 0.10)):
-    for fid in ids:
-        y = load(fid)
-        if y is None:
-            continue
-        ts = takes(y, min_len=0.4) if kind in ("ooh", "aah", "sigh") else [y]
-        add(kind, [t[:int(SR * 3.5)] for t in ts], tgt, 0.01, 0.25, fid)
-y = load("763829")   # a large cheer: the first 3 s, before the whistles
-if y is not None:
-    add("cheer", [y[:int(SR * 3.0)]], 0.10, 0.01, 0.4, "763829")
+# reactions. Nelson, 2026-10-27: the ooh, aah and cheer grains are "a small number of people in a recording studio"; the gasp,
+# sigh and laugh grains come from the same sessions. So the reactions are only real swells found inside the big crowds:
+# a rise of 7 dB or more over the crowd's own bed, 0.5-3 s long, voiced (not applause), smooth (not a speaking voice), no music.
+def swells(y, rise_db=7, min_len=0.5, max_len=3.0):
+    e = 20 * np.log10(rms(y) + 1e-9)
+    n, w = len(e), int(4 / 0.02)
+    bed = np.array([np.median(e[max(0, i - w):i + 1]) for i in range(n)])
+    out, i = [], 0
+    while i < n:
+        if e[i] > bed[i] + rise_db and (i < 10 or e[i - 10:i].min() < bed[i] + 3):
+            s0, j = max(0, i - 10), i
+            while j < n and e[j] > bed[i] + 3 and (j - s0) * 0.02 < max_len:
+                j += 1
+            if (j - s0) * 0.02 >= min_len:
+                out.append(y[s0 * FR:j * FR])
+            i = j + 25
+        else:
+            i += 1
+    return out
+
+
+def smooth(g):
+    """A crowd swell has little 3-8 Hz movement in its level; one speaking voice has a lot (syllables)."""
+    env = librosa.feature.rms(y=g, frame_length=640, hop_length=320)[0]
+    env = env - env.mean()
+    F = np.abs(np.fft.rfft(env)) ** 2
+    f = np.fft.rfftfreq(len(env), 320 / SR)
+    return float(F[(f > 3) & (f < 8)].sum() / (F[(f > 0.3) & (f < 8)].sum() + 1e-12)) < 0.35
+
+
+for kind, fid in (("rx_tennis", "819358"), ("rx_cricket", "141250")):
+    y = load(fid)
+    if y is None:
+        continue
+    got = [g for g in swells(y) if airy(g) < 0.1 and tonal(g)[0] < 0.6 and smooth(g)]
+    add(kind, got, 0.10, 0.05, 0.4, fid)
+    print(kind, len(got))
 
 # room tone: the quietest clean stretch (no music, no voice) of the first source that has one. The Cincinnati recording has
 # music or the announcer under every quiet stretch (2026-10-27), so tennis takes the settled theatre audience first.
@@ -225,10 +248,10 @@ for kind, ids in (("room_tennis", ("452483", "853576", "819358")), ("room_cricke
     ok = lambda g: clean(g, harm=0.40, peak=120)
     for fid in ids:
         y = load(fid)
-        g = quietest(y, 8.0, ok=ok) if y is not None else None
+        g = quietest(y, 30.0, ok=ok) if y is not None else None
         if g is not None and ok(g):
             print(kind, fid, "harmonic %.2f peak %.0f" % tonal(g))
-            add(kind, [g], 0.02, 0.3, 0.3, fid)
+            add(kind, [g], 0.02, 1.0, 1.0, fid)
             break
 
 # pack: 60 ms of silence between grains; t0 = the first sample above the engine's threshold
@@ -245,7 +268,7 @@ first = int(np.argmax(np.abs(wav) > 0.02))
 t0 = round(first / SR, 4)
 os.makedirs(OUT, exist_ok=True)
 sf.write(f"{OUT}/crowd_grains.wav", wav, SR)
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/crowd_grains.wav", "-ac", "1", "-c:a", "aac", "-b:a", "48k",
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/crowd_grains.wav", "-ac", "1", "-c:a", "aac", "-b:a", "40k",
                 f"{OUT}/crowd_grains.m4a"], check=True)
 json.dump({"t0": t0, "clips": clips, "src": src}, open(f"{OUT}/crowd_grains.json", "w"), indent=0)
 counts = {k: len(v) for k, v in sorted(G.items())}
