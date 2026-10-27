@@ -158,19 +158,14 @@ The 1.5 MB first-load rule for a match still holds if the commentary loads in tw
 4. The packs per venue, lazy loading, the service worker, and the size checks.
 5. A/B with Nelson after each step. Merge only on Nelson's yes.
 
-## 7. The free samples (2026-10-27)
+## 7. The free samples and Nelson's verdict (2026-10-27)
 
-The A/B page is `http://localhost:8851/v2.html` (launch config `scout-sound`; a copy is `tools/voice_v2_ab.html`). It has:
+**Round 1 (rejected).** Qwen3-TTS umpires and commentators, and a Kyutai French umpire. Nelson: "The voices are going really off track - blending accents, getting really cheesy and just missing the realistic atmosphere." The cause: a voice made from a text description guesses an accent and drifts between accents; the delivery reads like an advert; my cricket lines were too dramatic. The Qwen and Kyutai models, their samples and the incomplete Kyutai run were deleted on Nelson's word to free disk space. No free model gives a real French umpire. The voice source is still open: real actors or the ElevenLabs Voice Library (section 1).
 
-1. A game at each venue: the hush, the point in room tone, applause sized by the rally, the line judge and the umpire, all live.
-2. The five chair umpires (Qwen3-TTS), every line in two takes, and the line judges.
-3. Paris with a second model (Kyutai), from the voices of real French speakers.
-4. The three cricket commentators (Qwen3-TTS), the same ten lines each.
-5. An over with the commentary engine (talk by importance, no repeats, joins at sentence ends) and the crowd.
-6. The granular crowd on its own: hush, four applause sizes, six reactions, a tension slider, cricket events and the nets.
+**Round 2 (this branch).** Nelson: "I want it to sound like a loudspeaker, have the crowd sound subtle and realistic (not samples of 2-3 people)", and option 3: fewer voice lines.
+- **Fewer lines.** The umpire says the score, deuce, advantage, game, set and match, and the line judge says "Out" and "Fault". Nothing else. Cricket commentary is off by default. The crowd carries the atmosphere.
+- **The loudspeaker:** `A.pa({ size })` in `core/audio/mm-studios-audio.js`. It sets a horn band (320 Hz-4.2 kHz with a 0.9 and 1.8 kHz lift), a little drive and compression. Then 2-4 far speaker clusters play the same call 30-230 ms later, each duller and quieter and panned apart, and the bowl's tail follows. Size 0 is a small arena, 1 is a big bowl. It is off by default, so no game changes until it is wired.
+- **The big crowd:** the applause and the murmur now come only from big crowds: the real Cincinnati Open tennis crowd (819358, 29 grains), a full theatre (453726, 30), a T20 crowd (141250, 10 for cricket) and a members' stand (575763). A band test (2.5-8 kHz against 0.3-1.5 kHz energy above 0.1) keeps the announcer out of the applause grains. Every grain plays far away: a lowpass, a wide pan, and a 2.6 s dark stadium room. Single claps are only the first and last few clappers. A reaction is 3-6 grains spread over 0.3 s.
+- **Size:** the sprite is now 1.9 MB (62 applause, 10 cricket applause, 51 murmur, 13 claps, the reactions, two room tones). The build must cut it to about 1 MB: shorter murmur, 24 kHz, fewer applause grains.
 
-What the samples show, and what they do not:
-- **Qwen3-TTS makes a new voice from each description, and each line is a separate run.** The voice of one venue can change a little from line to line. My speaker check could not measure this on clips under 2 s. Listen for it in section 2. If it is a problem, the fix is the Qwen3-TTS Base model (voice cloning, 2.5 GB, Apache 2.0): make one reference with VoiceDesign, then clone it for every line. That is a new download, so it needs Nelson's yes.
-- **The Melbourne "six" line is 6.3 s long** (the others are 3-4 s). It may be a drawn-out read or extra words. I could not check the words without a speech-to-text model.
-- **The crowd tools:** `core/audio/mm-studios-crowd.js` (the player, a prototype that no game uses yet) and `tools/cut_grains.py` (the grains). The sprite has 50 claps, 22 applause grains, 38 murmur grains, 7 gasps, 12 sighs, 5 laughs, 3 cheers, 3 "ooh" and 3 "aah", and two room tones. It is 1.36 MB (AAC 48 kbps, 32 kHz). The build must cut it to about 1 MB and add more "ooh" and "aah" grains (only three takes of each exist in the CC0 picks).
-- **No bat, ball or shot sounds are in the demos.** The demos test the voice and the crowd only.
+The A/B page is `http://localhost:8851/v2.html` (a copy is `tools/voice_v2_ab.html`): 1. the same call dry, through the loudspeaker and in a big bowl; 2. a game with score-only calls, the loudspeaker and the big crowd; 3. the crowd on its own. It uses the game's current voice, so the page tests the treatment, not the voice.
