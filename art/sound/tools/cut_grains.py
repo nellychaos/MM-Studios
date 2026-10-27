@@ -180,7 +180,7 @@ for fid in ("399666", "561020", "763819"):
         add("clap", claps(y, max_n=6), 0.12, 0.002, 0.04, fid)
 
 # applause body: even windows from big crowds' applause, noise-like only (no announcer)
-for fid, n in (("819358", 40), ("453726", 30), ("438391", 4), ("141250", 12), ("763814", 3)):
+for fid, n in (("114052", 20), ("819358", 30), ("453726", 20), ("141250", 12), ("141254", 6), ("763814", 3)):
     y = load(fid)
     if y is None:
         continue
@@ -188,14 +188,14 @@ for fid, n in (("819358", 40), ("453726", 30), ("438391", 4), ("141250", 12), ("
     for r in loud_runs(y, min_len=1.6, rel_db=-16):
         for g in steady(r, win=1.3, max_n=3, crest=2.8, step=0.4):
             if got < n and airy(g) > 0.1 and clean(g, harm=0.40):
-                add("apl" if fid != "141250" else "aplc", [g], 0.10, 0.1, 0.3, fid)
+                add("aplc" if fid in ("141250", "141254") else "apl", [g], 0.10, 0.1, 0.3, fid)
                 got += 1
     print("apl", fid, got)
 
 # murmur: big rooms and stands, even windows only
 # Nelson heard classical music in the murmur (2026-10-27): every murmur grain must pass clean() (no music, no single voice).
 # Nelson: the murmur is right but too short, so the grains are about 5 s long (overlapped, with long fades).
-for fid, n in (("575763", 7), ("452483", 5), ("853576", 6), ("260123", 2), ("141250", 6)):
+for fid, n in (("114052", 6), ("575763", 7), ("452483", 5), ("853576", 6), ("260123", 2), ("141250", 6)):
     y = load(fid)
     if y is None:
         continue
@@ -234,17 +234,21 @@ def smooth(g):
     return float(F[(f > 3) & (f < 8)].sum() / (F[(f > 0.3) & (f < 8)].sum() + 1e-12)) < 0.35
 
 
-for kind, fid in (("rx_tennis", "819358"), ("rx_cricket", "141250")):
-    y = load(fid)
-    if y is None:
-        continue
-    got = [g for g in swells(y) if airy(g) < 0.1 and tonal(g)[0] < 0.6 and smooth(g)]
-    add(kind, got, 0.10, 0.05, 0.4, fid)
-    print(kind, len(got))
+# Sources added with Nelson's yes on 2026-10-27: 114052 and 490341 (tennis crowds), 829456 (a football stadium's reaction
+# waves), 675056 (an exterior crowd's oohs and cheers), 141254 (the T20 crowd's Mexican wave), 528799 (a goal reaction).
+for kind, ids in (("rx_tennis", ("819358", "114052", "490341", "675056")),
+                  ("rx_cricket", ("141250", "141254", "829456", "528799", "675056"))):
+    for fid in ids:
+        y = load(fid)
+        if y is None:
+            continue
+        got = [g for g in swells(y) if airy(g) < 0.1 and tonal(g)[0] < 0.6 and smooth(g)][:12]
+        add(kind, got, 0.10, 0.05, 0.4, fid)
+        print(kind, fid, len(got))
 
 # room tone: the quietest clean stretch (no music, no voice) of the first source that has one. The Cincinnati recording has
 # music or the announcer under every quiet stretch (2026-10-27), so tennis takes the settled theatre audience first.
-for kind, ids in (("room_tennis", ("452483", "853576", "819358")), ("room_cricket", ("575763", "141250"))):
+for kind, ids in (("room_tennis", ("114052", "452483", "853576")), ("room_cricket", ("575763", "141250"))):
     ok = lambda g: clean(g, harm=0.40, peak=120)
     for fid in ids:
         y = load(fid)
