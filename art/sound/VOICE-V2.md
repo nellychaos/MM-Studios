@@ -169,3 +169,10 @@ The 1.5 MB first-load rule for a match still holds if the commentary loads in tw
 - **Size:** the sprite is now 1.9 MB (62 applause, 10 cricket applause, 51 murmur, 13 claps, the reactions, two room tones). The build must cut it to about 1 MB: shorter murmur, 24 kHz, fewer applause grains.
 
 The A/B page is `http://localhost:8851/v2.html` (a copy is `tools/voice_v2_ab.html`): 1. the same call dry, through the loudspeaker and in a big bowl; 2. a game with score-only calls, the loudspeaker and the big crowd; 3. the crowd on its own. It uses the game's current voice, so the page tests the treatment, not the voice.
+
+**Round 3 (2026-10-27, Nelson's listening).**
+- "Loudspeaker and big bowl do not work, the reverb is hugely doubled", then "Dry is best". The loudspeaker (`A.pa`) is removed. The calls stay dry, with the light stadium tail they had before.
+- "aah, ooh and cheer are all examples of bad audio (small number of people in a recording studio)". All the studio reactions are removed (ooh, aah, cheer, and gasp, sigh and laugh from the same sessions). The reactions are now real swells found inside the big crowds: 4 from the Cincinnati tennis crowd (`rx_tennis`), 11 from the T20 crowd (`rx_cricket`). That is too few for variety; more need new CC0 downloads.
+- "room_cricket and mur are better examples, but short". The room tones are now 30 s (from 8 s) and the murmur grains about 5 s (from 1.8 s), with long fades, 2-4 overlapping.
+- The music filter (HPSS harmonic share under 0.42, no single peaky tone) rejects every Cincinnati murmur stretch: music or the announcer is under all of them. The tennis room tone comes from a settled theatre audience (452483).
+- The sprite is 1.6 MB (AAC 40 kbps): 50 applause, 8 cricket applause, 13 claps, 25 murmur, 15 reactions, two room tones.

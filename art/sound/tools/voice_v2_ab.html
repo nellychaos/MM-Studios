@@ -15,31 +15,25 @@ input[type=range] { width: 200px; accent-color: var(--acc); }
 pre { background: var(--plate); padding: 10px; border-radius: 8px; font-size: 12px; max-height: 160px; overflow: auto; color: var(--ink2); white-space: pre-wrap; }
 </style></head>
 <body><main>
-<h1>Scout voice v2: loudspeaker and big crowd</h1>
-<p>Nelson, 2026-10-27: the calls should sound like a loudspeaker; the crowd should be subtle and realistic, not samples of 2-3 people; and fewer voice lines (option 3). The voice here is the game's current voice from main, because the voice source is still your decision (real actors or ElevenLabs). Listen to the treatment, not the voice. Tap anything first: the browser keeps sound off until a tap.</p>
+<h1>Scout voice v2: the big crowd</h1>
+<p>Nelson, 2026-10-27: the crowd should be subtle and realistic, not samples of 2-3 people; fewer voice lines (option 3); the loudspeaker was tried and dropped ("Dry is best"). The voice here is the game's current voice from main, because the voice source is still your decision (real actors or ElevenLabs). Listen to the crowd, not the voice. Tap anything first: the browser keeps sound off until a tap.</p>
 <div class="row"><span class="v">Venue</span><select id="ven"><option value="clay">Paris (French)</option><option value="grass">London SW19</option><option value="hard">Melbourne</option><option value="nyc">New York</option><option value="carpet">Stockholm</option></select><button id="stop">Stop all</button></div>
 
-<h2>1. The loudspeaker</h2>
-<p>The same call three ways. Dry: as the game plays it now. Loudspeaker: a horn's narrow band, a little drive, the far speaker clusters a moment later, and the bowl's tail. Big bowl: more and later speaker clusters.</p>
-<div class="row"><span class="v">Fifteen love</span><button data-pa="none,sc_1_0">Dry (now)</button><button class="go" data-pa="0.4,sc_1_0">Loudspeaker</button><button class="go" data-pa="1,sc_1_0">Big bowl</button></div>
-<div class="row"><span class="v">Deuce</span><button data-pa="none,deuce">Dry (now)</button><button class="go" data-pa="0.4,deuce">Loudspeaker</button><button class="go" data-pa="1,deuce">Big bowl</button></div>
-<div class="row"><span class="v">Game, Scout</span><button data-pa="none,game_scout">Dry (now)</button><button class="go" data-pa="0.4,game_scout">Loudspeaker</button><button class="go" data-pa="1,game_scout">Big bowl</button></div>
-
-<h2>2. A game: score calls only, loudspeaker, big crowd</h2>
-<p>Five points. The crowd hushes for the serve; the point is room tone only; the applause comes from a real stadium crowd, sized by the rally; then the umpire says only the score, through the loudspeaker. A long rally gets an "ooh" from the stand; an "Out!" gets a sigh. No two applause are the same.</p>
+<h2>1. A game: score calls only, dry, with the big crowd</h2>
+<p>Five points. The crowd hushes for the serve; the point is room tone only; the applause comes from a real stadium crowd, sized by the rally; then the umpire says only the score. A long rally and an "Out!" get a real reaction swell from the stand. No two applause are the same.</p>
 <div class="row"><button class="go" id="game">Play a game at the venue</button></div>
 
-<h2>3. The crowd on its own</h2>
+<h2>2. The crowd on its own</h2>
 <h3>Tennis</h3>
 <div class="row"><button class="go" data-cs="tennis">Start the tennis crowd</button><button data-mode="point">Hush (a point)</button><button data-mode="between">Between points</button></div>
 <div class="row"><span class="v">Applause</span><button data-apl="0.15">After an error</button><button data-apl="0.45">A good point</button><button data-apl="0.8">A great rally</button><button data-apl="1">Match point won</button></div>
-<div class="row"><span class="v">Reactions</span><button data-re="ooh,0.5">Ooh</button><button data-re="aah,0.5">Aah</button><button data-re="gasp,0.6">Gasp</button><button data-re="sigh,0.5">Sigh</button><button data-re="laugh,0.4">Laugh</button><button data-re="cheer,0.6">Cheer</button></div>
+<div class="row"><span class="v">Reactions</span><button data-re="rx,0.3">A small reaction</button><button data-re="rx,0.9">A big reaction</button></div>
 <div class="row"><span class="v">Tension</span><input type="range" id="ten" min="0" max="100" value="0"><span id="tenv">0</span></div>
 <h3>Cricket</h3>
 <div class="row"><button class="go" data-cs="cricket">Start the cricket crowd</button><button data-mode="nets">The nets (no crowd)</button><button data-mode="between">Back to the ground</button></div>
 <div class="row"><span class="v">Events</span><button data-ev="four">A four</button><button data-ev="six">A six</button><button data-ev="wicket">A wicket</button><button data-ev="beaten">Beaten</button></div>
 
-<h2>4. Check every grain</h2>
+<h2>3. Check every grain</h2>
 <p>Play each grain on its own, dry, with no room. Tap "bad" on any grain with music, a clear single voice, or a small-room sound. I read your marks from this page and remove those grains.</p>
 <div class="row"><span class="v">Kind</span><select id="gk"></select><span id="gbad"></span></div>
 <div id="glist"></div>
@@ -57,20 +51,15 @@ const C = MMStudiosCrowd.create(A, { key: 'crowd' });
 const $ = s => document.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms)), rnd = (a, b) => a + Math.random() * (b - a);
 const logEl = $('#log'); const log = m => { logEl.textContent = m + '\n' + logEl.textContent.slice(0, 3000); };
 const ven = () => $('#ven').value;
-const BOWL = { clay: 0.6, grass: 0.6, hard: 0.8, nyc: 1, carpet: 0.3 };   // the size of each venue's bowl
 A.prewarm(); A.load();
 const go = () => A.unlock();
 const say = (clip, gap) => { const n = `calls_${ven()}/${clip}`, ok = A.say(n, { gap: gap == null ? 0.15 : gap }); log((ok ? 'say ' : 'not ready ') + n); return ok; };
-
-document.querySelectorAll('[data-pa]').forEach(b => b.onclick = () => {
-  go(); const [p, clip] = b.dataset.pa.split(','); A.pa(p === 'none' ? null : { size: +p }); say('um_' + clip); log('loudspeaker ' + p);
-});
 
 // a game: [score clip, rally length 0-1, how it ends]
 const PTS = [['sc_1_0', 0.3, 'winner'], ['sc_2_2', 0.6, 'winner'], ['deuce', 0.9, 'long'], ['adv_scout', 0.4, 'out'], ['game_scout', 0.7, 'winner']];
 let run = 0;
 $('#game').onclick = async () => {
-  go(); const my = ++run, v = ven(); A.pa({ size: BOWL[v] });
+  go(); const my = ++run, v = ven();
   C.stop(0.2); await wait(300); C.start('tennis').tension(0.2); log('game at ' + v); await wait(3000);
   for (const [clip, rally, end] of PTS) {
     if (my !== run) return;
