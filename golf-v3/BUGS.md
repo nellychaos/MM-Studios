@@ -26,3 +26,5 @@ Frame times from headless are software rendering and **not** representative of a
 - 2026-10-28 19:35 HKT: deployed v4 (stage-v4a) dpl_Ci86vwL2Ybh7od9wRpCqzdZByV4g, matches commit 73e59f3 on swing. Live checks: m4a 30d cache, icons 7d, js must-revalidate, favicon 307, manifest/OG/infra present, API 500 (expected, no DB).
 
 - 2026-10-28 20:56 HKT: final integration snapshot stage-final (feel+UI family+art+audio+meshopt+compileAsync). Suites: playtest 34/0, replay 33/0, api 87/0, conf 104/0, qa-smoke Daily ok; test.js full solver ~12min.
+
+- 2026-10-28 21:08 HKT: FINAL deploy dpl_EfVNGpGo2i2oAt5dmgJqWN1D3kov (SHA fded916 on swing). Suites: test 626/0, playtest 34/0, replay 33/0, api 87/0, conf 104/0, qa-smoke Daily ok, live Daily Tee-off→results (warm+meshopt).
