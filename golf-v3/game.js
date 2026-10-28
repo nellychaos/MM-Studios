@@ -1,7 +1,7 @@
 // Scout Golf v3: the game. Flow, camera rig, HUD, input, log, share and challenge. The rules (rules.js) decide every stroke,
 // the same code the server replays; this file only shows them.
 import * as THREE from 'three';
-import { W, makeWorld, buildHole, tick, popMole, flightFx } from './world.js';
+import { W, makeWorld, buildHole, tick, flightFx } from './world.js';
 import { makeScout } from './scout.js';
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
@@ -151,7 +151,16 @@ const mode = m => { G.mode = m; document.body.dataset.mode = m; document.body.cl
 function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.res = []; G.log = []; rankedStart(md, ch); G.ghost = ch ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
   if (G.R.key !== world.sky._key) { world = makeWorld(R3, G.R.key, VIS(G.R.sky)); world.sky._key = G.R.key; }
   document.body.classList.add('play'); AU.music(true); AU.duck(true); { const vs = VIS(G.R.sky); AU.sky({ mph: G.R.sky.mph, weather: vs.weather, time: vs.time }); } startHole(0); }
-function startHole(i) { G.hi = i; const h = H(); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); buildHole(world, h); addAll(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
+// Shader warm-up: compile every material in the hole (hidden FX/Scout included) off the first frames via
+// KHR_parallel_shader_compile, so the first swing/tracer/splash doesn't hitch. Once more when Scout's rig arrives.
+let _warmScoutDone = false, _warmTries = 0;
+function warmShaders() { if (!R3.compileAsync || /[?&]nowarm/.test(location.search)) return; const t0 = performance.now(), hid = [], tmp = scout.ready && scout.root.parent !== world.scene;
+  if (tmp) world.scene.add(scout.root);
+  world.scene.traverse(o => { if (o.visible === false) { hid.push(o); o.visible = true; } });
+  let p; try { p = R3.compileAsync(world.scene, cam); } catch (e) { p = Promise.resolve(); } for (const o of hid) o.visible = false; if (tmp) world.scene.remove(scout.root);
+  p.then(() => { G.warmMs = Math.round(performance.now() - t0); }).catch(() => {});
+  if (!_warmScoutDone && scout.on) { _warmScoutDone = true; const w = () => scout.ready ? warmShaders() : (++_warmTries < 60 && setTimeout(w, 500)); setTimeout(w, 500); } }
+function startHole(i) { G.hi = i; const h = H(); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); buildHole(world, h); addAll(); warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
   drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = SIM.suggest(distPin(), 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); }
@@ -346,12 +355,13 @@ async function play(I) {
   // the putter through as far as it went back. Eased out from impact (fast through the ball, settling into the pose), then held while the ball flies.
   const pw = Math.max(0, Math.min(1, I.p / 1000)), fin = { P: Math.max(.25, Math.min(1, -(G.backPh || -.5))), W: c.id === 'D' ? 1.05 : 1, I: .93, G: .5 + .3 * pw }[fam];
   scoutTo(fin, { P: .5, W: .8, I: .65, G: .45 }[fam], 'out');
+  if (c.id !== 'P' && world.birdPoke) world.birdPoke(before.ball[0], before.ball[1], 14, 'swing');
   AU.play(c.id === 'P' ? 'putt' : 'whoosh', c.id === 'P' ? I.p / 1000 : { p: I.p / 1000, club: c.id }); if (c.id !== 'P') setTimeout(() => AU.play('hit', { p: I.p / 1000, club: c.id, lie: h.surf(before.ball[0], before.ball[1]), q: r.swing ? r.swing.q : 1 }), 120);
   const tr = r.trace, a = I.a / 100 * Math.PI / 180; G.fly = { pos: tr[0], dir: [Math.sin(a), Math.cos(a)], land: (r.landings[0] || tr[tr.length - 1]), start: before.ball, side: (G.st.strokes % 2) ? 1 : -1 };
   mode(c.id === 'P' ? 'rollputt' : 'flight'); const done = [], dtTr = c.id === 'P' ? 3 / 120 : 2 / 120, speed = (c.id === 'P' ? 1 : 1.35) * FAST; let t0 = performance.now(), i = 0, li = 0;
   await new Promise(res => { const step = () => { const t = (performance.now() - t0) / 1000 * speed + (G.fly.skip ? 1e9 : 0); while (i < tr.length && (tr[i][3] != null ? tr[i][3] : i * dtTr) <= t) done.push(tr[i++]); // sim time on each point: true speed all the way to the cup
     const p = done[done.length - 1] || tr[0]; G.fly.pos = p; placeBall(p[0], p[1], p[2]); if (c.id === 'P') setLine(trail, done); else flightFx(world).tracer(done);
-    const L0 = r.landings[li]; if (L0 && Math.hypot(p[0] - L0[0], p[1] - L0[1]) < 1.5) { const s = L0[2]; AU.play('land', s, [L0[0], L0[1]]); flightFx(world).puff(L0[0], L0[1], s, li === 0 ? Math.min(1.4, .45 + (r.carry || 20) / 120) : .5); li++; if (h.crowd.length && Math.hypot(p[0] - h.cup[0], p[1] - h.cup[1]) < 25) world.crowd.cheer = 1; }
+    const L0 = r.landings[li]; if (L0 && Math.hypot(p[0] - L0[0], p[1] - L0[1]) < 1.5) { const s = L0[2]; AU.play('land', s, [L0[0], L0[1]]); flightFx(world).puff(L0[0], L0[1], s, li === 0 ? Math.min(1.4, .45 + (r.carry || 20) / 120) : .5); world.birdPoke && world.birdPoke(L0[0], L0[1], 22, 'ball'); li++; if (h.crowd.length && Math.hypot(p[0] - h.cup[0], p[1] - h.cup[1]) < 25) world.crowd.cheer = 1; }
     if (G.mode === 'flight' && i > 10) { const rest = (tr.length - i) * dtTr / speed, desc = done.length > 2 && p[2] < done[done.length - 3][2]; if (desc && (p[2] - h.h(p[0], p[1]) < 16 || rest < 1.5)) mode('landing'); }
     if (i >= tr.length) res(); else requestAnimationFrame(step); }; step(); });
   { const pe = done[done.length - 1] || tr[tr.length - 1]; if (r.tree || r.pin) AU.play('tree', null, [pe[0], pe[1]]); if (r.water) AU.play('splash', null, [pe[0], pe[1]]); }
@@ -365,7 +375,6 @@ async function play(I) {
     fb(la, sa, 1600); }   // putt touch read: how far long/short and which side, so pace and aim can be corrected next time
   if (c.id === 'P' && !r.holed) G.lastPutt = { hole: h.id, p: I.p / 1000 }; else if (c.id !== 'P') G.lastPutt = null;
   if (c.id !== 'P' && !r.water && !r.ob) fb(r.miss != null ? `${fD(r.miss)} from target` : `${fD(r.carry)} carry`, `${r.miss != null ? fD(r.carry) + ' carry · ' : ''}${c.name} · ${fD(Math.hypot(end[0] - before.ball[0], end[1] - before.ball[1]))} total · ${SIM.SURF[s1].label}${r.pin ? ' · off the pin' : r.check === 'back' ? ' · spun back' : ''}`);
-  if (c.id !== 'P' && (s1 === 'rough' || s1 === 'semi') && G.log.length % 3 === 1) popMole(world, end[0] + 3, end[1] + 2);
   await wait(900 + (r.holed && n.strokes - h.par <= -1 ? 1500 : 0)); if (scout.emote && !r.holed) { if (r.water || r.ob) scout.emote('groan', 2.2); else if (r.swing && r.swing.q < .45) scout.emote('brow', 1); }
   if (r.water || r.ob) { fb(r.water ? 'Water' : 'Out of bounds', 'One stroke penalty'); await wait(1100); }
   G.st = n; ball.visible = true; shadow.visible = true; placeBall(...n.ball); setLine(trail, null); world.fx && world.fx.tracer(null); G.fly = null;

@@ -3,12 +3,15 @@
 // Visual only: nothing here touches the sim, so replays are unaffected. ?scout=0 hides him.
 import * as THREE from 'three';
 import { GLTFLoader } from '../golf/assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../golf/assets/vendor/three-0.170.0/examples/jsm/libs/meshopt_decoder.module.js';
 const BASE = '../golf/assets/scout/';
 export function makeScout(scene) {
   const S = { ready: false, root: new THREE.Group(), phase: 0, putt: false, on: new URLSearchParams(location.search).get('scout') !== '0', T: {} };
   S.root.visible = false; scene.add(S.root); S.set = 'starter'; if (!S.on) { S.pose = S.place = S.fitClub = S.tick = () => {}; S.emote = () => 0; S.beauty = beautyCard; return S; }
-  const L = new GLTFLoader();
-  Promise.all([L.loadAsync(BASE + 'scout_lod1.glb'), L.loadAsync(BASE + 'scout_clips.glb')]).then(([m, c]) => {
+  const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+  // clips: meshopt-compressed (gltfpack -cc, ~2 MB -> 330 KB gzip, <1 deg key error); falls back to the raw file
+  const clips = L.loadAsync(BASE + 'scout_clips.mo.glb').catch(() => L.loadAsync(BASE + 'scout_clips.glb')).then(c => (window.__scoutClips = true, c));
+  Promise.all([L.loadAsync(BASE + 'scout_lod1.glb'), clips]).then(([m, c]) => {
     const sc = m.scene; sc.traverse(x => { if (x.name.startsWith('prop_')) x.visible = false; if (x.isMesh) { x.frustumCulled = false; x.castShadow = true; } });
     S.model = sc; S.root.add(sc); sc.scale.setScalar(.8);
     const B = {}; sc.traverse(x => { if (x.isBone) B[x.name] = x; }); S.B = B;

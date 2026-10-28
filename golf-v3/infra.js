@@ -58,7 +58,7 @@
 // ---- loading screen with progress (removed once the 3D stage has drawn and the swing clips are in, or after 20s)
 (function () { try {
   if (/[?&]noloader/.test(location.search)) return;
-  var EXP = { 'three.module.min.js': 173, 'game.js': 26, 'world.js': 25, 'decor.js': 14, 'GLTFLoader.js': 25, 'scout_lod1.glb': 95, 'scout_clips.glb': 1275, 'holes.js': 16, 'sim.js': 13 }, tot = 0, k;
+  var EXP = { 'three.module.min.js': 173, 'game.js': 26, 'world.js': 25, 'decor.js': 14, 'GLTFLoader.js': 25, 'scout_lod1.glb': 95, 'scout_clips.mo.glb': 330, 'meshopt_decoder.module.js': 8, 'holes.js': 16, 'sim.js': 13 }, tot = 0, k;
   for (k in EXP) tot += EXP[k];
   var el = document.createElement('div'); el.id = 'ss-load';
   el.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:#0A0805;color:#F3EAD8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s;font:600 14px Inter,system-ui,sans-serif');
@@ -75,6 +75,6 @@
     try { performance.getEntriesByType('resource').forEach(function (e) { var n = e.name.split('/').pop().split('?')[0]; if (EXP[n] && !got[n]) got[n] = EXP[n]; }); } catch (e) {}
     var b = document.getElementById('ss-load-bar'); if (b) b.style.width = Math.max(4, pct() * 100) + '%';
     var cv = document.querySelector('#stage canvas');
-    if ((cv && got['scout_clips.glb'] && document.readyState === 'complete') || Date.now() - t0 > 20000) { clearInterval(poll); requestAnimationFrame(function () { requestAnimationFrame(finish); }); }
+    if ((cv && (got['scout_clips.mo.glb'] || window.__scoutClips) && document.readyState === 'complete') || Date.now() - t0 > 20000) { clearInterval(poll); requestAnimationFrame(function () { requestAnimationFrame(finish); }); }
   }, 100);
 } catch (e) {} })();
