@@ -1,0 +1,439 @@
+// mm-studios-core: the shared platform code for MM Studios games (Scout Sixes, Scout Smash). See core/CORE.md.
+// Daily challenges, device and server storage, accounts, social boards, clubs and friends, share text.
+// Plain JS, no DOM, no dependencies. Browser global: window.MMStudios. Node: require('./mm-studios-core.js').
+// Needs core/games.js loaded first (browser) or next to it (Node).
+(function (root) {
+  const VERSION = '0.4.0';
+  const Games = typeof module !== 'undefined' ? require('./games.js') : root.MMStudiosGames;
+
+  // ---- hashing and randomness (bit-identical to the Smash daily and sim) ----
+  function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return h >>> 0; }
+  function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function gauss(r) { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  // ---- UTC days ----
+  const dateKey = d => (d || new Date()).toISOString().slice(0, 10);
+  const addDays = (key, n) => new Date(Date.parse(key) + n * 864e5).toISOString().slice(0, 10);
+  const prevKey = key => addDays(key, -1);
+  const dayNo = (launch, key) => Math.round((Date.parse(key) - Date.parse(launch)) / 864e5) + 1;
+  const weekStart = key => addDays(key, -((new Date(Date.parse(key)).getUTCDay() + 6) % 7)); // Monday, UTC
+
+  // days in a row with a daily played, ending today or yesterday (a streak survives until a full day is missed)
+  function streakFromDays(days, today, carry) {
+    const set = new Set(days); let d = set.has(today) ? today : prevKey(today), n = 0;
+    while (set.has(d)) { n++; d = prevKey(d); }
+    // a streak from before the platform (carry: { count, last }) joins on when its last day touches this run
+    if (carry && carry.count) { if (n && carry.last === d) n += carry.count; else if (!n && (carry.last === today || carry.last === prevKey(today))) n = carry.count; }
+    return n;
+  }
+
+  // a game's daily numbers from its saved records: days played, wins (for a game with a winner), the best go by the registry
+  // rankKey, the current and longest streak, and the last `days` days for a calendar (oldest first)
+  function dailyStats(recs, today, gameId, o) {
+    o = o || {}; const g = Games.get(gameId), n = o.days || 30, by = {};
+    (recs || []).forEach(r => { if (r && r.key) by[r.key] = r; });
+    const keys = Object.keys(by).sort(), wins = g.hasWins ? keys.filter(k => g.dayState(by[k]) === 'won').length : null;
+    let longest = 0, run = 0, prev = null; for (const k of keys) { run = prev && addDays(prev, 1) === k ? run + 1 : 1; longest = Math.max(longest, run); prev = k; }
+    let best = null; keys.forEach(k => { const r = by[k], v = g.rankKey(r); if (v > 0 && (!best || v > g.rankKey(best))) best = r; });
+    const current = streakFromDays(keys, today, o.carry);
+    const cal = []; for (let i = n - 1; i >= 0; i--) { const k = addDays(today, -i), r = by[k]; cal.push({ key: k, state: r ? g.dayState(r) : 'none', rec: r || null }); }
+    return { played: keys.length, wins, rate: g.hasWins && keys.length ? Math.round(100 * wins / keys.length) : null, best, current, longest: Math.max(longest, current), cal };
+  }
+
+  // one puzzle per UTC day per game, the same for every player. The game maps h onto its own pools.
+  function daily(o) {
+    const g = typeof o === 'string' ? Games.get(o) : o.game && Games.GAMES[o.game] ? Object.assign({}, Games.GAMES[o.game], o) : o;
+    if (!g || !g.id && !g.game || !g.launch) throw new Error('daily() needs a game id or { game, launch }');
+    const id = g.id || g.game, pickSalt = g.pickSalt || id + '-daily-', seedSalt = g.seedSalt || id + '-seed-';
+    return {
+      game: id, launch: g.launch,
+      today: now => dateKey(now ? new Date(now) : undefined),
+      dayNo: key => dayNo(g.launch, key),
+      pick: key => ({ game: id, key, no: dayNo(g.launch, key), h: hash(pickSalt + key), seed: hash(seedSalt + key) }),
+    };
+  }
+
+  // ---- storage backends: a (key, value?) function. get when value is undefined, set otherwise, remove when value is null ----
+  function browserBackend() {
+    return (k, v) => { try { if (v === undefined) return root.localStorage.getItem(k); if (v === null) root.localStorage.removeItem(k); else root.localStorage.setItem(k, v); } catch (e) { return null; } return null; };
+  }
+  function memoryBackend() { const m = new Map(); const fn = (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; fn.map = m; return fn; }
+  const readJSON = (be, k, dflt) => { try { const v = be(k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } };
+  const writeJSON = (be, k, v) => be(k, v == null ? null : JSON.stringify(v));
+  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs' };
+
+  // ---- one-time import of the keys each game used before the platform (old keys are left in place) ----
+  const LEGACY = { smash: { daily: 'sm_daily' }, sixes: { streak: 'ss_streak', streakDay: 'ss_streak_day' } };
+  function migrate(be, game, legacy) {
+    const L = legacy === undefined ? LEGACY[game] : legacy; if (!L || be(KEY.migrated(game))) return false;
+    if (L.daily) { const old = readJSON(be, L.daily, {}) || {}, cur = readJSON(be, KEY.daily(game), {}) || {}; for (const k in old) if (!cur[k]) cur[k] = old[k]; writeJSON(be, KEY.daily(game), cur); }
+    if (L.streak) { const count = +(be(L.streak) || 0), last = be(L.streakDay); if (count && last) writeJSON(be, KEY.carry(game), { count, last }); }
+    be(KEY.migrated(game), dateKey());
+    return true;
+  }
+
+  // ---- LocalStore: the device copy of a game's dailies ----
+  // rule 'first-started' (decided 2026-10-21): the first attempt that starts is the ranked one. An attempt left open
+  // for abandonMin minutes closes as it stood (its last progress() record, marked abandoned).
+  function localStore(o) {
+    const game = o.game, be = o.backend || browserBackend(), rule = o.rule || 'first-started', abandonMs = (o.abandonMin || 30) * 6e4, now = o.now || Date.now;
+    migrate(be, game, o.legacy);
+    const all = () => readJSON(be, KEY.daily(game), {}) || {};
+    const live = () => readJSON(be, KEY.live(game), null);
+    function put(rec) {
+      const a = all(); if (a[rec.key]) return a[rec.key];
+      a[rec.key] = rec; writeJSON(be, KEY.daily(game), a); return rec;
+    }
+    function closeStale() { const L = live(); if (!L || now() - L.at < abandonMs) return; writeJSON(be, KEY.live(game), null); put(Object.assign({}, L.rec || {}, { key: L.key, abandoned: true })); }
+    const S = {
+      game, rule, backend: be,
+      record(key) { closeStale(); return all()[key] || null; },
+      state(key) { closeStale(); const L = live(); return all()[key] ? 'done' : L && L.key === key ? 'live' : 'open'; },
+      live() { closeStale(); return live(); },
+      start(key, extra) {
+        const ranked = rule === 'first-started' ? S.state(key) === 'open' : !S.record(key);
+        if (ranked && rule === 'first-started') writeJSON(be, KEY.live(game), Object.assign({ key, at: now(), rec: null }, extra || {}));
+        return Promise.resolve({ ranked });
+      },
+      progress(rec) { const L = live(); if (L && L.key === rec.key) { L.rec = rec; writeJSON(be, KEY.live(game), L); } },
+      // the player left a ranked go (quit, reload, closed the page): it ends now and counts as it stood
+      leave(key) { const L = live(); if (!L || L.key !== key) return S.record(key); writeJSON(be, KEY.live(game), null); return put(Object.assign({}, L.rec || {}, { key, abandoned: true })); },
+      save(rec) { closeStale(); const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return Promise.resolve(put(rec)); },
+      adopt(rec) { const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return put(rec); }, // a record the server already holds
+      streak(today) { closeStale(); return streakFromDays(Object.keys(all()), today, readJSON(be, KEY.carry(game), null)); },
+      history(n) { closeStale(); return Object.values(all()).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, n || 10); },
+      stats(today, o) { closeStale(); return dailyStats(Object.values(all()), today, game, Object.assign({ carry: readJSON(be, KEY.carry(game), null) }, o || {})); },
+    };
+    return S;
+  }
+  // days in a row with any MM Studios daily played on this device
+  function studioStreak(be, today) {
+    const days = []; Games.list().forEach(g => { migrate(be, g.id); days.push(...Object.keys(readJSON(be, KEY.daily(g.id), {}) || {})); });
+    return streakFromDays(days, today);
+  }
+
+  // ---- connection to the MM Studios API: requests, the player identity, social calls ----
+  // base: false (or { local: true }) = no API at all, for a static build: every rule runs on the device.
+  // A static host that answers the API path with a non-JSON 404 or 405 counts as "no API" too (conn.noApi).
+  function connect(o) {
+    o = o || {};
+    const local = o.base === false || !!o.local;
+    const base = local ? '' : (o.base || '/api/v1').replace(/\/$/, ''), be = o.backend || browserBackend(), timeoutMs = o.timeoutMs || 8000;
+    const doFetch = o.fetch || (typeof fetch !== 'undefined' ? fetch.bind(root) : null);
+    const conn = { base, backend: be, local, noApi: local };
+    const noApi = () => { conn.noApi = true; return Object.assign(new Error('no API in this build'), { status: 0, code: 'no_api' }); };
+    conn.request = async function (method, path, body, opt) {
+      if (conn.local || conn.noApi) throw noApi(); // no API in this page: one probe, then no more requests
+      if (!doFetch) throw Object.assign(new Error('offline'), { status: 0, code: 'offline' });
+      const p = readJSON(be, KEY.player, null), headers = { 'content-type': 'application/json' };
+      if (p && p.token && !(opt && opt.anon)) headers.authorization = 'Bearer ' + p.token;
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), timeoutMs);
+      let res; try { res = await doFetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl && ctl.signal }); }
+      catch (e) { throw Object.assign(new Error('offline'), { status: 0, code: 'offline' }); } finally { if (timer) clearTimeout(timer); }
+      let data = null; try { data = await res.json(); } catch (e) { /* empty body */ }
+      if (!res.ok && !data && [404, 405, 501].includes(res.status)) throw noApi(); // a static host has no API
+      if (!res.ok) throw Object.assign(new Error((data && data.message) || 'request failed'), { status: res.status, code: data && data.error });
+      conn.noApi = false;
+      return data;
+    };
+    conn.identity = identity(conn);
+    conn.social = social(conn);
+    return conn;
+  }
+
+  // ---- identity: an anonymous player per device, a handle, a recovery code. No email, no personal data beyond the handle ----
+  function identity(conn) {
+    const be = conn.backend; let pending = null;
+    const save = p => { writeJSON(be, KEY.player, p); return p; };
+    const I = {
+      player: () => readJSON(be, KEY.player, null),
+      name: p => (p = p || I.player()) ? p.handle || 'Guest ' + String(p.friendCode || '').slice(0, 4) : 'Guest',
+      // a player id for this device; null when the API is out of reach (the games still work)
+      ensure() {
+        if (I.player()) return Promise.resolve(I.player());
+        if (!pending) pending = conn.request('POST', '/players', {}, { anon: true }).then(save).catch(() => null).finally(() => { pending = null; });
+        return pending;
+      },
+      async refresh() { // re-reads the player; a token the server no longer knows starts a new player
+        if (!I.player()) return I.ensure();
+        try { const me = await conn.request('GET', '/players/me'); return save(Object.assign(I.player(), me)); }
+        catch (e) { if (e.status === 401) { be(KEY.player, null); return I.ensure(); } return I.player(); }
+      },
+      async setHandle(handle) { await I.ensure(); const me = await conn.request('PATCH', '/players/me', { handle }); return save(Object.assign(I.player(), me)); },
+      async recoveryCode() { await I.ensure(); return (await conn.request('POST', '/players/me/recovery', {})).code; },
+      async recover(code) { const p = await conn.request('POST', '/recover', { code }, { anon: true }); return save(p); },
+      async remove() { if (I.player()) await conn.request('DELETE', '/players/me'); be(KEY.player, null); },
+      forget() { be(KEY.player, null); },
+    };
+    return I;
+  }
+
+  // ---- ServerStore: the LocalStore calls, with the server as the judge of the ranked attempt ----
+  // Offline, the game keeps working on the device; finished results wait in an outbox and go up later.
+  function serverStore(o) {
+    const conn = o.conn, game = o.game, be = conn.backend, local = localStore(Object.assign({}, o, { backend: be })), results = {};
+    let attempt = null, sending = null, queued = null;
+    const outbox = () => readJSON(be, KEY.outbox, []) || [];
+    async function flush() {
+      const box = outbox(); if (!box.length) return;
+      const keep = [];
+      for (const item of box) {
+        try { results[item.game + item.body.key] = await conn.request('POST', `/daily/${item.game}/submit`, item.body); }
+        catch (e) { if (e.status === 0 || e.status >= 500) keep.push(item); }
+      }
+      writeJSON(be, KEY.outbox, keep);
+    }
+    const S = {
+      game, local, conn,
+      record: local.record, state: local.state, streak: local.streak, history: local.history, stats: local.stats,
+      // today's daily as the server sees it; brings down a result played on another device
+      async sync(key) {
+        await conn.identity.ensure(); flush().catch(() => {});
+        try { const d = await conn.request('GET', `/daily/${game}?key=${key}`); if (d.attempt && d.attempt.record && d.attempt.status !== 'started' && !local.record(key)) local.adopt(d.attempt.record); return d; }
+        catch (e) { return null; }
+      },
+      async start(key) {
+        await conn.identity.ensure();
+        try {
+          const r = await conn.request('POST', `/daily/${game}/start`, { key });
+          if (r.ranked) { attempt = { key, id: r.attemptId }; await local.start(key, { attemptId: r.attemptId }); return { ranked: true, online: true, attemptId: r.attemptId }; }
+          if (r.attempt && r.attempt.record && r.attempt.status !== 'started') local.adopt(r.attempt.record);
+          attempt = null; return { ranked: false, online: true, reason: r.reason };
+        } catch (e) {
+          const r = await local.start(key); attempt = r.ranked ? { key, id: null } : null; return Object.assign(r, { online: false });
+        }
+      },
+      progress(rec) {
+        local.progress(rec);
+        if (!attempt || !attempt.id || attempt.key !== rec.key) return;
+        queued = rec; if (sending) return;
+        const send = () => { const body = { attemptId: attempt.id, record: queued }; queued = null;
+          sending = conn.request('POST', `/daily/${game}/progress`, body).catch(() => {}).then(() => { sending = null; if (queued && attempt) send(); }); };
+        send();
+      },
+      // is a ranked go for this day running in this page? (a reload or a new page cannot resume one)
+      running: key => !!attempt && attempt.key === key,
+      // the player left the ranked go: it ends now, as it stood, on the device and on the server
+      leave(key) {
+        const L = local.live(), id = (attempt && attempt.key === key && attempt.id) || (L && L.key === key && L.attemptId) || null;
+        const wasLive = local.state(key) === 'live', rec = local.leave(key); if (attempt && attempt.key === key) attempt = null;
+        if (wasLive && !conn.local) results[game + key] = conn.request('POST', `/daily/${game}/leave`, { key, attemptId: id }).catch(() => null);
+        return rec;
+      },
+      // the record goes up with the input log for the replay check (offline, both wait in the outbox); practice results stay on the device
+      async save(rec, extra) {
+        const ranked = attempt && attempt.key === rec.key; const saved = await local.save(rec);
+        if (!ranked) return saved;
+        const body = { key: rec.key, attemptId: attempt.id, record: rec, inputs: extra && extra.inputs, clientVersion: extra && extra.clientVersion }; attempt = null;
+        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body }])); return null; });
+        return saved;
+      },
+      // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline
+      result(key) { return Promise.resolve(results[game + key] || null); },
+      flush,
+    };
+    return S;
+  }
+
+  // ---- open clubs: a daily board for each community on a short list that Nelson approves (CLUBS.md). No free text, so no
+  // moderation queue. A player is in up to MAX of them; only verified results count on a club board ----
+  // sport: the game whose picker lists the club first ('cricket' Sixes, 'tennis' Smash, 'games' both)
+  const CLUB_LIST = [
+    // the subreddits in launch/CHECKLIST.md
+    { slug: 'r-cricket', name: 'r/Cricket', sport: 'cricket' }, { slug: 'r-cricketgames', name: 'r/CricketGames', sport: 'cricket' },
+    { slug: 'r-tennis', name: 'r/tennis', sport: 'tennis' }, { slug: 'r-10s', name: 'r/10s', sport: 'tennis' },
+    { slug: 'r-webgames', name: 'r/WebGames', sport: 'games' }, { slug: 'r-playmygame', name: 'r/playmygame', sport: 'games' },
+    { slug: 'r-indiegaming', name: 'r/IndieGaming', sport: 'games' }, { slug: 'r-indiedev', name: 'r/IndieDev', sport: 'games' },
+    // more cricket communities, approved by Nelson 2026-10-26 and checked on search sites (Reddit is blocked from the build
+    // machine): r/ipl about 760k members, r/IndiaCricket about 1.4M ("IndianCricket" could not be found), r/EnglandCricket about 31k.
+    // r/WTA was proposed but could not be confirmed, so it is not on the list
+    { slug: 'r-ipl', name: 'r/ipl', sport: 'cricket' }, { slug: 'r-indiacricket', name: 'r/IndiaCricket', sport: 'cricket' },
+    { slug: 'r-englandcricket', name: 'r/EnglandCricket', sport: 'cricket' },
+  ];
+  const ordinal = n => { const t = n % 100, u = n % 10; return n + (t > 10 && t < 14 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'); };
+  const clubs = {
+    LIST: CLUB_LIST, MAX: 3, SLUG: /^r-[a-z0-9_]{3,21}$/,
+    get: slug => CLUB_LIST.find(c => c.slug === String(slug || '').toLowerCase()) || null,
+    // the picker list: a search on the name, the game's sport first, then the rest in list order
+    find(text, sport) {
+      const s = String(text || '').toLowerCase().replace(/^\/?r\//, '').replace(/[^a-z0-9_]/g, '');
+      const hits = CLUB_LIST.filter(c => !s || c.slug.slice(2).includes(s));
+      return sport ? hits.filter(c => c.sport === sport).concat(hits.filter(c => c.sport !== sport)) : hits;
+    },
+    ordinal,
+    // the best club standing in a server answer ({ clubs: [{ slug, rank, total }] }): the best rank, then the bigger club.
+    // A club board of one player is no news, so it needs at least 2 players
+    best(res) { const cs = ((res && res.clubs) || []).filter(c => c.total > 1 && clubs.get(c.slug)); cs.sort((a, b) => a.rank - b.rank || b.total - a.total); return cs[0] || null; },
+    line: c => (c && clubs.get(c.slug) ? `${ordinal(c.rank)} in ${clubs.get(c.slug).name} today` : ''),
+  };
+
+  // ---- social: boards, the week, clubs, friends, links ----
+  function social(conn) {
+    const q = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    const be = conn.backend, keep = r => { if (r && r.mine) writeJSON(be, KEY.clubs, r.mine.filter(s => clubs.get(s))); return r; };
+    const X = {
+      // open clubs: the list with member counts ({ clubs, mine, max }). The player's slugs are kept on the device too (myClubs)
+      openClubs: () => conn.request('GET', '/open-clubs').then(keep),
+      myClubs: () => (readJSON(be, KEY.clubs, []) || []).filter(s => clubs.get(s)),
+      joinOpen: async (slug, via) => { await conn.identity.ensure(); return keep(await conn.request('POST', `/open-clubs/${encodeURIComponent(String(slug).toLowerCase())}`, { via: via || 'picker' })); },
+      leaveOpen: slug => conn.request('DELETE', `/open-clubs/${encodeURIComponent(String(slug).toLowerCase())}`).then(keep),
+      // today in each of the player's open clubs: { clubs: [{ slug, name, members, total, division, me, rows (the top 3) }] }
+      clubBoards: game => conn.request('GET', `/boards/${game}/clubs`),
+      // scope: 'today' | 'friends' | 'club' (with a group club code) | 'open' (with an open club slug: the top ten, verified only).
+      // division: Smash 'pro' | 'assisted' (default: your own)
+      board: (game, o) => conn.request('GET', `/boards/${game}?` + q(Object.assign({ scope: 'today' }, o || {}))),
+      week: o => conn.request('GET', '/week?' + q(o || {})),  // { game: 'smash' | 'sixes' | 'all', scope, club, week }
+      me: () => conn.request('GET', '/me'),
+      clubs: () => conn.request('GET', '/clubs'),
+      createClub: name => conn.request('POST', '/clubs', { name }),
+      joinClub: code => conn.request('POST', `/clubs/${encodeURIComponent(code.toUpperCase())}/join`, {}),
+      leaveClub: code => conn.request('DELETE', `/clubs/${encodeURIComponent(code.toUpperCase())}/members/me`),
+      friends: () => conn.request('GET', '/friends'),
+      addFriend: code => conn.request('POST', '/friends', { code }),
+      removeFriend: code => conn.request('DELETE', `/friends/${encodeURIComponent(code)}`),
+      // a link that makes the reader your friend (and optionally joins your club) when they open it
+      link(url, o) { const p = conn.identity.player(), u = new URL(url, 'https://x.invalid'); if (p && p.friendCode) u.searchParams.set('f', p.friendCode); if (o && o.club) u.searchParams.set('club', o.club); return u.host === 'x.invalid' ? u.pathname + u.search : u.toString(); },
+      // reads ?f= and ?club= from the page address, acts on them once, then removes them from the address bar.
+      // ?club=r-cricket joins an open club on the list (done.openClub; done.openClubFull when the player is in MAX already, so the
+      // page can offer a swap); ?club=ABC234 joins a group club; any other value does nothing
+      async acceptLinks(loc, hist) {
+        loc = loc || root.location; if (!loc) return {}; const u = new URL(loc.href), f = u.searchParams.get('f'), club = u.searchParams.get('club'), done = {};
+        if (!f && !club) return done;
+        await conn.identity.ensure();
+        if (f && conn.identity.player() && f !== conn.identity.player().friendCode) { try { done.friend = await X.addFriend(f); } catch (e) { done.friendError = e.message; } }
+        if (club && clubs.get(club)) {
+          try { done.openClub = await X.joinOpen(club, 'link'); } catch (e) { if (e.code === 'too_many_clubs') done.openClubFull = clubs.get(club); else done.clubError = e.message; }
+        } else if (club && /^[A-Za-z0-9]{6}$/.test(club)) { try { done.club = await X.joinClub(club); } catch (e) { done.clubError = e.message; } }
+        u.searchParams.delete('f'); u.searchParams.delete('club'); hist = hist || root.history; if (hist && hist.replaceState) hist.replaceState(null, '', u.pathname + u.search + u.hash);
+        return done;
+      },
+    };
+    return X;
+  }
+
+  // ---- access settings, shared by every game and the hub: reduce motion, larger text, high contrast ----
+  // Each follows the device (prefers-reduced-motion, a browser text size of 19 px or more, prefers-contrast) until the player
+  // picks On or Off. The page sets data-mms-motion, data-mms-text and data-mms-contrast on <html>; mm-studios.css keys on them.
+  // Presentation only: nothing here reaches a sim, so the daily is the same for every player. (From the Smash a11y work.)
+  const ACCESS = { motion: ['reduce', 'full'], text: ['large', 'normal'], contrast: ['high', 'normal'] };
+  const ACCESS_LEGACY = { motion: 'sm_motion', text: 'sm_text', contrast: 'sm_contrast' };
+  const access = {
+    keys: { motion: 'mms.access.motion', text: 'mms.access.text', contrast: 'mms.access.contrast' }, TEXT_SCALE: 1.25,
+    device(win) {
+      win = win || root; const mq = q => { try { return !!(win.matchMedia && win.matchMedia(q).matches); } catch (e) { return false; } };
+      let fs = 16; try { fs = parseFloat(win.getComputedStyle(win.document.documentElement).fontSize) || 16; } catch (e) { /* no DOM */ }
+      return { motion: mq('(prefers-reduced-motion: reduce)'), text: fs >= 19, contrast: mq('(prefers-contrast: more)') || mq('(forced-colors: active)') };
+    },
+    // the settings: the player's choice where there is one (the old Smash keys count once), else the device
+    read(be, dev) {
+      be = be || browserBackend(); const out = { chosen: {} };
+      for (const k of Object.keys(ACCESS)) {
+        let v = be(access.keys[k]); if (v == null && be(ACCESS_LEGACY[k]) != null) { v = be(ACCESS_LEGACY[k]); if (ACCESS[k].includes(v)) be(access.keys[k], v); }
+        out.chosen[k] = ACCESS[k].includes(v); out[k] = out.chosen[k] ? v === ACCESS[k][0] : !!(dev && dev[k]);
+      }
+      return { reduceMotion: out.motion, largeText: out.text, highContrast: out.contrast, chosen: out.chosen, textScale: out.text ? access.TEXT_SCALE : 1 };
+    },
+    // set(be, 'motion', true | false | null): null goes back to following the device
+    set(be, k, on) { be = be || browserBackend(); be(access.keys[k], on == null ? null : ACCESS[k][on ? 0 : 1]); },
+    apply(doc, P) {
+      const h = (doc || root.document).documentElement;
+      [['data-mms-motion', P.reduceMotion, 'reduce'], ['data-mms-text', P.largeText, 'large'], ['data-mms-contrast', P.highContrast, 'high']].forEach(([a, on, v]) => (on ? h.setAttribute(a, v) : h.removeAttribute(a)));
+      return P;
+    },
+    // read and apply in one call; a page calls it at load and after a change in its settings
+    init(o) { o = o || {}; return access.apply(o.doc, access.read(o.backend, access.device(o.win))); },
+    // WCAG 2.2 contrast, for tests and for checking a colour choice
+    hex: h => { const s = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16)); },
+    ratio(a, b) {
+      const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, lum = x => { const c = typeof x === 'string' ? access.hex(x) : x; return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); };
+      const p = lum(a), q = lum(b); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+    },
+    over: (fg, alpha, bg) => (typeof fg === 'string' ? access.hex(fg) : fg).map((v, i) => Math.round(v * alpha + (typeof bg === 'string' ? access.hex(bg) : bg)[i] * (1 - alpha))),
+  };
+
+  // ---- hand-over: move a player's device data from a game's old address to its new one (once, in the link's #fragment) ----
+  // The old address calls handover.go('https://mmstudios.games/smash/'); the new page calls handover.receive() at load.
+  // It moves the dailies, streaks and settings (mms.daily.*, mms.live.*, mms.carry.*, mms.access.* and the old sm_/ss_ keys),
+  // never the player id or the outbox, never overwrites a key the new address already has, and accepts a move only from a
+  // known old address. The #fragment never reaches a server.
+  const MOVE = 'mms-move=', MOVE_KEYS = /^(mms\.(daily|live|carry|access|guide|progress)\.|mms\.audio$|sm_|ss_)/, MERGE_KEYS = /^(mms\.daily\.|sm_daily$)/;
+  // (mms.migrated.* never moves: the new address runs its own one-time import of the old sm_/ss_ keys)
+  const OLD_ADDRESSES = ['https://scout-smash.vercel.app', 'https://scout-sixes.vercel.app'];
+  const b64 = s => (typeof btoa !== 'undefined' ? btoa(unescape(encodeURIComponent(s))) : Buffer.from(s, 'utf8').toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); return typeof atob !== 'undefined' ? decodeURIComponent(escape(atob(s))) : Buffer.from(s, 'base64').toString('utf8'); };
+  const handover = {
+    OLD_ADDRESSES,
+    pack(keys, get) { const out = {}; keys.filter(k => MOVE_KEYS.test(k)).forEach(k => { const v = get(k); if (v != null) out[k] = v; }); return out; },
+    link(target, data) { return target.split('#')[0] + '#' + MOVE + b64(JSON.stringify({ v: 1, data })); },
+    // on the old address: send the player on, with their data
+    go(target, o) {
+      o = o || {}; const ls = o.storage || root.localStorage, keys = []; try { for (let i = 0; i < ls.length; i++) keys.push(ls.key(i)); } catch (e) { /* no storage: move without data */ }
+      const url = handover.link(target, handover.pack(keys, k => { try { return ls.getItem(k); } catch (e) { return null; } }));
+      if (o.dryRun) return url; (o.location || root.location).replace(url); return url;
+    },
+    // on the new address: take the data once, keep what is already here, clean the address bar; returns { moved, kept } or null
+    receive(o) {
+      o = o || {}; const loc = o.location || root.location, be = o.backend || browserBackend(), from = o.referrer != null ? o.referrer : (root.document && root.document.referrer) || '';
+      const i = loc && loc.hash ? loc.hash.indexOf(MOVE) : -1; if (i < 0) return null;
+      const hist = o.history || root.history, clean = () => { if (hist && hist.replaceState) hist.replaceState(null, '', loc.pathname + loc.search); };
+      const devHost = /^(localhost|127\.0\.0\.1)$/.test((loc && loc.hostname) || ''), senders = (o.from || OLD_ADDRESSES).concat(devHost ? ['http://localhost:', 'http://127.0.0.1:'] : []);
+      const known = senders.some(a => from.indexOf(a) === 0);
+      if (!known) { clean(); return { moved: 0, kept: 0, refused: 'unknown sender' }; }
+      let msg; try { msg = JSON.parse(unb64(loc.hash.slice(i + MOVE.length))); } catch (e) { clean(); return { moved: 0, kept: 0, refused: 'unreadable' }; }
+      let moved = 0, kept = 0;
+      for (const [k, v] of Object.entries((msg && msg.data) || {})) {
+        if (!MOVE_KEYS.test(k) || typeof v !== 'string') continue;
+        const here = be(k);
+        if (here == null) { be(k, v); moved++; continue; }
+        // a map of dailies by day merges: the days played here stay as they are, the older days come in
+        if (MERGE_KEYS.test(k)) { try { const a = JSON.parse(here) || {}, b = JSON.parse(v) || {}; let n = 0; for (const d in b) if (!a[d]) { a[d] = b[d]; n++; } if (n) { be(k, JSON.stringify(a)); moved++; } else kept++; continue; } catch (e) { /* keep what is here */ } }
+        // a progress save merges with the progress module's own merge(); before that module has loaded, the old save waits in
+        // mms.pending.progress.<game> and the module merges it when it starts
+        if (/^mms\.progress\./.test(k)) {
+          const P = root.MMStudiosProgress;
+          if (P && P.merge) { try { be(k, JSON.stringify(P.merge(JSON.parse(here), JSON.parse(v)))); moved++; continue; } catch (e) { /* keep what is here */ } }
+          else { be('mms.pending.' + k.slice(4), v); moved++; continue; }
+        }
+        kept++;
+      }
+      clean(); return { moved, kept };
+    },
+  };
+
+  // ---- share text: MagicMarkets copy rules are checked, not just written down ----
+  const PROBLEMS = [[/\p{Extended_Pictographic}/u, 'emoji'], [/\u2014|&mdash;/, 'em dash'], [/\u2013|&ndash;/, 'en dash'], [/magic\s+markets/i, 'brand must be one word: MagicMarkets']];
+  const check = text => PROBLEMS.filter(([re]) => re.test(text)).map(([, why]) => why);
+  function strip(log, group, winner) { const g = group || 6, w = winner === undefined ? 0 : winner; let s = ''; log.forEach((x, i) => { if (i && i % g === 0) s += ' '; s += x === w ? '\u25A0' : '\u25A1'; }); return s; }
+  function shareText(o) {
+    const lines = [`${o.title} #${o.no} \u00B7 Daily ${o.mode}`, o.context, o.result, o.club, o.strip].filter(x => x != null && x !== '');
+    if (o.url) lines.push(o.url);
+    const text = lines.join('\n'), bad = check(text);
+    if (bad.length) throw new Error('share text breaks the copy rules: ' + bad.join(', '));
+    return text;
+  }
+  // the share text for any game's daily record, from the registry; adds the board line when the server answered, and the club
+  // line ("3rd in r/Cricket today") when the result is verified and ranks in one of the player's open clubs
+  function shareFor(gameId, rec, o) {
+    const g = Games.get(gameId), res = o && o.result;
+    const result = g.result(rec) + (res && res.total > 1 ? ` \u00B7 beat ${res.percentile}%` : '');
+    const club = res && res.status === 'verified' ? clubs.line(clubs.best(res)) : '';
+    return shareText({ title: g.name, no: rec.no, mode: g.mode, context: g.context(rec), result, club, strip: g.strip(rec), url: o && o.url });
+  }
+  function percentileLine(res, conn) {
+    if (!res && conn && conn.noApi) return 'Saved on this device. Boards are not in this build yet.';
+    if (!res) return 'Saved on this device. It goes on the board when you are back online.';
+    if (res.status === 'flagged') return 'Saved. This result is under review before it goes on the board.';
+    if (res.total <= 1) return 'First on the board today.';
+    return `You beat ${res.percentile}% of today's players. Rank ${res.rank} of ${res.total}.`;
+  }
+
+  const API = {
+    VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily,
+    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access, handover, clubs,
+    share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
+  };
+  root.MMStudios = API;
+  // a page reached from a game's old address takes the player's data now, before any game reads its storage
+  if (root.location && root.document) { try { API.handover.lastMove = handover.receive(); } catch (e) { API.handover.lastMove = null; } }
+  if (typeof module !== 'undefined') module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);

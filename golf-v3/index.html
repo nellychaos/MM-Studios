@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Scout Swing</title><meta name="theme-color" content="#0A0805"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="description" content="A daily round of golf with Scout. Skill swings, real courses. By MM Studios."><meta property="og:type" content="website"><meta property="og:title" content="Scout Swing"><meta property="og:description" content="A daily round of golf with Scout. By MM Studios."><meta property="og:url" content="https://mm-golf-preview.vercel.app/golf-v3/"><meta property="og:image" content="https://mm-golf-preview.vercel.app/golf-v3/icons/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://mm-golf-preview.vercel.app/golf-v3/icons/og.jpg"><script src="infra.js"></script>
+<style>
+@font-face{font-family:Barlow;src:url(../core/brand/fonts/BarlowCondensed-800.woff2) format('woff2');font-weight:800}
+@font-face{font-family:Barlow;src:url(../core/brand/fonts/BarlowCondensed-600.woff2) format('woff2');font-weight:600}
+@font-face{font-family:Serif;src:url(../core/brand/fonts/InstrumentSerif-400.woff2) format('woff2')}
+@font-face{font-family:Inter;src:url(../core/brand/fonts/Inter-600.woff2) format('woff2');font-weight:600}
+:root{--o:#FF5408;--k:#0A0805;--c:#F2EBE8;--plate:rgba(10,8,5,.8)}
+html,body{margin:0;height:100%;overflow:hidden;background:#0A0805;font:600 14px/1.3 Inter,system-ui,sans-serif;color:var(--c);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}button,.pl,#club,#club *{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#stage{position:fixed;inset:0;touch-action:none}#stage canvas{touch-action:none}#stage canvas{display:block;width:100%;height:100%}
+.pl{background:var(--plate);border-radius:12px;padding:8px 10px;backdrop-filter:blur(6px)}
+.bc{font-family:Barlow,system-ui;letter-spacing:.02em;text-transform:uppercase}
+button{font:800 16px Barlow,system-ui;letter-spacing:.03em;text-transform:uppercase;border:0;border-radius:12px;cursor:pointer;color:var(--k);background:var(--o);padding:12px 16px}
+button.ghost{background:#2a2622;color:var(--c)}
+#hud{position:fixed;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:none;gap:6px;pointer-events:none;align-items:stretch;z-index:3}body.play #hud{display:flex}
+#hud .pl{padding:5px 8px;border-radius:10px}
+#hud .h{flex:1;display:flex;gap:8px;align-items:center;min-width:0}#hNo{font:800 24px Barlow;color:var(--o)}#hud small{display:block;color:#cfc6bf;font-weight:600;font-size:11px}
+#hName{font:800 15px Barlow;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}#hud .sc{margin-left:auto;text-align:right;white-space:nowrap}#hStroke{font-size:13px}
+#wind{width:44px;text-align:center}#wind svg{width:18px;height:18px;display:block;margin:0 auto;transition:transform .3s}#wTxt{font:800 15px Barlow}#wind small{display:inline!important;margin-left:2px}
+#dist{display:none;text-align:center;min-width:44px}body.play.address #dist{display:block}#dist b{font:800 17px Barlow;display:block;white-space:nowrap}
+#bMap{display:none;pointer-events:auto;padding:0;width:40px;font-size:20px;border-radius:10px}body.play.address #bMap{display:block}body[data-mode=map] #bMap{background:var(--o);color:var(--k)}
+#pad{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));width:84px;padding:6px;box-sizing:border-box;display:none;flex-direction:column;align-items:center;gap:2px;z-index:3}body.play.address.full #pad{display:flex}
+#pad svg{width:66px;height:66px}#pad b{font:800 12px Barlow;text-transform:uppercase;text-align:center}#pad.locked{opacity:.5}
+#club{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:none;align-items:center;gap:4px;padding:6px;z-index:3}body.play.address #club{display:flex}
+#club>button{width:38px;height:52px;padding:0;background:#2a2622;color:var(--c);font-size:24px}#club .c{min-width:88px;text-align:center}#club .c b{display:block;font:800 17px Barlow;text-transform:uppercase}#club .c small{color:#cfc6bf;font-size:11px}
+#lie{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:2px}#lie i{width:10px;height:10px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.6)}#lie b{font:800 11px Barlow!important;display:inline!important;color:#cfc6bf}#lie small{font-size:11px;color:var(--o)!important}
+#tip{position:fixed;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 96px);transform:translateX(-50%);max-width:calc(100vw - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--plate);border-radius:999px;padding:6px 12px;font:800 13px Barlow;letter-spacing:.03em;text-transform:uppercase;pointer-events:none;opacity:0;transition:opacity .4s;z-index:3}#tip.on{opacity:1}body.flying #tip{opacity:0}
+#look{position:fixed;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 56px);height:10vh;display:none;touch-action:none}body.play.address #look{display:block}
+#coach{display:none!important}
+#fb{position:fixed;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 60px);text-align:center;pointer-events:none;opacity:0;transition:opacity .25s;z-index:2}#fb.on{opacity:1}#fb b{display:block;font:800 28px Barlow;text-transform:uppercase;text-shadow:0 2px 8px #000}#fb span{text-shadow:0 1px 4px #000;font-size:12px}
+#skip{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:none;z-index:3}
+#tapskip{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;display:none;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000;font:800 13px Barlow;text-transform:uppercase}body.flying #tapskip{display:block}
+.card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,90vw);max-height:86vh;overflow:auto;text-align:center;display:none;padding:18px;box-sizing:border-box}.card.on{display:block}
+.card h2{font:400 34px/1 Serif,serif;margin:4px 0 8px}.card table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}.card td{padding:4px 2px;border-bottom:1px solid rgba(255,255,255,.12)}.card td:last-child{text-align:right}
+.card .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 16px max(26px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(10,8,5,0) 30%,rgba(10,8,5,.85) 75%)}
+body.play #menu{display:none}#menu h1{font:400 56px/1 Serif,serif;margin:0}#menu h1 em{color:var(--o);font-style:italic}#menu p{margin:6px 0 14px;color:#cfc6bf;text-align:center;max-width:360px}
+#menu .b{display:flex;flex-direction:column;gap:8px;width:min(340px,90vw)}#menu .b button small{display:block;font:600 12px Inter;text-transform:none;letter-spacing:0;opacity:.8}
+#sky{font:800 12px Barlow;text-transform:uppercase;color:var(--o);margin-bottom:6px}
+#trace{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#swz{position:fixed;left:56%;right:max(8px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 136px);height:26vh;border:2px dashed rgba(255,255,255,.2);border-radius:20px;display:none;align-items:flex-end;justify-content:center;pointer-events:none;color:rgba(255,255,255,.4);font:800 16px Barlow;padding-bottom:8px;box-sizing:border-box}
+body.play.address.newc #swz{display:flex}body.play.address.newc[data-mode=putt] #swz span{visibility:hidden}body[data-mode=map] #swz{display:none!important}
+@media (orientation:landscape){#swz{left:62%;right:calc(max(8px,env(safe-area-inset-right)) + 200px);height:auto;top:calc(max(8px,env(safe-area-inset-top)) + 64px);bottom:max(10px,env(safe-area-inset-bottom))}#tip{bottom:max(14px,env(safe-area-inset-bottom));left:calc(max(8px,env(safe-area-inset-left)) + 96px);transform:none;max-width:calc(38vw - 100px)}}
+@media (orientation:landscape) and (max-height:500px){#swz{left:auto;width:150px;right:calc(max(8px,env(safe-area-inset-right)) + 196px)}}
+
+/* ---------- v4 front end (ui/ui.js) ---------- */
+#menu{display:none!important}
+#ui{position:fixed;inset:0;z-index:6;display:none;overflow:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-sizing:border-box;background:linear-gradient(180deg,rgba(10,8,5,.15) 0%,rgba(10,8,5,.55) 45%,rgba(10,8,5,.9) 100%)}
+#ui.on{display:flex;justify-content:center}#ui.s-pause,#ui.s-settings{background:rgba(10,8,5,.72);backdrop-filter:blur(4px)}
+#scr{width:min(400px,100%);display:flex;flex-direction:column;gap:12px;position:relative;margin:auto 0 0}
+#ui.s-title #scr{min-height:100%;justify-content:space-between}#ui.s-pause #scr{margin:auto 0}
+#scr h1{font:400 64px/1 Serif,serif;margin:12vh 0 0;text-align:center;text-shadow:0 2px 18px rgba(0,0,0,.5)}#scr h1 em{color:var(--o);font-style:italic}
+#scr h2{font:400 38px/1 Serif,serif;margin:0 0 4px;text-align:center}
+.stack{display:flex;flex-direction:column;gap:8px}.stack button small{display:block;font:600 12px Inter;text-transform:none;letter-spacing:0;opacity:.8}
+.row3{display:flex;gap:8px}.row3 button{flex:1;padding:10px 4px}.ic span{display:block;font-size:20px;line-height:1}.ic small{display:block;font:800 11px Barlow;margin-top:3px;opacity:.85}
+.bk{position:absolute;left:0;top:0;width:40px;height:40px;padding:0;font-size:24px;z-index:1}
+.cards{display:flex;flex-direction:column;gap:8px}
+.course,.set{background:var(--plate);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;cursor:pointer;border:2px solid transparent}.course b,.set b{font:800 18px Barlow;text-transform:uppercase;display:block}.course small,.set small{color:#cfc6bf;font-size:12px;text-transform:capitalize}
+.course .sw{width:52px;height:52px;border-radius:12px;flex:none}.holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;width:100%}.hb{padding:6px 0;font-size:15px;border-radius:8px}.hb small{display:block;font:600 9px Inter;opacity:.7}
+.set .mdl{width:96px;flex:none}.set .si{flex:1;min-width:0}.set.lock{opacity:.5;cursor:default}.set.lock .mdl{filter:grayscale(1) brightness(.6)}.eqb{font:800 14px Barlow;text-transform:uppercase;color:var(--o);width:36px;text-align:center}
+.st{display:flex;align-items:center;gap:6px;font-size:10px;color:#cfc6bf;margin-top:2px}.st span{width:52px}.st i{flex:1;height:4px;background:#2a2622;border-radius:2px;overflow:hidden}.st u{display:block;height:100%}
+.set-list .tg{display:flex;justify-content:space-between;align-items:center;text-align:left}.tg i{width:38px;height:22px;border-radius:11px;background:#47413b;position:relative;transition:.2s}.tg i:after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#cfc6bf;transition:.2s}.tg.on i{background:var(--o)}.tg.on i:after{left:19px;background:#fff}
+.seg span{display:flex;gap:2px}.seg em{font-style:normal;padding:2px 8px;border-radius:6px;opacity:.5}.seg em.on{background:var(--o);color:var(--k);opacity:1}
+.note{font-size:12px;color:#cfc6bf;text-align:center;margin:0}.how p{margin:0 0 10px;background:var(--plate);padding:10px;border-radius:12px}.how b{color:var(--o);font:800 15px Barlow;text-transform:uppercase;margin-right:6px}
+#bPause{pointer-events:auto;padding:0;width:40px;font-size:14px;border-radius:10px;flex:none}
+#bRetee{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px);width:44px;height:44px;padding:0;font-size:20px;display:none;z-index:3}body.play.practice.address #bRetee{display:block}
+#cSet{display:block;font:800 9px Barlow;letter-spacing:.06em;text-transform:uppercase;font-style:normal;margin-bottom:-2px}
+#tut{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 58px);transform:translateX(-50%);display:none;align-items:center;gap:8px;background:var(--plate);border-radius:999px;padding:4px 4px 4px 12px;z-index:4;max-width:calc(100vw - 24px);font:800 14px Barlow;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}#tut.on{display:flex}#tut.hid{display:none}
+#tut b{color:var(--o)}#tut span{overflow:hidden;text-overflow:ellipsis}#tut button{padding:6px 10px;font-size:12px;border-radius:999px}
+.card .big{font:800 64px/1 Barlow;margin:6px 0 0}.card .sub{margin:2px 0 10px;color:#cfc6bf}
+.sc-grid{display:grid;gap:3px;font-size:12px;align-items:center}.sc-grid span{padding:4px 0;text-align:center}.sc-grid span.bi{background:var(--o);color:var(--k);border-radius:50%;font-weight:800}.sc-grid span.bo{outline:1px solid rgba(255,255,255,.35);border-radius:3px}.sc-grid .gh{color:#8FC3FF}
+#card .row button{min-width:52px}
+html.lefty #pad{left:auto;right:max(8px,env(safe-area-inset-right))}html.lefty #club{right:auto;left:max(8px,env(safe-area-inset-left))}html.lefty #swz{left:max(8px,env(safe-area-inset-left));right:44%}html.lefty #bRetee{right:auto;left:max(8px,env(safe-area-inset-left))}
+@media (orientation:landscape){html.lefty #swz{right:62%;left:calc(max(8px,env(safe-area-inset-left)) + 200px)}#scr h1{margin-top:4vh}#ui.s-title #scr{width:min(560px,100%)}}
+@media (orientation:landscape) and (max-height:500px){html.lefty #swz{right:auto;width:150px;left:calc(max(8px,env(safe-area-inset-left)) + 196px)}#scr h1{font-size:48px}.course .sw{width:40px;height:40px}}
+</style><script src="ui/boot.js"></script></head><body>
+<script>window.__errs=[];addEventListener("error",e=>__errs.push(String(e.message)));addEventListener("unhandledrejection",e=>__errs.push(String(e.reason)));</script>
+<div id="stage"></div><canvas id="trace"></canvas><div id="swz"><span>&darr; &uarr;</span></div><div id="look" aria-label="Drag to look around"></div>
+<div id="menu"><div id="sky"></div><h1>Scout <em>Swing</em></h1><p id="mSub">Real holes. Three of them a day.</p>
+  <div class="b"><button id="bDaily">Daily round<small id="bDailySub">3 holes · about 3 minutes</small></button><button id="bWeek" class="ghost">Weekend 9<small>All nine holes in the pool</small></button>
+  <div style="display:flex;gap:8px"><button id="bHow" class="ghost" style="flex:1">How to play</button><button id="bSnd" class="ghost" style="flex:1">Sound on</button><button id="bMus" class="ghost" style="flex:1">Music on</button></div></div></div>
+<div id="hud"><div class="pl h"><span id="hNo">1</span><span style="min-width:0"><span id="hName">Hole</span><small id="hSub">Par 3</small></span><span class="sc"><b id="hStroke" class="bc">Shot 1</b><small id="hTot">E</small></span></div>
+  <div id="dist" class="pl"><b id="dPin">0 m</b><small>pin</small></div>
+  <div class="pl" id="wind"><svg viewBox="0 0 24 24" id="wArrow"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="#FF5408"/></svg><span id="wTxt">0</span><small>mph</small></div>
+  <button id="bMap" class="ghost" aria-label="Map">&#9638;</button></div>
+<button id="skip">Skip &rsaquo;</button>
+<div id="pad" class="pl"></div>
+<div id="club" class="pl"><button id="cPrev" aria-label="Shorter club">&lsaquo;</button><span class="c"><b id="cName">7 iron</b><small id="cCarry">140 m</small><span id="lie"><i id="lieSw"></i><b id="lieName">Fairway</b><small id="lieTip"></small></span></span><button id="cNext" aria-label="Longer club">&rsaquo;</button></div>
+<div id="tip" aria-live="polite"></div><div id="tapskip">Tap to skip</div>
+<div id="coach" class="pl"></div><div id="fb"></div><div id="tut"></div><div id="ui"><div id="scr"></div></div><div id="card" class="card pl"></div><div id="how" class="card pl"></div>
+<script src="../core/games.js"></script><script src="../core/mm-studios-core.js"></script><script src="sim.js"></script><script src="holes.js"></script><script src="swing.js"></script><script src="rules.js"></script>
+<script src="../golf/input.js"></script><script src="../golf/audio.js"></script>
+<script type="importmap">{"imports":{"three":"../golf/assets/vendor/three-0.170.0/build/three.module.min.js"}}</script>
+<script type="module" src="game.js"></script>
+<script type="module" src="ui/ui.js"></script>
+
+</body></html>

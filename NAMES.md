@@ -1,0 +1,152 @@
+# MM Studios names: players and kit in both games
+
+Nelson's rule (2026-10-21): "Ignore legal names issues, just make them unique, funny and not repetitive."
+
+This list replaces the legal brief (`LEGAL-NAMES.md`, now marked not needed). It covers every named player and every kit brand in Scout Sixes and Scout Smash. Check it with:
+
+```bash
+node tools/names-check.js --src ~/scout-games-sixes/sixes
+```
+
+The check fails when two names are the same, or when two names share a word. A brand may repeat on its own products (for example a bat and a ball of the same brand). It warns when the same pun stem (bun, hop, warren...) appears in more than two names, and when a listed name is no longer in the game's source files. The Smash opponents and racquets must match `smash/config.js` exactly.
+
+Sixes player names come from the `sixes` branch (worktree `~/scout-games-sixes`): `src/formats.js` (bowlers) and `src/ui/broadcast.js` (fielders). The kit names for both games (racquets, bats, balls) are in `smash/kit3d.js` on `main` (the venue session's kit renames, d83e30e). The Smash opponents are in `smash/config.js` and `core/games.js`.
+
+## Scout Smash
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| Tim Henmunch | opponent | Smash | |
+| Bjorn Boing | opponent | Smash | |
+| Martina Netratilova | opponent | Smash | |
+| Novak Jogovic | opponent | Smash | |
+| Pete Hopras | opponent | Smash | |
+| Steffi Grass | opponent | Smash | |
+| Andy Furry | opponent | Smash | |
+| Lleyton Chewitt | opponent | Smash | |
+| Cabbagehead Speed MP 100 | racquet | Smash | Cabbagehead |
+| Wilsnout Pro Stalk 97 | racquet | Smash | Wilsnout |
+| Rabbolat Pure Hare-o 100 | racquet | Smash | Rabbolat |
+| Prance Hyper Nibbler 110 | racquet | Smash | Prance |
+| SLAZENGRAZER | ball (grass) | Smash | SLAZENGRAZER |
+| DUNLOPEAR | ball (hard court) | Smash | DUNLOPEAR |
+| PENNE ARRABBIATA | ball (clay) | Smash | PENNE ARRABBIATA |
+
+## Scout Smash tour (PROGRESSION.md)
+
+The tour and its stops, from `smash/progress.js`. Each stop name is a joke about that opponent's line in `smash/config.js`.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| The Jumbo Ears Tour | tour | Smash | |
+| The Sandwich Invitational | tour stop | Smash | |
+| The Net Post Cup | tour stop | Smash | |
+| The Poker Face Trophy | tour stop | Smash | |
+| The Wrong Way Round Robin | tour stop | Smash | |
+| The Changeover Snack Masters | tour stop | Smash | |
+| The Woolly Hat Marathon | tour stop | Smash | |
+| The Yawning Grand Prix | tour stop | Smash | |
+| The Chompionships | tour final | Smash | |
+
+## Scout Sixes
+
+The player names below are from the `sixes` branch, commit a1387ea ("Sixes: unique, funny names", 2026-10-21). Some fielders keep one name in two positions (slip and first slip never share a field), so each player is listed once.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| Fred Truehutch | bowler | Sixes | |
+| Glenn McGrass | bowler | Sixes | |
+| Dale Burrow | bowler | Sixes | |
+| Muttiah Muralitwitch | bowler | Sixes | |
+| Saqlain Mustard | bowler (club off-spin, Intermediate) | Sixes | |
+| Ajantha Mendisnack | bowler (mystery spin, Elite) | Sixes | |
+| Shoaib Akhtail | bowler (bouncers, Advanced) | Sixes | |
+| Monty Parsnipsar | bowler (off-spin at Nether Snuffling) | Sixes | |
+| Jack Leachberry | bowler (club off-spin at Nether Snuffling) | Sixes | |
+| Malcolm Marshmallow | bowler (express at Bridgetown) | Sixes | |
+| Joel Garnip | bowler (swing quick at Bridgetown) | Sixes | |
+| Courtney Wallflower | bowler (bouncers at Bridgetown) | Sixes | |
+| Jasprit Binkrah | bowler | Sixes | |
+| Shane Lawn | bowler | Sixes | |
+| Anil Crumble | bowler | Sixes | |
+| Wasim Hakram | bowler | Sixes | |
+| Jimmy Andersprout | bowler | Sixes | |
+| Curtly Ambush | bowler | Sixes | |
+| Adam Gillettuce | fielder | Sixes | |
+| Mark Waughren | fielder | Sixes | |
+| Jonty Lopes | fielder | Sixes | |
+| Ricky Pawnting | fielder | Sixes | |
+| Kane Woolliamson | fielder | Sixes | |
+| Virat Kohlrabi | fielder | Sixes | |
+| Ben Strokes | fielder | Sixes | |
+| Brian Harea | fielder | Sixes | |
+| Mitchell Carrotson | fielder | Sixes | |
+| Jacques Kalelis | fielder | Sixes | |
+| Rahul Drowsid | fielder | Sixes | |
+| Graeme Swun | fielder | Sixes | |
+| Steve Smiff | fielder | Sixes | |
+| Paul Cottonwood | fielder | Sixes | |
+| Alastair Crunch | fielder | Sixes | |
+| Ian Bellyrub | fielder | Sixes | |
+| AB de Floppiers | fielder | Sixes | |
+| Herschelle Gnawbs | fielder | Sixes | |
+| Ravi Radisha | fielder | Sixes | |
+| Lenny Maxwhisker | fielder | Sixes | |
+| Merv Chews | fielder | Sixes | |
+| Joe Beetroot | fielder | Sixes | |
+| Chris Hayle | fielder | Sixes | |
+| MS Downy | fielder | Sixes | |
+| Babar Hazel | fielder | Sixes | |
+| Kevin Pietersniff | fielder | Sixes | |
+| David Warrener | fielder | Sixes | |
+| Andrew Flintfluff | fielder | Sixes | |
+| Jos Buttail | fielder | Sixes | |
+| Kieron Pawllard | fielder | Sixes | |
+| Shahid Afurdi | fielder | Sixes | |
+| KOOKALAUGHA Kahuna Carrot | bat | Sixes | KOOKALAUGHA |
+| GRAY-NUZZLES Scoop Thump | bat | Sixes | GRAY-NUZZLES |
+| MRB Big Dig | bat | Sixes | MRB |
+| BOOMERANG Turf red | ball (Melbourne) | Sixes | BOOMERANG |
+| BOOMERANG white | ball (Kolkata) | Sixes | BOOMERANG |
+| BUCKS red | ball (London NW8) | Sixes | BUCKS |
+| NETTLES | ball (nets) | Sixes | NETTLES |
+
+## Scout Sixes series (PROGRESSION.md section 7)
+
+The series, its fixtures and its titles, from `sixes/prototype/src/progress.js`.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| The Little Urn Series | series | Sixes | |
+| Throwdowns at dawn | fixture (London NW8) | Sixes | |
+| First morning | fixture (Nether Snuffling) | Sixes | |
+| Turning pitch | fixture (Kolkata) | Sixes | |
+| Swing and a prayer | fixture (London NW8) | Sixes | |
+| Dust bowl | fixture (Kolkata) | Sixes | |
+| The leg-spin riddle | fixture (Melbourne) | Sixes | |
+| Chin music | fixture (Bridgetown) | Sixes | |
+| The Boxing Day Brawl | fixture, the Super Over final (Melbourne) | Sixes | |
+| Machine breaker | title | Sixes | |
+| Keeper of the ashtray | title | Sixes | |
+
+## What the check finds (2026-10-21, after the renames)
+
+`node tools/names-check.js --src ~/scout-games-sixes/sixes` passes: 61 names, no two the same, no shared word, no pun stem in more than two names, and every name is in the game files.
+
+The renames that cleared the earlier problems:
+
+| Before | After | Why |
+|---|---|---|
+| Dusty Warren (Smash) | Dusty Moonballer | "Warren" was shared with Sixes |
+| Dusty Moonballer (Smash) | Tim Henmunch | Nelson's pick (2026-10-22): the legend must be clear at once |
+| Martina Navrabbitova (Smash) | Martina Netratilova | Nelson's pick (2026-10-22): a net joke for a serve-and-volley player; "rabbit" was a used stem |
+| Michael Chomp (Smash) | Novak Jogovic | Nelson's pick (2026-10-22): the victory jog |
+| Bunny Borg (Smash) | Bjorn Boing | the "bun" pun was in 13 names |
+| PENNY BUN (Smash clay ball) | PENNE ARRABBIATA | the "bun" pun |
+| Shane Warren (Sixes, bowler and fielder) | Shane Lawn (bowler), Merv Chews (fielder) | one name in two roles |
+| Glenn Maxwhisker (Sixes) | Lenny Maxwhisker | "Glenn" was shared with Glenn McGrass |
+| MRB Burrow Force (Sixes bat) | MRB Big Dig | "Burrow" was shared with Dale Burrow |
+| Hopaburra, Grey-Nibbles, BG (Sixes kit) | KOOKALAUGHA, GRAY-NUZZLES, BOOMERANG, BUCKS, NETTLES | the "hop" pun and a shared brand word |
+| 15 Sixes "bun" and "hop" players | for example Fred Truehutch, Jasprit Binkrah, Virat Kohlrabi, Jonty Lopes | the "bun" and "hop" puns |
+
+The Sixes names are committed on the `sixes` branch (a1387ea) and reach `main` when that branch merges. When any name changes, update its row here and run the check.

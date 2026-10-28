@@ -1,0 +1,12 @@
+{
+  "name": "Scout Golf",
+  "short_name": "Scout Golf",
+  "description": "Draw the line, Scout plays it. A daily round of three holes. Published by MM Studios.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0A0805",
+  "theme_color": "#0A0805",
+  "icons": []
+}

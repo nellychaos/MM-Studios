@@ -1,0 +1,1522 @@
+{
+ "deliveries": {
+  "machine @ aussie": {
+   "kind": "pace",
+   "kmh": 83,
+   "kmhMin": 83,
+   "kmhMax": 83,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": null,
+   "seamDeg": 0,
+   "seamDegP90": 0,
+   "turnDeg": null,
+   "bounceE": 0.65,
+   "keep": 0.94,
+   "tFront": 0.82,
+   "zStumpsMed": 0.63
+  },
+  "trundler @ aussie": {
+   "kind": "pace",
+   "kmh": 108,
+   "kmhMin": 92,
+   "kmhMax": 111,
+   "releaseZ": 2.1,
+   "swingCm": 26,
+   "driftCm": null,
+   "seamDeg": 0.33,
+   "seamDegP90": 0.61,
+   "turnDeg": null,
+   "bounceE": 0.68,
+   "keep": 0.93,
+   "tFront": 0.63,
+   "zStumpsMed": 0.64
+  },
+  "quick @ aussie": {
+   "kind": "pace",
+   "kmh": 133,
+   "kmhMin": 117,
+   "kmhMax": 138,
+   "releaseZ": 2.2,
+   "swingCm": 27,
+   "driftCm": null,
+   "seamDeg": 0.35,
+   "seamDegP90": 0.63,
+   "turnDeg": null,
+   "bounceE": 0.73,
+   "keep": 0.92,
+   "tFront": 0.52,
+   "zStumpsMed": 0.72
+  },
+  "offspin @ aussie": {
+   "kind": "spin",
+   "kmh": 79,
+   "kmhMin": 79,
+   "kmhMax": 79,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 26,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -10.9,
+    "arm": 2.6
+   },
+   "bounceE": 0.57,
+   "keep": 0.8,
+   "tFront": 0.88,
+   "zStumpsMed": 0.65
+  },
+  "clubspin @ aussie": {
+   "kind": "spin",
+   "kmh": 76,
+   "kmhMin": 76,
+   "kmhMax": 76,
+   "releaseZ": 1.95,
+   "swingCm": null,
+   "driftCm": 7,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -2.9,
+    "arm": 0.9
+   },
+   "bounceE": 0.59,
+   "keep": 0.83,
+   "tFront": 0.93,
+   "zStumpsMed": 0.7
+  },
+  "express @ aussie": {
+   "kind": "pace",
+   "kmh": 152,
+   "kmhMin": 129,
+   "kmhMax": 159,
+   "releaseZ": 2.3,
+   "swingCm": 26,
+   "driftCm": null,
+   "seamDeg": 0.25,
+   "seamDegP90": 0.47,
+   "turnDeg": null,
+   "bounceE": 0.78,
+   "keep": 0.93,
+   "tFront": 0.45,
+   "zStumpsMed": 0.77
+  },
+  "legspin @ aussie": {
+   "kind": "spin",
+   "kmh": 76,
+   "kmhMin": 76,
+   "kmhMax": 76,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 31,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "leg": 11,
+    "googly": -12.2,
+    "top": 1.6
+   },
+   "bounceE": 0.59,
+   "keep": 0.78,
+   "tFront": 0.93,
+   "zStumpsMed": 0.76
+  },
+  "mystery @ aussie": {
+   "kind": "spin",
+   "kmh": 94,
+   "kmhMin": 94,
+   "kmhMax": 94,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 6,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -3.3,
+    "carrom": 3.1,
+    "top": 0.2
+   },
+   "bounceE": 0.61,
+   "keep": 0.84,
+   "tFront": 0.75,
+   "zStumpsMed": 0.67
+  },
+  "bouncer @ aussie": {
+   "kind": "pace",
+   "kmh": 155,
+   "kmhMin": 132,
+   "kmhMax": 161,
+   "releaseZ": 2.3,
+   "swingCm": 20,
+   "driftCm": null,
+   "seamDeg": 0.36,
+   "seamDegP90": 0.65,
+   "turnDeg": null,
+   "bounceE": 0.85,
+   "keep": 0.94,
+   "tFront": 0.45,
+   "zStumpsMed": 1.91
+  },
+  "machine @ english": {
+   "kind": "pace",
+   "kmh": 83,
+   "kmhMin": 83,
+   "kmhMax": 83,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": null,
+   "seamDeg": 0,
+   "seamDegP90": 0,
+   "turnDeg": null,
+   "bounceE": 0.52,
+   "keep": 0.93,
+   "tFront": 0.82,
+   "zStumpsMed": 0.46
+  },
+  "trundler @ english": {
+   "kind": "pace",
+   "kmh": 108,
+   "kmhMin": 92,
+   "kmhMax": 111,
+   "releaseZ": 2.1,
+   "swingCm": 42,
+   "driftCm": null,
+   "seamDeg": 0.47,
+   "seamDegP90": 0.86,
+   "turnDeg": null,
+   "bounceE": 0.55,
+   "keep": 0.92,
+   "tFront": 0.63,
+   "zStumpsMed": 0.47
+  },
+  "quick @ english": {
+   "kind": "pace",
+   "kmh": 133,
+   "kmhMin": 117,
+   "kmhMax": 138,
+   "releaseZ": 2.2,
+   "swingCm": 44,
+   "driftCm": null,
+   "seamDeg": 0.49,
+   "seamDegP90": 0.9,
+   "turnDeg": null,
+   "bounceE": 0.59,
+   "keep": 0.91,
+   "tFront": 0.52,
+   "zStumpsMed": 0.57
+  },
+  "offspin @ english": {
+   "kind": "spin",
+   "kmh": 79,
+   "kmhMin": 79,
+   "kmhMax": 79,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 26,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -10.8,
+    "arm": 2.6
+   },
+   "bounceE": 0.46,
+   "keep": 0.76,
+   "tFront": 0.89,
+   "zStumpsMed": 0.47
+  },
+  "clubspin @ english": {
+   "kind": "spin",
+   "kmh": 76,
+   "kmhMin": 76,
+   "kmhMax": 76,
+   "releaseZ": 1.95,
+   "swingCm": null,
+   "driftCm": 7,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -2.8,
+    "arm": 0.8
+   },
+   "bounceE": 0.48,
+   "keep": 0.8,
+   "tFront": 0.93,
+   "zStumpsMed": 0.47
+  },
+  "express @ english": {
+   "kind": "pace",
+   "kmh": 152,
+   "kmhMin": 129,
+   "kmhMax": 159,
+   "releaseZ": 2.3,
+   "swingCm": 42,
+   "driftCm": null,
+   "seamDeg": 0.35,
+   "seamDegP90": 0.66,
+   "turnDeg": null,
+   "bounceE": 0.63,
+   "keep": 0.91,
+   "tFront": 0.45,
+   "zStumpsMed": 0.61
+  },
+  "legspin @ english": {
+   "kind": "spin",
+   "kmh": 76,
+   "kmhMin": 76,
+   "kmhMax": 76,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 31,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "leg": 10.9,
+    "googly": -12.1,
+    "top": 1.5
+   },
+   "bounceE": 0.48,
+   "keep": 0.74,
+   "tFront": 0.94,
+   "zStumpsMed": 0.54
+  },
+  "mystery @ english": {
+   "kind": "spin",
+   "kmh": 94,
+   "kmhMin": 94,
+   "kmhMax": 94,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 6,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -3.2,
+    "carrom": 3,
+    "top": 0.2
+   },
+   "bounceE": 0.49,
+   "keep": 0.81,
+   "tFront": 0.75,
+   "zStumpsMed": 0.49
+  },
+  "bouncer @ english": {
+   "kind": "pace",
+   "kmh": 155,
+   "kmhMin": 132,
+   "kmhMax": 161,
+   "releaseZ": 2.3,
+   "swingCm": 32,
+   "driftCm": null,
+   "seamDeg": 0.5,
+   "seamDegP90": 0.92,
+   "turnDeg": null,
+   "bounceE": 0.68,
+   "keep": 0.92,
+   "tFront": 0.45,
+   "zStumpsMed": 1.51
+  },
+  "machine @ subcontinent": {
+   "kind": "pace",
+   "kmh": 83,
+   "kmhMin": 83,
+   "kmhMax": 83,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": null,
+   "seamDeg": 0,
+   "seamDegP90": 0,
+   "turnDeg": null,
+   "bounceE": 0.48,
+   "keep": 0.91,
+   "tFront": 0.82,
+   "zStumpsMed": 0.41
+  },
+  "trundler @ subcontinent": {
+   "kind": "pace",
+   "kmh": 108,
+   "kmhMin": 92,
+   "kmhMax": 111,
+   "releaseZ": 2.1,
+   "swingCm": 20,
+   "driftCm": null,
+   "seamDeg": 0.21,
+   "seamDegP90": 0.38,
+   "turnDeg": null,
+   "bounceE": 0.51,
+   "keep": 0.9,
+   "tFront": 0.63,
+   "zStumpsMed": 0.43
+  },
+  "quick @ subcontinent": {
+   "kind": "pace",
+   "kmh": 133,
+   "kmhMin": 117,
+   "kmhMax": 138,
+   "releaseZ": 2.2,
+   "swingCm": 21,
+   "driftCm": null,
+   "seamDeg": 0.22,
+   "seamDegP90": 0.39,
+   "turnDeg": null,
+   "bounceE": 0.55,
+   "keep": 0.89,
+   "tFront": 0.52,
+   "zStumpsMed": 0.52
+  },
+  "offspin @ subcontinent": {
+   "kind": "spin",
+   "kmh": 79,
+   "kmhMin": 79,
+   "kmhMax": 79,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 26,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -19.3,
+    "arm": 4.8
+   },
+   "bounceE": 0.42,
+   "keep": 0.72,
+   "tFront": 0.9,
+   "zStumpsMed": 0.42
+  },
+  "clubspin @ subcontinent": {
+   "kind": "spin",
+   "kmh": 76,
+   "kmhMin": 76,
+   "kmhMax": 76,
+   "releaseZ": 1.95,
+   "swingCm": null,
+   "driftCm": 7,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -5.1,
+    "arm": 1.5
+   },
+   "bounceE": 0.44,
+   "keep": 0.75,
+   "tFront": 0.95,
+   "zStumpsMed": 0.4
+  },
+  "express @ subcontinent": {
+   "kind": "pace",
+   "kmh": 152,
+   "kmhMin": 129,
+   "kmhMax": 159,
+   "releaseZ": 2.3,
+   "swingCm": 20,
+   "driftCm": null,
+   "seamDeg": 0.15,
+   "seamDegP90": 0.29,
+   "turnDeg": null,
+   "bounceE": 0.58,
+   "keep": 0.89,
+   "tFront": 0.46,
+   "zStumpsMed": 0.57
+  },
+  "legspin @ subcontinent": {
+   "kind": "spin",
+   "kmh": 76,
+   "kmhMin": 76,
+   "kmhMax": 76,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 31,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "leg": 19.7,
+    "googly": -21.6,
+    "top": 2.9
+   },
+   "bounceE": 0.44,
+   "keep": 0.69,
+   "tFront": 0.95,
+   "zStumpsMed": 0.47
+  },
+  "mystery @ subcontinent": {
+   "kind": "spin",
+   "kmh": 94,
+   "kmhMin": 94,
+   "kmhMax": 94,
+   "releaseZ": 2,
+   "swingCm": null,
+   "driftCm": 5,
+   "seamDeg": null,
+   "seamDegP90": null,
+   "turnDeg": {
+    "off": -5.8,
+    "carrom": 5.4,
+    "top": 0.4
+   },
+   "bounceE": 0.46,
+   "keep": 0.76,
+   "tFront": 0.76,
+   "zStumpsMed": 0.43
+  },
+  "bouncer @ subcontinent": {
+   "kind": "pace",
+   "kmh": 155,
+   "kmhMin": 132,
+   "kmhMax": 161,
+   "releaseZ": 2.3,
+   "swingCm": 16,
+   "driftCm": null,
+   "seamDeg": 0.22,
+   "seamDegP90": 0.4,
+   "turnDeg": null,
+   "bounceE": 0.63,
+   "keep": 0.9,
+   "tFront": 0.45,
+   "zStumpsMed": 1.4
+  }
+ },
+ "lengths": {
+  "machine @ aussie": {
+   "full (0-3.5 m)": {
+    "n": 171,
+    "zStumps": 0.48,
+    "zFront": 0.29
+   },
+   "good (3.5-6 m)": {
+    "n": 395,
+    "zStumps": 0.66,
+    "zFront": 0.5
+   }
+  },
+  "trundler @ aussie": {
+   "full (0-3.5 m)": {
+    "n": 125,
+    "zStumps": 0.39,
+    "zFront": 0.22
+   },
+   "good (3.5-6 m)": {
+    "n": 368,
+    "zStumps": 0.66,
+    "zFront": 0.52
+   }
+  },
+  "quick @ aussie": {
+   "full (0-3.5 m)": {
+    "n": 106,
+    "zStumps": 0.36,
+    "zFront": 0.18
+   },
+   "good (3.5-6 m)": {
+    "n": 277,
+    "zStumps": 0.7,
+    "zFront": 0.54
+   },
+   "short (8-12 m)": {
+    "n": 179,
+    "zStumps": 1.67,
+    "zFront": 1.51
+   }
+  },
+  "express @ aussie": {
+   "full (0-3.5 m)": {
+    "n": 132,
+    "zStumps": 0.32,
+    "zFront": 0.14
+   },
+   "good (3.5-6 m)": {
+    "n": 270,
+    "zStumps": 0.75,
+    "zFront": 0.57
+   },
+   "back of a length (6-8 m)": {
+    "n": 68,
+    "zStumps": 0.96,
+    "zFront": 0.78
+   },
+   "short (8-12 m)": {
+    "n": 99,
+    "zStumps": 2.13,
+    "zFront": 1.93
+   }
+  },
+  "bouncer @ aussie": {
+   "full (0-3.5 m)": {
+    "n": 67,
+    "zStumps": 0.4,
+    "zFront": 0.21
+   },
+   "good (3.5-6 m)": {
+    "n": 149,
+    "zStumps": 0.83,
+    "zFront": 0.64
+   },
+   "back of a length (6-8 m)": {
+    "n": 22,
+    "zStumps": 1.01,
+    "zFront": 0.81
+   },
+   "short (8-12 m)": {
+    "n": 324,
+    "zStumps": 2.27,
+    "zFront": 2.04
+   }
+  },
+  "machine @ english": {
+   "full (0-3.5 m)": {
+    "n": 172,
+    "zStumps": 0.37,
+    "zFront": 0.24
+   },
+   "good (3.5-6 m)": {
+    "n": 381,
+    "zStumps": 0.47,
+    "zFront": 0.37
+   }
+  },
+  "trundler @ english": {
+   "full (0-3.5 m)": {
+    "n": 124,
+    "zStumps": 0.31,
+    "zFront": 0.18
+   },
+   "good (3.5-6 m)": {
+    "n": 295,
+    "zStumps": 0.5,
+    "zFront": 0.4
+   }
+  },
+  "quick @ english": {
+   "full (0-3.5 m)": {
+    "n": 107,
+    "zStumps": 0.28,
+    "zFront": 0.15
+   },
+   "good (3.5-6 m)": {
+    "n": 262,
+    "zStumps": 0.54,
+    "zFront": 0.42
+   },
+   "short (8-12 m)": {
+    "n": 179,
+    "zStumps": 1.26,
+    "zFront": 1.15
+   }
+  },
+  "express @ english": {
+   "full (0-3.5 m)": {
+    "n": 134,
+    "zStumps": 0.26,
+    "zFront": 0.12
+   },
+   "good (3.5-6 m)": {
+    "n": 260,
+    "zStumps": 0.59,
+    "zFront": 0.46
+   },
+   "back of a length (6-8 m)": {
+    "n": 68,
+    "zStumps": 0.75,
+    "zFront": 0.62
+   },
+   "short (8-12 m)": {
+    "n": 99,
+    "zStumps": 1.67,
+    "zFront": 1.52
+   }
+  },
+  "bouncer @ english": {
+   "full (0-3.5 m)": {
+    "n": 67,
+    "zStumps": 0.33,
+    "zFront": 0.17
+   },
+   "good (3.5-6 m)": {
+    "n": 140,
+    "zStumps": 0.67,
+    "zFront": 0.51
+   },
+   "back of a length (6-8 m)": {
+    "n": 22,
+    "zStumps": 0.79,
+    "zFront": 0.65
+   },
+   "short (8-12 m)": {
+    "n": 324,
+    "zStumps": 1.77,
+    "zFront": 1.6
+   }
+  },
+  "machine @ subcontinent": {
+   "full (0-3.5 m)": {
+    "n": 171,
+    "zStumps": 0.33,
+    "zFront": 0.22
+   },
+   "good (3.5-6 m)": {
+    "n": 386,
+    "zStumps": 0.42,
+    "zFront": 0.34
+   }
+  },
+  "trundler @ subcontinent": {
+   "full (0-3.5 m)": {
+    "n": 125,
+    "zStumps": 0.29,
+    "zFront": 0.16
+   },
+   "good (3.5-6 m)": {
+    "n": 299,
+    "zStumps": 0.45,
+    "zFront": 0.37
+   }
+  },
+  "quick @ subcontinent": {
+   "full (0-3.5 m)": {
+    "n": 106,
+    "zStumps": 0.26,
+    "zFront": 0.14
+   },
+   "good (3.5-6 m)": {
+    "n": 254,
+    "zStumps": 0.5,
+    "zFront": 0.39
+   },
+   "short (8-12 m)": {
+    "n": 179,
+    "zStumps": 1.15,
+    "zFront": 1.06
+   }
+  },
+  "express @ subcontinent": {
+   "full (0-3.5 m)": {
+    "n": 132,
+    "zStumps": 0.24,
+    "zFront": 0.11
+   },
+   "good (3.5-6 m)": {
+    "n": 252,
+    "zStumps": 0.55,
+    "zFront": 0.43
+   },
+   "back of a length (6-8 m)": {
+    "n": 68,
+    "zStumps": 0.7,
+    "zFront": 0.58
+   },
+   "short (8-12 m)": {
+    "n": 99,
+    "zStumps": 1.54,
+    "zFront": 1.4
+   }
+  },
+  "bouncer @ subcontinent": {
+   "full (0-3.5 m)": {
+    "n": 66,
+    "zStumps": 0.3,
+    "zFront": 0.16
+   },
+   "good (3.5-6 m)": {
+    "n": 139,
+    "zStumps": 0.61,
+    "zFront": 0.48
+   },
+   "back of a length (6-8 m)": {
+    "n": 22,
+    "zStumps": 0.74,
+    "zFront": 0.6
+   },
+   "short (8-12 m)": {
+    "n": 324,
+    "zStumps": 1.64,
+    "zFront": 1.48
+   }
+  }
+ },
+ "exit": {
+  "no assist": {
+   "fdef": {
+    "0": {
+     "kmh": 12,
+     "launch": -3,
+     "dir": -24,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 12,
+     "launch": -3,
+     "dir": 7,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 12,
+     "launch": -3,
+     "dir": 5,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    }
+   },
+   "bdef": {
+    "0": {
+     "kmh": 12,
+     "launch": -6,
+     "dir": -23,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 12,
+     "launch": -6,
+     "dir": 0,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 12,
+     "launch": -6,
+     "dir": -17,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    }
+   },
+   "straight": {
+    "0": {
+     "kmh": 147,
+     "launch": -2,
+     "dir": 4,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 86,
+     "launch": -4,
+     "dir": 20,
+     "how": "fielded by mid-off",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 86,
+     "launch": -4,
+     "dir": -14,
+     "how": "fielded by mid-on",
+     "contact": "mistimed"
+    }
+   },
+   "cover": {
+    "0": {
+     "kmh": 136,
+     "launch": -2,
+     "dir": 54,
+     "how": "fielded by cover",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 70,
+     "launch": -2,
+     "dir": 72,
+     "how": "fielded by cover",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 81,
+     "launch": -3,
+     "dir": 39,
+     "how": "FOUR",
+     "contact": "mistimed"
+    }
+   },
+   "ondrive": {
+    "0": {
+     "kmh": 137,
+     "launch": -2,
+     "dir": -28,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 82,
+     "launch": -4,
+     "dir": -11,
+     "how": "fielded by mid-on",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 77,
+     "launch": -3,
+     "dir": -45,
+     "how": "fielded by mid-on",
+     "contact": "mistimed"
+    }
+   },
+   "flick": {
+    "0": {
+     "kmh": 76,
+     "launch": -1,
+     "dir": -77,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 51,
+     "launch": -3,
+     "dir": -65,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 38,
+     "launch": 1,
+     "dir": -99,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    }
+   },
+   "bpunch": {
+    "0": {
+     "kmh": 109,
+     "launch": -3,
+     "dir": 32,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 67,
+     "launch": -4,
+     "dir": 50,
+     "how": "fielded by cover",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 73,
+     "launch": -5,
+     "dir": 18,
+     "how": "fielded by mid-off",
+     "contact": "SWEET"
+    }
+   },
+   "cut": {
+    "0": {
+     "kmh": 108,
+     "launch": 1,
+     "dir": 104,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 43,
+     "launch": 3,
+     "dir": 113,
+     "how": "fielded by gully",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 58,
+     "launch": 0,
+     "dir": 93,
+     "how": "fielded by point",
+     "contact": "mistimed"
+    }
+   },
+   "latecut": {
+    "0": {
+     "kmh": 70,
+     "launch": 3,
+     "dir": 131,
+     "how": "fielded by gully",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 36,
+     "launch": 3,
+     "dir": 145,
+     "how": "fielded by second slip",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 37,
+     "launch": 3,
+     "dir": 117,
+     "how": "fielded by gully",
+     "contact": "SWEET"
+    }
+   },
+   "fcut": {
+    "0": {
+     "kmh": 105,
+     "launch": 10,
+     "dir": 90,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 44,
+     "launch": 12,
+     "dir": 114,
+     "how": "fielded by point",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 59,
+     "launch": 10,
+     "dir": 80,
+     "how": "fielded by point",
+     "contact": "mistimed"
+    }
+   },
+   "pull": {
+    "0": {
+     "kmh": 84,
+     "launch": 1,
+     "dir": -90,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 24,
+     "launch": 0,
+     "dir": -92,
+     "how": "fielded by square leg",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 86,
+     "launch": 2,
+     "dir": -106,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    }
+   },
+   "hook": {
+    "0": {
+     "kmh": 79,
+     "launch": 3,
+     "dir": -115,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 21,
+     "launch": 4,
+     "dir": -123,
+     "how": "fielded by keeper",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 82,
+     "launch": 3,
+     "dir": -130,
+     "how": "FOUR",
+     "contact": "SWEET"
+    }
+   },
+   "loftdrive": {
+    "0": {
+     "kmh": 162,
+     "launch": 40,
+     "dir": 5,
+     "how": "SIX",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 95,
+     "launch": 41,
+     "dir": 21,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 96,
+     "launch": 41,
+     "dir": -10,
+     "how": "FOUR",
+     "contact": "SWEET"
+    }
+   },
+   "glance": {
+    "0": {
+     "kmh": 91,
+     "launch": 0,
+     "dir": -137,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 84,
+     "launch": -1,
+     "dir": -134,
+     "how": "FOUR",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 89,
+     "launch": 2,
+     "dir": -153,
+     "how": "fielded by fine leg",
+     "contact": "SWEET"
+    }
+   },
+   "slog": {
+    "0": {
+     "kmh": 131,
+     "launch": 40,
+     "dir": 58,
+     "how": "SIX",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 70,
+     "launch": 40,
+     "dir": 78,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 81,
+     "launch": 41,
+     "dir": 46,
+     "how": "FOUR",
+     "contact": "SWEET"
+    }
+   }
+  },
+  "Hints": {
+   "fdef": {
+    "0": {
+     "kmh": 12,
+     "launch": -3,
+     "dir": -24,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 12,
+     "launch": -3,
+     "dir": 7,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 12,
+     "launch": -3,
+     "dir": 5,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    }
+   },
+   "bdef": {
+    "0": {
+     "kmh": 12,
+     "launch": -6,
+     "dir": -23,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 12,
+     "launch": -6,
+     "dir": 0,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 12,
+     "launch": -6,
+     "dir": -17,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    }
+   },
+   "straight": {
+    "0": {
+     "kmh": 147,
+     "launch": -2,
+     "dir": 4,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 116,
+     "launch": -3,
+     "dir": 14,
+     "how": "fielded by mid-off",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 116,
+     "launch": -3,
+     "dir": -8,
+     "how": "fielded by mid-on",
+     "contact": "SWEET"
+    }
+   },
+   "cover": {
+    "0": {
+     "kmh": 136,
+     "launch": -2,
+     "dir": 54,
+     "how": "fielded by cover",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 101,
+     "launch": -2,
+     "dir": 65,
+     "how": "fielded by cover",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 109,
+     "launch": -2,
+     "dir": 43,
+     "how": "FOUR",
+     "contact": "SWEET"
+    }
+   },
+   "ondrive": {
+    "0": {
+     "kmh": 137,
+     "launch": -2,
+     "dir": -27,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 109,
+     "launch": -3,
+     "dir": -16,
+     "how": "fielded by mid-on",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 106,
+     "launch": -3,
+     "dir": -39,
+     "how": "FOUR",
+     "contact": "SWEET"
+    }
+   },
+   "flick": {
+    "0": {
+     "kmh": 76,
+     "launch": -1,
+     "dir": -76,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 65,
+     "launch": -2,
+     "dir": -67,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 55,
+     "launch": 0,
+     "dir": -89,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    }
+   },
+   "bpunch": {
+    "0": {
+     "kmh": 112,
+     "launch": -3,
+     "dir": 32,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 90,
+     "launch": -3,
+     "dir": 44,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 95,
+     "launch": -4,
+     "dir": 22,
+     "how": "fielded by mid-off",
+     "contact": "SWEET"
+    }
+   },
+   "cut": {
+    "0": {
+     "kmh": 109,
+     "launch": 1,
+     "dir": 103,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 75,
+     "launch": 2,
+     "dir": 115,
+     "how": "fielded by gully",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 85,
+     "launch": 0,
+     "dir": 93,
+     "how": "fielded by point",
+     "contact": "SWEET"
+    }
+   },
+   "latecut": {
+    "0": {
+     "kmh": 70,
+     "launch": 3,
+     "dir": 130,
+     "how": "fielded by gully",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 53,
+     "launch": 3,
+     "dir": 140,
+     "how": "fielded by second slip",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 53,
+     "launch": 3,
+     "dir": 120,
+     "how": "fielded by gully",
+     "contact": "SWEET"
+    }
+   },
+   "fcut": {
+    "0": {
+     "kmh": 105,
+     "launch": 10,
+     "dir": 92,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 72,
+     "launch": 11,
+     "dir": 106,
+     "how": "fielded by gully",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 82,
+     "launch": 10,
+     "dir": 83,
+     "how": "CAUGHT (point)",
+     "contact": "SWEET"
+    }
+   },
+   "pull": {
+    "0": {
+     "kmh": 95,
+     "launch": 2,
+     "dir": -94,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 54,
+     "launch": 1,
+     "dir": -89,
+     "how": "fielded by square leg",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 96,
+     "launch": 2,
+     "dir": -105,
+     "how": "fielded by square leg",
+     "contact": "SWEET"
+    }
+   },
+   "hook": {
+    "0": {
+     "kmh": 90,
+     "launch": 3,
+     "dir": -119,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 49,
+     "launch": 3,
+     "dir": -115,
+     "how": "fielded by square leg",
+     "contact": "mistimed"
+    },
+    "-30": {
+     "kmh": 91,
+     "launch": 3,
+     "dir": -129,
+     "how": "FOUR",
+     "contact": "SWEET"
+    }
+   },
+   "loftdrive": {
+    "0": {
+     "kmh": 162,
+     "launch": 40,
+     "dir": 5,
+     "how": "SIX",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 128,
+     "launch": 40,
+     "dir": 16,
+     "how": "SIX",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 129,
+     "launch": 40,
+     "dir": -5,
+     "how": "SIX",
+     "contact": "SWEET"
+    }
+   },
+   "glance": {
+    "0": {
+     "kmh": 91,
+     "launch": 0,
+     "dir": -137,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 86,
+     "launch": -1,
+     "dir": -131,
+     "how": "FOUR",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 90,
+     "launch": 2,
+     "dir": -150,
+     "how": "fielded by fine leg",
+     "contact": "SWEET"
+    }
+   },
+   "slog": {
+    "0": {
+     "kmh": 131,
+     "launch": 40,
+     "dir": 58,
+     "how": "SIX",
+     "contact": "SWEET"
+    },
+    "30": {
+     "kmh": 99,
+     "launch": 40,
+     "dir": 70,
+     "how": "SIX",
+     "contact": "SWEET"
+    },
+    "-30": {
+     "kmh": 107,
+     "launch": 40,
+     "dir": 49,
+     "how": "SIX",
+     "contact": "SWEET"
+    }
+   }
+  }
+ },
+ "six": {
+  "boundaryR": 60,
+  "20 deg": {
+   "kmh": 124,
+   "ms": 34.4
+  },
+  "30 deg": {
+   "kmh": 107,
+   "ms": 29.8
+  },
+  "40 deg": {
+   "kmh": 101,
+   "ms": 28.2
+  },
+  "50 deg": {
+   "kmh": 102,
+   "ms": 28.5
+  },
+  "loftdrive": {
+   "kmh": 162,
+   "launch": 40,
+   "how": "SIX",
+   "maxZ": 41
+  },
+  "slog": {
+   "kmh": 131,
+   "launch": 40,
+   "how": "SIX",
+   "maxZ": 27.9
+  }
+ },
+ "timing": {
+  "beginner": {
+   "level": 1.6,
+   "sigmaMs": 87.8,
+   "halfSpeedMs": 73.1,
+   "missMs": 224,
+   "ringGreenMs": null
+  },
+  "intermediate": {
+   "level": 0.6,
+   "sigmaMs": 55.4,
+   "halfSpeedMs": 46.2,
+   "missMs": 140,
+   "ringGreenMs": null
+  },
+  "advanced": {
+   "level": 0.35,
+   "sigmaMs": 47.3,
+   "halfSpeedMs": 39.4,
+   "missMs": 140,
+   "ringGreenMs": null
+  },
+  "elite": {
+   "level": 0.1,
+   "sigmaMs": 39.2,
+   "halfSpeedMs": 32.7,
+   "missMs": 140,
+   "ringGreenMs": null
+  },
+  "swingMs": {
+   "hopaburra": {
+    "at05": 269,
+    "ringAt05": 270
+   },
+   "greynibbles": {
+    "at05": 246,
+    "ringAt05": 270
+   },
+   "mrb": {
+    "at05": 299,
+    "ringAt05": 270
+   }
+  },
+  "perfectMs": 15,
+  "faceDegPer10ms": 4.8
+ },
+ "frameRate": {
+  "30": {
+   "meanMs": -18.7,
+   "addedSdMs": 9.6
+  },
+  "45": {
+   "meanMs": -13.5,
+   "addedSdMs": 6.2
+  },
+  "60": {
+   "meanMs": -10.3,
+   "addedSdMs": 5.6
+  }
+ }
+}

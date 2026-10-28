@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MM Studios parts</title>
+<link rel="stylesheet" href="brand/mm-studios.css">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #2f3a2a; }
+  body { padding: 16px; }
+</style>
+</head>
+<body>
+<!-- A reference page for the shared parts in mm-studios.css and mm-studios-ui.js. Local only (in .vercelignore). -->
+<div class="mms mms-hudb on" id="hudb"></div>
+<div class="mms" style="position:fixed;top:12px;left:12px;z-index:4"><div class="mms-bug"><div class="mms-bug__rows"><div class="mms-bug__row"><span class="mms-bug__name mms-bug__name--scout">Scout</span><span class="mms-bug__done mms-bug__done--won">6</span><b>3</b></div><div class="mms-bug__row"><span class="mms-bug__name">Steffi Grass</span><span class="mms-bug__done">4</span><b>2</b></div></div><div class="mms-bug__score"><span>40</span><span>15</span></div></div><br><span class="mms-bug__tag mms-bug__tag--scout">Break point Scout</span></div>
+<main class="mms mms-col" id="col" style="padding-top:96px"></main>
+<script src="games.js"></script>
+<script src="mm-studios-core.js"></script>
+<script src="mm-studios-ui.js"></script>
+<script src="mm-studios-guide.js"></script>
+<script>
+(function () {
+  const UI = MMStudiosUI, col = document.getElementById('col');
+  let step = 1;
+  function draw() {
+    col.innerHTML = '';
+    col.append(UI.head({ kicker: 'Kit and match', title: 'Choose a racquet', onBack: () => UI.toast('Back') }));
+    col.append(UI.steps({ count: 4, current: step, names: ['Opponent', 'Racquet', 'Strings', 'Format'], onStep: i => { step = i; draw(); } }));
+    const box = document.createElement('div'); col.append(box);
+    UI.options(box, { label: 'Racquet', value: 'b', onChange: id => UI.toast('Chose ' + id), items: [
+      { id: 'a', title: 'Cabbagehead Speed MP 100', meta: '300 g · 16x19', desc: 'Easy power and spin. The all-rounder.', right: 'Power' },
+      { id: 'b', title: 'Wilsnout Pro Stalk 97', meta: '315 g · 16x19', desc: 'Heavy and head-light.', badge: 'Pro pick' },
+      { id: 'c', title: 'Drill: deep topspin', meta: 'Best 7 of 10', html: UI.stars(2).outerHTML },
+      { id: 'd', title: 'Locked drill', meta: 'Finish the drill above first', disabled: true },
+    ] });
+    col.append(UI.el(`<div class="mms-list"><div class="mms-prow"><span>Format</span><div class="mms-tabs" role="tablist"><button class="mms-tab" role="tab" aria-selected="true">Tiebreak</button><button class="mms-tab" role="tab" aria-selected="false">Set</button></div></div><div class="mms-prow"><span>Best</span>${UI.stars(3, 3).outerHTML}</div></div>`));
+    col.append(UI.el('<section class="mms-plate"><p class="mms-kicker">How to play</p><div class="mms-keys" style="margin-top:12px"><span><kbd class="mms-key">W</kbd><kbd class="mms-key">S</kbd></span><span>Step in, drop back</span><span><kbd class="mms-key">Space</kbd></span><span>Toss and serve</span></div></section>'));
+    col.append(UI.el('<div class="mms-row" style="justify-content:center">' + UI.stars(1, 3, true).outerHTML + '</div>'));
+    col.append(UI.el('<button class="mms-btn" id="lift">Toast above a bottom prompt</button>'));
+    document.getElementById('lift').onclick = () => { document.documentElement.style.setProperty('--mms-toast-bottom', '120px'); UI.toast('This toast sits 120 px up'); };
+  }
+  // daily stats: tiles and a calendar from a store (here a made-up week on a test backend)
+  (async () => { const be = MMStudios.memoryBackend(), S = MMStudios.localStore({ game: 'smash', backend: be }), t = MMStudios.dateKey();
+    for (let i = 9; i >= 0; i--) if (i !== 4) await S.save({ key: MMStudios.addDays(t, -i), won: i % 3 !== 1, abandoned: i === 7, score: i % 3 !== 1 ? [7, 4] : [5, 7], log: [0], stats: { errors: 2 } });
+    const st = S.stats(t), box = UI.el('<section class="mms-plate" style="display:flex;flex-direction:column;gap:12px"><p class="mms-kicker">Your dailies</p></section>');
+    box.append(UI.statTiles([[st.played, 'Played'], [st.rate + '%', 'Won'], [st.current, 'Day streak']]), UI.calendar(st.cal, { game: 'smash', today: t })); col.append(box); })();
+  // the guided first match: a step card and a ghost swipe on a canvas (mm-studios-guide.js)
+  const Gd = MMStudiosGuide, gc = document.createElement('canvas'); gc.width = 340; gc.height = 160; gc.style.cssText = 'width:100%;max-width:340px;border-radius:14px;background:#24301f';
+  const gcard = Gd.card({ parent: document.body, onSkip: () => UI.toast('Skipped') });
+  gcard.set({ kicker: 'First match \u00B7 step 2 of 6', title: 'Swipe up to hit', text: 'Start the swipe as the ball bounces.', marks: [true, false, false], goal: 'Hit 3 balls back' });
+  gcard.place(innerHeight - 190, 10, Math.min(420, innerWidth - 20)); gcard.show(true);
+  const tick = () => { const x = gc.getContext('2d'), s = performance.now() / 1000; x.clearRect(0, 0, 340, 160); Gd.ghost.swipe(x, 170, 130, 230, 40, s); Gd.ghost.caption(x, 170, 20, 'Swipe up'); requestAnimationFrame(tick); };
+  setTimeout(() => { col.append(gc); tick(); }, 0);
+  document.getElementById('hudb').innerHTML = ['camera', 'sound', 'menu'].map(n => `<button aria-label="${n}">${UI.icon(n)}</button>`).join('');
+  draw();
+})();
+</script>
+</body>
+</html>

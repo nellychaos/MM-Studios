@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scout Golf hole editor</title>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #1d1b19; color: #F2EBE8; display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; }
+  canvas { background: #2c5a2a; border-radius: 8px; touch-action: none; max-width: 100%; }
+  .side { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 8px; }
+  textarea { width: 100%; height: 340px; background: #111; color: #ddd; font: 12px monospace; border-radius: 6px; border: 1px solid #444; }
+  button, select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid #555; background: #333; color: #F2EBE8; }
+  button.on { background: #FF5408; border-color: #FF5408; } #out { color: #cfc; white-space: pre-wrap; }
+</style></head><body>
+<canvas id="cv" width="420" height="720"></canvas>
+<div class="side">
+  <div><select id="pick"></select> <button id="load">Load</button> <button id="play">Play it</button> <button id="check">Check par (solver)</button></div>
+  <div>Drag: <button data-m="tee" class="on">Tee</button> <button data-m="cup">Cup</button> <button data-m="wall">Add wall (drag)</button> <button data-m="post">Add tree</button> <button id="undo">Remove last wall</button></div>
+  <div>Par <input id="par" type="number" min="1" max="6" style="width:50px"></div>
+  <textarea id="json" spellcheck="false"></textarea>
+  <div><button id="apply">Apply the JSON</button> The JSON is the same shape as golf/holes.js. Copy it into holes.js to add a hole.</div>
+  <div id="out"></div>
+</div>
+<script src="flight.js"></script><script src="holes.js"></script><script src="solver.js"></script>
+<script>
+const L = MMFlight, $ = id => document.getElementById(id), cv = $('cv'), x = cv.getContext('2d'); let H = null, mode = 'tee', drag = null;
+GolfHoles.list.forEach(h => $('pick').append(new Option(h.name, h.id)));
+const sc = () => Math.min(cv.width / H.size[0], cv.height / H.size[1]), toC = e => { const r = cv.getBoundingClientRect(), k = sc() * r.width / cv.width; return [Math.round((e.clientX - r.left) / k * 10) / 10, Math.round((H.size[1] - (e.clientY - r.top) / k) * 10) / 10]; };
+const COL = { fairway: '#4f8f3c', green: '#7cc35a', sand: '#e2cf96', water: '#3f86b8' };
+function draw() { const k = sc(), C = L.course(H); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#2c5a2a'; x.fillRect(0, 0, cv.width, cv.height); x.setTransform(k, 0, 0, -k, 0, H.size[1] * k);
+  const step = .5; for (let yy = 0; yy < H.size[1]; yy += step) for (let xx = 0; xx < H.size[0]; xx += step) { const t = L.surfaceAt(C, [xx + step / 2, yy + step / 2]); if (COL[t]) { x.fillStyle = COL[t]; x.fillRect(xx, yy, step + .02, step + .02); } }
+  x.strokeStyle = '#d9b98a'; x.lineWidth = .35; (H.walls || []).forEach(w => { x.beginPath(); x.moveTo(w[0], w[1]); x.lineTo(w[2], w[3]); x.stroke(); });
+  x.fillStyle = '#1e3a1a'; (H.posts || []).forEach(p => { x.beginPath(); x.arc(p[0], p[1], p[2] || .5, 0, 7); x.fill(); });
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(H.tee[0], H.tee[1], .4, 0, 7); x.fill(); x.fillStyle = '#000'; x.beginPath(); x.arc(H.cup[0], H.cup[1], .35, 0, 7); x.fill(); x.fillStyle = '#FF5408'; x.fillRect(H.cup[0], H.cup[1] + 1, .9, .6);
+  if (drag && drag.w) { x.strokeStyle = '#FF5408'; x.beginPath(); x.moveTo(drag.w[0], drag.w[1]); x.lineTo(drag.w[2], drag.w[3]); x.stroke(); }
+  $('json').value = JSON.stringify(H, null, 1); $('par').value = H.par; }
+function load(id) { H = JSON.parse(JSON.stringify(GolfHoles.byId(id))); H.id = 'custom'; draw(); }
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; document.querySelectorAll('[data-m]').forEach(c => c.classList.toggle('on', c === b)); });
+cv.onpointerdown = e => { const p = toC(e); cv.setPointerCapture(e.pointerId); if (mode === 'wall') drag = { w: [p[0], p[1], p[0], p[1]] }; else if (mode === 'post') { (H.posts = H.posts || []).push([p[0], p[1], .6]); draw(); } else { drag = { m: mode }; H[mode] = p; draw(); } };
+cv.onpointermove = e => { if (!drag) return; const p = toC(e); if (drag.w) { drag.w[2] = p[0]; drag.w[3] = p[1]; } else H[drag.m] = p; draw(); };
+cv.onpointerup = () => { if (drag && drag.w && Math.hypot(drag.w[2] - drag.w[0], drag.w[3] - drag.w[1]) > .5) (H.walls = H.walls || []).push(drag.w); drag = null; draw(); };
+$('undo').onclick = () => { (H.walls || []).pop(); draw(); };
+$('par').onchange = () => { H.par = +$('par').value; draw(); };
+$('apply').onclick = () => { try { H = JSON.parse($('json').value); draw(); $('out').textContent = 'Applied.'; } catch (e) { $('out').textContent = 'The JSON has an error: ' + e.message; } };
+$('load').onclick = () => load($('pick').value);
+$('play').onclick = () => { localStorage.setItem('golf_custom', JSON.stringify(H)); location.href = 'index.html?hole=custom'; };
+$('check').onclick = () => { $('out').textContent = 'Solving...'; setTimeout(() => { const r = GolfSolver.playGreedy(H, { seed: 1, wind: [0, 0] }); $('out').textContent = r ? `Solver (a perfect golfer, still air): ${r.strokes} strokes (par ${H.par}). ${r.strokes <= H.par ? 'Solvable within par. Real golfers take about one more.' : 'Not solved within par: open the route or move the tee.'}` : 'The solver found no way to the cup.'; }, 30); };
+load(GolfHoles.list[0].id);
+</script></body></html>

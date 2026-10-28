@@ -1,0 +1,43 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Sixes clip bench</title>
+<base href="/sixes/prototype/">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script></head><body>
+<script type="module">
+// Sixes batting clips (the shared Scout rig, drawn at 1.45x like the game): the bat's sweet spot against the clip's stored contact point at
+// the contact frame, and how fast the sweet spot moves around contact (metres per 10 ms of clip time). app3d.js updateBatter puts the
+// clip's contact frame on the swing's ideal moment, so on the real contact tick the clip is off by (actual - ideal) x pre / dur seconds.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ScoutRuntime } from './assets/scout/runtime/scout_rig.js';
+const meta = await (await fetch('assets/scout/scout_anims.json')).json(), L = new GLTFLoader();
+const [lod, clips] = await Promise.all([L.loadAsync('assets/scout/scout_lod0.glb'), L.loadAsync('assets/scout/scout_clips_cricket.glb')]);
+const holder = new THREE.Group(); holder.scale.setScalar(1.45); holder.add(lod.scene); const scene = new THREE.Scene(); scene.add(holder);
+const mixer = new THREE.AnimationMixer(lod.scene), acts = {}; for (const a of clips.animations) { const x = mixer.clipAction(a); x.play(); x.setEffectiveWeight(0); x.paused = true; acts[a.name] = x; }
+const rt = new ScoutRuntime(THREE, lod.scene, meta);
+const at = (name, t) => { for (const [n, a] of Object.entries(acts)) a.setEffectiveWeight(n === name ? 1 : 0); acts[name].time = Math.max(0, Math.min(t, acts[name].getClip().duration - 1e-3)); mixer.update(0); holder.updateMatrixWorld(true); return rt.sweetSpot('bat'); };
+const out = {};
+for (const [name, cm] of Object.entries(meta.clips)) {
+  if (cm.sport !== 'cricket' || cm.prop !== 'bat' || !cm.contact_time || !acts[name]) continue;
+  const tc = cm.contact_time, p0 = at(name, tc), cp = lod.scene.localToWorld(new THREE.Vector3().fromArray(cm.contact_point_gltf));
+  const g = dt => +at(name, tc + dt).distanceTo(p0).toFixed(3);
+  out[name] = { sweetVsStored: +p0.distanceTo(cp).toFixed(3), per10ms: +((at(name, tc + 0.01).distanceTo(at(name, tc - 0.01))) / 2).toFixed(3), gapAt: { '-50ms': g(-0.05), '-25ms': g(-0.025), '+25ms': g(0.025), '+50ms': g(0.05) } };
+}
+// a clip's own ground speed through time: played in place, how fast a grounded toe (within 1 cm of the clip's lowest toe height) moves,
+// in windows of 0.1 s (drawn size). The game should move the root at this speed for the feet not to slide
+const groundProfile = (name, step = 0.1) => { const d = acts[name].getClip().duration, dt = 1 / 240, rows = [];
+  for (let t = 1 / 30; t <= d; t += dt) { at(name, t); rows.push({ t, L: lod.scene.getObjectByName('toeL').getWorldPosition(new THREE.Vector3()), R: lod.scene.getObjectByName('toeR').getWorldPosition(new THREE.Vector3()) }); }
+  const min = Math.min(...rows.map(r => Math.min(r.L.y, r.R.y))), win = {};
+  for (let i = 1; i < rows.length; i++) for (const f of ['L', 'R']) { const a = rows[i - 1][f], b = rows[i][f]; if (a.y < min + 0.0145 && b.y < min + 0.0145) { const k = (Math.floor(rows[i].t / step) * step).toFixed(1); (win[k] = win[k] || []).push(Math.hypot(b.x - a.x, b.z - a.z) / dt); } }
+  return Object.fromEntries(Object.entries(win).map(([k, v]) => { v.sort((x, y) => x - y); return [k, +v[v.length >> 1].toFixed(2)]; })); };
+out.ground = {}; for (const n of ['bowl_pace', 'bowl_spin', 'run_turn', 'run_dive']) if (acts[n]) out.ground[n] = groundProfile(n);
+// a clip's facing through time: the hips' forward axis on the ground, sampled at 60 per second; the largest turn between two samples
+// (the actors bench flags a facing change over 57 degrees in one frame as a snap)
+const facing = name => { const d = acts[name].getClip().duration, hips = lod.scene.getObjectByName('hips'), q = new THREE.Quaternion(); let prev = null, max = 0, at0 = 0;
+  for (let t = 0; t <= d; t += 1 / 60) { at(name, t); hips.getWorldQuaternion(q); const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q), yaw = Math.atan2(f.x, f.z);
+    if (prev != null) { const dy = Math.abs(Math.atan2(Math.sin(yaw - prev), Math.cos(yaw - prev))); if (dy > max) { max = dy; at0 = t; } } prev = yaw; }
+  return { maxDegPerFrame: +(max * 57.3).toFixed(1), at: +at0.toFixed(3) }; };
+out.facing = {}; for (const n of ['take_guard', 'call_no', 'bowled_react', 'caught_react', 'adjust_gloves', 'wipe_brow', 'tap_pads', 'watch_through', 'run_slide_bat', 'bat_stance', 'leave']) if (acts[n]) out.facing[n] = facing(n);
+window.result = out;
+</script></body></html>
