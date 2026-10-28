@@ -79,7 +79,7 @@
       ]
     },
     {
-      "source": "/golf-v3/(assets|hdri|icons)/(.*)",
+      "source": "/golf-v3/(assets|hdri|icons|audio)/(.*)",
       "headers": [
         {
           "key": "cache-control",

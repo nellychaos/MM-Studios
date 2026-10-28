@@ -7,9 +7,11 @@ const tp = (type, p) => page.send('Input.dispatchTouchEvent', { type, touchPoint
 const tap = async p => { await tp('touchStart', p); await sleep(40); await tp('touchEnd'); await sleep(150); };
 const rect = id => page.eval(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
 try {
-  await page.size(390, 844); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await page.eval(`localStorage.clear()`); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26');
+  await page.size(390, 844); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await page.eval(`localStorage.clear()`); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await until(`!document.getElementById('ss-load')`, 25000);
   ok(await until(`document.body.dataset.ready==='1'`), 'the game loads and renders');
-  await tap(await rect('bDaily')); ok(await until(`V3.mode==='overview'`, 5000), 'a tap on Daily starts the round with the hole overview');
+  const btn = t => page.eval(`(()=>{const b=[...document.querySelectorAll('#scr button')].find(b=>b.textContent.trim().startsWith('${t}'));if(!b)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+  ok(!!(await btn('Play')), 'the title screen shows Play'); await tap(await btn('Play')); await sleep(250);
+  ok(!!(await btn('Daily')), 'Play opens the mode list with Daily'); await tap(await btn('Daily')); ok(await until(`V3.mode==='overview'`, 5000), 'a tap on Daily starts the round with the hole overview');
   await tap(await rect('skip')); ok(await until(`V3.mode==='aim'&&!V3.busy`, 5000), 'a tap on Skip goes to the address view');
   ok(await page.eval(`document.getElementById('tip').classList.contains('on')&&document.getElementById('tip').textContent.length<24`), 'the first hole shows a short one-time hint');
   const lie = await page.eval(`document.getElementById('lieName').textContent`); ok(lie === 'Tee box', 'the lie panel shows the lie: ' + lie);
@@ -43,7 +45,7 @@ try {
       V3.api.play(0,c.id==='P'?Math.min(1,d/GolfRules.puttMax(d)*1.15+.04):Math.min(1,Math.min(d,V3.target)/(c.carry*l)*.97))})()`); await sleep(300); await until('!V3.busy||V3.mode==="card"||V3.mode==="end"', 15000); continue; }
     await sleep(200); }
   ok(await page.eval(`V3.mode==='end'`), 'the round ends with the round card');
-  ok(await page.eval(`/Landing precision/.test(document.getElementById('card').textContent)`), 'the round card shows landing precision');
+  ok(await page.eval(`/Landing precision|◎/.test(document.getElementById('card').textContent)`), 'the round card shows landing precision');
   ok(await page.eval(`(()=>{const R=GolfRules.recordFrom(V3.R,V3.log);return R.total===V3.rec.total&&V3.log.every(e=>e.c)})()`), 'the logged gestures replay to the same card');
   const share = await page.eval('V3.share'); ok(/Scout Swing · Daily 2026-10-26/.test(share) && /\?c=/.test(share), 'the share text has the scores and a challenge link');
   ok(await page.eval(`localStorage.getItem('g3.guided')==='1'`), 'the guided hole is stored as done');

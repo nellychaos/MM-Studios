@@ -7,7 +7,7 @@ import { dress, decorTick, THEMES, themeKey, treeKit } from './decor.js';
 const UPV = new THREE.Vector3(0, 1, 0);
 export const W = (x, y, z) => new THREE.Vector3(x, z, -y);
 const C = c => new THREE.Color(c), mix = (a, b, t) => C(a).lerp(C(b), t);
-const U = { uTime: { value: 0 }, uWind: { value: .3 }, uWDir: { value: new THREE.Vector2(1, 0) } };
+const U = { uTime: { value: 0 }, uWind: { value: .3 }, uWDir: { value: new THREE.Vector2(1, 0) }, uRK: { value: 1 } };   // uRK: rough texture contrast per course (v4-art2)
 const UF = { uCamP: { value: new THREE.Vector3(0, 1e4, 0) }, uFoc: { value: new THREE.Vector3(0, 1e4, 0) } };   // v3o canopy fade
 // sway: tops move with the wind; the phase comes from the instance position, so trees do not move as one
 function sway(mat, amt) { mat.onBeforeCompile = s => { Object.assign(s.uniforms, U);
@@ -157,6 +157,13 @@ void main(){ vec3 q = position + vec3(sin(uTime * .3 + aP) * 1.5 + uTime * .4, s
     SU.uCover.value = Math.min(.8, cv); SU.uCirrus.value = md.cirrus * (1 - (WE.cover || 0)); SU.uShaft.value = md.shaft; U.uCloud.value = md.cs * (.5 + cv);
     const f = S.fog; if (mid) { f.color.copy(desat(md.haze)); const k = Math.max(.35, WE.fogMul); f.near = md.near * k; f.far = md.far * k; f._n = [f.near, f.far]; }
     for (let k = 0; k < 3; k++) { const h = world['hill' + k]; if (h) h.visible = !(THEMES[id] && (THEMES[id].back === 'cliffs' || THEMES[id].back === 'sea')); if (h) h.material.color.copy(desat(h.userData.base)).lerp(SU.uHaze.value, .3 + k * .2); }
+    { // v4-art2: per-course grade: light colour, fill and exposure (Saltmarsh: cool silver sea light; Heron Pines: warm, soft late-morning gold)
+      const LB = world._lb || (world._lb = { sc: sun.color.clone(), si: sun.intensity, hs: HEMI.color.clone(), hg: HEMI.groundColor.clone(), hi: HEMI.intensity, ex: renderer.toneMappingExposure });
+      const GR = { links: { sun: '#E8F0FF', sk: .22, si: 1.04, hs: '#B8D0E6', hk: .3, hg: '#6E7458', gk: .25, hi: 1.02, ex: 1.02, vig: 'rgba(18,38,58,.24)' },
+        heath: { sun: '#FFD49A', sk: .38, si: .96, hs: '#E2D6BE', hk: .3, hg: '#5E4636', gk: .3, hi: 1.04, ex: .98, vig: 'rgba(48,30,12,.26)' } }[MK];
+      sun.color.copy(LB.sc); HEMI.color.copy(LB.hs); HEMI.groundColor.copy(LB.hg); sun.intensity = LB.si; HEMI.intensity = LB.hi; renderer.toneMappingExposure = LB.ex;
+      if (GR && mid) { sun.color.lerp(C(GR.sun), GR.sk); sun.intensity = LB.si * GR.si; HEMI.color.lerp(C(GR.hs), GR.hk); HEMI.groundColor.lerp(C(GR.hg), GR.gk); HEMI.intensity = LB.hi * GR.hi; renderer.toneMappingExposure = LB.ex * GR.ex; }
+      const vg = typeof document !== 'undefined' && document.getElementById('mmVig'); if (vg) vg.style.background = `radial-gradient(ellipse 85% 75% at 50% 45%, rgba(0,0,0,0) 60%, ${GR ? GR.vig : 'rgba(10,25,40,.22)'} 100%)`; }
     world.mood = MK; if (world.useSky) world.useSky(THEMES[id] && THEMES[id].sky); if (typeof window !== 'undefined' && window.GolfAudio && window.GolfAudio.scene) window.GolfAudio.scene(THEMES[id] && THEMES[id].amb); if (world.waterSky) { world.waterSky.h.copy(SU.uHor.value).lerp(SU.uMid.value, .35); world.waterSky.z.copy(SU.uZen.value); world.waterSky.c.value = SU.uCover.value; } };
   return world;
 }
@@ -168,13 +175,14 @@ export function buildHole(world, H, opts = {}) {
   if (world.holeG) { S.remove(world.holeG); world.holeG.traverse(o => { o.geometry && o.geometry.dispose(); }); }
   const G = new THREE.Group(); world.holeG = G; S.add(G); world.H = H;
   const TK = themeKey(H), TG = THEMES[TK].ground || {}, grass = TG.grass || T.grass, fair = TG.fair || T.fair, gT = TG.greenT || T.greenT;
+  U.uRK.value = TG.rk != null ? TG.rk : 1;
   const COL = { rough: [grass[0], grass[1]], semi: [mix(grass[0], fair[0], .55), mix(grass[1], fair[1], .55)], fairway: [fair[0], fair[1]], tee: [mix(fair[0], '#ffffff', .06), fair[1]],
     fringe: [mix(gT[0], fair[0], .5), mix(gT[1], fair[1], .5)], green: [gT[0], gT[1]], fescue: [mix(grass[0], '#B9AE6A', .55), mix(grass[1], '#A89C5C', .55)],
     bunker: TG.sand || ['#E9DAA9', '#E2D29F'], pot: ['#DECB94', '#D4C08A'], waste: TG.waste || ['#CDBD92', '#BFAE84'], path: ['#A9A397', '#A39D91'], water: ['#2C4B45', '#2C4B45'], ob: [grass[0], grass[1]] };
   for (const k in COL) COL[k] = COL[k].map(c => desat(c));
   // stripes: fairway every 9 m across the hole, green every 3 m, with a little noise
   const colorAt = (x, y, out) => { const s = H.surf(x, y), P = COL[s] || COL.rough; let k = 0;
-    if (s === 'fairway' || s === 'tee') k = (Math.floor((y + x * .25) / 9) & 1); else if (s === 'green') k = (Math.floor((y - x * .4) / 3) & 1); else k = .5 + .5 * Math.sin(x * .37 + y * .23) * Math.sin(x * .11 - y * .19);
+    if (s === 'fairway' || s === 'tee') k = (Math.floor((y + x * .25) / 9) & 1); else if (s === 'green') k = (Math.floor((y - x * .4) / 3) & 1); else k = TG.rk != null && TG.rk < 1 ? .5 + .38 * Math.sin(x * .045 + y * .031 + Math.sin(y * .02) * 2) * Math.sin(x * .027 - y * .039) : .5 + .5 * Math.sin(x * .37 + y * .23) * Math.sin(x * .11 - y * .19);
     out.copy(P[0]).lerp(P[1], k); const n = 1 + .035 * Math.sin(x * 1.9 + y * 2.7) + .03 * Math.sin(x * .7 - y * 1.3);
     if (s === 'waste') out.multiplyScalar(((x * 7.1 + y * 3.3) % 1.7) < .25 ? .82 : 1);
     if (s === 'path') out.multiplyScalar(1.12);
@@ -440,7 +448,7 @@ export function tick(world, cam, dt, t, wind) {
   if (world.mole && world.mole.t > 0) { const m = world.mole; m.t -= dt; const k = m.t > 3 ? (4 - m.t) : m.t < 1 ? m.t : 1; m.body.position.y = -.3 + .42 * Math.max(0, k); m.g.visible = m.t > 0; }
   if (world.motes) world.motes.material.uniforms.uC.value.copy(cam.position);
   if (world.rain) { world.rain.position.set(cam.position.x, cam.position.y - 30 - ((t * 25) % 30), cam.position.z); }
-  decorTick(world, t); if (world.fx) { world.fx.step(dt); if (typeof innerWidth !== 'undefined') world.fx.resize(innerWidth, innerHeight); }
+  decorTick(world, t); if (world.fx) { world.fx.step(dt, cam); if (typeof innerWidth !== 'undefined') world.fx.resize(innerWidth, innerHeight); }
   if (world.lodTrees && (!world._lt || t - world._lt > .3)) { world._lt = t; world.lodTrees(cam); if (world.nearGrass) world.nearGrass(cam); }
 }
 export function popMole(world, x, y) { const H = world.H; if (!H || !world.mole) return; world.mole.g.position.copy(W(x, y, H.h(x, y))); world.mole.g.rotation.y = Math.random() * 6; world.mole.t = 4; }
@@ -458,7 +466,7 @@ function terrainMat(world) { const m = new THREE.MeshLambertMaterial({ vertexCol
   const GT = new THREE.CanvasTexture(cv); GT.wrapS = GT.wrapT = THREE.RepeatWrapping; GT.anisotropy = 4; GT.colorSpace = THREE.NoColorSpace;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uGT: { value: GT } }); s.vertexShader = 'attribute vec4 aS; attribute vec2 aX; varying vec4 vS; varying vec2 vX; varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vS = aS; vX = aX; vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = `uniform sampler2D uGT; uniform float uCloud; uniform float uTime; uniform float uWind; uniform vec2 uWDir; varying vec4 vS; varying vec2 vX; varying vec3 vWP;
+    s.fragmentShader = `uniform sampler2D uGT; uniform float uRK; uniform float uCloud; uniform float uTime; uniform float uWind; uniform vec2 uWDir; varying vec4 vS; varying vec2 vX; varying vec3 vWP;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
 float fbm(vec2 p){ return vn(p) * .5 + vn(p * 2.03 + 7.1) * .3 + vn(p * 4.1 + 3.3) * .2; }
@@ -467,7 +475,7 @@ float fbm(vec2 p){ return vn(p) * .5 + vn(p * 2.03 + 7.1) * .3 + vn(p * 4.1 + 3.
   vec3 c = diffuseColor.rgb; float tot = max(.001, vS.x + vS.y + vS.z + vS.w); vec4 w = vS / max(1., tot); float mo = w.x, gr = w.y, sa = vS.z, ro = w.w;
   c *= .93 + .14 * fbm(p * .04);                                                           // broad patchiness
   float bl = vn(vec2(p.x * 9., p.y * 2.2) + vn(p * .9) * 4.) * .55 + vn(vec2(p.x * 2.4, p.y * 11.)) * .45; float clump = smoothstep(.35, .75, fbm(p * .35));
-  c *= mix(1., (.62 + .6 * bl) * (.82 + .3 * clump) * .9, ro * md); c = mix(c, c * vec3(1.1, 1.07, .78), ro * smoothstep(.55, .85, fbm(p * .11 + 9.)) * .55);
+  c *= mix(1., mix(.96, (.62 + .6 * bl) * (.82 + .3 * clump) * .9, uRK), ro * md); c = mix(c, c * vec3(1.1, 1.07, .78), ro * smoothstep(.55, .85, fbm(p * .11 + 9.)) * .55 * uRK);
   c *= 1. + mo * (nr * (vn(p * 7.) - .5) * .12 + md * (vn(p * 1.4) - .5) * .08 + nr * (h21(floor(p * 30.)) - .5) * .06);           // mown fairway grain
   c *= 1. + gr * (nr * (vn(p * 26.) - .5) * .09 + nr * (h21(floor(p * 60.)) - .5) * .05 + md * sin((p.x + p.y) * 2.4) * .016 + md * sin((p.x - p.y) * 2.4) * .01); // green grain + mower passes
   float collar = smoothstep(.12, .4, gr) * (1. - smoothstep(.6, .9, gr)); c = mix(c, c * vec3(.86, .92, .84) * (.92 + .16 * vn(vec2(p.x * 14., p.y * 3.))), collar * .8); // collar: a darker, slightly longer ring
@@ -484,7 +492,7 @@ float fbm(vec2 p){ return vn(p) * .5 + vn(p * 2.03 + 7.1) * .3 + vn(p * 4.1 + 3.
   c *= 1. + (ro + w.x * .0) * md * (gust * gust - .35) * (.07 + .07 * uWind);                                        // wind rolling through the rough
   c *= 1. + gr * md * (step(.5, fract((p.x * .37 - p.y * .93) / 1.6)) - .5) * .06;
   float tR = texture2D(uGT, p * .17).r * .6 + texture2D(uGT, p * .083 + .37).r * .4, tF = texture2D(uGT, p * .9).r, tl = 1. - smoothstep(.15, 1.4, fw);
-  c *= 1. + ro * (tR - .5) * (.38 * tl + .18) + (mo + gr * .4) * (tF - .5) * .22 * tl;                                   // tiled turf texture: soft tufts in the rough, fine grain in the mown grass
+  c *= 1. + ro * (tR - .5) * (.38 * tl + .18) * (.45 + .55 * uRK) + (mo + gr * .4) * (tF - .5) * .22 * tl;                                   // tiled turf texture: soft tufts in the rough, fine grain in the mown grass
   float stp = smoothstep(-.25, .25, sin((p.x * .5 + p.y * .87) * .52)); c *= 1. + mo * (1. - gr) * md * (stp - .5) * .07;      // fairway mowing stripes                                    // crisp green mower stripes
   c *= 1. - uCloud * smoothstep(.48, .68, fbm(p * .0045 + uTime * vec2(.006, .003) * 6.));          // cloud shadows sweeping over the ground
   { vec3 tn = normalize(cross(dFdx(vWP), dFdy(vWP))); if (tn.y < 0.) tn = -tn; float sl = 1. - tn.y;
@@ -520,13 +528,18 @@ export function flightFx(world) { if (world.fx) return world.fx; const S = world
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('prv', new THREE.BufferAttribute(prv, 3)); tg.setAttribute('nxt', new THREE.BufferAttribute(nxt, 3));
   tg.setAttribute('sd', new THREE.BufferAttribute(sd, 1)); tg.setAttribute('uu', new THREE.BufferAttribute(uu, 1)); tg.setIndex(idx); tg.setDrawRange(0, 0);
   const TU = { uRes: { value: new THREE.Vector2(390, 844) }, uW: { value: 3.2 }, uA: { value: 1 } };
-  const tm = new THREE.ShaderMaterial({ uniforms: TU, transparent: true, depthWrite: false, depthTest: true,
-    vertexShader: `attribute vec3 prv; attribute vec3 nxt; attribute float sd; attribute float uu; uniform vec2 uRes; uniform float uW; varying float vS; varying float vU;
-void main(){ mat4 m = projectionMatrix * modelViewMatrix; vec4 c = m * vec4(position, 1.), p = m * vec4(prv, 1.), n = m * vec4(nxt, 1.);
- vec2 a = uRes / 2.; vec2 sc = c.xy / max(c.w, .001) * a, sp = p.xy / max(p.w, .001) * a, sn = n.xy / max(n.w, .001) * a; vec2 d = sn - sp; if (dot(d, d) < 1e-6) d = vec2(1., 0.);
- vec2 nr = normalize(vec2(-d.y, d.x)); float w = uW * (.35 + .65 * uu); c.xy += nr * sd * w / a * c.w; gl_Position = c; vS = sd; vU = uu; }`,
-    fragmentShader: `uniform float uA; varying float vS; varying float vU; void main(){ float e = abs(vS); vec3 col = mix(vec3(1.), vec3(1., .86, .62), smoothstep(.2, 1., e));
- float a = (1. - smoothstep(.55, 1., e)) * (.15 + .85 * vU) * uA; gl_FragColor = vec4(col, a); }` });
+  // v4-art2: the ribbon is built on the CPU each frame in world space, turned to face the camera, with a width scaled by distance so it
+  // reads ~uW px on screen. The shader only transforms and shades (the old screen-space offset vanished on device, so it is gone).
+  const tm = new THREE.ShaderMaterial({ uniforms: TU, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
+    vertexShader: `attribute float sd; attribute float uu; varying float vS; varying float vU; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); vS = sd; vU = uu; }`,
+    fragmentShader: `uniform float uA; varying float vS; varying float vU; void main(){ float e = abs(vS); vec3 col = mix(vec3(1.), vec3(1., .88, .66), smoothstep(.25, 1., e));
+ float a = (1. - smoothstep(.6, 1., e)) * (.5 + .5 * vU) * uA; gl_FragColor = vec4(col, a); }` });
+  let TP = null, TN = 0; const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+  function build(cam) { if (!TP || !cam) return; const n = TN, k = 2 * Math.tan((cam.fov || 50) * Math.PI / 360) / Math.max(1, TU.uRes.value.y);
+    for (let i = 0; i < n; i++) { _a.copy(TP[Math.max(0, i - 1)]); _b.copy(TP[Math.min(n - 1, i + 1)]); _d.subVectors(_b, _a); if (_d.lengthSq() < 1e-8) _d.set(1, 0, 0);
+      const A = TP[i]; _v.subVectors(cam.position, A); const dist = Math.max(.3, _v.length()); _s.crossVectors(_d, _v).normalize(); const u = uu[i * 2], hw = TU.uW.value * (.6 + .4 * u) * dist * k * .5;
+      for (let s2 = 0; s2 < 2; s2++) { const v = i * 2 + s2, sg = s2 ? 1 : -1; pos[v * 3] = A.x + _s.x * hw * sg; pos[v * 3 + 1] = A.y + _s.y * hw * sg; pos[v * 3 + 2] = A.z + _s.z * hw * sg; } }
+    tg.attributes.position.needsUpdate = true; }
   const tracer = new THREE.Mesh(tg, tm); tracer.frustumCulled = false; tracer.renderOrder = 6; tracer.visible = false; S.add(tracer);
   // puffs
   const PN = 260, pp = new Float32Array(PN * 3), pc = new Float32Array(PN * 3), pa = new Float32Array(PN), ps = new Float32Array(PN), P = [];
@@ -542,10 +555,9 @@ void main(){ mat4 m = projectionMatrix * modelViewMatrix; vec4 c = m * vec4(posi
       q.t = 0; q.life = o.life * (.7 + Math.random() * .6); q.v = [Math.cos(an) * sp + (o.dx || 0), up, Math.sin(an) * sp + (o.dz || 0)]; q.sz = o.sz * (.6 + Math.random() * .8); q.a = o.a; q.drag = o.drag || 0; q.g = o.g == null ? 9.81 : o.g; q.grow = o.grow || 0;
       pp[i * 3] = w.x + (Math.random() - .5) * (o.r || .1); pp[i * 3 + 1] = w.y + .02; pp[i * 3 + 2] = w.z + (Math.random() - .5) * (o.r || .1); col.set(o.c[k % o.c.length]); pc[i * 3] = col.r; pc[i * 3 + 1] = col.g; pc[i * 3 + 2] = col.b; } live = 3; pts.visible = true; }
   const FX = {
-    tracer(pts3, w = 3.2) { if (!pts3 || pts3.length < 2) { tracer.visible = false; tg.setDrawRange(0, 0); return; } const n = Math.min(NP, pts3.length), off = pts3.length - n;
-      for (let i = 0; i < n; i++) { const a = pts3[off + i], b = pts3[off + Math.max(0, i - 1)], c = pts3[off + Math.min(n - 1, i + 1)], A = W(a[0], a[1], a[2]), B = W(b[0], b[1], b[2]), Cc = W(c[0], c[1], c[2]);
-        for (let s = 0; s < 2; s++) { const v = i * 2 + s; pos[v * 3] = A.x; pos[v * 3 + 1] = A.y; pos[v * 3 + 2] = A.z; prv[v * 3] = B.x; prv[v * 3 + 1] = B.y; prv[v * 3 + 2] = B.z; nxt[v * 3] = Cc.x; nxt[v * 3 + 1] = Cc.y; nxt[v * 3 + 2] = Cc.z; uu[v] = Math.pow(i / Math.max(1, n - 1), .7); } }
-      for (const k of ['position', 'prv', 'nxt', 'uu']) tg.attributes[k].needsUpdate = true; tg.setDrawRange(0, (n - 1) * 6); TU.uW.value = w; TU.uA.value = 1; tracer.visible = true; },
+    tracer(pts3, w = 3.2) { if (!pts3 || pts3.length < 2) { tracer.visible = false; tg.setDrawRange(0, 0); TP = null; return; } const n = Math.min(NP, pts3.length), off = pts3.length - n;
+      if (!TP) TP = []; for (let i = 0; i < n; i++) { const a = pts3[off + i]; (TP[i] || (TP[i] = new THREE.Vector3())).copy(W(a[0], a[1], a[2])); uu[i * 2] = uu[i * 2 + 1] = Math.pow(i / Math.max(1, n - 1), .7); }
+      TN = n; tg.attributes.uu.needsUpdate = true; tg.setDrawRange(0, (n - 1) * 6); TU.uW.value = w; TU.uA.value = 1; tracer.visible = true; build(world._fxCam); },
     puff(x, y, surf, e = 1) { const H = world.H; if (!H) return; const z = H.h(x, y), w = W(x, y, z), k = Math.max(.35, Math.min(1.4, e));
       if (surf === 'bunker' || surf === 'pot' || surf === 'waste' || surf === 'sand') { emit(w, Math.round(26 * k), { c: ['#E8D7A6', '#DCC892', '#F1E4BE'], sp: 1.6 * k, up: 2.4 * k, life: .9, sz: .05, a: .95, r: .2 });
         emit(w, Math.round(10 * k), { c: ['#EADBB2'], sp: .5, up: .45, life: 1.6, sz: .35, a: .35, drag: 2, g: .4, grow: .8, r: .3 }); }
@@ -555,7 +567,7 @@ void main(){ mat4 m = projectionMatrix * modelViewMatrix; vec4 c = m * vec4(posi
         emit(w, 4, { c: ['#C9C3A2'], sp: .3, up: .3, life: 1.1, sz: .22, a: .22, drag: 2, g: .2, grow: .6, r: .2 }); }
       else if (surf === 'path') emit(w, 8, { c: ['#CFC8B8'], sp: .6, up: .6, life: 1, sz: .18, a: .3, drag: 2, g: .3, grow: .7 });
       else emit(w, Math.round(5 * k), { c: ['#E9F0DA', '#D6E3BE'], sp: .5, up: .5, life: .8, sz: .12, a: .25, drag: 2, g: .3, grow: .7 }); },
-    step(dt) { dt = Math.min(dt, .05); if (live > 0) { live -= dt; let any = false;
+    step(dt, cam) { if (cam) world._fxCam = cam; if (tracer.visible) build(cam); dt = Math.min(dt, .05); if (live > 0) { live -= dt; let any = false;
         for (let i = 0; i < PN; i++) { const q = P[i]; if (q.t >= q.life) { pa[i] = 0; continue; } any = true; q.t += dt; const d = Math.exp(-q.drag * dt); q.v[0] *= d; q.v[2] *= d; q.v[1] = q.v[1] * d - q.g * dt;
           pp[i * 3] += q.v[0] * dt; pp[i * 3 + 1] += q.v[1] * dt; pp[i * 3 + 2] += q.v[2] * dt; const f = q.t / q.life; pa[i] = q.a * (1 - f * f); ps[i] = q.sz * (1 + q.grow * f); }
         for (const k of ['position', 'a', 's', 'color']) pg.attributes[k].needsUpdate = true; if (!any) { pts.visible = false; live = 0; } else live = Math.max(live, .1); }

@@ -156,7 +156,7 @@ function startHole(i) { G.hi = i; const h = H(); for (const o of FX.marks.splice
   drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = SIM.suggest(distPin(), 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); }
 $('skip').onclick = () => { if (G.mode === 'overview') address(); };
-function address() { const h = H(), L = lie(), d = distPin(); G.windInfo = RU.windFor(G.R, h.id, G.st.strokes);
+function address() { const h = H(), L = lie(), d = distPin(); G.windInfo = RU.windFor(G.R, h.id, G.st.strokes); AU.wind && AU.wind(G.windInfo.mph);
   G.club = SIM.suggest(d, L); G.auto = true; retarget(); G.look = [0, 0]; mode(G.club === 'P' ? 'putt' : 'aim'); world.grid.visible = G.mode === 'putt'; G.busy = false; G.t = 0; G.fly = null;
   $('skip').style.display = 'none'; pad.reset(); pad.lock(false); hud(); preview(null);
   if (world.grain) world.grain.visible = G.mode === 'putt'; drawTrace(G.mode === 'aim' ? G.lastSwing : null, .45);
@@ -346,18 +346,18 @@ async function play(I) {
   // the putter through as far as it went back. Eased out from impact (fast through the ball, settling into the pose), then held while the ball flies.
   const pw = Math.max(0, Math.min(1, I.p / 1000)), fin = { P: Math.max(.25, Math.min(1, -(G.backPh || -.5))), W: c.id === 'D' ? 1.05 : 1, I: .93, G: .5 + .3 * pw }[fam];
   scoutTo(fin, { P: .5, W: .8, I: .65, G: .45 }[fam], 'out');
-  AU.play(c.id === 'P' ? 'putt' : 'whoosh', I.p / 1000); if (c.id !== 'P') setTimeout(() => AU.play('hit', { p: I.p / 1000, club: c.id, lie: h.surf(before.ball[0], before.ball[1]), q: r.swing ? r.swing.q : 1 }), 120);
+  AU.play(c.id === 'P' ? 'putt' : 'whoosh', c.id === 'P' ? I.p / 1000 : { p: I.p / 1000, club: c.id }); if (c.id !== 'P') setTimeout(() => AU.play('hit', { p: I.p / 1000, club: c.id, lie: h.surf(before.ball[0], before.ball[1]), q: r.swing ? r.swing.q : 1 }), 120);
   const tr = r.trace, a = I.a / 100 * Math.PI / 180; G.fly = { pos: tr[0], dir: [Math.sin(a), Math.cos(a)], land: (r.landings[0] || tr[tr.length - 1]), start: before.ball, side: (G.st.strokes % 2) ? 1 : -1 };
   mode(c.id === 'P' ? 'rollputt' : 'flight'); const done = [], dtTr = c.id === 'P' ? 3 / 120 : 2 / 120, speed = (c.id === 'P' ? 1 : 1.35) * FAST; let t0 = performance.now(), i = 0, li = 0;
   await new Promise(res => { const step = () => { const t = (performance.now() - t0) / 1000 * speed + (G.fly.skip ? 1e9 : 0); while (i < tr.length && (tr[i][3] != null ? tr[i][3] : i * dtTr) <= t) done.push(tr[i++]); // sim time on each point: true speed all the way to the cup
     const p = done[done.length - 1] || tr[0]; G.fly.pos = p; placeBall(p[0], p[1], p[2]); if (c.id === 'P') setLine(trail, done); else flightFx(world).tracer(done);
-    const L0 = r.landings[li]; if (L0 && Math.hypot(p[0] - L0[0], p[1] - L0[1]) < 1.5) { const s = L0[2]; AU.play('land', s); flightFx(world).puff(L0[0], L0[1], s, li === 0 ? Math.min(1.4, .45 + (r.carry || 20) / 120) : .5); li++; if (h.crowd.length && Math.hypot(p[0] - h.cup[0], p[1] - h.cup[1]) < 25) world.crowd.cheer = 1; }
+    const L0 = r.landings[li]; if (L0 && Math.hypot(p[0] - L0[0], p[1] - L0[1]) < 1.5) { const s = L0[2]; AU.play('land', s, [L0[0], L0[1]]); flightFx(world).puff(L0[0], L0[1], s, li === 0 ? Math.min(1.4, .45 + (r.carry || 20) / 120) : .5); li++; if (h.crowd.length && Math.hypot(p[0] - h.cup[0], p[1] - h.cup[1]) < 25) world.crowd.cheer = 1; }
     if (G.mode === 'flight' && i > 10) { const rest = (tr.length - i) * dtTr / speed, desc = done.length > 2 && p[2] < done[done.length - 3][2]; if (desc && (p[2] - h.h(p[0], p[1]) < 16 || rest < 1.5)) mode('landing'); }
     if (i >= tr.length) res(); else requestAnimationFrame(step); }; step(); });
-  if (r.tree || r.pin) AU.play('tree'); if (r.water) AU.play('splash');
-  if (r.holed) { AU.play('cup'); { const dd = n.strokes - h.par; if (dd <= -1 && scout.emote) { scout.emote(dd <= -2 ? 'big' : 'celebrate', .35); setTimeout(() => AU.play('chime', -dd), 500); } } world.crowd.cheer = 1.5; const c0 = h.cup, g0 = h.h(c0[0], c0[1]), p0 = done[done.length - 1] || c0; // the ball visibly drops into the cup
+  { const pe = done[done.length - 1] || tr[tr.length - 1]; if (r.tree || r.pin) AU.play('tree', null, [pe[0], pe[1]]); if (r.water) AU.play('splash', null, [pe[0], pe[1]]); }
+  if (r.holed) { AU.play('cup', null, h.cup); { const dd = n.strokes - h.par; if (dd <= -1 && scout.emote) { scout.emote(dd <= -2 ? 'big' : 'celebrate', .35); setTimeout(() => AU.play('chime', -dd), 500); } } world.crowd.cheer = 1.5; const c0 = h.cup, g0 = h.h(c0[0], c0[1]), p0 = done[done.length - 1] || c0; // the ball visibly drops into the cup
     for (let k = 1; k <= 8; k++) { const f = k / 8; ball.position.copy(W(p0[0] + (c0[0] - p0[0]) * f, p0[1] + (c0[1] - p0[1]) * f, g0 + BR - f * f * .1)); shadow.visible = f < .5; await wait(28); } ball.visible = false; }
-  else if (r.lip) { AU.play('lip'); fb(r.lip === 'horseshoe' ? 'Horseshoe!' : 'Lipped out', 'So close', 1200); } else if (r.cupHit) fb('Over the hole', 'Too firm', 1000);
+  else if (r.lip) { AU.play('lip', null, h.cup); fb(r.lip === 'horseshoe' ? 'Horseshoe!' : 'Lipped out', 'So close', 1200); } else if (r.cupHit) fb('Over the hole', 'Too firm', 1000);
   const end = r.end, s1 = h.surf(...end);
   if (DEV && r.launch) devShow(r, c, Math.hypot(end[0] - before.ball[0], end[1] - before.ball[1]));
   if (c.id === 'P' && !r.holed && !r.lip && !r.cupHit) { const b0 = before.ball, cu = h.cup, vx = cu[0] - b0[0], vy = cu[1] - b0[1], D = Math.hypot(vx, vy) || 1, ex = end[0] - b0[0], ey = end[1] - b0[1];
@@ -427,14 +427,14 @@ G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.map(s => ({ id: s.i
   gesture: pts => gestureShot(pts), target: (px, py) => placeTarget(px, py), trace: () => G.lastSwing, flagScreen: () => { if (!world.flag) return null; const v = world.flag.position.clone(); v.y += 1.2; v.project(cam); return v.z > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   teleport: (x, y) => { G.st.ball = [x, y]; placeBall(x, y); address(); }, ghost: c => { G.ghost = ghostFrom(RU.unpack(c)); drawGhost(); } };
 // ---------- frame ----------
-let last = performance.now(), T = 0;
+let last = performance.now(), T = 0; const _auD = new THREE.Vector3();   // audio listener direction (reused)
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt; T += dt;
   if (!G.lookHeld && (G.look[0] || G.look[1])) { G.look[0] *= Math.exp(-dt * 2.5); G.look[1] *= Math.exp(-dt * 2.5); if (Math.abs(G.look[0]) < .05) G.look = [0, 0]; }
   if (G.mode === 'menu') { const h = HO.hole(RU.round(KEY).holes[0]), a = T * .05, m = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2], r = h.length * .9 + 60;
     wEye.copy(W(m[0] + Math.sin(a) * r, m[1] - Math.cos(a) * r, h.length * .45 + 40)); wLook.copy(W(m[0], m[1], 0)); ease = 1; }
   { const f = world.scene.fog; if (f) { f._n = f._n || [f.near, f.far]; const top = G.mode === 'map' || (G.mode === 'overview' && G.t < 1.6 / FAST); f.near = top ? 4000 : f._n[0]; f.far = top ? 9000 : f._n[1]; } }
   flowStep(dt); scoutStep(dt); scout.tick && scout.tick(dt, (G.mode === 'aim' || G.mode === 'putt') && !G.busy); fxStep(dt); camStep(dt); const wv = G.windInfo ? G.windInfo.v : [G.R ? 0 : 2, 1]; tick(world, cam, dt, T, wv);
-  if ((G.mode === 'aim' || G.mode === 'putt') && G.R) hud(); R3.render(world.scene, cam); document.body.dataset.ready = '1'; requestAnimationFrame(frame); }
+  if ((G.mode === 'aim' || G.mode === 'putt') && G.R) hud(); if (AU.ear) { cam.getWorldDirection(_auD); AU.ear(cam.position.x, -cam.position.z, Math.atan2(_auD.x, -_auD.z)); } R3.render(world.scene, cam); document.body.dataset.ready = '1'; requestAnimationFrame(frame); }
 // the menu shows the first hole of today behind the title
 G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); mode('menu'); G.R = null;
 { const h = HO.hole(RU.round(KEY).holes[0]), mid = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2]; wLook.copy(W(mid[0], mid[1], 0)); }
