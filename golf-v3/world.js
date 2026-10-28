@@ -3,7 +3,7 @@
 // moving water, a crowd near the green, birds, a mole, and a flag that shows the wind. Presentation only: no game rules here.
 import * as THREE from 'three';
 import { TIMES, WEATHERS } from '../golf/presets.js';
-import { dress, decorTick, THEMES, themeKey, treeKit } from './decor.js';
+import { dress, decorTick, THEMES, themeKey, treeKit, village, mergeParts } from './decor.js';
 const UPV = new THREE.Vector3(0, 1, 0);
 export const W = (x, y, z) => new THREE.Vector3(x, z, -y);
 const C = c => new THREE.Color(c), mix = (a, b, t) => C(a).lerp(C(b), t);
@@ -155,8 +155,8 @@ void main(){ vec3 q = position + vec3(sin(uTime * .3 + aP) * 1.5 + uTime * .4, s
   world.setMood = id => { const MK = HM[id] || (THEMES[id] && THEMES[id].mood) || 'alpine', md = MOODS[MK], mid = sky.time === 'midday' || !sky.time, cv = Math.max(WE.cover || 0, md.cover);
     if (mid) { SU.uZen.value.copy(desat(md.zen)); SU.uMid.value.copy(desat(md.mid)); SU.uHor.value.copy(desat(md.hor)); SU.uHaze.value.copy(desat(md.haze)); SU.uCLit.value.copy(C(md.lit)); SU.uCShade.value.copy(desat(md.shade)); }
     SU.uCover.value = Math.min(.8, cv); SU.uCirrus.value = md.cirrus * (1 - (WE.cover || 0)); SU.uShaft.value = md.shaft; U.uCloud.value = md.cs * (.5 + cv);
-    const f = S.fog; if (mid) { f.color.copy(desat(md.haze)); const k = Math.max(.35, WE.fogMul); f.near = md.near * k; f.far = md.far * k; f._n = [f.near, f.far]; }
-    for (let k = 0; k < 3; k++) { const h = world['hill' + k]; if (h) h.visible = !(THEMES[id] && (THEMES[id].back === 'cliffs' || THEMES[id].back === 'sea')); if (h) h.material.color.copy(desat(h.userData.base)).lerp(SU.uHaze.value, .3 + k * .2); }
+    const f = S.fog; if (mid) { f.color.copy(desat(md.haze)); const k = Math.max(.35, WE.fogMul); f.near = md.near * k; f.far = (world.farRing ? Math.max(md.far, 2900) : md.far) * k; f._n = [f.near, f.far]; }
+    for (let k = 0; k < 3; k++) { const h = world['hill' + k]; if (h) h.visible = !world.farRing && !(THEMES[id] && (THEMES[id].back === 'cliffs' || THEMES[id].back === 'sea')); if (h) h.material.color.copy(desat(h.userData.base)).lerp(SU.uHaze.value, .3 + k * .2); }
     { // v4-art2: per-course grade: light colour, fill and exposure (Saltmarsh: cool silver sea light; Heron Pines: warm, soft late-morning gold)
       const LB = world._lb || (world._lb = { sc: sun.color.clone(), si: sun.intensity, hs: HEMI.color.clone(), hg: HEMI.groundColor.clone(), hi: HEMI.intensity, ex: renderer.toneMappingExposure });
       const GR = { links: { sun: '#E8F0FF', sk: .22, si: 1.04, hs: '#B8D0E6', hk: .3, hg: '#6E7458', gk: .25, hi: 1.02, ex: 1.02, vig: 'rgba(18,38,58,.24)' },
@@ -205,7 +205,7 @@ export function buildHole(world, H, opts = {}) {
       if (inb) { c.setRGB(0, 0, 0); let water = 0, path = 0; const r = Math.min(1.3, step * .65);
         for (const [ox, oy] of OFF) { const sf = colorAt(x + ox * r, y + oy * r, tc); c.r += tc.r / 9; c.g += tc.g / 9; c.b += tc.b / 9; const w = WK[sf] || WK.rough; for (let q = 0; q < 4; q++) sw[v * 4 + q] += w[q] / 9; if (sf === 'water') water++; if (sf === 'path') path++; }
         const cs = H.surf(x, y); let wet = cs !== 'water' && water ? Math.min(1, water / 3) : 0; if (cs !== 'water' && !water && step < 3) { let n = 0; for (const [ox, oy] of [[2.8, 0], [-2.8, 0], [0, 2.8], [0, -2.8], [2, 2], [-2, -2]]) if (H.surf(x + ox, y + oy) === 'water') n++; wet = n / 6 * .4; } sx[v * 2] = wet; sx[v * 2 + 1] = path / 9; }
-      else { c.copy(COL.rough[(i + j) & 1]).multiplyScalar(.93); sw[v * 4 + 3] = 1; } if (drop) c.copy(rockC); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
+      else { const kk = .5 + .5 * Math.sin(x * .013 + Math.sin(y * .007) * 2.3) * Math.sin(y * .011 - x * .004); c.copy(COL.rough[0]).lerp(COL.rough[1], kk).multiplyScalar(.9 + .06 * Math.sin(x * .031 + y * .023)); sw[v * 4 + 3] = 1; } /* v4-art3: soft noise drifts, no checker */ if (drop) c.copy(rockC); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + .5) * step, y = y0 + (j + .5) * step; if (cut && x > cut[0] && x < cut[1] && y > cut[2] && y < cut[3]) continue;
       const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, b, d, b, e, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sw, 4)); g.setAttribute('aX', new THREE.BufferAttribute(sx, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
@@ -218,6 +218,7 @@ export function buildHole(world, H, opts = {}) {
   // transparency at the bank. Edge vertices sit on the terrain at the hazard outline (shape + 0.6 m), so the waterline
   // is the hazard line.
   const wc = (THEMES[TK].water || T.water || ['#2E6C8C', '#9CC8E8']); world.wtex = null; if (world.setMood) world.setMood(TK);
+  farWorld(world, H, G, TK, [ix0, ix1, iy0, iy1], COL);
   const WLOW = typeof location !== 'undefined' && (/lowfx=1/.test(location.search) || (navigator.hardwareConcurrency || 8) <= 2);
   const waterMat = new THREE.ShaderMaterial({ transparent: true, fog: true, side: THREE.DoubleSide, depthWrite: false,
     uniforms: Object.assign({}, THREE.UniformsLib.fog, { uTime: U.uTime, uWind: U.uWind, uWDir: U.uWDir, uSun: { value: world.sunDir || new THREE.Vector3(.4, .8, .3) }, uSunC: { value: C(T.sun || '#FFF4DC') },
@@ -408,14 +409,66 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
     const shirts = ['#F2EBE8', '#0A0805', '#3B6EA8', '#C94F3D', '#E8C547', '#5E8F5A', '#FF5408'];
     all.forEach((p, i) => body.setColorAt(i, desat(shirts[i % shirts.length]))); body.count = head.count = all.length; G.add(body, head);
     world.crowd = { all, body, head, cheer: 0 }; }
-  // birds: a few dark Vs that circle; a mole that pops up near the ball now and then
-  { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.9, .25, 0), new THREE.Vector3(0, 0, 0), new THREE.Vector3(.9, .25, 0)]);
-    world.birds = []; if (world.sky.weather !== 'rain' && world.sky.time !== 'dusk') for (let i = 0; i < 5; i++) { const b = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#1A1A1A' })); b.userData = { r: 40 + i * 13, h: 38 + i * 6, ph: i * 1.3, c: [H.cup[0] * .5 + (i - 2) * 20, (H.tee[1] + H.cup[1]) * .5] }; G.add(b); world.birds.push(b); } }
-  { const mole = new THREE.Group(), mb = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), new THREE.MeshLambertMaterial({ color: '#4A3A30' })), nose = new THREE.Mesh(new THREE.SphereGeometry(.06, 6, 5), new THREE.MeshLambertMaterial({ color: '#E7A0A8' }));
-    nose.position.set(0, .05, .2); mole.add(mb, nose); const hill = new THREE.Mesh(new THREE.SphereGeometry(.4, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6B5038' })); hill.scale.y = .45; mole.add(hill); mb.position.y = -.3;
-    mole.visible = false; G.add(mole); world.mole = { g: mole, body: mb, t: 0 }; }
+  // v4-art3: bird flocks (visual only, never read by the sim): one instanced mesh per hole, flocks that wheel, settle and scatter
+  if (world.flock) { world.flock.dispose(); world.flock = null; } if (world.sky.weather !== 'rain' && world.sky.time !== 'dusk') world.flock = makeFlock(world, H, G);
+  world.birdPoke = (x, y, r = 20, why = 'ball') => { if (world.flock) world.flock.poke(x, y, r, why); };
   return world;
 }
+
+// ---------- v4-art3: the world past the course ----------
+// A low-poly ring from ~550 m to 3.2 km round the hole: rolling dunes by the sea (Saltmarsh), layered pine ridges (Heron Pines), wooded
+// hills (Longwater and the parkland holes). Its inner rim sits just under the 20 m land mesh and rises past its square edge, so that edge
+// is never seen; colour runs from the course rough into the far palette with noise, then fades into the sky's horizon haze (aerial
+// perspective, its own fog) so the skyline meets the sky. A belt of instanced distant trees (one draw call) breaks up the middle distance.
+// Visual only: never sampled by the sim.
+const FARP = { saltmarsh: { amp: 16, freq: 1.6, cols: ['#B3AB7C', '#9E9868', '#8A8A5C', '#6F7A52'], trees: 'gorse', tn: 380, ridge: 0 },
+  heath: { amp: 70, freq: 1, cols: ['#5E6A48', '#455A44', '#3C4E42', '#566656'], trees: 'pine', tn: 900, ridge: 1 },
+  lake: { amp: 85, freq: 1.1, cols: ['#5E7A42', '#6E7E44', '#8A7A40', '#4E6A40'], trees: 'broad', tn: 900, ridge: 0 } };
+function farWorld(world, H, G, TK, B, COL) {
+  const FP = FARP[TK === 'saltmarsh' ? 'saltmarsh' : TK === 'heath' ? 'heath' : 'lake'], T = THEMES[TK], LOW = typeof location !== 'undefined' && /lowfx=1/.test(location.search);
+  const cx = (B[0] + B[1]) / 2, cy = (B[2] + B[3]) / 2, half = Math.max(B[1] - B[0], B[3] - B[2]) / 2, R0 = half + 520, R1 = 3200, NA = LOW ? 64 : 96, NR = 14;
+  const CL = world.cliff, seaC = CL && (T.back === 'sea' || T.back === 'cliffs') ? Math.PI / 2 - CL.ang : null;
+  const n1 = (x, y) => Math.sin(x * 1.7 + Math.sin(y * 1.3) * 1.5) * Math.sin(y * 1.1 - x * .6) * .5 + .5;
+  const fb = (x, y) => n1(x, y) * .55 + n1(x * 2.3 + 4, y * 2.1 - 1) * .3 + n1(x * 5.1 - 2, y * 4.7 + 3) * .15;
+  const baseZ = H.hExact ? H.hExact(cx, cy) : 0, pos = [], col = [], idx = [], c = new THREE.Color(), rough = C(COL.rough[0]).lerp(C(COL.rough[1]), .5);
+  const Z = (r, th) => { const u = (r - R0) / (R1 - R0), x = Math.cos(th) * r / 400, y = Math.sin(th) * r / 400; let h = fb(x * FP.freq, y * FP.freq);
+    if (FP.ridge) { const band = Math.floor(u * 4); h = h * .6 + .4 * (band / 4) + .15 * n1(th * 9 + band * 3, band); }
+    let z = -6 + Math.min(1, u * 6) * FP.amp * (.35 + h) * (1 + u * 1.2);
+    if (seaC != null) { let d = Math.abs(((th - seaC + Math.PI * 3) % (Math.PI * 2)) - Math.PI); z = d < 1.15 ? -60 : d < 1.6 ? z * (d - 1.15) / .45 - 6 * (1.6 - d) / .45 : z; }
+    return baseZ + z; };
+  for (let j = 0; j <= NR; j++) { const u = Math.pow(j / NR, 1.6), r = R0 - 60 + (R1 - R0 + 60) * u;
+    for (let i = 0; i <= NA; i++) { const th = i / NA * Math.PI * 2, x = cx + Math.cos(th) * r, y = cy + Math.sin(th) * r, z = Z(r, th); pos.push(x, z, -y);
+      const k = fb(x / 300, y / 300), cc = FP.cols[Math.floor(k * 3.99)]; c.set(cc).lerp(C(FP.cols[(Math.floor(k * 3.99) + 1) % 4]), (k * 4) % 1 * .6);
+      c.lerp(rough, Math.max(0, 1 - (r - R0 + 60) / 260)); if (z < baseZ - 20) c.set('#7FA0AA'); col.push(c.r, c.g, c.b); } }
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + 1, d = a + NA + 1, e = d + 1; if (seaC != null) { const th = (i + .5) / NA * Math.PI * 2, dd = Math.abs(((th - seaC + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (dd < 1.1) continue; } idx.push(a, d, b, b, d, e); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const SU = world.SU, m = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false }); const AU = { uHz: { value: SU ? SU.uHaze.value : C('#D8E0E8') }, uR: { value: new THREE.Vector2(R0 * .8, R1 * .95) } };
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, AU); sh.vertexShader = 'varying vec3 vFW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = 'uniform vec3 uHz; uniform vec2 uR; varying vec3 vFW;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+ float dd = length(vFW.xz - cameraPosition.xz); float ap = pow(smoothstep(uR.x * .3, uR.y, dd), .7); float hf = 1. - smoothstep(0., 140., vFW.y - ${baseZ.toFixed(1)});   // aerial perspective + a little height fog in the valleys
+ gl_FragColor.rgb = mix(gl_FragColor.rgb, uHz, clamp(ap * .35 + hf * .15 * ap, 0., 1.));`); };
+  for (let k = 0; k < 3; k++) if (world['hill' + k]) world['hill' + k].visible = false;
+  const ring = new THREE.Mesh(g, m); ring.frustumCulled = false; ring.renderOrder = -1; G.add(ring); world.farRing = ring;
+
+  { // v4-art3: distant buildings, a few clusters sat on the ring (one merged mesh, fogged with the ring)
+    let s2 = 31 + (H.spec && H.spec.seed || 0); const r2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647, all = [], NV = LOW ? 3 : 6;
+    for (let v = 0; v < NV; v++) { const th = r2() * Math.PI * 2; if (seaC != null && Math.abs(((th - seaC + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 1.7) continue; const r = R0 + 80 + r2() * 420, x = cx + Math.cos(th) * r, y = cy + Math.sin(th) * r;
+      const M4b = new THREE.Matrix4().compose(new THREE.Vector3(x, Z(r, th), -y), new THREE.Quaternion().setFromAxisAngle(UPV, th + Math.PI / 2), new THREE.Vector3(1.6, 1.6, 1.6));
+      for (const q of village(TK, r2)) { q.applyMatrix4(M4b); all.push(q); } }
+    if (all.length) { const vm = new THREE.Mesh(mergeParts(all), new THREE.MeshLambertMaterial({ vertexColors: true })); vm.frustumCulled = false; G.add(vm); world.farTown = vm; } }
+  // distant tree belts: noise-clumped instances between the course edge and the ring (fogged by the scene fog like the near trees)
+  if (!FP.trees) return; const NT = LOW ? Math.round(FP.tn * .5) : FP.tn; let tg;
+  if (FP.trees === 'pine') { tg = new THREE.ConeGeometry(2.4, 9, 6, 1); tg.translate(0, 5.5, 0); }
+  else if (FP.trees === 'gorse') { tg = new THREE.SphereGeometry(1.6, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2); }
+  else { tg = new THREE.IcosahedronGeometry(3.4, 0); tg.scale(1, .85, 1); tg.translate(0, 4.5, 0); }
+  const tm = new THREE.MeshLambertMaterial({ color: '#ffffff' }), IM = new THREE.InstancedMesh(tg, tm, NT), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3();
+  const pal = FP.trees === 'pine' ? ['#3A5038', '#2F4434', '#45583E'] : FP.trees === 'gorse' ? ['#5E6A3A', '#6E6E3E', '#55603A'] : (TK === 'lakeside' || TK === 'longwater' || H.id === 'longwater' ? ['#B0703A', '#C4943E', '#5E7A40', '#4E6A3A'] : ['#4E6E3A', '#5E7A40', '#46623A']);
+  let n = 0, s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, hx = (x, y) => H.hExact ? H.hExact(x, y) : 0;
+  for (let k = 0; k < NT * 6 && n < NT; k++) { const th = rnd() * Math.PI * 2, r = half + 90 + Math.pow(rnd(), .8) * (R0 - half - 60), x = cx + Math.cos(th) * r, y = cy + Math.sin(th) * r;
+    if (fb(x / 90, y / 90) < (FP.trees === 'gorse' ? .62 : .5)) continue; if (seaC != null && Math.abs(((th - seaC + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 1.3) continue;
+    if (x > B[0] - 25 && x < B[1] + 25 && y > B[2] - 25 && y < B[3] + 25) continue; const sc = .8 + rnd() * .7; V.set(x, hx(x, y) - .3, -y); Q.setFromAxisAngle(UPV, rnd() * 6.28); S3.set(sc, sc * (.85 + rnd() * .4), sc); M4.compose(V, Q, S3); IM.setMatrixAt(n, M4);
+    c.set(pal[n % pal.length]).multiplyScalar(.85 + rnd() * .25); IM.setColorAt(n, c); n++; }
+  IM.count = n; IM.frustumCulled = false; G.add(IM); world.farTrees = IM; }
 function densify(P, step) { const out = []; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } out.push(P[P.length - 1]); return out; }
 
 // per frame: time, wind, flag, water, crowd, birds, mole, rain, tree LOD
@@ -426,6 +479,7 @@ export function tick(world, cam, dt, t, wind) {
   world.lastCam = cam; if (!world._warm) { world._warm = 1; loader(world, cam); }
   U.uTime.value = t; const mps = Math.hypot(wind[0], wind[1]); U.uWind.value = Math.min(1.4, mps / 7); if (mps > .01) U.uWDir.value.set(wind[0] / mps, -wind[1] / mps);
   if (world.wtex) { world.wtex.offset.x = t * .012 + wind[0] * t * .002; world.wtex.offset.y = t * .008 + wind[1] * t * .002; }
+  if (typeof window !== 'undefined' && window.__devcam) { const d = window.__devcam; cam.position.set(d[0], d[1], d[2]); cam.lookAt(d[3], d[4], d[5]); }   // dev-only (shot scripts)
   // dev-only camera override: ?devcam=flag | scout | x,y,z,tx,ty,tz (world coords). Runs after the game's camera rig.
   if (typeof location !== 'undefined' && /devcam=/.test(location.search)) { const v = decodeURIComponent(location.search.match(/devcam=([^&]*)/)[1]); let P, L;
     if (v === 'flag' && world.flag) { world.flag.scale.setScalar(1); if (world.pole) world.pole.material.opacity = 1; L = world.flag.position.clone(); L.y += 1.55; const a = Math.atan2(wind[1], wind[0]) + 1.9; P = L.clone().add(new THREE.Vector3(Math.cos(a) * 3.2, .3, -Math.sin(a) * 3.2)); }
@@ -444,14 +498,83 @@ export function tick(world, cam, dt, t, wind) {
     for (const p of C.all) { if (Math.hypot(p[0] - cx, p[1] - cy) > 320) continue; const z = H.h(p[0], p[1]), hop = Math.max(0, Math.sin(t * (6 + p[2] * 3) + p[2] * 9)) * (.04 + C.cheer * .35);
       M.makeTranslation(p[0], z + .7 + hop, -p[1]); C.body.setMatrixAt(n, M); M.makeTranslation(p[0], z + 1.42 + hop, -p[1]); C.head.setMatrixAt(n, M); n++; }
     C.body.count = C.head.count = n; C.body.instanceMatrix.needsUpdate = C.head.instanceMatrix.needsUpdate = true; }
-  for (const b of world.birds || []) { const u = b.userData, a = t * .18 + u.ph; b.position.copy(W(u.c[0] + Math.cos(a) * u.r, u.c[1] + Math.sin(a) * u.r, u.h)); b.rotation.y = -a; b.scale.set(1, 1 + Math.sin(t * 8 + u.ph) * .5, 1); }
-  if (world.mole && world.mole.t > 0) { const m = world.mole; m.t -= dt; const k = m.t > 3 ? (4 - m.t) : m.t < 1 ? m.t : 1; m.body.position.y = -.3 + .42 * Math.max(0, k); m.g.visible = m.t > 0; }
+  if (world.flock) world.flock.step(dt, t);
   if (world.motes) world.motes.material.uniforms.uC.value.copy(cam.position);
   if (world.rain) { world.rain.position.set(cam.position.x, cam.position.y - 30 - ((t * 25) % 30), cam.position.z); }
   decorTick(world, t); if (world.fx) { world.fx.step(dt, cam); if (typeof innerWidth !== 'undefined') world.fx.resize(innerWidth, innerHeight); }
   if (world.lodTrees && (!world._lt || t - world._lt > .3)) { world._lt = t; world.lodTrees(cam); if (world.nearGrass) world.nearGrass(cam); }
 }
-export function popMole(world, x, y) { const H = world.H; if (!H || !world.mole) return; world.mole.g.position.copy(W(x, y, H.h(x, y))); world.mole.g.rotation.y = Math.random() * 6; world.mole.t = 4; }
+// ---------- bird flocks ----------
+// Species per course: gulls and waders on the Saltmarsh links, wood-pigeons and finches at Heron Pines, rooks at Longwater, small
+// dark songbirds elsewhere. Each flock is a little boids group (cohesion, alignment, separation round a wandering leader) that wheels
+// overhead, then glides down to settle on a fairway, hops and pecks, and scatters when a ball lands within reach or Scout swings near.
+// All birds share one InstancedMesh (1 draw call); wings flap in the vertex shader. world.onBirdsScatter(x, y, n, species) is called on
+// every scatter so audio can add wing flaps. Uses Math.random freely: nothing here is read back by the game or the sim.
+const SPECIES = { gull: { n: 14, size: .55, col: ['#F2F2EE', '#E4E6E6', '#C9CDD0'], wing: '#9AA2A8', hz: [14, 30], sp: 7, flap: 5 },
+  wader: { n: 18, size: .3, col: ['#B9A88E', '#A8987E', '#D8D2C4'], wing: '#6E604E', hz: [6, 14], sp: 9, flap: 11 },
+  pigeon: { n: 10, size: .42, col: ['#8C8E98', '#9A9AA4', '#7E808A'], wing: '#5E606A', hz: [10, 22], sp: 8, flap: 8 },
+  finch: { n: 16, size: .2, col: ['#8A6A4A', '#B48A50', '#6E5A44'], wing: '#4A3A2A', hz: [5, 12], sp: 7, flap: 14 },
+  rook: { n: 16, size: .45, col: ['#1A1A1E', '#24242A', '#141418'], wing: '#0E0E12', hz: [16, 34], sp: 7, flap: 6 },
+  song: { n: 12, size: .22, col: ['#3A3630', '#4A4438', '#2E2A26'], wing: '#1E1A16', hz: [8, 18], sp: 7, flap: 12 } };
+function makeFlock(world, H, G) {
+  const tk = themeKey(H), list = tk === 'saltmarsh' ? ['gull', 'wader'] : tk === 'heath' ? ['pigeon', 'finch'] : H.id === 'longwater' ? ['rook', 'rook'] : ['song'];
+  // bird: a body (stretched octahedron), a tail and two wings; aW = wing side (-1/1, 0 for body) and how far out along the wing
+  const bg = new THREE.BufferGeometry(), P = [], WG = [], CL = [];
+  const tri = (a, b, c, w, k) => { P.push(...a, ...b, ...c); WG.push(w * a[3], w * b[3], w * c[3]); CL.push(k, k, k); };
+  const bd = [[0, 0, .5, 0], [.09, 0, 0, 0], [0, .08, 0, 0], [-.09, 0, 0, 0], [0, -.07, 0, 0], [0, 0, -.45, 0]];
+  for (const [i, j] of [[1, 2], [2, 3], [3, 4], [4, 1]]) { tri(bd[0], bd[i], bd[j], 0, 0); tri(bd[5], bd[j], bd[i], 0, 0); }
+  tri([0, .01, -.4, 0], [.12, 0, -.68, 0], [-.12, 0, -.68, 0], 0, 0);
+  for (const sd of [-1, 1]) { tri([.06 * sd, .02, .14, 0], [.95 * sd, .02, -.1, 1], [.06 * sd, .02, -.2, 0], sd, 1); tri([.06 * sd, .02, .14, 0], [.95 * sd, .02, -.1, 1], [.55 * sd, .02, .05, .55], sd, 1); }
+  bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('aW', new THREE.Float32BufferAttribute(WG, 1)); bg.setAttribute('aK', new THREE.Float32BufferAttribute(CL, 1)); bg.computeVertexNormals();
+  const birds = [], flocks = []; let N = 0; for (const sp of list) N += SPECIES[sp].n;
+  const fl = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2), wc = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); bg.setAttribute('aF', fl); bg.setAttribute('aWC', wc);
+  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); const FU = { uT: { value: 0 } };
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, FU);
+    sh.vertexShader = 'attribute float aW; attribute float aK; attribute vec2 aF; attribute vec3 aWC; uniform float uT; varying float vK; varying vec3 vWC;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ vK = aK; vWC = aWC; float fa = sin(uT * aF.y + aF.x * 6.283); float lift = mix(.18, fa * .9, step(.01, aF.y)) * abs(aW); transformed.y += lift; transformed.x *= 1. - .25 * abs(aW) * abs(fa) * step(.01, aF.y);
+ transformed.x *= mix(.22, 1., step(.001, aF.y + .001 * aW * 0.)) * (aF.y < .001 ? 1. : 1.) ; if (aF.y < .001 && abs(aW) > .0) { transformed.x = position.x * .18; transformed.y = position.y + .05; }`);
+    sh.fragmentShader = 'varying float vK; varying vec3 vWC;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vWC, vK);'); };
+  const IM = new THREE.InstancedMesh(bg, mat, N); IM.frustumCulled = false; IM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.add(IM);
+  const X0 = Math.min(H.tee[0], H.cup[0]) - 40, X1 = Math.max(H.tee[0], H.cup[0]) + 40, Y0 = H.tee[1] - 20, Y1 = H.cup[1] + 30;
+  const fair = (H.spec.fair && H.spec.fair[0] && H.spec.fair[0].pts) || [H.tee, H.cup];
+  const spot = () => { for (let k = 0; k < 30; k++) { const p = fair[Math.floor(Math.random() * fair.length)], x = p[0] + (Math.random() - .5) * 24, y = p[1] + (Math.random() - .5) * 24, s = H.surf(x, y);
+      if ((s === 'fairway' || s === 'rough' || s === 'semi' || s === 'fescue') && H.inBounds(x, y) && Math.hypot(x - H.cup[0], y - H.cup[1]) > 18) return [x, y]; } return [fair[0][0], fair[0][1] + 40]; };
+  let bi = 0; const col = new THREE.Color();
+  for (const sp of list) { const S = SPECIES[sp], f = { sp, S, mode: Math.random() < .5 ? 'ground' : 'fly', t: 0, home: spot(), c: [0, 0, 0], wt: 8 + Math.random() * 12, members: [] };
+    f.c = [(X0 + X1) / 2 + (Math.random() - .5) * 60, Y0 + (Y1 - Y0) * Math.random(), S.hz[0] + Math.random() * (S.hz[1] - S.hz[0])];
+    for (let i = 0; i < S.n; i++, bi++) { const a = Math.random() * 6.283, r = Math.random() * 3; const b = { i: bi, p: [0, 0, 0], v: [Math.cos(a) * S.sp, Math.sin(a) * S.sp, 0], ph: Math.random(), s: S.size * (.85 + Math.random() * .3), gr: 0, peck: Math.random() * 3 };
+      if (f.mode === 'ground') { b.p = [f.home[0] + Math.cos(a) * r * 1.6, f.home[1] + Math.sin(a) * r * 1.6, 0]; b.gr = 1; } else b.p = [f.c[0] + Math.cos(a) * r * 3, f.c[1] + Math.sin(a) * r * 3, f.c[2] + Math.random() * 3];
+      col.set(S.col[i % S.col.length]); IM.setColorAt(bi, col); col.set(S.wing); wc.setXYZ(bi, col.r, col.g, col.b); f.members.push(b); birds.push(b); }
+    flocks.push(f); }
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), SC = new THREE.Vector3();
+  const F = { flocks,
+    poke(x, y, r, why) { for (const f of flocks) { if (f.mode === 'scatter') continue; let near = false; for (const b of f.members) if (Math.hypot(b.p[0] - x, b.p[1] - y) < r + (b.gr ? 0 : 4) && (b.gr || b.p[2] - H.h(b.p[0], b.p[1]) < 12)) { near = true; break; }
+        if (!near) continue; f.mode = 'scatter'; f.t = 0; f.from = [x, y];
+        for (const b of f.members) { const dx = b.p[0] - x, dy = b.p[1] - y, l = Math.hypot(dx, dy) || 1, k = f.S.sp * (1.3 + Math.random() * .6); b.v = [dx / l * k + (Math.random() - .5) * 3, dy / l * k + (Math.random() - .5) * 3, 5 + Math.random() * 4]; b.gr = 0; }
+        if (typeof world.onBirdsScatter === 'function') try { world.onBirdsScatter(x, y, f.members.length, f.sp, why); } catch (e) {} } },
+    step(dt, t) { dt = Math.min(dt, .05); FU.uT.value = t;
+      for (const f of flocks) { const S = f.S; f.t += dt;
+        if (f.mode === 'scatter' && f.t > 3.5) { f.mode = 'fly'; f.t = 0; f.wt = 10 + Math.random() * 14; f.c = [(X0 + X1) / 2 + (Math.random() - .5) * 80, Y0 + (Y1 - Y0) * Math.random(), S.hz[0] + Math.random() * (S.hz[1] - S.hz[0])]; }
+        if (f.mode === 'fly') { f.c[0] += Math.cos(t * .11 + S.n) * dt * 3; f.c[1] += Math.sin(t * .09 + S.n) * dt * 3; if (f.t > f.wt) { f.mode = 'land'; f.t = 0; f.home = spot(); } }
+        if (f.mode === 'ground' && f.t > 25 + Math.random() * 400) { f.mode = 'fly'; f.t = 0; f.wt = 12 + Math.random() * 10; }
+        if (f.mode === 'land') { f.c = [f.home[0], f.home[1], H.h(f.home[0], f.home[1]) + 1]; let all = true; for (const b of f.members) if (!b.gr) all = false; if (all) { f.mode = 'ground'; f.t = 0; } }
+        let cx = 0, cy = 0, cz = 0, vx = 0, vy = 0; for (const b of f.members) { cx += b.p[0]; cy += b.p[1]; cz += b.p[2]; vx += b.v[0]; vy += b.v[1]; } const n = f.members.length; cx /= n; cy /= n; cz /= n; vx /= n; vy /= n;
+        for (const b of f.members) { const g = H.h(b.p[0], b.p[1]);
+          if (b.gr) { b.peck -= dt; if (b.peck < 0) { b.peck = .4 + Math.random() * 2.5; if (Math.random() < .3) { const a = Math.random() * 6.283; b.p[0] += Math.cos(a) * .25; b.p[1] += Math.sin(a) * .25; b.yaw = a; } } b.p[2] = g; continue; }
+          let ax = 0, ay = 0, az = 0;
+          if (f.mode === 'land') { const tx = f.home[0] + Math.cos(b.ph * 6.283) * 2.5 * b.ph * 1.5, ty = f.home[1] + Math.sin(b.ph * 6.283) * 2.5 * b.ph * 1.5, dx = tx - b.p[0], dy = ty - b.p[1], d = Math.hypot(dx, dy);
+            ax += dx * .8 - b.v[0] * .9; ay += dy * .8 - b.v[1] * .9; az += ((g + Math.min(d * .5, 12)) - b.p[2]) * 1.2 - b.v[2] * 1.2; if (d < .6 && b.p[2] - g < .25) { b.gr = 1; b.v = [0, 0, 0]; b.yaw = Math.atan2(b.v[0] || dx, b.v[1] || dy); continue; } }
+          else if (f.mode === 'fly') { const dx = f.c[0] - b.p[0], dy = f.c[1] - b.p[1]; ax += dx * .15 + (cx - b.p[0]) * .2 + (vx - b.v[0]) * .5 - dy * .12; ay += dy * .15 + (cy - b.p[1]) * .2 + (vy - b.v[1]) * .5 + dx * .12; az += (f.c[2] + Math.sin(t * .7 + b.ph * 6) * 1.5 - b.p[2]) * .6 - b.v[2] * .6; }
+          else { az += 2.2 - b.v[2] * .3; }
+          for (const o of f.members) { if (o === b) continue; const dx = b.p[0] - o.p[0], dy = b.p[1] - o.p[1], dz = b.p[2] - o.p[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < 2.2 && d2 > 1e-4) { ax += dx / d2 * 2; ay += dy / d2 * 2; az += dz / d2 * 1; } }
+          b.v[0] += ax * dt; b.v[1] += ay * dt; b.v[2] += az * dt; const sp = Math.hypot(b.v[0], b.v[1], b.v[2]), mx = f.mode === 'scatter' ? S.sp * 2 : f.mode === 'land' ? S.sp * .8 : S.sp; if (sp > mx) { b.v[0] *= mx / sp; b.v[1] *= mx / sp; b.v[2] *= mx / sp; }
+          b.p[0] += b.v[0] * dt; b.p[1] += b.v[1] * dt; b.p[2] = Math.max(g + .15, b.p[2] + b.v[2] * dt); }
+        for (const b of f.members) { const fl2 = b.gr ? 0 : (f.mode === 'land' && Math.abs(b.v[2]) < 1.5 && Math.hypot(b.v[0], b.v[1]) > 2 && (b.ph * 10 + t) % 3 > 1.2 ? .001 : S.flap * (f.mode === 'scatter' ? 1.5 : 1));
+          fl.setXY(b.i, b.ph, fl2); const yaw = b.gr ? (b.yaw || 0) : Math.atan2(b.v[0], b.v[1]), pit = b.gr ? (b.peck < .25 ? .5 : 0) : -Math.atan2(b.v[2], Math.hypot(b.v[0], b.v[1]) + .01) * .6;
+          E.set(pit, yaw + Math.PI, b.gr ? 0 : Math.max(-.6, Math.min(.6, -(b.v[0] * vy - b.v[1] * vx) * .02))); Q.setFromEuler(E); V.copy(W(b.p[0], b.p[1], b.p[2] + (b.gr ? .07 * b.s / .3 : 0))); SC.setScalar(b.s); M4.compose(V, Q, SC); IM.setMatrixAt(b.i, M4); } }
+      IM.instanceMatrix.needsUpdate = true; fl.needsUpdate = true; },
+    dispose() { IM.parent && IM.parent.remove(IM); bg.dispose(); mat.dispose(); } };
+  F.step(0, 0); if (IM.instanceColor) IM.instanceColor.needsUpdate = true; return F; }
 
 // terrain material: Lambert + vertex colours, with procedural detail from world position: rough blades and clumps,
 // cross-mown fairway grain, fine green grain and mower passes, sand grains with rake lines, a damp edge and a turf lip,

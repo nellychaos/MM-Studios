@@ -22,7 +22,7 @@ export const THEMES = {
     ground: { rk: .75, grass: ['#A8A266', '#9A955C'], fair: ['#8DAE5A', '#9AB662'], greenT: ['#74A852', '#7EB05A'], sand: ['#E4D8B0', '#DAD0A6'], waste: ['#CFC4A0', '#C2B892'] }, mood: 'links', sky: 'proc', amb: 'links', water: ['#3E6A6A', '#9CC0C0'] },
   // Heron Pines: inland heathland, Scots pine and birch, purple heather rough, sandy scrapes, a still pond, soft warm light.
   heath: { mix: [.6, .3, .1], leaf: ['#7E9A44', '#9AAE52', '#5E7A3A', '#A9B060'], pine: [.3, .3, .17], flowers: ['#9C5BA8', '#B87CC0', '#C79BD0', '#FFFFFF'], mark: 'hut', marks: { hp9: 'clubhouse', hp5: 'mill', hp2: 'boathouse' }, back: 'hills', shrub: '#6B4E66', rocks: 15,
-    ground: { rk: .45, grass: ['#7A6E7C', '#76804F'], fair: ['#7FA650', '#8CB05A'], greenT: ['#6FA24C', '#7AAA54'], sand: ['#E6D2A2', '#DCC696'], waste: ['#D8C092', '#C8B084'] }, mood: 'heath', sky: 'proc', amb: 'heath', water: ['#34574E', '#93B8A8'] },
+    ground: { rk: .45, grass: ['#80688A', '#767A50'], fair: ['#7FA650', '#8CB05A'], greenT: ['#6FA24C', '#7AAA54'], sand: ['#E6D2A2', '#DCC696'], waste: ['#D8C092', '#C8B084'] }, mood: 'heath', sky: 'proc', amb: 'heath', water: ['#34574E', '#93B8A8'] },
   // proposals only (not on a course yet; preview with ?theme=desert|clifftop) (picked per hole by spec.theme, or ?theme= for dev): own palette (ground), mood, sky and ambience
   desert:    { mix: [.1, .5, .4], leaf: ['#7E8F55', '#93A266', '#6B7A45', '#A9A878'], pine: [.2, .22, .3], flowers: ['#E8A23A', '#D9534F', '#F2D16B'], mark: 'adobe', back: 'mesas', shrub: '#8A8A5A', rocks: 110, cacti: 1,
     ground: { grass: ['#C9A878', '#B8956A'], fair: ['#7FA34E', '#8CAE58'], greenT: ['#6E9E48', '#79A852'], sand: ['#E6C49A', '#DDB88C'], waste: ['#D2AD80', '#C29C70'] }, mood: 'desert', sky: 'proc', amb: 'desert', water: ['#2E7C8C', '#A8D8E0'] },
@@ -40,9 +40,35 @@ const box = (x, y, z, w, h, d, col, ry) => part(new THREE.BoxGeometry(w, h, d), 
 const roof = (x, y, z, w, h, d, col) => { const g = new THREE.CylinderGeometry(.0001, 1, 1, 4, 1); g.rotateY(Math.PI / 4); g.scale(w / Math.SQRT2, h, d / Math.SQRT2); g.translate(x, y + h / 2, z); return part(g, col); };
 const gable = (x, y, z, w, h, d, col) => { const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(x, y, z - d / 2); return part(g, col); };
 const windows = (x, y, z, w, n, col, face = 1) => { const out = []; for (let i = 0; i < n; i++) out.push(box(x - w / 2 + (i + .5) * w / n, y, z + face * .02, w / n * .5, .9, .06, col)); return out; };
+
+// v4-art3: a proper golf cart (rounded tub, bench seat, roof on struts, tyres and hubs, a bag on the back, a driver), per-course paint
+const cyl = (r0, r1, h, n, col, m) => part(new THREE.CylinderGeometry(r0, r1, h, n), col, m);
+function cartModel(paint, roofC) { const p = [], prof = new THREE.Shape(); prof.moveTo(-1.25, .32); prof.lineTo(1.0, .32); prof.absarc(1.0, .62, .3, -Math.PI / 2, 0, false); prof.lineTo(1.3, .95); prof.lineTo(.95, 1.0); prof.lineTo(.7, .7); prof.lineTo(-.95, .7); prof.lineTo(-1.0, .95); prof.lineTo(-1.3, .95); prof.lineTo(-1.3, .5); prof.absarc(-1.1, .5, .18, Math.PI, Math.PI * 1.5, false);
+  const bg = new THREE.ExtrudeGeometry(prof, { depth: 1.18, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 1, curveSegments: 4 }); bg.translate(0, 0, -.59); bg.rotateY(-Math.PI / 2); p.push(part(bg, paint));
+  p.push(box(0, .78, -.25, 1.1, .16, .62, '#E8DCC4'), box(0, 1.12, -.6, 1.1, .55, .12, '#E8DCC4'), box(0, .45, .2, 1.12, .3, .04, '#2A2A2A'), box(0, .98, .72, 1.05, .14, .3, '#2A2A2A'));
+  const col = new THREE.Matrix4().makeRotationX(-.5).premultiply(mt(-.25, 1.1, .55)); p.push(cyl(.025, .025, .5, 5, '#2A2A2A', col)); const wh = new THREE.TorusGeometry(.16, .025, 4, 10); wh.rotateX(Math.PI / 2 - .5); p.push(part(wh, '#1A1A1A', mt(-.25, 1.32, .44)));
+  for (const [a, b] of [[-.55, -.75], [.55, -.75], [-.55, .95], [.55, .95]]) p.push(cyl(.03, .03, 1.25, 5, '#D8D8D8', mt(a, 1.6, b)));
+  const rf = new THREE.BoxGeometry(1.32, .07, 2.15); p.push(part(rf, roofC, mt(0, 2.24, .1)), box(0, 2.18, .1, 1.24, .05, 2.05, '#3A3A3A'));
+  for (const [a, b] of [[-.6, -.85], [.6, -.85], [-.6, .85], [.6, .85]]) { const t = new THREE.CylinderGeometry(.23, .23, .17, 10); t.rotateZ(Math.PI / 2); p.push(part(t, '#1A1A1A', mt(a, .23, b))); const h = new THREE.CylinderGeometry(.12, .12, .18, 8); h.rotateZ(Math.PI / 2); p.push(part(h, '#BFBFBF', mt(a * 1.02, .23, b))); }
+  const bm = new THREE.Matrix4().makeRotationX(-.35).premultiply(mt(0, 1.15, -1.18)); p.push(cyl(.17, .15, .95, 8, '#1F3B5A', bm), cyl(.175, .175, .1, 8, '#C9C9C9', new THREE.Matrix4().makeRotationX(-.35).premultiply(mt(0, 1.62, -1.34))));
+  for (let i = 0; i < 5; i++) p.push(box(-.08 + (i % 3) * .08, 1.78 + (i % 2) * .05, -1.38 - (i > 2 ? .06 : 0), .05, .12, .09, i % 2 ? '#C9C9C9' : '#2A2A2A'));
+  p.push(box(-.25, 1.2, -.3, .4, .55, .3, '#FF5408'), part(new THREE.SphereGeometry(.14, 8, 6), '#D9A982', mt(-.25, 1.62, -.3)), part(new THREE.SphereGeometry(.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), '#F2EBE8', mt(-.25, 1.66, -.3)));
+  return p; }
+const CARTC = { saltmarsh: ['#F2EBE8', '#1F3B5A'], heath: ['#2F5A3A', '#E8E2D2'], _: ['#E8E0C8', '#2F5A3A'] };
+// v4-art3: a clubhouse with porch, chimneys, dormers and a flag, dressed per course (white weatherboard links, stone heath, cream parkland)
+function clubhouse(TK) { const S = TK === 'saltmarsh' ? ['#F4F1EA', '#4A5560', '#2B3A44', '#C9C2B4'] : TK === 'heath' ? ['#B8AE9C', '#3E4A3A', '#2B3A44', '#9C9280'] : ['#EFE6D6', '#8C3B2E', '#2B3A44', '#C9BBA4'];
+  const p = [box(0, .25, 0, 27, .5, 13, '#8A8378'), box(0, 2.75, 0, 26, 4.5, 12, S[0]), gable(0, 5, 0, 27, 4, 13, S[1]), box(-10.5, 2.5, 0, 6, 4, 11, S[0]), gable(-10.5, 4.5, 0, 6.6, 2.4, 11.6, S[1]),
+    box(0, .55, 8.4, 24, .25, 4.2, '#7A5A3C'), box(0, 3.55, 8.6, 24.6, .18, 4.6, S[1]), ...windows(0, 2.8, 6.02, 22, 9, S[2]), box(0, 1.9, 6.05, 2.2, 2.8, .1, '#5A3E2A'),
+    box(-9, 8, -2, 1.6, 3.2, 1.6, S[3]), box(9, 7.6, -2, 1.6, 2.6, 1.6, S[3]), box(-9, 9.7, -2, 1.9, .25, 1.9, '#6E6A62'), box(9, 9.0, -2, 1.9, .25, 1.9, '#6E6A62')];
+  for (const x of [-11, -6, -1, 4, 9, 11.5]) p.push(cyl(.14, .14, 3, 6, '#F2EBE8', mt(x, 2.1, 10.3)));
+  for (const x of [-5, 5]) { p.push(box(x, 6.2, 4.3, 2.4, 1.6, 2, S[0]), roof(x, 7, 4.3, 2.8, 1.1, 2.4, S[1]), box(x, 6.3, 5.32, 1.2, .9, .06, S[2])); }
+  for (let i = 0; i < 3; i++) p.push(box(0, .35 - i * .1, 10.9 + i * .35, 3.5, .2, .35, '#9A9284'));
+  p.push(cyl(.06, .08, 9, 6, '#E8E8E8', mt(16, 4.5, 8)), box(16.7, 8.4, 8, 1.4, .9, .04, '#FF5408'), box(0, 7, 6.42, 6, .1, 1.4, '#FF5408'), ...[-11, -4, 4, 11].map(x => box(x, .9, 11.5, 1.2, 1.4, 1.2, '#F2EBE8')));
+  return p; }
 // landmarks, in local metres; y up
 const MARKS = {
-  clubhouse: () => [box(0, 2.5, 0, 26, 5, 12, '#EFE6D6'), gable(0, 5, 0, 27, 4, 13, '#8C3B2E'), box(0, 1, 7.5, 26, .3, 3, '#7A5A3C'), ...windows(0, 2.6, 6.02, 22, 9, '#2B3A44'),
+  clubhouse: TK => clubhouse(TK),
+  clubhouseOld: () => [box(0, 2.5, 0, 26, 5, 12, '#EFE6D6'), gable(0, 5, 0, 27, 4, 13, '#8C3B2E'), box(0, 1, 7.5, 26, .3, 3, '#7A5A3C'), ...windows(0, 2.6, 6.02, 22, 9, '#2B3A44'),
     box(-9, 7.5, 0, 2, 3, 2, '#C9BBA4'), box(0, 7, 6.4, 6, .1, 1.4, '#FF5408'), ...[-11, -4, 4, 11].map(x => box(x, .7, 9.5, 1.2, 1.4, 1.2, '#F2EBE8'))],
   barn: () => [box(0, 3, 0, 14, 6, 10, '#9A3B2C'), gable(0, 6, 0, 14.6, 4.5, 10.4, '#4A4A4A'), box(0, 2, 5.05, 4, 4, .1, '#F2EBE8'), box(12, 4, 0, 4, 8, 4, '#B8B0A0'), roof(12, 8, 0, 4.4, 2, 4.4, '#5A6A70')],
   windmill: () => { const p = [part(new THREE.CylinderGeometry(2.2, 3.6, 14, 8), '#EFE6D6', mt(0, 7, 0)), part(new THREE.ConeGeometry(2.8, 3, 8), '#5A4632', mt(0, 15.5, 0))];
@@ -112,7 +138,13 @@ export function dress(world, H, G, desat) {
     // v4: a rake lying just outside each bunker (on the side away from the line of play, tines down), and a bench behind the green
     for (const L of H.spec.layers) { if (L.s !== 'bunker' && L.s !== 'pot') continue; const a0 = Math.atan2(L.x - H.cup[0] * .5 - H.tee[0] * .5, L.y - H.cup[1] * .5 - H.tee[1] * .5);
       for (let r = 1; r < 30; r += .5) { const x = L.x + Math.sin(a0) * r, y = L.y + Math.cos(a0) * r, sf = H.surf(x, y); if (sf === 'bunker' || sf === 'pot') continue; if (sf === 'water' || sf === 'green' || sf === 'path') break;
-        const rx = x + Math.sin(a0) * .5, ry = y + Math.cos(a0) * .5, rz = z(rx, ry), ra = a0 + 1.4; parts.push(box(rx, rz + .03, -ry, .035, .035, 1.7, '#B08A5C', ra), box(rx + Math.sin(ra + Math.PI / 2) * 0 + Math.sin(ra) * .85, rz + .04, -(ry + Math.cos(ra) * .85), .5, .05, .06, '#2E2E2E', ra)); break; } }
+        const rx = x + Math.sin(a0) * .5, ry = y + Math.cos(a0) * .5, ra = a0 + 1.4;
+        // v4-art3: the rake lies on the turf plane: oriented to the terrain normal (sampled over its length), resting on its handle and head
+        const e = .9, gx = (z(rx + e, ry) - z(rx - e, ry)) / (2 * e), gy = (z(rx, ry + e) - z(rx, ry - e)) / (2 * e), nrm = new THREE.Vector3(-gx, 1, gy).normalize();
+        const Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ra, 0)));
+        let zm = -1e9; for (let t = -.9; t <= .9; t += .3) zm = Math.max(zm, z(rx + Math.sin(ra) * t, ry - Math.cos(ra) * t) - (gx * Math.sin(ra) * t - gy * Math.cos(ra) * t)); const base = new THREE.Vector3(rx, Math.max(zm, z(rx, ry)), -ry);
+        const lp = (lx, ly, lz, w, h, d, col) => part(new THREE.BoxGeometry(w, h, d), col, new THREE.Matrix4().compose(new THREE.Vector3(lx, ly, lz).applyQuaternion(Q).add(base), Q, new THREE.Vector3(1, 1, 1)));
+        parts.push(lp(0, .02, 0, .035, .035, 1.7, '#B08A5C'), lp(0, .025, .85, .5, .05, .06, '#2E2E2E')); for (let k = -2; k <= 2; k++) parts.push(lp(k * .11, .012, .89, .02, .024, .05, '#2E2E2E')); (D.rakes = D.rakes || []).push([rx, ry]); break; } }
     if (H.green) { const gx = H.green.x, gy = H.green.y, ax = gx - H.tee[0], ay = gy - H.tee[1], al = Math.hypot(ax, ay) || 1;
       // v4-art2: in play but off the line: beside/behind the green (90-150 deg off the tee line), on rough a few metres past the fringe, on level
       // ground, clear of sand, water, path and trees. Purely visual (no collider) and placed where approach shots do not finish.
@@ -121,7 +153,7 @@ export function dress(world, H, G, desat) {
         if (bad || Math.abs(z(bx + 1, by) - z(bx - 1, by)) > .12 || Math.abs(z(bx, by + 1) - z(bx, by - 1)) > .12) continue; let tr = false; try { tr = (H.treesNear(bx, by, 2) || []).length > 0; } catch (e) {} if (tr) continue;
         const bz = z(bx, by), ry = Math.atan2(gx - bx, gy - by), wood = SALT ? '#9C8D74' : '#7A5A3C';
         parts.push(box(bx, bz + .45, -by, 1.9, .07, .5, wood, ry), box(bx - Math.cos(ry) * 0 + Math.sin(ry) * -.22, bz + .78, -(by + Math.cos(ry) * -.22), 1.9, .4, .06, wood, ry),
-          box(bx + Math.cos(ry) * .8, bz + .22, -(by - Math.sin(ry) * .8), .08, .45, .45, '#3A3A3A', ry), box(bx - Math.cos(ry) * .8, bz + .22, -(by + Math.sin(ry) * .8), .08, .45, .45, '#3A3A3A', ry)); placed = true; } }
+          box(bx + Math.cos(ry) * .8, bz + .17, -(by - Math.sin(ry) * .8), .08, .6, .45, '#3A3A3A', ry), box(bx - Math.cos(ry) * .8, bz + .17, -(by + Math.sin(ry) * .8), .08, .6, .45, '#3A3A3A', ry)); D.bench = [bx, by]; placed = true; } }
     G.add(new THREE.Mesh(merge(parts), vc)); }
   // ---------- bridges where the cart path meets water; fences on some holes ----------
   { const parts = []; for (const L of H.spec.layers) if (L.s === 'path') { const P = L.pts; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let run = null;
@@ -130,12 +162,26 @@ export function dress(world, H, G, desat) {
           const bz = Math.max(z(a[0] + (b[0] - a[0]) * t0 / l, a[1] + (b[1] - a[1]) * t0 / l), z(a[0] + (b[0] - a[0]) * t1 / l, a[1] + (b[1] - a[1]) * t1 / l)) + .3;
           parts.push(box(mx, bz, -my, 3.2, .25, len, '#8A6A48', ang)); for (const sd of [-1.5, 1.5]) { const ox = Math.cos(ang) * sd, oy = -Math.sin(ang) * sd; parts.push(box(mx + ox, bz + .55, -my - oy, .12, .1, len, '#6E5238', ang));
             for (let k = 0; k <= len; k += 2.5) { const f = (k - len / 2); parts.push(box(mx + ox + Math.sin(ang) * f, bz + .3, -my - oy - Math.cos(ang) * f, .14, .6, .14, '#5A4632', ang)); } } run = null; } } } }
-    if (T.fence) { const yF = Math.min(Y1 + 6, H.cup[1] + 60); for (let x = X0 + 4; x < X1 - 4; x += 3) { const zz = zx(x, yF); parts.push(box(x, zz + .5, -yF, .14, 1, .14, '#F2EBE8'), box(x + 1.5, zz + .75, -yF, 3, .1, .06, '#F2EBE8'), box(x + 1.5, zz + .4, -yF, 3, .1, .06, '#F2EBE8')); } }
+    { const TKf = themeKey(H), FS = T.fence ? 'white' : TKf === 'saltmarsh' ? 'wire' : TKf === 'heath' ? 'rail' : null;   // v4-art3: per-course boundary fence along the back (white rail parkland, weathered post-and-wire links, split timber heath)
+      if (FS) { const yF = Math.min(Y1 + 6, H.cup[1] + 60), st = FS === 'wire' ? 4 : 3, pc = FS === 'white' ? '#F2EBE8' : FS === 'wire' ? '#8A8070' : '#6E5238', rc = FS === 'white' ? '#F2EBE8' : FS === 'wire' ? '#5A5A58' : '#7E6040';
+        for (let x = X0 + 4; x < X1 - 4; x += st) { const zz = zx(x, yF), z2 = zx(x + st, yF), lean = FS === 'wire' ? ((x * 7.3) % 1 - .5) * .12 : 0; parts.push(box(x, zz + .45, -yF, FS === 'wire' ? .12 : .16, 1.3, FS === 'wire' ? .12 : .16, pc, lean));
+          const zm = (zz + z2) / 2; for (const hh of FS === 'wire' ? [.35, .65, .95] : [.45, .85]) parts.push(box(x + st / 2, zm + hh, -yF, st, FS === 'wire' ? .025 : .1, FS === 'wire' ? .025 : .07, rc)); } } }
     if (parts.length) G.add(new THREE.Mesh(merge(parts), vc)); }
   // ---------- landmark and backdrop ----------
   const MK = (T.marks && T.marks[H.id]) || T.mark;
-  { const mk = MARKS[MK](), g = merge(mk), m = new THREE.Mesh(g, vc), side = (H.spec.seed % 2) ? 1 : -1;
-    const lx = MK === 'clubhouse' ? H.tee[0] + side * 30 : MK === 'boathouse' && D.waterPts ? D.boat[0] : (side > 0 ? X1 + 30 : X0 - 30), ly = MK === 'clubhouse' ? H.tee[1] - 40 : MK === 'boathouse' && D.waterPts ? D.boat[1] : (Y0 + Y1) * .6;
+  { const mk = MARKS[MK](themeKey(H)), g = merge(mk), m = new THREE.Mesh(g, vc), side = (H.spec.seed % 2) ? 1 : -1;
+    let lx = MK === 'clubhouse' ? H.tee[0] + side * 30 : MK === 'boathouse' && D.waterPts ? D.boat[0] : (side > 0 ? X1 + 30 : X0 - 30);
+    let ly = MK === 'clubhouse' ? H.tee[1] - 40 : MK === 'boathouse' && D.waterPts ? D.boat[1] : (Y0 + Y1) * .6;
+    { // v4-art3: keep big landmarks out of every sightline to the green (tee, fairway line and approach cameras look along it): a corridor
+      // round the play line (tee -> fairway centre -> cup) widened near the green; a boathouse slides round its pond, others step sideways.
+      g.computeBoundingSphere(); const R = Math.min(14, g.boundingSphere.radius), F = H.spec.fair && H.spec.fair[0], line = [H.tee].concat(F ? F.pts : [], [H.cup]);
+      const clr = (x, y) => { let m2 = 1e9; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2));
+          const d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t), near = Math.max(0, 1 - Math.hypot(a[0] + dx * t - H.cup[0], a[1] + dy * t - H.cup[1]) / 80); m2 = Math.min(m2, d - R - 14 - 18 * near); }
+        const gd = Math.hypot(x - H.cup[0], y - H.cup[1]); return Math.min(m2, gd - R - 30); };
+      if (clr(lx, ly) < 0) { let best = null, bs = -1e9;
+        if (MK === 'boathouse' && D.waterPts) for (const p of D.waterPts) { let cx = 0, cy = 0; for (const q of D.waterPts) { cx += q[0]; cy += q[1]; } cx /= D.waterPts.length; cy /= D.waterPts.length; const l = Math.hypot(p[0] - cx, p[1] - cy) || 1, x = p[0] + (p[0] - cx) / l * 7, y = p[1] + (p[1] - cy) / l * 7, c = clr(x, y); if (c > bs) { bs = c; best = [x, y]; } }
+        if (!best || bs < 0) for (let d = 2; d < 120; d += 2) for (const sg of [1, -1]) { const ang = Math.atan2(H.cup[0] - H.tee[0], H.cup[1] - H.tee[1]) + sg * Math.PI / 2, x = lx + Math.sin(ang) * d, y = ly + Math.cos(ang) * d, c = clr(x, y); if (c > bs) { bs = c; best = [x, y]; } if (c >= 0) { d = 1e9; break; } }
+        if (best) { lx = best[0]; ly = best[1]; } if (typeof window !== 'undefined') (window.__markMoves = window.__markMoves || []).push([H.id, MK, Math.round(bs)]); } }
     m.position.set(lx, zx(lx, ly) - .3, -ly); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; if (MK === 'clubhouse') m.rotation.y = Math.PI; G.add(m); D.mark = [lx, ly]; if (T.mark === 'windmill') D.anim.push(t => {}); }
   { const parts = [], cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2;
     if (T.back === 'peaks') { const sky = C(world.preset.sky[0]), tint = c => C(c).lerp(sky, .28).getStyle();
@@ -178,8 +224,7 @@ export function dress(world, H, G, desat) {
     const g = merge([part(new THREE.CylinderGeometry(.26, .3, 1, 8), '#55704A', mt(0, .5, 0)), part(new THREE.SphereGeometry(.26, 8, 6), '#55704A', mt(0, 1, 0)), ...arm(1, .55), ...arm(-1, .4)]);
     const m = inst(g, vc, L, p => { E.set(0, p[3] * 6.28, 0); Q.setFromEuler(E); M.compose(V.set(p[0], z(p[0], p[1]) - .1, -p[1]), Q, SC.set(p[2] * .45, p[2], p[2] * .45)); }); m.castShadow = !!world.shadows; }
   // ---------- ambient life: a cart driving the path, ducks on the water, a greenkeeper raking ----------
-  { const path = H.spec.layers.find(L => L.s === 'path'); if (path) { const cart = new THREE.Mesh(merge([box(0, .55, 0, 1.2, .5, 2.4, '#F2EBE8'), box(0, 1.85, -.1, 1.3, .08, 2.3, '#F2EBE8'), ...[[-.55, -.9], [.55, -.9], [-.55, .9], [.55, .9]].map(([a, b]) => box(a, 1.2, b, .06, 1.3, .06, '#3A3A3A')),
-        ...[[-.6, -.8], [.6, -.8], [-.6, .8], [.6, .8]].map(([a, b]) => box(a, .22, b, .12, .44, .44, '#1A1A1A')), box(0, 1.15, .5, .5, .6, .4, '#FF5408'), part(new THREE.SphereGeometry(.15, 8, 6), '#D9A982', mt(0, 1.6, .5))]), vc);
+  { const path = H.spec.layers.find(L => L.s === 'path'); if (path) { const CC = CARTC[themeKey(H)] || CARTC._, cart = new THREE.Mesh(merge(cartModel(CC[0], CC[1])), vc); D.cart = cart;
       G.add(cart); const P = path.pts, seg = []; let L = 0; for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push(l); L += l; }
       D.anim.push(t => { let d = (t * 3.2) % (2 * L); const back = d > L; if (back) d = 2 * L - d; let i = 0; while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; } const a = P[i], b = P[i + 1], u = Math.min(1, d / seg[i]), x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u;
         cart.position.set(x + 1.2 * (back ? -1 : 1), z(x, y), -y); cart.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]) + (back ? 0 : Math.PI); }); }
@@ -237,3 +282,12 @@ export function treeKit(seed = 1) { let s = seed * 7919 + 13; const rnd = () => 
       P.push(lobe(Math.cos(a) * rr, y, Math.sin(a) * rr, lo ? .45 : .3 + rnd() * .1, lo ? .3 : .13 + rnd() * .05, lo ? .45 : .3 + rnd() * .1, lo ? 0 : 1, .85 + q * .04)); } return join(P); };
   const B = [pine, oak, birch]; return { near: B.map(f => [f(0), f(0), f(0)]), far: B.map(f => f(1)) };
 }
+
+// v4-art3: distant buildings for the far ring, one cluster in local metres (y up); per course: whitewashed cottages and a coastguard tower on the links, stone farmsteads and a church on the heath, a village with a spire and barns inland
+export function village(TK, rnd) { const p = [], W = TK === 'saltmarsh' ? ['#F2EEE4', '#E8E2D6', '#DCD6C8'] : TK === 'heath' ? ['#B0A694', '#A49A88', '#C2B8A4'] : ['#E6DCC8', '#C9A27A', '#9A3B2C'], R = TK === 'saltmarsh' ? ['#4A5560', '#3A4450'] : TK === 'heath' ? ['#3E4A3A', '#5A4E44'] : ['#8C3B2E', '#5A4E44'];
+  const n = 3 + Math.floor(rnd() * 4); for (let i = 0; i < n; i++) { const x = (rnd() - .5) * 60, z = (rnd() - .5) * 40, w = 7 + rnd() * 6, d = 5 + rnd() * 3, h = 4 + rnd() * 3, ry = Math.floor(rnd() * 2) * Math.PI / 2 + (rnd() - .5) * .3, M = mt(x, 0, z, 1, 1, 1, ry);
+    const g1 = new THREE.BoxGeometry(w, h, d); g1.translate(0, h / 2 - 1, 0); p.push(part(g1, W[i % W.length], M)); const s = new THREE.Shape([new THREE.Vector2(-w / 2 - .3, 0), new THREE.Vector2(w / 2 + .3, 0), new THREE.Vector2(0, h * .6)]); const g2 = new THREE.ExtrudeGeometry(s, { depth: d + .6, bevelEnabled: false }); g2.translate(0, h - 1, -d / 2 - .3); p.push(part(g2, R[i % 2], M)); }
+  if (rnd() < .6) { const x = 30 + rnd() * 10; if (TK === 'saltmarsh') { p.push(cyl(2, 2.4, 14, 8, '#F2EEE4', mt(x, 6, 0)), part(new THREE.ConeGeometry(2.6, 3, 8), '#4A5560', mt(x, 14.5, 0))); }
+    else { p.push(box(x, 5, 0, 5, 12, 5, W[0]), part(new THREE.ConeGeometry(3.4, 12, 4), R[0], new THREE.Matrix4().makeRotationY(Math.PI / 4).premultiply(mt(x, 16.5, 0))), box(x - 8, 3, 0, 12, 8, 7, W[0])); } }
+  return p; }
+export { merge as mergeParts };

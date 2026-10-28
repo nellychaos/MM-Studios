@@ -9,9 +9,10 @@ const rect = id => page.eval(`(()=>{const r=document.getElementById('${id}').get
 try {
   await page.size(390, 844); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await page.eval(`localStorage.clear()`); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await until(`!document.getElementById('ss-load')`, 25000);
   ok(await until(`document.body.dataset.ready==='1'`), 'the game loads and renders');
-  const btn = t => page.eval(`(()=>{const b=[...document.querySelectorAll('#scr button')].find(b=>b.textContent.trim().startsWith('${t}'));if(!b)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
-  ok(!!(await btn('Play')), 'the title screen shows Play'); await tap(await btn('Play')); await sleep(250);
-  ok(!!(await btn('Daily')), 'Play opens the mode list with Daily'); await tap(await btn('Daily')); ok(await until(`V3.mode==='overview'`, 5000), 'a tap on Daily starts the round with the hole overview');
+  // family title (core UI.title): CTA is "Tee off" and starts the Daily directly; tabs live under #fam
+  const cta = () => page.eval(`(()=>{const b=document.querySelector('#fam [data-play], #fam .mms-cta');if(!b||b.offsetParent===null)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,b.textContent.trim()]})()`);
+  const tee = await cta(); ok(!!tee && /Tee off|Play/.test(tee[2]), 'the title screen shows Tee off'); await tap(tee); await sleep(400);
+  ok(await until(`V3.mode==='overview'`, 5000), 'Tee off starts the Daily with the hole overview');
   await tap(await rect('skip')); ok(await until(`V3.mode==='aim'&&!V3.busy`, 5000), 'a tap on Skip goes to the address view');
   ok(await page.eval(`document.getElementById('tip').classList.contains('on')&&document.getElementById('tip').textContent.length<24`), 'the first hole shows a short one-time hint');
   const lie = await page.eval(`document.getElementById('lieName').textContent`); ok(lie === 'Tee box', 'the lie panel shows the lie: ' + lie);
@@ -45,7 +46,7 @@ try {
       V3.api.play(0,c.id==='P'?Math.min(1,d/GolfRules.puttMax(d)*1.15+.04):Math.min(1,Math.min(d,V3.target)/(c.carry*l)*.97))})()`); await sleep(300); await until('!V3.busy||V3.mode==="card"||V3.mode==="end"', 15000); continue; }
     await sleep(200); }
   ok(await page.eval(`V3.mode==='end'`), 'the round ends with the round card');
-  ok(await page.eval(`/Landing precision|◎/.test(document.getElementById('card').textContent)`), 'the round card shows landing precision');
+  ok(await page.eval(`/from target|Landing precision|◎/.test((document.getElementById('ssres')||document.getElementById('card')).textContent)`), 'the round card shows landing precision');
   ok(await page.eval(`(()=>{const R=GolfRules.recordFrom(V3.R,V3.log);return R.total===V3.rec.total&&V3.log.every(e=>e.c)})()`), 'the logged gestures replay to the same card');
   const share = await page.eval('V3.share'); ok(/Scout Swing · Daily 2026-10-26/.test(share) && /\?c=/.test(share), 'the share text has the scores and a challenge link');
   ok(await page.eval(`localStorage.getItem('g3.guided')==='1'`), 'the guided hole is stored as done');
@@ -53,7 +54,7 @@ try {
   // the challenge link: the ghost loads and plays the same holes
   const link = share.split('\n').pop().replace(/^https?:\/\/[^/]+/, srv.url); await page.goto(link + '&fast');
   ok(await until(`document.body.dataset.challenge==='on'`, 8000), 'the challenge link opens the challenge menu');
-  await page.eval(`document.getElementById('bDaily').click()`); await sleep(500); ok(await page.eval(`V3.ghost&&V3.ghost.rec.total>0&&V3.api.world().scene.children.some(o=>o.type==='Group'&&o.children.some(c=>c.type==='Line'))`), 'the ghost flights draw');
+  await page.eval(`document.getElementById('bDaily').click()`); ok(await until(`V3.mode==='overview'||V3.mode==='aim'`, 8000), 'challenge Daily starts'); await sleep(500); ok(await page.eval(`V3.ghost&&V3.ghost.rec.total>0&&V3.api.world().scene.children.some(o=>o.type==='Group'&&o.children.some(c=>c.type==='Line'))`), 'the ghost flights draw');
   // putting on the next round: push forward
   await page.goto(srv.url + '/golf-v3/?fast&auto=daily&day=2026-10-26'); await sleep(900); await page.eval(`document.getElementById('skip').click()`); await until(`V3.mode==='aim'&&!V3.busy`, 5000);
   ok(await page.eval(`!document.getElementById('bCtrl')&&!window.V3.ctrl`), 'there is one control scheme (no classic toggle)');

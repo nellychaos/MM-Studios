@@ -9,8 +9,10 @@ async function round(name, w, h, mode, mobile) {
   try {
     if (mobile) await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }); else await page.size(w, h);
     const url = srv.url + `/golf-v3/?fast&noloader&day=${DAY}`; await page.goto(url); await page.eval('localStorage.clear()'); await page.goto(url);
-    await until(page, `document.body.dataset.ready==='1'`);
-    await page.eval(`document.getElementById('${mode === 'weekend' ? 'bWeek' : 'bDaily'}').click()`); await sleep(500);
+    await until(page, `!document.getElementById('ss-load')&&document.body.dataset.ready==='1'`, 40000);
+    if (mode === 'weekend') await page.eval(`(()=>{const b=document.getElementById('bWeek');if(b){b.click();return}location.search=(location.search?'&':'?')+'auto=weekend';location.reload()})()`);
+    else await page.eval(`(()=>{const p=document.querySelector('#fam [data-play], #fam .mms-cta');if(p)p.click();else document.getElementById('bDaily').click()})()`);
+    await sleep(600);
     const t0 = Date.now(), seen = [];
     for (let k = 0; k < 400 && Date.now() - t0 < 600000; k++) { const m = await page.eval('V3.mode'); if (m === 'end') break;
       if (m === 'card') { seen.push(await page.eval('V3.st&&V3.st.strokes')); await page.eval(`document.getElementById('nx')&&document.getElementById('nx').click()`); await sleep(300); continue; }
@@ -18,7 +20,7 @@ async function round(name, w, h, mode, mobile) {
       if ((m === 'aim' || m === 'putt') && !(await page.eval('V3.busy'))) { await page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]),c=GolfSim.CLUBS.find(c=>c.id===V3.club),l=GolfSim.SURF[h.surf(...V3.st.ball)].pow||1;
         V3.api.play(0,c.id==='P'?Math.min(1,d/GolfRules.puttMax(d)*1.15+.04):Math.min(1,Math.min(d,V3.target)/(c.carry*l)*.97))})()`); await sleep(300); await until(page, '!V3.busy||V3.mode==="card"||V3.mode==="end"', 15000); continue; }
       await sleep(200); }
-    const r = await page.eval(`(()=>({mode:V3.mode,n:V3.R&&V3.R.holes.length,res:V3.res,strokes:V3.rec&&V3.rec.strokes,total:V3.rec&&V3.rec.total,card:(document.getElementById('card').innerText||'').replace(/\\s+/g,' ').slice(0,400),errs:__errs}))()`);
+    const r = await page.eval(`(()=>({mode:V3.mode,n:V3.R&&V3.R.holes.length,res:V3.res,strokes:V3.rec&&V3.rec.strokes,total:V3.rec&&V3.rec.total,card:((document.getElementById('ssres')||document.getElementById('card')).innerText||'').replace(/\\s+/g,' ').slice(0,400),errs:__errs}))()`);
     const ok = r.mode === 'end' && r.strokes && r.strokes.length === r.n && r.strokes.every(s => s > 0) && r.errs.length === 0 && page.errors.length === 0;
     if (!ok) fail++;
     console.log(ok ? 'ok  ' : 'FAIL', name, mode, JSON.stringify({ holes: r.n, strokes: r.strokes, perHoleAtCard: seen, total: r.total, errs: r.errs.concat(page.errors) }));

@@ -104,6 +104,15 @@
           "value": "public, max-age=86400"
         }
       ]
+    },
+    {
+      "source": "/golf-v3/audio/(.*)\\.m4a",
+      "headers": [
+        {
+          "key": "cache-control",
+          "value": "public, max-age=2592000, stale-while-revalidate=604800"
+        }
+      ]
     }
   ],
   "functions": {
