@@ -14,8 +14,8 @@ Frame times from headless are software rendering and **not** representative of a
 | 6 | P2 | No WebGL context-loss handling (canvas goes black after a phone backgrounds the tab or a GPU reset) | **Fixed**: overlay "Graphics paused: tap to reload"; restored context reloads |
 | 7 | P2 | lowfx auto only on `hardwareConcurrency<=2` | **Fixed**: also deviceMemory<=2, Save-Data, software or old GPUs (SwiftShader/llvmpipe/Mali-4xx/T6-7xx/Adreno 3xx-4xx/SGX), and a slow-frame watchdog (>50% frames >45 ms in the first 8 s, so next load uses lite). `?lowfx=0` overrides |
 | 8 | P2 | No console errors or page errors on either viewport | OK |
-| 9 | P2 | `scout_clips.glb` 3.3 MB raw: mesh+anim not quantized/meshopt'd | Open: needs meshopt decoder added to the vendor three build (ART/infra follow-up) |
-| 10 | P3 | Shader compile stutter on first swing/putt (materials compile lazily) | Open: suggest `renderer.compileAsync(scene, camera)` behind the loader in game.js (not my file; flagged to FEEL/ART) |
+| 9 | P2 | `scout_clips.glb` 3.3 MB raw: mesh+anim not quantized/meshopt'd | **Fixed**: `scout_clips.mo.glb` (gltfpack -cc, ~333 KB gzip, <1° key error) + vendored `meshopt_decoder.module.js`; scout.js falls back to raw |
+| 10 | P3 | Shader compile stutter on first swing/putt (materials compile lazily) | **Fixed**: `warmShaders()` via `renderer.compileAsync` on each hole (+ Scout when ready); `?nowarm` skips; `V3.warmMs` |
 | 11 | P3 | JS heap ~27-32 MB; fine | OK |
 
 ## v4 integration log
