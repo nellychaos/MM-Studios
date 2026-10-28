@@ -64,6 +64,7 @@
   const AK = .01909, RBALL = .02134, AP = [.2161, .189, 3.0478, 6.4726, .0907, .1961];
   const G = 9.81, DT = 1 / 120;
   // Surfaces. Landing (v3i): cr restitution, fr turf friction, soft how deep the ball craters (Penner). Roll: mu rolling resistance x g.
+  // v5: green die .62 / fringe .75 = the first metre of skid after landing on soft, receptive turf (pitches released ~3x too far).
   // Older fields kept for the HUD and other code: e bounce, keep (speed kept on a bounce), mu (rolling resistance x g), grab (how much backspin bites).
   // Lie for the next shot: pow (power kept), spin (spin kept), acc (random spread in degrees, from the shot itself, so it replays),
   // loft (extra launch degrees), max (longest club that can be used: a deep lie limits the club), label and tip for the HUD.
@@ -73,8 +74,8 @@
     semi:    { cr: .3, fr: .5, soft: 1, e: .2, keep: .52, mu: .3, grab: .45, pow: .95, spin: .8,  acc: 1.2, hops: 1, die: .8, label: 'First cut', tip: 'A little less spin' },
     rough:   { cr: .18, fr: .6, soft: 1.3, e: .1, keep: .38, mu: .5, grab: .3,  pow: .85, spin: .45, acc: 2.5, hops: 0, die: .45, label: 'Rough', tip: 'Less power, the ball will not stop' },
     fescue:  { cr: .08, fr: .8, soft: 1.6, e: .05, keep: .12, mu: 1.1, grab: .1,  pow: .55, spin: .3,  acc: 6,   loft: 6, max: '7i', hops: 0, die: .2, label: 'Deep fescue', tip: 'Long grass. Wedge it out' },
-    fringe:  { cr: .32, fr: .45, soft: .9, e: .2, keep: .56, mu: .13, grab: .8, pow: 1,   spin: 1,   acc: 0,   label: 'Fringe', tip: 'Putt or chip' },
-    green:   { cr: .3, fr: .5, soft: 1, e: .16, keep: .45, mu: .055, grab: 1,  pow: 1,   spin: 1,   acc: 0,   label: 'Green', tip: 'Read the slope' },
+    fringe:  { cr: .32, fr: .45, soft: .9, die: .75, e: .2, keep: .56, mu: .13, grab: .8, pow: 1,   spin: 1,   acc: 0,   label: 'Fringe', tip: 'Putt or chip' },
+    green:   { cr: .26, fr: .6, soft: 1.1, die: .62, e: .16, keep: .45, mu: .055, grab: 1,  pow: 1,   spin: 1,   acc: 0,   label: 'Green', tip: 'Read the slope' },
     bunker:  { cr: .05, fr: .8, soft: 2, e: .02, keep: .16, mu: .8,  grab: .1,  pow: .82, spin: .7,  acc: 1.5, loft: 2, hops: 0, die: .06, label: 'Fairway bunker', tip: 'Firm sand: an iron can reach' },
     pot:     { cr: .04, fr: .9, soft: 2.2, e: .02, keep: .08, mu: 1.2, grab: .1,  pow: .6,  spin: .6,  acc: 2,   loft: 9, max: '9i', hops: 0, die: .1, label: 'Pot bunker', tip: 'Steep face. Get it out' },
     waste:   { cr: .25, fr: .55, soft: .7, e: .12, keep: .46, mu: .38, grab: .2,  pow: .9,  spin: .6,  acc: 2,   label: 'Waste area', tip: 'Sandy scrub, the ball runs' },
@@ -111,7 +112,7 @@
     let dl = club.dl0 + sy * .6 + iz * (club.wood ? .12 : .06) + (L.loft || 0);                    // dynamic loft; vertical gear: high on the face launches higher
     // attack angle from the swing: in-to-out swings are shallower (more up), out-to-in ones steeper (D-plane), and a poor strike gets steep and chopping
     let aoa = club.aoa + (st && !flush ? Math.max(-4, Math.min(4, (st.path || 0) * .12)) - bad * 3 : 0) + (st && st.up ? st.up * 20 : 0);
-    let sl = dl - aoa, rpm = club.rpm * (sl / club.sl0) * fr / (club.spd && club.spd.length > 20 ? club.spd[20] : 1) - iz * (club.wood ? 60 : 25);           // spin from spin loft and speed; high strikes spin less
+    let sl = dl - aoa, fq = fr / (club.spd && club.spd.length > 20 ? club.spd[20] : 1), rpm = club.rpm * (sl / club.sl0) * (club.wood ? fq : mpow(fq, .55)) - iz * (club.wood ? 60 : 25);           // spin from spin loft and speed; high strikes spin less. v5: a part iron/wedge keeps more spin (speed^.55: you open the face and nip it), so pitches check instead of skating
         // ball above the feet (side > 0) points a lofted face left of the club path; below, right (lie-angle effect, grows with loft)
     const lieFace = st && st.side ? -deg(matan(st.side * msin(rad(dl)))) : 0;
     let la = dl * .85 + aoa * .15, face = path + ftp + lieFace, fs = Math.max(.68, .88 - club.loft * .003), dir = face * fs + path * (1 - fs);
@@ -158,7 +159,7 @@
     let x = ball[0], y = ball[1], z = hole.h(x, y) + .03;
     if (club.id === 'P') { const mu = greenMu(hole), d0 = p * p * (o.puttMax || 12); out.carry = 0; // push speed = ball speed, so pace is a distance squared
       const pl = putter(o.strike, o.still || o.calm, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1], modsFor(o.set)); out.launch = pl; const pa = rad(90 - aimDeg - pl.dir);
-      return roll(hole, x, y, mcos(pa), msin(pa), Math.sqrt(2 * mu * G * d0) * pl.k, out); } // putt power = roll distance on a flat green
+      return roll(hole, x, y, mcos(pa), msin(pa), puttV(d0, mu) * pl.k, out); } // putt power = roll distance on a flat green
     const L = SURF[lie] || SURF.rough, flush = !!(o.still || o.calm), lk = lieKind(lie, ball), Ln = strike(club, p, sx, sy, lie, o.strike, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1] + sx * 5 + sy * 11, flush, lk, modsFor(o.set)); out.lieKind = lk;
     out.launch = Ln;
     let spread = 0; if (!flush) { const acc = (L.acc || 0) + (o.ms && o.ms < 140 ? 2 : 0) + (o.acc || 0) * (o.strike ? .4 : 1); spread = (u01(aimDeg, p, sx * 7 + sy, ball[0] * 3 + ball[1]) * 2 - 1) * acc; }
@@ -209,7 +210,19 @@
     }
     out.end = out.drop || [x, y]; out.carry = carry || 0; out.apex = apex; return out;
   }
-  const greenMu = hole => (hole.green && hole.green.speed === 'fast') ? .045 : (hole.green && hole.green.speed === 'slow') ? .068 : .055;
+  // greens (v5): stimp per course and speed. Club greens 9-10, links-firm Saltmarsh a touch quicker, Heron about 9. The ball also
+  // dies at the end (rolling friction rises up to x(1 + GE) below GV m/s: the grass grabs a slow ball) instead of gliding at constant
+  // friction. mu is solved from the stimp: a ball off the ramp at 1.83 m/s rolls stimp feet on the flat with this exact model.
+  // Before v5: constant mu .045 / .055 / .068 = stimp 12.4 / 10.2 / 8.2 and a long, icy glide.
+  const GE = .8, GV = .6, STIMP = { scout: { slow: 9, medium: 9.5, fast: 10 }, saltmarsh: { slow: 9.5, medium: 10, fast: 10.5 }, heron: { slow: 8.5, medium: 9, fast: 9.3 } };
+  const GLOW = (() => { const c = 1 + GE, b = GE / GV; return c / (b * b) * mlog(c) - GV / b; })();      // v dv / a over 0..GV, times mu G
+  const muForStimp = ft => ((1.83 * 1.83 - GV * GV) / 2 + GLOW) / (G * ft / 3.28084);
+  const stimpOf = hole => { const sp = (hole.green && hole.green.speed) || 'medium', T = STIMP[(hole.spec && hole.spec.course) || 'scout'] || STIMP.scout; return T[sp === 'normal' ? 'medium' : sp] || T.medium; };
+  const greenMu = hole => muForStimp(stimpOf(hole));
+  const dyingK = sp => sp < GV ? 1 + GE * (1 - sp / GV) : 1;
+  // launch speed that rolls d metres on a flat green with the dying friction above (exact for the model, so p^2 x puttMax still = metres)
+  function puttV(d, mu) { const mg = mu * G, lo = GLOW / mg; if (d >= lo) return Math.sqrt(GV * GV + 2 * mg * (d - lo));
+    let a = 0, z = GV; for (let i = 0; i < 40; i++) { const m = (a + z) / 2, c = 1 + GE, b = GE / GV, dm = (-m / b - c / (b * b) * mlog((c - b * m) / c)) / mg; if (dm > d) z = m; else a = m; } return (a + z) / 2; }
   function backOff(hole, p, from) { let x = p[0], y = p[1]; const dx = from[0] - x, dy = from[1] - y, d = Math.sqrt(dx * dx + dy * dy) || 1;
     // walk back toward where it came from to dry, playable ground (v4: up to 400 m, and never onto OB or back into water: a long carry
     // over a big lake used to run out of steps and drop the ball in the water). Fails safe to the spot the stroke was played from.
@@ -233,13 +246,15 @@
       if (!hole.inBounds(x, y) || s === 'ob') { out.ob = true; break; }
       const sp = Math.sqrt(vx * vx + vy * vy);
       const S = SURF[s] || SURF.rough, gr = hole.grad(x, y);
-      const mu = s === 'green' ? gm : S.mu; // constant rolling friction (stimp ~10 on a normal green)
+      const mu0 = s === 'green' ? gm : S.mu;
       let ax = -G * gr[0] * .9, ay = -G * gr[1] * .9;
       if (s === 'green') { ax += grain[0] * .12; ay += grain[1] * .12; } // grain: the ball drifts with the grass
+      // rolling friction; on the green it rises as the ball dies (v5), except where the slope beats static friction (the ball must still run off a steep pin spot)
+      const mu = s === 'green' && ax * ax + ay * ay <= (mu0 * G * 1.2) ** 2 ? mu0 * dyingK(sp) : mu0;
       // Coulomb friction, clamped (v4): when one step of friction would reverse the ball it stops instead; it then stays put unless the
       // slope (and grain) beats static friction. Before, a slow ball on a high-friction lie (rough, fescue, sand) flipped direction every
       // step forever and never went under the stop speed: a stuck, jittering ball until the 40 s limit.
-      if (sp <= mu * G * DT) { const ag = Math.sqrt(ax * ax + ay * ay); if (ag <= mu * G * 1.2) break; if (sp > 1e-4) { ax -= mu * G * vx / sp; ay -= mu * G * vy / sp; } else { ax -= mu * G * ax / ag; ay -= mu * G * ay / ag; } }
+      if (sp <= mu * G * DT) { const ag = Math.sqrt(ax * ax + ay * ay); if (ag <= mu0 * G * 1.2) break; if (sp > 1e-4) { ax -= mu * G * vx / sp; ay -= mu * G * vy / sp; } else { ax -= mu * G * ax / ag; ay -= mu * G * ay / ag; } }
       else if (sp > 1e-4) { ax -= mu * G * vx / sp; ay -= mu * G * vy / sp; }
       const cx = x - c[0], cy = y - c[1], cd = Math.sqrt(cx * cx + cy * cy);
       // a slight lip: the rim edge is worn round, so a dying ball whose centre just reaches the edge topples over it (<= 4 mm)
@@ -282,6 +297,6 @@
       for (let i = 0; i < 26; i++) { c.spd[k] = (lo + hi) / 2; const r = shoot(FLAT, [0, 0], 0, c, -1 - k, 0, 0, [0, 0], { still: true, lie: 'fairway' }); if (r.carry > want) hi = c.spd[k]; else lo = c.spd[k]; } c.spd[k] = Math.round(c.spd[k] * 1e5) / 1e5; } }
   function suggest(dist, lie) { if (lie === 'green' || (lie === 'fringe' && dist < 14)) return 'P'; const L = CLUBS.filter(c => c.carry && allowed(c.id, lie)), pw = (SURF[lie] || {}).pow || 1;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].carry * pw >= dist * .97) return L[i].id; return L[0].id === 'D' && lie !== 'tee' ? '3W' : L[0].id; }
-  const API = { SETS, MOD_BOUNDS, modsFor, setOf, CLUBS, SURF, DM, shoot, strike, lieKind, speedFor, AP, suggest, allowed, clubIndex, u01, treeHit, RC, RB, greenMu };
+  const API = { SETS, MOD_BOUNDS, modsFor, setOf, CLUBS, SURF, DM, shoot, strike, lieKind, speedFor, AP, suggest, allowed, clubIndex, u01, treeHit, RC, RB, greenMu, stimpOf, puttV, muForStimp };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfSim = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -21,7 +21,13 @@ function sway(mat, amt) { mat.onBeforeCompile = s => { Object.assign(s.uniforms,
   transformed.x += uWDir.x * k; transformed.z += uWDir.y * k;`); }; return mat; }
 
 let world_SU = null;
-export function makeWorld(renderer, key, sky) { if (typeof window !== 'undefined') window.__g3R = renderer;
+// three r170 compileAsync polls currentProgram.isReady() in a setTimeout: a material disposed or swapped mid-poll (quick hole change)
+// threw 'Cannot read properties of undefined (reading isReady)' as an uncaught error. Same behaviour, but skips programs that are gone.
+function safeCompile(R) { if (!R || !R.compile || R.__safeCompile) return; R.__safeCompile = true;
+  R.compileAsync = function (scene, cam, target = null) { const mats = this.compile(scene, cam, target), t0 = performance.now();
+    return new Promise(res => { const tick = () => { try { mats.forEach(m => { const pr = this.properties.get(m), cp = pr && pr.currentProgram; if (!cp || !cp.isReady || cp.isReady()) mats.delete(m); }); } catch (e) { mats.clear(); }
+      if (mats.size && performance.now() - t0 < 8000) setTimeout(tick, 10); else res(scene); }; tick(); }); }; }
+export function makeWorld(renderer, key, sky) { if (typeof window !== 'undefined') window.__g3R = renderer; safeCompile(renderer);
   const S = new THREE.Scene(), T = TIMES[sky.time] || TIMES.midday, WE = WEATHERS[sky.weather] || WEATHERS.clear, wet = WE.wet || 0;
   const desat = c => { const col = C(c); if (WE.desat) { const l = col.r * .3 + col.g * .59 + col.b * .11; col.lerp(new THREE.Color(l, l, l), WE.desat); } if (wet) col.multiplyScalar(1 - .22 * wet); return col; };
   // sky dome (v3l): gradient with horizon glow, procedural cumulus (lit tops, shaded bases, silver lining) and cirrus that
@@ -382,15 +388,15 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
     x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 0, 14, 160); }
   const fT = new THREE.CanvasTexture(fc); fT.colorSpace = THREE.SRGBColorSpace; fT.anisotropy = 4;
   const fg = new THREE.PlaneGeometry(.75, .48, 14, 4); fg.translate(.375, 0, 0);
-  const FU = { uFT: { value: 0 }, uFW: { value: .3 } }, fmat = new THREE.MeshLambertMaterial({ map: fT, side: THREE.DoubleSide, fog: false, emissive: '#3A1200' });
-  const wave = `float fx = position.x / .75; float w = clamp(uFW, 0., 1.);
+  const FU = { uFT: { value: 0 }, uFW: { value: .3 }, uFO: { value: 0 } }, fmat = new THREE.MeshLambertMaterial({ map: fT, side: THREE.DoubleSide, fog: false, emissive: '#3A1200' });
+  const wave = `float fx = position.x / .75; float w = clamp(uFW, 0., 1.); float lay = 1. - clamp(uFO, 0., 1.); fx *= lay;
   transformed.y -= (1. - w) * fx * .26 + (1. - w) * fx * fx * .1;                      // droops in calm air
   transformed.x -= (1. - w) * fx * .12;
   transformed.z += sin(uFT * (4. + 9. * w) - fx * (5. + 4. * w)) * (.035 + .07 * w) * fx + sin(uFT * 7.3 - fx * 11. + position.y * 6.) * .015 * w * fx;`;
   fmat.onBeforeCompile = sh => { Object.assign(sh.uniforms, FU); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'vec4 sampledDiffuseColor = texture2D(map, gl_FrontFacing ? vMapUv : vec2(1. - vMapUv.x, vMapUv.y)); diffuseColor *= sampledDiffuseColor;');   // number reads right way round from both sides
- sh.vertexShader = 'uniform float uFT, uFW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + wave); };
+ sh.vertexShader = 'uniform float uFT, uFW, uFO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + wave); };
   const flag = new THREE.Mesh(fg, fmat); flag.position.y = 1.86; flag.castShadow = true; world.flagU = FU;
-  const fdm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); fdm.onBeforeCompile = sh => { Object.assign(sh.uniforms, FU); sh.vertexShader = 'uniform float uFT, uFW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + wave); }; flag.customDepthMaterial = fdm;
+  const fdm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); fdm.onBeforeCompile = sh => { Object.assign(sh.uniforms, FU); sh.vertexShader = 'uniform float uFT, uFW, uFO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + wave); }; flag.customDepthMaterial = fdm;
   // cup at true scale (108 mm hole = sim.js RC; the ball is 42.67 mm): dark hole, pale liner rim, soft shadow ring; not scaled with the flag
   const cup = new THREE.Group(), cm = (g, c, o, y) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 5; cup.add(m); };
   cm(new THREE.RingGeometry(.054, .1, 32), '#000', .28, .012); cm(new THREE.CircleGeometry(.054, 32), '#050505', 1, .016); cm(new THREE.RingGeometry(.044, .054, 32), '#FFFFFF', 1, .018); cm(new THREE.RingGeometry(.054, .06, 32), '#F2F2EC', .8, .017);   // white liner and rim
@@ -486,7 +492,8 @@ export function tick(world, cam, dt, t, wind) {
     else if (v === 'scout') { let sr = null; for (const ch of world.scene.children) ch.traverse(o => { if (!sr && o.isSkinnedMesh) sr = o; }); if (sr) { L = sr.getWorldPosition(new THREE.Vector3()); L.y += .6; P = L.clone().add(new THREE.Vector3(2.6, 2.4, 3.4)); } }
     else { const n = v.split(',').map(Number); if (n.length === 6) { P = new THREE.Vector3(n[0], n[1], n[2]); L = new THREE.Vector3(n[3], n[4], n[5]); } }
     if (P) { cam.position.copy(P); cam.lookAt(L); cam.updateMatrixWorld(); } }
-  if (world.flag) { world.flagCloth.rotation.y = Math.atan2(wind[1], wind[0]); if (world.flagU) { world.flagU.uFT.value = t; world.flagU.uFW.value = Math.min(1, .12 + mps / 8); } }
+  if (world.flag) { const fo = world.flag.userData.fo || 0; // v5: flagstick out / laid down (game.js fo 0..1): the cloth stops fluttering and lies flat on the grass, resumes when back in
+    world.flagCloth.rotation.y = Math.atan2(wind[1], wind[0]) * (1 - fo) + Math.PI / 2 * fo; if (world.flagU) { world.flagU.uFO.value = fo; if (fo < 1) world.flagU.uFT.value = t; world.flagU.uFW.value = Math.min(1, .12 + mps / 8); } }
   if (world.shadows && world.sunLight) { const L = world.sunLight, fw = new THREE.Vector3(); cam.getWorldDirection(fw); const gh0 = world.H ? world.H.h(cam.position.x, -cam.position.z) : 0, dd = Math.min(220, Math.max(8, (cam.position.y - gh0) / Math.max(.01, -fw.y))), hi = cam.position.y - gh0 > 15, tt = hi ? dd : Math.min(60, dd) * .35 + 4, E = hi ? Math.min(120, Math.max(42, Math.round(dd * .8 / 8) * 8)) : 42;
     { const sc = L.shadow.camera; if (sc.right !== E) { sc.left = sc.bottom = -E; sc.right = sc.top = E; sc.updateProjectionMatrix(); } }
     const f = cam.position.clone().addScaledVector(fw, tt), q = E * 2 / 2048 * 4; f.x = Math.round(f.x / q) * q; f.z = Math.round(f.z / q) * q; f.y = world.H ? world.H.h(f.x, -f.z) : 0;
@@ -674,26 +681,42 @@ export function flightFx(world) { if (world.fx) return world.fx; const S = world
   const pts = new THREE.Points(pg, pm); pts.frustumCulled = false; pts.renderOrder = 5; pts.visible = false; S.add(pts);
   const ringM = new THREE.MeshBasicMaterial({ color: '#F4FAFA', transparent: true, opacity: 0, depthWrite: false, fog: false }), ring = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 5; S.add(ring);
   let pi = 0, live = 0, rt = 9; const col = new THREE.Color();
+  // v4-splash: ripple rings on the water (a small pool: main rings + little ones where droplets fall back)
+  const LOWS = typeof location !== 'undefined' && /lowfx=1/.test(location.search), RP = [];
+  for (let k = 0; k < (LOWS ? 6 : 10); k++) { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({ color: '#F4FBFC', transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 5; S.add(m); RP.push({ m, t: 9, d: 0, r0: .2, r1: 3, life: 1.6, a: .8 }); }
+  let rpi = 0; const ripple = (x, y, z, o) => { const q = RP[rpi]; rpi = (rpi + 1) % RP.length; q.m.position.set(x, z + .04, y); q.t = -(o.delay || 0); q.r0 = o.r0; q.r1 = o.r1; q.life = o.life; q.a = o.a; q.m.visible = false; };
+  const DROP = new Uint8Array(PN); let splY = -1e9, splash2 = 0;
   function emit(w, n, o) { for (let k = 0; k < n; k++) { const q = P[pi], i = pi; pi = (pi + 1) % PN; const an = Math.random() * 6.283, sp = o.sp * (.35 + Math.random() * .65), up = o.up * (.5 + Math.random() * .7);
-      q.t = 0; q.life = o.life * (.7 + Math.random() * .6); q.v = [Math.cos(an) * sp + (o.dx || 0), up, Math.sin(an) * sp + (o.dz || 0)]; q.sz = o.sz * (.6 + Math.random() * .8); q.a = o.a; q.drag = o.drag || 0; q.g = o.g == null ? 9.81 : o.g; q.grow = o.grow || 0;
+      q.t = 0; q.life = o.life * (.7 + Math.random() * .6); q.v = [Math.cos(an) * sp + (o.dx || 0), up, Math.sin(an) * sp + (o.dz || 0)]; q.sz = o.sz * (.6 + Math.random() * .8); q.a = o.a; q.drag = o.drag || 0; q.g = o.g == null ? 9.81 : o.g; q.grow = o.grow || 0; DROP[i] = o.drop ? 1 : 0;
       pp[i * 3] = w.x + (Math.random() - .5) * (o.r || .1); pp[i * 3 + 1] = w.y + .02; pp[i * 3 + 2] = w.z + (Math.random() - .5) * (o.r || .1); col.set(o.c[k % o.c.length]); pc[i * 3] = col.r; pc[i * 3 + 1] = col.g; pc[i * 3 + 2] = col.b; } live = 3; pts.visible = true; }
-  const FX = {
+  const FX = { splashOwned: true,
     tracer(pts3, w = 3.2) { if (!pts3 || pts3.length < 2) { tracer.visible = false; tg.setDrawRange(0, 0); TP = null; return; } const n = Math.min(NP, pts3.length), off = pts3.length - n;
       if (!TP) TP = []; for (let i = 0; i < n; i++) { const a = pts3[off + i]; (TP[i] || (TP[i] = new THREE.Vector3())).copy(W(a[0], a[1], a[2])); uu[i * 2] = uu[i * 2 + 1] = Math.pow(i / Math.max(1, n - 1), .7); }
       TN = n; tg.attributes.uu.needsUpdate = true; tg.setDrawRange(0, (n - 1) * 6); TU.uW.value = w; TU.uA.value = 1; tracer.visible = true; build(world._fxCam); },
     puff(x, y, surf, e = 1) { const H = world.H; if (!H) return; const z = H.h(x, y), w = W(x, y, z), k = Math.max(.35, Math.min(1.4, e));
       if (surf === 'bunker' || surf === 'pot' || surf === 'waste' || surf === 'sand') { emit(w, Math.round(26 * k), { c: ['#E8D7A6', '#DCC892', '#F1E4BE'], sp: 1.6 * k, up: 2.4 * k, life: .9, sz: .05, a: .95, r: .2 });
         emit(w, Math.round(10 * k), { c: ['#EADBB2'], sp: .5, up: .45, life: 1.6, sz: .35, a: .35, drag: 2, g: .4, grow: .8, r: .3 }); }
-      else if (surf === 'water') { emit(w, Math.round(30 * k), { c: ['#FFFFFF', '#E6F3F4', '#CFE6EA'], sp: 1.1 * k, up: 4.2 * k, life: .9, sz: .06, a: .95, r: .15 });
+      else if (surf === 'water') { if (FX.splashOwned) return; emit(w, Math.round(30 * k), { c: ['#FFFFFF', '#E6F3F4', '#CFE6EA'], sp: 1.1 * k, up: 4.2 * k, life: .9, sz: .06, a: .95, r: .15 });
         ring.position.set(w.x, w.y + .03, w.z); ring.scale.setScalar(.2); ringM.opacity = .8; ring.visible = true; rt = 0; }
       else if (surf === 'rough' || surf === 'semi' || surf === 'fescue' || surf === 'heather' || surf === 'deep') { emit(w, Math.round(14 * k), { c: ['#6E8F45', '#8DA65A', '#5E7A3A', '#A79C68'], sp: 1 * k, up: 1.8 * k, life: .7, sz: .035, a: .9, r: .15 });
         emit(w, 4, { c: ['#C9C3A2'], sp: .3, up: .3, life: 1.1, sz: .22, a: .22, drag: 2, g: .2, grow: .6, r: .2 }); }
       else if (surf === 'path') emit(w, 8, { c: ['#CFC8B8'], sp: .6, up: .6, life: 1, sz: .18, a: .3, drag: 2, g: .3, grow: .7 });
       else emit(w, Math.round(5 * k), { c: ['#E9F0DA', '#D6E3BE'], sp: .5, up: .5, life: .8, sz: .12, a: .25, drag: 2, g: .3, grow: .7 }); },
+    // v4-splash: a real splash scaled by impact speed and angle: crown of droplets, a white plume, mist, expanding ripples, droplets falling back with little rings
+    splash(x, y, z0, vel) { const H = world.H; if (!H) return; const z = Math.max(z0, H.h(x, y)), w = W(x, y, z), v = vel || [0, -12, -12], sp = Math.hypot(v[0], v[1], v[2]) || 10, k = Math.max(.6, Math.min(1.8, sp / 18)), hz = Math.hypot(v[0], v[1]), steep = Math.min(1, Math.abs(v[2]) / (hz + .01) / 1.4);
+      const fx = hz > .1 ? v[0] / hz : 0, fy = hz > .1 ? v[1] / hz : 0, carry = (1 - steep) * 1.6 * k, nC = Math.round((LOWS ? 26 : 44) * k);
+      splY = w.y; splash2 = LOWS ? 3 : 6;
+      for (let j = 0; j < nC; j++) { const an = j / nC * 6.283 + Math.random() * .2, r = (1.4 + Math.random() * 1.6) * k;   // crown: a ring of droplets thrown up and out
+        emit(w, 1, { c: ['#FFFFFF', '#E9F6F8', '#D4ECF0'], sp: 0, up: (3.2 + Math.random() * 2.4) * k * (.7 + .5 * steep), life: 1.4, sz: .2, a: 1, r: .5, dx: Math.cos(an) * r + fx * carry, dz: Math.sin(an) * r - fy * carry, drop: 1 }); }
+      emit(w, LOWS ? 8 : 14, { c: ['#FFFFFF', '#F2FAFB'], sp: .35 * k, up: (5.5 + 3 * steep) * k, life: 1.1, sz: .45, a: .95, r: .12, drag: .6, grow: .9, dx: fx * carry * .4, dz: -fy * carry * .4 });   // plume
+      emit(w, LOWS ? 4 : 8, { c: ['#EEF7F8'], sp: .7, up: 1.2 * k, life: 1.8, sz: 1.1, a: .35, drag: 2.2, g: .3, grow: 1.4, r: .4 });   // mist
+      ripple(w.x, w.z, w.y, { r0: .3, r1: 3.6 * k, life: 1.9, a: .9 }); ripple(w.x, w.z, w.y, { r0: .2, r1: 2.6 * k, life: 1.7, a: .75, delay: .28 }); ripple(w.x, w.z, w.y, { r0: .15, r1: 1.7 * k, life: 1.5, a: .6, delay: .6 }); },
     step(dt, cam) { if (cam) world._fxCam = cam; if (tracer.visible) build(cam); dt = Math.min(dt, .05); if (live > 0) { live -= dt; let any = false;
         for (let i = 0; i < PN; i++) { const q = P[i]; if (q.t >= q.life) { pa[i] = 0; continue; } any = true; q.t += dt; const d = Math.exp(-q.drag * dt); q.v[0] *= d; q.v[2] *= d; q.v[1] = q.v[1] * d - q.g * dt;
-          pp[i * 3] += q.v[0] * dt; pp[i * 3 + 1] += q.v[1] * dt; pp[i * 3 + 2] += q.v[2] * dt; const f = q.t / q.life; pa[i] = q.a * (1 - f * f); ps[i] = q.sz * (1 + q.grow * f); }
+          pp[i * 3] += q.v[0] * dt; pp[i * 3 + 1] += q.v[1] * dt; pp[i * 3 + 2] += q.v[2] * dt; if (DROP[i] && q.v[1] < 0 && pp[i * 3 + 1] < splY) { DROP[i] = 0; q.t = q.life; if (splash2 > 0 && Math.random() < .35) { splash2--; ripple(pp[i * 3], pp[i * 3 + 2], splY, { r0: .05, r1: .55, life: .8, a: .7 }); } } const f = q.t / q.life; pa[i] = q.a * (1 - f * f); ps[i] = q.sz * (1 + q.grow * f); }
         for (const k of ['position', 'a', 's', 'color']) pg.attributes[k].needsUpdate = true; if (!any) { pts.visible = false; live = 0; } else live = Math.max(live, .1); }
+      for (const q of RP) { if (q.t >= q.life) { q.m.visible = false; continue; } q.t += dt; if (q.t < 0) continue; const f = q.t / q.life; q.m.visible = true; q.m.scale.setScalar(q.r0 + (q.r1 - q.r0) * (1 - (1 - f) * (1 - f))); q.m.material.opacity = q.a * (1 - f) * (1 - f); }
       if (ring.visible) { rt += dt; ring.scale.setScalar(.2 + rt * 2.2); ringM.opacity = Math.max(0, .8 - rt * .7); if (rt > 1.2) ring.visible = false; } },
     resize(w, h) { TU.uRes.value.set(w, h); } };
   world.fx = FX; return FX; }

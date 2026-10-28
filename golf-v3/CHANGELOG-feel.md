@@ -50,3 +50,10 @@ At 10 mph:
 - replay-test: 33/0, so the server check passes.
 - api/test.js: 87/0.
 - conformance: 104/0.
+
+## v5 — greens & flag (2026-10-28)
+- Greens slowed to per-course stimp: Scout 9/9.5/10, Saltmarsh 9.5/10/10.5, Heron 8.5/9/9.3 (was 8.4/10.3/12.6 everywhere).
+- "Dying" friction near rest (ball decelerates instead of gliding); disabled where slope beats static friction.
+- puttV is the exact inverse of the new roll, so the drag guide/power curve still maps 1–25 m 1:1.
+- Wedge/iron spin ^.55 + green softness: pitches check up (PW ~12 m, SW ~7, LW ~5 release).
+- Flag cloth stops fluttering and lies flat when the pin is out; resumes when replaced.
