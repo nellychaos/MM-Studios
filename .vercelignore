@@ -1,18 +1,9 @@
-# Keep the deploy to the games, the core and the API. Plans, legal briefs and art sources stay local.
-*.md
-art/
+# The Vercel git build (tools/build_site.sh --ci) runs on the checkout, so it needs the game sources and the build tools.
+# Keep out only what neither the build nor the API reads: the art sources, the plans and the API tests.
+/art/
+/*.md
 node_modules/
-smash/tools/
-smash/test.js
-smash/lab.html
-smash/lab.js
-core/conformance.js
-core/sandbox.html
-api/test.js
-dev.js
 .DS_Store
-tools/
-core/parts.html
+api/test.js
 api/replay-test.js
 api/fixtures/
-core/clubs-mock.html

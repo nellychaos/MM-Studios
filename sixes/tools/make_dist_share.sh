@@ -34,7 +34,7 @@ cp "$SHARE"/apple-touch-icon-167.png "$SHARE"/apple-touch-icon-152.png "$SHARE"/
 mkdir -p "$D/launch" && cp "$SHARE"/launch/launch-*.png "$D/launch/"  # v26.1 iOS home-screen launch images
 cp manifest.webmanifest "$D/"  # v25.1 Scout Sixes
 # the service worker: its VERSION carries the commit, so each deploy starts fresh caches (the Smash pattern)
-V="sixes-$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo -dirty)"; sed "s/const VERSION = 'sixes-dev'/const VERSION = '$V'/" sw.js > "$D/sw.js"
+if [ -n "$VERCEL_GIT_COMMIT_SHA" ]; then V="sixes-$(echo "$VERCEL_GIT_COMMIT_SHA" | cut -c1-7)"; else V="sixes-$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo -dirty)"; fi; sed "s/const VERSION = 'sixes-dev'/const VERSION = '$V'/" sw.js > "$D/sw.js"
 cat > "$D/vercel.json" <<'J'
 { "headers": [
   { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] },
