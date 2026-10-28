@@ -7,6 +7,10 @@ const COURSES = [
   { id: 'saltmarsh', name: 'Saltmarsh', sub: 'Coastal links', col: ['#6E9BB0', '#B3A766'] },
   { id: 'heron', name: 'Heron Pines', sub: 'Heathland', col: ['#9C5BA8', '#5E7A3A'] }];
 const RAR = { common: '#B9BEC6', rare: '#5FA8FF', epic: '#B57CFF', legendary: '#F4C04A' };
+// personal bests (ui/pb.js): strokes, coloured against par the family way (orange under, cream level, quiet over)
+const PB = window.SSPB, pbCls = (b, par) => b < par ? 'u' : b === par ? 'e' : 'o';
+const fmtR = d => d === 0 ? 'E' : d > 0 ? '+' + d : String(d), pbCell = (b, par) => b == null ? '<i class="ss-pbc">\u00b7</i>' : `<i class="ss-pbc ss-pb--${pbCls(b, par)}">${b}</i>`;
+const sumBest = hs => { let t = 0, n = 0; for (const h of hs) { const b = PB.best(h.id); if (b != null) { t += b; n++; } } return { t, n }; };
 const holesOf = c => A.holeIds().filter(h => h.course === c);
 const owned = id => id === 'starter' || ls.getItem('ss.unlockAll') === '1' || (JSON.parse(ls.getItem('ss.owned') || '[]')).includes(id);
 
@@ -42,11 +46,11 @@ const FILL = {
     m.append(UI.appbar({ title: 'Practice' }));
     const seg = UI.segmented({ label: 'Practice', value: pTab, items: [{ id: 'course', label: 'Free play' }, { id: 'range', label: 'Range' }], onChange: v => { pTab = v; FILL.practice(); } }); m.append(seg);
     for (const c of COURSES) { const hs = holesOf(c.id), par = hs.reduce((a, h) => a + h.par, 0);
-      if (pTab === 'course') { const r = UI.el(`<div class="mms-rows"><button type="button" class="mms-r" data-c="${c.id}"><i class="mms-swatch ss-sw" style="background:linear-gradient(135deg,${c.col[0]},${c.col[1]})"></i><span class="mms-r__t">${c.name}<small>${c.sub}${DOT}9 holes${DOT}par ${par}</small></span>${UI.icon('next', 'mms-r__c')}</button></div>`);
+      if (pTab === 'course') { const r = UI.el(`<div class="mms-rows"><button type="button" class="mms-r" data-c="${c.id}"><i class="mms-swatch ss-sw" style="background:linear-gradient(135deg,${c.col[0]},${c.col[1]})"></i><span class="mms-r__t">${c.name}<small>${c.sub}${DOT}par ${par}</small><span class="ss-strip" aria-label="Best per hole">${hs.map(h => pbCell(PB.best(h.id), h.par)).join('')}</span></span>${(() => { const rb = PB.roundBest(hs.map(h => h.id)); return rb != null ? `<span class="mms-r__v ss-rb"><small>Best</small>${fmtR(rb - par)}</span>` : ''; })()}${UI.icon('next', 'mms-r__c')}</button></div>`);
         r.querySelector('button').onclick = () => { hide(); round('course', hs.map(h => h.id)); }; m.append(r); }
-      else { const r = UI.el(`<section class="mms-plate ss-range"><p class="mms-kicker"><i class="mms-swatch" style="background:${c.col[0]}"></i>${c.name}</p><div class="ss-holes">${hs.map((h, i) => `<button type="button" class="mms-qb" data-h="${h.id}" aria-label="${c.name} hole ${i + 1}, ${h.name}, par ${h.par}"><b>${i + 1}</b><small>P${h.par}</small></button>`).join('')}</div></section>`);
+      else { const r = UI.el(`<section class="mms-plate ss-range"><p class="mms-kicker"><i class="mms-swatch" style="background:${c.col[0]}"></i>${c.name}</p><div class="ss-holes">${hs.map((h, i) => `<button type="button" class="mms-qb" data-h="${h.id}" aria-label="${c.name} hole ${i + 1}, ${h.name}, par ${h.par}"><b>${i + 1}</b>${(() => { const b = PB.best(h.id) != null ? PB.best(h.id) : PB.range(h.id); return b != null ? `<small class="ss-pb--${pbCls(b, h.par)}">${b}</small>` : `<small>P${h.par}</small>`; })()}</button>`).join('')}</div></section>`);
         r.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hide(); round('practice', [b.dataset.h]); }); m.append(r); } }
-    if (pTab === 'range') m.append(UI.el('<p class="mms-hint" style="text-align:center">Unlimited balls. Not scored.</p>')); },
+    if (pTab === 'range') m.append(UI.el('<p class="mms-hint" style="text-align:center">Unlimited balls. Shows your best on each hole.</p>')); },
   bag() { const m = mount('bagMount'); m.append(UI.appbar({ title: 'Bag', onBack: ret ? goBack : null }));
     const cur = G.set;
     for (const [id, S] of Object.entries(SIM.SETS)) { const md = SIM.modsFor(id), own = owned(id), col = RAR[S.rarity] || '#ccc';
@@ -60,7 +64,9 @@ const FILL = {
     m.append(UI.el('<p class="mms-hint" style="text-align:center">Rare sets are earned. Starter is yours.</p>')); },
   you() { const m = mount('youMount'); m.append(UI.appbar({ title: 'You', onBack: ret ? goBack : null }));
     const s = AU.settings(), U = ls.getItem('ss.units') || 'm', body = UI.el('<div class="mms-col" style="width:100%;gap:12px"></div>'); m.append(body);
-    body.innerHTML = UI.rows([{ icon: 'mix', title: 'Sound', html: sw(s.sound !== false, 'Sound', 'sound') }, { icon: 'music', title: 'Music', html: sw(s.music !== false, 'Music', 'music') }])
+    const bestRows = COURSES.map(c => { const hs = holesOf(c.id), par = hs.reduce((a, h) => a + h.par, 0), rb = PB.roundBest(hs.map(h => h.id)), sb = sumBest(hs);
+        return { icon: 'flag', title: c.name, sub: sb.n ? `${sb.n}/9 holes${sb.n === 9 ? DOT + 'best holes ' + fmtR(sb.t - par) : ''}` : 'Not played', value: rb != null ? 'Round ' + fmtR(rb - par) : '' }; });
+    body.innerHTML = '<p class="mms-kicker" style="margin:4px 4px -4px">Personal bests</p>' + UI.rows(bestRows) + UI.rows([{ icon: 'mix', title: 'Sound', html: sw(s.sound !== false, 'Sound', 'sound') }, { icon: 'music', title: 'Music', html: sw(s.music !== false, 'Music', 'music') }])
       + UI.rows([{ icon: 'flag', title: 'Units', html: '<span data-units></span>' }, { icon: 'hand', title: 'Left-handed', html: sw(ls.getItem('ss.lefty') === '1', 'Left-handed', 'lefty') },
         { icon: 'cube', title: 'Low FX', sub: ls.getItem('ss.lowfx') === '1' !== /lowfx=1/.test(location.search) ? 'Applies on reload' : '', html: sw(ls.getItem('ss.lowfx') === '1', 'Low FX', 'lowfx') }])
       + UI.rows([{ icon: 'help', title: 'How to play', attrs: 'data-go="how"' }, { icon: 'again', title: 'Tutorial', value: ls.getItem('ss.tut') ? 'Replay' : 'Next round', attrs: 'data-go="tut"' }])
@@ -154,21 +160,30 @@ async function scoreImage(o) { const c = document.createElement('canvas'), W = 1
   if (o.rec.precision) { x.fillStyle = '#C2BAB8'; x.font = '600 38px "MMS Inter", sans-serif'; x.fillText(`Landing ${window.SSfD(o.rec.precision.avg)} from target, on average`, 90, 1040); }
   x.fillStyle = '#877A78'; x.font = '600 32px "MMS Inter", sans-serif'; x.fillText('Published by MM Studios', 90, 1260);
   return new Promise(r => c.toBlob(r, 'image/png')); }
+let roundPB = new Set();
+const pbChip = () => { let c = $('hPB'); if (!c) { const sub = $('hSub'); if (!sub) return null; c = el('small', 'ss-pb'); c.id = 'hPB'; sub.after(c); } return c; };
 window.SSUI = {
+  holeStart(h) { if (G.hi === 0) roundPB = new Set(); const c = pbChip(); if (!c) return; const prac = G.R && G.R.mode === 'practice', b = PB.best(h.id), r = PB.range(h.id), v = b != null ? b : prac ? r : null;
+    c.hidden = v == null; if (v == null) return; c.className = 'ss-pb ss-pb--' + pbCls(v, h.par); c.textContent = (b == null ? 'Range ' : 'Best ') + v; },
+  holeOut(h, st, mode) { const r = PB.hole(h.id, st.picked ? 0 : st.strokes, mode);
+    if (r === 'pb' && mode !== 'practice') { roundPB.add(G.hi); const t = document.querySelector('#card h2'); if (t) t.insertAdjacentHTML('beforeend', ' <span class="ss-pbtag">PB</span>'); }
+    else if (r === 'pb') UI.toast('Range best ' + st.strokes);
+    if (r) { const c = pbChip(); if (c) { c.hidden = false; c.className = 'ss-pb ss-pb--' + pbCls(st.strokes, h.par); c.textContent = (mode === 'practice' && PB.best(h.id) == null ? 'Range ' : 'Best ') + (mode === 'practice' && PB.best(h.id) != null ? PB.best(h.id) : st.strokes); } } },
   menu() { ret = null; show('title'); },
   end(o) { const R = o.R, crs = (COURSES.find(c => c.id === (o.holes[0].spec || {}).course) || {}).name, dno = R.mode === 'daily' && MMG ? MMG.today('golf3', R.key).no : null,
       title = R.mode === 'daily' ? `Daily Round${DOT}No. ${dno}` : R.mode === 'course' ? `${crs || 'Free play'}${DOT}9 holes` : R.mode === 'weekend' ? 'Weekend 9' : 'Round',
       par = o.holes.reduce((a, h) => a + h.par, 0), rec = o.rec, card = $('ssres'); $('card').classList.remove('on');
+    const rpb = R.mode === 'course' && o.holes.length === 9 ? PB.round(o.holes.map(h => h.id), rec.total) : '';
     const verdict = rec.toPar <= -2 ? 'A round to frame' : rec.toPar < 0 ? 'Under par' : rec.toPar === 0 ? 'Level par' : rec.toPar <= 3 ? 'Close to par' : 'Back tomorrow';
     const share = o.share.replace(/^Scout Swing · [^\n]*/, `Scout Swing${DOT}${title}`);
     card.hidden = false; delete document.body.dataset.card; document.body.dataset.card = 'end';
     card.innerHTML = `<div class="mms-col mms-res" data-game="golf3"><div class="mms-res__hd"><p class="mms-kicker">${esc(title)}${DOT}${R.mode === 'daily' ? 'Final' : 'Practice'}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
       <section class="mms-res__body" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${verdict}</h1>
-      <div class="ss-score"><b>${fmt(rec.toPar)}</b><span>${rec.total} strokes${DOT}par ${par}${rec.precision ? `<br>${UI.icon('practice')} ${window.SSfD(rec.precision.avg)} from target` : ''}</span></div>
+      <div class="ss-score"><b>${fmt(rec.toPar)}</b>${rpb === 'pb' ? '<span class="ss-pbtag">PB</span>' : ''}<span>${rec.total} strokes${DOT}par ${par}${rec.precision ? `<br>${UI.icon('practice')} ${window.SSfD(rec.precision.avg)} from target` : ''}</span></div>
       <div class="mms-plate ss-card" style="grid-template-columns:auto repeat(${o.holes.length},1fr)"><span class="mms-kicker">Hole</span>${o.holes.map((h, k) => `<span class="mms-kicker">${k + 1}</span>`).join('')}<span class="mms-kicker">Par</span>${o.holes.map(h => `<span>${h.par}</span>`).join('')}
-        <span class="mms-kicker">You</span>${rec.strokes.map((s, k) => { const d = s - o.holes[k].par; return `<span class="${d < 0 ? 'bi' : d > 0 ? 'bo' : 'pa'}">${s}</span>`; }).join('')}
+        <span class="mms-kicker">You</span>${rec.strokes.map((s, k) => { const d = s - o.holes[k].par; return `<span class="${d < 0 ? 'bi' : d > 0 ? 'bo' : 'pa'}${roundPB.has(k) ? ' pb' : ''}">${s}</span>`; }).join('')}
         ${o.ghost ? `<span class="mms-kicker">${esc(o.ghost.name || 'Friend')}</span>${o.ghost.rec.strokes.map(s => `<span class="gh">${s}</span>`).join('')}` : ''}</div>
-      <p class="mms-hint" data-msg style="text-align:center" hidden></p></section>
+      ${roundPB.size ? `<p class="mms-hint ss-pbkey"><i></i>Personal best on ${roundPB.size === 1 ? 'this hole' : roundPB.size + ' holes'}</p>` : ''}<p class="mms-hint" data-msg style="text-align:center" hidden></p></section>
       <div class="mms-res__acts"><button class="mms-cta" data-share>${UI.icon('share')}Share</button><div class="mms-duo">${UI.qb('Again', 'again', 'data-again')}${UI.qb('Menu', 'today', 'data-menu')}</div></div></div>`;
     const msg = card.querySelector('[data-msg]'), say = t => { msg.hidden = false; msg.textContent = t; };
     card.querySelector('[data-share]').onclick = async () => {

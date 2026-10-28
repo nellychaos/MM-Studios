@@ -163,7 +163,7 @@ function warmShaders() { if (!R3.compileAsync || /[?&]nowarm/.test(location.sear
 function startHole(i) { G.hi = i; const h = H(); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); buildHole(world, h); addAll(); warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
   drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = SIM.suggest(distPin(), 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
-  tip(''); }
+  tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h); }
 $('skip').onclick = () => { if (G.mode === 'overview') address(); };
 function address() { const h = H(), L = lie(), d = distPin(); G.windInfo = RU.windFor(G.R, h.id, G.st.strokes); AU.wind && AU.wind(G.windInfo.mph);
   G.club = SIM.suggest(d, L); G.auto = true; retarget(); G.look = [0, 0]; mode(G.club === 'P' ? 'putt' : 'aim'); world.grid.visible = G.mode === 'putt'; G.busy = false; G.t = 0; G.fly = null;
@@ -221,7 +221,7 @@ const GD_CLUBS = { P: [3, 6, 10], SW: [20, 40, 60], LW: [20, 40, 60] };
 let GD = null;
 function guideTable() { const h = H(), b = G.st.ball, cid = G.club, L = lie(), key = [cid, b, L, h.id].join('|'); if (GD && GD.key === key) return GD;
   const putt = cid === 'P', d = Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]), pm = RU.puttMax(d);
-  const flat = { h: () => 0, surf: () => putt ? 'green' : 'fairway', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [1e6, 1e6], green: h.green };
+  const flat = { h: () => 0, surf: () => putt ? 'green' : 'fairway', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [1e6, 1e6], green: h.green && Object.assign({}, h.green, { grain: [0, 0] }), spec: h.spec };   /* v4-green: same stimp as this hole, no grain (grain + slope are what 'plays X m' reads) */
   const meas = p => { try { const r = putt ? SIM.shoot(flat, [0, 0], 0, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie: L }) : SIM.shoot(flat, [0, 0], 0, cid, p, 0, 0, [0, 0], { lie: L, still: true });
     return putt ? Math.hypot(r.end[0], r.end[1]) : (r.carry || 0); } catch (e) { return 0; } };
   const ps = [], ds = []; for (let i = 0; i <= 24; i++) { const p = .02 + .98 * Math.pow(i / 24, 1.6); ps.push(p); ds.push(meas(p)); }
@@ -242,7 +242,7 @@ function drawGuide(P) { const cid = G.club; if (!GD_CLUBS[cid] || !G.st || !P ||
   if (off > 8) { const d = gdD(T, off2p(off)), h = H(), b = G.st.ball, a = G.aim * Math.PI / 180, x = b[0] + Math.sin(a) * d, y = b[1] + Math.cos(a) * d, r = T.putt ? .2 : Math.max(.7, d * .025);
     GD.ring.position.copy(W(x, y, h.h(x, y) + .04)); GD.ring.scale.setScalar(r); GD.ring.visible = true;
     const txt = d < 20 ? fD(d, 1) : fD(d); tcx.globalAlpha = .92; tcx.font = '700 13px system-ui, sans-serif'; tcx.textAlign = 'left'; tcx.lineWidth = 3; tcx.strokeStyle = 'rgba(40,30,20,.55)';
-    tcx.strokeText(txt, q[0] + 22, q[1] - 6); tcx.fillStyle = '#FFF6DC'; tcx.fillText(txt, q[0] + 22, q[1] - 6); } else GD.ring.visible = false;
+    tcx.strokeText(txt, q[0] + 22, q[1] - 6); tcx.fillStyle = '#FFF6DC'; tcx.fillText(txt, q[0] + 22, q[1] - 6); if (T.putt && GR && GR.info && GR.info.plays != null && Math.abs(GR.info.plays - GR.info.d) >= .2) { const t2 = 'plays ' + fD(GR.info.plays, 1); tcx.font = '600 11px system-ui, sans-serif'; tcx.strokeText(t2, q[0] + 22, q[1] + 10); tcx.fillText(t2, q[0] + 22, q[1] + 10); } /* v4-green: the putt's flat-equivalent length */ } else GD.ring.visible = false;
   tcx.restore(); }
 function gestureShot(pts) { const kind = SWG.kindFor(G.club), f = SWG.features(pts, kind, FULLPX(), G.club);
   if (f.err) { tip(f.err === 'back' ? '↓ first, then ↑' : f.err === 'through' ? 'Swing through ↑' : 'Push further ↑'); drawTrace(null); return null; }
@@ -268,67 +268,57 @@ const evT = e => e.timeStamp > 0 ? e.timeStamp : performance.now();
     if (!gestureShot(pts)) scout.pose(0); });
   st.addEventListener('pointercancel', () => { g = null; drawTrace(null); scout.pose(0); guideOff(); }); }
 // grain arrows on the green (gold), shown with the slope arrows when putting
-function grainArrows(h) { buildFlow(h); dotsBuild(h); return; }
-// ---------- green read: flowing dots follow the ball's own roll acceleration (slope + grain, same field as the sim) ----------
-// speed and colour = how hard the green pulls; dots are densest in the ball-to-hole corridor. No aim line, no predicted path.
-let FL = null;
-function accAt(h, x, y) { const gr = h.grad(x, y), gn = (h.green && h.green.grain) || [0, 0]; return [-9.81 * gr[0] * .9 + gn[0] * .12, -9.81 * gr[1] * .9 + gn[1] * .12]; }
-// streamlines: short ribbons traced down the ball's roll-acceleration field; longer + warmer = steeper; dashes flow downhill
-function buildFlow(h) { if (FL) { FL.g.parent && FL.g.parent.remove(FL.g); FL = null; } if (!h.green) return;
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 8; /* chevron alpha mask */ const cx = cv.getContext('2d'); cx.fillStyle = '#000'; cx.fillRect(0, 0, 64, 8); cx.fillStyle = '#fff';
-  cx.beginPath(); cx.moveTo(4, 0); cx.lineTo(30, 4); cx.lineTo(4, 8); cx.lineTo(12, 4); cx.fill(); // chevron pointing along +u
-  const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; FL = { g: new THREE.Group(), tex, h, key: '' }; FL.g.visible = false; world.scene.add(FL.g); }
-function flowRebuild() { const h = FL.h, g0 = h.green, b = G.st.ball, c = h.cup, key = b.map(v => v.toFixed(2)).join(); if (FL.key === key) return; FL.key = key;
-  while (FL.g.children.length) { const m = FL.g.children.pop(); m.geometry.dispose(); }
-  const dx = c[0] - b[0], dy = c[1] - b[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, seeds = [];
-  for (let t = .6; t <= L + .8; t += 1.2) for (const w of [-.6, .6]) seeds.push([b[0] + dx / L * t + nx * w, b[1] + dy / L * t + ny * w, 1]); // corridor
-  if (false) for (let x = g0.x - g0.rx; x <= g0.x + g0.rx; x += 3.6) for (let y = g0.y - g0.ry; y <= g0.y + g0.ry; y += 3.6) { const t = ((x - b[0]) * dx + (y - b[1]) * dy) / L, o = Math.abs((x - b[0]) * nx + (y - b[1]) * ny); if (!(t > -1 && t < L + 1.5 && o < 1.6)) seeds.push([x, y, 0]); }
-  const B = [0, 1].map(() => ({ pos: [], uv: [], col: [], idx: [], vi: 0 }));
-  for (const [sx, sy, cor] of seeds) { if (h.surf(sx, sy) !== 'green') continue; if (Math.hypot(sx - c[0], sy - c[1]) < .35 || Math.hypot(sx - b[0], sy - b[1]) < .3) continue;
-    const a0 = accAt(h, sx, sy), m0 = Math.hypot(a0[0], a0[1]); if (m0 < .05) continue; const st = Math.min(1, m0 / .6), len = .45 + st * .9, n = 8, wd = cor ? .09 : .06, K = B[cor];
-    const cr = 1, cg = 1 - .55 * st, cb = 1 - .95 * st; let x = sx - a0[0] / m0 * len / 2, y = sy - a0[1] / m0 * len / 2, u = 0;
-    for (let i = 0; i <= n; i++) { const a = accAt(h, x, y), m = Math.hypot(a[0], a[1]) || 1, ux = a[0] / m, uy = a[1] / m, z = h.h(x, y) + .03;
-      const p1 = W(x - uy * wd, y + ux * wd, z), p2 = W(x + uy * wd, y - ux * wd, z); K.pos.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z); K.uv.push(u, 0, u, 1); K.col.push(cr, cg, cb, cr, cg, cb);
-      if (i < n) K.idx.push(K.vi, K.vi + 1, K.vi + 2, K.vi + 1, K.vi + 3, K.vi + 2); K.vi += 2; const sp = len / n; x += ux * sp; y += uy * sp; u += sp / .42; } }
-  B.forEach((K, cor) => { if (!K.idx.length) return; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(K.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(K.uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(K.col, 3)); geo.setIndex(K.idx);
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ alphaMap: FL.tex, vertexColors: true, transparent: true, opacity: cor ? .95 : .4, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })); m.renderOrder = 4; m.frustumCulled = false; FL.g.add(m); }); }
-function flowStep(dt) { if (!FL) return; const on = G.mode === 'putt' && !G.busy; FL.g.visible = on; if (on) { flowRebuild(); FL.tex.offset.x -= dt * 1.6; } dotsStep(dt); }
-// ---------- green slope read 2: drifting dots (whole green) + fall line through the cup ----------
-// dots seed more often where it is steep and drift downhill at a speed scaled by the pull; the fall line is the steepest-descent
-// path through the cup (uphill side dim, downhill side bright, chevrons flowing). Visual only: Math.random is fine here, never in the sim.
+// ---------- green read (v4-green redesign, PGA 2K / Golf Clash style, minimal) ----------
+// 1) a thin slope grid draped on the green: lines shaded by steepness, a slow band of light travelling downhill (faster = steeper)
+// 2) a compact chip by the cup: height change, break side and strength (pips) for a putt struck at the cup
+// 3) pace: 'plays X m' = the flat-ground distance that needs the same strike as this putt on the real green (live SIM.shoot)
+// The curved path is never drawn: reading the break stays the player's job. Visual only; nothing here feeds the sim.
 const LOWFX = /lowfx=1/.test(location.search) || (navigator.hardwareConcurrency || 8) <= 2;
-let DT = null;
-function dotsBuild(h) { if (DT) { DT.g.parent && DT.g.parent.remove(DT.g); DT.pts.geometry.dispose(); DT.fall && DT.fall.geometry.dispose(); DT = null; } if (!h.green) return;
-  const N = LOWFX ? 140 : 320, pos = new Float32Array(N * 3), al = new Float32Array(N), sp = new Float32Array(N), geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('a', new THREE.BufferAttribute(al, 1)); geo.setAttribute('s', new THREE.BufferAttribute(sp, 1));
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: Math.min(2, devicePixelRatio || 1) } },
-    vertexShader: 'attribute float a; attribute float s; varying float va; varying float vs; uniform float px; void main(){ va = a; vs = s; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(px * 70. / -mv.z, 1.5, 7.); }',
-    fragmentShader: 'varying float va; varying float vs; void main(){ vec2 d = gl_PointCoord - .5; float r = length(d); if (r > .5) discard; vec3 c = mix(vec3(1., .99, .93), vec3(1., .78, .42), vs); gl_FragColor = vec4(c, va * smoothstep(.5, .25, r)); }' });
-  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 4; const g = new THREE.Group(); g.add(pts); g.visible = false; world.scene.add(g);
-  const P = []; for (let i = 0; i < N; i++) P.push({ x: 0, y: 0, age: 9, life: 1 });
-  DT = { g, pts, P, N, h, pos, al, sp, fall: null, fallTex: null }; fallBuild(h); }
-function dotSeed(d) { const h = DT.h, g0 = h.green; for (let k = 0; k < 6; k++) { const x = g0.x + (Math.random() * 2 - 1) * (g0.rx + 1), y = g0.y + (Math.random() * 2 - 1) * (g0.ry + 1); if (h.surf(x, y) !== 'green') continue;
-    const a = accAt(h, x, y), m = Math.hypot(a[0], a[1]); if (Math.random() > .12 + Math.min(1, m / .5) * .88) continue; d.x = x; d.y = y; d.age = 0; d.life = 1.6 + Math.random() * 1.8; return; } d.age = 9; }
-function dotsStep(dt) { if (!DT) return; const h = DT.h, b = G.st && G.st.ball, near = b && Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) < 45 && (G.mode === 'aim' || G.mode === 'putt') && !G.busy;
-  DT.g.visible = !!near; if (!near) return; const putt = G.mode === 'putt', A = putt ? 1 : .6; dt = Math.min(dt, .05);
-  for (let i = 0; i < DT.N; i++) { const d = DT.P[i]; d.age += dt; if (d.age > d.life) dotSeed(d);
-    const a = accAt(h, d.x, d.y), m = Math.hypot(a[0], a[1]), st = Math.min(1, m / .6), v = .15 + st * 1.4; if (m > .01) { d.x += a[0] / m * v * dt; d.y += a[1] / m * v * dt; }
-    if (h.surf(d.x, d.y) !== 'green') d.age = Math.max(d.age, d.life - .25);
-    const w = W(d.x, d.y, h.h(d.x, d.y) + .03), f = d.age > d.life ? 0 : Math.min(1, d.age / .4, (d.life - d.age) / .4); DT.pos[i * 3] = w.x; DT.pos[i * 3 + 1] = w.y; DT.pos[i * 3 + 2] = w.z; DT.al[i] = f * A * (.45 + st * .5); DT.sp[i] = st; }
-  const ge = DT.pts.geometry; ge.attributes.position.needsUpdate = true; ge.attributes.a.needsUpdate = true; ge.attributes.s.needsUpdate = true;
-  if (DT.fall) { DT.fallTex.offset.x -= dt * 1.1; DT.fall.material.opacity = putt ? .9 : .55; } }
-function fallBuild(h) { const c = h.cup, a0 = accAt(h, c[0], c[1]); if (Math.hypot(a0[0], a0[1]) < .03) return;
-  const trace = sgn => { const out = []; let x = c[0], y = c[1]; for (let i = 0; i < 40; i++) { const a = accAt(h, x, y), m = Math.hypot(a[0], a[1]); if (m < .02 || h.surf(x, y) !== 'green') break; x += sgn * a[0] / m * .15; y += sgn * a[1] / m * .15; out.push([x, y]); } return out; };
-  const line = trace(-1).reverse().concat([[c[0], c[1]]], trace(1)); if (line.length < 6) return; const ci = line.findIndex(p => p[0] === c[0] && p[1] === c[1]);
-  const pos = [], uv = [], col = [], idx = []; let u = 0, vi = 0;
-  for (let i = 0; i < line.length; i++) { const p = line[i], q = line[Math.min(i + 1, line.length - 1)], o = line[Math.max(i - 1, 0)], tx = q[0] - o[0], ty = q[1] - o[1], tl = Math.hypot(tx, ty) || 1, nx = -ty / tl * .05, ny = tx / tl * .05;
-    const z = h.h(p[0], p[1]) + .035, e = Math.min(1, Math.abs(i - ci) / 3), up = i < ci, k = (up ? .5 : 1) * (Math.abs(i - ci) < 2 ? .0 : e) * Math.min(1, (line.length - 1 - i) / 6, i / 6 + .2);
-    const p1 = W(p[0] + nx, p[1] + ny, z), p2 = W(p[0] - nx, p[1] - ny, z); pos.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z); uv.push(u, 0, u, 1); col.push(k * .62, k * .9, k, k * .62, k * .9, k);
-    if (i < line.length - 1) idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2); vi += 2; u += Math.hypot(q[0] - p[0], q[1] - p[1]) / .35; }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
-  const tex = FL.tex.clone(); tex.needsUpdate = true; tex.wrapS = THREE.RepeatWrapping;
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ alphaMap: tex, vertexColors: true, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, blending: THREE.AdditiveBlending }));
-  m.renderOrder = 4; m.frustumCulled = false; DT.g.add(m); DT.fall = m; DT.fallTex = tex; }
+const GLIFT = .06, GPOFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 };   // above the 1.75 m terrain mesh (it can sit above the exact height on crowned greens), pulled forward in depth
+function accAt(h, x, y) { const gr = h.grad(x, y), gn = (h.green && h.green.grain) || [0, 0]; return [-9.81 * gr[0] * .9 + gn[0] * .12, -9.81 * gr[1] * .9 + gn[1] * .12]; }
+let GR = null;
+function readBuild(h) { if (GR) { GR.mesh.parent && GR.mesh.parent.remove(GR.mesh); GR.mesh.geometry.dispose(); GR = null; } readChip(null); if (!h.green) return;
+  const g0 = h.green, S = LOWFX ? .9 : .6, wd = LOWFX ? .03 : .022, pos = [], sp = [], dr = [], st = [], idx = []; let vi = 0;
+  const on = (x, y) => h.surf(x, y) === 'green';
+  const seg = (x0, y0, x1, y1) => { const tx = x1 - x0, ty = y1 - y0, tl = Math.hypot(tx, ty), nx = -ty / tl * wd, ny = tx / tl * wd;
+    for (const [x, y] of [[x0, y0], [x1, y1]]) { const a = accAt(h, x, y), m = Math.hypot(a[0], a[1]) || 1e-6, z = h.h(x, y) + GLIFT;
+      for (const s of [1, -1]) { const p = W(x + nx * s, y + ny * s, z); pos.push(p.x, p.y, p.z); sp.push(x, y); dr.push(a[0] / m, a[1] / m); st.push(Math.min(1, m / .3)); } }
+    idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2); vi += 4; };
+  for (let x = g0.x - g0.rx - 1; x <= g0.x + g0.rx + 1; x += S) for (let y = g0.y - g0.ry - 1; y <= g0.y + g0.ry + 1; y += S) { if (!on(x, y)) continue; if (on(x + S, y)) seg(x, y, x + S, y); if (on(x, y + S)) seg(x, y, x, y + S); }
+  if (!idx.length) return; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('sp', new THREE.Float32BufferAttribute(sp, 2));
+  geo.setAttribute('dr', new THREE.Float32BufferAttribute(dr, 2)); geo.setAttribute('st', new THREE.Float32BufferAttribute(st, 1)); geo.setIndex(idx);
+  const U = { uT: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Vector2(h.cup[0], h.cup[1]) } };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, ...GPOFF,
+    vertexShader: `attribute vec2 sp; attribute vec2 dr; attribute float st; varying float vW; varying float vS; varying float vC; uniform float uT; uniform vec2 uC;
+      void main(){ float v = st < .33 ? .22 : st < .66 ? .45 : .8;                       // three steady speeds (= the chip's pips): the wave stays coherent
+        float ph = dot(sp, dr) / 2.2 - uT * v; vW = pow(.5 + .5 * cos(6.2832 * ph), 6.); vS = st; vC = smoothstep(.45, 1.1, length(sp - uC));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `varying float vW; varying float vS; varying float vC; uniform float uA;
+      void main(){ vec3 c = mix(vec3(.92, 1., .95), vec3(1., .66, .25), smoothstep(.15, .9, vS)); float a = (.12 + .16 * vS + vW * (.25 + .4 * vS)) * vC * uA; gl_FragColor = vec4(c * (1. + vW * .4), a); }` });
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 6; mesh.frustumCulled = false; mesh.visible = false; world.scene.add(mesh); GR = { mesh, U, h, key: '', info: null }; }
+// the putt numbers, from the live sim on the real green (cup removed so the roll is measured through it), cached per ball position
+function readInfo() { const h = GR.h, b = G.st.ball, c = h.cup, key = [h.id, b, G.club].join('|'); if (GR.key === key) return GR.info; GR.key = key; GR.info = null;
+  try { const d = Math.hypot(c[0] - b[0], c[1] - b[1]); if (d < .4 || G.club !== 'P') return null; const pm = RU.puttMax(d), L = lie(), aim = Math.atan2(c[0] - b[0], c[1] - b[1]) * 180 / Math.PI, ux = (c[0] - b[0]) / d, uy = (c[1] - b[1]) / d;
+    const hc = Object.create(h); hc.cup = [1e6, 1e6]; const run = p => { const r = SIM.shoot(hc, b, aim, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie: L }), e = r.end, ex = e[0] - b[0], ey = e[1] - b[1]; return { along: ex * ux + ey * uy, side: ex * uy - ey * ux }; };
+    let lo = .02, hi = 1; if (run(hi).along < d) return GR.info = { d, dz: h.h(c[0], c[1]) - h.h(b[0], b[1]), plays: null, side: 0 };
+    for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; if (run(m).along < d) lo = m; else hi = m; } const p = (lo + hi) / 2, end = run(p);
+    const T = guideTable(), flat = gdD(T, p);   // same flat table as the drag ring, so 'plays' matches the ring's number at that strike
+    GR.info = { d, dz: h.h(c[0], c[1]) - h.h(b[0], b[1]), plays: flat, side: end.side }; } catch (e) { GR.info = null; } return GR.info; }
+let CHIP = null;
+function readChip(I) { if (!CHIP) { CHIP = document.createElement('div'); CHIP.id = 'gread'; CHIP.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:5;font:700 12px/1.25 system-ui,sans-serif;color:#FFF8E6;background:rgba(20,26,18,.62);border-radius:8px;padding:4px 7px;white-space:nowrap;display:none;text-shadow:0 1px 1px rgba(0,0,0,.4)'; ($('stage') || document.body).appendChild(CHIP); }
+  if (!I) { CHIP.style.display = 'none'; CHIP.dataset.k = ''; return; }
+  const up = I.dz >= 0, dz = Math.abs(I.dz), el = dz < .02 ? '▬ flat' : `${up ? '▲' : '▼'} ${dz < 1 ? Math.round(dz * 100) + ' cm' : dz.toFixed(1) + ' m'}`;
+  const s = Math.abs(I.side), pips = s < .12 ? 0 : s < .4 ? 1 : s < .9 ? 2 : 3, pp = '●'.repeat(pips) + '○'.repeat(3 - pips);
+  const brk = pips === 0 ? 'straight' : I.side > 0 ? `R ▶ ${pp}` : `◀ L ${pp}`;   // side > 0: finishes right of the line (seen from the ball)
+  const pl = I.plays != null && Math.abs(I.plays - I.d) >= .2 ? `<br><span style="font-weight:600;opacity:.92">plays ${fD(I.plays, 1)}</span>` : '';
+  const html = `${el} · ${brk}${pl}`; if (CHIP.dataset.k !== html) { CHIP.innerHTML = html; CHIP.dataset.k = html; } CHIP.style.display = 'block'; }
+function readPlace() { if (!CHIP || CHIP.style.display === 'none' || !GR) return; const h = GR.h, c = h.cup, v = W(c[0], c[1], h.h(c[0], c[1])).project(cam), R = CHIP.parentNode.getBoundingClientRect();
+  if (v.z > 1) { CHIP.style.display = 'none'; return; } const sx = (v.x * .5 + .5) * R.width, sy = (-v.y * .5 + .5) * R.height, w = CHIP.offsetWidth, hh = CHIP.offsetHeight;
+  let x = sx + 22, y = sy + 14; if (x + w > R.width - 8) x = sx - 22 - w; y = Math.min(Math.max(y, 70), R.height - 220 - hh);   // beside and below the cup: never over the flag or the cup, clear of the HUD
+  CHIP.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; }
+function grainArrows(h) { readBuild(h); }
+function flowStep(dt) { if (!GR) return; const b = G.st && G.st.ball, h = GR.h, putt = G.mode === 'putt' && !G.busy, near = b && Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) < 45 && (putt || (G.mode === 'aim' && !G.busy));
+  GR.mesh.visible = !!near; GR.U.uT.value += Math.min(dt, .05); GR.U.uA.value = putt ? 1 : .5; if (putt) { readChip(readInfo()); readPlace(); } else readChip(null); }
 function grainArrowsOld(h) { if (world.grain) { world.grain.parent && world.grain.parent.remove(world.grain); world.grain = null; } const gr = (h.green && h.green.grain) || [0, 0], m = Math.hypot(gr[0], gr[1]); if (m < .05) return;
   const g = h.green, ux = gr[0] / m, uy = gr[1] / m, pts = [], L = 1 + m * 2;
   for (let x = g.x - g.rx; x <= g.x + g.rx; x += 3.5) for (let y = g.y - g.ry; y <= g.y + g.ry; y += 3.5) { if (h.surf(x, y) !== 'green') continue; const z = h.h(x, y) + .06, b = W(x + ux * L / 2, y + uy * L / 2, z);
@@ -364,7 +354,7 @@ async function play(I) {
     const L0 = r.landings[li]; if (L0 && Math.hypot(p[0] - L0[0], p[1] - L0[1]) < 1.5) { const s = L0[2]; AU.play('land', s, [L0[0], L0[1]]); flightFx(world).puff(L0[0], L0[1], s, li === 0 ? Math.min(1.4, .45 + (r.carry || 20) / 120) : .5); world.birdPoke && world.birdPoke(L0[0], L0[1], 22, 'ball'); li++; if (h.crowd.length && Math.hypot(p[0] - h.cup[0], p[1] - h.cup[1]) < 25) world.crowd.cheer = 1; }
     if (G.mode === 'flight' && i > 10) { const rest = (tr.length - i) * dtTr / speed, desc = done.length > 2 && p[2] < done[done.length - 3][2]; if (desc && (p[2] - h.h(p[0], p[1]) < 16 || rest < 1.5)) mode('landing'); }
     if (i >= tr.length) res(); else requestAnimationFrame(step); }; step(); });
-  { const pe = done[done.length - 1] || tr[tr.length - 1]; if (r.tree || r.pin) AU.play('tree', null, [pe[0], pe[1]]); if (r.water) AU.play('splash', null, [pe[0], pe[1]]); }
+  { const pe = done[done.length - 1] || tr[tr.length - 1]; if (r.tree || r.pin) AU.play('tree', null, [pe[0], pe[1]]); if (r.water) { AU.play('splash', null, [pe[0], pe[1]]); const wasL = G.mode === 'landing'; if (!wasL && G.fly) { G.fly.land = pe; mode('landing'); } const D2 = done.length > 2 ? done : tr, q1 = D2[D2.length - 1], q0 = D2[Math.max(0, D2.length - 3)], dtt = Math.max(1e-3, (q1[3] != null && q0[3] != null ? q1[3] - q0[3] : 2 * dtTr)); const fx = flightFx(world); fx.splashOwned = true; fx.splash && fx.splash(pe[0], pe[1], pe[2] != null ? pe[2] : h.h(pe[0], pe[1]), [(q1[0] - q0[0]) / dtt, (q1[1] - q0[1]) / dtt, (q1[2] - q0[2]) / dtt]); { const t1 = G.t + (wasL ? .7 : 1.1) / FAST, w0 = performance.now(); while (G.t < t1 && performance.now() - w0 < 6000) await new Promise(rs => requestAnimationFrame(rs)); } } }   /* v4-splash (cut to the landing camera if the flight never got there; hold in game time so the camera arrives even on a slow frame rate): the splash fires with its sound; hold on it before the drop / penalty UI */
   if (r.holed) { AU.play('cup', null, h.cup); { const dd = n.strokes - h.par; if (dd <= -1 && scout.emote) { scout.emote(dd <= -2 ? 'big' : 'celebrate', .35); setTimeout(() => AU.play('chime', -dd), 500); } } world.crowd.cheer = 1.5; const c0 = h.cup, g0 = h.h(c0[0], c0[1]), p0 = done[done.length - 1] || c0; // the ball visibly drops into the cup
     for (let k = 1; k <= 8; k++) { const f = k / 8; ball.position.copy(W(p0[0] + (c0[0] - p0[0]) * f, p0[1] + (c0[1] - p0[1]) * f, g0 + BR - f * f * .1)); shadow.visible = f < .5; await wait(28); } ball.visible = false; }
   else if (r.lip) { AU.play('lip', null, h.cup); fb(r.lip === 'horseshoe' ? 'Horseshoe!' : 'Lipped out', 'So close', 1200); } else if (r.cupHit) fb('Over the hole', 'Too firm', 1000);
@@ -381,12 +371,12 @@ async function play(I) {
   if (n.done) return holeDone(); address(); }
 function retee() { if (!G.R || G.fly) return; const h = H(); G.st = RU.start(h.id); ball.visible = shadow.visible = true; placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); address(); }
 const NAMES = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey', 3: 'Triple bogey' };
-function holeDone() { if (G.R.mode === 'practice') { const h = H(), d = G.st.strokes - h.par; fb(G.st.strokes === 1 ? 'Hole in one' : (NAMES[d] || `+${d}`), 'Again', 1400); return setTimeout(() => retee(), 1500 / FAST); } const h = H(), d = G.st.strokes - h.par; G.res.push(d); if (G.ranked && G.hi + 1 < G.R.holes.length) mstore.progress(dailyRec(G.hi + 1)); G.busy = true; mode('card'); hud(); if (G.guide >= 0) { localStorage.setItem('g3.guided', '1'); G.guide = -1; coach(''); }
+function holeDone() { if (G.R.mode === 'practice') { const h = H(), d = G.st.strokes - h.par; fb(G.st.strokes === 1 ? 'Hole in one' : (NAMES[d] || `+${d}`), 'Again', 1400); if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, 'practice'); return setTimeout(() => retee(), 1500 / FAST); } const h = H(), d = G.st.strokes - h.par; G.res.push(d); if (G.ranked && G.hi + 1 < G.R.holes.length) mstore.progress(dailyRec(G.hi + 1)); G.busy = true; mode('card'); hud(); if (G.guide >= 0) { localStorage.setItem('g3.guided', '1'); G.guide = -1; coach(''); }
   const name = G.st.picked ? 'Picked up' : G.st.strokes === 1 ? 'Hole in one' : (NAMES[d] || `+${d}`), last = G.hi + 1 >= G.R.holes.length, gh = G.ghost && G.ghost.rec.strokes[G.hi];
   fb(name, '', 1600);
   $('card').innerHTML = `<div class="bc" style="color:var(--o)">Hole ${G.hi + 1} · ${h.name}</div><h2>${name}</h2><p>${G.st.strokes} strokes · par ${h.par} · ${G.st.putts} putts${gh != null ? `<br>${esc(G.ghost.name || 'Your friend')}: ${gh}` : ''}</p>
     <div class="row"><button id="nx">${last ? 'See the round' : 'Next hole'}</button></div>`;
-  setTimeout(() => $('card').classList.add('on'), 700 / FAST); $('nx').onclick = () => last ? roundDone() : startHole(G.hi + 1); }
+  if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, G.R.mode); setTimeout(() => $('card').classList.add('on'), 700 / FAST); $('nx').onclick = () => last ? roundDone() : startHole(G.hi + 1); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = d => d === 0 ? 'E' : d > 0 ? '+' + d : String(d);
 function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; if (G.ranked) { G.ranked = false; mstore.save(dailyRec(), { inputs: G.log, clientVersion: CLIENT }); } localStorage.setItem('g3.rounds', (+localStorage.getItem('g3.rounds') || 0) + 1); mode('end'); const link = location.origin + location.pathname + '?c=' + RU.pack({ key: G.R.key, mode: G.R.mode, name: localStorage.getItem('g3.name') || '', inputs: G.log });

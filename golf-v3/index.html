@@ -43,6 +43,16 @@ body.play.address.newc #swz{display:flex}body.play.address.newc[data-mode=putt] 
 @media (orientation:landscape){#swz{left:62%;right:calc(max(8px,env(safe-area-inset-right)) + 200px);height:auto;top:calc(max(8px,env(safe-area-inset-top)) + 64px);bottom:max(10px,env(safe-area-inset-bottom))}#tip{bottom:max(14px,env(safe-area-inset-bottom));left:calc(max(8px,env(safe-area-inset-left)) + 96px);transform:none;max-width:calc(38vw - 100px)}}
 @media (orientation:landscape) and (max-height:500px){#swz{left:auto;width:150px;right:calc(max(8px,env(safe-area-inset-right)) + 196px)}}
 
+/* personal bests (ui/pb.js) */
+.ss-pb{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font:700 10px/14px var(--mms-font-ui,Inter,sans-serif);letter-spacing:.04em;background:rgba(242,235,232,.12);color:#F2EBE8;vertical-align:1px;white-space:nowrap}
+.ss-pb[hidden]{display:none}.ss-pb.ss-pb--u{background:#FF5408;color:#0A0805}.ss-pb.ss-pb--o{color:#C2BAB8}
+.ss-pb--u{color:#FF5408}.ss-pb--e{color:#F2EBE8}.ss-pb--o{color:#877A78}
+.ss-strip{display:flex;gap:3px;margin-top:6px}.ss-pbc{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font:700 10px/1 var(--mms-font-ui);font-style:normal;background:rgba(242,235,232,.06);color:#877A78}
+.ss-pbc.ss-pb--u{background:#FF5408;color:#0A0805}.ss-pbc.ss-pb--e{color:#F2EBE8;background:rgba(242,235,232,.14)}
+.ss-rb{display:flex;flex-direction:column;align-items:flex-end;font:400 24px/1 var(--mms-font-display);color:var(--mms-cream)}.ss-rb small{font:700 9px/1.4 var(--mms-font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--mms-ink-3)}
+.ss-pbtag{display:inline-block;font:800 10px/16px var(--mms-font-ui,Inter,sans-serif);letter-spacing:.08em;padding:0 6px;border-radius:999px;background:#FF5408;color:#0A0805;vertical-align:middle}
+.ss-card .pb{position:relative}.ss-card .pb::after{content:"";position:absolute;top:0;right:calc(50% - 15px);width:7px;height:7px;border-radius:50%;background:#FF5408;box-shadow:0 0 0 2px #1a1410}
+.ss-pbkey{display:flex;align-items:center;gap:6px;justify-content:center;margin:0}.ss-pbkey i{width:7px;height:7px;border-radius:50%;background:#FF5408}
 /* ---------- v4 family menus (ui/ui.js on core/mm-studios-ui.js + core/brand/mm-studios.css, as Smash and Sixes) ---------- */
 #menu{display:none!important}
 [data-game='golf3']{--mms-game:#5A9B44}
@@ -97,6 +107,6 @@ html.lefty #pad{left:auto;right:max(8px,env(safe-area-inset-right))}html.lefty #
 <script src="../golf/input.js"></script><script src="../golf/audio.js"></script>
 <script type="importmap">{"imports":{"three":"../golf/assets/vendor/three-0.170.0/build/three.module.min.js"}}</script>
 <script type="module" src="game.js"></script>
-<script type="module" src="ui/ui.js"></script>
+<script src="ui/pb.js"></script><script type="module" src="ui/ui.js"></script>
 
 </body></html>

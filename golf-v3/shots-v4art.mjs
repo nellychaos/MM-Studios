@@ -7,7 +7,7 @@ const M = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, bu
 try { await page.size(390, 844); await page.goto(srv.url + '/golf-v3/?day=2026-10-26'); await page.eval(`localStorage.setItem('g3.guided','1')`);
   await page.goto(srv.url + '/golf-v3/?auto=weekend&day=2026-10-26' + QS + '&cb=' + Date.now()); await sleep(1500); await page.eval(`document.getElementById('skip').click()`); await sleep(1500);
   await page.eval(`V3.R.holes = GolfHoles.SPECS.filter(s => (s.course||'scout') === '${CO}').map(s => s.id)`);
-  for (const hi of HI) { await page.eval(`V3.api.startHole(${hi})`); await sleep(600); await page.eval(`document.getElementById('skip')&&document.getElementById('skip').click()`); await sleep(4000);
+  for (const hi of HI) { await page.eval(`V3.api.startHole(${hi})`); await sleep(600); await page.eval(`document.getElementById('skip')&&document.getElementById('skip').click()`); await sleep(14000);
     await page.shot(OUT + P + `-h${hi + 1}-address.png`); await info(`h${hi + 1} address`);
     const x = 195, y0 = 560; await M('mousePressed', x, y0); for (let i = 1; i <= 12; i++) { await M('mouseMoved', x, y0 + i * 14); await sleep(25); }
     for (let i = 1; i <= 6; i++) { await M('mouseMoved', x, y0 + 168 - i * 70); await sleep(12); } await M('mouseReleased', x, y0 - 252);
