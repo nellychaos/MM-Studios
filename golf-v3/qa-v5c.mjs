@@ -19,7 +19,7 @@ try {
   let holed = false;
   for (let k = 0; k < 6 && !holed; k++) { await page.eval(`(()=>{const h=V3.api.H(),c=h.cup;for(const a of [0,1.6,3.1,4.7]){const x=c[0]+Math.sin(a)*1.2,y=c[1]-Math.cos(a)*1.2;if(h.surf(x,y)==='green'){V3.api.teleport(x,y);return}}})()`);
     await until(`V3.mode==='putt'&&!V3.busy`, 8000); await sleep(600);
-    await page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]);V3.api.play(0,Math.min(1,Math.sqrt(d*1.12/GolfRules.puttMax(d))))})()`);
+    await page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]);const pm=GolfRules.puttMax(d),p=Math.min(1,Math.sqrt(d*1.12/pm));let off=0;for(let o=0;o<=15;o+=.5){for(const q of [o,-o]){const n=GolfRules.stroke(V3.R,V3.R.holes[V3.hi],V3.st,{hole:V3.hi+1,a:Math.round((((V3.aim+q)%360)+360)%360*100),p:Math.round(p*1000),sx:0,sy:0,club:'P',ms:900,c:'push',path:0,wob:0,set:V3.set||'starter'});if(n.done){off=q;o=99;break}}}V3.api.play(off,p) /* v5d: contoured greens break even at 1.2 m, so read the putt */})()`);
     await until(`V3.inCup||(!V3.busy&&V3.mode==='putt')`, 20000); if (await page.eval('!!V3.inCup')) await page.shot(OUT + 'holed-ball-drop' + TAG + '.png'); await until(`!V3.busy||V3.mode==='card'`, 20000); holed = await page.eval(`!!V3.st.done`); }
   ok(holed, 'putt holed');
   const s1 = JSON.parse(await page.eval(`JSON.stringify(${cupState})`)); ok(s1.vis && s1.y < 0 && s1.y > -.1 && s1.dxy < .05 && s1.inCup, 'holed ball rests in the cup after hole-out: ' + JSON.stringify(s1));

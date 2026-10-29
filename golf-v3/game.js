@@ -100,7 +100,7 @@ function clearTrees() { const h = G.R && H(); if (!h || !h.treesNear || G.mode =
   for (let i = 1; i <= 12 && !ok(_tv); i++) _tv.y += 1.2; wEye.copy(_tv);
   const ex = bx - wEye.x, ez = bz - wEye.z, el = Math.hypot(ex, ez) || 1; wLook.set(bx + ex / el * 14, by + 1, bz + ez / el * 14); } // risen over a stand: aim nearer the ball so Scout stays in frame
 function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp(-dt * ease); eye.lerp(wEye, k); look.lerp(wLook, Math.min(1, k * 1.4)); cam.position.copy(eye); cam.lookAt(look);
-  const s = Math.max(1, cam.position.distanceTo(ball.position) / 9); // true size up close; grows far away so it stays visible in flight if (!G.inCup) ball.scale.setScalar(s); shadow.scale.setScalar(s);
+  const s = Math.max(1, cam.position.distanceTo(ball.position) / 9); /* true size up close; grows far away so it stays visible in flight */ if (!G.inCup) ball.scale.setScalar(s); shadow.scale.setScalar(s);
   if (world.flag) { const F = world.flag, u = F.userData; if (!u.base || u.hole !== G.hi) { u.base = F.position.clone(); u.hole = G.hi; u.fo = 0; F.rotation.z = 0; }
     // the flagstick comes out for a short putt (rules.flagOut, the same rule the sim and the server replay use): it lifts and is laid beside the cup
     if (!G.busy && G.st) { const o = !G.st.done && RU.flagOut(distPin(), G.club); if (o !== u.want) { u.want = o; if (world.setFlagOut) world.setFlagOut(o); if (o) { const vx = u.base.x - ball.position.x, vz = u.base.z - ball.position.z; u.ang = Math.atan2(-vz, vx) + .8; } } }   // laid beyond the cup and off the line, angled across the view so it reads on a phone
@@ -386,7 +386,7 @@ G.mz = { k: 0, tk: 0, c: null };
 const mzM = (c, o, ro) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
 const mzLand = new THREE.Group(); { for (const [a, b, c, o, ro] of [[.5, 1.22, '#0A0805', .6, 9], [.68, 1.02, '#FFFFFF', 1, 10], [0, .16, '#FFFFFF', 1, 10]]) { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), mzM(c, o)); m.rotation.x = -Math.PI / 2; m.renderOrder = ro; mzLand.add(m); } }
 const mzRoll = new THREE.Group(), mzRib = [new THREE.Mesh(new THREE.BufferGeometry(), mzM('#0A0805', .6)), new THREE.Mesh(new THREE.BufferGeometry(), mzM('#FFFFFF', 1))]; mzRib[0].renderOrder = 9; mzRib[1].renderOrder = 10; mzRoll.add(...mzRib);
-mzLand.visible = mzRoll.visible = false; world.scene.add(mzLand, mzRoll);
+mzLand.visible = mzRoll.visible = false; world.scene.add(mzLand, mzRoll); G.mzLand = mzLand; G.mzRoll = mzRoll;
 const mzRibbon = (m, P, w) => { const v = []; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
     const q = [W(a[0] + nx, a[1] + ny, a[2] + .1), W(a[0] - nx, a[1] - ny, a[2] + .1), W(b[0] + nx, b[1] + ny, b[2] + .1), W(b[0] - nx, b[1] - ny, b[2] + .1)]; for (const k of [0, 1, 2, 1, 3, 2]) v.push(q[k].x, q[k].y, q[k].z); }
   m.geometry.dispose(); m.geometry = new THREE.BufferGeometry(); m.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); };
@@ -397,11 +397,12 @@ function mzClamp() { const gr = H().green, c = G.mz.c || [gr.x, gr.y], R = Math.
 function mzSet(t) { G.mz.tk = Math.max(0, Math.min(1, t)); if (G.mz.tk === 0) G.mz.c = null; mzClamp(); }
 function mzPredict() { // landing spot and rollout or check for the selected club, power and spin, still air, so the player can place it
   if (G.mode !== 'map' || G.mz.k < .5 || !G.st) { mzLand.visible = mzRoll.visible = false; return; }
+  if (mzLand.parent !== world.scene) { world.scene.add(mzLand, mzRoll); G.mz.key = null; } /* the world (and its scene) is rebuilt when a round's day differs from today's */
   const key = [G.club, G.aim, G.target, G.st.ball, JSON.stringify(pad.get()), Math.round(G.mz.k * 4)].join('|'); if (G.mz.key === key) return; G.mz.key = key;
   const sw = sweetP(), h = H(); if (!sw) return; const sp = pad.get() || {}, b = G.st.ball; let r;
   try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie() }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true }); } catch (e) { return; }
   const L0 = (r.landings && r.landings[0]) || (G.club === 'P' ? b : null), E = r.end; if (!L0 || !E) return;
-  const sc = Math.max(.6, cam.position.distanceTo(W(L0[0], L0[1], h.h(L0[0], L0[1]))) / 30); mzLand.position.copy(W(L0[0], L0[1], h.h(L0[0], L0[1]) + .12)); mzLand.scale.setScalar(sc); mzLand.visible = true;
+  const sc = Math.max(.5, cam.position.distanceTo(W(L0[0], L0[1], h.h(L0[0], L0[1]))) / 80); mzLand.position.copy(W(L0[0], L0[1], h.h(L0[0], L0[1]) + .12)); mzLand.scale.setScalar(sc); mzLand.visible = true;
   const roll = [], n = 24; for (let k = 0; k <= n; k++) { const x = L0[0] + (E[0] - L0[0]) * k / n, y = L0[1] + (E[1] - L0[1]) * k / n; roll.push([x, y, h.h(x, y)]); }
   const far = Math.hypot(E[0] - L0[0], E[1] - L0[1]) > .3; mzRoll.visible = far; if (far) { mzRibbon(mzRib[0], roll, .62 * sc); mzRibbon(mzRib[1], roll, .3 * sc); } }
 { const st = document, P = new Map(), skip = e => e.target && e.target.closest && e.target.closest('button,a,input,#card,#pause'); let pin = null, tap = 0, tapXY = null, moved = 0; // document-wide so map labels under the finger do not swallow taps
