@@ -361,7 +361,7 @@ function readChip(I) { if (!CHIP) { CHIP = document.createElement('div'); CHIP.i
   const html = `${el} · ${brk}${pl}`; if (CHIP.dataset.k !== html) { CHIP.innerHTML = html; CHIP.dataset.k = html; } CHIP.style.display = 'block'; }
 function readPlace() { if (!CHIP || CHIP.style.display === 'none' || !GR) return; const h = GR.h, c = h.cup, v = W(c[0], c[1], h.h(c[0], c[1])).project(cam), R = CHIP.parentNode.getBoundingClientRect();
   if (v.z > 1) { CHIP.style.display = 'none'; return; } const sx = (v.x * .5 + .5) * R.width, sy = (-v.y * .5 + .5) * R.height, w = CHIP.offsetWidth, hh = CHIP.offsetHeight;
-  let x = sx + 22, y = sy + 14; if (x + w > R.width - 8) x = sx - 22 - w; y = Math.min(Math.max(y, 70), R.height - 220 - hh);   // beside and below the cup: never over the flag or the cup, clear of the HUD
+  let x = sx + 22, y = sy + 14; if (x + w > R.width - 8) x = sx - 22 - w; x = Math.min(Math.max(x, 8), R.width - 8 - w); /* v5d2: never off either edge */ y = Math.min(Math.max(y, 70), R.height - 220 - hh);   // beside and below the cup: never over the flag or the cup, clear of the HUD
   CHIP.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; }
 function grainArrows(h) { readBuild(h); }
 function flowStep(dt) { if (!GR) return; const b = G.st && G.st.ball, h = GR.h, putt = G.mode === 'putt' && !G.busy, near = b && Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) < 45 && (putt || (G.mode === 'aim' && !G.busy));
