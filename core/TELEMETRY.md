@@ -8,6 +8,7 @@ What the games send, where it goes, and how a game hooks in. The module is `core
 - **Anonymous.** Each device makes a random analytics id (`mms.tid` in local storage). It is not the player id. No event carries the name, the player id, the friend code or an IP field. Events set `$process_person_profile: false`, so PostHog makes no person profiles. Page addresses lose their query string (`?club=`, challenge codes).
 - **Do Not Track and Global Privacy Control** turn analytics off. So does the switch on `/privacy` (local storage `mms.analytics = off`).
 - **No cost to the frame rate.** Events wait in a queue and go in batches of 20, every 15 seconds, and when the page hides or closes, by `navigator.sendBeacon` (a keepalive `fetch` where there is no beacon). Nothing runs per frame except one flag check for the first frame.
+- **To see the events while you work**, set `localStorage['mms.telemetry.debug'] = '1'` and reload: each event is logged to the console, with or without a key.
 - **Error reports and feedback go to our API, not to PostHog.** They work with no PostHog key. Static builds with no API send neither.
 
 ## The event list (one list for both games)
@@ -16,8 +17,8 @@ Every event carries `game`, `build` (the commit), `version` (the client version)
 
 | Event | When | Main properties |
 |---|---|---|
-| `session_start` | The game calls `init` | `entry` (direct, hub, link, club, challenge, friend), `$referring_domain` (host only), `returning`, `standalone`, `dpr`, `reduced_motion`, `lang` |
-| `game_loaded` | The first drawn frame | `first_frame_ms`, `dom_ms`, `load_ms`, `transfer_kb`, `renderer` |
+| `session_start` | The game calls `init` | `entry` (direct, hub, same_site, link, club, challenge, friend, reload), `$referring_domain` (host only), `returning`, `standalone`, `dpr`, `reduced_motion`, `lang` |
+| `game_loaded` | The first drawn frame | `first_frame_ms`, `dom_ms`, `load_ms`, `transfer_kb`, `hidden_at_start` (a background tab: no frames until it shows), `renderer` |
 | `tutorial_step` | A guided-match step begins, ends or is skipped | `guide`, `step`, `index`, `of`, `action` (begin, done, skip), `tries` |
 | `tutorial_end` | The guided match is done | `guide`, `result`, `skipped`, `of` |
 | `play_start` | A match, innings, drill, tour stop, Daily or guided match starts | `mode`, `ranked`, `replay`, Smash: `opp`, `surface`, `format`, `drill`, `tour`, `helper`; Sixes: `ground`, `attack`, `helper`, `scheme`, `quality` |

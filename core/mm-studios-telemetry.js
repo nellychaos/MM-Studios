@@ -11,7 +11,7 @@
     'daily_start', 'daily_finish', 'daily_leave', 'setting_change', 'share_click', 'feedback_sent'];
   const LIMITS = { feedback: 1000, errorsPerSession: 10, batch: 20, flushMs: 15000, queue: 200, settingMs: 1500 };
   const OPT_OUT = 'mms.analytics', TID = 'mms.tid';
-  const doc = root.document, nav = root.navigator || {};
+  const doc = root.document, nav = root.navigator || {}, hiddenAtStart = !!doc && doc.visibilityState === 'hidden'; // a tab opened in the background draws no frames
 
   // ---------- pure helpers (Node tests use these) ----------
   const hex = n => { const b = new Uint8Array(n); if (root.crypto && root.crypto.getRandomValues) root.crypto.getRandomValues(b); else for (let i = 0; i < n; i++) b[i] = Math.random() * 256 | 0; return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); };
@@ -85,6 +85,7 @@
     push(event, props, Date.now());
   }
   function push(event, props, at) {
+    if (T.debug && root.console) console.log('[telemetry]', event, props || {}, T.analytics ? '' : '(not sent: analytics is off)');
     if (!T.analytics) return;
     const p = Object.assign(base(), props || {}, { distinct_id: T.tid });
     queue.push({ event, properties: p, timestamp: new Date(at).toISOString() });
@@ -207,7 +208,7 @@
     if (firstFrameAt != null) return; firstFrameAt = Math.round(now());
     const send = () => { if (loadedSent) return; loadedSent = true; const n = root.performance && root.performance.getEntriesByType ? root.performance.getEntriesByType('navigation')[0] : null;
       track('game_loaded', Object.assign({ first_frame_ms: firstFrameAt, dom_ms: n ? Math.round(n.domContentLoadedEventEnd) : null, load_ms: n && n.loadEventEnd ? Math.round(n.loadEventEnd) : null,
-        transfer_kb: n && n.transferSize ? Math.round(n.transferSize / 1024) : null }, props || {})); };
+        transfer_kb: n && n.transferSize ? Math.round(n.transferSize / 1024) : null, hidden_at_start: hiddenAtStart }, props || {})); };
     if (!doc || doc.readyState === 'complete') send(); else { root.addEventListener('load', () => setTimeout(send, 0)); setTimeout(send, 20000); }
   }
 
@@ -218,13 +219,16 @@
     o = o || {}; T.game = o.game; T.version = String(o.version || '').slice(0, 40); T.conn = o.conn || null; T.screen = o.screen || null;
     watched = Object.assign({}, o.settings || {});
     T.analytics = !!CONFIG.posthogKey && !dnt(nav, root) && !optedOut();
+    T.debug = store('mms.telemetry.debug') === '1'; // logs every event to the console, with or without a key
     if (T.analytics) { T.tid = store(TID); if (!T.tid) { T.tid = uuid(); store(TID, T.tid); } }
     T.ready = true;
     if (o.store) watchStore(o.store);
     watchGuide(); // in case the guide script loaded after this one
-    const ref = doc && doc.referrer ? (() => { try { return new URL(doc.referrer).hostname; } catch (e) { return ''; } })() : '';
-    const q = root.location ? new URLSearchParams(root.location.search) : new URLSearchParams();
-    push('session_start', { $referring_domain: ref || '$direct', entry: q.has('c') || q.has('challenge') ? 'challenge' : q.has('club') ? 'club' : q.has('friend') ? 'friend' : ref && root.location && ref === root.location.hostname ? 'hub' : ref ? 'link' : 'direct',
+    const ru = doc && doc.referrer ? (() => { try { return new URL(doc.referrer); } catch (e) { return null; } })() : null, ref = ru ? ru.hostname : '';
+    const q = root.location ? new URLSearchParams(root.location.search) : new URLSearchParams(), navType = (() => { try { return root.performance.getEntriesByType('navigation')[0].type; } catch (e) { return ''; } })();
+    const entry = navType === 'reload' ? 'reload' : q.has('c') || q.has('challenge') ? 'challenge' : q.has('club') ? 'club' : q.has('friend') ? 'friend'
+      : ru && root.location && ref === root.location.hostname ? (ru.pathname === '/' ? 'hub' : 'same_site') : ref ? 'link' : 'direct';
+    push('session_start', { $referring_domain: ref || '$direct', entry,
       returning: !!store('mms.player') || !!store('mms.daily.' + T.game), standalone: !!(nav.standalone || (root.matchMedia && root.matchMedia('(display-mode: standalone)').matches)),
       dpr: root.devicePixelRatio || 1, reduced_motion: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches), lang: String(nav.language || '').slice(0, 5) }, Date.now());
     early.forEach(([ev, p, at]) => push(ev, p, at)); early = [];
