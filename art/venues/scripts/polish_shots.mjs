@@ -21,7 +21,7 @@ const PROFILES = {
   desktop: { width: 1280, height: 800, dpr: 1, mobile: false, cpu: 1 },
   phone: { width: 375, height: 812, dpr: 2, mobile: true, cpu: 1, ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36' }
 };
-const SMASH = ['grass', 'hard', 'clay', 'nyc', 'carpet'], SIXES = ['kolkata', 'nw8', 'mcg', 'village', 'bridgetown', 'nets'];
+const SMASH = ['grass', 'hard', 'clay', 'nyc', 'carpet', 'montecarlo', 'tokyo'], SIXES = ['kolkata', 'nw8', 'mcg', 'village', 'bridgetown', 'wellington', 'capetown', 'dharamsala', 'nets'];
 const SIXES_ID = { kolkata: 'subcontinent', nw8: 'english', mcg: 'aussie' };   // config.js venue ids (app3d.js GROUND_OF maps them to the grounds)
 fs.mkdirSync(OUT, { recursive: true });
 const ballLog = fs.existsSync(path.join(OUT, 'ball.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, 'ball.json'), 'utf8')) : {};

@@ -110,6 +110,11 @@ City labels only. No event, club or sponsor names, no real logos (`LEGAL-NAMES.m
 | **Nets** (`nets`, built 2026-10-21) | Practice | A club ground: a low grass bank in mown bands in place of stands, no crowd and no boards, a timber clubhouse beyond the far bank, practice net lanes round the batter's end (poles outlined as L1, netting as a light veil; desktop adds a lane each side), a worn practice strip, the clear day sky. `venue.backNet` hides itself when the camera is behind it |
 | **Nether Snuffling** (`village`, built 2026-10-22) | Village green, Sunday afternoon | No stands and no boards: a low grass bank with spectators in striped deckchairs and on rugs, a hedge on top of the bank and fields past it, big oaks (the ends behind the sightscreens stay open), a cream timber pavilion with a white veranda, a clock cupola and a flag square of the wicket, a timber score hut beside the far sightscreen, a tree line with cottages and a church spire, a slow strip with live grass. Red ball (BUCKS) |
 | **Bridgetown** (`bridgetown`, built 2026-10-22) | T20 at sunset, lights on | Low stands with blue seats and pastel canopies (coral, mint, cream, sky blue, pink, one colour for each bay), no stand on the sunset side: a grass bank, a beach and the sea with a glitter path under the sun, palms round the outside, four light towers, green hills and pastel houses on the skyline, a hard, true strip, a dashed fielding circle, a black sightscreen. White ball (BOOMERANG) |
+| **Wellington** (`wellington`, built 2026-10-29) | Test, a strong crosswind | A grass bank all round with spectators in deckchairs and on rugs, one covered stand square of the wicket, a timber score hut beside the far sightscreen, flags on 5-6 m poles round the bank that all stream the way the sim's wind blows (they ripple in the flat mesh's vertex shader: no draw call), green hills with houses, and trees bent downwind |
+| **Cape Town** (`capetown`, built 2026-10-29) | Test, clear afternoon | Navy stands with a truss roof, a grass bank at the bowler's end in place of a stand, a score hut, and behind it a flat-topped mountain with a cliff band and a white cloud on its top; oaks and houses stay low below it |
+| **Dharamsala** (`dharamsala`, built 2026-10-29) | Test, mountain light | Stands with a colour for each bay of seats (blue, gold, green, sky blue, violet; never red, the ball's colour) under slate canopies, a grass bank at the bowler's end, a score hut, pine hills with deodars and a range of snow peaks behind the far sightscreen (above it, never in front of it) |
+
+**Sized to the game cameras (2026-10-29).** From behind the batter, a phone frame ends about 3 degrees above the top of the far sightscreen and a desktop frame about 1 degree above it (measured from the game camera). So a backdrop behind the bowler's end must be low to be seen in play: the Cape Town mountain's level top is at 9 m and the Dharamsala snow at 7-10 m, 134 m out, over a grass bank in place of the far stand (`openAt`, the Bridgetown method made general). A tall stand at the bowler's end hides any backdrop in play.
 
 ## 8. Budgets
 
@@ -123,6 +128,7 @@ The same two tiers as Smash (`STYLE.md` section 9). Measured with the reference 
 | Kolkata | phone (390 x 844) | 28 | 112k | 11.5 MB |
 | Nether Snuffling | desktop / phone | 24 / 23 | 68k / 30k | 31.5 / 11.5 MB |
 | Bridgetown | desktop / phone | 24 / 23 | 157k / 58k | 31.5 / 11.5 MB |
+| Wellington / Cape Town / Dharamsala | phone (375 x 812), whole frame in play | 37 / 37 / 37 | 18k / 53k / 43k (venue) | the same maps |
 
 Limits: phone 40 calls, 150k triangles, 12 MB venue textures; desktop 80 calls, 400k triangles, 48 MB. Most triangles are crowd dots; lower `rows` or raise the dot spacing first if a device struggles. A frame-rate check on real phones is still to do.
 

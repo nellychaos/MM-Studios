@@ -42,8 +42,19 @@
         { id: 'monsoon',  name: 'The Monsoon Mayhem',        ground: 'subcontinent', attack: ['offspin', 'mystery'],   balls: 18, wickets: 3, target: 36, reward: 'ev_monsoon' },
         { id: 'picnic',   name: 'The Pavilion Picnic',       ground: 'english',      attack: ['quick', 'trundler'],    balls: 12, wickets: 2, target: 24, reward: 'ev_picnic' },
         { id: 'barbie',   name: 'The Barbecue Bash',         ground: 'aussie',       attack: ['express'],              balls: 6,  wickets: 2, target: 16, reward: 'ev_barbie' },
-        { id: 'floodlit', name: 'The Floodlit Frenzy',       ground: 'subcontinent', attack: ['quick', 'legspin'],     balls: 12, wickets: 3, target: 32, reward: 'ev_floodlit' }] }],
-      groundLabel: { village: 'Nether Snuffling', bridgetown: 'Bridgetown', subcontinent: 'Kolkata', english: 'London NW8', aussie: 'Melbourne' },
+        { id: 'floodlit', name: 'The Floodlit Frenzy',       ground: 'subcontinent', attack: ['quick', 'legspin'],     balls: 12, wickets: 3, target: 32, reward: 'ev_floodlit' }] },
+        // new-venues (2026-10-29): the three new grounds join from 2026-12-14, the week the first calendar starts again (week 7 = the 7th entry)
+        { from: '2026-12-14', list: [
+        { id: 'vicarage', name: 'The Vicarage Tea Interval', ground: 'village',      attack: ['trundler', 'clubspin'], balls: 12, wickets: 3, target: 30, reward: 'ev_vicarage' },
+        { id: 'calypso',  name: 'The Calypso Slogfest',      ground: 'bridgetown',   attack: ['express', 'bouncer'],   balls: 12, wickets: 3, target: 28, reward: 'ev_calypso' },
+        { id: 'monsoon',  name: 'The Monsoon Mayhem',        ground: 'subcontinent', attack: ['offspin', 'mystery'],   balls: 18, wickets: 3, target: 36, reward: 'ev_monsoon' },
+        { id: 'picnic',   name: 'The Pavilion Picnic',       ground: 'english',      attack: ['quick', 'trundler'],    balls: 12, wickets: 2, target: 24, reward: 'ev_picnic' },
+        { id: 'barbie',   name: 'The Barbecue Bash',         ground: 'aussie',       attack: ['express'],              balls: 6,  wickets: 2, target: 16, reward: 'ev_barbie' },
+        { id: 'floodlit', name: 'The Floodlit Frenzy',       ground: 'subcontinent', attack: ['quick', 'legspin'],     balls: 12, wickets: 3, target: 32, reward: 'ev_floodlit' },
+        { id: 'gale',       name: 'The Gale Force Gamble',   ground: 'wellington',   attack: ['quick', 'trundler'],    balls: 12, wickets: 3, target: 26, reward: 'ev_gale' },
+        { id: 'tablecloth', name: 'The Tablecloth Tussle',   ground: 'capetown',     attack: ['express', 'bouncer'],   balls: 12, wickets: 3, target: 24, reward: 'ev_tablecloth' },
+        { id: 'altitude',   name: 'The High Altitude Hoick', ground: 'dharamsala',   attack: ['quick', 'legspin'],     balls: 12, wickets: 3, target: 30, reward: 'ev_altitude' }] }],
+      groundLabel: { village: 'Nether Snuffling', bridgetown: 'Bridgetown', subcontinent: 'Kolkata', english: 'London NW8', aussie: 'Melbourne', wellington: 'Wellington', capetown: 'Cape Town', dharamsala: 'Dharamsala' },
       eventText(e) { return `Chase ${e.target} off ${ballsText(e.balls)}, ${e.wickets} ${e.wickets === 1 ? 'wicket' : 'wickets'}`; },
       // an event attempt: { event (the week), runs, wkts, balls, won }. Best: a chase won, then the most balls to spare, then wickets in hand
       eventRank: (r, e) => (r.won ? 1e6 + (e.balls - num(r.balls, e.balls)) * 1e3 + (e.wickets - num(r.wkts, 0)) * 10 : num(r.runs, 0) * 10 + (e.wickets - num(r.wkts, 0))),
@@ -108,7 +119,17 @@
         { id: 'lawnmower', name: 'The Lawnmower Shootout',     opp: 'pete',    surface: 'grass',  format: 'tiebreak', start: [2, 4], reward: 'ev_lawnmower' },
         { id: 'croissant', name: 'The Croissant Crawl',        opp: 'borg',    surface: 'clay',   format: 'shortset', reward: 'ev_croissant' },
         { id: 'heatwave',  name: 'The Heatwave Hustle',        opp: 'chomp',   surface: 'hard',   format: 'shortset', reward: 'ev_heatwave' },
-        { id: 'raindelay', name: 'The Rain Delay Rumble',      opp: 'martina', surface: 'grass',  format: 'tb5',      reward: 'ev_raindelay' }] }],
+        { id: 'raindelay', name: 'The Rain Delay Rumble',      opp: 'martina', surface: 'grass',  format: 'tb5',      reward: 'ev_raindelay' }] },
+        // new-venues (2026-10-29): Monte Carlo and Tokyo join from 2026-12-14, the week the first calendar starts again (week 7 = the 7th entry)
+        { from: '2026-12-14', list: [
+        { id: 'pretzel',   name: 'The Pretzel Night Session',  opp: 'chewitt', surface: 'nyc',    format: 'shortset', reward: 'ev_pretzel' },
+        { id: 'flatpack',  name: 'The Flatpack Indoor Classic', opp: 'steffi',  surface: 'carpet', format: 'tb10',     reward: 'ev_flatpack' },
+        { id: 'lawnmower', name: 'The Lawnmower Shootout',     opp: 'pete',    surface: 'grass',  format: 'tiebreak', start: [2, 4], reward: 'ev_lawnmower' },
+        { id: 'croissant', name: 'The Croissant Crawl',        opp: 'borg',    surface: 'clay',   format: 'shortset', reward: 'ev_croissant' },
+        { id: 'heatwave',  name: 'The Heatwave Hustle',        opp: 'chomp',   surface: 'hard',   format: 'shortset', reward: 'ev_heatwave' },
+        { id: 'raindelay', name: 'The Rain Delay Rumble',      opp: 'martina', surface: 'grass',  format: 'tb5',      reward: 'ev_raindelay' },
+        { id: 'yacht',     name: 'The Yacht Rock Grind',       opp: 'furry',   surface: 'montecarlo', format: 'tb10', reward: 'ev_yacht' },
+        { id: 'bento',     name: 'The Bento Box Open',         opp: 'martina', surface: 'tokyo',  format: 'shortset', reward: 'ev_bento' }] }],
       eventText(e) { const F = { tiebreak: 'First to 7', tb5: 'First to 5', tb10: 'First to 10', shortset: 'A short set' }[e.format] || e.format; return `${this.cast[e.opp]}, ${e.start ? `from ${e.start.join('-')} down, ` : ''}${F.toLowerCase()}`; },
       // an event attempt: { event (the week), won, score, sets, stats }. Best: a win, then the point margin, then the fewest errors
       eventRank: r => (r.won ? 1e6 : 0) + (num(r.margin, 0) + 100) * 1e3 + (999 - Math.min(999, num(r.stats && r.stats.errors, 0))),

@@ -6,6 +6,8 @@
   const Rk = isNode ? require('./racquet.js') : root.SmashRacquet;
   const { DEG, clamp } = Ph;
   const lerp = (a, b, t) => a + (b - a) * t;
+  // an opponent's comfort on a court (config.js opponents comfort, by court id); a court with a base (Monte Carlo: clay) takes the base's when it has none of its own
+  const comfortOn = (C, st, k) => { const cm = st.comfort || {}, sf = C.surfaces[k]; return cm[k] ?? (sf && sf.base ? cm[sf.base] : 0) ?? 0; };
   function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function gauss(r) { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   const pick = (r, mix) => { let tot = 0; for (const k in mix) tot += mix[k]; let x = r() * tot; for (const k in mix) { x -= mix[k]; if (x < 0) return k; } return Object.keys(mix)[0]; };
@@ -215,7 +217,7 @@
     const C = S.C, st = S.style, r = S.r, H = S.pl.H, K = C.court, f = O.f;
     const stretch = plan.ok ? clamp(plan.dist / Math.max(0.5, plan.can) - 0.55, 0, 0.45) / 0.45 * 0.6 : 1;
     const vin = plan.v; // pace at the contact point: a skidding grass ball rushes you, a clay ball sits up
-    const diff = clamp(stretch + Math.max(0, vin - 13) / 16 * clamp(st.timingSd / 14, 0.5, 1.6) + (plan.cz < 0.45 ? 0.25 : plan.cz > 1.8 ? 0.15 : 0) + Math.max(0, 1.15 - plan.t) * 1.0 + ((st.comfort || {})[S.setup.surface] || 0), 0, 1.3); // better players absorb pace; time pressure rushes them on fast courts; every legend has a favourite surface
+    const diff = clamp(stretch + Math.max(0, vin - 13) / 16 * clamp(st.timingSd / 14, 0.5, 1.6) + (plan.cz < 0.45 ? 0.25 : plan.cz > 1.8 ? 0.15 : 0) + Math.max(0, 1.15 - plan.t) * 1.0 + comfortOn(S.C, st, S.setup.surface), 0, 1.3); // better players absorb pace; time pressure rushes them on fast courts; every legend has a favourite surface
     const humanNet = Math.abs(H.y) < 6.5, open = -Math.sign(H.x || 1), aimW = K.W - C.ai.aimMargin;
     const width = aimW * (0.45 + 0.4 * st.aggr * (1 - Math.min(1, diff)));
     let kind = 'drive', tx = 0, ty = f * (K.L - st.depth), pace = st.pace * (1 - 0.3 * Math.min(1, diff)), top = st.top, approach = false, shot = 'situational', elev = null;

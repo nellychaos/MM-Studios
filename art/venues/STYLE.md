@@ -72,6 +72,8 @@ Rules:
 | Paris | Clay `#b5603a`, dust `#c98a63` | Dark green `#2b4f3c`, warm stone risers | Dusk photo sky, low warm sun, air `#a0848b` | Cream and terracotta pennants |
 | New York | Violet `#5c4d96` court, teal `#3b6d6a` surround | Royal blue `#2a4f9a` seats, a deep bowl | The clear photo sky graded warm and hazy, air `#dcd8cc` | A white open-roof ring, a tower skyline, a bridge |
 | Stockholm (indoors) | Teal carpet `#2f6f73`, charcoal `#2a3239` surround | Near-black seats `#1b1d24` | No sky: a dark arena, air `#0e1016` | Birch panels `#c9b48e`, a cyan LED ribbon, a light rig |
+| Monte Carlo (2026-10-29) | Clay `#c46a3c`, the Paris clay maps | Teal-green `#2f6a5a` seats, a low bowl (9 rows) | The clear photo sky, cooler and more saturated, air `#d6e1e6` | The harbour and boats past the stands on one side, a pastel town on the hill, pennants in sea blue |
+| Tokyo (indoors, 2026-10-29) | Indigo `#34508f` court, green `#3d7a6b` surround | Deep indigo seats `#232a45`, vermilion trim | No sky: a dark arena, air `#111219` | Cedar panels, a pink LED ribbon, rows of roof light panels and a ring truss, cherry-blossom banners, blossom clusters on the court wall |
 
 ## 4. Lighting and sky
 
@@ -85,7 +87,10 @@ Rules:
 | Sixes: Kolkata / London NW8 / Melbourne | night / overcast / `kloofendal_43d_clear_puresky` (a hard, bright day) | As the ground's mood |
 | New York (2026-10-22) | `kloofendal_43d_clear_puresky`, graded warm and less saturated | A hot, hazy afternoon: a high sun, a firm stand shadow |
 | Stockholm (2026-10-22) | none (indoors) | A dark sky dome, a ceiling, the court lit from above (`pool`), no stand shadow |
+| Monte Carlo (2026-10-29) | `kloofendal_43d_clear_puresky`, graded cooler and more saturated | Bright Mediterranean light: a high sun, a firm stand shadow |
+| Tokyo (2026-10-29) | none (indoors) | Lit from the roof: a ceiling of light panels, a ring truss, a pool of light on the court |
 | Sixes: Nether Snuffling / Bridgetown (2026-10-22) | the clear sky graded warm / the dusk sky graded pinker and more saturated | A Sunday afternoon / a sunset T20 with the lights on |
+| Sixes: Wellington / Cape Town / Dharamsala (2026-10-29) | the overcast photo, cooler / the clear photo graded warm / the clear photo graded cold and saturated | A cold windy Test / a clear Cape afternoon / bright mountain light |
 
 - **Source:** each HDRI is tone-mapped once, offline (`scripts/convert_skies.py`): exposure set from its median sky, ACES curve, a little less contrast, a white-balance tint per venue. Only the upper hemisphere is kept, as an equirect: 4096 x 1024 (desktop) and 2048 x 512 (phone). The files are 6-50 KB each.
 - **Matching light:** the script finds the sun (or the bright patch under overcast). The venue turns the sky so that patch sits where the venue's key light comes from, and takes the sun height from the photo. The fog, the air colour (bowl and skyline lean) and the clear colour come from the photo's horizon. Overcast venues raise the court's ambient light and soften the stand shadow.
@@ -113,12 +118,17 @@ Each venue has its own grade (`GRADE` in `venue3d.js`): a lift (a tint added to 
 | Paris | Low evening sun: gold light, violet shade |
 | New York | Hot haze: lifted darks, warm, flat contrast |
 | Stockholm | Indoor arena: teal shade, a hard stage contrast |
+| Monte Carlo | Mediterranean noon: clean, saturated, a sea-blue shade |
+| Tokyo | Indoor arena: a warm stage light, a plum shade |
 | Kolkata | T20 night in a warm smog: a sodium glow (so it no longer reads as the Melbourne night) |
 | London NW8 | Test match under cloud: muted and soft |
 | Scout Nets | Early nets: fresh and a little cool |
 | Melbourne cricket | Hot clear day: bright and punchy |
 | Nether Snuffling | Sunday afternoon: warm and gentle |
 | Bridgetown | Sunset T20: warm light, magenta shade |
+| Wellington | A cold wind: cool, clear, a little grey |
+| Cape Town | Clear Cape afternoon: warm and bright |
+| Dharamsala | Mountain air: crisp, a cold blue shade |
 
 `opts.grade = false` turns it off. Ball contrast at every venue on a phone is measured in `art/POLISH.md`.
 
@@ -190,6 +200,8 @@ Location charm comes from shape, colour and a few signature objects, never from 
 | **Melbourne** (hard, night session) | Two-tone blue court with a sheen; navy bowl with cyan trims; a canopy over the side stands with a ring of flood lamps; a pool of light on the court; a low city skyline with lit windows and a few stars |
 | **New York** (hard, hot hazy afternoon; added 2026-10-22) | A violet court on a teal surround; a deep, steep royal-blue bowl (24 rows); the white frame of an open retractable roof over the side stands; a tower skyline across the river on one side, low boroughs elsewhere, and a suspension bridge; an airliner that crosses high over the bowl now and then |
 | **Stockholm** (carpet, indoors, winter; added 2026-10-22) | A teal carpet court in a dark arena; near-black seats; birch-panelled walls up to a ceiling that faces down only (the Top camera looks straight through it); a cyan LED ribbon round the bowl; a light rig with lamp rows over the side and far fences (the near end stays clear for the cameras); no sky and no stand shadow |
+| **Monte Carlo** (clay, bright Mediterranean afternoon; added 2026-10-29) | The Paris clay maps in a warmer brick; a low teal-green bowl (9 rows) with pennants; past the stands on one side the harbour: a sea that rises toward its horizon (so it reads over the low stands) and falls to the shore at both ends, an olive hillside and a quay below it, white boats at anchor (some with masts); a pastel town and umbrella pines climb the hill on the land side |
+| **Tokyo** (hard, indoors; added 2026-10-29) | An indigo court on a green surround in a dark arena; deep indigo seats with vermilion trim; cedar panels to a ceiling with rows of light panels and a ring truss hung over the court (never over the near end, where the cameras sit); cherry-blossom banners on the back wall (indigo cloth, dark branches, pink blossoms; in the bowl mesh, so the banner over the near stand hides with it); blossom clusters along the court wall for the broadcast camera, which never sees the back wall |
 | **Paris** (clay, low evening sun) | Terracotta clay with dust, footprints and slide marks; dark green walls with cream lettering; an open, lower bowl; pennants on the rim; a long low-sun shadow down the sun-side alley; zinc-roofed blocks, plane-tree silhouettes and a distant iron lattice tower on the skyline |
 
 ## 9. Device budgets

@@ -86,7 +86,12 @@ Practice has a row for the week's event under the tour or series row. Its card s
 | 2026-11-23 | 4 | The Croissant Crawl (clay) | Bjorn Boing, a short set | The Pavilion Picnic (London NW8) | 24 off 12, 2 wickets |
 | 2026-11-30 | 5 | The Heatwave Hustle (Melbourne) | Novak Jogovic, a short set | The Barbecue Bash (Melbourne) | 16 off 6, 2 wickets |
 | 2026-12-07 | 6 | The Rain Delay Rumble (grass) | Martina Netratilova, first to 5 | The Floodlit Frenzy (Kolkata) | 32 off 12, 3 wickets |
-| 2026-12-14 | 7 | The list starts again: The Pretzel Night Session | | The Vicarage Tea Interval | |
+| 2026-12-14 | 7 | The Yacht Rock Grind (Monte Carlo) | Andy Furry, first to 10 | The Gale Force Gamble (Wellington) | 26 off 12, 3 wickets |
+| 2026-12-21 | 8 | The Bento Box Open (Tokyo) | Martina Netratilova, a short set | The Tablecloth Tussle (Cape Town) | 24 off 12, 3 wickets |
+| 2026-12-28 | 9 | The list starts again: The Pretzel Night Session | | The High Altitude Hoick (Dharamsala) | 30 off 12, 3 wickets |
+| 2027-01-04 | 10 | | | The list starts again: The Vicarage Tea Interval | |
+
+From 2026-12-14 (branch `new-venues`) each game has a second calendar entry: the six events in the same order, then the new venues' events (Smash 8 weeks, Sixes 9). The week number still counts from 2026-11-02, so week 7 is the first new event and no earlier week changes. Rewards: Riviera blue (colours) and Hanami regular (title) in Smash; Weathervane (title), Cape slate (colours) and Thin air specialist (title) in Sixes.
 
 `Games.events(game, day, n)` prints the calendar from any day. To change it, append `{ from: '<a future Monday>', list: [...] }` to the game's `events` in `core/games.js`; never edit an old entry.
 
@@ -108,7 +113,7 @@ Names checked with `tools/names-check.js` (no shared word with any other name). 
 
 ### Smash courts
 
-New York (`nyc`) and Stockholm carpet (`carpet`) are built and now have events. Planned: Monte Carlo clay (the harbour behind the stands) and Tokyo hard court (indoor, a cherry-blossom banner).
+New York (`nyc`) and Stockholm carpet (`carpet`) are built and now have events. Built on branch `new-venues` (2026-10-29): Monte Carlo clay (`montecarlo`, the harbour behind the stands) and Tokyo hard court (`tokyo`, indoors, cherry-blossom banners). Their events start 2026-12-14 (section 5). Conditions and measurements: `VENUE-AUDIT.md`, "New venues".
 
 ### Sixes bowlers
 
@@ -120,7 +125,7 @@ New York (`nyc`) and Stockholm carpet (`carpet`) are built and now have events. 
 
 ### Sixes grounds
 
-Nether Snuffling (`village`) and Bridgetown (`bridgetown`) are built and now have events. Planned: Wellington (the wind blows across the ground), Cape Town (the mountain behind the stands) and Dharamsala (snow peaks behind the sight screen).
+Nether Snuffling (`village`) and Bridgetown (`bridgetown`) are built and now have events. Built on branch `new-venues` (2026-10-29): Wellington (`wellington`, a crosswind in the sim and in the flags), Cape Town (`capetown`, the mountain behind the bank at the bowler's end) and Dharamsala (`dharamsala`, snow peaks behind the sightscreen, thin air). Their events start 2026-12-14 (section 5).
 
 ## 7. What is built and tested
 

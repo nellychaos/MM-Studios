@@ -439,8 +439,9 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     const rx = wb ? wb.rx : mood && mood.how !== 'let' && m.rxFor !== mood.t0 ? reactionFor(pl, mood) : null, rc = rx && rx.clip; // a point the walk-back handled reacts there only
     // a hard stop from a run: on clay a slide (the venue stamps its marks by the same rule), elsewhere the braking steps of run_turn
     if (!m.act && sp > MOVE_SP * 0.5) {
-      if (st.surface === 'clay' && dec > SLIDE.dec && m.prevSp > SLIDE.sp && pl.acts.slide) m.act = { kind: 'slide', t: 0, y0: hv };
-      else if (st.surface !== 'clay' && dec > TURN.dec && m.prevSp > TURN.sp && pl.acts.run_turn) m.act = { kind: 'turn', t: 0, y0: hv, rate: Math.min(2.5, Math.max(0.8, TURN.brake / Math.max(0.08, sp / Math.max(dec, 12)))), hold: 0 };
+      const clayLike = ((C.surfaces[st.surface] || {}).base || st.surface) === 'clay'; // Monte Carlo slides and marks as clay
+      if (clayLike && dec > SLIDE.dec && m.prevSp > SLIDE.sp && pl.acts.slide) m.act = { kind: 'slide', t: 0, y0: hv };
+      else if (!clayLike && dec > TURN.dec && m.prevSp > TURN.sp && pl.acts.run_turn) m.act = { kind: 'turn', t: 0, y0: hv, rate: Math.min(2.5, Math.max(0.8, TURN.brake / Math.max(0.08, sp / Math.max(dec, 12)))), hold: 0 };
     }
     const a = m.act, rev = a && vx * Math.sin(a.y0) - vy * Math.cos(a.y0) < -0.25; // moving back along the run it braked from
     if (a && a.kind === 'turn') {
@@ -513,7 +514,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   }
   pl.miss = pl.rt.apply(dt, { clip: rigClip, time, contactTarget: contact, handTargets: hands, lookTarget: lookAt, warp: !!(contact || hands) && !R.noWarp, look: !!lookAt && !rigClip && !R.noLook, springs: true });
   setShout(pl, shout);
-  if (st.surface === 'clay') clayMarks(pl, st.G, sp, name); // the court marks follow the drawn feet
+  if (((C.surfaces[st.surface] || {}).base || st.surface) === 'clay') clayMarks(pl, st.G, sp, name); // the court marks follow the drawn feet
   // face: focus in play, happy or sad after a point, blink now and then
   if (pl.face && pl.face.morphTargetDictionary) {
     const d = pl.face.morphTargetDictionary, inf = pl.face.morphTargetInfluences, set = (k, v) => { if (d[k] != null) inf[d[k]] += (v - inf[d[k]]) * 0.25; };

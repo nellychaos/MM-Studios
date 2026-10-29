@@ -74,7 +74,7 @@ var ScoutAudio = (() => {
       }
       nextClapAt = t + rand(7, 18);
     }
-    const CALLS = { subcontinent: "kolkata", english: "nw8", aussie: "mcg", village: "nw8", bridgetown: "mcg" };
+    const CALLS = { subcontinent: "kolkata", english: "nw8", aussie: "mcg", village: "nw8", bridgetown: "mcg", wellington: "mcg", capetown: "nw8", dharamsala: "kolkata" };
     if (E) {
       E.add({
         bat_drive: { files: Array.from({ length: 4 }, (_, i) => `bat_middle_${i}.m4a`), pri: 0, gain: 1.2 },

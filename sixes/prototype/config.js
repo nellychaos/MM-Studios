@@ -91,7 +91,16 @@
       village:      { pitchChar: { ref: 'Nether Snuffling village green, slow and low', base: '#cdbf8a', bare: '#b9a978', green: 0.38, grassTint: '#8fa85a', dryPatch: 0.35, cracks: 0.3, crackLen: 0.5, footmarks: 0.8, ends: 0.9, sheen: 0.06, square: '#6f8f46', outfield: '#4a8f3e', stripeW: 4.2, stripe: 0.05, patch: 0.45, wear: 0.8, dew: 0.1, slopeShade: 0.04 }, label: 'Village green (England)', plays: 'Slow and low. A short rope.', bounce: 0.82, grip: 1.2, swing: 1.15, seam: 1.25, turn: 1.05, outfield: 1.3, boundaryR: 50,
                       pitch: '#c4b682', grass: '#4a8f3e', sky: '#a9c6dc', stands: '#7a6a55', crowd: 0.25, overcast: true, glare: { kind: 'none' } },
       bridgetown:   { pitchChar: { ref: 'Bridgetown, true with pace and bounce', base: '#d6bc84', bare: '#c6a872', green: 0.18, dryPatch: 0.4, cracks: 0.3, crackLen: 0.6, footmarks: 0.5, ends: 0.6, sheen: 0.18, square: '#7fa04e', outfield: '#3fa04c', stripeW: 3.0, stripe: 0.14, patch: 0.15, wear: 0.5, dew: 0.35, slopeShade: 0 }, label: 'Caribbean T20 (Bridgetown)', plays: 'Sea breeze swing. A quick outfield.', bounce: 1.08, grip: 0.8, swing: 1.35, seam: 0.9, turn: 0.8, outfield: 0.72, boundaryR: 65,
-                      pitch: '#cfb47c', grass: '#3fa04c', sky: '#f2a46a', stands: '#c27a4a', crowd: 1.0, overcast: false, glare: { kind: 'sun', az: 280, halfDeg: 20, add: 0.12 } }
+                      pitch: '#cfb47c', grass: '#3fa04c', sky: '#f2a46a', stands: '#c27a4a', crowd: 1.0, overcast: false, glare: { kind: 'sun', az: 280, halfDeg: 20, add: 0.12 } },
+      // new-venues (2026-10-29, DEPTH.md section 6): three free-play grounds (art: venue3d 'wellington', 'capetown', 'dharamsala'). wind = m/s in sim x and y
+      // (sim.js: the drag acts on the ball's speed through the air, the delivery and the hit); air = the share of the drag after the hit (thin air: the big hits carry;
+      // the delivery's thin air is in the lower swing, so the bowling keeps its pace)
+      wellington:   { pitchChar: { ref: 'Wellington, a green deck in a crosswind', base: '#cfc390', bare: '#bcae7c', green: 0.34, grassTint: '#93ac5c', dryPatch: 0.25, cracks: 0.15, crackLen: 0.45, footmarks: 0.55, ends: 0.55, sheen: 0.08, square: '#6c9447', outfield: '#43914a', stripeW: 3.0, stripe: 0.12, patch: 0.2, wear: 0.4, dew: 0.45, slopeShade: 0.03 }, label: 'Windy bank (Wellington)', plays: 'A strong crosswind. It drifts and carries one way.', bounce: 1.0, grip: 0.95, swing: 1.2, seam: 1.2, turn: 0.85, outfield: 0.95, boundaryR: 62, wind: { x: 6.0, y: 0 },
+                      pitch: '#c8bc88', grass: '#43914a', sky: '#9fb4c8', stands: '#7f8a86', crowd: 0.5, overcast: true, glare: { kind: 'none' } },
+      capetown:     { pitchChar: { ref: 'Cape Town, steep bounce and seam', base: '#d4c08a', bare: '#c2ac76', green: 0.28, grassTint: '#96ad5a', dryPatch: 0.35, cracks: 0.3, crackLen: 0.6, footmarks: 0.6, ends: 0.6, sheen: 0.14, square: '#7a9a4c', outfield: '#3f9a48', stripeW: 3.2, stripe: 0.13, patch: 0.2, wear: 0.5, dew: 0.25, slopeShade: 0 }, label: 'Mountain ground (Cape Town)', plays: 'The steepest bounce. It seams too.', bounce: 1.24, grip: 0.86, swing: 1.0, seam: 1.35, turn: 0.9, outfield: 0.9, boundaryR: 66,
+                      pitch: '#ccb47e', grass: '#3f9a48', sky: '#8fc0e8', stands: '#9a8f80', crowd: 0.8, overcast: false, glare: { kind: 'sun', az: 230, halfDeg: 22, add: 0.12 } },
+      dharamsala:   { pitchChar: { ref: 'Dharamsala, hard and quick at altitude', base: '#d8c290', bare: '#c6ae7a', green: 0.2, dryPatch: 0.45, cracks: 0.35, crackLen: 0.6, footmarks: 0.6, ends: 0.65, sheen: 0.16, square: '#7f9c4e', outfield: '#46a050', stripeW: 3.0, stripe: 0.12, patch: 0.18, wear: 0.5, dew: 0.2, slopeShade: 0 }, label: 'Hill ground (Dharamsala)', plays: 'Thin mountain air. Big hits carry, less swing.', bounce: 1.1, grip: 0.9, swing: 0.75, seam: 1.05, turn: 0.95, outfield: 0.85, boundaryR: 66, air: 0.72,
+                      pitch: '#cfb884', grass: '#46a050', sky: '#6fa8e0', stands: '#8a7f78', crowd: 0.9, overcast: false, glare: { kind: 'sun', az: 200, halfDeg: 22, add: 0.14 } }
     },
     defaultVenue: 'aussie',
     // batting
@@ -196,7 +205,7 @@
     // Close catchers can be keeper-relative: rel 'keeper', dx (+ = toward off side), dy (+ = deeper behind the keeper).
     fieldSets: {
       circleR: 27.43,                 // 30-yard circle: two semicircles of 30 yd centred on each middle stump, joined by straight lines
-      venueFormat: { subcontinent: 'T20', english: 'Test', aussie: 'Test', nets: 'Nets' },
+      venueFormat: { subcontinent: 'T20', english: 'Test', aussie: 'Test', nets: 'Nets', wellington: 'Test', capetown: 'Test', dharamsala: 'Test' },
       // keeper: stands back for pace (depth behind the stumps grows with speed), up to the stumps for spin and slow bowling
       keeper: { upBelow: 22, up: { x: 0.3, dy: 0.9 }, back: [[22, 6], [28, 7], [33, 8.5], [36, 9.5], [40, 11]], backX: 0.55, upReachMul: 0.65, upDropAdd: 0.08 },
       // ^ m/s → metres behind the stumps. Keepers stand where a thin edge carries at knee-to-waist height: in this sim that is just short of

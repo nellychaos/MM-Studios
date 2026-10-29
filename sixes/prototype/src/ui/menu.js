@@ -25,7 +25,7 @@ const TIER_META = {
   elite:        { pips: 4, blurb: 'Express pace, leg-spin and a mystery spinner. No guides.' }
 };
 const KIND_LABEL = { pace: 'Pace', spin: 'Spin' };
-const VENUE_BAND = { nets: '#6CBFA0', subcontinent: '#1d3f8f', english: '#3f6b3a', aussie: '#2f7d3b', village: '#7a9a4a', bridgetown: '#e07a3a' };
+const VENUE_BAND = { nets: '#6CBFA0', subcontinent: '#1d3f8f', english: '#3f6b3a', aussie: '#2f7d3b', village: '#7a9a4a', bridgetown: '#e07a3a', wellington: '#4c7f9a', capetown: '#2a5078', dharamsala: '#5f7fae' };
 const MODE_META = [
   { id: 'daily', title: 'Daily Field', blurb: "Today's deliveries, the same for every batter.", right: ['12 balls', '3 wkts'], chip: ['Daily', 'daily'] },
   { id: 'nets', title: 'Nets', blurb: 'Practice nets: no fielders, no running. Choose the delivery or a drill; ghost shot map after every ball.', right: ['Unlimited', ''], chip: ['Practice', 'practice'] },
@@ -417,7 +417,7 @@ export function createMenu(opts) {
     const E = thisEvent(); if (!E || !MUI.sheet) return; const U = Prog.unlockOf(E.reward), have = U && PR && PR.unlocked(U.id);
     MUI.sheet({ title: E.name, body: (b, close) => {
       b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">This week · ${evDaysLeft(E) ? (evDaysLeft(E) + 1) + ' days left' : 'last day'}</p>
-        ${MUI.rows([{ icon: 'court', title: MMG.get('sixes').groundLabel[E.ground] || E.ground }, { icon: 'ball', title: E.attack.map(t => punName(t, E.ground)).join(' and ') },
+        ${MUI.rows([{ icon: 'court', title: MMG.get('sixes').groundLabel[E.ground] || E.ground }, (getC().venues[E.ground] || {}).plays ? { icon: 'court', title: getC().venues[E.ground].plays } : null, { icon: 'ball', title: E.attack.map(t => punName(t, E.ground)).join(' and ') },
           { icon: 'flag', title: E.text }, { icon: 'star', title: 'Your best', value: evBestText(E) || 'Not played' }, U ? { icon: 'trophy', title: U.name, value: have ? 'Yours' : 'Win it' } : null])}
         <button class="mms-cta" data-ev-go>${MUI.icon('play')}Walk out to bat</button>`;
       b.querySelector('[data-ev-go]').onclick = () => { close('nav'); startEvent(E); };

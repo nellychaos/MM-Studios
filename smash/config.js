@@ -33,6 +33,10 @@
       clay:  { label: 'Clay', city: 'Paris', e: 0.84, eSpeed: 0.04, mu: 0.92, keep: 0.88, move: 0.93, standBack: 2.5, deep: 6.0, highRead: 1.8, backExtra: 0.5, court: '#b8653f', surround: '#a65a37', line: '#f4f1e8', blurb: 'Slow and high. Topspin kicks up.' },
       // venue3d.js venues: New York is the lively hard court (a higher bounce than Melbourne, and slice and flat balls skid through); Stockholm is the indoor carpet (lower and faster than hard, more grip than grass)
       nyc:   { label: 'Hard court', city: 'New York', e: 0.82, eSpeed: 0.05, mu: 0.42, move: 1.0, standBack: 0.9, deep: 3.5, highRead: 1.45, backExtra: 1.5, court: '#5c4d96', surround: '#3b6d6a', line: '#f4f1e8', blurb: 'Lively. A higher bounce, a quick skid.' },
+      // new-venues (2026-10-29, DEPTH.md section 6). base = the court the sounds, marks and slides follow. Monte Carlo is the heavy sea-air clay
+      // (the slowest court: the most pace lost at the bounce, a medium-high bounce); Tokyo is the quick indoor hard court (lower than Melbourne, a skid)
+      montecarlo: { label: 'Clay', city: 'Monte Carlo', base: 'clay', e: 0.81, eSpeed: 0.04, mu: 0.95, keep: 0.84, move: 0.92, standBack: 2.8, deep: 6.0, highRead: 1.75, backExtra: 0.5, court: '#c46a3c', surround: '#b0603a', line: '#f4f1e8', blurb: 'Heavy sea-air clay. The slowest court.' },
+      tokyo: { label: 'Hard court', city: 'Tokyo', base: 'hard', e: 0.74, eSpeed: 0.05, mu: 0.48, move: 1.0, standBack: 0.7, deep: 3.0, highRead: 1.4, backExtra: 1.5, court: '#3b4f8c', surround: '#2c6a5a', line: '#f4f1e8', blurb: 'Indoors and low. Slice keeps its pace.' },
       carpet: { label: 'Carpet', city: 'Stockholm', e: 0.70, eSpeed: 0.05, mu: 0.40, move: 1.0, standBack: 0.5, deep: 2.6, highRead: 1.4, backExtra: 1.5, court: '#2f6f73', surround: '#2a3239', line: '#f4f1e8', blurb: 'Indoors, fast and low.' }
     },
     defaultSurface: 'hard',

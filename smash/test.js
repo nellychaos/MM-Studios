@@ -720,7 +720,9 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(evs.every(e => C.opponents[e.opp] && !C.opponents[e.opp].machine && C.surfaces[e.surface] && C.formats[e.format] && PR.UNLOCKS.some(u => u.id === e.reward)) && new Set(evs.map(e => e.reward)).size === evs.length, `events: ${evs.length} events, each with a real opponent, court and format and its own reward`);
   ok(evs.some(e => e.surface === 'nyc') && evs.some(e => e.surface === 'carpet'), 'events: New York and Stockholm, the two courts the daily does not use, have an event');
   { const a = Gm.event('smash', '2026-11-02'), b = Gm.event('smash', '2026-11-08'), c = Gm.event('smash', '2026-11-09');
-    ok(Gm.event('smash', '2026-11-01') === null && a.id === b.id && a.seed === b.seed && c.id !== a.id && c.seed !== a.seed && Gm.event('smash', '2026-12-14').id === a.id, 'events: none before 2026-11-02; Monday to Sunday share one event and seed; the next week has the next; the list goes round'); }
+    ok(Gm.event('smash', '2026-11-01') === null && a.id === b.id && a.seed === b.seed && c.id !== a.id && c.seed !== a.seed && Gm.event('smash', '2026-12-28').id === a.id, 'events: none before 2026-11-02; Monday to Sunday share one event and seed; the next week has the next; the list goes round');
+    // new-venues: from 2026-12-14 the calendar has 8 events; Monte Carlo and Tokyo are weeks 7 and 8, then it goes round
+    ok(Gm.event('smash', '2026-12-14').surface === 'montecarlo' && Gm.event('smash', '2026-12-21').surface === 'tokyo' && Gm.event('smash', '2026-12-07').id === 'raindelay', 'events: Monte Carlo (2026-12-14) and Tokyo (2026-12-21) join after the first six; the old weeks are unchanged'); }
   // rewards and the event achievements; the week's best only goes up
   { const P = PR.open(PRC, { backend: mem() }), E = Gm.event('smash', '2026-11-04');
     let x = PR.eventOver(P, E, 500, false); ok(x.best && !P.unlocked('ev_pretzel') && !x.list.length, 'event: a lost attempt is the first best of the week and earns nothing');
