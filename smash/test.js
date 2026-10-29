@@ -361,7 +361,11 @@ for (const opp of ['borg', 'martina', 'steffi']) {
     if (!c.line || /[–—]/.test(c.line) || /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(c.line)) bad.push(id + ': line');
   }
   ok(!bad.length, `all ${cast.length} opponents have an item (${[...kinds].join(', ')}), three reactions from the ${clips.size} Smash clips, and a line with no dashes or emoji${bad.length ? ': ' + bad.join('; ') : ''}`);
-  ok(new Set(cast.map(([, o]) => o.cast.item.kind + (o.cast.item.back ? ' backwards' : ''))).size === cast.length, 'every opponent wears a different item (a cap worn backwards counts as its own)'); }
+  // the depth cast repeats two kinds (the brief: Roger's RF and John's red headband next to Bjorn's; Serena's gold and Naomi's white visor next
+  // to Martina's), so an item is its kind, how it is worn, its badge, the parts merged in and its colours
+  const look = it => [it.kind, it.back ? 'backwards' : '', it.badge || '', (it.with || []).map(w => w.kind).join('+'), it.colours.main, it.colours.trim || ''].join('/');
+  ok(new Set(cast.map(([, o]) => look(o.cast.item))).size === cast.length, 'every opponent wears a different item (kind, badge, merged parts or colours; a cap worn backwards counts as its own)');
+  ok(new Set(cast.map(([, o]) => o.cast.item.kind)).size >= 8, 'at least 8 different item kinds across the cast'); }
 // ---- guided first match (core/mm-studios-guide.js runner, tutorial.js steps; ONBOARDING.md) ----
 { const MG = require('../core/mm-studios-guide.js'), Tut = require('./tutorial.js');
   const mem = {}, kv = { get: k => mem[k] ?? null, set: (k, v) => { mem[k] = v; } };
