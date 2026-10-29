@@ -97,7 +97,7 @@
     flushSettings();
     if (!queue.length || !T.analytics) return;
     const url = CONFIG.posthogHost.replace(/\/$/, '') + '/batch/';
-    while (queue.length) { const part = queue.splice(0, LIMITS.batch); beacon(url, { api_key: CONFIG.posthogKey, batch: part }); }
+    while (queue.length) { const part = queue.splice(0, LIMITS.batch); beacon(url, { api_key: CONFIG.posthogKey, sent_at: new Date().toISOString(), batch: part }); } // sent_at: PostHog corrects a wrong device clock
   }
 
   // ---------- play: start, end, quit points ----------
