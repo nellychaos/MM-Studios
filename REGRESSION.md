@@ -18,6 +18,7 @@ npm run gate
 |---|---|
 | `unit` | `npm test`: core conformance, progression, API, replays, audio |
 | `game` | `smash/test.js`, `sixes/prototype/test.js`, `sixes/prototype/placement.test.mjs` |
+| `fuzz` | `tools/regress/fuzz.mjs`: the physics fuzz, quick mode |
 | `bundle` | `tools/regress/bundle_fresh.mjs`: the Sixes bundles are clean builds of `src/` |
 | `site` | `tools/build_site.sh` into a temp folder, then `tools/smoke.mjs` on its Smash and Sixes |
 | `perf` | `tools/perf.mjs --check` against `tools/perf-budgets.json`. It needs a quiet machine: with other sessions running tests, its frame times and load times break the budgets. Close other heavy work before the gate |
@@ -46,6 +47,23 @@ Do this only after a change that you want to see in the frames, for example a me
 4. Commit the frames in the same commit as the change, and say in the message why they changed.
 
 To update some frames only: `node tools/regress/baselines.mjs --update --game sixes --only phone --moment result`.
+
+## The physics fuzz
+
+`tools/regress/fuzz.mjs` plays seeded random points and balls through the real sims (`smash/sim.js`, `sixes/prototype/sim.js`) in Node, with no browser. It is the Scout Swing lesson: 3,152 random golf shots found 16 bad ends that no test had found.
+
+- Smash: points against each opponent on each court. Half of them have a skilled Scout (the bot's own read), so long rallies happen. The other half have random serves and shots: kind, power, spin, aim, timing, wild swings, dives and random footwork. Each tick: every number is finite, the ball is never below the court, never held in the net for 1 s, never frozen in the air for 1 s, and the players stay inside the venue. Each point must move on (a shot or a change of phase at least every 20 s) and end with one result, won by Scout or the opponent. A rally over 120 s is counted, not failed.
+- Sixes: balls from each kind of bowler on each ground, with random footwork, aim, speed, loft, timing, leaves, no stroke, and random running calls. Each tick: every number is finite, the ball is never below the ground, and the fielders stay inside the rope. Each ball must become dead within 60 s, with its result set once, whole runs that fit the result (FOUR 4, SIX 6, an out is a dismissal), and the ball inside the ground unless the result is a boundary.
+
+| Command | Use |
+|---|---|
+| `npm run fuzz` | Quick mode, in the gate: 315 points and 378 balls, about 20 s |
+| `npm run fuzz:full -- --seed $(date +%j)` | Full mode, for a nightly run: 5,400 points and 6,480 balls, about 9 minutes. A new seed each night plays new random points |
+| `node tools/regress/fuzz.mjs --seed 7` | Another master seed: other random play |
+| `node tools/regress/fuzz.mjs --replay <id>` | One failed case again, with a trace. The id is in the FAIL line, for example `smash:steffi:carpet:665120551` |
+| `node tools/regress/fuzz.mjs --fault nan` | The proof: every 10th case gets a bad end on purpose (`nan`, `below` or `twice`), and each of them fails |
+
+The fuzz changes nothing in the sims. A failure goes to the owner of that sim with its case id.
 
 ## The checks against past regressions
 
