@@ -24,7 +24,17 @@ else
 fi
 
 # the hub, the core and the API (the CLI upload carries the API; the git build makes it from ./api)
-cp -R "$WT/index.html" "$WT/hub" "$WT/core" "$OUT/"
+cp -R "$WT/index.html" "$WT/hub" "$WT/core" "$WT/privacy" "$OUT/"
+# core/TELEMETRY.md: stamp the commit into the telemetry module, and the PostHog project key and host when the env var MMS_POSTHOG_KEY is
+# set (Vercel: Production only). With no key the games send no analytics at all
+TEL="$OUT/core/mm-studios-telemetry.js"
+sedi "s|build: 'dev' };|build: '$SHA' };|" "$TEL" && grep -q "build: '$SHA' };" "$TEL"
+if [ -n "$MMS_POSTHOG_KEY" ]; then
+  PH_HOST="${MMS_POSTHOG_HOST:-https://us.i.posthog.com}"
+  echo "$MMS_POSTHOG_KEY" | grep -Eq '^phc_[A-Za-z0-9_-]{20,80}$' || { echo "MMS_POSTHOG_KEY is not a PostHog project key (phc_...)"; exit 1; }
+  echo "$PH_HOST" | grep -Eq '^https://[a-z0-9.-]+$' || { echo "MMS_POSTHOG_HOST must be an https host, for example https://us.i.posthog.com"; exit 1; }
+  sedi "s|posthogKey: '', posthogHost: 'https://us.i.posthog.com',|posthogKey: '$MMS_POSTHOG_KEY', posthogHost: '$PH_HOST',|" "$TEL" && grep -q "posthogKey: '$MMS_POSTHOG_KEY'" "$TEL"
+fi
 rm -rf "$OUT/core/conformance.js" "$OUT/core/sandbox.html" "$OUT/core/parts.html" "$OUT/core/clubs-mock.html"
 if [ -z "$CI_BUILD" ]; then
   cp -R "$WT/api" "$WT/package.json" "$WT/package-lock.json" "$OUT/"
@@ -60,7 +70,7 @@ printf '.env*\n.gitignore\nnode_modules\n*.md\n' > "$OUT/.vercelignore"
 # checks: the API loads both games' replay code from the site layout, and every file the pages ask for is there
 if [ -n "$CI_BUILD" ]; then API="$ROOT/api"; else API="$OUT/api"; fi
 node -e "require('$API/_lib/replay/smash.js'); require('$API/_lib/replay/sixes.js')" || { echo "the API cannot load the games' replay code"; exit 1; }
-for f in index.html core/mm-studios-core.js core/brand/mm-studios.css smash/index.html smash/sw.js sixes/index.html sixes/app3d.bundle.js sixes/sw.js smash/assets/venues; do [ -e "$OUT/$f" ] || { echo "missing in the site: $f"; exit 1; }; done
+for f in index.html privacy/index.html core/mm-studios-core.js core/mm-studios-telemetry.js core/brand/mm-studios.css smash/index.html smash/sw.js sixes/index.html sixes/app3d.bundle.js sixes/sw.js smash/assets/venues; do [ -e "$OUT/$f" ] || { echo "missing in the site: $f"; exit 1; }; done
 [ -e "$API/v1.js" ] || { echo "missing: api/v1.js"; exit 1; }
 [ -n "$CI_BUILD" ] || ! ls "$OUT"/api/*.js | grep -v "/v1.js$" || { echo "a stray function in api/"; exit 1; }
 echo "Built $OUT from $SHA ($(du -sh "$OUT" | cut -f1))."

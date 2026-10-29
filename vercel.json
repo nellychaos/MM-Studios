@@ -79,6 +79,11 @@
       "source": "/sixes",
       "destination": "/sixes/",
       "permanent": true
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy/",
+      "permanent": true
     }
   ]
 }

@@ -18,7 +18,7 @@
 <link rel="preload" href="assets/scout/scout_lod2.glb" as="fetch" crossorigin fetchpriority="low">
 <link rel="stylesheet" href="assets/ui.css">
 <!-- the MM Studios core (daily, store, title, result and board screens): ../../core/ in the repo, /core/ on the site -->
-<script src="../../core/audio/mm-studios-audio.js"></script><script src="../../core/games.js"></script><script src="../../core/mm-studios-core.js"></script><script src="../../core/mm-studios-ui.js"></script><script src="../../core/mm-studios-guide.js"></script><script src="../../core/mm-studios-progress.js"></script>
+<script src="../../core/audio/mm-studios-audio.js"></script><script src="../../core/games.js"></script><script src="../../core/mm-studios-core.js"></script><script src="../../core/mm-studios-ui.js"></script><script src="../../core/mm-studios-guide.js"></script><script src="../../core/mm-studios-telemetry.js"></script><script src="../../core/mm-studios-progress.js"></script>
 <style>html,body{margin:0;height:100%;background:#0A0805;overflow:hidden;font-family:Inter,system-ui,sans-serif}canvas{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:block;position:fixed;inset:0;width:100%;height:100%}#c{z-index:2;pointer-events:auto}#gl{z-index:1}</style>
 </head><body><canvas id="gl" aria-hidden="true"></canvas><canvas id="c" role="img" aria-label="Scout Sixes: Scout batting at the crease"></canvas>
 <div id="ss-boot"><img src="assets/ui/logo/scout-silhouette.svg" alt="" width="64" height="96"><div class="bar"><i></i></div><span id="ss-boot-t">Rolling the pitch…</span><p class="ss-boot-credit"><img src="assets/ui/mm-ears-cream.png" alt="" width="9" height="12">Published by MM Studios</p></div>
@@ -27,6 +27,7 @@ window.SCOUT_3D = true; window.SS_VERSION = window.SS_VERSION || 'v23-share (dev
 (function () {
   var failed = false;
   function fail(msg, detail) { if (failed) return; failed = true; var b = document.getElementById('ss-boot'); if (b) b.remove();
+    try { if (window.MMStudiosTelemetry) MMStudiosTelemetry.report('error', { message: 'boot: ' + msg + (detail ? ' (' + detail + ')' : '') }); } catch (e) {} // core/TELEMETRY.md
     var d = document.createElement('div'); d.id = 'ss-fail';
     d.innerHTML = '<div class="card"><img src="assets/ui/logo/scout-silhouette.svg" alt="" width="48" height="72"><h2>' + msg + '</h2><p>Try the latest Chrome or Safari, or turn on hardware acceleration in your browser settings.</p>'
       + (detail ? '<pre></pre><button type="button">Copy error details</button>' : '') + '<button type="button" onclick="location.reload()" style="margin-left:8px">Reload</button></div>';
@@ -53,7 +54,7 @@ window.SCOUT_3D = true; window.SS_VERSION = window.SS_VERSION || 'v23-share (dev
   var done = 0; // all inserted now (ordered, async=false) so they still delay window.load
   files.forEach(function (f) { var s = document.createElement('script'); s.src = f; s.async = false;
     s.onload = function () { done++; bar.style.width = Math.round(100 * done / files.length) + '%';
-      if (done === files.length) requestAnimationFrame(function () { requestAnimationFrame(function () { window.__ssBooted = true; var b = document.getElementById('ss-boot'); if (b) { b.classList.add('done'); setTimeout(function () { b.remove(); }, 400); } }); }); };
+      if (done === files.length) requestAnimationFrame(function () { requestAnimationFrame(function () { window.__ssBooted = true; if (window.MMStudiosTelemetry) MMStudiosTelemetry.firstFrame({ renderer: '3d' }); var b = document.getElementById('ss-boot'); if (b) { b.classList.add('done'); setTimeout(function () { b.remove(); }, 400); } }); }); };
     s.onerror = function () { fail('Couldn’t load the game files', 'failed to load ' + f); };
     document.body.appendChild(s); });
 })();

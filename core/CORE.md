@@ -18,6 +18,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `mm-studios-progress.js` | Progression for any game (`PROGRESSION.md`): a tour of stops with stars and seasons, achievements, and unlocks for looks. Global `MMStudiosProgress` |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
+| `mm-studios-telemetry.js` | Play events to PostHog (only with a project key), browser error reports and the Send feedback sheet (both to the API). Global `MMStudiosTelemetry`. See `TELEMETRY.md` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
 | `conformance.js` | `node core/conformance.js`: the device rules (89 checks) |
 | `progress-test.js` | `node core/progress-test.js`: the progression rules (24 checks), in their own file. `npm test` runs it after conformance |

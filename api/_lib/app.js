@@ -365,4 +365,7 @@ async function handle(req, res) {
   }
 }
 
+// player feedback and browser error reports (core/TELEMETRY.md, reports.js)
+ROUTES.push(...require('./reports.js')({ db, Games, auth, HttpError, bad }).routes);
+
 module.exports = { handle, HttpError };

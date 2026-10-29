@@ -197,7 +197,7 @@ export function createMenu(opts) {
         { icon: 'voice', title: 'Calls', html: MUI.switchHtml(A.calls, "The umpire's calls", 'data-act="aud-sw" data-key="calls"') }])
       + MUI.rows([{ icon: 'cube', title: 'Detail', html: seg('quality', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], 'Stadium detail') }])
       + (ACC && acc ? '<p class="mms-sect">Access</p>' + MUI.rows([accRow('motion', 'Reduce motion', 'motion'), accRow('text', 'Larger text', 'text'), accRow('contrast', 'High-contrast HUD', 'contrast')]) : '')
-      + MUI.rows([{ icon: 'help', title: 'How to bat', attrs: 'data-act="howto"' }, { icon: 'lab', title: 'Shot Lab', attrs: 'data-act="shotlab"' }, core && MUI.clubsRow && !conn.noApi ? MUI.clubsRow(conn, 'data-act="clubs"') : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-act="copy-feedback"' }])
+      + MUI.rows([{ icon: 'help', title: 'How to bat', attrs: 'data-act="howto"' }, { icon: 'lab', title: 'Shot Lab', attrs: 'data-act="shotlab"' }, core && MUI.clubsRow && !conn.noApi ? MUI.clubsRow(conn, 'data-act="clubs"') : null, { icon: 'report', title: 'Send feedback', attrs: 'data-act="feedback"' }, { icon: 'flag', title: 'Privacy', attrs: 'data-act="privacy"' }])
       + '<p class="mms-hint" data-fbstatus style="text-align:center"></p>' + MUI.foot([window.SS_VERSION || 'dev']);
   }
   function pickCamera() {
@@ -502,6 +502,7 @@ export function createMenu(opts) {
     if (core && state.screen === 'title') mountTitle();
     if (state.screen === 'tour') mountTour();
     if (state.screen === 'you') { const m = root.querySelector('#ss-stats-mount'); if (m && MUI && MUI.statTiles) SixesStats.render(m, { store: mstore, today: today ? today().key : null, attackName: k => k.split('+').map(b => punName(b, state.venue)).join(' and ') }); }
+    if (state.screen === 'result' && window.MMStudiosTelemetry) setTimeout(() => window.MMStudiosTelemetry.resultLink(root.querySelector('[data-s="result"] .mms-res'), { screen: state.mode === 'daily' ? 'daily result' : 'innings result' }), 0); // Send feedback under the actions
     if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${state.helper} helper`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }
@@ -528,7 +529,10 @@ export function createMenu(opts) {
     else if (a === 'aud-sw') { const k = t.dataset.key; setAudio({ [k]: !audioNow()[k] }); render(); refocus(`[data-act="aud-sw"][data-key="${k}"]`); }
     else if (a === 'acc-sw') { if (ACC) { const k = t.dataset.key, cur = k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast; ACC.set(null, k, !cur); acc = ACC.init(); } render(); refocus(`[data-act="acc-sw"][data-key="${t.dataset.key}"]`); }
     else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
-    else if (a === 'copy-feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your feedback.' : txt; };
+    else if (a === 'feedback' && window.MMStudiosTelemetry) window.MMStudiosTelemetry.openFeedback({ screen: state.settingsBack === 'pause' ? 'settings in an innings' : 'settings', device: { renderer: '3d', quality: state.settings.quality },
+      details: () => (window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : 'Scout Sixes ' + (window.SS_VERSION || '')) }); // the feedback sheet (core/TELEMETRY.md)
+    else if (a === 'privacy') window.open('https://mmstudios.games/privacy/', '_blank', 'noopener');
+    else if (a === 'copy-feedback' || a === 'feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your feedback.' : txt; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); else done(false); }
     else if (a === 'tutorial' || a === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
     else if (a === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }

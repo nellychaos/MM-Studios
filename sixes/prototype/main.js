@@ -681,6 +681,7 @@
   G.quality = (function () { try { return localStorage.getItem('ss_quality') || 'med'; } catch (e) { return 'med'; } })();
   function applyMenuStart(payload) {
     if (!payload) return;
+    tmStart(payload);
     if (payload.tier && C.tiers[payload.tier]) G.tier = payload.tier; // the helper's tier: input help, guides and assists
     if (payload.venue && C0.venues[payload.venue]) {
       venue = payload.venue; if (payload.mode !== 'guided') store('ss_venue', venue); /* the first match keeps the player's ground */ const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = '';
@@ -722,9 +723,15 @@
   function endOfInningsCard() {
     if (G._inningsShown) return; G._inningsShown = true; G.inProgress = false;
     const balls = G.log.length;
+    if (TM) TM.playEnd(G.target > 0 ? (G.runs >= G.target ? 'won' : 'lost') : 'done', { runs: G.runs, wkts: G.wkts, balls });
     if (window.__scoutMenu) window.__scoutMenu.showResult({ runs: G.runs, wkts: G.wkts, balls, log: G.log, practice: false });
     G.paused = true;
   }
+  // play events, error reports and feedback (core/TELEMETRY.md); nothing goes to analytics without a PostHog key, and nothing reaches the sim
+  const TM = window.MMStudiosTelemetry || null;
+  function tmStart(p) { if (!TM || (p.mode === 'guided' && TM.playing() === 'guided')) return; // the first match restarts each step: one play
+    TM.playStart(p.mode === 'ranked' ? 'best_innings' : p.mode, { ranked: !!(p.daily && !p.daily.practice), replay: p.daily ? !!p.daily.practice : undefined, ground: p.venue, attack: (p.attack || []).join('+'),
+      helper: p.helper, scheme: p.scheme, quality: p.quality, progress: () => ({ runs: G.runs, wkts: G.wkts, balls: G.log ? G.log.length : 0 }) }); }
   function bootMenu() {
     if (window.createNetsUI && !G.netsUI) { G.netsUI = window.createNetsUI({ getC: () => C, getG: () => G }); G.netsUI.show(!!C.nets); }
     if (!window.createScoutMenu) { G.menuReady = true; return; }
@@ -736,6 +743,9 @@
       onVenuePreview: (vid) => { if (C0.venues[vid]) { venue = vid; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; if (window.__rebuildStadium) window.__rebuildStadium(C, venue); } }
     });
     G.menuReady = true;
+    if (TM && window.MMStudios) TM.init({ game: 'sixes', conn: window.MMStudios.connect({ base: window.SIXES_API === undefined ? false : window.SIXES_API }), version: 'sixes-' + (window.SS_VERSION || 'dev'),
+      store: window.__scoutMenu && window.__scoutMenu.store, screen: () => (window.__scoutMenu && window.__scoutMenu.state.screen) || '',
+      settings: { ss_scheme: ['swing', 'react'], ss_sens: ['sensitivity', '1'], ss_cam: ['camera', 'behind'], ss_quality: ['detail'], ss_helper: ['helper', 'Hints'], ss_tier: ['bowling', 'beginner'] } });
     if (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) G.paused = true;
   }
   // share build: pause + silence when the tab is hidden; tester feedback info (clipboard only, never posted)
@@ -768,7 +778,7 @@
     restart(step) { setVenue(step.ground); G.mode = 'guided'; G.attack = ['machine']; G.tier = 'beginner'; G.helper = 'Coach'; G.assistLevel = C.assist.tier.beginner;
       G.dailyCur = null; G.ranked = false; G.inProgress = true; G.attract = false; G.inputs = []; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G._inningsShown = false;
       G.ball = C.nets ? 0 : C.ballsPerInnings; if (G.netsUI) G.netsUI.show(false); newBall(); snapCam(); } };
-  window.__sixesQuit = () => { G.inProgress = false; if (window.__firstMatch) window.__firstMatch.stop(); };
+  window.__sixesQuit = () => { if (TM) TM.playQuit('menu'); G.inProgress = false; if (window.__firstMatch) window.__firstMatch.stop(); };
   setTimeout(bootMenu, 0);
 
 
