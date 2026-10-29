@@ -37,7 +37,9 @@ const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h:
   // ---- a challenge: one per ranked result ----
   const S = await player('Ace_Rabbit');
   ok(await throwsWith(() => S.social.createChallenge('smash'), 409, 'not_played'), 'no challenge before the daily is played');
-  const honest = playDaily(T, { botSeed: 7 }), SS = M.serverStore({ game: 'smash', conn: S });
+  // the target must be beatable: an honest 7-0 is the best score there is, so take the first bot seed from 7 that drops a point
+  let honest = playDaily(T, { botSeed: 7 }); for (let s = 8; s < 40 && honest.rec.score[1] === 0; s++) honest = playDaily(T, { botSeed: s });
+  const SS = M.serverStore({ game: 'smash', conn: S });
   await SS.start(T); await db.query(`update attempts set started_at = now() - interval '10 minutes' where player_id = $1`, [pid(S)]);
   await SS.save(honest.rec, { inputs: honest.inputs, clientVersion: 'test' }); const rs = await SS.result(T);
   const ch = await S.social.createChallenge('smash');
@@ -91,7 +93,8 @@ const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h:
   const again = await P.social.replyChallenge(och.code, playDaily(Y, { botSeed: 99 }).rec, playDaily(Y, { botSeed: 99 }).inputs);
   ok(again.mine.summary === vp.mine.summary, 'the first practice reply counts; a second one changes nothing');
   const F = await player('Forger'); await F.social.takeChallenge(och.code);
-  const forged = clone(mine.rec); forged.won = true; forged.score = [7, 0]; forged.log = [0, 0, 0, 0, 0, 0, 0];
+  const forged = clone(mine.rec), o = mine.rec.score[1]; forged.won = true; forged.score = [7, mine.rec.won && o <= 5 ? (o ? o - 1 : 1) : 0]; // never the honest score (an honest 7-0 was forged as 7-0)
+  forged.log = [...Array(forged.score[1]).fill(1), ...Array(7).fill(0)];
   const vf = await F.social.replyChallenge(och.code, forged, mine.inputs);
   ok(vf.mine.outcome === 'review' && !vf.mine.verified && vf.mine.line === 'Your reply is under review', 'an edited practice reply is flagged by the replay and never wins');
   const fl = await db.one('select status, checks from challenge_players where code = $1 and player_id = $2', [och.code, pid(F)]);
