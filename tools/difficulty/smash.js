@@ -198,4 +198,4 @@ function guided(o) {
   return out;
 }
 
-module.exports = { HELPERS, helperName, swipe, driver, point, drills, points, daily, dailyKeys, guided, C, Sim };
+module.exports = { HELPERS, helperName, swipe, driver, defaultPlan, point, drills, points, daily, dailyKeys, guided, kit, C, Sim };

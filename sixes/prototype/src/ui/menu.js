@@ -169,7 +169,7 @@ export function createMenu(opts) {
   function pickGround() {
     const C = getC();
     MUI.picker({ title: 'Ground', value: state.venue, onPick: id => { state.venue = id; if (store) store('ss_venue', id); onVenuePreview && onVenuePreview(id); render(); },
-      items: Object.keys(C.venues).filter(id => id !== 'nets').map(id => { const F = fmt(id) || { city: C.venues[id].label }; return { id, title: F.city, meta: [F.region, F.fmtLabel].filter(Boolean).join(' · '), desc: F.blurb || '' }; }) });
+      items: Object.keys(C.venues).filter(id => id !== 'nets').map(id => { const F = fmt(id) || { city: C.venues[id].label }; return { id, title: F.city, meta: [F.region, F.fmtLabel].filter(Boolean).join(' · '), desc: [C.venues[id].plays, F.blurb].filter(Boolean).join(' ') }; }) }); // the conditions (config.js plays) first
   }
   function pickBowling() {
     const C = getC();
@@ -233,13 +233,15 @@ export function createMenu(opts) {
     return [{ swatch: red ? '#9b1d1d' : '#F4F1EA', ball: true, text: `${F.format ? F.format + ', ' : ''}${red ? 'red' : 'white'} ball` }, { icon: 'ball', text: `${C.ballsPerInnings} balls` }, { icon: 'wkt', text: `${C.wickets} wickets` }]
       .concat((T.attack || []).map(b => ({ pip: (C.bowlers[b] || {}).kind === 'spin' ? 'spin' : 'pace', text: punName(b, v) })));
   }
+  // the ground's conditions in one line, the last of the Daily card's facts (config.js venues plays)
+  const groundLine = T => { const V = getC().venues[VENUE_OF[T.ground] || 'aussie']; return V && V.plays ? [{ icon: 'court', text: V.plays }] : []; };
   function mountTitle() {
     const el = root.querySelector('#ss-core-title'); if (!el) return;
     const fm = FM ? FM.titleCard(mstore && mstore.history ? mstore.history(30).length : 0) : null;
     const newTo = fm ? { title: fm.title ? 'Carry on your first match' : 'Your first match', text: fm.title ? fm.text.replace(/\.$/, '') : '2 min, guided', onClick: () => startFirstMatch(false) }
       : (!FM && !S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { title: 'New to Scout Sixes?', text: 'The Tutorial in the nets', onClick: () => act('tut-prompt-yes') } : null;
     MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, cta: 'Bat',
-      headline: T => (fmt(VENUE_OF[T.ground] || 'aussie') || {}).city || T.context, facts: dailyFacts,
+      headline: T => (fmt(VENUE_OF[T.ground] || 'aussie') || {}).city || T.context, facts: T => dailyFacts(T).concat(groundLine(T)),
       onPlay: startDaily, onReplay: startDaily, onBoard: () => go('leaderboard'),
       inCard: (slot, d) => { if (!d.live && !d.record) slot.innerHTML = helperHTML(); }, newTo });
   }
@@ -299,7 +301,7 @@ export function createMenu(opts) {
         <span class="ss-opt-body">
           <span class="mms-opt__t">${esc(F.city)} ${chipFor(id)}</span>
           <p class="mms-opt__m">${esc(F.region)} · ${esc(F.fmtLabel)}</p>
-          <p class="mms-opt__d">${esc(F.blurb)}</p>
+          <p class="mms-opt__d">${esc([C.venues[id].plays, F.blurb].filter(Boolean).join(' '))}</p>
           <span class="ss-venue-band" style="background:${VENUE_BAND[id] || '#3d6b3a'}"></span>
         </span>
         <span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span>
