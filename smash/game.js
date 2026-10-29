@@ -195,20 +195,10 @@
     const M = G.match, L = M && Sc.label(M, ['Scout', oppName()]), isRanked = ranked();
     const where = G.guided ? 'First match' : G.drillId ? `${drillName(G.drillId)}${DOT}ball ${Math.min(G.drill.n + 1, C.drillBalls)} of ${C.drillBalls}` : G.practice ? 'Free practice' : G.cur.mode === 'daily' ? (isRanked ? 'Ranked' : 'Practice') : G.cur.tour ? tourStop(G.cur.tour).name : fmtName(G.cur.format);
     const score = M ? (M.fmt.tiebreakOnly ? `${M.points[0]}-${M.points[1]}` : [...M.sets.map(s => s.join('-')), `${L.games[0]}-${L.games[1]}`].join(' ')) : '';
-    G.pauseSheet = UI.sheet({ title: 'Paused', onClose: v => { G.pauseSheet = null; if (v !== 'nav' && v !== 'quit') hideMenu(); }, body: (b, close) => {
-      b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(where)}${score ? DOT + esc(score) : ''}</p>
-        <button class="mms-cta" data-resume>${UI.icon('play')}Resume</button>
-        <div class="mms-duo">${UI.qb('Settings', 'gear', 'data-set')}${UI.qb('How to play', 'help', 'data-help')}</div>
-        ${UI.qb('Leave the court', '', 'data-quit', 'mms-qb--ghost')}<p class="mms-hint" data-note style="text-align:center" hidden></p>`;
-      b.querySelector('[data-resume]').onclick = () => close('resume');
-      b.querySelector('[data-set]').onclick = () => { G.ret = 'pause'; close('nav'); showScreen('settings'); };
-      b.querySelector('[data-help]').onclick = () => { G.ret = 'pause'; close('nav'); showScreen('howto'); };
-      const q = b.querySelector('[data-quit]');
-      q.onclick = () => {
-        if (isRanked && q.dataset.sure !== '1') { q.dataset.sure = '1'; q.textContent = 'Tap again to leave'; q.classList.remove('mms-qb--ghost'); q.classList.add('mms-qb--danger'); const n = b.querySelector('[data-note]'); n.hidden = false; n.textContent = `Your ranked go counts as it stands: ${score}.`; return; }
-        close('quit'); if (isRanked) mstore.leave(G.cur.daily.key); toTitle(); // the core rule: leaving ends the go, as it stood
-      };
-    } });
+    G.pauseSheet = UI.pause({ where: where + (score ? DOT + score : ''), ranked: isRanked, standing: score, // the core pause sheet, the same in Sixes
+      onClose: v => { G.pauseSheet = null; if (v !== 'nav' && v !== 'quit') hideMenu(); },
+      onSettings: () => { G.ret = 'pause'; showScreen('settings'); }, onHelp: () => { G.ret = 'pause'; showScreen('howto'); },
+      onLeave: () => { if (isRanked) mstore.leave(G.cur.daily.key); toTitle(); } }); // the core rule: leaving ends the go, as it stood
   }
 
   // practice: a match (the opponents as a draw, the court, the format and the kit) and the drills, on one sheet
@@ -273,18 +263,21 @@
   }
   // settings: rows with a value or a switch; a choice opens a picker. No notes: the picker says what each choice does
   function fillSettings(body) {
-    const R3 = window.SmashR3, pf = R3 && R3.perf, snd = !G.audio || G.audio.enabled(), A = G.a11y;
+    const R3 = window.SmashR3, pf = R3 && R3.perf, snd = !G.audio || G.audio.enabled();
     const au = G.audio && G.audio.settings ? G.audio.settings() : { volume: 0.8, music: true, calls: true }; // the shared settings (core/audio, the key mms.audio): one volume, Sound, Music, Calls
     const gfx = !G.r3 ? '' : R3 && R3.failed ? '3D did not load. Playing in 2D.' : '';
-    const acc = (k, t, ic) => ({ icon: ic, title: t, value: A.chosen[k] ? '' : 'Auto', html: UI.switchHtml(A[ACCESS_ON[k]], t, `data-acc="${k}"`) });
-    body.innerHTML = UI.rows([{ icon: 'star', title: 'Helper', value: helperName(G.sel.guides), attrs: 'data-pick="helper"' }, { icon: 'camera', title: 'Camera', value: CAMS[G.cam].name, attrs: 'data-pick="cam"' },
-        { icon: 'cube', title: '3D', sub: gfx, html: UI.switchHtml(G.r3, '3D graphics', 'data-sw="r3"') }])
-      + UI.rows([{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${au.volume}" data-vol aria-label="Volume">` },
+    // the core settings panel (the same order and words in Sixes): Play, Sound (these rows as they are), Access, More, the build
+    UI.settings(body, { conn, sport: 'tennis', foot: [CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : ''],
+      play: [{ icon: 'star', title: 'Helper', value: helperName(G.sel.guides), attrs: 'data-pick="helper"' }, { icon: 'camera', title: 'Camera', value: CAMS[G.cam].name, attrs: 'data-pick="cam"' },
+        { icon: 'cube', title: '3D', sub: gfx, html: UI.switchHtml(G.r3, '3D graphics', 'data-sw="r3"') }],
+      sound: [{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${au.volume}" data-vol aria-label="Volume">` },
         { icon: 'mix', title: 'Sound', html: UI.switchHtml(snd, 'Sound', 'data-sw="sound"') }, { icon: 'music', title: 'Music', html: UI.switchHtml(au.music, 'Music', 'data-aud="music"') },
-        { icon: 'voice', title: 'Calls', html: UI.switchHtml(au.calls, "The umpire's calls", 'data-aud="calls"') }])
-      + '<p class="mms-sect">Access</p>' + UI.rows([acc('motion', 'Reduce motion', 'motion'), acc('text', 'Larger text', 'text'), acc('contrast', 'High-contrast HUD', 'contrast')])
-      + UI.rows([{ icon: 'help', title: 'How to play', attrs: 'data-go="howto"' }, { icon: 'lab', title: 'Rally Lab', attrs: 'data-go="lab"' }, conn && !conn.noApi ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, conn && !conn.noApi ? UI.clubsRow(conn) : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-fb' }])
-      + UI.foot([CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : '']);
+        { icon: 'voice', title: 'Calls', html: UI.switchHtml(au.calls, "The umpire's calls", 'data-aud="calls"') }],
+      lab: { title: 'Rally Lab', onClick: () => { location.href = 'lab.html'; } },
+      onHowto: () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }, // Back returns to You, and You keeps its own way back (the pause)
+      onAccess: () => readAccess(), onChange: () => refill(fillYou),
+      report: async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
+        return [`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT); } });
     body.querySelector('[data-pick="helper"]').onclick = () => UI.picker({ title: 'Helper', value: G.sel.guides || 'auto', onPick: v => { G.sel.guides = v === 'auto' ? '' : v; store('sm_guides', G.sel.guides); refill(fillYou); },
       items: HELPERS.map(([k, t, d, b]) => ({ id: k || 'auto', title: t, meta: b, desc: d })) });
     body.querySelector('[data-pick="cam"]').onclick = () => UI.picker({ title: 'Camera', value: String(G.cam), onPick: v => { G.cam = +v; store('sm_cam', v); refill(fillYou); },
@@ -293,17 +286,8 @@
     body.querySelectorAll('[data-aud]').forEach(b => b.onclick = () => { const k = b.dataset.aud; if (G.audio && G.audio.set) { G.audio.unlock(); G.audio.set({ [k]: !au[k] }); } refill(fillYou); });
     const vol = body.querySelector('[data-vol]'); if (vol) { vol.oninput = () => { if (G.audio && G.audio.set) G.audio.set({ volume: +vol.value }); }; vol.onchange = () => { if (G.audio && G.audio.strike) { G.audio.unlock(); G.audio.strike(30, true, false, 'drive'); } }; } // a hit at the new level
     body.querySelector('[data-sw="r3"]').onclick = () => { G.r3 = !G.r3; store('sm_r3', G.r3 ? '1' : '0'); if (G.r3 && window.SmashLoad3D) window.SmashLoad3D(); refill(fillYou); };
-    body.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const k = b.dataset.acc; ACC.set(null, k, !G.a11y[ACCESS_ON[k]]); readAccess(); refill(fillYou); });
-    body.querySelector('[data-go="howto"]').onclick = () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }; // Back returns to You, and You keeps its own way back (the pause)
-    body.querySelector('[data-go="lab"]').onclick = () => { location.href = 'lab.html'; };
-    const me = body.querySelector('[data-go="me"]'); if (me) me.onclick = () => UI.account(conn, { onChange: () => refill(fillYou) });
-    const cl = body.querySelector('[data-clubs]'); if (cl) cl.onclick = () => UI.clubPicker(conn, { sport: 'tennis', onClose: () => refill(fillYou) }); // the open clubs (CLUBS.md)
-    buildStamp().then(v => { const el = body.querySelector('.mms-foot p'); if (el) el.textContent = v; });
-    body.querySelector('[data-fb]').onclick = async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
-      UI.copy([`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT), 'Copied. Paste it into your report.'); };
+    buildStamp().then(v => { const el = body.querySelector('.mms-foot p:not(.mms-publisher)'); if (el) el.textContent = v; }); // the build line, never the publisher line
   }
-  // the three access rows: presentation only, never the rules (the core MMStudios.access)
-  const ACCESS_ON = { motion: 'reduceMotion', text: 'largeText', contrast: 'highContrast' };
 
   // the build stamp: the client version, plus the deploy commit that tools/build_playtest.sh stamps into sw.js
   let stamp = null;
@@ -316,28 +300,23 @@
     serve: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M16 84H124"/><path class="mms-draw mms-draw--hot" d="M56 80V14"/><circle cx="56" cy="12" r="5" fill="#F2EBE8"/><path class="mms-draw mms-draw--mid mms-draw--dash" d="M58 26Q92 18 116 82"/><circle class="mms-draw--fill" cx="116" cy="84" r="3"/></svg>',
     split: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M16 80H124"/><ellipse class="mms-draw mms-draw--mid" cx="56" cy="72" rx="9" ry="5"/><ellipse class="mms-draw mms-draw--mid" cx="84" cy="72" rx="9" ry="5"/><path class="mms-draw mms-draw--hot" d="M48 54Q70 30 92 54"/><text class="mms-draw-t" x="52" y="22">As they hit</text></svg>',
     dive: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M16 80H124"/><circle cx="38" cy="58" r="8" fill="rgba(242,235,232,.3)"/><path class="mms-draw mms-draw--hot mms-draw--dash" d="M50 58H104"/><path class="mms-draw mms-draw--hot" d="M98 52l6 6-6 6"/><circle cx="116" cy="58" r="5" fill="#F2EBE8"/><text class="mms-draw-t" x="52" y="40">Tap tap</text></svg>' };
-  function fillHowto() {
-    const mode = G.helpMode || (G.touch ? 'touch' : 'keys'), t = mode === 'touch', m = $('howMount');
-    m.innerHTML = '';
-    m.append(UI.appbar({ title: 'How to play', onBack: goBack, right: seg('help', [['touch', 'Touch'], ['keys', 'Desktop']], mode, 'Controls', 'mms-tabs--sm') }));
-    m.insertAdjacentHTML('beforeend', UI.howCards([
+  function fillHowto() { // the core How to play layout (the same in Sixes): the header, Touch or Desktop, the cards, then the keys and the first match
+    UI.howto($('howMount'), { mode: G.helpMode || (G.touch ? 'touch' : 'keys'), onMode: v => { G.helpMode = v; }, onBack: goBack, cards: mode => { const t = mode === 'touch'; return [
       { svg: HOW.swing, title: t ? 'Swipe to swing' : 'Drag to swing', text: 'Direction aims. Length is pace. Let go to hit.' },
       { svg: HOW.shape, title: 'Shape the end', text: `${t ? 'Swipe' : 'Drag'} up, then whip for topspin, stop for flat, or curl down for slice. Short with a curl: a drop shot.` },
       { svg: HOW.pad, title: t ? 'Thumb pad' : 'W A S D', text: 'Move, then set your feet before the bounce.' },
       { svg: HOW.serve, title: 'Serve', text: t ? 'Tap to toss. Swipe at the top.' : 'Space to toss. Drag at the top.' },
       { svg: HOW.pad, title: 'Volley', text: t ? 'Push the pad toward the net and keep it there. Scout takes the ball before it bounces.' : 'Hold W to move in, and keep holding. Scout takes the ball before it bounces.' },
       { svg: HOW.split, title: 'Split step', text: 'Be still as they hit.' },
-      { svg: HOW.dive, title: 'Dive', text: t ? 'Double-tap the pad toward the ball.' : 'Double-tap a key toward the ball.' }])
-      + (t ? '' : `<div class="mms-rows sm-keyrows"><div class="mms-keys" style="padding:14px">
+      { svg: HOW.dive, title: 'Dive', text: t ? 'Double-tap the pad toward the ball.' : 'Double-tap a key toward the ball.' }]; },
+      after: (box, mode) => { box.innerHTML = (mode === 'touch' ? '' : `<div class="mms-rows sm-keyrows"><div class="mms-keys" style="padding:14px">
           <span><span class="mms-key">J</span><span class="mms-key">O</span><span class="mms-key">I</span></span><span>Topspin, heavy, flat</span>
           <span><span class="mms-key">K</span><span class="mms-key">L</span><span class="mms-key">U</span></span><span>Slice, lob, drop</span>
           <span><span class="mms-key">&larr;</span><span class="mms-key">&rarr;</span></span><span>Aim a key swing</span>
           <span><span class="mms-key">C</span><span class="mms-key">M</span><span class="mms-key">Esc</span></span><span>Camera, sound, pause</span>
-          <span><span class="mms-key">Z</span></span><span>Slow motion (not ranked)</span></div></div>`)
-      + '<div data-tut></div>');
-    TUT.fillHelp(m.querySelector('[data-tut]'), esc);
-    m.querySelectorAll('[data-help]').forEach(b => b.onclick = () => { G.helpMode = b.dataset.help; refill(fillHowto); });
-    rove(m);
+          <span><span class="mms-key">Z</span></span><span>Slow motion (not ranked)</span></div></div>`) + '<div data-tut></div>';
+        TUT.fillHelp(box.querySelector('[data-tut]'), esc); rove(box); } });
+    rove($('howMount'));
   }
   function toast(t, ms) { UI.toast(t, ms || 1800); }
 
@@ -600,24 +579,19 @@
     G.paused = true; G.resultShown = true;
     if (G.cur.mode === 'daily') return showDailyResult(r);
     if (G.tourRes) return showTourResult(r);
-    $('resultMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
-      <div class="mms-res__hd"><p class="mms-kicker">${esc(fmtName(G.cur.format))}${DOT}${esc(surfName(r.surface))}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
-      <section aria-live="polite" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${r.won ? 'Won' : 'Lost'}</h1><div data-panel></div>
-        <p class="mms-sr">Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.</p>
-        <div class="mms-res__meta"><span class="mms-kicker">Helper ${esc(r.helper)}</span><span class="mms-kicker">${esc(r.racquet)}</span></div></section>
-      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}Play again</button>
-        <div class="mms-duo">${UI.qb('New match', 'practice', 'data-setup')}${UI.qb('Stats', 'boards', 'data-stats')}</div></div></div>`;
-    const col = $('resultMount').firstElementChild; col.querySelector('[data-panel]').append(scorePanel(r)); earnedRows(col);
-    col.querySelector('[data-again]').onclick = () => startMatch({ ...G.cur });
-    col.querySelector('[data-setup]').onclick = () => { toTitle(); showScreen('practice'); };
-    col.querySelector('[data-home]').onclick = () => toTitle();
-    col.querySelector('[data-stats]').onclick = () => { toTitle(); showScreen('stats'); };
+    const W = UI.WORDS, cur = { ...G.cur }; // the core result card, the same as a Sixes innings: Play again, then Practice and Stats
+    const col = UI.resultCard($('resultMount'), { game: 'smash', kicker: `${fmtName(G.cur.format)}${DOT}${surfName(r.surface)}`, head: r.won ? 'Won' : 'Lost', panel: scorePanel(r),
+      sr: `Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.`, meta: [`${W.helper} ${r.helper}`, r.racquet],
+      cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => startMatch(cur) },
+      quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-setup', onClick: () => { toTitle(); showScreen('practice'); } }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => { toTitle(); showScreen('stats'); } }],
+      onHome: () => toTitle() }).el;
+    earnedRows(col);
     showScreen('result'); col.querySelector('[data-again]').focus({ preventScroll: true });
   }
   // the daily: the MM Studios result card (percentile line, streaks, share) with the scorebug as its score panel
   function showDailyResult(r) {
     showScreen('mresult');
-    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `Helper ${r.helper}`, head: r.won ? 'Won' : 'Lost',
+    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.WORDS.helper} ${r.helper}`, head: r.won ? 'Won' : 'Lost',
       panel: p => p.append(scorePanel(r)),
       onBoard: () => { toTitle(); showScreen('board'); }, onAgain: () => startDaily(), onHome: () => toTitle() });
     earnedRows($('mresultMount').firstElementChild); // a ranked daily's awards waited for this card
@@ -654,7 +628,7 @@
         ${stars(n, true)}
         <div class="sm-balls" role="img" aria-label="Ball by ball: ${dr.results.map(g => (g ? 'good' : 'missed')).join(', ')}">${dr.results.map(g => `<i class="${g ? 'ok' : ''}"></i>`).join('')}</div>
         <p class="mms-kicker" style="color:var(--mms-ink-2)">${n === 3 ? 'Three stars' : `${need} for ${n ? 'the next star' : 'a star'}`}${DOT}Best ${best}</p></section>
-      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}Go again</button>
+      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}${UI.WORDS.again}</button>
         <div class="mms-duo">${UI.qb(drillName(nextId), 'next', 'data-next')}${UI.qb('All drills', 'practice', 'data-all')}</div></div></div>`;
     const col = $('drillMount').firstElementChild;
     col.querySelector('[data-again]').onclick = () => againDrill();

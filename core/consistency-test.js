@@ -1,0 +1,53 @@
+// node core/consistency-test.js: the shared surfaces stay shared (CONSISTENCY.md at the repo root). No browser: it reads the source.
+// Locks that both games build the result, the pause, How to play and the settings with the core parts, use the core words for the
+// same things, and that the menu copy keeps the copy rules. tools/consistency_ui.test.mjs checks the same surfaces in a browser.
+const fs = require('fs'), path = require('path');
+const R = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+
+const UI = R('core/mm-studios-ui.js'), SMASH = R('smash/game.js'), SIXES = R('sixes/prototype/src/ui/menu.js'), BUNDLE = R('sixes/prototype/app3d.bundle.js');
+
+// ---- the core parts exist and are exported ----
+const exported = (UI.match(/root\.MMStudiosUI = \{([\s\S]*?)\};/) || [])[1] || '';
+for (const k of ['WORDS', 'resultCard', 'result', 'pause', 'howto', 'settings', 'title', 'board', 'tabbar', 'share'])
+  ok(new RegExp(`\\b${k}\\b`).test(exported), `core exports MMStudiosUI.${k}`);
+ok(/function result\(mount, o\)[\s\S]*?resultCard\(mount,/.test(UI), 'the daily result is built on the core result card');
+for (const [part, mark] of [['resultCard', 'data-core="result"'], ['pause', "dataset.core = 'pause'"], ['howto', 'data-core="howto"'], ['settings', 'data-core="settings"']])
+  ok(UI.includes(mark), `core ${part} marks its root (${mark}), so the browser test can find it`);
+
+// ---- the words: one word for one thing ----
+const W = (() => { const m = UI.match(/const WORDS = (\{[\s\S]*?\});/); return m ? Function(`return ${m[1]}`)() : {}; })();
+const WANT = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings', howto: 'How to play',
+  paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', report: 'Report a problem', helper: 'Helper' };
+for (const [k, v] of Object.entries(WANT)) ok(W[k] === v, `WORDS.${k} is "${v}" (${JSON.stringify(W[k])})`);
+
+// ---- both games use the core parts for the shared surfaces ----
+const uses = (src, name, obj) => ok(new RegExp(`\\b${obj}\\.${name}\\(`).test(src), `${obj === 'UI' ? 'Smash' : 'Sixes'} uses the core ${name}()`);
+for (const n of ['title', 'result', 'resultCard', 'pause', 'howto', 'settings', 'board', 'tabbar']) { uses(SMASH, n, 'UI'); uses(SIXES, n, 'MUI'); }
+for (const n of ['resultCard', 'pause', 'howto', 'settings']) ok(new RegExp(`\\.${n}\\(`).test(BUNDLE), `the Sixes bundle is rebuilt with the core ${n}() (run the esbuild line in sixes/prototype/build.sh)`);
+
+// ---- no game builds its own copy of a shared surface ----
+const own = [
+  [/UI\.sheet\(\{\s*title:\s*'Paused'/, 'its own pause sheet'], [/class="mms-x" data-home[\s\S]{0,400}?class="mms-res__h"[\s\S]{0,400}?Play again/, 'its own match result card'],
+  [/appbar\('How to bat'|title: 'How to play', onBack/, 'its own How to play header'], [/'<p class="mms-sect">Access<\/p>'/, 'its own Access rows']];
+for (const [re, what] of own) { ok(!re.test(SMASH), `Smash does not build ${what}`); ok(!re.test(SIXES), `Sixes does not build ${what}`); }
+
+// ---- the old words for shared things are gone from both games ----
+const OLD = ['How to bat', 'Leave the court', 'Walk back to the pavilion', 'Pad up again', 'Go again', "cta: 'Bat'", '>Bat</button>', '} helper`', 'Copied. Paste it into your feedback.', '>Again<', 'Board</button>'];
+for (const w of OLD) ok(!SMASH.includes(w) && !SIXES.includes(w) && !UI.includes(w), `no game says "${w}" for a shared thing`);
+ok(/metaRight: `\$\{UI\.WORDS\.helper\} \$\{r\.helper\}`/.test(SMASH) && /metaRight: `\$\{MUI\.WORDS\.helper\} \$\{state\.helper\}`/.test(SIXES), 'the daily result meta reads "Helper <level>" in both games');
+
+// ---- copy rules on the menu copy (CLAUDE.md): no em or en dashes, no emojis, no exclamation marks, "MM Studios" ----
+const strings = src => { const out = []; const re = /(['"`])((?:\\.|(?!\1)[^\\\n])*?)\1/g; let m; while ((m = re.exec(src))) out.push(m[2]); return out; };
+for (const [name, src] of [['core UI', UI], ['Smash game.js', SMASH], ['Sixes menu.js', SIXES]]) {
+  ok(!/[\u2013\u2014]|&[mn]dash;/.test(src), `${name}: no em or en dashes`);
+  ok(!/\p{Extended_Pictographic}/u.test(src), `${name}: no emojis`);
+  const bangs = strings(src).filter(s => /[a-z]![\s<`'"]|[a-z]!$/i.test(s) && !/!==?|!\w/.test(s.replace(/[a-z]!([\s<`'"]|$)/gi, '')));
+  ok(!bangs.length, `${name}: no exclamation marks in the copy${bangs.length ? ': ' + bangs.slice(0, 3).join(' | ') : ''}`);
+  ok(!/Magic Markets|MMStudios'|'MM studios|Mm Studios/.test(strings(src).join('\n')), `${name}: the label is "MM Studios"`);
+}
+ok(UI.includes('Published by MM Studios'), 'the publisher line says "Published by MM Studios"');
+
+console.log(`\n${pass} passed, ${fail} failed (shared surfaces)`);
+process.exit(fail ? 1 : 0);

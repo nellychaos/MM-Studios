@@ -7,9 +7,10 @@
   },
   "scripts": {
     "dev": "node dev.js",
-    "test": "node core/conformance.js && node core/progress-test.js && node api/test.js && node api/replay-test.js && (test ! -f core/audio/test.js || node core/audio/test.js)",
+    "test": "node core/conformance.js && node core/progress-test.js && node core/consistency-test.js && node api/test.js && node api/replay-test.js && (test ! -f core/audio/test.js || node core/audio/test.js)",
     "migrate": "node tools/migrate.js",
     "test:clubs-ui": "node tools/clubs_ui.test.mjs",
+    "test:consistency-ui": "node tools/consistency_ui.test.mjs",
     "build:site": "sh tools/build_site.sh"
   },
   "dependencies": {

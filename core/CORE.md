@@ -62,7 +62,14 @@ Both games use one menu system, direction D in `core/MENUS-REDESIGN.md` (Nelson 
 - **The tab bar** (`MMStudiosUI.tabbar`): Today, Practice, Boards, You. The game adds it and hides it in play.
 - **Pages**: `.mms-page` is a sheet over the venue (`--tall` higher, `--bare` with no tab bar). The game's menu layer takes `mms-stage--title`, `--sheet` or `--full`.
 - **Parts**: `appbar`, `rows` and `row` (a label and a value; `attrs` makes the row a button with a chevron), `switchHtml` (`role=switch`), `qb` (a quiet button with an icon), `bars` (tier bars), `picker` (a sheet with a radio list; the chosen row shows its description), `bigbug` (the scorebug at menu size), `howCards` (drawn help cards), `foot` (the publisher line and the build).
-- **The result** (`MMStudiosUI.result`): the kicker and a close button, the headline (`o.head`, the game's verdict), the game's score panel (`o.panel`), the streak and the board, the percentile line, Share as the one orange action, then Board and Again.
+- **The result** (`MMStudiosUI.result`): the kicker and a close button, the headline (`o.head`, the game's verdict), the game's score panel (`o.panel`), the streak and the board, the percentile line, Share as the one orange action, then Boards and Play again.
+- **The shared surfaces** (2026-10-29, `CONSISTENCY.md` at the repo root): every game builds these with the core, and keeps only its sport inside them.
+  - `resultCard(mount, { game, kicker, head, panel, sr, meta: [left, right], cta: { label, icon, attrs, onClick }, quiet: [two buttons], onHome, before })`: every result. `result()` (the daily) is built on it.
+  - `pause({ where, ranked, standing, onClose, onSettings, onHelp, onLeave })`: the pause sheet. `onClose(v)` gets `'resume'` (or nothing, for Escape, the close button or a tap outside), `'nav'` or `'quit'`.
+  - `howto(mount, { mode, onMode, onBack, cards: mode => howCards items, after: (box, mode) => {} })`: How to play. The Touch and Desktop choice redraws the cards in place.
+  - `settings(mount, { conn, sport, play, sound, lab: { title, onClick }, onHowto, onAccess, onChange, report, foot })`: the You settings in one order: Play, Sound (the game's sound rows as given), Access, More (How to play, the lab, Your player, Clubs, Report a problem), the foot. The core binds its own rows.
+  - `WORDS`: the shared button words (Play, Play again, Share, Boards, Practice, Stats, Settings, How to play, Paused, Resume, Leave, Tap again to leave, Menu, Report a problem, Helper). A game uses them for the same thing.
+  - `node core/consistency-test.js` (in `npm test`) and `npm run test:consistency-ui` lock them.
 - **Copy**: a row is a label and a value. No notes under lists; a picker says what each choice does. Sport words in the facts (the surface, the ball, the seed).
 
 ## The game registry (`games.js`)
