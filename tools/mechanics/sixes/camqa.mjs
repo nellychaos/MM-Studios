@@ -3,14 +3,16 @@
 // from straight), every third ball is lofted, the swing is up to 70 ms early or late (edges and nicks), and every fourth ball the bot
 // keeps calling runs (run-outs, throws). Each frame, through the game's own projection (main.js proj) and the ball mesh:
 //   the ball in frame (2 percent margin), its size on screen (px), hidden behind a player (a nearer cast member's box covers it), under
-//   the UI (the HUD's rects), and its contrast against the ground round it (sampled from the canvas: the WCAG luminance ratio and the
+//   the UI (the HUD's drawn rects; 'drag', the swing's invisible input zone round the batter, does not count), and its contrast against the ground round it (sampled from the canvas: the WCAG luminance ratio and the
 //   CIE76 colour difference, delta E; a red ball on green grass differs in hue more than in luminance)
-//   the camera: its view (main.js cam.view), the yaw of its aim, cuts (the eye moving over 2 m in a frame)
+//   (a covered ball counts only when the x-ray shells, app3d.js xrayShells, do not draw it)
+//   the camera: its view (main.js cam.view), the yaw of its aim, cuts (the eye jumping over 4 m and over 15 percent of its distance
+//   to the target in one frame)
 // Per ball the situation (four, six, edge, catch, run-out, throw, short ball, leave or miss, other) and these rules:
 //   delivery  the ball in frame from the release to the contact (or past the stumps); the batting view at the release
 //   play      from 0.6 s after the contact to the dead ball: the ball and its fielder in frame (90 percent of frames); a catch: the
 //             catcher in frame at the catch; a run-out or a throw: the stumps the throw goes to in frame when it arrives
-//   snap      no turn of the view over 60 deg within 0.5 s; at most 2 cuts from the contact to the next release
+//   snap      no turn of the view over 60 deg within 0.5 s (to the next release); at most 2 cuts from the contact to the next ball's cut back
 //   ball      on screen at least 3 px wide while it is in play and in frame
 // --venue <id>: a ground (nets, subcontinent, english, aussie, village, bridgetown). --phone: 375 x 812, touch. --frames <dir>: one frame
 // per situation (0.6 s after the contact) as jpg. --check: exit 1 when a rule breaks.
@@ -42,13 +44,15 @@ const REC = `(() => { const G = window.__G, E = window.__sixesEnv, cam = window.
     // hidden: a nearer cast member's box (0.7 m wide, 1.5 m tall) covers the ball; the one holding it (within 1 m) does not count
     let hid = false; if (bp) { const A = (window.__actorsDbg ? window.__actorsDbg().actors : []); for (const a of A) { if (!a.vis) continue; const ax = a.x, ay = -a.y; if (Math.hypot(ax - B.x, ay - B.y) < 1) continue;
       const f = pr(ax, ay, 0), h = pr(ax, ay, 1.5); if (!f || !h || f[2] > bp[2] - 0.5) continue; const hw = 0.35 * cam.k / f[2]; if (bp[0] > f[0] - hw && bp[0] < f[0] + hw && bp[1] > h[1] && bp[1] < f[1]) { hid = true; break; } } }
-    let ui = false; if (bp) { const R = (window.__ssOverlayRects ? window.__ssOverlayRects() : []).concat(window.__ssControlRects ? window.__ssControlRects() : []); for (const q of R) if (bp[0] > q.x0 && bp[0] < q.x1 && bp[1] > q.y0 && bp[1] < q.y1) { ui = q.id || 'ui'; break; } }
+    if (hid && bm && bm.children.some(m => m.visible && m.material && m.material.depthFunc >= 5)) hid = false; // the x-ray shells draw it through the player (app3d xrayShells)
+    let ui = false; if (bp) { const R = (window.__ssOverlayRects ? window.__ssOverlayRects() : []).concat(window.__ssControlRects ? window.__ssControlRects() : []); for (const q of R) if (q.id !== 'drag' && bp[0] > q.x0 && bp[0] < q.x1 && bp[1] > q.y0 && bp[1] < q.y1) { ui = q.id || 'ui'; break; } }
     // contrast: the ball's middle against a ring outside its outline, from the 3D canvas
-    let con = null; if (bp && inF(bp) && px >= 4 && (sample++ % 3 === 0)) { const c = cv(), k = c.width / W, R0 = Math.max(1, px * k * 0.3), R1 = px * k * 0.5 + 3 * k, R2 = R1 + 4 * k, s = Math.ceil(R2) + 1;
-      try { sg.clearRect(0, 0, 40, 40); sg.drawImage(c, bp[0] * k - s, bp[1] * k - s, 2 * s, 2 * s, 0, 0, 40, 40); const d = sg.getImageData(0, 0, 40, 40).data, q = 40 / (2 * s); let a = 0, na = 0, b = 0, nb = 0; const la = [0, 0, 0], lb = [0, 0, 0];
-        for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) { const dd = Math.hypot(x - 20, y - 20) / q, i = (y * 40 + x) * 4, L = lum(d[i], d[i + 1], d[i + 2]); const Lb = lab(d[i], d[i + 1], d[i + 2]); if (dd <= R0) { a += L; na++; for (let j = 0; j < 3; j++) la[j] += Lb[j]; } else if (dd >= R1 && dd <= R2) { b += L; nb++; for (let j = 0; j < 3; j++) lb[j] += Lb[j]; } }
-        if (na && nb) { a /= na; b /= nb; con = [(Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), Math.hypot(la[0] / na - lb[0] / nb, la[1] / na - lb[1] / nb, la[2] / na - lb[2] / nb)]; } } catch (e) { con = null; } }
-    const cut = rec.lastEye && Math.hypot(cam.eye[0] - rec.lastEye[0], cam.eye[1] - rec.lastEye[1], cam.eye[2] - rec.lastEye[2]) > 2; rec.lastEye = cam.eye.slice();
+    let con = null; if (bp && inF(bp) && px >= 4 && (sample++ % 6 === 0)) { const c = cv(), k = c.width / W, R0 = Math.max(1, px * k * 0.3), R1 = px * k * 0.5 + 3 * k, R2 = R1 + 4 * k, s = Math.ceil(R2) + 1;
+      try { sg.clearRect(0, 0, 40, 40); sg.drawImage(c, bp[0] * k - s, bp[1] * k - s, 2 * s, 2 * s, 0, 0, 40, 40); const d = sg.getImageData(0, 0, 40, 40).data, q = 40 / (2 * s); let a = 0, na = 0, b = 0, nb = 0; const la = [0, 0, 0], lb = [0, 0, 0], lo = [0, 0, 0]; let no = 0; const O0 = px * k * 0.5 - 1.2 * k, O1 = px * k * 0.5 + 1.8 * k;
+        for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) { const dd = Math.hypot(x - 20, y - 20) / q; if (!(dd <= R0 || (dd >= O0 && dd <= O1) || (dd >= R1 && dd <= R2))) continue; const i = (y * 40 + x) * 4, L = lum(d[i], d[i + 1], d[i + 2]); const Lb = lab(d[i], d[i + 1], d[i + 2]); if (dd >= O0 && dd <= O1) { no++; for (let j = 0; j < 3; j++) lo[j] += Lb[j]; } if (dd <= R0) { a += L; na++; for (let j = 0; j < 3; j++) la[j] += Lb[j]; } else if (dd >= R1 && dd <= R2) { b += L; nb++; for (let j = 0; j < 3; j++) lb[j] += Lb[j]; } }
+        if (na && nb) { a /= na; b /= nb; const dB = Math.hypot(la[0] / na - lb[0] / nb, la[1] / na - lb[1] / nb, la[2] / na - lb[2] / nb), dO = no ? Math.hypot(lo[0] / no - lb[0] / nb, lo[1] / no - lb[1] / nb, lo[2] / no - lb[2] / nb) : 0;
+          con = [(Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), Math.max(dB, dO)]; } } /* delta E: the ball or its outline ring against the ground, whichever stands out more */ catch (e) { con = null; } }
+    const mvE = rec.lastEye ? Math.hypot(cam.eye[0] - rec.lastEye[0], cam.eye[1] - rec.lastEye[1], cam.eye[2] - rec.lastEye[2]) : 0, cut = mvE > Math.max(4, 0.15 * Math.hypot(cam.tgt[0] - cam.eye[0], cam.tgt[1] - cam.eye[1], cam.tgt[2] - cam.eye[2])); rec.lastEye = cam.eye.slice(); /* a cut: the eye jumps over 4 m and over 15 percent of its distance to the target in one frame (a fast pull-out to frame a six is not one) */
     const plan = window.__fieldDir && window.__fieldDir.plan, act = plan && plan.actor >= 0 && S.fielders[plan.actor];
     const chaser = act || (S.hit ? S.fielders.slice(1).reduce((m, f) => (!m || Math.hypot(f.x - B.x, f.y - B.y) < Math.hypot(m.x - B.x, m.y - B.y) ? f : m), null) : null);
     const tt = plan && plan.throwTo ? pr(plan.throwTo[0], plan.throwTo[1], 0.4) : null;
@@ -90,9 +94,9 @@ try {
         if (bo > 0.1) { row.playOut++; fails.push(`ball ${k} (${name}): the ball out of frame for ${Math.round(100 * bo)} percent of the play`); }
         if (co > 0.1) { row.chaserOut++; fails.push(`ball ${k} (${name}): its fielder out of frame for ${Math.round(100 * co)} percent of the play`); } }
       const tq = L.slice(hit).filter(r => r[14] != null); if (tq.length > 5 && tq.slice(-5).every(r => r[14] === 0)) { row.throwTargetOut++; fails.push(`ball ${k} (${name}): the stumps the throw goes to out of frame at its end`); }
-      const nx = list[li + 1] ? list[li + 1][1] : [], span = L.slice(hit).concat(nx.slice(0, Math.max(0, nx.findIndex(r => r[3] === 1)) + 1));
+      const nx = list[li + 1] ? list[li + 1][1] : [], span = L.slice(hit).concat(nx.slice(0, Math.max(0, nx.findIndex(r => r[3] === 1)) + 1)), cutSpan = L.slice(hit).concat(nx.slice(0, 3)); // cuts: to the next ball's cut back, not its over-start overview
       let worst = 0; for (let i = 0; i < span.length; i++) for (let j = i + 1; j < span.length && span[j][0] - span[i][0] <= 0.5; j++) worst = Math.max(worst, Math.abs(wrap(span[j][6] - span[i][6])));
-      const cuts = span.filter(r => r[7]).length; row.worstTurn = Math.max(row.worstTurn, Math.round(worst)); row.cutsMax = Math.max(row.cutsMax, cuts);
+      const cuts = cutSpan.filter(r => r[7]).length; row.worstTurn = Math.max(row.worstTurn, Math.round(worst)); row.cutsMax = Math.max(row.cutsMax, cuts);
       if (worst > 60) fails.push(`ball ${k} (${name}): the view turned ${Math.round(worst)} deg within 0.5 s`); if (cuts > 2) fails.push(`ball ${k} (${name}): ${cuts} cuts`); }
     for (const r of L) if (r[3] === 1 && r[2] !== 'done' && r[8]) { ballPx.push(r[9]); hidden.push(r[10]); under.push(r[11] ? 1 : 0); if (r[12] != null) contrast.push(r[12]); if (r[16] != null) deltaE.push(r[16]); } });
   const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) : null; }, share = a => a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(3) : null;
