@@ -255,13 +255,31 @@ function betweenBalls(S, C, sw, clip, time, after) {
   return cur === base && S.phase !== 'done' ? null : cur;
 }
 const STANCE_FWD = 0.35, STUMP_CLEAR = 0.12, _sv = new THREE.Vector3();
+// footwork steps (mechanics-2): before the swing the A/D shuffle (or the Footwork pad) moves the stance spot across the crease at up to
+// 1.9 m/s, and the stance or backlift pose slid with it, feet and all. Now each foot stays planted where it was and steps to where the
+// pose puts it once it falls STEP.lag behind: a STEP.dur step with a STEP.lift lift, one foot at a time, never trailing more than
+// STEP.reach (Scout's legs reach 0.30 m), by the rig runtime's own two-bone leg IK. The batter faces the bowler side-on, so a step across
+// the crease is along his hips, which a side-shuffle clip cannot draw
+const STEP = { lag: 0.10, dur: 0.14, lift: 0.04, reach: 0.22 }, _fw = new THREE.Vector3(), _fk = new THREE.Vector3();
+function footSteps(R, on, dt) {
+  const B = R.bones; if (!B.footL || !B.footR || !R.rt || !R.rt.solveTwoBone) return;
+  if (!on) { bm.steps = null; return; } const st = bm.steps || (bm.steps = { L: null, R: null });
+  for (const s of ['L', 'R']) { const ft = B['foot' + s], want = ft.getWorldPosition(new THREE.Vector3()), o = st[s === 'L' ? 'R' : 'L']; let f = st[s];
+    if (!f) { st[s] = { p: want.clone(), from: null, t: 0 }; continue; }
+    if (f.from) { f.t += dt / STEP.dur; const u = Math.min(1, f.t); f.p.copy(f.from).lerp(want, u); f.p.z += Math.sin(Math.PI * u) * STEP.lift; if (u >= 1) { f.from = null; f.p.copy(want); } }
+    else { const lag = Math.hypot(f.p.x - want.x, f.p.y - want.y);
+      if (lag > STEP.reach) { const k = STEP.reach / lag; f.p.x = want.x + (f.p.x - want.x) * k; f.p.y = want.y + (f.p.y - want.y) * k; } // never stretched past his reach
+      if (lag > STEP.lag && (!(o && o.from) || lag > 0.75 * STEP.reach)) { f.from = f.p.clone(); f.t = 0; } } // a quick shuffle: both feet in the air when one is near his reach
+    if (f.p.distanceTo(want) < 1e-4) continue; // where the pose has it already
+    const pole = B['shin' + s].getWorldPosition(_fk).sub(B['thigh' + s].getWorldPosition(_fw)).clone();
+    R.rt.solveTwoBone(B['thigh' + s], B['shin' + s], ft, f.p, pole); } }
 // the stroke's pace (Nelson 2026-10-24: "hitting a shot seems to slow down, then play really late"): the backlift (cover_drive's opening)
 // rose at 0.6x to 0.35 s and held there until the swing; the stroke clip then jumped to tc - 0.35 and played that over the swing's
 // 0.2 s (1.8x), then 1.0x after the contact. Now the backlift reaches its top at the swing the ball asks for (at most the clip's own
 // pace), the downswing runs from where the backlift is to the contact frame at one rate, and the follow-through eases back to 1.0x over
 // FOLLOW_EASE s. BACKLIFT_TOP: the batting paw's highest point before contact in each clip (clip s; scratch FK of scout_clips_cricket.glb)
 const BACKLIFT_TOP = { cover_drive: 0.533, straight: 0.533, ondrive: 0.5, pull: 0.533, cut: 0.533, fdef: 0.467, bdef: 0.267, slog: 0.5, hook: 0.533, bpunch: 0.367, flick: 0.367, glance: 0.5, latecut: 0.667 };
-const FOLLOW_EASE = 0.25, SHIFT_MAX = 0.45; // the follow-through's ease to the clip's pace (s); the most the root moves toward the contact (m, the Smash cap)
+const FOLLOW_EASE = 0.25, SHIFT_MAX = 0.45, SHIFT_SPEED = 3.5; // the follow-through's ease to the clip's pace (s); the most the root moves toward the contact (m, the Smash cap)
 const downFrom = (clip, tc) => Math.min(tc - 0.2, Math.max(tc - 0.4, BACKLIFT_TOP[clip] ?? tc - 0.3)); // a downswing of 0.2 to 0.4 s of clip
 // how far (m) the batter's feet or bat reach past the line STUMP_CLEAR in front of the stumps, near the stumps (0 when clear). Three's
 // y is minus the sim's y, so the batting stumps' face is at y = -stumpsY and the bowler's side is +y
@@ -301,7 +319,10 @@ function updateBatter(G, S, C, dt) {
     // of the way on the stroke's first frame, a 0.25 m jump), at most SHIFT_MAX; the arms' warp reaches the rest
     if (cr && cm.contact_point_gltf) { placeRabbit(batter, stance, heading); batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp);
       const tgt = t3(cr.x, cr.y, 0), k = Math.min(1, Math.max(0, (time - s0) / Math.max(0.01, tc - 0.05 - s0))), u = k * k * (3 - 2 * k);
-      let sx = tgt.x - _cp.x, sy = tgt.y - _cp.y; const sl = Math.hypot(sx, sy); if (sl > SHIFT_MAX) { sx *= SHIFT_MAX / sl; sy *= SHIFT_MAX / sl; } x += sx * u; y += sy * u; }
+      let sx = tgt.x - _cp.x, sy = tgt.y - _cp.y; const sl = Math.hypot(sx, sy); if (sl > SHIFT_MAX) { sx *= SHIFT_MAX / sl; sy *= SHIFT_MAX / sl; }
+      // at most SHIFT_SPEED (an early or late swing plays the downswing fast and the step went with it: 0.14 m in one frame, 9 m/s)
+      if (bm.shiftSw !== sw) { bm.shiftSw = sw; bm.shiftAt = [0, 0]; } const wx = sx * u - bm.shiftAt[0], wy = sy * u - bm.shiftAt[1], wl = Math.hypot(wx, wy), cap = SHIFT_SPEED * Math.max(dt, 1 / 240);
+      if (wl > cap) { bm.shiftAt[0] += wx * cap / wl; bm.shiftAt[1] += wy * cap / wl; } else { bm.shiftAt[0] += wx; bm.shiftAt[1] += wy; } x += bm.shiftAt[0]; y += bm.shiftAt[1]; }
   } else if (b.leave && hasClip(batter, 'leave')) { const ev = (meta.clips.leave.events || {}).ball_passes || { time: 0.63 }, P = G.predFor(b.hx), pass = P && P.cross ? P.cross.tick : b.leave.tick + 0.5 * hz;
     clip = 'leave'; time = Math.max(0, ev.time + (S.tick - pass) / hz); }
   else if (!S.hit && S.tick >= S.releaseTick - 0.15 * hz && S.phase !== 'done' && !b.leave) { // the backlift as the bowler lets go, at the top when the swing is due
@@ -335,6 +356,7 @@ function updateBatter(G, S, C, dt) {
   const need = stumpOverlap(C), rate = need > bm.push ? 2.5 : 1.0, stepMax = rate * Math.max(dt, 1 / 120); // need: measured where the clip put him, before any push
   bm.push += Math.max(-stepMax, Math.min(stepMax, need - bm.push)); bm.push = Math.max(bm.push, need > 0 ? stumpOverlap(C, 0.10) : 0); // through the stumps themselves: never, not for one frame
   if (bm.push > 0.0005) { y += bm.push; placeRabbit(batter, { x, y, z: 0 }, heading); bm.pos = { x, y }; animate(batter, 0, { clip, time, contact, warp, look: sw || own ? null : look }); }
+  if (bm.stepS !== S) { bm.stepS = S; bm.steps = null; } footSteps(batter, !sw && !own && S.phase !== 'done' && (clip === 'bat_stance' || clip === 'cover_drive'), dt); // the stance and the backlift step, never slide
   window.__batterDbg = { clip, time, warp, cur: batter.cur, gram: sw && sw.gram, swingTick: sw && sw.tick, tick: S.tick, stumpPush: +bm.push.toFixed(3) };
   const R0 = S.phase === 'done' && S.result; faceMood(batter, dt, R0 && R0.out ? 'sad' : R0 && R0.runs >= 4 ? 'happy' : S.phase === 'runup' || S.phase === 'flight' ? 'focus' : null);
 }
