@@ -198,6 +198,10 @@ The five planned opponents from `DEPTH.md` section 6. Each has a build, a fur co
 - **After a point won:** `serve` as a shadow serve, poker face. **After an error:** `groan`, slow (0.7x), sad. **After your winner:** `idle`, sad.
 - **Line:** "Hits the first ball hard and the next one harder. The headphones come off at the last moment."
 
+### Ladder
+
+Measured with `tools/difficulty/ladder.js` (DIFFICULTY.md, "The opponent ladder"): a good player at Light wins 47-49 percent of points against Roger, Rafa and Serena (the Elites 39-49), 64 percent against John and 58 against Naomi (the Advanced 58-68).
+
 ### New data fields
 
 - `calls: false`: the opponent has no recorded umpire calls yet. `smash/audio.js` still calls the score and Scout's name, and leaves out theirs (no "Advantage Fluffderer", no "Game, Fluffderer"). The five need 25 Chatterbox clips each across the five venue sprites (`art/sound/tools/make_calls_chatterbox.py`); then remove the flag.

@@ -78,6 +78,30 @@ Smash (`smash/tutorial.js`, 8 steps): move, timing, aim, serve, split step, dive
 
 Sixes (`src/ui/firstmatch.js`, 7 steps): footwork, timing, aim, leave, running, an over, the Daily card. Each teaches one thing. The card and the ghosts keep clear of the bowler's corridor (unchanged).
 
+## The opponent ladder (2026-10-29, the depth cast)
+
+`node tools/difficulty/ladder.js` (6 good players at Light, 24 points each, on hard, clay and grass; the share of points Scout wins). The five new opponents are placed by it: an Advanced opponent is never as hard as the easiest Elite, and an Elite never as easy as the hardest Advanced. Samples of 144 points a court: about 4 points of noise. The 17 curves are unchanged and all pass (`node tools/difficulty/check.js`).
+
+| Opponent | Tier | Hard | Clay | Grass | Mean |
+|---|---|---|---|---|---|
+| Tim Henmunch | Beginner | 90% | 81% | 92% | 88% |
+| Lleyton Chewitt | Intermediate | 69% | 67% | 67% | 68% |
+| Bjorn Boing | Intermediate | 73% | 58% | 65% | 65% |
+| Andy Furry | Advanced | 72% | 68% | 65% | 68% |
+| **John McBunroe** | Advanced | 63% | 70% | 58% | 64% |
+| Martina Netratilova | Advanced | 67% | 63% | 58% | 62% |
+| Novak Jogovic | Advanced | 66% | 52% | 67% | 61% |
+| **Naomi Oatsaka** | Advanced | 59% | 63% | 53% | 58% |
+| **Roger Fluffderer** | Elite | 44% | 63% | 41% | 49% |
+| **Rafa Nadill** | Elite | 44% | 38% | 61% | 48% |
+| Pete Hopras | Elite | 51% | 55% | 37% | 48% |
+| **Serena Willyams** | Elite | 55% | 51% | 37% | 47% |
+| Steffi Grass | Elite | 45% | 40% | 33% | 39% |
+
+- Naomi Oatsaka's first numbers (err 2.6, depthErr 1.1, timing 14 ms) made her the easiest Advanced opponent (69 percent), easier than both Intermediates. Now err 2.2, depthErr 1.0, timing 12 ms: the hardest Advanced, still well clear of the Elites.
+- Each one's court shows in the table: Rafa Nadill is hardest on clay (38 percent), Roger Fluffderer and Serena Willyams on grass (41 and 37), John McBunroe on grass (58).
+- Steffi Grass stays the hardest opponent, so SM5 and SM10 (measured against her) still describe the top.
+
 ## Decisions for Nelson
 
 - **The first Daily at Hints against an Elite opponent.** A first-go player wins nothing against Pete Hopras or Steffi Grass at either helper, and the Daily is the main button. The helpers cannot fix that and keep the top hard. Options: offer Coach as the Daily helper until the player finishes the guided match or wins a match (Coach and Hints share the Assisted board), or point a brand-new player to the guided match before the Daily. Not changed: the Daily's default helper (Hints) is your call of 2026-10-22.
