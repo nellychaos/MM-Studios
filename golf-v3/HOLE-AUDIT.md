@@ -22,7 +22,7 @@ Brief from Nelson: mix it up, don't overdo it. So only the clear straight slogs 
 ## Saltmarsh (links)
 | Hole | Par | Len | Score | Notes |
 |---|---|---|---|---|
-| sm1 Sea Gate | 4 | ~318 | 2 | Straight opener, pots at 210 m. Candidate next (Redan-style green would suit). |
+| **sm1 Sea Gate** | 4 | 318→314 | 2→4 | Was a straight opener. **Redesigned (v5c) with a bend left and a Redan green.** |
 | sm2 Marram | 3 | ~148 | 3 | Short, falls right. Candidate for a Biarritz green. |
 | sm3 The Spit | 5 | ~470 | 3 | Marsh down the right, long. Candidate: shorten, angle the green onto the point. |
 | sm4 Lighthouse | 4 | ~332 | 4 | Dogleg right with a corner cut. Keep. |
@@ -35,7 +35,7 @@ Brief from Nelson: mix it up, don't overdo it. So only the clear straight slogs 
 ## Heron Pines (heathland)
 | Hole | Par | Len | Score | Notes |
 |---|---|---|---|---|
-| hp1 First Pines | 4 | ~326 | 2 | Wide straight opener. Acceptable as an opener; candidate next (heather carry + angled green). |
+| **hp1 First Pines** | 4 | 326→323 | 2→3 | Was a wide straight opener. **Redesigned (v5c): heather carry, angled green, still an easy opener.** |
 | hp2 Heron Pond | 3 | ~140 | 4 | Carry the pond. Keep. |
 | **hp3 The Chute** | 4 | 352→327 | 1→4 | Was a straight pine corridor. **Redesigned as a tight dogleg right.** |
 | hp4 Heather Bowl | 5 | ~510 | 3 | Heather cross-band, long. Candidate later (shorten). |
@@ -52,11 +52,12 @@ Brief from Nelson: mix it up, don't overdo it. So only the clear straight slogs 
 - **sm7 Kettle (par 4, 281 m):** a drivable short four. The direct line carries a waste area to a narrow right-hand tongue of fairway, with a kettle of pots in front of the green. The safe line swings left and leaves a pitch over the pots.
 - **sm6 Long Dunes (par 5, 462 m):** a cape hole. Over a dune ridge, then a tidal inlet bites into the inside of a left-hand bend. Go at the punchbowl green in two over the inlet, or lay up right by the waste.
 
+- **sm1 Sea Gate (par 4, 314 m, v5c):** two pots split the landing zone at 206 to 218 m (left of them is the short line, right is safe). The fairway narrows to 22 m and bends left to a Redan green: long axis from front right to back left, falling away to the back left, with a shoulder front right to feed the ball in and a deep pot front left. Solver 4.31, 2 of 16 birdies.
+- **hp1 First Pines (par 4, 323 m, v5c):** an easy opener with a question. A short heather band to carry from the tee (60 to 80 m, only a topped shot finds it), the fairway drifts right past the sandy waste and a small pine clump in the left rough, and the green is angled front left to back right behind a front-left bunker, with a tier and a back-right bunker. Solver 4.06, 3 of 16 birdies.
+
 ## Consider next, after more testing
-1. sm1 Sea Gate: angle it and give it a Redan green (front-right to back-left).
-2. hp1 First Pines: a heather carry and an angled green, keeping it an easy opener.
-3. sm2 Marram: a Biarritz swale through the green.
-4. hp4 Heather Bowl and sm3 The Spit: shorten both by 30-40 m so they're reachable gambles.
-5. home and longwater: tighten the second-shot zones.
+1. sm2 Marram: a Biarritz swale through the green.
+2. hp4 Heather Bowl and sm3 The Spit: shorten both by 30-40 m so they're reachable gambles.
+3. home and longwater: tighten the second-shot zones.
 
 Test change: the par-4 length floor in test.js went from 290 to 270 m so that Kettle can be a drivable par 4.
