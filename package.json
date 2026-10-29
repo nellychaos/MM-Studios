@@ -19,7 +19,8 @@
     "fuzz:full": "node tools/regress/fuzz.mjs --full",
     "difficulty": "node tools/difficulty/run.js",
     "test:consistency-ui": "node tools/consistency_ui.test.mjs",
-    "test:social-ui": "node tools/social_ui.test.mjs"
+    "test:social-ui": "node tools/social_ui.test.mjs",
+    "nightly": "node tools/regress/nightly.mjs"
   },
   "dependencies": {
     "@resvg/resvg-js": "2.6.2",
