@@ -255,39 +255,128 @@
     return { refresh: draw };
   }
 
-  // ---- result card (Matchday): the kicker with a close button, the headline, the game's score panel (o.panel), the streak and the
-  // board, the percentile line, then Share (the one orange action) and two quiet buttons ----
+  // ---- the shared words (CONSISTENCY.md): one word for one thing in every game. The games use these for their own buttons too ----
+  const WORDS = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings',
+    howto: 'How to play', paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', report: 'Report a problem',
+    copied: 'Copied. Paste it into your report.', helper: 'Helper' };
+
+  // ---- the result card (Matchday): every result in every game, the daily and the rest. The kicker with a close button, the headline,
+  // the game's score panel, a meta line, then one orange action (o.cta) and up to two quiet ones (o.quiet). o.before: a node or trusted
+  // markup above the card (a tour stop's stars). Buttons: { label, icon, attrs (trusted; default data-cta / data-q), onClick } ----
+  function resultCard(mount, o) {
+    const q = (o.quiet || []).slice(0, 2), meta = o.meta || [];
+    mount.innerHTML = '';
+    if (o.before) mount.append(typeof o.before === 'string' ? el(`<div>${o.before}</div>`) : o.before);
+    const col = el(`<div class="mms mms-col mms-res" data-game="${esc(o.game)}" data-core="result">
+      <div class="mms-res__hd"><p class="mms-kicker">${esc(o.kicker || '')}</p><button class="mms-x" data-home aria-label="${WORDS.menu}">${icon('close')}</button></div>
+      <section class="mms-res__body" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">
+        <h1 class="mms-res__h" tabindex="-1">${esc(o.head || '')}</h1>
+        <div data-panel></div>
+        ${o.sr ? `<p class="mms-sr">${esc(o.sr)}</p>` : ''}
+        <div class="mms-res__meta" data-meta><span class="mms-kicker">${esc(meta[0] || '')}</span><span class="mms-kicker">${esc(meta[1] || '')}</span></div>
+        <div data-extra hidden></div></section>
+      <div class="mms-res__acts"><button class="mms-cta" ${o.cta.attrs || 'data-cta'}>${icon(o.cta.icon || 'again')}${esc(o.cta.label)}</button>
+        ${q.length ? `<div class="mms-duo">${q.map((b, i) => `<button class="mms-qb" ${b.attrs || `data-q="${i}"`}>${b.icon ? icon(b.icon) : ''}${esc(b.label)}</button>`).join('')}</div>` : ''}</div></div>`);
+    mount.append(col);
+    const panel = col.querySelector('[data-panel]'), acts = col.querySelectorAll('.mms-res__acts button');
+    if (typeof o.panel === 'function') o.panel(panel); else if (typeof o.panel === 'string') panel.innerHTML = o.panel; else if (o.panel) panel.append(o.panel);
+    if (o.cta.onClick) acts[0].onclick = () => o.cta.onClick();
+    q.forEach((b, i) => { if (b.onClick) acts[i + 1].onclick = () => b.onClick(); });
+    col.querySelector('[data-home]').onclick = () => o.onHome && o.onHome();
+    const [left, right] = col.querySelectorAll('[data-meta] .mms-kicker');
+    return { el: col, panel, extra: col.querySelector('[data-extra]'), left, right, cta: acts[0] };
+  }
+
+  // ---- the daily result: the result card with the streaks, the board and the percentile line, Share as the one orange action,
+  // then Boards and Play again ----
   function result(mount, o) {
     const g = G.get(o.game), rec = o.rec, store = o.store, conn = o.conn || (store && store.conn), key = rec.key, T = G.today(g.id, key);
     const head = o.head || (g.headline ? g.headline(rec) : g.summary(rec)), sub = g.subline ? g.subline(rec) : ''; // o.head: the game's verdict when its panel carries the score
-    mount.innerHTML = '';
-    const col = el(`<div class="mms mms-col mms-res" data-game="${g.id}">
-      <div class="mms-res__hd"><p class="mms-kicker">${esc(T.label)}${DOT}No. ${rec.no}${DOT}${o.practice ? 'Practice' : 'Final'}</p><button class="mms-x" data-home aria-label="Menu">${icon('close')}</button></div>
-      <section class="mms-res__body" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">
-        <h1 class="mms-res__h" tabindex="-1">${esc(head)}</h1>
-        <div data-panel></div>
-        ${g.stripText ? `<p class="mms-sr">${esc(g.stripText(rec))}</p>` : ''}
-        <div class="mms-res__meta" data-meta></div>
-        <div data-pl></div><p class="mms-pline__text mms-res__club" data-club hidden></p></section>
-      <div class="mms-res__acts"><button class="mms-cta" data-share>${icon('share')}${o.practice ? 'Share the ranked result' : 'Share'}</button>
-        <div class="mms-duo"><button class="mms-qb" data-board>${icon('boards')}Board</button><button class="mms-qb" data-again>${icon('again')}Again</button></div></div></div>`);
-    mount.append(col);
-    const panel = col.querySelector('[data-panel]');
+    let res = null;
+    const card = resultCard(mount, { game: g.id, kicker: `${T.label}${DOT}No. ${rec.no}${DOT}${o.practice ? 'Practice' : 'Final'}`, head, sr: g.stripText ? g.stripText(rec) : '', before: o.before,
+      cta: { label: o.practice ? 'Share the ranked result' : WORDS.share, icon: 'share', attrs: 'data-share', onClick: () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url }); } },
+      quiet: [{ label: WORDS.boards, icon: 'boards', attrs: 'data-board', onClick: () => o.onBoard && o.onBoard() }, { label: WORDS.again, icon: 'again', attrs: 'data-again', onClick: () => o.onAgain && o.onAgain() }],
+      onHome: o.onHome });
+    const col = card.el, panel = card.panel;
     if (o.panel) o.panel(panel, rec); else panel.append(el(`<div style="display:flex;flex-direction:column;gap:8px"><p class="mms-p">${esc([sub, g.context(rec)].filter(Boolean).join(DOT))}</p><p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p></div>`));
+    card.extra.hidden = false; card.extra.style.display = 'contents';
+    card.extra.innerHTML = '<div data-pl></div><p class="mms-pline__text mms-res__club" data-club hidden></p>';
     const pl = pline(o.practice ? { status: 'practice' } : undefined, conn); col.querySelector('[data-pl]').append(pl);
     if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice. The board keeps your ranked go.';
-    const meta = col.querySelector('[data-meta]'), today = M.dateKey(), left = el('<span class="mms-kicker"></span>'), right = el('<span class="mms-kicker"></span>'); meta.append(left, right);
+    const today = M.dateKey(), left = card.left, right = card.right;
     left.textContent = `Day streak ${store ? store.streak(today) : 0}${DOT}MM Studios ${M.studioStreak(conn ? conn.backend : M.browserBackend(), today)}`;
     if (o.metaRight) right.textContent = o.metaRight;
-    let res = null;
     // the club line: the best open-club rank of a verified result ("3rd in r/Cricket today", CLUBS.md)
     const clubLine = r => { const c = r && r.status === 'verified' ? M.clubs.best(r) : null, n = col.querySelector('[data-club]'); n.hidden = !c; if (c) n.innerHTML = `${icon('flag')}<span><b>${esc(M.clubs.line(c))}</b>${DOT}${esc(plural(c.total, 'player'))}</span>`; };
     if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); clubLine(r); if (r && r.division && r.counted !== false) right.textContent = `${r.division[0].toUpperCase() + r.division.slice(1)} board`; }); else if (!o.practice) pl.set(null);
-    on(col, '[data-share]', 'click', () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url }); });
-    on(col, '[data-board]', 'click', () => o.onBoard && o.onBoard());
-    on(col, '[data-again]', 'click', () => o.onAgain && o.onAgain());
-    on(col, '[data-home]', 'click', () => o.onHome && o.onHome());
     return { el: col, panel };
+  }
+
+  // ---- the pause sheet (every game): where the match stands, Resume as the one orange action, Settings and How to play, then Leave.
+  // Leaving a ranked go asks twice and says it counts as it stands (o.ranked, o.standing). o.onClose(v): v is 'resume' (Resume, Close,
+  // Escape or a tap outside count as resume too: v is undefined), 'nav' (Settings or How to play) or 'quit' ----
+  function pause(o) {
+    const s = sheet({ title: WORDS.paused, onClose: v => o.onClose && o.onClose(v), body: (b, close) => {
+      b.innerHTML = `${o.where ? `<p class="mms-kicker" style="color:var(--mms-ink-2)" data-where>${esc(o.where)}</p>` : ''}
+        <button class="mms-cta" data-resume>${icon('play')}${WORDS.resume}</button>
+        <div class="mms-duo">${qb(WORDS.settings, 'gear', 'data-set')}${qb(WORDS.howto, 'help', 'data-help')}</div>
+        ${qb(WORDS.leave, '', 'data-quit', 'mms-qb--ghost')}<p class="mms-hint" data-note style="text-align:center" hidden></p>`;
+      b.querySelector('[data-resume]').onclick = () => close('resume');
+      b.querySelector('[data-set]').onclick = () => { close('nav'); if (o.onSettings) o.onSettings(); };
+      b.querySelector('[data-help]').onclick = () => { close('nav'); if (o.onHelp) o.onHelp(); };
+      const q = b.querySelector('[data-quit]');
+      q.onclick = () => {
+        if (o.ranked && q.dataset.sure !== '1') { q.dataset.sure = '1'; q.textContent = WORDS.leaveSure; q.classList.replace('mms-qb--ghost', 'mms-qb--danger'); const n = b.querySelector('[data-note]'); n.hidden = false; n.textContent = `Your ranked go counts as it stands: ${o.standing || ''}.`; return; }
+        close('quit'); if (o.onLeave) o.onLeave();
+      };
+    } });
+    s.el.dataset.core = 'pause';
+    return s;
+  }
+
+  // ---- How to play (every game): the header with the Touch and Desktop choice, the game's drawn cards (o.cards(mode) gives
+  // howCards items), then the game's own block (o.after(box, mode)). The choice redraws the cards here; o.onMode(mode) keeps it ----
+  function howto(mount, o) {
+    let mode = o.mode === 'keys' ? 'keys' : 'touch';
+    const col = el('<div class="mms-col" data-core="howto" style="width:100%"></div>'), bar = appbar({ title: WORDS.howto, onBack: o.onBack });
+    const seg = segmented({ label: 'Controls', items: [{ id: 'touch', label: 'Touch' }, { id: 'keys', label: 'Desktop' }], value: mode, onChange: m => { mode = m; draw(); if (o.onMode) o.onMode(m); } });
+    seg.classList.add('mms-tabs--sm'); seg.addEventListener('keydown', e => { if (/^Arrow/.test(e.key)) e.stopPropagation(); }); // the arrows are handled here; a game's own roving keys must not move twice
+    bar.append(seg);
+    const body = el('<div class="mms-col" style="width:100%" data-howbody></div>');
+    function draw() {
+      body.innerHTML = howCards(o.cards(mode));
+      if (o.after) { const box = el('<div class="mms-col" style="width:100%" data-howafter></div>'); body.append(box); o.after(box, mode); if (!box.childNodes.length) box.remove(); }
+    }
+    draw(); col.append(bar, body); mount.innerHTML = ''; mount.append(col);
+    return { el: col, get mode() { return mode; } };
+  }
+
+  // ---- the settings panel (the You tab, every game), in one order: Play (the game's rows), Sound (the game's sound rows, as given),
+  // Access (the three core switches), More (How to play, the game's lab, Your player, Clubs, Report a problem), then the publisher line
+  // and the build. The core binds its own rows; the game binds the rows it passed. o.onChange() redraws; o.onAccess(P) gets the new
+  // access settings; o.report() gives the problem report text (or a promise of it) ----
+  function settings(mount, o) {
+    const conn = o.conn, api = !!conn && !conn.noApi, AC = M.access, A = AC ? AC.init() : null;
+    const sect = (t, items) => { const it = (items || []).filter(Boolean); return it.length ? `<p class="mms-sect">${esc(t)}</p>${rows(it)}` : ''; };
+    const acc = (k, t, ic, on) => ({ icon: ic, title: t, value: A.chosen[k] ? '' : 'Auto', html: switchHtml(on, t, `data-acc="${k}"`) });
+    const col = el(`<div class="mms-col" data-core="settings" style="width:100%">${sect('Play', o.play)}${sect('Sound', o.sound)}
+      ${A ? sect('Access', [acc('motion', 'Reduce motion', 'motion', A.reduceMotion), acc('text', 'Larger text', 'text', A.largeText), acc('contrast', 'High-contrast HUD', 'contrast', A.highContrast)]) : ''}
+      ${sect('More', [{ icon: 'help', title: WORDS.howto, attrs: 'data-go="howto"' }, o.lab ? { icon: 'lab', title: o.lab.title, attrs: 'data-go="lab"' } : null,
+        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? clubsRow(conn, 'data-go="clubs"') : null, { icon: 'report', title: WORDS.report, value: 'Copy details', attrs: 'data-go="report"' }])}
+      ${foot(o.foot || [])}</div>`);
+    mount.innerHTML = ''; mount.append(col);
+    const changed = sel => { if (o.onChange) o.onChange(); root.requestAnimationFrame(() => { const n = doc.querySelector(`[data-core="settings"] ${sel}`); if (n) n.focus({ preventScroll: true }); }); }; // the focus stays on the same control
+    on(col, '[data-acc]', 'click', (e, t) => { const k = t.dataset.acc, now = AC.init(), cur = { motion: now.reduceMotion, text: now.largeText, contrast: now.highContrast }[k];
+      AC.set(null, k, !cur); const P = AC.init(); if (o.onAccess) o.onAccess(P); changed(`[data-acc="${k}"]`); });
+    on(col, '[data-go]', 'click', async (e, t) => {
+      const g = t.dataset.go;
+      if (g === 'howto' && o.onHowto) o.onHowto();
+      else if (g === 'lab' && o.lab) o.lab.onClick();
+      else if (g === 'me') account(conn, { onChange: o.onChange });
+      else if (g === 'clubs') clubPicker(conn, { sport: o.sport, onClose: o.onChange }); // the open clubs (CLUBS.md)
+      else if (g === 'report') { let text = ''; try { text = o.report ? await o.report() : ''; } catch (err) { text = ''; } copy(text || root.location.href, WORDS.copied); }
+    });
+    return col;
   }
 
   // ---- boards: Today (with "Your clubs" under it), Clubs, Friends, Week ----
@@ -598,5 +687,6 @@
   }
 
   root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
-    appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS, ladder, achievements, locker, earned };
+    appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS,
+    WORDS, resultCard, pause, howto, settings, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);
