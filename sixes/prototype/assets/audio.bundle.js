@@ -77,13 +77,13 @@ var ScoutAudio = (() => {
     const CALLS = { subcontinent: "kolkata", english: "nw8", aussie: "mcg", village: "nw8", bridgetown: "mcg" };
     if (E) {
       E.add({
-        bat_drive: { files: Array.from({ length: 6 }, (_, i) => `bat_willow_${i}.m4a`), pri: 0 },
+        bat_drive: { files: Array.from({ length: 6 }, (_, i) => `bat_willow_${i}.m4a`), pri: 0, gain: 1.16 },
         // a real willow bat and leather ball (LICENSES.md), six takes
         stumps_rattle: { files: ["stumps_0.m4a", "stumps_3.m4a", "stumps_4.m4a", "stumps_5.m4a", "stumps_6.m4a", "stumps_7.m4a"], pri: 0 },
         ground_bed: { files: ["ground_bed.m4a"], bus: "crowd", pri: 1 },
         crowd_cricket_bed: sh("crowd_cricket_bed", 0, "crowd"),
         crowd_swell: sh("crowd_swell", 2, "crowd", 2),
-        bat_block: { files: ["bat_block_0.m4a", "bat_block_1.m4a", "bat_block_2.m4a", "bat_block_3.m4a"], pri: 0 },
+        bat_block: { files: ["bat_block_0.m4a", "bat_block_1.m4a", "bat_block_2.m4a", "bat_block_3.m4a"], pri: 0, gain: 1.16 },
         stumps: { files: ["stumps_0.m4a", "stumps_1.m4a", "stumps_2.m4a"], pri: 0 },
         crowd_cheer: sh("crowd_cheer", 2, "crowd"),
         crowd_gasp: sh("crowd_gasp", 1, "crowd"),
@@ -99,7 +99,7 @@ var ScoutAudio = (() => {
         music_menu: { files: ["music_menu.m4a"], shared: true, bus: "music", pri: 3 }
       });
       for (const g of new Set(Object.values(CALLS))) E.sprite("calls_" + g, { file: "calls/" + g, bus: "calls", pri: 0, lazy: true });
-      E.trim("crowd", 0.24);
+      E.trim("crowd", 0.295);
       E.bed(CROWD_BED);
       if (!quietUrl) E.unlockOn(window);
     }

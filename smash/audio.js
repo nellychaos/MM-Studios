@@ -46,14 +46,14 @@
       court_match: { files: ['court_match.m4a'], bus: 'crowd', pri: 1, lazy: true }, court_clay: { files: ['court_clay.m4a'], bus: 'crowd', pri: 1, lazy: true },
       crowd_cheer: sh('crowd_cheer', 2), // no applause clips: applause is the bed's swell (crowd_clap); the code layer covers the first seconds
       crowd_ooh: sh('crowd_ooh', 4), crowd_gasp: sh('crowd_gasp', 1), crowd_groan: sh('crowd_groan', 3), crowd_settle: sh('crowd_settle', 1),
-      hit_flat: { files: F('hit_flat', 6), pri: 2 }, hit_drive: { files: F('hit_drive', 4), pri: 2 }, hit_slice: { files: F('hit_slice', 4), pri: 2 },
-      hit_volley: { files: F('hit_volley', 12), pri: 2 }, hit_serve: { files: F('hit_serve', 5), pri: 2 }, hit_smash: { files: F('hit_smash', 1), pri: 2 }, hit_frame: { files: F('hit_frame', 2), pri: 2 },
+      hit_flat: { files: F('hit_flat', 6), pri: 2, gain: 1.16 }, hit_drive: { files: F('hit_drive', 4), pri: 2, gain: 1.16 }, hit_slice: { files: F('hit_slice', 4), pri: 2, gain: 1.16 },
+      hit_volley: { files: F('hit_volley', 12), pri: 2, gain: 1.16 }, hit_serve: { files: F('hit_serve', 5), pri: 2, gain: 1.16 }, hit_smash: { files: F('hit_smash', 1), pri: 2, gain: 1.16 }, hit_frame: { files: F('hit_frame', 2), pri: 2 },
       step_hard: { files: F('step_hard', 3), pri: 2 }, step_clay: { files: F('step_clay', 3), pri: 2 }, step_grass: { files: F('step_grass', 3), pri: 2 }, step_carpet: { files: F('step_carpet', 3), pri: 2 },
       bounce_hard: { files: F('bounce_hard', 8), pri: 2 }, bounce_grass: { files: F('bounce_grass', 4), pri: 2 }, net: { files: F('net', 3), pri: 2 },
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 0.5 } // the title screen needs it first
     };
     E.add(bank);
-    E.trim('crowd', 0.26); // broadcast distance: a far, soft murmur under the ball (-12 dB)
+    E.trim('crowd', 0.285); // broadcast distance: a murmur under the ball (-11 dB)
     for (const v of Object.keys(VENUES)) E.sprite('calls_' + v, { file: 'calls/' + v, bus: 'calls', pri: 0, lazy: true });
     const S = E.synth;
     let quietNext = false, venue = 'hard', stingAt = -1e9, menuT = 0;

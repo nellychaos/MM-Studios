@@ -35,3 +35,14 @@ No new sources. Every file below comes from Freesound sources already listed abo
 ## v4 changes (checked 2026-10-29)
 
 No new sources. Every crowd and bed file is re-processed from the same cuts with `art/sound/tools/distance_v4.py`: a fast compressor to soften transients, then a steeper low-pass (cricket 1.7 kHz, tennis 2 kHz, shared crowd 1.85 kHz), a gentle high shelf and a wider room echo. Every file was checked again with faster-whisper (small), and none has intelligible speech.
+
+## v5 changes (checked 2026-10-29)
+
+No new sources. v4 is undone. Crowd and bed files go back to the v3 chain with small tweaks, applied by `art/sound/tools/distance_v5.py`:
+- High cut at 2.2 kHz for the cricket beds, and 2.3 kHz for the tennis and shared files.
+- Very light peak softening (ratio 1.6 above -10 dB), on the cricket beds only.
+- Same reverb as v3.
+
+The strike takes (Smash hits, Sixes willow and block) get +1.8 dB of presence around 3.2 kHz with their peaks kept where they were, via `art/sound/tools/presence_v5.sh`. In the game banks they play +1.3 dB louder.
+
+Every file was checked again with faster-whisper (small), and none has intelligible speech.
