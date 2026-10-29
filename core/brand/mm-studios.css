@@ -44,6 +44,7 @@
 /* each game's own colour marks its chips and tiles; it never colours headings or the main action */
 [data-game='sixes'] { --mms-game: #196B8E; }
 [data-game='smash'] { --mms-game: #6CBFA0; }
+[data-game='golf3'] { --mms-game: #5A9B44; }
 
 .mms, .mms * { box-sizing: border-box; }
 .mms { font: 400 15px/1.45 var(--mms-font-ui); color: var(--mms-ink); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
