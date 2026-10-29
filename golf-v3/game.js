@@ -111,7 +111,7 @@ function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp
 const club = () => SIM.CLUBS.find(c => c.id === G.club), lie = () => H().surf(G.st.ball[0], G.st.ball[1]), distPin = () => Math.hypot(H().cup[0] - G.st.ball[0], H().cup[1] - G.st.ball[1]);
 const SW = { tee: '#6FB455', fairway: '#5A9B44', semi: '#4F8B3C', rough: '#3F7D35', fescue: '#B3A766', fringe: '#73AE55', green: '#7DC462', bunker: '#E9DAA9', pot: '#D4C08A', waste: '#C3B289', path: '#A9A397' };
 function hud() { const h = H(), c = club(), L = lie(), S = SIM.SURF[L] || {}, tp = G.res.reduce((a, r) => a + r, 0) + (G.st ? 0 : 0);
-  $('hNo').textContent = G.hi + 1; $('hName').textContent = h.name; $('hSub').textContent = `Par ${h.par} · ${fD(h.length)}`;
+  $('hNo').textContent = G.hi + 1; $('hName').textContent = h.name; $('hSub').textContent = `Par ${h.par} · ${fD(h.length)}` + (h.pin ? ` · ${h.pin.name}` : '');
   $('hStroke').textContent = G.st.done ? PL(G.st.strokes, 'shot') : `Shot ${G.st.strokes + 1}`; $('hTot').textContent = tp ? (tp > 0 ? '+' : '') + tp : 'E';
   const w = G.windInfo || { v: [0, 0], mph: 0 }, rel = Math.atan2(w.v[0], w.v[1]) * 180 / Math.PI - (G.mode === 'overview' || G.mode === 'map' ? 0 : G.aim);
   $('wArrow').style.transform = `rotate(${rel}deg)`; $('wTxt').textContent = Math.round(Math.hypot(...w.v) * MPH);
@@ -382,7 +382,14 @@ $('bMap').onclick = () => { if (G.mode === 'map') { mzSet(0); mode(G.prevMode); 
 // ---------- v5c: top-down green zoom in the map view. Wheel, pinch or double-tap zoom toward the green; one finger pans (kept over the green);
 // a tap places the target; double-tap or the icon button returns. Only listens in map mode, so it never touches the swing drag (aim and putt only).
 G.mz = { k: 0, tk: 0, c: null };
-const mzLand = mkLine('#FFFFFF', .95), mzRoll = mkLine('#FFFFFF', .9); mzLand.renderOrder = mzRoll.renderOrder = 9; world.scene.add(mzLand, mzRoll);
+// v5d: the landing mark and rollout are solid shapes (white over a dark edge), drawn above the target ring and sized to the zoom, so they read when zoomed out
+const mzM = (c, o, ro) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
+const mzLand = new THREE.Group(); { for (const [a, b, c, o, ro] of [[.5, 1.22, '#0A0805', .6, 9], [.68, 1.02, '#FFFFFF', 1, 10], [0, .16, '#FFFFFF', 1, 10]]) { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), mzM(c, o)); m.rotation.x = -Math.PI / 2; m.renderOrder = ro; mzLand.add(m); } }
+const mzRoll = new THREE.Group(), mzRib = [new THREE.Mesh(new THREE.BufferGeometry(), mzM('#0A0805', .6)), new THREE.Mesh(new THREE.BufferGeometry(), mzM('#FFFFFF', 1))]; mzRib[0].renderOrder = 9; mzRib[1].renderOrder = 10; mzRoll.add(...mzRib);
+mzLand.visible = mzRoll.visible = false; world.scene.add(mzLand, mzRoll);
+const mzRibbon = (m, P, w) => { const v = []; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
+    const q = [W(a[0] + nx, a[1] + ny, a[2] + .1), W(a[0] - nx, a[1] - ny, a[2] + .1), W(b[0] + nx, b[1] + ny, b[2] + .1), W(b[0] - nx, b[1] - ny, b[2] + .1)]; for (const k of [0, 1, 2, 1, 3, 2]) v.push(q[k].x, q[k].y, q[k].z); }
+  m.geometry.dispose(); m.geometry = new THREE.BufferGeometry(); m.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); };
 const mzBtn = document.createElement('button'); mzBtn.id = 'bMapZ'; mzBtn.className = $('bMap').className; mzBtn.setAttribute('aria-label', 'Zoom out');
 mzBtn.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M6 8.5h5M13 13l4.5 4.5"/></svg>';
 mzBtn.style.cssText = 'display:none;position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 70px);width:40px;height:40px;padding:0;border-radius:10px;pointer-events:auto;z-index:30'; document.body.appendChild(mzBtn); /* floats under the top bar so the HUD keeps its width */ mzBtn.onclick = e => { e.stopPropagation(); mzSet(0); };
@@ -390,12 +397,13 @@ function mzClamp() { const gr = H().green, c = G.mz.c || [gr.x, gr.y], R = Math.
 function mzSet(t) { G.mz.tk = Math.max(0, Math.min(1, t)); if (G.mz.tk === 0) G.mz.c = null; mzClamp(); }
 function mzPredict() { // landing spot and rollout or check for the selected club, power and spin, still air, so the player can place it
   if (G.mode !== 'map' || G.mz.k < .5 || !G.st) { mzLand.visible = mzRoll.visible = false; return; }
-  const key = [G.club, G.aim, G.target, G.st.ball, JSON.stringify(pad.get())].join('|'); if (G.mz.key === key) return; G.mz.key = key;
+  const key = [G.club, G.aim, G.target, G.st.ball, JSON.stringify(pad.get()), Math.round(G.mz.k * 4)].join('|'); if (G.mz.key === key) return; G.mz.key = key;
   const sw = sweetP(), h = H(); if (!sw) return; const sp = pad.get() || {}, b = G.st.ball; let r;
   try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie() }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true }); } catch (e) { return; }
   const L0 = (r.landings && r.landings[0]) || (G.club === 'P' ? b : null), E = r.end; if (!L0 || !E) return;
-  const ring = []; for (let k = 0; k <= 28; k++) { const a = k / 28 * Math.PI * 2; ring.push([L0[0] + Math.cos(a) * .9, L0[1] + Math.sin(a) * .9, h.h(L0[0] + Math.cos(a) * .9, L0[1] + Math.sin(a) * .9)]); }
-  setLine(mzLand, ring, .08); const roll = [], n = 16; for (let k = 0; k <= n; k++) { const x = L0[0] + (E[0] - L0[0]) * k / n, y = L0[1] + (E[1] - L0[1]) * k / n; roll.push([x, y, h.h(x, y)]); } setLine(mzRoll, roll, .08); }
+  const sc = Math.max(.6, cam.position.distanceTo(W(L0[0], L0[1], h.h(L0[0], L0[1]))) / 30); mzLand.position.copy(W(L0[0], L0[1], h.h(L0[0], L0[1]) + .12)); mzLand.scale.setScalar(sc); mzLand.visible = true;
+  const roll = [], n = 24; for (let k = 0; k <= n; k++) { const x = L0[0] + (E[0] - L0[0]) * k / n, y = L0[1] + (E[1] - L0[1]) * k / n; roll.push([x, y, h.h(x, y)]); }
+  const far = Math.hypot(E[0] - L0[0], E[1] - L0[1]) > .3; mzRoll.visible = far; if (far) { mzRibbon(mzRib[0], roll, .62 * sc); mzRibbon(mzRib[1], roll, .3 * sc); } }
 { const st = document, P = new Map(), skip = e => e.target && e.target.closest && e.target.closest('button,a,input,#card,#pause'); let pin = null, tap = 0, tapXY = null, moved = 0; // document-wide so map labels under the finger do not swallow taps
   st.addEventListener('wheel', e => { if (G.mode !== 'map' || skip(e)) return; e.preventDefault(); if (G.mz.tk === 0) G.mz.c = null; mzSet(G.mz.tk - e.deltaY * .0025); }, { passive: false });
   st.addEventListener('pointerdown', e => { if (G.mode !== 'map' || skip(e)) return; P.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; if (P.size === 2) { const [a, b] = [...P.values()]; pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, k: G.mz.tk }; } }, true);

@@ -48,7 +48,69 @@
     // ---------- height ----------
     // v3q: the green surface, and a softened cup area. Where the pin sits on a slope over 2.8 %, the slope is eased to 2.5 % for 2.5 m round the hole at
     // the hole and grows back smoothly (a radial profile whose slope never jumps: no ring), reaching the designed contour 26 m out.
-    const gzF = (x, y) => { let v = base(g.x, g.y) + (g.up || 0) + g.tilt[0] * (x - g.x) + g.tilt[1] * (y - g.y);
+    // ---------- v5d: green contours ----------
+    // Each green gets its own contour from composable features laid out in the green's frame (f: depth from the approach, + = back; s: across, + = right):
+    // crown, bowl (round bumps), ridge / swale (lines), tier with a ramp, false front, run-off at an edge, back-to-front set, and a fine links rumple.
+    // The mix follows the course: Saltmarsh links firm and rumpled with run-offs and false fronts, Heron Pines classic tiers set back to front, the
+    // Scout course rolling crowns, bowls and swales. A spec can give its own list (green.contour) or 0 for none. The generated part is scaled so the
+    // green stays puttable: the added contour alone keeps 75 % of the surface under 2 % and 95 % under 4.5 % (false fronts and run-offs are the steep 5 %), and the median slope of the whole green stays under 2.5 % (hand-placed tier ramps may be steeper). Integer-hash noise and polynomials
+    // only, so the sim, the server replay and the renderer agree.
+    const CF = (() => { if (g.contour === 0) return { list: [], ax: 0, ay: 1, D: g.ry, W: g.rx, hz: 1 };
+      const P = (FW[0] && FW[0].pts) || [S.tee]; let ap = S.tee; for (const q of P) if (Math.hypot(q[0] - g.x, q[1] - g.y) > Math.max(g.rx, g.ry) + 12) ap = q;
+      let ax = g.x - ap[0], ay = g.y - ap[1]; const al = Math.sqrt(ax * ax + ay * ay) || 1; ax /= al; ay /= al;
+      const ext = (dx, dy) => { let t = 0; while (t < 40 && gE(g.x + dx * t, g.y + dy * t) < 1) t += .25; return t; };
+      const D = (ext(ax, ay) + ext(-ax, -ay)) / 2, W = (ext(ay, -ax) + ext(-ay, ax)) / 2;
+      if (Array.isArray(g.contour)) return { list: g.contour, ax, ay, D, W, hz: 1 };
+      const r = rng(S.sd_ * 7919 + 13), R = (a, b) => a + (b - a) * r(), sg = () => r() < .5 ? -1 : 1, L = [], c = S.course || 'scout', m = Math.min(D, W);
+      let hz = null, hd = 1e9; S.layers.forEach(Ly => { if ((Ly.s === 'bunker' || Ly.s === 'pot' || Ly.s === 'water') && Ly.x != null) { const d = Math.hypot(Ly.x - g.x, Ly.y - g.y); if (d < hd) { hd = d; hz = Ly; } } });
+      const hzS = hz && hd < Math.max(D, W) + 14 ? Math.sign((hz.x - g.x) * ay - (hz.y - g.y) * ax) || 1 : sg();
+      if (c === 'saltmarsh') {
+        L.push({ t: 'rumple', h: R(.05, .08), l: R(3.2, 4.5) });
+        L.push({ t: 'crown', f: R(-.2, .35) * D, s: R(-.45, .45) * W, r: R(.35, .55) * m, h: R(.14, .24) });
+        L.push({ t: 'runoff', side: hzS, h: R(.22, .34) });
+        if (r() < .6) L.push({ t: 'falsefront', h: R(.18, .28) }); else L.push({ t: 'runoff', side: 0, h: R(.18, .26) }); // false front, or the back falls away
+        L.push({ t: r() < .5 ? 'swale' : 'ridge', f0: R(-.6, -.1) * D, s0: -W * .9 * sg(), f1: R(.1, .6) * D, s1: W * .9, w: R(2.8, 4), h: R(.1, .16) });
+      } else if (c === 'heron') {
+        L.push({ t: 'set', g: R(.008, .014) });
+        if (!(g.tiers && g.tiers.length)) L.push({ t: 'tier', f: R(-.15, .25) * D, k: R(-.25, .25), h: R(.28, .4) * (r() < .8 ? 1 : -1), soft: R(2.2, 3) });
+        L.push({ t: r() < .5 ? 'bowl' : 'crown', f: R(-.45, -.1) * D * sg(), s: R(.3, .55) * W * hzS, r: R(.3, .45) * m, h: R(.12, .2) });
+        if (r() < .55) L.push({ t: 'falsefront', h: R(.15, .24) });
+        L.push({ t: 'ridge', f0: R(.2, .5) * D, s0: -W * .2 * sg(), f1: R(.55, .9) * D, s1: W * .7 * sg(), w: R(3, 4.2), h: R(.08, .14) });
+      } else {
+        L.push({ t: r() < .5 ? 'crown' : 'bowl', f: R(-.3, .3) * D, s: R(-.35, .35) * W, r: R(.45, .65) * m, h: R(.16, .28) });
+        L.push({ t: r() < .5 ? 'swale' : 'ridge', f0: -D * .9, s0: R(-.6, .2) * W, f1: D * .9, s1: R(-.2, .6) * W, w: R(3, 4.5), h: R(.1, .18) });
+        L.push({ t: 'crown', f: R(.3, .6) * D * sg(), s: R(.35, .6) * W * hzS, r: R(.25, .4) * m, h: R(.08, .15) });
+        if (r() < .4) L.push({ t: 'runoff', side: -hzS, h: R(.15, .25) }); else if (r() < .5) L.push({ t: 'falsefront', h: R(.15, .22) });
+      }
+      return { list: L, ax, ay, D, W, hz: hzS }; })();
+    const cAt = (x, y) => { const dx = x - g.x, dy = y - g.y, f = dx * CF.ax + dy * CF.ay, sd = dx * CF.ay - dy * CF.ax; let v = 0;
+      for (const F of CF.list) { const t = F.t;
+        if (t === 'crown' || t === 'bowl') v += (t === 'bowl' ? -F.h : F.h) * bump(Math.sqrt((f - F.f) ** 2 + (sd - F.s) ** 2), F.r);
+        else if (t === 'ridge' || t === 'swale') v += (t === 'swale' ? -F.h : F.h) * bump(segDist(f, sd, [F.f0, F.s0], [F.f1, F.s1]), F.w);
+        else if (t === 'tier') v += F.h * ss(-F.soft, F.soft, f - F.f + F.k * sd);
+        else if (t === 'set') v += F.g * f;
+        else if (t === 'falsefront') v -= F.h * (1 - ss(-.92 * CF.D, -.5 * CF.D, f));
+        else if (t === 'runoff') { const q = F.side ? F.side * sd / CF.W : f / CF.D; v -= F.h * ss(.35, 1.05, q); }
+        else if (t === 'rumple') v += F.h * ((vn2(x / F.l, y / F.l, S.sd_ + 301) - .5) * 1.4 + (vn2(x / (F.l * .5), y / (F.l * .5), S.sd_ + 302) - .5) * .6); }
+      return v; };
+    let CK = null; const gz0 = (x, y) => { let v = base(g.x, g.y) + (g.up || 0) + g.tilt[0] * (x - g.x) + g.tilt[1] * (y - g.y);
+      for (const T of g.tiers || []) v += T.h * ss(-Math.max(3, T.soft), Math.max(3, T.soft), (x - g.x) * T.d[0] + (y - g.y) * T.d[1] - T.at);
+      for (const b of g.bumps || []) v += b[2] * bump(Math.sqrt((x - b[0]) ** 2 + (y - b[1]) ** 2), b[3]); return v; };
+    const slopes = (k, only) => { const out = [], R0 = Math.max(g.rx, g.ry) + 1; for (let x = g.x - R0; x <= g.x + R0; x += 1) for (let y = g.y - R0; y <= g.y + R0; y += 1) { if (gE(x, y) > .9) continue;
+        const z = (px, py) => (only ? 0 : gz0(px, py)) + k * cAt(px, py); out.push(Math.hypot((z(x + .5, y) - z(x - .5, y)), (z(x, y + .5) - z(x, y - .5)))); } return out.sort((a, b) => a - b); };
+    const cInit = () => { CK = 0; if (!CF.list.length) return; for (let k = 1.3; k >= .15; k -= .05) { const sl = slopes(k, 1), sa = slopes(k), q = (A, p) => A[Math.min(A.length - 1, Math.floor(A.length * p))]; if (q(sl, .75) <= .02 && q(sl, .95) <= .045 && q(sa, .5) <= .025) { CK = k; return; } } CK = .15; };
+    // v5d: named pin positions on reasonably flat cup areas: front, middle, back and one tucked toward the nearest hazard. Each is the flattest spot
+    // (worst slope within 1.5 m, aiming at or under 2.5 %) near its target, at least 3 m inside the green edge and 5 m from the other pins.
+    let PINS = null; H.pinList = () => { if (PINS) return PINS; if (CK == null) cInit(); const out = [], R0 = Math.max(g.rx, g.ry), cand = [];
+      const gr = (x, y) => Math.max(Math.hypot(gzF(x + .25, y) - gzF(x - .25, y), gzF(x, y + .25) - gzF(x, y - .25)) / .5, H.grad ? Math.hypot(...H.grad(x, y)) : 0, H.surf && H.surf(x, y) !== 'green' ? 1 : 0); /* the finished surface too, so a bunker lip or bank cutting into the green rules a spot out */
+      for (let x = g.x - R0; x <= g.x + R0; x += .5) for (let y = g.y - R0; y <= g.y + R0; y += .5) { if (gE(x, y) > .8) continue; let inn = true; for (let q = 0; q < 8 && inn; q++) if (gE(x + 3 * mcos(q * .7854), y + 3 * msin(q * .7854)) >= 1) inn = false; if (!inn) continue;
+        let m = gr(x, y); for (let q = 0; q < 8; q++) m = Math.max(m, gr(x + 1.5 * mcos(q * .7854), y + 1.5 * msin(q * .7854))); const dx = x - g.x, dy = y - g.y; cand.push({ x, y, m, f: dx * CF.ax + dy * CF.ay, s: dx * CF.ay - dy * CF.ax }); }
+      const T = [['F', 'Front pin', -.5 * CF.D, 0], ['M', 'Middle pin', 0, 0], ['B', 'Back pin', .5 * CF.D, 0], ['T', CF.hz > 0 ? 'Tucked right' : 'Tucked left', .15 * CF.D, .62 * CF.W * CF.hz]];
+      for (const [k, name, tf, ts] of T) { let best = null, bs = 1e9; for (const c of cand) { if (out.some(o => Math.hypot(o.c[0] - c.x, o.c[1] - c.y) < 5)) continue; const sc = Math.hypot(c.f - tf, c.s - ts) + 400 * Math.max(0, c.m - .018) + 4000 * Math.max(0, c.m - .025); if (sc < bs) { bs = sc; best = c; } }
+        if (best) out.push({ k, name, c: [Math.round(best.x * 2) / 2, Math.round(best.y * 2) / 2], slope: Math.round(best.m * 1000) / 1000 }); }
+      return PINS = out; };
+    H.contour = () => { if (CK == null) cInit(); return { k: CK, ...CF }; };
+    const gzF = (x, y) => { if (CK == null) cInit(); let v = base(g.x, g.y) + (g.up || 0) + g.tilt[0] * (x - g.x) + g.tilt[1] * (y - g.y) + (CK ? CK * cAt(x, y) : 0);
       for (const T of g.tiers || []) v += T.h * ss(-Math.max(3, T.soft), Math.max(3, T.soft), (x - g.x) * T.d[0] + (y - g.y) * T.d[1] - T.at); // a tier: a step across a line
       for (const b of g.bumps || []) v += b[2] * bump(Math.sqrt((x - b[0]) ** 2 + (y - b[1]) ** 2), b[3]); return v; };
     const RF = 2.5, PR = 7, PR2 = 26, PHW = (PR2 - PR) / 2;
@@ -344,8 +406,13 @@
   const POOLS = [{ from: '0000-00-00', ids: SPECS.map(s => s.id) }];
   const poolFor = key => { let P = POOLS[0]; for (const q of POOLS) if (String(key) >= q.from) P = q; return P; };
   const cache = {};
-  const hole = id => cache[id] || (cache[id] = build(SPECS.find(s => s.id === id)));
+  // v5d: 'sm1' is the designed hole; 'sm1@B' is the same hole with one of its named pins (F front, M middle, B back, T tucked). Daily and Weekend
+  // rounds play pinned ids, so the server replay (which builds holes from the round's ids) gets the same cup with no other change.
+  const PIN_KEYS = ['F', 'M', 'B', 'T'];
+  const hole = id => { if (cache[id]) return cache[id]; const at = String(id).indexOf('@'); if (at < 0) return cache[id] = build(SPECS.find(s => s.id === id));
+    const b = id.slice(0, at), k = id.slice(at + 1), base = hole(b), P = base.pinList(), pin = P.find(q => q.k === k) || P[0];
+    const H = build(Object.assign({}, base.spec, { cup: pin.c })); H.id = id; H.baseId = b; H.pin = pin; return cache[id] = H; };
   const setSpec = spec => { const i = SPECS.findIndex(s => s.id === spec.id); if (i >= 0) SPECS[i] = spec; else SPECS.push(spec); delete cache[spec.id]; return hole(spec.id); }; // the editor
-  const API = { SPECS, POOLS, poolFor, build, hole, setSpec, SID, ell, polyDist, inside, org, fb2 };
+  const API = { SPECS, POOLS, poolFor, build, hole, setSpec, PIN_KEYS, GREENS: 'v5d', SID, ell, polyDist, inside, org, fb2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfHoles = API;
 })(typeof window !== 'undefined' ? window : globalThis);

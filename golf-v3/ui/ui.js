@@ -49,7 +49,7 @@ const FILL = {
       if (pTab === 'course') { const r = UI.el(`<div class="mms-rows"><button type="button" class="mms-r" data-c="${c.id}"><i class="mms-swatch ss-sw" style="background:linear-gradient(135deg,${c.col[0]},${c.col[1]})"></i><span class="mms-r__t">${c.name}<small>${c.sub}${DOT}par ${par}</small><span class="ss-strip" aria-label="Best per hole">${hs.map(h => pbCell(PB.best(h.id), h.par)).join('')}</span></span>${(() => { const rb = PB.roundBest(hs.map(h => h.id)); return rb != null ? `<span class="mms-r__v ss-rb"><small>Best</small>${fmtR(rb - par)}</span>` : ''; })()}${UI.icon('next', 'mms-r__c')}</button></div>`);
         r.querySelector('button').onclick = () => { hide(); round('course', hs.map(h => h.id)); }; m.append(r); }
       else { const r = UI.el(`<section class="mms-plate ss-range"><p class="mms-kicker"><i class="mms-swatch" style="background:${c.col[0]}"></i>${c.name}</p><div class="ss-holes">${hs.map((h, i) => `<button type="button" class="mms-qb" data-h="${h.id}" aria-label="${c.name} hole ${i + 1}, ${h.name}, par ${h.par}"><b>${i + 1}</b>${(() => { const b = PB.best(h.id) != null ? PB.best(h.id) : PB.range(h.id); return b != null ? `<small class="ss-pb--${pbCls(b, h.par)}">${b}</small>` : `<small>P${h.par}</small>`; })()}</button>`).join('')}</div></section>`);
-        r.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hide(); round('practice', [b.dataset.h]); }); m.append(r); } }
+        r.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hide(); round('practice', [pinNext(b.dataset.h)]); }); m.append(r); } }
     if (pTab === 'range') m.append(UI.el('<p class="mms-hint" style="text-align:center">Unlimited balls. Shows your best on each hole.</p>')); },
   bag() { const m = mount('bagMount'); m.append(UI.appbar({ title: 'Bag', onBack: ret ? goBack : null }));
     const cur = G.set;
@@ -86,6 +86,8 @@ const FILL = {
       { svg: d('<path d="M48 54V16" stroke="#FF5408"/><path d="M40 24l8-8 8 8" stroke="#FF5408"/><circle cx="48" cy="58" r="3"/><ellipse cx="48" cy="10" rx="10" ry="3" stroke="#C2BAB8"/>'), title: 'Wedge', text: 'Flick up. Ring shows carry' },
       { svg: d('<circle cx="20" cy="40" r="2" fill="#C2BAB8"/><circle cx="34" cy="44" r="2" fill="#C2BAB8"/><circle cx="50" cy="47" r="2" fill="#C2BAB8"/><circle cx="66" cy="48" r="2" fill="#C2BAB8"/><ellipse cx="80" cy="48" rx="6" ry="2.5" stroke="#FF5408"/><path d="M24 28h40" stroke="#FF5408"/><path d="M56 22l8 6-8 6" stroke="#FF5408"/>'), title: 'Putt', text: 'Push up. Dots run downhill' }]))); },
   pause() {} };
+// v5d: Range rotates through a hole's named pins (front, middle, back, tucked) each time it is opened
+function pinNext(id) { const K = (window.GolfHoles && GolfHoles.PIN_KEYS) || []; if (!K.length) return id; const k = 'ss.pin.' + id; let n = 0; try { n = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, n); } catch (e) {} return id + '@' + K[n % K.length]; }
 function round(md, holes) { lastRound = [md, holes]; hide(); A.startRound(md, null, holes); tut.start(md); }
 // the core pause sheet: where and the score, Resume (orange), Restart and Settings, then Leave (a second tap in a ranked daily)
 function pause() { if (!G.R || pSheet) return; const h = A.H(), md = G.R.mode, where = md === 'practice' ? 'Range' : md === 'daily' ? (G.ranked ? 'Ranked' : 'Daily') : (COURSES.find(c => c.id === h.spec.course) || {}).name || 'Round';
