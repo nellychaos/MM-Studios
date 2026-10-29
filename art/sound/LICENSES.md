@@ -61,6 +61,6 @@ Checked but not used:
 - 83188, which is too quiet.
 - Baseball takes 860786, 851452 and 157021.
 - Freesound search results for "cricket" and "cricket nets", which are mostly insects.
-- Sonniss GDC bundles have no cricket bat category, and BBC Sound Effects is not commercial-safe.
+- Sonniss GDC bundles were not checked this round (they are multi-GB downloads). BBC Sound Effects was not used because it is not commercial-safe.
 
 Every take was checked with faster-whisper (small), and none has intelligible speech.
