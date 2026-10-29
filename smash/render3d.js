@@ -377,6 +377,13 @@ function walkBack(pl, P, S, mood, now, wdt) {
 // sprint on an older clip file without the carries).
 // While a gait clip plays, the arm bones take the ready stance's arms (its first key): the racquet arm fully, the other 80 percent,
 // and the spine and chest 40 percent of the way (their twist each step turned the held racquet too), faded in and out at 8 per second. Strokes, dives, reactions and walk-back gestures keep their own arms
+// the ball in the server's paw before the toss: it was drawn at the sim's hand point, 0.3 m beside the paw (mechanics-2). The paw nearer
+// that point holds it (the toss hand); from the toss on the drawn ball goes from his paw into the toss's flight over its first 0.15 s
+const _paw = new THREE.Vector3(), _paw2 = new THREE.Vector3();
+function inPaw(S, p) { if ((S.phase !== 'ready' && S.phase !== 'toss') || !S.server) return; const pl = players[S.server]; if (!pl || !pl.root) return;
+  const a = pl.root.getObjectByName('handEndL') || pl.root.getObjectByName('handL'), b = pl.root.getObjectByName('handEndR') || pl.root.getObjectByName('handR'); if (!a || !b) return;
+  a.getWorldPosition(_paw); b.getWorldPosition(_paw2); const paw = _paw.distanceToSquared(p) <= _paw2.distanceToSquared(p) ? _paw : _paw2;
+  const k = S.phase === 'ready' ? 1 : 1 - Math.min(1, Math.max(0, (S.tick - (S.tossTick ?? S.tick)) / (0.15 * C.hz))); if (k > 0) p.lerp(paw, k); }
 const ARM_R = ['shoulderR', 'upperArmR', 'lowerArmR', 'lowerArmTwistR', 'handR'], ARM_L = ['shoulderL', 'upperArmL', 'lowerArmL', 'lowerArmTwistL', 'handL'], TORSO = ['spine', 'chest'], ARM_W = { R: 1, L: 0.8, torso: 0.4, rate: 8, strokeRate: 30 };
 function holdArms(pl, on, dt, stroke) {
   const m = pl.mv; m.armW = (m.armW || 0) + ((on ? 1 : 0) - (m.armW || 0)) * Math.min(1, (stroke ? ARM_W.strokeRate : ARM_W.rate) * dt); if (m.armW < 0.01) return; // a stroke takes its arms back fast: a few percent of the held arm left at contact moved the racquet off the ball (the serve's gap 0.05 -> 0.20 m)
@@ -545,7 +552,7 @@ R.render = st => {
   if (rc) { const pr = phaseRing.userData, hp = players.H.holder.position; pr.band.material.color.set(rc); pr.marks.visible = !!G.vis.ringFw; pr.rim.visible = !!G.vis.ringHC; phaseRing.position.set(hp.x, 0.012, hp.z); } // under the drawn Scout (between points he walks back while the sim stands still)
   const B = S.ball, showBall = !!B && !walk;
   ball.visible = ballShadow.visible = showBall;
-  if (showBall) { ball.position.copy(v3(B.x, B.y, B.z)); spinBall(ball, B, dt); const sq = G.vis.squash && now - G.vis.squash < 70; ball.scale.set(sq ? 1.35 : 1, sq ? 0.6 : 1, sq ? 1.35 : 1);
+  if (showBall) { ball.position.copy(v3(B.x, B.y, B.z)); inPaw(S, ball.position); spinBall(ball, B, dt); const sq = G.vis.squash && now - G.vis.squash < 70; ball.scale.set(sq ? 1.35 : 1, sq ? 0.6 : 1, sq ? 1.35 : 1);
     ballShadow.position.set(B.x, 0.007, -B.y); const s = 1 + Math.min(1.2, B.z * 0.3); ballShadow.scale.set(s, s, s); ballShadow.material.opacity = Math.max(0.12, 0.4 - B.z * 0.08); }
   const tp = trail.geometry.attributes.position, T = G.trail.slice(-30); for (let i = 0; i < 30; i++) { const q = T[Math.max(0, T.length - 30 + i)] || T[0] || [0, 0, -9]; tp.setXYZ(i, q[0], q[2], -q[1]); } tp.needsUpdate = true; trail.visible = showBall && T.length > 2;
   const pp = parts.geometry.attributes.position, pc = parts.geometry.attributes.color, Q = G.vis.parts; let n = 0;
