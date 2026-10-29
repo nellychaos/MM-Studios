@@ -107,6 +107,8 @@ Names checked with `tools/names-check.js` (no shared word with any other name). 
 
 ### Smash opponents
 
+Built 2026-10-29 (branch `smash-cast`): all five are in `smash/config.js` with their art, reactions and lines (`smash/CAST.md`, "The depth cast"), their souvenirs are in the locker, and `core/games.js` names them, so a weekly event from a future Monday can use them. Not in the daily pool yet.
+
 | Name | Style (for config) | Signature item (the art) | Souvenir for Scout |
 |---|---|---|---|
 | Roger Fluffderer | All-court artist, one-handed backhand | A cream cardigan for the walk-on and a monogram headband (RF) | Monogram headband (`headband` with a badge) |

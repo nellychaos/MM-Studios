@@ -361,7 +361,11 @@ for (const opp of ['borg', 'martina', 'steffi']) {
     if (!c.line || /[–—]/.test(c.line) || /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(c.line)) bad.push(id + ': line');
   }
   ok(!bad.length, `all ${cast.length} opponents have an item (${[...kinds].join(', ')}), three reactions from the ${clips.size} Smash clips, and a line with no dashes or emoji${bad.length ? ': ' + bad.join('; ') : ''}`);
-  ok(new Set(cast.map(([, o]) => o.cast.item.kind + (o.cast.item.back ? ' backwards' : ''))).size === cast.length, 'every opponent wears a different item (a cap worn backwards counts as its own)'); }
+  // the depth cast repeats two kinds (the brief: Roger's RF and John's red headband next to Bjorn's; Serena's gold and Naomi's white visor next
+  // to Martina's), so an item is its kind, how it is worn, its badge, the parts merged in and its colours
+  const look = it => [it.kind, it.back ? 'backwards' : '', it.badge || '', (it.with || []).map(w => w.kind).join('+'), it.colours.main, it.colours.trim || ''].join('/');
+  ok(new Set(cast.map(([, o]) => look(o.cast.item))).size === cast.length, 'every opponent wears a different item (kind, badge, merged parts or colours; a cap worn backwards counts as its own)');
+  ok(new Set(cast.map(([, o]) => o.cast.item.kind)).size >= 8, 'at least 8 different item kinds across the cast'); }
 // ---- guided first match (core/mm-studios-guide.js runner, tutorial.js steps; ONBOARDING.md) ----
 { const MG = require('../core/mm-studios-guide.js'), Tut = require('./tutorial.js');
   const mem = {}, kv = { get: k => mem[k] ?? null, set: (k, v) => { mem[k] = v; } };
@@ -732,8 +736,18 @@ for (const opp of ['borg', 'martina', 'steffi']) {
     for (const w of ['2026-11-09', '2026-11-16', '2026-11-23']) PR.eventOver(P, Gm.event('smash', w), 1000600, true);
     ok(P.has('ev_four') && ['ev_flatpack', 'ev_lawnmower', 'ev_croissant'].every(id => P.unlocked(id)), 'event: four different event wins earn Season ticket and each reward');
     P.wear('celebrate', 'ev_lawnmower'); ok(PR.scoutKit(P).win.clip === 'walkback_shrug', 'event reward: The shrug plays the walkback_shrug clip'); }
-  // the planned opponents: no souvenir until the opponent is in config.js
-  ok(PR.PLANNED.every(p => !C.opponents[p.opp]) && PR.defs(Object.keys(C.opponents)).unlocks.length === PR.UNLOCKS.length && PR.defs(['nadill']).unlocks.some(u => u.id === 'bandana'), 'planned opponents: none in config.js yet, so no souvenir shows; with the id the souvenir joins the locker');
+  // the depth cast (smash-cast): all five in config.js, so each souvenir is in the locker; beating one unlocks it and Scout wears it
+  { ok(PR.PLANNED.every(p => C.opponents[p.opp] && C.opponents[p.opp].name === p.name) && PR.defs(Object.keys(C.opponents)).unlocks.length === PR.UNLOCKS.length + 5 && PR.defs([]).unlocks.length === PR.UNLOCKS.length, 'depth cast: all five in config.js, with the planned names; their souvenirs join the locker (none without the ids)');
+    const Pd = PR.open(PRC, { backend: mem(), opponents: Object.keys(C.opponents) });
+    ok(PR.PLANNED.every(p => !Pd.unlocked(p.souvenir)), 'depth cast: no souvenir before the opponent is beaten');
+    for (const p of PR.PLANNED) Pd.bump('beat', p.opp);
+    Pd.check('match', { won: true, st: {} });
+    ok(PR.PLANNED.every(p => Pd.unlocked(p.souvenir)), 'depth cast: beating each one unlocks the souvenir');
+    const kinds = {}; for (const p of PR.PLANNED) { const U = PR.defs(Object.keys(C.opponents)).unlocks.find(u => u.id === p.souvenir); Pd.wear(U.slot, p.souvenir); const k = PR.scoutKit(Pd); kinds[p.souvenir] = k; }
+    ok(kinds.rf_band.items[0].badge === 'RF' && kinds.bandana.items[0].kind === 'bandana' && kinds.headphones.items[0].kind === 'headphones' && kinds.gold_visor.items[0].colours.main === '#E8B64A' && kinds.red_bands.items.some(i => i.kind === 'wristbands' && i.colours.main === '#c8202e'), 'depth cast souvenirs: the monogram band, the bandana, the headphones, a gold visor and red wristbands whatever the colour set');
+    Pd.wear('head', 'visor'); const kv = PR.scoutKit(Pd).key; Pd.wear('head', 'gold_visor'); ok(kv !== PR.scoutKit(Pd).key, 'depth cast souvenirs: the visor and the gold visor have their own kit keys (the 3D view rebuilds)');
+    const cast3d = fs.readFileSync(path.join(__dirname, 'cast3d.js'), 'utf8'); ok(['bandana', 'headphones', 'shorts', 'braids', 'cardigan'].every(k => new RegExp('\\n  ' + k + '\\(q').test(cast3d)), 'cast3d.js has the new kinds: bandana, headphones, shorts, braids, cardigan');
+    ok(Object.keys(Gm.get('smash').cast).length === Object.keys(C.opponents).length - 1, 'the registry names every opponent, so a weekly event can use the depth cast'); }
   // the event in game.js: the same seeds and first server as the replay, the week in the record, the daily-only formats off Practice
   const game = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8');
   ok(/const CH = G\.cur\.daily \|\| G\.cur\.event/.test(game) && /event: G\.cur\.event\.week/.test(game) && /format: T\.rule\.format, start: T\.rule\.start/.test(game) && /filter\(\(\[, f\]\) => !f\.dailyOnly\)/.test(game), 'game.js: the daily plays its rule; an event uses its seeds and sends its week; Practice hides the daily-only formats');

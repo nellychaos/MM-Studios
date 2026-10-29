@@ -116,13 +116,34 @@ function setLook(pl, look) {
 }
 // the opponent as a character (config.js opponents[id].cast, smash/CAST.md): the signature item from cast3d.js on their own skeleton
 // (the same toon material and outline hull as the body; 2 draw calls), and their reactions after a point
-function setCast(pl, id, cast) {
+// A walk-on item (cast.walkOn: Roger's cardigan, Naomi's headphones) is a second build of the item with the walk-on merged in, shown
+// instead of the item at the walk-on (setWalkOn), so the opponent stays at 2 draw calls. hand -1: a left-hander, drawn mirrored (updatePlayer)
+function setCast(pl, id, cast, hand) {
+  pl.mirror = hand < 0;
   const key = cast ? id : ''; if (key === pl.castKey) return; pl.castKey = key; pl.cast = cast || null;
-  if (pl.item) { pl.item.userData.dispose(); pl.item = null; }
+  for (const k of ['item', 'itemWalk']) if (pl[k]) { pl[k].userData.dispose(); pl[k] = null; }
   const [bw, bh] = cast ? castBuild(id) : [1, 1]; pl.holder.scale.set(SCOUT_SCALE * bw, SCOUT_SCALE * bh, SCOUT_SCALE * bw); // their build (cast3d.js CAST_BUILDS)
-  if (!cast || !cast.item || !pl.body) return;
-  pl.item = buildCastItem(THREE, cast.item, pl.body, { toon: map => toonFrom(map), hull: hullMat, lod: isTouch ? 'lo' : 'hi' });
-  if (pl.item) pl.body.parent.add(pl.item);
+  if (!cast || !pl.body) return;
+  const opts = { toon: map => toonFrom(map), hull: hullMat, lod: isTouch ? 'lo' : 'hi' };
+  if (cast.item) pl.item = buildCastItem(THREE, cast.item, pl.body, opts);
+  if (cast.walkOn) pl.itemWalk = buildCastItem(THREE, cast.item ? Object.assign({}, cast.item, { with: [...(cast.item.with || []), cast.walkOn] }) : cast.walkOn, pl.body, opts);
+  for (const it of [pl.item, pl.itemWalk]) if (it) pl.body.parent.add(it);
+  setWalkOn(pl, false);
+}
+function setWalkOn(pl, on) {
+  if (!pl.itemWalk) return; pl.itemWalk.visible = on; if (pl.item) pl.item.visible = !on;
+}
+// Rafa Nadill's shorts tug (a cast reaction with tug): the free paw to the back of the shorts and a short pull, twice. w = the weight
+// at t s into the reaction. Root (bind) space: the back of the shorts on the free side, as far as the short arm reaches, is about (0.25, 0.5, -0.17)
+const TUG = { at: [0.15, 0.8], len: 0.5, ramp: 0.14, target: [0.25, 0.5, -0.17], pull: [0.03, -0.03, -0.05] };
+function tugPose(pl, t) {
+  let w = 0, pull = 0;
+  for (const a of TUG.at) { const u = t - a; if (u < 0 || u > TUG.len) continue; w = Math.min(1, u / TUG.ramp, (TUG.len - u) / TUG.ramp); pull = smooth(0.25, 0.6, u / TUG.len) - smooth(0.7, 1, u / TUG.len); }
+  if (w <= 0) return;
+  const B = pl.rt.bones, tl = new THREE.Vector3(...TUG.target).addScaledVector(new THREE.Vector3(...TUG.pull), Math.max(0, pull));
+  pl.root.updateMatrixWorld(true);
+  const tgt = pl.root.localToWorld(tl), cur = B.handL.getWorldPosition(new THREE.Vector3()), pole = new THREE.Vector3(1, 0, -0.6).transformDirection(pl.root.matrixWorld);
+  pl.rt.solveTwoBone(B.upperArmL, B.lowerArmL, B.handL, cur.lerp(tgt, w), pole);
 }
 // Scout's locker (smash/progress.js scoutKit, PROGRESSION.md): the souvenirs he wears in his own colours, and his celebration.
 // Looks only. sk = { key, items: [cast3d specs], win: { clip, rate, reps, face } or null }; built again only when the key changes
@@ -149,14 +170,18 @@ function setShout(pl, sh) {
   }
   const S = pl.shout;
   if (S.text !== sh.text) {
-    S.text = sh.text; const c = S.cv.getContext('2d'), W = S.cv.width, H = S.cv.height; c.clearRect(0, 0, W, H);
+    S.text = sh.text; let c = S.cv.getContext('2d'); c.font = '800 58px system-ui, sans-serif';
+    // a longer line (John McBunroe's "You cannot be serious!") widens the label: a new canvas width needs a new texture
+    const need = Math.max(320, Math.ceil((c.measureText(sh.text).width + 68) / 32) * 32);
+    if (need !== S.cv.width) { S.cv.width = need; S.s.material.map.dispose(); S.s.material.map = new THREE.CanvasTexture(S.cv); c = S.cv.getContext('2d'); }
+    const W = S.cv.width, H = S.cv.height; c.clearRect(0, 0, W, H);
     c.font = '800 58px system-ui, sans-serif'; const tw = Math.min(W - 24, c.measureText(sh.text).width + 44), x0 = (W - tw) / 2;
     c.fillStyle = '#fffaf2'; c.strokeStyle = '#3a1a0a'; c.lineWidth = 6; c.beginPath(); c.roundRect(x0, 8, tw, 74, 20); c.moveTo(W / 2 - 12, 80); c.lineTo(W / 2, 104); c.lineTo(W / 2 + 12, 80); c.fill(); c.stroke();
     c.fillStyle = '#fffaf2'; c.fillRect(W / 2 - 9, 76, 18, 8); c.fillStyle = '#3a1a0a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sh.text, W / 2, 47);
     S.s.material.map.needsUpdate = true;
   }
   const top = pl.root.getObjectByName('headTop') || pl.root, p = top.getWorldPosition(S.s.position), k = Math.min(1, sh.t / 0.12); // a quick pop
-  p.y += 0.62; S.s.scale.set(0.95 * k, 0.333 * k, 1); S.s.visible = sh.t < 1.3;
+  p.y += 0.62; S.s.scale.set(0.95 * k * S.cv.width / 320, 0.333 * k, 1); S.s.visible = sh.t < (sh.text.length > 12 ? 2.2 : 1.3); // a long line stays up long enough to read
 }
 const reactLen = (pl, r) => clipDur(pl, r.clip) * (r.reps || 1) / (r.rate || 1);
 const toonTex = t => { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
@@ -327,10 +352,10 @@ function rxPick(pl, mood, S) {
   m.rxFor = mood.t0; m.rxN = (m.rxN || 0) + 1;
   const r = ((Math.sin(m.rxN * 12.9898 + (pl.who === 'H' ? 0 : 78.233)) * 43758.5453) % 1 + 1) % 1;
   const err = ERR.test(mood.how), c = pl.cast || {}, own = mood.v > 0 ? c.win : err ? c.error : c.winner, long = S.result && S.result.shots >= 8;
-  const p = Math.max(mood.v > 0 ? (long ? 0.6 : 0.3) : err ? 0.35 : 0.25, own ? 0.5 : 0); // a cast reaction (Lleyton's "C'mon!") is who he is
+  const p = Math.max(mood.v > 0 ? (long ? 0.6 : 0.3) : err ? 0.35 : 0.25, own ? (c.always ? 1 : 0.5) : 0); // a cast reaction (Lleyton's "C'mon!") is who he is; Rafa's tug comes every point
   let pick = r < p ? reactionFor(pl, mood) : null;
   if (pick && pick.clip === 'dejected' && r > 0.12) pick = pl.acts.groan ? { clip: 'groan' } : null;
-  if (pick && pick.clip === m.rxLast) pick = null;
+  if (pick && pick.clip === m.rxLast && !c.always) pick = null;
   m.rxLast = pick ? pick.clip : null; m.rxPick = pick; return pick;
 }
 // the first steps of a walk back can be a gesture clip (the Scout session's walkback_*: an in-place walk at the walk's speed with a
@@ -427,7 +452,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   let sk = ov ? null : strokeState(pl, P, S, hz); const dv = ov ? null : diveState(pl, P, S, sk, sp);
   if (sk && sk.elapsed > sk.dur + 0.3 && sp > 1.2) sk = null; // after contact and a short follow-through, the run back wins
   const away = -f, past = S.phase === 'play' && S.ball && (S.ball.y - y) * away > 0.4 && S.ball.vy * away > 0 && vy * away < 1; // the ball gone past him (and he is not running back after it)
-  let name = 'idle', time = (now / 1000) % 2, contact = null, hands = null, yawT = yawNet, turnK = 10, fade = null, look = !!S.ball && !ov && !wb && !past, shout = null;
+  let name = 'idle', time = (now / 1000) % 2, contact = null, hands = null, yawT = yawNet, turnK = 10, fade = null, look = !!S.ball && !ov && !wb && !past, shout = null, tug = null;
   if (dv) {
     name = dv.name; time = dv.time; m.act = null; turnK = 18; look = false;
     if (S.ball && Math.abs(time - 0.4) < 0.3) hands = [{ event: 'contact', hand: 'R', target: v3(S.ball.x, S.ball.y, S.ball.z) }];
@@ -459,6 +484,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
       if (m.react !== mood.t0) { m.react = mood.t0; m.reactAt = now; } // the reaction starts once the player is at rest (players often jog back first)
       const d = clipDur(pl, rc), e = (now - m.reactAt) / 1000 * (rx.rate || 1); // a rate and a number of repeats, then hold the last frame
       name = rc; time = e >= d * (rx.reps || 1) ? d - 1e-3 : e % d; look = false; if (rx.shout) shout = { text: rx.shout, t: (now - m.reactAt) / 1000 };
+      if (rx.tug) tug = (now - m.reactAt) / 1000;
     }
     else if (wb && wb.clip && pl.acts[wb.clip]) { name = wb.clip; time = wb.clipT; yawT = wb.hd; } // a walk-back gesture (walkBack)
     else if (sp > MOVE_SP) {
@@ -497,8 +523,15 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   // the server holding the ball before his toss looks at his opponent, not down at the ball in his hand (Nelson: the eyes "locked on the
   // ball" looked down); from the toss the eyes take the ball up and on as before. The receiver keeps watching the server's ball
   const holds = S.phase === 'ready' && S.server === pl.who, opp = holds && players[pl.who === 'H' ? 'O' : 'H'];
-  const lookAt = !look ? null : holds && opp && opp.holder ? opp.holder.position.clone().setY(1.0) : v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z));
+  let lookAt = !look ? null : holds && opp && opp.holder ? opp.holder.position.clone().setY(1.0) : v3(S.ball.x, S.ball.y, Math.max(0.3, S.ball.z));
   const rigClip = sk && name === sk.name || hands ? name : null;
+  // A left-hander (config hand -1; the sim already plays him mirrored): the rig solves a right-hander against the targets reflected in
+  // his own side-to-side plane, then the drawn model is reflected (holder scale x -1) about that plane. So the racquet is in his left
+  // paw and his forehand is on his left, where the sim hits it. The rig reads world matrices, so it never sees the negative scale
+  const mir = pl.mirror, H0 = pl.holder.position.clone(), nX = new THREE.Vector3(Math.cos(m.yaw), 0, -Math.sin(m.yaw));
+  const refl = p => p && p.clone().addScaledVector(nX, -2 * p.clone().sub(H0).dot(nX));
+  pl.holder.scale.x = Math.abs(pl.holder.scale.x);
+  if (mir) { contact = refl(contact); lookAt = refl(lookAt); if (hands) hands = hands.map(h => Object.assign({}, h, { target: refl(h.target) })); pl.holder.updateMatrixWorld(true); }
   // a big gap between the clip's contact point and the ball (the smash meets the ball overhead, the sim beside the body; the serve
   // reaches 2.40 m, the sim 2.75 m) is more than the arm warp can take: the body steps toward it, and on a serve or smash it leaves the
   // ground, on the same bell as the warp. The warp then closes the rest.
@@ -513,6 +546,8 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     }
   }
   pl.miss = pl.rt.apply(dt, { clip: rigClip, time, contactTarget: contact, handTargets: hands, lookTarget: lookAt, warp: !!(contact || hands) && !R.noWarp, look: !!lookAt && !rigClip && !R.noLook, springs: true });
+  if (tug != null) tugPose(pl, tug); // after the rig (restore() puts the bones back next frame)
+  if (mir) { pl.holder.position.copy(refl(pl.holder.position)); pl.holder.scale.x = -Math.abs(pl.holder.scale.x); pl.holder.updateMatrixWorld(true); pl.shadow.position.x = pl.holder.position.x; pl.shadow.position.z = pl.holder.position.z; }
   setShout(pl, shout);
   if (((C.surfaces[st.surface] || {}).base || st.surface) === 'clay') clayMarks(pl, st.G, sp, name); // the court marks follow the drawn feet
   // face: focus in play, happy or sad after a point, blink now and then
@@ -541,7 +576,8 @@ R.render = st => {
   const opp = G.practice ? null : C.opponents[G.cur.opp];
   setRacquet(players.H, G.sel.racquet, G.sel.strings); setRacquet(players.O, opp && !opp.machine ? opp.racquet : null, opp && opp.strings);
   setLook(players.O, (opp || C.opponents.machine).look); // each opponent's fur and inner ears; the ball machine's feeder has its own
-  setCast(players.O, G.practice ? 'machine' : G.cur.opp, opp && opp.cast);
+  setCast(players.O, G.practice ? 'machine' : G.cur.opp, opp && opp.cast, opp ? opp.hand : 1);
+  setWalkOn(players.O, !G.practice && (!!walk || !!(G.match && !G.match.log.length && S.phase === 'ready'))); // before the first point, and at the change of ends
   setScout(players.H, G.scoutKit); // what Scout wears and how he celebrates (the locker)
   const bk = ballFor(key, G.practice ? 'practice' : 'match'); if (bk !== ballKey) { ballKey = bk; if (ball.material.map) ball.material.map.dispose(); ball.material.dispose(); ball.material = ballMaterial(THREE, bk); }
   if (ball.material && !ball.material.transparent) ballLate(); // a new ball material draws late too

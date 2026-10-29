@@ -244,6 +244,9 @@
     // In a game the server's score comes first ("Thirty fifteen"). In a tiebreak the leader's score, then the leader ("Three two, Scout").
     A.scoreCall = (M, res, oppId) => {
       const nm = i => i === 0 ? 'scout' : oppId, p = M.points, last = M.log[M.log.length - 1], Sc = root.SmashScore;
+      // an opponent with no recorded calls yet (config calls: false, not in opts.opponents): the umpire says the score and
+      // Scout's name, and leaves out the opponent's name (a game, set or match to them, or their advantage, has no call)
+      const voiced = !opts.opponents || opts.opponents.includes(oppId), named = x => voiced || !x.endsWith('_' + oppId);
       let c;
       if (res === 'match') c = `um_match_${nm(M.winner)}`;
       else if (res === 'set') c = `um_set_${nm(last)}`;
@@ -251,6 +254,7 @@
       else if (M.tiebreak) { const h = Math.max(p[0], p[1]), l = Math.min(p[0], p[1]); c = h === l ? `um_tb_${h}_all` : [`um_tb_${h}_${l}`, `um_name_${nm(p[0] > p[1] ? 0 : 1)}`]; }
       else if (p[0] >= 3 && p[1] >= 3) c = p[0] === p[1] ? 'um_deuce' : `um_adv_${nm(p[0] > p[1] ? 0 : 1)}`;
       else { const s = Sc ? Sc.serverOf(M) : M.server; c = `um_sc_${p[s]}_${p[1 - s]}`; }
+      c = [].concat(c).filter(named); if (!c.length) return null;
       return say(c, { delay: res === 'match' ? 0.6 : 1.1 });
     };
     // the next point starts: after a big roar the umpire asks for quiet
