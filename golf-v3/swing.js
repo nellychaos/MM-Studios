@@ -100,8 +100,8 @@
   }
   // flick/push speed scale: a casual phone flick runs ~1.5-2.5 px/ms, so a full wedge needs a genuinely fast flick; the lob wedge most of all
   const FEXP = { flick: 1.2, push: .75 }, VK = { PW: .016, GW: .017, SW: .018, LW: .021 };
-  const vFullFor = (kind, full, club) => full * (kind === 'push' ? .008 : VK[club] || .016);
-  const speedFor = (kind, full, club, p) => vFullFor(kind, full, club) * Math.pow(Math.max(0, p), 1 / FEXP[kind]);  // inverse, for the sweet-spot tick
+  const vFullFor = (kind, full, club) => full * (kind === 'push' ? .010 : VK[club] || .016);   // v5b: putts .008 -> .010, so 0.3-2 m putts on the slower v5 greens want a natural stroke (0.3 m ~0.19 px/ms at phone size, was 0.15); the curve, and so repeatability, unchanged; input side only (the replay stores p)
+  const speedFor = (kind, full, club, p) => vFullFor(kind, full, club) * Math.pow(Math.max(0, p), 1 / FEXP[kind]);  // inverse, for the sweet-spot tick  // inverse, for the sweet-spot tick
   const fullFor = (kind, full, club) => kind === 'swing' && FULLK[fam(club)] ? full * FULLK[fam(club)] : full;
   const API = { strokeSpeed, KINDS, kindFor, fam, fullFor, speedFor, resolve, features, words, short };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfSwing = API;

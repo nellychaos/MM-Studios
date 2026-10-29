@@ -7,7 +7,7 @@ const BASE = srv ? srv.url : (process.env.BASE || 'https://mm-golf-preview.verce
 const until = async (page, js, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.eval(js)) return true; await sleep(150); } return false; };
 const click = (page, sel, txt) => page.eval(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(sel)})].find(b=>!${JSON.stringify(txt || '')}||b.textContent.trim().startsWith(${JSON.stringify(txt || '')}));if(!b)return false;b.click();return true})()`);
 const shoot = page => page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]),c=GolfSim.CLUBS.find(c=>c.id===V3.club),l=GolfSim.SURF[h.surf(...V3.st.ball)].pow||1;
-  V3.api.play(0,c.id==='P'?Math.min(1,d/GolfRules.puttMax(d)*1.15+.04):Math.min(1,Math.min(d,V3.target)/(c.carry*l)*.97))})()`);
+  V3.api.play(0,c.id==='P'?Math.min(1,Math.sqrt(d*1.12/GolfRules.puttMax(d))):Math.min(1,Math.min(d,V3.target)/(c.carry*l)*.97))})()`);
 async function playOut(page, maxShots = 400, stopAfter = Infinity) { const seen = []; let shots = 0; const t0 = Date.now();
   for (let k = 0; k < 2000 && Date.now() - t0 < 900000; k++) { const m = await page.eval('V3.mode'); if (m === 'end') break;
     if (m === 'card') { seen.push(await page.eval('V3.st&&V3.st.strokes')); if (!(await click(page, '#nx'))) await click(page, '#scr button, #card button'); await sleep(300); continue; }

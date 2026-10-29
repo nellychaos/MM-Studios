@@ -130,12 +130,12 @@
       rankKey(r) { if (r.abandoned && !(r.strokes && r.strokes.length)) return 0; const t = num(r.total, 99), pu = Math.min(99, num(r.puttsTotal, 99));
         return (r.abandoned ? 0 : 1) * 1e7 + Math.max(0, 200 - t + num(r.par, 0)) * 1e4 + (99 - pu) * 10; },
       toParText: n => (n === 0 ? 'level par' : n < 0 ? `${-n} under par` : `${n} over par`),
-      summary(r) { return r.abandoned && !(r.strokes && r.strokes.length) ? 'Left before the first hole' : `${num(r.total, 0)} strokes, ${this.toParText(num(r.toPar, 0))}${r.abandoned ? ' (left early)' : ''}`; },
+      summary(r) { return r.abandoned && !(r.strokes && r.strokes.length) ? 'Left before the first hole' : `${num(r.total, 0)} stroke${num(r.total, 0) === 1 ? '' : 's'}, ${this.toParText(num(r.toPar, 0))}${r.abandoned ? ' (left early)' : ''}`; },
       headline: r => { const n = num(r.toPar, 0); return n === 0 ? 'E' : n < 0 ? String(n) : '+' + n; },
-      subline(r) { return `${num(r.total, 0)} strokes${DOT}${num(r.puttsTotal, 0)} putts${r.abandoned ? ', left early' : ''}`; },
+      subline(r) { return `${num(r.total, 0)} stroke${num(r.total, 0) === 1 ? '' : 's'}${DOT}${num(r.puttsTotal, 0)} putt${num(r.puttsTotal, 0) === 1 ? '' : 's'}${r.abandoned ? ', left early' : ''}`; },
       shotsText(r) { const s = r.shots || {}, k = Object.keys(s).filter(x => s[x] > 0).sort((a, b) => s[b] - s[a] || (a < b ? -1 : 1)); return k.length ? 'Shots: ' + k.map(x => `${s[x]} ${x}`).join(', ') : ''; },
       context: r => [r.skyLabel].filter(Boolean).join(DOT),
-      result(r) { return `${num(r.total, 0)} strokes (${this.toParText(num(r.toPar, 0))}), ${num(r.puttsTotal, 0)} putts`; },
+      result(r) { return `${num(r.total, 0)} stroke${num(r.total, 0) === 1 ? '' : 's'} (${this.toParText(num(r.toPar, 0))}), ${num(r.puttsTotal, 0)} putt${num(r.puttsTotal, 0) === 1 ? '' : 's'}`; },
       // per hole: eagle or better, birdie, par, bogey, double bogey or worse. Plain geometric glyphs: the share text allows no emoji.
       glyph: d => (d <= -2 ? '\u25CE' : d === -1 ? '\u25CF' : d === 0 ? '\u25CB' : d === 1 ? '\u25A1' : '\u25A0'),
       strip(r) { const g = (r.strokes || []).map((s, i) => this.glyph(s - num((r.pars || [])[i], s))).join(' '), t = this.shotsText(r); return t ? g + '\n' + t : g; },

@@ -43,7 +43,7 @@ try {
     if (m === 'card') { await page.eval(`document.getElementById('nx').click()`); await sleep(300); continue; }
     if (m === 'overview') { await page.eval(`document.getElementById('skip').click()`); await sleep(300); continue; }
     if ((m === 'aim' || m === 'putt') && !(await page.eval('V3.busy'))) { await page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]),c=GolfSim.CLUBS.find(c=>c.id===V3.club),l=GolfSim.SURF[h.surf(...V3.st.ball)].pow||1;
-      V3.api.play(0,c.id==='P'?Math.min(1,d/GolfRules.puttMax(d)*1.15+.04):Math.min(1,Math.min(d,V3.target)/(c.carry*l)*.97))})()`); await sleep(300); await until('!V3.busy||V3.mode==="card"||V3.mode==="end"', 15000); continue; }
+      V3.api.play(0,c.id==='P'?Math.min(1,Math.sqrt(d*1.12/GolfRules.puttMax(d))):Math.min(1,Math.min(d,V3.target)/(c.carry*l)*.97))})()`); await sleep(300); await until('!V3.busy||V3.mode==="card"||V3.mode==="end"', 15000); continue; }
     await sleep(200); }
   ok(await page.eval(`V3.mode==='end'`), 'the round ends with the round card');
   ok(await page.eval(`/from target|Landing precision|◎/.test((document.getElementById('ssres')||document.getElementById('card')).textContent)`), 'the round card shows landing precision');

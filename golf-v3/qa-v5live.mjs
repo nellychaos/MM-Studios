@@ -1,7 +1,7 @@
 // v5 live check at 390x844 (not deployed): flag laid down is still, green read chip+grid on a putt, PB after a hole, no page errors.
 // URL=https://... (default production) or LOCAL=1. OUT dir for shots.
 import { serve, launch } from '../tools/mechanics/cdp.mjs'; import fs from 'fs';
-const OUT = process.env.OUT || '/workspace/mm-studios-shots/golf-v5-live/'; fs.mkdirSync(OUT, { recursive: true });
+const OUT = process.env.OUT || '/workspace/mm-studios-shots/golf-v5b-live/'; fs.mkdirSync(OUT, { recursive: true });
 const srv = process.env.LOCAL ? await serve(new URL('..', import.meta.url).pathname) : null, BASE = srv ? srv.url : (process.env.URL || 'https://mm-golf-preview.vercel.app');
 const sleep = ms => new Promise(r => setTimeout(r, ms)); const { page, close } = await launch(); let fail = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fail++; };
 const until = async (js, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.eval(js)) return true; await sleep(150); } return false; };
@@ -26,13 +26,26 @@ try {
   await page.shot(OUT + '02-green-read-flag-out.png');
   // finish the hole -> card with PB
   for (let k = 0; k < 40; k++) { const m = await page.eval('V3.mode'); if (m === 'card' || m === 'end') break;
-    if ((m === 'aim' || m === 'putt') && !(await page.eval('V3.busy'))) { await page.eval(`(()=>{if(V3.mode==='putt'){const h=V3.api.H(),c=h.cup,b=V3.st.ball,d=Math.hypot(c[0]-b[0],c[1]-b[1]);if(d>.6){V3.api.teleport(c[0]+(b[0]-c[0])/d*.5,c[1]+(b[1]-c[1])/d*.5)}}})()`); await sleep(400); await page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]),c=GolfSim.CLUBS.find(c=>c.id===V3.club),l=GolfSim.SURF[h.surf(...V3.st.ball)].pow||1;
-      V3.api.play(0,c.id==='P'?Math.min(1,d/GolfRules.puttMax(d)*1.15+.04+(d<1?.25:0)):Math.min(1,d/(c.carry*l)*.97))})()`); await sleep(300); await until(`!V3.busy||V3.mode==="card"`, 20000); console.log("     shot", m, await page.eval(`JSON.stringify([V3.club,V3.st.strokes,V3.st.done,V3.mode,Math.hypot(V3.api.H().cup[0]-V3.st.ball[0],V3.api.H().cup[1]-V3.st.ball[1]).toFixed(1)])`)); continue; } await sleep(250); }
+    if ((m === 'aim' || m === 'putt') && !(await page.eval('V3.busy'))) { await page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]),c=GolfSim.CLUBS.find(c=>c.id===V3.club),l=GolfSim.SURF[h.surf(...V3.st.ball)].pow||1;
+      V3.api.play(0,c.id==='P'?Math.min(1,Math.sqrt(d*1.12/GolfRules.puttMax(d))):Math.min(1,d/(c.carry*l)*.97))})()`); await sleep(300); await until(`!V3.busy||V3.mode==="card"`, 20000); console.log("     shot", m, await page.eval(`JSON.stringify([V3.club,V3.st.strokes,V3.st.done,V3.mode,Math.hypot(V3.api.H().cup[0]-V3.st.ball[0],V3.api.H().cup[1]-V3.st.ball[1]).toFixed(1)])`)); continue; } await sleep(250); }
   ok(await until(`V3.mode==='card'`, 10000), 'hole finished -> card'); await sleep(1500);
   const pb = await page.eval(`(()=>{const c=document.getElementById('hPB'),t=document.querySelector('#card h2');return {chip:c?{hidden:c.hidden,t:c.textContent}:null,card:t?t.innerText:'',store:Object.keys(JSON.parse(localStorage.getItem('ss.pb.v1')||'{}')).length}})()`);
   ok(pb.chip && !pb.chip.hidden && /Best|Range/.test(pb.chip.t) && pb.store > 0, 'PB shows after a hole: ' + JSON.stringify(pb));
   await page.shot(OUT + '03-hole-card-pb.png');
   await page.eval(`document.getElementById('nx')&&document.getElementById('nx').click()`); await until(`V3.mode==='overview'||V3.mode==='aim'`, 10000); await page.eval(`document.getElementById('skip')&&document.getElementById('skip').click()`); await sleep(2500);
+  // hole 2 played for real from the tee: the HUD 'Shot n' / to-par figures against the scorecard
+  const hudBad = [];
+  for (let k = 0; k < 40; k++) { const m = await page.eval('V3.mode'); if (m === 'card' || m === 'end') break;
+    if ((m === 'aim' || m === 'putt') && !(await page.eval('V3.busy'))) {
+      const hs = await page.eval(`JSON.stringify([document.getElementById('hStroke').textContent,document.getElementById('hTot').textContent,V3.st.strokes,V3.res.reduce((a,r)=>a+r,0)])`), [shot, tot, n, tp] = JSON.parse(hs);
+      if (shot !== 'Shot ' + (n + 1) && !(await page.eval('V3.st.done')) || tot !== (tp ? (tp > 0 ? '+' : '') + tp : 'E')) hudBad.push(hs);
+      await page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]),c=GolfSim.CLUBS.find(c=>c.id===V3.club),l=GolfSim.SURF[h.surf(...V3.st.ball)].pow||1;
+      V3.api.play(0,c.id==='P'?Math.min(1,Math.sqrt(d*1.12/GolfRules.puttMax(d))):Math.min(1,d/(c.carry*l)*.97))})()`); await sleep(300); await until('!V3.busy||V3.mode==="card"', 20000);
+      console.log("     h2 shot", await page.eval(`JSON.stringify([V3.club,V3.st.strokes,V3.mode,Math.hypot(V3.api.H().cup[0]-V3.st.ball[0],V3.api.H().cup[1]-V3.st.ball[1]).toFixed(1)])`)); continue; } await sleep(250); }
+  ok(await until(`V3.mode==='card'`, 10000), 'hole 2 played from the tee -> card'); await sleep(1200);
+  const c2 = await page.eval(`JSON.stringify({card:document.querySelector('#card p').innerText,shot:document.getElementById('hStroke').textContent,tot:document.getElementById('hTot').textContent,res:V3.res,st:V3.st.strokes,par:V3.api.H().par})`); console.log('     h2 card', c2);
+  ok(hudBad.length === 0, 'HUD shot/to-par matched every address ' + hudBad.join(' '));
+  await page.shot(OUT + '05-hole2-card.png');
   const hp = await page.eval(`(()=>{const c=document.getElementById('hPB');return c?{hidden:c.hidden,t:c.textContent}:null})()`);
   console.log('     next hole HUD chip:', JSON.stringify(hp)); await page.shot(OUT + '04-hole2-hud.png');
   const errs = (await page.eval('window.__errs||[]')).concat(page.errors); ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));

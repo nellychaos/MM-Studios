@@ -153,7 +153,7 @@ async function scoreImage(o) { const c = document.createElement('canvas'), W = 1
   x.fillStyle = '#F2EBE8'; x.font = '400 92px "MMS Display", Georgia, serif'; x.fillText('Scout Swing', 230, 186);
   x.fillStyle = '#C2BAB8'; x.font = '800 34px "MMS Inter", sans-serif'; x.fillText(o.title.toUpperCase(), 90, 330);
   x.fillStyle = '#F2EBE8'; x.font = '400 300px "MMS Display", Georgia, serif'; x.fillText(fmt(o.rec.toPar), 80, 610);
-  x.fillStyle = '#C2BAB8'; x.font = '600 44px "MMS Inter", sans-serif'; x.fillText(`${o.rec.total} strokes${DOT}par ${o.par}`, 90, 690);
+  x.fillStyle = '#C2BAB8'; x.font = '600 44px "MMS Inter", sans-serif'; x.fillText(`${o.rec.total} stroke${o.rec.total === 1 ? '' : 's'}${DOT}par ${o.par}`, 90, 690);
   const n = o.holes.length, cw = Math.min(100, 900 / n);
   o.holes.forEach((h, k) => { const s = o.rec.strokes[k], d = s - h.par, cx = 90 + cw * k + cw / 2; x.fillStyle = d < 0 ? '#FF5408' : '#2E2421'; x.beginPath(); x.arc(cx, 860, cw * .4, 0, 7); x.fill();
     x.fillStyle = d < 0 ? '#0A0805' : '#F2EBE8'; x.textAlign = 'center'; x.font = `800 ${cw * .38}px "MMS Inter", sans-serif`; x.fillText(s, cx, 860 + cw * .14); x.fillStyle = '#877A78'; x.font = `600 ${cw * .2}px "MMS Inter", sans-serif`; x.fillText(k + 1, cx, 860 + cw * .72); x.textAlign = 'left'; });
@@ -179,7 +179,7 @@ window.SSUI = {
     card.hidden = false; delete document.body.dataset.card; document.body.dataset.card = 'end';
     card.innerHTML = `<div class="mms-col mms-res" data-game="golf3"><div class="mms-res__hd"><p class="mms-kicker">${esc(title)}${DOT}${R.mode === 'daily' ? 'Final' : 'Practice'}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
       <section class="mms-res__body" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${verdict}</h1>
-      <div class="ss-score"><b>${fmt(rec.toPar)}</b>${rpb === 'pb' ? '<span class="ss-pbtag">PB</span>' : ''}<span>${rec.total} strokes${DOT}par ${par}${rec.precision ? `<br>${UI.icon('practice')} ${window.SSfD(rec.precision.avg)} from target` : ''}</span></div>
+      <div class="ss-score"><b>${fmt(rec.toPar)}</b>${rpb === 'pb' ? '<span class="ss-pbtag">PB</span>' : ''}<span>${rec.total} stroke${rec.total === 1 ? '' : 's'}${DOT}par ${par}${rec.precision ? `<br>${UI.icon('practice')} ${window.SSfD(rec.precision.avg)} from target` : ''}</span></div>
       <div class="mms-plate ss-card" style="grid-template-columns:auto repeat(${o.holes.length},1fr)"><span class="mms-kicker">Hole</span>${o.holes.map((h, k) => `<span class="mms-kicker">${k + 1}</span>`).join('')}<span class="mms-kicker">Par</span>${o.holes.map(h => `<span>${h.par}</span>`).join('')}
         <span class="mms-kicker">You</span>${rec.strokes.map((s, k) => { const d = s - o.holes[k].par; return `<span class="${d < 0 ? 'bi' : d > 0 ? 'bo' : 'pa'}${roundPB.has(k) ? ' pb' : ''}">${s}</span>`; }).join('')}
         ${o.ghost ? `<span class="mms-kicker">${esc(o.ghost.name || 'Friend')}</span>${o.ghost.rec.strokes.map(s => `<span class="gh">${s}</span>`).join('')}` : ''}</div>

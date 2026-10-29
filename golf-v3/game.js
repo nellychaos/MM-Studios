@@ -5,7 +5,7 @@ import { W, makeWorld, buildHole, tick, flightFx } from './world.js';
 import { makeScout } from './scout.js';
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
-const FAST = qs.has('fast') ? 4 : 1, MPH = 2.23694;
+const FAST = qs.has('fast') ? 4 : 1, MPH = 2.23694, PL = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // v4 units setting (ui/ui.js writes ss.units): every distance shown to the player goes through fD; the sim stays in metres
 const YD = () => localStorage.getItem('ss.units') === 'yd', fD = (m, dp) => { const v = YD() ? m * 1.09361 : m; return (dp != null ? v.toFixed(dp) : Math.round(v)) + (YD() ? ' yd' : ' m'); }; window.SSfD = fD;
 const R3 = new THREE.WebGLRenderer({ antialias: true }); R3.setPixelRatio(Math.min(2, devicePixelRatio)); R3.toneMapping = THREE.ACESFilmicToneMapping; $('stage').append(R3.domElement);
@@ -98,16 +98,16 @@ function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp
   const s = Math.max(1, cam.position.distanceTo(ball.position) / 9); // true size up close; grows far away so it stays visible in flight ball.scale.setScalar(s); shadow.scale.setScalar(s);
   if (world.flag) { const F = world.flag, u = F.userData; if (!u.base || u.hole !== G.hi) { u.base = F.position.clone(); u.hole = G.hi; u.fo = 0; F.rotation.z = 0; }
     // the flagstick comes out for a short putt (rules.flagOut, the same rule the sim and the server replay use): it lifts and is laid beside the cup
-    if (!G.busy && G.st) { const o = !G.st.done && RU.flagOut(distPin(), G.club); if (o !== u.want) { u.want = o; if (world.setFlagOut) world.setFlagOut(o); } }
-    const fk = u.fo = Math.max(0, Math.min(1, (u.fo || 0) + (u.want ? 1 : -1) * Math.min(.05, dt || .016) * 1.6)); F.position.copy(u.base); F.position.x += .9 * fk; F.position.y += 1.1 * Math.sin(Math.PI * fk); F.rotation.z = -fk * Math.PI / 2;
-    const fd = cam.position.distanceTo(world.flag.position); world.flag.scale.setScalar(Math.max(1, fd / 45)); if (world.pole) world.pole.material.opacity = G.mode === 'putt' && fd < 14 ? .55 : 1; } }
+    if (!G.busy && G.st) { const o = !G.st.done && RU.flagOut(distPin(), G.club); if (o !== u.want) { u.want = o; if (world.setFlagOut) world.setFlagOut(o); if (o) { const vx = u.base.x - ball.position.x, vz = u.base.z - ball.position.z; u.ang = Math.atan2(-vz, vx) + .8; } } }   // laid beyond the cup and off the line, angled across the view so it reads on a phone
+    const fk = u.fo = Math.max(0, Math.min(1, (u.fo || 0) + (u.want ? 1 : -1) * Math.min(.05, dt || .016) * 1.6)); const la = u.ang || 0; F.position.copy(u.base); F.position.x += .9 * fk * Math.cos(la); F.position.z -= .9 * fk * Math.sin(la); F.rotation.y = fk > 0 ? la : 0; F.position.y += 1.1 * Math.sin(Math.PI * fk) + .07 * fk; /* laid down: rests on the slightly raised terrain mesh, solid pole, a little brighter cloth so it reads at phone size */ F.rotation.z = -fk * Math.PI / 2;
+    const fd = cam.position.distanceTo(world.flag.position); world.flag.scale.setScalar(Math.max(1, fd / 45)); if (world.pole) world.pole.material.opacity = G.mode === 'putt' && fd < 14 && fk < .5 ? .55 : 1; if (world.flagCloth) world.flagCloth.material.emissive.setRGB(.23 + .25 * fk, .07 + .1 * fk, .03 * fk); } }
 
 // ---------- HUD ----------
 const club = () => SIM.CLUBS.find(c => c.id === G.club), lie = () => H().surf(G.st.ball[0], G.st.ball[1]), distPin = () => Math.hypot(H().cup[0] - G.st.ball[0], H().cup[1] - G.st.ball[1]);
 const SW = { tee: '#6FB455', fairway: '#5A9B44', semi: '#4F8B3C', rough: '#3F7D35', fescue: '#B3A766', fringe: '#73AE55', green: '#7DC462', bunker: '#E9DAA9', pot: '#D4C08A', waste: '#C3B289', path: '#A9A397' };
 function hud() { const h = H(), c = club(), L = lie(), S = SIM.SURF[L] || {}, tp = G.res.reduce((a, r) => a + r, 0) + (G.st ? 0 : 0);
   $('hNo').textContent = G.hi + 1; $('hName').textContent = h.name; $('hSub').textContent = `Par ${h.par} · ${fD(h.length)}`;
-  $('hStroke').textContent = `Shot ${G.st.strokes + 1}`; $('hTot').textContent = tp ? (tp > 0 ? '+' : '') + tp : 'E';
+  $('hStroke').textContent = G.st.done ? PL(G.st.strokes, 'shot') : `Shot ${G.st.strokes + 1}`; $('hTot').textContent = tp ? (tp > 0 ? '+' : '') + tp : 'E';
   const w = G.windInfo || { v: [0, 0], mph: 0 }, rel = Math.atan2(w.v[0], w.v[1]) * 180 / Math.PI - (G.mode === 'overview' || G.mode === 'map' ? 0 : G.aim);
   $('wArrow').style.transform = `rotate(${rel}deg)`; $('wTxt').textContent = Math.round(Math.hypot(...w.v) * MPH);
   $('lieSw').style.background = SW[L] || '#444'; $('lieName').textContent = S.label || L;
@@ -217,7 +217,7 @@ function drawSweet(P0) { const sw = sweetP(); if (!sw || !P0) return; const kind
 // ---------- drag distance guide (putter, SW, LW): visual only, never fed to the sim ----------
 // nominal flat-ground prediction (no error, no wind, no slope): ring on the ground + a short label by the finger, and reference
 // ticks along the drag. Flat on purpose: the read of the break stays the player's job.
-const GD_CLUBS = { P: [3, 6, 10], SW: [20, 40, 60], LW: [20, 40, 60] };
+const GD_CLUBS = { P: [1, 3, 6, 10], SW: [20, 40, 60], LW: [20, 40, 60] };
 let GD = null;
 function guideTable() { const h = H(), b = G.st.ball, cid = G.club, L = lie(), key = [cid, b, L, h.id].join('|'); if (GD && GD.key === key) return GD;
   const putt = cid === 'P', d = Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]), pm = RU.puttMax(d);
@@ -277,7 +277,7 @@ const LOWFX = /lowfx=1/.test(location.search) || (navigator.hardwareConcurrency 
 const GLIFT = .06, GPOFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 };   // above the 1.75 m terrain mesh (it can sit above the exact height on crowned greens), pulled forward in depth
 function accAt(h, x, y) { const gr = h.grad(x, y), gn = (h.green && h.green.grain) || [0, 0]; return [-9.81 * gr[0] * .9 + gn[0] * .12, -9.81 * gr[1] * .9 + gn[1] * .12]; }
 let GR = null;
-function readBuild(h) { if (GR) { GR.mesh.parent && GR.mesh.parent.remove(GR.mesh); GR.mesh.geometry.dispose(); GR = null; } readChip(null); if (!h.green) return;
+function readBuild(h) { if (GR) { GR.mesh.parent && GR.mesh.parent.remove(GR.mesh); GR.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o !== GR.mesh && o.material) o.material.dispose(); }); GR = null; } readChip(null); if (!h.green) return;
   const g0 = h.green, S = LOWFX ? .9 : .6, wd = LOWFX ? .03 : .022, pos = [], sp = [], dr = [], st = [], idx = []; let vi = 0;
   const on = (x, y) => h.surf(x, y) === 'green';
   const seg = (x0, y0, x1, y1) => { const tx = x1 - x0, ty = y1 - y0, tl = Math.hypot(tx, ty), nx = -ty / tl * wd, ny = tx / tl * wd;
@@ -295,7 +295,33 @@ function readBuild(h) { if (GR) { GR.mesh.parent && GR.mesh.parent.remove(GR.mes
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying float vW; varying float vS; varying float vC; uniform float uA;
       void main(){ vec3 c = mix(vec3(.92, 1., .95), vec3(1., .66, .25), smoothstep(.15, .9, vS)); float a = (.12 + .16 * vS + vW * (.25 + .4 * vS)) * vC * uA; gl_FragColor = vec4(c * (1. + vW * .4), a); }` });
-  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 6; mesh.frustumCulled = false; mesh.visible = false; world.scene.add(mesh); GR = { mesh, U, h, key: '', info: null }; }
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 6; mesh.frustumCulled = false; mesh.visible = false; world.scene.add(mesh); GR = { mesh, U, h, key: '', info: null };
+  readExtras(h, mesh, on, S); }
+// v5b: elevation shading (lighter high, darker low, with soft 4 cm contour bands) and downhill slope arrows (longer, warmer and more opaque = steeper,
+// so the speed of the run reads at a glance). Children of the grid mesh, so they show, hide and go with it; both are cheap enough for low effects.
+function readExtras(h, mesh, on, S) { const g0 = h.green, cup = h.cup;
+  { const ES = LOWFX ? .8 : .5, nx = Math.ceil((2 * g0.rx + 2) / ES) + 1, ny = Math.ceil((2 * g0.ry + 2) / ES) + 1, x0 = g0.x - g0.rx - 1, y0 = g0.y - g0.ry - 1, pos = [], hz = [], idx = [], ix = new Int32Array(nx * ny).fill(-1); let lo = 1e9, hi = -1e9, n = 0;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = x0 + i * ES, y = y0 + j * ES; if (!on(x, y)) continue; const z = h.h(x, y); lo = Math.min(lo, z); hi = Math.max(hi, z); const p = W(x, y, z + GLIFT * .8); pos.push(p.x, p.y, p.z); hz.push(z); ix[i * ny + j] = n++; }
+    for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) { const a = ix[i * ny + j], b = ix[(i + 1) * ny + j], c = ix[i * ny + j + 1], d = ix[(i + 1) * ny + j + 1]; if (a < 0 || b < 0 || c < 0 || d < 0) continue; idx.push(a, b, c, b, d, c); }
+    if (idx.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('hz', new THREE.Float32BufferAttribute(hz, 1)); geo.setIndex(idx);
+      const span = Math.max(.08, hi - lo), mat = new THREE.ShaderMaterial({ uniforms: { uLo: { value: lo }, uSp: { value: span } }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+        vertexShader: 'attribute float hz; varying float vZ; void main(){ vZ = hz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: `varying float vZ; uniform float uLo, uSp; void main(){ float t = clamp((vZ - uLo) / uSp, 0., 1.), b = abs(fract(vZ / .04) - .5) * 2., w = fwidth(vZ / .04) * 1.5, ln = 1. - smoothstep(0., max(w, .04), 1. - b);
+          vec3 c = mix(vec3(0., .06, .02), vec3(1., 1., .9), t); float a = .05 + .22 * abs(t - .5) * 2. + ln * .07; gl_FragColor = vec4(mix(c, vec3(.05, .15, .05), ln * .6), a); }` });
+      mat.extensions = { derivatives: true }; const em = new THREE.Mesh(geo, mat); em.renderOrder = 5; em.frustumCulled = false; mesh.add(em); } }
+  { const AS = LOWFX ? 2.6 : 2.1, pos = [], col = [], idx = []; let vi = 0;
+    for (let x = g0.x - g0.rx; x <= g0.x + g0.rx; x += AS) for (let y = g0.y - g0.ry; y <= g0.y + g0.ry; y += AS) {
+      const jx = x + ((Math.round(y / AS) & 1) ? AS / 2 : 0); if (!on(jx, y) || Math.hypot(jx - cup[0], y - cup[1]) < 1.3) continue;
+      const a = accAt(h, jx, y), m = Math.hypot(a[0], a[1]), st = Math.min(1, m / .3); if (st < .06) continue;   // flat: no arrow
+      const ux = a[0] / m, uy = a[1] / m, px = -uy, py = ux, L = .35 + .75 * st, w = .05 + .03 * st, hw = .16 + .08 * st, hl = .22 + .1 * st;
+      const tip = [jx + ux * L / 2, y + uy * L / 2], tail = [jx - ux * L / 2, y - uy * L / 2], neck = [tip[0] - ux * hl, tip[1] - uy * hl];
+      if (!on(tip[0], tip[1]) || !on(tail[0], tail[1]) || Math.hypot(tip[0] - cup[0], tip[1] - cup[1]) < 1) continue;
+      const c = st < .33 ? [.95, 1, .93] : st < .66 ? [1, .85, .45] : [1, .6, .2], al = .4 + .45 * st;
+      const P = [[tail[0] + px * w, tail[1] + py * w], [tail[0] - px * w, tail[1] - py * w], [neck[0] + px * w, neck[1] + py * w], [neck[0] - px * w, neck[1] - py * w], [neck[0] + px * hw, neck[1] + py * hw], [neck[0] - px * hw, neck[1] - py * hw], tip];
+      for (const [qx, qy] of P) { const v = W(qx, qy, h.h(qx, qy) + GLIFT * 1.2); pos.push(v.x, v.y, v.z); col.push(c[0], c[1], c[2], al); }
+      idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2, vi + 4, vi + 5, vi + 6); vi += 7; }
+    if (idx.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); geo.setIndex(idx);
+      const am = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: false, ...GPOFF })); am.renderOrder = 7; am.frustumCulled = false; mesh.add(am); GR.arrows = am; } } }
 // the putt numbers, from the live sim on the real green (cup removed so the roll is measured through it), cached per ball position
 function readInfo() { const h = GR.h, b = G.st.ball, c = h.cup, key = [h.id, b, G.club].join('|'); if (GR.key === key) return GR.info; GR.key = key; GR.info = null;
   try { const d = Math.hypot(c[0] - b[0], c[1] - b[1]); if (d < .4 || G.club !== 'P') return null; const pm = RU.puttMax(d), L = lie(), aim = Math.atan2(c[0] - b[0], c[1] - b[1]) * 180 / Math.PI, ux = (c[0] - b[0]) / d, uy = (c[1] - b[1]) / d;
@@ -374,7 +400,7 @@ const NAMES = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: '
 function holeDone() { if (G.R.mode === 'practice') { const h = H(), d = G.st.strokes - h.par; fb(G.st.strokes === 1 ? 'Hole in one' : (NAMES[d] || `+${d}`), 'Again', 1400); if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, 'practice'); return setTimeout(() => retee(), 1500 / FAST); } const h = H(), d = G.st.strokes - h.par; G.res.push(d); if (G.ranked && G.hi + 1 < G.R.holes.length) mstore.progress(dailyRec(G.hi + 1)); G.busy = true; mode('card'); hud(); if (G.guide >= 0) { localStorage.setItem('g3.guided', '1'); G.guide = -1; coach(''); }
   const name = G.st.picked ? 'Picked up' : G.st.strokes === 1 ? 'Hole in one' : (NAMES[d] || `+${d}`), last = G.hi + 1 >= G.R.holes.length, gh = G.ghost && G.ghost.rec.strokes[G.hi];
   fb(name, '', 1600);
-  $('card').innerHTML = `<div class="bc" style="color:var(--o)">Hole ${G.hi + 1} · ${h.name}</div><h2>${name}</h2><p>${G.st.strokes} strokes · par ${h.par} · ${G.st.putts} putts${gh != null ? `<br>${esc(G.ghost.name || 'Your friend')}: ${gh}` : ''}</p>
+  $('card').innerHTML = `<div class="bc" style="color:var(--o)">Hole ${G.hi + 1} · ${h.name}</div><h2>${name}</h2><p>${PL(G.st.strokes, 'stroke')} · par ${h.par} · ${PL(G.st.putts, 'putt')}${gh != null ? `<br>${esc(G.ghost.name || 'Your friend')}: ${gh}` : ''}</p>
     <div class="row"><button id="nx">${last ? 'See the round' : 'Next hole'}</button></div>`;
   if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, G.R.mode); setTimeout(() => $('card').classList.add('on'), 700 / FAST); $('nx').onclick = () => last ? roundDone() : startHole(G.hi + 1); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -384,7 +410,7 @@ function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; if (G
   const gh = G.ghost; const vs = gh ? (rec.total < gh.rec.total ? `You beat ${esc(gh.name || 'your friend')} by ${gh.rec.total - rec.total}` : rec.total === gh.rec.total ? `Level with ${esc(gh.name || 'your friend')}` : `${esc(gh.name || 'Your friend')} wins by ${rec.total - gh.rec.total}`) : '';
   $('card').innerHTML = `<div class="bc" style="color:var(--o)">${G.R.mode === 'weekend' ? 'Weekend 9' : 'Daily round'} · ${G.R.key}</div><h2>${fmt(rec.toPar)} · ${rec.total}</h2>${vs ? `<p><b>${vs}</b></p>` : ''}
     <table>${G.R.holes.map((id, k) => `<tr><td>${k + 1}. ${HO.hole(id).name}</td><td>par ${HO.hole(id).par}</td><td>${rec.strokes[k]}${gh ? ` <small style="color:#8FC3FF">${gh.rec.strokes[k]}</small>` : ''}</td></tr>`).join('')}</table>
-    ${rec.precision ? `<p>Landing precision: <b>${rec.precision.avg} m</b> average from your target over ${rec.precision.shots} shots · best ${rec.precision.best} m</p>` : ''}
+    ${rec.precision ? `<p>Landing precision: <b>${rec.precision.avg} m</b> average from your target over ${PL(rec.precision.shots, 'shot')} · best ${rec.precision.best} m</p>` : ''}
     <div class="row"><button id="bShare">Share</button><button id="bMenu" class="ghost">Menu</button></div><p id="shareMsg" style="font-size:12px;color:#cfc6bf"></p>`;
   $('card').classList.add('on'); document.body.dataset.card = 'end';
   $('bShare').onclick = async () => { try { if (navigator.share) await navigator.share({ text: G.share }); else { await navigator.clipboard.writeText(G.share); $('shareMsg').textContent = 'Copied. Send it to a friend: the link plays your round as a ghost.'; } } catch (e) { $('shareMsg').textContent = G.share; } };
