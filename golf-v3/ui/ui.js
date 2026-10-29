@@ -49,7 +49,7 @@ const FILL = {
       if (pTab === 'course') { const r = UI.el(`<div class="mms-rows"><button type="button" class="mms-r" data-c="${c.id}"><i class="mms-swatch ss-sw" style="background:linear-gradient(135deg,${c.col[0]},${c.col[1]})"></i><span class="mms-r__t">${c.name}<small>${c.sub}${DOT}par ${par}</small><span class="ss-strip" aria-label="Best per hole">${hs.map(h => pbCell(PB.best(h.id), h.par)).join('')}</span></span>${(() => { const rb = PB.roundBest(hs.map(h => h.id)); return rb != null ? `<span class="mms-r__v ss-rb"><small>Best</small>${fmtR(rb - par)}</span>` : ''; })()}${UI.icon('next', 'mms-r__c')}</button></div>`);
         r.querySelector('button').onclick = () => { hide(); round('course', hs.map(h => h.id)); }; m.append(r); }
       else { const r = UI.el(`<section class="mms-plate ss-range"><p class="mms-kicker"><i class="mms-swatch" style="background:${c.col[0]}"></i>${c.name}</p><div class="ss-holes">${hs.map((h, i) => `<button type="button" class="mms-qb" data-h="${h.id}" aria-label="${c.name} hole ${i + 1}, ${h.name}, par ${h.par}"><b>${i + 1}</b>${(() => { const b = PB.best(h.id) != null ? PB.best(h.id) : PB.range(h.id); return b != null ? `<small class="ss-pb--${pbCls(b, h.par)}">${b}</small>` : `<small>P${h.par}</small>`; })()}</button>`).join('')}</div></section>`);
-        r.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hide(); round('practice', [b.dataset.h]); }); m.append(r); } }
+        r.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hide(); round('practice', [pinNext(b.dataset.h)]); }); m.append(r); } }
     if (pTab === 'range') m.append(UI.el('<p class="mms-hint" style="text-align:center">Unlimited balls. Shows your best on each hole.</p>')); },
   bag() { const m = mount('bagMount'); m.append(UI.appbar({ title: 'Bag', onBack: ret ? goBack : null }));
     const cur = G.set;
@@ -66,11 +66,12 @@ const FILL = {
     const s = AU.settings(), U = ls.getItem('ss.units') || 'm', body = UI.el('<div class="mms-col" style="width:100%;gap:12px"></div>'); m.append(body);
     const bestRows = COURSES.map(c => { const hs = holesOf(c.id), par = hs.reduce((a, h) => a + h.par, 0), rb = PB.roundBest(hs.map(h => h.id)), sb = sumBest(hs);
         return { icon: 'flag', title: c.name, sub: sb.n ? `${sb.n}/9 holes${sb.n === 9 ? DOT + 'best holes ' + fmtR(sb.t - par) : ''}` : 'Not played', value: rb != null ? 'Round ' + fmtR(rb - par) : '' }; });
-    body.innerHTML = '<p class="mms-kicker" style="margin:4px 4px -4px">Personal bests</p>' + UI.rows(bestRows) + UI.rows([{ icon: 'mix', title: 'Sound', html: sw(s.sound !== false, 'Sound', 'sound') }, { icon: 'music', title: 'Music', html: sw(s.music !== false, 'Music', 'music') }])
+    body.innerHTML = '<p class="mms-kicker" style="margin:4px 4px -4px">Personal bests</p>' + UI.rows(bestRows) + '<section class="mms-plate" data-acct></section>' + UI.rows([{ icon: 'mix', title: 'Sound', html: sw(s.sound !== false, 'Sound', 'sound') }, { icon: 'music', title: 'Music', html: sw(s.music !== false, 'Music', 'music') }])
       + UI.rows([{ icon: 'flag', title: 'Units', html: '<span data-units></span>' }, { icon: 'hand', title: 'Left-handed', html: sw(ls.getItem('ss.lefty') === '1', 'Left-handed', 'lefty') },
         { icon: 'cube', title: 'Low FX', sub: ls.getItem('ss.lowfx') === '1' !== /lowfx=1/.test(location.search) ? 'Applies on reload' : '', html: sw(ls.getItem('ss.lowfx') === '1', 'Low FX', 'lowfx') }])
       + UI.rows([{ icon: 'help', title: 'How to play', attrs: 'data-go="how"' }, { icon: 'again', title: 'Tutorial', value: ls.getItem('ss.tut') ? 'Replay' : 'Next round', attrs: 'data-go="tut"' }])
       + UI.foot(['Scout Swing' + DOT + 'test build']);
+    { const a = body.querySelector('[data-acct]'); if (conn && conn.account && UI.signinPlate) UI.signinPlate(conn, a, { onChange: () => { syncPB(); FILL.you(); } }).catch(() => a.remove()); else a.remove(); }
     body.querySelector('[data-units]').append(UI.segmented({ label: 'Units', value: U, items: [{ id: 'm', label: 'm' }, { id: 'yd', label: 'yd' }], onChange: v => { ls.setItem('ss.units', v); A.setUnits(); } }));
     body.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-checked') !== 'true', k = b.dataset.sw; b.setAttribute('aria-checked', on);
       if (k === 'sound') AU.set({ sound: on }); if (k === 'music') { AU.set({ music: on }); AU.music(on && !!G.R); }
@@ -86,6 +87,8 @@ const FILL = {
       { svg: d('<path d="M48 54V16" stroke="#FF5408"/><path d="M40 24l8-8 8 8" stroke="#FF5408"/><circle cx="48" cy="58" r="3"/><ellipse cx="48" cy="10" rx="10" ry="3" stroke="#C2BAB8"/>'), title: 'Wedge', text: 'Flick up. Ring shows carry' },
       { svg: d('<circle cx="20" cy="40" r="2" fill="#C2BAB8"/><circle cx="34" cy="44" r="2" fill="#C2BAB8"/><circle cx="50" cy="47" r="2" fill="#C2BAB8"/><circle cx="66" cy="48" r="2" fill="#C2BAB8"/><ellipse cx="80" cy="48" rx="6" ry="2.5" stroke="#FF5408"/><path d="M24 28h40" stroke="#FF5408"/><path d="M56 22l8 6-8 6" stroke="#FF5408"/>'), title: 'Putt', text: 'Push up. Dots run downhill' }]))); },
   pause() {} };
+// v5d: Range rotates through a hole's named pins (front, middle, back, tucked) each time it is opened
+function pinNext(id) { const K = (window.GolfHoles && GolfHoles.PIN_KEYS) || []; if (!K.length) return id; const k = 'ss.pin.' + id; let n = 0; try { n = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, n); } catch (e) {} return id + '@' + K[n % K.length]; }
 function round(md, holes) { lastRound = [md, holes]; hide(); A.startRound(md, null, holes); tut.start(md); }
 // the core pause sheet: where and the score, Resume (orange), Restart and Settings, then Leave (a second tap in a ranked daily)
 function pause() { if (!G.R || pSheet) return; const h = A.H(), md = G.R.mode, where = md === 'practice' ? 'Range' : md === 'daily' ? (G.ranked ? 'Ranked' : 'Daily') : (COURSES.find(c => c.id === h.spec.course) || {}).name || 'Round';
@@ -160,6 +163,9 @@ async function scoreImage(o) { const c = document.createElement('canvas'), W = 1
   if (o.rec.precision) { x.fillStyle = '#C2BAB8'; x.font = '600 38px "MMS Inter", sans-serif'; x.fillText(`Landing ${window.SSfD(o.rec.precision.avg)} from target, on average`, 90, 1040); }
   x.fillStyle = '#877A78'; x.font = '600 32px "MMS Inter", sans-serif'; x.fillText('Published by MM Studios', 90, 1260);
   return new Promise(r => c.toBlob(r, 'image/png')); }
+// bests follow a signed-in player (core design page): local SSPB first, the server keeps the lower of each, then the merged set comes back
+const syncPB = () => { if (conn && conn.account && window.SSPB && SSPB.list) conn.account.sync('golf3', { bests: SSPB.list, setBests: m => SSPB.absorb(m) }).catch(() => {}); };
+addEventListener('mms:account', () => { syncPB(); if (last === 'you') FILL.you(); }); setTimeout(syncPB, 1500);
 let roundPB = new Set();
 const pbChip = () => { let c = $('hPB'); if (!c) { const sub = $('hSub'); if (!sub) return null; c = el('small', 'ss-pb'); c.id = 'hPB'; sub.after(c); } return c; };
 window.SSUI = {
@@ -170,6 +176,8 @@ window.SSUI = {
     else if (r === 'pb') UI.toast('Range best ' + st.strokes);
     if (r) { const c = pbChip(); if (c) { c.hidden = false; c.className = 'ss-pb ss-pb--' + pbCls(st.strokes, h.par); c.textContent = (mode === 'practice' && PB.best(h.id) == null ? 'Range ' : 'Best ') + (mode === 'practice' && PB.best(h.id) != null ? PB.best(h.id) : st.strokes); } } },
   menu() { ret = null; show('title'); },
+  // a challenge reply came back from the server: who won, in plain words
+  reply(r) { if (!r) return; const m = document.querySelector('#ssres [data-msg]'), t = r.beat ? `You beat ${r.from}. They had ${r.theirs}.` : r.tied ? `Level with ${r.from}.` : `${r.from} wins this one with ${r.theirs}.`; if (m) { m.hidden = false; m.textContent = t; } else UI.toast(t); },
   end(o) { const R = o.R, crs = (COURSES.find(c => c.id === (o.holes[0].spec || {}).course) || {}).name, dno = R.mode === 'daily' && MMG ? MMG.today('golf3', R.key).no : null,
       title = R.mode === 'daily' ? `Daily Round${DOT}No. ${dno}` : R.mode === 'course' ? `${crs || 'Free play'}${DOT}9 holes` : R.mode === 'weekend' ? 'Weekend 9' : 'Round',
       par = o.holes.reduce((a, h) => a + h.par, 0), rec = o.rec, card = $('ssres'); $('card').classList.remove('on');
@@ -186,7 +194,14 @@ window.SSUI = {
       ${roundPB.size ? `<p class="mms-hint ss-pbkey"><i></i>Personal best on ${roundPB.size === 1 ? 'this hole' : roundPB.size + ' holes'}</p>` : ''}<p class="mms-hint" data-msg style="text-align:center" hidden></p></section>
       <div class="mms-res__acts"><button class="mms-cta" data-share>${UI.icon('share')}Share</button><div class="mms-duo">${UI.qb('Again', 'again', 'data-again')}${UI.qb('Menu', 'today', 'data-menu')}</div></div></div>`;
     const msg = card.querySelector('[data-msg]'), say = t => { msg.hidden = false; msg.textContent = t; };
+    const SHR = window.MMStudiosAccount && MMStudiosAccount.share; let made = null;
     card.querySelector('[data-share]').onclick = async () => {
+      if (SHR && UI.shareSheet && o.conn && !o.conn.noApi) try {
+        const blob = await scoreImage({ rec, title, par, holes: o.holes }), f = new File([blob], 'scout-swing.png', { type: 'image/png' });
+        if (!made && o.daily) made = await SHR.challenge(o.conn, { game: 'golf3', record: o.daily, inputs: o.inputs }).catch(() => null);
+        const url = made ? made.url : o.link, text = `Scout Swing${DOT}${title}${DOT}${fmt(rec.toPar)} in ${rec.total}. Beat my round.`;
+        UI.shareSheet({ conn: o.conn, game: 'golf3', kind: made ? 'challenge' : 'result', challengeId: made ? made.id : null, url, text, title: text, files: [f], preview: made ? made.url.replace(/\/swing\/c\/(\w+)$/, '/api/v1/challenges/$1/og.png') : URL.createObjectURL(blob), heading: 'Challenge a friend' });
+        return; } catch (e) { /* the device share below */ }
       try { const blob = await scoreImage({ rec, title, par, holes: o.holes }), f = new File([blob], 'scout-swing.png', { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text: share });
         else if (navigator.share) await navigator.share({ text: share });

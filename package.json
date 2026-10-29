@@ -12,7 +12,8 @@
     "test:clubs-ui": "node tools/clubs_ui.test.mjs",
     "test:swing": "node golf-v3/test.js --quick && node --experimental-websocket golf-v3/playtest.mjs",
     "test:swing:nightly": "node golf-v3/test.js",
-    "build:site": "sh tools/build_site.sh"
+    "build:site": "sh tools/build_site.sh",
+    "test:swing:accounts": "node --experimental-websocket tools/swing/accounts-e2e.mjs"
   },
   "dependencies": {
     "@resvg/resvg-js": "2.6.2",

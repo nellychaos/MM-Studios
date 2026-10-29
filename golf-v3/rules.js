@@ -16,7 +16,10 @@
   const byPar = (p, key) => HO.SPECS.filter(s => s.par === p && poolIds(key).includes(s.id)).map(s => s.id);
   // a daily: one par 3, one par 4, one par 5 from the seed. weekend: v1 = all nine in pool order; v2 = nine from the larger pool
   // (3 of each par, one course's holes favoured so the round has one setting's feel, then ordered 4-3-5-4-3-5-4-3-5... by par mix).
-  function round(key, mode) { const sky = skyFor(key);
+  // v5d: every Daily and Weekend hole is played at one of its named pins (holes.js 'id@K'), seeded by the day, the mode and the hole; the hole picks are unchanged
+  const pinned = (key, mode, R) => { if (!HO.PIN_KEYS) return R; R.holes = R.holes.map(id => id + '@' + HO.PIN_KEYS[Math.floor(rng(hash('golf3-pin:' + mode + ':' + key + ':' + id))() * HO.PIN_KEYS.length)]); return R; };
+  function round(key, mode) { return pinned(key, mode === 'weekend' ? 'weekend' : 'daily', round0(key, mode)); }
+  function round0(key, mode) { const sky = skyFor(key);
     if (mode === 'weekend') { if (v1(key)) return { key, mode, sky, holes: poolIds(key) };
       const r = rng(hash('golf3-weekend:' + key)), ids = poolIds(key), cs = [...new Set(ids.map(id => HO.SPECS.find(s => s.id === id).course))], home = cs[Math.floor(r() * cs.length)], pick = {};
       for (const p of [3, 4, 5]) { const L = byPar(p, key), own = L.filter(id => HO.SPECS.find(s => s.id === id).course === home), rest = L.filter(id => !own.includes(id)), out = [];

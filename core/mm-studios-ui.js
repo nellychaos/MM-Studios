@@ -163,12 +163,12 @@
   // ---- the share sheet (core/mm-studios-account.js share kit): the phone's share sheet with files, X, Reddit, WhatsApp, copy ----
   // o: { conn, game, text, url, title, files: [File], kind, challengeId, heading }. Never posts for the player.
   function shareSheet(o) {
-    const S = root.MMStudiosAccount.share, conn = o.conn, canSheet = !!(root.navigator && root.navigator.share);
+    const S = root.MMStudiosAccount.share, conn = o.conn, canSheet = !!(root.navigator && root.navigator.share); const what = o.files && o.files[0] && /^image\//.test(o.files[0].type) ? 'image' : 'clip';
     return sheet({ title: o.heading || 'Share', body: (b, close) => {
       b.innerHTML = `${o.preview ? `<img src="${esc(o.preview)}" alt="" style="width:100%;border-radius:12px;display:block">` : ''}
         <p class="mms-p mms-small">${esc(o.text || '')}</p>
-        ${canSheet ? `<button class="mms-cta" data-v="sheet">${o.files && o.files.length ? 'Share with the clip' : 'Share'}</button>` : ''}
-        <div class="mms-row" style="gap:8px;flex-wrap:wrap"><button class="mms-btn mms-btn--sm" data-v="whatsapp">WhatsApp</button><button class="mms-btn mms-btn--sm" data-v="x_intent">X</button><button class="mms-btn mms-btn--sm" data-v="reddit_submit">Reddit</button><button class="mms-btn mms-btn--sm" data-v="copy">Copy link</button>${o.files && o.files.length ? '<button class="mms-btn mms-btn--sm" data-v="download">Save the clip</button>' : ''}</div>
+        ${canSheet ? `<button class="mms-cta" data-v="sheet">${o.files && o.files.length ? `Share with the ${what}` : 'Share'}</button>` : ''}
+        <div class="mms-row" style="gap:8px;flex-wrap:wrap"><button class="mms-btn mms-btn--sm" data-v="whatsapp">WhatsApp</button><button class="mms-btn mms-btn--sm" data-v="x_intent">X</button><button class="mms-btn mms-btn--sm" data-v="reddit_submit">Reddit</button><button class="mms-btn mms-btn--sm" data-v="copy">Copy link</button>${o.files && o.files.length ? '<button class="mms-btn mms-btn--sm" data-v="download">Save the ${what}</button>' : ''}</div>
         <p class="mms-hint">Whoever opens the link plays the same round against your ghost. No sign-up.</p>`;
       on(b, '[data-v]', 'click', async (e, t) => {
         const v = t.dataset.v;
@@ -692,7 +692,7 @@
 
   // a sign-in that came back to this page (?mms_signin=1): finish it once the game has connected
   if (root.location && /[?&]mms_signin=1/.test(root.location.search)) {
-    const t0 = Date.now(), wait = () => { const c = M.lastConn; if (c && c.account) resumeSignIn(c); else if (Date.now() - t0 < 8000) setTimeout(wait, 250); };
+    const t0 = Date.now(), wait = () => { const c = M.lastConn; if (c && c.account) resumeSignIn(c).then(r => { if (r && root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('mms:account', { detail: r })); }).catch(() => {}); else if (Date.now() - t0 < 8000) setTimeout(wait, 250); };
     setTimeout(wait, 300);
   }
   root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, signinPlate, resumeSignIn, shareSheet, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,

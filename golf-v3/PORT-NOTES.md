@@ -108,3 +108,12 @@ Other branches also edit `core/games.js` (append the `golf3` entry after `smash`
 3. The `/golf/` folder on the site holds the files Swing still loads from `../golf/`. Move them into `golf-v3/` (and change the paths in `index.html`, `scout.js`, `world.js`, `golf/audio.js`) when convenient, so the site has one Swing folder.
 4. The service worker is new to Swing. Check that it suits your asset loading (the meshopt fallback, the hdri sky).
 5. Copy rules: the shipped Swing files have no em dash, en dash or emoji. `golf-v3/TESTING.md` and `golf-v3/CHANGELOG-feel.md` (not shipped) still have dashes; the port left them as they are.
+
+## Platform account and challenge links (branch core-design-swing, 2026-10-29)
+
+- `golf-v3/` game files synced to `origin/swing` **e804a7c** (game.js, holes.js, infra.js, rules.js, test.js, ui/pb.js, ui/ui.js, HOLE-AUDIT.md, qa-v5c.mjs; the title change in index.html). The port's sw.js and the service worker block stay.
+- `index.html` loads `../core/mm-studios-account.js` before the core.
+- You tab: the core "Save your player" plate (Apple, Google, email link; "coming soon" until the env vars exist, see core/ACCOUNTS.md). After a sign-in `ss.pb.v1` syncs with `/bests/golf3` (`SSPB.list()` and `SSPB.absorb()` in ui/pb.js; the server keeps the lower score).
+- Results card Share: a Daily Round becomes a server challenge (`/swing/c/<id>`, its own preview image) and opens the core share sheet (share sheet with the score image, WhatsApp, X intent, Reddit submit, copy link). Weekend 9 and offline keep the packed `?c=` link and the device share.
+- `?c=<8 letters>` loads the challenge from the server: same key, holes and pins, the sender's ghost from its stroke log. The finished round is sent as the reply and the result card says who won.
+- `tools/swing/accounts-e2e.mjs`: 15 checks in headless Chrome against the dev server and a local Postgres (`npm run test:swing:accounts`).
