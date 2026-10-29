@@ -66,6 +66,12 @@ The player names below are from the `sixes` branch, commit a1387ea ("Sixes: uniq
 | Malcolm Marshmallow | bowler (express at Bridgetown) | Sixes | |
 | Joel Garnip | bowler (swing quick at Bridgetown) | Sixes | |
 | Courtney Wallflower | bowler (bouncers at Bridgetown) | Sixes | |
+| Richard Hadleek | bowler (swing quick at Wellington) | Sixes | |
+| Ewen Chatfennel | bowler (club medium at Wellington) | Sixes | |
+| Allan Donaldduck | bowler (express at Cape Town) | Sixes | |
+| Shaun Pollencount | bowler (swing quick at Cape Town) | Sixes | |
+| Ishant Sharmalade | bowler (swing quick at Dharamsala) | Sixes | |
+| Piyush Chawlaflower | bowler (leg-spin at Dharamsala) | Sixes | |
 | Jasprit Binkrah | bowler | Sixes | |
 | Shane Lawn | bowler | Sixes | |
 | Anil Crumble | bowler | Sixes | |
@@ -141,6 +147,10 @@ The weekly events are in `core/games.js` (events). The planned opponents and bow
 | The Croissant Crawl | weekly event | Smash | |
 | The Heatwave Hustle | weekly event | Smash | |
 | The Rain Delay Rumble | weekly event | Smash | |
+| The Yacht Rock Grind | weekly event (Monte Carlo, from 2026-12-14) | Smash | |
+| The Bento Box Open | weekly event (Tokyo, from 2026-12-14) | Smash | |
+| Riviera blue | colours (Yacht Rock Grind reward) | Smash | |
+| Hanami regular | title (Bento Box Open reward) | Smash | |
 | Roger Fluffderer | planned opponent | Smash | |
 | Rafa Nadill | planned opponent | Smash | |
 | Serena Willyams | planned opponent | Smash | |
@@ -152,6 +162,12 @@ The weekly events are in `core/games.js` (events). The planned opponents and bow
 | The Pavilion Picnic | weekly event | Sixes | |
 | The Barbecue Bash | weekly event | Sixes | |
 | The Floodlit Frenzy | weekly event | Sixes | |
+| The Gale Force Gamble | weekly event (Wellington, from 2026-12-14) | Sixes | |
+| The Tablecloth Tussle | weekly event (Cape Town, from 2026-12-14) | Sixes | |
+| The High Altitude Hoick | weekly event (Dharamsala, from 2026-12-14) | Sixes | |
+| Weathervane | title (Gale Force Gamble reward) | Sixes | |
+| Cape slate | colours (Tablecloth Tussle reward) | Sixes | |
+| Thin air specialist | title (High Altitude Hoick reward) | Sixes | |
 | Pat Cummquat | planned bowler | Sixes | |
 | Kagiso Rhubarba | planned bowler | Sixes | |
 | Rashid Kale | planned bowler | Sixes | |

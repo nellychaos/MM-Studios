@@ -76,6 +76,31 @@ const VENUES = {
     kit: { post: '#1a1c22', chair: '#1a1c22', bench: '#b9a47e', kids: '#2f6f73', umpire: '#e8e2d4', outline: '#05070a' },
     boards: { bg: '#0b0d12', fg: '#7fe0e6' }, score: { bg: '#07080b', fg: '#ffffff', dim: '#7fa3a6', frame: '#d9c7a4' },
     roof: 'indoor', skyline: null, rig: true
+  },
+  // added 2026-10-29 (new-venues, DEPTH.md section 6): a clay court above a harbour, and an indoor hard court with a blossom banner
+  montecarlo: {
+    city: 'MONTE CARLO', mood: 'bright Mediterranean afternoon', bgL: 0.3, tex: 'clay', skyCol: '#7d8a80',
+    sky: { top: '#3f7fc8', mid: '#8fb8de', horizon: '#e3e8e6', cloud: '#fbfaf6', cloudShade: '#e2e6ea', cover: 0.12, sun: '#fff4dc', stars: 0 },
+    sun: { dir: [0.45, 0.82, -0.35], color: '#fff6e6' }, air: '#d9e3e6', fog: [90, 300],
+    court: { surf: 2, a: '#c46a3c', b: '#d6905f', out: '#c46a3c', worn: '#a8552f', worn2: '#8a4424', line: '#f3eee4', stripe: 0, detailM: 1.4 },
+    shadow: { c: 4.0, soft: 0.3, k: 0.42 },
+    stands: { seat: '#2f6a5a', seat2: '#357462', riser: '#d9cfb8', aisle: '#b9ae96', wall: '#244f43', trim: '#f1ebdd', roof: '#2a5c4e', roofUnder: '#2a2f2a', rows: 9 },
+    crowd: [['#f4efe4', 4], ['#dfe6ee', 2], ['#8fb3d9', 2], ['#2f3e5c', 1.5], ['#e8c9b0', 1.5], ['#c9a56e', 1], ['#5d7f6e', 1], ['#d6a0a8', 0.8]],
+    kit: { post: '#244f43', chair: '#244f43', bench: '#244f43', kids: '#2f4a7a', umpire: '#e8e2d4', outline: '#2a140a' },
+    boards: { bg: '#244f43', fg: '#f1ebdd' }, score: { bg: '#1b3d34', fg: '#f4efe4', dim: '#9fbcae', frame: '#d6905f' },
+    roof: 'open', skyline: 'monaco', flags: true, flagCols: ['#f1ebdd', '#3f7fc8', '#2f6a5a'], harbour: 2.12
+  },
+  tokyo: {
+    city: 'TOKYO', mood: 'indoor arena, lights from the roof', bgL: 0.14, indoor: true, tex: 'hard',
+    sky: { top: '#060709', mid: '#0c0e14', horizon: '#171923', cloud: '#0c0e14', cloudShade: '#0c0e14', cover: 0, sun: '#000000', stars: 0 },
+    sun: { dir: [-0.1, 1.0, 0.12], color: '#fff8f0' }, air: '#111219', fog: [60, 170],
+    court: { surf: 1, a: '#34508f', b: '#34508f', out: '#3d7a6b', worn: '#40609e', worn2: '#1c1c22', line: '#f2f1ea', stripe: 0, detailM: 1.1, sheen: 0.6 },
+    shadow: null, pool: 0.28,
+    stands: { seat: '#232a45', seat2: '#27304d', riser: '#2c3450', aisle: '#454c63', wall: '#1c2238', trim: '#c8463a', roof: '#0d0e13', roofUnder: '#0d0e13', rows: 16, back: '#d4c3a0' },
+    crowd: [['#e6e2da', 2.5], ['#b9c0cc', 2], ['#3b4258', 3], ['#1f2433', 3], ['#e8b7c4', 1.2], ['#6f88a8', 1.5], ['#f2ece0', 1], ['#4a5a4a', 0.8]],
+    kit: { post: '#1c2238', chair: '#1c2238', bench: '#c8463a', kids: '#34508f', umpire: '#e8e2d4', outline: '#05070a' },
+    boards: { bg: '#1c2238', fg: '#f3c4d2' }, score: { bg: '#0b0d16', fg: '#ffffff', dim: '#c99aa8', frame: '#c8463a' },
+    roof: 'indoor', skyline: null, rig: 'halo', led: '#f3c4d2', blossom: true
   }
 };
 // ---------------------------------------------------------------- the Sixes grounds: the same style on a cricket ground (SIXES-SPEC.md)
@@ -154,6 +179,43 @@ Object.assign(VENUES, {
     kit: { stumps: '#efe8d8', umpire: '#e8e2d4', outline: '#101a24', rope: '#f2ece0' },
     boards: { bg: '#14324a', fg: '#ffe8c2' }, score: { bg: '#0f2436', fg: '#ffffff', dim: '#9fc3d8', frame: '#f2ece0' },
     roof: 'canopy', skyline: 'caribbean', pylons: 4, sea: true, palms: true
+  },
+  // added 2026-10-29 (new-venues, DEPTH.md section 6): a windy bank ground, a ground under a flat-topped mountain, and a hill ground under snow peaks
+  wellington: {
+    sport: 'cricket', city: 'WELLINGTON', mood: 'Test match, a strong crosswind', bgL: 0.25, field: { rx: 60, ry: 64 }, ball: 'red', screen: '#f2efe6',
+    sky: { top: '#5d86b4', mid: '#a3bcd2', horizon: '#dfe4e2', cloud: '#f4f4f0', cloudShade: '#c4ccd3', cover: 0.55, sun: '#fff6e2', stars: 0 },
+    sun: { dir: [-0.5, 0.7, 0.5], color: '#f6f3ea' }, air: '#cdd5d8', fog: [140, 360], skyCol: '#4c6650',
+    court: { surf: 3, a: '#4b8c3f', b: '#59a049', out: '#4b8c3f', worn: '#b6a67a', worn2: '#7c6a48', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#c8bc88', pitch2: '#a89a68', live: 0.5, circle: 0 },
+    shadow: null,
+    stands: { seat: '#e4e1d8', seat2: '#d8d4c8', riser: '#eeebe3', aisle: '#c2beb2', wall: '#2f4f44', trim: '#eeebe3', roof: '#d9dcde', roofUnder: '#6f7478', rows: 0, bank: '#559447' },
+    crowd: [['#f1ece2', 2.5], ['#2b3a55', 2], ['#cfd6de', 2], ['#7d97b4', 1.5], ['#3c4652', 2], ['#e2cf8a', 1], ['#6f8f6a', 1], ['#9a7fb0', 0.5]],
+    kit: { stumps: '#efe8d8', umpire: '#e8e2d4', outline: '#14261b', rope: '#efe9dc' },
+    boards: { bg: '#2f4f44', fg: '#eeebe3' }, score: { bg: '#1f342d', fg: '#f4f1e8', dim: '#a5b8ad', frame: '#eeebe3' },
+    bank: true, picnic: true, scoreHut: true, bankStand: Math.PI, windFlags: true, skyline: 'wellington', wind: { x: 6, y: 0 }
+  },
+  capetown: {
+    sport: 'cricket', city: 'CAPE TOWN', mood: 'Test match, clear afternoon', bgL: 0.24, field: { rx: 64, ry: 70 }, ball: 'red', screen: '#f2efe6',
+    sky: { top: '#3d7cc6', mid: '#86b3df', horizon: '#dde6ea', cloud: '#fbfaf6', cloudShade: '#dfe5ea', cover: 0.14, sun: '#fff4dc', stars: 0 },
+    sun: { dir: [0.4, 0.8, 0.45], color: '#fff6e6' }, air: '#cfdbe2', fog: [140, 380], skyCol: '#4f6a52',
+    court: { surf: 3, a: '#4c8f3b', b: '#5aa046', out: '#4c8f3b', worn: '#bfae84', worn2: '#86724d', line: '#f1f0ea', stripe: 3.2, detailM: 1.6, pitch: '#ccb47e', pitch2: '#ab9566', live: 0.4, circle: 0 },
+    shadow: { c: 44, soft: 1.5, k: 0.28 },
+    stands: { seat: '#25476b', seat2: '#2a5078', riser: '#d9d4c6', aisle: '#a8a294', wall: '#1d3a57', trim: '#e9e6dc', roof: '#e4e2dc', roofUnder: '#6f7686', rows: 11, bank: '#4f9443' },
+    crowd: [['#f2ede2', 3], ['#3f7a52', 2], ['#e5c85a', 1.5], ['#2a4f7a', 2], ['#d9d3c6', 2], ['#9fb4d0', 1.5], ['#3c4652', 1.5], ['#b9a27a', 0.8]],
+    kit: { stumps: '#efe8d8', umpire: '#e8e2d4', outline: '#101a24', rope: '#efe9dc' },
+    boards: { bg: '#1d3a57', fg: '#e9e6dc' }, score: { bg: '#132a40', fg: '#ffffff', dim: '#93acc8', frame: '#e9e6dc' },
+    roof: 'truss', scoreHut: true, skyline: 'capetown', mountain: Math.PI / 2 - 0.38, openAt: Math.PI / 2, openW: 0.62, pylons: 4   // the bowler's end is +y in the venue frame (the far scoreboard's end): a grass bank there, the mountain behind it to one side
+  },
+  dharamsala: {
+    sport: 'cricket', city: 'DHARAMSALA', mood: 'Test match, mountain light', bgL: 0.24, field: { rx: 64, ry: 70 }, ball: 'red', screen: '#f2efe6',
+    sky: { top: '#2f6fc8', mid: '#7fb0e6', horizon: '#dbe7f0', cloud: '#fbfbf8', cloudShade: '#dde4ec', cover: 0.16, sun: '#fff6e6', stars: 0 },
+    sun: { dir: [0.3, 0.85, 0.42], color: '#fffaf0' }, air: '#d3e0ea', fog: [140, 380], skyCol: '#36513e',
+    court: { surf: 3, a: '#4f9a42', b: '#5dab4d', out: '#4f9a42', worn: '#c4b286', worn2: '#89744f', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#d2bc88', pitch2: '#b19b6a', live: 0.25, circle: 0 },
+    shadow: { c: 44, soft: 1.4, k: 0.3 },
+    stands: { seat: '#2d5aa8', seat2: '#2a52a0', riser: '#d8d2c4', aisle: '#a8a294', wall: '#24364f', trim: '#ece8de', roof: '#5f6f86', roofUnder: '#3a4048', rows: 10, bank: '#55a048', bays: ['#2d5aa8', '#e0b23c', '#2f8f6a', '#4f7fc0', '#7a4fa0'] },
+    crowd: [['#f3eee4', 3], ['#2d5aa8', 2], ['#e0b23c', 1.2], ['#3c4652', 2], ['#d9d3c6', 2], ['#8fb3d9', 1.5], ['#2f8f6a', 1], ['#a87fb8', 0.6]],
+    kit: { stumps: '#efe8d8', umpire: '#e8e2d4', outline: '#101a24', rope: '#efe9dc' },
+    boards: { bg: '#24364f', fg: '#ece8de' }, score: { bg: '#172538', fg: '#ffffff', dim: '#93acc8', frame: '#ece8de' },
+    roof: 'canopy', canopyCols: ['#5f6f86', '#3f5a80', '#7f8fa6', '#2d5aa8'], scoreHut: true, skyline: 'himalaya', peaks: Math.PI / 2, openAt: Math.PI / 2, openW: 0.7   // the peaks behind the far sightscreen (the bowler's end, +y in the venue frame), over a grass bank there
   }
 });
 // ---------------------------------------------------------------- atmosphere: the one photoreal layer of the background (STYLE.md 4.1)
@@ -180,7 +242,16 @@ const ATMOS = {
   village: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#dedfd4', sunColor: '#fff3de', tint: [1.04, 1.02, 0.95], sat: 1.05,
     proc: { el: 0.75, turbidity: 3, rayleigh: 1.4, mie: 0.005, mieG: 0.85, cover: 0.35, sharp: 0.3, lum: 1.3, exposure: 0.45 } },
   bridgetown: { photo: 'paris', az: 0.65, el: 0.209, air: '#b88b8c', sunColor: '#ffd4a8', tint: [1.1, 0.95, 0.92], sat: 1.25,
-    proc: { el: 0.18, turbidity: 4, rayleigh: 3.0, mie: 0.008, mieG: 0.88, cover: 0.35, sharp: 0.3, lum: 1.1, exposure: 0.42 } }
+    proc: { el: 0.18, turbidity: 4, rayleigh: 3.0, mie: 0.008, mieG: 0.88, cover: 0.35, sharp: 0.3, lum: 1.1, exposure: 0.42 } },
+  // new-venues (2026-10-29): the same four photos, graded. Tokyo is indoors: no sky
+  montecarlo: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#d6e1e6', sunColor: '#fff6e2', shadowK: 0.42, shadowSoft: 0.4, tint: [1.0, 1.02, 1.05], sat: 1.15,
+    proc: { el: 0.85, turbidity: 2.2, rayleigh: 1.5, mie: 0.004, mieG: 0.85, cover: 0.12, sharp: 0.25, lum: 1.3, exposure: 0.46 } },
+  wellington: { photo: 'sw19', az: 0.528, el: 0.405, air: '#9aa3ab', overcast: true, sunColor: '#f4f2ea', shadowK: 0.2, shadowSoft: 3, tint: [0.97, 1.0, 1.05], sat: 1.05,
+    proc: { el: 0.5, turbidity: 6, rayleigh: 1.2, mie: 0.012, mieG: 0.78, cover: 0.6, sharp: 0.45, lum: 1.0, exposure: 0.55 } },
+  capetown: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#cfdbe2', sunColor: '#fff3de', shadowK: 0.3, shadowSoft: 1.5, tint: [1.04, 1.01, 0.95], sat: 1.05,
+    proc: { el: 0.95, turbidity: 2.5, rayleigh: 1.4, mie: 0.004, mieG: 0.85, cover: 0.14, sharp: 0.25, lum: 1.3, exposure: 0.45 } },
+  dharamsala: { photo: 'melbourne_day', az: 0.626, el: 0.749, air: '#d3e0ea', sunColor: '#fffaf0', shadowK: 0.32, shadowSoft: 1.3, tint: [0.95, 1.0, 1.08], sat: 1.18,
+    proc: { el: 1.0, turbidity: 1.8, rayleigh: 1.6, mie: 0.003, mieG: 0.85, cover: 0.16, sharp: 0.25, lum: 1.35, exposure: 0.45 } }
 };
 // ---------------------------------------------------------------- light per venue: the colour grade (STYLE.md 4.3, art/POLISH.md)
 // One grade per venue on every venue material (court, bowl, crowd, skyline, sky, fog and clear colour), never on Scout, the cast or the
@@ -197,7 +268,12 @@ const GRADE = {
   nets:       { lift: [0.000, 0.006, 0.012], gain: [1.00, 1.01, 1.03], sat: 0.98, con: 1.00 },   // early nets: fresh, a little cool
   mcg:        { lift: [0.000, 0.000, 0.004], gain: [1.04, 1.02, 0.97], sat: 1.06, con: 1.07 },   // hot clear day: bright and punchy
   village:    { lift: [0.012, 0.012, 0.000], gain: [1.04, 1.02, 0.94], sat: 1.03, con: 0.96 },   // Sunday afternoon: warm and gentle
-  bridgetown: { lift: [0.020, 0.000, 0.026], gain: [1.04, 0.98, 0.96], sat: 1.0, con: 1.04 }     // sunset T20: warm light, magenta shade
+  bridgetown: { lift: [0.020, 0.000, 0.026], gain: [1.04, 0.98, 0.96], sat: 1.0, con: 1.04 },    // sunset T20: warm light, magenta shade
+  montecarlo: { lift: [0.000, 0.004, 0.012], gain: [1.04, 1.02, 0.99], sat: 1.08, con: 1.06 },   // Mediterranean noon: clean, saturated, a sea-blue shade
+  tokyo:      { lift: [0.010, 0.004, 0.016], gain: [1.02, 0.99, 1.00], sat: 1.0, con: 1.1 },     // indoor arena: a warm stage light, a plum shade
+  wellington: { lift: [0.004, 0.010, 0.016], gain: [0.98, 1.00, 1.02], sat: 0.96, con: 1.0 },    // a cold wind: cool, clear, a little grey
+  capetown:   { lift: [0.006, 0.004, 0.006], gain: [1.04, 1.01, 0.96], sat: 1.05, con: 1.05 },   // clear Cape afternoon: warm and bright
+  dharamsala: { lift: [0.000, 0.006, 0.018], gain: [0.99, 1.00, 1.04], sat: 1.08, con: 1.08 }    // mountain air: crisp, a cold blue shade
 };
 const GRADE_GLSL = `uniform vec3 uGLift, uGGain; uniform vec2 uGSC;
   vec3 vgrade(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(l), c, uGSC.x), 0.0);
@@ -539,10 +615,13 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const runs = keep => { const out = []; let cur = []; const start = base0.findIndex((p, j) => !keep(j)); for (let k = 1; k <= NP; k++) { const i = (start + k) % NP; if (keep(i)) cur.push(i); else if (cur.length) { out.push(cur); cur = []; } } if (cur.length) out.push(cur); return out; };
   const sub = (pts, idx) => idx.map(i => pts[i]);
   // Bridgetown: no stand on the sunset side, so the sea shows past a low bank (isOpen marks those ring points)
-  const thSun0 = Math.atan2(-sunV.z, sunV.x), isOpen = i => !!V.sea && Math.abs(Math.atan2(Math.sin(Math.atan2(base0[i][1], base0[i][0]) - thSun0), Math.cos(Math.atan2(base0[i][1], base0[i][0]) - thSun0))) < 0.7;
-  const bowl = (A, B, cols) => { if (!V.sea) return strip('bg', A, B, cols, true); for (const run of runs(i => !isOpen(i))) strip('bg', sub(A, run), sub(B, run), k => typeof cols === 'function' ? cols(run[k]) : cols, false); };
+  // (new-venues: V.openAt / V.openW open a sector the same way, a bank in place of the stand: Cape Town and Dharamsala, so the backdrop shows over it)
+  const thSun0 = Math.atan2(-sunV.z, sunV.x), thOpen = V.sea ? thSun0 : V.openAt, wOpen = V.sea ? 0.7 : V.openW ?? 0.7;
+  const isOpen = i => thOpen != null && Math.abs(Math.atan2(Math.sin(Math.atan2(base0[i][1], base0[i][0]) - thOpen), Math.cos(Math.atan2(base0[i][1], base0[i][0]) - thOpen))) < wOpen;
+  const bowl = (A, B, cols) => { if (thOpen == null) return strip('bg', A, B, cols, true); for (const run of runs(i => !isOpen(i))) strip('bg', sub(A, run), sub(B, run), k => typeof cols === 'function' ? cols(run[k]) : cols, false); };
   // aisles: every few points along the ring; portals (vomitories) on a few risers
   const isAisle = i => i % 7 === 3, isPortal = (i, r) => r === Math.round(ROWS * 0.45) && i % 7 === 0;
+  const bayC = S.bays ? S.bays.map(c => layer(c, 3)) : null;   // Dharamsala: a colour for each bay of seats
   const seat = layer(S.seat, 3), seat2 = layer(S.seat2, 3), riser = layer(S.riser, 3), aisle = layer(S.aisle, 3), dark = layer('#141414', 3).lerp(seat, 0.3);
   // front wall (the fence line): wall colour, a light trim, and the board strip on top of it
   const wallC = layer(S.wall, 2), trimC = layer(S.trim, 2);
@@ -556,10 +635,10 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
   for (let r = 0; r < ROWS; r++) {
     const o = r * TREAD, z = Z0 + r * RISE, A = ring(o), B = ring(o + TREAD);
-    bowl(at(A, z), at(B, z), i => isAisle(i) ? aisle : (r % 2 ? seat2 : seat));
+    bowl(at(A, z), at(B, z), i => isAisle(i) ? aisle : bayC ? bayC[Math.floor(i / 7) % bayC.length] : (r % 2 ? seat2 : seat));
     bowl(at(B, z), at(B, z + RISE), i => isPortal(i, r) ? dark : isAisle(i) ? aisle : riser);
   }
-  if (V.sea) { const b1 = layer(S.bank, 3), b2 = layer(S.bank, 3).multiplyScalar(1.08);   // the open side: a grass bank in mown bands
+  if (thOpen != null) { const b1 = layer(S.bank || V.court.a, 3), b2 = layer(S.bank || V.court.a, 3).multiplyScalar(1.08);   // the open side: a grass bank in mown bands
     for (const run0 of runs(isOpen)) { const run = [(run0[0] - 1 + NP) % NP, ...run0, (run0[run0.length - 1] + 1) % NP], bands = k => (run[k] % 2 ? b1 : b2);
       strip('bg', sub(at(ring(0), Z0), run), sub(at(ring(5), 1.6), run), bands, false); strip('bg', sub(at(ring(5), 1.6), run), sub(at(ring(14), 1.2), run), bands, false); } }
   const TOP_O = V.bank ? 14 : ROWS * TREAD, TOP_Z = V.bank ? 1.25 : Z0 + ROWS * RISE;
@@ -576,12 +655,23 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); cg.computeVertexNormals();
     if (cg.attributes.normal.getY(0) > 0) { const pa = cg.attributes.position.array; for (let k = 0; k < pa.length; k += 9) for (let c = 0; c < 3; c++) { const t = pa[k + 3 + c]; pa[k + 3 + c] = pa[k + 6 + c]; pa[k + 6 + c] = t; } cg.computeVertexNormals(); }
     bucket.bg.push(paint(cg, ceil)); cg.userData.side = -1;
-    flatGeos.push(stripGeo(at(ring(TOP_O - 0.02), TOP_Z + 2.3), at(ring(TOP_O - 0.02), TOP_Z + 2.8), C('#62d6dd').lerp(air, 0.15), true));
+    flatGeos.push(stripGeo(at(ring(TOP_O - 0.02), TOP_Z + (V.blossom ? 1.7 : 2.3)), at(ring(TOP_O - 0.02), TOP_Z + (V.blossom ? 2.0 : 2.8)), C(V.led || '#62d6dd').lerp(air, 0.15), true));
     const zR = 12.5, bar = layer('#20232b', 2), lamps = [], lampC = C('#fffaf0');
+    if (V.rig === 'halo') {
+      // Tokyo: the light from the roof. A ring truss hung over the court (not over the near end, where the cameras sit) with lamps
+      // along it, and the ceiling's light panels in rows over the court and the stands
+      const zH = 13.6, hr = ring(-2.2), keepH = i => hr[i][1] > -FY * 0.35;
+      for (const run of runs(keepH)) { strip('bg', at(sub(hr, run), zH), at(sub(hr, run), zH + 0.4), bar, false); strip('bg', at(sub(hr, run), zH + 0.4), at(sub(ring(-1.6), run), zH + 0.4), bar, false); }
+      hr.forEach((q, i) => { if (!keepH(i) || i % 2) return; const g = new THREE.BoxGeometry(0.5, 0.22, 0.5); g.translate(q[0], zH - 0.12, -q[1]); flatGeos.push(paint(clean(g), lampC)); });
+      for (const [x, y] of [[-(HX - 2.2), FY * 0.2], [HX - 2.2, FY * 0.2], [-(HX - 2.2), FY - 2], [HX - 2.2, FY - 2]]) cyl('bg', bar, x, y, zH + 0.4, 0.04, zC - zH - 0.4, 4);
+      const panC = C('#fff4e6').lerp(air, 0.1);
+      for (let x = -FX - 8; x <= FX + 8.01; x += 4.6) for (let y = -FY * 0.3; y <= FY + 9; y += 4.6) { const g = new THREE.PlaneGeometry(2.6, 1.0); g.rotateX(Math.PI / 2); g.translate(x, zC - 0.06, -y); flatGeos.push(paint(clean(g), panC)); }
+    } else {
     for (const sx of [-1, 1]) { box('bg', bar, sx * (FX + 0.6), (FY - 6) / 2, zR, 0.35, FY + 6, 0.35); for (let y = -5; y <= FY; y += 2.2) lamps.push([sx * (FX + 0.6), y]); }
     box('bg', bar, 0, FY + 0.6, zR, 2 * FX + 1.55, 0.35, 0.35); for (let x = -FX + 1; x <= FX - 1; x += 2.2) lamps.push([x, FY + 0.6]);
     for (const [x, y] of lamps) { const g = new THREE.BoxGeometry(0.45, 0.3, 0.45); g.translate(x, zR - 0.3, -y); flatGeos.push(paint(clean(g), lampC)); }
     for (const [x, y] of [[-(FX + 0.6), -5], [FX + 0.6, -5], [-(FX + 0.6), FY + 0.6], [FX + 0.6, FY + 0.6]]) cyl('bg', bar, x, y, zR, 0.05, zC - zR, 4);
+    }
   }
 
   // ---- the crowd: Nelson's abstract dots, seated in rows, cel shaded, never the ball hue and never Scout orange
@@ -623,6 +713,24 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
           } else if (rnd(id + 13) < 0.5) box('bg', canvas[Math.floor(rnd(id + 17) * canvas.length)], x + 0.4, y, z, 1.4, 1.2, 0.03).userData.side = sideOf(x, y);   // a rug
         }
       }
+    }
+  }
+  if (V.bankStand != null) {
+    // Wellington: one covered stand on the bank, square of the wicket; the rest of the ground is the grass bank. Seats on 8 rows from the
+    // top of the bank, a back wall, and a light roof on posts
+    const thS = V.bankStand, inS = i => { const a = Math.atan2(base0[i][1], base0[i][0]); return Math.abs(Math.atan2(Math.sin(a - thS), Math.cos(a - thS))) < 0.42; };
+    const R8 = phone ? 6 : 8, o0 = 14, sz = r => 1.25 + r * 0.5, seatC = layer(S.seat, 3), seat2C = layer(S.seat2, 3), riserC = layer(S.riser, 3);
+    for (const run of runs(inS)) {
+      for (let r = 0; r < R8; r++) { const A = ring(o0 + r * 0.9), B = ring(o0 + (r + 1) * 0.9);
+        strip('bg', sub(at(A, sz(r)), run), sub(at(B, sz(r)), run), r % 2 ? seat2C : seatC, false); strip('bg', sub(at(B, sz(r)), run), sub(at(B, sz(r + 1)), run), riserC, false); }
+      const oT = o0 + R8 * 0.9, zT = sz(R8);
+      strip('bg', sub(at(ring(oT), zT), run), sub(at(ring(oT), zT + 3.2), run), layer(S.wall, 4), false);
+      strip('bg', sub(at(ring(o0 + 1.5), zT + 3.0), run), sub(at(ring(oT + 0.3), zT + 3.4), run), layer(S.roof, 4), false);
+      for (const i of run) if (i % 2 === 0) { const q = ring(o0 + 1.6)[i]; cyl('bg', layer(S.trim, 4), q[0], q[1], sz(1), 0.07, zT + 3.0 - sz(1), 5); }
+      for (let r = 0; r < R8; r++) { const pts = ring(o0 + r * 0.9 + 0.5), z = sz(r) + 0.36;
+        for (const i of run) { const a = pts[i], b = pts[(i + 1) % NP]; if (!inS((i + 1) % NP)) continue; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(len / step));
+          for (let k = 0; k < n; k++) { const id = 50003 + r * 10007 + i * 131 + k; if (rnd(id) > occ) continue; const t = (k + 0.5) / n;
+            seatsXYZ.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z]); seatsCol.push(pickWeighted(V.crowd, rnd(id + 11))); } } }
     }
   }
   const dotGeo = track(new THREE.SphereGeometry(CR ? 0.26 : 0.17, lowCrowd ? 5 : phone ? 6 : 7, lowCrowd ? 3 : 4)); dotGeo.scale(1, 1.18, 1);      // bigger dots far away
@@ -786,7 +894,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // a cantilever canopy over the upper rows of the side stands: fascia, underside, and a light truss rhythm
     // ('ring', New York: the deep, high frame of an open retractable roof)
     const z1 = TOP_Z + (V.roof === 'ring' ? 4.5 : 2.4), inner = TOP_O - (V.roof === 'arch' ? 7.5 : V.roof === 'ring' ? 11 : 5.5);
-    for (const run of runs(i => !isEnd[i])) {
+    for (const run of runs(i => !isEnd[i] && !isOpen(i))) {
       const A = at(sub(ring(TOP_O + 0.4), run), z1), B = at(sub(ring(inner), run), z1 - 0.25), B2 = at(sub(ring(inner), run), z1 - 1.1);
       strip('bg', B, A, roofC, false); strip('bg', A.map(p => [p[0], p[1], p[2] - 0.35]), B, underC, false);
       strip('bg', B2, B, i => (run[i] % 3 === 0 ? layer(S.trim, 4) : roofC), false);
@@ -796,7 +904,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
   if (V.roof === 'canopy') {
     // Bridgetown: pastel canopies on thin posts over the side stands, one colour for each bay
-    const z1 = TOP_Z + 3.0, inner = TOP_O - 4.6, r0 = Math.round(inner / TREAD), pastel = ['#e9a091', '#9fd8cb', '#f3e2a6', '#a9c6ea', '#e8b4cf'].map(c => layer(c, 4));
+    const z1 = TOP_Z + 3.0, inner = TOP_O - 4.6, r0 = Math.round(inner / TREAD), pastel = (V.canopyCols || ['#e9a091', '#9fd8cb', '#f3e2a6', '#a9c6ea', '#e8b4cf']).map(c => layer(c, 4));
     for (const run of runs(i => !isEnd[i] && !isOpen(i))) {
       const A = at(sub(ring(TOP_O + 0.5), run), z1), B = at(sub(ring(inner), run), z1 - 0.8);
       strip('bg', B, A, i => pastel[Math.floor(run[i] / 3) % pastel.length], false);
@@ -829,9 +937,16 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       box('bg', layer('#2b4a35', 2), p[0], p[1], 1.1, 0.5, 0.5, 0.18).userData.side = sd;
       if (!phone) for (let k = 0; k < 3; k++) ball('bg', fl[(i + k) % 3], p[0] + (k - 1) * 0.15, p[1], 1.34, 0.12, 1, 1, 0.8, 6).userData.side = sd; }
   }
+  if (V.blossom) {
+    // Tokyo: blossom clusters along the trim of the front wall all round the court (the broadcast camera sees the court walls, not the
+    // banners up on the back wall); each cluster hides with the stand behind it, as SW19's flower boxes do
+    const pts = ring(-0.12), fl = ['#f4b6c8', '#f9d9e3', '#e88fab'].map(c => layer(c, 2));
+    for (let i = 0; i < NP; i++) { if (phone && i % 2) continue; const p = pts[i], sd = sideOf(p[0] * 1.2, p[1] * 1.2);
+      for (let k = 0; k < 3; k++) ball('bg', fl[(i + k) % 3], p[0] + (k - 1) * 0.16, p[1], 1.22 + (k % 2) * 0.1, 0.12, 1, 1, 0.8, 6).userData.side = sd; }
+  }
   if (V.flags) {
     // Paris: pennants on poles along the rim (venue colours, no national or event flags)
-    const pts = ring(TOP_O + 0.2), cols = [layer('#efe6d3', 4), layer('#c98a63', 4), layer('#2a4a39', 4)];
+    const pts = ring(TOP_O + 0.2), cols = (V.flagCols || ['#efe6d3', '#c98a63', '#2a4a39']).map(c => layer(c, 4));
     for (let i = 0; i < NP; i += 4) { if (isEnd[i]) continue; const p = pts[i]; cyl('bg', layer('#d8d2c4', 4), p[0], p[1], TOP_Z + 1.6, 0.04, 3.0, 4);
       put('bg', new THREE.PlaneGeometry(0.9, 0.5), cols[(i / 4) % 3], M(p[0] + 0.45, p[1], TOP_Z + 4.3, 0)); }
   }
@@ -947,6 +1062,113 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       for (const k of [0, 2, 1, 0, 3, 2]) { const [t, r] = q[k], w = v3(Math.cos(t) * r, Math.sin(t) * r, 0.9 + 2.6 * Math.max(0, (r - Rin) / (Rout - Rin)) ** 1.2); P.push(w.x, w.y, w.z); Cc.push(cs2[k].r, cs2[k].g, cs2[k].b); N3.push(0, 1, 0); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); flatGeos.push(g);
+  }
+  // ---- new-venues (2026-10-29): helpers for the backdrops. flatAt: a flat shape (local x along the ring, y up) standing at radius R and
+  // angle th, its base at height z0; ridge: a silhouette along an arc from z0 up to h(th). Both go in the one flat mesh (no draw call)
+  // (a shape for the bowl mesh, list = bucket.bg, faces the court: that material draws front faces only)
+  const flatAt = (R, th, z0, pts, col, list = flatGeos) => { const inw = list !== flatGeos, g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(inw ? -q[0] : q[0], q[1])))); g.translate(0, z0, 0); g.rotateY(th + (inw ? -1 : 1) * Math.PI / 2); g.translate(Math.cos(th) * R, 0, -Math.sin(th) * R); list.push(paint(clean(g), col)); };
+  const ridge = (R, th0, th1, n, h, col, z0 = -2) => { const A = [], B = []; for (let k = 0; k <= n; k++) { const th = th0 + (th1 - th0) * k / n, z = h(th); A.push([Math.cos(th) * R, Math.sin(th) * R, Math.min(z0, z)]); B.push([Math.cos(th) * R, Math.sin(th) * R, z]); } flatGeos.push(stripGeo(A, B, col, false)); };
+  const angD = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  if (V.harbour != null) {
+    // Monte Carlo: the harbour below the hill, seen past the stands on one side: the sea (deep blue near the quay, the air colour at the
+    // horizon; it rises toward the horizon so it reads over the low stands), a stone quay and boats at anchor
+    const thH = V.harbour, span = 0.85, R0 = 62, R1 = 136, z0 = 7.5, z1 = 25, NA = phone ? 22 : 40, NR = 6, P = [], Cc = [], N3 = [];
+    // the far shore falls to the quay at both ends of the sector (a coastline curving away, not a cut)
+    const edge = t => { const u = Math.min(1, (span - Math.abs(angD(t, thH))) / 0.3); return u * u * (3 - 2 * u); };
+    const seaZ = (R, t = thH) => z0 + (z1 - z0) * Math.pow((R - R0) / (R1 - R0), 1.1) * edge(t), deep = C('#1d6a9a').lerp(air, 0.12), far = C('#7fb2d4').lerp(air, 0.55);
+    const colAt = R => deep.clone().lerp(far, Math.pow((R - R0) / (R1 - R0), 0.9));
+    const radii = Array.from({ length: NR + 1 }, (_, r) => R0 + (R1 - R0) * Math.pow(r / NR, 1.3));
+    for (let ia = 0; ia < NA; ia++) for (let ir = 0; ir < NR; ir++) {
+      const t0 = thH - span + 2 * span * ia / NA, t1 = thH - span + 2 * span * (ia + 1) / NA, q = [[t0, radii[ir]], [t1, radii[ir]], [t1, radii[ir + 1]], [t0, radii[ir + 1]]];
+      for (const k of [0, 2, 1, 0, 3, 2]) { const [t, r] = q[k], w = v3(Math.cos(t) * r, Math.sin(t) * r, seaZ(r, t)), c = colAt(r); P.push(w.x, w.y, w.z); Cc.push(c.r, c.g, c.b); N3.push(0, 1, 0); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); flatGeos.push(g);
+    ridge(R0 - 0.5, thH - span, thH + span, 24, th => z0 + 0.6 + Math.sin(th * 37) * 0.3, C('#7f8f6e').lerp(air, 0.25), -2);   // the olive hillside and the quay below the sea
+    const hull = C('#f7f5ef').lerp(air, 0.2), cabin = C('#dfe4e8').lerp(air, 0.3), navy = C('#22344f').lerp(air, 0.35), mast = C('#e9ebec').lerp(air, 0.35), nB = phone ? 16 : 28;
+    for (let k = 0; k < nB; k++) {
+      const th = thH + (rnd(k + 300) - 0.5) * 1.1, R = R0 + 8 + Math.pow(rnd(k + 301), 0.8) * 52, z = seaZ(R, th) + 0.05, L = 5 + rnd(k + 302) * 9 * (1 - (R - R0) / 120), big = rnd(k + 303) > 0.72;
+      flatAt(R, th, z, [[-L / 2, 0.9], [L / 2, 0.9], [L * 0.42, 0], [-L * 0.46, 0]], rnd(k + 304) > 0.8 ? navy : hull);
+      if (big) flatAt(R - 0.1, th, z + 0.9, [[-L * 0.3, 0], [L * 0.25, 0], [L * 0.18, L * 0.16], [-L * 0.22, L * 0.16]], cabin);
+      else if (rnd(k + 305) > 0.35) flatAt(R - 0.1, th, z + 0.9, [[-0.12, 0], [0.12, 0], [0.06, L * 1.1], [-0.06, L * 1.1]], mast);
+    }
+  }
+  if (V.blossom) {
+    // Tokyo: cherry-blossom banners along the back wall above the stands, on each end and each side (the stadium turns at a change of
+    // ends, so one is always behind the far player): deep indigo cloth, dark branches, pink and white blossoms. In the bowl mesh, so the banner over the near stand hides
+    // with that stand when the camera sits in it
+    const ends = runs(i => isEnd[i]), cloth = layer('#1e2547', 4), branch = C('#2b1f24').lerp(air, 0.1), pinks = ['#f4b6c8', '#f9d9e3', '#e88fab'].map(c => C(c).lerp(air, 0.08)), heart = C('#b9506e').lerp(air, 0.1);
+    const zb0 = TOP_Z + 3.6, zb1 = TOP_Z + 6.8, o = TOP_O - 0.06;   // above the far scoreboard (its top is TOP_Z + 3.4)
+    // the end walls and (new) the side walls: each straight run of the back wall is one flat banner; u = the along-wall coordinate
+    const walls = ends.concat(runs(i => Math.abs(base0[i][1]) < HY - R0 - 0.01));
+    for (const run of walls) {
+      strip('bg', sub(at(ring(o), zb0), run), sub(at(ring(o), zb1), run), cloth, false);   // bottom to top faces the court (as the back wall)
+      const pts = sub(ring(o - 0.04), run), mid = pts[pts.length >> 1], end = Math.abs(mid[0]) < HX - R0;
+      const us = pts.map(q => end ? q[0] : q[1]), x0 = Math.min(...us), W = Math.max(...us) - x0;
+      const th = end ? (mid[1] > 0 ? Math.PI / 2 : -Math.PI / 2) : (mid[0] > 0 ? 0 : Math.PI), R = end ? Math.abs(mid[1]) - 0.04 : Math.abs(mid[0]) - 0.04;
+      const sx = end ? (mid[1] > 0 ? -1 : 1) : (mid[0] > 0 ? 1 : -1);   // a flat shape on the wall: local x runs along it
+      const twig = (xa, za, xb, zb, w) => { const dx = xb - xa, dz = zb - za, l = Math.hypot(dx, dz), nx = -dz / l * w, nz = dx / l * w; flatAt(R, th, 0, [[sx * (xa + nx), za + nz], [sx * (xb + nx), zb + nz], [sx * (xb - nx), zb - nz], [sx * (xa - nx), za - nz]], branch, bucket.bg); };
+      const flower = (x, z, r, c) => { const P5 = []; for (let k = 0; k < 15; k++) { const a = k / 15 * Math.PI * 2, rr = r * (0.62 + 0.38 * Math.abs(Math.cos(a * 2.5))); P5.push([sx * (x + Math.cos(a) * rr), z + Math.sin(a) * rr]); } flatAt(R - 0.02, th, 0, P5, c, bucket.bg); flatAt(R - 0.03, th, 0, [[sx * (x - r * 0.18), z - r * 0.18], [sx * (x + r * 0.18), z - r * 0.18], [sx * (x + r * 0.18), z + r * 0.18], [sx * (x - r * 0.18), z + r * 0.18]], heart, bucket.bg); };
+      // two branches reach in from the corners, with twigs; blossoms cluster along them
+      let nF = 0;
+      for (const side of [0, 1]) { let x = side ? x0 + W : x0, z = zb0 + 0.6 + side * 1.2; const dir = side ? -1 : 1;
+        const nK = Math.max(4, Math.round(7 * W / 12.4));
+        for (let k = 0; k < nK; k++) { const nx = x + dir * W / (2 * nK) * (0.8 + rnd(k + side * 9) * 0.4), nz = Math.min(zb1 - 0.5, Math.max(zb0 + 0.4, z + (rnd(k + side * 9 + 3) - 0.45) * 0.8)); twig(x, z, nx, nz, 0.09 - k * 0.008);
+          if (k % 2) twig(nx, nz, nx + dir * 0.7, nz + 0.6 * (rnd(k + 70) > 0.5 ? 1 : -1), 0.035);
+          for (let j = 0; j < (phone ? 3 : 5); j++) { flower(nx + (rnd(nF * 3 + 1) - 0.5) * 1.3, Math.min(zb1 - 0.25, Math.max(zb0 + 0.25, nz + (rnd(nF * 3 + 2) - 0.5) * 1.1)), 0.18 + rnd(nF * 3 + 4) * 0.14, pinks[nF % 3]); nF++; }
+          x = nx; z = nz; } }
+      for (let k = 0; k < Math.round((phone ? 10 : 18) * W / 12.4); k++) flower(x0 + rnd(k + 500) * W, zb0 + 0.3 + rnd(k + 501) * (zb1 - zb0 - 0.6), 0.09, pinks[1]);   // loose petals
+    }
+  }
+  let flagU = null;
+  if (V.windFlags) {
+    // Wellington: flags round the top of the bank, all streaming the way the wind blows (the sim's wind, cfg.wind). They ripple in the flat
+    // mesh's vertex shader (aFlag: 0 at the pole, 1 at the tip), so they cost no draw call. Never on the ends behind the sightscreens
+    // cfg.wind is in the game's sim frame; Sixes draws sim y as -y (app3d.js t3), so a cricket wind's y turns over
+    const WD = cfg.wind ? { x: cfg.wind.x, y: CR ? -cfg.wind.y : cfg.wind.y } : V.wind || { x: 1, y: 0 }, wl = Math.hypot(WD.x, WD.y) || 1, wx = WD.x / wl, wy = WD.y / wl, yaw = Math.atan2(wy, wx);
+    const cols = ['#f4f1e8', '#2b4a8a', '#e3c25a', '#2f7d6a', '#f4f1e8', '#5b7fb8'].map(c => C(c).lerp(air, 0.15)), pole = layer('#d9dcde', 3), pts = ring(14.6);
+    flagU = { uTime: { value: 0 }, uFlagN: { value: new THREE.Vector3(wy, 0, wx) }, uGust: { value: Math.min(1.4, wl / 5) } };
+    pts.forEach((q, i) => {
+      // poles of 5-6 m, so the flags sit in the band a game camera shows over the far bank (about 1 degree above the sightscreen on a desktop)
+      if (i % (phone ? 3 : 2) || Math.abs(q[0]) < 11 || (V.bankStand != null && Math.abs(angD(Math.atan2(q[1], q[0]), V.bankStand)) < 0.5)) return;
+      const h = 5 + rnd(i + 900) * 1.0; cyl('bg', pole, q[0], q[1], 1.25, 0.07, h, 5).userData.side = sideOf(q[0], q[1]);
+      const g = new THREE.PlaneGeometry(2.8, 1.6, 8, 1);
+      g.translate(1.4, 0, 0); g.rotateY(yaw); const w = v3(q[0], q[1], 1.25 + h - 0.85); g.translate(w.x, w.y, w.z);
+      const pg = paint(clean(g), cols[i % cols.length]); pg.setAttribute('aFlag', new THREE.BufferAttribute(new Float32Array(pg.attributes.position.count), 1));
+      // the flag share per vertex again after toNonIndexed (clean): from the distance to the pole along the wind
+      const pp = pg.attributes.position, af = pg.attributes.aFlag; for (let k = 0; k < pp.count; k++) af.setX(k, Math.max(0, Math.min(1, ((pp.getX(k) - w.x) * wx + (-(pp.getZ(k) - w.z)) * wy) / 2.8)));
+      flatGeos.push(pg);
+    });
+  }
+  if (V.mountain != null) {
+    // Cape Town: a flat-topped mountain behind the stands (a generic silhouette): cliffs to a long level top, a sharp peak on one
+    // shoulder and a rounded head on the other, and the white cloud that drapes the top
+    const th0 = V.mountain, rock = layer('#5f6a7e', 5).lerp(air, 0.18), rock2 = rock.clone().lerp(C('#3f4a5a'), 0.25), cloud = C('#f6f7f6').lerp(air, 0.18), R = 134;
+    // sized to the game cameras: from behind the batter a phone frame ends about 3 degrees above the far sightscreen and a desktop frame about 1,
+    // so the shape is low and wide: the level top at 9 m, 134 m out, in the band over the far bank in both frames
+    const top = 50, k = 0.15, h0 = th => { const d = angD(th, th0), ad = Math.abs(d);
+      let z = ad < 0.3 ? top - Math.pow(ad / 0.3, 6) * 3 : top - 3 - (ad - 0.3) * 115;
+      z = Math.max(z, 46 - Math.abs(d + 0.42) * 140);           // the peak on one shoulder
+      z = Math.max(z, 30 - Math.pow((d - 0.66) / 0.07, 2) * 6);  // the head on the other
+      return Math.max(z + Math.sin(th * 90) * 0.5, 9 + Math.sin(th * 23) * 2); }, h = th => 1.5 + k * h0(th);
+    ridge(R, th0 - 1.0, th0 + 0.95, phone ? 60 : 110, h, rock);
+    ridge(R - 0.4, th0 - 0.29, th0 + 0.29, 40, th => h(th) - 1.4 - Math.abs(Math.sin(th * 61)) * 0.5, rock2, -2);   // the cliff band under the top (a darker face)
+    ridge(R - 0.8, th0 - 0.3, th0 + 0.3, 50, th => h(th) + 0.45 + Math.sin(th * 140) * 0.1, cloud, -2);         // the cloud on the top...
+    ridge(R - 0.9, th0 - 0.3, th0 + 0.3, 50, th => h(th) - 0.5 - Math.abs(Math.sin(th * 47)) * 0.7, rock, -2);   // ...draped over its edge
+  }
+  if (V.peaks != null) {
+    // Dharamsala: a range of snow peaks behind the far sightscreen (above it, never in front of it), pine hills in front of the range
+    // sized to the game cameras as the Cape Town mountain (the peaks at 7-11 m, 135 m out, the snow above 8 m)
+    const th0 = V.peaks, rock = layer('#5e6a84', 5).lerp(air, 0.2), snow = C('#f7f9fc').lerp(air, 0.1), pine = layer('#27402f', 5).lerp(air, 0.12), R = 135, snowL = 7.2;
+    const pk = [[-1.3, 34], [-1.05, 44], [-0.82, 38], [-0.55, 52], [-0.3, 46], [-0.08, 58], [0.18, 49], [0.42, 55], [0.68, 41], [0.92, 47], [1.18, 36], [1.4, 30]];
+    const h = th => { const d = angD(th, th0); let z = 14; for (const [a, H] of pk) z = Math.max(z, H - Math.abs(d - a) * (95 + (H % 7) * 6)); return 1 + 0.16 * (z + Math.sin(th * 97) * 0.9 + Math.sin(th * 41) * 1.6); };
+    ridge(R, th0 - 1.55, th0 + 1.6, phone ? 90 : 160, h, rock);
+    // the snow: from the snowline (lower in the gullies) up to the ridge
+    { const A = [], B = [], n = phone ? 90 : 160; for (let k = 0; k <= n; k++) { const th = th0 - 1.55 + 3.15 * k / n, z = h(th), sl = snowL + Math.sin(th * 53) * 0.4 - Math.abs(Math.sin(th * 131)) * 0.6;
+        A.push([Math.cos(th) * (R - 0.3), Math.sin(th) * (R - 0.3), Math.min(z, sl)]); B.push([Math.cos(th) * (R - 0.3), Math.sin(th) * (R - 0.3), Math.max(Math.min(z, sl), z)]); }
+      flatGeos.push(stripGeo(A, B, snow, false)); }
+    ridge(118, th0 - 1.7, th0 + 1.7, phone ? 50 : 90, th => 3.6 + Math.sin(th * 7.3) * 0.7 + Math.sin(th * 19) * 0.35, pine);   // the pine hills
+    for (let k = 0; k < (phone ? 40 : 80); k++) { const th = th0 + (rnd(k + 700) - 0.5) * 3.3, z = 3.3 + Math.sin(th * 7.3) * 0.7 + Math.sin(th * 19) * 0.35, w = 0.8 + rnd(k + 701) * 0.5, hh = 1.2 + rnd(k + 702) * 1.2;
+      flatAt(117.5, th, z, [[-w / 2, 0], [w / 2, 0], [0, hh]], pine); }   // deodars on the ridge
   }
   // ================================================================ 6. sky and skyline (flat; the air colour takes most of their contrast)
   const sk = V.sky;
@@ -1068,6 +1290,31 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         if (u > 0.45) rectT(near, 114, th + 0.01, 6 + u * 5, 4 + u * 4, 'roof');
         if (rnd(i + 21) > 0.55) { const pw = 3.2, ph = 11 + u * 4;                       // a palm: a thin trunk and a crown of drooping fronds
           shape(near, 110, th + 0.015, [[-0.2, 0], [0.2, 0], [0.25, ph], [pw, ph - 1.1], [0.7, ph + 0.4], [pw * 0.8, ph + 1.5], [0.25, ph + 0.7], [0, ph + 2.0], [-0.25, ph + 0.7], [-pw * 0.8, ph + 1.5], [-0.7, ph + 0.4], [-pw, ph - 1.1], [-0.25, ph]]); }
+      } else if (V.skyline === 'monaco') {
+        // Monte Carlo: the town climbs the hill on the land side (the harbour side stays open): stacked pastel blocks, a few towers, umbrella pines
+        if (V.harbour != null && Math.abs(angD(th, V.harbour)) < 0.68) continue;   // the town overlaps the ends of the sea: a coastline, not a cut
+        const hill = 6 + 16 * Math.pow((Math.cos(th - (V.harbour ?? 0) - Math.PI) + 1) / 2, 1.6);
+        treeT(far, 135, th, 18 + u * 6, hill + 6 + u * 4);
+        if (u > 0.25) { const pc = ['#efe3c8', '#e8c9a0', '#f1d6c4', '#f4ecd0', '#e3d3b8', '#f6f2ea'][Math.floor(rnd(i + 31) * 6)], w = 5 + u * 6, hb = 4 + rnd(i + 32) * 7 + (rnd(i + 33) > 0.9 ? 12 : 0);
+          flatAt(118, th, hill * 0.75 - 2, [[-w / 2, 0], [w / 2, 0], [w / 2, hb], [-w / 2, hb]], C(pc).lerp(air, 0.4)); }
+        if (rnd(i + 34) > 0.6) { const w = 6 + u * 3; flatAt(112, th + 0.01, hill * 0.5 - 2, [[-0.3, 0], [0.3, 0], [0.3, 5], [w / 2, 6.2], [w * 0.35, 7.4], [-w * 0.35, 7.4], [-w / 2, 6.2], [-0.3, 5]], nearC); }
+      } else if (V.skyline === 'wellington') {
+        // Wellington: green hills round the harbour city with houses on their slopes, and the trees bent by the wind
+        const W0 = V.wind || { x: 1, y: 0 }, lean = Math.max(-1, Math.min(1, (-W0.x * Math.sin(th) + W0.y * Math.cos(th)) / (Math.hypot(W0.x, W0.y) || 1)));
+        const hill = 10 + 9 * Math.pow((Math.sin(th * 2 + 1) + 1) / 2, 1.4) + u * 3;
+        treeT(far, 135, th, 20 + u * 6, hill);
+        if (u > 0.4) rectT(near, 120, th + 0.01, 3 + u * 2, hill * 0.55 + u * 2, 'roof');
+        if (rnd(i + 41) > 0.45) { const hh = 7 + u * 5, w = 4 + u * 2, d = lean * hh * 0.45;   // a wind-bent tree: the crown thrown downwind
+          shape(near, 111, th + 0.02, [[-0.35, 0], [0.35, 0], [0.4 + d * 0.6, hh * 0.55], [w / 2 + d, hh * 0.7], [w * 0.3 + d * 1.15, hh], [-w * 0.2 + d * 1.1, hh * 0.95], [-w / 2 + d * 0.7, hh * 0.72], [-0.3 + d * 0.55, hh * 0.55]]); }
+      } else if (V.skyline === 'capetown') {
+        // Cape Town: the oaks round the ground and the houses below the mountain (the mountain itself is V.mountain, above)
+        const lowM = Math.abs(angD(th, V.mountain ?? 9)) < 1.05;   // below the mountain the oaks and houses stay low, so it shows over them
+        if (rnd(i + 51) > 0.3) treeT(near, 112, th, (lowM ? 6 : 9) + u * 6, lowM ? 3.5 + u * 1.5 : 11 + u * 5);
+        if (u > 0.55) rectT(far, 128, th + 0.01, 7 + u * 6, lowM ? 2.5 + u * 1.5 : 6 + u * 4, 'roof');
+      } else if (V.skyline === 'himalaya') {
+        // Dharamsala: the hill town on the slopes round the ground (the peaks and the pine hills are V.peaks, above)
+        if (u > 0.45 && Math.abs(angD(th, V.peaks ?? 9)) > 0.75) rectT(near, 112, th, 5 + u * 5, 4 + u * 3, rnd(i + 61) > 0.5 ? 'roof' : null);
+        if (rnd(i + 62) > 0.5 && Math.abs(angD(th, V.peaks ?? 9)) > 0.75) { const w = 2 + u * 1.2, hh = 5 + u * 3; shape(near, 110, th + 0.015, [[-w / 2, 0], [w / 2, 0], [0, hh]]); }   // a deodar (not in front of the peaks)
       } else if (V.skyline === 'paris') {
         rectT(far, 135, th, 8 + u * 6, 15 + u * 5, 'roof');                          // Haussmann blocks: one height, zinc roofs
         if (u > 0.35) treeT(near, 112, th + 0.01, 8 + u * 5, 13 + u * 4);             // clipped plane trees in front of them
@@ -1095,7 +1342,15 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     far.forEach(x => flatGeos.push(paint(x, farC))); near.forEach(x => flatGeos.push(paint(x, nearC))); win.forEach(x => flatGeos.push(paint(x, winC)));
   }
   if (flatGeos.length) {   // the skyline, the lamps and the sightscreens: unlit, no fog, one draw call
-    const fm = new THREE.Mesh(track(mergeGeometries(flatGeos)), track(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+    if (flagU) for (const g of flatGeos) if (!g.attributes.aFlag) g.setAttribute('aFlag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+    const flatMat = track(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+    if (flagU) flatMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, flagU);   // Wellington's flags: a travelling ripple and a gust, out from the pole
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFlag; uniform float uTime, uGust; uniform vec3 uFlagN;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          if (aFlag > 0.0) { float ph = position.x * 0.37 + position.z * 0.23, g = 0.75 + 0.25 * sin(uTime * 0.9 + ph * 3.0);
+            transformed += uFlagN * aFlag * uGust * g * (0.26 * sin(uTime * 8.0 - aFlag * 5.5 + ph) + 0.06 * sin(uTime * 15.0 + ph * 2.0));
+            transformed.y -= aFlag * aFlag * 0.12 * (1.2 - g); }`); };
+    const fm = new THREE.Mesh(track(mergeGeometries(flatGeos)), flatMat);
     fm.name = 'flat'; fm.renderOrder = -5; props.add(fm); flatGeos.forEach(g => g.dispose());
   }
 
@@ -1150,7 +1405,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
 
   function update(dt, st = {}) {
     const G = st.G || {}, S = st.S || {}, vis = G.vis || {}, now = st.now ?? performance.now();
-    t += dt || 0; crowdU.uTime.value = t;
+    t += dt || 0; crowdU.uTime.value = t; if (flagU) flagU.uTime.value = t;
     if (st.W && st.H) resU.value.set(st.W * Math.min(2, devicePixelRatio || 1), st.H * Math.min(2, devicePixelRatio || 1));
     if (st.camera) { const cp = st.camera.position; crowdU.uCam.value.copy(cp);
       const ph = G.ends ? -1 : 1, cx = cp.x * ph, cy = -cp.z * ph;                 // the camera in the props frame

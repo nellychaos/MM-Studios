@@ -35,7 +35,7 @@ export const ACHIEVEMENTS = [
   A('fours', 'Boundary rider', 'Five fours in one innings.', c => c.f.balls.filter(b => b.runs === 4).length >= 5),
   A('rotator', 'Strike rotator', 'No dot ball in an innings of 12 balls or more.', c => c.f.balls.length >= 12 && c.f.balls.every(b => b.runs > 0)),
   A('spare', 'With balls to spare', 'Win a chase with 3 balls or more left.', c => c.f.won && c.f.max - c.f.balls.length >= 3),
-  A('grounds', 'Grand tour', 'Bat at all five grounds.', (c, P) => P.count('playedAt') >= 5),
+  A('grounds', 'Grand tour', 'Bat at five different grounds.', (c, P) => P.count('playedAt') >= 5),
   A('superover', 'Super Over hero', 'Win a Super Over.', c => c.f.won && c.f.mode === 'superover'),
   A('barepaws', 'Bare paws', 'Win a chase with the helper Off.', c => c.f.won && c.f.helper === 'Off', { secret: true }),
   A('fullmarks', 'Full marks', 'All 24 stars in one series season.', (c, P) => P.seasonStars(P.season()) >= STOPS.length * 3, { on: 'stop' }),
@@ -82,10 +82,14 @@ export const UNLOCKS = [
   ev('ev_monsoon', 'celebrate', 'Puddle hop', 'A bounce on the spot. The outfield is wet.', 'monsoon', 'The Monsoon Mayhem', null, null, 'walkback_bounce'),
   ev('ev_picnic', 'title', 'Scone appreciator', 'Won at the Pavilion Picnic.', 'picnic', 'The Pavilion Picnic'),
   ev('ev_barbie', 'wrists', 'Sauce-red wristbands', 'Barbecue sauce. It will not wash out.', 'barbie', 'The Barbecue Bash', HEAD('wristbands', '#b3261e', '#5e130f'), '#b3261e'),
-  ev('ev_floodlit', 'celebrate', 'Crowd wave', 'An arm out, side to side, for the night crowd.', 'floodlit', 'The Floodlit Frenzy', null, null, 'signal_four')
+  ev('ev_floodlit', 'celebrate', 'Crowd wave', 'An arm out, side to side, for the night crowd.', 'floodlit', 'The Floodlit Frenzy', null, null, 'signal_four'),
+  // new-venues (2026-10-29): the Wellington, Cape Town and Dharamsala events, from 2026-12-14
+  ev('ev_gale', 'title', 'Weathervane', 'Chased it down in a Wellington gale.', 'gale', 'The Gale Force Gamble'),
+  ev('ev_tablecloth', 'colours', 'Cape slate', 'Slate and cloud white, for the mountain.', 'tablecloth', 'The Tablecloth Tussle', null, '#3f5a78'),
+  ev('ev_altitude', 'title', 'Thin air specialist', 'Won where the big hits carry.', 'altitude', 'The High Altitude Hoick')
 ];
 // the item colours a worn colour set gives every item (app3d.js __sixesWear); col_own keeps each item's own colours
-export const COLOURS = { col_whites: { main: '#F4F1EA', trim: '#c9c3b6' }, col_green: { main: '#4f8f3f', trim: '#F4F1EA' }, col_gold: { main: '#F5C563', trim: '#a87a22' }, ev_calypso: { main: '#7a1f2b', trim: '#F5C563' } };
+export const COLOURS = { col_whites: { main: '#F4F1EA', trim: '#c9c3b6' }, col_green: { main: '#4f8f3f', trim: '#F4F1EA' }, col_gold: { main: '#F5C563', trim: '#a87a22' }, ev_calypso: { main: '#7a1f2b', trim: '#F5C563' }, ev_tablecloth: { main: '#3f5a78', trim: '#F4F1EA' } };
 export const SLOTS = [['head', 'Head', 'None'], ['wrists', 'Wrists', 'None'], ['colours', 'Item colours', null], ['celebrate', 'Six celebration', null], ['title', 'Title', 'None']];
 // planned bowlers (DEPTH.md section 4): their souvenir joins the locker once the bowler type is in config.js (openProgress gets the ids)
 export const PLANNED = [

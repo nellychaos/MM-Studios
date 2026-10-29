@@ -383,7 +383,7 @@
     UI.sheet({ title: E.name, body: (b, close) => {
       b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">This week${DOT}${daysLeft(E) ? plural(daysLeft(E) + 1, 'day') + ' left' : 'last day'}</p>
         ${castLine(o) ? `<p class="sm-cast">\u201C${esc(castLine(o))}\u201D</p>` : ''}
-        ${UI.rows([{ icon: 'you', title: o.name, value: seedOf(E.opp) }, { icon: 'court', title: surfName(E.surface) }, { icon: 'flag', title: fmtName(E.format), value: E.start ? `From ${E.start.join('-')} down` : '' },
+        ${UI.rows([{ icon: 'you', title: o.name, value: seedOf(E.opp) }, { icon: 'court', title: surfName(E.surface) }, C.surfaces[E.surface].blurb ? { icon: 'court', title: C.surfaces[E.surface].blurb } : null, { icon: 'flag', title: fmtName(E.format), value: E.start ? `From ${E.start.join('-')} down` : '' },
           { icon: 'star', title: 'Your best', value: eventBestText(E) || 'Not played' }, U ? { icon: 'trophy', title: U.name, value: have ? 'Yours' : 'Win it' } : null])}
         <button class="mms-cta" data-go>${UI.icon('play')}Walk on court</button>`;
       b.querySelector('[data-go]').onclick = () => { close('nav'); startEvent(E); };
@@ -773,7 +773,7 @@
   // Hawk-Eye style marks of the last three bounces: a cream mark with a dark edge (3:1 on every court). On clay the venue draws real
   // ball marks, so the overlay shows there only with the high-contrast HUD; the marks are one colour, so nothing rests on colour
   function hawkMarks(S) {
-    const hc = G.a11y.highContrast; if (G.cur.surface === 'clay' && !hc) return;
+    const hc = G.a11y.highContrast; if ((C.surfaces[G.cur.surface].base || G.cur.surface) === 'clay' && !hc) return;
     for (const e of S.log.filter(e => e.type === 'bounce').slice(-3)) { ellipseG(e.x, e.y, 0.085, hc ? HC.halo : 'rgba(10,8,5,0.55)'); ellipseG(e.x, e.y, 0.06, hc ? HC.mark : 'rgba(242,235,232,0.8)'); }
   }
   // text that sits on the scene with no plate: a dark outline round each letter keeps it readable on any venue
@@ -1135,7 +1135,7 @@
 
   // ---------- sound and effects from the sim's events ----------
   function processFx(S, now) {
-    const A = G.audio, surf = G.cur.surface, side = Math.sign(S.pl.H.f || 1), pan = x => x == null ? 0 : Math.max(-0.6, Math.min(0.6, x * side / 8));
+    const A = G.audio, surf = C.surfaces[G.cur.surface].base || G.cur.surface, side = Math.sign(S.pl.H.f || 1), pan = x => x == null ? 0 : Math.max(-0.6, Math.min(0.6, x * side / 8));
     for (const e of S.fx) {
       if (e.id <= G.lastFx) continue; G.lastFx = e.id;
       switch (e.t) {

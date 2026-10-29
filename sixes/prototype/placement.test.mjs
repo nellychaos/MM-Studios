@@ -18,7 +18,7 @@ let n = 0; for (const [key, want] of Object.entries(GROK.field)) { const [venue,
 ok(n === 54, `54 Grok field layouts checked (${n})`);
 // the new bowlers and grounds: legal fields (Law 28.4 and 28.5, the T20 circle, no overlaps), every deep fielder inside the ground's rope
 const officials = C => [{ n: 'square-leg umpire', x: -17.5, y: C.stumpsY - 0.8 }, { n: 'non-striker', x: -2.05, y: -C.stumpsY + 1.15 }, { n: "bowler's-end umpire", x: -0.55, y: -C.stumpsY - 3 }];
-for (const venue of ['english', 'subcontinent', 'aussie', 'village', 'bridgetown']) for (const b of Object.keys(C0.bowlers)) { const C = Sim.applyVenue(C0, venue), L = Sim.fieldLayout(C, b), r = Sim.fieldCheck(C, L, officials(C));
+for (const venue of ['english', 'subcontinent', 'aussie', 'village', 'bridgetown', 'wellington', 'capetown', 'dharamsala']) for (const b of Object.keys(C0.bowlers)) { const C = Sim.applyVenue(C0, venue), L = Sim.fieldLayout(C, b), r = Sim.fieldCheck(C, L, officials(C));
   ok(r.ok, `field ${venue}/${b} is legal${r.ok ? '' : ': ' + r.errs.join('; ')}`); ok(L.every(f => Math.hypot(f.x, f.y) <= C.boundaryR - 3), `field ${venue}/${b}: everyone inside the ${C.boundaryR} m rope`); }
 
 // 2. the umpires and the non-striker: the Grok spots (cast.js basePos)

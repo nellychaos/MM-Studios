@@ -26,7 +26,7 @@
 
   // ---- the locker: souvenirs (what Scout wears), item colours, celebrations, titles. All looks; none reaches the sim ----
   const COLOURS = { brown: { main: '#3a2c27', trim: '#F2EBE8' }, cream: { main: '#F2EBE8', trim: '#3a2c27' }, green: { main: '#6CBFA0', trim: '#F2EBE8' }, gold: { main: '#E8B64A', trim: '#3a2c27' },
-    ev_pretzel: { main: '#2b3a67', trim: '#F2EBE8' }, ev_croissant: { main: '#b8653f', trim: '#F2EBE8' } }; // the last two: weekly event rewards
+    ev_pretzel: { main: '#2b3a67', trim: '#F2EBE8' }, ev_croissant: { main: '#b8653f', trim: '#F2EBE8' }, ev_yacht: { main: '#1d6a9a', trim: '#F2EBE8' } }; // the ev_ sets: weekly event rewards
   const SOUVENIR = { // the item spec for cast3d.js; colours come from the worn colour set
     bucket: { kind: 'bucket' }, capback: { kind: 'cap', back: true, badge: false }, headband: { kind: 'headband' }, visor: { kind: 'visor' },
     cap: { kind: 'cap', badge: false }, beanie: { kind: 'beanie' }, scrunchie: { kind: 'scrunchie', ear: 'L' }, wristbands: { kind: 'wristbands' },
@@ -86,7 +86,10 @@
     ev('ev_lawnmower', 'celebrate', 'The shrug', 'Two paws up. What else was he going to do?', 'lawnmower', 'The Lawnmower Shootout'),
     ev('ev_croissant', 'colours', 'Terre battue', 'Clay orange, with crumbs.', 'croissant', 'The Croissant Crawl'),
     ev('ev_heatwave', 'title', 'Sun cream optional', 'Won in the Melbourne heat.', 'heatwave', 'The Heatwave Hustle'),
-    ev('ev_raindelay', 'celebrate', 'The fist pump', 'One pump. Then back under the covers.', 'raindelay', 'The Rain Delay Rumble')
+    ev('ev_raindelay', 'celebrate', 'The fist pump', 'One pump. Then back under the covers.', 'raindelay', 'The Rain Delay Rumble'),
+    // new-venues (2026-10-29): the Monte Carlo and Tokyo events, from 2026-12-14
+    ev('ev_yacht', 'colours', 'Riviera blue', 'Harbour blue, for the long grind above the boats.', 'yacht', 'The Yacht Rock Grind'),
+    ev('ev_bento', 'title', 'Hanami regular', 'Won indoors under the Tokyo blossom.', 'bento', 'The Bento Box Open')
   ];
   const SLOTS = [['head', 'Head', 'Nothing'], ['wrists', 'Wrists', 'Nothing'], ['colours', 'Item colours'], ['celebrate', 'Celebration'], ['title', 'Title']];
   const DEFAULT_WEAR = { colours: 'brown', celebrate: 'leap', title: 'club' };

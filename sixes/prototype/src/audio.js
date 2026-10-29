@@ -79,7 +79,7 @@ export function createAudio(opts = {}) {
     nextClapAt = t + rand(7, 18);
   }
   // the ground's umpire (art/sound/sixes/calls): the village plays the London voice, Bridgetown the Melbourne one; the nets have none
-  const CALLS = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', village: 'nw8', bridgetown: 'mcg' };
+  const CALLS = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', village: 'nw8', bridgetown: 'mcg', wellington: 'mcg', capetown: 'nw8', dharamsala: 'kolkata' };
   if (E) {
     E.add({ bat_drive: { files: ['bat_drive_0.m4a', 'bat_drive_1.m4a', 'bat_drive_2.m4a'], pri: 0 }, bat_block: { files: ['bat_block_0.m4a', 'bat_block_1.m4a', 'bat_block_2.m4a', 'bat_block_3.m4a'], pri: 0 },
       stumps: { files: ['stumps_0.m4a', 'stumps_1.m4a', 'stumps_2.m4a'], pri: 0 },

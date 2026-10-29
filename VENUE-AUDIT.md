@@ -143,3 +143,63 @@ The sim changes are the clay court and Pete Hopras. Past Smash Dailies played on
 2. Novak Jogovic: more lobs and defence so his balls differ from Bjorn Boing's.
 3. Club medium against a good batter at Light: watch real players; the bots edge it 40% of the time.
 4. Stockholm against the big hitters: Steffi Grass and Pete Hopras win 66-83% of points against a median player at Hints there.
+
+## New venues (branch `new-venues`, 2026-10-29)
+
+The five venues of `DEPTH.md` section 6, built on `release` (065c43a). Not merged, not pushed, not deployed. Free play (the court and ground pickers) and the weekly events from 2026-12-14; not in a Daily (see "The Daily pools" below).
+
+### Conditions, shown before play
+
+The line shows in the court or ground picker and on the event card (new: the event cards of every venue now show it too).
+
+| Game | Venue | Key | The line | What it is in play |
+|---|---|---|---|---|
+| Smash | Clay, Monte Carlo | `montecarlo` | Heavy sea-air clay. The slowest court. | e 0.81, mu 0.95, keep 0.84 (Paris 0.84, 0.92, 0.88). The rally ball keeps the least pace of all seven courts (11.3 m/s after the bounce; Paris 11.8, Melbourne 12.9) at a bounce between Paris and Melbourne (peak 1.27 m); the slice dies (6.5 m/s). Sounds, slides, marks and the ball are the clay ones (`base: 'clay'`); an opponent's clay comfort applies here too (Bjorn Boing is at home) |
+| Smash | Hard court, Tokyo | `tokyo` | Indoors and low. Slice keeps its pace. | e 0.74, mu 0.48: a bounce between Stockholm and Melbourne (peak 1.02 m; 0.92 and 1.12 m), the slice quicker than Melbourne's (10.8 against 10.0 m/s). The shortest rallies of the courts measured (6.6 shots against 6.9 on hard). Sounds like the hard court; the Stockholm umpire |
+| Sixes | Wellington | `wellington` | A strong crosswind. It drifts and carries one way. | A 6 m/s wind across the ground toward the off side (sim.js: the drag acts on the ball's speed through the air, for the delivery and the hit). A lofted hit that carries 85 m in still air carries 93 m square on the off side, 76 m square on the leg side, and drifts 5 m off a straight line; a delivery drifts in the air (the bowler aims for it). Bounce 1.0, grip 0.95, swing 1.2, seam 1.2, turn 0.85, outfield 0.95, rope 62 m. The flags show the same wind |
+| Sixes | Cape Town | `capetown` | The steepest bounce. It seams too. | Bounce 1.24, grip 0.86: the highest ball at the batter of all the grounds (pace bowlers at the crease 0.94 m; Melbourne 0.89, London NW8 0.71). Seam 1.35 (second to London NW8), swing 1.0, turn 0.9, outfield 0.9, rope 66 m |
+| Sixes | Dharamsala | `dharamsala` | Thin mountain air. Big hits carry, less swing. | `air: 0.72`, the drag after the hit: the 85 m hit carries 91 m. Swing 0.75 (the delivery's thin air; its pace is unchanged, so the bowling is not quicker). Bounce 1.1, grip 0.9, seam 1.05, turn 0.95, outfield 0.85, rope 66 m |
+
+Every existing court and ground is bit-identical to `release`: the same 54 balls per ground (every bowler, a fixed swing) and 27 points per court (every opponent, the bot) give the same results and ball paths. The new sim terms (wind, `air`, a court's `base`) are unset on them. So no ranked replay changes.
+
+Tools: `node tools/difficulty/new-venues.js [--k 3]` (the curves on each new venue, beside a reference), `node tools/difficulty/court-bounce.js` (each court's bounce, no players), `node tools/difficulty/ground-carry.js` (each ground's carry and wind drift, no batter).
+
+### The curves on the new venues
+
+The 17 curves of `DIFFICULTY.md` are measured on the hard court and the Daily grounds, which this branch does not change: `npm test` passes them unchanged. The same bots on the new venues, sample scale 3:
+
+| Court | SM3 (>= 0.6) | SM4 (>= 0.5) | SM5 (<= 0.4) | SM10 (<= 0.15) | Rally |
+|---|---|---|---|---|---|
+| Hard court, Melbourne (reference) | 0.71 | 0.57 | 0.38 | 0.00 | 6.89 |
+| Hard court, Tokyo | 0.68 | 0.54 | 0.29 | 0.00 | 6.60 |
+| Clay, Monte Carlo | 0.62 | 0.56 | 0.33 | 0.00 | 7.43 |
+
+The Sixes Daily Field's 15 days from 2026-10-26 (their seeds and attacks) played on each ground:
+
+| Ground | SX3 bats out the 12 (>= 0.8) | SX4 wickets (<= 1.7) | SX6 expert at Off (>= 1.5) | SX7 Light minus Hints (>= 0.4) | Runs and outs per ball (median, Hints) |
+|---|---|---|---|---|---|
+| Melbourne (reference) | 80% | 1.56 | 2.26 | 0.79 | 1.06, 14% |
+| Wellington | 88% | 1.37 | 1.97 | 0.69 | 1.09, 12% |
+| Cape Town | 84% | 1.62 | 2.29 | 0.64 | 1.01, 14% |
+| Dharamsala | 82% | 1.51 | 2.19 | 0.78 | 1.12, 13% |
+
+All on target. At sample scale 1, Monte Carlo's SM3 read 0.56 (Bjorn Boing on the slowest clay); at scale 3 it is 0.62: the hardest court for the Intermediate opponent, as Paris was before the clay change.
+
+### The weekly events (from 2026-12-14)
+
+The calendar gets a second entry from 2026-12-14, the week the first one starts again: the six events in their order, then the new venues (Smash weeks 7-8, Sixes weeks 7-9). No week before it changes. A median bot at Hints wins almost none of any event's chases (0-8 percent, the old ones included), so the targets follow the old ones: the target over a median bot's runs is 1.9-2.2 (Calypso 2.2, Vicarage 2.7, Floodlit 2.1, Picnic 1.6).
+
+| Event | Venue | Format | Reward |
+|---|---|---|---|
+| The Yacht Rock Grind | Monte Carlo | Andy Furry, first to 10 | Riviera blue (colours) |
+| The Bento Box Open | Tokyo | Martina Netratilova, a short set | Hanami regular (title) |
+| The Gale Force Gamble | Wellington | 26 off 12, 3 wickets: Richard Hadleek and Ewen Chatfennel (swing quick, club medium) | Weathervane (title) |
+| The Tablecloth Tussle | Cape Town | 24 off 12, 3 wickets: Allan Donaldduck and the bouncer specialist | Cape slate (colours) |
+| The High Altitude Hoick | Dharamsala | 30 off 12, 3 wickets: Ishant Sharmalade and Piyush Chawlaflower (swing quick, leg-spin) | Thin air specialist (title) |
+
+### The Daily pools
+
+Not changed. The rules from this audit: a Daily changes only from a future Monday; the Smash pool scored 4 ("Keep"); the Sixes pool needs dated pools in `core/games.js` first and a playtest. So:
+
+- Sixes: no new ground joins the Daily Field (no dated pools yet).
+- Smash: both new courts meet the four curves at scale 3, so either could join from a future Monday. Default: keep them out, as New York and Stockholm are: the events show the courts the Daily does not use. To add Tokyo from 2026-12-14, append `{ from: '2026-12-14', pool: [the eight], surfaces: ['hard', 'clay', 'grass', 'tokyo'] }` to `smash/config.js` `daily.pools` and `core/games.js` (the conformance test checks the two match) and add Tokyo to `places`. Monte Carlo is a second clay court, so it would make clay a third of the days.

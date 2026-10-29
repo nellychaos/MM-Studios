@@ -56,6 +56,28 @@ FORMATS.bridgetown = {
   scoreStyle: 'runs-first', boardLine: 'BRIDGETOWN · T20',
   blurb: 'A T20 at sunset. A big rope, a true pitch with pace and bounce, the sea past one end.'
 };
+// new-venues (2026-10-29): three free-play grounds (venue3d.js 'wellington', 'capetown', 'dharamsala'; config.js venues, the same keys)
+FORMATS.wellington = {
+  city: 'Wellington', region: 'New Zealand', format: 'Test', fmtLabel: 'Test match · Boomerang Turf red ball',
+  ball: 0x8c1a1a, seam: 0xf2ece0, ballName: 'Boomerang Turf', kit: { fielder: null, trim: null, batterCuff: 0xf5f2ea },
+  sightscreen: 0xf6f4ee, circle: false, umpire: { coat: 0xf7f4ec, trousers: 0x141414, sleeves: 0xf7f4ec, label: 'white coat' },
+  scoreStyle: 'runs-first', boardLine: 'WELLINGTON · TEST',
+  blurb: 'A Test on the bank in a crosswind. The flags show which way the ball will carry.'
+};
+FORMATS.capetown = {
+  city: 'Cape Town', region: 'South Africa', format: 'Test', fmtLabel: 'Test match · Boomerang Turf red ball',
+  ball: 0x8c1a1a, seam: 0xf2ece0, ballName: 'Boomerang Turf', kit: { fielder: null, trim: null, batterCuff: 0xf5f2ea },
+  sightscreen: 0xf6f4ee, circle: false, umpire: { coat: 0xf7f4ec, trousers: 0x141414, sleeves: 0xf7f4ec, label: 'white coat' },
+  scoreStyle: 'runs-first', boardLine: 'CAPE TOWN · TEST',
+  blurb: 'A Test under the flat-topped mountain. A quick, green deck with steep bounce.'
+};
+FORMATS.dharamsala = {
+  city: 'Dharamsala', region: 'India', format: 'Test', fmtLabel: 'Test match · Boomerang Turf red ball',
+  ball: 0x8c1a1a, seam: 0xf2ece0, ballName: 'Boomerang Turf', kit: { fielder: null, trim: null, batterCuff: 0xf5f2ea },
+  sightscreen: 0xf6f4ee, circle: false, umpire: { coat: 0xf7f4ec, trousers: 0x141414, sleeves: 0xf7f4ec, label: 'white coat' },
+  scoreStyle: 'runs-first', boardLine: 'DHARAMSALA · TEST',
+  blurb: 'A Test at altitude under snow peaks. The thin air carries the big hits.'
+};
 export const getFormat = vid => FORMATS[vid] || FORMATS.aussie;
 
 // Fictional rabbit puns on great bowlers. Base by bowler type, with per-venue overrides.
@@ -71,7 +93,10 @@ const VENUE_PUNS = {
 // the free-play grounds' own bowlers (not daily grounds, so not in the registry's castAt)
 const GROUND_PUNS = {
   village: { offspin: 'Monty Parsnipsar', clubspin: 'Jack Leachberry' },
-  bridgetown: { express: 'Malcolm Marshmallow', quick: 'Joel Garnip', bouncer: 'Courtney Wallflower' }
+  bridgetown: { express: 'Malcolm Marshmallow', quick: 'Joel Garnip', bouncer: 'Courtney Wallflower' },
+  wellington: { quick: 'Richard Hadleek', trundler: 'Ewen Chatfennel' },
+  capetown: { express: 'Allan Donaldduck', quick: 'Shaun Pollencount' },
+  dharamsala: { quick: 'Ishant Sharmalade', legspin: 'Piyush Chawlaflower' }
 };
 export const bowlerPun = (id, vid) => (VENUE_PUNS[vid] && VENUE_PUNS[vid][id]) || (GROUND_PUNS[vid] && GROUND_PUNS[vid][id]) || BOWLER_PUNS[id] || id;
 

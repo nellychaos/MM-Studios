@@ -18,8 +18,15 @@
     hard: [{ name: 'crowd_bed', gain: v => calm(0.5, v) }, { name: 'crowd_bed_short', gain: v => calm(0.2, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.55, v) }, { name: 'crowd_clap', swell: 0.6 }],
     clay: [{ name: 'crowd_bed', gain: v => calm(0.55, v), rate: 1.03 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), rate: 1.05 }, { name: 'crowd_bed_hot', gain: v => busy(0.65, v) }, { name: 'crowd_clap', swell: 0.65 }],
     nyc: [{ name: 'crowd_bed', gain: v => calm(0.6, v), rate: 1.02 }, { name: 'crowd_bed_short', gain: v => calm(0.25, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.7, v) }, { name: 'crowd_clap', swell: 0.7 }],
-    carpet: [{ name: 'crowd_bed_short', gain: v => calm(0.5, v), lp: 2200 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), lp: 1800, rate: 0.96 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v), lp: 3000 }, { name: 'crowd_clap', swell: 0.5, lp: 3500 }]
+    carpet: [{ name: 'crowd_bed_short', gain: v => calm(0.5, v), lp: 2200 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), lp: 1800, rate: 0.96 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v), lp: 3000 }, { name: 'crowd_clap', swell: 0.5, lp: 3500 }],
+    // new-venues (2026-10-29): Monte Carlo, a small open-air crowd above the harbour; Tokyo, a polite indoor hall, brighter than Stockholm's
+    montecarlo: [{ name: 'crowd_bed_vintage', gain: v => calm(0.45, v), rate: 1.04 }, { name: 'crowd_bed_short', gain: v => calm(0.2, v), rate: 1.02 }, { name: 'crowd_bed_hot', gain: v => busy(0.55, v) }, { name: 'crowd_clap', swell: 0.6 }],
+    tokyo: [{ name: 'crowd_bed_short', gain: v => calm(0.45, v), lp: 2800 }, { name: 'crowd_bed', gain: v => calm(0.2, v), lp: 2400, rate: 0.98 }, { name: 'crowd_bed_hot', gain: v => busy(0.4, v), lp: 3500 }, { name: 'crowd_clap', swell: 0.6, lp: 4500 }]
   };
+  // a venue with no umpire recording of its own borrows one (assets/audio/calls/<venue>): Monte Carlo the Paris umpire, Tokyo Stockholm's
+  const CALLS_OF = { montecarlo: 'clay', tokyo: 'carpet' };
+  // the court a venue sounds like (bounces, steps, slides): New York and Tokyo are hard courts, Monte Carlo is clay
+  const SOUND_OF = { nyc: 'hard', tokyo: 'hard', montecarlo: 'clay' };
   const MURMUR = 0.18, HUSH = 0.02;
 
   // the umpire's clips: line calls, then every score the game can reach. who: the opponent ids plus 'scout'.
@@ -53,9 +60,9 @@
     };
     E.add(bank);
     E.trim('crowd', 0.5); // the crowd sits well under the ball and the calls (-6 dB)
-    for (const v of Object.keys(VENUES)) E.sprite('calls_' + v, { file: 'calls/' + v, bus: 'calls', pri: 0, lazy: true });
+    for (const v of Object.keys(VENUES)) if (!CALLS_OF[v]) E.sprite('calls_' + v, { file: 'calls/' + v, bus: 'calls', pri: 0, lazy: true });
     const S = E.synth;
-    let quietNext = false, venue = 'hard', stingAt = -1e9, menuT = 0;
+    let quietNext = false, venue = 'hard', callsV = 'hard', stingAt = -1e9, menuT = 0;
     const A = { engine: E };
 
     // ---------- engine pass-through (the game's Sound button, the M key, Settings) ----------
@@ -79,8 +86,8 @@
     }
     // the venue: its crowd beds and its umpire. "Take your seats": the crowd settles before the first serve.
     A.venue = (surface, arrive) => {
-      venue = VENUES[surface] ? surface : 'hard';
-      E.need('calls_' + venue, ...VENUES[venue].map(L => L.name), 'crowd_arrive');
+      venue = VENUES[surface] ? surface : 'hard'; callsV = CALLS_OF[venue] || venue;
+      E.need('calls_' + callsV, ...VENUES[venue].map(L => L.name), 'crowd_arrive');
       E.bed(VENUES[venue], codeBed);
       E.crowdLevel(MURMUR, 0.8);
       if (arrive && ok()) setTimeout(() => E.play('crowd_arrive', { bus: 'crowd', gain: 0.55 }), 150);
@@ -113,7 +120,7 @@
     // bounce: each surface has its own sound. Clay is the hard bounce made dull, plus the grit of the code layer.
     A.bounce = (v, surface, o) => {
       if (!ok()) return; o = o || {};
-      if (surface === 'nyc') surface = 'hard'; // New York plays and sounds like hard court
+      surface = SOUND_OF[surface] || surface; // New York and Tokyo sound like hard court, Monte Carlo like clay
       const at = now(), L = Math.min(1, 0.15 + v / 28), far = o.far ? 0.55 : 1, pan = o.pan || 0, r = rnd(0.95, 1.05) * (0.92 + 0.1 * clamp(v / 30, 0, 1)), dest = S.bus('sfx');
       let body = null;
       if (surface === 'grass') body = E.play('bounce_grass', { gain: 0.9 * L * far, rate: r, pan, lp: o.far ? 2500 : 0 }) || E.play('bounce_hard', { gain: 0.7 * L * far, rate: r * 0.75, pan, lp: 900 });
@@ -139,7 +146,7 @@
     // footsteps, very quiet (Nelson 2026-10-23): a soft footfall per stride from smash/steps.js, and a slide only at a real stop.
     // Clay: a soft grit scuff and a short "shh" slide; hard court: a rubber tap and a small squeak on a hard stop; grass: almost
     // nothing; carpet: a muffled tap. o = { far, speed }
-    const surf = s => s === 'nyc' ? 'hard' : s;
+    const surf = s => SOUND_OF[s] || s;
     A.step = (surface, o) => {
       if (!ok()) return; o = o || {}; surface = surf(surface);
       const k = clamp(((o.speed || 3) - 1) / 6, 0.25, 1) * (o.far ? 0.35 : 1), lvl = { hard: 0.07, clay: 0.06, grass: 0.035, carpet: 0.05 }[surface] || 0.05;
@@ -214,7 +221,7 @@
 
     // ---------- calls ----------
     // the line judge ("Out", "Fault") and the chair umpire ("Let")
-    const say = (c, o) => E.say([].concat(c).map(x => `calls_${venue}/${x}`), o);
+    const say = (c, o) => E.say([].concat(c).map(x => `calls_${callsV}/${x}`), o);
     A.call = word => {
       const said = word === 'out' ? say('line_out', { interrupt: true, gap: 0 }) : word === 'fault' ? say('line_fault', { interrupt: true, gap: 0 }) : word === 'let' ? say('um_let', { delay: 0.3 }) : false;
       if (!said && ok() && E.settings().calls && (word === 'out' || word === 'fault')) codeCall(word); // the voice is still loading: the old code-made call
@@ -254,5 +261,5 @@
     root.SmashAudio.current = A; // for the console and the browser tests
     return A;
   }
-  root.SmashAudio = { create, callNames, VENUES: Object.keys(VENUES) };
+  root.SmashAudio = { create, callNames, VENUES: Object.keys(VENUES).filter(v => !CALLS_OF[v]), CALLS_OF };
 })(this);

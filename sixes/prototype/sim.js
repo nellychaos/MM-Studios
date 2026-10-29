@@ -38,6 +38,7 @@
     if (NP && NP.line != null) xT = NP.line;
     let vx0 = (xT - x0 - 0.5 * lat * t1 * t1 - lat * t1 * (t2 - t1) - turn * (t2 - t1)) / t2;
     Object.assign(d, { x0, y0, z0, vx0, vy0: v, vz0, lat, turn, gE, bounceE: P.bounceE, bounceFric: P.bounceFric, bounceY, xT, kd: C.deliveryDrag || 0 });
+    if (C.wind && d.kd) d.wind = C.wind; // a ground with a wind (Wellington): the drag acts on the ball's speed through the air, and the bowler aims for the drift
     if (d.kd) aimDelivery(C, d); // X6: with air drag the closed form is off; shoot with the stepper's own tick so the ball still pitches at bounceY and reaches xT
     return d;
   }
@@ -45,7 +46,8 @@
   // gravity (with the spinner's dip), air drag (X6: a real ball keeps about 0.78 of its release speed to the batter), and the bounce
   function flightTick(P, d, C, dt) {
     if (!P.bounced) P.vx += d.lat * dt; P.vz -= (P.bounced ? C.g : d.gE) * dt;
-    if (d.kd) { const k = 1 - d.kd * Math.hypot(P.vx, P.vy, P.vz) * dt; P.vx *= k; P.vy *= k; P.vz *= k; }
+    if (d.wind) { const W = d.wind, rx = P.vx - W.x, ry = P.vy - W.y, k = 1 - d.kd * Math.hypot(rx, ry, P.vz) * dt; P.vx = W.x + rx * k; P.vy = W.y + ry * k; P.vz *= k; }
+    else if (d.kd) { const k = 1 - d.kd * Math.hypot(P.vx, P.vy, P.vz) * dt; P.vx *= k; P.vy *= k; P.vz *= k; }
     P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
     if (P.z <= 0 && P.vz < 0 && !P.bounced) { P.zHit = P.z; P.z = 0; P.vz = -P.vz * d.bounceE; P.vy *= 1 - d.bounceFric; P.vx += d.turn + d.seamDev; P.bounced = true; return 1; }
     if (P.z <= 0 && P.vz < 0) { P.z = 0; P.vz = -P.vz * 0.4; } return 0;
@@ -457,7 +459,8 @@
   // ball-only post-contact physics, shared by step() and the intercept planner so predictions match the sim exactly
   function stepBall(C, B, dt) {
     const vh = Math.hypot(B.vx, B.vy);
-    if (B.z > 0 || B.vz > 0) { const k = 1 - C.airDrag * Math.hypot(vh, B.vz) * dt; B.vx *= k; B.vy *= k; B.vz -= C.g * dt; }
+    if ((B.z > 0 || B.vz > 0) && C.wind) { const W = C.wind, rx = B.vx - W.x, ry = B.vy - W.y, k = 1 - C.airDrag * Math.hypot(rx, ry, B.vz) * dt; B.vx = W.x + rx * k; B.vy = W.y + ry * k; B.vz -= C.g * dt; } // the ground's wind (m/s, sim x and y): the drag is on the speed through the air
+    else if (B.z > 0 || B.vz > 0) { const k = 1 - C.airDrag * Math.hypot(vh, B.vz) * dt; B.vx *= k; B.vy *= k; B.vz -= C.g * dt; }
     else if (vh > 0) { const nv = Math.max(0, vh - C.rollDecel * dt); B.vx *= nv / vh; B.vy *= nv / vh; }
     B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt;
     if (B.z <= 0 && B.vz < 0) { B.z = 0; B.bounced = true; B.vz = -B.vz * C.groundE; if (B.vz < 0.5) B.vz = 0; }
@@ -946,7 +949,11 @@
     // venue: returns a derived config with pitch/outfield/weather multipliers applied (deterministic per venue id)
   function applyVenue(C, id) { const V = (C.venues || {})[id]; if (!V) return C; const D = JSON.parse(JSON.stringify(C)); D.venue = id;
     for (const k in D.bowlers) { const b = D.bowlers[k]; b.bounceE *= V.bounce; b.bounceFric *= V.grip; if (b.kind === 'pace') { b.swingAccel *= V.swing; b.seamDev *= V.seam; } else { for (const v in b.vars) b.vars[v].turn *= V.turn; } }
-    D.rollDecel *= V.outfield; if (V.boundaryR) D.boundaryR = V.boundaryR; if (V.nets) { D.nets = V.nets; D.fielders = []; } return D; }
+    D.rollDecel *= V.outfield; if (V.boundaryR) D.boundaryR = V.boundaryR;
+    // thin air (Dharamsala: less drag after the hit, so the big hits carry; the delivery's thin air is the ground's lower swing) and a wind
+    // (Wellington); unset on every other ground
+    if (V.air) D.airDrag *= V.air; if (V.wind) D.wind = { x: V.wind.x, y: V.wind.y };
+    if (V.nets) { D.nets = V.nets; D.fielders = []; } return D; }
   const API = { swingTime, swingStart, hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded };
   if (typeof module !== 'undefined') module.exports = API; else root.ScoutSim = API;
 })(this);

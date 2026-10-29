@@ -295,7 +295,7 @@ export const BALL_STYLES = {
   practice: { brand: 'SCOUT', line2: 'PRACTICE', mark: 'ears', ink: '#4c5157', num: '' }
 };
 export const FELT = { color: '#e3f53c', seam: '#f4f2e8' };  // the felt matches the ball colour rule in venue3d.js (BALL.color)
-export function ballFor(surfaceKey, mode) { if (mode === 'practice' || mode === 'drill') return 'practice'; return surfaceKey === 'grass' ? 'slazenhare' : surfaceKey === 'clay' ? 'rabbolat' : 'dunhop'; }
+export function ballFor(surfaceKey, mode) { if (mode === 'practice' || mode === 'drill') return 'practice'; return surfaceKey === 'grass' ? 'slazenhare' : surfaceKey === 'clay' || surfaceKey === 'montecarlo' ? 'rabbolat' : 'dunhop'; } // Monte Carlo plays the clay ball
 const PANEL_U = 0.3736, PANEL_ROW = 0.4528;  // the felt panel centre, farthest from the seam (art/kit/textures/ball_panel.json)
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 // compose the ball map: felt tone and seam from the shared texture, colour, and the stamps on both panels
