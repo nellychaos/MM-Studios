@@ -20,3 +20,14 @@ Processing (`art/sound/tools/realism.py`): 40 Hz high-pass, mono, AAC .m4a. One-
 | `core/audio/shared/crowd_swell_0..1.m4a` | Mexican Wave (#141254) | OroborosNZ | CC0 1.0 | https://freesound.org/s/141254/ | 10-18 s, 40-48 s |
 
 Looked at and not used: #366780 (cricket ball hitting bat, DanielRousseau), #835231 (Keswick cricket match, Sound-Art-UK) and #655759 (Elsje_) are CC BY-NC, not commercial-safe. #345692 "MICHAEL_HUSSEY_SIX1" is marked CC0 but looks like a broadcast recording, so it is a rights risk. No CC0 recording of real cricket stumps and bails was found; the stumps are real wood clatters. A real stumps recording (or a Sonniss GDC library) is the next upgrade.
+
+## v3 changes (checked 2026-10-29)
+
+No new sources. Every file below comes from Freesound sources already listed above, with the same licences.
+
+- Speech removed: `crowd_cricket_bed` was cut from 141249, which has player calls in it ("No", "Yep", "Wait"). It is now cut from 575763 at 100-124 s. 141249 is no longer used.
+- `crowd_applause_tennis_0` (438391) loses its first 0.6 s, where a voice starts.
+- `court_clay` is re-cut from 479289 at 20-40 s, because 115 s onwards has speech. `ground_bed` is re-cut from 575763 at 200-224 s.
+- The isolated studio reactions are gone. `crowd_ooh_0..3`, `crowd_gasp_0` and `crowd_groan_0..2` are now real crowd reactions recorded in a venue, cut from 141254 (stadium crowd) and 114052 (tennis match crowd).
+- Broadcast distance: all crowd and bed files go through HPF 120 Hz, LPF 2.4 kHz, a high shelf of -5 dB at 3.5 kHz and a small room echo. See `art/sound/tools/distance_v3.py`.
+- Every crowd and bed file was checked with faster-whisper (small), and none has intelligible speech.

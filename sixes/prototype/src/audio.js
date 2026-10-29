@@ -95,7 +95,7 @@ export function createAudio(opts = {}) {
       nets_amb: { files: ['nets_amb_0.m4a', 'nets_amb_1.m4a'], bus: 'crowd', pri: 1 },
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 3 } });
     for (const g of new Set(Object.values(CALLS))) E.sprite('calls_' + g, { file: 'calls/' + g, bus: 'calls', pri: 0, lazy: true });
-    E.trim('crowd', 0.55); // the crowd sits well under the bat and the calls
+    E.trim('crowd', 0.35); // broadcast distance: a far murmur under the bat (-9 dB)
     E.bed(CROWD_BED);
     if (!quietUrl) E.unlockOn(window);
   }

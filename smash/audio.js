@@ -53,7 +53,7 @@
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 0.5 } // the title screen needs it first
     };
     E.add(bank);
-    E.trim('crowd', 0.5); // the crowd sits well under the ball and the calls (-6 dB)
+    E.trim('crowd', 0.32); // broadcast distance: the crowd is a murmur well under the ball (-10 dB)
     for (const v of Object.keys(VENUES)) E.sprite('calls_' + v, { file: 'calls/' + v, bus: 'calls', pri: 0, lazy: true });
     const S = E.synth;
     let quietNext = false, venue = 'hard', stingAt = -1e9, menuT = 0;
@@ -225,7 +225,7 @@
     const say = (c, o) => E.say([].concat(c).map(x => `calls_${venue}/${x}`), o);
     A.call = word => {
       const said = word === 'out' ? say('line_out', { interrupt: true, gap: 0 }) : word === 'fault' ? say('line_fault', { interrupt: true, gap: 0 }) : word === 'let' ? say('um_let', { delay: 0.3 }) : false;
-      if (!said && ok() && E.settings().calls && (word === 'out' || word === 'fault')) codeCall(word); // the voice is still loading: the old code-made call
+      if (!said && ok() && E.voicesOn && E.voicesOn() && E.settings().calls && (word === 'out' || word === 'fault')) codeCall(word); // the voice is still loading: the old code-made call
     };
     function codeCall(word) {
       const at = now(), ac = E.ctx(), o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(word === 'fault' ? 190 : 170, at); o.frequency.linearRampToValueAtTime(word === 'fault' ? 150 : 130, at + 0.22);

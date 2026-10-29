@@ -46,6 +46,9 @@
   //         backend: a storage function (tests) }
   function create(opts) {
     opts = opts || {};
+    // spoken calls are off until the recorded (ElevenLabs) voices arrive: a silent umpire beats a synthetic one (Nelson 2026-10-29).
+    // Turn them on with opts.voices: true, or ?voices=1 on the page. Off, no call sprite downloads and say() returns false.
+    const voicesOn = opts.voices === true || (() => { try { return /[?&]voices=1\b/.test(root.location.search); } catch (e) { return false; } })();
     const base = opts.base || 'assets/audio/', sharedBase = opts.shared || '../core/audio/shared/';
     const bank = {};                          // name -> { bus, gain, bufs: [], segs: [], last }
     const be = opts.backend || backend(), set = readSettings(be, opts.legacy), listeners = [];
@@ -158,7 +161,9 @@
     // a sprite: d = { file: 'calls/grass' (with .m4a and .json next to it), shared?, bus?, gain?, pri?, lazy? }.
     // Each clip in the index becomes a bank sound named '<key>/<clip>'. The index gives each clip's start and length, and
     // t0, the time of the first sound; the decoder's start delay (AAC priming) is measured on the decoded file and removed.
+    A.voicesOn = () => voicesOn;
     A.sprite = (key, d) => {
+      if (!voicesOn) return;
       sources.push({ key, url: url(d, d.file + '.m4a'), map: url(d, d.file + '.json'), pri: d.pri == null ? 2 : d.pri, lazy: !!d.lazy, onBuf: (buf, map) => {
         const ch = buf.getChannelData(0), thr = 0.02; let i = 0; while (i < ch.length && Math.abs(ch[i]) < thr) i++;
         const shift = clamp(i / buf.sampleRate - map.t0, -0.2, 0.2);
@@ -272,7 +277,7 @@
     // say one call or a chain of clips ('sc_30_15', or ['tb_3_2', 'name_scout']). Calls queue and never overlap.
     // o = { gap: seconds before this call, delay: seconds from now, interrupt: drop the queue first }
     A.say = (names, o) => {
-      o = o || {}; if (!ac || !unlocked || !set.sound || !set.calls) return false;
+      o = o || {}; if (!voicesOn || !ac || !unlocked || !set.sound || !set.calls) return false;
       names = [].concat(names); const s0 = names.map(n => bank[n]); if (s0.some(s => !s || !s.bufs.some(Boolean))) return false; // a clip still loading: no half call
       if (o.interrupt) clearCalls();
       const now = ac.currentTime; let at = Math.max(now + (o.delay || 0), callAt + (o.gap == null ? 0.15 : o.gap)), start = at;

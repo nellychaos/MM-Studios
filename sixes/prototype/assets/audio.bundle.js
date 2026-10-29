@@ -99,7 +99,7 @@ var ScoutAudio = (() => {
         music_menu: { files: ["music_menu.m4a"], shared: true, bus: "music", pri: 3 }
       });
       for (const g of new Set(Object.values(CALLS))) E.sprite("calls_" + g, { file: "calls/" + g, bus: "calls", pri: 0, lazy: true });
-      E.trim("crowd", 0.55);
+      E.trim("crowd", 0.35);
       E.bed(CROWD_BED);
       if (!quietUrl) E.unlockOn(window);
     }
