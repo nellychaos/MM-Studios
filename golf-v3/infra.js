@@ -62,7 +62,7 @@
   for (k in EXP) tot += EXP[k];
   var el = document.createElement('div'); el.id = 'ss-load';
   el.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:#0A0805;color:#F3EAD8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s;font:600 14px Inter,system-ui,sans-serif');
-  el.innerHTML = '<div style="font:400 44px \'Instrument Serif\',Georgia,serif">Scout <em style="color:#FF5408">Swing</em></div><div style="width:180px;height:4px;border-radius:2px;background:rgba(243,234,216,.15);overflow:hidden"><div id="ss-load-bar" style="height:100%;width:4%;background:#FF5408;transition:width .2s"></div></div><div id="ss-load-tip" style="opacity:.6;font-weight:400">Mowing the fairways…</div>';
+  el.innerHTML = '<div style="font:400 44px \'Instrument Serif\',Georgia,serif">Scout Swing</div><div style="width:180px;height:4px;border-radius:2px;background:rgba(243,234,216,.15);overflow:hidden"><div id="ss-load-bar" style="height:100%;width:4%;background:#FF5408;transition:width .2s"></div></div><div id="ss-load-tip" style="opacity:.6;font-weight:400">Mowing the fairways…</div>';
   var mount = function () { (document.body || document.documentElement).appendChild(el); };
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
   var got = {}, done = false, t0 = Date.now();

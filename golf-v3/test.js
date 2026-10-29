@@ -187,6 +187,13 @@ T('v5 greens: stimp, dying roll, drag range, slopes, pins, pitches', () => { con
   for (const s of HO.SPECS) { const H = HO.hole(s.id), mu = S.greenMu(H), c = H.cup; let mx = 0; for (let a = 0; a < 16; a++) for (const r of [0, .5, 1, 1.5]) mx = Math.max(mx, Math.hypot(...H.grad(c[0] + r * Math.cos(a * .39), c[1] + r * Math.sin(a * .39))));
     ok(mx * .9 < mu * 1.2, `${s.id}: the pin area holds a ball (slope ${(mx * 100).toFixed(1)}% under ${(mu * 1.2 / .9 * 100).toFixed(1)}%)`); }
   for (const [c, p, lo, hi] of [['LW', .3, 1, 7], ['SW', .3, 2, 9], ['PW', .25, 5, 16], ['LW', .6, -1, 4]]) { const r = S.shoot(mk('scout', 'medium'), [0, 0], 0, c, p, 0, 0, [0, 0], { calm: true, lie: 'fairway' }), rel = r.end[1] - r.carry; ok(rel > lo && rel < hi, `${c} pitch of ${r.carry.toFixed(0)} m releases ${rel.toFixed(1)} m (no skating)`); } });
+T('v5d greens: contours, named pins, seeded daily pins, replay', () => { const S = require('./sim.js'), HO = require('./holes.js'), RU = require('./rules.js');
+  for (const s of HO.SPECS) { const H = HO.hole(s.id), P = H.pinList(); ok(P && P.length >= 3 && P.length <= 4, `${s.id}: ${P && P.length} named pins`);
+    for (const p of P) { const Hp = HO.hole(s.id + '@' + p.k); let mx = 0; for (let a = 0; a < 16; a++) for (const r of [0, .5, 1, 1.5]) mx = Math.max(mx, Math.hypot(...Hp.grad(p.c[0] + r * Math.cos(a * .39), p.c[1] + r * Math.sin(a * .39))));
+      ok(mx <= .03 && Hp.surf(...p.c) === 'green' && Hp.cup[0] === p.c[0] && Hp.par === s.par, `${s.id}@${p.k} ${p.name}: on the green, ${(mx * 100).toFixed(1)}% max slope`); } }
+  const r1 = RU.round('2026-11-02'), r2 = RU.round('2026-11-02'); ok(JSON.stringify(r1.holes) === JSON.stringify(r2.holes) && r1.holes.every(id => /@[FMBT]$/.test(id)), 'Daily pins are seeded by the day: ' + r1.holes.join(' '));
+  const seen = new Set(); for (let d = 1; d <= 28; d++) RU.round('2026-11-' + String(d).padStart(2, '0')).holes.forEach(id => seen.add(id.split('@')[1])); ok(seen.size === 4, 'a month of Dailies uses every pin position');
+  { const id = r1.holes[0], st = RU.start(id), H = HO.hole(id); ok(H.id === id && H.pin && H.pin.name, `pinned hole carries its pin (${H.pin && H.pin.name})`); } });
 T('touch consistency: noisy 60 / 120 Hz streams', () => { const SW = require('./swing.js'), TS = require('./touch-sim.js'), S = require('./sim.js'), full = 390 * .42;
   // the same intended flick or push, delivered as a phone would (position noise, timing jitter, spikes, three different ways of ending
   // the stroke), must give nearly the same distance every time, at 60 and 120 Hz, with and without coalesced events

@@ -34,7 +34,7 @@ button.ghost:where(:not(.mms *)){background:#2a2622;color:var(--c)}
 .card h2{font:400 34px/1 Serif,serif;margin:4px 0 8px}.card table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}.card td{padding:4px 2px;border-bottom:1px solid rgba(255,255,255,.12)}.card td:last-child{text-align:right}
 .card .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 16px max(26px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(10,8,5,0) 30%,rgba(10,8,5,.85) 75%)}
-body.play #menu{display:none}#menu h1{font:400 56px/1 Serif,serif;margin:0}#menu h1 em{color:var(--o);font-style:italic}#menu p{margin:6px 0 14px;color:#cfc6bf;text-align:center;max-width:360px}
+body.play #menu{display:none}#menu h1{font:400 56px/1 Serif,serif;margin:0}#menu p{margin:6px 0 14px;color:#cfc6bf;text-align:center;max-width:360px}
 #menu .b{display:flex;flex-direction:column;gap:8px;width:min(340px,90vw)}#menu .b button small{display:block;font:600 12px Inter;text-transform:none;letter-spacing:0;opacity:.8}
 #sky{font:800 12px Barlow;text-transform:uppercase;color:var(--o);margin-bottom:6px}
 #trace{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
@@ -84,7 +84,7 @@ html.lefty #pad{left:auto;right:max(8px,env(safe-area-inset-right))}html.lefty #
 </style><script src="ui/boot.js"></script></head><body>
 <script>window.__errs=[];addEventListener("error",e=>__errs.push(String(e.message)));addEventListener("unhandledrejection",e=>__errs.push(String(e.reason)));</script>
 <div id="stage"></div><canvas id="trace"></canvas><div id="swz"><span>&darr; &uarr;</span></div><div id="look" aria-label="Drag to look around"></div>
-<div id="menu"><div id="sky"></div><h1>Scout <em>Swing</em></h1><p id="mSub">Real holes. Three of them a day.</p>
+<div id="menu"><div id="sky"></div><h1>Scout Swing</h1><p id="mSub">Real holes. Three of them a day.</p>
   <div class="b"><button id="bDaily">Daily round<small id="bDailySub">3 holes · about 3 minutes</small></button><button id="bWeek" class="ghost">Weekend 9<small>All nine holes in the pool</small></button>
   <div style="display:flex;gap:8px"><button id="bHow" class="ghost" style="flex:1">How to play</button><button id="bSnd" class="ghost" style="flex:1">Sound on</button><button id="bMus" class="ghost" style="flex:1">Music on</button></div></div></div>
 <div id="hud"><div class="pl h"><span id="hNo">1</span><span style="min-width:0"><span id="hName">Hole</span><small id="hSub">Par 3</small></span><span class="sc"><b id="hStroke" class="bc">Shot 1</b><small id="hTot">E</small></span></div>
