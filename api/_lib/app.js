@@ -366,7 +366,7 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x'), query = Object.assign(Object.fromEntries(url.searchParams), req.query || {});
   let path = query.path != null ? [].concat(query.path).join('/') : url.pathname.replace(/^\/api\/v1\/?/, ''); path = path.replace(/^\/+|\/+$/g, ''); delete query.path;
   try {
-    if (/^auth\//.test(path)) return await AuthLib.handler(req, res, path.slice(5), query); // Better Auth reads its own body (Apple posts a form)
+    if (/^auth\//.test(path)) return await AuthLib.handler(req, res, path.slice(5), query); // Better Auth reads its own body
     let m;
     if (req.method === 'GET' && (m = /^challenges\/([A-Za-z0-9]{8})\/og\.png$/.exec(path))) {
       const img = await Accounts.challengeImage(m[1]); res.statusCode = 200; res.setHeader('content-type', 'image/png'); res.setHeader('cache-control', 'public, max-age=86400, immutable'); return res.end(img);

@@ -1,11 +1,9 @@
 // Better Auth for the MM Studios platform account (core design page, 2026-10-29).
-// The anonymous device player (players) stays the root. Better Auth only answers "who is this person" (Apple, Google or an
-// email link) and keeps its own auth_* tables; api/_lib/accounts.js then attaches that person to the device player.
+// The anonymous device player (players) stays the root. Better Auth only answers "who is this person" (the email link,
+// the one way in) and keeps its own auth_* tables; api/_lib/accounts.js then attaches that person to the device player.
 // Every piece is off until its environment variables are set, so a build with no secrets still runs (sign-in shows as unavailable).
 //   BETTER_AUTH_SECRET (32+ chars) and DATABASE_URL: the account system at all
 //   BETTER_AUTH_URL: the public origin, e.g. https://mmstudios.games (falls back to the request host)
-//   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: Sign in with Google
-//   APPLE_CLIENT_ID (the Services ID), APPLE_CLIENT_SECRET (the signed client secret JWT), APPLE_APP_BUNDLE_IDENTIFIER (optional): Sign in with Apple
 //   RESEND_API_KEY and MAIL_FROM (e.g. "MM Studios <play@mmstudios.games>"): the email link. MAIL_DEV_LOG=1 keeps links in memory instead (dev and tests)
 const db = require('./db.js');
 
@@ -14,10 +12,8 @@ const outbox = []; // MAIL_DEV_LOG: sent links, newest last (tests read it)
 
 function config() {
   const on = env('BETTER_AUTH_SECRET').length >= 32 && !!(env('DATABASE_URL') || env('POSTGRES_URL'));
-  const google = on && !!(env('GOOGLE_CLIENT_ID') && env('GOOGLE_CLIENT_SECRET'));
-  const apple = on && !!(env('APPLE_CLIENT_ID') && env('APPLE_CLIENT_SECRET'));
   const email = on && (!!(env('RESEND_API_KEY') && env('MAIL_FROM')) || env('MAIL_DEV_LOG') === '1');
-  return { enabled: on && (google || apple || email), providers: { apple, google, email } };
+  return { enabled: on && email, providers: { email } };
 }
 
 async function sendLink(email, url) {
@@ -38,19 +34,15 @@ async function get(origin) {
   if (instance && instanceKey === key) return instance;
   const { betterAuth } = await import('better-auth'), { magicLink } = await import('better-auth/plugins');
   await db.ready(); // our migrations (003 makes the auth_* tables) run before Better Auth touches the database
-  const social = {};
-  if (c.providers.google) social.google = { clientId: env('GOOGLE_CLIENT_ID'), clientSecret: env('GOOGLE_CLIENT_SECRET'), prompt: 'select_account' };
-  if (c.providers.apple) social.apple = { clientId: env('APPLE_CLIENT_ID'), clientSecret: env('APPLE_CLIENT_SECRET'), ...(env('APPLE_APP_BUNDLE_IDENTIFIER') ? { appBundleIdentifier: env('APPLE_APP_BUNDLE_IDENTIFIER') } : {}) };
-  const trusted = [baseURL, ...env('ALLOWED_ORIGINS').split(',').map(s => s.trim()).filter(Boolean), ...(c.providers.apple ? ['https://appleid.apple.com'] : [])];
+  const trusted = [baseURL, ...env('ALLOWED_ORIGINS').split(',').map(s => s.trim()).filter(Boolean)];
   instance = betterAuth({
     appName: 'MM Studios', secret: env('BETTER_AUTH_SECRET'), baseURL, basePath: '/api/v1/auth', trustedOrigins: trusted,
     database: db.getPool(),
     user: { modelName: 'auth_user' }, session: { modelName: 'auth_session', expiresIn: 60 * 60 * 24 * 30 },
-    account: { modelName: 'auth_account', accountLinking: { enabled: true, trustedProviders: ['apple', 'google', 'email'] } },
+    account: { modelName: 'auth_account', accountLinking: { enabled: false } },
     verification: { modelName: 'auth_verification' },
     emailAndPassword: { enabled: false },
-    socialProviders: social,
-    plugins: c.providers.email ? [magicLink({ expiresIn: 600, sendMagicLink: ({ email, url }) => sendLink(email, url) })] : [],
+    plugins: [magicLink({ expiresIn: 600, sendMagicLink: ({ email, url }) => sendLink(email, url) })],
     telemetry: { enabled: false },
   });
   instanceKey = key;
@@ -68,7 +60,7 @@ async function person(req) {
   return s && s.user ? s : null;
 }
 
-// /api/v1/auth/* straight to Better Auth (sign-in/social, callback/:provider, sign-in/magic-link, magic-link/verify, link-social, sign-out ...)
+// /api/v1/auth/* straight to Better Auth (sign-in/magic-link, magic-link/verify, get-session, sign-out ...)
 async function handler(req, res, rest, query) {
   const origin = originOf(req), a = await get(origin);
   if (!a) { res.statusCode = 503; res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ error: 'signin_off', message: 'Sign-in is not available yet' })); }

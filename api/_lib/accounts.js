@@ -23,12 +23,10 @@ module.exports = function accounts(h) {
   }
   // copy Better Auth's accounts for a person into login_identities on a player
   async function mirror(playerId, s) {
-    const acc = await db.query('select "providerId" as provider, "accountId" as subject from auth_account where "userId" = $1', [s.user.id]);
-    const rows = acc.filter(a => a.provider === 'apple' || a.provider === 'google').map(a => [a.provider, a.subject]);
-    // the email link has no provider account: the verified address is the way in (Apple private relay addresses are not)
-    if (s.user.email && s.user.emailVerified && !/@privaterelay\.appleid\.com$/i.test(s.user.email) && !rows.some(r => r[0] === 'google')) rows.push(['email', s.user.email.toLowerCase()]);
+    // the email link is the one way in: the verified address
+    const rows = s.user.email && s.user.emailVerified ? [['email', s.user.email.toLowerCase()]] : [];
     for (const [provider, subject] of rows) await db.query(`insert into login_identities (player_id, provider, subject, email) values ($1, $2, $3, $4)
-      on conflict (provider, subject) do update set player_id = excluded.player_id`, [playerId, provider, subject, provider === 'google' || provider === 'email' ? s.user.email : null]);
+      on conflict (provider, subject) do update set player_id = excluded.player_id`, [playerId, provider, subject, s.user.email]);
   }
   // what moves when "from" joins "into": shown before the player says yes
   async function preview(from, into) {
@@ -113,15 +111,6 @@ module.exports = function accounts(h) {
     const s = await db.one('update sessions set revoked_at = now() where token_hash = $1 and player_id = $2 returning id', [tokenHash, p.id]);
     if (!s) await db.query('update players set token_hash = $2 where id = $1 and token_hash = $3', [p.id, sha(crypto.randomBytes(24).toString('hex')), tokenHash]);
     return { ok: true };
-  }
-  async function unlink(p, provider) {
-    if (!['apple', 'google'].includes(provider)) throw bad('bad_provider', 'Only Apple and Google can be removed');
-    const all = await db.query('select provider from login_identities where player_id = $1', [p.id]);
-    if (!all.some(r => r.provider === provider)) throw new HttpError(404, 'not_linked', 'That way in is not on this player');
-    if (all.filter(r => r.provider !== provider).length === 0) throw new HttpError(409, 'last_login', 'Add another way to sign in first');
-    await db.query('delete from login_identities where player_id = $1 and provider = $2', [p.id, provider]);
-    if (p.auth_user_id) await db.query('delete from auth_account where "userId" = $1 and "providerId" = $2', [p.auth_user_id, provider]);
-    return { ok: true, logins: await logins(p) };
   }
   async function age(p, body) {
     if (typeof body.ok !== 'boolean') throw bad('bad_age');
@@ -250,7 +239,6 @@ module.exports = function accounts(h) {
     ['POST', /^account\/link$/, async (q) => link(q.req, await h.auth(q.req, true))],
     ['POST', /^account\/merge$/, async (q) => merge(q.req, await h.auth(q.req, true))],
     ['POST', /^account\/sign-out$/, async (q) => signOut(q.req, await h.auth(q.req, true), h.tokenHash(q.req))],
-    ['DELETE', /^account\/logins\/([a-z]+)$/, async (q, m) => unlink(await h.auth(q.req, true), m[1])],
     ['GET', /^players\/me\/export$/, async (q) => exportAll(await h.auth(q.req, true))],
     ['DELETE', /^players\/me$/, async (q) => removeAll(await h.auth(q.req, true))],
     ['GET', /^bests\/([a-z0-9]+)$/, async (q, m) => bestsGet(await h.auth(q.req, true), m[1])],

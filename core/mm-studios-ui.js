@@ -90,29 +90,23 @@
     } });
   }
 
-  // ---- the platform account (core/mm-studios-account.js): sign in with Apple, Google or an email link ----
+  // ---- the platform account (core/mm-studios-account.js): sign in with an email link ----
   // Shown in the You tab's player sheet. Off (a plain note) when the server has no sign-in set up yet.
-  // the providers' own marks, as their sign-in guidelines ask (Apple black, Google white with the four-colour G)
-  const BRAND = { apple: '<svg class="mms-icon mms-icon--fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.4-.9-2.4-3.9zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>',
-    google: '<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true" style="stroke:none"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.4 2.1 7l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>' };
-  const LOGIN_NAMES = { apple: 'Apple', google: 'Google', email: 'Email link' };
   async function signinPlate(conn, box, o) {
     o = o || {}; const A = conn.account;
     let cfg, st = null; try { cfg = await A.config(); if (A.signedIn()) st = await A.status(); } catch (e) { cfg = { enabled: false, providers: {} }; }
     if (st && st.signedIn) {
       box.innerHTML = `<p class="mms-kicker">Signed in</p><p class="mms-p mms-small">Your player, streaks and bests follow you to any phone or browser where you sign in.</p>
-        <div class="mms-col" style="margin-top:10px;gap:6px">${st.logins.map(l => `<div class="mms-spread"><span class="mms-chip">${esc(LOGIN_NAMES[l.provider] || l.provider)}${l.email ? DOT + esc(l.email) : ''}</span>${l.provider !== 'email' && st.logins.length > 1 ? `<button class="mms-link" data-unlink="${esc(l.provider)}">Remove</button>` : ''}</div>`).join('')}</div>
-        <div class="mms-row" style="margin-top:12px">${['apple', 'google'].filter(k => cfg.providers[k] && !st.logins.some(l => l.provider === k)).map(k => `<button class="mms-btn mms-btn--sm" data-go="${k}">Add ${LOGIN_NAMES[k]}</button>`).join('')}<button class="mms-btn mms-btn--sm mms-btn--ghost" data-out>Sign out here</button></div>`;
+        <div class="mms-col" style="margin-top:10px;gap:6px">${st.logins.map(l => `<span class="mms-chip">Email link${l.email ? DOT + esc(l.email) : ''}</span>`).join('')}</div>
+        <div class="mms-row" style="margin-top:12px"><button class="mms-btn mms-btn--sm mms-btn--ghost" data-out>Sign out here</button></div>`;
     } else if (!cfg.enabled) {
-      box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">Sign in with Apple, Google or an email link is coming soon. Until then, a recovery code moves your player.</p>`;
+      box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">Sign-in with an email link is coming soon. Until then, a recovery code moves your player.</p>`;
     } else if (st === null && conn.identity.player() && conn.identity.player().ageOk === false) {
       box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">Sign-in is for players 13 and over. Your recovery code keeps your player safe.</p>`;
     } else {
       const P = cfg.providers;
-      box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">One tap keeps your streaks, bests and clubs, on every MM Studios game and every device. You keep playing as you are.</p>
+      box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">An email link keeps your streaks, bests and clubs, on every MM Studios game and every device. You keep playing as you are.</p>
         <div class="mms-col" style="margin-top:12px;gap:8px" data-ways>
-          ${P.apple ? `<button class="mms-btn mms-btn--block mms-signin mms-signin--apple" data-go="apple">${BRAND.apple}Sign in with Apple</button>` : ''}
-          ${P.google ? `<button class="mms-btn mms-btn--block mms-signin mms-signin--google" data-go="google">${BRAND.google}Sign in with Google</button>` : ''}
           ${P.email ? `<button class="mms-btn mms-btn--block" data-mail>Email me a sign-in link</button>` : ''}
         </div><div data-age></div>`;
     }
@@ -130,14 +124,12 @@
         };
       });
     };
-    on(box, '[data-go]', 'click', async (e, t) => { if (!(await age())) return; t.disabled = true; try { await A.signIn(t.dataset.go, { returnTo: o.returnTo }); } catch (err) { toast(err.message); t.disabled = false; } });
     on(box, '[data-mail]', 'click', async () => {
       if (!(await age())) return;
       const w = box.querySelector('[data-ways]'); w.innerHTML = field('mms-em', 'Email', 'type="email" autocomplete="email" placeholder="you@example.com"') + '<button class="mms-cta" data-send>Send the link</button>';
       w.querySelector('#mms-em').focus();
       w.querySelector('[data-send]').onclick = async () => { const err = w.querySelector('[data-err="mms-em"]'); try { await A.emailLink(w.querySelector('#mms-em').value, { returnTo: o.returnTo }); w.innerHTML = '<p class="mms-p mms-small">Check your email. The link works once, for 10 minutes, and brings you back here.</p>'; } catch (x) { err.textContent = x.message; } };
     });
-    on(box, '[data-unlink]', 'click', async (e, t) => { try { await A.unlink(t.dataset.unlink); if (o.onChange) o.onChange(); } catch (err) { toast(err.message); } });
     on(box, '[data-out]', 'click', async (e, t) => {
       if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Tap again: this device starts as a new guest'; return; }
       try { await A.signOut(); toast('Signed out on this device'); if (o.onChange) o.onChange(); } catch (err) { toast(err.message); }
