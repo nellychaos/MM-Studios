@@ -226,7 +226,10 @@
       tiebreak: { label: 'Tiebreak (first to 7)', tiebreakOnly: true, tbTo: 7 },
       shortset: { label: 'Short set (first to 4)', bestOf: 1, games: 4, tiebreakAt: 4, tbTo: 7 },
       set:      { label: 'One set', bestOf: 1, games: 6, tiebreakAt: 6, tbTo: 7 },
-      match:    { label: 'Best of three', bestOf: 3, games: 6, tiebreakAt: 6, tbTo: 7 }
+      match:    { label: 'Best of three', bestOf: 3, games: 6, tiebreakAt: 6, tbTo: 7 },
+      // the daily rules and the weekly events only (core/games.js, DEPTH.md); Practice does not list them
+      tb5:      { label: 'Sprint tiebreak (first to 5)', tiebreakOnly: true, tbTo: 5, dailyOnly: true },
+      tb10:     { label: 'Super tiebreak (first to 10)', tiebreakOnly: true, tbTo: 10, dailyOnly: true }
     },
     defaultFormat: 'shortset',
     deadS: 2.2,              // the ball keeps flying, bouncing and rolling this long after the point ends

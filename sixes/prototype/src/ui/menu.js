@@ -7,7 +7,8 @@ import { createHUD } from './hud.js';
 import { overs } from './innings.js';
 import { createFirstMatch } from './firstmatch.js';
 import * as SixesStats from './stats.js';
-import * as Prog from '../progress.js'; // v27.3 The Little Urn Series, achievements and unlocks (PROGRESSION.md section 7) // v27.3 the guided first match (the Smash pattern)
+import * as Prog from '../progress.js';
+import { bests } from '../bests.js'; // personal bests (core/mm-studios-bests.js), one store for the game // v27.3 The Little Urn Series, achievements and unlocks (PROGRESSION.md section 7) // v27.3 the guided first match (the Smash pattern)
 // Scout Sixes menus v2: "the broadcast in your feed" (brief §8, Board D).
 // Dark plates over the live venue, cream scorecard paper for lists, orange = Scout + the one primary action.
 // Official Scout silhouette only (faceless, unaltered). Publisher credit (v25.1): MM ears mark + 'Published by MM Studios', loading screen and Settings > About only; never the wordmark.
@@ -115,12 +116,21 @@ export function createMenu(opts) {
     if (!core) { state.mode = 'daily'; go('venue'); return; }
     const T = today(), { ranked } = await mstore.start(T.key);
     state.mode = 'daily'; state.venue = T.venue; onVenuePreview && onVenuePreview(T.venue);
-    startGame({ mode: 'daily', venue: T.venue, attack: T.attack, daily: { key: T.key, no: T.no, seed: T.seed, practice: !ranked } });
+    startGame({ mode: 'daily', venue: T.venue, attack: T.attack, balls: T.rules.balls, wkts: T.rules.wickets, daily: { key: T.key, no: T.no, seed: T.seed, practice: !ranked } }); // the day's rule (core/games.js ruleOf, DEPTH.md)
   }
   async function showResult(data) {
     state.result = data; state.coreRec = null;
     const G = getG && getG();
-    state.prog = null; try { const G0 = getG && getG(), key = today ? today().key : null; state.prog = Prog.endInnings({ runs: data.runs, wkts: data.wkts, target: G0 && G0.target, full: G0 && G0.ball >= ((getC().ballsPerInnings) || 12), pro: state.helper === 'Light' || state.helper === 'Off', streak: mstore && key ? mstore.streak(key) : 0 }); } catch (e) { state.prog = null; }
+    state.prog = null; try { const G0 = getG && getG(), key = today ? today().key : null, max = (getC().ballsPerInnings) || 12, E = state.mode === 'event' ? state.event : null;
+      const er = E ? { won: !!(G0 && G0.target && data.runs >= G0.target), runs: data.runs, wkts: data.wkts, balls: (data.log || '').length } : null, g = MMG && MMG.get('sixes');
+      state.prog = Prog.endInnings({ runs: data.runs, wkts: data.wkts, target: G0 && G0.target, full: G0 && G0.ball >= max, maxBalls: max, helper: state.helper, pro: state.helper === 'Light' || state.helper === 'Off', streak: mstore && key ? mstore.streak(key) : 0,
+        event: E, rank: E && g ? g.eventRank(er, E) : 0 });
+      // the best innings at this ground, against this attack, with these limits, this target and this helper (DEPTH.md section 8)
+      state.pb = null; const B = bests(); if (B && g && state.mode !== 'nets' && state.mode !== 'guided') { const C1 = getC(), at = (G0 && G0.attack) || [], tgt = (G0 && G0.target) || 0;
+        const spec = { venue: (C1.venues || {})[state.venue] || state.venue, attack: at.map(t => C1.bowlers[t] || t), balls: max, wickets: C1.wickets, target: tgt, helper: state.helper };
+        const val = tgt ? g.eventRank({ won: data.runs >= tgt, runs: data.runs, wkts: data.wkts, balls: (data.log || '').length }, { balls: max, wickets: C1.wickets }) : g.rankKey({ runs: data.runs, wkts: data.wkts });
+        state.pb = B.record('innings:' + state.venue, spec, val, { practice: !!(state.mode === 'daily' && G0 && G0.dailyCur && G0.dailyCur.practice), meta: `${data.runs}/${data.wkts}` }); }
+      if (E && g && state.prog && state.prog.event) { state.prog.event.summary = g.eventSummary(er, E); if (state.prog.event.best) store && store('ss_event_best', JSON.stringify({ week: E.week, summary: state.prog.event.summary })); } } catch (e) { state.prog = null; }
     try { SixesStats.add({ mode: state.mode === 'daily' && G && G.dailyCur && G.dailyCur.practice ? 'practice' : state.mode, venue: state.venue, attack: (G && G.attack) || [], helper: state.helper, runs: data.runs, wkts: data.wkts, log: data.log }); } catch (e) { /* stats never stop the result */ }
     if (core && state.mode === 'daily' && G && G.dailyCur && G.dailyRecord) { // save the ranked daily with its input log (only at the end of the innings), then the core result card
       const rec = G.dailyRecord(data), practice = !!G.dailyCur.practice;
@@ -157,7 +167,8 @@ export function createMenu(opts) {
     const nets = state.mode === 'nets', F = fmt(state.venue) || {}, T = C.tiers[state.tier], B = (C.bats || {})[state.bat] || {};
     const next = PR ? Prog.STOPS.findIndex(x => PR.stopState(x.id) === 'next') : -1;
     return page('practice', appbar('Practice')
-      + MUI.rows([{ icon: 'trophy', title: 'The Little Urn Series', value: next >= 0 ? `Stop ${next + 1} of ${Prog.STOPS.length}` : '', attrs: 'data-act="series"' }])
+      + MUI.rows([{ icon: 'trophy', title: 'The Little Urn Series', value: next >= 0 ? `Stop ${next + 1} of ${Prog.STOPS.length}` : '', attrs: 'data-act="series"' },
+        thisEvent() ? { icon: 'today', title: thisEvent().name, value: eventValue(thisEvent()), attrs: 'data-act="event"' } : null])
       + '<p class="mms-sect">Match</p>'
       + `<div class="mms-tabs" role="radiogroup" aria-label="Mode">${MODES.map(([m, l]) => `<button class="mms-tab" role="radio" aria-checked="${state.mode === m}" tabindex="${state.mode === m ? 0 : -1}" data-act="pmode" data-mode="${m}">${l}</button>`).join('')}</div>`
       + MUI.rows([nets ? null : { icon: 'court', title: F.city || state.venue, value: F.format ? `${F.format}, ${F.format === 'T20' ? 'white' : 'red'} ball` : '', attrs: 'data-act="pick-ground"' },
@@ -235,7 +246,8 @@ export function createMenu(opts) {
   // today's ground, ball, length and bowlers, as icons on the daily card
   function dailyFacts(T) {
     const C = getC(), v = VENUE_OF[T.ground] || 'aussie', F = fmt(v) || {}, red = F.format !== 'T20';
-    return [{ swatch: red ? '#9b1d1d' : '#F4F1EA', ball: true, text: `${F.format ? F.format + ', ' : ''}${red ? 'red' : 'white'} ball` }, { icon: 'ball', text: `${C.ballsPerInnings} balls` }, { icon: 'wkt', text: `${C.wickets} wickets` }]
+    const R = T.rule || { id: 'standard', balls: C.ballsPerInnings, wickets: C.wickets }; // the day's rule: its name when it is not the standard one
+    return [{ swatch: red ? '#9b1d1d' : '#F4F1EA', ball: true, text: `${F.format ? F.format + ', ' : ''}${red ? 'red' : 'white'} ball` }, { icon: 'ball', text: `${R.id === 'standard' ? '' : R.name + ', '}${R.balls} balls` }, { icon: 'wkt', text: `${R.wickets} ${R.wickets === 1 ? 'wicket' : 'wickets'}` }]
       .concat((T.attack || []).map(b => ({ pip: (C.bowlers[b] || {}).kind === 'spin' ? 'spin' : 'pace', text: punName(b, v) })));
   }
   // the ground's conditions in one line, the last of the Daily card's facts (config.js venues plays)
@@ -384,16 +396,40 @@ export function createMenu(opts) {
   }
 
   // ---- The Little Urn Series (src/progress.js, the core MMStudiosProgress and its UI parts) ----
-  const PR = Prog.openProgress();
+  const PR = Prog.openProgress({ types: (() => { try { return Object.keys(getC().bowlers || {}); } catch (e) { return []; } })() }); // the planned bowlers' souvenirs, once their types are in config.js
+  // ---- the weekly event (core/games.js events, DEPTH.md): one chase a week, as often as you like; the best chase counts ----
+  function thisEvent() { return MMG && MMG.event ? MMG.event('sixes') : null; }
+  const evBest = E => (PR ? PR.count('ev' + E.week.slice(0, 4), E.week) : 0);
+  const evBestText = E => { if (!evBest(E)) return ''; try { const b = JSON.parse(S0('ss_event_best') || 'null'); return b && b.week === E.week ? b.summary : 'Played'; } catch (e) { return 'Played'; } };
+  const evDaysLeft = E => Math.max(0, Math.round((Date.parse(E.ends) - Date.parse(MM.dateKey())) / 864e5));
+  function eventValue(E) { return evBestText(E) || (evDaysLeft(E) ? `${evDaysLeft(E) + 1} days left` : 'Last day'); }
+  function startEvent(E) {
+    state.mode = 'event'; state.event = E; state.stop = null; state.venue = E.ground; onVenuePreview && onVenuePreview(E.ground);
+    startGame({ mode: 'event', venue: E.ground, attack: E.attack, target: E.target, balls: E.balls, wkts: E.wickets, daily: { key: E.week, seed: E.seed, practice: true } }); // the week's seeds, never ranked
+  }
+  function eventSheet() {
+    const E = thisEvent(); if (!E || !MUI.sheet) return; const U = Prog.unlockOf(E.reward), have = U && PR && PR.unlocked(U.id);
+    MUI.sheet({ title: E.name, body: (b, close) => {
+      b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">This week · ${evDaysLeft(E) ? (evDaysLeft(E) + 1) + ' days left' : 'last day'}</p>
+        ${MUI.rows([{ icon: 'court', title: MMG.get('sixes').groundLabel[E.ground] || E.ground }, { icon: 'ball', title: E.attack.map(t => punName(t, E.ground)).join(' and ') },
+          { icon: 'flag', title: E.text }, { icon: 'star', title: 'Your best', value: evBestText(E) || 'Not played' }, U ? { icon: 'trophy', title: U.name, value: have ? 'Yours' : 'Win it' } : null])}
+        <button class="mms-cta" data-ev-go>${MUI.icon('play')}Walk out to bat</button>`;
+      b.querySelector('[data-ev-go]').onclick = () => { close('nav'); startEvent(E); };
+    } });
+  }
   window.__sixesProg = { begin: Prog.beginInnings, ball: Prog.ball };
   function startStop(id) {
     const s = Prog.stopById(id); if (!s || !PR) return; state.mode = 'tour'; state.stop = id; state.venue = s.venue;
     startGame({ mode: 'tour', stop: id, venue: s.venue, attack: s.attack, target: Prog.targetFor(s, PR.season()), balls: s.balls, wkts: s.wkts });
   }
   function progCard() {
-    const p = state.prog; if (!p || !MUI) return ''; const out = [];
+    const p = state.prog; if (!MUI) return ''; const out = [];
+    if (state.pb && state.pb.status === 'best') out.push(`<p class="mms mms-kicker" style="display:flex;gap:8px;align-items:center;margin:0 0 12px">${window.MMStudiosBests.chip(state.pb)}<span>Your best innings here</span></p>`); // beat the old best
+    if (!p) return out.join('');
     if (p.stop && state.stop) { const s = Prog.stopById(state.stop);
       out.push(`<section class="mms mms-plate" style="margin-bottom:12px"><p class="mms-kicker">${esc(s.title)}</p><div class="mms-spread"><p class="mms-p">${p.won ? (s.final ? 'The Little Urn is yours.' : 'Fixture won.') : 'Not this time. Try again.'} ${p.stop.gained > 0 ? `+${p.stop.gained} star${p.stop.gained === 1 ? '' : 's'}.` : ''}</p>${MUI.stars(p.stop.stars.reduce((a, x) => a + x, 0)).outerHTML}</div><p class="mms-hint">Stars: win, ${esc(s.goal.toLowerCase())}, and win with the helper on Light or Off.</p></section>`); }
+    if (p.event) { const X = p.event, E = X.e; // the weekly event: the result and the week's best
+      out.push(`<section class="mms mms-plate" style="margin-bottom:12px"><p class="mms-kicker">This week · ${esc(E.name)}</p><p class="mms-p">${esc(X.summary || '')}. ${X.best ? (X.prev ? 'A new best this week.' : 'Your first go this week.') : `Your best this week: ${esc(evBestText(E))}.`}</p></section>`); }
     const e = MUI.earned && MUI.earned(p.awards.map(a => ({ unlock: !!a.unlock, name: a.name, text: a.unlock ? a.text : a.text }))); if (e) out.push(`<div class="mms" style="margin-bottom:12px">${e.outerHTML}</div>`);
     return out.join('');
   }
@@ -466,7 +502,7 @@ export function createMenu(opts) {
     const allOut = r.wkts >= (C.wickets || 1);
     const scout = I.batters(C, vid)[0];
     const verdict = scout.r >= 100 ? 'A ton.' : scout.r >= 50 ? (scout.out ? 'Fifty.' : 'Fifty, not out.') : (scout.out && scout.r === 0 ? (scout.b === 1 ? 'Golden duck.' : 'Out for a duck.') : allOut ? 'All out.' : 'Innings complete.');
-    const G9 = getG && getG(); const chase = (state.mode === 'superover' || state.mode === 'tour') && G9 && G9.target > 0 ? G9.target : 0; // the Super Over: won or lost
+    const G9 = getG && getG(); const chase = (state.mode === 'superover' || state.mode === 'tour' || state.mode === 'event') && G9 && G9.target > 0 ? G9.target : 0; // the Super Over: won or lost
     const spare = (C.ballsPerInnings || 6) - balls, verdictC = chase ? (r.runs >= chase ? (spare > 0 ? `Won with ${spare} ball${spare === 1 ? '' : 's'} to spare.` : 'Won off the last ball.') : `Lost by ${chase - 1 - r.runs} run${chase - 1 - r.runs === 1 ? '' : 's'}.`) : ''; 
     // the scorecard panel: the total, ball by ball, the batters and the bowlers (the score once)
     const panel = `<div class="ss-sc"><div class="ss-sc__tot">${r.runs}/${r.wkts}<small>${overs(balls)} ov${sr ? ` · SR ${sr}` : ''}</small></div>
@@ -474,7 +510,7 @@ export function createMenu(opts) {
       <table class="ss-sc__t">${I.batters(C, vid).filter(b => b.b > 0 || b.id < 2).map(b => `<tr><td>${esc(b.name)}${b.out ? '' : '*'}</td><td class="m">${b.out ? esc(b.out) : 'not out'}</td><td class="n">${b.r}</td><td class="n m">${b.b}</td></tr>`).join('')}
         ${I.bowlers(C, vid).map(b => `<tr class="bw"><td>${esc(b.name)}</td><td class="m">${overs(b.b)} ov</td><td class="n">${b.w}-${b.r}</td><td></td></tr>`).join('')}</table></div>`;
     state.panel = panel; state.verdict = (verdictC || verdict).replace(/\.$/, '');
-    const label = state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best innings' : state.mode === 'superover' ? 'Super Over' : state.mode === 'tour' ? 'The Little Urn Series' : 'Nets';
+    const label = state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best innings' : state.mode === 'superover' ? 'Super Over' : state.mode === 'tour' ? 'The Little Urn Series' : state.mode === 'event' && state.event ? state.event.name : 'Nets';
     state.resKicker = label + (F ? ' · ' + F.city : ''); state.resChase = chase ? `Target ${chase} off ${C.ballsPerInnings || 6}` : '';
     return `<div class="mms-scale ss-screen on mms-stage--full" data-s="result"><div class="ss-col">${progCard()}<div id="ss-core-result"></div></div></div>`;
   }
@@ -531,6 +567,7 @@ export function createMenu(opts) {
     else if (a === 'mode-nets') { state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); go('practice'); }
     else if (a === 'practice') go('practice');
     else if (a === 'series') go('tour');
+    else if (a === 'event') eventSheet();
     else if (a === 'pmode') { state.mode = t.dataset.mode; if (state.mode === 'nets') state.venue = 'nets'; else if (state.venue === 'nets') { const v = S0('ss_venue'); state.venue = v && v !== 'nets' && getC().venues[v] ? v : 'aussie'; } onVenuePreview && onVenuePreview(state.venue); render(); refocus(`[data-act="pmode"][data-mode="${state.mode}"]`); }
     else if (a === 'pick-ground') pickGround();
     else if (a === 'pick-bowling') pickBowling();
@@ -565,7 +602,7 @@ export function createMenu(opts) {
     else if (a === 'resume') resume();
     else if (a === 'setopt') { setOpt(t.dataset.key, t.dataset.val); render(); requestAnimationFrame(() => { const b = root.querySelector(`[data-act="setopt"][data-key="${t.dataset.key}"][data-val="${t.dataset.val}"]`); if (b) b.focus(); }); } // a redraw keeps the focus on the same control
     else if (a === 'quit') { state.quitArm = false; if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); if (window.__sixesQuit) window.__sixesQuit(); go('title'); }
-    else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else if (state.mode === 'tour' && state.stop) startStop(state.stop); else startGame(); }
+    else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else if (state.mode === 'tour' && state.stop) startStop(state.stop); else if (state.mode === 'event' && state.event) startEvent(state.event); else startGame(); }
     else if (a === 'new-season') { if (PR && PR.newSeason()) render(); }
     else if (a === 'tour-tab') { state.tourTab = t.dataset.tab; render(); }
     else if (a === 'back-from-settings') { onSettings && onSettings(state.settings); go(state.settingsBack === 'pause' ? 'pause' : 'title'); }
