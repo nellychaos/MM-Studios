@@ -241,6 +241,28 @@ if (Smash) {
     ok(!M.share.forGame('sixes', six, { result: Object.assign({}, res, { status: 'submitted' }) }).includes(' today'), 'an unverified result never has the club line');
     const conn = M.connect({ base: false, backend: mem() });
     ok(conn.social.link('https://mmstudios.games/sixes/', { club: 'r-cricket' }) === 'https://mmstudios.games/sixes/?club=r-cricket' && conn.social.myClubs().length === 0, 'a share link carries the club; a device with no API has no clubs'); }
+  // ---- challenges (SOCIAL.md): the key moment, the margin and the head-to-head line ----
+  { const X = M.challenge, six = log => ({ runs: log.reduce((n, b) => n + (/^W/.test(String(b)) ? +(String(b).slice(1) || 0) : +b), 0), /* 'W2': a run-out after 2 runs */ wkts: log.filter(b => /^W/.test(String(b))).length, log });
+    const cases = [[six([4, 6, 1, 0, 6, 4, 'W', 6, 1, 4, 2, 6]), '4 sixes, one off the last ball'], [six([1, 1, 0, 2, 1, 6]), 'A six off the last ball'], [six([6, 1, 0, 1]), 'A six off ball 1'],
+      [six([4, 1, 4, 0]), '2 fours'], [six([1, 0, 1, 2]), 'Not out after 4 balls'], [six(['W', 0, 'W2', 1]), '3 runs off 4 balls']];
+    const bad = cases.filter(([r, want]) => X.moment('sixes', r) !== want);
+    ok(!bad.length, 'Sixes key moments: ' + cases.map(([r]) => X.moment('sixes', r)).join(' | ') + (bad.length ? ' | WRONG: ' + bad.map(([r, w]) => `${X.moment('sixes', r)} (want ${w})`).join(', ') : ''));
+    const sm = (log, won, st) => ({ log, won, score: [log.filter(x => x === 0).length, log.filter(x => x === 1).length], stats: st || {} });
+    const sc = [[sm([1, 1, 1, 0, 0, 0, 0, 0, 0, 0], true), 'Came back from 0-3 down'], [sm([0, 0, 0, 0, 0, 0, 0], true), 'Won without dropping a point'], [sm([1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], false), '4 points in a row'],
+      [sm([0, 1, 0, 1, 1, 1, 1, 1], false, { aces: 2 }), '2 aces'], [sm([0, 1, 1, 0, 1, 1, 1, 1, 1], false, { winners: 1 }), '1 winner']];
+    const bad2 = sc.filter(([r, want]) => X.moment('smash', r) !== want);
+    ok(!bad2.length, 'Smash key moments: ' + sc.map(([r]) => X.moment('smash', r)).join(' | ') + (bad2.length ? ' | WRONG: ' + bad2.map(([r, w]) => `${X.moment('smash', r)} (want ${w})`).join(', ') : ''));
+    ok(X.margin('sixes', { runs: 40, wkts: 1 }, { runs: 37, wkts: 2 }) === 'by 3 runs' && X.margin('sixes', { runs: 30, wkts: 0 }, { runs: 30, wkts: 2 }) === 'on wickets' && X.margin('sixes', { runs: 31 }, { runs: 30 }) === 'by 1 run', 'Sixes margins: by 3 runs, on wickets, by 1 run');
+    ok(X.margin('smash', sm([0, 0, 0, 0, 0, 0, 0], true), sm([1, 0, 0, 0, 0, 0, 0, 0], true)) === 'on the margin' && X.margin('smash', sm([0], true), sm([1], false)) === '', 'Smash margins: on the margin; none when one won and one lost');
+    ok(X.line({ outcome: 'win', from: 'Ace', margin: 'by 3 runs' }) === 'You beat Ace by 3 runs' && X.line({ outcome: 'loss', from: 'Ace', margin: '' }) === 'Ace wins this one' && X.line({ outcome: 'tie', from: 'Ace' }) === 'Level with Ace'
+      && X.line({ outcome: 'review', from: 'Ace' }) === 'Your reply is under review', 'head-to-head lines: win, loss, tie, under review');
+    const all = cases.concat(sc).map(([r], i) => X.moment(i < cases.length ? 'sixes' : 'smash', r)).join(' ');
+    ok(!M.share.check(all).length, 'the key moments pass the copy check');
+    const conn = M.connect({ base: false, backend: mem() }), S = M.serverStore({ game: 'smash', conn });
+    ok(conn.social.activeChallenge('smash') === null && (await S.reply({ key: '2026-10-21' }, { inputs: [] })) === null, 'with no challenge taken, a practice round sends nothing');
+    conn.social.keepChallenge({ code: 'ABC2345', game: 'smash', day: '2026-10-20', no: 1, from: { name: 'Ace', me: false }, target: { summary: 'Won 7-2', headline: 'Won 7-2' } });
+    ok(conn.social.activeChallenge('smash').code === 'ABC2345' && conn.social.activeChallenge('sixes') === null && (await S.reply({ key: '2026-10-21' }, { inputs: [] })) === null, 'a challenge is kept per game; a round of another day is not its reply');
+    conn.social.dropChallenge(); ok(conn.social.activeChallenge() === null, 'a challenge can be dropped'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];

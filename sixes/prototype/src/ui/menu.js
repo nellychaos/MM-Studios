@@ -62,8 +62,10 @@ export function createMenu(opts) {
   const conn = core ? MM.connect({ base: window.SIXES_API === undefined ? false : window.SIXES_API }) : null; // a static build has no API: every daily rule runs on the device
   const mstore = core ? MM.serverStore({ game: 'sixes', conn }) : null;
   // a friend or club link opened this page (CLUBS.md: ?club=r-cricket joins that club); with no API it does nothing
-  if (core && MUI.acceptLinks && !conn.local) MUI.acceptLinks(conn, { onChange: () => { if (state.screen === 'you' || state.screen === 'leaderboard') render(); } });
-  const today = () => { const T = MMG.today('sixes'); return Object.assign({}, T, { venue: VENUE_OF[T.ground] || 'aussie' }); };
+  // a friend, club, league or challenge link opened this page (CLUBS.md, SOCIAL.md): a challenge's sheet starts the daily that answers it
+  if (core && MUI.acceptLinks && !conn.local) MUI.acceptLinks(conn, { onChange: () => { if (['you', 'leaderboard', 'title'].includes(state.screen)) render(); },
+    onChallenge: () => startDaily(), onBoard: () => go('leaderboard') });
+  const today = key => { const T = MMG.today('sixes', key); return Object.assign({}, T, { venue: VENUE_OF[T.ground] || 'aussie' }); }; // key: an earlier day (a challenge round)
   const state = {
     screen: 'title', mode: 'daily',
     tier: S0('ss_tier') || 'beginner', venue: S0('ss_venue') || 'aussie', bat: (getC && getC().batId) || S0('ss_bat') || 'hopaburra',
@@ -113,7 +115,9 @@ export function createMenu(opts) {
   // today's Daily Field: the store decides ranked (the first attempt that starts) or practice; the date fixes the ground and the bowlers
   async function startDaily() {
     if (!core) { state.mode = 'daily'; go('venue'); return; }
-    const T = today(), { ranked } = await mstore.start(T.key);
+    // a challenge taken from an earlier day (SOCIAL.md) is answered with a practice round of that day; it never touches today's go
+    const ch = conn.social.activeChallenge('sixes'), past = ch && ch.day < today().key ? ch.day : null;
+    const T = today(past || undefined), { ranked } = past ? { ranked: false } : await mstore.start(T.key);
     state.mode = 'daily'; state.venue = T.venue; onVenuePreview && onVenuePreview(T.venue);
     startGame({ mode: 'daily', venue: T.venue, attack: T.attack, daily: { key: T.key, no: T.no, seed: T.seed, practice: !ranked } });
   }
@@ -125,6 +129,7 @@ export function createMenu(opts) {
     if (core && state.mode === 'daily' && G && G.dailyCur && G.dailyRecord) { // save the ranked daily with its input log (only at the end of the innings), then the core result card
       const rec = G.dailyRecord(data), practice = !!G.dailyCur.practice;
       if (!practice) { try { await mstore.save(rec, { inputs: G.inputs || [], clientVersion: 'sixes-' + (window.SS_VERSION || 'dev') }); } catch (e) { console.warn('daily save failed', e); } }
+      else mstore.reply(rec, { inputs: G.inputs || [] }); // a practice round: the reply to a challenge taken for that day, if any
       state.coreRec = { rec, practice }; if (practice) data = Object.assign({}, data, { practice: true });
     }
     if (data && !data.practice) {
@@ -197,7 +202,7 @@ export function createMenu(opts) {
         { icon: 'voice', title: 'Calls', html: MUI.switchHtml(A.calls, "The umpire's calls", 'data-act="aud-sw" data-key="calls"') }])
       + MUI.rows([{ icon: 'cube', title: 'Detail', html: seg('quality', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], 'Stadium detail') }])
       + (ACC && acc ? '<p class="mms-sect">Access</p>' + MUI.rows([accRow('motion', 'Reduce motion', 'motion'), accRow('text', 'Larger text', 'text'), accRow('contrast', 'High-contrast HUD', 'contrast')]) : '')
-      + MUI.rows([{ icon: 'help', title: 'How to bat', attrs: 'data-act="howto"' }, { icon: 'lab', title: 'Shot Lab', attrs: 'data-act="shotlab"' }, core && MUI.clubsRow && !conn.noApi ? MUI.clubsRow(conn, 'data-act="clubs"') : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-act="copy-feedback"' }])
+      + MUI.rows([{ icon: 'help', title: 'How to bat', attrs: 'data-act="howto"' }, { icon: 'lab', title: 'Shot Lab', attrs: 'data-act="shotlab"' }, core && MUI.clubsRow && !conn.noApi ? MUI.clubsRow(conn, 'data-act="clubs"') : null, core && MUI.leaguesRow && !conn.noApi ? MUI.leaguesRow(conn, 'data-act="leagues"') : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-act="copy-feedback"' }])
       + '<p class="mms-hint" data-fbstatus style="text-align:center"></p>' + MUI.foot([window.SS_VERSION || 'dev']);
   }
   function pickCamera() {
@@ -524,6 +529,7 @@ export function createMenu(opts) {
     else if (a === 'shotmap') shotMapSheet();
     else if (a === 'shotlab') location.href = 'shotlab.html';
     else if (a === 'clubs') MUI.clubPicker(conn, { sport: 'cricket', onClose: () => render() }); // the open clubs (CLUBS.md)
+    else if (a === 'leagues') MUI.leagueSheet(conn, { onClose: () => render() }); // friend leagues (SOCIAL.md)
     else if (a === 'you-tab') { state.youTab = t.dataset.tab; render(); refocus(`[data-act="you-tab"][data-tab="${state.youTab}"]`); }
     else if (a === 'aud-sw') { const k = t.dataset.key; setAudio({ [k]: !audioNow()[k] }); render(); refocus(`[data-act="aud-sw"][data-key="${k}"]`); }
     else if (a === 'acc-sw') { if (ACC) { const k = t.dataset.key, cur = k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast; ACC.set(null, k, !cur); acc = ACC.init(); } render(); refocus(`[data-act="acc-sw"][data-key="${t.dataset.key}"]`); }

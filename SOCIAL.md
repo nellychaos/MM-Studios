@@ -1,0 +1,73 @@
+# Social: challenge links, friend leagues, share cards
+
+Design and build, 2026-10-27 to 2026-10-29. Branch `social`. Item 9 of Nelson's polish batch. Builds on the club boards (`CLUBS.md`).
+
+## The short version
+
+- **"Beat my score" challenges.** Every ranked result can be a challenge. Its link is `https://mmstudios.games/c/<code>`. The person who opens it needs no sign-up: the game makes an anonymous player, shows the sender's name and result as the target, and the receiver's ranked daily that day is the reply. After the go, the result card shows the head-to-head ("You beat Ace_Rabbit by 3 runs").
+- **A challenge from an earlier day** is answered with a practice round of that day's daily (same seed, same deliveries or opponent). It never touches today's ranked go. The server re-runs the round from its input log with the replay check, like a ranked go. A round the replay check flags never wins ("Your reply is under review").
+- **Friend leagues.** A private week board for up to 20 players, in both games, made from a link (`?league=<code>`). The board is the MM Studios week (each day earns the % you beat) and starts again each Monday, 00:00 UTC. It names last week's winner.
+- **Share cards.** One 1200 x 630 PNG per challenge, drawn by the API in the MM Studios design: the score, the key moment, the standing, "Can you beat <name>?" and the link. The `/c/<code>` page carries the Open Graph and X card tags, so Reddit, X and chat apps show the card. The in-game share uses the same card and link.
+
+## Challenges
+
+| Step | What happens |
+|---|---|
+| The sender taps Share on a ranked result | The result screen has already made the challenge (`POST /challenges`) and fetched its card, because a phone shares only straight from the tap. The share text is the same as before; its link is now `/c/<code>`, with the friend code and the club (`?f=`, `?club=`), which the page passes on to the game |
+| A robot reads the link (Reddit, X, WhatsApp) | `GET /c/<code>` answers with `og:*` and `twitter:card summary_large_image` tags; the image is `/api/v1/cards/<code>.png` (cached for an hour) |
+| A person opens the link | The same page sends them on to `/smash/?challenge=<code>` (or `/sixes/`) |
+| The game loads | `UI.acceptLinks` takes the challenge (`POST /challenges/<code>/take`) and opens its sheet: "Beat Ace_Rabbit", the target, the key moment, and one action: "Take it on" (today), "Play the round" (an earlier day), or the head-to-head (already played that day) |
+| The daily card | Shows "Beat Ace_Rabbit · Won 7-2" until the player drops it (the x) or takes another challenge |
+| The go ends | A ranked go: the server already has it. A practice round: `store.reply()` sends it with its input log (`POST /challenges/<code>/reply`). The result card shows the head-to-head |
+
+Rules:
+- One challenge per result: sharing twice gives the same link. A result under review (flagged) cannot be a challenge.
+- The reply is the receiver's ranked go on the challenge's day when there is one; otherwise their first practice round of that day. A second round changes nothing.
+- A practice reply needs its input log; the record's day must be the challenge's day; the sender cannot answer their own challenge.
+- The head-to-head compares the boards' rank key. The margin is in the sport's words: "by 3 runs", "on wickets", "on the margin", "on errors".
+- `GET /challenges/<code>` lists who took it on (the top 10 replies) and how many beat the target.
+
+Game hooks (small, in each game's own files):
+- The input log now also runs in a practice round of a daily (Smash `game.js`; Sixes `main.js`, until the innings is over).
+- A practice daily result goes to `mstore.reply(rec, { inputs })`. With no challenge for that game and day, it sends nothing.
+- `startDaily()`: a challenge from an earlier day starts a practice round of that day ("Challenge round") and skips `mstore.start`.
+
+## Friend leagues
+
+- `POST /leagues { name }` (3-24 characters, the word check), `GET /leagues`, `GET /leagues/<code>` (members see the members; anyone with the link sees the name and size), `POST /leagues/<code>/join`, `DELETE /leagues/<code>/members/me` (the last player out deletes the league), `GET /leagues/<code>/week`.
+- At most 20 players in a league, and 5 leagues per player. The board is members only (`scope=league` on the week and daily boards).
+- UI: Boards, Week has "Everyone", one chip per league and "+ League". You has a Leagues row. Both open the league sheet (start a league, copy its link, leave).
+
+## The share card
+
+- `api/_lib/card/card.js` builds an SVG (Easter Brown ground, cream type, one orange note: the key moment and Scout) and draws it with `@resvg/resvg-js` 2.6.2 and TTF copies of the brand fonts (Inter 600 and 800, Instrument Serif 400, latin only). About 55 KB; 64-86 ms to draw on this Mac (the first card of a new function instance also loads the fonts).
+- The key moment (`MMStudios.challenge.moment`): Sixes: "4 sixes, one off the last ball", "A six off the last ball", "A six off ball 7", "2 fours", "Not out after 12 balls". Smash: "Came back from 2-5 down", "Won without dropping a point", "5 points in a row", "2 aces", "3 winners".
+- Checked at the real preview sizes (`tools/social_ui.test.mjs` screenshot): X timeline 506 x 265 and the Reddit feed card read well. **Known limit:** the old Reddit layout makes a 140 x 140 thumbnail from the centre of the image, which is mostly the empty ground between the text and Scout.
+
+## Data model (migration `003_social.sql`, new tables only)
+
+```
+challenges          code (7) pk, game, day, player_id (sender), attempt_id unique (the target), created_at
+challenge_players   code, player_id, taken_at, then the practice reply: record, rank_key, summary, division, status (verified | flagged), checks, replied_at
+leagues             id, code (8) unique, name, owner_id, created_at
+league_members      league_id, player_id, joined_at
+```
+
+Every table cascades from `players`, so "Delete my player" removes the player's challenges, replies and league places. The migration applies on the API's first query after the deploy, as 001 and 002 did. **It has not run on Neon.**
+
+## Privacy
+
+- A challenge page shows the sender's handle and that day's result: the same facts the public board shows.
+- A league's members are visible to its members only. Anyone with a league link sees only its name and size.
+- The privacy line in the account sheet already covers handles and results; leagues and challenges add no new kind of personal data.
+
+## Tests
+
+- `api/social-test.js` (in `npm test`): challenges on real Daily Tiebreaks and Sixes innings with their input logs, the replay check on practice replies, the link page and its tags, the card PNG, leagues (caps, members only, last week).
+- `core/conformance.js`: the key moments, the margins, the head-to-head lines, the copy check.
+- `tools/social_ui.test.mjs` (`npm run test:social-ui`): the challenge sheet, the target on the daily card, the challenge round, the head-to-head card, leagues in Boards and You, the prepared share, at phone and desktop size.
+
+## Later options
+
+- The target on the in-match scorebug (now it is on the daily card only).
+- A redesign of the card for square thumbnails (old Reddit), with the score at the centre.

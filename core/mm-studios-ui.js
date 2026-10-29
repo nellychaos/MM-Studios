@@ -140,9 +140,65 @@
     else if (got.openClubFull) clubSwap(conn, got.openClubFull, { onChange: o.onChange });
     else if (got.club) toast('You joined ' + got.club.name);
     else if (got.friend) toast(`You and ${got.friend.name} are now friends`);
-    if ((got.openClub || got.club) && o.onChange) o.onChange();
+    if (got.challenge) challengeSheet(conn, got.challenge, { onPlay: o.onChallenge, onBoard: o.onBoard });
+    else if (got.challengeError) toast(got.challengeError, 4000);
+    if (got.league) toast(`You joined ${got.league.name}. Its board is in Boards, Week.`, 4000);
+    else if (got.leagueError) toast(got.leagueError, 4000);
+    if ((got.openClub || got.club || got.league || got.challenge) && o.onChange) o.onChange();
     return got;
   }
+
+  // ---- challenges (SOCIAL.md): "beat my score". The sheet a challenge link opens, and the head-to-head after the go ----
+  const vsRows = (v, mineSummary) => `<div class="mms-paper" style="padding:0;overflow:hidden">${[['You', mineSummary || (v.mine && v.mine.summary) || 'Not played yet'], [v.from.name, v.target.summary]]
+    .map(([n, sm]) => `<div class="mms-prow"><b>${esc(n)}</b><span class="mms-ink-2" style="font-weight:600">${esc(sm)}</span></div>`).join('')}</div>`;
+  const repliesList = v => (v.replies && v.replies.length ? `<p class="mms-kicker" style="margin:4px 0 8px">Taken on by ${esc(plural(v.taken, 'player'))}${DOT}${v.beaten} beat the target</p>
+    <div class="mms-paper" style="padding:0;overflow:hidden">${v.replies.map(r => `<div class="mms-prow"><span>${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}<br><span class="mms-tiny mms-ink-2" style="font-weight:400">${r.source === 'practice' ? 'Practice round' : 'Ranked go'}</span></span><span class="mms-ink-2" style="font-weight:600">${esc(r.summary)}${r.outcome === 'win' ? ` ${icon('check')}` : ''}</span></div>`).join('')}</div>` : '');
+  function challengeSheet(conn, v, o) {
+    o = o || {}; const g = G.get(v.game), what = g.sport === 'tennis' ? 'opponent' : 'deliveries';
+    return sheet({ title: v.from.me ? 'Your challenge' : `Beat ${v.from.name}`, body: (b, close) => {
+      const target = `<div class="mms-ch"><p class="mms-kicker">${esc(g.name)}${DOT}No. ${v.no}${v.target.verified ? `${DOT}checked` : ''}</p><p class="mms-ch__h">${esc(v.target.headline)}</p>
+        <p class="mms-p mms-small">${esc(v.target.context)}</p>${v.target.moment ? `<p class="mms-ch__m">${esc(v.target.moment)}</p>` : ''}</div>`;
+      const say = { daily: `Your ranked go today is your answer. The same ${what} for everyone, one go.`, practice: `This challenge was for No. ${v.no}. Play that day in a practice round. A replay checks it.`,
+        done: v.mine && v.mine.line ? v.mine.line + '.' : '', own: `${plural(v.taken, 'player')} took it on. ${v.beaten} beat you.` }[v.play] || '';
+      const btn = v.play === 'daily' ? '<button class="mms-cta" data-go>Take it on</button>' : v.play === 'practice' ? '<button class="mms-cta" data-go>Play the round</button>'
+        : '<button class="mms-cta" data-board>See the board</button>';
+      b.innerHTML = target + `<p class="mms-p">${esc(say)}</p>` + (v.play === 'done' ? vsRows(v) : '') + btn + (v.play === 'own' || v.play === 'done' ? repliesList(v) : '');
+      on(b, '[data-go]', 'click', () => { close(); if (o.onPlay) o.onPlay(v); });
+      on(b, '[data-board]', 'click', () => { close(); if (o.onBoard) o.onBoard(); });
+    } });
+  }
+  // the head-to-head on a result card: the challenge this player took for this game and day, against their go
+  function vsBlock(node, v) {
+    if (!v || !v.mine || !v.mine.source) { node.hidden = true; return; }
+    node.hidden = false;
+    node.innerHTML = `<p class="mms-kicker">Challenge${DOT}${esc(v.mine.source === 'practice' ? 'practice round' : 'ranked go')}</p><p class="mms-ch__vs">${esc(v.mine.line)}</p>${vsRows(v, v.mine.summary)}`;
+  }
+
+  // ---- friend leagues (SOCIAL.md): a private week board for up to 20 players, made from a link ----
+  function leagueSheet(conn, o) {
+    o = o || {};
+    return sheet({ title: 'Leagues', onClose: o.onClose, body: (b, close) => {
+      let list = conn.social.myLeagues();
+      const draw = () => {
+        b.innerHTML = `<p class="mms-p mms-small">A league is a private week board for you and up to 19 friends, in both games. The board starts again each Monday. Send the link to your group.</p>
+          ${list.length ? `<div class="mms-paper" style="padding:0;overflow:hidden">${list.map(l => `<div class="mms-prow"><span><b>${esc(l.name)}</b>${l.members != null ? `<br><span class="mms-tiny mms-ink-2" style="font-weight:400">${esc(plural(l.members, 'player'))}</span>` : ''}</span>
+            <span class="mms-row" style="flex-wrap:nowrap"><button class="mms-btn mms-btn--sm" data-lcopy="${esc(l.code)}">Copy link</button><button class="mms-btn mms-btn--sm" data-lleave="${esc(l.code)}">Leave</button></span></div>`).join('')}</div>` : ''}
+          ${field('mms-ln', 'Start a league', 'maxlength="24" placeholder="Tuesday Nets"')}<button class="mms-cta" data-lnew>Start the league</button>`;
+        const inp = b.querySelector('#mms-ln'); inp.addEventListener('keydown', e => { if (e.key === 'Enter') make(); });
+      };
+      const link = code => conn.social.link(o.url || root.location.href.split('?')[0], { league: code });
+      const make = async () => { const inp = b.querySelector('#mms-ln'), err = b.querySelector('[data-err="mms-ln"]'); err.textContent = '';
+        try { const l = await conn.social.createLeague(inp.value); list = conn.social.myLeagues(); await refresh(); copy(link(l.code), `${l.name} is ready. Link copied: send it to your group.`); if (o.onChange) o.onChange(); }
+        catch (e) { err.textContent = e.status === 0 ? 'No connection. Try again in a moment.' : e.message; } };
+      const refresh = async () => { try { list = (await conn.social.leagues()).leagues; } catch (e) { /* the device copy */ } draw(); };
+      on(b, '[data-lnew]', 'click', make);
+      on(b, '[data-lcopy]', 'click', (e, t) => copy(link(t.dataset.lcopy), 'League link copied'));
+      on(b, '[data-lleave]', 'click', async (e, t) => { try { await conn.social.leaveLeague(t.dataset.lleave); await refresh(); if (o.onChange) o.onChange(); } catch (err) { toast(err.message); } });
+      draw(); refresh();
+    } });
+  }
+  const leaguesRow = (conn, attrs) => { const mine = conn.social.myLeagues().map(l => l.name);
+    return { icon: 'trophy', title: 'Leagues', value: !mine.length ? 'Start one' : mine.length < 3 ? mine.join(', ') : `${mine[0]} and ${mine.length - 1} more`, chevron: true, attrs: attrs || 'data-leagues' }; };
   // the You tab row for a game's settings list: "Clubs", with the player's clubs as the value
   const clubsRow = (conn, attrs) => { const mine = conn.social.myClubs().map(s => M.clubs.get(s).name);
     return { icon: 'flag', title: 'Clubs', value: !mine.length ? 'Join one' : mine.length < 3 ? mine.join(', ') : `${mine[0]} and ${mine.length - 1} more`, chevron: true, attrs: attrs || 'data-clubs' }; };
@@ -193,6 +249,11 @@
       <div class="mms-streak${o.streak ? '' : ' mms-streak--off'}"><b>${o.streak || 0}</b><span>Day<br>streak</span></div></section>`);
   }
 
+  // the challenge this player took, on the daily card: the target to beat (a challenge from an earlier day is a practice round)
+  function chStrip(conn, game, key) {
+    const ch = conn && conn.social && conn.social.activeChallenge(game); if (!ch) return '';
+    return `<p class="mms-l3__ch">${icon('flag')}<span><b>Beat ${esc(ch.from)}</b>${DOT}${esc(ch.target)}${ch.day !== key ? `${DOT}a practice round of No. ${ch.no}` : ''}</span><button class="mms-iconbtn" data-dropch aria-label="Drop the challenge">${icon('close')}</button></p>`;
+  }
   // ---- title screen (Matchday, core/MENUS-REDESIGN.md): logo and the player at the top, the daily as a lower third at the bottom.
   // The card holds the facts (o.facts, icons), the streak, the game's own row (o.inCard, for example the helper) and the one orange
   // button. The guided first match is one row above it (o.newTo). The game draws its own tab bar (MMStudiosUI.tabbar).
@@ -228,6 +289,7 @@
           <div class="mms-cell${streak ? '' : ' mms-cell--off'}" role="img" aria-label="Day streak ${streak}"><b>${streak}</b><span>Streak</span></div></div>
         ${facts ? `<ul class="mms-facts">${facts}</ul>` : ''}
         ${rec ? `<p class="mms-l3__done"><span class="mms-chip mms-chip--good">${rec.abandoned ? 'Left early' : 'Played'}</span><span>${esc(g.summary(rec))}</span><span data-standing></span></p>` : ''}
+        ${chStrip(conn, g.id, key)}
         <div class="mms-slot" data-slot="in-card"></div>
         <button class="mms-cta" data-play>${icon(rec ? 'boards' : 'play')}${esc(ctaLabel)}</button>
         ${rec ? '<button class="mms-qb mms-qb--ghost" data-replay>Practice replay</button>' : ''}</section>`);
@@ -242,6 +304,7 @@
       mount.append(col);
       on(col, '[data-play]', 'click', () => (rec ? o.onBoard && o.onBoard() : resumable ? o.onResume() : o.onPlay && o.onPlay()));
       on(col, '[data-replay]', 'click', () => (o.onReplay || o.onPlay)());
+      on(col, '[data-dropch]', 'click', () => { conn.social.dropChallenge(); draw(); });
       on(col, '[data-new]', 'click', () => o.newTo.onClick && o.newTo.onClick());
       on(col, '[data-sec]', 'click', (e, t2) => o.secondary[+t2.dataset.sec].onClick());
       on(col, '[data-link]', 'click', (e, t2) => o.links[+t2.dataset.link].onClick());
@@ -268,7 +331,7 @@
         <div data-panel></div>
         ${g.stripText ? `<p class="mms-sr">${esc(g.stripText(rec))}</p>` : ''}
         <div class="mms-res__meta" data-meta></div>
-        <div data-pl></div><p class="mms-pline__text mms-res__club" data-club hidden></p></section>
+        <div data-pl></div><p class="mms-pline__text mms-res__club" data-club hidden></p><div class="mms-vs" data-vs hidden></div></section>
       <div class="mms-res__acts"><button class="mms-cta" data-share>${icon('share')}${o.practice ? 'Share the ranked result' : 'Share'}</button>
         <div class="mms-duo"><button class="mms-qb" data-board>${icon('boards')}Board</button><button class="mms-qb" data-again>${icon('again')}Again</button></div></div></div>`);
     mount.append(col);
@@ -283,7 +346,14 @@
     // the club line: the best open-club rank of a verified result ("3rd in r/Cricket today", CLUBS.md)
     const clubLine = r => { const c = r && r.status === 'verified' ? M.clubs.best(r) : null, n = col.querySelector('[data-club]'); n.hidden = !c; if (c) n.innerHTML = `${icon('flag')}<span><b>${esc(M.clubs.line(c))}</b>${DOT}${esc(plural(c.total, 'player'))}</span>`; };
     if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); clubLine(r); if (r && r.division && r.counted !== false) right.textContent = `${r.division[0].toUpperCase() + r.division.slice(1)} board`; }); else if (!o.practice) pl.set(null);
-    on(col, '[data-share]', 'click', () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url }); });
+    // a challenge this player took for this day: the head-to-head, once the server has the go (SOCIAL.md)
+    const ch = conn && conn.social && conn.social.activeChallenge(g.id), vsNode = col.querySelector('[data-vs]');
+    if (ch && ch.day === key && !conn.noApi) (o.practice && store && store.challengeResult ? store.challengeResult(key) : store && store.result ? store.result(key).then(() => conn.social.challenge(ch.code)) : Promise.resolve(null))
+      .then(v => vsBlock(vsNode, v)).catch(() => {});
+    // the share link and card: a challenge for the ranked go, made before the tap (a phone shares only straight from the tap)
+    let prepared = null;
+    if (conn && !conn.noApi && store && store.result && key === M.dateKey()) store.result(key).then(r => (r && r.status !== 'flagged' ? prepareShare(conn, g.id, key, o.url) : null)).then(x => { prepared = x; }).catch(() => {});
+    on(col, '[data-share]', 'click', () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url, prepared }); });
     on(col, '[data-board]', 'click', () => o.onBoard && o.onBoard());
     on(col, '[data-again]', 'click', () => o.onAgain && o.onAgain());
     on(col, '[data-home]', 'click', () => o.onHome && o.onHome());
@@ -295,7 +365,8 @@
   // verified results; a group club board shows every result, as before.
   function board(mount, o) {
     const conn = o.conn, games = o.games || [o.game];
-    const st = { game: o.game || games[0], scope: o.scope || 'today', club: o.club || null, division: null, weekGame: games.length > 1 ? 'all' : games[0] };
+    const st = { game: o.game || games[0], scope: o.scope || 'today', club: o.club || null, league: o.league || null, division: null, weekGame: games.length > 1 ? 'all' : games[0] };
+    let leaguesSynced = false; // the Week tab: Everyone, then the player's friend leagues (SOCIAL.md)
     const col = el('<div class="mms mms-col" style="width:100%"></div>'); mount.innerHTML = ''; mount.append(col);
     const tabs = (items, cur, attr, sub) => `<div class="mms-tabs${sub ? ' mms-tabs--sub' : ''}" role="tablist">${items.map(([id, label]) => `<button class="mms-tab" role="tab" aria-selected="${id === cur}" data-${attr}="${esc(id)}">${esc(label)}</button>`).join('')}</div>`;
     const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.days} ${r.days === 1 ? 'day' : 'days'}` : esc(r.summary) + (r.verified ? ` <span class="mms-verified" title="Score checked by a replay">${icon('check')}<span class="mms-sr">checked</span></span>` : '')}</span></li>`).join('');
@@ -308,6 +379,12 @@
       if (games.length > 1 && st.scope !== 'week') html += tabs(games.map(id => [id, G.get(id).name]), st.game, 'game', true);
       html += tabs([['today', 'Today'], ['club', 'Clubs'], ['friends', 'Friends'], ['week', 'Week']], st.scope, 'scope');
       if (st.scope === 'week' && games.length > 1) html += tabs([['all', 'All games']].concat(games.map(id => [id, G.get(id).name])), st.weekGame, 'wgame', true);
+      if (st.scope === 'week' && !conn.noApi) {
+        if (!leaguesSynced) { leaguesSynced = true; try { await conn.social.leagues(); } catch (e) { /* the device copy */ } }
+        const ls = conn.social.myLeagues(); if (st.league && !ls.some(l => l.code === st.league)) st.league = null;
+        const chip = (id, label, on) => `<button class="mms-chip" aria-pressed="${on}" data-league="${esc(id)}" style="text-transform:none;letter-spacing:0;font-size:13px;${on ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${esc(label)}</button>`;
+        html += `<div class="mms-row">${chip('', 'Everyone', !st.league)}${ls.map(l => chip(l.code, l.name, l.code === st.league)).join('')}<button class="mms-chip" data-leagues style="text-transform:none;letter-spacing:0;font-size:13px">+ League</button></div>`;
+      }
       if (g && g.divisions) html += tabs(g.divisions.map(d => [d.id, d.label + ' board']), st.division || g.divisions[0].id, 'div', true);
       if (st.scope === 'club') {
         if (!openSynced && !conn.noApi) { openSynced = true; try { await conn.social.openClubs(); } catch (e) { /* the device copy */ } }
@@ -328,9 +405,12 @@
       try {
         await conn.identity.ensure();
         if (st.scope === 'week') {
-          const w = await conn.social.week({ game: st.weekGame, scope: 'today' });
-          list.innerHTML = `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">Week of ${esc(w.week)}</span><span class="mms-tiny mms-ink-2">Each day earns the % you beat. Max ${w.max}</span></div>` +
+          const w = st.league ? await conn.social.leagueWeek(st.league, { game: st.weekGame }) : await conn.social.week({ game: st.weekGame, scope: 'today' });
+          const lgHead = w.league ? `<div class="mms-board__head" style="flex-wrap:wrap;row-gap:2px"><b style="font:700 19px/1.2 var(--mms-font-ui)">${esc(w.league.name)}</b><span class="mms-tiny mms-ink-2">${esc(plural(w.total, 'player'))} this week</span>
+              <span class="mms-tiny mms-ink-2" style="flex-basis:100%">${w.lastWeek ? `Last week: ${esc(w.lastWeek.name)} won with ${w.lastWeek.points} pts` : 'A new league. The board starts again each Monday.'}</span></div>` : '';
+          list.innerHTML = lgHead + `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">Week of ${esc(w.week)}</span><span class="mms-tiny mms-ink-2">Each day earns the % you beat. Max ${w.max}</span></div>` +
             (w.rows.length ? `<ol class="mms-board">${rowsHtml(w.rows, true)}${w.me && !w.rows.some(r => r.me) ? '<li class="mms-board__gap">...</li>' + rowsHtml([w.me], true) : ''}</ol>` : '<div class="mms-empty"><p>No dailies played this week yet.</p></div>');
+          if (w.league) list.append(el(`<div class="mms-empty" style="padding-top:8px"><div class="mms-row"><button class="mms-btn mms-btn--sm" data-leaguelink>Copy the league link</button><button class="mms-btn mms-btn--sm" data-leaveleague>Leave league</button></div></div>`));
         } else {
           const b = await conn.social.board(st.game, { scope: open ? 'open' : st.scope, club: st.club, division: st.division });
           st.division = b.division;
@@ -379,20 +459,31 @@
     on(col, '[data-clublink]', 'click', () => copy(conn.social.link(o.inviteUrl || root.location.href.split('?')[0], { club: st.club }), 'Club link copied'));
     on(col, '[data-name]', 'click', async () => { await askHandle(conn); draw(); });
     on(col, '[data-retry]', 'click', () => draw());
+    on(col, '[data-league]', 'click', (e, t) => { st.league = t.dataset.league || null; draw(); });
+    on(col, '[data-leagues]', 'click', () => leagueSheet(conn, { url: o.inviteUrl, onClose: () => { leaguesSynced = false; draw(); } }));
+    on(col, '[data-leaguelink]', 'click', () => copy(conn.social.link(o.inviteUrl || root.location.href.split('?')[0], { league: st.league }), 'League link copied'));
+    on(col, '[data-leaveleague]', 'click', async () => { try { await conn.social.leaveLeague(st.league); st.league = null; draw(); } catch (e) { toast(e.message); } });
     draw();
-    return { refresh: () => { clubs = null; openSynced = false; return draw(); }, set(o2) { Object.assign(st, o2); return draw(); } };
+    return { refresh: () => { clubs = null; openSynced = false; leaguesSynced = false; return draw(); }, set(o2) { Object.assign(st, o2); return draw(); } };
   }
 
   // ---- sharing: the text (copy rules checked by the core) plus an image card where the phone can take one ----
+  // the challenge link (/c/<code>, with the club and the friend code) and the API's card, made before the player taps Share
+  async function prepareShare(conn, game, key, url) {
+    const ch = await conn.social.createChallenge(game, key), at = new URL(url || root.location.href);
+    let blob = null; try { const r = await fetch(new URL(`${conn.base}/cards/${ch.code}.png`, root.location.href).href); if (r.ok) blob = await r.blob(); } catch (e) { /* the canvas card */ }
+    return { code: ch.code, page: new URL(ch.path, at.origin).href, blob };
+  }
+  // the link carries the club the result names, else the player's first club, so a friend joins the same board (CLUBS.md)
+  function shareClub(conn, result) { const best = result && result.status === 'verified' ? M.clubs.best(result) : null, club = best ? best.slug : conn ? conn.social.myClubs()[0] : null; return club ? { club } : undefined; }
   async function share(o) {
-    // the link carries the club the result names, else the player's first club, so a friend joins the same board (CLUBS.md)
-    const conn = o.conn, best = o.result && o.result.status === 'verified' ? M.clubs.best(o.result) : null, club = best ? best.slug : conn ? conn.social.myClubs()[0] : null;
-    const url = conn ? conn.social.link(o.url || root.location.href.split('?')[0], club ? { club } : undefined) : o.url;
+    const conn = o.conn, pre = o.prepared || null, club = shareClub(conn, o.result);
+    const url = conn ? conn.social.link(pre ? pre.page : o.url || root.location.href.split('?')[0], club) : o.url;
     let text; try { text = M.share.forGame(o.game, o.rec, { result: o.result, url }); } catch (e) { toast(e.message); return 'error'; }
     const nav = root.navigator;
     if (nav.share) {
       try {
-        let file = null; if (nav.canShare && o.image !== false) { const blob = await shareImage(o); file = new File([blob], `${o.game}-${o.rec.key}.png`, { type: 'image/png' }); }
+        let file = null; if (nav.canShare && o.image !== false) { const blob = pre && pre.blob ? pre.blob : await shareImage(o); file = new File([blob], `${o.game}-${o.rec.key}.png`, { type: 'image/png' }); }
         if (file && nav.canShare({ files: [file] })) { await nav.share({ text, files: [file] }); return 'image'; }
         await nav.share({ text }); return 'text';
       } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
@@ -597,6 +688,6 @@
     return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
   }
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, challengeSheet, leagueSheet, leaguesRow, prepareShare, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
     appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);

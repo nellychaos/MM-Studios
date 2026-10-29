@@ -92,9 +92,11 @@ module.exports = function social(x) {
     return raw('image/png', card.png(m), 'public, max-age=3600, s-maxage=3600');
   }
   // the page a shared link opens: the preview tags for Reddit, X and chat apps, then on to the game with the challenge
-  async function sharePage(req, cd) {
+  async function sharePage(req, cd, query) {
     let c; try { c = await find(cd); } catch (e) { return raw('text/html; charset=utf-8', `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MM Studios</title><p style="font:16px system-ui;padding:24px">That challenge link does not work. <a href="/">Play today's dailies</a>.</p>`, 'no-store', 404); }
-    const g = Games.get(c.game), host = origin(req), m = await cardModel(c, host), to = `${g.path}?challenge=${c.code}`;
+    // the friend code and the club in the shared link go on to the game with the challenge (CLUBS.md)
+    const pass = [['f', /^[A-Za-z0-9]{8}$/], ['club', /^(r-[a-z0-9_]{3,21}|[A-Za-z0-9]{6})$/]].filter(([k, re]) => query && re.test(String(query[k] || ''))).map(([k]) => `&${k}=${encodeURIComponent(query[k])}`).join('');
+    const g = Games.get(c.game), host = origin(req), m = await cardModel(c, host), to = `${g.path}?challenge=${c.code}${pass}`;
     const title = `Can you beat ${m.name}? ${g.name} #${Core.daily(g.id).pick(c.dkey).no}`, desc = `${c.summary}${m.moment ? ', ' + m.moment.charAt(0).toLowerCase() + m.moment.slice(1) : ''}. ${g.tagline}. Free in your browser.`;
     const img = `${host}/api/v1/cards/${c.code}.png`;
     return raw('text/html; charset=utf-8', `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -167,7 +169,7 @@ module.exports = function social(x) {
     ['POST', new RegExp(`^challenges/${C7}/take$`), async (q, m) => takeChallenge(await auth(q.req, true), m[1])],
     ['POST', new RegExp(`^challenges/${C7}/reply$`), async (q, m) => replyChallenge(await auth(q.req, true), m[1], q.body)],
     ['GET', new RegExp(`^cards/${C7}\\.png$`), async (q, m) => cardPng(q.req, m[1])],
-    ['GET', new RegExp(`^(?:c|share)/${C7}$`), async (q, m) => sharePage(q.req, m[1])], // /c/<code> (vercel.json sends it here as share/<code>)
+    ['GET', new RegExp(`^(?:c|share)/${C7}$`), async (q, m) => sharePage(q.req, m[1], q.query)], // /c/<code> (vercel.json sends it here as share/<code>)
     ['GET', /^leagues$/, async (q) => myLeagues(await auth(q.req, true))],
     ['POST', /^leagues$/, async (q) => createLeague(await auth(q.req, true), q.body)],
     ['GET', new RegExp(`^leagues/${L8}$`), async (q, m) => getLeague(await auth(q.req, false), m[1])],
