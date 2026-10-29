@@ -3,6 +3,7 @@
 // Coordinates: the sim is x across, y along the court (Scout at y < 0), z up. three.js is y up, so sim (x, y, z) -> (x, z, -y).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../core/vendor/meshopt_decoder.module.js'; // the packed clip file (tools/clips_pack.mjs)
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { ScoutRuntime } from './assets/scout/runtime/scout_rig.js';
 import { buildVenue, decorateBall, ballMinSize } from './venue3d.js';
@@ -36,7 +37,10 @@ const players = {};
 // phones: a weak signal can drop a download, so each file gets three tries with a pause between them
 const retry = async (fn, tries = 3) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 1200 * (i + 1))); } } };
 // adaptive resolution: the pixel ratio steps down when the frame rate drops below about 45 fps and back up when it is smooth
-const maxPR = () => Math.min(2, devicePixelRatio || 1);
+const LITE = !!(window.MMStudiosInfra && window.MMStudiosInfra.lite); // a weak device (core/mm-studios-infra.js): pixel ratio 1, no antialiasing
+const maxPR = () => Math.min(LITE ? 1 : 2, devicePixelRatio || 1);
+// shaders link before they are needed, hidden effects too, in parallel (core/mm-studios-infra.js warm): once Scout is in, and on each court
+const warm = () => window.MMStudiosInfra && window.MMStudiosInfra.warm(renderer, scene, camera).then(ms => { R.warmMs = ms; });
 let pixelRatio = 1; const perf = { sum: 0, n: 0, smooth: 0 };
 function adaptQuality(dt) {
   if (!(dt > 0) || dt > 0.25) return;                       // a tab switch or a hitch is not a frame rate
@@ -167,7 +171,7 @@ function buildWorld(key) {
 R.init = async (canvas, cfg) => {
   try {
     C = cfg; K = C.court;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE, powerPreference: 'high-performance' });
     pixelRatio = maxPR(); renderer.setPixelRatio(pixelRatio); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x15161c);
     scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x15161c, 60, 110);
     camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
@@ -175,8 +179,10 @@ R.init = async (canvas, cfg) => {
     meta = await retry(() => fetch('assets/scout/scout_anims.json').then(r => { if (!r.ok) throw new Error('anims ' + r.status); return r.json(); }));
     const touch = isTouch = matchMedia('(pointer: coarse)').matches;
     // a mesh-only LOD (lod0 on desktop, the lighter lod1 on phones) plus the Smash clip file; the full model if either is missing
-    const loader = new GLTFLoader(), full = 'assets/scout/scout.glb', mesh = touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout_lod0.glb';
-    const [lod, clips] = await Promise.all([retry(() => loader.loadAsync(mesh)).catch(() => null), retry(() => loader.loadAsync('assets/scout/scout_clips.glb')).catch(() => null)]);
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), full = 'assets/scout/scout.glb', mesh = touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout_lod0.glb';
+    // the clips meshopt-packed (a tenth of the raw file after gzip, keys within 1 degree); the raw file if that fails
+    const clipsFile = retry(() => loader.loadAsync('assets/scout/scout_clips.mo.glb'), 2).catch(() => retry(() => loader.loadAsync('assets/scout/scout_clips.glb')));
+    const [lod, clips] = await Promise.all([retry(() => loader.loadAsync(mesh)).catch(() => null), clipsFile.catch(() => null)]);
     if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
     gltfSrc = lod && lod.animations.length ? lod : await retry(() => loader.loadAsync(full));
     players.H = makePlayer('H'); players.O = makePlayer('O');
@@ -205,7 +211,7 @@ R.init = async (canvas, cfg) => {
     trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xdef55a, transparent: true, opacity: 0.35 })); scene.add(trail);
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(80 * 3), 3)); pg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(80 * 3), 3));
     parts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false })); scene.add(parts);
-    R.ready = true;
+    R.ready = true; warm();
   } catch (e) { R.failed = true; R.error = String(e && e.message || e); console.warn('3D renderer unavailable, using 2D:', e); }
 };
 
@@ -519,7 +525,7 @@ R.render = st => {
   adaptQuality(dt);
   const cv = renderer.domElement, dpr = pixelRatio;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
-  const key = st.surface; if (key !== worldKey) { buildWorld(key); worldKey = key; }
+  const key = st.surface; if (key !== worldKey) { buildWorld(key); worldKey = key; warm(); }
   // kit: each player's racquet and strings, and the venue's ball (the practice ball for drills and the machine)
   const opp = G.practice ? null : C.opponents[G.cur.opp];
   setRacquet(players.H, G.sel.racquet, G.sel.strings); setRacquet(players.O, opp && !opp.machine ? opp.racquet : null, opp && opp.strings);

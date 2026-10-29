@@ -6,6 +6,12 @@
 <script>if (navigator.standalone === true) document.documentElement.classList.add('mms-app'); /* a home-screen app on iOS: core/brand/mm-studios.css html.mms-app */</script>
 <meta name="theme-color" content="#0A0805">
 <title>Scout Smash</title>
+<script>// the MM Studios infra (core/mm-studios-infra.js) first: lite graphics, the API health probe, the context-loss screen and the loader
+  window.MMS_INFRA = { game: 'smash', loader: { title: 'Scout Smash', tip: 'Stringing the racquets…',
+    assets: { 'three.module.min.js': 167, 'scout_clips.mo.glb': 126, [matchMedia('(pointer: coarse)').matches ? 'scout_lod1.glb' : 'scout_lod0.glb']: matchMedia('(pointer: coarse)').matches ? 89 : 195, 'game.js': 43, 'venue3d.js': 36, 'kit3d.js': 26, 'GLTFLoader.js': 23, 'render3d.js': 20 },
+    ready: () => !!(window.__smash && (!window.__smash.r3 || (window.SmashR3 && (window.SmashR3.ready || window.SmashR3.failed)))) } };
+</script>
+<script src="../core/mm-studios-infra.js"></script>
 <meta name="description" content="Tennis with Scout. A daily tiebreak, real tennis scoring and real racquet physics. Published by MM Studios.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
@@ -174,13 +180,13 @@
 <script>// Scout's files start to download now that the game's scripts are in, alongside three.js (render3d.js asks for them only after
   // three.js and its own modules have loaded: on a 4G phone that chain was most of the 3D load). Phones get the lighter Scout.
   // Not as <link> tags in the head: there they took bandwidth from the game's scripts and the title came later
-  for (const [href, media] of [['assets/scout/scout_anims.json'], ['assets/scout/scout_clips.glb'], ['assets/scout/scout_lod0.glb', 'not (pointer: coarse)'], ['assets/scout/scout_lod1.glb', '(pointer: coarse)']]) {
+  for (const [href, media] of [['assets/scout/scout_anims.json'], ['assets/scout/scout_clips.mo.glb'], ['assets/scout/scout_lod0.glb', 'not (pointer: coarse)'], ['assets/scout/scout_lod1.glb', '(pointer: coarse)']]) {
     const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = href; if (media) l.media = media; document.head.appendChild(l); }
 </script>
 <script type="module">
   // the 3D renderer loads after the game, and only when 3D is on; three.js ships with the game (no CDN). Until it is ready the game shows a loading screen; if WebGL or the network fails, the 2D renderer draws everything
   let loading = null;
-  window.SmashLoad3D = () => loading || (loading = import('./render3d.js').then(() => window.SmashR3.init(document.getElementById('gl'), window.SMASH_CFG)).catch(e => { console.warn('3D renderer not loaded:', e); window.SmashR3 = Object.assign(window.SmashR3 || {}, { failed: true, error: String(e && e.message || e) }); })); // a failed load tells the player, and the game runs in 2D
+  window.SmashLoad3D = () => loading || (loading = import('./render3d.js').then(() => window.SmashR3.init(document.getElementById('gl'), window.SMASH_CFG)).catch(e => { console.warn('3D renderer not loaded:', e); window.SmashR3 = Object.assign(window.SmashR3 || {}, { failed: true, error: String(e && e.message || e) }); }).finally(() => window.MMStudiosInfra && window.MMStudiosInfra.loaded())); // a failed load tells the player, and the game runs in 2D; either way the loader goes
   if (window.__smash && window.__smash.r3) window.SmashLoad3D();
   // the service worker (sw.js): on the live https site only, so local development always sees fresh files (?sw turns it on locally)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search.includes('sw')) && !location.search.includes('nosw'))
