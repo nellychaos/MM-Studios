@@ -42,7 +42,7 @@ $('sky').textContent = `${KEY} · ${SKYTXT(RU.skyFor(KEY))}`;
 // ---------- ball, lines, ghost ----------
 // ball and cup at true scale, matching the sim
 const BR = SIM.RB; // true scale, the sim's 42.67 mm ball (the cup is 108 mm, world.js)
-const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true })); ball.renderOrder = 8;
+const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true })); ball.renderOrder = 8; G.ball = ball;
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(BR * 1.1, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2;
 const mkLine = (c, o) => { const l = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false })); l.renderOrder = 5; return l; };
 const trail = mkLine('#FFFFFF', .9), aimLine = mkLine('#FFD24A', .95), ghostG = new THREE.Group();
@@ -52,7 +52,10 @@ const ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BR, 12, 8), new THREE.
 const addAll = () => world.scene.add(ball, shadow, trail, aimLine, ring, ghostG, ghostBall);
 const setLine = (l, P, lift = .05) => { l.geometry.dispose(); l.geometry = new THREE.BufferGeometry().setFromPoints((P || []).map(p => W(p[0], p[1], p[2] + lift))); l.visible = !!(P && P.length > 1); };
 const H = () => HO.hole(G.R.holes[G.hi]);
-function placeBall(x, y, z) { const h = H(), g = h.h(x, y); ball.position.copy(W(x, y, (z == null ? g : Math.max(z, g)) + BR)); shadow.position.copy(W(x, y, g + .03)); }
+// v5c: a holed ball rests in the cup: below the rim, drawn over the dark cup disc (which ignores depth) and under the flag, at true size, from any camera
+function ballInCup(on) { G.inCup = !!on; ball.material.depthTest = !on; ball.material.color.set(on ? '#D9D9D2' : '#FFFFFF'); ball.renderOrder = on ? 6 : 8;
+  if (on) { const h = H(), c = h.cup, g = h.h(c[0], c[1]); ball.visible = true; shadow.visible = false; ball.scale.setScalar(1); ball.position.copy(W(c[0], c[1], g - .03)); } }
+function placeBall(x, y, z) { if (G.inCup) ballInCup(false); const h = H(), g = h.h(x, y); ball.position.copy(W(x, y, (z == null ? g : Math.max(z, g)) + BR)); shadow.position.copy(W(x, y, g + .03)); }
 
 // ---------- camera rig: each mode gives a wanted eye and look point; the camera eases toward them ----------
 const eye = new THREE.Vector3(0, 300, 0), look = new THREE.Vector3(), wEye = new THREE.Vector3(), wLook = new THREE.Vector3(); let ease = 2.5;
@@ -61,6 +64,8 @@ function want() {
   const L = Math.hypot(h.cup[0] - h.tee[0], h.cup[1] - h.tee[1]), mid = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2];
   if (G.mode === 'overview' || G.mode === 'map') { const k = G.mode === 'map' ? 0 : Math.min(1, G.t / (5.5 / FAST));
     if (G.mode === 'map' || k < .3) { wEye.copy(W(mid[0], mid[1] - L * .32, L * 1.35 + 40)); wLook.copy(W(mid[0], mid[1], 0)); ease = G.mode === 'map' ? 4 : 2.5; }
+    if (G.mode === 'map' && G.mz && G.mz.k > .002) { const gr = h.green, c = G.mz.c || [gr.x, gr.y], R = Math.max(gr.rx, gr.ry), hz = R * 2.4 + 10, gz = h.h(c[0], c[1]), k = G.mz.k, ke = k * k * (3 - 2 * k); // v5c: top-down zoom on the green
+      wEye.lerp(W(c[0], c[1] - hz * .06, gz + hz), ke); wLook.lerp(W(c[0], c[1], gz), ke); ease = 7; }
     else { const q = (k - .3) / .7, P = flyPath(h), p = along(P, 1 - q), n = along(P, Math.max(0, 1 - q - .08)); // the flyover: from the green back to the tee along the hole
       wEye.copy(W(p[0] - (n[0] - p[0]) * 3 + 0, p[1] - (n[1] - p[1]) * 3 - 30, hz(p) + 34)); wLook.copy(W(p[0] + (p[0] - n[0]) * 2, p[1] + (p[1] - n[1]) * 2 + 40, hz(p))); ease = 2; }
     if (G.mode === 'overview' && G.t > 5.8 / FAST) address(); return; }
@@ -95,7 +100,7 @@ function clearTrees() { const h = G.R && H(); if (!h || !h.treesNear || G.mode =
   for (let i = 1; i <= 12 && !ok(_tv); i++) _tv.y += 1.2; wEye.copy(_tv);
   const ex = bx - wEye.x, ez = bz - wEye.z, el = Math.hypot(ex, ez) || 1; wLook.set(bx + ex / el * 14, by + 1, bz + ez / el * 14); } // risen over a stand: aim nearer the ball so Scout stays in frame
 function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp(-dt * ease); eye.lerp(wEye, k); look.lerp(wLook, Math.min(1, k * 1.4)); cam.position.copy(eye); cam.lookAt(look);
-  const s = Math.max(1, cam.position.distanceTo(ball.position) / 9); // true size up close; grows far away so it stays visible in flight ball.scale.setScalar(s); shadow.scale.setScalar(s);
+  const s = Math.max(1, cam.position.distanceTo(ball.position) / 9); // true size up close; grows far away so it stays visible in flight if (!G.inCup) ball.scale.setScalar(s); shadow.scale.setScalar(s);
   if (world.flag) { const F = world.flag, u = F.userData; if (!u.base || u.hole !== G.hi) { u.base = F.position.clone(); u.hole = G.hi; u.fo = 0; F.rotation.z = 0; }
     // the flagstick comes out for a short putt (rules.flagOut, the same rule the sim and the server replay use): it lifts and is laid beside the cup
     if (!G.busy && G.st) { const o = !G.st.done && RU.flagOut(distPin(), G.club); if (o !== u.want) { u.want = o; if (world.setFlagOut) world.setFlagOut(o); if (o) { const vx = u.base.x - ball.position.x, vz = u.base.z - ball.position.z; u.ang = Math.atan2(-vz, vx) + .8; } } }   // laid beyond the cup and off the line, angled across the view so it reads on a phone
@@ -261,12 +266,20 @@ const evT = e => e.timeStamp > 0 ? e.timeStamp : performance.now();
       if (k === 'swing') { if (!g.top) { const bk = Math.max(0, q[1] - d0[1]) / fu; if (q[1] < g.maxY - 12) g.top = true; g.maxY = Math.max(g.maxY || 0, q[1]); scout.pose(-Math.min(1.05, bk)); } }
       else if (!g.top) { const bk = Math.max(0, q[1] - d0[1]) / (fu * .3), fw = d0[1] - q[1]; if (fw > 12) g.top = true; else scout.pose(-Math.min(1, Math.max(.25, bk))); } }
     if (P.length % 2 === 0) { drawTrace({ pts: P.map(p => [p[0], p[1]]) }, .8); drawSweet(P[0]); drawGuide(P); } });
-  st.addEventListener('pointerup', e => { if (!g || e.pointerId !== g.id) return; const P = g.pts; g = null; guideOff(); { const L = P[P.length - 1]; if (Math.hypot(e.clientX - L[0], e.clientY - L[1]) < 40 && (e.clientX || e.clientY)) P.push([e.clientX, e.clientY, Math.max(L[2], evT(e))]); }
+  // v5c: a drag that leaves the window (pointer capture lost, window blur, the mouse leaving the document) ends like a release from the last point
+  // seen when it was a real stroke (moved 10 px and turned through), and is cancelled otherwise; it never stays stuck
+  const cancel = () => { if (!g) return; g = null; drawTrace(null); scout.pose(0); guideOff(); };
+  const outside = () => { if (!g) return; const P = g.pts, d0 = P[0], q = P[P.length - 1]; if (g.top && Math.hypot(q[0] - d0[0], q[1] - d0[1]) >= 10) release({ pointerId: g.id, clientX: 0, clientY: 0 }); else cancel(); };
+  G.dragOutside = outside; G.dragActive = () => !!g;
+  st.addEventListener('lostpointercapture', e => { if (g && e.pointerId === g.id) setTimeout(() => { if (g && e.pointerId === g.id) outside(); }, 0); });
+  addEventListener('blur', outside); document.addEventListener('mouseleave', outside); document.documentElement.addEventListener('mouseleave', outside);
+  const release = e => { if (!g || e.pointerId !== g.id) return; const P = g.pts; g = null; guideOff(); { const L = P[P.length - 1]; if (Math.hypot(e.clientX - L[0], e.clientY - L[1]) < 40 && (e.clientX || e.clientY)) P.push([e.clientX, e.clientY, Math.max(L[2], evT(e))]); }
     const t0 = P[0][2], pts = P.map(p => [p[0], p[1], Math.round((p[2] - t0) * 10) / 10]), moved = Math.max(...pts.map(p => Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1])));
     if (moved < 10) scout.pose(0);
     if (moved < 10) { if (G.mode === 'aim') placeTarget(pts[0][0], pts[0][1]); drawTrace(G.lastSwing, .45); return; }
-    if (!gestureShot(pts)) scout.pose(0); });
-  st.addEventListener('pointercancel', () => { g = null; drawTrace(null); scout.pose(0); guideOff(); }); }
+    if (!gestureShot(pts)) scout.pose(0); };
+  st.addEventListener('pointerup', release);
+  st.addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) outside(); }); }
 // grain arrows on the green (gold), shown with the slope arrows when putting
 // ---------- green read (v4-green redesign, PGA 2K / Golf Clash style, minimal) ----------
 // 1) a thin slope grid draped on the green: lines shaded by steepness, a slow band of light travelling downhill (faster = steeper)
@@ -280,37 +293,43 @@ let GR = null;
 function readBuild(h) { if (GR) { GR.mesh.parent && GR.mesh.parent.remove(GR.mesh); GR.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o !== GR.mesh && o.material) o.material.dispose(); }); GR = null; } readChip(null); if (!h.green) return;
   const g0 = h.green, S = LOWFX ? .9 : .6, wd = LOWFX ? .03 : .022, pos = [], sp = [], dr = [], st = [], idx = []; let vi = 0;
   const on = (x, y) => h.surf(x, y) === 'green';
+  // v5c: the grid is warped to the green's real surface with the relief exaggerated (EXG x, measured up from the lowest point, so it never dips into the turf); physics untouched
+  let hLo = 1e9, hHi = -1e9; for (let R = Math.max(g0.rx, g0.ry) + 2, x = g0.x - R; x <= g0.x + R; x += .5) for (let y = g0.y - R; y <= g0.y + R; y += .5) if (on(x, y)) { const z = h.h(x, y); hLo = Math.min(hLo, z); hHi = Math.max(hHi, z); }
+  const EXG = 4, kx = Math.min(EXG - 1, .35 / Math.max(.01, hHi - hLo)), zx = (x, y) => { const z = h.h(x, y); return z + (z - hLo) * kx; }; // 4x relief, but never more than 35 cm of added lift on big greens
   const seg = (x0, y0, x1, y1) => { const tx = x1 - x0, ty = y1 - y0, tl = Math.hypot(tx, ty), nx = -ty / tl * wd, ny = tx / tl * wd;
-    for (const [x, y] of [[x0, y0], [x1, y1]]) { const a = accAt(h, x, y), m = Math.hypot(a[0], a[1]) || 1e-6, z = h.h(x, y) + GLIFT;
+    for (const [x, y] of [[x0, y0], [x1, y1]]) { const a = accAt(h, x, y), m = Math.hypot(a[0], a[1]) || 1e-6, z = zx(x, y) + GLIFT;
       for (const s of [1, -1]) { const p = W(x + nx * s, y + ny * s, z); pos.push(p.x, p.y, p.z); sp.push(x, y); dr.push(a[0] / m, a[1] / m); st.push(Math.min(1, m / .3)); } }
     idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2); vi += 4; };
-  for (let x = g0.x - g0.rx - 1; x <= g0.x + g0.rx + 1; x += S) for (let y = g0.y - g0.ry - 1; y <= g0.y + g0.ry + 1; y += S) { if (!on(x, y)) continue; if (on(x + S, y)) seg(x, y, x + S, y); if (on(x, y + S)) seg(x, y, x, y + S); }
+  for (let R = Math.max(g0.rx, g0.ry) + 1, x = g0.x - R; x <= g0.x + R; x += S) for (let y = g0.y - R; y <= g0.y + R; y += S) { if (!on(x, y)) continue; if (on(x + S, y)) seg(x, y, x + S, y); if (on(x, y + S)) seg(x, y, x, y + S); }
   if (!idx.length) return; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('sp', new THREE.Float32BufferAttribute(sp, 2));
   geo.setAttribute('dr', new THREE.Float32BufferAttribute(dr, 2)); geo.setAttribute('st', new THREE.Float32BufferAttribute(st, 1)); geo.setIndex(idx);
-  const U = { uT: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Vector2(h.cup[0], h.cup[1]) } };
+  const U = { uT: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Vector2(h.cup[0], h.cup[1]) }, uB: { value: new THREE.Vector2(1e6, 1e6) } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, ...GPOFF,
-    vertexShader: `attribute vec2 sp; attribute vec2 dr; attribute float st; varying float vW; varying float vS; varying float vC; uniform float uT; uniform vec2 uC;
+    vertexShader: `attribute vec2 sp; attribute vec2 dr; attribute float st; varying float vW; varying float vS; varying float vC; uniform float uT; uniform vec2 uC; uniform vec2 uB;
       void main(){ float v = st < .33 ? .22 : st < .66 ? .45 : .8;                       // three steady speeds (= the chip's pips): the wave stays coherent
-        float ph = dot(sp, dr) / 2.2 - uT * v; vW = pow(.5 + .5 * cos(6.2832 * ph), 6.); vS = st; vC = smoothstep(.45, 1.1, length(sp - uC));
+        float ph = dot(sp, dr) / 2.2 - uT * v; vW = pow(.5 + .5 * cos(6.2832 * ph), 6.); vS = st; vC = smoothstep(.45, 1.1, length(sp - uC)) * smoothstep(.25, .6, length(sp - uB));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying float vW; varying float vS; varying float vC; uniform float uA;
       void main(){ vec3 c = mix(vec3(.92, 1., .95), vec3(1., .66, .25), smoothstep(.15, .9, vS)); float a = (.12 + .16 * vS + vW * (.25 + .4 * vS)) * vC * uA; gl_FragColor = vec4(c * (1. + vW * .4), a); }` });
-  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 6; mesh.frustumCulled = false; mesh.visible = false; world.scene.add(mesh); GR = { mesh, U, h, key: '', info: null };
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 6; mesh.frustumCulled = false; mesh.visible = false; world.scene.add(mesh); GR = { mesh, U, h, key: '', info: null, lo: hLo, hi: hHi };
   readExtras(h, mesh, on, S); }
 // v5b: elevation shading (lighter high, darker low, with soft 4 cm contour bands) and downhill slope arrows (longer, warmer and more opaque = steeper,
 // so the speed of the run reads at a glance). Children of the grid mesh, so they show, hide and go with it; both are cheap enough for low effects.
 function readExtras(h, mesh, on, S) { const g0 = h.green, cup = h.cup;
-  { const ES = LOWFX ? .8 : .5, nx = Math.ceil((2 * g0.rx + 2) / ES) + 1, ny = Math.ceil((2 * g0.ry + 2) / ES) + 1, x0 = g0.x - g0.rx - 1, y0 = g0.y - g0.ry - 1, pos = [], hz = [], idx = [], ix = new Int32Array(nx * ny).fill(-1); let lo = 1e9, hi = -1e9, n = 0;
+  { const ES = LOWFX ? .8 : .5, GRR = Math.max(g0.rx, g0.ry) + 2, nx = Math.ceil(2 * GRR / ES) + 1, ny = nx, x0 = g0.x - GRR, y0 = g0.y - GRR, pos = [], hz = [], idx = [], ix = new Int32Array(nx * ny).fill(-1); let lo = 1e9, hi = -1e9, n = 0;
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = x0 + i * ES, y = y0 + j * ES; if (!on(x, y)) continue; const z = h.h(x, y); lo = Math.min(lo, z); hi = Math.max(hi, z); const p = W(x, y, z + GLIFT * .8); pos.push(p.x, p.y, p.z); hz.push(z); ix[i * ny + j] = n++; }
     for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) { const a = ix[i * ny + j], b = ix[(i + 1) * ny + j], c = ix[i * ny + j + 1], d = ix[(i + 1) * ny + j + 1]; if (a < 0 || b < 0 || c < 0 || d < 0) continue; idx.push(a, b, c, b, d, c); }
     if (idx.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('hz', new THREE.Float32BufferAttribute(hz, 1)); geo.setIndex(idx);
-      const span = Math.max(.08, hi - lo), mat = new THREE.ShaderMaterial({ uniforms: { uLo: { value: lo }, uSp: { value: span } }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+      const span = Math.max(.05, hi - lo), mat = new THREE.ShaderMaterial({ uniforms: { uLo: { value: lo }, uSp: { value: span } }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
         vertexShader: 'attribute float hz; varying float vZ; void main(){ vZ = hz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `varying float vZ; uniform float uLo, uSp; void main(){ float t = clamp((vZ - uLo) / uSp, 0., 1.), b = abs(fract(vZ / .04) - .5) * 2., w = fwidth(vZ / .04) * 1.5, ln = 1. - smoothstep(0., max(w, .04), 1. - b);
-          vec3 c = mix(vec3(0., .06, .02), vec3(1., 1., .9), t); float a = .05 + .22 * abs(t - .5) * 2. + ln * .07; gl_FragColor = vec4(mix(c, vec3(.05, .15, .05), ln * .6), a); }` });
-      mat.extensions = { derivatives: true }; const em = new THREE.Mesh(geo, mat); em.renderOrder = 5; em.frustumCulled = false; mesh.add(em); } }
+        // v5c: height colour, normalised per green so even gentle greens show their range: cool blue low, teal, green-yellow, warm orange high; faint 4 cm contours
+        fragmentShader: `varying float vZ; uniform float uLo, uSp; vec3 ramp(float t){ vec3 a = vec3(.12, .3, 1.), b = vec3(.15, .85, 1.), c = vec3(1., .9, .2), d = vec3(1., .3, .12);
+          return t < .33 ? mix(a, b, t / .33) : t < .66 ? mix(b, c, (t - .33) / .33) : mix(c, d, (t - .66) / .34); }
+          void main(){ float t = clamp((vZ - uLo) / uSp, 0., 1.), b = abs(fract(vZ / .04) - .5) * 2., w = fwidth(vZ / .04) * 1.5, ln = 1. - smoothstep(0., max(w, .04), 1. - b);
+          gl_FragColor = vec4(mix(ramp(t), vec3(.05, .1, .08), ln * .35), .5 + ln * .05); }` });
+      mat.extensions = { derivatives: true }; const em = new THREE.Mesh(geo, mat); em.renderOrder = 4; em.frustumCulled = false; mesh.add(em); } }
   { const AS = LOWFX ? 2.6 : 2.1, pos = [], col = [], idx = []; let vi = 0;
-    for (let x = g0.x - g0.rx; x <= g0.x + g0.rx; x += AS) for (let y = g0.y - g0.ry; y <= g0.y + g0.ry; y += AS) {
+    for (let R = Math.max(g0.rx, g0.ry), x = g0.x - R; x <= g0.x + R; x += AS) for (let y = g0.y - R; y <= g0.y + R; y += AS) {
       const jx = x + ((Math.round(y / AS) & 1) ? AS / 2 : 0); if (!on(jx, y) || Math.hypot(jx - cup[0], y - cup[1]) < 1.3) continue;
       const a = accAt(h, jx, y), m = Math.hypot(a[0], a[1]), st = Math.min(1, m / .3); if (st < .06) continue;   // flat: no arrow
       const ux = a[0] / m, uy = a[1] / m, px = -uy, py = ux, L = .35 + .75 * st, w = .05 + .03 * st, hw = .16 + .08 * st, hl = .22 + .1 * st;
@@ -346,7 +365,7 @@ function readPlace() { if (!CHIP || CHIP.style.display === 'none' || !GR) return
   CHIP.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; }
 function grainArrows(h) { readBuild(h); }
 function flowStep(dt) { if (!GR) return; const b = G.st && G.st.ball, h = GR.h, putt = G.mode === 'putt' && !G.busy, near = b && Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) < 45 && (putt || (G.mode === 'aim' && !G.busy));
-  GR.mesh.visible = !!near; GR.U.uT.value += Math.min(dt, .05); GR.U.uA.value = putt ? 1 : .5; if (putt) { readChip(readInfo()); readPlace(); } else readChip(null); }
+  GR.mesh.visible = !!near || (G.mode === 'map' && G.mz && G.mz.k > .3); if (G.st) GR.U.uB.value.set(G.st.ball[0], G.st.ball[1]); GR.U.uT.value += Math.min(dt, .05); GR.U.uA.value = putt || G.mode === 'map' ? 1 : .5; if (putt) { readChip(readInfo()); readPlace(); } else readChip(null); }
 function grainArrowsOld(h) { if (world.grain) { world.grain.parent && world.grain.parent.remove(world.grain); world.grain = null; } const gr = (h.green && h.green.grain) || [0, 0], m = Math.hypot(gr[0], gr[1]); if (m < .05) return;
   const g = h.green, ux = gr[0] / m, uy = gr[1] / m, pts = [], L = 1 + m * 2;
   for (let x = g.x - g.rx; x <= g.x + g.rx; x += 3.5) for (let y = g.y - g.ry; y <= g.y + g.ry; y += 3.5) { if (h.surf(x, y) !== 'green') continue; const z = h.h(x, y) + .06, b = W(x + ux * L / 2, y + uy * L / 2, z);
@@ -359,7 +378,36 @@ $('stage').addEventListener('pointerdown', () => { if (G.fly && !G.fly.skip) G.f
   el.addEventListener('pointerdown', e => { d = { x: e.clientX, y: e.clientY, l: G.look.slice() }; el.setPointerCapture(e.pointerId); G.lookHeld = true; });
   el.addEventListener('pointermove', e => { if (!d) return; G.look = [Math.max(-75, Math.min(75, d.l[0] + (e.clientX - d.x) * .25)), Math.max(-6, Math.min(6, d.l[1] - (e.clientY - d.y) * .04))]; });
   const up = () => { d = null; G.lookHeld = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
-$('bMap').onclick = () => { if (G.mode === 'map') { mode(G.prevMode); } else if (G.mode === 'aim' || G.mode === 'putt') { G.prevMode = G.mode; mode('map'); document.body.classList.add('address'); } };
+$('bMap').onclick = () => { if (G.mode === 'map') { mzSet(0); mode(G.prevMode); } else if (G.mode === 'aim' || G.mode === 'putt') { G.prevMode = G.mode; mode('map'); document.body.classList.add('address'); } };
+// ---------- v5c: top-down green zoom in the map view. Wheel, pinch or double-tap zoom toward the green; one finger pans (kept over the green);
+// a tap places the target; double-tap or the icon button returns. Only listens in map mode, so it never touches the swing drag (aim and putt only).
+G.mz = { k: 0, tk: 0, c: null };
+const mzLand = mkLine('#FFFFFF', .95), mzRoll = mkLine('#FFFFFF', .9); mzLand.renderOrder = mzRoll.renderOrder = 9; world.scene.add(mzLand, mzRoll);
+const mzBtn = document.createElement('button'); mzBtn.id = 'bMapZ'; mzBtn.className = $('bMap').className; mzBtn.setAttribute('aria-label', 'Zoom out');
+mzBtn.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M6 8.5h5M13 13l4.5 4.5"/></svg>';
+mzBtn.style.cssText = 'display:none;position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 70px);width:40px;height:40px;padding:0;border-radius:10px;pointer-events:auto;z-index:30'; document.body.appendChild(mzBtn); /* floats under the top bar so the HUD keeps its width */ mzBtn.onclick = e => { e.stopPropagation(); mzSet(0); };
+function mzClamp() { const gr = H().green, c = G.mz.c || [gr.x, gr.y], R = Math.max(gr.rx, gr.ry) * (1 - G.mz.tk * .4) + 2; G.mz.c = [Math.max(gr.x - R, Math.min(gr.x + R, c[0])), Math.max(gr.y - R, Math.min(gr.y + R, c[1]))]; }
+function mzSet(t) { G.mz.tk = Math.max(0, Math.min(1, t)); if (G.mz.tk === 0) G.mz.c = null; mzClamp(); }
+function mzPredict() { // landing spot and rollout or check for the selected club, power and spin, still air, so the player can place it
+  if (G.mode !== 'map' || G.mz.k < .5 || !G.st) { mzLand.visible = mzRoll.visible = false; return; }
+  const key = [G.club, G.aim, G.target, G.st.ball, JSON.stringify(pad.get())].join('|'); if (G.mz.key === key) return; G.mz.key = key;
+  const sw = sweetP(), h = H(); if (!sw) return; const sp = pad.get() || {}, b = G.st.ball; let r;
+  try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie() }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true }); } catch (e) { return; }
+  const L0 = (r.landings && r.landings[0]) || (G.club === 'P' ? b : null), E = r.end; if (!L0 || !E) return;
+  const ring = []; for (let k = 0; k <= 28; k++) { const a = k / 28 * Math.PI * 2; ring.push([L0[0] + Math.cos(a) * .9, L0[1] + Math.sin(a) * .9, h.h(L0[0] + Math.cos(a) * .9, L0[1] + Math.sin(a) * .9)]); }
+  setLine(mzLand, ring, .08); const roll = [], n = 16; for (let k = 0; k <= n; k++) { const x = L0[0] + (E[0] - L0[0]) * k / n, y = L0[1] + (E[1] - L0[1]) * k / n; roll.push([x, y, h.h(x, y)]); } setLine(mzRoll, roll, .08); }
+{ const st = document, P = new Map(), skip = e => e.target && e.target.closest && e.target.closest('button,a,input,#card,#pause'); let pin = null, tap = 0, tapXY = null, moved = 0; // document-wide so map labels under the finger do not swallow taps
+  st.addEventListener('wheel', e => { if (G.mode !== 'map' || skip(e)) return; e.preventDefault(); if (G.mz.tk === 0) G.mz.c = null; mzSet(G.mz.tk - e.deltaY * .0025); }, { passive: false });
+  st.addEventListener('pointerdown', e => { if (G.mode !== 'map' || skip(e)) return; P.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; if (P.size === 2) { const [a, b] = [...P.values()]; pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, k: G.mz.tk }; } }, true);
+  st.addEventListener('pointermove', e => { if (G.mode !== 'map' || !P.has(e.pointerId)) return; const o = P.get(e.pointerId), dx = e.clientX - o[0], dy = e.clientY - o[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.hypot(dx, dy);
+    if (P.size === 2 && pin) { const [a, b] = [...P.values()]; mzSet(pin.k + Math.log((Math.hypot(a[0] - b[0], a[1] - b[1]) || 1) / pin.d) * 1.6); }
+    else if (P.size === 1 && G.mz.tk > .3) { const gr = H().green, R = Math.max(gr.rx, gr.ry), hz = R * 2.4 + 10, mpp = 2 * hz * Math.tan(cam.fov * Math.PI / 360) / innerHeight; G.mz.c = [(G.mz.c || [gr.x, gr.y])[0] - dx * mpp, (G.mz.c || [gr.x, gr.y])[1] + dy * mpp]; mzClamp(); } }, true);
+  const up = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (P.size < 2) pin = null; if (G.mode !== 'map' || moved > 12 || P.size) return;
+    const now = performance.now(); if (now - tap < 380 && tapXY && Math.hypot(e.clientX - tapXY[0], e.clientY - tapXY[1]) < 40) { tap = 0; if (G.mz.tk > .5) mzSet(0); else { G.mz.c = null; mzSet(1); } return; }
+    tap = now; tapXY = [e.clientX, e.clientY]; const x = e.clientX, y = e.clientY; if (G.mz.tk > .5 && G.prevMode === 'aim') setTimeout(() => { if (tap && performance.now() - tap >= 370) { placeTarget(x, y); G.mz.key = ''; } }, 400); };
+  st.addEventListener('pointerup', up, true); st.addEventListener('pointercancel', e => { P.delete(e.pointerId); pin = null; }, true); }
+function mzStep() { const m = G.mz; if (G.mode !== 'map' && m.tk) mzSet(0); m.k += (m.tk - m.k) * .18; if (Math.abs(m.tk - m.k) < .002) m.k = m.tk; mzBtn.style.display = G.mode === 'map' && m.tk > 0 ? 'block' : 'none'; mzPredict();
+  if (ring.visible && G.mode === 'map') ring.scale.setScalar(Math.max(.45, cam.position.distanceTo(ring.position) / (22 + 70 * m.k))); }
 
 const wait = ms => new Promise(r => setTimeout(r, ms / FAST));
 async function play(I) {
@@ -384,7 +432,7 @@ async function play(I) {
     if (i >= tr.length) res(); else requestAnimationFrame(step); }; step(); });
   { const pe = done[done.length - 1] || tr[tr.length - 1]; if (r.tree || r.pin) AU.play('tree', null, [pe[0], pe[1]]); if (r.water) { AU.play('splash', null, [pe[0], pe[1]]); const wasL = G.mode === 'landing'; if (!wasL && G.fly) { G.fly.land = pe; mode('landing'); } const D2 = done.length > 2 ? done : tr, q1 = D2[D2.length - 1], q0 = D2[Math.max(0, D2.length - 3)], dtt = Math.max(1e-3, (q1[3] != null && q0[3] != null ? q1[3] - q0[3] : 2 * dtTr)); const fx = flightFx(world); fx.splashOwned = true; fx.splash && fx.splash(pe[0], pe[1], pe[2] != null ? pe[2] : h.h(pe[0], pe[1]), [(q1[0] - q0[0]) / dtt, (q1[1] - q0[1]) / dtt, (q1[2] - q0[2]) / dtt]); { const t1 = G.t + (wasL ? .7 : 1.1) / FAST, w0 = performance.now(); while (G.t < t1 && performance.now() - w0 < 6000) await new Promise(rs => requestAnimationFrame(rs)); } } }   /* v4-splash (cut to the landing camera if the flight never got there; hold in game time so the camera arrives even on a slow frame rate): the splash fires with its sound; hold on it before the drop / penalty UI */
   if (r.holed) { AU.play('cup', null, h.cup); { const dd = n.strokes - h.par; if (dd <= -1 && scout.emote) { scout.emote(dd <= -2 ? 'big' : 'celebrate', .35); setTimeout(() => AU.play('chime', -dd), 500); } } world.crowd.cheer = 1.5; const c0 = h.cup, g0 = h.h(c0[0], c0[1]), p0 = done[done.length - 1] || c0; // the ball visibly drops into the cup
-    for (let k = 1; k <= 8; k++) { const f = k / 8; ball.position.copy(W(p0[0] + (c0[0] - p0[0]) * f, p0[1] + (c0[1] - p0[1]) * f, g0 + BR - f * f * .1)); shadow.visible = f < .5; await wait(28); } ball.visible = false; }
+    for (let k = 1; k <= 8; k++) { const f = k / 8; ball.position.copy(W(p0[0] + (c0[0] - p0[0]) * f, p0[1] + (c0[1] - p0[1]) * f, g0 + BR - f * f * .1)); shadow.visible = f < .5; await wait(28); } ballInCup(true); }
   else if (r.lip) { AU.play('lip', null, h.cup); fb(r.lip === 'horseshoe' ? 'Horseshoe' : 'Lipped out', 'So close', 1200); } else if (r.cupHit) fb('Over the hole', 'Too firm', 1000);
   const end = r.end, s1 = h.surf(...end);
   if (DEV && r.launch) devShow(r, c, Math.hypot(end[0] - before.ball[0], end[1] - before.ball[1]));
@@ -395,7 +443,7 @@ async function play(I) {
   if (c.id !== 'P' && !r.water && !r.ob) fb(r.miss != null ? `${fD(r.miss)} from target` : `${fD(r.carry)} carry`, `${r.miss != null ? fD(r.carry) + ' carry · ' : ''}${c.name} · ${fD(Math.hypot(end[0] - before.ball[0], end[1] - before.ball[1]))} total · ${SIM.SURF[s1].label}${r.pin ? ' · off the pin' : r.check === 'back' ? ' · spun back' : ''}`);
   await wait(900 + (r.holed && n.strokes - h.par <= -1 ? 1500 : 0)); if (scout.emote && !r.holed) { if (r.water || r.ob) scout.emote('groan', 2.2); else if (r.swing && r.swing.q < .45) scout.emote('brow', 1); }
   if (r.water || r.ob) { fb(r.water ? 'Water' : 'Out of bounds', 'One stroke penalty'); await wait(1100); }
-  G.st = n; ball.visible = true; shadow.visible = true; placeBall(...n.ball); setLine(trail, null); world.fx && world.fx.tracer(null); G.fly = null;
+  G.st = n; if (r.holed || n.done && !n.picked && Math.hypot(n.ball[0] - h.cup[0], n.ball[1] - h.cup[1]) < .2) ballInCup(true); else { ball.visible = true; shadow.visible = true; placeBall(...n.ball); } setLine(trail, null); world.fx && world.fx.tracer(null); G.fly = null;
   if (n.done) return holeDone(); address(); }
 function retee() { if (!G.R || G.fly) return; const h = H(); G.st = RU.start(h.id); ball.visible = shadow.visible = true; placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); address(); }
 const NAMES = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey', 3: 'Triple bogey' };
@@ -460,7 +508,7 @@ function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (G.mode === 'menu') { const h = HO.hole(RU.round(KEY).holes[0]), a = T * .05, m = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2], r = h.length * .9 + 60;
     wEye.copy(W(m[0] + Math.sin(a) * r, m[1] - Math.cos(a) * r, h.length * .45 + 40)); wLook.copy(W(m[0], m[1], 0)); ease = 1; }
   { const f = world.scene.fog; if (f) { f._n = f._n || [f.near, f.far]; const top = G.mode === 'map' || (G.mode === 'overview' && G.t < 1.6 / FAST); f.near = top ? 4000 : f._n[0]; f.far = top ? 9000 : f._n[1]; } }
-  flowStep(dt); scoutStep(dt); scout.tick && scout.tick(dt, (G.mode === 'aim' || G.mode === 'putt') && !G.busy); fxStep(dt); camStep(dt); const wv = G.windInfo ? G.windInfo.v : [G.R ? 0 : 2, 1]; tick(world, cam, dt, T, wv);
+  flowStep(dt); mzStep(); scoutStep(dt); scout.tick && scout.tick(dt, (G.mode === 'aim' || G.mode === 'putt') && !G.busy); fxStep(dt); camStep(dt); const wv = G.windInfo ? G.windInfo.v : [G.R ? 0 : 2, 1]; tick(world, cam, dt, T, wv);
   if ((G.mode === 'aim' || G.mode === 'putt') && G.R) hud(); if (AU.ear) { cam.getWorldDirection(_auD); AU.ear(cam.position.x, -cam.position.z, Math.atan2(_auD.x, -_auD.z)); } R3.render(world.scene, cam); document.body.dataset.ready = '1'; requestAnimationFrame(frame); }
 // the menu shows the first hole of today behind the title
 G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); mode('menu'); G.R = null;
