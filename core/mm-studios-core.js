@@ -124,7 +124,7 @@
     const noApi = () => { conn.noApi = true; return Object.assign(new Error('no API in this build'), { status: 0, code: 'no_api' }); };
     conn.request = async function (method, path, body, opt) {
       if (conn.local || conn.noApi) throw noApi(); // no API in this page: one probe, then no more requests
-      if (!doFetch) throw Object.assign(new Error('offline'), { status: 0, code: 'offline' });
+      if (!doFetch || (root.MMStudiosInfra && root.MMStudiosInfra.noApi)) throw Object.assign(new Error('offline'), { status: 0, code: 'offline' }); // the API was down a moment ago (core/mm-studios-infra.js): act as offline, so results wait in the outbox
       const p = readJSON(be, KEY.player, null), headers = { 'content-type': 'application/json' };
       if (p && p.token && !(opt && opt.anon)) headers.authorization = 'Bearer ' + p.token;
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), timeoutMs);

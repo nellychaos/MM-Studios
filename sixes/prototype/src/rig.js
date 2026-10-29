@@ -5,6 +5,7 @@
 // world XY plane (0 = world +X).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../../../core/vendor/meshopt_decoder.module.js'; // the packed clip file (tools/clips_pack.mjs)
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ScoutRuntime } from '../assets/scout/runtime/scout_rig.js';
 
@@ -60,8 +61,8 @@ function recolour(tex, fur, inner) {
 // load once: Scout's full model (LOD1 on phones), LOD1 for the near cast, LOD2 for far fielders, and the clips (one file for all)
 export async function loadRig(base = 'assets/scout/') {
   RIG.touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  const L = new GLTFLoader(), get = f => L.loadAsync(base + f).catch(() => null);
-  const [meta, lod0, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout_lod0.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.glb').then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips
+  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = f => L.loadAsync(base + f).catch(() => null);
+  const [meta, lod0, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout_lod0.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.mo.glb').then(g => g || get('scout_clips_cricket.glb')).then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips, meshopt-packed first
   const full = lod0 && clips ? lod0 : await get('scout.glb'); // LOD0 is the full mesh without clips (0.5 MB, not 3 MB); scout.glb only if a file is missing
   if (!full || !meta) throw new Error('Scout model not found at ' + base);
   const anims = (clips || full).animations;

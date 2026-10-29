@@ -1,5 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>if (navigator.standalone === true) document.documentElement.classList.add('mms-app'); /* a home-screen app on iOS: core/brand/mm-studios.css html.mms-app */</script>
 <title>Scout Sixes</title>
+<script>// the MM Studios infra (core/mm-studios-infra.js) first: lite graphics, the API health probe, the context-loss screen, and the
+  // progress of the boot screen below (its bar follows these files; the boot calls MMStudiosInfra.loaded() when the game has started)
+  window.MMS_INFRA = { game: 'sixes', loader: { el: 'ss-boot', bar: '#ss-boot .bar i',
+    assets: { 'app3d.bundle.js': 939, 'scout_clips_cricket.mo.glb': 258, 'scout_lod0.glb': 195, 'scout_lod1.glb': 89, 'scout_lod2.glb': 45, 'main.js': 38, 'sim.js': 35, 'config.js': 13, 'audio.bundle.js': 11, 'shotinput.js': 7 } } };
+</script>
+<script src="../../core/mm-studios-infra.js"></script>
 <meta name="description" content="Scout Sixes: a 3D cricket batting game. Pick your shot, time the swing, run between the wickets.">
 <meta name="theme-color" content="#0A0805">
 <meta property="og:type" content="website"><meta property="og:title" content="Scout Sixes"><meta property="og:site_name" content="Scout Sixes"><meta property="og:description" content="Daily cricket with Scout. Same deliveries for everyone, one ranked go.">
@@ -12,7 +18,7 @@
 <!-- Scout's files start to download with the page, alongside the game's scripts (the 3D code asks for them only after app3d.bundle.js
      has loaded and run: on a 4G phone that chain was the load). Low priority, so the game's own scripts still come first -->
 <link rel="preload" href="assets/scout/scout_anims.json" as="fetch" crossorigin fetchpriority="low">
-<link rel="preload" href="assets/scout/scout_clips_cricket.glb" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/scout/scout_clips_cricket.mo.glb" as="fetch" crossorigin fetchpriority="low">
 <link rel="preload" href="assets/scout/scout_lod0.glb" as="fetch" crossorigin fetchpriority="low">
 <link rel="preload" href="assets/scout/scout_lod1.glb" as="fetch" crossorigin fetchpriority="low">
 <link rel="preload" href="assets/scout/scout_lod2.glb" as="fetch" crossorigin fetchpriority="low">
@@ -35,25 +41,26 @@ window.SCOUT_3D = true; window.SS_VERSION = window.SS_VERSION || 'v23-share (dev
       d.querySelector('button').onclick = function () { try { navigator.clipboard.writeText(info); this.textContent = 'Copied'; } catch (e) {} }; } }
   window.__ssFail = fail;
   // 1. WebGL check before downloading ~12 MB
-  var gl = null; try { var t = document.createElement('canvas'); gl = t.getContext('webgl2') || t.getContext('webgl'); } catch (e) {}
+  var I = window.MMStudiosInfra || {}, gl = I.webgl; if (gl == null) try { var t = document.createElement('canvas'); gl = t.getContext('webgl2') || t.getContext('webgl'); } catch (e) {}
   if (!gl) { fail('Your browser can’t run 3D graphics'); return; }
-  // 2. Quality auto-detect on first run only (a choice in Settings always wins)
-  try { if (!localStorage.getItem('ss_quality')) {
+  // 2. Quality auto-detect while the quality is the automatic one (a choice in Settings always wins). The infra's lite flag
+  //    (a weak device, or slow frames on an earlier visit, or ?lowfx=1) makes it low; ?lowfx=0 drops that
+  try { var qa = String(localStorage.getItem('ss_quality_auto') || '').split(' | ')[0], qs = localStorage.getItem('ss_quality'); if (!qs || qs === qa) {
     var mobile = (navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) < 900, mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4, r = '';
-    try { var x = gl.getExtension('WEBGL_debug_renderer_info'); r = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) {}
+    if (I.gpu != null && gl === true) r = I.gpu; else try { var x = gl.getExtension('WEBGL_debug_renderer_info'); r = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) {}
     var weak = /Mali-[GT]?[0-7]\d|Adreno \(TM\) [3-5]\d\d|PowerVR|SwiftShader|llvmpipe|Intel\(R\) HD Graphics [2-5]/i.test(r);
-    var q = weak || mem <= 3 ? 'low' : mobile ? (mem >= 6 && cores >= 8 ? 'med' : 'low') : (cores >= 8 && mem >= 8 ? 'high' : 'med');
+    var q = weak || mem <= 3 || I.lite ? 'low' : mobile ? (mem >= 6 && cores >= 8 ? 'med' : 'low') : (cores >= 8 && mem >= 8 ? 'high' : 'med');
     localStorage.setItem('ss_quality', q); localStorage.setItem('ss_quality_auto', q + ' | ' + r); } } catch (e) {}
   // 3. runtime crash fallback
   window.addEventListener('error', function (e) { if (!window.__ssBooted) fail('Scout Sixes hit a snag while loading', (e.message || 'error') + ' @ ' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
-  var glc = document.getElementById('gl'); glc.addEventListener('webglcontextlost', function (e) { e.preventDefault(); fail('The graphics driver reset', 'webglcontextlost'); });
+  if (!window.MMStudiosInfra) { var glc = document.getElementById('gl'); glc.addEventListener('webglcontextlost', function (e) { e.preventDefault(); fail('The graphics driver reset', 'webglcontextlost'); }); } // else the infra's Graphics paused screen
   // 4. load in order with a progress bar
   // assets/textures.js (2 MB of the old stadium's textures) only for ?oldground: the MM Studios grounds never read it, and as the first file in the queue it held up every other one
   var files = (/[?&]oldground/.test(location.search) ? ['assets/textures.js'] : []).concat(['config.js', 'sim.js', 'shotinput.js', 'app3d.bundle.js', 'assets/audio.bundle.js', 'main.js']), i = 0, bar = document.querySelector('#ss-boot .bar i');
   var done = 0; // all inserted now (ordered, async=false) so they still delay window.load
   files.forEach(function (f) { var s = document.createElement('script'); s.src = f; s.async = false;
-    s.onload = function () { done++; bar.style.width = Math.round(100 * done / files.length) + '%';
-      if (done === files.length) requestAnimationFrame(function () { requestAnimationFrame(function () { window.__ssBooted = true; var b = document.getElementById('ss-boot'); if (b) { b.classList.add('done'); setTimeout(function () { b.remove(); }, 400); } }); }); };
+    s.onload = function () { done++; if (!I.loaded) bar.style.width = Math.round(100 * done / files.length) + '%';
+      if (done === files.length) requestAnimationFrame(function () { requestAnimationFrame(function () { window.__ssBooted = true; if (I.loaded) return I.loaded(); var b = document.getElementById('ss-boot'); if (b) { b.classList.add('done'); setTimeout(function () { b.remove(); }, 400); } }); }); };
     s.onerror = function () { fail('Couldn’t load the game files', 'failed to load ' + f); };
     document.body.appendChild(s); });
 })();
