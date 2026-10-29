@@ -93,15 +93,98 @@ const KINDS = {
     const under = lathe([[r0 - 0.004, yb - 0.008, 'main'], [r0 + W * 0.3, yb - 0.02, 'main'], [r0 + W * 0.7, yb - 0.048, 'main'], [r0 + W + 0.005, yb - 0.08, 'main'], [r0 + W + 0.005, yb - 0.072, 'main']], { seg: q.seg, sx, wob: roll });
     return [{ part: crown, bone: 'head' }, { part: brim, bone: 'head' }, { part: under, bone: 'head' }];
   },
-  // a terry headband low across the forehead, under the ears. main = band, trim = the two thin stripes
-  headband(q) {
+  // a terry headband low across the forehead, under the ears. main = band, trim = the two thin stripes.
+  // spec.badge (letters, for example 'RF'): a plain band with the letters stitched on the front in trim (Roger Fluffderer's monogram)
+  headband(q, spec) {
     const yc = 1.175, h = headAt(yc, 0.004), r = h.z, w = 0.026, o = T + 0.004;
-    const s1 = 0.009, s2 = 0.004;
-    const prof = [[r - 0.004, -w, 'main'], [r + o, -w + 0.004, 'main'], [r + o + 0.003, -s1 - s2, 'main'], [r + o + 0.003, -s1 - s2, 'trim'],
+    const s1 = 0.009, s2 = 0.004, plain = !!spec.badge;
+    const prof = plain ? [[r - 0.004, -w, 'main'], [r + o, -w + 0.004, 'main'], [r + o + 0.003, 0, 'main'], [r + o, w - 0.004, 'main'], [r - 0.004, w, 'main']]
+      : [[r - 0.004, -w, 'main'], [r + o, -w + 0.004, 'main'], [r + o + 0.003, -s1 - s2, 'main'], [r + o + 0.003, -s1 - s2, 'trim'],
       [r + o + 0.003, -s1 + s2, 'trim'], [r + o + 0.003, -s1 + s2, 'main'], [r + o + 0.003, s1 - s2, 'main'], [r + o + 0.003, s1 - s2, 'trim'],
       [r + o + 0.003, s1 + s2, 'trim'], [r + o + 0.003, s1 + s2, 'main'], [r + o, w - 0.004, 'main'], [r - 0.004, w, 'main']];
     const band = place(lathe(prof, { seg: q.seg, sx: h.x / h.z }), { t: [0, yc, HEAD.cz], rx: 0.16 });
-    return [{ part: band, bone: 'head' }];
+    const out = [{ part: band, bone: 'head' }];
+    if (plain) out.push({ part: place(letters(spec.badge, 0.03, 'trim', r + o + 0.0045), { t: [0, yc, HEAD.cz], rx: 0.16 }), bone: 'head' });
+    return out;
+  },
+  // a tied bandana (Rafa Nadill): the cloth over the skull from the brow (the ears pass through it), a hem stripe, a knot at the back
+  // and two tails that hang down to the neck. main = cloth, trim = the hem stripe
+  bandana(q) {
+    const yb = 1.16, h0 = headAt(yb, 0.008), r0 = h0.z, sx = h0.x / h0.z, s = 0.005;
+    const cloth = lathe([[r0 - 0.002, yb - 0.022, 'main'], [r0 + 0.008, yb - 0.016, 'main'], [r0 + 0.011, yb - s, 'main'], [r0 + 0.011, yb - s, 'trim'], [r0 + 0.011, yb + s, 'trim'], [r0 + 0.011, yb + s, 'main'],
+      [r0 + 0.007, yb + 0.03, 'main'], [r0 * 0.96, 1.235, 'main'], [r0 * 0.82, 1.292, 'main'], [r0 * 0.5, 1.328, 'main'], [0, 1.336, 'main']], { seg: q.seg, sx });
+    const bz = -(HEAD.rz * Math.sqrt(1 - ((yb - HEAD.cy) / HEAD.ry) ** 2)) + HEAD.cz - 0.012, n = Math.max(6, Math.round(q.seg / 3));
+    const knot = place(blob(0.022, 'main', n), { t: [0, yb + 0.004, bz - 0.006] });
+    const tails = [-1, 1].map(sg => tube([[0.008 * sg, yb, bz - 0.01], [0.03 * sg, yb - 0.06, bz - 0.03], [0.048 * sg, yb - 0.13, bz - 0.04], [0.056 * sg, yb - 0.17, bz - 0.035]], i => [0.011, 0.014, 0.017, 0.02][i], 'main', 5));
+    return [{ part: cloth, bone: 'head' }, { part: knot, bone: 'head' }, ...tails.map(part => ({ part, bone: 'head' }))];
+  },
+  // long shorts to the knee (Rafa Nadill): a waistband round the hips and two legs round the thighs, each on its own bone, so the legs
+  // move with the stride. Bind-pose body (scout_lod0): the hips are 0.27 m half-wide, 0.21 m half-deep at y 0.26-0.46; each thigh sits
+  // at x 0.124 (0 to 0.247), z -0.02, and reaches down to y 0.05. main = cloth, trim = the hem stripe
+  shorts(q) {
+    const seg = Math.max(12, Math.round(q.seg * 0.75)), cz = 0.006, rz = 0.222, sx = 0.282 / rz;
+    // (the profiles run upward, as every lathe here must: a profile that runs down turns the faces inward)
+    const waist = place(lathe([[rz * 0.93, 0.25, 'main'], [rz + 0.012, 0.3, 'main'], [rz + 0.012, 0.38, 'main'], [rz + 0.006, 0.445, 'main'], [rz + 0.006, 0.455, 'trim'], [rz * 0.97, 0.47, 'trim']], { seg, sx }), { t: [0, 0, cz] });
+    const legs = ['L', 'R'].map(side => { const sg = side === 'L' ? 1 : -1, lr = 0.205;
+      return { part: place(lathe([[lr * 0.96, 0.11, 'trim'], [lr + 0.004, 0.115, 'trim'], [lr + 0.004, 0.13, 'trim'], [lr + 0.004, 0.15, 'main'], [lr, 0.24, 'main'], [lr * 0.95, 0.3, 'main']], { seg, sx: 0.138 / lr }), { t: [0.124 * sg, 0, -0.02] }), bone: 'thigh' + side }; });
+    return [{ part: waist, bone: 'hips' }, ...legs];
+  },
+  // beaded braids (Serena Willyams): braids hanging from the back of the head under the visor band, to the shoulders, each with
+  // two beads at the end. main = braid, accent and leaf = the beads, alternating
+  braids(q) {
+    const out = [], nb = q.seg >= 24 ? 6 : 5, yb = 1.15, sides = 4, bs = q.seg >= 24 ? 4 : 3; // about 1,000 triangles with the visor
+    for (let i = 0; i < nb; i++) {
+      const a = Math.PI * (0.5 + i / (nb - 1)), h = headAt(yb, 0.004), x0 = Math.sin(a) * h.x, z0 = Math.cos(a) * h.z + HEAD.cz; // round the back
+      const len = 0.16 + 0.03 * Math.cos(i * 1.7), y1 = yb - len, xe = x0 * 1.12, ze = z0 * 1.1 - 0.024;
+      const path = [[x0, yb, z0], [x0 * 1.06, yb - len * 0.35, z0 * 1.08 - 0.012], [x0 * 1.08, yb - len * 0.7, z0 * 1.1 - 0.02], [xe, y1, ze]];
+      out.push({ part: tube(path, () => 0.012, 'main', sides), bone: 'head' });
+      for (let b = 0; b < 2; b++) out.push({ part: place(blob(0.018, (i + b) % 2 ? 'accent' : 'leaf', bs), { t: [xe, y1 - 0.008 - b * 0.032, ze] }), bone: 'head' });
+    }
+    return out;
+  },
+  // walk-on headphones (Naomi Oatsaka): a band over the crown in front of the ears and a cup on each side of the head. Bind pose: the
+  // ears leave the skull at z -0.06 to 0.02, so the band runs at z 0.06 and clears them. main = band and cups, trim = the cushions
+  headphones(q) {
+    const zc = 0.06, k = Math.sqrt(1 - ((zc - HEAD.cz) / HEAD.rz) ** 2), ax = HEAD.rx * k + 0.03, ay = HEAD.ry * k + 0.026, n = Math.max(10, Math.round(q.seg * 0.6)), path = [];
+    for (let i = 0; i <= n; i++) { const t = -1.25 + 2.5 * i / n; path.push([Math.sin(t) * ax, HEAD.cy + 0.02 + Math.cos(t) * ay, zc]); }
+    const band = tube(path, () => 0.011, 'main', 6);
+    const cups = [-1, 1].map(sg => { const R = 0.052, d = 0.036;
+      return alongDir(lathe([[0.001, 0, 'trim'], [R * 0.8, 0, 'trim'], [R, 0.01, 'trim'], [R, 0.012, 'main'], [R * 1.02, d * 0.6, 'main'], [R * 0.82, d, 'main'], [0.001, d + 0.004, 'main']], { seg: Math.max(10, Math.round(q.seg * 0.6)) }),
+        [sg, 0, 0], [sg * (HEAD.rx * 0.97 + 0.004), HEAD.cy + 0.02, 0.035]); });
+    return [{ part: band, bone: 'head' }, ...cups.map(part => ({ part, bone: 'head' }))];
+  },
+  // a cream cardigan for the walk-on (Roger Fluffderer): a knit body over the torso (the lower half on the spine, the upper on the chest),
+  // sleeves to the wrists, a ribbed hem and cuffs, a front placket and buttons. Bind-pose torso (scout_lod0): 0.26 m half-wide and
+  // 0.21 m half-deep at y 0.46, 0.17 m and 0.15 m at y 0.86. main = knit, trim = hem, cuffs and placket, accent = buttons
+  cardigan(q) {
+    const seg = Math.max(12, Math.round(q.seg * 0.75)), P = 0.026;
+    // [y, half-width, z min, z max] of the torso, from the body mesh
+    const T0 = [[0.44, 0.264, -0.196, 0.226], [0.5, 0.258, -0.191, 0.221], [0.58, 0.239, -0.182, 0.202], [0.66, 0.215, -0.172, 0.181], [0.74, 0.197, -0.163, 0.164], [0.82, 0.18, -0.155, 0.147], [0.88, 0.17, -0.152, 0.139]];
+    const ring = ([y, hx, z0, z1], k, pad = P) => { const rz = (z1 - z0) / 2 + pad; return { r: rz, y, sx: (hx + pad) / rz, cz: (z0 + z1) / 2, k }; };
+    const shell = (rows, bone) => { // a lathe through the rows, each row with its own centre and aspect (set point by point)
+      const part = lathe(rows.map(R => [R.r, R.y, R.k]), { seg }), per = rows.length;
+      for (let i = 0; i <= seg; i++) for (let j = 0; j < per; j++) { const v = (i * per + j) * 3, R = rows[j]; part.pos[v] *= R.sx; part.pos[v + 2] += R.cz; }
+      return { part, bone };
+    };
+    const rows = T0.map(r => ring(r, 'main')), hem = [ring([0.4, 0.27, -0.2, 0.23], 'trim', P - 0.004), ring([0.4, 0.27, -0.2, 0.23], 'trim', P + 0.002), ring(T0[0], 'trim', P + 0.002)];
+    // three bands, each on the bone that carries that part of the body (the belly is on the hips): hem to y 0.5 on the hips, to y 0.66
+    // on the spine, the rest on the chest. The bands share their edge rows, so a bend opens no gap at rest
+    const lower = shell([...hem, ...rows.slice(0, 2)], 'hips'), mid = shell(rows.slice(1, 4), 'spine'), upper = shell([...rows.slice(3), ring([0.9, 0.15, -0.15, 0.135], 'trim', P), ring([0.905, 0.12, -0.145, 0.13], 'trim', P - 0.012)], 'chest');
+    // the placket: a thin strip down the front, a hair proud of the knit; buttons on it
+    const front = y => { const r = rows.reduce((a, b) => Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a); return r.cz + r.r + 0.003; };
+    const strip = { pos: [], col: [], idx: [] }, ys = [0.41, 0.5, 0.58, 0.66, 0.74, 0.82, 0.88];
+    ys.forEach((y, i) => { const z = front(y); strip.pos.push(-0.012, y, z, 0.012, y, z); strip.col.push('trim', 'trim'); if (i) { const a = (i - 1) * 2; strip.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+    const buttons = [0.48, 0.58, 0.68, 0.78].map(y => ({ part: place(blob(0.009, 'accent', 6), { t: [0, y, front(y) + 0.004] }), bone: y < 0.5 ? 'hips' : y < 0.66 ? 'spine' : 'chest' }));
+    // sleeves: upper arm and forearm, each a lathe along its bone, the cuff in trim
+    const sleeves = [];
+    for (const side of ['L', 'R']) {
+      const sg = side === 'L' ? 1 : -1, sh = [0.118 * sg, 0.862, -0.004], el = [0.212 * sg, 0.729, 0.019], wr = [0.262 * sg, 0.62, 0.05];
+      const seg2 = Math.max(8, Math.round(q.seg * 0.45)), dirOf = (a, b) => { const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d); return [d.map(v => v / l), l]; };
+      const [u1, l1] = dirOf(sh, el), [u2, l2] = dirOf(el, wr);
+      sleeves.push({ part: alongDir(lathe([[0.072, -0.03, 'main'], [0.074, l1 * 0.5, 'main'], [0.066, l1 + 0.02, 'main']], { seg: seg2 }), u1, sh), bone: 'upperArm' + side });
+      sleeves.push({ part: alongDir(lathe([[0.064, -0.02, 'main'], [0.06, l2 * 0.6, 'main'], [0.058, l2 - 0.01, 'trim'], [0.058, l2 + 0.012, 'trim'], [0.045, l2 + 0.014, 'trim']], { seg: seg2 }), u2, el), bone: 'lowerArm' + side });
+    }
+    return [lower, mid, upper, { part: strip, bone: 'spine' }, ...buttons, ...sleeves];
   },
   // a sun visor: a band round the head and a curved brim in front; the top is open. main = band and brim top, trim = brim underside
   visor(q) {
@@ -171,6 +254,42 @@ function crescent(r, bite, k, n) {
   return { pos, col, idx };
 }
 
+// a small ball (a bead, a knot, a button): a lathe of a half circle
+function blob(R, k, n) {
+  const prof = []; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI; prof.push([Math.max(1e-4, Math.sin(a) * R), -Math.cos(a) * R, k]); }
+  return lathe(prof, { seg: n + 2 });
+}
+// a tube along a path of points [[x, y, z], ...]: rad(i) = the radius at point i, sides = the ring size. Each ring lies square to the
+// path (the frame carried along from the first point), so a braid or a headphone band bends without a twist
+function tube(path, rad, k, sides) {
+  const pos = [], col = [], idx = [], n = path.length;
+  let ref = [0, 0, 1];
+  for (let i = 0; i < n; i++) {
+    const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], t = b.map((v, j) => v - a[j]), tl = Math.hypot(...t) || 1, T1 = t.map(v => v / tl);
+    let u = [ref[1] * T1[2] - ref[2] * T1[1], ref[2] * T1[0] - ref[0] * T1[2], ref[0] * T1[1] - ref[1] * T1[0]], ul = Math.hypot(...u);
+    if (ul < 1e-6) { u = [1, 0, 0]; ul = 1; } u = u.map(v => v / ul);
+    const w = [T1[1] * u[2] - T1[2] * u[1], T1[2] * u[0] - T1[0] * u[2], T1[0] * u[1] - T1[1] * u[0]]; ref = w;
+    for (let s = 0; s <= sides; s++) { const ang = (s / sides) * Math.PI * 2, c = Math.cos(ang) * rad(i), sn = Math.sin(ang) * rad(i);
+      pos.push(path[i][0] + u[0] * c + w[0] * sn, path[i][1] + u[1] * c + w[1] * sn, path[i][2] + u[2] * c + w[2] * sn); col.push(k); }
+  }
+  for (let i = 0; i < n - 1; i++) for (let s = 0; s < sides; s++) { const a = i * (sides + 1) + s, b = a + sides + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  return { pos, col, idx };
+}
+// stitched letters facing +Z (a monogram): each letter a set of strokes on a unit box (width 0.6, height 1), drawn as flat quads,
+// centred on x 0 and y 0, at depth z. h = letter height
+const GLYPHS = { R: [[0, 0, 0, 1], [0, 1, 0.38, 1], [0.38, 1, 0.55, 0.86], [0.55, 0.86, 0.55, 0.64], [0.55, 0.64, 0.38, 0.5], [0.38, 0.5, 0, 0.5], [0.22, 0.5, 0.56, 0]],
+  F: [[0, 0, 0, 1], [0, 1, 0.55, 1], [0, 0.54, 0.44, 0.54]] };
+function letters(text, h, k, z) {
+  const pos = [], col = [], idx = [], gap = 0.25, wid = text.length * 0.6 + (text.length - 1) * gap, th = 0.13 * h;
+  [...text.toUpperCase()].forEach((ch, li) => (GLYPHS[ch] || []).forEach(([x0, y0, x1, y1]) => {
+    const ox = (li * (0.6 + gap) - wid / 2) * h, X0 = ox + x0 * h, Y0 = (y0 - 0.5) * h, X1 = ox + x1 * h, Y1 = (y1 - 0.5) * h;
+    const dx = X1 - X0, dy = Y1 - Y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l * th / 2, ny = dx / l * th / 2, ex = dx / l * th / 2, ey = dy / l * th / 2, b = pos.length / 3;
+    pos.push(X0 - ex + nx, Y0 - ey + ny, z, X0 - ex - nx, Y0 - ey - ny, z, X1 + ex + nx, Y1 + ey + ny, z, X1 + ex - nx, Y1 + ey - ny, z); col.push(k, k, k, k);
+    idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+  }));
+  return { pos, col, idx };
+}
+
 // average the normals of vertices at the same place (the lathe seam, colour edges, touching parts), so the toon shading and
 // the outline hull have no cracks
 function weldNormals(g) {
@@ -194,7 +313,12 @@ export const CAST_BUILDS = {
   pete: [1.0, 1.07],       // Pete Hopras: the tallest, the big serve
   steffi: [0.97, 1.03],    // Steffi Grass: long and athletic
   furry: [1.02, 0.99],     // Andy Furry: a grinder's frame
-  chewitt: [0.94, 0.96]    // Lleyton Chewitt: small and wiry
+  chewitt: [0.94, 0.96],   // Lleyton Chewitt: small and wiry
+  fluffderer: [0.98, 1.03], // Roger Fluffderer: tall and easy, nothing wasted
+  nadill: [1.07, 1.02],    // Rafa Nadill: broad, heavy arms and legs
+  willyams: [1.06, 1.04],  // Serena Willyams: big and strong, the serve
+  mcbunroe: [0.95, 0.99],  // John McBunroe: wiry, quick to the net
+  oatsaka: [0.96, 1.06]    // Naomi Oatsaka: long and tall
 };
 export const castBuild = id => CAST_BUILDS[id] || [1, 1];
 
@@ -203,7 +327,12 @@ export const CAST_KINDS = Object.keys(KINDS);
 export function buildCastItem(THREE, spec, body, opts = {}) {
   const make = KINDS[spec && spec.kind]; if (!make || !body || !body.skeleton) return null;
   const q = { seg: opts.lod === 'lo' ? 16 : 24 };
-  const parts = make(q, spec), colours = spec.colours || {};
+  // spec.with = more item specs merged into the same mesh (one toon mesh and one hull, 2 draw calls for all of them): Rafa's bandana and
+  // shorts, Serena's visor and braids, a walk-on item with the main one. Each spec keeps its own colours (keys prefixed by its index)
+  const parts = make(q, spec), colours = Object.assign({}, spec.colours);
+  (spec.with || []).forEach((w, i) => { const mk = KINDS[w && w.kind]; if (!mk) return;
+    for (const p of mk(q, w)) { p.part.col = p.part.col.map(k => i + ':' + k); parts.push(p); }
+    for (const k in w.colours || {}) colours[i + ':' + k] = w.colours[k]; });
   // the palette: one texel per colour key, in the order met
   const keys = []; for (const { part } of parts) for (const k of part.col) if (!keys.includes(k)) keys.push(k);
   const data = new Uint8Array(keys.length * 4);
@@ -224,7 +353,7 @@ export function buildCastItem(THREE, spec, body, opts = {}) {
   g.setIndex(I); g.computeVertexNormals(); weldNormals(g);
   const mat = opts.toon ? opts.toon(tex) : new THREE.MeshToonMaterial({ map: tex });
   const mesh = new THREE.SkinnedMesh(g, mat), hull = opts.hull ? new THREE.SkinnedMesh(g, opts.hull) : null;
-  const group = new THREE.Group(); group.name = 'cast_' + spec.kind;
+  const group = new THREE.Group(); group.name = 'cast_' + [spec.kind, ...(spec.with || []).map(w => w.kind)].join('+');
   for (const m of [mesh, hull]) { if (!m) continue; m.frustumCulled = false; m.bind(body.skeleton, body.bindMatrix); group.add(m); }
   group.userData = { tris: I.length / 3, calls: hull ? 2 : 1, dispose() { g.dispose(); tex.dispose(); mat.dispose(); if (group.parent) group.parent.remove(group); } };
   return group;

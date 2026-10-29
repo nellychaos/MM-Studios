@@ -30,9 +30,9 @@
   const SOUVENIR = { // the item spec for cast3d.js; colours come from the worn colour set
     bucket: { kind: 'bucket' }, capback: { kind: 'cap', back: true, badge: false }, headband: { kind: 'headband' }, visor: { kind: 'visor' },
     cap: { kind: 'cap', badge: false }, beanie: { kind: 'beanie' }, scrunchie: { kind: 'scrunchie', ear: 'L' }, wristbands: { kind: 'wristbands' },
-    // the planned opponents' souvenirs (PLANNED below): bandana and headphones are new cast3d.js kinds for the art session; until a kind
-    // exists cast3d builds nothing, so a souvenir is safe to wear before its art lands
-    rf_band: { kind: 'headband', badge: 'RF' }, bandana: { kind: 'bandana' }, gold_visor: { kind: 'visor' }, red_bands: { kind: 'wristbands' }, headphones: { kind: 'headphones' }
+    // the depth cast's souvenirs (PLANNED below; bandana and headphones are cast3d.js kinds of their own). fixed = colour keys that keep
+    // the souvenir's own colour whatever set Scout wears (the gold visor stays gold, the red wristbands red)
+    rf_band: { kind: 'headband', badge: 'RF' }, bandana: { kind: 'bandana' }, gold_visor: { kind: 'visor', fixed: { main: '#E8B64A' } }, red_bands: { kind: 'wristbands', fixed: { main: '#c8202e' } }, headphones: { kind: 'headphones' }
   };
   const CELEBRATE = { // after Scout wins a point: a clip in scout_clips.glb (render3d.js plays it like an opponent's cast reaction)
     leap: { clip: 'celebrate', face: 'happy' }, airsmash: { clip: 'smash', face: 'happy' }, hops: { clip: 'split_step', reps: 3, face: 'happy' },
@@ -42,7 +42,8 @@
   // an event reward: { id, slot, name, text, from: won that event, how }. The celebration and colour ids map in CELEBRATE and COLOURS
   const EV_CEL = { ev_lawnmower: 'shrug', ev_raindelay: 'fist' };
   const ev = (id, slot, name, text, event, eventName) => ({ id, slot, name, text, from: { test: (c, P) => P.count('evwon', event) > 0 }, how: `Win ${eventName.replace(/^The /, 'the ')}, a weekly event` });
-  // planned opponents (DEPTH.md section 4): their souvenirs join the locker once the opponent is in smash/config.js (open() gets the ids)
+  // the depth cast (DEPTH.md section 6): their souvenirs join the locker once the opponent is in smash/config.js (open() gets the ids).
+  // All five are in config.js since 2026-10-29 (branch smash-cast); the list stays the place for the next ones
   const PLANNED = [
     { opp: 'fluffderer', name: 'Roger Fluffderer', souvenir: 'rf_band', item: 'Monogram headband', text: 'RF on the front. Scout says it stands for Really Fluffy.' },
     { opp: 'nadill', name: 'Rafa Nadill', souvenir: 'bandana', item: 'Bandana', text: 'Tied tight. He tugs his shorts after every point.' },
@@ -107,7 +108,7 @@
     { id: 'spotless', name: 'Not a hair out of place', text: 'Win a match with no errors and no double faults.', on: 'match', test: c => c.won && c.st.errors === 0 && c.st.df === 0 },
     { id: 'ace_stack', name: 'Ace stack', text: 'Hit 5 aces in one match.', on: 'match', test: c => c.st.aces >= 5 },
     { id: 'yips', name: 'The yips', text: 'Hit 3 double faults in one game.', on: 'point', secret: true, test: c => c.dfInGame >= 3 },
-    { id: 'full_house', name: 'Full house', text: 'Beat all eight opponents.', on: 'match', test: (c, P) => P.count('beat') >= 8 },
+    { id: 'full_house', name: 'Full house', text: 'Beat eight different opponents.', on: 'match', test: (c, P) => P.count('beat') >= 8 }, // the depth cast made 13: the bar stays 8, so no one loses it
     { id: 'jumbo', name: 'Jumbo Ears', text: 'Win the Chompionships.', on: 'stop', test: c => !!c.champion },
     { id: 'teachers_pet', name: 'Teacher’s pet', text: 'Earn all 24 stars in one tour season.', on: 'stop', test: (c, P) => P.seasonStars(c.season) >= STOPS.length * 3 },
     { id: 'whisperer', name: 'Machine whisperer', text: 'Three stars on every drill.', on: 'drill', test: c => c.drillMax > 0 && c.drillStars >= c.drillMax },
@@ -164,10 +165,12 @@
   // what Scout wears in the 3D view (render3d.js setScout): the items in the worn colours, and the celebration
   function scoutKit(P) {
     const col = COLOURS[P.wearing('colours') || 'brown'] || COLOURS.brown, items = [];
-    for (const sl of ['head', 'wrists']) { const id = P.wearing(sl); if (id && SOUVENIR[id]) items.push(Object.assign({}, SOUVENIR[id], { colours: { main: col.main, trim: col.trim, accent: col.trim, leaf: col.trim } })); }
+    const ids = [];
+    for (const sl of ['head', 'wrists']) { const id = P.wearing(sl); if (id && SOUVENIR[id]) { const { fixed, ...spec } = SOUVENIR[id]; ids.push(id); items.push(Object.assign(spec, { colours: Object.assign({ main: col.main, trim: col.trim, accent: col.trim, leaf: col.trim }, fixed) })); } }
     const cw = EV_CEL[P.wearing('celebrate')] || P.wearing('celebrate'), cel = CELEBRATE[cw] ? cw : 'leap';
-    // the leap is Scout's own reaction on main (render3d.js reactionFor), so it sets nothing: his reactions stay as they were
-    return { key: items.map(i => i.kind + (i.back ? 'b' : '')).join('+') + '/' + (P.wearing('colours') || 'brown') + '/' + cel, items, win: cel === 'leap' ? null : CELEBRATE[cel] };
+    // the leap is Scout's own reaction on main (render3d.js reactionFor), so it sets nothing: his reactions stay as they were.
+    // The key names the souvenirs (two can share a kind: the visor and the gold visor)
+    return { key: ids.join('+') + '/' + (P.wearing('colours') || 'brown') + '/' + cel, items, win: cel === 'leap' ? null : CELEBRATE[cel] };
   }
   // the title under Scout's name (a champion counts their titles)
   function titleOf(P) {

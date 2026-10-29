@@ -24,6 +24,11 @@ Sixes player names come from the `sixes` branch (worktree `~/scout-games-sixes`)
 | Steffi Grass | opponent | Smash | |
 | Andy Furry | opponent | Smash | |
 | Lleyton Chewitt | opponent | Smash | |
+| Roger Fluffderer | opponent | Smash | |
+| Rafa Nadill | opponent | Smash | |
+| Serena Willyams | opponent | Smash | |
+| John McBunroe | opponent | Smash | |
+| Naomi Oatsaka | opponent | Smash | |
 | Cabbagehead Speed MP 100 | racquet | Smash | Cabbagehead |
 | Wilsnout Pro Stalk 97 | racquet | Smash | Wilsnout |
 | Rabbolat Pure Hare-o 100 | racquet | Smash | Rabbolat |
@@ -131,7 +136,7 @@ The series, its fixtures and its titles, from `sixes/prototype/src/progress.js`.
 
 ## Weekly events and planned opponents (DEPTH.md)
 
-The weekly events are in `core/games.js` (events). The planned opponents and bowlers are in `smash/progress.js` and `sixes/prototype/src/progress.js` (PLANNED): their art and their config come later.
+The weekly events are in `core/games.js` (events). The planned bowlers are in `sixes/prototype/src/progress.js` (PLANNED): their art and their config come later. The five planned Smash opponents are built (branch `smash-cast`, 2026-10-29) and listed with the Smash opponents above.
 
 | Name | What | Game | Brand |
 |---|---|---|---|
@@ -141,11 +146,6 @@ The weekly events are in `core/games.js` (events). The planned opponents and bow
 | The Croissant Crawl | weekly event | Smash | |
 | The Heatwave Hustle | weekly event | Smash | |
 | The Rain Delay Rumble | weekly event | Smash | |
-| Roger Fluffderer | planned opponent | Smash | |
-| Rafa Nadill | planned opponent | Smash | |
-| Serena Willyams | planned opponent | Smash | |
-| John McBunroe | planned opponent | Smash | |
-| Naomi Oatsaka | planned opponent | Smash | |
 | The Vicarage Tea Interval | weekly event | Sixes | |
 | The Calypso Slogfest | weekly event | Sixes | |
 | The Monsoon Mayhem | weekly event | Sixes | |

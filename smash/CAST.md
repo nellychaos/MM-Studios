@@ -136,7 +136,7 @@ Reaction fields: `clip`, `rate` (default 1), `reps` (default 1; the last frame h
 
 A reaction can also carry `shout` (text): a speech label above the head while it plays (Lleyton's "C'mon!").
 
-Item kinds in `smash/cast3d.js`: `bucket`, `headband`, `visor`, `cap` (`back: true` worn backwards, `badge: false` no carrot), `beanie`, `wristbands`, `scrunchie` (`ear: 'L'` or `'R'`). Each kind skins to bones of the rig (`head`, `lowerArmTwistL`, `lowerArmTwistR`, `earL0`, `earR0`), so Scout Sixes can use the same module for its bowlers and fielders.
+Item kinds in `smash/cast3d.js`: `bucket`, `headband` (`badge: 'RF'` stitched letters), `visor`, `cap` (`back: true` worn backwards, `badge: false` no carrot), `beanie`, `wristbands`, `scrunchie` (`ear: 'L'` or `'R'`), `sunhat`, and for the depth cast `bandana`, `shorts`, `braids`, `headphones`, `cardigan`. Each kind skins to bones of the rig (`head`, `lowerArmTwistL`, `lowerArmTwistR`, `earL0`, `earR0`), so Scout Sixes can use the same module for its bowlers and fielders.
 
 ## Measured (2026-10-22)
 
@@ -153,6 +153,77 @@ Item kinds in `smash/cast3d.js`: `bucket`, `headband`, `visor`, `cap` (`back: tr
 | "C'mon!" label (Lleyton's win, while it shows) | 2 | 2 | 1 |
 
 Every opponent at all three venues, in a match: desktop 34-36 draw calls a frame (192-243k triangles), phone 32-34 calls (70-87k triangles, LOD1 body). Andy and Lleyton measured after the main merge: desktop 35-36, phone 33-34. The phone tier (touch devices) uses 16 lathe segments, desktop 24. No console errors (the local static server rejects the API POSTs; that is not the game).
+
+## The depth cast (added 2026-10-29, branch `smash-cast`)
+
+The five planned opponents from `DEPTH.md` section 6. Each has a build, a fur colour, one signature item in play and, for two of them, a walk-on item. They are not in the daily pool yet (a dated pool change from a future Monday). Their souvenirs are in the locker (`smash/progress.js` PLANNED): beat the opponent to unlock it.
+
+### Roger Fluffderer (elite, all-court, one-handed backhand)
+
+- **Fur:** fawn. **Build:** 0.98 x 1.03, tall and easy.
+- **Item:** a white headband with RF stitched on the front in navy (plain block letters, not a logo).
+- **Walk-on:** a cream cardigan with a gold-beige hem, cuffs and placket and four buttons, over the headband. It shows before the first point and at the change of ends.
+- **After a point won:** `backhand_slice` as a slow shadow stroke (0.8x), happy. He admires the one-hander.
+- **After an error:** `idle`, poker face. **After your winner:** `idle`, a gracious smile.
+- **Line:** "Makes it look easy. Walks on in a cardigan, wins in a headband."
+
+### Rafa Nadill (elite, lefty topspin grinder)
+
+- **Fur:** tan. **Build:** 1.07 x 1.02, broad.
+- **Left-handed** in the sim (config `hand: -1`) and in the render: the model is drawn mirrored, so the racquet is in his left paw and his forehand is on his left (see "Left-handers" below). Martina Netratilova, the other lefty, now renders left-handed too.
+- **Item:** a purple bandana with a white hem stripe, a knot and two tails at the back, and long white shorts to the knee with a purple hem (one merged mesh).
+- **After every point** (`always: true`): the shorts tug. His free paw goes to the back of the waistband and pulls, twice (`tug: true`, a hand IK pose on top of the reaction clip). Happy after a point won, a poker face after a point lost.
+- **Line:** "Tugs his shorts after every point. Then hits it with more topspin."
+
+### Serena Willyams (elite, power baseliner, big first serve)
+
+- **Fur:** cocoa. **Build:** 1.06 x 1.04, big and strong.
+- **Item:** a gold visor, and beaded braids from under it to the shoulders, each braid with a white and a gold bead (one merged mesh).
+- **After a point won:** `celebrate`, happy. **After an error:** `groan`, slow (0.8x). **After your winner:** `split_step` twice, a sad face: already set for the next one.
+- **Line:** "Serves at the speed of a sports car. Straightens the gold visor first."
+
+### John McBunroe (advanced, serve and volley)
+
+- **Fur:** rosy brown. **Build:** 0.95 x 0.99, wiry. Right-handed (Martina is the lefty serve and volley player).
+- **Item:** a red terry headband with two white stripes.
+- **After an error:** `groan` (1.2x), a sad face, and the speech label "You cannot be serious!" (the label widens for a long line and stays up 2.2 s).
+- **After a point won:** `volley_fh` as a quick shadow volley (1.2x). **After your winner:** `dejected`.
+- **Line:** "Serves, volleys, then argues about it. Every call is a bad call."
+
+### Naomi Oatsaka (advanced, first-strike hitter)
+
+- **Fur:** mauve. **Build:** 0.96 x 1.06, long and tall.
+- **Item:** a white visor with a black underside.
+- **Walk-on:** black headphones with pink cushions over the visor, the band in front of the ears.
+- **After a point won:** `serve` as a shadow serve, poker face. **After an error:** `groan`, slow (0.7x), sad. **After your winner:** `idle`, sad.
+- **Line:** "Hits the first ball hard and the next one harder. The headphones come off at the last moment."
+
+### New data fields
+
+- `cast.walkOn`: an item spec worn only at the walk-on (before the first point of a match and during the change of ends). The renderer builds the main item and a second copy with the walk-on merged in, and shows one of them, so the opponent stays at 2 draw calls.
+- `item.with`: more item specs merged into the same mesh, each with its own colours (Rafa's bandana and shorts, Serena's visor and braids).
+- `item.badge` on a `headband`: stitched letters on a plain band (`'RF'`; the letters R and F are drawn).
+- Reaction `tug: true`: the shorts tug on top of the clip. `cast.always: true`: the cast reaction plays after every point (otherwise half of them).
+- New kinds in `smash/cast3d.js`: `bandana`, `shorts`, `braids`, `headphones`, `cardigan`. The shorts and the cardigan skin to the hips, thighs, spine, chest and arms, so they move with the legs and the body.
+
+### Left-handers
+
+The sim plays a left-hander mirrored (`hand: -1`). The renderer now does the same: before the rig runs, it reflects the contact point, the hand targets and the look target in the player's own side-to-side plane and solves a right-hander against them; after the rig, it reflects the drawn model (holder scale x -1) about that plane. The rig reads world matrices, so it never sees a negative scale. Measured in a bot rally: the contact warp misses by 8 mm at the median for Rafa (12 mm for a right-hander), and the racquet socket sits 0.14 m to the player's left.
+
+### Measured (2026-10-29, desktop, 24 lathe segments)
+
+| Item | Triangles | Draw calls |
+|---|---|---|
+| RF headband (Roger) | 212 | 2 |
+| RF headband and cardigan, the walk-on (Roger) | 1,268 | 2 |
+| bandana and shorts (Rafa) | 1,240 | 2 |
+| gold visor and braids (Serena) | about 1,000 | 2 |
+| red headband (John) | 528 | 2 |
+| white visor (Naomi) | 312 | 2 |
+| white visor and headphones, the walk-on (Naomi) | 816 | 2 |
+| "You cannot be serious!" label (John's error, while it shows) | 2 | 1 |
+
+The merged items (Rafa's, Serena's and both walk-ons) are over the 1,000-triangle guideline for one prop by a little: each is two or three props in one mesh, still 2 draw calls. The phone tier uses 16 segments and fewer braids (5, not 6) and bead facets.
 
 ## How to check
 
