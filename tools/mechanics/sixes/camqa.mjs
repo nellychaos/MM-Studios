@@ -17,7 +17,9 @@
 //   ball      on screen at least 3 px wide while it is in play and in frame
 // --venue <id>: a ground (nets, subcontinent, english, aussie, village, bridgetown). --phone: 375 x 812, touch. --frames <dir>: one frame
 // per situation (0.6 s after the contact) as jpg. --check: exit 1 when a rule breaks.
-// node tools/mechanics/sixes/camqa.mjs [--seconds 180] [--venue aussie] [--phone] [--frames dir] [--check] [--json out.json]
+// --edges: every ball off the line by 0.08 to 0.17 m either side (thin and thick edges, inside and outside), the edges listed with
+// their thinness, side, result and the fielder; the same rules apply to them.
+// node tools/mechanics/sixes/camqa.mjs [--seconds 180] [--venue aussie] [--phone] [--edges] [--frames dir] [--check] [--json out.json]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +34,7 @@ swap("ax = foot === 'back' ? -1 : 0.35, ay = foot === 'back' ? -0.2 : -1,",
 swap("plan = { tick: Math.round(P.cross.tick - Sim.swingDur(C, sp, Sim.batKit(C)) * C.hz), ax, ay, sp };",
   "plan = { tick: Math.round(P.cross.tick - Sim.swingDur(C, sp, Sim.batKit(C)) * C.hz + ((window.__qaR = ((window.__qaR || 11) * 16807) % 2147483647) / 2147483647 * 2 - 1) * 0.07 * C.hz), ax, ay, sp };");
 swap("loft: url.has('demoloft') ? 1 : 0 })", "loft: window.__qaN % 3 === 0 ? 1 : 0 })");
-swap("G.shift = P.cross.x - C.batX - ax * reach;", "G.shift = P.cross.x - C.batX - ax * reach + (window.__qaN % 5 === 2 ? 0.13 : window.__qaN % 5 === 4 ? -0.13 : 0);"); // two balls in five a little off the line: edges and nicks
+swap("G.shift = P.cross.x - C.batX - ax * reach;", argv.includes('--edges') ? "G.shift = P.cross.x - C.batX - ax * reach + [0.08, 0.10, 0.12, 0.14, 0.17, -0.08, -0.11, -0.14][window.__qaN % 8];" : "G.shift = P.cross.x - C.batX - ax * reach + (window.__qaN % 5 === 2 ? 0.13 : window.__qaN % 5 === 4 ? -0.13 : 0);"); // two balls in five a little off the line: edges and nicks
 
 const REC = `(() => { const G = window.__G, E = window.__sixesEnv, cam = window.__CAM, rec = window.__qa = { F: [], balls: [], shots: {} }; let S0 = null, n = -1, lastGo = 0, tHit = null, sample = 0;
   const cv = () => [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], sc = document.createElement('canvas'); sc.width = sc.height = 40; const sg = sc.getContext('2d', { willReadFrequently: true });
@@ -68,7 +70,7 @@ const REC = `(() => { const G = window.__G, E = window.__sixesEnv, cam = window.
   const sit = S => { const how = (S.result && S.result.how) || '', D = S.debug || {}, plan = window.__fieldDir && window.__fieldDir.plan;
     return /SIX/.test(how) ? 'six' : /FOUR/.test(how) ? 'four' : /RUN OUT/.test(how) ? 'run-out' : /CAUGHT/.test(how) ? (D.contact === 'EDGE' ? 'edge caught' : 'catch') : D.contact === 'EDGE' ? 'edge'
       : !S.hit ? (S.d && S.d.variation === 'short' ? 'short ball, no shot' : 'leave or miss') : plan && plan.throwTo ? 'throw' : S.d && S.d.variation === 'short' ? 'short ball' : 'other'; };
-  const info = S => ({ sit: sit(S), how: (S.result && S.result.how) || '', venue: G.venue });
+  const info = S => { const D = S.debug || {}, plan = window.__fieldDir && window.__fieldDir.plan; return { sit: sit(S), how: (S.result && S.result.how) || '', venue: G.venue, contact: D.contact || null, edgeThin: D.edgeThin ?? null, edgeSide: D.edgeSide || null, actor: plan && plan.actor != null ? plan.actor : null, near: plan && plan.edge ? (plan.edge.near || []).length : null }; };
   window.__qaInfo = () => G.S ? info(G.S) : null;
   requestAnimationFrame(tick); return true; })()`;
 
@@ -103,7 +105,8 @@ try {
     for (const r of L) if (r[3] === 1 && r[2] !== 'done' && r[8]) { ballPx.push(r[9]); hidden.push(r[10]); under.push(r[11] ? 1 : 0); if (r[12] != null) contrast.push(r[12]); if (r[16] != null) deltaE.push(r[16]); } });
   const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) : null; }, share = a => a.length ? +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(3) : null;
   if (ballPx.length && q(ballPx, 0) < 3) fails.push(`the ball was ${q(ballPx, 0)} px wide in play (floor 3)`);
-  const res = { venue: venue || 'default', phone, seconds: secs, balls: list.length, situations: sits, ball: { pxMin: q(ballPx, 0), pxP10: q(ballPx, 0.1), pxMed: q(ballPx, 0.5), hiddenShare: share(hidden), underUiShare: share(under), contrastP10: q(contrast, 0.1), contrastMed: q(contrast, 0.5), contrastMin: q(contrast, 0), deltaEP10: q(deltaE, 0.1), deltaEMed: q(deltaE, 0.5), deltaEMin: q(deltaE, 0) },
+  const edges = list.map(([k]) => ({ ball: k, ...Q.balls[k] })).filter(b => b.contact === 'EDGE');
+  const res = { venue: venue || 'default', phone, seconds: secs, balls: list.length, edges, situations: sits, ball: { pxMin: q(ballPx, 0), pxP10: q(ballPx, 0.1), pxMed: q(ballPx, 0.5), hiddenShare: share(hidden), underUiShare: share(under), contrastP10: q(contrast, 0.1), contrastMed: q(contrast, 0.5), contrastMin: q(contrast, 0), deltaEP10: q(deltaE, 0.1), deltaEMed: q(deltaE, 0.5), deltaEMin: q(deltaE, 0) },
     fails: fails.slice(0, 30), failCount: fails.length, pageErrors: ch.page.errors.slice(0, 5) };
   if (framesDir) { fs.mkdirSync(framesDir, { recursive: true }); for (const [k, u] of Object.entries(Q.shots || {})) fs.writeFileSync(path.join(framesDir, `${phone ? 'phone' : 'desktop'}_${venue || 'default'}_${k.replace(/[^a-z]+/g, '-')}.jpg`), Buffer.from(u.split(',')[1], 'base64')); }
   if (jsonAt) fs.writeFileSync(jsonAt, JSON.stringify(res, null, 1));
