@@ -82,6 +82,7 @@ Each regression that Nelson found has one check or more. "Proved" says how the c
 | The non-striker leaves his crease after each shot (500e315) | `nonstriker` | The fix reverted in a scratch tree: fails (4.4 m out of his ground) |
 | The camera stuck overhead after a four (d3f8b74) | `camera` (`--real`); the baselines `sixes-*-boundary` | The fix reverted in a scratch tree: `camera --real` has 8 rule breaks, and the four boundary frames fail |
 | The iOS home-screen black bar (3bfc2d3) | `layout` | The CSS and page fix reverted in a scratch tree: 4 failures |
+| Each game's service worker deleted the other game's offline caches (both games share the mmstudios.games origin) | `unit`: `tools/sw.test.js` runs each sw.js, as written and as the builds stamp it, on one shared cache list | The old sw.js files: 13 of 29 checks fail |
 
 ### Run a check alone
 
