@@ -61,9 +61,11 @@ function recolour(tex, fur, inner) {
 // load once: Scout's full model (LOD1 on phones), LOD1 for the near cast, LOD2 for far fielders, and the clips (one file for all)
 export async function loadRig(base = 'assets/scout/') {
   RIG.touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = f => L.loadAsync(base + f).catch(() => null);
-  const [meta, lod0, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout_lod0.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.mo.glb').then(g => g || get('scout_clips_cricket.glb')).then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips, meshopt-packed first
-  const full = lod0 && clips ? lod0 : await get('scout.glb'); // LOD0 is the full mesh without clips (0.5 MB, not 3 MB); scout.glb only if a file is missing
+  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = f => f ? L.loadAsync(base + f).catch(() => null) : Promise.resolve(null);
+  const [meta, lod0, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get(RIG.touch ? null : 'scout_lod0.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.mo.glb').then(g => g || get('scout_clips_cricket.glb')).then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips, meshopt-packed first
+  // Scout's own mesh: LOD0 on a desktop, LOD1 on a phone (the Smash rule; a phone never downloads LOD0 unless LOD1 is missing).
+  // scout.glb (the mesh with every clip, 3.8 MB) only if a file is missing
+  const main = RIG.touch ? lod1 || await get('scout_lod0.glb') : lod0, full = main && clips ? main : await get('scout.glb');
   if (!full || !meta) throw new Error('Scout model not found at ' + base);
   const anims = (clips || full).animations;
   for (const g of [full, lod1, lod2]) if (g) g.animations = anims; // one version of every clip for the whole cast
