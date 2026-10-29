@@ -103,18 +103,22 @@
     const h0 = d.hist; if (!h0 || h0.length < 2) return null; const h = [h0[0]];
     for (let i = 1; i < h0.length; i++) { const a = h0[i - 1], b = h0[i]; if (b[0] - a[0] > K.gapMs) h.push([b[0] - 16, a[1], a[2]]); h.push(b); }
     const n = h.length - 1, pn = h[n];
+    // speeds between samples at least spanMs apart: with every 120 Hz sample (core/mm-studios-input.js) a pair is 8 ms apart and its
+    // 0.7 px of touch noise doubles the read speed's noise; over 12 ms or more a 120 Hz stream reads like a 60 Hz one, which is unchanged
+    const span = K.spanMs ?? 12, prevAt = i => { let k = i - 1; while (k > 0 && h[i][0] - h[k][0] < span) k--; return k; };
+    const pairV = i => { const a = h[prevAt(i)], b = h[i]; return Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000; };
     const back = t => { let k = n; while (k > 0 && h[k][0] > t) k--; return k; };
     const k0 = back(pn[0] - K.velMs); const dtv = Math.max(4, pn[0] - h[k0][0]), v = Math.hypot(pn[1] - h[k0][1], pn[2] - h[k0][2]) / dtv * 1000;
     if (v < K.vTrig) return null;
     // the flick's start: walk back while the thumb was moving faster than vRest
-    let o0 = n; while (o0 > 0) { const a = h[o0 - 1], b = h[o0], sp = Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000; if (sp < K.vRest) break; o0--; }
+    let o0 = n; while (o0 > 0) { if (pairV(o0) < K.vRest) break; o0--; }
     const po = h[o0], dx = pn[1] - po[1], dy = pn[2] - po[2], len = Math.hypot(dx, dy); if (len < K.minPx) return null;
     // draw to prepare, flick to react: a fast move is a flick only from a thumb that rested (K.restMs) where it began. A line drawn
     // straight after touch-down, or with no pause, is a prepared shot that main.js plays on release, as the Flick scheme does
     let j = o0; while (j > 0 && Math.hypot(h[j - 1][1] - po[1], h[j - 1][2] - po[2]) <= K.restPx) j--;
     if (po[0] - h[j][0] < K.restMs) return null;
     const ddx = po[1] - d.start[0], ddy = po[2] - d.start[1], drawn = Math.hypot(ddx, ddy) >= K.drawPx; // a line drawn before the pause
-    let vPeak = 0; for (let i = o0 + 1; i <= n; i++) { const a = h[i - 1], b = h[i]; vPeak = Math.max(vPeak, Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000); }
+    let vPeak = 0; for (let i = o0 + 1; i <= n; i++) vPeak = Math.max(vPeak, pairV(i));
     const vAvg = len / Math.max(8, pn[0] - po[0]) * 1000; vPeak = Math.min(vPeak, Math.max(v, vAvg) * 1.6); // one fast pair of samples is not the flick's speed
     // the flick's angle on the screen is the shot's angle (0 = up the screen = straight, 90 = right), turned only by where the camera
     // faces (and mirrored if it looks from the other side). Not through the ground projection: its foreshortening and skew bent a

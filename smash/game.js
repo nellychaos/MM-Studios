@@ -522,6 +522,8 @@
       G.charge = null;
     }
   });
+  // the touch stream (core/mm-studios-input.js); without it, one point per event on the handler's clock as before
+  const MI = window.MMStudiosInput || { evTime: () => performance.now(), upTime: () => performance.now(), append: (pts, e, map) => { const t = performance.now(); pts.push(map(e, t)); if (pts.length > 60) pts.shift(); return t; } };
   cv.addEventListener('pointerdown', e => {
     if (G.audio) G.audio.unlock();
     if (e.pointerType === 'touch' && !G.touch) { G.touch = true; TP.enabled = true; document.body.classList.add('touch'); }
@@ -530,9 +532,11 @@
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not capturable (synthetic or already gone): carry on */ }
     if (e.pointerType === 'touch' && TP.id == null && TP.zone(e.clientX, e.clientY, vw(), vh())) { TP.start(e); return; } // left thumb: the pad
     if (G.drag) return; // one swing at a time
-    G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pts: [[performance.now(), e.clientX, e.clientY]] };
+    G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pts: [[MI.evTime(e), e.clientX, e.clientY]] };
   });
-  cv.addEventListener('pointermove', e => { if (e.pointerId === TP.id) { TP.move(e); return; } if (!G.drag || G.drag.id !== e.pointerId) return; G.drag.x = e.clientX; G.drag.y = e.clientY; G.drag.pts.push([performance.now(), e.clientX, e.clientY]); if (G.drag.pts.length > 60) G.drag.pts.shift(); });
+  // every touch sample between frames, each with its own time (core/mm-studios-input.js; phones deliver touch in bursts), kept for 1 s
+  cv.addEventListener('pointermove', e => { if (e.pointerId === TP.id) { TP.move(e); return; } if (!G.drag || G.drag.id !== e.pointerId) return;
+    MI.append(G.drag.pts, e, (c, t) => [t, c.clientX, c.clientY], { keepMs: 1000 }); const L = G.drag.pts[G.drag.pts.length - 1]; G.drag.x = L[1]; G.drag.y = L[2]; });
   cv.addEventListener('pointercancel', e => { if (e.pointerId === TP.id) TP.end(e); else if (G.drag && G.drag.id === e.pointerId) G.drag = null; });
   // swing shape from the drag (coach.js holds the grammar): whip the end up = topspin (harder whip, more spin), stop before release = flat,
   // hook back down at the end = slice (short + hook = drop shot), drag toward yourself = lob. Shift forces slice, Alt flat.
@@ -555,7 +559,7 @@
     if (isServe) {
       if (len < 12 * sc) { push({ type: 'swing', ax: 0, power: 0.3, kind: 'flat' }); return; }
       const ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180))), power = Math.max(0.15, Math.min(1, len / (230 * sc)));
-      const now = performance.now(), recent = D.pts.filter(p => p[0] >= now - 80), flick = recent.length > 1 && recent[0][2] - recent[recent.length - 1][2] > 22 * sc && dy < 0;
+      const now = MI.upTime(D.pts, e), recent = D.pts.filter(p => p[0] >= now - 80), flick = recent.length > 1 && recent[0][2] - recent[recent.length - 1][2] > 22 * sc && dy < 0;
       push({ type: 'swing', ax, power, kind: G.shift ? 'slice' : flick ? 'kick' : 'flat' }); COACH.noteSwipe(D, window.SmashCoach.serveShape(D, sc, G.shift), sc, true); return;
     }
     const sh = dragShape(D, G.shift, e.altKey);

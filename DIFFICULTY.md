@@ -26,6 +26,7 @@ DIFF_ROOT=<a checkout> node tools/difficulty/run.js --json before.json --no-doc 
 | `tools/difficulty/sixes.js` | Sixes: a reaction-limited batter (the `qa_react.js` model) with the default React swing; the guided first match with the Flick drag; the Daily Field played as `replay.js` plays it |
 | `tools/difficulty/curves.js` | The target curves and the measurement for each |
 | `tools/difficulty/check.js`, `run.js` | The quick lock (npm test) and the full report |
+| `core/mm-studios-input.js`, `tools/touch-sim.js`, `tools/touch.test.js` | Touch input: the whole pointer stream with its own times, the phone stream simulator (from Scout Swing) and the shot spread test (section "Touch input") |
 
 ## The bot players
 
@@ -83,6 +84,44 @@ Sixes (`src/ui/firstmatch.js`, 7 steps): footwork, timing, aim, leave, running, 
 - **Sixes Light and Off are close, and Off is very hard.** A median batter loses 2.3 wickets at Light and 2.5 at Off, and even an expert bats out the 12 balls in only 47 percent of Off innings. If you want Light to be a real middle step, its level (0.35) can go up the same way as Hints.
 - **The Smash wide-ball drill is hard below Coach** (a median player 75 percent at Hints, 45 percent at Light and Off). It needs the open stance and the cross-court swipe together.
 - The bot levels are assumptions. One real playtest with a few new players (balls to the first hit, Dailies finished) would calibrate them.
+
+## Touch input (2026-10-29, the Scout Swing lesson)
+
+Phones deliver touch points in bursts: the digitiser samples at 60 to 240 Hz, and the page gets one pointermove per display frame. Both games read one point per pointermove and stamped it with `performance.now()` in the handler. Scout Swing found that this alone gave up to 7.7 percent spread on a flick. Now both games read every sample with its own event time (`core/mm-studios-input.js`; without `getCoalescedEvents`, the event itself with its own time stamp), and keep the drag for a time span (Smash 1 s, Sixes 0.8 s), not a count. The swipe grammar is the same.
+
+`node tools/touch.test.js` (in `npm test`) plays each Smash swipe (the drill coach's ideal swipes, a slice and a lob, at phone size) and each Sixes drag and React flick through `tools/touch-sim.js`: 120 seeded phone streams each, at a 60 and a 120 Hz digitiser, with the player's own 4 percent repeatability, 0.7 px of touch noise and the odd spurious sample. It reads them as the game does and checks the spread against limits set from these measurements. `--table` prints this table. Three numbers = before (one point per frame, handler time) / fallback (no coalesced events) / after (every sample); the worst of 60 and 120 Hz.
+
+| Input | Gesture | Right shot (before / fallback / after) | Power spread | Aim sd (deg) | Timing sd (ms) |
+|---|---|---|---|---|---|
+| Smash swipe | rally | 98% / 98% / 98% | 8% / 8% / 8% | 0.8 / 0.8 / 0.8 | - |
+| Smash swipe | high | 98% / 98% / 98% | 8% / 8% / 8% | 0.8 / 0.8 / 0.8 | - |
+| Smash swipe | short | 98% / 98% / 98% | 4% / 4% / 4% | 0.7 / 0.7 / 0.7 | - |
+| Smash swipe | low | 99% / 99% / 99% | 8% / 8% / 8% | 0.8 / 0.8 / 0.8 | - |
+| Smash swipe | wide | 95% / 95% / 95% | 7% / 7% / 7% | 0.8 / 0.8 / 0.8 | - |
+| Smash swipe | net | 95% / 95% / 95% | 5% / 5% / 5% | 1.3 / 1.3 / 1.3 | - |
+| Smash swipe | drop | 100% / 100% / 100% | 6% / 6% / 6% | 2.1 / 2.1 / 2.1 | - |
+| Smash swipe | serve | 100% / 100% / 100% | 5% / 5% / 5% | 0.8 / 0.8 / 0.8 | - |
+| Smash swipe | kick | 98% / 98% / 98% | 8% / 8% / 8% | 0.8 / 0.8 / 0.8 | - |
+| Smash swipe | slice | 100% / 100% / 100% | 5% / 5% / 5% | 0.7 / 0.7 / 0.7 | - |
+| Smash swipe | lob | 100% / 100% / 100% | 6% / 6% / 6% | 0.7 / 0.7 / 0.7 | - |
+| Sixes drag (Flick) | straight | 100% / 100% / 100% | 4% / 5% / 5% | 0.0 / 0.0 / 0.0 | 4.6 / 0.0 / 0.0 |
+| Sixes drag (Flick) | cover | 100% / 100% / 100% | 4% / 5% / 5% | 0.3 / 0.3 / 0.3 | 4.6 / 0.0 / 0.0 |
+| Sixes drag (Flick) | pull | 100% / 100% / 100% | 5% / 5% / 5% | 0.0 / 0.0 / 0.0 | 4.9 / 0.0 / 0.0 |
+| Sixes drag (Flick) | cut | 100% / 100% / 100% | 5% / 5% / 5% | 0.0 / 0.0 / 0.0 | 4.9 / 0.0 / 0.0 |
+| Sixes drag (Flick) | hook | 100% / 100% / 100% | 5% / 5% / 5% | 0.6 / 0.6 / 0.6 | 4.9 / 0.0 / 0.0 |
+| Sixes flick (React) | drive | 100% / 100% / 100% | 13% / 12% / 13% | 0.3 / 0.3 / 0.3 | 5.1 / 4.5 / 1.8 |
+| Sixes flick (React) | cut | 100% / 100% / 100% | 12% / 11% / 12% | 0.8 / 0.8 / 0.8 | 5.3 / 4.8 / 1.9 |
+| Sixes flick (React) | pull | 99% / 99% / 99% | 13% / 13% / 13% | 0.0 / 0.0 / 0.0 | 5.1 / 4.5 / 1.7 |
+| Sixes flick (React) | hook | 99% / 99% / 99% | 13% / 11% / 12% | 0.8 / 0.8 / 0.8 | 5.1 / 4.3 / 1.5 |
+| Sixes flick (React) | block | 86% / 92% / 87% | 0% / 0% / 0% | 0.0 / 0.0 / 0.0 | 6.3 / 5.6 / 3.6 |
+
+What the table says:
+- **Smash reads the same before and after.** Its grammar uses the swipe's shape and the ratio of its speeds, so the bursts did not move it. The spreads that are left are the player's own and the lift falling between two 60 Hz samples. The drop shot's ideal swipe is read as a drop every time, and the volley swipe as a punch (95 percent). So the drop and the volley were hard because of the shot (the difficulty tables above), not the touch reading.
+- **Sixes Flick drag: the release time spread falls from about 5 ms to 0.** Sixes times each swing from its own clock time (main.js `send` at: the mechanics X5 fix), so the release now lands on the tick of the real lift. The read power spread rises from 4 to 5 percent: every sample shows the real end of the drag.
+- **Sixes React flick: the flick's start (which back-dates the swing) is found to 1.5 to 1.9 ms, was about 5 ms.** With every sample, two neighbouring 120 Hz samples are only 8 ms apart, and their touch noise made the read speed jumpy (6 ms spread, and a spurious pair could turn a block into a drive). `shotinput.js reactFlick` now reads speeds over at least 12 ms (`C.react.spanMs`): a 120 Hz stream reads like a 60 Hz one, and 60 Hz reads as before.
+- **The React block is a narrow band:** a push between 450 and 750 px/s (`C.react` vTrig, blockVMax). A gentle push in the middle of it is read as a block 86 to 93 percent of the time, before and after. Worth a look on real thumbs.
+- The difficulty curves do not move: the bots play the sims directly. `tools/difficulty/check.js` passes unchanged.
+- Not changed: Smash still applies a swing on the first tick of the next frame (MECHANICS.md S6, about 10 ms early at 60 fps). With the event times now in the drag list, the S6 fix (stamp the swing with the release's own time, as Sixes does) is one step; it changes the timing feel, so it is a decision for Nelson.
 
 ## Measured
 
