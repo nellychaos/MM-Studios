@@ -10,6 +10,7 @@ import { buildRacquet, ballFor, ballMaterial, spinBall, racquetHeroCanvas } from
 import { buildCastItem } from './cast3d.js';
 
 const R = { ready: false, failed: false, error: null };
+const BALL_FLOOR_PX = 4; // the least the ball is ever drawn across on screen (px); BALL.minPx (6) is the soft floor's aim
 window.SmashR3 = R;
 window.SmashKit = { racquetHeroCanvas }; // the kit menu picture (game.js draws it when the 3D renderer is loaded)
 const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
@@ -543,6 +544,6 @@ R.render = st => {
   for (const q of Q) { if (n >= 80) break; pp.setXYZ(n, q.x, q.z, -q.y); const c = q.col.split(',').map(v => +v / 255); pc.setXYZ(n, c[0], c[1], c[2]); n++; }
   parts.geometry.setDrawRange(0, n); pp.needsUpdate = pc.needsUpdate = true;
   { const on = showBall && playerBlocks(camera.position, ball.position); for (const m of xrayMeshes) m.visible = on; R.xrayOn = on; } // the x-ray only behind a player (R.xrayOn: scripted checks)
-  ballDeco.setResolution(W * dpr, H * dpr); if (showBall) ball.scale.multiplyScalar(ballMinSize(ball, camera, H, undefined, { soft: true })); // the soft floor (STYLE.md 3.1): a far ball stays visible but still grows as it comes closer
+  ballDeco.setResolution(W * dpr, H * dpr); if (showBall) { const kH = ballMinSize(ball, camera, H); ball.scale.multiplyScalar(Math.max(Math.sqrt(kH), kH * BALL_FLOOR_PX / 6)); } // the soft floor (STYLE.md 3.1): a far ball stays visible but still grows; never under BALL_FLOOR_PX (a phone's Broadcast view drew it 2.4 px wide, camera QA 2026-10-29) as it comes closer
   renderer.render(scene, camera);
 };

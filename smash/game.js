@@ -674,12 +674,16 @@
 
   // ---------- camera ----------
   const CAMS = [
-    { name: 'Broadcast', pos: () => Cam.broadcast(K).pos, tgt: () => Cam.broadcast(K).tgt, fov: Cam.broadcast(K).fov }, // camera.js: the guided match tests its layout on this view
+    { name: 'Broadcast', pos: () => Cam.broadcast(K).pos, tgt: () => { const t = Cam.broadcast(K).tgt.slice(); t[1] -= deepNear(); return t; }, fov: Cam.broadcast(K).fov }, /* camera.js: the guided match tests its layout on this view; it tilts down only while the near player is deep (deepNear) */
     { name: 'Follow', pos: () => { const H = G.S.pl.H; return [H.x * (G.camAsp < 1 ? 0.85 : 0.55), H.y - 6.5, 3.4]; }, /* a tall screen follows him across more (he left its narrow frame in 28 percent of a rally) */ tgt: () => { const H = G.S.pl.H; return [H.x * 0.25, H.y + 15, 0.4]; }, fov: 58 },
     { name: 'Low', pos: () => [0, -K.L - 11.5, 2.9], tgt: () => [0, 5, 0.9], fov: 58 }, // 6 m further back: Scout was out of frame in 40 percent of a rally (56 in a lob) behind his baseline
     { name: 'Side', pos: () => [31, 0, 7.5], tgt: () => [0, 0, 0.6], fov: 46 }, // further out: a player deep behind a baseline on the near side left the frame
     { name: 'Top', pos: () => [0, -0.01, 44], tgt: () => [0, 0, 0], fov: 52, up: [0, 1, 0] } // wider: players behind the baselines were out of frame in 27 percent of a rally
   ];
+  // the near player more than 1 m behind his baseline (a clay moonballer stands 6 m back): the Broadcast view aims 1.5 m nearer per metre, eased
+  // over 0.6 s, so his feet stay in frame (camera QA 2026-10-29: Scout was out of frame in 40 percent of a clay rally)
+  function deepNear() { const S = G.S, now = performance.now(), b = G.bDeep || (G.bDeep = { v: 0, t: now }); const y = S ? Math.min(S.pl.H.y, S.pl.O.y) : 0, d = 1.5 * Math.max(0, -y - K.L - 1); /* 6 m back: the aim 7.7 m nearer, 8 deg lower; the far player's head stays in frame */
+    b.v += (d - b.v) * (1 - Math.exp(-Math.min(0.1, Math.max(0, now - b.t) / 1000) / 0.6)); b.t = now; return b.v; }
   let V = null;
   function setCam(W, H) {
     G.camAsp = W / H; const c = CAMS[G.cam], up = c.up || [0, 0, 1], th = G.orbit, ro = q => [q[0] * Math.cos(th) - q[1] * Math.sin(th), q[0] * Math.sin(th) + q[1] * Math.cos(th), q[2]];

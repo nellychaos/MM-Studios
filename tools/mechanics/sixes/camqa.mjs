@@ -1,6 +1,7 @@
 // Sixes camera and ball readability QA (Nelson's polish batch, item 7). The demo innings in the game's own page (a throwaway headless
 // Chrome) with the demo bot changed so every situation comes up: the aim goes round the wicket (0, 40, 90, 135, -45, -90, -135, 165 deg
-// from straight), every third ball is lofted, the swing is up to 70 ms early or late (edges and nicks), and every fourth ball the bot
+// from straight), every third ball is lofted, the swing is up to 70 ms early or late, two balls in five are 0.13 m off the line (edges
+// and nicks), and every fourth ball the bot
 // keeps calling runs (run-outs, throws). Each frame, through the game's own projection (main.js proj) and the ball mesh:
 //   the ball in frame (2 percent margin), its size on screen (px), hidden behind a player (a nearer cast member's box covers it), under
 //   the UI (the HUD's drawn rects; 'drag', the swing's invisible input zone round the batter, does not count), and its contrast against the ground round it (sampled from the canvas: the WCAG luminance ratio and the
@@ -31,6 +32,7 @@ swap("ax = foot === 'back' ? -1 : 0.35, ay = foot === 'back' ? -0.2 : -1,",
 swap("plan = { tick: Math.round(P.cross.tick - Sim.swingDur(C, sp, Sim.batKit(C)) * C.hz), ax, ay, sp };",
   "plan = { tick: Math.round(P.cross.tick - Sim.swingDur(C, sp, Sim.batKit(C)) * C.hz + ((window.__qaR = ((window.__qaR || 11) * 16807) % 2147483647) / 2147483647 * 2 - 1) * 0.07 * C.hz), ax, ay, sp };");
 swap("loft: url.has('demoloft') ? 1 : 0 })", "loft: window.__qaN % 3 === 0 ? 1 : 0 })");
+swap("G.shift = P.cross.x - C.batX - ax * reach;", "G.shift = P.cross.x - C.batX - ax * reach + (window.__qaN % 5 === 2 ? 0.13 : window.__qaN % 5 === 4 ? -0.13 : 0);"); // two balls in five a little off the line: edges and nicks
 
 const REC = `(() => { const G = window.__G, E = window.__sixesEnv, cam = window.__CAM, rec = window.__qa = { F: [], balls: [], shots: {} }; let S0 = null, n = -1, lastGo = 0, tHit = null, sample = 0;
   const cv = () => [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], sc = document.createElement('canvas'); sc.width = sc.height = 40; const sg = sc.getContext('2d', { willReadFrequently: true });

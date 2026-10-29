@@ -22,11 +22,13 @@ const REC = `(() => { const G = window.__smash, R3 = window.SmashR3, rec = windo
   const lab = (r, g, b) => { const f = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }, R = f(r), G2 = f(g), B2 = f(b), X = (R * 0.4124 + G2 * 0.3576 + B2 * 0.1805) / 0.95047, Y = R * 0.2126 + G2 * 0.7152 + B2 * 0.0722, Z = (R * 0.0193 + G2 * 0.1192 + B2 * 0.9505) / 1.08883, h = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116); return [116 * h(Y) - 16, 500 * (h(X) - h(Y)), 200 * (h(Y) - h(Z))]; };
   R3.render = st => { orig(st); const S = st.S; if (!S || rec.length > 60000) return; const W = innerWidth, H = innerHeight, m = 0.03;
     const pr = (x, y, z) => { const p = G.api.proj(x, y, z); return p ? [p[0], p[1], p[2]] : null; }, inF = (p, mm = m) => !!p && p[0] > W * mm && p[0] < W * (1 - mm) && p[1] > H * mm && p[1] < H * (1 - mm);
-    const pl = w => { const P = S.pl[w]; return inF(pr(P.x - 0.5, P.y, 0)) && inF(pr(P.x + 0.5, P.y, 0)) && inF(pr(P.x, P.y, 2.2)); };
+    const pl = w => { const P = S.pl[w], q = [pr(P.x - 0.5, P.y, 0), pr(P.x + 0.5, P.y, 0), pr(P.x, P.y, 2.2)], ok = q.every(p => inF(p));
+      if (!ok && (window.__qaOut = window.__qaOut || []).length < 300) window.__qaOut.push([w, +P.x.toFixed(1), +P.y.toFixed(1), q.map(p => !p ? 'behind' : p[0] < W * m ? 'left' : p[0] > W * (1 - m) ? 'right' : p[1] < H * m ? 'top' : p[1] > H * (1 - m) ? 'bottom' : '').filter(Boolean).join(','), G.ends, !!G.endsAnim, S.phase]);
+      return ok; };
     const B = S.ball, play = (S.phase === 'play' || S.phase === 'toss') && B, ls = S.lastShot || {};
     const k = G.endsAnim ? 'change of ends' : !play ? null : S.phase === 'toss' || S.serving ? 'serve' : B.z > 4 ? 'lob' : ls.kind === 'smash' ? 'smash' : ls.kind === 'drop' ? 'drop shot'
       : Math.abs(B.x) > K.W && B.z < 1.5 ? 'wide ball' : Math.abs(S.pl.H.y) < 5 || Math.abs(S.pl.O.y) < 5 ? 'net play' : 'rally';
-    const c = st.cam, cut = lastEye && Math.hypot(c.p[0] - lastEye[0], c.p[1] - lastEye[1], c.p[2] - lastEye[2]) > Math.max(4, 0.15 * Math.hypot(c.t[0] - c.p[0], c.t[1] - c.p[1], c.t[2] - c.p[2])); lastEye = c.p.slice();
+    const c = st.cam, cut = lastEye && G.ends === rec.ends && Math.hypot(c.p[0] - lastEye[0], c.p[1] - lastEye[1], c.p[2] - lastEye[2]) > Math.max(4, 0.15 * Math.hypot(c.t[0] - c.p[0], c.t[1] - c.p[1], c.t[2] - c.p[2])); lastEye = c.p.slice(); rec.ends = G.ends; /* the ends flip moves the eye to the other end with the court: not a cut */
     let bp = null, px = 0, hid = 0, ui = 0, de = null; if (play) { bp = pr(B.x, B.y, Math.max(0.03, B.z)); const bm = R3.ballMesh;
       if (bp) { const f = (H / 2) / Math.tan(c.fov * Math.PI / 360); px = bm ? 2 * 0.052 * bm.scale.x * f / bp[2] : 0; } /* c.fov: the game's view fov (a tall screen's widened one) */
       if (bp && inF(bp, 0)) { const el = document.elementFromPoint(bp[0], bp[1]); if (el && el.tagName !== 'CANVAS' && getComputedStyle(el).pointerEvents !== 'none') ui = 1; }
@@ -36,7 +38,7 @@ const REC = `(() => { const G = window.__smash, R3 = window.SmashR3, rec = windo
           for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) { const dd = Math.hypot(x - 20, y - 20) / q, inA = dd <= R0, inO = dd >= O0 && dd <= O1, inG = dd >= R1 && dd <= R2; if (!inA && !inO && !inG) continue; const i = (y * 40 + x) * 4, L = lab(d[i], d[i + 1], d[i + 2]);
             if (inA) { na++; for (let j = 0; j < 3; j++) a[j] += L[j]; } if (inO) { no++; for (let j = 0; j < 3; j++) o[j] += L[j]; } if (inG) { ng++; for (let j = 0; j < 3; j++) g[j] += L[j]; } }
           if (na && ng) { const dA = Math.hypot(...a.map((v, j) => v / na - g[j] / ng)), dO = no ? Math.hypot(...o.map((v, j) => v / no - g[j] / ng)) : 0; de = +Math.max(dA, dO).toFixed(1); } } catch (e) { de = null; } } }
-    rec.push([performance.now() / 1000, k, bp ? (inF(bp) ? 1 : 0) : null, pl('H') ? 1 : 0, pl('O') ? 1 : 0, Math.atan2(c.t[0] - c.p[0], c.t[1] - c.p[1]) * 57.3, cut ? 1 : 0, +px.toFixed(2), hid, ui, de, G.cur && G.cur.surface]); };
+    rec.push([performance.now() / 1000, k, bp ? (inF(bp) ? 1 : 0) : null, pl('H') ? 1 : 0, pl('O') ? 1 : 0, Math.atan2(c.t[0] - c.p[0], c.t[1] - c.p[1]) * 57.3 + 180 * (G.ends || 0), /* the yaw as drawn: after the change of ends the court is turned */ cut ? 1 : 0, +px.toFixed(2), hid, ui, de, G.cur && G.cur.surface]); };
   return true; })()`;
 
 const srv = await serve(ROOT, {}), ch = await launch();
@@ -57,6 +59,7 @@ try {
   for (const [k, s] of Object.entries(sit)) { if (k === 'change of ends') continue; if (s.ballOut > 0.03) fails.push(`${k}: the ball out of frame ${Math.round(100 * s.ballOut)} percent`); if (s.scoutOut > 0.05) fails.push(`${k}: Scout out of frame ${Math.round(100 * s.scoutOut)} percent`); if (s.oppOut > 0.05) fails.push(`${k}: the opponent out of frame ${Math.round(100 * s.oppOut)} percent`); }
   if (px.length && q(px, 0) < 3) fails.push(`the ball was ${q(px, 0)} px wide (floor 3)`); if (snaps) fails.push(`${snaps} cuts outside the change of ends`); if (worstTurn > 60) fails.push(`the view turned ${Math.round(worstTurn)} deg within 0.5 s`);
   const res = { cam: camI, phone, surface: surface || 'default', seconds: secs, situations: sit, ball: { pxMin: q(px, 0), pxP10: q(px, 0.1), pxMed: q(px, 0.5), deltaEMin: q(des, 0), deltaEP10: q(des, 0.1), deltaEMed: q(des, 0.5) }, worstTurnDeg: Math.round(worstTurn), changeOfEndsTurnDeg: Math.round(endsTurn), fails, pageErrors: ch.page.errors.slice(0, 3) };
+  res.outOfFrame = await ch.page.eval('window.__qaOut || []');
   if (jsonAt) fs.writeFileSync(jsonAt, JSON.stringify(res, null, 1));
   console.log(JSON.stringify(res, null, 1));
   if (argv.includes('--check')) { const bad = fails.length || res.pageErrors.length; console.log(bad ? `FAIL Smash camera QA (cam ${camI}${phone ? ', phone' : ''}): ${fails.length} rule breaks` : `PASS Smash camera QA (cam ${camI}${phone ? ', phone' : ''})`); process.exitCode = bad ? 1 : 0; }
