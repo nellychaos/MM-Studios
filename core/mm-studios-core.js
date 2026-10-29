@@ -127,6 +127,7 @@
       if (!doFetch) throw Object.assign(new Error('offline'), { status: 0, code: 'offline' });
       const p = readJSON(be, KEY.player, null), headers = { 'content-type': 'application/json' };
       if (p && p.token && !(opt && opt.anon)) headers.authorization = 'Bearer ' + p.token;
+      if (o.headers) Object.assign(headers, typeof o.headers === 'function' ? o.headers() : o.headers); // tests: a cookie jar
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), timeoutMs);
       let res; try { res = await doFetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl && ctl.signal }); }
       catch (e) { throw Object.assign(new Error('offline'), { status: 0, code: 'offline' }); } finally { if (timer) clearTimeout(timer); }
@@ -138,6 +139,10 @@
     };
     conn.identity = identity(conn);
     conn.social = social(conn);
+    // the platform account and share kit (core/mm-studios-account.js), when the page loads it
+    const Acc = typeof module !== 'undefined' ? require('./mm-studios-account.js') : root.MMStudiosAccount;
+    if (Acc) conn.account = Acc.account(conn);
+    API.lastConn = conn; // the UI finishes a sign-in that comes back to the page with this connection
     return conn;
   }
 

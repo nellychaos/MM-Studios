@@ -491,3 +491,9 @@ html[data-mms-contrast='high'] { --mms-ink-3: var(--mms-ink-2); --mms-line: rgba
    bottom, a strip of canvas showed under the tab bar, and nothing below 812 pt painted. A root taller by the top inset gives the full
    screen back (innerHeight 874, verified in the Simulator); the safe areas then pad the Dynamic Island and the home indicator */
 html.mms-app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
+
+/* sign-in buttons (core/mm-studios-ui.js signinPlate): the providers' own colours, our shape */
+.mms-signin { gap: 10px; font: 600 15px/1 var(--mms-font-ui); }
+.mms-signin--apple { background: #000; color: #fff; border: 1px solid rgba(255, 255, 255, 0.28); }
+.mms-signin--google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.mms-signin .mms-icon { width: 18px; height: 18px; }

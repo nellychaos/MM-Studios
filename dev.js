@@ -27,7 +27,12 @@ function serveStatic(req, res) {
 }
 
 function server() {
-  return http.createServer((req, res) => (req.url.startsWith('/api/v1') ? handle(req, res) : serveStatic(req, res)));
+  return http.createServer((req, res) => {
+    // a challenge link (/<game>/c/<id>): the preview page from the API, the same rewrite as vercel.json
+    const c = /^\/(smash|sixes|swing)\/c\/([A-Za-z0-9]{8})\/?(\?.*)?$/.exec(req.url);
+    if (c) { req.url = `/api/v1/challenges/${c[2]}/page`; return handle(req, res); }
+    return req.url.startsWith('/api/v1') ? handle(req, res) : serveStatic(req, res);
+  });
 }
 if (require.main === module) server().listen(PORT, () => console.log(`MM Studios dev: http://localhost:${PORT}/  (database ${process.env.DATABASE_URL})`));
 module.exports = { server };

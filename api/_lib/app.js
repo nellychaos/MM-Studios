@@ -22,15 +22,20 @@ const today = () => Core.dateKey();
 const gameOf = id => { if (!Games.GAMES[id]) throw new HttpError(404, 'unknown_game', 'No game called ' + id); return Games.GAMES[id]; };
 const name = r => r.handle || 'Guest ' + String(r.friend_code || '').slice(0, 4);
 
+const tokenOf = req => /^Bearer ([0-9a-f-]{36})\.([A-Za-z0-9_-]{20,})$/.exec(req.headers.authorization || '');
+const tokenHash = req => { const m = tokenOf(req); return m ? sha(m[2]) : null; };
 async function auth(req, required) {
-  const h = req.headers.authorization || '', m = /^Bearer ([0-9a-f-]{36})\.([A-Za-z0-9_-]{20,})$/.exec(h);
+  const m = tokenOf(req);
   if (!m) { if (required) throw new HttpError(401, 'no_token', 'Sign-in token missing'); return null; }
-  const p = await db.one('update players set seen_at = now() where id = $1 and token_hash = $2 returning *', [m[1], sha(m[2])]);
+  let p = await db.one('update players set seen_at = now() where id = $1 and token_hash = $2 and merged_into is null returning *', [m[1], sha(m[2])]);
+  // another device of a signed-in player, or a guest that merged into one: its token is a session (api/_lib/accounts.js)
+  if (!p) { const s = await db.one('update sessions set last_seen = now() where token_hash = $1 and revoked_at is null returning player_id', [sha(m[2])]);
+    if (s) p = await db.one('update players set seen_at = now() where id = $1 and merged_into is null returning *', [s.player_id]); }
   if (!p && required) throw new HttpError(401, 'bad_token', 'This device is not known. Start again.');
   if (p && p.flags.includes('banned')) throw new HttpError(403, 'banned', 'This player is blocked');
   return p;
 }
-const meOut = p => ({ id: p.id, handle: p.handle, friendCode: p.friend_code, createdAt: p.created_at });
+const meOut = p => ({ id: p.id, handle: p.handle, friendCode: p.friend_code, createdAt: p.created_at, signedIn: !!p.auth_user_id });
 // attempts left open past the limit close as they stood (decided 2026-10-21)
 const closeStale = () => db.query(`update attempts set status = 'abandoned', submitted_at = now(),
     record = coalesce(record, '{}'::jsonb) || jsonb_build_object('abandoned', true, 'key', to_char(day, 'YYYY-MM-DD')),
@@ -303,8 +308,13 @@ async function removeFriend(p, cd) {
   return { ok: true };
 }
 
+// ---- the platform account, sync, challenges and shares (api/_lib/accounts.js); the sign-in itself is Better Auth (api/_lib/auth.js) ----
+const AuthLib = require('./auth.js');
+const Accounts = require('./accounts.js')({ HttpError, bad, sha, code, gameOf, meOut, name, auth, tokenHash, replay: REPLAY });
+
 // ---- routing ----
 const ROUTES = [
+  ...Accounts.routes,
   ['GET', /^health$/, async () => ({ ok: true, today: today(), version: Core.VERSION, games: Games.list().map(g => g.id) })],
   ['POST', /^players$/, () => newPlayer()],
   ['GET', /^players\/me$/, async (q) => meOut(await auth(q.req, true))],
@@ -312,7 +322,6 @@ const ROUTES = [
     try { return meOut(await db.one('update players set handle = $2, handle_lc = $3 where id = $1 returning *', [p.id, h, h.toLowerCase()])); }
     catch (e) { if (e.code === '23505') throw new HttpError(409, 'handle_taken', 'That name is taken'); throw e; } }],
   ['POST', /^players\/me\/recovery$/, async (q) => recoveryCode(await auth(q.req, true))],
-  ['DELETE', /^players\/me$/, async (q) => { const p = await auth(q.req, true); await db.query('delete from players where id = $1', [p.id]); return { ok: true }; }],
   ['POST', /^recover$/, (q) => recover(q.body)],
   ['GET', /^me$/, async (q) => me(await auth(q.req, true))],
   ['GET', /^daily\/([a-z]+)$/, async (q, m) => dailyInfo(await auth(q.req, false), m[1], q.query.key)],
@@ -339,7 +348,7 @@ function cors(req, res) {
   const origin = req.headers.origin, allow = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (origin && allow.includes(origin)) {
     res.setHeader('access-control-allow-origin', origin); res.setHeader('vary', 'origin');
-    res.setHeader('access-control-allow-headers', 'content-type, authorization'); res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('access-control-allow-headers', 'content-type, authorization'); res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   }
 }
 async function readBody(req) {
@@ -357,6 +366,14 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x'), query = Object.assign(Object.fromEntries(url.searchParams), req.query || {});
   let path = query.path != null ? [].concat(query.path).join('/') : url.pathname.replace(/^\/api\/v1\/?/, ''); path = path.replace(/^\/+|\/+$/g, ''); delete query.path;
   try {
+    if (/^auth\//.test(path)) return await AuthLib.handler(req, res, path.slice(5), query); // Better Auth reads its own body (Apple posts a form)
+    let m;
+    if (req.method === 'GET' && (m = /^challenges\/([A-Za-z0-9]{8})\/og\.png$/.exec(path))) {
+      const img = await Accounts.challengeImage(m[1]); res.statusCode = 200; res.setHeader('content-type', 'image/png'); res.setHeader('cache-control', 'public, max-age=86400, immutable'); return res.end(img);
+    }
+    if (req.method === 'GET' && (m = /^challenges\/([A-Za-z0-9]{8})\/page$/.exec(path))) {
+      const pg = await Accounts.challengePage(req, m[1]); res.statusCode = 200; res.setHeader('content-type', 'text/html; charset=utf-8'); res.setHeader('cache-control', 'public, max-age=300'); return res.end(pg.html);
+    }
     for (const [method, re, fn] of ROUTES) { const m = re.exec(path); if (m && method === req.method) return send(res, 200, await fn({ req, query, body: method === 'GET' ? {} : await readBody(req) }, m)); }
     throw new HttpError(404, 'not_found', 'No such route: ' + req.method + ' /' + path);
   } catch (e) {
@@ -365,4 +382,4 @@ async function handle(req, res) {
   }
 }
 
-module.exports = { handle, HttpError };
+module.exports = { handle, HttpError, Accounts };

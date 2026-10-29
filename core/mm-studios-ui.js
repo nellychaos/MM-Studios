@@ -67,9 +67,11 @@
           <div class="mms-plate mms-spread"><div><p class="mms-kicker">Name</p><p class="mms-h3">${esc(conn.identity.name())}</p></div><button class="mms-btn mms-btn--sm" data-name>${p.handle ? 'Change' : 'Pick a name'}</button></div>
           <div class="mms-plate"><p class="mms-kicker">Friends</p><p class="mms-p mms-small">Send your link. Anyone who opens it becomes your friend, and you see each other on the Friends board.</p>
             <div class="mms-row" style="margin-top:12px"><span class="mms-chip">Code ${esc(p.friendCode)}</span><button class="mms-btn mms-btn--sm" data-invite>Copy my link</button></div></div>
-          <div class="mms-plate"><p class="mms-kicker">Another phone or browser</p><p class="mms-p mms-small">Your player lives on this device. A recovery code moves it, with your streaks and results.</p>
+          <div class="mms-plate mms-plate--accent" data-acct><p class="mms-kicker">Save your player</p><p class="mms-p mms-small">Checking sign-in...</p></div>
+          <div class="mms-plate"><p class="mms-kicker">Recovery code</p><p class="mms-p mms-small">${p.signedIn ? 'A spare way back in, if you lose your sign-in.' : 'Your player lives on this device. A recovery code moves it, with your streaks and results.'}</p>
             <div data-code></div><div class="mms-row" style="margin-top:12px"><button class="mms-btn mms-btn--sm" data-show>Show my recovery code</button><button class="mms-btn mms-btn--sm" data-use>I have a code</button></div></div>
-          <p class="mms-hint">We store your name, your results, the clubs you join and a random player id. No email, no phone number. <button class="mms-link" data-del>Delete my player</button></p>`;
+          <p class="mms-hint">${p.signedIn ? 'We store your name, your results, the clubs you join, a random player id and how you sign in. We never post for you.' : 'We store your name, your results, the clubs you join and a random player id. No email, no phone number.'} <button class="mms-link" data-export>Download my data</button>${DOT}<button class="mms-link" data-del>Delete my player</button></p>`;
+        if (conn.account) signinPlate(conn, b.querySelector('[data-acct]'), { onChange: () => { draw(); if (o.onChange) o.onChange(); }, returnTo: o.returnTo }); else b.querySelector('[data-acct]').remove();
       };
       draw();
       on(b, '[data-name]', 'click', async () => { await askHandle(conn); draw(); if (o.onChange) o.onChange(); });
@@ -80,9 +82,100 @@
         b.querySelector('#mms-rc').focus();
       });
       on(b, '[data-recover]', 'click', async () => { const err = b.querySelector('[data-err="mms-rc"]'); try { const p = await conn.identity.recover(b.querySelector('#mms-rc').value); toast('Welcome back, ' + (p.handle || 'player')); draw(); if (o.onChange) o.onChange(); } catch (e) { err.textContent = e.message; } });
+      on(b, '[data-export]', 'click', async () => { try { const d = await conn.account.exportData(); const a = doc.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'mm-studios-player.json'; a.click(); } catch (err) { toast(err.message); } });
       on(b, '[data-del]', 'click', async (e, t) => {
         if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Tap again to delete your player and results'; return; }
         try { await conn.identity.remove(); toast('Deleted'); close(); if (o.onChange) o.onChange(); } catch (err) { toast(err.message); }
+      });
+    } });
+  }
+
+  // ---- the platform account (core/mm-studios-account.js): sign in with Apple, Google or an email link ----
+  // Shown in the You tab's player sheet. Off (a plain note) when the server has no sign-in set up yet.
+  // the providers' own marks, as their sign-in guidelines ask (Apple black, Google white with the four-colour G)
+  const BRAND = { apple: '<svg class="mms-icon mms-icon--fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.4-.9-2.4-3.9zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>',
+    google: '<svg class="mms-icon" viewBox="0 0 24 24" aria-hidden="true" style="stroke:none"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.4 2.1 7l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>' };
+  const LOGIN_NAMES = { apple: 'Apple', google: 'Google', email: 'Email link' };
+  async function signinPlate(conn, box, o) {
+    o = o || {}; const A = conn.account;
+    let cfg, st = null; try { cfg = await A.config(); if (A.signedIn()) st = await A.status(); } catch (e) { cfg = { enabled: false, providers: {} }; }
+    if (st && st.signedIn) {
+      box.innerHTML = `<p class="mms-kicker">Signed in</p><p class="mms-p mms-small">Your player, streaks and bests follow you to any phone or browser where you sign in.</p>
+        <div class="mms-col" style="margin-top:10px;gap:6px">${st.logins.map(l => `<div class="mms-spread"><span class="mms-chip">${esc(LOGIN_NAMES[l.provider] || l.provider)}${l.email ? DOT + esc(l.email) : ''}</span>${l.provider !== 'email' && st.logins.length > 1 ? `<button class="mms-link" data-unlink="${esc(l.provider)}">Remove</button>` : ''}</div>`).join('')}</div>
+        <div class="mms-row" style="margin-top:12px">${['apple', 'google'].filter(k => cfg.providers[k] && !st.logins.some(l => l.provider === k)).map(k => `<button class="mms-btn mms-btn--sm" data-go="${k}">Add ${LOGIN_NAMES[k]}</button>`).join('')}<button class="mms-btn mms-btn--sm mms-btn--ghost" data-out>Sign out here</button></div>`;
+    } else if (!cfg.enabled) {
+      box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">Sign in with Apple, Google or an email link is coming soon. Until then, a recovery code moves your player.</p>`;
+    } else if (st === null && conn.identity.player() && conn.identity.player().ageOk === false) {
+      box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">Sign-in is for players 13 and over. Your recovery code keeps your player safe.</p>`;
+    } else {
+      const P = cfg.providers;
+      box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">One tap keeps your streaks, bests and clubs, on every MM Studios game and every device. You keep playing as you are.</p>
+        <div class="mms-col" style="margin-top:12px;gap:8px" data-ways>
+          ${P.apple ? `<button class="mms-btn mms-btn--block mms-signin mms-signin--apple" data-go="apple">${BRAND.apple}Sign in with Apple</button>` : ''}
+          ${P.google ? `<button class="mms-btn mms-btn--block mms-signin mms-signin--google" data-go="google">${BRAND.google}Sign in with Google</button>` : ''}
+          ${P.email ? `<button class="mms-btn mms-btn--block" data-mail>Email me a sign-in link</button>` : ''}
+        </div><div data-age></div>`;
+    }
+    const age = async () => { // a neutral age question, once, before the first sign-in
+      const p = conn.identity.player(); if (!p || p.ageOk === true) return true;
+      return new Promise(done => {
+        const s = box.querySelector('[data-age]'); box.querySelector('[data-ways]').hidden = true;
+        s.innerHTML = `<p class="mms-p mms-small" style="margin-top:12px">Before you sign in: what year were you born?</p><div class="mms-row" style="margin-top:8px"><input class="mms-input" id="mms-yr" inputmode="numeric" maxlength="4" placeholder="YYYY" style="max-width:120px"><button class="mms-btn mms-btn--sm" data-yr>Next</button></div>`;
+        s.querySelector('[data-yr]').onclick = async () => {
+          const y = +s.querySelector('#mms-yr').value, now = new Date().getUTCFullYear(); if (!(y > 1900 && y <= now)) return;
+          const okAge = now - y > 13; try { await A.setAge(okAge); } catch (e) { /* asked again next time */ }
+          const pl = conn.identity.player(); conn.backend('mms.player', JSON.stringify(Object.assign({}, pl, { ageOk: okAge })));
+          if (!okAge) { box.innerHTML = `<p class="mms-kicker">Save your player</p><p class="mms-p mms-small">Sign-in is for players 13 and over. Your recovery code keeps your player safe.</p>`; return done(false); }
+          s.innerHTML = ''; box.querySelector('[data-ways]').hidden = false; done(true);
+        };
+      });
+    };
+    on(box, '[data-go]', 'click', async (e, t) => { if (!(await age())) return; t.disabled = true; try { await A.signIn(t.dataset.go, { returnTo: o.returnTo }); } catch (err) { toast(err.message); t.disabled = false; } });
+    on(box, '[data-mail]', 'click', async () => {
+      if (!(await age())) return;
+      const w = box.querySelector('[data-ways]'); w.innerHTML = field('mms-em', 'Email', 'type="email" autocomplete="email" placeholder="you@example.com"') + '<button class="mms-cta" data-send>Send the link</button>';
+      w.querySelector('#mms-em').focus();
+      w.querySelector('[data-send]').onclick = async () => { const err = w.querySelector('[data-err="mms-em"]'); try { await A.emailLink(w.querySelector('#mms-em').value, { returnTo: o.returnTo }); w.innerHTML = '<p class="mms-p mms-small">Check your email. The link works once, for 10 minutes, and brings you back here.</p>'; } catch (x) { err.textContent = x.message; } };
+    });
+    on(box, '[data-unlink]', 'click', async (e, t) => { try { await A.unlink(t.dataset.unlink); if (o.onChange) o.onChange(); } catch (err) { toast(err.message); } });
+    on(box, '[data-out]', 'click', async (e, t) => {
+      if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Tap again: this device starts as a new guest'; return; }
+      try { await A.signOut(); toast('Signed out on this device'); if (o.onChange) o.onChange(); } catch (err) { toast(err.message); }
+    });
+  }
+  // after a sign-in comes back: link, or ask before this device's guest joins the signed-in player
+  async function resumeSignIn(conn, o) {
+    o = o || {}; if (!conn.account) return null;
+    const r = await conn.account.resume(); if (!r) return null;
+    if (r.status === 'linked') { toast('Signed in. Your player is saved.'); if (o.onChange) o.onChange(r); return r; }
+    if (r.status === 'merged') { toast('Signed in as ' + (r.handle || 'your player')); if (o.onChange) o.onChange(r); return r; }
+    if (r.status === 'error') { toast(r.message || 'The sign-in did not finish. Try again.'); return r; }
+    if (r.status !== 'merge') return r;
+    const v = r.preview, m = v.moves, bits = [m.results && `${m.results} result${m.results === 1 ? '' : 's'}`, m.bests && `${m.bests} best${m.bests === 1 ? '' : 's'}`, m.clubs && `${m.clubs} club${m.clubs === 1 ? '' : 's'}`, m.items && `${m.items} item${m.items === 1 ? '' : 's'}`].filter(Boolean);
+    return new Promise(done => sheet({ title: 'Welcome back', onClose: v2 => done(v2 || r), body: (b, close) => {
+      b.innerHTML = `<p class="mms-p">This sign-in belongs to <b>${esc(v.into.name)}</b>. This device has been playing as ${esc(v.from.name)}.</p>
+        <p class="mms-p mms-small">Move ${esc(bits.join(', ') || 'what this device has')} into ${esc(v.into.name)}. Bests keep the better score. If both played the same daily, the one started first stays ranked.</p>
+        <button class="mms-cta" data-yes>Move it and sign in</button><button class="mms-btn mms-btn--block mms-btn--ghost" data-no>Not now</button>`;
+      b.querySelector('[data-yes]').onclick = async () => { try { const x = await conn.account.merge(); toast('Signed in as ' + (x.handle || v.into.name)); if (o.onChange) o.onChange(x); close(x); } catch (e) { toast(e.message); } };
+      b.querySelector('[data-no]').onclick = () => close({ status: 'declined' });
+    } }));
+  }
+  // ---- the share sheet (core/mm-studios-account.js share kit): the phone's share sheet with files, X, Reddit, WhatsApp, copy ----
+  // o: { conn, game, text, url, title, files: [File], kind, challengeId, heading }. Never posts for the player.
+  function shareSheet(o) {
+    const S = root.MMStudiosAccount.share, conn = o.conn, canSheet = !!(root.navigator && root.navigator.share);
+    return sheet({ title: o.heading || 'Share', body: (b, close) => {
+      b.innerHTML = `${o.preview ? `<img src="${esc(o.preview)}" alt="" style="width:100%;border-radius:12px;display:block">` : ''}
+        <p class="mms-p mms-small">${esc(o.text || '')}</p>
+        ${canSheet ? `<button class="mms-cta" data-v="sheet">${o.files && o.files.length ? 'Share with the clip' : 'Share'}</button>` : ''}
+        <div class="mms-row" style="gap:8px;flex-wrap:wrap"><button class="mms-btn mms-btn--sm" data-v="whatsapp">WhatsApp</button><button class="mms-btn mms-btn--sm" data-v="x_intent">X</button><button class="mms-btn mms-btn--sm" data-v="reddit_submit">Reddit</button><button class="mms-btn mms-btn--sm" data-v="copy">Copy link</button>${o.files && o.files.length ? '<button class="mms-btn mms-btn--sm" data-v="download">Save the clip</button>' : ''}</div>
+        <p class="mms-hint">Whoever opens the link plays the same round against your ghost. No sign-up.</p>`;
+      on(b, '[data-v]', 'click', async (e, t) => {
+        const v = t.dataset.v;
+        if (v === 'sheet') { const r = await S.sheet(conn, o); if (r === 'sheet') close(r); return; }
+        if (v === 'copy') { if (await S.copyLink(conn, o)) toast('Link copied. Paste it in your group chat.'); return; }
+        if (v === 'download') { const f = o.files[0], a = doc.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); return; }
+        S.open(conn, o, v);
       });
     } });
   }
@@ -597,6 +690,11 @@
     return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
   }
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
+  // a sign-in that came back to this page (?mms_signin=1): finish it once the game has connected
+  if (root.location && /[?&]mms_signin=1/.test(root.location.search)) {
+    const t0 = Date.now(), wait = () => { const c = M.lastConn; if (c && c.account) resumeSignIn(c); else if (Date.now() - t0 < 8000) setTimeout(wait, 250); };
+    setTimeout(wait, 300);
+  }
+  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, signinPlate, resumeSignIn, shareSheet, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
     appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);

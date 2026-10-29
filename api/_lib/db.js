@@ -40,4 +40,4 @@ async function query(text, params) {
 const one = async (text, params) => (await query(text, params))[0] || null;
 async function end() { if (pool) await pool.end(); pool = null; ready = null; }
 
-module.exports = { query, one, end, migrate, migrations };
+module.exports = { query, one, end, migrate, migrations, getPool, ready: () => query("select 1") };
