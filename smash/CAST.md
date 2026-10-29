@@ -200,6 +200,8 @@ The five planned opponents from `DEPTH.md` section 6. Each has a build, a fur co
 
 ### New data fields
 
+- `calls: false`: the opponent has no recorded umpire calls yet. `smash/audio.js` still calls the score and Scout's name, and leaves out theirs (no "Advantage Fluffderer", no "Game, Fluffderer"). The five need 25 Chatterbox clips each across the five venue sprites (`art/sound/tools/make_calls_chatterbox.py`); then remove the flag.
+
 - `cast.walkOn`: an item spec worn only at the walk-on (before the first point of a match and during the change of ends). The renderer builds the main item and a second copy with the walk-on merged in, and shows one of them, so the opponent stays at 2 draw calls.
 - `item.with`: more item specs merged into the same mesh, each with its own colours (Rafa's bandana and shorts, Serena's visor and braids).
 - `item.badge` on a `headband`: stitched letters on a plain band (`'RF'`; the letters R and F are drawn).

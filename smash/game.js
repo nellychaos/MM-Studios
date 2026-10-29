@@ -17,7 +17,7 @@
     queue: [], demo: url.has('demo'), botRand: Sim.rng(7), scored: false, nextAt: 0, stats: null, marks: [],
     ends: 0, orbit: 0, endsAnim: null, pendingEnds: false, lastFx: 0, rally: 0,
     steps: window.SmashSteps ? window.SmashSteps.create() : null,
-    audio: window.SmashAudio ? window.SmashAudio.create({ opponents: Object.keys(C.opponents).filter(k => !C.opponents[k].machine) }) : null,
+    audio: window.SmashAudio ? window.SmashAudio.create({ opponents: Object.keys(C.opponents).filter(k => !C.opponents[k].machine && C.opponents[k].calls !== false) }) : null, // calls false: no recorded umpire calls yet
     vis: { H: null, O: null, parts: [], marks: [], net: null, squash: null, shake: 0, mood: {} }
   };
   // access settings: reduce motion, larger text, high contrast. They live in the core (MMStudios.access, shared with Sixes and the hub)

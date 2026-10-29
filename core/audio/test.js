@@ -71,7 +71,7 @@ async function unlockCheck() {
 { global.MMStudiosAudio = MA;
   const ctx = { MMStudiosAudio: MA, setTimeout, clearTimeout, console };
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'smash/audio.js'), 'utf8'), ctx);
-  const C = require(path.join(ROOT, 'smash/config.js')), opp = Object.keys(C.opponents).filter(k => !C.opponents[k].machine);
+  const C = require(path.join(ROOT, 'smash/config.js')), opp = Object.keys(C.opponents).filter(k => !C.opponents[k].machine && C.opponents[k].calls !== false); // as game.js: the voiced opponents
   const S = ctx.SmashAudio.create({ opponents: opp, base: 'assets/audio/', shared: '../core/audio/shared/' });
   const files = S.engine.files(), missing = [];
   for (const f of files) for (const u of [f.url, f.map].filter(Boolean)) if (!fs.existsSync(path.join(ROOT, 'smash', u))) missing.push(u);
@@ -131,7 +131,7 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
 
 // ---- size: what one Smash match on a phone loads (every eager file, plus the largest venue's umpire and crowd beds) ----
 { const ctx = { MMStudiosAudio: MA, setTimeout, clearTimeout, console }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'smash/audio.js'), 'utf8'), ctx);
-  const C = require(path.join(ROOT, 'smash/config.js')), opp = Object.keys(C.opponents).filter(k => !C.opponents[k].machine);
+  const C = require(path.join(ROOT, 'smash/config.js')), opp = Object.keys(C.opponents).filter(k => !C.opponents[k].machine && C.opponents[k].calls !== false); // as game.js: the voiced opponents
   const files = ctx.SmashAudio.create({ opponents: opp, base: 'assets/audio/', shared: '../core/audio/shared/' }).engine.files();
   const sz = u => fs.statSync(path.join(ROOT, 'smash', u)).size, eager = files.filter(f => !f.lazy).reduce((a, f) => a + sz(f.url), 0);
   const BEDS = { grass: ['crowd_bed_vintage', 'crowd_bed_short', 'crowd_bed_hot'], hard: ['crowd_bed', 'crowd_bed_short', 'crowd_bed_hot'], clay: ['crowd_bed', 'crowd_bed_vintage', 'crowd_bed_hot'], nyc: ['crowd_bed', 'crowd_bed_short', 'crowd_bed_hot'], carpet: ['crowd_bed_short', 'crowd_bed_vintage', 'crowd_bed_hot'] };
