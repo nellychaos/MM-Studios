@@ -47,20 +47,23 @@ The strike takes (Smash hits, Sixes willow and block) get +1.8 dB of presence ar
 
 Every file was checked again with faster-whisper (small), and none has intelligible speech.
 
-## v6 bat contact (checked 2026-10-29)
+## v8 bat contact (checked 2026-10-29)
+
+Replaces the v6 bat takes. Freesound 451446 (kids' park game) and the 93136 baseball crack layer are no longer used in any shipped file.
 
 | File | Source | Author | URL | Licence |
 |---|---|---|---|---|
-| sixes `bat_middle_0..5`, `bat_toe_0..3`, `bat_edge_0..3` | kids cricket game, neighbourhood park (real bat on ball) | kyles | https://freesound.org/s/451446/ | CC0 1.0 |
-| crack layer in `bat_middle_*` (about -10 dB) | Hitting baseball w. wooden bat | CGEffex | https://freesound.org/s/93136/ | CC BY 4.0 (credit: CGEffex) |
+| sixes `bat_middle_0..3`, `bat_toe_0..1`, `bat_block_0`, `bat_edge_thick_0..1`, `bat_edge_thin_0..1` | Cricket (Sport), a real nets session (XY stereo, Melbourne) | OroborosNZ | https://freesound.org/s/141249/ | CC0 1.0 |
+| sixes `bat_block_1..4` | a real Kookaburra willow bat and a leather match ball | GH0STY_XD | https://freesound.org/s/594342/ | CC0 1.0 |
 
-The takes are cut and shaped with `art/sound/tools/bat_v6.py`. Middle: a body lift at 280 Hz, a crack lift at 1.8 kHz, a short wood ring and the wooden-bat crack layer. Toe: low-passed at 2.2 kHz, short, with a clunk at 520 Hz. Edge: high-passed at 1.4 kHz, a short tick with its pitch raised. The v5 presence lift is not used on these. `bat_willow_*` (594342, a ball bouncing on a bat) is removed.
+The takes are made with `art/sound/tools/bat_v8.sh` from the Freesound HQ previews. The original WAVs need a Freesound login. Processing is minimal:
+- Trim, short fades, a high shelf of +2.5 dB above 3 kHz and -1.5 dB at 300 Hz.
+- Light denoise (afftdn) on two takes.
+- Static gain to a -4.5 dBFS peak. No compression or limiting.
 
-Checked but not used:
-- 594342 (already used for `bat_block`).
-- 83188, which is too quiet.
-- Baseball takes 860786, 851452 and 157021.
-- Freesound search results for "cricket" and "cricket nets", which are mostly insects.
-- Sonniss GDC bundles were not checked this round (they are multi-GB downloads). BBC Sound Effects was not used because it is not commercial-safe.
+Some takes are small variants of a real take:
+- Pitch changes of plus or minus 4%.
+- A light low-pass on one toe.
+- The edges are middle takes raised 8 to 14% in pitch, high-passed at 600 to 800 Hz with the 300 Hz body cut, and shortened to 0.08 to 0.12 s.
 
-Every take was checked with faster-whisper (small), and none has intelligible speech.
+Every take was checked with faster-whisper (small), and none has intelligible speech. Takes with shouts or background voices were dropped. `bat_v6.py` is kept only as history.

@@ -84,11 +84,12 @@ export function createAudio(opts = {}) {
   // the ground's umpire (art/sound/sixes/calls): the village plays the London voice, Bridgetown the Melbourne one; the nets have none
   const CALLS = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', village: 'nw8', bridgetown: 'mcg' };
   if (E) {
-    E.add({ bat_drive: { files: Array.from({ length: 6 }, (_, i) => `bat_middle_${i}.m4a`), pri: 0, gain: 1.2 }, // the middle of a real bat (LICENSES.md, v6): a woody crack with body, six takes
-      bat_toe: { files: Array.from({ length: 4 }, (_, i) => `bat_toe_${i}.m4a`), pri: 0, gain: 1.1 }, // toe or heel: a dull, short clunk
-      bat_edge: { files: Array.from({ length: 4 }, (_, i) => `bat_edge_${i}.m4a`), pri: 0 }, // an edge: a thin, quick tick
+    E.add({ bat_drive: { files: Array.from({ length: 4 }, (_, i) => `bat_middle_${i}.m4a`), pri: 0, gain: 1.2 }, // the middle of a real bat in the nets (LICENSES.md, v8)
+      bat_toe: { files: Array.from({ length: 2 }, (_, i) => `bat_toe_${i}.m4a`), pri: 0, gain: 1.1 }, // toe or heel: a dull, short clunk
+      bat_edge_thin: { files: ['bat_edge_thin_0.m4a', 'bat_edge_thin_1.m4a'], pri: 0 }, // a thin nick: higher, no body
+      bat_edge_thick: { files: ['bat_edge_thick_0.m4a', 'bat_edge_thick_1.m4a'], pri: 0 }, // a thick edge: a little more body
       stumps_rattle: { files: ['stumps_0.m4a', 'stumps_3.m4a', 'stumps_4.m4a', 'stumps_5.m4a', 'stumps_6.m4a', 'stumps_7.m4a'], pri: 0 },
-      ground_bed: { files: ['ground_bed.m4a'], bus: 'crowd', pri: 1 }, crowd_cricket_bed: sh('crowd_cricket_bed', 0, 'crowd'), crowd_swell: sh('crowd_swell', 2, 'crowd', 2), bat_block: { files: ['bat_block_0.m4a', 'bat_block_1.m4a', 'bat_block_2.m4a', 'bat_block_3.m4a'], pri: 0, gain: 1.16 },
+      ground_bed: { files: ['ground_bed.m4a'], bus: 'crowd', pri: 1 }, crowd_cricket_bed: sh('crowd_cricket_bed', 0, 'crowd'), crowd_swell: sh('crowd_swell', 2, 'crowd', 2), bat_block: { files: Array.from({ length: 5 }, (_, i) => `bat_block_${i}.m4a`), pri: 0, gain: 1.16 },
       stumps: { files: ['stumps_0.m4a', 'stumps_1.m4a', 'stumps_2.m4a'], pri: 0 },
       crowd_cheer: sh('crowd_cheer', 2, 'crowd'), crowd_gasp: sh('crowd_gasp', 1, 'crowd'), crowd_groan: sh('crowd_groan', 3, 'crowd'), crowd_ooh: sh('crowd_ooh', 4, 'crowd'),
       crowd_applause_small: sh('crowd_applause_small', 3, 'crowd'), crowd_applause_big: sh('crowd_applause_big', 1, 'crowd'), crowd_settle: sh('crowd_settle', 1, 'crowd', 2),
@@ -361,7 +362,7 @@ export function createAudio(opts = {}) {
     // the recorded bat (art/sound/sixes/sfx): a drive for a middled or solid hit, by exit speed; a block for defence and a mistime (low-passed)
     const jit = () => rand(0.97, 1.03); // a little pitch drift per take, on top of the physics
     const willow = (info.kind === 'sweet' || info.kind === 'solid') ? sample('bat_drive', { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.9, 1.08, clamp(rel, 0, 1)) * jit(), lp: info.kind === 'solid' ? lerp(5000, 12000, bright) : 0, when: E && E.ctx() ? E.now() + rand(0, 0.006) : 0, pan }) : null;
-    const nick = (info.kind === 'nick_thin' || info.kind === 'nick_thick') ? sample('bat_edge', { gain: info.kind === 'nick_thin' ? 0.6 : 0.8, rate: (info.kind === 'nick_thin' ? 1.08 : 0.95) * jit(), pan }) : null;
+    const nick = (info.kind === 'nick_thin' || info.kind === 'nick_thick') ? sample(info.kind === 'nick_thin' ? 'bat_edge_thin' : 'bat_edge_thick', { gain: info.kind === 'nick_thin' ? 0.7 : 0.85, rate: jit(), pan }) : null;
     // a block or a mistime: a firm, dull willow thud (Nelson 2026-10-23: it sounded like the stumps)
     const thud = info.kind === 'mistimed' ? ((info.toe > 0.4 || info.heel > 0.4) ? sample('bat_toe', { gain: 0.9 * lerp(0.7, 1, bodyGain), rate: pitch * jit(), pan }) : sample('bat_block', { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan }))
       : info.kind === 'dead' ? sample('bat_block', { gain: 0.6, rate: lerp(0.94, 1.02, Math.random()), lp: 1800, pan }) : null; // a block: a soft, dull willow thud
