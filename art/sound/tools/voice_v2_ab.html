@@ -44,7 +44,7 @@ pre { background: var(--plate); padding: 10px; border-radius: 8px; font-size: 12
 <script src="f/core/audio/mm-studios-audio.js"></script>
 <script src="f/core/audio/mm-studios-crowd.js"></script>
 <script>
-const A = MMStudiosAudio.create({ base: './' });
+const A = MMStudiosAudio.create({ base: './', voices: true });   // audio-realism gates every sprite behind voices: the page needs the calls and the crowd sprite
 A.sprite('crowd', { file: 'g/crowd_grains', bus: 'crowd' });
 for (const v of ['clay', 'grass', 'hard', 'nyc', 'carpet']) A.sprite('calls_' + v, { file: 'a/smash/assets/audio/calls/' + v, bus: 'calls' });
 const C = MMStudiosCrowd.create(A, { key: 'crowd' });
