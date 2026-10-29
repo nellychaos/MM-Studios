@@ -72,6 +72,11 @@ try {
       check(`${tag} settings: the foot keeps "Published by MM Studios" under the build`, /Published by MM Studios/.test(pub), pub);
       (seen.settings = seen.settings || {})[id] = sects.concat(more.map(t => t === g.lab ? 'LAB' : t), access).join('|');
       await common(P, 'settings'); await shot(P, `${id}-settings-${v.name}`);
+      // Send feedback opens the telemetry sheet, with Copy details as its second action (the one feedback row, 2026-10-29)
+      await P.tap('[data-core="settings"] [data-go="feedback"]'); await P.until(`!!document.querySelector('.mms-sheet [data-send]')`, 10000, 'the feedback sheet');
+      const fb = await P.ev(`(() => { const h = document.querySelector('.mms-sheet h2'); return [h && h.textContent, !!document.querySelector('.mms-sheet [data-send]'), (document.querySelector('.mms-sheet [data-copy]') || {}).textContent || ''].join('|'); })()`);
+      check(`${tag} settings: Send feedback opens the feedback sheet with Send and Copy details`, fb === 'Send feedback|true|Copy details', fb);
+      await shot(P, `${id}-feedback-${v.name}`); await P.tap('.mms-sheet [data-x]'); await sleep(400);
 
       // How to play, from the settings
       await P.ev(g.howto); await P.until(`!!document.querySelector('[data-core="howto"]')`, 10000, 'How to play');
