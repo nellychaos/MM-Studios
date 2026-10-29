@@ -43,7 +43,7 @@
     const seed = seedFor(G.ball); let bw = bowlerFor(G.ball);
     // v27.2 timing help: the daily uses the helper's level (its boards are split by helper); free innings and the nets use the higher of the
     // helper's level and the bowler's own tier level, so the Beginner bowlers stay as easy as in the Grok build (the sim's default)
-    const tierAssist = b => { for (const k in C.tiers) if (C.tiers[k].bowlers.includes(b)) return C.assist.tier[k] ?? null; return null; };
+    const tierAssist = b => { const F = C.assist.floor || C.assist.tier; for (const k in C.tiers) if (C.tiers[k].bowlers.includes(b)) return F[k] ?? null; return null; }; // the bowler's own tier floor (config assist.floor)
     const helpOrTier = b => (G.assistLevel == null ? null : Math.max(G.assistLevel, tierAssist(b) ?? 0));
     if ((G.mode === 'guided' && window.__firstMatch)) { bw = 'machine'; C.netsPick = window.__firstMatch.netsPick(C); C.assistLevel = C.assist.tier.beginner; } // v27.3 the first match (src/ui/firstmatch.js)
     else if (C.nets && G.netsUI) { bw = G.netsUI.prepare(C, G.ball, bw); G.netsUI.newBall(); if (C.assistLevel == null) C.assistLevel = helpOrTier(bw); } // v20 nets: chosen / drill delivery + assist slider (the slider wins when set)
@@ -216,6 +216,8 @@
     if (id === 'assist') G.assist = !G.assist; if (id === 'debug') G.debug = !G.debug; if (id === 'help') G.help = !G.help;
   }
   const ptr = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  // the touch stream (core/mm-studios-input.js); without it, one point per event on the handler's clock as before
+  const MI = window.MMStudiosInput || { evTime: () => performance.now(), upTime: () => performance.now(), append: (pts, e, map) => { const t = performance.now(); pts.push(map(e, t)); if (pts.length > 48) pts.shift(); return t; } };
   const padGeom = () => ({ x: 74 + SAFE.l, y: H - 128 - SAFE.b, r: 52 });
   // v16 LEAVE: own gesture, never a drag. Mouse: right-click (or Space). Touch: two-finger tap. Commits: no swing afterwards.
   function canLeave() { const S = G.S; return S && !S.hit && !S.bat.swing && !S.bat.leave && (S.phase === 'runup' || S.phase === 'flight'); }
@@ -227,10 +229,12 @@
   for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => touchPts.delete(e.pointerId), true);
   cv.addEventListener('pointerdown', e => { if (e.button === 2) return; if (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) return; const p = ptr(e); if (G.help) { G.help = false; store('ss_help', 'seen'); return; } const b = hitBtn(p); if (b) return press(b.id);
     if (G.touchUI) { const P = padGeom(); if (Math.hypot(p[0] - P.x, p[1] - P.y) < P.r * 1.4) { G.padId = e.pointerId; G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; cv.setPointerCapture(e.pointerId); return; } }
-    if (G.S.phase === 'done') return newBall(); if (G.S.hit && G.S.phase === 'hit') { send({ type: 'run', call: 'go' }); return; } if (G.S.bat.swing || (G.drag && G.drag.id !== e.pointerId)) return; /* v24: a second finger never hijacks the shot drag */ G.drag = { id: e.pointerId, start: p, cur: p, hist: [[performance.now(), p[0], p[1]]] }; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return; const p = ptr(e); G.drag.cur = p; const h = G.drag.hist; h.push([performance.now(), p[0], p[1]]); if (h.length > 48) h.shift();
-    if (schemeNow() === 'react' && !G.drag.react && G.S && !G.S.bat.swing && !G.S.bat.leave && !G.S.hit && G.S.phase !== 'done' && SI && SI.reactFlick) { const r = SI.reactFlick(G.drag, performance.now(), siOpts()); if (r) { if (r.along) { G.drag.react = 'prepared'; release(G.drag); } else reactCommit(G.drag, r); } } }); // a flick along a drawn line plays the prepared shot now (with the flick's punch)
-  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { const d = G.drag; if (schemeNow() !== 'react' || (!d.react && dragVec(d).len >= 6)) release(d); G.drag = null; } }); // React: a drawn line plays on release (prepared); no line and no flick = no shot
+    if (G.S.phase === 'done') return newBall(); if (G.S.hit && G.S.phase === 'hit') { send({ type: 'run', call: 'go' }); return; } if (G.S.bat.swing || (G.drag && G.drag.id !== e.pointerId)) return; /* v24: a second finger never hijacks the shot drag */ G.drag = { id: e.pointerId, start: p, cur: p, hist: [[MI.evTime(e), p[0], p[1]]] }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return;
+    // every touch sample between frames, each with its own time (core/mm-studios-input.js; phones deliver touch in bursts), kept for 0.8 s
+    const h = G.drag.hist, rc = cv.getBoundingClientRect(), now = MI.append(h, e, (c, t) => [t, c.clientX - rc.left, c.clientY - rc.top], { keepMs: 800 }); G.drag.cur = [h[h.length - 1][1], h[h.length - 1][2]]; G.drag.now = now;
+    if (schemeNow() === 'react' && !G.drag.react && G.S && !G.S.bat.swing && !G.S.bat.leave && !G.S.hit && G.S.phase !== 'done' && SI && SI.reactFlick) { const r = SI.reactFlick(G.drag, now, siOpts()); if (r) { if (r.along) { G.drag.react = 'prepared'; release(G.drag); } else reactCommit(G.drag, r); } } }); // a flick along a drawn line plays the prepared shot now (with the flick's punch)
+  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { const d = G.drag; d.now = MI.upTime(d.hist, e); if (schemeNow() !== 'react' || (!d.react && dragVec(d).len >= 6)) release(d); G.drag = null; } }); // React: a drawn line plays on release (prepared); no line and no flick = no shot
   cv.addEventListener('pointercancel', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; } if (G.drag && G.drag.id === e.pointerId) G.drag = null; }); // v24: a cancelled pad touch no longer sticks the weight
   function dragVec(d) { const dx = d.cur[0] - d.start[0], dy = d.cur[1] - d.start[1], len = Math.hypot(dx, dy); return { ax: dx, ay: dy, len, speed: Math.min(1, len / C.dragMaxPx) }; }
   // Flick scheme: the drag (start -> position ~windowMs before release) sets the base face direction + power; the flick velocity
@@ -259,18 +263,20 @@
   function siOpts(extra) { const k = G.keys; return Object.assign({ C, Sim, dragToWorld, scheme: schemeNow() === 'react' ? 'flick' : schemeNow(), tier: G.tier, hx: G.S.bat.hx, hz: G.S.bat.hz, open: G.S.bat.open, loftKey: !!G.loftKey,
     keys: { w: !!(k.w || k.arrowup), s: !!(k.s || k.arrowdown), a: !!(k.a || k.arrowleft), d: !!(k.d || k.arrowright) } }, extra || {}); }
   const previewOn = () => store('ss_preview') !== '0' && ((C.inputAssist || {}).previewTiers || []).includes(G.tier);
+  // the release: read at the touch's own time (d.now: the pointerup's, or the last sample's for a flick along a drawn line), and the
+  // swing is stamped with it, so main.js gives it the tick of that moment (send at)
   function release(d) {
-    if (SI && SI.interpret) { const now = performance.now(), pv = G.preview; const r = SI.interpret(d, now, siOpts({ prevCell: pv && pv.cell, prevSpeed: pv && pv.speed })); G.preview = null;
+    if (SI && SI.interpret) { const now = d.now ?? performance.now(), pv = G.preview; const r = SI.interpret(d, now, siOpts({ prevCell: pv && pv.cell, prevSpeed: pv && pv.speed })); G.preview = null;
       if (r.hips && G.S.phase !== 'runup') { send({ type: 'hips', ...r.hips }); if (G.hip) { G.hip.x = r.hips.hx; G.hip.o = r.hips.open; } }
-      const sw = r.swing; G.aimAtSwing = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; G.lastFlick = sw.adj ? { adj: sw.adj } : null; G.lastCell = r.cell; send(sw); return; }
-    const v = dragVec(d), now = performance.now(), h = d.hist.filter(x => now - x[0] <= C.flickWindowMs); let loft = 0;
+      const sw = r.swing; G.aimAtSwing = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; G.lastFlick = sw.adj ? { adj: sw.adj } : null; G.lastCell = r.cell; send(sw, d.now); return; }
+    const v = dragVec(d), now = d.now ?? performance.now(), h = d.hist.filter(x => now - x[0] <= C.flickWindowMs); let loft = 0;
     if (h.length >= 2) { const a = h[0], b = h[h.length - 1]; const vy = -(b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000; if (vy > C.flickPxPerS) loft = Math.min(1, (vy - C.flickPxPerS) / C.flickRangePxPerS + 0.2); }
     if (G.loftKey) loft = 1; if (v.len < 6) { v.ax = 0; v.ay = -1; v.speed = 0; }
     if (v.len >= 6) { const w = dragToWorld(v.ax, v.ay); v.ax = w[0]; v.ay = w[1]; }
     if (G.scheme === 'flick' && v.len >= 6) { const f = flickSteer(d, now, v); if (f) { G.aimAtSwing = Math.atan2(f.ax, -f.ay) * 180 / Math.PI; G.lastFlick = f;
-      send({ type: 'swing', ax: f.ax, ay: f.ay, speed: f.speed, loft: G.loftKey ? 1 : f.loft, adj: f.adj, late: f.late, fx: f.fx, fy: f.fy, scheme: 'flick' }); return; } }
+      send({ type: 'swing', ax: f.ax, ay: f.ay, speed: f.speed, loft: G.loftKey ? 1 : f.loft, adj: f.adj, late: f.late, fx: f.fx, fy: f.fy, scheme: 'flick' }, d.now); return; } }
     G.aimAtSwing = Math.atan2(v.ax, -v.ay) * 180 / Math.PI; G.lastFlick = null;
-    send({ type: 'swing', ax: v.ax, ay: v.ay, speed: v.speed, loft });
+    send({ type: 'swing', ax: v.ax, ay: v.ay, speed: v.speed, loft }, d.now);
   }
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'f' && !e.repeat) G.fieldKey = true; // hold F before the release: the whole field (overviewCam)
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { G.keys[k] = true; e.preventDefault(); } const DEV = url.has('debug'); if (DEV && k === 'v') press('venue'); if (DEV && k === 'k') press('scheme');

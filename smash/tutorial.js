@@ -11,18 +11,17 @@
     _t_serve:  { label: 'Serve', teach: '', check: 'serve', serve: true },
     _t_dive:   { label: 'Dive', teach: '', check: 'in', start: [-3.5, -12.4], feeds: { angle: { p: 1, speed: [31, 33], top: 2500, x: [4.3, 4.7], depth: [3.0, 4.0] } } }
   };
-  const SERVES = ['flat', 'kick', 'slice'];
   // mode: machine (the ball machine), rally (the beginner opponent, points not scored), game (one scored game, Scout serves), card (a menu card)
   const STEPS = [
     { id: 'move', target: 4, mode: 'machine', drill: '_t_move', title: 'Move', goal: 'Up, down, left, right',
       touch: 'Put your left thumb down in the lower left and push. Up, down, left and right.', keys: 'Hold W, A, S and D to move. Up, down, left and right.' },
     { id: 'timing', target: 3, mode: 'machine', drill: '_t_timing', title: 'Timing the swing', goal: '3 balls in',
       touch: 'Swipe up on the right side. Let go when the ring on the ball turns green.', keys: 'Hold J as the ball comes. Let go when the ring on the ball turns green.' },
-    { id: 'aim', target: 3, mode: 'machine', drill: '_t_aim', title: 'Aiming the swing', goal: '3 cross-court',
+    { id: 'aim', target: 2, mode: 'machine', drill: '_t_aim', title: 'Aiming the swing', goal: '2 cross-court', // 2, not 3: a first-go player's timing turns the ball as much as the aim does (DIFFICULTY.md)
       touch: 'Your swipe aims the ball. Swipe up and to the left to hit it cross-court.', keys: 'Hold the left arrow with J to aim left. Hit it cross-court.' },
-    { id: 'serve', target: 3, mode: 'machine', drill: '_t_serve', title: 'Serve', goal: 'Flat, kick, slice',
-      touch: { flat: 'Flat serve: flick the pad up, tap to toss, then swipe up near the top.', kick: 'Kick serve: flick the pad down before the toss. It clears the net high.', slice: 'Slice serve: tap to toss, then flick the pad sideways. It curves wide.' },
-      keys: { flat: 'Flat serve: tap W, press Space to toss, then hold J and let go near the top.', kick: 'Kick serve: tap S before the toss. It clears the net high.', slice: 'Slice serve: press Space to toss, then tap A or D. It curves wide.' } },
+    // one thing: the toss and the swing at its top (a flat serve). The kick and the slice are the Practice drills' (DIFFICULTY.md)
+    { id: 'serve', target: 2, mode: 'machine', drill: '_t_serve', title: 'Serve', goal: '2 serves in',
+      touch: 'Tap to toss. Then swipe up and let go near the top of the toss.', keys: 'Press Space to toss. Then hold J and let go near the top of the toss.' },
     { id: 'split', target: 3, mode: 'rally', title: 'Split step', goal: '3 split steps',
       touch: n => `After your shot the ring turns blue: the pad moves you. Then let go, and be still when ${n} hits.`, keys: n => `After your shot the ring turns blue: WASD moves you. Then let go, and be still when ${n} hits.` },
     { id: 'dive', target: 1, mode: 'machine', drill: '_t_dive', title: 'Dive', goal: '1 dive',
@@ -42,8 +41,7 @@
     const oppId = 'dusty', oppName = () => C.opponents[oppId].name; // read live: the name can change in config.js
     let placed = null, watch = { S: null, n: 0 }, hold = {}, moved = false, metAt = 0, pointN = 0, dived = false, t0 = 0;
     const cur = () => STEPS[R.index()];
-    const words = (s, need) => { const w = env.touch() ? s.touch : s.keys; return typeof w === 'function' ? w(oppName()) : w && typeof w === 'object' ? w[need] : w || ''; };
-    const need = () => SERVES[Math.max(0, R.marks.indexOf(false))];
+    const words = s => { const w = env.touch() ? s.touch : s.keys; return typeof w === 'function' ? w(oppName()) : w || ''; };
 
     const T = {
       cfg, runner: R, steps: STEPS, active: false,
@@ -51,7 +49,7 @@
       stepNo: () => R.index() + 1, total: STEPS.length,
       cur,
       coach: () => !!(cur() && cur().coach),
-      text: () => words(cur(), need()), // the prompt for this device (touch or keys)
+      text: () => words(cur()), // the prompt for this device (touch or keys)
       // the title card: offered until the first match is done (or skipped to the end), or the player has 3 dailies on the device
       titleCard(dailies) {
         if (R.status() === 'done' || dailies >= 3) return null;
@@ -103,7 +101,7 @@
       onResult(S, res) {
         if (!T.active || metAt) return; const s = cur(), Rr = S.result, good = Rr.winner === 'H';
         if (s.id === 'timing' || s.id === 'aim') { if (good) R.mark(); else R.miss(); }
-        else if (s.id === 'serve') { const n = need(); if (good && S.lastShot && S.lastShot.kind === 'serve ' + n) R.mark(SERVES.indexOf(n)); else R.miss(); }
+        else if (s.id === 'serve') { if (good && S.lastShot && /^serve/.test(S.lastShot.kind)) R.mark(); else R.miss(); }
         else if (s.id === 'dive' && !dived) R.miss();
         else if (s.id === 'split') R.miss();
         else if (s.id === 'score' && (res === 'game' || res === 'set' || res === 'match')) R.mark();
@@ -160,15 +158,8 @@
           swing(W * 0.5, swY1, lit => [['←', lit === true || lit === 'blink' ? true : false], ['J', lit]]); // the left arrow key
           const pts = []; for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; pts.push(env.proj(-2.3 + Math.cos(a) * 0.9, 8.6 + Math.sin(a) * 0.9, 0.02)); } G.groundRing(ctx, pts, t);
         } else if (s.id === 'serve' && S.server === 'H') {
-          const n = need();
-          if (S.phase === 'ready') {
-            if (n !== 'slice' && P.serveFoot !== n) { if (touch) G.pad(ctx, home[0], home[1], home[2], n === 'flat' ? 'up' : 'down', t); else G.keys(ctx, kx, ky, [[n === 'flat' ? 'W' : 'S', 'blink']], t); }
-            else if (touch) G.tap(ctx, swX, H * 0.76, t, 1); // the prompt at the bottom says "Tap to toss"
-            else G.keys(ctx, kx, ky, [['Space', 'blink']], t);
-          } else if (S.phase === 'toss') {
-            if (n === 'slice' && !P.serveFoot) { if (touch) G.pad(ctx, home[0], home[1], home[2], 'right', t * 2); else G.keys(ctx, kx, ky, [['A', 'blink'], ['D', 'blink']], t); }
-            else swing(swX, swY1, lit => [['J', lit]]);
-          }
+          if (S.phase === 'ready') { if (touch) G.tap(ctx, swX, H * 0.76, t, 1); else G.keys(ctx, kx, ky, [['Space', 'blink']], t); } // the prompt says "Tap to toss"
+          else if (S.phase === 'toss') swing(swX, swY1, lit => [['J', lit]]);
         } else if (s.id === 'split' && S.phase === 'play' && S.lastHitter === 'H' && !Sim.footworkPhase(S, P)) {
           const anyKey = P.keys.w || P.keys.a || P.keys.s || P.keys.d;
           if (!moved) { if (touch) G.pad(ctx, home[0], home[1], home[2], 'up', t); else G.keys(ctx, kx, ky, [['W', 'blink']], t); G.caption(ctx, touch ? home[0] + 20 : kx, touch ? home[1] - home[2] - 34 : ky - 34, 'Move'); }

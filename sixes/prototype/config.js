@@ -119,7 +119,11 @@
       devThin: 5, devThick: 38, devJit: 10, insideExtra: 35, upEdgeDrop: 0.2, keepThin: 0.85, keepThick: 0.5, riseThin: 0.85, riseThick: 0.25, pushDown: 0.8, vzJit: 1.0 },
     // v19 collision + tier assists (see sim.collide / assistOf). level: 1 = full help (Beginner) … ~0 = pure physics (Elite)
     collide: { sweetFallM: 0.17, acrossLoss: 0.55, Iroll: 0.0016, domeR: 0.3, domeSign: 1, spinKick: 0.12 },
-    assist: { default: 0.5, levelMax: 1.6, reprieve: 0.75, tier: { beginner: 1.6, intermediate: 0.6, advanced: 0.35, elite: 0.1 }, faceMax: 0.5, sweetMax: 0.8, timingMax: 0.9 },
+    // DIFFICULTY.md (2026-10-29): Hints 0.6 -> 1.1. At 0.6 a median batter lost 2.0 of 3 wickets in the Daily Field and was all out before 12 balls in a third of
+    // innings (Nelson: the Daily was too hard). At 1.1: 1.5 wickets, 89 percent bat out the 12 balls. Light and Off are unchanged, so the top stays hard
+    // tier = the helper's level (the daily, replay.js); floor = the bowler's own tier level, the least help against that bowler in a free innings
+    // or the nets (main.js helpOrTier) and the level when none is set (sim.assistOf). floor keeps the old values, so only the Hints helper changed
+    assist: { default: 0.5, levelMax: 1.6, reprieve: 0.75, tier: { beginner: 1.6, intermediate: 1.1, advanced: 0.35, elite: 0.1 }, floor: { beginner: 1.6, intermediate: 0.6, advanced: 0.35, elite: 0.1 }, faceMax: 0.5, sweetMax: 0.8, timingMax: 0.9 },
     batMax: 36,                // m/s exit at perfect full swing (X4: the Grok build had 38: a perfect lofted drive left at 162 km/h. 36 gives 151 km/h, still above real power hitting (121 km/h mean, about 140 at the top), so sixes stay possible on 62-72 m ropes; PHYSICS.md)
     vinCOR: 0.18,
     loftMinDeg: 14, loftMaxDeg: 40, groundDeg: 3,
@@ -239,7 +243,7 @@
     // (over the last velMs), vRest = slower than this is the thumb at rest (where the flick began), minPx = flick length before it is read,
     // frontUp = share of the flick that must point up the screen for the front foot, block = a push slower than blockVMax within
     // blockAimDeg of straight, power from powerMin at vTrig to 1 at vFull, loft above loftV (front-foot drives), hx = the weight it sets
-    react: { vTrig: 450, vRest: 220, velMs: 32, gapMs: 90, minPx: 14, restMs: 150, restPx: 8, drawPx: 12, alongDeg: 30, aimSwitch: 0.5, frontUp: 0.25, blockVMax: 750, blockAimDeg: 35, blockSpeed: 0.2, powerMin: 0.45, vFull: 2600, loftV: 2300, loftRange: 1500, hxFront: 0.6, hxBack: -0.7,
+    react: { spanMs: 12 /* reactFlick reads speeds over at least this long (DIFFICULTY.md, Touch input) */, vTrig: 450, vRest: 220, velMs: 32, gapMs: 90, minPx: 14, restMs: 150, restPx: 8, drawPx: 12, alongDeg: 30, aimSwitch: 0.5, frontUp: 0.25, blockVMax: 750, blockAimDeg: 35, blockSpeed: 0.2, powerMin: 0.45, vFull: 2600, loftV: 2300, loftRange: 1500, hxFront: 0.6, hxBack: -0.7,
       swingDur: 0.16, presetT: 0.3, switchScatter: 0.5, maxBackMs: 60 }, // v28 sim: a React swing takes swingDur s (a drag 0.18-0.36 s by power); a stance held against the flick costs switchScatter x size at contact; a flick read late is timed from its start, up to maxBackMs
     flickCtl: { windowMs: 110, vMin: 500, vFull: 2600, bend: 0.85, maxBendDeg: 70, powerAdd: 0.15, scatterPerDeg: 0.022, maxScatter: 1.3, heightShare: 0.35 }, // Flick scheme (K)
     // v20 input help per tier (shotinput.js): snapDeg = pull toward the shot's natural aim, hxMin = weight when W/S is held at release,

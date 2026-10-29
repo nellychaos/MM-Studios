@@ -151,6 +151,15 @@ if (Smash) {
     const rec = S2.leave(key);
     ok(rec.abandoned && rec.score.join('-') === '2-4' && S2.state(key) === 'done' && !S.running(key) === false, 'leaving ends it now, as it stood: ' + M.Games.get('smash').summary(rec));
     ok(!(await S2.start(key)).ranked && S2.streak(key) === 1, 'after leaving, a new go is practice and the day counts for the streak'); }
+  // ---- touch input: the whole pointer stream with each sample's own time (mm-studios-input.js; tools/touch.test.js measures the games) ----
+  { const MI = require('./mm-studios-input.js'), T = performance.now(), ev = (t, x, list) => Object.assign({ timeStamp: t, clientX: x, clientY: 0 }, list ? { getCoalescedEvents: () => list } : {});
+    const P = [[T, 0, 0]], map = (c, t) => [t, c.clientX, c.clientY];
+    const last = MI.append(P, ev(T + 16, 3, [ev(T + 8, 1), ev(T + 12, 2), ev(T + 16, 3)]), map);
+    ok(P.length === 4 && P[1][0] === T + 8 && P[3][1] === 3 && last === T + 16, 'input: every coalesced sample is kept, each with its own time');
+    MI.append(P, ev(T + 24, 4), map); ok(P.length === 5 && P[4][0] === T + 24, 'input: without getCoalescedEvents the event itself is the sample, with its own time');
+    MI.append(P, ev(T + 20, 5, [ev(T + 20, 5), ev(T + 30, 6)]), map); ok(P[5][0] === T + 24 && P[6][0] === T + 30, 'input: times never run backwards');
+    MI.append(P, ev(T + 900, 7), map, { keepMs: 100 }); ok(P[0][0] >= T + 800 || P.length === 2, 'input: the list keeps a time span, not a count');
+    ok(Math.abs(MI.evTime({ timeStamp: 1e12 }) - performance.now()) < 50 && MI.upTime([[T + 50, 0, 0]], { timeStamp: T + 40 }) === T + 50, 'input: a time stamp on another clock falls back to the handler; the release is never before the last sample'); }
   // ---- the guided first match: the step runner (mm-studios-guide.js) ----
   { const Gd = require('./mm-studios-guide.js'), be = mem(), steps = [{ id: 'move', target: 2 }, { id: 'card', target: 0 }, { id: 'swing', target: 1 }];
     const R = Gd.runner({ key: 'mms.guide.test', steps, store: be }); // a core storage function works as the store

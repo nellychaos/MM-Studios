@@ -181,7 +181,7 @@
       vbat: +vbat.toFixed(4), M: +M.toFixed(4), e: B.cor, mb, rS: d, M0: +M0.toFixed(4), e0: R.cor }; }
   // v19 tier assist (deterministic). level 0 = pure physics, 1 = full help. Lab/override: C.assistLevel; else tier of the bowler; else default.
   function assistOf(C, bowler) { const A = C.assist || {}; let L = C.assistLevel;
-    if (L == null) { let t = null; for (const k in (C.tiers || {})) if (C.tiers[k].bowlers.includes(bowler)) t = k; L = t && A.tier && A.tier[t] != null ? A.tier[t] : (A.default ?? 0.5); }
+    if (L == null) { let t = null; for (const k in (C.tiers || {})) if (C.tiers[k].bowlers.includes(bowler)) t = k; const F = A.floor || A.tier; L = t && F && F[t] != null ? F[t] : (A.default ?? 0.5); }
     L = clamp(L, 0, A.levelMax ?? 1); return { level: L, face: Math.min(1, L * (A.faceMax ?? 0.6)), sweet: L * (A.sweetMax ?? 0.8), timing: L * (A.timingMax ?? 0.4) }; }
   // v19 true face azimuth at the impact point: swing face (aim + timing skew [+ across-line drag]) + dome/edge curvature at eX, then the
   // tier's face correction back toward intent. Shared by tryContact and contactGeom so the drawn bat face is the collision face.

@@ -83,9 +83,11 @@ Every tier has every shot and mechanic: footwork, positioning, split step, dive 
 | Helper | Timing window | Timing turn | Sweet spot | Stroke window gaps | Penalties (low ball, running, wrong foot) | Guides | Coach |
 |---|---|---|---|---|---|---|---|
 | Coach (Beginner) | 1.6x | 0.5x | 1.4x | half | 0.4-0.5x | path, ring, bounce | reads the ball and tells you the pattern, then reviews your shot |
-| Hints (Intermediate) | 1.3x | 0.7x | 1.2x | three quarters | 0.7-0.75x | path, ring, bounce | names the ball (HIGH BALL, SHORT BALL...) |
+| Hints (Intermediate) | 1.45x | 0.6x | 1.3x | three quarters | 0.6-0.65x | path, ring, bounce | names the ball (HIGH BALL, SHORT BALL...) |
 | Light (Advanced) | 1.05x | 0.9x | 1.05x | full | 0.9x | bounce only | reviews your shot afterwards |
 | Off (Elite) | 1x | 1x | 1x | full | 1x | none | none |
+
+The measured curves for each helper (and the bots that measure them) are in `DIFFICULTY.md` at the repo root; `node tools/difficulty/check.js` locks them.
 
 The coach and the reading test bot use the same read (`sim.readBall`): high ball = S and whip up, short ball = W and flatten it, low ball = lift it, wide ball = open stance cross-court, rally ball = deep topspin.
 

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "node dev.js",
-    "test": "node core/conformance.js && node core/progress-test.js && node api/test.js && node api/replay-test.js && (test ! -f core/audio/test.js || node core/audio/test.js)",
+    "test": "node core/conformance.js && node core/progress-test.js && node api/test.js && node api/replay-test.js && (test ! -f core/audio/test.js || node core/audio/test.js) && node tools/touch.test.js && node tools/difficulty/check.js",
     "migrate": "node tools/migrate.js",
     "test:clubs-ui": "node tools/clubs_ui.test.mjs",
     "build:site": "sh tools/build_site.sh",
@@ -16,7 +16,8 @@
     "baselines:update": "node tools/regress/baselines.mjs --update",
     "checks": "node tools/regress/checks.mjs",
     "fuzz": "node tools/regress/fuzz.mjs",
-    "fuzz:full": "node tools/regress/fuzz.mjs --full"
+    "fuzz:full": "node tools/regress/fuzz.mjs --full",
+    "difficulty": "node tools/difficulty/run.js"
   },
   "dependencies": {
     "pg": "8.13.1"

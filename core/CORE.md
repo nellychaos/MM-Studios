@@ -17,6 +17,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `mm-studios-progress.js` | Progression for any game (`PROGRESSION.md`): a tour of stops with stars and seasons, achievements, and unlocks for looks. Global `MMStudiosProgress` |
+| `mm-studios-input.js` | The touch stream for any game: every pointer sample between frames (`getCoalescedEvents`, else the event itself), each with its own event time, kept for a time span. Phones deliver touch in bursts, so one point per frame stamped in the handler made the same swipe read differently (the Scout Swing lesson). `tools/touch-sim.js` simulates phone streams; `tools/touch.test.js` locks the shot spread in both games. Global `MMStudiosInput` |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
 | `conformance.js` | `node core/conformance.js`: the device rules (89 checks) |
