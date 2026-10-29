@@ -1,5 +1,5 @@
--- 003: the platform account (core design, 2026-10-29). The anonymous device player stays the root: a sign-in (Apple,
--- Google, email link through Better Auth) attaches to a player, never replaces it. Also bests, progress, inventory,
+-- 003: the platform account (core design, 2026-10-29). The anonymous device player stays the root: a sign-in (the email
+-- link through Better Auth) attaches to a player, never replaces it. Also bests, progress, inventory,
 -- merges, challenges and share counts. Better Auth keeps its own auth_* tables; players.auth_user_id maps one to one.
 alter table players add column if not exists auth_user_id text unique;
 alter table players add column if not exists age_ok boolean;
@@ -18,7 +18,7 @@ create index if not exists "auth_verification_identifier_idx" on "auth_verificat
 -- the ways in a player has, for the You tab and unlinking (a mirror of auth_account plus the email link)
 create table if not exists login_identities (
   player_id  uuid not null references players(id) on delete cascade,
-  provider   text not null,              -- apple | google | email
+  provider   text not null,              -- email (the one way in)
   subject    text not null,              -- the provider's account id, or the address for email
   email      text,
   linked_at  timestamptz not null default now(),
