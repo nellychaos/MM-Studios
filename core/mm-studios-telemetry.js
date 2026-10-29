@@ -252,7 +252,7 @@
     return UI.sheet({ title: 'Send feedback', body: (b, close) => {
       if (!live) { // a static build: no API to send to, so copy the details as before
         b.innerHTML = `<p class="mms-p">Feedback goes through the online version at mmstudios.games. You can copy this device's details for a message instead.</p><button class="mms-cta" data-copy>Copy details</button>`;
-        b.querySelector('[data-copy]').onclick = async () => { UI.copy(o.details ? await o.details() : `${T.game} ${T.version}`, 'Copied.'); close(); };
+        b.querySelector('[data-copy]').onclick = async () => { UI.copy(o.details ? await o.details() : `${T.game} ${T.version}`, UI.WORDS ? UI.WORDS.copied : 'Copied.'); close(); }; // the same words as the online sheet
         return;
       }
       b.innerHTML = `<div class="mms-field"><label for="mms-fb">What happened, or what would you change?</label>

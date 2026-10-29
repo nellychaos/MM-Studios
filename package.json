@@ -20,7 +20,8 @@
     "difficulty": "node tools/difficulty/run.js",
     "test:consistency-ui": "node tools/consistency_ui.test.mjs",
     "test:social-ui": "node tools/social_ui.test.mjs",
-    "nightly": "node tools/regress/nightly.mjs"
+    "nightly": "node tools/regress/nightly.mjs",
+    "test:screens": "node tools/screen_audit.mjs --strict"
   },
   "dependencies": {
     "@resvg/resvg-js": "2.6.2",
