@@ -680,12 +680,18 @@
 
   // ---------- camera ----------
   const CAMS = [
-    { name: 'Broadcast', pos: () => Cam.broadcast(K).pos, tgt: () => Cam.broadcast(K).tgt, fov: Cam.broadcast(K).fov }, // camera.js: the guided match tests its layout on this view
-    { name: 'Follow', pos: () => { const H = G.S.pl.H; return [H.x * (G.camAsp < 1 ? 0.85 : 0.55), H.y - 6.5, 3.4]; }, /* a tall screen follows him across more (he left its narrow frame in 28 percent of a rally) */ tgt: () => { const H = G.S.pl.H; return [H.x * 0.25, H.y + 15, 0.4]; }, fov: 58 },
+    { name: 'Broadcast', pos: () => Cam.broadcast(K).pos, tgt: () => { const t = Cam.broadcast(K).tgt.slice(), n = nearShift(); t[0] += n[0]; t[1] -= n[1]; return t; }, fov: Cam.broadcast(K).fov }, /* camera.js: the guided match tests its layout on this view; it tilts down only while the near player is deep (deepNear) */
+    { name: 'Follow', pos: () => { const H = G.S.pl.H; return [H.x * (G.camAsp < 1 ? 0.85 : 0.55), H.y - 6.5, 3.4]; }, /* a tall screen follows him across more (he left its narrow frame in 28 percent of a rally) */ tgt: () => { const H = G.S.pl.H; return [H.x * (G.camAsp < 1 ? 0.6 : 0.25), H.y + 15, 0.4]; }, fov: 58 },
     { name: 'Low', pos: () => [0, -K.L - 11.5, 2.9], tgt: () => [0, 5, 0.9], fov: 58 }, // 6 m further back: Scout was out of frame in 40 percent of a rally (56 in a lob) behind his baseline
     { name: 'Side', pos: () => [31, 0, 7.5], tgt: () => [0, 0, 0.6], fov: 46 }, // further out: a player deep behind a baseline on the near side left the frame
     { name: 'Top', pos: () => [0, -0.01, 44], tgt: () => [0, 0, 0], fov: 52, up: [0, 1, 0] } // wider: players behind the baselines were out of frame in 27 percent of a rally
   ];
+  // nearShift: the near player more than 1 m behind his baseline (a clay moonballer stands 6 m back): the Broadcast view aims 1.5 m nearer per metre, eased
+  // over 0.6 s, so his feet stay in frame (camera QA 2026-10-29: Scout was out of frame in 40 percent of a clay rally)
+  // and on a tall screen (about 50 deg across) a near player more than 4 m wide: the aim pans toward him (he chased a wide ball to 8 m)
+  function nearShift() { const S = G.S, now = performance.now(), b = G.bDeep || (G.bDeep = { v: 0, x: 0, t: now }), P = S ? (S.pl.H.y < S.pl.O.y ? S.pl.H : S.pl.O) : null;
+    const d = P ? 1.5 * Math.max(0, -P.y - K.L - 1) : 0, /* 6 m back: the aim 7.7 m nearer, 8 deg lower; the far player's head stays in frame */ x = P && G.camAsp < 1 ? Math.sign(P.x) * 1.6 * Math.max(0, Math.abs(P.x) - 4) : 0; /* 8 m wide: the aim 6.4 m across, a 12 deg pan; the far player stays in frame */
+    const e = Math.min(0.1, Math.max(0, now - b.t) / 1000); b.v += (d - b.v) * (1 - Math.exp(-e / 0.6)); b.x += (x - b.x) * (1 - Math.exp(-e / 0.35)); b.t = now; return [b.x, b.v]; } // the pan eases faster (0.35 s): a chase out wide lasts about a second
   let V = null;
   function setCam(W, H) {
     G.camAsp = W / H; const c = CAMS[G.cam], up = c.up || [0, 0, 1], th = G.orbit, ro = q => [q[0] * Math.cos(th) - q[1] * Math.sin(th), q[0] * Math.sin(th) + q[1] * Math.cos(th), q[2]];

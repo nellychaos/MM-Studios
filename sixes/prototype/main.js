@@ -167,6 +167,7 @@
     const a = plan && plan.actor >= 0 && F[plan.actor] ? F[plan.actor] : near(end);
     const dir = plan && plan.ball ? Math.atan2(end[0], -(end[1] - C.stumpsY)) : Math.atan2(B.vx, -B.vy), behind = Math.abs(dir) > (W < H ? READ.behindDegTall : READ.behindDeg) * Math.PI / 180; // from straight: past this, the far-end view (a tall screen takes square too: a crane to frame point and the crease was long and fast)
     const pts = [[B.x, B.y, Math.min(12, Math.max(0.3, B.z))], [end[0], end[1], 0.3], [0, C.stumpsY, 0.6]]; if (a) pts.push([a.x, a.y, 1.2]);
+    if (plan && plan.throwTo) pts.push([plan.throwTo[0], plan.throwTo[1], 0.5]); // the stumps the throw goes to (camera QA: a throw to the batter's end left the frame on a phone)
     if (!(G.camReadS === S ? G.camBehind : behind)) pts.push([0, -C.stumpsY, 0.6]); // the far crease too, in front of square (behind the wicket it would put the camera 20 m higher)
     if (G.camReadS !== S && (plan && plan.ball || S.tick - S.hit.tick > 0.05 * C.hz)) { G.camReadS = S; G.camBehind = behind; G.camSolved = false; } else if (G.camReadS !== S) return null; // the side of the wicket is chosen once, at contact: the view does not swap mid-play
     if (!G.camSolved && !G.camBehind) { const g = targetCam(); if (pts.every(q => viewHas(g, q, 0.1))) return null; G.camSolved = true; } // the batting view's own pull-out already shows it all: no move (most drives); once it does not, the read view holds

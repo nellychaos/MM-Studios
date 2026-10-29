@@ -1,7 +1,7 @@
 // Smash camera frames: for one camera and screen, the game's canvas at the first moments of each case (a serve's toss, a rally, a lob
 // at its top, a short ball near the net, net play, the change of ends), in a strip, labelled. The bot's match (?demo). For the camera
 // pass's before and after (camera.mjs has the numbers).
-// node tools/mechanics/smash/camshots.mjs --out strip.png [--cam 0..4] [--phone] [--ref <git ref>] [--seconds 120] [--w 360]
+// node tools/mechanics/smash/camshots.mjs --out strip.png [--cam 0..4] [--phone] [--surface clay] [--ref <git ref>] [--seconds 120] [--w 360]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { serve, launch } from '../cdp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
-const out = opt('out', 'smash_cam.png'), camI = +opt('cam', 0), phone = argv.includes('--phone'), ref = opt('ref', null), secs = +opt('seconds', 120), w = +opt('w', phone ? 200 : 360);
+const surface = opt('surface', null), out = opt('out', 'smash_cam.png'), camI = +opt('cam', 0), phone = argv.includes('--phone'), ref = opt('ref', null), secs = +opt('seconds', 120), w = +opt('w', phone ? 200 : 360);
 const over = ref ? Object.fromEntries(['smash/game.js', 'smash/render3d.js', 'smash/camera.js'].map(f => ['/' + f, execFileSync('git', ['show', `${ref}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 })])) : {};
 const CASES = ['serve', 'rally', 'lob', 'short ball', 'net play', 'change of ends'];
 
@@ -31,7 +31,7 @@ try {
   await ch.page.size(phone ? 390 : 1280, phone ? 844 : 720);
   await ch.page.goto(srv.url + '/smash/index.html?demo');
   for (let i = 0; i < 200 && !(await ch.page.eval('!!(window.SmashR3 && window.SmashR3.ready && window.__smash && window.__smash.S)')); i++) await new Promise(r => setTimeout(r, 300));
-  await ch.page.eval(`(() => { __smash.cam = ${camI}; __smash.api.startMatch(); })()`);
+  await ch.page.eval(`(() => { __smash.cam = ${camI}; __smash.api.startMatch(${surface ? `{ mode: 'match', opp: __smash.sel.opp, surface: '${surface}', format: __smash.sel.format }` : ''}); })()`);
   const got = await ch.page.eval(`${PAGE}(${JSON.stringify({ w, cases: CASES, ms: secs * 1000 })})`, secs * 1000 + 60000);
   const have = CASES.filter(k => got[k]); have.forEach((k, i) => fs.writeFileSync(path.join(dir, String(i).padStart(3, '0') + '.jpg'), Buffer.from(got[k].split(',')[1], 'base64')));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '1', '-i', path.join(dir, '%03d.jpg'), '-vf', `tile=${have.length}x1`, '-frames:v', '1', out]);
