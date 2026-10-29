@@ -2,7 +2,7 @@
 
 Design approved by Nelson 2026-10-22 (the defaults). Sixes built its part on main (section 7). Smash is on branch `progression-v2` (2026-10-24), placed in the Matchday menus: see section 2a. The shared core parts are on main (section 6).
 
-The aim: give players reasons to come back besides the daily. A tour to climb, things to earn and wear, and funny achievements to collect.
+The aim: give players reasons to come back besides the daily. The next layer (daily rules, weekly events, Sixes at the Smash level, the planned opponents) is `DEPTH.md`. A tour to climb, things to earn and wear, and funny achievements to collect.
 
 ## 0. The decisions for Nelson
 
