@@ -30,8 +30,13 @@ for (const n of ['resultCard', 'pause', 'howto', 'settings']) ok(new RegExp(`\\.
 // ---- no game builds its own copy of a shared surface ----
 const own = [
   [/UI\.sheet\(\{\s*title:\s*'Paused'/, 'its own pause sheet'], [/class="mms-x" data-home[\s\S]{0,400}?class="mms-res__h"[\s\S]{0,400}?Play again/, 'its own match result card'],
-  [/appbar\('How to bat'|title: 'How to play', onBack/, 'its own How to play header'], [/'<p class="mms-sect">Access<\/p>'/, 'its own Access rows']];
+  [/appbar\('How to bat'|title: 'How to play', onBack/, 'its own How to play header'], [/'<p class="mms-sect">Access<\/p>'/, 'its own Access rows'],
+  [/mms-res__hd/, 'its own result card header (every result, the tour, the weekly event and the drill, is the core resultCard)']];
 for (const [re, what] of own) { ok(!re.test(SMASH), `Smash does not build ${what}`); ok(!re.test(SIXES), `Sixes does not build ${what}`); }
+// where a tour stop or a weekly event stands goes in the card's status slot (under the score), the same place in both games
+ok(/function showTourResult[\s\S]{0,1600}?UI\.resultCard\([\s\S]{0,600}?status:/.test(SMASH) && /function showEventResult[\s\S]{0,1600}?UI\.resultCard\([\s\S]{0,600}?status:/.test(SMASH), 'Smash tour and event results put the stop or the week in the core status slot');
+ok(/function progParts\(/.test(SIXES) && /MUI\.resultCard\([\s\S]{0,400}?status: P\.status, earned: P\.earned/.test(SIXES) && !/progCard\(\)/.test(SIXES), 'Sixes series and event results put the stop or the week in the core status slot, the awards under the buttons');
+ok(/o\.status/.test(UI) && /data-status/.test(UI), 'the core result card has the status slot');
 
 // ---- the old words for shared things are gone from both games ----
 const OLD = ['How to bat', 'Leave the court', 'Walk back to the pavilion', 'Pad up again', 'Go again', "cta: 'Bat'", '>Bat</button>', '} helper`', 'Copied. Paste it into your feedback.', '>Again<', 'Board</button>'];

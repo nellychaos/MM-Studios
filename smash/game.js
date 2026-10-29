@@ -393,18 +393,14 @@
   function showEventResult(r) {
     const X = G.eventRes, E = X.e, U = PR.UNLOCKS.find(u => u.id === E.reward);
     const line = X.best ? (X.prev ? 'A new best this week.' : 'Your first go this week.') : `Your best this week: ${eventBestText(E)}.`;
-    $('resultMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
-      <div class="mms-res__hd"><p class="mms-kicker">This week${DOT}${esc(E.name)}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
-      <section aria-live="polite" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${r.won ? 'Won' : 'Lost'}</h1><div data-panel></div>
-        <p class="mms-sr">Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.</p>
-        <p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(line)}${U && !PROG.unlocked(U.id) ? ` Win it to keep ${esc(U.name)}.` : ''}</p></section>
-      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}Play again</button>
-        <div class="mms-duo">${UI.qb('Practice', 'practice', 'data-setup')}${UI.qb('Stats', 'boards', 'data-stats')}</div></div></div>`;
-    const col = $('resultMount').firstElementChild; col.querySelector('[data-panel]').append(scorePanel(r)); earnedRows(col);
-    col.querySelector('[data-again]').onclick = () => startEvent(E);
-    col.querySelector('[data-setup]').onclick = () => { toTitle(); showScreen('practice'); };
-    col.querySelector('[data-home]').onclick = () => toTitle();
-    col.querySelector('[data-stats]').onclick = () => { toTitle(); showScreen('stats'); };
+    const W = UI.WORDS; // the core result card (the same as every result in both games); where the week stands sits under the score
+    const col = UI.resultCard($('resultMount'), { game: 'smash', kicker: `This week${DOT}${E.name}`, head: r.won ? 'Won' : 'Lost', panel: scorePanel(r),
+      status: `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(line)}${U && !PROG.unlocked(U.id) ? ` Win it to keep ${esc(U.name)}.` : ''}</p>`,
+      sr: `Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.`,
+      cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => startEvent(E) },
+      quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-setup', onClick: () => { toTitle(); showScreen('practice'); } }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => { toTitle(); showScreen('stats'); } }],
+      onHome: () => toTitle() }).el;
+    earnedRows(col);
     showScreen('result'); col.querySelector('[data-again]').focus({ preventScroll: true });
   }
   const tourHelper = stop => G.sel.guides || C.tiers[C.opponents[stop.opp].tier].guides; // what the match plays at (dailyRec kit.guides)
@@ -674,18 +670,15 @@
   function showTourResult(r) {
     const T = G.tourRes, stop = T.stop, nx = PROG.next(), go = T.champion ? 'locker' : r.won && nx ? 'next' : 'again';
     const line = (T.gained > 0 ? `${plural(T.gained, 'new star')}.` : r.won ? 'No new stars.' : 'Win it to open the next stop.') + (T.champion ? ` Season ${T.season + 1} is open.` : T.opened ? ` ${T.opened.name} is open.` : '');
-    $('resultMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
-      <div class="mms-res__hd"><p class="mms-kicker">${T.season > 1 ? `Season ${T.season}${DOT}` : ''}${stopNo(stop)}${DOT}${esc(stop.name)}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
-      <section aria-live="polite" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${T.champion ? 'Champion' : r.won ? 'Won' : 'Lost'}</h1><div data-panel></div>
-        <p class="mms-sr">Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.</p>
-        ${starRows(stop, T.stars)}<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(line)}</p></section>
-      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon(go === 'again' ? 'again' : 'next')}${go === 'locker' ? 'See the locker' : go === 'next' ? 'Next stop' : 'Play it again'}</button>
-        <div class="mms-duo">${UI.qb('Tour', 'trophy', 'data-tour')}${UI.qb('Stats', 'boards', 'data-stats')}</div></div></div>`;
-    const col = $('resultMount').firstElementChild; col.querySelector('[data-panel]').append(scorePanel(r)); earnedRows(col);
-    col.querySelector('[data-again]').onclick = () => { if (go === 'locker') { toTitle(); openTour('locker'); } else if (go === 'next') stopSheet(nx); else startTour(stop); };
-    col.querySelector('[data-tour]').onclick = () => { toTitle(); openTour('tour'); };
-    col.querySelector('[data-home]').onclick = () => toTitle();
-    col.querySelector('[data-stats]').onclick = () => { toTitle(); showScreen('stats'); };
+    const W = UI.WORDS; // the core result card; the stop's stars and what opened sit under the score, as in a Sixes series result
+    const col = UI.resultCard($('resultMount'), { game: 'smash', kicker: `${T.season > 1 ? `Season ${T.season}${DOT}` : ''}${stopNo(stop)}${DOT}${stop.name}`, head: T.champion ? 'Champion' : r.won ? 'Won' : 'Lost',
+      panel: scorePanel(r), status: `${starRows(stop, T.stars)}<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(line)}</p>`,
+      sr: `Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.`,
+      cta: { label: go === 'locker' ? 'See the locker' : go === 'next' ? 'Next stop' : W.again, icon: go === 'again' ? 'again' : 'next', attrs: 'data-again',
+        onClick: () => { if (go === 'locker') { toTitle(); openTour('locker'); } else if (go === 'next') stopSheet(nx); else startTour(stop); } },
+      quiet: [{ label: 'Tour', icon: 'trophy', attrs: 'data-tour', onClick: () => { toTitle(); openTour('tour'); } }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => { toTitle(); showScreen('stats'); } }],
+      onHome: () => toTitle() }).el;
+    earnedRows(col);
     showScreen('result'); col.querySelector('[data-again]').focus({ preventScroll: true });
   }
   // the drill result: the score, the stars, ball by ball, and the way on to the next drill
@@ -694,20 +687,15 @@
     const id = G.drillId, dr = G.drill, n = starsFor(dr.ok), best = drillBest()[id], nextId = drillKeys[(drillKeys.indexOf(id) + 1) % drillKeys.length];
     const need = C.drillStars.find(t => dr.ok < t);
     G.paused = true;
-    $('drillMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
-      <div class="mms-res__hd"><p class="mms-kicker">Drill${DOT}${esc(drillName(id))}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
-      <section aria-live="polite" style="display:flex;flex-direction:column;gap:14px;align-items:flex-start"><h1 class="mms-res__h" tabindex="-1">${dr.ok} of ${C.drillBalls}</h1>
-        ${G.drillPB && G.drillPB.status === 'best' ? MMStudiosBests.chip(G.drillPB) : ''}${stars(n, true)}
-        <div class="sm-balls" role="img" aria-label="Ball by ball: ${dr.results.map(g => (g ? 'good' : 'missed')).join(', ')}">${dr.results.map(g => `<i class="${g ? 'ok' : ''}"></i>`).join('')}</div>
-        <p class="mms-kicker" style="color:var(--mms-ink-2)">${n === 3 ? 'Three stars' : `${need} for ${n ? 'the next star' : 'a star'}`}${DOT}Best ${best}</p></section>
-      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}${UI.WORDS.again}</button>
-        <div class="mms-duo">${UI.qb(drillName(nextId), 'next', 'data-next')}${UI.qb('All drills', 'practice', 'data-all')}</div></div></div>`;
-    const col = $('drillMount').firstElementChild;
-    col.querySelector('[data-again]').onclick = () => againDrill(); if (TM) TM.resultLink(col, { screen: 'drill result' });
-    col.querySelector('[data-next]').onclick = () => startMatch({ mode: 'practice', drill: nextId });
-    col.querySelector('[data-next]').setAttribute('aria-label', 'Next drill: ' + C.drills[nextId].label);
-    col.querySelector('[data-all]').onclick = () => { toTitle(); showScreen('practice'); };
-    col.querySelector('[data-home]').onclick = () => toTitle();
+    const col = UI.resultCard($('drillMount'), { game: 'smash', kicker: `Drill${DOT}${drillName(id)}`, head: `${dr.ok} of ${C.drillBalls}`, // the core result card, as every result
+      panel: `<div style="display:flex;flex-direction:column;gap:14px;align-items:flex-start">${G.drillPB && G.drillPB.status === 'best' ? MMStudiosBests.chip(G.drillPB) : ''}${stars(n, true)}
+        <div class="sm-balls" role="img" aria-label="Ball by ball: ${dr.results.map(g => (g ? 'good' : 'missed')).join(', ')}">${dr.results.map(g => `<i class="${g ? 'ok' : ''}"></i>`).join('')}</div></div>`,
+      status: `<p class="mms-kicker" style="color:var(--mms-ink-2)">${n === 3 ? 'Three stars' : `${need} for ${n ? 'the next star' : 'a star'}`}${DOT}Best ${best}</p>`,
+      cta: { label: UI.WORDS.again, icon: 'again', attrs: 'data-again', onClick: () => againDrill() },
+      quiet: [{ label: drillName(nextId), icon: 'next', attrs: `data-next aria-label="Next drill: ${esc(C.drills[nextId].label)}"`, onClick: () => startMatch({ mode: 'practice', drill: nextId }) },
+        { label: 'All drills', icon: 'practice', attrs: 'data-all', onClick: () => { toTitle(); showScreen('practice'); } }],
+      onHome: () => toTitle() }).el;
+    if (TM) TM.resultLink(col, { screen: 'drill result' });
     showScreen('drill'); col.querySelector('[data-again]').focus({ preventScroll: true });
   }
   function againDrill() { clearTimeout(G.drillT); restartDrill(); hideMenu(); }

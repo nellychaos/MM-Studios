@@ -321,11 +321,12 @@
   // ---- the shared words (CONSISTENCY.md): one word for one thing in every game. The games use these for their own buttons too ----
   const WORDS = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings',
     howto: 'How to play', paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback',
-    copied: 'Copied. Paste it into your report.', helper: 'Helper' };
+    copied: 'Copied. Paste it into your message.', helper: 'Helper' };
 
   // ---- the result card (Matchday): every result in every game, the daily and the rest. The kicker with a close button, the headline,
   // the game's score panel, a meta line, then one orange action (o.cta) and up to two quiet ones (o.quiet). o.before: a node or trusted
-  // markup above the card (a tour stop's stars). Buttons: { label, icon, attrs (trusted; default data-cta / data-q), onClick } ----
+  // markup above the card. o.status: a node or trusted markup under the panel, for where a tour stop or a weekly event stands (the stars,
+  // the week's best), the same place in every game. o.earned: new awards ({ list, label }), listed under the buttons. Buttons: { label, icon, attrs (trusted; default data-cta / data-q), onClick } ----
   function resultCard(mount, o) {
     const q = (o.quiet || []).slice(0, 2), meta = o.meta || [];
     mount.innerHTML = '';
@@ -335,6 +336,7 @@
       <section class="mms-res__body" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">
         <h1 class="mms-res__h" tabindex="-1">${esc(o.head || '')}</h1>
         <div data-panel></div>
+        <div data-status hidden></div>
         ${o.sr ? `<p class="mms-sr">${esc(o.sr)}</p>` : ''}
         <div class="mms-res__meta" data-meta><span class="mms-kicker">${esc(meta[0] || '')}</span><span class="mms-kicker">${esc(meta[1] || '')}</span></div>
         <div data-extra hidden></div></section>
@@ -343,6 +345,9 @@
     mount.append(col);
     const panel = col.querySelector('[data-panel]'), acts = col.querySelectorAll('.mms-res__acts button');
     if (typeof o.panel === 'function') o.panel(panel); else if (typeof o.panel === 'string') panel.innerHTML = o.panel; else if (o.panel) panel.append(o.panel);
+    const status = col.querySelector('[data-status]');
+    if (o.status) { status.hidden = false; if (typeof o.status === 'string') status.innerHTML = o.status; else status.append(o.status); } else status.remove();
+    const aw = o.earned && earned(o.earned.list, { label: o.earned.label }); if (aw) col.querySelector('.mms-res__acts').after(aw);
     if (o.cta.onClick) acts[0].onclick = () => o.cta.onClick();
     q.forEach((b, i) => { if (b.onClick) acts[i + 1].onclick = () => b.onClick(); });
     col.querySelector('[data-home]').onclick = () => o.onHome && o.onHome();
@@ -359,7 +364,7 @@
     const card = resultCard(mount, { game: g.id, kicker: `${T.label}${DOT}No. ${rec.no}${DOT}${o.practice ? 'Practice' : 'Final'}`, head, sr: g.stripText ? g.stripText(rec) : '', before: o.before,
       cta: { label: o.practice ? 'Share the ranked result' : WORDS.share, icon: 'share', attrs: 'data-share', onClick: () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url, prepared }); } },
       quiet: [{ label: WORDS.boards, icon: 'boards', attrs: 'data-board', onClick: () => o.onBoard && o.onBoard() }, { label: WORDS.again, icon: 'again', attrs: 'data-again', onClick: () => o.onAgain && o.onAgain() }],
-      onHome: o.onHome });
+      onHome: o.onHome, status: o.status, earned: o.earned });
     const col = card.el, panel = card.panel;
     if (o.panel) o.panel(panel, rec); else panel.append(el(`<div style="display:flex;flex-direction:column;gap:8px"><p class="mms-p">${esc([sub, g.context(rec)].filter(Boolean).join(DOT))}</p><p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p></div>`));
     card.extra.hidden = false; card.extra.style.display = 'contents';

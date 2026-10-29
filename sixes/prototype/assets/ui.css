@@ -280,6 +280,7 @@ html[data-mms-motion='reduce'] .ss-cta:active,html[data-mms-motion='reduce'] .ss
 /* the scorecard panel (the result): the total, ball by ball, the batters and the bowlers, on paper */
 .ss-sc { background: var(--mms-paper); color: var(--mms-paper-ink); border-radius: var(--mms-r); padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; }
 .ss-sc__tot { font: 400 60px/0.9 var(--mms-font-display); font-variant-numeric: tabular-nums; }
+@media (max-height: 700px) { .ss-sc { padding: 10px 14px 8px; gap: 8px; } .ss-sc__tot { font-size: 48px; } } /* a short phone: the core result keeps Play again on the first screen */
 .ss-sc__tot small { font: 600 13px/1 var(--mms-font-ui); color: var(--mms-paper-ink-2); margin-left: 8px; }
 .ss-sc__balls { display: flex; gap: 5px; flex-wrap: wrap; }
 .ss-sc__balls i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 var(--mms-font-hud); font-style: normal; background: var(--mms-bone); color: var(--mms-paper-ink-2); }

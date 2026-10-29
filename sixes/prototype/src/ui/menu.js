@@ -428,16 +428,16 @@ export function createMenu(opts) {
     const s = Prog.stopById(id); if (!s || !PR) return; state.mode = 'tour'; state.stop = id; state.venue = s.venue;
     startGame({ mode: 'tour', stop: id, venue: s.venue, attack: s.attack, target: Prog.targetFor(s, PR.season()), balls: s.balls, wkts: s.wkts });
   }
-  function progCard() {
-    const p = state.prog; if (!MUI) return ''; const out = [];
-    if (state.pb && state.pb.status === 'best') out.push(`<p class="mms mms-kicker" style="display:flex;gap:8px;align-items:center;margin:0 0 12px">${window.MMStudiosBests.chip(state.pb)}<span>Your best innings here</span></p>`); // beat the old best
-    if (!p) return out.join('');
-    if (p.stop && state.stop) { const s = Prog.stopById(state.stop);
-      out.push(`<section class="mms mms-plate" style="margin-bottom:12px"><p class="mms-kicker">${esc(s.title)}</p><div class="mms-spread"><p class="mms-p">${p.won ? (s.final ? 'The Little Urn is yours.' : 'Fixture won.') : 'Not this time. Try again.'} ${p.stop.gained > 0 ? `+${p.stop.gained} star${p.stop.gained === 1 ? '' : 's'}.` : ''}</p>${MUI.stars(p.stop.stars.reduce((a, x) => a + x, 0)).outerHTML}</div><p class="mms-hint">Stars: win, ${esc(s.goal.toLowerCase())}, and win with the helper on Light or Off.</p></section>`); }
-    if (p.event) { const X = p.event, E = X.e; // the weekly event: the result and the week's best
-      out.push(`<section class="mms mms-plate" style="margin-bottom:12px"><p class="mms-kicker">This week · ${esc(E.name)}</p><p class="mms-p">${esc(X.summary || '')}. ${X.best ? (X.prev ? 'A new best this week.' : 'Your first go this week.') : `Your best this week: ${esc(evBestText(E))}.`}</p></section>`); }
-    const e = MUI.earned && MUI.earned(p.awards.map(a => ({ unlock: !!a.unlock, name: a.name, text: a.unlock ? a.text : a.text }))); if (e) out.push(`<div class="mms" style="margin-bottom:12px">${e.outerHTML}</div>`);
-    return out.join('');
+  // where this innings leaves the player, for the core result card (the same places as a Smash result): the status under the score (a new
+  // best, the series stop and its stars, the week's best) and the new awards under the buttons
+  function progParts() {
+    const p = state.prog, out = []; if (!MUI) return { status: '', earned: null };
+    if (state.pb && state.pb.status === 'best') out.push(`<p class="mms-kicker" style="display:flex;gap:8px;align-items:center;margin:0">${window.MMStudiosBests.chip(state.pb)}<span>Your best innings here</span></p>`); // beat the old best
+    if (p && p.stop && state.stop) { const s = Prog.stopById(state.stop);
+      out.push(`<section class="mms-plate"><p class="mms-kicker">${esc(s.title)}</p><div class="mms-spread"><p class="mms-p">${p.won ? (s.final ? 'The Little Urn is yours.' : 'Fixture won.') : 'Not this time. Try again.'} ${p.stop.gained > 0 ? `+${p.stop.gained} star${p.stop.gained === 1 ? '' : 's'}.` : ''}</p>${MUI.stars(p.stop.stars.reduce((a, x) => a + x, 0)).outerHTML}</div><p class="mms-hint">Stars: win, ${esc(s.goal.toLowerCase())}, and win with the helper on Light or Off.</p></section>`); }
+    if (p && p.event) { const X = p.event, E = X.e; // the weekly event: the result and the week's best
+      out.push(`<section class="mms-plate"><p class="mms-kicker">This week · ${esc(E.name)}</p><p class="mms-p">${esc(X.summary || '')}. ${X.best ? (X.prev ? 'A new best this week.' : 'Your first go this week.') : `Your best this week: ${esc(evBestText(E))}.`}</p></section>`); }
+    return { status: out.length ? `<div style="display:flex;flex-direction:column;gap:12px">${out.join('')}</div>` : '', earned: p && p.awards && p.awards.length ? { list: p.awards.map(a => ({ unlock: !!a.unlock, name: a.name, text: a.text })), label: 'New from this innings' } : null };
   }
   function screenTour() {
     const tab = state.tourTab || 'tour', tabs = [['tour', 'Series'], ['ach', 'Achievements'], ['locker', 'Locker']];
@@ -518,13 +518,13 @@ export function createMenu(opts) {
     state.panel = panel; state.verdict = (verdictC || verdict).replace(/\.$/, '');
     const label = state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best innings' : state.mode === 'superover' ? 'Super Over' : state.mode === 'tour' ? 'The Little Urn Series' : state.mode === 'event' && state.event ? state.event.name : 'Nets';
     state.resKicker = label + (F ? ' · ' + F.city : ''); state.resChase = chase ? `Target ${chase} off ${C.ballsPerInnings || 6}` : '';
-    return `<div class="mms-scale ss-screen on mms-stage--full" data-s="result"><div class="ss-col">${progCard()}<div id="ss-core-result"></div></div></div>`;
+    return `<div class="mms-scale ss-screen on mms-stage--full" data-s="result"><div class="ss-col"><div id="ss-core-result"></div></div></div>`;
   }
   // an innings that is not the daily: the core result card (the same as a Smash match), Play again, then Practice and Stats
   function mountResultCard(el) {
-    const W = MUI.WORDS, B = (getC().bats || {})[state.bat] || {};
+    const W = MUI.WORDS, B = (getC().bats || {})[state.bat] || {}, P = progParts();
     MUI.resultCard(el, { game: 'sixes', kicker: state.resKicker, head: state.verdict, panel: state.panel + (state.resChase ? `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(state.resChase)}</p>` : ''),
-      meta: [`${W.helper} ${state.helper}`, B.name || ''],
+      status: P.status, earned: P.earned, meta: [`${W.helper} ${state.helper}`, B.name || ''],
       cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => act('play-again') },
       quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-practice', onClick: () => go('practice') }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => act('stats') }],
       onHome: () => go('title') });
@@ -561,7 +561,7 @@ export function createMenu(opts) {
     if (state.screen === 'pause') openPause();
     if (state.screen === 'result' && window.MMStudiosTelemetry) setTimeout(() => window.MMStudiosTelemetry.resultLink(root.querySelector('[data-s="result"] .mms-res'), { screen: state.mode === 'daily' ? 'daily result' : 'innings result' }), 0); // Send feedback under the actions
     if (state.screen === 'result' && !(core && state.coreRec)) { const el = root.querySelector('#ss-core-result'); if (el) mountResultCard(el); }
-    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${MUI.WORDS.helper} ${state.helper}`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
+    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${MUI.WORDS.helper} ${state.helper}`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), status: progParts().status, earned: progParts().earned, onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }
 
