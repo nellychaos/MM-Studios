@@ -100,6 +100,8 @@ async function load(cdp, srv, game, size, demo) {
   const ready = demo ? 'window.__G && window.__G.S && window.SCOUT_3D_READY && window.__sceneReady && window.__sceneReady()' : GAMES[game].ready, t0 = Date.now();
   for (;;) { if (await P.ev(`!!(${ready})`).catch(() => false)) break; if (Date.now() - t0 > 120000) throw new Error(`${game} ${size} did not load: ${P.net.slice(0, 2).join(' ')}`); await P.ev('window.__rn.step(1, 0)').catch(() => {}); await sleep(25); }
   await P.ev('document.fonts.ready.then(() => true)');
+  // ?demo: stop the interval that bowls the next ball on the real clock (main.js), so only the tool's frames move the innings on
+  if (demo) { const n = await P.ev(`window.__rnIntervals.filter(t => /newBall/.test(t.src)).map(t => (clearInterval(t.id), t.id)).length`); if (!n) throw new Error('the ?demo next-ball interval was not found'); }
   return P;
 }
 // still: frames of zero time until three screenshots in a row are the same. Anything that arrives late (a texture, the sky, a model,

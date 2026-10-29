@@ -8,7 +8,8 @@
 //     column, without the server's address, which changes each run), so the order in which models finish loading cannot change what a
 //     later caller gets. __rn.seed(n) restarts every stream.
 //   - CSS animations and transitions jump to their end, and the text caret is hidden.
-// Real timers (setTimeout) still run on the real clock: the tool waits for them where a screen needs one.
+// Real timers (setTimeout, setInterval) still run on the real clock: the tool waits for them where a screen needs one, and can stop an
+// interval from window.__rnIntervals.
 export const DAY = '2026-10-27T12:00:00Z';
 export const CLOCK = `(() => {
   const realRaf = window.requestAnimationFrame.bind(window), RealDate = Date, T0 = RealDate.parse(${JSON.stringify(DAY)});
@@ -19,6 +20,10 @@ export const CLOCK = `(() => {
   performance.now = () => vt;
   function FakeDate(...a) { if (!(this instanceof FakeDate)) return new RealDate(T0 + vt).toString(); return a.length ? new RealDate(...a) : new RealDate(T0 + vt); }
   FakeDate.prototype = RealDate.prototype; FakeDate.now = () => T0 + Math.floor(vt); FakeDate.parse = RealDate.parse; FakeDate.UTC = RealDate.UTC; window.Date = FakeDate;
+  // real-time intervals are kept in a list, so a tool can stop one that moves the game on the real clock (Sixes ?demo bowls the next
+  // ball from a 1.5 s interval)
+  const realSI = window.setInterval.bind(window); window.__rnIntervals = [];
+  window.setInterval = (f, ms, ...a) => { const n = realSI(f, ms, ...a); window.__rnIntervals.push({ id: n, ms, src: String(f).slice(0, 120) }); return n; };
   window.requestAnimationFrame = cb => { q.push([++id, cb]); return id; };
   window.cancelAnimationFrame = n => { q = q.filter(e => e[0] !== n); };
   window.__rn = {
