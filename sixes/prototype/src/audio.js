@@ -84,7 +84,9 @@ export function createAudio(opts = {}) {
   // the ground's umpire (art/sound/sixes/calls): the village plays the London voice, Bridgetown the Melbourne one; the nets have none
   const CALLS = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', village: 'nw8', bridgetown: 'mcg' };
   if (E) {
-    E.add({ bat_drive: { files: Array.from({ length: 6 }, (_, i) => `bat_willow_${i}.m4a`), pri: 0, gain: 1.16 }, // a real willow bat and leather ball (LICENSES.md), six takes
+    E.add({ bat_drive: { files: Array.from({ length: 6 }, (_, i) => `bat_middle_${i}.m4a`), pri: 0, gain: 1.2 }, // the middle of a real bat (LICENSES.md, v6): a woody crack with body, six takes
+      bat_toe: { files: Array.from({ length: 4 }, (_, i) => `bat_toe_${i}.m4a`), pri: 0, gain: 1.1 }, // toe or heel: a dull, short clunk
+      bat_edge: { files: Array.from({ length: 4 }, (_, i) => `bat_edge_${i}.m4a`), pri: 0 }, // an edge: a thin, quick tick
       stumps_rattle: { files: ['stumps_0.m4a', 'stumps_3.m4a', 'stumps_4.m4a', 'stumps_5.m4a', 'stumps_6.m4a', 'stumps_7.m4a'], pri: 0 },
       ground_bed: { files: ['ground_bed.m4a'], bus: 'crowd', pri: 1 }, crowd_cricket_bed: sh('crowd_cricket_bed', 0, 'crowd'), crowd_swell: sh('crowd_swell', 2, 'crowd', 2), bat_block: { files: ['bat_block_0.m4a', 'bat_block_1.m4a', 'bat_block_2.m4a', 'bat_block_3.m4a'], pri: 0, gain: 1.16 },
       stumps: { files: ['stumps_0.m4a', 'stumps_1.m4a', 'stumps_2.m4a'], pri: 0 },
@@ -95,7 +97,7 @@ export function createAudio(opts = {}) {
       nets_amb: { files: ['nets_amb_0.m4a', 'nets_amb_1.m4a'], bus: 'crowd', pri: 1 },
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 3 } });
     for (const g of new Set(Object.values(CALLS))) E.sprite('calls_' + g, { file: 'calls/' + g, bus: 'calls', pri: 0, lazy: true });
-    E.trim('crowd', 0.295); // broadcast distance: cricket a touch further back (-10.6 dB)
+    E.trim('crowd', 0.27); // broadcast distance: cricket a touch further back (-10.6 dB)
     E.bed(CROWD_BED);
     if (!quietUrl) E.unlockOn(window);
   }
@@ -359,9 +361,9 @@ export function createAudio(opts = {}) {
     // the recorded bat (art/sound/sixes/sfx): a drive for a middled or solid hit, by exit speed; a block for defence and a mistime (low-passed)
     const jit = () => rand(0.97, 1.03); // a little pitch drift per take, on top of the physics
     const willow = (info.kind === 'sweet' || info.kind === 'solid') ? sample('bat_drive', { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.9, 1.08, clamp(rel, 0, 1)) * jit(), lp: info.kind === 'solid' ? lerp(5000, 12000, bright) : 0, when: E && E.ctx() ? E.now() + rand(0, 0.006) : 0, pan }) : null;
-    const nick = (info.kind === 'nick_thin' || info.kind === 'nick_thick') ? sample('bat_block', { gain: 0.55, rate: (info.kind === 'nick_thin' ? 1.45 : 1.2) * jit(), hp: 1500, pan }) : null;
+    const nick = (info.kind === 'nick_thin' || info.kind === 'nick_thick') ? sample('bat_edge', { gain: info.kind === 'nick_thin' ? 0.6 : 0.8, rate: (info.kind === 'nick_thin' ? 1.08 : 0.95) * jit(), pan }) : null;
     // a block or a mistime: a firm, dull willow thud (Nelson 2026-10-23: it sounded like the stumps)
-    const thud = info.kind === 'mistimed' ? sample('bat_block', { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan })
+    const thud = info.kind === 'mistimed' ? ((info.toe > 0.4 || info.heel > 0.4) ? sample('bat_toe', { gain: 0.9 * lerp(0.7, 1, bodyGain), rate: pitch * jit(), pan }) : sample('bat_block', { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan }))
       : info.kind === 'dead' ? sample('bat_block', { gain: 0.6, rate: lerp(0.94, 1.02, Math.random()), lp: 1800, pan }) : null; // a block: a soft, dull willow thud
 
     if (nick) crowdReact('gasp', 0.55 + (info.kind === 'nick_thin' ? 0.15 : 0));
@@ -515,7 +517,7 @@ export function createAudio(opts = {}) {
     if (now - lastStepAt < interval) return;
     lastStepAt = now;
     const rate = lerp(0.92, 1.12, progress) * rand(0.97, 1.03);
-    playGroup('step', { bus: ambBus, gain: lerp(0.12, 0.28, progress), rate });
+    playGroup('step', { bus: ambBus, gain: lerp(0.095, 0.222, progress), rate }); // v6: -2 dB, the run-up sits under the bat
   }
 
   // the umpire's call for a result (art/sound/SIXES.md): a four or a six; an appeal, then the decision, for a wicket the batter

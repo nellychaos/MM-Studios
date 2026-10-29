@@ -15,7 +15,7 @@
   const calm = (k, v) => k * (0.06 + 0.94 * Math.min(1, v / 0.25)), busy = (k, v) => k * Math.pow(Math.max(0, v - 0.5) / 0.5, 1.5);
   const VENUES = {
     grass: [{ name: 'court_match', gain: () => 0.22, lp: 6000 }, { name: 'crowd_bed_vintage', gain: v => calm(0.55, v) }, { name: 'crowd_bed_short', gain: v => calm(0.15, v), lp: 2500, rate: 0.97 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v) }, { name: 'crowd_clap', swell: 0.5, lp: 5000 }],
-    hard: [{ name: 'court_match', gain: () => 0.25 }, { name: 'crowd_bed', gain: v => calm(0.5, v) }, { name: 'crowd_bed_short', gain: v => calm(0.2, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.55, v) }, { name: 'crowd_clap', swell: 0.6 }],
+    hard: [{ name: 'court_match', gain: () => 0.223 }, { name: 'crowd_bed', gain: v => calm(0.445, v) }, { name: 'crowd_bed_short', gain: v => calm(0.178, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.49, v) }, { name: 'crowd_clap', swell: 0.6 }],
     clay: [{ name: 'court_clay', gain: () => 0.3 }, { name: 'crowd_bed', gain: v => calm(0.55, v), rate: 1.03 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), rate: 1.05 }, { name: 'crowd_bed_hot', gain: v => busy(0.65, v) }, { name: 'crowd_clap', swell: 0.65 }],
     nyc: [{ name: 'court_match', gain: () => 0.28, rate: 1.02 }, { name: 'crowd_bed', gain: v => calm(0.6, v), rate: 1.02 }, { name: 'crowd_bed_short', gain: v => calm(0.25, v) }, { name: 'crowd_bed_hot', gain: v => busy(0.7, v) }, { name: 'crowd_clap', swell: 0.7 }],
     carpet: [{ name: 'court_match', gain: () => 0.18, lp: 2600 }, { name: 'crowd_bed_short', gain: v => calm(0.5, v), lp: 2200 }, { name: 'crowd_bed_vintage', gain: v => calm(0.2, v), lp: 1800, rate: 0.96 }, { name: 'crowd_bed_hot', gain: v => busy(0.35, v), lp: 3000 }, { name: 'crowd_clap', swell: 0.5, lp: 3500 }]
@@ -53,7 +53,7 @@
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 0.5 } // the title screen needs it first
     };
     E.add(bank);
-    E.trim('crowd', 0.285); // broadcast distance: a murmur under the ball (-11 dB)
+    E.trim('crowd', 0.254); // broadcast distance: a murmur under the ball (-11 dB)
     for (const v of Object.keys(VENUES)) E.sprite('calls_' + v, { file: 'calls/' + v, bus: 'calls', pri: 0, lazy: true });
     const S = E.synth;
     let quietNext = false, venue = 'hard', stingAt = -1e9, menuT = 0;

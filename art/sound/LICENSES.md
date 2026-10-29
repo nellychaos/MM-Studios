@@ -46,3 +46,21 @@ No new sources. v4 is undone. Crowd and bed files go back to the v3 chain with s
 The strike takes (Smash hits, Sixes willow and block) get +1.8 dB of presence around 3.2 kHz with their peaks kept where they were, via `art/sound/tools/presence_v5.sh`. In the game banks they play +1.3 dB louder.
 
 Every file was checked again with faster-whisper (small), and none has intelligible speech.
+
+## v6 bat contact (checked 2026-10-29)
+
+| File | Source | Author | URL | Licence |
+|---|---|---|---|---|
+| sixes `bat_middle_0..5`, `bat_toe_0..3`, `bat_edge_0..3` | kids cricket game, neighbourhood park (real bat on ball) | kyles | https://freesound.org/s/451446/ | CC0 1.0 |
+| crack layer in `bat_middle_*` (about -10 dB) | Hitting baseball w. wooden bat | CGEffex | https://freesound.org/s/93136/ | CC BY 4.0 (credit: CGEffex) |
+
+The takes are cut and shaped with `art/sound/tools/bat_v6.py`. Middle: a body lift at 280 Hz, a crack lift at 1.8 kHz, a short wood ring and the wooden-bat crack layer. Toe: low-passed at 2.2 kHz, short, with a clunk at 520 Hz. Edge: high-passed at 1.4 kHz, a short tick with its pitch raised. The v5 presence lift is not used on these. `bat_willow_*` (594342, a ball bouncing on a bat) is removed.
+
+Checked but not used:
+- 594342 (already used for `bat_block`).
+- 83188, which is too quiet.
+- Baseball takes 860786, 851452 and 157021.
+- Freesound search results for "cricket" and "cricket nets", which are mostly insects.
+- Sonniss GDC bundles have no cricket bat category, and BBC Sound Effects is not commercial-safe.
+
+Every take was checked with faster-whisper (small), and none has intelligible speech.
