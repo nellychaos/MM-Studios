@@ -54,9 +54,11 @@ var ScoutAudio = (() => {
     const debugOn = url.has("audiodebug") || url.get("audio") === "debug";
     const MA = typeof window !== "undefined" ? window.MMStudiosAudio : null;
     const E = MA ? MA.create({ base, shared: opts.sharedUrl || "../../core/audio/shared/", legacy: { sound: "ss_sound", volume: "ss_vol_master" } }) : null;
-    const sh = (name, n, bus, pri = 1) => ({ files: Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`), shared: true, bus, pri });
+    const sh = (name, n, bus, pri = 1) => ({ files: n ? Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`) : [name + ".m4a"], shared: true, bus, pri });
     const CROWD_BED = [
-      { name: "crowd_bed", gain: (v) => 0.1 + 0.6 * Math.min(1, v * 1.4), lp: 1500 },
+      { name: "ground_bed", gain: () => 0.35 },
+      { name: "crowd_cricket_bed", gain: (v) => 0.05 + 0.5 * Math.min(1, v * 1.5), lp: 4e3 },
+      { name: "crowd_bed", gain: (v) => 0.05 + 0.3 * Math.min(1, v * 1.4), lp: 1500 },
       { name: "crowd_bed_vintage", gain: (v) => 0.25 * Math.min(1, v * 1.6), lp: 1200 },
       { name: "crowd_bed_hot", gain: (v) => 0.45 * Math.pow(Math.max(0, v - 0.55) / 0.45, 1.5), lp: 1800 }
     ];
@@ -75,7 +77,12 @@ var ScoutAudio = (() => {
     const CALLS = { subcontinent: "kolkata", english: "nw8", aussie: "mcg", village: "nw8", bridgetown: "mcg" };
     if (E) {
       E.add({
-        bat_drive: { files: ["bat_drive_0.m4a", "bat_drive_1.m4a", "bat_drive_2.m4a"], pri: 0 },
+        bat_drive: { files: Array.from({ length: 6 }, (_, i) => `bat_willow_${i}.m4a`), pri: 0 },
+        // a real willow bat and leather ball (LICENSES.md), six takes
+        stumps_rattle: { files: ["stumps_0.m4a", "stumps_3.m4a", "stumps_4.m4a", "stumps_5.m4a", "stumps_6.m4a", "stumps_7.m4a"], pri: 0 },
+        ground_bed: { files: ["ground_bed.m4a"], bus: "crowd", pri: 1 },
+        crowd_cricket_bed: sh("crowd_cricket_bed", 0, "crowd"),
+        crowd_swell: sh("crowd_swell", 2, "crowd", 2),
         bat_block: { files: ["bat_block_0.m4a", "bat_block_1.m4a", "bat_block_2.m4a", "bat_block_3.m4a"], pri: 0 },
         stumps: { files: ["stumps_0.m4a", "stumps_1.m4a", "stumps_2.m4a"], pri: 0 },
         crowd_cheer: sh("crowd_cheer", 2, "crowd"),
@@ -437,9 +444,12 @@ var ScoutAudio = (() => {
       const bodyGain = lerp(0.25, 0.95, info.quality) * lerp(0.7, 1.05, info.batF);
       const pan = clamp((+d.e || 0) * 0.55 + (S.ball ? S.ball.x * 0.04 : 0), -0.7, 0.7);
       duck(info.kind.startsWith("nick") ? 120 : 200, info.kind.startsWith("nick") ? 0.45 : 0.22);
-      if (info.kind === "sweet" || info.kind === "solid") sample("bat_drive", { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.94, 1.06, clamp(rel, 0, 1)), pan });
+      const jit = () => rand(0.97, 1.03);
+      const willow = info.kind === "sweet" || info.kind === "solid" ? sample("bat_drive", { gain: lerp(0.45, 1, clamp(rel, 0, 1)) * lerp(0.75, 1, info.quality), rate: lerp(0.9, 1.08, clamp(rel, 0, 1)) * jit(), lp: info.kind === "solid" ? lerp(5e3, 12e3, bright) : 0, when: E && E.ctx() ? E.now() + rand(0, 6e-3) : 0, pan }) : null;
+      const nick = info.kind === "nick_thin" || info.kind === "nick_thick" ? sample("bat_block", { gain: 0.55, rate: (info.kind === "nick_thin" ? 1.45 : 1.2) * jit(), hp: 1500, pan }) : null;
       const thud = info.kind === "mistimed" ? sample("bat_block", { gain: 0.8 * bodyGain, rate: pitch * 0.95, lp: lerp(1400, 3200, bright), pan }) : info.kind === "dead" ? sample("bat_block", { gain: 0.6, rate: lerp(0.94, 1.02, Math.random()), lp: 1800, pan }) : null;
-      if (info.kind === "nick_thin" || info.kind === "nick_thick") {
+      if (nick) crowdReact("gasp", 0.55 + (info.kind === "nick_thin" ? 0.15 : 0));
+      else if (info.kind === "nick_thin" || info.kind === "nick_thick") {
         const thin = info.kind === "nick_thin";
         noiseBurst({ gain: thin ? 0.22 : 0.28, hp: thin ? 2800 : 1600, lp: thin ? 12e3 : 9e3, dur: thin ? 0.035 : 0.055, pan });
         noiseBurst({ gain: 0.12, hp: 900, lp: 4500, dur: 0.09, when: 0.01, pan });
@@ -458,6 +468,8 @@ var ScoutAudio = (() => {
           if (info.toe > 0.4 || info.heel > 0.4) playGroup("plank", { gain: 0.2, rate: pitch * 0.8, pan });
         }
         crowdReact("polite", 0.3);
+      } else if (willow) {
+        crowdReact(info.kind === "sweet" && info.exit > 28 ? "cheer" : "polite", info.kind === "sweet" ? 0.45 + rel * 0.3 : 0.35 + info.quality * 0.25);
       } else if (info.kind === "sweet") {
         noiseBurst({ gain: 0.32 * bodyGain, hp: 200, lp: lerp(4e3, 11e3, bright), dur: 0.045, pan });
         buzz(lerp(180, 320, rel), 0.055, { gain: 0.08 * bodyGain, type: "triangle" });
@@ -482,11 +494,15 @@ var ScoutAudio = (() => {
     function crowdReact(kind, intensity = 0.5) {
       if (E) syncEngine();
       if (!enabled || !ctx || !unlocked || netsMode) return;
-      const rec = kind === "wicket" ? [["crowd_ooh", 0.35]] : kind === "catch" ? [["crowd_ooh", 0.3], ["crowd_applause_small", 0.3]] : kind === "roar" ? [["crowd_cheer", 1], ["crowd_applause_big", 0.7]] : kind === "cheer" ? [["crowd_cheer", 0.6], ["crowd_applause_small", 0.5]] : kind === "gasp" ? [["crowd_gasp", 0.8]] : kind === "groan" ? [["crowd_groan", 0.8]] : intensity > 0.4 ? [["crowd_applause_small", 0.35]] : [];
+      const rec = kind === "wicket" ? [["crowd_ooh", 0.35]] : kind === "catch" ? [["crowd_ooh", 0.3], ["crowd_applause_small", 0.3]] : kind === "roar" ? [["crowd_swell", 1], ["crowd_cheer", 0.7], ["crowd_applause_big", 0.6]] : kind === "cheer" ? [["crowd_swell", 0.55], ["crowd_cheer", 0.45], ["crowd_applause_small", 0.5]] : kind === "gasp" ? [["crowd_gasp", 0.8]] : kind === "groan" ? [["crowd_groan", 0.8]] : intensity > 0.4 ? [["crowd_applause_small", 0.35]] : [];
       let played = false;
       for (const [n2, g] of rec) if (sample(n2, { gain: g * clamp(intensity * 1.2, 0.3, 1.1) })) played = true;
       if (E) {
         if (kind === "wicket" || kind === "catch") setBedLevel(0.055);
+        if (kind === "roar" || kind === "cheer") {
+          setBedLevel(kind === "roar" ? 0.14 : 0.1);
+          setTimeout(() => setBedLevel(0.045), kind === "roar" ? 5e3 : 3500);
+        }
         return;
       }
       if (played) intensity *= 0.45;
@@ -522,6 +538,7 @@ var ScoutAudio = (() => {
       }
     }
     function rabbitCall(kind, { dist = 20, pan = 0, force = false } = {}) {
+      if (E) return;
       if (!enabled || !ctx || !unlocked) return;
       const now = performance.now();
       if (!force && now - lastCallAt < 700) return;
@@ -720,7 +737,7 @@ var ScoutAudio = (() => {
       if (S.phase === "runup" && enabled && !machine) {
         const p = S.releaseTick ? S.tick / S.releaseTick : 0;
         playFootstep(p);
-        setBedLevel(0.03 + 0.02 * p);
+        setBedLevel(0.035 - 0.02 * p);
       }
       if (lastPhase === "runup" && S.phase === "flight") {
         setBedLevel(0.05);
@@ -936,7 +953,7 @@ ${h.call ? "call " + h.call + " d" + h.dist + " pan" + h.pan : ""}` : "(no conta
     ];
     function clatter(intensity = 1) {
       duck(420, 0.15);
-      sample("stumps", { gain: 0.95 * intensity, variant: 0 });
+      if (sample("stumps_rattle", { gain: 0.95 * intensity, rate: rand(0.95, 1.05) }) || sample("stumps", { gain: 0.95 * intensity, variant: 0 })) return;
       noiseBurst({ gain: 0.55 * intensity, hp: 2200, lp: 11e3, dur: 0.035 });
       noiseBurst({ gain: 0.25 * intensity, hp: 300, lp: 2400, dur: 0.09 });
       playGroup("woodH", { gain: 0.9 * intensity, rate: 1.28 });

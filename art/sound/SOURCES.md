@@ -123,3 +123,7 @@ The code layer in `smash/audio.js` and the stadium room on the calls in `core/au
 ## Downloaded but not shipped
 
 Kenney Music Jingles (CC0) and the other audition candidates stay in the session scratchpad. They are not in the repo.
+
+## Audio realism pass (2026-10-29)
+
+The new effects, beds and crowd takes on branch `audio-realism` are listed in `LICENSES.md`.

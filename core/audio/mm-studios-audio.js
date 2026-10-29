@@ -225,7 +225,7 @@
       let node = src;
       if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; node.connect(f); node = f; }
       if (o.hp) { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = o.hp; f.Q.value = 0.5; node.connect(f); node = f; }
-      const g = ac.createGain(), lvl = (o.gain == null ? 1 : o.gain) * s.gain;
+      const g = ac.createGain(), lvl = (o.gain == null ? 1 : o.gain) * s.gain * (o.loop || o.jitter === false ? 1 : 0.89 + Math.random() * 0.22); // about +-1 dB per take so no two hits match
       if (o.fadeIn) { g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(lvl, at + o.fadeIn); } else g.gain.value = lvl;
       node.connect(g); node = g;
       if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); node.connect(p); node = p; }
