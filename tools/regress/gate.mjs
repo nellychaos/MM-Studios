@@ -21,7 +21,7 @@ const NODE_PATH = fs.existsSync(path.join(ROOT, 'node_modules/esbuild')) ? path.
 
 // name, what it locks, and the command (cmd(url) when it needs the repo served: a static server on a free port for that step only)
 const STEPS = [
-  { name: 'unit', what: 'npm test: core conformance, progression, API, replays, audio', cmd: ['npm', 'test'] },
+  { name: 'unit', what: 'npm test: core conformance, progression, API, replays, audio, difficulty, the Sixes nets tutorial', cmd: ['npm', 'test'] },
   { name: 'game', what: 'the game suites: Smash test.js (the guided card never covers the server), Sixes test.js and placement.test.mjs (the cast rules)',
     cmd: ['sh', '-c', 'node smash/test.js && cd sixes/prototype && node test.js && node placement.test.mjs'] },
   { name: 'fuzz', what: 'fuzz.mjs: 315 random points and 558 random balls through the real sims, every end state valid (no NaN, no stuck ball)', cmd: ['node', 'tools/regress/fuzz.mjs'] },

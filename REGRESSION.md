@@ -59,12 +59,22 @@ To update some frames only: `node tools/regress/baselines.mjs --update --game si
 | Command | Use |
 |---|---|
 | `npm run fuzz` | Quick mode, in the gate: 315 points and 558 balls (180 of them power cases), about 20 s |
-| `npm run fuzz:full -- --seed $(date +%j)` | Full mode, for a nightly run: 5,400 points and 8,280 balls (1,800 power cases), about 10 minutes. A new seed each night plays new random points |
+| `npm run fuzz:full` | Full mode (`npm run nightly` runs it with the date as its seed): 5,400 points and 8,280 balls (1,800 power cases), about 10 minutes. A new seed each night plays new random points |
 | `node tools/regress/fuzz.mjs --seed 7` | Another master seed: other random play |
 | `node tools/regress/fuzz.mjs --replay <id>` | One failed case again, with a trace. The id is in the FAIL line, for example `smash:steffi:carpet:665120551` |
 | `node tools/regress/fuzz.mjs --fault nan` | The proof: every 10th case gets a bad end on purpose (`nan`, `below` or `twice`), and each of them fails. `six-as-four` and `four-as-six` change every boundary's score, and each of them fails |
 
 The fuzz changes nothing in the sims. A failure goes to the owner of that sim with its case id.
+
+## The nightly run
+
+`npm run nightly` (`tools/regress/nightly.mjs`) runs the long checks that do not fit the gate, in Node, with no browser. It takes about an hour.
+
+- The physics fuzz in full mode, with the date as its seed (for example `20261029`), so each night plays new random points and balls.
+- The difficulty harness with its full samples (`tools/difficulty/run.js --no-doc`: the tables go to `difficulty.md` in the output folder, and `DIFFICULTY.md` does not change), and the difficulty curves at a bigger sample (`check.js --k 2`).
+- The full Smash and Sixes suites: `smash/test.js`; for Sixes, `test.js`, `placement.test.mjs`, the nets tutorial test, the shot execution table (`qa_exec.js`), the field settings (`field.qa.cjs`), running between the wickets (`qa_running.cjs`) and overthrows (`overthrow.qa.cjs`).
+
+It writes `~/MM Studios/nightly/<date>/summary.md`: one line for each step, the lines of each failure, the fuzz counts, and the command that plays that night's fuzz again. Each step has its own log in the same folder. `--out <dir>`, `--seed <n>` and `--skip <steps>` change these. It exits 1 when a step fails.
 
 ## The checks against past regressions
 
