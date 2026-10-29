@@ -138,7 +138,7 @@ const trailN = 22; const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttr
 const trailMat = new THREE.LineBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.45, depthWrite: false }); const ballTrail = new THREE.Line(trailGeo, trailMat); ballTrail.frustumCulled = false; scene.add(ballTrail);
 const trailBuf = [];
 // v27.2 the ball is drawn 1.6x real size (the Grok build's 0.058 m read), visual only: the sim keeps C.ballR; the soft floor sits on top
-const BALL_VIS = 1.6;
+const BALL_VIS = 1.6, BALL_FLOOR_PX = 4; // the drawn ball's scale; the least it is ever drawn across on screen (px)
 // v27.2 the nets bowling machine at the bowler's crease, where the Grok nets ground had it; the nets show it while 'Machine' is on
 const netsMachine = buildMachine(THREE); netsMachine.position.copy(t3(0.6, C0.releaseY - 0.35, 0)); netsMachine.visible = false; scene.add(netsMachine);
 window.__netsSetMachine = on => { netsMachine.visible = !!on; };
@@ -477,7 +477,7 @@ window.__render3d = (G, cam, C) => {
   if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(C.ballR, S.ball.z)));
     // spin the seam (presentation only): backspin for pace, side spin by the wrist for spin, over-spin along the flight after the bat
     { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1; if (S.hit) spinMesh(ball, B.vy / sp, B.vx / sp, 0, dt * 15); else if (S.d.kind === 'pace') spinMesh(ball, -1, 0, 0, dt * 20); else spinMesh(ball, 0, Math.sign(S.d.tell.wrist || 1), 0, dt * 18); }
-    ball.scale.setScalar(BALL_VIS); ballDeco.setResolution((glc.clientWidth || innerWidth) * renderer.getPixelRatio(), (glc.clientHeight || innerHeight) * renderer.getPixelRatio()); ball.scale.multiplyScalar(ballMinSize(ball, camera, glc.clientHeight || innerHeight, C.ballR * BALL_VIS, { soft: true }));
+    ball.scale.setScalar(BALL_VIS); ballDeco.setResolution((glc.clientWidth || innerWidth) * renderer.getPixelRatio(), (glc.clientHeight || innerHeight) * renderer.getPixelRatio()); { const kH = ballMinSize(ball, camera, glc.clientHeight || innerHeight, C.ballR * BALL_VIS); ball.scale.multiplyScalar(Math.max(Math.sqrt(kH), kH * BALL_FLOOR_PX / 6)); } // the soft floor (the square root of the 6 px floor's scale), but never under BALL_FLOOR_PX: in the wide views after a shot the ball was 2 px (camera QA, 2026-10-29)
     // stronger contact shadow: larger & darker when ball is low so height reads against grass
     ballShadow.position.set(ball.position.x, ball.position.y, 0.02); const h = Math.max(0, S.ball.z); ballShadow.scale.setScalar(1.15 + h * 0.22); ballShadow.material.opacity = Math.max(0.28, 0.92 - h * 0.16);
     if (S.phase === 'flight' || S.phase === 'hit') { trailBuf.push(ball.position.x, ball.position.y, ball.position.z); while (trailBuf.length > trailN * 3) { trailBuf.shift(); trailBuf.shift(); trailBuf.shift(); }
