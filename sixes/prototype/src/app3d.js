@@ -116,7 +116,7 @@ let fieldDir = null, castDir = null, scout = null;
 let bowlerDir = null, fmtApplied = null;
 const hzTrack = { S: null, tick: 0, hz: 0, v: 0 }; // v26 shuffle velocity for the stepping feet
 // the ball: the kit's cricket ball for the ground and format (unlit, seam and stamp), a 1.5 px ring and a 6 px floor (SIXES-SPEC section 3)
-const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball); window.__ballMesh = ball; // for the checks (tools/live_fixes_check.mjs throws)
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball); window.__ballMesh = ball; window.__cam3 = camera; // for the checks (and art/venues/scripts/polish_shots.mjs) (tools/live_fixes_check.mjs throws)
 // v27.2 x-ray (as Smash 63383ec): where Scout or anyone stands between the camera and the ball, a see-through ball with a dark rim shows
 // through, so the ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
 const xrayShells = []; // phones: shown only while a rabbit stands between the camera and the ball (ballBlocked); desktop: always (they draw only where the ball is hidden)
@@ -495,7 +495,8 @@ window.__render3d = (G, cam, C) => {
     venue3.update(dt, { now, camera: venueCam, W: glc.clientWidth || innerWidth, H: glc.clientHeight || innerHeight });
     keyMirror.position.copy(keyLight.position).applyQuaternion(Q_ZUP); keyMirror.color.copy(keyLight.color); keyMirror.intensity = keyLight.intensity;
     const sc = C.nets ? 'NETS\nPRACTICE' : `SCOUT XI  ${G.runs}/${G.wkts}\n${Math.floor(G.ball / 6)}.${G.ball % 6} OVERS`; if (sc !== venue3._score) { venue3._score = sc; venue3.updateScoreboard(sc); }
-    if (S.phase === 'done' && S.result && venue3._cheer !== S) { venue3._cheer = S; if (/FOUR|SIX/.test(S.result.how || '')) venue3.cheer(1); else if (S.result.out && !C.nets) venue3.cheer(0.8); } }
+    if (S.phase === 'done' && S.result && venue3._cheer !== S) { venue3._cheer = S; const how = S.result.how || '', at = S.ball ? [S.ball.x, S.ball.y] : null; /* the crowd (venue3d.js cheer): a six brings the seats up and the cards out, a four the cards, a wicket a roar */
+      if (/SIX/.test(how)) venue3.cheer(1.25, { kind: 'six', at }); else if (/FOUR/.test(how)) venue3.cheer(0.95, { kind: 'four', at }); else if (S.result.out && !C.nets) venue3.cheer(0.85, { kind: 'wicket', at }); else if (!C.nets && (S.result.runs || 0) >= 2) venue3.cheer(0.45, { at }); } }
   else if (window.__netsFade) window.__netsFade(camera);
   if (!NETS) lodFielders();
   if (PHONE) { const on = showBall && ballBlocked(); for (const m of xrayShells) m.visible = on; } // the x-ray only while a rabbit hides the ball

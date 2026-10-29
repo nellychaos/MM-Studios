@@ -53,6 +53,9 @@
         { kind: 'cap', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
         { kind: 'bucket', colours: { main: '#e9e2c9', trim: '#196B8E', accent: '#c23b33', leaf: '#4f9a3a' } },
         { kind: 'wristbands', colours: { main: '#196B8E', trim: '#0f4560', accent: '#F2EBE8', leaf: '#4f9a3a' } },
+        { kind: 'sunhat', colours: { main: '#efe8d4', trim: '#196B8E' } },   // art-polish: a floppy sun hat and a cap worn backwards, for more faces in the field
+        { kind: 'cap', back: true, badge: false, colours: { main: '#F2EBE8', trim: '#c9c2b4' } },
+        { kind: 'sunhat', colours: { main: '#cfd8c4', trim: '#2f5d3a' } },
       ]
     },
     // v27.3 the bowlers' signature items and reactions (src/cast3d.js, the shared cast pattern from Smash smash/CAST.md): one item on the

@@ -94,6 +94,23 @@ Status: approved by Nelson and built, 2026-10-22 (branch `characters`). Eight op
 
 Andy's first numbers (err 2.0, timing 12 ms) made him as hard as the elite players on hard and grass (28%, 26%). He now has err 2.6, depthErr 1.05 and timing 14 ms.
 
+## Builds (added 2026-10-29, art polish)
+
+Each opponent also has a build: a width and a height factor on the family scale (`CAST_BUILDS` in `smash/cast3d.js`; the renderer sets them on the opponent's holder in `setCast`). So the cast differs in silhouette as well as in fur and item. The factors are small, so the racquet still meets the sim's contact points.
+
+| Opponent | Width | Height | Silhouette |
+|---|---|---|---|
+| Tim Henmunch | 1.08 | 0.94 | short and round |
+| Bjorn Boing | 1.03 | 1.00 | square and solid |
+| Martina Netratilova | 0.96 | 1.04 | tall and lean |
+| Novak Jogovic | 0.95 | 1.01 | lean |
+| Pete Hopras | 1.00 | 1.07 | the tallest |
+| Steffi Grass | 0.97 | 1.03 | long and athletic |
+| Andy Furry | 1.02 | 0.99 | a grinder's frame |
+| Lleyton Chewitt | 0.94 | 0.96 | small and wiry |
+
+One signature item each, as before. A new kind, `sunhat` (a floppy cricket sun hat), is for the Sixes fielders.
+
 ## Where it shows
 
 - **In every match:** the item on the opponent, at all three venues, on desktop and phone.

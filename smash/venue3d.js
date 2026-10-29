@@ -182,6 +182,26 @@ const ATMOS = {
   bridgetown: { photo: 'paris', az: 0.65, el: 0.209, air: '#b88b8c', sunColor: '#ffd4a8', tint: [1.1, 0.95, 0.92], sat: 1.25,
     proc: { el: 0.18, turbidity: 4, rayleigh: 3.0, mie: 0.008, mieG: 0.88, cover: 0.35, sharp: 0.3, lum: 1.1, exposure: 0.42 } }
 };
+// ---------------------------------------------------------------- light per venue: the colour grade (STYLE.md 4.3, art/POLISH.md)
+// One grade per venue on every venue material (court, bowl, crowd, skyline, sky, fog and clear colour), never on Scout, the cast or the
+// ball: Scout stays brand orange and the ball keeps its hue. In linear light: lift adds to the darks (a tint in the shadows), gain
+// multiplies (a tint in the lights), sat is the saturation, con the contrast about mid grey (0.18). Small numbers: a grade, not a filter.
+const GRADE = {
+  grass:      { lift: [0.000, 0.006, 0.008], gain: [0.99, 1.00, 1.02], sat: 0.94, con: 0.94 },   // overcast afternoon: soft, a cool green shade
+  hard:       { lift: [0.000, 0.006, 0.026], gain: [0.98, 1.00, 1.05], sat: 1.02, con: 1.10 },   // night under LED floods: blue shade, crisp
+  clay:       { lift: [0.018, 0.004, 0.022], gain: [1.05, 1.00, 0.93], sat: 1.02, con: 1.04 },   // low evening sun: gold light, violet shade
+  nyc:        { lift: [0.022, 0.019, 0.013], gain: [1.03, 1.00, 0.94], sat: 0.94, con: 0.92 },   // hot haze: lifted darks, warm, flat
+  carpet:     { lift: [0.000, 0.010, 0.014], gain: [0.97, 1.00, 1.03], sat: 0.94, con: 1.12 },   // indoor arena: teal shade, a hard stage light
+  kolkata:    { lift: [0.022, 0.010, 0.020], gain: [1.05, 1.00, 0.93], sat: 1.04, con: 1.06 },   // T20 night in a warm smog: sodium glow
+  nw8:        { lift: [0.012, 0.014, 0.014], gain: [0.98, 1.00, 1.00], sat: 0.86, con: 0.92 },   // Test match under cloud: muted and soft
+  nets:       { lift: [0.000, 0.006, 0.012], gain: [1.00, 1.01, 1.03], sat: 0.98, con: 1.00 },   // early nets: fresh, a little cool
+  mcg:        { lift: [0.000, 0.000, 0.004], gain: [1.04, 1.02, 0.97], sat: 1.06, con: 1.07 },   // hot clear day: bright and punchy
+  village:    { lift: [0.012, 0.012, 0.000], gain: [1.04, 1.02, 0.94], sat: 1.03, con: 0.96 },   // Sunday afternoon: warm and gentle
+  bridgetown: { lift: [0.020, 0.000, 0.026], gain: [1.04, 0.98, 0.96], sat: 1.0, con: 1.04 }     // sunset T20: warm light, magenta shade
+};
+const GRADE_GLSL = `uniform vec3 uGLift, uGGain; uniform vec2 uGSC;
+  vec3 vgrade(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(l), c, uGSC.x), 0.0);
+    c = 0.18 * pow(c / 0.18 + 1e-5, vec3(uGSC.y)); return c * uGGain + uGLift * (1.0 - clamp(c, 0.0, 1.0)); }`;
 export const VENUE_KEYS = Object.keys(VENUES);
 // cricket balls: the same contrast rule, inverted for each colour
 export const CRICKET_BALL = { red: { color: '#c3142c', outline: '#f6efe2' }, white: { color: '#f7f5ef', outline: '#14161c' } };
@@ -218,7 +238,19 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
 
   // ---- materials: two-band toon (vertex colours) for everything off the court; the foreground adds the rim and the outline
   const ramp = s => { const t = new THREE.DataTexture(new Uint8Array([Math.round(s * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return track(t); };
-  const fogU = { uFogC: { value: air.clone() }, uFogN: { value: V.fog[0] }, uFogF: { value: V.fog[1] } };
+  // the venue's grade (GRADE above): the same numbers in the shaders (vgrade) and here, for the colours that never reach a shader
+  // (the fog the grade has already passed through, the clear colour). opts.grade === false turns it off (the before shots in art/POLISH.md)
+  const GR = opts.grade === false ? { lift: [0, 0, 0], gain: [1, 1, 1], sat: 1, con: 1 } : (GRADE[surfaceKey] || { lift: [0, 0, 0], gain: [1, 1, 1], sat: 1, con: 1 });
+  const gradeU = { uGLift: { value: new THREE.Vector3(...GR.lift) }, uGGain: { value: new THREE.Vector3(...GR.gain) }, uGSC: { value: new THREE.Vector2(GR.sat, GR.con) } };
+  const gradeColor = c => { const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, o = c.clone();
+    for (const [k, i] of [['r', 0], ['g', 1], ['b', 2]]) { let v = Math.max(0, l + (c[k] - l) * GR.sat); v = 0.18 * Math.pow(v / 0.18 + 1e-5, GR.con); o[k] = v * GR.gain[i] + GR.lift[i] * (1 - Math.min(1, v)); } return o; };
+  // grade a three.js material: the grade runs just before the light leaves the shader (before the fog, which is graded already)
+  const graded = m => { if (!m || m.userData.graded) return m; m.userData.graded = true; const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); Object.assign(sh.uniforms, gradeU);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GRADE_GLSL).replace('#include <opaque_fragment>', 'outgoingLight = vgrade(outgoingLight);\n#include <opaque_fragment>'); };
+    m.customProgramCacheKey = () => key + '|grade'; return m; };
+  const airG = gradeColor(air);
+  const fogU = { uFogC: { value: airG.clone() }, uFogN: { value: V.fog[0] }, uFogF: { value: V.fog[1] } };
   // stand hiding: every bowl triangle carries the side it belongs to (aSide 0 east, 1 west, 2 far end, 3 near end, -1 none); a side
   // the camera sits in or behind collapses in the vertex shader, as a TV camera in the stands never shows the seats under it
   const hideU = { uHide: { value: new THREE.Vector4() } };
@@ -292,7 +324,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     uShadow: { value: sh ? new THREE.Vector4(...new THREE.Vector2(sunV.x, -sunV.z).normalize().toArray(), sh.c, realSky && AT.shadowSoft ? AT.shadowSoft : sh.soft) : new THREE.Vector4(0, 0, 1e4, 1) }, uShadowK: { value: sh ? (realSky && AT.shadowK != null ? AT.shadowK : sh.k) : 0 }, uEnds: { value: 1 },
     tPitch: { value: pitchTex }, cP: { value: C(cs.pitch || cs.a) }, cP2: { value: C(cs.pitch2 || cs.a) }, uLive: { value: cs.live || 0 }, uCircle: { value: cs.circle || 0 },
     uCourt: { value: CR ? new THREE.Vector4(10.06, 1.32, 1.83, 1.22) : new THREE.Vector4(Lc, K.W, K.WD, K.svc) }, uFence: { value: new THREE.Vector2(FX, FY) }, uStripe: { value: cs.stripe }, uDetailK: { value: 1 / cs.detailM },
-    uPool: { value: V.pool || 0 }, uSheen: { value: cs.sheen ?? 1 }, ...fogU
+    uPool: { value: V.pool || 0 }, uSheen: { value: cs.sheen ?? 1 }, ...fogU, ...gradeU
   };
   const courtMat = track(new THREE.ShaderMaterial({
     uniforms: courtU,
@@ -301,6 +333,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     fragmentShader: `uniform sampler2D tDetail, tWear, tPitch; uniform vec3 cP, cP2; uniform float uLive, uCircle; uniform float uAmbK, uDirK; uniform float uSurf, uFlat, uShadowK, uEnds, uStripe, uDetailK, uPool, uSheen, uFogN, uFogF;
       uniform vec3 cA, cB, cOut, cWorn, cWorn2, cLine, uSun, uSunC, uSky, uFogC; uniform vec4 uShadow, uCourt; uniform vec2 uFence;
       varying vec2 vP; varying vec3 vW;
+      ${GRADE_GLSL}
       float bx(vec2 p, vec2 c, vec2 h) { vec2 d = abs(p - c) - h; return max(d.x, d.y); }
       float lines(vec2 p) {
         vec2 q = abs(p); float L = uCourt.x, W = uCourt.y, WD = uCourt.z, S = uCourt.w;
@@ -383,7 +416,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         vec3 light = fl > 0.5 ? vec3(1.0 - shd * 0.6) : uSky * uAmbK + uSunC * (uDirK * ndl * (1.0 - shd * 1.6));
         if (uSurf > 0.5 && uSurf < 1.5) { vec3 vd = normalize(cameraPosition - vW); vec3 hv = normalize(vd + uSun); light += uSunC * pow(max(dot(n, hv), 0.0), 40.0) * (0.10 + w * 0.18) * dk * uSheen; }
         light *= 1.0 + uPool * (1.0 - smoothstep(6.0, 26.0, length(vP * vec2(1.5, 1.0))));
-        col *= light;
+        col = vgrade(col * light);
         float f = smoothstep(uFogN, uFogF, length(vW - cameraPosition)); col = mix(col, uFogC, f);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -552,7 +585,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
 
   // ---- the crowd: Nelson's abstract dots, seated in rows, cel shaded, never the ball hue and never Scout orange
-  const occ = phone ? 0.62 : (CR ? 0.78 : 0.84), step = CR ? (phone ? 1.1 : 0.85) : (phone ? 0.62 : 0.5);
+  // crowd detail: 'full' (default) or 'low' (fewer people and rounder dots, for a slow phone). opts.crowd, else ?crowd=low, else the
+  // saved choice (localStorage mms.crowd; a settings toggle can write it). The motion costs nothing on the CPU, so it stays in both
+  let crowdDetail = opts.crowd; try { crowdDetail = crowdDetail || new URLSearchParams(location.search).get('crowd') || localStorage.getItem('mms.crowd'); } catch (e) { /* no storage */ }
+  const lowCrowd = crowdDetail === 'low';
+  const occ = (phone ? 0.62 : (CR ? 0.78 : 0.84)) * (lowCrowd ? 0.6 : 1), step = CR ? (phone ? 1.1 : 0.85) : (phone ? 0.62 : 0.5);
   const seatsXYZ = [], seatsCol = [];
   for (let r = 0; r < ROWS; r++) {
     const pts = ring(r * TREAD + TREAD * 0.58), z = Z0 + r * RISE + 0.36;
@@ -588,19 +625,54 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       }
     }
   }
-  const dotGeo = track(new THREE.SphereGeometry(CR ? 0.26 : 0.17, phone ? 6 : 7, 4)); dotGeo.scale(1, 1.18, 1);      // bigger dots far away
+  const dotGeo = track(new THREE.SphereGeometry(CR ? 0.26 : 0.17, lowCrowd ? 5 : phone ? 6 : 7, lowCrowd ? 3 : 4)); dotGeo.scale(1, 1.18, 1);      // bigger dots far away
   const crowdMat = withSides(style === 'real' ? track(new THREE.MeshLambertMaterial()) : track(new THREE.MeshToonMaterial({ gradientMap: ramp(LOOK.shadeCrowd) })));
-  const crowdU = { uTime: { value: 0 }, uExcite: { value: 0 }, uCam: { value: new THREE.Vector3() } };
+  // the crowd's life, all in the vertex shader (no CPU cost, still one draw call; art/POLISH.md): every dot has its own habits from a
+  // hash of its instance id, so no two move in step. Idle: a breath, a slow lean (fidgeters), bursts of nods (chatters), now and then
+  // one gets up and sits down again. Tennis hushes while the ball is in play. A reaction (uReact: seconds since it started, its
+  // strength, the angle round the bowl it starts from, its kind) ripples out from that side: applause first, then hops, and for a
+  // big moment the seats stand up; each dot settles in its own time. Cricket adds cards held up for a four or a six and, after a
+  // quiet spell, a Mexican wave (uWave: the front's angle and its strength).
+  const crowdU = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uDR: { value: CR ? 0.26 : 0.17 }, uHush: { value: 0 },
+    uReact: { value: new THREE.Vector4(99, 0, 0, 0) }, uWave: { value: new THREE.Vector2(0, 0) },
+    uCardA: { value: C('#f6f3ea') }, uCardB: { value: C('#cfe0f0') } };   // cards: cream and a pale blue, never orange
   const crowdSides = crowdMat.onBeforeCompile;
   crowdMat.onBeforeCompile = (sh, r) => {
     crowdSides(sh, r); Object.assign(sh.uniforms, crowdU);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uExcite; uniform vec3 uCam;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uDR, uHush; uniform vec4 uReact; uniform vec2 uWave; uniform vec3 uCam; varying vec2 vCard;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        { vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]); float ph = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453);
-          float idle = sin(uTime * (1.3 + ph) + ph * 40.0) * 0.012;
-          float hop = max(0.0, sin(uTime * 11.0 + ph * 6.0 + ip.x * 0.15)) * 0.16 * uExcite * step(0.35, ph);
-          transformed.y += idle + hop;
+        { vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]); float id = float(gl_InstanceID), t = uTime, r = uDR;
+          float h1 = fract(sin(id * 12.9898) * 43758.5453), h2 = fract(sin(id * 78.233) * 24634.6345), h3 = fract(sin(id * 39.425) * 13758.937), h4 = fract(sin(id * 93.989) * 35791.113);
+          vec2 rad = normalize(-ip.xz + vec2(1e-4)), tng = vec2(-rad.y, rad.x);   // toward the play, and along the row
+          float ang = atan(-ip.z, ip.x), calm = 1.0 - uHush * 0.75; vec3 off = vec3(0.0); float sy = 1.0;
+          // idle: everyone breathes at their own rate; then one habit each
+          off.y += sin(t * (1.5 + h1 * 1.9) + h2 * 40.0) * 0.05 * r;
+          if (h2 < 0.3) off.xz += tng * sin(t * (0.3 + h3 * 0.45) + h1 * 20.0) * sin(t * (0.8 + h4 * 0.6) + h3 * 7.0) * 0.4 * r * calm;
+          else if (h2 < 0.46) off.y += abs(sin(t * (8.0 + h4 * 5.0))) * 0.13 * r * calm * smoothstep(0.55, 0.85, sin(t * (0.2 + h3 * 0.25) + h1 * 30.0));
+          else if (h2 < 0.51) { float up = smoothstep(0.93, 0.985, sin(t * (0.04 + h3 * 0.05) + h1 * 60.0)) * (1.0 - uHush); off.y += up * 0.9 * r; sy += up * 0.3; off.xz += tng * up * sin(t * 1.3 + h4 * 9.0) * 0.5 * r; }
+          // a reaction: it reaches this seat after a ripple delay, swells, holds and settles in the seat's own time
+          float aD = abs(atan(sin(ang - uReact.z), cos(ang - uReact.z))), s = uReact.y;
+          float tr = uReact.x - aD * 0.3 - h1 * 0.4, hold = 0.6 + h4 * 1.4 + s * 1.8;
+          float env = smoothstep(0.0, 0.3, tr) * (1.0 - smoothstep(hold, hold + 0.8 + h2 * 1.2, tr)) * step(h3, 0.2 + s * 0.8);
+          float clap = abs(sin(t * (24.0 + h4 * 10.0) + h1 * 9.0));
+          off.y += clap * 0.1 * r * env;                                                           // applause: a fast shimmer
+          float hop = max(0.0, sin(t * (12.0 + h2 * 6.0) + h1 * 6.2832)) * smoothstep(0.35, 0.75, s);
+          off.y += hop * (0.3 + 0.4 * s) * r * env; sy += (hop - 0.4) * 0.12 * env * smoothstep(0.35, 0.75, s);   // stretch up, squash down
+          float stand = env * smoothstep(0.55, 0.95, s) * step(h4, s * 0.95);                      // the big moments bring the seats up
+          off.y += stand * 0.85 * r; sy += stand * 0.3;
+          // cricket: cards up for a four or a six (about one seat in eight), flat toward the play, waved above the head
+          vCard = vec2(0.0, step(0.5, h4));
+          if (uReact.w > 1.5 && h1 > 0.87) { float c = smoothstep(0.1, 0.5, tr) * (1.0 - smoothstep(hold + 0.6, hold + 1.4, tr));
+            vec3 rd = vec3(rad.x, 0.0, rad.y), td = vec3(tng.x, 0.0, tng.y); float a = dot(transformed, rd), b = dot(transformed, td);
+            transformed += rd * a * -0.85 * c + td * b * 1.1 * c; transformed.y *= 1.0 + 0.1 * c;
+            off.y += c * (1.5 + 0.15 * sin(t * (7.0 + h2 * 4.0))) * r; off.xz += tng * c * sin(t * (5.0 + h3 * 3.0) + h2 * 9.0) * 0.3 * r; vCard.x = c; }
+          // the Mexican wave: the seats near the front stand and lift their arms (a tall stretch), in a band that runs round the bowl
+          float wd = abs(atan(sin(ang - uWave.x), cos(ang - uWave.x))) + (h3 - 0.5) * 0.08, wv = (1.0 - smoothstep(0.05, 0.3, wd)) * uWave.y;
+          off.y += wv * 1.1 * r; sy += wv * 0.45;
+          transformed.y *= sy; transformed += off;
           if (distance((modelMatrix * vec4(ip, 1.0)).xyz, uCam) < 5.0) transformed *= 0.0; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCardA, uCardB; varying vec2 vCard;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, mix(uCardA, uCardB, vCard.y), vCard.x);');
   };
   const crowd = new THREE.InstancedMesh(dotGeo, crowdMat, seatsXYZ.length); crowd.name = 'crowd'; crowd.frustumCulled = false;
   const mtx = new THREE.Matrix4(), q0 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
@@ -881,9 +953,10 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   const skyMat = track(new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { cTop: { value: C(sk.top) }, cMid: { value: C(sk.mid) }, cHor: { value: C(sk.horizon) }, cCl: { value: C(sk.cloud) }, cCs: { value: C(sk.cloudShade) },
-      uCover: { value: sk.cover }, uSun: { value: sunV.clone() }, cSun: { value: C(sk.sun) }, uStars: { value: sk.stars }, cGlow: { value: C(sk.glow || sk.horizon) }, uReal: { value: style === 'real' ? 1 : 0 }, uEnds: courtU.uEnds },
+      uCover: { value: sk.cover }, uSun: { value: sunV.clone() }, cSun: { value: C(sk.sun) }, uStars: { value: sk.stars }, cGlow: { value: C(sk.glow || sk.horizon) }, uReal: { value: style === 'real' ? 1 : 0 }, uEnds: courtU.uEnds, ...gradeU },
     vertexShader: `varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform vec3 cTop, cMid, cHor, cCl, cCs, uSun, cSun, cGlow; uniform float uCover, uStars, uReal, uEnds; varying vec3 vD;
+      ${GRADE_GLSL}
       float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       void main() {
@@ -895,7 +968,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         else { float c1 = step(0.0, cov) * band, c2 = step(0.07, cov + (vn(p * 3.0 + 9.0) - 0.5) * 0.05); col = mix(col, mix(cCs, cCl, c2), c1); }
         float s = max(dot(d, uSun), 0.0); col += cSun * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.12);
         if (uStars > 0.5) { vec2 q = floor(d.xz / (y + 0.3) * 170.0); col += step(0.9975, h2(q)) * smoothstep(0.25, 0.6, y) * 0.7; col = mix(col, cGlow, (1.0 - smoothstep(-0.02, 0.10, y)) * 0.45); }
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(vgrade(col), 1.0);
         #include <colorspace_fragment>
       }`
   }));
@@ -910,9 +983,10 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     realMat = track(new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { tEq: { value: eq }, tCube: { value: cube }, uMode: { value: cube ? 1 : 0 }, uRot: { value: AT.night ? 0 : az - AT.az }, uEnds: courtU.uEnds,
-        uExp: { value: AT.proc.exposure }, cHor: { value: air.clone() }, uNight: { value: AT.night ? 1 : 0 }, uTint: { value: new THREE.Vector3(...(AT.tint || [1, 1, 1])) }, uSat: { value: AT.sat ?? 1 } },
+        uExp: { value: AT.proc.exposure }, cHor: { value: air.clone() }, uNight: { value: AT.night ? 1 : 0 }, uTint: { value: new THREE.Vector3(...(AT.tint || [1, 1, 1])) }, uSat: { value: AT.sat ?? 1 }, ...gradeU },
       vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform sampler2D tEq; uniform samplerCube tCube; uniform float uMode, uRot, uEnds, uExp, uNight, uSat; uniform vec3 cHor, uTint; varying vec3 vD;
+        ${GRADE_GLSL}
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main() {
@@ -924,7 +998,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
           // the horizon calm: less contrast low down, where the ball flies against the sky (STYLE.md 4.1)
           col = mix(cHor, col, mix(0.55, 1.0, smoothstep(0.02, 0.4, y)));
           col = mix(cHor, col, smoothstep(-0.03, 0.0, y));
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(vgrade(col), 1.0);
           #include <colorspace_fragment>
         }`
     }));
@@ -1050,14 +1124,25 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   if (fgGeo) track(fgGeo); track(bgGeo); bucket.fg.concat(bucket.bg).forEach(g => g.dispose());
 
   // ================================================================ 8. environment, hooks and the per-frame update
-  const env = { clear: realSky ? air.clone() : C(sk.horizon), fog: { color: air.clone(), near: V.fog[0], far: V.fog[1] }, sun: sunV.clone(), sunColor: sunCol.clone() };
+  // every venue material takes the grade (the hulls stay ink, the court, sky and fog have it built in)
+  group.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) if (!m.isShaderMaterial) graded(m); });
+  const env = { clear: gradeColor(realSky ? air : C(sk.horizon)), fog: { color: airG.clone(), near: V.fog[0], far: V.fog[1] }, sun: sunV.clone(), sunColor: sunCol.clone(), grade: GR };
   if (opts.scene) opts.scene.fog = new THREE.Fog(env.fog.color, env.fog.near, env.fog.far);
   if (opts.renderer) opts.renderer.setClearColor(env.clear);
   const keyLight = opts.keyLight || null;
   const setKey = ends => { if (!keyLight) return; const s = ends ? -1 : 1; keyLight.position.set(sunV.x * 30 * s, sunV.y * 30, sunV.z * 30 * s); keyLight.color.copy(env.sunColor); keyLight.intensity = Math.PI; if (keyLight.target) { keyLight.target.position.set(0, 0, 0); keyLight.target.updateMatrixWorld(); } };
   setKey(false);
 
-  let netMoving = false, ends = null, excite = 0, moodT = { H: 0, O: 0 }, marksRef = null, marksN = -1, t = 0;
+  let netMoving = false, ends = null, moodT = { H: 0, O: 0 }, marksRef = null, marksN = -1, t = 0;
+  // the crowd's reactions (art/POLISH.md): one at a time; a new one replaces an older one only when it is at least as big or the old
+  // one has settled. kind: 0 a point, 1 a game or a set, 2 a four, 3 a six (cards up), 4 a wicket. ang: where round the bowl it starts
+  // (sim angle, radians), else a random side. The Mexican wave (cricket, not the nets) starts after a quiet spell and runs two laps
+  const RX = { t0: -99, s: 0 }; let hush = 0, rallyMax = 0, lastScore = null, wave = null, nextWave = 45 + rnd(seatsXYZ.length) * 30;
+  function react(s, ang, kind = 0) {
+    if (t - RX.t0 < 1.2 + RX.s * 2 && s < RX.s) return;
+    RX.t0 = t; RX.s = s; const a = ang ?? rnd(t * 7.3) * Math.PI * 2;
+    crowdU.uReact.value.set(0, s, (ends ? a + Math.PI : a), kind); wave = null; nextWave = t + 40 + rnd(t) * 35;
+  }
   let footI = 0, slideI = 0, stepId = 0, slideRec = null, fadeT = 0; const born = { feet: [], slides: [] }, markCol = C('#4f2210'), courtCol = C(cs.a || '#b5603a'), _c = new THREE.Color();
   const MARK_FADE = [6, 25]; // seconds: a mark holds its tone, then fades into the court
   const stamp = (im, i, x, y, ang, sx, sy) => { im.setMatrixAt(i, mtx.compose(v3(x, y, 0.004), q0.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), one.set(sx, 1, sy))); im.instanceMatrix.needsUpdate = true; im.count = Math.max(im.count, i + 1); };
@@ -1088,10 +1173,26 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       const key = JSON.stringify([Mt.sets, Mt.games, Mt.points, Mt.tiebreak, Mt.server, Mt.winner, sur, V.clock ? new Date().getMinutes() : 0]);
       if (key !== matchKey) { matchKey = key; scoreKey = null; drawMatch(Mt, ['Scout', sur]); }
     } else if (st.score !== undefined) { matchKey = ''; updateScoreboard(st.score); }
-    // crowd: a hop that ripples round the bowl after each point, quiet during the rally
-    const mood = vis.mood || {};
-    for (const w of ['H', 'O']) if (mood[w] && mood[w].t0 !== moodT[w]) { moodT[w] = mood[w].t0; excite = mood[w].v > 0 ? 1 : 0.55; }
-    excite = Math.max(0, excite - (dt || 0) * 0.6); crowdU.uExcite.value = excite;
+    // crowd: hushed while the ball is in play (tennis); after each point a reaction from the side where it ended: applause for the
+    // opponent's point, a cheer for Scout's, bigger after a long rally, the seats up for a game, a set and the match
+    const Sb = S.ball, live = !CR && S.phase === 'play' && !!Sb;
+    hush += ((live ? 1 : 0) - hush) * Math.min(1, (dt || 0) * (live ? 1.5 : 4)); crowdU.uHush.value = hush;
+    if (G.rally > rallyMax) rallyMax = G.rally;
+    const mood = vis.mood || {}, mH = mood.H || mood.O;
+    if (mH && mH.t0 !== moodT.H) { moodT.H = mH.t0;
+      const scout = mood.H ? mood.H.v > 0 : mood.O.v < 0, Mt2 = G.match, sc = Mt2 ? { g: String(Mt2.games), s: String(Mt2.setsWon), w: Mt2.winner } : null;
+      const big = !sc || !lastScore ? 0 : sc.w != null && lastScore.w == null ? 2 : sc.s !== lastScore.s ? 1.5 : sc.g !== lastScore.g ? 1 : 0;
+      const at = Sb ? Math.atan2(Sb.y, Sb.x) : null, s0 = (scout ? 0.68 : 0.42) + Math.min(0.25, Math.max(0, rallyMax - 4) * 0.03);   // a long rally: a bigger roar
+      react(big ? Math.max(s0, big >= 2 ? 1.25 : big > 1 ? 1.1 : 0.95) : s0, at, big ? 1 : 0);
+      lastScore = sc; rallyMax = 0; }
+    if (!lastScore && G.match) lastScore = { g: String(G.match.games), s: String(G.match.setsWon), w: G.match.winner };
+    crowdU.uReact.value.x = t - RX.t0;
+    if (CR && !V.nets && !V.bank && seatsXYZ.length) {
+      if (!wave && t > nextWave && t - RX.t0 > 14) wave = { t0: t, a0: rnd(t * 3.1) * Math.PI * 2, dir: rnd(t * 5.7) > 0.5 ? 1 : -1 };
+      if (wave) { const k = t - wave.t0, L = 2 * Math.PI * 2 / 0.6;   // two laps at 0.6 rad/s
+        crowdU.uWave.value.set(wave.a0 + wave.dir * k * 0.6, Math.min(1, k / 1.5) * Math.min(1, Math.max(0, (L - k) / 2)));
+        if (k > L) { wave = null; nextWave = t + 60 + rnd(t) * 40; crowdU.uWave.value.y = 0; } }
+    }
     // clay ball marks from the sim
     const MK = vis.marks;
     if (marks && MK && (MK !== marksRef || MK.length !== marksN)) {
@@ -1115,8 +1216,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     let tex = 0; for (const d of disposables) if (d.isTexture && d.image && d.image.width) tex += d.image.width * d.image.height * 4 * (d.generateMipmaps === false ? 1 : 1.33);
     return { key: surfaceKey, tier, style, tris: Math.round(tris), calls, crowd: seatsXYZ.length, texMB: +(tex / 1048576).toFixed(1) }; };
   const dispose = () => { group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); disposables.forEach(d => d.dispose && d.dispose()); };
-  const cheer = (v = 1) => { excite = Math.max(excite, v); };   // a crowd reaction from any game event (Sixes: a boundary, a wicket)
-  return { group, props, stands, netsMesh, backNet, update, updateScoreboard, setNet, cheer, env, info, dispose, venue: V, sky: realSky ? skyMode : 'toon' };
+  // a crowd reaction from any game event (Sixes: a boundary, a wicket). v: strength (0.4 polite, 0.7 a cheer, 1 and over the seats
+  // stand up); o.kind: 'point' | 'game' | 'four' | 'six' (cards up) | 'wicket'; o.at: [x, y] in sim metres, where it starts round the bowl
+  const KINDS = { point: 0, game: 1, four: 2, six: 3, wicket: 4 };
+  const cheer = (v = 1, o = {}) => react(v, o.at ? Math.atan2(o.at[1], o.at[0]) : null, KINDS[o.kind] ?? (CR && v >= 1 ? 2 : 0));
+  return { group, props, stands, netsMesh, backNet, update, updateScoreboard, setNet, cheer, env, info, dispose, venue: V, sky: realSky ? skyMode : 'toon', crowdDetail: lowCrowd ? 'low' : 'full' };
 }
 
 // ---------------------------------------------------------------- soft clay marks (Smash), drawn once in code

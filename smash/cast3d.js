@@ -83,6 +83,16 @@ const KINDS = {
     place(moon, { t: [0.03, 1.27, 0.15], rx: -0.42 });
     return [{ part: hat, bone: 'head' }, { part: brimUnder, bone: 'head' }, { part: moon, bone: 'head' }];
   },
+  // a floppy cricket sun hat (Sixes fielders, art/POLISH.md): a soft crown with a ribbon round it and a wide brim that droops and
+  // rolls a little round the turn. The ears pass through the crown. main = crown and brim, trim = the ribbon
+  sunhat(q) {
+    const yb = 1.19, h0 = headAt(yb, 0.012), r0 = h0.z, sx = h0.x / h0.z, top = 1.325, W = 0.12, roll = a => 1 + 0.035 * Math.sin(a * 3 + 0.6);
+    const crown = lathe([[r0 + 0.012, yb + 0.004, 'trim'], [r0 + 0.008, yb + 0.03, 'trim'], [r0 + 0.008, yb + 0.03, 'main'], [r0 * 0.95, top - 0.05, 'main'],
+      [r0 * 0.78, top - 0.008, 'main'], [r0 * 0.5, top, 'main'], [0, top + 0.004, 'main']], { seg: q.seg, sx });
+    const brim = lathe([[r0 + W + 0.005, yb - 0.072, 'main'], [r0 + W * 0.7, yb - 0.04, 'main'], [r0 + W * 0.3, yb - 0.012, 'main'], [r0 + 0.01, yb + 0.004, 'main']], { seg: q.seg, sx, wob: roll });
+    const under = lathe([[r0 - 0.004, yb - 0.008, 'main'], [r0 + W * 0.3, yb - 0.02, 'main'], [r0 + W * 0.7, yb - 0.048, 'main'], [r0 + W + 0.005, yb - 0.08, 'main'], [r0 + W + 0.005, yb - 0.072, 'main']], { seg: q.seg, sx, wob: roll });
+    return [{ part: crown, bone: 'head' }, { part: brim, bone: 'head' }, { part: under, bone: 'head' }];
+  },
   // a terry headband low across the forehead, under the ears. main = band, trim = the two thin stripes
   headband(q) {
     const yc = 1.175, h = headAt(yc, 0.004), r = h.z, w = 0.026, o = T + 0.004;
@@ -172,6 +182,21 @@ function weldNormals(g) {
     const l = Math.hypot(x, y, z) || 1; for (const i of ids) n.setXYZ(i, x / l, y / l, z / l);
   }
 }
+
+// ---- the Smash opponents' builds (art/POLISH.md): [width, height] factors on the family scale (Smash draws everyone at 1.45x),
+// applied by the renderer about the feet, in the character's own frame. One silhouette each, next to the one signature item: the
+// club hitter is short and round, the big server tall, the counterpuncher lean. Small numbers: the contact points stay the sim's ----
+export const CAST_BUILDS = {
+  dusty: [1.08, 0.94],     // Tim Henmunch: short and round (the sandwiches)
+  borg: [1.03, 1.0],       // Bjorn Boing: square, solid, no feelings
+  martina: [0.96, 1.04],   // Martina Netratilova: tall and lean, made for the net
+  chomp: [0.95, 1.01],     // Novak Jogovic: lean, all legs
+  pete: [1.0, 1.07],       // Pete Hopras: the tallest, the big serve
+  steffi: [0.97, 1.03],    // Steffi Grass: long and athletic
+  furry: [1.02, 0.99],     // Andy Furry: a grinder's frame
+  chewitt: [0.94, 0.96]    // Lleyton Chewitt: small and wiry
+};
+export const castBuild = id => CAST_BUILDS[id] || [1, 1];
 
 // ---- build one item for one character ----
 export const CAST_KINDS = Object.keys(KINDS);

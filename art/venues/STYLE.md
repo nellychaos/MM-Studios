@@ -102,6 +102,26 @@ Rules:
 - **Change of ends:** the stadium, its shadow, the sky and the sun turn 180 degrees together, so the light on Scout stays consistent with the world.
 - **Night (Melbourne, Kolkata):** a high key light, a pool of light on the court (`pool`), lamp banks as unlit bright geometry, a dark sky with small stars.
 
+### 4.3 The colour grade (added 2026-10-29, art polish)
+
+Each venue has its own grade (`GRADE` in `venue3d.js`): a lift (a tint added to the darks), a gain (a tint on the lights), a saturation and a contrast about mid grey. It runs at the end of every venue material (court, bowl, crowd, skyline, sky) and on the fog and clear colours, so the whole ground shifts together. It never touches Scout, the cast or the ball: Scout stays brand orange and the ball keeps its hue. The numbers are small; a grade is a mood, not a filter.
+
+| Venue | Time and grade |
+|---|---|
+| London SW19 | Overcast afternoon: soft contrast, a cool green shade |
+| Melbourne | Night under LED floods: blue shade, crisp contrast |
+| Paris | Low evening sun: gold light, violet shade |
+| New York | Hot haze: lifted darks, warm, flat contrast |
+| Stockholm | Indoor arena: teal shade, a hard stage contrast |
+| Kolkata | T20 night in a warm smog: a sodium glow (so it no longer reads as the Melbourne night) |
+| London NW8 | Test match under cloud: muted and soft |
+| Scout Nets | Early nets: fresh and a little cool |
+| Melbourne cricket | Hot clear day: bright and punchy |
+| Nether Snuffling | Sunday afternoon: warm and gentle |
+| Bridgetown | Sunset T20: warm light, magenta shade |
+
+`opts.grade = false` turns it off. Ball contrast at every venue on a phone is measured in `art/POLISH.md`.
+
 ## 5. Toon and outline (shared with the Scout model)
 
 | | Scout (renderer) | Venue L1 props | Venue L2-L4 |
@@ -149,7 +169,14 @@ Nelson's abstract dots, kept and organised:
 - **One dot per seat**, seated on the tread of each stand row (not a random scatter), with aisles left empty. Occupancy 84% desktop, 62% phone.
 - **Cel shaded** with the crowd ramp (0.70), so each dot is a small ball with a lit side and a shade side.
 - **Colour:** a weighted venue palette (whites, creams, venue blues and greens, a few muted warm tones), then taken 30% toward the seat colour. The crowd reads as a texture, not as confetti. No ball hue, no Scout orange.
-- **Motion in the vertex shader** (no CPU cost): a slow idle bob, and a hop that ripples round the bowl after each point and decays in about 1.5 s. Quiet during the rally.
+- **Motion in the vertex shader** (no CPU cost, still one draw call; reworked 2026-10-29, `art/POLISH.md`). Every dot takes its habits from a hash of its instance id, so no two move in step:
+  - **Idle:** everyone breathes at their own rate; then about 30% lean slowly from side to side, 16% nod in bursts (a chat), and 5% stand up now and then and sit down again.
+  - **The rally hush (tennis):** while the ball is in play the fidgets drop by 75% and nobody stands up.
+  - **Reactions:** a reaction starts on the side of the bowl where the play ended and ripples round it (0.3 s per radian, plus up to 0.4 s per dot). Applause is a fast shimmer; a cheer adds hops with a stretch and a squash; a big moment brings the seats up. Each dot holds for its own time (0.6-3.8 s) and then sits down, so a reaction swells and settles. More dots join a bigger moment.
+  - **Smash:** the opponent's point gets polite applause (0.42), Scout's point a cheer (0.68), a long rally up to 0.25 more, a game won 0.95 (standing), a set 1.1 and the match 1.25.
+  - **Sixes:** a six 1.25 (standing, and about one seat in eight holds up a card), a four 0.95 (cards), a wicket 0.85, two runs or more 0.45. After 14 s with no reaction, a Mexican wave runs two laps of the bowl every 1-2 minutes (not at the nets or the village green).
+  - The game calls `venue.cheer(v, { kind, at })` (`kind`: `point`, `game`, `four`, `six`, `wicket`; `at`: sim [x, y]); Smash's own reactions come from `G.vis.mood`, `G.rally` and `G.match` in `update`.
+- **Crowd detail:** `opts.crowd = 'low'`, `?crowd=low` or `localStorage mms.crowd = 'low'` keeps 60% of the dots and rounder spheres, for a slow phone. A settings toggle can write the key.
 - Dots within 5 m of the camera are hidden, and a whole side is hidden when the camera sits in or behind it (section 10).
 - Cricket uses bigger dots (0.26 m against 0.17 m), because the crowd is 60-80 m away.
 
@@ -243,6 +270,8 @@ venue.update(dt, { G, S, now, score, W, H, camera });
 | `art/venues/explorations/` | The three style explorations, the comparison sheet and the sky comparison |
 | `art/venues/renders/` | Reference renders of the chosen style, all venues, both cameras, phone and desktop |
 | `art/venues/sixes-ref/` | A standalone page that builds the cricket grounds with the same module (SIXES-SPEC) |
+| `art/venues/scripts/polish_shots.mjs` | The same moment at every venue of both games, phone and desktop, as screenshots (`--react`, `--strip`, `--cast`, `--ball`); for `art/POLISH.md` |
+| `art/venues/scripts/ball_contrast.py` | The ball's contrast in those screenshots (core and ring against the ground behind it) |
 | `art/venues/smash-ref/` | A standalone page that builds the Smash venues with the game's cameras and prints the budget figures (`?venue=nyc&cam=top&tier=phone`) |
 
 ## 13. Open items
