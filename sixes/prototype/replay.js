@@ -1,7 +1,7 @@
 // Scout Sixes: replay a ranked Daily Field innings from its logged inputs, for the server's score check (api/_lib/replay/sixes.js).
 // Needs only sim.js and config.js (no DOM). It plays the innings the way main.js plays a ranked daily:
 // - ball n: seed = daily seed + n * 7919 (>>> 0), bowler = bowlerAt(): the over's bowler (attack[floor(n / 6) % length]; before 2026-10-23 attack[n % length]), the config for the day's ground (Sim.applyVenue),
-//   the record's bat, the helper's assist level (Coach 1.6, Hints 0.6, Light 0.35, Off 0.1: the daily never mixes in the bowler's tier),
+//   the record's bat, the helper's assist level (C.assist.tier: Coach 1.6, Hints 1.1, Light 0.35, Off 0.1: the daily never mixes in the bowler's tier),
 //   no nets delivery, and the over's field (C.fieldOver);
 // - before each Sim.step, every logged input of that ball whose tick is the sim's tick is applied, in log order (main.js send() logs
 //   { tick: S.tick, ball: G.ball, ...ev } before the step, from the input handlers and from hipTick inside the step loop);

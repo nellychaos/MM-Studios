@@ -43,7 +43,7 @@
     const seed = seedFor(G.ball); let bw = bowlerFor(G.ball);
     // v27.2 timing help: the daily uses the helper's level (its boards are split by helper); free innings and the nets use the higher of the
     // helper's level and the bowler's own tier level, so the Beginner bowlers stay as easy as in the Grok build (the sim's default)
-    const tierAssist = b => { for (const k in C.tiers) if (C.tiers[k].bowlers.includes(b)) return C.assist.tier[k] ?? null; return null; };
+    const tierAssist = b => { const F = C.assist.floor || C.assist.tier; for (const k in C.tiers) if (C.tiers[k].bowlers.includes(b)) return F[k] ?? null; return null; }; // the bowler's own tier floor (config assist.floor)
     const helpOrTier = b => (G.assistLevel == null ? null : Math.max(G.assistLevel, tierAssist(b) ?? 0));
     if ((G.mode === 'guided' && window.__firstMatch)) { bw = 'machine'; C.netsPick = window.__firstMatch.netsPick(C); C.assistLevel = C.assist.tier.beginner; } // v27.3 the first match (src/ui/firstmatch.js)
     else if (C.nets && G.netsUI) { bw = G.netsUI.prepare(C, G.ball, bw); G.netsUI.newBall(); if (C.assistLevel == null) C.assistLevel = helpOrTier(bw); } // v20 nets: chosen / drill delivery + assist slider (the slider wins when set)

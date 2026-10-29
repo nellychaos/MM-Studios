@@ -11,7 +11,9 @@ const STEPS = [
   { id: 'timing', target: 3, ground: 'nets', title: 'Timing', goal: '3 balls on the bat',
     touch: 'Drag up from Scout toward the bowler, and let go as the ball arrives. The hint lets go at the right moment.',
     keys: 'Drag with the mouse toward the bowler, and let go as the ball arrives. The hint lets go at the right moment.' },
-  { id: 'aim', target: 3, ground: 'nets', title: 'Aim', goal: '3 into the off side',
+  // the aim ball pitches just outside off stump (line 0.2 m), where a drive into the off side is the natural shot: a first-go player
+  // lands 85 percent of them there, against 44 percent of the straight machine balls (DIFFICULTY.md)
+  { id: 'aim', target: 3, ground: 'nets', line: 0.2, title: 'Aim', goal: '3 into the off side',
     touch: 'The drag aims the shot. Drag up and to the right to hit it into the off side, toward the ring.',
     keys: 'The drag aims the shot. Drag up and to the right to hit it into the off side, toward the ring.' },
   { id: 'leave', target: 2, ground: 'nets', line: 0.5, title: 'Leave', goal: 'Leave 2 wide balls',
@@ -52,7 +54,7 @@ export function createFirstMatch() {
     enter() { metAt = 0; hitS = null; hitDir = null; feetBase = null; speedGfx(false); if (cur().card) { T.stop(); R.finish(); if (onDone) onDone(); return; } const e = env(); if (e) e.restart(cur()); },
     stop() { T.active = false; if (card) card.show(false); speedGfx(true); },
     skip() { if (!T.active) return; R.skip(); if (R.status() === 'done') { T.stop(); if (onDone) onDone(); } else T.enter(); },
-    // the nets delivery for this step: the bowling machine, on the stumps or (leave) wide of off stump
+    // the nets delivery for this step: the bowling machine, on the stumps, just outside off (aim) or (leave) wide of off stump
     netsPick(C) { const s = cur(); return s && s.line ? { bowler: 'machine', line: s.line, bounceY: C.stumpsY - 5.5, speed: null } : null; },
     // every frame: the footwork marks, and the shot's direction on the first frame after the hit
     tick(S) {
