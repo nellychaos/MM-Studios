@@ -8,7 +8,7 @@ import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stad
 import { installPerfOverlay } from './venues/perf.js';
 import { buildMachine } from './venues/nets.js';
 import { buildCastItem } from './cast3d.js'; import { setCastBuilder, castItemOn } from './rig.js'; setCastBuilder(buildCastItem); // the shared cast items
-import { UNLOCKS } from './progress.js'; // Scout's unlocked looks (the locker) // the Grok bowling machine (v27.2: the venue3d nets had none)
+import { unlockOf, COLOURS } from './progress.js'; // Scout's unlocked looks (the locker) // the Grok bowling machine (v27.2: the venue3d nets had none)
 import './ui/controls.js'; // v24: input-type detection + Footwork/Shot wording (window.__ctl)
 import { createMenu } from './ui/menu.js';
 import { createNetsUI } from './ui/nets.js';
@@ -211,7 +211,9 @@ function runBatter(R, dt) {
 // the gap from the bat's sweet spot to the ball, in metres (the mechanics bench, X2)
 window.__batGap = () => { if (!batter || !batter.rt) return null; return +batter.rt.sweetSpot('bat').distanceTo(ball.position).toFixed(3); }; // the bat's sweet spot (the point the warp puts on the ball)
 window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
-  for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && UNLOCKS.find(u => u.id === id); castItemOn(batter, U ? U.item : null, THREE, slot); } };
+  const K = COLOURS[P.wearing('colours')]; // a colour set recolours every item (depth, DEPTH.md); none keeps each item's own colours
+  for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && unlockOf(id);
+    const item = U && U.item ? (K ? Object.assign({}, U.item, { colours: Object.assign({}, U.item.colours, { main: K.main, trim: K.trim }) }) : U.item) : null; castItemOn(batter, item, THREE, slot); } };
 // ---------- the striker between strokes (render only): the call, the response to a wicket, the moves between balls ----------
 // The sim stops its tick when a ball is dead, so a stroke or a leave would freeze on its frame: the clips go on in real time from there.
 // After a hit with no run the striker calls it, a paw up to his partner, when the ball went in front of square (behind square his
@@ -320,7 +322,7 @@ function updateBatter(G, S, C, dt) {
     if (d > 0.02) { f.x += dx / d * st; f.y += dy / d * st; turnTo(f, Math.atan2(dy, dx)); const rc = runCycle(batter, dt, v, true); if (rc) { clip = rc.clip; time = rc.time; own = true; contact = null; warp = false; } }
     else { f.x = x; f.y = y; turnTo(f, heading); if (Math.abs(wrapA(f.h - heading)) < 0.03) bm.from = null; }
     x = f.x; y = f.y; heading = f.h; } else bm.from = null;
-  const celClip = (window.__sixesProgress && window.__sixesProgress.wearing('celebrate') === 'cel_jump') ? 'celebrate' : 'celebrate_bat'; // the six celebration from the locker
+  const celU = window.__sixesProgress && unlockOf(window.__sixesProgress.wearing('celebrate')), celClip = (celU && celU.clip) || 'celebrate_bat'; // the six celebration from the locker (each unlock names its clip; hasClip below guards a missing one)
   if (after > 0.9 && /SIX/.test((S.result && S.result.how) || '') && hasClip(batter, celClip)) { clip = celClip; time = Math.min(after - 0.9, 1.5); contact = null; warp = false; } // holds between the wave and the lower
   placeRabbit(batter, { x, y, z: 0 }, heading); bm.pos = { x, y }; bm.heading = heading;
   const look = S.phase === 'runup' ? t3(0.6, -C.stumpsY, 1.8) : t3(S.ball.x, S.ball.y, Math.max(0.2, S.ball.z));
