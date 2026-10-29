@@ -152,6 +152,51 @@ const KINDS = {
     }
     return out;
   },
+  // DEPTH.md section 6 (sixes-cast): Pat Cummquat's captain's armband on the left upper arm (his bowling arm is the right), with a C on the outside.
+  // main = the band, trim = the two edge stripes, accent = the C
+  armband(q) {
+    const sh = [0.136, 0.852, 0.0], el = [0.212, 0.729, 0.019], d = [el[0] - sh[0], el[1] - sh[1], el[2] - sh[2]], n = Math.hypot(...d), u = d.map(v => v / n);
+    const c = sh.map((v, i) => v + u[i] * n * 0.45), R = 0.078, w = 0.036, e = 0.007;
+    const prof = [[R - 0.012, -w, 'trim'], [R + 0.002, -w + 0.002, 'trim'], [R + 0.004, -w + e, 'trim'], [R + 0.004, -w + e, 'main'], [R + 0.004, w - e, 'main'], [R + 0.004, w - e, 'trim'], [R + 0.002, w - 0.002, 'trim'], [R - 0.012, w, 'trim']];
+    const band = alongDir(lathe(prof, { seg: Math.max(12, Math.round(q.seg * 0.7)) }), u, c);
+    // the C: a crescent a hair proud of the band on its outer side (+x on the left arm), opening forward
+    const out = [u[1], -u[0], 0], k = Math.hypot(...out), o = out.map(v => v / k), cC = c.map((v, i) => v + o[i] * (R + 0.006));
+    const C = place(crescent(0.014, 0.25, 'accent', q.seg >= 24 ? 9 : 6), { ry: Math.PI / 2 + Math.atan2(o[2], o[0]) });
+    for (let i = 0; i < C.pos.length; i += 3) { C.pos[i] += cC[0]; C.pos[i + 1] += cC[1]; C.pos[i + 2] += cC[2]; }
+    return [{ part: band, bone: 'upperArmL' }, { part: C, bone: 'upperArmL' }];
+  },
+  // Kagiso Rhubarba's cap with his sunglasses pushed up onto the peak, never on his eyes: the cap (no carrot), two lenses lying back on
+  // the crown front with their lower rims on the peak, a bridge and the arms along the crown sides. main / trim = the cap, accent = the lenses,
+  // leaf = the frame
+  shadescap(q, spec) {
+    const parts = KINDS.cap(q, Object.assign({}, spec, { badge: false, back: false }));
+    const yb = 1.18, r0 = headAt(yb, 0.01).z, th = 0.93, lr = 0.026, sxl = 1.3;
+    const lens = () => lathe([[0, 0.004, 'accent'], [lr * 0.9, 0.004, 'accent'], [lr, 0.001, 'leaf'], [lr, -0.002, 'leaf'], [lr * 0.9, -0.004, 'accent'], [0, -0.004, 'accent']], { seg: Math.max(10, Math.round(q.seg * 0.6)), sx: sxl });
+    const cy = yb + 0.006 + lr * Math.sin(th) + 0.006, cz = r0 + 0.04 - lr * Math.cos(th);
+    for (const sg of [-1, 1]) parts.push({ part: place(lens(), { t: [sg * 0.046, cy, cz], rx: th }), bone: 'head' });
+    const tube = (a, b, r) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d);
+      return alongDir(lathe([[r, 0, 'leaf'], [r, L, 'leaf']], { seg: 6 }), d.map(v => v / L), a); };
+    const top = [cy + lr * Math.sin(th) * 0.35, cz - lr * Math.cos(th) * 0.35]; // the bridge, a little above the lens centres
+    parts.push({ part: tube([-0.046 + lr * sxl * 0.75, top[0], top[1]], [0.046 - lr * sxl * 0.75, top[0], top[1]], 0.004), bone: 'head' });
+    for (const sg of [-1, 1]) parts.push({ part: tube([sg * (0.046 + lr * sxl * 0.95), top[0], top[1]], [sg * 0.172, top[0] + 0.012, 0.03], 0.0035), bone: 'head' });
+    return parts;
+  },
+  // Rashid Kale's sun hat and long sleeves: the sunhat kind, and a sleeve on each arm from the shoulder to just above the wrist, a cuff stripe at
+  // the end. main = the hat, trim = the hat's ribbon and the cuffs, accent = the sleeves
+  sleevehat(q, spec) {
+    const parts = KINDS.sunhat(q, spec), seg = Math.max(10, Math.round(q.seg * 0.6));
+    const tubeOn = (a, b, r0, r1, cuff) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d), u = d.map(v => v / L);
+      const prof = [[r0 - 0.01, -0.004, 'accent'], [r0, 0, 'accent'], [r1, L - (cuff ? 0.016 : 0), 'accent']].concat(cuff ? [[r1, L - 0.016, 'trim'], [r1 + 0.002, L - 0.006, 'trim'], [r1 - 0.006, L, 'trim']] : [[r1 - 0.006, L + 0.004, 'accent']]);
+      return alongDir(lathe(prof, { seg }), u, a); };
+    for (const side of ['L', 'R']) {
+      const sg = side === 'L' ? 1 : -1, sh = [0.118 * sg, 0.858, -0.002], el = [0.212 * sg, 0.729, 0.019], wr = [0.274 * sg, 0.594, 0.058];
+      const wd = [wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]], wl = Math.hypot(...wd), cuffEnd = el.map((v, i) => v + wd[i] / wl * (wl - 0.03));
+      const elOver = el.map((v, i) => v + (el[i] - sh[i]) * 0.12); // the upper sleeve runs a little past the elbow, under the lower one
+      parts.push({ part: tubeOn(sh, elOver, 0.08, 0.072, false), bone: 'upperArm' + side }); // the upper arm is about 0.066 m round (scout_lod1)
+      parts.push({ part: tubeOn(el, cuffEnd, 0.066, 0.058, true), bone: 'lowerArm' + side });
+    }
+    return parts;
+  },
   // a ruffled scrunchie round the root of one ear (spec.ear 'L' or 'R', default 'L'). main = the cloth
   scrunchie(q, spec) {
     const side = spec.ear === 'R' ? 'R' : 'L', sg = side === 'L' ? 1 : -1;

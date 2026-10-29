@@ -86,19 +86,24 @@ export const UNLOCKS = [
   // new-venues (2026-10-29): the Wellington, Cape Town and Dharamsala events, from 2026-12-14
   ev('ev_gale', 'title', 'Weathervane', 'Chased it down in a Wellington gale.', 'gale', 'The Gale Force Gamble'),
   ev('ev_tablecloth', 'colours', 'Cape slate', 'Slate and cloud white, for the mountain.', 'tablecloth', 'The Tablecloth Tussle', null, '#3f5a78'),
-  ev('ev_altitude', 'title', 'Thin air specialist', 'Won where the big hits carry.', 'altitude', 'The High Altitude Hoick')
+  ev('ev_altitude', 'title', 'Thin air specialist', 'Won where the big hits carry.', 'altitude', 'The High Altitude Hoick'),
+  // the events of the three new bowlers (core/games.js, from 2026-12-14; DEPTH.md section 6)
+  ev('ev_greysky', 'title', 'Seam reader', 'Read the seam, left the late one.', 'greysky', 'The Grey Sky Grind'),
+  ev('ev_sightscreen', 'celebrate', 'Wipe the brow', 'A paw across the forehead. That was quick.', 'sightscreen', 'The Sightscreen Sprint', null, null, 'wipe_brow'),
+  ev('ev_googly', 'head', 'Garden party hat', 'Lilac, with a green ribbon. For picking the googly.', 'googly', 'The Googly Garden Party', HEAD('sunhat', '#b9a3d6', '#3f7d4a'), '#b9a3d6')
 ];
 // the item colours a worn colour set gives every item (app3d.js __sixesWear); col_own keeps each item's own colours
 export const COLOURS = { col_whites: { main: '#F4F1EA', trim: '#c9c3b6' }, col_green: { main: '#4f8f3f', trim: '#F4F1EA' }, col_gold: { main: '#F5C563', trim: '#a87a22' }, ev_calypso: { main: '#7a1f2b', trim: '#F5C563' }, ev_tablecloth: { main: '#3f5a78', trim: '#F4F1EA' } };
 export const SLOTS = [['head', 'Head', 'None'], ['wrists', 'Wrists', 'None'], ['colours', 'Item colours', null], ['celebrate', 'Six celebration', null], ['title', 'Title', 'None']];
 // planned bowlers (DEPTH.md section 4): their souvenir joins the locker once the bowler type is in config.js (openProgress gets the ids)
 export const PLANNED = [
-  { type: 'swingbowler', name: 'Pat Cummquat', id: 'wrist_captain', slot: 'wrists', item: "Captain's armbands", text: 'He leads by example. Scout copies the bands.', colours: ['#1f3a68', '#F5C563'] },
-  { type: 'tearaway', name: 'Kagiso Rhubarba', id: 'head_shades', slot: 'head', item: 'Sunglasses cap', text: 'The glasses stay on the peak, never on the eyes.', colours: ['#c43d6b', '#2b2b2b'] },
-  { type: 'wristspin', name: 'Rashid Kale', id: 'head_kale', slot: 'head', item: 'Long-sleeve sun hat', text: 'Keeps the sun off a spinning wrist.', colours: ['#3f7d4a', '#F4F1EA'] }
+  { type: 'swingbowler', name: 'Pat Cummquat', id: 'wrist_captain', slot: 'wrists', item: "Captain's armbands", text: 'He leads by example. Scout copies the bands.', kind: 'wristbands', colours: ['#1f3a68', '#F5C563'] },
+  { type: 'tearaway', name: 'Kagiso Rhubarba', id: 'head_shades', slot: 'head', item: 'Sunglasses cap', text: 'The glasses stay on the peak, never on the eyes.', kind: 'shadescap', colours: ['#c43d6b', '#7a2140'] },
+  { type: 'wristspin', name: 'Rashid Kale', id: 'head_kale', slot: 'head', item: 'Long-sleeve sun hat', text: 'Keeps the sun off a spinning wrist.', kind: 'sunhat', colours: ['#3f7d4a', '#F4F1EA'] }
 ];
+// kind: the cast item (src/cast3d.js) Scout wears; the bowlers' own items are in config.js cast (sixes-cast: the shades cap is the tearaway's own kind)
 const plannedUnlocks = types => PLANNED.filter(p => types.includes(p.type)).map(p => ({ id: p.id, slot: p.slot, name: p.item, text: p.text, swatch: p.colours[0],
-  item: HEAD(p.slot === 'wrists' ? 'wristbands' : p.id === 'head_shades' ? 'cap' : 'bucket', p.colours[0], p.colours[1]), how: `Face ${p.name} in an innings.`, from: { test: (c, P) => P.count('faced', p.type) > 0 } }));
+  item: Object.assign(HEAD(p.kind, p.colours[0], p.colours[1]), p.kind === 'shadescap' ? { colours: { main: p.colours[0], trim: p.colours[1], accent: '#1d1d1f', leaf: '#F5C563' } } : {}), how: `Face ${p.name} in an innings.`, from: { test: (c, P) => P.count('faced', p.type) > 0 } }));
 
 let P = null, DEFS = null;
 // an unlock by id, the planned bowlers' souvenirs included once they are in the store (app3d.js puts the worn items on Scout)
@@ -124,7 +129,7 @@ export function beginInnings(o) { cur = { venue: o.venue, stop: o.stop || null, 
 export function ball(S, G) {
   if (!cur || !S || !S.result) return; const r = S.result, d = S.d || {}, bw = (d.bowler || '');
   cur.balls.push({ runs: r.runs | 0, out: !!r.out, how: String(r.how || ''), boundary: /FOUR|SIX/.test(r.how || ''), leave: !!(S.bat && S.bat.leave),
-    short: d.variation === 'short', fast: /express|bouncer|quick/.test(bw), az: S.launchAz ?? null });
+    short: d.variation === 'short', fast: /express|bouncer|quick|tearaway|swingbowler/.test(bw), az: S.launchAz ?? null });
   if (bw) cur.faced.add(bw);
 }
 // the end of an innings: { runs, wkts, target, pro, streak }. Returns { awards (achievements and unlocks), stop: { stars, gained, champion } | null }

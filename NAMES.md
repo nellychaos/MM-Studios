@@ -168,9 +168,12 @@ The weekly events are in `core/games.js` (events). The planned opponents and bow
 | Weathervane | title (Gale Force Gamble reward) | Sixes | |
 | Cape slate | colours (Tablecloth Tussle reward) | Sixes | |
 | Thin air specialist | title (High Altitude Hoick reward) | Sixes | |
-| Pat Cummquat | planned bowler | Sixes | |
-| Kagiso Rhubarba | planned bowler | Sixes | |
-| Rashid Kale | planned bowler | Sixes | |
+| The Grey Sky Grind | weekly event (from 2026-12-14) | Sixes | |
+| The Sightscreen Sprint | weekly event (from 2026-12-14) | Sixes | |
+| The Googly Garden Party | weekly event (from 2026-12-14) | Sixes | |
+| Pat Cummquat | bowler (swingbowler, Advanced) | Sixes | |
+| Kagiso Rhubarba | bowler (tearaway, Elite) | Sixes | |
+| Rashid Kale | bowler (wristspin, Elite) | Sixes | |
 
 ## What the check finds (2026-10-21, after the renames)
 

@@ -8,6 +8,7 @@ import { castItemOn, hasClip, clipLen, rigMeta, setRabbitLook } from './rig.js';
 import { ballInPaw } from './dress.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
+const rel0 = (C, S) => (C.bowlers && S.d && C.bowlers[S.d.bowler] ? C.bowlers[S.d.bowler].releaseZ : 2.1); // the bowler's own release height
 // bowling arm (upperArmR x) rotates MONOTONICALLY positive: hang 0 -> pendulum back +1 -> behind-up +PI -> release PI+0.25 -> follow 2PI-0.6
 // timing table (s relative to release) + speeds; pace bounds high & lands side-on, spin is a skip & front-on pivot
 export const PLANS = {
@@ -76,6 +77,21 @@ export function createBowler(scene, t3, blobFn) {
   const grad = toonGradient(), handBall = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), charToon(0xc8102e, { spec: 1.0, shade: 0x7d0a1d, unique: true }));
   f.bones.handR.add(handBall); handBall.position.set(0, -0.06, 0.03); handBall.scale.setScalar(1 / 1.3 / 1.18 * 1.1);
   let curS = null; const rigBall = f.rig ? ballInPaw(f.rig, 0xc8102e) : null; // the Grok rule: the ball shows in the bowling paw until the release
+  // DEPTH.md section 6 (sixes-cast): the wrist on the rig, after the clip (handMod keeps the clip's own turn, put back next frame).
+  // whirl: at the mark and on the way in, the wrist rolls the ball round (Rashid Kale, before each ball). read 'seam': the wrist cocked the way the
+  // ball will swing, from tellS before the release (Pat Cummquat; a straight one comes out upright). read 'wrist': the googly comes out of the back
+  // of the hand (the hand turned over, the back of it to the batter), the leg-break off the side of it, from tellS before the release
+  const handMod = { b: null, q: new THREE.Quaternion() }, _ax = new THREE.Vector3(), _qq = new THREE.Quaternion();
+  function wristTell(R, act, S, tc, rate) {
+    const hb = R.bones.handR, d = S.d; if (!hb || !d) return; let roll = 0, tilt = 0;
+    const tell = (d.tellS || 0.5) * rate, on = sm(-tell - 0.12, -tell, tc) * (1 - sm(0.08, 0.3, tc));
+    if (act.whirl && tc < -tell - 0.15) { const ph = tc * 2 * Math.PI * 2.4, env = 1 - sm(-tell - 0.5, -tell - 0.15, tc); roll += 1.1 * Math.sin(ph) * env; tilt += 0.45 * Math.cos(ph) * env; }
+    if (act.read === 'seam' && d.tell) roll += on * 0.55 * clamp((d.tell.seamTilt || 0) / 30, -1.2, 1.2);
+    if (act.read === 'wrist' && d.tell) roll += on * (d.tell.wrist === 2 ? 1.9 : d.tell.wrist === 1 ? -0.5 : 0);
+    if (!roll && !tilt) return;
+    handMod.b = hb; handMod.q.copy(hb.quaternion);
+    hb.quaternion.multiply(_qq.setFromAxisAngle(_ax.set(0, 1, 0), roll)).multiply(_qq.setFromAxisAngle(_ax.set(1, 0, 0), tilt));
+  }
   function setFormat(fmt) { setKit(f.group, fmt.kit.fielder); handBall.material.color.setHex(fmt.ball); if (rigBall) rigBall.material.color.setHex(fmt.ball); }
   // v27.3 the bowler's item (C.cast[bowler].item) on the rig body; built when the bowler changes. Phones: the low LOD and no outline (1 call)
   let castId = null, castItem = null, reactS = null, reactT0 = null, reactPos = null;
@@ -88,13 +104,16 @@ export function createBowler(scene, t3, blobFn) {
     if (S !== curS) { curS = S; f.first = true; }
     const bid = S.d && S.d.bowler; if (f.rig && bid !== castId) setCast(C, bid);
     f.group.visible = live; if (sh) sh.visible = live; if (!live) return null;
-    const kind = kindOverride || (S.d && S.d.kind === 'spin' ? 'spin' : 'pace');
+    // DEPTH.md section 6 (sixes-cast): a bowler's own action (config cast[id].action): the delivery clip, its speed (rate) and the tells drawn on the
+    // rig. tc is the clip's clock: the clip plays rate times as fast, its release still on the sim's release (tc = 0 at tr = 0)
+    const act = (!kindOverride && C.cast && C.cast[bid] && C.cast[bid].action) || null, rate = (act && act.rate) || 1;
+    const kind = kindOverride || (act && act.clip) || (S.d && S.d.kind === 'spin' ? 'spin' : 'pace');
     const pre = window.__preRoll, preLeft = trOverride === undefined && pre && pre.S === S && S.phase === 'runup' ? pre.left : 0; // the run-up pre-roll (main.js PRE_ROLL): the sim holds at tick 0
-    const tr = (trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz) - preLeft; // so the run-up plays from earlier
+    const tr = (trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz) - preLeft, tc = tr * rate; // so the run-up plays from earlier
     // a visual clock: the sim's while the ball is live; after the ball (the sim clock stops) it runs on with the frame time, so the walk
     // back and a reaction keep moving
     if (vclock.S !== S) { vclock.S = S; vclock.t = tr; } else vclock.t = S.phase === 'done' ? vclock.t + dt : tr; const vt = Math.max(tr, vclock.t);
-    const fr = bowlerFrame(kind, tr), rel = (S.d && S.d.releaseZ) || (C.bowlers && S.d && C.bowlers[S.d.bowler] ? C.bowlers[S.d.bowler].releaseZ : 2.1);
+    const fr = bowlerFrame(kind, tr), rel = (S.d && S.d.releaseZ) || rel0(C, S);
     const baseY = C.releaseY - 0.55 + (f.rig ? 0.39 : 0), baseX = 0.85; // the rig's leap releases 0.15 m ahead of the body: stand 0.39 m nearer, so the paw meets the release point
     // the shared rig: one delivery clip from the run-up to the settle (bowl_pace / bowl_spin), its release event on tr = 0, the bowling paw
     // pulled onto the release point; after the settle the old walk back (a walk or jog cycle)
@@ -104,7 +123,7 @@ export function createBowler(scene, t3, blobFn) {
       const clip = hasClip(f.rig, 'bowl_' + kind) ? 'bowl_' + kind : 'bowl_pace', rel = ((rigMeta().clips[clip] || {}).events || {}).release, relT = rel ? rel.time : 1.333;
       // the clip's travel, sampled once the delivery clip has played a few frames (a rig not ready gives no feet); one try per ball,
       // and the old procedural travel until then
-      if (!travelOf[clip] && tr > -1.0 && travelTry[clip] !== S) { travelTry[clip] = S; const d = groundTravel(f.rig, clip, PLANS[kind].boundV); if (d.ok) travelOf[clip] = d; }
+      if (!travelOf[clip] && tc > -1.0 && travelTry[clip] !== S) { travelTry[clip] = S; const d = groundTravel(f.rig, clip, PLANS[kind].boundV); if (d.ok) travelOf[clip] = d; }
       if (back.S !== S) back.D = travelOf[clip] || null; // chosen at the ball's start, kept for the whole ball (a switch mid-ball would jump)
       const D = back.D || ((pl => t => travel(pl, t - relT) + 100)(PLANS[kind] || PLANS.pace)); // (+100: only differences are used)
       const tEnd = clipLen(f.rig, clip) - 0.002 - relT, mark = D(1 / 30) - D(relT); // tr at the clip's last frame; the mark (the run-up start), along
@@ -115,26 +134,26 @@ export function createBowler(scene, t3, blobFn) {
       // a new ball: he runs in from wherever the last ball left him. Short of his mark, he waits there and joins the clip where its run-up
       // has the same distance to go (a shorter run-up); never a jump or a slide. Sideways and his facing ease back over the wait
       if (back.S !== S && cut) { prev.pos = null; prev.heading = -Math.PI / 2; } // placed at the top of his mark in the cut
-      if (back.S !== S) { back.S = S; back.walk = 0; back.lastTr = tr; back.tr0 = tr;
+      if (back.S !== S) { back.S = S; back.walk = 0; back.lastTr = tr; back.tr0 = tc;
         const ap = prev.pos ? -prev.pos.y - baseY : markExt; back.startAlong = ap != null && ap > mark + 0.05 && ap < -0.5 ? ap : mark;
-        const P0 = 1 / 30 - relT - tr, turn = back.h0 != null && Math.abs(Math.atan2(Math.sin(back.h0 + Math.PI / 2), Math.cos(back.h0 + Math.PI / 2))) > 1 ? 0.45 : 0, P = P0 - turn; back.app = null;
+        const P0 = 1 / 30 - relT - tc, turn = back.h0 != null && Math.abs(Math.atan2(Math.sin(back.h0 + Math.PI / 2), Math.cos(back.h0 + Math.PI / 2))) > 1 ? 0.45 : 0, P = P0 - turn; back.app = null;
         if (ap < mark - 0.05 && P > 0.2) { const d = mark - ap; let v0 = Math.min(vE, 2 * d / P - vE), w = 0; if (v0 < 0) { v0 = 0; w = P - 2 * d / vE; } // from a stand after a wait when the way is short
-          back.app = { from: ap, d, v0, t0: tr + turn + w, T: P - w }; }
+          back.app = { from: ap, d, v0, t0: tc + turn + w, T: P - w }; }
         let tS = 1 / 30; while (tS < relT && D(tS) - D(relT) < back.startAlong) tS += 1 / 120; back.tStart = back.startAlong > mark ? tS : 1 / 30;
         back.x0 = prev.pos ? prev.pos.x : null; back.h0 = prev.heading; }
-      const clipT = relT + Math.min(tr, tEnd), waiting = clipT < back.tStart;
+      const clipT = relT + Math.min(tc, tEnd), waiting = clipT < back.tStart;
       along = waiting ? back.startAlong : D(clipT) - D(relT); // 0 at the release, as the paw meets the sim's release point
-      tagged = waiting ? Object.assign({}, fr.pose, { _kind: 'stand' }) : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: Math.min(tr, tEnd), _speed: null });
-      const A = back.app; if (A && clipT < 1 / 30) { const t = Math.max(0, Math.min(A.T, tr - A.t0)), v = tr < A.t0 ? 0 : A.v0 + (vE - A.v0) * t / A.T; // the run-in before the clip
-        along = A.from + Math.min(A.d, A.v0 * t + (vE - A.v0) * t * t / (2 * A.T)); tagged = Object.assign({}, fr.pose, v > 0.3 ? { _kind: 'run', _speed: v } : { _kind: 'stand' }); }
+      tagged = waiting ? Object.assign({}, fr.pose, { _kind: 'stand' }) : Object.assign({}, fr.pose, { _kind: 'bowl', _variant: kind, _t: Math.min(tc, tEnd), _speed: null });
+      const A = back.app; if (A && clipT < 1 / 30) { const t = Math.max(0, Math.min(A.T, tc - A.t0)), v = tc < A.t0 ? 0 : A.v0 + (vE - A.v0) * t / A.T; // the run-in before the clip (clip seconds; the real pace is v x rate)
+        along = A.from + Math.min(A.d, A.v0 * t + (vE - A.v0) * t * t / (2 * A.T)); tagged = Object.assign({}, fr.pose, v > 0.3 ? { _kind: 'run', _speed: v * rate } : { _kind: 'stand' }); }
       // sideways back to the run-up line during the run-in (a slight diagonal), the facing during the wait
-      const ex = Math.min(1, Math.max(0, (clipT - back.tStart) / 0.6)), ekx = 1 - ex * ex * (3 - 2 * ex), ease = Math.min(1, (tr - back.tr0) / Math.max(0.5, back.tStart - 1 / 30)), ek = 1 - ease * ease * (3 - 2 * ease);
+      const ex = Math.min(1, Math.max(0, (clipT - back.tStart) / 0.6)), ekx = 1 - ex * ex * (3 - 2 * ex), ease = Math.min(1, (tc - back.tr0) / Math.max(0.5, back.tStart - 1 / 30)), ek = 1 - ease * ease * (3 - 2 * ease);
       if (back.x0 != null && ekx > 0) xEase = (back.x0 - (baseX + fr.veer)) * ekx;
       if (back.h0 != null && ek > 0) { let dh = back.h0 + Math.PI / 2; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); heading = -Math.PI / 2 + dh * ek; }
       // after the clip: hold, then the walk back on its own clock, paused while a cast reaction plays (a wicket or a six off him)
       const cs0 = C.cast && C.cast[bid], res0 = S.phase === 'done' && S.result, pick0 = cs0 && res0 ? (res0.out ? cs0.wicket : res0.runs >= 6 ? cs0.six : null) : null;
       const dtr = Math.max(0, vt - back.lastTr), reacting = !!(pick0 && pick0.clip) && !(reactS === S && reactT0 != null && vt - reactT0 >= 2.6); back.lastTr = vt;
-      if (vt > tEnd + AFTER.hold && !reacting) back.walk += dtr;
+      if (vt > tEnd / rate + AFTER.hold && !reacting) back.walk += dtr;
       const after = back.walk;
       if (after > 0) { // turn round (heading -PI/2, facing the batter, to +PI/2) and jog back toward the mark
         const k = Math.min(1, after / AFTER.turn), sp = AFTER.jog * k, d = after < AFTER.turn ? AFTER.jog * after * after / (2 * AFTER.turn) : AFTER.jog * (after - AFTER.turn / 2); // d = the integral of sp
@@ -151,7 +170,10 @@ export function createBowler(scene, t3, blobFn) {
     if (pose && pose._kind && pose._kind !== 'bowl' && pose._kind !== 'run' && pose._kind !== 'stand') { // a reaction turns to face the batter (0.35 s, from where he faced)
       if (reactH.S !== S) { reactH.S = S; reactH.h0 = prev.heading ?? -Math.PI / 2; reactH.t0 = vt; }
       const u = Math.min(1, (vt - reactH.t0) / 0.35); let dh = reactH.h0 + Math.PI / 2; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); heading = -Math.PI / 2 + dh * (1 - u * u * (3 - 2 * u)); }
-    applyFielderPose(f, pose, pos, heading, dt, { lift: f.rig ? 0 : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
+    if (handMod.b) { handMod.b.quaternion.copy(handMod.q); handMod.b = null; } // last frame's wrist tell, undone before the clip sets the frame
+    const leap = f.rig && S.d && S.d.releaseZ != null && S.d.releaseZ > rel0(C, S) ? (S.d.releaseZ - rel0(C, S)) * Math.sin(Math.PI * clamp((tc + 0.3) / 0.6, 0, 1)) : 0; // the tearaway's short ball: a higher leap, takeoff to plant
+    applyFielderPose(f, pose, pos, heading, dt, { lift: f.rig ? leap : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
+    if (f.rig && act) wristTell(f.rig, act, S, tc, rate);
     // release alignment: pull the bowling hand onto the sim's release point around tr = 0 (bell, +-0.18 s)
     const w = Math.exp(-Math.pow(tr / 0.14, 2));
     if (w > 0.01 && !f.rig) { const hw = handWorld(f, 'R'), tgt = t3(0.6, C.releaseY, rel), d = tgt.sub(hw); d.z = clamp(d.z, -0.3, 0.3); d.x = clamp(d.x, -0.6, 0.6); d.y = clamp(d.y, -0.8, 0.8); f.group.position.addScaledVector(d, w); f.group.updateMatrixWorld(true); }

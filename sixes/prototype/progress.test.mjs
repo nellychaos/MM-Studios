@@ -58,10 +58,15 @@ ok(!/progress/i.test(readFileSync('./replay.js', 'utf8').replace(/\/\/.*$/gm, ''
   ok(dk.awards.some(a => a.id === 'duck') && Q.list().find(a => a.id === 'duck').secret, 'Golden duck: out first ball (a secret one)');
   // planned bowlers: no souvenir until the type is in config.js; facing one earns it
   const C0 = require('./config.js');
-  ok(Prog.PLANNED.every(pl => !C0.bowlers[pl.type]) && Prog.defs(Object.keys(C0.bowlers)).unlocks.length === U.length, 'planned bowlers: none in config.js yet, so no souvenir shows');
+  ok(Prog.defs([]).unlocks.length === U.length, 'planned bowlers: no souvenir in the locker until the type is in config.js');
+  ok(Prog.PLANNED.every(pl => C0.bowlers[pl.type] && C0.cast[pl.type]) && Prog.defs(Object.keys(C0.bowlers)).unlocks.length === U.length + Prog.PLANNED.length, 'planned bowlers (sixes-cast): all three are in config.js, so their three souvenirs are in the locker');
+  ok(Prog.PLANNED.every(pl => { const u = Prog.defs(Object.keys(C0.bowlers)).unlocks.find(x => x.id === pl.id); return u && u.item && u.slot === pl.slot && u.how === `Face ${pl.name} in an innings.`; }), 'planned bowlers: each souvenir has its item, its slot and how to earn it');
   const R = Prog.openProgress({ core: window.MMStudiosProgress, backend: mem(), types: ['tearaway'] }); Prog.beginInnings({ venue: 'aussie', stop: null, mode: 'ranked' });
   Prog.ball({ result: { runs: 4, out: false, how: 'FOUR' }, d: { variation: 'good', bowler: 'tearaway' } }, {}); const pr = Prog.endInnings({ runs: 4, wkts: 0 });
   ok(pr.awards.some(a => a.id === 'head_shades') && R.unlocked('head_shades'), 'planned bowlers: with the type in the game, facing Kagiso Rhubarba earns the sunglasses cap');
+  { const all = Prog.defs(Object.keys(C0.bowlers)).unlocks, evs = Gm.get('sixes').events.flatMap(p => p.list), wk = Gm.events('sixes', '2026-12-14', 3);
+    ok(evs.every(e => all.some(u => u.id === e.reward) && e.attack.every(t => C0.bowlers[t])), 'events: every reward in the calendar is an unlock and every attack bowler is in config.js');
+    ok(wk.map(e => e.attack[0]).join() === 'swingbowler,tearaway,wristspin' && Gm.event('sixes', '2026-12-07').id === 'floodlit', 'events (sixes-cast): weeks 7 to 9 bring the three new bowlers; week 6 is unchanged'); }
   // the daily rules and the event in the menu (the bundle is built from src/)
   const menu = readFileSync('./src/ui/menu.js', 'utf8');
   ok(/balls: T\.rules\.balls, wkts: T\.rules\.wickets/.test(menu) && /target: E\.target, balls: E\.balls, wkts: E\.wickets, daily: \{ key: E\.week, seed: E\.seed, practice: true \}/.test(menu), 'menu: the daily plays its rule; an event plays the week\'s seeds, never ranked');

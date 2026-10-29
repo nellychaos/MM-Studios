@@ -83,7 +83,8 @@ export const getFormat = vid => FORMATS[vid] || FORMATS.aussie;
 // Fictional rabbit puns on great bowlers. Base by bowler type, with per-venue overrides.
 export const BOWLER_PUNS = {
   machine: 'Fred Truehutch', trundler: 'Glenn McGrass', quick: 'Dale Burrow',
-  offspin: 'Muttiah Muralitwitch', express: 'Jasprit Binkrah', legspin: 'Shane Lawn', clubspin: 'Saqlain Mustard', mystery: 'Ajantha Mendisnack', bouncer: 'Shoaib Akhtail' // the registry (core/games.js) lists them in this order
+  offspin: 'Muttiah Muralitwitch', express: 'Jasprit Binkrah', legspin: 'Shane Lawn', clubspin: 'Saqlain Mustard', mystery: 'Ajantha Mendisnack', bouncer: 'Shoaib Akhtail', // the registry (core/games.js) lists them in this order
+  swingbowler: 'Pat Cummquat', tearaway: 'Kagiso Rhubarba', wristspin: 'Rashid Kale' // DEPTH.md section 6 (sixes-cast)
 };
 const VENUE_PUNS = {
   subcontinent: { offspin: 'Anil Crumble', quick: 'Wasim Hakram' },
