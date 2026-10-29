@@ -53,7 +53,7 @@
       music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 0.5 } // the title screen needs it first
     };
     E.add(bank);
-    E.trim('crowd', 0.32); // broadcast distance: the crowd is a murmur well under the ball (-10 dB)
+    E.trim('crowd', 0.26); // broadcast distance: a far, soft murmur under the ball (-12 dB)
     for (const v of Object.keys(VENUES)) E.sprite('calls_' + v, { file: 'calls/' + v, bus: 'calls', pri: 0, lazy: true });
     const S = E.synth;
     let quietNext = false, venue = 'hard', stingAt = -1e9, menuT = 0;

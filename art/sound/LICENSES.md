@@ -31,3 +31,7 @@ No new sources. Every file below comes from Freesound sources already listed abo
 - The isolated studio reactions are gone. `crowd_ooh_0..3`, `crowd_gasp_0` and `crowd_groan_0..2` are now real crowd reactions recorded in a venue, cut from 141254 (stadium crowd) and 114052 (tennis match crowd).
 - Broadcast distance: all crowd and bed files go through HPF 120 Hz, LPF 2.4 kHz, a high shelf of -5 dB at 3.5 kHz and a small room echo. See `art/sound/tools/distance_v3.py`.
 - Every crowd and bed file was checked with faster-whisper (small), and none has intelligible speech.
+
+## v4 changes (checked 2026-10-29)
+
+No new sources. Every crowd and bed file is re-processed from the same cuts with `art/sound/tools/distance_v4.py`: a fast compressor to soften transients, then a steeper low-pass (cricket 1.7 kHz, tennis 2 kHz, shared crowd 1.85 kHz), a gentle high shelf and a wider room echo. Every file was checked again with faster-whisper (small), and none has intelligible speech.
