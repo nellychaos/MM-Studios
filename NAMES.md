@@ -162,13 +162,13 @@ The weekly events are in `core/games.js` (events). The planned bowlers are in `s
 | The Pavilion Picnic | weekly event | Sixes | |
 | The Barbecue Bash | weekly event | Sixes | |
 | The Floodlit Frenzy | weekly event | Sixes | |
-| The Gale Force Gamble | weekly event (Wellington, from 2026-12-14) | Sixes | |
+| The Gale Force Gully | weekly event (Wellington, from 2026-12-14) | Sixes | |
 | The Tablecloth Tussle | weekly event (Cape Town, from 2026-12-14) | Sixes | |
 | The High Altitude Hoick | weekly event (Dharamsala, from 2026-12-14) | Sixes | |
-| Weathervane | title (Gale Force Gamble reward) | Sixes | |
+| Weathervane | title (Gale Force Gully reward) | Sixes | |
 | Cape slate | colours (Tablecloth Tussle reward) | Sixes | |
 | Thin air specialist | title (High Altitude Hoick reward) | Sixes | |
-| The Grey Sky Grind | weekly event (from 2026-12-14) | Sixes | |
+| The Grey Sky Graft | weekly event (from 2026-12-14) | Sixes | |
 | The Sightscreen Sprint | weekly event (from 2026-12-14) | Sixes | |
 | The Googly Garden Party | weekly event (from 2026-12-14) | Sixes | |
 | Pat Cummquat | bowler (swingbowler, Advanced) | Sixes | |

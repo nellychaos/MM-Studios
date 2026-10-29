@@ -84,11 +84,11 @@ export const UNLOCKS = [
   ev('ev_barbie', 'wrists', 'Sauce-red wristbands', 'Barbecue sauce. It will not wash out.', 'barbie', 'The Barbecue Bash', HEAD('wristbands', '#b3261e', '#5e130f'), '#b3261e'),
   ev('ev_floodlit', 'celebrate', 'Crowd wave', 'An arm out, side to side, for the night crowd.', 'floodlit', 'The Floodlit Frenzy', null, null, 'signal_four'),
   // new-venues (2026-10-29): the Wellington, Cape Town and Dharamsala events, from 2026-12-14
-  ev('ev_gale', 'title', 'Weathervane', 'Chased it down in a Wellington gale.', 'gale', 'The Gale Force Gamble'),
+  ev('ev_gale', 'title', 'Weathervane', 'Chased it down in a Wellington gale.', 'gale', 'The Gale Force Gully'),
   ev('ev_tablecloth', 'colours', 'Cape slate', 'Slate and cloud white, for the mountain.', 'tablecloth', 'The Tablecloth Tussle', null, '#3f5a78'),
   ev('ev_altitude', 'title', 'Thin air specialist', 'Won where the big hits carry.', 'altitude', 'The High Altitude Hoick'),
   // the events of the three new bowlers (core/games.js, from 2026-12-14; DEPTH.md section 6)
-  ev('ev_greysky', 'title', 'Seam reader', 'Read the seam, left the late one.', 'greysky', 'The Grey Sky Grind'),
+  ev('ev_greysky', 'title', 'Seam reader', 'Read the seam, left the late one.', 'greysky', 'The Grey Sky Graft'),
   ev('ev_sightscreen', 'celebrate', 'Wipe the brow', 'A paw across the forehead. That was quick.', 'sightscreen', 'The Sightscreen Sprint', null, null, 'wipe_brow'),
   ev('ev_googly', 'head', 'Garden party hat', 'Lilac, with a green ribbon. For picking the googly.', 'googly', 'The Googly Garden Party', HEAD('sunhat', '#b9a3d6', '#3f7d4a'), '#b9a3d6')
 ];

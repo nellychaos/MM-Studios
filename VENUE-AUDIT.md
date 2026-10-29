@@ -193,7 +193,7 @@ The calendar gets a second entry from 2026-12-14, the week the first one starts 
 |---|---|---|---|
 | The Yacht Rock Grind | Monte Carlo | Andy Furry, first to 10 | Riviera blue (colours) |
 | The Bento Box Open | Tokyo | Martina Netratilova, a short set | Hanami regular (title) |
-| The Gale Force Gamble | Wellington | 26 off 12, 3 wickets: Richard Hadleek and Ewen Chatfennel (swing quick, club medium) | Weathervane (title) |
+| The Gale Force Gully | Wellington | 26 off 12, 3 wickets: Richard Hadleek and Ewen Chatfennel (swing quick, club medium) | Weathervane (title) |
 | The Tablecloth Tussle | Cape Town | 24 off 12, 3 wickets: Allan Donaldduck and the bouncer specialist | Cape slate (colours) |
 | The High Altitude Hoick | Dharamsala | 30 off 12, 3 wickets: Ishant Sharmalade and Piyush Chawlaflower (swing quick, leg-spin) | Thin air specialist (title) |
 

@@ -87,10 +87,10 @@ Practice has a row for the week's event under the tour or series row. Its card s
 | 2026-11-23 | 4 | The Croissant Crawl (clay) | Bjorn Boing, a short set | The Pavilion Picnic (London NW8) | 24 off 12, 2 wickets |
 | 2026-11-30 | 5 | The Heatwave Hustle (Melbourne) | Novak Jogovic, a short set | The Barbecue Bash (Melbourne) | 16 off 6, 2 wickets |
 | 2026-12-07 | 6 | The Rain Delay Rumble (grass) | Martina Netratilova, first to 5 | The Floodlit Frenzy (Kolkata) | 32 off 12, 3 wickets |
-| 2026-12-14 | 7 | The Yacht Rock Grind (Monte Carlo) | Andy Furry, first to 10 | The Gale Force Gamble (Wellington) | 26 off 12, 3 wickets |
+| 2026-12-14 | 7 | The Yacht Rock Grind (Monte Carlo) | Andy Furry, first to 10 | The Gale Force Gully (Wellington) | 26 off 12, 3 wickets |
 | 2026-12-21 | 8 | The Bento Box Open (Tokyo) | Martina Netratilova, a short set | The Tablecloth Tussle (Cape Town) | 24 off 12, 3 wickets |
 | 2026-12-28 | 9 | The list starts again: The Pretzel Night Session | | The High Altitude Hoick (Dharamsala) | 30 off 12, 3 wickets |
-| 2027-01-04 | 10 | | | The Grey Sky Grind (London NW8; Pat Cummquat and the club medium) | 24 off 12, 2 wickets |
+| 2027-01-04 | 10 | | | The Grey Sky Graft (London NW8; Pat Cummquat and the club medium) | 24 off 12, 2 wickets |
 | 2027-01-11 | 11 | | | The Sightscreen Sprint (Bridgetown; Kagiso Rhubarba and the bouncer specialist) | 26 off 12, 3 wickets |
 | 2027-01-18 | 12 | | | The Googly Garden Party (Kolkata; Rashid Kale and the off-spinner) | 34 off 18, 3 wickets |
 | 2027-01-25 | 13 | | | The Sixes list starts again: The Vicarage Tea Interval | |

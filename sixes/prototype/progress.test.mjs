@@ -64,9 +64,9 @@ ok(!/progress/i.test(readFileSync('./replay.js', 'utf8').replace(/\/\/.*$/gm, ''
   const R = Prog.openProgress({ core: window.MMStudiosProgress, backend: mem(), types: ['tearaway'] }); Prog.beginInnings({ venue: 'aussie', stop: null, mode: 'ranked' });
   Prog.ball({ result: { runs: 4, out: false, how: 'FOUR' }, d: { variation: 'good', bowler: 'tearaway' } }, {}); const pr = Prog.endInnings({ runs: 4, wkts: 0 });
   ok(pr.awards.some(a => a.id === 'head_shades') && R.unlocked('head_shades'), 'planned bowlers: with the type in the game, facing Kagiso Rhubarba earns the sunglasses cap');
-  { const all = Prog.defs(Object.keys(C0.bowlers)).unlocks, evs = Gm.get('sixes').events.flatMap(p => p.list), wk = Gm.events('sixes', '2026-12-14', 3);
+  { const all = Prog.defs(Object.keys(C0.bowlers)).unlocks, evs = Gm.get('sixes').events.flatMap(p => p.list), wk = Gm.events('sixes', '2027-01-04', 3);
     ok(evs.every(e => all.some(u => u.id === e.reward) && e.attack.every(t => C0.bowlers[t])), 'events: every reward in the calendar is an unlock and every attack bowler is in config.js');
-    ok(wk.map(e => e.attack[0]).join() === 'swingbowler,tearaway,wristspin' && Gm.event('sixes', '2026-12-07').id === 'floodlit', 'events (sixes-cast): weeks 7 to 9 bring the three new bowlers; week 6 is unchanged'); }
+    ok(wk.map(e => e.attack[0]).join() === 'swingbowler,tearaway,wristspin' && Gm.event('sixes', '2026-12-07').id === 'floodlit', 'events (sixes-cast): weeks 10 to 12 bring the three new bowlers, after the three new grounds (new-venues, weeks 7 to 9); week 6 is unchanged'); }
   // the daily rules and the event in the menu (the bundle is built from src/)
   const menu = readFileSync('./src/ui/menu.js', 'utf8');
   ok(/balls: T\.rules\.balls, wkts: T\.rules\.wickets/.test(menu) && /target: E\.target, balls: E\.balls, wkts: E\.wickets, daily: \{ key: E\.week, seed: E\.seed, practice: true \}/.test(menu), 'menu: the daily plays its rule; an event plays the week\'s seeds, never ranked');
