@@ -588,7 +588,7 @@ export function createMenu(opts) {
     else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
     else if (a === 'feedback' && window.MMStudiosTelemetry) window.MMStudiosTelemetry.openFeedback({ screen: state.settingsBack === 'pause' ? 'settings in an innings' : 'settings', device: { renderer: '3d', quality: state.settings.quality },
       details: () => (window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : 'Scout Sixes ' + (window.SS_VERSION || '')) }); // the feedback sheet (core/TELEMETRY.md)
-    else if (a === 'feedback') MUI.copy(window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')), 'Copied. Paste it into your feedback.'); // no telemetry: copy the details
+    else if (a === 'feedback') MUI.copy(window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')), MUI.WORDS.copied); // no telemetry: copy the details
     else if (a === 'privacy') window.open('https://mmstudios.games/privacy/', '_blank', 'noopener');
     else if (a === 'tutorial' || a === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
     else if (a === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }
