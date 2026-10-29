@@ -53,15 +53,16 @@ To update some frames only: `node tools/regress/baselines.mjs --update --game si
 `tools/regress/fuzz.mjs` plays seeded random points and balls through the real sims (`smash/sim.js`, `sixes/prototype/sim.js`) in Node, with no browser. It is the Scout Swing lesson: 3,152 random golf shots found 16 bad ends that no test had found.
 
 - Smash: points against each opponent on each court. Half of them have a skilled Scout (the bot's own read), so long rallies happen. The other half have random serves and shots: kind, power, spin, aim, timing, wild swings, dives and random footwork. Each tick: every number is finite, the ball is never below the court, never held in the net for 1 s, never frozen in the air for 1 s, and the players stay inside the venue. Each point must move on (a shot or a change of phase at least every 20 s) and end with one result, won by Scout or the opponent. A rally over 120 s is counted, not failed.
-- Sixes: balls from each kind of bowler on each ground, with random footwork, aim, speed, loft, timing, leaves, no stroke, and random running calls. Each tick: every number is finite, the ball is never below the ground, and the fielders stay inside the rope. Each ball must become dead within 60 s, with its result set once, whole runs that fit the result (FOUR 4, SIX 6, an out is a dismissal), and the ball inside the ground unless the result is a boundary.
+- Sixes: balls from each kind of bowler on each ground, with random footwork, aim, speed, loft, timing, leaves, no stroke, and random running calls. Each tick: every number is finite, the ball is never below the ground, and no fielder goes more than 4 m past the rope. Each ball must become dead within 60 s, with its result set once, whole runs that fit the result (FOUR 4, SIX 6, an out is a dismissal), and the ball inside the ground unless the result is a boundary.
+- Sixes power cases: on each ground with a rope, against each bowler, a straight, full-power lofted drive timed on the ball, so balls clear the rope. The tool watches the rope itself: it records whether the hit ball touched the ground before it first crossed the rope. On the full, the result must be SIX for 6. After a bounce, it must be FOUR for 4. A ball that never crossed the rope must not score a boundary. Each ground must give at least one six on the full, so the SIX rule is always played.
 
 | Command | Use |
 |---|---|
-| `npm run fuzz` | Quick mode, in the gate: 315 points and 378 balls, about 20 s |
-| `npm run fuzz:full -- --seed $(date +%j)` | Full mode, for a nightly run: 5,400 points and 6,480 balls, about 9 minutes. A new seed each night plays new random points |
+| `npm run fuzz` | Quick mode, in the gate: 315 points and 558 balls (180 of them power cases), about 20 s |
+| `npm run fuzz:full -- --seed $(date +%j)` | Full mode, for a nightly run: 5,400 points and 8,280 balls (1,800 power cases), about 10 minutes. A new seed each night plays new random points |
 | `node tools/regress/fuzz.mjs --seed 7` | Another master seed: other random play |
 | `node tools/regress/fuzz.mjs --replay <id>` | One failed case again, with a trace. The id is in the FAIL line, for example `smash:steffi:carpet:665120551` |
-| `node tools/regress/fuzz.mjs --fault nan` | The proof: every 10th case gets a bad end on purpose (`nan`, `below` or `twice`), and each of them fails |
+| `node tools/regress/fuzz.mjs --fault nan` | The proof: every 10th case gets a bad end on purpose (`nan`, `below` or `twice`), and each of them fails. `six-as-four` and `four-as-six` change every boundary's score, and each of them fails |
 
 The fuzz changes nothing in the sims. A failure goes to the owner of that sim with its case id.
 

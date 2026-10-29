@@ -24,7 +24,7 @@ const STEPS = [
   { name: 'unit', what: 'npm test: core conformance, progression, API, replays, audio', cmd: ['npm', 'test'] },
   { name: 'game', what: 'the game suites: Smash test.js (the guided card never covers the server), Sixes test.js and placement.test.mjs (the cast rules)',
     cmd: ['sh', '-c', 'node smash/test.js && cd sixes/prototype && node test.js && node placement.test.mjs'] },
-  { name: 'fuzz', what: 'fuzz.mjs: 315 random points and 378 random balls through the real sims, every end state valid (no NaN, no stuck ball)', cmd: ['node', 'tools/regress/fuzz.mjs'] },
+  { name: 'fuzz', what: 'fuzz.mjs: 315 random points and 558 random balls through the real sims, every end state valid (no NaN, no stuck ball)', cmd: ['node', 'tools/regress/fuzz.mjs'] },
   { name: 'bundle', what: 'sixes/prototype/app3d.bundle.js and audio.bundle.js are clean builds of src/', cmd: ['node', 'tools/regress/bundle_fresh.mjs'] },
   { name: 'site', what: 'the site build of HEAD, then smoke.mjs on its Smash and Sixes (3D ready, no 2D fallback, a ranked daily, no errors)', site: true },
   { name: 'perf', what: 'perf.mjs --check against tools/perf-budgets.json (needs a quiet machine)', cmd: ['node', 'tools/perf.mjs', '--check'] },
