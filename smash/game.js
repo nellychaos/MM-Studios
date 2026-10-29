@@ -38,7 +38,9 @@
   // On a static build with no API every rule runs on the device, and the boards say they are not in the build yet.
   const MM = window.MMStudios, MMG = window.MMStudiosGames, UI = window.MMStudiosUI, today = () => MM.dateKey(), CLIENT = 'smash-0.3';
   const conn = MM.connect({ base: C.api }), mstore = MM.serverStore({ game: 'smash', conn });
-  UI.acceptLinks(conn, { onChange: () => { if ($('youMount') && G.youTab === 'settings') refill(fillYou); } }); // a friend or club link opened this page (CLUBS.md: ?club=r-tennis joins that club)
+  // a friend, club, league or challenge link opened this page (CLUBS.md, SOCIAL.md): a challenge's sheet starts the daily that answers it
+  UI.acceptLinks(conn, { onChange: () => { if ($('youMount') && G.youTab === 'settings') refill(fillYou); if (!G.match || G.attract) refreshTitle(); },
+    onChallenge: () => startDaily(), onBoard: () => { toTitle(); showScreen('board'); } });
   const ranked = () => G.cur.mode === 'daily' && !!G.cur.daily && !G.cur.daily.practice; // no slow motion, demo bots or debug panel
   // progression (PROGRESSION.md, progress.js): the Jumbo Ears Tour, achievements and Scout's locker, in the core progress store
   // (mms.progress.smash). Looks only: nothing here reaches the sim, and it never calls the daily store.
@@ -275,7 +277,7 @@
     const au = G.audio && G.audio.settings ? G.audio.settings() : { volume: 0.8, music: true, calls: true }; // the shared settings (core/audio, the key mms.audio): one volume, Sound, Music, Calls
     const gfx = !G.r3 ? '' : R3 && R3.failed ? '3D did not load. Playing in 2D.' : '';
     // the core settings panel (the same order and words in Sixes): Play, Sound (these rows as they are), Access, More, the build
-    UI.settings(body, { conn, sport: 'tennis', foot: [CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : ''],
+    UI.settings(body, { conn, sport: 'tennis', leagueUrl: C.daily.shareUrl || undefined, foot: [CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : ''],
       play: [{ icon: 'star', title: 'Helper', value: helperName(G.sel.guides), attrs: 'data-pick="helper"' }, { icon: 'camera', title: 'Camera', value: CAMS[G.cam].name, attrs: 'data-pick="cam"' },
         { icon: 'cube', title: '3D', sub: gfx, html: UI.switchHtml(G.r3, '3D graphics', 'data-sw="r3"') }],
       sound: [{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${au.volume}" data-vol aria-label="Volume">` },
@@ -442,9 +444,11 @@
   function hashStr(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
   // today's daily: the store decides ranked (the first attempt that starts) or practice
   async function startDaily() {
-    const T = MMG.today('smash'), { ranked: isRanked } = await mstore.start(T.key);
+    // a challenge taken from an earlier day (SOCIAL.md) is answered with a practice round of that day; it never touches today's go
+    const ch = conn.social.activeChallenge('smash'), past = ch && ch.day < today() ? ch.day : null;
+    const T = MMG.today('smash', past || undefined), { ranked: isRanked } = past ? { ranked: false } : await mstore.start(T.key);
     startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: T.rule.format, start: T.rule.start, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked } }); // the day's rule
-    if (!isRanked) G.banner = { t: performance.now(), text: 'Practice replay' };
+    if (!isRanked) G.banner = { t: performance.now(), text: past ? 'Challenge round' : 'Practice replay' };
   }
   function startMatch(o) {
     o = o || { mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format };
@@ -607,6 +611,7 @@
     const rec = dailyRec(), M = G.match; G.lastRec = rec;
     if (G.audio) G.audio.matchEnd(G.match.winner === 0);
     if (ranked()) mstore.save(rec, { inputs: G.inputs, clientVersion: CLIENT });
+    else if (G.cur.mode === 'daily' && G.cur.daily) mstore.reply(rec, { inputs: G.inputs }); // a practice round: the reply to a challenge taken for that day, if any
     Stats.add(store, Stats.entry({ at: today(), mode: G.cur.mode === 'daily' ? (ranked() ? 'daily' : 'replay') : 'match', no: rec.no, opp: G.cur.opp, oppName: rec.oppName, tier: C.opponents[G.cur.opp].tier,
       surface: G.cur.surface, format: G.cur.format, won: rec.won, score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '), pts: [M.log.filter(x => x === 0).length, M.log.filter(x => x === 1).length],
       st: G.stats.H, os: G.stats.O, tally: G.tally, helper: rec.helper })); // the match log on this device (stats.js)
@@ -1205,7 +1210,7 @@
     if (S && !G.paused && !G.endsAnim && !wait3d && !COACH.holding()) { // the drill ghost holds the first feed (practice only)
       G.acc += dt * (G.slow ? 0.25 : 1); let n = 0;
       while (G.acc >= 1 / HZ && n < 48) {
-        while (G.queue.length) { const ev = G.queue.shift(); if (ranked()) G.inputs.push({ tick: S.tick, point: G.pointNo, ms: Math.round(performance.now()), ...ev }); Sim.input(S, ev); } // the input log for a later replay check
+        while (G.queue.length) { const ev = G.queue.shift(); if (ranked() || (G.cur.mode === 'daily' && G.cur.daily)) G.inputs.push({ tick: S.tick, point: G.pointNo, ms: Math.round(performance.now()), ...ev }); Sim.input(S, ev); } // the input log for a later replay check
         if (G.demo) for (const e of Sim.bot(S, { rand: G.botRand, noiseMs: 12 })) Sim.input(S, e);
         Sim.step(S); G.acc -= 1 / HZ; n++; if (G.drillId) COACH.watch(S);
         if (S.ball && S.tick % 3 === 0 && (S.phase === 'play' || S.phase === 'dead')) { G.trail.push([S.ball.x, S.ball.y, S.ball.z]); if (G.trail.length > 26) G.trail.shift(); }

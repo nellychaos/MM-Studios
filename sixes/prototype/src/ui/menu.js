@@ -63,8 +63,10 @@ export function createMenu(opts) {
   const conn = core ? MM.connect({ base: window.SIXES_API === undefined ? false : window.SIXES_API }) : null; // a static build has no API: every daily rule runs on the device
   const mstore = core ? MM.serverStore({ game: 'sixes', conn }) : null;
   // a friend or club link opened this page (CLUBS.md: ?club=r-cricket joins that club); with no API it does nothing
-  if (core && MUI.acceptLinks && !conn.local) MUI.acceptLinks(conn, { onChange: () => { if (state.screen === 'you' || state.screen === 'leaderboard') render(); } });
-  const today = () => { const T = MMG.today('sixes'); return Object.assign({}, T, { venue: VENUE_OF[T.ground] || 'aussie' }); };
+  // a friend, club, league or challenge link opened this page (CLUBS.md, SOCIAL.md): a challenge's sheet starts the daily that answers it
+  if (core && MUI.acceptLinks && !conn.local) MUI.acceptLinks(conn, { onChange: () => { if (['you', 'leaderboard', 'title'].includes(state.screen)) render(); },
+    onChallenge: () => startDaily(), onBoard: () => go('leaderboard') });
+  const today = key => { const T = MMG.today('sixes', key); return Object.assign({}, T, { venue: VENUE_OF[T.ground] || 'aussie' }); }; // key: an earlier day (a challenge round)
   const state = {
     screen: 'title', mode: 'daily',
     tier: S0('ss_tier') || 'beginner', venue: S0('ss_venue') || 'aussie', bat: (getC && getC().batId) || S0('ss_bat') || 'hopaburra',
@@ -114,7 +116,9 @@ export function createMenu(opts) {
   // today's Daily Field: the store decides ranked (the first attempt that starts) or practice; the date fixes the ground and the bowlers
   async function startDaily() {
     if (!core) { state.mode = 'daily'; go('venue'); return; }
-    const T = today(), { ranked } = await mstore.start(T.key);
+    // a challenge taken from an earlier day (SOCIAL.md) is answered with a practice round of that day; it never touches today's go
+    const ch = conn.social.activeChallenge('sixes'), past = ch && ch.day < today().key ? ch.day : null;
+    const T = today(past || undefined), { ranked } = past ? { ranked: false } : await mstore.start(T.key);
     state.mode = 'daily'; state.venue = T.venue; onVenuePreview && onVenuePreview(T.venue);
     startGame({ mode: 'daily', venue: T.venue, attack: T.attack, balls: T.rules.balls, wkts: T.rules.wickets, daily: { key: T.key, no: T.no, seed: T.seed, practice: !ranked } }); // the day's rule (core/games.js ruleOf, DEPTH.md)
   }
@@ -135,6 +139,7 @@ export function createMenu(opts) {
     if (core && state.mode === 'daily' && G && G.dailyCur && G.dailyRecord) { // save the ranked daily with its input log (only at the end of the innings), then the core result card
       const rec = G.dailyRecord(data), practice = !!G.dailyCur.practice;
       if (!practice) { try { await mstore.save(rec, { inputs: G.inputs || [], clientVersion: 'sixes-' + (window.SS_VERSION || 'dev') }); } catch (e) { console.warn('daily save failed', e); } }
+      else mstore.reply(rec, { inputs: G.inputs || [] }); // a practice round: the reply to a challenge taken for that day, if any
       state.coreRec = { rec, practice }; if (practice) data = Object.assign({}, data, { practice: true });
     }
     if (data && !data.practice) {

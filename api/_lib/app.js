@@ -167,6 +167,7 @@ async function scopeFilter(p, o, params) {
     params.push(c.id); return ` and a.player_id in (select player_id from club_members where club_id = $${params.length})`;
   }
   if (o.scope === 'open') { params.push(openClub(o.club).slug); return ` and a.player_id in (select player_id from club_picks where slug = $${params.length})`; }
+  if (o.scope === 'league') return SOCIAL.leagueFilter(p, o, params); // a friend league: members only (social.js)
   return '';
 }
 async function board(p, game, o) {
@@ -335,6 +336,10 @@ const ROUTES = [
   ['DELETE', /^friends\/([A-Za-z0-9]{8})$/, async (q, m) => removeFriend(await auth(q.req, true), m[1])],
 ];
 
+// challenge links, friend leagues and the share card (SOCIAL.md, social.js)
+const SOCIAL = require('./social.js')({ db, Core, Games, words, auth, HttpError, bad, code, gameOf, name, today, scored, standing, week, REPLAY });
+ROUTES.push(...SOCIAL.routes);
+
 function cors(req, res) {
   const origin = req.headers.origin, allow = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (origin && allow.includes(origin)) {
@@ -357,7 +362,13 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x'), query = Object.assign(Object.fromEntries(url.searchParams), req.query || {});
   let path = query.path != null ? [].concat(query.path).join('/') : url.pathname.replace(/^\/api\/v1\/?/, ''); path = path.replace(/^\/+|\/+$/g, ''); delete query.path;
   try {
-    for (const [method, re, fn] of ROUTES) { const m = re.exec(path); if (m && method === req.method) return send(res, 200, await fn({ req, query, body: method === 'GET' ? {} : await readBody(req) }, m)); }
+    const verb = req.method === 'HEAD' ? 'GET' : req.method; // a link preview robot may ask for the card or the share page with HEAD
+    for (const [method, re, fn] of ROUTES) {
+      const m = re.exec(path); if (!m || method !== verb) continue;
+      const out = await fn({ req, query, body: method === 'GET' ? {} : await readBody(req) }, m);
+      if (out && out.__raw) { const r = out.__raw; res.statusCode = r.status; res.setHeader('content-type', r.type); res.setHeader('cache-control', r.cache || 'no-store'); return res.end(req.method === 'HEAD' ? undefined : r.body); }
+      return send(res, 200, out);
+    }
     throw new HttpError(404, 'not_found', 'No such route: ' + req.method + ' /' + path);
   } catch (e) {
     if (e instanceof HttpError || e.status) return send(res, e.status || 500, { error: e.code || 'error', message: e.message });
