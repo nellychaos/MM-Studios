@@ -214,6 +214,7 @@ export function createMenu(opts) {
         { icon: 'voice', title: 'Calls', html: MUI.switchHtml(A.calls, "The umpire's calls", 'data-act="aud-sw" data-key="calls"') }],
       lab: { title: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } },
       onHowto: () => act('howto'), onAccess: P => { acc = P; }, onChange: () => render(),
+      more: [{ icon: 'report', title: 'Send feedback', attrs: 'data-act="feedback"' }, { icon: 'flag', title: 'Privacy', attrs: 'data-act="privacy"' }], // the feedback sheet and the privacy page (core/TELEMETRY.md)
       report: () => (window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : 'Scout Sixes ' + (window.SS_VERSION || '')) });
   }
   // the helper for practice innings (the daily card sets it too): the same picker as Smash, with the board it gives
@@ -558,6 +559,7 @@ export function createMenu(opts) {
     if (state.screen === 'you') { const m = root.querySelector('#ss-settings-mount'); if (m) mountSettings(m); }
     if (state.screen === 'howto') { const m = root.querySelector('#ss-howto-mount'); if (m) mountHowto(m); }
     if (state.screen === 'pause') openPause();
+    if (state.screen === 'result' && window.MMStudiosTelemetry) setTimeout(() => window.MMStudiosTelemetry.resultLink(root.querySelector('[data-s="result"] .mms-res'), { screen: state.mode === 'daily' ? 'daily result' : 'innings result' }), 0); // Send feedback under the actions
     if (state.screen === 'result' && !(core && state.coreRec)) { const el = root.querySelector('#ss-core-result'); if (el) mountResultCard(el); }
     if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${MUI.WORDS.helper} ${state.helper}`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
@@ -584,6 +586,10 @@ export function createMenu(opts) {
     else if (a === 'you-tab') { state.youTab = t.dataset.tab; render(); refocus(`[data-act="you-tab"][data-tab="${state.youTab}"]`); }
     else if (a === 'aud-sw') { const k = t.dataset.key; setAudio({ [k]: !audioNow()[k] }); render(); refocus(`[data-act="aud-sw"][data-key="${k}"]`); }
     else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
+    else if (a === 'feedback' && window.MMStudiosTelemetry) window.MMStudiosTelemetry.openFeedback({ screen: state.settingsBack === 'pause' ? 'settings in an innings' : 'settings', device: { renderer: '3d', quality: state.settings.quality },
+      details: () => (window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : 'Scout Sixes ' + (window.SS_VERSION || '')) }); // the feedback sheet (core/TELEMETRY.md)
+    else if (a === 'feedback') MUI.copy(window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')), 'Copied. Paste it into your feedback.'); // no telemetry: copy the details
+    else if (a === 'privacy') window.open('https://mmstudios.games/privacy/', '_blank', 'noopener');
     else if (a === 'tutorial' || a === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
     else if (a === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }
     else if (a === 'modes') { if (core && state.mode === 'daily') state.mode = 'ranked'; go('practice'); }

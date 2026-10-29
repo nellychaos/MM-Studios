@@ -431,7 +431,7 @@
     const col = el(`<div class="mms-col" data-core="settings" style="width:100%">${sect('Play', o.play)}${sect('Sound', o.sound)}
       ${A ? sect('Access', [acc('motion', 'Reduce motion', 'motion', A.reduceMotion), acc('text', 'Larger text', 'text', A.largeText), acc('contrast', 'High-contrast HUD', 'contrast', A.highContrast)]) : ''}
       ${sect('More', [{ icon: 'help', title: WORDS.howto, attrs: 'data-go="howto"' }, o.lab ? { icon: 'lab', title: o.lab.title, attrs: 'data-go="lab"' } : null,
-        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? clubsRow(conn, 'data-go="clubs"') : null, api ? leaguesRow(conn, 'data-go="leagues"') : null, { icon: 'report', title: WORDS.report, value: 'Copy details', attrs: 'data-go="report"' }])}
+        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? clubsRow(conn, 'data-go="clubs"') : null, api ? leaguesRow(conn, 'data-go="leagues"') : null, { icon: 'report', title: WORDS.report, value: 'Copy details', attrs: 'data-go="report"' }].concat(o.more || []))}
       ${foot(o.foot || [])}</div>`);
     mount.innerHTML = ''; mount.append(col);
     const changed = sel => { if (o.onChange) o.onChange(); root.requestAnimationFrame(() => { const n = doc.querySelector(`[data-core="settings"] ${sel}`); if (n) n.focus({ preventScroll: true }); }); }; // the focus stays on the same control

@@ -42,6 +42,13 @@
   UI.acceptLinks(conn, { onChange: () => { if ($('youMount') && G.youTab === 'settings') refill(fillYou); if (!G.match || G.attract) refreshTitle(); },
     onChallenge: () => startDaily(), onBoard: () => { toTitle(); showScreen('board'); } });
   const ranked = () => G.cur.mode === 'daily' && !!G.cur.daily && !G.cur.daily.practice; // no slow motion, demo bots or debug panel
+  // play events, error reports and feedback (core/TELEMETRY.md); nothing goes to analytics without a PostHog key, and nothing reaches the sim
+  const TM = window.MMStudiosTelemetry || null;
+  if (TM) TM.init({ game: 'smash', conn, version: CLIENT, store: mstore, screen: () => curScreen() || 'play', settings: { sm_guides: ['helper', ''], sm_cam: ['camera', '0'], sm_r3: ['3d', '1'] } });
+  const tmStart = () => { if (!TM || (G.guided && TM.playing() === 'guided')) return; // the guided match restarts each step: one play
+    const pts = w => (G.match ? G.match.log.filter(x => x === w).length : 0);
+    TM.playStart(G.drillId ? 'drill' : G.cur.tour ? 'tour' : G.cur.mode, { ranked: ranked(), opp: G.practice ? 'machine' : G.cur.opp, surface: G.cur.surface, format: G.cur.format, drill: G.drillId || undefined, tour: G.cur.tour || undefined,
+      replay: G.cur.daily ? !!G.cur.daily.practice : undefined, helper: G.sel.guides || 'auto', progress: () => (G.drillId ? { balls: G.drill.n, good: G.drill.ok } : G.match ? { points_won: pts(0), points_lost: pts(1) } : {}) }); };
   // progression (PROGRESSION.md, progress.js): the Jumbo Ears Tour, achievements and Scout's locker, in the core progress store
   // (mms.progress.smash). Looks only: nothing here reaches the sim, and it never calls the daily store.
   const PR = window.SmashProgress, PROG = PR.open(window.MMStudiosProgress, { opponents: Object.keys(C.opponents) });
@@ -161,7 +168,7 @@
   }
   function openMenu() { G.paused = true; showScreen('title'); }
   // leave a match or a result for the title, with the attract rally running behind it again
-  function toTitle() { clearTimeout(G.resultT); clearTimeout(G.drillT); TUT.stop(); G.guided = false; startAttract(); openMenu(); }
+  function toTitle() { if (TM) TM.playQuit('menu'); clearTimeout(G.resultT); clearTimeout(G.drillT); TUT.stop(); G.guided = false; startAttract(); openMenu(); }
   // the end of the guided first match: the daily card (the player's own tap starts the daily)
   function showTutDone() {
     G.paused = true; G.guided = false; G.slow = false;
@@ -286,6 +293,7 @@
       lab: { title: 'Rally Lab', onClick: () => { location.href = 'lab.html'; } },
       onHowto: () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }, // Back returns to You, and You keeps its own way back (the pause)
       onAccess: () => readAccess(), onChange: () => refill(fillYou),
+      more: [{ icon: 'report', title: 'Send feedback', attrs: 'data-fb' }, { icon: 'flag', title: 'Privacy', attrs: 'data-privacy' }], // the feedback sheet and the privacy page (core/TELEMETRY.md)
       report: async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
         return [`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT); } });
     body.querySelector('[data-pick="helper"]').onclick = () => UI.picker({ title: 'Helper', value: G.sel.guides || 'auto', onPick: v => { G.sel.guides = v === 'auto' ? '' : v; store('sm_guides', G.sel.guides); refill(fillYou); },
@@ -297,6 +305,10 @@
     const vol = body.querySelector('[data-vol]'); if (vol) { vol.oninput = () => { if (G.audio && G.audio.set) G.audio.set({ volume: +vol.value }); }; vol.onchange = () => { if (G.audio && G.audio.strike) { G.audio.unlock(); G.audio.strike(30, true, false, 'drive'); } }; } // a hit at the new level
     body.querySelector('[data-sw="r3"]').onclick = () => { G.r3 = !G.r3; store('sm_r3', G.r3 ? '1' : '0'); if (G.r3 && window.SmashLoad3D) window.SmashLoad3D(); refill(fillYou); };
     buildStamp().then(v => { const el = body.querySelector('.mms-foot p:not(.mms-publisher)'); if (el) el.textContent = v; }); // the build line, never the publisher line
+    body.querySelector('[data-fb]').onclick = async () => { const R3b = window.SmashR3, p = R3b && R3b.perf; // the feedback sheet (core telemetry); a static build copies the details
+      const details = async () => [`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT);
+      if (TM) TM.openFeedback({ screen: G.ret === 'pause' ? 'settings in a match' : 'settings', device: { renderer: G.r3 ? (R3b && R3b.failed ? '2d (3d failed)' : '3d') : '2d', fps: p ? p.fps : null }, details }); else UI.copy(await details(), 'Copied. Paste it into your report.'); };
+    body.querySelector('[data-privacy]').onclick = () => window.open('https://mmstudios.games/privacy/', '_blank', 'noopener');
   }
 
   // the build stamp: the client version, plus the deploy commit that tools/build_playtest.sh stamps into sw.js
@@ -468,7 +480,7 @@
     G.pointNo = 0; G.tally = Stats.tally(); G.stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 }, practice: { n: 0, good: 0, streak: 0, best: 0 } };
     G.marks = []; G.over = false; G.ends = 0; G.orbit = 0; G.endsAnim = null; G.pendingEnds = false;
     if (G.audio) { G.audio.venue(G.cur.surface, !G.practice); if (G.practice) G.audio.quiet(); } // the venue's crowd and umpire; practice has empty stands
-    newPoint(); hideMenu();
+    tmStart(); newPoint(); hideMenu();
   }
   function newPoint() {
     const M = G.match;
@@ -492,7 +504,7 @@
       const D = G.drill, good = R.winner === 'H'; D.n++; if (good) D.ok++; D.results.push(good);
       const rv = COACH.review(S, D.n, tw); // the comparison card for this ball, and its one change
       announce(`Ball ${D.n} of ${C.drillBalls}: ${good ? 'good' : 'missed'}. ${D.ok} good.${rv ? ' ' + rv.fix : ''}`);
-      if (D.n >= C.drillBalls) { G.drillDone = true; const b = drillBest(); if (b[G.drillId] == null || D.ok > b[G.drillId]) { b[G.drillId] = D.ok; store('sm_drill_best', JSON.stringify(b)); }
+      if (D.n >= C.drillBalls) { G.drillDone = true; if (TM) TM.playEnd('done', { good: D.ok, balls: D.n }); const b = drillBest(); if (b[G.drillId] == null || D.ok > b[G.drillId]) { b[G.drillId] = D.ok; store('sm_drill_best', JSON.stringify(b)); }
         if (BESTS && progOn()) G.drillPB = BESTS.record('drill:' + G.drillId, drillSpec(G.drillId), D.ok, { meta: `${D.ok} of ${C.drillBalls}` }); // the drill's best for this feed, rule and helper
         if (progOn()) awards(PROG.check('drill', progCtx())); // drill stars: Machine whisperer and the volley salute
         clearTimeout(G.drillT); G.drillT = setTimeout(showDrillResult, 1100); }
@@ -612,6 +624,7 @@
     if (G.audio) G.audio.matchEnd(G.match.winner === 0);
     if (ranked()) mstore.save(rec, { inputs: G.inputs, clientVersion: CLIENT });
     else if (G.cur.mode === 'daily' && G.cur.daily) mstore.reply(rec, { inputs: G.inputs }); // a practice round: the reply to a challenge taken for that day, if any
+    if (TM) TM.playEnd(rec.won ? 'won' : 'lost', { score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '), points_won: M.log.filter(x => x === 0).length, points_lost: M.log.filter(x => x === 1).length });
     Stats.add(store, Stats.entry({ at: today(), mode: G.cur.mode === 'daily' ? (ranked() ? 'daily' : 'replay') : 'match', no: rec.no, opp: G.cur.opp, oppName: rec.oppName, tier: C.opponents[G.cur.opp].tier,
       surface: G.cur.surface, format: G.cur.format, won: rec.won, score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '), pts: [M.log.filter(x => x === 0).length, M.log.filter(x => x === 1).length],
       st: G.stats.H, os: G.stats.O, tally: G.tally, helper: rec.helper })); // the match log on this device (stats.js)
@@ -660,7 +673,7 @@
     earnedRows($('mresultMount').firstElementChild); // a ranked daily's awards waited for this card
   }
   // new achievements and unlocks from this match, under the actions, so the one orange action stays in view
-  function earnedRows(col) { const n = UI.earned(G.awards, { label: 'New from this match' }); if (n && col) col.querySelector('.mms-res__acts').after(n); }
+  function earnedRows(col) { const n = UI.earned(G.awards, { label: 'New from this match' }); if (n && col) col.querySelector('.mms-res__acts').after(n); if (TM) TM.resultLink(col, { screen: G.cur.mode === 'daily' ? 'daily result' : 'match result' }); }
   // a tour stop: the verdict, the scorebug, the three stars, and the next stop (or the stop again) as the one orange action
   function showTourResult(r) {
     const T = G.tourRes, stop = T.stop, nx = PROG.next(), go = T.champion ? 'locker' : r.won && nx ? 'next' : 'again';
@@ -694,7 +707,7 @@
       <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}${UI.WORDS.again}</button>
         <div class="mms-duo">${UI.qb(drillName(nextId), 'next', 'data-next')}${UI.qb('All drills', 'practice', 'data-all')}</div></div></div>`;
     const col = $('drillMount').firstElementChild;
-    col.querySelector('[data-again]').onclick = () => againDrill();
+    col.querySelector('[data-again]').onclick = () => againDrill(); if (TM) TM.resultLink(col, { screen: 'drill result' });
     col.querySelector('[data-next]').onclick = () => startMatch({ mode: 'practice', drill: nextId });
     col.querySelector('[data-next]').setAttribute('aria-label', 'Next drill: ' + C.drills[nextId].label);
     col.querySelector('[data-all]').onclick = () => { toTitle(); showScreen('practice'); };
@@ -707,7 +720,7 @@
     const old = G.S; newPoint();
     if (G.pendingEnds) { G.pendingEnds = false; G.endsAnim = { t0: performance.now(), dur: 2800, H0: { x: old.pl.H.x, y: old.pl.H.y }, O0: { x: old.pl.O.x, y: old.pl.O.y } }; if (G.audio) G.audio.crowd(0.35); }
   }
-  function restartDrill() { G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false; G.pointNo = 0; COACH.begin(G.drillId, false); newPoint(); }
+  function restartDrill() { G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false; G.pointNo = 0; COACH.begin(G.drillId, false); tmStart(); newPoint(); }
 
   // ---------- camera ----------
   const CAMS = [
@@ -1188,6 +1201,7 @@
   // ---------- frame ----------
   function frame(now) {
     requestAnimationFrame(frame);
+    if (TM && !G.firstFrame) { G.firstFrame = true; TM.firstFrame({ renderer: G.r3 ? '3d' : '2d' }); }
     const dpr = Math.min(2, devicePixelRatio || 1), W = vw(), H = vh();
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
