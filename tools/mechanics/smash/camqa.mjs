@@ -7,14 +7,14 @@
 // The situation of each frame: the serve (the toss and the serve's flight), a lob (the ball above 4 m), a smash (the last shot a smash),
 // a drop shot, a wide ball (beyond the singles line, below 1.5 m), net play (a player within 5 m of the net), a rally, the change of ends.
 // Rules (--check): in every situation the ball in frame at least 97 percent of its frames and each player at least 95 percent; the
-// ball at least 3 px wide; no snap (a cut or a turn over 60 deg within 0.5 s) outside the change of ends.
+// ball at least 3 px wide; no snap (a cut or a turn over 60 deg within 0.5 s) in play (between points and the change of ends excepted).
 // node tools/mechanics/smash/camqa.mjs [--seconds 120] [--cam 0..4] [--phone] [--venue id] [--check] [--json out.json]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve, launch } from '../cdp.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+const argv = process.argv.slice(2), ROOT = (i => (i >= 0 ? path.resolve(argv[i + 1]) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')))(argv.indexOf('--root')), /* --root: serve another checkout (the before, read only) */ opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
 const secs = +opt('seconds', 120), camI = +opt('cam', 0), phone = argv.includes('--phone'), jsonAt = opt('json', null), surface = opt('surface', null);
 
 const REC = `(() => { const G = window.__smash, R3 = window.SmashR3, rec = window.__qa = [], orig = R3.render, K = G.K || { W: 4.115 }; let sample = 0, lastEye = null;
@@ -53,7 +53,7 @@ try {
   for (const r of F) { const k = r[1]; if (!k) continue; const s = by[k] = by[k] || { frames: 0, ballOut: 0, scoutOut: 0, oppOut: 0, small: 0, ui: 0 }; s.frames++; if (r[2] === 0) s.ballOut++; if (!r[3]) s.scoutOut++; if (!r[4]) s.oppOut++;
     if (r[2] === 1) { px.push(r[7]); if (r[7] < 3) s.small++; if (r[9]) s.ui++; if (r[10] != null) des.push(r[10]); } }
   let snaps = 0, worstTurn = 0, endsTurn = 0;
-  for (let i = 0; i < F.length; i++) { if (F[i][6] && F[i][1] !== 'change of ends') snaps++; for (let j = i + 1; j < F.length && F[j][0] - F[i][0] <= 0.5; j++) { const t = Math.abs(wrap(F[j][5] - F[i][5])); if (F[i][1] === 'change of ends' || F[j][1] === 'change of ends') endsTurn = Math.max(endsTurn, t); else worstTurn = Math.max(worstTurn, t); } }
+  for (let i = 0; i < F.length; i++) { if (F[i][6] && F[i][1] && F[i][1] !== 'change of ends') snaps++; /* a cut between points (the players reset to serve) is a television cut, not a snap */ for (let j = i + 1; j < F.length && F[j][0] - F[i][0] <= 0.5; j++) { const t = Math.abs(wrap(F[j][5] - F[i][5])); if (F[i][1] === 'change of ends' || F[j][1] === 'change of ends') endsTurn = Math.max(endsTurn, t); else worstTurn = Math.max(worstTurn, t); } }
   const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) : null; }, sh = (n, d) => +(n / Math.max(1, d)).toFixed(3);
   const sit = Object.fromEntries(Object.entries(by).map(([k, s]) => [k, { frames: s.frames, ballOut: sh(s.ballOut, s.frames), scoutOut: sh(s.scoutOut, s.frames), oppOut: sh(s.oppOut, s.frames), ballUnder3px: sh(s.small, s.frames), underUi: sh(s.ui, s.frames) }]));
   for (const [k, s] of Object.entries(sit)) { if (k === 'change of ends') continue; if (s.ballOut > 0.03) fails.push(`${k}: the ball out of frame ${Math.round(100 * s.ballOut)} percent`); if (s.scoutOut > 0.05) fails.push(`${k}: Scout out of frame ${Math.round(100 * s.scoutOut)} percent`); if (s.oppOut > 0.05) fails.push(`${k}: the opponent out of frame ${Math.round(100 * s.oppOut)} percent`); }

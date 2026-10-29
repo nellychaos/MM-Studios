@@ -23,7 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve, launch } from '../cdp.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), argv = process.argv.slice(2), opt = n => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : null; };
+const argv = process.argv.slice(2), ROOT = (i => (i >= 0 ? path.resolve(argv[i + 1]) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')))(argv.indexOf('--root')), /* --root: serve another checkout (the before, read only) */ opt = n => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : null; };
 const secs = +(opt('seconds') || 180), venue = opt('venue'), phone = argv.includes('--phone'), framesDir = opt('frames'), jsonAt = opt('json');
 let mainJs = fs.readFileSync(path.join(ROOT, 'sixes/prototype/main.js'), 'utf8');
 const swap = (a, b) => { if (!mainJs.includes(a)) throw new Error('the demo bot moved: update camqa.mjs (' + a.slice(0, 40) + ')'); mainJs = mainJs.replace(a, b); };
