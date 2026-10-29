@@ -10,7 +10,13 @@
     "test": "node core/conformance.js && node core/progress-test.js && node api/test.js && node api/replay-test.js && (test ! -f core/audio/test.js || node core/audio/test.js)",
     "migrate": "node tools/migrate.js",
     "test:clubs-ui": "node tools/clubs_ui.test.mjs",
-    "build:site": "sh tools/build_site.sh"
+    "build:site": "sh tools/build_site.sh",
+    "gate": "node tools/regress/gate.mjs",
+    "baselines": "node tools/regress/baselines.mjs",
+    "baselines:update": "node tools/regress/baselines.mjs --update",
+    "checks": "node tools/regress/checks.mjs",
+    "fuzz": "node tools/regress/fuzz.mjs",
+    "fuzz:full": "node tools/regress/fuzz.mjs --full"
   },
   "dependencies": {
     "pg": "8.13.1"

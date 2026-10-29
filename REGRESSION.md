@@ -1,0 +1,99 @@
+# The regression net: Scout Smash and Scout Sixes
+
+The gate runs every check that must pass before a push to `main` (a production deploy) and before a CLI deploy of `scout-smash` or `scout-sixes`. It catches the regressions that Nelson found in playtests before he sees them again.
+
+## Run it
+
+```
+npm run gate
+```
+
+- The gate runs the steps one after another and prints one line for each step, then `GATE PASSED` or `GATE FAILED`. A full run takes about 20 minutes on a quiet machine.
+- Each tool starts its own headless Chrome and static server on free ports and stops them at the end. Only one Chrome runs at a time.
+- The `site` step builds the committed `HEAD`, so commit before you run the gate. The other steps read the checkout.
+- Logs go to `<tmp>/mms-gate-<id>/<step>.log`. The summary gives the path.
+- `npm run gate -- --only checks,baselines` runs some steps. `npm run gate -- --skip perf` leaves a step out. Do not skip a step before a deploy.
+
+| Step | What it runs |
+|---|---|
+| `unit` | `npm test`: core conformance, progression, API, replays, audio |
+| `game` | `smash/test.js`, `sixes/prototype/test.js`, `sixes/prototype/placement.test.mjs` |
+| `fuzz` | `tools/regress/fuzz.mjs`: the physics fuzz, quick mode |
+| `bundle` | `tools/regress/bundle_fresh.mjs`: the Sixes bundles are clean builds of `src/` |
+| `site` | `tools/build_site.sh` into a temp folder, then `tools/smoke.mjs` on its Smash and Sixes |
+| `perf` | `tools/perf.mjs --check` against `tools/perf-budgets.json`. It needs a quiet machine: with other sessions running tests, its frame times and load times break the budgets. Close other heavy work before the gate |
+| `layout` | `tools/webapp_layout.test.mjs`: the iOS home-screen app |
+| `checks` | `tools/regress/checks.mjs`: scene-graph and layout checks |
+| `ghost` | `sixes/prototype/tools/pitch_ghost.mjs --quick` |
+| `nonstriker` | `sixes/prototype/tools/live_fixes_check.mjs --only nonstriker` |
+| `camera` | `tools/mechanics/sixes/camcheck.mjs --check --real` (a real innings: the demo bowls at once and never reaches the settle rule) |
+| `baselines` | `tools/regress/baselines.mjs`: the screenshot baselines |
+
+## The screenshot baselines
+
+`tools/regress/baselines/` holds 36 frames: each game at 375x812 (phone, touch) and 1280x800 (kept at 640x400, a quarter of the bytes in git). Smash: the title, three steps of the guided first match, a serve, a contact, the end of a point and the result screen. Sixes: the title, three steps of the guided first match, a delivery, a contact, a ball in the air to the rope, the view 4 s after a four, the keeper view after a ball that is left, and the result screen.
+
+The frames are the same on every run. `tools/regress/clock.mjs` puts a fixed clock into the page before the game loads: time moves only when the tool steps a frame, the date is fixed, and `Math.random` is seeded. The games need no code change for this. Each moment starts its own Chrome and page, blocks every request to the internet (the fonts are local), sets its state through the games' own debug hooks (`window.__smash.api`, `window.__scoutMenu`, `window.__firstMatch`), and steps a fixed number of frames. Frames of zero time draw the scene without moving any clock: the tool uses them while the models and the ground load, and before the moment starts and before each shot it draws them until three screenshots in a row are the same, so a texture or a model that arrives late never shows in one run and not in another. On a `?demo` page the tool stops the game's real-time interval that bowls the next ball, so only the tool's frames move the innings on. If a moment's Chrome ends (a busy machine), the tool tries that moment once more.
+
+A moment fails when more than 0.4% of its pixels change, or when one connected patch of more than 160 changed pixels (40 on the half-size desktop frames) appears: a small object that should not be there. A failure writes the new frame and a diff image (the baseline dimmed, the changed pixels red) to the gate's `frames` folder.
+
+### Update a baseline on purpose
+
+Do this only after a change that you want to see in the frames, for example a merge of the parallel sessions.
+
+1. Run `npm run baselines`, and look at every `*.diff.png` and the new frame next to it.
+2. If each change is intended, run `npm run baselines:update`. This writes all 36 frames again.
+3. Look at the new frames in `tools/regress/baselines/` before you commit them.
+4. Commit the frames in the same commit as the change, and say in the message why they changed.
+
+To update some frames only: `node tools/regress/baselines.mjs --update --game sixes --only phone --moment result`.
+
+## The physics fuzz
+
+`tools/regress/fuzz.mjs` plays seeded random points and balls through the real sims (`smash/sim.js`, `sixes/prototype/sim.js`) in Node, with no browser. It is the Scout Swing lesson: 3,152 random golf shots found 16 bad ends that no test had found.
+
+- Smash: points against each opponent on each court. Half of them have a skilled Scout (the bot's own read), so long rallies happen. The other half have random serves and shots: kind, power, spin, aim, timing, wild swings, dives and random footwork. Each tick: every number is finite, the ball is never below the court, never held in the net for 1 s, never frozen in the air for 1 s, and the players stay inside the venue. Each point must move on (a shot or a change of phase at least every 20 s) and end with one result, won by Scout or the opponent. A rally over 120 s is counted, not failed.
+- Sixes: balls from each kind of bowler on each ground, with random footwork, aim, speed, loft, timing, leaves, no stroke, and random running calls. Each tick: every number is finite, the ball is never below the ground, and no fielder goes more than 4 m past the rope. Each ball must become dead within 60 s, with its result set once, whole runs that fit the result (FOUR 4, SIX 6, an out is a dismissal), and the ball inside the ground unless the result is a boundary.
+- Sixes power cases: on each ground with a rope, against each bowler, a straight, full-power lofted drive timed on the ball, so balls clear the rope. The tool watches the rope itself: it records whether the hit ball touched the ground before it first crossed the rope. On the full, the result must be SIX for 6. After a bounce, it must be FOUR for 4. A ball that never crossed the rope must not score a boundary. Each ground must give at least one six on the full, so the SIX rule is always played.
+
+| Command | Use |
+|---|---|
+| `npm run fuzz` | Quick mode, in the gate: 315 points and 558 balls (180 of them power cases), about 20 s |
+| `npm run fuzz:full -- --seed $(date +%j)` | Full mode, for a nightly run: 5,400 points and 8,280 balls (1,800 power cases), about 10 minutes. A new seed each night plays new random points |
+| `node tools/regress/fuzz.mjs --seed 7` | Another master seed: other random play |
+| `node tools/regress/fuzz.mjs --replay <id>` | One failed case again, with a trace. The id is in the FAIL line, for example `smash:steffi:carpet:665120551` |
+| `node tools/regress/fuzz.mjs --fault nan` | The proof: every 10th case gets a bad end on purpose (`nan`, `below` or `twice`), and each of them fails. `six-as-four` and `four-as-six` change every boundary's score, and each of them fails |
+
+The fuzz changes nothing in the sims. A failure goes to the owner of that sim with its case id.
+
+## The checks against past regressions
+
+Each regression that Nelson found has one check or more. "Proved" says how the check was shown to fail on the old fault (2026-10-28, on `regression-net`, from `main` 9990b96).
+
+| Regression | Check | Proved |
+|---|---|---|
+| A grey "ghost" rabbit mid-pitch in Sixes (a stale old-skeleton mesh, a3d3f6b) | `ghost`: no old rabbit mesh shows, nobody stands on the pitch strip. The ghost shows only in some frames, so no baseline catches it | The fix reverted in a scratch tree: `ghost` fails (the keeper and slips) |
+| A black circle mid-pitch in Sixes (the fielders' shadows on the frozen old skeleton, 09a9f65) | `ghost`: every shadow lies under a character, no shadows stack | The fix reverted in a scratch tree: `ghost` fails |
+| The tutorial covers the server (Smash, 19c10d4) | `checks` smash-guide: every guided step at 5 screen sizes, no UI element over the server or the far player | `--fault card-over-server`: 35 of 35 fail |
+| The tutorial covers the bowler (Sixes, 672c70c) | `checks` sixes-guide: every guided step at 5 sizes, no UI element over the release box or the bowler | `--fault card-over-bowler`: 30 of 30 fail |
+| Smash stuck on the 2D greybox after a failed 3D import (bcac918) | `checks` smash-3d; `site` (smoke stops on the 2D fallback) | `--fault no-three`: both sizes fail |
+| A stale minified Sixes bundle (2bdf4b1) | `bundle`: a fresh build of `src/` must match the committed bundle byte for byte | The bundle from before 2bdf4b1: fails |
+| The Sixes cast looks lost: field positions, fielder clips, umpire placement (672c70c) | `checks` sixes-cast: 5 grounds and bowler kinds, 3 cameras; `game` placement.test.mjs (the 52 audited rules) | `--fault fielders-frozen` and `--fault umpire-off`: fail |
+| The non-striker leaves his crease after each shot (500e315) | `nonstriker` | The fix reverted in a scratch tree: fails (4.4 m out of his ground) |
+| The camera stuck overhead after a four (d3f8b74) | `camera` (`--real`); the baselines `sixes-*-boundary` | The fix reverted in a scratch tree: `camera --real` has 8 rule breaks, and the four boundary frames fail |
+| The iOS home-screen black bar (3bfc2d3) | `layout` | The CSS and page fix reverted in a scratch tree: 4 failures |
+
+### Run a check alone
+
+```
+node tools/regress/checks.mjs --only sixes-cast
+node tools/regress/checks.mjs --only smash-guide --fault card-over-server
+node tools/regress/bundle_fresh.mjs
+node tools/regress/baselines.mjs --game smash --only phone
+```
+
+## Add a check for a new regression
+
+1. Write the check so it fails on the fault: revert the fix in a scratch tree, or add a `--fault` to `checks.mjs`.
+2. Add it to `checks.mjs`, or as a step in `tools/regress/gate.mjs`. In page code, copy each point that the Sixes `__sixesEnv.proj` returns (`.slice()`): it returns one shared array. The 3D world is the sim's x and -y.
+3. Add a row to the table above.
