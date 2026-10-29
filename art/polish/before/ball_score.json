@@ -1,0 +1,134 @@
+{
+ "sixes-bridgetown-desktop": {
+  "core": 2.96,
+  "ring": 3.79,
+  "score": 3.79,
+  "px": 10.6
+ },
+ "sixes-kolkata-desktop": {
+  "core": 2.18,
+  "ring": 5.38,
+  "score": 5.38,
+  "px": 13.2
+ },
+ "sixes-kolkata-phone": {
+  "core": 3.48,
+  "ring": 4.35,
+  "score": 4.35,
+  "px": 5.6
+ },
+ "sixes-mcg-desktop": {
+  "core": 1.96,
+  "ring": 3.04,
+  "score": 3.04,
+  "px": 14.9
+ },
+ "sixes-nets-desktop": {
+  "core": 3.01,
+  "ring": 4.47,
+  "score": 4.47,
+  "px": 12.0
+ },
+ "sixes-nets-phone": {
+  "core": 3.53,
+  "ring": 1.7,
+  "score": 3.53,
+  "px": 5.8
+ },
+ "sixes-nw8-desktop": {
+  "core": 4.52,
+  "ring": 2.99,
+  "score": 4.52,
+  "px": 9.3
+ },
+ "sixes-nw8-phone": {
+  "core": 4.49,
+  "ring": 1.29,
+  "score": 4.49,
+  "px": 5.0
+ },
+ "sixes-village-desktop": {
+  "core": 4.01,
+  "ring": 3.81,
+  "score": 4.01,
+  "px": 11.3
+ },
+ "sixes-village-phone": {
+  "core": 2.64,
+  "ring": 2.91,
+  "score": 2.91,
+  "px": 5.0
+ },
+ "smash-carpet-desktop": {
+  "core": 4.94,
+  "ring": 2.63,
+  "score": 4.94,
+  "px": 5.2
+ },
+ "smash-carpet-phone": {
+  "core": 8.03,
+  "ring": 1.72,
+  "score": 8.03,
+  "px": 5.0
+ },
+ "smash-clay-desktop": {
+  "core": 10.02,
+  "ring": 1.27,
+  "score": 10.02,
+  "px": 5.0
+ },
+ "smash-clay-phone": {
+  "core": 8.98,
+  "ring": 1.54,
+  "score": 8.98,
+  "px": 5.0
+ },
+ "smash-grass-desktop": {
+  "core": 7.16,
+  "ring": 1.85,
+  "score": 7.16,
+  "px": 5.2
+ },
+ "smash-grass-phone": {
+  "core": 5.81,
+  "ring": 2.38,
+  "score": 5.81,
+  "px": 5.0
+ },
+ "smash-hard-desktop": {
+  "core": 6.05,
+  "ring": 2.28,
+  "score": 6.05,
+  "px": 5.7
+ },
+ "smash-hard-phone": {
+  "core": 5.83,
+  "ring": 2.28,
+  "score": 5.83,
+  "px": 5.0
+ },
+ "smash-nyc-desktop": {
+  "core": 8.09,
+  "ring": 1.66,
+  "score": 8.09,
+  "px": 5.2
+ },
+ "smash-nyc-phone": {
+  "core": 8.39,
+  "ring": 1.66,
+  "score": 8.39,
+  "px": 5.0
+ },
+ "sixes-bridgetown-phone": {
+  "core": 3.78,
+  "ring": 3.61,
+  "score": 3.78,
+  "px": 5.0
+ },
+ "sixes-mcg-phone": {
+  "core": 2.48,
+  "ring": 2.48,
+  "score": 2.48,
+  "px": 5.1
+ }
+}

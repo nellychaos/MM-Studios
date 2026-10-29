@@ -7,7 +7,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { ScoutRuntime } from './assets/scout/runtime/scout_rig.js';
 import { buildVenue, decorateBall, ballMinSize } from './venue3d.js';
 import { buildRacquet, ballFor, ballMaterial, spinBall, racquetHeroCanvas } from './kit3d.js';
-import { buildCastItem } from './cast3d.js';
+import { buildCastItem, castBuild } from './cast3d.js';
 
 const R = { ready: false, failed: false, error: null };
 const BALL_FLOOR_PX = 4; // the least the ball is ever drawn across on screen (px); BALL.minPx (6) is the soft floor's aim
@@ -115,6 +115,7 @@ function setLook(pl, look) {
 function setCast(pl, id, cast) {
   const key = cast ? id : ''; if (key === pl.castKey) return; pl.castKey = key; pl.cast = cast || null;
   if (pl.item) { pl.item.userData.dispose(); pl.item = null; }
+  const [bw, bh] = cast ? castBuild(id) : [1, 1]; pl.holder.scale.set(SCOUT_SCALE * bw, SCOUT_SCALE * bh, SCOUT_SCALE * bw); // their build (cast3d.js CAST_BUILDS)
   if (!cast || !cast.item || !pl.body) return;
   pl.item = buildCastItem(THREE, cast.item, pl.body, { toon: map => toonFrom(map), hull: hullMat, lod: isTouch ? 'lo' : 'hi' });
   if (pl.item) pl.body.parent.add(pl.item);
@@ -509,6 +510,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     pl.blinkT -= dt; if (pl.blinkT < -0.12) pl.blinkT = 2 + Math.random() * 3; if (d.blink != null) inf[d.blink] = pl.blinkT < 0 ? 1 : 0;
   }
 }
+R.venue = () => venue; R.cam = () => camera; // the venue (venue3d.js) and the camera, for the art checks (art/venues/scripts/polish_shots.mjs)
 R.stats = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, venue: venue && venue.info(), item: players.O && players.O.item && { kind: players.O.item.name, ...players.O.item.userData, dispose: undefined } });
 const dbg = pl => pl && { cur: pl.cur, w: pl.w, yaw: pl.mv.yaw, gait: pl.mv.gait, act: pl.mv.act && pl.mv.act.kind, actT: pl.mv.act && pl.mv.act.t, look: pl.lookKey, miss: pl.miss, warp: pl.rt.lastWarp };
 R.debug = () => ({ H: dbg(players.H), O: dbg(players.O) });

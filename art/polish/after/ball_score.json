@@ -1,0 +1,134 @@
+{
+ "sixes-bridgetown-desktop": {
+  "core": 4.21,
+  "ring": 3.87,
+  "score": 4.21,
+  "px": 11.4
+ },
+ "sixes-bridgetown-phone": {
+  "core": 5.14,
+  "ring": 2.72,
+  "score": 5.14,
+  "px": 5.0
+ },
+ "sixes-kolkata-desktop": {
+  "core": 2.45,
+  "ring": 5.77,
+  "score": 5.77,
+  "px": 10.4
+ },
+ "sixes-mcg-desktop": {
+  "core": 2.77,
+  "ring": 5.05,
+  "score": 5.05,
+  "px": 13.0
+ },
+ "sixes-mcg-phone": {
+  "core": 3.0,
+  "ring": 2.21,
+  "score": 3.0,
+  "px": 5.0
+ },
+ "sixes-nets-desktop": {
+  "core": 3.37,
+  "ring": 3.77,
+  "score": 3.77,
+  "px": 9.9
+ },
+ "sixes-nw8-desktop": {
+  "core": 3.31,
+  "ring": 3.14,
+  "score": 3.31,
+  "px": 10.1
+ },
+ "sixes-nw8-phone": {
+  "core": 4.22,
+  "ring": 2.32,
+  "score": 4.22,
+  "px": 5.0
+ },
+ "sixes-village-desktop": {
+  "core": 2.0,
+  "ring": 5.41,
+  "score": 5.41,
+  "px": 11.7
+ },
+ "smash-carpet-desktop": {
+  "core": 7.69,
+  "ring": 1.74,
+  "score": 7.69,
+  "px": 6.1
+ },
+ "smash-carpet-phone": {
+  "core": 8.02,
+  "ring": 1.74,
+  "score": 8.02,
+  "px": 5.0
+ },
+ "smash-clay-desktop": {
+  "core": 8.78,
+  "ring": 1.58,
+  "score": 8.78,
+  "px": 6.1
+ },
+ "smash-clay-phone": {
+  "core": 8.81,
+  "ring": 1.52,
+  "score": 8.81,
+  "px": 5.0
+ },
+ "smash-grass-desktop": {
+  "core": 6.01,
+  "ring": 2.24,
+  "score": 6.01,
+  "px": 8.9
+ },
+ "smash-grass-phone": {
+  "core": 5.02,
+  "ring": 2.82,
+  "score": 5.02,
+  "px": 5.0
+ },
+ "smash-hard-desktop": {
+  "core": 5.87,
+  "ring": 2.29,
+  "score": 5.87,
+  "px": 5.0
+ },
+ "smash-hard-phone": {
+  "core": 6.06,
+  "ring": 2.29,
+  "score": 6.06,
+  "px": 5.0
+ },
+ "smash-nyc-desktop": {
+  "core": 6.44,
+  "ring": 2.04,
+  "score": 6.44,
+  "px": 5.4
+ },
+ "smash-nyc-phone": {
+  "core": 6.87,
+  "ring": 2.01,
+  "score": 6.87,
+  "px": 5.0
+ },
+ "sixes-kolkata-phone": {
+  "core": 3.07,
+  "ring": 4.91,
+  "score": 4.91,
+  "px": 5.0
+ },
+ "sixes-nets-phone": {
+  "core": 3.1,
+  "ring": 1.62,
+  "score": 3.1,
+  "px": 5.0
+ },
+ "sixes-village-phone": {
+  "core": 2.67,
+  "ring": 2.09,
+  "score": 2.67,
+  "px": 5.0
+ }
+}
