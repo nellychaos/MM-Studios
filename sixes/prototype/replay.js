@@ -5,7 +5,8 @@
 //   no nets delivery, and the over's field (C.fieldOver);
 // - before each Sim.step, every logged input of that ball whose tick is the sim's tick is applied, in log order (main.js send() logs
 //   { tick: S.tick, ball: G.ball, ...ev } before the step, from the input handlers and from hipTick inside the step loop);
-// - the innings ends after 12 balls or 3 wickets (core/games.js rules).
+// - the innings ends after the day's balls or wickets (core/games.js ruleOf; 12 and 3 before 2026-11-02), or when a chase
+//   (a weekly event, day.target) reaches its target, as main.js innOver() ends it.
 // Returns { log, runs, wkts, balls, ticks } with the log in the registry format: runs, 'W', or 'W<n>' for a wicket after n completed runs.
 const C0 = require('./config.js'), Sim = require('./sim.js');
 
@@ -38,6 +39,7 @@ function replayInnings(day, rec, inputs, opts = {}) {
     const r = S.result; runs += r.runs | 0; if (r.out) wkts++;
     log.push(r.out ? (r.runs ? 'W' + r.runs : 'W') : r.runs | 0);
     if (opts.stopAfterBalls && log.length >= opts.stopAfterBalls) break;
+    if (day.target > 0 && runs >= day.target) break;
   }
   return { log, runs, wkts, balls: log.length, ticks };
 }

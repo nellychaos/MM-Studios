@@ -1,18 +1,25 @@
-// Scout Sixes replay check (PLATFORM.md section 4): re-run a ranked Daily Field innings from its input log with the game's own
-// replay pack (sixes/prototype/replay.js, written by the Sixes session), and compare the result with the record the player sent.
+// Scout Sixes replay check (PLATFORM.md section 4): re-run a ranked Daily Field innings (under its day's rule), or a weekly event chase
+// (rec.event = its week), from its input log with the game's own replay pack (sixes/prototype/replay.js), and compare the result
+// with the record the player sent.
 const C = require('../../../sixes/prototype/config.js');
 const { replayInnings } = require('../../../sixes/prototype/replay.js');
 const Games = require('../../../core/games.js');
 const common = require('./common.js');
 
-const HZ = C.hz || 240, MAX_BALL = 11;
+const HZ = C.hz || 240;
 const norm = log => (log || []).map(b => (b === 'W0' ? 'W' : String(b))).join(' '); // 'W' and 'W0' are the same wicket
 
+// the day's Daily Field with its rule (core/games.js), or the event of the week: a chase that ends when the target is reached
+function dayOf(rec) {
+  if (rec.event) { const e = Games.event('sixes', rec.event); if (!e || e.week !== rec.event) return null;
+    return { key: e.week, seed: e.seed, ground: e.ground, attack: e.attack, rules: { balls: e.balls, wickets: e.wickets }, target: e.target }; }
+  return Games.today('sixes', rec.key); // describe() gives the day's rules
+}
 function replay(rec, inputs) {
   const t0 = process.hrtime.bigint(), out = { game: 'sixes', matched: false, problems: [] };
   const done = () => { out.cpuMs = Math.round(Number(process.hrtime.bigint() - t0) / 1e6); return out; };
-  const bad = common.shape(inputs, 'ball', 0, MAX_BALL); if (bad) { out.problems.push(bad); return done(); }
-  const day = Object.assign({}, Games.today('sixes', rec.key), { rules: Games.get('sixes').rules });
+  const day = dayOf(rec); if (!day) { out.problems.push('no event in that week'); return done(); }
+  const bad = common.shape(inputs, 'ball', 0, day.rules.balls - 1); if (bad) { out.problems.push(bad); return done(); }
   const r = replayInnings(day, rec, inputs);
   out.points = r.balls; out.simSeconds = Math.round(r.ticks / HZ); out.replayed = { log: norm(r.log), runs: r.runs, wkts: r.wkts, balls: r.balls };
   if (norm(rec.log) !== out.replayed.log) out.problems.push(`the ball log does not match the replay (sent ${norm(rec.log)}, replay ${out.replayed.log})`);
@@ -25,4 +32,4 @@ function replay(rec, inputs) {
   return done();
 }
 
-module.exports = { replay };
+module.exports = { replay, dayOf };
