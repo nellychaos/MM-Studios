@@ -320,7 +320,7 @@
 
   // ---- the shared words (CONSISTENCY.md): one word for one thing in every game. The games use these for their own buttons too ----
   const WORDS = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings',
-    howto: 'How to play', paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', report: 'Report a problem',
+    howto: 'How to play', paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback',
     copied: 'Copied. Paste it into your report.', helper: 'Helper' };
 
   // ---- the result card (Matchday): every result in every game, the daily and the rest. The kicker with a close button, the headline,
@@ -421,9 +421,11 @@
   }
 
   // ---- the settings panel (the You tab, every game), in one order: Play (the game's rows), Sound (the game's sound rows, as given),
-  // Access (the three core switches), More (How to play, the game's lab, Your player, Clubs, Report a problem), then the publisher line
-  // and the build. The core binds its own rows; the game binds the rows it passed. o.onChange() redraws; o.onAccess(P) gets the new
-  // access settings; o.report() gives the problem report text (or a promise of it) ----
+  // Access (the three core switches), More (How to play, the game's lab, Your player, Clubs, Leagues, Send feedback, Privacy), then the
+  // publisher line and the build. The core binds its own rows; the game binds the rows it passed. o.onChange() redraws; o.onAccess(P) gets
+  // the new access settings; o.details() gives this device's details for a report (or a promise of them); o.feedback() gives the feedback
+  // sheet's { screen, device }. Send feedback opens the telemetry sheet (core/TELEMETRY.md), with Copy details in it; with no telemetry
+  // module it copies the details ----
   function settings(mount, o) {
     const conn = o.conn, api = !!conn && !conn.noApi, AC = M.access, A = AC ? AC.init() : null;
     const sect = (t, items) => { const it = (items || []).filter(Boolean); return it.length ? `<p class="mms-sect">${esc(t)}</p>${rows(it)}` : ''; };
@@ -431,7 +433,8 @@
     const col = el(`<div class="mms-col" data-core="settings" style="width:100%">${sect('Play', o.play)}${sect('Sound', o.sound)}
       ${A ? sect('Access', [acc('motion', 'Reduce motion', 'motion', A.reduceMotion), acc('text', 'Larger text', 'text', A.largeText), acc('contrast', 'High-contrast HUD', 'contrast', A.highContrast)]) : ''}
       ${sect('More', [{ icon: 'help', title: WORDS.howto, attrs: 'data-go="howto"' }, o.lab ? { icon: 'lab', title: o.lab.title, attrs: 'data-go="lab"' } : null,
-        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? clubsRow(conn, 'data-go="clubs"') : null, api ? leaguesRow(conn, 'data-go="leagues"') : null, { icon: 'report', title: WORDS.report, value: 'Copy details', attrs: 'data-go="report"' }].concat(o.more || []))}
+        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? clubsRow(conn, 'data-go="clubs"') : null, api ? leaguesRow(conn, 'data-go="leagues"') : null,
+        { icon: 'report', title: WORDS.feedback, attrs: 'data-go="feedback"' }, { icon: 'flag', title: 'Privacy', attrs: 'data-go="privacy"' }])}
       ${foot(o.foot || [])}</div>`);
     mount.innerHTML = ''; mount.append(col);
     const changed = sel => { if (o.onChange) o.onChange(); root.requestAnimationFrame(() => { const n = doc.querySelector(`[data-core="settings"] ${sel}`); if (n) n.focus({ preventScroll: true }); }); }; // the focus stays on the same control
@@ -444,7 +447,12 @@
       else if (g === 'me') account(conn, { onChange: o.onChange });
       else if (g === 'clubs') clubPicker(conn, { sport: o.sport, onClose: o.onChange }); // the open clubs (CLUBS.md)
       else if (g === 'leagues') leagueSheet(conn, { url: o.leagueUrl, onClose: o.onChange }); // friend leagues (SOCIAL.md)
-      else if (g === 'report') { let text = ''; try { text = o.report ? await o.report() : ''; } catch (err) { text = ''; } copy(text || root.location.href, WORDS.copied); }
+      else if (g === 'feedback') {
+        const details = async () => { let text = ''; try { text = o.details ? await o.details() : ''; } catch (err) { text = ''; } return text || root.location.href; };
+        const TM = root.MMStudiosTelemetry;
+        if (TM && TM.openFeedback) TM.openFeedback(Object.assign({ screen: 'settings' }, o.feedback ? o.feedback() : {}, { details }));
+        else copy(await details(), WORDS.copied);
+      } else if (g === 'privacy') root.open('https://mmstudios.games/privacy/', '_blank', 'noopener');
     });
     return col;
   }

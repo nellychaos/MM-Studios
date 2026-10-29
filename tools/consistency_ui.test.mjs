@@ -2,7 +2,7 @@
 // The shared surfaces in the browser (CONSISTENCY.md): Smash and Sixes against the real API and a local Postgres, in a throwaway
 // headless Chrome, at phone size (375x812, touch) and desktop size (1280x800). Locks, for each game:
 //   - the settings are the core panel: the sections Play, Sound, Access, More, and the More rows How to play, the lab, Your player,
-//     Clubs, Leagues, Report a problem, Send feedback, Privacy;
+//     Clubs, Leagues, Send feedback (the feedback sheet, with Copy details in it), Privacy;
 //   - How to play is the core layout: the header "How to play", the Touch and Desktop choice (it redraws the cards), drawn cards;
 //   - the pause is the core sheet: "Paused", Resume, Settings, How to play, Leave;
 //   - a match or an innings ends on the core result card: Play again, then Practice and Stats, and "Helper <level>" in the meta line;
@@ -65,7 +65,7 @@ try {
       await P.ev(g.settings); await P.until(`!!document.querySelector('[data-core="settings"]')`, 10000, 'the settings panel');
       const sects = await P.ev(text('[data-core="settings"] .mms-sect')), more = await P.ev(`[...document.querySelectorAll('[data-core="settings"] .mms-rows')].pop() ? [...[...document.querySelectorAll('[data-core="settings"] .mms-rows')].pop().querySelectorAll('.mms-r__t')].map(e => e.childNodes[0].textContent.trim()) : []`);
       check(`${tag} settings: the core panel with Play, Sound, Access, More`, sects.join() === 'Play,Sound,Access,More', sects.join());
-      check(`${tag} settings: More is How to play, the lab, Your player, Clubs, Leagues, Report a problem, Send feedback, Privacy`, more.join() === ['How to play', g.lab, 'Your player', 'Clubs', 'Leagues', 'Report a problem', 'Send feedback', 'Privacy'].join(), more.join()); // Leagues (social), Send feedback and Privacy (analytics)
+      check(`${tag} settings: More is How to play, the lab, Your player, Clubs, Leagues, Send feedback, Privacy`, more.join() === ['How to play', g.lab, 'Your player', 'Clubs', 'Leagues', 'Send feedback', 'Privacy'].join(), more.join()); // one feedback row: the sheet has Copy details
       const access = await P.ev(text('[data-core="settings"] [data-acc]').replace('textContent', 'getAttribute("aria-label")'));
       check(`${tag} settings: the three access switches`, access.join() === 'Reduce motion,Larger text,High-contrast HUD', access.join());
       await sleep(600); const pub = await P.ev(`(document.querySelector('[data-core="settings"] .mms-publisher') || {}).textContent || ''`);

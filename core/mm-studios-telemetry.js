@@ -245,7 +245,7 @@
     track('feedback_sent', { screen: body.screen, chars: body.text.length });
     return r;
   }
-  // the sheet: a text box, what else is sent, and Send. o: { screen, device: { renderer }, details() } (details: the old copy text)
+  // the sheet: a text box, what else is sent, Send, then Copy details (when o.details). o: { screen, device: { renderer }, details() }
   function openFeedback(o) {
     o = o || {}; const UI = root.MMStudiosUI; if (!UI || !UI.sheet) return null;
     const esc = UI.esc, live = T.conn && !T.conn.local && !T.conn.noApi;
@@ -259,8 +259,9 @@
           <textarea class="mms-input" id="mms-fb" maxlength="${LIMITS.feedback}" rows="5" style="min-height:120px;padding:12px;font-weight:400;line-height:1.4;resize:vertical"></textarea>
           <p class="mms-error" data-err></p></div>
         <p class="mms-hint">We also send the game, the version, this screen (${esc(o.screen || 'menu')}) and your screen size and browser. <a href="https://mmstudios.games/privacy/" target="_blank" rel="noopener" style="color:inherit">Privacy</a></p>
-        <button class="mms-cta" data-send>Send</button>`;
-      const ta = b.querySelector('textarea'), err = b.querySelector('[data-err]'), btn = b.querySelector('[data-send]');
+        <button class="mms-cta" data-send>Send</button>${o.details ? `<button class="mms-qb mms-qb--ghost" data-copy>${UI.icon ? UI.icon('report') : ''}Copy details</button>` : ''}`;
+      const ta = b.querySelector('textarea'), err = b.querySelector('[data-err]'), btn = b.querySelector('[data-send]'), cp = b.querySelector('[data-copy]');
+      if (cp) cp.onclick = async () => UI.copy(await o.details(), UI.WORDS ? UI.WORDS.copied : 'Copied.'); // the device's details, for a message elsewhere
       setTimeout(() => ta.focus(), 0);
       btn.onclick = async () => {
         const text = ta.value.trim(); if (text.length < 3) { err.textContent = 'Write a few words first.'; ta.focus(); return; }

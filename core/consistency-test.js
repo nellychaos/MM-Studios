@@ -19,7 +19,7 @@ for (const [part, mark] of [['resultCard', 'data-core="result"'], ['pause', "dat
 // ---- the words: one word for one thing ----
 const W = (() => { const m = UI.match(/const WORDS = (\{[\s\S]*?\});/); return m ? Function(`return ${m[1]}`)() : {}; })();
 const WANT = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings', howto: 'How to play',
-  paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', report: 'Report a problem', helper: 'Helper' };
+  paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback', helper: 'Helper' };
 for (const [k, v] of Object.entries(WANT)) ok(W[k] === v, `WORDS.${k} is "${v}" (${JSON.stringify(W[k])})`);
 
 // ---- both games use the core parts for the shared surfaces ----

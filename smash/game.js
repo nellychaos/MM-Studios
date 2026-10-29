@@ -293,8 +293,8 @@
       lab: { title: 'Rally Lab', onClick: () => { location.href = 'lab.html'; } },
       onHowto: () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }, // Back returns to You, and You keeps its own way back (the pause)
       onAccess: () => readAccess(), onChange: () => refill(fillYou),
-      more: [{ icon: 'report', title: 'Send feedback', attrs: 'data-fb' }, { icon: 'flag', title: 'Privacy', attrs: 'data-privacy' }], // the feedback sheet and the privacy page (core/TELEMETRY.md)
-      report: async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
+      feedback: () => { const R3b = window.SmashR3, p = R3b && R3b.perf; return { screen: G.ret === 'pause' ? 'settings in a match' : 'settings', device: { renderer: G.r3 ? (R3b && R3b.failed ? '2d (3d failed)' : '3d') : '2d', fps: p ? p.fps : null } }; },
+      details: async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
         return [`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT); } });
     body.querySelector('[data-pick="helper"]').onclick = () => UI.picker({ title: 'Helper', value: G.sel.guides || 'auto', onPick: v => { G.sel.guides = v === 'auto' ? '' : v; store('sm_guides', G.sel.guides); refill(fillYou); },
       items: HELPERS.map(([k, t, d, b]) => ({ id: k || 'auto', title: t, meta: b, desc: d })) });
@@ -305,10 +305,6 @@
     const vol = body.querySelector('[data-vol]'); if (vol) { vol.oninput = () => { if (G.audio && G.audio.set) G.audio.set({ volume: +vol.value }); }; vol.onchange = () => { if (G.audio && G.audio.strike) { G.audio.unlock(); G.audio.strike(30, true, false, 'drive'); } }; } // a hit at the new level
     body.querySelector('[data-sw="r3"]').onclick = () => { G.r3 = !G.r3; store('sm_r3', G.r3 ? '1' : '0'); if (G.r3 && window.SmashLoad3D) window.SmashLoad3D(); refill(fillYou); };
     buildStamp().then(v => { const el = body.querySelector('.mms-foot p:not(.mms-publisher)'); if (el) el.textContent = v; }); // the build line, never the publisher line
-    body.querySelector('[data-fb]').onclick = async () => { const R3b = window.SmashR3, p = R3b && R3b.perf; // the feedback sheet (core telemetry); a static build copies the details
-      const details = async () => [`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT);
-      if (TM) TM.openFeedback({ screen: G.ret === 'pause' ? 'settings in a match' : 'settings', device: { renderer: G.r3 ? (R3b && R3b.failed ? '2d (3d failed)' : '3d') : '2d', fps: p ? p.fps : null }, details }); else UI.copy(await details(), 'Copied. Paste it into your report.'); };
-    body.querySelector('[data-privacy]').onclick = () => window.open('https://mmstudios.games/privacy/', '_blank', 'noopener');
   }
 
   // the build stamp: the client version, plus the deploy commit that tools/build_playtest.sh stamps into sw.js
