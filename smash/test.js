@@ -740,5 +740,20 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   { const N = fs.readFileSync(path.join(__dirname, '..', 'NAMES.md'), 'utf8'); ok([...evs.map(e => e.name), ...PR.PLANNED.map(p => p.name)].every(n => N.includes(`| ${n} |`)), 'the event and planned opponent names are in NAMES.md'); }
 }
 
+// ---- personal bests (core/mm-studios-bests.js, DEPTH.md section 8): drills and opponents, keyed to what makes the challenge ----
+{ const BB = require('../core/mm-studios-bests.js'), fs = require('fs'), path = require('path'), game = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const dspec = (id, helper) => ({ drill: C.drills[id], balls: C.drillBalls, machine: C.opponents.machine, check: Sim.drillCheck, helper });
+  const k = BB.fingerprint('drill:rally', dspec('rally', 'auto'));
+  ok(k === BB.fingerprint('drill:rally', dspec('rally', 'auto')) && k === BB.fingerprint('drill:rally', Object.assign(dspec('rally', 'auto'), { drill: Object.assign({}, C.drills.rally, { label: 'Another name' }) })), 'drill best: the same drill keeps its key, and a rename keeps it');
+  ok(k !== BB.fingerprint('drill:rally', Object.assign(dspec('rally', 'auto'), { balls: C.drillBalls + 1 })) && k !== BB.fingerprint('drill:rally', dspec('rally', 'elite')) && Object.keys(C.drills).every(d => BB.fingerprint('drill:' + d, dspec(d, 'auto')) !== BB.fingerprint('drill:rally', dspec('rally', 'auto')) || d === 'rally'), 'drill best: more balls, another helper or another drill is a new key');
+  const ms = (opp, sf, f, helper) => ({ opp: C.opponents[opp], courtId: sf, surface: C.surfaces[sf], format: C.formats[f], start: null, helper });
+  ok(BB.fingerprint('vs:borg', ms('borg', 'clay', 'tiebreak', 'intermediate')) !== BB.fingerprint('vs:borg', ms('borg', 'hard', 'tiebreak', 'intermediate')) && BB.fingerprint('vs:borg', ms('borg', 'clay', 'tiebreak', 'intermediate')) !== BB.fingerprint('vs:borg', ms('borg', 'clay', 'shortset', 'intermediate')), 'opponent best: another court or format is a new key');
+  ok(BB.fingerprint('vs:x', ms('pete', 'nyc', 'tiebreak', 'elite')) !== BB.fingerprint('vs:x', ms('pete', 'hard', 'tiebreak', 'elite')), 'opponent best: New York and Melbourne have the same physics but separate bests (the sim reads an opponent\'s comfort by the court id)');
+  ok(BB.fingerprint('vs:borg', ms('borg', 'clay', 'tiebreak', 'intermediate')) === BB.fingerprint('vs:borg', Object.assign(ms('borg', 'clay', 'tiebreak', 'intermediate'), { opp: Object.assign({}, C.opponents.borg, { name: 'Bjorn Boing II', cast: {}, look: {} }) })), 'opponent best: a new name, cast line or look keeps the best');
+  ok(/BESTS\.record\('drill:' \+ G\.drillId, drillSpec\(G\.drillId\)/.test(game) && /BESTS\.record\('vs:' \+ G\.cur\.opp, matchSpec\(rec, M\)/.test(game) && /practice: !!\(G\.cur\.daily && G\.cur\.daily\.practice\)/.test(game), 'game.js: a finished drill and a finished match record their best; a daily replayed as practice is a practice best');
+  ok(/MMStudiosBests\.chip\(G\.matchPB\)/.test(game) && /MMStudiosBests\.chip\(G\.drillPB\)/.test(game) && html.indexOf('mm-studios-bests.js') > 0 && html.indexOf('mm-studios-bests.js') < html.indexOf('src="game.js"') && /mm-studios-bests\.js "\$OUT\/core\/"/.test(fs.readFileSync(path.join(__dirname, 'tools', 'build_playtest.sh'), 'utf8')), 'results: the score panel and the drill result show "New best"; the page and the build carry the module');
+  const setup = (game.match(/const setup = \{[^;]*\};/) || [''])[0]; ok(setup && !/BESTS|PB/.test(setup), 'fair daily: the sim setup has nothing from the bests');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

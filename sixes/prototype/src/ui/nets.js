@@ -2,6 +2,7 @@
 // after-ball ghost card (mini field map with projected direction + carry, contact quality, timing, detected shot, why).
 // Presentation only: it sets C.netsPick / C.assistLevel before Sim.create; the sim stays the single source of truth.
 import { SHOT_CARDS, shotCardsHTML } from './shotcards.js';
+import { bests, drillSpec } from '../bests.js';
 // detected shot name -> card id
 export function cardFor(shot, hx) { const t = String(shot || ''); if (/late cut/.test(t)) return 'latecut'; if (/forward cut/.test(t)) return 'fcut'; if (/cut/.test(t)) return 'cut'; if (/hook/.test(t)) return 'hook'; if (/pull/.test(t)) return 'pull'; if (/defence|block/.test(t)) return /back/.test(t) || hx < 0 ? 'bdef' : 'fdef'; if (/slog/.test(t)) return 'slog'; if (/glance|scoop/.test(t)) return 'glance'; if (/punch/.test(t)) return 'bpunch'; if (/flick/.test(t)) return 'flick'; if (/cover/.test(t)) return 'cover'; if (/on drive/.test(t)) return 'ondrive'; if (/drive/.test(t)) return 'drive'; return null; }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -22,6 +23,7 @@ export const DRILL_GOOD = {
   spin: S => !S.result.out && !!S.hit && Math.abs(S.bat.hx) > 0.5 && !/EDGE/.test(S.debug.contact || '')
 };
 export const drillStars = n => (n >= 9 ? 3 : n >= 7 ? 2 : n >= 5 ? 1 : 0);
+// personal bests (src/bests.js): a drill's key is its feed, its rule and the assist
 const BOWLERS = [['machine', 'Machine (straight)'], ['trundler', 'Club medium'], ['quick', 'Swing quick'], ['express', 'Express'], ['offspin', 'Off-spin'], ['legspin', 'Leg-spin']];
 export function createNetsUI(opts) {
   const st = Object.assign({ mode: 'random', bowler: 'machine', lineCm: 10, lengthM: 4.5, kmh: 0, assist: -1, machine: true, umpire: false, drill: 'drive', open: false }, (() => { try { return JSON.parse(localStorage.getItem('ss_nets') || '{}'); } catch (e) { return {}; } })());
@@ -142,8 +144,10 @@ export function createNetsUI(opts) {
     if (run.n < 10) return;
     const ok = run.ok, stars = drillStars(ok); let best = {}; try { best = JSON.parse(localStorage.getItem('ss_drill_best') || '{}'); } catch (e) {}
     const isBest = best[D.id] == null || ok > best[D.id]; if (isBest) { best[D.id] = ok; try { localStorage.setItem('ss_drill_best', JSON.stringify(best)); } catch (e) {} }
+    const B = bests(), pb = B ? B.record('drill:' + D.id, drillSpec(D, st.assist, DRILL_GOOD[D.id]), ok, { meta: `${ok} of 10` }) : null; // a changed drill or assist starts a fresh best
+    const fresh = pb ? pb.status !== '' : isBest;
     run.n = 0; run.ok = 0; run.last = null;
-    if (window.__ssCard) setTimeout(() => window.__ssCard.show({ headline: `${ok} of 10 good`, chip: { t: `${stars} of 3 stars` }, icons: false, tip: ['arrow', `${D.name}${isBest ? ': a new best' : ''}. The next ball starts a new run.`] }), 900);
+    if (window.__ssCard) setTimeout(() => window.__ssCard.show({ headline: `${ok} of 10 good`, chip: { t: pb && pb.status === 'best' ? 'New best' : `${stars} of 3 stars` }, icons: false, tip: ['arrow', `${D.name}${fresh ? ': a new best' : ''}. The next ball starts a new run.`] }), 900);
   }
   function renderTally() { tallyEl.innerHTML = `<b>Nets</b> <span title="balls">${tally.balls}</span> · <span class="g" title="middled">● ${tally.middled}</span> · <span title="edges">◐ ${tally.edges}</span> · <span title="out">✗ ${tally.outs}</span> · <span title="projected runs">≈${tally.proj}</span>` + (st.mode === 'drill' ? ` · <b>Drill ${run.n}/10</b>, ${run.ok} good${run.last == null ? '' : run.last ? ' (last: good)' : ' (last: not the pattern)'}` : ''); /* v26.2 compact chip */ }
   function newBall() { ghost.style.display = 'none'; window.__netsGhostOn = false; }

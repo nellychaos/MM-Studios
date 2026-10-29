@@ -129,3 +129,18 @@ Nether Snuffling (`village`) and Bridgetown (`bridgetown`) are built and now hav
 - Smash: `game.js` (the daily rule, the event row, card and result), `progress.js`, `config.js` (`tb5`, `tb10`), `test.js` (21 checks).
 - Sixes: `src/progress.js`, `src/app3d.js` (colour sets, the worn celebration clip), `src/ui/menu.js` (the daily rule, the event row, card, chase and result), `app3d.bundle.js` rebuilt, `progress.test.mjs` (15 checks).
 - `NAMES.md`: the events and the planned opponents and bowlers.
+- Personal bests (section 8): `core/mm-studios-bests.js`, `core/bests-test.js` (20 checks, in `npm test`), Smash drills and matches, Sixes nets drills and innings; 7 Smash and 6 Sixes checks.
+
+## 8. Personal bests (the Scout Swing pattern)
+
+One best per challenge, on the device (`core/mm-studios-bests.js`, global `MMStudiosBests`, save `mms.bests.<game>`). The key is the challenge id plus a fingerprint of the settings that make the challenge, so a changed challenge starts fresh and a renamed one keeps its best (names, labels, cast lines and colours are left out of the fingerprint; object key order does not matter; a rule written as a function counts by its source). A daily replayed as practice is a practice best, kept apart from the main best.
+
+| Game | Challenge | Id | What is in the fingerprint | Best |
+|---|---|---|---|---|
+| Smash | A drill | `drill:<id>` | The drill's feed, the ball count, the ball machine's numbers, the drill rules (`Sim.drillCheck`), the helper | The most good balls |
+| Smash | A match | `vs:<opponent>` | The opponent's numbers, the court id and physics, the format, a start score, the helper | A win, then the point margin, then the fewest errors |
+| Sixes | A nets drill | `drill:<id>` | The bowler and the balls, the rule for a good ball, 10 balls, the assist setting | The most good balls |
+| Sixes | An innings | `innings:<ground>` | The ground's config, the attack's bowler configs, the balls, the wickets, a target, the helper | Runs, then wickets in hand; a chase: won, then balls to spare |
+
+The result screens show the core chip "New best" when an old best is beaten (not on a first go): the Smash score panel (matches, the daily, the tour and the events), the Smash drill result, the Sixes innings result and the Sixes nets card. The newest 400 bests per game are kept. Nothing here reaches a sim or the daily store.
+

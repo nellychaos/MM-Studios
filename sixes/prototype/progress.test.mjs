@@ -69,4 +69,16 @@ ok(!/progress/i.test(readFileSync('./replay.js', 'utf8').replace(/\/\/.*$/gm, ''
   const words = [...A.map(a => a.name + ' ' + a.text), ...U.map(u => [u.name, u.text, u.how || ''].join(' ')), ...Prog.PLANNED.map(pl => [pl.name, pl.item, pl.text].join(' '))].join(' ');
   ok(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]|!|Magic Markets|\b(bets?|odds|wagers?|gambl\w*|jackpots?|punt\w*|stakes?)\b/iu.test(words), 'depth words: no dashes, emoji, exclamation marks or gambling words');
 }
+// ---- personal bests (core/mm-studios-bests.js, DEPTH.md section 8): the nets drills and the innings at each ground ----
+{ const BB = require('../../core/mm-studios-bests.js'); globalThis.MMStudiosBests = BB;
+  const N = await import('./src/bests.js'), D = { id: 'drive', name: 'Drive the half-volley', blurb: 'Full and straight.', bowler: 'machine', balls: [[7.2, 0.05], [7.6, 0.12]] }, rule = S => S.bat.hx > 0;
+  const k = BB.fingerprint('drill:' + D.id, N.drillSpec(D, -1, rule));
+  ok(k === BB.fingerprint('drill:' + D.id, N.drillSpec(Object.assign({}, D, { name: 'Renamed', blurb: 'new words' }), -1, rule)), 'nets drill best: a rename keeps the key');
+  ok(k !== BB.fingerprint('drill:' + D.id, N.drillSpec(Object.assign({}, D, { balls: D.balls.slice(1) }), -1, rule)) && k !== BB.fingerprint('drill:' + D.id, N.drillSpec(D, 0.6, rule)) && k !== BB.fingerprint('drill:' + D.id, N.drillSpec(Object.assign({}, D, { bowler: 'quick' }), -1, rule)), 'nets drill best: another feed, bowler or assist is a new key');
+  ok(k !== BB.fingerprint('drill:' + D.id, N.drillSpec(D, -1, S => S.bat.hx > 0 && !S.result.out)), 'nets drill best: a changed rule for a good ball is a new key');
+  const B1 = N.bests(); ok(B1 && B1 === N.bests() && B1.record('drill:' + D.id, N.drillSpec(D, -1, rule), 6).status === 'first' && B1.record('drill:' + D.id, N.drillSpec(D, -1, rule), 8).status === 'best', 'nets: one store for the game; a better run is a new best');
+  const menu = readFileSync('./src/ui/menu.js', 'utf8'), nets = readFileSync('./src/ui/nets.js', 'utf8'), html = readFileSync('./index.html', 'utf8');
+  ok(/B\.record\('innings:' \+ state\.venue, spec/.test(menu) && /state\.mode !== 'nets' && state\.mode !== 'guided'/.test(menu) && /dailyCur\.practice/.test(menu) && /window\.MMStudiosBests\.chip\(state\.pb\)/.test(menu), 'menu: an innings records its best for the ground, attack, limits, target and helper (not the nets or the first match); a daily replay is a practice best; the result shows "New best"');
+  ok(/B\.record\('drill:' \+ D\.id, drillSpec\(D, st\.assist, DRILL_GOOD\[D\.id\]\)/.test(nets) && html.indexOf('mm-studios-bests.js') > 0 && /mm-studios-bests\.js "\$D\/core\/"/.test(readFileSync('../tools/make_dist_share.sh', 'utf8')), 'nets: a finished drill run records its best; the page and the share build carry the module');
+}
 console.log(fails ? `\n${fails} FAILED` : '\nPROGRESSION ALL PASS'); process.exit(fails ? 1 : 0);

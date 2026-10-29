@@ -7,7 +7,8 @@ import { createHUD } from './hud.js';
 import { overs } from './innings.js';
 import { createFirstMatch } from './firstmatch.js';
 import * as SixesStats from './stats.js';
-import * as Prog from '../progress.js'; // v27.3 The Little Urn Series, achievements and unlocks (PROGRESSION.md section 7) // v27.3 the guided first match (the Smash pattern)
+import * as Prog from '../progress.js';
+import { bests } from '../bests.js'; // personal bests (core/mm-studios-bests.js), one store for the game // v27.3 The Little Urn Series, achievements and unlocks (PROGRESSION.md section 7) // v27.3 the guided first match (the Smash pattern)
 // Scout Sixes menus v2: "the broadcast in your feed" (brief §8, Board D).
 // Dark plates over the live venue, cream scorecard paper for lists, orange = Scout + the one primary action.
 // Official Scout silhouette only (faceless, unaltered). Publisher credit (v25.1): MM ears mark + 'Published by MM Studios', loading screen and Settings > About only; never the wordmark.
@@ -124,6 +125,11 @@ export function createMenu(opts) {
       const er = E ? { won: !!(G0 && G0.target && data.runs >= G0.target), runs: data.runs, wkts: data.wkts, balls: (data.log || '').length } : null, g = MMG && MMG.get('sixes');
       state.prog = Prog.endInnings({ runs: data.runs, wkts: data.wkts, target: G0 && G0.target, full: G0 && G0.ball >= max, maxBalls: max, helper: state.helper, pro: state.helper === 'Light' || state.helper === 'Off', streak: mstore && key ? mstore.streak(key) : 0,
         event: E, rank: E && g ? g.eventRank(er, E) : 0 });
+      // the best innings at this ground, against this attack, with these limits, this target and this helper (DEPTH.md section 8)
+      state.pb = null; const B = bests(); if (B && g && state.mode !== 'nets' && state.mode !== 'guided') { const C1 = getC(), at = (G0 && G0.attack) || [], tgt = (G0 && G0.target) || 0;
+        const spec = { venue: (C1.venues || {})[state.venue] || state.venue, attack: at.map(t => C1.bowlers[t] || t), balls: max, wickets: C1.wickets, target: tgt, helper: state.helper };
+        const val = tgt ? g.eventRank({ won: data.runs >= tgt, runs: data.runs, wkts: data.wkts, balls: (data.log || '').length }, { balls: max, wickets: C1.wickets }) : g.rankKey({ runs: data.runs, wkts: data.wkts });
+        state.pb = B.record('innings:' + state.venue, spec, val, { practice: !!(state.mode === 'daily' && G0 && G0.dailyCur && G0.dailyCur.practice), meta: `${data.runs}/${data.wkts}` }); }
       if (E && g && state.prog && state.prog.event) { state.prog.event.summary = g.eventSummary(er, E); if (state.prog.event.best) store && store('ss_event_best', JSON.stringify({ week: E.week, summary: state.prog.event.summary })); } } catch (e) { state.prog = null; }
     try { SixesStats.add({ mode: state.mode === 'daily' && G && G.dailyCur && G.dailyCur.practice ? 'practice' : state.mode, venue: state.venue, attack: (G && G.attack) || [], helper: state.helper, runs: data.runs, wkts: data.wkts, log: data.log }); } catch (e) { /* stats never stop the result */ }
     if (core && state.mode === 'daily' && G && G.dailyCur && G.dailyRecord) { // save the ranked daily with its input log (only at the end of the innings), then the core result card
@@ -410,7 +416,9 @@ export function createMenu(opts) {
     startGame({ mode: 'tour', stop: id, venue: s.venue, attack: s.attack, target: Prog.targetFor(s, PR.season()), balls: s.balls, wkts: s.wkts });
   }
   function progCard() {
-    const p = state.prog; if (!p || !MUI) return ''; const out = [];
+    const p = state.prog; if (!MUI) return ''; const out = [];
+    if (state.pb && state.pb.status === 'best') out.push(`<p class="mms mms-kicker" style="display:flex;gap:8px;align-items:center;margin:0 0 12px">${window.MMStudiosBests.chip(state.pb)}<span>Your best innings here</span></p>`); // beat the old best
+    if (!p) return out.join('');
     if (p.stop && state.stop) { const s = Prog.stopById(state.stop);
       out.push(`<section class="mms mms-plate" style="margin-bottom:12px"><p class="mms-kicker">${esc(s.title)}</p><div class="mms-spread"><p class="mms-p">${p.won ? (s.final ? 'The Little Urn is yours.' : 'Fixture won.') : 'Not this time. Try again.'} ${p.stop.gained > 0 ? `+${p.stop.gained} star${p.stop.gained === 1 ? '' : 's'}.` : ''}</p>${MUI.stars(p.stop.stars.reduce((a, x) => a + x, 0)).outerHTML}</div><p class="mms-hint">Stars: win, ${esc(s.goal.toLowerCase())}, and win with the helper on Light or Off.</p></section>`); }
     if (p.event) { const X = p.event, E = X.e; // the weekly event: the result and the week's best

@@ -44,6 +44,10 @@
   // (mms.progress.smash). Looks only: nothing here reaches the sim, and it never calls the daily store.
   const PR = window.SmashProgress, PROG = PR.open(window.MMStudiosProgress, { opponents: Object.keys(C.opponents) });
   G.scoutKit = PR.scoutKit(PROG);
+  // personal bests (core/mm-studios-bests.js, DEPTH.md section 8): one per challenge, keyed to a fingerprint of what makes it
+  const BESTS = window.MMStudiosBests ? window.MMStudiosBests.create({ game: 'smash' }) : null;
+  const drillSpec = id => ({ drill: C.drills[id], balls: C.drillBalls, machine: C.opponents.machine, check: Sim.drillCheck, helper: G.sel.guides || 'auto' });
+  const matchSpec = (rec, M) => ({ opp: C.opponents[G.cur.opp], courtId: G.cur.surface, surface: C.surfaces[G.cur.surface], format: M.fmt, start: G.cur.start || null, helper: rec.kit.guides }); // the court id too: the sim reads each opponent's comfort by it
   G.touch = false;
   G.r3 = store('sm_r3') !== '0' && !url.has('2d'); // 3D world when the renderer is ready; the 2D greybox otherwise
   const TP = window.SmashTouch.create(k => { Object.assign(G.keys, k); sendKeys(); }, dir => push({ type: 'dive', dir }));
@@ -464,7 +468,7 @@
   function startMatch(o) {
     o = o || { mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format };
     G.attract = false; clearTimeout(G.resultT); clearTimeout(G.drillT); G.ret = null;
-    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null, tour: o.tour || null, event: o.event || null };
+    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null, tour: o.tour || null, event: o.event || null, start: o.start || null };
     G.guided = o.mode === 'guided'; if (!G.guided) TUT.stop();
     G.practice = o.mode === 'practice' || (G.guided && !!o.practice);
     G.inputs = []; if (ranked()) { G.slow = false; G.demo = false; G.debug = false; }
@@ -474,7 +478,7 @@
     G.baseSeed = CH ? CH.seed : (C.seed + hashStr(G.cur.opp + G.cur.surface)) >>> 0;
     G.match = G.guided ? (o.scored ? Sc.newMatch(C.formats[G.cur.format], 0) : null) : G.practice ? null : Sc.newMatch(C.formats[G.cur.format], CH ? CH.firstServer : G.baseSeed & 1);
     if (G.match && !G.guided && o.start) G.match.points = [...o.start]; // a comeback starts from its score; the point log holds only the points played
-    G.resultShown = false; G.awards = []; G.tourRes = null; G.eventRes = null;
+    G.resultShown = false; G.awards = []; G.tourRes = null; G.eventRes = null; G.matchPB = null; G.drillPB = null;
     G.track = G.match && !G.guided ? PR.track() : null; // the facts for the achievements and the tour goal (progress.js); read only
     G.pointNo = 0; G.tally = Stats.tally(); G.stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 }, practice: { n: 0, good: 0, streak: 0, best: 0 } };
     G.marks = []; G.over = false; G.ends = 0; G.orbit = 0; G.endsAnim = null; G.pendingEnds = false;
@@ -504,6 +508,7 @@
       const rv = COACH.review(S, D.n, tw); // the comparison card for this ball, and its one change
       announce(`Ball ${D.n} of ${C.drillBalls}: ${good ? 'good' : 'missed'}. ${D.ok} good.${rv ? ' ' + rv.fix : ''}`);
       if (D.n >= C.drillBalls) { G.drillDone = true; const b = drillBest(); if (b[G.drillId] == null || D.ok > b[G.drillId]) { b[G.drillId] = D.ok; store('sm_drill_best', JSON.stringify(b)); }
+        if (BESTS && progOn()) G.drillPB = BESTS.record('drill:' + G.drillId, drillSpec(G.drillId), D.ok, { meta: `${D.ok} of ${C.drillBalls}` }); // the drill's best for this feed, rule and helper
         if (progOn()) awards(PROG.check('drill', progCtx())); // drill stars: Machine whisperer and the volley salute
         clearTimeout(G.drillT); G.drillT = setTimeout(showDrillResult, 1100); }
       return;
@@ -621,6 +626,9 @@
       surface: G.cur.surface, format: G.cur.format, won: rec.won, score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '), pts: [M.log.filter(x => x === 0).length, M.log.filter(x => x === 1).length],
       st: G.stats.H, os: G.stats.O, tally: G.tally, helper: rec.helper })); // the match log on this device (stats.js)
     if (G.track && progOn()) progMatchOver(rec);
+    if (BESTS && G.track && progOn()) { const g = MMG.get('smash'), sc = M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '); // the best against this opponent, on this court, format and helper
+      G.matchPB = BESTS.record('vs:' + G.cur.opp, matchSpec(rec, M), g.eventRank({ won: rec.won, margin: M.log.filter(x => x === 0).length * 2 - M.log.length, stats: rec.stats }),
+        { practice: !!(G.cur.daily && G.cur.daily.practice), meta: `${rec.won ? 'Won' : 'Lost'} ${sc}` }); }
     clearTimeout(G.resultT); G.resultT = setTimeout(() => showResult(), 1700);
   }
   // the score panel under the result headline: the scorebug at full size (sets dim, the final score on the cream cell for the
@@ -631,6 +639,7 @@
     const bug = UI.bigbug([{ name: 'Scout', scout: true, sets: done(0), cell: fin(0), on: r.won }, { name: opp, sets: done(1), cell: fin(1), on: !r.won }],
       { label: `Scout ${tb ? r.score.join('-') : r.sets.join(', ')} ${r.oppName}` });
     const el = UI.el('<div style="display:flex;flex-direction:column;gap:12px"></div>');
+    if (G.matchPB && G.matchPB.status === 'best') el.append(UI.el(`<p class="mms-kicker" style="color:var(--mms-ink-2);display:flex;gap:8px;align-items:center">${MMStudiosBests.chip(G.matchPB)}<span>Your best against ${esc(opp)} here</span></p>`)); // beat the old best (DEPTH.md section 8)
     el.append(bug, UI.el(`<div class="mms-dots" aria-hidden="true">${r.log.slice(-40).map(x => `<i class="${x === 0 ? 'on' : ''}"></i>`).join('')}</div>`),
       UI.el(`<p class="mms-kicker" style="color:var(--mms-ink-2)">${[plural(st.winners, 'winner'), plural(st.errors, 'error'), plural(st.aces, 'ace'), plural(st.df, 'double fault')].join(DOT)}</p>`));
     return el;
@@ -694,7 +703,7 @@
     $('drillMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
       <div class="mms-res__hd"><p class="mms-kicker">Drill${DOT}${esc(drillName(id))}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
       <section aria-live="polite" style="display:flex;flex-direction:column;gap:14px;align-items:flex-start"><h1 class="mms-res__h" tabindex="-1">${dr.ok} of ${C.drillBalls}</h1>
-        ${stars(n, true)}
+        ${G.drillPB && G.drillPB.status === 'best' ? MMStudiosBests.chip(G.drillPB) : ''}${stars(n, true)}
         <div class="sm-balls" role="img" aria-label="Ball by ball: ${dr.results.map(g => (g ? 'good' : 'missed')).join(', ')}">${dr.results.map(g => `<i class="${g ? 'ok' : ''}"></i>`).join('')}</div>
         <p class="mms-kicker" style="color:var(--mms-ink-2)">${n === 3 ? 'Three stars' : `${need} for ${n ? 'the next star' : 'a star'}`}${DOT}Best ${best}</p></section>
       <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}Go again</button>
