@@ -45,6 +45,9 @@ grep -q "window.SIXES_API = '/api/v1'" "$OUT/sixes/index.html"
 rm -rf "$OUT/sixes/core" "$OUT/sixes/smash" "$OUT/sixes/.vercel" "$OUT/sixes/.vercelignore" "$OUT/sixes/vercel.json"
 mkdir -p "$OUT/sixes/prototype" && cp "$WT/sixes/prototype/replay.js" "$WT/sixes/prototype/config.js" "$WT/sixes/prototype/sim.js" "$OUT/sixes/prototype/"
 
+# Scout's clip and model files get content-hash names, and the games point at them (vercel.json caches them for a year)
+node "$WT/tools/stamp_assets.mjs" "$OUT"
+
 # on the site everything lives on https://mmstudios.games: the hub links by path, and Smash's share and invite links, and both games'
 # link previews (og:url, og:image), name the site and not the games' own vercel.app addresses (those builds keep their own)
 SITE=https://mmstudios.games

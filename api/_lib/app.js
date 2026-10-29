@@ -303,9 +303,12 @@ async function removeFriend(p, cd) {
   return { ok: true };
 }
 
+// health asks the database too (select 1, 2 s at most): a database outage is a 503, which core/mm-studios-infra.js's probe sees
+const dbAnswers = () => { let t; return Promise.race([db.query('select 1'), new Promise((_, no) => { t = setTimeout(() => no(new HttpError(503, 'database_down', 'The database did not answer')), 2000); })]).finally(() => clearTimeout(t)); };
+
 // ---- routing ----
 const ROUTES = [
-  ['GET', /^health$/, async () => ({ ok: true, today: today(), version: Core.VERSION, games: Games.list().map(g => g.id) })],
+  ['GET', /^health$/, async () => { await dbAnswers(); return { ok: true, today: today(), version: Core.VERSION, games: Games.list().map(g => g.id) }; }],
   ['POST', /^players$/, () => newPlayer()],
   ['GET', /^players\/me$/, async (q) => meOut(await auth(q.req, true))],
   ['PATCH', /^players\/me$/, async (q) => { const p = await auth(q.req, true), h = checkHandle(q.body.handle);

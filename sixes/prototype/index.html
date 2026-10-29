@@ -3,7 +3,7 @@
 <script>// the MM Studios infra (core/mm-studios-infra.js) first: lite graphics, the API health probe, the context-loss screen, and the
   // progress of the boot screen below (its bar follows these files; the boot calls MMStudiosInfra.loaded() when the game has started)
   window.MMS_INFRA = { game: 'sixes', loader: { el: 'ss-boot', bar: '#ss-boot .bar i',
-    assets: { 'app3d.bundle.js': 939, 'scout_clips_cricket.mo.glb': 258, 'scout_lod0.glb': 195, 'scout_lod1.glb': 89, 'scout_lod2.glb': 45, 'main.js': 38, 'sim.js': 35, 'config.js': 13, 'audio.bundle.js': 11, 'shotinput.js': 7 } } };
+    assets: { 'app3d.bundle.js': 939, 'scout_clips_cricket.mo.glb': 258, ...(matchMedia('(pointer: coarse)').matches ? {} : { 'scout_lod0.glb': 195 }), 'scout_lod1.glb': 89, 'scout_lod2.glb': 45, 'main.js': 38, 'sim.js': 35, 'config.js': 13, 'audio.bundle.js': 11, 'shotinput.js': 7 } } };
 </script>
 <script src="../../core/mm-studios-infra.js"></script>
 <meta name="description" content="Scout Sixes: a 3D cricket batting game. Pick your shot, time the swing, run between the wickets.">
@@ -19,7 +19,7 @@
      has loaded and run: on a 4G phone that chain was the load). Low priority, so the game's own scripts still come first -->
 <link rel="preload" href="assets/scout/scout_anims.json" as="fetch" crossorigin fetchpriority="low">
 <link rel="preload" href="assets/scout/scout_clips_cricket.mo.glb" as="fetch" crossorigin fetchpriority="low">
-<link rel="preload" href="assets/scout/scout_lod0.glb" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/scout/scout_lod0.glb" as="fetch" crossorigin fetchpriority="low" media="not (pointer: coarse)"><!-- phones use LOD1 for Scout (src/rig.js) -->
 <link rel="preload" href="assets/scout/scout_lod1.glb" as="fetch" crossorigin fetchpriority="low">
 <link rel="preload" href="assets/scout/scout_lod2.glb" as="fetch" crossorigin fetchpriority="low">
 <link rel="stylesheet" href="assets/ui.css">
