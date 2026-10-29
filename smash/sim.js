@@ -241,6 +241,11 @@
       }
       if (short) { pace *= 1.08; if (shot === 'flat') tx = open * aimW * (0.7 + 0.3 * st.aggr); if (r() < st.netRush) approach = true; }
     }
+    // patience: a long rally of slow balls with both players camped deep behind their baselines (two moonballers on clay): a real player
+    // steps in on the next slow one, drives it and follows it to the net, where a volley, a smash or a pass ends the point. The fuzz found
+    // a 222-shot lob rally on clay that never ended (tools/regress/fuzz.mjs smash:chomp:clay:3226443707). The chance grows with the rally
+    const P0 = C.ai.patienceShots; if (P0 && !plan.volley && kind !== 'smash' && S.shots >= P0 && vin < 13 && Math.abs(plan.cy) > K.L - 1 && H.y * H.f < -(K.L - 1)
+      && r() < Math.min(0.8, 0.2 + 0.06 * (S.shots - P0))) { kind = 'flat'; shot = 'attack'; pace = st.pace * 1.1; top = st.top; tx = open * width; ty = f * (K.L - 2.5); elev = null; approach = true; }
     if (plan.volley && kind !== 'smash') { kind = 'volley'; tx = open * width; ty = f * (K.L - 2.4); pace = 0.6 * st.pace; top = -600; }
     const err = gauss(r) * st.timingSd * (1 + 1.5 * diff) / 1000;
     return { kind, tx, ty, pace, top, approach, diff, err, shot, elev };
