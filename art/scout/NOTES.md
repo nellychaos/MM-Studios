@@ -253,6 +253,16 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | Checks | Bat inside the body: `bat_stance`, `take_guard`, `watch_through` 0 frames; cover drive 4 of 40, straight 9 of 40 (as before). The toe is on the ground on every frame of `watch_through` and of `bat_stance` except the taps |
 | For the games | The Sixes kit bat (`smash/kit3d.js` `buildBat`) must use the same 0.68 scale about the grip (and `sweetY` times 0.68), or the toe goes 0.21 m into the ground (Scout scale). `art/kit/KIT.md` section 6 gives the old socket-frame sizes |
 
+### v5.4 (2026-10-29): strokes out of the body
+
+| Change | Why |
+|---|---|
+| `scripts/stroke_check.py` (with `scripts/body_probe.py`): every frame of every clip with a bat or racquet, on the body as the games skin it. Paws: the Sixes stance check's torso model (the heads of handR, handL and hand_R_prop against the hips-spine-chest-neck vertices). Prop: points along the bat or racquet from 0.12 m past the grip to the tip against the whole body; a point inside a paw is the grip. Writes `renders/stroke_check.json` | The Sixes stance check found a paw or the bat inside Scout in `cover_drive`, `straight`, `cut` and `call_no`, on every ball. A full measure found 888 bad frames in 51 clips (527 in the 27 strokes) |
+| `art/scout/stroke_check_test.js` in `npm test`: it reads the check result and fails on a stale result, an unchecked stroke, and any bad frame not in `stroke_check_allow.json`. A listed frame that is clean now also fails, so the list only shrinks | A ratchet: 163 frames in 20 strokes are still to fix (below) |
+| Every batting stroke starts and ends in the guard (`STANCE`): the trigger at frame 2, the pick-up (`BACKLIFT_MID`, now out in front: grip (-0.38, 0.0, 0.66)) at 5. `STROKE_STANCE` (the old close-in pose, its grip 0.16 m inside the chest) is gone. `NET_READY` grip 4 cm further out | Frames 6-7 of almost every batting stroke had the grip socket inside the chest; the pick-up passed the bat through the hips |
+| `scripts/fix_strokes.py`: bakes, measures, and moves the nearest key out (the grip away from the spine, the bat toward the nearest surface, the chest bend less over the paws), or adds a key from the baked pose; a key every 5 frames on a long run; the guard and pick-up keys stay; a pass that makes the bat head more than 1.5 times (or 25 cm per frame squared) jerkier than the stroke was is undone. Results in `scout_clips_tuned.json` | The strokes: 527 bad frames -> 163. Clear: `cut`, `call_no`, `slog`, `smash`, `forehand_low` and the guard clips. Before and after strips: `renders/strokes/<clip>.png` |
+| What is left (163 frames) | Mostly at contact and in the defences: Scout's arms are short and his body is a pear, so with two paws low on the bat the wrists sink into the belly (`bdef` 23, `fdef` 24, `backhand` 16, `glance` 14, `latecut` 13, `backhand_slice` 12, `hook` 10). The fixer stops there: the paws are at full reach and the chest bend is at its floor. These need hand re-authoring per stroke (hands further ahead of the body at contact, a more upright trunk). The other 24 prop clips (runs, reactions, walk-backs) are measured too (361 frames) but not yet in the test |
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

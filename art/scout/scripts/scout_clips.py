@@ -287,7 +287,7 @@ BACKHAND_SLICE = dict(
         k(39, READY),
     ])
 
-NET_READY = dict(READY, crouch=(0.09,), pelvis=(0, 9, 0), trunk=(0, 11, 0), grip=(-0.06, -0.30, 0.70),
+NET_READY = dict(READY, crouch=(0.09,), pelvis=(0, 9, 0), trunk=(0, 11, 0), grip=(-0.06, -0.34, 0.70),   # out of the chest
                  shaft=(0.15, -0.35, 0.92), look=(0.0, -3.0, 0.9))
 VF_C = (-0.42, -0.48, 0.86)
 VF_GRIP, VF_SHAFT = grip_from_contact(VF_C, (-0.70, -0.25, 0.67), 0.48)
@@ -389,14 +389,12 @@ STANCE = dict(footL=(-0.10, -0.17, -80, 0, 0, 0), footR=(-0.10, 0.19, -95, 0, 0,
               grip=STANCE_GRIP, shaft=STANCE_SHAFT, face=(-0.855, -0.476, -0.207), pole=(-0.5, 0.5, -0.6),
               two=(-0.065, 1.0), ftol=(10.0,), freePole=(0.2, -0.6, -0.6), ears=(0, -4, 0, -4))
 
-# The strokes start and end with the paws where they were authored (closer in): moving every stroke key out with the
-# stance made the swings jerk. The game cross-fades from bat_stance into a stroke. A Scout-specific backlift path,
-# clear of his large head, is the open follow-up (scripts/clearance.py reports the frames).
-STROKE_STANCE = dict(STANCE, grip=(-0.16, 0.02, 0.73), shaft=(-0.26, 0.26, -0.93), two=(-0.09, 1.0), ftol=(90.0,))
-# the pick-up at the start of the backlift: the paws rise and the bat comes upright (the stance before 2026-10-25).
-# Straight from the angled stance into the backlift, the arm joints turned the other way and the bat head swung round
-# behind Scout's back (the drives start from STANCE)
-BACKLIFT_MID = dict(grip=(-0.31, 0.04, 0.74), shaft=(-0.05, 0.20, -0.98), face=(0.0, -1.0, 0.0), ftol=(90.0,))
+# Every batting stroke starts and ends in the guard (STANCE): the trigger at frame 2, the pick-up (BACKLIFT_MID) at 5.
+# The keys that stroke_check.py found inside the body are moved out by scripts/fix_strokes.py (scout_clips_tuned.json).
+# the pick-up at the start of the backlift: the paws rise out in front and the bat comes nearly upright, a little to
+# the off side. Straight from the guard into the backlift, the arm joints turned the other way and the bat head swung
+# round behind Scout's back; with the paws closer in (0.31 out, 0.74 up), the bat passed through his hips (2026-10-29)
+BACKLIFT_MID = dict(grip=(-0.38, 0.0, 0.66), shaft=(-0.2, 0.25, -0.95), face=(0.0, -1.0, 0.0), ftol=(90.0,))
 
 BAT_STANCE = dict(
     name='bat_stance', sport='cricket', frames=48, loop=True, face='focus', prop='bat',
@@ -463,8 +461,9 @@ FORWARD_DEFENCE = dict(
           'soft hands), the bat face to the pitch. Held, then back to the guard.',
     chain=dict(window=(14, 24), lead=dict(pelvis=1.0, trunk=0.5)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, BACKLIFT, pelvis=(-92, 13, 0), look=(-0.1, -6.0, 0.6)),
         k(15, footL=(-0.15, -0.28, -62, 0, 0.05, 0), w=(0.55,), crouch=(0.11,),
           grip=(-0.12, -0.12, 0.80), shaft=(-0.15, 0.80, 0.30), face=(-0.95, -0.1, 0.25), look=(-0.2, -2.0, 0.3)),
@@ -476,9 +475,9 @@ FORWARD_DEFENCE = dict(
           face=(0.0, -0.96, -0.28), pole=(-0.5, 0.4, -0.7)),
         k(27, w=(0.27,), crouch=(0.15,), grip=(-0.13, -0.56, 0.63), shaft=(0.0, 0.26, -0.97), face=(0.0, -0.96, -0.26),
           look=(-0.13, -0.50, 0.10)),
-        k(31, STROKE_STANCE, footL=(-0.13, -0.24, -70, 0, 0.03, 0), footR=(-0.11, 0.19, -95, 0, 0, 0), w=(0.45,),
+        k(31, STANCE, footL=(-0.13, -0.24, -70, 0, 0.03, 0), footR=(-0.11, 0.19, -95, 0, 0, 0), w=(0.45,),
           crouch=(0.10,), grip=(-0.15, -0.12, 0.72), shaft=(-0.22, 0.24, -0.94)),
-        k(35, STROKE_STANCE),
+        k(35, STANCE),
     ])
 
 BD_C = (-0.14, -0.06, 0.24)
@@ -491,8 +490,9 @@ BACK_DEFENCE = dict(
           'the back pad, handle ahead of the blade, soft hands. Held, then back to the guard.',
     chain=dict(window=(12, 24), lead=dict(pelvis=1.0, trunk=0.5)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, BACKLIFT, footR=(-0.17, 0.26, -100, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
           look=(-0.1, -6.0, 0.7)),
         k(15, BACK_ACROSS, grip=(-0.14, -0.04, 0.84), shaft=(-0.12, 0.80, 0.35), face=(-0.95, -0.1, 0.2),
@@ -503,9 +503,9 @@ BACK_DEFENCE = dict(
           grip=BD_GRIP, shaft=BD_SHAFT, face=(0.0, -0.97, -0.26), pole=(-0.5, 0.4, -0.7)),
         k(27, BACK_ACROSS, grip=(-0.14, -0.20, 0.71), shaft=(0.0, 0.24, -0.97), face=(0.0, -0.97, -0.24),
           look=(-0.14, -0.10, 0.15)),
-        k(31, STROKE_STANCE, footR=(-0.14, 0.24, -98, 0, 0, 0), footL=(-0.12, -0.10, -78, 0, 0, 0), w=(0.55,),
+        k(31, STANCE, footR=(-0.14, 0.24, -98, 0, 0, 0), footL=(-0.12, -0.10, -78, 0, 0, 0), w=(0.55,),
           crouch=(0.08,), grip=(-0.15, -0.02, 0.73), shaft=(-0.22, 0.25, -0.94)),
-        k(35, STROKE_STANCE),
+        k(35, STANCE),
     ])
 
 SD_C = (-0.20, -0.58, 0.13)
@@ -550,8 +550,9 @@ ON_DRIVE = dict(
           'toward mid-on, the top hand stays in control, finish high over the left shoulder.',
     chain=dict(window=(14, 28), lead=dict(pelvis=2.5, trunk=1.0)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(11, HIGH_LIFT, pelvis=(-94, 12, -2), trunk=(10, 12, -4), look=(-0.05, -6.0, 0.6)),
         k(15, footL=(-0.09, -0.28, -45, 0, 0.05, 0), w=(0.6,), crouch=(0.10,),
           grip=(-0.05, 0.06, 0.94), shaft=(-0.10, 0.40, 0.91), face=(-0.95, 0.0, 0.2), look=(-0.1, -1.5, 0.3)),
@@ -579,8 +580,9 @@ FLICK = dict(
           'a short, low wristy follow-through around to the leg side.',
     chain=dict(window=(14, 26), lead=dict(pelvis=1.5, trunk=0.5)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, BACKLIFT, pelvis=(-92, 13, 0), look=(0.0, -6.0, 0.5)),
         k(15, footL=(-0.10, -0.27, -50, 0, 0.05, 0), w=(0.55,), crouch=(0.11,),
           grip=(-0.10, -0.08, 0.80), shaft=(-0.10, 0.30, 0.95), face=(-0.95, -0.1, 0.25), look=(0.0, -2.0, 0.3)),
@@ -608,8 +610,9 @@ LEG_GLANCE = dict(
           'ball runs off the face behind square. Almost no follow-through.',
     chain=dict(window=(12, 22), lead=dict(pelvis=1.0, trunk=0.5)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, BACKLIFT, footR=(-0.14, 0.25, -98, 0, 0, 0), w=(0.68,), crouch=(0.07,), look=(0.05, -6.0, 0.7)),
         k(15, footR=(-0.15, 0.26, -98, 0, 0, 0), footL=(-0.08, -0.05, -70, 0, 0, 0), w=(0.72,), crouch=(0.06,),
           pelvis=(-86, 9, 0), trunk=(4, 12, 0), grip=(-0.10, -0.04, 0.82), shaft=(-0.05, 0.25, 0.97),
@@ -619,9 +622,9 @@ LEG_GLANCE = dict(
           face=(0.75, 0.0, 0.0), pole=(-0.4, 0.4, -0.7)),
         k(25, w=(0.72,), crouch=(0.07,), pelvis=(-76, 9, 0), trunk=(-8, 15, 0), grip=(0.03, -0.22, 0.70),
           shaft=(0.25, 0.30, -0.92), face=(0.80, -0.20, 0.20), look=(0.6, 1.0, 0.2)),
-        k(29, STROKE_STANCE, footR=(-0.13, 0.23, -97, 0, 0, 0), footL=(-0.10, -0.12, -76, 0, 0, 0), w=(0.56,),
+        k(29, STANCE, footR=(-0.13, 0.23, -97, 0, 0, 0), footL=(-0.10, -0.12, -76, 0, 0, 0), w=(0.56,),
           crouch=(0.08,), grip=(-0.14, -0.02, 0.73), shaft=(-0.20, 0.25, -0.95)),
-        k(33, STROKE_STANCE),
+        k(33, STANCE),
     ])
 
 PU_C = (-0.18, -0.12, 0.27)
@@ -633,8 +636,9 @@ BACK_FOOT_PUNCH = dict(
           'front elbow, a vertical bat punched through the line toward cover with a short, checked follow-through.',
     chain=dict(window=(13, 26), lead=dict(pelvis=1.5, trunk=0.5)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, HIGH_LIFT, footR=(-0.17, 0.26, -100, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
           look=(-0.1, -6.0, 0.7)),
         k(16, BACK_ACROSS, grip=(-0.12, 0.0, 0.92), shaft=(-0.10, 0.35, 0.93), face=(-0.95, -0.1, 0.2),
@@ -664,8 +668,9 @@ SQUARE_CUT = dict(
           'the wrists roll over to keep the ball down, the follow-through finishes across the front of the body.',
     chain=dict(window=(12, 26), lead=dict(pelvis=1.5, trunk=1.0)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, HIGH_LIFT, footR=(-0.18, 0.26, -102, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-96, 10, 0),
           look=(-0.4, -6.0, 0.7)),
         k(15, BACK_ACROSS, footR=(-0.22, 0.25, -110, 0, 0, 0), grip=(-0.10, 0.06, 1.00),
@@ -695,8 +700,9 @@ LATE_CUT = dict(
           'no follow-through.',
     chain=dict(window=(12, 24), lead=dict(pelvis=1.0, trunk=0.5)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, BACKLIFT, footR=(-0.18, 0.26, -102, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-96, 10, 0),
           look=(-0.4, -6.0, 0.7)),
         k(15, BACK_ACROSS, footR=(-0.22, 0.27, -112, 0, 0, 0), grip=(-0.12, 0.04, 0.92),
@@ -727,8 +733,9 @@ PULL = dict(
           'foot, the bat wraps round over the left shoulder.',
     chain=dict(window=(12, 26), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, HIGH_LIFT, footR=(-0.15, 0.26, -98, 0, 0, 0), w=(0.70,), crouch=(0.07,), pelvis=(-95, 10, 0),
           look=(-0.1, -6.0, 1.0)),
         k(15, footR=(-0.14, 0.27, -70, 0, 0, 0), footL=(0.08, 0.02, -30, 0, 0.04, 0), w=(0.70,), crouch=(0.06,),
@@ -759,8 +766,9 @@ HOOK = dict(
           'over the left shoulder.',
     chain=dict(window=(12, 27), lead=dict(pelvis=2.0, trunk=1.0)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, HIGH_LIFT, footR=(-0.18, 0.27, -100, 0, 0, 0), w=(0.72,), crouch=(0.06,), pelvis=(-95, 10, 0),
           look=(-0.1, -6.0, 1.3)),
         k(15, footR=(-0.18, 0.28, -70, 0, 0, 0), footL=(0.04, 0.04, -35, 0, 0.04, 0), w=(0.74,), crouch=(0.05,),
@@ -791,8 +799,9 @@ SLOG = dict(
           'shoulder.',
     chain=dict(window=(16, 30), lead=dict(pelvis=3.0, trunk=1.5)),
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(12, grip=(-0.04, 0.12, 1.02), shaft=(-0.10, 0.60, 0.79), face=(-0.95, 0.0, 0.2), pole=(-0.6, 0.3, -0.4),
           pelvis=(-98, 10, -2), trunk=(14, 10, -4), look=(-0.1, -6.0, 0.6), w=(0.58,)),
         k(17, footL=(0.02, -0.28, -30, 0, 0.06, 0), w=(0.6,), crouch=(0.10,),
@@ -819,8 +828,9 @@ LEAVE = dict(
           'then the bat comes down and back to the guard. No contact: events.ball_passes is the frame the ball '
           'passes the bat.',
     keys=[
-        k(0, STROKE_STANCE),
-        k(4, STROKE_STANCE, **TRIGGER),
+        k(0, STANCE),
+        k(2, STANCE, **TRIGGER),
+        k(5, BACKLIFT_MID),
         k(10, BACKLIFT, footL=(-0.13, -0.26, -70, 0, 0.04, 0), w=(0.5,), crouch=(0.10,),
           look=(-0.25, -3.0, 0.6)),
         k(14, footL=(-0.15, -0.31, -68, 0, 0, 0), w=(0.36,), crouch=(0.12,), offset=(-0.01, -0.04),
@@ -834,7 +844,7 @@ LEAVE = dict(
         k(28, footL=(-0.13, -0.24, -72, 0, 0.03, 0), w=(0.45,), crouch=(0.10,), offset=(0.0, -0.02),
           grip=(-0.10, 0.06, 0.92), shaft=(-0.20, 0.45, 0.87), face=(-0.95, -0.1, 0.25), look=(-0.1, -3.0, 0.7)),
         k(33, BACKLIFT, footL=(-0.11, -0.19, -76, 0, 0, 0), w=(0.48,), crouch=(0.09,), offset=(0.0, 0.0)),
-        k(39, STROKE_STANCE),
+        k(39, STANCE),
     ])
 
 # ---------------------------------------------------------------------------
