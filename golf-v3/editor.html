@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scout Swing hole editor</title>
+<style>body{margin:0;display:flex;height:100vh;font:13px system-ui;background:#16130f;color:#eee}#l{flex:1;overflow:auto;position:relative}#r{width:420px;display:flex;flex-direction:column;gap:6px;padding:8px;box-sizing:border-box}
+textarea{flex:1;background:#0d0b09;color:#dfe;font:12px ui-monospace,monospace;border:1px solid #333}button,select{font:inherit;padding:6px 10px}pre{margin:0;white-space:pre-wrap;max-height:160px;overflow:auto;background:#0d0b09;padding:6px}#k{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.7);padding:6px;border-radius:6px}</style></head><body>
+<div id="l"><canvas id="c"></canvas><div id="k"></div></div>
+<div id="r"><div><select id="sel"></select> <button id="apply">Apply JSON</button> <button id="solve">Run solver (4 days)</button> <button id="copy">Copy JSON</button></div>
+<textarea id="js" spellcheck="false"></textarea><pre id="out">Hover the map for height, slope and surface. Edit the JSON and press Apply. Copy it back into holes.js.</pre></div>
+<script src="sim.js"></script><script src="holes.js"></script><script src="rules.js"></script><script src="solver.js"></script>
+<script>
+const HO = GolfHoles, COL = { tee: '#7CC060', fairway: '#5DA145', semi: '#4C8E3A', rough: '#3A7431', fescue: '#B9AC66', fringe: '#7BB85B', green: '#8FD46E', bunker: '#EADBA8', pot: '#D3BE85', waste: '#C6B48A', path: '#A8A296', water: '#2F6F8F', ob: '#26311F' };
+const sel = document.getElementById('sel'), cv = document.getElementById('c'), cx = cv.getContext('2d'), js = document.getElementById('js'), out = document.getElementById('out'); let H, S = 2;
+HO.SPECS.forEach(s => sel.add(new Option(`${s.name} (par ${s.par})`, s.id)));
+document.getElementById('k').innerHTML = Object.entries(COL).map(([k, v]) => `<span style="display:inline-block;width:10px;height:10px;background:${v}"></span> ${k}`).join(' &nbsp;');
+function load(spec) { H = HO.build(spec); js.value = JSON.stringify(spec, null, 1); draw(); }
+function draw() { const [X0, X1, Y0, Y1] = H.bounds; cv.width = (X1 - X0 + 20) * S; cv.height = (Y1 - Y0 + 20) * S; const img = cx.createImageData(cv.width, cv.height), d = img.data;
+  for (let py = 0; py < cv.height; py++) for (let px = 0; px < cv.width; px++) { const x = X0 - 10 + px / S, y = Y1 + 10 - py / S, s = H.surf(x, y), c = COL[s] || '#000', z = H.h(x, y), sh = 1 + Math.max(-.3, Math.min(.3, (H.h(x + 1, y + 1) - z) * -3));
+    const k = (py * cv.width + px) * 4; d[k] = parseInt(c.slice(1, 3), 16) * sh; d[k + 1] = parseInt(c.slice(3, 5), 16) * sh; d[k + 2] = parseInt(c.slice(5, 7), 16) * sh; d[k + 3] = 255; }
+  cx.putImageData(img, 0, 0); const P = (x, y) => [(x - X0 + 10) * S, (Y1 + 10 - y) * S];
+  cx.fillStyle = '#2d4a24'; for (const t of H.trees) { const [a, b] = P(t[0], t[1]); cx.beginPath(); cx.arc(a, b, t[2] * S, 0, 7); cx.fill(); }
+  cx.fillStyle = '#fff'; let [a, b] = P(...H.tee); cx.fillRect(a - 3, b - 3, 6, 6); [a, b] = P(...H.cup); cx.fillStyle = '#f50'; cx.beginPath(); cx.arc(a, b, 4, 0, 7); cx.fill(); }
+cv.onmousemove = e => { const [X0, , , Y1] = H.bounds, x = X0 - 10 + e.offsetX / S, y = Y1 + 10 - e.offsetY / S, g = H.grad(x, y);
+  out.textContent = `x ${x.toFixed(1)} y ${y.toFixed(1)} · ${H.surf(x, y)} · height ${H.h(x, y).toFixed(2)} m · slope ${(Math.hypot(...g) * 100).toFixed(1)}% · ${Math.round(Math.hypot(H.cup[0] - x, H.cup[1] - y))} m to the cup`; };
+sel.onchange = () => load(JSON.parse(JSON.stringify(HO.SPECS.find(s => s.id === sel.value))));
+document.getElementById('apply').onclick = () => { try { load(JSON.parse(js.value)); } catch (e) { out.textContent = 'JSON error: ' + e.message; } };
+document.getElementById('copy').onclick = () => navigator.clipboard.writeText(js.value);
+document.getElementById('solve').onclick = () => { out.textContent = 'Solving...'; setTimeout(() => { const spec = JSON.parse(js.value); HO.setSpec(spec);
+  const r = []; for (const k of ['2026-10-26', '2026-10-28', '2026-10-31', '2026-11-02']) r.push(GolfSolver.playHole(GolfRules.round(k), spec.id + '', 'full', 1, 1).strokes);
+  out.textContent = `Solver (full shaping, 4 days): ${r.join(' ')} · average ${(r.reduce((a, b) => a + b) / r.length).toFixed(2)} for par ${spec.par}.`; }, 30); };
+sel.onchange();
+</script></body></html>

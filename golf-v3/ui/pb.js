@@ -1,0 +1,24 @@
+// Scout Swing personal bests, local only (social and server bests are on hold).
+// Key: the hole id plus a fingerprint of its layout (holes.js spec without name, note and the build caches ending in _), so a redesigned hole starts fresh
+// while a rename keeps its best. Main bests come from Daily and Free play; Practice (Range) hole-outs are kept apart in their own field.
+(function () {
+  const KEY = 'ss.pb.v1', ls = localStorage;
+  const load = () => { try { return JSON.parse(ls.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  let DB = load(); const save = () => { try { ls.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
+  const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
+  const fpCache = {};
+  const spec = id => (window.GolfHoles && GolfHoles.SPECS.find(s => s.id === id)) || null;
+  const fp = id => { const s = spec(id); if (!s) return id; const raw = JSON.stringify(s, (k, v) => k === 'name' || k === 'note' || /_$/.test(k) ? undefined : v); return fpCache[raw] || (fpCache[raw] = id + '@' + fnv(raw)); };
+  const COURSEKEY = ids => 'course:' + ids.map(fp).join(',');
+  const API = {
+    // a hole-out: returns 'pb' for a new best, 'first' for the first card on it, '' otherwise. Picked-up holes do not count.
+    hole(id, strokes, mode) { if (!(strokes > 0)) return ''; const k = fp(id), r = DB[k] || (DB[k] = {}), f = mode === 'practice' ? 'p' : 'b', was = r[f];
+      r.n = (r.n || 0) + (mode === 'practice' ? 0 : 1); if (was == null || strokes < was) { r[f] = strokes; r.at = Date.now(); save(); return was == null ? 'first' : 'pb'; } save(); return ''; },
+    best: id => { const r = DB[fp(id)]; return r && r.b != null ? r.b : null; },
+    range: id => { const r = DB[fp(id)]; return r && r.p != null ? r.p : null; },
+    // a full nine on one course: the best round total for that exact set of holes
+    round(ids, total) { const k = COURSEKEY(ids), was = DB[k]; if (was == null || total < was) { DB[k] = total; save(); return was == null ? 'first' : 'pb'; } return ''; },
+    roundBest: ids => { const v = DB[COURSEKEY(ids)]; return v == null ? null : v; },
+    reset() { DB = {}; save(); }, fp };
+  window.SSPB = API;
+})();
