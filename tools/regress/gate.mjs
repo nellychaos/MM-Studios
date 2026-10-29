@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+// The regression gate (REGRESSION.md): every check that must pass before a push to main (a production deploy) or a CLI deploy.
+// `npm run gate`. The steps run one after another (one headless Chrome at a time; each tool starts and kills its own Chrome and
+// server on free ports), every step runs even after a failure, and the summary lists what failed with the command to run it alone.
+//   npm run gate                      all steps (about 20 minutes on a quiet machine)
+//   npm run gate -- --skip perf,game  leave steps out (names below); --only <names> runs just those
+// The site step builds the committed HEAD (tools/build_site.sh in a clean worktree), so commit before the gate. The other steps
+// read this checkout. Logs: <tmp>/mms-gate-<time>/<step>.log
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '../mechanics/cdp.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1].split(',') : null; };
+const ONLY = opt('only'), SKIP = opt('skip') || [], LOGS = fs.mkdtempSync(path.join(os.tmpdir(), 'mms-gate-'));
+const BUILDTOOLS = path.join(os.homedir(), 'MM Studios/buildtools/node_modules');
+const NODE_PATH = fs.existsSync(path.join(ROOT, 'node_modules/esbuild')) ? path.join(ROOT, 'node_modules') : BUILDTOOLS;
+
+// name, what it locks, and the command (cmd(url) when it needs the repo served: a static server on a free port for that step only)
+const STEPS = [
+  { name: 'unit', what: 'npm test: core conformance, progression, API, replays, audio', cmd: ['npm', 'test'] },
+  { name: 'game', what: 'the game suites: Smash test.js (the guided card never covers the server), Sixes test.js and placement.test.mjs (the cast rules)',
+    cmd: ['sh', '-c', 'node smash/test.js && cd sixes/prototype && node test.js && node placement.test.mjs'] },
+  { name: 'bundle', what: 'sixes/prototype/app3d.bundle.js and audio.bundle.js are clean builds of src/', cmd: ['node', 'tools/regress/bundle_fresh.mjs'] },
+  { name: 'site', what: 'the site build of HEAD, then smoke.mjs on its Smash and Sixes (3D ready, no 2D fallback, a ranked daily, no errors)', site: true },
+  { name: 'perf', what: 'perf.mjs --check against tools/perf-budgets.json (needs a quiet machine)', cmd: ['node', 'tools/perf.mjs', '--check'] },
+  { name: 'layout', what: 'webapp_layout.test.mjs: the iOS home-screen app fills the screen (no black bar, nothing stretched)', cmd: ['node', 'tools/webapp_layout.test.mjs'] },
+  { name: 'checks', what: 'checks.mjs: Smash 3D renderer, no UI over the server or the bowler, the Sixes cast on its marks and moving', cmd: ['node', 'tools/regress/checks.mjs'] },
+  { name: 'ghost', what: 'pitch_ghost.mjs --quick: no old rabbit mesh, no stacked shadow (the black circle), nobody on the pitch', serve: true,
+    cmd: url => ['node', 'sixes/prototype/tools/pitch_ghost.mjs', url + '/sixes/prototype/index.html?debug', '--quick'] },
+  { name: 'nonstriker', what: 'live_fixes_check.mjs nonstriker: the non-striker in his ground at the start and end of each ball', serve: true,
+    cmd: url => ['node', 'sixes/prototype/tools/live_fixes_check.mjs', url + '/sixes/prototype/index.html?debug', '--only', 'nonstriker'] },
+  { name: 'camera', what: 'camcheck.mjs --check --real: the batting view at each release and after a four, no 180 degree turn', cmd: ['node', 'tools/mechanics/sixes/camcheck.mjs', '--check', '--real', '--seconds', '90'] }, // --real: a real innings with 4 s after each dead ball (the demo bowls at once, so it never reaches the settle rule),
+  { name: 'baselines', what: 'baselines.mjs: the key frames of both games at 375x812 and 1280x800 against tools/regress/baselines', cmd: ['node', 'tools/regress/baselines.mjs', '--out', path.join(LOGS, 'frames')] }
+];
+
+const run = (name, cmd) => new Promise(res => {
+  const log = fs.createWriteStream(path.join(LOGS, name + '.log')), p = spawn(cmd[0], cmd.slice(1), { cwd: ROOT, env: { ...process.env, NODE_PATH } });
+  let tail = ''; const keep = d => { log.write(d); tail = (tail + d).slice(-4000); };
+  p.stdout.on('data', keep); p.stderr.on('data', keep); p.on('close', code => { log.end(); res({ code, tail }); });
+});
+async function site() {
+  const out = path.join(LOGS, 'site'), b = await run('site-build', ['sh', 'tools/build_site.sh', out]);
+  if (b.code) return b;
+  const srv = await serve(out); try { return await run('site', ['node', 'tools/smoke.mjs', srv.url + '/smash/', srv.url + '/sixes/', '--allow', '/api/v1']); } finally { srv.close(); }
+}
+
+console.log(`MM Studios gate on ${ROOT} (logs in ${LOGS})`);
+const results = [];
+for (const s of STEPS) {
+  if ((ONLY && !ONLY.includes(s.name)) || SKIP.includes(s.name)) continue;
+  const t0 = Date.now(); process.stdout.write(`  ${s.name.padEnd(11)} ${s.what} ... `);
+  const once = async () => { if (s.site) return site(); if (s.serve) { const srv = await serve(ROOT); try { return await run(s.name, s.cmd(srv.url)); } finally { srv.close(); } } return run(s.name, s.cmd); };
+  // a headless Chrome that ended under the step (memory pressure, or another process) is not a result: run the step once more
+  let r = await once(); if (r.code && /Chrome ended during the run|Chrome did not start|chrome did not start|the page crashed/.test(r.tail)) { process.stdout.write('Chrome ended, again ... '); r = await once(); }
+  const secs = Math.round((Date.now() - t0) / 1000); results.push({ ...s, ok: r.code === 0, secs });
+  console.log(`${r.code === 0 ? 'ok' : 'FAIL'} (${secs} s)`);
+  if (r.code !== 0) console.log(r.tail.split('\n').filter(l => /FAIL|Error|error|not ok/.test(l)).slice(-8).map(l => '      ' + l.slice(0, 220)).join('\n') || r.tail.split('\n').slice(-6).map(l => '      ' + l).join('\n'));
+}
+const bad = results.filter(r => !r.ok);
+console.log(`\n${bad.length ? 'GATE FAILED' : 'GATE PASSED'}: ${results.length - bad.length} of ${results.length} steps passed${bad.length ? ': ' + bad.map(r => r.name).join(', ') : ''}. Logs: ${LOGS}`);
+if (bad.some(r => r.name === 'baselines')) console.log(`Frames and diffs: ${path.join(LOGS, 'frames')}. A change you want: look at the diffs, then npm run baselines:update (REGRESSION.md).`);
+process.exit(bad.length ? 1 : 0);
