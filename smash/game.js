@@ -91,6 +91,8 @@
   const drillKeys = Object.keys(C.drills);
   const TIERS = ['practice', 'beginner', 'intermediate', 'advanced', 'elite'];
   const surfName = k => `${C.surfaces[k].label}, ${C.surfaces[k].city}`;
+  // the court's conditions in one line, the last of the Daily card's facts (config.js surfaces blurb; the court picker shows the same line)
+  const courtLine = o => { const facts = o.facts; return Object.assign(o, { facts: T => facts(T).concat(C.surfaces[T.surface].blurb ? [{ icon: 'court', text: C.surfaces[T.surface].blurb }] : []) }); };
   const fmtName = k => C.formats[k].label.replace(/ \(.*\)$/, '');
   const helperKey = () => G.sel.guides || C.tiers[C.opponents[G.sel.opp].tier].guides;
   // the helper levels: what each one does, and which board a daily played at it goes on
@@ -168,7 +170,7 @@
     $('menu').classList.add('hide'); $('hudb').classList.add('on'); G.paused = false; toastLift(true); }
   function refreshTitle() {
     const go = name => () => showScreen(name), nt = TUT.titleCard(mstore.history(30).length); // the guided first match, until it is done or the player has 3 dailies
-    UI.title($('titleMount'), { game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' }, cta: 'Play',
+    UI.title($('titleMount'), courtLine({ game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' }, cta: 'Play',
       seed: T => seedOf(T.opp),
       facts: T => { const s = C.surfaces[T.surface], f = C.formats[C.daily.format]; return [{ swatch: s.court, text: surfName(T.surface) }, { icon: 'flag', text: f.tiebreakOnly ? `First to ${f.tbTo}` : fmtName(C.daily.format) }]; },
       onPlay: startDaily, onReplay: startDaily, onBoard: go('board'),
@@ -178,7 +180,7 @@
         slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); G.dhFocus = performance.now(); refill(refreshTitle); }); rove(slot);
         // the core title redraws again when the server answers; keep the keyboard focus on the helper picker through that redraw
         if (performance.now() - (G.dhFocus || -1e9) < 3000 && document.activeElement === document.body) { const t = slot.querySelector('[aria-checked=true]'); if (t) setTimeout(() => t.focus({ preventScroll: true })); } },
-      newTo: nt && { title: nt.title ? 'Carry on your first match' : 'Your first match', text: nt.title ? nt.text.replace(/\.$/, '') : '2 min, guided', onClick: nt.onClick } });
+      newTo: nt && { title: nt.title ? 'Carry on your first match' : 'Your first match', text: nt.title ? nt.text.replace(/\.$/, '') : '2 min, guided', onClick: nt.onClick } }));
     awards(PROG.check('title', progCtx())); // a daily streak or drill stars can unlock things between visits
   }
   function fillBoard() {

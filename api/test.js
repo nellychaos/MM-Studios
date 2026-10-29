@@ -119,7 +119,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
     const bv = await V.social.board('smash', { division: rv.division }); ok(bv.rows.some(r => r.name === 'Replayed' && r.verified), 'the board marks the verified row');
     const X = device(); await X.identity.ensure(); await X.identity.setHandle('Edited');
     const SX = M.serverStore({ game: 'smash', conn: X }); await SX.start(T); await back(X.identity.player().id, 10);
-    const forged = JSON.parse(JSON.stringify(honest.rec)); forged.won = true; forged.score = [7, Math.min(5, honest.rec.score[1])]; forged.log = forged.score[0] === 7 ? [...Array(forged.score[1]).fill(1), ...Array(7).fill(0)] : forged.log;
+    const forged = JSON.parse(JSON.stringify(honest.rec)), o = honest.rec.score[1]; forged.won = true; forged.score = [7, honest.rec.won && o <= 5 ? (o ? o - 1 : 1) : Math.min(5, o)]; // never the honest score (an honest 7-0 was forged as 7-0) forged.log = forged.score[0] === 7 ? [...Array(forged.score[1]).fill(1), ...Array(7).fill(0)] : forged.log;
     await SX.save(forged, { inputs: honest.inputs }); const rx = await SX.result(T);
     const rowX = await db.one('select status, checks from attempts where player_id = $1', [X.identity.player().id]);
     ok(rx.status === 'flagged' && rowX.checks.problems.some(p => /does not match the replay/.test(p)), 'an edited score with a real log is flagged: ' + rowX.checks.problems.find(p => /replay/.test(p)));
