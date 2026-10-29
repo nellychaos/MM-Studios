@@ -42,7 +42,7 @@
   const ranked = () => G.cur.mode === 'daily' && !!G.cur.daily && !G.cur.daily.practice; // no slow motion, demo bots or debug panel
   // progression (PROGRESSION.md, progress.js): the Jumbo Ears Tour, achievements and Scout's locker, in the core progress store
   // (mms.progress.smash). Looks only: nothing here reaches the sim, and it never calls the daily store.
-  const PR = window.SmashProgress, PROG = PR.open(window.MMStudiosProgress);
+  const PR = window.SmashProgress, PROG = PR.open(window.MMStudiosProgress, { opponents: Object.keys(C.opponents) });
   G.scoutKit = PR.scoutKit(PROG);
   G.touch = false;
   G.r3 = store('sm_r3') !== '0' && !url.has('2d'); // 3D world when the renderer is ready; the 2D greybox otherwise
@@ -170,7 +170,7 @@
     const go = name => () => showScreen(name), nt = TUT.titleCard(mstore.history(30).length); // the guided first match, until it is done or the player has 3 dailies
     UI.title($('titleMount'), { game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' }, cta: 'Play',
       seed: T => seedOf(T.opp),
-      facts: T => { const s = C.surfaces[T.surface], f = C.formats[C.daily.format]; return [{ swatch: s.court, text: surfName(T.surface) }, { icon: 'flag', text: f.tiebreakOnly ? `First to ${f.tbTo}` : fmtName(C.daily.format) }]; },
+      facts: T => { const s = C.surfaces[T.surface], R = T.rule; return [{ swatch: s.court, text: surfName(T.surface) }, { icon: 'flag', text: R.id === 'standard' ? R.text : `${R.name}, ${R.text[0].toLowerCase()}${R.text.slice(1)}` }]; }, // the day's rule (core/games.js ruleOf, DEPTH.md)
       onPlay: startDaily, onReplay: startDaily, onBoard: go('board'),
       inCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits in the daily card
         const cur = G.sel.guides || DAILY_HELPER, pro = cur === 'advanced' || cur === 'elite';
@@ -193,7 +193,7 @@
     if (!G.S || G.attract || G.over || G.resultShown || G.pauseSheet) return;
     G.paused = true; $('menu').classList.add('hide'); $('hudb').classList.remove('on'); TUT.layout(0, 0, 0, false);
     const M = G.match, L = M && Sc.label(M, ['Scout', oppName()]), isRanked = ranked();
-    const where = G.guided ? 'First match' : G.drillId ? `${drillName(G.drillId)}${DOT}ball ${Math.min(G.drill.n + 1, C.drillBalls)} of ${C.drillBalls}` : G.practice ? 'Free practice' : G.cur.mode === 'daily' ? (isRanked ? 'Ranked' : 'Practice') : G.cur.tour ? tourStop(G.cur.tour).name : fmtName(G.cur.format);
+    const where = G.guided ? 'First match' : G.drillId ? `${drillName(G.drillId)}${DOT}ball ${Math.min(G.drill.n + 1, C.drillBalls)} of ${C.drillBalls}` : G.practice ? 'Free practice' : G.cur.mode === 'daily' ? (isRanked ? 'Ranked' : 'Practice') : G.cur.tour ? tourStop(G.cur.tour).name : G.cur.event ? G.cur.event.name : fmtName(G.cur.format);
     const score = M ? (M.fmt.tiebreakOnly ? `${M.points[0]}-${M.points[1]}` : [...M.sets.map(s => s.join('-')), `${L.games[0]}-${L.games[1]}`].join(' ')) : '';
     G.pauseSheet = UI.sheet({ title: 'Paused', onClose: v => { G.pauseSheet = null; if (v !== 'nav' && v !== 'quit') hideMenu(); }, body: (b, close) => {
       b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(where)}${score ? DOT + esc(score) : ''}</p>
@@ -217,7 +217,8 @@
     const R = C.racquets[G.sel.racquet], St = C.strings[G.sel.strings], O = C.opponents[G.sel.opp];
     m.innerHTML = '';
     m.append(UI.appbar({ title: 'Practice', right: `<span class="mms-kicker">${earned} of ${drillKeys.length * 3} stars</span>` }));
-    m.insertAdjacentHTML('beforeend', `${UI.rows([{ icon: 'trophy', title: PR.TOUR, value: tourValue(), attrs: 'data-tour' }])}<p class="mms-sect">Match</p>
+    const EV = MMG.event('smash');
+    m.insertAdjacentHTML('beforeend', `${UI.rows([{ icon: 'trophy', title: PR.TOUR, value: tourValue(), attrs: 'data-tour' }, EV ? { icon: 'today', title: EV.name, value: eventValue(EV), attrs: 'data-event' } : null])}<p class="mms-sect">Match</p>
       <div class="mms-cards" role="radiogroup" aria-label="Opponent">${DRAW.slice().reverse().map(([k, o]) => `<button class="mms-card" role="radio" aria-checked="${k === G.sel.opp}" data-opp="${k}" aria-label="${esc(o.name)}, ${esc(C.tiers[o.tier].label)}, ${esc(o.style)}"><span class="mms-card__k" aria-hidden="true">${seedOf(k)}</span><b>${esc(o.name)}</b><span>${esc(o.style)}</span>${UI.bars(TIERS.indexOf(o.tier))}</button>`).join('')}</div>${castLine(O) ? `<p class="sm-cast">\u201C${esc(castLine(O))}\u201D</p>` : ''}
       ${UI.rows([{ icon: 'court', title: surfName(G.sel.surface), value: '', attrs: 'data-pick="surface" aria-label="Court: ' + esc(surfName(G.sel.surface)) + '"' },
         { icon: 'flag', title: fmtName(G.sel.format), value: fmtNote(C.formats[G.sel.format]).replace(/\.$/, ''), attrs: 'data-pick="format"' },
@@ -233,9 +234,10 @@
     m.querySelector('[data-pick="surface"]').onclick = () => UI.picker({ title: 'Court', value: G.sel.surface, onPick: v => { saveSel('surface', v); refill(fillPractice); },
       items: Object.entries(C.surfaces).map(([k, s]) => ({ id: k, title: s.label, meta: s.city, desc: s.blurb, html: `<span class="sm-swatch" aria-hidden="true" style="background:${s.court}"></span>` })) });
     m.querySelector('[data-pick="format"]').onclick = () => UI.picker({ title: 'Format', value: G.sel.format, onPick: v => { saveSel('format', v); refill(fillPractice); },
-      items: Object.entries(C.formats).map(([k, f]) => ({ id: k, title: fmtName(k), meta: fmtNote(f) })) });
+      items: Object.entries(C.formats).filter(([, f]) => !f.dailyOnly).map(([k, f]) => ({ id: k, title: fmtName(k), meta: fmtNote(f) })) }); // tb5 and tb10 are for the daily rules and the events
     m.querySelector('[data-pick="kit"]').onclick = () => kitSheet();
     m.querySelector('[data-tour]').onclick = () => openTour('tour');
+    if (EV) m.querySelector('[data-event]').onclick = () => eventSheet(EV);
     rove(m);
   }
   // the kit: the racquet picture and its numbers, the racquet, the strings and the tension. Your kit plays the daily too
@@ -368,11 +370,48 @@
     awards(PROG.check('match', Object.assign(m, progCtx())), quiet);
     if (ranked()) awards(PROG.check('daily', progCtx()), quiet);
     const stop = G.cur.tour && tourStop(G.cur.tour);
+    const E = G.cur.event;
+    if (E) { const g = MMG.get('smash'), er = { won: m.won, margin: m.ptsFor - m.ptsAgainst, stats: rec.stats, scoreText: m.score }, x = PR.eventOver(PROG, E, g.eventRank(er), m.won);
+      G.eventRes = Object.assign({ e: E, summary: g.eventSummary(er) }, x); awards(x.list, quiet); if (x.best) store('sm_event_best', JSON.stringify({ week: E.week, summary: G.eventRes.summary })); }
     if (stop) { const r = PROG.recordStop(stop.id, PR.stopResult(stop, m)); G.tourRes = Object.assign({ stop, m, season: PROG.season() }, r);
       awards(PROG.check('stop', Object.assign({ champion: r.champion, season: PROG.season() }, progCtx())), quiet); }
   }
   // a tour match is a normal match with the stop's opponent, court and format, and the player's own kit and helper
   function startTour(stop) { startMatch({ mode: 'match', opp: stop.opp, surface: stop.surface, format: PR.formatFor(stop, PROG.season()), tour: stop.id }); }
+  // ---------- the weekly event (core/games.js events, DEPTH.md): one challenge a week, as often as you like; the best result counts ----------
+  const eventBestText = E => { if (!PR.eventBest(PROG, E)) return ''; try { const b = JSON.parse(store('sm_event_best') || 'null'); return b && b.week === E.week ? b.summary : 'Played'; } catch (e) { return 'Played'; } };
+  const daysLeft = E => Math.max(0, Math.round((Date.parse(E.ends) - Date.parse(today())) / 864e5));
+  const eventValue = E => eventBestText(E) || (daysLeft(E) ? `${plural(daysLeft(E) + 1, 'day')} left` : 'Last day');
+  function startEvent(E) { startMatch({ mode: 'match', opp: E.opp, surface: E.surface, format: E.format, start: E.start, event: E }); }
+  function eventSheet(E) {
+    const o = C.opponents[E.opp], U = PR.UNLOCKS.find(u => u.id === E.reward), have = U && PROG.unlocked(U.id);
+    UI.sheet({ title: E.name, body: (b, close) => {
+      b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">This week${DOT}${daysLeft(E) ? plural(daysLeft(E) + 1, 'day') + ' left' : 'last day'}</p>
+        ${castLine(o) ? `<p class="sm-cast">\u201C${esc(castLine(o))}\u201D</p>` : ''}
+        ${UI.rows([{ icon: 'you', title: o.name, value: seedOf(E.opp) }, { icon: 'court', title: surfName(E.surface) }, { icon: 'flag', title: fmtName(E.format), value: E.start ? `From ${E.start.join('-')} down` : '' },
+          { icon: 'star', title: 'Your best', value: eventBestText(E) || 'Not played' }, U ? { icon: 'trophy', title: U.name, value: have ? 'Yours' : 'Win it' } : null])}
+        <button class="mms-cta" data-go>${UI.icon('play')}Walk on court</button>`;
+      b.querySelector('[data-go]').onclick = () => { close('nav'); startEvent(E); };
+    } });
+  }
+  // an event attempt: the verdict, the scorebug, the week's best, the reward when it is new. Play again is the one orange action
+  function showEventResult(r) {
+    const X = G.eventRes, E = X.e, U = PR.UNLOCKS.find(u => u.id === E.reward);
+    const line = X.best ? (X.prev ? 'A new best this week.' : 'Your first go this week.') : `Your best this week: ${eventBestText(E)}.`;
+    $('resultMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
+      <div class="mms-res__hd"><p class="mms-kicker">This week${DOT}${esc(E.name)}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
+      <section aria-live="polite" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${r.won ? 'Won' : 'Lost'}</h1><div data-panel></div>
+        <p class="mms-sr">Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.</p>
+        <p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(line)}${U && !PROG.unlocked(U.id) ? ` Win it to keep ${esc(U.name)}.` : ''}</p></section>
+      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}Play again</button>
+        <div class="mms-duo">${UI.qb('Practice', 'practice', 'data-setup')}${UI.qb('Stats', 'boards', 'data-stats')}</div></div></div>`;
+    const col = $('resultMount').firstElementChild; col.querySelector('[data-panel]').append(scorePanel(r)); earnedRows(col);
+    col.querySelector('[data-again]').onclick = () => startEvent(E);
+    col.querySelector('[data-setup]').onclick = () => { toTitle(); showScreen('practice'); };
+    col.querySelector('[data-home]').onclick = () => toTitle();
+    col.querySelector('[data-stats]').onclick = () => { toTitle(); showScreen('stats'); };
+    showScreen('result'); col.querySelector('[data-again]').focus({ preventScroll: true });
+  }
   const tourHelper = stop => G.sel.guides || C.tiers[C.opponents[stop.opp].tier].guides; // what the match plays at (dailyRec kit.guides)
   // a stop's three stars as rows: win it, its goal, win it at Light or Off (with the helper it would play at now)
   const star1 = on => `<span class="mms-stars" role="img" aria-label="${on ? 'Earned' : 'Not earned yet'}"><i class="${on ? 'on' : ''}"></i></span>`;
@@ -419,21 +458,23 @@
   // today's daily: the store decides ranked (the first attempt that starts) or practice
   async function startDaily() {
     const T = MMG.today('smash'), { ranked: isRanked } = await mstore.start(T.key);
-    startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: C.daily.format, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked } });
+    startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: T.rule.format, start: T.rule.start, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked } }); // the day's rule
     if (!isRanked) G.banner = { t: performance.now(), text: 'Practice replay' };
   }
   function startMatch(o) {
     o = o || { mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format };
     G.attract = false; clearTimeout(G.resultT); clearTimeout(G.drillT); G.ret = null;
-    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null, tour: o.tour || null };
+    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null, tour: o.tour || null, event: o.event || null };
     G.guided = o.mode === 'guided'; if (!G.guided) TUT.stop();
     G.practice = o.mode === 'practice' || (G.guided && !!o.practice);
     G.inputs = []; if (ranked()) { G.slow = false; G.demo = false; G.debug = false; }
     G.drillId = G.practice && C.drills[G.cur.drill] ? G.cur.drill : null; G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false;
     if (G.drillId) { COACH.begin(G.drillId, true, performance.now()); announce(`${drillName(G.drillId)}. ${coachWords()} ${G.touch ? 'Tap' : 'Press Space'} to start.`); } else COACH.end();
-    G.baseSeed = G.cur.daily ? G.cur.daily.seed : (C.seed + hashStr(G.cur.opp + G.cur.surface)) >>> 0;
-    G.match = G.guided ? (o.scored ? Sc.newMatch(C.formats[G.cur.format], 0) : null) : G.practice ? null : Sc.newMatch(C.formats[G.cur.format], G.cur.daily ? G.cur.daily.firstServer : G.baseSeed & 1);
-    G.resultShown = false; G.awards = []; G.tourRes = null;
+    const CH = G.cur.daily || G.cur.event; // a daily or a weekly event: its own seeds and first server, the same for every player (api/_lib/replay/smash.js)
+    G.baseSeed = CH ? CH.seed : (C.seed + hashStr(G.cur.opp + G.cur.surface)) >>> 0;
+    G.match = G.guided ? (o.scored ? Sc.newMatch(C.formats[G.cur.format], 0) : null) : G.practice ? null : Sc.newMatch(C.formats[G.cur.format], CH ? CH.firstServer : G.baseSeed & 1);
+    if (G.match && !G.guided && o.start) G.match.points = [...o.start]; // a comeback starts from its score; the point log holds only the points played
+    G.resultShown = false; G.awards = []; G.tourRes = null; G.eventRes = null;
     G.track = G.match && !G.guided ? PR.track() : null; // the facts for the achievements and the tour goal (progress.js); read only
     G.pointNo = 0; G.tally = Stats.tally(); G.stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 }, practice: { n: 0, good: 0, streak: 0, best: 0 } };
     G.marks = []; G.over = false; G.ends = 0; G.orbit = 0; G.endsAnim = null; G.pendingEnds = false;
@@ -568,6 +609,7 @@
     return { key: G.cur.daily ? G.cur.daily.key : today(), no: G.cur.daily ? G.cur.daily.no : 0, opp: G.cur.opp, oppName: oppName(), surface: G.cur.surface, surfaceLabel: C.surfaces[G.cur.surface].label,
       won: M.winner === 0, score: tb ? [...M.points] : [M.setsWon[0], M.setsWon[1]], log: [...M.log], sets: M.sets.map(x => x.join('-')), helper: G.S.guides.label, racquet: G.S.kit.name, strings: `${G.S.kit.stringsName} ${G.S.kit.tension} lb`,
       kit: { racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, guides: G.sel.guides || (G.cur.mode === 'daily' ? DAILY_HELPER : C.tiers[C.opponents[G.cur.opp].tier].guides) }, // the ids the server replay uses (names can change)
+      ...(G.cur.event ? { event: G.cur.event.week } : {}), // a weekly event attempt: its week (the replay uses the week's event)
       stats: { winners: st.H.winners, errors: st.H.errors, aces: st.H.aces, df: st.H.df } };
   }
   // the match is over: save a ranked daily with its input log, then show the result card
@@ -600,6 +642,7 @@
     G.paused = true; G.resultShown = true;
     if (G.cur.mode === 'daily') return showDailyResult(r);
     if (G.tourRes) return showTourResult(r);
+    if (G.eventRes) return showEventResult(r);
     $('resultMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
       <div class="mms-res__hd"><p class="mms-kicker">${esc(fmtName(G.cur.format))}${DOT}${esc(surfName(r.surface))}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
       <section aria-live="polite" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${r.won ? 'Won' : 'Lost'}</h1><div data-panel></div>
