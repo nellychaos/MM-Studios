@@ -50,7 +50,7 @@
     else { C.netsPick = null; C.assistLevel = G.dailyCur ? (G.assistLevel ?? null) : helpOrTier(bw); }
     if (!C.nets) C.fieldOver = Math.floor(G.ball / 6) + 1 + ((C.fieldSets && C.fieldSets.pick.t20OverOffset) || 0); // v25: current over -> T20 field (1-6 powerplay, 7-15 middle, 16-20 death)
     G.S = Sim.create(C, seed, bw); G.predCache = {}; G.seedNow = seed; G.bwNow = bw;
-    G.preRoll = window.__preRoll = url.has('nopre') ? null : (P => ({ S: G.S, dur: P, left: P }))(PRE_ROLL[G.S.d && G.S.d.kind === 'spin' ? 'spin' : 'pace']); // pacing: see PRE_ROLL
+    G.preRoll = window.__preRoll = url.has('nopre') ? null : (P => ({ S: G.S, dur: P, left: P }))(runOf(bw) ?? PRE_ROLL[G.S.d && G.S.d.kind === 'spin' ? 'spin' : 'pace']); // pacing: see PRE_ROLL
     // pacing: a new ball after a shot (the camera out wide, or on the keeper) cuts back to the batter's end, as television cuts there. On that
     // frame the bowler stands at the top of his longer mark and far fielders stand nearer their marks (bowler.js, fielders.js read
     // window.__cutS): what would take a real field 30 s happens in the cut, and the rest is walked and run where you can see it
@@ -337,6 +337,7 @@
   // for this long (sim seconds: slow motion slows it, a menu stops it) while the bowler runs in from a longer mark (bowler.js) and the
   // field walks in (fielders.js); window.__preRoll { S, dur, left } tells the renderer. ?nopre turns it off
   const PRE_ROLL = { pace: 1.4, spin: 0.7 };
+  const runOf = b => { const a = C.cast && C.cast[b] && C.cast[b].action; return a && a.run != null ? a.run : null; }; // a bowler's own run-in (config cast[id].action.run, DEPTH.md section 6)
   function frame(t) {
     requestAnimationFrame(frame); // the next frame is asked for first (QA): an error anywhere below costs one frame, never the game
     G.timeK = bowledSlow(G.S, G.timeK); G.lastRate = C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); /* sim seconds per wall second (X5) */ const fdt = Math.min(0.1, (t - lastT) / 1000); acc += fdt * G.lastRate; lastT = t; // v19 hitstop: presentation only, sim ticks unchanged

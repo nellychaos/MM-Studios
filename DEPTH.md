@@ -15,6 +15,7 @@ Each line has a default. Reply "go with the defaults", or change a line.
 | 5 | Event results are never ranked dailies and never go on the daily board | Yes |
 | 6 | Sixes gets the Smash level of progression: 20 achievements, a souvenir from every fixture, item colours, more celebrations and titles | Yes |
 | 7 | The planned opponents and bowlers (section 6) wait for their art and config; their souvenirs appear in the locker on the day they land | Yes |
+| 8 | Sixes (branch `sixes-cast`): the three new bowlers get an event each in weeks 7 to 9 (from 2026-12-14), so the Sixes list comes round every 9 weeks, not 6. A missed reward then waits 9 weeks | Yes |
 
 ## 1. The rules that keep the daily fair
 
@@ -53,8 +54,8 @@ Each line has a default. Reply "go with the defaults", or change a line.
 | Stars | Fist pump (6 a season), shadow drive (12 a season), take guard again (3 stars at fixture 6) |
 | Achievements | Red sweatband (Run like the wind), orange wristbands (Six sixes), signal it yourself (Last-ball hero), air slog (Half-century), Creature of the crease (Daily regular) |
 | Streaks | Test whites (7 days), pitch green (30 days) |
-| Weekly events | Vicar's straw hat, Calypso maroon, puddle hop, Scone appreciator, sauce-red wristbands, crowd wave. Achievement: Overseas pro |
-| Planned bowlers | Their souvenirs, once their types are in `config.js` (section 6) |
+| Weekly events | Vicar's straw hat, Calypso maroon, puddle hop, Scone appreciator, sauce-red wristbands, crowd wave; from 2026-12-14 also Seam reader, wipe the brow, Garden party hat. Achievement: Overseas pro |
+| The new bowlers (section 6) | Captain's armbands, Sunglasses cap, Long-sleeve sun hat: face the bowler in any innings (free play, an event, a fixture) |
 
 The ten new Sixes achievements: Half-century, Golden duck (secret), Boundary rider, Strike rotator, With balls to spare, Grand tour, Super Over hero, Bare paws (secret), Full marks, Overseas pro.
 
@@ -86,7 +87,10 @@ Practice has a row for the week's event under the tour or series row. Its card s
 | 2026-11-23 | 4 | The Croissant Crawl (clay) | Bjorn Boing, a short set | The Pavilion Picnic (London NW8) | 24 off 12, 2 wickets |
 | 2026-11-30 | 5 | The Heatwave Hustle (Melbourne) | Novak Jogovic, a short set | The Barbecue Bash (Melbourne) | 16 off 6, 2 wickets |
 | 2026-12-07 | 6 | The Rain Delay Rumble (grass) | Martina Netratilova, first to 5 | The Floodlit Frenzy (Kolkata) | 32 off 12, 3 wickets |
-| 2026-12-14 | 7 | The list starts again: The Pretzel Night Session | | The Vicarage Tea Interval | |
+| 2026-12-14 | 7 | The list starts again: The Pretzel Night Session | | The Grey Sky Grind (London NW8; Pat Cummquat and the club medium) | 24 off 12, 2 wickets |
+| 2026-12-21 | 8 | | | The Sightscreen Sprint (Bridgetown; Kagiso Rhubarba and the bouncer specialist) | 26 off 12, 3 wickets |
+| 2026-12-28 | 9 | | | The Googly Garden Party (Kolkata; Rashid Kale and the off-spinner) | 34 off 18, 3 wickets |
+| 2027-01-04 | 10 | | | The Sixes list starts again: The Vicarage Tea Interval | |
 
 `Games.events(game, day, n)` prints the calendar from any day. To change it, append `{ from: '<a future Monday>', list: [...] }` to the game's `events` in `core/games.js`; never edit an old entry.
 
@@ -112,11 +116,20 @@ New York (`nyc`) and Stockholm carpet (`carpet`) are built and now have events. 
 
 ### Sixes bowlers
 
+Built on branch `sixes-cast` (2026-10-29), all three in free play (not the Daily Field: its attacks are fixed in `core/games.js`). The sim types and their tells are in `sixes/prototype/config.js` (bowlers, cast) and `sim.js`; the actions in `src/bowler.js`; the items in `src/cast3d.js`; the placement in `DIFFICULTY.md`, "The bowlers by tier".
+
+
 | Name | Type (for config) | Signature item (the art) | Souvenir for Scout |
 |---|---|---|---|
 | Pat Cummquat | `swingbowler`: right-arm fast, swings it late | A captain's armband and a calm face | Captain's armbands (wristbands, navy and gold) |
 | Kagiso Rhubarba | `tearaway`: express pace, short and sharp | Sunglasses pushed up on the cap peak | Sunglasses cap (cap, pink) |
-| Rashid Kale | `wristspin`: leg-spin and the googly | Long sleeves, a sun hat and a whirl of the wrist before each ball | Long-sleeve sun hat (bucket, green) |
+| Rashid Kale | `wristspin`: leg-spin and the googly | Long sleeves, a sun hat and a whirl of the wrist before each ball | Long-sleeve sun hat (sun hat, green) |
+
+| Type | Tier | How it plays | The tell | The action |
+|---|---|---|---|---|
+| `swingbowler` | Advanced | 36 m/s, pitched up. The swing starts 30 percent of the way to the pitch and is full from 70 percent: by two thirds of the way 10 percent of the movement is done (the Swing quick: 44 percent) | The seam leans the way it will swing, upright for the straight one: in the release cam, on the wrist and on the ball all the way (0.8 s before the release) | The pace clip at 0.9 speed (smooth), a medium run (1.6 s). Captain's armband (navy, gold edges, a C) on the left arm |
+| `tearaway` | Elite | 45.5 m/s, half short. No slower ball | The short ball leaves the hand 0.14 m higher: a bigger leap, and "arm high" in the release cam (0.6 s) | The pace clip at 1.1 speed, the longest run (2.4 s). A pink cap with the sunglasses on the peak |
+| `wristspin` | Elite | 25.5 m/s, flat. Leg-break, googly (35 percent), top-spinner | The googly comes out of the back of the hand (the hand turns over 0.6 s before the release) and the ball spins the other way in the air; the release cam shows it too | The spin clip at 1.15 speed, four quick steps (0.5 s run). The wrist rolls the ball round at the mark. A green sun hat and long sleeves |
 
 ### Sixes grounds
 

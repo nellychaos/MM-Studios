@@ -116,6 +116,14 @@ let fieldDir = null, castDir = null, scout = null;
 let bowlerDir = null, fmtApplied = null;
 const hzTrack = { S: null, tick: 0, hz: 0, v: 0 }; // v26 shuffle velocity for the stepping feet
 // the ball: the kit's cricket ball for the ground and format (unlit, seam and stamp), a 1.5 px ring and a 6 px floor (SIXES-SPEC section 3)
+// DEPTH.md section 6 (sixes-cast): the tell in the ball's flight for a bowler whose cast action declares one (config cast[id].action.read). The ball's
+// seam is its equator (local y is the seam's axis, smash/kit3d.js). 'seam': the seam stands up along the flight, leaned toward the slips for the
+// outswinger and toward fine leg for the inswinger by the delivery's seamTilt, and the ball spins about that axis (backspin), so the seam holds its
+// angle all the way. 'wrist': the seam stands across the flight and the ball turns about the line of flight the way it will turn off the pitch
+// (the googly the other way to the leg-break: a sharp eye picks it in the air). Presentation only
+const readOf = (C, S) => { const a = S.d && C.cast && C.cast[S.d.bowler] && C.cast[S.d.bowler].action; return (a && a.read) || null; };
+const _Y = new THREE.Vector3(0, 1, 0), _seamN = new THREE.Vector3(); let seamS = null;
+function seamN(rd, d) { if (rd === 'wrist') return _seamN.set(1, 0, 0); const a = ((d.tell && d.tell.seamTilt) || 0) * Math.PI / 180; return _seamN.set(Math.cos(a), 0, -Math.sin(a)); }
 const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), cricketBallMaterial(THREE, cricketBallFor('mcg', 'Test'))); scene.add(ball); window.__ballMesh = ball; window.__cam3 = camera; // for the checks (and art/venues/scripts/polish_shots.mjs) (tools/live_fixes_check.mjs throws)
 // v27.2 x-ray (as Smash 63383ec): where Scout or anyone stands between the camera and the ball, a see-through ball with a dark rim shows
 // through, so the ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
@@ -478,7 +486,9 @@ window.__render3d = (G, cam, C) => {
   const showBall = live && (S.phase !== 'runup' || S.tick >= S.releaseTick); ball.visible = ballShadow.visible = showBall; ballTrail.visible = showBall && (S.phase === 'flight' || S.phase === 'hit');
   if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(C.ballR, S.ball.z)));
     // spin the seam (presentation only): backspin for pace, side spin by the wrist for spin, over-spin along the flight after the bat
-    { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1; if (S.hit) spinMesh(ball, B.vy / sp, B.vx / sp, 0, dt * 15); else if (S.d.kind === 'pace') spinMesh(ball, -1, 0, 0, dt * 20); else spinMesh(ball, 0, Math.sign(S.d.tell.wrist || 1), 0, dt * 18); }
+    { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1, rd = readOf(C, S);
+      if (rd && !S.hit) { if (seamS !== S) { seamS = S; ball.quaternion.setFromUnitVectors(_Y, seamN(rd, S.d)); } if (rd === 'wrist') spinMesh(ball, 0, Math.sign(S.d.turn || 1), 0, dt * 18); else { const n = seamN(rd, S.d); spinMesh(ball, -n.x, -n.y, -n.z, dt * 20); } }
+      else if (S.hit) spinMesh(ball, B.vy / sp, B.vx / sp, 0, dt * 15); else if (S.d.kind === 'pace') spinMesh(ball, -1, 0, 0, dt * 20); else spinMesh(ball, 0, Math.sign(S.d.tell.wrist || 1), 0, dt * 18); }
     ball.scale.setScalar(BALL_VIS); ballDeco.setResolution((glc.clientWidth || innerWidth) * renderer.getPixelRatio(), (glc.clientHeight || innerHeight) * renderer.getPixelRatio()); { const kH = ballMinSize(ball, camera, glc.clientHeight || innerHeight, C.ballR * BALL_VIS); ball.scale.multiplyScalar(Math.max(Math.sqrt(kH), kH * BALL_FLOOR_PX / 6)); } // the soft floor (the square root of the 6 px floor's scale), but never under BALL_FLOOR_PX: in the wide views after a shot the ball was 2 px (camera QA, 2026-10-29)
     // stronger contact shadow: larger & darker when ball is low so height reads against grass
     ballShadow.position.set(ball.position.x, ball.position.y, 0.02); const h = Math.max(0, S.ball.z); ballShadow.scale.setScalar(1.15 + h * 0.22); ballShadow.material.opacity = Math.max(0.28, 0.92 - h * 0.16);

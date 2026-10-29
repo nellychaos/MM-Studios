@@ -34,6 +34,10 @@ export const BOWLER_LOOKS = {
   bouncer:  { fur: FIELD_FURS[0], build: [1.06, 1.03] },   // the enforcer: broad and tall
   express:  { fur: FIELD_FURS[2], build: [0.95, 1.03] },   // the fastest: long and lean
   legspin:  { fur: FIELD_FURS[3], build: [1.0, 0.98] },
-  mystery:  { fur: FIELD_FURS[4], build: [0.96, 0.98] }    // small and quick-wristed
+  mystery:  { fur: FIELD_FURS[4], build: [0.96, 0.98] },   // small and quick-wristed
+  // DEPTH.md section 6 (sixes-cast)
+  swingbowler: { fur: FIELD_FURS[1], build: [1.0, 1.02] },  // Pat Cummquat: the captain, square-shouldered and calm
+  tearaway: { fur: FIELD_FURS[5], build: [0.94, 1.03] },    // Kagiso Rhubarba: all legs and spring
+  wristspin: { fur: FIELD_FURS[3], build: [0.97, 0.99] }    // Rashid Kale: slight, quick arm
 };
 export const bowlerLook = id => BOWLER_LOOKS[id] || { fur: FIELD_FURS[0], build: [1, 1] };

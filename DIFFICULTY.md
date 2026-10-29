@@ -123,6 +123,35 @@ What the table says:
 - The difficulty curves do not move: the bots play the sims directly. `tools/difficulty/check.js` passes unchanged.
 - Not changed: Smash still applies a swing on the first tick of the next frame (MECHANICS.md S6, about 10 ms early at 60 fps). With the event times now in the drag list, the S6 fix (stamp the swing with the release's own time, as Sixes does) is one step; it changes the timing feel, so it is a decision for Nelson.
 
+## The bowlers by tier (2026-10-29, branch `sixes-cast`)
+
+The three planned bowlers of DEPTH.md section 6 are placed with `node tools/difficulty/place.js` (the median bot of `sixes.js`, at Melbourne, every bowler at every helper). A bowler belongs in the tier whose band (its bowlers at the tier's own helper) holds its numbers. Free play only: the Daily Field's attacks are fixed in `core/games.js`, so none of the 17 curves can move (`check.js`: 17 of 17 on target on this branch).
+
+| Bowler | Tier | Coach | Hints | Light | Off |
+|---|---|---|---|---|---|
+| Club medium (`trundler`) | Intermediate | 0.99, 4% | 1.04, 18% | 0.92, 34% | 1.01, 36% |
+| Swing quick (`quick`) | Advanced | 1.62, 2% | 1.66, 10% | 1.25, 19% | 1.02, 24% |
+| Off-spinner (`offspin`) | Advanced | 1.09, 3% | 0.94, 15% | 0.52, 22% | 0.32, 29% |
+| Club off-spin (`clubspin`) | Intermediate | 1.42, 3% | 1.17, 10% | 0.73, 12% | 0.50, 17% |
+| Express quick (`express`) | Elite | 1.29, 4% | 1.18, 13% | 0.78, 24% | 0.74, 28% |
+| Leg-spinner (`legspin`) | Elite | 1.26, 3% | 1.20, 11% | 0.68, 23% | 0.47, 28% |
+| Mystery spinner (`mystery`) | Elite | 1.24, 4% | 1.09, 12% | 0.60, 21% | 0.37, 28% |
+| Bouncer specialist (`bouncer`) | Advanced | 1.10, 3% | 0.96, 9% | 0.58, 18% | 0.48, 19% |
+| Late swing (`swingbowler`) | Advanced | 1.49, 2% | 1.58, 11% | 1.07, 23% | 0.90, 27% |
+| Tearaway (`tearaway`) | Elite | 0.81, 6% | 0.69, 14% | 0.54, 18% | 0.49, 22% |
+| Wrist-spinner (`wristspin`) | Elite | 1.16, 3% | 1.06, 6% | 0.64, 22% | 0.53, 22% |
+
+The bands, at each tier's own helper (all bowlers of the tier):
+
+- Intermediate (Hints): out 10% to 18%, runs 1.04 to 1.17
+- Advanced (Light): out 18% to 23%, runs 0.52 to 1.25
+- Elite (Off): out 22% to 28%, runs 0.37 to 0.74
+
+- **Late swing (Pat Cummquat), Advanced:** at Light 23 percent out and 1.07 runs a ball, inside the Advanced band and close to the Swing quick. The swing comes late (10 percent of the movement by two thirds of the way, the Swing quick 44 percent), so the batter must read the seam, not the flight. The bot reads only the flight, so for a person who reads the seam it plays easier than this.
+- **Tearaway (Kagiso Rhubarba), Elite:** at Off 22 percent out and 0.49 runs a ball, inside the Elite band. The fewest runs of any bowler at Coach and Hints (0.81 and 0.69): the pace and the short ball keep a new player quiet, and the tell (a bigger leap for the short one) is honest.
+- **Wrist-spinner (Rashid Kale), Elite:** at Off 22 percent out and 0.53 runs, inside the Elite band. At Hints he gets the fewest wickets of any bowler (6 percent): flat and quick through the air, he is hard to score off but rarely beats a helped bat.
+- Sample: 6 players x 30 balls per cell, so a cell moves by about 3 points of out percentage from run to run.
+
 ## Measured
 
 <!-- difficulty:start -->

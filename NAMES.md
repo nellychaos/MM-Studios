@@ -152,9 +152,12 @@ The weekly events are in `core/games.js` (events). The planned opponents and bow
 | The Pavilion Picnic | weekly event | Sixes | |
 | The Barbecue Bash | weekly event | Sixes | |
 | The Floodlit Frenzy | weekly event | Sixes | |
-| Pat Cummquat | planned bowler | Sixes | |
-| Kagiso Rhubarba | planned bowler | Sixes | |
-| Rashid Kale | planned bowler | Sixes | |
+| The Grey Sky Grind | weekly event | Sixes | |
+| The Sightscreen Sprint | weekly event | Sixes | |
+| The Googly Garden Party | weekly event | Sixes | |
+| Pat Cummquat | bowler (swingbowler, Advanced) | Sixes | |
+| Kagiso Rhubarba | bowler (tearaway, Elite) | Sixes | |
+| Rashid Kale | bowler (wristspin, Elite) | Sixes | |
 
 ## What the check finds (2026-10-21, after the renames)
 

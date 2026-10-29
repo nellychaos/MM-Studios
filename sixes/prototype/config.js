@@ -36,13 +36,28 @@
       mystery:   { jaffa: { p: 0.03, len: [5.0, 6.2], line: 0.0, turnMul: 1.4 },  name: 'Mystery spinner', kind: 'spin', speed: 26, releaseZ: 2.0, bounceE: 0.52, bounceFric: 0.18, dip: 0.6, lineSpread: 0.8, lengths: [3.6, 6.4],
                    vars: { off: { p: 0.45, turn: -1.4, drift: 0.4, wrist: -1 }, carrom: { p: 0.35, turn: 1.3, drift: -0.3, wrist: 1 }, top: { p: 0.2, turn: 0.1, drift: 0, wrist: 0, dipX: 1.2 } }, tellS: 0.7 },
       bouncer:   { paceVar: { p: 0.12, cut: 0.15, up: 0.04 }, jaffa: { p: 0.06, len: [-1.5, 0.5], line: 0.04, seamMul: 1.8, swingMul: 1.0 },  name: 'Bouncer specialist', kind: 'pace', speed: 43, releaseZ: 2.3, bounceE: 0.72, bounceFric: 0.07, swingAccel: 3.6, seamDev: 0.65, lineSpread: 1.0,
-                   lengths: { full: [7.0, 8.0], good: [3.8, 5.8], short: [-2.2, 0.8] }, mix: { out: 0.2, in: 0.2, short: 0.6 }, tellS: 0.35, subtle: true }
+                   lengths: { full: [7.0, 8.0], good: [3.8, 5.8], short: [-2.2, 0.8] }, mix: { out: 0.2, in: 0.2, short: 0.6 }, tellS: 0.35, subtle: true },
+      // DEPTH.md section 6: the three planned bowlers (sixes-cast, 2026-10-29). Each has an honest tell, held longer than the Elite bowlers' (none is subtle):
+      // swingbowler: right-arm fast, swings it late. lateSwing [from, full]: the swing starts at that share of the way from the hand to the pitch and is
+      //   full from the second (sim.js flightTick), so a ball starts straight and moves in the last few metres. The seam shows the way it goes (seamTilt,
+      //   the wrist and the seam in flight, src/app3d.js); straight ones come out of the hand with the seam upright
+      // tearaway: express pace, short and sharp. shortLift: the short ball leaves the hand this much higher (he leaps into it): the arm-high tell, in the sim
+      // wristspin: leg-spin and the googly off a quick, flat arm. The wrist shows the googly (the back of the hand to the batter) for tellS before the
+      //   release, and the ball turns in the air the way it will turn off the pitch (src/app3d.js)
+      swingbowler: { paceVar: { p: 0.06, cut: 0.12, up: 0.03 }, jaffa: { p: 0.04, len: [5.4, 6.4], line: 0.08, seamMul: 1.4, swingMul: 1.15 }, name: 'Late swing', kind: 'pace', speed: 36, releaseZ: 2.2, bounceE: 0.6, bounceFric: 0.08, swingAccel: 8.0, lateSwing: [0.3, 0.7], seamDev: 0.3, lineSpread: 0.8,
+                   lengths: { full: [6.6, 7.8], good: [4.2, 6.2] }, mix: { out: 0.45, in: 0.35, straight: 0.2 }, tellS: 0.8 },
+      tearaway:  { jaffa: { p: 0.03, len: [3.4, 4.6], line: 0.05, seamMul: 1.6, swingMul: 1.0 }, name: 'Tearaway', kind: 'pace', speed: 45.5, releaseZ: 2.3, bounceE: 0.72, bounceFric: 0.06, swingAccel: 1.6, seamDev: 0.62, lineSpread: 0.85, shortLift: 0.14,
+                   lengths: { full: [7.4, 8.4], good: [3.0, 5.2], short: [-2.0, 0.6] }, mix: { short: 0.5, out: 0.2, in: 0.2, straight: 0.1 }, tellS: 0.6 },
+      wristspin: { jaffa: { p: 0.03, len: [5.0, 6.2], line: 0.0, turnMul: 1.3 }, name: 'Wrist-spinner', kind: 'spin', speed: 25.5, releaseZ: 2.05, bounceE: 0.5, bounceFric: 0.2, dip: 1.2, lineSpread: 0.75, lengths: [4.2, 7.2],
+                   vars: { leg: { p: 0.5, turn: 1.25, drift: -0.9, wrist: 1 }, googly: { p: 0.35, turn: -1.35, drift: 0.7, wrist: 2 }, top: { p: 0.15, turn: 0.1, drift: 0, wrist: 1, dipX: 1.0 } }, tellS: 0.6 }
     },
     tiers: {
       beginner:     { label: 'Beginner',     bowlers: ['machine'],             guides: 'full', outfield: 0.75, fielderSpeed: 0.8 },
       intermediate: { label: 'Intermediate', bowlers: ['trundler', 'clubspin'],            guides: 'full', outfield: 1.0, fielderSpeed: 0.92 },
-      advanced:     { label: 'Advanced',     bowlers: ['quick', 'offspin', 'bouncer'],    guides: 'zone', fielderSpeed: 1.0, outfield: 1.4 },
-      elite:        { label: 'Elite',        bowlers: ['express', 'legspin', 'mystery'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
+      // DEPTH.md section 6, placed with tools/difficulty/place.js (DIFFICULTY.md, "The bowlers by tier"): the late swing bowler in Advanced, the tearaway
+      // and the wrist-spinner in Elite. Free play only: the Daily Field's attacks are fixed in core/games.js
+      advanced:     { label: 'Advanced',     bowlers: ['quick', 'offspin', 'bouncer', 'swingbowler'],    guides: 'zone', fielderSpeed: 1.0, outfield: 1.4 },
+      elite:        { label: 'Elite',        bowlers: ['express', 'legspin', 'mystery', 'tearaway', 'wristspin'],  guides: 'none', fielderSpeed: 1.0, outfield: 1.55 }
     },
     defaultTier: 'beginner',
     // v27.3 the fielding side's items (src/cast3d.js): the umpires' white sun hats, the keeper's cap and the fielders' items, on desktop
@@ -71,7 +86,16 @@
       clubspin: { item: { kind: 'headband', colours: { main: '#F2EBE8', trim: '#c23b33', accent: '#196B8E', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Bowls off-spin on Saturdays and talks about it all week.' },
       offspin:  { item: { kind: 'cap', colours: { main: '#2e7d4f', trim: '#1b4d30', accent: '#F5C563', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A wrist like a rubber band. Turns it away from the bat.' },
       express:  { item: { kind: 'wristbands', colours: { main: '#E65C3B', trim: '#8a2a18', accent: '#F2EBE8', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' }, line: 'Runs in from the sightscreen. Every ball at the throat.' },
-      legspin:  { item: { kind: 'bucket', colours: { main: '#F5C563', trim: '#a87a22', accent: '#196B8E', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A floppy hat and a floppier wrist. The ball of the century, now and then.' }
+      legspin:  { item: { kind: 'bucket', colours: { main: '#F5C563', trim: '#a87a22', accent: '#196B8E', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' }, line: 'A floppy hat and a floppier wrist. The ball of the century, now and then.' },
+      // DEPTH.md section 6. action (presentation only, src/bowler.js and main.js): clip = the delivery clip, rate = its speed, run = the run-in before the
+      // clip in seconds (main.js PRE_ROLL; pace 1.4, spin 0.7), whirl = the wrist twirls the ball at the mark. read: the tell drawn in 3D (src/app3d.js):
+      // 'seam' = the wrist and the seam angled the way it swings, 'wrist' = the hand turned over for the googly and the ball's true turn in the air
+      swingbowler: { item: { kind: 'armband', colours: { main: '#1f3a68', trim: '#F5C563', accent: '#F4F1EA', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' },
+                     action: { clip: 'pace', rate: 0.9, run: 1.6, read: 'seam' }, line: 'The captain. Calm face, late swing, and the seam tells you which way.' },
+      tearaway:    { item: { kind: 'shadescap', colours: { main: '#c43d6b', trim: '#7a2140', accent: '#1d1d1f', leaf: '#F5C563' } }, wicket: { clip: 'celebrate' }, six: { clip: 'groan' },
+                     action: { clip: 'pace', rate: 1.1, run: 2.4 }, line: 'Starts his run at the sightscreen. When he leaps, duck.' },
+      wristspin:   { item: { kind: 'sleevehat', colours: { main: '#3f7d4a', trim: '#F4F1EA', accent: '#F4F1EA', leaf: '#4f9a3a' } }, wicket: { clip: 'celebrate' }, six: { clip: 'dejected' },
+                     action: { clip: 'spin', rate: 1.15, run: 0.5, whirl: true, read: 'wrist' }, line: 'Four quick steps and a whirl of the wrist. Watch the hand, not the hat.' }
     },
     // ---- VENUES (inspired-by, no real names): multipliers on pitch/outfield/weather + visuals ----
     // plays = the conditions in one line, shown before play (the Daily card and the ground picker, src/ui/menu.js). VENUE-AUDIT.md (2026-10-29): Bridgetown was

@@ -3,6 +3,7 @@
   function hash01(a, b, c) { let h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F); h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 12; h = Math.imul(h, 0x297A2D39); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
   function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lateK = (L, y) => { const t = clamp((y - L[0]) / (L[1] - L[0]), 0, 1); return t * t * (3 - 2 * t); }; // the late swing's share at y (smoothstep from L[0] to L[1])
   const pick = (r, mix) => { let x = r(), acc = 0; for (const k in mix) { acc += mix[k]; if (x < acc) return k; } return Object.keys(mix)[0]; };
 
   function makeDelivery(C, seed, bowlerId) {
@@ -30,7 +31,12 @@
     if (P.paceVar && !(NP && NP.speed != null)) { const u = r(); if (u < P.paceVar.p) { v *= 1 - P.paceVar.cut; d.slower = true; } else v *= 1 + P.paceVar.up * (u - P.paceVar.p) / (1 - P.paceVar.p); }
     if (P.jaffa && !NP) { const u = r(); if (u < P.jaffa.p) { d.jaffa = true; bounceY = lerp(P.jaffa.len[0], P.jaffa.len[1], r()); xT = P.jaffa.line;
       if (P.kind === 'pace') { d.seamDev = P.seamDev * P.jaffa.seamMul; swing = P.swingAccel * P.jaffa.swingMul; } else { turn *= P.jaffa.turnMul; drift *= P.jaffa.turnMul; } } }
-    const x0 = 0.6, y0 = C.releaseY, z0 = P.releaseZ, gE = C.g + dip;
+    // DEPTH.md section 6 (sixes-cast): the tearaway's short ball leaves the hand higher (shortLift, his leap: the arm-high tell), and the late swing
+    // bowler's swing starts part of the way to the pitch (lateSwing [from, full], shares of release to bounce; flightTick). No new draw: other bowlers are bit-identical
+    const x0 = 0.6, y0 = C.releaseY, z0 = P.releaseZ + (P.shortLift && d.variation === 'short' && !d.jaffa ? P.shortLift : 0), gE = C.g + dip;
+    if (P.lateSwing && d.tell) d.tell.seamTilt = clamp(30 * swing / (P.swingAccel || 1), -35, 35); // the seam shows how much it will swing: upright for the straight one
+    if (P.shortLift) { d.releaseZ = z0; d.tell.armHigh = z0 > P.releaseZ; } // the tell is the leap: a jaffa pitched up from a short-ball mix shows no leap
+    if (P.lateSwing) d.late = [y0 + P.lateSwing[0] * (bounceY - y0), y0 + P.lateSwing[1] * (bounceY - y0)];
     const t1 = (bounceY - y0) / v;
     const vz0 = (-z0 + 0.5 * gE * t1 * t1) / t1;
     const vy2 = v * (1 - P.bounceFric), t2 = t1 + (C.stumpsY - bounceY) / vy2;
@@ -44,7 +50,7 @@
   // the delivery's flight for one tick (the stepper, the stumps predictor and the aim share it): swing or drift before the bounce,
   // gravity (with the spinner's dip), air drag (X6: a real ball keeps about 0.78 of its release speed to the batter), and the bounce
   function flightTick(P, d, C, dt) {
-    if (!P.bounced) P.vx += d.lat * dt; P.vz -= (P.bounced ? C.g : d.gE) * dt;
+    if (!P.bounced) P.vx += d.lat * (d.late ? lateK(d.late, P.y) : 1) * dt; P.vz -= (P.bounced ? C.g : d.gE) * dt;
     if (d.kd) { const k = 1 - d.kd * Math.hypot(P.vx, P.vy, P.vz) * dt; P.vx *= k; P.vy *= k; P.vz *= k; }
     P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
     if (P.z <= 0 && P.vz < 0 && !P.bounced) { P.zHit = P.z; P.z = 0; P.vz = -P.vz * d.bounceE; P.vy *= 1 - d.bounceFric; P.vx += d.turn + d.seamDev; P.bounced = true; return 1; }

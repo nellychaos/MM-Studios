@@ -42,7 +42,19 @@
         { id: 'monsoon',  name: 'The Monsoon Mayhem',        ground: 'subcontinent', attack: ['offspin', 'mystery'],   balls: 18, wickets: 3, target: 36, reward: 'ev_monsoon' },
         { id: 'picnic',   name: 'The Pavilion Picnic',       ground: 'english',      attack: ['quick', 'trundler'],    balls: 12, wickets: 2, target: 24, reward: 'ev_picnic' },
         { id: 'barbie',   name: 'The Barbecue Bash',         ground: 'aussie',       attack: ['express'],              balls: 6,  wickets: 2, target: 16, reward: 'ev_barbie' },
-        { id: 'floodlit', name: 'The Floodlit Frenzy',       ground: 'subcontinent', attack: ['quick', 'legspin'],     balls: 12, wickets: 3, target: 32, reward: 'ev_floodlit' }] }],
+        { id: 'floodlit', name: 'The Floodlit Frenzy',       ground: 'subcontinent', attack: ['quick', 'legspin'],     balls: 12, wickets: 3, target: 32, reward: 'ev_floodlit' }] },
+        // DEPTH.md section 6 (sixes-cast): the three new bowlers. The week of 2026-12-14 is week 7, where the first list would start again: the six
+        // weeks above, then the three new ones (weeks 7 to 9), then round again from the Vicarage (week 10, 2027-01-04). No earlier week changes
+        { from: '2026-12-14', list: [
+        { id: 'vicarage', name: 'The Vicarage Tea Interval', ground: 'village',      attack: ['trundler', 'clubspin'], balls: 12, wickets: 3, target: 30, reward: 'ev_vicarage' },
+        { id: 'calypso',  name: 'The Calypso Slogfest',      ground: 'bridgetown',   attack: ['express', 'bouncer'],   balls: 12, wickets: 3, target: 28, reward: 'ev_calypso' },
+        { id: 'monsoon',  name: 'The Monsoon Mayhem',        ground: 'subcontinent', attack: ['offspin', 'mystery'],   balls: 18, wickets: 3, target: 36, reward: 'ev_monsoon' },
+        { id: 'picnic',   name: 'The Pavilion Picnic',       ground: 'english',      attack: ['quick', 'trundler'],    balls: 12, wickets: 2, target: 24, reward: 'ev_picnic' },
+        { id: 'barbie',   name: 'The Barbecue Bash',         ground: 'aussie',       attack: ['express'],              balls: 6,  wickets: 2, target: 16, reward: 'ev_barbie' },
+        { id: 'floodlit', name: 'The Floodlit Frenzy',       ground: 'subcontinent', attack: ['quick', 'legspin'],     balls: 12, wickets: 3, target: 32, reward: 'ev_floodlit' },
+        { id: 'greysky',  name: 'The Grey Sky Grind',        ground: 'english',      attack: ['swingbowler', 'trundler'], balls: 12, wickets: 2, target: 24, reward: 'ev_greysky' },
+        { id: 'sightscreen', name: 'The Sightscreen Sprint',  ground: 'bridgetown',   attack: ['tearaway', 'bouncer'],  balls: 12, wickets: 3, target: 26, reward: 'ev_sightscreen' },
+        { id: 'googly',   name: 'The Googly Garden Party',   ground: 'subcontinent', attack: ['wristspin', 'offspin'], balls: 18, wickets: 3, target: 34, reward: 'ev_googly' }] }],
       groundLabel: { village: 'Nether Snuffling', bridgetown: 'Bridgetown', subcontinent: 'Kolkata', english: 'London NW8', aussie: 'Melbourne' },
       eventText(e) { return `Chase ${e.target} off ${ballsText(e.balls)}, ${e.wickets} ${e.wickets === 1 ? 'wicket' : 'wickets'}`; },
       // an event attempt: { event (the week), runs, wkts, balls, won }. Best: a chase won, then the most balls to spare, then wickets in hand
@@ -53,7 +65,7 @@
       daily: { grounds: ['kolkata', 'nw8', 'mcg'], attacks: [['quick', 'offspin'], ['express', 'legspin'], ['trundler', 'quick'], ['quick', 'legspin'], ['express', 'offspin']] },
       places: { kolkata: { label: 'Kolkata', format: 'T20' }, nw8: { label: 'London NW8', format: 'Test' }, mcg: { label: 'Melbourne', format: 'Test' } },
       // the bowlers by type, and the ground's own bowlers (sixes/prototype/src/formats.js BOWLER_PUNS and VENUE_PUNS; conformance checks it)
-      cast: { machine: 'Fred Truehutch', trundler: 'Glenn McGrass', quick: 'Dale Burrow', offspin: 'Muttiah Muralitwitch', express: 'Jasprit Binkrah', legspin: 'Shane Lawn', clubspin: 'Saqlain Mustard', mystery: 'Ajantha Mendisnack', bouncer: 'Shoaib Akhtail' },
+      cast: { machine: 'Fred Truehutch', trundler: 'Glenn McGrass', quick: 'Dale Burrow', offspin: 'Muttiah Muralitwitch', express: 'Jasprit Binkrah', legspin: 'Shane Lawn', clubspin: 'Saqlain Mustard', mystery: 'Ajantha Mendisnack', bouncer: 'Shoaib Akhtail', swingbowler: 'Pat Cummquat', tearaway: 'Kagiso Rhubarba', wristspin: 'Rashid Kale' },
       castAt: { kolkata: { offspin: 'Anil Crumble', quick: 'Wasim Hakram' }, nw8: { trundler: 'Jimmy Andersprout', quick: 'Jimmy Andersprout' }, mcg: { express: 'Curtly Ambush' } },
       bowler(type, ground) { return (this.castAt[ground] && this.castAt[ground][type]) || this.cast[type] || type; },
       describe(P) { const d = this.daily, ground = d.grounds[P.h % d.grounds.length], attack = d.attacks[(P.h >>> 8) % d.attacks.length], pl = this.places[ground];

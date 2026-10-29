@@ -172,7 +172,7 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
 }
 { // a leave is never stumped (Nelson 2026-10-24: an appeal and "out" on a leave): the back foot stays in the ground
   let st = 0, n = 0;
-  for (const bw of ['offspin', 'legspin', 'clubspin', 'mystery']) for (let s = 1; s < 150; s++) {
+  for (const bw of ['offspin', 'legspin', 'clubspin', 'mystery', 'wristspin']) for (let s = 1; s < 150; s++) {
     const S = Sim.run(C, s, bw, [{ tick: 0, type: 'hips', hx: 1, hz: 0 }, { tick: 1, type: 'leave' }]); n++;
     if (S.result.how === 'STUMPED') st++;
   }
