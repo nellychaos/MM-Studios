@@ -172,7 +172,7 @@
     },
     defaultOpponent: 'borg',
     // ---- AI ----
-    ai: { idealZ: 1.05, zLo: 0.35, zHi: 1.6, volleyZoneY: 6.0, netY: 2.6, recoverBehind: 0.8, slack: 0.45, aimMargin: 0.85, dropMaxY: 9.0, patienceShots: 12 }, // patienceShots: from this shot of a rally a deep, slow baseline exchange gets attacked (sim aiIntent)
+    ai: { idealZ: 1.05, zLo: 0.35, zHi: 1.6, volleyZoneY: 6.0, netY: 2.6, recoverBehind: 0.8, slack: 0.45, aimMargin: 0.85, dropMaxY: 9.0, patienceShots: 16 }, // patienceShots: from this shot of a rally a deep, slow baseline exchange gets attacked (sim aiIntent)
     // ---- BALL MACHINE (practice) ----
     machine: {
       from: [0, 11.0, 1.0],
