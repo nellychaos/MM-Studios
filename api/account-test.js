@@ -1,11 +1,11 @@
 // node api/account-test.js: the platform account, sync, challenges, shares and preview images against a real Postgres.
-// Sign-in runs through Better Auth with the email link kept in memory (MAIL_DEV_LOG=1); Apple and Google are checked as far
-// as the redirect to the provider, with dummy client ids. TEST_DATABASE_URL overrides the database.
+// Sign-in runs through Better Auth with the email link kept in memory (MAIL_DEV_LOG=1); the email link is the only way in.
+// TEST_DATABASE_URL overrides the database.
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://localhost/mmstudios_test';
 process.env.BETTER_AUTH_SECRET = 'test-secret-test-secret-test-secret-1234';
 process.env.MAIL_DEV_LOG = '1';
-process.env.GOOGLE_CLIENT_ID = 'dummy-google'; process.env.GOOGLE_CLIENT_SECRET = 'dummy';
-delete process.env.RESEND_API_KEY; delete process.env.APPLE_CLIENT_ID;
+process.env.GOOGLE_CLIENT_ID = 'set-but-ignored'; process.env.GOOGLE_CLIENT_SECRET = 'x'; process.env.APPLE_CLIENT_ID = 'x'; process.env.APPLE_CLIENT_SECRET = 'x';
+delete process.env.RESEND_API_KEY;
 const M = require('../core/mm-studios-core.js');
 const Acc = require('../core/mm-studios-account.js');
 const Auth = require('./_lib/auth.js');
@@ -38,7 +38,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
 
   // ---- config and the disabled state ----
   const cfg = await (await fetch(base + '/account/config')).json();
-  ok(cfg.enabled && cfg.providers.email && cfg.providers.google && !cfg.providers.apple, 'config: email and Google on, Apple off without its keys: ' + JSON.stringify(cfg.providers));
+  ok(cfg.enabled && cfg.providers.email && Object.keys(cfg.providers).join() === 'email', 'config: the email link is the only way in, even with Google or Apple keys in the environment: ' + JSON.stringify(cfg.providers));
   const saved = process.env.BETTER_AUTH_SECRET; delete process.env.BETTER_AUTH_SECRET;
   const off = await (await fetch(base + '/account/config')).json(); const offSign = await fetch(base + '/auth/sign-in/magic-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"email":"a@b.co"}' });
   ok(!off.enabled && offSign.status === 503, 'no BETTER_AUTH_SECRET: sign-in reports off and the auth routes answer 503');
@@ -82,13 +82,11 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   const C = device(); await C.identity.ensure(); const rC = await emailSignIn(C, 'fox@example.com');
   ok(rC.status === 'merged' && C.identity.player().id === pA.id, 'an empty guest merges without asking');
 
-  // ---- Google: as far as the provider ----
+  // ---- no social sign-in: Better Auth has no providers, and there is no login to remove ----
   const D = device(); await D.identity.ensure();
-  const g = await D.account.signIn('google', { returnTo: origin + '/swing/', noRedirect: true });
-  ok(g && /^https:\/\/accounts\.google\.com\//.test(g.url) && /dummy-google/.test(g.url), 'Sign in with Google sends the player to Google with our client id');
-  ok(await throwsWith(() => D.account.signIn('apple', { noRedirect: true }), 404) || await throwsWith(() => D.account.signIn('apple', { noRedirect: true }), 400), 'Sign in with Apple is refused while Apple is not set up');
-  ok(await throwsWith(() => A.account.unlink('email'), 400), 'the email way in cannot be removed');
-  ok(await throwsWith(() => A.account.unlink('google'), 404), 'a way in the player does not have cannot be removed');
+  ok(await throwsWith(() => D.request('POST', '/auth/sign-in/social', { provider: 'google', callbackURL: '/swing/' }, { anon: true }), 404) || await throwsWith(() => D.request('POST', '/auth/sign-in/social', { provider: 'google', callbackURL: '/swing/' }, { anon: true }), 400), 'Sign in with Google is refused');
+  ok(await throwsWith(() => A.request('DELETE', '/account/logins/email'), 404), 'there is no remove-a-login route');
+  ok(!D.account.signIn && !D.account.unlink, 'the client has only the email link');
 
   // ---- under 13 ----
   const K = device(); await K.identity.ensure(); await K.account.setAge(false);

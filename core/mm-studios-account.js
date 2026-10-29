@@ -1,5 +1,5 @@
 // mm-studios-account: the platform account and the share kit, for every MM Studios game (core design page, 2026-10-29).
-// Account: the anonymous device player stays the root. Sign in with Apple, Google or an email link (Better Auth on the API)
+// Account: the anonymous device player stays the root. Sign in with an email link (Better Auth on the API)
 // attaches a person to it; on a second device the guest merges into the signed-in player after a preview. Once signed in,
 // bests and progress sync. Share kit: X intent link, Reddit submit link, WhatsApp link, the Web Share sheet with files,
 // copy link, and challenge links (/<game>/c/<id>). Nothing here ever posts for the player.
@@ -17,20 +17,11 @@
     const back = url => { const u = new URL(url || here()); u.searchParams.set(SIGNIN, '1'); return u.pathname + u.search + u.hash; };
     const A = {
       VERSION,
-      // which ways in this build has: { enabled, providers: { apple, google, email } }. All off when the server has no secrets.
-      async config() { if (cfg) return cfg; try { cfg = await conn.request('GET', '/account/config', undefined, { anon: true }); } catch (e) { cfg = { enabled: false, providers: { apple: false, google: false, email: false }, offline: true }; } return cfg; },
+      // which ways in this build has: { enabled, providers: { email } }. All off when the server has no secrets.
+      async config() { if (cfg) return cfg; try { cfg = await conn.request('GET', '/account/config', undefined, { anon: true }); } catch (e) { cfg = { enabled: false, providers: { email: false }, offline: true }; } return cfg; },
       status: async () => { await conn.identity.ensure(); return conn.request('GET', '/account'); },
       signedIn: () => !!(conn.identity.player() && conn.identity.player().signedIn),
       setAge: ok => conn.request('POST', '/account/age', { ok: !!ok }),
-      // Apple or Google: the browser goes to the provider and comes back to this page; resume() then links the player
-      async signIn(provider, o) {
-        o = o || {}; await conn.identity.ensure();
-        const body = { provider, callbackURL: back(o.returnTo), errorCallbackURL: back(o.returnTo) };
-        let r; try { r = await conn.request('POST', A.signedIn() ? '/auth/link-social' : '/auth/sign-in/social', body, { anon: true }); }
-        catch (e) { if (!A.signedIn() || e.status !== 401) throw e; r = await conn.request('POST', '/auth/sign-in/social', body, { anon: true }); }
-        if (r && r.url && root.location && !o.noRedirect) root.location.assign(r.url);
-        return r;
-      },
       // the email link: the server mails a one-time link that opens this page signed in
       async emailLink(email, o) {
         o = o || {}; await conn.identity.ensure();
@@ -62,7 +53,6 @@
         await conn.request('POST', '/auth/sign-out', {}, { anon: true }).catch(() => null);
         conn.identity.forget(); return conn.identity.ensure();
       },
-      unlink: provider => conn.request('DELETE', `/account/logins/${encodeURIComponent(provider)}`),
       exportData: () => conn.request('GET', '/players/me/export'),
       inventory: () => conn.request('GET', '/inventory'),
       // bests and progress to the server and back, once signed in. store: { bests(): [{ key, best, low }], setBests(map),
