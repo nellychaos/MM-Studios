@@ -3,7 +3,7 @@
 // Plain JS, no DOM, no dependencies. Browser global: window.MMStudios. Node: require('./mm-studios-core.js').
 // Needs core/games.js loaded first (browser) or next to it (Node).
 (function (root) {
-  const VERSION = '0.4.0';
+  const VERSION = '0.5.0';
   const Games = typeof module !== 'undefined' ? require('./games.js') : root.MMStudiosGames;
 
   // ---- hashing and randomness (bit-identical to the Smash daily and sim) ----
@@ -60,7 +60,7 @@
   function memoryBackend() { const m = new Map(); const fn = (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; fn.map = m; return fn; }
   const readJSON = (be, k, dflt) => { try { const v = be(k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } };
   const writeJSON = (be, k, v) => be(k, v == null ? null : JSON.stringify(v));
-  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs' };
+  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs', challenge: 'mms.challenge', leagues: 'mms.leagues' };
 
   // ---- one-time import of the keys each game used before the platform (old keys are left in place) ----
   const LEGACY = { smash: { daily: 'sm_daily' }, sixes: { streak: 'ss_streak', streakDay: 'ss_streak_day' } };
@@ -230,6 +230,15 @@
       },
       // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline
       result(key) { return Promise.resolve(results[game + key] || null); },
+      // a practice round of a daily: never touches the device record. When the player took a challenge for this game and day
+      // (SOCIAL.md), it goes to the server with its input log as the reply, for the replay check; challengeResult(key) is the answer
+      reply(rec, extra) {
+        const ch = conn.social && conn.social.activeChallenge(game);
+        if (!ch || ch.day !== rec.key || conn.local) return Promise.resolve(null);
+        results['ch' + game + rec.key] = conn.social.replyChallenge(ch.code, rec, extra && extra.inputs).catch(() => null);
+        return results['ch' + game + rec.key];
+      },
+      challengeResult(key) { return Promise.resolve(results['ch' + game + key] || null); },
       flush,
     };
     return S;
@@ -267,6 +276,50 @@
     line: c => (c && clubs.get(c.slug) ? `${ordinal(c.rank)} in ${clubs.get(c.slug).name} today` : ''),
   };
 
+  // ---- challenges (SOCIAL.md): "beat my score" links. The key moment of a result, and the head-to-head in words ----
+  const nWord = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+  const challenge = {
+    // one short line about the best part of a go, for the share card: the sport's own words, no hype
+    moment(gameId, r) {
+      if (!r) return '';
+      if (gameId === 'sixes') {
+        const log = (r.log || []).map(b => (/^W/.test(String(b)) ? 'W' : +b || 0)), sixes = log.filter(b => b === 6).length, fours = log.filter(b => b === 4).length, last = log[log.length - 1];
+        if (sixes >= 2) return `${nWord(sixes, 'six', 'sixes')}${last === 6 ? ', one off the last ball' : ''}`;
+        if (last === 6 || last === 4) return `A ${last === 6 ? 'six' : 'four'} off the last ball`;
+        if (sixes) return `A six off ball ${log.indexOf(6) + 1}`;
+        if (fours >= 2) return nWord(fours, 'four');
+        if (fours) return `A four off ball ${log.indexOf(4) + 1}`;
+        if (!(r.wkts | 0) && log.length) return `Not out after ${nWord(log.length, 'ball')}`;
+        return log.length ? `${nWord(r.runs | 0, 'run')} off ${nWord(log.length, 'ball')}` : '';
+      }
+      if (gameId === 'smash') {
+        const log = r.log || []; let a = 0, b = 0, worst = 0, at = null, run = 0, best = 0;
+        for (const x of log) { if (x === 0) { a++; run++; best = Math.max(best, run); } else { b++; run = 0; } if (b - a > worst) { worst = b - a; at = [a, b]; } }
+        const st = r.stats || {};
+        if (r.won && worst >= 2) return `Came back from ${at[0]}-${at[1]} down`;
+        if (r.won && b === 0 && a) return 'Won without dropping a point';
+        if (best >= 4) return `${best} points in a row`;
+        if ((st.aces | 0) >= 2) return nWord(st.aces, 'ace');
+        if ((st.winners | 0) >= 1) return nWord(st.winners, 'winner');
+        return log.length ? `${a} of ${nWord(log.length, 'point')} won` : '';
+      }
+      return '';
+    },
+    // the gap between two results of one game, in the sport's words ('by 3 runs', 'on wickets', 'on the margin', 'on errors')
+    margin(gameId, a, b) {
+      if (!a || !b) return '';
+      if (gameId === 'sixes') { const d = Math.abs((a.runs | 0) - (b.runs | 0)); return d ? `by ${nWord(d, 'run')}` : (a.wkts | 0) !== (b.wkts | 0) ? 'on wickets' : ''; }
+      if (gameId === 'smash') { if (!!a.won !== !!b.won) return ''; const m = r => (r.score ? r.score[0] - r.score[1] : 0); return m(a) !== m(b) ? 'on the margin' : (a.stats && b.stats && (a.stats.errors | 0) !== (b.stats.errors | 0)) ? 'on errors' : ''; }
+      return '';
+    },
+    // the head-to-head line from the reader's side. outcome: 'win' | 'loss' | 'tie' | 'review' (a reply the replay check flagged)
+    line(v) {
+      if (!v) return '';
+      const by = v.margin ? ' ' + v.margin : '';
+      return v.outcome === 'win' ? `You beat ${v.from}${by}` : v.outcome === 'loss' ? `${v.from} wins this one${by}` : v.outcome === 'tie' ? `Level with ${v.from}` : 'Your reply is under review';
+    },
+  };
+
   // ---- social: boards, the week, clubs, friends, links ----
   function social(conn) {
     const q = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
@@ -279,6 +332,23 @@
       leaveOpen: slug => conn.request('DELETE', `/open-clubs/${encodeURIComponent(String(slug).toLowerCase())}`).then(keep),
       // today in each of the player's open clubs: { clubs: [{ slug, name, members, total, division, me, rows (the top 3) }] }
       clubBoards: game => conn.request('GET', `/boards/${game}/clubs`),
+      // ---- challenges (SOCIAL.md): one per result; the link is /c/<code>. The challenge the player took is kept on the device ----
+      createChallenge: (game, day) => conn.request('POST', '/challenges', { game, day }),
+      challenge: code => conn.request('GET', `/challenges/${encodeURIComponent(code)}`),
+      takeChallenge: async code => { await conn.identity.ensure(); const v = await conn.request('POST', `/challenges/${encodeURIComponent(code)}/take`, {}); X.keepChallenge(v); return v; },
+      replyChallenge: (code, record, inputs) => conn.request('POST', `/challenges/${encodeURIComponent(code)}/reply`, { record, inputs }),
+      keepChallenge: v => { if (v && v.code && !v.from.me) writeJSON(be, KEY.challenge, { code: v.code, game: v.game, day: v.day, no: v.no, from: v.from.name, target: v.target.summary, headline: v.target.headline }); return v; },
+      // the challenge this player took for a game, while its day can still be played (its own day, or a practice round after it)
+      activeChallenge: game => { const c = readJSON(be, KEY.challenge, null); return c && (!game || c.game === game) ? c : null; },
+      dropChallenge: () => be(KEY.challenge, null),
+      // ---- friend leagues (SOCIAL.md): a small private week board, made from a link ----
+      leagues: () => conn.request('GET', '/leagues').then(r => { writeJSON(be, KEY.leagues, (r.leagues || []).map(l => ({ code: l.code, name: l.name }))); return r; }),
+      myLeagues: () => readJSON(be, KEY.leagues, []) || [],
+      createLeague: async name => { await conn.identity.ensure(); const r = await conn.request('POST', '/leagues', { name }); await X.leagues().catch(() => {}); return r; },
+      league: code => conn.request('GET', `/leagues/${encodeURIComponent(code.toUpperCase())}`),
+      joinLeague: async code => { await conn.identity.ensure(); const r = await conn.request('POST', `/leagues/${encodeURIComponent(code.toUpperCase())}/join`, {}); await X.leagues().catch(() => {}); return r; },
+      leaveLeague: async code => { const r = await conn.request('DELETE', `/leagues/${encodeURIComponent(code.toUpperCase())}/members/me`); await X.leagues().catch(() => {}); return r; },
+      leagueWeek: (code, o) => conn.request('GET', `/leagues/${encodeURIComponent(code.toUpperCase())}/week?` + q(o || {})),
       // scope: 'today' | 'friends' | 'club' (with a group club code) | 'open' (with an open club slug: the top ten, verified only).
       // division: Smash 'pro' | 'assisted' (default: your own)
       board: (game, o) => conn.request('GET', `/boards/${game}?` + q(Object.assign({ scope: 'today' }, o || {}))),
@@ -292,19 +362,24 @@
       addFriend: code => conn.request('POST', '/friends', { code }),
       removeFriend: code => conn.request('DELETE', `/friends/${encodeURIComponent(code)}`),
       // a link that makes the reader your friend (and optionally joins your club) when they open it
-      link(url, o) { const p = conn.identity.player(), u = new URL(url, 'https://x.invalid'); if (p && p.friendCode) u.searchParams.set('f', p.friendCode); if (o && o.club) u.searchParams.set('club', o.club); return u.host === 'x.invalid' ? u.pathname + u.search : u.toString(); },
+      link(url, o) { const p = conn.identity.player(), u = new URL(url, 'https://x.invalid'); if (p && p.friendCode) u.searchParams.set('f', p.friendCode); if (o && o.club) u.searchParams.set('club', o.club); if (o && o.league) u.searchParams.set('league', o.league); return u.host === 'x.invalid' ? u.pathname + u.search : u.toString(); },
       // reads ?f= and ?club= from the page address, acts on them once, then removes them from the address bar.
       // ?club=r-cricket joins an open club on the list (done.openClub; done.openClubFull when the player is in MAX already, so the
       // page can offer a swap); ?club=ABC234 joins a group club; any other value does nothing
       async acceptLinks(loc, hist) {
         loc = loc || root.location; if (!loc) return {}; const u = new URL(loc.href), f = u.searchParams.get('f'), club = u.searchParams.get('club'), done = {};
-        if (!f && !club) return done;
+        const ch = u.searchParams.get('challenge'), lg = u.searchParams.get('league');
+        if (!f && !club && !ch && !lg) return done;
         await conn.identity.ensure();
         if (f && conn.identity.player() && f !== conn.identity.player().friendCode) { try { done.friend = await X.addFriend(f); } catch (e) { done.friendError = e.message; } }
         if (club && clubs.get(club)) {
           try { done.openClub = await X.joinOpen(club, 'link'); } catch (e) { if (e.code === 'too_many_clubs') done.openClubFull = clubs.get(club); else done.clubError = e.message; }
         } else if (club && /^[A-Za-z0-9]{6}$/.test(club)) { try { done.club = await X.joinClub(club); } catch (e) { done.clubError = e.message; } }
-        u.searchParams.delete('f'); u.searchParams.delete('club'); hist = hist || root.history; if (hist && hist.replaceState) hist.replaceState(null, '', u.pathname + u.search + u.hash);
+        // ?challenge=ABC2345 (a "beat my score" link, SOCIAL.md): take it, so this player's go on that day is the reply
+        if (ch && /^[A-Za-z0-9]{7}$/.test(ch)) { try { done.challenge = await X.takeChallenge(ch); } catch (e) { done.challengeError = e.message; } }
+        // ?league=ABCD2345 (a friend league): join it
+        if (lg && /^[A-Za-z0-9]{8}$/.test(lg)) { try { done.league = await X.joinLeague(lg); } catch (e) { done.leagueError = e.message; } }
+        u.searchParams.delete('f'); u.searchParams.delete('club'); u.searchParams.delete('challenge'); u.searchParams.delete('league'); hist = hist || root.history; if (hist && hist.replaceState) hist.replaceState(null, '', u.pathname + u.search + u.hash);
         return done;
       },
     };
@@ -429,7 +504,7 @@
 
   const API = {
     VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily,
-    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access, handover, clubs,
+    browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access, handover, clubs, challenge,
     share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
   };
   root.MMStudios = API;

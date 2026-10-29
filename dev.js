@@ -27,7 +27,7 @@ function serveStatic(req, res) {
 }
 
 function server() {
-  return http.createServer((req, res) => (req.url.startsWith('/api/v1') ? handle(req, res) : serveStatic(req, res)));
+  return http.createServer((req, res) => (req.url.startsWith('/api/v1') || /^\/c\/[A-Za-z0-9]{7}$/.test(req.url.split('?')[0]) ? handle(req, res) : serveStatic(req, res))); // /c/<code>: a challenge's share page (vercel.json)
 }
 if (require.main === module) server().listen(PORT, () => console.log(`MM Studios dev: http://localhost:${PORT}/  (database ${process.env.DATABASE_URL})`));
 module.exports = { server };

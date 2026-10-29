@@ -11,6 +11,10 @@
     {
       "source": "/api/v1/:path*",
       "destination": "/api/v1?path=:path*"
+    },
+    {
+      "source": "/c/:code",
+      "destination": "/api/v1?path=share/:code"
     }
   ],
   "headers": [
@@ -66,7 +70,8 @@
   ],
   "functions": {
     "api/v1.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "api/_lib/card/**"
     }
   },
   "redirects": [
