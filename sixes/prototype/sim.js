@@ -736,10 +736,11 @@
     const C = S.C, R = S.run, i = S.fielders.indexOf(F), dRel = Math.max(0, (relTick - S.tick) / C.hz), sp = throwSpeed(S, F, true);
     const flight = e => Math.hypot(F.x - 0.1, F.y - (e === 0 ? C.stumpsY : -C.stumpsY)) / sp, marg = [-1e9, -1e9];
     let end = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6 ? 0 : 1;
-    if (R.going) { let best = -1e9; for (const e of [0, 1]) { marg[e] = projMargin(S, e, dRel + flight(e)); if (marg[e] > best + (e === end ? -0.01 : 0.01)) { best = marg[e]; end = e; } } }
+    if (R.going) { let best = -1e9; for (const e of [0, 1]) { if (![R.s, R.n].some(r => r.goal === e && r.end !== e)) continue; // v32: only an end a batter is running to
+      marg[e] = projMargin(S, e, dRel + flight(e)); if (marg[e] > best + (e === end ? -0.01 : 0.01)) { best = marg[e]; end = e; } } }
     const runningTo = [R.s, R.n].some(r => r.goal === end && r.end !== end), chance = C.fieldErr.chanceLiveM ?? C.fieldErr.chanceM;
-    let atStumps = R.going && runningTo && marg[end] > -chance, risk = null; const tArr = dRel + flight(end); // v32: a shy only at a batter still running to that end
-    if (atStumps) { risk = shyRisk(S, F, end, tArr, marg[end], chance); atStumps = risk.go; }
+    let atStumps = false, risk = null; const tArr = dRel + flight(end);
+    if (R.going && runningTo) { risk = shyRisk(S, F, end, tArr, marg[end], chance); atStumps = risk.go = risk.rec.go = risk.go && marg[end] > -chance; } // v32: weighed at a batter still running to that end; declined when he is safely in or an overthrow is likely
     const TE = throwError(S, F, end, tArr, atStumps); if (risk) TE.rec.risk = risk.rec;
     const collector = collectorAt(S, end, i, !atStumps); // a return goes to whoever is there to take it
     return { end, target: atStumps ? 'stumps' : 'return', flightS: atStumps ? flight(end) : Math.hypot(F.x - 0.1, F.y - (end === 0 ? C.stumpsY : -C.stumpsY)) / throwSpeed(S, F, false), TE, collector }; }
@@ -769,7 +770,7 @@
     S.fielders.forEach(G => { if (G.role === 'backer' && G.end === end) { G.tx = 0.1 + sux * C.body.backDist; G.ty = ey + suy * C.body.backDist; } }); // the backer onto the real line
     // the collector moves to where the throw will cross the stumps line (within collectMoveM of the stumps)
     if (D.collector != null) { const Cl = D.collector === 'bowler' ? S.bowler : S.fielders[D.collector], Q = { ...B }; let k = 0; while (k++ < 8 * C.hz && ((Q.x - 0.1) * sux + (Q.y - ey) * suy) < 0) stepThrow(C, Q, 1 / C.hz);
-      const ox = Q.x - 0.1, oy = Q.y - ey, od = Math.hypot(ox, oy), mm = T.collectMoveM ?? 2.5, kk = od > mm ? mm / od : 1; Cl.role = 'stumps'; Cl.tx = 0.1 + ox * kk; Cl.ty = ey + oy * kk; }
+      const ox = Q.x - 0.1, oy = Q.y - ey, od = Math.hypot(ox, oy), mm = T.collectMoveM ?? 2.5, kk = od > mm ? mm / od : 1, bk = T.collectBehindM ?? 0.7; Cl.role = 'stumps'; Cl.tx = 0.1 + ox * kk + sux * bk; Cl.ty = ey + oy * kk + suy * bk; } // on the line, just behind the stumps (the take over the bails)
     if (Fd.throws === 1) S.runPlan = { ...(S.runPlan || {}), throwEnd: end, throwErr: D.TE.rec, backer: D.TE.backer, ...(D.TE.helper ? { helper: D.TE.helper } : {}), throwT: +((S.throwPlan.arriveTick - Fd.gatherTick) / C.hz).toFixed(2) };
     else S.runPlan.more = (S.runPlan.more || []).concat([{ end, target: D.target, by: F.n }]); } // the first throw is the record; a second throw after a miss is listed
   // a thrown ball: stepBall plus the grass's grip on the first bounce (a hit ball is unchanged)
@@ -797,13 +798,13 @@
         B.vx *= 0.2; B.vy *= 0.2; B.vz = 0.5; Fd.state = 'loose'; if (!S.overthrown) { S.overthrown = true; S.runsAtMiss = R.completed + (R.going && R.intent > R.completed ? 1 : 0); } assignField(S); return true; }
       // the take: the collector's hands on the ball
       const c = Fd.collector, Cl = c == null ? null : holderOf(c);
-      if (Cl && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.takeR ?? 0.9) * (Fd.target === 'return' ? 1.4 : 1) && B.z < 2.3) {
+      if (Cl && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.takeR ?? 0.9) * (Fd.target === 'return' ? 1.4 : 1) && B.z < 2.3 && (Fd.target !== 'stumps' || along >= 0)) { // a shy is taken at the stumps line, not in front of it
         if (hash01(S.seed, S.tick, 1650) < C.fieldErr.collectFumble * (1 + (errK(S) - 1) * (C.fieldErr.thrTierShare ?? 1))) { B.vx *= -0.1; B.vy *= -0.1; B.vz = 1.2; Fd.state = 'loose'; Fd.fumbled = true; assignField(S); return true; }
         Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; const dS = Math.hypot(Cl.x - 0.1, Cl.y - ey), near = dS < 2.8 || c === 'bowler'; Fd.atStumps = near ? end : null;
         Fd.breakFrom = S.tick + Math.round(((T.takeBreakS ?? 0.15) + Math.max(0, dS - 0.6) / 3.5) * C.hz); if (!near) Fd.releaseTick = S.tick + Math.round(0.6 * C.hz);
         S.throwPlan.takeTick = S.tick; Fd.throw = null; Fd.breakAt = near ? { end, tick: Fd.breakFrom } : null; S.runPlan = runPlanOut(S); B0(S, Cl); return true; }
       // a wider throw: the collector stretches or dives to stop it (no clean take: he gathers and gets up first)
-      if (Cl && !Fd.stretched && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.stretchR ?? 2.2) && B.z < 1.5 && along > -1 && (Fd.wait ? Fd.wait <= 0 : true)) { Fd.stretched = true;
+      if (Cl && !Fd.stretched && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.stretchR ?? 2.2) && B.z < 1.5 && along >= (Fd.target === 'stumps' ? 0 : -1)) { Fd.stretched = true; // at the line, out of the hands' reach
         if (hash01(S.seed, S.tick, 1651) < (T.stretchMiss ?? 0.25) * (1 + (errK(S) - 1) * (C.fieldErr.thrTierShare ?? 1))) { B.vx *= 0.35; B.vy *= 0.35; } // a fingertip: it runs on slower
         else { Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; Fd.atStumps = end; Fd.breakFrom = S.tick + Math.round((T.stretchBreakS ?? 0.7) * C.hz); S.throwPlan.takeTick = S.tick; S.throwPlan.stretch = true; Fd.throw = null; Fd.breakAt = { end, tick: Fd.breakFrom }; S.runPlan = runPlanOut(S); B0(S, Cl); return true; } }
       // past the stumps by 1.5 m, or stopped short: a loose ball

@@ -132,3 +132,18 @@ Fingerprint after the v19 retune: `433994a6d3b9231ce6d2f47a0a2714a1`.
 - Lock change (FIELDING.md 2.11): the overthrow limits measured on the live ball (the mean extra counts stopped overthrows; boundary ones
   have the rope-rate limit); the runner track runs to the end of the ball.
 - The fingerprint in test.js (`5e32fc9a...`) has no called runs, so it does not change; ranked innings with run calls do.
+
+### v32 to running's contract (running-feel b851747, 2026-10-30)
+- `Sim.runnerProject(S, end, dtS, plan)` returns the margin; `groundCheck(S, end)`; `runnersSettled(S)`; all reached through `typeof`
+  so this branch runs alone and merged.
+- Fielding sets `S.wicketDown = { end, tick, how, by, byName }` and running judges it in `stepRunners` on that tick, after the batters
+  step (the live ball's checks run first, then `stepRunners`). Fielding sets `S.field.state = 'dead'` when the ball is held and
+  `runnersSettled(S)`; running ends the ball. `S.field` carries `at`, `atStumps`, `throw { end, from, releaseTick, arriveTick, target,
+  kind }`, `breakAt { end, tick }` (the batters' dive reads it) and `byName`.
+- The shy for a live throw: the end is chosen only among the ends a batter is running to; the risk is weighed at that batter, and a
+  shy is declined when he is projected in by more than `chanceLiveM` 0.3 m (a batter who has made his ground stands about 0.4 m in)
+  or the overthrow risk is not worth the chance.
+- The collector stands 0.7 m behind the stumps on the throw's line and takes a shy only at or past the line (the take over the bails).
+- A trial merge of `running-feel` b851747 onto this branch (a throwaway worktree, not committed) has 3 small conflicts (resolveFielded:
+  this branch's, without the no-call auto-run branch; the API list: both; one test label) and passes `test.js`, `qa_running.cjs`,
+  `field.qa.cjs`.

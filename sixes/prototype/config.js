@@ -153,7 +153,7 @@
     // throw-from-the-knees and slide-throw clips land; a crow-hop adds crowHopS on throws over crowHopM; mf = misfield chance factor
     // v32 the live throw (FIELDING.md 2.6): speed hard (a run-out chance, x 0.92-1.0 by skill) or a return, release height, the target
     // height (the bails / the gloves), one bounce over bounceM landing bounceShortM short, the collector's hands and his move to the line
-    throwing: { hard: 27, ret: 17, releaseZ: 1.8, shyZ: 0.45, retZ: 1.0, bounceM: 35, bounceShortM: 7, takeR: 1.2, takeBreakS: 0.15, collectMoveM: 2.5, stretchR: 2.2, stretchMiss: 0.25, stretchBreakS: 0.7, wildSpeedK: 0.8, bounceFric: 0.35 },
+    throwing: { hard: 27, ret: 17, releaseZ: 1.8, shyZ: 0.45, retZ: 1.0, bounceM: 35, bounceShortM: 7, takeR: 1.2, takeBreakS: 0.15, collectMoveM: 2.5, stretchR: 2.2, stretchMiss: 0.25, stretchBreakS: 0.7, wildSpeedK: 0.8, bounceFric: 0.35, collectBehindM: 0.7 },
     gather: { flick: 0.35, attack: 0.55, set: 0.75, barrier: 1.25, dive: 1.89, slide: 1.81, turn: 1.0, keeper: 0.3, crowHopM: 30, crowHopS: 0.2, flickM: 12, attackBallV: 9, barrierBallV: 14,
       mf: { flick: 1.3, attack: 1.3, set: 1, barrier: 0.5, dive: 1.1, slide: 1, turn: 1.2, keeper: 1 } },
     // aerial catching (v13): envelope per catch type + deterministic drop chance (hash of seed, tick, fielder)
@@ -190,7 +190,7 @@
       // Beaten collector: clean miss / fingertip (tipKeep pace) / fumble spill (spillV). Line backer backDist beyond the stumps covers
       // backerReach + his run (≤ backerMoveMax); others cut off after lineReactS. Extra runs only if safe: overSafeS margin, overRunS per run.
       riskWicketRuns: 6, riskStolenOpen: 2, riskStolenBacked: 0.3, // v27 the shy's risk (sim.js shyRisk): a wicket is worth this many runs; the runs a miss gives away, open or backed up
-      chanceM: 2.5, chanceLiveM: 1.0, /* v32 live throws: a shy only when the running batter is projected within 1 m of in */ thrTierShare: 0.06, wildP: 0.045, wildSig: 4.5, retBase: 0.25, retPerM: 0.012, retFumble: 0.004, retFumbleDelay: 0.5,
+      chanceM: 2.5, chanceLiveM: 0.3, /* v32 live throws: a shy only when the running batter is projected within 0.3 m of in (a batter who has made his ground stands about 0.4 m in) */ thrTierShare: 0.06, wildP: 0.045, wildSig: 4.5, retBase: 0.25, retPerM: 0.012, retFumble: 0.004, retFumbleDelay: 0.5,
       collectMoveMax: 0.8, collectReactS: 0.35, collectMoveV: 2.5, flatThrowM: 32, bounceKeep: 0.65,
       tipR: 0.6, tipKeep: [0.3, 0.6], tipDevDeg: 35, spillV: [1.5, 4.0], backerMoveMax: 6, lineReactS: 0.3, overSafeS: 1.0
     },

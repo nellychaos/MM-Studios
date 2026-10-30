@@ -109,7 +109,8 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
     if (JSON.stringify([a.result, a.catches, a.fielders]) !== JSON.stringify([b.result, b.catches, b.fielders])) det = false; }
   ok(det, 'catches, drops and fielder paths replay deterministically');
   const S8 = Sim.run(C, 8, 'quick', ideal(8, 'quick', 'front', 0.1, -1, 0.6).evs), roles = S8.fielders.map(f => f.role);
-  ok(roles.filter(r => r === 'chase').length === 1 && roles.includes('stumps') || /CAUGHT/.test(S8.result.how), `roles assigned (${S8.result.how}: ${S8.debug.field && S8.debug.field.primary}, backup ${S8.debug.field && S8.debug.field.secondary})`); }
+  const df8 = S8.debug.field; // v32 the live ball: the roles are set at the hit (the gatherer ends as the holder)
+  ok(df8 && df8.primary && roles.filter(r => r === 'chase').length <= 1 && (roles[0] === 'stumps' || roles[0] === 'holder' || df8.primary === 'keeper') || /CAUGHT/.test(S8.result.how), `roles assigned (${S8.result.how}: ${S8.debug.field && S8.debug.field.primary}, backup ${S8.debug.field && S8.debug.field.secondary})`); }
 // camera power: soft blocks stay tight; powered/boundary shots pull out
 { const shotCamPower = (debug, ball, boundaryR = 60) => {
     const v = (debug && debug.exitSpeed) || 0, loft = Math.abs((debug && debug.launchDeg) || 0);
