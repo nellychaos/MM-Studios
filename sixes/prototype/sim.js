@@ -794,8 +794,8 @@
     if (Fd.state === 'throw') { stepThrow(C, B, dt);
       const end = Fd.end, ey = end === 0 ? C.stumpsY : -C.stumpsY, [ux, uy] = Fd.u, along = (B.x - 0.1) * ux + (B.y - ey) * uy;
       // a direct hit: the ball through the stumps
-      if (Fd.target === 'stumps' && Math.abs(along) < 0.12 && Math.abs(B.x) < C.stumpHalfW + C.ballR && B.z < C.stumpH) { const r = putDown(S, end, 'direct', S.fielders[Fd.thrower].n); if (S.phase === 'done') return true;
-        B.vx *= 0.2; B.vy *= 0.2; B.vz = 0.5; Fd.state = 'loose'; if (!S.overthrown) { S.overthrown = true; S.runsAtMiss = R.completed + (R.going && R.intent > R.completed ? 1 : 0); } assignField(S); return true; }
+      if (Fd.target === 'stumps' && Math.abs(along) < 0.12 && Math.abs(B.x) < C.stumpHalfW + C.ballR && B.z < C.stumpH) { B.vx *= 0.2; B.vy *= 0.2; B.vz = 0.5; Fd.state = 'loose'; // off the stumps first, then the verdict
+        putDown(S, end, 'direct', S.fielders[Fd.thrower].n); if (S.phase === 'done') return true; if (!S.overthrown) { S.overthrown = true; S.runsAtMiss = R.completed + (R.going && R.intent > R.completed ? 1 : 0); } assignField(S); return true; }
       // the take: the collector's hands on the ball
       const c = Fd.collector, Cl = c == null ? null : holderOf(c);
       if (Cl && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.takeR ?? 0.9) * (Fd.target === 'return' ? 1.4 : 1) && B.z < 2.3 && (Fd.target !== 'stumps' || along >= 0)) { // a shy is taken at the stumps line, not in front of it
