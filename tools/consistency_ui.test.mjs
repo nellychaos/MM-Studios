@@ -10,13 +10,14 @@
 //   - both games show the same words on each of these surfaces, no heading mixes two colours, no screen scrolls sideways on a phone,
 //     and the console has no errors.
 // node tools/consistency_ui.test.mjs [--shots <dir>] [--only phone|desktop] [--game smash|sixes]
-//   (TEST_DATABASE_URL overrides postgres://localhost/mmstudios_uitest)
+//   (a database of its own for each run, tools/testdb.js; TEST_DATABASE_URL overrides)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, openPage, sleep } from './smoke.mjs';
 
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://localhost/mmstudios_uitest';
+const TDB = createRequire(import.meta.url)('./testdb.js')('mmstudios_uitest'); // a database of its own for this run (TEST_DATABASE_URL overrides)
+await TDB.ready;
 const require = createRequire(import.meta.url), { server } = require('../dev.js');
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : null; };
 const SHOTS = opt('shots'), ONLY = opt('only'), GAME = opt('game');
@@ -123,6 +124,6 @@ try {
   }
   if (!GAME) for (const [surface, by] of Object.entries(seen)) check(`${surface}: the same words in Smash and Sixes`, by.smash === by.sixes, `smash ${by.smash} / sixes ${by.sixes}`);
 } catch (e) { fails++; console.log('FAIL ' + e.message); }
-finally { kill(); srv.close(); }
+finally { kill(); srv.close(); await require('../api/_lib/db.js').end(); await TDB.drop(); }
 console.log(`\n${fails ? fails + ' failed' : 'all passed'} (shared surfaces in the browser)`);
 process.exit(fails ? 1 : 0);

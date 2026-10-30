@@ -55,6 +55,15 @@ async function site() {
 }
 
 console.log(`MM Studios gate on ${ROOT} (logs in ${LOGS})`);
+// every package in package.json must be in node_modules at its declared version: a stale checkout once lacked @resvg/resvg-js and
+// two social card tests failed with no clear reason
+{ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')), bad = [];
+  for (const [name, want] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
+    const f = path.join(ROOT, 'node_modules', name, 'package.json');
+    if (!fs.existsSync(f)) { bad.push(`${name} ${want} is missing`); continue; }
+    const have = JSON.parse(fs.readFileSync(f, 'utf8')).version; if (/^\d+\.\d+\.\d+$/.test(want) && have !== want) bad.push(`${name} is ${have}, package.json wants ${want}`); }
+  if (bad.length) { console.log(`\nGATE STOPPED: node_modules does not match package.json:\n${bad.map(b => '  - ' + b).join('\n')}\nRun \`npm ci\` in ${ROOT}, then run the gate again.`); process.exit(1); }
+  console.log(`  deps        node_modules has the ${Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).length} packages of package.json at their versions ... ok`); }
 const results = [];
 for (const s of STEPS) {
   if ((ONLY && !ONLY.includes(s.name)) || SKIP.includes(s.name)) continue;
