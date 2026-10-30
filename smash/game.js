@@ -195,7 +195,7 @@
       inCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits in the daily card
         const cur = dailyHelper(), pro = cur === 'advanced' || cur === 'elite', first = firstDaily();
         slot.innerHTML = `<div class="mms-inrow"><span class="mms-kicker">Helper<br><span class="sm-board">${pro ? 'Pro' : 'Assisted'}</span></span>${seg('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, `Helper for the daily: ${pro ? 'Pro' : 'Assisted'} board`, 'mms-tabs--sm')}</div>`
-          + (first ? '<p class="mms-hint">Coach, first daily: Coach until you finish the guided match.</p>' : '');
+          + (first ? '<p class="mms-hint">Coach, first daily: until your first match is done.</p>' : '');
         slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); G.dhFocus = performance.now(); refill(refreshTitle); }); rove(slot);
         // the core title redraws again when the server answers; keep the keyboard focus on the helper picker through that redraw
         if (performance.now() - (G.dhFocus || -1e9) < 3000 && document.activeElement === document.body) { const t = slot.querySelector('[aria-checked=true]'); if (t) setTimeout(() => t.focus({ preventScroll: true })); } },
