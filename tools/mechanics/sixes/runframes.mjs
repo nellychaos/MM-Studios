@@ -53,13 +53,11 @@ out.toeInStance = q(frames.filter(f => !f.hit && A(f, 'striker') && /stance/.tes
 const gap = { striker: [], nonstriker: [] };
 for (const f of frames) if (f.run && f.phase === 'hit') for (const who of ['striker', 'nonstriker']) { const a = A(f, who); if (a) gap[who].push(Math.abs(a.y - simY(who, f.run))); }
 out.bodyGap = Object.fromEntries(Object.entries(gap).map(([k, v]) => [k, { med: q(v, 0.5), p95: q(v, 0.95), max: q(v, 1) }]));
-// 2. the moment the drawn run (the sim's track on the drawn clock) puts a batter in his ground at an end: his body crosses one bat's
-// reach short of the line. There: the drawn bat toe over the line (+ over), its height
-const arr = { striker: [], nonstriker: [] }, L = C.L, IN = C.reach;
-for (let i = 1; i < frames.length; i++) { const f = frames[i], p = frames[i - 1]; if (f.ball !== p.ball || !f.run || !p.run) continue;
-  for (const [who, k] of [['striker', 's'], ['nonstriker', 'n']]) { const a0 = p.run[k], a1 = f.run[k]; let end = null; if (a0 < L - IN && a1 >= L - IN) end = 1; else if (a0 > IN && a1 <= IN) end = 0; if (end == null) continue;
-    const a = A(f, who); if (!a || !a.toe) continue; const lineY = end === 1 ? cy : -cy, dir = end === 1 ? 1 : -1;
-    arr[who].push({ ball: f.ball, sc: f.sc, end, toeOver: +((a.toe[1] - lineY) * dir).toFixed(2), toeZ: +a.toe[2].toFixed(2), bodyOver: +((a.y - lineY) * dir).toFixed(2), clip: a.clip, state: who === 'striker' ? f.run.sState : f.run.nState }); } }
+// 2. the moment the sim (live) puts a batter in his ground at a new end (its end flips): the drawn bat toe over the line (+ over), its height
+const arr = { striker: [], nonstriker: [] };
+for (let i = 1; i < frames.length; i++) { const f = frames[i], p = frames[i - 1]; if (f.ball !== p.ball || f.phase !== 'hit') continue;
+  for (const [who, k] of [['striker', 'sEnd'], ['nonstriker', 'nEnd']]) { if (f[k] === p[k] || f[k] == null) continue; const end = f[k], a = A(f, who); if (!a || !a.toe) continue;
+    const lineY = end === 1 ? cy : -cy, dir = end === 1 ? 1 : -1; arr[who].push({ ball: f.ball, sc: f.sc, end, toeOver: +((a.toe[1] - lineY) * dir).toFixed(2), toeZ: +a.toe[2].toFixed(2), bodyOver: +((a.y - lineY) * dir).toFixed(2), clip: a.clip, ct: a.ct, state: f.run ? (who === 'striker' ? f.run.sState : f.run.nState) : null }); } }
 out.arrivals = Object.fromEntries(Object.entries(arr).map(([k, v]) => [k, { n: v.length, toeOverMed: q(v.map(x => x.toeOver), 0.5), toeOverMin: q(v.map(x => x.toeOver), 0), toeShort: v.filter(x => x.toeOver < 0).length, toeInAir: v.filter(x => x.toeZ > 0.12).length, bodyOverMed: q(v.map(x => x.bodyOver), 0.5), clips: v.reduce((o, x) => (o[x.clip] = (o[x.clip] || 0) + 1, o), {}), ex: v.slice(0, 6) }]));
 // 3. the turn: at the middle of each run_turn, does he face the ball? (cos of the angle between the hips' facing and the ball, flat)
 const turns = { striker: [], nonstriker: [] };

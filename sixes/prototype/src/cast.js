@@ -1,7 +1,7 @@
 // Non-striker (white rabbit teammate) + Test-match umpires. Visual only; does not touch the sim.
 // Avoids editing scout.js face mesh / menu.js — uses fielders' white rabbit build + simple humanoid umpires.
 import * as THREE from 'three';
-import { castItemOn, rigMeta, hasClip, clipLen } from './rig.js';
+import { castItemOn, rigMeta, hasClip, clipLen, SCOUT_SCALE } from './rig.js';
 import { runnerFrame, backUpFrame } from './runners.js';
 import { umpireDress } from './dress.js';
 import { buildFielder, applyFielderPose, POSE, mixPose, locoPoseExport as locoPose, makePose, divePoseExport as divePose } from './fielders.js';
@@ -120,14 +120,20 @@ export function createCastDirector(scene, C0, t3, blobFn) {
     const Rg = ns.rig, cy = C.stumpsY - (C.crease || 1.22);
     let clipPose = null; // a rig clip by name (cast's 'clip' kind) or null
     const Sim = typeof window !== 'undefined' ? window.ScoutSim : null;
-    if (!hit && !C.nets && S.run && Sim && Sim.backUpAt) {
-      // v31 (RUNNING.md 2.4): he backs up with the bowler (the sim's backUpAt moves him), the backing_up clip spread over his walk
-      const bf = backUpFrame(S, C, Sim, S.tick); ny = cy - bf.p; nx = B.ns.x;
-      if (nsMem.nbS !== S) { nsMem.nbS = S; nsMem.nbY = null; }
-      if (S.phase === 'done') { // no hit (bowled, beaten, left): he walks back behind his line from where he backed up to
-        nsMem.nbY = nsMem.nbY == null ? ny : nsMem.nbY; const dy = B.ns.y - NS_BEHIND - nsMem.nbY, st = Math.sign(dy) * Math.min(Math.abs(dy), NS_WALK * (opt.dtReal ?? dt)); nsMem.nbY += st; ny = nsMem.nbY; // his own clock (a bowled ball's slow motion would leave him out)
-        if (Math.abs(st) > 1e-4) { heading = Math.PI / 2; phase += NS_WALK * dt / 1.5; pose = locoPose(NS_WALK, phase); } else pose = mixPose(POSE.stand, POSE.ready, 0.2); }
-      else if (Rg && hasClip(Rg, 'backing_up') && bf.clipT > 0.2) clipPose = { clip: 'backing_up', t: bf.clipT }; else pose = mixPose(POSE.stand, POSE.ready, 0.2);
+    if (!C.nets && S.run && Sim && Sim.backUpAt && (!hit || S.run.n.start == null)) {
+      // v31 (RUNNING.md 2.4): he backs up with the bowler (the sim's backUpAt moves him): backing_up_walk at his pace while he walks (the clip
+      // steps in place at 1.2 m/s), backing_up_set as he stops, until a run is called
+      const bf = backUpFrame(S, C, Sim, S.tick, nsMem); ny = cy - bf.p; nx = B.ns.x;
+      if (nsMem.nbS !== S) { nsMem.nbS = S; nsMem.nbY = null; nsMem.wHd = null; }
+      if (S.phase === 'done') { // the ball over with no run called (no hit, or a hit he did not run): he walks back behind his line from where he backed up to
+        const now = performance.now() / 1000; if (nsMem.nbY == null) { nsMem.nbY = ny; nsMem.nb0 = ny; nsMem.nbT0 = now; nsMem.nbLast = now; } // the wall clock (a bowled ball's slow motion, or slow frames, would leave him out)
+        const rd = Math.max(0, now - nsMem.nbLast); nsMem.nbLast = now; const tgt = B.ns.y - NS_BEHIND, d0 = tgt - nsMem.nb0, ny1 = nsMem.nb0 + Math.sign(d0) * Math.min(Math.abs(d0), NS_WALK * (now - nsMem.nbT0)), st = ny1 - nsMem.nbY; nsMem.nbY = ny1; ny = ny1;
+        const want = Math.abs(st) > 1e-4 ? Math.PI / 2 : -Math.PI / 2; nsMem.wHd = nsMem.wHd ?? -Math.PI / 2; { const dh = Math.atan2(Math.sin(want - nsMem.wHd), Math.cos(want - nsMem.wHd)), mx = 7 * Math.max(rd, 1 / 240); nsMem.wHd += Math.max(-mx, Math.min(mx, dh)); } heading = nsMem.wHd; // he turns at a real rate
+        if (Math.abs(st) > 1e-4) { phase += NS_WALK * rd / 1.5; pose = locoPose(NS_WALK, phase); } else pose = mixPose(POSE.stand, POSE.ready, 0.2); }
+      else if (bf.walk && Rg && hasClip(Rg, 'backing_up_walk')) { const cs = (rigMeta().clips.backing_up_walk.speed || 0.825) * SCOUT_SCALE, t0 = 1 / 30, loop = clipLen(Rg, 'backing_up_walk') - t0;
+        clipPose = { clip: 'backing_up_walk', t: t0 + ((nsMem.buPh / (cs * loop)) % 1) * loop }; }
+      else if (bf.set != null && Rg && hasClip(Rg, 'backing_up_set')) clipPose = { clip: 'backing_up_set', t: bf.set };
+      else pose = mixPose(POSE.stand, POSE.ready, 0.2);
     } else if (!hit) {
       // idle: slight weight shift, bat tap-ish lean
       const idle = Math.sin(tSim * 1.4) * 0.5 + 0.5;
@@ -138,9 +144,9 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       // sim's tick (the bat over the line, the turn to the ball's side, the dive). After the ball he walks back behind his line
       if (nsMem.pS !== S) { nsMem.pS = S; nsMem.post = 0; } if (S.phase === 'done') nsMem.post += opt.dtReal ?? dt; // his own clock after the ball (the field's post time is not passed in; slow motion would leave him out)
       const t = tSim + post + nsMem.post, f = runnerFrame(nsMem, S, C, 'n', Rg, B.ns.x, t, Math.max(0, t - (nsMem.tPrev ?? t)), S.run.n.end === 1 ? (S.run.L + (C.crease || 1.22) - (B.ns.y + C.stumpsY) + NS_BEHIND) : -0.1 - NS_BEHIND); nsMem.tPrev = t;
-      nx = f.x; ny = f.y; heading = f.heading;
+      nx = f.x; ny = f.y; heading = f.heading; nsMem.layer = f.layer;
       const since = (S.tick - S.hit.tick) / C.hz;
-      if (f.clip) clipPose = { clip: f.clip, t: f.time };
+      if (f.clip) clipPose = { clip: f.clip, t: f.time, loop: f.time == null };
       else if (f.loco) { phase += f.speed * dt / 1.5; pose = locoPose(Math.min(7, f.speed), phase); }
       else pose = mixPose(POSE.ready, POSE.stand, 0.5);
       if (f.fade) pose = Object.assign(pose || {}, { _fade: 1 });
@@ -148,6 +154,7 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       const callT = since - 0.6; if (!clipPose && !S.run.called && Rg && hasClip(Rg, 'call_no') && !f.loco && !C.nets && Math.abs(S.launchAz ?? 0) >= 90 && !/FOUR|SIX/.test((S.result && S.result.how) || '') && callT >= 0 && callT < clipLen(Rg, 'call_no')) clipPose = { clip: 'call_no', t: callT };
     }
     if (clipPose) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 0.5), { _kind: 'clip', _clip: clipPose.clip, _t: clipPose.t, ...(pose && pose._fade ? { _fade: 1 } : {}) });
+    if (pose && nsMem.layer) pose._layer = nsMem.layer; nsMem.layer = null; // the call, an upper-body layer
     nsLast.S = S; nsLast.x = nx; nsLast.y = ny;
     ns.group.visible = live;
     if (nsShadow) nsShadow.visible = live;

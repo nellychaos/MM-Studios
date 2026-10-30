@@ -131,9 +131,11 @@ const LOOP_T0 = () => 1 / ((RIG.meta && RIG.meta.fps) || 30);
 const LADDER = { run: ['walk', 'run', 'stride', 'sprint'], calm: ['walk', 'walk_brisk', 'stride', 'sprint'] }, GAIT_BAND = 0.1;
 export function runCycle(R, dt, speed, withBat, calm) {
   let name;
-  if (withBat) { // the batters: walk below 0.9 m/s (back to walk below 0.9, up to run above 1.1), run_bat above
-    const walkUp = (R.gait || 'walk') === 'walk' ? 1.1 : 0.9, slow = speed < walkUp; R.gait = slow ? 'walk' : 'run';
-    name = slow && R.acts.walk_bat ? 'walk_bat' : 'run_bat';
+  if (withBat) { // the batters: walk below 0.9 m/s (back to walk below 0.9, up to run above 1.1), run_bat above, sprint_bat at top speed
+    // (v31 running: sprint_bat drawn at 7.5 m/s; the switch at the geometric mean of run_bat's and sprint_bat's paces, 10 percent band)
+    const walkUp = (R.gait || 'walk') === 'walk' ? 1.1 : 0.9, slow = speed < walkUp, clips = RIG.meta.clips, sp = n => clips[n] && clips[n].speed ? clips[n].speed * SCOUT_SCALE : 0;
+    const sw = R.acts.sprint_bat && sp('sprint_bat') ? Math.sqrt(sp('run_bat') * sp('sprint_bat')) * (R.gait === 'sprint' ? 1 - GAIT_BAND : 1 + GAIT_BAND) : 1e9;
+    R.gait = slow ? 'walk' : speed > sw ? 'sprint' : 'run'; name = slow && R.acts.walk_bat ? 'walk_bat' : R.gait === 'sprint' ? 'sprint_bat' : 'run_bat';
   } else {
     const clips = RIG.meta.clips, pace = n => clips[n].speed * SCOUT_SCALE, L = LADDER[calm ? 'calm' : 'run'].filter(n => R.acts[n] && clips[n] && clips[n].speed);
     if (!L.length) return null;
@@ -169,9 +171,15 @@ function dampHips(R, clip, keep) {
   _q0.copy(H.quaternion); H.quaternion.slerpQuaternions(m, _q0, keep); _qd.copy(H.quaternion).invert().multiply(_q0); // new hips^-1 x drawn hips
   for (const c of [R.bones.spine, R.bones.thighL, R.bones.thighR]) if (c) { c.position.applyQuaternion(_qd); c.quaternion.premultiply(_qd); } }
 // sway: the share of a gait's pelvis swing to keep (dampHips), or none
-export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null, sway = null } = {}) {
+// layer: { clip, time, weight } an upper-body layer clip (its tracks are the chest and up only: call_yes, call_wait) mixed over the clip;
+// three's mixer slerps it in at weight / (1 + weight) on the bones it has
+export function animate(R, dt, { clip = 'idle', time = null, fade, contact = null, look = null, warp = false, hands = null, sway = null, layer = null } = {}) {
   const t = time == null ? LOOP_T0() + ((performance.now() / 1000 + R.ph) % (clipLen(R, clip) - LOOP_T0())) : time; // a clock-driven loop: the same [1/30, duration] cycle
-  R.rt.restore(clip); setClip(R, clip, t, fade ?? (clip === R.cur ? 0.35 : 0.22)); R.mixer.update(0);
+  const spun = clip !== R.cur && RIG.meta.clips[R.cur] && RIG.meta.clips[R.cur].root_yaw_deg; // leaving a clip that spins the root (the running turns): a cut, a blend sweeps the hips through the spin
+  R.rt.restore(clip); setClip(R, clip, t, fade ?? (clip === R.cur ? 0.35 : spun ? 1 : 0.22));
+  if (R.layerOn && (!layer || layer.clip !== R.layerOn) && R.acts[R.layerOn]) { R.acts[R.layerOn].setEffectiveWeight(0); R.layerOn = null; }
+  if (layer && R.acts[layer.clip] && layer.clip !== clip) { const a = R.acts[layer.clip]; a.setEffectiveWeight(layer.weight ?? 3); a.time = Math.max(0, Math.min(layer.time, a.getClip().duration - 1e-3)); R.w[layer.clip] = 0; R.layerOn = layer.clip; }
+  R.mixer.update(0);
   if (sway != null && sway < 1) dampHips(R, clip, sway);
   if (R.far && !hands && !(warp && contact)) return t; // QA perf: a far character on a phone skips the runtime (ear springs and the look are below a pixel there)
   R.rt.apply(dt, { clip: warp || hands ? clip : null, time: t, contactTarget: contact, handTargets: hands, lookTarget: look, warp: warp && !!contact, look: !!look, springs: true });

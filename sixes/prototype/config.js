@@ -155,8 +155,8 @@
     runnerSpeed: 6.8,          // legacy (v14); v18 uses running{}
     // v31 running (RUNNING.md 2.4-2.5): a = vmax / tau x (1 - v / vmax); brake to vIn as the bat crosses where they turn or watch; turnS facing the
     // ball; the last run runs through. Reach ahead of the body: the bat carried, grounded (the last groundFromM), a dive. Run-2 about 6.1 s
-    running: { vmax: 7.8, tau: 0.65, brake: 10, vIn: 3.0, turnS: 0.27, watchReactS: 0.15, groundReach: 1.15, carryReach: 0.35, footReach: 0.25, groundFromM: 1.6,
-      diveReach: 2.0, diveWindowS: 0.4, diveWindowCoach: 0.55, diveSlideDecel: 6, getUpS: 1.0, throughDecel: 7, walkV: 1.4, walkInM: 0.5, laneS: 0.9, laneN: -1.0, strikerStartP: 0.1,
+    running: { vmax: 7.8, tau: 0.65, brake: 10, vIn: 3.0, turnS: 0.27, watchReactS: 0.15, groundReach: 1.15, throughReach: 0.8, carryReach: 0.35, /* groundReach: the lunge into a turn (run_turn_L/_R, turn_watch: the toe 1.12 to 1.21 m ahead of the hips); throughReach: the bat slid in at speed (run_in_finish: 0.71 to 0.77 m); measured in the game 2026-10-30 */ footReach: 0.25, groundFromM: 1.6,
+      diveReach: 1.8, diveRampS: 0.27, diveWindowS: 0.4, /* dive_bat: the toe 1.80 m ahead of the hips at full stretch, reached 0.27 s after the launch (its over event) */ diveWindowCoach: 0.55, diveSlideDecel: 6, getUpS: 1.0, throughDecel: 7, walkV: 1.4, walkInM: 0.5, laneS: 0.9, laneN: -1.0, strikerStartP: 0.1,
       backUp: { startS: 1.0, v: 1.1, holdS: 1.0, decel: 2.5, startP: 0.07 }, // the non-striker walks out with the bowler: about 1.0 m out at the release, still walking at contact, at most 2.4 m out (the lock: 2.5 with no call)
       recover: { def: 0.15, drive: 0.3, cut: 0.4, sweep: 0.5, slog: 0.45, edge: 0.35, lofted: 0.1 }, // the striker's first stride after his stroke (s)
       collectorBreakS: 0.25, secondThrowRelS: 0.4, readTakeS: 0.2, read: { yes: -1.0, wait: 0 }, letOffM: 0.3, maxRuns: 5 },

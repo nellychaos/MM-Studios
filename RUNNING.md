@@ -405,3 +405,38 @@ Other tests run (only those the work touches): `test.js` (one failure, below), `
 | Striker, from the call (his recovery from the stroke included) | 1.38 s | 1.38 s |
 
 The striker from a standing start does not reach 1.0 to 1.1 s: with this model that needs a first step of about 14 m/s2, above what sprinters produce. The non-striker meets it when Run is pressed at contact (about 1.09 s) and is just above it 0.1 s later.
+
+### The Scout running clips (clips-feel f2dc2d0, wired 2026-10-30)
+
+The assets came from `clips-feel` f2dc2d0 (`sixes/prototype/assets/scout`: the rig runtime, the models, `scout_anims.json`, 81 clips). The game loads the meshopt-packed `scout_clips_cricket.mo.glb` first, and that branch did not repack it, so the new clips were not in the game there either: packed here with `node tools/clips_pack.mjs --pack` (81 clips, key error under 1 degree; PASS).
+
+| Moment | Clip now | Pinned to the sim |
+|---|---|---|
+| Setting off from a stand | `run_start_bat` | its `push` on the tick he sets off |
+| The run | `sprint_bat` at top speed, `run_bat` below about 6 m/s (`rig.js` runCycle, a 10 percent band) | his speed |
+| The turn | `run_turn_L` / `_R` by the ball's side | the toe-down frame (9 to 10) on the tick the sim puts him in; `pushoff` as the sim's turn ends |
+| Turn and watch | `turn_watch_L` / `_R`, then the `watch` loop | the toe-down frame on the in tick |
+| Run through, get back after "no" | `run_in_finish` | its toe-down frame (8 to 11) on the in tick |
+| Sent back mid pitch | `sent_back_L` / `_R` by the ball's side | `plant` on the tick the sim stops him; `pushoff` as the sim's turn ends |
+| The dive | `dive_bat` | `launch` on the dive tick |
+| Backing up | `backing_up_walk` at his walking pace (the root moves with the sim), `backing_up_set` as he stops | the sim's walk |
+| Calls | `call_yes` on each Run, `call_wait` when no call 0.35 s after contact, by the batter with the view (upper-body layer, weight 3, `rig.js` animate `layer`) | the call's tick |
+
+Sim changes to agree with the clips:
+- The dive reaches 1.80 m (the clip's toe at full stretch; Nelson's decision through the coordinator, was 2.0), growing over 0.27 s from the launch (the clip's launch to its over). The dive starts at least 0.27 s before the wicket goes down.
+- The bat slid in at speed (`run_in_finish`: the run through and the run home after "no") reaches 0.8 m (`throughReach`), measured 0.71 to 0.77 m; the lunge into a turn stays 1.15 m (measured 1.12 to 1.21 m).
+- The non-striker walks with the bowler until the ball is played (1.1 m/s from 1.0 s before the release, at most 1.0 s after it).
+
+`rig.js`: leaving a clip that spins the root (`root_yaw_deg`: the turns, sent back) is a cut, not a blend (a blend swept the hips through the spin). `animate` takes an upper-body `layer`.
+
+Measured (`runframes.mjs`, 150 s of the lofted demo; `actors.mjs --check` three times):
+
+| What | Phase 1 | The stand-in clips | Now |
+|---|---|---|---|
+| The toe at the tick the sim puts a batter in | 0.37 to 0.87 m short, 0.3 to 0.5 m up | at the line, 0.26 to 0.37 m up | 0.08 m short to 0.04 m over, 0.06 to 0.11 m up (23 arrivals) |
+| Turns facing the ball | one batter always away | left turns only | 14 of 14 |
+| Drawn body against the sim | 0.6 m behind (median) | 0.0 m | 0.0 m (up to 0.39 m in the 0.3 s ease off the stroke) |
+| Non-striker at the release / sideways at the run's start | 0.07 m behind / 5.2 m/s | 1.43 m / 1.44 m/s | 1.03 m / 1.69 m/s (he angles across to his running line) |
+| `actors.mjs --check` | PASS | PASS | PASS (3 runs) |
+
+The lab (1,200 balls): one run 2.90 s, Run-2 5.95 s, Run-a-Three 9.02 s; no call 0 runs; the green-light player 0.50 runs a fielded ball, 0 run-outs in 382 called; amber too 0.53, 5 run-outs (median 0.15 m short); a "yes" on every ball 56 percent out; "yes then no" 37 percent out. First 5 m: the non-striker 1.12 s from the call (moving at 0.85 m/s), the striker 1.18 s from his first stride (1.38 s from the call).

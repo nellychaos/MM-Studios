@@ -652,7 +652,8 @@
     if (r.turnT > 0) { r.p += r.v * dt; r.v *= Math.max(0, 1 - dt / r.turnT); r.turnT -= dt; r.state = 'turn';
       if (r.turnT <= 0) { r.v = 0; const back = r.plan === 'home'; r.plan = back ? 'home' : null;
         if (r.walk) r.state = 'walk'; else if (R.going && R.intent > r.made) { r.goal = 1 - r.end; r.state = 'accel'; } else if (shortOf(K, R, r, r.goal) > 0) r.state = 'accel'; /* sent back: on home */ else r.state = 'watch'; } return; }
-    if (r.dive) { r.v = Math.sign(r.v) * Math.max(0, Math.abs(r.v) - K.diveSlideDecel * dt); r.p += r.v * dt; r.state = 'dive'; if (!r.v) r.upT = K.getUpS; if (r.end !== r.goal && shortOf(K, R, r, r.goal) <= 0) { r.end = r.goal; r.made++; r.safe = r.goal; } return; }
+    if (r.dive) { r.reach = K.groundReach + (K.diveReach - K.groundReach) * Math.min(1, (tick - r.dive) / Math.max(1, Math.round((K.diveRampS || 0) * C.hz))); // the bat reaches out over the launch
+      r.v = Math.sign(r.v) * Math.max(0, Math.abs(r.v) - K.diveSlideDecel * dt); r.p += r.v * dt; r.state = 'dive'; if (!r.v) r.upT = K.getUpS; if (r.end !== r.goal && shortOf(K, R, r, r.goal) <= 0) { r.end = r.goal; r.made++; r.safe = r.goal; } return; }
     const G = r.goal, d = dirTo(G), line = lineOf(R, G);
     if (r.end === G && !moving(r) && r.state !== 'home') { r.v = 0; return; } // grounded at his end (set, watch), facing the ball
     if (r.state === 'home') { const nv = Math.max(0, Math.abs(r.v) - K.throughDecel * dt); r.p += Math.sign(r.v) * nv * dt; r.v = Math.sign(r.v) * nv; return; } // ran through: easing to a stop
@@ -660,17 +661,17 @@
     // moving away from the goal (sent back, or a late call after running through): brake, then turn round facing the ball
     if (r.v * d < -1e-6) { const nv = Math.max(0, Math.abs(r.v) - K.brake * dt); r.p += Math.sign(r.v) * nv * dt; r.v = Math.sign(r.v) * nv; r.state = 'brake'; if (!nv) { r.turnT = K.turnS; r.side = turnSide(S, r, d); } return; }
     let sp = Math.abs(r.v); const rem = (line - d * K.groundReach - r.p) * d, brakeD = sp > K.vIn ? (sp * sp - K.vIn * K.vIn) / (2 * K.brake) : 0;
-    if (r.plan == null && rem <= brakeD + 2 * sp * dt) r.plan = R.going && R.intent > r.made + 1 ? 'turn' : endPlan(S, r);
+    if (r.plan == null && (rem <= brakeD + 2 * sp * dt || (line - r.p) * d < K.groundFromM)) r.plan = R.going && R.intent > r.made + 1 ? 'turn' : endPlan(S, r);
     if (r.plan === 'watch' && R.going && R.intent > r.made + 1) r.plan = 'turn'; // "again" while he slows in: turn at once
     const vTop = r.walk ? K.walkV : V;
     if ((r.plan === 'turn' || r.plan === 'watch') && rem <= brakeD && sp > K.vIn) { sp = Math.max(K.vIn, sp - K.brake * dt); r.state = 'brake'; }
     else { sp = Math.min(vTop, sp + A * (1 - sp / V) * dt); r.state = r.walk ? 'walk' : sp < 0.9 * V ? 'accel' : 'run'; }
     r.v = d * sp; r.p += r.v * dt;
     // the bat: carried, then grounded for the last strides into the line and over it
-    const remLine = (line - r.p) * d; r.bat = remLine < K.groundFromM ? 'grounded' : 'carried'; r.reach = r.bat === 'grounded' ? K.groundReach : K.carryReach;
+    const remLine = (line - r.p) * d; r.bat = remLine < K.groundFromM ? 'grounded' : 'carried'; r.reach = r.bat === 'grounded' ? (r.plan === 'through' || r.plan === 'home' ? (K.throughReach ?? K.groundReach) : K.groundReach) : K.carryReach; // a lunge into a turn reaches further than the bat slid in at speed
     const TP = throwOf(S), B = TP && TP.breakTick != null ? { end: TP.end, tick: TP.breakTick } : null; if (!opt.noDive && !r.walk && B && B.end === G && B.tick > tick) { // the dive: the wicket goes down at his end before he is in by running
       const tLeft = (B.tick - tick) * dt, win = S.assist && S.assist.level > 1 ? K.diveWindowCoach : K.diveWindowS, short = remLine - sp * tLeft;
-      if (tLeft <= win && short > K.groundReach && short <= K.diveReach && sp > 2) { r.dive = tick; r.reach = K.diveReach; r.bat = 'dive'; r.state = 'dive'; if (S.runPlan) (S.runPlan.dive = S.runPlan.dive || []).push(r === R.s ? 'striker' : 'non-striker'); } }
+      if (tLeft <= win && tLeft >= (K.diveRampS || 0) && short > K.groundReach && short <= K.diveReach && sp > 2) { r.dive = tick; r.bat = 'dive'; r.state = 'dive'; if (S.runPlan) (S.runPlan.dive = S.runPlan.dive || []).push(r === R.s ? 'striker' : 'non-striker'); } }
     // in his ground at the goal: the bat (or body) grounded over the line. A walk back stops with the body behind the line
     if (r.walk ? (r.p - line) * d >= K.walkInM : shortOf(K, R, r, G) <= 0) {
       if (r.end !== G) { r.end = G; r.made++; } r.safe = G;

@@ -63,7 +63,7 @@ export function buildFielder(opts = {}) {
 const Z3 = () => [0, 0, 0];
 function P(o = {}) { const p = { lift: 0 }; for (const k of KEYS) p[k] = o[k] ? o[k].slice() : Z3(); p.lift = o.lift || 0; p.look = o.look === undefined ? 1 : o.look; return p; }
 function mix(a, b, t) { const p = { lift: lerp(a.lift, b.lift, t), look: lerp(a.look, b.look, t) }; for (const k of KEYS) p[k] = [0, 1, 2].map(i => lerp(a[k][i], b[k][i], t));
-  const d = t < 0.5 ? a : b; if (d._kind) { p._kind = d._kind; p._t = d._t; p._speed = d._speed; p._calm = d._calm; } return p; } // the action tag of the dominant pose (the shared rig plays its clip)
+  const d = t < 0.5 ? a : b; if (d._kind) { p._kind = d._kind; p._t = d._t; p._speed = d._speed; p._calm = d._calm; p._clip = d._clip; p._layer = d._layer; } return p; } // the action tag of the dominant pose (the shared rig plays its clip)
 const flatFoot = (th, sh) => -(th + sh) * 0.9;
 export const POSE = {
   stand: P({ spine: [0.04, 0, 0], upperArmL: [-0.15, 0, 0.12], upperArmR: [-0.15, 0, -0.12], lowerArmL: [-0.35, 0, 0], lowerArmR: [-0.35, 0, 0], thighL: [0, 0, 0.06], thighR: [0, 0, -0.06] }),
@@ -342,9 +342,10 @@ function rigFollow(f, pose, opts, dt) {
     let m = CAST_CLIP[kind] || 'idle'; if (typeof m === 'function') m = m(R, pose); if (typeof m === 'string') m = [m];
     clip = m[0]; if (!hasClip(R, clip)) clip = 'idle';
     if (t != null && meta[clip] && !meta[clip].loop) time = Math.max(0, t + (m[1] || 0));
+    if (kind === 'clip' && t != null) time = t; // the batters' director times loops too (backing_up_walk at his pace)
     if (m[2] && opts.lookAt && time != null) hands = [{ event: m[2][0], hand: m[2][1], target: opts.lookAt }]; // the ball (the head already watches it)
   }
-  animate(R, dt, { clip, time, look: opts.lookAt || null, hands, fade: pose._fade, sway }); // _fade 1: a cut (a clip whose first frame matches the last one's end)
+  animate(R, dt, { clip, time, look: opts.lookAt || null, hands, fade: pose._fade, sway, layer: pose._layer || null }); // _fade 1: a cut (a clip whose first frame matches the last one's end)
 }
 export function handWorld(f, side = 'R') { const v = V(), b = f.rig && f.rig.bones['handEnd' + side]; (b || f.bones['handEnd' + side]).getWorldPosition(v); return v; } // the rig's own paw when there is one
 
@@ -553,7 +554,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (!act) { v.bx = x; v.by = y; } v.x = x; v.y = y;
       if (desiredHead !== null) { let d = desiredHead - f.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); f.heading += d * (1 - Math.exp(-dtv * (act ? 20 : 9))); }
       // smooth pose blending (critically damped toward target; actions already blend internally so follow them tightly)
-      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side', '_up', '_calm']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
+      const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side', '_up', '_calm', '_clip', '_layer']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
       const wp = t3(x, y, 0); const show = !(opt.hideBehind && !window.__showBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
       if (!f.group.visible) { f.hid = true; return; }
       if (f.hid) { f.hid = false; f.pose._fade = 1; } // back in view (the keeper view's cut): the rig cuts to his clip, no blend from the clip it held while he was hidden
