@@ -696,7 +696,8 @@
   // turn facing the ball and watch (a second run may be on)
   // the throw the batters read (RUNNING.md 2.7, agreed with fielding-feel 2026-10-30): fielding's S.throwPlan { end, releaseTick, arriveTick,
   // breakTick, target, from } (provisional end and release at the gather, final at the release), else the stand-in's S.field
-  function throwOf(S) { const P = S.throwPlan; if (P) return { end: P.end, releaseTick: P.releaseTick, arriveTick: P.arriveTick, breakTick: P.breakTick, target: P.target, from: P.from };
+  // breakTick: the put-down's tick once it happens, before that fielding's predicted break (S.field.breakAt, "the batters' dive reads it")
+  function throwOf(S) { const P = S.throwPlan, Bk = S.field && S.field.breakAt; if (P) return { end: P.end, releaseTick: P.releaseTick, arriveTick: P.arriveTick, breakTick: P.breakTick ?? (Bk && Bk.end === P.end ? Bk.tick : null), target: P.target, from: P.from };
     const F = S.field, T = F && F.throw; return T ? { end: T.end, releaseTick: T.releaseTick, arriveTick: T.arriveTick, breakTick: F.breakAt ? F.breakAt.tick : null, target: T.target, from: T.from } : null; }
   const ballDead = S => (S.field && S.field.state === 'dead') || (S.ballDeadTick != null && S.tick >= S.ballDeadTick);
   function endPlan(S, r) { const F = S.field; if (ballDead(S) || (F && F.state === 'held' && F.atStumps != null)) return 'through';
@@ -824,7 +825,7 @@
         else if (runnersSettled(S)) F.state = 'dead'; } }
     if (F.state === 'dead') return deadBall(S);
   }
-  // the dead ball (fielding sets S.field.state = 'dead' once the ball is settled and runnersSettled): the runs completed
+  // the dead ball (fielding marks the S.field state 'dead' once the ball is settled and runnersSettled): the runs completed
   function deadBall(S) { const R = S.run, F = S.field || {};
     return finish(S, { runs: R.completed, out: false, how: (S.runPlan && S.runPlan.overthrow ? 'overthrow' + (R.completed ? ', ' + R.completed + ' run' + (R.completed > 1 ? 's' : '') : '') + ' (' : 'fielded by ') + (F.byName || 'fielder') + (S.runPlan && S.runPlan.overthrow ? ')' : ''), runPlan: S.runPlan || null, ...(S.runPlan && S.runPlan.overthrow ? { overthrow: S.runPlan.overthrow } : {}), ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (R.completed % 2) === 1 });
   }
