@@ -32,12 +32,14 @@ function ball(r) {
       const cos = (d[0] * bIn[0] + d[1] * bIn[1] + d[2] * bIn[2]) / (L * len(bIn)); if (cos < Math.cos(25 * Math.PI / 180)) { o.turns = R[i][0]; break; } }
     if (iH >= 0 && R[iH][10]) o.gapAtHit = len(v3(R[iH][10], R[iH][11])); }
   for (let i = Math.max(1, iS); iS >= 0 && i < R.length; i++) { const a = R[i - 1], b = R[i]; if (!a[10] || !b[10]) continue; const sp = len(v3(a[10], b[10])) / ((b[0] - a[0]) / 1000); if (sp > 2.5) { o.moves = b[0]; break; } }
-  const iD = R.findIndex(x => x[4] != null && x[8] != null && x[9] != null && x[8] >= x[9] - 1e-6); o.drawn = iD >= 0 ? R[iD][0] : null;
+  const iD = R.findIndex(x => x[4] != null && x[8] != null && x[9] != null && x[8] >= x[9] - 2e-4); o.drawn = iD >= 0 ? R[iD][0] : null;
   // the moment the clip passes its contact frame, between the two frames that straddle it (no frame rounding)
   if (iD > 0 && R[iD - 1][4] != null && R[iD - 1][8] != null && R[iD][8] > R[iD - 1][8]) { const a = R[iD - 1], b = R[iD]; o.drawnT = a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, (b[9] - a[8]) / (b[8] - a[8]))); } else o.drawnT = o.drawn; if (iD >= 0 && R[iD][10]) o.gapAtDrawn = len(v3(R[iD][10], R[iD][11]));
   return o;
 }
 const B = recs.map(ball), frame = fps => 1000 / fps;
+// v32 batting: the drawn sweet spot against the sim's, on every frame of the swing (row[12], when the build has the sim's bat)
+const simGap = [], simGapHit = []; for (const r of recs) { const iH = r.rows.findIndex(x => x[6] != null); r.rows.forEach((x, i) => { if (x[4] != null && x[10] && x[12] && (iH < 0 || i <= iH + 2)) { /* the swing up to two frames after the contact (then the running clips take over) */ const g = len(v3(x[10], x[12])); simGap.push(g); if (i === iH) simGapHit.push(g); } }); }
 const GAPS = [
   ['onset to registered', o => o.reg - o.onset],
   ['onset to sim swing start', o => o.simStart - o.onset],
@@ -78,5 +80,6 @@ lines.push('', 'Strokes the flicks became (sim grammar): ' + Object.entries(cell
 lines.push('', '#### Balls with and without the bowled slow motion before the contact (both frame rates)', '', '| | Balls | Bat on ball | Timing error, sim ms, median of size | Drawn contact more than 2 frames after the sim contact | Drawn bat to ball at the hit frame, m, median |', '|---|---|---|---|---|---|');
 for (const [n, f] of [['no slow motion', o => !o.slow], ['slow motion before the contact', o => o.slow]]) { const a = B.filter(f), h = a.filter(o => o.hitW != null && o.drawn != null);
   lines.push(`| ${n} | ${a.length} | ${pc(a, o => o.hitW != null)} | ${r0(q(a.filter(o => o.errMs != null).map(o => Math.abs(o.errMs)), 0.5))} | ${pc(h, o => o.drawn - o.hitF > 2 * frame(o.fps))} | ${q(h.map(o => o.gapAtHit), 0.5)?.toFixed(2)} |`); }
+if (simGap.length) lines.push('', `Drawn sweet spot to the sim's sweet spot (m), every swing frame median / p90 / max: ${q(simGap, 0.5).toFixed(3)} / ${q(simGap, 0.9).toFixed(3)} / ${q(simGap, 1).toFixed(3)}; on the hit frame median / p90: ${q(simGapHit, 0.5)?.toFixed(3)} / ${q(simGapHit, 0.9)?.toFixed(3)}`);
 const txt = lines.join('\n'); console.log(txt);
 if (!md) { const worst = [...hits].sort((a, b) => (b.drawn - b.hitF) - (a.drawn - a.hitF)).slice(0, 5).map(o => ({ bowler: o.bowler, helper: o.helper, fps: o.fps, gram: o.gram, errMs: o.errMs, simToDrawn: r0(o.drawn - o.hitF), slow: o.slow, regToHit: r0(o.hitW - o.reg), back: r0(o.back) })); console.log('\nworst:', JSON.stringify(worst)); }

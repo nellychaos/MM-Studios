@@ -49,6 +49,7 @@
     else if (C.nets && G.netsUI) { bw = G.netsUI.prepare(C, G.ball, bw); G.netsUI.newBall(); if (C.assistLevel == null) C.assistLevel = helpOrTier(bw); } // v20 nets: chosen / drill delivery + assist slider (the slider wins when set)
     else { C.netsPick = null; C.assistLevel = G.dailyCur ? (G.assistLevel ?? null) : helpOrTier(bw); }
     if (!C.nets) C.fieldOver = Math.floor(G.ball / 6) + 1 + ((C.fieldSets && C.fieldSets.pick.t20OverOffset) || 0); // v25: current over -> T20 field (1-6 powerplay, 7-15 middle, 16-20 death)
+    if (C.batting) C.batting.model = G.mode === 'guided' || (window.__tutorial && window.__tutorial.active && window.__tutorial.active()) ? 1 : 2; // v32 batting (BATTING.md 3b); the first match and the Nets lessons still teach the model 1 controls
     G.S = Sim.create(C, seed, bw); G.predCache = {}; G.seedNow = seed; G.bwNow = bw;
     G.preRoll = window.__preRoll = url.has('nopre') ? null : (P => ({ S: G.S, dur: P, left: P }))(runOf(bw) ?? PRE_ROLL[G.S.d && G.S.d.kind === 'spin' ? 'spin' : 'pace']); // pacing: see PRE_ROLL
     // pacing: a new ball after a shot (the camera out wide, or on the keeper) cuts back to the batter's end, as television cuts there. On that
@@ -71,7 +72,7 @@
   const schemeNow = () => G.scheme === 'react' && G.mode !== 'guided' && !(window.__tutorial && window.__tutorial.active && window.__tutorial.active()) ? 'react' : G.scheme === 'react' ? 'flick' : G.scheme; // the first match and the Nets lessons teach the drag
   function reactCommit(d, r) { d.react = r; G.reactLock = G.S; // the flick's swing carries the footwork (sim v28); the keys and the pad no longer move it for this ball
     if (G.hip) Object.assign(G.hip, { x: r.hips.hx, o: r.hips.open, sx: r.hips.hx, so: r.hips.open });
-    G.aimAtSwing = Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI; G.lastFlick = null; G.lastCell = r.cell; G.reactShow = { label: r.label, t: performance.now(), at: d.start.slice() }; G.reactInfo = r.info;
+    G.aimAtSwing = Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI; G.lastFlick = null; G.lastCell = r.cell; G.reactShow = { label: G.S && G.S.b2 && Sim.b2Stroke ? Sim.b2Stroke({ dir: Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI, mode: r.info && r.info.block ? 'block' : r.swing.loft > 0 ? 'loft' : 'attack', loft: r.swing.loft }, G.S.b2.read).shot.replace(/^./, c => c.toUpperCase()) : r.label, t: performance.now(), at: d.start.slice() }; /* v32: the label is the stroke the batter will play */ G.reactInfo = r.info;
     send(r.swing, r.at); }
   window.__sixesSend = send; // tests drive a ranked innings through the same path (replay.js checks it on the server either way)
   function predFor(hx, sw) { const q = Math.round(hx * 10) / 10, lh = !!(sw && Sim.legHoriz(C, q, sw)); const k = String(q) + (lh ? 'L' : ''); if (!G.predCache[k]) G.predCache[k] = Sim.predict(C, G.seedNow, G.bwNow, q >= 0 ? 'front' : 'back', q, lh ? sw : undefined); return G.predCache[k]; } // v22: pull/hook use their forward contact plane
@@ -234,9 +235,16 @@
   cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return;
     // every touch sample between frames, each with its own time (core/mm-studios-input.js; phones deliver touch in bursts), kept for 0.8 s
     const h = G.drag.hist, rc = cv.getBoundingClientRect(), now = MI.append(h, e, (c, t) => [t, c.clientX - rc.left, c.clientY - rc.top], { keepMs: 800 }); G.drag.cur = [h[h.length - 1][1], h[h.length - 1][2]]; G.drag.now = now;
+    if (G.S && G.S.b2 && !G.drag.react) b2Intent(G.drag); // v32: the slide is the plan; the batter shapes for it at once (sim intent)
     if (schemeNow() === 'react' && !G.drag.react && G.S && !G.S.bat.swing && !G.S.bat.leave && !G.S.hit && G.S.phase !== 'done' && SI && SI.reactFlick) { const r = SI.reactFlick(G.drag, now, siOpts()); if (r) { if (r.along) { G.drag.react = 'prepared'; release(G.drag); } else reactCommit(G.drag, r); } } }); // a flick along a drawn line plays the prepared shot now (with the flick's punch)
-  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { const d = G.drag; d.now = MI.upTime(d.hist, e); if (schemeNow() !== 'react' || (!d.react && dragVec(d).len >= 6)) release(d); G.drag = null; } }); // React: a drawn line plays on release (prepared); no line and no flick = no shot
+  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { const d = G.drag; d.now = MI.upTime(d.hist, e); if (schemeNow() !== 'react' || (!d.react && dragVec(d).len >= 6)) release(d); else if (!d.react && G.S && G.S.b2 && !G.S.b2.sw && !G.S.hit && G.S.phase === 'flight') { send({ type: 'intent', dir: 0, mode: 'block' }); send({ type: 'swing', ax: 0, ay: -1, speed: 0.2, loft: 0, block: true, keep: true }, d.now); } G.drag = null; } }); // v32: a lift with no slide is a block // React: a drawn line plays on release (prepared); no line and no flick = no shot
   cv.addEventListener('pointercancel', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; } if (G.drag && G.drag.id === e.pointerId) G.drag = null; }); // v24: a cancelled pad touch no longer sticks the weight
+  // v32 batting (BATTING.md 3b, input C1): touch = ready, slide = aim (short = block, past the ring = lofted), lift = swing; a flick still
+  // commits at once. The slide's direction is read as reactFlick reads a flick's (the screen angle, turned to where the camera faces)
+  function b2Intent(d) { const S = G.S, K = (C.batting || {}).input || {}; if (!S || !S.b2 || S.b2.sw || S.hit || S.bat.leave || S.phase === 'done') return; const v = dragVec(d); if (v.len < (K.blockPx ?? 40)) return; /* a short slide becomes a block only on the lift (release): every flick starts short */
+    const cdeg = w => Math.atan2(w[0], -w[1]) * 180 / Math.PI, wrap = a => ((a + 540) % 360) - 180, upDeg = cdeg(dragToWorld(0, -1)), mir = wrap(cdeg(dragToWorld(1, 0)) - upDeg) < 0, sdeg = Math.atan2(v.ax, -v.ay) * 180 / Math.PI;
+    const dir = Math.round(wrap(upDeg + (mir ? -sdeg : sdeg))), mode = v.len > (K.loftPx ?? 150) ? 'loft' : 'attack', loft = mode === 'loft' ? Math.min(1, Math.max(0.3, (v.len - (K.loftPx ?? 150)) / 80 + 0.3)) : 0, L = G.b2Last;
+    if (L && L.S === S && L.mode === mode && Math.abs(L.dir - dir) < 4 && Math.abs((L.loft || 0) - loft) < 0.1) return; G.b2Last = { S, dir, mode, loft }; send({ type: 'intent', dir, mode, loft }); }
   function dragVec(d) { const dx = d.cur[0] - d.start[0], dy = d.cur[1] - d.start[1], len = Math.hypot(dx, dy); return { ax: dx, ay: dy, len, speed: Math.min(1, len / C.dragMaxPx) }; }
   // Flick scheme: the drag (start -> position ~windowMs before release) sets the base face direction + power; the flick velocity
   // in the final window steers it (up to bend * angle difference, capped). The re-aim angle and its lateness go in the swing event,
@@ -268,8 +276,9 @@
   // swing is stamped with it, so main.js gives it the tick of that moment (send at)
   function release(d) {
     if (SI && SI.interpret) { const now = d.now ?? performance.now(), pv = G.preview; const r = SI.interpret(d, now, siOpts({ prevCell: pv && pv.cell, prevSpeed: pv && pv.speed })); G.preview = null;
-      if (r.hips && G.S.phase !== 'runup') { send({ type: 'hips', ...r.hips }); if (G.hip) { G.hip.x = r.hips.hx; G.hip.o = r.hips.open; } }
-      const sw = r.swing; G.aimAtSwing = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; G.lastFlick = sw.adj ? { adj: sw.adj } : null; G.lastCell = r.cell; send(sw, d.now); return; }
+      if (r.hips && G.S.phase !== 'runup' && !G.S.b2) { send({ type: 'hips', ...r.hips }); if (G.hip) { G.hip.x = r.hips.hx; G.hip.o = r.hips.open; } } // v32: the feet are the batter's (sim.js), the slide's intent is already sent
+      if (G.S.b2 && dragVec(d).len < (((C.batting || {}).input || {}).blockPx ?? 40)) send({ type: 'intent', dir: 0, mode: 'block' }); // v32: a short slide is a block
+      const sw = G.S.b2 && G.S.b2.intent ? { ...r.swing, keep: true } : r.swing; G.aimAtSwing = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; G.lastFlick = sw.adj ? { adj: sw.adj } : null; G.lastCell = r.cell; send(sw, d.now); return; }
     const v = dragVec(d), now = d.now ?? performance.now(), h = d.hist.filter(x => now - x[0] <= C.flickWindowMs); let loft = 0;
     if (h.length >= 2) { const a = h[0], b = h[h.length - 1]; const vy = -(b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000; if (vy > C.flickPxPerS) loft = Math.min(1, (vy - C.flickPxPerS) / C.flickRangePxPerS + 0.2); }
     if (G.loftKey) loft = 1; if (v.len < 6) { v.ax = 0; v.ay = -1; v.speed = 0; }
@@ -480,7 +489,7 @@
       const e = proj(bcx + aimW[0] * L, planeY + aimW[1] * L, 0.02); const horiz = S.bat.hx <= C.horizMaxHx && Math.abs(Math.atan2(aimW[0], -aimW[1]) * 180 / Math.PI) >= C.horiz.minAngleDeg + Math.max(0, S.bat.hx) * C.horizHxPenaltyDeg;
       ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(aim.speed * 100)}% · ${horiz ? 'horizontal bat' : 'straight bat'}`, e[0], e[1] - 10);
       // v20 live shot preview: the shot you'd play if you let go now (same maths as release). Off at Elite or with ss_preview=0.
-      if (SI && SI.preview) { G.preview = SI.preview(G.drag, performance.now(), siOpts({ prevCell: G.preview && G.preview.cell })); if (previewOn()) { ctx.font = '600 15px system-ui'; ctx.fillStyle = 'rgba(0,0,0,.45)'; const t = G.preview.label, tw = ctx.measureText(t).width; ctx.fillRect(e[0] - tw / 2 - 8, e[1] - 46, tw + 16, 22); ctx.fillStyle = '#FFD25A'; ctx.fillText(t, e[0], e[1] - 30); } } }
+      if (SI && SI.preview) { G.preview = SI.preview(G.drag, performance.now(), siOpts({ prevCell: G.preview && G.preview.cell })); if (previewOn()) { ctx.font = '600 15px system-ui'; ctx.fillStyle = 'rgba(0,0,0,.45)'; const pv = G.preview, I = G.S.b2 && G.S.b2.intent, t = G.S.b2 && Sim.b2Stroke ? (I ? Sim.b2Stroke(I, G.S.b2.read).shot : dragVec(G.drag).len < ((C.batting.input || {}).blockPx ?? 40) ? 'block' : Sim.b2Stroke({ dir: Math.atan2(pv.swing.ax, -pv.swing.ay) * 180 / Math.PI, mode: 'attack' }, G.S.b2.read).shot).replace(/^./, c => c.toUpperCase()) : pv.label /* v32: the stroke the batter will play */, tw = ctx.measureText(t).width; ctx.fillRect(e[0] - tw / 2 - 8, e[1] - 46, tw + 16, 22); ctx.fillStyle = '#FFD25A'; ctx.fillText(t, e[0], e[1] - 30); } } }
     // --- depth-sorted actors ---
     const actors = [];
     const hideBehind = !S.hit && !PRESETS[G.camIdx].top && PRESETS[G.camIdx].id !== 'side';
@@ -517,7 +526,7 @@
     if (showZone) { const c0 = proj(P.cross.x, planeY, P.cross.z); if (c0[2] > 0) { const zx = c0[0], zy = c0[1], hs = Math.max(8, 0.16 * pxPerM(c0[2]));
       ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.strokeRect(zx - hs, zy - hs, hs * 2, hs * 2); ctx.setLineDash([2, 3]); const g0 = proj(P.cross.x, planeY, 0); ctx.beginPath(); ctx.moveTo(zx, zy + hs); ctx.lineTo(g0[0], g0[1]); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#ffd34d'; ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`contact ${P.cross.z.toFixed(1)}m high`, zx + hs + 6, zy - 4);
-      if (!sw) { const spd = aim ? aim.speed : 0.7, tRem = (P.cross.tick - now) / C.hz - (schemeNow() === 'react' && !drawing ? Sim.swingTime(C, { react: true }, S.bat.kit) : Sim.swingDur(C, spd, S.bat.kit)); // the bat's own swing time (mechanics X1)
+      if (!sw) { const spd = aim ? aim.speed : 0.7, ic = S.b2 && Sim.idealCommit ? Sim.idealCommit(S) : null, tRem = ic != null ? (ic - now) / C.hz /* v32: the tick the swing should start (sim.js) */ : (P.cross.tick - now) / C.hz - (schemeNow() === 'react' && !drawing ? Sim.swingTime(C, { react: true }, S.bat.kit) : Sim.swingDur(C, spd, S.bat.kit)); // the bat's own swing time (mechanics X1)
         if (tRem > -0.15) { const r = hs + 4 + Math.max(0, tRem) * 160, good = Math.abs(tRem) < (S.d.kind === 'pace' ? C.timingSigmaPace : C.timingSigmaSpin) * (1 + Sim.assistOf(C, S.d.bowler).timing) * 0.6; // green = 0.6 x the helper's assisted spread, as the sim judges it
           ctx.strokeStyle = good ? '#7dff8a' : 'rgba(255,255,255,.9)'; ctx.lineWidth = good ? 4 : 2; circ(ctx, zx, zy, r); ctx.stroke(); if (good) { ctx.fillStyle = '#7dff8a'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE!', zx, zy - r - 6); } } } } }
     if (!menuUp && (G.scheme === 'flick' || drawing) && G.drag && G.drag.hist.length > 1 && !sw) { const now = performance.now(), h = G.drag.hist.filter(p => now - p[0] <= C.flickCtl.windowMs * 1.6); // subtle flick trail (last ~window)

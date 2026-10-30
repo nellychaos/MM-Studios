@@ -48,12 +48,12 @@ fi
 sedi "s|api: false,|api: '/api/v1',|" "$OUT/smash/config.js" && grep -q "api: '/api/v1'," "$OUT/smash/config.js"
 rm -rf "$OUT/smash/core" "$OUT/smash/.vercel" "$OUT/smash/.vercelignore" "$OUT/smash/vercel.json"
 
-# Scout Sixes, by its own build; the same, plus the replay files the API loads (sixes/prototype/replay.js, config.js, sim.js)
+# Scout Sixes, by its own build; the same, plus the replay files the API loads (sixes/prototype/replay.js, config.js, batpaths.js, sim.js)
 (cd "$WT/sixes" && sh tools/make_dist_share.sh "$OUT/sixes" >/dev/null)
 sedi "s|<script src=\"../../core/games.js\"></script>|<script>window.SIXES_API = '/api/v1';</script><script src=\"../../core/games.js\"></script>|" "$OUT/sixes/index.html"
 grep -q "window.SIXES_API = '/api/v1'" "$OUT/sixes/index.html"
 rm -rf "$OUT/sixes/core" "$OUT/sixes/smash" "$OUT/sixes/.vercel" "$OUT/sixes/.vercelignore" "$OUT/sixes/vercel.json"
-mkdir -p "$OUT/sixes/prototype" && cp "$WT/sixes/prototype/replay.js" "$WT/sixes/prototype/config.js" "$WT/sixes/prototype/sim.js" "$OUT/sixes/prototype/"
+mkdir -p "$OUT/sixes/prototype" && cp "$WT/sixes/prototype/replay.js" "$WT/sixes/prototype/config.js" "$WT/sixes/prototype/batpaths.js" "$WT/sixes/prototype/sim.js" "$OUT/sixes/prototype/"
 
 # Scout Swing: golf-v3/ is served at /swing/, and the golf/ files it still loads (../golf/: input, audio, presets, the Scout model and
 # the pinned three.js) at /golf/. Every game script except the tests and the dev tools, so a new module can never be left out.

@@ -4,7 +4,7 @@
 <script>// the MM Studios infra (core/mm-studios-infra.js) first: lite graphics, the API health probe, the context-loss screen, and the
   // progress of the boot screen below (its bar follows these files; the boot calls MMStudiosInfra.loaded() when the game has started)
   window.MMS_INFRA = { game: 'sixes', loader: { el: 'ss-boot', bar: '#ss-boot .bar i',
-    assets: { 'app3d.bundle.js': 939, 'scout_clips_cricket.mo.glb': 258, ...(matchMedia('(pointer: coarse)').matches ? {} : { 'scout_lod0.glb': 195 }), 'scout_lod1.glb': 89, 'scout_lod2.glb': 45, 'main.js': 38, 'sim.js': 35, 'config.js': 13, 'audio.bundle.js': 11, 'shotinput.js': 7 } } };
+    assets: { 'app3d.bundle.js': 939, 'scout_clips_cricket.mo.glb': 258, ...(matchMedia('(pointer: coarse)').matches ? {} : { 'scout_lod0.glb': 195 }), 'scout_lod1.glb': 89, 'scout_lod2.glb': 45, 'main.js': 38, 'sim.js': 35, 'batpaths.js': 60, 'config.js': 13, 'audio.bundle.js': 11, 'shotinput.js': 7 } } };
 </script>
 <script src="../../core/mm-studios-infra.js"></script>
 <meta name="description" content="Scout Sixes: a 3D cricket batting game. Pick your shot, time the swing, run between the wickets.">
@@ -58,7 +58,7 @@ window.SCOUT_3D = true; window.SS_VERSION = window.SS_VERSION || 'v23-share (dev
   if (!window.MMStudiosInfra) { var glc = document.getElementById('gl'); glc.addEventListener('webglcontextlost', function (e) { e.preventDefault(); fail('The graphics driver reset', 'webglcontextlost'); }); } // else the infra's Graphics paused screen
   // 4. load in order with a progress bar
   // assets/textures.js (2 MB of the old stadium's textures) only for ?oldground: the MM Studios grounds never read it, and as the first file in the queue it held up every other one
-  var files = (/[?&]oldground/.test(location.search) ? ['assets/textures.js'] : []).concat(['config.js', 'sim.js', 'shotinput.js', 'app3d.bundle.js', 'assets/audio.bundle.js', 'main.js']), i = 0, bar = document.querySelector('#ss-boot .bar i');
+  var files = (/[?&]oldground/.test(location.search) ? ['assets/textures.js'] : []).concat(['config.js', 'batpaths.js', 'sim.js', 'shotinput.js', 'app3d.bundle.js', 'assets/audio.bundle.js', 'main.js']), i = 0, bar = document.querySelector('#ss-boot .bar i');
   var done = 0; // all inserted now (ordered, async=false) so they still delay window.load
   files.forEach(function (f) { var s = document.createElement('script'); s.src = f; s.async = false;
     s.onload = function () { done++; if (!I.loaded) bar.style.width = Math.round(100 * done / files.length) + '%';

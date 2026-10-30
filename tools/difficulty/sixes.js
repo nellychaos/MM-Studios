@@ -46,7 +46,13 @@ function bat(S, P, o) {
   const t = Math.max(S.releaseTick + 1, Math.round(ct - dur * HZ + tErr * HZ));
   const ev = o.flick ? { type: 'swing', ax, ay, speed, loft: 0 } : { type: 'swing', ax, ay, speed, loft: 0, scheme: 'react', hx, hz: 0, open };
   let dir = null;
-  while (S.phase !== 'done' && S.tick < 30 * HZ) { if (S.tick === t) Sim.input(S, ev); Sim.step(S); if (S.hit && dir == null) dir = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; }
+  if (S.b2) { // v32 batting (BATTING.md 3b): the plan (intent) once the bot has read the ball, the lift at the ideal moment plus its timing error
+    const intent = o.flick && o.aim == null ? null : { type: 'intent', dir: aim, mode: 'attack' }, tI = Math.max(S.releaseTick + 1, Math.round((rel + Math.max(0, tInfo)) * HZ)); let commit = null, sent = false;
+    while (S.phase !== 'done' && S.tick < 30 * HZ) { if (!sent && S.tick >= tI) { sent = true; Sim.input(S, intent || { type: 'intent', dir: aim, mode: 'attack' }); }
+      if (sent && commit == null) { const ic = Sim.idealCommit(S); if (ic != null) commit = Math.max(S.tick, ic + Math.round(tErr * HZ)); }
+      if (commit != null && S.tick >= commit && !S.b2.sw) Sim.input(S, { type: 'swing', ax, ay, speed, loft: 0, keep: true, ...(o.flick ? {} : { scheme: 'react', hx, hz: 0, open }) });
+      Sim.step(S); if (S.hit && dir == null) dir = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; } }
+  else while (S.phase !== 'done' && S.tick < 30 * HZ) { if (S.tick === t) Sim.input(S, ev); Sim.step(S); if (S.hit && dir == null) dir = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; }
   const res = S.result || {}, D = S.debug || {}, contact = !!S.hit && !/miss/i.test(D.contact || '');
   return { runs: res.runs | 0, out: !!res.out, contact, middled: /SWEET|middle/i.test(D.contact || ''), edge: /EDGE/.test(D.contact || ''), dir, short: bounceDist >= 8, how: res.how || '' };
 }
@@ -89,6 +95,7 @@ function balls(o) {
 // timing = bat on ball; aim = bat on ball into the off side, 30 to 125 degrees (firstmatch.js onResult). A try = one ball.
 function guided(o) {
   const out = { timing: { first: [], done: [] }, aim: { first: [], done: [] } }, C = cfgFor('nets', 'Coach'), cap = 20;
+  C.batting.model = 1; // the first match runs on model 1 (main.js newBall)
   for (let p = 0; p < o.players; p++) {
     const P = L.player(o.skill, 15000 + p * 41);
     for (const [id, target] of [['timing', 3], ['aim', 3]]) {

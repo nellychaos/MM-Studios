@@ -218,9 +218,24 @@ function runBatter(R, dt) {
 // Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
 // the gap from the bat's sweet spot to the ball, in metres (the mechanics bench, X2)
 window.__batGap = () => { if (!batter || !batter.rt) return null; return +batter.rt.sweetSpot('bat').distanceTo(ball.position).toFixed(3); }; // the bat's sweet spot (the point the warp puts on the ball)
+// the bat-path bake (tools/batting/bake.mjs, BATTING.md 3b): every bat clip posed at clip times 0, step, 2 step ... with the holder at the
+// origin facing the bowler, no warp and no look; per sample the bat's sweet spot, its long axis (handle to toe), its face normal and its
+// width axis, in sim space (x off, y toward the keeper, z up) relative to the holder. The sim's bat is this pose moved to the batter's root
+window.__batBake = (step = 1 / 120, guard = true) => { if (!batter || !batter.bat || !batter.socket) return null; const g0 = batter.rt.opts.bodyGuard; batter.rt.opts.bodyGuard = guard; const meta = rigMeta(), out = { step, guard: [+scout.group.position.x.toFixed(4), +(-(scout.group.position.y + STANCE_FWD)).toFixed(4)], clips: {} }, B = batter.bat, sY = B.userData.sweetY; // guard: the holder's spot at his mark (updateBatter), sim x, y
+  const sim = v => [+v.x.toFixed(5), +(-v.y).toFixed(5), +v.z.toFixed(5)], dir = (a, b) => { const d = b.clone().sub(a).normalize(); return sim(d); };
+  for (const [name, cm] of Object.entries(meta.clips)) { if (cm.prop !== 'bat' || !hasClip(batter, name) || !(cm.contact_time != null || name === 'bat_stance' || name === 'leave')) continue; /* the strokes, the stance and the leave */ const len = clipLen(batter, name), S = [];
+    // posed twice, the skins updated between: the rig's body guard (strokes-2) reads the torso from the skinned body, whose bone matrices a
+    // render updates; in play the torso is the frame before's, which at a clip's pace is this pose
+    for (let t = 0; t <= len + 1e-6; t += step) { placeRabbit(batter, { x: 0, y: 0, z: 0 }, Math.PI / 2); const ct = Math.min(t, len - 1e-3); animate(batter, 0, { clip: name, time: ct, fade: 1 }); batter.holder.updateMatrixWorld(true);
+      batter.holder.traverse(o => { if (o.isSkinnedMesh) o.skeleton.update(); }); animate(batter, 0, { clip: name, time: ct, fade: 1 }); batter.holder.updateMatrixWorld(true);
+      const p = batter.rt.sweetSpot('bat') /* the runtime's sweet spot: the point the contact warp and the clips' contact points use */, up = B.localToWorld(new THREE.Vector3(0, sY / B.scale.y - 0.1, 0)), fz = B.localToWorld(new THREE.Vector3(0, sY / B.scale.y, 0.1)), wx = B.localToWorld(new THREE.Vector3(0.1, sY / B.scale.y, 0));
+      S.push([...sim(p), ...dir(up, p), ...dir(p, fz), ...dir(p, wx)]); }
+    out.clips[name] = { len: +len.toFixed(4), tc: cm.contact_time ?? null, samples: S }; }
+  batter.rt.opts.bodyGuard = g0; return out; };
 // the batting lab (tools/batting/lab.mjs): the drawn bat's sweet spot and the drawn ball (three's space), and the contact time of the clip on show
 window.__batLab = () => { if (!batter || !batter.rt) return null; const s = batter.rt.sweetSpot('bat'), D = window.__batterDbg || {}, cm = D.clip && rigMeta().clips[D.clip];
-  return { s: [s.x, s.y, s.z], b: [ball.position.x, ball.position.y, ball.position.z], tc: cm && cm.contact_time != null ? cm.contact_time : null }; };
+  const bs = window.__G && window.__G.S && Sim.batState ? Sim.batState(window.__G.S) : null; // the sim's bat sweet spot (three's space) to compare with the drawn one
+  return { s: [s.x, s.y, s.z], b: [ball.position.x, ball.position.y, ball.position.z], tc: cm && cm.contact_time != null ? cm.contact_time : null, sim: bs ? [bs.sweet[0], -bs.sweet[1], bs.sweet[2]] : null, holder: [batter.holder.position.x, batter.holder.position.y, batter.holder.position.z], simRoot: bs ? [bs.root[0], -bs.root[1], 0] : null }; };
 window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
   const K = COLOURS[P.wearing('colours')]; // a colour set recolours every item (depth, DEPTH.md); none keeps each item's own colours
   for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && unlockOf(id);
@@ -315,7 +330,14 @@ function updateBatter(G, S, C, dt) {
     faceMood(batter, dt, 'sad'); window.__batterDbg = { clip: out.clip, time: out.time, cur: batter.cur, tick: S.tick }; return; } // where he stands, running or not
   if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runSt.heading; return; } // running between the wickets
 
-  if (sw) {
+  const bs = Sim.batState ? Sim.batState(S) : null; // v32 batting (BATTING.md 3b): the sim's batter. The drawn bat is the sim's bat:
+  // the same clip at the same clip time, at the sim's root, the paws moved by the sim's hands (D, weighted as the warp weights it)
+  if (bs && !b.leave && !(S.phase === 'done' && !S.hit)) {
+    clip = hasClip(batter, bs.clip) ? bs.clip : 'cover_drive'; time = bs.time; x = bs.root[0]; y = -bs.root[1];
+    const cm = meta.clips[clip]; if (bs.w > 0 && cm && cm.contact_point_gltf) { placeRabbit(batter, { x, y, z: 0 }, heading); batter.holder.updateMatrixWorld(true); _cp.fromArray(cm.contact_point_gltf); batter.root.localToWorld(_cp);
+      contact = _cp.clone().add(new THREE.Vector3(bs.D[0], -bs.D[1], bs.D[2])); warp = true; }
+    own = bs.swing; }
+  else if (sw) {
     // the clip's clock and its time to contact both run from the tick the swing was applied (BATTING.md 3a): the clock ran from the
     // back-dated start (Sim.swingStart) and the time to contact from sw.tick, so the contact frame came `back` ticks (about 35 ms) before
     // the sim's contact and the bat was in its follow-through when the ball turned (0.67 m from it, median)
