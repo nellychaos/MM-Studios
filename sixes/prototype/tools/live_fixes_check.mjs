@@ -67,7 +67,7 @@ const CHECKS = {
       for (let i = 0; i < 2000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
       send({ type: 'hips', hx, hz: 0, open: 0 }); const S = G.S, pr = Sim.predict(S.C, G.seedNow, G.bwNow, hx >= 0 ? 'front' : 'back', hx, { ax, ay, speed: 0.85 });
       const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.85, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let seenRel = false;
-      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.85 });
+      const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.85 });
         if (!seenRel && S.tick >= S.releaseTick - 30) { seenRel = true; stance.push([P('footL').y, P('footR').y]); }
         for (const n of ['footL', 'footR', 'toeL', 'toeR']) if (inStumps(P(n))) feet++; for (const p of blade()) if (inStumps(p)) { bat++; if (where.length < 4) where.push(S.phase + ' ' + ((window.__batterDbg || {}).clip || '?') + '@' + (((window.__batterDbg || {}).time) ?? 0).toFixed(2) + ' ' + [p.x, p.y, p.z].map(x => x.toFixed(2))); break; } await frame(); }
       for (let i = 0; i < 90; i++) { for (const n of ['footL', 'footR', 'toeL', 'toeR']) if (inStumps(P(n))) feet++; for (const p of blade()) if (inStumps(p)) { bat++; if (where.length < 4) where.push('after ' + ((window.__batterDbg || {}).clip || '?') + '@' + (((window.__batterDbg || {}).time) ?? 0).toFixed(2) + ' push ' + (window.__batterDbg || {}).stumpPush + ' tick ' + G.S.tick + '/' + (window.__batterDbg || {}).tick + ' ' + [p.x, p.y, p.z].map(x => x.toFixed(2))); break; } await frame(); }
@@ -120,7 +120,7 @@ const CHECKS = {
     for (let b = 0; b < 36 && (shies < 5 || !hits); b++) { const [ax, ay] = gaps[b % gaps.length]; for (let i = 0; i < 4000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
       const S = G.S; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax, ay, speed: 0.6 });
       const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.6, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let called = false;
-      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
+      const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
       { const k = S.result.how.split(' (')[0] + (FD.plan && FD.plan.shy ? ' shy' : ''); hows[k] = (hows[k] || 0) + 1; }
       const P = FD.plan; if (P && P.shy && P.throwTo && !(P.actor === 0 && P.throwTo[1] > 0)) { shies++; /* the keeper at his own end breaks the wicket with the ball in his gloves: no throw */ const A = [P.throwTo[0], P.throwTo[1]], t0 = performance.now(); let tA = null, after = null, bail = 0;
         const bails = ST.bodies.filter(x => x.kind === 'bail');
@@ -144,7 +144,7 @@ const CHECKS = {
       send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const ct = Sim.crossTick(C, G.seedNow, G.bwNow, 'front', 1); send({ type: 'guard', v: (ct ? ct.ball.x : 0) - FF.line - (0.12 + 0.03 * (b % 3)) }); // the bat a little inside the line: the outside edge
       const tSw = Math.round(pr.cross.tick - Sim.swingDur(C, 0.85, S.bat.kit) * C.hz); window.__says = [];
       const got = new Set(); // reactions from the hit on: a nick past the slips early, fielded seconds later, has finished its reaction by the dead ball
-      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0, ay: -1, speed: 0.85 });
+      const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0, ay: -1, speed: 0.85 });
         const P0 = FD.plan; if (P0 && P0.edge) for (const q of P0.edge.near) { const f = FD.team[q.i]; if (f && f.pose && f.pose._kind === 'groan') got.add(q.i); } await frame(); }
       (window.__edgeLog = window.__edgeLog || []).push(b + ':' + (S.debug.contact || '-') + ':' + ((S.result || {}).how || '').split(' (')[0] + ':' + (G.S === S ? 'same' : 'new'));
       if (S.debug.contact !== 'EDGE' || G.S !== S) { window.__newBall && window.__newBall(); await w(300); continue; } nicks++; // G.S !== S: the innings ended on that ball (a new one started)
@@ -166,7 +166,7 @@ const CHECKS = {
       for (let k = 0; k < plays.length; k++) { G.wkts = 0; const kind = plays[k]; for (let i = 0; i < 4000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
         const S = G.S, C = S.C, ax = /cut/.test(kind) ? 0.95 : 0.45, ay = /cut/.test(kind) ? -0.3 : -0.85, sp = kind === 'block' ? 0.25 : 0.7, foot = /cut/.test(kind) ? -1 : 1;
         send({ type: 'hips', hx: foot, hz: 0, open: 0 }); const pr = Sim.predict(C, G.seedNow, G.bwNow, foot >= 0 ? 'front' : 'back', foot, { ax, ay, speed: sp }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(C, sp, S.bat.kit) * C.hz) : S.releaseTick + 100; let called = false;
-        while (G.S === S && S.phase !== 'done') { if (kind === 'leave' && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (kind !== 'leave' && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: sp }); if (/Run/.test(kind) && S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
+        const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (kind === 'leave' && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (kind !== 'leave' && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: sp }); if (/Run/.test(kind) && S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
         if (G.S !== S) continue; balls++; const P = FD.plan, how = S.result.how.split(' (')[0], key = kind + ':' + how + (P && P.shy ? ':shy' : P && P.throwTo ? ':return' : ''); tally[key] = (tally[key] || 0) + 1;
         let still = 0, last = null, flagged = false; const t0 = performance.now();
         while (performance.now() - t0 < 6000 && G.S === S) { const p = [BM.position.x, -BM.position.y, BM.position.z]; const moved = last ? Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]) : 1; last = p;
@@ -184,7 +184,7 @@ const CHECKS = {
       const S = G.S, C = S.C, edge = b % 2 === 0, ct = Sim.crossTick(C, G.seedNow, G.bwNow, 'front', 1), gram = Sim.grammar(C, 1, 0, 0, -1, 0.85, 0, 0), BP = Sim.batPlane(C, 1, 0, -1, gram), FF = Sim.footFit(C, { shift: 0, open: 0 }, { ax: 0, ay: -1, open: 0, hz: 0 }, gram, { level: 0 }, BP.horiz);
       send({ type: 'hips', hx: 1, hz: 0, open: 0 }); if (edge && ct) send({ type: 'guard', v: ct.ball.x - FF.line - 0.13 });
       const pr = Sim.predict(C, G.seedNow, G.bwNow, 'front', 1, { ax: 0, ay: -1, speed: 0.85 }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(C, 0.85, S.bat.kit) * C.hz) : -1;
-      while (G.S === S && S.phase !== 'done') { if (!edge && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (edge && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0, ay: -1, speed: 0.85 }); await frame(); }
+      const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (!edge && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (edge && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0, ay: -1, speed: 0.85 }); await frame(); }
       const how = (S.result.how || '').split(' (')[0]; if (G.S !== S || !/^(CAUGHT|LBW|BOWLED)/.test(how)) { window.__newBall && window.__newBall(); await w(300); continue; }
       const z0 = handZ(), t0 = performance.now(); let up = null, sig = 'none';
       while (performance.now() - t0 < 4500 && G.S === S) { const t = performance.now() - t0;
@@ -201,7 +201,7 @@ const CHECKS = {
     for (const kind of ['leave', 'block', 'drive', 'leave', 'drive', 'block', 'drive', 'block', 'leave', 'drive']) { for (let i = 0; i < 3000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
       const S = G.S, sp = kind === 'block' ? 0.3 : 0.7; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); let max = -9, far = 0; const start = feet();
       const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax: 0.4, ay: -0.9, speed: sp }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, sp, S.bat.kit) * S.C.hz) : S.releaseTick + 100;
-      while (G.S === S && S.phase !== 'done') { if (kind === 'leave' && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (kind !== 'leave' && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0.4, ay: -0.9, speed: sp });
+      const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (kind === 'leave' && S.phase === 'flight' && !S.bat.leave) send({ type: 'leave' }); if (kind !== 'leave' && !S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax: 0.4, ay: -0.9, speed: sp });
         far = Math.max(far, S.hit ? Math.hypot(S.ball.x, S.ball.y - C.stumpsY) : 0); max = Math.max(max, feet()); await frame(); }
       const t0 = performance.now(); while (performance.now() - t0 < 2500) { max = Math.max(max, feet()); await frame(); } const end = feet();
       if (start > 0) fail('ball ' + recs.length + ': he starts ' + start.toFixed(2) + ' m out of his ground');
@@ -217,7 +217,7 @@ const CHECKS = {
       for (let i = 0; i < 3000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
       const S = G.S; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax, ay, speed: 0.6 });
       const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.6, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let called = false;
-      while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (run && S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
+      const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (run && S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
       const P = FD.plan, t0 = performance.now(); { const k = S.result.how.split(' (')[0]; hows[k] = (hows[k] || 0) + 1; }
       if (P && P.throwTo && /fielded|RUN OUT|overthrow/.test(S.result.how)) { n++; if (P.shy) shy++; else ret++;
         const rp = S.result.runPlan, chance = !!(rp && rp.throwErr && rp.throwErr.target === 'stumps') || /^RUN OUT/.test(S.result.how);
@@ -242,7 +242,7 @@ const CHECKS = {
     for (let i = 0; i < 2000 && !(G.S.phase === 'runup' && G.S.tick > 30); i++) await w(5); probe('stance');
     for (const [hx, ax, ay] of [[1, 0.4, -0.9], [-1, 0.9, -0.3], [1, -0.5, -0.8]]) { for (let i = 0; i < 2000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
       send({ type: 'hips', hx, hz: 0, open: 0 }); const S = G.S, pr = Sim.predict(S.C, G.seedNow, G.bwNow, hx >= 0 ? 'front' : 'back', hx, { ax, ay, speed: 0.85 }), tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.85, S.bat.kit) * S.C.hz) : S.releaseTick + 100;
-      let n = 0; while (G.S === S && S.phase !== 'done') { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.85 }); if (n++ % 6 === 0) probe('stroke ' + hx + '/' + ax + ' ' + (S.bat.swing ? 'swing' : S.phase) + ' [' + ((window.__batterDbg || {}).clip || '?') + ']'); await frame(); }
+      let n = 0; const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.85 }); if (n++ % 6 === 0) probe('stroke ' + hx + '/' + ax + ' ' + (S.bat.swing ? 'swing' : S.phase) + ' [' + ((window.__batterDbg || {}).clip || '?') + ']'); await frame(); }
       window.__newBall && window.__newBall(); await w(300); }
     out.notes = [...new Set(out.notes)].slice(0, 24); return out; })()` }
 };

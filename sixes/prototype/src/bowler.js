@@ -79,6 +79,7 @@ export function createBowler(scene, t3, blobFn) {
   function setFormat(fmt) { setKit(f.group, fmt.kit.fielder); handBall.material.color.setHex(fmt.ball); if (rigBall) rigBall.material.color.setHex(fmt.ball); }
   // v27.3 the bowler's item (C.cast[bowler].item) on the rig body; built when the bowler changes. Phones: the low LOD and no outline (1 call)
   let castId = null, castItem = null, reactS = null, reactT0 = null, reactPos = null;
+  const simB = { S: null, k: 0 }; // v32 the sim's bowler after the hit
   const travelOf = {}, travelTry = {}, prev = { pos: null, S: null }, back = { S: null }, reactH = { S: null }, vclock = { S: null, t: 0 }; // the clip's own travel per clip; where he was last frame; the walk back
   window.__bowlerTravel = clip => travelOf[clip] ? Array.from({ length: 30 }, (_, i) => +travelOf[clip](i * 0.1).toFixed(3)) : null; // the mechanics bench
   function setCast(C, id) {
@@ -151,6 +152,11 @@ export function createBowler(scene, t3, blobFn) {
     if (pose && pose._kind && pose._kind !== 'bowl' && pose._kind !== 'run' && pose._kind !== 'stand') { // a reaction turns to face the batter (0.35 s, from where he faced)
       if (reactH.S !== S) { reactH.S = S; reactH.h0 = prev.heading ?? -Math.PI / 2; reactH.t0 = vt; }
       const u = Math.min(1, (vt - reactH.t0) / 0.35); let dh = reactH.h0 + Math.PI / 2; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); heading = -Math.PI / 2 + dh * (1 - u * u * (3 - 2 * u)); }
+    // v32 the sim's bowler body after the hit (FIELDING.md 2.5): when the sim sends him to his stumps he is drawn there, at the sim's
+    // speed and heading, and he takes the throw there; blended in over 0.4 s from where the follow-through left him
+    if (S.hit && S.bowler && (S.bowler.role === 'stumps' || (simB.S === S && simB.k > 0))) { if (simB.S !== S) { simB.S = S; simB.k = 0; }
+      simB.k = Math.min(1, simB.k + dt / 0.4); const B = S.bowler, sp = B.spd || 0, P = t3(B.x, B.y, 0); pos = pos.clone().lerp(P, simB.k);
+      if (simB.k > 0.5) { heading = sp > 0.3 ? -B.h : -Math.PI / 2; pose = Object.assign({}, fr.pose, sp > 0.3 ? { _kind: 'run', _speed: sp } : { _kind: 'stand' }); } }
     applyFielderPose(f, pose, pos, heading, dt, { lift: f.rig ? 0 : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
     // release alignment: pull the bowling hand onto the sim's release point around tr = 0 (bell, +-0.18 s)
     const w = Math.exp(-Math.pow(tr / 0.14, 2));

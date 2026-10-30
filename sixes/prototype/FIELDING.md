@@ -421,3 +421,19 @@ Still open:
 - Ground balls are gathered later (median 2.5 s after the hit, was 1.9 s): more runs per ball. The tier rates and the Daily difficulty
   move; the retune is step 5, after running's changes land, because no-call auto-runs go away.
 - The bowler is a sim body (`S.bowler`) but the drawn bowler does not follow it yet (step 5).
+
+### 3.3 Step 4: the live ball (built 2026-10-30, against RUNNING.md section 7)
+
+Built to running's names: `S.throwPlan` (`gatherTick`, `releaseTick`, `end`, `target`, `arriveTick`, `breakTick`, `kind`, `from`,
+`collector`), `Sim.wicketDown` (called on the tick the wicket is put down), `S.ballDeadTick`, `Sim.runnerProject`. Running's functions are
+reached through stubs guarded with `typeof` (today's `stepRunner`, `outOfGround`, `groundMargin`), so the merge deletes the stubs. The
+details are in `FIELDING_SIM.md` v32.
+
+Lab (1,950 balls, a run called on half): 233 called balls died in the gatherer's hands (the batters had stopped), 322 had a throw (282 at
+the stumps, 40 returns). The wicket was put down 202 times by the take at the stumps and 2 times by a direct hit. The keeper was at his
+stumps on 65 of 69 throws to his end; the backer was in place on 137 of 146 throws over 20 m. Flight median 0.42 s (p90 1.03 s).
+Run-outs: 204 of 555 called balls (the lab calls "yes" blindly at 0.25 s), median 3.2 m short, 9 within 0.3 m: the closeness is for
+running's faster batters to bring.
+
+Tests: `test.js` all pass (overthrows: 4 of 4,242 throws cost runs, 4 to the rope on 6,548 plays; a return never runs on), `field.qa.cjs`,
+`placement.test.mjs`, `qa_running.cjs` pass.

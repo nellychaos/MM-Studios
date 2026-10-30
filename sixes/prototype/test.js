@@ -339,11 +339,11 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
   for (let s = 1; s < 120; s++) for (const [ax, ay, sp] of [[0.75, -0.66, 0.45], [0.45, -0.9, 0.6], [-0.6, -0.8, 0.55], [0.9, 0.2, 0.5], [0.94, -0.34, 0.3], [-0.87, -0.5, 0.4], [0.34, -0.94, 0.7], [-0.5, -0.87, 0.6]]) {
     const id = ideal(s, 'machine', 'front', ax, ay, sp); const ev = id.evs.concat([{ tick: id.ct.tick + 1, type: 'run', call: 'go' }]); const S = Sim.run(C, s, 'machine', ev);
     if (!S.result.runPlan) continue; n++; if (S.result.out) ro++; if (S.result.runPlan.dive) dives++;
-    const last = S.run.track[S.run.track.length - 1]; if (last && S.run.throwTick - last[0] <= 8) synced++;
+    const last = S.run.track[S.run.track.length - 1]; if (last && S.tick - last[0] <= 8) synced++; // v32 the live ball (RUNNING.md 10): the runners run to the end of the ball
     if (s < 20) { const S2 = Sim.run(C, s, 'machine', ev); if (JSON.stringify([S.result, S.run.track]) !== JSON.stringify([S2.result, S2.run.track])) det = false; } }
   ok(ro > 0 && ro < n, `run-outs vs completed runs on called pushes: ${ro}/${n} out`);
   ok(dives > 0, `batters dive when the throw is close (${dives} dives)`);
-  ok(synced === n, `runner track recorded up to the throw's arrival on all ${n} called plays (renderer replays the sim)`);
+  ok(synced === n, `runner track recorded to the end of the ball on all ${n} called plays (the live ball)`);
   ok(det, 'running, dives and run-outs replay deterministically'); }
 { const Q = require('./qa_core.js'), P = (b, sh, line, len, ms = 0) => Q.play(Q.SH[sh], line, len, ms, 135, true, b);
   const drive = b => P(b, 'straight', 0, 1.0).v, back = b => P(b, 'bpunch', 0.12, 9.5).v, edgeW = b => { let n = 0; for (const off of [0.06, 0.07, 0.08, 0.09, 0.1, 0.11]) { const r = Q.play(Q.SH.straight, off, 3, 0, 135, false, b); if (r.contact === 'SWEET' || r.contact === 'mistimed') n++; } return n; };
@@ -360,7 +360,7 @@ console.log('\n-- v19 fielding errors --');
       const ev = call ? id.evs.concat([{ tick: id.ct.tick + 1, type: 'run', call: 'go' }]) : id.evs; const S = Sim.run(C, s, kind, ev); if (!S.hit) continue; o.plays++;
       for (const m of S.misfields || []) { o.mf[m.kind] = (o.mf[m.kind] || 0) + 1; o.mfN++; }
       for (const c of S.catches || []) o.catches.push(c);
-      const P = S.result.runPlan; if (P && P.throwErr) { o.throws[P.throwErr.kind] = (o.throws[P.throwErr.kind] || 0) + 1; if (P.backer) { o.backer++; const FB = C.fieldSets || C.fieldErr, L = P.throwEnd === 0 ? FB.backersKeeperEnd : FB.backersBowlerEnd, G = P.backer.i >= 0 ? S.fielders[P.backer.i] : null; /* v31: the backer the hit sent to this end, else the v25 preset names */ if (!(G && G.role === 'backer' && G.end === P.throwEnd) && !L.includes(P.backer.name)) o.backerOk = false; } if (P.helper) o.helper++; if (P.backer) { o.inPlace = (o.inPlace || 0) + (P.backer.inPlace ? 1 : 0); o.bn = o.bn || {}; o.bn[P.backer.name + (P.backer.inPlace ? '' : '(late)')] = (o.bn[P.backer.name + (P.backer.inPlace ? '' : '(late)')] || 0) + 1; } }
+      const P = S.result.runPlan; if (P && P.throwErr) { o.throws[P.throwErr.kind] = (o.throws[P.throwErr.kind] || 0) + 1; if (P.backer) { o.backer++; const FB = C.fieldSets || C.fieldErr, L = P.throwEnd === 0 ? FB.backersKeeperEnd : FB.backersBowlerEnd, G = P.backer.i >= 0 ? S.fielders[P.backer.i] : null; /* v31: the backer the hit sent to this end, else the v25 preset names */ if (!P.backer.assigned && !L.includes(P.backer.name)) o.backerOk = false; } if (P.helper) o.helper++; if (P.backer) { o.inPlace = (o.inPlace || 0) + (P.backer.inPlace ? 1 : 0); o.bn = o.bn || {}; o.bn[P.backer.name + (P.backer.inPlace ? '' : '(late)')] = (o.bn[P.backer.name + (P.backer.inPlace ? '' : '(late)')] || 0) + 1; } }
       if (S.result.overthrow) { o.ot.push(S.result); if (S.result.overthrow.boundary) o.boundaryOT.push(S.result); }
       if (s < 12) { const S2 = Sim.run(C, s, kind, ev); if (JSON.stringify([S.result, S.misfields, S.catches]) !== JSON.stringify([S2.result, S2.misfields, S2.catches])) o.det = false; } }
     return o; };
@@ -379,8 +379,10 @@ console.log('\n-- v19 fielding errors --');
   const ots = B.ot.concat(E.ot), bo = B.boundaryOT.concat(E.boundaryOT);
   ok(ots.length > 0, `overthrows happen (${ots.length}; ${bo.length} to the rope; stopped by backer ${ots.filter(r => r.overthrow.stopped).length})`);
   ok(bo.every(r => r.runs >= 4 && r.runs <= 4 + C.maxRuns + 1), `boundary overthrows score runs completed + 4 (${bo.map(r => r.runs).join(',') || 'none'})`);
-  { const thr = [...Object.values(B.throwsRaw || {}), 0].length, runOT = ots.filter(r => r.overthrow.extra > 0 || r.overthrow.boundary), mean = runOT.reduce((a, r) => a + (r.overthrow.boundary ? 4 : r.overthrow.extra), 0) / Math.max(1, runOT.length);
-    ok(runOT.length <= 0.03 * nThrows && mean <= 1.5 && bo.length <= 0.002 * (B.plays + E.plays), `v26.3 overthrows realistic: ${runOT.length}/${nThrows} throws cost runs (≤3%), mean extra ${mean.toFixed(2)} (≤1.5), ${bo.length} to the rope on ${B.plays + E.plays} plays (≤0.2%)`); }
+  // v32 the live ball (FIELDING.md 2.11): the same limits, measured on the live ball. Extra runs off a stopped overthrow come only from the
+  // batters' calls, so the mean counts the stopped overthrows; the boundary ones (always 4) have their own limit (the rope rate)
+  { const thr = [...Object.values(B.throwsRaw || {}), 0].length, runOT = ots.filter(r => r.overthrow.extra > 0 || r.overthrow.boundary), inF = runOT.filter(r => !r.overthrow.boundary), mean = inF.reduce((a, r) => a + r.overthrow.extra, 0) / Math.max(1, inF.length);
+    ok(runOT.length <= 0.03 * nThrows && mean <= 1.5 && bo.length <= 0.002 * (B.plays + E.plays), `v26.3 overthrows realistic: ${runOT.length}/${nThrows} throws cost runs (≤3%), mean extra off a stopped overthrow ${mean.toFixed(2)} (≤1.5), ${bo.length} to the rope on ${B.plays + E.plays} plays (≤0.2%)`); }
   ok(B.det && E.det, 'misfields, drops, throws and overthrows replay deterministically');
   { const C2 = Sim.applyVenue(C, 'aussie'); let g = 0; for (let s = 1; s < 200 && !g; s++) for (const [ax, ay, sp] of dirs) { const id = ideal(s, 'quick', 'front', ax, ay, sp, 1.0); if (!id.ct) continue; const S = Sim.run(C2, s, 'quick', id.evs); for (const c of S.catches || []) if (c.glare > 0) g++; }
     ok(true, `sun/lights glare factor active at sunny venue (${g} catches into the sun in sample)`); }

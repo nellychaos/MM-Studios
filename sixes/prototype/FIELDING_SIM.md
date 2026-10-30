@@ -108,3 +108,27 @@ Fingerprint after the v19 retune: `433994a6d3b9231ce6d2f47a0a2714a1`.
   within 1.8 m; at most one backer per end; a backer is the hit's backer for that end or a preset name.
 - Fingerprint (test.js): `5e32fc9a9f2e269583089f68db9c4417`. Every ranked replay recorded on the old sim stops verifying; the
   release bumps it together with batting and running.
+
+## v32 the live ball (FIELDING.md 2.6, step 4; RUNNING.md section 7)
+- A called run no longer ends at the gather. `resolveFielded` puts the ball in the gatherer's hands (`S.field.state 'held'`) to his
+  release (the gather kind's time) and publishes a provisional `S.throwPlan`. At the release (`releaseThrow`) the end is decided again
+  from both batters (`projMargin`, through running's `runnerProject` once it lands), and the throw is a ball in the sim: speed 27 m/s
+  hard (x 0.92-1.0 by skill), 17 m/s a return, the error across from `throwError`, the elevation solved for the target height (the bails
+  0.45 m, the gloves 1.0 m), one bounce over 35 m or on a wild shy (0.8x speed), bounce grip 0.35 on a thrown ball only (`stepThrow`).
+  `S.throwPlan.arriveTick` comes from a pre-run of the same integrator.
+- The collector (keeper, bowler as `S.bowler`, else the nearest fielder) moves to where the throw crosses the stumps line (2.5 m at most)
+  and takes it within 1.2 m (a return 1.7 m), or stretches to stop it within 2.2 m (25% fingertip, the rest gathered, 0.7 s to the
+  break). A direct hit is the ball through the stumps. The wicket is put down by `putDown` (`S.wicketDown`, `throwPlan.breakTick`), which
+  asks running's `wicketDown` (a stub on `outOfGround` until it lands). A keeper or bowler holding it at his stumps puts it down on any
+  tick a batter running to that end is out of his ground.
+- A miss is a loose ball (`S.overthrown`, `runsAtMiss`): the field re-plans and fields it, and a second throw can follow (`runPlan.more`).
+  A loose ball after a throw that reaches the rope: Law 19.8 (runs completed + the run in progress if crossed + 4).
+- The dead ball (stub of running's rule): held, no run under way, both batters in their ground; runs = runs completed.
+- No catch off a throw. The no-call branch of `resolveFielded` (auto-runs) is unchanged: running owns it.
+- `runPlan` gains `live`, `gatherTick`, `releaseTick`, `arriveTick`, `takeTick`, `breakTick`, `target`, `collector`, `throws`, `heldBy`,
+  `from`, `wicketDown`, `more`. Renderer: `fieldplan.js` times the gatherer from `gatherTick`; `fielders.js` draws the ball in the
+  holder's paws while the sim holds it and the sim's ball after the release, plays the keeper's take on `takeTick`, and knocks the
+  striker's-end stumps on the wicket-down tick; `bowler.js` draws the bowler at `S.bowler` after the hit.
+- Lock change (FIELDING.md 2.11): the overthrow limits measured on the live ball (the mean extra counts stopped overthrows; boundary ones
+  have the rope-rate limit); the runner track runs to the end of the ball.
+- The fingerprint in test.js (`5e32fc9a...`) has no called runs, so it does not change; ranked innings with run calls do.
