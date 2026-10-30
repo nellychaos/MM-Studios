@@ -305,6 +305,81 @@ Not reached in 3a, and why:
 
 Tests run: `tools/mechanics/sixes/actors.mjs --check` (150 s) PASS; the lab before and after. No sim file changed.
 
+## Phase 3b: the full model, built (sim v32 batting; ranked replays of the old sim drop)
+
+What is on the branch:
+
+| File | What |
+|---|---|
+| `sixes/prototype/batpaths.js` (new, 177 KB, baked) | The bat of every stroke clip, the stance and the leave, per 1/120 s of clip time, as the game's rig poses it (`tools/batting/bake.mjs`, `window.__batBake` in `src/app3d.js`). The sim and the server replay read it; `index.html`, `sixes/tools/make_dist_share.sh` and `tools/build_site.sh` (the replay set) carry it |
+| `sixes/prototype/sim.js` "v32 batting" | The batter: trigger, read, feet, backlift, swing schedule, the hands, the swept contact, the response; `batState` for the renderer, `idealCommit` for the bots, `b2Stroke` (the shot table). Model 1 (the contact plane) stays as the fallback: `C.batting.model = 1`, or a page without `batpaths.js` |
+| `sixes/prototype/config.js` `batting` | Every number of the model, with its meaning |
+| `sixes/prototype/src/app3d.js` updateBatter | Draws the sim's batter: the sim's clip at the sim's clip time, at the sim's root, the paws moved by the sim's hands (the rig's warp with the same weight) |
+| `sixes/prototype/main.js` | Input C1: a slide sends the plan (`intent`: direction, along the ground or lofted past the ring); a lift is the swing; a lift with no slide or a short slide is a block; a flick still commits at once. The timing ring reads the sim's ideal tick. The stroke name shown is the one the batter will play. The first match and the Nets lessons stay on model 1 (they teach its controls) |
+| `sixes/prototype/batting.test.js` (new) | 27 checks of the shipped model: determinism and the replay of the logged events, bat on ball and middles per helper, the timing, edges, lofted, every direction of the shot table, Coach with no input, the leave, blocks, the contact output, `batState` |
+| `test.js`, `react.test.js`, `src/tutorial.test.js` | Pinned to model 1 (their subject is the model 1 contact plane and the lessons that teach it) |
+| `tools/difficulty/sixes.js` | The bots plan once they have read the ball and lift at the ideal tick plus their timing error |
+
+How it differs from the phase 2 plan, and why:
+
+- **The clips' bats are not physical.** Baked, the clips' bat faces at their contact frames point up (the face normal's height 0.6 to 0.8 for the drives and the cut), and the sweet spot moves at 0.2 to 7.6 m/s at contact, often sideways (the flick 0.2 m/s, the on drive backward). Scout's short arms hold the bat flat. So the sim takes from the clip what the screen shows: where the bat is at each moment (the sweet spot's path) and how it turns. The blade it presents is the stroke's own (the face toward the aim and the launch, the toe down for a vertical bat and across for the cut, pull, hook and sweep), turned as the clip's bat turns from its contact frame. The drawn bat is in the same place as the sim's; its angle on screen is still the clip's. New clips with real bat faces (section D) would close that gap.
+- **The contact test.** A box test and a face-plane test both met the blade edge first, because the clips' sweet spots do not lead with the face (85 percent inside edges). The ball now meets the bat where it reaches the bat's own plane across its flight, which moves with the bat; where it passes that plane, along and across the blade, is where it meets the blade.
+- **The hands.** They move the bat across and up or down to the line of the ball as the batter read it, at the bat's own distance from the stumps, within reach; never along the line (the timing stays the player's).
+- **The read.** The batter does not see the seam coming (except at Coach; part of it at Off) and sees part of the turn (the wrist). 0.2 s after the bounce he looks again, if there is time (spin, yes; pace, rarely). Seam movement off the pitch is where edges come from.
+- **Off still lines up.** At Off the feet go to the line too (with the largest read error), and the flick's foot (up the screen front, across or down back) is the player's. With the line left to the player, an expert batted out 31 percent of Off Dailies (target 65).
+- **The player's own timing.** The helper pulls a late or early lift toward the moment, but the error still shows in the shot: late opens the face (finer, the off side), early closes it, and both cost pace (`sigmaUser`), less with more help.
+
+Placeholder clips until the Scout model session's arrive: square drive = `cover_drive`; back-foot drive and square punch = `bpunch`; sweep and fine sweep = `glance`; slog sweep = `slog`; dab = `latecut`; upper cut = `cut`; off drive = `cover_drive`; lofted strokes play their ground clip.
+
+### Measured (phase 3b)
+
+The lab (median player, trundler, quick, express, off-spin at Coach, Hints and Off, 15 balls each, 60 and 120 Hz; 360 balls a gesture):
+
+| | Phase 1 (React flick, model 1) | After 3a | 3b, flick | 3b, slide and lift (C1) |
+|---|---|---|---|---|
+| Finger to the drawn bat moving fast, median (60 / 120 Hz) | 37 / 31 ms | 36 / 31 ms | 40 / 33 ms | 9 / 5 ms |
+| Drawn downswing, median | 83 ms | 100 ms | 183 ms | 183 ms |
+| Drawn sweet spot to the ball on the contact frame, median / p90 | 0.69 / 1.28 m | 0.35 / 0.56 m | 0.07 / 0.23 m | 0.06 / 0.18 m |
+| Drawn sweet spot to the sim's sweet spot on the contact frame, median / p90 | (no sim bat) | (no sim bat) | 0.05 / 0.09 m | 0.05 / 0.10 m |
+| Balls slowed before the contact | 35 % | 1 % | 0 % | 0 % |
+
+(3b's slow motion share in the lab, 7 to 9 percent, is balls that beat the bat: the slow motion starts after the miss, as decided.)
+
+The shot reach (`tools/batting/reach.js`, 1,000 balls a line, 5 bowlers; the bots plan after their read and lift with their timing error):
+
+| Player, helper | Bat on ball (phase 1 / 3b) | Middled | Edged | Strokes seen | Lofted plans |
+|---|---|---|---|---|---|
+| Fresh player, Coach | 38 % / 87 % | 20 % / 82 % | 9 % / 2 % | 13 / 26 | 2 % / 6 % |
+| First go, Coach | 63 % / 90 % | 33 % / 87 % | 10 % / 2 % | 14 / 20 | 2 % / 14 % |
+| First go, Hints | 62 % / 72 % | 28 % / 58 % | 11 % / 5 % | 14 / 21 | |
+| Median, Hints | 81 % / 90 % | 55 % / 77 % | 11 % / 5 % | 13 / 17 | 1 % / 14 % |
+| Median, Off | 79 % / 61 % | 33 % / 32 % | 25 % / 14 % | 13 / 18 | |
+| Expert, Off | 88 % / 86 % | 58 % / 55 % | 21 % / 16 % | 12 / 15 | |
+
+Against the phase 2 targets: BX1 (fresh at Coach 85 %) met, BX2 (first go at Coach middled 50 %) met, BX3 (median at Hints 85 % and 55 to 65 % middled) met for bat on ball, middles above the band (77 %), BX4 (expert at Off 45 to 60 % middled, 8 to 15 % edged) middled met (55 %), edges 16 % (a little high), BX5 (median at Hints: 10 strokes, top stroke at most 30 %, lofted 5 to 15 %) 17 strokes and 14 % lofted, but the straight drive is 34 % (the bots pick it for every ball on the stumps), BX6 every cell of the shot table played (batting.test.js: 11 strokes from 7 directions at Coach), BX7 met for the lift (9 / 5 ms) and not for the flick (40 / 33 ms: its 450 px/s read), BX8 0.05 m median (p90 0.10: the rig's IK), BX9 the ball turns 25 to 33 ms after the contact frame with the bat at it (the hit-stop), BX10 met (183 ms), BX11 met.
+
+The difficulty curves (`node tools/difficulty/check.js`): all 20 pass on the v32 batting. SX8 (a median batter at Off bats out 55 percent, target 55) and SX9 (Off harder than Light by 0.07, target 0.08, inside the check's tolerance) sit on their limits. The Nets lessons and the first match run on model 1, so SX1 and SX2 measure model 1. The tables in DIFFICULTY.md are not regenerated (`npm run difficulty`, about 15 minutes); the checks are.
+
+The contact output for fielding and running (Hints, median player, 1,000 balls a bowler; model 1 / v32), exit speed p10 / median / p90 (m/s), launch median, share caught:
+
+| Contact | Model 1 | v32 |
+|---|---|---|
+| Off the bat | 4.6 / 19.2 / 30.3, launch 0, caught 6 % (n 2,544) | 19.6 / 31.1 / 37.0, launch 3, caught 2 % (n 3,369) |
+| Thick edge | 11.3 / 17.2 / 21.9, launch 4, caught 24 % (n 323) | 9.1 / 15.9 / 21.1, launch 3, caught 11 % (n 171) |
+| Thin edge | 19.4 / 24.2 / 32.7, launch 7, caught 38 % (n 216) | 13.2 / 21.0 / 27.9, launch 7, caught 40 % (n 35) |
+
+So at Hints the ball comes off the bat harder (fewer weak contacts: the feet are in line and the helper pulls the timing) and there are a quarter as many thin edges; at Off edges are 14 to 17 percent of balls. The fields, names and units are as the interface says.
+
+Tests run (only those that touch batting, contact and replay, as asked): `batting.test.js` ALL PASS; `test.js` (model 1) ALL PASS; `react.test.js` (model 1) ALL PASS; `src/tutorial.test.js` ALL PASS; `api/replay-test.js` 47 passed; `tools/difficulty/check.js` 20 curves pass; `tools/mechanics/sixes/actors.mjs --check` PASS; `tools/regress/checks.mjs --only sixes-guide,sixes-cast` (the fielder, umpire and bowler locks; no UI over the bowler) all passed; `tools/mechanics/sixes/camcheck.mjs --check --real` PASS; `placement.test.mjs` ALL PASS; `tools/regress/fuzz.mjs` all passed after its Sixes cases learned to play the v32 batting (an intent once the batter has read the ball, the swing at the sim's ideal tick plus the case's error); before that the model 1 timing gave no sixes in the power cases. One case before that change (sixes:bridgetown:machine:824166824) flagged a lofted drive that came down to 2.5 cm above the grass at the rope and scored a SIX: the sim is right (it did not bounce); the tool counts a ball within 3 cm of the grass as touched.
+
+Not done, for the next pass:
+
+- The first match and the Nets lessons teach model 1 (footwork pad and drag) and run on it. They need new steps for slide, then lift.
+- The HUD's contact box and the ghost still draw the model 1 plane; the ring's timing is v32's.
+- The flick still registers 30 to 40 ms after the finger moves (the 450 px/s read). A lower threshold or an acceleration read would bring it nearer the lift.
+- The drawn bat's angle is the clip's (flatter than the sim's blade) until the new clips land.
+- One real playtest on a phone: the lift against the express quick, and whether Coach feels too passive.
+
 ## Interface: the contact output (for `fielding-feel` and `running-feel`)
 
 The hit ball is the input of the fielding and running work. This is what batting gives them today, and what phase 3 keeps and adds. Batting owns the code up to and including the tick of the contact; everything after it (`stepBall`, `assignField`, the catches, the runners) belongs to those sessions, and batting will not change it.
@@ -327,7 +402,7 @@ On the tick of the contact, in this order:
 
 `main.js` adds `S.hitAt` (the contact point) and `S.launchAz` on the contact frame; they are presentation only.
 
-### Phase 3 (the planned model)
+### v32 (built in phase 3b; batting.test.js checks every field)
 
 Every field above keeps its name, meaning and units, so the fielding and running code needs no change. Added on `S.hit`:
 
@@ -342,11 +417,11 @@ Every field above keeps its name, meaning and units, so the fielding and running
 
 Notes for those sessions:
 
-- Exit velocities stay in today's ranges (the `collide()` impulse is kept). The directions of edges will come from the blade geometry, not the `edges` table, so the share of thin edges to the keeper and slips may change. Phase 3 reports the new distributions (exit speed, launch and direction by stroke and by edge kind) here before it lands.
+- The `collide()` impulse is kept. The measured distributions (exit speed, launch, caught, by contact) are in "Phase 3b: Measured": at Hints the ball comes off the bat harder (median 31 against 19 m/s) and there are a quarter as many thin edges.
 - The striker moves to the pitch of the ball, so the contact point varies more than today (today it is always on a plane 0.5 to 1.3 m in front of the stumps).
 - If phase 3 needs a change in code that fielding or running owns, it goes to the coordinating session first.
 
-## Decisions needed
+## Decisions (taken 2026-10-30: all seven as recommended)
 
 1. **The order.** Ship 3a (render only) first, then the full model (recommended)? Or go straight to the full model?
 2. **The bat model.** B1, the sim bat from the clips (recommended), or B2 or B3?
