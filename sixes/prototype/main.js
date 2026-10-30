@@ -782,7 +782,7 @@
     const hid = el.hidden, vis = el.style.visibility, w0 = el.style.width; el.hidden = false; el.style.visibility = 'hidden';
     const spot = P.cardSpot({ W, H, safe: SAFE, prot, measure: w => { el.style.width = w + 'px'; return el.offsetHeight; } });
     el.hidden = hid; el.style.visibility = vis; el.style.width = w0; spotCache.set(key, spot); return spot; }
-  window.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66, cardSpot,
+  window.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, dragToWorld /* the batting lab (tools/batting) flicks for the camera on show */, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66, cardSpot,
     restart(step) { setVenue(step.ground); G.mode = 'guided'; G.attack = ['machine']; G.tier = 'beginner'; G.helper = 'Coach'; G.assistLevel = C.assist.tier.beginner;
       G.dailyCur = null; G.ranked = false; G.inProgress = true; G.attract = false; G.inputs = []; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G._inningsShown = false;
       G.ball = C.nets ? 0 : C.ballsPerInnings; if (G.netsUI) G.netsUI.show(false); newBall(); snapCam(); } };

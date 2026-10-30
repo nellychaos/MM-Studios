@@ -218,6 +218,9 @@ function runBatter(R, dt) {
 // Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
 // the gap from the bat's sweet spot to the ball, in metres (the mechanics bench, X2)
 window.__batGap = () => { if (!batter || !batter.rt) return null; return +batter.rt.sweetSpot('bat').distanceTo(ball.position).toFixed(3); }; // the bat's sweet spot (the point the warp puts on the ball)
+// the batting lab (tools/batting/lab.mjs): the drawn bat's sweet spot and the drawn ball (three's space), and the contact time of the clip on show
+window.__batLab = () => { if (!batter || !batter.rt) return null; const s = batter.rt.sweetSpot('bat'), D = window.__batterDbg || {}, cm = D.clip && rigMeta().clips[D.clip];
+  return { s: [s.x, s.y, s.z], b: [ball.position.x, ball.position.y, ball.position.z], tc: cm && cm.contact_time != null ? cm.contact_time : null }; };
 window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
   const K = COLOURS[P.wearing('colours')]; // a colour set recolours every item (depth, DEPTH.md); none keeps each item's own colours
   for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && unlockOf(id);
