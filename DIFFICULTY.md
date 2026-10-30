@@ -8,7 +8,7 @@ The target curves for each helper level, the bots that measure them on the real 
 - Sixes: the Daily Field at Hints (the default helper) was too hard. A median batter lost 2.0 of 3 wickets and batted out the 12 balls in 68 percent of innings. Now 1.5 wickets and 93 percent. Light and Off are unchanged.
 - Smash: the Daily Tiebreak at Hints is easier for new and median players (a median player wins 68 percent of Dailies, was 48). Novak Jogovic is no longer harder than the Elite opponents.
 - The guided first matches: every step now gives a first-go player a success within 3 tries (the Sixes aim step was at 70 percent of players). The Smash serve step teaches one thing.
-- Still open (decisions below): a first-go player's first Smash Daily against an Elite opponent is lost whatever the helper.
+- 2026-10-30 (branch `difficulty-2`, Nelson's two decisions): a new Smash player's Dailies play at Coach until the guided match is done; Sixes Off is easier (an expert bats out most Off innings, a median batter has a real chance) and stays clearly harder than Light. The curves now number 20, and the harness plays the new weekday rules of the Daily.
 
 ## Run it
 
@@ -51,9 +51,11 @@ The principle: the default helper lets a new player succeed in the first minute,
 - **SM1, SX1, SX2: the first success comes in the first 3 tries.** The guided match is the first thing a new player does. A player who misses 3 balls in a row on the first step learns that the game is hard.
 - **SM2: every guided step is met within 8 tries.** The Skip button pulses after 8 tries without the target (the core runner), so a step that a median first-go player needs more than 8 tries for teaches Skip, not the skill.
 - **SM3, SM4, SX3, SX4: the Daily at Hints (the default helper in both games) is finishable.** A median player wins most points against the Intermediate tier, and a first-go player half the points against the Beginner. A median batter bats out the 12 balls and loses at most 1.7 wickets. The Daily is the main button on both title screens, so it is a new player's first real match.
-- **SX5: the Daily at Coach is safe for a first go.**
-- **SM5, SX6, SM10: the top stays hard.** A good player at Off wins at most 40 percent of points against the Elite opponent (the mechanics bench's target: about a third at 25 ms timing noise). An expert there serves at most 15 percent aces. An expert batter at Off loses at least 1.5 wickets in the Daily Field. An expert (16 ms) still wins about 60 percent of points against the Elite at Off: the measured tables show it.
-- **SM6, SM7, SX7: each step up is harder.** The tiers are in order (Novak Jogovic no harder than the Elite), and each helper is clearly easier than the one above it.
+- **SX5, SM11: the Daily at Coach is safe for a first go.** Since 2026-10-30 a new Smash player's Dailies play at Coach until the guided match is done (Nelson): a first-go player then scores 1 point or fewer in at most a quarter of them (SM11; at Hints it was about a third).
+- **Since 2026-11-02 the Dailies change rule by weekday** (core/games.js ruleOf: Sixes Last pair, Blitz and Long handle; Smash Sprint, Comeback and Super tiebreak). The harness plays each day under its own rule. The Sixes Daily curves measure Standard days, so they stay comparable; the tables show every rule.
+- **SM5, SM10: the Smash top stays hard.** A good player at Off wins at most 40 percent of points against the Elite opponent (the mechanics bench's target: about a third at 25 ms timing noise). An expert there serves at most 15 percent aces. An expert (16 ms) still wins about 60 percent of points against the Elite at Off: the measured tables show it.
+- **SX6, SX8, SX9: Sixes Off is hard but fair (Nelson, 2026-10-30: Off was too hard).** The old curve asked only that Off stay hard (an expert loses at least 1.5 wickets), and Off was much harder than that: an expert batted out the 12 balls in 47 percent of Dailies and a median batter in 43 percent (the 2026-10-29 tables, a smaller sample of the older days). On the full sample of the new content (20 players, 15 Standard days) the old levels gave 58 and 51 percent. Now an expert bats out most Off innings (at least 65 percent, SX6; measured 72), a median batter has a real chance (more than half: at least 55 percent, SX8; measured 61), and Off stays clearly harder than Light: on average median and expert batters bat out at least 8 points fewer innings at Off (SX9). The share of innings batted out is the measure, because a median batter's wickets hardly move between the low levels (about 2.0 to 2.2 at every level from 0.1 to 0.45).
+- **SM6, SM7, SX7: each step up is harder.** The tiers are in order (Novak Jogovic no harder than the Elite), and each helper is clearly easier than the one above it (Sixes, SX7: a median batter bats out at least 10 points more Standard innings at Hints than at Light; it was measured in wickets before Light moved up).
 - **SM8, SM9: the drop shot and the volley are learnable** at Hints (Nelson: the drop was too hard, the volley unclear): a median player gets 2 stars (7 of 10).
 
 ## What changed
@@ -104,9 +106,13 @@ Sixes (`src/ui/firstmatch.js`, 7 steps): footwork, timing, aim, leave, running, 
 
 ## Decisions for Nelson
 
-- **The first Daily at Hints against an Elite opponent.** A first-go player wins nothing against Pete Hopras or Steffi Grass at either helper, and the Daily is the main button. The helpers cannot fix that and keep the top hard. Options: offer Coach as the Daily helper until the player finishes the guided match or wins a match (Coach and Hints share the Assisted board), or point a brand-new player to the guided match before the Daily. Not changed: the Daily's default helper (Hints) is your call of 2026-10-22.
-- **Sixes Light and Off are close, and Off is very hard.** A median batter loses 2.3 wickets at Light and 2.5 at Off, and even an expert bats out the 12 balls in only 47 percent of Off innings. If you want Light to be a real middle step, its level (0.35) can go up the same way as Hints.
+Decided 2026-10-30:
+- **Smash: Coach for new players (done on branch `difficulty-2`).** A brand-new player's Daily uses Coach until the guided match is done; then the normal helper choice applies (Hints by default). A helper the player picks always wins. The Daily card says "Coach, first daily: until your first match is done." (the card above it is "Your first match"; the line fits a phone in one row) The record keeps the helper used ("Coach", so the board shows Coach on the Assisted board) and `firstDaily`, and the result line reads "Helper Coach, first daily". The ranked replay check plays it (api/replay-test.js). Code: smash/game.js `firstDaily`, `dailyHelper`; the Daily's helper is fixed at its start.
+- **Sixes: Off easier (done on branch `difficulty-2`).** Off 0.1 to 0.3 and Light 0.35 to 0.6 (sixes/prototype/config.js `assist.tier`; the bowler-tier floor is unchanged, so free innings against the club bowlers keep their old help). The measured curves are SX6 to SX9. The Off helper note no longer says "Pure physics": it reads "The smallest timing window. No guides, no preview."
+
+Still open:
 - **The Smash wide-ball drill is hard below Coach** (a median player 75 percent at Hints, 45 percent at Light and Off). It needs the open stance and the cross-court swipe together.
+- A new player who never finishes the guided match plays every Daily at Coach. The title card stops offering the guided match after 3 Dailies; How to play still has it.
 - The bot levels are assumptions. One real playtest with a few new players (balls to the first hit, Dailies finished) would calibrate them.
 
 ## Touch input (2026-10-29, the Scout Swing lesson)
@@ -153,23 +159,25 @@ The three planned bowlers of DEPTH.md section 6 are placed with `node tools/diff
 
 | Bowler | Tier | Coach | Hints | Light | Off |
 |---|---|---|---|---|---|
-| Club medium (`trundler`) | Intermediate | 0.99, 4% | 1.04, 18% | 0.92, 34% | 1.01, 36% |
-| Swing quick (`quick`) | Advanced | 1.62, 2% | 1.66, 10% | 1.25, 19% | 1.02, 24% |
-| Off-spinner (`offspin`) | Advanced | 1.09, 3% | 0.94, 15% | 0.52, 22% | 0.32, 29% |
-| Club off-spin (`clubspin`) | Intermediate | 1.42, 3% | 1.17, 10% | 0.73, 12% | 0.50, 17% |
-| Express quick (`express`) | Elite | 1.29, 4% | 1.18, 13% | 0.78, 24% | 0.74, 28% |
-| Leg-spinner (`legspin`) | Elite | 1.26, 3% | 1.20, 11% | 0.68, 23% | 0.47, 28% |
-| Mystery spinner (`mystery`) | Elite | 1.24, 4% | 1.09, 12% | 0.60, 21% | 0.37, 28% |
-| Bouncer specialist (`bouncer`) | Advanced | 1.10, 3% | 0.96, 9% | 0.58, 18% | 0.48, 19% |
-| Late swing (`swingbowler`) | Advanced | 1.49, 2% | 1.58, 11% | 1.07, 23% | 0.90, 27% |
-| Tearaway (`tearaway`) | Elite | 0.81, 6% | 0.69, 14% | 0.54, 18% | 0.49, 22% |
-| Wrist-spinner (`wristspin`) | Elite | 1.16, 3% | 1.06, 6% | 0.64, 22% | 0.53, 22% |
+| Club medium (`trundler`) | Intermediate | 1.08, 6% | 1.20, 14% | 1.06, 21% | 0.92, 30% |
+| Swing quick (`quick`) | Advanced | 1.58, 2% | 1.69, 8% | 1.48, 10% | 1.24, 17% |
+| Off-spinner (`offspin`) | Advanced | 1.04, 3% | 0.91, 16% | 0.72, 26% | 0.51, 29% |
+| Club off-spin (`clubspin`) | Intermediate | 1.31, 3% | 1.03, 13% | 0.74, 9% | 0.60, 12% |
+| Express quick (`express`) | Elite | 1.38, 6% | 1.18, 13% | 0.92, 22% | 0.72, 22% |
+| Leg-spinner (`legspin`) | Elite | 1.18, 6% | 1.11, 12% | 0.76, 18% | 0.53, 24% |
+| Mystery spinner (`mystery`) | Elite | 1.29, 4% | 1.08, 14% | 0.78, 20% | 0.58, 21% |
+| Bouncer specialist (`bouncer`) | Advanced | 1.29, 3% | 1.13, 11% | 0.84, 14% | 0.66, 21% |
+| Late swing (`swingbowler`) | Advanced | 1.50, 1% | 1.61, 9% | 1.36, 17% | 1.17, 19% |
+| Tearaway (`tearaway`) | Elite | 0.83, 7% | 0.67, 18% | 0.77, 16% | 0.61, 21% |
+| Wrist-spinner (`wristspin`) | Elite | 1.03, 4% | 0.88, 7% | 0.73, 17% | 0.58, 23% |
 
-The bands, at each tier's own helper (all bowlers of the tier):
+Re-run on 2026-10-30 (branch `difficulty-2`) with the new Light (0.6) and Off (0.3) levels. The bands, at each tier's own helper (all bowlers of the tier):
 
-- Intermediate (Hints): out 10% to 18%, runs 1.04 to 1.17
-- Advanced (Light): out 18% to 23%, runs 0.52 to 1.25
-- Elite (Off): out 22% to 28%, runs 0.37 to 0.74
+- Intermediate (Hints): out 13% to 14%, runs 1.03 to 1.20
+- Advanced (Light): out 10% to 26%, runs 0.72 to 1.48
+- Elite (Off): out 21% to 24%, runs 0.53 to 0.72
+
+Every bowler still sits in its tier's band. The notes below quote the first placement run (2026-10-29, Light 0.35 and Off 0.1), so their Light and Off numbers are lower than the table's.
 
 - **Late swing (Pat Cummquat), Advanced:** at Light 23 percent out and 1.07 runs a ball, inside the Advanced band and close to the Swing quick. The swing comes late (10 percent of the movement by two thirds of the way, the Swing quick 44 percent), so the batter must read the seam, not the flight. The bot reads only the flight, so for a person who reads the seam it plays easier than this.
 - **Tearaway (Kagiso Rhubarba), Elite:** at Off 22 percent out and 0.49 runs a ball, inside the Elite band. The fewest runs of any bowler at Coach and Hints (0.81 and 0.69): the pace and the short ball keep a new player quiet, and the tell (a bigger leap for the short one) is honest.
@@ -179,49 +187,52 @@ The bands, at each tier's own helper (all bowlers of the tier):
 ## Measured
 
 <!-- difficulty:start -->
-_Generated by `node tools/difficulty/run.js` on 2026-10-29 (sample scale 2, 13 min). Do not edit by hand: run it again. Two numbers = before / after (before: 2026-10-29, the code on main before this branch)._
+_Generated by `node tools/difficulty/run.js` on 2026-10-30 (sample scale 2, 7 min). Do not edit by hand: run it again. Two numbers = before / after (before: 2026-10-30, the code on main before this branch)._
 
 ### The curves
 
 | Curve | What it checks | Target | Measured |
 |---|---|---|---|
 | SM1 | Guided match, timing step (Coach): a first-go player lands a ball in within 3 tries (share of players) | >= 0.9 | 1 / 1 |
-| SM2 | Guided match: the median first-go player meets every step's target (timing, aim, serve) within 8 tries, before Skip pulses (tries, worst step) | <= 8 | 6 / 4 |
-| SM3 | Daily Tiebreak at Hints (the default): a median player wins the points of a rally game against the Intermediate opponent (points won vs Bjorn Boing) | >= 0.6 | 0.62 / 0.69 |
-| SM4 | Daily Tiebreak at Hints: a first-go player wins half the points against the Beginner opponent (points won vs Tim Henmunch) | >= 0.5 | 0.5 / 0.53 |
+| SM2 | Guided match: the median first-go player meets every step's target (timing, aim, serve) within 8 tries, before Skip pulses (tries, worst step) | <= 8 | 4 / 4 |
+| SM3 | Daily Tiebreak at Hints (the default): a median player wins the points of a rally game against the Intermediate opponent (points won vs Bjorn Boing) | >= 0.6 | 0.69 / 0.69 |
+| SM4 | Daily Tiebreak at Hints: a first-go player wins half the points against the Beginner opponent (points won vs Tim Henmunch) | >= 0.5 | 0.53 / 0.53 |
 | SM5 | The top stays hard: a good player at Off wins no more than 40 percent of points against the Elite opponent (MECHANICS.md: about a third at 25 ms) (points won vs Steffi Grass) | <= 0.4 | 0.33 / 0.33 |
-| SM6 | The ladder: Novak Jogovic (Advanced) is no harder than Steffi Grass (Elite) for a good player at Light (points won vs Novak minus vs Steffi) | >= 0 | -0.04 / 0.16 |
+| SM6 | The ladder: Novak Jogovic (Advanced) is no harder than Steffi Grass (Elite) for a good player at Light (points won vs Novak minus vs Steffi) | >= 0 | 0.16 / 0.16 |
 | SM7 | Each helper is easier than the next: a median player wins more points at Coach than at Off against the same opponent (Coach minus Off, vs Bjorn Boing) | >= 0.15 | 0.26 / 0.26 |
-| SM8 | Drop shot drill at Hints: a median player lands at least 7 of 10 (2 stars) (share of balls) | >= 0.7 | 0.97 / 0.98 |
-| SM9 | Volley drill at Hints: a median player lands at least 7 of 10 (2 stars) (share of balls) | >= 0.7 | 0.95 / 0.98 |
+| SM8 | Drop shot drill at Hints: a median player lands at least 7 of 10 (2 stars) (share of balls) | >= 0.7 | 0.98 / 0.98 |
+| SM9 | Volley drill at Hints: a median player lands at least 7 of 10 (2 stars) (share of balls) | >= 0.7 | 0.98 / 0.98 |
 | SM10 | Aces are earned: an expert at Off serves no more than 15 percent aces against the Elite opponent (aces per service point) | <= 0.15 | 0 / 0 |
+| SM11 | A new player's first Dailies play at Coach (Nelson, 2026-10-30): a first-go player scores 1 point or fewer in no more than a quarter of them (share of Dailies) | <= 0.25 | 0.21 / 0.21 |
 | SX1 | Guided match, timing step (Coach, Flick): a first-go player puts bat on ball within 3 balls (share of players) | >= 0.9 | 1 / 1 |
-| SX2 | Guided match, aim step: a first-go player hits the off side within 3 balls (share of players) | >= 0.8 | 0.73 / 1 |
-| SX3 | Daily Field at Hints (the default): a median batter bats out the 12 balls (share of innings) | >= 0.8 | 0.63 / 0.89 |
-| SX4 | Daily Field at Hints: a median batter loses no more than 1.7 wickets (wickets per innings) | <= 1.7 | 2.11 / 1.37 |
-| SX5 | Daily Field at Coach: a first-go batter bats out the 12 balls (share of innings) | >= 0.85 | 0.97 / 0.97 |
-| SX6 | The top stays hard: an expert at Off loses at least 1.5 wickets in the Daily Field (wickets per innings) | >= 1.5 | 2.26 / 2.26 |
-| SX7 | Each helper is easier than the next: a median batter loses fewer wickets at Hints than at Light (Light minus Hints, wickets) | >= 0.4 | 0.21 / 0.78 |
+| SX2 | Guided match, aim step: a first-go player hits the off side within 3 balls (share of players) | >= 0.8 | 1 / 1 |
+| SX3 | Daily Field at Hints (the default), Standard days: a median batter bats out the 12 balls (share of innings) | >= 0.8 | 0.85 / 0.85 |
+| SX4 | Daily Field at Hints: a median batter loses no more than 1.7 wickets (wickets per innings) | <= 1.7 | 1.37 / 1.37 |
+| SX5 | Daily Field at Coach: a first-go batter bats out the 12 balls (share of innings) | >= 0.85 | 0.96 / 0.96 |
+| SX6 | Off, Standard days: an expert batter bats out the 12 balls in most innings (at least 65 percent; the old levels gave 58) (share of innings) | >= 0.65 | 0.58 / 0.72 |
+| SX7 | Each helper is easier than the next: a median batter bats out more Standard innings at Hints than at Light (Hints minus Light, share of innings) | >= 0.1 | 0.24 / 0.15 |
+| SX8 | Off, Standard days: a median batter has a real chance (bats out the 12 balls in more than half the innings: at least 55 percent; the old levels gave 51) (share of innings) | >= 0.55 | 0.51 / 0.61 |
+| SX9 | Off stays clearly harder than Light: median and expert batters bat out fewer Standard innings at Off (the mean gap) (Light minus Off, share of innings) | >= 0.08 | 0.13 / 0.1 |
 
 ### Smash: the guided first match (Coach helper; a try is one ball, one serve or one point)
 
 | Player | Step | Tries to the first success (median) | First success within 3 tries | Tries to the target (median, p90) |
 |---|---|---|---|---|
 | First go | timing | 1 / 1 | 100% / 100% | 4, 6 / 4, 6 |
-| First go | aim | 1 / 1 | 85% / 85% | 7, 12 / 5, 9 |
-| First go | serve | 1 / 1 | 100% / 100% | 3, 5 / 2, 3 |
+| First go | aim | 1 / 1 | 85% / 85% | 5, 9 / 5, 9 |
+| First go | serve | 1 / 1 | 100% / 100% | 2, 3 / 2, 3 |
 | First go | dive | 1 / 1 | 100% / 100% | 1, 1 / 1, 1 |
-| First go | score | 5 / 4 | 0% / 0% | 5, 6 / 4, 5 |
+| First go | score | 4 / 4 | 0% / 0% | 4, 5 / 4, 5 |
 | Novice | timing | 1 / 1 | 100% / 100% | 4, 5 / 4, 5 |
-| Novice | aim | 1 / 1 | 100% / 100% | 5, 7 / 3, 5 |
-| Novice | serve | 1 / 1 | 100% / 100% | 3, 4 / 2, 3 |
+| Novice | aim | 1 / 1 | 100% / 100% | 3, 5 / 3, 5 |
+| Novice | serve | 1 / 1 | 100% / 100% | 2, 3 / 2, 3 |
 | Novice | dive | 1 / 1 | 100% / 100% | 1, 1 / 1, 1 |
 | Novice | score | 4 / 4 | 0% / 0% | 4, 6 / 4, 6 |
 | Median | timing | 1 / 1 | 100% / 100% | 3, 4 / 3, 4 |
-| Median | aim | 1 / 1 | 100% / 100% | 4, 6 / 3, 5 |
-| Median | serve | 1 / 1 | 100% / 100% | 3, 3 / 2, 3 |
+| Median | aim | 1 / 1 | 100% / 100% | 3, 5 / 3, 5 |
+| Median | serve | 1 / 1 | 100% / 100% | 2, 3 / 2, 3 |
 | Median | dive | 1 / 1 | 100% / 100% | 1, 1 / 1, 1 |
-| Median | score | 4 / 4 | 0% / 0% | 4, 5 / 4, 4 |
+| Median | score | 4 / 4 | 0% / 0% | 4, 4 / 4, 4 |
 
 ### Smash: Practice drills, share of balls that do what the drill teaches
 
@@ -230,9 +241,9 @@ _Generated by `node tools/difficulty/run.js` on 2026-10-29 (sample scale 2, 13 m
 | Coach | First go | 85% / 85% | 80% / 80% | 80% / 80% | 90% / 90% | 45% / 45% | 98% / 98% | 88% / 88% | 85% / 85% | 95% / 95% |
 | Coach | Median | 98% / 98% | 98% / 98% | 85% / 85% | 100% / 100% | 80% / 80% | 100% / 100% | 98% / 98% | 95% / 95% | 100% / 100% |
 | Coach | Expert | 100% / 100% | 100% / 100% | 85% / 85% | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% |
-| Hints | First go | 68% / 75% | 68% / 73% | 60% / 73% | 75% / 83% | 35% / 40% | 93% / 93% | 78% / 85% | 80% / 83% | 95% / 95% |
-| Hints | Median | 88% / 95% | 85% / 95% | 83% / 85% | 95% / 98% | 63% / 75% | 98% / 100% | 98% / 98% | 95% / 95% | 100% / 100% |
-| Hints | Expert | 100% / 100% | 100% / 100% | 85% / 85% | 100% / 100% | 98% / 100% | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% |
+| Hints | First go | 75% / 75% | 73% / 73% | 73% / 73% | 83% / 83% | 40% / 40% | 93% / 93% | 85% / 85% | 83% / 83% | 95% / 95% |
+| Hints | Median | 95% / 95% | 95% / 95% | 85% / 85% | 98% / 98% | 75% / 75% | 100% / 100% | 98% / 98% | 95% / 95% | 100% / 100% |
+| Hints | Expert | 100% / 100% | 100% / 100% | 85% / 85% | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% |
 | Light | First go | 55% / 55% | 48% / 48% | 43% / 43% | 60% / 60% | 23% / 23% | 83% / 83% | 60% / 60% | 65% / 65% | 93% / 93% |
 | Light | Median | 78% / 78% | 70% / 70% | 75% / 75% | 85% / 85% | 45% / 45% | 95% / 95% | 85% / 85% | 93% / 93% | 100% / 100% |
 | Light | Expert | 100% / 100% | 100% / 100% | 85% / 85% | 100% / 100% | 95% / 95% | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% |
@@ -244,11 +255,11 @@ _Generated by `node tools/difficulty/run.js` on 2026-10-29 (sample scale 2, 13 m
 
 | Player | Tim Henmunch (Coach) | Bjorn Boing (Hints) | Martina Netratilova (Light) | Novak Jogovic (Light) | Pete Hopras (Off) | Steffi Grass (Off) | Rally length (Bjorn Boing) |
 |---|---|---|---|---|---|---|---|
-| First go | 64% / 64% | 29% / 38% | 20% / 20% | 6% / 14% | 13% / 13% | 8% / 8% | 3.85 / 4.44 |
-| Novice | 75% / 75% | 46% / 47% | 33% / 33% | 18% / 30% | 24% / 24% | 14% / 14% | 4.31 / 5.87 |
-| Median | 93% / 93% | 65% / 71% | 49% / 49% | 24% / 53% | 25% / 25% | 20% / 20% | 6.12 / 7.08 |
-| Good | 99% / 99% | 81% / 91% | 63% / 63% | 47% / 61% | 44% / 44% | 25% / 25% | 7.16 / 7.57 |
-| Expert | 100% / 100% | 92% / 93% | 80% / 80% | 65% / 87% | 61% / 61% | 57% / 57% | 7.32 / 8.15 |
+| First go | 64% / 64% | 38% / 38% | 20% / 20% | 14% / 14% | 15% / 15% | 8% / 8% | 4.44 / 4.44 |
+| Novice | 75% / 75% | 47% / 47% | 33% / 33% | 30% / 30% | 22% / 22% | 14% / 14% | 5.87 / 5.87 |
+| Median | 93% / 93% | 71% / 71% | 49% / 49% | 53% / 53% | 25% / 25% | 20% / 20% | 7.08 / 7.08 |
+| Good | 99% / 99% | 91% / 91% | 63% / 63% | 61% / 61% | 42% / 42% | 25% / 25% | 7.57 / 7.57 |
+| Expert | 100% / 100% | 93% / 93% | 80% / 80% | 87% / 87% | 54% / 54% | 57% / 57% | 8.15 / 8.15 |
 
 Aces per service point against the Elite opponent (Steffi Grass, Off): Scout First go 0% / 0%, Novice 0% / 0%, Median 0% / 0%, Good 0% / 0%, Expert 0% / 0%. Hers against Scout: First go 8% / 8%, Novice 13% / 13%, Median 10% / 10%, Good 3% / 3%, Expert 0% / 0%.
 
@@ -256,66 +267,71 @@ Aces per service point against the Elite opponent (Steffi Grass, Off): Scout Fir
 
 | Player | Coach | Hints | Light | Off |
 |---|---|---|---|---|
-| First go | 41% / 41% | 29% / 38% | 29% / 29% | 26% / 26% |
-| Median | 74% / 74% | 65% / 71% | 47% / 47% | 41% / 41% |
-| Expert | 96% / 96% | 92% / 93% | 85% / 85% | 75% / 75% |
+| First go | 41% / 41% | 38% / 38% | 29% / 29% | 26% / 26% |
+| Median | 74% / 74% | 71% / 71% | 47% / 47% | 41% / 41% |
+| Expert | 96% / 96% | 93% / 93% | 85% / 85% | 75% / 75% |
 
-### Smash: the Daily Tiebreak (20 real days from 2026-10-26)
+### Smash: the Daily (21 real days from 2026-11-02, each under its own rule)
 
-| Helper | Player | Dailies won | Points scored (p10, median, p90) | 1 point or fewer | Won against Beginner, Intermediate, Advanced, Elite |
-|---|---|---|---|---|---|
-| Coach | First go | 20% / 23% | 0, 3, 7 / 0, 3, 7 | 20% / 15% | 83%, 17%, 10%, 0% / 83%, 17%, 20%, 0% |
-| Coach | Novice | 43% / 45% | 3, 5, 7 / 3, 5, 7 | 0% / 0% | 100%, 75%, 20%, 0% / 100%, 75%, 30%, 0% |
-| Coach | Median | 78% / 83% | 5, 7, 8 / 5, 7, 8 | 5% / 5% | 100%, 100%, 70%, 50% / 100%, 100%, 90%, 50% |
-| Coach | Good | 95% / 95% | 7, 7, 8 / 7, 7, 8 | 0% / 0% | 100%, 100%, 90%, 92% / 100%, 100%, 90%, 92% |
-| Hints | First go | 15% / 20% | 0, 2, 7 / 0, 2, 7 | 35% / 33% | 83%, 8%, 0%, 0% / 100%, 17%, 0%, 0% |
-| Hints | Novice | 23% / 38% | 1, 3, 7 / 0, 5, 7 | 25% / 20% | 100%, 17%, 10%, 0% / 100%, 33%, 50%, 0% |
-| Hints | Median | 48% / 68% | 1, 6, 8 / 4, 7, 8 | 13% / 3% | 100%, 67%, 40%, 8% / 100%, 100%, 70%, 17% |
-| Hints | Good | 80% / 88% | 4, 7, 7 / 6, 7, 7 | 3% / 0% | 100%, 100%, 90%, 42% / 100%, 92%, 100%, 67% |
+| Helper | Player | Dailies won | Points scored (p10, median, p90) | 1 point or fewer | Won against Beginner, Intermediate, Advanced, Elite | Won by rule: Standard, Sprint, Comeback, Super |
+|---|---|---|---|---|---|---|
+| Coach | First go | 17% / 17% | 1, 3, 7 / 1, 3, 7 | 14% / 14% | 75%, 17%, 17%, 0% / 75%, 17%, 17%, 0% | 17%, 33%, 0%, 0% / 17%, 33%, 0%, 0% |
+| Coach | Novice | 33% / 33% | 2, 5, 9 / 2, 5, 9 | 7% / 7% | 100%, 50%, 39%, 0% / 100%, 50%, 39%, 0% | 33%, 42%, 17%, 33% / 33%, 42%, 17%, 33% |
+| Coach | Median | 74% / 74% | 4, 6, 10 / 4, 6, 10 | 2% / 2% | 100%, 83%, 89%, 43% / 100%, 83%, 89%, 43% | 72%, 92%, 33%, 83% / 72%, 92%, 33%, 83% |
+| Coach | Good | 79% / 79% | 5, 7, 8 / 5, 7, 8 | 0% / 0% | 100%, 100%, 89%, 50% / 100%, 100%, 89%, 50% | 78%, 92%, 67%, 67% / 78%, 92%, 67%, 67% |
+| Hints | First go | 12% / 12% | 0, 2, 6 / 0, 2, 6 | 38% / 38% | 100%, 0%, 6%, 0% / 100%, 0%, 6%, 0% | 11%, 25%, 0%, 0% / 11%, 25%, 0%, 0% |
+| Hints | Novice | 31% / 31% | 1, 4, 8 / 1, 4, 8 | 17% / 17% | 100%, 33%, 39%, 0% / 100%, 33%, 39%, 0% | 28%, 42%, 0%, 50% / 28%, 42%, 0%, 50% |
+| Hints | Median | 57% / 57% | 2, 6, 9 / 2, 6, 9 | 7% / 7% | 100%, 83%, 72%, 14% / 100%, 83%, 72%, 14% | 61%, 75%, 17%, 50% / 61%, 75%, 17%, 50% |
+| Hints | Good | 81% / 81% | 4, 7, 10 / 4, 7, 10 | 2% / 2% | 100%, 100%, 89%, 57% / 100%, 100%, 89%, 57% | 83%, 83%, 67%, 83% / 83%, 83%, 67%, 83% |
 
 ### Sixes: the guided first match (Coach helper, the Flick drag; a try is one ball)
 
 | Player | Step | Balls to the first success (median) | First success within 3 balls | Balls to the target (median, p90) |
 |---|---|---|---|---|
 | First go | timing | 1 / 1 | 100% / 100% | 3, 5 / 3, 5 |
-| First go | aim | 2 / 1 | 70% / 100% | 6, 9 / 3, 5 |
+| First go | aim | 1 / 1 | 100% / 100% | 3, 5 / 3, 5 |
 | Novice | timing | 1 / 1 | 100% / 100% | 3, 5 / 3, 5 |
-| Novice | aim | 1 / 1 | 93% / 100% | 5, 9 / 3, 4 |
+| Novice | aim | 1 / 1 | 100% / 100% | 3, 4 / 3, 4 |
 | Median | timing | 1 / 1 | 97% / 97% | 3, 5 / 3, 5 |
-| Median | aim | 1 / 1 | 97% / 100% | 5, 9 / 3, 3 |
+| Median | aim | 1 / 1 | 100% / 100% | 3, 3 / 3, 3 |
 
 ### Sixes: a median batter against each bowler (React swing), runs per ball and out per ball
 
 | Bowler | Coach | Hints | Light | Off |
 |---|---|---|---|---|
-| Club medium | 0.99 / 0.99 runs, 5% / 5% out | 1.01 / 1.09 runs, 25% / 18% out | 0.88 / 0.88 runs, 34% / 34% out | 0.96 / 0.96 runs, 37% / 37% out |
-| Swing quick | 1.6 / 1.6 runs, 2% / 2% out | 1.43 / 1.68 runs, 13% / 8% out | 1.26 / 1.26 runs, 19% / 19% out | 1.05 / 1.05 runs, 23% / 23% out |
-| Off-spinner | 1.08 / 1.08 runs, 3% / 3% out | 0.74 / 0.95 runs, 23% / 14% out | 0.57 / 0.57 runs, 23% / 23% out | 0.38 / 0.38 runs, 30% / 30% out |
-| Express quick | 1.33 / 1.33 runs, 5% / 5% out | 0.94 / 1.17 runs, 24% / 14% out | 0.73 / 0.73 runs, 28% / 28% out | 0.74 / 0.74 runs, 28% / 28% out |
-| Leg-spinner | 1.21 / 1.21 runs, 4% / 4% out | 0.81 / 1.14 runs, 15% / 11% out | 0.62 / 0.62 runs, 27% / 27% out | 0.41 / 0.41 runs, 26% / 26% out |
+| Club medium | 0.99 / 0.99 runs, 5% / 5% out | 1.09 / 1.09 runs, 18% / 18% out | 0.88 / 1.01 runs, 34% / 25% out | 0.96 / 0.87 runs, 37% / 33% out |
+| Swing quick | 1.6 / 1.6 runs, 2% / 2% out | 1.68 / 1.68 runs, 8% / 8% out | 1.26 / 1.43 runs, 19% / 13% out | 1.05 / 1.16 runs, 23% / 21% out |
+| Off-spinner | 1.08 / 1.08 runs, 3% / 3% out | 0.95 / 0.95 runs, 14% / 14% out | 0.57 / 0.74 runs, 23% / 23% out | 0.38 / 0.5 runs, 30% / 26% out |
+| Express quick | 1.33 / 1.33 runs, 5% / 5% out | 1.17 / 1.17 runs, 14% / 14% out | 0.73 / 0.94 runs, 28% / 24% out | 0.74 / 0.74 runs, 28% / 25% out |
+| Leg-spinner | 1.21 / 1.21 runs, 4% / 4% out | 1.14 / 1.14 runs, 11% / 11% out | 0.62 / 0.81 runs, 27% / 15% out | 0.41 / 0.58 runs, 26% / 23% out |
+| Late swing | 1.54 / 1.54 runs, 3% / 3% out | 1.59 / 1.59 runs, 9% / 9% out | 1.05 / 1.3 runs, 20% / 19% out | 0.89 / 1.07 runs, 23% / 21% out |
+| Tearaway | 0.8 / 0.8 runs, 5% / 5% out | 0.69 / 0.69 runs, 14% / 14% out | 0.63 / 0.69 runs, 18% / 15% out | 0.56 / 0.54 runs, 23% / 19% out |
+| Wrist-spinner | 1.08 / 1.08 runs, 4% / 4% out | 0.96 / 0.96 runs, 8% / 8% out | 0.66 / 0.82 runs, 23% / 17% out | 0.52 / 0.63 runs, 23% / 23% out |
+| Mystery spinner | 1.24 / 1.24 runs, 3% / 3% out | 1.12 / 1.12 runs, 13% / 13% out | 0.68 / 0.79 runs, 23% / 21% out | 0.42 / 0.62 runs, 23% / 22% out |
+| Bouncer specialist | 1.27 / 1.27 runs, 3% / 3% out | 1.13 / 1.13 runs, 12% / 12% out | 0.66 / 0.83 runs, 19% / 17% out | 0.55 / 0.64 runs, 23% / 21% out |
 
-### Sixes: the Daily Field (15 real days from 2026-10-26; 12 balls, 3 wickets)
+### Sixes: the Daily Field (28 real days from 2026-11-02, each under its own rule; the first columns are all days)
 
-| Helper | Player | Runs (p10, median, p90) | Wickets per innings | Bats out the 12 balls | Bat on ball |
-|---|---|---|---|---|---|
-| Coach | First go | 4, 10, 18 / 4, 10, 18 | 0.62 / 0.62 | 97% / 97% | 68% / 68% |
-| Coach | Novice | 7, 12, 20 / 7, 12, 20 | 0.43 / 0.43 | 100% / 100% | 75% / 75% |
-| Coach | Median | 9, 15, 20 / 9, 15, 20 | 0.47 / 0.47 | 100% / 100% | 81% / 81% |
-| Coach | Good | 12, 18, 25 / 12, 18, 25 | 0.27 / 0.27 | 100% / 100% | 84% / 84% |
-| Coach | Expert | 13, 21, 28 / 13, 21, 28 | 0.37 / 0.37 | 100% / 100% | 87% / 87% |
-| Hints | First go | 2, 5, 13 / 4, 8, 15 | 2.48 / 1.93 | 52% / 75% | 61% / 67% |
-| Hints | Novice | 3, 7, 14 / 5, 11, 18 | 2.18 / 1.63 | 75% / 80% | 71% / 75% |
-| Hints | Median | 4, 11, 16 / 7, 14, 21 | 2.03 / 1.5 | 68% / 93% | 78% / 81% |
-| Hints | Good | 4, 13, 20 / 8, 16, 26 | 1.83 / 1.4 | 72% / 88% | 83% / 84% |
-| Hints | Expert | 8, 16, 23 / 11, 19, 28 | 1.43 / 1.12 | 90% / 95% | 86% / 87% |
-| Light | First go | 2, 5, 10 / 2, 5, 10 | 2.6 / 2.6 | 47% / 47% | 59% / 59% |
-| Light | Novice | 2, 6, 14 / 2, 6, 14 | 2.4 / 2.4 | 53% / 53% | 68% / 68% |
-| Light | Median | 2, 9, 15 / 2, 9, 15 | 2.28 / 2.28 | 60% / 60% | 77% / 77% |
-| Light | Good | 2, 11, 18 / 2, 11, 18 | 2.08 / 2.08 | 57% / 57% | 81% / 81% |
-| Light | Expert | 5, 13, 21 / 5, 13, 21 | 1.82 / 1.82 | 78% / 78% | 85% / 85% |
-| Off | First go | 1, 4, 9 / 1, 4, 9 | 2.7 / 2.7 | 27% / 27% | 55% / 55% |
-| Off | Novice | 1, 5, 11 / 1, 5, 11 | 2.73 / 2.73 | 33% / 33% | 65% / 65% |
-| Off | Median | 2, 7, 13 / 2, 7, 13 | 2.48 / 2.48 | 45% / 45% | 74% / 74% |
-| Off | Good | 3, 8, 17 / 3, 8, 17 | 2.4 / 2.4 | 52% / 52% | 79% / 79% |
-| Off | Expert | 2, 9, 19 / 2, 9, 19 | 2.27 / 2.27 | 47% / 47% | 83% / 83% |
+| Helper | Player | Runs (p10, median, p90) | Wickets per innings | Bats out the innings | Bat on ball | Bats out, by rule: Standard (12 balls, 3 wickets), Last pair (12, 1), Blitz (6, 2), Long handle (18, 3) |
+|---|---|---|---|---|---|---|
+| Coach | First go | 3, 8, 17 / 3, 8, 17 | 0.56 / 0.56 | 81% / 81% | 69% / 69% | 96%, 47%, 88%, 100% / 96%, 47%, 88%, 100% |
+| Coach | Novice | 4, 12, 18 / 4, 12, 18 | 0.44 / 0.44 | 87% / 87% | 74% / 74% | 100%, 56%, 94%, 100% / 100%, 56%, 94%, 100% |
+| Coach | Median | 4, 14, 21 / 4, 14, 21 | 0.38 / 0.38 | 91% / 91% | 79% / 79% | 100%, 69%, 100%, 100% / 100%, 69%, 100%, 100% |
+| Coach | Good | 5, 16, 26 / 5, 16, 26 | 0.3 / 0.3 | 90% / 90% | 81% / 81% | 100%, 69%, 94%, 100% / 100%, 69%, 94%, 100% |
+| Coach | Expert | 8, 18, 29 / 8, 18, 29 | 0.31 / 0.31 | 88% / 88% | 86% / 86% | 100%, 59%, 100%, 94% / 100%, 59%, 100%, 94% |
+| Hints | First go | 1, 7, 12 / 1, 7, 12 | 1.54 / 1.54 | 50% / 50% | 67% / 67% | 75%, 6%, 88%, 25% / 75%, 6%, 88%, 25% |
+| Hints | Novice | 1, 9, 16 / 1, 9, 16 | 1.4 / 1.4 | 59% / 59% | 74% / 74% | 77%, 19%, 94%, 50% / 77%, 19%, 94%, 50% |
+| Hints | Median | 1, 11, 20 / 1, 11, 20 | 1.21 / 1.21 | 65% / 65% | 79% / 79% | 85%, 16%, 100%, 69% / 85%, 16%, 100%, 69% |
+| Hints | Good | 1, 13, 24 / 1, 13, 24 | 1.18 / 1.18 | 69% / 69% | 81% / 81% | 88%, 22%, 100%, 75% / 88%, 22%, 100%, 75% |
+| Hints | Expert | 4, 16, 28 / 4, 16, 28 | 0.92 / 0.92 | 81% / 81% | 86% / 86% | 98%, 50%, 88%, 88% / 98%, 50%, 88%, 88% |
+| Light | First go | 0, 4, 9 / 0, 5, 10 | 1.91 / 1.82 | 32% / 35% | 58% / 60% | 46%, 0%, 81%, 6% / 46%, 3%, 88%, 13% |
+| Light | Novice | 0, 6, 10 / 1, 7, 12 | 1.82 / 1.63 | 34% / 44% | 67% / 71% | 48%, 0%, 88%, 6% / 63%, 0%, 94%, 25% |
+| Light | Median | 0, 7, 13 / 0, 8, 15 | 1.68 / 1.54 | 39% / 49% | 75% / 77% | 56%, 0%, 75%, 31% / 65%, 13%, 100%, 25% |
+| Light | Good | 0, 8, 18 / 1, 9, 20 | 1.67 / 1.44 | 45% / 58% | 78% / 80% | 60%, 6%, 88%, 31% / 71%, 19%, 100%, 56% |
+| Light | Expert | 0, 10, 22 / 1, 12, 23 | 1.45 / 1.21 | 57% / 65% | 84% / 85% | 81%, 9%, 81%, 56% / 90%, 22%, 81%, 63% |
+| Off | First go | 0, 3, 8 / 0, 4, 8 | 1.97 / 1.88 | 25% / 34% | 56% / 58% | 33%, 0%, 75%, 0% / 48%, 0%, 81%, 13% |
+| Off | Novice | 0, 4, 10 / 0, 6, 10 | 1.94 / 1.84 | 28% / 35% | 67% / 67% | 38%, 3%, 69%, 6% / 50%, 3%, 81%, 6% |
+| Off | Median | 0, 5, 11 / 0, 7, 12 | 1.83 / 1.78 | 32% / 37% | 73% / 74% | 48%, 3%, 69%, 6% / 54%, 0%, 75%, 19% |
+| Off | Good | 0, 6, 14 / 0, 9, 17 | 1.81 / 1.67 | 37% / 47% | 76% / 78% | 52%, 3%, 81%, 13% / 69%, 6%, 81%, 31% |
+| Off | Expert | 0, 7, 16 / 0, 10, 20 | 1.74 / 1.48 | 43% / 53% | 82% / 83% | 58%, 6%, 88%, 25% / 73%, 19%, 75%, 38% |
 <!-- difficulty:end -->
