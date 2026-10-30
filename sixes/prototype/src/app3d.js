@@ -315,12 +315,16 @@ function updateBatter(G, S, C, dt) {
   if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runSt.heading; return; } // running between the wickets
 
   if (sw) {
-    clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingTime(C, sw, b.kit), el = (S.tick - Sim.swingStart(sw)) / hz;
+    // the clip's clock and its time to contact both run from the tick the swing was applied (BATTING.md 3a): the clock ran from the
+    // back-dated start (Sim.swingStart) and the time to contact from sw.tick, so the contact frame came `back` ticks (about 35 ms) before
+    // the sim's contact and the bat was in its follow-through when the ball turned (0.67 m from it, median)
+    clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingTime(C, sw, b.kit), el = (S.tick - sw.tick) / hz;
     const P = G.predFor(b.hx, sw), cr = P && P.cross; // stand where the clip's own contact point meets the planned contact
     // mechanics X2 (the Smash contactOf pattern): the clip's contact frame lands on the real contact (the hit's tick once it exists, the
     // predicted crossing before), not on the swing's planned end, so a timing error no longer shifts the bat; the warp aims at the contact
-    // point, and a play-and-miss is not warped onto the passing ball
-    const cTick = S.hit ? S.hit.tick : cr ? cr.tick : sw.tick + dur * hz, dc = Math.max(0.05, (cTick - sw.tick) / hz), miss = !S.hit && S.tick > cTick + 2;
+    // point, and a play-and-miss is not warped onto the passing ball. No 0.05 s floor on the time to contact (it drew a late swing's
+    // contact after the ball had turned): the contact frame is on the hit tick however short the swing
+    const cTick = S.hit ? S.hit.tick : cr ? cr.tick : sw.tick + dur * hz, dc = Math.max(1, cTick - sw.tick) / hz, miss = !S.hit && S.tick > cTick + 2;
     // the downswing starts where the backlift was at the swing (its share of the way to the top), at one rate r to the contact frame
     if (bm.swing !== sw) { bm.swing = sw; const top = downFrom(clip, tc), bt = BACKLIFT_TOP.cover_drive; bm.s0 = top * Math.min(1, (bm.bl || 0) / bt); }
     const s0 = Math.min(bm.s0, tc - 0.05), r = (tc - s0) / dc, e = el - dc;
