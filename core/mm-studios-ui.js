@@ -154,7 +154,7 @@
   const repliesList = v => (v.replies && v.replies.length ? `<p class="mms-kicker" style="margin:4px 0 8px">Taken on by ${esc(plural(v.taken, 'player'))}${DOT}${v.beaten} beat the target</p>
     <div class="mms-paper" style="padding:0;overflow:hidden">${v.replies.map(r => `<div class="mms-prow"><span>${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}<br><span class="mms-tiny mms-ink-2" style="font-weight:400">${r.source === 'practice' ? 'Practice round' : 'Ranked go'}</span></span><span class="mms-ink-2" style="font-weight:600">${esc(r.summary)}${r.outcome === 'win' ? ` ${icon('check')}` : ''}</span></div>`).join('')}</div>` : '');
   function challengeSheet(conn, v, o) {
-    o = o || {}; const g = G.get(v.game), what = g.sport === 'tennis' ? 'opponent' : 'deliveries';
+    o = o || {}; const g = G.get(v.game), what = g.same || (g.sport === 'tennis' ? 'opponent' : 'deliveries');
     return sheet({ title: v.from.me ? 'Your challenge' : `Beat ${v.from.name}`, body: (b, close) => {
       const target = `<div class="mms-ch"><p class="mms-kicker">${esc(g.name)}${DOT}No. ${v.no}${v.target.verified ? `${DOT}checked` : ''}</p><p class="mms-ch__h">${esc(v.target.headline)}</p>
         <p class="mms-p mms-small">${esc(v.target.context)}</p>${v.target.moment ? `<p class="mms-ch__m">${esc(v.target.moment)}</p>` : ''}</div>`;
@@ -180,7 +180,7 @@
     return sheet({ title: 'Leagues', onClose: o.onClose, body: (b, close) => {
       let list = conn.social.myLeagues();
       const draw = () => {
-        b.innerHTML = `<p class="mms-p mms-small">A league is a private week board for you and up to 19 friends, in both games. The board starts again each Monday. Send the link to your group.</p>
+        b.innerHTML = `<p class="mms-p mms-small">A league is a private week board for you and up to 19 friends, in every game. The board starts again each Monday. Send the link to your group.</p>
           ${list.length ? `<div class="mms-paper" style="padding:0;overflow:hidden">${list.map(l => `<div class="mms-prow"><span><b>${esc(l.name)}</b>${l.members != null ? `<br><span class="mms-tiny mms-ink-2" style="font-weight:400">${esc(plural(l.members, 'player'))}</span>` : ''}</span>
             <span class="mms-row" style="flex-wrap:nowrap"><button class="mms-btn mms-btn--sm" data-lcopy="${esc(l.code)}">Copy link</button><button class="mms-btn mms-btn--sm" data-lleave="${esc(l.code)}">Leave</button></span></div>`).join('')}</div>` : ''}
           ${field('mms-ln', 'Start a league', 'maxlength="24" placeholder="Tuesday Nets"')}<button class="mms-cta" data-lnew>Start the league</button>`;
@@ -610,7 +610,7 @@
     const club = res && res.status === 'verified' ? M.clubs.best(res) : null;
     if (club) { x.fillStyle = '#FF5408'; x.font = `600 44px ${UI}`; x.fillText(M.clubs.line(club), 80, 1000); }
     try { const scout = await loadImg(asset('scout-silhouette.svg')); const sh = 330, sw = sh * 0.441; x.drawImage(scout, W - sw - 80, H - sh - 90, sw, sh); } catch (e) { /* no Scout */ }
-    x.fillStyle = '#877A78'; x.font = `600 30px ${UI}`; x.fillText(`Same ${g.sport === 'tennis' ? 'opponent' : 'deliveries'} for everyone today. One ranked go.`, 80, H - 140); x.fillText('Published by MM Studios', 80, H - 92);
+    x.fillStyle = '#877A78'; x.font = `600 30px ${UI}`; x.fillText(`Same ${g.same || (g.sport === 'tennis' ? 'opponent' : 'deliveries')} for everyone today. One ranked go.`, 80, H - 140); x.fillText('Published by MM Studios', 80, H - 92);
     return new Promise(ok => c.toBlob(ok, 'image/png'));
   }
 

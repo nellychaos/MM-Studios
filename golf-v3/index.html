@@ -50,7 +50,7 @@ body.play.address.newc #swz{display:flex}body.play.address.newc[data-mode=putt] 
 @media (orientation:landscape){#swz{left:62%;right:calc(max(8px,env(safe-area-inset-right)) + 200px);height:auto;top:calc(max(8px,env(safe-area-inset-top)) + 64px);bottom:max(10px,env(safe-area-inset-bottom))}#tip{bottom:max(14px,env(safe-area-inset-bottom));left:calc(max(8px,env(safe-area-inset-left)) + 96px);transform:none;max-width:calc(38vw - 100px)}}
 @media (orientation:landscape) and (max-height:500px){#swz{left:auto;width:150px;right:calc(max(8px,env(safe-area-inset-right)) + 196px)}}
 
-/* personal bests (ui/pb.js) */
+/* personal bests (core/mm-studios-bests.js) */
 .ss-pb{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font:700 10px/14px var(--mms-font-ui,Inter,sans-serif);letter-spacing:.04em;background:rgba(242,235,232,.12);color:#F2EBE8;vertical-align:1px;white-space:nowrap}
 .ss-pb[hidden]{display:none}.ss-pb.ss-pb--u{background:#FF5408;color:#0A0805}.ss-pb.ss-pb--o{color:#C2BAB8}
 .ss-pb--u{color:#FF5408}.ss-pb--e{color:#F2EBE8}.ss-pb--o{color:#877A78}
@@ -66,7 +66,7 @@ body.play.address.newc #swz{display:flex}body.play.address.newc[data-mode=putt] 
 #fam{position:fixed;inset:0;z-index:20;display:flex;overflow:auto;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));touch-action:pan-y}
 #fam.hide{display:none}#fam.tabbed{padding-bottom:calc(var(--mms-tabbar-h) + 12px)}#fam:not(.tabbed) .mms-page{bottom:0;padding-bottom:max(28px,env(safe-area-inset-bottom))}
 #fam .screen{display:none;width:min(var(--mms-col),100%);margin:auto}#fam .screen.on{display:block}#s-title{margin:0 auto!important;align-self:stretch}#s-title>.mms-scale{height:100%}
-#s-practice,#s-bag,#s-you,#s-how{margin:0!important;width:0!important}
+#s-practice,#s-board,#s-bag,#s-you,#s-how{margin:0!important;width:0!important}
 .ss-logo{display:flex;align-items:center;gap:8px}.ss-logo img{height:52px;width:auto}.ss-logo span{font:400 27px/.9 var(--mms-font-display);color:var(--mms-cream)}
 .ss-sw{width:40px!important;height:40px!important;border-radius:10px!important;flex:none}
 .ss-range{padding:12px}.ss-range .mms-kicker{display:flex;align-items:center;gap:6px;margin:0 0 8px}.ss-holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}.ss-holes .mms-qb{min-height:48px;padding:4px 0;flex-direction:column;gap:0;justify-content:center}.ss-holes b{font-size:15px}.ss-holes small{font-size:10px;color:var(--mms-ink-3)}
@@ -106,15 +106,16 @@ html.lefty #pad{left:auto;right:max(8px,env(safe-area-inset-right))}html.lefty #
 <div id="fam" class="mms mms-stage--title">
   <section class="screen on" id="s-title"><div class="mms-scale"><div id="titleMount"></div></div></section>
   <section class="screen" id="s-practice"><div class="mms-page"><div class="mms-col" id="practiceMount" data-game="swing"></div></div></section>
+  <section class="screen" id="s-board"><div class="mms-page mms-page--tall"><div class="mms-col" id="boardMount" data-game="swing"></div></div></section>
   <section class="screen" id="s-bag"><div class="mms-page mms-page--tall"><div class="mms-col" id="bagMount" data-game="swing"></div></div></section>
   <section class="screen" id="s-you"><div class="mms-page mms-page--tall"><div class="mms-col" id="youMount" data-game="swing"></div></div></section>
   <section class="screen" id="s-how"><div class="mms-page mms-page--tall mms-page--bare"><div class="mms-col" id="howMount" data-game="swing"></div></div></section>
 </div><div id="card" class="card pl"></div><div id="how" class="card pl"></div>
-<script src="../core/games.js"></script><script src="../core/mm-studios-core.js"></script><script src="../core/mm-studios-ui.js"></script><script src="sim.js"></script><script src="holes.js"></script><script src="swing.js"></script><script src="rules.js"></script>
+<script src="../core/games.js"></script><script src="../core/mm-studios-core.js"></script><script src="../core/mm-studios-ui.js"></script><script src="../core/mm-studios-bests.js"></script><script src="../core/mm-studios-telemetry.js"></script><script src="sim.js"></script><script src="holes.js"></script><script src="swing.js"></script><script src="rules.js"></script>
 <script src="../golf/input.js"></script><script src="../golf/audio.js"></script>
 <script type="importmap">{"imports":{"three":"../golf/assets/vendor/three-0.170.0/build/three.module.min.js"}}</script>
 <script type="module" src="game.js"></script>
-<script src="ui/pb.js"></script><script type="module" src="ui/ui.js"></script>
+<script type="module" src="ui/ui.js"></script>
 <script>// the service worker (sw.js, the Smash pattern): https only (or ?sw), never with ?nosw, so local development always sees fresh files
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search.includes('sw')) && !location.search.includes('nosw'))
     { const reg = () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker not registered:', e));

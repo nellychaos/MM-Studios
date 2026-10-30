@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Club boards in the browser (CLUBS.md): Sixes, Smash and the hub against the real API and a local Postgres, in a throwaway
+// Club boards in the browser (CLUBS.md): Sixes, Smash, Swing and the hub against the real API and a local Postgres, in a throwaway
 // headless Chrome, at phone size (375x812, touch) and desktop size (1280x800). Locks:
 //   - a club link (?club=r-cricket) makes the player, joins the club "via link", says so, and leaves the address clean;
 //   - Boards, Today: "Your clubs" with the club; a tap opens the club board: the heading keeps the subreddit's case, the top ten,
@@ -42,18 +42,20 @@ async function crowd(n, status, prefix, club = 'r-cricket', game = 'sixes') {
   for (let i = 0; i < n; i++) {
     const p = await api('/players', { method: 'POST' }); await api('/players/me', { method: 'PATCH', token: p.token, body: { handle: `${prefix}${i}` } });
     await api('/open-clubs/' + club, { method: 'POST', token: p.token, body: { via: 'picker' } });
-    await db.query(`insert into attempts (game, day, player_id, status, division, rank_key, summary, submitted_at) values ($1, $2, $3, $4, 'pro', $5, $6, now())`, [game, T, p.id, status, 50000 - i * 1000, `${40 - i}/1 off 12 balls`]);
+    await db.query(`insert into attempts (game, day, player_id, status, division, rank_key, summary, submitted_at) values ($1, $2, $3, $4, $5, $6, $7, now())`, [game, T, p.id, status, game === 'swing' ? '' : 'pro', 50000 - i * 1000, game === 'swing' ? `${12 + i} strokes, ${i} over par` : `${40 - i}/1 off 12 balls`]); // Swing has no divisions
   }
 }
 await crowd(12, 'verified', 'Batter_'); await crowd(1, 'submitted', 'Unchecked_');
+await crowd(4, 'verified', 'Golfer_', 'r-webgames', 'swing'); // Swing results on the r/WebGames club board (there are no golf clubs on the list yet)
 
 const { cdp, kill } = await launch();
-const open = async (prof, url, ready) => {
+const open = async (prof, url, ready, extra = '') => {
   const P = await openPage(cdp, prof);
-  await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('ss_help', 'seen'); } catch (e) {} window.SIXES_API = '/api/v1';` });
+  await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('ss_help', 'seen'); } catch (e) {} window.SIXES_API = '/api/v1'; ${extra}` });
   await P.goto(base + url); await P.until(ready, 120000, url + ' ready'); return P;
 };
 const SIXES = 'window.__scoutMenu && document.querySelector(".mms-tabbar")', SMASH = 'window.__smash && document.querySelector(".mms-tabbar")';
+const SWING = 'window.V3 && document.body.dataset.ready === "1" && document.querySelector("#fam .mms-tabbar") && !document.getElementById("mms-load")';
 try {
   for (const prof of [PHONE, DESK]) {
     const tag = `sixes ${prof.name}`;
@@ -119,6 +121,22 @@ try {
     check('smash phone: the picker lists tennis clubs first', M.clubs.get(first).sport === 'tennis', first);
     check('smash phone: the picker does not scroll sideways', !(await sideways(P)), await sideways(P)); await shot(P, 'smash-phone-picker');
     const errs = P.errors.filter(e => !e.startsWith('network:')); check('smash phone: no console errors', !errs.length, errs.slice(0, 3).join(' | '));
+    await P.close(); }
+  // ---- Swing (core/GAME-CONTRACT.md): a club link, Boards with Your clubs and the club board, You with the Clubs row ----
+  { const gap = () => new Promise(r => setTimeout(r, 400)); // Swing drops a second tap on a button within 350 ms (its double-tap zoom guard, game.js)
+    const tag = 'swing phone', P = await open(PHONE, '/swing/?club=r-webgames', SWING, `localStorage.setItem('ss.tut', '1'); localStorage.setItem('g3.guided', '1');`);
+    await P.until(`JSON.parse(localStorage.getItem('mms.clubs') || '[]').includes('r-webgames')`, 20000, 'swing link joins');
+    check(`${tag}: a club link joins r/WebGames`, true);
+    await gap(); await P.tap('#fam .mms-tabbar [data-tab="board"]'); 
+    await P.until(`(() => { const y = document.querySelector('#boardMount [data-yours]'); return y && !y.hidden && /r\\/WebGames/.test(y.textContent); })()`, 20000, 'swing Your clubs');
+    check(`${tag}: Boards, Today shows Your clubs with r/WebGames`, true);
+    await gap(); await P.tap('#boardMount [data-goclub="r-webgames"]');
+    const cb = await P.until(`(() => { const h = document.querySelector('#boardMount .mms-paper .mms-board__head b'); const rows = [...document.querySelectorAll('#boardMount .mms-board__row .mms-board__name')].map(e => e.textContent); return h && rows.length ? { h: h.textContent, rows } : null; })()`, 20000, 'swing club board');
+    check(`${tag}: the club board shows the Swing results of r/WebGames`, cb.h === 'r/WebGames' && cb.rows.length === 4 && cb.rows[0] === 'Golfer_0', JSON.stringify(cb));
+    check(`${tag}: the club board does not scroll sideways`, !(await sideways(P)), await sideways(P)); await shot(P, 'swing-phone-boards-club');
+    await gap(); await P.tap('#fam .mms-tabbar [data-tab="you"]'); await P.until(`document.querySelector('#youMount [data-core="settings"] [data-go="clubs"]')`, 10000, 'swing Clubs row');
+    check(`${tag}: You has a Clubs row that names r/WebGames`, /r\/WebGames/.test(await P.ev(`document.querySelector('#youMount [data-core="settings"] [data-go="clubs"]').textContent`)));
+    const errs = P.errors.filter(e => !e.startsWith('network:')); check(`${tag}: no console errors`, !errs.length, errs.slice(0, 3).join(' | '));
     await P.close(); }
   // ---- the iOS home-screen app (html.mms-app, main 3bfc2d3): the Clubs row is not under the tab bar, the picker reaches the bottom ----
   for (const g of [{ id: 'sixes', url: '/sixes/prototype/index.html', ready: SIXES, row: '[data-core="settings"] [data-go="clubs"]' }, { id: 'smash', url: '/smash/index.html', ready: SMASH, row: '[data-core="settings"] [data-go="clubs"]' }]) {

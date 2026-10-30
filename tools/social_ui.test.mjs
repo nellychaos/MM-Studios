@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Challenge links, friend leagues and the share card in the browser (SOCIAL.md): Smash, Sixes and the hub against the real API and a
+// Challenge links, friend leagues and the share card in the browser (SOCIAL.md): Smash, Sixes, Swing and the hub against the real API and a
 // local Postgres, in a throwaway headless Chrome, at phone size (375x812, touch) and desktop size (1280x800). Locks:
 //   - /c/<code> sends a person to the game with the challenge; the sheet names the sender and the target; "Take it on" starts the
 //     ranked daily; the daily card shows the target; the address is clean;
@@ -16,7 +16,7 @@ import { launch, openPage } from './smoke.mjs';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://localhost/mmstudios_uitest';
 const require = createRequire(import.meta.url), M = require('../core/mm-studios-core.js'), Games = require('../core/games.js'), db = require('../api/_lib/db.js'), { server } = require('../dev.js');
-const { playDaily } = require('../api/replay-test.js');
+const { playDaily, playRound } = require('../api/replay-test.js');
 const argv = process.argv.slice(2), SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null;
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 const PHONE = { name: 'phone', width: 375, height: 812, dpr: 2, mobile: true, cpu: 1, ua: UA }, DESK = { name: 'desktop', width: 1280, height: 800, dpr: 1, mobile: false, cpu: 1 };
@@ -45,6 +45,9 @@ const sixRec = { key: T, no: Games.today('sixes', T).no, runs: 31, wkts: 1, ball
 await putRec(S, 'sixes', T, sixRec);
 const chT = await api('/challenges', { method: 'POST', token: S.token, body: { game: 'smash' } }), chY = await api('/challenges', { method: 'POST', token: S.token, body: { game: 'smash', day: Y } });
 const chX = await api('/challenges', { method: 'POST', token: S.token, body: { game: 'sixes' } });
+// a Swing Daily Round today with its stroke log, so its challenge carries the ghost of the sender's real flights
+const swR = playRound(T, 'daily'); { const g = Games.get('swing'); await db.query(`insert into attempts (game, day, player_id, status, division, rank_key, summary, record, inputs, submitted_at) values ('swing', $1, $2, 'verified', '', $3, $4, $5, $6, now())`, [T, S.id, Math.round(g.rankKey(swR.rec)), g.summary(swR.rec), swR.rec, JSON.stringify(swR.inputs)]); }
+const chW = await api('/challenges', { method: 'POST', token: S.token, body: { game: 'swing' } });
 const lg = await api('/leagues', { method: 'POST', token: S.token, body: { name: 'Tuesday Nets' } });
 const lastMon = M.addDays(M.weekStart(T), -7); await putRec(S, 'smash', lastMon, { key: lastMon, won: true, score: [7, 2], log: [1, 1, 0, 0, 0, 0, 0, 0, 0], helper: 'Off', stats: { errors: 1 } });
 await putRec(S, 'sixes', lastMon, Object.assign({}, sixRec, { key: lastMon })); // the Sixes Week board counts Sixes only
@@ -55,7 +58,7 @@ const open = async (prof, url, ready, extra = '') => {
   await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('ss_help', 'seen'); } catch (e) {} window.SIXES_API = '/api/v1'; ${extra}` });
   await P.goto(base + url); await P.until(ready, 120000, url + ' ready'); return P;
 };
-const SIXES = 'window.__scoutMenu && document.querySelector(".mms-tabbar")', SMASH = 'window.__smash && document.querySelector(".mms-tabbar") && document.querySelector(".mms-l3")';
+const SWING = 'window.V3 && document.body.dataset.ready === "1" && document.querySelector("#fam .mms-tabbar") && !document.getElementById("mms-load")', SIXES = 'window.__scoutMenu && document.querySelector(".mms-tabbar")', SMASH = 'window.__smash && document.querySelector(".mms-tabbar") && document.querySelector(".mms-l3")';
 try {
   for (const prof of [PHONE, DESK]) {
     const tag = `smash ${prof.name}`;
@@ -122,6 +125,29 @@ try {
     check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
     await P.close();
   }
+  // ---- Swing (core/GAME-CONTRACT.md): the challenge link and sheet, Take it on with the sender's ghost, Boards with the league, You with Leagues ----
+  { const gap = () => new Promise(r => setTimeout(r, 400)); // Swing drops a second tap on a button within 350 ms (its double-tap zoom guard, game.js)
+    const tag = 'swing phone', P = await open(PHONE, `/c/${chW.code}`, SWING, `localStorage.setItem('ss.tut', '1'); localStorage.setItem('g3.guided', '1');`);
+    const sh = await P.until(`(() => { const h = document.querySelector('.mms-sheet h2'); return h && document.querySelector('.mms-sheet [data-go]') ? { h: h.textContent, t: document.querySelector('.mms-sheet').textContent } : null; })()`, 30000, 'swing challenge sheet');
+    check(`${tag}: /c/<code> opens Swing with the challenge sheet in golf words`, sh.h === 'Beat Ace_Rabbit' && /The same holes and wind for everyone/.test(sh.t), sh.t.slice(0, 200));
+    check(`${tag}: the address is clean`, (await P.ev('location.pathname + location.search')) === '/swing/', await P.ev('location.pathname + location.search'));
+    await sheetStill(P); await shot(P, 'swing-phone-challenge-sheet'); check(`${tag}: the sheet does not scroll sideways`, !(await sideways(P)), await sideways(P));
+    await gap(); await P.tap('.mms-sheet [data-go]');
+    const go = await P.until(`(() => window.V3.R && window.V3.ghost ? { key: V3.R.key, mode: V3.R.mode, ghost: V3.ghost.name, gholes: V3.ghost.holes.length } : null)()`, 20000, 'round with the ghost');
+    check(`${tag}: Take it on starts today's Daily Round with the sender's ghost`, go.key === T && go.mode === 'daily' && go.ghost === 'Ace_Rabbit' && go.gholes === 3, JSON.stringify(go));
+    const live = await P.until(`(() => window.V3.ranked)()`, 15000, 'ranked'); check(`${tag}: the round is the ranked go`, !!live);
+    await P.ev(`V3.api.toMenu()`); await P.until(`document.querySelector('#fam .mms-tabbar [data-tab="board"]')`, 10000, 'tab bar');
+    const tabs = await P.ev(`[...document.querySelectorAll('#fam .mms-tabbar [data-tab]')].map(b => b.dataset.tab).join(',')`);
+    check(`${tag}: the tab bar is Today, Practice, Boards, You`, tabs === 'title,practice,board,you', tabs);
+    await gap(); await P.tap('#fam .mms-tabbar [data-tab="board"]'); await P.until(`document.querySelector('#boardMount [data-scope="week"]')`, 10000, 'swing boards');
+    await gap(); await P.tap('#boardMount [data-scope="week"]'); await P.until(`document.querySelector('#boardMount [data-league]')`, 10000, 'league chips');
+    check(`${tag}: Boards has the core scopes and the Week league chips`, (await P.ev(`[...document.querySelectorAll('#boardMount [data-scope]')].map(b => b.dataset.scope).join(',')`)).includes('week'));
+    check(`${tag}: the board does not scroll sideways`, !(await sideways(P)), await sideways(P)); await shot(P, 'swing-phone-boards');
+    await gap(); await P.tap('#fam .mms-tabbar [data-tab="you"]'); await P.until(`document.querySelector('#youMount [data-core="settings"] [data-go="leagues"]')`, 10000, 'Leagues row');
+    check(`${tag}: You has the core settings with Clubs, Leagues, Send feedback and Privacy, and the bag`, await P.ev(`['clubs', 'leagues', 'feedback', 'privacy'].every(k => document.querySelector('#youMount [data-go="' + k + '"]')) && !!document.querySelector('#youMount [data-bag]')`));
+    await shot(P, 'swing-phone-you');
+    check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
+    await P.close(); }
   // ---- the share is ready before the tap: the challenge link and the API card ----
   { const P = await open(PHONE, '/smash/', SMASH, `localStorage.setItem('mms.player', ${q(JSON.stringify({ id: S.id, token: S.token, handle: 'Ace_Rabbit', friendCode: S.friendCode }))});`);
     const pre = await P.ev(`(async () => { const r = await MMStudiosUI.prepareShare(MMStudios.connect({ base: '/api/v1' }), 'smash', ${q(T)}, 'https://mmstudios.games/smash/'); return { code: r.code, page: r.page, type: r.blob && r.blob.type, size: r.blob && r.blob.size }; })()`);

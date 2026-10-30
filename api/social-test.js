@@ -115,6 +115,20 @@ const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h:
   ok(vx && vx.mine.verified && vx.mine.outcome === 'tie' && vx.mine.line === 'Level with Leg_Glance', 'a Sixes practice reply is checked by the Sixes replay: ' + (vx && vx.mine.line));
   const sixPage = await (await fetch(`${host}/c/${sch.code}`)).text(); ok(sixPage.includes(`/sixes/?challenge=${sch.code}`), 'a Sixes challenge page sends players to Sixes');
 
+  // ---- Scout Swing challenges: the view carries the sender's stroke log (the ghost of their real flights), a practice reply is checked by the Swing replay ----
+  { const { playRound } = require('./replay-test.js'), sw = playRound(Y, 'daily'), g = Games.get('swing'), W1 = await player('Fairway_Finder');
+    await db.query(`insert into attempts (game, day, player_id, status, division, rank_key, summary, record, inputs, submitted_at) values ('swing', $1, $2, 'verified', '', $3, $4, $5, $6, now())`,
+      [Y, pid(W1), Math.round(g.rankKey(sw.rec)), g.summary(sw.rec), sw.rec, JSON.stringify(sw.inputs)]);
+    const wch = await W1.social.createChallenge('swing', Y), W2 = await player('Sand_Wedge'), wt = await W2.social.takeChallenge(wch.code);
+    ok(wt.play === 'practice' && Array.isArray(wt.target.ghost) && wt.target.ghost.length === sw.inputs.length && wt.target.moment === M.challenge.moment('swing', sw.rec) && wt.target.moment.length > 0,
+      `a Swing challenge carries the sender's stroke log for the ghost (${wt.target.ghost ? wt.target.ghost.length : 0} strokes) and its moment: ${wt.target.moment}`);
+    ok(pub.target.ghost === undefined && (await S.social.challenge(ch.code)).target.ghost === undefined, 'a Smash challenge carries no input log (only a game with a ghost gets one)');
+    const SW = M.serverStore({ game: 'swing', conn: W2 }); await SW.reply(sw.rec, { inputs: sw.inputs }); const vw = await SW.challengeResult(Y);
+    ok(vw && vw.mine.verified && vw.mine.outcome === 'tie' && vw.mine.line === 'Level with Fairway_Finder', 'a Swing practice reply is checked by the Swing replay: ' + (vw && vw.mine.line));
+    const better = Object.assign({}, sw.rec, { strokes: sw.rec.strokes.map((x, i) => (i ? x : Math.max(1, x - 1))) }); better.total = better.strokes.reduce((a, b) => a + b, 0); better.toPar = better.total - better.par;
+    ok(M.challenge.margin('swing', better, sw.rec) === (better.total === sw.rec.total ? '' : `by ${sw.rec.total - better.total} stroke${sw.rec.total - better.total === 1 ? '' : 's'}`), 'the Swing margin is in strokes: ' + M.challenge.margin('swing', better, sw.rec));
+    const swPage = await (await fetch(`${host}/c/${wch.code}`)).text(); ok(swPage.includes(`/swing/?challenge=${wch.code}`) && /Scout Swing #/.test(swPage), 'a Swing challenge page sends players to /swing/'); }
+
   // ---- guards ----
   const Q = await player('Under_Review'); await put(Q, 'smash', T, honest.rec, 'flagged');
   ok(await throwsWith(() => Q.social.createChallenge('smash'), 409, 'under_review'), 'a flagged result cannot be a challenge');

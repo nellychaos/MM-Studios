@@ -167,7 +167,8 @@
         if (!RU || !HO) return { headline: '3 holes', context: 'Par 3, par 4, par 5', label: 'Daily Round' };
         const R = RU.round(P.key, 'daily'), pars = R.holes.map(id => HO.hole(id).par), par = pars.reduce((a, b) => a + b, 0), sky = R.sky;
         return { holes: R.holes, pars, par, sky, headline: `3 holes, par ${par}`, context: `${this.times[sky.time]}${DOT}${this.weathers[sky.weather]}${DOT}${sky.mph} mph wind`, label: 'Daily Round' }; },
-      cta: 'Tee off', tagline: 'Same holes and wind for every golfer today',
+      cta: 'Tee off', tagline: 'Same holes and wind for every golfer today', same: 'holes and wind',
+      ghost: true,   // a challenge carries the sender's stroke log (api/_lib/social.js): the round shows their real ball flights
       // record: { key, no, mode: 'daily', holes: [ids], pars: [n], strokes: [n per hole], putts: [n per hole], total, par, toPar, puttsTotal, skyLabel, precision }
       // fewest strokes to par first; equal: fewer putts (the better ball striker)
       rankKey(r) { if (r.abandoned && !(r.strokes && r.strokes.length)) return 0; const t = num(r.total, 99), pu = Math.min(99, num(r.puttsTotal, 99));

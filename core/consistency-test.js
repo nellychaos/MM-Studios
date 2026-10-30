@@ -6,7 +6,7 @@ const R = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 
-const UI = R('core/mm-studios-ui.js'), SMASH = R('smash/game.js'), SIXES = R('sixes/prototype/src/ui/menu.js'), BUNDLE = R('sixes/prototype/app3d.bundle.js');
+const UI = R('core/mm-studios-ui.js'), SMASH = R('smash/game.js'), SIXES = R('sixes/prototype/src/ui/menu.js'), BUNDLE = R('sixes/prototype/app3d.bundle.js'), SWING = R('golf-v3/ui/ui.js');
 
 // ---- the core parts exist and are exported ----
 const exported = (UI.match(/root\.MMStudiosUI = \{([\s\S]*?)\};/) || [])[1] || '';
@@ -25,6 +25,11 @@ for (const [k, v] of Object.entries(WANT)) ok(W[k] === v, `WORDS.${k} is "${v}" 
 // ---- both games use the core parts for the shared surfaces ----
 const uses = (src, name, obj) => ok(new RegExp(`\\b${obj}\\.${name}\\(`).test(src), `${obj === 'UI' ? 'Smash' : 'Sixes'} uses the core ${name}()`);
 for (const n of ['title', 'result', 'resultCard', 'pause', 'howto', 'settings', 'board', 'tabbar']) { uses(SMASH, n, 'UI'); uses(SIXES, n, 'MUI'); }
+// Scout Swing (core/GAME-CONTRACT.md): the title, both result cards, the settings, the board and the tab bar are the core ones. Its pause
+// keeps Restart and Re-tee and its How to play keeps the golf cards, so those two are not locked here yet
+for (const n of ['title', 'result', 'resultCard', 'settings', 'board', 'tabbar']) ok(new RegExp(`\\bUI\\.${n}\\(`).test(SWING), `Swing uses the core ${n}()`);
+ok(/TABS = \[\{ id: 'title', label: 'Today'[^\]]*id: 'practice', label: 'Practice'[^\]]*id: 'board', label: 'Boards'[^\]]*id: 'you', label: 'You'/.test(SWING), 'the Swing tab bar is Today, Practice, Boards, You');
+ok(!/window\.SSPB|ui\/pb\.js/.test(SWING) && /MMStudiosBests\.create\(\{ game: 'swing' \}\)/.test(SWING), 'Swing keeps its personal bests in the core module');
 for (const n of ['resultCard', 'pause', 'howto', 'settings']) ok(new RegExp(`\\.${n}\\(`).test(BUNDLE), `the Sixes bundle is rebuilt with the core ${n}() (run the esbuild line in sixes/prototype/build.sh)`);
 
 // ---- no game builds its own copy of a shared surface ----
@@ -40,7 +45,7 @@ ok(/metaRight: `\$\{UI\.WORDS\.helper\} \$\{r\.helper\}`/.test(SMASH) && /metaRi
 
 // ---- copy rules on the menu copy (CLAUDE.md): no em or en dashes, no emojis, no exclamation marks, "MM Studios" ----
 const strings = src => { const out = []; const re = /(['"`])((?:\\.|(?!\1)[^\\\n])*?)\1/g; let m; while ((m = re.exec(src))) out.push(m[2]); return out; };
-for (const [name, src] of [['core UI', UI], ['Smash game.js', SMASH], ['Sixes menu.js', SIXES]]) {
+for (const [name, src] of [['core UI', UI], ['Smash game.js', SMASH], ['Sixes menu.js', SIXES], ['Swing ui.js', SWING]]) {
   ok(!/[\u2013\u2014]|&[mn]dash;/.test(src), `${name}: no em or en dashes`);
   ok(!/\p{Extended_Pictographic}/u.test(src), `${name}: no emojis`);
   const bangs = strings(src).filter(s => /[a-z]![\s<`'"]|[a-z]!$/i.test(s) && !/!==?|!\w/.test(s.replace(/[a-z]!([\s<`'"]|$)/gi, '')));

@@ -303,6 +303,15 @@
         if ((st.winners | 0) >= 1) return nWord(st.winners, 'winner');
         return log.length ? `${a} of ${nWord(log.length, 'point')} won` : '';
       }
+      if (gameId === 'swing') {
+        const st = r.strokes || [], pars = r.pars || [], d = st.map((s, i) => s - (pars[i] || s)), best = d.length ? Math.min(...d) : 0, at = d.indexOf(best);
+        if (st.some(s => s === 1)) return `A hole in one on hole ${st.indexOf(1) + 1}`;
+        if (best <= -2) return `An eagle on hole ${at + 1}`;
+        if (d.filter(x => x === -1).length >= 2) return nWord(d.filter(x => x === -1).length, 'birdie');
+        if (best === -1) return `A birdie on hole ${at + 1}`;
+        if (st.length && d.every(x => x <= 0)) return `No dropped shots in ${nWord(st.length, 'hole')}`;
+        return st.length ? `${nWord(r.puttsTotal | 0, 'putt')} in ${nWord(st.length, 'hole')}` : '';
+      }
       return '';
     },
     // the gap between two results of one game, in the sport's words ('by 3 runs', 'on wickets', 'on the margin', 'on errors')
@@ -310,6 +319,7 @@
       if (!a || !b) return '';
       if (gameId === 'sixes') { const d = Math.abs((a.runs | 0) - (b.runs | 0)); return d ? `by ${nWord(d, 'run')}` : (a.wkts | 0) !== (b.wkts | 0) ? 'on wickets' : ''; }
       if (gameId === 'smash') { if (!!a.won !== !!b.won) return ''; const m = r => (r.score ? r.score[0] - r.score[1] : 0); return m(a) !== m(b) ? 'on the margin' : (a.stats && b.stats && (a.stats.errors | 0) !== (b.stats.errors | 0)) ? 'on errors' : ''; }
+      if (gameId === 'swing') { const d = Math.abs((a.total | 0) - (b.total | 0)); return d ? `by ${nWord(d, 'stroke')}` : (a.puttsTotal | 0) !== (b.puttsTotal | 0) ? 'on putts' : ''; }
       return '';
     },
     // the head-to-head line from the reader's side. outcome: 'win' | 'loss' | 'tie' | 'review' (a reply the replay check flagged)

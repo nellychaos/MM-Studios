@@ -121,7 +121,7 @@
     s.start = function (key) { return Promise.resolve(start.apply(s, arguments)).then(r => { track('daily_start', { no: no(key), ranked: !!(r && r.ranked), online: !!(r && r.online) }); return r; }); };
     s.save = function (rec) {
       try { const g = G && G.GAMES[game]; track('daily_finish', Object.assign({ no: rec.no, summary: g ? g.summary(rec) : '', rank_key: g ? Math.round(g.rankKey(rec)) : null, left_early: !!rec.abandoned },
-        game === 'smash' ? { won: !!rec.won, score: (rec.score || []).join('-'), helper: rec.helper } : { runs: rec.runs, wkts: rec.wkts, balls: rec.balls, helper: rec.helper, ground: rec.ground })); } catch (e) { /* never in the way of a save */ }
+        game === 'smash' ? { won: !!rec.won, score: (rec.score || []).join('-'), helper: rec.helper } : game === 'swing' ? { total: rec.total, to_par: rec.toPar, putts: rec.puttsTotal, holes: (rec.holes || []).join(' ') } : { runs: rec.runs, wkts: rec.wkts, balls: rec.balls, helper: rec.helper, ground: rec.ground })); } catch (e) { /* never in the way of a save */ }
       return save.apply(s, arguments);
     };
     if (leave) s.leave = function (key) { if (s.state && s.state(key) === 'live') track('daily_leave', { no: no(key) }); return leave.apply(s, arguments); };
@@ -188,7 +188,7 @@
     sendError(body);
   }
   function sendError(body) { const b = apiBase(); if (!b) return; errs.sent++; beacon(b + '/reports/error', body); }
-  const guessGame = () => { const p = root.location ? root.location.pathname : ''; return /\/sixes\//.test(p) ? 'sixes' : /\/smash\//.test(p) ? 'smash' : 'hub'; };
+  const guessGame = () => { const p = root.location ? root.location.pathname : ''; return /\/sixes\//.test(p) ? 'sixes' : /\/smash\//.test(p) ? 'smash' : /\/(swing|golf-v3)\//.test(p) ? 'swing' : 'hub'; };
   function watchErrors() {
     if (!root.addEventListener || watchErrors.on) return; watchErrors.on = true;
     root.addEventListener('error', e => { if (e && e.target && e.target !== root && e.target.tagName) report('resource', e); else report('error', e); }, true);

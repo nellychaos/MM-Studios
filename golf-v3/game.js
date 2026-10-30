@@ -17,7 +17,7 @@ const MM = window.MMStudios, MMG = window.MMStudiosGames, CLIENT = 'swing-v3o';
 const conn = MM ? MM.connect({ base: '/api/v1' }) : null, mstore = conn ? MM.serverStore({ game: 'swing', conn }) : null;
 const SWG = window.GolfSwing, KEY = qs.get('day') || (MM ? MM.dateKey() : RU.dayKey()), G = { key: KEY, R: null, hi: 0, mode: 'menu', st: null, log: [], res: [], club: '7i', auto: true, aim: 0, live: null, t: 0, busy: true, look: [0, 0], lookHeld: false, ghost: null, wind: [0, 0] };
 G.set = SIM.setOf(qs.get('set') || 'starter'); // club set: dev flag ?set=tour-blade | gold-forged (sim.js SETS); logged on every stroke
-window.V3 = G; G.cam = cam; G.scoutAddress = () => scoutAddress(); G.sweetP = () => sweetP();
+window.V3 = G; G.conn = conn; G.mstore = mstore; G.client = CLIENT; G.cam = cam; // ui/ui.js uses this connection and store (telemetry, the result card, challenge replies) G.scoutAddress = () => scoutAddress(); G.sweetP = () => sweetP();
 const scout = makeScout(new THREE.Group()); G.scout = scout; // Scout at address (?scout=0 hides him)
 function scoutAddress() { if (!G.st) return; const h = H(), b = G.st.ball, a = G.aim * Math.PI / 180; if (scout.root.parent !== world.scene) world.scene.add(scout.root);
   scout.set = G.set; scout.lift = 0; scout.place(W(b[0], b[1], h.h(b[0], b[1])), Math.sin(a), -Math.cos(a), G.club === 'P', G.club);
@@ -153,7 +153,7 @@ function coach() {}
 const mode = m => { G.mode = m; document.body.dataset.mode = m; document.body.classList.toggle('address', m === 'aim' || m === 'putt'); document.body.classList.toggle('flying', m === 'flight' || m === 'landing' || m === 'rollputt'); };
 
 // ---------- flow ----------
-function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.res = []; G.log = []; rankedStart(md, ch); G.ghost = ch ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
+function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.res = []; G.log = []; rankedStart(md, ch); G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
   if (G.R.key !== world.sky._key) { world = makeWorld(R3, G.R.key, VIS(G.R.sky)); world.sky._key = G.R.key; }
   document.body.classList.add('play'); AU.music(true); AU.duck(true); { const vs = VIS(G.R.sky); AU.sky({ mph: G.R.sky.mph, weather: vs.weather, time: vs.time }); } startHole(0); }
 // Shader warm-up: compile every material in the hole (hidden FX/Scout included) off the first frames via
@@ -464,7 +464,9 @@ function holeDone() { if (G.R.mode === 'practice') { const h = H(), d = G.st.str
   if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, G.R.mode); setTimeout(() => $('card').classList.add('on'), 700 / FAST); $('nx').onclick = () => last ? roundDone() : startHole(G.hi + 1); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = d => d === 0 ? 'E' : d > 0 ? '+' + d : String(d);
-function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; if (G.ranked) { G.ranked = false; mstore.save(dailyRec(), { inputs: G.log, clientVersion: CLIENT }); } localStorage.setItem('g3.rounds', (+localStorage.getItem('g3.rounds') || 0) + 1); mode('end'); const link = location.origin + location.pathname + '?c=' + RU.pack({ key: G.R.key, mode: G.R.mode, name: localStorage.getItem('g3.name') || '', inputs: G.log });
+function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; G.wasRanked = G.ranked; if (G.ranked) { G.ranked = false; mstore.save(dailyRec(), { inputs: G.log, clientVersion: CLIENT }); }
+  // a practice round of a daily goes to mstore.reply: the reply to a challenge for that day, if there is one (SOCIAL.md)
+  else if (mstore && G.R.mode === 'daily') mstore.reply(dailyRec(), { inputs: G.log }); localStorage.setItem('g3.rounds', (+localStorage.getItem('g3.rounds') || 0) + 1); mode('end'); const link = location.origin + location.pathname;
   G.share = `Scout Swing · ${G.R.mode === 'weekend' ? 'Weekend 9' : 'Daily'} ${G.R.key}\n` + G.R.holes.map((id, k) => `${HO.hole(id).name} ${rec.strokes[k]} (${fmt(rec.strokes[k] - HO.hole(id).par)})`).join(' · ') + `\nTotal ${rec.total} (${fmt(rec.toPar)})${rec.precision ? ` · landing ${rec.precision.avg} m avg` : ''}\n${link}`;
   const gh = G.ghost; const vs = gh ? (rec.total < gh.rec.total ? `You beat ${esc(gh.name || 'your friend')} by ${gh.rec.total - rec.total}` : rec.total === gh.rec.total ? `Level with ${esc(gh.name || 'your friend')}` : `${esc(gh.name || 'Your friend')} wins by ${rec.total - gh.rec.total}`) : '';
   $('card').innerHTML = `<div class="bc" style="color:var(--o)">${G.R.mode === 'weekend' ? 'Weekend 9' : 'Daily round'} · ${G.R.key}</div><h2>${fmt(rec.toPar)} · ${rec.total}</h2>${vs ? `<p><b>${vs}</b></p>` : ''}
@@ -472,16 +474,16 @@ function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; if (G
     ${rec.precision ? `<p>Landing precision: <b>${rec.precision.avg} m</b> average from your target over ${PL(rec.precision.shots, 'shot')} · best ${rec.precision.best} m</p>` : ''}
     <div class="row"><button id="bShare">Share</button><button id="bMenu" class="ghost">Menu</button></div><p id="shareMsg" style="font-size:12px;color:#cfc6bf"></p>`;
   $('card').classList.add('on'); document.body.dataset.card = 'end';
-  $('bShare').onclick = async () => { try { if (navigator.share) await navigator.share({ text: G.share }); else { await navigator.clipboard.writeText(G.share); $('shareMsg').textContent = 'Copied. Send it to a friend: the link plays your round as a ghost.'; } } catch (e) { $('shareMsg').textContent = G.share; } };
-  $('bMenu').onclick = () => toMenu(); if (window.SSUI) SSUI.end({ rec, R: G.R, ghost: gh, share: G.share, holes: G.R.holes.map(id => HO.hole(id)) }); }
+  $('bShare').onclick = async () => { try { if (navigator.share) await navigator.share({ text: G.share }); else { await navigator.clipboard.writeText(G.share); $('shareMsg').textContent = 'Copied.'; } } catch (e) { $('shareMsg').textContent = G.share; } };
+  $('bMenu').onclick = () => toMenu(); if (window.SSUI) SSUI.end({ rec, R: G.R, ghost: gh, share: G.share, holes: G.R.holes.map(id => HO.hole(id)), daily: G.R.mode === 'daily' ? dailyRec() : null, ranked: !!G.wasRanked }); }
 function toMenu() { $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
 // ---------- the harness: only today's Daily Round (not a challenge, a weekend or an old ?day=) can be the ranked go ----------
-function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily' || ch) return; const T = MMG.today('swing'); if (G.R.key !== T.key) return;
+function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily') return; const T = MMG.today('swing'); if (G.R.key !== T.key) return; // a challenge for today: the ranked go is the answer
   const R = G.R; G.dayNo = T.no; mstore.start(T.key).then(r => { if (G.R === R) G.ranked = !!r.ranked; }).catch(() => {}); }
 // the scorecard in the registry's shape (core/games.js swing); upTo = holes finished so far (a progress record counts as it stands)
 function dailyRec(upTo) { const rec = RU.recordFrom(G.R, G.log), n = upTo == null ? G.R.holes.length : upTo, holes = G.R.holes.slice(0, n), pars = holes.map(id => HO.hole(id).par);
   const strokes = rec.strokes.slice(0, n), putts = rec.putts.slice(0, n), total = strokes.reduce((a, b) => a + b, 0), par = pars.reduce((a, b) => a + b, 0);
-  return { key: G.R.key, no: G.dayNo, mode: 'daily', holes, pars, strokes, putts, total, par, toPar: total - par, puttsTotal: putts.reduce((a, b) => a + b, 0),
+  return { key: G.R.key, no: G.dayNo || MMG.today('swing', G.R.key).no, mode: 'daily', holes, pars, strokes, putts, total, par, toPar: total - par, puttsTotal: putts.reduce((a, b) => a + b, 0),
     skyLabel: `${G.R.sky.mph} mph wind`, precision: rec.precision }; }
 // ---------- challenge ghosts: the friend's log replayed with the same rules ----------
 function ghostFrom(ch) { const R = RU.round(ch.key, ch.mode), rec = RU.recordFrom(R, ch.inputs), holes = R.holes.map(() => []); let i = 0;
@@ -500,8 +502,7 @@ $('bHow').onclick = () => { const e = $('how'); e.innerHTML = `<h2>How to play</
   <b>Wedges.</b> No backswing: flick up. The speed of the flick is the distance.<br><br>
   <b>Putting.</b> Push forward from the ball. Push speed is pace. No aim line: white arrows show the slope, gold arrows the grain.<br><br>
   Slopes bend your swing: ball above your feet pulls it in-to-out, below pushes it out-to-in, uphill flies higher, downhill lower. Wind is in mph.</p><div class="row"><button id="howX">Close</button></div>`; e.classList.add('on'); $('howX').onclick = () => e.classList.remove('on'); };
-const ch = qs.get('c') ? RU.unpack(qs.get('c')) : null;
-if (ch) { $('mSub').textContent = `${ch.name || 'A friend'} sent you a round. Their ghost plays with you.`; $('bDaily').firstChild.textContent = 'Play the challenge'; $('bDaily').onclick = () => startRound(ch.mode, ch); document.body.dataset.challenge = 'on'; }
+// challenges are the core links (/c/<code>, SOCIAL.md); ui/ui.js starts a challenge's round with the sender's ghost
 
 // ---------- test hooks (the playtest and the screenshot script) ----------
 G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.map(s => ({ id: s.id, course: s.course, name: s.name, par: s.par })), setUnits: () => G.R && G.st && hud(), startHole, address, setClub, pad: (sx, sy) => pad.set(sx, sy), H, world: () => world, cam,
@@ -509,7 +510,7 @@ G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.map(s => ({ id: s.i
     const I = { a: Math.round(a * 100), p: Math.round(p * 1000), sx: putt ? 0 : st.sx, sy: putt ? 0 : st.sy, club: G.club, ms: 900, c: SWG.kindFor(G.club), path: o.path || 0, wob: o.wob || 0, set: G.set };
     if (!putt && G.tgt) { I.tx = Math.round(G.tgt[0] * 10); I.ty = Math.round(G.tgt[1] * 10); } return play(I); },
   gesture: pts => gestureShot(pts), target: (px, py) => placeTarget(px, py), trace: () => G.lastSwing, flagScreen: () => { if (!world.flag) return null; const v = world.flag.position.clone(); v.y += 1.2; v.project(cam); return v.z > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
-  teleport: (x, y) => { G.st.ball = [x, y]; placeBall(x, y); address(); }, ghost: c => { G.ghost = ghostFrom(RU.unpack(c)); drawGhost(); } };
+  teleport: (x, y) => { G.st.ball = [x, y]; placeBall(x, y); address(); }, ghost: c => { G.ghost = ghostFrom(typeof c === 'string' ? RU.unpack(c) : c); drawGhost(); } };
 // ---------- frame ----------
 let last = performance.now(), T = 0; const _auD = new THREE.Vector3();   // audio listener direction (reused)
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt; T += dt;

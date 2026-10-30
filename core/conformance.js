@@ -267,6 +267,14 @@ if (Smash) {
       && X.line({ outcome: 'review', from: 'Ace' }) === 'Your reply is under review', 'head-to-head lines: win, loss, tie, under review');
     const all = cases.concat(sc).map(([r], i) => X.moment(i < cases.length ? 'sixes' : 'smash', r)).join(' ');
     ok(!M.share.check(all).length, 'the key moments pass the copy check');
+    // Scout Swing: the best hole in golf words, the margin in strokes, then putts
+    const gr = (strokes, pars, putts) => ({ strokes, pars, puttsTotal: putts, total: strokes.reduce((x, y) => x + y, 0) });
+    const gc = [[gr([1, 4, 5], [3, 4, 5], 2), 'A hole in one on hole 1'], [gr([3, 2, 5], [3, 4, 5], 4), 'An eagle on hole 2'], [gr([2, 3, 5], [3, 4, 5], 4), '2 birdies'],
+      [gr([3, 4, 4], [3, 4, 5], 5), 'A birdie on hole 3'], [gr([3, 4, 5], [3, 4, 5], 6), 'No dropped shots in 3 holes'], [gr([4, 5, 6], [3, 4, 5], 7), '7 putts in 3 holes']];
+    const bad3 = gc.filter(([r, want]) => X.moment('swing', r) !== want);
+    ok(!bad3.length, 'Swing key moments: ' + gc.map(([r]) => X.moment('swing', r)).join(' | ') + (bad3.length ? ' | WRONG: ' + bad3.map(([r, w]) => `${X.moment('swing', r)} (want ${w})`).join(', ') : ''));
+    ok(X.margin('swing', gr([3, 4, 5], [3, 4, 5], 5), gr([4, 5, 5], [3, 4, 5], 5)) === 'by 2 strokes' && X.margin('swing', gr([3, 4, 5], [3, 4, 5], 5), gr([3, 4, 5], [3, 4, 5], 6)) === 'on putts'
+      && X.margin('swing', gr([3, 4, 5], [3, 4, 5], 5), gr([3, 4, 5], [3, 4, 5], 5)) === '' && !M.share.check(gc.map(([r]) => X.moment('swing', r)).join(' ')).length, 'Swing margins: by 2 strokes, on putts, level; the moments pass the copy check');
     const conn = M.connect({ base: false, backend: mem() }), S = M.serverStore({ game: 'smash', conn });
     ok(conn.social.activeChallenge('smash') === null && (await S.reply({ key: '2026-10-21' }, { inputs: [] })) === null, 'with no challenge taken, a practice round sends nothing');
     conn.social.keepChallenge({ code: 'ABC2345', game: 'smash', day: '2026-10-20', no: 1, from: { name: 'Ace', me: false }, target: { summary: 'Won 7-2', headline: 'Won 7-2' } });

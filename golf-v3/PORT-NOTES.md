@@ -45,7 +45,7 @@ The same for the `golf/` files Swing still loads: `git diff origin/swing origin/
 | `bundle.js` | Left out | A stale concatenation of sim.js, holes.js, swing.js and rules.js. Nothing loads it |
 | `shots*.mjs` (24), `green-v4.mjs`, `splash-v4.mjs`, `survey-v4art.mjs`, `verify-art4.mjs`, `plays-check.mjs` | Moved to `tools/swing/` | One-off screenshot and verify scripts, not deployed. Path edits only: `'../mechanics/cdp.mjs'` and `decodeURIComponent(new URL('../..', import.meta.url).pathname)`. They still write to `/workspace/mm-studios-shots/` |
 
-Not changed: the sim, the holes, the rules logic, `swing.js`, `decor.js`, `ui/pb.js`, `solver.js` and the game logic in `game.js` and `ui/ui.js` are the e804a7c (v5d2) files.
+Not changed: the sim, the holes, the rules logic, `swing.js`, `decor.js`, `solver.js` and the round play in `game.js` are the e804a7c (v5d2) files. The menus and the end of a round in `ui/ui.js` changed for the board and social system (below).
 
 Kept in `golf-v3/`: the game, `test.js`, `solver.js` (the API replay test uses it), `touch-sim.js`, `editor.html` (not deployed), `playtest.mjs`, `qa-smoke.mjs`, `qa-live.mjs`, `qa-v5live.mjs`, `qa-v5c.mjs` and the notes (`*.md`).
 
@@ -115,9 +115,28 @@ It changes three things in the built copy only: the sample folder in `golf/audio
 7. One-colour loader title: **done** (the core loader draws the title in cream).
 8. MM Studios favicon: **done** for the site's `/favicon.ico`. Swing's page keeps its own `icons/favicon-32.png`, as Smash and Sixes keep theirs.
 
+## The board and social system (core/GAME-CONTRACT.md, 2026-10-30)
+
+The coordinating session asked Swing to use the same board and social system as Smash and Sixes. Changes:
+
+| File | Change |
+|---|---|
+| `ui/ui.js` | The tab bar is Today, Practice, Boards, You. Boards is `MMStudiosUI.board` (Today, Friends, Clubs, Week with the league chips). The bag is a row: "Your bag" at the top of Practice, and "Bag" in You (not during a round, so a set changes only between rounds); its screen has Back |
+| `ui/ui.js` | You is `MMStudiosUI.settings`: Play (Bag, Units, Left-handed, Low FX, Tutorial), Sound, Access, More (How to play, Your player, Clubs, Leagues, Send feedback, Privacy), the build. The personal bests stay above it |
+| `ui/ui.js` | The end of a Daily Round is `MMStudiosUI.result`: the verdict, the golf scorecard as its panel, the percentile line, the streaks, one orange Share (the core challenge link and card), Boards (opens today's board) and Play again, and the head-to-head of a challenge. Any other round is `MMStudiosUI.resultCard`: Play again in orange, then Share (Swing's score image) and Menu |
+| `ui/ui.js` | Challenges are the core links (`/c/<code>`, `UI.acceptLinks`, the challenge sheet, the target on the daily card). Swing's part: the challenge view now carries the sender's stroke log, and the round that answers it draws the sender's real ball flights as the ghost (`daily()` in `ui/ui.js`, `ghostFrom` in `game.js`). A challenge from an earlier day is a practice round of that day |
+| `ui/ui.js` | Personal bests are `core/mm-studios-bests.js` (`game: 'swing'`). The key is the hole id and pin plus a hash of the hole's spec without the name and note, plus `GolfHoles.GREENS`: the same rule as `pb.js`. At the first load the old bests in `ss.pb.v1` move to the core store once (`mms.bests.swing.moved`), so testers keep them. `ui/pb.js` is deleted |
+| `ui/ui.js` | Telemetry (`core/mm-studios-telemetry.js`): init with the store (daily start and finish events), play start, end and quit, the result link, the Send feedback sheet, error reports |
+| `game.js` | One connection and store for the page (`V3.conn`, `V3.mstore`; `ui/ui.js` uses them). The `?c=` ghost links are gone: no link in the share text, no reader. A challenge for today is answered by the ranked go (the ghost plays along); a practice round of a daily goes to `mstore.reply` (the challenge reply). `RU.pack` and `RU.unpack` stay in `rules.js` for `test.js` |
+| `index.html` | The Boards screen (`#s-board`), `core/mm-studios-bests.js` and `core/mm-studios-telemetry.js` loaded, `ui/pb.js` not loaded |
+| `playtest.mjs` | The share-text check no longer looks for `?c=`; a new check: the Daily Round ends on the core result card. The challenge check now sets a core challenge on the device and the challenge view the API gives, and checks that the ghost draws |
+
+Shared files: `api/_lib/social.js` (the challenge view has `target.ghost`, the target's input log, for a game with `ghost: true`), `core/games.js` (`swing.ghost`, `swing.same: 'holes and wind'`), `core/mm-studios-core.js` (the Swing key moments and margins), `core/mm-studios-ui.js` (the challenge sheet and the share image say "holes and wind" for Swing; leagues are "in every game"), `core/mm-studios-telemetry.js` (the Swing daily fields, `/swing/` in the game guess). Tests: `core/conformance.js`, `core/consistency-test.js`, `api/social-test.js`, `tools/social_ui.test.mjs`, `tools/clubs_ui.test.mjs`.
+
 ## Open questions for the Swing session
 
 1. The `/golf/` folder on the site holds the files Swing still loads from `../golf/`. Move them into `golf-v3/` (and change the paths in `index.html`, `scout.js`, `world.js`, `golf/audio.js`) when convenient, so the site has one Swing folder.
 2. The service worker is new to Swing. Check that it suits your asset loading (the raw clip fallback, the hdri sky).
-3. Swing does not load `core/mm-studios-telemetry.js` (main's analytics module, which Smash and Sixes load). Add it when you want Swing in the analytics.
-4. Copy rules: the shipped Swing files have no em dash, en dash or emoji. `golf-v3/TESTING.md` and `golf-v3/CHANGELOG-feel.md` (not shipped) still have dashes.
+3. Pause and How to play are still Swing's own (its pause has Restart and Re-tee, which the core pause has no place for). Touch input is still Swing's own (`golf/input.js` and the gesture code in `game.js`), not `core/mm-studios-input.js`: a move changes how a swing reads, so it is yours to make.
+4. The open-club list has no golf communities. Swing results show on every club board a player is in (the test uses r/WebGames). Adding r/golf or similar is a decision for Nelson.
+5. Copy rules: the shipped Swing files have no em dash, en dash or emoji. `golf-v3/TESTING.md` and `golf-v3/CHANGELOG-feel.md` (not shipped) still have dashes.

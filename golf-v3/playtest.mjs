@@ -48,13 +48,19 @@ try {
   ok(await page.eval(`V3.mode==='end'`), 'the round ends with the round card');
   ok(await page.eval(`/from target|Landing precision|◎/.test((document.getElementById('ssres')||document.getElementById('card')).textContent)`), 'the round card shows landing precision');
   ok(await page.eval(`(()=>{const R=GolfRules.recordFrom(V3.R,V3.log);return R.total===V3.rec.total&&V3.log.every(e=>e.c)})()`), 'the logged gestures replay to the same card');
-  const share = await page.eval('V3.share'); ok(/Scout Swing · Daily 2026-10-26/.test(share) && /\?c=/.test(share), 'the share text has the scores and a challenge link');
+  const share = await page.eval('V3.share'); ok(/Scout Swing · Daily 2026-10-26/.test(share), 'the share text has the scores');
+  // the Daily Round ends on the core result card (core/GAME-CONTRACT.md): one orange Share (the core challenge link), Boards and Play again
+  ok(await page.eval(`(()=>{const c=document.querySelector('#ssres [data-core="result"]');return !!c&&!!c.querySelector('.mms-cta[data-share]')&&!!c.querySelector('[data-board]')&&!!c.querySelector('[data-again]')})()`), 'the Daily Round ends on the core result card: Share, Boards, Play again');
   ok(await page.eval(`localStorage.getItem('g3.guided')==='1'`), 'the guided hole is stored as done');
   const errs = await page.eval('JSON.stringify(__errs)'); ok(errs === '[]', 'no page errors ' + errs);
-  // the challenge link: the ghost loads and plays the same holes
-  const link = share.split('\n').pop().replace(/^https?:\/\/[^/]+/, srv.url); await page.goto(link + '&fast');
-  ok(await until(`document.body.dataset.challenge==='on'`, 8000), 'the challenge link opens the challenge menu');
-  await page.eval(`document.getElementById('bDaily').click()`); ok(await until(`V3.mode==='overview'||V3.mode==='aim'`, 8000), 'challenge Daily starts'); await sleep(500); ok(await page.eval(`V3.ghost&&V3.ghost.rec.total>0&&V3.api.world().scene.children.some(o=>o.type==='Group'&&o.children.some(c=>c.type==='Line'))`), 'the ghost flights draw');
+  // a challenge (the core link, SOCIAL.md): the challenge view carries the sender's stroke log (api/_lib/social.js), and the round
+  // that answers it plays that log as a ghost. No API here: the test sets the device's challenge and the view the API would give
+  const log = await page.eval('JSON.stringify(V3.log)');
+  await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await until(`!document.getElementById('mms-load')&&document.body.dataset.ready==='1'`, 25000);
+  await page.eval(`(()=>{localStorage.setItem('mms.challenge',JSON.stringify({code:'ABC1234',game:'swing',day:'2026-10-26',no:1,from:'Ace_Rabbit',target:'14 strokes, level par',headline:'E'}));
+    const c=V3.conn;c.noApi=false;c.social.challenge=async()=>({day:'2026-10-26',from:{name:'Ace_Rabbit'},target:{ghost:${log}}});})()`);
+  await tap(await cta()); ok(await until(`V3.mode==='overview'||V3.mode==='aim'`, 8000), 'the challenge round starts from the title'); await sleep(500);
+  ok(await page.eval(`V3.ghost&&V3.ghost.name==='Ace_Rabbit'&&V3.ghost.rec.total>0&&V3.api.world().scene.children.some(o=>o.type==='Group'&&o.children.some(c=>c.type==='Line'))`), 'the ghost of the sender\'s real flights draws');
   // putting on the next round: push forward
   await page.goto(srv.url + '/golf-v3/?fast&auto=daily&day=2026-10-26'); await sleep(900); await page.eval(`document.getElementById('skip').click()`); await until(`V3.mode==='aim'&&!V3.busy`, 5000);
   ok(await page.eval(`!document.getElementById('bCtrl')&&!window.V3.ctrl`), 'there is one control scheme (no classic toggle)');
