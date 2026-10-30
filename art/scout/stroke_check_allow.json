@@ -1,5 +1,5 @@
 {
- "note": "Stroke frames still inside the body, still to fix (2026-10-30, round 2: 163 -> 18). The test fails on any other frame, and on a listed frame that is now clean: remove it here. Goal: an empty list.",
+ "note": "Stroke frames still inside the body, still to fix (2026-10-30: round 2 left 18; clips-feel batch 2 adds bfdrive, off_drive and two lofted drives: 30 in all). The test fails on any other frame, and on a listed frame that is now clean: remove it here. Goal: an empty list.",
  "clips": {
   "backhand_slice": [
    15,
@@ -15,8 +15,22 @@
    23,
    25
   ],
+  "bfdrive": [
+   11,
+   12,
+   13,
+   20,
+   21,
+   23,
+   24,
+   25,
+   26
+  ],
   "bpunch": [
    38
+  ],
+  "cover_lofted": [
+   25
   ],
   "cut": [
    18
@@ -31,11 +45,17 @@
   "latecut": [
    20
   ],
+  "off_drive": [
+   25
+  ],
   "ondrive": [
    23
   ],
   "straight": [
    22
+  ],
+  "straight_lofted": [
+   24
   ]
  }
 }

@@ -294,6 +294,46 @@ For `running-feel` (RUNNING.md section 9). Both batters use these clips; the bat
 
 The body check (stroke_check.py): `sprint_bat`, `run_start_bat`, `backing_up_walk`, `watch`, `run_in_finish`, `dive_bat`, both calls and `backing_up_set` are clear; the turns and `sent_back` keep 1 or 2 frames each under 1 cm deep.
 
+### v6.1 (2026-10-30): clips-feel batches 2 and 3, batting and fielding
+
+Batch 2, batting (for `batting-feel`, BATTING.md section D). Each stroke starts and ends in the guard, has a `contact` frame and a `contact_point_gltf` (the junior bat's sweet spot, 0.34 m), and was cleared of the body with `reauthor_strokes.py` and `fix_strokes.py`.
+
+| Clip | Frames | Contact | Notes |
+|---|---|---|---|
+| `off_drive` | 40 | 24 | The cover drive played straighter, the face to mid-off |
+| `square_drive` | 40 | 24 | The front foot across, the face to point, a high finish over the off side |
+| `bfdrive` | 38 | 23 | Back-foot drive: back and across, a vertical bat straight down the ground |
+| `upper_cut` | 38 | 22 | Short and wide: the bat from below with the face open, over the slips |
+| `late_dab` | 36 | 21 | A short backlift, soft hands, the face opened late to third man |
+| `straight_lofted`, `cover_lofted`, `ondrive_lofted`, `square_lofted` | 40 | 24 | The drive with the face opened up at contact, the bat rising through the ball, a high finish |
+| `sweep`, `slog_sweep` | 42 | 22 | Down on the back knee, the bat across in front of the front pad; the slog sweep swings higher, over midwicket |
+| `trigger_press`, `trigger_back` | 12 | | The forward press and back-and-across from the guard, held from events.done (6) |
+| `stride_front`, `stride_back` | 10, loop | | Poses at the top of the backlift, for the game's foot blend from bat_stance |
+| `sway` | 30 | | Under a bouncer: back and away, the bat high out of the way (events.evade 10) |
+
+Body check: all clear except `bfdrive` (9 frames: a vertical bat close to his face at contact) and 1 frame each in `off_drive`, `cover_lofted`, `straight_lofted`.
+
+Batch 3, fielding (for `fielding-feel`). L / R = toward the fielder's left or right. Throws go toward -Y, as `pickup_throw`; the game turns the root to the target.
+
+| Clip | Frames | Events |
+|---|---|---|
+| `field_start_L`, `field_start_R` | 14 | push 4; `root_yaw_deg` +90 / -90 |
+| `field_plant_turn_L`, `field_plant_turn_R` | 16 | plant 4; `root_yaw_deg` +90 / -90 |
+| `dive_stop_L`, `dive_stop_R` | 56 | launch 8, contact 11, land 16, getUp 28, recover 40 (the leading paw low at the ball) |
+| `dive_stop_throw_L`, `dive_stop_throw_R` | 78 | launch 8, contact 11, land 16, release 53 (1.4 s after the contact) |
+| `slide_stop_throw` | 60 | slide 5, sweep 13, release 44 |
+| `attack_pickup_throw_L`, `attack_pickup_throw_R` | 36 | gather 8, release 24 (0.53 s) |
+| `underarm_flick` | 26 | gather 6, release 16 (0.33 s) |
+| `long_barrier` | 56 | gather 10, release 48 (1.27 s) |
+| `turn_pickup_throw` | 44 | gather 6, release 28 (0.73 s); `root_yaw_deg` 180 |
+| `crow_hop_long` | 36 | release 16 |
+| `return_lob` | 28 | release 14 |
+| `keeper_run_stumps` | 30 | arrive 24 |
+| `keeper_take_break_L`, `keeper_take_break_R`, `bowler_take_break_L`, `bowler_take_break_R` | 26 | take 8, break 12 (0.13 s) |
+| `field_watch` | 72, loop | |
+
+Solver notes: the trailing right paw in `dive_stop_L` falls up to 17 cm short of its target (it reaches across the body), and the kneel in `long_barrier` folds the knee to 152 degrees (the limit is 145).
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.

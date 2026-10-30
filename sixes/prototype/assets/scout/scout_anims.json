@@ -4858,6 +4858,1681 @@
         "knee_max": 112.2,
         "foot_err_max_cm": 0.0
       }
+    },
+    "off_drive": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Off drive: the cover drive played straighter, a ball on the stumps sent between the bowler and mid-off: the front foot to the pitch, head over the ball, the full face toward mid-off at contact, a high finish.",
+      "contact": 25,
+      "contact_time": 0.83333,
+      "contact_point_blender": [
+        -0.4517,
+        -0.5145,
+        0.2322
+      ],
+      "contact_point_gltf": [
+        -0.4517,
+        0.2322,
+        0.5145
+      ],
+      "metrics": {
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 27.0,
+        "left_paw_err_max_cm": 10.1,
+        "left_wrist_flex_max": 69.0,
+        "reach_max": 1.889,
+        "wrist_want_over_max": 1.1,
+        "clamped_frames": 4,
+        "knee_max": 117.7,
+        "foot_err_max_cm": 0.2
+      }
+    },
+    "square_drive": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Square drive: a full ball wide of off stump, the front foot goes across toward it, the bat comes through square with the face to point, the hands out away from the body, a high finish over the off side.",
+      "contact": 25,
+      "contact_time": 0.83333,
+      "contact_point_blender": [
+        -0.4486,
+        -0.4008,
+        0.1531
+      ],
+      "contact_point_gltf": [
+        -0.4486,
+        0.1531,
+        0.4008
+      ],
+      "metrics": {
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 3.5,
+        "left_paw_err_max_cm": 5.9,
+        "left_wrist_flex_max": 69.1,
+        "reach_max": 1.117,
+        "wrist_want_over_max": 17.5,
+        "clamped_frames": 2,
+        "knee_max": 116.2,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "bfdrive": {
+      "frames": 38,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Back-foot drive: back and across, up on the toes of the back foot, a vertical bat driven straight down the ground with the full face, the hands through the line to a high finish.",
+      "contact": 24,
+      "contact_time": 0.8,
+      "contact_point_blender": [
+        -0.3099,
+        -0.0216,
+        0.3559
+      ],
+      "contact_point_gltf": [
+        -0.3099,
+        0.3559,
+        0.0216
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 40.2,
+        "left_paw_err_max_cm": 2.1,
+        "left_wrist_flex_max": 69.7,
+        "reach_max": 2.342,
+        "wrist_want_over_max": 32.2,
+        "clamped_frames": 4,
+        "knee_max": 94.1,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "upper_cut": {
+      "frames": 38,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Upper cut: a short, rising ball wide of off stump: back and across, the bat comes from below the ball with the face open, guiding it up and over the slips toward third man, the hands finishing high over the off side.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        -0.7996,
+        0.0903,
+        0.9636
+      ],
+      "contact_point_gltf": [
+        -0.7996,
+        0.9636,
+        -0.0903
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 29.6,
+        "left_paw_err_max_cm": 3.6,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 1.987,
+        "wrist_want_over_max": 3.4,
+        "clamped_frames": 4,
+        "knee_max": 91.9,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "late_dab": {
+      "frames": 36,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Late dab (a glide): a full or good-length ball outside off, a short backlift, soft hands, the bat angled and opened late so the ball runs off the face past the slips to third man, a checked finish back to the guard.",
+      "contact": 22,
+      "contact_time": 0.73333,
+      "contact_point_blender": [
+        -0.4488,
+        0.3509,
+        0.4707
+      ],
+      "contact_point_gltf": [
+        -0.4488,
+        0.4707,
+        -0.3509
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.3,
+        "grip_err_max_cm": 13.3,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 1.444,
+        "wrist_want_over_max": 3.4,
+        "clamped_frames": 1,
+        "knee_max": 92.0,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "straight_lofted": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Lofted straight drive: as the straight drive, the face open and the bat rising through the ball, over the bowler, a full high finish.",
+      "contact": 25,
+      "contact_time": 0.83333,
+      "contact_point_blender": [
+        -0.4063,
+        -0.4916,
+        0.3239
+      ],
+      "contact_point_gltf": [
+        -0.4063,
+        0.3239,
+        0.4916
+      ],
+      "metrics": {
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 17.5,
+        "left_paw_err_max_cm": 13.0,
+        "left_wrist_flex_max": 69.4,
+        "reach_max": 1.66,
+        "wrist_want_over_max": 41.1,
+        "clamped_frames": 5,
+        "knee_max": 121.6,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "cover_lofted": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Lofted cover drive: as the cover drive, the bat rising through the ball over the infield at cover, a high finish.",
+      "contact": 25,
+      "contact_time": 0.83333,
+      "contact_point_blender": [
+        -0.3093,
+        -0.5375,
+        0.2832
+      ],
+      "contact_point_gltf": [
+        -0.3093,
+        0.2832,
+        0.5375
+      ],
+      "metrics": {
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 32.4,
+        "left_paw_err_max_cm": 9.8,
+        "left_wrist_flex_max": 70.0,
+        "reach_max": 2.082,
+        "wrist_want_over_max": 12.4,
+        "clamped_frames": 2,
+        "knee_max": 117.8,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "ondrive_lofted": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Lofted on drive: as the on drive, the bat rising through the ball over mid-on, a high finish.",
+      "contact": 25,
+      "contact_time": 0.83333,
+      "contact_point_blender": [
+        -0.1326,
+        -0.5927,
+        0.4008
+      ],
+      "contact_point_gltf": [
+        -0.1326,
+        0.4008,
+        0.5927
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 8.0,
+        "left_paw_err_max_cm": 4.2,
+        "left_wrist_flex_max": 69.6,
+        "reach_max": 1.871,
+        "wrist_want_over_max": 57.8,
+        "clamped_frames": 6,
+        "knee_max": 120.2,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "square_lofted": {
+      "frames": 40,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Lofted square drive: as the square drive, the bat rising through the ball over point, a high finish.",
+      "contact": 25,
+      "contact_time": 0.83333,
+      "contact_point_blender": [
+        -0.444,
+        -0.3036,
+        0.1782
+      ],
+      "contact_point_gltf": [
+        -0.444,
+        0.1782,
+        0.3036
+      ],
+      "metrics": {
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 28.5,
+        "left_paw_err_max_cm": 10.3,
+        "left_wrist_flex_max": 69.0,
+        "reach_max": 1.952,
+        "wrist_want_over_max": 16.8,
+        "clamped_frames": 1,
+        "knee_max": 116.4,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "trigger_press": {
+      "frames": 12,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "The forward press before the release: the front foot a small step down the pitch, the weight forward, the bat rising to the pick-up. Held from events.done; the stroke clips start from here or from the guard.",
+      "events": {
+        "done": {
+          "frame": 7,
+          "time": 0.23333,
+          "hand_R_gltf": [
+            -0.3821,
+            0.6596,
+            0.0002
+          ],
+          "hand_L_gltf": [
+            -0.3821,
+            0.718,
+            0.0286
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 26.3,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 0.2,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 69.0,
+        "reach_max": 1.003,
+        "wrist_want_over_max": 1.6,
+        "clamped_frames": 2,
+        "knee_max": 95.8,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "trigger_back": {
+      "frames": 12,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Back-and-across before the release: the back foot steps back toward off stump, the front foot follows, the weight back, the bat rising to the pick-up. Held from events.done.",
+      "events": {
+        "done": {
+          "frame": 7,
+          "time": 0.23333,
+          "hand_R_gltf": [
+            -0.3754,
+            0.6609,
+            -0.0086
+          ],
+          "hand_L_gltf": [
+            -0.3627,
+            0.7222,
+            0.0073
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 21.5,
+        "forearm_twist_max": 82.9,
+        "grip_err_max_cm": 1.0,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 69.0,
+        "reach_max": 1.032,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 91.9,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "stride_front": {
+      "frames": 10,
+      "loop": true,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Pose: the front-foot stride at the top of the backlift (the front foot down the pitch, weight forward). The game blends the feet between bat_stance and this pose by the read.",
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 18.9,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 8.2,
+        "left_paw_err_max_cm": 5.6,
+        "left_wrist_flex_max": 10.2,
+        "reach_max": 0.433,
+        "wrist_want_over_max": 63.1,
+        "clamped_frames": 2,
+        "knee_max": 116.2,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "stride_back": {
+      "frames": 10,
+      "loop": true,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Pose: back and across at the top of the backlift (weight back). The game blends the feet between bat_stance and this pose by the read.",
+      "metrics": {
+        "wrist_flex_max": 61.4,
+        "wrist_dev_max": 23.2,
+        "forearm_twist_max": 0.6,
+        "grip_err_max_cm": 9.2,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 39.4,
+        "reach_max": 1.305,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 76.9,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "sway": {
+      "frames": 30,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Sway under a bouncer: back and across, the head and the body sway back and away from the line, the bat lifted high out of the way, the eyes on the ball as it passes (events.evade), then back to the guard.",
+      "events": {
+        "evade": {
+          "frame": 11,
+          "time": 0.36667,
+          "hand_R_gltf": [
+            -0.2269,
+            0.8767,
+            -0.357
+          ],
+          "hand_L_gltf": [
+            -0.2569,
+            0.8197,
+            -0.3525
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.7,
+        "grip_err_max_cm": 40.6,
+        "left_paw_err_max_cm": 0.1,
+        "left_wrist_flex_max": 69.0,
+        "reach_max": 2.353,
+        "wrist_want_over_max": 8.0,
+        "clamped_frames": 1,
+        "knee_max": 92.4,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "sweep": {
+      "frames": 42,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Sweep to a full spinner: the front foot down the line, down on the back knee, the bat comes across horizontally in front of the front pad, the face to square leg at contact, round to the leg side, then up and back to the guard.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        -0.4108,
+        -0.4809,
+        0.122
+      ],
+      "contact_point_gltf": [
+        -0.4108,
+        0.122,
+        0.4809
+      ],
+      "metrics": {
+        "wrist_flex_max": 68.4,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 11.4,
+        "left_paw_err_max_cm": 7.0,
+        "left_wrist_flex_max": 69.7,
+        "reach_max": 1.378,
+        "wrist_want_over_max": 36.1,
+        "clamped_frames": 1,
+        "knee_max": 134.5,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "slog_sweep": {
+      "frames": 42,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "bat",
+      "notes": "Slog sweep: the sweep swung harder and higher, the face to midwicket and the bat rising through the ball, over the leg side, a high finish over the left shoulder.",
+      "contact": 23,
+      "contact_time": 0.76667,
+      "contact_point_blender": [
+        -0.463,
+        -0.4892,
+        0.136
+      ],
+      "contact_point_gltf": [
+        -0.463,
+        0.136,
+        0.4892
+      ],
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 8.6,
+        "left_paw_err_max_cm": 5.5,
+        "left_wrist_flex_max": 69.7,
+        "reach_max": 1.395,
+        "wrist_want_over_max": 64.3,
+        "clamped_frames": 3,
+        "knee_max": 134.5,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "field_start_L": {
+      "frames": 14,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "First step from the ready crouch to his left: the near foot drops back and opens toward the ball, the far foot pushes (events.push), two driving steps; the root turns 90 degrees with him. Ends at sprint frame 0.",
+      "speed": 3.409,
+      "root_yaw_deg": 90,
+      "events": {
+        "push": {
+          "frame": 5,
+          "time": 0.16667,
+          "hand_R_gltf": [
+            0.009,
+            0.4199,
+            0.3165
+          ],
+          "hand_L_gltf": [
+            0.2088,
+            0.4452,
+            0.2688
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 51.2,
+        "wrist_dev_max": 28.1,
+        "forearm_twist_max": 76.8,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 25.2,
+        "reach_max": 0.756,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 145.1,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "field_start_R": {
+      "frames": 14,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "First step from the ready crouch to his right: the near foot drops back and opens toward the ball, the far foot pushes (events.push), two driving steps; the root turns 90 degrees with him. Ends at sprint frame 0.",
+      "speed": 3.409,
+      "root_yaw_deg": -90,
+      "events": {
+        "push": {
+          "frame": 5,
+          "time": 0.16667,
+          "hand_R_gltf": [
+            -0.1964,
+            0.4204,
+            0.248
+          ],
+          "hand_L_gltf": [
+            -0.0126,
+            0.4461,
+            0.3438
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 65.5,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 80.6,
+        "grip_err_max_cm": 0.1,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 25.2,
+        "reach_max": 0.889,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 132.6,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "field_plant_turn_L": {
+      "frames": 16,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "A sharp plant and turn at speed to his left: the outside foot plants wide, the body leans in (events.plant), the hips swing round 90 degrees and he drives off. Starts and ends at sprint frame 0.",
+      "speed": 3.409,
+      "root_yaw_deg": 90,
+      "events": {
+        "plant": {
+          "frame": 5,
+          "time": 0.16667,
+          "hand_R_gltf": [
+            -0.1497,
+            0.5894,
+            0.075
+          ],
+          "hand_L_gltf": [
+            0.1632,
+            0.6633,
+            0.1639
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 72.9,
+        "grip_err_max_cm": 0.7,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 31.5,
+        "reach_max": 0.8,
+        "wrist_want_over_max": 6.2,
+        "clamped_frames": 1,
+        "knee_max": 141.8,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "field_plant_turn_R": {
+      "frames": 16,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "A sharp plant and turn at speed to his right: the outside foot plants wide, the body leans in (events.plant), the hips swing round 90 degrees and he drives off. Starts and ends at sprint frame 0.",
+      "speed": 3.409,
+      "root_yaw_deg": -90,
+      "events": {
+        "plant": {
+          "frame": 5,
+          "time": 0.16667,
+          "hand_R_gltf": [
+            -0.1503,
+            0.5891,
+            0.0754
+          ],
+          "hand_L_gltf": [
+            0.0825,
+            0.5962,
+            0.0794
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 25.2,
+        "grip_err_max_cm": 1.0,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 33.1,
+        "reach_max": 0.804,
+        "wrist_want_over_max": 9.2,
+        "clamped_frames": 1,
+        "knee_max": 131.0,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "dive_stop_L": {
+      "frames": 56,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Full-length dive to stop a ground ball to his left: launch (events.launch), the paws low at the ball at full stretch (events.contact, 0.37 s), land and slide (events.land), up to the knees (events.getUp) and stand (events.recover).",
+      "events": {
+        "launch": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            0.4614,
+            0.382,
+            0.2327
+          ],
+          "hand_L_gltf": [
+            0.5809,
+            0.1843,
+            0.2287
+          ]
+        },
+        "contact": {
+          "frame": 12,
+          "time": 0.4,
+          "hand_R_gltf": [
+            0.4681,
+            0.3321,
+            0.2241
+          ],
+          "hand_L_gltf": [
+            0.5531,
+            0.2003,
+            0.2653
+          ]
+        },
+        "land": {
+          "frame": 17,
+          "time": 0.56667,
+          "hand_R_gltf": [
+            0.4891,
+            0.3004,
+            0.2075
+          ],
+          "hand_L_gltf": [
+            0.5911,
+            0.1968,
+            0.2132
+          ]
+        },
+        "getUp": {
+          "frame": 29,
+          "time": 0.96667,
+          "hand_R_gltf": [
+            0.4659,
+            0.3102,
+            0.2339
+          ],
+          "hand_L_gltf": [
+            0.5672,
+            0.2104,
+            0.2441
+          ]
+        },
+        "recover": {
+          "frame": 41,
+          "time": 1.36667,
+          "hand_R_gltf": [
+            -0.0807,
+            0.3462,
+            0.2613
+          ],
+          "hand_L_gltf": [
+            0.1084,
+            0.3133,
+            0.2659
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 60.4,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.7,
+        "grip_err_max_cm": 17.2,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 1.573,
+        "wrist_want_over_max": 36.6,
+        "clamped_frames": 3,
+        "knee_max": 142.7,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "dive_stop_R": {
+      "frames": 56,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Full-length dive to stop a ground ball to his right: launch (events.launch), the paws low at the ball at full stretch (events.contact, 0.37 s), land and slide (events.land), up to the knees (events.getUp) and stand (events.recover).",
+      "events": {
+        "launch": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            -0.6271,
+            0.1557,
+            0.2118
+          ],
+          "hand_L_gltf": [
+            -0.4431,
+            0.3934,
+            0.2337
+          ]
+        },
+        "contact": {
+          "frame": 12,
+          "time": 0.4,
+          "hand_R_gltf": [
+            -0.6198,
+            0.2005,
+            0.2199
+          ],
+          "hand_L_gltf": [
+            -0.4668,
+            0.3372,
+            0.2251
+          ]
+        },
+        "land": {
+          "frame": 17,
+          "time": 0.56667,
+          "hand_R_gltf": [
+            -0.6197,
+            0.2003,
+            0.2197
+          ],
+          "hand_L_gltf": [
+            -0.4981,
+            0.3092,
+            0.2048
+          ]
+        },
+        "getUp": {
+          "frame": 29,
+          "time": 0.96667,
+          "hand_R_gltf": [
+            -0.6199,
+            0.2005,
+            0.2198
+          ],
+          "hand_L_gltf": [
+            -0.4674,
+            0.318,
+            0.2289
+          ]
+        },
+        "recover": {
+          "frame": 41,
+          "time": 1.36667,
+          "hand_R_gltf": [
+            -0.12,
+            0.3039,
+            0.2601
+          ],
+          "hand_L_gltf": [
+            0.0772,
+            0.3267,
+            0.2438
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 61.1,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 83.4,
+        "grip_err_max_cm": 7.6,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 30.7,
+        "reach_max": 1.251,
+        "wrist_want_over_max": 42.4,
+        "clamped_frames": 2,
+        "knee_max": 145.3,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "dive_stop_throw_L": {
+      "frames": 78,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Dive stop to his left, then the throw from the knees: up onto the knees with the ball, the upper body turns and throws overarm (events.release, 1.4 s after events.contact), then up.",
+      "events": {
+        "launch": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            0.4614,
+            0.382,
+            0.2327
+          ],
+          "hand_L_gltf": [
+            0.5809,
+            0.1843,
+            0.2287
+          ]
+        },
+        "contact": {
+          "frame": 12,
+          "time": 0.4,
+          "hand_R_gltf": [
+            0.4681,
+            0.3321,
+            0.2241
+          ],
+          "hand_L_gltf": [
+            0.5531,
+            0.2003,
+            0.2653
+          ]
+        },
+        "land": {
+          "frame": 17,
+          "time": 0.56667,
+          "hand_R_gltf": [
+            0.4891,
+            0.3004,
+            0.2075
+          ],
+          "hand_L_gltf": [
+            0.5911,
+            0.1968,
+            0.2132
+          ]
+        },
+        "release": {
+          "frame": 54,
+          "time": 1.8,
+          "hand_R_gltf": [
+            -0.1792,
+            1.0276,
+            0.1908
+          ],
+          "hand_L_gltf": [
+            0.1999,
+            0.631,
+            0.1048
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 69.8,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.7,
+        "grip_err_max_cm": 11.6,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 1.514,
+        "wrist_want_over_max": 36.6,
+        "clamped_frames": 5,
+        "knee_max": 135.1,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "dive_stop_throw_R": {
+      "frames": 78,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Dive stop to his right, then the throw from the knees: up onto the knees with the ball, the upper body turns and throws overarm (events.release, 1.4 s after events.contact), then up.",
+      "events": {
+        "launch": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            -0.6271,
+            0.1557,
+            0.2118
+          ],
+          "hand_L_gltf": [
+            -0.4431,
+            0.3934,
+            0.2337
+          ]
+        },
+        "contact": {
+          "frame": 12,
+          "time": 0.4,
+          "hand_R_gltf": [
+            -0.6198,
+            0.2005,
+            0.2199
+          ],
+          "hand_L_gltf": [
+            -0.4668,
+            0.3372,
+            0.2251
+          ]
+        },
+        "land": {
+          "frame": 17,
+          "time": 0.56667,
+          "hand_R_gltf": [
+            -0.6197,
+            0.2003,
+            0.2197
+          ],
+          "hand_L_gltf": [
+            -0.4981,
+            0.3092,
+            0.2048
+          ]
+        },
+        "release": {
+          "frame": 54,
+          "time": 1.8,
+          "hand_R_gltf": [
+            -0.1796,
+            1.0306,
+            0.1938
+          ],
+          "hand_L_gltf": [
+            0.1999,
+            0.631,
+            0.1048
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 63.2,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.7,
+        "grip_err_max_cm": 10.5,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 31.3,
+        "reach_max": 1.421,
+        "wrist_want_over_max": 42.4,
+        "clamped_frames": 3,
+        "knee_max": 134.9,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "slide_stop_throw": {
+      "frames": 60,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Feet-first slide at the rope (events.slide), the right paw sweeps the ball back (events.sweep), straight up with it, a crow-hop and a long throw (events.release).",
+      "events": {
+        "slide": {
+          "frame": 6,
+          "time": 0.2,
+          "hand_R_gltf": [
+            -0.2067,
+            0.4274,
+            0.1582
+          ],
+          "hand_L_gltf": [
+            0.2056,
+            0.392,
+            -0.1107
+          ]
+        },
+        "sweep": {
+          "frame": 14,
+          "time": 0.46667,
+          "hand_R_gltf": [
+            -0.2957,
+            0.2003,
+            0.0574
+          ],
+          "hand_L_gltf": [
+            0.1528,
+            0.2682,
+            -0.1566
+          ]
+        },
+        "release": {
+          "frame": 45,
+          "time": 1.5,
+          "hand_R_gltf": [
+            -0.181,
+            1.1208,
+            0.1925
+          ],
+          "hand_L_gltf": [
+            0.2119,
+            0.5844,
+            -0.01
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 69.9,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 8.6,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.6,
+        "reach_max": 1.286,
+        "wrist_want_over_max": 20.4,
+        "clamped_frames": 2,
+        "knee_max": 143.2,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "attack_pickup_throw_L": {
+      "frames": 36,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Attacking the ball on the run, to his left: a one-handed pick-up beside the front foot (events.gather), two quick steps turning side-on, a side-arm throw (events.release, 0.55 s after the gather), the follow-through.",
+      "events": {
+        "gather": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            0.0756,
+            0.1608,
+            0.39
+          ],
+          "hand_L_gltf": [
+            0.213,
+            0.425,
+            0.0416
+          ]
+        },
+        "release": {
+          "frame": 25,
+          "time": 0.83333,
+          "hand_R_gltf": [
+            -0.2196,
+            0.8003,
+            0.4003
+          ],
+          "hand_L_gltf": [
+            0.2143,
+            0.5679,
+            -0.0234
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 65.8,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 81.6,
+        "grip_err_max_cm": 11.4,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 1.38,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 144.1,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "attack_pickup_throw_R": {
+      "frames": 36,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Attacking the ball on the run, to his right: a one-handed pick-up beside the front foot (events.gather), two quick steps turning side-on, a side-arm throw (events.release, 0.55 s after the gather), the follow-through.",
+      "events": {
+        "gather": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            -0.2794,
+            0.1779,
+            0.3813
+          ],
+          "hand_L_gltf": [
+            0.2075,
+            0.4295,
+            0.1133
+          ]
+        },
+        "release": {
+          "frame": 25,
+          "time": 0.83333,
+          "hand_R_gltf": [
+            -0.2196,
+            0.8003,
+            0.4003
+          ],
+          "hand_L_gltf": [
+            0.2221,
+            0.5626,
+            -0.0143
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 65.8,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.6,
+        "grip_err_max_cm": 12.7,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 1.422,
+        "wrist_want_over_max": 0,
+        "clamped_frames": 0,
+        "knee_max": 144.5,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "underarm_flick": {
+      "frames": 26,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Underarm flick at the stumps, on the run within 12 m: the pick-up beside the front foot (events.gather), the paw swings through low and flicks the ball underarm at the stumps (events.release, 0.35 s later), then on.",
+      "speed": 3.409,
+      "events": {
+        "gather": {
+          "frame": 7,
+          "time": 0.23333,
+          "hand_R_gltf": [
+            -0.1764,
+            0.1484,
+            0.3773
+          ],
+          "hand_L_gltf": [
+            0.2162,
+            0.4279,
+            0.0784
+          ]
+        },
+        "release": {
+          "frame": 17,
+          "time": 0.56667,
+          "hand_R_gltf": [
+            -0.1996,
+            0.4601,
+            0.4004
+          ],
+          "hand_L_gltf": [
+            0.2389,
+            0.5204,
+            0.102
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 65.8,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 52.4,
+        "grip_err_max_cm": 14.1,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 1.488,
+        "wrist_want_over_max": 5.6,
+        "clamped_frames": 1,
+        "knee_max": 133.7,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "long_barrier": {
+      "frames": 56,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Long barrier: side-on behind a hard-hit ball, down on the right knee with the leg along the ground as a barrier, the paws together in front (events.gather), up, a crow-hop and the throw (events.release).",
+      "events": {
+        "gather": {
+          "frame": 11,
+          "time": 0.36667,
+          "hand_R_gltf": [
+            -0.107,
+            0.2551,
+            0.2444
+          ],
+          "hand_L_gltf": [
+            0.0752,
+            0.2871,
+            0.2669
+          ]
+        },
+        "release": {
+          "frame": 49,
+          "time": 1.63333,
+          "hand_R_gltf": [
+            -0.1801,
+            1.0401,
+            0.2005
+          ],
+          "hand_L_gltf": [
+            0.1821,
+            0.5828,
+            -0.0133
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 67.7,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 84.7,
+        "grip_err_max_cm": 17.1,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.7,
+        "reach_max": 1.57,
+        "wrist_want_over_max": 20.4,
+        "clamped_frames": 1,
+        "knee_max": 152.0,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "turn_pickup_throw": {
+      "frames": 44,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Chasing a ball running away: the scoop on the run (events.gather), plant, turn back 180 degrees, the throw (events.release). The root turns with him.",
+      "root_yaw_deg": 180,
+      "events": {
+        "gather": {
+          "frame": 7,
+          "time": 0.23333,
+          "hand_R_gltf": [
+            -0.134,
+            0.1006,
+            0.3912
+          ],
+          "hand_L_gltf": [
+            0.0798,
+            0.1225,
+            0.3998
+          ]
+        },
+        "release": {
+          "frame": 29,
+          "time": 0.96667,
+          "hand_R_gltf": [
+            0.1798,
+            1.0416,
+            -0.1934
+          ],
+          "hand_L_gltf": [
+            -0.2011,
+            0.6058,
+            0.0365
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 70.0,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 5.2,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 1.173,
+        "wrist_want_over_max": 23.2,
+        "clamped_frames": 4,
+        "knee_max": 136.5,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "crow_hop_long": {
+      "frames": 36,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "The long throw from the deep: ball in both paws, a big crow-hop, the arm right back and high, a full throw with the body (events.release), a long follow-through.",
+      "events": {
+        "release": {
+          "frame": 17,
+          "time": 0.56667,
+          "hand_R_gltf": [
+            -0.1806,
+            1.1212,
+            0.1899
+          ],
+          "hand_L_gltf": [
+            0.1991,
+            0.5944,
+            -0.0132
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 69.8,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 8.9,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 34.8,
+        "reach_max": 1.295,
+        "wrist_want_over_max": 22.1,
+        "clamped_frames": 4,
+        "knee_max": 118.9,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "return_lob": {
+      "frames": 28,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "A calm return to the keeper, no run on: a step, an easy overarm lob (events.release), back to a stand.",
+      "events": {
+        "release": {
+          "frame": 15,
+          "time": 0.5,
+          "hand_R_gltf": [
+            -0.1601,
+            0.9794,
+            0.2205
+          ],
+          "hand_L_gltf": [
+            0.1777,
+            0.5753,
+            0.0402
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 63.5,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 14.2,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 22.8,
+        "reach_max": 1.482,
+        "wrist_want_over_max": 27.3,
+        "clamped_frames": 4,
+        "knee_max": 67.8,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "keeper_run_stumps": {
+      "frames": 30,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "The keeper to the stumps for a throw: up out of the squat, three quick strides, set just behind the stumps (events.arrive), gloves together over the bails.",
+      "speed": 3.409,
+      "events": {
+        "arrive": {
+          "frame": 25,
+          "time": 0.83333,
+          "hand_R_gltf": [
+            -0.0595,
+            0.4002,
+            0.2601
+          ],
+          "hand_L_gltf": [
+            0.0466,
+            0.4136,
+            0.2806
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 44.8,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 50.9,
+        "grip_err_max_cm": 5.0,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 31.9,
+        "reach_max": 1.165,
+        "wrist_want_over_max": 0.1,
+        "clamped_frames": 0,
+        "knee_max": 137.2,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "keeper_take_break_L": {
+      "frames": 26,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "The keeper takes a throw to his left over the stumps (events.take) and sweeps the gloves down onto the bails (events.break, 0.13 s later), then up.",
+      "events": {
+        "take": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            0.1635,
+            0.5096,
+            0.274
+          ],
+          "hand_L_gltf": [
+            0.3332,
+            0.4919,
+            0.2787
+          ]
+        },
+        "break": {
+          "frame": 13,
+          "time": 0.43333,
+          "hand_R_gltf": [
+            -0.0629,
+            0.2784,
+            0.3398
+          ],
+          "hand_L_gltf": [
+            0.0691,
+            0.2703,
+            0.338
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 65.3,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 4.3,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 24.7,
+        "reach_max": 1.144,
+        "wrist_want_over_max": 22.3,
+        "clamped_frames": 1,
+        "knee_max": 144.0,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "keeper_take_break_R": {
+      "frames": 26,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "The keeper takes a throw to his right over the stumps (events.take) and sweeps the gloves down onto the bails (events.break, 0.13 s later), then up.",
+      "events": {
+        "take": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            -0.2999,
+            0.5001,
+            0.2805
+          ],
+          "hand_L_gltf": [
+            -0.1702,
+            0.4995,
+            0.2498
+          ]
+        },
+        "break": {
+          "frame": 13,
+          "time": 0.43333,
+          "hand_R_gltf": [
+            -0.0699,
+            0.2724,
+            0.3386
+          ],
+          "hand_L_gltf": [
+            0.0673,
+            0.2718,
+            0.3429
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 65.7,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 83.2,
+        "grip_err_max_cm": 4.0,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 19.9,
+        "reach_max": 1.133,
+        "wrist_want_over_max": 22.7,
+        "clamped_frames": 1,
+        "knee_max": 144.0,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "bowler_take_break_L": {
+      "frames": 26,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "The bowler takes a throw to his left over the stumps (events.take) and sweeps the gloves down onto the bails (events.break, 0.13 s later), then up.",
+      "events": {
+        "take": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            0.1356,
+            0.6744,
+            0.2522
+          ],
+          "hand_L_gltf": [
+            0.3121,
+            0.6674,
+            0.2775
+          ]
+        },
+        "break": {
+          "frame": 13,
+          "time": 0.43333,
+          "hand_R_gltf": [
+            -0.0596,
+            0.4003,
+            0.3603
+          ],
+          "hand_L_gltf": [
+            0.0479,
+            0.4182,
+            0.3907
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 59.2,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 6.1,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 20.9,
+        "reach_max": 1.203,
+        "wrist_want_over_max": 25.9,
+        "clamped_frames": 2,
+        "knee_max": 109.2,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "bowler_take_break_R": {
+      "frames": 26,
+      "loop": false,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "The bowler takes a throw to his right over the stumps (events.take) and sweeps the gloves down onto the bails (events.break, 0.13 s later), then up.",
+      "events": {
+        "take": {
+          "frame": 9,
+          "time": 0.3,
+          "hand_R_gltf": [
+            -0.2995,
+            0.66,
+            0.2803
+          ],
+          "hand_L_gltf": [
+            -0.1486,
+            0.6644,
+            0.2404
+          ]
+        },
+        "break": {
+          "frame": 13,
+          "time": 0.43333,
+          "hand_R_gltf": [
+            -0.0595,
+            0.4003,
+            0.36
+          ],
+          "hand_L_gltf": [
+            0.0479,
+            0.4182,
+            0.3907
+          ]
+        }
+      },
+      "metrics": {
+        "wrist_flex_max": 69.9,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 3.5,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 22.6,
+        "reach_max": 0.991,
+        "wrist_want_over_max": 25.9,
+        "clamped_frames": 2,
+        "knee_max": 109.2,
+        "foot_err_max_cm": 0.0
+      }
+    },
+    "field_watch": {
+      "frames": 72,
+      "loop": true,
+      "face": "focus",
+      "sport": "cricket",
+      "prop": "none",
+      "notes": "Watching the play: a relaxed stand, the head and then the body turn with the ball, left and back.",
+      "metrics": {
+        "wrist_flex_max": 41.6,
+        "wrist_dev_max": 30.0,
+        "forearm_twist_max": 85.0,
+        "grip_err_max_cm": 2.9,
+        "left_paw_err_max_cm": 0.0,
+        "left_wrist_flex_max": 9.9,
+        "reach_max": 1.083,
+        "wrist_want_over_max": 23.4,
+        "clamped_frames": 5,
+        "knee_max": 66.2,
+        "foot_err_max_cm": 0.0
+      }
     }
   },
   "sockets": {
