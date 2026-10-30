@@ -93,7 +93,7 @@ export function makeRabbit(scene, kind, opts = {}) {
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of src.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  const R = { far: !!opts.far, kind, holder, upright, furMeshes: meshes.fur || [], root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
+  const R = { far: !!opts.far, kind, holder, upright, furMeshes: meshes.fur || [], root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta, { bodyGuardAlways: kind === 'scout' || kind === 'partner' }), face, /* the batters: never a paw in the belly (art/scout runtime body guard) */ socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
   if (opts.build) setRabbitLook(R, { build: opts.build });
   (window.__rigs = window.__rigs || []).push(R); // for the clip census probe
   return R;
