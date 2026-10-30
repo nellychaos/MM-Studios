@@ -377,3 +377,47 @@ Steps 1-3 do not depend on running and can start at once. Step 4 waits for the i
 4. One sim version bump with batting and running (recommended), and the ranked replays of the old sim stop verifying.
 5. Ask the Scout model session for the clips in 2.9.
 6. May steps 1-3 of 2.13 start before the interface is agreed?
+
+## Phase 3: build
+
+Nelson said yes to all six decisions in 2.14 on 2026-10-30. Steps 1-3 of 2.13 are built (sim v31, `FIELDING_SIM.md`). Step 4 (the live
+throw) waits for the interface with `running-feel`; step 5 follows.
+
+### 3.1 Steps 1-3: what changed
+
+- `sim.js`, `config.js` (`body`, `gather`, `catching.groundDiveR`, `footFirstS`): the fielder's body, the cut-off chase with a re-plan every
+  0.1 s and no switch to the ball, ground dive stops, the roles at the hit (keeper and bowler to the stumps, a backer per end, the rest
+  set or a short walk), the gather kinds with their release times, backers timed with their bodies.
+- `src/fieldplan.js`: the gather kind and its release time come from the sim (`result.gather`); the old "dive becomes a pick-up when a
+  run is called" rule is gone, since the sim's release time now matches the clip.
+- `src/fielders.js`: the drawn heading is the sim body's heading; the pick-up clip runs to the sim's release time; the other fielders
+  follow their sim bodies during the play; after the play a second chaser brakes to a stop instead of running to the gather spot.
+- Lock changes made (2.11, Nelson's yes): `test.js` clustering counts the chaser and the cover; fielders not in the play stay within
+  1.8 m; at most one backer per end; a backer is the hit's backer for its end or a preset name.
+
+### 3.2 The numbers after steps 1-3 (lab, the same 3,250 balls; drawn: 11 balls)
+
+| Measure | Phase 1 | Now | Target (2.12) |
+|---|---|---|---|
+| Ground chases that turn more than 90 deg late | 36% | 0% | under 2% |
+| Path / straight line, ground chases | 1.28 | 1.00 | under 1.1 |
+| Speed 0.1 s after the start | 6.7 m/s (instant) | 1.1 m/s | about 1 m/s |
+| Reaction, median | 0.19 s, all the same | 0.28 s (by position, +-0.03) | 0.25-0.35 s |
+| Turn rate of each run's maximum, p50 / p95 | 5,577 / 21,379 deg/s | 87 / 516 deg/s (516 = the plant turn below 2.5 m/s) | |
+| Drawn side-steps / backward runs | 9% / 1% of run frames | 0% / 0% | under 2% |
+| Drawn body against the direction of travel, p90 | 43 deg | 0.3 deg | |
+| Drawn turn rate p95 | 627 deg/s | 238 deg/s (plant turns) | under 150 at a run |
+| Keeper at his stumps before a throw to his end | 4.5 m short (median) | 505 of 508 | 95% |
+| Backer in place, throws over 20 m | 42% (all throws) | 306 of 316 (97%) | 85% |
+| Drawn release against the sim's release | up to 1.3 s apart | the same (0 called throws more than 0.5 s apart) | the same tick |
+| Other fielders moving more than 1 m | 9 | 5 (2 are the backers) | 4 or fewer |
+| Gather kinds | pick-up, dive, slide by rules in the renderer | set 875, dive 552, flick 257, keeper 87, turn 87, attack 75, slide 13, barrier 3 | |
+
+Still open:
+- The drawn throw is still a sine hump at constant speed (2.0x a ballistic arc): step 4 makes it the sim's ball.
+- Dive stops are 28% of ground gathers. The fielders are now as slow over 5 m as real cricketers, so more balls are reached only with a
+  dive. To check in the tier retune.
+- The long barrier is rare (3): it needs the fielder set before a hard ball with no run on; most hard balls are reached late. To tune.
+- Ground balls are gathered later (median 2.5 s after the hit, was 1.9 s): more runs per ball. The tier rates and the Daily difficulty
+  move; the retune is step 5, after running's changes land, because no-call auto-runs go away.
+- The bowler is a sim body (`S.bowler`) but the drawn bowler does not follow it yet (step 5).

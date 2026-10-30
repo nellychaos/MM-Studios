@@ -79,17 +79,22 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
   const ev2 = (s, kind, foot, ax, ay, sp, loft) => { const ct = Sim.crossTick(C, s, kind, foot), rel = Math.round(ct.tick - Sim.swingDur(C, sp) * C.hz);
     return [{ tick: 0, type: 'foot', v: foot }, { tick: 0, type: 'shift', v: ct.ball.x - C.batX - ax * (foot === 'back' ? C.horiz.reach : C.vert.reach) }, { tick: rel, type: 'swing', ax, ay, speed: sp, loft }]; };
   const SHOTS = [['front', 0.1, -1, 0.9, 0], ['front', 0.6, -0.8, 0.85, 0], ['front', -0.7, -0.6, 0.9, 0.6], ['back', -1, -0.2, 0.95, 0], ['front', 0.05, -1, 1, 1], ['front', 0.3, -1, 0.6, 0.4], ['back', 1, -0.1, 0.9, 0.3], ['front', 0, -1, 0.1, 0]];
-  let plays = 0, over = 0, maxMovers = 0, multiChase = 0, multiBackup = 0, caught = 0, drops = 0; const types = {}, h = crypto.createHash('md5');
+  let plays = 0, over = 0, maxMovers = 0, multiChase = 0, multiBackup = 0, multiBacker = 0, walkers = 0, caught = 0, drops = 0; const types = {}, h = crypto.createHash('md5');
   for (const kind of ['quick', 'offspin', 'machine', 'legspin']) for (let s = 1; s <= 120; s++) for (const [foot, ax, ay, sp, loft] of SHOTS) {
     const S = Sim.run(C, s, kind, ev2(s, kind, foot, ax, ay, sp, loft)); h.update(JSON.stringify([S.result, S.tick])); if (!S.hit) continue; plays++;
     // "moved toward the ball": net displacement > 3 m with a positive component toward where the ball ended up
-    const m = S.fielders.filter(f => { if (f.role === 'stumps') return false; /* v25: keeper standing back runs up to the stumps */ if (S.drop && S.fielders[S.drop.fielder] === f) return false; if (f.role === 'adjust' && (S.misfields || []).length) return false; /* 2026-10-23: the catcher who dropped it, or a chaser stopped by a misfield, ran before the re-plan */ const dx = f.x - f.x0, dy = f.y - f.y0; return Math.hypot(dx, dy) > 3 && dx * (S.ball.x - f.x0) + dy * (S.ball.y - f.y0) > 0; }).length;
+    // v31 (FIELDING.md 2.11, Nelson 2026-10-30): the limit counts the chaser and the cover only; the keeper, the backers run to the stumps
+    // (backing up), and a fielder not in the play never walks more than holdStep from his mark
+    if (!S.drop && !(S.misfields || []).length) for (const f of S.fielders) if ((f.role === 'adjust' || f.role === 'set') && Math.hypot(f.x - f.x0, f.y - f.y0) > C.catching.holdStep + 0.05) walkers++; // not after a re-plan (a drop or a misfield): a stood-down runner had already run
+    if (S.fielders.filter(f => f.role === 'backer' && f.end === 0).length > 1 || S.fielders.filter(f => f.role === 'backer' && f.end === 1).length > 1) multiBacker++;
+    const m = S.fielders.filter(f => { if (f.role !== 'chase' && f.role !== 'backup') return false; /* v25: keeper standing back runs up to the stumps */ if (S.drop && S.fielders[S.drop.fielder] === f) return false; if (f.role === 'adjust' && (S.misfields || []).length) return false; /* 2026-10-23: the catcher who dropped it, or a chaser stopped by a misfield, ran before the re-plan */ const dx = f.x - f.x0, dy = f.y - f.y0; return Math.hypot(dx, dy) > 3 && dx * (S.ball.x - f.x0) + dy * (S.ball.y - f.y0) > 0; }).length;
     if (m > 2) over++; maxMovers = Math.max(maxMovers, m);
     if (S.fielders.filter(f => f.role === 'chase').length > 1) multiChase++; if (S.fielders.filter(f => f.role === 'backup').length > 1) multiBackup++;
     if (S.result.catchType) { caught++; types[S.result.catchType] = (types[S.result.catchType] || 0) + 1; } drops += (S.catches || []).filter(c => c.dropped).length;
   }
-  ok(over === 0 && maxMovers <= 2, `no clustering: ≤2 fielders move >3 m toward the ball on all ${plays} plays (max ${maxMovers})`);
-  ok(multiChase === 0 && multiBackup === 0, 'exactly one primary chaser, at most one backup');
+  ok(over === 0 && maxMovers <= 2, `no clustering: ≤2 of the chaser and the cover move >3 m toward the ball on all ${plays} plays (max ${maxMovers})`);
+  ok(walkers === 0, `fielders not in the play stay within ${C.catching.holdStep} m of their marks (${walkers} walked further)`);
+  ok(multiChase === 0 && multiBackup === 0 && multiBacker === 0, 'exactly one primary chaser, at most one cover, at most one backer per end');
   ok(caught > 50 && Object.keys(types).length >= 3 && drops > 10, `aerial catches happen (${caught} caught: ${JSON.stringify(types)}; ${drops} drops)`);
   // v23: fold the leg-side horizontal (pull/hook) contact plane into the fingerprint — planeDist's legFwd branch + full plays on that path
   let pullPlays = 0, legH = 0; for (const kind of ['quick', 'machine']) for (let s = 1; s <= 60; s++) for (const [ax, ay, sp, loft] of [[-1, 0, 0.95, 0], [-0.9, 0.2, 0.9, 0.3], [-0.8, 0.4, 1, 0.8]]) {
@@ -355,7 +360,7 @@ console.log('\n-- v19 fielding errors --');
       const ev = call ? id.evs.concat([{ tick: id.ct.tick + 1, type: 'run', call: 'go' }]) : id.evs; const S = Sim.run(C, s, kind, ev); if (!S.hit) continue; o.plays++;
       for (const m of S.misfields || []) { o.mf[m.kind] = (o.mf[m.kind] || 0) + 1; o.mfN++; }
       for (const c of S.catches || []) o.catches.push(c);
-      const P = S.result.runPlan; if (P && P.throwErr) { o.throws[P.throwErr.kind] = (o.throws[P.throwErr.kind] || 0) + 1; if (P.backer) { o.backer++; const FB = C.fieldSets || C.fieldErr, L = P.throwEnd === 0 ? FB.backersKeeperEnd : FB.backersBowlerEnd; /* v25 preset names */ if (!L.includes(P.backer.name)) o.backerOk = false; } if (P.helper) o.helper++; if (P.backer) { o.inPlace = (o.inPlace || 0) + (P.backer.inPlace ? 1 : 0); o.bn = o.bn || {}; o.bn[P.backer.name + (P.backer.inPlace ? '' : '(late)')] = (o.bn[P.backer.name + (P.backer.inPlace ? '' : '(late)')] || 0) + 1; } }
+      const P = S.result.runPlan; if (P && P.throwErr) { o.throws[P.throwErr.kind] = (o.throws[P.throwErr.kind] || 0) + 1; if (P.backer) { o.backer++; const FB = C.fieldSets || C.fieldErr, L = P.throwEnd === 0 ? FB.backersKeeperEnd : FB.backersBowlerEnd, G = P.backer.i >= 0 ? S.fielders[P.backer.i] : null; /* v31: the backer the hit sent to this end, else the v25 preset names */ if (!(G && G.role === 'backer' && G.end === P.throwEnd) && !L.includes(P.backer.name)) o.backerOk = false; } if (P.helper) o.helper++; if (P.backer) { o.inPlace = (o.inPlace || 0) + (P.backer.inPlace ? 1 : 0); o.bn = o.bn || {}; o.bn[P.backer.name + (P.backer.inPlace ? '' : '(late)')] = (o.bn[P.backer.name + (P.backer.inPlace ? '' : '(late)')] || 0) + 1; } }
       if (S.result.overthrow) { o.ot.push(S.result); if (S.result.overthrow.boundary) o.boundaryOT.push(S.result); }
       if (s < 12) { const S2 = Sim.run(C, s, kind, ev); if (JSON.stringify([S.result, S.misfields, S.catches]) !== JSON.stringify([S2.result, S2.misfields, S2.catches])) o.det = false; } }
     return o; };

@@ -89,3 +89,22 @@ Fingerprint after the v19 retune: `433994a6d3b9231ce6d2f47a0a2714a1`.
 - Tier "drift" (Int 1.54/7.8%, Adv 1.13) was sample size: `qa_tiers.js --rollup` defaults to N=400; at the documented N=1000 the v21 sim reproduced 1.61/6.7, 1.21/9.8 exactly.
 - Retune after the plane move: `fieldErr.tierK.intermediate` 1.2 → 1.6. N=1000: Beg 2.05/3.4%, Int 1.64/6.4%, Adv 1.22/9.8%, Elite 0.99/15.6%.
 - Fingerprint: `f0ba9c6f4945c85a24eeee9a84844de3` (was 5d97e8ff…).
+
+## v31 the fielder's body, the cut-off chase, roles at the hit, gather kinds (FIELDING.md phase 3, steps 1-3; Nelson 2026-10-30)
+- **Body** (`config.body`, `bodyOf / bodyReach / bodyStep / bodyTime`): reaction by kind (close 0.12, keeper 0.10, ring 0.25, deep 0.30 s,
+  +-0.03 seeded), an exponential start (tau 0.85 s) to vmax by kind (ring 8.0, deep 8.6, keeper 7.0, close 7.2 m/s, times the tier's
+  fielderSpeed / 6.7), braking 7 m/s2, turn rate 6 / v rad/s at speed, a plant turn under 2.5 m/s. Each fielder has `F.h` and `F.spd`.
+- **Chase**: `interceptFor` uses the body; the chaser re-plans every 0.1 s and in the last 1.5 m steps across onto the ball's line. The
+  old switch to "ball + velocity x 1.4 s" within 6 m is gone. A ground dive stop (`groundDiveR` 2.0 m) only when he cannot take it on his
+  feet within `footFirstS` 0.4 s; a dive goes sideways from the ready stance (no turn first).
+- **Roles at the hit** (`assignField`): chaser, cover (`backup`), the keeper sprints to his stumps, the bowler (`S.bowler`, not in
+  `S.fielders`) to his when the ball goes in front of square, a `backer` per end (`F.end`) behind the stumps on the line from the gather
+  point (within 30 m), `adjust` (a walk of up to 1.8 m) for fielders within 20 m of the ball's path, `set` for the rest.
+- **Gather kinds** (`gatherKind`, `config.gather`): flick 0.35, attack 0.55, set 0.75, barrier 1.25, turn 1.0, keeper 0.3, dive 1.89,
+  slide 1.81 s gather to release (+0.2 s crow-hop over 30 m); misfield factor by kind. `result.gather` and `runPlan.gather/releaseS`.
+  `fieldplan.js` takes the kind and the time from the sim; `fielders.js` runs the pick-up clip to the sim's release time.
+- **Throw backer**: the backer the hit sent to that end first, every candidate timed with his body (`bodyTime`).
+- Lock changes (FIELDING.md 2.11, Nelson's yes): the clustering limit counts the chaser and the cover; fielders not in the play stay
+  within 1.8 m; at most one backer per end; a backer is the hit's backer for that end or a preset name.
+- Fingerprint (test.js): `5e32fc9a9f2e269583089f68db9c4417`. Every ranked replay recorded on the old sim stops verifying; the
+  release bumps it together with batting and running.

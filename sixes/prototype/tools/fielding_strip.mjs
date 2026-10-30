@@ -9,9 +9,9 @@ const require = createRequire(import.meta.url), C0 = require('../config.js'), Si
 const [out, g, bw, seed, foot, ax, ay, sp, loft, off, call, label] = process.argv.slice(2), C = Sim.applyVenue(C0, g);
 const ct = Sim.crossTick(C, +seed, bw, foot), rel = Math.round(ct.tick - Sim.swingDur(C, +sp) * C.hz + +off / 1000 * C.hz);
 const evs = [{ tick: 0, type: 'foot', v: foot }, { tick: 0, type: 'shift', v: ct.ball.x - C.batX - +ax * (foot === 'back' ? C.horiz.reach : C.vert.reach) }, { tick: rel, type: 'swing', ax: +ax, ay: +ay, speed: +sp, loft: +loft }];
-const S = Sim.create(C, +seed, bw); let k = 0, prim = -1, sec = -1; const rec = [];
+const S = Sim.create(C, +seed, bw); let k = 0, prim = -1, sec = -1, P0 = null; const rec = [];
 while (S.phase !== 'done') { while (k < evs.length && evs[k].tick <= S.tick) Sim.input(S, evs[k++]); if (S.hit && call === '1' && S.tick === S.hit.tick + Math.round(0.25 * C.hz)) Sim.input(S, { type: 'run', call: 'go' });
-  Sim.step(S); if (S.hit && prim < 0) { prim = S.fielders.findIndex(f => f.role === 'chase'); sec = S.fielders.findIndex(f => f.role === 'backup'); }
+  Sim.step(S); if (S.hit && prim < 0) { prim = S.fielders.findIndex(f => f.role === 'chase'); sec = S.fielders.findIndex(f => f.role === 'backup'); P0 = { ...S.fielders[prim] }; }
   if (S.hit) rec.push({ t: (S.tick - S.hit.tick) / C.hz, b: [S.ball.x, S.ball.y, S.ball.z], f: S.fielders.map(f => [f.x, f.y]) }); }
 // the box: everything that moved, plus 6 m
 const pts = [...rec.map(q => q.b), ...rec.flatMap(q => q.f.filter((p, i) => i === prim || i === sec || Math.hypot(p[0] - S.fielders[i].x0, p[1] - S.fielders[i].y0) > 2.5)), [0, C.stumpsY], [0, -C.stumpsY]]; const rp = S.result.runPlan; if (rp && rp.backer) pts.push(rp.backer.to, rp.backer.from);
@@ -31,13 +31,13 @@ for (let t = 0; t <= rec[rec.length - 1].t + 1e-9; t += 0.25) { const q = tAt(t)
   if (prim >= 0) { svg += dot(q.f[prim], 3.2, '#d63b2b'); svg += `<line x1="${X(q.b[0])}" y1="${Y(q.b[1])}" x2="${X(q.f[prim][0])}" y2="${Y(q.f[prim][1])}" stroke="#d63b2b" stroke-opacity="0.18"/>`; } }
 if (prim >= 0) { svg += poly(rec.map(q => q.f[prim]), '#d63b2b', 2.6);
   // the best cut-off for the sim's own speed and reaction: the first point on the ball's path he can reach before it
-  const F0 = rec[0].f[prim], react = S.fielders[prim].close ? C.keeperReact : C.fielderReact; const best = rec.find(q => q.b[2] < C.fieldZ && Math.hypot(q.b[0] - F0[0], q.b[1] - F0[1]) - C.reach * 0.7 <= C.fielderSpeed * Math.max(0, q.t - react));
+  const F0 = rec[0].f[prim], react = S.fielders[prim].close ? C.keeperReact : C.fielderReact; const best = rec.find(q => q.b[2] < C.fieldZ && Math.hypot(q.b[0] - F0[0], q.b[1] - F0[1]) - C.reach * 0.7 <= (Sim.bodyReach && P0 && P0.vmax ? Sim.bodyReach(C, P0, q.b[0], q.b[1], q.t) : C.fielderSpeed * Math.max(0, q.t - react))); // v31: his body (reaction, start, turn)
   if (best) { svg += `<path d="M${+X(best.b[0]) - 7},${+Y(best.b[1]) - 7}l14,14m0,-14l-14,14" stroke="#1a9a3a" stroke-width="3"/>` + txt(best.b, 'best cut-off ' + best.t.toFixed(2) + 's', '#1a9a3a', 8, 14, 11); } }
 const fin = rec[rec.length - 1]; svg += dot(fin.b, 6, 'none', 'stroke="#000" stroke-width="2"') + txt(fin.b, 'end ' + fin.t.toFixed(2) + 's', '#000', 8, 4, 11);
 if (rp) { const end = rp.throwEnd === 0 ? [0, C.stumpsY] : [0, -C.stumpsY], ti = S.fielders.findIndex(f => f.n === rp.fielder); rp.throwFrom = ti >= 0 ? fin.f[ti] : fin.b; svg += `<line x1="${X(rp.throwFrom[0])}" y1="${Y(rp.throwFrom[1])}" x2="${X(end[0])}" y2="${Y(end[1])}" stroke="#7a2bd6" stroke-width="2" stroke-dasharray="2,3"/>`;
   if (rp.backer) { svg += `<line x1="${X(rp.backer.from[0])}" y1="${Y(rp.backer.from[1])}" x2="${X(rp.backer.to[0])}" y2="${Y(rp.backer.to[1])}" stroke="#7a2bd6" stroke-width="1.5"/>` + dot(rp.backer.to, 4, '#7a2bd6') + txt(rp.backer.to, 'backer ' + rp.backer.name + (rp.backer.inPlace ? '' : ' (late)'), '#7a2bd6', 6, 12, 10); } }
 const head = `${label || ''} ${g} ${bw} seed ${seed}: ${S.debug.shot}, ${S.debug.exitSpeed} m/s, ${S.result.how}`.trim();
 svg += `<text x="10" y="${H + 24}" font-size="14" font-family="Helvetica" fill="#111">${head.replace(/&/g, '&amp;')}</text>`;
-svg += `<text x="10" y="${H + 46}" font-size="11" font-family="Helvetica" fill="#444">blue: ball (dot each 0.25 s); red: the primary (dot each 0.25 s, faint line to the ball at the same moment); orange: the secondary; grey: the others; green x: best cut-off for his own speed</text>`;
+svg += `<text x="10" y="${H + 46}" font-size="11" font-family="Helvetica" fill="#444">blue: ball (dot each 0.25 s); red: the primary (dot each 0.25 s, faint line to the ball at the same moment); orange: the secondary; grey: the others; green x: best cut-off for his own body</text>`;
 svg += `<text x="10" y="${H + 62}" font-size="11" font-family="Helvetica" fill="#444">purple: the throw and the backer-up's run. The bowler is at the top, the off side on the right.</text></svg>`;
 writeFileSync(out, svg); console.log('wrote', out, head);

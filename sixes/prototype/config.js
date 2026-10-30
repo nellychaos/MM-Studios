@@ -142,8 +142,19 @@
       After the hit: drag less the lift of backspin, set so a 33.5 m/s hit at 35 degrees carries 80 m (power hitting, McErlain-Naylor 2021). The Grok build had 0.004 after and none before */ groundE: 0.35, rollDecel: 4.0,
     // fielding
     fielderSpeed: 6.7, fielderReact: 0.2, keeperReact: 0.08, reach: 1.4, catchZ: [0.15, 2.6], fieldZ: 1.0,
+    // v31 the fielder's body (FIELDING.md 2.2): reaction by position kind (+- jitter, seeded), an exponential start to his top speed (tau,
+    // fitted to Weldon et al. 2021: 5 m 1.09 s, 10 m 1.84 s, 20 m 3.13 s), a braking limit, a turn rate a_lat / v at speed and a plant turn
+    // below plantV. vmax scales with the tier's fielderSpeed (refSpeed = the old 6.7). The chase re-plans every replanS; in the last lineM
+    // metres he only steps across onto the ball's line. Roles at the hit (2.5): backers within backerMaxRun, walkers within walkNearM
+    body: { react: { close: 0.12, keeper: 0.1, ring: 0.25, deep: 0.3 }, jitter: 0.03, tau: 0.85, vmax: { close: 7.2, keeper: 7.0, ring: 8.0, deep: 8.6 }, refSpeed: 6.7,
+      decel: 7, aLat: 6, plantV: 2.5, plantW: 9, planErr: 0.9, walk: 1.6, replanS: 0.1, lineM: 1.5, attackV: 4, backerMaxRun: 30, backDist: 9, walkNearM: 20,
+      bowler: { x: 0.6, react: 0.3, vmax: 7.0 } },
+    // v31 the gather kinds (FIELDING.md 2.4): gather -> release, seconds; dive and slide keep the drawn get-up clips' timing until the
+    // throw-from-the-knees and slide-throw clips land; a crow-hop adds crowHopS on throws over crowHopM; mf = misfield chance factor
+    gather: { flick: 0.35, attack: 0.55, set: 0.75, barrier: 1.25, dive: 1.89, slide: 1.81, turn: 1.0, keeper: 0.3, crowHopM: 30, crowHopS: 0.2, flickM: 12, attackBallV: 9, barrierBallV: 14,
+      mf: { flick: 1.3, attack: 1.3, set: 1, barrier: 0.5, dive: 1.1, slide: 1, turn: 1.2, keeper: 1 } },
     // aerial catching (v13): envelope per catch type + deterministic drop chance (hash of seed, tick, fielder)
-    catching: { minZ: 0.1, standZ: 2.2, highZ: 2.85, diveZ: 1.6, standR: 0.85, highR: 0.6, comfortZ: 1.5, diveR: 2.4, diveWind: 0.12, keeperReachMul: 1.15, ropeBand: 8, highTakeZ: 1.85, runSpeed: 2.5, runWindow: 0.45,
+    catching: { minZ: 0.1, standZ: 2.2, highZ: 2.85, diveZ: 1.6, standR: 0.85, highR: 0.6, comfortZ: 1.5, diveR: 2.4, groundDiveR: 2.0, footFirstS: 0.4, diveWind: 0.12, keeperReachMul: 1.15, ropeBand: 8, highTakeZ: 1.85, runSpeed: 2.5, runWindow: 0.45,
       base: { standing: 0.03, running: 0.08, high: 0.1, diving: 0.28, boundary: 0.16, keeper: 0.035 }, reachDrop: 0.28, paceDrop: 0.014, paceFree: 14, heightDrop: 0.15, pMin: 0.02, pMax: 0.8, spill: 0.12,
       backupSpeed: 12, backupGap: 9, backupMaxRun: 26, holdStep: 1.8, holdSpeed: 1.6, keeperStumpsGap: 0.5 },
     // pad / LBW / crease (metres). RHB: −x = leg side

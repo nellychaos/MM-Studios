@@ -83,18 +83,18 @@ function analyse(C, g, bw, seed, S, P, call) {
         return Math.round(ang(h, Math.atan2(rec[k].b[1] - b[1], rec[k].b[0] - b[0]))); })() }; }
   // the gather and the throw (the renderer's plan, made after the call)
   const pl = P.plan, rp = R.runPlan;
-  if (pl) { const relVis = { pickup: 0.1 + 0.74 - 0.22, diveStop: 1.85 + 0.44 - 0.40, slideStop: 1.85 + 0.44 - 0.48 }[pl.kind];
+  if (pl) { const relVis = { pickup: pl.releaseS || 0.1 + 0.74 - 0.22, diveStop: 1.85 + 0.44 - 0.40, slideStop: 1.85 + 0.44 - 0.48 }[pl.kind]; // fielders.js: the pickup clip runs at the sim's release time (v31)
     const ballSp = rec[rec.length - 1].b[3], fin = rec[rec.length - 1];
     const aF = actor >= 0 ? fin.f[actor] : null, aPrev = actor >= 0 && rec.length > 3 ? rec[rec.length - 4].f[actor] : null, aSp = aF && aPrev ? Math.hypot(aF[0] - aPrev[0], aF[1] - aPrev[1]) / (fin.t - rec[rec.length - 4].t) : null;
     out.gather = { kind: pl.kind, catchType: R.catchType || null, ballSpeed: r2(ballSp), ballZ: r2(fin.b[2]), fielderSpeed: r2(aSp), drop: !!S.drop, misfield: (S.misfields || []).map(q => q.kind) };
     if (pl.throwTo && !/CAUGHT/.test(how) && actor >= 0) { const thrD = Math.hypot(pl.ball[0] - pl.throwTo[0], pl.ball[1] - pl.throwTo[1]), vis = pl.throwSpeed || C.throwSpeed, tFl = thrD / vis;
-      out.thr = { dist: r2(thrD), simRelS: rp ? C.throwReleaseS : null, visRelS: relVis != null ? r2(relVis) : null, relGapS: rp && relVis != null ? r2(relVis - C.throwReleaseS) : null,
+      out.thr = { dist: r2(thrD), simRelS: rp ? (rp.releaseS ?? C.throwReleaseS) : null, gatherKind: R.gather ? R.gather.kind : null, visRelS: relVis != null ? r2(relVis) : null, relGapS: rp && relVis != null ? r2(relVis - (rp.releaseS ?? C.throwReleaseS)) : null,
         simSpeed: C.throwSpeed, visSpeed: r2(vis), shy: !!pl.shy, end: rp ? (rp.throwEnd === 0 ? 'keeper' : 'bowler') : (pl.throwTo[1] > 0 ? 'keeper' : 'bowler'),
         nearestEnd: Math.hypot(pl.ball[0], pl.ball[1] - C.stumpsY) <= Math.hypot(pl.ball[0], pl.ball[1] + C.stumpsY) ? 'keeper' : 'bowler', reason: rp ? (rp.throwErr && rp.throwErr.target) : 'no call (auto-judged)',
         risk: rp && rp.throwErr && rp.throwErr.risk || null, kindErr: rp && rp.throwErr ? rp.throwErr.kind : null, sigma: rp && rp.throwErr ? rp.throwErr.sigma : null, off: rp && rp.throwErr ? rp.throwErr.off : null,
         flightS: r2(tFl), visArcM: r2(pl.shy ? Math.min(4, thrD * 0.06) : Math.min(6, thrD * 0.1)), physArcM: r2(9.81 * tFl * tFl / 8),
         backer: rp && rp.backer ? { n: rp.backer.name, dist: r2(Math.hypot(rp.backer.to[0] - rp.backer.from[0], rp.backer.to[1] - rp.backer.from[1])), t: rp.backer.t, inPlace: rp.backer.inPlace } : null,
-        helper: rp && rp.helper ? rp.helper.name : null, overthrow: R.overthrow ? (R.overthrow.boundary ? 4 : R.overthrow.extra) : null, runOut: !!R.runOut }; } }
+        helper: rp && rp.helper ? rp.helper.name : null, keeperIn: rp && rp.throwEnd === 0 && Sim.bodyTime ? Sim.bodyTime(C, S.fielders[0], S.fielders[0].tx, S.fielders[0].ty) <= rp.throwT : null, overthrow: R.overthrow ? (R.overthrow.boundary ? 4 : R.overthrow.extra) : null, runOut: !!R.runOut }; } }
   // everyone else: how far from his mark, what role, and how far toward the ball
   const fin = rec[rec.length - 1], others = [];
   for (let i = 0; i < nF; i++) { if (i === prim || i === actor) continue; const F = S.fielders[i], d = Math.hypot(fin.f[i][0] - F.x0, fin.f[i][1] - F.y0); others.push({ n: F.n, role: fin.r[i], moved: r2(d) }); }
@@ -108,11 +108,11 @@ const by = (f) => balls.reduce((a, b) => { const k = f(b); (a[k] = a[k] || []).p
 const line = (...c) => console.log(c.join(' | '));
 console.log(`fielding lab: ${balls.length} hit balls (${tried} played), grounds ${GROUNDS.join(', ')}, bowlers ${BOWLERS.join(', ')}`);
 console.log('\n## By category');
-line('cat', 'n', 'how (top)', 'end t med', 'turned >90 deg late share', 'react s med', 'vmax med', 'accel 0.1s med', 'turn max deg/s p50/p95', 'tortuosity med', 'pursuit share med', 'sim-best vs end s med', 'real-best t s med');
+line('cat', 'n', 'how (top)', 'end t med', 'turned >90 deg late share', 'react s med', 'vmax med', 'accel 0.1s med', 'turn max deg/s p50/p95', 'tortuosity med', 'pursuit share med');
 for (const [cat, L] of Object.entries(by(b => b.cat))) { const R = L.filter(b => b.run).map(b => b.run), hows = by.call(null, b => b.how.split(' (')[0]);
   const hc = L.reduce((a, b) => { const k = b.how.split(' (')[0]; a[k] = (a[k] || 0) + 1; return a; }, {}), top = Object.entries(hc).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => k + ' ' + v).join(', ');
   line(cat, L.length, top, med(R.map(r => r.endT)), r2(R.filter(r => r.reversalDeg > 90).length / Math.max(1, R.filter(r => r.reversalDeg != null).length)), med(R.map(r => r.react).filter(x => x != null)), med(R.map(r => r.vmax)), med(R.map(r => r.accel01).filter(x => x != null)), med(R.map(r => r.turnMaxDegS)) + '/' + pct(R.map(r => r.turnMaxDegS), 0.95),
-    med(R.map(r => r.tort).filter(x => x != null)), med(R.map(r => r.pursuitShare).filter(x => x != null)), med(R.filter(r => r.simBestT != null).map(r => r.endT - r.simBestT)), med(R.map(r => r.realBestT).filter(x => x != null))); }
+    med(R.map(r => r.tort).filter(x => x != null)), med(R.map(r => r.pursuitShare).filter(x => x != null))); }
 console.log('\n## Gather kinds (renderer plan)');
 const gk = balls.filter(b => b.gather).reduce((a, b) => { const k = b.gather.kind + (b.gather.catchType ? ':' + b.gather.catchType : ''); a[k] = (a[k] || 0) + 1; return a; }, {}); console.log(JSON.stringify(gk));
 { const G = balls.filter(b => b.gather && /pickup|diveStop|slideStop|keeperTake/.test(b.gather.kind)); line('ground gathers', G.length, 'ball speed at gather med', med(G.map(b => b.gather.ballSpeed)), 'fielder speed at gather med', med(G.map(b => b.gather.fielderSpeed).filter(x => x != null)),
@@ -120,10 +120,12 @@ const gk = balls.filter(b => b.gather).reduce((a, b) => { const k = b.gather.kin
 console.log('\n## Throws');
 const T = balls.filter(b => b.thr).map(b => b.thr); line('throws', T.length, 'shy', T.filter(t => t.shy).length, 'called', T.filter(t => t.simRelS != null).length);
 line('distance m p50/p90', med(T.map(t => t.dist)) + '/' + pct(T.map(t => t.dist), 0.9), 'sim speed', C0.throwSpeed, 'visual speed values', JSON.stringify([...new Set(T.map(t => t.visSpeed))]));
-line('gather->release sim', C0.throwReleaseS, 'visual by kind', JSON.stringify(by.call(null, () => 0) && T.reduce((a, t) => { a[t.visRelS] = (a[t.visRelS] || 0) + 1; return a; }, {})), 'gap > 0.5 s on called throws', T.filter(t => t.relGapS != null && t.relGapS > 0.5).length);
+line('gather kinds (sim)', JSON.stringify(T.reduce((a, t) => { if (t.gatherKind) a[t.gatherKind] = (a[t.gatherKind] || 0) + 1; return a; }, {})), 'gather->release sim p50', med(T.map(t => t.simRelS).filter(x => x != null)), 'visual by kind', JSON.stringify(by.call(null, () => 0) && T.reduce((a, t) => { a[t.visRelS] = (a[t.visRelS] || 0) + 1; return a; }, {})), 'gap > 0.5 s on called throws', T.filter(t => t.relGapS != null && t.relGapS > 0.5).length);
 line('end: keeper/bowler', T.filter(t => t.end === 'keeper').length + '/' + T.filter(t => t.end === 'bowler').length, 'not the nearest end', T.filter(t => t.end !== t.nearestEnd).length, 'reasons', JSON.stringify(T.reduce((a, t) => { a[t.reason] = (a[t.reason] || 0) + 1; return a; }, {})));
 line('accuracy sigma m p50/p90', med(T.map(t => t.sigma).filter(x => x != null)) + '/' + pct(T.map(t => t.sigma).filter(x => x != null), 0.9), 'kinds', JSON.stringify(T.reduce((a, t) => { if (t.kindErr) a[t.kindErr] = (a[t.kindErr] || 0) + 1; return a; }, {})));
 line('flight s p50', med(T.map(t => t.flightS)), 'drawn arc m p50', med(T.map(t => t.visArcM)), 'ballistic apex for that flight m p50', med(T.map(t => t.physArcM)), 'drawn/ballistic p50', med(T.map(t => t.visArcM / Math.max(0.01, t.physArcM))));
+const KI = T.filter(t => t.keeperIn != null); line('keeper at his stumps before a throw to his end arrives', KI.filter(t => t.keeperIn).length + '/' + KI.length);
+const B20 = T.filter(t => t.backer && t.dist > 20); line('backer in place, throws over 20 m', B20.filter(t => t.backer.inPlace).length + '/' + B20.length);
 const BK = T.filter(t => t.backer).map(t => t.backer); line('backer', BK.length, 'in place', BK.filter(b => b.inPlace).length, 'run m p50', med(BK.map(b => b.dist)), 'names', JSON.stringify(BK.reduce((a, b) => { a[b.n] = (a[b.n] || 0) + 1; return a; }, {})));
 console.log('\n## Everyone else (not the chaser or the gatherer)');
 const O = balls.map(b => b.others); line('moved > 1 m med/p90', med(O.map(o => o.movedOver1)) + '/' + pct(O.map(o => o.movedOver1), 0.9), 'moved > 3 m med/p90', med(O.map(o => o.movedOver3)) + '/' + pct(O.map(o => o.movedOver3), 0.9), 'max move m p50/p90', med(O.map(o => o.maxMoved)) + '/' + pct(O.map(o => o.maxMoved), 0.9));

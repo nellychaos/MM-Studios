@@ -35,10 +35,12 @@ export function planBall(Sim, S) {
     // v13: the sim decides the catch type (standing / running / diving / high / boundary / keeper)
     const CT = { keeper: 'keeperCatch', diving: 'diveCatch', running: 'runCatch', high: 'highCatch', boundary: 'boundaryCatch', standing: 'catch' };
     if (caught) plan.kind = r.catchType ? CT[r.catchType] || 'catch' : (Math.abs(lat) > 0.75 || B.z < 0.45) && actor > 1 ? 'diveCatch' : (actor === 0 ? 'keeperCatch' : 'catch');
+    else if (r.gather) { // v31 the sim picks the gather (FIELDING.md 2.4) and its release time; the drawn clip keeps to that time
+      const g = r.gather.kind; plan.gather = g; plan.releaseS = r.gather.releaseS;
+      plan.kind = g === 'dive' ? 'diveStop' : g === 'slide' ? 'slideStop' : g === 'keeper' && !(r.runPlan && r.runPlan.throwEnd === 1) ? 'keeperTake' : 'pickup'; }
     else if (dist0 > C.boundaryR - 9) plan.kind = 'slideStop';
     else if ((vh > 9 && Math.abs(lat) > 0.45) || (vh > 14 && Math.abs(lat) > 0.3)) plan.kind = 'diveStop';
     else plan.kind = actor === 0 && !(r.runPlan && r.runPlan.throwEnd === 1) ? 'keeperTake' : 'pickup'; // the keeper throws when the chance is at the bowler's end
-    if (r.runPlan && plan.kind === 'diveStop') plan.kind = 'pickup'; // v18: explicit running — the sim's throw is released 0.62 s after the gather (pick-up timing)
     const toKeeper = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6; // throw to the striker's end unless much closer to the bowler's
     plan.throwTo = (r.runPlan ? r.runPlan.throwEnd === 0 : toKeeper) ? [0, C.stumpsY - 0.4] : [0, -C.stumpsY + 0.4]; // v18: the sim picks the end in most danger
     // a shy at the stumps only on the sim's run-out chance (its throwErr.target 'stumps', a run-out, an overthrow); otherwise a return to
