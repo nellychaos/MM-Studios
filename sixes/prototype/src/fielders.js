@@ -366,6 +366,9 @@ const calmPaces = () => { const m = rigReady() && rigMeta().clips; return CALM_G
 function walkDist(t, T, D) { if (T <= 0 || D <= 0) return t > 0 ? D : 0; const tau = Math.min(WALK_EASE, T / 2), v = D / (T - tau), tt = clamp(t, 0, T);
   const up = u => v * (u / 2 - tau / (2 * Math.PI) * Math.sin(Math.PI * u / tau)); // the distance over the first u (s) of the ramp up
   return tt < tau ? up(tt) : tt <= T - tau ? v * tau / 2 + v * (tt - tau) : D - up(T - tt); }
+// v32 soft hands: on the sim's take the drawn ball goes from where the sim took it (at the stumps line) into the drawn paw over 0.12 s
+function softTake(S, hand, tNow) { const T = S.throwPlan, hz = S.C.hz; if (!T || T.takeTick == null || !T.takeAt) return hand; const u = (tNow - T.takeTick / hz) / 0.12;
+  if (u >= 1 || u < 0) return hand; const k = u * u * (3 - 2 * u), a = T.takeAt; return new THREE.Vector3(a[0], -a[1], a[2]).lerp(hand, k); } // sim (x, y, z) to three (x, -y, z), as t3
 const PICKUP_REL = 0.1 + THROW_T.release - ACTIONS.pickup.lead; // 0.62 s: the pickup_throw clip's own gather -> release
 // v31 the clip runs at the sim's release time for the gather kind: slowed or sped up from the gather to the release, its own pace after
 function warpPickup(ta, g) { const L = ACTIONS.pickup.lead; if (!g || ta <= L) return ta; return ta < L + g ? L + (ta - L) * PICKUP_REL / g : L + PICKUP_REL + (ta - L - g); }
@@ -565,7 +568,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       // the shadow follows the hips that are drawn: the rig's own (the old skeleton is no longer updated, so its hips stay at the pitch centre)
       if (f.shadow) { f.shadow.position.set(f.group.position.x, f.group.position.y, 0.02); const hipW = V(); ((f.rig && f.rig.bones.hips) || f.bones.hips).getWorldPosition(hipW); f.shadow.position.x = hipW.x; f.shadow.position.y = hipW.y; f.shadow.scale.setScalar(1 + (f.group.position.z > 0.05 ? 0.1 : 0)); }
       const liveHold = plan && plan.live && S.field && (S.field.state === 'held' || S.field.state === 'dead') && S.field.holder === i; // v32 the sim holds it: in his paws
-      if (liveHold) ballOverride = handWorld(f, 'R').lerp(handWorld(f, 'L'), 0.5);
+      if (liveHold) ballOverride = softTake(S, handWorld(f, 'R').lerp(handWorld(f, 'L'), 0.5), tNow);
       if (isActor && S.phase === 'done' && !(plan.live && plan.released) && (extra.holdBall || extra.throw)) {
         const hand = handWorld(f, 'R');
         if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, start = f.act.relPos || (f.act.relPos = hand.clone()), spd = plan.throwSpeed || C.throwSpeed;
@@ -592,7 +595,10 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     });
     // v32 the live ball: the bowler holds it at his stumps; the wicket at the striker's end comes down on the sim's tick (a direct hit
     // knocks it, a take breaks it)
-    if (plan && plan.live && S.field && (S.field.state === 'held' || S.field.state === 'dead') && S.field.holder === 'bowler') { const BW = window.__bowlerDir && window.__bowlerDir.f; if (BW && BW.group.visible) ballOverride = handWorld(BW, 'R'); }
+    if (plan && plan.live && S.field && (S.field.state === 'held' || S.field.state === 'dead') && S.field.holder === 'bowler') { const BW = window.__bowlerDir && window.__bowlerDir.f; if (BW && BW.group.visible) ballOverride = softTake(S, handWorld(BW, 'R'), tNow); }
+    // a direct hit that ends the ball (a run-out): the ball goes on off the stumps at the sim's deflected pace, never frozen on them
+    if (plan && plan.live && S.phase === 'done' && S.field && S.field.state === 'loose' && S.wicketDown && S.wicketDown.how === 'direct') { const B = S.ball, a = C.rollDecel, v = Math.hypot(B.vx, B.vy), t = Math.min(post, v / Math.max(0.1, a));
+      if (v > 0.05) { const d = v * t - 0.5 * a * t * t; ballOverride = t3(B.x + B.vx / v * d, B.y + B.vy / v * d, Math.max(C.ballR, B.z + B.vz * post - 4.9 * post * post)); } }
     if (plan && plan.live && plan.wicketDown && plan.wicketDown.end === 0 && tNow >= plan.wicketDown.tick / hz && plan.knockedS !== S) { plan.knockedS = S;
       const B = S.ball, direct = plan.wicketDown.how === 'direct'; if (window.__stumps && window.__stumps.knock) window.__stumps.knock(S, { x: 0.1, y: C.stumpsY, z: direct ? 0.4 : 0.7, vx: direct ? B.vx : 0.5, vy: direct ? B.vy : 1.5, vz: 0 }); } // sim velocities, as the shy knock below
     if (S.phase === 'done' && !S.hit && S.result && /^(LBW|NOT OUT)/.test(S.result.how || '')) { // off the pad: it drops and rolls a little toward the bowler, never hangs at the pad

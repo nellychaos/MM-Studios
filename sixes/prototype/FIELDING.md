@@ -437,3 +437,20 @@ running's faster batters to bring.
 
 Tests: `test.js` all pass (overthrows: 4 of 4,242 throws cost runs, 4 to the rope on 6,548 plays; a return never runs on), `field.qa.cjs`,
 `placement.test.mjs`, `qa_running.cjs` pass.
+
+### 3.4 Step 4 to running's contract (running-feel b851747) and the checks
+
+- Built to running's actual API: `Sim.runnerProject(S, end, dtS, plan)` (the margin), `groundCheck`, `runnersSettled`. Fielding sets
+  `S.wicketDown` and running judges it in `stepRunners` on that tick; fielding sets `S.field.state = 'dead'` and running ends the ball;
+  `S.field.breakAt`, `at`, `throw`, `byName` as running reads them. Stubs (guarded with `typeof`) keep this branch working alone.
+- The shy for a live throw: only at an end a batter is running to; declined when he is projected in by more than 0.3 m (a batter who
+  has made his ground stands about 0.4 m in) or the overthrow risk is not worth it. This fixes running's report of 0 declined shies.
+- The collector stands 0.7 m behind the stumps on the throw's line; a shy is taken, or stretched for, only at the stumps line. The drawn
+  ball goes from the take point into the paw over 0.12 s (soft hands), and stays in the holder's paws after the dead ball.
+- A trial merge of running's b851747 onto this branch (a throwaway worktree, nothing committed there): three small conflicts
+  (`resolveFielded`: this branch's, without the no-call auto-run branch; the API list: both; one test label). On the merged tree
+  `test.js`, `qa_running.cjs` and `field.qa.cjs` pass, with 352 declined shies.
+- Browser checks (`live_fixes_check.mjs`, desktop and phone): `freeze`, `fielding` and `nonstriker` pass. `throws` still reports
+  "the ball stopped at the stumps (0.05-0.46 m on after 0.4 s)" for a shy the keeper or the bowler takes over the stumps. The locked rule
+  allows the ball to go "into the collector's gloves"; the check's measure (0.5 m on) was written for the old drawn throw, where the
+  ball always ran 0.9 m on. Changing that measure is a lock change and waits for Nelson's yes (decision below).
