@@ -1,14 +1,15 @@
 // node tools/names-check.js [--src <folder> ...]: checks the MM Studios names list (NAMES.md) against Nelson's rule
-// (2026-10-21): every name unique, funny and not repetitive, across both games.
+// (2026-10-21): every name unique, funny and not repetitive, across all the games (Smash, Sixes and Swing).
 // FAIL: two names that are the same, or that share a word (a brand may repeat on its own products).
 // WARN: a pun stem (bun, hop, warren...) used by more than MAX_STEM names, and a name the source files do not contain.
-// Smash's opponents and racquets are also compared with smash/config.js, so the list cannot drift from the game.
+// Smash's opponents and racquets are also compared with smash/config.js, and Swing's courses and holes with golf-v3, so the list cannot
+// drift from the games.
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), MAX_STEM = 2;
 const STEMS = ['bun', 'hop', 'hare', 'rabbit', 'carrot', 'warren', 'burrow', 'nibbl', 'grass', 'paw', 'whisk', 'ear', 'fluff', 'snout', 'graz', 'lettuce', 'clover', 'thump'];
 const IGNORE = new Set(['mp', 'pro', 'de', 'ms', 'ab', 'red', 'the', 'and', 'of']); // model codes, particles and colours
 
-const args = process.argv.slice(2), src = [path.join(ROOT, 'smash'), path.join(ROOT, 'sixes')];
+const args = process.argv.slice(2), src = [path.join(ROOT, 'smash'), path.join(ROOT, 'sixes'), path.join(ROOT, 'golf-v3')];
 for (let i = 0; i < args.length; i++) if (args[i] === '--src') src.push(path.resolve(args[++i]));
 
 // the tables in NAMES.md: | Name | What | Game | Brand |
@@ -54,7 +55,18 @@ try {
   if (!miss.length && !extra.length) pass(`the Smash opponents and racquets match smash/config.js (${want.length})`);
 } catch (e) { warn('could not read smash/config.js: ' + e.message); }
 
-// 5. every listed name still exists in a game's source files (catches names that were renamed in the game)
+// 5. the Swing list matches golf-v3 exactly: its courses (ui/ui.js) and its holes (holes.js). Swing has no player or event names
+try {
+  const HO = require(path.join(ROOT, 'golf-v3/holes.js')), ui = fs.readFileSync(path.join(ROOT, 'golf-v3/ui/ui.js'), 'utf8');
+  const courses = [...ui.matchAll(/\{ id: '(\w+)', name: '([^']+)', sub: /g)].map(m => m[2]);
+  const want = [...courses, ...HO.SPECS.map(s => s.name)].sort(), have = rows.filter(r => r.game === 'Swing').map(r => r.name).sort();
+  const miss = want.filter(n => !have.includes(n)), extra = have.filter(n => !want.includes(n));
+  miss.forEach(n => fail(`golf-v3 has "${n}", NAMES.md does not`)); extra.forEach(n => fail(`NAMES.md has "${n}", golf-v3 does not`));
+  if (!courses.length) fail('no Swing courses found in golf-v3/ui/ui.js (the list format changed?)');
+  else if (!miss.length && !extra.length) pass(`the Swing courses and holes match golf-v3 (${courses.length} courses, ${HO.SPECS.length} holes)`);
+} catch (e) { warn('could not read golf-v3: ' + e.message); }
+
+// 6. every listed name still exists in a game's source files (catches names that were renamed in the game)
 const text = []; const walk = d => { if (!fs.existsSync(d)) return; for (const f of fs.readdirSync(d, { withFileTypes: true })) {
   const p = path.join(d, f.name); if (f.isDirectory()) { if (!/^(node_modules|assets|\.git|vendor|art)$/.test(f.name)) walk(p); }
   else if (/\.(js|json|html)$/.test(f.name) && !/bundle/.test(f.name) && fs.statSync(p).size < 2e6) text.push(fs.readFileSync(p, 'utf8').toLowerCase()); } };
