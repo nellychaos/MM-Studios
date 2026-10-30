@@ -34,7 +34,7 @@ const STEPS = [
   { name: 'checks', what: 'checks.mjs: Smash 3D renderer, no UI over the server or the bowler, the Sixes cast on its marks and moving', cmd: ['node', 'tools/regress/checks.mjs'] },
   { name: 'ghost', what: 'pitch_ghost.mjs --quick: no old rabbit mesh, no stacked shadow (the black circle), nobody on the pitch', serve: true,
     cmd: url => ['node', 'sixes/prototype/tools/pitch_ghost.mjs', url + '/sixes/prototype/index.html?debug', '--quick'] },
-  { name: 'nonstriker', what: 'live_fixes_check.mjs nonstriker: the non-striker in his ground at the start and end of each ball', serve: true,
+  { name: 'nonstriker', what: 'live_fixes_check.mjs nonstriker: the non-striker in his ground at the start and end of each ball, backing up 0.5 to 2.0 m at the release, never more than 2.5 m out with no call', serve: true,
     cmd: url => ['node', 'sixes/prototype/tools/live_fixes_check.mjs', url + '/sixes/prototype/index.html?debug', '--only', 'nonstriker'] },
   { name: 'camera', what: 'camcheck.mjs --check --real: the batting view at each release and after a four, no 180 degree turn', cmd: ['node', 'tools/mechanics/sixes/camcheck.mjs', '--check', '--real', '--seconds', '90'] }, // --real: a real innings with 4 s after each dead ball (the demo bowls at once, so it never reaches the settle rule),
   { name: 'baselines', what: 'baselines.mjs: the key frames of both games at 375x812 and 1280x800 against tools/regress/baselines', cmd: ['node', 'tools/regress/baselines.mjs', '--out', path.join(LOGS, 'frames')] }

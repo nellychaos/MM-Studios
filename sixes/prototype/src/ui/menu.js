@@ -476,7 +476,7 @@ export function createMenu(opts) {
         state.settings.scheme === 'react' ? { svg: HOW.shot, title: 'Draw or flick', text: t ? 'Draw a line to set a shot, let go to play it. Or hold still and flick when you read the ball: up to drive, across to cut or pull, down and left to hook.' : 'Drag to set a shot, let go to play it. Or hold the button still and flick when you read the ball: up to drive, across to cut or pull, down and left to hook.' }
           : { svg: HOW.shot, title: 'Drag to hit', text: t ? 'Direction, then length for power. Flick up to loft.' : 'Drag the mouse. Hold Shift to loft.' },
         { svg: HOW.leave, title: 'Leave', text: t ? 'Two-finger tap. Leave a straight one and it is LBW.' : 'Right-click or Space. Leave a straight one and it is LBW.' },
-        { svg: HOW.run, title: 'Run', text: t ? 'RUN to go. BACK sends your partner back.' : 'R to run. B sends your partner back.' }]; } });
+        { svg: HOW.run, title: 'Run', text: t ? 'RUN to go, again for another. NO stops you both. The light is your partner: green yes, amber wait, red no.' : 'R to run, R again for another. B for no. The light is your partner: green yes, amber wait, red no.' }]; } });
   }
   function shotMapSheet() {
     const hm = state.howMode || (isTouch() ? 'touch' : 'keys');

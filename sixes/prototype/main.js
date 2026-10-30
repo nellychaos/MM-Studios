@@ -198,7 +198,14 @@
   // ---------- buttons ----------
   // dev toolbar (bowler/guides/cam/venue/swing/?/dbg) only with ?debug; players keep NEXT only (menus own the rest)
   function runBtns() { const S = G.S; if (!G.touchUI || !S || C.nets || !(S.hit && S.phase === 'hit' && S.run)) return []; const P = padGeom(), x0 = Math.max(W / 2 - 116, P.x + P.r + 12), w = Math.min(110, (W - x0 - 18) / 2), y = H - 52 - SAFE.b - 58; // v24: touch run calling (was keyboard-only for BACK); clear of the Footwork pad
-    return [{ id: 'run', x: x0, y, w, h: 48, label: S.run.going ? `Running ${S.run.completed}→${S.run.intent} · more` : 'Run' }, { id: 'runback', x: x0 + w + 6, y, w, h: 48, label: 'Back' }]; }
+    return [{ id: 'run', x: x0, y, w, h: 48, label: S.run.going ? 'Again' : 'Run' }, { id: 'runback', x: x0 + w + 6, y, w, h: 48, label: 'No' }]; }
+  // v31 the partner's read (RUNNING.md 2.3, Sim.runRead): green "yes", amber "wait", red "no" for the run Run would start or add now. By helper:
+  // Coach and Hints from contact (Coach: the Run button glows on green), Light once the fielder has the ball, Off never (shouts only)
+  const READ_COL = { yes: '#3FBF6A', wait: '#F2B233', no: '#E5484D' }, READ_WORD = { yes: 'Yes', wait: 'Wait', no: 'No' };
+  function runRead() { const S = G.S; if (!S || !S.hit || S.phase !== 'hit' || C.nets || !Sim.runRead) return null; const h = G.helper || 'Hints';
+    if (h === 'Off' || (h === 'Light' && !S.field)) return null;
+    if (G.read && G.read.S === S && S.tick - G.read.tick < 24) return G.read.r; // refreshed every 0.1 s of sim time
+    const r = Sim.runRead(S); G.read = { S, tick: S.tick, r }; return r; }
   function buttons() { const all = buttonsAll().concat(runBtns()); if (url.has('debug')) return all; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return []; return all.filter(b => b.id === 'next' || b.id === 'run' || b.id === 'runback'); } // share: no NEXT under the menus
   function buttonsAll() { const y = H - 52 - SAFE.b, w = Math.min(86, (W - 40) / 5); const t = 58, sw = Math.min(96, (W - 20) / 4);
     const nw = Math.min(118, W * 0.32); // v27.1 a pill wide enough for 'Next ball'
@@ -543,10 +550,11 @@
     if (!menuUp && aim && aim.len > 4 && !sw) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; circ(ctx, G.drag.start[0], G.drag.start[1], 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(G.drag.start[0], G.drag.start[1]); ctx.lineTo(G.drag.cur[0], G.drag.cur[1]); ctx.stroke(); }
     window.__ssHudShown = !menuUp; if (menuUp) { drawHUD(S); return; } // the DOM scorebug hides itself under menus; nothing else is drawn over the menu backdrop
     drawTell(S); drawCoach(S); drawHUD(S); drawFeedback(); drawHips(S); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.draw(ctx, S, performance.now() / 1000, W, H); if (G.debug) drawDebug(S);
-    ctx.textAlign = 'center'; for (const b of buttons()) { const on = (b.id === 'next' && S.phase === 'done') || (b.id === 'assist' && G.assist) || (b.id === 'debug' && G.debug); // v27.1 the MM Studios pill: orange with Easter Brown text when it is the action, else a dark plate with a cream line
+    const rd = runRead(); ctx.textAlign = 'center'; for (const b of buttons()) { const on = (b.id === 'next' && S.phase === 'done') || (b.id === 'assist' && G.assist) || (b.id === 'debug' && G.debug) || (b.id === 'run' && rd && rd.call === 'yes' && G.helper === 'Coach'); // v27.1 the MM Studios pill: orange with Easter Brown text when it is the action, else a dark plate with a cream line
       const r = b.h / 2; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x, b.y, b.w, b.h, r); else ctx.rect(b.x, b.y, b.w, b.h);
       ctx.fillStyle = on ? '#FF5408' : 'rgba(10,8,5,.78)'; ctx.fill(); if (!on) { ctx.strokeStyle = 'rgba(242,235,232,.22)'; ctx.lineWidth = 1; ctx.stroke(); }
-      ctx.fillStyle = on ? '#0A0805' : '#F2EBE8'; ctx.font = (b.h > 40 ? '800 15px' : '600 12px') + " 'MMS Inter', Inter, system-ui, sans-serif"; ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.h > 40 ? 5 : 4)); }
+      ctx.fillStyle = on ? '#0A0805' : '#F2EBE8'; ctx.font = (b.h > 40 ? '800 15px' : '600 12px') + " 'MMS Inter', Inter, system-ui, sans-serif"; ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.h > 40 ? 5 : 4));
+      if (b.id === 'run' && rd) { ctx.beginPath(); ctx.arc(b.x + 16, b.y + b.h / 2, 6, 0, Math.PI * 2); ctx.fillStyle = READ_COL[rd.call]; ctx.fill(); } } // the partner's light
     if (G.help) drawHelp();
   }
   // v26.1 LAYOUT: commentary / result / coach-tip boxes get a reserved slot that never overlaps a control. Controls = the Footwork pad
@@ -670,7 +678,8 @@
   function drawHUD(S) { if (!(window.__scoutHUD && window.__scoutHUD.update(G, S, C, venue))) { /* broadcast DOM scorebug (src/ui/hud.js); canvas bar is the fallback */ ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, 52); ctx.fillStyle = '#fff'; ctx.font = 'bold 17px system-ui';
     const _F = window.__getFormat && window.__getFormat(venue); ctx.fillText(`Scout Sixes  ${_F && _F.scoreStyle === 'wickets-first' ? G.wkts + '/' + G.runs : G.runs + '/' + G.wkts}  (${G.ball}/${C.ballsPerInnings})`, 10, 21); ctx.font = '12px system-ui'; ctx.fillText(`${window.__bowlerPun ? window.__bowlerPun(S.d.bowler, venue) + ' (' + C.bowlers[S.d.bowler].name + ')' : C.bowlers[S.d.bowler].name} · ${C0.venues[venue].label.split(' (')[0]}${_F ? ' · ' + _F.fmtLabel : ''} · weight ${(S.bat.hx >= 0 ? '+' : '') + S.bat.hx.toFixed(2)} · line ${S.bat.shift.toFixed(2)}m · ${G.scheme === 'flick' ? 'Flick' : 'Classic'} · ⚔${G.onStrike + 1} · ${G.log}`, 10, 40); }
     if (S.hit && S.phase === 'hit' && S.run && !C.nets && !G.touchUI) { /* touch: the RUN / BACK buttons carry it */ const R = S.run; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(W / 2 - 120, H - 78, 240, 36); ctx.fillStyle = '#ffd34d'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(G.touchUI ? (R.going ? `RUNNING ${R.completed}→${R.intent}` : 'RUN?') : (R.going ? `RUNNING ${R.completed}→${R.intent}  (B turn back)` : 'R / click  RUN ·  B  BACK'), W / 2, H - 54); } }
+      const rd = runRead(); ctx.fillText(R.going ? `RUNNING ${R.completed + 1}  ·  R again  ·  B no` : 'R  RUN  ·  B  NO', W / 2 - (rd ? 30 : 0), H - 54);
+      if (rd) { ctx.fillStyle = READ_COL[rd.call]; ctx.fillText(READ_WORD[rd.call], W / 2 + 90, H - 54); } } } // the partner's call
   function drawFeedback() { const f = G.fb; if (!f || window.__ssCard) return; /* v26.2: the bottom-right card carries all per-ball feedback */ if (window.__tutorial && window.__tutorial.active()) return; /* v23: the tutorial card replaces it */ if (window.__netsGhostOn) return; /* share: the nets result card replaces it (no faded duplicate behind) */ const age = (performance.now() - f.t) / 1000; const done = G.S.phase === 'done'; if (age > C.feedbackS && !done) return;
     // v26.1: the commentary box wraps to its width and lives in a free slot clear of the pad / NEXT / RUN / drag area; lines that don't fit are dropped (last line = result kept)
     const a = done ? 1 : Math.min(1, (C.feedbackS - age) * 3); ctx.globalAlpha = a; ctx.textAlign = 'center'; const y0 = W < 600 && H > W ? 250 : 150;

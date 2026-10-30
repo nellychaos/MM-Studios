@@ -4,6 +4,7 @@ import { placeScout } from './place.js';
 import { createFieldDirector, setKit } from './fielders.js';
 import { buildScout, applyFrame, toonGradient, outlineMaterial, loadScoutAssets } from './scout.js';
 import { computeFrame, rootSim, FAMILY_LABEL, contactPoint , springFrame } from './anim.js';
+import { runnerFrame } from './runners.js';
 import { buildStadium, applyQualityToRenderer, getVenueVis } from './venues/stadium.js';
 import { installPerfOverlay } from './venues/perf.js';
 import { buildMachine } from './venues/nets.js';
@@ -165,14 +166,20 @@ function bootActors() {
   castDir = createCastDirector(scene, C0, t3, playerBlob); window.__castDir = castDir;
   // the mechanics bench (tools/mechanics/sixes): every actor's world position, facing (rad, Z-up world), visibility (the whole parent
   // chain), clip, clip weight and time, and both toes. Read only
+  // the toe of the kit bat in world space: the end of the bat's longest axis away from the hand (found once from its meshes)
+  const batToeOf = R => { const b = R && R.bat; if (!b) return null; if (!b.userData.toeL) { b.updateMatrixWorld(true); const inv = b.matrixWorld.clone().invert(), lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = lo.clone().multiplyScalar(-1);
+      b.traverse(o => { if (!o.geometry) return; o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, m = inv.clone().multiply(o.matrixWorld); for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(m); lo.min(c); hi.max(c); } });
+      const ext = hi.clone().sub(lo), ax = ext.x >= ext.y && ext.x >= ext.z ? 'x' : ext.y >= ext.z ? 'y' : 'z', toe = lo.clone().add(hi).multiplyScalar(0.5); toe[ax] = Math.abs(hi[ax]) > Math.abs(lo[ax]) ? hi[ax] : lo[ax]; b.userData.toeL = toe; }
+    return b.localToWorld(b.userData.toeL.clone()).toArray().map(v => +v.toFixed(3)); };
   window.__actorsDbg = () => { const out = [], V3 = () => new THREE.Vector3(), Q = new THREE.Quaternion();
     const shown = o => { for (let n = o; n; n = n.parent) if (!n.visible) return false; return true; };
     const add = (who, R) => { if (!R || !R.holder) return; const p = R.holder.getWorldPosition(V3()), fw = new THREE.Vector3(0, 0, 1).applyQuaternion((R.bones.hips || R.root).getWorldQuaternion(Q)), a = R.acts[R.cur]; // the facing that is drawn: the hips
       out.push({ who, x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), yaw: +Math.atan2(fw.y, fw.x).toFixed(3), vis: shown(R.holder), clip: R.cur, w: +(R.w[R.cur] || 0).toFixed(3), t: a ? +a.time.toFixed(3) : null,
-        toeL: R.bones.toeL ? R.bones.toeL.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null, toeR: R.bones.toeR ? R.bones.toeR.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null }); };
+        toeL: R.bones.toeL ? R.bones.toeL.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null, toeR: R.bones.toeR ? R.bones.toeR.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null,
+        batToe: who === 'striker' || who === 'nonstriker' ? batToeOf(R) : undefined }); }; // the toe of the bat (the running lab: grounded over the line)
     add('striker', batter); if (castDir) { add('nonstriker', castDir.ns.rig); add('umpireB', castDir.umpBowl.rig); add('umpireS', castDir.umpSq.rig); }
     if (bowlerDir) add('bowler', bowlerDir.f.rig); if (fieldDir) fieldDir.team.forEach(f => add('f:' + f.name, f.rig));
-    const R = window.__runNow; return { actors: out, run: R ? { sState: R.sState, nState: R.nState, sv: +R.sv.toFixed(2), nv: +R.nv.toFixed(2), s: +R.s.toFixed(3), vEst: runSt.v != null ? +runSt.v.toFixed(2) : null, end: !!R.end } : null }; };
+    const R = window.__runNow; return { actors: out, run: R ? { sState: R.sState, nState: R.nState, sv: +R.sv.toFixed(2), nv: +R.nv.toFixed(2), s: +R.s.toFixed(3), n: +R.n.toFixed(3), vEst: runSt.v != null ? +runSt.v.toFixed(2) : null, end: !!R.end } : null }; };
   bowlerDir = createBowler(scene, t3, playerBlob); window.__bowlerDir = bowlerDir;
   scout = useScoutMesh() ? buildScoutMesh() : buildScout(); scene.add(scout.group);
   scoutShadow = playerBlob(0.45); scene.add(scoutShadow);
@@ -214,6 +221,21 @@ function runBatter(R, dt) {
   // the clip and its rate follow the drawn body (smooth every frame); the sim's speed gives the direction and the turns
   if (!clip) { runSt.go = runSt.go ? body > 0.3 : body > 0.6; if (moving) runSt.heading = v < 0 ? -Math.PI / 2 : Math.PI / 2; const rc = runSt.go ? runCycle(batter, dt, body, true) : null; clip = rc ? rc.clip : 'bat_stance'; time = rc ? rc.time : null; }
   placeRabbit(batter, pos, runSt.heading); animate(batter, dt, { clip, time, fade: runSt.cut ? 1 : undefined }); runSt.cut = false; // a cut at the turn's end: a blend would spin the body through 90 degrees
+}
+// v31: the striker running, from the sim's live runner (sim.js stepRunner) through the shared director (runners.js): his own line, the
+// clip's key moment on the sim's tick (run_turn's ground, run_slide_bat's over, run_dive's launch), the turn to the ball's side. He leaves
+// the stroke's spot over 0.3 s (no jump). Sim seconds, so slow motion slows the feet too
+const runMem = {}; let runOff = null;
+function drawRunner(S, C, dt) {
+  const hz = C.hz, t = (S.phase === 'done' ? S.tick + (window.__runPost || 0) * hz : S.tick) / hz, dts = Math.max(0, t - (runMem.tPrev ?? t)); runMem.tPrev = t;
+  const f = runnerFrame(runMem, S, C, 's', batter, scout.group.position.x, t, dts, S.run.s.end === 0 ? -C.running.strikerStartP : null); if (!f) return false;
+  const pos = t3(f.x, f.y, 0);
+  if (!runOff || runOff.S !== S) { const o = batter.holder.position.clone().sub(pos); o.z = 0; if (o.length() > 1) o.setLength(1); runOff = { S, o, t0: t }; }
+  pos.addScaledVector(runOff.o, 1 - Math.min(1, (t - runOff.t0) / 0.3));
+  let clip = f.clip, time = f.time;
+  if (f.loco && (f.speed > 0.25 || f.accel)) { const rc = runCycle(batter, dts, f.accel ? Math.max(f.speed, 1.0) : f.speed, true); clip = rc.clip; time = rc.time; } // the first stride of a start plays the gait at once else if (f.loco || f.stand) { clip = hasClip(batter, 'idle') ? 'idle' : 'bat_stance'; time = null; } // front-on (bat_stance is side-on: a 90 degree hip turn to the run)
+  placeRabbit(batter, pos, f.heading); animate(batter, dt, { clip, time, fade: f.fade, layer: f.layer }); runMem.drawYaw = f.heading + (f.clipYaw || 0); // the facing a following clip starts from (a run-out mid-spin)
+  return true;
 }
 // Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
 // the gap from the bat's sweet spot to the ball, in metres (the mechanics bench, X2)
@@ -328,7 +350,7 @@ function updateBatter(G, S, C, dt) {
   if (bm.blS !== S) { bm.blS = S; bm.bl = 0; } // the backlift's clip time this ball (the downswing starts from it)
   if (out) { const p = batter.holder.position; placeRabbit(batter, { x: p.x, y: p.y, z: 0 }, bm.heading); animate(batter, dt, { clip: out.clip, time: out.time }); { const o2 = stumpOverlap(C, 0.10); if (o2 > 0) { placeRabbit(batter, { x: p.x, y: p.y + o2, z: 0 }, bm.heading); animate(batter, 0, { clip: out.clip, time: out.time }); } } bm.pos = { x: p.x, y: p.y };
     faceMood(batter, dt, 'sad'); window.__batterDbg = { clip: out.clip, time: out.time, cur: batter.cur, tick: S.tick }; return; } // where he stands, running or not
-  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && window.__runNow) { runBatter(window.__runNow, dt); bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runSt.heading; return; } // running between the wickets
+  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && drawRunner(S, C, dt)) { bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runMem.drawYaw ?? runMem.heading; return; } // running between the wickets
 
   const bs = Sim.batState ? Sim.batState(S) : null; // v32 batting (BATTING.md 3b): the sim's batter. The drawn bat is the sim's bat:
   // the same clip at the same clip time, at the sim's root, the paws moved by the sim's hands (D, weighted as the warp weights it)
@@ -414,6 +436,7 @@ const runV = { t: null, p: 0, v: 0, S: null }; // v23 run-velocity estimate (liv
 // old and a 60 fps frame would hold it for two frames (a stop-go walk). Carry both runners on from the last key at the speed of the last
 // two keys (at most 8 ticks), and report that speed
 function runnerNow(S, tick, hz) {
+  if (S.phase === 'hit' && S.run) { const R = S.run; return { s: R.s.p, n: R.n.p, sv: R.s.v, nv: R.n.v, sState: R.s.state, nState: R.n.state, L: R.L, end: false, live: true }; } // v31: the run is live
   const R = Sim.runnerAt(S, tick), T = S.run.track; if (!R || T.length < 2) return R;
   const a = T[T.length - 2], b = T[T.length - 1], ahead = tick - b[0];
   if (S.phase === 'done' && ahead > 0) return Object.assign({}, R, { sv: 0, nv: 0 }); // past the end of the track: they have stopped (runnerAt keeps the last pair's speed)
@@ -529,7 +552,7 @@ window.__render3d = (G, cam, C) => {
   // fielders, bowler, ball (hidden in viewer)
   { const k = live0 => live0 ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0; if (S.phase === 'done') window.__runPost = (window.__runPostS === S ? window.__runPost : 0) + k(!viewer.on); else window.__runPost = 0; window.__runPostS = S; }
   const live = !viewer.on; const NETS = !!C.nets; const fo = NETS ? (fieldDir.team.forEach(f => { f.group.visible = false; if (f.shadow) f.shadow.visible = false; }), {}) : fieldDir.update(S, C, live ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0, { live, hideBehind: (G.camIdx || 0) <= 1 && !(window.__CAM && window.__CAM.keeper) /* the keeper view (main.js) stands behind them */, post: window.__FIELD_POST, dtVis: window.__FIELD_DT });
-  castDir.update(S, C, live ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0, { live, hideBehind: (G.camIdx || 0) <= 1, post: window.__FIELD_POST, run: window.__runNow, nets: NETS, umpire: !!window.__netsUmpire });
+  castDir.update(S, C, live ? dt * (C.timeScale || 0) * (window.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0, { live, hideBehind: (G.camIdx || 0) <= 1, post: window.__FIELD_POST, run: window.__runNow, nets: NETS, umpire: !!window.__netsUmpire, dtReal: live ? dt : 0 });
   if (NETS) { // v20 nets: no fielders, no non-striker or square-leg umpire; bowler's-end umpire optional; bowling machine or rabbit bowler
     const hide = o => { if (o && o.group) o.group.visible = false; }; hide(castDir.ns); hide(castDir.umpSq); if (!window.__netsUmpire) hide(castDir.umpBowl);
   }
