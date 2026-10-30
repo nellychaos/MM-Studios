@@ -41,7 +41,8 @@ ok(/o\.status/.test(UI) && /data-status/.test(UI), 'the core result card has the
 // ---- the old words for shared things are gone from both games ----
 const OLD = ['How to bat', 'Leave the court', 'Walk back to the pavilion', 'Pad up again', 'Go again', "cta: 'Bat'", '>Bat</button>', '} helper`', 'Copied. Paste it into your feedback.', '>Again<', 'Board</button>'];
 for (const w of OLD) ok(!SMASH.includes(w) && !SIXES.includes(w) && !UI.includes(w), `no game says "${w}" for a shared thing`);
-ok(/metaRight: `\$\{UI\.WORDS\.helper\} \$\{r\.helper\}`/.test(SMASH) && /metaRight: `\$\{MUI\.WORDS\.helper\} \$\{state\.helper\}`/.test(SIXES), 'the daily result meta reads "Helper <level>" in both games');
+// Smash adds ", first daily" when a new player's daily played at Coach because the guided match was not done (game.js firstDaily, Nelson 2026-10-30)
+ok(/metaRight: `\$\{UI\.WORDS\.helper\} \$\{r\.helper\}(\$\{r\.firstDaily \? ', first daily' : ''\})?`/.test(SMASH) && /metaRight: `\$\{MUI\.WORDS\.helper\} \$\{state\.helper\}`/.test(SIXES), 'the daily result meta reads "Helper <level>" in both games (Smash: and ", first daily" for a first daily)');
 
 // ---- copy rules on the menu copy (CLAUDE.md): no em or en dashes, no emojis, no exclamation marks, "MM Studios" ----
 const strings = src => { const out = []; const re = /(['"`])((?:\\.|(?!\1)[^\\\n])*?)\1/g; let m; while ((m = re.exec(src))) out.push(m[2]); return out; };

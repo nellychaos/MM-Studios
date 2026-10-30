@@ -142,20 +142,27 @@ function points(o) {
 }
 
 // ---------- the Daily Tiebreak: the real day's opponent, surface, seeds and first server ----------
-function dailyKeys(n, from) { const out = [], d0 = Date.parse((from || '2026-10-26') + 'T00:00:00Z'); for (let i = 0; i < n; i++) out.push(new Date(d0 + i * 864e5).toISOString().slice(0, 10)); return out; }
+// the Daily under the day's own rule (core/games.js ruleOf: from 2026-11-02 the format and the start score change by weekday), as
+// api/_lib/replay/smash.js replays it: the start score, then point p on seed (day seed + (p - 1) x 7919)
+function dailyKeys(n, from) { const out = [], d0 = Date.parse((from || '2026-11-02') + 'T00:00:00Z'); for (let i = 0; i < n; i++) out.push(new Date(d0 + i * 864e5).toISOString().slice(0, 10)); return out; }
 function daily(o) {
-  const scores = [], wins = [], byTier = {};
+  const scores = [], wins = [], byTier = {}, byRule = {};
   const keys = dailyKeys(o.days, o.from);
   for (let p = 0; p < o.players; p++) for (const key of keys) {
-    const P = L.player(o.skill, 5000 + p * 13), drive = driver(P), day = Games.today('smash', key), M = Sc.newMatch(C.formats[C.daily.format], day.firstServer);
+    const day = Games.today('smash', key), rule = day.rule || { id: 'standard', format: C.daily.format };
+    if (o.rule && rule.id !== o.rule) continue;
+    const P = L.player(o.skill, 5000 + p * 13), drive = driver(P), M = Sc.newMatch(C.formats[rule.format || C.daily.format], day.firstServer);
+    if (rule.start) M.points = [...rule.start];
     for (let pt = 1; M.winner == null && pt <= 80; pt++) {
       const S = point(C, { seed: (day.seed + (pt - 1) * 7919) >>> 0, opp: day.opp, surface: day.surface, guides: o.guides, server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M), ...kit }, drive, 300);
       Sc.point(M, S.result && S.result.winner === 'H' ? 0 : 1);
     }
     scores.push(M.points[0]); wins.push(M.winner === 0);
     const t = C.opponents[day.opp].tier; (byTier[t] = byTier[t] || []).push(M.winner === 0);
+    (byRule[rule.id] = byRule[rule.id] || []).push(M.winner === 0);
   }
-  return { win: L.share(wins, x => x), p10: L.q(scores, 0.1), med: L.q(scores, 0.5), p90: L.q(scores, 0.9), zero: L.share(scores, x => x <= 1), byTier: Object.fromEntries(Object.entries(byTier).map(([k, v]) => [k, L.share(v, x => x)])), n: scores.length };
+  return { win: L.share(wins, x => x), p10: L.q(scores, 0.1), med: L.q(scores, 0.5), p90: L.q(scores, 0.9), zero: L.share(scores, x => x <= 1), n: scores.length,
+    byTier: Object.fromEntries(Object.entries(byTier).map(([k, v]) => [k, L.share(v, x => x)])), byRule: Object.fromEntries(Object.entries(byRule).map(([k, v]) => [k, L.share(v, x => x)])) };
 }
 
 // ---------- the guided first match: the tutorial's own steps, setups and checks; tries counted per step ----------

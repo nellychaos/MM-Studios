@@ -67,6 +67,10 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
 // another day, another opponent and helper
 { const D = playDaily('2026-10-24', { guides: 'beginner', racquet: 'ears110', strings: 'multi', tension: 50, botSeed: 3 }), x = replay(D.rec, D.inputs);
   ok(x.matched, `a second day (${D.rec.oppName}, ${D.rec.surfaceLabel}, Coach helper) replays: ${D.rec.score.join('-')}`); }
+// a new player's first daily (game.js dailyHelper, Nelson 2026-10-30): Coach because the guided match is not done, with firstDaily on the
+// record and the kit's guides id. It replays, the registry accepts it, and it sits on the Assisted board under the helper it used
+{ const D = playDaily('2026-11-04', { guides: 'beginner', botSeed: 11 }), rec = Object.assign(clone(D.rec), { firstDaily: true, kit: { racquet: 'carrot100', strings: 'poly', tension: 55, guides: 'beginner' } }), x = replay(rec, D.inputs), G = Games.get('smash');
+  ok(x.matched && rec.helper === 'Coach' && G.division(rec) === 'assisted' && !G.check(rec).length, `a first daily at Coach (firstDaily) replays and stays on the Assisted board as Coach: ${rec.score.join('-')}`); }
 
 // the daily rules from 2026-11-02 (core/games.js ruleOf, DEPTH.md): each rule replays, and the registry accepts the result
 for (const [k, id] of [['2026-11-03', 'sprint'], ['2026-11-05', 'comeback'], ['2026-11-07', 'super']]) {

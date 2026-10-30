@@ -26,21 +26,29 @@ const CURVES = [
     measure: k => SM.drills({ helpers: ['intermediate'], skills: ['median'], players: n(k, 3), balls: 10, only: ['net'] }).intermediate.median.net },
   { id: 'SM10', game: 'Smash', text: 'Aces are earned: an expert at Off serves no more than 15 percent aces against the Elite opponent', unit: 'aces per service point', op: '<=', target: 0.15, slack: 0.05,
     measure: k => SM.points({ skill: 'expert', players: n(k, 3), points: 20, opp: 'steffi', guides: 'elite' }).acesFor },
+  { id: 'SM11', game: 'Smash', text: 'A new player\'s first Dailies play at Coach (Nelson, 2026-10-30): a first-go player scores 1 point or fewer in no more than a quarter of them', unit: 'share of Dailies', op: '<=', target: 0.25, slack: 0.08,
+    measure: k => SM.daily({ skill: 'first', players: n(k, 2), days: 14, guides: 'beginner' }).zero },
   // ---- Scout Sixes ----
   { id: 'SX1', game: 'Sixes', text: 'Guided match, timing step (Coach, Flick): a first-go player puts bat on ball within 3 balls', unit: 'share of players', op: '>=', target: 0.9, slack: 0.1,
     measure: k => L.share(SX.guided({ skill: 'first', players: n(k, 20) }).timing.first, x => x <= 3) },
   { id: 'SX2', game: 'Sixes', text: 'Guided match, aim step: a first-go player hits the off side within 3 balls', unit: 'share of players', op: '>=', target: 0.8, slack: 0.1,
     measure: k => L.share(SX.guided({ skill: 'first', players: n(k, 20) }).aim.first, x => x <= 3) },
-  { id: 'SX3', game: 'Sixes', text: 'Daily Field at Hints (the default): a median batter bats out the 12 balls', unit: 'share of innings', op: '>=', target: 0.8, slack: 0.05,
-    measure: k => SX.daily({ skill: 'median', players: n(k, 8), days: 15, helper: 'Hints' }).full },
+  { id: 'SX3', game: 'Sixes', text: 'Daily Field at Hints (the default), Standard days: a median batter bats out the 12 balls', unit: 'share of innings', op: '>=', target: 0.8, slack: 0.05,
+    measure: k => SX.daily({ skill: 'median', players: n(k, 8), days: 35, helper: 'Hints', rule: 'standard' }).full },
   { id: 'SX4', game: 'Sixes', text: 'Daily Field at Hints: a median batter loses no more than 1.7 wickets', unit: 'wickets per innings', op: '<=', target: 1.7, slack: 0.1,
-    measure: k => SX.daily({ skill: 'median', players: n(k, 8), days: 15, helper: 'Hints' }).wkts },
+    measure: k => SX.daily({ skill: 'median', players: n(k, 8), days: 35, helper: 'Hints', rule: 'standard' }).wkts },
   { id: 'SX5', game: 'Sixes', text: 'Daily Field at Coach: a first-go batter bats out the 12 balls', unit: 'share of innings', op: '>=', target: 0.85, slack: 0.1,
-    measure: k => SX.daily({ skill: 'first', players: n(k, 3), days: 15, helper: 'Coach' }).full },
-  { id: 'SX6', game: 'Sixes', text: 'The top stays hard: an expert at Off loses at least 1.5 wickets in the Daily Field', unit: 'wickets per innings', op: '>=', target: 1.5, slack: 0.25,
-    measure: k => SX.daily({ skill: 'expert', players: n(k, 3), days: 15, helper: 'Off' }).wkts },
-  { id: 'SX7', game: 'Sixes', text: 'Each helper is easier than the next: a median batter loses fewer wickets at Hints than at Light', unit: 'Light minus Hints, wickets', op: '>=', target: 0.4, slack: 0.2,
-    measure: k => SX.daily({ skill: 'median', players: n(k, 3), days: 15, helper: 'Light' }).wkts - SX.daily({ skill: 'median', players: n(k, 3), days: 15, helper: 'Hints' }).wkts }
+    measure: k => SX.daily({ skill: 'first', players: n(k, 3), days: 35, helper: 'Coach', rule: 'standard' }).full },
+  // Off and Light (Nelson, 2026-10-30): Off was too hard (an expert batted out 47 percent of Off innings). Off is hard but fair: an expert
+  // bats out most innings and a median batter has a real chance, and it stays clearly harder than Light
+  { id: 'SX6', game: 'Sixes', text: 'Off, Standard days: an expert batter bats out the 12 balls in most innings (at least 65 percent; the old levels gave 58)', unit: 'share of innings', op: '>=', target: 0.65, slack: 0.06,
+    measure: k => SX.daily({ skill: 'expert', players: n(k, 10), days: 35, helper: 'Off', rule: 'standard' }).full },
+  { id: 'SX7', game: 'Sixes', text: 'Each helper is easier than the next: a median batter bats out more Standard innings at Hints than at Light', unit: 'Hints minus Light, share of innings', op: '>=', target: 0.1, slack: 0.04,
+    measure: k => SX.daily({ skill: 'median', players: n(k, 10), days: 35, helper: 'Hints', rule: 'standard' }).full - SX.daily({ skill: 'median', players: n(k, 10), days: 35, helper: 'Light', rule: 'standard' }).full },
+  { id: 'SX8', game: 'Sixes', text: 'Off, Standard days: a median batter has a real chance (bats out the 12 balls in more than half the innings: at least 55 percent; the old levels gave 51)', unit: 'share of innings', op: '>=', target: 0.55, slack: 0.06,
+    measure: k => SX.daily({ skill: 'median', players: n(k, 10), days: 35, helper: 'Off', rule: 'standard' }).full },
+  { id: 'SX9', game: 'Sixes', text: 'Off stays clearly harder than Light: median and expert batters bat out fewer Standard innings at Off (the mean gap)', unit: 'Light minus Off, share of innings', op: '>=', target: 0.08, slack: 0.03,
+    measure: k => { const f = (h, sk) => SX.daily({ skill: sk, players: n(k, 10), days: 35, helper: h, rule: 'standard' }).full; return ((f('Light', 'median') - f('Off', 'median')) + (f('Light', 'expert') - f('Off', 'expert'))) / 2; } }
 ];
 const passes = (c, v, slack) => (c.op === '>=' ? v >= c.target - slack : v <= c.target + slack);
 module.exports = { CURVES, passes };

@@ -6,6 +6,8 @@ const { CURVES, passes } = require('./curves.js');
 const argv = process.argv.slice(2), opt = (name, d) => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] : d; };
 const only = opt('only', null), k = +opt('k', 1), t0 = Date.now();
 let fail = 0;
+// the full report must at least parse (a broken run.js once sat unseen: nothing in npm test runs it)
+try { new Function(require('fs').readFileSync(require('path').join(__dirname, 'run.js'), 'utf8').replace(/^#!.*\n/, '')); console.log('PASS run.js parses'); } catch (e) { fail++; console.log('FAIL run.js does not parse: ' + e.message); }
 for (const c of CURVES) {
   if (only && !only.split(',').includes(c.id)) continue;
   const t = Date.now(), v = c.measure(k), ok = passes(c, v, c.slack);

@@ -110,7 +110,12 @@
   const helperKey = () => G.sel.guides || C.tiers[C.opponents[G.sel.opp].tier].guides;
   // the helper levels: what each one does, and which board a daily played at it goes on
   const DAILY_HELPER = 'intermediate'; // the daily's helper until the player picks one: Hints, with the timing ring (Nelson 2026-10-22)
-  const HELPERS = [['', 'Match the opponent', 'Follows the opponent. The daily uses Hints.', ''],
+  // a brand-new player's daily: Coach until the guided match is done (Nelson 2026-10-30, DIFFICULTY.md: a first go at Hints against an Elite
+  // opponent was a whitewash). A helper the player picked always wins. The record keeps helper 'Coach' (the board shows the helper used)
+  // and firstDaily, which the daily card and the result show as "Coach, first daily"
+  const firstDaily = () => !G.sel.guides && TUT.status() !== 'done';
+  const dailyHelper = () => G.sel.guides || (firstDaily() ? 'beginner' : DAILY_HELPER);
+  const HELPERS = [['', 'Match the opponent', 'Follows the opponent. The daily uses Hints, or Coach until you finish the guided match.', ''],
     ['beginner', 'Coach', 'Big timing windows. Calls the pattern.', 'Assisted board'],
     ['intermediate', 'Hints', 'Names the ball. Wide timing windows.', 'Assisted board'],
     ['advanced', 'Light', 'Reviews your shot. Near-real windows.', 'Pro board'],
@@ -188,8 +193,9 @@
       facts: T => { const s = C.surfaces[T.surface], R = T.rule; return [{ swatch: s.court, text: surfName(T.surface) }, { icon: 'flag', text: R.id === 'standard' ? R.text : `${R.name}, ${R.text[0].toLowerCase()}${R.text.slice(1)}` }]; }, // the day's rule (core/games.js ruleOf, DEPTH.md)
       onPlay: startDaily, onReplay: startDaily, onBoard: go('board'),
       inCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits in the daily card
-        const cur = G.sel.guides || DAILY_HELPER, pro = cur === 'advanced' || cur === 'elite';
-        slot.innerHTML = `<div class="mms-inrow"><span class="mms-kicker">Helper<br><span class="sm-board">${pro ? 'Pro' : 'Assisted'}</span></span>${seg('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, `Helper for the daily: ${pro ? 'Pro' : 'Assisted'} board`, 'mms-tabs--sm')}</div>`;
+        const cur = dailyHelper(), pro = cur === 'advanced' || cur === 'elite', first = firstDaily();
+        slot.innerHTML = `<div class="mms-inrow"><span class="mms-kicker">Helper<br><span class="sm-board">${pro ? 'Pro' : 'Assisted'}</span></span>${seg('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, `Helper for the daily: ${pro ? 'Pro' : 'Assisted'} board`, 'mms-tabs--sm')}</div>`
+          + (first ? '<p class="mms-hint">Coach, first daily: Coach until you finish the guided match.</p>' : '');
         slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); G.dhFocus = performance.now(); refill(refreshTitle); }); rove(slot);
         // the core title redraws again when the server answers; keep the keyboard focus on the helper picker through that redraw
         if (performance.now() - (G.dhFocus || -1e9) < 3000 && document.activeElement === document.body) { const t = slot.querySelector('[aria-checked=true]'); if (t) setTimeout(() => t.focus({ preventScroll: true })); } },
@@ -451,7 +457,7 @@
     // a challenge taken from an earlier day (SOCIAL.md) is answered with a practice round of that day; it never touches today's go
     const ch = conn.social.activeChallenge('smash'), past = ch && ch.day < today() ? ch.day : null;
     const T = MMG.today('smash', past || undefined), { ranked: isRanked } = past ? { ranked: false } : await mstore.start(T.key);
-    startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: T.rule.format, start: T.rule.start, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked } }); // the day's rule
+    startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: T.rule.format, start: T.rule.start, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked, helper: dailyHelper(), first: firstDaily() } }); // the day's rule; the helper is fixed for the whole daily
     if (!isRanked) G.banner = { t: performance.now(), text: past ? 'Challenge round' : 'Practice replay' };
   }
   function startMatch(o) {
@@ -477,7 +483,7 @@
   function newPoint() {
     const M = G.match;
     const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.practice ? 'machine' : G.cur.opp, surface: G.cur.surface, racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, drill: G.drillId || undefined,
-      guides: G.sel.guides || (G.cur.mode === 'daily' ? DAILY_HELPER : undefined),
+      guides: G.cur.mode === 'daily' ? G.cur.daily.helper || DAILY_HELPER : G.sel.guides || undefined,
       server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : G.drill.n % 2 ? 'ad' : 'deuce' };
     if (G.drillId) COACH.newBall();
     if (G.guided) TUT.pointSetup(setup); // the step picks the feed, the opponent and who serves, at the Coach helper
@@ -606,7 +612,8 @@
     const M = G.match, st = G.stats, tb = !!M.fmt.tiebreakOnly;
     return { key: G.cur.daily ? G.cur.daily.key : today(), no: G.cur.daily ? G.cur.daily.no : 0, opp: G.cur.opp, oppName: oppName(), surface: G.cur.surface, surfaceLabel: C.surfaces[G.cur.surface].label,
       won: M.winner === 0, score: tb ? [...M.points] : [M.setsWon[0], M.setsWon[1]], log: [...M.log], sets: M.sets.map(x => x.join('-')), helper: G.S.guides.label, racquet: G.S.kit.name, strings: `${G.S.kit.stringsName} ${G.S.kit.tension} lb`,
-      kit: { racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, guides: G.sel.guides || (G.cur.mode === 'daily' ? DAILY_HELPER : C.tiers[C.opponents[G.cur.opp].tier].guides) }, // the ids the server replay uses (names can change)
+      kit: { racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, guides: G.cur.mode === 'daily' ? G.cur.daily.helper || DAILY_HELPER : G.sel.guides || C.tiers[C.opponents[G.cur.opp].tier].guides }, // the ids the server replay uses (names can change)
+      ...(G.cur.mode === 'daily' && G.cur.daily.first ? { firstDaily: true } : {}), // Coach because the guided match is not done yet (the result says so)
       ...(G.cur.event ? { event: G.cur.event.week } : {}), // a weekly event attempt: its week (the replay uses the week's event)
       stats: { winners: st.H.winners, errors: st.H.errors, aces: st.H.aces, df: st.H.df } };
   }
@@ -659,7 +666,7 @@
   // the daily: the MM Studios result card (percentile line, streaks, share) with the scorebug as its score panel
   function showDailyResult(r) {
     showScreen('mresult');
-    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.WORDS.helper} ${r.helper}`, head: r.won ? 'Won' : 'Lost',
+    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.WORDS.helper} ${r.helper}${r.firstDaily ? ', first daily' : ''}`, head: r.won ? 'Won' : 'Lost',
       panel: p => p.append(scorePanel(r)),
       onBoard: () => { toTitle(); showScreen('board'); }, onAgain: () => startDaily(), onHome: () => toTitle() });
     earnedRows($('mresultMount').firstElementChild); // a ranked daily's awards waited for this card

@@ -40,7 +40,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // that starts is ranked), its device store, and the title, result and board screens shared with Scout Smash. Without it the old screens run.
 const HELPERS = { Coach: 'beginner', Hints: 'intermediate', Light: 'advanced', Off: 'elite' }; // helper levels set the assists and guides, never the bowlers
 const HELPER_NOTE = { Coach: 'Big timing window, the guides, the shot preview and a coach for every ball.', Hints: 'A wide timing window, the guides, and the coach names each ball.',
-  Light: 'Close to the real timing window. The guide shows only the contact zone after the bounce.', Off: 'Pure physics. No guides, no preview.' };
+  Light: 'Close to the real timing window. The guide shows only the contact zone after the bounce.', Off: 'The smallest timing window. No guides, no preview.' };
 const VENUE_OF = { kolkata: 'subcontinent', nw8: 'english', mcg: 'aussie' }; // registry ground keys (venue3d) -> the config's ground keys
 
 export function createMenu(opts) {
