@@ -157,14 +157,20 @@ function bootActors() {
   castDir = createCastDirector(scene, C0, t3, playerBlob); window.__castDir = castDir;
   // the mechanics bench (tools/mechanics/sixes): every actor's world position, facing (rad, Z-up world), visibility (the whole parent
   // chain), clip, clip weight and time, and both toes. Read only
+  // the toe of the kit bat in world space: the end of the bat's longest axis away from the hand (found once from its meshes)
+  const batToeOf = R => { const b = R && R.bat; if (!b) return null; if (!b.userData.toeL) { b.updateMatrixWorld(true); const inv = b.matrixWorld.clone().invert(), lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = lo.clone().multiplyScalar(-1);
+      b.traverse(o => { if (!o.geometry) return; o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, m = inv.clone().multiply(o.matrixWorld); for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(m); lo.min(c); hi.max(c); } });
+      const ext = hi.clone().sub(lo), ax = ext.x >= ext.y && ext.x >= ext.z ? 'x' : ext.y >= ext.z ? 'y' : 'z', toe = lo.clone().add(hi).multiplyScalar(0.5); toe[ax] = Math.abs(hi[ax]) > Math.abs(lo[ax]) ? hi[ax] : lo[ax]; b.userData.toeL = toe; }
+    return b.localToWorld(b.userData.toeL.clone()).toArray().map(v => +v.toFixed(3)); };
   window.__actorsDbg = () => { const out = [], V3 = () => new THREE.Vector3(), Q = new THREE.Quaternion();
     const shown = o => { for (let n = o; n; n = n.parent) if (!n.visible) return false; return true; };
     const add = (who, R) => { if (!R || !R.holder) return; const p = R.holder.getWorldPosition(V3()), fw = new THREE.Vector3(0, 0, 1).applyQuaternion((R.bones.hips || R.root).getWorldQuaternion(Q)), a = R.acts[R.cur]; // the facing that is drawn: the hips
       out.push({ who, x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), yaw: +Math.atan2(fw.y, fw.x).toFixed(3), vis: shown(R.holder), clip: R.cur, w: +(R.w[R.cur] || 0).toFixed(3), t: a ? +a.time.toFixed(3) : null,
-        toeL: R.bones.toeL ? R.bones.toeL.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null, toeR: R.bones.toeR ? R.bones.toeR.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null }); };
+        toeL: R.bones.toeL ? R.bones.toeL.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null, toeR: R.bones.toeR ? R.bones.toeR.getWorldPosition(V3()).toArray().map(v => +v.toFixed(3)) : null,
+        batToe: who === 'striker' || who === 'nonstriker' ? batToeOf(R) : undefined }); }; // the toe of the bat (the running lab: grounded over the line)
     add('striker', batter); if (castDir) { add('nonstriker', castDir.ns.rig); add('umpireB', castDir.umpBowl.rig); add('umpireS', castDir.umpSq.rig); }
     if (bowlerDir) add('bowler', bowlerDir.f.rig); if (fieldDir) fieldDir.team.forEach(f => add('f:' + f.name, f.rig));
-    const R = window.__runNow; return { actors: out, run: R ? { sState: R.sState, nState: R.nState, sv: +R.sv.toFixed(2), nv: +R.nv.toFixed(2), s: +R.s.toFixed(3), vEst: runSt.v != null ? +runSt.v.toFixed(2) : null, end: !!R.end } : null }; };
+    const R = window.__runNow; return { actors: out, run: R ? { sState: R.sState, nState: R.nState, sv: +R.sv.toFixed(2), nv: +R.nv.toFixed(2), s: +R.s.toFixed(3), n: +R.n.toFixed(3), vEst: runSt.v != null ? +runSt.v.toFixed(2) : null, end: !!R.end } : null }; };
   bowlerDir = createBowler(scene, t3, playerBlob); window.__bowlerDir = bowlerDir;
   scout = useScoutMesh() ? buildScoutMesh() : buildScout(); scene.add(scout.group);
   scoutShadow = playerBlob(0.45); scene.add(scoutShadow);
