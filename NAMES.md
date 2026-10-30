@@ -140,6 +140,43 @@ The series, its fixtures and its titles, from `sixes/prototype/src/progress.js`.
 | Machine breaker | title | Sixes | |
 | Keeper of the ashtray | title | Sixes | |
 
+## Scout Swing
+
+The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names-check compares this list with them. Swing has no player names (Scout plays alone) and no weekly events yet.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| Longwater | course (autumn parkland) | Swing | |
+| Saltmarsh | course (coastal links) | Swing | |
+| Heron Pines | course (heathland) | Swing | |
+| Lakeside | hole (Longwater, par 3) | Swing | |
+| The Gap | hole (Longwater, par 3) | Swing | |
+| Dune Wind | hole (Longwater, par 3) | Swing | |
+| The Dogleg | hole (Longwater, par 4) | Swing | |
+| The Narrows | hole (Longwater, par 4) | Swing | |
+| Ridge Line | hole (Longwater, par 4) | Swing | |
+| Long Water | hole (Longwater, par 5) | Swing | |
+| Creek Bend | hole (Longwater, par 5) | Swing | |
+| Home | hole (Longwater, par 5) | Swing | |
+| Sea Gate | hole (Saltmarsh, par 4) | Swing | |
+| Marram | hole (Saltmarsh, par 3) | Swing | |
+| The Spit | hole (Saltmarsh, par 5) | Swing | |
+| Lighthouse | hole (Saltmarsh, par 4) | Swing | |
+| Tide Pool | hole (Saltmarsh, par 3) | Swing | |
+| Long Dunes | hole (Saltmarsh, par 5) | Swing | |
+| Kettle | hole (Saltmarsh, par 4) | Swing | |
+| Estuary | hole (Saltmarsh, par 4) | Swing | |
+| Clubhouse Links | hole (Saltmarsh, par 5) | Swing | |
+| First Pines | hole (Heron Pines, par 4) | Swing | |
+| Heron Pond | hole (Heron Pines, par 3) | Swing | |
+| The Chute | hole (Heron Pines, par 4) | Swing | |
+| Heather Bowl | hole (Heron Pines, par 5) | Swing | |
+| Old Cedar | hole (Heron Pines, par 3) | Swing | |
+| Long Pines | hole (Heron Pines, par 5) | Swing | |
+| Sandhills | hole (Heron Pines, par 4) | Swing | |
+| Ravine | hole (Heron Pines, par 4) | Swing | |
+| Heron Home | hole (Heron Pines, par 5) | Swing | |
+
 ## Weekly events and planned opponents (DEPTH.md)
 
 The weekly events are in `core/games.js` (events). The planned bowlers are in `sixes/prototype/src/progress.js` (PLANNED): their art and their config come later. The five planned Smash opponents are built (branch `smash-cast`, 2026-10-29) and listed with the Smash opponents above.
