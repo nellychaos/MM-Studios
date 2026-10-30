@@ -27,6 +27,7 @@ pelvis and trunk tracks are read ahead of the arm (the proximal-to-distal lead o
 After the body is solved, the ears and tail are simulated as damped springs and baked into the clip.
 """
 import math
+import re
 import bpy
 from mathutils import Vector as V, Matrix, Quaternion
 import scout_params as P
@@ -34,6 +35,10 @@ import scout_rig as R
 from scout_geo import pchip
 
 FPS = 30
+# the bones an upper-body layer keeps (clip['layer'] == 'upper'): the game plays it over a run or a stand
+UPPER_BONES = {'chest', 'neck', 'head', 'headTop', 'shoulderL', 'shoulderR', 'upperArmL', 'upperArmR', 'lowerArmL',
+               'lowerArmR', 'lowerArmTwistL', 'lowerArmTwistR', 'handL', 'handR', 'handEndL', 'handEndR', 'hand_L_prop',
+               'hand_R_prop'} | {'ear%s%d' % (s, i) for s in 'LR' for i in range(4)}
 DIMS = dict(footL=6, footR=6, w=1, crouch=1, offset=2, pelvis=3, trunk=3, look=3, tilt=1, grip=3, shaft=3, face=3,
             pole=3, two=2, free=3, freeDir=3, freePole=3, ears=4, root=3, ftol=1)
 SWEET = dict(racquet=0.48, bat=round(0.50 * P.BAT_SCALE, 3), none=0.0)   # sweet spot along the socket +Y (none: an empty paw)
@@ -480,4 +485,13 @@ def bake_clip(rig, clip, defaults):
                               kneeL=m['legL']['knee'], kneeR=m['legR']['knee'], heelL=m['legL']['heel'], heelR=m['legR']['heel'],
                               footerr=(m['legL']['foot_err'], m['legR']['foot_err']))
                          for i, m in enumerate(mets)]
+    if clip.get('layer') == 'upper':   # an upper-body layer the game plays over a run or a stand: the chest and up only
+        meta['layer'] = 'upper'
+        fcs = getattr(act, 'fcurves', None)
+        if fcs is None:   # Blender 5: an action's curves live in its channel bag
+            fcs = act.layers[0].strips[0].channelbags[0].fcurves
+        for fc in list(fcs):
+            mm = re.match(r'pose\.bones\["([^"]+)"\]', fc.data_path)
+            if mm and mm.group(1) not in UPPER_BONES:
+                fcs.remove(fc)
     return meta

@@ -39,3 +39,7 @@ for sport in ('tennis', 'cricket'):
         export_rest_position_armature=True, export_extras=False, export_lights=False, export_cameras=False)
     sizes[os.path.basename(path)] = dict(bytes=os.path.getsize(path), clips=sorted(keep))
 print('SPLIT_STATS', json.dumps({k: dict(bytes=v['bytes'], n=len(v['clips'])) for k, v in sizes.items()}))
+# upper-body layers (call_yes, call_wait): only their chest-and-up channels stay in every Scout .glb
+import subprocess, sys as _sys
+subprocess.run(['python3', os.path.join(ART, 'scripts', 'strip_layers.py')], check=True)
+

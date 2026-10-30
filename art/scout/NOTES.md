@@ -274,6 +274,26 @@ Then open `http://localhost:8765/viewer.html`. The page also offers a file picke
 | Runtime body guard (`runtime/scout_rig.js`, RIGGING.md): the contact warp never pulls the paws toward the spine; a paw target inside the torso (the Sixes stance check's model, on the skinned body) moves out to its surface plus 0.02 m, both paws together; a last pass after the look tests where the wrists and the grip socket ended. It runs when a warp acts, and on every clip with `bodyGuardAlways` (Sixes: both batters). `rt.lastGuard` gives the push; `bodyGuard: false` turns it off. `sweetSpot()` uses the junior bat's 0.34 m | In the game, `cut`, `ondrive` and `straight` failed the stance check at contact because the warp pulled the paws into the belly to meet the sim's ball (pushes up to 0.58 m), and the between-ball clips (`tap_pads`, `adjust_gloves`) hold the bat by the belly. The Sixes stance and stumps checks now pass (5 runs of 5); the pose probe (59 of 59) and the arms QA (137, bat through the body 4) are unchanged |
 | `SCOUT_NO_TUNED=1` loads the authored keys without `scout_clips_tuned.json` | For the re-authoring tools |
 
+### v6.0 (2026-10-30): clips-feel batch 1, running between the wickets
+
+For `running-feel` (RUNNING.md section 9). Both batters use these clips; the bat is carried out in front of the belly (a new `bat_out` carry in the run cycle), the strokes-2 lesson.
+
+| Clip | Frames | Events | Notes |
+|---|---|---|---|
+| `sprint_bat` | 10, loop | | `speed` 5.167 Scout m/s = 7.5 m/s in the game, so top speed plays near 1.0x (gait_probe: planted feet 5.167, hips steady) |
+| `run_start_bat` | 21 | push 3, step1 5, step2 10, step3 15 | From the guard: the hips turn, the back foot pushes, three driving strides with the body low; ends at sprint_bat frame 5 |
+| `run_turn_L`, `run_turn_R` | 34 | bat_down 9, over 11, plant 13, pushoff 22 | 0.43 s from the bat down to the push-off; `root_yaw_deg` +180 / -180. The bat stays in the right paw (the game hangs its bat there) |
+| `turn_watch_L`, `turn_watch_R` | 26 | bat_down 9, over 11, set 19 | Ends set, facing the ball, the bat grounded ahead |
+| `watch` | 36, loop | | The set pose, weight forward, a small sway |
+| `run_in_finish` | 48 | bat_down 6, over 9 | The bat slid in at speed, run through, ease to a walk |
+| `dive_bat` | 56 | launch 7, bat_down 13, over 15, land 16, getUp 30, up 50 | The toe 1.24 m ahead of the hips at full stretch (1.80 m in the game): Scout's longest reach; the 2.0 m asked would need longer arms |
+| `sent_back_L`, `sent_back_R` | 28 | brake 4, plant 8, turn 10, pushoff 18 | Brake mid pitch, hop-turn to face the ball, back |
+| `call_yes`, `call_wait` | 30 | call 8 | Upper-body layers (`layer: 'upper'` in scout_anims.json): only the chest-and-up channels are in the .glb files (78 tracks, no hips or legs), so the game plays them over a run or a stand. `scripts/strip_layers.py` (run by export_split.py) drops the rest, because the glTF exporter samples every bone |
+| `backing_up_set` | 24 | set 12 | From backing_up frame 39: stop and set, the bat grounded ahead |
+| `backing_up_walk` | 20, loop | | Backing up as an in-place walk at 0.83 Scout m/s (1.2 m/s in the game). `backing_up` itself steps forward on the spot (its planted feet move at only 0.08 m/s), so the root must stand still while it plays |
+
+The body check (stroke_check.py): `sprint_bat`, `run_start_bat`, `backing_up_walk`, `watch`, `run_in_finish`, `dive_bat`, both calls and `backing_up_set` are clear; the turns and `sent_back` keep 1 or 2 frames each under 1 cm deep.
+
 ## 7. Open questions for Nelson
 
 1. **The face. Decided 2026-10-21 (Nelson): keep the face on.** Brand mode (no face) stays available as one switch.
