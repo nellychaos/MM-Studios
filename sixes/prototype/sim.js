@@ -951,9 +951,13 @@
   // bat turns: long axis a (toward the toe), face normal n, width axis w
   // the hands: they move the bat across and up or down to the line of the ball (as the batter reads it) at the bat's own distance from the
   // stumps, at most reach; never along the ball's line (the timing is the swing's). Weighted as the rig's contact warp
-  function b2Hands(S, sx, sy, sz) { const B = S.b2, at = b2AtY(B.read, sy); if (!at) return [0, 0, 0]; const D = [at[1] - sx, 0, at[3] - sz], l = Math.hypot(D[0], D[2]), m = S.C.batting.reach[B.band]; return l > m ? D.map(v => v * m / l) : D; }
+  // Never toward the body: the rig's body guard (scout_rig.js, strokes-2) takes out a warp's inward part, so the sim does too (the drawn bat
+  // stays the sim's); the feet do the rest
+  function b2Hands(S, sx, sy, sz, R) { const B = S.b2, at = b2AtY(B.read, sy); if (!at) return [0, 0, 0]; let D = [at[1] - sx, 0, at[3] - sz];
+    if (R) { let rx = sx - R[0], ry = sy - R[1]; const rl = Math.hypot(rx, ry); if (rl > 1e-6) { rx /= rl; ry /= rl; const inward = D[0] * rx + D[1] * ry; if (inward < 0) D = [D[0] - rx * inward, D[1] - ry * inward, D[2]]; } }
+    const l = Math.hypot(D[0], D[1], D[2]), m = S.C.batting.reach[B.band]; return l > m ? D.map(v => v * m / l) : D; }
   function b2Bat(S, tk, root) { const B = S.b2, C = S.C, st = B.stroke, clip = st ? st.clip : 'cover_drive', c = bpClip(clip), t = b2TimeAt(S, tk), f = bpAt(clip, t), w = B.sw ? warpW(C, c.tc, t) : 0, R = root || B.root;
-    const s0 = [R[0] + f[0], R[1] + f[1], f[2]], D = w > 0 ? b2Hands(S, s0[0], s0[1], s0[2]) : [0, 0, 0], s = [s0[0] + D[0] * w, s0[1], s0[2] + D[2] * w]; if (!st) return { s, D, a: [f[3], f[4], f[5]], n: [f[6], f[7], f[8]], w: [f[9], f[10], f[11]], t, clip, tc: c.tc, f };
+    const s0 = [R[0] + f[0], R[1] + f[1], f[2]], D = w > 0 ? b2Hands(S, s0[0], s0[1], s0[2], R) : [0, 0, 0], s = [s0[0] + D[0] * w, s0[1] + D[1] * w, s0[2] + D[2] * w]; if (!st) return { s, D, a: [f[3], f[4], f[5]], n: [f[6], f[7], f[8]], w: [f[9], f[10], f[11]], t, clip, tc: c.tc, f };
     const F = b2Ideal0(C, st); return { s, D, a: b2Rot(F, f, F.a0), n: b2Rot(F, f, F.n0), w: b2Rot(F, f, F.w0), t, clip, tc: c.tc, f, F }; }
   // each tick: the read, the feet, the auto swing, the clock
   function b2Tick(S) { const C = S.C, K = C.batting, B = S.b2, hz = C.hz, t = S.tick; B.prevRoot = B.root.slice(); B.band = bandOf(S); // the helper's band, as the assist level is now
@@ -994,7 +998,10 @@
       // the player's own timing error (B.sw.err) still shows in the shot as it would off a real bat: late opens the face (finer, the off
       // side), early closes it (squarer, the leg side), and costs pace; the helper takes some of it away (A.face, A.timing)
       const uE = B.sw.err || 0, skew = uE * C.skewDegPerS * Math.PI / 180 * (1 - A.face), Rz = v => [v[0] * Math.cos(skew) - v[1] * Math.sin(skew), v[0] * Math.sin(skew) + v[1] * Math.cos(skew), v[2]];
-      const F = bat.F, az = F.az + skew, n0 = Rz(F.n0); let n = Rz(bat.n), pth = Rz(b2Rot(F, bat.f, F.p0)); { const k = A.face; n = [0, 1, 2].map(i => n[i] + (n0[i] - n[i]) * k); const l = Math.hypot(...n) || 1; n = n.map(x => x / l); }
+      const F = bat.F, az = F.az + skew, n0 = Rz(F.n0); let n = Rz(bat.n), pth = Rz(b2Rot(F, bat.f, F.p0));
+      // the face stays over the ball: the clip's turn can tip the path and the face down (a bat coming down through the ball), but a stroke
+      // is not hit more than minPathDeg into the pitch (a square drive left at -20 degrees, 25 m/s down, and bounced over the rope)
+      const sMin = Math.sin((K.minPathDeg ?? -6) * Math.PI / 180), floorZ = v => { if (v[2] >= sMin) return v; const h = Math.hypot(v[0], v[1]) || 1, c = Math.sqrt(1 - sMin * sMin); return [v[0] / h * c, v[1] / h * c, sMin]; }; pth = floorZ(pth); n = floorZ(n); { const k = A.face; n = [0, 1, 2].map(i => n[i] + (n0[i] - n[i]) * k); const l = Math.hypot(...n) || 1; n = n.map(x => x / l); }
       const sigma = K.sigma * (1 + A.timing), f = Math.exp(-((errS / sigma) ** 2)) * Math.exp(-((uE / (K.sigmaUser * (1 + A.timing))) ** 2));
       const fall = (CK.sweetFallM ?? 0.17) * kit.sweet * (1 + A.sweet), eAlong = Math.exp(-((dS / fall) ** 2)), eAcross = 1 - (CK.acrossLoss ?? 0.55) * (eX / g.hw) ** 2;
       const eCol = Math.max(0.12, (kit.e || 0.51) * (0.35 + 0.65 * eAlong) * eAcross), rr = Math.max(0.25, (kit.rS || 0.62) - dS), Mrot = (kit.M || 0.87) * ((kit.rS || 0.62) / rr) ** 2, Meff = 1 / (1 / Mrot + (eX * eX) / (CK.Iroll ?? 0.0016));

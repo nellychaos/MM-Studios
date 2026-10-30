@@ -221,18 +221,21 @@ window.__batGap = () => { if (!batter || !batter.rt) return null; return +batter
 // the bat-path bake (tools/batting/bake.mjs, BATTING.md 3b): every bat clip posed at clip times 0, step, 2 step ... with the holder at the
 // origin facing the bowler, no warp and no look; per sample the bat's sweet spot, its long axis (handle to toe), its face normal and its
 // width axis, in sim space (x off, y toward the keeper, z up) relative to the holder. The sim's bat is this pose moved to the batter's root
-window.__batBake = (step = 1 / 120) => { if (!batter || !batter.bat || !batter.socket) return null; const meta = rigMeta(), out = { step, guard: [+scout.group.position.x.toFixed(4), +(-(scout.group.position.y + STANCE_FWD)).toFixed(4)], clips: {} }, B = batter.bat, sY = B.userData.sweetY; // guard: the holder's spot at his mark (updateBatter), sim x, y
+window.__batBake = (step = 1 / 120, guard = true) => { if (!batter || !batter.bat || !batter.socket) return null; const g0 = batter.rt.opts.bodyGuard; batter.rt.opts.bodyGuard = guard; const meta = rigMeta(), out = { step, guard: [+scout.group.position.x.toFixed(4), +(-(scout.group.position.y + STANCE_FWD)).toFixed(4)], clips: {} }, B = batter.bat, sY = B.userData.sweetY; // guard: the holder's spot at his mark (updateBatter), sim x, y
   const sim = v => [+v.x.toFixed(5), +(-v.y).toFixed(5), +v.z.toFixed(5)], dir = (a, b) => { const d = b.clone().sub(a).normalize(); return sim(d); };
   for (const [name, cm] of Object.entries(meta.clips)) { if (cm.prop !== 'bat' || !hasClip(batter, name) || !(cm.contact_time != null || name === 'bat_stance' || name === 'leave')) continue; /* the strokes, the stance and the leave */ const len = clipLen(batter, name), S = [];
-    for (let t = 0; t <= len + 1e-6; t += step) { placeRabbit(batter, { x: 0, y: 0, z: 0 }, Math.PI / 2); animate(batter, 0, { clip: name, time: Math.min(t, len - 1e-3), fade: 1 }); batter.holder.updateMatrixWorld(true);
-      const p = B.localToWorld(new THREE.Vector3(0, sY / B.scale.y, 0)), up = B.localToWorld(new THREE.Vector3(0, sY / B.scale.y - 0.1, 0)), fz = B.localToWorld(new THREE.Vector3(0, sY / B.scale.y, 0.1)), wx = B.localToWorld(new THREE.Vector3(0.1, sY / B.scale.y, 0));
+    // posed twice, the skins updated between: the rig's body guard (strokes-2) reads the torso from the skinned body, whose bone matrices a
+    // render updates; in play the torso is the frame before's, which at a clip's pace is this pose
+    for (let t = 0; t <= len + 1e-6; t += step) { placeRabbit(batter, { x: 0, y: 0, z: 0 }, Math.PI / 2); const ct = Math.min(t, len - 1e-3); animate(batter, 0, { clip: name, time: ct, fade: 1 }); batter.holder.updateMatrixWorld(true);
+      batter.holder.traverse(o => { if (o.isSkinnedMesh) o.skeleton.update(); }); animate(batter, 0, { clip: name, time: ct, fade: 1 }); batter.holder.updateMatrixWorld(true);
+      const p = batter.rt.sweetSpot('bat') /* the runtime's sweet spot: the point the contact warp and the clips' contact points use */, up = B.localToWorld(new THREE.Vector3(0, sY / B.scale.y - 0.1, 0)), fz = B.localToWorld(new THREE.Vector3(0, sY / B.scale.y, 0.1)), wx = B.localToWorld(new THREE.Vector3(0.1, sY / B.scale.y, 0));
       S.push([...sim(p), ...dir(up, p), ...dir(p, fz), ...dir(p, wx)]); }
     out.clips[name] = { len: +len.toFixed(4), tc: cm.contact_time ?? null, samples: S }; }
-  return out; };
+  batter.rt.opts.bodyGuard = g0; return out; };
 // the batting lab (tools/batting/lab.mjs): the drawn bat's sweet spot and the drawn ball (three's space), and the contact time of the clip on show
 window.__batLab = () => { if (!batter || !batter.rt) return null; const s = batter.rt.sweetSpot('bat'), D = window.__batterDbg || {}, cm = D.clip && rigMeta().clips[D.clip];
   const bs = window.__G && window.__G.S && Sim.batState ? Sim.batState(window.__G.S) : null; // the sim's bat sweet spot (three's space) to compare with the drawn one
-  return { s: [s.x, s.y, s.z], b: [ball.position.x, ball.position.y, ball.position.z], tc: cm && cm.contact_time != null ? cm.contact_time : null, sim: bs ? [bs.sweet[0], -bs.sweet[1], bs.sweet[2]] : null }; };
+  return { s: [s.x, s.y, s.z], b: [ball.position.x, ball.position.y, ball.position.z], tc: cm && cm.contact_time != null ? cm.contact_time : null, sim: bs ? [bs.sweet[0], -bs.sweet[1], bs.sweet[2]] : null, holder: [batter.holder.position.x, batter.holder.position.y, batter.holder.position.z], simRoot: bs ? [bs.root[0], -bs.root[1], 0] : null }; };
 window.__sixesWear = () => { const P = window.__sixesProgress; if (!batter || !P) return;
   const K = COLOURS[P.wearing('colours')]; // a colour set recolours every item (depth, DEPTH.md); none keeps each item's own colours
   for (const slot of ['head', 'wrists']) { const id = P.wearing(slot), U = id && unlockOf(id);

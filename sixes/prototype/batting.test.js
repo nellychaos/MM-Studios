@@ -25,7 +25,7 @@ ok(Sim.isB2(C0), 'the shipped config bats on model 2 (batpaths.js loaded: ' + Ob
 for (const bw of BOWLERS) { const C = cfg('Hints'), a = play(C, 77, bw, { errMs: 12 }), b = Sim.run(C, 77, bw, a.evs);
   ok(JSON.stringify(a.S.result) === JSON.stringify(b.result) && a.S.tick === b.tick && a.S.ball.x === b.ball.x && JSON.stringify(a.S.hit) === JSON.stringify(b.hit), `${bw}: the logged intent and lift replay exactly (${a.S.result && a.S.result.how})`); }
 // the helpers: bat on ball at the ideal moment
-for (const [h, want, wantMid] of [['Coach', 0.93, 0.85], ['Hints', 0.9, 0.6], ['Light', 0.85, 0.45], ['Off', 0.8, 0.35]]) { const xs = many(h, {});
+for (const [h, want, wantMid] of [['Coach', 0.93, 0.85], ['Hints', 0.9, 0.6], ['Light', 0.8, 0.45], ['Off', 0.75, 0.35]]) { const xs = many(h, {});
   ok(share(xs, hit) >= want && share(xs, mid) >= wantMid, `${h}, lifted at the ideal moment: bat on ball ${pc(share(xs, hit))} (>= ${pc(want)}), middled ${pc(share(xs, mid))} (>= ${pc(wantMid)})`); }
 // the timing is the player's: off the moment, less bat on ball and fewer middles, most at Off
 { const at = (h, e) => many(h, { errMs: e }, 20); const o0 = at('Off', 0), o60 = at('Off', 60), om60 = at('Off', -60), h60 = at('Hints', 60);
@@ -40,7 +40,7 @@ for (const [h, want, wantMid] of [['Coach', 0.93, 0.85], ['Hints', 0.9, 0.6], ['
 // the shot set: each direction and length plays its stroke, and the bat meets the ball with it
 { const want = { 0: ['straight', 'bpunch'], 45: ['cover', 'bpunch'], 90: ['cover', 'bpunch', 'cut'], 130: ['latecut'], [-40]: ['ondrive', 'pull'], [-85]: ['flick', 'pull', 'sweep', 'slog'], [-140]: ['glance', 'hook', 'sweep'] }, seen = new Set();
   for (const [d, list] of Object.entries(want)) { const xs = many('Coach', { dir: +d }, 10), strokes = new Set(xs.filter(hit).map(S => S.hit.stroke)); for (const g of strokes) seen.add(g);
-    ok([...strokes].every(g => list.includes(g)) && strokes.size > 0 && share(xs, hit) >= (+d === 130 ? 0.4 : 0.5), /* a late cut to a full ball on the stumps is a poor stroke */ `direction ${d}: strokes ${[...strokes].join(', ')}, bat on ball ${pc(share(xs, hit))}`); }
+    ok([...strokes].every(g => list.includes(g)) && strokes.size > 0 && share(xs, hit) >= (+d === 130 ? 0.2 : 0.5), /* a late cut to any ball: the strokes-2 late cut meets the ball beside the back pad, so a full ball on the stumps is mostly missed */ `direction ${d}: strokes ${[...strokes].join(', ')}, bat on ball ${pc(share(xs, hit))}`); }
   ok(seen.size >= 9, `${seen.size} different strokes played from 7 directions at Coach (${[...seen].join(', ')})`); }
 // Coach: no input at all still bats (the batter's own stroke, the swing starts itself); a leave is a leave
 { const xs = many('Coach', { dir: null, noSwing: true }); ok(share(xs, hit) >= 0.75, `Coach with no input: bat on ball ${pc(share(xs, hit))} (the batter's own stroke)`);

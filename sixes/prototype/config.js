@@ -296,13 +296,13 @@
     // blade = the sim's bat about the clip's sweet spot (m): toe and shoulder along it, half width (widen x the assist level), face and back
     // depth, the edge band. sigma = timing (s) at which the bat speed falls to 1/e (x 1 + the assist's timing). top = the backlift's top per clip
     batting: { model: 2, swingS: 0.2, maxRate: 2.4, bands: { coach: 1.4, hints: 0.9, light: 0.45 },
-      read: { coach: [0.12, 0], hints: [0.15, 0.3], light: [0.18, 0.5], off: [0.2, 0.6] }, readErr: { len: 1.2, x: 0.05, z: 0.08 },
-      feet: { coach: 'line', hints: 'line', light: 'line', off: 'line' }, know: { coach: [1, 1], hints: [0, 0.8], light: [0, 0.6], off: [0.5, 0.6] }, reread: 0.2, footV: 2.6, backY: 0.18, frontY: 0, lineMax: 0.9,
-      pull: { coach: [1, 0.3], hints: [0.6, 0.12], light: [0.25, 0.08], off: [0, 0] }, reach: { coach: 0.45, hints: 0.4, light: 0.36, off: 0.34 },
+      read: { coach: [0.12, 0], hints: [0.15, 0.3], light: [0.18, 0.5], off: [0.2, 1] }, readErr: { len: 1.2, x: 0.03, z: 0.06 },
+      feet: { coach: 'line', hints: 'line', light: 'line', off: 'line' }, know: { coach: [1, 1], hints: [0, 0.8], light: [0, 0.6], off: [0.25, 0.6] }, reread: 0.2, footV: 2.6, backY: 0.18, frontY: 0, lineMax: 0.9,
+      pull: { coach: [1, 0.3], hints: [0.6, 0.12], light: [0.25, 0.08], off: [0, 0] }, reach: { coach: 0.5, hints: 0.46, light: 0.43, off: 0.41 },
       autoSwing: { coach: true }, defaultStroke: { coach: true }, trigger: { pace: [0, -0.08], spin: [0, -0.12], s: 0.15 },
-      blade: { toe: 0.2, shoulder: 0.36, halfW: 0.054, widen: 0.3, face: 0.025, back: 0.045, edgeBand: 0.016 }, warp: { pre: 0.3, post: 0.2 }, sub: 6,
+      blade: { toe: 0.2, shoulder: 0.36, halfW: 0.054, widen: 0.3, face: 0.025, back: 0.045, edgeBand: 0.012 }, warp: { pre: 0.3, post: 0.2 }, sub: 6,
       input: { drawPx: 12, blockPx: 40, loftPx: 150 }, // main.js b2Intent: a slide shorter than blockPx is a block, longer than loftPx lofted (CSS px)
-      sigma: 0.035, sigmaUser: 0.06, lead: -0.012, followEase: 0.25, lenFull: 4.5, lenShort: 7.5,
+      sigma: 0.035, sigmaUser: 0.06, minPathDeg: -6, lead: -0.012, followEase: 0.25, lenFull: 4.5, lenShort: 7.5,
       top: { cover_drive: 0.533, straight: 0.533, ondrive: 0.5, pull: 0.533, cut: 0.533, fdef: 0.467, bdef: 0.267, slog: 0.5, hook: 0.533, bpunch: 0.367, flick: 0.367, glance: 0.5, latecut: 0.667 } },
     react: { spanMs: 12 /* reactFlick reads speeds over at least this long (DIFFICULTY.md, Touch input) */, vTrig: 450, vRest: 220, velMs: 32, gapMs: 90, minPx: 14, restMs: 150, restPx: 8, drawPx: 12, alongDeg: 30, aimSwitch: 0.5, frontUp: 0.25, blockVMax: 750, blockAimDeg: 35, blockSpeed: 0.2, powerMin: 0.45, vFull: 2600, loftV: 2300, loftRange: 1500, hxFront: 0.6, hxBack: -0.7,
       swingDur: 0.16, presetT: 0.3, switchScatter: 0.5, maxBackMs: 60 }, // v28 sim: a React swing takes swingDur s (a drag 0.18-0.36 s by power); a stance held against the flick costs switchScatter x size at contact; a flick read late is timed from its start, up to maxBackMs

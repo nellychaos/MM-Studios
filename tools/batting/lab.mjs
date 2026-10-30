@@ -22,7 +22,9 @@ const BALLS = +opt('balls', 12), FPS = opt('fps', '60,120').split(',').map(Numbe
 const SKILL = opt('skill', 'median'), GESTURE = opt('gesture', 'flick'), SCHEME = opt('scheme', 'react'), shotsDir = opt('shots', null), shotBalls = +opt('shotBalls', 0), W = +opt('w', 844), H = +opt('h', 390);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const srv = await serve(ROOT), ch = await launch(), out = { meta: { fps: FPS, bowlers: BOWLERS, helpers: HELPERS, skill: SKILL, balls: BALLS, w: W, h: H, scheme: SCHEME }, recs: [] };
+// --raw-clips: serve the raw scout_clips_cricket.glb where the game asks for the packed .mo.glb (a packed file older than its raw one)
+const RAWCLIPS = process.argv.includes('--raw-clips') ? { '/sixes/prototype/assets/scout/scout_clips_cricket.mo.glb': fs.readFileSync(path.join(ROOT, 'sixes/prototype/assets/scout/scout_clips_cricket.glb')) } : {};
+const srv = await serve(ROOT, RAWCLIPS), ch = await launch(), out = { meta: { fps: FPS, bowlers: BOWLERS, helpers: HELPERS, skill: SKILL, balls: BALLS, w: W, h: H, scheme: SCHEME }, recs: [] };
 try {
   await ch.page.size(W, H);
   await ch.page.send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });

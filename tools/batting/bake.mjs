@@ -10,12 +10,14 @@ import { serve, launch } from '../mechanics/cdp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
 const STEP = +opt('step', 1 / 120), OUT = path.join(ROOT, 'sixes/prototype/batpaths.js'), sleep = ms => new Promise(r => setTimeout(r, ms));
-const srv = await serve(ROOT), ch = await launch();
+// --raw-clips: serve the raw scout_clips_cricket.glb where the game asks for the packed .mo.glb (a packed file older than its raw one)
+const RAWCLIPS = process.argv.includes('--raw-clips') ? { '/sixes/prototype/assets/scout/scout_clips_cricket.mo.glb': fs.readFileSync(path.join(ROOT, 'sixes/prototype/assets/scout/scout_clips_cricket.glb')) } : {};
+const srv = await serve(ROOT, RAWCLIPS), ch = await launch();
 try {
   await ch.page.size(844, 390);
   await ch.page.goto(srv.url + '/sixes/prototype/index.html?nomenu&nohelp&nopre&mute&freeze');
   for (let i = 0; i < 300 && !(await ch.page.eval('!!(window.__batBake && window.__batLab && window.__batLab())')); i++) await sleep(200);
-  const B = await ch.page.eval(`JSON.stringify(window.__batBake(${STEP}))`, 300000), D = JSON.parse(B);
+  const B = await ch.page.eval(`JSON.stringify(window.__batBake(${STEP}, ${!process.argv.includes('--no-guard')}))`, 300000), D = JSON.parse(B);
   const r5 = a => a.map(v => +v.toFixed(3));
   for (const c of Object.values(D.clips)) c.samples = c.samples.map(r5);
   const body = `// Baked by tools/batting/bake.mjs from scout_clips_cricket.glb (do not edit by hand: rerun the bake after a clip changes).
