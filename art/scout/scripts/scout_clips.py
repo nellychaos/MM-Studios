@@ -685,9 +685,9 @@ SQUARE_CUT = dict(
         k(27, BACK_ACROSS, offset=(-0.05, 0.0), pelvis=(-86, 10, -4), trunk=(-2, 16, -4),
           grip=(-0.30, -0.08, 0.70), shaft=(-0.30, -0.35, -0.89), face=(-0.95, 0.0, 0.3),
           look=(-2.0, -0.5, 0.2)),
-        k(32, BACK_ACROSS, offset=(-0.03, 0.0), pelvis=(-84, 9, 0), trunk=(0, 12, 0), grip=(-0.16, -0.14, 0.74),
-          shaft=(0.05, -0.55, -0.83), face=(-0.90, -0.3, 0.2), look=(-2.0, -1.0, 0.2)),
-        k(37, BACK_ACROSS, grip=(-0.14, -0.08, 0.74), shaft=(-0.20, 0.20, -0.96), face=(0.0, -1.0, 0.0)),
+        k(32, BACK_ACROSS, offset=(-0.03, 0.0), pelvis=(-84, 9, 0), trunk=(0, 12, 0), grip=(-0.30, -0.14, 0.72),
+          shaft=(0.05, -0.55, -0.83), face=(-0.90, -0.3, 0.2), look=(-2.0, -1.0, 0.2)),   # paws out from the belly
+        k(37, STANCE),   # back to the guard, as the other strokes (the game blends on from here)
     ])
 
 LC_C = (-0.40, 0.42, 0.36)
@@ -1543,6 +1543,17 @@ CALL_NO = dict(name='call_no', sport='cricket', frames=36, face='focus', prop='b
           F(28, BAT_STAND, pelvis=(4, 4, 0), trunk=(3, 2, 0), **lp(0.24, -0.16, 0.66, (0.05, -0.35, -0.9))),
           F(35, BAT_STAND)])
 
+# the striker's "no": the strokes end in the guard (side-on, both paws on the bat) and call_no starts from the bat-carry
+# stand (square on, the bat in the right paw); the game's cross-fade between those two put a paw through the belly, so
+# the striker plays this version: from the guard, the bat comes up in front as he turns square (6 frames), then call_no
+CALL_NO_GUARD = dict(CALL_NO, name='call_no_guard', frames=42, events=dict(up=13, hold=18, down=34),
+    notes='The striker\'s "no run" call: from the batting guard the bat comes up in front as he turns square to the '
+          'bowler (the pick-up at frame 3, square at 6), then as call_no: the left paw up and out, palm to the partner (events.hold), held, down.',
+    keys=[F(0, STANCE), F(3, STANCE, **BACKLIFT_MID),
+          F(6, BAT_STAND, pelvis=(-45, 6, 0), trunk=(4, 4, 0), grip=(-0.30, -0.16, 0.60), shaft=(-0.25, -0.80, -0.55),
+            face=(0.85, -0.10, -0.50), two=(-0.065, 1.0), ftol=(90.0,))]
+         + [dict(k, f=k['f'] + 6) for k in CALL_NO['keys'] if k['f'] > 0])
+
 RUN_SLIDE_BAT = dict(name='run_slide_bat', sport='cricket', frames=32, face='focus', prop='bat', speed=RUN_BAT['speed'],
     events=dict(bat_down=9, over=12, lift=16),
     notes='Making the ground without a dive: from the bat-carrying sprint, a long last stride on the left leg, the bat '
@@ -1705,7 +1716,7 @@ WALKBACK_BOUNCE = dict(name='walkback_bounce', sport='tennis', frames=48, loop=F
 FIELDING = [FIELD_READY, WALK, PICKUP_THROW, CATCH, RUN_CATCH, HIGH_CATCH, BOUNDARY_CATCH, DIVE_L, DIVE_R, DIVE_CATCH_L,
             DIVE_CATCH_R, SLIDE, FUMBLE, DROP, GROAN, DEJECTED, CELEBRATE, KEEPER_CROUCH, KEEPER_UP, KEEPER_TAKE,
             UMP_STAND, SIGNAL_FOUR, SIGNAL_SIX, SIGNAL_OUT, SIGNAL_WIDE, BACKING_UP, WALK_BAT, SLIDE_MISS, CELEBRATE_BAT, DIVE_DROP_L, DIVE_DROP_R,
-            CALL_NO, RUN_SLIDE_BAT, BOWLED_REACT, CAUGHT_REACT, ADJUST_GLOVES, WIPE_BROW, TAP_PADS, TAKE_GUARD,
+            CALL_NO, CALL_NO_GUARD, RUN_SLIDE_BAT, BOWLED_REACT, CAUGHT_REACT, ADJUST_GLOVES, WIPE_BROW, TAP_PADS, TAKE_GUARD,
             WATCH_THROUGH, WALKBACK_SHAKE, WALKBACK_STRINGS, WALKBACK_FIST, WALKBACK_SHRUG, WALKBACK_BOUNCE]
 
 # clips that Smash also plays (its movement and reactions), so they go in the tennis clip file as well
@@ -1750,4 +1761,5 @@ def apply_tuned(clips, path=TUNED_PATH):
     return clips
 
 
-apply_tuned(CLIPS)
+if not _os.environ.get('SCOUT_NO_TUNED'):   # SCOUT_NO_TUNED=1: the authored keys only (for re-authoring tools)
+    apply_tuned(CLIPS)

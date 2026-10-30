@@ -92,10 +92,10 @@ def tilt(key, out, need, t):
 
 
 def protected(clip, k):
-    """The guard keys stay as authored: frame 0, the last frame and any key in the batting stance (the game blends
-    from bat_stance into the stroke and back)."""
+    """The guard keys stay as authored: frame 0, any key in the batting stance and the pick-up (the game blends from
+    bat_stance into the stroke and back). A follow-through's last key may move."""
     g = tuple(k.get('grip', ()))
-    return k['f'] == 0 or k['f'] >= clip['frames'] - 1 or g in (tuple(C.STANCE_GRIP), tuple(C.BACKLIFT_MID['grip']))
+    return k['f'] == 0 or g in (tuple(C.STANCE_GRIP), tuple(C.BACKLIFT_MID['grip']))
 
 
 summary = {}
