@@ -327,7 +327,9 @@
 
   // v16 bowled slow-mo (presentation only: sim steps are identical, they just run slower in real time). When the ball is
   // about to hit the stumps the sim clock eases to 0.2x; after the clatter, app3d's stump physics owns the pause + ramp.
-  function bowledSlow(S, k) { if (G.ranked) return 1; /* a ranked daily has no slow motion: a replay cannot see it */ if (!S || S.hit || S.phase !== 'flight') return 1; const B = S.ball, dy = C.stumpsY - B.y; if (dy < 0 || dy > 3.2 || B.vy <= 0) return 1;
+  // Only once the ball has beaten the bat (past the contact plane, S.debug.planeCrossed), never before it (BATTING.md 3a: it started 3.2 m
+  // out, in front of the bat, and slowed 34 percent of balls to 0.2x while the player was timing the shot)
+  function bowledSlow(S, k) { if (G.ranked) return 1; /* a ranked daily has no slow motion: a replay cannot see it */ if (!S || S.hit || S.phase !== 'flight' || !(S.debug && S.debug.planeCrossed)) return 1; const B = S.ball, dy = C.stumpsY - B.y; if (dy < 0 || dy > 3.2 || B.vy <= 0) return 1;
     const pr = Sim.projectToStumps(C, B); if (!pr || Math.abs(pr.x) > C.stumpHalfW + C.ballR || pr.z > C.stumpH + 0.02) return 1;
     if (S.bat.swing && !S.bat.swing.gram && dy > 1.4) return 1; return Math.max(0.2, k - 0.12); }
   // ---------- loop: fixed timestep with catch-up cap ----------
