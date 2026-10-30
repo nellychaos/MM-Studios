@@ -21,7 +21,7 @@ const STEPS = [
     keys: 'This ball is wide of off stump. Press Space, or right-click, to leave it.' },
   { id: 'run', target: 1, ground: 'aussie', title: 'Running', goal: '1 run',
     touch: 'Hit the ball into a gap, then tap Run. Tap Back to stay in.',
-    keys: 'Hit the ball into a gap, then press R to run. Press B to stay in.' },
+    keys: 'Hit the ball into a gap, then press R to run when your partner\'s light is green. Press B for no.' },
   { id: 'over', target: 6, ground: 'aussie', coach: true, title: 'An over', goal: '6 balls',
     touch: 'Six balls from the bowling machine. The coach names each ball and says the shot.',
     keys: 'Six balls from the bowling machine. The coach names each ball and says the shot.' },

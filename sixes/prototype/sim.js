@@ -934,6 +934,7 @@
     if (S.phase === 'done') return;
     const C = S.C, dt = 1 / C.hz, B = S.ball, d = S.d;
     S.tick++;
+    if (S.run && !C.nets && S.run.n.start == null && (S.phase === 'runup' || S.phase === 'flight')) { const b = backUpAt(S, S.tick); S.run.n.p = b.p; S.run.n.v = b.v; S.run.n.state = b.v ? 'walk' : 'set'; } // v31: the non-striker backs up with the bowler
     if (S.phase === 'runup') {
       if (S.tick >= S.releaseTick) { S.phase = 'flight'; B.vx = d.vx0; B.vy = d.vy0; B.vz = d.vz0; }
       return;

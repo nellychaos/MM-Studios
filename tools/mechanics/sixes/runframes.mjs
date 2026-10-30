@@ -23,7 +23,7 @@ const DRIVER = `(() => {
     const D = window.__actorsDbg && window.__actorsDbg(), R = S && S.run;
     if (D && S && rec.frames.length < 40000) rec.frames.push({ t: +(now / 1000).toFixed(4), ball: ballN, sc, phase: S.phase, tick: S.tick, rel: S.releaseTick, hit: S.hit ? S.hit.tick : null, how: S.result ? S.result.how : null, runs: S.result ? S.result.runs : null,
       ballP: [+S.ball.x.toFixed(2), +S.ball.y.toFixed(2), +S.ball.z.toFixed(2)], run: D.run, sEnd: R ? R.s.end : null, nEnd: R ? R.n.end : null, called: R ? R.called : null, comp: R ? R.completed : null,
-      a: D.actors.filter(a => a.who === 'striker' || a.who === 'nonstriker').map(a => ({ who: a.who, x: a.x, y: a.y, yaw: a.yaw, clip: a.cur || a.clip, vis: a.vis, toe: a.batToe })) });
+      a: D.actors.filter(a => a.who === 'striker' || a.who === 'nonstriker').map(a => ({ who: a.who, x: a.x, y: a.y, yaw: a.yaw, clip: a.cur || a.clip, ct: a.t, vis: a.vis, toe: a.batToe })) });
     requestAnimationFrame(tick); };
   requestAnimationFrame(tick); return true; })()`;
 
@@ -64,8 +64,8 @@ out.arrivals = Object.fromEntries(Object.entries(arr).map(([k, v]) => [k, { n: v
 // 3. the turn: at the middle of each run_turn, does he face the ball? (cos of the angle between the hips' facing and the ball, flat)
 const turns = { striker: [], nonstriker: [] };
 for (const who of ['striker', 'nonstriker']) { let inT = null; for (let i = 0; i < frames.length; i++) { const f = frames[i], a = A(f, who); if (!a) continue; const on = /run_turn|runTurn/.test(a.clip || '');
-  if (on && !inT) inT = { i0: i }; if (!on && inT) { const m = frames[Math.floor((inT.i0 + i) / 2)], b = A(m, who), bx = m.ballP[0] - b.x, by = -m.ballP[1] - b.y, d = Math.hypot(bx, by) || 1;
-    const yaw0 = A(frames[inT.i0], who).yaw, yaw1 = A(frames[i - 1], who).yaw; let sweep = 0; for (let j = inT.i0 + 1; j < i; j++) { let dy = A(frames[j], who).yaw - A(frames[j - 1], who).yaw; sweep += Math.atan2(Math.sin(dy), Math.cos(dy)); }
+  if (on && !inT) inT = { i0: i }; if (!on && inT) { let sweep = 0, mid = inT.i0, best = 9; for (let j = inT.i0 + 1; j < i; j++) { let dy = A(frames[j], who).yaw - A(frames[j - 1], who).yaw; sweep += Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(Math.abs(sweep) - Math.PI / 2) < best) { best = Math.abs(Math.abs(sweep) - Math.PI / 2); mid = j; } }
+    const m = frames[mid], b = A(m, who), bx = m.ballP[0] - b.x, by = -m.ballP[1] - b.y, d = Math.hypot(bx, by) || 1; // facing at the quarter turn, against the ball
     turns[who].push({ ball: frames[inT.i0].ball, facesBall: +((Math.cos(b.yaw) * bx + Math.sin(b.yaw) * by) / d).toFixed(2), sweepDeg: +(sweep * 57.3).toFixed(0), ballSide: Math.sign(bx), durS: +(frames[i - 1].t - frames[inT.i0].t).toFixed(2) }); inT = null; } } }
 out.turns = Object.fromEntries(Object.entries(turns).map(([k, v]) => [k, { n: v.length, facingBall: v.filter(x => x.facesBall > 0).length, awayFromBall: v.filter(x => x.facesBall <= 0).length, sweepLeft: v.filter(x => x.sweepDeg > 0).length, sweepRight: v.filter(x => x.sweepDeg < 0).length, durMed: q(v.map(x => x.durS), 0.5), ex: v.slice(0, 6) }]));
 // 4. the bat carried: the toe height while running (run_bat), and the bat grounded in the last metres before an end

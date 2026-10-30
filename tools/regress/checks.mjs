@@ -134,7 +134,8 @@ const CHECKS = {
             if (!a.clip || !(a.w > 0.5)) out.push(f.n + ' plays no clip (' + a.clip + ' ' + a.w + ')');
             else if (a0 && a0.clip === a.clip && a0.t === a.t && JSON.stringify(a0.toeL) === JSON.stringify(a.toeL)) out.push(f.n + ' frozen in ' + a.clip); });
           const mark = (who, x, y, tol) => { const a = at(A1, who); if (!a) { out.push(who + ' missing'); return; } if (!a.vis) out.push(who + ' hidden'); const d = Math.hypot(a.x - x, a.y + y); if (d > tol) out.push(who + ' ' + d.toFixed(1) + ' m off his mark (' + a.x.toFixed(1) + ', ' + (-a.y).toFixed(1) + ')'); };
-          mark('umpireB', -0.55, -C.stumpsY - 3, 1.5); mark('umpireS', -17.5, C.stumpsY - 0.8, 2.5); mark('nonstriker', -2.05, -C.stumpsY + 1.15, 1.5);
+          mark('umpireB', -0.55, -C.stumpsY - 3, 1.5); mark('umpireS', -17.5, C.stumpsY - 0.8, 2.5);
+          { const a = at(A1, 'nonstriker'), dy = a ? -a.y - (-C.stumpsY + 1.15) : 0; if (!a) out.push('nonstriker missing'); else { if (!a.vis) out.push('nonstriker hidden'); if (Math.abs(a.x + 2.05) > 0.6 || dy < -0.3 || dy > 2.5) out.push('nonstriker ' + Math.abs(a.x + 2.05).toFixed(1) + ' m across, ' + dy.toFixed(1) + ' m up the pitch from his mark (backing up: 0 to 2.5 m)'); } } // v31: he backs up with the bowler
           return { n: far.length, seen, max: Math.max(0, ...far), out }; })()`);
         say(!r.err && !r.out.length, `sixes-cast ${size.name} ${venue}/${bw} camera ${cam}: fielders on their spots and moving, umpires and the non-striker on their marks`, r.err || (r.out.length ? r.out.slice(0, 4).join('; ') : `${r.n} fielders drawn, the furthest ${r.max.toFixed(1)} m from his spot`));
         for (const n of r.seen || []) drawn.add(n); }

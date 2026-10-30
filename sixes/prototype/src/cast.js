@@ -2,6 +2,7 @@
 // Avoids editing scout.js face mesh / menu.js — uses fielders' white rabbit build + simple humanoid umpires.
 import * as THREE from 'three';
 import { castItemOn, rigMeta, hasClip, clipLen } from './rig.js';
+import { runnerFrame, backUpFrame } from './runners.js';
 import { umpireDress } from './dress.js';
 import { buildFielder, applyFielderPose, POSE, mixPose, locoPoseExport as locoPose, makePose, divePoseExport as divePose } from './fielders.js';
 import { toonGradient, outlineMaterial, buildBat, charToon, toonOutline, TOK } from './scout.js';
@@ -79,10 +80,10 @@ export function createCastDirector(scene, C0, t3, blobFn) {
   umpShadows.forEach(s => scene.add(s));
 
   let curS = null, phase = 0;
-  const nRun = { S: null }, nsLast = { S: null, x: 0, y: 0 }; // the non-striker's run (speed estimate, turn, heading); where he stood last frame
+  const nRun = { S: null }, nsLast = { S: null, x: 0, y: 0 }, nsMem = {}; // the non-striker's run (speed estimate, turn, heading); where he stood last frame
   const umpT = { S: null, t: 0 }, UMP_AT = { CAUGHT: 0.5, LBW: 0.7, RUN: 0.8, STUMPED: 0.8, FOUR: 0.6, SIX: 0.6, WIDE: 0.6 }; // the umpires' clock and when each signal starts; bowled has none
   const nsBack = { S: null, back: 0, dead: 0 }; // his steps out after a hit with no run called (metres), and the time the ball has been dead
-  const NS_LIKELY_M = 20, NS_BACK_RUN = 2.0, NS_JOG = 3.0, NS_WALK = 1.4; // a run is likely past this; how far he backs up then; his jog and walk back (m/s)
+  const NS_LIKELY_M = 20, NS_BACK_RUN = 2.0, NS_JOG = 3.0, NS_WALK = 1.4, NS_BEHIND = 0.3; // NS_BEHIND: a walk back stops this far behind his mark (his feet behind the line) // a run is likely past this; how far he backs up then; his jog and walk back (m/s)
 
   // Fixed sim positions (RHB)
   function basePos(C) {
@@ -116,54 +117,37 @@ export function createCastDirector(scene, C0, t3, blobFn) {
     // Facing toward striker: sim direction (0, +1) → three heading atan2(-1, 0) = -PI/2
     heading = -Math.PI / 2;
 
-    if (!hit) {
+    const Rg = ns.rig, cy = C.stumpsY - (C.crease || 1.22);
+    let clipPose = null; // a rig clip by name (cast's 'clip' kind) or null
+    const Sim = typeof window !== 'undefined' ? window.ScoutSim : null;
+    if (!hit && !C.nets && S.run && Sim && Sim.backUpAt) {
+      // v31 (RUNNING.md 2.4): he backs up with the bowler (the sim's backUpAt moves him), the backing_up clip spread over his walk
+      const bf = backUpFrame(S, C, Sim, S.tick); ny = cy - bf.p; nx = B.ns.x;
+      if (nsMem.nbS !== S) { nsMem.nbS = S; nsMem.nbY = null; }
+      if (S.phase === 'done') { // no hit (bowled, beaten, left): he walks back behind his line from where he backed up to
+        nsMem.nbY = nsMem.nbY == null ? ny : nsMem.nbY; const dy = B.ns.y - NS_BEHIND - nsMem.nbY, st = Math.sign(dy) * Math.min(Math.abs(dy), NS_WALK * (opt.dtReal ?? dt)); nsMem.nbY += st; ny = nsMem.nbY; // his own clock (a bowled ball's slow motion would leave him out)
+        if (Math.abs(st) > 1e-4) { heading = Math.PI / 2; phase += NS_WALK * dt / 1.5; pose = locoPose(NS_WALK, phase); } else pose = mixPose(POSE.stand, POSE.ready, 0.2); }
+      else if (Rg && hasClip(Rg, 'backing_up') && bf.clipT > 0.2) clipPose = { clip: 'backing_up', t: bf.clipT }; else pose = mixPose(POSE.stand, POSE.ready, 0.2);
+    } else if (!hit) {
       // idle: slight weight shift, bat tap-ish lean
       const idle = Math.sin(tSim * 1.4) * 0.5 + 0.5;
       pose = mixPose(POSE.stand, POSE.ready, 0.18 + 0.08 * idle);
-      // tiny rock on the crease
       nx += Math.sin(tSim * 0.7) * 0.04;
-    } else if (opt.run) {
-      // v18: sim-driven non-striker (Sim.runnerAt): same kinematics + timing as the run-out decision; backs up, runs, plants, dives
-      // the same rules as the striker (app3d.js runBatter): the run's speed from the track (R.nv is 0 at its live end, so a smoothed
-      // finite difference), run_turn timed so its 180-degree turn ends as the run goes back (the heading flips at its last frame, which is
-      // run_bat frame 0 the other way), run_dive on the sim's dive. Sim seconds, so slow motion slows the feet too
-      const R = opt.run, cy = C.stumpsY - (C.crease || 1.22), t = tSim + post, Rg = ns.rig; ny = cy - R.n; nx = -1.0;
-      if (nRun.S !== S) Object.assign(nRun, { S, t, p: R.n, v: R.nv, turn: null, turnOf: null, state: null, t0: t, heading: -Math.PI / 2, off: nsLast.S === S ? { x: nsLast.x - nx, y: nsLast.y - ny } : null, offT: t }); // the run starts where he stood (0.3 s ease, no jump)
-      if (t > nRun.t + 1e-6) { const vv = (R.n - nRun.p) / (t - nRun.t); nRun.v += (vv - nRun.v) * Math.min(1, (t - nRun.t) / 0.06); nRun.t = t; nRun.p = R.n; }
-      if (R.nState !== nRun.state) { nRun.state = R.nState; nRun.t0 = t; }
-      const v = Math.abs(R.nv) > 0.05 ? R.nv : nRun.v, spd = Math.abs(v), moving = spd > 0.3, want = nRun.heading < 0 ? -1 : 1; // facing -PI/2 = running with v < 0 (toward the striker)
-      const ev = n => ((rigMeta().clips[n] || {}).events || {});
-      if (R.nState === 'dive') nRun.turn = null; // a dive wins over a turn still playing
-      if (Rg && nRun.turn == null && hasClip(Rg, 'run_turn') && ((R.nState === 'turn' && nRun.turnOf !== nRun.t0) || (moving && Math.sign(v) !== want))) { nRun.turn = t; nRun.turnOf = nRun.t0; }
-      pose = null;
-      if (nRun.turn != null) { const t0 = (ev('run_turn').ground || { time: 0.333 }).time - 0.08, len = clipLen(Rg, 'run_turn') - 0.01, ct = t0 + (t - nRun.turn) * (len - t0) / 0.55;
-        if (ct < len) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 0.5), { _kind: 'runTurn', _t: ct });
-        else { nRun.turn = null; nRun.heading = -nRun.heading; Rg.runT = 0; nRun.cut = true; } }
-      if (!pose && R.nState === 'dive' && Rg && hasClip(Rg, 'run_slide_bat')) pose = Object.assign(divePose(1, 0.2), { _kind: 'runSlide', _t: (ev('run_slide_bat').bat_down || { time: 0.333 }).time + t - nRun.t0 }); // the bat slid over the line (bat_down on the sim's dive)
-      else if (!pose && R.nState === 'dive' && Rg && hasClip(Rg, 'run_dive')) pose = Object.assign(divePose(1, 0.2), { _kind: 'runDive', _t: (ev('run_dive').launch || { time: 0.27 }).time + t - nRun.t0 }); // no dive clip on this rig: he keeps running (the idle clip slid)
-      const bodyRaw = nsLast.S === S && dt > 0 ? Math.hypot(nx - nsLast.x, (cy - R.n) - nsLast.y) / dt : 0; nRun.body = (nRun.body || 0) + (bodyRaw - (nRun.body || 0)) * Math.min(1, dt / 0.08); const body = nRun.body; // his drawn speed, smoothed
-      // the clip and its rate follow the drawn body; the sim's speed gives the direction and the turns
-      if (!pose) { if (moving) nRun.heading = v < 0 ? -Math.PI / 2 : Math.PI / 2; nRun.go = nRun.go ? body > 0.3 : body > 0.6; phase += body * dt / 1.5; pose = nRun.go ? locoPose(Math.min(7, body), phase) : mixPose(POSE.ready, POSE.stand, 0.5); }
-      if (nRun.cut) { pose._fade = 1; nRun.cut = false; } // a cut at the turn's end (its last frame is run_bat frame 0 the other way)
-      heading = nRun.heading; if (nRun.off) { const u = Math.min(1, (t - nRun.offT) / 0.3), k = 1 - u * u * (3 - 2 * u); nx += nRun.off.x * k; ny += nRun.off.y * k; if (u >= 1) nRun.off = null; }
     } else {
-      // after the hit with no run called (Nelson 2026-10-24: "the non-striker batsmen moves out of his crease each shot"; he went 4.5 m out
-      // on every hit and stayed there): he leaves his ground only when a run is likely (the ball live past the inner ring), at most
-      // NS_BACK_RUN; otherwise he holds where the backing-up clip left him, in his ground. When the ball is dead he walks back behind his
-      // line, on his own clock (the field's post time is not passed in here)
+      // v31: the sim's live runner (sim.js stepRunner), drawn by the shared director (runners.js): his own line, the clip's key moment on the
+      // sim's tick (the bat over the line, the turn to the ball's side, the dive). After the ball he walks back behind his line
+      if (nsMem.pS !== S) { nsMem.pS = S; nsMem.post = 0; } if (S.phase === 'done') nsMem.post += opt.dtReal ?? dt; // his own clock after the ball (the field's post time is not passed in; slow motion would leave him out)
+      const t = tSim + post + nsMem.post, f = runnerFrame(nsMem, S, C, 'n', Rg, B.ns.x, t, Math.max(0, t - (nsMem.tPrev ?? t)), S.run.n.end === 1 ? (S.run.L + (C.crease || 1.22) - (B.ns.y + C.stumpsY) + NS_BEHIND) : -0.1 - NS_BEHIND); nsMem.tPrev = t;
+      nx = f.x; ny = f.y; heading = f.heading;
       const since = (S.tick - S.hit.tick) / C.hz;
-      if (nsBack.S !== S) Object.assign(nsBack, { S, back: 0, dead: 0 });
-      if (S.phase === 'done') { nsBack.dead += dt; nsBack.back = Math.max(0, nsBack.back - NS_WALK * dt); }
-      else if (Math.hypot(S.ball.x, S.ball.y - C.stumpsY) > NS_LIKELY_M) nsBack.back = Math.min(NS_BACK_RUN, nsBack.back + NS_JOG * dt);
-      ny = B.ns.y + nsBack.back;
-      const speed = nsLast.S === S && dt > 0 ? Math.abs(ny - nsLast.y) / dt : 0; // his real speed (a fixed jog speed left him jogging on the spot once he stopped)
-      phase += speed * dt / 0.55;
-      pose = speed > 0.4 ? locoPose(speed, phase) : mixPose(POSE.ready, POSE.stand, sm(0.2, 1.0, since));
+      if (f.clip) clipPose = { clip: f.clip, t: f.time };
+      else if (f.loco) { phase += f.speed * dt / 1.5; pose = locoPose(Math.min(7, f.speed), phase); }
+      else pose = mixPose(POSE.ready, POSE.stand, 0.5);
+      if (f.fade) pose = Object.assign(pose || {}, { _fade: 1 });
       // no run, the ball behind square: he has the view, so he calls it, a paw up to the striker (app3d.js: the striker calls in front)
-      const Rg = ns.rig, callT = since - 0.6; if (Rg && hasClip(Rg, 'call_no') && speed <= 0.4 && !C.nets && Math.abs(S.launchAz ?? 0) >= 90 && !/FOUR|SIX/.test((S.result && S.result.how) || '') && callT >= 0 && callT < clipLen(Rg, 'call_no') && (S.phase !== 'done' || nsBack.dead < 0.4)) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 1), { _kind: 'callNo', _t: callT });
-      heading = -Math.PI / 2; // still facing up the pitch
+      const callT = since - 0.6; if (!clipPose && !S.run.called && Rg && hasClip(Rg, 'call_no') && !f.loco && !C.nets && Math.abs(S.launchAz ?? 0) >= 90 && !/FOUR|SIX/.test((S.result && S.result.how) || '') && callT >= 0 && callT < clipLen(Rg, 'call_no')) clipPose = { clip: 'call_no', t: callT };
     }
-
+    if (clipPose) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 0.5), { _kind: 'clip', _clip: clipPose.clip, _t: clipPose.t, ...(pose && pose._fade ? { _fade: 1 } : {}) });
     nsLast.S = S; nsLast.x = nx; nsLast.y = ny;
     ns.group.visible = live;
     if (nsShadow) nsShadow.visible = live;

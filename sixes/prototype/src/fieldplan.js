@@ -13,7 +13,7 @@ export function planBall(Sim, S) {
   const r = T.result || { how: 'dead', runs: 0 }, B = T.ball;
   const m = /CAUGHT \((.+)\)|fielded by (.+)|overthrow.*\((.+)\)|RUN OUT \((.+)\)/i.exec(r.how); const name = m && (m[1] || m[2] || m[3] || m[4]); // a run-out names the thrower too
   let actor = name ? T.fielders.findIndex(f => f.n === name) : -1;
-  const plan = { finishTick: T.tick, hitTick: S.hit ? S.hit.tick : T.tick, result: r, actor, kind: 'none', side: 1, ball: [B.x, B.y, B.z], ballV: [B.vx, B.vy, B.vz], track, ftrack, chasers: T.fielders.map(f => f.chase), roles: T.fielders.map(f => f.role), drop: T.drop || null };
+  const plan = { finishTick: T.run && T.run.gatherTick != null ? T.run.gatherTick : T.tick /* v31: the gather (the ball stays live after it) */, hitTick: S.hit ? S.hit.tick : T.tick, result: r, actor, kind: 'none', side: 1, ball: [B.x, B.y, B.z], ballV: [B.vx, B.vy, B.vz], track, ftrack, chasers: T.fielders.map(f => f.chase), roles: T.fielders.map(f => f.role), drop: T.drop || null };
   // v19: misfields (sim-decided) and the throw's backer-up / deeper helper / overthrow, for the animator
   // v29 an edge (Nelson 2026-10-25): its thickness and side, and each close fielder or the keeper it passes in the air within 3 m and not
   // caught by him (he flinches, then hands on his head: fielders.js); the events 'edge' and 'edgePast' (schedule) cue the sound and the camera

@@ -305,3 +305,46 @@ Phase 3 can start on the existing clips (`run_bat` faster, `run_turn` one way, `
 6. One sim version for batting, fielding and running; old ranked replays dropped.
 7. The clip list for the Scout 3D model session (section 9).
 8. The difficulty session to retune the tiers with a calling bot (the Beginner gate of 1.9 runs per ball will fail).
+
+## Phase 3: the build (Nelson: "let's build it", 2026-10-30)
+
+Branch `running-feel`, local commits only. The sim version is the shared one (v31) with batting and fielding.
+
+### What is built
+
+| Part | Files | What |
+|---|---|---|
+| The run model | `sim.js` (running block), `config.js` `running` | a = vmax / tau (1 - v / vmax) with vmax 7.8 m/s, tau 0.65 s; brake (10 m/s2) to 3 m/s as the bat crosses where he turns or watches; a 0.27 s turn; the last run runs through and eases (7 m/s2). The striker sets off after his stroke (`recover` by stroke). The non-striker backs up with the bowler from 1.2 s before the release (`backUpAt`, about 1.4 m out at the release, 1.9 m by contact) |
+| Grounding | `sim.js` `shortOf`, `groundCheck` | in his ground when the part grounded nearest the line is over it: the bat carried 0.35 m ahead of the body, grounded 1.15 m (the last 1.6 m into a line), a dive 2.0 m. Law 30.1.2: once in while running or diving in, a bat that bounces up does not put him out (`safe`) |
+| Calls | `sim.js` `runCall` | Run (go; again during a run = the next run, turned at once); No (before crossing: back to the end they left; after crossing: finish this run and stop); Wait is no call. No call: no run. At most 5 runs |
+| The turn and the watch | `sim.js` `stepRunner`, `endPlan` | with no more runs called he turns facing the ball and watches, unless the ball is coming to his end or is back over the stumps, then he runs through |
+| The dive | `sim.js` `stepRunner` | when the wicket will go down at his end before he is in by running and a dive gets the bat there (window 0.4 s; 0.55 s at Coach); 1.0 s to get up |
+| The ball after the gather | `sim.js` `resolveFielded`, `throwTo`, `stepLive`, `chooseEnd` | a stand-in for fielding's live ball: the fielder holds the ball, releases it after 0.62 s, it flies to the end chosen by `runnerProject`, and the wicket goes down there (`S.wicketDown`) on a shy, or the collector holds it; an overthrow runs loose, is gathered and comes back; the collector over the stumps breaks the wicket on a batter still short of it, or throws to the other end. Fielding's step 4 replaces it on the same fields |
+| Run-out and dead ball | `sim.js` `stepRunners`, `deadBall` | the verdict on `S.wicketDown.tick` after the batters step; Coach lets off a run-out by under 0.3 m (the existing `reprieve`); the ball dead when `S.field.state` is `'dead'` (held over the stumps and `runnersSettled`); runs = runs completed |
+| The read | `sim.js` `runRead`, `gatherAhead`, `finishTicks`; `main.js` | the partner's call: for each end, when the batter who finishes there grounds against the earliest the wicket can go down there (the gather from the sim run ahead once per ball, the throw, the take), in metres at top speed: green at 1.0 m or more to spare, amber within 1.0 m, red short. A dot on the Run button (touch) and a word on the keys bar; Coach and Hints from contact, Light once the fielder has the ball, Off none; at Coach the Run button lights orange on green. Labels: Run / Again, No |
+| The drawn batters | `src/runners.js` (new), `src/app3d.js` `drawRunner`, `src/cast.js` | both drawn from the sim's live runner, on their own lines (striker x 0.9, non-striker x -1.0, eased over 3 m); `run_turn`'s ground on the tick the sim puts him in before a turn; `run_slide_bat` toe-down on that tick when he runs through or gets back; `run_dive` launch on the sim's dive; `backing_up` spread over his walk with the bowler; walk back behind his line after the ball |
+| Drawn fielders, stand-in | `src/fielders.js` (`fdone`), `src/fieldplan.js` (`finishTick` = the gather) | the drawn fielders treat the gather as the end of their play, as before, until fielding draws the live throw |
+| Copy | `src/ui/menu.js`, `src/ui/firstmatch.js` | the how-to-play and first-match lines for Run, again, No and the light |
+
+### Clips: what plays now, until the Scout model session's clips land
+
+| Moment | Now (nearest existing) | Wanted (RUNNING.md 2.9) |
+|---|---|---|
+| The turn, ball on his left | `run_turn` (spins left) | `run_turn_L` |
+| The turn, ball on his right | `run_slide_bat` to the bat over the line, then a turn through the ball's side in `bat_stance` (striker) or the ready pose (non-striker) | `run_turn_R` |
+| Turn and watch | `run_turn` to just before its push-off, then the stance | `turn_watch_L`, `turn_watch_R` |
+| Run through on the last run, get back after "no" | `run_slide_bat` | `run_in_finish` |
+| The dive | `run_dive` | `dive_bat` (2.0 m to the bat's toe) |
+| The start | `run_bat` from the stroke's end | `run_start_bat` |
+| Top speed 7.8 m/s | `run_bat` at about 1.6x | `sprint_bat` |
+| Backing up | `backing_up` spread over the walk | `backing_up` foot speed confirmed, `backing_up_set` |
+| Calls | `call_no` (no run, the batter with the view) | `call_yes`, `call_wait` (upper body) |
+
+Measured in the game for the model session: at `run_turn`'s `ground` the kit bat's toe is 1.16 m ahead of the hips (the sim's 1.15 m) but 0.16 m above the grass; `run_slide_bat`'s toe is lowest at 0.33 to 0.40 s (0.24 m up, 1.16 to 1.24 m ahead) and lifting by its `over` event (0.433 s).
+
+### Lock tests changed
+
+- `sixes/prototype/tools/live_fixes_check.mjs --only nonstriker` (Nelson's yes, 2026-10-30, through the coordinator). It now locks: the non-striker starts each ball in his ground; he is 0.5 to 2.0 m out of his ground at the release (backing up with the bowler); with no run called he is never more than 2.5 m out; 2.5 s after the ball he is back behind his line. Was: out only when a run is likely.
+- `tools/regress/checks.mjs` sixes-cast: the non-striker's mark allows 0 to 2.5 m up the pitch (backing up), 0.6 m across. Was: within 1.5 m of his mark.
+- `test.js`: the running tests for the new model (single 2.7 to 3.1 s, two runs 5.8 to 6.4 s, "No" before and after crossing, no call no run); the old auto-judge test is gone.
+- `qa_core.js`: the hit's height is measured to the gather, not through the throw.
