@@ -66,7 +66,7 @@ const SIXES = {
   moments: [
     { name: 'title', start: `window.__rn.seed(1); ${rigsSame} window.__sixesAttract(false); window.__sixesAttract(true);`, frames: 240, set: `return window.__G.S.phase + ', sim tick ' + window.__G.S.tick;` },
     ...[0, 2, 4].map(k => ({ name: 'guided-' + (k + 1), start: sixesStart({ mode: 'guided', venue: 'nets', attack: ['machine'], helper: 'Coach', tier: 'beginner' }, `const T = window.__firstMatch; T.start(true); for (let i = 0; i < ${k}; i++) T.skip();`),
-      frames: 100, set: `const T = window.__firstMatch; return 'step ' + T.stepNo() + ' ' + T.cur().id + ', sim tick ' + window.__G.S.tick;` })), // frames: stepped by the tool, only while the ground is ready
+      reset: `window.__sixesEnv.restart(window.__firstMatch.cur());`, frames: 100, set: `const T = window.__firstMatch; return 'step ' + T.stepNo() + ' ' + T.cur().id + ', sim tick ' + window.__G.S.tick;` })), // frames: stepped by the tool, only while the ground is ready
     { name: 'delivery', demo: true, start: sixesStart(FREE), set: `${sixesS} const n = window.__rn.until(() => S().phase === 'flight', 1200); if (n < 0) throw new Error('no release'); window.__rn.step(10); return 'frame ' + n;` },
     { name: 'contact', demo: true, start: sixesStart(FREE), set: `${sixesS} for (let b = 0; b < 8; b++) { if (window.__rn.until(() => S().hit || S().phase === 'done', 1800) < 0) throw new Error('stuck');
       if (S().hit) { window.__rn.step(3); return 'ball ' + (b + 1); } window.__rn.step(30); window.__newBall(); } throw new Error('no contact in 8 balls');` },
@@ -129,6 +129,14 @@ async function shoot0(P, m, last) {
   // that arrives late makes it warm again); a hold inside one synchronous loop could never end, so the sim moved a different number of
   // frames from run to run. Here a frame is stepped only while the ground is ready, and a hold waits on the real clock with frames of
   // zero time, so the moment always ends n game frames in
+  // the frame-time remainder: Sixes eases it toward half a sim tick on every frame it does not hold (main.js, steady steps), zero-time
+  // frames too, so it depended on how many zero-time frames the waits above drew (more on a busy machine) and the pre-roll ended a frame
+  // early or late. 120 zero-time frames in one go bring it to the same value every run (0.8^120 is about 2e-12)
+  // reset: the ball of the moment starts again here, after every wait. During the bowler's pre-roll Sixes takes that eased remainder
+  // off the pre-roll on every frame, zero-time frames too, so the waits (longer on a busy machine) ate a varying part of it and the
+  // ball came a frame early or late. A ball started after the waits has always seen the same frames
+  if (m.reset) await P.ev(`(() => { ${m.reset} })()`);
+  if (m.frames) await P.ev('window.__rn.step(120, 0)');
   let holds = 0;
   for (let i = 0; i < (m.frames || 0); ) { if (await P.ev('!window.__sceneReady || window.__sceneReady()')) { await P.ev('window.__rn.step(1)'); i++; } else { holds++; await P.ev('window.__rn.step(1, 0)'); await sleep(50); } }
   const note = await P.ev(`(() => { ${m.set} })()`, 180000);
