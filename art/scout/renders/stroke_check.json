@@ -1,5 +1,5 @@
 {
- "anims_sha1": "fd8c398fde897d393acbd3b88d15709cb68bf921",
+ "anims_sha1": "2af96a30c970026a9525b9a113345054b01c713c",
  "rebaked": false,
  "clips": {
   "adjust_gloves": {
@@ -172,6 +172,43 @@
     }
    },
    "prop_hits_by_part": {}
+  },
+  "bfdrive": {
+   "frames": 38,
+   "prop": "bat",
+   "paw_frames": [
+    23,
+    24,
+    25,
+    26
+   ],
+   "prop_frames": [
+    11,
+    12,
+    13,
+    20,
+    21,
+    24
+   ],
+   "worst": {
+    "bat": {
+     "value": 4,
+     "frame": 12
+    },
+    "handL": {
+     "value": 0.075,
+     "frame": 23
+    },
+    "hand_R_prop": {
+     "value": 0.038,
+     "frame": 24
+    }
+   },
+   "prop_hits_by_part": {
+    "head": 14,
+    "earR0": 1,
+    "hips": 1
+   }
   },
   "bowled_react": {
    "frames": 84,
@@ -354,6 +391,21 @@
    "worst": {},
    "prop_hits_by_part": {}
   },
+  "cover_lofted": {
+   "frames": 40,
+   "prop": "bat",
+   "paw_frames": [
+    25
+   ],
+   "prop_frames": [],
+   "worst": {
+    "handL": {
+     "value": 0.013,
+     "frame": 25
+    }
+   },
+   "prop_hits_by_part": {}
+  },
   "cut": {
    "frames": 38,
    "prop": "bat",
@@ -444,6 +496,14 @@
    "worst": {},
    "prop_hits_by_part": {}
   },
+  "late_dab": {
+   "frames": 36,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
   "latecut": {
    "frames": 36,
    "prop": "bat",
@@ -469,6 +529,21 @@
    "worst": {},
    "prop_hits_by_part": {}
   },
+  "off_drive": {
+   "frames": 40,
+   "prop": "bat",
+   "paw_frames": [
+    25
+   ],
+   "prop_frames": [],
+   "worst": {
+    "handL": {
+     "value": 0.023,
+     "frame": 25
+    }
+   },
+   "prop_hits_by_part": {}
+  },
   "ondrive": {
    "frames": 40,
    "prop": "bat",
@@ -485,6 +560,14 @@
    "prop_hits_by_part": {
     "head": 1
    }
+  },
+  "ondrive_lofted": {
+   "frames": 40,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
   },
   "pull": {
    "frames": 38,
@@ -739,9 +822,9 @@
     }
    },
    "prop_hits_by_part": {
-    "hips": 2,
+    "hips": 4,
     "chest": 1,
-    "spine": 5
+    "spine": 3
    }
   },
   "run_turn_L": {
@@ -868,6 +951,14 @@
    "worst": {},
    "prop_hits_by_part": {}
   },
+  "slog_sweep": {
+   "frames": 42,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
   "smash": {
    "frames": 46,
    "prop": "racquet",
@@ -946,6 +1037,22 @@
     "shoulderR": 3
    }
   },
+  "square_drive": {
+   "frames": 40,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
+  "square_lofted": {
+   "frames": 40,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
   "straight": {
    "frames": 40,
    "prop": "bat",
@@ -962,6 +1069,53 @@
    "prop_hits_by_part": {
     "head": 1
    }
+  },
+  "straight_lofted": {
+   "frames": 40,
+   "prop": "bat",
+   "paw_frames": [
+    24
+   ],
+   "prop_frames": [],
+   "worst": {
+    "handL": {
+     "value": 0.032,
+     "frame": 24
+    }
+   },
+   "prop_hits_by_part": {}
+  },
+  "stride_back": {
+   "frames": 10,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
+  "stride_front": {
+   "frames": 10,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
+  "sway": {
+   "frames": 30,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
+  "sweep": {
+   "frames": 42,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
   },
   "take_guard": {
    "frames": 96,
@@ -1001,6 +1155,22 @@
    },
    "prop_hits_by_part": {}
   },
+  "trigger_back": {
+   "frames": 12,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
+  "trigger_press": {
+   "frames": 12,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
+   "prop_hits_by_part": {}
+  },
   "turn_watch_L": {
    "frames": 26,
    "prop": "bat",
@@ -1029,6 +1199,14 @@
      "frame": 5
     }
    },
+   "prop_hits_by_part": {}
+  },
+  "upper_cut": {
+   "frames": 38,
+   "prop": "bat",
+   "paw_frames": [],
+   "prop_frames": [],
+   "worst": {},
    "prop_hits_by_part": {}
   },
   "volley_bh": {
