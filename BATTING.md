@@ -224,6 +224,44 @@ Targets, measured with the difficulty harness and the batting lab (DIFFICULTY.md
 | BX11 Slow motion before the contact | never | 34 % of balls |
 | The Daily curves SX3, SX4, SX5, SX6 (DIFFICULTY.md) | unchanged targets, all pass | pass |
 
+### How it plays (Nelson 2026-10-30: "how will this new model play?")
+
+Realism is only worth it if each ball is a better decision for the player. The model gives each ball three choices, in the order a real batter makes them, and each choice has a visible result.
+
+One ball, from the player's thumb:
+
+1. **The run-up.** The thumb goes down: Scout is ready. The player can slide now to set a plan (for example "cover, along the ground"), or wait. The field is on screen, so the plan can aim at a gap.
+2. **The release and the read.** Scout triggers and watches. The length and line show in his feet: he goes forward to a full ball and back to a short one (on his own at Coach and Hints). The player sees the read happen and can change the plan by sliding again: a short ball can turn the cover drive into a cut or a pull.
+3. **The lift.** The player lifts the thumb when the ball is in the slot. The bat comes down on a real path; the ball meets it where it meets it. A middled drive cracks off the face; a late lift on an outside edge flies to the slips; an early lift on a pull goes square and in the air.
+4. **The result.** What the player sees is what happened: no bat that misses the ball on screen and still scores, and no slow-down before the bat.
+
+What makes it a better game than today:
+
+| Today | The new model |
+|---|---|
+| One gesture does three jobs at once (where, which foot, when), in 0.2 s against pace | The plan can be made early and changed late; the lift is the only thing that must be quick. At express pace the player has the whole flight (0.48 s) to read and slide, and one moment to lift |
+| Three drives are half of all shots; the field barely matters | Eight directions, along the ground or in the air, by length: picking the gap is a choice every ball, and the field placement (fieldplan.js) becomes part of the puzzle |
+| Lofted shots happen by accident (1 percent) | Lofted is a deliberate risk: past the ring. Over the field for six, or caught in the deep. The risk is visible before the lift |
+| Edges come from a dice roll at a plane | Edges come from a late or early lift on a ball that moved: the player sees why (the bat was still open, the ball seamed away) and can learn from it |
+| A beginner misses on the line, and Coach cannot help | Scout moves to the line himself at Coach and Hints. A beginner's first job is only "where", then "when" |
+| The feel is a delay, then a snap | Scout is always moving: trigger, stride, backlift, swing. The bat starts on the frame of the lift |
+
+The skill ladder (the same gesture at every level; the helper hands over one job at a time):
+
+| Level | The player does | The game does | The skill being learned |
+|---|---|---|---|
+| Coach | where (slide) | the feet, the line, the timing (the swing starts itself), a sensible stroke if there is no slide | reading the ball and picking the gap |
+| Hints (the Daily) | where, when (lift) | the feet and the line; pulls a timing error part of the way | timing the lift |
+| Light | where, when, the line | the length (front or back) | getting in line, picking the length |
+| Off | everything | the trigger only | all of it; the sim's physics decides |
+
+How it could go wrong for play, and the checks for it (phase 3, with the targets above):
+
+- Too easy at Coach: if the swing starts itself, the player may feel passive. Check: the Coach player still chooses the direction every ball, and the result changes with it (BX5 at Coach too: at least 8 strokes seen).
+- The lift is harder to time than the flick against pace. Check: the timing spread of the difficulty bots on the lift, and one playtest on a phone against the express quick before the curves are tuned; if it is worse, keep the flick commit (a fast slide commits at its speed, C1) as the default against pace.
+- Too many choices for a new player. Check: the first match teaches slide, then lift, one at a time (firstmatch.js steps), and the Coach default stroke covers a player who does nothing.
+- Experts lose the late flick they like. The flick still commits at Off; a slide can be changed up to the lift.
+
 ### F. Ranked replays and the server check
 
 - The new model is a sim change: a new dated sim version. Logs of the old sim drop, as before (Nelson: no old logs kept, 2026-10-23 and 24).
@@ -241,6 +279,31 @@ Targets, measured with the difficulty harness and the batting lab (DIFFICULTY.md
 5. The input (C1), the helpers (E), the default stroke.
 6. The new clips from the Scout model session, wired as they land.
 7. The bots (difficulty harness, `qa_tiers`, `qa_exec`, `qa_react`, `react.test`), the curves, the lock, placement, camera and fuzz tests; `DIFFICULTY.md` and this file.
+
+## Phase 3a: built (render and presentation only, replay-safe)
+
+Nelson's decisions (2026-10-30, through the coordinator): all seven as recommended. 3a is two commits, so they can merge early:
+
+- `a4e395c` `app3d.js` updateBatter: the stroke clip's clock and its time to contact both run from the tick the swing was applied; no 0.05 s floor. Bundle rebuilt.
+- `aa54d34` `main.js` bowledSlow: the slow motion starts only once the ball has crossed the contact plane (it has beaten the bat).
+
+Measured with the lab (median player, trundler, quick, express and off-spin at Coach, Hints and Off, 15 balls each, 60 and 120 Hz; 360 balls each side; the branch rebased on main f762b8a):
+
+| | Before | After |
+|---|---|---|
+| Drawn contact frame on the sim's hit frame | 3 % (97 % a frame or more early) | 100 % (60 and 120 Hz) |
+| Sim contact to drawn contact, between frames, median | -25 ms | +4 ms |
+| Drawn sweet spot to the ball on the hit frame, median / p90 | 0.69 / 1.28 m | 0.35 / 0.56 m |
+| Balls slowed before the contact | 35 % | 1 % |
+| Drawn downswing, median (60 / 120 Hz) | 83 / 83 ms | 100 / 108 ms |
+| Finger to flick registered (unchanged: input) | 37 / 30 ms | 36 / 31 ms |
+
+Not reached in 3a, and why:
+
+- The drawn downswing is still 1.8 to 3x the clip's pace (target at most 1.5x). With the swing 0.16 s after a flick that registers 37 ms late, the clip's 0.3 s downswing has about 0.1 s; only a swing that starts earlier (3b: the plan before the commit, the commit on the lift) gives it more. Slowing it here would take the contact frame off the hit frame again.
+- The sweet spot is still 0.35 m from the ball at the contact: the root's step to the ball is capped (0.45 m at 3.5 m/s, against jumps) and the arms' warp at 0.45 m, and the React flick never moves the feet to the line. 3b fixes this at the source: the feet go to the line before the swing and the sim's bat is the drawn bat.
+
+Tests run: `tools/mechanics/sixes/actors.mjs --check` (150 s) PASS; the lab before and after. No sim file changed.
 
 ## Interface: the contact output (for `fielding-feel` and `running-feel`)
 

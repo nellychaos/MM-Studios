@@ -32,7 +32,7 @@ function ball(r) {
       const cos = (d[0] * bIn[0] + d[1] * bIn[1] + d[2] * bIn[2]) / (L * len(bIn)); if (cos < Math.cos(25 * Math.PI / 180)) { o.turns = R[i][0]; break; } }
     if (iH >= 0 && R[iH][10]) o.gapAtHit = len(v3(R[iH][10], R[iH][11])); }
   for (let i = Math.max(1, iS); iS >= 0 && i < R.length; i++) { const a = R[i - 1], b = R[i]; if (!a[10] || !b[10]) continue; const sp = len(v3(a[10], b[10])) / ((b[0] - a[0]) / 1000); if (sp > 2.5) { o.moves = b[0]; break; } }
-  const iD = R.findIndex(x => x[4] != null && x[8] != null && x[9] != null && x[8] >= x[9] - 1e-6); o.drawn = iD >= 0 ? R[iD][0] : null;
+  const iD = R.findIndex(x => x[4] != null && x[8] != null && x[9] != null && x[8] >= x[9] - 2e-4); o.drawn = iD >= 0 ? R[iD][0] : null;
   // the moment the clip passes its contact frame, between the two frames that straddle it (no frame rounding)
   if (iD > 0 && R[iD - 1][4] != null && R[iD - 1][8] != null && R[iD][8] > R[iD - 1][8]) { const a = R[iD - 1], b = R[iD]; o.drawnT = a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, (b[9] - a[8]) / (b[8] - a[8]))); } else o.drawnT = o.drawn; if (iD >= 0 && R[iD][10]) o.gapAtDrawn = len(v3(R[iD][10], R[iD][11]));
   return o;
