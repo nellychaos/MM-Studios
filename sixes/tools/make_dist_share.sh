@@ -8,7 +8,7 @@ P=${P:-$HERE/prototype}; D=${1:-$HOME/scout-games-deploy/sixes}; SHARE=$HERE/art
 export NODE_PATH=${NODE_PATH:-/tmp/pp/node_modules}
 mkdir -p "$D"; find "$D" -mindepth 1 -maxdepth 1 ! -name .vercel -exec rm -rf {} +; mkdir -p "$D/assets/ui"
 cd "$P"
-HASH=$(cat config.js sim.js shotinput.js main.js src/*.js src/ui/*.js src/venues/*.js 2>/dev/null | (md5sum 2>/dev/null || md5) | cut -c1-7)
+HASH=$(cat config.js batpaths.js sim.js shotinput.js main.js src/*.js src/ui/*.js src/venues/*.js 2>/dev/null | (md5sum 2>/dev/null || md5) | cut -c1-7)
 VER="v27.0-share · $(date +%Y-%m-%d) · $HASH"
 # app3d bundle with the Blender sculpt stubbed out (v24 body only)
 cat > /tmp/share_build.cjs <<'J'
@@ -22,7 +22,7 @@ await build({ entryPoints: ['src/app3d.js'], bundle: true, format: 'iife', minif
 })().catch(e => { console.error(e); process.exit(1); });
 J
 cp /tmp/share_build.cjs "$P/.share_build.cjs"; OUT="$D/app3d.bundle.js" node "$P/.share_build.cjs"; rm "$P/.share_build.cjs"
-cp config.js sim.js shotinput.js main.js "$D/"
+cp config.js batpaths.js sim.js shotinput.js main.js "$D/"
 sed "s|window.SS_VERSION = window.SS_VERSION \|\| 'v23-share (dev)'|window.SS_VERSION = '$VER'|" index.html > "$D/index.html"
 cp assets/textures.js assets/audio.bundle.js assets/ui.css assets/LICENSES.md "$D/assets/"
 cp -r assets/lightmaps assets/audio assets/fonts assets/textures "$D/assets/"; [ -d assets/models ] && cp -r assets/models "$D/assets/" # the old glTF rabbits (?model=gltf) only
