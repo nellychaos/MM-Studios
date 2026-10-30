@@ -64,9 +64,9 @@ const SIXES = {
   page: '/sixes/prototype/index.html',
   ready: `window.__scoutMenu && window.__G && window.__G.S && window.SCOUT_3D_READY && window.__sceneReady && window.__sceneReady() && window.__scoutMenu.state.screen === 'title' && document.querySelector('[data-play]')`,
   moments: [
-    { name: 'title', set: `window.__rn.seed(1); ${rigsSame} window.__sixesAttract(false); window.__sixesAttract(true); window.__rn.step(240); return window.__G.S.phase;` },
+    { name: 'title', start: `window.__rn.seed(1); ${rigsSame} window.__sixesAttract(false); window.__sixesAttract(true);`, frames: 240, set: `return window.__G.S.phase + ', sim tick ' + window.__G.S.tick;` },
     ...[0, 2, 4].map(k => ({ name: 'guided-' + (k + 1), start: sixesStart({ mode: 'guided', venue: 'nets', attack: ['machine'], helper: 'Coach', tier: 'beginner' }, `const T = window.__firstMatch; T.start(true); for (let i = 0; i < ${k}; i++) T.skip();`),
-      set: `const T = window.__firstMatch; window.__rn.step(100); return 'step ' + T.stepNo() + ' ' + T.cur().id;` })),
+      frames: 100, set: `const T = window.__firstMatch; return 'step ' + T.stepNo() + ' ' + T.cur().id + ', sim tick ' + window.__G.S.tick;` })), // frames: stepped by the tool, only while the ground is ready
     { name: 'delivery', demo: true, start: sixesStart(FREE), set: `${sixesS} const n = window.__rn.until(() => S().phase === 'flight', 1200); if (n < 0) throw new Error('no release'); window.__rn.step(10); return 'frame ' + n;` },
     { name: 'contact', demo: true, start: sixesStart(FREE), set: `${sixesS} for (let b = 0; b < 8; b++) { if (window.__rn.until(() => S().hit || S().phase === 'done', 1800) < 0) throw new Error('stuck');
       if (S().hit) { window.__rn.step(3); return 'ball ' + (b + 1); } window.__rn.step(30); window.__newBall(); } throw new Error('no contact in 8 balls');` },
@@ -125,7 +125,14 @@ async function shoot0(P, m, last) {
   for (let quiet = 0, t0 = Date.now(); quiet < 4 && Date.now() - t0 < 30000; ) { await P.ev('window.__rn.step(1, 0)'); await sleep(100); quiet = P.inflight ? 0 : quiet + 1; }
   await P.ev(rigsSame); // again: a rig whose model arrived while the ground was built
   await still(P);
+  // frames: n frames of the game, stepped from here. Sixes holds the sim while it builds or warms a ground (__sceneReady false: a model
+  // that arrives late makes it warm again); a hold inside one synchronous loop could never end, so the sim moved a different number of
+  // frames from run to run. Here a frame is stepped only while the ground is ready, and a hold waits on the real clock with frames of
+  // zero time, so the moment always ends n game frames in
+  let holds = 0;
+  for (let i = 0; i < (m.frames || 0); ) { if (await P.ev('!window.__sceneReady || window.__sceneReady()')) { await P.ev('window.__rn.step(1)'); i++; } else { holds++; await P.ev('window.__rn.step(1, 0)'); await sleep(50); } }
   const note = await P.ev(`(() => { ${m.set} })()`, 180000);
+  if (holds) console.log(`      ${m.name}: the ground held ${holds} times while its frames were stepped`);
   if (!last) return null;
   // the game's own timers (a result card opens after a delay) run on the real clock; then the frame must hold still
   if (m.wait) await sleep(m.wait);
