@@ -348,3 +348,42 @@ Measured in the game for the model session: at `run_turn`'s `ground` the kit bat
 - `tools/regress/checks.mjs` sixes-cast: the non-striker's mark allows 0 to 2.5 m up the pitch (backing up), 0.6 m across. Was: within 1.5 m of his mark.
 - `test.js`: the running tests for the new model (single 2.7 to 3.1 s, two runs 5.8 to 6.4 s, "No" before and after crossing, no call no run); the old auto-judge test is gone.
 - `qa_core.js`: the hit's height is measured to the gather, not through the throw.
+
+### Results (2026-10-30)
+
+The sim lab (`running.mjs --balls 1200`: 958 fielded balls, the English ground):
+
+| What | Before | Now | Target |
+|---|---|---|---|
+| One run / Run-2 / Run-a-Three from the line | 3.18 / 6.92 / 10.68 s | 2.90 / 5.95 / 9.02 s | about 2.8 / 6.1 to 6.3 / 9.2 to 9.6 s (international Run-2 6.10, professional Run-a-Three 8.5 to 9.0) |
+| First 5 m / 10 m from a stand; top speed | 1.54 s / 2.26 s; 7.0 m/s | 1.20 s / 1.91 s; 7.6 m/s | about 1.2 s |
+| No call | 1.05 runs a fielded ball, nobody runs | 0 runs | 0 |
+| A player who runs on the green light only | (no light) | 0.50 runs a fielded ball, 0 run-outs in 377 balls called | at least 0.55, run-outs at most 3 percent |
+| A player who also runs on amber | | 0.53 runs a fielded ball, 1 run-out (short by 0.14 m) | |
+| The best call on each ball (the lab's oracle) | 0.39 | 0.58 | |
+| "Yes" at contact on every fielded ball | 54 percent run out, median 4.9 m short | 55 percent run out | 25 to 45 percent |
+| "Yes", then "No" at 0.9 s | 21 percent run out | 33 percent run out | at most 7 percent |
+
+Not met: the green-light player scores 0.50 (target 0.55; the lab's best possible is 0.58). Blind calls are still run out about as often as before: in this lab most balls go to fielders who gather inside 2 s (the keeper, the slips, short leg, the ring), and the faster runners do not change that. "Yes then No" is worse, because faster batters are further out after 0.7 s. With the read, a player who runs only on green or amber is almost never run out, and the few run-outs are close.
+
+The render probe (`runframes.mjs`) and the locked checks:
+
+| What | Before | Now |
+|---|---|---|
+| The drawn body against the sim's | striker 0.6 m behind (median), up to 1.2 m | 0.0 m (median), up to 0.56 m in the 0.3 s ease off the stroke |
+| The bat's toe at the moment the sim puts a batter in | 0.37 to 0.87 m short of the line, run_bat (carried) | non-striker 0.00 m (at the line) on `run_turn`, 16 of 16; striker 0.06 to 0.22 m short on the stand-in right-hand turn. The toe is 0.26 to 0.37 m above the grass: the clips' lowest toe is 0.16 m (`run_turn`) and 0.24 m (`run_slide_bat`), a clip matter for the model session |
+| The turn | always to his left; the striker turned his back on the ball | to the ball's side: `run_turn` when the ball is on his left (11 of 11 faced it), the stand-in turn through the ball's side when it is on his right |
+| Non-striker at the release / at contact | 0.07 m behind his line / the same | 1.43 m out / 2.05 m out (sideways slide at the run's start 1.44 m/s at most, was 5.2) |
+| Jumps (both batters) | 0 | 0 |
+| `actors.mjs --check` | PASS on main | PASS (twice in a row; one run before the last fix had 3 snaps, from a run-out in mid-spin, now fixed) |
+| `live_fixes_check --only nonstriker` (the new rule) | | PASS |
+| `checks.mjs` sixes-cast | | PASS |
+
+Other tests run (only those the work touches): `test.js` (one failure, below), `qa_running.cjs`, `qa_core.js` 35/35, `field.qa.cjs`, `overthrow.qa.cjs`, `progress.test.mjs`, `placement.test.mjs`, the tutorial test, `api/replay-test.js` 34/0.
+
+### Open, for other sessions
+
+- **fielding-feel:** `test.js` "a shy only when the chance is worth the risk" fails: 0 declined shies in 1,200 plays. A batter who turns and watches now stands in by about 0.4 m, so the v27 decline band (in by 1.6 to 2.5 m) never happens. The rule and its test are fielding's (the live throw rewrites them). Fielding's step 4 replaces my stand-in (`throwTo`, `stepLive`, `chooseEnd`, and the `S.field.stub` branch in `step`) and the drawn shim (`fdone` in `fielders.js`, `finishTick` in `fieldplan.js`). It should set `S.field.breakAt = { end, tick }` (the batters dive on it), `S.wicketDown`, and `S.field.state = 'dead'` when the ball is settled and `Sim.runnersSettled(S)`.
+- **The Scout model session:** the clips in section 9, and the toe height: the bat is 0.16 m (`run_turn` at `ground`) and 0.24 m (`run_slide_bat`, 0.33 to 0.40 s) off the grass at its lowest.
+- **difficulty:** the tier bot (`qa_tiers.js`) and `tools/difficulty` score with the old auto-judge. With no auto-runs they need a bot that calls from `Sim.runRead`. The Beginner gate in `build.sh` (at least 1.9 runs a ball) will fail until it is set again.
+- **The ranked replays:** v31 changes every Sixes replay (one version with batting and fielding, as agreed).
