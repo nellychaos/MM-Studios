@@ -226,7 +226,7 @@ function drawRunner(S, C, dt) {
   pos.addScaledVector(runOff.o, 1 - Math.min(1, (t - runOff.t0) / 0.3));
   let clip = f.clip, time = f.time;
   if (f.loco && (f.speed > 0.25 || f.accel)) { const rc = runCycle(batter, dts, f.accel ? Math.max(f.speed, 1.0) : f.speed, true); clip = rc.clip; time = rc.time; } // the first stride of a start plays the gait at once else if (f.loco || f.stand) { clip = hasClip(batter, 'idle') ? 'idle' : 'bat_stance'; time = null; } // front-on (bat_stance is side-on: a 90 degree hip turn to the run)
-  placeRabbit(batter, pos, f.heading); animate(batter, dt, { clip, time, fade: f.fade });
+  placeRabbit(batter, pos, f.heading); animate(batter, dt, { clip, time, fade: f.fade }); runMem.drawYaw = f.heading + (f.clipYaw || 0); // the facing a following clip starts from (a run-out mid-spin)
   return true;
 }
 // Scout wears what the locker says (looks only: never read by the sim); the menu calls it after a change
@@ -305,7 +305,7 @@ function updateBatter(G, S, C, dt) {
   if (bm.blS !== S) { bm.blS = S; bm.bl = 0; } // the backlift's clip time this ball (the downswing starts from it)
   if (out) { const p = batter.holder.position; placeRabbit(batter, { x: p.x, y: p.y, z: 0 }, bm.heading); animate(batter, dt, { clip: out.clip, time: out.time }); { const o2 = stumpOverlap(C, 0.10); if (o2 > 0) { placeRabbit(batter, { x: p.x, y: p.y + o2, z: 0 }, bm.heading); animate(batter, 0, { clip: out.clip, time: out.time }); } } bm.pos = { x: p.x, y: p.y };
     faceMood(batter, dt, 'sad'); window.__batterDbg = { clip: out.clip, time: out.time, cur: batter.cur, tick: S.tick }; return; } // where he stands, running or not
-  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && drawRunner(S, C, dt)) { bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runMem.heading; return; } // running between the wickets
+  if (S.hit && S.run && S.run.s && S.run.s.start != null && S.tick >= S.run.s.start && drawRunner(S, C, dt)) { bm.pos = { x: batter.holder.position.x, y: batter.holder.position.y }; bm.heading = runMem.drawYaw ?? runMem.heading; return; } // running between the wickets
 
   if (sw) {
     clip = strokeClip(sw, b.hx); const cm = meta.clips[clip], tc = cm.contact_time ?? 0.8, dur = Sim.swingTime(C, sw, b.kit), el = (S.tick - Sim.swingStart(sw)) / hz;

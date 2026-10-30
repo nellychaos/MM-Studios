@@ -47,7 +47,9 @@ export function runnerFrame(mem, S, C, who, rig, x0, tSim, dt, markP = null) {
         if (u >= 1) { mem.clip = null; mem.heading = -mem.heading; out.heading = mem.heading; mem.hd = mem.heading; mem.cut = true; }
         else { mem.ct += dt; out.clip = 'run_slide_bat'; out.time = Math.min(mem.ct, clipLen(rig, 'run_slide_bat') - 0.01); mem.hd = out.heading; return out; } } // the slide's lift and steps on while he turns (no standing clip on a moving body)
       else { mem.ct += dt; if (mem.ct >= clipLen(rig, 'run_slide_bat') - 0.01 || (Math.abs(v) < 0.5 && mem.ct > ev('run_slide_bat', 'lift', 0.567))) mem.clip = null; } }
-    if (mem.clip) { out.clip = mem.clip === 'turnR' ? 'run_slide_bat' : mem.clip; out.time = Math.min(mem.ct, clipLen(rig, out.clip) - 0.01); mem.hd = out.heading; return out; }
+    if (mem.clip) { out.clip = mem.clip === 'turnR' ? 'run_slide_bat' : mem.clip; out.time = Math.min(mem.ct, clipLen(rig, out.clip) - 0.01); mem.hd = out.heading;
+      if (out.clip === 'run_turn') { const a = ev('run_turn', 'turn', 0.467), b = ev('run_turn', 'pushoff', 0.767); out.clipYaw = Math.PI * smooth((out.time - a) / (b - a)); } // the clip's own spin so far (to his left)
+      return out; }
   }
   if (mem.clip === 'run_dive') { mem.ct += dt; if (mem.ct < clipLen(rig, 'run_dive') - 0.01) { out.clip = 'run_dive'; out.time = mem.ct; return out; } mem.clip = null; }
   // 2) a new event: the dive; the last strides into a line (turn, watch, run through, get back)
