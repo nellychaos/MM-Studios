@@ -1,4 +1,7 @@
 const C = require('./config.js'), Sim = require('./sim.js');
+// v32 (BATTING.md 3b): these are the model 1 checks (the contact plane, the shot grammar, the old swing times): they run on model 1,
+// which sim.js keeps as the fallback. The shipped model 2 batting is checked by batting.test.js
+C.batting.model = 1;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 function ideal(seed, kind, foot, ax, ay, speed, loft = 0, offsetMs = 0) {
   const ct = Sim.crossTick(C, seed, kind, foot);

@@ -38,6 +38,8 @@ function ball(r) {
   return o;
 }
 const B = recs.map(ball), frame = fps => 1000 / fps;
+// v32 batting: the drawn sweet spot against the sim's, on every frame of the swing (row[12], when the build has the sim's bat)
+const simGap = [], simGapHit = []; for (const r of recs) { const iH = r.rows.findIndex(x => x[6] != null); r.rows.forEach((x, i) => { if (x[4] != null && x[10] && x[12] && (iH < 0 || i <= iH + 2)) { /* the swing up to two frames after the contact (then the running clips take over) */ const g = len(v3(x[10], x[12])); simGap.push(g); if (i === iH) simGapHit.push(g); } }); }
 const GAPS = [
   ['onset to registered', o => o.reg - o.onset],
   ['onset to sim swing start', o => o.simStart - o.onset],
@@ -78,5 +80,6 @@ lines.push('', 'Strokes the flicks became (sim grammar): ' + Object.entries(cell
 lines.push('', '#### Balls with and without the bowled slow motion before the contact (both frame rates)', '', '| | Balls | Bat on ball | Timing error, sim ms, median of size | Drawn contact more than 2 frames after the sim contact | Drawn bat to ball at the hit frame, m, median |', '|---|---|---|---|---|---|');
 for (const [n, f] of [['no slow motion', o => !o.slow], ['slow motion before the contact', o => o.slow]]) { const a = B.filter(f), h = a.filter(o => o.hitW != null && o.drawn != null);
   lines.push(`| ${n} | ${a.length} | ${pc(a, o => o.hitW != null)} | ${r0(q(a.filter(o => o.errMs != null).map(o => Math.abs(o.errMs)), 0.5))} | ${pc(h, o => o.drawn - o.hitF > 2 * frame(o.fps))} | ${q(h.map(o => o.gapAtHit), 0.5)?.toFixed(2)} |`); }
+if (simGap.length) lines.push('', `Drawn sweet spot to the sim's sweet spot (m), every swing frame median / p90 / max: ${q(simGap, 0.5).toFixed(3)} / ${q(simGap, 0.9).toFixed(3)} / ${q(simGap, 1).toFixed(3)}; on the hit frame median / p90: ${q(simGapHit, 0.5)?.toFixed(3)} / ${q(simGapHit, 0.9)?.toFixed(3)}`);
 const txt = lines.join('\n'); console.log(txt);
 if (!md) { const worst = [...hits].sort((a, b) => (b.drawn - b.hitF) - (a.drawn - a.hitF)).slice(0, 5).map(o => ({ bowler: o.bowler, helper: o.helper, fps: o.fps, gram: o.gram, errMs: o.errMs, simToDrawn: r0(o.drawn - o.hitF), slow: o.slow, regToHit: r0(o.hitW - o.reg), back: r0(o.back) })); console.log('\nworst:', JSON.stringify(worst)); }

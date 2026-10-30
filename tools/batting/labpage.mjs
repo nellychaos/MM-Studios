@@ -40,7 +40,15 @@ export const LAB = `(() => {
     if (S.phase === 'done') return;
     if (!cur.plan && S.tick >= S.releaseTick) { cur.plan = plan(S, F); cur.down = F; cur.p0 = [innerWidth * 0.62, innerHeight * 0.62]; touch('pointerdown', cur.p0[0], cur.p0[1], F); cur.sent = 0; cur.ph = L.r() * (1000 / L.dig); }
     const p = cur.plan; if (!p) return;
+    if (S.b2 && !cur.b2set && S.b2.read) { cur.b2set = true; window.__sixesSend({ type: 'intent', dir: p.aim, mode: 'attack' }); } // v32: the plan (a slide), then the flick commits it
+    if (S.b2 && p.b2t == null && cur.b2set) { const ic = Sim.idealCommit(S); if (ic != null) { p.b2t = ic; p.target = ic + p.errMs / 1000 * c.hz; } }
+    if (S.b2 && p.b2t == null) return;
     if (cur.onset == null) { const rate = G.lastRate || 1, tw = F + (p.target - S.tick) / c.hz * 1000 / Math.max(0.05, rate), on = tw - L.learned; if (on < F + dtF) cur.onset = Math.max(on, F - 1); }
+    if (L.gesture === 'lift' && !cur.up) { // C1: the thumb slides slowly to aim (well under the flick speed), rests, and lifts at the onset: the lift is the swing
+      const per = 1000 / L.dig, rad = p.scr * Math.PI / 180, ex = Math.sin(rad), ey = -Math.cos(rad), list = [], s0 = cur.down + 120, D = 90;
+      for (let k = cur.sent; ; k++) { const ts = s0 + cur.ph + k * per; if (ts > F - 1 || ts > s0 + 260) break; const u = Math.min(1, (ts - s0) / 240), s = D * u; list.push([ts, cur.p0[0] + ex * s, cur.p0[1] + ey * s]); cur.sent = k + 1; }
+      if (list.length) { const l = list[list.length - 1]; touch('pointermove', l[1], l[2], l[0], list); }
+      if (cur.onset != null && F >= cur.onset) { touch('pointerup', cur.p0[0] + ex * D, cur.p0[1] + ey * D, Math.min(F - 1, cur.onset)); cur.up = true; } return; }
     if (cur.onset != null && !cur.up) { const per = 1000 / L.dig, rad = p.scr * Math.PI / 180, ex = Math.sin(rad), ey = -Math.cos(rad), list = [];
       for (let k = cur.sent; ; k++) { const ts = cur.onset + cur.ph + k * per; if (ts > F - 1) break; const u = Math.min(1, (ts - cur.onset) / p.dur), s = p.len * (10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5);
         list.push([ts, cur.p0[0] + ex * s, cur.p0[1] + ey * s]); cur.sent = k + 1; }
@@ -52,7 +60,7 @@ export const LAB = `(() => {
     if (cur.reg == null && G.drag && G.drag.react && typeof G.drag.react === 'object') { cur.reg = F; cur.readAt = G.drag.react.at; cur.cell = G.drag.react.cell; cur.info = G.drag.react.info; }
     if (S.hit && cur.hitF == null) cur.hitF = F;
     if (cur.rows.length < 400 && (!S.hit || S.tick - S.hit.tick < 0.5 * C().hz)) cur.rows.push([+F.toFixed(2), S.tick, S.phase, +(G.lastRate ?? 1).toFixed(3), sw ? sw.tick : null, sw ? (sw.back || 0) : null, S.hit ? S.hit.tick : null, D.clip || null, D.time == null ? null : +D.time.toFixed(4), B && B.tc,
-      B ? B.s.map(v => +v.toFixed(4)) : null, B ? B.b.map(v => +v.toFixed(4)) : null]);
+      B ? B.s.map(v => +v.toFixed(4)) : null, B ? B.b.map(v => +v.toFixed(4)) : null, B && B.sim ? B.sim.map(v => +v.toFixed(4)) : null]);
   };
   L.close = () => { const cur = L.cur, S = cur.S; if (!cur.plan) return; const D = S.debug || {};
     L.recs.push({ ball: cur.ball, bowler: cur.bowler, helper: cur.helper, fps: cur.fps, skill: cur.skill, plan: cur.plan, down: cur.down, onset: cur.onset, reg: cur.reg, readAt: cur.readAt, cell: cur.cell, info: cur.info, learned: +L.learned.toFixed(1),

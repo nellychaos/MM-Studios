@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import C0 from '../config.js';
 import Sim from '../sim.js';
 import SI from '../shotinput.js';
+C0.batting.model = 1; // v32 (BATTING.md 3b): the Nets lessons and the first match still teach the model 1 controls (footwork + drag), so they run on model 1
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 // Nelson 2026-10-23: "halfway through mastery for cover drive, finished it, then it went to 6/6 rather than allowing me to progress"
 { const pass = n => Array.from({ length: n }, () => ({ pass: true })), half = { i: 1, stage: 'master', n: 5, res: pass(5) }, done = { i: 1, stage: 'done', n: 10, res: pass(10) };

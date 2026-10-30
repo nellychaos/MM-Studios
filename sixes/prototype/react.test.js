@@ -1,7 +1,7 @@
 // React scheme: the flick is the shot (shotinput.js reactFlick). Each case is a thumb path in screen px over time; the test checks
 // that the flick is seen (or not), the stroke it picks, the footwork it sets and when the swing is stamped.
 // node react.test.js
-const C = require('./config.js'), Sim = require('./sim.js'), SI = require('./shotinput.js');
+const C = require('./config.js'), Sim = require('./sim.js'), SI = require('./shotinput.js'); C.batting.model = 1; // v32: the v28 React sim checks run on model 1 (batting.test.js checks model 2)
 let fails = 0; const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails++; };
 const D2W = (dx, dy) => [dx, dy]; // camera behind the batter: screen right = off side (+x), screen up = toward the bowler (-y)
 // a thumb that rests at (200, 500) for 300 ms, then moves dir (unit) at v px/s for ms, sampled every 8 ms (a 120 Hz touch screen)

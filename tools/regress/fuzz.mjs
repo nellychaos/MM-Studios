@@ -101,7 +101,13 @@ function sixesCase(Sim, C0, venue, bowler, caseSeed, trace, power) {
   } // else: no stroke at all
   const S = Sim.create(C, caseSeed, bowler), results = countWrites(S, 'result');
   evs.sort((a, b) => a.tick - b.tick); let k = 0, hitAt = null, touched = false, rope = null; const outside = new Map();
+  // v32 batting (BATTING.md 3b): the planned stroke is played as a player plays it there: the plan (intent) once the batter has read
+  // the ball, and the swing at the sim's ideal tick plus the case's timing error (the model 1 crossTick timing is not v32's)
+  const sw2 = S.b2 ? evs.find(e => e.type === 'swing') : null; let ideal2 = null, sent2 = false; if (sw2) { sw2.tick = Infinity; evs.sort((a, b) => a.tick - b.tick); }
   for (let t = 0; S.phase !== 'done' && t < 60 * hz; t++) {
+    if (sw2 && !sent2 && S.b2.read) { sent2 = true; Sim.input(S, { type: 'intent', dir: Math.atan2(sw2.ax, -sw2.ay) * 180 / Math.PI, mode: sw2.loft ? 'loft' : sw2.speed < 0.3 ? 'block' : 'attack', loft: sw2.loft ? 1 : 0 }); }
+    if (sw2 && sent2 && ideal2 == null) { const ic = Sim.idealCommit(S); if (ic != null) ideal2 = Math.max(S.tick, ic + Math.round(gauss(r) * (power ? 0.006 : err) * hz)); }
+    if (sw2 && ideal2 != null && S.tick >= ideal2 && !S.b2.sw && !S.bat.leave && !S.hit) Sim.input(S, { ...sw2, keep: true });
     while (k < evs.length && evs[k].tick <= S.tick) Sim.input(S, evs[k++]);
     if (S.hit && hitAt == null) hitAt = S.tick;
     if (hitAt != null && !power && r() < 0.01) Sim.input(S, { type: 'run', call: pick(r, ['go', 'go', 'no', 'wait']) }); // random calls while the ball is live

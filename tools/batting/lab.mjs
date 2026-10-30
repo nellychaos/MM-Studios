@@ -19,7 +19,7 @@ import { CLOCK, LAB } from './labpage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
 const BALLS = +opt('balls', 12), FPS = opt('fps', '60,120').split(',').map(Number), BOWLERS = opt('bowlers', 'trundler,quick,express,offspin').split(','), HELPERS = opt('helpers', 'Coach,Hints,Light,Off').split(',');
-const SKILL = opt('skill', 'median'), SCHEME = opt('scheme', 'react'), shotsDir = opt('shots', null), shotBalls = +opt('shotBalls', 0), W = +opt('w', 844), H = +opt('h', 390);
+const SKILL = opt('skill', 'median'), GESTURE = opt('gesture', 'flick'), SCHEME = opt('scheme', 'react'), shotsDir = opt('shots', null), shotBalls = +opt('shotBalls', 0), W = +opt('w', 844), H = +opt('h', 390);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const srv = await serve(ROOT), ch = await launch(), out = { meta: { fps: FPS, bowlers: BOWLERS, helpers: HELPERS, skill: SKILL, balls: BALLS, w: W, h: H, scheme: SCHEME }, recs: [] };
@@ -33,7 +33,7 @@ try {
   await ch.page.eval(LAB);
   let seed = 11;
   for (const fps of FPS) for (const bowler of BOWLERS) for (const helper of HELPERS) {
-    await ch.page.eval(`window.__lab.config(${JSON.stringify({ fps, dig: fps >= 120 ? 240 : 120, bowler, helper, skill: SKILL, seed: seed++, scheme: SCHEME })}); true`);
+    await ch.page.eval(`window.__lab.config(${JSON.stringify({ fps, dig: fps >= 120 ? 240 : 120, bowler, helper, skill: SKILL, seed: seed++, scheme: SCHEME, gesture: GESTURE })}); true`);
     await ch.page.eval(`window.__lab.run(1)`); // the bowler change takes effect at the next ball: this one is not kept
     const k0 = await ch.page.eval('window.__lab.recs.length');
     await ch.page.eval(`window.__lab.run(${BALLS})`);
