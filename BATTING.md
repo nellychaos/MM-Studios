@@ -242,6 +242,47 @@ Targets, measured with the difficulty harness and the batting lab (DIFFICULTY.md
 6. The new clips from the Scout model session, wired as they land.
 7. The bots (difficulty harness, `qa_tiers`, `qa_exec`, `qa_react`, `react.test`), the curves, the lock, placement, camera and fuzz tests; `DIFFICULTY.md` and this file.
 
+## Interface: the contact output (for `fielding-feel` and `running-feel`)
+
+The hit ball is the input of the fielding and running work. This is what batting gives them today, and what phase 3 keeps and adds. Batting owns the code up to and including the tick of the contact; everything after it (`stepBall`, `assignField`, the catches, the runners) belongs to those sessions, and batting will not change it.
+
+### Today (`sim.js` tryContact and defendContact)
+
+On the tick of the contact, in this order:
+
+| Field | Meaning |
+|---|---|
+| `S.ball` `x, y, z` | Where the ball was hit (sim space: x to the off side, y toward the keeper, z up, metres). Not moved on the contact tick |
+| `S.ball` `vx, vy, vz` | The exit velocity, m/s, after the collision. `bounced` is set false |
+| `S.hit = { tick }` | The contact tick; `S.phase` becomes `'hit'` |
+| `S.debug.contact` | `'SWEET'`, `'mistimed'`, `'EDGE'`, `'TOP EDGE'`, `'CRAMPED'` (a `'miss (...)'` has no hit) |
+| `S.debug.shot` | The stroke's name: `straight drive`, `cover drive`, `on drive`, `flick`, `back-foot punch`, `leg glance`, `scoop`, `slog`, `back cut`, `late cut`, `forward cut`, `pull`, `hook`, `forward defence`, `back-foot defence`, `edge`, `top edge`, `cramped`, with ` (lofted)` added for a lofted swing; `played on` if the edge breaks the wicket |
+| `S.debug.exitSpeed`, `exitAngleDeg`, `launchDeg` | Exit speed (m/s), direction (cricket degrees: 0 straight back past the bowler, + off side, 180 the keeper), launch (degrees above level) |
+| `S.debug.edgeCm`, `edgeThin` (0 thick to 1 a nick), `edgeSide` (`inside` or `outside`) | On an edge only |
+| `S.debug.sweet`, `batSpeedF`, `collide` | Middle quality (0 to 1), the timing's share of bat speed, the collision's numbers |
+| then `assignField(S)` | The fielders' plan for this ball, called once by batting at the contact; the fielding work owns what it does |
+
+`main.js` adds `S.hitAt` (the contact point) and `S.launchAz` on the contact frame; they are presentation only.
+
+### Phase 3 (the planned model)
+
+Every field above keeps its name, meaning and units, so the fielding and running code needs no change. Added on `S.hit`:
+
+| Field | Meaning |
+|---|---|
+| `S.hit.tick`, `S.hit.sub` | The contact tick, and the share of that tick (0 to 1) when the ball met the blade (the swept test). `S.ball` is the state at the end of the tick, as today |
+| `S.hit.point` `{ x, y, z }` | Where the ball met the bat (today `S.hitAt` in main.js) |
+| `S.hit.blade` `{ along, across }` | Where on the blade: metres from the sweet spot toward the handle (+) or the toe (-), and from the centre line toward an edge |
+| `S.hit.kind` | `'middle'`, `'toe'`, `'splice'`, `'inside edge'`, `'outside edge'`, `'top edge'`, `'bottom edge'`, `'block'` |
+| `S.hit.stroke`, `S.hit.lofted` | The stroke cell (the sim grammar name) and whether the player asked for it in the air |
+| `S.hit.batter` `{ x, y, hx, foot }` | Where the striker stands at the contact and his weight: the running work's start pose. Today only `app3d.js` knows where the stroke put him |
+
+Notes for those sessions:
+
+- Exit velocities stay in today's ranges (the `collide()` impulse is kept). The directions of edges will come from the blade geometry, not the `edges` table, so the share of thin edges to the keeper and slips may change. Phase 3 reports the new distributions (exit speed, launch and direction by stroke and by edge kind) here before it lands.
+- The striker moves to the pitch of the ball, so the contact point varies more than today (today it is always on a plane 0.5 to 1.3 m in front of the stumps).
+- If phase 3 needs a change in code that fielding or running owns, it goes to the coordinating session first.
+
 ## Decisions needed
 
 1. **The order.** Ship 3a (render only) first, then the full model (recommended)? Or go straight to the full model?
