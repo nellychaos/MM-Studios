@@ -3,13 +3,15 @@
 // Coordinates: the sim is x across, y along the court (Scout at y < 0), z up. three.js is y up, so sim (x, y, z) -> (x, z, -y).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../core/vendor/meshopt_decoder.module.js'; // the packed clip file (tools/clips_pack.mjs)
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { ScoutRuntime } from './assets/scout/runtime/scout_rig.js';
 import { buildVenue, decorateBall, ballMinSize } from './venue3d.js';
 import { buildRacquet, ballFor, ballMaterial, spinBall, racquetHeroCanvas } from './kit3d.js';
-import { buildCastItem } from './cast3d.js';
+import { buildCastItem, castBuild } from './cast3d.js';
 
 const R = { ready: false, failed: false, error: null };
+const BALL_FLOOR_PX = 4; // the least the ball is ever drawn across on screen (px); BALL.minPx (6) is the soft floor's aim
 window.SmashR3 = R;
 window.SmashKit = { racquetHeroCanvas }; // the kit menu picture (game.js draws it when the 3D renderer is loaded)
 const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
@@ -36,7 +38,10 @@ const players = {};
 // phones: a weak signal can drop a download, so each file gets three tries with a pause between them
 const retry = async (fn, tries = 3) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 1200 * (i + 1))); } } };
 // adaptive resolution: the pixel ratio steps down when the frame rate drops below about 45 fps and back up when it is smooth
-const maxPR = () => Math.min(2, devicePixelRatio || 1);
+const LITE = !!(window.MMStudiosInfra && window.MMStudiosInfra.lite); // a weak device (core/mm-studios-infra.js): pixel ratio 1, no antialiasing
+const maxPR = () => Math.min(LITE ? 1 : 2, devicePixelRatio || 1);
+// shaders link before they are needed, hidden effects too, in parallel (core/mm-studios-infra.js warm): once Scout is in, and on each court
+const warm = () => window.MMStudiosInfra && window.MMStudiosInfra.warm(renderer, scene, camera).then(ms => { R.warmMs = ms; });
 let pixelRatio = 1; const perf = { sum: 0, n: 0, smooth: 0 };
 function adaptQuality(dt) {
   if (!(dt > 0) || dt > 0.25) return;                       // a tab switch or a hitch is not a frame rate
@@ -114,6 +119,7 @@ function setLook(pl, look) {
 function setCast(pl, id, cast) {
   const key = cast ? id : ''; if (key === pl.castKey) return; pl.castKey = key; pl.cast = cast || null;
   if (pl.item) { pl.item.userData.dispose(); pl.item = null; }
+  const [bw, bh] = cast ? castBuild(id) : [1, 1]; pl.holder.scale.set(SCOUT_SCALE * bw, SCOUT_SCALE * bh, SCOUT_SCALE * bw); // their build (cast3d.js CAST_BUILDS)
   if (!cast || !cast.item || !pl.body) return;
   pl.item = buildCastItem(THREE, cast.item, pl.body, { toon: map => toonFrom(map), hull: hullMat, lod: isTouch ? 'lo' : 'hi' });
   if (pl.item) pl.body.parent.add(pl.item);
@@ -167,7 +173,7 @@ function buildWorld(key) {
 R.init = async (canvas, cfg) => {
   try {
     C = cfg; K = C.court;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE, powerPreference: 'high-performance' });
     pixelRatio = maxPR(); renderer.setPixelRatio(pixelRatio); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x15161c);
     scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x15161c, 60, 110);
     camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
@@ -175,12 +181,14 @@ R.init = async (canvas, cfg) => {
     meta = await retry(() => fetch('assets/scout/scout_anims.json').then(r => { if (!r.ok) throw new Error('anims ' + r.status); return r.json(); }));
     const touch = isTouch = matchMedia('(pointer: coarse)').matches;
     // a mesh-only LOD (lod0 on desktop, the lighter lod1 on phones) plus the Smash clip file; the full model if either is missing
-    const loader = new GLTFLoader(), full = 'assets/scout/scout.glb', mesh = touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout_lod0.glb';
-    const [lod, clips] = await Promise.all([retry(() => loader.loadAsync(mesh)).catch(() => null), retry(() => loader.loadAsync('assets/scout/scout_clips.glb')).catch(() => null)]);
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), full = 'assets/scout/scout.glb', mesh = touch ? 'assets/scout/scout_lod1.glb' : 'assets/scout/scout_lod0.glb';
+    // the clips meshopt-packed (a tenth of the raw file after gzip, keys within 1 degree); the raw file if that fails
+    const clipsFile = retry(() => loader.loadAsync('assets/scout/scout_clips.mo.glb'), 2).catch(() => retry(() => loader.loadAsync('assets/scout/scout_clips.glb')));
+    const [lod, clips] = await Promise.all([retry(() => loader.loadAsync(mesh)).catch(() => null), clipsFile.catch(() => null)]);
     if (lod && !lod.animations.length && clips) lod.animations = clips.animations;
     gltfSrc = lod && lod.animations.length ? lod : await retry(() => loader.loadAsync(full));
     players.H = makePlayer('H'); players.O = makePlayer('O');
-    ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball);
+    ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe2f55a })); scene.add(ball); R.ballMesh = ball; /* debug: the camera QA reads its drawn size (tools/mechanics/smash/camqa.mjs) */
     ballDeco = decorateBall(THREE, ball); // the ball owns its hue, with a 1.5 px dark ring (STYLE.md 3.1)
     // x-ray: where Scout (or anything) stands between the camera and the ball, a see-through ball with a dark rim shows
     // through, so a ball is never hidden in the last moments before a swing. Drawn only where it is behind something.
@@ -205,7 +213,7 @@ R.init = async (canvas, cfg) => {
     trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xdef55a, transparent: true, opacity: 0.35 })); scene.add(trail);
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(80 * 3), 3)); pg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(80 * 3), 3));
     parts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false })); scene.add(parts);
-    R.ready = true;
+    R.ready = true; warm();
   } catch (e) { R.failed = true; R.error = String(e && e.message || e); console.warn('3D renderer unavailable, using 2D:', e); }
 };
 
@@ -508,6 +516,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
     pl.blinkT -= dt; if (pl.blinkT < -0.12) pl.blinkT = 2 + Math.random() * 3; if (d.blink != null) inf[d.blink] = pl.blinkT < 0 ? 1 : 0;
   }
 }
+R.venue = () => venue; R.cam = () => camera; // the venue (venue3d.js) and the camera, for the art checks (art/venues/scripts/polish_shots.mjs)
 R.stats = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, venue: venue && venue.info(), item: players.O && players.O.item && { kind: players.O.item.name, ...players.O.item.userData, dispose: undefined } });
 const dbg = pl => pl && { cur: pl.cur, w: pl.w, yaw: pl.mv.yaw, gait: pl.mv.gait, act: pl.mv.act && pl.mv.act.kind, actT: pl.mv.act && pl.mv.act.t, look: pl.lookKey, miss: pl.miss, warp: pl.rt.lastWarp };
 R.debug = () => ({ H: dbg(players.H), O: dbg(players.O) });
@@ -519,7 +528,7 @@ R.render = st => {
   adaptQuality(dt);
   const cv = renderer.domElement, dpr = pixelRatio;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
-  const key = st.surface; if (key !== worldKey) { buildWorld(key); worldKey = key; }
+  const key = st.surface; if (key !== worldKey) { buildWorld(key); worldKey = key; warm(); }
   // kit: each player's racquet and strings, and the venue's ball (the practice ball for drills and the machine)
   const opp = G.practice ? null : C.opponents[G.cur.opp];
   setRacquet(players.H, G.sel.racquet, G.sel.strings); setRacquet(players.O, opp && !opp.machine ? opp.racquet : null, opp && opp.strings);
@@ -543,6 +552,6 @@ R.render = st => {
   for (const q of Q) { if (n >= 80) break; pp.setXYZ(n, q.x, q.z, -q.y); const c = q.col.split(',').map(v => +v / 255); pc.setXYZ(n, c[0], c[1], c[2]); n++; }
   parts.geometry.setDrawRange(0, n); pp.needsUpdate = pc.needsUpdate = true;
   { const on = showBall && playerBlocks(camera.position, ball.position); for (const m of xrayMeshes) m.visible = on; R.xrayOn = on; } // the x-ray only behind a player (R.xrayOn: scripted checks)
-  ballDeco.setResolution(W * dpr, H * dpr); if (showBall) ball.scale.multiplyScalar(ballMinSize(ball, camera, H, undefined, { soft: true })); // the soft floor (STYLE.md 3.1): a far ball stays visible but still grows as it comes closer
+  ballDeco.setResolution(W * dpr, H * dpr); if (showBall) { const kH = ballMinSize(ball, camera, H); ball.scale.multiplyScalar(Math.max(Math.sqrt(kH), kH * BALL_FLOOR_PX / 6)); } // the soft floor (STYLE.md 3.1): a far ball stays visible but still grows; never under BALL_FLOOR_PX (a phone's Broadcast view drew it 2.4 px wide, camera QA 2026-10-29) as it comes closer
   renderer.render(scene, camera);
 };

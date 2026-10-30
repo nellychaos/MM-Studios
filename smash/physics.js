@@ -36,6 +36,7 @@
       B.vx -= nx * Jt; B.vy -= ny * Jt;
       B.wx += -ny * Jt / (a * r); B.wy += nx * Jt / (a * r);
     }
+    if (sf.keep != null && sf.keep !== 1) { B.vx *= sf.keep; B.vy *= sf.keep; } // the court's give: a soft top (clay) takes pace off every ball, gripped or not (keep = share of the pace kept; 1 when unset)
     B.z = r;
     return { vin, vout: Math.hypot(B.vx, B.vy, B.vz), angOut: Math.atan2(B.vz, Math.hypot(B.vx, B.vy)), grip };
   }

@@ -1,7 +1,11 @@
 // v23 Nets tutorial headless test: every lesson ball arrives where the spec says; a scripted ideal input masters each lesson
-// on the real sim (varied mastery balls); a bad input fails. node via build.sh (esbuild bundle).
+// on the real sim (varied mastery balls); a bad input fails. `node src/tutorial.test.js` (npm test), or bundled by build.sh (esbuild):
+// ES imports only, so both load it (Node and esbuild both import the CommonJS sim files)
 import { LESSONS, DELIVERIES, deliveryFor, netsPickOf, evaluateBall, masteryOf, PASS, TIERS, lessonChip, nextAfterDone } from './ui/tutorial.js';
-const C0 = require('../config.js'), Sim = require('../sim.js'), SI = require('../shotinput.js');
+import fs from 'node:fs';
+import C0 from '../config.js';
+import Sim from '../sim.js';
+import SI from '../shotinput.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 // Nelson 2026-10-23: "halfway through mastery for cover drive, finished it, then it went to 6/6 rather than allowing me to progress"
 { const pass = n => Array.from({ length: n }, () => ({ pass: true })), half = { i: 1, stage: 'master', n: 5, res: pass(5) }, done = { i: 1, stage: 'done', n: 10, res: pass(10) };
@@ -53,6 +57,6 @@ for (const tier of ['beginner', 'elite']) for (const L of LESSONS) { const good 
     ok(!mb.mastered, `${L.id} @${tier}: bad input fails (${mb.n}/${PASS.of}) — e.g. "${badR[0].tip}"`); }
   if (L.cell !== 'leave') for (const f of (L.block || tier === 'beginner' /* v24: Beginner's full assist forgives 60 ms by design; timing is still graded at Elite */ ? ['aim', 'foot'] : ['late', 'aim', 'foot']).concat(L.hips ? ['hips'] : [])) { const R = []; for (let n = 0; n < PASS.of; n++) { const spec = deliveryFor(L.id, 'master', n, 3); R.push(evaluateBall(play(L, spec, tier, 100 + n, f), L, SI, spec, Sim)); }
     const m = masteryOf(R); out[L.id + ':' + tier + ':' + f] = m.n; ok(!m.mastered, `${L.id} @${tier}: single fault "${f === 'late' ? '60 ms late' : f === 'aim' ? 'wrong drag direction' : f === 'hips' ? 'wrong shuffle (hips)' : 'wrong foot'}" fails (${m.n}/${PASS.of}) — "${R[0].tip}"`); } }
-require('fs').writeFileSync('shots/tutorial/mastery_table.json', JSON.stringify(out, null, 1));
+if (fs.existsSync('shots/tutorial')) fs.writeFileSync('shots/tutorial/mastery_table.json', JSON.stringify(out, null, 1)); // the QA table, where the QA folder exists (not in git)
 }
 if (!process.env.PROBE) console.log(fails ? `\n${fails} TUTORIAL FAILED` : '\nTUTORIAL ALL PASS'); if (fails && !process.env.PROBE) process.exit(1);

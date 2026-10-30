@@ -7,7 +7,8 @@ import { createHUD } from './hud.js';
 import { overs } from './innings.js';
 import { createFirstMatch } from './firstmatch.js';
 import * as SixesStats from './stats.js';
-import * as Prog from '../progress.js'; // v27.3 The Little Urn Series, achievements and unlocks (PROGRESSION.md section 7) // v27.3 the guided first match (the Smash pattern)
+import * as Prog from '../progress.js';
+import { bests } from '../bests.js'; // personal bests (core/mm-studios-bests.js), one store for the game // v27.3 The Little Urn Series, achievements and unlocks (PROGRESSION.md section 7) // v27.3 the guided first match (the Smash pattern)
 // Scout Sixes menus v2: "the broadcast in your feed" (brief §8, Board D).
 // Dark plates over the live venue, cream scorecard paper for lists, orange = Scout + the one primary action.
 // Official Scout silhouette only (faceless, unaltered). Publisher credit (v25.1): MM ears mark + 'Published by MM Studios', loading screen and Settings > About only; never the wordmark.
@@ -62,8 +63,10 @@ export function createMenu(opts) {
   const conn = core ? MM.connect({ base: window.SIXES_API === undefined ? false : window.SIXES_API }) : null; // a static build has no API: every daily rule runs on the device
   const mstore = core ? MM.serverStore({ game: 'sixes', conn }) : null;
   // a friend or club link opened this page (CLUBS.md: ?club=r-cricket joins that club); with no API it does nothing
-  if (core && MUI.acceptLinks && !conn.local) MUI.acceptLinks(conn, { onChange: () => { if (state.screen === 'you' || state.screen === 'leaderboard') render(); } });
-  const today = () => { const T = MMG.today('sixes'); return Object.assign({}, T, { venue: VENUE_OF[T.ground] || 'aussie' }); };
+  // a friend, club, league or challenge link opened this page (CLUBS.md, SOCIAL.md): a challenge's sheet starts the daily that answers it
+  if (core && MUI.acceptLinks && !conn.local) MUI.acceptLinks(conn, { onChange: () => { if (['you', 'leaderboard', 'title'].includes(state.screen)) render(); },
+    onChallenge: () => startDaily(), onBoard: () => go('leaderboard') });
+  const today = key => { const T = MMG.today('sixes', key); return Object.assign({}, T, { venue: VENUE_OF[T.ground] || 'aussie' }); }; // key: an earlier day (a challenge round)
   const state = {
     screen: 'title', mode: 'daily',
     tier: S0('ss_tier') || 'beginner', venue: S0('ss_venue') || 'aussie', bat: (getC && getC().batId) || S0('ss_bat') || 'hopaburra',
@@ -113,18 +116,30 @@ export function createMenu(opts) {
   // today's Daily Field: the store decides ranked (the first attempt that starts) or practice; the date fixes the ground and the bowlers
   async function startDaily() {
     if (!core) { state.mode = 'daily'; go('venue'); return; }
-    const T = today(), { ranked } = await mstore.start(T.key);
+    // a challenge taken from an earlier day (SOCIAL.md) is answered with a practice round of that day; it never touches today's go
+    const ch = conn.social.activeChallenge('sixes'), past = ch && ch.day < today().key ? ch.day : null;
+    const T = today(past || undefined), { ranked } = past ? { ranked: false } : await mstore.start(T.key);
     state.mode = 'daily'; state.venue = T.venue; onVenuePreview && onVenuePreview(T.venue);
-    startGame({ mode: 'daily', venue: T.venue, attack: T.attack, daily: { key: T.key, no: T.no, seed: T.seed, practice: !ranked } });
+    startGame({ mode: 'daily', venue: T.venue, attack: T.attack, balls: T.rules.balls, wkts: T.rules.wickets, daily: { key: T.key, no: T.no, seed: T.seed, practice: !ranked } }); // the day's rule (core/games.js ruleOf, DEPTH.md)
   }
   async function showResult(data) {
     state.result = data; state.coreRec = null;
     const G = getG && getG();
-    state.prog = null; try { const G0 = getG && getG(), key = today ? today().key : null; state.prog = Prog.endInnings({ runs: data.runs, wkts: data.wkts, target: G0 && G0.target, full: G0 && G0.ball >= ((getC().ballsPerInnings) || 12), pro: state.helper === 'Light' || state.helper === 'Off', streak: mstore && key ? mstore.streak(key) : 0 }); } catch (e) { state.prog = null; }
+    state.prog = null; try { const G0 = getG && getG(), key = today ? today().key : null, max = (getC().ballsPerInnings) || 12, E = state.mode === 'event' ? state.event : null;
+      const er = E ? { won: !!(G0 && G0.target && data.runs >= G0.target), runs: data.runs, wkts: data.wkts, balls: (data.log || '').length } : null, g = MMG && MMG.get('sixes');
+      state.prog = Prog.endInnings({ runs: data.runs, wkts: data.wkts, target: G0 && G0.target, full: G0 && G0.ball >= max, maxBalls: max, helper: state.helper, pro: state.helper === 'Light' || state.helper === 'Off', streak: mstore && key ? mstore.streak(key) : 0,
+        event: E, rank: E && g ? g.eventRank(er, E) : 0 });
+      // the best innings at this ground, against this attack, with these limits, this target and this helper (DEPTH.md section 8)
+      state.pb = null; const B = bests(); if (B && g && state.mode !== 'nets' && state.mode !== 'guided') { const C1 = getC(), at = (G0 && G0.attack) || [], tgt = (G0 && G0.target) || 0;
+        const spec = { venue: (C1.venues || {})[state.venue] || state.venue, attack: at.map(t => C1.bowlers[t] || t), balls: max, wickets: C1.wickets, target: tgt, helper: state.helper };
+        const val = tgt ? g.eventRank({ won: data.runs >= tgt, runs: data.runs, wkts: data.wkts, balls: (data.log || '').length }, { balls: max, wickets: C1.wickets }) : g.rankKey({ runs: data.runs, wkts: data.wkts });
+        state.pb = B.record('innings:' + state.venue, spec, val, { practice: !!(state.mode === 'daily' && G0 && G0.dailyCur && G0.dailyCur.practice), meta: `${data.runs}/${data.wkts}` }); }
+      if (E && g && state.prog && state.prog.event) { state.prog.event.summary = g.eventSummary(er, E); if (state.prog.event.best) store && store('ss_event_best', JSON.stringify({ week: E.week, summary: state.prog.event.summary })); } } catch (e) { state.prog = null; }
     try { SixesStats.add({ mode: state.mode === 'daily' && G && G.dailyCur && G.dailyCur.practice ? 'practice' : state.mode, venue: state.venue, attack: (G && G.attack) || [], helper: state.helper, runs: data.runs, wkts: data.wkts, log: data.log }); } catch (e) { /* stats never stop the result */ }
     if (core && state.mode === 'daily' && G && G.dailyCur && G.dailyRecord) { // save the ranked daily with its input log (only at the end of the innings), then the core result card
       const rec = G.dailyRecord(data), practice = !!G.dailyCur.practice;
       if (!practice) { try { await mstore.save(rec, { inputs: G.inputs || [], clientVersion: 'sixes-' + (window.SS_VERSION || 'dev') }); } catch (e) { console.warn('daily save failed', e); } }
+      else mstore.reply(rec, { inputs: G.inputs || [] }); // a practice round: the reply to a challenge taken for that day, if any
       state.coreRec = { rec, practice }; if (practice) data = Object.assign({}, data, { practice: true });
     }
     if (data && !data.practice) {
@@ -157,19 +172,20 @@ export function createMenu(opts) {
     const nets = state.mode === 'nets', F = fmt(state.venue) || {}, T = C.tiers[state.tier], B = (C.bats || {})[state.bat] || {};
     const next = PR ? Prog.STOPS.findIndex(x => PR.stopState(x.id) === 'next') : -1;
     return page('practice', appbar('Practice')
-      + MUI.rows([{ icon: 'trophy', title: 'The Little Urn Series', value: next >= 0 ? `Stop ${next + 1} of ${Prog.STOPS.length}` : '', attrs: 'data-act="series"' }])
+      + MUI.rows([{ icon: 'trophy', title: 'The Little Urn Series', value: next >= 0 ? `Stop ${next + 1} of ${Prog.STOPS.length}` : '', attrs: 'data-act="series"' },
+        thisEvent() ? { icon: 'today', title: thisEvent().name, value: eventValue(thisEvent()), attrs: 'data-act="event"' } : null])
       + '<p class="mms-sect">Match</p>'
       + `<div class="mms-tabs" role="radiogroup" aria-label="Mode">${MODES.map(([m, l]) => `<button class="mms-tab" role="radio" aria-checked="${state.mode === m}" tabindex="${state.mode === m ? 0 : -1}" data-act="pmode" data-mode="${m}">${l}</button>`).join('')}</div>`
       + MUI.rows([nets ? null : { icon: 'court', title: F.city || state.venue, value: F.format ? `${F.format}, ${F.format === 'T20' ? 'white' : 'red'} ball` : '', attrs: 'data-act="pick-ground"' },
         { icon: 'ball', title: T ? `${T.label} bowling` : 'Bowling', html: `<span class="ss-att">${MUI.bars((TIER_META[state.tier] || TIER_META.beginner).pips)}${pips(T)}</span>`, attrs: 'data-act="pick-bowling"' },
         { icon: 'bat', title: B.name || 'Bat', attrs: 'data-act="pick-batsheet"' }])
-      + `<button class="mms-cta" data-act="bat">${MUI.icon('play')}Bat</button>`
+      + `<button class="mms-cta" data-act="bat">${MUI.icon('play')}${MUI.WORDS.play}</button>`
       + MUI.rows([{ icon: 'nets', title: 'Tutorial in the nets', attrs: 'data-act="tutorial"' }]));
   }
   function pickGround() {
     const C = getC();
     MUI.picker({ title: 'Ground', value: state.venue, onPick: id => { state.venue = id; if (store) store('ss_venue', id); onVenuePreview && onVenuePreview(id); render(); },
-      items: Object.keys(C.venues).filter(id => id !== 'nets').map(id => { const F = fmt(id) || { city: C.venues[id].label }; return { id, title: F.city, meta: [F.region, F.fmtLabel].filter(Boolean).join(' · '), desc: F.blurb || '' }; }) });
+      items: Object.keys(C.venues).filter(id => id !== 'nets').map(id => { const F = fmt(id) || { city: C.venues[id].label }; return { id, title: F.city, meta: [F.region, F.fmtLabel].filter(Boolean).join(' · '), desc: [C.venues[id].plays, F.blurb].filter(Boolean).join(' ') }; }) }); // the conditions (config.js plays) first
   }
   function pickBowling() {
     const C = getC();
@@ -183,22 +199,28 @@ export function createMenu(opts) {
   function screenYou() {
     const tab = state.youTab || 'settings', fromPause = state.settingsBack === 'pause';
     const tabs = `<div class="mms-tabs mms-tabs--sm" role="tablist" aria-label="You">${[['stats', 'Stats'], ['settings', 'Settings']].map(([k, l]) => `<button class="mms-tab" role="tab" aria-selected="${tab === k}" data-act="you-tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
-    return page('you', appbar('You', { back: fromPause ? 'back-from-settings' : null, right: tabs }) + (tab === 'stats' ? '<div id="ss-stats-mount"></div>' : settingsBody()), { tall: true, bare: fromPause });
+    return page('you', appbar('You', { back: fromPause ? 'back-from-settings' : null, right: tabs }) + (tab === 'stats' ? '<div id="ss-stats-mount"></div>' : '<div id="ss-settings-mount" style="width:100%"></div>'), { tall: true, bare: fromPause });
   }
-  function settingsBody() {
+  // the core settings panel (the same order and words in Smash): Play, Sound (these rows as they are), Access, More, the build
+  function mountSettings(el) {
     const s = state.settings, cap = w => w[0].toUpperCase() + w.slice(1), aud = audioApi(), A = audioNow();
     const seg = (k, opts, label) => `<div class="mms-tabs mms-tabs--sm" role="radiogroup" aria-label="${label}">${opts.map(([v, l]) => `<button class="mms-tab" role="radio" data-act="setopt" data-key="${k}" data-val="${v}" aria-checked="${String(s[k]) === String(v)}" tabindex="${String(s[k]) === String(v) ? 0 : -1}">${l}</button>`).join('')}</div>`;
-    const accRow = (k, label, ic) => { const on = k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast; return { icon: ic, title: label, value: acc.chosen[k] ? '' : 'Auto', html: MUI.switchHtml(on, label, `data-act="acc-sw" data-key="${k}"`) }; };
-    return MUI.rows([{ icon: 'hand', title: 'Swing', html: seg('scheme', [['react', 'React'], ['flick', 'Flick']], 'Swing scheme') },
+    MUI.settings(el, { conn: core ? conn : null, sport: 'cricket', foot: [window.SS_VERSION || 'dev'],
+      play: [{ icon: 'star', title: MUI.WORDS.helper, value: state.helper, attrs: 'data-act="pick-helper"' }, { icon: 'hand', title: 'Swing', html: seg('scheme', [['react', 'React'], ['flick', 'Flick']], 'Swing scheme') },
         { icon: 'motion', title: 'Sensitivity', html: `<input type="range" min="0.6" max="1.4" step="0.1" value="${s.sensitivity}" data-set="sensitivity" aria-label="Sensitivity">` },
-        { icon: 'camera', title: 'Camera', value: cap(s.camera), attrs: 'data-act="pick-camera"' }])
-      + MUI.rows([{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${A.volume}" data-audio="volume" aria-label="Volume">` },
+        { icon: 'camera', title: 'Camera', value: cap(s.camera), attrs: 'data-act="pick-camera"' }, { icon: 'cube', title: 'Detail', html: seg('quality', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], 'Stadium detail') }],
+      sound: [{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${A.volume}" data-audio="volume" aria-label="Volume">` },
         { icon: 'mix', title: 'Sound', html: MUI.switchHtml(A.sound, 'Sound', 'data-act="aud-sw" data-key="sound"') }, aud ? { icon: 'music', title: 'Music', html: MUI.switchHtml(A.music, 'Music', 'data-act="aud-sw" data-key="music"') } : null,
-        { icon: 'voice', title: 'Calls', html: MUI.switchHtml(A.calls, "The umpire's calls", 'data-act="aud-sw" data-key="calls"') }])
-      + MUI.rows([{ icon: 'cube', title: 'Detail', html: seg('quality', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], 'Stadium detail') }])
-      + (ACC && acc ? '<p class="mms-sect">Access</p>' + MUI.rows([accRow('motion', 'Reduce motion', 'motion'), accRow('text', 'Larger text', 'text'), accRow('contrast', 'High-contrast HUD', 'contrast')]) : '')
-      + MUI.rows([{ icon: 'help', title: 'How to bat', attrs: 'data-act="howto"' }, { icon: 'lab', title: 'Shot Lab', attrs: 'data-act="shotlab"' }, core && MUI.clubsRow && !conn.noApi ? MUI.clubsRow(conn, 'data-act="clubs"') : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-act="copy-feedback"' }])
-      + '<p class="mms-hint" data-fbstatus style="text-align:center"></p>' + MUI.foot([window.SS_VERSION || 'dev']);
+        { icon: 'voice', title: 'Calls', html: MUI.switchHtml(A.calls, "The umpire's calls", 'data-act="aud-sw" data-key="calls"') }],
+      lab: { title: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } },
+      onHowto: () => act('howto'), onAccess: P => { acc = P; }, onChange: () => render(),
+      feedback: () => ({ screen: state.settingsBack === 'pause' ? 'settings in an innings' : 'settings', device: { renderer: '3d', quality: state.settings.quality } }),
+      details: () => (window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : 'Scout Sixes ' + (window.SS_VERSION || '')) });
+  }
+  // the helper for practice innings (the daily card sets it too): the same picker as Smash, with the board it gives
+  function pickHelper() {
+    MUI.picker({ title: MUI.WORDS.helper, value: state.helper, onPick: h => { state.helper = h; if (store) store('ss_helper', h); render(); },
+      items: Object.keys(HELPERS).map(h => ({ id: h, title: h, meta: h === 'Light' || h === 'Off' ? 'Pro board' : 'Assisted board', desc: HELPER_NOTE[h] })) });
   }
   function pickCamera() {
     MUI.picker({ title: 'Camera', value: state.settings.camera, onPick: v => { setOpt('camera', v); render(); },
@@ -230,16 +252,19 @@ export function createMenu(opts) {
   // today's ground, ball, length and bowlers, as icons on the daily card
   function dailyFacts(T) {
     const C = getC(), v = VENUE_OF[T.ground] || 'aussie', F = fmt(v) || {}, red = F.format !== 'T20';
-    return [{ swatch: red ? '#9b1d1d' : '#F4F1EA', ball: true, text: `${F.format ? F.format + ', ' : ''}${red ? 'red' : 'white'} ball` }, { icon: 'ball', text: `${C.ballsPerInnings} balls` }, { icon: 'wkt', text: `${C.wickets} wickets` }]
+    const R = T.rule || { id: 'standard', balls: C.ballsPerInnings, wickets: C.wickets }; // the day's rule: its name when it is not the standard one
+    return [{ swatch: red ? '#9b1d1d' : '#F4F1EA', ball: true, text: `${F.format ? F.format + ', ' : ''}${red ? 'red' : 'white'} ball` }, { icon: 'ball', text: `${R.id === 'standard' ? '' : R.name + ', '}${R.balls} balls` }, { icon: 'wkt', text: `${R.wickets} ${R.wickets === 1 ? 'wicket' : 'wickets'}` }]
       .concat((T.attack || []).map(b => ({ pip: (C.bowlers[b] || {}).kind === 'spin' ? 'spin' : 'pace', text: punName(b, v) })));
   }
+  // the ground's conditions in one line, the last of the Daily card's facts (config.js venues plays)
+  const groundLine = T => { const V = getC().venues[VENUE_OF[T.ground] || 'aussie']; return V && V.plays ? [{ icon: 'court', text: V.plays }] : []; };
   function mountTitle() {
     const el = root.querySelector('#ss-core-title'); if (!el) return;
     const fm = FM ? FM.titleCard(mstore && mstore.history ? mstore.history(30).length : 0) : null;
     const newTo = fm ? { title: fm.title ? 'Carry on your first match' : 'Your first match', text: fm.title ? fm.text.replace(/\.$/, '') : '2 min, guided', onClick: () => startFirstMatch(false) }
       : (!FM && !S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { title: 'New to Scout Sixes?', text: 'The Tutorial in the nets', onClick: () => act('tut-prompt-yes') } : null;
-    MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, cta: 'Bat',
-      headline: T => (fmt(VENUE_OF[T.ground] || 'aussie') || {}).city || T.context, facts: dailyFacts,
+    MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, cta: MUI.WORDS.play,
+      headline: T => (fmt(VENUE_OF[T.ground] || 'aussie') || {}).city || T.context, facts: T => dailyFacts(T).concat(groundLine(T)),
       onPlay: startDaily, onReplay: startDaily, onBoard: () => go('leaderboard'),
       inCard: (slot, d) => { if (!d.live && !d.record) slot.innerHTML = helperHTML(); }, newTo });
   }
@@ -265,7 +290,7 @@ export function createMenu(opts) {
           <button class="ss-btn" data-act="modes">Team sheet</button>
         </div>
         <div class="ss-trio">
-          <button class="ss-btn quiet" data-act="howto">How to bat</button>
+          <button class="ss-btn quiet" data-act="howto">How to play</button>
           <button class="ss-btn quiet" data-act="tutorial">Tutorial</button>
           <button class="ss-btn quiet" data-act="settings">Settings</button>
         </div>
@@ -299,7 +324,7 @@ export function createMenu(opts) {
         <span class="ss-opt-body">
           <span class="mms-opt__t">${esc(F.city)} ${chipFor(id)}</span>
           <p class="mms-opt__m">${esc(F.region)} · ${esc(F.fmtLabel)}</p>
-          <p class="mms-opt__d">${esc(F.blurb)}</p>
+          <p class="mms-opt__d">${esc([C.venues[id].plays, F.blurb].filter(Boolean).join(' '))}</p>
           <span class="ss-venue-band" style="background:${VENUE_BAND[id] || '#3d6b3a'}"></span>
         </span>
         <span class="mms-opt__r"><span class="mms-radio" aria-hidden="true"></span></span>
@@ -377,16 +402,40 @@ export function createMenu(opts) {
   }
 
   // ---- The Little Urn Series (src/progress.js, the core MMStudiosProgress and its UI parts) ----
-  const PR = Prog.openProgress();
+  const PR = Prog.openProgress({ types: (() => { try { return Object.keys(getC().bowlers || {}); } catch (e) { return []; } })() }); // the planned bowlers' souvenirs, once their types are in config.js
+  // ---- the weekly event (core/games.js events, DEPTH.md): one chase a week, as often as you like; the best chase counts ----
+  function thisEvent() { return MMG && MMG.event ? MMG.event('sixes') : null; }
+  const evBest = E => (PR ? PR.count('ev' + E.week.slice(0, 4), E.week) : 0);
+  const evBestText = E => { if (!evBest(E)) return ''; try { const b = JSON.parse(S0('ss_event_best') || 'null'); return b && b.week === E.week ? b.summary : 'Played'; } catch (e) { return 'Played'; } };
+  const evDaysLeft = E => Math.max(0, Math.round((Date.parse(E.ends) - Date.parse(MM.dateKey())) / 864e5));
+  function eventValue(E) { return evBestText(E) || (evDaysLeft(E) ? `${evDaysLeft(E) + 1} days left` : 'Last day'); }
+  function startEvent(E) {
+    state.mode = 'event'; state.event = E; state.stop = null; state.venue = E.ground; onVenuePreview && onVenuePreview(E.ground);
+    startGame({ mode: 'event', venue: E.ground, attack: E.attack, target: E.target, balls: E.balls, wkts: E.wickets, daily: { key: E.week, seed: E.seed, practice: true } }); // the week's seeds, never ranked
+  }
+  function eventSheet() {
+    const E = thisEvent(); if (!E || !MUI.sheet) return; const U = Prog.unlockOf(E.reward), have = U && PR && PR.unlocked(U.id);
+    MUI.sheet({ title: E.name, body: (b, close) => {
+      b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">This week · ${evDaysLeft(E) ? (evDaysLeft(E) + 1) + ' days left' : 'last day'}</p>
+        ${MUI.rows([{ icon: 'court', title: MMG.get('sixes').groundLabel[E.ground] || E.ground }, { icon: 'ball', title: E.attack.map(t => punName(t, E.ground)).join(' and ') },
+          { icon: 'flag', title: E.text }, { icon: 'star', title: 'Your best', value: evBestText(E) || 'Not played' }, U ? { icon: 'trophy', title: U.name, value: have ? 'Yours' : 'Win it' } : null])}
+        <button class="mms-cta" data-ev-go>${MUI.icon('play')}Walk out to bat</button>`;
+      b.querySelector('[data-ev-go]').onclick = () => { close('nav'); startEvent(E); };
+    } });
+  }
   window.__sixesProg = { begin: Prog.beginInnings, ball: Prog.ball };
   function startStop(id) {
     const s = Prog.stopById(id); if (!s || !PR) return; state.mode = 'tour'; state.stop = id; state.venue = s.venue;
     startGame({ mode: 'tour', stop: id, venue: s.venue, attack: s.attack, target: Prog.targetFor(s, PR.season()), balls: s.balls, wkts: s.wkts });
   }
   function progCard() {
-    const p = state.prog; if (!p || !MUI) return ''; const out = [];
+    const p = state.prog; if (!MUI) return ''; const out = [];
+    if (state.pb && state.pb.status === 'best') out.push(`<p class="mms mms-kicker" style="display:flex;gap:8px;align-items:center;margin:0 0 12px">${window.MMStudiosBests.chip(state.pb)}<span>Your best innings here</span></p>`); // beat the old best
+    if (!p) return out.join('');
     if (p.stop && state.stop) { const s = Prog.stopById(state.stop);
       out.push(`<section class="mms mms-plate" style="margin-bottom:12px"><p class="mms-kicker">${esc(s.title)}</p><div class="mms-spread"><p class="mms-p">${p.won ? (s.final ? 'The Little Urn is yours.' : 'Fixture won.') : 'Not this time. Try again.'} ${p.stop.gained > 0 ? `+${p.stop.gained} star${p.stop.gained === 1 ? '' : 's'}.` : ''}</p>${MUI.stars(p.stop.stars.reduce((a, x) => a + x, 0)).outerHTML}</div><p class="mms-hint">Stars: win, ${esc(s.goal.toLowerCase())}, and win with the helper on Light or Off.</p></section>`); }
+    if (p.event) { const X = p.event, E = X.e; // the weekly event: the result and the week's best
+      out.push(`<section class="mms mms-plate" style="margin-bottom:12px"><p class="mms-kicker">This week · ${esc(E.name)}</p><p class="mms-p">${esc(X.summary || '')}. ${X.best ? (X.prev ? 'A new best this week.' : 'Your first go this week.') : `Your best this week: ${esc(evBestText(E))}.`}</p></section>`); }
     const e = MUI.earned && MUI.earned(p.awards.map(a => ({ unlock: !!a.unlock, name: a.name, text: a.unlock ? a.text : a.text }))); if (e) out.push(`<div class="mms" style="margin-bottom:12px">${e.outerHTML}</div>`);
     return out.join('');
   }
@@ -407,42 +456,45 @@ export function createMenu(opts) {
     } else if (tab === 'ach') m.append(MUI.achievements(PR.list()));
     else m.append(MUI.locker(Prog.SLOTS.map(([slot, label, none]) => ({ slot, label, none, items: PR.locker([slot])[0].items })), { onWear: (slot, id) => { PR.wear(slot, id); if (window.__sixesWear) window.__sixesWear(); mountTour(); }, onLocked: it => MUI.toast && MUI.toast(it.how || 'Locked') }));
   }
-  // How to bat: four drawings with the touch or keys words, the shot map behind one row
+  // How to play: four drawings with the touch or keys words, the shot map behind one row
   const HOW = {
     foot: '<svg viewBox="0 0 140 92" aria-hidden="true"><circle class="mms-draw mms-draw--mid" cx="70" cy="46" r="32"/><path class="mms-draw mms-draw--hot" d="M70 27V16M64 21l6-6 6 6M70 65v11M64 71l6 6 6-6M51 46H40M45 40l-6 6 6 6M89 46h11M95 40l6 6-6 6"/><text class="mms-draw-t" x="80" y="11">Front</text><text class="mms-draw-t" x="80" y="90">Back</text></svg>',
     shot: '<svg viewBox="0 0 140 92" aria-hidden="true"><ellipse cx="70" cy="48" rx="62" ry="42" fill="rgba(108,191,160,.12)" stroke="rgba(108,191,160,.45)"/><rect class="mms-draw mms-draw--mid" x="64" y="30" width="12" height="38"/><path class="mms-draw mms-draw--hot" d="M70 49L30 24M70 49L112 28M70 49V9"/><text class="mms-draw-t" x="8" y="88">Off</text><text class="mms-draw-t" x="112" y="88">Leg</text></svg>',
     leave: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--mid" d="M62 40v44M70 40v44M78 40v44M60 40h20"/><path class="mms-draw mms-draw--hot mms-draw--dash" d="M86 6Q94 40 100 86"/><circle cx="100" cy="86" r="4" fill="#E65C3B"/><path class="mms-draw" d="M38 32L50 12" style="stroke-width:5"/><text class="mms-draw-t" x="98" y="30">Off</text></svg>',
     run: '<svg viewBox="0 0 140 92" aria-hidden="true"><rect x="16" y="30" width="48" height="34" rx="17" fill="#F2EBE8"/><text x="27" y="52" style="font:800 14px var(--mms-font-hud);fill:#0A0805">RUN</text><rect x="76" y="30" width="48" height="34" rx="17" fill="none" stroke="#C2BAB8" stroke-width="1.5"/><text x="83" y="52" style="font:800 14px var(--mms-font-hud);fill:#C2BAB8">BACK</text></svg>' };
   function screenHowto() {
-    const hm = state.howMode || (isTouch() ? 'touch' : 'keys'), t = hm === 'touch';
-    const tabs = `<div class="mms-tabs mms-tabs--sm" role="tablist" aria-label="Controls">${[['touch', 'Touch'], ['keys', 'Desktop']].map(([m, l]) => `<button class="mms-tab" role="tab" data-act="howmode" data-mode="${m}" aria-selected="${hm === m}">${l}</button>`).join('')}</div>`;
-    return `<div class="ss-screen on mms-stage--full ss-howmode" data-s="howto" data-mode="${hm}"><div class="mms-page mms-page--tall mms-page--bare"><div class="mms mms-col">
-      ${appbar('How to bat', { back: 'back-howto', right: tabs })}
-      ${MUI.howCards([
+    const hm = state.howMode || (isTouch() ? 'touch' : 'keys');
+    return `<div class="ss-screen on mms-stage--full ss-howmode" data-s="howto" data-mode="${hm}"><div class="mms-page mms-page--tall mms-page--bare"><div class="mms mms-col" id="ss-howto-mount"></div></div></div>`;
+  }
+  // the core How to play layout (the same in Smash): the header, Touch or Desktop, the cards, then the shot map and the first match
+  function mountHowto(el) {
+    const scr = el.closest('.ss-screen');
+    MUI.howto(el, { mode: state.howMode || (isTouch() ? 'touch' : 'keys'), onBack: () => act('back-howto'), onMode: m => { state.howMode = m; if (scr) scr.dataset.mode = m; },
+      after: box => { box.innerHTML = MUI.rows([{ icon: 'wkt', title: 'Shot map', attrs: 'data-act="shotmap"' }, FM ? { icon: 'practice', title: FM.status() === 'part' ? 'Carry on the first match' : 'Play the first match', value: '2 min', attrs: 'data-act="fm-again"' } : null]); },
+      cards: hm => { const t = hm === 'touch'; return [
         { svg: HOW.foot, title: 'Footwork', text: t ? 'Footwork pad, bottom left. Up front foot, down back foot. Left open, right closed.' : 'W: Front foot. S: back foot. A: open. D: closed.' },
         state.settings.scheme === 'react' ? { svg: HOW.shot, title: 'Draw or flick', text: t ? 'Draw a line to set a shot, let go to play it. Or hold still and flick when you read the ball: up to drive, across to cut or pull, down and left to hook.' : 'Drag to set a shot, let go to play it. Or hold the button still and flick when you read the ball: up to drive, across to cut or pull, down and left to hook.' }
           : { svg: HOW.shot, title: 'Drag to hit', text: t ? 'Direction, then length for power. Flick up to loft.' : 'Drag the mouse. Hold Shift to loft.' },
         { svg: HOW.leave, title: 'Leave', text: t ? 'Two-finger tap. Leave a straight one and it is LBW.' : 'Right-click or Space. Leave a straight one and it is LBW.' },
-        { svg: HOW.run, title: 'Run', text: t ? 'RUN to go. BACK sends your partner back.' : 'R to run. B sends your partner back.' }])}
-      ${MUI.rows([{ icon: 'wkt', title: 'Shot map', attrs: 'data-act="shotmap"' }, FM ? { icon: 'practice', title: FM.status() === 'part' ? 'Carry on the first match' : 'Play the first match', value: '2 min', attrs: 'data-act="fm-again"' } : null])}
-    </div></div></div>`;
+        { svg: HOW.run, title: 'Run', text: t ? 'RUN to go. BACK sends your partner back.' : 'R to run. B sends your partner back.' }]; } });
   }
   function shotMapSheet() {
     const hm = state.howMode || (isTouch() ? 'touch' : 'keys');
     MUI.sheet({ title: 'Shot map', body: b => { b.innerHTML = `<div class="ss-howmode" data-mode="${hm}"><div class="ss-howto">${shotMapHTML()}</div><div class="ss-shotcards" style="margin-top:12px">${shotCardsHTML()}</div></div>`; } });
   }
 
-  function screenPause() {
-    const g = window.__G, live = g && !g.attract, b = live ? g.ball | 0 : 0, ranked = state.mode === 'daily' && g && g.ranked;
-    const where = live ? `${ranked ? 'Ranked' : state.mode === 'daily' ? 'Practice' : (MODES.find(([m]) => m === state.mode) || ['', 'Innings'])[1]} · ${g.runs | 0}/${g.wkts | 0} · ${Math.floor(b / 6)}.${b % 6} ov` : '';
-    return `<div class="mms-scale ss-screen on glass" data-s="pause" role="dialog" aria-label="Paused"><div class="ss-pause mms">
-      <div class="mms-appbar"><h1 class="mms-appbar__t" tabindex="-1">Paused</h1><span class="mms-kicker">${esc(where)}</span></div>
-      <button class="mms-cta" data-act="resume">${MUI.icon('play')}Resume</button>
-      <div class="mms-duo"><button class="mms-qb" data-act="settings-from-pause">${MUI.icon('gear')}Settings</button><button class="mms-qb" data-act="howto-from-pause">${MUI.icon('help')}How to bat</button></div>
-      <button class="mms-qb ${state.quitArm ? 'mms-qb--danger' : 'mms-qb--ghost'}" data-act="quit">${state.quitArm ? 'Tap again to leave' : 'Walk back to the pavilion'}</button>
-      ${state.quitArm ? `<p class="mms-hint" style="margin:0;text-align:center">Your ranked go counts as it stands: ${g.runs | 0}/${g.wkts | 0}.</p>` : ''}
-    </div></div>`;
+  // the core pause sheet (the same in Smash) over the paused ground: Resume, Settings, How to play, Leave
+  let PS = null;
+  function screenPause() { return '<div class="ss-screen on" data-s="pause" aria-hidden="true"></div>'; }
+  function openPause() {
+    if (PS) return;
+    const g = window.__G, live = g && !g.attract, b = live ? g.ball | 0 : 0, ranked = !!(state.mode === 'daily' && g && g.ranked), score = live ? `${g.runs | 0}/${g.wkts | 0}` : '';
+    const where = live ? `${ranked ? 'Ranked' : state.mode === 'daily' ? 'Practice' : (MODES.find(([m]) => m === state.mode) || ['', 'Innings'])[1]} · ${score} · ${Math.floor(b / 6)}.${b % 6} ov` : '';
+    PS = MUI.pause({ where, ranked, standing: score,
+      onClose: v => { PS = null; if (v !== 'nav' && v !== 'quit' && state.screen === 'pause') resume(); },
+      onSettings: () => act('settings-from-pause'), onHelp: () => act('howto-from-pause'), onLeave: () => act('quit') });
   }
+  function closePause() { if (!PS) return; const s = PS; PS = null; s.close('nav'); }
 
   function screenResult() {
     const C = getC(), vid = state.venue, F = fmt(vid);
@@ -456,7 +508,7 @@ export function createMenu(opts) {
     const allOut = r.wkts >= (C.wickets || 1);
     const scout = I.batters(C, vid)[0];
     const verdict = scout.r >= 100 ? 'A ton.' : scout.r >= 50 ? (scout.out ? 'Fifty.' : 'Fifty, not out.') : (scout.out && scout.r === 0 ? (scout.b === 1 ? 'Golden duck.' : 'Out for a duck.') : allOut ? 'All out.' : 'Innings complete.');
-    const G9 = getG && getG(); const chase = (state.mode === 'superover' || state.mode === 'tour') && G9 && G9.target > 0 ? G9.target : 0; // the Super Over: won or lost
+    const G9 = getG && getG(); const chase = (state.mode === 'superover' || state.mode === 'tour' || state.mode === 'event') && G9 && G9.target > 0 ? G9.target : 0; // the Super Over: won or lost
     const spare = (C.ballsPerInnings || 6) - balls, verdictC = chase ? (r.runs >= chase ? (spare > 0 ? `Won with ${spare} ball${spare === 1 ? '' : 's'} to spare.` : 'Won off the last ball.') : `Lost by ${chase - 1 - r.runs} run${chase - 1 - r.runs === 1 ? '' : 's'}.`) : ''; 
     // the scorecard panel: the total, ball by ball, the batters and the bowlers (the score once)
     const panel = `<div class="ss-sc"><div class="ss-sc__tot">${r.runs}/${r.wkts}<small>${overs(balls)} ov${sr ? ` · SR ${sr}` : ''}</small></div>
@@ -464,17 +516,18 @@ export function createMenu(opts) {
       <table class="ss-sc__t">${I.batters(C, vid).filter(b => b.b > 0 || b.id < 2).map(b => `<tr><td>${esc(b.name)}${b.out ? '' : '*'}</td><td class="m">${b.out ? esc(b.out) : 'not out'}</td><td class="n">${b.r}</td><td class="n m">${b.b}</td></tr>`).join('')}
         ${I.bowlers(C, vid).map(b => `<tr class="bw"><td>${esc(b.name)}</td><td class="m">${overs(b.b)} ov</td><td class="n">${b.w}-${b.r}</td><td></td></tr>`).join('')}</table></div>`;
     state.panel = panel; state.verdict = (verdictC || verdict).replace(/\.$/, '');
-    const label = state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best innings' : state.mode === 'superover' ? 'Super Over' : state.mode === 'tour' ? 'The Little Urn Series' : 'Nets';
-    if (state.coreRec) return `<div class="mms-scale ss-screen on mms-stage--full" data-s="result"><div class="ss-col">${progCard()}<div id="ss-core-result"></div></div></div>`;
-    return `<div class="mms-scale ss-screen on mms-stage--full" data-s="result"><div class="ss-col"><div class="mms mms-col mms-res">
-      <div class="mms-res__hd"><p class="mms-kicker">${esc(label)}${F ? ' · ' + esc(F.city) : ''}</p><button class="mms-x" data-act="title" aria-label="Menu">${MUI.icon('close')}</button></div>
-      ${progCard()}
-      <h1 class="mms-res__h" tabindex="-1">${esc((verdictC || verdict).replace(/\.$/, ''))}</h1>
-      ${panel}
-      ${chase ? `<p class="mms-kicker" style="color:var(--mms-ink-2)">Target ${chase} off ${C.ballsPerInnings || 6}</p>` : ''}
-      <div class="mms-res__acts"><button class="mms-cta" data-act="play-again">${MUI.icon('again')}Pad up again</button>
-        <div class="mms-duo"><button class="mms-qb" data-act="leaderboard">${MUI.icon('boards')}Boards</button><button class="mms-qb" data-act="title">${MUI.icon('today')}Menu</button></div></div>
-    </div></div></div>`;
+    const label = state.mode === 'daily' ? 'Daily Field' : state.mode === 'ranked' ? 'Best innings' : state.mode === 'superover' ? 'Super Over' : state.mode === 'tour' ? 'The Little Urn Series' : state.mode === 'event' && state.event ? state.event.name : 'Nets';
+    state.resKicker = label + (F ? ' · ' + F.city : ''); state.resChase = chase ? `Target ${chase} off ${C.ballsPerInnings || 6}` : '';
+    return `<div class="mms-scale ss-screen on mms-stage--full" data-s="result"><div class="ss-col">${progCard()}<div id="ss-core-result"></div></div></div>`;
+  }
+  // an innings that is not the daily: the core result card (the same as a Smash match), Play again, then Practice and Stats
+  function mountResultCard(el) {
+    const W = MUI.WORDS, B = (getC().bats || {})[state.bat] || {};
+    MUI.resultCard(el, { game: 'sixes', kicker: state.resKicker, head: state.verdict, panel: state.panel + (state.resChase ? `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(state.resChase)}</p>` : ''),
+      meta: [`${W.helper} ${state.helper}`, B.name || ''],
+      cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => act('play-again') },
+      quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-practice', onClick: () => go('practice') }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => act('stats') }],
+      onHome: () => go('title') });
   }
 
   function screenLeaderboard() {
@@ -490,6 +543,7 @@ export function createMenu(opts) {
     if (window.__sixesAttract) window.__sixesAttract(!playing && state.screen !== 'pause'); // a demo innings plays behind the menus (main.js), never over a paused one
     hudb.classList.toggle('on', playing);
     if (TB) { TB.show(!playing && ['title', 'practice', 'leaderboard', 'you'].includes(state.screen) && !(state.screen === 'you' && state.settingsBack === 'pause')); TB.set(state.screen); }
+    if (state.screen !== 'pause') closePause(); // a route away from the pause (Back, the first match) closes its sheet
     if (playing) { syncBallHero(); root.innerHTML = ''; root.style.pointerEvents = 'none'; return; }
     root.style.pointerEvents = 'auto';
     const map = { title: screenTitle, mode: screenModes, bowler: screenBowler, venue: screenVenue, batpick: screenBat,
@@ -502,7 +556,12 @@ export function createMenu(opts) {
     if (core && state.screen === 'title') mountTitle();
     if (state.screen === 'tour') mountTour();
     if (state.screen === 'you') { const m = root.querySelector('#ss-stats-mount'); if (m && MUI && MUI.statTiles) SixesStats.render(m, { store: mstore, today: today ? today().key : null, attackName: k => k.split('+').map(b => punName(b, state.venue)).join(' and ') }); }
-    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${state.helper} helper`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
+    if (state.screen === 'you') { const m = root.querySelector('#ss-settings-mount'); if (m) mountSettings(m); }
+    if (state.screen === 'howto') { const m = root.querySelector('#ss-howto-mount'); if (m) mountHowto(m); }
+    if (state.screen === 'pause') openPause();
+    if (state.screen === 'result' && window.MMStudiosTelemetry) setTimeout(() => window.MMStudiosTelemetry.resultLink(root.querySelector('[data-s="result"] .mms-res'), { screen: state.mode === 'daily' ? 'daily result' : 'innings result' }), 0); // Send feedback under the actions
+    if (state.screen === 'result' && !(core && state.coreRec)) { const el = root.querySelector('#ss-core-result'); if (el) mountResultCard(el); }
+    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${MUI.WORDS.helper} ${state.helper}`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }
 
@@ -511,25 +570,22 @@ export function createMenu(opts) {
     if (a === 'play-daily') startDaily();
     else if (a === 'fm-again') startFirstMatch(FM.status() !== 'part');
     else if (a === 'step') { if (FLOW.indexOf(t.dataset.step) < FLOW.indexOf(state.screen)) go(t.dataset.step); }
-    else if (a === 'howmode') { state.howMode = t.dataset.mode; render(); refocus(`[data-act="howmode"][data-mode="${state.howMode}"]`); }
     else if (a === 'helper') { state.helper = t.getAttribute('data-helper'); store && store('ss_helper', state.helper); render(); refocus(`[data-act="helper"][data-helper="${state.helper}"]`); }
     else if (a === 'mode-nets') { state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); go('practice'); }
     else if (a === 'practice') go('practice');
     else if (a === 'series') go('tour');
+    else if (a === 'event') eventSheet();
     else if (a === 'pmode') { state.mode = t.dataset.mode; if (state.mode === 'nets') state.venue = 'nets'; else if (state.venue === 'nets') { const v = S0('ss_venue'); state.venue = v && v !== 'nets' && getC().venues[v] ? v : 'aussie'; } onVenuePreview && onVenuePreview(state.venue); render(); refocus(`[data-act="pmode"][data-mode="${state.mode}"]`); }
     else if (a === 'pick-ground') pickGround();
     else if (a === 'pick-bowling') pickBowling();
     else if (a === 'pick-batsheet') pickBat();
     else if (a === 'pick-camera') pickCamera();
+    else if (a === 'pick-helper') pickHelper();
     else if (a === 'shotmap') shotMapSheet();
     else if (a === 'shotlab') location.href = 'shotlab.html';
-    else if (a === 'clubs') MUI.clubPicker(conn, { sport: 'cricket', onClose: () => render() }); // the open clubs (CLUBS.md)
     else if (a === 'you-tab') { state.youTab = t.dataset.tab; render(); refocus(`[data-act="you-tab"][data-tab="${state.youTab}"]`); }
     else if (a === 'aud-sw') { const k = t.dataset.key; setAudio({ [k]: !audioNow()[k] }); render(); refocus(`[data-act="aud-sw"][data-key="${k}"]`); }
-    else if (a === 'acc-sw') { if (ACC) { const k = t.dataset.key, cur = k === 'motion' ? acc.reduceMotion : k === 'text' ? acc.largeText : acc.highContrast; ACC.set(null, k, !cur); acc = ACC.init(); } render(); refocus(`[data-act="acc-sw"][data-key="${t.dataset.key}"]`); }
     else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
-    else if (a === 'copy-feedback') { const txt = window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : ('Scout Sixes ' + (window.SS_VERSION || '')); const done = ok => { const el = root.querySelector('[data-fbstatus]'); if (el) el.textContent = ok ? 'Copied. Paste it into your feedback.' : txt; };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); else done(false); }
     else if (a === 'tutorial' || a === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
     else if (a === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }
     else if (a === 'modes') { if (core && state.mode === 'daily') state.mode = 'ranked'; go('practice'); }
@@ -551,18 +607,16 @@ export function createMenu(opts) {
     else if (a === 'pick-bat') { state.bat = t.getAttribute('data-bat'); if (store) store('ss_bat', state.bat); render(); }
     else if (a === 'bat') startGame();
     else if (a === 'resume') resume();
-    else if (a === 'acc') { if (ACC) { ACC.set(null, t.dataset.key, t.dataset.val === 'device' ? null : t.dataset.val === 'on'); acc = ACC.init(); } render(); requestAnimationFrame(() => { const b = root.querySelector(`[data-act="acc"][data-key="${t.dataset.key}"][aria-checked="true"]`); if (b) b.focus(); }); }
     else if (a === 'setopt') { setOpt(t.dataset.key, t.dataset.val); render(); requestAnimationFrame(() => { const b = root.querySelector(`[data-act="setopt"][data-key="${t.dataset.key}"][data-val="${t.dataset.val}"]`); if (b) b.focus(); }); } // a redraw keeps the focus on the same control
-    else if (a === 'quit' && state.mode === 'daily' && window.__G && window.__G.ranked && !state.quitArm) { state.quitArm = true; render(); }
     else if (a === 'quit') { state.quitArm = false; if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); if (window.__sixesQuit) window.__sixesQuit(); go('title'); }
-    else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else if (state.mode === 'tour' && state.stop) startStop(state.stop); else startGame(); }
+    else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else if (state.mode === 'tour' && state.stop) startStop(state.stop); else if (state.mode === 'event' && state.event) startEvent(state.event); else startGame(); }
     else if (a === 'new-season') { if (PR && PR.newSeason()) render(); }
     else if (a === 'tour-tab') { state.tourTab = t.dataset.tab; render(); }
     else if (a === 'back-from-settings') { onSettings && onSettings(state.settings); go(state.settingsBack === 'pause' ? 'pause' : 'title'); }
     else if (a === 'lb-tab') { state.lbTab = t.getAttribute('data-tab'); render(); }
   }
   const refocus = sel => requestAnimationFrame(() => { const b = root.querySelector(sel); if (b) b.focus({ preventScroll: true }); });
-  root.addEventListener('click', e => { if (state.screen === 'pause' && e.target.matches('.ss-screen.glass')) { resume(); return; } const t = e.target.closest('[data-act]'); if (t) act(t.getAttribute('data-act'), t); });
+  root.addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (t) act(t.getAttribute('data-act'), t); });
   // the core radio list behaviour (MMStudiosUI.options): arrow keys move and choose, as in a native radio group
   root.addEventListener('keydown', e => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key], opt = e.target.closest && e.target.closest('.mms-list .mms-opt'); if (!step || !opt) return;

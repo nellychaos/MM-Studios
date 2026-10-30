@@ -14,6 +14,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
 (async () => {
   await db.query('select 1'); // creates the schema
   await db.query('truncate players, attempts, clubs, club_members, friends, club_picks, club_joins cascade');
+  await db.query('truncate feedback, error_reports, report_limits'); // migration 004 (core/TELEMETRY.md)
   const srv = server().listen(0); await new Promise(r => srv.once('listening', r));
   const base = `http://localhost:${srv.address().port}/api/v1`;
   const device = (be) => M.connect({ base, backend: be || M.memoryBackend() });
@@ -135,7 +136,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
     const bv = await V.social.board('smash', { division: rv.division }); ok(bv.rows.some(r => r.name === 'Replayed' && r.verified), 'the board marks the verified row');
     const X = device(); await X.identity.ensure(); await X.identity.setHandle('Edited');
     const SX = M.serverStore({ game: 'smash', conn: X }); await SX.start(T); await back(X.identity.player().id, 10);
-    const forged = JSON.parse(JSON.stringify(honest.rec)); forged.won = true; forged.score = [7, Math.min(5, honest.rec.score[1])]; forged.log = forged.score[0] === 7 ? [...Array(forged.score[1]).fill(1), ...Array(7).fill(0)] : forged.log;
+    const forged = JSON.parse(JSON.stringify(honest.rec)), o = honest.rec.score[1]; forged.won = true; forged.score = [7, honest.rec.won && o <= 5 ? (o ? o - 1 : 1) : Math.min(5, o)]; // never the honest score (an honest 7-0 was forged as 7-0) forged.log = forged.score[0] === 7 ? [...Array(forged.score[1]).fill(1), ...Array(7).fill(0)] : forged.log;
     await SX.save(forged, { inputs: honest.inputs }); const rx = await SX.result(T);
     const rowX = await db.one('select status, checks from attempts where player_id = $1', [X.identity.player().id]);
     ok(rx.status === 'flagged' && rowX.checks.problems.some(p => /does not match the replay/.test(p)), 'an edited score with a real log is flagged: ' + rowX.checks.problems.find(p => /replay/.test(p)));
@@ -236,6 +237,52 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   ok(await throwsWith(() => A.social.me(), 401), 'the old device token stops working');
   const SA2 = M.serverStore({ game: 'smash', conn: A2 }); await SA2.sync(T); ok(SA2.record(T) && SA2.record(T).score.join('-') === '7-4', "the new device brings down today's result");
   await D.identity.remove(); ok((await db.query('select 1 from players where id = $1', [pA.id])).length === 1 && D.identity.player() === null, 'a player deletes themself (and only themself)');
+
+  // ---- feedback and error reports (core/TELEMETRY.md, api/_lib/reports.js) ----
+  { const TM = require('../core/mm-studios-telemetry.js'), post = (path, body, h) => fetch(base + path, { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, h || {}), body: typeof body === 'string' ? body : JSON.stringify(body) });
+    const ip = n => ({ 'x-forwarded-for': `203.0.113.${n}, 10.0.0.1` });
+    const FB = device(); await FB.identity.ensure(); const fbId = FB.identity.player().id;
+    await TM.sendFeedback({ conn: FB, game: 'sixes', text: '  The run button sits under my thumb.  ', screen: 'result', version: 'sixes-v27', device: { w: 390, h: 844, dpr: 3, touch: true, renderer: '3d' } });
+    const f1 = await db.one('select * from feedback where player_id = $1', [fbId]);
+    ok(f1 && f1.game === 'sixes' && f1.text === 'The run button sits under my thumb.' && f1.screen === 'result' && f1.device.w === 390 && f1.device.touch === true && /node|undici/i.test(f1.device.ua) && f1.status === 'new',
+      'feedback from a game is stored with the game, the screen, the version and the device, linked to the player');
+    const anonFb = await post('/feedback', { game: 'smash', text: 'No player on this device yet.', screen: 'settings' }, ip(1));
+    ok(anonFb.status === 200 && (await db.one(`select player_id from feedback where text like 'No player%'`)).player_id === null, 'feedback with no player token is stored with no player');
+    ok((await post('/feedback', { game: 'smash', text: 'x' }, ip(1))).status === 400 && (await post('/feedback', { game: 'smash', text: 'y'.repeat(1001) }, ip(1))).status === 400 && (await post('/feedback', { game: 'golf', text: 'Hello there' }, ip(1))).status === 400,
+      'feedback that is too short, too long (over 1000 characters) or for no known game is refused');
+    for (let i = 0; i < 4; i++) await post('/feedback', { game: 'smash', text: 'Note number ' + i }, ip(1));
+    const slow = await post('/feedback', { game: 'smash', text: 'One more note' }, ip(1));
+    ok(slow.status === 429 && (await slow.json()).error === 'slow_down' && (await post('/feedback', { game: 'smash', text: 'From another address' }, ip(2))).status === 200, 'the sixth feedback in an hour from one address is refused (429); another address can still send');
+    const lim = await db.query('select k from report_limits'), cols = (await db.query(`select column_name from information_schema.columns where table_name in ('feedback', 'error_reports', 'report_limits')`)).map(r => r.column_name);
+    ok(lim.every(r => /^[0-9a-f]{32}$/.test(r.k) && !r.k.includes('203.0.113')) && !cols.some(c => /ip|addr/.test(c)), 'no table keeps an IP address: the rate limit keys on a hash');
+    await FB.identity.remove(); ok(!(await db.one('select count(*)::int as n from feedback where player_id = $1', [fbId])).n, 'delete my player deletes that player\'s feedback');
+
+    // error reports: the body the client sends (TM._.errorReport), with sendBeacon's text/plain content type
+    const err = new TypeError("Cannot read properties of undefined (reading 'x')"); err.stack = 'TypeError: Cannot read x\n    at frame (https://mmstudios.games/smash/game.js?v=9:1147:12)\n    at https://mmstudios.games/smash/?club=r-tennis:3:1';
+    const rep = TM._.errorReport('error', { message: err.message, error: err, filename: 'https://mmstudios.games/smash/game.js?v=9', lineno: 1147, colno: 12 });
+    const e1 = await post('/reports/error', Object.assign({}, rep, { game: 'smash', page: '/smash/?c=AB12CD', build: 'abc1234', version: 'smash-0.3' }), Object.assign({ 'content-type': 'text/plain', 'user-agent': 'Mozilla/5.0 (iPhone)' }, ip(3)));
+    const r1 = await db.one(`select * from error_reports where game = 'smash'`);
+    ok(e1.status === 200 && r1.kind === 'error' && r1.message.startsWith('Cannot read') && r1.source === 'https://mmstudios.games/smash/game.js:1147:12' && r1.page === '/smash/' && r1.build === 'abc1234' && r1.ua === 'Mozilla/5.0 (iPhone)',
+      'an error report is stored with its message, file, page, build and browser');
+    ok(!/[?]/.test(r1.stack) && r1.stack.includes('game.js:1147:12') && r1.stack.includes('/smash/:3:1'), 'query strings are cut from the stack and the page (a club or challenge code never lands in a report)');
+    ok(TM._.errorReport('error', { message: 'Script error.' }) === null && TM._.errorReport('error', { message: 'x', error: { stack: 'at chrome-extension://abc/x.js:1:1' } }) === null && TM._.errorReport('error', { message: 'ResizeObserver loop limit exceeded' }) === null,
+      'the client drops reports it cannot act on: hidden cross-origin errors, extensions, ResizeObserver warnings');
+    const fe = new Error('fetch failed'), rj = TM._.errorReport('rejection', { reason: fe });
+    ok(rj.message === 'Error: fetch failed' && TM._.errorKey(rj) === TM._.errorKey(TM._.errorReport('rejection', { reason: fe })) && TM._.errorKey(rj) !== TM._.errorKey(TM._.errorReport('rejection', { reason: new Error('other') })), 'an unhandled rejection becomes a report; the same error twice has the same key (sent once a page)');
+    ok((await post('/reports/error', { game: 'sixes', message: '' }, ip(3))).status === 400 && (await post('/reports/error', { game: 'nope', message: 'x' }, ip(3))).status === 400, 'an empty report or an unknown game is refused');
+    await db.query(`insert into report_limits (k, kind, at) select k, 'error', now() from report_limits, generate_series(1, 30) where kind = 'error' limit 30`);
+    ok((await post('/reports/error', { game: 'sixes', message: 'too many' }, ip(3))).status === 429, 'more than 30 error reports in an hour from one address are refused');
+    await db.query(`insert into error_reports (game, kind, message, at) values ('sixes', 'error', 'old one', now() - interval '91 days')`);
+    await post('/reports/error', { game: 'hub', kind: 'resource', message: 'failed to load /core/x.js' }, ip(4));
+    ok(!(await db.one(`select count(*)::int as n from error_reports where message = 'old one'`)).n && (await db.one(`select count(*)::int as n from error_reports where game = 'hub' and kind = 'resource'`)).n === 1, 'error reports older than 90 days are deleted; the hub can report too');
+    let noApi = null; try { await TM.sendFeedback({ conn: M.connect({ base: false }), game: 'smash', text: 'Static build' }); } catch (e) { noApi = e; }
+    ok(noApi && noApi.code === 'no_api', 'a static build with no API does not try to send feedback');
+    ok(new Set(TM.EVENTS).size === TM.EVENTS.length && TM.EVENTS.length === 14 && !TM.configured() && !TM.enabled(), 'one event list of 14 names; with no PostHog key analytics is off');
+    ok(TM._.noQuery('see https://mmstudios.games/sixes/?club=r-cricket#x and /smash/?c=AB') === 'see https://mmstudios.games/sixes/ and /smash/' && /^[0-9a-f-]{36}$/.test(TM._.uuidv7()) && TM._.uuidv7()[14] === '7',
+      'the client cuts query strings from links and makes UUIDv7 session ids');
+    ok(TM._.agent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1').$device_type === 'Mobile'
+      && TM._.agent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 5).$os === 'iOS'
+      && TM._.dnt({ doNotTrack: '1' }) && TM._.dnt({ globalPrivacyControl: true }) && !TM._.dnt({}), 'device class from the user agent (an iPad reads as iOS); Do Not Track and Global Privacy Control turn analytics off'); }
 
   // ---- guards ----
   ok(await throwsWith(() => A2.request('POST', '/daily/smash/start', { key: M.prevKey(Y) }), 409), 'a daily from two days ago cannot start');

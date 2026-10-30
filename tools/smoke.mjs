@@ -41,7 +41,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 
 // ---------- Chrome ----------
-async function launch() {
+async function launch({ onLost } = {}) { // onLost(why): a caller that handles a lost Chrome itself (else the run stops here)
   if (!CHROME) throw new Error('Chrome not found: pass --chrome <path>');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mms-smoke-'));
   const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check',
@@ -59,7 +59,7 @@ async function launch() {
   const ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   const cdp = new CDP(ws);
   // Chrome gone (a crash, or another process killed it): say so and stop, instead of waiting for ever on calls that cannot answer
-  let ending = false; const lost = why => { if (ending || cdp.closing) return; console.log(`\nFAIL  Chrome ended during the run (${why}); the results above are incomplete`); kill(); process.exit(1); };
+  let ending = false; const lost = why => { if (ending || cdp.closing) return; if (onLost) { ending = true; kill(); onLost(why); return; } console.log(`\nFAIL  Chrome ended during the run (${why}); the results above are incomplete`); kill(); process.exit(1); };
   proc.on('exit', (code, sig) => lost(`exit code ${code}, signal ${sig}`)); ws.onclose = () => lost('the DevTools connection closed');
   return { cdp, kill: () => { ending = true; kill(); }, port };
 }

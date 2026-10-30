@@ -1,4 +1,4 @@
-// Scout Smash progression (PROGRESSION.md): the Jumbo Ears Tour, the 20 achievements, Scout's locker, and the facts each
+// Scout Smash progression (PROGRESSION.md): the Jumbo Ears Tour, the 22 achievements, Scout's locker, and the facts each
 // point and match give them. The store and the engine are the core's (core/mm-studios-progress.js); this file is content and
 // detection. Nothing here reaches the sim: a tour stop is a normal match with the player's own kit and helper, and the locker
 // only changes what Scout wears and how he celebrates. Plain JS, no DOM. Browser global: window.SmashProgress. Node: require.
@@ -25,15 +25,33 @@
   };
 
   // ---- the locker: souvenirs (what Scout wears), item colours, celebrations, titles. All looks; none reaches the sim ----
-  const COLOURS = { brown: { main: '#3a2c27', trim: '#F2EBE8' }, cream: { main: '#F2EBE8', trim: '#3a2c27' }, green: { main: '#6CBFA0', trim: '#F2EBE8' }, gold: { main: '#E8B64A', trim: '#3a2c27' } };
+  const COLOURS = { brown: { main: '#3a2c27', trim: '#F2EBE8' }, cream: { main: '#F2EBE8', trim: '#3a2c27' }, green: { main: '#6CBFA0', trim: '#F2EBE8' }, gold: { main: '#E8B64A', trim: '#3a2c27' },
+    ev_pretzel: { main: '#2b3a67', trim: '#F2EBE8' }, ev_croissant: { main: '#b8653f', trim: '#F2EBE8' } }; // the last two: weekly event rewards
   const SOUVENIR = { // the item spec for cast3d.js; colours come from the worn colour set
     bucket: { kind: 'bucket' }, capback: { kind: 'cap', back: true, badge: false }, headband: { kind: 'headband' }, visor: { kind: 'visor' },
-    cap: { kind: 'cap', badge: false }, beanie: { kind: 'beanie' }, scrunchie: { kind: 'scrunchie', ear: 'L' }, wristbands: { kind: 'wristbands' }
+    cap: { kind: 'cap', badge: false }, beanie: { kind: 'beanie' }, scrunchie: { kind: 'scrunchie', ear: 'L' }, wristbands: { kind: 'wristbands' },
+    // the planned opponents' souvenirs (PLANNED below): bandana and headphones are new cast3d.js kinds for the art session; until a kind
+    // exists cast3d builds nothing, so a souvenir is safe to wear before its art lands
+    rf_band: { kind: 'headband', badge: 'RF' }, bandana: { kind: 'bandana' }, gold_visor: { kind: 'visor' }, red_bands: { kind: 'wristbands' }, headphones: { kind: 'headphones' }
   };
   const CELEBRATE = { // after Scout wins a point: a clip in scout_clips.glb (render3d.js plays it like an opponent's cast reaction)
     leap: { clip: 'celebrate', face: 'happy' }, airsmash: { clip: 'smash', face: 'happy' }, hops: { clip: 'split_step', reps: 3, face: 'happy' },
-    shadowfh: { clip: 'forehand', face: 'happy' }, lap: { clip: 'run', rate: 1.3, reps: 2, face: 'happy' }, poker: { clip: 'idle', face: 'none' }, salute: { clip: 'volley_fh', face: 'happy' }
+    shadowfh: { clip: 'forehand', face: 'happy' }, lap: { clip: 'run', rate: 1.3, reps: 2, face: 'happy' }, poker: { clip: 'idle', face: 'none' }, salute: { clip: 'volley_fh', face: 'happy' },
+    shrug: { clip: 'walkback_shrug', face: 'happy' }, fist: { clip: 'walkback_fist', face: 'happy' } // weekly event rewards
   };
+  // an event reward: { id, slot, name, text, from: won that event, how }. The celebration and colour ids map in CELEBRATE and COLOURS
+  const EV_CEL = { ev_lawnmower: 'shrug', ev_raindelay: 'fist' };
+  const ev = (id, slot, name, text, event, eventName) => ({ id, slot, name, text, from: { test: (c, P) => P.count('evwon', event) > 0 }, how: `Win ${eventName.replace(/^The /, 'the ')}, a weekly event` });
+  // planned opponents (DEPTH.md section 4): their souvenirs join the locker once the opponent is in smash/config.js (open() gets the ids)
+  const PLANNED = [
+    { opp: 'fluffderer', name: 'Roger Fluffderer', souvenir: 'rf_band', item: 'Monogram headband', text: 'RF on the front. Scout says it stands for Really Fluffy.' },
+    { opp: 'nadill', name: 'Rafa Nadill', souvenir: 'bandana', item: 'Bandana', text: 'Tied tight. He tugs his shorts after every point.' },
+    { opp: 'willyams', name: 'Serena Willyams', souvenir: 'gold_visor', item: 'Gold visor', text: 'It catches the light on every serve.' },
+    { opp: 'mcbunroe', name: 'John McBunroe', souvenir: 'red_bands', item: 'Red wristbands', text: 'For pointing at the line judge.' },
+    { opp: 'oatsaka', name: 'Naomi Oatsaka', souvenir: 'headphones', item: 'Walk-on headphones', text: 'Scout plays nothing in them. It helps.' }
+  ];
+  const plannedUnlocks = ids => PLANNED.filter(p => ids.includes(p.opp)).map(p => ({ id: p.souvenir, slot: p.souvenir === 'red_bands' ? 'wrists' : 'head', name: p.item, text: p.text,
+    from: { test: (c, P) => P.count('beat', p.opp) > 0 }, how: `Beat ${p.name}` }));
   const stopWon = (P, id) => Object.values(P.state().tour.stops[id] || {}).some(r => r.stars && r.stars[0]);
   const UNLOCKS = [
     { id: 'bucket', slot: 'head', name: 'Bucket hat', text: 'Tim Henmunch’s spare. Smells faintly of sandwiches.', from: { stop: 's1' }, how: 'Win the Sandwich Invitational' },
@@ -61,12 +79,19 @@
     { id: 'champion', slot: 'title', name: 'Jumbo Ears champion', text: 'Winner of the Chompionships.', from: { titles: 1 }, how: 'Win the Chompionships' },
     { id: 'twotime', slot: 'title', name: 'Two-time champion', text: 'Won the Chompionships twice. Or more.', from: { titles: 2 }, how: 'Win the Chompionships in a second season' },
     { id: 'whisperer', slot: 'title', name: 'Machine whisperer', text: 'Three stars on every drill.', from: { ach: 'whisperer' }, how: 'Three stars on every drill' },
-    { id: 'habit', slot: 'title', name: 'Creature of habit', text: 'Seven dailies in a row.', from: { ach: 'habit' }, how: 'Play the daily 7 days in a row' }
+    { id: 'habit', slot: 'title', name: 'Creature of habit', text: 'Seven dailies in a row.', from: { ach: 'habit' }, how: 'Play the daily 7 days in a row' },
+    // the weekly events (core/games.js events, DEPTH.md): win the week's event once to keep its reward. Missed one? It comes round again
+    ev('ev_pretzel', 'colours', 'Night session navy', 'For a win under the New York lights.', 'pretzel', 'The Pretzel Night Session'),
+    ev('ev_flatpack', 'title', 'Some assembly required', 'Won indoors in Stockholm.', 'flatpack', 'The Flatpack Indoor Classic'),
+    ev('ev_lawnmower', 'celebrate', 'The shrug', 'Two paws up. What else was he going to do?', 'lawnmower', 'The Lawnmower Shootout'),
+    ev('ev_croissant', 'colours', 'Terre battue', 'Clay orange, with crumbs.', 'croissant', 'The Croissant Crawl'),
+    ev('ev_heatwave', 'title', 'Sun cream optional', 'Won in the Melbourne heat.', 'heatwave', 'The Heatwave Hustle'),
+    ev('ev_raindelay', 'celebrate', 'The fist pump', 'One pump. Then back under the covers.', 'raindelay', 'The Rain Delay Rumble')
   ];
   const SLOTS = [['head', 'Head', 'Nothing'], ['wrists', 'Wrists', 'Nothing'], ['colours', 'Item colours'], ['celebrate', 'Celebration'], ['title', 'Title']];
   const DEFAULT_WEAR = { colours: 'brown', celebrate: 'leap', title: 'club' };
 
-  // ---- the 20 achievements. on: the moment the game checks them ('point', 'match', 'stop', 'drill', 'title') ----
+  // ---- the 22 achievements (20, and two for the weekly events). on: the moment the game checks them ('point', 'match', 'stop', 'drill', 'title') ----
   const ACH = [
     { id: 'mp_ace', name: 'Serve and goodnight', text: 'Win the match with an ace on match point.', on: 'point', test: c => c.won && c.how === 'ace' && c.res === 'match' },
     { id: 'passport', name: 'Passport stamped', text: 'Win a match on grass, on hard court and on clay.', on: 'match', test: (c, P) => P.count('won') >= 3 },
@@ -87,7 +112,9 @@
     { id: 'teachers_pet', name: 'Teacher’s pet', text: 'Earn all 24 stars in one tour season.', on: 'stop', test: (c, P) => P.seasonStars(c.season) >= STOPS.length * 3 },
     { id: 'whisperer', name: 'Machine whisperer', text: 'Three stars on every drill.', on: 'drill', test: c => c.drillMax > 0 && c.drillStars >= c.drillMax },
     { id: 'habit', name: 'Creature of habit', text: 'Play the daily 7 days in a row.', on: ['title', 'daily'], secret: true, test: c => c.streak >= 7 },
-    { id: 'no_stab', name: 'No stabilisers', text: 'Win a match with the helper Off.', on: 'match', secret: true, test: c => c.won && c.helper === 'elite' }
+    { id: 'no_stab', name: 'No stabilisers', text: 'Win a match with the helper Off.', on: 'match', secret: true, test: c => c.won && c.helper === 'elite' },
+    { id: 'ev_first', name: 'Guest appearance', text: 'Win a weekly event.', on: 'event', test: c => !!c.won },
+    { id: 'ev_four', name: 'Season ticket', text: 'Win four different weekly events.', on: 'event', test: (c, P) => P.count('evwon') >= 4 }
   ];
 
   // ---- the facts, from the sim's point log and the score (read after the point; nothing is written back) ----
@@ -138,7 +165,7 @@
   function scoutKit(P) {
     const col = COLOURS[P.wearing('colours') || 'brown'] || COLOURS.brown, items = [];
     for (const sl of ['head', 'wrists']) { const id = P.wearing(sl); if (id && SOUVENIR[id]) items.push(Object.assign({}, SOUVENIR[id], { colours: { main: col.main, trim: col.trim, accent: col.trim, leaf: col.trim } })); }
-    const cel = CELEBRATE[P.wearing('celebrate')] ? P.wearing('celebrate') : 'leap';
+    const cw = EV_CEL[P.wearing('celebrate')] || P.wearing('celebrate'), cel = CELEBRATE[cw] ? cw : 'leap';
     // the leap is Scout's own reaction on main (render3d.js reactionFor), so it sets nothing: his reactions stay as they were
     return { key: items.map(i => i.kind + (i.back ? 'b' : '')).join('+') + '/' + (P.wearing('colours') || 'brown') + '/' + cel, items, win: cel === 'leap' ? null : CELEBRATE[cel] };
   }
@@ -147,14 +174,25 @@
     const id = P.wearing('title') || 'club', U = UNLOCKS.find(u => u.id === id) || UNLOCKS.find(u => u.id === 'club'), n = P.titles();
     return id === 'twotime' && n > 2 ? `${n}-time champion` : U.name;
   }
-  const defs = () => ({ stops: STOPS, achievements: ACH, unlocks: UNLOCKS });
-  // the progress store for Smash: the core's, with these defs; the worn items start at the defaults
+  const defs = ids => ({ stops: STOPS, achievements: ACH, unlocks: UNLOCKS.concat(plannedUnlocks(ids || [])) });
+  // the progress store for Smash: the core's, with these defs; the worn items start at the defaults. o.opponents: the ids in
+  // smash/config.js, so a planned opponent's souvenir appears once the opponent is in the game
   function open(Core, o) {
-    const P = Core.create(Object.assign({ game: 'smash', defs: defs() }, o || {}));
+    o = Object.assign({}, o); const ids = o.opponents || []; delete o.opponents;
+    const P = Core.create(Object.assign({ game: 'smash', defs: defs(ids) }, o));
     const W = P.state().wear; for (const k in DEFAULT_WEAR) if (W[k] === undefined) W[k] = DEFAULT_WEAR[k];
     return P;
   }
 
-  const API = { TOUR, STOPS, FORMATS, GOALS, PRO, COLOURS, SOUVENIR, CELEBRATE, UNLOCKS, SLOTS, ACH, DEFAULT_WEAR, formatFor, track, prePoint, point, match, stopResult, scoutKit, titleOf, defs, open };
+  // a weekly event attempt is over (game.js): the best of the week (a counter per year, so merge keeps the higher), the win, the checks
+  function eventOver(P, e, rank, won) {
+    const c = 'ev' + e.week.slice(0, 4), prev = P.count(c, e.week), best = rank > prev;
+    if (best) P.bump(c, e.week, rank - prev);
+    if (won && !P.count('evwon', e.id)) P.bump('evwon', e.id);
+    return { best, prev, list: P.check('event', { won, event: e.id }) };
+  }
+  const eventBest = (P, e) => P.count('ev' + e.week.slice(0, 4), e.week);
+
+  const API = { TOUR, STOPS, FORMATS, GOALS, PRO, COLOURS, SOUVENIR, CELEBRATE, UNLOCKS, SLOTS, ACH, DEFAULT_WEAR, PLANNED, eventOver, eventBest, formatFor, track, prePoint, point, match, stopResult, scoutKit, titleOf, defs, open };
   if (typeof module !== 'undefined') module.exports = API; else root.SmashProgress = API;
 })(this);

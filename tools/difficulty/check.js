@@ -1,0 +1,16 @@
+// node tools/difficulty/check.js: locks the difficulty curves of DIFFICULTY.md. Each curve is measured on the real sims with a quick
+// sample of bot players and must sit on the right side of its target (with the curve's slack for the small sample). A tuning change
+// that breaks a curve fails here, and so fails npm test. node tools/difficulty/run.js measures them with the full samples.
+// Options: --only SM1,SX3 (some curves), --k 2 (bigger samples).
+const { CURVES, passes } = require('./curves.js');
+const argv = process.argv.slice(2), opt = (name, d) => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] : d; };
+const only = opt('only', null), k = +opt('k', 1), t0 = Date.now();
+let fail = 0;
+for (const c of CURVES) {
+  if (only && !only.split(',').includes(c.id)) continue;
+  const t = Date.now(), v = c.measure(k), ok = passes(c, v, c.slack);
+  if (!ok) fail++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${c.id} ${c.text}: ${Math.round(v * 100) / 100} (${c.unit}; target ${c.op} ${c.target}) ${((Date.now() - t) / 1000).toFixed(1)} s`);
+}
+console.log(`\ndifficulty curves: ${fail ? fail + ' failed' : 'all passed'} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+process.exitCode = fail ? 1 : 0;

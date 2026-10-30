@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { buildScoutMesh, useScoutMesh, sculptFurMats } from './scout_mesh.js'; // single-mesh rabbit (face C) for the whole cast; ?scoutmesh=0 = old
 import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutline, TOK } from './scout.js';
 import { planBall, supportTargets } from './fieldplan.js';
-import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate, runCycle, castItemOn, SCOUT_SCALE } from './rig.js'; // every cast member is the shared Scout rig (art/scout/)
+import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate, runCycle, castItemOn, setRabbitLook, SCOUT_SCALE } from './rig.js'; import { fielderLook } from './looks.js'; // every cast member is the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat } from '../../../smash/kit3d.js';
 import { keeperGloves } from './dress.js'; // the game's own meshes on the rig (the keeper's gloves)
 export const FUR = 0xf7f4ef, INNER = 0xf2dcd6, TEAM = 0x2f5fd8, F_OUTLINE = 0xb0aa9f, F_SCALE = 1.3;
@@ -370,6 +370,7 @@ const CUT_NEAR = 5, CATCH_UP = 9.0, KEEPER_STEP = 0.95, KEEPER_DIVE_AT = 0.6; //
 export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   const team = C0.fielders.map(([n]) => { const f = buildFielder({ keeper: n === 'keeper' }); f.name = n; scene.add(f.group); f.shadow = blobFn ? blobFn(0.42, 0.33) : null; if (f.shadow) scene.add(f.shadow); return f; });
   { const CF = C0.castField || {}; team.forEach((f, i) => { if (!f.rig) return; // v27.3 the fielding side's items (config castField)
+    setRabbitLook(f.rig, fielderLook(i)); // each fielder's own fur tone and build (src/looks.js; no draw call)
     if (rigTouch()) return; /* phones: the bowler's item only (the 40-call guideline) */ if (f.keeper) castItemOn(f.rig, CF.keeper, THREE); else if (CF.fielders && CF.fielders.length) castItemOn(f.rig, CF.fielders[i % CF.fielders.length], THREE); }); }
   let curS = null, plan = null, post = 0, lastTick = -1, vis = null, wall = 0;
   const plans = new WeakMap(); let events = [], emitted = 0, lastNow = -1;

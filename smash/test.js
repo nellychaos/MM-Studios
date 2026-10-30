@@ -384,7 +384,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
     move: (S, T) => { const k = ['w', 's', 'a', 'd'][T.runner.marks.indexOf(false)]; return [{ type: 'keys', [k || 'w']: k ? 1 : 0 }]; },
     timing: S => Sim.bot(S, {}),
     aim: S => Sim.bot(S, {}).map(e => (e.type === 'swing' ? { ...e, ax: -0.6 } : e)),
-    serve: (S, T) => Sim.bot(S, { serveFoot: ['flat', 'kick', 'slice'][T.runner.marks.indexOf(false)] }),
+    serve: S => Sim.bot(S, {}),
     split: (S, T, st) => { const H = S.pl.H, evs = Sim.bot(S, {}), pos = S.phase === 'play' && S.lastHitter === 'H' && !Sim.footworkPhase(S, H);
       if (pos && st.from !== S.lastHitTick) { st.from = S.lastHitTick; st.until = S.tick + (st.wrong ? 9999 : 60); evs.push({ type: 'keys', w: 1 }); }
       if (st.until && (S.tick >= st.until || (!pos && !st.wrong))) { st.until = 0; evs.push({ type: 'keys' }); } return evs; },
@@ -602,7 +602,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   { const Ps = open(); ok(Ps.check('drill', { drillStars: 17, drillMax: 27 }).length === 0 && Ps.check('drill', { drillStars: 18, drillMax: 27 }).map(a => a.id).join() === 'salute', 'unlock: 17 drill stars are not enough; 18 earn the volley salute');
     const Pd = open(), w = Pd.check('drill', { drillStars: 27, drillMax: 27 }); ok(Pd.check('drill', { drillStars: 26, drillMax: 27 }).length === 0 && w.filter(a => a.id === 'whisperer').length === 2 && !open().check('drill', { drillStars: 26, drillMax: 27 }).some(a => a.id === 'whisperer'), 'achievement "Machine whisperer": 26 of 27 drill stars is not enough; 27 earns it and the title');
     ok(Pd.check('title', { streak: 6 }).length === 0 && Pd.check('daily', { streak: 7 }).some(a => a.id === 'habit') && Pd.unlocked('cream') && !Pd.unlocked('green') && Pd.check('title', { streak: 30 }).some(u => u.id === 'green'), 'achievement "Creature of habit" at a 7-day streak, with the cream colours; court green at 30 days'); }
-  ok(PR.ACH.length === 20 && PR.ACH.filter(a => a.secret).length === 3 && new Set(PR.ACH.map(a => a.name)).size === 20, 'achievements: 20, three of them secret, every name different');
+  ok(PR.ACH.length === 22 && PR.ACH.filter(a => a.secret).length === 3 && new Set(PR.ACH.map(a => a.name)).size === 22, 'achievements: 22 (20, and two for the weekly events), three of them secret, every name different');
   const words = [PR.TOUR, ...PR.STOPS.map(s => s.name + ' ' + s.goalText), ...PR.ACH.map(a => a.name + ' ' + a.text), ...PR.UNLOCKS.map(u => [u.name, u.text, u.how].join(' '))].join(' ');
   ok(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]|!|Magic Markets|\b(bets?|odds|wagers?|gambl\w*|jackpots?|punt\w*|stakes?)\b/iu.test(words), 'progression words: no dashes, emoji, exclamation marks or gambling words');
   { const N = fs.readFileSync(path.join(__dirname, '..', 'NAMES.md'), 'utf8'); ok([PR.TOUR, ...PR.STOPS.map(s => s.name)].every(n => N.includes(`| ${n} |`)), 'the tour and stop names are in NAMES.md, so names-check checks them'); }
@@ -698,6 +698,61 @@ for (const opp of ['borg', 'martina', 'steffi']) {
       `coach: the one change for the drop drill: too long "${out.slice}", no curl "${out.noHook}", good "${out.good}", late "${out.late}", no contact "${out.none}"`);
     const words = Object.values(Co.GEST).flatMap(g => [g.touch, g.keyText, g.cue, g.keyCue]).join(' ');
     ok(!/[–—]/.test(words) && !/Magic Markets/.test(words) && !/[\u{1F300}-\u{1FAFF}]/u.test(words), 'coach: the ghost words have no em or en dashes and no emojis'); }
+}
+
+// ---- depth (DEPTH.md): the daily rules, the weekly events and their rewards, the planned opponents' souvenirs ----
+{ const PRC = require('../core/mm-studios-progress.js'), PR = require('./progress.js'), Gm = require('../core/games.js'), fs = require('fs'), path = require('path');
+  const mem = () => { const m = new Map(); return (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; };
+  const g = Gm.get('smash');
+  // every rule uses a format the game has; the daily-only ones stay out of Practice
+  ok(Object.values(g.dailyRules.rules).every(R => C.formats[R.format] && C.formats[R.format].tbTo === R.to && C.formats[R.format].tiebreakOnly) && C.formats.tb5.dailyOnly && C.formats.tb10.dailyOnly && !C.formats.tiebreak.dailyOnly, 'daily rules: each rule is a tiebreak format in config.js (tb5 and tb10 are daily-only)');
+  ok(g.dailyRules.week.length === 7 && g.dailyRules.week.every(id => g.dailyRules.rules[id]) && g.dailyRules.week.filter(id => id === 'standard').length === 3, 'daily rules: a rule for each day of the week, three standard days');
+  { let same = 0; for (let i = 0; i < 13; i++) { const k = new Date(Date.parse('2026-10-20') + i * 864e5).toISOString().slice(0, 10); if (Gm.today('smash', k).rule.id === 'standard') same++; } ok(same === 13, 'daily rules: every daily from 2026-10-20 to 2026-11-01 keeps the standard rule (first to 7)'); }
+  // a comeback: the scorebug starts at 2-4, the server rotation follows the score, and the result counts the start
+  { const R = g.ruleOf('2026-11-05'), M = Sc.newMatch(C.formats[R.format], 0); M.points = [...R.start];
+    ok(Sc.serverOf(M) === 1 && Sc.sideOf(M) === 'deuce' && R.start.join('-') === '2-4', 'comeback: from 2-4 the opponent serves the first point, from the deuce side');
+    for (const w of [0, 0, 0, 0, 0]) Sc.point(M, w); ok(M.winner === 0 && M.points.join('-') === '7-4' && M.log.length === 5, 'comeback: five points won from 2-4 make 7-4; the log holds the five points played');
+    ok(!g.check({ key: '2026-11-05', score: [7, 4], won: true, log: M.log }).length, 'comeback: the registry accepts 7-4 with a five-point log'); }
+  { const M = Sc.newMatch(C.formats.tb10, 0); for (let i = 0; i < 9; i++) { Sc.point(M, 0); Sc.point(M, 1); } Sc.point(M, 0); ok(M.winner == null, 'super tiebreak: 10-9 is not won'); Sc.point(M, 0); ok(M.winner === 0, 'super tiebreak: 11-9 is won'); }
+  { const M = Sc.newMatch(C.formats.tb5, 0); for (let i = 0; i < 5; i++) Sc.point(M, 0); ok(M.winner === 0 && g.check({ key: '2026-11-03', score: [5, 0], won: true, log: M.log }).length === 0 && g.check({ key: '2026-11-02', score: [5, 0], won: true, log: M.log }).length > 0, 'sprint: 5-0 is a finished daily on a sprint day and not on a standard day'); }
+  // the events: real opponents, courts and formats; one a week; the same seeds all week
+  const evs = g.events[0].list;
+  ok(evs.every(e => C.opponents[e.opp] && !C.opponents[e.opp].machine && C.surfaces[e.surface] && C.formats[e.format] && PR.UNLOCKS.some(u => u.id === e.reward)) && new Set(evs.map(e => e.reward)).size === evs.length, `events: ${evs.length} events, each with a real opponent, court and format and its own reward`);
+  ok(evs.some(e => e.surface === 'nyc') && evs.some(e => e.surface === 'carpet'), 'events: New York and Stockholm, the two courts the daily does not use, have an event');
+  { const a = Gm.event('smash', '2026-11-02'), b = Gm.event('smash', '2026-11-08'), c = Gm.event('smash', '2026-11-09');
+    ok(Gm.event('smash', '2026-11-01') === null && a.id === b.id && a.seed === b.seed && c.id !== a.id && c.seed !== a.seed && Gm.event('smash', '2026-12-14').id === a.id, 'events: none before 2026-11-02; Monday to Sunday share one event and seed; the next week has the next; the list goes round'); }
+  // rewards and the event achievements; the week's best only goes up
+  { const P = PR.open(PRC, { backend: mem() }), E = Gm.event('smash', '2026-11-04');
+    let x = PR.eventOver(P, E, 500, false); ok(x.best && !P.unlocked('ev_pretzel') && !x.list.length, 'event: a lost attempt is the first best of the week and earns nothing');
+    x = PR.eventOver(P, E, 400, false); ok(!x.best && PR.eventBest(P, E) === 500, 'event: a worse attempt does not change the best');
+    x = PR.eventOver(P, E, 1000500, true); const ids = x.list.map(a => a.id);
+    ok(x.best && ids.includes('ev_first') && ids.includes('ev_pretzel') && P.unlocked('ev_pretzel') && P.wear('colours', 'ev_pretzel') && PR.scoutKit(P).key.includes('ev_pretzel'), 'event: a win earns Guest appearance and the reward (Night session navy), which Scout can wear');
+    for (const w of ['2026-11-09', '2026-11-16', '2026-11-23']) PR.eventOver(P, Gm.event('smash', w), 1000600, true);
+    ok(P.has('ev_four') && ['ev_flatpack', 'ev_lawnmower', 'ev_croissant'].every(id => P.unlocked(id)), 'event: four different event wins earn Season ticket and each reward');
+    P.wear('celebrate', 'ev_lawnmower'); ok(PR.scoutKit(P).win.clip === 'walkback_shrug', 'event reward: The shrug plays the walkback_shrug clip'); }
+  // the planned opponents: no souvenir until the opponent is in config.js
+  ok(PR.PLANNED.every(p => !C.opponents[p.opp]) && PR.defs(Object.keys(C.opponents)).unlocks.length === PR.UNLOCKS.length && PR.defs(['nadill']).unlocks.some(u => u.id === 'bandana'), 'planned opponents: none in config.js yet, so no souvenir shows; with the id the souvenir joins the locker');
+  // the event in game.js: the same seeds and first server as the replay, the week in the record, the daily-only formats off Practice
+  const game = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8');
+  ok(/const CH = G\.cur\.daily \|\| G\.cur\.event/.test(game) && /event: G\.cur\.event\.week/.test(game) && /format: T\.rule\.format, start: T\.rule\.start/.test(game) && /filter\(\(\[, f\]\) => !f\.dailyOnly\)/.test(game), 'game.js: the daily plays its rule; an event uses its seeds and sends its week; Practice hides the daily-only formats');
+  const words = [...evs.map(e => e.name), ...PR.UNLOCKS.filter(u => /^ev_/.test(u.id)).map(u => [u.name, u.text, u.how].join(' ')), ...PR.PLANNED.map(p => [p.name, p.item, p.text].join(' ')), ...Object.values(g.dailyRules.rules).map(R => R.name + ' ' + R.text)].join(' ');
+  ok(!/[–—]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]|!|Magic Markets|\b(bets?|odds|wagers?|gambl\w*|jackpots?|punt\w*|stakes?)\b/iu.test(words), 'depth words: no dashes, emoji, exclamation marks or gambling words');
+  { const N = fs.readFileSync(path.join(__dirname, '..', 'NAMES.md'), 'utf8'); ok([...evs.map(e => e.name), ...PR.PLANNED.map(p => p.name)].every(n => N.includes(`| ${n} |`)), 'the event and planned opponent names are in NAMES.md'); }
+}
+
+// ---- personal bests (core/mm-studios-bests.js, DEPTH.md section 8): drills and opponents, keyed to what makes the challenge ----
+{ const BB = require('../core/mm-studios-bests.js'), fs = require('fs'), path = require('path'), game = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const dspec = (id, helper) => ({ drill: C.drills[id], balls: C.drillBalls, machine: C.opponents.machine, check: Sim.drillCheck, helper });
+  const k = BB.fingerprint('drill:rally', dspec('rally', 'auto'));
+  ok(k === BB.fingerprint('drill:rally', dspec('rally', 'auto')) && k === BB.fingerprint('drill:rally', Object.assign(dspec('rally', 'auto'), { drill: Object.assign({}, C.drills.rally, { label: 'Another name' }) })), 'drill best: the same drill keeps its key, and a rename keeps it');
+  ok(k !== BB.fingerprint('drill:rally', Object.assign(dspec('rally', 'auto'), { balls: C.drillBalls + 1 })) && k !== BB.fingerprint('drill:rally', dspec('rally', 'elite')) && Object.keys(C.drills).every(d => BB.fingerprint('drill:' + d, dspec(d, 'auto')) !== BB.fingerprint('drill:rally', dspec('rally', 'auto')) || d === 'rally'), 'drill best: more balls, another helper or another drill is a new key');
+  const ms = (opp, sf, f, helper) => ({ opp: C.opponents[opp], courtId: sf, surface: C.surfaces[sf], format: C.formats[f], start: null, helper });
+  ok(BB.fingerprint('vs:borg', ms('borg', 'clay', 'tiebreak', 'intermediate')) !== BB.fingerprint('vs:borg', ms('borg', 'hard', 'tiebreak', 'intermediate')) && BB.fingerprint('vs:borg', ms('borg', 'clay', 'tiebreak', 'intermediate')) !== BB.fingerprint('vs:borg', ms('borg', 'clay', 'shortset', 'intermediate')), 'opponent best: another court or format is a new key');
+  ok(BB.fingerprint('vs:x', ms('pete', 'nyc', 'tiebreak', 'elite')) !== BB.fingerprint('vs:x', ms('pete', 'hard', 'tiebreak', 'elite')), 'opponent best: New York and Melbourne have the same physics but separate bests (the sim reads an opponent\'s comfort by the court id)');
+  ok(BB.fingerprint('vs:borg', ms('borg', 'clay', 'tiebreak', 'intermediate')) === BB.fingerprint('vs:borg', Object.assign(ms('borg', 'clay', 'tiebreak', 'intermediate'), { opp: Object.assign({}, C.opponents.borg, { name: 'Bjorn Boing II', cast: {}, look: {} }) })), 'opponent best: a new name, cast line or look keeps the best');
+  ok(/BESTS\.record\('drill:' \+ G\.drillId, drillSpec\(G\.drillId\)/.test(game) && /BESTS\.record\('vs:' \+ G\.cur\.opp, matchSpec\(rec, M\)/.test(game) && /practice: !!\(G\.cur\.daily && G\.cur\.daily\.practice\)/.test(game), 'game.js: a finished drill and a finished match record their best; a daily replayed as practice is a practice best');
+  ok(/MMStudiosBests\.chip\(G\.matchPB\)/.test(game) && /MMStudiosBests\.chip\(G\.drillPB\)/.test(game) && html.indexOf('mm-studios-bests.js') > 0 && html.indexOf('mm-studios-bests.js') < html.indexOf('src="game.js"') && /mm-studios-bests\.js "\$OUT\/core\/"/.test(fs.readFileSync(path.join(__dirname, 'tools', 'build_playtest.sh'), 'utf8')), 'results: the score panel and the drill result show "New best"; the page and the build carry the module');
+  const setup = (game.match(/const setup = \{[^;]*\};/) || [''])[0]; ok(setup && !/BESTS|PB/.test(setup), 'fair daily: the sim setup has nothing from the bests');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

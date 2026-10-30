@@ -5,6 +5,7 @@
 // world XY plane (0 = world +X).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../../../core/vendor/meshopt_decoder.module.js'; // the packed clip file (tools/clips_pack.mjs)
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ScoutRuntime } from '../assets/scout/runtime/scout_rig.js';
 
@@ -60,8 +61,8 @@ function recolour(tex, fur, inner) {
 // load once: Scout's full model (LOD1 on phones), LOD1 for the near cast, LOD2 for far fielders, and the clips (one file for all)
 export async function loadRig(base = 'assets/scout/') {
   RIG.touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  const L = new GLTFLoader(), get = f => L.loadAsync(base + f).catch(() => null);
-  const [meta, lod0, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout_lod0.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.glb').then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips
+  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = f => L.loadAsync(base + f).catch(() => null);
+  const [meta, lod0, lod1, lod2, clips] = await Promise.all([fetch(base + 'scout_anims.json').then(r => r.json()), get('scout_lod0.glb'), get('scout_lod1.glb'), get('scout_lod2.glb'), get('scout_clips_cricket.mo.glb').then(g => g || get('scout_clips_cricket.glb')).then(g => g || get('scout_clips.glb'))]); // Sixes needs only the cricket clips, meshopt-packed first
   const full = lod0 && clips ? lod0 : await get('scout.glb'); // LOD0 is the full mesh without clips (0.5 MB, not 3 MB); scout.glb only if a file is missing
   if (!full || !meta) throw new Error('Scout model not found at ' + base);
   const anims = (clips || full).animations;
@@ -78,8 +79,9 @@ export function makeRabbit(scene, kind, opts = {}) {
     o.frustumCulled = false;
     if (o.name.startsWith('Scout_Face')) { if (opts.far) { o.visible = false; continue; } const m = o.material; face = o; o.material = new THREE.MeshBasicMaterial({ map: m.map, transparent: m.transparent, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); continue; }
     if (/^prop_/.test(o.name) || o.parent && /^prop_/.test(o.parent.name)) { o.visible = false; continue; } // the kit bat (kit3d.js) replaces prop_bat
-    let map = o.material.map; const fur = FUR[kind]; if (fur && map) map = recolour(map, fur[0], fur[1]);
+    const map0 = o.material.map; let map = map0; const fur = opts.fur || FUR[kind]; if (fur && map) map = recolour(map, fur[0], fur[1]);
     const crease = !!o.geometry.attributes._outline, key = (map ? map.uuid : '-') + crease;
+    if (map0) (meshes.fur || (meshes.fur = [])).push({ o, map0, crease });
     if (!mats.has(key)) mats.set(key, toonFrom(map, crease)); o.material = mats.get(key);
     if (!opts.far) { const h = o.clone(); h.material = hull[crease ? 1 : 0]; h.frustumCulled = false; o.parent.add(h); }
   }
@@ -89,9 +91,17 @@ export function makeRabbit(scene, kind, opts = {}) {
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of src.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  const R = { far: !!opts.far, kind, holder, root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
+  const R = { far: !!opts.far, kind, holder, upright, furMeshes: meshes.fur || [], root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta), face, socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
+  if (opts.build) setRabbitLook(R, { build: opts.build });
   (window.__rigs = window.__rigs || []).push(R); // for the clip census probe
   return R;
+}
+// a cast member's own look (src/looks.js): fur and inner ear ([fur, inner], the palette recoloured, no new draw call) and a build
+// ([width, height], factors on the family scale about the feet, in the model's own frame). Either may be left out
+export function setRabbitLook(R, look = {}) {
+  if (look.fur) for (const f of R.furMeshes) { const map = recolour(f.map0, look.fur[0], look.fur[1]), key = map.uuid + f.crease;
+    if (!mats.has(key)) mats.set(key, toonFrom(map, f.crease)); f.o.material = mats.get(key); }
+  if (look.build && R.upright) { const [w, h] = look.build; R.upright.scale.set(SCOUT_SCALE * w, SCOUT_SCALE * h, SCOUT_SCALE * w); }
 }
 export const hasClip = (R, n) => !!R.acts[n];
 export const clipLen = (R, n) => (R.acts[n] ? R.acts[n].getClip().duration : 2);

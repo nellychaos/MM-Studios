@@ -434,6 +434,12 @@ button.mms-r { cursor: pointer; } button.mms-r:active { background: rgba(242, 23
 .mms-res__meta .mms-kicker { color: var(--mms-ink-2); }
 /* the club line under the percentile line: "3rd in r/Cricket today" (CLUBS.md) */
 .mms-res__club { display: flex; align-items: center; gap: 8px; } .mms-res__club[hidden] { display: none; } .mms-res__club .mms-icon { width: 16px; height: 16px; color: var(--mms-orange); flex: none; } .mms-res__club b { color: var(--mms-ink); }
+/* challenges (SOCIAL.md): the target on the daily card, the challenge sheet, the head-to-head on the result */
+.mms-l3__ch { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--mms-ink-2); } .mms-l3__ch b { color: var(--mms-ink); }
+.mms-l3__ch > .mms-icon { width: 16px; height: 16px; color: var(--mms-orange); flex: none; } .mms-l3__ch span { flex: 1; min-width: 0; } .mms-l3__ch .mms-iconbtn { flex: none; width: 32px; height: 32px; display: grid; place-items: center; }
+.mms-ch { display: flex; flex-direction: column; gap: 4px; } .mms-ch p { margin: 0; }
+.mms-ch__h { font: 400 56px/1 var(--mms-font-display); color: var(--mms-ink); } .mms-ch__m { font: 800 16px/1.3 var(--mms-font-ui); color: var(--mms-orange); }
+.mms-vs { display: flex; flex-direction: column; gap: 8px; } .mms-vs[hidden] { display: none; } .mms-vs p { margin: 0; } .mms-ch__vs { font: 800 20px/1.25 var(--mms-font-ui); color: var(--mms-ink); }
 .mms-res__acts { margin-top: auto; display: flex; flex-direction: column; gap: var(--mms-s2); padding-top: var(--mms-s3); }
 .mms-res .mms-pline__ticks { display: none; } .mms-res .mms-pline__text { font-size: 15px; color: var(--mms-ink); }
 .mms-dots { display: flex; gap: 4px; flex-wrap: wrap; } .mms-dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(242, 235, 232, 0.2); } .mms-dots i.on { background: var(--mms-cream); }

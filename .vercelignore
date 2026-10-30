@@ -7,3 +7,4 @@ node_modules/
 api/test.js
 api/replay-test.js
 api/fixtures/
+api/social-test.js

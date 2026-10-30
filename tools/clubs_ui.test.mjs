@@ -76,9 +76,9 @@ try {
     check(`${tag}: the club board does not scroll sideways`, !(await sideways(P)), await sideways(P)); await shot(P, `${tag.replace(' ', '-')}-boards-club`);
     // ---- You: the picker ----
     await P.tap('.mms-tabbar [data-tab="you"]');
-    await P.until(`document.querySelector('[data-act="clubs"]')`, 10000, 'You, Clubs row');
-    check(`${tag}: You has a Clubs row that names r/Cricket`, /r\/Cricket/.test(await P.ev(`document.querySelector('[data-act="clubs"]').textContent`)));
-    await P.tap('[data-act="clubs"]');
+    await P.until(`document.querySelector('[data-core="settings"] [data-go="clubs"]')`, 10000, 'You, Clubs row');
+    check(`${tag}: You has a Clubs row that names r/Cricket`, /r\/Cricket/.test(await P.ev(`document.querySelector('[data-core="settings"] [data-go="clubs"]').textContent`)));
+    await P.tap('[data-core="settings"] [data-go="clubs"]');
     await P.until(`document.querySelector('.mms-sheet [data-loaded] [data-join]')`, 10000, 'picker'); await sheetStill(P);
     const first = await P.ev(`[...document.querySelectorAll('.mms-sheet [data-join]')].slice(0, 3).map(b => b.dataset.join).join()`);
     check(`${tag}: the picker lists cricket clubs first`, first.split(',').every(s => M.clubs.get(s).sport === 'cricket'), first);
@@ -111,17 +111,17 @@ try {
     await P.until(`JSON.parse(localStorage.getItem('mms.clubs') || '[]').join() === 'r-tennis'`, 20000, 'smash link joins');
     check('smash phone: a club link joins r/tennis', true);
     await P.tap('.mms-tabbar [data-tab="you"]');
-    if (await P.ev(`!document.querySelector('[data-clubs]') && !!document.querySelector('[data-you="settings"]')`)) await P.tap('[data-you="settings"]');
-    await P.until(`document.querySelector('[data-clubs]')`, 10000, 'smash Clubs row');
-    check('smash phone: You, Settings has a Clubs row that names r/tennis', /r\/tennis/.test(await P.ev(`document.querySelector('[data-clubs]').textContent`)));
-    await P.tap('[data-clubs]'); await P.until(`document.querySelector('.mms-sheet [data-loaded] [data-join]')`, 10000, 'smash picker'); await sheetStill(P);
+    if (await P.ev(`!document.querySelector('[data-core="settings"] [data-go="clubs"]') && !!document.querySelector('[data-you="settings"]')`)) await P.tap('[data-you="settings"]');
+    await P.until(`document.querySelector('[data-core="settings"] [data-go="clubs"]')`, 10000, 'smash Clubs row');
+    check('smash phone: You, Settings has a Clubs row that names r/tennis', /r\/tennis/.test(await P.ev(`document.querySelector('[data-core="settings"] [data-go="clubs"]').textContent`)));
+    await P.tap('[data-core="settings"] [data-go="clubs"]'); await P.until(`document.querySelector('.mms-sheet [data-loaded] [data-join]')`, 10000, 'smash picker'); await sheetStill(P);
     const first = await P.ev(`document.querySelector('.mms-sheet [data-join]').dataset.join`);
     check('smash phone: the picker lists tennis clubs first', M.clubs.get(first).sport === 'tennis', first);
     check('smash phone: the picker does not scroll sideways', !(await sideways(P)), await sideways(P)); await shot(P, 'smash-phone-picker');
     const errs = P.errors.filter(e => !e.startsWith('network:')); check('smash phone: no console errors', !errs.length, errs.slice(0, 3).join(' | '));
     await P.close(); }
   // ---- the iOS home-screen app (html.mms-app, main 3bfc2d3): the Clubs row is not under the tab bar, the picker reaches the bottom ----
-  for (const g of [{ id: 'sixes', url: '/sixes/prototype/index.html', ready: SIXES, row: '[data-act="clubs"]' }, { id: 'smash', url: '/smash/index.html', ready: SMASH, row: '[data-clubs]' }]) {
+  for (const g of [{ id: 'sixes', url: '/sixes/prototype/index.html', ready: SIXES, row: '[data-core="settings"] [data-go="clubs"]' }, { id: 'smash', url: '/smash/index.html', ready: SMASH, row: '[data-core="settings"] [data-go="clubs"]' }]) {
     const P = await openPage(cdp, PHONE);
     await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('ss_help', 'seen'); } catch (e) {} window.SIXES_API = '/api/v1'; Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true });` });
     await P.goto(base + g.url); await P.until(g.ready, 120000, g.id + ' app ready');

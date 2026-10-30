@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { buildFielder, applyFielderPose, handWorld, makePose, mixPose, locoPoseExport as locoPose, setKit } from './fielders.js';
 import { toonGradient, charToon } from './scout.js';
-import { castItemOn, hasClip, clipLen, rigMeta } from './rig.js'; // v27.3 the bowlers' signature items
+import { castItemOn, hasClip, clipLen, rigMeta, setRabbitLook } from './rig.js'; import { bowlerLook } from './looks.js'; // v27.3 the bowlers' signature items
 import { ballInPaw } from './dress.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
@@ -82,7 +82,7 @@ export function createBowler(scene, t3, blobFn) {
   const travelOf = {}, travelTry = {}, prev = { pos: null, S: null }, back = { S: null }, reactH = { S: null }, vclock = { S: null, t: 0 }; // the clip's own travel per clip; where he was last frame; the walk back
   window.__bowlerTravel = clip => travelOf[clip] ? Array.from({ length: 30 }, (_, i) => +travelOf[clip](i * 0.1).toFixed(3)) : null; // the mechanics bench
   function setCast(C, id) {
-    castId = id; const spec = C.cast && C.cast[id]; if (!f.rig) return; castItem = castItemOn(f.rig, spec && spec.item, THREE);
+    castId = id; const spec = C.cast && C.cast[id]; if (!f.rig) return; castItem = castItemOn(f.rig, spec && spec.item, THREE); setRabbitLook(f.rig, bowlerLook(id)); // the bowler's own fur tone and build (src/looks.js)
   }
   function update(S, C, dt, live, kindOverride, trOverride) {
     if (S !== curS) { curS = S; f.first = true; }

@@ -241,6 +241,19 @@
       }
       if (short) { pace *= 1.08; if (shot === 'flat') tx = open * aimW * (0.7 + 0.3 * st.aggr); if (r() < st.netRush) approach = true; }
     }
+    // patience: a moonball exchange with both players camped well back (the fuzz found a 222-shot lob rally on clay that never ended,
+    // tools/regress/fuzz.mjs smash:chomp:clay:3226443707): after a few high balls in a row a real player steps in, drives the next one
+    // and follows it to the net, where a volley, a smash or a pass ends the point. Measured on the court's own terms, not in m/s (clay
+    // balls are slow and its players stand 2.5 m back in every rally): an incoming ball that climbs over ai.moonZ (a lob or a moonball;
+    // a heavy topspin drive stays under it), both players over 1 m behind this court's own stance (standBack). S.moonRun counts such
+    // balls in a row; from ai.moonRun of them the chance starts at 25 percent and grows 15 a ball (at most 85)
+    { const B = S.ball, apex = B.z + Math.max(0, B.vz) ** 2 / (2 * C.g), back = K.L + (S.sf.standBack ?? C.ai.recoverBehind) + 1;
+      S.moonRun = apex > C.ai.moonZ && Math.abs(O.y) > back && Math.abs(H.y) > back ? (S.moonRun || 0) + 1 : 0;
+      // and any rally far past a normal one (ai.grindShots, three times a clay point's average) gets forced the same way: from it the
+      // chance starts at 15 percent and grows 5 a shot (the fuzz's 300-shot slice and flat rally on carpet)
+      const grind = C.ai.grindShots && S.shots >= C.ai.grindShots && r() < Math.min(0.8, 0.15 + 0.05 * (S.shots - C.ai.grindShots));
+      if (!plan.volley && kind !== 'smash' && (grind || (C.ai.moonRun && S.moonRun >= C.ai.moonRun && r() < Math.min(0.85, 0.25 + 0.15 * (S.moonRun - C.ai.moonRun))))) {
+        kind = 'flat'; shot = 'attack'; pace = st.pace * 1.1; top = st.top; tx = open * width; ty = f * (K.L - 2.5); elev = null; approach = true; } }
     if (plan.volley && kind !== 'smash') { kind = 'volley'; tx = open * width; ty = f * (K.L - 2.4); pace = 0.6 * st.pace; top = -600; }
     const err = gauss(r) * st.timingSd * (1 + 1.5 * diff) / 1000;
     return { kind, tx, ty, pace, top, approach, diff, err, shot, elev };

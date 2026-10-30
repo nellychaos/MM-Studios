@@ -43,7 +43,7 @@
     const seed = seedFor(G.ball); let bw = bowlerFor(G.ball);
     // v27.2 timing help: the daily uses the helper's level (its boards are split by helper); free innings and the nets use the higher of the
     // helper's level and the bowler's own tier level, so the Beginner bowlers stay as easy as in the Grok build (the sim's default)
-    const tierAssist = b => { for (const k in C.tiers) if (C.tiers[k].bowlers.includes(b)) return C.assist.tier[k] ?? null; return null; };
+    const tierAssist = b => { const F = C.assist.floor || C.assist.tier; for (const k in C.tiers) if (C.tiers[k].bowlers.includes(b)) return F[k] ?? null; return null; }; // the bowler's own tier floor (config assist.floor)
     const helpOrTier = b => (G.assistLevel == null ? null : Math.max(G.assistLevel, tierAssist(b) ?? 0));
     if ((G.mode === 'guided' && window.__firstMatch)) { bw = 'machine'; C.netsPick = window.__firstMatch.netsPick(C); C.assistLevel = C.assist.tier.beginner; } // v27.3 the first match (src/ui/firstmatch.js)
     else if (C.nets && G.netsUI) { bw = G.netsUI.prepare(C, G.ball, bw); G.netsUI.newBall(); if (C.assistLevel == null) C.assistLevel = helpOrTier(bw); } // v20 nets: chosen / drill delivery + assist slider (the slider wins when set)
@@ -61,7 +61,7 @@
     G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
   }
   // every input goes through here; in a ranked daily it is logged with its sim tick for a later server replay (core/CORE.md)
-  function apply(ev) { if (G.ranked && !G.rankedDone && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
+  function apply(ev) { if (((G.ranked && !G.rankedDone) || (G.dailyCur && !G.ranked && !innOver())) && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
   // X5 (mechanics, the Smash S6 proposal): a swing from the player applies at the tick of its event, less a 12 ms allowance, not at the
   // last tick already run (that put it on average 10 ms early at 60 fps and 19 ms at 30). The step loop applies it (frame()); the log
   // keeps the tick it was applied at, so replay.js replays it unchanged. Footwork and running apply at once (callers read the bat after).
@@ -167,6 +167,7 @@
     const a = plan && plan.actor >= 0 && F[plan.actor] ? F[plan.actor] : near(end);
     const dir = plan && plan.ball ? Math.atan2(end[0], -(end[1] - C.stumpsY)) : Math.atan2(B.vx, -B.vy), behind = Math.abs(dir) > (W < H ? READ.behindDegTall : READ.behindDeg) * Math.PI / 180; // from straight: past this, the far-end view (a tall screen takes square too: a crane to frame point and the crease was long and fast)
     const pts = [[B.x, B.y, Math.min(12, Math.max(0.3, B.z))], [end[0], end[1], 0.3], [0, C.stumpsY, 0.6]]; if (a) pts.push([a.x, a.y, 1.2]);
+    if (plan && plan.throwTo) pts.push([plan.throwTo[0], plan.throwTo[1], 0.5]); // the stumps the throw goes to (camera QA: a throw to the batter's end left the frame on a phone)
     if (!(G.camReadS === S ? G.camBehind : behind)) pts.push([0, -C.stumpsY, 0.6]); // the far crease too, in front of square (behind the wicket it would put the camera 20 m higher)
     if (G.camReadS !== S && (plan && plan.ball || S.tick - S.hit.tick > 0.05 * C.hz)) { G.camReadS = S; G.camBehind = behind; G.camSolved = false; } else if (G.camReadS !== S) return null; // the side of the wicket is chosen once, at contact: the view does not swap mid-play
     if (!G.camSolved && !G.camBehind) { const g = targetCam(); if (pts.every(q => viewHas(g, q, 0.1))) return null; G.camSolved = true; } // the batting view's own pull-out already shows it all: no move (most drives); once it does not, the read view holds
@@ -216,6 +217,8 @@
     if (id === 'assist') G.assist = !G.assist; if (id === 'debug') G.debug = !G.debug; if (id === 'help') G.help = !G.help;
   }
   const ptr = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  // the touch stream (core/mm-studios-input.js); without it, one point per event on the handler's clock as before
+  const MI = window.MMStudiosInput || { evTime: () => performance.now(), upTime: () => performance.now(), append: (pts, e, map) => { const t = performance.now(); pts.push(map(e, t)); if (pts.length > 48) pts.shift(); return t; } };
   const padGeom = () => ({ x: 74 + SAFE.l, y: H - 128 - SAFE.b, r: 52 });
   // v16 LEAVE: own gesture, never a drag. Mouse: right-click (or Space). Touch: two-finger tap. Commits: no swing afterwards.
   function canLeave() { const S = G.S; return S && !S.hit && !S.bat.swing && !S.bat.leave && (S.phase === 'runup' || S.phase === 'flight'); }
@@ -227,10 +230,12 @@
   for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => touchPts.delete(e.pointerId), true);
   cv.addEventListener('pointerdown', e => { if (e.button === 2) return; if (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) return; const p = ptr(e); if (G.help) { G.help = false; store('ss_help', 'seen'); return; } const b = hitBtn(p); if (b) return press(b.id);
     if (G.touchUI) { const P = padGeom(); if (Math.hypot(p[0] - P.x, p[1] - P.y) < P.r * 1.4) { G.padId = e.pointerId; G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; cv.setPointerCapture(e.pointerId); return; } }
-    if (G.S.phase === 'done') return newBall(); if (G.S.hit && G.S.phase === 'hit') { send({ type: 'run', call: 'go' }); return; } if (G.S.bat.swing || (G.drag && G.drag.id !== e.pointerId)) return; /* v24: a second finger never hijacks the shot drag */ G.drag = { id: e.pointerId, start: p, cur: p, hist: [[performance.now(), p[0], p[1]]] }; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return; const p = ptr(e); G.drag.cur = p; const h = G.drag.hist; h.push([performance.now(), p[0], p[1]]); if (h.length > 48) h.shift();
-    if (schemeNow() === 'react' && !G.drag.react && G.S && !G.S.bat.swing && !G.S.bat.leave && !G.S.hit && G.S.phase !== 'done' && SI && SI.reactFlick) { const r = SI.reactFlick(G.drag, performance.now(), siOpts()); if (r) { if (r.along) { G.drag.react = 'prepared'; release(G.drag); } else reactCommit(G.drag, r); } } }); // a flick along a drawn line plays the prepared shot now (with the flick's punch)
-  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { const d = G.drag; if (schemeNow() !== 'react' || (!d.react && dragVec(d).len >= 6)) release(d); G.drag = null; } }); // React: a drawn line plays on release (prepared); no line and no flick = no shot
+    if (G.S.phase === 'done') return newBall(); if (G.S.hit && G.S.phase === 'hit') { send({ type: 'run', call: 'go' }); return; } if (G.S.bat.swing || (G.drag && G.drag.id !== e.pointerId)) return; /* v24: a second finger never hijacks the shot drag */ G.drag = { id: e.pointerId, start: p, cur: p, hist: [[MI.evTime(e), p[0], p[1]]] }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return;
+    // every touch sample between frames, each with its own time (core/mm-studios-input.js; phones deliver touch in bursts), kept for 0.8 s
+    const h = G.drag.hist, rc = cv.getBoundingClientRect(), now = MI.append(h, e, (c, t) => [t, c.clientX - rc.left, c.clientY - rc.top], { keepMs: 800 }); G.drag.cur = [h[h.length - 1][1], h[h.length - 1][2]]; G.drag.now = now;
+    if (schemeNow() === 'react' && !G.drag.react && G.S && !G.S.bat.swing && !G.S.bat.leave && !G.S.hit && G.S.phase !== 'done' && SI && SI.reactFlick) { const r = SI.reactFlick(G.drag, now, siOpts()); if (r) { if (r.along) { G.drag.react = 'prepared'; release(G.drag); } else reactCommit(G.drag, r); } } }); // a flick along a drawn line plays the prepared shot now (with the flick's punch)
+  cv.addEventListener('pointerup', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; return; } if (G.drag && G.drag.id === e.pointerId) { const d = G.drag; d.now = MI.upTime(d.hist, e); if (schemeNow() !== 'react' || (!d.react && dragVec(d).len >= 6)) release(d); G.drag = null; } }); // React: a drawn line plays on release (prepared); no line and no flick = no shot
   cv.addEventListener('pointercancel', e => { if (e.pointerId === G.padId) { G.padId = null; G.pad = null; } if (G.drag && G.drag.id === e.pointerId) G.drag = null; }); // v24: a cancelled pad touch no longer sticks the weight
   function dragVec(d) { const dx = d.cur[0] - d.start[0], dy = d.cur[1] - d.start[1], len = Math.hypot(dx, dy); return { ax: dx, ay: dy, len, speed: Math.min(1, len / C.dragMaxPx) }; }
   // Flick scheme: the drag (start -> position ~windowMs before release) sets the base face direction + power; the flick velocity
@@ -259,18 +264,20 @@
   function siOpts(extra) { const k = G.keys; return Object.assign({ C, Sim, dragToWorld, scheme: schemeNow() === 'react' ? 'flick' : schemeNow(), tier: G.tier, hx: G.S.bat.hx, hz: G.S.bat.hz, open: G.S.bat.open, loftKey: !!G.loftKey,
     keys: { w: !!(k.w || k.arrowup), s: !!(k.s || k.arrowdown), a: !!(k.a || k.arrowleft), d: !!(k.d || k.arrowright) } }, extra || {}); }
   const previewOn = () => store('ss_preview') !== '0' && ((C.inputAssist || {}).previewTiers || []).includes(G.tier);
+  // the release: read at the touch's own time (d.now: the pointerup's, or the last sample's for a flick along a drawn line), and the
+  // swing is stamped with it, so main.js gives it the tick of that moment (send at)
   function release(d) {
-    if (SI && SI.interpret) { const now = performance.now(), pv = G.preview; const r = SI.interpret(d, now, siOpts({ prevCell: pv && pv.cell, prevSpeed: pv && pv.speed })); G.preview = null;
+    if (SI && SI.interpret) { const now = d.now ?? performance.now(), pv = G.preview; const r = SI.interpret(d, now, siOpts({ prevCell: pv && pv.cell, prevSpeed: pv && pv.speed })); G.preview = null;
       if (r.hips && G.S.phase !== 'runup') { send({ type: 'hips', ...r.hips }); if (G.hip) { G.hip.x = r.hips.hx; G.hip.o = r.hips.open; } }
-      const sw = r.swing; G.aimAtSwing = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; G.lastFlick = sw.adj ? { adj: sw.adj } : null; G.lastCell = r.cell; send(sw); return; }
-    const v = dragVec(d), now = performance.now(), h = d.hist.filter(x => now - x[0] <= C.flickWindowMs); let loft = 0;
+      const sw = r.swing; G.aimAtSwing = Math.atan2(sw.ax, -sw.ay) * 180 / Math.PI; G.lastFlick = sw.adj ? { adj: sw.adj } : null; G.lastCell = r.cell; send(sw, d.now); return; }
+    const v = dragVec(d), now = d.now ?? performance.now(), h = d.hist.filter(x => now - x[0] <= C.flickWindowMs); let loft = 0;
     if (h.length >= 2) { const a = h[0], b = h[h.length - 1]; const vy = -(b[2] - a[2]) / Math.max(1, b[0] - a[0]) * 1000; if (vy > C.flickPxPerS) loft = Math.min(1, (vy - C.flickPxPerS) / C.flickRangePxPerS + 0.2); }
     if (G.loftKey) loft = 1; if (v.len < 6) { v.ax = 0; v.ay = -1; v.speed = 0; }
     if (v.len >= 6) { const w = dragToWorld(v.ax, v.ay); v.ax = w[0]; v.ay = w[1]; }
     if (G.scheme === 'flick' && v.len >= 6) { const f = flickSteer(d, now, v); if (f) { G.aimAtSwing = Math.atan2(f.ax, -f.ay) * 180 / Math.PI; G.lastFlick = f;
-      send({ type: 'swing', ax: f.ax, ay: f.ay, speed: f.speed, loft: G.loftKey ? 1 : f.loft, adj: f.adj, late: f.late, fx: f.fx, fy: f.fy, scheme: 'flick' }); return; } }
+      send({ type: 'swing', ax: f.ax, ay: f.ay, speed: f.speed, loft: G.loftKey ? 1 : f.loft, adj: f.adj, late: f.late, fx: f.fx, fy: f.fy, scheme: 'flick' }, d.now); return; } }
     G.aimAtSwing = Math.atan2(v.ax, -v.ay) * 180 / Math.PI; G.lastFlick = null;
-    send({ type: 'swing', ax: v.ax, ay: v.ay, speed: v.speed, loft });
+    send({ type: 'swing', ax: v.ax, ay: v.ay, speed: v.speed, loft }, d.now);
   }
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'f' && !e.repeat) G.fieldKey = true; // hold F before the release: the whole field (overviewCam)
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { G.keys[k] = true; e.preventDefault(); } const DEV = url.has('debug'); if (DEV && k === 'v') press('venue'); if (DEV && k === 'k') press('scheme');
@@ -681,6 +688,7 @@
   G.quality = (function () { try { return localStorage.getItem('ss_quality') || 'med'; } catch (e) { return 'med'; } })();
   function applyMenuStart(payload) {
     if (!payload) return;
+    tmStart(payload);
     if (payload.tier && C.tiers[payload.tier]) G.tier = payload.tier; // the helper's tier: input help, guides and assists
     if (payload.venue && C0.venues[payload.venue]) {
       venue = payload.venue; if (payload.mode !== 'guided') store('ss_venue', venue); /* the first match keeps the player's ground */ const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = '';
@@ -722,9 +730,15 @@
   function endOfInningsCard() {
     if (G._inningsShown) return; G._inningsShown = true; G.inProgress = false;
     const balls = G.log.length;
+    if (TM) TM.playEnd(G.target > 0 ? (G.runs >= G.target ? 'won' : 'lost') : 'done', { runs: G.runs, wkts: G.wkts, balls });
     if (window.__scoutMenu) window.__scoutMenu.showResult({ runs: G.runs, wkts: G.wkts, balls, log: G.log, practice: false });
     G.paused = true;
   }
+  // play events, error reports and feedback (core/TELEMETRY.md); nothing goes to analytics without a PostHog key, and nothing reaches the sim
+  const TM = window.MMStudiosTelemetry || null;
+  function tmStart(p) { if (!TM || (p.mode === 'guided' && TM.playing() === 'guided')) return; // the first match restarts each step: one play
+    TM.playStart(p.mode === 'ranked' ? 'best_innings' : p.mode, { ranked: !!(p.daily && !p.daily.practice), replay: p.daily ? !!p.daily.practice : undefined, ground: p.venue, attack: (p.attack || []).join('+'),
+      helper: p.helper, scheme: p.scheme, quality: p.quality, progress: () => ({ runs: G.runs, wkts: G.wkts, balls: G.log ? G.log.length : 0 }) }); }
   function bootMenu() {
     if (window.createNetsUI && !G.netsUI) { G.netsUI = window.createNetsUI({ getC: () => C, getG: () => G }); G.netsUI.show(!!C.nets); }
     if (!window.createScoutMenu) { G.menuReady = true; return; }
@@ -736,6 +750,9 @@
       onVenuePreview: (vid) => { if (C0.venues[vid]) { venue = vid; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; if (window.__rebuildStadium) window.__rebuildStadium(C, venue); } }
     });
     G.menuReady = true;
+    if (TM && window.MMStudios) TM.init({ game: 'sixes', conn: window.MMStudios.connect({ base: window.SIXES_API === undefined ? false : window.SIXES_API }), version: 'sixes-' + (window.SS_VERSION || 'dev'),
+      store: window.__scoutMenu && window.__scoutMenu.store, screen: () => (window.__scoutMenu && window.__scoutMenu.state.screen) || '',
+      settings: { ss_scheme: ['swing', 'react'], ss_sens: ['sensitivity', '1'], ss_cam: ['camera', 'behind'], ss_quality: ['detail'], ss_helper: ['helper', 'Hints'], ss_tier: ['bowling', 'beginner'] } });
     if (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) G.paused = true;
   }
   // share build: pause + silence when the tab is hidden; tester feedback info (clipboard only, never posted)
@@ -768,7 +785,7 @@
     restart(step) { setVenue(step.ground); G.mode = 'guided'; G.attack = ['machine']; G.tier = 'beginner'; G.helper = 'Coach'; G.assistLevel = C.assist.tier.beginner;
       G.dailyCur = null; G.ranked = false; G.inProgress = true; G.attract = false; G.inputs = []; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G._inningsShown = false;
       G.ball = C.nets ? 0 : C.ballsPerInnings; if (G.netsUI) G.netsUI.show(false); newBall(); snapCam(); } };
-  window.__sixesQuit = () => { G.inProgress = false; if (window.__firstMatch) window.__firstMatch.stop(); };
+  window.__sixesQuit = () => { if (TM) TM.playQuit('menu'); G.inProgress = false; if (window.__firstMatch) window.__firstMatch.stop(); };
   setTimeout(bootMenu, 0);
 
 

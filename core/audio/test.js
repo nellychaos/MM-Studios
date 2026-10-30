@@ -83,7 +83,7 @@ async function unlockCheck() {
     ok(!lost.length, `the ${v} umpire has every call (${names.length})` + (lost.length ? ': missing ' + lost.slice(0, 5).join(', ') : ''));
     ok(typeof map.t0 === 'number' && segs.every((s, i) => s[1] > 0 && (i === 0 || segs[i - 1][0] + segs[i - 1][1] <= s[0])), `the ${v} call sprite index is in order with no overlaps`);
   }
-  ok(files.filter(f => f.lazy).every(f => /calls|crowd_bed|crowd_arrive/.test(f.url)), "only the venue's calls and beds are lazy: the rest loads after the first tap"); }
+  ok(files.filter(f => f.lazy).every(f => /calls|crowd_bed|crowd_arrive|court_/.test(f.url)), "only the venue's calls and beds are lazy: the rest loads after the first tap"); }
 
 
 let sixesOut = null;

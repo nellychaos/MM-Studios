@@ -129,6 +129,33 @@ The series, its fixtures and its titles, from `sixes/prototype/src/progress.js`.
 | Machine breaker | title | Sixes | |
 | Keeper of the ashtray | title | Sixes | |
 
+## Weekly events and planned opponents (DEPTH.md)
+
+The weekly events are in `core/games.js` (events). The planned opponents and bowlers are in `smash/progress.js` and `sixes/prototype/src/progress.js` (PLANNED): their art and their config come later.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| The Pretzel Night Session | weekly event | Smash | |
+| The Flatpack Indoor Classic | weekly event | Smash | |
+| The Lawnmower Shootout | weekly event | Smash | |
+| The Croissant Crawl | weekly event | Smash | |
+| The Heatwave Hustle | weekly event | Smash | |
+| The Rain Delay Rumble | weekly event | Smash | |
+| Roger Fluffderer | planned opponent | Smash | |
+| Rafa Nadill | planned opponent | Smash | |
+| Serena Willyams | planned opponent | Smash | |
+| John McBunroe | planned opponent | Smash | |
+| Naomi Oatsaka | planned opponent | Smash | |
+| The Vicarage Tea Interval | weekly event | Sixes | |
+| The Calypso Slogfest | weekly event | Sixes | |
+| The Monsoon Mayhem | weekly event | Sixes | |
+| The Pavilion Picnic | weekly event | Sixes | |
+| The Barbecue Bash | weekly event | Sixes | |
+| The Floodlit Frenzy | weekly event | Sixes | |
+| Pat Cummquat | planned bowler | Sixes | |
+| Kagiso Rhubarba | planned bowler | Sixes | |
+| Rashid Kale | planned bowler | Sixes | |
+
 ## What the check finds (2026-10-21, after the renames)
 
 `node tools/names-check.js --src ~/scout-games-sixes/sixes` passes: 61 names, no two the same, no shared word, no pun stem in more than two names, and every name is in the game files.

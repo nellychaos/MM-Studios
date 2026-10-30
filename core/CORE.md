@@ -2,6 +2,8 @@
 
 The shared platform for MM Studios games: Scout Sixes (cricket) and Scout Smash (tennis). One daily-challenge model, one player across all games, one set of boards and clubs, and one design system. Written so the Grok bot that builds Sixes can adopt it without access to this repo. The plan behind it is `PLATFORM.md`.
 
+Version 0.5.0 (2026-10-29). Added since 0.4.0: challenge links and friend leagues (`MMStudios.challenge` for the key moment and the head-to-head; the `social` calls `createChallenge`, `challenge`, `takeChallenge`, `replyChallenge`, `activeChallenge`, `leagues`, `createLeague`, `joinLeague`, `leaveLeague`, `leagueWeek`; `serverStore.reply` and `challengeResult` for a practice round). A game passes `onChallenge` (its startDaily) to `MMStudiosUI.acceptLinks`, logs inputs in a practice daily, sends that round to `mstore.reply`, and puts `MMStudiosUI.leaguesRow(conn)` in You. See `SOCIAL.md`.
+
 Version 0.4.0 (2026-10-26). Added since 0.3.0: open clubs, a daily top ten for each community on an approved list (`MMStudios.clubs`, the `social` calls `openClubs`, `myClubs`, `joinOpen`, `leaveOpen`, `clubBoards`, the board scope `open`, and the share line "3rd in r/Cricket today"). A game calls `MMStudiosUI.acceptLinks(conn)` once at load and puts `MMStudiosUI.clubsRow(conn)` in its You settings, opening `MMStudiosUI.clubPicker(conn, { sport })`. See `CLUBS.md`.
 
 Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static builds, the `afterCard` slot, the leave rule (`running`, `leave`, `onResume`), the shared screen parts, the scorebug spec, Sixes run-outs (`W<n>`), dated daily pools, and the guide kit.
@@ -17,8 +19,13 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `mm-studios-ui.js` | Screens and parts: title screen, daily card, result card with the percentile line, boards, account, clubs, sheets, toasts, sharing with an image card |
 | `brand/mm-studios.css` | The design system: tokens, type, surfaces, buttons, boards, sheets |
 | `mm-studios-progress.js` | Progression for any game (`PROGRESSION.md`): a tour of stops with stars and seasons, achievements, and unlocks for looks. Global `MMStudiosProgress` |
+| `mm-studios-input.js` | The touch stream for any game: every pointer sample between frames (`getCoalescedEvents`, else the event itself), each with its own event time, kept for a time span. Phones deliver touch in bursts, so one point per frame stamped in the handler made the same swipe read differently (the Scout Swing lesson). `tools/touch-sim.js` simulates phone streams; `tools/touch.test.js` locks the shot spread in both games. Global `MMStudiosInput` |
+| `mm-studios-bests.js` | Personal bests for any game (`DEPTH.md` section 8): one best per challenge, keyed to the id plus a fingerprint of what makes the challenge; practice bests apart; the "New best" chip. Global `MMStudiosBests`. `node core/bests-test.js` (20 checks) |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
+| `mm-studios-telemetry.js` | Play events to PostHog (only with a project key), browser error reports and the Send feedback sheet (both to the API). Global `MMStudiosTelemetry`. See `TELEMETRY.md` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
+| `mm-studios-infra.js` | The device and network safety net, loaded first (from Scout Swing): lite graphics, the API health probe, the context-loss screen, the loader, the shader warm-up. Global `MMStudiosInfra`. See "Infra" below |
+| `vendor/meshopt_decoder.module.js` | The meshopt decoder (meshoptimizer 1.3, MIT) for the packed Scout clip files. One copy for every game |
 | `conformance.js` | `node core/conformance.js`: the device rules (89 checks) |
 | `progress-test.js` | `node core/progress-test.js`: the progression rules (24 checks), in their own file. `npm test` runs it after conformance |
 | `audio/mm-studios-audio.js`, `audio/shared/`, `audio/test.js` | The shared audio engine (global `MMStudiosAudio`), the shared crowd and menu music clips, and its checks (`node core/audio/test.js`). See "Audio" below |
@@ -27,7 +34,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 
 The server is `api/` (one Vercel Function) and its end-to-end test is `node api/test.js` (49 checks against a real Postgres).
 
-Load order in a page: `games.js`, then `mm-studios-core.js`, then `mm-studios-ui.js`, plus the stylesheet.
+Load order in a page: `mm-studios-infra.js` first (in the head, after the game's `window.MMS_INFRA`), then `games.js`, then `mm-studios-core.js`, then `mm-studios-ui.js`, plus the stylesheet.
 
 ## The rules every game shares
 
@@ -62,7 +69,14 @@ Both games use one menu system, direction D in `core/MENUS-REDESIGN.md` (Nelson 
 - **The tab bar** (`MMStudiosUI.tabbar`): Today, Practice, Boards, You. The game adds it and hides it in play.
 - **Pages**: `.mms-page` is a sheet over the venue (`--tall` higher, `--bare` with no tab bar). The game's menu layer takes `mms-stage--title`, `--sheet` or `--full`.
 - **Parts**: `appbar`, `rows` and `row` (a label and a value; `attrs` makes the row a button with a chevron), `switchHtml` (`role=switch`), `qb` (a quiet button with an icon), `bars` (tier bars), `picker` (a sheet with a radio list; the chosen row shows its description), `bigbug` (the scorebug at menu size), `howCards` (drawn help cards), `foot` (the publisher line and the build).
-- **The result** (`MMStudiosUI.result`): the kicker and a close button, the headline (`o.head`, the game's verdict), the game's score panel (`o.panel`), the streak and the board, the percentile line, Share as the one orange action, then Board and Again.
+- **The result** (`MMStudiosUI.result`): the kicker and a close button, the headline (`o.head`, the game's verdict), the game's score panel (`o.panel`), the streak and the board, the percentile line, Share as the one orange action, then Boards and Play again.
+- **The shared surfaces** (2026-10-29, `CONSISTENCY.md` at the repo root): every game builds these with the core, and keeps only its sport inside them.
+  - `resultCard(mount, { game, kicker, head, panel, sr, meta: [left, right], cta: { label, icon, attrs, onClick }, quiet: [two buttons], onHome, before })`: every result. `result()` (the daily) is built on it.
+  - `pause({ where, ranked, standing, onClose, onSettings, onHelp, onLeave })`: the pause sheet. `onClose(v)` gets `'resume'` (or nothing, for Escape, the close button or a tap outside), `'nav'` or `'quit'`.
+  - `howto(mount, { mode, onMode, onBack, cards: mode => howCards items, after: (box, mode) => {} })`: How to play. The Touch and Desktop choice redraws the cards in place.
+  - `settings(mount, { conn, sport, play, sound, lab: { title, onClick }, onHowto, onAccess, onChange, details, feedback, leagueUrl, foot })`: the You settings in one order: Play, Sound (the game's sound rows as given), Access, More (How to play, the lab, Your player, Clubs, Leagues, Send feedback, Privacy), the foot. Send feedback opens the telemetry sheet (`feedback()` gives its screen and device) with Copy details (`details()`) in it; with no telemetry module it copies the details. The core binds its own rows.
+  - `WORDS`: the shared button words (Play, Play again, Share, Boards, Practice, Stats, Settings, How to play, Paused, Resume, Leave, Tap again to leave, Menu, Send feedback, Helper). A game uses them for the same thing.
+  - `node core/consistency-test.js` (in `npm test`) and `npm run test:consistency-ui` lock them.
 - **Copy**: a row is a label and a value. No notes under lists; a picker says what each choice does. Sport words in the facts (the surface, the ball, the seed).
 
 ## The game registry (`games.js`)
@@ -100,6 +114,17 @@ Each game defines:
 - **Settings.** One JSON key, `mms.audio` = `{ vol, sound, music, calls }`, through the core storage adapter when the core is loaded (else `localStorage` behind a try). A game's old keys move over once (`legacy`).
 - **Files.** AAC (`.m4a`). Many short clips go in one sprite with a `.json` index (the calls). A source can be lazy: the game asks for it with `need()` (a venue's umpire and crowd beds).
 - **Size.** Under 1.5 MB of audio for one match on a phone. `node core/audio/test.js` checks it.
+
+## Infra (`mm-studios-infra.js`, 2026-10-29)
+
+The lessons of Scout Swing's load and weak-device work, for every game. The game sets `window.MMS_INFRA` and loads the script before anything else.
+
+- **Lite graphics.** `MMStudiosInfra.lite` (and `html.mms-lite`) is true on a weak device: memory of 2 GB or less, two cores or fewer, Save-Data, no WebGL, a software or old GPU, or slow frames on an earlier visit (over half the frames over 45 ms in the first 8 s; the next load is lite, for 14 days). `liteReason` says why. `?lowfx=1` forces lite, `?lowfx=0` forces full graphics and clears the slow-frame flag. Smash: pixel ratio 1, no antialiasing. Sixes: the automatic Stadium detail goes Low (a choice in Settings wins).
+- **API health.** One probe of `/api/v1/health` per load. After a 5xx or no answer, the next loads in that tab for 10 minutes act as offline (`MMStudiosInfra.noApi`): `connect()` sends no requests, and a ranked result waits in the outbox, so it reaches the board later. `?noapi` forces it, `?noapi=0` forces the API. `api: false` skips the probe.
+- **Context loss.** A "Graphics paused" screen; a tap reloads. `contextLoss: false` keeps the game's own.
+- **The loader.** `loader: { title, tip, assets, ready }` draws the loading screen (the Scout silhouette, the title in one colour, an orange bar, the tip, the publisher line). `assets` maps a file name to its weight in KB over the wire, for the bar. `ready()` is polled every 100 ms, or the game calls `MMStudiosInfra.loaded()` (better: the screen lets taps through in the same moment). The cap is 20 s. A game with its own boot screen gives `loader: { el, bar }` and the core drives its bar and ends it (Sixes). `?noloader` skips it. `MMStudiosInfra.loadMs` is when it ended.
+- **Shader warm-up.** `MMStudiosInfra.warm(renderer, scene, camera)` links every shader of a scene in parallel, hidden objects too, and resolves with the ms. Smash calls it once Scout is in and on each court. `?nowarm` skips it.
+- **Packed clips.** Scout's clip files load as `<name>.mo.glb` (gltfpack, meshopt, about a tenth of the raw file after gzip) with `vendor/meshopt_decoder.module.js`, and the raw file if that fails. After a new clip build: `node tools/clips_pack.mjs --pack`. `npm test` runs `node tools/clips_pack.mjs`, which fails on a packed file that no longer matches its raw file (key error over 1 degree, or a paw on a contact frame over 6 mm).
 
 ## Using the core in a game
 

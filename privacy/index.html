@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- /privacy: what the MM Studios games store and how to have it deleted (core/TELEMETRY.md). Every line here must stay true:
+     change it in the same commit as any change to what the games send or keep. Absolute paths, so /privacy and /privacy/ both work. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0805">
+<title>Privacy - MM Studios</title>
+<meta name="description" content="What Scout Smash and Scout Sixes store, where it goes, and how to have it deleted.">
+<link rel="icon" href="/core/brand/scout-silhouette.svg">
+<link rel="stylesheet" href="/core/brand/mm-studios.css">
+<style>
+  html, body { margin: 0; min-height: 100%; background: var(--mms-brown); }
+  body { padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
+  .pv { width: min(680px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .pv h2 { margin-top: 18px; }
+  .pv ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--mms-ink-2); }
+  .pv a { color: var(--mms-ink); }
+  .pv code { font: 600 13px/1.4 ui-monospace, Menlo, monospace; color: var(--mms-ink); word-break: break-all; }
+  .pv-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--mms-line); border-radius: var(--mms-r-sm); }
+</style>
+</head>
+<body>
+<main class="mms pv">
+  <div class="mms-topbar"><a class="mms-brandmark" href="/" style="text-decoration:none"><img src="/core/brand/mm-ears-cream.png" alt="">MM Studios</a></div>
+  <h1 class="mms-h1">Privacy</h1>
+  <p class="mms-p">This page says what Scout Smash and Scout Sixes store, where it goes, and how to have it deleted. It covers the games at mmstudios.games. Updated 29 October 2026.</p>
+
+  <h2 class="mms-h2">On your device</h2>
+  <p class="mms-p">The games keep your settings, your results, your progress and a sign-in token in your browser's local storage. The games do not set cookies. To remove all of it, clear the site data for mmstudios.games in your browser.</p>
+
+  <h2 class="mms-h2">On our server</h2>
+  <p class="mms-p">When you play online, our database keeps:</p>
+  <ul>
+    <li>A random player id and a friend code, a one-way hash of your device token and, if you make a recovery code, a one-way hash of that code.</li>
+    <li>The name you pick, if you pick one.</li>
+    <li>Your daily results: the score, the inputs of the go (so the server can replay it and check it), the game version and the times.</li>
+    <li>The clubs you start or join, and the friends you add.</li>
+    <li>Feedback you send: your text, the game, the version, the screen you were on, your screen size and pixel ratio, whether your device has touch, the graphics setting and frame rate, and your browser's user agent. If your device has a player, the feedback is linked to it. We delete feedback after one year.</li>
+    <li>Error reports: when a game hits an error, it sends the error message, the place in our code, the page path, the build and your browser's user agent. Error reports have no player id. We delete them after 90 days.</li>
+  </ul>
+  <p class="mms-p">We do not ask for an email address or a phone number. Our database does not store your IP address. To limit spam, the feedback and error routes keep a one-way hash of your network address for one day.</p>
+
+  <h2 class="mms-h2">Analytics</h2>
+  <p class="mms-p" id="an-off">Analytics is not switched on. The games send no play events.</p>
+  <div id="an-on" hidden>
+    <p class="mms-p">The games send play events to <span id="an-host">PostHog</span>: a session start, the load time, the tutorial steps, the start and end of each match, innings or drill with its result, the daily score, settings changes, share clicks, and the point where you leave a game. Each event carries a random analytics id that your device makes. That id is not your player id. The events have no name and no IP address field. PostHog receives each request from your network, and our PostHog project is set to discard IP addresses.</p>
+  </div>
+  <p class="mms-p">If your browser sends Do Not Track or Global Privacy Control, the games send no analytics.</p>
+  <div class="pv-switch" id="an-switch" hidden><span class="mms-p" id="an-state">Analytics on this device: on</span><button class="mms-btn" id="an-btn">Turn off</button></div>
+  <p class="mms-hint" id="an-id" hidden></p>
+
+  <h2 class="mms-h2">Other services</h2>
+  <ul>
+    <li>The site and the API run on Vercel. The database runs on Neon.</li>
+    <li>Scout Smash loads the Inter font from Google Fonts, so Google sees your IP address when that page loads.</li>
+  </ul>
+
+  <h2 class="mms-h2">Delete your data</h2>
+  <ul>
+    <li>Open Your player (your name at the top of a game's title screen), then tap Delete my player. This deletes your player, your results, your club places, your friends and the feedback linked to your player. A group club you started keeps its name and code.</li>
+    <li>For anything else, use Send feedback in either game (in Settings) and say what to delete. Add your friend code if you have one.</li>
+  </ul>
+
+  <footer class="mms-foot"><p class="mms-publisher"><img src="/core/brand/mm-ears-cream.png" alt="">Published by MM Studios</p></footer>
+</main>
+<script src="/core/mm-studios-telemetry.js"></script>
+<script>
+  // the analytics part of this page follows the real state: a key on this build, Do Not Track, and this device's choice
+  (function () {
+    var T = window.MMStudiosTelemetry; if (!T || !T.configured()) return;
+    var $ = function (id) { return document.getElementById(id); }, host = T.CONFIG.posthogHost;
+    $('an-off').hidden = true; $('an-on').hidden = false; $('an-host').textContent = /\beu\./.test(host) ? 'PostHog (EU Cloud)' : /\bus\./.test(host) ? 'PostHog (US Cloud)' : 'PostHog';
+    var dnt = T._.dnt(navigator, window), off = function () { try { return localStorage.getItem(T.OPT_OUT) === 'off'; } catch (e) { return false; } };
+    function show() {
+      $('an-switch').hidden = false;
+      if (dnt) { $('an-state').textContent = 'Analytics on this device: off (your browser asks not to be tracked)'; $('an-btn').hidden = true; return; }
+      $('an-state').textContent = 'Analytics on this device: ' + (off() ? 'off' : 'on'); $('an-btn').textContent = off() ? 'Turn on' : 'Turn off';
+      var id = null; try { id = localStorage.getItem('mms.tid'); } catch (e) { id = null; }
+      $('an-id').hidden = !id; if (id) $('an-id').innerHTML = 'Your analytics id on this device: <code></code>. To ask us to delete events already sent, send feedback with this id.', $('an-id').querySelector('code').textContent = id;
+    }
+    $('an-btn').onclick = function () { T.optOut(!off()); show(); };
+    show();
+  })();
+</script>
+</body>
+</html>

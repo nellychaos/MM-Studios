@@ -1,11 +1,12 @@
 // Scout Sixes: replay a ranked Daily Field innings from its logged inputs, for the server's score check (api/_lib/replay/sixes.js).
 // Needs only sim.js and config.js (no DOM). It plays the innings the way main.js plays a ranked daily:
 // - ball n: seed = daily seed + n * 7919 (>>> 0), bowler = bowlerAt(): the over's bowler (attack[floor(n / 6) % length]; before 2026-10-23 attack[n % length]), the config for the day's ground (Sim.applyVenue),
-//   the record's bat, the helper's assist level (Coach 1.6, Hints 0.6, Light 0.35, Off 0.1: the daily never mixes in the bowler's tier),
+//   the record's bat, the helper's assist level (C.assist.tier: Coach 1.6, Hints 1.1, Light 0.35, Off 0.1: the daily never mixes in the bowler's tier),
 //   no nets delivery, and the over's field (C.fieldOver);
 // - before each Sim.step, every logged input of that ball whose tick is the sim's tick is applied, in log order (main.js send() logs
 //   { tick: S.tick, ball: G.ball, ...ev } before the step, from the input handlers and from hipTick inside the step loop);
-// - the innings ends after 12 balls or 3 wickets (core/games.js rules).
+// - the innings ends after the day's balls or wickets (core/games.js ruleOf; 12 and 3 before 2026-11-02), or when a chase
+//   (a weekly event, day.target) reaches its target, as main.js innOver() ends it.
 // Returns { log, runs, wkts, balls, ticks } with the log in the registry format: runs, 'W', or 'W<n>' for a wicket after n completed runs.
 const C0 = require('./config.js'), Sim = require('./sim.js');
 
@@ -38,6 +39,7 @@ function replayInnings(day, rec, inputs, opts = {}) {
     const r = S.result; runs += r.runs | 0; if (r.out) wkts++;
     log.push(r.out ? (r.runs ? 'W' + r.runs : 'W') : r.runs | 0);
     if (opts.stopAfterBalls && log.length >= opts.stopAfterBalls) break;
+    if (day.target > 0 && runs >= day.target) break;
   }
   return { log, runs, wkts, balls: log.length, ticks };
 }

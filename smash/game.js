@@ -38,12 +38,25 @@
   // On a static build with no API every rule runs on the device, and the boards say they are not in the build yet.
   const MM = window.MMStudios, MMG = window.MMStudiosGames, UI = window.MMStudiosUI, today = () => MM.dateKey(), CLIENT = 'smash-0.3';
   const conn = MM.connect({ base: C.api }), mstore = MM.serverStore({ game: 'smash', conn });
-  UI.acceptLinks(conn, { onChange: () => { if ($('youMount') && G.youTab === 'settings') refill(fillYou); } }); // a friend or club link opened this page (CLUBS.md: ?club=r-tennis joins that club)
+  // a friend, club, league or challenge link opened this page (CLUBS.md, SOCIAL.md): a challenge's sheet starts the daily that answers it
+  UI.acceptLinks(conn, { onChange: () => { if ($('youMount') && G.youTab === 'settings') refill(fillYou); if (!G.match || G.attract) refreshTitle(); },
+    onChallenge: () => startDaily(), onBoard: () => { toTitle(); showScreen('board'); } });
   const ranked = () => G.cur.mode === 'daily' && !!G.cur.daily && !G.cur.daily.practice; // no slow motion, demo bots or debug panel
+  // play events, error reports and feedback (core/TELEMETRY.md); nothing goes to analytics without a PostHog key, and nothing reaches the sim
+  const TM = window.MMStudiosTelemetry || null;
+  if (TM) TM.init({ game: 'smash', conn, version: CLIENT, store: mstore, screen: () => curScreen() || 'play', settings: { sm_guides: ['helper', ''], sm_cam: ['camera', '0'], sm_r3: ['3d', '1'] } });
+  const tmStart = () => { if (!TM || (G.guided && TM.playing() === 'guided')) return; // the guided match restarts each step: one play
+    const pts = w => (G.match ? G.match.log.filter(x => x === w).length : 0);
+    TM.playStart(G.drillId ? 'drill' : G.cur.tour ? 'tour' : G.cur.mode, { ranked: ranked(), opp: G.practice ? 'machine' : G.cur.opp, surface: G.cur.surface, format: G.cur.format, drill: G.drillId || undefined, tour: G.cur.tour || undefined,
+      replay: G.cur.daily ? !!G.cur.daily.practice : undefined, helper: G.sel.guides || 'auto', progress: () => (G.drillId ? { balls: G.drill.n, good: G.drill.ok } : G.match ? { points_won: pts(0), points_lost: pts(1) } : {}) }); };
   // progression (PROGRESSION.md, progress.js): the Jumbo Ears Tour, achievements and Scout's locker, in the core progress store
   // (mms.progress.smash). Looks only: nothing here reaches the sim, and it never calls the daily store.
-  const PR = window.SmashProgress, PROG = PR.open(window.MMStudiosProgress);
+  const PR = window.SmashProgress, PROG = PR.open(window.MMStudiosProgress, { opponents: Object.keys(C.opponents) });
   G.scoutKit = PR.scoutKit(PROG);
+  // personal bests (core/mm-studios-bests.js, DEPTH.md section 8): one per challenge, keyed to a fingerprint of what makes it
+  const BESTS = window.MMStudiosBests ? window.MMStudiosBests.create({ game: 'smash' }) : null;
+  const drillSpec = id => ({ drill: C.drills[id], balls: C.drillBalls, machine: C.opponents.machine, check: Sim.drillCheck, helper: G.sel.guides || 'auto' });
+  const matchSpec = (rec, M) => ({ opp: C.opponents[G.cur.opp], courtId: G.cur.surface, surface: C.surfaces[G.cur.surface], format: M.fmt, start: G.cur.start || null, helper: rec.kit.guides }); // the court id too: the sim reads each opponent's comfort by it
   G.touch = false;
   G.r3 = store('sm_r3') !== '0' && !url.has('2d'); // 3D world when the renderer is ready; the 2D greybox otherwise
   const TP = window.SmashTouch.create(k => { Object.assign(G.keys, k); sendKeys(); }, dir => push({ type: 'dive', dir }));
@@ -91,6 +104,8 @@
   const drillKeys = Object.keys(C.drills);
   const TIERS = ['practice', 'beginner', 'intermediate', 'advanced', 'elite'];
   const surfName = k => `${C.surfaces[k].label}, ${C.surfaces[k].city}`;
+  // the court's conditions in one line, the last of the Daily card's facts (config.js surfaces blurb; the court picker shows the same line)
+  const courtLine = o => { const facts = o.facts; return Object.assign(o, { facts: T => facts(T).concat(C.surfaces[T.surface].blurb ? [{ icon: 'court', text: C.surfaces[T.surface].blurb }] : []) }); };
   const fmtName = k => C.formats[k].label.replace(/ \(.*\)$/, '');
   const helperKey = () => G.sel.guides || C.tiers[C.opponents[G.sel.opp].tier].guides;
   // the helper levels: what each one does, and which board a daily played at it goes on
@@ -153,7 +168,7 @@
   }
   function openMenu() { G.paused = true; showScreen('title'); }
   // leave a match or a result for the title, with the attract rally running behind it again
-  function toTitle() { clearTimeout(G.resultT); clearTimeout(G.drillT); TUT.stop(); G.guided = false; startAttract(); openMenu(); }
+  function toTitle() { if (TM) TM.playQuit('menu'); clearTimeout(G.resultT); clearTimeout(G.drillT); TUT.stop(); G.guided = false; startAttract(); openMenu(); }
   // the end of the guided first match: the daily card (the player's own tap starts the daily)
   function showTutDone() {
     G.paused = true; G.guided = false; G.slow = false;
@@ -168,9 +183,9 @@
     $('menu').classList.add('hide'); $('hudb').classList.add('on'); G.paused = false; toastLift(true); }
   function refreshTitle() {
     const go = name => () => showScreen(name), nt = TUT.titleCard(mstore.history(30).length); // the guided first match, until it is done or the player has 3 dailies
-    UI.title($('titleMount'), { game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' }, cta: 'Play',
+    UI.title($('titleMount'), courtLine({ game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' }, cta: 'Play',
       seed: T => seedOf(T.opp),
-      facts: T => { const s = C.surfaces[T.surface], f = C.formats[C.daily.format]; return [{ swatch: s.court, text: surfName(T.surface) }, { icon: 'flag', text: f.tiebreakOnly ? `First to ${f.tbTo}` : fmtName(C.daily.format) }]; },
+      facts: T => { const s = C.surfaces[T.surface], R = T.rule; return [{ swatch: s.court, text: surfName(T.surface) }, { icon: 'flag', text: R.id === 'standard' ? R.text : `${R.name}, ${R.text[0].toLowerCase()}${R.text.slice(1)}` }]; }, // the day's rule (core/games.js ruleOf, DEPTH.md)
       onPlay: startDaily, onReplay: startDaily, onBoard: go('board'),
       inCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits in the daily card
         const cur = G.sel.guides || DAILY_HELPER, pro = cur === 'advanced' || cur === 'elite';
@@ -178,7 +193,7 @@
         slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); G.dhFocus = performance.now(); refill(refreshTitle); }); rove(slot);
         // the core title redraws again when the server answers; keep the keyboard focus on the helper picker through that redraw
         if (performance.now() - (G.dhFocus || -1e9) < 3000 && document.activeElement === document.body) { const t = slot.querySelector('[aria-checked=true]'); if (t) setTimeout(() => t.focus({ preventScroll: true })); } },
-      newTo: nt && { title: nt.title ? 'Carry on your first match' : 'Your first match', text: nt.title ? nt.text.replace(/\.$/, '') : '2 min, guided', onClick: nt.onClick } });
+      newTo: nt && { title: nt.title ? 'Carry on your first match' : 'Your first match', text: nt.title ? nt.text.replace(/\.$/, '') : '2 min, guided', onClick: nt.onClick } }));
     awards(PROG.check('title', progCtx())); // a daily streak or drill stars can unlock things between visits
   }
   function fillBoard() {
@@ -193,22 +208,12 @@
     if (!G.S || G.attract || G.over || G.resultShown || G.pauseSheet) return;
     G.paused = true; $('menu').classList.add('hide'); $('hudb').classList.remove('on'); TUT.layout(0, 0, 0, false);
     const M = G.match, L = M && Sc.label(M, ['Scout', oppName()]), isRanked = ranked();
-    const where = G.guided ? 'First match' : G.drillId ? `${drillName(G.drillId)}${DOT}ball ${Math.min(G.drill.n + 1, C.drillBalls)} of ${C.drillBalls}` : G.practice ? 'Free practice' : G.cur.mode === 'daily' ? (isRanked ? 'Ranked' : 'Practice') : G.cur.tour ? tourStop(G.cur.tour).name : fmtName(G.cur.format);
+    const where = G.guided ? 'First match' : G.drillId ? `${drillName(G.drillId)}${DOT}ball ${Math.min(G.drill.n + 1, C.drillBalls)} of ${C.drillBalls}` : G.practice ? 'Free practice' : G.cur.mode === 'daily' ? (isRanked ? 'Ranked' : 'Practice') : G.cur.tour ? tourStop(G.cur.tour).name : G.cur.event ? G.cur.event.name : fmtName(G.cur.format);
     const score = M ? (M.fmt.tiebreakOnly ? `${M.points[0]}-${M.points[1]}` : [...M.sets.map(s => s.join('-')), `${L.games[0]}-${L.games[1]}`].join(' ')) : '';
-    G.pauseSheet = UI.sheet({ title: 'Paused', onClose: v => { G.pauseSheet = null; if (v !== 'nav' && v !== 'quit') hideMenu(); }, body: (b, close) => {
-      b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(where)}${score ? DOT + esc(score) : ''}</p>
-        <button class="mms-cta" data-resume>${UI.icon('play')}Resume</button>
-        <div class="mms-duo">${UI.qb('Settings', 'gear', 'data-set')}${UI.qb('How to play', 'help', 'data-help')}</div>
-        ${UI.qb('Leave the court', '', 'data-quit', 'mms-qb--ghost')}<p class="mms-hint" data-note style="text-align:center" hidden></p>`;
-      b.querySelector('[data-resume]').onclick = () => close('resume');
-      b.querySelector('[data-set]').onclick = () => { G.ret = 'pause'; close('nav'); showScreen('settings'); };
-      b.querySelector('[data-help]').onclick = () => { G.ret = 'pause'; close('nav'); showScreen('howto'); };
-      const q = b.querySelector('[data-quit]');
-      q.onclick = () => {
-        if (isRanked && q.dataset.sure !== '1') { q.dataset.sure = '1'; q.textContent = 'Tap again to leave'; q.classList.remove('mms-qb--ghost'); q.classList.add('mms-qb--danger'); const n = b.querySelector('[data-note]'); n.hidden = false; n.textContent = `Your ranked go counts as it stands: ${score}.`; return; }
-        close('quit'); if (isRanked) mstore.leave(G.cur.daily.key); toTitle(); // the core rule: leaving ends the go, as it stood
-      };
-    } });
+    G.pauseSheet = UI.pause({ where: where + (score ? DOT + score : ''), ranked: isRanked, standing: score, // the core pause sheet, the same in Sixes
+      onClose: v => { G.pauseSheet = null; if (v !== 'nav' && v !== 'quit') hideMenu(); },
+      onSettings: () => { G.ret = 'pause'; showScreen('settings'); }, onHelp: () => { G.ret = 'pause'; showScreen('howto'); },
+      onLeave: () => { if (isRanked) mstore.leave(G.cur.daily.key); toTitle(); } }); // the core rule: leaving ends the go, as it stood
   }
 
   // practice: a match (the opponents as a draw, the court, the format and the kit) and the drills, on one sheet
@@ -217,7 +222,8 @@
     const R = C.racquets[G.sel.racquet], St = C.strings[G.sel.strings], O = C.opponents[G.sel.opp];
     m.innerHTML = '';
     m.append(UI.appbar({ title: 'Practice', right: `<span class="mms-kicker">${earned} of ${drillKeys.length * 3} stars</span>` }));
-    m.insertAdjacentHTML('beforeend', `${UI.rows([{ icon: 'trophy', title: PR.TOUR, value: tourValue(), attrs: 'data-tour' }])}<p class="mms-sect">Match</p>
+    const EV = MMG.event('smash');
+    m.insertAdjacentHTML('beforeend', `${UI.rows([{ icon: 'trophy', title: PR.TOUR, value: tourValue(), attrs: 'data-tour' }, EV ? { icon: 'today', title: EV.name, value: eventValue(EV), attrs: 'data-event' } : null])}<p class="mms-sect">Match</p>
       <div class="mms-cards" role="radiogroup" aria-label="Opponent">${DRAW.slice().reverse().map(([k, o]) => `<button class="mms-card" role="radio" aria-checked="${k === G.sel.opp}" data-opp="${k}" aria-label="${esc(o.name)}, ${esc(C.tiers[o.tier].label)}, ${esc(o.style)}"><span class="mms-card__k" aria-hidden="true">${seedOf(k)}</span><b>${esc(o.name)}</b><span>${esc(o.style)}</span>${UI.bars(TIERS.indexOf(o.tier))}</button>`).join('')}</div>${castLine(O) ? `<p class="sm-cast">\u201C${esc(castLine(O))}\u201D</p>` : ''}
       ${UI.rows([{ icon: 'court', title: surfName(G.sel.surface), value: '', attrs: 'data-pick="surface" aria-label="Court: ' + esc(surfName(G.sel.surface)) + '"' },
         { icon: 'flag', title: fmtName(G.sel.format), value: fmtNote(C.formats[G.sel.format]).replace(/\.$/, ''), attrs: 'data-pick="format"' },
@@ -233,9 +239,10 @@
     m.querySelector('[data-pick="surface"]').onclick = () => UI.picker({ title: 'Court', value: G.sel.surface, onPick: v => { saveSel('surface', v); refill(fillPractice); },
       items: Object.entries(C.surfaces).map(([k, s]) => ({ id: k, title: s.label, meta: s.city, desc: s.blurb, html: `<span class="sm-swatch" aria-hidden="true" style="background:${s.court}"></span>` })) });
     m.querySelector('[data-pick="format"]').onclick = () => UI.picker({ title: 'Format', value: G.sel.format, onPick: v => { saveSel('format', v); refill(fillPractice); },
-      items: Object.entries(C.formats).map(([k, f]) => ({ id: k, title: fmtName(k), meta: fmtNote(f) })) });
+      items: Object.entries(C.formats).filter(([, f]) => !f.dailyOnly).map(([k, f]) => ({ id: k, title: fmtName(k), meta: fmtNote(f) })) }); // tb5 and tb10 are for the daily rules and the events
     m.querySelector('[data-pick="kit"]').onclick = () => kitSheet();
     m.querySelector('[data-tour]').onclick = () => openTour('tour');
+    if (EV) m.querySelector('[data-event]').onclick = () => eventSheet(EV);
     rove(m);
   }
   // the kit: the racquet picture and its numbers, the racquet, the strings and the tension. Your kit plays the daily too
@@ -273,18 +280,22 @@
   }
   // settings: rows with a value or a switch; a choice opens a picker. No notes: the picker says what each choice does
   function fillSettings(body) {
-    const R3 = window.SmashR3, pf = R3 && R3.perf, snd = !G.audio || G.audio.enabled(), A = G.a11y;
+    const R3 = window.SmashR3, pf = R3 && R3.perf, snd = !G.audio || G.audio.enabled();
     const au = G.audio && G.audio.settings ? G.audio.settings() : { volume: 0.8, music: true, calls: true }; // the shared settings (core/audio, the key mms.audio): one volume, Sound, Music, Calls
     const gfx = !G.r3 ? '' : R3 && R3.failed ? '3D did not load. Playing in 2D.' : '';
-    const acc = (k, t, ic) => ({ icon: ic, title: t, value: A.chosen[k] ? '' : 'Auto', html: UI.switchHtml(A[ACCESS_ON[k]], t, `data-acc="${k}"`) });
-    body.innerHTML = UI.rows([{ icon: 'star', title: 'Helper', value: helperName(G.sel.guides), attrs: 'data-pick="helper"' }, { icon: 'camera', title: 'Camera', value: CAMS[G.cam].name, attrs: 'data-pick="cam"' },
-        { icon: 'cube', title: '3D', sub: gfx, html: UI.switchHtml(G.r3, '3D graphics', 'data-sw="r3"') }])
-      + UI.rows([{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${au.volume}" data-vol aria-label="Volume">` },
+    // the core settings panel (the same order and words in Sixes): Play, Sound (these rows as they are), Access, More, the build
+    UI.settings(body, { conn, sport: 'tennis', leagueUrl: C.daily.shareUrl || undefined, foot: [CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : ''],
+      play: [{ icon: 'star', title: 'Helper', value: helperName(G.sel.guides), attrs: 'data-pick="helper"' }, { icon: 'camera', title: 'Camera', value: CAMS[G.cam].name, attrs: 'data-pick="cam"' },
+        { icon: 'cube', title: '3D', sub: gfx, html: UI.switchHtml(G.r3, '3D graphics', 'data-sw="r3"') }],
+      sound: [{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${au.volume}" data-vol aria-label="Volume">` },
         { icon: 'mix', title: 'Sound', html: UI.switchHtml(snd, 'Sound', 'data-sw="sound"') }, { icon: 'music', title: 'Music', html: UI.switchHtml(au.music, 'Music', 'data-aud="music"') },
-        { icon: 'voice', title: 'Calls', html: UI.switchHtml(au.calls, "The umpire's calls", 'data-aud="calls"') }])
-      + '<p class="mms-sect">Access</p>' + UI.rows([acc('motion', 'Reduce motion', 'motion'), acc('text', 'Larger text', 'text'), acc('contrast', 'High-contrast HUD', 'contrast')])
-      + UI.rows([{ icon: 'help', title: 'How to play', attrs: 'data-go="howto"' }, { icon: 'lab', title: 'Rally Lab', attrs: 'data-go="lab"' }, conn && !conn.noApi ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, conn && !conn.noApi ? UI.clubsRow(conn) : null, { icon: 'report', title: 'Report a problem', value: 'Copy details', attrs: 'data-fb' }])
-      + UI.foot([CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : '']);
+        { icon: 'voice', title: 'Calls', html: UI.switchHtml(au.calls, "The umpire's calls", 'data-aud="calls"') }],
+      lab: { title: 'Rally Lab', onClick: () => { location.href = 'lab.html'; } },
+      onHowto: () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }, // Back returns to You, and You keeps its own way back (the pause)
+      onAccess: () => readAccess(), onChange: () => refill(fillYou),
+      feedback: () => { const R3b = window.SmashR3, p = R3b && R3b.perf; return { screen: G.ret === 'pause' ? 'settings in a match' : 'settings', device: { renderer: G.r3 ? (R3b && R3b.failed ? '2d (3d failed)' : '3d') : '2d', fps: p ? p.fps : null } }; },
+      details: async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
+        return [`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT); } });
     body.querySelector('[data-pick="helper"]').onclick = () => UI.picker({ title: 'Helper', value: G.sel.guides || 'auto', onPick: v => { G.sel.guides = v === 'auto' ? '' : v; store('sm_guides', G.sel.guides); refill(fillYou); },
       items: HELPERS.map(([k, t, d, b]) => ({ id: k || 'auto', title: t, meta: b, desc: d })) });
     body.querySelector('[data-pick="cam"]').onclick = () => UI.picker({ title: 'Camera', value: String(G.cam), onPick: v => { G.cam = +v; store('sm_cam', v); refill(fillYou); },
@@ -293,17 +304,8 @@
     body.querySelectorAll('[data-aud]').forEach(b => b.onclick = () => { const k = b.dataset.aud; if (G.audio && G.audio.set) { G.audio.unlock(); G.audio.set({ [k]: !au[k] }); } refill(fillYou); });
     const vol = body.querySelector('[data-vol]'); if (vol) { vol.oninput = () => { if (G.audio && G.audio.set) G.audio.set({ volume: +vol.value }); }; vol.onchange = () => { if (G.audio && G.audio.strike) { G.audio.unlock(); G.audio.strike(30, true, false, 'drive'); } }; } // a hit at the new level
     body.querySelector('[data-sw="r3"]').onclick = () => { G.r3 = !G.r3; store('sm_r3', G.r3 ? '1' : '0'); if (G.r3 && window.SmashLoad3D) window.SmashLoad3D(); refill(fillYou); };
-    body.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const k = b.dataset.acc; ACC.set(null, k, !G.a11y[ACCESS_ON[k]]); readAccess(); refill(fillYou); });
-    body.querySelector('[data-go="howto"]').onclick = () => { G.youRet = G.ret; G.ret = 'you'; showScreen('howto'); }; // Back returns to You, and You keeps its own way back (the pause)
-    body.querySelector('[data-go="lab"]').onclick = () => { location.href = 'lab.html'; };
-    const me = body.querySelector('[data-go="me"]'); if (me) me.onclick = () => UI.account(conn, { onChange: () => refill(fillYou) });
-    const cl = body.querySelector('[data-clubs]'); if (cl) cl.onclick = () => UI.clubPicker(conn, { sport: 'tennis', onClose: () => refill(fillYou) }); // the open clubs (CLUBS.md)
-    buildStamp().then(v => { const el = body.querySelector('.mms-foot p'); if (el) el.textContent = v; });
-    body.querySelector('[data-fb]').onclick = async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
-      UI.copy([`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT), 'Copied. Paste it into your report.'); };
+    buildStamp().then(v => { const el = body.querySelector('.mms-foot p:not(.mms-publisher)'); if (el) el.textContent = v; }); // the build line, never the publisher line
   }
-  // the three access rows: presentation only, never the rules (the core MMStudios.access)
-  const ACCESS_ON = { motion: 'reduceMotion', text: 'largeText', contrast: 'highContrast' };
 
   // the build stamp: the client version, plus the deploy commit that tools/build_playtest.sh stamps into sw.js
   let stamp = null;
@@ -316,28 +318,23 @@
     serve: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M16 84H124"/><path class="mms-draw mms-draw--hot" d="M56 80V14"/><circle cx="56" cy="12" r="5" fill="#F2EBE8"/><path class="mms-draw mms-draw--mid mms-draw--dash" d="M58 26Q92 18 116 82"/><circle class="mms-draw--fill" cx="116" cy="84" r="3"/></svg>',
     split: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M16 80H124"/><ellipse class="mms-draw mms-draw--mid" cx="56" cy="72" rx="9" ry="5"/><ellipse class="mms-draw mms-draw--mid" cx="84" cy="72" rx="9" ry="5"/><path class="mms-draw mms-draw--hot" d="M48 54Q70 30 92 54"/><text class="mms-draw-t" x="52" y="22">As they hit</text></svg>',
     dive: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M16 80H124"/><circle cx="38" cy="58" r="8" fill="rgba(242,235,232,.3)"/><path class="mms-draw mms-draw--hot mms-draw--dash" d="M50 58H104"/><path class="mms-draw mms-draw--hot" d="M98 52l6 6-6 6"/><circle cx="116" cy="58" r="5" fill="#F2EBE8"/><text class="mms-draw-t" x="52" y="40">Tap tap</text></svg>' };
-  function fillHowto() {
-    const mode = G.helpMode || (G.touch ? 'touch' : 'keys'), t = mode === 'touch', m = $('howMount');
-    m.innerHTML = '';
-    m.append(UI.appbar({ title: 'How to play', onBack: goBack, right: seg('help', [['touch', 'Touch'], ['keys', 'Desktop']], mode, 'Controls', 'mms-tabs--sm') }));
-    m.insertAdjacentHTML('beforeend', UI.howCards([
+  function fillHowto() { // the core How to play layout (the same in Sixes): the header, Touch or Desktop, the cards, then the keys and the first match
+    UI.howto($('howMount'), { mode: G.helpMode || (G.touch ? 'touch' : 'keys'), onMode: v => { G.helpMode = v; }, onBack: goBack, cards: mode => { const t = mode === 'touch'; return [
       { svg: HOW.swing, title: t ? 'Swipe to swing' : 'Drag to swing', text: 'Direction aims. Length is pace. Let go to hit.' },
       { svg: HOW.shape, title: 'Shape the end', text: `${t ? 'Swipe' : 'Drag'} up, then whip for topspin, stop for flat, or curl down for slice. Short with a curl: a drop shot.` },
       { svg: HOW.pad, title: t ? 'Thumb pad' : 'W A S D', text: 'Move, then set your feet before the bounce.' },
       { svg: HOW.serve, title: 'Serve', text: t ? 'Tap to toss. Swipe at the top.' : 'Space to toss. Drag at the top.' },
       { svg: HOW.pad, title: 'Volley', text: t ? 'Push the pad toward the net and keep it there. Scout takes the ball before it bounces.' : 'Hold W to move in, and keep holding. Scout takes the ball before it bounces.' },
       { svg: HOW.split, title: 'Split step', text: 'Be still as they hit.' },
-      { svg: HOW.dive, title: 'Dive', text: t ? 'Double-tap the pad toward the ball.' : 'Double-tap a key toward the ball.' }])
-      + (t ? '' : `<div class="mms-rows sm-keyrows"><div class="mms-keys" style="padding:14px">
+      { svg: HOW.dive, title: 'Dive', text: t ? 'Double-tap the pad toward the ball.' : 'Double-tap a key toward the ball.' }]; },
+      after: (box, mode) => { box.innerHTML = (mode === 'touch' ? '' : `<div class="mms-rows sm-keyrows"><div class="mms-keys" style="padding:14px">
           <span><span class="mms-key">J</span><span class="mms-key">O</span><span class="mms-key">I</span></span><span>Topspin, heavy, flat</span>
           <span><span class="mms-key">K</span><span class="mms-key">L</span><span class="mms-key">U</span></span><span>Slice, lob, drop</span>
           <span><span class="mms-key">&larr;</span><span class="mms-key">&rarr;</span></span><span>Aim a key swing</span>
           <span><span class="mms-key">C</span><span class="mms-key">M</span><span class="mms-key">Esc</span></span><span>Camera, sound, pause</span>
-          <span><span class="mms-key">Z</span></span><span>Slow motion (not ranked)</span></div></div>`)
-      + '<div data-tut></div>');
-    TUT.fillHelp(m.querySelector('[data-tut]'), esc);
-    m.querySelectorAll('[data-help]').forEach(b => b.onclick = () => { G.helpMode = b.dataset.help; refill(fillHowto); });
-    rove(m);
+          <span><span class="mms-key">Z</span></span><span>Slow motion (not ranked)</span></div></div>`) + '<div data-tut></div>';
+        TUT.fillHelp(box.querySelector('[data-tut]'), esc); rove(box); } });
+    rove($('howMount'));
   }
   function toast(t, ms) { UI.toast(t, ms || 1800); }
 
@@ -368,11 +365,48 @@
     awards(PROG.check('match', Object.assign(m, progCtx())), quiet);
     if (ranked()) awards(PROG.check('daily', progCtx()), quiet);
     const stop = G.cur.tour && tourStop(G.cur.tour);
+    const E = G.cur.event;
+    if (E) { const g = MMG.get('smash'), er = { won: m.won, margin: m.ptsFor - m.ptsAgainst, stats: rec.stats, scoreText: m.score }, x = PR.eventOver(PROG, E, g.eventRank(er), m.won);
+      G.eventRes = Object.assign({ e: E, summary: g.eventSummary(er) }, x); awards(x.list, quiet); if (x.best) store('sm_event_best', JSON.stringify({ week: E.week, summary: G.eventRes.summary })); }
     if (stop) { const r = PROG.recordStop(stop.id, PR.stopResult(stop, m)); G.tourRes = Object.assign({ stop, m, season: PROG.season() }, r);
       awards(PROG.check('stop', Object.assign({ champion: r.champion, season: PROG.season() }, progCtx())), quiet); }
   }
   // a tour match is a normal match with the stop's opponent, court and format, and the player's own kit and helper
   function startTour(stop) { startMatch({ mode: 'match', opp: stop.opp, surface: stop.surface, format: PR.formatFor(stop, PROG.season()), tour: stop.id }); }
+  // ---------- the weekly event (core/games.js events, DEPTH.md): one challenge a week, as often as you like; the best result counts ----------
+  const eventBestText = E => { if (!PR.eventBest(PROG, E)) return ''; try { const b = JSON.parse(store('sm_event_best') || 'null'); return b && b.week === E.week ? b.summary : 'Played'; } catch (e) { return 'Played'; } };
+  const daysLeft = E => Math.max(0, Math.round((Date.parse(E.ends) - Date.parse(today())) / 864e5));
+  const eventValue = E => eventBestText(E) || (daysLeft(E) ? `${plural(daysLeft(E) + 1, 'day')} left` : 'Last day');
+  function startEvent(E) { startMatch({ mode: 'match', opp: E.opp, surface: E.surface, format: E.format, start: E.start, event: E }); }
+  function eventSheet(E) {
+    const o = C.opponents[E.opp], U = PR.UNLOCKS.find(u => u.id === E.reward), have = U && PROG.unlocked(U.id);
+    UI.sheet({ title: E.name, body: (b, close) => {
+      b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">This week${DOT}${daysLeft(E) ? plural(daysLeft(E) + 1, 'day') + ' left' : 'last day'}</p>
+        ${castLine(o) ? `<p class="sm-cast">\u201C${esc(castLine(o))}\u201D</p>` : ''}
+        ${UI.rows([{ icon: 'you', title: o.name, value: seedOf(E.opp) }, { icon: 'court', title: surfName(E.surface) }, { icon: 'flag', title: fmtName(E.format), value: E.start ? `From ${E.start.join('-')} down` : '' },
+          { icon: 'star', title: 'Your best', value: eventBestText(E) || 'Not played' }, U ? { icon: 'trophy', title: U.name, value: have ? 'Yours' : 'Win it' } : null])}
+        <button class="mms-cta" data-go>${UI.icon('play')}Walk on court</button>`;
+      b.querySelector('[data-go]').onclick = () => { close('nav'); startEvent(E); };
+    } });
+  }
+  // an event attempt: the verdict, the scorebug, the week's best, the reward when it is new. Play again is the one orange action
+  function showEventResult(r) {
+    const X = G.eventRes, E = X.e, U = PR.UNLOCKS.find(u => u.id === E.reward);
+    const line = X.best ? (X.prev ? 'A new best this week.' : 'Your first go this week.') : `Your best this week: ${eventBestText(E)}.`;
+    $('resultMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
+      <div class="mms-res__hd"><p class="mms-kicker">This week${DOT}${esc(E.name)}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
+      <section aria-live="polite" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${r.won ? 'Won' : 'Lost'}</h1><div data-panel></div>
+        <p class="mms-sr">Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.</p>
+        <p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(line)}${U && !PROG.unlocked(U.id) ? ` Win it to keep ${esc(U.name)}.` : ''}</p></section>
+      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}Play again</button>
+        <div class="mms-duo">${UI.qb('Practice', 'practice', 'data-setup')}${UI.qb('Stats', 'boards', 'data-stats')}</div></div></div>`;
+    const col = $('resultMount').firstElementChild; col.querySelector('[data-panel]').append(scorePanel(r)); earnedRows(col);
+    col.querySelector('[data-again]').onclick = () => startEvent(E);
+    col.querySelector('[data-setup]').onclick = () => { toTitle(); showScreen('practice'); };
+    col.querySelector('[data-home]').onclick = () => toTitle();
+    col.querySelector('[data-stats]').onclick = () => { toTitle(); showScreen('stats'); };
+    showScreen('result'); col.querySelector('[data-again]').focus({ preventScroll: true });
+  }
   const tourHelper = stop => G.sel.guides || C.tiers[C.opponents[stop.opp].tier].guides; // what the match plays at (dailyRec kit.guides)
   // a stop's three stars as rows: win it, its goal, win it at Light or Off (with the helper it would play at now)
   const star1 = on => `<span class="mms-stars" role="img" aria-label="${on ? 'Earned' : 'Not earned yet'}"><i class="${on ? 'on' : ''}"></i></span>`;
@@ -418,27 +452,31 @@
   function hashStr(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
   // today's daily: the store decides ranked (the first attempt that starts) or practice
   async function startDaily() {
-    const T = MMG.today('smash'), { ranked: isRanked } = await mstore.start(T.key);
-    startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: C.daily.format, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked } });
-    if (!isRanked) G.banner = { t: performance.now(), text: 'Practice replay' };
+    // a challenge taken from an earlier day (SOCIAL.md) is answered with a practice round of that day; it never touches today's go
+    const ch = conn.social.activeChallenge('smash'), past = ch && ch.day < today() ? ch.day : null;
+    const T = MMG.today('smash', past || undefined), { ranked: isRanked } = past ? { ranked: false } : await mstore.start(T.key);
+    startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: T.rule.format, start: T.rule.start, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked } }); // the day's rule
+    if (!isRanked) G.banner = { t: performance.now(), text: past ? 'Challenge round' : 'Practice replay' };
   }
   function startMatch(o) {
     o = o || { mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format };
     G.attract = false; clearTimeout(G.resultT); clearTimeout(G.drillT); G.ret = null;
-    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null, tour: o.tour || null };
+    G.cur = { mode: o.mode, opp: o.opp || G.sel.opp, surface: o.surface || G.sel.surface, format: o.format || G.sel.format, drill: o.drill || '', daily: o.daily || null, tour: o.tour || null, event: o.event || null, start: o.start || null };
     G.guided = o.mode === 'guided'; if (!G.guided) TUT.stop();
     G.practice = o.mode === 'practice' || (G.guided && !!o.practice);
     G.inputs = []; if (ranked()) { G.slow = false; G.demo = false; G.debug = false; }
     G.drillId = G.practice && C.drills[G.cur.drill] ? G.cur.drill : null; G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false;
     if (G.drillId) { COACH.begin(G.drillId, true, performance.now()); announce(`${drillName(G.drillId)}. ${coachWords()} ${G.touch ? 'Tap' : 'Press Space'} to start.`); } else COACH.end();
-    G.baseSeed = G.cur.daily ? G.cur.daily.seed : (C.seed + hashStr(G.cur.opp + G.cur.surface)) >>> 0;
-    G.match = G.guided ? (o.scored ? Sc.newMatch(C.formats[G.cur.format], 0) : null) : G.practice ? null : Sc.newMatch(C.formats[G.cur.format], G.cur.daily ? G.cur.daily.firstServer : G.baseSeed & 1);
-    G.resultShown = false; G.awards = []; G.tourRes = null;
+    const CH = G.cur.daily || G.cur.event; // a daily or a weekly event: its own seeds and first server, the same for every player (api/_lib/replay/smash.js)
+    G.baseSeed = CH ? CH.seed : (C.seed + hashStr(G.cur.opp + G.cur.surface)) >>> 0;
+    G.match = G.guided ? (o.scored ? Sc.newMatch(C.formats[G.cur.format], 0) : null) : G.practice ? null : Sc.newMatch(C.formats[G.cur.format], CH ? CH.firstServer : G.baseSeed & 1);
+    if (G.match && !G.guided && o.start) G.match.points = [...o.start]; // a comeback starts from its score; the point log holds only the points played
+    G.resultShown = false; G.awards = []; G.tourRes = null; G.eventRes = null; G.matchPB = null; G.drillPB = null;
     G.track = G.match && !G.guided ? PR.track() : null; // the facts for the achievements and the tour goal (progress.js); read only
     G.pointNo = 0; G.tally = Stats.tally(); G.stats = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 }, practice: { n: 0, good: 0, streak: 0, best: 0 } };
     G.marks = []; G.over = false; G.ends = 0; G.orbit = 0; G.endsAnim = null; G.pendingEnds = false;
     if (G.audio) { G.audio.venue(G.cur.surface, !G.practice); if (G.practice) G.audio.quiet(); } // the venue's crowd and umpire; practice has empty stands
-    newPoint(); hideMenu();
+    tmStart(); newPoint(); hideMenu();
   }
   function newPoint() {
     const M = G.match;
@@ -462,7 +500,8 @@
       const D = G.drill, good = R.winner === 'H'; D.n++; if (good) D.ok++; D.results.push(good);
       const rv = COACH.review(S, D.n, tw); // the comparison card for this ball, and its one change
       announce(`Ball ${D.n} of ${C.drillBalls}: ${good ? 'good' : 'missed'}. ${D.ok} good.${rv ? ' ' + rv.fix : ''}`);
-      if (D.n >= C.drillBalls) { G.drillDone = true; const b = drillBest(); if (b[G.drillId] == null || D.ok > b[G.drillId]) { b[G.drillId] = D.ok; store('sm_drill_best', JSON.stringify(b)); }
+      if (D.n >= C.drillBalls) { G.drillDone = true; if (TM) TM.playEnd('done', { good: D.ok, balls: D.n }); const b = drillBest(); if (b[G.drillId] == null || D.ok > b[G.drillId]) { b[G.drillId] = D.ok; store('sm_drill_best', JSON.stringify(b)); }
+        if (BESTS && progOn()) G.drillPB = BESTS.record('drill:' + G.drillId, drillSpec(G.drillId), D.ok, { meta: `${D.ok} of ${C.drillBalls}` }); // the drill's best for this feed, rule and helper
         if (progOn()) awards(PROG.check('drill', progCtx())); // drill stars: Machine whisperer and the volley salute
         clearTimeout(G.drillT); G.drillT = setTimeout(showDrillResult, 1100); }
       return;
@@ -522,6 +561,8 @@
       G.charge = null;
     }
   });
+  // the touch stream (core/mm-studios-input.js); without it, one point per event on the handler's clock as before
+  const MI = window.MMStudiosInput || { evTime: () => performance.now(), upTime: () => performance.now(), append: (pts, e, map) => { const t = performance.now(); pts.push(map(e, t)); if (pts.length > 60) pts.shift(); return t; } };
   cv.addEventListener('pointerdown', e => {
     if (G.audio) G.audio.unlock();
     if (e.pointerType === 'touch' && !G.touch) { G.touch = true; TP.enabled = true; document.body.classList.add('touch'); }
@@ -530,9 +571,11 @@
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not capturable (synthetic or already gone): carry on */ }
     if (e.pointerType === 'touch' && TP.id == null && TP.zone(e.clientX, e.clientY, vw(), vh())) { TP.start(e); return; } // left thumb: the pad
     if (G.drag) return; // one swing at a time
-    G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pts: [[performance.now(), e.clientX, e.clientY]] };
+    G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pts: [[MI.evTime(e), e.clientX, e.clientY]] };
   });
-  cv.addEventListener('pointermove', e => { if (e.pointerId === TP.id) { TP.move(e); return; } if (!G.drag || G.drag.id !== e.pointerId) return; G.drag.x = e.clientX; G.drag.y = e.clientY; G.drag.pts.push([performance.now(), e.clientX, e.clientY]); if (G.drag.pts.length > 60) G.drag.pts.shift(); });
+  // every touch sample between frames, each with its own time (core/mm-studios-input.js; phones deliver touch in bursts), kept for 1 s
+  cv.addEventListener('pointermove', e => { if (e.pointerId === TP.id) { TP.move(e); return; } if (!G.drag || G.drag.id !== e.pointerId) return;
+    MI.append(G.drag.pts, e, (c, t) => [t, c.clientX, c.clientY], { keepMs: 1000 }); const L = G.drag.pts[G.drag.pts.length - 1]; G.drag.x = L[1]; G.drag.y = L[2]; });
   cv.addEventListener('pointercancel', e => { if (e.pointerId === TP.id) TP.end(e); else if (G.drag && G.drag.id === e.pointerId) G.drag = null; });
   // swing shape from the drag (coach.js holds the grammar): whip the end up = topspin (harder whip, more spin), stop before release = flat,
   // hook back down at the end = slice (short + hook = drop shot), drag toward yourself = lob. Shift forces slice, Alt flat.
@@ -555,7 +598,7 @@
     if (isServe) {
       if (len < 12 * sc) { push({ type: 'swing', ax: 0, power: 0.3, kind: 'flat' }); return; }
       const ang = Math.atan2(dx, -dy), ax = Math.max(-1, Math.min(1, ang / (45 * Math.PI / 180))), power = Math.max(0.15, Math.min(1, len / (230 * sc)));
-      const now = performance.now(), recent = D.pts.filter(p => p[0] >= now - 80), flick = recent.length > 1 && recent[0][2] - recent[recent.length - 1][2] > 22 * sc && dy < 0;
+      const now = MI.upTime(D.pts, e), recent = D.pts.filter(p => p[0] >= now - 80), flick = recent.length > 1 && recent[0][2] - recent[recent.length - 1][2] > 22 * sc && dy < 0;
       push({ type: 'swing', ax, power, kind: G.shift ? 'slice' : flick ? 'kick' : 'flat' }); COACH.noteSwipe(D, window.SmashCoach.serveShape(D, sc, G.shift), sc, true); return;
     }
     const sh = dragShape(D, G.shift, e.altKey);
@@ -568,6 +611,7 @@
     return { key: G.cur.daily ? G.cur.daily.key : today(), no: G.cur.daily ? G.cur.daily.no : 0, opp: G.cur.opp, oppName: oppName(), surface: G.cur.surface, surfaceLabel: C.surfaces[G.cur.surface].label,
       won: M.winner === 0, score: tb ? [...M.points] : [M.setsWon[0], M.setsWon[1]], log: [...M.log], sets: M.sets.map(x => x.join('-')), helper: G.S.guides.label, racquet: G.S.kit.name, strings: `${G.S.kit.stringsName} ${G.S.kit.tension} lb`,
       kit: { racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, guides: G.sel.guides || (G.cur.mode === 'daily' ? DAILY_HELPER : C.tiers[C.opponents[G.cur.opp].tier].guides) }, // the ids the server replay uses (names can change)
+      ...(G.cur.event ? { event: G.cur.event.week } : {}), // a weekly event attempt: its week (the replay uses the week's event)
       stats: { winners: st.H.winners, errors: st.H.errors, aces: st.H.aces, df: st.H.df } };
   }
   // the match is over: save a ranked daily with its input log, then show the result card
@@ -575,10 +619,15 @@
     const rec = dailyRec(), M = G.match; G.lastRec = rec;
     if (G.audio) G.audio.matchEnd(G.match.winner === 0);
     if (ranked()) mstore.save(rec, { inputs: G.inputs, clientVersion: CLIENT });
+    else if (G.cur.mode === 'daily' && G.cur.daily) mstore.reply(rec, { inputs: G.inputs }); // a practice round: the reply to a challenge taken for that day, if any
+    if (TM) TM.playEnd(rec.won ? 'won' : 'lost', { score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '), points_won: M.log.filter(x => x === 0).length, points_lost: M.log.filter(x => x === 1).length });
     Stats.add(store, Stats.entry({ at: today(), mode: G.cur.mode === 'daily' ? (ranked() ? 'daily' : 'replay') : 'match', no: rec.no, opp: G.cur.opp, oppName: rec.oppName, tier: C.opponents[G.cur.opp].tier,
       surface: G.cur.surface, format: G.cur.format, won: rec.won, score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '), pts: [M.log.filter(x => x === 0).length, M.log.filter(x => x === 1).length],
       st: G.stats.H, os: G.stats.O, tally: G.tally, helper: rec.helper })); // the match log on this device (stats.js)
     if (G.track && progOn()) progMatchOver(rec);
+    if (BESTS && G.track && progOn()) { const g = MMG.get('smash'), sc = M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '); // the best against this opponent, on this court, format and helper
+      G.matchPB = BESTS.record('vs:' + G.cur.opp, matchSpec(rec, M), g.eventRank({ won: rec.won, margin: M.log.filter(x => x === 0).length * 2 - M.log.length, stats: rec.stats }),
+        { practice: !!(G.cur.daily && G.cur.daily.practice), meta: `${rec.won ? 'Won' : 'Lost'} ${sc}` }); }
     clearTimeout(G.resultT); G.resultT = setTimeout(() => showResult(), 1700);
   }
   // the score panel under the result headline: the scorebug at full size (sets dim, the final score on the cream cell for the
@@ -589,6 +638,7 @@
     const bug = UI.bigbug([{ name: 'Scout', scout: true, sets: done(0), cell: fin(0), on: r.won }, { name: opp, sets: done(1), cell: fin(1), on: !r.won }],
       { label: `Scout ${tb ? r.score.join('-') : r.sets.join(', ')} ${r.oppName}` });
     const el = UI.el('<div style="display:flex;flex-direction:column;gap:12px"></div>');
+    if (G.matchPB && G.matchPB.status === 'best') el.append(UI.el(`<p class="mms-kicker" style="color:var(--mms-ink-2);display:flex;gap:8px;align-items:center">${MMStudiosBests.chip(G.matchPB)}<span>Your best against ${esc(opp)} here</span></p>`)); // beat the old best (DEPTH.md section 8)
     el.append(bug, UI.el(`<div class="mms-dots" aria-hidden="true">${r.log.slice(-40).map(x => `<i class="${x === 0 ? 'on' : ''}"></i>`).join('')}</div>`),
       UI.el(`<p class="mms-kicker" style="color:var(--mms-ink-2)">${[plural(st.winners, 'winner'), plural(st.errors, 'error'), plural(st.aces, 'ace'), plural(st.df, 'double fault')].join(DOT)}</p>`));
     return el;
@@ -600,30 +650,26 @@
     G.paused = true; G.resultShown = true;
     if (G.cur.mode === 'daily') return showDailyResult(r);
     if (G.tourRes) return showTourResult(r);
-    $('resultMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
-      <div class="mms-res__hd"><p class="mms-kicker">${esc(fmtName(G.cur.format))}${DOT}${esc(surfName(r.surface))}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
-      <section aria-live="polite" style="display:flex;flex-direction:column;gap:12px"><h1 class="mms-res__h" tabindex="-1">${r.won ? 'Won' : 'Lost'}</h1><div data-panel></div>
-        <p class="mms-sr">Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.</p>
-        <div class="mms-res__meta"><span class="mms-kicker">Helper ${esc(r.helper)}</span><span class="mms-kicker">${esc(r.racquet)}</span></div></section>
-      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}Play again</button>
-        <div class="mms-duo">${UI.qb('New match', 'practice', 'data-setup')}${UI.qb('Stats', 'boards', 'data-stats')}</div></div></div>`;
-    const col = $('resultMount').firstElementChild; col.querySelector('[data-panel]').append(scorePanel(r)); earnedRows(col);
-    col.querySelector('[data-again]').onclick = () => startMatch({ ...G.cur });
-    col.querySelector('[data-setup]').onclick = () => { toTitle(); showScreen('practice'); };
-    col.querySelector('[data-home]').onclick = () => toTitle();
-    col.querySelector('[data-stats]').onclick = () => { toTitle(); showScreen('stats'); };
+    if (G.eventRes) return showEventResult(r);
+    const W = UI.WORDS, cur = { ...G.cur }; // the core result card, the same as a Sixes innings: Play again, then Practice and Stats
+    const col = UI.resultCard($('resultMount'), { game: 'smash', kicker: `${fmtName(G.cur.format)}${DOT}${surfName(r.surface)}`, head: r.won ? 'Won' : 'Lost', panel: scorePanel(r),
+      sr: `Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.`, meta: [`${W.helper} ${r.helper}`, r.racquet],
+      cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => startMatch(cur) },
+      quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-setup', onClick: () => { toTitle(); showScreen('practice'); } }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => { toTitle(); showScreen('stats'); } }],
+      onHome: () => toTitle() }).el;
+    earnedRows(col);
     showScreen('result'); col.querySelector('[data-again]').focus({ preventScroll: true });
   }
   // the daily: the MM Studios result card (percentile line, streaks, share) with the scorebug as its score panel
   function showDailyResult(r) {
     showScreen('mresult');
-    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `Helper ${r.helper}`, head: r.won ? 'Won' : 'Lost',
+    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.WORDS.helper} ${r.helper}`, head: r.won ? 'Won' : 'Lost',
       panel: p => p.append(scorePanel(r)),
       onBoard: () => { toTitle(); showScreen('board'); }, onAgain: () => startDaily(), onHome: () => toTitle() });
     earnedRows($('mresultMount').firstElementChild); // a ranked daily's awards waited for this card
   }
   // new achievements and unlocks from this match, under the actions, so the one orange action stays in view
-  function earnedRows(col) { const n = UI.earned(G.awards, { label: 'New from this match' }); if (n && col) col.querySelector('.mms-res__acts').after(n); }
+  function earnedRows(col) { const n = UI.earned(G.awards, { label: 'New from this match' }); if (n && col) col.querySelector('.mms-res__acts').after(n); if (TM) TM.resultLink(col, { screen: G.cur.mode === 'daily' ? 'daily result' : 'match result' }); }
   // a tour stop: the verdict, the scorebug, the three stars, and the next stop (or the stop again) as the one orange action
   function showTourResult(r) {
     const T = G.tourRes, stop = T.stop, nx = PROG.next(), go = T.champion ? 'locker' : r.won && nx ? 'next' : 'again';
@@ -651,13 +697,13 @@
     $('drillMount').innerHTML = `<div class="mms mms-col mms-res" data-game="smash">
       <div class="mms-res__hd"><p class="mms-kicker">Drill${DOT}${esc(drillName(id))}</p><button class="mms-x" data-home aria-label="Menu">${UI.icon('close')}</button></div>
       <section aria-live="polite" style="display:flex;flex-direction:column;gap:14px;align-items:flex-start"><h1 class="mms-res__h" tabindex="-1">${dr.ok} of ${C.drillBalls}</h1>
-        ${stars(n, true)}
+        ${G.drillPB && G.drillPB.status === 'best' ? MMStudiosBests.chip(G.drillPB) : ''}${stars(n, true)}
         <div class="sm-balls" role="img" aria-label="Ball by ball: ${dr.results.map(g => (g ? 'good' : 'missed')).join(', ')}">${dr.results.map(g => `<i class="${g ? 'ok' : ''}"></i>`).join('')}</div>
         <p class="mms-kicker" style="color:var(--mms-ink-2)">${n === 3 ? 'Three stars' : `${need} for ${n ? 'the next star' : 'a star'}`}${DOT}Best ${best}</p></section>
-      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}Go again</button>
+      <div class="mms-res__acts"><button class="mms-cta" data-again>${UI.icon('again')}${UI.WORDS.again}</button>
         <div class="mms-duo">${UI.qb(drillName(nextId), 'next', 'data-next')}${UI.qb('All drills', 'practice', 'data-all')}</div></div></div>`;
     const col = $('drillMount').firstElementChild;
-    col.querySelector('[data-again]').onclick = () => againDrill();
+    col.querySelector('[data-again]').onclick = () => againDrill(); if (TM) TM.resultLink(col, { screen: 'drill result' });
     col.querySelector('[data-next]').onclick = () => startMatch({ mode: 'practice', drill: nextId });
     col.querySelector('[data-next]').setAttribute('aria-label', 'Next drill: ' + C.drills[nextId].label);
     col.querySelector('[data-all]').onclick = () => { toTitle(); showScreen('practice'); };
@@ -670,16 +716,22 @@
     const old = G.S; newPoint();
     if (G.pendingEnds) { G.pendingEnds = false; G.endsAnim = { t0: performance.now(), dur: 2800, H0: { x: old.pl.H.x, y: old.pl.H.y }, O0: { x: old.pl.O.x, y: old.pl.O.y } }; if (G.audio) G.audio.crowd(0.35); }
   }
-  function restartDrill() { G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false; G.pointNo = 0; COACH.begin(G.drillId, false); newPoint(); }
+  function restartDrill() { G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false; G.pointNo = 0; COACH.begin(G.drillId, false); tmStart(); newPoint(); }
 
   // ---------- camera ----------
   const CAMS = [
-    { name: 'Broadcast', pos: () => Cam.broadcast(K).pos, tgt: () => Cam.broadcast(K).tgt, fov: Cam.broadcast(K).fov }, // camera.js: the guided match tests its layout on this view
-    { name: 'Follow', pos: () => { const H = G.S.pl.H; return [H.x * (G.camAsp < 1 ? 0.85 : 0.55), H.y - 6.5, 3.4]; }, /* a tall screen follows him across more (he left its narrow frame in 28 percent of a rally) */ tgt: () => { const H = G.S.pl.H; return [H.x * 0.25, H.y + 15, 0.4]; }, fov: 58 },
+    { name: 'Broadcast', pos: () => Cam.broadcast(K).pos, tgt: () => { const t = Cam.broadcast(K).tgt.slice(), n = nearShift(); t[0] += n[0]; t[1] -= n[1]; return t; }, fov: Cam.broadcast(K).fov }, /* camera.js: the guided match tests its layout on this view; it tilts down only while the near player is deep (deepNear) */
+    { name: 'Follow', pos: () => { const H = G.S.pl.H; return [H.x * (G.camAsp < 1 ? 0.85 : 0.55), H.y - 6.5, 3.4]; }, /* a tall screen follows him across more (he left its narrow frame in 28 percent of a rally) */ tgt: () => { const H = G.S.pl.H; return [H.x * (G.camAsp < 1 ? 0.6 : 0.25), H.y + 15, 0.4]; }, fov: 58 },
     { name: 'Low', pos: () => [0, -K.L - 11.5, 2.9], tgt: () => [0, 5, 0.9], fov: 58 }, // 6 m further back: Scout was out of frame in 40 percent of a rally (56 in a lob) behind his baseline
     { name: 'Side', pos: () => [31, 0, 7.5], tgt: () => [0, 0, 0.6], fov: 46 }, // further out: a player deep behind a baseline on the near side left the frame
     { name: 'Top', pos: () => [0, -0.01, 44], tgt: () => [0, 0, 0], fov: 52, up: [0, 1, 0] } // wider: players behind the baselines were out of frame in 27 percent of a rally
   ];
+  // nearShift: the near player more than 1 m behind his baseline (a clay moonballer stands 6 m back): the Broadcast view aims 1.5 m nearer per metre, eased
+  // over 0.6 s, so his feet stay in frame (camera QA 2026-10-29: Scout was out of frame in 40 percent of a clay rally)
+  // and on a tall screen (about 50 deg across) a near player more than 4 m wide: the aim pans toward him (he chased a wide ball to 8 m)
+  function nearShift() { const S = G.S, now = performance.now(), b = G.bDeep || (G.bDeep = { v: 0, x: 0, t: now }), P = S ? (S.pl.H.y < S.pl.O.y ? S.pl.H : S.pl.O) : null;
+    const d = P ? 1.5 * Math.max(0, -P.y - K.L - 1) : 0, /* 6 m back: the aim 7.7 m nearer, 8 deg lower; the far player's head stays in frame */ x = P && G.camAsp < 1 ? Math.sign(P.x) * 1.6 * Math.max(0, Math.abs(P.x) - 4) : 0; /* 8 m wide: the aim 6.4 m across, a 12 deg pan; the far player stays in frame */
+    const e = Math.min(0.1, Math.max(0, now - b.t) / 1000); b.v += (d - b.v) * (1 - Math.exp(-e / 0.6)); b.x += (x - b.x) * (1 - Math.exp(-e / 0.35)); b.t = now; return [b.x, b.v]; } // the pan eases faster (0.35 s): a chase out wide lasts about a second
   let V = null;
   function setCam(W, H) {
     G.camAsp = W / H; const c = CAMS[G.cam], up = c.up || [0, 0, 1], th = G.orbit, ro = q => [q[0] * Math.cos(th) - q[1] * Math.sin(th), q[0] * Math.sin(th) + q[1] * Math.cos(th), q[2]];
@@ -1145,6 +1197,7 @@
   // ---------- frame ----------
   function frame(now) {
     requestAnimationFrame(frame);
+    if (TM && !G.firstFrame) { G.firstFrame = true; TM.firstFrame({ renderer: G.r3 ? '3d' : '2d' }); }
     const dpr = Math.min(2, devicePixelRatio || 1), W = vw(), H = vh();
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1167,7 +1220,7 @@
     if (S && !G.paused && !G.endsAnim && !wait3d && !COACH.holding()) { // the drill ghost holds the first feed (practice only)
       G.acc += dt * (G.slow ? 0.25 : 1); let n = 0;
       while (G.acc >= 1 / HZ && n < 48) {
-        while (G.queue.length) { const ev = G.queue.shift(); if (ranked()) G.inputs.push({ tick: S.tick, point: G.pointNo, ms: Math.round(performance.now()), ...ev }); Sim.input(S, ev); } // the input log for a later replay check
+        while (G.queue.length) { const ev = G.queue.shift(); if (ranked() || (G.cur.mode === 'daily' && G.cur.daily)) G.inputs.push({ tick: S.tick, point: G.pointNo, ms: Math.round(performance.now()), ...ev }); Sim.input(S, ev); } // the input log for a later replay check
         if (G.demo) for (const e of Sim.bot(S, { rand: G.botRand, noiseMs: 12 })) Sim.input(S, e);
         Sim.step(S); G.acc -= 1 / HZ; n++; if (G.drillId) COACH.watch(S);
         if (S.ball && S.tick % 3 === 0 && (S.phase === 'play' || S.phase === 'dead')) { G.trail.push([S.ball.x, S.ball.y, S.ball.z]); if (G.trail.length > 26) G.trail.shift(); }

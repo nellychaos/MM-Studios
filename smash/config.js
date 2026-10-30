@@ -24,14 +24,16 @@
     // ---- SURFACES (inspired-by, no real names) ----
     // e = vertical COR at the bounce, eSpeed = COR loss at 20 m/s impact, mu = sliding friction. Low mu = the ball skids (grass), high mu = it grips and kicks up (clay).
     // standBack = where players recover behind the baseline (m), deep = how far back they will go to let a ball drop (m behind the baseline),
-    // highRead = above this contact height the coach calls it a high ball, backExtra = how much further S (drop back) takes you
+    // highRead = above this contact height the coach calls it a high ball, backExtra = how much further S (drop back) takes you,
+    // keep = the share of the pace the court keeps at the bounce (physics.js; 1 when unset), blurb = the conditions in one line (the court picker, the Daily card).
+    // VENUE-AUDIT.md (2026-10-29): clay e 0.80 -> 0.84 and keep 0.88 (it played like the hard court: same rally pace, shorter rallies); New York e 0.78 -> 0.82, mu 0.58 -> 0.42 (it was the hard court exactly)
     surfaces: {
-      grass: { label: 'Grass', city: 'London SW19', e: 0.64, eSpeed: 0.06, mu: 0.30, move: 1.0, standBack: 0.3, deep: 2.2, highRead: 1.35, backExtra: 1.5, court: '#5f9a46', surround: '#4d8a3a', line: '#f4f1e8', blurb: 'Fast and low. Slice skids, the serve is king.' },
-      hard:  { label: 'Hard court', city: 'Melbourne', e: 0.78, eSpeed: 0.05, mu: 0.58, move: 1.0, standBack: 0.9, deep: 3.5, highRead: 1.45, backExtra: 1.5, court: '#3a6ea5', surround: '#2f7d55', line: '#f4f1e8', blurb: 'True bounce. Rewards the complete game.' },
-      clay:  { label: 'Clay', city: 'Paris', e: 0.80, eSpeed: 0.04, mu: 0.92, move: 0.93, standBack: 2.5, deep: 6.0, highRead: 1.8, backExtra: 0.5, court: '#b8653f', surround: '#a65a37', line: '#f4f1e8', blurb: 'Slow and high. Topspin kicks, rallies get long.' },
-      // venue3d.js venues on the same physics: New York plays exactly like hard; Stockholm is the indoor carpet (lower and faster than hard, more grip than grass)
-      nyc:   { label: 'Hard court', city: 'New York', e: 0.78, eSpeed: 0.05, mu: 0.58, move: 1.0, standBack: 0.9, deep: 3.5, highRead: 1.45, backExtra: 1.5, court: '#5c4d96', surround: '#3b6d6a', line: '#f4f1e8', blurb: 'Hot afternoon, roof open. True bounce, loud crowd.' },
-      carpet: { label: 'Carpet', city: 'Stockholm', e: 0.70, eSpeed: 0.05, mu: 0.40, move: 1.0, standBack: 0.5, deep: 2.6, highRead: 1.4, backExtra: 1.5, court: '#2f6f73', surround: '#2a3239', line: '#f4f1e8', blurb: 'Indoors, fast and low. No sun, no wind.' }
+      grass: { label: 'Grass', city: 'London SW19', e: 0.64, eSpeed: 0.06, mu: 0.30, move: 1.0, standBack: 0.3, deep: 2.2, highRead: 1.35, backExtra: 1.5, court: '#5f9a46', surround: '#4d8a3a', line: '#f4f1e8', blurb: 'Low and fast. Slice skids through.' },
+      hard:  { label: 'Hard court', city: 'Melbourne', e: 0.78, eSpeed: 0.05, mu: 0.58, move: 1.0, standBack: 0.9, deep: 3.5, highRead: 1.45, backExtra: 1.5, court: '#3a6ea5', surround: '#2f7d55', line: '#f4f1e8', blurb: 'True bounce at a medium pace.' },
+      clay:  { label: 'Clay', city: 'Paris', e: 0.84, eSpeed: 0.04, mu: 0.92, keep: 0.88, move: 0.93, standBack: 2.5, deep: 6.0, highRead: 1.8, backExtra: 0.5, court: '#b8653f', surround: '#a65a37', line: '#f4f1e8', blurb: 'Slow and high. Topspin kicks up.' },
+      // venue3d.js venues: New York is the lively hard court (a higher bounce than Melbourne, and slice and flat balls skid through); Stockholm is the indoor carpet (lower and faster than hard, more grip than grass)
+      nyc:   { label: 'Hard court', city: 'New York', e: 0.82, eSpeed: 0.05, mu: 0.42, move: 1.0, standBack: 0.9, deep: 3.5, highRead: 1.45, backExtra: 1.5, court: '#5c4d96', surround: '#3b6d6a', line: '#f4f1e8', blurb: 'Lively. A higher bounce, a quick skid.' },
+      carpet: { label: 'Carpet', city: 'Stockholm', e: 0.70, eSpeed: 0.05, mu: 0.40, move: 1.0, standBack: 0.5, deep: 2.6, highRead: 1.4, backExtra: 1.5, court: '#2f6f73', surround: '#2a3239', line: '#f4f1e8', blurb: 'Indoors, fast and low.' }
     },
     defaultSurface: 'hard',
     // ---- RACQUETS (inspired-by, strung specs). The physics lives in racquet.js. ----
@@ -135,7 +137,8 @@
     // coach: 'full' (reads the ball and tells you the pattern, then reviews your shot), 'hints' (names the ball), 'after' (reviews only), 'none'
     guides: {
       beginner:     { label: 'Coach', window: 1.6, kTiming: 0.5, sweet: 1.4, strokeSpread: 0.5, lowRisk: 0.4, moving: 0.5, wrongFoot: 0.4, path: true, ring: true, bounce: true, coach: 'full' },
-      intermediate: { label: 'Hints', window: 1.3, kTiming: 0.7, sweet: 1.2, strokeSpread: 0.75, lowRisk: 0.7, moving: 0.75, wrongFoot: 0.7, path: true, ring: true, bounce: true, coach: 'hints' },
+      // Hints is the Daily's default helper: halfway between Coach and Light, so a new player's first Daily is not a whitewash (DIFFICULTY.md, 2026-10-29: was window 1.3, kTiming 0.7, sweet 1.2, lowRisk 0.7, moving 0.75, wrongFoot 0.7)
+      intermediate: { label: 'Hints', window: 1.45, kTiming: 0.6, sweet: 1.3, strokeSpread: 0.75, lowRisk: 0.6, moving: 0.65, wrongFoot: 0.6, path: true, ring: true, bounce: true, coach: 'hints' },
       advanced:     { label: 'Light', window: 1.05, kTiming: 0.9, sweet: 1.05, strokeSpread: 1, lowRisk: 0.9, moving: 0.9, wrongFoot: 0.9, path: false, ring: false, bounce: true, coach: 'after' },
       elite:        { label: 'Off', window: 1.0, kTiming: 1.0, sweet: 1.0, strokeSpread: 1, lowRisk: 1, moving: 1, wrongFoot: 1, path: false, ring: false, bounce: false, coach: 'none' }
     },
@@ -146,6 +149,11 @@
     // look = the 3D model's fur and inner-ear colours (render3d.js recolours Scout's palette; clear of Scout's orange and the ball's yellow-green):
     // the feeder cool grey, Tim dusty taupe, Bjorn ice white, Martina lilac, Novak milk chocolate, Pete blue-grey, Steffi sandy blonde,
     // Andy slate, Lleyton silver grey
+    // Novak Jogovic (chomp): err 1.8 -> 2.3, timingSd 11 -> 14, speed 6.8 -> 6.4, react 0.15 -> 0.17 (MECHANICS.md S10, DIFFICULTY.md 2026-10-29): he was harder than both
+    // Elite opponents; now he sits between Martina and the Elite tier, and keeps his deep, heavy counterpunching
+    // Pete Hopras (pete): serveErr 0.8 -> 0.55, serveVolley 0.45 -> 0.7, netRush 0.5 -> 0.75, err 1.7 -> 1.8, depthErr 0.85 -> 0.9 (VENUE-AUDIT.md, 2026-10-29): the big server
+    // put 47 percent of first serves in, served no aces at Hints and played the longest rallies of all. Now short points on his serve and at the net,
+    // a little looser from the back, and as hard as before at Off
     // (the ids dusty, martina and chomp are the old names; they stay, because the daily pick and saved dailies use the ids)
     // cast = the character (smash/CAST.md): item = the signature prop (cast3d.js kind and colours); win / error / winner = the reaction
     // after a point won, lost by their own error, lost to your winner: { clip (in scout_clips.glb), rate, reps, face: 'happy' | 'sad' | 'none', shout };
@@ -155,8 +163,8 @@
       dusty:   { name: 'Tim Henmunch', tier: 'beginner', style: 'Club hitter', serve1: 34, serve2: 27, serveErr: 1.6, pace: 21, top: 1500, depth: 2.6, aggr: 0.2, sliceBH: 0.3, netRush: 0.05, serveVolley: 0, lob: 0.15, drop: 0.02, err: 4.2, depthErr: 1.6, timingSd: 26, speed: 4.8, react: 0.26, hand: 1, racquet: 'ears110', strings: 'multi', tension: 52, comfort: {}, mix: { rally: 0.85, deep: 0.1, slice: 0.05 }, look: { fur: '#b3a597', inner: '#e0cbc0' }, cast: { item: { kind: 'bucket', colours: { main: '#5b78a0', trim: '#f3e7b5' } }, win: { clip: 'split_step', reps: 3 }, error: { clip: 'groan' }, winner: { clip: 'celebrate', face: 'happy' }, line: 'Hits it high, hits it slow, hits it again. Packs sandwiches for a tiebreak.' } },
       borg:    { name: 'Bjorn Boing', tier: 'intermediate', style: 'Topspin baseliner', serve1: 47, serve2: 38, serveErr: 1.0, pace: 28, top: 2900, depth: 1.8, aggr: 0.45, sliceBH: 0.05, netRush: 0.1, serveVolley: 0, lob: 0.2, drop: 0.03, err: 2.6, depthErr: 1.1, timingSd: 16, speed: 5.8, react: 0.2, hand: 1, racquet: 'carrot100', strings: 'poly', tension: 55, comfort: { clay: -0.25, grass: 0.05 , carpet: 0.1}, mix: { rally: 0.3, heavy: 0.4, deep: 0.15, angle: 0.15 }, look: { fur: '#f1efe9', inner: '#bcd3e3' }, cast: { item: { kind: 'headband', colours: { main: '#6fa8dc', trim: '#22344f' } }, win: { clip: 'idle', face: 'none' }, error: { clip: 'idle', face: 'none' }, winner: { clip: 'idle', face: 'none' }, line: 'Shows no feelings. Shows a lot of topspin.' } },
       martina: { name: 'Martina Netratilova', tier: 'advanced', style: 'Lefty serve and volley', serve1: 50, serve2: 40, serveErr: 0.9, pace: 27, top: 1600, depth: 1.8, aggr: 0.6, sliceBH: 0.6, netRush: 0.7, serveVolley: 0.75, lob: 0.1, drop: 0.08, err: 2.2, depthErr: 1.0, timingSd: 13, speed: 6.2, react: 0.18, hand: -1, racquet: 'carrot100', strings: 'gut', tension: 58, comfort: { grass: -0.15, clay: 0.15 , carpet: -0.15}, mix: { slice: 0.4, rally: 0.25, angle: 0.2, flat: 0.15 }, look: { fur: '#a08fb3', inner: '#e0bfd4' }, cast: { item: { kind: 'visor', colours: { main: '#f4f3ee', trim: '#1f9e8f' } }, win: { clip: 'volley_fh' }, error: { clip: 'volley_bh', rate: 0.6 }, winner: { clip: 'dejected' }, line: 'At the net before the ball lands. Lefty, so it all curls the wrong way.' } },
-      chomp:   { name: 'Novak Jogovic', tier: 'advanced', style: 'Counterpuncher', serve1: 46, serve2: 37, serveErr: 0.9, pace: 25, top: 2500, depth: 2.0, aggr: 0.35, sliceBH: 0.15, netRush: 0.05, serveVolley: 0, lob: 0.3, drop: 0.02, err: 1.8, depthErr: 0.9, timingSd: 11, speed: 6.8, react: 0.15, hand: 1, racquet: 'burrow100', strings: 'poly', tension: 53, comfort: { clay: -0.15, grass: 0.1 }, mix: { deep: 0.35, rally: 0.3, heavy: 0.2, slice: 0.1, angle: 0.05 }, look: { fur: '#946a55', inner: '#d9ae9c' }, cast: { item: { kind: 'cap', colours: { main: '#c23b33', trim: '#7d201b', accent: '#f08a24', leaf: '#4f9a3a' } }, win: { clip: 'run', rate: 1.3, reps: 2 }, error: { clip: 'groan' }, winner: { clip: 'groan' }, line: 'Gets every ball back. Eats a carrot at every changeover.' } },
-      pete:    { name: 'Pete Hopras', tier: 'elite', style: 'Big server', serve1: 58, serve2: 45, serveErr: 0.8, pace: 31, top: 1900, depth: 1.6, aggr: 0.7, sliceBH: 0.25, netRush: 0.5, serveVolley: 0.45, lob: 0.08, drop: 0.03, err: 1.7, depthErr: 0.85, timingSd: 10, speed: 6.3, react: 0.16, hand: 1, racquet: 'prohop97', strings: 'gut', tension: 60, comfort: { grass: -0.2, clay: 0.2 , carpet: -0.2}, mix: { flat: 0.45, rally: 0.3, slice: 0.15, angle: 0.1 }, look: { fur: '#8592a6', inner: '#cdbdc8' }, cast: { item: { kind: 'wristbands', colours: { main: '#f7f5ee', trim: '#22344f' } }, win: { clip: 'smash' }, error: { clip: 'dejected' }, winner: { clip: 'dejected' }, line: 'Aces you, then looks bored about it.' } },
+      chomp:   { name: 'Novak Jogovic', tier: 'advanced', style: 'Counterpuncher', serve1: 46, serve2: 37, serveErr: 0.9, pace: 25, top: 2500, depth: 2.0, aggr: 0.35, sliceBH: 0.15, netRush: 0.05, serveVolley: 0, lob: 0.3, drop: 0.02, err: 2.3, depthErr: 0.9, timingSd: 14, speed: 6.4, react: 0.17, hand: 1, racquet: 'burrow100', strings: 'poly', tension: 53, comfort: { clay: -0.15, grass: 0.1 }, mix: { deep: 0.35, rally: 0.3, heavy: 0.2, slice: 0.1, angle: 0.05 }, look: { fur: '#946a55', inner: '#d9ae9c' }, cast: { item: { kind: 'cap', colours: { main: '#c23b33', trim: '#7d201b', accent: '#f08a24', leaf: '#4f9a3a' } }, win: { clip: 'run', rate: 1.3, reps: 2 }, error: { clip: 'groan' }, winner: { clip: 'groan' }, line: 'Gets every ball back. Eats a carrot at every changeover.' } },
+      pete:    { name: 'Pete Hopras', tier: 'elite', style: 'Big server', serve1: 58, serve2: 45, serveErr: 0.55, pace: 31, top: 1900, depth: 1.6, aggr: 0.7, sliceBH: 0.25, netRush: 0.75, serveVolley: 0.7, lob: 0.08, drop: 0.03, err: 1.8, depthErr: 0.9, timingSd: 10, speed: 6.3, react: 0.16, hand: 1, racquet: 'prohop97', strings: 'gut', tension: 60, comfort: { grass: -0.2, clay: 0.2 , carpet: -0.2}, mix: { flat: 0.45, rally: 0.3, slice: 0.15, angle: 0.1 }, look: { fur: '#8592a6', inner: '#cdbdc8' }, cast: { item: { kind: 'wristbands', colours: { main: '#f7f5ee', trim: '#22344f' } }, win: { clip: 'smash' }, error: { clip: 'dejected' }, winner: { clip: 'dejected' }, line: 'Aces you, then looks bored about it.' } },
       // Andy Furry: a grinding defender who slices, lobs and drops (Jogovic is the deep, heavy counterpuncher); Lleyton Chewitt: an
       // intermediate flat baseliner with fast legs and a big lob. Not in the daily pool yet (a dated pool change in the core, from a Monday)
       furry:   { name: 'Andy Furry', tier: 'advanced', style: 'Slice and lob grinder', serve1: 49, serve2: 38, serveErr: 0.9, pace: 25, top: 2000, depth: 1.9, aggr: 0.4, sliceBH: 0.45, netRush: 0.12, serveVolley: 0, lob: 0.35, drop: 0.07, err: 2.6, depthErr: 1.05, timingSd: 14, speed: 6.6, react: 0.16, hand: 1, racquet: 'carrot100', strings: 'hybrid', tension: 56, comfort: { grass: -0.1, clay: 0.1 , carpet: 0.05}, mix: { slice: 0.35, rally: 0.3, deep: 0.15, angle: 0.1, heavy: 0.1 }, look: { fur: '#6e7479', inner: '#cbb4b4' } , cast: { item: { kind: 'beanie', colours: { main: '#2c3e6b', trim: '#f2efe6', accent: '#f2efe6' } }, win: { clip: 'dejected', face: 'none' }, error: { clip: 'groan', rate: 1.3, reps: 2 }, winner: { clip: 'celebrate', rate: 0.6, face: 'sad' }, line: 'Runs down every ball and moans about each one. Brings a woolly hat, just in case.' } },
@@ -172,7 +180,7 @@
     },
     defaultOpponent: 'borg',
     // ---- AI ----
-    ai: { idealZ: 1.05, zLo: 0.35, zHi: 1.6, volleyZoneY: 6.0, netY: 2.6, recoverBehind: 0.8, slack: 0.45, aimMargin: 0.85, dropMaxY: 9.0 },
+    ai: { idealZ: 1.05, zLo: 0.35, zHi: 1.6, volleyZoneY: 6.0, netY: 2.6, recoverBehind: 0.8, slack: 0.45, aimMargin: 0.85, dropMaxY: 9.0, moonZ: 4.5, moonRun: 4, grindShots: 40 }, // moonZ, moonRun: a high ball (over moonZ m) with both players camped back, moonRun of them in a row, gets attacked; grindShots: so does any rally past it (sim aiIntent patience)
     // ---- BALL MACHINE (practice) ----
     machine: {
       from: [0, 11.0, 1.0],
@@ -218,7 +226,10 @@
       tiebreak: { label: 'Tiebreak (first to 7)', tiebreakOnly: true, tbTo: 7 },
       shortset: { label: 'Short set (first to 4)', bestOf: 1, games: 4, tiebreakAt: 4, tbTo: 7 },
       set:      { label: 'One set', bestOf: 1, games: 6, tiebreakAt: 6, tbTo: 7 },
-      match:    { label: 'Best of three', bestOf: 3, games: 6, tiebreakAt: 6, tbTo: 7 }
+      match:    { label: 'Best of three', bestOf: 3, games: 6, tiebreakAt: 6, tbTo: 7 },
+      // the daily rules and the weekly events only (core/games.js, DEPTH.md); Practice does not list them
+      tb5:      { label: 'Sprint tiebreak (first to 5)', tiebreakOnly: true, tbTo: 5, dailyOnly: true },
+      tb10:     { label: 'Super tiebreak (first to 10)', tiebreakOnly: true, tbTo: 10, dailyOnly: true }
     },
     defaultFormat: 'shortset',
     deadS: 2.2,              // the ball keeps flying, bouncing and rolling this long after the point ends

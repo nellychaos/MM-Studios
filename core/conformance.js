@@ -151,6 +151,15 @@ if (Smash) {
     const rec = S2.leave(key);
     ok(rec.abandoned && rec.score.join('-') === '2-4' && S2.state(key) === 'done' && !S.running(key) === false, 'leaving ends it now, as it stood: ' + M.Games.get('smash').summary(rec));
     ok(!(await S2.start(key)).ranked && S2.streak(key) === 1, 'after leaving, a new go is practice and the day counts for the streak'); }
+  // ---- touch input: the whole pointer stream with each sample's own time (mm-studios-input.js; tools/touch.test.js measures the games) ----
+  { const MI = require('./mm-studios-input.js'), T = performance.now(), ev = (t, x, list) => Object.assign({ timeStamp: t, clientX: x, clientY: 0 }, list ? { getCoalescedEvents: () => list } : {});
+    const P = [[T, 0, 0]], map = (c, t) => [t, c.clientX, c.clientY];
+    const last = MI.append(P, ev(T + 16, 3, [ev(T + 8, 1), ev(T + 12, 2), ev(T + 16, 3)]), map);
+    ok(P.length === 4 && P[1][0] === T + 8 && P[3][1] === 3 && last === T + 16, 'input: every coalesced sample is kept, each with its own time');
+    MI.append(P, ev(T + 24, 4), map); ok(P.length === 5 && P[4][0] === T + 24, 'input: without getCoalescedEvents the event itself is the sample, with its own time');
+    MI.append(P, ev(T + 20, 5, [ev(T + 20, 5), ev(T + 30, 6)]), map); ok(P[5][0] === T + 24 && P[6][0] === T + 30, 'input: times never run backwards');
+    MI.append(P, ev(T + 900, 7), map, { keepMs: 100 }); ok(P[0][0] >= T + 800 || P.length === 2, 'input: the list keeps a time span, not a count');
+    ok(Math.abs(MI.evTime({ timeStamp: 1e12 }) - performance.now()) < 50 && MI.upTime([[T + 50, 0, 0]], { timeStamp: T + 40 }) === T + 50, 'input: a time stamp on another clock falls back to the handler; the release is never before the last sample'); }
   // ---- the guided first match: the step runner (mm-studios-guide.js) ----
   { const Gd = require('./mm-studios-guide.js'), be = mem(), steps = [{ id: 'move', target: 2 }, { id: 'card', target: 0 }, { id: 'swing', target: 1 }];
     const R = Gd.runner({ key: 'mms.guide.test', steps, store: be }); // a core storage function works as the store
@@ -241,6 +250,28 @@ if (Smash) {
     ok(!M.share.forGame('sixes', six, { result: Object.assign({}, res, { status: 'submitted' }) }).includes(' today'), 'an unverified result never has the club line');
     const conn = M.connect({ base: false, backend: mem() });
     ok(conn.social.link('https://mmstudios.games/sixes/', { club: 'r-cricket' }) === 'https://mmstudios.games/sixes/?club=r-cricket' && conn.social.myClubs().length === 0, 'a share link carries the club; a device with no API has no clubs'); }
+  // ---- challenges (SOCIAL.md): the key moment, the margin and the head-to-head line ----
+  { const X = M.challenge, six = log => ({ runs: log.reduce((n, b) => n + (/^W/.test(String(b)) ? +(String(b).slice(1) || 0) : +b), 0), /* 'W2': a run-out after 2 runs */ wkts: log.filter(b => /^W/.test(String(b))).length, log });
+    const cases = [[six([4, 6, 1, 0, 6, 4, 'W', 6, 1, 4, 2, 6]), '4 sixes, one off the last ball'], [six([1, 1, 0, 2, 1, 6]), 'A six off the last ball'], [six([6, 1, 0, 1]), 'A six off ball 1'],
+      [six([4, 1, 4, 0]), '2 fours'], [six([1, 0, 1, 2]), 'Not out after 4 balls'], [six(['W', 0, 'W2', 1]), '3 runs off 4 balls']];
+    const bad = cases.filter(([r, want]) => X.moment('sixes', r) !== want);
+    ok(!bad.length, 'Sixes key moments: ' + cases.map(([r]) => X.moment('sixes', r)).join(' | ') + (bad.length ? ' | WRONG: ' + bad.map(([r, w]) => `${X.moment('sixes', r)} (want ${w})`).join(', ') : ''));
+    const sm = (log, won, st) => ({ log, won, score: [log.filter(x => x === 0).length, log.filter(x => x === 1).length], stats: st || {} });
+    const sc = [[sm([1, 1, 1, 0, 0, 0, 0, 0, 0, 0], true), 'Came back from 0-3 down'], [sm([0, 0, 0, 0, 0, 0, 0], true), 'Won without dropping a point'], [sm([1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], false), '4 points in a row'],
+      [sm([0, 1, 0, 1, 1, 1, 1, 1], false, { aces: 2 }), '2 aces'], [sm([0, 1, 1, 0, 1, 1, 1, 1, 1], false, { winners: 1 }), '1 winner']];
+    const bad2 = sc.filter(([r, want]) => X.moment('smash', r) !== want);
+    ok(!bad2.length, 'Smash key moments: ' + sc.map(([r]) => X.moment('smash', r)).join(' | ') + (bad2.length ? ' | WRONG: ' + bad2.map(([r, w]) => `${X.moment('smash', r)} (want ${w})`).join(', ') : ''));
+    ok(X.margin('sixes', { runs: 40, wkts: 1 }, { runs: 37, wkts: 2 }) === 'by 3 runs' && X.margin('sixes', { runs: 30, wkts: 0 }, { runs: 30, wkts: 2 }) === 'on wickets' && X.margin('sixes', { runs: 31 }, { runs: 30 }) === 'by 1 run', 'Sixes margins: by 3 runs, on wickets, by 1 run');
+    ok(X.margin('smash', sm([0, 0, 0, 0, 0, 0, 0], true), sm([1, 0, 0, 0, 0, 0, 0, 0], true)) === 'on the margin' && X.margin('smash', sm([0], true), sm([1], false)) === '', 'Smash margins: on the margin; none when one won and one lost');
+    ok(X.line({ outcome: 'win', from: 'Ace', margin: 'by 3 runs' }) === 'You beat Ace by 3 runs' && X.line({ outcome: 'loss', from: 'Ace', margin: '' }) === 'Ace wins this one' && X.line({ outcome: 'tie', from: 'Ace' }) === 'Level with Ace'
+      && X.line({ outcome: 'review', from: 'Ace' }) === 'Your reply is under review', 'head-to-head lines: win, loss, tie, under review');
+    const all = cases.concat(sc).map(([r], i) => X.moment(i < cases.length ? 'sixes' : 'smash', r)).join(' ');
+    ok(!M.share.check(all).length, 'the key moments pass the copy check');
+    const conn = M.connect({ base: false, backend: mem() }), S = M.serverStore({ game: 'smash', conn });
+    ok(conn.social.activeChallenge('smash') === null && (await S.reply({ key: '2026-10-21' }, { inputs: [] })) === null, 'with no challenge taken, a practice round sends nothing');
+    conn.social.keepChallenge({ code: 'ABC2345', game: 'smash', day: '2026-10-20', no: 1, from: { name: 'Ace', me: false }, target: { summary: 'Won 7-2', headline: 'Won 7-2' } });
+    ok(conn.social.activeChallenge('smash').code === 'ABC2345' && conn.social.activeChallenge('sixes') === null && (await S.reply({ key: '2026-10-21' }, { inputs: [] })) === null, 'a challenge is kept per game; a round of another day is not its reply');
+    conn.social.dropChallenge(); ok(conn.social.activeChallenge() === null, 'a challenge can be dropped'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];

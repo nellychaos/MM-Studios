@@ -2,7 +2,7 @@
 // Each match is played the way smash/game.js plays one: the same seeds, kit, helper, server and side per point, with the game's
 // own bot as the player, and every input logged as { tick, point, ...ev } at the tick the sim got it.
 const C = require('../smash/config.js'), Sim = require('../smash/sim.js'), Sc = require('../smash/scoring.js');
-const Games = require('../core/games.js'), { replay } = require('./_lib/replay/smash.js');
+const Games = require('../core/games.js'), { replay, challengeOf } = require('./_lib/replay/smash.js');
 
 let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + msg); };
@@ -10,10 +10,12 @@ const clone = x => JSON.parse(JSON.stringify(x));
 
 function playDaily(key, o) {
   o = Object.assign({ racquet: 'carrot100', strings: 'poly', tension: 55, guides: 'intermediate', noiseMs: 25, botSeed: 7, msScale: 0 }, o);
-  const day = Games.today('smash', key), M = Sc.newMatch(C.formats[C.daily.format], day.firstServer), rand = Sim.rng(o.botSeed);
+  // the daily of the day with its rule, or (o.event = a week) that week's event: the game plays both the same way
+  const day = Object.assign(Games.today('smash', key), challengeOf(o.event ? { event: o.event } : { key })), fmt = C.formats[day.format];
+  const M = Sc.newMatch(fmt, day.firstServer), rand = Sim.rng(o.botSeed); if (day.start) M.points = [...day.start];
   const st = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 } }, inputs = [];
   let wall = 1000, simTicks = 0;
-  for (let p = 1; M.winner == null && p <= 80; p++) {
+  for (let p = 1; M.winner == null && p <= (fmt.tiebreakOnly ? 80 : 240); p++) {
     const S = Sim.create(C, { seed: (day.seed + (p - 1) * 7919) >>> 0, opp: day.opp, surface: day.surface, racquet: o.racquet, strings: o.strings, tension: o.tension, guides: o.guides,
       server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) });
     const push = e => { inputs.push(Object.assign({ tick: S.tick, point: p }, e, o.msScale ? { ms: Math.round(wall + S.tick / 240 * 1000 * o.msScale) } : {})); Sim.input(S, e); };
@@ -25,7 +27,7 @@ function playDaily(key, o) {
     Sc.point(M, w === 'H' ? 0 : 1);
   }
   const kit = Sim.racquetKit(C, o.racquet, o.strings, o.tension);
-  const rec = { key, no: day.no, opp: day.opp, oppName: day.headline, surface: day.surface, surfaceLabel: C.surfaces[day.surface].label, won: M.winner === 0, score: [...M.points], log: [...M.log],
+  const rec = { key, no: day.no, opp: day.opp, oppName: C.opponents[day.opp].name, surface: day.surface, surfaceLabel: C.surfaces[day.surface].label, won: M.winner === 0, score: fmt.tiebreakOnly ? [...M.points] : [...M.setsWon], log: [...M.log], ...(o.event ? { event: o.event } : {}),
     helper: C.guides[o.guides].label, racquet: kit.name, strings: `${kit.stringsName} ${kit.tension} lb`, stats: { winners: st.H.winners, errors: st.H.errors, aces: st.H.aces, df: st.H.df } };
   return { rec, inputs, simSeconds: simTicks / 240 };
 }
@@ -76,6 +78,19 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
 { const D = playDaily('2026-10-24', { guides: 'beginner', racquet: 'ears110', strings: 'multi', tension: 50, botSeed: 3 }), x = replay(D.rec, D.inputs);
   ok(x.matched, `a second day (${D.rec.oppName}, ${D.rec.surfaceLabel}, Coach helper) replays: ${D.rec.score.join('-')}`); }
 
+// the daily rules from 2026-11-02 (core/games.js ruleOf, DEPTH.md): each rule replays, and the registry accepts the result
+for (const [k, id] of [['2026-11-03', 'sprint'], ['2026-11-05', 'comeback'], ['2026-11-07', 'super']]) {
+  const D = playDaily(k, { botSeed: 11 }), x = replay(D.rec, D.inputs), why = Games.get('smash').check(D.rec), R = Games.today('smash', k).rule;
+  ok(R.id === id && x.matched && !why.length, `Smash daily rule "${R.name}" (${R.text}, ${k}) replays and passes the check: ${D.rec.score.join('-')} in ${D.rec.log.length} points${why.length ? ' ' + why : ''}`);
+  if (id === 'comeback') { const rec = clone(D.rec); rec.log = [0, 0].concat(rec.log); ok(Games.get('smash').check(rec).some(w => /log does not match/.test(w)), 'Smash comeback: the start score is not in the log; a log with it does not match'); }
+}
+ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('smash', '2026-10-31').rule.id === 'standard', 'Smash: every day before 2026-11-02 keeps the standard rule (no past daily changes)');
+// a weekly event attempt (rec.event = the week): a short set at New York, replayed from its own seeds
+{ const E = playDaily('2026-11-04', { event: '2026-11-02', botSeed: 5 }), x = replay(E.rec, E.inputs);
+  ok(x.matched, `Smash event "${Games.event('smash', '2026-11-04').name}" replays: ${E.rec.won ? 'won' : 'lost'} ${E.rec.score.join('-')} in sets, ${E.rec.log.length} points`);
+  const y = replay(Object.assign(clone(E.rec), { event: '2026-11-09' }), E.inputs); ok(!y.matched, 'Smash event: the same log sent as another week does not match: ' + y.problems[0]);
+  ok(/no event/.test(replay(Object.assign(clone(E.rec), { event: '2026-11-03' }), E.inputs).problems[0]), 'Smash event: a week that is not a Monday is refused'); }
+
 // No old logs are kept: a change to the Smash sim drops the replays of the sim before it (Nelson, 2026-10-23). The bot
 // matches above play the live sim, so they always test it.
 // ---- Scout Sixes (api/_lib/replay/sixes.js on sixes/prototype/replay.js) ----
@@ -105,6 +120,18 @@ console.log(`     cost: ${r.cpuMs} ms of CPU for ${r.simSeconds} s of play (${(r
     const y = SX.replay(rec, used); ok(y.matched, `Sixes: a day under the over-by-over rule replays (${K2}, ${d2.context}, ${d2.bowlers}: ${rec.runs}/${rec.wkts} off ${rec.balls})`);
     const old = R.replayInnings(Object.assign({}, d2, { key: '2026-10-22' }), { key: '2026-10-22', bat: 'hopaburra', helper: 'Hints' }, used);
     ok(SX.replay(Object.assign({}, rec, { log: old.log, runs: old.runs, wkts: old.wkts, balls: old.balls }), used).matched === (old.log.join() === r.log.join()), 'Sixes: the server uses the rule of the record’s own day'); }
+  // the Sixes daily rules from 2026-11-02 and a weekly event chase
+  for (const [k, id, balls, w] of [['2026-11-03', 'lastpair', 12, 1], ['2026-11-05', 'blitz', 6, 2], ['2026-11-07', 'long', 18, 3]]) {
+    const d = Games.today('sixes', k), inputs = []; for (let b = 0; b < balls; b++) inputs.push({ tick: 0, ball: b, type: 'foot', v: 'front' });
+    const r = replayInnings(d, { key: k, bat: 'hopaburra', helper: 'Hints' }, inputs), used = inputs.filter(e => e.ball < r.balls);
+    const rec = { key: k, no: d.no, runs: r.runs, wkts: r.wkts, balls: r.balls, log: r.log, bat: 'hopaburra', helper: 'Hints', ground: d.ground }, y = SX.replay(rec, used), why = Games.get('sixes').check(rec);
+    ok(d.rule.id === id && d.rules.balls === balls && d.rules.wickets === w && y.matched && !why.length && (r.balls === balls || r.wkts === w), `Sixes daily rule "${d.rule.name}" (${d.headline}, ${k}) replays and passes the check: ${rec.runs}/${rec.wkts} off ${rec.balls}${why.length ? ' ' + why : ''}`); }
+  { const k = '2026-11-04', e = Games.event('sixes', k), day = SX.dayOf({ event: e.week }), inputs = []; for (let b = 0; b < e.balls; b++) inputs.push({ tick: 0, ball: b, type: 'foot', v: 'front' });
+    const r = replayInnings(day, { bat: 'hopaburra', helper: 'Hints' }, inputs), used = inputs.filter(x => x.ball < r.balls);
+    const rec = { key: k, event: e.week, runs: r.runs, wkts: r.wkts, balls: r.balls, log: r.log, bat: 'hopaburra', helper: 'Hints' };
+    ok(SX.replay(rec, used).matched && day.target === e.target, `Sixes event "${e.name}" (${e.text}) replays: ${rec.runs}/${rec.wkts} off ${rec.balls}`);
+    const low = replayInnings(Object.assign({}, day, { target: 1 }), { bat: 'hopaburra', helper: 'Hints' }, inputs);
+    ok(r.runs < 1 || (low.runs >= 1 && low.balls <= r.balls), 'Sixes event: a chase ends when its target is reached'); }
   // No old logs are kept for Sixes either: a sim change drops the replays of the sim before it (Nelson, 2026-10-24). The
   // played innings above use the live replay pack, so they always test it.
 }
