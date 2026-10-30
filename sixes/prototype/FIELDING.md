@@ -450,6 +450,8 @@ Tests: `test.js` all pass (overthrows: 4 of 4,242 throws cost runs, 4 to the rop
 - A trial merge of running's b851747 onto this branch (a throwaway worktree, nothing committed there): three small conflicts
   (`resolveFielded`: this branch's, without the no-call auto-run branch; the API list: both; one test label). On the merged tree
   `test.js`, `qa_running.cjs` and `field.qa.cjs` pass, with 352 declined shies.
+- A soft-hands blend into the paw and a drawn carry-on after a direct hit were tried (69fff99) and reverted: they broke `freeze` and did not
+  fix `throws`.
 - Browser checks (`live_fixes_check.mjs`, desktop and phone): `freeze`, `fielding` and `nonstriker` pass. `throws` still reports
   "the ball stopped at the stumps (0.05-0.46 m on after 0.4 s)" for a shy the keeper or the bowler takes over the stumps. The locked rule
   allows the ball to go "into the collector's gloves"; the check's measure (0.5 m on) was written for the old drawn throw, where the

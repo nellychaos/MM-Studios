@@ -802,11 +802,11 @@
         if (hash01(S.seed, S.tick, 1650) < C.fieldErr.collectFumble * (1 + (errK(S) - 1) * (C.fieldErr.thrTierShare ?? 1))) { B.vx *= -0.1; B.vy *= -0.1; B.vz = 1.2; Fd.state = 'loose'; Fd.fumbled = true; assignField(S); return true; }
         Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; const dS = Math.hypot(Cl.x - 0.1, Cl.y - ey), near = dS < 2.8 || c === 'bowler'; Fd.atStumps = near ? end : null;
         Fd.breakFrom = S.tick + Math.round(((T.takeBreakS ?? 0.15) + Math.max(0, dS - 0.6) / 3.5) * C.hz); if (!near) Fd.releaseTick = S.tick + Math.round(0.6 * C.hz);
-        S.throwPlan.takeTick = S.tick; S.throwPlan.takeAt = [+B.x.toFixed(3), +B.y.toFixed(3), +B.z.toFixed(3)]; Fd.throw = null; Fd.breakAt = near ? { end, tick: Fd.breakFrom } : null; S.runPlan = runPlanOut(S); B0(S, Cl); return true; }
+        S.throwPlan.takeTick = S.tick; Fd.throw = null; Fd.breakAt = near ? { end, tick: Fd.breakFrom } : null; S.runPlan = runPlanOut(S); B0(S, Cl); return true; }
       // a wider throw: the collector stretches or dives to stop it (no clean take: he gathers and gets up first)
       if (Cl && !Fd.stretched && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.stretchR ?? 2.2) && B.z < 1.5 && along >= (Fd.target === 'stumps' ? 0 : -1)) { Fd.stretched = true; // at the line, out of the hands' reach
         if (hash01(S.seed, S.tick, 1651) < (T.stretchMiss ?? 0.25) * (1 + (errK(S) - 1) * (C.fieldErr.thrTierShare ?? 1))) { B.vx *= 0.35; B.vy *= 0.35; } // a fingertip: it runs on slower
-        else { Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; Fd.atStumps = end; Fd.breakFrom = S.tick + Math.round((T.stretchBreakS ?? 0.7) * C.hz); S.throwPlan.takeTick = S.tick; S.throwPlan.takeAt = [+B.x.toFixed(3), +B.y.toFixed(3), +B.z.toFixed(3)]; S.throwPlan.stretch = true; Fd.throw = null; Fd.breakAt = { end, tick: Fd.breakFrom }; S.runPlan = runPlanOut(S); B0(S, Cl); return true; } }
+        else { Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; Fd.atStumps = end; Fd.breakFrom = S.tick + Math.round((T.stretchBreakS ?? 0.7) * C.hz); S.throwPlan.takeTick = S.tick; S.throwPlan.stretch = true; Fd.throw = null; Fd.breakAt = { end, tick: Fd.breakFrom }; S.runPlan = runPlanOut(S); B0(S, Cl); return true; } }
       // past the stumps by 1.5 m, or stopped short: a loose ball
       if (along > 1.5 || (B.z <= 0 && Math.hypot(B.vx, B.vy) < 0.5)) { Fd.state = 'loose'; if (along > 1.5 && !S.overthrown) { S.overthrown = true; S.runsAtMiss = R.completed + (R.going && R.intent > R.completed ? 1 : 0); S.runPlan = { ...runPlanOut(S), overthrow: { stopped: true, boundary: false, extra: 0 } }; } Fd.breakAt = null; assignField(S); return true; }
       if (Math.hypot(B.x, B.y) > C.boundaryR) return false;
