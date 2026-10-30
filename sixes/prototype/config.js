@@ -157,7 +157,7 @@
     // ball; the last run runs through. Reach ahead of the body: the bat carried, grounded (the last groundFromM), a dive. Run-2 about 6.1 s
     running: { vmax: 7.8, tau: 0.65, brake: 10, vIn: 3.0, turnS: 0.27, watchReactS: 0.15, groundReach: 1.15, carryReach: 0.35, footReach: 0.25, groundFromM: 1.6,
       diveReach: 2.0, diveWindowS: 0.4, diveWindowCoach: 0.55, diveSlideDecel: 6, getUpS: 1.0, throughDecel: 7, walkV: 1.4, walkInM: 0.5, laneS: 0.9, laneN: -1.0, strikerStartP: 0.1,
-      backUp: { startS: 1.2, v: 1.25, holdS: 0.25, decel: 2.5, startP: 0.07 }, // the non-striker walks out with the bowler: about 1.2 m out at the release, stops about 1.8 m out
+      backUp: { startS: 1.0, v: 1.1, holdS: 1.0, decel: 2.5, startP: 0.07 }, // the non-striker walks out with the bowler: about 1.0 m out at the release, still walking at contact, at most 2.4 m out (the lock: 2.5 with no call)
       recover: { def: 0.15, drive: 0.3, cut: 0.4, sweep: 0.5, slog: 0.45, edge: 0.35, lofted: 0.1 }, // the striker's first stride after his stroke (s)
       collectorBreakS: 0.25, secondThrowRelS: 0.4, readTakeS: 0.2, read: { yes: -1.0, wait: 0 }, letOffM: 0.3, maxRuns: 5 },
     throwReleaseS: 0.62,       // gather → release (matches fielder pick-up anim: 0.1 + THROW_T.release − pickup lead)

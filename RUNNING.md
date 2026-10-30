@@ -387,3 +387,21 @@ Other tests run (only those the work touches): `test.js` (one failure, below), `
 - **The Scout model session:** the clips in section 9, and the toe height: the bat is 0.16 m (`run_turn` at `ground`) and 0.24 m (`run_slide_bat`, 0.33 to 0.40 s) off the grass at its lowest.
 - **difficulty:** the tier bot (`qa_tiers.js`) and `tools/difficulty` score with the old auto-judge. With no auto-runs they need a bot that calls from `Sim.runRead`. The Beginner gate in `build.sh` (at least 1.9 runs a ball) will fail until it is set again.
 - **The ranked replays:** v31 changes every Sixes replay (one version with batting and fielding, as agreed).
+
+### Follow-up (2026-10-30, coordinator)
+
+**The interface with fielding-feel.** Fielding adopted the section 7 names. The sim now accepts both name sets:
+- `S.throwPlan` { gatherTick, releaseTick, end, target, arriveTick, breakTick, kind, from, collector }: the batters read it (`throwOf`) for the dive (breakTick), the run-through (the throw's end) and the read. A provisional plan at the gather (end, releaseTick) is read with an arrival estimated from `from`; the final plan at the release is read exactly. Without it, the stand-in's `S.field` is read.
+- `Sim.wicketDown(S, end, { how, by, byName })`: fielding calls it on any tick the wicket at `end` goes down (a direct hit, the take and break, or a keeper or bowler over his stumps while a batter running there is short). It sets `S.wicketDown` and returns the preview verdict; the verdict that counts is taken after the batters step on that tick, and a run-out ends the ball.
+- `S.ballDeadTick`: from that tick the ball is dead and running ends it with the runs completed (as `S.field.state = 'dead'`).
+- `Sim.groundMargin(S, end)`, `Sim.runnerProject(S, end, dtS, plan)`, `Sim.groundCheck(S, end)`, `Sim.runnersSettled(S)`: as before.
+
+**The first 5 m (Nelson's 1.0 to 1.1 s).** Measured in play (785 hit balls, Run called 0.1 s after contact):
+
+| Batter | Before this follow-up | Now |
+|---|---|---|
+| Non-striker, from the call | 1.18 s (he had stopped by contact: speed 0) | 1.12 s: he walks with the bowler until the ball is played (1.1 m/s from 1.0 s before the release, at most 1.0 s after it), so he is still moving at 0.85 m/s at the call. 1.03 m out at the release, at most 2.37 m out with no hit |
+| Striker, from his first stride | 1.18 s | 1.18 s |
+| Striker, from the call (his recovery from the stroke included) | 1.38 s | 1.38 s |
+
+The striker from a standing start does not reach 1.0 to 1.1 s: with this model that needs a first step of about 14 m/s2, above what sprinters produce. The non-striker meets it when Run is pressed at contact (about 1.09 s) and is just above it 0.1 s later.

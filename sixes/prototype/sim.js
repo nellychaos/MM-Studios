@@ -600,8 +600,8 @@
     const mk = (p, end) => ({ p, v: 0, end, goal: end, start: null, state: 'set', bat: 'grounded', reach: K.groundReach, turnT: 0, plan: null, safe: end, dive: null, upT: 0, side: 1, waitT: 0, made: 0, walk: false });
     return { L, intent: 0, called: false, going: false, completed: 0, legFrom: 0, s: mk(-K.strikerStartP, 0), n: mk(L + K.backUp.startP, 1), sProg: 0, nProg: 1, gatherTick: null, throwEnd: null, throwTick: null, throwArrive: null, track: [], calls: [] }; }
   // the non-striker backs up with the bowler (Nelson 2026-10-30: "walked down the pitch with the bowler a bit"): from backUp.startS before the
-  // release he walks in at backUp.v, holds the pace to holdS after it, then eases to a stop; a pure function of the tick (before any call)
-  function backUpAt(S, tick) { const C = S.C, B = RK(C).backUp, L = S.run.L, t0 = S.releaseTick - Math.round(B.startS * C.hz), t1 = S.releaseTick + Math.round(B.holdS * C.hz), dt = 1 / C.hz;
+  // release he walks in at backUp.v until the ball is played (at most holdS after the release), then eases to a stop; a function of the tick
+  function backUpAt(S, tick) { const C = S.C, B = RK(C).backUp, L = S.run.L, t0 = S.releaseTick - Math.round(B.startS * C.hz), t1 = Math.min(S.hit ? S.hit.tick : 1e9, S.releaseTick + Math.round(B.holdS * C.hz)), dt = 1 / C.hz; // he walks until the ball is played (at most holdS after the release)
     if (tick <= t0) return { p: L + B.startP, v: 0 };
     const walk = Math.min(tick, t1) - t0, d1 = walk * dt * B.v; if (tick <= t1) return { p: L + B.startP - d1, v: -B.v };
     const te = (tick - t1) * dt, ts = B.v / B.decel, u = Math.min(te, ts), d2 = B.v * u - 0.5 * B.decel * u * u; return { p: L + B.startP - d1 - d2, v: te < ts ? -(B.v - B.decel * u) : 0 }; }
@@ -634,12 +634,17 @@
   }
   // with no more runs called, at a line: run through when the ball is coming to that end or is back over the stumps; else ground the bat,
   // turn facing the ball and watch (a second run may be on)
-  function endPlan(S, r) { const F = S.field; if (!F) return 'watch'; if (F.state === 'dead' || (F.state === 'held' && F.atStumps != null)) return 'through';
-    if (F.throw && F.throw.end === r.goal) return 'through'; return 'watch'; }
+  // the throw the batters read (RUNNING.md 2.7, agreed with fielding-feel 2026-10-30): fielding's S.throwPlan { end, releaseTick, arriveTick,
+  // breakTick, target, from } (provisional end and release at the gather, final at the release), else the stand-in's S.field
+  function throwOf(S) { const P = S.throwPlan; if (P) return { end: P.end, releaseTick: P.releaseTick, arriveTick: P.arriveTick, breakTick: P.breakTick, target: P.target, from: P.from };
+    const F = S.field, T = F && F.throw; return T ? { end: T.end, releaseTick: T.releaseTick, arriveTick: T.arriveTick, breakTick: F.breakAt ? F.breakAt.tick : null, target: T.target, from: T.from } : null; }
+  const ballDead = S => (S.field && S.field.state === 'dead') || (S.ballDeadTick != null && S.tick >= S.ballDeadTick);
+  function endPlan(S, r) { const F = S.field; if (ballDead(S) || (F && F.state === 'held' && F.atStumps != null)) return 'through';
+    const T = throwOf(S); if (T && T.end === r.goal) return 'through'; return 'watch'; }
   function stepRunner(S, r, tick, dt, opt = {}) {
     const C = S.C, K = RK(C), R = S.run, V = K.vmax, A = V / K.tau;
     if (r === R.n && r.start == null) { // no call yet: backing up with the bowler; once the fielder has the ball and no run is on, back to his ground
-      if (S.field && !R.going) { r.start = tick; r.walk = true; r.goal = r.end; r.plan = 'home'; r.state = 'walk'; }
+      if ((S.field || S.throwPlan) && !R.going) { r.start = tick; r.walk = true; r.goal = r.end; r.plan = 'home'; r.state = 'walk'; }
       else { const b = backUpAt(S, tick); r.p = b.p; r.v = b.v; r.state = b.v ? 'walk' : 'set'; r.bat = 'grounded'; r.reach = K.groundReach; return; } }
     if (r.start == null || tick < r.start) { r.v = 0; return; } // the striker recovers from his stroke
     if (r.waitT > 0) { r.waitT -= dt; r.v = 0; return; }
@@ -663,7 +668,7 @@
     r.v = d * sp; r.p += r.v * dt;
     // the bat: carried, then grounded for the last strides into the line and over it
     const remLine = (line - r.p) * d; r.bat = remLine < K.groundFromM ? 'grounded' : 'carried'; r.reach = r.bat === 'grounded' ? K.groundReach : K.carryReach;
-    const B = S.field && S.field.breakAt; if (!opt.noDive && !r.walk && B && B.end === G && B.tick > tick) { // the dive: the wicket goes down at his end before he is in by running
+    const TP = throwOf(S), B = TP && TP.breakTick != null ? { end: TP.end, tick: TP.breakTick } : null; if (!opt.noDive && !r.walk && B && B.end === G && B.tick > tick) { // the dive: the wicket goes down at his end before he is in by running
       const tLeft = (B.tick - tick) * dt, win = S.assist && S.assist.level > 1 ? K.diveWindowCoach : K.diveWindowS, short = remLine - sp * tLeft;
       if (tLeft <= win && short > K.groundReach && short <= K.diveReach && sp > 2) { r.dive = tick; r.reach = K.diveReach; r.bat = 'dive'; r.state = 'dive'; if (S.runPlan) (S.runPlan.dive = S.runPlan.dive || []).push(r === R.s ? 'striker' : 'non-striker'); } }
     // in his ground at the goal: the bat (or body) grounded over the line. A walk back stops with the body behind the line
@@ -687,12 +692,16 @@
     const W = S.wicketDown; if (W && W.tick === S.tick && !W.judged) { W.judged = true; const g = groundCheck(S, W.end); W.verdict = g;
       if (g.out && g.short < RK(C).letOffM && reprieve(S, 6)) { const r = g.batter === 'striker' ? R.s : R.n; if (r.end !== W.end) { r.end = W.end; r.made++; } r.safe = W.end; W.reprieve = true; S.reprieve = true; g.out = false; } // Coach: a close run-out is let off (the bat just in)
       if (g.out) return finish(S, { runs: R.completed, out: true, how: 'RUN OUT (' + (W.byName || 'fielder') + ')', runOut: g.batter, shortBy: +g.short.toFixed(2), part: g.part, runPlan: S.runPlan || null, strikeRotated: (R.completed % 2) === 1 }); }
-    if (S.field && S.field.state === 'dead' && S.phase !== 'done') return deadBall(S);
+    if (ballDead(S) && S.phase !== 'done') return deadBall(S);
   }
   // Law 30.2: the ground at `end` belongs to the batter nearer it. { out, batter, short, part }
   function groundCheck(S, end) { const K = RK(S.C), R = S.run, cy = lineOf(R, end), r = Math.abs(R.s.p - cy) <= Math.abs(R.n.p - cy) ? R.s : R.n, short = shortOf(K, R, r, end);
     return { out: short > 0.005, batter: r === R.s ? 'striker' : 'non-striker', short: +short.toFixed(3), part: r.dive ? 'dive' : r.bat === 'grounded' ? 'bat' : 'body' }; }
   function groundMargin(R, end, K) { const cy = lineOf(R, end), r = Math.abs(R.s.p - cy) <= Math.abs(R.n.p - cy) ? R.s : R.n; return shortOf(K, R, r, end); }
+  // fielding calls this on the tick the wicket at `end` is put down (a direct hit, the take and break, or a keeper or bowler holding the ball
+  // over his stumps while a batter running to that end is out of his ground: any tick). The verdict comes after the batters step this tick
+  function wicketDown(S, end, opt = {}) { S.wicketDown = { end, tick: S.tick, how: opt.how || 'take', by: opt.by ?? null, byName: opt.byName || null }; return groundCheck(S, end); }
+  function groundMarginOf(S, end) { return groundMargin(S.run, end, RK(S.C)); } // metres the batter at risk at `end` is short (+) or in (-) now
   // both batters grounded and still (fielding's dead-ball test, Law 20 "finally settled")
   function runnersSettled(S) { const R = S.run, K = RK(S.C); if (R.going) return false; return [R.s, R.n].every(r => Math.abs(r.v) < 0.05 && !(r.turnT > 0) && !(r.upT > 0) && !r.walk && shortOf(K, R, r, r.end) <= 0); }
   // the batter who must reach `end`: metres short of his ground (+) `dtS` seconds ahead. plan 'asCalled' (the calls so far) or 'goNow' (Run
@@ -710,14 +719,15 @@
     for (const r of [R.s, R.n]) if (out[r.goal] == null && r.made < goal) out[r.goal] = 1e9; return out; }
   // where and when the ball will be gathered: the sim run ahead on a copy until the gather (cached per ball; null for a catch or a boundary)
   function gatherAhead(S) { if (S._gather !== undefined && S._gather.from <= S.tick) return S._gather.g;
-    const T = { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], run: JSON.parse(JSON.stringify(S.run)), field: null, wicketDown: null, result: null, runPlan: null };
-    let n = 0; while (T.phase === 'hit' && !T.field && n++ < 25 * S.C.hz) step(T);
-    const g = T.field ? { tick: T.field.gatherTick, at: T.field.at } : null; S._gather = { from: S.tick, g }; return g; }
+    const T = { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], run: JSON.parse(JSON.stringify(S.run)), field: null, throwPlan: null, wicketDown: null, result: null, runPlan: null };
+    let n = 0; while (T.phase === 'hit' && !T.field && !T.throwPlan && n++ < 25 * S.C.hz) step(T);
+    const g = T.throwPlan ? { tick: T.throwPlan.gatherTick ?? T.tick, at: T.throwPlan.from } : T.field ? { tick: T.field.gatherTick, at: T.field.at } : null; S._gather = { from: S.tick, g }; return g; } // the gather from fielding's plan or the stand-in's
   function runRead(S) {
     const C = S.C, K = RK(C); if (!S.hit || S.phase !== 'hit' || C.nets) return null;
     if (S.run.completed >= K.maxRuns || (S.run.going && S.run.intent >= K.maxRuns)) return { call: 'no', margin: 99 };
     const hz = C.hz, now = S.tick, F = S.field, fin = finishTicks(S, 'goNow'), take = Math.round(K.readTakeS * hz); let gTick, gx, gy;
-    const brk = {}; if (F && F.throw) { brk[F.throw.end] = F.throw.arriveTick + take; brk[1 - F.throw.end] = F.throw.arriveTick + take + Math.round((K.secondThrowRelS + 20 / C.throwSpeed) * hz); }
+    const brk = {}, TP = throwOf(S), arr = TP && (TP.breakTick ?? TP.arriveTick ?? (TP.from ? TP.releaseTick + Math.round(Math.hypot(TP.from[0] - 0.1, TP.from[1] - (TP.end === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed * hz) : null));
+    if (TP && arr != null) { brk[TP.end] = arr + (TP.breakTick != null ? 0 : take); brk[1 - TP.end] = arr + take + Math.round((K.secondThrowRelS + 20 / C.throwSpeed) * hz); }
     else if (F && F.state === 'held' && F.atStumps != null) { brk[F.atStumps] = now + take; brk[1 - F.atStumps] = now + take + Math.round((K.secondThrowRelS + 20 / C.throwSpeed) * hz); }
     else { if (F && F.state === 'held') { gTick = now; gx = F.at[0]; gy = F.at[1]; } else { const g = gatherAhead(S); if (!g) return pack(K.read.wait + 1); // caught or a boundary: no run
         gTick = g.tick; gx = g.at[0]; gy = g.at[1]; }
@@ -1038,6 +1048,6 @@
   function applyVenue(C, id) { const V = (C.venues || {})[id]; if (!V) return C; const D = JSON.parse(JSON.stringify(C)); D.venue = id;
     for (const k in D.bowlers) { const b = D.bowlers[k]; b.bounceE *= V.bounce; b.bounceFric *= V.grip; if (b.kind === 'pace') { b.swingAccel *= V.swing; b.seamDev *= V.seam; } else { for (const v in b.vars) b.vars[v].turn *= V.turn; } }
     D.rollDecel *= V.outfield; if (V.boundaryR) D.boundaryR = V.boundaryR; if (V.nets) { D.nets = V.nets; D.fielders = []; } return D; }
-  const API = { swingTime, swingStart, hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, runnerProject, groundCheck, runnersSettled, runRead, backUpAt, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded };
+  const API = { swingTime, swingStart, hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, runnerProject, groundCheck, runnersSettled, runRead, backUpAt, wicketDown, groundMargin: groundMarginOf, throwOf, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded };
   if (typeof module !== 'undefined') module.exports = API; else root.ScoutSim = API;
 })(this);
