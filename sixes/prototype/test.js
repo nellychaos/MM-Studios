@@ -243,7 +243,7 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
   }
   ok(ro > 0, `run-outs happen when beating a throw (${ro}/~120 straight drives)`);
   const c = Sim.run(C, seed, kind, id0.evs);
-  ok(c.result && (c.result.autoRun === true || c.result.runs >= 0), `no-call falls back to auto-judge (${c.result.how}, runs=${c.result.runs}, auto=${c.result.autoRun})`);
+  ok(c.result && c.result.runs === 0 && !c.result.autoRun && c.run.completed === 0, `no call, no run (v31: the auto-judge is gone): ${c.result && c.result.how}, runs=${c.result && c.result.runs}`);
 }
 { // strikeRotated flag on odd completed runs (auto or called)
   let flipped = 0, n = 0;
@@ -324,11 +324,14 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
 { const R = require('./qa_collide.js'); for (const t of R.results) ok(t.pass, 'collide: ' + t.name + (t.pass ? '' : '  [' + t.info + ']')); }
 { const run = (calls, T = 3000) => { const S = Sim.create(C, 1, 'machine'); S.hit = { tick: 0 }; S.phase = 'hit'; const marks = [];
     for (let t = 1; t < T; t++) { S.tick = t; for (const [ct, c] of calls) if (ct === t) Sim.input(S, { type: 'run', call: c }); const c0 = S.run.completed; Sim.stepRunners(S, 1 / C.hz); if (S.run.completed > c0) marks.push(t / C.hz); if (t > 10 && !S.run.going) break; } return { S, marks }; };
-  const one = run([[1, 'go']]), t1 = one.marks[0] - C.running.strikerRecoverS;
-  ok(t1 >= 3.0 && t1 <= 3.5, `single takes ${t1.toFixed(2)} s from the striker setting off (target 3–3.5 s)`);
-  const two = run([[1, 'go'], [100, 'go']]); ok(two.marks.length === 2 && two.marks[1] - two.marks[0] > 2.8, `two runs: turn with plant (${two.marks.map(x => x.toFixed(2)).join(', ')} s)`);
-  const vmax = Math.max(...one.S.run.track.map((r, i, a) => i ? Math.abs(r[1] - a[i - 1][1]) / (8 / C.hz) : 0)); ok(vmax <= C.running.vmax + 0.05, `runner never exceeds vmax (${vmax.toFixed(2)} m/s), accelerates from rest`);
-  const bk = run([[1, 'go'], [240, 'back']]); ok(!bk.S.run.going && bk.S.run.completed === 0 && bk.S.run.s.p <= C.running.groundReach + 1e-6, 'turned back on "no": both batters regain their ground, 0 runs');
+  // v31 (RUNNING.md 2.4): a fast first step, run in hard and slide the bat, a quick turn facing the ball; the striker sets off after his recovery
+  const K = C.running, rec = K.recover.drive, one = run([[1, 'go']]), t1 = one.marks[0] - rec - 1 / C.hz;
+  ok(t1 >= 2.7 && t1 <= 3.1, `single takes ${t1.toFixed(2)} s from the striker setting off (target 2.7-3.1 s; real about 3.0)`);
+  const two = run([[1, 'go'], [100, 'go']]), t2 = two.marks.length === 2 ? two.marks[1] - rec - 1 / C.hz : NaN;
+  ok(two.marks.length === 2 && t2 >= 5.8 && t2 <= 6.4, `two runs in ${t2.toFixed(2)} s from setting off (Run-2: international 6.10, club 6.15-6.40)`);
+  const vmax = Math.max(...one.S.run.track.map((r, i, a) => i ? Math.abs(r[1] - a[i - 1][1]) / (Math.max(1, r[0] - a[i - 1][0]) / C.hz) : 0)); ok(vmax <= K.vmax + 0.05, `runner never exceeds vmax (${vmax.toFixed(2)} m/s), accelerates from rest`);
+  const bk = run([[1, 'go'], [150, 'back']]); ok(!bk.S.run.going && bk.S.run.completed === 0 && [bk.S.run.s, bk.S.run.n].every(r => r.end === r.goal), '"no" before crossing: both batters regain the ends they left, 0 runs');
+  const xd = run([[1, 'go'], [500, 'no']]); ok(xd.S.run.completed === 1 && !xd.S.run.going, `"no" after crossing finishes the run: 1 run (${xd.S.run.completed})`);
   // dives + run-outs sync: sweep pushes into the ring with GO; some run-outs, some dives, all deterministic, track recorded to the throw's arrival
   let ro = 0, dives = 0, synced = 0, n = 0, det = true;
   for (let s = 1; s < 120; s++) for (const [ax, ay, sp] of [[0.75, -0.66, 0.45], [0.45, -0.9, 0.6], [-0.6, -0.8, 0.55], [0.9, 0.2, 0.5], [0.94, -0.34, 0.3], [-0.87, -0.5, 0.4], [0.34, -0.94, 0.7], [-0.5, -0.87, 0.6]]) {
@@ -338,7 +341,7 @@ ok(Sim.planeDist(C, 1) > Sim.planeDist(C, 0) && Sim.planeDist(C, 0) > Sim.planeD
     if (s < 20) { const S2 = Sim.run(C, s, 'machine', ev); if (JSON.stringify([S.result, S.run.track]) !== JSON.stringify([S2.result, S2.run.track])) det = false; } }
   ok(ro > 0 && ro < n, `run-outs vs completed runs on called pushes: ${ro}/${n} out`);
   ok(dives > 0, `batters dive when the throw is close (${dives} dives)`);
-  ok(synced === n, `runner track recorded up to the throw's arrival on all ${n} called plays (renderer replays the sim)`);
+  ok(synced === n, `the batters run live through the throw's arrival on all ${n} called plays (v31: the ball stays live)`);
   ok(det, 'running, dives and run-outs replay deterministically'); }
 { const Q = require('./qa_core.js'), P = (b, sh, line, len, ms = 0) => Q.play(Q.SH[sh], line, len, ms, 135, true, b);
   const drive = b => P(b, 'straight', 0, 1.0).v, back = b => P(b, 'bpunch', 0.12, 9.5).v, edgeW = b => { let n = 0; for (const off of [0.06, 0.07, 0.08, 0.09, 0.1, 0.11]) { const r = Q.play(Q.SH.straight, off, 3, 0, 135, false, b); if (r.contact === 'SWEET' || r.contact === 'mistimed') n++; } return n; };

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), require = createRequire(import.meta.url);
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : null; };
 const C0 = require(ROOT + '/sixes/prototype/config.js'), Sim = require(ROOT + '/sixes/prototype/sim.js');
-const C = Sim.applyVenue(C0, opt('venue') || 'english'), HZ = C.hz, K = C.running, NB = +(opt('balls') || 1200), jsonAt = opt('json');
+const C = Sim.applyVenue(C0, opt('venue') || 'english'); if (opt('read-yes') != null) C.running = { ...C.running, read: { ...C.running.read, yes: +opt('read-yes') } }; const HZ = C.hz, K = C.running, NB = +(opt('balls') || 1200), jsonAt = opt('json');
 const h = (a, b) => { let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 7, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; return (x >>> 0) / 4294967296; };
 const BOWLERS = ['machine', 'trundler', 'clubspin', 'quick', 'offspin', 'express', 'legspin'];
 
@@ -18,12 +18,13 @@ const BOWLERS = ['machine', 'trundler', 'clubspin', 'quick', 'offspin', 'express
 function play(seed, bw, sw, plan) {
   const S = Sim.create(C, seed, bw), foot = S.d.variation === 'short' ? 'back' : 'front', hx = foot === 'front' ? 0.55 : -0.7;
   const P = Sim.predict(C, S.seed, bw, foot, hx, sw); Sim.input(S, { type: 'hips', hx, hz: 0 });
-  const t0 = P.cross ? Math.round(P.cross.tick - Sim.swingDur(C, sw.speed) * HZ) : -1, calls = [...(plan || [])].sort((a, b) => a[0] - b[0]), done = [], ticks = [];
+  const fn = typeof plan === 'function' ? plan : null, t0 = P.cross ? Math.round(P.cross.tick - Sim.swingDur(C, sw.speed) * HZ) : -1, calls = fn ? [] : [...(plan || [])].sort((a, b) => a[0] - b[0]), done = [], ticks = [];
   let hit = -1, k = 0;
   while (S.phase !== 'done' && S.tick < 45 * HZ) {
     if (S.tick === t0) Sim.input(S, { type: 'swing', ...sw });
     if (S.hit && hit < 0) hit = S.tick;
-    if (hit >= 0 && S.phase === 'hit') { const e = (S.tick - hit) / HZ; while (k < calls.length && calls[k][0] <= e + 1e-9) { Sim.input(S, { type: 'run', call: calls[k][1] }); done.push([+e.toFixed(3), calls[k][1]]); k++; } }
+    if (hit >= 0 && S.phase === 'hit') { const e = (S.tick - hit) / HZ; while (k < calls.length && calls[k][0] <= e + 1e-9) { Sim.input(S, { type: 'run', call: calls[k][1] }); done.push([+e.toFixed(3), calls[k][1]]); k++; }
+      if (fn && (S.tick - hit) % 24 === 0) { const c = fn(S, e); if (c) { Sim.input(S, { type: 'run', call: c }); done.push([+e.toFixed(3), c]); } } }
     Sim.step(S);
     if (hit >= 0 && S.run && S.run.s.start != null && S.phase === 'hit') { const R = S.run; ticks.push([S.tick, R.s.p, R.s.v, R.s.state, R.n.p, R.n.v, R.n.state, R.completed]); }
   }
@@ -67,7 +68,7 @@ const med = a => q(a, 0.5), pct = (n, d) => d ? +(100 * n / d).toFixed(1) : 0;
 // k runs called at once ('go' then 'go' for a two, and 'go' again after each completed run). test: the striker starts at the line with no
 // recovery from a stroke, as in the Run-2 and Run-a-Three fitness tests (timed when the bat crosses the line)
 function pure(k, test) {
-  const CC = test ? { ...C, running: { ...K, strikerRecoverS: 0 } } : C, S = Sim.create(CC, 1, 'machine'); S.phase = 'hit'; S.hit = { tick: S.tick }; const t0 = S.tick;
+  const CC = test ? { ...C, running: { ...K, strikerRecoverS: 0, recover: { def: 0, drive: 0, cut: 0, sweep: 0, slog: 0, edge: 0, lofted: 0 } } } : C, S = Sim.create(CC, 1, 'machine'); S.phase = 'hit'; S.hit = { tick: S.tick }; const t0 = S.tick;
   Sim.input(S, { type: 'run', call: 'go' }); if (k >= 2) Sim.input(S, { type: 'run', call: 'go' });
   const T = [], lines = []; let done = 0, g = 1, prev = S.run.s.p;
   while (S.tick - t0 < 20 * HZ) { S.tick++; Sim.stepRunners(S, 1 / HZ); const R = S.run;
@@ -98,7 +99,11 @@ const PLANS = {
   one_0: [[0.0, 'go']], one_02: [[0.2, 'go']], one_05: [[0.5, 'go']], one_10: [[1.0, 'go']], one_15: [[1.5, 'go']],
   two: [[0.2, 'go'], [0.25, 'go']], three: [[0.2, 'go'], [0.25, 'go'], [3.6, 'go']],
   two_at_turn: [[0.2, 'go'], [2.9, 'go']], // the second run called as the first nears its end (where a real batter calls it)
-  go_back: [[0.2, 'go'], [0.9, 'back']]
+  go_back: [[0.2, 'go'], [0.9, 'back']],
+  // a player who runs on the partner's green light (Sim.runRead), and another run when it is green again; "No" when it turns red before crossing
+  read: (S, e) => { const r = Sim.runRead && Sim.runRead(S); if (!r) return null; const R = S.run; if (r.call === 'yes' && (!R.going || R.intent <= R.completed + 1)) return 'go'; return null; },
+  // a bolder player: runs on amber too
+  readAmber: (S, e) => { const r = Sim.runRead && Sim.runRead(S); if (!r) return null; const R = S.run; if (r.call !== 'no' && (!R.going || R.intent <= R.completed + 1)) return 'go'; return null; }
 };
 const res = {}; for (const k of Object.keys(PLANS)) res[k] = [];
 for (const b of field) for (const [k, plan] of Object.entries(PLANS)) {
@@ -109,7 +114,7 @@ for (const b of field) for (const [k, plan] of Object.entries(PLANS)) {
   res[k].push({ seed: b.seed, az: b.az, how: R.how, runs: R.runs, out: !!R.out, runOut: R.runOut || null, shortBy: R.shortBy ?? null, auto: !!R.autoRun, dive: rp.dive || null, ot: !!R.overthrow,
     gatherS: gT != null ? +gT.toFixed(2) : null, throwS: thT != null ? +thT.toFixed(2) : null, throwEnd: rp.throwEnd ?? null, throwT: rp.throwT ?? null, fielder: rp.fielder || (R.how.match(/\(([^)]+)\)|by (.+)$/) || [])[1] || null,
     target: rp.throwErr ? rp.throwErr.target : null, thKind: rp.throwErr ? rp.throwErr.kind : null, from: S.run.throwFrom ? +Math.hypot(S.run.throwFrom[0], S.run.throwFrom[1] - (rp.throwEnd === 1 ? -C.stumpsY : C.stumpsY)).toFixed(1) : null, margin, completed: S.run.completed, intent: S.run.intent,
-    ks: kin(tr, 's', r.hit, plan.length ? plan[0][0] : null), kn: kin(tr, 'n', r.hit, plan.length ? plan[0][0] : null), nStart: tr.length ? +tr[0].n.toFixed(2) : null });
+    ks: kin(tr, 's', r.hit, Array.isArray(plan) && plan.length ? plan[0][0] : null), kn: kin(tr, 'n', r.hit, Array.isArray(plan) && plan.length ? plan[0][0] : null), calls: r.calls, nStart: tr.length ? +tr[0].n.toFixed(2) : null });
 }
 
 // ---------------- the numbers ----------------
@@ -127,7 +132,7 @@ out.kinematics = {
   strikerStartAfterContactS: med(one.map(a => a.ks.startS)), strikerStartAfterCallS: med(one.map(a => a.ks.afterCallS)), nonStrikerStartAfterCallS: med(one.map(a => a.kn.afterCallS)),
   topSpeed: med(one.map(a => a.ks.top)), to90pctS: med(one.map(a => a.ks.to90S)),
   singleStrikerFromStartS: med(one.map(a => a.ks.firstFromStart)), singleNonStrikerFromStartS: med(one.map(a => a.kn.firstFromStart)), singleFromContactS: med(one.map(a => Math.max(a.ks.ends[0] ?? 0, a.kn.ends[0] ?? 0))),
-  nonStrikerStartP: med(one.map(a => a.nStart)), nonStrikerBackedUpM: +(K.backUp).toFixed(2),
+  nonStrikerStartP: med(one.map(a => a.nStart)), nonStrikerBackedUpM: typeof K.backUp === "number" ? K.backUp : null,
   twoFromContactS: med(two.map(a => Math.max(a.ks.ends[1] ?? 0, a.kn.ends[1] ?? 0))), threeFromContactS: med(three.map(a => Math.max(a.ks.ends[2] ?? 0, a.kn.ends[2] ?? 0))),
   turn: { brakeFromM: med(two.map(a => a.ks.turns[0].brakeFrom)), bodyStopsFromCreaseM: med(two.map(a => a.ks.turns[0].stopFromCrease)), slowS: med(two.map(a => a.ks.turns[0].slowS)), stillS: med(two.map(a => a.ks.turns[0].stillS)) },
   turnCostS: (() => { const a = med(two.map(x => Math.max(x.ks.ends[1] ?? 0, x.kn.ends[1] ?? 0))), b = med(one.map(x => Math.max(x.ks.ends[0] ?? 0, x.kn.ends[0] ?? 0))), c = med(one.map(x => x.ks.firstFromStart)); return a && b && c ? +(a - b - c).toFixed(2) : null; })(),

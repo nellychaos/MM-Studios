@@ -16,7 +16,7 @@ function play(shot, line, len, ms, pace = 135, autoLine = true, bat, assist) {
   if (open && shot.fz == null) evs.push({ tick: rel + 1, type: 'hips', hx, hz: fz, open });
   evs.push({ tick: Math.max(rel + 1, Math.round((ct ? ct.tick : rel + 150) - dur * C.hz + ms / 1000 * C.hz)), type: 'swing', ax, ay, speed: spd, loft });
   const S = Sim.create(C, 4242, 'lab'); const M = mkState(C, line, len); S.d = M.d; S.ball = M.ball; let k = 0, maxZ = 0;
-  while (S.phase !== 'done' && S.tick < 30 * C.hz) { while (k < evs.length && evs[k].tick <= S.tick) Sim.input(S, evs[k++]); Sim.step(S); if (S.hit) maxZ = Math.max(maxZ, S.ball.z); }
+  while (S.phase !== 'done' && S.tick < 30 * C.hz) { while (k < evs.length && evs[k].tick <= S.tick) Sim.input(S, evs[k++]); Sim.step(S); if (S.hit && !S.field) maxZ = Math.max(maxZ, S.ball.z); } // the hit's own flight: not the throw after the gather (v31 live ball)
   const D = S.debug; return { S, D, R: S.result, hit: !!S.hit, dir: D.exitAngleDeg, launch: D.launchDeg, v: D.exitSpeed, maxZ, contact: D.contact, gram };
 }
 const SH = {
