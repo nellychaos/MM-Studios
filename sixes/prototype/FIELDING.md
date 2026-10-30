@@ -456,3 +456,22 @@ Tests: `test.js` all pass (overthrows: 4 of 4,242 throws cost runs, 4 to the rop
   "the ball stopped at the stumps (0.05-0.46 m on after 0.4 s)" for a shy the keeper or the bowler takes over the stumps. The locked rule
   allows the ball to go "into the collector's gloves"; the check's measure (0.5 m on) was written for the old drawn throw, where the
   ball always ran 0.9 m on. Changing that measure is a lock change and waits for Nelson's yes (decision below).
+
+### 3.5 Step 5: the new fielding clips (clips-feel e9f44e1, batch 3)
+
+- Assets: `scout.glb`, `scout_anims.json`, `scout_clips.glb`, `scout_clips_cricket.glb` taken as they are from e9f44e1 (so the merge sees
+  the same bytes); `scout_clips_cricket.mo.glb` packed again (`node tools/clips_pack.mjs --pack`). The pack check passes every fielding
+  clip and fails two batting pose clips (`stride_front`, `stride_back`: gltfpack shortens a one-key clip from 0.33 s to 0.03 s), for the
+  batting and model sessions.
+- Wired (`fielders.js` `GATHER_CLIP`, `CAST_CLIP`; `bowler.js`): each sim gather kind plays its clip, with the clip's gather (or contact)
+  event on the sim's gather tick and its release event on the sim's release tick (stretched or squeezed between, its own pace after):
+  attack `attack_pickup_throw_L/R`, flick `underarm_flick`, barrier `long_barrier`, turn `turn_pickup_throw`, dive `dive_stop_throw_L/R`
+  (`dive_stop_L/R` when no throw follows), slide `slide_stop_throw`; set keeps `pickup_throw`. The keeper plays `keeper_take_break_L/R`
+  and the bowler `bowler_take_break_L/R` with the take event on the sim's take tick. A fielder starting a run plays `field_start_L/R`
+  (to the side he turns); a fielder out of the play plays `field_watch`.
+- The sim's release times for a dive and a slide are now the clips' own: 1.4 s (contact to release) and 1.05 s (sweep to release).
+- Seen in the game (two 11-ball samples, desktop): `field_start` 635 frames, `field_watch` 15,648, `attack_pickup_throw_R` 762,
+  `underarm_flick` 591, `turn_pickup_throw` 146, `dive_stop_throw_L/R` 223, `pickup_throw` 1,395, `bowler_take_break_L/R` 109. No throw
+  went to the keeper's end in the samples, so `keeper_take_break` was not seen. Side-steps and backward runs stay at 0%.
+- Not yet used: `field_plant_turn_L/R`, `crow_hop_long`, `return_lob`, `keeper_run_stumps` (the run clips play there now).
+- Tests: `test.js`, `placement.test.mjs`, the anim and conventions tests pass.

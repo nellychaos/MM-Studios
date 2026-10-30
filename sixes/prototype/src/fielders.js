@@ -322,6 +322,12 @@ const CAST_CLIP = {
   slide: 'slide', slideMiss: 'slide_miss', runTurn: 'run_turn', runDive: 'run_dive', runSlide: 'run_slide_bat', callNo: 'call_no', // the batters' turn, dive, bat slide and "no" call (cast.js; the clip time comes as _t)
   pickup: ['pickup_throw', 0], fumble: ['fumble', 0, ['contact', 'both']], bobble: 'fumble', through: 'fumble', drop: ['drop', 0, ['take', 'both']],
   celebrate: 'celebrate', dejected: 'dejected', groan: 'groan', kneel: 'idle', hugBall: 'idle',
+  // v33 the fielding clips (clips-feel e9f44e1, FIELDING.md 2.9): the clip time comes already warped to the sim's gather and release (GATHER_CLIP)
+  g_attack: (R, p) => [p._side < 0 ? 'attack_pickup_throw_R' : 'attack_pickup_throw_L', 0, ['gather', 'R']], g_flick: ['underarm_flick', 0, ['gather', 'R']],
+  g_barrier: ['long_barrier', 0, ['gather', 'both']], g_turn: ['turn_pickup_throw', 0, ['gather', 'both']], g_slide: ['slide_stop_throw', 0, ['sweep', 'R']],
+  g_dive: (R, p) => [p._side < 0 ? 'dive_stop_throw_R' : 'dive_stop_throw_L', 0, ['contact', 'both']], g_diveStop: (R, p) => [p._side < 0 ? 'dive_stop_R' : 'dive_stop_L', 0, ['contact', 'both']],
+  keeperTakeBreak: (R, p) => [p._side < 0 ? 'keeper_take_break_R' : 'keeper_take_break_L', 0, ['take', 'both']], bowlerTakeBreak: (R, p) => [p._side < 0 ? 'bowler_take_break_R' : 'bowler_take_break_L', 0, ['take', 'both']],
+  watch: 'field_watch', fieldStart: (R, p) => (p._side < 0 ? 'field_start_R' : 'field_start_L'),
   signal_four: 'signal_four', signal_six: 'signal_six', signal_wide: 'signal_wide', signal_out: 'signal_out', signal_bowled: 'signal_out', signal_lbw: 'signal_out',
   signal_caught: 'signal_out', signal_run: 'signal_out', signal_stumped: 'signal_out'
 };
@@ -366,6 +372,11 @@ const calmPaces = () => { const m = rigReady() && rigMeta().clips; return CALM_G
 function walkDist(t, T, D) { if (T <= 0 || D <= 0) return t > 0 ? D : 0; const tau = Math.min(WALK_EASE, T / 2), v = D / (T - tau), tt = clamp(t, 0, T);
   const up = u => v * (u / 2 - tau / (2 * Math.PI) * Math.sin(Math.PI * u / tau)); // the distance over the first u (s) of the ramp up
   return tt < tau ? up(tt) : tt <= T - tau ? v * tau / 2 + v * (tt - tau) : D - up(T - tt); }
+// v33 the gather kind's clip, its gather (or contact) and release event times (scout_anims.json): the clip runs from its gather event on the
+// sim's gather to its release event on the sim's release (stretched or squeezed), then at its own pace
+export const GATHER_CLIP = { attack: { k: 'g_attack', g: 0.3, r: 0.833 }, flick: { k: 'g_flick', g: 0.233, r: 0.567 }, barrier: { k: 'g_barrier', g: 0.367, r: 1.633 },
+  turn: { k: 'g_turn', g: 0.233, r: 0.967 }, dive: { k: 'g_dive', g: 0.4, r: 1.8 }, slide: { k: 'g_slide', g: 0.467, r: 1.5 } };
+function gatherClipT(G, tg, rel) { return tg < 0 ? Math.max(0, G.g + tg) : tg <= rel ? G.g + tg * (G.r - G.g) / Math.max(0.05, rel) : G.r + (tg - rel); }
 const PICKUP_REL = 0.1 + THROW_T.release - ACTIONS.pickup.lead; // 0.62 s: the pickup_throw clip's own gather -> release
 // v31 the clip runs at the sim's release time for the gather kind: slowed or sped up from the gather to the release, its own pace after
 function warpPickup(ta, g) { const L = ACTIONS.pickup.lead; if (!g || ta <= L) return ta; return ta < L + g ? L + (ta - L) * PICKUP_REL / g : L + PICKUP_REL + (ta - L - g); }
@@ -521,6 +532,9 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           const watching = S.phase === 'done' && plan && /CAUGHT/.test(plan.result.how) && Math.hypot(x - plan.ball[0], y - plan.ball[1]) < 30;
           const secondChase = chasing && !isActor;
           pose = f.speed > 0.25 ? locoPose(f.speed, f.phase) : (tNow - tHit < 0.6 && !keeper ? POSE.ready : keeper ? mix(POSE.ready, POSE.stand, sm(0.3, 1.0, tNow - tHit)) : POSE.stand);
+          // v33 the first step from the ready crouch (field_start, its push at 0.17 s), and a fielder left out of the play watches it (field_watch)
+          if (S.phase !== 'done' && F.react != null) { const ts = tNow - tHit - F.react; if (ts >= 0 && ts < 0.35 && (F.spd || 0) > 0.3) { let dh = Math.atan2(Math.sin(F.h - (f.startH ?? F.h)), Math.cos(F.h - (f.startH ?? F.h))); pose = Object.assign({}, pose, { _kind: 'fieldStart', _t: ts, _side: dh >= 0 ? -1 : 1 }); } else if (ts < 0) f.startH = F.h; }
+          if (F.role === 'set' && f.speed < 0.25 && tNow - tHit > 0.6 && !keeper && !(S.phase === 'done' && plan && /CAUGHT/.test(plan.result.how))) pose = Object.assign({}, pose, { _kind: 'watch', _t: null });
           if (returning) pose._calm = true; // the walk back to his mark
           if (watching && post > 0.4) pose = Object.assign(celebratePose(post + i * 0.37), { _kind: 'celebrate', _t: post - 0.4 });
           if (f.speed > 0.35 || secondChase) desiredHead = Math.atan2(-(y - v.y) || -(plan ? plan.ball[1] - y : 0), (x - v.x) || (plan ? plan.ball[0] - x : 1));
@@ -534,6 +548,10 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           if (!f.act || f.act.kind !== act.kind) { f.act = { kind: act.kind, side, from: f.pose || POSE.ready, head: f.heading, x0: x, y0: y }; }
           const r = actionPose(act.kind, act.ta, { side: f.act.side, from: f.act.from, reach: clamp(Math.abs(plan.lat || 0.8) - 0.9, 0.2, 0.9), low: plan.ball[2] < 0.4, z: act.kind === 'drop' || act.kind === 'diveDrop' ? plan.drop.z : plan.ball[2], collect: act.collect });
           pose = r.pose; extra.lift = r.lift || 0; extra.impact = r.impact || 0; extra.impactSide = f.act.side; extra.phase = r.phase;
+          // v33 the gather kind's own clip on the sim's gather and release (a dive with no throw: the dive stop that stays down)
+          if (isActor && plan.gather && plan.gatherTick != null && /^(pickup|dive|slide)$/.test(act.kind)) { const G = GATHER_CLIP[plan.gather];
+            if (G) { const tg = tNow - plan.gatherTick / hz, k = plan.gather === 'dive' && !(plan.live && plan.released) ? 'g_diveStop' : G.k; pose = Object.assign({}, pose, { _kind: k, _t: gatherClipT(G, tg, plan.releaseS || 0.75), _side: f.act.side }); } }
+          if (keeper && act.kind === 'keeper' && plan.live && plan.collector === 0 && plan.takeTick != null) pose = Object.assign({}, pose, { _kind: 'keeperTakeBreak', _t: 0.3 + (tNow - plan.takeTick / hz), _side: f.act.side });
           const hx = Math.cos(f.act.head), hy = Math.sin(f.act.head); // three-space heading at action start
           const lx = -hy * (r.dx || 0) * f.act.side + hx * (r.dy || 0), ly = hx * (r.dx || 0) * f.act.side + hy * (r.dy || 0); // three offset
           v.bx = x; v.by = y; x += lx; y -= ly; desiredHead = f.act.head; f.speed = 0;
