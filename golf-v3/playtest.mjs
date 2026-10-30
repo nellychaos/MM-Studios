@@ -7,7 +7,7 @@ const tp = (type, p) => page.send('Input.dispatchTouchEvent', { type, touchPoint
 const tap = async p => { await tp('touchStart', p); await sleep(40); await tp('touchEnd'); await sleep(150); };
 const rect = id => page.eval(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
 try {
-  await page.size(390, 844); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await page.eval(`localStorage.clear()`); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await until(`!document.getElementById('ss-load')`, 25000);
+  await page.size(390, 844); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await page.eval(`localStorage.clear()`); await page.goto(srv.url + '/golf-v3/?fast&day=2026-10-26'); await until(`!document.getElementById('mms-load')`, 25000);
   ok(await until(`document.body.dataset.ready==='1'`), 'the game loads and renders');
   // family title (core UI.title): CTA is "Tee off" and starts the Daily directly; tabs live under #fam
   const cta = () => page.eval(`(()=>{const b=document.querySelector('#fam [data-play], #fam .mms-cta');if(!b||b.offsetParent===null)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,b.textContent.trim()]})()`);

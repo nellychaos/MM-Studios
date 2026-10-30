@@ -16,8 +16,8 @@ async function playOut(page, maxShots = 400, stopAfter = Infinity) { const seen 
     await sleep(200); }
   return { seen, shots }; }
 async function open(page) { await page.size(1440, 900); const url = BASE + '/golf-v3/?fast'; await page.goto(url); await page.eval('localStorage.clear();sessionStorage.clear()'); await page.goto(url);
-  const loaded = await until(page, `!document.getElementById('ss-load')&&document.body.dataset.ready==='1'`, 40000);
-  return { loaded, loadMs: await page.eval('window.__ssLoadMs||null') }; }
+  const loaded = await until(page, `!document.getElementById('mms-load')&&document.body.dataset.ready==='1'`, 40000);
+  return { loaded, loadMs: await page.eval('window.MMStudiosInfra.loadMs||null') }; }
 async function net(page) { return page.eval(`performance.getEntriesByType('resource').filter(e=>e.responseStatus>=400&&!/\\/api\\//.test(e.name)).map(e=>e.responseStatus+' '+e.name)`); }
 async function session(name, fn) { const { page, close } = await launch();
   try { const o = await open(page); const r = await fn(page);

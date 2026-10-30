@@ -19,7 +19,7 @@ const shape = (inputs, holes) => {
   return null;
 };
 function replay(rec, inputs) {
-  const t0 = process.hrtime.bigint(), out = { game: 'golf3', matched: false, problems: [] };
+  const t0 = process.hrtime.bigint(), out = { game: 'swing', matched: false, problems: [] };
   const done = () => { out.cpuMs = Math.round(Number(process.hrtime.bigint() - t0) / 1e6); return out; };
   const mode = rec.mode === 'weekend' ? 'weekend' : 'daily', R = Rules.round(rec.key, mode);
   const bad = shape(inputs, R.holes.length); if (bad) { out.problems.push(bad); return done(); }

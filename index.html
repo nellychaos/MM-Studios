@@ -49,7 +49,7 @@
     <div class="mms-stat"><b id="st-streak">0</b><span>MM Studios streak</span></div>
     <div class="mms-stat"><b id="st-smash">0</b><span>Smash streak</span></div>
     <div class="mms-stat"><b id="st-sixes">0</b><span>Sixes streak</span></div>
-    <div class="mms-stat"><b id="st-golf3">0</b><span>Swing streak</span></div>
+    <div class="mms-stat"><b id="st-swing">0</b><span>Swing streak</span></div>
   </section>
 
   <section class="mms-tiles" id="tiles" aria-label="Games"></section>
@@ -105,7 +105,7 @@
     const known = !!me || sameOrigin; $('stats').hidden = !known; if (!known) return;
     const streak = id => (me ? me.games[id].streak : M.localStore({ game: id, backend: be }).streak(today));
     $('st-streak').textContent = me ? me.studioStreak : M.studioStreak(be, today);
-    $('st-smash').textContent = streak('smash'); $('st-sixes').textContent = streak('sixes'); $('st-golf3').textContent = streak('golf3');
+    $('st-smash').textContent = streak('smash'); $('st-sixes').textContent = streak('sixes'); $('st-swing').textContent = streak('swing');
   }
 
   tiles(null); numbers(null);
@@ -117,7 +117,7 @@
     $('privacy').textContent = 'We store your name, your results, the clubs you join and a random player id. No email, no phone number.';
     $('me').hidden = false; $('me').textContent = me.handle || 'Pick a name';
     $('boards').hidden = false;
-    b = UI.board($('board'), { conn, games: ['smash', 'sixes', 'golf3'], scope: got.openClub || got.club ? 'club' : got.friend ? 'friends' : 'today', club: got.openClub ? got.openClub.slug : got.club ? got.club.code : null });
+    b = UI.board($('board'), { conn, games: ['smash', 'sixes', 'swing'], scope: got.openClub || got.club ? 'club' : got.friend ? 'friends' : 'today', club: got.openClub ? got.openClub.slug : got.club ? got.club.code : null });
     $('me').onclick = () => UI.account(conn, { onChange: async () => { me = await conn.social.me().catch(() => me); numbers(me); tiles(me); $('me').textContent = (me && me.handle) || 'Pick a name'; b.refresh(); } });
   }
   numbers(me); tiles(me);

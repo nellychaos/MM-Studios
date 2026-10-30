@@ -18,9 +18,10 @@ npm run gate
 |---|---|
 | `unit` | `npm test`: core conformance, progression, API, replays, audio |
 | `game` | `smash/test.js`, `sixes/prototype/test.js`, `sixes/prototype/placement.test.mjs` |
+| `swing` | Scout Swing: `golf-v3/test.js --quick` (no solver), `golf-v3/playtest.mjs` (a round by real touch) and `golf-v3/qa-smoke.mjs` (a Daily Round on desktop and phone, the Weekend 9) |
 | `fuzz` | `tools/regress/fuzz.mjs`: the physics fuzz, quick mode |
 | `bundle` | `tools/regress/bundle_fresh.mjs`: the Sixes bundles are clean builds of `src/` |
-| `site` | `tools/build_site.sh` into a temp folder, then `tools/smoke.mjs` on its Smash and Sixes |
+| `site` | `tools/build_site.sh` into a temp folder, then `tools/smoke.mjs` on its Smash and Sixes and `golf-v3/qa-smoke.mjs` (`SWING_URL`) on its `/swing/` |
 | `perf` | `tools/perf.mjs --check` against `tools/perf-budgets.json`. It needs a quiet machine: with other sessions running tests, its frame times and load times break the budgets. Close other heavy work before the gate |
 | `layout` | `tools/webapp_layout.test.mjs`: the iOS home-screen app |
 | `checks` | `tools/regress/checks.mjs`: scene-graph and layout checks |
@@ -72,6 +73,7 @@ The fuzz changes nothing in the sims. A failure goes to the owner of that sim wi
 
 - The physics fuzz in full mode, with the date as its seed (for example `20261029`), so each night plays new random points and balls.
 - The difficulty harness with its full samples (`tools/difficulty/run.js --no-doc`: the tables go to `difficulty.md` in the output folder, and `DIFFICULTY.md` does not change), and the difficulty curves at a bigger sample (`check.js --k 2`).
+- The full Scout Swing suite with the solver par and birdie checks (`golf-v3/test.js`, 12-15 minutes).
 - The full Smash and Sixes suites: `smash/test.js`; for Sixes, `test.js`, `placement.test.mjs`, the nets tutorial test, the shot execution table (`qa_exec.js`), the field settings (`field.qa.cjs`), running between the wickets (`qa_running.cjs`) and overthrows (`overthrow.qa.cjs`).
 
 It writes `~/MM Studios/nightly/<date>/summary.md`: one line for each step, the lines of each failure, the fuzz counts, and the command that plays that night's fuzz again. Each step has its own log in the same folder. `--out <dir>`, `--seed <n>` and `--skip <steps>` change these. It exits 1 when a step fails.

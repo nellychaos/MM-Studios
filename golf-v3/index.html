@@ -1,5 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Scout Swing</title><meta name="theme-color" content="#0A0805"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="description" content="A daily round of golf with Scout. Skill swings, real courses. By MM Studios."><meta property="og:type" content="website"><meta property="og:title" content="Scout Swing"><meta property="og:description" content="A daily round of golf with Scout. By MM Studios."><meta property="og:url" content="https://mm-golf-preview.vercel.app/golf-v3/"><meta property="og:image" content="https://mm-golf-preview.vercel.app/golf-v3/icons/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://mm-golf-preview.vercel.app/golf-v3/icons/og.jpg"><script src="infra.js"></script>
+<title>Scout Swing</title><meta name="theme-color" content="#0A0805"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="description" content="A daily round of golf with Scout. Skill swings, real courses. By MM Studios."><meta property="og:type" content="website"><meta property="og:title" content="Scout Swing"><meta property="og:description" content="A daily round of golf with Scout. By MM Studios."><meta property="og:url" content="https://mm-golf-preview.vercel.app/golf-v3/"><meta property="og:image" content="https://mm-golf-preview.vercel.app/golf-v3/icons/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://mm-golf-preview.vercel.app/golf-v3/icons/og.jpg">
+<script src="ui/boot.js"></script><!-- first: it turns the saved Low FX setting into ?lowfx=1, which the core infra reads once at load -->
+<script>// the MM Studios infra (core/mm-studios-infra.js): lite graphics, the API health probe, the context-loss screen and the loader
+  window.MMS_INFRA = { game: 'swing', loader: { title: 'Scout Swing', tip: 'Mowing the fairways…',
+    assets: { 'three.module.min.js': 173, 'game.js': 26, 'world.js': 25, 'decor.js': 14, 'GLTFLoader.js': 25, 'scout_lod1.glb': 95, 'scout_clips.mo.glb': 330, 'meshopt_decoder.module.js': 8, 'holes.js': 16, 'sim.js': 13 },
+    ready: () => !!(document.querySelector('#stage canvas') && window.__scoutClips && document.readyState === 'complete') } };
+</script>
+<script src="../core/mm-studios-infra.js"></script>
 <link rel="stylesheet" href="../core/brand/mm-studios.css"><style>
 @font-face{font-family:Barlow;src:url(../core/brand/fonts/BarlowCondensed-800.woff2) format('woff2');font-weight:800}
 @font-face{font-family:Barlow;src:url(../core/brand/fonts/BarlowCondensed-600.woff2) format('woff2');font-weight:600}
@@ -55,7 +62,7 @@ body.play.address.newc #swz{display:flex}body.play.address.newc[data-mode=putt] 
 .ss-pbkey{display:flex;align-items:center;gap:6px;justify-content:center;margin:0}.ss-pbkey i{width:7px;height:7px;border-radius:50%;background:#FF5408}
 /* ---------- v4 family menus (ui/ui.js on core/mm-studios-ui.js + core/brand/mm-studios.css, as Smash and Sixes) ---------- */
 #menu{display:none!important}
-[data-game='golf3']{--mms-game:#5A9B44}
+[data-game='swing']{--mms-game:#5A9B44}
 #fam{position:fixed;inset:0;z-index:20;display:flex;overflow:auto;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));touch-action:pan-y}
 #fam.hide{display:none}#fam.tabbed{padding-bottom:calc(var(--mms-tabbar-h) + 12px)}#fam:not(.tabbed) .mms-page{bottom:0;padding-bottom:max(28px,env(safe-area-inset-bottom))}
 #fam .screen{display:none;width:min(var(--mms-col),100%);margin:auto}#fam .screen.on{display:block}#s-title{margin:0 auto!important;align-self:stretch}#s-title>.mms-scale{height:100%}
@@ -81,7 +88,7 @@ body:not([data-card]) #ssres{display:none}
 html.lefty #pad{left:auto;right:max(8px,env(safe-area-inset-right))}html.lefty #club{right:auto;left:max(8px,env(safe-area-inset-left))}html.lefty #swz{left:max(8px,env(safe-area-inset-left));right:44%}html.lefty #bRetee{right:auto;left:max(8px,env(safe-area-inset-left))}
 @media (orientation:landscape){html.lefty #swz{right:62%;left:calc(max(8px,env(safe-area-inset-left)) + 200px)}}
 @media (orientation:landscape) and (max-height:500px){html.lefty #swz{right:auto;width:150px;left:calc(max(8px,env(safe-area-inset-left)) + 196px)}}
-</style><script src="ui/boot.js"></script></head><body>
+</style></head><body>
 <script>window.__errs=[];addEventListener("error",e=>__errs.push(String(e.message)));addEventListener("unhandledrejection",e=>__errs.push(String(e.reason)));</script>
 <div id="stage"></div><canvas id="trace"></canvas><div id="swz"><span>&darr; &uarr;</span></div><div id="look" aria-label="Drag to look around"></div>
 <div id="menu"><div id="sky"></div><h1>Scout Swing</h1><p id="mSub">Real holes. Three of them a day.</p>
@@ -98,10 +105,10 @@ html.lefty #pad{left:auto;right:max(8px,env(safe-area-inset-right))}html.lefty #
 <div id="coach" class="pl"></div><div id="fb"></div><div id="tut"></div><div id="ssres" class="mms ss-res" hidden></div>
 <div id="fam" class="mms mms-stage--title">
   <section class="screen on" id="s-title"><div class="mms-scale"><div id="titleMount"></div></div></section>
-  <section class="screen" id="s-practice"><div class="mms-page"><div class="mms-col" id="practiceMount" data-game="golf3"></div></div></section>
-  <section class="screen" id="s-bag"><div class="mms-page mms-page--tall"><div class="mms-col" id="bagMount" data-game="golf3"></div></div></section>
-  <section class="screen" id="s-you"><div class="mms-page mms-page--tall"><div class="mms-col" id="youMount" data-game="golf3"></div></div></section>
-  <section class="screen" id="s-how"><div class="mms-page mms-page--tall mms-page--bare"><div class="mms-col" id="howMount" data-game="golf3"></div></div></section>
+  <section class="screen" id="s-practice"><div class="mms-page"><div class="mms-col" id="practiceMount" data-game="swing"></div></div></section>
+  <section class="screen" id="s-bag"><div class="mms-page mms-page--tall"><div class="mms-col" id="bagMount" data-game="swing"></div></div></section>
+  <section class="screen" id="s-you"><div class="mms-page mms-page--tall"><div class="mms-col" id="youMount" data-game="swing"></div></div></section>
+  <section class="screen" id="s-how"><div class="mms-page mms-page--tall mms-page--bare"><div class="mms-col" id="howMount" data-game="swing"></div></div></section>
 </div><div id="card" class="card pl"></div><div id="how" class="card pl"></div>
 <script src="../core/games.js"></script><script src="../core/mm-studios-core.js"></script><script src="../core/mm-studios-ui.js"></script><script src="sim.js"></script><script src="holes.js"></script><script src="swing.js"></script><script src="rules.js"></script>
 <script src="../golf/input.js"></script><script src="../golf/audio.js"></script>

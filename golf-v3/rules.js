@@ -1,5 +1,5 @@
 // Scout Golf v3 rules: which holes a day uses, the wind for each stroke, and how a stroke log becomes a scorecard.
-// Shared by the game, the solver, the tests and the server replay (api/_lib/replay/golf3.js).
+// Shared by the game, the solver, the tests and the server replay (api/_lib/replay/swing.js).
 (function (root) {
   const node = typeof module !== 'undefined' && module.exports, SIM = node ? require('./sim.js') : root.GolfSim, HO = node ? require('./holes.js') : root.GolfHoles, SW = node ? require('./swing.js') : root.GolfSwing;
   const { msin, mcos, rad } = SIM.DM;

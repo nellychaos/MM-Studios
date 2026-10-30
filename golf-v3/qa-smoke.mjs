@@ -1,15 +1,15 @@
 // QA smoke: play full rounds headless (Daily on phone + desktop, Weekend 9 on desktop), check scorecard holes and page errors.
-// node --experimental-websocket golf-v3/qa-smoke.mjs
+// node --experimental-websocket golf-v3/qa-smoke.mjs   (SWING_URL=<the game's address, for example a built site's /swing/> plays that build instead)
 import { serve, launch } from '../tools/mechanics/cdp.mjs';
-const srv = await serve(decodeURIComponent(new URL('..', import.meta.url).pathname)); const sleep = ms => new Promise(r => setTimeout(r, ms));
+const srv = process.env.SWING_URL ? null : await serve(decodeURIComponent(new URL('..', import.meta.url).pathname)), GAME = process.env.SWING_URL || srv.url + '/golf-v3/'; const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DAY = process.env.DAY || '2026-10-28'; let fail = 0;
 const until = async (page, js, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.eval(js)) return true; await sleep(150); } return false; };
 async function round(name, w, h, mode, mobile) {
   const { page, close } = await launch();
   try {
     if (mobile) await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }); else await page.size(w, h);
-    const url = srv.url + `/golf-v3/?fast&noloader&day=${DAY}`; await page.goto(url); await page.eval('localStorage.clear()'); await page.goto(url);
-    await until(page, `!document.getElementById('ss-load')&&document.body.dataset.ready==='1'`, 40000);
+    const url = GAME + `?fast&noloader&day=${DAY}`; await page.goto(url); await page.eval('localStorage.clear()'); await page.goto(url);
+    await until(page, `!document.getElementById('mms-load')&&document.body.dataset.ready==='1'`, 40000);
     if (mode === 'weekend') await page.eval(`(()=>{const b=document.getElementById('bWeek');if(b){b.click();return}location.search=(location.search?'&':'?')+'auto=weekend';location.reload()})()`);
     else await page.eval(`(()=>{const p=document.querySelector('#fam [data-play], #fam .mms-cta');if(p)p.click();else document.getElementById('bDaily').click()})()`);
     await sleep(600);
@@ -33,4 +33,4 @@ const SHOTS = process.env.OUT || (fs.existsSync('/workspace') ? '/workspace/mm-s
 await round('desktop', 1440, 900, 'daily', false);
 await round('phone', 390, 844, 'daily', true);
 if (!process.env.QUICK) await round('desktop', 1440, 900, 'weekend', false);
-console.log(fail ? `${fail} failed` : 'all passed'); srv.close(); process.exit(fail ? 1 : 0);
+console.log(fail ? `${fail} failed` : 'all passed'); if (srv) srv.close(); process.exit(fail ? 1 : 0);

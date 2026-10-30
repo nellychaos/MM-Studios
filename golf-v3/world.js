@@ -33,7 +33,7 @@ export function makeWorld(renderer, key, sky) { if (typeof window !== 'undefined
   // sky dome (v3l): gradient with horizon glow, procedural cumulus (lit tops, shaded bases, silver lining) and cirrus that
   // drift, a sun disc with halo and faint light shafts, and haze at the horizon. Drawn after the opaque scene with a depth
   // test, so only visible sky pixels pay for the clouds. ?lowfx=1 (or a low-end device) uses a lighter cloud loop.
-  const LOW = typeof location !== 'undefined' && (/lowfx=1/.test(location.search) || (navigator.hardwareConcurrency || 8) <= 2);
+  const LOW = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
   U.uCloud = U.uCloud || { value: .3 };
   const SU = { uHor: { value: C(T.sky[0]) }, uMid: { value: C(T.sky[1]) }, uZen: { value: C(T.sky[2]) }, uHaze: { value: C(T.fog) }, uSunC: { value: C(T.sun || '#FFF4DC') }, uSun: { value: new THREE.Vector3(0, 1, 0) },
     uCLit: { value: C(T.cloud) }, uCShade: { value: C(T.cloudShade) }, uCover: { value: .3 }, uCirrus: { value: .5 }, uShaft: { value: .5 }, uTime: U.uTime, uGrey: { value: WE.cover * .25 } };
@@ -89,7 +89,7 @@ void main(){ vec3 d = normalize(vp); float h = d.y, sd = max(dot(d, uSun), 0.);
     if (force) SKY.use(force); }
   // soft shadow map (v3m): one 2048 map on a tight 84 m box that follows the view (tick moves it, snapped to texels so edges
   // do not swim). ?lowfx=1 / low-end devices keep the blob shadows only.
-  const LOWS = typeof location !== 'undefined' && (/lowfx=1/.test(location.search) || (navigator.hardwareConcurrency || 8) <= 2);
+  const LOWS = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
   if (!LOWS) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = true; const sc = sun.shadow.camera, E = 42;
     sun.shadow.mapSize.set(2048, 2048); sc.left = -E; sc.right = E; sc.top = E; sc.bottom = -E; sc.near = 10; sc.far = 600; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; sun.shadow.radius = 3; sc.updateProjectionMatrix(); S.add(sun.target); }
   renderer.toneMappingExposure = T.exposure || 1;
@@ -225,7 +225,7 @@ export function buildHole(world, H, opts = {}) {
   // is the hazard line.
   const wc = (THEMES[TK].water || T.water || ['#2E6C8C', '#9CC8E8']); world.wtex = null; if (world.setMood) world.setMood(TK);
   farWorld(world, H, G, TK, [ix0, ix1, iy0, iy1], COL);
-  const WLOW = typeof location !== 'undefined' && (/lowfx=1/.test(location.search) || (navigator.hardwareConcurrency || 8) <= 2);
+  const WLOW = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
   const waterMat = new THREE.ShaderMaterial({ transparent: true, fog: true, side: THREE.DoubleSide, depthWrite: false,
     uniforms: Object.assign({}, THREE.UniformsLib.fog, { uTime: U.uTime, uWind: U.uWind, uWDir: U.uWDir, uSun: { value: world.sunDir || new THREE.Vector3(.4, .8, .3) }, uSunC: { value: C(T.sun || '#FFF4DC') },
       uSkyH: { value: desat(T.sky[0]) }, uSkyZ: { value: desat(T.sky[2]) }, uCov: { value: .3 }, uShal: { value: desat(wc[1]).lerp(C('#9AAA78'), .55) }, uDeep: { value: desat(wc[0]).lerp(C('#336C6C'), .5).multiplyScalar(.95) }, uBank: { value: desat((THEMES[TK].leaf || ['#4E6A3A'])[0]).lerp(C('#2C4630'), .6).multiplyScalar(.75) } }),
@@ -431,7 +431,7 @@ const FARP = { saltmarsh: { amp: 16, freq: 1.6, cols: ['#B3AB7C', '#9E9868', '#8
   heath: { amp: 70, freq: 1, cols: ['#5E6A48', '#455A44', '#3C4E42', '#566656'], trees: 'pine', tn: 900, ridge: 1 },
   lake: { amp: 85, freq: 1.1, cols: ['#5E7A42', '#6E7E44', '#8A7A40', '#4E6A40'], trees: 'broad', tn: 900, ridge: 0 } };
 function farWorld(world, H, G, TK, B, COL) {
-  const FP = FARP[TK === 'saltmarsh' ? 'saltmarsh' : TK === 'heath' ? 'heath' : 'lake'], T = THEMES[TK], LOW = typeof location !== 'undefined' && /lowfx=1/.test(location.search);
+  const FP = FARP[TK === 'saltmarsh' ? 'saltmarsh' : TK === 'heath' ? 'heath' : 'lake'], T = THEMES[TK], LOW = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
   const cx = (B[0] + B[1]) / 2, cy = (B[2] + B[3]) / 2, half = Math.max(B[1] - B[0], B[3] - B[2]) / 2, R0 = half + 520, R1 = 3200, NA = LOW ? 64 : 96, NR = 14;
   const CL = world.cliff, seaC = CL && (T.back === 'sea' || T.back === 'cliffs') ? Math.PI / 2 - CL.ang : null;
   const n1 = (x, y) => Math.sin(x * 1.7 + Math.sin(y * 1.3) * 1.5) * Math.sin(y * 1.1 - x * .6) * .5 + .5;
@@ -682,7 +682,7 @@ export function flightFx(world) { if (world.fx) return world.fx; const S = world
   const ringM = new THREE.MeshBasicMaterial({ color: '#F4FAFA', transparent: true, opacity: 0, depthWrite: false, fog: false }), ring = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 5; S.add(ring);
   let pi = 0, live = 0, rt = 9; const col = new THREE.Color();
   // v4-splash: ripple rings on the water (a small pool: main rings + little ones where droplets fall back)
-  const LOWS = typeof location !== 'undefined' && /lowfx=1/.test(location.search), RP = [];
+  const LOWS = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite), RP = [];
   for (let k = 0; k < (LOWS ? 6 : 10); k++) { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({ color: '#F4FBFC', transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
     m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 5; S.add(m); RP.push({ m, t: 9, d: 0, r0: .2, r1: 3, life: 1.6, a: .8 }); }
   let rpi = 0; const ripple = (x, y, z, o) => { const q = RP[rpi]; rpi = (rpi + 1) % RP.length; q.m.position.set(x, z + .04, y); q.t = -(o.delay || 0); q.r0 = o.r0; q.r1 = o.r1; q.life = o.life; q.a = o.a; q.m.visible = false; };

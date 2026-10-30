@@ -142,7 +142,7 @@ Run `node golf-v3/test.js --quick` to print the sweep and the dispersion numbers
 - Lies (seeded by ball position, so the replay agrees): flier (rough 35%, semi 15%; not wedges): rpm ×.55, la +1, smash ×1.02. Plugged (bunker 15%, pot 30%): smash ×.72, rpm ×.35, la −3.
 - Punch (iron with sy ≤ −6): la −3, rpm ×.8, smash ×.97.
 - Wind at 10 mph: 7i −6.8% / +4.1% (matches TrackMan). Driver −3.5% / +2.3% (too weak). Crosswind drift ~25% high. The profile is unchanged.
-- Pools: a single versioned pool of all 27 holes from day one (pre-launch). The weekend round picks 3 of each par, favouring a home course. Harness: game id golf3 in core/games.js. Only today's Daily Round is ranked; it is submitted via MMStudios.serverStore with the stroke log for the replay check.
+- Pools: a single versioned pool of all 27 holes from day one (pre-launch). The weekend round picks 3 of each par, favouring a home course. Harness: game id swing in core/games.js. Only today's Daily Round is ranked; it is submitted via MMStudios.serverStore with the stroke log for the replay check.
 - Easing: wob ×.7 for players with fewer than 2 rounds and ×.85 for fewer than 5.
 
 ## Touch speed (Oct 2026)
@@ -168,7 +168,7 @@ Mods are a small, bounded layer on the TrackMan baseline (`MOD_BOUNDS`, clamped 
 
 The putter stroke is not affected by mods yet.
 
-The set id is logged on every stroke (`e.set`; challenge links carry it when not starter). `rules.stroke` passes it to `sim.shoot`, so the server replay (api/_lib/replay/golf3.js, which rejects unknown ids) resolves the same mods. Starter mods are all zero, so starter strokes are bit-identical to before.
+The set id is logged on every stroke (`e.set`; challenge links carry it when not starter). `rules.stroke` passes it to `sim.shoot`, so the server replay (api/_lib/replay/swing.js, which rejects unknown ids) resolves the same mods. Starter mods are all zero, so starter strokes are bit-identical to before.
 
 Sets now: `starter` (default), `tour-blade` (rare: chrome muscle-backs, black PVD wedges, carbon woods, blade putter; forg -0.1, work 0.25, spin 0.04) and `gold-forged` (legendary: forged gold; forg 0.25, dist 0.03, spin -0.02, work 0.1). Try them with `?set=tour-blade` or `?set=gold-forged` (dev flag).
 

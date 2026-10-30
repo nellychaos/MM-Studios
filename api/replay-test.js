@@ -33,12 +33,12 @@ function playDaily(key, o) {
 }
 
 // a Scout Swing round played the way golf-v3/game.js logs one: the solver golfer with the skill controls, every stroke
-// { tick, hole, type: 'stroke', ... }, and the record in the registry's shape (core/games.js golf3)
+// { tick, hole, type: 'stroke', ... }, and the record in the registry's shape (core/games.js swing)
 function playRound(key, mode, sd) {
   const RU = require('../golf-v3/rules.js'), HO = require('../golf-v3/holes.js'), SO = require('../golf-v3/solver.js'), R = RU.round(key, mode), inputs = [];
   R.holes.forEach((id, k) => { for (const e of SO.playHole(R, id, 'full', 1, sd || 1, true).log) inputs.push(Object.assign({}, e, { tick: inputs.length, hole: k + 1, type: 'stroke' })); });
   const r = RU.recordFrom(R, inputs), pars = R.holes.map(id => HO.hole(id).par), par = pars.reduce((a, b) => a + b, 0);
-  const rec = { key, no: Games.today('golf3', key).no, mode, holes: R.holes, pars, strokes: r.strokes, putts: r.putts, total: r.total, par, toPar: r.toPar, puttsTotal: r.putts.reduce((a, b) => a + b, 0), skyLabel: R.sky.mph + ' mph wind' };
+  const rec = { key, no: Games.today('swing', key).no, mode, holes: R.holes, pars, strokes: r.strokes, putts: r.putts, total: r.total, par, toPar: r.toPar, puttsTotal: r.putts.reduce((a, b) => a + b, 0), skyLabel: R.sky.mph + ' mph wind' };
   return { rec, inputs };
 }
 
@@ -136,11 +136,11 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
   // played innings above use the live replay pack, so they always test it.
 }
 
-// ---- Scout Swing (api/_lib/replay/golf3.js on golf-v3/rules.js, sim.js, holes.js) ----
-{ const G3 = require('./_lib/replay/golf3.js');
+// ---- Scout Swing (api/_lib/replay/swing.js on golf-v3/rules.js, sim.js, holes.js) ----
+{ const G3 = require('./_lib/replay/swing.js');
   const KG = '2026-10-27', A3 = playRound(KG, 'daily'), x = G3.replay(A3.rec, A3.inputs);
   ok(x.matched, `Scout Swing: a Daily Round replays to the same scorecard (${A3.rec.holes.join(', ')}: ${A3.rec.strokes.join('-')}, ${A3.inputs.length} strokes, ${JSON.stringify(A3.inputs).length} bytes), ${x.cpuMs} ms of CPU`);
-  ok(Games.get('golf3').check(A3.rec).length === 0, 'Scout Swing: the record passes the registry check: ' + (Games.get('golf3').check(A3.rec).join('; ') || 'ok'));
+  ok(Games.get('swing').check(A3.rec).length === 0, 'Scout Swing: the record passes the registry check: ' + (Games.get('swing').check(A3.rec).join('; ') || 'ok'));
   { const rec = clone(A3.rec); rec.strokes[1] -= 1; rec.total -= 1; rec.toPar -= 1; const y = G3.replay(rec, A3.inputs); ok(!y.matched && y.problems.some(p => /strokes do not match/.test(p)), 'Scout Swing: an edited hole score is caught: ' + y.problems[0]); }
   { const rec = clone(A3.rec); rec.putts[2] = Math.max(0, rec.putts[2] - 1) === rec.putts[2] ? rec.putts[2] + 1 : rec.putts[2] - 1; const y = G3.replay(rec, A3.inputs); ok(!y.matched && y.problems.some(p => /putts do not match/.test(p)), 'Scout Swing: edited putts are caught'); }
   { const inputs = clone(A3.inputs); const i = inputs.findIndex(e => e.club !== 'P'); inputs[i].p = 60; /* a topped tee shot: the rest of the log no longer fits */ const y = G3.replay(A3.rec, inputs); ok(!y.matched, 'Scout Swing: an edited stroke is caught: ' + y.problems[0]); }
@@ -153,7 +153,7 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
   { const B = playRound('2026-10-30', 'daily', 2), y = G3.replay(B.rec, B.inputs); ok(y.matched, `Scout Swing: a day on the 27-hole pool replays (2026-10-30, ${B.rec.holes.join(', ')}: ${B.rec.strokes.join('-')})`); }
   // the record the game sends while it plays (one hole done) passes the registry check as it stands
   { const rec = Object.assign(clone(A3.rec), { holes: A3.rec.holes.slice(0, 1), pars: A3.rec.pars.slice(0, 1), strokes: A3.rec.strokes.slice(0, 1), putts: A3.rec.putts.slice(0, 1), abandoned: true });
-    rec.total = rec.strokes[0]; rec.puttsTotal = rec.putts[0]; ok(Games.get('golf3').check(rec).length === 0, 'Scout Swing: a progress record (one hole) passes the registry check'); }
+    rec.total = rec.strokes[0]; rec.puttsTotal = rec.putts[0]; ok(Games.get('swing').check(rec).length === 0, 'Scout Swing: a progress record (one hole) passes the registry check'); }
 }
 
 console.log(`\n${pass} passed, ${fail} failed (Smash, Sixes and Scout Swing replay checks, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);

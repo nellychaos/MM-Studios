@@ -12,9 +12,9 @@ const R3 = new THREE.WebGLRenderer({ antialias: true }); R3.setPixelRatio(Math.m
 const cam = new THREE.PerspectiveCamera(50, 1, .1, 6000);
 function resize() { const w = innerWidth, h = innerHeight; R3.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 64 : 46; cam.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
 // the MM Studios harness (core/mm-studios-core.js, core/games.js): the UTC day, the one ranked go per day, progress, and the
-// submit with the stroke log for the server's replay check (api/_lib/replay/golf3.js). Offline or on a static host it all runs on the device.
-const MM = window.MMStudios, MMG = window.MMStudiosGames, CLIENT = 'golf3-v3o';
-const conn = MM ? MM.connect({ base: qs.has('noapi') ? false : '/api/v1' }) : null, mstore = conn ? MM.serverStore({ game: 'golf3', conn }) : null;
+// submit with the stroke log for the server's replay check (api/_lib/replay/swing.js). Offline or on a static host it all runs on the device.
+const MM = window.MMStudios, MMG = window.MMStudiosGames, CLIENT = 'swing-v3o';
+const conn = MM ? MM.connect({ base: '/api/v1' }) : null, mstore = conn ? MM.serverStore({ game: 'swing', conn }) : null;
 const SWG = window.GolfSwing, KEY = qs.get('day') || (MM ? MM.dateKey() : RU.dayKey()), G = { key: KEY, R: null, hi: 0, mode: 'menu', st: null, log: [], res: [], club: '7i', auto: true, aim: 0, live: null, t: 0, busy: true, look: [0, 0], lookHeld: false, ghost: null, wind: [0, 0] };
 G.set = SIM.setOf(qs.get('set') || 'starter'); // club set: dev flag ?set=tour-blade | gold-forged (sim.js SETS); logged on every stroke
 window.V3 = G; G.cam = cam; G.scoutAddress = () => scoutAddress(); G.sweetP = () => sweetP();
@@ -286,7 +286,7 @@ const evT = e => e.timeStamp > 0 ? e.timeStamp : performance.now();
 // 2) a compact chip by the cup: height change, break side and strength (pips) for a putt struck at the cup
 // 3) pace: 'plays X m' = the flat-ground distance that needs the same strike as this putt on the real green (live SIM.shoot)
 // The curved path is never drawn: reading the break stays the player's job. Visual only; nothing here feeds the sim.
-const LOWFX = /lowfx=1/.test(location.search) || (navigator.hardwareConcurrency || 8) <= 2;
+const LOWFX = !!(window.MMStudiosInfra && window.MMStudiosInfra.lite); // a weak device or ?lowfx=1 (core/mm-studios-infra.js)
 const GLIFT = .06, GPOFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 };   // above the 1.75 m terrain mesh (it can sit above the exact height on crowned greens), pulled forward in depth
 function accAt(h, x, y) { const gr = h.grad(x, y), gn = (h.green && h.green.grain) || [0, 0]; return [-9.81 * gr[0] * .9 + gn[0] * .12, -9.81 * gr[1] * .9 + gn[1] * .12]; }
 let GR = null;
@@ -476,9 +476,9 @@ function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; if (G
   $('bMenu').onclick = () => toMenu(); if (window.SSUI) SSUI.end({ rec, R: G.R, ghost: gh, share: G.share, holes: G.R.holes.map(id => HO.hole(id)) }); }
 function toMenu() { $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
 // ---------- the harness: only today's Daily Round (not a challenge, a weekend or an old ?day=) can be the ranked go ----------
-function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily' || ch) return; const T = MMG.today('golf3'); if (G.R.key !== T.key) return;
+function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily' || ch) return; const T = MMG.today('swing'); if (G.R.key !== T.key) return;
   const R = G.R; G.dayNo = T.no; mstore.start(T.key).then(r => { if (G.R === R) G.ranked = !!r.ranked; }).catch(() => {}); }
-// the scorecard in the registry's shape (core/games.js golf3); upTo = holes finished so far (a progress record counts as it stands)
+// the scorecard in the registry's shape (core/games.js swing); upTo = holes finished so far (a progress record counts as it stands)
 function dailyRec(upTo) { const rec = RU.recordFrom(G.R, G.log), n = upTo == null ? G.R.holes.length : upTo, holes = G.R.holes.slice(0, n), pars = holes.map(id => HO.hole(id).par);
   const strokes = rec.strokes.slice(0, n), putts = rec.putts.slice(0, n), total = strokes.reduce((a, b) => a + b, 0), par = pars.reduce((a, b) => a + b, 0);
   return { key: G.R.key, no: G.dayNo, mode: 'daily', holes, pars, strokes, putts, total, par, toPar: total - par, puttsTotal: putts.reduce((a, b) => a + b, 0),

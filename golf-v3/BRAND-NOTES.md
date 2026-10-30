@@ -43,7 +43,7 @@ These notes come from Scout Sixes and Scout Smash, run locally with `?noapi` at 
 - **index.html**
   - Loads core/brand/mm-studios.css and core/mm-studios-ui.js.
   - Adds a `#fam` stage with title, practice, bag, you and how sections (the same structure as Smash's `#menu`), plus the `#ssres` result layer.
-  - Swing's accent is `[data-game='golf3'] { --mms-game: #5A9B44 }`.
+  - Swing's accent is `[data-game='swing'] { --mms-game: #5A9B44 }`.
   - The game's old global button style is scoped out of `.mms`.
 - **ui/ui.js**
   - **Title:** `UI.title` (Matchday) with "Daily Round · No. N", the facts "P3 P4 P5" and wind in mph, and a "Tee off" CTA. The Swing logo is drawn the family way (orange Scout and the outlined Instrument Serif) and inlined as a data URI.

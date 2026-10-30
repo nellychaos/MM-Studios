@@ -3,7 +3,7 @@
 //   - the physics fuzz in full mode, with the date as its seed, so each night plays new random points and balls
 //   - the difficulty harness with its full samples (tools/difficulty/run.js --no-doc: the tables, DIFFICULTY.md untouched) and the
 //     difficulty curves locked at a bigger sample (check.js --k 2)
-//   - the full Smash and Sixes suites: smash/test.js; Sixes test.js, placement.test.mjs, the nets tutorial test, the shot execution
+//   - the full Smash, Sixes and Scout Swing suites: smash/test.js; golf-v3/test.js with the solver; Sixes test.js, placement.test.mjs, the nets tutorial test, the shot execution
 //     table (qa_exec.js), the field settings (field.qa.cjs), running between the wickets (qa_running.cjs), overthrows (overthrow.qa.cjs)
 // It writes summary.md (one line for each step, the failures, and how to replay a fuzz case) and a log for each step.
 //   npm run nightly                        into ~/MM Studios/nightly/<date>/
@@ -31,7 +31,8 @@ const STEPS = [
   { name: 'shots', what: 'Sixes shot execution (qa_exec.js)', cmd: ['node', 'qa_exec.js'], cwd: SX },
   { name: 'field', what: 'Sixes field settings (field.qa.cjs)', cmd: ['node', 'field.qa.cjs'], cwd: SX },
   { name: 'running', what: 'Sixes running between the wickets (qa_running.cjs)', cmd: ['node', 'qa_running.cjs'], cwd: SX },
-  { name: 'overthrows', what: 'Sixes overthrows and backing up (overthrow.qa.cjs)', cmd: ['node', 'overthrow.qa.cjs'], cwd: SX }
+  { name: 'overthrows', what: 'Sixes overthrows and backing up (overthrow.qa.cjs)', cmd: ['node', 'overthrow.qa.cjs'], cwd: SX },
+  { name: 'swing', what: 'Scout Swing full suite with the solver par and birdie checks (golf-v3/test.js, 12-15 minutes)', cmd: ['node', 'golf-v3/test.js'] }
 ];
 
 const run = s => new Promise(res => {

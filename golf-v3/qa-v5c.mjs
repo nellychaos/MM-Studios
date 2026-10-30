@@ -8,7 +8,7 @@ const until = async (js, ms = 30000) => { const t = Date.now(); while (Date.now(
 const mouse = (type, x, y, buttons = 1) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 });
 const open = async (w, h, mob, hole) => { await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: mob ? 2 : 1, mobile: mob });
   const u = BASE + '/golf-v3/?day=2026-10-26' + LOW + '&cb=' + Date.now(); await page.goto(u); await page.eval(`localStorage.clear();sessionStorage.clear();localStorage.setItem('g3.guided','1');localStorage.setItem('ss.tut','1')`); await page.goto(u);
-  await until(`!document.getElementById('ss-load')&&document.body.dataset.ready==='1'`, 45000); await page.eval(`document.querySelector('#fam [data-play],#fam .mms-cta').click()`); await until(`V3.mode==='overview'||V3.mode==='aim'`, 8000);
+  await until(`!document.getElementById('mms-load')&&document.body.dataset.ready==='1'`, 45000); await page.eval(`document.querySelector('#fam [data-play],#fam .mms-cta').click()`); await until(`V3.mode==='overview'||V3.mode==='aim'`, 8000);
   await page.eval(`document.getElementById('skip')&&document.getElementById('skip').click()`); await until(`V3.mode==='aim'&&!V3.busy`, 10000);
   if (hole) { await page.eval(`V3.api.startHole&&V3.api.startHole(${JSON.stringify(hole)})`); await sleep(400); await page.eval(`document.getElementById('skip')&&document.getElementById('skip').click()`); await until(`(V3.mode==='aim'||V3.mode==='putt')&&!V3.busy`, 10000); } };
 const cupState = `(()=>{const h=V3.api.H(),c=h.cup,b=V3.api.world&&V3.api.world().scene.getObjectByProperty('renderOrder',6);const ball=V3.ball;

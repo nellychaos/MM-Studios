@@ -1,5 +1,5 @@
 // Scout Golf v3 tests: node golf-v3/test.js [--quick]. Unit checks, determinism, hole validity, the server replay, and solver par and birdie checks.
-const SIM = require('./sim.js'), HO = require('./holes.js'), RU = require('./rules.js'), SO = require('./solver.js'), REP = require('../api/_lib/replay/golf3.js');
+const SIM = require('./sim.js'), HO = require('./holes.js'), RU = require('./rules.js'), SO = require('./solver.js'), REP = require('../api/_lib/replay/swing.js');
 const quick = process.argv.includes('--quick'); let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const T = (n, f) => { try { f(); } catch (e) { fail++; console.log('FAIL', n, e.message); } };
 T('maths', () => { const { msin, mcos, mexp, mlog } = SIM.DM; for (let x = -7; x < 7; x += .37) { ok(Math.abs(msin(x) - Math.sin(x)) < 1e-9, 'msin ' + x); ok(Math.abs(mcos(x) - Math.cos(x)) < 1e-9, 'mcos ' + x); }

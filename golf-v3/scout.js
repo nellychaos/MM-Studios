@@ -3,7 +3,7 @@
 // Visual only: nothing here touches the sim, so replays are unaffected. ?scout=0 hides him.
 import * as THREE from 'three';
 import { GLTFLoader } from '../golf/assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from '../golf/assets/vendor/three-0.170.0/examples/jsm/libs/meshopt_decoder.module.js';
+import { MeshoptDecoder } from '../core/vendor/meshopt_decoder.module.js'; // the core decoder (meshoptimizer 1.3), as Smash and Sixes
 const BASE = '../golf/assets/scout/';
 export function makeScout(scene) {
   const S = { ready: false, root: new THREE.Group(), phase: 0, putt: false, on: new URLSearchParams(location.search).get('scout') !== '0', T: {} };

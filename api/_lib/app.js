@@ -6,7 +6,7 @@ const Core = require('../../core/mm-studios-core.js');
 const Games = require('../../core/games.js');
 const words = require('./words.js');
 // replay checks: a game listed here has its ranked dailies re-run from the input log (PLATFORM.md section 4)
-const REPLAY = { smash: require('./replay/smash.js'), sixes: require('./replay/sixes.js'), golf3: require('./replay/golf3.js') };
+const REPLAY = { smash: require('./replay/smash.js'), sixes: require('./replay/sixes.js'), swing: require('./replay/swing.js') };
 
 const ABANDON_MIN = 30, GRACE_MIN = 15, MAX_INPUT_BYTES = 512 * 1024, MAX_CLUBS = 10, MAX_MEMBERS = 200, BOARD_TOP = 100;
 // open clubs (CLUBS.md): the top ten on a club board, and the joins one player may make in 24 hours
@@ -316,13 +316,13 @@ const ROUTES = [
   ['DELETE', /^players\/me$/, async (q) => { const p = await auth(q.req, true); await db.query('delete from players where id = $1', [p.id]); return { ok: true }; }],
   ['POST', /^recover$/, (q) => recover(q.body)],
   ['GET', /^me$/, async (q) => me(await auth(q.req, true))],
-  ['GET', /^daily\/([a-z0-9]+)$/, async (q, m) => dailyInfo(await auth(q.req, false), m[1], q.query.key)],
-  ['POST', /^daily\/([a-z0-9]+)\/start$/, async (q, m) => start(await auth(q.req, true), m[1], q.body)],
-  ['POST', /^daily\/([a-z0-9]+)\/progress$/, async (q, m) => progress(await auth(q.req, true), m[1], q.body)],
-  ['POST', /^daily\/([a-z0-9]+)\/submit$/, async (q, m) => submit(await auth(q.req, true), m[1], q.body)],
-  ['POST', /^daily\/([a-z0-9]+)\/leave$/, async (q, m) => leave(await auth(q.req, true), m[1], q.body)],
-  ['GET', /^boards\/([a-z0-9]+)$/, async (q, m) => board(await auth(q.req, false), m[1], q.query)],
-  ['GET', /^boards\/([a-z0-9]+)\/clubs$/, async (q, m) => clubBoards(await auth(q.req, true), m[1])],
+  ['GET', /^daily\/([a-z]+)$/, async (q, m) => dailyInfo(await auth(q.req, false), m[1], q.query.key)],
+  ['POST', /^daily\/([a-z]+)\/start$/, async (q, m) => start(await auth(q.req, true), m[1], q.body)],
+  ['POST', /^daily\/([a-z]+)\/progress$/, async (q, m) => progress(await auth(q.req, true), m[1], q.body)],
+  ['POST', /^daily\/([a-z]+)\/submit$/, async (q, m) => submit(await auth(q.req, true), m[1], q.body)],
+  ['POST', /^daily\/([a-z]+)\/leave$/, async (q, m) => leave(await auth(q.req, true), m[1], q.body)],
+  ['GET', /^boards\/([a-z]+)$/, async (q, m) => board(await auth(q.req, false), m[1], q.query)],
+  ['GET', /^boards\/([a-z]+)\/clubs$/, async (q, m) => clubBoards(await auth(q.req, true), m[1])],
   ['GET', /^week$/, async (q) => week(await auth(q.req, false), q.query)],
   ['GET', /^clubs$/, async (q) => clubs(await auth(q.req, true))],
   ['POST', /^clubs$/, async (q) => createClub(await auth(q.req, true), q.body)],

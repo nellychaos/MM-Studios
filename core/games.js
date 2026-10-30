@@ -22,6 +22,9 @@
   // Weekly events (DEPTH.md): from events.from each Monday-to-Sunday week (UTC) has one event, in the order of the list, round and round.
   // To change the calendar, append { from: '<a future Monday>', list: [...] }; never edit an old entry (the same rule as the daily pools).
   const coreOf = () => (typeof module !== 'undefined' ? require('./mm-studios-core.js') : root.MMStudios);
+  // Scout Swing's Daily #1: the day Swing goes live on mmstudios.games. Set it to the deploy day before the first live round; after that
+  // it never changes (changing it renumbers every daily).
+  const SWING_LAUNCH = '2026-10-30';
 
   const GAMES = {
     // ---- Scout Sixes: cricket. Daily Field = 12 balls, 3 wickets, the same deliveries for every batter ----
@@ -151,9 +154,9 @@
     // ---- Scout Swing (golf-v3): 3D swipe golf. Daily Round = one par 3, one par 4 and one par 5 from the day's hole pool, the same
     // sky and wind for every golfer. The holes, pools and sky live in golf-v3/rules.js and holes.js (the replay runs those files), so
     // describe() reads them when they are loaded (Node, or the game page); a page without them (the hub) gets the plain headline.
-    golf3: {
-      id: 'golf3', name: 'Scout Swing', sport: 'golf', mode: 'Round', path: '/swing/', liveUrl: 'https://mmstudios.games/swing/',
-      launch: '2026-10-27',              // Daily #1 (changing it later renumbers every daily)
+    swing: {
+      id: 'swing', name: 'Scout Swing', sport: 'golf', mode: 'Round', path: '/swing/', liveUrl: 'https://mmstudios.games/swing/',
+      launch: SWING_LAUNCH,              // Daily #1 (the constant SWING_LAUNCH above)
       rules: { holes: 3, capOver: 4 },   // a hole ends at par + 4 strokes (picked up), as golf-v3/rules.js stroke()
       daily: { note: 'the dated hole pools are golf-v3/holes.js POOLS (all 27 holes from launch; a later pool is appended with its own date)' },
       times: { dawn: 'Dawn', midday: 'Midday', golden: 'Golden hour', dusk: 'Dusk' },

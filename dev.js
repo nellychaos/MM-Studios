@@ -16,6 +16,7 @@ function serveStatic(req, res) {
   if (p.startsWith('/sixes/') && !fs.existsSync(path.join(ROOT, p))) p = '/sixes/prototype/' + p.slice('/sixes/'.length);
   // the site build serves golf-v3/ at /swing/ (tools/build_site.sh); in the repo the game is golf-v3/
   if (p.startsWith('/swing/') && !fs.existsSync(path.join(ROOT, p))) p = '/golf-v3/' + p.slice('/swing/'.length);
+  if (p === '/favicon.ico') p = '/core/brand/favicon-32.png'; // the MM Studios icon (vercel.json rewrite)
   let file = path.join(ROOT, p);
   if (!file.startsWith(ROOT)) { res.statusCode = 403; return res.end(); }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {

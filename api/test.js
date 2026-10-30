@@ -110,18 +110,18 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   ok(M.share.forGame('sixes', six, { result: rX }).split('\n')[2] === '23 for 1 off 12 balls', 'Sixes share text:\n' + M.share.forGame('sixes', six, { result: rX }));
   ok(M.share.forGame('smash', rec(7, 4), { result: rB }).includes('Won 7-4 \u00B7 helper Off'), 'Smash share text:\n' + M.share.forGame('smash', rec(7, 4), { result: { total: 3, percentile: 50 } }));
 
-  // ---- Scout Swing (golf3): the ranked Daily Round through the harness, verified by api/_lib/replay/golf3.js ----
+  // ---- Scout Swing (swing): the ranked Daily Round through the harness, verified by api/_lib/replay/swing.js ----
   { const { playRound } = require('./replay-test.js'), honest = playRound(T, 'daily');
     const V = device(); await V.identity.ensure(); await V.identity.setHandle('Swinger');
-    const SV = M.serverStore({ game: 'golf3', conn: V }), st = await SV.start(T); await back(V.identity.player().id, 10);
+    const SV = M.serverStore({ game: 'swing', conn: V }), st = await SV.start(T); await back(V.identity.player().id, 10);
     ok(st.ranked && st.online, 'Scout Swing: the first go of the day starts ranked on the server');
     const part = Object.assign({}, honest.rec, { holes: honest.rec.holes.slice(0, 1), pars: honest.rec.pars.slice(0, 1), strokes: honest.rec.strokes.slice(0, 1), putts: honest.rec.putts.slice(0, 1), total: honest.rec.strokes[0], puttsTotal: honest.rec.putts[0] });
-    const pr = await V.request('POST', '/daily/golf3/progress', { attemptId: (await db.one('select id from attempts where player_id = $1', [V.identity.player().id])).id, record: part }); ok(pr.ok, 'Scout Swing: a one-hole progress record is accepted');
+    const pr = await V.request('POST', '/daily/swing/progress', { attemptId: (await db.one('select id from attempts where player_id = $1', [V.identity.player().id])).id, record: part }); ok(pr.ok, 'Scout Swing: a one-hole progress record is accepted');
     await SV.save(honest.rec, { inputs: honest.inputs, clientVersion: 'test' }); const rv = await SV.result(T);
     const row = await db.one('select status, checks from attempts where player_id = $1', [V.identity.player().id]);
     ok(rv && rv.status === 'verified' && row.checks.replay.matched, `Scout Swing: an honest Daily Round is verified by the replay (${honest.rec.strokes.join('-')}, ${row.checks.replay.cpuMs} ms of CPU)`);
-    const bv = await V.social.board('golf3', { division: rv.division }); ok(bv.rows.some(r => r.name === 'Swinger' && r.verified), 'Scout Swing: the board marks the verified row');
-    const X = device(); await X.identity.ensure(); const SX = M.serverStore({ game: 'golf3', conn: X }); await SX.start(T); await back(X.identity.player().id, 10);
+    const bv = await V.social.board('swing', { division: rv.division }); ok(bv.rows.some(r => r.name === 'Swinger' && r.verified), 'Scout Swing: the board marks the verified row');
+    const X = device(); await X.identity.ensure(); const SX = M.serverStore({ game: 'swing', conn: X }); await SX.start(T); await back(X.identity.player().id, 10);
     const bad = Object.assign({}, honest.rec, { strokes: honest.rec.strokes.map((s, i) => i ? s : Math.max(1, s - 1)) }); bad.total = bad.strokes.reduce((a, b) => a + b, 0); bad.toPar = bad.total - bad.par;
     await SX.save(bad, { inputs: honest.inputs, clientVersion: 'test' }); const rx = await SX.result(T);
     ok(bad.total !== honest.rec.total && rx && rx.status === 'flagged', 'Scout Swing: an edited scorecard is flagged by the replay'); }
