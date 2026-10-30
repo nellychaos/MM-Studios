@@ -89,3 +89,61 @@ Fingerprint after the v19 retune: `433994a6d3b9231ce6d2f47a0a2714a1`.
 - Tier "drift" (Int 1.54/7.8%, Adv 1.13) was sample size: `qa_tiers.js --rollup` defaults to N=400; at the documented N=1000 the v21 sim reproduced 1.61/6.7, 1.21/9.8 exactly.
 - Retune after the plane move: `fieldErr.tierK.intermediate` 1.2 → 1.6. N=1000: Beg 2.05/3.4%, Int 1.64/6.4%, Adv 1.22/9.8%, Elite 0.99/15.6%.
 - Fingerprint: `f0ba9c6f4945c85a24eeee9a84844de3` (was 5d97e8ff…).
+
+## v31 the fielder's body, the cut-off chase, roles at the hit, gather kinds (FIELDING.md phase 3, steps 1-3; Nelson 2026-10-30)
+- **Body** (`config.body`, `bodyOf / bodyReach / bodyStep / bodyTime`): reaction by kind (close 0.12, keeper 0.10, ring 0.25, deep 0.30 s,
+  +-0.03 seeded), an exponential start (tau 0.85 s) to vmax by kind (ring 8.0, deep 8.6, keeper 7.0, close 7.2 m/s, times the tier's
+  fielderSpeed / 6.7), braking 7 m/s2, turn rate 6 / v rad/s at speed, a plant turn under 2.5 m/s. Each fielder has `F.h` and `F.spd`.
+- **Chase**: `interceptFor` uses the body; the chaser re-plans every 0.1 s and in the last 1.5 m steps across onto the ball's line. The
+  old switch to "ball + velocity x 1.4 s" within 6 m is gone. A ground dive stop (`groundDiveR` 2.0 m) only when he cannot take it on his
+  feet within `footFirstS` 0.4 s; a dive goes sideways from the ready stance (no turn first).
+- **Roles at the hit** (`assignField`): chaser, cover (`backup`), the keeper sprints to his stumps, the bowler (`S.bowler`, not in
+  `S.fielders`) to his when the ball goes in front of square, a `backer` per end (`F.end`) behind the stumps on the line from the gather
+  point (within 30 m), `adjust` (a walk of up to 1.8 m) for fielders within 20 m of the ball's path, `set` for the rest.
+- **Gather kinds** (`gatherKind`, `config.gather`): flick 0.35, attack 0.55, set 0.75, barrier 1.25, turn 1.0, keeper 0.3, dive 1.89,
+  slide 1.81 s gather to release (+0.2 s crow-hop over 30 m); misfield factor by kind. `result.gather` and `runPlan.gather/releaseS`.
+  `fieldplan.js` takes the kind and the time from the sim; `fielders.js` runs the pick-up clip to the sim's release time.
+- **Throw backer**: the backer the hit sent to that end first, every candidate timed with his body (`bodyTime`).
+- Lock changes (FIELDING.md 2.11, Nelson's yes): the clustering limit counts the chaser and the cover; fielders not in the play stay
+  within 1.8 m; at most one backer per end; a backer is the hit's backer for that end or a preset name.
+- Fingerprint (test.js): `5e32fc9a9f2e269583089f68db9c4417`. Every ranked replay recorded on the old sim stops verifying; the
+  release bumps it together with batting and running.
+
+## v32 the live ball (FIELDING.md 2.6, step 4; RUNNING.md section 7)
+- A called run no longer ends at the gather. `resolveFielded` puts the ball in the gatherer's hands (`S.field.state 'held'`) to his
+  release (the gather kind's time) and publishes a provisional `S.throwPlan`. At the release (`releaseThrow`) the end is decided again
+  from both batters (`projMargin`, through running's `runnerProject` once it lands), and the throw is a ball in the sim: speed 27 m/s
+  hard (x 0.92-1.0 by skill), 17 m/s a return, the error across from `throwError`, the elevation solved for the target height (the bails
+  0.45 m, the gloves 1.0 m), one bounce over 35 m or on a wild shy (0.8x speed), bounce grip 0.35 on a thrown ball only (`stepThrow`).
+  `S.throwPlan.arriveTick` comes from a pre-run of the same integrator.
+- The collector (keeper, bowler as `S.bowler`, else the nearest fielder) moves to where the throw crosses the stumps line (2.5 m at most)
+  and takes it within 1.2 m (a return 1.7 m), or stretches to stop it within 2.2 m (25% fingertip, the rest gathered, 0.7 s to the
+  break). A direct hit is the ball through the stumps. The wicket is put down by `putDown` (`S.wicketDown`, `throwPlan.breakTick`), which
+  asks running's `wicketDown` (a stub on `outOfGround` until it lands). A keeper or bowler holding it at his stumps puts it down on any
+  tick a batter running to that end is out of his ground.
+- A miss is a loose ball (`S.overthrown`, `runsAtMiss`): the field re-plans and fields it, and a second throw can follow (`runPlan.more`).
+  A loose ball after a throw that reaches the rope: Law 19.8 (runs completed + the run in progress if crossed + 4).
+- The dead ball (stub of running's rule): held, no run under way, both batters in their ground; runs = runs completed.
+- No catch off a throw. The no-call branch of `resolveFielded` (auto-runs) is unchanged: running owns it.
+- `runPlan` gains `live`, `gatherTick`, `releaseTick`, `arriveTick`, `takeTick`, `breakTick`, `target`, `collector`, `throws`, `heldBy`,
+  `from`, `wicketDown`, `more`. Renderer: `fieldplan.js` times the gatherer from `gatherTick`; `fielders.js` draws the ball in the
+  holder's paws while the sim holds it and the sim's ball after the release, plays the keeper's take on `takeTick`, and knocks the
+  striker's-end stumps on the wicket-down tick; `bowler.js` draws the bowler at `S.bowler` after the hit.
+- Lock change (FIELDING.md 2.11): the overthrow limits measured on the live ball (the mean extra counts stopped overthrows; boundary ones
+  have the rope-rate limit); the runner track runs to the end of the ball.
+- The fingerprint in test.js (`5e32fc9a...`) has no called runs, so it does not change; ranked innings with run calls do.
+
+### v32 to running's contract (running-feel b851747, 2026-10-30)
+- `Sim.runnerProject(S, end, dtS, plan)` returns the margin; `groundCheck(S, end)`; `runnersSettled(S)`; all reached through `typeof`
+  so this branch runs alone and merged.
+- Fielding sets `S.wicketDown = { end, tick, how, by, byName }` and running judges it in `stepRunners` on that tick, after the batters
+  step (the live ball's checks run first, then `stepRunners`). Fielding sets `S.field.state = 'dead'` when the ball is held and
+  `runnersSettled(S)`; running ends the ball. `S.field` carries `at`, `atStumps`, `throw { end, from, releaseTick, arriveTick, target,
+  kind }`, `breakAt { end, tick }` (the batters' dive reads it) and `byName`.
+- The shy for a live throw: the end is chosen only among the ends a batter is running to; the risk is weighed at that batter, and a
+  shy is declined when he is projected in by more than `chanceLiveM` 0.3 m (a batter who has made his ground stands about 0.4 m in)
+  or the overthrow risk is not worth the chance.
+- The collector stands 0.7 m behind the stumps on the throw's line and takes a shy only at or past the line (the take over the bails).
+- A trial merge of `running-feel` b851747 onto this branch (a throwaway worktree, not committed) has 3 small conflicts (resolveFielded:
+  this branch's, without the no-call auto-run branch; the API list: both; one test label) and passes `test.js`, `qa_running.cjs`,
+  `field.qa.cjs`.

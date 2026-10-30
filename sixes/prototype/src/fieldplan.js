@@ -3,6 +3,7 @@
 // *before* the sim's finishing tick. Outcomes are never changed here — sim.js stays the single source of truth.
 export function cloneS(S) {
   return { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: S.hit && { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], result: S.result,
+    bowler: S.bowler && { ...S.bowler }, field: S.field && JSON.parse(JSON.stringify(S.field)), throwPlan: S.throwPlan && { ...S.throwPlan }, // v31: the sim bodies and the live ball's state are the look-ahead's own
     run: S.run && JSON.parse(JSON.stringify(S.run)) }; // the runners move in the look-ahead (a run called): their own copy, never the live one
 }
 const RETURN_PACE = 0.55; // a return with no run on: this share of the throw speed
@@ -23,23 +24,29 @@ export function planBall(Sim, S) {
       if (best && best.d < 3 && !caughtIt) near.push({ i, t: best.t, d: +best.d.toFixed(2) }); });
     plan.edge = { thin: S.debug.edgeThin ?? 0, side: S.debug.edgeSide || null, near }; }
   plan.misfields = T.misfields || []; if (r.runPlan) { plan.backer = r.runPlan.backer || null; plan.helper = r.runPlan.helper || null; plan.throwErr = r.runPlan.throwErr || null; } plan.overthrow = r.overthrow || null;
+  // v32 the live ball (FIELDING.md 2.6): the gatherer acts at the gather (not at the ball's end); the throw, the take and the wicket are
+  // the sim's own ticks; the drawn ball is the sim's ball once it is thrown
+  const RP = r.runPlan; if (RP && RP.live) { plan.live = true; plan.gatherTick = RP.gatherTick; plan.released = RP.throws > 0; Object.assign(plan, { releaseTick: RP.releaseTick, arriveTick: RP.arriveTick, takeTick: RP.takeTick, breakTick: RP.breakTick, collector: RP.collector, heldBy: RP.heldBy, wicketDown: RP.wicketDown || null });
+    const g = T.fielders.findIndex(f => f.n === RP.fielder); if (g >= 0) actor = plan.actor = g; if (RP.from) plan.ball = [RP.from[0], RP.from[1], 0.1]; }
   const F = actor >= 0 ? T.fielders[actor] : null;
   // fielder's run direction just before the finish (for "lateral" = across the run)
   const runDir = i => { const a = ftrack[Math.max(0, ftrack.length - 8)][1][i], b = ftrack[ftrack.length - 1][1][i]; let dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
     if (l < 0.05) { dx = B.x - b[0]; dy = B.y - b[1]; l = Math.hypot(dx, dy) || 1; } return [dx / l, dy / l]; };
-  const vh = Math.hypot(B.vx, B.vy), dist0 = F ? Math.hypot(F.x, F.y) : 0;
+  const vh = Math.hypot(B.vx, B.vy), Fp = F && plan.live && RP.from ? { x: RP.from[0], y: RP.from[1] } : F, dist0 = F ? Math.hypot(Fp.x, Fp.y) : 0;
   if (F) {
-    const [ux, uy] = runDir(actor), ox = B.x - F.x, oy = B.y - F.y, lat = ox * uy - oy * ux; // + = ball to the fielder's right (sim coords, z up)
+    const [ux, uy] = runDir(actor), ox = (plan.live ? plan.ball[0] : B.x) - Fp.x, oy = (plan.live ? plan.ball[1] : B.y) - Fp.y, lat = ox * uy - oy * ux; // + = ball to the fielder's right (sim coords, z up)
     plan.side = lat >= 0 ? 1 : -1; plan.lat = lat; plan.off = Math.hypot(ox, oy); plan.face = [ux, uy];
     const caught = /CAUGHT/.test(r.how);
     // v13: the sim decides the catch type (standing / running / diving / high / boundary / keeper)
     const CT = { keeper: 'keeperCatch', diving: 'diveCatch', running: 'runCatch', high: 'highCatch', boundary: 'boundaryCatch', standing: 'catch' };
     if (caught) plan.kind = r.catchType ? CT[r.catchType] || 'catch' : (Math.abs(lat) > 0.75 || B.z < 0.45) && actor > 1 ? 'diveCatch' : (actor === 0 ? 'keeperCatch' : 'catch');
+    else if (r.gather) { // v31 the sim picks the gather (FIELDING.md 2.4) and its release time; the drawn clip keeps to that time
+      const g = r.gather.kind; plan.gather = g; plan.releaseS = r.gather.releaseS;
+      plan.kind = g === 'dive' ? 'diveStop' : g === 'slide' ? 'slideStop' : g === 'keeper' && !(r.runPlan && r.runPlan.throwEnd === 1) ? 'keeperTake' : 'pickup'; }
     else if (dist0 > C.boundaryR - 9) plan.kind = 'slideStop';
     else if ((vh > 9 && Math.abs(lat) > 0.45) || (vh > 14 && Math.abs(lat) > 0.3)) plan.kind = 'diveStop';
     else plan.kind = actor === 0 && !(r.runPlan && r.runPlan.throwEnd === 1) ? 'keeperTake' : 'pickup'; // the keeper throws when the chance is at the bowler's end
-    if (r.runPlan && plan.kind === 'diveStop') plan.kind = 'pickup'; // v18: explicit running — the sim's throw is released 0.62 s after the gather (pick-up timing)
-    const toKeeper = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6; // throw to the striker's end unless much closer to the bowler's
+    const toKeeper = Math.hypot(Fp.x, Fp.y - C.stumpsY) <= Math.hypot(Fp.x, Fp.y + C.stumpsY) + 6; // throw to the striker's end unless much closer to the bowler's
     plan.throwTo = (r.runPlan ? r.runPlan.throwEnd === 0 : toKeeper) ? [0, C.stumpsY - 0.4] : [0, -C.stumpsY + 0.4]; // v18: the sim picks the end in most danger
     // a shy at the stumps only on the sim's run-out chance (its throwErr.target 'stumps', a run-out, an overthrow); otherwise a return to
     // the keeper's or the bowler's gloves (Nelson 2026-10-24: "not every fielding action needs to throw at the stumps, only ones where
@@ -48,8 +55,8 @@ export function planBall(Sim, S) {
     if (!plan.shy) plan.throwTo = plan.throwTo[1] > 0 ? [0.35, C.stumpsY + 0.7] : [0.35, -C.stumpsY - 0.7];
     else { // a shy goes to the stumps line where the sim passes it (its throw error), at the stumps for a run-out (a direct hit), and on
       // past them (Nelson 2026-10-24: "the ball should either hit the wickets, or go past it ... right now it stops at the wicket")
-      const endY = plan.throwTo[1] > 0 ? C.stumpsY : -C.stumpsY, dx = 0.1 - F.x, dy = endY - F.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
-      plan.hit = /^RUN OUT/.test(r.how); const off = plan.hit ? 0 : ((plan.throwErr && plan.throwErr.off) || 0);
+      const endY = plan.throwTo[1] > 0 ? C.stumpsY : -C.stumpsY, dx = 0.1 - Fp.x, dy = endY - Fp.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+      plan.hit = plan.live ? !!(plan.wicketDown && plan.wicketDown.how === 'direct') : /^RUN OUT/.test(r.how); /* v32: a direct hit only */ const off = plan.hit ? 0 : ((plan.throwErr && plan.throwErr.off) || 0);
       plan.throwTo = [0.1 - uy * off, endY + ux * off]; plan.shyZ = plan.hit ? 0.4 : 0.75; }
     plan.throwSpeed = plan.shy || r.runPlan ? C.throwSpeed : C.throwSpeed * RETURN_PACE;
   } else if (/FOUR/.test(r.how)) {

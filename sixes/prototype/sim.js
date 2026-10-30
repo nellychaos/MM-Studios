@@ -489,38 +489,66 @@
   }
   const FC = C => C.catching;
   const isKeeper = i => i === 0;
-  // earliest time fielder i can meet the ball: airborne (catch envelope incl. dive) or on the ground
+  // v31 the fielder's body (FIELDING.md 2.2). F.wait: reaction left; F.spd, F.h: speed and heading; F.vmax: his top speed
+  function bodyOf(C, S, F, i) { const K = C.body, kind = i === 0 ? 'keeper' : F.kind || 'ring';
+    F.react = Math.max(0.05, (K.react[kind] ?? K.react.ring) + K.jitter * (hash01(S.seed, i, 7001) * 2 - 1));
+    F.vmax = (K.vmax[kind] ?? K.vmax.ring) * C.fielderSpeed / K.refSpeed; F.wait = F.react; F.spd = 0;
+    F.h = Math.atan2(C.stumpsY - (C.crease || 1.22) - F.y, -F.x); } // set, facing the striker
+  // metres he can cover toward (x, y) in ta seconds from now: reaction left, a brake and plant for a big turn at speed, the turn, then
+  // the exponential start toward vmax from his current speed
+  function bodyReach(C, F, x, y, ta, side) { const K = C.body, want = Math.atan2(y - F.y, x - F.x), h = F.h ?? want;
+    const err = Math.abs(Math.atan2(Math.sin(want - h), Math.cos(want - h))); let T = ta - Math.max(0, F.wait || 0), v = F.spd || 0;
+    if (err > K.planErr && v > K.plantV) { const v1 = K.plantV * 0.8; T -= (v - v1) / K.decel; v = v1; }
+    if (!(side && v < K.plantV)) T -= err / (v < K.plantV ? K.plantW : K.aLat / v); if (T <= 0) return 0; // side: a dive goes sideways from the ready stance, no turn first
+    const vm = F.vmax || C.fielderSpeed; return Math.max(0, vm * T - (vm - Math.min(v, vm)) * K.tau * (1 - Math.exp(-T / K.tau))); }
+  // seconds for his body to reach (x, y) from his state now (a search on bodyReach, 0.02 s steps)
+  function bodyTime(C, F, x, y, maxS = 15) { const d = Math.hypot(x - F.x, y - F.y); if (d < 0.05) return 0; let t = 0; while (t < maxS && bodyReach(C, F, x, y, t) < d) t += 0.02; return t; }
+  // one tick of his body toward (tx, ty), arriving at vArrive (0 = set there), top speed capped at vCap
+  function bodyStep(C, F, tx, ty, vArrive, vCap, dt) {
+    const K = C.body, dx = tx - F.x, dy = ty - F.y, d = Math.hypot(dx, dy), vm = Math.min(F.vmax || C.fielderSpeed, vCap ?? 1e9); let v = F.spd || 0;
+    if (d < 0.01 && v < 0.05) { F.spd = 0; return; }
+    const want = Math.atan2(dy, dx); let h = F.h ?? want; const err = Math.atan2(Math.sin(want - h), Math.cos(want - h));
+    let vDes = Math.min(vm, Math.sqrt(vArrive * vArrive + 2 * K.decel * d)); if (Math.abs(err) > K.planErr && v > K.plantV) vDes = Math.min(vDes, K.plantV * 0.8);
+    v = vDes > v ? Math.min(vDes, v + Math.max(0.5, vm - v) / K.tau * dt) : Math.max(vDes, v - K.decel * dt);
+    const w = (v < K.plantV ? K.plantW : K.aLat / v) * dt; h += Math.max(-w, Math.min(w, err)); h = Math.atan2(Math.sin(h), Math.cos(h));
+    const st = Math.min(v * dt, d); F.x += Math.cos(h) * st; F.y += Math.sin(h) * st; F.h = h; F.spd = st / dt; }
+  // earliest time fielder F can meet the ball: airborne (catch envelope incl. dive) or on the ground; path times are from now
   function interceptFor(C, F, i, path, t0) {
-    const K = FC(C), react = (isKeeper(i) || F.close ? C.keeperReact : C.fielderReact), v = C.fielderSpeed;
+    const K = FC(C), R = (x, y, t, side) => bodyReach(C, F, x, y, t - t0, side); let dive = null;
     for (const [t, x, y, z, bounced] of path) {
-      const tt = t - t0 - react; if (tt < -0.05) continue;
-      const d = Math.hypot(x - F.x, y - F.y), run = v * Math.max(0, tt);
-      if (!bounced && z > K.minZ && z < K.highZ && d - K.standR <= run) {
+      if (t - t0 < (F.wait || 0) - 0.05) continue;
+      const d = Math.hypot(x - F.x, y - F.y);
+      if (!bounced && z > K.minZ && z < K.highZ && d - K.standR <= R(x, y, t)) {
         // settle under it: prefer the point where the ball has come down to chest height (more time, comfortable take)
         const j0 = path.findIndex(p => p[0] === t); let best = { t, x, y, z, air: true, run: Math.max(0, d - K.standR) };
-        for (let j = j0 + 1; j < path.length && !path[j][4] && path[j][3] >= K.comfortZ - 0.3; j++) { const q = path[j]; if (q[3] <= K.comfortZ && Math.hypot(q[1] - F.x, q[2] - F.y) - K.standR <= v * Math.max(0, q[0] - t0 - react)) { best = { t: q[0], x: q[1], y: q[2], z: q[3], air: true, run: Math.hypot(q[1] - F.x, q[2] - F.y) }; break; } }
+        for (let j = j0 + 1; j < path.length && !path[j][4] && path[j][3] >= K.comfortZ - 0.3; j++) { const q = path[j]; if (q[3] <= K.comfortZ && Math.hypot(q[1] - F.x, q[2] - F.y) - K.standR <= R(q[1], q[2], q[0])) { best = { t: q[0], x: q[1], y: q[2], z: q[3], air: true, run: Math.hypot(q[1] - F.x, q[2] - F.y) }; break; } }
         return best;
       }
-      if (!bounced && z > K.minZ && z < K.diveZ && tt > K.diveWind && d - K.diveR <= v * (tt - K.diveWind)) return { t, x, y, z, air: true, dive: true, run: Math.max(0, d - K.diveR) };
-      if (z < C.fieldZ && d - C.reach <= run) return { t, x, y, z, air: false, run: Math.max(0, d - C.reach) };
+      if (!bounced && z > K.minZ && z < K.diveZ && t - t0 > (F.wait || 0) + K.diveWind && d - K.diveR <= R(x, y, t - K.diveWind, true)) return { t, x, y, z, air: true, dive: true, run: Math.max(0, d - K.diveR) };
+      if (z < C.fieldZ && d - C.reach * 0.7 <= R(x, y, t)) return dive && t - dive.t <= K.footFirstS ? { t, x, y, z, air: false, run: Math.max(0, d - C.reach * 0.7) } : dive || { t, x, y, z, air: false, run: Math.max(0, d - C.reach * 0.7) };
+      if (!dive && z < C.fieldZ && t - t0 > (F.wait || 0) + K.diveWind && d - K.groundDiveR <= R(x, y, t - K.diveWind, true)) dive = { t, x, y, z, air: false, dive: true, run: Math.max(0, d - K.groundDiveR) }; // v31 a dive stop, unless he can take it on his feet within footFirstS
+      if (dive && t - dive.t > K.footFirstS) return dive;
     }
-    return null;
+    return dive;
   }
-  // exactly one primary chaser (best intercept time); at most one secondary (backup / cut-off) only when it is useful;
-  // everyone else holds with small realistic adjustments (keeper to stumps, ring steps toward the line)
+  // exactly one primary chaser (best intercept time, his body: FIELDING.md 2.3); at most one cover behind him when the ball can pass him;
+  // v31 roles at the hit (2.5): the keeper sprints to his stumps, the bowler (S.bowler, not a fielder index) runs to his, a backer for each
+  // end runs behind the stumps on the line from the gather, fielders near the play walk a step or two, the rest stay set
   function assignField(S) {
     if (S.C.nets) { S.netProj = netsProject(S); return; } // v20 nets: no fielders — project the shot on an open field instead
-    const C = S.C, B = S.ball, K = FC(C), t0 = S.hit && S.hit.tick !== S.tick ? 0 : 0, path = ballPath(C, B);
+    const C = S.C, B = S.ball, K = FC(C), KB = C.body, path = ballPath(C, B);
+    if (!S.bodies) { S.bodies = true; S.fielders.forEach((F, i) => bodyOf(C, S, F, i));
+      const BW = KB.bowler; S.bowler = { n: 'bowler', x: BW.x, y: -C.stumpsY + C.fieldErr.bowlerFollowM, react: BW.react, wait: BW.react, vmax: BW.vmax * C.fielderSpeed / KB.refSpeed, spd: 0, h: -Math.PI / 2, role: 'follow', tx: BW.x, ty: -C.stumpsY + C.fieldErr.bowlerFollowM }; }
     const last = path[path.length - 1], toRope = Math.hypot(last[1], last[2]) > C.boundaryR;
-    const ints = S.fielders.map((F, i) => interceptFor(C, F, i, path, t0));
+    const ints = S.fielders.map((F, i) => interceptFor(C, F, i, path, 0));
     let prim = -1, bt = 1e9; ints.forEach((r, i) => { if (r && r.t < bt) { bt = r.t; prim = i; } });
-    const ropeT = i => Math.hypot(last[1] - S.fielders[i].x, last[2] - S.fielders[i].y) / C.fielderSpeed;
-    if (prim < 0) { let bd = 1e9; S.fielders.forEach((F, i) => { if (i > 0 && !F.close && ropeT(i) < bd) { bd = ropeT(i); prim = i; } }); }
-    for (const F of S.fielders) { F.chase = false; F.role = 'hold'; F.tx = F.x; F.ty = F.y; F.tInt = null; }
+    const ropeT = i => { const F = S.fielders[i]; let t = 0; while (t < 20 && bodyReach(C, F, last[1], last[2], t) < Math.hypot(last[1] - F.x, last[2] - F.y)) t += 0.1; return t; };
+    if (prim < 0) { let bd = 1e9; S.fielders.forEach((F, i) => { if (i > 0 && !F.close) { const t = ropeT(i); if (t < bd) { bd = t; prim = i; } } }); }
+    for (const F of S.fielders) { F.chase = false; F.role = 'hold'; F.tx = F.x; F.ty = F.y; F.tInt = null; F.end = null; }
     const P = S.fielders[prim], I = ints[prim];
-    P.chase = true; P.role = 'chase';
-    if (I) { P.tx = I.x; P.ty = I.y; P.tInt = I.t; P.air = !!I.air; } else { P.tx = last[1]; P.ty = last[2]; P.air = false; }
-    // secondary: cut-off behind the primary when the ball is fast past him / he must dive / ball is racing to the rope
+    P.chase = true; P.role = 'chase'; P.nextPlan = S.tick + Math.round(KB.replanS * C.hz);
+    if (I) { P.tx = I.x; P.ty = I.y; P.tInt = I.t; P.air = !!I.air; P.diveG = !I.air && !!I.dive; } else { P.tx = last[1]; P.ty = last[2]; P.air = false; P.diveG = false; }
+    // cover: behind the primary when the ball is fast past him / he must dive / it is racing to the rope
     let sec = -1;
     if (I || toRope) {
       const ix = I ? I.x : last[1], iy = I ? I.y : last[2], sp = Math.hypot(B.vx, B.vy), dl = Math.hypot(ix - B.x, iy - B.y) || 1, ux = (ix - B.x) / dl, uy = (iy - B.y) / dl;
@@ -531,20 +559,33 @@
         if (sec >= 0) { const F = S.fielders[sec]; F.role = 'backup'; F.tx = Math.hypot(bx, by) > C.boundaryR - 1 ? bx * (C.boundaryR - 1) / Math.hypot(bx, by) : bx; F.ty = Math.hypot(bx, by) > C.boundaryR - 1 ? by * (C.boundaryR - 1) / Math.hypot(bx, by) : by; F.bx = F.tx; F.by = F.ty; }
       }
     }
-    // holders: small adjustments only (≤ K.holdStep m)
+    // the gather point, as far as anyone can tell at the hit: the primary's intercept, else where the ball stops or crosses the rope
+    const gx = I ? I.x : last[1], gy = I ? I.y : last[2], inField = !(I && I.air) && Math.hypot(gx, gy - C.stumpsY) > 4;
+    // the keeper to his stumps (a sprint), unless he is the chaser
+    if (prim !== 0) { const Kp = S.fielders[0]; Kp.role = 'stumps'; Kp.tx = 0.15; Kp.ty = C.stumpsY + K.keeperStumpsGap; }
+    // the bowler to his stumps when the ball goes in front of square
+    if (S.bowler) { const Bw = S.bowler; if (gy < C.stumpsY - 4 && !(I && I.air && Math.hypot(gx, gy + C.stumpsY) > 25)) { Bw.role = 'stumps'; Bw.tx = (gx >= 0 ? 0.45 : -0.45); Bw.ty = -C.stumpsY - 0.35; } }
+    // a backer for each end: the nearest free fielder to a point backDist behind the stumps on the line from the gather point
+    if (inField) for (const end of [0, 1]) { const ey = end === 0 ? C.stumpsY : -C.stumpsY, dl = Math.hypot(0.1 - gx, ey - gy) || 1, ux = (0.1 - gx) / dl, uy = (ey - gy) / dl;
+      const tx = 0.1 + ux * KB.backDist, ty = ey + uy * KB.backDist; let bi = -1, bd = KB.backerMaxRun;
+      S.fielders.forEach((F, i) => { if (i === 0 || i === prim || i === sec || F.role !== 'hold') return; const d = Math.hypot(tx - F.x, ty - F.y); if (d < bd) { bd = d; bi = i; } });
+      if (bi >= 0) { const F = S.fielders[bi]; F.role = 'backer'; F.end = end; F.tx = tx; F.ty = ty; } }
+    // everyone else: near the play, a step or two toward the ball's line at a walk; far from it, stay set
     S.fielders.forEach((F, i) => {
       if (F.role !== 'hold') return;
-      if (isKeeper(i)) { F.role = 'stumps'; F.tx = 0.15; F.ty = C.stumpsY + K.keeperStumpsGap; return; }
-      const ax = (I ? I.x : last[1]) - F.x0, ay = (I ? I.y : last[2]) - F.y0, l = Math.hypot(ax, ay) || 1, k = Math.min(K.holdStep, l * 0.08);
+      let near = 1e9; for (const q of path) { near = Math.min(near, Math.hypot(q[1] - F.x0, q[2] - F.y0)); if (I && q[0] > I.t) break; }
+      if (near > KB.walkNearM) { F.role = 'set'; F.tx = F.x; F.ty = F.y; return; }
+      const ax = gx - F.x0, ay = gy - F.y0, l = Math.hypot(ax, ay) || 1, k = Math.min(K.holdStep, l * 0.08);
       F.role = 'adjust'; F.tx = F.x0 + ax / l * k; F.ty = F.y0 + ay / l * k;  // from the set position, so a re-plan never accumulates
     });
-    S.debug.field = { primary: P.n, secondary: sec >= 0 ? S.fielders[sec].n : null, tInt: I ? +I.t.toFixed(2) : null, air: I ? !!I.air : false, dive: I ? !!I.dive : false };
+    S.debug.field = { primary: P.n, secondary: sec >= 0 ? S.fielders[sec].n : null, tInt: I ? +I.t.toFixed(2) : null, air: I ? !!I.air : false, dive: I ? !!I.dive : false,
+      backers: S.fielders.filter(F => F.role === 'backer').map(F => F.n + '@' + (F.end === 0 ? 'keeper' : 'bowler')) };
   }
   // catch attempt at the ball's closest approach inside the fielder's envelope. Returns null (not in envelope yet) or a catch record
   function catchCheck(S, F, i, tSince) {
     const C = S.C, K = FC(C), B = S.ball, dt = 1 / C.hz;
     if (B.bounced || F.tried || B.z < K.minZ || B.z > K.highZ + 0.05) return null;
-    const react = isKeeper(i) || F.close ? C.keeperReact : C.fielderReact; if (tSince < react) return null;
+    const react = F.react ?? (isKeeper(i) || F.close ? C.keeperReact : C.fielderReact); if (tSince < react) return null;
     const KU = F.up && C.fieldSets ? C.fieldSets.keeper : null, keep = isKeeper(i) ? K.keeperReachMul * (KU ? KU.upReachMul : 1) : 1, d = Math.hypot(B.x - F.x, B.y - F.y); // v25: standing up = reflex takes, little dive
     { const nd0 = Math.hypot(B.x + B.vx * dt - F.x, B.y + B.vy * dt - F.y); if (B.vz < 0 && B.z > K.comfortZ && nd0 <= K.standR * keep * 0.95) return null; } // dropping in on top: let it come down to the hands
     const canDive = tSince > react + K.diveWind && B.z < K.diveZ, maxR = (canDive ? K.diveR : B.z > K.standZ ? K.highR : K.standR) * keep;
@@ -676,35 +717,123 @@
       const runs = Math.min(C.maxRuns, Math.floor((tSince + throwT) / C.runTime));
       return finish(S, { runs, out: false, how: 'fielded by ' + F.n, autoRun: true, ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (runs % 2) === 1 });
     }
-    const arrive = end => C.throwReleaseS + Math.hypot(F.x - 0.1, F.y - (end === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed;
-    const toKeeper = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6;
-    let end = toKeeper ? 0 : 1; const marg = [-1e9, -1e9];
-    if (R.going) { // forward-project the runners without a throw to find the end where the throw beats them by the most
-      let best = -1e9; for (const e of [0, 1]) { const P = JSON.parse(JSON.stringify(R)), T = Math.round(arrive(e) * C.hz); let tick = S.tick;
-        for (let i = 0; i < T; i++) { tick++; stepRunner(C, P, P.s, tick, 1 / C.hz); stepRunner(C, P, P.n, tick, 1 / C.hz); }
-        marg[e] = groundMargin(P, e); const w = outOfGround(P, e), m = w ? w.short : -1 + (e === end ? 0.01 : 0); if (m > best) { best = m; end = e; } } }
-    // v26.3: a shy at the stumps only on a genuine run-out chance (a batter projected within chanceM of making ground when it arrives);
-    // otherwise the ball goes back to the keeper / bowler on the full or one bounce, gloves height, and cannot become an overthrow
-    let atStumps = marg[end] > -C.fieldErr.chanceM, risk = null;
-    if (atStumps) { risk = shyRisk(S, F, end, arrive(end), marg[end]); atStumps = risk.go; } // v27: and only when the chance is worth the risk
-    const TE = throwError(S, F, end, arrive(end), atStumps); // v19: throw accuracy, collection delay, backer-up
-    if (risk) TE.rec.risk = risk.rec;
-    R.gatherTick = S.tick; R.throwEnd = end; R.throwTick = S.tick + Math.round((arrive(end) + TE.delay) * C.hz); R.throwArrive = tSince + arrive(end); R.throwFrom = [+F.x.toFixed(2), +F.y.toFixed(2)];
-    // advance the runners to the throw's arrival (same integrator as live play), recording the track the renderer replays
-    const gTick = S.tick; while (S.tick < R.throwTick) { S.tick++; stepRunners(S, 1 / C.hz); } S.tick = gTick; // ball/fielder state stays at the gather; the track runs on to the throw's arrival
-    const w = outOfGround(R, end), dives = [R.s, R.n].filter(r => r.dive).map(r => r === R.s ? 'striker' : 'non-striker');
-    const runs = R.completed, plan = { throwEnd: end, throwT: +(arrive(end) + TE.delay).toFixed(2), gatherT: +tSince.toFixed(2), fielder: F.n, ...(dives.length ? { dive: dives } : {}), throwErr: TE.rec, backer: TE.backer, ...(TE.helper ? { helper: TE.helper } : {}) };
-    const halfway = () => R.going && R.intent > R.completed && [R.s, R.n].every(r => r.goal !== r.end && (r.goal === 1 ? r.p > R.L / 2 : r.p < R.L / 2));
-    if (TE.rec.kind === 'overthrow') { // ball beat the stumps and the collector: nobody is out at this instant; batters run on
-      const O = overthrow(S, end, TE), done = runs + (halfway() ? 1 : 0); plan.overthrow = O;
-      const tot = O.boundary ? done + 4 : Math.min(C.maxRuns + 2, done + O.extra); // Law 19.8: boundary overthrow = runs completed (+ the run in progress if crossed) + 4
-      return finish(S, { runs: tot, out: false, how: O.boundary ? 'OVERTHROW: 4 more (' + F.n + ')' : 'overthrow' + (O.extra ? ' +' + O.extra : '') + ' (' + F.n + ')', overthrow: O, runPlan: plan, ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (tot % 2) === 1 });
-    }
-    if (w) return finish(S, { runs, out: true, how: 'RUN OUT (' + F.n + ')', runOut: w.r === R.s ? 'striker' : 'non-striker', shortBy: +w.short.toFixed(2), runPlan: plan, strikeRotated: (runs % 2) === 1 });
-    let r2 = runs; if (R.going && R.intent > R.completed) { // throw missed nobody: the run in progress is completed if both are past halfway
-      const half = r => r.goal !== r.end && (r.goal === 1 ? r.p > R.L / 2 : r.p < R.L / 2); if (half(R.s) && half(R.n)) /* v24: only a run actually being run counts */ r2 = Math.min(C.maxRuns, runs + 1); }
-    return finish(S, { runs: r2, out: false, how: 'fielded by ' + F.n, runPlan: plan, ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (r2 % 2) === 1 });
+    // v32 the live ball (FIELDING.md 2.6, RUNNING.md section 7): the gather does not end the ball. He holds it to his release (by the
+    // gather kind), throws a real ball, and the wicket is put down by a direct hit or by the collector at the stumps (Sim.wicketDown, the
+    // run-out decided on that tick). A miss is a loose ball; the ball is dead when held with no run under way and both batters in.
+    const i = S.fielders.indexOf(F), relS = S.gather ? S.gather.releaseS : C.throwReleaseS;
+    B0(S, F); S.field = { state: 'held', holder: i, gatherTick: S.tick, releaseTick: S.tick + Math.round(relS * C.hz), thrower: i, throws: (S.field ? S.field.throws : 0) };
+    F.role = 'holder'; F.chase = false; S.gatherer = S.gatherer ?? F.n; S.field.byName = S.gatherer; S.field.at = [+F.x.toFixed(2), +F.y.toFixed(2)]; S.field.atStumps = null; S.field.breakAt = null;
+    const D = decideThrow(S, F, S.field.releaseTick);
+    S.throwPlan = { gatherTick: S.tick, releaseTick: S.field.releaseTick, end: D.end, target: D.target, arriveTick: S.field.releaseTick + Math.round(D.flightS * C.hz), breakTick: null, kind: S.gather ? S.gather.kind : 'set', from: [+F.x.toFixed(2), +F.y.toFixed(2)], collector: D.collector, provisional: true };
+    R.gatherTick = S.tick; R.throwEnd = D.end; R.throwTick = S.throwPlan.arriveTick; R.throwFrom = S.throwPlan.from;
+    if (!S.runPlan) S.runPlan = { throwEnd: D.end, throwT: +((S.throwPlan.arriveTick - S.tick) / C.hz).toFixed(2), gatherT: +tSince.toFixed(2), gatherTick: S.tick, fielder: F.n, gather: S.gather ? S.gather.kind : null, releaseS: relS, throwErr: D.TE.rec, backer: D.TE.backer, ...(D.TE.helper ? { helper: D.TE.helper } : {}), live: true };
+    return null;
   }
+  // the ball sits in the holder's hands (sim: at his position, 1 m up)
+  function B0(S, F) { const B = S.ball; B.x = F.x; B.y = F.y; B.z = 1.0; B.vx = 0; B.vy = 0; B.vz = 0; B.bounced = true; }
+  // running's API (RUNNING.md section 7) through stubs until it lands: the merge deletes the stubs (typeof keeps an undeclared name safe)
+  function projMargin(S, end, dtS) { // metres the batter who must reach `end` will be short of his ground dtS seconds ahead (+ short, - in)
+    const C = S.C, R = S.run; if (typeof runnerProject === 'function') return runnerProject(S, end, dtS, 'asCalled'); // running: the margin
+    const P = JSON.parse(JSON.stringify(R)), T = Math.round(dtS * C.hz); let tick = S.tick; for (let k = 0; k < T; k++) { tick++; stepRunner(C, P, P.s, tick, 1 / C.hz); stepRunner(C, P, P.n, tick, 1 / C.hz); }
+    return groundMargin(P, end); }
+  function shortNow(S, end) { return typeof groundCheck === 'function' ? groundCheck(S, end).short : groundMargin(S.run, end); }
+  function settledNow(S) { const R = S.run; return typeof runnersSettled === 'function' ? runnersSettled(S) : !R.going && groundMargin(R, 0) <= 0 && groundMargin(R, 1) <= 0; }
+  function putDown(S, end, how, by) { // the wicket at `end` is put down on this tick: running decides who is out
+    const C = S.C, R = S.run, Fd = S.field || {}; S.wicketDown = { end, tick: S.tick, how, by: Fd.holder ?? Fd.thrower, byName: by }; if (S.throwPlan) S.throwPlan.breakTick = S.tick; Fd.breakAt = null; S.runPlan = runPlanOut(S);
+    if (typeof groundCheck === 'function') return { pending: true }; // running judges it in stepRunners on this tick, after the batters step
+    const w = outOfGround(R, end); if (!w) return { out: false };
+    finish(S, { runs: R.completed, out: true, how: 'RUN OUT (' + (S.field && S.field.thrower >= 0 ? S.fielders[S.field.thrower].n : by) + ')', runOut: w.r === R.s ? 'striker' : 'non-striker', shortBy: +w.short.toFixed(2), runPlan: runPlanOut(S), strikeRotated: (R.completed % 2) === 1 });
+    return { out: true, who: w.r === R.s ? 'striker' : 'non-striker', short: w.short }; }
+  function runPlanOut(S) { const P = S.runPlan || {}, T = S.throwPlan || {}, R = S.run, Fd = S.field || {}, held = Fd.state === 'held' ? Fd.holder : null, dv = [R.s, R.n].filter(r => r.dive).map(r => r === R.s ? 'striker' : 'non-striker'); return { ...P, ...(dv.length ? { dive: dv } : {}), throws: Fd.throws || 0, heldBy: held, from: T.from, takeTick: T.takeTick ?? null, end: T.end, releaseTick: T.releaseTick, arriveTick: T.arriveTick, breakTick: T.breakTick ?? null, target: T.target, collector: T.collector, ...(S.wicketDown ? { wicketDown: S.wicketDown } : {}) }; }
+  // who takes a throw at `end`: the keeper (keeper's end), the bowler, else the backer, if within reach of the stumps
+  function collectorAt(S, end, thrower, anyDist) { const C = S.C, ey = end === 0 ? C.stumpsY : -C.stumpsY, near = G => Math.hypot(G.x - 0.1, G.y - ey);
+    if (end === 0 && thrower !== 0 && near(S.fielders[0]) < 4) return 0; if (end === 1 && S.bowler && near(S.bowler) < 4) return 'bowler';
+    let best = null, bd = anyDist ? 1e9 : 4; S.fielders.forEach((G, j) => { if (j !== thrower && near(G) < bd) { bd = near(G); best = j; } });
+    if (anyDist && S.bowler && end === 1 && near(S.bowler) < bd) return 'bowler'; return best; }
+  // the decision at the release (and a provisional one at the gather): which end, shy or to the collector or a return, the flight time
+  function decideThrow(S, F, relTick) {
+    const C = S.C, R = S.run, i = S.fielders.indexOf(F), dRel = Math.max(0, (relTick - S.tick) / C.hz), sp = throwSpeed(S, F, true);
+    const flight = e => Math.hypot(F.x - 0.1, F.y - (e === 0 ? C.stumpsY : -C.stumpsY)) / sp, marg = [-1e9, -1e9];
+    let end = Math.hypot(F.x, F.y - C.stumpsY) <= Math.hypot(F.x, F.y + C.stumpsY) + 6 ? 0 : 1;
+    if (R.going) { let best = -1e9; for (const e of [0, 1]) { if (![R.s, R.n].some(r => r.goal === e && r.end !== e)) continue; // v32: only an end a batter is running to
+      marg[e] = projMargin(S, e, dRel + flight(e)); if (marg[e] > best + (e === end ? -0.01 : 0.01)) { best = marg[e]; end = e; } } }
+    const runningTo = [R.s, R.n].some(r => r.goal === end && r.end !== end), chance = C.fieldErr.chanceLiveM ?? C.fieldErr.chanceM;
+    let atStumps = false, risk = null; const tArr = dRel + flight(end);
+    if (R.going && runningTo) { risk = shyRisk(S, F, end, tArr, marg[end], chance); atStumps = risk.go = risk.rec.go = risk.go && marg[end] > -chance; } // v32: weighed at a batter still running to that end; declined when he is safely in or an overthrow is likely
+    const TE = throwError(S, F, end, tArr, atStumps); if (risk) TE.rec.risk = risk.rec;
+    const collector = collectorAt(S, end, i, !atStumps); // a return goes to whoever is there to take it
+    return { end, target: atStumps ? 'stumps' : 'return', flightS: atStumps ? flight(end) : Math.hypot(F.x - 0.1, F.y - (end === 0 ? C.stumpsY : -C.stumpsY)) / throwSpeed(S, F, false), TE, collector }; }
+  // throw speed: by the fielder (skill) and the effort (a run-out chance or a return), tier-scaled a little
+  function throwSpeed(S, F, hard) { const T = S.C.throwing || {}, sk = F.sk || 1; return hard ? (T.hard ?? 27) * (0.92 + 0.08 * sk) : (T.ret ?? 17); }
+  // the release: aim (with the throw's error), solve the launch for the target height, one bounce for a long throw; the flight is
+  // pre-run with the same integrator to publish the arrival tick
+  function releaseThrow(S) {
+    const C = S.C, Fd = S.field, F = S.fielders[Fd.holder], D = decideThrow(S, F, S.tick), T = C.throwing || {}, end = D.end, ey = end === 0 ? C.stumpsY : -C.stumpsY;
+    const wild = !!(D.TE.rec && D.TE.rec.wild), sp = throwSpeed(S, F, D.target === 'stumps') * (wild ? (T.wildSpeedK ?? 0.8) : 1), off = D.TE.off || 0, /* a wild shy: hurried, slower, on the bounce */ dx0 = 0.1 - F.x, dy0 = ey - F.y, Ls = Math.hypot(dx0, dy0) || 1, sux = dx0 / Ls, suy = dy0 / Ls; // the stumps line
+    const Cr = D.target === 'return' && D.collector != null ? (D.collector === 'bowler' ? S.bowler : S.fielders[D.collector]) : null;
+    const tx = (Cr ? (Cr.tx ?? Cr.x) : 0.1) - suy * off, ty = (Cr ? (Cr.ty ?? Cr.y) : ey) + sux * off, L = Math.hypot(tx - F.x, ty - F.y) || 1, ux = (tx - F.x) / L, uy = (ty - F.y) / L; // the aim point: the stumps or the collector, with the error across
+    const tz = D.target === 'stumps' ? (T.shyZ ?? 0.45) : (T.retZ ?? 1.0), z0 = T.releaseZ ?? 1.8, bounce = L > (T.bounceM ?? 35) || wild;
+    const aimD = bounce ? L - (T.bounceShortM ?? 7) : L, aimZ = bounce ? 0 : tz + (D.TE.vErr || 0);
+    // the elevation that carries aimD to height aimZ at speed sp (drag and gravity: a secant on the pre-run)
+    const run = el => { const P = { x: F.x, y: F.y, z: z0, vx: ux * sp * Math.cos(el), vy: uy * sp * Math.cos(el), vz: sp * Math.sin(el), bounced: false }; let n = 0;
+      while (n++ < 6 * C.hz) { const along = (P.x - F.x) * ux + (P.y - F.y) * uy; if (along >= aimD) return P.z - aimZ; if (P.z <= 0 && P.vz <= 0 && !bounce) return -9; stepThrow(C, P, 1 / C.hz); } return -9; };
+    let a = -0.05, b = 0.6, fa = run(a), fb = run(b); for (let k = 0; k < 24; k++) { const m = (a + b) / 2, fm = run(m); if ((fm > 0) === (fb > 0)) { b = m; fb = fm; } else { a = m; fa = fm; } }
+    const el = (a + b) / 2, B = S.ball; B.x = F.x + ux * 0.4; B.y = F.y + uy * 0.4; B.z = z0; B.vx = ux * sp * Math.cos(el); B.vy = uy * sp * Math.cos(el); B.vz = sp * Math.sin(el); B.bounced = false;
+    // pre-run: the tick it reaches the stumps line
+    const P = { ...B }; let n = 0, arr = null; while (n++ < 8 * C.hz) { stepThrow(C, P, 1 / C.hz); if (((P.x - 0.1) * sux + (P.y - ey) * suy) >= 0) { arr = S.tick + n; break; } }
+    Fd.state = 'throw'; Fd.releaseTick = S.tick; Fd.end = end; Fd.target = D.target; Fd.collector = D.collector; Fd.u = [sux, suy]; Fd.throws++; F.role = 'set'; F.tx = F.x; F.ty = F.y;
+    S.throwPlan = { gatherTick: Fd.gatherTick, releaseTick: S.tick, end, target: D.target, arriveTick: arr ?? S.tick + Math.round(D.flightS * C.hz), breakTick: null, kind: S.gather ? S.gather.kind : 'set', from: [+F.x.toFixed(2), +F.y.toFixed(2)], collector: D.collector, speed: +sp.toFixed(1), bounce };
+    const R = S.run; R.throwEnd = end; R.throwTick = S.throwPlan.arriveTick; if (S.runsAtThrow == null) S.runsAtThrow = R.completed;
+    Fd.throw = { end, from: S.throwPlan.from, releaseTick: S.tick, arriveTick: S.throwPlan.arriveTick, target: D.target, kind: S.throwPlan.kind }; // running's names (b851747)
+    Fd.breakAt = D.target === 'stumps' ? { end, tick: S.throwPlan.arriveTick + (D.collector != null ? Math.round((T.takeBreakS ?? 0.15) * C.hz) : 0) } : null; // the batters' dive reads it
+    S.fielders.forEach(G => { if (G.role === 'backer' && G.end === end) { G.tx = 0.1 + sux * C.body.backDist; G.ty = ey + suy * C.body.backDist; } }); // the backer onto the real line
+    // the collector moves to where the throw will cross the stumps line (within collectMoveM of the stumps)
+    if (D.collector != null) { const Cl = D.collector === 'bowler' ? S.bowler : S.fielders[D.collector], Q = { ...B }; let k = 0; while (k++ < 8 * C.hz && ((Q.x - 0.1) * sux + (Q.y - ey) * suy) < 0) stepThrow(C, Q, 1 / C.hz);
+      const ox = Q.x - 0.1, oy = Q.y - ey, od = Math.hypot(ox, oy), mm = T.collectMoveM ?? 2.5, kk = od > mm ? mm / od : 1, bk = T.collectBehindM ?? 0.7; Cl.role = 'stumps'; Cl.tx = 0.1 + ox * kk + sux * bk; Cl.ty = ey + oy * kk + suy * bk; } // on the line, just behind the stumps (the take over the bails)
+    if (Fd.throws === 1) S.runPlan = { ...(S.runPlan || {}), throwEnd: end, throwErr: D.TE.rec, backer: D.TE.backer, ...(D.TE.helper ? { helper: D.TE.helper } : {}), throwT: +((S.throwPlan.arriveTick - Fd.gatherTick) / C.hz).toFixed(2) };
+    else S.runPlan.more = (S.runPlan.more || []).concat([{ end, target: D.target, by: F.n }]); } // the first throw is the record; a second throw after a miss is listed
+  // a thrown ball: stepBall plus the grass's grip on the first bounce (a hit ball is unchanged)
+  function stepThrow(C, P, dt) { const b0 = P.bounced; stepBall(C, P, dt); if (!b0 && P.bounced) { const k = 1 - ((C.throwing || {}).bounceFric ?? 0.35); P.vx *= k; P.vy *= k; } }
+  // one tick of the live ball after the gather; returns true when it handled the tick (the normal chase does not run)
+  function liveBall(S, dt) {
+    const C = S.C, Fd = S.field, B = S.ball, R = S.run, T = C.throwing || {}; if (!Fd || Fd.state === 'loose') return false;
+    const holderOf = h => h === 'bowler' ? S.bowler : S.fielders[h];
+    for (const G of S.fielders) { if (G.wait > 0) G.wait -= dt; else if (G.role === 'stumps' || G.role === 'backer' || G.role === 'backup') bodyStep(C, G, G.tx, G.ty, 0, null, dt); else if (G.role === 'set' || G.role === 'holder' || G.role === 'adjust' || G.role === 'chase') bodyStep(C, G, G.x, G.y, 0, null, dt); }
+    if (S.bowler && S.bowler.role === 'stumps') { if (S.bowler.wait > 0) S.bowler.wait -= dt; else bodyStep(C, S.bowler, S.bowler.tx, S.bowler.ty, 0, null, dt); }
+    if (Fd.state === 'held') { const H = holderOf(Fd.holder); B0(S, H);
+      // a collector with the ball at his stumps puts the wicket down on any tick a batter running to that end is out of his ground
+      Fd.at = [+H.x.toFixed(2), +H.y.toFixed(2)];
+      if (Fd.atStumps != null && S.tick >= (Fd.breakFrom || 0) && [R.s, R.n].some(r => r.goal === Fd.atStumps && r.end !== Fd.atStumps) && shortNow(S, Fd.atStumps) > 0 && !(S.wicketDown && S.wicketDown.tick >= S.tick - 1)) { putDown(S, Fd.atStumps, 'take', H.n); if (S.phase === 'done') return true; }
+      // the dead ball (Law 20, "finally settled"): held, and running says both batters are grounded and still (runnersSettled); running
+      // ends the ball on S.field.state 'dead' (the stub ends it here until running lands)
+      if (S.tick >= Fd.gatherTick + Math.round(0.3 * C.hz) && settledNow(S)) { Fd.state = 'dead'; S.ballDeadTick = S.tick; S.runPlan = runPlanOut(S); if (typeof runnersSettled !== 'function') endFielded(S); return true; }
+      if (Fd.atStumps == null && S.tick >= Fd.releaseTick && R.going) releaseThrow(S);
+      else if (Fd.atStumps == null && S.tick >= Fd.releaseTick && !R.going) { /* nobody running: he holds it; the dead ball comes on the next tick */ }
+      return true; }
+    if (Fd.state === 'throw') { stepThrow(C, B, dt);
+      const end = Fd.end, ey = end === 0 ? C.stumpsY : -C.stumpsY, [ux, uy] = Fd.u, along = (B.x - 0.1) * ux + (B.y - ey) * uy;
+      // a direct hit: the ball through the stumps
+      if (Fd.target === 'stumps' && Math.abs(along) < 0.12 && Math.abs(B.x) < C.stumpHalfW + C.ballR && B.z < C.stumpH) { B.vx *= 0.2; B.vy *= 0.2; B.vz = 0.5; Fd.state = 'loose'; // off the stumps first, then the verdict
+        putDown(S, end, 'direct', S.fielders[Fd.thrower].n); if (S.phase === 'done') return true; if (!S.overthrown) { S.overthrown = true; S.runsAtMiss = R.completed + (R.going && R.intent > R.completed ? 1 : 0); } assignField(S); return true; }
+      // the take: the collector's hands on the ball
+      const c = Fd.collector, Cl = c == null ? null : holderOf(c);
+      if (Cl && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.takeR ?? 0.9) * (Fd.target === 'return' ? 1.4 : 1) && B.z < 2.3 && (Fd.target !== 'stumps' || along >= 0)) { // a shy is taken at the stumps line, not in front of it
+        if (hash01(S.seed, S.tick, 1650) < C.fieldErr.collectFumble * (1 + (errK(S) - 1) * (C.fieldErr.thrTierShare ?? 1))) { B.vx *= -0.1; B.vy *= -0.1; B.vz = 1.2; Fd.state = 'loose'; Fd.fumbled = true; assignField(S); return true; }
+        Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; const dS = Math.hypot(Cl.x - 0.1, Cl.y - ey), near = dS < 2.8 || c === 'bowler'; Fd.atStumps = near ? end : null;
+        Fd.breakFrom = S.tick + Math.round(((T.takeBreakS ?? 0.15) + Math.max(0, dS - 0.6) / 3.5) * C.hz); if (!near) Fd.releaseTick = S.tick + Math.round(0.6 * C.hz);
+        S.throwPlan.takeTick = S.tick; Fd.throw = null; Fd.breakAt = near ? { end, tick: Fd.breakFrom } : null; S.runPlan = runPlanOut(S); B0(S, Cl); return true; }
+      // a wider throw: the collector stretches or dives to stop it (no clean take: he gathers and gets up first)
+      if (Cl && !Fd.stretched && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.stretchR ?? 2.2) && B.z < 1.5 && along >= (Fd.target === 'stumps' ? 0 : -1)) { Fd.stretched = true; // at the line, out of the hands' reach
+        if (hash01(S.seed, S.tick, 1651) < (T.stretchMiss ?? 0.25) * (1 + (errK(S) - 1) * (C.fieldErr.thrTierShare ?? 1))) { B.vx *= 0.35; B.vy *= 0.35; } // a fingertip: it runs on slower
+        else { Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; Fd.atStumps = end; Fd.breakFrom = S.tick + Math.round((T.stretchBreakS ?? 0.7) * C.hz); S.throwPlan.takeTick = S.tick; S.throwPlan.stretch = true; Fd.throw = null; Fd.breakAt = { end, tick: Fd.breakFrom }; S.runPlan = runPlanOut(S); B0(S, Cl); return true; } }
+      // past the stumps by 1.5 m, or stopped short: a loose ball
+      if (along > 1.5 || (B.z <= 0 && Math.hypot(B.vx, B.vy) < 0.5)) { Fd.state = 'loose'; if (along > 1.5 && !S.overthrown) { S.overthrown = true; S.runsAtMiss = R.completed + (R.going && R.intent > R.completed ? 1 : 0); S.runPlan = { ...runPlanOut(S), overthrow: { stopped: true, boundary: false, extra: 0 } }; } Fd.breakAt = null; assignField(S); return true; }
+      if (Math.hypot(B.x, B.y) > C.boundaryR) return false;
+      return true; }
+    return false; }
+  // the ball dead after a fielded ball (stub of running's dead-ball rule): the runs completed
+  function endFielded(S) { const R = S.run, F = S.field && S.field.thrower >= 0 ? S.fielders[S.field.thrower] : null, ot = S.overthrown ? { stopped: true, boundary: false, extra: Math.max(0, R.completed - (S.runsAtMiss ?? R.completed)) } : null;
+    finish(S, { runs: R.completed, out: false, how: (ot ? 'overthrow' + (ot.extra ? ' +' + ot.extra : '') + ' (' : 'fielded by ') + (S.gatherer || (F ? F.n : 'the field')) + (ot ? ')' : ''), runPlan: runPlanOut(S), ...(ot ? { overthrow: ot } : {}), ...(S.drop ? { dropped: S.fielders[S.drop.fielder].n } : {}), strikeRotated: (R.completed % 2) === 1 }); }
   // v19 throw: lateral error at the stumps grows with distance, a rushed (post-misfield) gather and lower skill/tier.
   // v26.3 realism: the tier scales throwing far less than ground fielding (thrTierShare); the collector at the stumps (keeper, or the
   // bowler at his end) moves to the line while the ball is in the air; a return (no run-out chance) is aimed at the gloves and is never an overthrow.
@@ -722,11 +851,13 @@
     // backer-up: stands in line with the throw, backDist beyond the stumps, on the far side from the thrower
     const ux = (0.1 - F.x) / dist, uy = (endY - F.y) / dist, bx = 0.1 + ux * E.backDist, by = endY + uy * E.backDist;
     const FSb = C.fieldSets || E, names = end === 0 ? FSb.backersKeeperEnd : FSb.backersBowlerEnd, react = C.fielderReact; // v25: preset position names
-    const cand = names.map(n => n === 'bowler' ? { n: 'bowler', x: 0.6, y: -C.stumpsY + E.bowlerFollowM, i: -1 } : (() => { const j = S.fielders.findIndex(f => f.n === n), G = S.fielders[j]; return G && G !== F && G.role !== 'chase' ? { n, x: G.x, y: G.y, i: j } : null; })()).filter(Boolean)
-      .map(c => ({ ...c, t: react + Math.hypot(bx - c.x, by - c.y) / (C.fielderSpeed * 0.9) })).sort((a, b) => a.t - b.t);
+    const tB = (G, x, y) => bodyTime(C, G, x, y); // v31 timed with his body from where he is at the gather
+    const own = S.fielders.map((G, j) => ({ G, j })).filter(o => o.G.role === 'backer' && o.G.end === end && o.G !== F).map(o => ({ n: o.G.n, x: o.G.x, y: o.G.y, i: o.j, t: tB(o.G, bx, by) }));
+    const cand = own.concat(names.map(n => n === 'bowler' ? { n: 'bowler', x: S.bowler ? S.bowler.x : 0.6, y: S.bowler ? S.bowler.y : -C.stumpsY + E.bowlerFollowM, i: -1 } : (() => { const j = S.fielders.findIndex(f => f.n === n), G = S.fielders[j]; return G && G !== F && G.role !== 'chase' && !own.some(o => o.i === j) ? { n, x: G.x, y: G.y, i: j } : null; })()).filter(Boolean)
+      .map(c => ({ ...c, t: c.i >= 0 ? tB(S.fielders[c.i], bx, by) : react + Math.hypot(bx - c.x, by - c.y) / (C.fielderSpeed * 0.9) }))).sort((a, b) => a.t - b.t);
     // v26.3: at the bowler's end the bowler is the collector at the stumps, so the line is backed up by mid-on / mid-off when they can get there
     const lineCand = end === 1 ? cand.filter(c => c.n !== 'bowler') : cand, b = (lineCand[0] && lineCand[0].t <= tArr + E.backerSlackS + 1.5 ? lineCand[0] : cand[0]);
-    const backer = b ? { name: b.n, i: b.i, from: [+b.x.toFixed(2), +b.y.toFixed(2)], to: [+bx.toFixed(2), +by.toFixed(2)], t: +b.t.toFixed(2), inPlace: b.t <= tArr + E.backerSlackS } : null;
+    const backer = b ? { ...(own.some(o => o.i === b.i) ? { assigned: true } : {}), name: b.n, i: b.i, from: [+b.x.toFixed(2), +b.y.toFixed(2)], to: [+bx.toFixed(2), +by.toFixed(2)], t: +b.t.toFixed(2), inPlace: b.t <= tArr + E.backerSlackS } : null;
     // deeper helper: a second fielder runs behind the line of the first chaser (covering the misfield/overthrow lane)
     let helper = null; { const dx = -ux, dy = -uy, hx = F.x + dx * E.helperBehindM, hy = F.y + dy * E.helperBehindM; let bt = 1e9;
       S.fielders.forEach((G, j) => { if (G === F || j === 0 || G.close || (b && j === b.i)) return; const t = Math.hypot(hx - G.x, hy - G.y); if (t < bt) { bt = t; helper = { name: G.n, i: j, to: [+hx.toFixed(2), +hy.toFixed(2)] }; } }); }
@@ -736,11 +867,11 @@
   // run-out chance (how near the batter is to his ground when the ball arrives, and a clean take at the stumps) against the overthrows a
   // miss gives away (his distance and so his accuracy, a shy that gets away, a fumbled take; a backer-up in place or not; the runs the
   // batters could steal). He shies only when the wicket is worth the risk; else a return to the gloves (never an overthrow)
-  function shyRisk(S, F, end, tArr, margin) {
+  function shyRisk(S, F, end, tArr, margin, chanceM) {
     const C = S.C, E = C.fieldErr, T = throwError(S, F, end, tArr, true), thK = 1 + (errK(S) - 1) * (E.thrTierShare ?? 1);
     const sig = (E.thrBase + E.thrPerM * T.dist) * thK / skillOf(S, T.thrower) * (F.misfielded ? E.thrRushedMul : 1);
     const pBeat = 2 * (1 - normCdf(T.reach / sig)) + (E.wildP ?? 0) * thK + E.collectFumble * thK, pClean = 1 - 2 * (1 - normCdf(E.collectR / sig));
-    const pOut = clamp(1 + margin / E.chanceM, 0, 1) ** 2 * pClean, backed = !!(T.backer && T.backer.inPlace), stolen = backed ? E.riskStolenBacked : E.riskStolenOpen;
+    const pOut = clamp(1 + margin / (chanceM ?? E.chanceM), 0, 1) ** 2 * pClean, backed = !!(T.backer && T.backer.inPlace), stolen = backed ? E.riskStolenBacked : E.riskStolenOpen;
     return { go: pOut * E.riskWicketRuns >= pBeat * stolen, rec: { pOut: +pOut.toFixed(3), pBeat: +pBeat.toFixed(3), backed, go: pOut * E.riskWicketRuns >= pBeat * stolen } }; }
   function normCdf(x) { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x >= 0 ? 1 - p : p; }
   // v26.3 ball beat the collector at the stumps. Physics: a clean miss keeps the throw's arrival speed (less after a bounce), a fingertip
@@ -855,6 +986,15 @@
     return d < G.halfDeg && S.flightMaxZ > 6 ? G.add * (1 - d / G.halfDeg) : 0; }
   function gauss(S, tick, salt) { const u = Math.max(1e-6, hash01(S.seed, tick, salt)), v = hash01(S.seed, tick, salt + 1); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   // ground-fielding error chance at the moment of the stop
+  // v31 the gather (FIELDING.md 2.4), from the ball's speed, his speed and offset, where he is and whether the batters are running:
+  // each kind has its own gather -> release time (config gather), misfield factor and clip
+  function gatherKind(S, F, i, dd) {
+    const C = S.C, G = C.gather, B = S.ball, vb = Math.hypot(B.vx, B.vy), going = !!(S.run && S.run.going), near = Math.min(Math.hypot(F.x, F.y - C.stumpsY), Math.hypot(F.x, F.y + C.stumpsY));
+    const away = vb > 1 && (B.vx * (B.x - F.x) + B.vy * (B.y - F.y)) > 0, toward = (F.vx || 0) * (B.x - F.x) + (F.vy || 0) * (B.y - F.y) > 0 && (F.spd || 0) > 2;
+    let kind = isKeeper(i) ? 'keeper' : Math.hypot(F.x, F.y) > C.boundaryR - 9 && away ? 'slide' : vb > 9 && (F.diveG || dd > C.reach * 0.95) ? 'dive' : away && vb > 1.5 ? 'turn'
+      : going && toward && vb < G.attackBallV ? (near < G.flickM ? 'flick' : 'attack') : !going && vb > G.barrierBallV && (F.spd || 0) < 1.5 ? 'barrier' : 'set';
+    const thr = Math.hypot(F.x, F.y - C.stumpsY), releaseS = G[kind] + (thr > G.crowHopM && kind !== 'flick' ? G.crowHopS : 0);
+    return { kind, releaseS: +releaseS.toFixed(3), ballV: +vb.toFixed(1), fielderV: +(F.spd || 0).toFixed(1) }; }
   function misfieldP(S, F, i, dd, groundR, tSince, react) {
     const C = S.C, E = C.fieldErr, B = S.ball, vh = Math.hypot(B.vx, B.vy), stretch = clamp((dd - C.reach * 0.5) / (groundR - C.reach * 0.5 + 1e-6), 0, 1);
     const rope = Math.hypot(F.x, F.y) > C.boundaryR - 9, bounce = B.z > 0.25 && B.z < C.fieldZ ? 1 : 0, rushed = clamp(1 - (tSince - react) / E.rushS, 0, 1);
@@ -1035,7 +1175,8 @@
   function batState(S) { const B = S && S.b2; if (!B || !B.clip) return null; const c = bpClip(B.clip), time = B.sw && S.phase !== 'flight' ? b2TimeAt(S, S.tick) : B.time, w = B.sw ? warpW(S.C, c.tc, time) : 0, bat = b2Bat(S, S.tick);
     return { clip: B.clip, time, tc: c.tc, root: B.root.slice(), D: bat.D, w, sweet: bat.s, swing: !!B.sw, read: B.read ? B.read.len : null, stroke: B.stroke ? B.stroke.gram : null, intent: B.intent }; }
 
-  function finish(S, res) { if (S.misfields && S.misfields.length) res.misfield = S.misfields.map(m => m.kind + ' (' + S.fielders[m.fielder].n + ')').join(', '); S.result = res; S.phase = 'done'; }
+  function finish(S, res) { if (S.misfields && S.misfields.length) res.misfield = S.misfields.map(m => m.kind + ' (' + S.fielders[m.fielder].n + ')').join(', ');
+    if (S.gather && /^(fielded|RUN OUT|overthrow|OVERTHROW)/.test(res.how || '')) res.gather = { kind: S.gather.kind, releaseS: S.gather.releaseS }; S.result = res; S.phase = 'done'; }
 
   function step(S) {
     if (S.phase === 'done') return;
@@ -1061,29 +1202,33 @@
       if (S.phase === 'flight' && B.y > 13.5) return finish(S, { runs: 0, out: false, how: S.bat.swing ? 'beaten' : 'left', ...(S.bat.leave ? { leave: 'shouldered arms' } : {}) });
     } else if (S.phase === 'hit' && C.nets) { netsStep(S);
     } else if (S.phase === 'hit') {
+      if (S.field && S.field.state !== 'loose') { // v32 the live ball: held or thrown
+        if (liveBall(S, dt)) { if (S.phase === 'done') return; stepRunners(S, dt); if (S.phase === 'done') return; // the run-out verdict and the dead ball (running)
+          if (S.phase !== 'done' && S.tick - S.hit.tick > 20 * C.hz) return endFielded(S); return; } }
       stepBall(C, B, dt); S.flightMaxZ = Math.max(S.flightMaxZ || 0, B.z);
-      if (!S.poLate && B.vy > 0 && B.y < C.stumpsY && B.y > C.stumpsY - 1.5) { const r = lateStumps(S); if (r) return finish(S, r); } // v26.2: a ball coming back onto the stumps breaks them (or, slow / beginner let-off, runs just past)
-      const tSince = (S.tick - S.hit.tick) * dt, K = FC(C);
+      if (!S.field && !S.poLate && B.vy > 0 && B.y < C.stumpsY && B.y > C.stumpsY - 1.5) { const r = lateStumps(S); if (r) return finish(S, r); } // v26.2: a ball coming back onto the stumps breaks them (or, slow / beginner let-off, runs just past)
+      const tSince = (S.tick - S.hit.tick) * dt, K = FC(C), KB = C.body;
+      if (S.bowler) { const Bw = S.bowler; if (Bw.wait > 0) Bw.wait -= dt; else if (Bw.role === 'stumps') bodyStep(C, Bw, Bw.tx, Bw.ty, 0, null, dt); }
       for (let i = 0; i < S.fielders.length; i++) {
         const F = S.fielders[i], px = F.x, py = F.y;
-        const react = isKeeper(i) || F.close ? C.keeperReact : C.fielderReact;
+        const react = F.react ?? (isKeeper(i) || F.close ? C.keeperReact : C.fielderReact); if (F.wait > 0) F.wait -= dt;
         if (tSince >= react && !(F.stunUntil && S.tick < F.stunUntil)) {
           if (F.role === 'chase') {
-            // run to the planned intercept; switch to pursuing the ball once it's on the ground and close, or the plan is stale
-            const dist = Math.hypot(B.x - F.x, B.y - F.y), atPlan = Math.hypot(F.tx - F.x, F.ty - F.y) < 0.3;
-            let tx = F.tx, ty = F.ty;
-            if ((B.bounced || B.z < C.fieldZ) && (dist < 6 || atPlan || F.tInt === null || tSince > F.tInt + 0.3)) { const lead = Math.min(dist / Math.max(1, C.fielderSpeed), 1.4); tx = B.x + B.vx * lead; ty = B.y + B.vy * lead; }
-            else if (F.air && atPlan) { tx = F.x; ty = F.y; }  // set under the catch
-            const dx = tx - F.x, dy = ty - F.y, dl = Math.hypot(dx, dy), stepL = Math.min(dl, C.fielderSpeed * (dl > 4 ? 1 : 1.05) * dt);
-            if (dl > 1e-6) { F.x += dx / dl * stepL; F.y += dy / dl * stepL; }
-          } else if (F.role) {
-            const spd = F.role === 'backup' ? C.fielderSpeed * 0.8 : K.holdSpeed, dx = F.tx - F.x, dy = F.ty - F.y, dl = Math.hypot(dx, dy), stepL = Math.min(dl, spd * dt);
-            if (dl > 1e-6) { F.x += dx / dl * stepL; F.y += dy / dl * stepL; }
-          }
+            // v31 (FIELDING.md 2.3): run to the cut-off point, re-planned every replanS from the ball's own predicted path and his body;
+            // never to the ball's position (the old late switch to "ball + velocity x 1.4 s" sent him along the ball's line)
+            if (S.tick >= (F.nextPlan || 0)) { F.nextPlan = S.tick + Math.round(KB.replanS * C.hz); const path = ballPath(C, B), I = interceptFor(C, F, i, path, 0);
+              if (I) { F.tx = I.x; F.ty = I.y; F.tInt = tSince + I.t; F.air = !!I.air; F.diveG = !I.air && !!I.dive; } else { const L = path[path.length - 1]; F.tx = L[1]; F.ty = L[2]; F.tInt = null; F.air = false; } }
+            let tx = F.tx, ty = F.ty; const vb = Math.hypot(B.vx, B.vy);
+            // the last metres on a ball coming to him: a step across onto its line, never along it
+            if (!F.air && vb > 0.5 && Math.hypot(F.tx - F.x, F.ty - F.y) < KB.lineM) { const ux = B.vx / vb, uy = B.vy / vb, rx = F.x - B.x, ry = F.y - B.y, a = rx * ux + ry * uy;
+              if (a > 0) { tx = B.x + ux * a; ty = B.y + uy * a; } }
+            bodyStep(C, F, tx, ty, !F.air && S.run && S.run.going ? KB.attackV : 0, null, dt);
+          } else if (F.role === 'adjust') bodyStep(C, F, F.tx, F.ty, 0, KB.walk, dt);
+          else if (F.role === 'backup' || F.role === 'stumps' || F.role === 'backer') bodyStep(C, F, F.tx, F.ty, 0, null, dt);
         }
         F.vx = (F.x - px) / dt; F.vy = (F.y - py) / dt; F.spd = Math.hypot(F.vx, F.vy); if (F.spd > K.runSpeed) F.runTick = S.tick;
         // aerial catch (any fielder: the ball can come straight to a holder)
-        const cc = catchCheck(S, F, i, tSince);
+        const cc = S.field ? null : catchCheck(S, F, i, tSince); // v32: no catch off a throw
         if (cc) {
           F.tried = true; if (!cc.dropped && reprieve(S, 4)) { cc.dropped = true; cc.reprieve = true; } S.catches = (S.catches || []).concat([cc]);
           if (!cc.dropped) return finish(S, { runs: 0, out: true, how: 'CAUGHT (' + F.n + ')', catchType: cc.type, pDrop: cc.p });
@@ -1092,31 +1237,35 @@
           B.vx = B.vx * 0.15 + Math.cos(a) * sp; B.vy = B.vy * 0.15 + Math.sin(a) * sp; B.vz = 1.2 + hash01(S.seed, S.tick, 992); B.z = Math.max(B.z, 0.3);
           S.drop = cc; S.debug.drop = cc.type + ' (' + F.n + ', p=' + cc.p + ')'; assignField(S); break;
         }
-        if (F.role !== 'chase' && F.role !== 'backup' && F.role !== 'adjust' && F.role !== 'stumps') continue;
+        if (F.role !== 'chase' && F.role !== 'backup' && F.role !== 'adjust' && F.role !== 'stumps' && F.role !== 'set' && F.role !== 'backer') continue;
         const dd = Math.hypot(B.x - F.x, B.y - F.y);
         // ground stop: chaser/backup gather, or dive/slide stop just past the hands; holders only field what comes straight to them
-        const groundR = F.role === 'chase' || F.role === 'backup' ? (B.z < C.fieldZ * 0.55 && Math.hypot(B.vx, B.vy) > 10 ? C.reach * 1.15 : C.reach * 0.7) : C.reach * 0.6;
+        const groundR = F.role === 'chase' && F.diveG && Math.hypot(B.vx, B.vy) > 6 ? FC(C).groundDiveR : F.role === 'chase' || F.role === 'backup' ? (B.z < C.fieldZ * 0.55 && Math.hypot(B.vx, B.vy) > 10 ? C.reach * 1.15 : C.reach * 0.7) : C.reach * 0.6;
         // v29: to the keeper and the close catchers a nick that has not bounced is a catch chance (catchCheck, at its closest approach),
         // not a gather; a nick carrying at knee height was "fielded by keeper" 1.4 m before it reached his gloves
         const airChance = (isKeeper(i) || F.close) && S.debug.contact === 'EDGE' && !B.bounced && B.z >= K.minZ && !F.tried; // a nick only
         if (!airChance && B.z < C.fieldZ && dd < groundR && tSince >= react && !(F.stunUntil && S.tick < F.stunUntil)) {
-          if (!F.misfielded && !isKeeper(i)) { const M = misfieldP(S, F, i, dd, groundR, tSince, react), u = hash01(S.seed, S.tick, 1500 + i);
-            if (u < M.p) { // misfield: physics of the deflection depends on the type
+          const GK = gatherKind(S, F, i, dd); S.gather = GK;
+          if (!F.misfielded && !isKeeper(i)) { const M = misfieldP(S, F, i, dd, groundR, tSince, react), u = hash01(S.seed, S.tick, 1500 + i), pM = Math.min(C.fieldErr.mfMax, M.p * (C.gather.mf[GK.kind] ?? 1));
+            if (u < pM) { // misfield: physics of the deflection depends on the type
               const E = C.fieldErr, w = hash01(S.seed, S.tick, 1520 + i), dev = (hash01(S.seed, S.tick, 1540 + i) - 0.5) * 2, sp = Math.hypot(B.vx, B.vy);
               const kind = M.vh > E.throughSpeed && w < E.throughShare ? (B.z < 0.12 ? 'through the legs' : 'through the hands') : w < E.throughShare + E.fumbleShare ? 'fumble' : 'bobble';
               if (/through/.test(kind)) { const k = E.throughKeep[0] + (E.throughKeep[1] - E.throughKeep[0]) * hash01(S.seed, S.tick, 1560 + i), a = Math.atan2(B.vy, B.vx) + dev * E.throughDevDeg * Math.PI / 180; B.vx = Math.cos(a) * sp * k; B.vy = Math.sin(a) * sp * k; B.vz = Math.min(1.2, Math.abs(B.vz) * 0.3); }
               else { const a = Math.atan2(B.vy, B.vx) + Math.PI + dev * 1.6, v0 = kind === 'fumble' ? E.fumbleV[0] + (E.fumbleV[1] - E.fumbleV[0]) * w : E.bobbleV; B.vx = Math.cos(a) * v0 + B.vx * 0.05; B.vy = Math.sin(a) * v0 + B.vy * 0.05; B.vz = kind === 'fumble' ? 1.4 : 0.8; B.z = Math.max(B.z, 0.25); }
               F.misfielded = true; F.stunUntil = S.tick + Math.round((/through/.test(kind) ? E.stunThroughS : kind === 'fumble' ? E.stunFumbleS : E.stunBobbleS) * C.hz);
-              const rec = { fielder: i, kind, tick: S.tick, p: +M.p.toFixed(3), u: +u.toFixed(3), v: +sp.toFixed(1), x: +B.x.toFixed(2), y: +B.y.toFixed(2) };
+              const rec = { fielder: i, kind, gather: GK.kind, tick: S.tick, p: +pM.toFixed(3), u: +u.toFixed(3), v: +sp.toFixed(1), x: +B.x.toFixed(2), y: +B.y.toFixed(2) };
               S.misfields = (S.misfields || []).concat([rec]); S.debug.misfield = kind + ' (' + F.n + ')';
-              const keep = F.role; assignField(S); if (!/through/.test(kind)) { for (const G of S.fielders) if (G.role === 'chase' && G !== F) { G.role = 'adjust'; G.chase = false; G.tx = G.x; G.ty = G.y; } F.role = 'chase'; F.chase = true; F.tx = B.x; F.ty = B.y; F.tInt = null; F.air = false; }
+              const keep = F.role; assignField(S); if (!/through/.test(kind)) { for (const G of S.fielders) if (G.role === 'chase' && G !== F) { G.role = 'adjust'; G.chase = false; G.tx = G.x; G.ty = G.y; } F.role = 'chase'; F.chase = true; F.tx = B.x; F.ty = B.y; F.tInt = null; F.air = false; F.nextPlan = 0; }
               break; } }
           return resolveFielded(S, F, tSince);
         }
       }
       stepRunners(S, dt);
       if (S.phase === 'done') return;
+      if (Math.hypot(B.x, B.y) > C.boundaryR && S.overthrown) { const R = S.run, crossed = R.going && R.intent > R.completed && [R.s, R.n].every(r => r.goal !== r.end && (r.goal === 1 ? r.p > R.L / 2 : r.p < R.L / 2)), runs = R.completed + (crossed ? 1 : 0) + 4; // Law 19.8
+        return finish(S, { runs, out: false, how: 'OVERTHROW: 4 more (' + (S.gatherer || 'the field') + ')', overthrow: { boundary: true, extra: 4, stopped: false }, runPlan: runPlanOut(S), strikeRotated: (runs % 2) === 1 }); }
       if (Math.hypot(B.x, B.y) > C.boundaryR) { const runs = B.bounced ? 4 : 6; return finish(S, { runs, out: false, how: B.bounced ? 'FOUR' : 'SIX', strikeRotated: false }); }
+      if (S.tick - S.hit.tick > 20 * C.hz && S.field) return endFielded(S);
       if (S.tick - S.hit.tick > 20 * C.hz) return finish(S, { runs: S.run.completed, out: false, how: 'dead', strikeRotated: (S.run.completed % 2) === 1 });
     }
   }
@@ -1149,6 +1298,6 @@
     if (V.air) D.airDrag *= V.air; if (V.wind) D.wind = { x: V.wind.x, y: V.wind.y };
     if (V.nets) { D.nets = V.nets; D.fielders = []; } return D; }
   const idealCommit = S => (S.b2 && S.b2.read && S.b2.stroke ? b2Ideal(S, S.b2.stroke) : null); // the bots: the tick a swing should start (BATTING.md)
-  const API = { batState, isB2, b2Stroke, bandOf, idealCommit, swingTime, swingStart, hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded };
+  const API = { batState, isB2, b2Stroke, bandOf, idealCommit, swingTime, swingStart, hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded, bodyTime, bodyReach };
   if (typeof module !== 'undefined') module.exports = API; else root.ScoutSim = API;
 })(this);
