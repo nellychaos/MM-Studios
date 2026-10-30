@@ -242,9 +242,10 @@ function betweenBalls(S, C, sw, clip, time, after) {
   const bt = hit ? (S.tick - S.hit.tick) / hz + after : after, base = { clip, time: S.phase === 'done' ? time + after : time };
   if (!bm.seq) { // once per ball: what follows the stroke or the leave
     const L = MICRO.filter(c => has(c) && c !== bm.last), h = ((Math.sin(bm.n * 12.9898) * 43758.5453) % 1 + 1) % 1, micro = L.length ? L[Math.floor(h * L.length)] : null; /* a fixed sequence, not the ball's parity */ bm.last = micro || bm.last;
-    const az = S.launchAz ?? 0, call = hit && !C.nets && !/FOUR/.test(how) && Math.abs(az) < 90 && has('call_no'), seq = [];
+    const CALL = has('call_no_guard') ? 'call_no_guard' : 'call_no'; // the striker's call starts from the guard the strokes end in (art/scout v5.5): a cross-fade into call_no's square stand put a paw through the belly
+    const az = S.launchAz ?? 0, call = hit && !C.nets && !/FOUR/.test(how) && Math.abs(az) < 90 && has(CALL), seq = [];
     if (hit) { const endS = Math.max(0.3, bClip.len(clip) - time + (S.tick - S.hit.tick) / hz); // seconds after contact when the stroke clip ends
-      if (call) seq.push({ clip: 'call_no', at: 0.6 }); if (micro) seq.push({ clip: micro, at: (call ? 0.6 + bClip.len('call_no') : endS) + 0.3 }); }
+      if (call) seq.push({ clip: CALL, at: 0.6 }); if (micro) seq.push({ clip: micro, at: (call ? 0.6 + bClip.len(CALL) : endS) + 0.3 }); }
     else { const rest = Math.max(0, bClip.len(clip) - time), watch = /^beaten/.test(how) && has('watch_through'); // the leave clip watches the ball by itself; a play and miss looks round after it
       if (watch) seq.push({ clip: 'watch_through', at: rest }); if (micro) seq.push({ clip: micro, at: rest + (watch ? bClip.len('watch_through') : 0) + 0.2 }); }
     bm.seq = seq;

@@ -20,9 +20,9 @@ ok(!res.rebaked, 'the check ran on the saved build, not on clips baked in memory
 
 // the strokes: every clip with a bat or racquet contact, the leave, and the batting guard clips the game blends
 // into and out of the strokes
-const GUARD = ['bat_stance', 'take_guard', 'watch_through', 'call_no', 'leave'];
+const GUARD = ['bat_stance', 'take_guard', 'watch_through', 'call_no', 'call_no_guard', 'leave'];
 const strokes = Object.keys(clips).filter(n => (['bat', 'racquet'].includes(clips[n].prop) && clips[n].contact != null) || GUARD.includes(n)).sort();
-ok(strokes.length >= 27, strokes.length + ' stroke clips (22 with a contact and the 5 guard clips)');
+ok(strokes.length >= 28, strokes.length + ' stroke clips (22 with a contact and the 6 guard clips)');
 // stroke_check_allow.json lists the frames still to fix: a ratchet. Any other bad frame fails, and so does a listed
 // frame that is now clean (take it off the list), so the list only shrinks. The goal is an empty list.
 const allowPath = path.join(ART, 'stroke_check_allow.json');
