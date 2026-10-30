@@ -151,3 +151,229 @@ pace, glare and skill, and the misfield kinds.
 The phase 2 design will say which of these must change. Expected: the clustering rule (backers-up and a cover fielder move more than
 3 m), "at most one backup", the dive, slide and throw timelines, and the fingerprint (every ranked replay changes). Each change to a
 locked rule needs Nelson's yes through the coordinator.
+
+## Phase 2: design
+
+Inputs that change what the fielders face (the coordinator, 2026-10-30, from Nelson's running decisions):
+
+- No auto-runs. With no call nobody runs; runs come only from the batters running.
+- The ball stays alive after the gather, so throws and run-out chances are frequent and must look right.
+- The batters are faster in the first metres, run the bat in, slide it, dive bat first, turn facing the ball, and can take an early second
+  run. The non-striker backs up as the bowler bowls, so the two runners are on different timings.
+- A run-out is decided by bat or body over the crease at the instant the bails come off.
+- The hit ball comes from batting's contact output (`BATTING.md` "Interface: the contact output", `batting-feel` 18b0a1f). Every field
+  there keeps its name; the fielding code starts at `assignField(S)` on the contact tick.
+
+### 2.1 The options
+
+| Option | What it is | For | Against |
+|---|---|---|---|
+| F1 Fix in place | Keep the ball ending at the gather. Remove the late switch to the ball, add acceleration and turning, the keeper sprints, backers move at the hit, release times by gather type, a ballistic drawn throw. | Smallest change; fewer lock tests move | Cannot do what running now needs: calls after the gather, a run-out decided when the bails come off, overthrows that play out |
+| **F2 The live ball (recommended)** | The ball is a sim object until it is dead: chase, gather, hold, throw (a real flight), take at the stumps or a direct hit, or a miss that runs on. Every fielder has a body with reaction, acceleration, top speed and a turn rate. Roles (chaser, cover, backers, keeper and bowler at the stumps) are set at the hit and updated on events. | Fixes every cause in 1.5; matches running's model; overthrows and backing up come out of the physics, not a formula | A larger change in `sim.js`; most fielding lock tests need new numbers; a new sim version |
+| F3 Every fielder thinks each tick | A utility score per fielder per tick (chase, cover, back up, hold) | The most natural crowd motion | Hard to keep stable and readable, more server time per ranked ball, harder to lock with tests |
+
+**Recommendation: F2.** Running's decisions need a live ball; F1 would be built twice.
+
+### 2.2 The fielder's body (sim, every fielder, deterministic)
+
+Each fielder gets a velocity vector, not a position that jumps. Per tick: steer toward the desired velocity within these limits.
+
+| Quantity | Model | Values (tunable in `config.js` `fielding`) |
+|---|---|---|
+| Reaction | from the hit until the first step; a skill-scaled value per position kind, plus a seeded jitter of 0.03 s | close catchers 0.12 s, keeper 0.10 s, ring 0.25 s, deep 0.30 s |
+| Acceleration | v(t) = vmax (1 - e^(-t/tau)) from rest; any change of speed limited to accel 6.5 m/s2 and decel 7 m/s2 | tau 0.8 s; this gives 5 m in 1.1 s, 10 m in 1.85 s, 20 m in 3.15 s (Weldon) |
+| Top speed | per fielder: skill x tier | ring 8.0, deep 8.6, keeper 7.0, slips 7.2 m/s; tier `fielderSpeed` keeps its meaning as a multiplier |
+| Turning | heading rate limited to a_lat / v with a_lat 6 m/s2 (about 45 deg/s at a sprint); below 2.5 m/s a plant-and-turn of 0.25-0.4 s | no instant reversal |
+| The drawn body | the sim gives position, heading and speed each tick; `fielders.js` draws them and stops guessing | the heading is the body's own, so the side-steps go |
+
+### 2.3 The chase: cut it off, never run at the ball
+
+- At the hit and again every 0.1 s, each chaser solves the earliest point on the predicted ball path (`ballPath`, the same integrator
+  with drag, bounce `groundE` and rolling friction `rollDecel`) that his body can reach first, using 2.2 (reaction, acceleration,
+  the turn to that heading). He runs to that point. The late switch to "ball plus velocity times 1.4 s" (`sim.js:878`) is removed.
+- Close to the ball he only moves across its line: the last 1.5 m is a step to put his hands on the ball's line, never a move along it.
+- **Attack or barrier.** A run on, or likely (the batters running, from `runnerProject`, 2.6), and the ball slow enough: the earliest
+  reachable point, arriving at speed (attack). No run and a hard ball: a point where he arrives 0.3 s early and sets (long barrier).
+- **A ball he cannot cut off** (racing to the rope, or past him): he runs a curved path to the rope point or chases it from behind, and
+  the cover fielder (2.5) runs the other angle.
+- **The air.** Catches keep the current envelope and the drop model. The chaser for a skier runs to where the ball comes to chest height,
+  as now, but with 2.2's body, so a long run to a skier is a real sprint and a misjudged one shows.
+
+### 2.4 The gather, then the release
+
+The sim picks the gather from the ball's speed and height, his offset from its line, his speed and the run situation. Each kind has its
+own gather-to-release time, misfield chance and clip. The drawn clip and the sim release use the same time.
+
+| Gather | When | Release after the gather |
+|---|---|---|
+| Underarm flick | attack, within 12 m of the stumps | 0.35 s |
+| Pick-up and throw on the run | attack, ball under 9 m/s | 0.55 s |
+| Set pick-up and throw | default | 0.75 s |
+| Long barrier | no run on, ball over 14 m/s, on his line | 1.25 s |
+| Dive stop | ball wider than his standing reach and fast | 1.4 s (throw from the knees) or 1.9 s (get up) |
+| Slide stop | at the rope, ball running away from him | 1.6 s |
+| Turn and pick-up | ball rolling away from him | 1.0 s |
+| Keeper take | ball to the keeper | 0.3 s to a throw or 0.15 s to break the wicket |
+
+Add 0.2 s for a crow-hop on throws over 30 m. These are estimates (1.2); phase 3 checks them against video timing before they are fixed.
+
+### 2.5 Roles at the hit
+
+Set at the hit and updated on each event (a catch chance passes, a misfield, a gather, a throw):
+
+- **Chaser:** one (as now).
+- **Cover:** at most one, behind the chaser on the ball's line, only when the ball can pass him or go to the rope (as the secondary today,
+  but with 2.2's body and with a reason each time).
+- **Keeper:** to the stumps at full speed as soon as the ball is past the close catchers, to stand over the bails on the line of the
+  likely throw. He gets there first on almost every throw.
+- **Bowler:** becomes a sim body after his follow-through (`S.bowler`, not in `S.fielders`, so the field layouts and `field.qa.cjs` keep
+  10 fielders). He runs to his stumps when the ball goes into the off or on side in front of square.
+- **Backers:** at the hit, not the gather. For each end, the nearest suitable fielder runs to a point 8-10 m behind the stumps on the
+  line from the predicted gather point. No name list; a cap of 30 m on the run.
+- **Everyone else:** stays set, turns to watch, and walks in 1-2 m only if within 20 m of the play. No more uniform shuffle of 9 fielders.
+
+### 2.6 The throw: read both runners, fly the ball, break the wicket
+
+**Which end.** At the gather, and again until the release, the thrower reads both batters through `runnerProject` (2.7): for each end,
+how far the batter who must reach it will be short of his ground when a throw there could break the wicket (release time + flight +
+the take). He throws to the end with the better chance. With no chance at either end, a return: to the keeper over the stumps, or to the
+bowler for a straight ball. The v27 risk rule stays: a shy only when the wicket is worth the overthrow risk.
+
+**How.** Three kinds:
+- **Shy** at the stumps: the thrower is close (under 15 m) or nobody is at that end's stumps yet.
+- **To the collector over the stumps:** the keeper or the bowler takes it and breaks the wicket (0.15-0.3 s, with a fumble chance).
+- **Return:** a chest-height throw or a lob, no run on.
+
+**Flight.** The throw is a ball in the sim, stepped by `stepBall` (gravity and drag). Speed by fielder and effort: 24-31 m/s for a
+called run, 15-20 m/s for a return. The launch angle is solved to reach the target height; throws over 35 m come in on one bounce.
+The error is a seeded gaussian across and up, growing with distance and with effort (Freeston's speed-accuracy trade-off) and shrinking
+with skill. The drawn ball is the sim's ball, so the hump and the "frozen at the stumps" cases go.
+
+**The wicket.** A direct hit is the ball passing through the stumps' volume. A take and break is the collector's hands reaching the
+bails. Either sets `S.wicketDown = { end, tick, by, how }` and asks running's `groundCheck` (2.7) whether a batter is out. A miss is a
+loose ball: the backers and the others field it with the same chase and gather (overthrows play out; the Law 19.8 boundary rule stays).
+
+**Dead ball.** The ball is dead when it is held by the keeper or the bowler at the stumps, or a fielder near the pitch, and running
+reports both batters grounded and not running (Law 20, "finally settled"), or on a boundary, a catch or a wicket.
+
+### 2.7 The interface with running (for the coordinator to agree with `running-feel`)
+
+All sim-side, deterministic, read only in each direction.
+
+Fielding gives running (on `S.field`, updated each tick):
+
+| Field | Meaning |
+|---|---|
+| `S.field.state` | `'chase'`, `'held'`, `'throw'`, `'loose'`, `'dead'` |
+| `S.field.holder` | fielder index (or `'bowler'`), when held |
+| `S.field.throw` | `{ end, from, releaseTick, arriveTick }` once released (`arriveTick` predicted) |
+| `S.field.ready` | `[keeperAtStumps, bowlerAtStumps]`: a collector is there to take a throw |
+| `S.wicketDown` | `{ end, tick, how: 'direct' | 'take', by }`, the instant the bails come off |
+
+Running gives fielding:
+
+| Function | Meaning |
+|---|---|
+| `Sim.runnerProject(S, end, dtS)` | the batter who must reach `end`: his distance from making his ground (bat or body grounded, metres, positive = short) `dtS` seconds ahead, if both keep to their current calls |
+| `Sim.groundCheck(S, end)` | at `S.wicketDown.tick`: `{ out, batter: 'striker' | 'non-striker', short, part: 'bat' | 'body' | 'dive' }` |
+| `S.run` fields | `going`, `intent`, `completed`, each runner's `p`, `v`, `goal`, `end`, `state`; same meaning as today |
+
+Ownership: fielding owns the fielders, the bowler's body after the follow-through, the ball after the contact (chase, gather, throw,
+the wicket broken) and the dead-ball signal from the ball's side. Running owns the batters, the calls, the grounding and the run-out
+verdict. Fielding does not touch `stepRunner`, `stepRunners`, `runCall`; running does not touch the ball or the fielders. `S.result`
+and its fields (`runs`, `out`, `how`, `runOut`, `runPlan`) keep their names for the HUD, audio and replays; `runPlan` gains the throw
+kind and the gather kind.
+
+### 2.8 The drawn side (`fieldplan.js`, `fielders.js`)
+
+- The fielders are drawn from the sim's position, heading and speed each tick. The look-ahead (`planBall`) stays only to start an
+  action before the sim's event (a dive's take-off, a slide), and it plans again on each call, as now.
+- Each sim action (`S.fielders[i].act = { kind, tick }`) picks its clip; the clip's key moment (the take, the release) is the sim's tick.
+- The throw is drawn as the sim's ball. The keeper and the bowler take it over the stumps and break the wicket with the clip; the bails
+  come off on `S.wicketDown.tick`.
+- No second chaser running to the gather spot after the play; the cover stops and returns.
+
+### 2.9 Animation clips
+
+On the rig today and used by fielding: `field_ready`, `walk`, `walk_brisk`, `run`, `sprint`, `stride`, `pickup_throw`, `catch`,
+`run_catch`, `high_catch`, `boundary_catch`, `dive_L/R`, `dive_catch_L/R`, `dive_drop_L/R`, `slide`, `slide_miss`, `fumble`, `drop`,
+`groan`, `dejected`, `celebrate`, `keeper_crouch`, `keeper_up`, `keeper_take`. On the rig and not yet used: `backing_up`, `backpedal`,
+`shuffle_L/R`, `run_carry`, `sprint_carry`.
+
+To ask of the Scout model session (each with its key moment marked: take, release, wicket):
+
+| Clip | For |
+|---|---|
+| `field_start_L/R` | the first step from the ready crouch (a drop step or a crossover) |
+| `field_plant_turn_L/R` | a sharp plant and turn at speed |
+| `attack_pickup_throw_L/R` | one-handed pick-up on the run and a side-arm throw |
+| `underarm_flick` | close to the stumps, on the run |
+| `long_barrier` | knee down side-on, gather, get up, throw |
+| `dive_stop_throw_L/R` | a dive stop and a throw from the knees |
+| `turn_pickup_throw` | a ball rolling away: scoop, plant, turn, throw |
+| `crow_hop_long` | a long throw from the deep |
+| `return_lob` | a calm return, no run on |
+| `keeper_run_stumps`, `keeper_take_break_L/R` | the keeper to the stumps; take over the stumps and break the wicket |
+| `bowler_take_break_L/R` | the bowler takes a throw at his stumps and breaks the wicket |
+| `field_watch` | an idle that turns the head with the play |
+
+Until each clip lands, the nearest existing clip plays at the sim's timing.
+
+### 2.10 What changes in ranked replays
+
+Everything after the contact changes: who fields, when, the gather, the throw and the runs. The fielding fingerprint changes and
+**every ranked replay recorded on the old sim stops verifying**. One sim version bump for batting, running and fielding together is
+the least disruptive (the server's sim version and `FIELDING_SIM.md` go with it). The tier rates (runs a ball, out percent) and the Daily
+difficulty will move: fielders are slower over 5 m and faster over 30 m, and the live ball creates run-outs. A retune with
+`qa_tiers.js --rollup` (N = 1000) and the `difficulty` session's checks follows the build.
+
+### 2.11 Lock tests that change (each needs Nelson's yes)
+
+| Lock | Today | Proposed |
+|---|---|---|
+| `test.js` no clustering | at most 2 fielders end more than 3 m toward the ball | the same limit counts only the fielders whose role is chase or cover; the keeper, the bowler and the backers move toward the stumps, which is the point of backing up |
+| `test.js` one chaser, at most one backup | exactly one `chase`, at most one `backup` | exactly one chaser, at most one cover, at most one backer per end |
+| `test.js` v19 backer | from the name lists `backersKeeperEnd` / `backersBowlerEnd` | the nearest suitable fielder to the line, chosen at the hit, in place on at least 85% of throws over 20 m |
+| `test.js` v19 overthrows | formula outcomes: at most 3% of throws cost runs, mean at most 1.5 | the same limits, now measured on the live ball |
+| `test.js` running and run-outs | runner track to the throw's arrival; run-outs and dives happen | rewritten with `running-feel`: run-outs happen and most are close |
+| `REGRESSION-AUDIT.md` rule 13 | dive contact 0.40 s, slide 0.48 s, release 0.74 s after the gather | the release time by gather kind (2.4); the dive and slide contact times stay |
+| `placement.test.mjs` clip map | every fielding action has its own clip | kept, with the new actions added |
+
+Locks that stay as they are: the field layouts and their laws, the walk-in and the return between balls, the fielders hidden behind the
+stumps, the keeper's stance, take and gloves, the catch model and its tests, "a shy only when worth the risk", "a return is never an
+overthrow", "a shy never stops dead at the stumps", "the ball never sits still unless held", "the holder looks away from the ball",
+umpire and non-striker spots, no UI over the bowler, the camera.
+
+### 2.12 Targets for phase 3 (the lab measures them)
+
+| Measure | Now | Target |
+|---|---|---|
+| Ground chases that turn more than 90 deg late | 36% | under 2% |
+| Path / straight line, ground chases | 1.28 | under 1.1 |
+| 5 / 10 / 20 m after the hit | 0.95 / 1.69 / 3.18 s | 1.35 / 2.1 / 3.4 s, within 0.1 s |
+| Drawn turn rate p95 | 627 deg/s | under 150 deg/s at a run |
+| Drawn side-step share of run frames | 9% | under 2% |
+| Keeper at the stumps before a throw to his end arrives | about 0% (4.5 m short) | 95% |
+| Backer in place, throws over 20 m | 42% | 85% |
+| Drawn release against the sim's release | up to 1.3 s apart | the same tick |
+| Drawn throw against a ballistic arc | 1.5-2.3x higher | the sim's ball |
+| Other fielders moving more than 1 m | 9 | 4 or fewer |
+
+### 2.13 Build order (phase 3, after the coordinator confirms)
+
+1. The body (2.2) and the chase (2.3), with the ball still ending at the gather: the biggest visible fix, testable alone.
+2. Keeper and bowler to the stumps, backers at the hit, everyone else set (2.5).
+3. The gather kinds and release times (2.4), sim and drawn together.
+4. The live ball: the throw as a sim ball, the wicket broken, the loose ball (2.6), behind the agreed interface with running (2.7).
+5. The drawn side (2.8), the clips as they land (2.9), the lock tests (2.11), the tier retune (2.10).
+
+Steps 1-3 do not depend on running and can start at once. Step 4 waits for the interface.
+
+### 2.14 Decisions needed
+
+1. F2, the live ball (recommended), or F1?
+2. The interface in 2.7, to agree with `running-feel` through the coordinator.
+3. The lock changes in 2.11 (Nelson's yes for each).
+4. One sim version bump with batting and running (recommended), and the ranked replays of the old sim stop verifying.
+5. Ask the Scout model session for the clips in 2.9.
+6. May steps 1-3 of 2.13 start before the interface is agreed?
