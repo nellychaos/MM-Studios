@@ -181,7 +181,7 @@ Each fielder gets a velocity vector, not a position that jumps. Per tick: steer 
 | Quantity | Model | Values (tunable in `config.js` `fielding`) |
 |---|---|---|
 | Reaction | from the hit until the first step; a skill-scaled value per position kind, plus a seeded jitter of 0.03 s | close catchers 0.12 s, keeper 0.10 s, ring 0.25 s, deep 0.30 s |
-| Acceleration | v(t) = vmax (1 - e^(-t/tau)) from rest; any change of speed limited to accel 6.5 m/s2 and decel 7 m/s2 | tau 0.8 s; this gives 5 m in 1.1 s, 10 m in 1.85 s, 20 m in 3.15 s (Weldon) |
+| Acceleration | v(t) = vmax (1 - e^(-t/tau)) from rest; any change of speed limited to accel 6.5 m/s2 and decel 7 m/s2 | start tau 0.8 s; with vmax 8.6 m/s this gives about 4.3 m in 1.1 s, 9.7 m in 1.85 s, 20.2 m in 3.13 s against Weldon's 5, 10 and 20 m; phase 3 fits tau and vmax to Weldon |
 | Top speed | per fielder: skill x tier | ring 8.0, deep 8.6, keeper 7.0, slips 7.2 m/s; tier `fielderSpeed` keeps its meaning as a multiplier |
 | Turning | heading rate limited to a_lat / v with a_lat 6 m/s2 (about 45 deg/s at a sprint); below 2.5 m/s a plant-and-turn of 0.25-0.4 s | no instant reversal |
 | The drawn body | the sim gives position, heading and speed each tick; `fielders.js` draws them and stops guessing | the heading is the body's own, so the side-steps go |
