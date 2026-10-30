@@ -11,9 +11,12 @@ const HIDDEN = /(^|\/)(\.|node_modules|art\/|api\/_lib)|\.md$/; // the same file
 function serveStatic(req, res) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (HIDDEN.test(p.slice(1))) { res.statusCode = 404; return res.end('Not found'); }
-  if (p === '/smash' || p === '/sixes') { res.statusCode = 308; res.setHeader('location', p + '/'); return res.end(); }
+  if (p === '/smash' || p === '/sixes' || p === '/swing') { res.statusCode = 308; res.setHeader('location', p + '/'); return res.end(); }
   // the site's one rewrite (vercel.json): /sixes/... is the Sixes game in sixes/prototype/, where no file of that path exists
   if (p.startsWith('/sixes/') && !fs.existsSync(path.join(ROOT, p))) p = '/sixes/prototype/' + p.slice('/sixes/'.length);
+  // the site build serves golf-v3/ at /swing/ (tools/build_site.sh); in the repo the game is golf-v3/
+  if (p.startsWith('/swing/') && !fs.existsSync(path.join(ROOT, p))) p = '/golf-v3/' + p.slice('/swing/'.length);
+  if (p === '/favicon.ico') p = '/core/brand/favicon-32.png'; // the MM Studios icon (vercel.json rewrite)
   let file = path.join(ROOT, p);
   if (!file.startsWith(ROOT)) { res.statusCode = 403; return res.end(); }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {

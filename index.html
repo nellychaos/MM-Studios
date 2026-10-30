@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A0805">
 <title>MM Studios</title>
-<meta name="description" content="Scout Smash and Scout Sixes. One daily per game, the same for everyone, and only your first go counts.">
+<meta name="description" content="Scout Smash, Scout Sixes and Scout Swing. One daily per game, the same for everyone, and only your first go counts.">
 <meta property="og:title" content="MM Studios">
-<meta property="og:description" content="Scout Smash and Scout Sixes. One daily per game, the same for everyone.">
+<meta property="og:description" content="Scout Smash, Scout Sixes and Scout Swing. One daily per game, the same for everyone.">
 <link rel="icon" href="core/brand/scout-silhouette.svg">
 <link rel="preload" href="core/brand/fonts/Inter-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="core/brand/fonts/InstrumentSerif-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -26,6 +26,8 @@
   .tile-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--mms-ink-2); min-height: 24px; }
   .tile-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
   .tile-foot .mms-btn { min-width: 120px; }
+  #stats { grid-template-columns: repeat(2, 1fr); }
+  @media (min-width: 560px) { #stats { grid-template-columns: repeat(4, 1fr); } }
 </style>
 </head>
 <body>
@@ -47,6 +49,7 @@
     <div class="mms-stat"><b id="st-streak">0</b><span>MM Studios streak</span></div>
     <div class="mms-stat"><b id="st-smash">0</b><span>Smash streak</span></div>
     <div class="mms-stat"><b id="st-sixes">0</b><span>Sixes streak</span></div>
+    <div class="mms-stat"><b id="st-swing">0</b><span>Swing streak</span></div>
   </section>
 
   <section class="mms-tiles" id="tiles" aria-label="Games"></section>
@@ -102,7 +105,7 @@
     const known = !!me || sameOrigin; $('stats').hidden = !known; if (!known) return;
     const streak = id => (me ? me.games[id].streak : M.localStore({ game: id, backend: be }).streak(today));
     $('st-streak').textContent = me ? me.studioStreak : M.studioStreak(be, today);
-    $('st-smash').textContent = streak('smash'); $('st-sixes').textContent = streak('sixes');
+    $('st-smash').textContent = streak('smash'); $('st-sixes').textContent = streak('sixes'); $('st-swing').textContent = streak('swing');
   }
 
   tiles(null); numbers(null);
@@ -114,7 +117,7 @@
     $('privacy').textContent = 'We store your name, your results, the clubs you join and a random player id. No email, no phone number.';
     $('me').hidden = false; $('me').textContent = me.handle || 'Pick a name';
     $('boards').hidden = false;
-    b = UI.board($('board'), { conn, games: ['smash', 'sixes'], scope: got.openClub || got.club ? 'club' : got.friend ? 'friends' : 'today', club: got.openClub ? got.openClub.slug : got.club ? got.club.code : null });
+    b = UI.board($('board'), { conn, games: ['smash', 'sixes', 'swing'], scope: got.openClub || got.club ? 'club' : got.friend ? 'friends' : 'today', club: got.openClub ? got.openClub.slug : got.club ? got.club.code : null });
     $('me').onclick = () => UI.account(conn, { onChange: async () => { me = await conn.social.me().catch(() => me); numbers(me); tiles(me); $('me').textContent = (me && me.handle) || 'Pick a name'; b.refresh(); } });
   }
   numbers(me); tiles(me);

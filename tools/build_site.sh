@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the MM Studios site for ONE Vercel project: the hub, the core, the API and both games, from the commit HEAD, into a clean
+# Build the MM Studios site for ONE Vercel project: the hub, the core, the API and the three games, from the commit HEAD, into a clean
 # folder outside the repo (default ~/scout-games-deploy/site). Each game is built by its own script (smash/tools/build_playtest.sh,
 # sixes/tools/make_dist_share.sh) in a clean worktree, so the site never carries uncommitted files and the API's replay check
 # runs exactly the game code the players get. Needs three@0.169.0 and esbuild@0.24 on NODE_PATH for the Sixes bundle.
@@ -55,6 +55,17 @@ grep -q "window.SIXES_API = '/api/v1'" "$OUT/sixes/index.html"
 rm -rf "$OUT/sixes/core" "$OUT/sixes/smash" "$OUT/sixes/.vercel" "$OUT/sixes/.vercelignore" "$OUT/sixes/vercel.json"
 mkdir -p "$OUT/sixes/prototype" && cp "$WT/sixes/prototype/replay.js" "$WT/sixes/prototype/config.js" "$WT/sixes/prototype/sim.js" "$OUT/sixes/prototype/"
 
+# Scout Swing: golf-v3/ is served at /swing/, and the golf/ files it still loads (../golf/: input, audio, presets, the Scout model and
+# the pinned three.js) at /golf/. Every game script except the tests and the dev tools, so a new module can never be left out.
+# The service worker carries the commit (the Smash pattern). Plus the replay files the API loads (golf-v3/rules.js, sim.js, holes.js, swing.js).
+mkdir -p "$OUT/swing" "$OUT/golf" "$OUT/golf-v3"
+(cd "$WT/golf-v3" && cp index.html manifest.webmanifest sw.js "$OUT/swing/" && for f in *.js; do case "$f" in test.js|solver.js|touch-sim.js|sw.js) ;; *) cp "$f" "$OUT/swing/" ;; esac; done && cp -R ui icons hdri audio assets "$OUT/swing/")
+V="swing-$SHA"; sedi "s/const VERSION = 'swing-dev'/const VERSION = '$V'/" "$OUT/swing/sw.js" && grep -q "'$V'" "$OUT/swing/sw.js"
+cp "$WT/golf/input.js" "$WT/golf/audio.js" "$WT/golf/presets.js" "$OUT/golf/" && cp -R "$WT/golf/assets" "$OUT/golf/"
+sedi "s|new URL('../golf-v3/audio/'|new URL('../swing/audio/'|" "$OUT/golf/audio.js" && grep -q "'../swing/audio/'" "$OUT/golf/audio.js"
+sedi 's|"id": "/golf-v3/"|"id": "/swing/"|' "$OUT/swing/manifest.webmanifest" && grep -q '"id": "/swing/"' "$OUT/swing/manifest.webmanifest"
+cp "$WT/golf-v3/rules.js" "$WT/golf-v3/sim.js" "$WT/golf-v3/holes.js" "$WT/golf-v3/swing.js" "$OUT/golf-v3/"
+
 # Scout's clip and model files get content-hash names, and the games point at them (vercel.json caches them for a year)
 node "$WT/tools/stamp_assets.mjs" "$OUT"
 
@@ -65,15 +76,16 @@ sedi 's|data-links="urls"|data-links="paths"|' "$OUT/index.html" && grep -q 'dat
 sedi "s|shareUrl: 'https://scout-smash.vercel.app'|shareUrl: '$SITE/smash/'|" "$OUT/smash/config.js" && grep -q "shareUrl: '$SITE/smash/'" "$OUT/smash/config.js"
 sedi "s|https://scout-smash.vercel.app/|$SITE/smash/|g" "$OUT/smash/index.html"
 sedi "s|https://scout-sixes.vercel.app/|$SITE/sixes/|g" "$OUT/sixes/index.html"
-! grep -lE "https://[a-z0-9-]+\.vercel\.app" "$OUT/index.html" "$OUT/smash/index.html" "$OUT/smash/config.js" "$OUT/sixes/index.html" || { echo "an old vercel.app address is left in the site pages"; exit 1; }
+sedi "s|https://mm-golf-preview.vercel.app/golf-v3/|$SITE/swing/|g" "$OUT/swing/index.html"
+! grep -lE "https://[a-z0-9-]+\.vercel\.app" "$OUT/index.html" "$OUT/smash/index.html" "$OUT/smash/config.js" "$OUT/sixes/index.html" "$OUT/swing/index.html" || { echo "an old vercel.app address is left in the site pages"; exit 1; }
 
 # what the site is, and what Vercel must never upload
 printf '{ "commit": "%s", "built": "%s" }\n' "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUT/build.json"
 printf '.env*\n.gitignore\nnode_modules\n*.md\n' > "$OUT/.vercelignore"
-# checks: the API loads both games' replay code from the site layout, and every file the pages ask for is there
+# checks: the API loads the games' replay code from the site layout, and every file the pages ask for is there
 if [ -n "$CI_BUILD" ]; then API="$ROOT/api"; else API="$OUT/api"; fi
-node -e "require('$API/_lib/replay/smash.js'); require('$API/_lib/replay/sixes.js')" || { echo "the API cannot load the games' replay code"; exit 1; }
-for f in index.html privacy/index.html core/mm-studios-infra.js core/mm-studios-core.js core/mm-studios-telemetry.js core/vendor/meshopt_decoder.module.js core/brand/mm-studios.css smash/index.html smash/assets/scout/scout_clips.mo.glb sixes/assets/scout/scout_clips_cricket.mo.glb smash/sw.js sixes/index.html sixes/app3d.bundle.js sixes/sw.js smash/assets/venues; do [ -e "$OUT/$f" ] || { echo "missing in the site: $f"; exit 1; }; done
+node -e "require('$API/_lib/replay/smash.js'); require('$API/_lib/replay/sixes.js'); require('$API/_lib/replay/swing.js')" || { echo "the API cannot load the games' replay code"; exit 1; }
+for f in index.html privacy/index.html core/mm-studios-infra.js core/mm-studios-core.js core/mm-studios-telemetry.js core/vendor/meshopt_decoder.module.js core/brand/mm-studios.css core/brand/favicon-32.png smash/index.html smash/assets/scout/scout_clips.mo.glb sixes/assets/scout/scout_clips_cricket.mo.glb smash/sw.js sixes/index.html sixes/app3d.bundle.js sixes/sw.js smash/assets/venues swing/index.html swing/sw.js swing/game.js swing/ui/ui.js golf/input.js golf/audio.js golf/presets.js golf/assets/scout/scout_lod1.glb golf/assets/vendor/three-0.170.0/build/three.module.min.js; do [ -e "$OUT/$f" ] || { echo "missing in the site: $f"; exit 1; }; done
 [ -e "$API/v1.js" ] || { echo "missing: api/v1.js"; exit 1; }
 [ -n "$CI_BUILD" ] || ! ls "$OUT"/api/*.js | grep -v "/v1.js$" || { echo "a stray function in api/"; exit 1; }
 echo "Built $OUT from $SHA ($(du -sh "$OUT" | cut -f1))."

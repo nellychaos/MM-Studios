@@ -22,6 +22,9 @@
   // Weekly events (DEPTH.md): from events.from each Monday-to-Sunday week (UTC) has one event, in the order of the list, round and round.
   // To change the calendar, append { from: '<a future Monday>', list: [...] }; never edit an old entry (the same rule as the daily pools).
   const coreOf = () => (typeof module !== 'undefined' ? require('./mm-studios-core.js') : root.MMStudios);
+  // Scout Swing's Daily #1: the day Swing goes live on mmstudios.games. Set it to the deploy day before the first live round; after that
+  // it never changes (changing it renumbers every daily).
+  const SWING_LAUNCH = '2026-10-30';
 
   const GAMES = {
     // ---- Scout Sixes: cricket. Daily Field = 12 balls, 3 wickets, the same deliveries for every batter ----
@@ -173,6 +176,57 @@
       },
       minSeconds: r => (r.log ? r.log.length : 0) * 4,
       dayState: r => (r.abandoned ? 'left' : r.won ? 'won' : 'lost'), hasWins: true,
+    },
+
+    // ---- Scout Swing (golf-v3): 3D swipe golf. Daily Round = one par 3, one par 4 and one par 5 from the day's hole pool, the same
+    // sky and wind for every golfer. The holes, pools and sky live in golf-v3/rules.js and holes.js (the replay runs those files), so
+    // describe() reads them when they are loaded (Node, or the game page); a page without them (the hub) gets the plain headline.
+    swing: {
+      id: 'swing', name: 'Scout Swing', sport: 'golf', mode: 'Round', path: '/swing/', liveUrl: 'https://mmstudios.games/swing/',
+      launch: SWING_LAUNCH,              // Daily #1 (the constant SWING_LAUNCH above)
+      rules: { holes: 3, capOver: 4 },   // a hole ends at par + 4 strokes (picked up), as golf-v3/rules.js stroke()
+      daily: { note: 'the dated hole pools are golf-v3/holes.js POOLS (all 27 holes from launch; a later pool is appended with its own date)' },
+      times: { dawn: 'Dawn', midday: 'Midday', golden: 'Golden hour', dusk: 'Dusk' },
+      weathers: { clear: 'Clear', overcast: 'Overcast', rain: 'Rain', wind: 'Windy', fog: 'Fog' },
+      rulesFile() { try { return typeof module !== 'undefined' ? require('../golf-v3/rules.js') : root.GolfRules || null; } catch (e) { return null; } },
+      holesFile() { try { return typeof module !== 'undefined' ? require('../golf-v3/holes.js') : root.GolfHoles || null; } catch (e) { return null; } },
+      describe(P) { const RU = this.rulesFile(), HO = this.holesFile();
+        if (!RU || !HO) return { headline: '3 holes', context: 'Par 3, par 4, par 5', label: 'Daily Round' };
+        const R = RU.round(P.key, 'daily'), pars = R.holes.map(id => HO.hole(id).par), par = pars.reduce((a, b) => a + b, 0), sky = R.sky;
+        return { holes: R.holes, pars, par, sky, headline: `3 holes, par ${par}`, context: `${this.times[sky.time]}${DOT}${this.weathers[sky.weather]}${DOT}${sky.mph} mph wind`, label: 'Daily Round' }; },
+      cta: 'Tee off', tagline: 'Same holes and wind for every golfer today', same: 'holes and wind',
+      ghost: true,   // a challenge carries the sender's stroke log (api/_lib/social.js): the round shows their real ball flights
+      // record: { key, no, mode: 'daily', holes: [ids], pars: [n], strokes: [n per hole], putts: [n per hole], total, par, toPar, puttsTotal, skyLabel, precision }
+      // fewest strokes to par first; equal: fewer putts (the better ball striker)
+      rankKey(r) { if (r.abandoned && !(r.strokes && r.strokes.length)) return 0; const t = num(r.total, 99), pu = Math.min(99, num(r.puttsTotal, 99));
+        return (r.abandoned ? 0 : 1) * 1e7 + Math.max(0, 200 - t + num(r.par, 0)) * 1e4 + (99 - pu) * 10; },
+      toParText: n => (n === 0 ? 'level par' : n < 0 ? `${-n} under par` : `${n} over par`),
+      summary(r) { return r.abandoned && !(r.strokes && r.strokes.length) ? 'Left before the first hole' : `${num(r.total, 0)} stroke${num(r.total, 0) === 1 ? '' : 's'}, ${this.toParText(num(r.toPar, 0))}${r.abandoned ? ' (left early)' : ''}`; },
+      headline: r => { const n = num(r.toPar, 0); return n === 0 ? 'E' : n < 0 ? String(n) : '+' + n; },
+      subline(r) { return `${num(r.total, 0)} stroke${num(r.total, 0) === 1 ? '' : 's'}${DOT}${num(r.puttsTotal, 0)} putt${num(r.puttsTotal, 0) === 1 ? '' : 's'}${r.abandoned ? ', left early' : ''}`; },
+      shotsText(r) { const s = r.shots || {}, k = Object.keys(s).filter(x => s[x] > 0).sort((a, b) => s[b] - s[a] || (a < b ? -1 : 1)); return k.length ? 'Shots: ' + k.map(x => `${s[x]} ${x}`).join(', ') : ''; },
+      context: r => [r.skyLabel].filter(Boolean).join(DOT),
+      result(r) { return `${num(r.total, 0)} stroke${num(r.total, 0) === 1 ? '' : 's'} (${this.toParText(num(r.toPar, 0))}), ${num(r.puttsTotal, 0)} putt${num(r.puttsTotal, 0) === 1 ? '' : 's'}`; },
+      // per hole: eagle or better, birdie, par, bogey, double bogey or worse. Plain geometric glyphs: the share text allows no emoji.
+      glyph: d => (d <= -2 ? '◎' : d === -1 ? '●' : d === 0 ? '○' : d === 1 ? '□' : '■'),
+      strip(r) { const g = (r.strokes || []).map((s, i) => this.glyph(s - num((r.pars || [])[i], s))).join(' '), t = this.shotsText(r); return t ? g + '\n' + t : g; },
+      stripText(r) { return (r.strokes || []).map((s, i) => `hole ${i + 1}: ${s} on a par ${(r.pars || [])[i]}`).join(', '); },
+      check(r) {
+        const why = [], st = r.strokes, pars = r.pars;
+        if (!Array.isArray(st) || !Array.isArray(pars) || st.length !== pars.length || st.length > this.rules.holes) return ['bad scorecard'];
+        if (!st.every((s, i) => Number.isInteger(s) && s >= 1 && s <= pars[i] + this.rules.capOver)) why.push('a hole score is out of range');
+        const total = st.reduce((a, b) => a + b, 0), par = pars.reduce((a, b) => a + b, 0);
+        if (num(r.total, -1) !== total) why.push('the total does not match the holes');
+        if (!r.abandoned && st.length !== this.rules.holes) why.push('the round is not finished');
+        if (!r.abandoned && num(r.toPar, 99) !== total - par) why.push('the score to par does not match');
+        if (Array.isArray(r.putts) && (r.putts.length !== st.length || r.putts.reduce((a, b) => a + b, 0) !== num(r.puttsTotal, -1) || r.putts.some((p, i) => !Number.isInteger(p) || p < 0 || p > st[i]))) why.push('the putts do not add up');
+        if (!Array.isArray(r.holes) || r.holes.length < st.length || !r.holes.every(h => typeof h === 'string')) why.push('bad hole list');
+        const HO = this.holesFile(); if (HO && Array.isArray(r.holes) && r.holes.slice(0, pars.length).some((id, i) => { try { return HO.hole(id).par !== pars[i]; } catch (e) { return true; } })) why.push('the pars do not match the holes');
+        if (r.mode != null && r.mode !== 'daily') why.push('only the Daily Round is ranked');
+        return why;
+      },
+      minSeconds: r => (r.strokes || []).reduce((a, b) => a + b, 0) * 2,
+      dayState: r => (r.abandoned ? 'left' : 'played'), hasWins: false,
     },
   };
 

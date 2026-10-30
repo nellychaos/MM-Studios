@@ -10,7 +10,7 @@ module.exports = function social(x) {
   const origin = req => `${String(req.headers['x-forwarded-proto'] || (/^(localhost|127\.)/.test(req.headers.host || '') ? 'http' : 'https')).split(',')[0]}://${req.headers['x-forwarded-host'] || req.headers.host || 'mmstudios.games'}`;
 
   // ---- challenges: one per ranked result; the link is /c/<code> ----
-  const TARGET = `select c.*, to_char(c.day, 'YYYY-MM-DD') as dkey, a.id as aid, a.record, a.rank_key, a.summary, a.status, a.division, a.game as agame, a.day as aday, a.player_id as apid,
+  const TARGET = `select c.*, to_char(c.day, 'YYYY-MM-DD') as dkey, a.id as aid, a.record, a.rank_key, a.summary, a.status, a.division, a.game as agame, a.day as aday, a.player_id as apid, a.inputs as ainputs,
       pl.handle, pl.friend_code from challenges c join attempts a on a.id = c.attempt_id join players pl on pl.id = c.player_id where c.code = $1`;
   async function find(cd) {
     const c = await db.one(TARGET, [String(cd || '').toUpperCase()]);
@@ -51,7 +51,9 @@ module.exports = function social(x) {
       // what this reader can do: their ranked go today is the reply, else a practice round of that day (checked by a replay)
       play: !p || p.id !== c.player_id ? (played ? 'done' : isToday ? 'daily' : 'practice') : 'own',
       from: { name: from, me: !!p && p.id === c.player_id },
-      target: { summary: c.summary, headline: g.headline ? g.headline(c.record) : c.summary, context: g.context(c.record), moment: Core.challenge.moment(c.game, c.record), verified: c.status === 'verified', division: c.division },
+      target: { summary: c.summary, headline: g.headline ? g.headline(c.record) : c.summary, context: g.context(c.record), moment: Core.challenge.moment(c.game, c.record), verified: c.status === 'verified', division: c.division,
+        // a game with a ghost (core/games.js ghost: Scout Swing) gets the target's input log, so the reader's round replays the sender's real shots
+        ghost: g.ghost && Array.isArray(c.ainputs) && c.ainputs.length ? c.ainputs : undefined },
       mine, taken: all.length, replies: done.slice(0, REPLIES_SHOWN).map(({ rank_key, ...r }) => r), beaten: done.filter(r => r.outcome === 'win').length };
   }
   async function takeChallenge(p, cd) {

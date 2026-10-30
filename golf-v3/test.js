@@ -1,0 +1,231 @@
+// Scout Golf v3 tests: node golf-v3/test.js [--quick]. Unit checks, determinism, hole validity, the server replay, and solver par and birdie checks.
+const SIM = require('./sim.js'), HO = require('./holes.js'), RU = require('./rules.js'), SO = require('./solver.js'), REP = require('../api/_lib/replay/swing.js');
+const quick = process.argv.includes('--quick'); let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+const T = (n, f) => { try { f(); } catch (e) { fail++; console.log('FAIL', n, e.message); } };
+T('maths', () => { const { msin, mcos, mexp, mlog } = SIM.DM; for (let x = -7; x < 7; x += .37) { ok(Math.abs(msin(x) - Math.sin(x)) < 1e-9, 'msin ' + x); ok(Math.abs(mcos(x) - Math.cos(x)) < 1e-9, 'mcos ' + x); }
+  for (const x of [-3, -.5, 0, .7, 2.2]) ok(Math.abs(mexp(x) - Math.exp(x)) < 1e-9, 'mexp'); for (const x of [.1, 1, 3, 40]) ok(Math.abs(mlog(x) - Math.log(x)) < 1e-9, 'mlog'); });
+T('surfaces', () => { const need = ['tee', 'fairway', 'semi', 'rough', 'fescue', 'fringe', 'green', 'bunker', 'pot', 'waste', 'path', 'water', 'ob']; for (const s of need) ok(SIM.SURF[s] && SIM.SURF[s].label, 'surface ' + s);
+  ok(SIM.SURF.fescue.pow < SIM.SURF.rough.pow && SIM.SURF.rough.pow <= SIM.SURF.semi.pow && SIM.SURF.semi.pow <= SIM.SURF.fairway.pow, 'power order by lie');
+  ok(SIM.SURF.pot.pow < SIM.SURF.bunker.pow, 'pot harder than bunker'); ok(!SIM.allowed('D', 'pot') && SIM.allowed('SW', 'pot'), 'pot limits the club');
+  const seen = new Set(); for (const s of HO.SPECS) { const h = HO.hole(s.id), [X0, X1, Y0, Y1] = h.bounds; for (let x = X0 - 3; x < X1 + 3; x += 2) for (let y = Y0 - 3; y < Y1 + 3; y += 2) seen.add(h.surf(x, y)); }
+  for (const s of need) ok(seen.has(s), 'pool uses ' + s); });
+T('lie changes the shot', () => { const h = HO.hole('narrows'), c = SIM.CLUBS.find(c => c.id === '7i'); const d = {};
+  for (const lie of ['fairway', 'rough', 'fescue']) d[lie] = SIM.shoot(h, h.tee, 0, c, 1, 0, 0, [0, 0], { still: true, lie }).carry; ok(d.fairway > d.rough && d.rough > d.fescue, 'carry by lie ' + JSON.stringify(d)); });
+T('holes', () => { const R = { 3: [120, 190], 4: [270, 400] /* v4: 270 lets sm7 Kettle be a drivable short four */, 5: [430, 520] }; ok(HO.SPECS.length >= 9, '9 holes');
+  for (const p of [3, 4, 5]) ok(HO.SPECS.filter(s => s.par === p).length >= 3, '3 of par ' + p);
+  for (const s of HO.SPECS) { const h = HO.hole(s.id); ok(h.length >= R[s.par][0] && h.length <= R[s.par][1], s.id + ' length ' + h.length);
+    ok(h.surf(...h.tee) === 'tee', s.id + ' tee surface'); ok(h.surf(...h.cup) === 'green', s.id + ' cup on green');
+    const g = h.grad(...h.cup); ok(Math.hypot(...g) <= .06, s.id + ' cup slope ' + Math.hypot(...g).toFixed(3));
+    let mx = 0; const [X0, X1, Y0, Y1] = h.bounds; for (let x = X0; x < X1; x += 3) for (let y = Y0; y < Y1; y += 3) mx = Math.max(mx, Math.abs(h.h(x, y))); ok(mx < 20, s.id + ' moderate elevation ' + mx.toFixed(1)); } });
+T('determinism', () => { const R = RU.round('2026-10-26'), id = R.holes[1], s = RU.start(id), e = { hole: 2, a: 150, p: 900, sx: 3, sy: -2, club: 'D', ms: 300 };
+  const a = RU.stroke(R, id, s, e), b = RU.stroke(R, id, s, e); ok(JSON.stringify(a.ball) === JSON.stringify(b.ball), 'same stroke, same ball'); });
+T('round picks', () => { const R = RU.round('2026-10-26'); ok(R.holes.length === 3 && R.holes.map(id => HO.hole(id).par).join() === '3,4,5', 'daily 3,4,5');
+  ok(RU.round('2026-10-26', 'weekend').holes.length === 9, 'weekend 9'); const set = new Set(); for (let d = 1; d <= 28; d++) set.add(RU.round(`2026-11-${String(d).padStart(2, '0')}`).holes.join()); ok(set.size > 8, 'days vary ' + set.size); });
+T('pick up and penalties', () => { const R = RU.round('2026-10-26'), id = R.holes[0]; let s = RU.start(id), n = 0; while (!s.done && n < 30) s = RU.stroke(R, id, s, { hole: 1, a: 9000, p: 50, sx: 0, sy: 0, club: 'SW', ms: 300 }), n++;
+  ok(s.done && s.strokes === HO.hole(id).par + 4 && s.picked, 'pick up at par plus 4'); });
+T('pack and replay', () => { const R = RU.round('2026-10-27'), log = []; for (const [k, id] of R.holes.entries()) { const r = SO.playHole(R, id, 'stock', 1, 3); r.log.forEach(({ plan, ...e }) => log.push({ tick: log.length, type: 'stroke', ...e, hole: k + 1 })); }
+  const rec = { key: R.key, mode: 'daily', ...RU.recordFrom(R, log) }; ok(!rec.abandoned, 'solver log completes');
+  const u = RU.unpack(RU.pack({ key: R.key, mode: 'daily', inputs: log })); ok(JSON.stringify(RU.recordFrom(R, u.inputs).strokes) === JSON.stringify(rec.strokes), 'challenge link round trip');
+  ok(REP.replay(rec, log).matched, 'server replay matches'); const fake = { ...rec, strokes: rec.strokes.map(v => v - 1), total: rec.total - 3, toPar: rec.toPar - 3 }; ok(!REP.replay(fake, log).matched, 'server replay rejects a fake card');
+  ok(!REP.replay(rec, log.map(e => ({ ...e, p: 5000 }))).matched, 'server replay rejects bad numbers'); });
+const SW = require('./swing.js');
+T('skill controls: resolve', () => { const F = { slope: { up: 0, side: 0 } }, base = { c: 'swing', p: 900, sx: 0, sy: 0, path: 0, wob: 0 }, r = o => SW.resolve({ ...base, ...o }, o.slope || F.slope);
+  const h = HO.hole('narrows'), sh = (o, lie = 'fairway') => { const k = r(o); return SIM.shoot(h, h.tee, 0, '7i', k.p, k.sx, k.sy, [0, 0], { lie, acc: k.acc, ms: 900 }); };
+  ok(sh({}).carry > sh({ wob: 70 }).carry + 8, 'a smooth swing carries further than a wobbly one');
+  ok(r({ wob: 0 }).q === 1 && r({ wob: 70 }).q < .2, 'smooth = flush, wobble = mishit');
+  ok(sh({ path: 15 }).end[0] < sh({}).end[0] - 3, 'in-to-out path draws (finishes left)'); ok(sh({ path: -15 }).end[0] > sh({}).end[0] + 3, 'out-to-in path fades (finishes right)');
+  ok(Math.abs(r({ sx: -6, path: 12 }).sx) > Math.abs(r({ sx: -6 }).sx), 'pad and path agreeing give more shape');
+  const fight = r({ sx: 6, path: 15 }); ok(fight.fight > 0 && fight.pmul < .95 && fight.acc > 1, 'pad and path fighting are weak and squirty');
+  ok(r({ slope: { up: .08, side: 0 } }).sy > 2 && r({ slope: { up: -.08, side: 0 } }).sy < -2, 'uphill lies add loft, downhill takes it off');
+  ok(r({ slope: { up: 0, side: .08 } }).sx < -.5 && r({ slope: { up: 0, side: -.08 } }).sx > .5, 'ball above feet draws, below fades');
+  ok(r({ wob: 30, slope: { up: .1, side: 0 } }).q < r({ wob: 30 }).q, 'a slope makes clean contact harder');
+  const P = SW.resolve({ c: 'push', p: 400, sx: 5, sy: 5, path: 9, wob: 50 }, F.slope); ok(P.p === .4 && P.sx === 0 && P.acc === 0, 'a putt push is pace only');
+  ok(SW.kindFor('D') === 'swing' && SW.kindFor('5i') === 'swing' && SW.kindFor('PW') === 'flick' && SW.kindFor('SW') === 'flick' && SW.kindFor('P') === 'push', 'gesture by club'); });
+T('skill controls: gestures', () => { const full = 160, mk = (f, n, t0, t1) => Array.from({ length: n }, (_, i) => { const k = i / (n - 1); return [...f(k), t0 + (t1 - t0) * k]; });
+  const swing = (bend, jit = 0, down = 120) => [...mk(k => [200, 500 + k * 120], 12, 0, 500), ...mk(k => [200 + Math.sin(k * Math.PI) * bend + (k > 0 && k < 1 ? (Math.round(k * 13) % 2 ? 1 : -1) * jit : 0), 620 - k * 280], 14, 520, 520 + down)];
+  const a = SW.features(swing(0), 'swing', full); ok(a.c === 'swing' && Math.abs(a.p - 750) < 5 && Math.abs(a.path) <= 2 && a.wob < 12, 'a straight smooth swing: power from the backswing, square, smooth ' + JSON.stringify([a.p, a.path, a.wob]));
+  const io = SW.features(swing(40), 'swing', full), oi = SW.features(swing(-40), 'swing', full); ok(oi.path < -4, 'a swing moving left through the ball is out-to-in ' + oi.path); ok(io.path > 4, 'a swing moving right through the ball is in-to-out ' + io.path);
+  const w = SW.features(swing(0, 12), 'swing', full); ok(w.wob > a.wob + 15, 'a wobbly swing reads as wobble ' + w.wob);
+  ok(SW.features(mk(k => [200, 500 + k * 100], 8, 0, 300), 'swing', full).err === 'through', 'a swing must go through the ball');
+  const f1 = SW.features(mk(k => [200, 600 - k * 80], 6, 0, 100), 'flick', full), f2 = SW.features(mk(k => [200, 600 - k * 80], 6, 0, 50), 'flick', full); ok(f2.p > f1.p * 1.6, 'a faster flick goes further');
+  const p1 = SW.features(mk(k => [200, 600 - k * 60], 8, 0, 300), 'push', full); ok(p1.c === 'push' && p1.p > 0 && p1.p < 1000, 'a putt push gives pace ' + p1.p); });
+T('skill controls: log, precision and replay', () => { const R = RU.round('2026-10-27'), log = []; for (const [k, id] of R.holes.entries()) { const r = SO.playHole(R, id, 'stock', 1, 3, true);
+    r.log.forEach(({ plan, ...e }) => { if (e.club !== 'P') { e.tx = Math.round(HO.hole(id).cup[0] * 10); e.ty = Math.round(HO.hole(id).cup[1] * 10); } log.push({ tick: log.length, type: 'stroke', ...e, hole: k + 1 }); }); }
+  ok(log.every(e => e.c), 'the solver plays with the new controls'); const rec = { key: R.key, mode: 'daily', ...RU.recordFrom(R, log) }; ok(!rec.abandoned, 'a new-controls round completes ' + rec.strokes);
+  ok(rec.precision && rec.precision.shots > 0 && rec.precision.avg >= 0, 'landing precision is scored ' + JSON.stringify(rec.precision));
+  const u = RU.unpack(RU.pack({ key: R.key, mode: 'daily', inputs: log })); const canon = L => JSON.stringify(L.map(({ tick, ...e }) => Object.keys(e).sort().map(k => [k, e[k]]))); ok(canon(u.inputs) === canon(log), 'challenge link keeps the gesture fields');
+  ok(REP.replay(rec, log).matched, 'server replay matches a new-controls round'); ok(!REP.replay(rec, log.map(e => ({ ...e, wob: 500 }))).matched, 'server replay rejects bad gesture numbers');
+  ok(!REP.replay(rec, log.map(e => ({ ...e, wob: 90 }))).matched, 'server replay notices a changed swing');
+  const mixed = log.map((e, i) => i % 2 ? (({ c, path, wob, tx, ty, ...o }) => o)(e) : e); ok(REP.replay({ key: R.key, mode: 'daily', ...RU.recordFrom(R, mixed) }, mixed).matched, 'classic and new strokes can mix in one log'); });
+T('v3h clubs and strike', () => {
+  const F = { h: () => 0, surf: () => 'fairway', grad: () => [0, 0], normal: () => [0, 0, 1], treesNear: () => [], inBounds: () => true, inCup: () => false, cup: [0, 1e6], green: { speed: 10 } };
+  const sh = (c, p, sx, sy, o, b = 0) => SIM.shoot(F, [b, 0], 0, c, p, sx, sy, [0, 0], { lie: 'fairway', ...o }), rows = [];
+  for (const c of SIM.CLUBS) { if (!c.carry) continue; const r = sh(c, 1, 0, 0, { still: true }), L = r.launch;
+    rows.push(`${c.id.padEnd(3)} carry ${r.carry.toFixed(0)}/${c.carry} apex ${r.apex.toFixed(1)}/${c.apex} land ${r.land.toFixed(0)}/${c.land} spin ${L.rpm.toFixed(0)}/${c.rpm} launch ${L.la.toFixed(1)}/${c.la} ball ${(L.v / .44704).toFixed(0)}/${c.bs}mph total ${Math.hypot(...r.end).toFixed(0)}`);
+    ok(Math.abs(r.carry / c.carry - 1) < .05, c.id + ' flush carry within 5% of the table');
+    const at = c.id === '5i' ? .2 : c.id === '4i' || c.id === '6i' ? .1 : .05; ok(Math.abs(r.apex / c.apex - 1) < at, c.id + ' apex within ' + at * 100 + '%'); // 5i: the table's 21 m apex cannot coexist with 112 mph and a 45 deg landing; landing wins (v4)
+    ok(Math.abs(r.land - c.land) < c.land * .1, c.id + ' descent within 10% (' + r.land.toFixed(1) + ')');
+    ok(Math.abs(L.rpm / c.rpm - 1) < .01 && Math.abs(L.la - c.la) < .1, c.id + ' flush launch and spin match the table');
+    for (const f of [.3, .5, .75]) ok(Math.abs(sh(c, f, 0, 0, { still: true }).carry / (f * c.carry) - 1) < .02, c.id + ' power is linear at ' + f);
+    // mishit dispersion: an average swing (q .8) vs a clean one (q 1)
+    const disp = q => { const a = []; for (let i = 0; i < 60; i++) { const r = sh(c, 1, 0, 0, { strike: { q, path: 0, fight: 0 }, still: false }, i * .173); a.push([r.carry, r.end[0] - i * .173, r.launch.out]); } const m = a.reduce((s, v) => s + v[0], 0) / a.length;
+      return { m, sd: Math.sqrt(a.reduce((s, v) => s + (v[0] - m) ** 2, 0) / a.length), side: Math.sqrt(a.reduce((s, v) => s + v[1] ** 2, 0) / a.length), bad: a.filter(v => /fat|thin|top|shank/.test(v[2])).length / a.length }; };
+    const d1 = disp(1), d8 = disp(.8); rows.push(`    clean: carry ${d1.m.toFixed(0)}±${d1.sd.toFixed(1)} side ${d1.side.toFixed(1)}m · average (q .8): ${d8.m.toFixed(0)}±${d8.sd.toFixed(1)} side ${d8.side.toFixed(1)}m mishits ${(d8.bad * 100).toFixed(0)}%`);
+    ok(d1.sd < c.carry * .04 && d1.bad === 0, c.id + ' clean strikes are tight'); ok(d8.m < d1.m && d8.sd > d1.sd && d8.bad > 0 && d8.bad < .4, c.id + ' poorer strikes lose distance and spray'); }
+  console.log(rows.join('\n'));
+  const s7 = (sx, path) => SIM.strike(SIM.CLUBS.find(c => c.id === '7i'), 1, sx, 0, 'fairway', { q: 1, path, fight: 0 }, 1, false);
+  const dr = s7(-5, 20), fa = s7(5, -20); ok(dr.tilt > 2 && fa.tilt < -2, 'D-plane: face closed to path draws, open fades');
+  ok(dr.path > 0 && dr.dir > 0 && dr.dir < dr.path, 'in-to-out draw starts right of target, between face and path');
+  ok(Math.abs(s7(0, 0).dir) < 1, 'square face and path starts on line');
+  const toe = SIM.CLUBS.find(c => c.id === 'D'), g = sx => SIM.strike(toe, 1, 0, 0, 'fairway', { q: 1, path: 0, fight: 0 }, 9, false); ok(g().tilt === g().tilt, 'strike is deterministic');
+  const R0 = SIM.strike(SIM.CLUBS.find(c => c.id === '7i'), 1, 0, 0, 'fairway', null, 1, true), R1 = SIM.strike(SIM.CLUBS.find(c => c.id === '7i'), 1, 0, 0, 'rough', null, 1, true);
+  ok(R1.rpm < R0.rpm * .6, 'rough: a flyer with less spin'); ok(R1.v < R0.v, 'rough: less ball speed');
+  const hi = SIM.strike(SIM.CLUBS.find(c => c.id === '7i'), 1, 0, 6, 'fairway', null, 1, true); ok(hi.la > R0.la + 2 && hi.rpm > R0.rpm, 'more dynamic loft: higher launch, more spin');
+});
+T('v3i strike, landing, putter, pin, water', () => {
+  const F = { h: () => 0, surf: () => 'fairway', grad: () => [0, 0], normal: () => [0, 0, 1], treesNear: () => [], inBounds: () => true, inCup: () => false, cup: [0, 1e6], green: { speed: 10 } };
+  const C = id => SIM.CLUBS.find(c => c.id === id), st = (o = {}) => ({ q: 1, path: 0, fight: 0, ...o });
+  // attack angle from the swing: in-to-out = shallower, so less spin loft and spin
+  const io = SIM.strike(C('7i'), 1, 0, 0, 'fairway', st({ path: 20 }), 3, false), oi = SIM.strike(C('7i'), 1, 0, 0, 'fairway', st({ path: -20 }), 3, false);
+  ok(io.rpm < oi.rpm, 'in-to-out swing is shallower: less spin (' + io.rpm.toFixed(0) + ' vs ' + oi.rpm.toFixed(0) + ')');
+  // ball above the feet points a lofted face left; more so with a wedge than a long iron
+  const ab = id => SIM.strike(C(id), 1, 0, 0, 'fairway', st({ side: .15 }), 3, false).face - SIM.strike(C(id), 1, 0, 0, 'fairway', st(), 3, false).face;
+  ok(ab('SW') < -3 && ab('4i') < 0 && ab('SW') < ab('4i'), 'ball above feet: face left, more with loft (SW ' + ab('SW').toFixed(1) + ', 4i ' + ab('4i').toFixed(1) + ')');
+  // mishit rate by club: long irons are harder than wedges at the same swing quality
+  const rate = id => { let b = 0; for (let i = 0; i < 300; i++) if (/fat|thin|top|shank/.test(SIM.strike(C(id), 1, 0, 0, 'fairway', st({ q: .75 }), i * 1.37, false).out)) b++; return b / 300; };
+  const r4 = rate('4i'), rP = rate('PW'); console.log('mishit rate at q .75: 4i ' + (r4 * 100).toFixed(0) + '%, PW ' + (rP * 100).toFixed(0) + '%'); ok(r4 > rP * 1.3, 'long irons mishit more than wedges');
+  ok(C('LW').bs / C('LW').cs > 1.08 && C('SW').bs / C('SW').cs > 1.1, 'wedge smash is realistic');
+  // landing: wedges check or spin back on a green, a driver releases
+  const Gr = { ...F, surf: () => 'green' }, land = id => SIM.shoot(Gr, [0, 0], 0, id, 1, 0, 0, [0, 0], { still: true, lie: 'fairway' });
+  const lw = land('LW'), dr = land('D'); ok(lw.end[1] - lw.carry < 0, 'LW spins back on a green'); ok(dr.end[1] - dr.carry > 20, 'driver releases');
+  const fw7 = SIM.shoot(F, [0, 0], 0, '7i', 1, 0, 0, [0, 0], { still: true, lie: 'fairway' }), fwD = SIM.shoot(F, [0, 0], 0, 'D', 1, 0, 0, [0, 0], { still: true, lie: 'fairway' });
+  ok(fwD.end[1] - fwD.carry > 15 && fwD.end[1] - fwD.carry < 40, 'driver rolls out 15-40 m on fairway (' + (fwD.end[1] - fwD.carry).toFixed(1) + ')'); ok(fw7.end[1] - fw7.carry < 8, '7i stops within 8 m on fairway');
+  // putter: a smooth stroke is near-perfect; a shaky stroke scatters; toe strikes lose pace
+  const P = (q, i) => SIM.shoot({ ...Gr, cup: [0, 1e6] }, [i * .13, 0], 0, 'P', .7, 0, 0, [0, 0], { puttMax: 12, strike: { q, path: 0, fight: 0 } });
+  const sd = q => { const a = []; for (let i = 0; i < 40; i++) { const r = P(q, i); a.push([r.end[0] - i * .13, r.end[1]]); } const my = a.reduce((s, v) => s + v[1], 0) / a.length; return [Math.sqrt(a.reduce((s, v) => s + v[0] * v[0], 0) / a.length), Math.sqrt(a.reduce((s, v) => s + (v[1] - my) ** 2, 0) / a.length)]; };
+  const s1 = sd(1), s5 = sd(.5); console.log('putts from ~5.9 m: smooth side ' + s1[0].toFixed(2) + ' m, pace ±' + s1[1].toFixed(2) + ' m; shaky side ' + s5[0].toFixed(2) + ' m, pace ±' + s5[1].toFixed(2) + ' m');
+  ok(s1[0] < .25 && s5[0] > s1[0] * 2 && s5[1] > s1[1], 'putter scatter grows with a shaky stroke');
+  // flagstick: a ball flying into the pin bounces off it
+  const pinH = { ...F, cup: [0, 60], surf: () => 'green' }; let hit = null; for (let p = .6; p < .9 && !hit; p += .001) { const r = SIM.shoot(pinH, [0, 0], 0, 'SW', p, 0, 0, [0, 0], { still: true, lie: 'fairway' }); if (r.pin) hit = r; }
+  ok(hit && hit.end[1] < 61, 'a shot into the flagstick drops near it');
+  // water: the hazard covers the drawn water (0.6 m past the shape)
+  // v3q: shapes are organic, so walk a ray out of the pond to the drawn edge (H.wE is what world.js meshes) and check the hazard flips there (the sim's surface grid is 0.5 m)
+  const H = HO.hole('lakeside'), L = H.spec.layers[0], WK = H.spec.layers.map((l, k) => l.s === 'water' ? k : -1).filter(k => k >= 0), wet = (x, y) => WK.some(k => H.wE(k, x, y) < 1);
+  let er = 0; for (let r = 0; r < 80 && wet(L.x, L.y - r); r += .05) er = r;
+  ok(er > 5 && H.surf(L.x, L.y - er + .1) === 'water' && H.surf(L.x, L.y - er - .2) !== 'water' && [...Array(400)].every((_, i) => { const x = L.x - 60 + (i % 20) * 6.1, y = L.y - 40 + Math.floor(i / 20) * 4.1; const w = wet(x, y); return (H.surf(x, y) === 'water') === w || [[.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([a, b]) => wet(x + a, y + b) !== w); }), 'water hazard edge matches the drawn water');
+});
+if (!quick) T('solver (new controls)', () => { const out = []; for (const s of HO.SPECS) { const f = []; for (const k of ['2026-10-26', '2026-10-31']) f.push(SO.playHole(RU.round(k), s.id, 'full', 1, 1, true).strokes);
+    const avg = f.reduce((a, b) => a + b, 0) / f.length; out.push(`${s.id} ${avg.toFixed(1)}`); ok(avg <= s.par + 2, s.id + ' new controls: a good player still scores (' + avg + ')'); } console.log('new controls: ' + out.join(' · ')); });
+if (!quick) T('solver', () => { const keys = ['2026-10-26', '2026-10-28', '2026-10-31', '2026-11-02'], out = [];
+  for (const s of HO.SPECS) { const f = []; for (const k of keys) for (let sd = 1; sd <= 4; sd++) f.push(SO.playHole(RU.round(k), s.id, 'full', 1, sd).strokes);
+    const avg = f.reduce((a, b) => a + b, 0) / f.length, bird = f.filter(v => v < s.par).length; out.push(`${s.id} par ${s.par} avg ${avg.toFixed(2)} birdies ${bird}/${f.length}`);
+    ok(avg <= s.par + 1.2, s.id + ' a good player makes about par (' + avg.toFixed(2) + ')'); /* v5: slower greens make the solver's short-par-3 birdie putts drop a bit more (hp5 2.50 -> 2.38) */ ok(avg >= s.par - (s.par === 3 ? .7 : .6), s.id + ' not too easy (' + avg.toFixed(2) + ')'); }
+  console.log(out.join('\n')); });
+T('bounce budget per surface', () => { const mk = s => ({ h: () => 0, surf: () => s, treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [0, 1e9] });
+  for (const c of ['SW', '9i', '7i', 'D']) { const L = s => SIM.shoot(mk(s), [0, 0], 0, c, 1, 0, 0, [0, 0], { still: 1, lie: 'fairway' });
+    ok(L('green').landings.length <= 2, c + ' green: at most one hop'); ok(L('fairway').landings.length <= 3, c + ' fairway: 1-2 bounces');
+    ok(L('rough').landings.length === 1, c + ' rough: dies'); const b = L('bunker'); ok(b.landings.length === 1 && b.end[1] - b.carry < .5, c + ' bunker plugs'); }
+  const rip = { ...mk('fairway'), normal: (x, y) => { const gx = Math.sin(x * 9) * .2, gy = Math.cos(y * 7) * .2, l = Math.hypot(gx, gy, 1); return [-gx / l, -gy / l, 1 / l]; } };
+  ok(SIM.shoot(rip, [0, 0], 0, '7i', 1, 0, 0, [0, 0], { still: 1, lie: 'fairway' }).landings.length <= 3, 'rippled ground does not cause micro-hops');
+  const pt = SIM.shoot(mk('green'), [0, 0], 0, 'P', .6, 0, 0, [0, 0], { puttMax: 10 }); ok(pt.landings.length === 0 && pt.trace.every(p => p[2] === 0), 'putts roll, never hop'); });
+// v3g: putting green physics (stimp ~10, speed-dependent capture, lip-outs)
+T('v3g cup', () => { const S = require('./sim.js'), mk = cup => ({ h: () => 0, surf: () => 'green', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup, green: { speed: 'normal' } });
+  const putt = (e, v, o = {}) => { const H = mk([0, 0]), mu = S.greenMu(H), v0 = Math.sqrt(v * v + 2 * mu * 9.81 * 2), p = Math.sqrt(v0 * v0 / (2 * mu * 9.81) / 12); return S.shoot(H, [e, -2], 0, 'P', p, 0, 0, [0, 0], { puttMax: 12, ...o }); };
+  { const H = mk([0, 1e9]), mu = S.greenMu(H), p = Math.sqrt(1.83 ** 2 / (2 * mu * 9.81) / 12), ft = S.shoot(H, [0, 0], 0, 'P', p, 0, 0, [0, 0], { puttMax: 12 }).end[1] * 3.28; ok(ft > 9 && ft < 11.5, 'stimp about 10 (' + ft.toFixed(1) + ')'); }
+  ok(putt(0, .6).holed, 'a dying putt in the middle drops'); ok(!putt(0, 2.2, { noPin: true }).holed, 'a charged putt does not drop (pin out)');
+  ok(putt(.04, 1.4).lip, 'a firm edge putt lips out'); ok(!putt(.13, .5).holed, 'a putt outside the cup misses'); });
+T('cup: true scale, no attraction, geometric capture', () => { const S = require('./sim.js');
+  ok(S.RC === .054 && S.RB === .02134, 'the cup is 108 mm and the ball 42.67 mm, the same in the sim and on screen');
+  const mk = () => ({ h: () => 0, surf: () => 'green', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [0, 0], green: { speed: 'normal' } });
+  const H = mk(), mu = S.greenMu(H), putt = (e, v, o = {}) => { const v0 = Math.sqrt(v * v + 2 * mu * 9.81 * 3), p = Math.sqrt(v0 * v0 / (2 * mu * 9.81) / 12); return S.shoot(H, [e, -3], 0, 'P', p, 0, 0, [0, 0], { puttMax: 12, noPin: true, ...o }); };
+  // speed only ever falls on the way to the cup (no funnel, no grab), from the timed trace
+  for (const [e, v] of [[0, .4], [.03, .8], [.05, 1.2], [.07, .6], [0, 2.2]]) { const tr = putt(e, v).trace; let mono = true, last = 1e9;
+    for (let i = 2; i < tr.length; i++) { const a = tr[i - 1], b = tr[i], dt = b[3] - a[3]; if (dt <= 0 || Math.hypot(b[0], b[1]) < .06 || Math.hypot(a[0], a[1]) < .06) continue; const sp = Math.hypot(b[0] - a[0], b[1] - a[1]) / dt; if (sp > last * 1.001 + 1e-6) mono = false; last = sp; if (Math.hypot(b[0], b[1]) < .3 && b[1] > 0) break; }
+    ok(mono, `offset ${e} at ${v} m/s: the ball never speeds up approaching the cup`); }
+  const maxIn = e => { let m = 0; for (let v = .1; v <= 2.6; v += .02) if (putt(e, v).holed) m = v; return m; };
+  const c0 = maxIn(0), c1 = maxIn(.027), c2 = maxIn(.045);
+  ok(c0 > 1.5 && c0 < 1.75, 'a centred putt holes up to ~1.63 m/s (Holmes 1991) ' + c0.toFixed(2));
+  ok(c1 < c0 && c2 < c1 && c2 > .4, `off-centre lines hold less pace: ${c0.toFixed(2)} > ${c1.toFixed(2)} > ${c2.toFixed(2)} m/s`);
+  // Pelz: a putt with 17 inches (0.43 m) of pace past the hole is near the best capture; at 1.3-1.6 m/s only a centred strike drops
+  const pz = Math.sqrt(2 * mu * 9.81 * .43); let hits = 0; for (let e = -.05; e <= .0501; e += .005) hits += putt(e, pz).holed ? 1 : 0; ok(hits >= 17, 'Pelz pace (17 in past) catches almost the full width of the cup ' + hits + '/21');
+  let fast = 0; for (let e = -.04; e <= .0401; e += .01) fast += putt(e, 2.4).holed ? 1 : 0; ok(fast === 0, 'a charged putt (2.4 m/s) never drops');
+  const L = [putt(.035, 1.5), putt(.045, 1.1), putt(0, 1.9)]; ok(L.every(r => !r.holed && r.lip), 'firm putts lip out: ' + L.map(r => r.lip).join(' '));
+  ok(L.some(r => r.lip === 'horseshoe'), 'an off-centre firm putt horseshoes round the rim');
+  ok(putt(.0555, .15).holed && !putt(.058, .15).holed && !putt(.0555, 1).holed, 'the lip: a dying ball topples in from just over the edge, a rolling one does not');
+  ok(!putt(.06, .3).holed, 'a ball whose centre misses the hole does not drop');
+  // the flagstick: out for a putt inside 7 m, in for long putts and every shot from off the green
+  ok(RU.FLAG_OUT === 7 && RU.flagOut(6.9, 'P') && !RU.flagOut(7.1, 'P') && !RU.flagOut(3, 'LW'), 'flag out only for a putt inside 7 m');
+  const pinIn = putt(0, 2.2, { noPin: false }), pinOut = putt(0, 2.2); ok(pinIn.pinRoll && !pinOut.pinRoll, 'pin collisions only apply with the flag in'); });
+T('v4 feel: wind, long irons, putter sets, stuck balls', () => { const S = require('./sim.js'), HO = require('./holes.js'), W = 4.4704;
+  const F = { h: () => 0, surf: () => 'fairway', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [0, 1e9] };
+  const sh = (c, w, aim = 0) => S.shoot(F, [0, 0], aim, c, 1, 0, 0, w, { calm: true, lie: 'fairway' });
+  for (const [c, hd, tl, cr] of [['D', [-10, -7.5], [3, 6], [2.5, 4.5]], ['7i', [-8, -5.5], [3, 5.5], [4.5, 6.5]]]) { const z = sh(c, [0, 0]).carry, h = (sh(c, [0, -W]).carry / z - 1) * 100, t = (sh(c, [0, W]).carry / z - 1) * 100, x = sh(c, [W, 0]).landings[0][0] / z * 100;
+    ok(h > hd[0] && h < hd[1] && t > tl[0] && t < tl[1] && x > cr[0] && x < cr[1], `${c} 10 mph wind: head ${h.toFixed(1)}%, tail ${t.toFixed(1)}%, cross drift ${x.toFixed(1)}% of carry`); }
+  const a = sh('D', [0, -W], 30), b = sh('D', [-W * .5, -W * .866], 0); ok(Math.abs(a.carry - b.carry) < .5, 'wind split follows the aim line: same headwind at any aim');
+  for (const [c, bs, land] of [['4i', 116, 43], ['5i', 112, 45], ['6i', 109, 46]]) { const r = sh(c, [0, 0]), v = r.launch.v / .44704; ok(Math.abs(v - bs) < 1 && Math.abs(r.land - land) < 1, `${c}: ball speed ${v.toFixed(1)} mph (${bs}), lands ${r.land.toFixed(1)} deg (${land})`); }
+  const pk = (set, i) => S.shoot({ ...F, surf: () => 'green', cup: [0, 1e6], green: { speed: 'normal' } }, [0, 0], 0, 'P', .6, 0, 0, [0, 0], { puttMax: 12, set, strike: { q: .6, path: 4 } }).end;
+  const spr = set => { let s = 0; for (let i = 0; i < 40; i++) { const e = S.shoot({ ...F, surf: () => 'green', cup: [0, 1e6], green: { speed: 'normal' } }, [i * .37, 0], i * .9, 'P', .6, 0, 0, [0, 0], { puttMax: 12, set, strike: { q: .6, path: 4 } }).end; s += Math.abs(Math.atan2(e[0] - i * .37, e[1]) * 180 / Math.PI - i * .9); } return s / 40; };
+  const sb = spr('tour-blade'), ss = spr('starter'), sg = spr('gold-forged'); ok(sg < ss && ss < sb && sb < ss * 1.1 && sg > ss * .8, `putter sets: line scatter gold ${sg.toFixed(2)} < starter ${ss.toFixed(2)} < blade ${sb.toFixed(2)} (small)`);
+  const p0 = S.shoot({ ...F, surf: () => 'green', cup: [0, 1e6], green: { speed: 'normal' } }, [0, 0], 0, 'P', .6, 0, 0, [0, 0], { puttMax: 12, calm: true, set: 'gold-forged' }).end, p1 = S.shoot({ ...F, surf: () => 'green', cup: [0, 1e6], green: { speed: 'normal' } }, [0, 0], 0, 'P', .6, 0, 0, [0, 0], { puttMax: 12, calm: true }).end;
+  ok(p0[1] === p1[1], 'a pure putt is the same with any set');
+  for (const s of ['rough', 'fescue', 'bunker', 'pot']) { const r = S.shoot({ ...F, surf: () => s, grad: () => [.03, 0] }, [0, 0], 0, 'PW', .5, 0, 0, [0, 0], { calm: true, lie: 'fairway' }), tl = r.trace[r.trace.length - 1][3]; ok(tl < 15, `a ball settles on ${s} (stopped at ${tl.toFixed(1)} s)`); }
+  const steep = S.shoot({ ...F, surf: () => 'green', grad: () => [0, .1], cup: [0, 1e6], green: { speed: 'normal' } }, [0, 0], 0, 'P', .05, 0, 0, [0, 0], { calm: true, puttMax: 12 }); ok(steep.end[1] < -1, 'a ball cannot sit on a green slope steeper than friction holds');
+  const lake = { ...F, surf: (x, y) => y > 20 && y < 300 ? 'water' : 'fairway' }, lr = S.shoot(lake, [0, 0], 0, '7i', 1, 0, 0, [0, 0], { calm: true, lie: 'fairway' }); ok(lr.water && lake.surf(...lr.drop) !== 'water', 'a ball in a big lake drops on dry ground');
+  let bad = 0; for (const id of HO.SPECS.map(s => s.id)) { const H = HO.hole(id); for (let i = 0; i < 12; i++) { const b = [H.tee[0] + (i % 4 - 1.5) * 9, H.tee[1] + (H.cup[1] - H.tee[1]) * i / 12]; if (!H.inBounds(...b) || ['water', 'ob'].includes(H.surf(...b))) continue;
+    const r = S.shoot(H, b, Math.atan2(H.cup[0] - b[0], H.cup[1] - b[1]) * 180 / Math.PI, S.suggest(Math.hypot(H.cup[0] - b[0], H.cup[1] - b[1]), H.surf(...b)), .8, 0, 0, [3, -2], {}); const e = r.end;
+    if (!isFinite(e[0]) || (!r.ob && H.surf(...e) === 'water') || r.trace[r.trace.length - 1][3] > 39) bad++; } } ok(!bad, `every hole: balls end finite, dry and at rest (${bad} bad)`); });
+T('v5 greens: stimp, dying roll, drag range, slopes, pins, pitches', () => { const S = require('./sim.js'), HO = require('./holes.js'), RU = require('./rules.js');
+  const mk = (course, speed, grad = [0, 0]) => ({ spec: { course }, h: () => 0, surf: () => 'green', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => grad, cup: [0, 1e9], green: { speed } });
+  const stimp = H => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, t = S.shoot(H, [0, 0], 0, 'P', m, 0, 0, [0, 0], { calm: true, puttMax: 12 }).trace, v = (t[1][1] - t[0][1]) / (t[1][3] - t[0][3]); if (v > 1.83) hi = m; else lo = m; } return S.shoot(H, [0, 0], 0, 'P', lo, 0, 0, [0, 0], { calm: true, puttMax: 12 }).end[1] * 3.281; };
+  for (const [c, sp, a, b] of [['scout', 'medium', 9.2, 10.2], ['scout', 'fast', 9.6, 10.6], ['saltmarsh', 'fast', 10, 11], ['heron', 'medium', 8.7, 9.6], ['scout', 'slow', 8.6, 9.6]]) { const v = stimp(mk(c, sp)); ok(v > a && v < b, `${c} ${sp} green stimp ${v.toFixed(1)} (${a}-${b})`); }
+  ok(stimp(mk('saltmarsh', 'medium')) > stimp(mk('scout', 'medium')) && stimp(mk('heron', 'medium')) < stimp(mk('scout', 'medium')), 'Saltmarsh rolls a touch quicker, Heron a touch slower');
+  for (const d of [1, 3, 6, 12, 25]) { const pm = RU.puttMax(d), r = S.shoot(mk('scout', 'medium'), [0, 0], 0, 'P', Math.sqrt(d / pm), 0, 0, [0, 0], { calm: true, puttMax: pm }); ok(Math.abs(r.end[1] - d) < .03 * d + .05, `drag guide: p^2 x puttMax still rolls ${d} m (${r.end[1].toFixed(2)})`); }
+  ok(RU.puttMax(25) >= 25, 'the full drag still reaches 25 m');
+  { const r = S.shoot(mk('scout', 'medium'), [0, 0], 0, 'P', Math.sqrt(6 / 16), 0, 0, [0, 0], { calm: true, puttMax: 16 }), T = r.trace, tt = T[T.length - 1][3], e = T[T.length - 1][1], k = T.find(p => p[1] > e - .3), dt = tt - k[3]; ok(dt < .9, `a 6 m putt dies, no glide: its last 30 cm take ${dt.toFixed(2)} s (constant friction: ~1.05 s)`); }
+  { const side = S.shoot(mk('scout', 'medium', [.02, 0]), [0, 0], 0, 'P', Math.sqrt(6 / 16), 0, 0, [0, 0], { calm: true, puttMax: 16 }).end, down = S.shoot(mk('scout', 'medium', [0, -.03]), [0, 0], 0, 'P', Math.sqrt(6 / 16), 0, 0, [0, 0], { calm: true, puttMax: 16 }).end;
+    ok(side[0] < -.3 && down[1] < 6 * 2.2, `slopes still break (${side[0].toFixed(2)} m on 2%) but don't run away (6 m downhill 3% -> ${down[1].toFixed(1)} m)`); }
+  for (const s of HO.SPECS) { const H = HO.hole(s.id), mu = S.greenMu(H), c = H.cup; let mx = 0; for (let a = 0; a < 16; a++) for (const r of [0, .5, 1, 1.5]) mx = Math.max(mx, Math.hypot(...H.grad(c[0] + r * Math.cos(a * .39), c[1] + r * Math.sin(a * .39))));
+    ok(mx * .9 < mu * 1.2, `${s.id}: the pin area holds a ball (slope ${(mx * 100).toFixed(1)}% under ${(mu * 1.2 / .9 * 100).toFixed(1)}%)`); }
+  for (const [c, p, lo, hi] of [['LW', .3, 1, 7], ['SW', .3, 2, 9], ['PW', .25, 5, 16], ['LW', .6, -1, 4]]) { const r = S.shoot(mk('scout', 'medium'), [0, 0], 0, c, p, 0, 0, [0, 0], { calm: true, lie: 'fairway' }), rel = r.end[1] - r.carry; ok(rel > lo && rel < hi, `${c} pitch of ${r.carry.toFixed(0)} m releases ${rel.toFixed(1)} m (no skating)`); } });
+T('v5d greens: contours, named pins, seeded daily pins, replay', () => { const S = require('./sim.js'), HO = require('./holes.js'), RU = require('./rules.js');
+  for (const s of HO.SPECS) { const H = HO.hole(s.id), P = H.pinList(); ok(P && P.length >= 3 && P.length <= 4, `${s.id}: ${P && P.length} named pins`);
+    for (const p of P) { const Hp = HO.hole(s.id + '@' + p.k); let mx = 0; for (let a = 0; a < 16; a++) for (const r of [0, .5, 1, 1.5]) mx = Math.max(mx, Math.hypot(...Hp.grad(p.c[0] + r * Math.cos(a * .39), p.c[1] + r * Math.sin(a * .39))));
+      ok(mx <= .03 && Hp.surf(...p.c) === 'green' && Hp.cup[0] === p.c[0] && Hp.par === s.par, `${s.id}@${p.k} ${p.name}: on the green, ${(mx * 100).toFixed(1)}% max slope`); } }
+  const r1 = RU.round('2026-11-02'), r2 = RU.round('2026-11-02'); ok(JSON.stringify(r1.holes) === JSON.stringify(r2.holes) && r1.holes.every(id => /@[FMBT]$/.test(id)), 'Daily pins are seeded by the day: ' + r1.holes.join(' '));
+  const seen = new Set(); for (let d = 1; d <= 28; d++) RU.round('2026-11-' + String(d).padStart(2, '0')).holes.forEach(id => seen.add(id.split('@')[1])); ok(seen.size === 4, 'a month of Dailies uses every pin position');
+  { const id = r1.holes[0], st = RU.start(id), H = HO.hole(id); ok(H.id === id && H.pin && H.pin.name, `pinned hole carries its pin (${H.pin && H.pin.name})`); } });
+T('touch consistency: noisy 60 / 120 Hz streams', () => { const SW = require('./swing.js'), TS = require('./touch-sim.js'), S = require('./sim.js'), full = 390 * .42;
+  // the same intended flick or push, delivered as a phone would (position noise, timing jitter, spikes, three different ways of ending
+  // the stroke), must give nearly the same distance every time, at 60 and 120 Hz, with and without coalesced events
+  const flat = surf => ({ h: () => 0, surf: () => surf, treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [0, 1e6], green: { speed: 'normal' } });
+  const dist = (club, p) => { const e = S.shoot(flat(club === 'P' ? 'green' : 'fairway'), [0, 0], 0, club, p / 1000, 0, 0, [0, 0], { puttMax: 12 }).end; return Math.hypot(e[0], e[1]); };
+  const vF = club => SW.speedFor(club === 'P' ? 'push' : 'flick', full, club, 1);
+  for (const [kind, club] of [['flick', 'LW'], ['flick', 'PW'], ['push', 'P']]) for (const hz of [60, 120]) for (const mode of ['fixed', 'raw']) for (const s of [.3, .6, .9]) {
+    const d = []; for (let i = 1; i <= 120; i++) { const f = SW.features(TS.sim(kind, s, hz, i, mode, vF(club)), kind, full, club); d.push(f.err ? 0 : dist(club, f.p)); }
+    const m = d.reduce((a, b) => a + b) / d.length, cv = Math.sqrt(d.reduce((a, b) => a + (b - m) ** 2, 0) / d.length) / m, far = d.filter(x => Math.abs(x - m) > m * .3).length;
+    const lim = .07; // v4: 7% or less everywhere, even with no coalesced events // 'raw' = a browser with no coalesced events: one sample per frame
+    ok(cv < lim && far <= (mode === 'fixed' ? 2 : 6), `${club} ${hz} Hz ${mode} s=${s}: distance spread cv ${(cv * 100).toFixed(1)}% (want < ${lim * 100}%), ${far} of 120 off by > 30% ` + m.toFixed(1)); }
+  // no cliff: from the gentlest flick or push to full, the median output climbs smoothly and never jumps
+  for (const [kind, club] of [['flick', 'LW'], ['push', 'P']]) { let last = 0, maxJump = 0, mono = true;
+    for (let s = .04; s <= 1.0001; s += .04) { const ps = []; for (let i = 1; i <= 41; i++) { const f = SW.features(TS.sim(kind, s, 120, i, 'fixed', vF(club)), kind, full, club); ps.push(f.err ? 0 : f.p); }
+      const med = ps.sort((a, b) => a - b)[20]; if (med < last) mono = false; if (last || kind !== 'push') maxJump = Math.max(maxJump, med - last); last = med; } // v4: the push curve (p ~ v^.75) starts at a ~9 cm tap, so 0 -> the gentlest tap is not a cliff
+    ok(mono && maxJump < 90, `${club}: tap to full power is smooth and monotonic (biggest step ${maxJump})`); }
+  ok(SW.features(TS.sim('flick', .06, 60, 3, 'fixed', vF('LW')), 'flick', full, 'LW').p >= 6, 'a gentle chip flick still plays (not refused as too slow)');
+  ok(SW.features(TS.sim('push', .06, 60, 3, 'fixed', vF('P')), 'push', full, 'P').p >= 6, 'a tiny tap putt still plays'); });
+T('club sets: bounded mods, starter is the baseline, the set id replays', () => {
+  for (const id in SIM.SETS) { const m = SIM.modsFor(id); for (const k in SIM.MOD_BOUNDS) ok(m[k] >= SIM.MOD_BOUNDS[k][0] && m[k] <= SIM.MOD_BOUNDS[k][1], `${id}.${k} in bounds`); const L = SIM.SETS[id].look; ok(L && L.wood && L.iron && L.wedge && L.putter && L.shaft && L.grip, `${id} has a full look`); }
+  ok(SIM.modsFor('nope').dist === 0 && SIM.setOf('nope') === 'starter', 'an unknown set falls back to starter');
+  const sk = { path: 4, q: .7, sx: 0, sy: 0 }, A = SIM.strike(SIM.CLUBS[6], .9, -3, 0, 'fairway', sk, 1234, false, ''), B = SIM.strike(SIM.CLUBS[6], .9, -3, 0, 'fairway', sk, 1234, false, '', SIM.modsFor('starter'));
+  ok(JSON.stringify(A) === JSON.stringify(B), 'starter mods = the old strike, bit for bit');
+  const G = SIM.strike(SIM.CLUBS[0], 1, 0, 0, 'tee', null, 7, true, '', SIM.modsFor('gold-forged')), S0 = SIM.strike(SIM.CLUBS[0], 1, 0, 0, 'tee', null, 7, true, '');
+  ok(G.v / S0.v > 1.025 && G.v / S0.v <= 1.0301, `distance bonus is 3% at most (${(G.v / S0.v).toFixed(4)})`);
+  let dF = 0, dT = 0; for (let i = 0; i < 300; i++) { const a = SIM.strike(SIM.CLUBS[6], .9, 0, 0, 'fairway', { path: 0, q: .6 }, i * 7.1, false, '', SIM.modsFor('gold-forged')), b = SIM.strike(SIM.CLUBS[6], .9, 0, 0, 'fairway', { path: 0, q: .6 }, i * 7.1, false, '', SIM.modsFor('tour-blade')); dF += Math.abs(a.ix); dT += Math.abs(b.ix); }
+  ok(dF < dT, `forgiving set strikes nearer the sweet spot (${(dF / 300).toFixed(1)} vs ${(dT / 300).toFixed(1)} mm)`);
+  const toe = SIM.strike(SIM.CLUBS[0], 1, 0, 0, 'tee', { path: 0, q: 1, fight: 2 }, 3, false, '');
+  ok(toe.ix > 0 && toe.tilt > 0, 'driver toe strike: gear effect gives a draw axis');
+  const h = HO.hole(RU.round('2026-10-26', 'daily').holes[0]), st = RU.start(h.id), e = { tick: 0, hole: 1, type: 'stroke', a: 0, p: 900, sx: 0, sy: 0, club: '7i', ms: 900, c: 'swing', path: 3, wob: 30 };
+  const r0 = RU.stroke(RU.round('2026-10-26', 'daily'), h.id, st, e).last, r1 = RU.stroke(RU.round('2026-10-26', 'daily'), h.id, st, { ...e, set: 'gold-forged' }).last;
+  ok(r1.launch.v > r0.launch.v, 'the logged set id changes the stroke (gold: faster ball)');
+  const pk = RU.unpack(RU.pack({ key: 'k', mode: 'daily', inputs: [{ ...e, set: 'tour-blade' }, e] })); ok(pk.inputs[0].set === 'tour-blade' && pk.inputs[1].set == null, 'pack/unpack keeps the set id');
+  ok(REP.shape([{ ...e, set: 'bogus' }], 3) === 'a stroke has an unknown club set' && REP.shape([{ ...e, set: 'tour-blade' }], 3) === null, 'server checks the set id'); });
+console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -6,7 +6,7 @@ const Core = require('../../core/mm-studios-core.js');
 const Games = require('../../core/games.js');
 const words = require('./words.js');
 // replay checks: a game listed here has its ranked dailies re-run from the input log (PLATFORM.md section 4)
-const REPLAY = { smash: require('./replay/smash.js'), sixes: require('./replay/sixes.js') };
+const REPLAY = { smash: require('./replay/smash.js'), sixes: require('./replay/sixes.js'), swing: require('./replay/swing.js') };
 
 const ABANDON_MIN = 30, GRACE_MIN = 15, MAX_INPUT_BYTES = 512 * 1024, MAX_CLUBS = 10, MAX_MEMBERS = 200, BOARD_TOP = 100;
 // open clubs (CLUBS.md): the top ten on a club board, and the joins one player may make in 24 hours
