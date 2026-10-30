@@ -9,13 +9,14 @@
 //   - the result screen says "3rd in r/Cricket today" for a verified result;
 //   - the hub opens its board on the club of the link;
 //   - no screen scrolls sideways on a phone, and the console has no errors.
-// node tools/clubs_ui.test.mjs [--shots <dir>]      (TEST_DATABASE_URL overrides postgres://localhost/mmstudios_uitest)
+// node tools/clubs_ui.test.mjs [--shots <dir>]      (a database of its own for each run, tools/testdb.js; TEST_DATABASE_URL overrides)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, openPage, sleep } from './smoke.mjs';
 
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://localhost/mmstudios_uitest';
+const TDB = createRequire(import.meta.url)('./testdb.js')('mmstudios_uitest'); // a database of its own for this run (TEST_DATABASE_URL overrides)
+await TDB.ready;
 const require = createRequire(import.meta.url), M = require('../core/mm-studios-core.js'), db = require('../api/_lib/db.js'), { server } = require('../dev.js');
 const argv = process.argv.slice(2), SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null;
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
@@ -163,5 +164,5 @@ try {
     await P.close();
   }
 } catch (e) { fails++; console.log('FAIL ' + e.message); }
-finally { cdp.close(); kill(); srv.close(); await db.end(); }
+finally { cdp.close(); kill(); srv.close(); await db.end(); await TDB.drop(); }
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

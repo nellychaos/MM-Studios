@@ -1,7 +1,8 @@
 // node api/social-test.js: challenge links, friend leagues and the share card (SOCIAL.md), end to end on a real Postgres
-// (mmstudios_test; TEST_DATABASE_URL overrides). Every run starts from empty tables. Practice replies are real Daily Tiebreaks and
-// Sixes innings with their input logs, so the replay check runs on them as it does on a ranked go.
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://localhost/mmstudios_test';
+// (a database of its own for each run, tools/testdb.js; TEST_DATABASE_URL overrides). Every run starts from empty tables.
+// Practice replies are real Daily Tiebreaks and Sixes innings with their input logs, so the replay check runs on them as it does
+// on a ranked go.
+const TDB = require('../tools/testdb.js')('mmstudios_test'); // a database of its own for this run (TEST_DATABASE_URL overrides)
 const M = require('../core/mm-studios-core.js');
 const Games = require('../core/games.js');
 const db = require('./_lib/db.js');
@@ -21,6 +22,7 @@ const sixesInnings = key => { const day = Object.assign({}, Games.today('sixes',
 const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h: b.readUInt32BE(20) });
 
 (async () => {
+  await TDB.ready;
   await db.query('select 1');
   await db.query('truncate players, attempts, clubs, club_members, friends, club_picks, club_joins, challenges, challenge_players, leagues, league_members cascade');
   const srv = server().listen(0); await new Promise(r => srv.once('listening', r));
@@ -164,8 +166,8 @@ const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h:
   const left = await db.one(`select (select count(*) from challenges where code = any($1))::int as c, (select count(*) from challenge_players where code = any($1))::int as p`, [[ch.code, och.code]]);
   ok(left.c === 0 && left.p === 0, "deleting the sender removes their challenges and the replies to them");
 
-  srv.close(); await db.end();
+  srv.close(); await db.end(); await TDB.drop();
   console.log(`\n${pass} passed, ${fail} failed (social: challenges, leagues, cards)`);
   process.exitCode = fail ? 1 : 0;
   function rec2(a, b) { const log = []; for (let i = 0; i < b; i++) log.push(1); for (let i = 0; i < a; i++) log.push(0); return { key: lastMon, won: a > b, score: [a, b], log, helper: 'Off', stats: { errors: 2 } }; }
-})().catch(async e => { console.error(e); process.exitCode = 1; await db.end(); process.exit(1); });
+})().catch(async e => { console.error(e); process.exitCode = 1; await db.end().catch(() => {}); await TDB.drop().catch(() => {}); process.exit(1); });

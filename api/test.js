@@ -1,6 +1,6 @@
-// node api/test.js: the client core against the real API and a real Postgres (mmstudios_test), end to end.
-// TEST_DATABASE_URL overrides the database. Every run starts from empty tables.
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://localhost/mmstudios_test';
+// node api/test.js: the client core against the real API and a real Postgres (a database of its own for each run,
+// tools/testdb.js), end to end. TEST_DATABASE_URL overrides the database. Every run starts from empty tables.
+const TDB = require('../tools/testdb.js')('mmstudios_test'); // a database of its own for this run (TEST_DATABASE_URL overrides)
 process.env.ALLOWED_ORIGINS = 'https://scout-sixes.vercel.app';
 const M = require('../core/mm-studios-core.js');
 const db = require('./_lib/db.js');
@@ -12,6 +12,7 @@ const T = M.dateKey(), Y = M.prevKey(T);
 const throwsWith = async (fn, status) => { try { await fn(); return false; } catch (e) { return e.status === status; } };
 
 (async () => {
+  await TDB.ready;
   await db.query('select 1'); // creates the schema
   await db.query('truncate players, attempts, clubs, club_members, friends, club_picks, club_joins cascade');
   await db.query('truncate feedback, error_reports, report_limits'); // migration 004 (core/TELEMETRY.md)
@@ -291,7 +292,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   ok(pre.status === 204 && pre.headers.get('access-control-allow-origin') === 'https://scout-sixes.vercel.app', 'CORS allows the listed Sixes origin');
   const pre2 = await fetch(base + '/health', { method: 'OPTIONS', headers: { origin: 'https://evil.example' } }); ok(!pre2.headers.get('access-control-allow-origin'), 'CORS refuses other origins');
 
-  srv.close(); await db.end();
+  srv.close(); await db.end(); await TDB.drop();
   console.log(`\n${pass} passed, ${fail} failed (API, core ${M.VERSION})`);
   process.exitCode = fail ? 1 : 0;
-})().catch(async e => { console.error(e); process.exitCode = 1; await db.end(); process.exit(1); });
+})().catch(async e => { console.error(e); process.exitCode = 1; await db.end().catch(() => {}); await TDB.drop().catch(() => {}); process.exit(1); });

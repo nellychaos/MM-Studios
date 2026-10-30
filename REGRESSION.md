@@ -12,6 +12,8 @@ npm run gate
 - Each tool starts its own headless Chrome and static server on free ports and stops them at the end. Only one Chrome runs at a time.
 - The `site` step builds the committed `HEAD`, so commit before you run the gate. The other steps read the checkout.
 - Logs go to `<tmp>/mms-gate-<id>/<step>.log`. The summary gives the path.
+- Before the first step, the gate checks that `node_modules` has every package of `package.json` at its declared version. If one is missing or different, it stops with the list and asks for `npm ci`.
+- Each run of the API tests (`api/test.js`, `api/social-test.js`) and of the browser tests against the API (`tools/clubs_ui.test.mjs`, `consistency_ui`, `social_ui`) makes its own local database, named `mmstudios_test_<pid>_<time>` or `mmstudios_uitest_<pid>_<time>`, and drops it at the end, also when the run fails or is stopped (`tools/testdb.js`). So sessions that test at the same time never empty each other's tables. `TEST_DATABASE_URL` still overrides: that database is used as it is and never dropped.
 - `npm run gate -- --only checks,baselines` runs some steps. `npm run gate -- --skip perf` leaves a step out. Do not skip a step before a deploy.
 
 | Step | What it runs |
