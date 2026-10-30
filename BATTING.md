@@ -372,6 +372,30 @@ So at Hints the ball comes off the bat harder (fewer weak contacts: the feet are
 
 Tests run (only those that touch batting, contact and replay, as asked): `batting.test.js` ALL PASS; `test.js` (model 1) ALL PASS; `react.test.js` (model 1) ALL PASS; `src/tutorial.test.js` ALL PASS; `api/replay-test.js` 47 passed; `tools/difficulty/check.js` 20 curves pass; `tools/mechanics/sixes/actors.mjs --check` PASS; `tools/regress/checks.mjs --only sixes-guide,sixes-cast` (the fielder, umpire and bowler locks; no UI over the bowler) all passed; `tools/mechanics/sixes/camcheck.mjs --check --real` PASS; `placement.test.mjs` ALL PASS; `tools/regress/fuzz.mjs` all passed after its Sixes cases learned to play the v32 batting (an intent once the batter has read the ball, the swing at the sim's ideal tick plus the case's error); before that the model 1 timing gave no sixes in the power cases. One case before that change (sixes:bridgetown:machine:824166824) flagged a lofted drive that came down to 2.5 cm above the grass at the rope and scored a SIX: the sim is right (it did not bounce); the tool counts a ball within 3 cm of the grass as touched.
 
+### On the strokes-2 clips (2026-10-30, after the rebase on main e3d2a8d)
+
+The branch has `strokes-2` merged in (a673201: the Scout model session's re-authored strokes and the rig's body guard) and the bat paths baked again from those clips (1a49dfe). What changed and why:
+
+- **The packed clips are stale on strokes-2.** It updated `scout_clips_cricket.glb` and `scout_anims.json` but not `scout_clips_cricket.mo.glb`, the packed file the game loads first; `node tools/clips_pack.mjs` fails on that branch ("the clips differ from the raw file (pack it again)"). With the old packed clips and the new meta the drawn bat is off its contact points. `batpaths.js` is baked from the raw strokes-2 clips (`bake.mjs --raw-clips`), and the lab measured with them (`lab.mjs --raw-clips`). The clips must be packed again (`node tools/clips_pack.mjs --pack`, which runs `npx gltfpack`; not run here) before the release, and the bake checked against the packed file.
+- **The sweet spot.** With the strokes-2 model the bat mesh's middle sits 0.17 m from the runtime's sweet spot (`rt.sweetSpot('bat')`, the point the contact warp and the clips' contact points use). The bake now reads the runtime's sweet spot, so the sim's bat is where the warp puts the drawn one.
+- **The body guard.** The rig drops the part of a warp that pulls the paws toward the spine; the sim's hands do the same.
+- **Into the pitch.** A stroke is not hit more than 6 degrees down (a square drive left at -20 degrees and 25 m/s down, bounced and cleared the rope).
+- **Tuning** on the new clips: the read error 0.03 m across and 0.06 m in height, the edge band 1.2 cm, Off reads less of the seam and has the full read error, so Off stays harder than Light.
+
+The lab on the strokes-2 clips (raw), median player, 360 balls a gesture:
+
+| | Lift (C1) | Flick |
+|---|---|---|
+| Finger to the drawn bat moving fast, median (60 / 120 Hz) | 6 / 3 ms | 35 / 28 ms |
+| Drawn downswing, median (60 / 120 Hz) | 183 / 192 ms | 183 / 192 ms |
+| Drawn sweet spot to the ball on the contact frame, median / p90 | 0.04 / 0.15 m | 0.05 / 0.17 m |
+| Drawn sweet spot to the sim's on the contact frame, median / p90 | 0.026 / 0.121 m | 0.041 / 0.152 m |
+| Drawn to the sim's sweet spot over every swing frame, median | 0.016 m | 0.018 m |
+
+The shot reach on the strokes-2 clips (1,000 balls a line): fresh player at Coach bat on ball 85 %, middled 80 %; first go at Coach 91 %, 87 %; first go at Hints 73 %, 54 %; median at Hints 91 %, 73 %, edged 7.5 %; median at Off 66 %, 29 %, edged 19 %; expert at Off 85 %, 48 %, edged 24 % (above the 8 to 15 % target: Off now reads less of the seam, which is what keeps it harder than Light in SX9; a playtest should set this).
+
+Tests on the strokes-2 clips: `batting.test.js`, `test.js`, `react.test.js`, `src/tutorial.test.js` all pass; `tools/difficulty/check.js` all 20 curves pass (SX7 0.11, SX9 0.11 against 0.10 and 0.08); `api/replay-test.js` 47 passed; `tools/regress/fuzz.mjs` all passed; `checks.mjs --only sixes-guide,sixes-cast` all passed; `camcheck.mjs --check --real` PASS. `actors.mjs --check` passed two runs of three; the third failed on the fielders (22 jumps, 192 frames moving on a standing clip; the demo innings is not deterministic): fielding-feel's area, reported, not changed.
+
 Not done, for the next pass:
 
 - The first match and the Nets lessons teach model 1 (footwork pad and drag) and run on it. They need new steps for slide, then lift.
