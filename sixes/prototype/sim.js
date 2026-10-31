@@ -859,8 +859,10 @@
     const i = S.fielders.indexOf(F), relS = S.gather ? S.gather.releaseS : C.throwReleaseS;
     B0(S, F); S.field = { state: 'held', holder: i, gatherTick: S.tick, releaseTick: S.tick + Math.round(relS * C.hz), thrower: i, throws: (S.field ? S.field.throws : 0) };
     F.role = 'holder'; F.chase = false; S.gatherer = S.gatherer ?? F.n; S.field.byName = S.gatherer; S.field.at = [+F.x.toFixed(2), +F.y.toFixed(2)]; S.field.atStumps = null; S.field.breakAt = null;
-    const D = decideThrow(S, F, S.field.releaseTick), arrN = provisionalArrN(S, F, D, S.field.releaseTick - S.tick), rT = S.field.releaseTick;
-    S.throwPlan = { gatherTick: S.tick, releaseTick: rT, end: D.end, target: D.target, arriveTick: rT + (arrN[D.end] ?? Math.round(D.flightS * C.hz)), arriveBy: arrN.map(n => n == null ? null : rT + n), breakTick: null, kind: S.gather ? S.gather.kind : 'set', from: [+F.x.toFixed(2), +F.y.toFixed(2)], collector: D.collector, provisional: true };
+    // no run yet: a call would make him flick or attack it in (a quicker release), so the plan times that, the earliest likely release
+    const gk = S.gather && !R.going && (S.gather.kind === 'set' || S.gather.kind === 'barrier') ? gatherKind(S, F, i, 0, true) : null, rT = gk ? Math.min(S.field.releaseTick, S.tick + Math.round(gk.releaseS * C.hz)) : S.field.releaseTick;
+    const D = decideThrow(S, F, S.field.releaseTick), arrN = provisionalArrN(S, F, D, rT - S.tick);
+    S.throwPlan = { gatherTick: S.tick, releaseTick: S.field.releaseTick, end: D.end, target: D.target, arriveTick: rT + (arrN[D.end] ?? Math.round(D.flightS * C.hz)), arriveBy: arrN.map(n => n == null ? null : rT + n), breakTick: null, kind: S.gather ? S.gather.kind : 'set', from: [+F.x.toFixed(2), +F.y.toFixed(2)], collector: D.collector, provisional: true };
     R.gatherTick = S.tick; R.throwEnd = D.end; R.throwTick = S.throwPlan.arriveTick; R.throwFrom = S.throwPlan.from;
     if (!S.runPlan) S.runPlan = { throwEnd: D.end, throwT: +((S.throwPlan.arriveTick - S.tick) / C.hz).toFixed(2), gatherT: +tSince.toFixed(2), gatherTick: S.tick, fielder: F.n, gather: S.gather ? S.gather.kind : null, releaseS: relS, throwErr: D.TE.rec, backer: D.TE.backer, ...(D.TE.helper ? { helper: D.TE.helper } : {}), live: true };
     return null;
@@ -1130,8 +1132,8 @@
   // ground-fielding error chance at the moment of the stop
   // v31 the gather (FIELDING.md 2.4), from the ball's speed, his speed and offset, where he is and whether the batters are running:
   // each kind has its own gather -> release time (config gather), misfield factor and clip
-  function gatherKind(S, F, i, dd) {
-    const C = S.C, G = C.gather, B = S.ball, vb = Math.hypot(B.vx, B.vy), going = !!(S.run && S.run.going), near = Math.min(Math.hypot(F.x, F.y - C.stumpsY), Math.hypot(F.x, F.y + C.stumpsY));
+  function gatherKind(S, F, i, dd, ifGoing) { // ifGoing: the kind he would use with a run under way (the provisional plan's earliest release)
+    const C = S.C, G = C.gather, B = S.ball, vb = Math.hypot(B.vx, B.vy), going = ifGoing || !!(S.run && S.run.going), near = Math.min(Math.hypot(F.x, F.y - C.stumpsY), Math.hypot(F.x, F.y + C.stumpsY));
     const away = vb > 1 && (B.vx * (B.x - F.x) + B.vy * (B.y - F.y)) > 0, toward = (F.vx || 0) * (B.x - F.x) + (F.vy || 0) * (B.y - F.y) > 0 && (F.spd || 0) > 2;
     let kind = isKeeper(i) ? 'keeper' : Math.hypot(F.x, F.y) > C.boundaryR - 9 && away ? 'slide' : vb > 9 && (F.diveG || dd > C.reach * 0.95) ? 'dive' : away && vb > 1.5 ? 'turn'
       : going && toward && vb < G.attackBallV ? (near < G.flickM ? 'flick' : 'attack') : !going && vb > G.barrierBallV && (F.spd || 0) < 1.5 ? 'barrier' : 'set';

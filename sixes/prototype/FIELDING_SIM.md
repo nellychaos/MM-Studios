@@ -161,3 +161,7 @@ Fingerprint after the v19 retune: `433994a6d3b9231ce6d2f47a0a2714a1`.
   longest carry, not the lowest (it landed 15 m out and stopped short of the stumps).
 - Lock (test.js): over 435 gathers of six kinds, the provisional arrival at the end he throws to is never more than 2 ticks later than
   the throw (worst 0). Fingerprint now `86c68dfbb612eaee43a122ccd919d563` (the solver fixes change long throws).
+- With no run under way at the gather, the plan times the quicker gather a call would give (`gatherKind(..., ifGoing)`: a flick or an
+  attack, not a set or a barrier), the earliest likely release. Green-light run-outs (median batter, difficulty-3 `greenCalls`, a
+  throwaway merge on e21fd4e): Coach 33% to 9%, Hints 15% to 7% with this branch alone; 0% at both with three small changes to
+  running's `gatherAhead` and `runRead` (the look-ahead copies `S.bowler`, plays the call, and reads `arriveBy`). See the shared notes.
