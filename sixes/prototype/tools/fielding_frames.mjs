@@ -35,7 +35,7 @@ const JS = `(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), 
       if (run && S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); }
       await frame(); if (!S.hit) continue; if (tHit0 === null) tHit0 = performance.now();
       const P = FD.plan, tS = S.phase === 'done' ? (P ? P.finishTick / S.C.hz : S.tick / S.C.hz) + (window.__FIELD_POST || 0) : S.tick / S.C.hz, tv = tS - S.hit.tick / S.C.hz;
-      rec.push({ tv: +tv.toFixed(3), f: FD.team.map(f => [+f.group.position.x.toFixed(3), +f.group.position.y.toFixed(3), +f.heading.toFixed(4), f.pose ? f.pose._kind : null, f.pose && f.pose._speed != null ? +f.pose._speed.toFixed(2) : null, f.group.visible ? 1 : 0]) });
+      rec.push({ tv: +tv.toFixed(3), f: FD.team.map(f => [+f.group.position.x.toFixed(3), +f.group.position.y.toFixed(3), +f.heading.toFixed(4), f.pose ? f.pose._kind : null, f.pose && f.pose._speed != null ? +f.pose._speed.toFixed(2) : null, f.group.visible ? 1 : 0, f.rig ? f.rig.cur : null]), bw: (window.__bowlerDir && window.__bowlerDir.f && window.__bowlerDir.f.rig) ? window.__bowlerDir.f.rig.cur : null }); // [6] the rig's clip; bw the bowler's
       if (want.length && tv >= want[0] && P && P.actor > 0) { const C2 = window.__getC(), ts = C2.timeScale; C2.timeScale = 0; await frame(); await frame(); window.__shotReq = 'b' + b + '_t' + want[0].toFixed(1); while (window.__shotReq) await w(30); C2.timeScale = ts; shots.push(want.shift()); }
       if (S.phase === 'done' && tv > 4.5) break; }
     if (shots.length) strips++;
@@ -70,5 +70,6 @@ try {
   const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? +s[Math.floor(p * (s.length - 1))].toFixed(2) : null; };
   const sum = { balls: balls.length, hows: balls.map(b => b.how), runFrames: all.mov, bodyVsTravelDegP50: q(all.off, 0.5), p90: q(all.off, 0.9), sideStepShare: +(all.side / Math.max(1, all.mov)).toFixed(3), backwardShare: +(all.back / Math.max(1, all.mov)).toFixed(3),
     drawnTurnDegSP50: q(all.turn, 0.5), p95: q(all.turn, 0.95), drawnVmaxP50: q(all.vmax, 0.5), groundOverClipP50: q(all.slip, 0.5), groundOverClipP90: q(all.slip, 0.9) };
+  sum.clips = balls.reduce((a, B) => { for (const r of B.rec) { for (const f of r.f) if (f[6]) a[f[6]] = (a[f[6]] || 0) + 1; if (r.bw) a['bowler:' + r.bw] = (a['bowler:' + r.bw] || 0) + 1; } return a; }, {}); // every clip drawn, in frames
   writeFileSync(join(out, 'frames_summary.json'), JSON.stringify(sum, null, 1)); console.log(JSON.stringify(sum, null, 1));
 } finally { chrome.kill(); srv.close(); }

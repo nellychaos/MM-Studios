@@ -177,7 +177,10 @@ export function createBowler(scene, t3, blobFn) {
     // speed and heading, and he takes the throw there; blended in over 0.4 s from where the follow-through left him
     if (S.hit && S.bowler && (S.bowler.role === 'stumps' || (simB.S === S && simB.k > 0))) { if (simB.S !== S) { simB.S = S; simB.k = 0; }
       simB.k = Math.min(1, simB.k + dt / 0.4); const B = S.bowler, sp = B.spd || 0, P = t3(B.x, B.y, 0); pos = pos.clone().lerp(P, simB.k);
-      if (simB.k > 0.5) { heading = sp > 0.3 ? -B.h : -Math.PI / 2; pose = Object.assign({}, fr.pose, sp > 0.3 ? { _kind: 'run', _speed: sp } : { _kind: 'stand' }); } }
+      if (simB.k > 0.5) { heading = sp > 0.3 ? -B.h : -Math.PI / 2; pose = Object.assign({}, fr.pose, sp > 0.3 ? { _kind: 'run', _speed: sp } : { _kind: 'stand' }); }
+      // v33 he takes a throw at his stumps and breaks the wicket (bowler_take_break, its take event 0.3 s on the sim's take tick)
+      const TP = S.throwPlan; if (TP && TP.collector === 'bowler' && TP.takeTick != null && S.tick >= TP.takeTick - Math.round(0.3 * C.hz)) { if (simB.take !== TP.takeTick) { simB.take = TP.takeTick; simB.takeVt = vt - (S.tick - TP.takeTick) / C.hz; }
+        const tt = 0.3 + (vt - simB.takeVt); if (tt < 1.2) pose = Object.assign({}, fr.pose, { _kind: 'bowlerTakeBreak', _t: tt, _side: (TP.takeAt ? TP.takeAt[0] : 0) >= B.x ? -1 : 1 }); } }
     applyFielderPose(f, pose, pos, heading, dt, { lift: f.rig ? leap : fr.lift, lookAt: t3(0, C.stumpsY, 0.8), time: tr, release: t3(0.6, C.releaseY, rel) });
     if (f.rig && act) wristTell(f.rig, act, S, tc, rate);
     // release alignment: pull the bowling hand onto the sim's release point around tr = 0 (bell, +-0.18 s)
