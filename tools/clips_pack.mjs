@@ -55,6 +55,11 @@ async function check(rel, meta) {
   const rb = fs.readFileSync(raw), mb = fs.readFileSync(mo), [A, B] = await Promise.all([parse(rb), parse(mb)]);
   r.rawKB = Math.round(rb.length / 1024); r.packedKB = Math.round(mb.length / 1024);
   const zlib = await import('node:zlib'); r.rawGzKB = Math.round(zlib.gzipSync(rb, { level: 6 }).length / 1024); r.packedGzKB = Math.round(zlib.gzipSync(mb, { level: 6 }).length / 1024);
+  // the games set each clip's length from scout_anims.json (frames / fps): the packed file keeps a clip with no motion as one key
+  // per track, so its own length is 1/30 s. The raw file must already match that rule
+  const fps = (meta && meta.fps) || 30, frames = n => meta && meta.clips[n] && meta.clips[n].frames;
+  for (const a of A.animations) if (frames(a.name) && Math.abs(a.duration - frames(a.name) / fps) > 1e-3) bad(`${a.name}: raw length ${a.duration} is not ${frames(a.name)} frames`);
+  for (const a of B.animations) if (frames(a.name) && a.duration < frames(a.name) / fps - 1e-3) a.duration = frames(a.name) / fps; // as rig.js: only ever longer
   const ext = json(mb).extensionsUsed || []; if (!ext.includes('EXT_meshopt_compression')) bad('the packed file is not meshopt-compressed');
   const names = c => c.animations.map(a => a.name).sort().join(',');
   if (names(A) !== names(B)) { bad('the clips differ from the raw file (pack it again)'); return r; }
