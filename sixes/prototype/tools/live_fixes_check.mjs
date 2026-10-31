@@ -12,7 +12,8 @@
 //             The measure (Nelson 2026-10-31, the live throw): a shy passes when the drawn ball is taken in a keeper's or bowler's paw
 //             (within 0.3 m of the paw, as freeze's "in a player's hand") at the stumps (within 1.6 m across and 2.2 m along of either
 //             set), which includes a bowler's-end take just in front of the line. A ball not taken must still reach the stumps line
-//             (within 0.3 m of the shy's target) and run on at least 0.5 m in the next 0.4 s.
+//             (within 0.3 m of the shy's target) and run on at least 0.5 m in the next 0.4 s. The live throw flies during the ball, so the
+//             drawn ball is watched from the sim's first release to 5 s after the dead ball (2026-10-31).
 //   edges     (2026-10-25) a nick: the 'edge' cue at contact; a close fielder it passes uncaught reacts (hands on head); the appeal only
 //             when it is caught
 //   freeze    (2026-10-26) after every kind of ball (leave, block, drive, run called) the drawn ball never sits still near either set of
@@ -124,18 +125,21 @@ const CHECKS = {
     for (let b = 0; b < 36 && (shies < 5 || !hits); b++) { const [ax, ay] = gaps[b % gaps.length]; for (let i = 0; i < 4000 && !(G.S.phase === 'runup' && G.S.tick > 5); i++) await w(5);
       const S = G.S; send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax, ay, speed: 0.6 });
       const tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.6, S.bat.kit) * S.C.hz) : S.releaseTick + 100; let called = false;
-      const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); }
+      const fr = [], hv = new (window.__r3scene.position.constructor)(), BWR = window.__bowlerDir && window.__bowlerDir.f && window.__bowlerDir.f.rig; let relT = null, A1 = null; /* the bowler's rig is built as a 'fielder'; A1: the shy's target at its release (after a miss the plan re-plans the next throw) */
+      const paws = () => { const out = []; for (const R of window.__rigs || []) { const k = R === BWR ? 'bowler' : R.kind; if (k === 'keeper' || k === 'bowler') for (const n of ['handR', 'handL']) { const b = R.bones && R.bones[n]; if (b) { b.getWorldPosition(hv); out.push([hv.x, -hv.y, hv.z, k]); } } } return out; };
+      const snap = () => { const bx = BM.position.x, by = -BM.position.y, bz = BM.position.z; let tk = null; if (Math.abs(bx) < 1.6 && Math.abs(Math.abs(by) - S.C.stumpsY) < 2.2) { const h = paws().find(q => Math.hypot(q[0] - bx, q[1] - by, q[2] - bz) < 0.3); if (h) tk = h[3]; } fr.push([performance.now(), bx, by, tk]); }; // in a keeper's or bowler's paw at the stumps
+      const tB = performance.now(); while (G.S === S && S.phase !== 'done' && performance.now() - tB < 20000) { if (!S.bat.swing && S.tick >= tSw - 3) send({ type: 'swing', ax, ay, speed: 0.6 }); if (S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); } await frame(); if (relT === null && S.field && S.field.throws > 0) { relT = fr.length; A1 = FD.plan && FD.plan.throwTo ? [FD.plan.throwTo[0], FD.plan.throwTo[1]] : null; } if (relT !== null) snap(); }
       { const k = S.result.how.split(' (')[0] + (FD.plan && FD.plan.shy ? ' shy' : ''); hows[k] = (hows[k] || 0) + 1; }
-      const P = FD.plan; if (P && P.shy && P.throwTo && !(P.actor === 0 && P.throwTo[1] > 0)) { shies++; /* the keeper at his own end breaks the wicket with the ball in his gloves: no throw */ const A = [P.throwTo[0], P.throwTo[1]], t0 = performance.now(); let tA = null, after = null, bail = 0;
-        const bails = ST.bodies.filter(x => x.kind === 'bail'), hv = new (window.__r3scene.position.constructor)(); let taken = null;
-        const BWR = window.__bowlerDir && window.__bowlerDir.f && window.__bowlerDir.f.rig; /* the bowler's rig is built as a 'fielder' */ const paws = () => { const out = []; for (const R of window.__rigs || []) { const k = R === BWR ? 'bowler' : R.kind; if (k === 'keeper' || k === 'bowler') for (const n of ['handR', 'handL']) { const b = R.bones && R.bones[n]; if (b) { b.getWorldPosition(hv); out.push([hv.x, -hv.y, hv.z, k]); } } } return out; };
+      const P = FD.plan; if (P && P.shy && P.throwTo && !(P.actor === 0 && P.throwTo[1] > 0)) { shies++; /* the keeper at his own end breaks the wicket with the ball in his gloves: no throw */ const A = A1 || [P.throwTo[0], P.throwTo[1]], t0 = performance.now(); let tA = null, after = null, bail = 0;
+        const bails = ST.bodies.filter(x => x.kind === 'bail'); let taken = null;
+        // the live throw is in flight during the ball: the drawn ball from the sim's release (fr), then 5 s more after the dead ball
+        while (performance.now() - t0 < 5000) { snap(); for (const q of bails) bail = Math.max(bail, Math.hypot(q.p.x - q.rest.p.x, q.p.y - q.rest.p.y, q.p.z - q.rest.p.z)); await frame(); }
         let px = null, py = null, dMin = 1e9; // the ball's path between two frames (a slow phone frame can carry it a metre or two past the line)
-        while (performance.now() - t0 < 5000) { const bx = BM.position.x, by = -BM.position.y;
+        for (const [tm, bx, by, tk] of fr) { if (tk && !taken) taken = tk;
           if (tA === null) { const sx = px === null ? bx : px, sy = py === null ? by : py, dx = bx - sx, dy = by - sy, L2 = dx * dx + dy * dy, u = L2 > 1e-9 ? Math.max(0, Math.min(1, ((A[0] - sx) * dx + (A[1] - sy) * dy) / L2)) : 0;
-            const dd = Math.hypot(sx + dx * u - A[0], sy + dy * u - A[1]); dMin = Math.min(dMin, dd); if (dd < 0.3) tA = performance.now(); } px = bx; py = by;
-          if (tA !== null && after === null && performance.now() - tA > 400) after = Math.hypot(bx - A[0], by - A[1]);
-          if (!taken && Math.abs(bx) < 1.6 && Math.abs(Math.abs(by) - S.C.stumpsY) < 2.2) { const bz = BM.position.z, h = paws().find(q => Math.hypot(q[0] - bx, q[1] - by, q[2] - bz) < 0.3); if (h) taken = h[3]; } // in a keeper's or bowler's paw at the stumps
-          for (const q of bails) bail = Math.max(bail, Math.hypot(q.p.x - q.rest.p.x, q.p.y - q.rest.p.y, q.p.z - q.rest.p.z)); await frame(); }
+            const dd = Math.hypot(sx + dx * u - A[0], sy + dy * u - A[1]); dMin = Math.min(dMin, dd); if (dd < 0.3) tA = tm; } px = bx; py = by;
+          if (tA !== null && after === null && tm - tA > 400) after = Math.hypot(bx - A[0], by - A[1]); }
+        if (tA !== null && after === null) { const q = fr[fr.length - 1]; after = Math.hypot(q[1] - A[0], q[2] - A[1]); } // reached the line on the last frames
         const how = S.result.how.split(' (')[0]; seen.push(how + (P.hit ? ' hit' : '') + ' ' + (taken ? 'taken by the ' + taken : after === null ? 'never at the stumps' : after.toFixed(1) + ' m on'));
         if (taken) { /* taken in a keeper's or bowler's paw at the stumps: the rule holds */ } else if (tA === null) fail('shy ' + shies + ' (' + how + '): the ball never reached the stumps line (closest ' + dMin.toFixed(2) + ' m to ' + A.map(v => v.toFixed(1)) + ', ended at ' + [BM.position.x, -BM.position.y].map(v => v.toFixed(1)) + ')'); else if (after < 0.5) fail('shy ' + shies + ' (' + how + '): the ball stopped at the stumps (' + after.toFixed(2) + ' m on after 0.4 s)');
         if (P.hit && A[1] > 0) { hits++; if (bail < 0.3) fail('a direct hit at the striker end left the bails on'); } }

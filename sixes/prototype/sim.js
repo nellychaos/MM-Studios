@@ -718,6 +718,11 @@
   function provisionalArrN(S, F, D, holdTicks) { const C = S.C, H = { ...F }, dt = 1 / C.hz;
     for (let k = 0; k < holdTicks; k++) { if (H.wait > 0) H.wait -= dt; else bodyStep(C, H, H.x, H.y, 0, null, dt); }
     return [0, 1].map(e => aimThrow(S, H, { ...D, end: e, target: 'stumps' }, false, H.x, H.y).arrN); }
+  // the wicket is put down with the ball in the hand at the stumps: the holder within breakReachM of them (Nelson 2026-10-31: no run-out
+  // from metres away). A take or a stretch stop off the line: he carries the ball to the stumps first
+  function atBails(S, H, end) { const ey = end === 0 ? S.C.stumpsY : -S.C.stumpsY; return Math.hypot(H.x - 0.1, H.y - ey) <= ((S.C.throwing || {}).breakReachM ?? 1.2); }
+  function toBails(S, H, end) { const ey = end === 0 ? S.C.stumpsY : -S.C.stumpsY, dx = H.x - 0.1, dy = H.y - ey, d = Math.hypot(dx, dy); if (d <= 0.6) return;
+    H.role = 'stumps'; H.wait = 0; H.tx = 0.1 + dx / d * 0.6; H.ty = ey + dy / d * 0.6; }
   // the ball sits in the holder's hands (sim: at his position, 1 m up)
   function B0(S, F) { const B = S.ball; B.x = F.x; B.y = F.y; B.z = 1.0; B.vx = 0; B.vy = 0; B.vz = 0; B.bounced = true; }
   // running's API (RUNNING.md section 7) through stubs until it lands: the merge deletes the stubs (typeof keeps an undeclared name safe)
@@ -798,7 +803,7 @@
     if (Fd.state === 'held') { const H = holderOf(Fd.holder); B0(S, H);
       // a collector with the ball at his stumps puts the wicket down on any tick a batter running to that end is out of his ground
       Fd.at = [+H.x.toFixed(2), +H.y.toFixed(2)];
-      if (Fd.atStumps != null && S.tick >= (Fd.breakFrom || 0) && [R.s, R.n].some(r => r.goal === Fd.atStumps && r.end !== Fd.atStumps) && shortNow(S, Fd.atStumps) > 0 && !(S.wicketDown && S.wicketDown.tick >= S.tick - 1)) { putDown(S, Fd.atStumps, 'take', H.n); if (S.phase === 'done') return true; }
+      if (Fd.atStumps != null && S.tick >= (Fd.breakFrom || 0) && atBails(S, H, Fd.atStumps) && [R.s, R.n].some(r => r.goal === Fd.atStumps && r.end !== Fd.atStumps) && shortNow(S, Fd.atStumps) > 0 && !(S.wicketDown && S.wicketDown.tick >= S.tick - 1)) { putDown(S, Fd.atStumps, 'take', H.n); if (S.phase === 'done') return true; }
       // the dead ball (Law 20, "finally settled"): held, and running says both batters are grounded and still (runnersSettled); running
       // ends the ball on S.field.state 'dead' (the stub ends it here until running lands)
       if (S.tick >= Fd.gatherTick + Math.round(0.3 * C.hz) && settledNow(S)) { Fd.state = 'dead'; S.ballDeadTick = S.tick; S.runPlan = runPlanOut(S); if (typeof runnersSettled !== 'function') endFielded(S); return true; }
@@ -814,13 +819,13 @@
       const c = Fd.collector, Cl = c == null ? null : holderOf(c);
       if (Cl && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.takeR ?? 0.9) * (Fd.target === 'return' ? 1.4 : 1) && B.z < 2.3 && (Fd.target !== 'stumps' || along >= 0)) { // a shy is taken at the stumps line, not in front of it
         if (hash01(S.seed, S.tick, 1650) < C.fieldErr.collectFumble * (1 + (errK(S) - 1) * (C.fieldErr.thrTierShare ?? 1))) { B.vx *= -0.1; B.vy *= -0.1; B.vz = 1.2; Fd.state = 'loose'; Fd.fumbled = true; assignField(S); return true; }
-        Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; const dS = Math.hypot(Cl.x - 0.1, Cl.y - ey), near = dS < 2.8 || c === 'bowler'; Fd.atStumps = near ? end : null;
+        Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; const dS = Math.hypot(Cl.x - 0.1, Cl.y - ey), near = dS < 2.8 || c === 'bowler'; Fd.atStumps = near ? end : null; if (near) toBails(S, Cl, end);
         Fd.breakFrom = S.tick + Math.round(((T.takeBreakS ?? 0.15) + Math.max(0, dS - 0.6) / 3.5) * C.hz); if (!near) Fd.releaseTick = S.tick + Math.round(0.6 * C.hz);
         S.throwPlan.takeTick = S.tick; S.throwPlan.takeAt = [+B.x.toFixed(3), +B.y.toFixed(3), +B.z.toFixed(3)]; Fd.throw = null; Fd.breakAt = near ? { end, tick: Fd.breakFrom } : null; S.runPlan = runPlanOut(S); B0(S, Cl); return true; }
       // a wider throw: the collector stretches or dives to stop it (no clean take: he gathers and gets up first)
       if (Cl && !Fd.stretched && Math.hypot(B.x - Cl.x, B.y - Cl.y) < (T.stretchR ?? 2.2) && B.z < 1.5 && along >= (Fd.target === 'stumps' ? 0 : -1)) { Fd.stretched = true; // at the line, out of the hands' reach
         if (hash01(S.seed, S.tick, 1651) < (T.stretchMiss ?? 0.25) * (1 + (errK(S) - 1) * (C.fieldErr.thrTierShare ?? 1))) { B.vx *= 0.35; B.vy *= 0.35; } // a fingertip: it runs on slower
-        else { Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; Fd.atStumps = end; Fd.breakFrom = S.tick + Math.round((T.stretchBreakS ?? 0.7) * C.hz); S.throwPlan.takeTick = S.tick; S.throwPlan.takeAt = [+B.x.toFixed(3), +B.y.toFixed(3), +B.z.toFixed(3)]; S.throwPlan.stretch = true; Fd.throw = null; Fd.breakAt = { end, tick: Fd.breakFrom }; S.runPlan = runPlanOut(S); B0(S, Cl); return true; } }
+        else { Fd.state = 'held'; Fd.holder = c; Fd.gatherTick = S.tick; Fd.atStumps = end; toBails(S, Cl, end); Fd.breakFrom = S.tick + Math.round(((T.stretchBreakS ?? 0.7) + Math.max(0, Math.hypot(Cl.x - 0.1, Cl.y - ey) - (T.breakReachM ?? 1.2)) / 3.5) * C.hz); S.throwPlan.takeTick = S.tick; S.throwPlan.takeAt = [+B.x.toFixed(3), +B.y.toFixed(3), +B.z.toFixed(3)]; S.throwPlan.stretch = true; Fd.throw = null; Fd.breakAt = { end, tick: Fd.breakFrom }; S.runPlan = runPlanOut(S); B0(S, Cl); return true; } }
       // past the stumps by 1.5 m, or stopped short: a loose ball
       if (along > 1.5 || (B.z <= 0 && Math.hypot(B.vx, B.vy) < 0.5)) { Fd.state = 'loose'; if (along > 1.5 && !S.overthrown) { S.overthrown = true; S.runsAtMiss = R.completed + (R.going && R.intent > R.completed ? 1 : 0); S.runPlan = { ...runPlanOut(S), overthrow: { stopped: true, boundary: false, extra: 0 } }; } Fd.breakAt = null; assignField(S); return true; }
       if (Math.hypot(B.x, B.y) > C.boundaryR) return false;
