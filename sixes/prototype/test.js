@@ -388,6 +388,21 @@ console.log('\n-- v19 fielding errors --');
   { const C2 = Sim.applyVenue(C, 'aussie'); let g = 0; for (let s = 1; s < 200 && !g; s++) for (const [ax, ay, sp] of dirs) { const id = ideal(s, 'quick', 'front', ax, ay, sp, 1.0); if (!id.ct) continue; const S = Sim.run(C2, s, 'quick', id.evs); for (const c of S.catches || []) if (c.glare > 0) g++; }
     ok(true, `sun/lights glare factor active at sunny venue (${g} catches into the sun in sample)`); }
 }
+// v32 the provisional throw (difficulty on sixes-feel a0108bc, Nelson 2026-10-31): the plan at the gather is never later than the throw that
+// follows, by more than 2 ticks, at the end he then throws to (throwPlan.arriveBy; arriveTick for the end he names). The run read uses it: a
+// late plan shows the green light on balls that end in a run-out
+{ const GR = ['english', 'subcontinent', 'village'], BW = ['trundler', 'express', 'offspin', 'legspin'], SH = [['front', 0.1, -1, 0.9, 0], ['front', 0.6, -0.8, 0.85, 0], ['front', -0.7, -0.6, 0.9, 0], ['back', -1, -0.2, 0.95, 0], ['back', 1, -0.1, 0.9, 0], ['front', 0.3, -1, 0.6, 0], ['front', 0.55, -0.85, 0.6, 0], ['front', -0.5, -0.85, 0.6, 0], ['front', 0.4, -0.9, 0.75, 0.5], ['back', -0.9, 0.2, 0.9, 0.3]];
+  const kinds = {}; let n = 0, late = 0, worst = 0, sameLate = 0; const where = [];
+  for (const g of GR) { const CG = Sim.applyVenue(C, g); for (let s = 1; s <= 4; s++) for (const bw of BW) for (const [foot, ax, ay, sp, loft] of SH) for (const cs of [0, 0.25, 0.6]) {
+    const ct = Sim.crossTick(CG, s, bw, foot); if (!ct) continue; const rel = Math.round(ct.tick - Sim.swingDur(CG, sp) * CG.hz);
+    const E = [{ tick: 0, type: 'foot', v: foot }, { tick: 0, type: 'shift', v: ct.ball.x - CG.batX - ax * (foot === 'back' ? CG.horiz.reach : CG.vert.reach) }, { tick: rel, type: 'swing', ax, ay, speed: sp, loft }];
+    const S = Sim.create(CG, s, bw); let k = 0, called = false, prov = null, fin = null;
+    while (S.phase !== 'done' && S.tick < 30 * CG.hz) { while (k < E.length && E[k].tick <= S.tick) Sim.input(S, E[k++]);
+      if (S.hit && !called && S.phase === 'hit' && S.tick >= S.hit.tick + Math.round(cs * CG.hz)) { called = true; Sim.input(S, { type: 'run', call: 'go' }); }
+      Sim.step(S); const P = S.throwPlan; if (!P) continue; if (P.provisional && !prov) prov = { ...P, arriveBy: [...P.arriveBy] }; if (prov && !P.provisional) { fin = { ...P }; break; } }
+    if (!prov || !fin) continue; n++; kinds[prov.kind] = (kinds[prov.kind] || 0) + 1; const d = prov.arriveBy[fin.end] - fin.arriveTick; worst = Math.max(worst, d);
+    if (d > 2) { late++; if (where.length < 3) where.push(g + ' ' + s + ' ' + bw + ' ' + prov.kind + ' +' + d); } if (prov.end === fin.end && prov.arriveTick - fin.arriveTick > 2) sameLate++; } }
+  ok(n > 300 && Object.keys(kinds).length >= 5 && late === 0 && sameLate === 0, `the provisional throw is never more than 2 ticks later than the throw (${n} gathers ${JSON.stringify(kinds)}; worst ${worst} ticks; ${late} late${where.length ? ': ' + where.join(', ') : ''})`); }
 // ---- v20 nets ----
 console.log('\n-- v20 nets --');
 { const CN = Sim.applyVenue(C, 'nets'), N = CN.nets, dirs = [[0.75, -0.66, 0.6], [0.2, -0.98, 1.0], [-0.6, -0.8, 0.8], [0.9, 0.2, 0.7], [-0.87, -0.5, 0.9], [0.34, -0.94, 0.5]];

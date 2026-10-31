@@ -704,12 +704,18 @@
     const i = S.fielders.indexOf(F), relS = S.gather ? S.gather.releaseS : C.throwReleaseS;
     B0(S, F); S.field = { state: 'held', holder: i, gatherTick: S.tick, releaseTick: S.tick + Math.round(relS * C.hz), thrower: i, throws: (S.field ? S.field.throws : 0) };
     F.role = 'holder'; F.chase = false; S.gatherer = S.gatherer ?? F.n; S.field.byName = S.gatherer; S.field.at = [+F.x.toFixed(2), +F.y.toFixed(2)]; S.field.atStumps = null; S.field.breakAt = null;
-    const D = decideThrow(S, F, S.field.releaseTick);
-    S.throwPlan = { gatherTick: S.tick, releaseTick: S.field.releaseTick, end: D.end, target: D.target, arriveTick: S.field.releaseTick + Math.round(D.flightS * C.hz), breakTick: null, kind: S.gather ? S.gather.kind : 'set', from: [+F.x.toFixed(2), +F.y.toFixed(2)], collector: D.collector, provisional: true };
+    const D = decideThrow(S, F, S.field.releaseTick), arrN = provisionalArrN(S, F, D, S.field.releaseTick - S.tick), rT = S.field.releaseTick;
+    S.throwPlan = { gatherTick: S.tick, releaseTick: rT, end: D.end, target: D.target, arriveTick: rT + (arrN[D.end] ?? Math.round(D.flightS * C.hz)), arriveBy: arrN.map(n => n == null ? null : rT + n), breakTick: null, kind: S.gather ? S.gather.kind : 'set', from: [+F.x.toFixed(2), +F.y.toFixed(2)], collector: D.collector, provisional: true };
     R.gatherTick = S.tick; R.throwEnd = D.end; R.throwTick = S.throwPlan.arriveTick; R.throwFrom = S.throwPlan.from;
     if (!S.runPlan) S.runPlan = { throwEnd: D.end, throwT: +((S.throwPlan.arriveTick - S.tick) / C.hz).toFixed(2), gatherT: +tSince.toFixed(2), gatherTick: S.tick, fielder: F.n, gather: S.gather ? S.gather.kind : null, releaseS: relS, throwErr: D.TE.rec, backer: D.TE.backer, ...(D.TE.helper ? { helper: D.TE.helper } : {}), live: true };
     return null;
   }
+  // the provisional arrival at the gather, in ticks from the release, at each end: the release's own model (aimThrow) from where the holder
+  // will be at the release (he slows to a stop as in liveBall), as a hard shy with no error. A shy is the fastest throw he can make, so the
+  // plan is never later than the throw that follows, at whichever end he then picks (throwPlan.arriveBy); the run read is never too hopeful
+  function provisionalArrN(S, F, D, holdTicks) { const C = S.C, H = { ...F }, dt = 1 / C.hz;
+    for (let k = 0; k < holdTicks; k++) { if (H.wait > 0) H.wait -= dt; else bodyStep(C, H, H.x, H.y, 0, null, dt); }
+    return [0, 1].map(e => aimThrow(S, H, { ...D, end: e, target: 'stumps' }, false, H.x, H.y).arrN); }
   // the ball sits in the holder's hands (sim: at his position, 1 m up)
   function B0(S, F) { const B = S.ball; B.x = F.x; B.y = F.y; B.z = 1.0; B.vx = 0; B.vy = 0; B.vz = 0; B.bounced = true; }
   // running's API (RUNNING.md section 7) through stubs until it lands: the merge deletes the stubs (typeof keeps an undeclared name safe)
@@ -750,18 +756,7 @@
   // pre-run with the same integrator to publish the arrival tick
   function releaseThrow(S) {
     const C = S.C, Fd = S.field, F = S.fielders[Fd.holder], D = decideThrow(S, F, S.tick), T = C.throwing || {}, end = D.end, ey = end === 0 ? C.stumpsY : -C.stumpsY;
-    const wild = !!(D.TE.rec && D.TE.rec.wild), sp = throwSpeed(S, F, D.target === 'stumps') * (wild ? (T.wildSpeedK ?? 0.8) : 1), off = D.TE.off || 0, /* a wild shy: hurried, slower, on the bounce */ dx0 = 0.1 - F.x, dy0 = ey - F.y, Ls = Math.hypot(dx0, dy0) || 1, sux = dx0 / Ls, suy = dy0 / Ls; // the stumps line
-    const Cr = D.target === 'return' && D.collector != null ? (D.collector === 'bowler' ? S.bowler : S.fielders[D.collector]) : null;
-    const tx = (Cr ? (Cr.tx ?? Cr.x) : 0.1) - suy * off, ty = (Cr ? (Cr.ty ?? Cr.y) : ey) + sux * off, L = Math.hypot(tx - F.x, ty - F.y) || 1, ux = (tx - F.x) / L, uy = (ty - F.y) / L; // the aim point: the stumps or the collector, with the error across
-    const tz = D.target === 'stumps' ? (T.shyZ ?? 0.45) : (T.retZ ?? 1.0), z0 = T.releaseZ ?? 1.8, bounce = L > (T.bounceM ?? 35) || wild;
-    const aimD = bounce ? L - (T.bounceShortM ?? 7) : L, aimZ = bounce ? 0 : tz + (D.TE.vErr || 0);
-    // the elevation that carries aimD to height aimZ at speed sp (drag and gravity: a secant on the pre-run)
-    const run = el => { const P = { x: F.x, y: F.y, z: z0, vx: ux * sp * Math.cos(el), vy: uy * sp * Math.cos(el), vz: sp * Math.sin(el), bounced: false }; let n = 0;
-      while (n++ < 6 * C.hz) { const along = (P.x - F.x) * ux + (P.y - F.y) * uy; if (along >= aimD) return P.z - aimZ; if (P.z <= 0 && P.vz <= 0 && !bounce) return -9; stepThrow(C, P, 1 / C.hz); } return -9; };
-    let a = -0.05, b = 0.6, fa = run(a), fb = run(b); for (let k = 0; k < 24; k++) { const m = (a + b) / 2, fm = run(m); if ((fm > 0) === (fb > 0)) { b = m; fb = fm; } else { a = m; fa = fm; } }
-    const el = (a + b) / 2, B = S.ball; B.x = F.x + ux * 0.4; B.y = F.y + uy * 0.4; B.z = z0; B.vx = ux * sp * Math.cos(el); B.vy = uy * sp * Math.cos(el); B.vz = sp * Math.sin(el); B.bounced = false;
-    // pre-run: the tick it reaches the stumps line
-    const P = { ...B }; let n = 0, arr = null; while (n++ < 8 * C.hz) { stepThrow(C, P, 1 / C.hz); if (((P.x - 0.1) * sux + (P.y - ey) * suy) >= 0) { arr = S.tick + n; break; } }
+    const A = aimThrow(S, F, D, true, F.x, F.y), { wild, sp, sux, suy, bounce } = A, arr = A.arrN == null ? null : S.tick + A.arrN, B = S.ball; Object.assign(B, A.ball);
     Fd.state = 'throw'; Fd.releaseTick = S.tick; Fd.end = end; Fd.target = D.target; Fd.collector = D.collector; Fd.u = [sux, suy]; Fd.throws++; F.role = 'set'; F.tx = F.x; F.ty = F.y;
     S.throwPlan = { gatherTick: Fd.gatherTick, releaseTick: S.tick, end, target: D.target, arriveTick: arr ?? S.tick + Math.round(D.flightS * C.hz), breakTick: null, kind: S.gather ? S.gather.kind : 'set', from: [+F.x.toFixed(2), +F.y.toFixed(2)], collector: D.collector, speed: +sp.toFixed(1), bounce };
     const R = S.run; R.throwEnd = end; R.throwTick = S.throwPlan.arriveTick; if (S.runsAtThrow == null) S.runsAtThrow = R.completed;
@@ -773,6 +768,23 @@
       const ox = Q.x - 0.1, oy = Q.y - ey, od = Math.hypot(ox, oy), mm = T.collectMoveM ?? 2.5, kk = od > mm ? mm / od : 1, bk = T.collectBehindM ?? 0.7; Cl.role = 'stumps'; Cl.tx = 0.1 + ox * kk + sux * bk; Cl.ty = ey + oy * kk + suy * bk; } // on the line, just behind the stumps (the take over the bails)
     if (Fd.throws === 1) S.runPlan = { ...(S.runPlan || {}), throwEnd: end, throwErr: D.TE.rec, backer: D.TE.backer, ...(D.TE.helper ? { helper: D.TE.helper } : {}), throwT: +((S.throwPlan.arriveTick - Fd.gatherTick) / C.hz).toFixed(2) };
     else S.runPlan.more = (S.runPlan.more || []).concat([{ end, target: D.target, by: F.n }]); } // the first throw is the record; a second throw after a miss is listed
+  // the throw's model from (fx, fy): the aim (with the throw's error when err), the launch solved on the pre-run, and the ticks from the
+  // release to the stumps line (arrN). The release throws it; the provisional plan at the gather times it without the error
+  function aimThrow(S, F0, D, err, fx, fy) {
+    const C = S.C, T = C.throwing || {}, end = D.end, ey = end === 0 ? C.stumpsY : -C.stumpsY, F = fx === F0.x && fy === F0.y ? F0 : { ...F0, x: fx, y: fy };
+    const wild = err && !!(D.TE.rec && D.TE.rec.wild), sp = throwSpeed(S, F, D.target === 'stumps') * (wild ? (T.wildSpeedK ?? 0.8) : 1), off = err ? D.TE.off || 0 : 0, /* a wild shy: hurried, slower, on the bounce */ dx0 = 0.1 - F.x, dy0 = ey - F.y, Ls = Math.hypot(dx0, dy0) || 1, sux = dx0 / Ls, suy = dy0 / Ls; // the stumps line
+    const Cr = D.target === 'return' && D.collector != null ? (D.collector === 'bowler' ? S.bowler : S.fielders[D.collector]) : null;
+    const tx = (Cr ? (Cr.tx ?? Cr.x) : 0.1) - suy * off, ty = (Cr ? (Cr.ty ?? Cr.y) : ey) + sux * off, L = Math.hypot(tx - F.x, ty - F.y) || 1, ux = (tx - F.x) / L, uy = (ty - F.y) / L; // the aim point: the stumps or the collector, with the error across
+    const tz = D.target === 'stumps' ? (T.shyZ ?? 0.45) : (T.retZ ?? 1.0), z0 = T.releaseZ ?? 1.8, bounce = L > (T.bounceM ?? 35) || wild;
+    const aimD = bounce ? L - (T.bounceShortM ?? 7) : L, aimZ = bounce ? 0 : tz + (err ? D.TE.vErr || 0 : 0);
+    // the elevation that carries aimD to height aimZ at speed sp (drag and gravity: a secant on the pre-run)
+    const run = el => { const P = { x: F.x, y: F.y, z: z0, vx: ux * sp * Math.cos(el), vy: uy * sp * Math.cos(el), vz: sp * Math.sin(el), bounced: false }; let n = 0;
+      while (n++ < 6 * C.hz) { const along = (P.x - F.x) * ux + (P.y - F.y) * uy; if (bounce) { if (P.bounced) return along - aimD; } /* on the bounce: where it first lands (monotonic in the elevation; a height at aimD has a second root on a high lob) */ else if (along >= aimD) return P.z - aimZ; if (P.z <= 0 && P.vz <= 0 && !bounce) return -9; stepThrow(C, P, 1 / C.hz); } return -9; };
+    let a = -0.05, b = 0.6, fa = run(a), fb = run(b); const reach = fb > 0; if (reach) for (let k = 0; k < 24; k++) { const m = (a + b) / 2, fm = run(m); if ((fm > 0) === (fb > 0)) { b = m; fb = fm; } else { a = m; fa = fm; } }
+    const el = reach ? (a + b) / 2 : b, B = {}; /* out of reach (a slow wild shy from the deep): the longest carry, not the lowest */ B.x = F.x + ux * 0.4; B.y = F.y + uy * 0.4; B.z = z0; B.vx = ux * sp * Math.cos(el); B.vy = uy * sp * Math.cos(el); B.vz = sp * Math.sin(el); B.bounced = false;
+    // pre-run: the tick it reaches the stumps line
+    const P = { ...B }; let n = 0, arrN = null; while (n++ < 8 * C.hz) { stepThrow(C, P, 1 / C.hz); if (((P.x - 0.1) * sux + (P.y - ey) * suy) >= 0) { arrN = n; break; } }
+    return { ball: B, wild, sp, sux, suy, bounce, arrN }; }
   // a thrown ball: stepBall plus the grass's grip on the first bounce (a hit ball is unchanged)
   function stepThrow(C, P, dt) { const b0 = P.bounced; stepBall(C, P, dt); if (!b0 && P.bounced) { const k = 1 - ((C.throwing || {}).bounceFric ?? 0.35); P.vx *= k; P.vy *= k; } }
   // one tick of the live ball after the gather; returns true when it handled the tick (the normal chase does not run)
