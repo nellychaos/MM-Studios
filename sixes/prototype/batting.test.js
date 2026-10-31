@@ -46,7 +46,7 @@ for (const [h, want, wantMid] of [['Coach', 0.93, 0.85], ['Hints', 0.9, 0.6], ['
 { const xs = many('Coach', { dir: null, noSwing: true }); ok(share(xs, hit) >= 0.75, `Coach with no input: bat on ball ${pc(share(xs, hit))} (the batter's own stroke)`);
   const lv = many('Coach', { dir: null, noSwing: true, leaveAt: 5 }); ok(lv.every(S => !S.hit && !S.b2.sw), 'Coach: after a leave there is no swing and no contact'); }
 // a block is forgiving and dead
-{ const xs = many('Hints', { mode: 'block' }); ok(share(xs, hit) >= 0.85 && share(xs, S => S.result && S.result.out) <= 0.05 && xs.filter(hit).every(S => (S.debug.exitSpeed || 0) < 12), `blocks at Hints: bat on ball ${pc(share(xs, hit))}, out ${pc(share(xs, S => S.result && S.result.out))}`); }
+{ const xs = many('Hints', { mode: 'block' }); ok(share(xs, hit) >= 0.85 && share(xs, S => S.result && S.result.out) <= 0.05 && xs.filter(hit).every(S => (S.debug.exitSpeed || 0) < 12) && xs.filter(S => hit(S) && !edge(S)).every(S => /^[fb]def$/.test(S.debug.defence || '')), /* debug.defence: the audio plays a block from it */ `blocks at Hints: bat on ball ${pc(share(xs, hit))}, out ${pc(share(xs, S => S.result && S.result.out))}`); }
 // the contact output the fielding and running work build on (BATTING.md "Interface")
 { const S = many('Hints', {}, 4).find(hit), H = S.hit, D = S.debug;
   ok(['tick', 'sub', 'point', 'blade', 'kind', 'stroke', 'lofted', 'batter'].every(k => H[k] !== undefined) && ['contact', 'shot', 'exitSpeed', 'exitAngleDeg', 'launchDeg'].every(k => D[k] !== undefined) && S.phase !== 'flight',

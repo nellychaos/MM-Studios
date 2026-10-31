@@ -1286,7 +1286,7 @@
     let kind = onEdge ? (vertical ? ((eX * bat.w[0] > 0) ? 'outside edge' : 'inside edge') : above ? 'top edge' : 'bottom edge') : g.along > Bl.toe - 0.06 ? 'toe' : g.along < -0.22 ? 'splice' : 'middle', v, elev, ang, collided = false;
     if (st.block) { kind = onEdge ? kind : 'block'; ang = onEdge ? Math.atan2(L.vy, L.vx) - Math.sign(eX * (bat.w[0] || 1)) * 14 * Math.PI / 180 : -Math.PI / 2 + (hash01(S.seed, S.tick, 5) - 0.5) * 0.9 + clamp(eX / g.hw, -1, 1) * 0.5;
       v = onEdge ? vh0 * 0.3 : ((C.defence || {}).cor ?? 0.09) * vh0 + 1.2 * 0.2; elev = onEdge ? (0.6 + 1.2 * hash01(S.seed, S.tick, 7)) / Math.max(4, v) : (st.gram === 'bdef' ? -6 : -3) * Math.PI / 180;
-      S.debug.contact = onEdge ? 'EDGE' : 'SWEET'; }
+      S.debug.contact = onEdge ? 'EDGE' : 'SWEET'; S.debug.defence = st.gram; } // defence: the block, as model 1's defendContact marks it (the audio plays it as a block, src/audio.js classifyContact)
     else {
       // the face and the bat's path: the stroke's own, turned by the clip bat's turn from its contact frame to this moment (b2Bat), and
       // the helper's face correction back toward the stroke's own face
