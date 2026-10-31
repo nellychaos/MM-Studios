@@ -48,7 +48,10 @@ const CURVES = [
   { id: 'SX8', game: 'Sixes', text: 'Off, Standard days: a median batter has a real chance (bats out the 12 balls in more than half the innings: at least 55 percent; the old levels gave 51)', unit: 'share of innings', op: '>=', target: 0.55, slack: 0.06,
     measure: k => SX.daily({ skill: 'median', players: n(k, 10), days: 35, helper: 'Off', rule: 'standard' }).full },
   { id: 'SX9', game: 'Sixes', text: 'Off stays clearly harder than Light: median and expert batters bat out fewer Standard innings at Off (the mean gap)', unit: 'Light minus Off, share of innings', op: '>=', target: 0.08, slack: 0.03,
-    measure: k => { const f = (h, sk) => SX.daily({ skill: sk, players: n(k, 10), days: 35, helper: h, rule: 'standard' }).full; return ((f('Light', 'median') - f('Off', 'median')) + (f('Light', 'expert') - f('Off', 'expert'))) / 2; } }
+    measure: k => { const f = (h, sk) => SX.daily({ skill: sk, players: n(k, 10), days: 35, helper: h, rule: 'standard' }).full; return ((f('Light', 'median') - f('Off', 'median')) + (f('Light', 'expert') - f('Off', 'expert'))) / 2; } },
+  // no auto-runs since sim v31 (RUNNING.md): runs come only from calls on the partner's read, so the read must be honest
+  { id: 'SX10', game: 'Sixes', text: 'The read is honest: a median batter at Hints who calls Run only on green, 0.3 s after the light, is run out on at most 3 percent of calls (RUNNING.md target)', unit: 'share of calls run out', op: '<=', target: 0.03, slack: 0.01,
+    measure: k => SX.greenCalls({ skill: 'median', helper: 'Hints', players: n(k, 3), balls: 30 }).runOut }
 ];
 const passes = (c, v, slack) => (c.op === '>=' ? v >= c.target - slack : v <= c.target + slack);
 module.exports = { CURVES, passes };

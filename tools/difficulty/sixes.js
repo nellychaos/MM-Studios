@@ -23,9 +23,32 @@ function choose(est) {
   if (est.short) { if (est.z > 1.05 && est.x < 0.25) return [est.z > 1.35 ? -135 : -90, false]; if (est.x > 0.45) return [90, false]; if (est.z > 0.95) return [-90, false]; return [30, false]; }
   return [est.x > 0.25 ? 40 : est.x < -0.15 ? -35 : 0, true];
 }
-const cfgFor = (venue, helper) => { const C = JSON.parse(JSON.stringify(Sim.applyVenue(C0, venue))); C.assistLevel = C.assist.tier[HELPERS[helper]]; return C; };
+const cfgFor = (venue, helper) => { const C = JSON.parse(JSON.stringify(Sim.applyVenue(C0, venue))); C.assistLevel = C.assist.tier[HELPERS[helper]]; C.helperName = helper; return C; }; // helperName: the harness's own (the calls)
 
-// play one ball already created (S) with batter P; o.flick = the Flick drag (a plain swing timed by its power), o.aim = a fixed aim
+// the calls (sim v31, RUNNING.md 2, 3 and 8): no call, no run. The batter reads the partner's call (Sim.runRead: yes, wait or no), refreshed
+// every 0.1 s as main.js does, and calls Run on the colours its level runs on, after its reaction time. Where the game shows no light (Off;
+// Light until a fielder has the ball) it reads the batters' shouts instead: later (shoutDelay) and less exactly (shoutErr, metres of margin).
+// Only an expert reads the second run: during a run it calls again when the read for the next run allows it.
+const SHOUT = { delay: 0.2, err: 0.6 };
+function caller(P, C) {
+  const st = { next: 0, r: null, want: 0, calls: 0, lastIntent: 0 }, K = (C.running || {}).read || { yes: -1, wait: 0 }, helper = C.helperName || 'Hints';
+  return S => {
+    if (!S.hit || S.phase !== 'hit' || !Sim.runRead) return null;
+    if (S.tick >= st.next) { st.next = S.tick + 24; st.r = Sim.runRead(S); }
+    const r = st.r; if (!r) return null;
+    const light = helper === 'Coach' || helper === 'Hints' || (helper === 'Light' && !!S.field), m = light ? r.margin : r.margin + L.gauss(P.r) * SHOUT.err;
+    const call = m <= K.yes ? 'yes' : m <= (P.call.amberTo ?? K.wait) ? 'wait' : 'no', R = S.run, going = !!(R && R.going); // amberTo: how far into amber this level runs
+    const ok = (going ? (P.call.againOn || ['yes']) : P.call.on).includes(call) && (!going ? st.calls === 0 || P.call.again : P.call.again && R.intent === R.completed + 1 && st.lastIntent !== R.intent);
+    if (!ok) { st.want = 0; return null; }
+    const delay = P.call.delay + (light ? 0 : SHOUT.delay);
+    if (!st.want) st.want = S.tick + Math.round(delay * HZ);
+    if (S.tick < st.want) return null;
+    st.want = 0; st.calls++; st.lastIntent = going ? R.intent : 1; return { type: 'run', call: 'go' };
+  };
+}
+
+// play one ball already created (S) with batter P; o.flick = the Flick drag (a plain swing timed by its power), o.aim = a fixed aim,
+// o.onStep(S, prevBallY) = called after every sim step (qa_tiers.js checks the stumps with it)
 function bat(S, P, o) {
   o = o || {}; const C = S.C, b = S.d.bowler, d = S.d, r = P.r, kit = Sim.batKit(C), rel = S.releaseTick / HZ, bounceDist = C.stumpsY - d.bounceY;
   const front = Sim.predict(C, S.seed, b, 'front', 0.6), back = Sim.predict(C, S.seed, b, 'back', -0.7), speed = o.speed ?? 0.85;
@@ -48,10 +71,12 @@ function bat(S, P, o) {
   let dir = null;
   if (S.b2) { // v32 batting (BATTING.md 3b): the plan (intent) once the bot has read the ball, the lift at the ideal moment plus its timing error
     const intent = o.flick && o.aim == null ? null : { type: 'intent', dir: aim, mode: 'attack' }, tI = Math.max(S.releaseTick + 1, Math.round((rel + Math.max(0, tInfo)) * HZ)); let commit = null, sent = false;
+    const call = P.call && !o.flick ? caller(P, C) : null;
     while (S.phase !== 'done' && S.tick < 30 * HZ) { if (!sent && S.tick >= tI) { sent = true; Sim.input(S, intent || { type: 'intent', dir: aim, mode: 'attack' }); }
+      if (call) { const ev2 = call(S); if (ev2) Sim.input(S, ev2); }
       if (sent && commit == null) { const ic = Sim.idealCommit(S); if (ic != null) commit = Math.max(S.tick, ic + Math.round(tErr * HZ)); }
       if (commit != null && S.tick >= commit && !S.b2.sw) Sim.input(S, { type: 'swing', ax, ay, speed, loft: 0, keep: true, ...(o.flick ? {} : { scheme: 'react', hx, hz: 0, open }) });
-      Sim.step(S); if (S.hit && dir == null) dir = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; } }
+      const py = S.ball.y; Sim.step(S); if (o.onStep) o.onStep(S, py); if (S.hit && dir == null) dir = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; } }
   else while (S.phase !== 'done' && S.tick < 30 * HZ) { if (S.tick === t) Sim.input(S, ev); Sim.step(S); if (S.hit && dir == null) dir = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; }
   const res = S.result || {}, D = S.debug || {}, contact = !!S.hit && !/miss/i.test(D.contact || '');
   return { runs: res.runs | 0, out: !!res.out, contact, middled: /SWEET|middle/i.test(D.contact || ''), edge: /EDGE/.test(D.contact || ''), dir, short: bounceDist >= 8, how: res.how || '' };
@@ -91,6 +116,16 @@ function balls(o) {
   for (let p = 0; p < o.players; p++) { const P = L.player(o.skill, 13000 + p * 37); for (let i = 0; i < o.balls; i++) { C.netsPick = null; C.fieldOver = 1; xs.push(bat(Sim.create(C, (900 + p * 1009 + i * 7919) >>> 0, o.bowler), P)); } }
   return { contact: L.share(xs, x => x.contact), middled: L.share(xs, x => x.middled), rpb: L.avg(xs.map(x => x.runs)), out: L.share(xs, x => x.out), n: xs.length };
 }
+// the read's honesty (RUNNING.md 3 and 11: a player who runs on the green light is run out on at most 3 percent of calls): a player of this
+// level calls only on green, on balls from the Daily attacks' bowlers; returns the calls made and the share run out
+function greenCalls(o) {
+  const C = cfgFor(o.venue || 'aussie', o.helper); let calls = 0, outs = 0, runs = 0, n = 0;
+  for (const b of o.bowlers || ['quick', 'offspin', 'trundler', 'express', 'legspin']) for (let p = 0; p < o.players; p++) {
+    const P = L.player(o.skill, 17000 + p * 43); P.call = Object.assign({}, P.call, { on: ['yes'], again: false });
+    for (let i = 0; i < o.balls; i++) { C.netsPick = null; C.fieldOver = 1; const S = Sim.create(C, (1900 + p * 1013 + i * 7919) >>> 0, b), x = bat(S, P); n++; runs += x.runs;
+      if (S.run && S.run.calls && S.run.calls.length) { calls++; if (/RUN OUT/.test(x.how)) outs++; } } }
+  return { calls, runOut: calls ? outs / calls : 0, rpb: runs / n, n };
+}
 // the guided first match: the machine in the nets, the Coach helper and the Flick drag (main.js restart for the guided mode).
 // timing = bat on ball; aim = bat on ball into the off side, 30 to 125 degrees (firstmatch.js onResult). A try = one ball.
 function guided(o) {
@@ -112,4 +147,4 @@ function guided(o) {
   return out;
 }
 
-module.exports = { HELPERS, bat, innings, daily, balls, guided, dayKeys, cfgFor, C0, Sim };
+module.exports = { HELPERS, bat, innings, daily, balls, guided, greenCalls, caller, dayKeys, cfgFor, C0, Sim };

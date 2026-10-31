@@ -64,14 +64,23 @@ if (!process.argv.includes('--rollup')) for (const b of Object.keys(C.bowlers)) 
   }
   console.log(b.padEnd(9), '±' + jit + 'ms line±' + LE, 'RPB', (runs / N).toFixed(2), 'out%', (100 * outs / N).toFixed(1), JSON.stringify(o));
 }
-console.log('\n--- tier rollup (human bot: timing σ 32 ms, line σ 7 cm, 8% misjudged length, 10% impatient slog; auto-run) ---');
-const targets = { beginner: [2.1, 1], intermediate: [1.6, 6], advanced: [1.2, 10], elite: [1.0, 15] };
+// v31/v32 (2026-10-31, DIFFICULTY.md): the rollup plays the shipped model through the difficulty harness's batter (tools/difficulty/sixes.js:
+// the v32 batting, and runs only from calls on the partner's read, as there are no auto-runs). Each tier's bowlers at the tier's own help
+// (C.assist.tier: Coach for the Beginner bowlers, Hints for the Intermediate, and so on), with a median player of the harness (timing spread 40 ms, calls on green and amber).
+// The per-bowler sweep above still plays model 1 inputs (its subject is the old contact plane).
+const DX = require('../tools/difficulty/sixes.js'), DL = require('../tools/difficulty/lib.js'), HELPER_OF = { beginner: 'Coach', intermediate: 'Hints', advanced: 'Light', elite: 'Off' };
+console.log('\n--- tier rollup (the difficulty harness: a median player, v32 batting, runs only from calls on the read) ---');
+const targets = { beginner: [1.3, 1], intermediate: [1.0, 8], advanced: [0.8, 14], elite: [0.6, 20] }; // RPB at least, out% at most: set 2026-10-31 (DIFFICULTY.md, the tier bot)
 for (const tid of Object.keys(C.tiers)) {
   const bowlers = C.tiers[tid].bowlers; let runs = 0, outs = 0, N = 0; const how = {};
+  const CT = JSON.parse(JSON.stringify(C)); CT.assistLevel = C.assist.tier[tid]; CT.helperName = HELPER_OF[tid]; // the tier's own helper (its batting band: sim bandOf)
   for (const b of bowlers) for (let s = 1; s <= NARG; s++) {
-    const S = ball(b, s + tid.length * 1000, 40, 0.1, HUMAN);
-    runs += S.result.runs; outs += S.result.out ? 1 : 0; N++;
-    const k = S.result.out ? (S.result.how.split(' ')[0]) : (S.result.runs >= 4 ? String(S.result.runs) : S.result.runs ? '1-3' : 'dot');
+    const P = DL.player('median', 21000 + (s % 20) * 13); CT.netsPick = null; CT.fieldOver = 1;
+    const S = Sm.create(CT, (s + tid.length * 1000) * 7919 >>> 0, b);
+    const x = DX.bat(S, P, { onStep: (T, py) => { if (py < C.stumpsY && T.ball.y >= C.stumpsY && Math.abs(T.ball.x) < C.stumpHalfW + C.ballR && T.ball.z < C.stumpH && !(T.result && T.result.out) && !T.hit) REAL.hitNotOut++; } });
+    if (S.result && /BAILS|LUCKY|ESCAPE/i.test(S.result.how || '')) REAL.badText++;
+    runs += x.runs; outs += x.out ? 1 : 0; N++;
+    const k = x.out ? (x.how.split(' ')[0]) : (x.runs >= 4 ? String(x.runs) : x.runs ? '1-3' : 'dot');
     how[k] = (how[k] || 0) + 1; if (process.env.BY) { const kb = b + ':' + k; how[kb] = (how[kb] || 0) + 1; }
   }
   const rpb = runs / N, op = 100 * outs / N, [tr, to] = targets[tid];

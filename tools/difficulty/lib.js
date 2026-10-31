@@ -9,13 +9,15 @@ function gauss(r) { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 
 
 // sd = timing spread per swing (ms), bias = the mean lateness of the level (ms, + = late), spread = how far one player's own bias
 // sits from the level's (ms), gest = the gesture's size spread (share), ang = the aim spread (degrees), read = how often the player
-// plays the right footwork and shot for the ball, line = the batting line-up spread (m, Sixes), misread = a wrong length read (Sixes)
+// plays the right footwork and shot for the ball, line = the batting line-up spread (m, Sixes), misread = a wrong length read (Sixes),
+// call = how the batter calls runs from the partner's read (Sixes v31, RUNNING.md 2 and 3): the light colours it runs on, whether it reads a
+// second run at the turn ('again'), and its reaction time to the read (s)
 const SKILLS = {
-  first:  { label: 'First go', sd: 75, bias: 25, spread: 25, gest: 0.35, ang: 14, read: 0, line: 0.16, misread: 0.3 },
-  novice: { label: 'Novice',   sd: 55, bias: 15, spread: 20, gest: 0.25, ang: 10, read: 0.25, line: 0.12, misread: 0.2 },
-  median: { label: 'Median',   sd: 40, bias: 8,  spread: 15, gest: 0.18, ang: 7,  read: 0.5, line: 0.09, misread: 0.12 },
-  good:   { label: 'Good',     sd: 26, bias: 4,  spread: 10, gest: 0.12, ang: 5,  read: 0.8, line: 0.06, misread: 0.06 },
-  expert: { label: 'Expert',   sd: 16, bias: 0,  spread: 6,  gest: 0.07, ang: 3,  read: 0.95, line: 0.04, misread: 0.03 }
+  first:  { label: 'First go', sd: 75, bias: 25, spread: 25, gest: 0.35, ang: 14, read: 0, line: 0.16, misread: 0.3, call: { on: ['yes'], again: false, delay: 0.45 } },
+  novice: { label: 'Novice',   sd: 55, bias: 15, spread: 20, gest: 0.25, ang: 10, read: 0.25, line: 0.12, misread: 0.2, call: { on: ['yes'], again: false, delay: 0.35 } },
+  median: { label: 'Median',   sd: 40, bias: 8,  spread: 15, gest: 0.18, ang: 7,  read: 0.5, line: 0.09, misread: 0.12, call: { on: ['yes', 'wait'], again: false, delay: 0.3 } },
+  good:   { label: 'Good',     sd: 26, bias: 4,  spread: 10, gest: 0.12, ang: 5,  read: 0.8, line: 0.06, misread: 0.06, call: { on: ['yes', 'wait'], again: false, delay: 0.25 } },
+  expert: { label: 'Expert',   sd: 16, bias: 0,  spread: 6,  gest: 0.07, ang: 3,  read: 0.95, line: 0.04, misread: 0.03, call: { on: ['yes', 'wait'], again: true, delay: 0.2 } }
 };
 const SKILL_IDS = Object.keys(SKILLS);
 
