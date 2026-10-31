@@ -422,6 +422,7 @@ On the tick of the contact, in this order:
 | `S.debug.exitSpeed`, `exitAngleDeg`, `launchDeg` | Exit speed (m/s), direction (cricket degrees: 0 straight back past the bowler, + off side, 180 the keeper), launch (degrees above level) |
 | `S.debug.edgeCm`, `edgeThin` (0 thick to 1 a nick), `edgeSide` (`inside` or `outside`) | On an edge only |
 | `S.debug.sweet`, `batSpeedF`, `collide` | Middle quality (0 to 1), the timing's share of bat speed, the collision's numbers |
+| `S.debug.defence` | `'fdef'` or `'bdef'` on a block (the audio plays a block from it) |
 | then `assignField(S)` | The fielders' plan for this ball, called once by batting at the contact; the fielding work owns what it does |
 
 `main.js` adds `S.hitAt` (the contact point) and `S.launchAz` on the contact frame; they are presentation only.
