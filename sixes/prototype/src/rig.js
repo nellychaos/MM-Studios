@@ -68,6 +68,9 @@ export async function loadRig(base = 'assets/scout/') {
   const main = RIG.touch ? lod1 || await get('scout_lod0.glb') : lod0, full = main && clips ? main : await get('scout.glb');
   if (!full || !meta) throw new Error('Scout model not found at ' + base);
   const anims = (clips || full).animations;
+  // each clip's length is its frame count (scout_anims.json): the packed file keeps a clip with no motion (stride_back,
+  // stride_front) as one key per track, which made it 1/30 s long (tools/clips_pack.mjs checks the same rule)
+  for (const a of anims) { const f = meta.clips && meta.clips[a.name] && meta.clips[a.name].frames; if (f && a.duration < f / (meta.fps || 30) - 1e-3) a.duration = f / (meta.fps || 30); } // only ever longer: the others keep their exact end key
   for (const g of [full, lod1, lod2]) if (g) g.animations = anims; // one version of every clip for the whole cast
   RIG.meta = meta; RIG.full = RIG.touch && lod1 ? lod1 : full; RIG.light = lod1 || full; RIG.lightest = lod2 || lod1 || full; RIG.ready = true;
   return RIG;
@@ -90,8 +93,13 @@ export function makeRabbit(scene, kind, opts = {}) {
   // opts.parent: a group that already turns the Y-up model upright and faces it (the old fielders.js group); else a Z-up holder in the scene
   const upright = new THREE.Group(); if (!opts.parent) upright.rotation.x = Math.PI / 2; upright.scale.setScalar(SCOUT_SCALE); upright.add(root);
   const holder = new THREE.Group(); holder.add(upright); (opts.parent || scene).add(holder);
-  const mixer = new THREE.AnimationMixer(root), acts = {};
-  for (const a of src.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
+  // the actions are made when a clip is first asked for, not all at once: with 119 clips and about 15 rabbits, making every action at
+  // boot was over a second of long tasks before the first ball. R.acts reads as before (R.acts.name, 'name' in R.acts); a loop over it
+  // (setClip, the bowler's stride probe) sees only the actions made so far, the only ones that can have a weight
+  const mixer = new THREE.AnimationMixer(root), byName = src.clipMap || (src.clipMap = Object.fromEntries(src.animations.map(a => [a.name, a])));
+  const acts = new Proxy({}, {
+    get(t, n) { if (typeof n === 'string' && !(n in t) && Object.hasOwn(byName, n)) { const act = mixer.clipAction(byName[n]); act.play(); act.setEffectiveWeight(0); act.paused = true; t[n] = act; } return t[n]; },
+    has(t, n) { return n in t || (typeof n === 'string' && Object.hasOwn(byName, n)); } });
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const R = { far: !!opts.far, kind, holder, upright, furMeshes: meshes.fur || [], root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta, { bodyGuardAlways: kind === 'scout' || kind === 'partner' }), face, /* the batters: never a paw in the belly (art/scout runtime body guard) */ socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
   if (opts.build) setRabbitLook(R, { build: opts.build });

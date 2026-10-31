@@ -101,7 +101,7 @@ const veil = document.createElement('div'); veil.id = 'ss-veil'; veil.innerHTML 
 veil.style.cssText = 'position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:#0A0805;color:#F2EBE8;font:600 15px Inter,system-ui,sans-serif;letter-spacing:.02em;transition:opacity .25s';
 { const st = document.createElement('style'); st.textContent = '#ss-veil .sp{width:28px;height:28px;margin:0 auto 10px;border-radius:50%;border:3px solid rgba(255,84,8,.25);border-top-color:#FF5408;animation:ssv 0.8s linear infinite}@keyframes ssv{to{transform:rotate(360deg)}}'; document.head.appendChild(st); }
 addEventListener('DOMContentLoaded', () => document.body.appendChild(veil)); if (document.body) document.body.appendChild(veil);
-let veilOn = false; function setVeil(on) { if (on === veilOn) return; veilOn = on; if (on) { veil.style.display = 'flex'; veil.style.opacity = '1'; } else { veil.style.opacity = '0'; setTimeout(() => { if (!veilOn) veil.style.display = 'none'; }, 260); } }
+let veilOn = false; function setVeil(on) { if (on === veilOn) return; veilOn = on; if (on) { veil.style.display = 'flex'; veil.style.opacity = '1'; } else { veil.style.display = 'none'; veil.style.opacity = '0'; } } // off at once, no fade: the ball's run-up starts in the same frame, and a fading veil sat over the bowler
 window.__veil = setVeil;
 setInterval(() => { const M = window.__scoutMenu, playing = M && M.state && M.state.screen === 'play'; setVeil(!!(playing && window.__sceneReady && !window.__sceneReady())); }, 100);
 window.createScoutMenu = createMenu;
