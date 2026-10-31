@@ -116,6 +116,14 @@ function balls(o) {
   for (let p = 0; p < o.players; p++) { const P = L.player(o.skill, 13000 + p * 37); for (let i = 0; i < o.balls; i++) { C.netsPick = null; C.fieldOver = 1; xs.push(bat(Sim.create(C, (900 + p * 1009 + i * 7919) >>> 0, o.bowler), P)); } }
   return { contact: L.share(xs, x => x.contact), middled: L.share(xs, x => x.middled), rpb: L.avg(xs.map(x => x.runs)), out: L.share(xs, x => x.out), n: xs.length };
 }
+// the batting alone (no calls, so no run-outs): bat on ball, middled, out per ball and boundary runs per ball against the Daily attacks' bowlers
+function batting(o) {
+  const C = cfgFor(o.venue || 'aussie', o.helper); let n = 0, c = 0, m = 0, out = 0, r = 0;
+  for (const b of o.bowlers || ['trundler', 'quick', 'offspin', 'express', 'legspin']) for (let p = 0; p < o.players; p++) {
+    const P = L.player(o.skill, 13000 + p * 37); P.call = null;
+    for (let i = 0; i < o.balls; i++) { C.netsPick = null; C.fieldOver = 1; const x = bat(Sim.create(C, (900 + p * 1009 + i * 7919) >>> 0, b), P); n++; c += x.contact; m += x.middled; out += x.out; r += x.runs; } }
+  return { contact: c / n, middled: m / n, out: out / n, rpb: r / n, n };
+}
 // the read's honesty (RUNNING.md 3 and 11: a player who runs on the green light is run out on at most 3 percent of calls): a player of this
 // level calls only on green, on balls from the Daily attacks' bowlers; returns the calls made and the share run out
 function greenCalls(o) {
@@ -147,4 +155,4 @@ function guided(o) {
   return out;
 }
 
-module.exports = { HELPERS, bat, innings, daily, balls, guided, greenCalls, caller, dayKeys, cfgFor, C0, Sim };
+module.exports = { HELPERS, bat, innings, daily, balls, batting, guided, greenCalls, caller, dayKeys, cfgFor, C0, Sim };
