@@ -165,3 +165,10 @@ Fingerprint after the v19 retune: `433994a6d3b9231ce6d2f47a0a2714a1`.
   attack, not a set or a barrier), the earliest likely release. Green-light run-outs (median batter, difficulty-3 `greenCalls`, a
   throwaway merge on e21fd4e): Coach 33% to 9%, Hints 15% to 7% with this branch alone; 0% at both with three small changes to
   running's `gatherAhead` and `runRead` (the look-ahead copies `S.bowler`, plays the call, and reads `arriveBy`). See the shared notes.
+
+### v32 the ball at the stumps (2026-10-31)
+
+- The wicket is broken by hand only with the holder within `throwing.breakReachM` (1.2 m) of the stumps. A take or a stretch stop off the line carries the ball to the stumps first.
+- A direct hit is the ball's path over the tick through the stumps themselves (`hitsStumps`): the row of three at x 0, half width plus the ball across, the ball plus 2 cm along the pitch. The old test was a band across the throw's line, and it gave a hit on an angled throw up to 1.8 m in front of the stumps (59 of 102 hits in a scan of 1125 balls were over 0.15 m off). After the fix: 37 hits, all at the stumps; run-outs 257 to 221 (takes 161 to 186, hits 96 to 35). test.js locks it ("a direct hit is at the stumps").
+- A wild shy's error grows with the range: `min(wildSig, wildSigPerM x distance)` (0.25 m per m, so the full 4.5 m from 18 m). From 3 m a wild shy flew 60 degrees off the line to square leg.
+- The drawn ball after a direct hit (fielders.js) takes its time from the hit. Before, its time ran from the gather, so it jumped at once to where it stops.

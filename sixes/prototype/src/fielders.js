@@ -617,8 +617,9 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     // knocks it, a take breaks it)
     if (plan && plan.live && S.field && (S.field.state === 'held' || S.field.state === 'dead') && S.field.holder === 'bowler') { const BW = window.__bowlerDir && window.__bowlerDir.f; if (BW && BW.group.visible) ballOverride = handWorld(BW, 'R'); }
     // a direct hit that ends the ball (a run-out): the ball goes on off the stumps at the sim's deflected pace, never frozen on them
-    if (plan && plan.live && S.phase === 'done' && S.field && S.field.state === 'loose' && S.wicketDown && S.wicketDown.how === 'direct') { const B = S.ball, a = C.rollDecel, v = Math.hypot(B.vx, B.vy), t = Math.min(post, v / Math.max(0.1, a));
-      if (v > 0.05) { const d = v * t - 0.5 * a * t * t; ballOverride = t3(B.x + B.vx / v * d, B.y + B.vy / v * d, Math.max(C.ballR, B.z + B.vz * post - 4.9 * post * post)); } }
+    if (plan && plan.live && S.phase === 'done' && S.field && S.field.state === 'loose' && S.wicketDown && S.wicketDown.how === 'direct') { if (plan.hitPost == null) plan.hitPost = post; /* post runs from the gather: the ball's time is from the hit (2026-10-31), not a jump to where it stops */
+      const B = S.ball, a = C.rollDecel, v = Math.hypot(B.vx, B.vy), th = post - plan.hitPost, t = Math.min(th, v / Math.max(0.1, a));
+      if (v > 0.05) { const d = v * t - 0.5 * a * t * t; ballOverride = t3(B.x + B.vx / v * d, B.y + B.vy / v * d, Math.max(C.ballR, B.z + B.vz * th - 4.9 * th * th)); } }
     if (plan && plan.live && plan.wicketDown && plan.wicketDown.end === 0 && tNow >= plan.wicketDown.tick / hz && plan.knockedS !== S) { plan.knockedS = S;
       const B = S.ball, direct = plan.wicketDown.how === 'direct'; if (window.__stumps && window.__stumps.knock) window.__stumps.knock(S, { x: 0.1, y: C.stumpsY, z: direct ? 0.4 : 0.7, vx: direct ? B.vx : 0.5, vy: direct ? B.vy : 1.5, vz: 0 }); } // sim velocities, as the shy knock below
     if (S.phase === 'done' && !S.hit && S.result && /^(LBW|NOT OUT)/.test(S.result.how || '')) { // off the pad: it drops and rolls a little toward the bowler, never hangs at the pad
