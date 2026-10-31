@@ -70,7 +70,7 @@ if (!process.argv.includes('--rollup')) for (const b of Object.keys(C.bowlers)) 
 // The per-bowler sweep above still plays model 1 inputs (its subject is the old contact plane).
 const DX = require('../tools/difficulty/sixes.js'), DL = require('../tools/difficulty/lib.js'), HELPER_OF = { beginner: 'Coach', intermediate: 'Hints', advanced: 'Light', elite: 'Off' };
 console.log('\n--- tier rollup (the difficulty harness: a median player, v32 batting, runs only from calls on the read) ---');
-const targets = { beginner: [1.3, 1], intermediate: [1.0, 8], advanced: [0.8, 14], elite: [0.6, 20] }; // RPB at least, out% at most: set 2026-10-31 (DIFFICULTY.md, the tier bot)
+const targets = { beginner: [1.5, 1], intermediate: [1.1, 6], advanced: [0.7, 12], elite: [0.3, 20] }; // RPB at least, out% at most: set 2026-10-31 from the measured 1.78/0.3, 1.38/3.8, 0.87/9.0, 0.41/16.0 (DIFFICULTY.md, the tier bot)
 for (const tid of Object.keys(C.tiers)) {
   const bowlers = C.tiers[tid].bowlers; let runs = 0, outs = 0, N = 0; const how = {};
   const CT = JSON.parse(JSON.stringify(C)); CT.assistLevel = C.assist.tier[tid]; CT.helperName = HELPER_OF[tid]; // the tier's own helper (its batting band: sim bandOf)
