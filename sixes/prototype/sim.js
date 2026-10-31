@@ -873,6 +873,12 @@
   function provisionalArrN(S, F, D, holdTicks) { const C = S.C, H = { ...F }, dt = 1 / C.hz;
     for (let k = 0; k < holdTicks; k++) { if (H.wait > 0) H.wait -= dt; else bodyStep(C, H, H.x, H.y, 0, null, dt); }
     return [0, 1].map(e => aimThrow(S, H, { ...D, end: e, target: 'stumps' }, false, H.x, H.y).arrN); }
+  // a direct hit (2026-10-31): the ball's path over the tick passes through the stumps themselves (the row of three across the crease at
+  // x 0, as a bowled ball), not a band across the throw's line, which gave a hit on an angled throw up to 1.8 m in front of them. On a hit
+  // the ball is put where it met them
+  function hitsStumps(C, p0, B, ey) { const hw = C.stumpHalfW + C.ballR, hd = C.ballR + 0.02;
+    for (let k = 1; k <= 6; k++) { const u = k / 6, x = p0[0] + (B.x - p0[0]) * u, y = p0[1] + (B.y - p0[1]) * u, z = p0[2] + (B.z - p0[2]) * u;
+      if (Math.abs(x) < hw && Math.abs(y - ey) < hd && z < C.stumpH) { B.x = x; B.y = y; B.z = z; return true; } } return false; }
   // the wicket is put down with the ball in the hand at the stumps: the holder within breakReachM of them (Nelson 2026-10-31: no run-out
   // from metres away). A take or a stretch stop off the line: he carries the ball to the stumps first
   function atBails(S, H, end) { const ey = end === 0 ? S.C.stumpsY : -S.C.stumpsY; return Math.hypot(H.x - 0.1, H.y - ey) <= ((S.C.throwing || {}).breakReachM ?? 1.2); }
@@ -959,10 +965,10 @@
       if (Fd.atStumps == null && S.tick >= Fd.releaseTick && R.going) releaseThrow(S);
       else if (Fd.atStumps == null && S.tick >= Fd.releaseTick && !R.going) { /* nobody running: he holds it; the dead ball comes on the next tick */ }
       return true; }
-    if (Fd.state === 'throw') { stepThrow(C, B, dt);
+    if (Fd.state === 'throw') { const p0 = [B.x, B.y, B.z]; stepThrow(C, B, dt);
       const end = Fd.end, ey = end === 0 ? C.stumpsY : -C.stumpsY, [ux, uy] = Fd.u, along = (B.x - 0.1) * ux + (B.y - ey) * uy;
       // a direct hit: the ball through the stumps
-      if (Fd.target === 'stumps' && Math.abs(along) < 0.12 && Math.abs(B.x) < C.stumpHalfW + C.ballR && B.z < C.stumpH) { B.vx *= 0.2; B.vy *= 0.2; B.vz = 0.5; Fd.state = 'loose'; // off the stumps first, then the verdict
+      if (Fd.target === 'stumps' && hitsStumps(C, p0, B, ey)) { B.vx *= 0.2; B.vy *= 0.2; B.vz = 0.5; Fd.state = 'loose'; // off the stumps first, then the verdict
         putDown(S, end, 'direct', S.fielders[Fd.thrower].n); if (S.phase === 'done') return true; if (!S.overthrown) { S.overthrown = true; S.runsAtMiss = R.completed + (R.going && R.intent > R.completed ? 1 : 0); } assignField(S); return true; }
       // the take: the collector's hands on the ball
       const c = Fd.collector, Cl = c == null ? null : holderOf(c);
@@ -992,7 +998,7 @@
     const base = atStumps ? E.thrBase + E.thrPerM * dist : (E.retBase ?? E.thrBase) + (E.retPerM ?? E.thrPerM) * dist;
     const wild = atStumps && hash01(S.seed, S.tick, 1603) < (E.wildP ?? 0) * thK * (F.misfielded ? E.thrRushedMul : 1); // a shy under pressure that gets away from him
     const oneBounce = dist > (E.flatThrowM ?? 1e9) || wild; // long throws and wild ones come in on the bounce, slower
-    const sig = wild ? E.wildSig : base * thK / skillOf(S, i) * (F.misfielded ? E.thrRushedMul : 1), off = gauss(S, S.tick, 1600) * sig, ao = Math.abs(off);
+    const sig = wild ? Math.min(E.wildSig, (E.wildSigPerM ?? 1e9) * dist) /* a wild shy goes wider from further: from 3 m it is not 60 degrees off */ : base * thK / skillOf(S, i) * (F.misfielded ? E.thrRushedMul : 1), off = gauss(S, S.tick, 1600) * sig, ao = Math.abs(off);
     const fumble = hash01(S.seed, S.tick, 1602) < (atStumps ? E.collectFumble : (E.retFumble ?? E.collectFumble)) * thK;
     const reach = E.stretchR + Math.min(E.collectMoveMax ?? 0, Math.max(0, tArr - C.throwReleaseS - (E.collectReactS ?? 0)) * (E.collectMoveV ?? 0));
     const kind = atStumps ? (ao > reach || fumble ? 'overthrow' : ao > E.collectR ? 'wide' : 'clean') : (ao > E.collectR || fumble ? 'wide' : 'clean');

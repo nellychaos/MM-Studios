@@ -409,6 +409,19 @@ console.log('\n-- v19 fielding errors --');
     if (!prov || !fin) continue; n++; kinds[prov.kind] = (kinds[prov.kind] || 0) + 1; const d = prov.arriveBy[fin.end] - fin.arriveTick; worst = Math.max(worst, d);
     if (d > 2) { late++; if (where.length < 3) where.push(g + ' ' + s + ' ' + bw + ' ' + prov.kind + ' +' + d); } if (prov.end === fin.end && prov.arriveTick - fin.arriveTick > 2) sameLate++; } }
   ok(n > 300 && Object.keys(kinds).length >= 5 && late === 0 && sameLate === 0, `the provisional throw is never more than 2 ticks later than the throw (${n} gathers ${JSON.stringify(kinds)}; worst ${worst} ticks; ${late} late${where.length ? ': ' + where.join(', ') : ''})`); }
+// a direct hit is the ball through the stumps themselves (2026-10-31): the old band across the throw's line gave a hit on an angled throw up
+// to 1.8 m in front of them. The ball at the hit is within the stumps' row (half width plus the ball) and a ball and 2 cm along the pitch
+{ const SH = [['front', 0.1, -1, 0.9, 0], ['front', 0.6, -0.8, 0.85, 0], ['front', -0.7, -0.6, 0.9, 0], ['back', -1, -0.2, 0.95, 0], ['back', 1, -0.1, 0.9, 0], ['front', 0.3, -1, 0.6, 0], ['front', 0.55, -0.85, 0.6, 0], ['front', -0.5, -0.85, 0.6, 0], ['front', 0.4, -0.9, 0.75, 0.5]];
+  let hits = 0, off = 0, worst = 0;
+  for (const g of ['english', 'subcontinent', 'village']) { const CG = Sim.applyVenue(C, g); for (let s = 1; s <= 4; s++) for (const bw of ['trundler', 'express', 'offspin', 'legspin']) for (const [foot, ax, ay, sp, loft] of SH) for (const cs of [0, 0.25, 0.6]) {
+    const ct = Sim.crossTick(CG, s, bw, foot); if (!ct) continue; const rel = Math.round(ct.tick - Sim.swingDur(CG, sp) * CG.hz);
+    const E = [{ tick: 0, type: 'foot', v: foot }, { tick: 0, type: 'shift', v: ct.ball.x - CG.batX - ax * (foot === 'back' ? CG.horiz.reach : CG.vert.reach) }, { tick: rel, type: 'swing', ax, ay, speed: sp, loft }];
+    const S = Sim.create(CG, s, bw); let k = 0, called = false;
+    while (S.phase !== 'done' && S.tick < 30 * CG.hz && !S.wicketDown) { while (k < E.length && E[k].tick <= S.tick) Sim.input(S, E[k++]);
+      if (S.hit && !called && S.phase === 'hit' && S.tick >= S.hit.tick + Math.round(cs * CG.hz)) { called = true; Sim.input(S, { type: 'run', call: 'go' }); } Sim.step(S); }
+    if (!S.wicketDown || S.wicketDown.how !== 'direct') continue; hits++; const B = S.ball, ey = S.wicketDown.end === 0 ? CG.stumpsY : -CG.stumpsY, d = Math.max(Math.abs(B.y - ey) - (CG.ballR + 0.02), Math.abs(B.x) - (CG.stumpHalfW + CG.ballR));
+    worst = Math.max(worst, d); if (d > 1e-6) off++; } }
+  ok(hits >= 10 && off === 0, `a direct hit is at the stumps (${hits} hits; ${off} off them; worst ${Math.max(0, worst).toFixed(2)} m out)`); }
 // ---- v20 nets ----
 console.log('\n-- v20 nets --');
 { const CN = Sim.applyVenue(C, 'nets'), N = CN.nets, dirs = [[0.75, -0.66, 0.6], [0.2, -0.98, 1.0], [-0.6, -0.8, 0.8], [0.9, 0.2, 0.7], [-0.87, -0.5, 0.9], [0.34, -0.94, 0.5]];
