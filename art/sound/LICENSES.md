@@ -67,3 +67,20 @@ Some takes are small variants of a real take:
 - The edges are middle takes raised 8 to 14% in pitch, high-passed at 600 to 800 Hz with the 300 Hz body cut, and shortened to 0.08 to 0.12 s.
 
 Every take was checked with faster-whisper (small), and none has intelligible speech. Takes with shouts or background voices were dropped. `bat_v6.py` is kept only as history.
+
+## sound-v6: VOICE-V2 crowd prototype (2026-10-31)
+
+No audio file ships from `sound-v6`. It adds code and documents only:
+- `core/audio/mm-studios-crowd.js`, a granular crowd player. No game loads it yet.
+- `A.input()` and the `send` option of `A.play()` in `core/audio/mm-studios-audio.js`.
+- `art/sound/tools/cut_grains.py` and the A/B page `art/sound/tools/voice_v2_ab.html`.
+- `art/sound/VOICE-V2.md`, the design paper.
+
+The voices flag from `audio-realism` is unchanged.
+
+The crowd grain sprite that the prototype plays is made outside the repo, in `~/MM Studios/tools/sound/grains/`, from Freesound HQ previews. All of them are CC0 1.0, and each licence was read on the sound's own page. The full list is in `SOURCES.md`, section "VOICE-V2 samples". Most sources are the same files this pass uses:
+- 114052, 490341, 438391 and 575763 for tennis and the members' stand.
+- 141250 and 141254 for the T20 crowd.
+- 819358, 453726, 452483, 853576, 260123, 829456, 675056 and 528799 for the other crowds.
+
+If the sprite ships later, it gets its own table here first.
