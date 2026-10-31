@@ -440,3 +440,39 @@ Measured (`runframes.mjs`, 150 s of the lofted demo; `actors.mjs --check` three 
 | `actors.mjs --check` | PASS | PASS | PASS (3 runs) |
 
 The lab (1,200 balls): one run 2.90 s, Run-2 5.95 s, Run-a-Three 9.02 s; no call 0 runs; the green-light player 0.50 runs a fielded ball, 0 run-outs in 382 called; amber too 0.53, 5 run-outs (median 0.15 m short); a "yes" on every ball 56 percent out; "yes then no" 37 percent out. First 5 m: the non-striker 1.12 s from the call (moving at 0.85 m/s), the striker 1.18 s from his first stride (1.38 s from the call).
+
+### The read made honest (sim v32.1, 2026-10-31)
+
+**The problem (the difficulty session, SX10, on `sixes-feel` ef364b7).** A median batter who calls Run only on green, 0.3 s after the light, was run out on 10.2 percent of calls at Coach and 6.7 percent at Hints. The target is at most 3 percent. The light went green at contact with 1.3 to 11 m to spare (once 62 m), and the run-outs were flick, attack and dive gathers. Two causes:
+1. The look ahead to the gather ran with no run called, once per ball. With no run the fielder in the copy never attacks the ball or flicks it underarm (`gatherKind`: attack and flick need the batters running), so the read expected a later gather and a slower release than the batter's own call brings about.
+2. The read was for Run pressed now. A batter who calls 0.3 s later starts 0.3 s later, about 2.3 m at top speed, and the green band was only 1.0 m.
+
+**The fix (`sim.js` `runRead`, `gatherAhead`, `finishTicks`, `copyS`; `config.js` `running`).**
+- `readReactS: 0.3`: the read is for Run pressed 0.3 s from now. Both batters are projected from that call (`finishTicks(S, 'goNow', delay)`).
+- Before the gather, the look ahead runs the sim on a copy with Run pressed at that time, so a fielder who attacks or flicks because they are running is foreseen. The break at each end is fielding's provisional plan from that gather: `throwPlan.arriveBy`, a hard shy at once from where he holds the ball, with no error (the earliest the wicket can go down).
+- After the gather and before the release, the read uses fielding's `arriveBy` at both ends (he can still throw to either). After the release it is the throw itself, as before.
+- `readBoundS: 0.45`: a real throw is that perfect shy on few balls, so the earliest break plus 0.45 s (about 3.5 m) is what the green and amber thresholds (-1.0 m and 0, unchanged) are read against. Run-outs start when this allowance passes about 0.6 s (green beyond +4 m: Hints 3.7 percent of calls), so 0.45 s leaves about 1.5 m in hand.
+- The look ahead runs on a full copy of the ball (`copyS`, structuredClone with a JSON fallback). The old copy shared `S.bowler` and `S.b2` with the real ball. Results did not change in the checks, but the read must never touch S, or a ranked replay (which shows no light) could differ.
+- Cost: one look ahead at the first read of the ball and one more when a run starts (`S._gather`, keyed by `S.run.going`), about 0.3 to 0.8 ms a read on average in Node. A look ahead on every read gave the same calls (77 and 108 against 76 and 108) at 3 to 4 ms a read, with spikes to 19 ms.
+- A caught ball or a boundary reads red with margin 99 (it was margin +1, which a wider green band would have shown as green).
+
+**Results** (`tools/difficulty` `greenCalls` seeds: a median batter, green only, 0.3 s after the light, 5 Daily bowlers, Aussie ground, 450 balls a helper; English ground, 600 other balls):
+
+| | Coach before | Coach now | Hints before | Hints now |
+|---|---|---|---|---|
+| Green-only run-outs (Aussie) | 8 of 85 calls (9.4%) | 0 of 95 (0%) | 8 of 130 (6.2%) | 0 of 131 (0%) |
+| Green-only run-outs (English, other seeds) | | 0 of 158 | | 0 of 205 |
+| Runs a ball (all balls, boundaries in) | 1.06 | 1.10 | 0.876 | 0.878 |
+| Runs made by running, fielded balls | | 95 | | 123 |
+| Perfect calls on the same balls: one call at the best moment (0 to 2 s, every 0.1 s, no reaction time) | | 277 | | 258 |
+| Perfect calls: a second call too | | 330 | | 353 |
+
+The green-only batter makes 34 percent (Coach) and 48 percent (Hints) of what perfect single calls allow. Perfect calls know the ball's future (a misfield, a wide throw) and call with no reaction time. A green-only batter cannot reach that, and the light has to cover the fastest throw any fielder can make. He now scores slightly more than with the old light, and is never run out on these balls.
+
+**Lock test.** `sixes/prototype/runread.test.js` (in the gate's `game` step): the shipped batting model plays 300 balls a helper (60 from each Daily bowler), the read refreshed every 0.1 s as `main.js` does, Run 0.3 s after green. It locks:
+- at Coach and at Hints, green-only run-outs at most 3 percent of calls (now 0 of 54 and 1 of 80);
+- at least a tenth of the balls called on green (now 54 and 80 of 300), so the test cannot pass on a light that is never green;
+- a called ball replays the same with no read (12 of 12): the read never changes the ball.
+On the old read (ef364b7) it fails: Coach 5.7 percent, Hints 8.5 percent.
+
+**For the difficulty session.** A level that runs on amber reads the same thresholds, but amber now means "a near perfect throw beats you". Retune `amberTo` against the new light. SX10 on the `greenCalls` seeds is 0 percent at Coach and at Hints.

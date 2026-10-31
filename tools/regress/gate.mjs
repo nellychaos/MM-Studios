@@ -22,8 +22,8 @@ const NODE_PATH = fs.existsSync(path.join(ROOT, 'node_modules/esbuild')) ? path.
 // name, what it locks, and the command (cmd(url) when it needs the repo served: a static server on a free port for that step only)
 const STEPS = [
   { name: 'unit', what: 'npm test: core conformance, progression, API, replays, audio, difficulty, the Sixes nets tutorial', cmd: ['npm', 'test'] },
-  { name: 'game', what: 'the game suites: Smash test.js (the guided card never covers the server), Sixes test.js and placement.test.mjs (the cast rules)',
-    cmd: ['sh', '-c', 'node smash/test.js && cd sixes/prototype && node test.js && node placement.test.mjs'] },
+  { name: 'game', what: 'the game suites: Smash test.js (the guided card never covers the server), Sixes test.js, placement.test.mjs (the cast rules) and runread.test.js (the green light is honest)',
+    cmd: ['sh', '-c', 'node smash/test.js && cd sixes/prototype && node test.js && node placement.test.mjs && node runread.test.js'] },
   { name: 'swing', what: 'Scout Swing: golf-v3/test.js --quick (rules, holes, pins, replay, feel), playtest.mjs (a round by real touch) and qa-smoke.mjs (a Daily Round on desktop and phone, the Weekend 9)',
     cmd: ['sh', '-c', 'node golf-v3/test.js --quick && node --experimental-websocket golf-v3/playtest.mjs && node --experimental-websocket golf-v3/qa-smoke.mjs'] },
   { name: 'fuzz', what: 'fuzz.mjs: 315 random points and 558 random balls through the real sims, every end state valid (no NaN, no stuck ball)', cmd: ['node', 'tools/regress/fuzz.mjs'] },

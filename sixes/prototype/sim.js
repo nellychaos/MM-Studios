@@ -775,25 +775,41 @@
   // the partner's read (display only; the sim never reads it): 'yes', 'wait' or 'no' for the run that Run would start or add now. For each end:
   // the tick the batter who finishes there grounds (Run pressed now), against the earliest the wicket can be put down there (the projected
   // gather or the throw in flight, plus the take). margin = metres he would be short at that tick (+ short), at running speed
-  function finishTicks(S, plan) { const P = { ...S, run: JSON.parse(JSON.stringify(S.run)), result: null, phase: 'hit', wicketDown: null }; if (plan === 'goNow' && S.hit) runCall(P, 'go');
-    const out = {}, R = P.run, goal = R.intent; for (let i = 1; i <= 12 * S.C.hz && R.going; i++) { P.tick = S.tick + i; stepPair(P, P.tick, 1 / S.C.hz, { noDive: true });
-      for (const r of [R.s, R.n]) if (r.made >= goal && out[r.end] == null) out[r.end] = P.tick; }
+  function finishTicks(S, plan, delay = 0) { const P = { ...S, run: JSON.parse(JSON.stringify(S.run)), result: null, phase: 'hit', wicketDown: null }, R = P.run, out = {}; if (plan === 'goNow' && S.hit && !delay) runCall(P, 'go');
+    let goal = delay && plan === 'goNow' ? null : R.intent; // the run to finish: the one Run starts or adds (delay ticks from now)
+    for (let i = 1; i <= 12 * S.C.hz && (R.going || goal == null); i++) { P.tick = S.tick + i; if (goal == null && i === delay) { runCall(P, 'go'); goal = R.intent; } stepPair(P, P.tick, 1 / S.C.hz, { noDive: true });
+      if (goal != null) for (const r of [R.s, R.n]) if (r.made >= goal && out[r.end] == null) out[r.end] = P.tick; }
     for (const r of [R.s, R.n]) if (out[r.goal] == null && r.made < goal) out[r.goal] = 1e9; return out; }
-  // where and when the ball will be gathered: the sim run ahead on a copy until the gather (cached per ball; null for a catch or a boundary)
-  function gatherAhead(S) { if (S._gather !== undefined && S._gather.from <= S.tick) return S._gather.g;
-    const T = { ...S, ball: { ...S.ball }, bat: { ...S.bat }, hit: { ...S.hit }, fielders: S.fielders.map(f => ({ ...f })), debug: { ...S.debug }, trail: [], run: JSON.parse(JSON.stringify(S.run)), field: null, throwPlan: null, wicketDown: null, result: null, runPlan: null };
-    let n = 0; while (T.phase === 'hit' && !T.field && !T.throwPlan && n++ < 25 * S.C.hz) step(T);
-    const g = T.throwPlan ? { tick: T.throwPlan.gatherTick ?? T.tick, at: T.throwPlan.from } : T.field ? { tick: T.field.gatherTick, at: T.field.at } : null; S._gather = { from: S.tick, g }; return g; } // the gather from fielding's plan or the stand-in's
+  // a copy of the ball for a look ahead: everything but the config is its own, so the look ahead never changes S (the sim's result and a
+  // ranked replay do not depend on whether the read was shown)
+  function copyS(S) { const O = { ...S, C: null, trail: [], _gather: undefined, run: { ...S.run, track: [] } }; let T;
+    try { T = structuredClone(O); } catch (e) { T = JSON.parse(JSON.stringify(O)); } T.C = S.C; return T; } // a page's own field on S that cannot be cloned falls back to JSON
+  // where, when and how the ball will be gathered if Run is pressed `delay` ticks from now (v32.1): the sim run ahead on a copy to the
+  // gather, so a fielder who attacks the ball or flicks it underarm because the batters are running is foreseen. With the gather comes
+  // fielding's provisional plan: the earliest the ball can reach each end's stumps (a hard shy with no error, throwPlan.arriveBy).
+  // Null for a catch or a boundary. Once per ball, and again when a run starts (Run pressed `delay` after the first read: a later call
+  // gives the fielder less reason to hurry, so the first look ahead is the earlier gather)
+  function gatherAhead(S, delay = 0) { if (S._gather && S._gather.going === S.run.going) return S._gather.g;
+    const T = copyS(S), call = !S.run.going; T.wicketDown = null; T.runPlan = null;
+    let n = 0; while (T.phase === 'hit' && !T.field && !T.throwPlan && n++ < 25 * S.C.hz) { if (call && n === delay + 1) runCall(T, 'go'); step(T); }
+    const TP = T.throwPlan, g = TP ? { tick: TP.gatherTick ?? T.tick, at: TP.from, arriveBy: TP.arriveBy || null, kind: TP.kind } : T.field ? { tick: T.field.gatherTick, at: T.field.at } : null;
+    S._gather = { going: S.run.going, g }; return g; }
   function runRead(S) {
     const C = S.C, K = RK(C); if (!S.hit || S.phase !== 'hit' || C.nets) return null;
     if (S.run.completed >= K.maxRuns || (S.run.going && S.run.intent >= K.maxRuns)) return { call: 'no', margin: 99 };
-    const hz = C.hz, now = S.tick, F = S.field, fin = finishTicks(S, 'goNow'), take = Math.round(K.readTakeS * hz); let gTick, gx, gy;
-    const brk = {}, TP = throwOf(S), arr = TP && (TP.breakTick ?? TP.arriveTick ?? (TP.from ? TP.releaseTick + Math.round(Math.hypot(TP.from[0] - 0.1, TP.from[1] - (TP.end === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed * hz) : null));
-    if (TP && arr != null) { brk[TP.end] = arr + (TP.breakTick != null ? 0 : take); brk[1 - TP.end] = arr + take + Math.round((K.secondThrowRelS + 20 / C.throwSpeed) * hz); }
-    else if (F && F.state === 'held' && F.atStumps != null) { brk[F.atStumps] = now + take; brk[1 - F.atStumps] = now + take + Math.round((K.secondThrowRelS + 20 / C.throwSpeed) * hz); }
-    else { if (F && F.state === 'held') { gTick = now; gx = F.at[0]; gy = F.at[1]; } else { const g = gatherAhead(S); if (!g) return pack(K.read.wait + 1); // caught or a boundary: no run
-        gTick = g.tick; gx = g.at[0]; gy = g.at[1]; }
-      for (const e of [0, 1]) brk[e] = gTick + Math.round((C.throwReleaseS + Math.hypot(gx - 0.1, gy - (e === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed + K.readTakeS) * hz); }
+    // v32.1 (the read's honesty, SX10): the read is for a batter who calls Run readReactS after the light changes, so his run starts that
+    // late; and before the gather it is the earliest likely run-out: the look ahead with Run pressed then (a fielder attacks or flicks the
+    // ball because they are running) and the fastest throw from where he gathers it (fielding's arriveBy: a hard shy at once, no error),
+    // plus readBoundS: a real throw is that perfect shy on few balls (tuned so a green-only batter is run out on at most 3 percent of calls).
+    // After the release it is the throw itself
+    const hz = C.hz, now = S.tick, F = S.field, react = Math.round((K.readReactS ?? 0) * hz), fin = finishTicks(S, 'goNow', react), take = Math.round(K.readTakeS * hz), bound = Math.round((K.readBoundS ?? 0) * hz), second = Math.round((K.secondThrowRelS + 20 / C.throwSpeed) * hz); let gTick, gx, gy;
+    const brk = {}, TP = throwOf(S), arr = TP && (TP.breakTick ?? TP.arriveTick ?? (TP.from ? TP.releaseTick + Math.round(Math.hypot(TP.from[0] - 0.1, TP.from[1] - (TP.end === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed * hz) : null)), by = S.throwPlan && S.throwPlan.provisional && S.throwPlan.arriveBy;
+    if (TP && arr != null && by && TP.breakTick == null) { for (const e of [0, 1]) brk[e] = by[e] != null ? by[e] + bound : e === TP.end ? arr + take : arr + take + second; } // held: either end, a shy at once
+    else if (TP && arr != null) { brk[TP.end] = arr + (TP.breakTick != null ? 0 : take); brk[1 - TP.end] = arr + take + second; }
+    else if (F && F.state === 'held' && F.atStumps != null) { brk[F.atStumps] = now + take; brk[1 - F.atStumps] = now + take + second; }
+    else { if (F && F.state === 'held') { gTick = now; gx = F.at[0]; gy = F.at[1]; } else { const g = gatherAhead(S, react); if (!g) return pack(99); // caught or a boundary: no run
+        if (g.arriveBy) { for (const e of [0, 1]) brk[e] = g.arriveBy[e] != null ? g.arriveBy[e] + bound : 1e9; gTick = null; } else { gTick = g.tick; gx = g.at[0]; gy = g.at[1]; } }
+      if (gTick != null) for (const e of [0, 1]) brk[e] = gTick + Math.round((C.throwReleaseS + Math.hypot(gx - 0.1, gy - (e === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed + K.readTakeS) * hz); }
     let worst = -1e9; for (const e of [0, 1]) if (fin[e] != null) worst = Math.max(worst, (fin[e] - brk[e]) / hz * K.vmax);
     return pack(worst === -1e9 ? -9 : worst);
     function pack(m) { const T = K.read; return { call: m <= T.yes ? 'yes' : m <= T.wait ? 'wait' : 'no', margin: +Math.min(99, m).toFixed(2) }; } }
