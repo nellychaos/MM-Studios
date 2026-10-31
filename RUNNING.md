@@ -476,3 +476,17 @@ The green-only batter makes 34 percent (Coach) and 48 percent (Hints) of what pe
 On the old read (ef364b7) it fails: Coach 5.7 percent, Hints 8.5 percent.
 
 **For the difficulty session.** A level that runs on amber reads the same thresholds, but amber now means "a near perfect throw beats you". Retune `amberTo` against the new light. SX10 on the `greenCalls` seeds is 0 percent at Coach and at Hints.
+
+### The non-striker walks back before the next ball (2026-10-31)
+
+The `nonstriker` check failed on `sixes-feel` ef364b7 ("1.51 m out of his ground at the end"). Two causes:
+- **The check measured the wrong ball.** At the end of an innings the game starts the next ball by itself within the check's 2.5 s window, so "the end" was measured on the next ball while he backed up for it.
+- **A real snap.** When the next ball came before his walk back ended (a quick tap on Next, or the end of an innings), the drawn non-striker jumped to his crease, because the sim starts every ball with him in his ground.
+
+The fix:
+- **`src/cast.js`.** At a new ball he goes on from where he was drawn last. He walks back behind his line, or jogs up to 3 m/s when the next ball came quickly. He gets there 0.3 s before the run-up (the pre-roll), or before the sim backs him up again when the pre-roll is short. He is drawn wherever he is further out: on his walk back, or at the sim's back-up position. So he never jumps, and then he turns and backs up with the bowler.
+- **`tools/live_fixes_check.mjs` nonstriker.** "At the end" is still 2.5 s after the dead ball. When the game starts the next ball first, he must be in his ground before the sim backs him up for that ball. That same measure is that ball's start. The check still requires him to start each ball in his ground, to be 0.5 to 2.0 m out at the release, and to be at most 2.5 m out with no call.
+
+Results:
+- `nonstriker` passed twice in a row.
+- `actors.mjs --check`: the non-striker has 0 jumps, 0 snaps, 0 statues and 0 treadmill frames. The check fails on the bowler and the fielders, which this change does not touch.

@@ -124,12 +124,22 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       // v31 (RUNNING.md 2.4): he backs up with the bowler (the sim's backUpAt moves him): backing_up_walk at his pace while he walks (the clip
       // steps in place at 1.2 m/s), backing_up_set as he stops, until a run is called
       const bf = backUpFrame(S, C, Sim, S.tick, nsMem); ny = cy - bf.p; nx = B.ns.x;
-      if (nsMem.nbS !== S) { nsMem.nbS = S; nsMem.nbY = null; nsMem.wHd = null; }
+      if (nsMem.nbS !== S) { // a new ball: he goes on from where he was drawn last (out of his ground when the ball before ended early)
+        const tgt = B.ns.y - NS_BEHIND, out = nsLast.S && nsLast.S !== S && S.phase === 'runup' ? nsLast.y - tgt : 0, pr = typeof window !== 'undefined' && window.__preRoll, preLeft = pr && pr.S === S ? pr.left : 0;
+        const gap = Math.max(0, (S.releaseTick - Math.round((C.running.backUp.startS ?? 1) * C.hz) - S.tick) / C.hz), by = preLeft >= 0.6 ? preLeft - 0.3 : preLeft + gap - 0.35; // back before the run-up (the pre-roll), else before the sim backs him up again
+        nsMem.cw = out > 0.02 && out < 4 ? { y0: nsLast.y, x0: nsLast.x, tgt, t0: performance.now() / 1000, v: Math.min(NS_JOG, Math.max(NS_WALK, out / Math.max(0.3, by))) } : null; // walk, or jog when the next ball came quickly
+        nsMem.nbS = S; nsMem.nbY = null; nsMem.wHd = null; }
+      if (nsMem.cw && S.phase !== 'done') { // the walk back into his ground before he backs up: drawn where he is further out, his walk back or the sim's back-up
+        const W = nsMem.cw, now = performance.now() / 1000, wy = Math.max(W.tgt, W.y0 - W.v * (now - W.t0)), back = wy > ny + 1e-3;
+        nsMem.wHd = nsMem.wHd ?? Math.PI / 2; { const want = back ? Math.PI / 2 : -Math.PI / 2, dh = Math.atan2(Math.sin(want - nsMem.wHd), Math.cos(want - nsMem.wHd)), mx = 7 * Math.max(dt, 1 / 240); nsMem.wHd += Math.max(-mx, Math.min(mx, dh)); }
+        if (back) { ny = wy; nx = W.x0 + (B.ns.x - W.x0) * Math.min(1, (W.y0 - wy) / Math.max(1e-3, W.y0 - W.tgt)); heading = nsMem.wHd; phase += W.v * dt / 1.5; pose = locoPose(W.v, phase); }
+        else if (Math.abs(nsMem.wHd + Math.PI / 2) > 0.05) heading = nsMem.wHd; else nsMem.cw = null; } // he turns to face the striker, then backs up as the sim does
       if (S.phase === 'done') { // the ball over with no run called (no hit, or a hit he did not run): he walks back behind his line from where he backed up to
         const now = performance.now() / 1000; if (nsMem.nbY == null) { nsMem.nbY = ny; nsMem.nb0 = ny; nsMem.nbT0 = now; nsMem.nbLast = now; } // the wall clock (a bowled ball's slow motion, or slow frames, would leave him out)
         const rd = Math.max(0, now - nsMem.nbLast); nsMem.nbLast = now; const tgt = B.ns.y - NS_BEHIND, d0 = tgt - nsMem.nb0, ny1 = nsMem.nb0 + Math.sign(d0) * Math.min(Math.abs(d0), NS_WALK * (now - nsMem.nbT0)), st = ny1 - nsMem.nbY; nsMem.nbY = ny1; ny = ny1;
         const want = Math.abs(st) > 1e-4 ? Math.PI / 2 : -Math.PI / 2; nsMem.wHd = nsMem.wHd ?? -Math.PI / 2; { const dh = Math.atan2(Math.sin(want - nsMem.wHd), Math.cos(want - nsMem.wHd)), mx = 7 * Math.max(rd, 1 / 240); nsMem.wHd += Math.max(-mx, Math.min(mx, dh)); } heading = nsMem.wHd; // he turns at a real rate
         if (Math.abs(st) > 1e-4) { phase += NS_WALK * rd / 1.5; pose = locoPose(NS_WALK, phase); } else pose = mixPose(POSE.stand, POSE.ready, 0.2); }
+      else if (nsMem.cw && pose !== POSE.stand) { /* walking back (above) */ }
       else if (bf.walk && Rg && hasClip(Rg, 'backing_up_walk')) { const cs = (rigMeta().clips.backing_up_walk.speed || 0.825) * SCOUT_SCALE, t0 = 1 / 30, loop = clipLen(Rg, 'backing_up_walk') - t0;
         clipPose = { clip: 'backing_up_walk', t: t0 + ((nsMem.buPh / (cs * loop)) % 1) * loop }; }
       else if (bf.set != null && Rg && hasClip(Rg, 'backing_up_set')) clipPose = { clip: 'backing_up_set', t: bf.set };
