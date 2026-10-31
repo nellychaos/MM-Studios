@@ -87,6 +87,9 @@
       fillLater(nb, (d, i0, i1) => { for (let i = i0; i < i1; i++) d[i] = Math.random() * 2 - 1; }, () => { noiseBuf = nb; });
       return true;
     }
+    // the input of a bus, for a module that adds its own processing (the crowd's distance and room)
+    A.input = b => ac ? bus[b] || null : null;
+
     // work that must not stall a frame: run when the page is idle (or on the next task), in slices of 8192 samples
     const idle = f => (root.requestIdleCallback ? root.requestIdleCallback(f, { timeout: 250 }) : setTimeout(f, 0));
     function fillLater(buf, fill, done) {
@@ -218,7 +221,7 @@
       while (a < b && Math.abs(d[a]) < 1e-4) a++; while (b > a && Math.abs(d[b]) < 1e-4) b--;
       return buf._lb = [a / buf.sampleRate, (b + 1) / buf.sampleRate];
     }
-    // play a bank sound: o = { bus, gain, rate, pan, when, lp, hp, offset, dur, fadeOut, loop, variant, fadeIn }
+    // play a bank sound: o = { bus, gain, rate, pan, when, lp, hp, offset, dur, fadeOut, loop, variant, fadeIn, send (one more node to feed) }
     // returns { src, g, dur, at } or null when the file is not ready (the caller plays its code layer instead)
     A.play = (name, o) => {
       o = o || {}; const s = bank[name]; if (!s || !ac || !unlocked) return null;
@@ -234,7 +237,7 @@
       if (o.fadeIn) { g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(lvl, at + o.fadeIn); } else g.gain.value = lvl;
       node.connect(g); node = g;
       if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); node.connect(p); node = p; }
-      node.connect(bus[o.bus || s.bus] || bus.sfx);
+      node.connect(bus[o.bus || s.bus] || bus.sfx); if (o.send) node.connect(o.send);
       const dur = o.dur || ((seg ? seg[1] : buf.duration) - (o.offset || 0)) / rate;
       if (o.fadeOut && !o.loop) { const f = Math.min(o.fadeOut, dur); g.gain.setValueAtTime(lvl, at + dur - f); g.gain.linearRampToValueAtTime(0.0001, at + dur); } // a cut clip ends without a click
       src.start(at, off); if (!o.loop) src.stop(at + dur + 0.02); else if (o.dur) src.stop(at + o.dur);

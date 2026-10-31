@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scout voice v2</title>
+<style>
+:root { --bg: #0A0805; --ink: #F2EBE8; --ink2: #b9aea8; --acc: #FF5408; --plate: #1a1511; --line: #3a2f27; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 Inter, system-ui, sans-serif; }
+main { max-width: 920px; margin: 0 auto; padding: 20px 16px 80px; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 4px; } h3 { font-size: 15px; margin: 14px 0 2px; color: var(--ink2); }
+p { color: var(--ink2); margin: 4px 0 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.v { width: 150px; font-weight: 700; }
+button, select { background: var(--plate); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+button.go { border-color: var(--acc); }
+input[type=range] { width: 200px; accent-color: var(--acc); }
+pre { background: var(--plate); padding: 10px; border-radius: 8px; font-size: 12px; max-height: 160px; overflow: auto; color: var(--ink2); white-space: pre-wrap; }
+</style></head>
+<body><main>
+<h1>Scout voice v2: the big crowd</h1>
+<p>Nelson, 2026-10-27: the crowd should be subtle and realistic, not samples of 2-3 people; fewer voice lines (option 3); the loudspeaker was tried and dropped ("Dry is best"). The voice here is the game's current voice from main, because the voice source is still your decision (real actors or ElevenLabs). Listen to the crowd, not the voice. Tap anything first: the browser keeps sound off until a tap.</p>
+<div class="row"><span class="v">Venue</span><select id="ven"><option value="clay">Paris (French)</option><option value="grass">London SW19</option><option value="hard">Melbourne</option><option value="nyc">New York</option><option value="carpet">Stockholm</option></select><button id="stop">Stop all</button></div>
+
+<h2>1. A game: score calls only, dry, with the big crowd</h2>
+<p>Five points. The crowd hushes for the serve; the point is room tone only; the applause comes from a real stadium crowd, sized by the rally; then the umpire says only the score. A long rally and an "Out!" get a real reaction swell from the stand. No two applause are the same.</p>
+<div class="row"><button class="go" id="game">Play a game at the venue</button></div>
+
+<h2>2. The crowd on its own</h2>
+<h3>Tennis</h3>
+<div class="row"><button class="go" data-cs="tennis">Start the tennis crowd</button><button data-mode="point">Hush (a point)</button><button data-mode="between">Between points</button></div>
+<div class="row"><span class="v">Applause</span><button data-apl="0.15">After an error</button><button data-apl="0.45">A good point</button><button data-apl="0.8">A great rally</button><button data-apl="1">Match point won</button></div>
+<div class="row"><span class="v">Reactions</span><button data-re="rx,0.3">A small reaction</button><button data-re="rx,0.9">A big reaction</button></div>
+<div class="row"><span class="v">Tension</span><input type="range" id="ten" min="0" max="100" value="0"><span id="tenv">0</span></div>
+<h3>Cricket</h3>
+<div class="row"><button class="go" data-cs="cricket">Start the cricket crowd</button><button data-mode="nets">The nets (no crowd)</button><button data-mode="between">Back to the ground</button></div>
+<div class="row"><span class="v">Events</span><button data-ev="four">A four</button><button data-ev="six">A six</button><button data-ev="wicket">A wicket</button><button data-ev="beaten">Beaten</button></div>
+
+<h2>3. Check every grain</h2>
+<p>Play each grain on its own, dry, with no room. Tap "bad" on any grain with music, a clear single voice, or a small-room sound. I read your marks from this page and remove those grains.</p>
+<div class="row"><span class="v">Kind</span><select id="gk"></select><span id="gbad"></span></div>
+<div id="glist"></div>
+
+<h2>Log</h2>
+<pre id="log"></pre>
+
+<script src="f/core/audio/mm-studios-audio.js"></script>
+<script src="f/core/audio/mm-studios-crowd.js"></script>
+<script>
+const A = MMStudiosAudio.create({ base: './', voices: true });   // audio-realism gates every sprite behind voices: the page needs the calls and the crowd sprite
+A.sprite('crowd', { file: 'g/crowd_grains', bus: 'crowd' });
+for (const v of ['clay', 'grass', 'hard', 'nyc', 'carpet']) A.sprite('calls_' + v, { file: 'a/smash/assets/audio/calls/' + v, bus: 'calls' });
+const C = MMStudiosCrowd.create(A, { key: 'crowd' });
+const $ = s => document.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms)), rnd = (a, b) => a + Math.random() * (b - a);
+const logEl = $('#log'); const log = m => { logEl.textContent = m + '\n' + logEl.textContent.slice(0, 3000); };
+const ven = () => $('#ven').value;
+A.prewarm(); A.load();
+const go = () => A.unlock();
+const say = (clip, gap) => { const n = `calls_${ven()}/${clip}`, ok = A.say(n, { gap: gap == null ? 0.15 : gap }); log((ok ? 'say ' : 'not ready ') + n); return ok; };
+
+// a game: [score clip, rally length 0-1, how it ends]
+const PTS = [['sc_1_0', 0.3, 'winner'], ['sc_2_2', 0.6, 'winner'], ['deuce', 0.9, 'long'], ['adv_scout', 0.4, 'out'], ['game_scout', 0.7, 'winner']];
+let run = 0;
+$('#game').onclick = async () => {
+  go(); const my = ++run, v = ven();
+  C.stop(0.2); await wait(300); C.start('tennis').tension(0.2); log('game at ' + v); await wait(3000);
+  for (const [clip, rally, end] of PTS) {
+    if (my !== run) return;
+    C.mode('point'); C.tension(/adv|deuce/.test(clip) ? 0.7 : 0.3); log('hush: the serve');
+    await wait(rnd(1800, 2400) + rally * 5000); if (my !== run) return;
+    if (end === 'long') { C.react('ooh', 0.5); await wait(900); }
+    if (end === 'out') { say('line_out', 0); await wait(350); C.mode('between'); C.react('sigh', 0.4); C.applause(0.12, { delay: 0.6 }); }
+    else { C.mode('between'); C.applause(0.25 + rally * 0.6); }
+    await wait(rnd(900, 1400)); say('um_' + clip); await wait(rnd(3500, 5000));
+  }
+  if (my !== run) return; C.tension(0); log('game over');
+};
+
+function crowdFor(ev) {
+  if (ev === 'four') C.applause(rnd(0.4, 0.55), { delay: 0.3 });
+  if (ev === 'six') { C.react('ooh', 0.6); C.react('cheer', 0.5, { delay: 0.9 }); C.applause(0.85, { delay: 1.0 }); }
+  if (ev === 'wicket') { C.react('gasp', 0.7); C.applause(0.6, { delay: 0.9 }); }
+  if (ev === 'beaten') C.react('ooh', 0.3);
+}
+document.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { go(); run++; C.stop(0.2); setTimeout(() => { C.start(b.dataset.cs); log('crowd ' + b.dataset.cs); }, 300); });
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { go(); C.mode(b.dataset.mode); log('mode ' + b.dataset.mode); });
+document.querySelectorAll('[data-apl]').forEach(b => b.onclick = () => { go(); const len = C.applause(+b.dataset.apl); log(len ? `applause ${b.dataset.apl}: ${len.toFixed(1)} s` : 'start a crowd first'); });
+document.querySelectorAll('[data-re]').forEach(b => b.onclick = () => { go(); const [k, s] = b.dataset.re.split(','); C.react(k, +s); log('react ' + k); });
+document.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { go(); crowdFor(b.dataset.ev); log('event ' + b.dataset.ev); });
+$('#ten').oninput = e => { C.tension(e.target.value / 100); $('#tenv').textContent = e.target.value; };
+$('#stop').onclick = () => { run++; C.stop(0.3); A.clearCalls(); log('stop'); };
+// ---------- section 4: the grain check ----------
+const bad = new Set(); try { (JSON.parse(localStorage.getItem('v2.bad') || '[]')).forEach(n => bad.add(n)); } catch (e) { /* no storage */ }
+const saveBad = () => { try { localStorage.setItem('v2.bad', JSON.stringify([...bad])); } catch (e) { /* no storage */ } $('#gbad').textContent = bad.size ? `${bad.size} marked bad` : ''; };
+let GMAP = null;
+fetch('g/crowd_grains.json', { cache: 'no-store' }).then(r => r.json()).then(m => {
+  GMAP = m; const kinds = [...new Set(Object.keys(m.clips).map(n => n.replace(/_\d+$/, '')))];
+  $('#gk').innerHTML = kinds.map(k => `<option>${k}</option>`).join(''); showKind(); saveBad();
+});
+function showKind() {
+  const k = $('#gk').value, el = $('#glist'); el.innerHTML = '';
+  for (const n of Object.keys(GMAP.clips).filter(n => n.replace(/_\d+$/, '') === k)) {
+    const r = document.createElement('div'); r.className = 'row';
+    const p = document.createElement('button'); p.textContent = `${n} (freesound ${GMAP.src ? GMAP.src[n] : '?'}, ${GMAP.clips[n][1].toFixed(1)} s)`;
+    p.onclick = () => { go(); A.play('crowd/' + n, { bus: 'sfx', gain: 1.6 }); log('grain ' + n); };
+    const x = document.createElement('button'); const paint = () => { x.textContent = bad.has(n) ? 'bad (tap to undo)' : 'bad'; x.className = bad.has(n) ? 'go' : ''; };
+    x.onclick = () => { bad.has(n) ? bad.delete(n) : bad.add(n); paint(); saveBad(); };
+    paint(); r.append(p, x); el.appendChild(r);
+  }
+}
+$('#gk').onchange = showKind;
+window.__v2 = { A, C, bad };
+</script>
+</main></body></html>
