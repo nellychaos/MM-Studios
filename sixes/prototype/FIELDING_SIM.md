@@ -147,3 +147,17 @@ Fingerprint after the v19 retune: `433994a6d3b9231ce6d2f47a0a2714a1`.
 - A trial merge of `running-feel` b851747 onto this branch (a throwaway worktree, not committed) has 3 small conflicts (resolveFielded:
   this branch's, without the no-call auto-run branch; the API list: both; one test label) and passes `test.js`, `qa_running.cjs`,
   `field.qa.cjs`.
+
+### v32 the provisional throw (difficulty on sixes-feel a0108bc, 2026-10-31)
+- The run read (running's `runRead`) uses `throwPlan.arriveTick`. The plan at the gather timed a straight line at the throw's speed
+  (a return at 17 m/s when no shy was on yet), so it was about 0.5 s later than the shy that followed: the light showed green on balls
+  that ended in a run-out (a median batter on green: 39% run out at Coach, 13% at Hints).
+- `aimThrow(S, F, D, err, x, y)`: the release's aim, launch and pre-run in one place. The release calls it with the throw's error; the
+  provisional plan (`provisionalArrN`) calls it without, as a hard shy, from where the holder will be at the release (he slows to a stop
+  as in `liveBall`), for both ends. `throwPlan.arriveTick` is the named end's; `throwPlan.arriveBy [end0, end1]` is the earliest arrival
+  at each end (fielding can still change the end at the release). A shy is the fastest throw he can make, so the plan is never later.
+- Two fixes in the launch solver (they show at the release too): a throw on the bounce solves for where it first lands (the height at
+  the aim point had a second root on a high lob, about 1 s slower); a target out of reach (a slow wild shy from the deep) takes the
+  longest carry, not the lowest (it landed 15 m out and stopped short of the stumps).
+- Lock (test.js): over 435 gathers of six kinds, the provisional arrival at the end he throws to is never more than 2 ticks later than
+  the throw (worst 0). Fingerprint now `86c68dfbb612eaee43a122ccd919d563` (the solver fixes change long throws).
