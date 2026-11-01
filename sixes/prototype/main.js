@@ -201,11 +201,14 @@
     return [{ id: 'run', x: x0, y, w, h: 48, label: S.run.going ? 'Again' : 'Run' }, { id: 'runback', x: x0 + w + 6, y, w, h: 48, label: 'No' }]; }
   // v31 the partner's read (RUNNING.md 2.3, Sim.runRead): green "yes", amber "wait", red "no" for the run Run would start or add now. By helper:
   // Coach and Hints from contact (Coach: the Run button glows on green), Light once the fielder has the ball, Off never (shouts only)
-  const READ_COL = { yes: '#3FBF6A', wait: '#F2B233', no: '#E5484D' }, READ_WORD = { yes: 'Yes', wait: 'Wait', no: 'No' };
+  const READ_STEPS = 600; const READ_COL = { yes: '#3FBF6A', wait: '#F2B233', no: '#E5484D' }, READ_WORD = { yes: 'Yes', wait: 'Wait', no: 'No' };
   function runRead() { const S = G.S; if (!S || !S.hit || S.phase !== 'hit' || C.nets || !Sim.runRead) return null; const h = G.helper || 'Hints';
     if (h === 'Off' || (h === 'Light' && !S.field)) return null;
     if (G.read && G.read.S === S && S.tick - G.read.tick < 24) return G.read.r; // refreshed every 0.1 s of sim time
-    const r = Sim.runRead(S); G.read = { S, tick: S.tick, r }; return r; }
+    // (2026-10-31, the phone's long tasks) not in the contact frame, where the field's look ahead starts; its own look ahead at most
+    // READ_STEPS sim steps a frame and none while the field's own runs (one look ahead a frame), the light off until it is ready
+    if (!G.readHit || G.readHit.S !== S) G.readHit = { S, tick: S.tick }; if (S.tick === G.readHit.tick || G.readWait === S.tick || window.__planBusy) return null; // once a frame (it is asked twice), and not while the field's look ahead runs
+    const r = Sim.runRead(S, READ_STEPS); if (r) G.read = { S, tick: S.tick, r }; else G.readWait = S.tick; return r; }
   function buttons() { const all = buttonsAll().concat(runBtns()); if (url.has('debug')) return all; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return []; return all.filter(b => b.id === 'next' || b.id === 'run' || b.id === 'runback'); } // share: no NEXT under the menus
   function buttonsAll() { const y = H - 52 - SAFE.b, w = Math.min(86, (W - 40) / 5); const t = 58, sw = Math.min(96, (W - 20) / 4);
     const nw = Math.min(118, W * 0.32); // v27.1 a pill wide enough for 'Next ball'

@@ -788,13 +788,15 @@
   // gather, so a fielder who attacks the ball or flicks it underarm because the batters are running is foreseen. With the gather comes
   // fielding's provisional plan: the earliest the ball can reach each end's stumps (a hard shy with no error, throwPlan.arriveBy).
   // Null for a catch or a boundary. Once per ball, and again when a run starts (Run pressed `delay` after the first read: a later call
-  // gives the fielder less reason to hurry, so the first look ahead is the earlier gather)
-  function gatherAhead(S, delay = 0) { if (S._gather && S._gather.going === S.run.going) return S._gather.g;
-    const T = copyS(S), call = !S.run.going; T.wicketDown = null; T.runPlan = null;
-    let n = 0; while (T.phase === 'hit' && !T.field && !T.throwPlan && n++ < 25 * S.C.hz) { if (call && n === delay + 1) runCall(T, 'go'); step(T); }
+  // gives the fielder less reason to hurry, so the first look ahead is the earlier gather). `budget` (2026-10-31, the phone's long tasks):
+  // at most that many steps on this call; undefined while the look ahead is still on its way (the copy is taken on the first call and
+  // stepped on, so the answer is the one a single call then would give)
+  function gatherAhead(S, delay = 0, budget = Infinity) { let J = S._gather && S._gather.going === S.run.going ? S._gather : null; if (J && J.done) return J.g;
+    if (!J) { const T = copyS(S); T.wicketDown = null; T.runPlan = null; J = S._gather = { going: S.run.going, T, n: 0, call: !S.run.going, delay, done: false, g: null }; }
+    const T = J.T; let b = 0; while (T.phase === 'hit' && !T.field && !T.throwPlan && J.n < 25 * S.C.hz) { if (b++ >= budget) return undefined; J.n++; if (J.call && J.n === J.delay + 1) runCall(T, 'go'); step(T); }
     const TP = T.throwPlan, g = TP ? { tick: TP.gatherTick ?? T.tick, at: TP.from, arriveBy: TP.arriveBy || null, kind: TP.kind } : T.field ? { tick: T.field.gatherTick, at: T.field.at } : null;
-    S._gather = { going: S.run.going, g }; return g; }
-  function runRead(S) {
+    J.done = true; J.T = null; J.g = g; return g; }
+  function runRead(S, budget = Infinity) { // null while the look ahead is on its way (a budget: main.js)
     const C = S.C, K = RK(C); if (!S.hit || S.phase !== 'hit' || C.nets) return null;
     if (S.run.completed >= K.maxRuns || (S.run.going && S.run.intent >= K.maxRuns)) return { call: 'no', margin: 99 };
     // v32.1 (the read's honesty, SX10): the read is for a batter who calls Run readReactS after the light changes, so his run starts that
@@ -807,7 +809,7 @@
     if (TP && arr != null && by && TP.breakTick == null) { for (const e of [0, 1]) brk[e] = by[e] != null ? by[e] + bound : e === TP.end ? arr + take : arr + take + second; } // held: either end, a shy at once
     else if (TP && arr != null) { brk[TP.end] = arr + (TP.breakTick != null ? 0 : take); brk[1 - TP.end] = arr + take + second; }
     else if (F && F.state === 'held' && F.atStumps != null) { brk[F.atStumps] = now + take; brk[1 - F.atStumps] = now + take + second; }
-    else { if (F && F.state === 'held') { gTick = now; gx = F.at[0]; gy = F.at[1]; } else { const g = gatherAhead(S, react); if (!g) return pack(99); // caught or a boundary: no run
+    else { if (F && F.state === 'held') { gTick = now; gx = F.at[0]; gy = F.at[1]; } else { const g = gatherAhead(S, react, budget); if (g === undefined) return null; if (!g) return pack(99); // caught or a boundary: no run
         if (g.arriveBy) { for (const e of [0, 1]) brk[e] = g.arriveBy[e] != null ? g.arriveBy[e] + bound : 1e9; gTick = null; } else { gTick = g.tick; gx = g.at[0]; gy = g.at[1]; } }
       if (gTick != null) for (const e of [0, 1]) brk[e] = gTick + Math.round((C.throwReleaseS + Math.hypot(gx - 0.1, gy - (e === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed + K.readTakeS) * hz); }
     let worst = -1e9; for (const e of [0, 1]) if (fin[e] != null) worst = Math.max(worst, (fin[e] - brk[e]) / hz * K.vmax);

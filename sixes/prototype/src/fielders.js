@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { buildScoutMesh, useScoutMesh, sculptFurMats } from './scout_mesh.js'; // single-mesh rabbit (face C) for the whole cast; ?scoutmesh=0 = old
 import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutline, TOK } from './scout.js';
-import { planBall, supportTargets } from './fieldplan.js';
+import { planBall, planJob, planRun, supportTargets } from './fieldplan.js';
 import { rigReady, rigMeta, rigTouch, makeRabbit, hasClip, clipLen, animate, runCycle, castItemOn, setRabbitLook, SCOUT_SCALE } from './rig.js'; import { fielderLook } from './looks.js'; // every cast member is the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat } from '../../../smash/kit3d.js';
 import { keeperGloves } from './dress.js'; // the game's own meshes on the rig (the keeper's gloves)
@@ -391,7 +391,8 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   { const CF = C0.castField || {}; team.forEach((f, i) => { if (!f.rig) return; // v27.3 the fielding side's items (config castField)
     setRabbitLook(f.rig, fielderLook(i)); // each fielder's own fur tone and build (src/looks.js; no draw call)
     if (rigTouch()) return; /* phones: the bowler's item only (the 40-call guideline) */ if (f.keeper) castItemOn(f.rig, CF.keeper, THREE); else if (CF.fielders && CF.fielders.length) castItemOn(f.rig, CF.fielders[i % CF.fielders.length], THREE); }); }
-  let curS = null, plan = null, post = 0, lastTick = -1, vis = null, wall = 0;
+  let curS = null, plan = null, job = null, post = 0, lastTick = -1, vis = null, wall = 0;
+  const PLAN_STEPS = 600; // the look ahead's sim steps a frame (2026-10-31: in one go it was a 60-140 ms task on a phone, 600 is about 12 ms there); main.js's run read waits while it runs (window.__planBusy)
   const plans = new WeakMap(); let events = [], emitted = 0, lastNow = -1;
   // Audio/behaviour hooks: deterministic schedule in sim seconds (from S.tick / plan.finishTick), emitted once when the visual clock passes them.
   // Listen with window.addEventListener('scout-fielder', e => e.detail) or read window.__FIELD_EVENTS. detail = { type, t, fielder, name, x, y }.
@@ -430,7 +431,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (k === 'runCatch' || k === 'highCatch' || k === 'boundaryCatch') ev.push({ type: k, t: fin, fielder: a });
       if (k === 'six') ev.push({ type: 'groan', t: fin, fielder: -1 }); }
     return ev.sort((x, y) => x.t - y.t).map(e => ({ ...e, t: +e.t.toFixed(4), name: e.fielder >= 0 ? S.fielders[e.fielder].n : null })); }
-  function reset(S) { const prevVis = vis; curS = S; plan = null; events = []; post = 0; vis = S.fielders.map(F => ({ x: F.x, y: F.y }));
+  function reset(S) { const prevVis = vis; curS = S; plan = null; job = null; events = []; post = 0; vis = S.fielders.map(F => ({ x: F.x, y: F.y }));
     // v25: carry each fielder's last visual spot into the next ball so they jog back to their mark instead of snapping (far ones snap)
     // pacing: after a camera cut (main.js newBall, window.__cutS) a fielder farther than CUT_NEAR from his mark stands CUT_NEAR away on his line
     const cut = window.__cutS === S;
@@ -442,9 +443,13 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     wall += dtReal; const hz = C.hz, tSim = S.tick / hz, rel = S.releaseTick / hz;
     if (fdone(S)) post = opt.post !== undefined ? opt.post : post + dtReal * (opt.timeScale === undefined ? 1 : opt.timeScale); else post = 0;
     const rk = S.run ? (S.run.called ? 1 : 0) + ':' + (S.run.intent | 0) : ''; // the run calls so far
-    if (S.hit && !plan) { plan = plans.get(S) || planBall(Sim, S); if (plan.rk === undefined) plan.rk = rk; plans.set(S, plan); events = schedule(S, C); }
-    else if (S.hit && plan && !fdone(S) && plan.rk !== rk) { // v31: not after the gather (the throw is decided; a re-plan reset the drawn field) // a run called after contact changes the outcome (a shy, a run-out): plan again from now
-      plan = planBall(Sim, S); plan.rk = rk; plans.set(S, plan); events = schedule(S, C); for (const e of events) if (e.t <= tSim + 1e-9) e.done = true; } // the cues already played stay played
+    // the look ahead runs over frames (PLAN_STEPS a frame; at the gather it finishes at once): the plan from contact, and again from the
+    // tick a run is called. Until it is ready the field keeps its last plan (none from contact: the fielders hold their set a frame or two)
+    if (S.hit && !plan && !job && plans.get(S)) { plan = plans.get(S); events = schedule(S, C); }
+    else if (S.hit && !job && (!plan || (!fdone(S) && plan.rk !== rk))) job = { J: planJob(S), rk, first: !plan }; // v31: no re-plan after the gather (the throw is decided; a re-plan reset the drawn field) // a run called after contact changes the outcome (a shy, a run-out): plan again from now
+    if (job && planRun(Sim, job.J, fdone(S) ? Infinity : PLAN_STEPS)) { plan = planBall(Sim, S, job.J); plan.rk = job.rk; plans.set(S, plan); events = schedule(S, C);
+      if (!job.first) for (const e of events) if (e.t <= tSim + 1e-9) e.done = true; job = null; } // after a re-plan the cues already played stay played
+    window.__planBusy = !!job;
     if (!events.length || S !== curS) events = schedule(S, C);
     if (fdone(S) && !S.hit && S.debug.contact === 'EDGE' && !events.some(e => e.type === 'edge')) events.push({ type: 'edge', t: tSim, fielder: -1, thin: S.debug.edgeThin ?? 0, side: S.debug.edgeSide || null, playedOn: true, name: null }); // v29 a played-on edge has no hit (no plan): its cue all the same
     const tNow = fdone(S) && plan ? plan.finishTick / hz + post : tSim; // continuous visual clock (sim time, then extrapolated after the finish)

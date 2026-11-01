@@ -7,10 +7,18 @@ export function cloneS(S) {
     run: S.run && JSON.parse(JSON.stringify(S.run)) }; // the runners move in the look-ahead (a run called): their own copy, never the live one
 }
 const RETURN_PACE = 0.55; // a return with no run on: this share of the throw speed
-// Run ahead from a post-contact state. Returns the plan used by the fielder animator.
-export function planBall(Sim, S) {
-  const C = S.C, T = cloneS(S), track = [], ftrack = []; let n = 0;
-  while (T.phase !== 'done' && n < 25 * C.hz) { Sim.step(T); n++; if (T.tick % 4 === 0 || T.phase === 'done') { track.push([T.tick, T.ball.x, T.ball.y, T.ball.z, T.ball.vx, T.ball.vy, T.ball.vz]); ftrack.push([T.tick, T.fielders.map(f => [f.x, f.y])]); } }
+// The look ahead in steps (2026-10-31, the phone's long tasks): planJob copies the state, planRun steps the copy at most `budget` steps
+// a call (true when it is at the ball's end), planBall makes the plan from it. Spread over frames it is the same plan as in one go: the
+// copy is the state at planJob and has nothing of its own in common with the live state (a deep copy, as the sim's own look ahead)
+export function planJob(S) { let T; const O = { ...S, C: null, trail: [], _gather: undefined };
+  try { T = structuredClone(O); } catch (e) { T = cloneS(S); } T.C = S.C; return { T, track: [], ftrack: [], n: 0 }; }
+export function planRun(Sim, J, budget = Infinity) { const T = J.T; let b = 0;
+  while (T.phase !== 'done' && J.n < 25 * T.C.hz) { if (b++ >= budget) return false; Sim.step(T); J.n++; if (T.tick % 4 === 0 || T.phase === 'done') { J.track.push([T.tick, T.ball.x, T.ball.y, T.ball.z, T.ball.vx, T.ball.vy, T.ball.vz]); J.ftrack.push([T.tick, T.fielders.map(f => [f.x, f.y])]); } }
+  return true; }
+// Run ahead from a post-contact state. Returns the plan used by the fielder animator (from a finished planJob, or in one go).
+export function planBall(Sim, S, J = null) {
+  if (!J) { J = { T: cloneS(S), track: [], ftrack: [], n: 0 }; planRun(Sim, J); }
+  const C = S.C, T = J.T, track = J.track, ftrack = J.ftrack;
   const r = T.result || { how: 'dead', runs: 0 }, B = T.ball;
   const m = /CAUGHT \((.+)\)|fielded by (.+)|overthrow.*\((.+)\)|RUN OUT \((.+)\)/i.exec(r.how); const name = m && (m[1] || m[2] || m[3] || m[4]); // a run-out names the thrower too
   let actor = name ? T.fielders.findIndex(f => f.n === name) : -1;
