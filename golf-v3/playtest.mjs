@@ -71,7 +71,7 @@ try {
   { const b2 = [290, 600]; await tp('touchStart', b2); for (let i = 1; i <= 6; i++) { await tp('touchMove', [b2[0], b2[1] - i * 12]); await sleep(30); } await tp('touchEnd');
     ok(await until(`V3.log.length===1&&V3.log[0].c==='push'&&V3.log[0].club==='P'`, 4000), 'putting: a forward push plays a putt ' + (await page.eval('JSON.stringify(V3.log[0])'))); }
   // weekend round has nine holes
-  await page.goto(srv.url + '/golf-v3/?fast&auto=weekend'); await sleep(1200); ok(await page.eval(`V3.R&&V3.R.holes.length===9`), 'the Weekend 9 has nine holes');
+  await page.goto(srv.url + '/golf-v3/?fast&auto=weekend&day=2026-10-26'); await sleep(1200); // a fixed day: some days open on a Saltmarsh hole with no trees ok(await page.eval(`V3.R&&V3.R.holes.length===9`), 'the Weekend 9 has nine holes');
   ok(await page.eval(`(()=>{const s=V3.api.world().lodStats;return s&&s.near>0&&s.far>0})()`), 'tree LOD splits near and far trees');
 } catch (e) { fail++; console.log('FAIL', e.message); } finally { await close(); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
