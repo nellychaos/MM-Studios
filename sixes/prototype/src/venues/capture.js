@@ -1,4 +1,5 @@
-// Venue capture + perf → window.__CAPTURE / SHEET_READY
+// Venue capture + perf → HK.__CAPTURE / SHEET_READY
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import * as THREE from 'three';
 import { buildStadium, readPerf } from './stadium.js';
 import { FORMATS } from '../formats.js';
@@ -8,7 +9,7 @@ const params = new URLSearchParams(location.search);
 const only = params.get('venue');
 const quality = params.get('q') || 'med';
 if (params.get('nolm')) window.SCOUT_LM_OFF = true;
-if (params.get('nograss')) window.__dbgNoGrass = true;
+if (params.get('nograss')) HK.__dbgNoGrass = true;
 const W = +(params.get('w') || 1400), H = +(params.get('h') || 800);
 
 const scene = new THREE.Scene();
@@ -55,11 +56,11 @@ const VIEWS = {
       out.push({
         venue: vid, city: F.city, format: F.fmtLabel, view, quality,
         drawCalls: perf.drawCalls, triangles: perf.triangles,
-        textures: perf.textures, geometries: perf.geometries, lightmap: window.__stadiumMeta && window.__stadiumMeta.lightmap,
+        textures: perf.textures, geometries: perf.geometries, lightmap: HK.__stadiumMeta && HK.__stadiumMeta.lightmap,
         dataUrl: renderer.domElement.toDataURL('image/png')
       });
     }
   }
-  window.__CAPTURE = out;
+  HK.__CAPTURE = out;
   window.SHEET_READY = true;
-})().catch(err => { console.error(err); window.__CAPTURE_ERR = String(err); window.SHEET_READY = 'error'; });
+})().catch(err => { console.error(err); HK.__CAPTURE_ERR = String(err); window.SHEET_READY = 'error'; });

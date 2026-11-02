@@ -23,6 +23,19 @@ var ScoutAudio = (() => {
     createAudio: () => createAudio,
     default: () => audio_default
   });
+
+  // src/hooks.js
+  var devHost = (h) => /^(localhost|127(\.\d+){3}|\[::1\]|::1|[\w.-]+\.localhost|[\w.-]+\.local|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/.test(h || "");
+  var W = typeof window !== "undefined" && typeof location !== "undefined" ? window : null;
+  var DEV = !W || location.protocol === "file:" || devHost(location.hostname);
+  var live = () => typeof window !== "undefined" ? window : globalThis;
+  var HK = !W ? new Proxy({}, { get: (_, k) => live()[k], set: (_, k, v) => {
+    live()[k] = v;
+    return true;
+  }, has: (_, k) => k in live(), deleteProperty: (_, k) => delete live()[k] }) : W.__ssHooks ? W.__ssHooks() : DEV ? W : {};
+  if (W && !W.__ssHooks) W.__ssHooks = () => HK;
+
+  // src/audio.js
   var clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   var lerp = (a, b, t) => a + (b - a) * t;
   var rand = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -680,7 +693,7 @@ var ScoutAudio = (() => {
       }
     }
     function findActor(S) {
-      const plan = window.__fieldDir && window.__fieldDir.plan;
+      const plan = HK.__fieldDir && HK.__fieldDir.plan;
       if (plan && plan.actor != null && S.fielders) return S.fielders[plan.actor];
       return S.fielders && S.fielders.find((F) => F.chase);
     }
@@ -739,7 +752,7 @@ var ScoutAudio = (() => {
           E.crowdLevel(nets ? 1 : 0.25, 0.8);
         }
       }
-      const machine = netsMode && typeof window !== "undefined" && window.__netsMachine !== false;
+      const machine = netsMode && typeof window !== "undefined" && HK.__netsMachine !== false;
       if (S.phase === "runup" && enabled && !machine) {
         const p = S.releaseTick ? S.tick / S.releaseTick : 0;
         playFootstep(p);
@@ -780,7 +793,7 @@ var ScoutAudio = (() => {
       if (debugOn) updateHud();
     }
     function observeFielders(S, C) {
-      const dir = window.__fieldDir;
+      const dir = HK.__fieldDir;
       if (!dir || !S.hit) return;
       const plan = dir.plan;
       const team = dir.team;
@@ -843,7 +856,7 @@ var ScoutAudio = (() => {
     }
     let musicOn = null;
     function menuMusic(G) {
-      const M = typeof window !== "undefined" && window.__scoutMenu, scr = M && M.state && M.state.screen, m = !!(M && M.isBlocking && M.isBlocking() && scr !== "pause");
+      const M = typeof window !== "undefined" && HK.__scoutMenu, scr = M && M.state && M.state.screen, m = !!(M && M.isBlocking && M.isBlocking() && scr !== "pause");
       if (m === musicOn) return;
       musicOn = m;
       E.music(m ? "music_menu" : null, 1);

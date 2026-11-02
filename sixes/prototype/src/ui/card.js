@@ -1,6 +1,7 @@
 // v26.2 ONE compact per-ball card, anchored bottom-right (main.js places it each frame clear of the Footwork pad, NEXT, RUN/BACK, the drag
 // area and the bowler/ball corridor). Everything after a ball goes here: headline, result chip, timing meter, stroke glyph, paws,
 // sweet-spot bat, at most one short coach tip, and (tutorial) a lesson chip + end-of-stage buttons. Icons over words.
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 const CSS = `
 #ss-card{position:fixed;z-index:40;right:8px;bottom:120px;width:200px;box-sizing:border-box;padding:6px 8px 7px;border-radius:12px;background:rgba(10,8,5,.9);
   color:#F2EBE8;font:600 12px/1.2 var(--mms-font-ui);pointer-events:none;overflow:hidden;opacity:0;transform:translateY(6px) scale(.98);
@@ -29,7 +30,7 @@ html:not([data-input=touch]) #ss-card .hl{font-size:19px}
 const GOOD = '#6CBFA0', WARN = '#F5C563', BAD = '#E65C3B', DIM = 'rgba(242,235,232,.35)'; // the MM Studios system colours
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const isTouch = () => document.documentElement.dataset.input === 'touch' || (window.__ctl && window.__ctl.isTouch && window.__ctl.isTouch());
+const isTouch = () => document.documentElement.dataset.input === 'touch' || (HK.__ctl && HK.__ctl.isTouch && HK.__ctl.isTouch());
 // ---- glyphs (inline SVG, ~24 px) ----
 function timingSVG(ms) { const w = 58, h = 16, mid = w / 2, pz = 15 / 80 * (w / 2 - 3), wz = 40 / 80 * (w / 2 - 3);
   const has = ms != null && isFinite(ms), x = has ? mid + clamp(ms / 80, -1, 1) * (w / 2 - 3) : mid, c = !has ? DIM : Math.abs(ms) <= 15 ? GOOD : Math.abs(ms) <= 40 ? WARN : BAD;
@@ -91,7 +92,7 @@ function autoTip(S, d) { const R = S.result || {}, sw = S.bat && S.bat.swing, T 
   if (R.out && /^LBW/.test(R.how || '')) return d.lbwShuffle ? ['paw', 'Shuffled across: pads in line'] : ['bat', 'Get bat, not pad, to it'];
   if (/NOT OUT/.test(R.how || '')) return ['stumps', "Umpire's call: not out"];
   if (!sw) return null;
-  const RX = typeof window !== 'undefined' && window.__G && window.__G.scheme === 'react'; // React: the flick is the footwork
+  const RX = typeof window !== 'undefined' && HK.__G && HK.__G.scheme === 'react'; // React: the flick is the footwork
   if (/miss/.test(c) && /over/.test(c)) return ['paw', RX ? 'Short ball: flick across or down (back foot)' : T ? 'Short ball: back foot (pad down)' : 'Short ball: back foot (S)'];
   if (/miss/.test(c) && /under/.test(c)) return ['paw', RX ? 'Full ball: flick up (front foot)' : T ? 'Full ball: front foot (pad up)' : 'Full ball: front foot (W)'];
   if (/miss/.test(c)) return ['paw', 'Move to get in line'];
@@ -101,7 +102,7 @@ function autoTip(S, d) { const R = S.result || {}, sw = S.bat && S.bat.swing, T 
   if (/EDGE/.test(c)) return ['bat', 'Watch it onto the middle'];
   return null; }
 export function createBallCard() {
-  if (window.__ssCard) return window.__ssCard;
+  if (HK.__ssCard) return HK.__ssCard;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'ss-card'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el);
   let state = 'hidden', onAct = null, model = null;
@@ -125,5 +126,5 @@ export function createBallCard() {
       kind: leave ? 'leave' : block && S.hit ? 'block' : null, lofted: (d.launchDeg || 0) >= 10, paws, bat: sw ? { along, across: d.e, kind: cK } : null,
       timingMs: e == null ? null : Math.round(e), timing: !!sw && !leave, tip: extra.tip !== undefined ? extra.tip : autoTip(S, d), acts: extra.acts, onAct: extra.onAct });
     set('full'); }
-  return (window.__ssCard = { el, fromBall, render, show: m => { render(m); set('full'); }, shrink: () => { if (state === 'full') { if (model) model.tip = null; set('pill'); } },
+  return (HK.__ssCard = { el, fromBall, render, show: m => { render(m); set('full'); }, shrink: () => { if (state === 'full') { if (model) model.tip = null; set('pill'); } },
     hide: () => set('hidden'), state: () => state, model: () => model }); }

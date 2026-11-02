@@ -2,6 +2,7 @@
 // final), achievements and looks-only unlocks. The fairness rules: no unlock reaches the sim (bats stay open), this file never calls the
 // daily store and adds nothing to the ball log, and every achievement is checked at the end of an innings, so a ranked Daily Field
 // never shows one in the middle of play.
+import { HK } from './hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 
 // the fixtures: an innings against one attack on one ground, with a target. Season n adds 4 runs (the Super Over final adds 2).
 export const STOPS = [
@@ -117,7 +118,7 @@ export function openProgress(o = {}) {
   if (!P.wearing('celebrate')) P.wear('celebrate', 'cel_bat'); // the default six celebration
   if (P.state().wear.colours === undefined) P.wear('colours', 'col_own');
   if (P.state().wear.title === undefined) P.wear('title', 'title_tail');
-  if (typeof window !== 'undefined' && !o.core) window.__sixesProgress = P;
+  if (typeof window !== 'undefined' && !o.core) HK.__sixesProgress = P;
   return P;
 }
 export const progress = () => P;

@@ -1,3 +1,4 @@
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import { liveryCanvas, batHeroCanvas } from '../../../../smash/kit3d.js'; // the shared kit's bat art (art/kit/KIT.md section 6), as in the game
 import { shotCardsHTML } from './shotcards.js';
 import { dual, shotMapHTML, isTouch } from './controls.js';
@@ -45,14 +46,14 @@ const VENUE_OF = { kolkata: 'subcontinent', nw8: 'english', mcg: 'aussie' }; // 
 
 export function createMenu(opts) {
   const { getC, getG, onStart, onResume, onSettings, onVenuePreview, store } = opts;
-  const fmt = vid => (window.__getFormat ? window.__getFormat(vid) : null);
-  const punName = (id, vid) => (window.__bowlerPun ? window.__bowlerPun(id, vid) : getC().bowlers[id].name);
+  const fmt = vid => (HK.__getFormat ? HK.__getFormat(vid) : null);
+  const punName = (id, vid) => (HK.__bowlerPun ? HK.__bowlerPun(id, vid) : getC().bowlers[id].name);
 
   const root = document.createElement('div'); root.id = 'ss-ui'; document.body.appendChild(root);
   const hudb = document.createElement('div'); hudb.id = 'ss-hudb'; hudb.className = 'mms-hudb'; // the core in-game icon buttons
   const fab = document.createElement('button'); fab.id = 'ss-pause-fab'; fab.type = 'button'; fab.setAttribute('aria-label', 'Pause'); hudb.appendChild(fab);
   document.body.appendChild(hudb);
-  const hud = window.__scoutHUD || (window.__scoutHUD = createHUD());
+  const hud = HK.__scoutHUD || (HK.__scoutHUD = createHUD());
 
   const S0 = k => store && store(k);
   const MM = window.MMStudios, MMG = window.MMStudiosGames, MUI = window.MMStudiosUI, core = !!(MM && MMG && MUI);
@@ -84,7 +85,7 @@ export function createMenu(opts) {
     if (name === 'settings' || name === 'stats') { state.youTab = name; name = 'you'; } // both live under You now
     if (name === 'mode') name = 'practice'; // the team sheet is one sheet now
     // share fix: every route out of play except pause/settings/how-to (which resume) tears the tutorial down
-    if (!['play', 'pause', 'settings', 'howto'].includes(name) && window.__tutorial && window.__tutorial.active()) window.__tutorial.close();
+    if (!['play', 'pause', 'settings', 'howto'].includes(name) && HK.__tutorial && HK.__tutorial.active()) HK.__tutorial.close();
     state.screen = name; render(); armBack();
     requestAnimationFrame(() => { const el = root.querySelector('.ss-screen.on .mms-appbar__t, .ss-screen.on .ss-cta, .ss-screen.on .mms-opt[aria-checked="true"], .ss-screen.on .is-sel'); if (el) el.focus({ preventScroll: true }); });
   }
@@ -93,7 +94,7 @@ export function createMenu(opts) {
   if (ACC && window.matchMedia) for (const q of ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)', '(forced-colors: active)']) { try { matchMedia(q).addEventListener('change', () => { acc = ACC.init(); if (state.screen === 'you') render(); }); } catch (e) { /* old browsers */ } }
   const FM = createFirstMatch();
   function startFirstMatch(fresh) { if (!FM) return; state.mode = 'guided'; startGame({ mode: 'guided', venue: 'nets', attack: ['machine'], helper: 'Coach', tier: 'beginner' }); FM.start(fresh); }
-  if (FM) FM.onFinish(() => { state.mode = 'daily'; if (window.__sixesQuit) window.__sixesQuit(); go('title'); if (!MUI || !MUI.sheet) return;
+  if (FM) FM.onFinish(() => { state.mode = 'daily'; if (HK.__sixesQuit) HK.__sixesQuit(); go('title'); if (!MUI || !MUI.sheet) return;
     MUI.sheet({ title: 'First match done', body: (b, close) => { b.innerHTML = `<p class="mms-p">Footwork, timing, aim, leaving and running.</p>
       <p class="mms-p">The Daily Field: 12 balls, 3 wickets, the same deliveries for everyone. Your first go is ranked.</p>
       <button class="mms-cta" data-fm-daily>${MUI.icon('play')}Play today's Daily Field</button>${MUI.qb('Back to the title', '', 'data-fm-close', 'mms-qb--ghost')}`;
@@ -110,8 +111,8 @@ export function createMenu(opts) {
       store('ss_vol_crowd', String(payload.volCrowd)); store('ss_vol_calls', String(payload.volCalls));
     }
     hud.innings.reset();
-    if (!extra.keepTutorial && window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); // share fix: a new innings never inherits tutorial state
-    state.screen = 'play'; render(); armBack(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); onStart && onStart(payload); if (window.__veil && window.__sceneReady && !window.__sceneReady()) window.__veil(true); // v24: cover the ground the moment the innings starts
+    if (!extra.keepTutorial && HK.__tutorial && HK.__tutorial.active()) HK.__tutorial.close(); // share fix: a new innings never inherits tutorial state
+    state.screen = 'play'; render(); armBack(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); onStart && onStart(payload); if (HK.__veil && window.__sceneReady && !window.__sceneReady()) HK.__veil(true); // v24: cover the ground the moment the innings starts
   }
   // today's Daily Field: the store decides ranked (the first attempt that starts) or practice; the date fixes the ground and the bowlers
   async function startDaily() {
@@ -215,7 +216,7 @@ export function createMenu(opts) {
       lab: { title: 'Shot Lab', onClick: () => { location.href = 'shotlab.html'; } },
       onHowto: () => act('howto'), onAccess: P => { acc = P; }, onChange: () => render(),
       feedback: () => ({ screen: state.settingsBack === 'pause' ? 'settings in an innings' : 'settings', device: { renderer: '3d', quality: state.settings.quality } }),
-      details: () => (window.__ssFeedbackInfo ? window.__ssFeedbackInfo() : 'Scout Sixes ' + (window.SS_VERSION || '')) });
+      details: () => (HK.__ssFeedbackInfo ? HK.__ssFeedbackInfo() : 'Scout Sixes ' + (window.SS_VERSION || '')) });
   }
   // the helper for practice innings (the daily card sets it too): the same picker as Smash, with the board it gives
   function pickHelper() {
@@ -227,8 +228,8 @@ export function createMenu(opts) {
       items: [['behind', 'Behind'], ['high', 'High'], ['side', 'Side'], ['broadcast', 'Broadcast'], ['top', 'Top']].map(([id, title]) => ({ id, title })) });
   }
   // the sound settings (the shared MM Studios rule, Nelson 2026-10-23): one volume, plus Sound, Music and Calls switches. They live in the
-  // audio engine (window.__scoutAudio, the key mms.audio); the old payload fields mirror them, so a new innings never sets them back
-  const audioApi = () => (window.__scoutAudio && window.__scoutAudio.settings && window.__scoutAudio.setSettings ? window.__scoutAudio : null);
+  // audio engine (HK.__scoutAudio, the key mms.audio); the old payload fields mirror them, so a new innings never sets them back
+  const audioApi = () => (HK.__scoutAudio && HK.__scoutAudio.settings && HK.__scoutAudio.setSettings ? HK.__scoutAudio : null);
   const audioNow = () => { const a = audioApi(), s = state.settings; return a ? a.settings() : { volume: s.volMaster, sound: s.sound, music: false, calls: s.volCalls > 0 }; };
   function setAudio(patch) {
     const a = audioApi(); if (a) a.setSettings(patch);
@@ -423,7 +424,7 @@ export function createMenu(opts) {
       b.querySelector('[data-ev-go]').onclick = () => { close('nav'); startEvent(E); };
     } });
   }
-  window.__sixesProg = { begin: Prog.beginInnings, ball: Prog.ball };
+  HK.__sixesProg = { begin: Prog.beginInnings, ball: Prog.ball };
   function startStop(id) {
     const s = Prog.stopById(id); if (!s || !PR) return; state.mode = 'tour'; state.stop = id; state.venue = s.venue;
     startGame({ mode: 'tour', stop: id, venue: s.venue, attack: s.attack, target: Prog.targetFor(s, PR.season()), balls: s.balls, wkts: s.wkts });
@@ -454,7 +455,7 @@ export function createMenu(opts) {
         meta: `${(fmt(s.venue) || {}).city || s.venue} · ${s.attack.map(b => punName(b, s.venue)).join(' and ')}`, desc: `${Prog.targetFor(s, se)} off ${s.balls}${s.superover ? ' (a Super Over)' : ''}. Second star: ${s.goal.toLowerCase()}.`, lock: 'Win the fixture before it.', chip: s.final ? 'Final' : '' }));
       m.append(MUI.ladder(rows, { label: 'Fixtures', onPick: r => startStop(r.id), onLocked: () => MUI.toast && MUI.toast('Win the fixture before it first.') }));
     } else if (tab === 'ach') m.append(MUI.achievements(PR.list()));
-    else m.append(MUI.locker(Prog.SLOTS.map(([slot, label, none]) => ({ slot, label, none, items: PR.locker([slot])[0].items })), { onWear: (slot, id) => { PR.wear(slot, id); if (window.__sixesWear) window.__sixesWear(); mountTour(); }, onLocked: it => MUI.toast && MUI.toast(it.how || 'Locked') }));
+    else m.append(MUI.locker(Prog.SLOTS.map(([slot, label, none]) => ({ slot, label, none, items: PR.locker([slot])[0].items })), { onWear: (slot, id) => { PR.wear(slot, id); if (HK.__sixesWear) HK.__sixesWear(); mountTour(); }, onLocked: it => MUI.toast && MUI.toast(it.how || 'Locked') }));
   }
   // How to play: four drawings with the touch or keys words, the shot map behind one row
   const HOW = {
@@ -488,7 +489,7 @@ export function createMenu(opts) {
   function screenPause() { return '<div class="ss-screen on" data-s="pause" aria-hidden="true"></div>'; }
   function openPause() {
     if (PS) return;
-    const g = window.__G, live = g && !g.attract, b = live ? g.ball | 0 : 0, ranked = !!(state.mode === 'daily' && g && g.ranked), score = live ? `${g.runs | 0}/${g.wkts | 0}` : '';
+    const g = HK.__G, live = g && !g.attract, b = live ? g.ball | 0 : 0, ranked = !!(state.mode === 'daily' && g && g.ranked), score = live ? `${g.runs | 0}/${g.wkts | 0}` : '';
     const where = live ? `${ranked ? 'Ranked' : state.mode === 'daily' ? 'Practice' : (MODES.find(([m]) => m === state.mode) || ['', 'Innings'])[1]} · ${score} · ${Math.floor(b / 6)}.${b % 6} ov` : '';
     PS = MUI.pause({ where, ranked, standing: score,
       onClose: v => { PS = null; if (v !== 'nav' && v !== 'quit' && state.screen === 'pause') resume(); },
@@ -540,7 +541,7 @@ export function createMenu(opts) {
 
   function render() {
     const playing = state.screen === 'play';
-    if (window.__sixesAttract) window.__sixesAttract(!playing && state.screen !== 'pause'); // a demo innings plays behind the menus (main.js), never over a paused one
+    if (HK.__sixesAttract) HK.__sixesAttract(!playing && state.screen !== 'pause'); // a demo innings plays behind the menus (main.js), never over a paused one
     hudb.classList.toggle('on', playing);
     if (TB) { TB.show(!playing && ['title', 'practice', 'leaderboard', 'you'].includes(state.screen) && !(state.screen === 'you' && state.settingsBack === 'pause')); TB.set(state.screen); }
     if (state.screen !== 'pause') closePause(); // a route away from the pause (Back, the first match) closes its sheet
@@ -586,7 +587,7 @@ export function createMenu(opts) {
     else if (a === 'you-tab') { state.youTab = t.dataset.tab; render(); refocus(`[data-act="you-tab"][data-tab="${state.youTab}"]`); }
     else if (a === 'aud-sw') { const k = t.dataset.key; setAudio({ [k]: !audioNow()[k] }); render(); refocus(`[data-act="aud-sw"][data-key="${k}"]`); }
     else if (a === 'tut-prompt-no') { store && store('ss_tut_prompt', '1'); render(); }
-    else if (a === 'tutorial' || a === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => window.__tutorial && window.__tutorial.open(), 0); }
+    else if (a === 'tutorial' || a === 'tut-prompt-yes') { store && store('ss_tut_prompt', '1'); state.mode = 'nets'; state.venue = 'nets'; onVenuePreview && onVenuePreview('nets'); startGame({ keepTutorial: true }); setTimeout(() => HK.__tutorial && HK.__tutorial.open(), 0); }
     else if (a === 'mode-ranked') { state.mode = 'ranked'; go('venue'); }
     else if (a === 'modes') { if (core && state.mode === 'daily') state.mode = 'ranked'; go('practice'); }
     else if (a === 'title') go('title');
@@ -608,7 +609,7 @@ export function createMenu(opts) {
     else if (a === 'bat') startGame();
     else if (a === 'resume') resume();
     else if (a === 'setopt') { setOpt(t.dataset.key, t.dataset.val); render(); requestAnimationFrame(() => { const b = root.querySelector(`[data-act="setopt"][data-key="${t.dataset.key}"][data-val="${t.dataset.val}"]`); if (b) b.focus(); }); } // a redraw keeps the focus on the same control
-    else if (a === 'quit') { state.quitArm = false; if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); if (window.__sixesQuit) window.__sixesQuit(); go('title'); }
+    else if (a === 'quit') { state.quitArm = false; if (HK.__tutorial && HK.__tutorial.active()) HK.__tutorial.close(); if (HK.__sixesQuit) HK.__sixesQuit(); go('title'); }
     else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else if (state.mode === 'tour' && state.stop) startStop(state.stop); else if (state.mode === 'event' && state.event) startEvent(state.event); else startGame(); }
     else if (a === 'new-season') { if (PR && PR.newSeason()) render(); }
     else if (a === 'tour-tab') { state.tourTab = t.dataset.tab; render(); }

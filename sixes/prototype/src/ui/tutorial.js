@@ -1,6 +1,7 @@
 // v23 Nets tutorial: learn → practise → master every major shot (right-handed batter). Presentation + scoring only:
 // the delivery is bowled exactly through C.netsPick and every verdict is read from the real sim result (S.debug, S.result, S.bat).
 // The pure part (LESSONS, deliveryFor, evaluateBall, masteryOf, progress) runs headless in tutorial.test.js.
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import { SHOT_CARDS } from './shotcards.js';
 
 export const TIERS = ['beginner', 'intermediate', 'advanced', 'elite'];
@@ -182,13 +183,13 @@ export function createTutorialUI(opts) {
       demoRAF = requestAnimationFrame(tick); }; demoRAF = requestAnimationFrame(tick); }
   // ghost demo paws: where the feet go for this lesson (weight + shuffle), stepping in as the ball comes down
   function drawPaws(g, L, u) { const k = Math.max(0, Math.min(1, (u - 0.25) / 0.3)), hz = (L.hips === 'open' ? -1 : L.hips === 'closed' ? 1 : 0) * (L.move === 'hold' ? 1 : 0.45) * k, hx = (L.foot === 'front' ? 1 : L.foot === 'back' ? -1 : 0) * k;
-    if (window.__drawPaws) window.__drawPaws(g, 262, 150, 22, hx, hz, hz); }
+    if (HK.__drawPaws) HK.__drawPaws(g, 262, 150, 22, hx, hz, hz); }
   // v26.2: the lesson bar is a tiny top-left chip (name, progress, last results, two icon buttons) so it never covers the bowler or the ball
   const shortName = n => String(n || '').replace('Forward defence', 'Fwd def').replace('Back-foot defence', 'Back def').replace('Back-foot punch', 'Punch').replace('Leg glance', 'Glance').replace(/ drive$/, '').slice(0, 10);
   function progressChip() { return lessonChip(cur, shortName((LESSONS[cur.i] || {}).name)); }
   function bar() { const last = cur.res.slice(-PASS.of);
     return `<div class="card bar" aria-label="${cur.stage === 'exam' ? 'Exam: mixed over' : esc((LESSONS[cur.i] || {}).name + ' · ' + (cur.stage === 'master' ? 'Master' : 'Practise'))}"><b class="pg">${esc(progressChip())}</b>${last.length ? `<i class="lr ${last[last.length - 1].pass ? 'p' : 'f'}" title="last ball"></i>` : ''}${cur.stage === 'done' && !cur.order ? '<button class="btn ib pri" data-act="next" aria-label="Next shot" title="Next shot">▶▶</button>' : ''}<button class="btn ib" data-act="menu" aria-label="Lessons" title="Lessons">☰</button><button class="btn ib" data-act="pause" aria-label="${paused ? 'Resume auto-bowl' : 'Pause auto-bowl'}" title="${paused ? 'Resume auto-bowl' : 'Pause auto-bowl'}">${paused ? '▶' : '❚❚'}</button></div><div class="card fb"></div>`; }
-  function stage(s) { cancelAnimationFrame(demoRAF); cur.stage = s; cur.n = 0; cur.res = []; if (s === 'exam') cur.order = LESSONS.map((_, k) => k).sort(() => Math.random() - 0.5).slice(0, 6); root.innerHTML = bar(); if (window.__newBall) window.__newBall(); }
+  function stage(s) { cancelAnimationFrame(demoRAF); cur.stage = s; cur.n = 0; cur.res = []; if (s === 'exam') cur.order = LESSONS.map((_, k) => k).sort(() => Math.random() - 0.5).slice(0, 6); root.innerHTML = bar(); if (HK.__newBall) HK.__newBall(); }
   function lessonNow() { return cur.stage === 'exam' ? LESSONS[cur.order[cur.n % 6]] : LESSONS[cur.i]; }
   // called by the nets flow before each ball
   function prepare(C, n, bw) { if (cur && cur.stage === 'done') { const nx = nextAfterDone(cur, LESSONS.length); setTimeout(() => (nx != null ? learn(nx) : menu()), 0); } // another ball after a finished lesson: on to the next one
@@ -196,7 +197,7 @@ export function createTutorialUI(opts) {
     const L = lessonNow(); cur.spec = deliveryFor(L.id, cur.stage === 'practise' ? 'practise' : 'master', cur.n, (cur.seed = cur.seed || (Date.now() & 0xffff)));
     C.netsPick = netsPickOf(C, cur.spec); C.assistLevel = C.assist.tier[P.tier]; const G = opts.getG && opts.getG(); if (G && C.tiers[P.tier]) G.tier = P.tier; return 'machine'; }
   let autoT = 0, paused = false;
-  function autoNext() { clearTimeout(autoT); if (paused || !cur || cur.stage === 'learn' || cur.stage === 'done' || (cur.stage === 'practise' && cur.n >= PASS.practiseBalls)) return; autoT = setTimeout(() => { if (!paused && window.__newBall) window.__newBall(); }, 2600); }
+  function autoNext() { clearTimeout(autoT); if (paused || !cur || cur.stage === 'learn' || cur.stage === 'done' || (cur.stage === 'practise' && cur.n >= PASS.practiseBalls)) return; autoT = setTimeout(() => { if (!paused && HK.__newBall) HK.__newBall(); }, 2600); }
   function afterBall(S) { if (!cur || cur.stage === 'learn') return; const L = lessonNow(), SI = window.ShotInput, r = evaluateBall(S, L, SI, cur.spec); cur.res.push(r); cur.n++;
     const fb = root.querySelector('.fb'), row = (k, v, good) => `<span>${k}</span><span class="${good == null ? '' : good ? 'ok' : 'no'}">${esc(v)}</span>`;
     const t = r.timingMs; root.querySelector('.bar').outerHTML = bar().split('<div class="card fb">')[0];
@@ -209,9 +210,9 @@ export function createTutorialUI(opts) {
     if (cur.stage === 'practise' && cur.n >= PASS.practiseBalls) { award(P, L.id, P.tier, 2); saveProgress(P); fb.innerHTML += `<div><button class="btn pri" data-act="master">Go for mastery</button><button class="btn" data-act="practise">Practise again</button></div>`; }
     if (cur.stage === 'master') { const m = masteryOf(cur.res); if (m.mastered) { award(P, L.id, P.tier, 3); saveProgress(P); fb.innerHTML += `<div class="g" style="font-weight:700;margin-top:4px">★ Mastered at ${P.tier}</div><button class="btn pri" data-act="next">Next shot</button><button class="btn" data-act="menu">Lessons</button>`; cur.stage = 'done'; root.querySelector('.bar').outerHTML = bar().split('<div class="card fb">')[0]; } }
     if (cur.stage === 'exam' && cur.n >= 6) { const n = cur.res.filter(x => x.pass).length; if (n >= 5) { P.exam = P.exam || {}; P.exam[P.tier] = 1; saveProgress(P); } fb.innerHTML += `<div style="margin-top:4px">${n} of 6. ${n >= 5 ? 'Exam passed.' : 'Need 5.'}</div><button class="btn" data-act="menu">Lessons</button>`; cur.stage = 'done'; }
-    if (window.__ssCard) { const acts = [...fb.querySelectorAll('button[data-act]')].map(b => ({ label: b.textContent.replace('Go for mastery', 'Mastery').replace('Practise again', 'Again'), act: b.dataset.act, pri: b.classList.contains('pri') }));
+    if (HK.__ssCard) { const acts = [...fb.querySelectorAll('button[data-act]')].map(b => ({ label: b.textContent.replace('Go for mastery', 'Mastery').replace('Practise again', 'Again'), act: b.dataset.act, pri: b.classList.contains('pri') }));
       const ex = cur.stage === 'done' && cur.order ? cur.res.filter(x => x.pass).length : null, done = fb.querySelector('.g') ? '★ Mastered at ' + P.tier : ex != null ? `${ex} of 6: ${ex >= 5 ? 'exam passed' : 'need 5'}` : null;
-      window.__ssCard.fromBall(S, null, { /* lesson progress lives in the top-left chip */ pass: r.pass, tip: done ? ['arrow', done] : shortTip(S, L, r), shot: r.detected, acts, onAct: a => act(a) }); }
+      HK.__ssCard.fromBall(S, null, { /* lesson progress lives in the top-left chip */ pass: r.pass, tip: done ? ['arrow', done] : shortTip(S, L, r), shot: r.detected, acts, onAct: a => act(a) }); }
     autoNext(); }
   // v26.2: one short coach line (<= 8 words) for the card; null when the ball was right
   function shortTip(S, L, r) { const t = r.timingMs, sw = S.bat.swing, D = S.debug || {};
@@ -231,12 +232,12 @@ export function createTutorialUI(opts) {
   root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
     if (b.dataset.tier) { P.tier = b.dataset.tier; saveProgress(P); menu(); return; }
     if (b.dataset.i != null) { learn(+b.dataset.i); return; } if (b.dataset.exam) { cur = { i: 0, stage: 'exam', n: 0, res: [] }; stage('exam'); return; }
-    const a = b.dataset.act; if (a === 'pause') { paused = !paused; b.textContent = paused ? '▶' : '❚❚'; b.setAttribute('aria-label', paused ? 'Resume auto-bowl' : 'Pause auto-bowl'); b.title = b.getAttribute('aria-label'); if (paused) clearTimeout(autoT); else if (window.__G && window.__G.S.phase === 'done') window.__newBall && window.__newBall(); return; } act(a); });
+    const a = b.dataset.act; if (a === 'pause') { paused = !paused; b.textContent = paused ? '▶' : '❚❚'; b.setAttribute('aria-label', paused ? 'Resume auto-bowl' : 'Pause auto-bowl'); b.title = b.getAttribute('aria-label'); if (paused) clearTimeout(autoT); else if (HK.__G && HK.__G.S.phase === 'done') HK.__newBall && HK.__newBall(); return; } act(a); });
   ['pointerdown', 'mousedown', 'touchstart', 'contextmenu'].forEach(ev => root.addEventListener(ev, e => { if (e.target.closest('.card')) e.stopPropagation(); }));
   function open() { root.style.display = ''; if (opts.onOpen) opts.onOpen(); menu(); }
   // share fix: leaving the tutorial any way (Back to Nets, pause-menu quit, new innings) fully resets it: auto-bowl timer, paused flag,
   // the lesson's forced delivery/assist on C, and the overlay. Before this a pause-menu quit left the overlay active and its timer bowling.
   function close() { cancelAnimationFrame(demoRAF); clearTimeout(autoT); autoT = 0; paused = false; cur = null; root.innerHTML = ''; root.style.display = 'none';
-    const C = window.__getC && window.__getC(); if (C) { delete C.netsPick; delete C.assistLevel; } if (opts.onClose) opts.onClose(); }
+    const C = HK.__getC && HK.__getC(); if (C) { delete C.netsPick; delete C.assistLevel; } if (opts.onClose) opts.onClose(); }
   const api = { open, close, reset: close, prepare, afterBall, active: () => root.style.display !== 'none', blocking: () => root.style.display !== 'none' && (!cur || cur.stage === 'learn'), progress: P, _learn: learn, _stage: stage, _cur: () => cur };
-  window.__tutorial = api; return api; }
+  HK.__tutorial = api; return api; }

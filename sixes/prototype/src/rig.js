@@ -3,6 +3,7 @@
 // This renderer is Z-up (app3d.js t3: sim (x, y, z) -> three (x, -y, z)); the glTF rig is Y-up, so each rabbit sits in a holder
 // turned +90 degrees about X. A heading here is the old fielders.js convention: the direction the rabbit faces, as an angle in the
 // world XY plane (0 = world +X).
+import { HK } from './hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../../../core/vendor/meshopt_decoder.module.js'; // the packed clip file (tools/clips_pack.mjs)
@@ -103,7 +104,7 @@ export function makeRabbit(scene, kind, opts = {}) {
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const R = { far: !!opts.far, kind, holder, upright, furMeshes: meshes.fur || [], root, mixer, acts, bones, rt: new ScoutRuntime(THREE, root, RIG.meta, { bodyGuardAlways: kind === 'scout' || kind === 'partner' }), face, /* the batters: never a paw in the belly (art/scout runtime body guard) */ socket: bones.hand_R_prop, w: {}, cur: 'idle', ph: Math.random() * 6, blinkT: 1 + Math.random() * 3 };
   if (opts.build) setRabbitLook(R, { build: opts.build });
-  (window.__rigs = window.__rigs || []).push(R); // for the clip census probe
+  (HK.__rigs = HK.__rigs || []).push(R); // for the clip census probe
   return R;
 }
 // a cast member's own look (src/looks.js): fur and inner ear ([fur, inner], the palette recoloured, no new draw call) and a build

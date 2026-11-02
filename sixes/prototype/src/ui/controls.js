@@ -2,6 +2,7 @@
 // + SHOT (the drag: direction, power, timing, loft) combine into the stroke. Touch devices never see key names; desktop shows keys next to the same terms.
 // DOM text: dual(touch, desk) renders both spans and CSS on <html data-input> shows one, so a switch is live without re-rendering.
 // Canvas / transient text: call isTouch() at draw time. Node (tests): defaults to desktop wording.
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 const hasWin = typeof window !== 'undefined';
 let mode = 'desk'; const subs = new Set();
 function set(m) { if (m === mode) return; mode = m; if (hasWin) { document.documentElement.dataset.input = m; window.dispatchEvent(new CustomEvent('ss-input', { detail: m })); } subs.forEach(f => { try { f(m); } catch (e) {} }); }
@@ -71,9 +72,9 @@ export function shotMapHTML() {
 export function modelHTML() {
   return `<p><b>Every stroke is your footwork plus a shot.</b></p>
   <p><b>Footwork</b> while the ball comes down: ${dual('the pad, bottom left, <b>up</b> for the front foot, <b>down</b> for the back foot, <b>right</b> to shuffle across (hips closed, leg side), <b>left</b> to back away (hips open, off side).', '<kbd>W</kbd> front foot, <kbd>S</kbd> back foot, <kbd>D</kbd> shuffle across (hips closed, leg side), <kbd>A</kbd> back away (hips open, off side).')}</p>
-  ${hasWin && window.__G && window.__G.scheme === 'react' ? `<p><b>Shot (React): draw or flick.</b> <b>Draw</b> a line straight away to set a shot, as below, and let go to play it: good against spin. Or ${dual('hold your thumb still', 'hold the mouse button still')} and <b>flick</b> when you read the ball: the flick is the shot and your footwork. <b>Up</b> drives on the front foot, <b>right</b> cuts and <b>left</b> pulls on the back foot, <b>down and left</b> hooks. A faster flick hits harder; a gentle push defends; the moment you flick is your timing. A flick after a drawn line changes the shot late (less control if it turns far from the line); a flick along it plays the drawn shot at once. No line and no flick, no shot.</p>` : ''}
-  <p><b>Shot${hasWin && window.__G && window.__G.scheme === 'react' ? ' (Flick)' : ''}:</b> ${dual('drag on the pitch', 'drag with the mouse')}. The direction is where it goes, the length is the power, and letting go is your timing. ${dual('Flick up at the end', 'Flick up at the end (or hold <kbd>Shift</kbd>)')} to loft it. A tiny drag defends; ${dual('a two-finger tap', 'right-click or <kbd>Space</kbd>')} leaves.</p>
+  ${hasWin && HK.__G && HK.__G.scheme === 'react' ? `<p><b>Shot (React): draw or flick.</b> <b>Draw</b> a line straight away to set a shot, as below, and let go to play it: good against spin. Or ${dual('hold your thumb still', 'hold the mouse button still')} and <b>flick</b> when you read the ball: the flick is the shot and your footwork. <b>Up</b> drives on the front foot, <b>right</b> cuts and <b>left</b> pulls on the back foot, <b>down and left</b> hooks. A faster flick hits harder; a gentle push defends; the moment you flick is your timing. A flick after a drawn line changes the shot late (less control if it turns far from the line); a flick along it plays the drawn shot at once. No line and no flick, no shot.</p>` : ''}
+  <p><b>Shot${hasWin && HK.__G && HK.__G.scheme === 'react' ? ' (Flick)' : ''}:</b> ${dual('drag on the pitch', 'drag with the mouse')}. The direction is where it goes, the length is the power, and letting go is your timing. ${dual('Flick up at the end', 'Flick up at the end (or hold <kbd>Shift</kbd>)')} to loft it. A tiny drag defends; ${dual('a two-finger tap', 'right-click or <kbd>Space</kbd>')} leaves.</p>
   ${shotMapHTML()}`; }
 const API = { isTouch, inputMode, onInputChange, dual, pick, FOOT, HIPS, SHOT, footText, footworkText, comboText, twistText, leaveText, hipsHint, modelHTML, shotMapHTML };
-if (hasWin) window.__ctl = API;
+if (hasWin) HK.__ctl = API;
 export default API;

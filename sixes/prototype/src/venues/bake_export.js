@@ -1,4 +1,5 @@
 // Dev-only: export each venue's static geometry to GLB for the Blender Cycles bake (tools/bake/).
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { buildStadium, getVenueVis } from './stadium.js';
@@ -55,5 +56,5 @@ const toB64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0
     out.push({ venue: vid + '_' + ql, key: 'static', ext: 'glb', dataUrl: 'data:model/gltf-binary;base64,' + toB64(glb) });
     out.push({ venue: vid + '_' + ql, key: 'meta', ext: 'json', dataUrl: 'data:application/json;base64,' + btoa(JSON.stringify(meta)) });
   }
-  window.__EXPORT = out; window.SHEET_READY = true;
-})().catch(e => { console.error(e.stack || e); window.__EXPORT = []; window.SHEET_READY = 'error'; });
+  HK.__EXPORT = out; window.SHEET_READY = true;
+})().catch(e => { console.error(e.stack || e); HK.__EXPORT = []; window.SHEET_READY = 'error'; });

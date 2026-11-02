@@ -1,5 +1,6 @@
 // Non-striker (white rabbit teammate) + Test-match umpires. Visual only; does not touch the sim.
 // Avoids editing scout.js face mesh / menu.js — uses fielders' white rabbit build + simple humanoid umpires.
+import { HK } from './hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import * as THREE from 'three';
 import { castItemOn, rigMeta, hasClip, clipLen, SCOUT_SCALE } from './rig.js';
 import { runnerFrame, backUpFrame } from './runners.js';
@@ -125,7 +126,7 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       // steps in place at 1.2 m/s), backing_up_set as he stops, until a run is called
       const bf = backUpFrame(S, C, Sim, S.tick, nsMem); ny = cy - bf.p; nx = B.ns.x;
       if (nsMem.nbS !== S) { // a new ball: he goes on from where he was drawn last (out of his ground when the ball before ended early)
-        const tgt = B.ns.y - NS_BEHIND, out = nsLast.S && nsLast.S !== S && S.phase === 'runup' ? nsLast.y - tgt : 0, pr = typeof window !== 'undefined' && window.__preRoll, preLeft = pr && pr.S === S ? pr.left : 0;
+        const tgt = B.ns.y - NS_BEHIND, out = nsLast.S && nsLast.S !== S && S.phase === 'runup' ? nsLast.y - tgt : 0, pr = typeof window !== 'undefined' && HK.__preRoll, preLeft = pr && pr.S === S ? pr.left : 0;
         const gap = Math.max(0, (S.releaseTick - Math.round((C.running.backUp.startS ?? 1) * C.hz) - S.tick) / C.hz), by = preLeft >= 0.6 ? preLeft - 0.3 : preLeft + gap - 0.35; // back before the run-up (the pre-roll), else before the sim backs him up again
         nsMem.cw = out > 0.02 && out < 4 ? { y0: nsLast.y, x0: nsLast.x, tgt, t0: performance.now() / 1000, v: Math.min(NS_JOG, Math.max(NS_WALK, out / Math.max(0.3, by))) } : null; // walk, or jog when the next ball came quickly
         nsMem.nbS = S; nsMem.nbY = null; nsMem.wHd = null; }

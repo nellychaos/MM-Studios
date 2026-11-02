@@ -28,7 +28,7 @@ const STEPS = [
     cmd: ['sh', '-c', 'node golf-v3/test.js --quick && node --experimental-websocket golf-v3/playtest.mjs && node --experimental-websocket golf-v3/qa-smoke.mjs'] },
   { name: 'fuzz', what: 'fuzz.mjs: 315 random points and 558 random balls through the real sims, every end state valid (no NaN, no stuck ball)', cmd: ['node', 'tools/regress/fuzz.mjs'] },
   { name: 'bundle', what: 'sixes/prototype/app3d.bundle.js and audio.bundle.js are clean builds of src/', cmd: ['node', 'tools/regress/bundle_fresh.mjs'] },
-  { name: 'site', what: 'the site build of HEAD, then smoke.mjs on its Smash and Sixes (3D ready, no 2D fallback, a ranked daily, no errors) and qa-smoke.mjs on its Swing', site: true },
+  { name: 'site', what: 'the site build of HEAD, then smoke.mjs on its Smash and Sixes (3D ready, no 2D fallback, a ranked daily, no errors), hooks_check.mjs on its Sixes (no sim state on window on a live host) and qa-smoke.mjs on its Swing', site: true },
   { name: 'perf', what: 'perf.mjs --check against tools/perf-budgets.json (needs a quiet machine)', cmd: ['node', 'tools/perf.mjs', '--check'] },
   { name: 'layout', what: 'webapp_layout.test.mjs: the iOS home-screen app fills the screen (no black bar, nothing stretched)', cmd: ['node', 'tools/webapp_layout.test.mjs'] },
   { name: 'checks', what: 'checks.mjs: Smash 3D renderer, no UI over the server or the bowler, the Sixes cast on its marks and moving', cmd: ['node', 'tools/regress/checks.mjs'] },
@@ -50,6 +50,7 @@ async function site() {
   if (b.code) return b;
   const srv = await serve(out); try {
     const a = await run('site', ['node', 'tools/smoke.mjs', srv.url + '/smash/', srv.url + '/sixes/', '--allow', '/api/v1']); if (a.code) return a;
+    const h = await run('site-hooks', ['node', 'tools/regress/hooks_check.mjs', srv.url + '/sixes/']); if (h.code) return h;
     process.env.SWING_URL = srv.url + '/swing/'; try { return await run('site-swing', ['node', '--experimental-websocket', 'golf-v3/qa-smoke.mjs']); } finally { delete process.env.SWING_URL; }
   } finally { srv.close(); }
 }
