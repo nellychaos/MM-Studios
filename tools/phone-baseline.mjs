@@ -3,7 +3,7 @@
 // touch, CPU 4x slower), the game's own bot playing, a touch every 900 ms, then the scripted swipe drill, then the overlay's own
 // plain-text report. The numbers to compare a real phone with go into ~/MM Studios/docs/phone-test.md.
 //
-//   node tools/phone-baseline.mjs                         both games, 150 s of play each, served from this repo
+//   node tools/phone-baseline.mjs                         all three games, 150 s of play each, served from this repo
 //   node tools/phone-baseline.mjs --game sixes --seconds 60
 //   node tools/phone-baseline.mjs --url https://mmstudios.games
 import path from 'node:path';
@@ -18,7 +18,15 @@ const PHONE = { width: 375, height: 812, dpr: 3, mobile: true, cpu: 4, ua: 'Mozi
 const GAMES = {
   smash: { path: URL0 ? '/smash/?perf=1' : '/smash/index.html?perf=1', ready: 'window.SmashR3 && window.SmashR3.ready',
     play: `(() => { const G = window.__smash; G.demo = true; G.api.startMatch({ mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format }); return true; })()`, touch: { x: 75, y: 650 } },
-  sixes: { path: URL0 ? '/sixes/?perf=1&demo' : '/sixes/prototype/index.html?perf=1&demo', ready: 'window.SCOUT_3D_READY && window.__sceneReady && window.__sceneReady()', play: 'true', touch: { x: 187, y: 500 } }
+  sixes: { path: URL0 ? '/sixes/?perf=1&demo' : '/sixes/prototype/index.html?perf=1&demo', ready: 'window.SCOUT_3D_READY && window.__sceneReady && window.__sceneReady()', play: 'true', touch: { x: 187, y: 500 } },
+  // Swing: Tee off on today's Daily, then the bot plays (the tools/perf.mjs shot) at each touch; the touch is a tap with no drag, so no swing
+  swing: { path: URL0 ? '/swing/?perf=1' : '/golf-v3/index.html?perf=1', ready: "document.body.dataset.ready === '1' && !!document.querySelector('#fam [data-play], #fam .mms-cta, #bDaily') && !document.getElementById('mms-load')",
+    idle: "(V3.mode === 'aim' || V3.mode === 'putt') && !V3.busy",
+    play: "(() => { const p = document.querySelector('#fam [data-play], #fam .mms-cta'); if (p) p.click(); else document.getElementById('bDaily').click(); return true; })()", touch: { x: 320, y: 250 },
+    step: `(() => { const G = V3; if (G.mode === 'overview') return document.getElementById('skip').click(); if (G.mode === 'card') { const b = document.getElementById('nx'); return b && b.click(); }
+      if (G.mode === 'end') return G.api.startRound('daily');
+      if ((G.mode === 'aim' || G.mode === 'putt') && !G.busy) { const h = G.api.H(), d = Math.hypot(h.cup[0] - G.st.ball[0], h.cup[1] - G.st.ball[1]), c = GolfSim.CLUBS.find(c => c.id === G.club), l = GolfSim.SURF[h.surf(...G.st.ball)].pow || 1;
+        G.api.play(0, c.id === 'P' ? Math.min(1, Math.sqrt(d * 1.12 / GolfRules.puttMax(d))) : Math.min(1, Math.min(d, G.target) / (c.carry * l) * .97)); } })()` }
 };
 
 async function swipe(P, x, y, dir) {
@@ -37,15 +45,19 @@ async function runOne(cdp, name, base) {
   // play: a touch every 900 ms (the touch-to-frame figure), the bot plays
   const t0 = Date.now();
   while (Date.now() - t0 < SECS * 1000) {
+    if (g.step) await P.ev(g.step).catch(() => {});
     await P.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [g.touch] }); await sleep(80);
     await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(820);
   }
-  // the swipe drill, through the overlay's own buttons
+  // the swipe drill, through the overlay's own buttons, once the game is idle (a Swing hole build mid-drill shifts the prompts)
+  if (g.idle) await P.until(g.idle, 30000, name + ' idle').catch(() => {});
   await P.tap('#mms-perf-chip'); await P.tap('#mms-perf-drillb');
-  for (let i = 0; i < 12; i++) {
-    const p = await P.until(`(() => { const t = document.querySelector('#mms-pd-t'), z = document.querySelector('#mms-pd-zone'); if (!t || !z) return null;
-      const r = z.getBoundingClientRect(); return +t.dataset.n === ${i + 1} ? { dir: t.dataset.dir, x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2 } : null; })()`, 10000, 'drill prompt ' + (i + 1));
-    await swipe(P, Math.max(4, p.x), p.y, p.dir); await sleep(700);
+  // follow the drill's current prompt: on a busy machine a late swipe shows as a missed prompt in the report, not as a stuck run
+  for (let last = 0, t0 = Date.now(); Date.now() - t0 < 90000;) {
+    const p = await P.ev(`(() => { const t = document.querySelector('#mms-pd-t'), z = document.querySelector('#mms-pd-zone'); if (!t || !z) return { done: true };
+      const r = z.getBoundingClientRect(); return { n: +t.dataset.n, dir: t.dataset.dir, x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2 }; })()`);
+    if (p.done) break;
+    if (p.n !== last) { last = p.n; await swipe(P, Math.max(4, p.x), p.y, p.dir); } else await sleep(100);
   }
   await P.until('!document.querySelector("#mms-perf-drill")', 10000, 'drill end');
   const rep = await P.ev('window.__mmsPerf.report()');

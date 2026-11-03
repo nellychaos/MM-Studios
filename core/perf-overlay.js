@@ -117,7 +117,7 @@
   }
   function game() {
     const p = location.pathname;
-    return /\/smash\//.test(p) ? 'Scout Smash' : /\/sixes\//.test(p) ? 'Scout Sixes' : document.title || p;
+    return /\/smash\//.test(p) ? 'Scout Smash' : /\/sixes\//.test(p) ? 'Scout Sixes' : /\/(swing|golf-v3)\//.test(p) ? 'Scout Swing' : document.title || p;
   }
   function render() {
     const gl = P.gl; if (!gl || !gl.canvas) return null;

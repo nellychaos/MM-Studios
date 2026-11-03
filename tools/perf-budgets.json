@@ -1,5 +1,5 @@
 {
- "note": "tools/perf.mjs --check (with 0.6 ms of frame-clock noise). p95 = frame time, ms; unevenPct = frames one sim tick off the usual count; callsMax = most draw calls in a frame; longTasksOver50 = main-thread tasks over 50 ms in steady play (the first input, which starts the audio, is outside the window); to3d = ms from navigation to the 3D renderer ready, local server, no network limit. Frame times need a quiet machine: other heavy apps make p95 and long tasks fail. firstBall = ms from navigation to the first playable ball (title, Play, the Daily's ground built and warm), local, no network limit. noFramesReady = Sixes builds its ground with no animation frames (a background tab or hidden window).",
+ "note": "tools/perf.mjs --check (with 0.6 ms of frame-clock noise). p95 = frame time, ms; unevenPct = frames one sim tick off the usual count; callsMax = most draw calls in a frame; longTasksOver50 = main-thread tasks over 50 ms in steady play (the first input, which starts the audio, is outside the window); to3d = ms from navigation to the 3D renderer ready, local server, no network limit. Frame times need a quiet machine: other heavy apps make p95 and long tasks fail. firstBall = ms from navigation to the first playable ball (title, Play, the Daily's ground built and warm), local, no network limit. noFramesReady = Sixes builds its ground with no animation frames (a background tab or hidden window). Swing (2026-11-03, main 7570f32, three passes): to3d = the first frame drawn; firstShot = ms from navigation to the first tee shot (title, Tee off, Skip on the flyby, Scout ready to swing), local, no network limit. Measured desktop to3d 791-1328, firstShot 1786-2309, p95 16.9-20.2, long tasks over 50 ms 1-3, callsMax 70; phone to3d 3564-3973, firstShot 4864-5540, p95 18-18.1, long tasks 2-5, callsMax 77. Its long tasks in play are the Next hole build (startHole, 0.4-0.8 s desktop, 1.5-1.9 s phone); the swing-perf branch changes the clip loading and the warm-up, so set these again after it merges.",
  "smash": {
   "desktop": {
    "p95": 20,
@@ -33,6 +33,22 @@
    "longTasksOver50": 0,
    "to3d": 3000,
    "firstBall": 4000
+  }
+ },
+ "swing": {
+  "desktop": {
+   "p95": 24,
+   "callsMax": 85,
+   "longTasksOver50": 4,
+   "to3d": 2000,
+   "firstShot": 3000
+  },
+  "phone": {
+   "p95": 34,
+   "callsMax": 90,
+   "longTasksOver50": 6,
+   "to3d": 5000,
+   "firstShot": 6500
   }
  }
 }
