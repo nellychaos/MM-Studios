@@ -150,6 +150,11 @@
       if (x > fx0 + .5 && y > fy0 + .5 && x < fx0 + GR * 2 - .5 && y < fy0 + GR * 2 - .5) { fx = (x - fx0) * 4; fy = (y - fy0) * 4; N = nodeF; } else { fx = x - gx0; fy = y - gy0; N = nodeC; }
       const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, a = N(i, j), b = N(i + 1, j), c = N(i, j + 1), d = N(i + 1, j + 1);
       s = N === nodeF ? 4 : 1; return { z: a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v, gx: ((b - a) + (a - b - c + d) * v) * s, gy: ((c - a) + (a - b - c + d) * u) * s }; }
+    // the nodes hb reads for a point (the 0.25 m grid on and around the green, else the 1 m grid), as course points
+    const inFine = (x, y) => x > fx0 + .5 && y > fy0 + .5 && x < fx0 + GR * 2 - .5 && y < fy0 + GR * 2 - .5;
+    const nodesIn = (x, y, st, ox, oy) => { const i = Math.floor((x - ox) / st), j = Math.floor((y - oy) / st);
+      return [[ox + i * st, oy + j * st], [ox + (i + 1) * st, oy + j * st], [ox + i * st, oy + (j + 1) * st], [ox + (i + 1) * st, oy + (j + 1) * st]]; };
+    H.nodesAt = (x, y) => (inFine(x, y) ? nodesIn(x, y, .25, fx0, fy0) : nodesIn(x, y, 1, gx0, gy0));
     H.h = (x, y) => hb(x, y).z; H.grad = (x, y) => { const r = hb(x, y); return [r.gx, r.gy]; };
     H.normal = (x, y) => { const r = hb(x, y), l = Math.sqrt(r.gx * r.gx + r.gy * r.gy + 1); return [-r.gx / l, -r.gy / l, 1 / l]; };
     H.hExact = hExact;
@@ -164,9 +169,24 @@
       for (let k = 0; k < S.layers.length; k++) { const L = S.layers[k]; if ((L.s === 'path' || L.s === 'waste' || L.s === 'fescue' || L.s === 'semi' || L.s === 'rough') && insO(S, L, k, x, y) < 1) return L.s; }
       const d = fwD(x, y) + (2.4 * (vn2(x / 17, y / 17, S.sd_ + 90) - .5) + .9 * (vn2(x / 7.5, y / 7.5, S.sd_ + 91) - .5)); if (d < 0) return 'fairway'; if (d < semiW) return 'semi';
       return S.fill || 'rough'; }
+    // v5e: the labels and the hollow agree. A pot or bunker carves the ground a little past its label line (the carve fades out at 1.02 of
+    // its size, the label stops at 0.96) and raises a lip ring round it (at 1.1), and H.h blends the height nodes around a point. So a
+    // 0.5 m label cell is the hazard when any height node H.h reads inside it is carved more than 2 cm; a green or fringe cell is the
+    // hazard on its lip too. A ball on a pit wall or a lip face is in the hazard, and every green or fringe cell reads the green's own
+    // surface. H.carveAt gives the carve depth and the lip height at a point (test.js checks all 135 layouts)
+    const HZ = S.layers.map((L, k) => { if (L.s !== 'pot' && L.s !== 'bunker') return null; const P2 = L.pts || [[L.x, L.y]], pad = L.pts ? (L.w || 0) + 2 : Math.max(L.rx, L.ry) * 1.6 + 2;
+      return { L, k, x0: Math.min(...P2.map(q => q[0])) - pad, x1: Math.max(...P2.map(q => q[0])) + pad, y0: Math.min(...P2.map(q => q[1])) - pad, y1: Math.max(...P2.map(q => q[1])) + pad }; }).filter(Boolean);
+    const carveAt = (x, y) => { let d = 0, lip = 0, s = null, ls = null; for (const c of HZ) { if (x < c.x0 || x > c.x1 || y < c.y0 || y > c.y1) continue; const L = c.L, e = insO(S, L, c.k, x, y), pot = L.s === 'pot';
+        const q = (pot ? 1.3 : .6) * (1 - ss(pot ? .9 : .7, 1.02, e)), l = (pot ? .45 : .25) * bump(e - 1.1, .14); if (q > d) { d = q; s = L.s; } if (l > lip) { lip = l; ls = L.s; } } return { d, s, lip, ls }; };
+    H.carveAt = (x, y) => { const c = carveAt(x, y); return { depth: c.d, lip: c.lip }; };
+    const CARVE = .02, cellHazard = (cx, cy, onGreen) => { let s = null; const at = (x, y) => { const c = carveAt(x, y), w = c.d > CARVE ? c.s : onGreen && c.lip > CARVE ? c.ls : null; if (w && (!s || w === 'pot')) s = w; };
+      const C4 = [[cx - .25, cy - .25], [cx + .249, cy - .25], [cx - .25, cy + .249], [cx + .249, cy + .249]], fine = C4.some(q => inFine(q[0], q[1]));
+      for (const [px, py] of C4) { for (const n of nodesIn(px, py, 1, gx0, gy0)) at(n[0], n[1]); if (fine) for (const n of nodesIn(px, py, .25, fx0, fy0)) at(n[0], n[1]); } // both grids where they meet
+      return s; };
     const SG = new Int8Array(gw * gh * 4).fill(-1), sw = gw * 2;
     H.surf = (x, y) => { const i = Math.floor((x - gx0) * 2), j = Math.floor((y - gy0) * 2); if (i < 0 || j < 0 || i >= sw || j >= gh * 2) return 'ob';
-      const k = j * sw + i; let v = SG[k]; if (v < 0) v = SG[k] = SID.indexOf(surfExact(gx0 + (i + .5) / 2, gy0 + (j + .5) / 2)); return SID[v]; };
+      const k = j * sw + i; let v = SG[k]; if (v < 0) { const cx = gx0 + (i + .5) / 2, cy = gy0 + (j + .5) / 2; let sf = surfExact(cx, cy);
+        if (sf !== 'pot' && sf !== 'bunker' && sf !== 'water' && sf !== 'ob' && HZ.length) sf = cellHazard(cx, cy, sf === 'green' || sf === 'fringe') || sf; v = SG[k] = SID.indexOf(sf); } return SID[v]; };
     // v3q: the water shape for the renderer (world.js meshes exactly this, 0.6 m pad included) and the stream direction
     H.wE = (k, x, y) => wE(S.layers[k], k, x, y, WPAD);
     H.wFlow = (k, x, y) => { const L = S.layers[k]; if (!L.pts) return [0, 0]; let bd = 1e9, f = [0, 0]; for (let i = 1; i < L.pts.length; i++) { const a = L.pts[i - 1], b = L.pts[i], d = segDist(x, y, a, b); if (d < bd) { bd = d; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; f = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; } } return f; };

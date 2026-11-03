@@ -9,6 +9,18 @@ T('surfaces', () => { const need = ['tee', 'fairway', 'semi', 'rough', 'fescue',
   ok(SIM.SURF.pot.pow < SIM.SURF.bunker.pow, 'pot harder than bunker'); ok(!SIM.allowed('D', 'pot') && SIM.allowed('SW', 'pot'), 'pot limits the club');
   const seen = new Set(); for (const s of HO.SPECS) { const h = HO.hole(s.id), [X0, X1, Y0, Y1] = h.bounds; for (let x = X0 - 3; x < X1 + 3; x += 2) for (let y = Y0 - 3; y < Y1 + 3; y += 2) seen.add(h.surf(x, y)); }
   for (const s of need) ok(seen.has(s), 'pool uses ' + s); });
+// v5e: the labels and the hollow agree on all 135 layouts (27 holes x the designed cup and 4 named pins). Round every pot and bunker, on
+// a 0.2 m lattice: a point whose height nodes (what H.h reads) are carved more than 2 cm is labelled the hazard, so a ball on a pit wall
+// is in it; and a green or fringe point reads no carve and no lip, so it sits on the green's own surface
+T('labels match the hollow', () => { let n = 0, wall = 0, gr = 0, ex = []; const t0 = Date.now();
+  for (const s of HO.SPECS) for (const pin of [''].concat(HO.PIN_KEYS)) { const id = s.id + (pin ? '@' + pin : ''), H = HO.hole(id);
+    for (const L of s.layers) { if ((L.s !== 'pot' && L.s !== 'bunker') || L.x == null) continue; const R = Math.max(L.rx, L.ry) * 1.4 + 1.5;
+      for (let x = L.x - R; x <= L.x + R; x += .2) for (let y = L.y - R; y <= L.y + R; y += .2) { const sf = H.surf(x, y); let d = 0, lip = 0; n++;
+        for (const q of H.nodesAt(x, y)) { const c = H.carveAt(q[0], q[1]); d = Math.max(d, c.depth); lip = Math.max(lip, c.lip); }
+        if (d > .02 && sf !== 'pot' && sf !== 'bunker' && sf !== 'water' && sf !== 'ob') { wall++; if (ex.length < 3) ex.push(`${id} ${x.toFixed(1)},${y.toFixed(1)} ${sf} carved ${(d * 100).toFixed(0)} cm`); }
+        if ((sf === 'green' || sf === 'fringe') && (d > .02 || lip > .02)) { gr++; if (ex.length < 3) ex.push(`${id} ${x.toFixed(1)},${y.toFixed(1)} ${sf} on a ${d > .02 ? 'pit' : 'lip'}`); } } } }
+  ok(!wall, `a ball on a pit wall is in the hazard (${n} points, ${wall} outside it) ${ex.join('; ')}`);
+  ok(!gr, `every green and fringe point reads the green's own surface (${gr} on a pit or lip, ${Date.now() - t0} ms)`); });
 T('lie changes the shot', () => { const h = HO.hole('narrows'), c = SIM.CLUBS.find(c => c.id === '7i'); const d = {};
   for (const lie of ['fairway', 'rough', 'fescue']) d[lie] = SIM.shoot(h, h.tee, 0, c, 1, 0, 0, [0, 0], { still: true, lie }).carry; ok(d.fairway > d.rough && d.rough > d.fescue, 'carry by lie ' + JSON.stringify(d)); });
 T('holes', () => { const R = { 3: [120, 190], 4: [270, 400] /* v4: 270 lets sm7 Kettle be a drivable short four */, 5: [430, 520] }; ok(HO.SPECS.length >= 9, '9 holes');
