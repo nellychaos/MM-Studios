@@ -1,7 +1,7 @@
 // Scout Golf v3: the game. Flow, camera rig, HUD, input, log, share and challenge. The rules (rules.js) decide every stroke,
 // the same code the server replays; this file only shows them.
 import * as THREE from 'three';
-import { W, makeWorld, buildHole, tick, flightFx } from './world.js';
+import { W, makeWorld, buildHole, prepareHole, tick, flightFx } from './world.js';
 import { makeScout } from './scout.js';
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
@@ -173,7 +173,16 @@ function warmShaders() { if (!window.MMStudiosInfra || /[?&]nowarm/.test(locatio
 function startHole(i) { G.hi = i; const h = H(); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); buildHole(world, h); addAll(); warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
   drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = SIM.suggest(distPin(), 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
-  tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h); }
+  tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h);
+  // the next hole's ground is made in idle time while this one is played (world.js prepareHole), so Next hole does not freeze
+  if (G.R && G.R.holes[i + 1]) prepNext(G.R.holes[i + 1]); } // at once: the worker runs on its own thread, and the slices only take idle time
+// a hole's contour scale comes from the worker first (its one-shot search was the last long task of a hole change), then its ground is made
+// in idle slices. Without a worker (a file:// page, an old browser) or on an error, the slices do it all
+const HW = (() => { try { return typeof Worker === 'function' ? new Worker('hole-worker.js') : null; } catch (e) { return null; } })();
+function prepNext(id) { if (!HW) return prepareHole(world, HO.hole(id)); const R0 = G.R;
+  const on = e => { if (!e.data || e.data.id !== id) return; HW.removeEventListener('message', on); const d = e.data; if (G.R !== R0) return; // a new round started meanwhile
+    if (d.base && d.pins && HO.hole(d.base).setPins) HO.hole(d.base).setPins(d.pins); const H = HO.hole(id); if (H.contourK) H.contourK(d.k); prepareHole(world, H); };
+  HW.addEventListener('message', on); HW.addEventListener('error', () => prepareHole(world, HO.hole(id)), { once: true }); HW.postMessage({ id }); }
 $('skip').onclick = () => { if (G.mode === 'overview') address(); };
 function address() { const h = H(), L = lie(), d = distPin(); G.windInfo = RU.windFor(G.R, h.id, G.st.strokes); AU.wind && AU.wind(G.windInfo.mph);
   G.club = SIM.suggest(d, L); G.auto = true; retarget(); G.look = [0, 0]; mode(G.club === 'P' ? 'putt' : 'aim'); world.grid.visible = G.mode === 'putt'; G.busy = false; G.t = 0; G.fly = null;
@@ -528,7 +537,7 @@ function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now;
   flowStep(dt); mzStep(); scoutStep(dt); scout.tick && scout.tick(dt, (G.mode === 'aim' || G.mode === 'putt') && !G.busy); fxStep(dt); camStep(dt); const wv = G.windInfo ? G.windInfo.v : [G.R ? 0 : 2, 1]; tick(world, cam, dt, T, wv);
   if ((G.mode === 'aim' || G.mode === 'putt') && G.R) hud(); if (AU.ear) { cam.getWorldDirection(_auD); AU.ear(cam.position.x, -cam.position.z, Math.atan2(_auD.x, -_auD.z)); } R3.render(world.scene, cam); document.body.dataset.ready = '1'; requestAnimationFrame(frame); }
 // the menu shows the first hole of today behind the title
-G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); mode('menu'); G.R = null;
+G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); mode('menu'); prepareHole(world, H()); G.R = null; // Tee off builds the first hole again: its ground is made while the title shows
 { const h = HO.hole(RU.round(KEY).holes[0]), mid = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2]; wLook.copy(W(mid[0], mid[1], 0)); }
 requestAnimationFrame(frame); sizeTrace();
 if (qs.get('auto') === 'daily') startRound('daily'); if (qs.get('auto') === 'weekend') startRound('weekend');
