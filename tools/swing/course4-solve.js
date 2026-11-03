@@ -1,4 +1,4 @@
-// Mount Yodelmore design loop: node tools/swing/course4-solve.js [ids] [plays per hole]. Prints solver average, birdies and the worst play per hole.
+// St. Mortified design loop: node tools/swing/course4-solve.js [ids] [plays per hole]. Prints solver average, birdies and the worst play per hole.
 const path = require('path'), G = p => require(path.join(__dirname, '../../golf-v3', p));
 const HO = G('holes.js'), RU = G('rules.js'), SO = G('solver.js');
 const ids = (process.argv[2] || HO.SPECS.filter(s => s.course === 'alpine').map(s => s.id).join(',')).split(','), n = +(process.argv[3] || 8);

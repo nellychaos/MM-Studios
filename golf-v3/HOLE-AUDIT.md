@@ -129,9 +129,9 @@ Frames, before and after: `audit/v5e/<hole>-overview-before.jpg` and `-after.jpg
 
 Named pins on the changed holes: sm2 F 4,143.5 / M 9.5,144.5 / B 9.5,163 / T 2.5,163.5; hp4 and sm3 kept their pins relative to their greens; home and longwater did not change.
 
-## v6: Mount Yodelmore, the elevation course (2026-11-03)
+## v6: St. Mortified Golf Club, the elevation course (2026-11-03)
 
-A fourth course, all about height and natural features: an alpine valley in late summer, with granite crags, scree, a glacier creek in a gorge, a waterfall, a tarn under a cliff, cowbells on the high pasture and snow peaks all round. Course id `alpine`, holes `my1` to `my9`, `relief: 1` on each. It plays in Free play, the Range and the Weekend. It is not in the ranked Daily: `POOLS[0].ids` is now the 27 holes written out (Nelson, 2026-11-03: the pools reset in December before the full launch).
+A fourth course, all about height and natural features: an alpine valley in late summer, with granite crags, scree, a glacier creek in a gorge, a waterfall, a tarn under a cliff, cowbells on the high pasture and snow peaks all round. Course id `alpine`, holes `my1` to `my9`, `relief: 1` on each. The name is a parody of St. Moritz. It plays in Free play and the Range only, until Nelson has played it; then it joins the Daily and the Weekend together. `POOLS[0].ids` is now the 27 holes written out, so neither draws it (Nelson, 2026-11-03; the pools reset in December before the full launch).
 
 Height = metres above the course's lowest ground. Change = green minus tee. Plays = the 'plays like' distance from the tee with the driver or the club the game picks (sim.js `playsLike`). Solver = 16 'full' plays (4 days x 4 seeds), the test.js bands (par 3: 2.3 to 4.2; par 4: 3.4 to 5.2; par 5: 4.4 to 6.2).
 
@@ -155,7 +155,7 @@ Checked against the base commit (107704f): heights, surfaces, gradients, trees a
 - **Flight and roll**: unchanged. The flight already lands on the true ground height (uphill plays longer, downhill shorter), and the roll and bounce already use the slope on every surface.
 - **Lies** (rules.js `slopeAt`): on a relief hole the lie reads at most 10 % each way at 0.6 strength (6 % at most), so a hillside lie bends the shot a little and visibly, never a lot.
 - **Drops** (sim.js `backOff`): on a relief hole a water drop is never on ground steeper than 45 % (a cliff or a gorge wall).
-- **Plays like** (sim.js `elevK`, `playsLike`): per club, from the sim (a flush, still-air strike onto a ramp 40 m down or 20 m up). Long clubs gain more from a drop than wedges. Shown under the pin distance ("plays 152 m") and in the target tip, at every assist level; it picks the auto club and the lay-up spot. Never fed to a stroke; no wind or slope read.
+- **Plays like** (sim.js `elevK`, `playsLike`): per club, from the sim (a flush, still-air strike onto a ramp 40 m down or 20 m up). Long clubs gain more from a drop than wedges. Shown under the pin distance ("plays 152 m") and in the target tip, and used for the auto club and the lay-up spot, at the assisted levels only (Beginner and Amateur: the `distance` aid of the swing-difficulty branch); at Pro and Elite the course reads like any other, flat distance and flat club choice. Never fed to a stroke; no wind or slope read.
 - **Camera** (game.js): on a relief hole the aim view tilts to the landing zone below or above, the flight camera follows the ball's height above its own ground, the eye never sits in or cuts through a hillside and lifts over a crest that hides the ball.
 - **Look and sound**: theme `alpine` (decor.js), mood `mountain` (world.js), a high snow-capped far ring and a full ring of peaks, granite on steep ground and snow up high, spruce with golden larch, choughs, cows with bells, the marker post, white water at the falls; a sound bed of two winds, a soft waterfall roar, synth cowbells and the odd marmot whistle (golf/audio.js). Draw calls at phone size: 38 to 58 per hole, inside the range of the other courses (43 to 59 measured on hp9, sm4, dogleg).
 

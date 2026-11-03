@@ -13,8 +13,7 @@
     return { time, weather, mph: Math.round(W[0] + r() * (W[1] - W[0])), dir: Math.round(r() * 360) }; }
   // the hole pool is versioned by day (holes.js POOLS): a key always draws from the pool that was live on that day, so a round replays with the pool of its own day.
   const poolIds = key => HO.poolFor ? HO.poolFor(key).ids : HO.SPECS.map(s => s.id), v1 = key => poolIds(key).length <= 9; // a nine-hole pool plays all nine; a larger pool picks nine
-  const byPar = (p, key, ids) => { ids = ids || poolIds(key); return HO.SPECS.filter(s => s.par === p && ids.includes(s.id)).map(s => s.id); };
-  const weekIds = key => (HO.poolFor && HO.poolFor(key).weekend) || poolIds(key); // v6: the Weekend may draw from a larger list than the Daily
+  const byPar = (p, key) => HO.SPECS.filter(s => s.par === p && poolIds(key).includes(s.id)).map(s => s.id);
   // a daily: one par 3, one par 4, one par 5 from the seed. weekend: v1 = all nine in pool order; v2 = nine from the larger pool
   // (3 of each par, one course's holes favoured so the round has one setting's feel, then ordered 4-3-5-4-3-5-4-3-5... by par mix).
   // v5d: every Daily and Weekend hole is played at one of its named pins (holes.js 'id@K'), seeded by the day, the mode and the hole; the hole picks are unchanged
@@ -22,8 +21,8 @@
   function round(key, mode) { return pinned(key, mode === 'weekend' ? 'weekend' : 'daily', round0(key, mode)); }
   function round0(key, mode) { const sky = skyFor(key);
     if (mode === 'weekend') { if (v1(key)) return { key, mode, sky, holes: poolIds(key) };
-      const r = rng(hash('golf3-weekend:' + key)), ids = weekIds(key), cs = [...new Set(ids.map(id => HO.SPECS.find(s => s.id === id).course))], home = cs[Math.floor(r() * cs.length)], pick = {};
-      for (const p of [3, 4, 5]) { const L = byPar(p, key, ids), own = L.filter(id => HO.SPECS.find(s => s.id === id).course === home), rest = L.filter(id => !own.includes(id)), out = [];
+      const r = rng(hash('golf3-weekend:' + key)), ids = poolIds(key), cs = [...new Set(ids.map(id => HO.SPECS.find(s => s.id === id).course))], home = cs[Math.floor(r() * cs.length)], pick = {};
+      for (const p of [3, 4, 5]) { const L = byPar(p, key), own = L.filter(id => HO.SPECS.find(s => s.id === id).course === home), rest = L.filter(id => !own.includes(id)), out = [];
         const take = A => { const i = Math.floor(r() * A.length); out.push(A.splice(i, 1)[0]); }; const A = own.slice(), B = rest.slice();
         while (out.length < 3 && A.length) take(A); while (out.length < 3 && B.length) take(B); pick[p] = out; }
       const order = [4, 3, 5, 4, 3, 5, 4, 3, 5], k = { 3: 0, 4: 0, 5: 0 }; return { key, mode, sky, holes: order.map(p => pick[p][k[p]++]) }; }

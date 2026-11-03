@@ -118,13 +118,15 @@ function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp
 
 // ---------- HUD ----------
 const club = () => SIM.CLUBS.find(c => c.id === G.club), lie = () => H().surf(G.st.ball[0], G.st.ball[1]), distPin = () => Math.hypot(H().cup[0] - G.st.ball[0], H().cup[1] - G.st.ball[1]);
-// v6 relief (Mount Yodelmore): the elevation 'plays like' distance from the ball to a point, for one club (SIM.playsLike: from the sim, still air,
+// v6 relief (St. Mortified): the elevation 'plays like' distance from the ball to a point, for one club (SIM.playsLike: from the sim, still air,
 // no slope read). It picks the auto club, places the lay-up and labels the target and the pin. Never fed to a stroke; flat courses read null.
-const relief = () => !!(H().spec && H().spec.relief);
+// It is a distance aid, so it works only at the assisted levels (Nelson, 2026-11-03: Beginner and Amateur, never Pro or Elite). The levels
+// come from the swing-difficulty branch (AID('distance'), rules.js LEVELS aids); until they are merged every round counts as assisted.
+const relief = () => !!(H().spec && H().spec.relief), playsAid = () => typeof AID !== 'function' || AID('distance');
 const surfLabel = L => (relief() && L === 'waste' ? 'Scree' : (SIM.SURF[L] || {}).label || L); // v6: the waste on the mountain is loose scree (same lie)
-function playsTo(T, cid) { if (!G.st || !relief()) return null; const h = H(), b = G.st.ball; return SIM.playsLike(cid || G.club, Math.hypot(T[0] - b[0], T[1] - b[1]), h.h(T[0], T[1]) - h.h(b[0], b[1])); }
+function playsTo(T, cid) { if (!G.st || !relief() || !playsAid()) return null; const h = H(), b = G.st.ball; return SIM.playsLike(cid || G.club, Math.hypot(T[0] - b[0], T[1] - b[1]), h.h(T[0], T[1]) - h.h(b[0], b[1])); }
 // the auto club for a target: by flat distance, then again by the plays-like distance for that club (twice, as the factor is per club)
-function suggestTo(T, L) { const b = G.st.ball, d = Math.hypot(T[0] - b[0], T[1] - b[1]); let c = SIM.suggest(d, L); if (!relief() || c === 'P') return c;
+function suggestTo(T, L) { const b = G.st.ball, d = Math.hypot(T[0] - b[0], T[1] - b[1]); let c = SIM.suggest(d, L); if (!relief() || !playsAid() || c === 'P') return c;
   for (let i = 0; i < 2; i++) c = SIM.suggest(Math.max(1, playsTo(T, c)), L); return c; }
 const SW = { tee: '#6FB455', fairway: '#5A9B44', semi: '#4F8B3C', rough: '#3F7D35', fescue: '#B3A766', fringe: '#73AE55', green: '#7DC462', bunker: '#E9DAA9', pot: '#D4C08A', waste: '#C3B289', path: '#A9A397' };
 function hud() { const h = H(), c = club(), L = lie(), S = SIM.SURF[L] || {}, tp = G.res.reduce((a, r) => a + r, 0) + (G.st ? 0 : 0);
@@ -151,7 +153,7 @@ function setClub(id, manual) { if (!SIM.allowed(id, lie())) return; G.club = id;
   for (const t of ['dblclick', 'gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   let lastEnd = 0; document.addEventListener('touchend', e => { const n = performance.now(); if (n - lastEnd < 350 && e.cancelable && e.target.closest && e.target.closest('button,.pl,#club')) e.preventDefault(); lastEnd = n; }, { passive: false }); }
 function retarget() { const h = H(), b = G.st.ball, c = club(), d = distPin(), pw = (SIM.SURF[lie()] || {}).pow || 1; let T = h.cup; G.tgtSet = false;
-  if (relief() && c.carry) { const want = c.carry * pw + 12; if (c.carry * pw * 1.08 < playsTo(h.cup, c.id)) { let dd = want; for (let i = 0; i < 4; i++) { const q = h.alongFairway(b, dd); if (!q) break; T = q; dd += want - playsTo(q, c.id); } } } // v6: lay up where the club really lands
+  if (relief() && playsAid() && c.carry) { const want = c.carry * pw + 12; if (c.carry * pw * 1.08 < playsTo(h.cup, c.id)) { let dd = want; for (let i = 0; i < 4; i++) { const q = h.alongFairway(b, dd); if (!q) break; T = q; dd += want - playsTo(q, c.id); } } } // v6: lay up where the club really lands
   else if (c.carry && c.carry * pw * 1.08 < d) T = h.alongFairway(b, c.carry * pw + 12) || h.cup; G.aim = Math.atan2(T[0] - b[0], T[1] - b[1]) * 180 / Math.PI; G.target = Math.hypot(T[0] - b[0], T[1] - b[1]); G.tgt = T.slice(); }
 // short auto-fading hint pill; once-keys show a hint only the first time ever (How to play holds the explanation)
 // first-time demo: a ghost finger draws the gesture twice (swing: slow pull down then up through; flick: short fast up; push: smooth slow up), then fades. Any touch stops it.

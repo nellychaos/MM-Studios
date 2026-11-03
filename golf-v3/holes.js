@@ -127,7 +127,7 @@
       if (L.type === 'plateau') { const d = inside(L, x, y); return L.h * (1 - ss(1, 1 + (L.edge || .5), d)); }
       if (L.type === 'ridge') return L.h * bump(polyDist(L.pts, x, y), L.w);
       if (L.type === 'swale') return -L.h * bump(polyDist(L.pts, x, y), L.w);
-      // v6 relief (Mount Yodelmore): big elevation in the same polynomial maths. None of these is on the first 27 holes, so their ground is unchanged.
+      // v6 relief (St. Mortified): big elevation in the same polynomial maths. None of these is on the first 27 holes, so their ground is unchanged.
       // profile: the hole's long section, heights z at stations s along a direction d (default down the hole), smooth between (flat at each station)
       if (L.type === 'profile') { const d = L.d || [0, 1], s = (x - (L.x || 0)) * d[0] + (y - (L.y || 0)) * d[1], P = L.pts; if (s <= P[0][0]) return P[0][1];
         for (let i = 1; i < P.length; i++) if (s <= P[i][0]) { const t = (s - P[i - 1][0]) / (P[i][0] - P[i - 1][0]), k = L.k == null ? 1 : L.k; return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (t * (1 - k) + t * t * (3 - 2 * t) * k); }
@@ -236,7 +236,7 @@
         T.push([x, y, wide[0] + r() * (wide[1] - wide[0]), tall[0] + r() * (tall[1] - tall[0])]); i++; } }
     // species (v3j): 0 pine (cone collider), 1 broadleaf, 2 birch (ellipsoid crowns). The mix follows the hole's look; a
     // position hash keeps it stable and leaves the grove RNG untouched. world.js draws each tree inside this collider.
-    const MIX = { lakeside: [.25, .6, .15], gap: [.8, .1, .1], dunes: [.6, .4, 0], dogleg: [.2, .7, .1], narrows: [.5, .2, .3], ridge: [.6, .3, .1], longwater: [.2, .5, .3], creek: [.3, .5, .2], home: [.3, .6, .1] }[S.id] || (S.course === 'alpine' ? [.78, .04, .18] : [.3, .6, .1]); // v6: Mount Yodelmore is spruce and larch (cones) with a few birch
+    const MIX = { lakeside: [.25, .6, .15], gap: [.8, .1, .1], dunes: [.6, .4, 0], dogleg: [.2, .7, .1], narrows: [.5, .2, .3], ridge: [.6, .3, .1], longwater: [.2, .5, .3], creek: [.3, .5, .2], home: [.3, .6, .1] }[S.id] || (S.course === 'alpine' ? [.78, .04, .18] : [.3, .6, .1]); // v6: St. Mortified is spruce and larch (cones) with a few birch
     for (const t of T) if (t[4] == null) { let q = Math.sin(t[0] * 12.9898 + t[1] * 78.233 + (S.seed || 1) * 3.7) * 43758.5453; q = (q - Math.floor(q)) * (MIX[0] + MIX[1] + MIX[2]); t[4] = q < MIX[0] ? 0 : q < MIX[0] + MIX[1] ? 1 : 2;
       if (t[4] === 1 && t[2] < 3.5) { t[2] *= 1.7; t[3] *= .82; } else if (t[4] === 2 && t[2] < 3.5) t[2] *= 1.15; }   // grove broadleaves: real crown width
     // clumps (v3k): trees gather into irregular groves instead of an even spread. A low-frequency field thins the gaps;
@@ -448,7 +448,7 @@
     layers: [{ s: 'water', x: 34, y: 436, rx: 16, ry: 18, a: .2 }, { s: 'bunker', x: -32, y: 260, rx: 5, ry: 9 }, { s: 'bunker', x: 8, y: 270, rx: 5, ry: 8 }, { s: 'bunker', x: -10, y: 480, rx: 4, ry: 6 }, { s: 'path', pts: [[-28, 6], [-36, 300], [-20, 495]], w: 2.6 }, { s: 'water', x: 46, y: 446, rx: 8, ry: 11, a: -.3 }, { s: 'waste', x: -34, y: 240, rx: 5, ry: 12, a: .1 } /*v3q+*/],
     trees: [{ x0: -80, x1: -44, y0: -10, y1: 510, n: 120 }, { x0: 30, x1: 85, y0: -10, y1: 400, n: 120 }, { x0: 60, x1: 85, y0: 400, y1: 510, n: 30 }, { x0: -44, x1: 60, y0: 496, y1: 510, n: 20 }], crowd: [{ x: 26, y: 488, r: 7, n: 30 }] },
 
-  // ================== v6: Mount Yodelmore, an alpine valley (2026-11-03). Elevation is the course: crags, a gorge, a waterfall, a tarn ==================
+  // ================== v6: St. Mortified Golf Club, an alpine valley (2026-11-03). Elevation is the course: crags, a gorge, a waterfall, a tarn ==================
   // relief: 1 turns on the big-relief rules (holes.js trees off rock faces, sim.js drops off cliff faces, rules.js lie cap, game.js camera and
   // 'plays like'). Heights: 'profile' sets the long section; walls lift the land outside the bounds into mountain sides.
   { id: 'my1', course: 'alpine', relief: 1, name: 'The Plunge', par: 4, seed: 301, bearing: 200, exposure: 1.1, bank: 8, tee: [0, 0], cup: [-6, 338], bounds: [-80, 85, -20, 380],
@@ -527,11 +527,11 @@
   // pool versions: a day plays from the pool that was live that day, so old dailies and challenges replay the same holes
   // versioned hole pools: a day draws from the last entry whose 'from' is on or before it. Pre-launch (Nelson, 2026-10-27): all 27
   // holes from day one; to change the pool after launch, append { from: '<future day>', ids: [...] } and never edit an old entry.
-  // v6: the ids are written out, so a new course (Mount Yodelmore) does not join the ranked Daily. It plays in Free play, the Range and the
-  // Weekend ('weekend': the larger list the Weekend draws from). Nelson, 2026-11-03: the pools reset in December before the full launch.
-  const DAILY27 = ['lakeside', 'gap', 'dunes', 'dogleg', 'narrows', 'ridge', 'longwater', 'creek', 'home', 'sm1', 'sm2', 'sm3', 'sm4', 'sm5', 'sm6', 'sm7', 'sm8', 'sm9',
+  // v6: the ids are written out, so a new course (St. Mortified) joins neither the ranked Daily nor the Weekend. It plays in Free play and the
+  // Range until Nelson has played it; then it joins the Daily and the Weekend together (Nelson, 2026-11-03; the pools reset in December).
+  const POOL27 = ['lakeside', 'gap', 'dunes', 'dogleg', 'narrows', 'ridge', 'longwater', 'creek', 'home', 'sm1', 'sm2', 'sm3', 'sm4', 'sm5', 'sm6', 'sm7', 'sm8', 'sm9',
     'hp1', 'hp2', 'hp3', 'hp4', 'hp5', 'hp6', 'hp7', 'hp8', 'hp9'];
-  const POOLS = [{ from: '0000-00-00', ids: DAILY27, weekend: SPECS.map(s => s.id) }];
+  const POOLS = [{ from: '0000-00-00', ids: POOL27 }];
   const poolFor = key => { let P = POOLS[0]; for (const q of POOLS) if (String(key) >= q.from) P = q; return P; };
   const cache = {};
   // v5d: 'sm1' is the designed hole; 'sm1@B' is the same hole with one of its named pins (F front, M middle, B back, T tucked). Daily and Weekend
