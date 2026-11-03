@@ -165,26 +165,36 @@
     let spread = 0; if (!flush) { const acc = (L.acc || 0) + (o.ms && o.ms < 140 ? 2 : 0) + (o.acc || 0) * (o.strike ? .4 : 1); spread = (u01(aimDeg, p, sx * 7 + sy, ball[0] * 3 + ball[1]) * 2 - 1) * acc; }
     const a = rad(aimDeg + Ln.dir + spread), lr = rad(Ln.la), ca = mcos(lr);
     let vx = msin(a) * ca * Ln.v, vy = mcos(a) * ca * Ln.v, vz = msin(lr) * Ln.v, wsp = Ln.rpm * PI / 30, tilt = Ln.tilt, spin = Ln.rpm / 10000;
-    const wsa = msin(rad(aimDeg)), wca = mcos(rad(aimDeg)); let lastTree = null, lastDry = [x, y], t = 0, n = 0, bounces = 0, carry = null, apex = 0; const A = [0, 0, 0];
+    const wsa = msin(rad(aimDeg)), wca = mcos(rad(aimDeg)); let lastTree = null, inTree = [], lastDry = [x, y], t = 0, n = 0, bounces = 0, carry = null, apex = 0; const A = [0, 0, 0];
     while (t < 20) {
       t += DT; n++; const g0 = hole.h(x, y), w = o.still ? [0, 0] : windSplit(windAt(wind, z - g0), club, wsa, wca);
       aero(club, null, w, vx, vy, vz, wsp, tilt, A);
       vx += A[0] * DT; vy += A[1] * DT; vz += A[2] * DT; x += vx * DT; y += vy * DT; z += vz * DT; wsp *= 1 - AP[4] * (club.kw == null ? 1 : club.kw) * DT; spin = wsp * 30 / PI / 10000;
       if (n % 2 === 0) trace.push([x, y, z, t]); if (z - g0 > apex) apex = z - g0;
       if (!hole.inBounds(x, y)) { out.ob = true; break; }
-      const g = hole.h(x, y), s = hole.surf(x, y); if (s !== 'water') lastDry = [x, y];
+      let g = hole.h(x, y), s = hole.surf(x, y); if (s !== 'water') lastDry = [x, y];
       if (s === 'ob') { out.ob = true; break; }
-      const T = hole.treesNear(x, y); for (let i = 0; i < T.length; i++) { const tr = T[i]; if (tr === lastTree) continue; const k = treeHit(hole, tr, x, y, z); if (!k) continue;
-        lastTree = tr; out.tree = true; wsp *= .2; spin *= .2; tilt = 0;
+      // a tree hits once as the ball comes into it: not again while the ball is still inside it (v5e: in two overlapping crowns it hit A,
+      // then B, then A, ... every step, and hung in the air until the 20 s cap), and never the last tree hit
+      const T = hole.treesNear(x, y), now = []; let hit = null;
+      for (let i = 0; i < T.length; i++) { const tr = T[i], k = treeHit(hole, tr, x, y, z); if (!k) continue; now.push(tr); if (!hit && tr !== lastTree && inTree.indexOf(tr) < 0) hit = [tr, k]; }
+      inTree = now;
+      if (hit) { const k = hit[1]; lastTree = hit[0]; out.tree = true; wsp *= .2; spin *= .2; tilt = 0;
         if (k.trunk) { const vn = vx * k.nx + vy * k.ny; if (vn < 0) { vx -= 1.45 * vn * k.nx; vy -= 1.45 * vn * k.ny; } vx *= .6; vy *= .6; vz *= .6; } // off the trunk
-        else { vx *= .18; vy *= .18; vz = vz > 0 ? vz * .15 : vz * .4; } // into the leaves: it loses its pace and drops out
-        break; }
+        else { vx *= .18; vy *= .18; vz = vz > 0 ? vz * .15 : vz * .4; } } // into the leaves: it loses its pace and drops out
       if (!o.noPin && !out.pin && hole.cup) { // the flagstick (in): r 1.27 cm, true scale, 2.13 m tall; swept test over the step so a fast ball cannot tunnel through
         const sx0 = x - vx * DT - hole.cup[0], sy0 = y - vy * DT - hole.cup[1], ddx = vx * DT, ddy = vy * DT, dd = ddx * ddx + ddy * ddy, tt = dd > 0 ? Math.max(0, Math.min(1, -(sx0 * ddx + sy0 * ddy) / dd)) : 1;
         const px = sx0 + ddx * tt, py = sy0 + ddy * tt, pd = Math.sqrt(px * px + py * py);
         if (pd < PIN + RB && z - hole.h(hole.cup[0], hole.cup[1]) < 2.13 && pd > 1e-6) { x = hole.cup[0] + px; y = hole.cup[1] + py; const nx = px / pd, ny = py / pd, vn = vx * nx + vy * ny;
           if (vn < 0) { out.pin = true; const tx = vx - vn * nx, ty = vy - vn * ny; vx = tx * .7 - .3 * vn * nx; vy = ty * .7 - .3 * vn * ny; vz *= .75; wsp *= .3; } /* fibreglass pin: e .3 normal, glancing hits keep most of their speed */ } }
-      if (z <= g && vz < 0) {
+      // the ground: a falling ball lands; a rising ball lands too when the ground rises faster into its path (v5e: a bank, or the face of a
+      // green or a pot, that it used to pass through), so it meets the face on its true normal
+      const nf = z <= g && vz >= 0 ? hole.normal(x, y) : null, face = !!nf && vx * nf[0] + vy * nf[1] + vz * nf[2] < 0;
+      if (face) { // back along the step to where the ball met the face (a pot wall rises up to .6 m in one step), and trace that point
+        const x0 = x - vx * DT, y0 = y - vy * DT, z0 = z - vz * DT; let a = 0, b = 1;
+        if (z0 > hole.h(x0, y0)) for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (z0 + vz * DT * m > hole.h(x0 + vx * DT * m, y0 + vy * DT * m)) a = m; else b = m; } else b = 0;
+        x = x0 + vx * DT * b; y = y0 + vy * DT * b; z = z0 + vz * DT * b; g = hole.h(x, y); s = hole.surf(x, y); if (n % 2 === 0) trace[trace.length - 1] = [x, y, z, t]; }
+      if (z <= g && (vz < 0 || face)) {
         if (s === 'water') { out.water = true; out.drop = backOff(hole, lastDry, ball); break; }
         if (carry == null) { carry = Math.sqrt((x - ball[0]) ** 2 + (y - ball[1]) ** 2); out.land = deg(matan(-vz / (Math.sqrt(vx * vx + vy * vy) || 1e-6))); out.flightT = t; }
         out.landings.push([x, y, s]); bounces++; const S = SURF[s] || SURF.rough, nn = hole.normal(x, y);
@@ -193,8 +203,9 @@
         // Enough backspin on a steep landing reverses the ball (it checks or zips back); a low runner just rolls on.
         let ux = nn[0] * .5, uy = nn[1] * .5, uz = nn[2] * .5 + .5; { const ul = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= ul; uy /= ul; uz /= ul; }
         const vh = Math.sqrt(vx * vx + vy * vy) || 1e-9, hx = vx / vh, hy = vy / vh, vtot = Math.sqrt(vx * vx + vy * vy + vz * vz), th = deg(matan(-vz / vh));
-        const tc = rad(Math.min(25, 15.4 * (S.soft == null ? 1 : S.soft) * (vtot / 18.6) * (th / 44.4))), ct = mcos(tc), stc = msin(tc);
+        const tc = rad(Math.min(25, 15.4 * (S.soft == null ? 1 : S.soft) * (vtot / 18.6) * (Math.max(0, th) / 44.4))), ct = mcos(tc), stc = msin(tc);
         ux = ux * ct - hx * stc; uy = uy * ct - hy * stc; uz = uz * ct; { const ul = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= ul; uy /= ul; uz /= ul; }
+        if (face && vx * ux + vy * uy + vz * uz >= 0) { ux = nn[0]; uy = nn[1]; uz = nn[2]; } // into a face: the softened plane would face away from it
         const vn = vx * ux + vy * uy + vz * uz, tx0 = vx - vn * ux, ty0 = vy - vn * uy, tz0 = vz - vn * uz, vt = Math.sqrt(tx0 * tx0 + ty0 * ty0 + tz0 * tz0) || 1e-9;
         const ex = tx0 / vt, ey = ty0 / vt, ez = tz0 / vt, cr = (S.cr == null ? .3 : S.cr) * (1 - Math.min(.5, -vn / 60));
         const wb = wsp * mcos(rad(tilt)), slip = vt + RBALL * wb, J = Math.min((S.fr == null ? .5 : S.fr) * (1 + cr) * -vn, slip * 2 / 7);

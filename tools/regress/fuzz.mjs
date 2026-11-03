@@ -166,8 +166,8 @@ function swingCase(G, layout, caseSeed, trace) {
     if (!T.every(q => fin(q[0], q[1], q[2], q[3]))) say(`${at}: a trace point is not finite`);
     if (!fin(n.ball[0], n.ball[1])) say(`${at}: the ball is not finite`);
     // never below the drawn surface. A landing may show one trace point below, by the ball's fall and the ground's rise since the last
-    // point (the bounce is found on the step after), so that much is allowed; a rising ball inside the ground is always a fault (the sim
-    // looks for the ground only while the ball falls, so a ball climbing into a steeper face goes through it). Not inside the cup
+    // point (the bounce is found on the step after), so that much is allowed; a rising ball inside the ground is always a fault (before v5e
+    // the sim looked for the ground only while the ball fell, so a ball climbing into a steeper face went through it). Not inside the cup
     for (let i = 1; i < T.length; i++) { const [x, y, z] = T[i]; if (Math.hypot(x - H.cup[0], y - H.cup[1]) < RC + .05) continue;
       const g = H.h(x, y), g0 = H.h(T[i - 1][0], T[i - 1][1]), up = z > T[i - 1][2], slack = .03 + Math.abs(z - T[i - 1][2]) + Math.abs(g - g0);
       if (z < g - (up ? .03 : slack)) { say(`${at}: ${(g - z).toFixed(2)} m below the surface${up ? ' while rising (through a face)' : ''} at ${x.toFixed(1)}, ${y.toFixed(1)}`); break; } }
