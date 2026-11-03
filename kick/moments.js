@@ -6,7 +6,7 @@
 // impossible shapes, a compact defence at a believable height, and at least two viable options with none trivially dominant.
 // Only + - * / and Math.sqrt and a fixed series exp, so node and every browser agree to the bit. Browser: window.KickMoments.
 (function (root) {
-  const SIM = typeof module !== 'undefined' ? require('./sim.js') : root.KickSim;
+  const SIM = typeof module !== 'undefined' ? require('./sim.js') : root.KickSim, PH = typeof module !== 'undefined' ? require('./physics.js') : root.KickPhys;
   const cm = v => Math.round(v * 100) / 100, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), hyp = (x, z) => Math.sqrt(x * x + z * z);
   function mexp(x) { if (x < -60) return 0; if (x > 60) x = 60; const LN2 = 0.6931471805599453; let k = Math.round(x / LN2); const r = x - k * LN2; let s = 1, t = 1;
     for (let n = 1; n < 18; n++) { t = t * r / n; s += t; } const b = k < 0 ? 0.5 : 2; if (k < 0) k = -k; for (let i = 0; i < k; i++) s *= b; return s; }
@@ -88,11 +88,17 @@
     const minute = 1 + Math.floor(R() * 90), gd = Math.floor(R() * 5) - 2, diff = o.difficulty == null ? .5 : clamp(+o.difficulty, 0, 1);
     const stateTxt = (gd === 0 ? 'Level' : gd > 0 ? (gd === 1 ? 'One up' : 'Two up') : gd === -1 ? 'One down' : 'Two down') + ', ' + minute + ' min';
     return { seed, k, phase, name: P.name, attF, defF, block, lineZ: cm(lineZ), cw: BL.cw, shiftK, A, D, carrier: ci, presser: pi, trig: cm(.7 + R() * .9), pressure: cm(pressure),
-      wind, mph, minute, gd, stateTxt, diff, limit: gd < 0 && minute > 80 ? 11 : 14, vdef: cm(5.0 + 1.8 * diff), vpress: cm(5.6 + 1.4 * diff), react: cm(.42 - .16 * diff) };
+      wind, mph, minute, gd, stateTxt, diff, limit: gd < 0 && minute > 80 ? 11 : 14, vdef: cm(5.0 + 1.8 * diff), vpress: cm(5.6 + 1.4 * diff), react: cm(.42 - .16 * diff),
+      /* the pitch and the players' bodies from a hash of the seed (not the moment's RNG): wet one day in four; every man his own top speed, drive and reactions */
+      wet: PH.profile(seed, 999).a0 > 10.6, AP: A.map((a, i) => PH.profile(seed, i, { q: .5 })), DP: D.map((d, j) => Object.assign(PH.profile(seed, 100 + j, { q: diff }), { react: cm(.42 - .16 * diff + .06 * (PH.profile(seed, 200 + j).a0 - 10.2) / .8) })) };
   }
   // ---- time: where everyone is at T, given what the ball has done (events: hold, carry, flight) ----
   const start = M => [{ t: 0, kind: 'hold', i: M.carrier, at: [M.A[M.carrier].x, M.A[M.carrier].z] }];
-  function runPos(M, i, T) { const a = M.A[i], r = a.run, u = clamp(T - r.d0, 0, r.dur); return [a.x + r.vx * u, a.z + r.vz * u]; }
+  /* a run is a set line at its pace, but he gets there with a real start: v(u) = V (1 - e^(-u/tau)), tau = V / a0, so the first steps are slow */
+  const runK = (M, i) => { const a = M.A[i], r = a.run, V = hyp(r.vx, r.vz), P = (M.AP && M.AP[i]) || PH.AVG; return { V, tau: V > 0 ? V / P.a0 : 1 }; };
+  function runPos(M, i, T) { const a = M.A[i], r = a.run, u = clamp(T - r.d0, 0, r.dur); if (u <= 0) return [a.x, a.z]; const { V, tau } = runK(M, i); if (V <= 0) return [a.x, a.z];
+    const s = u - tau * (1 - PH.mexp(-u / tau)); return [a.x + r.vx * s, a.z + r.vz * s]; }
+  function runVel(M, i, T) { const r = M.A[i].run, u = T - r.d0; if (u <= 0 || u >= r.dur) return [0, 0]; const { V, tau } = runK(M, i); if (V <= 0) return [0, 0]; const f = 1 - PH.mexp(-u / tau); return [r.vx * f, r.vz * f]; }
   function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
     if (!e) return runPos(M, i, T); if (e.kind === 'carry') { const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; } return e.at.slice(); }
   function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9) e = x; return e; }
@@ -111,10 +117,12 @@
       if (j === cj && tgt) { tx = b[0] + (tgt[0] - b[0]) * .4; tz = b[1] + (tgt[1] - b[1]) * .4; }
       if (trk.has(j)) { const r = A[trk.get(j)]; tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; }
       if (j === pj) { const gl = hyp(b[0], b[1]) || 1; tx = b[0] - b[0] / gl * .6; tz = b[1] - b[1] / gl * .6; sp = M.vpress; }
-      const dx = tx - p[0], dz = tz - p[1], dl = hyp(dx, dz), st = sp * dt; if (dl > 1e-9) { const f = dl < st ? 1 : st / dl; p[0] += dx * f; p[1] += dz * f; } }); }
-  function stateAt(M, T, ev) { ev = ev || start(M); const D = M.D.map(d => [d.x, d.z]), n = Math.floor(T * 10 + 1e-6);
+      /* a body, not a slide: he takes the spot as a goal (a big change waits his reaction), runs at his pace for the job, capped by his own top speed, his drive, the grip */
+      const Ag = p.A; PH.setGoal(Ag, [tx, tz], { speed: sp, look: b }); const n = dt > .051 ? Math.round(dt / .05) : 1; for (let k = 0; k < n; k++) PH.step(Ag, dt / n, M.wet ? PH.SURF.wet : PH.SURF.dry); p[0] = Ag.p[0]; p[1] = Ag.p[1]; }); }
+  function stateAt(M, T, ev) { ev = ev || start(M); const D = M.D.map((d, j) => { const p = [d.x, d.z]; p.A = PH.agent(d.x, d.z, (M.DP && M.DP[j]) || PH.AVG, { h: [0, -1] }); p.A.goal = [d.x, d.z]; return p; }), n = Math.floor(T * 10 + 1e-6);
     for (let k = 0; k < n; k++) stepDefs(M, ev, D, k / 10, .1); const rem = T - n / 10; if (rem > 1e-6) stepDefs(M, ev, D, n / 10, rem);
-    const b = ballAt(M, ev, T); return { T, A: M.A.map((a, i) => posAt(M, ev, i, T)), D, K: keeperAt(b), ball: b, h: holderAt(ev, T) }; }
+    const b = ballAt(M, ev, T); const Dv = D.map(p => [cm(p.A.v[0]), cm(p.A.v[1])]), Dh = D.map(p => p.A.h.map(cm)), Av = M.A.map((a, i) => ev.some(e => e.i === i && e.t <= T + 1e-9) ? [0, 0] : runVel(M, i, T));
+    D.forEach(p => { p[0] = cm(p[0]); p[1] = cm(p[1]); delete p.A; }); return { T, A: M.A.map((a, i) => posAt(M, ev, i, T)), D, Dv, Dh, Av, K: keeperAt(b), ball: b, h: holderAt(ev, T) }; }
   // ---- the laws: offside at the moment of the pass ----
   function offside(S, j, B) { const p = S.A[j], zs = S.D.map(d => d[1]).concat([S.K[1]]).sort((a, b) => b - a), second = zs[1];
     return p[1] > (B[1] > second ? B[1] : second) + 0.05 && p[1] > -52.5; }
@@ -130,9 +138,11 @@
   const chance = (kind, f) => sig(dot(CAL[kind], f));
   function xG(p) { const d = hyp(p[0], p[1]) || .1, ang = clamp(-p[1] / d * 1.1, .12, 1); return ang / (1 + mexp(0.17 * d - 1.1)); }
   function xT(p) { const d = hyp(p[0], p[1]), g = xG(p) * .95, t = 0.004 + 0.11 * mexp(-d / 16); return g > t ? g : t; }
+  const dP = (M, j) => (M.DP && M.DP[j]) || { vmax: M.vdef + 2.5, a0: 9.6, react: M.react }, gripOf = M => (M.wet ? PH.SURF.wet : PH.SURF.dry);
+  const defReach = (M, S, j, q, t) => { const p = S.D[j], dx = q[0] - p[0], dz = q[1] - p[1], l = hyp(dx, dz); return l < 1e-6 ? 0 : PH.reachDist(dP(M, j), S.Dv ? S.Dv[j] : [0, 0], [dx / l, dz / l], t, gripOf(M)); };
   function lane(S, from, to, vb, M, air) { const dx = to[0] - from[0], dz = to[1] - from[1], d2 = dx * dx + dz * dz || 1e-9, d = Math.sqrt(d2); let surv = 1;
     for (const p of S.D) { const u = clamp(((p[0] - from[0]) * dx + (p[1] - from[1]) * dz) / d2, 0, 1); if (air && u < .82) continue;
-      const qx = from[0] + dx * u, qz = from[1] + dz * u, dl = hyp(p[0] - qx, p[1] - qz), tb = u * d / vb + .05, reach = (u < .03 ? .5 : .8) + M.vdef * (tb > M.react ? tb - M.react : 0);
+      const qx = from[0] + dx * u, qz = from[1] + dz * u, dl = hyp(p[0] - qx, p[1] - qz), tb = u * d / vb + .05, j = S.D.indexOf(p), e = dl > 1e-6 ? [(qx - p[0]) / dl, (qz - p[1]) / dl] : [1, 0], reach = (u < .03 ? .5 : .8) + PH.reachDist(dP(M, j), S.Dv ? S.Dv[j] : [0, 0], e, tb, gripOf(M));
       surv *= 1 - 1 / (1 + mexp((dl - reach) * 1.7)); } return surv; }
   const inPitch = p => p[0] > -33.8 && p[0] < 33.8 && p[1] < -0.3 && p[1] > -104.5;
   function label(M, S, B, j, tgt, air) { const a = M.A[j], r = a.run.type, fwd = tgt[1] - B[1];
@@ -149,7 +159,7 @@
       const sg = inPitch(tg) && dg <= 36 ? lane(S, B, tg, dg / tGround(dg), M, false) * (.97 - dg * .003) : 0, sa = da > 20 && da <= 56 && inPitch(ta) ? lane(S, B, ta, da / tAir(da), M, true) * (.86 - da * .003) : 0;
       const air = sa > sg, tgt = air ? ta : tg, d = air ? da : dg, tt = air ? tAir(da) : tGround(dg), surv = air ? sa : sg;
       if (!inPitch(tgt) || d < 4) continue;
-      let dp = 1e9; for (const p of S.D) { const e = hyp(p[0] - tgt[0], p[1] - tgt[1]) - M.vdef * tt * .5; if (e < dp) dp = e; } const pres = clamp(1 - (dp - 1) / 7, 0, 1);
+      let dp = 1e9; S.D.forEach((p, jj) => { const e = hyp(p[0] - tgt[0], p[1] - tgt[1]) - defReach(M, S, jj, tgt, tt) * .5; if (e < dp) dp = e; }); const pres = clamp(1 - (dp - 1) / 7, 0, 1);
       const nx = hasHold.has(j) ? [0, 0] : runPos(M, j, T + tt + .2), vx = nx[0] - tgt[0], vz = nx[1] - tgt[1], vl = hyp(vx, vz), gl = hyp(tgt[0], tgt[1]) || 1;
       const f = vl > .2 ? (-tgt[0] * vx - tgt[1] * vz) / (gl * vl) : ((B[0] - tgt[0]) * -tgt[0] + (B[1] - tgt[1]) * -tgt[1]) / (gl * (hyp(B[0] - tgt[0], B[1] - tgt[1]) || 1)), bs = .72 + .28 * (f + 1) / 2;
       const off = offside(S, j, B), raw = air ? sa / (.86 - da * .003) : sg / (.97 - dg * .003), fx = FEAT.pass(raw, d, pres, bs), p = chance(air ? 'air' : 'ground', fx);
@@ -172,9 +182,9 @@
       const raw = lane(S, B, tgt, 6.2, M, false); let dn = 1e9, dq = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dq) dq = b; }
       const f = FEAT.carry(raw, dn, dq), p = chance('carry', f); return Object.assign(base, { kind: 'carry', label: d < 3 ? 'a set up touch' : 'the carry', p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
     const air = o.air != null ? !!o.air : d > 26, tt = air ? .0832 * Math.sqrt(16.46 * d) + .15 : d / ((Math.sqrt(81 + 6 * d) + 9) / 2) + .1;
-    let j = -1, tm = 1e9; for (let i = 0; i < M.A.length; i++) { if (i === h) continue; const q = hasHold.has(i) ? S.A[i] : runPos(M, i, T + tt), e = hyp(q[0] - tgt[0], q[1] - tgt[1]), t = e < .8 ? 0 : (e - .8) / 7 + .15; if (t < tm) { tm = t; j = i; } }
-    let td = 1e9, dp = 1e9; for (const q of S.D.concat([S.K])) { const e = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (e < dp) dp = e; const t = (e > .8 ? e - .8 : 0) / M.vdef + M.react; if (t < td) td = t; }
-    const arrive = tm > tt ? tm : tt, pa = sig(2.2 * (td - arrive) + 1) * sig(3 * (tt + .6 - tm)), pres = clamp(1 - (dp - M.vdef * tt * .5 - 1) / 7, 0, 1);
+    let j = -1, tm = 1e9; for (let i = 0; i < M.A.length; i++) { if (i === h) continue; const q = hasHold.has(i) ? S.A[i] : runPos(M, i, T + tt), qv = hasHold.has(i) ? [0, 0] : runVel(M, i, T + tt), e = hyp(q[0] - tgt[0], q[1] - tgt[1]), t = e < .8 ? 0 : PH.reachTime(Object.assign({}, (M.AP && M.AP[i]) || PH.AVG, { react: .15 }), q, qv, tgt, .8, gripOf(M)); if (t < tm) { tm = t; j = i; } }
+    let td = 1e9, dp = 1e9; S.D.concat([S.K]).forEach((q, jj) => { const e = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (e < dp) dp = e; const t = jj < S.D.length ? PH.reachTime(dP(M, jj), q, S.Dv[jj], tgt, .8, gripOf(M)) : (e > .8 ? e - .8 : 0) / 6 + M.react; if (t < td) td = t; });
+    const arrive = tm > tt ? tm : tt, pa = sig(2.2 * (td - arrive) + 1) * sig(3 * (tt + .6 - tm)), pres = clamp(1 - (dp - 3.2 * tt - 1) / 7, 0, 1);
     const raw = lane(S, B, tgt, d / tt, M, air), f = FEAT.pass(raw, d, pres, .86), p = pcal(chance(air ? 'air' : 'ground', f) * pa), off = j >= 0 && offside(S, j, B);
     return Object.assign(base, { kind: 'pass', to: j, air, label: j >= 0 ? label(M, S, B, j, tgt, air) + (tm > .5 ? ' into space' : '') : 'a ball to nobody', p: cm(p), f, offside: off, value: off || j < 0 ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * .86 * 10000) / 10000 }); }
   // every ball the search tries, best first: a ring of spots around the ball, on the ground and in the air (rules.js checks the top ones in the sim)
@@ -197,6 +207,6 @@
     if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
     return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
-  const API = { valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, start, runPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  const API = { valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, start, runPos, runVel, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
