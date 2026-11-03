@@ -1,57 +1,76 @@
-// Scout Kick rules: levels (real football moments), the daily, touches and stars. Each level: the ball at Scout's feet, teammates
-// with their runs, defenders (a wall stands and jumps), a keeper. Draw a line; KickSim picks the strike and plays it. A pass to a
-// teammate gives the next line from where he takes it, after everyone's runs. Stars: one for the goal; one for doing it in the
-// level's touches; one for precision: every pass at a weight a player can take in stride (4 to 12 m/s along the ground, or a cross
-// he can attack) and a finish in the corners (outside 2.4 m of the centre, or above 1.6 m). Plain JS. Browser: window.KickRules.
+// Scout Kick rules: a moment is played as a chain of decisions. Each line carries t, how long the player waited before striking
+// (the play is live, so waiting changes everything). The sim plays the strike; the evaluator judges it like a coach: a decision
+// score (the value of what he chose against the best on offer, and against what was on before he waited) and an execution score
+// (weight and accuracy of the pass, placement of the shot). The chain runs until a shot, a turnover or the time limit.
+// The daily is three moments from the date, the same for everyone. Plain JS. Browser: window.KickRules.
 (function (root) {
-  const SIM = typeof module !== 'undefined' ? require('./sim.js') : root.KickSim;
-  const CORE = typeof module !== 'undefined' ? require('../core/mm-studios-core.js') : root.MMStudios;
-  const LAUNCH = '2026-11-02'; // Daily No. 1 until the go-live day is set (then it never changes)
-  const D = CORE.daily({ game: 'kick', launch: LAUNCH });
-  const KZ = -0.9; // the keeper's line
-  // mates: [x, z, runX, runZ] (the run takes 2 s from the strike). defs: [x, z] or [x, z, 1] for a wall player. run: Scout's own run after he passes
-  const LEVELS = [
-    { id: 'l1', name: 'Edge of the box', ball: [-3, -19], mates: [], defs: [[-1, -12]], keeper: 0, par: 1, tip: 'Draw where you want it to go. Bend the line to curl it.' },
-    { id: 'l2', name: 'Through ball', ball: [-2, -36], mates: [[8, -31, -3, 15]], defs: [[-5, -26], [0, -26], [5, -26.5], [3, -14]], keeper: 0, par: 2, tip: 'Play it into his run, not to his feet. Weight it by how fast you draw.' },
-    { id: 'l3', name: 'One two', ball: [-6, -28], run: [4, 14], mates: [[1, -22, 0, 0]], defs: [[-4, -21], [-1, -18], [4, -16]], keeper: 0, par: 3, tip: 'Give it, go, and get it back.' },
-    { id: 'l4', name: 'Switch of play', ball: [-22, -40], mates: [[20, -34, -3, 12]], defs: [[-8, -34], [-2, -31], [4, -30], [10, -18]], keeper: 0, par: 2, tip: 'Draw slowly to lift it. Find the far side.' },
-    { id: 'l5', name: 'Far post', ball: [22, -13], mates: [[0, -14, -5, 9]], defs: [[4, -4.5], [1.5, -7], [8, -10]], keeper: 1.5, par: 2, tip: 'A slow line is a cross. Aim beyond the far post for his run.' },
-    { id: 'l6', name: 'Over the wall', ball: [3, -22], mates: [], defs: [[2.6, -13.0, 1], [2.1, -13.05, 1], [1.6, -13.1, 1], [3.1, -12.95, 1]], keeper: -0.8, par: 1, tip: 'Up and over, and back down. Bend it.' },
-  ];
-  const world = (lv, st, wind) => ({ mates: st.mates, defs: lv.defs, keeper: lv.keeper == null ? null : { x: st.keeper != null ? st.keeper : lv.keeper, z: KZ }, wind: wind || lv.wind || null, passer: st.passer });
-  // play a level from a log of lines; stops at a goal, a lost ball, or 5 lines
-  function run(lv, lines, o = {}) {
-    const st = { mates: lv.mates.map(m => m.slice()), passer: -1 }; if (lv.run) st.mates.push([lv.ball[0], lv.ball[1], lv.run[0], lv.run[1]]);
-    if (lv.run) st.passer = st.mates.length - 1; let from = lv.ball.slice(), touches = 0, last = null, precise = true; const steps = [];
-    for (const line of lines.slice(0, 5)) { const r = SIM.fly(world(lv, st, o.wind), from, line, o); if (r.kind === 'none') continue; touches++; steps.push(r); last = r;
-      if (r.kind !== 'pass') break;
-      if (!(r.pace >= 4 && r.pace <= 12 || r.high && r.pace <= 18)) precise = false;
-      // everyone finishes their runs; the receiver has the ball, the passer stops; Scout (if he ran) is a teammate from here on
-      st.mates = r.mates.map((p, i) => [p[0], p[1], 0, 0]); from = r.at.slice(); st.passer = r.to; }
-    const goal = !!last && last.kind === 'goal', corner = goal && (Math.abs(last.gx) > 2.4 || last.gy > 1.6);
-    return { goal, touches, precise: goal && precise && corner, stars: goal ? 1 + (touches <= lv.par ? 1 : 0) + (precise && corner ? 1 : 0) : 0, end: last ? last.kind : 'none', steps };
-  }
-  // the daily: three moments built from the date (the same for everyone), one go at each, scored by stars
-  function daily(key) {
-    const P = D.pick(key), Rn = CORE.rng(P.seed), j = (v, a) => Math.round((v + (Rn() - .5) * 2 * a) * 10) / 10, side = Rn() < .5 ? -1 : 1, flip = l => l.map(p => [p[0] * side, ...p.slice(1)].map((v, i) => (i === 2 ? v * side : v)));
-    const wmph = Math.floor(Rn() * 12), wd = Rn() * 6.283, wind = [Math.round(wmph * .447 * SIM.DM.msin(wd) * 100) / 100, Math.round(wmph * .447 * SIM.DM.mcos(wd) * 100) / 100];
-    const pick = [LEVELS[0], LEVELS[1 + Math.floor(Rn() * 3)], LEVELS[5]], names = ['Warm up', 'Build up', 'Big moment'];
-    const levels = pick.map((b, i) => ({ id: 'd' + (i + 1), name: names[i] + ', ' + b.name.toLowerCase(), ball: [j(b.ball[0], 1.2) * side, j(b.ball[1], 1.2)], run: b.run ? [b.run[0] * side, b.run[1]] : undefined,
-      mates: flip(b.mates.map(m => [j(m[0], 1.5), j(m[1], 1.5), m[2], m[3]])), defs: b.defs.map(d => d[2] ? [d[0] * side, d[1], 1] : [j(d[0], 1.5) * side, j(d[1], 1.5)]), keeper: b.keeper * side, par: b.par, wind }));
-    // the wall is put back 9.15 m off the moved ball, on the line to the near post
-    const w = levels[2], near = w.ball[0] >= 0 ? 3.0 : -3.0, dx = near - w.ball[0], dz = -w.ball[1], dl = Math.hypot(dx, dz), ux = dx / dl, uz = dz / dl;
-    w.defs = w.defs.map((d, i) => [Math.round((w.ball[0] + ux * 9.15 - uz * (i - 1.5) * .5) * 100) / 100, Math.round((w.ball[1] + uz * 9.15 + ux * (i - 1.5) * .5) * 100) / 100, 1]);
-    return { key, no: P.no, levels, mph: wmph, wind };
-  }
-  function recordFrom(day, logs) { const res = day.levels.map((lv, i) => run(lv, logs[i] || [], { wind: day.wind }));
-    return { key: day.key, no: day.no, stars: res.map(x => x.stars), touches: res.map(x => x.touches), total: res.reduce((a, x) => a + x.stars, 0) }; }
-  // the server replay check for a claimed daily (here until api/_lib/replay/kick.js exists, see PORT-NOTES.md)
+  const N = typeof module !== 'undefined';
+  const SIM = N ? require('./sim.js') : root.KickSim, G = N ? require('./moments.js') : root.KickMoments, { hyp, clamp, cm } = G;
+  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 6;
+  const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
+    offside: 'Offside', closed: 'Closed down', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
+  const r1 = v => Math.round(v * 10) / 10;
+  function closedAt(M, ev, h, T0, T1) { for (let k = 0; ; k++) { const s = Math.round((T0 + k / 10) * 1000) / 1000; if (s > T1 + 1e-9) return null;
+      const S = G.stateAt(M, s, ev), b = S.A[h]; for (const d of S.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .95) return s; } }
+  const trim = E => E.list.map(o => ({ id: o.id, kind: o.kind, label: o.label, value: o.value, p: o.p, target: o.target, offside: !!o.offside, to: o.to }));
+  function world(M, S, ts, ev, h) { const held = new Set(ev.filter(e => e.i != null).map(e => e.i));
+    return { mates: S.A.map((p, j) => { if (held.has(j)) return [p[0], p[1], 0, 0]; const q = G.runPos(M, j, ts + 2); return [p[0], p[1], cm(q[0] - p[0]), cm(q[1] - p[1])]; }),
+      defs: S.D.map(d => [cm(d[0]), cm(d[1])]), keeper: { x: S.K[0], z: S.K[1] }, wind: M.wind, passer: h, mateAt: (j, t) => held.has(j) ? S.A[j] : G.runPos(M, j, ts + t) }; }
+  const weight = (pace, high) => (high ? (pace <= 18 ? 1 : .5) : 1 - clamp((Math.abs(pace - 8) - 3) / 7, 0, 1));
+  // play a moment from a log of lines; returns every decision and how the move ended ('open' when it waits for the next line)
+  function play(M, lines, o = {}) {
+    const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
+    for (let k = 0; k < MAXDEC && !end; k++) { const line = lines[k]; if (!line) break;
+      const w = clamp(r1(+line.t || 0), 0, 8), E0 = G.options(M, T, ev, h), best0 = E0.best ? E0.best.value : 0;
+      const empty = !line.pts || line.pts.length < 2, cl = closedAt(M, ev, h, T, empty ? T + 8 : T + w), D = { t: T, w, from: E0.B.map(cm), opts: trim(E0), best0 };
+      if (cl != null) { Object.assign(D, { w: cm(cl - T), chosen: null, dec: 0, exe: 0, out: 'closed' }); dec.push(D); end = 'closed'; break; }
+      const ts = T + w; if (ts > M.limit) { Object.assign(D, { chosen: null, dec: 0, exe: 0, out: 'time' }); dec.push(D); end = 'time'; break; }
+      const E = G.options(M, ts, ev, h), B = E.B, bestNow = E.best ? E.best.value : 0, den = Math.max(bestNow, best0 * .85, 1e-6);
+      D.from = B.map(cm); D.opts = trim(E); D.best = E.best ? E.best.id : null;
+      const dx = B[0] - line.pts[0][0], dz = B[1] - line.pts[0][1], L = SIM.clean({ pts: line.pts.map(p => [p[0] + dx, p[1] + dz]), ms: line.ms }); L.pts[0] = [cm(B[0]), cm(B[1])];
+      const Ep = L.pts[L.pts.length - 1], chord = hyp(Ep[0] - B[0], Ep[1] - B[1]); let chosen = null, exe = 0, out;
+      const valueOf = id => { const x = E.list.find(q => q.id === id); return x ? x.value : 0; };
+      if (chord <= 6.5) { const dur = cm(Math.max(.3, chord / 6.2)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to }; ev.push(cev);
+        let lost = false; for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; for (const d of St.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .9) lost = true; }
+        chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = [B.map(cm), to];
+        if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; } else end = 'tackled'; }
+      else { const W = world(M, E.S, ts, ev, h), r = SIM.fly(W, B, L, { path: o.path }); D.strike = r.strike ? { name: r.strike.name, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end;
+        out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
+        if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
+          exe = r.kind === 'goal' ? (corner ? 100 : 75) : r.kind === 'saved' ? 45 : r.kind === 'wide' || r.kind === 'over' ? Math.round(30 * (1 - clamp(Math.max(Math.abs(r.gx || 0) - 3.66, (r.gy || 0) - 2.44, 0) / 4, 0, 1))) : 15; end = r.kind === 'goal' || r.kind === 'saved' || r.kind === 'wide' || r.kind === 'over' ? r.kind : r.kind; }
+        else { if (r.kind === 'pass') chosen = 'p' + r.to; else { let bd = 12; for (const q of E.list) if (q.kind === 'pass') { const e = hyp(q.target[0] - Ep[0], q.target[1] - Ep[1]); if (e < bd) { bd = e; chosen = q.id; } } }
+          const opt = E.list.find(q => q.id === chosen);
+          if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace;
+            if (G.offside(E.S, r.to, B)) { out = 'offside'; end = 'offside'; }
+            else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); T = cm(ts + r.t); h = r.to; } }
+          else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10; end = r.kind; } } }
+      D.chosen = chosen; D.out = out; D.exe = exe; D.dec = chosen ? Math.round(100 * clamp(valueOf(chosen) / den, 0, 1)) : 0; D.label = chosen ? (E.list.find(q => q.id === chosen) || {}).label || '' : 'a ball to nobody'; dec.push(D);
+      if (!end && T > M.limit) end = 'time'; }
+    const n = dec.length; return { dec, end: end || (dec.length >= MAXDEC ? 'time' : 'open'), T, h, ev,
+      decision: n ? Math.round(dec.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(dec.reduce((a, d) => a + d.exe, 0) / n) : 0 }; }
+  // a line for an option, drawn the way a good player would: ground passes at a weight he can take, long balls lofted, shots driven to a corner
+  function lineFor(B, opt) { const t = opt.kind === 'shot' ? [opt.target[0] + (B[0] > 0 ? -2.9 : 2.9), 1] : opt.target, d = hyp(t[0] - B[0], t[1] - B[1]), n = 16, pts = [];
+    for (let i = 0; i <= n; i++) pts.push([cm(B[0] + (t[0] - B[0]) * i / n), cm(B[1] + (t[1] - B[1]) * i / n)]);
+    const vd = opt.kind === 'shot' ? 48 : opt.kind === 'carry' ? 10 : opt.air ? 9 : 28; return { pts, ms: Math.max(80, Math.round(d / vd * 1000)) }; }
+  // the bot: plays the best option at once, each decision (tests and the screenshot run)
+  function bot(M, o = {}) { const lines = []; for (let k = 0; k < MAXDEC; k++) { const r = play(M, lines); if (r.end !== 'open') return { lines, r };
+      const E = G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : E.best, l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines) }; }
+  // ---- the daily ----
+  function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+  function dayNo(key) { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - LAUNCH) / 864e5) + 1; }
+  function daily(key) { const seed = hash('kick:' + key), R = G.rng(seed), ids = G.PHASE_IDS.slice();
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+    return { key, no: dayNo(key), moments: [0, 1, 2].map(i => G.make((seed + i * 7919) >>> 0, { phase: ids[i], difficulty: .5 })) }; }
+  function recordFrom(day, logs) { const res = day.moments.map((M, i) => play(M, logs[i] || []));
+    return { key: day.key, no: day.no, dec: res.map(r => r.decision), exe: res.map(r => r.execution), picks: res.map(r => (r.dec[0] && r.dec[0].label) || ''), ends: res.map(r => r.end) }; }
   function replay(rec, logs) { const out = { game: 'kick', matched: false, problems: [] };
-    if (!Array.isArray(logs) || logs.length !== 3) { out.problems.push('a daily has three levels'); return out; }
-    for (const L of logs) for (const line of L) if (!line || !Array.isArray(line.pts) || line.pts.length > 400 || typeof line.ms !== 'number' || line.pts.some(p => !Array.isArray(p) || p.some(v => typeof v !== 'number' || !isFinite(v) || Math.abs(v) > 80))) out.problems.push('a line has bad points');
-    if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs);
-    out.matched = got.total === rec.total && JSON.stringify(got.stars) === JSON.stringify(rec.stars) && JSON.stringify(got.touches) === JSON.stringify(rec.touches); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
-  const strip = rec => rec.stars.map(s => '\u2605'.repeat(s) + '\u2606'.repeat(3 - s)).join(' ');
-  const API = { LAUNCH, KZ, LEVELS, world, run, daily, recordFrom, replay, strip, core: D };
-  root.KickRules = API; if (typeof module !== 'undefined') module.exports = API;
+    if (!rec || typeof rec.key !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(rec.key)) { out.problems.push('no day'); return out; }
+    if (!Array.isArray(logs) || logs.length !== 3) { out.problems.push('a daily has three moments'); return out; }
+    for (const L of logs) { if (!Array.isArray(L) || L.length > MAXDEC) { out.problems.push('too many lines'); continue; }
+      for (const line of L) if (!line || !Array.isArray(line.pts) || line.pts.length > 400 || typeof line.ms !== 'number' || typeof line.t !== 'number' || !(line.t >= 0 && line.t <= 10) || line.pts.some(p => !Array.isArray(p) || p.length !== 2 || p.some(v => typeof v !== 'number' || !isFinite(v) || Math.abs(v) > 110))) out.problems.push('a line has bad points'); }
+    if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
+  function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
+  const API = { WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G };
+  root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

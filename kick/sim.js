@@ -99,7 +99,7 @@
       travelled += Math.sqrt((b.p[0] - px) * (b.p[0] - px) + (b.p[2] - pz) * (b.p[2] - pz)); if (path) path.push(b.p.slice());
       const bx = b.p[0], by = b.p[1], bz = b.p[2];
       // teammates make their runs (a set run over 2 s from the strike), and take a ball that reaches them at a weight they can control
-      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
+      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
         if (travelled > 2) { const ex = bx - m.x, ez = bz - m.z, sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
           if (ex * ex + ez * ez < 1.1 && by < 1.9) { out = sp > 21 ? { kind: 'heavy', to: i } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1 }; break; } } }
       if (out) break;
@@ -120,7 +120,7 @@
         const ex = bx - K.x, ez = bz - K.z, rr = K.dive ? KEEP.diveReach : KEEP.reach; if (ex * ex + ez * ez < rr * rr && by < KEEP.top) { out = { kind: 'saved', dive: K.dive }; break; } }
       // the frame and the goal line
       if (pz < 0 && bz >= 0) { const inX = bx > -GOAL.w / 2 + R && bx < GOAL.w / 2 - R, inY = by < GOAL.h - R; out = { kind: inX && inY ? 'goal' : by >= GOAL.h - R && inX ? 'over' : 'wide', gx: cm(bx), gy: cm(by) }; break; }
-      if (bx < -34 || bx > 34 || bz < -60 || b.rest) { out = { kind: b.rest ? 'stopped' : 'out' }; break; }
+      if (bx < -34 || bx > 34 || bz < -106 || b.rest) { out = { kind: b.rest ? 'stopped' : 'out' }; break; }
     }
     if (!out) out = { kind: 'stopped' };
     return Object.assign(out, { strike: S, end: [cm(b.p[0]), cm(b.p[2])], maxY: cm(maxY), t: cm(t), path, keeperX: K ? cm(K.x) : null, keeperDive: K ? K.dive : 0, mates: mates.map(m => [cm(m.x), cm(m.z)]), defs: defs.map(d => [cm(d.x), cm(d.z)]) });

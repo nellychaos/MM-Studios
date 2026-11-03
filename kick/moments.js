@@ -1,0 +1,160 @@
+// Scout Kick moments: live phases of play made from a seed. make(seed, o) builds a moment: the phase, both formations, the zone,
+// the ball carrier, a jittered realistic shape for both teams, every teammate's run (overlap, underlap, third man, in behind,
+// checking short), how the defence shifts and presses, the game state and the wind. stateAt() plays the shape forward in time
+// (waiting lets the defence recover and close gaps), offside() reads the line, and options() values every action open to the man
+// on the ball (a pass to each teammate or into his run, a carry, a shot) by expected threat. real() is the realism filter: no
+// impossible shapes, a compact defence at a believable height, and at least two viable options with none trivially dominant.
+// Only + - * / and Math.sqrt and a fixed series exp, so node and every browser agree to the bit. Browser: window.KickMoments.
+(function (root) {
+  const SIM = typeof module !== 'undefined' ? require('./sim.js') : root.KickSim;
+  const cm = v => Math.round(v * 100) / 100, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), hyp = (x, z) => Math.sqrt(x * x + z * z);
+  function mexp(x) { if (x < -60) return 0; if (x > 60) x = 60; const LN2 = 0.6931471805599453; let k = Math.round(x / LN2); const r = x - k * LN2; let s = 1, t = 1;
+    for (let n = 1; n < 18; n++) { t = t * r / n; s += t; } const b = k < 0 ? 0.5 : 2; if (k < 0) k = -k; for (let i = 0; i < k; i++) s *= b; return s; }
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // in possession: [role, x, depth from the back line (m, toward goal)]
+  const ATT = {
+    '4-3-3': [['GK', 0, -12], ['RB', 27, 6], ['RCB', 10, 0], ['LCB', -10, 0], ['LB', -27, 6], ['DM', 0, 13], ['RCM', 13, 24], ['LCM', -13, 24], ['RW', 29, 40], ['ST', 0, 43], ['LW', -29, 40]],
+    '4-4-2': [['GK', 0, -12], ['RB', 27, 5], ['RCB', 9, 0], ['LCB', -9, 0], ['LB', -27, 5], ['RCM', 8, 17], ['LCM', -8, 18], ['RM', 29, 27], ['LM', -29, 27], ['ST', 6, 40], ['ST2', -6, 38]],
+    '4-2-3-1': [['GK', 0, -12], ['RB', 27, 7], ['RCB', 10, 0], ['LCB', -10, 0], ['LB', -27, 7], ['RDM', 8, 13], ['LDM', -8, 13], ['RW', 28, 33], ['AM', 0, 29], ['LW', -28, 33], ['ST', 0, 42]],
+    '3-5-2': [['GK', 0, -12], ['RCB', 15, 2], ['CB', 0, 0], ['LCB', -15, 2], ['RWB', 30, 20], ['RCM', 11, 20], ['DM', 0, 13], ['LCM', -11, 20], ['LWB', -30, 21], ['ST', 7, 38], ['ST2', -7, 37]],
+  };
+  // out of possession: [role, x, depth from their back line (m, away from their goal), row]
+  const DEFF = {
+    '4-4-2': [['RB', 18, 0, 0], ['RCB', 6, 0, 0], ['LCB', -6, 0, 0], ['LB', -18, 0, 0], ['RM', 19, -11, 1], ['RCM', 6, -11, 1], ['LCM', -6, -11, 1], ['LM', -19, -11, 1], ['ST', 5, -23, 2], ['ST2', -5, -24, 2]],
+    '4-3-3': [['RB', 19, 0, 0], ['RCB', 6.5, 0, 0], ['LCB', -6.5, 0, 0], ['LB', -19, 0, 0], ['DM', 0, -8, 1], ['RCM', 12, -12, 1], ['LCM', -12, -12, 1], ['RW', 20, -24, 2], ['ST', 0, -27, 2], ['LW', -20, -24, 2]],
+    '4-2-3-1': [['RB', 19, 0, 0], ['RCB', 6.5, 0, 0], ['LCB', -6.5, 0, 0], ['LB', -19, 0, 0], ['RDM', 7, -9, 1], ['LDM', -7, -9, 1], ['RAM', 18, -17, 1], ['AM', 0, -18, 2], ['LAM', -18, -17, 1], ['ST', 0, -27, 2]],
+    '3-5-2': [['RWB', 22, 0, 0], ['RCB', 10, 0, 0], ['CB', 0, 0, 0], ['LCB', -10, 0, 0], ['LWB', -22, 0, 0], ['RCM', 11, -11, 1], ['DM', 0, -9, 1], ['LCM', -11, -11, 1], ['ST', 6, -23, 2], ['ST2', -6, -24, 2]],
+  };
+  const AFORMS = Object.keys(ATT), DSHAPES = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', 'low block', 'high press'];
+  const BLOCK = { low: { line: [-19, -15], cw: .82, cz: .85 }, mid: { line: [-34, -26], cw: .95, cz: 1 }, high: { line: [-52, -42], cw: 1.05, cz: 1.1 } };
+  const PHASES = {
+    turnover: { name: 'Midfield turnover', carriers: ['DM', 'RCM', 'LCM', 'RDM', 'LDM'], zone: [-58, -44], blocks: ['mid', 'high'], jit: 3.2 },
+    winger:   { name: 'Winger 1v1', carriers: ['RW', 'LW', 'RM', 'LM', 'RWB', 'LWB'], zone: [-32, -22], blocks: ['low', 'mid'], jit: 1.2, wide: [25, 30] },
+    boxrun:   { name: 'Late run into the box', carriers: ['AM', 'RCM', 'LCM', 'RDM', 'LDM', 'ST'], zone: [-31, -24], blocks: ['low'], jit: 1.2 },
+    buildout: { name: 'Building out from the back', carriers: ['RCB', 'LCB', 'CB'], zone: [-92, -84], blocks: ['high'], jit: 1.4 },
+    counter:  { name: 'Counter attack, 3 v 2', carriers: ['ST', 'AM', 'RCM', 'LCM', 'DM'], zone: [-55, -42], blocks: ['mid'], jit: 1.5 },
+    switch:   { name: 'Switch against a compact block', carriers: ['RB', 'LB', 'RWB', 'LWB'], zone: [-44, -32], blocks: ['low', 'mid'], jit: 1.2, wide: [21, 27] },
+  };
+  const PHASE_IDS = Object.keys(PHASES);
+  const sgn = x => (x < 0 ? -1 : 1), cb = r => /CB$/.test(r) || r === 'CB', fb = r => /^(RB|LB|RWB|LWB)$/.test(r), wing = r => /^(RW|LW|RM|LM)$/.test(r), mid = r => /(CM|DM|AM)$/.test(r) || r === 'DM' || r === 'AM', st = r => /^ST/.test(r);
+  // ---- the moment from a seed ----
+  function build(seed, k, o) {
+    const R = rng((seed * 2654435761 + k * 40503 + 17) >>> 0), pick = a => a[Math.floor(R() * a.length)], lerp = (a, b, u) => a + (b - a) * u;
+    const phase = o.phase || pick(PHASE_IDS), P = PHASES[phase], attF = pick(AFORMS);
+    let defF = phase === 'buildout' ? pick(['high press', '4-3-3', '4-2-3-1']) : P.blocks.includes('low') && R() < .45 ? 'low block' : pick(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2']);
+    const block = defF === 'low block' ? 'low' : defF === 'high press' ? 'high' : pick(P.blocks), BL = BLOCK[block], tmpl = DEFF[defF === 'low block' ? '4-4-2' : defF === 'high press' ? '4-3-3' : defF];
+    const s = R() < .5 ? -1 : 1, T = ATT[attF], cands = T.map((r, i) => i).filter(i => P.carriers.includes(T[i][0])), ci = pick(cands);
+    const zc = lerp(P.zone[0], P.zone[1], R()); let lineZ = lerp(BL.line[0], BL.line[1], R());
+    if (phase === 'counter') lineZ = Math.min(-9, zc + 17 + R() * 8); if (lineZ < zc + 4) lineZ = zc + 4 + R() * 3;
+    const cx0 = P.wide ? sgn(T[ci][1] || 1) * s * lerp(P.wide[0], P.wide[1], R()) : T[ci][1] * s + (R() - .5) * 6;
+    const stretch = block === 'low' ? .78 : block === 'high' ? 1.05 : .92, A = T.map(([role, x, d], i) => {
+      let ax = i === ci ? cx0 : x * s + (R() - .5) * 2 * P.jit, az = i === ci ? zc : zc + (d - T[ci][2]) * stretch + (R() - .5) * 2 * P.jit;
+      if (role === 'GK') { ax = (R() - .5) * 4; az = Math.min(az, -99 + R() * 3); }
+      return { role, x: ax, z: az }; });
+    // nobody starts offside, the front men sit on the last line; in a counter the rest are behind the ball
+    const runners = phase === 'counter' ? A.map((a, i) => i).filter(i => i !== ci && (st(A[i].role) || wing(A[i].role) || A[i].role === 'AM')).sort((a, b) => A[b].z - A[a].z).slice(0, 2) : [];
+    A.forEach((a, i) => { if (i === ci) return; if (phase === 'counter' && !runners.includes(i) && a.role !== 'GK') a.z = Math.min(a.z, zc - 6 - R() * 10);
+      if (phase === 'counter' && runners.includes(i)) { a.z = clamp(zc + 2 + R() * 6, -90, lineZ - .6); a.x = sgn(a.x || 1) * (9 + R() * 9); }
+      if (a.z > lineZ - .5) a.z = lineZ - .5 - R() * 1.5; a.x = clamp(a.x, -32.5, 32.5); a.z = clamp(a.z, -103, -2); });
+    if (phase === 'boxrun') { const late = A.map((a, i) => i).filter(i => i !== ci && mid(A[i].role)); if (late.length) { const j = late[0]; A[j].z = zc - 10 - R() * 4; A[j].x = clamp(A[ci].x + (R() - .5) * 14, -20, 20); A[j].late = 1; } }
+    // the runs: what each teammate means to do, from a start delay, at a realistic speed
+    const cx = A[ci].x, wideBall = Math.abs(cx) > 18;
+    A.forEach((a, i) => { let type = 'hold', tx = a.x, tz = a.z, v = 0; const sd = sgn(a.x || 1), same = sd === sgn(cx || 1), r = R();
+      if (i === ci || a.role === 'GK') type = 'hold';
+      else if (a.late) { type = 'thirdman'; tx = clamp(a.x * .5, -9, 9); tz = Math.min(-7, lineZ + 6 + R() * 4); v = 6.8; }
+      else if (runners.includes(i)) { type = 'behind'; tx = clamp(a.x * .6, -16, 16); tz = Math.min(-6, lineZ + 8 + R() * 10); v = 7.6; }
+      else if (cb(a.role)) { if (phase === 'buildout' && r < .7) { type = 'drop'; tx = sd * (17 + R() * 6); tz = a.z - 3 - R() * 3; v = 4; } }
+      else if (fb(a.role)) { if (same && wideBall && r < .7) { type = 'overlap'; tx = sd * (29 + R() * 3); tz = Math.min(-4, A[ci].z + 13 + R() * 8); v = 7; } else if (r < .5) { type = 'support'; tz = a.z + 6 + R() * 5; v = 4.5; } }
+      else if (mid(a.role)) { if (same && wideBall && r < .45) { type = 'underlap'; tx = sd * (13 + R() * 5); tz = Math.min(-5, A[ci].z + 12 + R() * 8); v = 6.6; }
+        else if (r < .7) { type = 'check'; const dx = cx - a.x, dz = A[ci].z - a.z, d = hyp(dx, dz) || 1; tx = a.x + dx / d * 6; tz = a.z + dz / d * 6 - 2; v = 5; }
+        else { type = 'thirdman'; tx = a.x * .7; tz = Math.min(-6, lineZ + 5 + R() * 5); v = 6.5; } }
+      else if (wing(a.role) || st(a.role)) { if (r < .55) { type = 'behind'; tx = clamp(a.x * (st(a.role) ? 1 : .6) + (R() - .5) * 8, -24, 24); tz = Math.min(-6, lineZ + 8 + R() * 10); v = 7 + R(); }
+        else if (r < .8 || st(a.role)) { type = 'check'; tx = a.x + (cx - a.x) * .2; tz = a.z - 7 - R() * 4; v = 5.2; } else { type = 'hold'; } }
+      tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, -2); const d = hyp(tx - a.x, tz - a.z), dur = v > 0 && d > .5 ? d / v : 0;
+      a.run = { type, d0: type === 'hold' ? 0 : cm(R() * 1.6), dur: cm(dur), vx: dur ? (tx - a.x) / dur : 0, vz: dur ? (tz - a.z) / dur : 0 }; });
+    A.forEach(a => { a.x = cm(a.x); a.z = cm(a.z); a.run.vx = cm(a.run.vx); a.run.vz = cm(a.run.vz); });
+    // the defence: a unit at its line height, compact, shifted to the ball, with one man pressing; in a counter most are chasing back
+    const shiftK = phase === 'switch' ? .62 : .5, cz = BL.cz * (phase === 'counter' ? .6 : 1), dj = phase === 'turnover' ? 3.4 : 1.2;
+    const D = tmpl.map(([role, ox, oz, row]) => { const tx = ox * s * BL.cw + clamp(cx * shiftK, -12, 12), tz = lineZ + oz * cz; return { role, row, ox: ox * s * BL.cw, oz: oz * cz, x: tx + (R() - .5) * 2 * dj, z: tz + (R() - .5) * 2 * dj }; });
+    if (phase === 'counter') { const back = D.map((d, i) => i).filter(i => D[i].row === 0).sort((a, b) => Math.abs(D[a].ox) - Math.abs(D[b].ox)).slice(0, 2);
+      D.forEach((d, i) => { if (back.includes(i)) { d.ox = sgn(d.ox) * (5 + R() * 3); d.x = d.ox + clamp(cx * .5, -8, 8); return; } d.recover = 1; d.z = zc - 3 - R() * 14; d.x = clamp(d.x * .8 + (R() - .5) * 10, -32, 32); }); }
+    let pi = 0, pd = 1e9; D.forEach((d, i) => { if (d.recover) return; const e = hyp(d.x - cx, d.z - zc); if (e < pd) { pd = e; pi = i; } });
+    const pressure = R(), pdist = 5.5 + (1 - pressure) * 6, gx = -cx, gz = -zc, gl = hyp(gx, gz) || 1, pa = (R() - .5) * 1.2, ux = gx / gl, uz = gz / gl;
+    D[pi].x = cx + (ux * SIM.DM.mcos(pa) - uz * SIM.DM.msin(pa)) * pdist; D[pi].z = zc + (uz * SIM.DM.mcos(pa) + ux * SIM.DM.msin(pa)) * pdist;
+    D.forEach(d => { d.x = cm(clamp(d.x, -33, 33)); d.z = cm(clamp(d.z, -103, -1.5)); d.ox = cm(d.ox); d.oz = cm(d.oz); });
+    const mph = Math.floor(R() * 15), wd = R() * 6.283, wind = [cm(mph * .447 * SIM.DM.msin(wd)), cm(mph * .447 * SIM.DM.mcos(wd))];
+    const minute = 1 + Math.floor(R() * 90), gd = Math.floor(R() * 5) - 2, diff = o.difficulty == null ? .5 : clamp(+o.difficulty, 0, 1);
+    const stateTxt = (gd === 0 ? 'Level' : gd > 0 ? (gd === 1 ? 'One up' : 'Two up') : gd === -1 ? 'One down' : 'Two down') + ', ' + minute + ' min';
+    return { seed, k, phase, name: P.name, attF, defF, block, lineZ: cm(lineZ), cw: BL.cw, shiftK, A, D, carrier: ci, presser: pi, trig: cm(.15 + R() * .9), pressure: cm(pressure),
+      wind, mph, minute, gd, stateTxt, diff, limit: gd < 0 && minute > 80 ? 11 : 14, vdef: cm(5.0 + 1.8 * diff), vpress: cm(5.6 + 1.4 * diff), react: cm(.42 - .16 * diff) };
+  }
+  // ---- time: where everyone is at T, given what the ball has done (events: hold, carry, flight) ----
+  const start = M => [{ t: 0, kind: 'hold', i: M.carrier, at: [M.A[M.carrier].x, M.A[M.carrier].z] }];
+  function runPos(M, i, T) { const a = M.A[i], r = a.run, u = clamp(T - r.d0, 0, r.dur); return [a.x + r.vx * u, a.z + r.vz * u]; }
+  function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
+    if (!e) return runPos(M, i, T); if (e.kind === 'carry') { const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; } return e.at.slice(); }
+  function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9) e = x; return e; }
+  function ballAt(M, ev, T) { const e = evAt(ev, T); if (e.kind === 'hold') return e.at.slice(); const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
+  const holderAt = (ev, T) => { const e = evAt(ev, T); return e.kind === 'flight' ? -1 : e.i; };
+  function stepDefs(M, ev, Dp, s, dt) { const b = ballAt(M, ev, s), h = holderAt(ev, s), A = M.A.map((a, i) => posAt(M, ev, i, s)), sh = clamp(b[0] * M.shiftK, -12, 12);
+    const L = Math.max(M.lineZ, Math.min(-6, b[1] + 7)); let pj = -1;
+    if (h >= 0 && s >= M.trig) { let best = 1e9; Dp.forEach((p, j) => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < best) { best = e; pj = j; } }); }
+    Dp.forEach((p, j) => { const d = M.D[j]; let tx = d.ox + sh, tz = L + d.oz, sp = d.recover ? 7 : M.vdef;
+      if (d.row === 0) { let near = null, nd = 9; for (let i = 0; i < A.length; i++) { if (M.A[i].role === 'GK') continue; const e = Math.abs(A[i][0] - tx); if (e < nd && A[i][1] > tz - 14) { nd = e; near = A[i]; } } if (near) tx += (near[0] - tx) * .45; }
+      if (j === pj) { const gl = hyp(b[0], b[1]) || 1; tx = b[0] - b[0] / gl * .6; tz = b[1] - b[1] / gl * .6; sp = M.vpress; }
+      const dx = tx - p[0], dz = tz - p[1], dl = hyp(dx, dz), st = sp * dt; if (dl > 1e-9) { const f = dl < st ? 1 : st / dl; p[0] += dx * f; p[1] += dz * f; } }); }
+  function stateAt(M, T, ev) { ev = ev || start(M); const D = M.D.map(d => [d.x, d.z]), n = Math.floor(T * 10 + 1e-6);
+    for (let k = 0; k < n; k++) stepDefs(M, ev, D, k / 10, .1); const rem = T - n / 10; if (rem > 1e-6) stepDefs(M, ev, D, n / 10, rem);
+    const b = ballAt(M, ev, T); return { T, A: M.A.map((a, i) => posAt(M, ev, i, T)), D, K: [clamp(b[0] * .12, -2.2, 2.2), -0.9], ball: b, h: holderAt(ev, T) }; }
+  // ---- the laws: offside at the moment of the pass ----
+  function offside(S, j, B) { const p = S.A[j], zs = S.D.map(d => d[1]).concat([S.K[1]]).sort((a, b) => b - a), second = zs[1];
+    return p[1] > (B[1] > second ? B[1] : second) + 0.05 && p[1] > -52.5; }
+  // ---- value: a goal's chance from a spot, and the threat of having the ball there ----
+  function xG(p) { const d = hyp(p[0], p[1]) || .1, ang = clamp(-p[1] / d * 1.1, .12, 1); return ang / (1 + mexp(0.17 * d - 1.1)); }
+  function xT(p) { const d = hyp(p[0], p[1]), g = xG(p) * .95, t = 0.004 + 0.11 * mexp(-d / 16); return g > t ? g : t; }
+  function lane(S, from, to, vb, M, air) { const dx = to[0] - from[0], dz = to[1] - from[1], d2 = dx * dx + dz * dz || 1e-9, d = Math.sqrt(d2); let surv = 1;
+    for (const p of S.D) { const u = clamp(((p[0] - from[0]) * dx + (p[1] - from[1]) * dz) / d2, 0, 1); if (air && u < .82) continue;
+      const qx = from[0] + dx * u, qz = from[1] + dz * u, dl = hyp(p[0] - qx, p[1] - qz), tb = u * d / vb + .05, reach = (u < .03 ? .5 : .8) + M.vdef * (tb > M.react ? tb - M.react : 0);
+      surv *= 1 - 1 / (1 + mexp((dl - reach) * 1.7)); } return surv; }
+  const inPitch = p => p[0] > -33.8 && p[0] < 33.8 && p[1] < -0.3 && p[1] > -104.5;
+  function label(M, S, B, j, tgt, air) { const a = M.A[j], r = a.run.type, fwd = tgt[1] - B[1];
+    if (a.role === 'GK') return 'back to the keeper'; if (fwd < -3 && r !== 'check') return 'the safe ball back';
+    if (Math.abs(tgt[0] - B[0]) > 28) return 'the switch'; if (r === 'overlap') return 'the overlap'; if (r === 'underlap') return 'the underlap'; if (r === 'thirdman') return 'the third man run';
+    if (r === 'behind') return 'the run in behind'; if (r === 'check') return 'short to feet'; if (fwd > 6 && Math.abs(tgt[0]) < 14) return 'through the middle'; return Math.abs(tgt[0]) > 20 ? 'the ball wide' : 'the pass forward'; }
+  // every action open to the man on the ball at T: value (expected threat), p (the chance it comes off) and where it goes
+  function options(M, T, ev, h) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], out = [], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i));
+    // ball time to a spot: a ground pass struck to arrive at about 9 m/s (rolling decel near 3 m/s2), or a lofted ball's flight
+    const tGround = d => d / ((Math.sqrt(81 + 6 * d) + 9) / 2) + .1, tAir = d => .0832 * Math.sqrt(16.46 * d) + .15;
+    const lead = (j, tf) => { let tgt = S.A[j], d = 0; for (let it = 0; it < 4; it++) { d = hyp(tgt[0] - B[0], tgt[1] - B[1]); tgt = hasHold.has(j) ? S.A[j] : runPos(M, j, T + tf(d)); } return [tgt, d]; };
+    for (let j = 0; j < M.A.length; j++) { if (j === h) continue;
+      const [tg, dg] = lead(j, tGround), [ta, da] = lead(j, tAir);
+      const sg = inPitch(tg) && dg <= 36 ? lane(S, B, tg, dg / tGround(dg), M, false) * (.97 - dg * .003) : 0, sa = da > 20 && da <= 56 && inPitch(ta) ? lane(S, B, ta, da / tAir(da), M, true) * (.86 - da * .003) : 0;
+      const air = sa > sg, tgt = air ? ta : tg, d = air ? da : dg, tt = air ? tAir(da) : tGround(dg), surv = air ? sa : sg;
+      if (!inPitch(tgt) || d < 4) continue;
+      let dp = 1e9; for (const p of S.D) { const e = hyp(p[0] - tgt[0], p[1] - tgt[1]) - M.vdef * tt * .5; if (e < dp) dp = e; } const pres = clamp(1 - (dp - 1) / 7, 0, 1);
+      const nx = hasHold.has(j) ? [0, 0] : runPos(M, j, T + tt + .2), vx = nx[0] - tgt[0], vz = nx[1] - tgt[1], vl = hyp(vx, vz), gl = hyp(tgt[0], tgt[1]) || 1;
+      const f = vl > .2 ? (-tgt[0] * vx - tgt[1] * vz) / (gl * vl) : ((B[0] - tgt[0]) * -tgt[0] + (B[1] - tgt[1]) * -tgt[1]) / (gl * (hyp(B[0] - tgt[0], B[1] - tgt[1]) || 1)), bs = .72 + .28 * (f + 1) / 2;
+      const off = offside(S, j, B), p = surv * (1 - .25 * pres);
+      out.push({ id: 'p' + j, kind: 'pass', to: j, role: M.A[j].role, run: M.A[j].run.type, label: label(M, S, B, j, tgt, air), air, target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), offside: off, value: off ? 0 : Math.round(p * xT(tgt) * (1 - .45 * pres) * bs * 10000) / 10000 }); }
+    { const gl = hyp(B[0], B[1]) || 1, cx = -B[0] / gl * .35, cz = 1, cl = hyp(cx, cz), tgt = [B[0] + cx / cl * 6, B[1] + cz / cl * 6]; if (tgt[1] > -1) tgt[1] = -1;
+      const surv = lane(S, B, tgt, 6.2, M, false); out.push({ id: 'carry', kind: 'carry', label: 'the carry', target: [cm(tgt[0]), cm(tgt[1])], p: cm(surv), value: Math.round(surv * xT(tgt) * .95 * 10000) / 10000 }); }
+    if (hyp(B[0], B[1]) < 35) { const surv = lane(S, B, [0, 0], 24, M, false); out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [0, 0], p: cm(surv), value: Math.round(xG(B) * surv * 10000) / 10000 }); }
+    let best = null; for (const o of out) if (!best || o.value > best.value) best = o; return { S, B, h, T, list: out, best }; }
+  // ---- the realism filter ----
+  function real(M) { const S = stateAt(M, 0), all = S.A.concat(S.D), why = [];
+    for (const p of all) if (!inPitch(p)) why.push('off the pitch');
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (hyp(all[i][0] - all[j][0], all[i][1] - all[j][1]) < 1.3) { why.push('players on top of each other'); i = all.length; break; }
+    const B = S.A[M.carrier], pr = S.D[M.presser]; if (hyp(pr[0] - B[0], pr[1] - B[1]) < 3) why.push('pressed before the start');
+    const back = M.D.filter(d => d.row === 0 && !d.recover), xs = back.map(d => d.ox), w = Math.max(...xs) - Math.min(...xs);
+    if (back.length >= 3 && (w > (back.length > 4 ? 46 : 42) || w < 18)) why.push('back line width');
+    const mids = M.D.filter(d => d.row === 1 && !d.recover); if (mids.length) { const gap = -mids.reduce((a, d) => a + d.oz, 0) / mids.length; if (gap < 5 || gap > 16) why.push('lines too far apart'); }
+    const depth = -Math.min(...M.D.filter(d => !d.recover).map(d => d.oz)); if (depth > (M.block === 'high' ? 34 : 31)) why.push('defence too stretched');
+    if (B[1] > M.lineZ - .5) why.push('ball beyond the line');
+    for (let j = 0; j < M.A.length; j++) if (j !== M.carrier && offside(S, j, B)) { why.push('a man starts offside'); break; }
+    const E = options(M, 0), best = E.best ? E.best.value : 0, viable = E.list.filter(o => !o.offside && o.p >= .5 && o.value >= best * .4).sort((a, b) => b.value - a.value);
+    if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
+    return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
+  function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
+  const API = { ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, start, runPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
