@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Physics fuzz for Scout Smash and Scout Sixes (REGRESSION.md; the Scout Swing lesson: 3,152 random shots found 16 bad ends). Seeded random
-// points and balls through the real sims (smash/sim.js, sixes/prototype/sim.js), in Node, no browser. Every tick and every end state is
+// Physics fuzz for Scout Smash, Scout Sixes and Scout Swing (REGRESSION.md; the Swing lesson: 3,152 random shots found 16 bad ends). Seeded
+// random points, balls and holes through the real sims (smash/sim.js, sixes/prototype/sim.js, golf-v3/rules.js), in Node, no browser. Every tick and every end state is
 // checked:
 //   Smash, each point against each opponent on each court: every number finite; the ball never below the court, never held in the net,
 //     never frozen in the air; the players inside the venue; the point moves on (a shot or a change of phase at least every 20 s) and
@@ -10,11 +10,15 @@
 //     is a dismissal); the ball inside the ground at the end unless the result is a boundary
 //   Sixes power cases, a straight full-power lofted drive on each ground with a rope: the tool sees whether the ball touched the ground
 //     before it crossed the rope; on the full it must be SIX for 6, after a bounce FOUR for 4, and each ground must give a six
+//   Swing, each hole layout (27 holes, at their own pin and at the 4 named daily pins) played to the end: every number finite; the ball
+//     never below the surface (one trace point on a landing excepted, and the cup); the flight and the roll never at their time caps; no
+//     jitter; water and out of bounds take the rule and the ball never rests in either; the safety net never fires; no rest on a slope
+//     its friction cannot hold; every hole ends
 // The batting and the play are random: random serves (kind, power, aim, timing), random shots (kind, power, spin, aim, timing, wild swings,
 // dives, random footwork), random deliveries (the seed) with random footwork, aim, speed, loft, timing, leaves and running calls.
-//   node tools/regress/fuzz.mjs                 quick: 315 points and 558 balls, 180 of them power cases (the gate)
-//   node tools/regress/fuzz.mjs --full          5,400 points and 8,280 balls, 1,800 of them power cases (nightly)
-//   --seed <n>   the master seed (default 1)   --game smash|sixes   --replay <case id from a failure line>
+//   node tools/regress/fuzz.mjs                 quick: 315 points, 558 balls (180 power cases) and 405 Swing holes (the gate)
+//   node tools/regress/fuzz.mjs --full          5,400 points, 8,280 balls (1,800 power cases) and 4,050 Swing holes (nightly)
+//   --seed <n>   the master seed (default 1)   --game smash|sixes|swing   --replay <case id from a failure line>
 //   --fault nan|below|twice   break every 10th case on purpose (a NaN ball, a ball under the ground, the result set twice): the proof
 //   --fault six-as-four|four-as-six   score every six as 4, or every four as a SIX: the proof of the rope check
 // A failure prints its case id; --replay <id> runs that one case again and prints its trace. The sims are not changed here.
@@ -142,6 +146,52 @@ function sixesCase(Sim, C0, venue, bowler, caseSeed, trace, power) {
   return { bad, how: R ? `${R.runs}${R.out ? 'W' : ''} ${R.how}` : S.phase, secs: S.tick / hz, shots: S.hit ? 1 : 0, rope: rope ? (rope.full ? 'full' : 'bounced') : null, venue };
 }
 
+// ---------- Scout Swing ----------
+// One case plays one hole layout to the end through rules.stroke (the real sim and the game's rules: water drops, out of bounds, the
+// pick-up at par + 4, the safety net). Half the cases aim at the pin with the suggested club and small errors; the other half play any
+// club at any power, strike and pace, with the new swing controls on some strokes
+const SWING_PER = FULL ? 30 : 3; // cases for each hole layout (27 holes, each at its own pin and at the 4 named daily pins)
+function swingCase(G, layout, caseSeed, trace) {
+  const { RU, HO, SIM, SW } = G, r = rng(caseSeed), bad = [], say = m => { if (!bad.includes(m)) bad.push(m); };
+  const key = 'fuzz:' + caseSeed, R = { key, mode: 'daily', sky: RU.skyFor(key), holes: [layout] }, H = HO.hole(layout), DT = 1 / 120, RC = .054;
+  const skilled = r() < .5, ids = SIM.CLUBS.map(c => c.id); let st = RU.start(layout), k = 0, holed = false;
+  for (; !st.done && k < 30; k++) {
+    const b = st.ball, d = Math.hypot(H.cup[0] - b[0], H.cup[1] - b[1]), lie = H.surf(b[0], b[1]), toPin = Math.atan2(H.cup[0] - b[0], H.cup[1] - b[1]) * 180 / Math.PI;
+    const club = skilled || r() < .5 ? SIM.suggest(d, lie) : pick(r, ids), putt = club === 'P';
+    const p = putt ? Math.min(1, Math.sqrt(d / RU.puttMax(d)) * (1 + gauss(r) * (skilled ? .08 : .3))) : skilled ? uni(r, .7, 1) : uni(r, .05, 1);
+    const e = { hole: 1, a: Math.round((toPin + gauss(r) * (skilled ? 2 : 15)) * 100), p: Math.max(0, Math.round(p * 1000)), sx: Math.round(uni(r, -10, 10) * (skilled ? .2 : 1)),
+      sy: Math.round(uni(r, -10, 10) * (skilled ? .2 : 1)), club, ms: Math.round(uni(r, 60, 700)) };
+    if (r() < .3) Object.assign(e, { c: SW.kindFor(club), path: Math.round(gauss(r) * (skilled ? 3 : 12)), wob: Math.round(uni(r, 0, skilled ? 15 : 80)) });
+    const n = RU.stroke(R, layout, st, e), res = n.last || {}, T = res.trace || [], at = `stroke ${k + 1} (${res.club || club} from ${lie})`;
+    if (!T.every(q => fin(q[0], q[1], q[2], q[3]))) say(`${at}: a trace point is not finite`);
+    if (!fin(n.ball[0], n.ball[1])) say(`${at}: the ball is not finite`);
+    // never below the drawn surface. A landing may show one trace point below, by the ball's fall and the ground's rise since the last
+    // point (the bounce is found on the step after), so that much is allowed; a rising ball inside the ground is always a fault (before v5e
+    // the sim looked for the ground only while the ball fell, so a ball climbing into a steeper face went through it). Not inside the cup
+    for (let i = 1; i < T.length; i++) { const [x, y, z] = T[i]; if (Math.hypot(x - H.cup[0], y - H.cup[1]) < RC + .05) continue;
+      const g = H.h(x, y), g0 = H.h(T[i - 1][0], T[i - 1][1]), up = z > T[i - 1][2], slack = .03 + Math.abs(z - T[i - 1][2]) + Math.abs(g - g0);
+      if (z < g - (up ? .03 : slack)) { say(`${at}: ${(g - z).toFixed(2)} m below the surface${up ? ' while rising (through a face)' : ''} at ${x.toFixed(1)}, ${y.toFixed(1)}`); break; } }
+    // stuck or jittering: the flight loop stops at 20 s and the roll at 40 s; a stroke that reaches a cap never came to rest on its own
+    const last = T.length ? T[T.length - 1][3] : 0, flightEnd = res.flightT || 0;
+    if (!res.landings || (!res.landings.length && !res.ob && !res.water && res.club !== 'P' && last >= 19.9)) say(`${at}: the flight ran to its 20 s cap`);
+    else if (last - flightEnd >= 39.9) say(`${at}: the roll ran to its 40 s cap (a stuck or jittering ball) at ${n.ball.map(v => v.toFixed(1)).join(', ')}`);
+    let flips = 0; for (let i = Math.max(2, T.length - 120); i < T.length; i++) { const ax = T[i][0] - T[i - 1][0], ay = T[i][1] - T[i - 1][1], bx = T[i - 1][0] - T[i - 2][0], by = T[i - 1][1] - T[i - 2][1];
+      if (ax * bx + ay * by < 0 && Math.hypot(ax, ay) < .01) flips++; } if (flips > 10) say(`${at}: the ball jitters (${flips} reversals at the end of the roll)`);
+    // water and out of bounds take the rule; the ball never rests in either; the safety net (pen 'reset') never fires
+    if (n.pen === 'reset') say(`${at}: the safety net reset the ball (the sim ended it ${res.water ? 'in water' : res.ob ? 'out of bounds' : 'off the hole or not finite'})`);
+    if (res.water && n.pen !== 'water') say(`${at}: in the water with no penalty (${n.pen || 'none'})`);
+    if (res.ob && n.pen !== 'ob' && n.pen !== 'reset') say(`${at}: out of bounds with no penalty`);
+    const s = H.surf(n.ball[0], n.ball[1]); if (s === 'water' || s === 'ob' || !H.inBounds(n.ball[0], n.ball[1])) say(`${at}: the ball rests ${s === 'water' ? 'in the water' : 'out of bounds'} at ${n.ball.map(v => v.toFixed(1)).join(', ')}`);
+    // no rest on a slope steeper than its friction holds (the roll's own stop rule: 0.9 g slope against 1.2 mu g)
+    if (!res.holed && !res.water && !res.ob && res.end) { const se = H.surf(res.end[0], res.end[1]), mu = se === 'green' ? SIM.greenMu(H) : (SIM.SURF[se] || {}).mu, gr = H.grad(res.end[0], res.end[1]), sl = Math.hypot(gr[0], gr[1]);
+      if (mu != null && sl * .9 > mu * 1.2 + .02 && Math.hypot(res.end[0] - H.cup[0], res.end[1] - H.cup[1]) > RC) say(`${at}: rests on ${se} with a slope of ${(sl * 100).toFixed(0)}% that its friction cannot hold`); }
+    if (trace) console.log(`  ${at}: ${res.holed ? 'holed' : res.water ? 'water' : res.ob ? 'out of bounds' : 'to ' + n.ball.map(v => v.toFixed(1)).join(', ') + ' (' + s + ')'}${n.pen ? ', pen ' + n.pen : ''}`);
+    if (trace && +process.env.FUZZ_DUMP === k + 1) for (let i = 0; i < T.length; i += Math.max(1, Math.round(T.length / 40))) { const q = T[i]; console.log(`      t ${q[3].toFixed(2)} at ${q[0].toFixed(1)}, ${q[1].toFixed(1)} height ${(q[2] - H.h(q[0], q[1])).toFixed(2)} m (${H.surf(q[0], q[1])})`); } // a replay: FUZZ_DUMP=<stroke> prints its trace
+    if (res.holed) holed = true; st = n; }
+  if (!st.done) say(`the hole never ended (${k} strokes)`);
+  return { bad, how: st.done ? (holed ? `holed in ${st.strokes}` : st.picked ? 'picked up' : 'done') : 'not done', secs: k, shots: k };
+}
+
 // ---------- run ----------
 const smash = () => { const Sim = require(path.join(ROOT, 'smash/sim.js')), C = require(path.join(ROOT, 'smash/config.js'));
   const cases = []; for (const opp of Object.keys(C.opponents)) for (const sf of Object.keys(C.surfaces)) for (let i = 0; i < PER; i++) cases.push({ id: `smash:${opp}:${sf}:${hash('smash', opp, sf, i)}`, run: tr => smashCase(Sim, C, opp, sf, hash('smash', opp, sf, i), tr) });
@@ -152,14 +202,19 @@ const sixes = () => { const Sim = require(path.join(ROOT, 'sixes/prototype/sim.j
   for (const v of Object.keys(C.venues).filter(v => !C.venues[v].nets)) for (const bw of Object.keys(C.bowlers)) for (let i = 0; i < PER_POWER; i++) cases.push({ id: `sixes-power:${v}:${bw}:${hash('power', v, bw, i)}`, power: v, run: tr => sixesCase(Sim, C, v, bw, hash('power', v, bw, i), tr, true) });
   return cases; };
 
-if (REPLAY) { // one case again, with its trace: smash:<opp>:<court>:<seed> or sixes:<ground>:<bowler>:<seed>
+const swingG = () => ({ RU: require(path.join(ROOT, 'golf-v3/rules.js')), HO: require(path.join(ROOT, 'golf-v3/holes.js')), SIM: require(path.join(ROOT, 'golf-v3/sim.js')), SW: require(path.join(ROOT, 'golf-v3/swing.js')) });
+const swing = () => { const G = swingG(), cases = [];
+  for (const sp of G.HO.SPECS) for (const pin of ['', ...(G.HO.PIN_KEYS || [])]) { const layout = sp.id + (pin ? '@' + pin : ''); for (let i = 0; i < SWING_PER; i++) { const seed = hash('swing', layout, i); cases.push({ id: `swing:${layout}:${seed}`, run: tr => swingCase(G, layout, seed, tr) }); } }
+  return cases; };
+if (REPLAY) { // one case again, with its trace: smash:<opp>:<court>:<seed> or sixes:<ground>:<bowler>:<seed> or swing:<hole@pin>:<seed>
   const [g, a, b, s] = REPLAY.split(':'), seed = +s >>> 0, power = g === 'sixes-power';
+  if (g === 'swing') { const out = swingCase(swingG(), a, +b >>> 0, true); console.log(`${out.bad.length ? 'FAIL' : 'ok  '}  ${REPLAY}: ${out.how}${out.bad.length ? ': ' + out.bad.join('; ') : ''}`); process.exit(out.bad.length ? 1 : 0); }
   const out = g === 'smash' ? smashCase(require(path.join(ROOT, 'smash/sim.js')), require(path.join(ROOT, 'smash/config.js')), a, b, seed, true)
     : sixesCase(require(path.join(ROOT, 'sixes/prototype/sim.js')), require(path.join(ROOT, 'sixes/prototype/config.js')), a, b, seed, true, power);
   console.log(`${out.bad.length ? 'FAIL' : 'ok  '}  ${REPLAY}: ${out.how}, ${out.secs.toFixed(1)} s${out.bad.length ? ': ' + out.bad.join('; ') : ''}`); process.exit(out.bad.length ? 1 : 0);
 }
 let fails = 0;
-for (const [game, make] of [['smash', smash], ['sixes', sixes]]) {
+for (const [game, make] of [['smash', smash], ['sixes', sixes], ['swing', swing]]) {
   if (GAME && GAME !== game) continue;
   const cases = make(), t0 = Date.now(), ends = new Map(), grounds = new Map(); let bad = 0, shots = 0, longest = 0, long = 0;
   for (const c of cases) { let out; try { out = c.run(false); } catch (e) { out = { bad: ['the sim threw: ' + String(e && e.message || e).split('\n')[0]], how: 'threw', secs: 0 }; }
@@ -170,7 +225,7 @@ for (const [game, make] of [['smash', smash], ['sixes', sixes]]) {
   for (const [g, v] of grounds) { if (!v.six) { bad++; console.log(`FAIL  sixes-power ${g}: no ball cleared the rope on the full in ${v.n} lofted full-power drives`); } }
   if (grounds.size) console.log(`      power cases: ${[...grounds].map(([g, v]) => `${g} ${v.six} sixes, ${v.four} fours of ${v.n}`).join('; ')}`);
   fails += bad;
-  console.log(`${bad ? 'FAIL' : 'ok  '}  ${game}: ${cases.length - bad} of ${cases.length} ${game === 'smash' ? 'points' : 'balls'} end in a valid state (master seed ${SEED}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-  console.log(`      ${game === 'smash' ? `${shots} shots, the longest rally ${longest} shots, ${long} points over 120 s` : `${shots} balls hit`}; ends: ${[...ends].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+  console.log(`${bad ? 'FAIL' : 'ok  '}  ${game}: ${cases.length - bad} of ${cases.length} ${game === 'smash' ? 'points' : game === 'swing' ? 'holes' : 'balls'} end in a valid state (master seed ${SEED}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  console.log(`      ${game === 'smash' ? `${shots} shots, the longest rally ${longest} shots, ${long} points over 120 s` : game === 'swing' ? `${shots} strokes, the longest hole ${longest} strokes` : `${shots} balls hit`}; ends: ${[...ends].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 }
 console.log(fails ? `${fails} failed (replay one: node tools/regress/fuzz.mjs --replay <id>)` : 'all passed'); process.exit(fails ? 1 : 0);

@@ -15,16 +15,16 @@ Brief from Nelson: mix it up, don't overdo it. So only the clear straight slogs 
 | dogleg The Dogleg | 4 | 350 | 4 | Real corner, water right of green. Keep. |
 | **narrows The Narrows** | 4 | 315→314 | 2→4 | Was dead straight: lay up short of a square-on creek, wedge in. **Redesigned.** |
 | ridge Ridge Line | 4 | ~360 | 4 | Uphill dogleg left, false front. Keep. |
-| longwater Long Water | 5 | ~476 | 3 | Diagonal-water par 5 line choice. Mild; candidate later. |
+| longwater Long Water | 5 | ~476 | 3→4 | Diagonal-water par 5 line choice. **v5e: tighter second-shot zone.** |
 | creek Creek Bend | 5 | ~448 | 4 | S-shape with a lay-up creek. Keep. |
-| home Home | 5 | ~486 | 3 | Long, tree gap helps. Candidate later. |
+| home Home | 5 | ~486 | 3→4 | Long, tree gap helps. **v5e: tighter second-shot zone.** |
 
 ## Saltmarsh (links)
 | Hole | Par | Len | Score | Notes |
 |---|---|---|---|---|
 | **sm1 Sea Gate** | 4 | 318→314 | 2→4 | Was a straight opener. **Redesigned (v5c) with a bend left and a Redan green.** |
-| sm2 Marram | 3 | ~148 | 3 | Short, falls right. Candidate for a Biarritz green. |
-| sm3 The Spit | 5 | ~470 | 3 | Marsh down the right, long. Candidate: shorten, angle the green onto the point. |
+| sm2 Marram | 3 | 148→143 | 3→4 | **v5e: a Biarritz green.** |
+| sm3 The Spit | 5 | 472→435 | 3→4 | Marsh down the right. **v5e: shortened into a reachable gamble.** |
 | sm4 Lighthouse | 4 | ~332 | 4 | Dogleg right with a corner cut. Keep. |
 | sm5 Tide Pool | 3 | ~172 | 4 | Long iron over the tidal pool. Keep. |
 | **sm6 Long Dunes** | 5 | 484→462 | 2→4 | Was straight over two swales. **Redesigned as a cape hole.** |
@@ -38,7 +38,7 @@ Brief from Nelson: mix it up, don't overdo it. So only the clear straight slogs 
 | **hp1 First Pines** | 4 | 326→323 | 2→3 | Was a wide straight opener. **Redesigned (v5c): heather carry, angled green, still an easy opener.** |
 | hp2 Heron Pond | 3 | ~140 | 4 | Carry the pond. Keep. |
 | **hp3 The Chute** | 4 | 352→327 | 1→4 | Was a straight pine corridor. **Redesigned as a tight dogleg right.** |
-| hp4 Heather Bowl | 5 | ~510 | 3 | Heather cross-band, long. Candidate later (shorten). |
+| hp4 Heather Bowl | 5 | 514→483 | 3→4 | Heather cross-band. **v5e: shortened into a reachable gamble.** |
 | hp5 Old Cedar | 3 | 126→129 | 4 | Nelson liked it. Played too easy (solver 2.38, failing the test before this pass): green slightly smaller, pin moved back right. |
 | **hp6 Long Pines** | 5 | 489→458 | 1→4 | Today's hole 3, the slog. **Redesigned as a reachable gamble.** |
 | hp7 Sandhills | 4 | ~312 | 3 | Fairway islands in sand. Keep. |
@@ -56,9 +56,10 @@ Brief from Nelson: mix it up, don't overdo it. So only the clear straight slogs 
 - **hp1 First Pines (par 4, 323 m, v5c):** an easy opener with a question. A short heather band to carry from the tee (60 to 80 m, only a topped shot finds it), the fairway drifts right past the sandy waste and a small pine clump in the left rough, and the green is angled front left to back right behind a front-left bunker, with a tier and a back-right bunker. Solver 4.06, 3 of 16 birdies.
 
 ## Consider next, after more testing
-1. sm2 Marram: a Biarritz swale through the green.
-2. hp4 Heather Bowl and sm3 The Spit: shorten both by 30-40 m so they're reachable gambles.
-3. home and longwater: tighten the second-shot zones.
+All three were done in v5e (2026-11-03): see "v5e" at the end.
+1. sm2 Marram: a Biarritz swale through the green. **Done.**
+2. hp4 Heather Bowl and sm3 The Spit: shorten both by 30-40 m so they're reachable gambles. **Done.**
+3. home and longwater: tighten the second-shot zones. **Done.**
 
 Test change: the par-4 length floor in test.js went from 290 to 270 m so that Kettle can be a drivable par 4.
 
@@ -101,3 +102,29 @@ Solver: designed cup = 16 full plays (test.js); per pin = 4 full plays (2 days x
 | hp9 Heron Home | 5 | 0.65 | 64 cm | 5.00 (1/16 birdies) | Front 1.8%: 5.50 / 2.50 | Middle 1.8%: 4.50 / 1.50 | Back 1.4%: 4.50 / 1.25 | Tucked left 0.6%: 4.25 / 1.25 |
 
 Mean putts per hole across all 108 pin plays: 1.73. No pin plays harder than par + 1.75 on average; the hardest are longwater M (6.75 on a par 5, a water ball) and creek F (3 putts avg, a long approach putt over the false front). The designed-cup solver stays inside par -0.6 .. +1.2 on all 27 holes. One nightly check missed: sm8 in the 2-play new-controls test averaged 6.5 against a par + 2 bound (the 16-play solver has sm8 at 4.88; before v5d the same 2 plays scored 5 and 6, the extra stroke is one more putt).
+
+## v5e: surface labels and the next redesigns (2026-11-03)
+
+### The labels match the hollows (sim change)
+Near every pot and bunker, cells labelled green or fringe lay on the pit wall, up to 1.1 m below the green (115 of 135 layouts; creek@T, the Daily of 2026-11-01, was where a ball was putted from inside the pit). The carve ran past the label line, and the ball reads the height nodes round it. Now a 0.5 m label cell is the hazard when any height node the ball reads in it is carved more than 2 cm, and a green or fringe cell is the hazard on a pot's lip too. test.js 'labels match the hollow' checks all 135 layouts (3.4 million points). Three tucked pins move half a metre (creek@T, hp6@T, hp8@T); every hole stays in its solver band (largest shift: dogleg 4.25 to 3.88).
+
+| | Before | After |
+|---|---|---|
+| creek@T, a ball at the pot's edge (36.2, 443.0) | green: putted from inside the pit | pot: a wedge out | 
+
+Frames: `audit/v5e/creek-T-pot-edge-before.jpg`, `-after.jpg`.
+
+### The redesigns
+Solver: 16 'full' plays per hole (4 days x 4 seeds), the test.js bands (par 3: 2.3 to 4.2; par 5: 4.4 to 6.2). Before = main 7570f32.
+
+| Hole | Par | Length | Score | Solver before | Solver after | What changed |
+|---|---|---|---|---|---|---|
+| sm2 Marram | 3 | 148 → 143 | 3 → 4 | 3.06 (0/16 birdies) | 3.56 (1/16) | A Biarritz: the green is longer (38 m) with a 45 cm swale across its middle (faces up to 11.6 %) between a front and a back plateau. The designed cup is on the front plateau; the named pins sit on the plateaus. The short-left pot moved short of the front edge, the right pot beside the back plateau. New green.swales feature: hand placed, so the puttability scaling of the generated contour leaves it at full depth |
+| hp4 Heather Bowl | 5 | 514 → 483 | 3 → 4 | 5.13 (3/16) | 5.13 (3/16) | The green complex (plateau, bowl green, its bunkers, the trees behind) moved 32 m nearer the tee. Carry the heather band at 260 m and the bowl is open in two past its bunkers; or lay up short. 44 m made it too easy (4.44, 10/16 birdies) |
+| sm3 The Spit | 5 | 472 → 435 | 3 → 4 | 4.81 (4/16) | 4.81 (4/16) | The tee moved 37 m forward. The green on the point and the marsh all down the right are as they were, so the second shot is a carry along the marsh for the brave |
+| home Home | 5 | 495 → 494 | 3 → 4 | 4.75 (5/16) | 5.19 (2/16) | The lay-up zone (350 to 410 m) narrows from 20 m to 13 m, between the waste on the left and a new pot on the right at 388 m |
+| longwater Long Water | 5 | 477 | 3 → 4 | 5.06 (5/16) | 5.13 (4/16) | The second-shot zone (290 to 400 m) narrows from 26 m to 18 m, between the water on the left and a new bunker on the right at 372 m |
+
+Frames, before and after: `audit/v5e/<hole>-overview-before.jpg` and `-after.jpg`; the Biarritz in the putting view (sm2@B, from the front plateau to the back pin): `audit/v5e/sm2-green-before.jpg`, `-after.jpg`.
+
+Named pins on the changed holes: sm2 F 4,143.5 / M 9.5,144.5 / B 9.5,163 / T 2.5,163.5; hp4 and sm3 kept their pins relative to their greens; home and longwater did not change.
