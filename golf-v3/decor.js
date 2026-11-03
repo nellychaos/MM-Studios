@@ -128,11 +128,20 @@ export function dress(world, H, G, desat) {
   inst(reedG, world.sway(lam({ vertexColors: true }), .4), shore, (p, i, m) => { M.compose(V.set(p[0], zx(p[0], p[1]) - .2, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(1, p[2] * 1.4, 1)); m.setColorAt(i, desat(p[3] > .5 ? '#7E8F45' : '#A39A55')); }, 'reeds', true);
   // ---------- tee furniture: markers, sign, bench, ball washer ----------
   { const [tx, ty] = H.tee, tz = z(tx, ty), parts = [];
-    const SALT = T === THEMES.saltmarsh, HERON = T === THEMES.heath;   // v4: course-made tee markers: driftwood stubs with a painted cap by the sea, pine cones at Heron Pines
+    const SALT = T === THEMES.saltmarsh, HERON = T === THEMES.heath, ALP = T === THEMES.alpine;   // v4: course-made tee markers: driftwood stubs with a painted cap by the sea, pine cones at Heron Pines
     for (const [dx, col] of [[-3.5, '#2F6DB5'], [3.5, '#2F6DB5'], [-2.6, '#F2EBE8'], [2.6, '#F2EBE8']]) { const mx = tx + dx, my = ty + (Math.abs(dx) > 3 ? 3 : -2), mz = z(mx, my);
       if (SALT) parts.push(part(new THREE.CylinderGeometry(.09, .11, .34, 7), '#A89A84', mt(mx, mz + .17, -my, 1, 1, 1, dx)), part(new THREE.CylinderGeometry(.095, .095, .06, 7), col, mt(mx, mz + .36, -my)));
       else if (HERON) { parts.push(part(new THREE.ConeGeometry(.13, .34, 8, 3), '#7A5434', mt(mx, mz + .17, -my, 1, 1, 1, dx)), part(new THREE.SphereGeometry(.07, 8, 6), col, mt(mx, mz + .36, -my))); }
+      else if (ALP) parts.push(part(new THREE.DodecahedronGeometry(.22, 0), '#8E8C86', mt(mx, mz + .14, -my, 1, .8, 1, dx)), box(mx, mz + .3, -my, .2, .05, .2, col)); // v6: granite blocks with a painted top
       else parts.push(part(new THREE.SphereGeometry(.17, 10, 8), col, mt(mx, tz + .14, -my))); }
+    // v6 St. Mortified: the tee is cut into the mountain. Granite boulders sit round the sides and back of the pad, and a low
+    // rim of stones marks the front corners where the ground falls away, so the foreground reads as rock and turf, not a plain lawn (visual only)
+    if (ALP) { const tr = (() => { let q = (H.spec.seed || 1) * 9301 + 49297; return () => (q = (q * 9301 + 49297) % 233280) / 233280; })(), dir = Math.atan2(H.cup[0] - tx, H.cup[1] - ty), cd = Math.cos(dir), sd = Math.sin(dir);
+      const at = (fx, fy) => [tx + cd * fx + sd * fy, ty - sd * fx + cd * fy];   // fx across the line of play, fy along it
+      for (let k = 0; k < 11; k++) { const side = k % 2 ? 1 : -1, [x, y] = k < 8 ? at(side * (7.5 + tr() * 6), -8 + tr() * 18) : at((tr() - .5) * 14, -11 - tr() * 5), r = .45 + tr() * 1.1;
+        parts.push(part(new THREE.DodecahedronGeometry(r, 0), tr() < .5 ? '#8E8C86' : '#7A7872', new THREE.Matrix4().compose(new THREE.Vector3(x, z(x, y) + r * .25, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(tr() * 3, tr() * 6, 0)), new THREE.Vector3(1.2, .65, 1)))); }
+      for (const sd of [-1, 1]) for (let k = 0; k < 5; k++) { const [x, y] = at(sd * (4.6 + k * 1.1 + tr() * .8), 8.5 + k * 1.3 + tr() * 1.5), r = .35 + tr() * .45;   // the pad's front corners: a rim of stones, the middle left open
+        parts.push(part(new THREE.DodecahedronGeometry(r, 0), tr() < .5 ? '#A5A29A' : '#918E87', new THREE.Matrix4().compose(new THREE.Vector3(x, z(x, y) + r * .2, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(tr() * 3, tr() * 6, 0)), new THREE.Vector3(1.3, .6, 1.1)))); } }
     const sx = tx - 8, sy = ty - 4, sz = z(sx, sy); parts.push(box(sx, sz + .7, -sy, .12, 1.4, .12, '#4A3A2A'), box(sx, sz + 1.5, -sy, 1.6, .9, .12, '#1F3B2C'), box(sx, sz + 1.5, -sy + .07, 1.3, .6, .02, '#E9DAA9'));
     const bx = tx + 8.5, by = ty - 2, bz = z(bx, by); parts.push(box(bx, bz + .45, -by, .5, .08, 2, '#7A5A3C'), box(bx + .22, bz + .75, -by, .08, .5, 2, '#7A5A3C'), box(bx, bz + .22, -by - .8, .45, .45, .08, '#3A3A3A'), box(bx, bz + .22, -by + .8, .45, .45, .08, '#3A3A3A'));
     const wx = tx - 7.5, wy = ty + 3, wz = z(wx, wy); parts.push(box(wx, wz + .5, -wy, .08, 1, .08, '#2B2B2B'), part(new THREE.CylinderGeometry(.16, .16, .35, 8), '#1F5F3A', mt(wx, wz + 1.05, -wy)));

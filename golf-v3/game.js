@@ -60,12 +60,27 @@ function placeBall(x, y, z) { if (G.inCup) ballInCup(false); const h = H(), g = 
 
 // ---------- camera rig: each mode gives a wanted eye and look point; the camera eases toward them ----------
 const eye = new THREE.Vector3(0, 300, 0), look = new THREE.Vector3(), wEye = new THREE.Vector3(), wLook = new THREE.Vector3(); let ease = 2.5;
-function want() { want0(); const h = H(); if (h.spec && h.spec.relief && G.mode !== 'free' && G.mode !== 'menu') clearGround(h); }
-// v6 relief: on a hole with big relief the eye never sits in the hillside, and a crest between the eye and what it looks at lifts the eye
-// until it sees over (a ridge behind an uphill shot, the crag behind a downhill tee). Course frame: x = v.x, y = -v.z, height = v.y.
-function clearGround(h) { const gz = v => h.h(v.x, -v.z); if (wEye.y < gz(wEye) + 1.6) wEye.y = gz(wEye) + 1.6;
+function want() { want0(); const h = H(); if (h.spec && h.spec.relief && G.mode !== 'free' && G.mode !== 'menu') { clearGround(h); if (G.mode === 'aim') frameAddress(h); } }
+// v6 relief: on a hole with big relief the eye never sits in the hillside, and (in flight, landing and the overview) a crest between the eye and
+// what it looks at lifts the eye until it sees over. Not at address: there the eye stays behind Scout and frameAddress tilts the view instead
+// (a crest that hides the landing zone is a blind shot, as on the course). Course frame: x = v.x, y = -v.z, height = v.y.
+function clearGround(h) { const gz = v => h.h(v.x, -v.z); if (wEye.y < gz(wEye) + 1.6) wEye.y = gz(wEye) + 1.6; if (G.mode === 'aim') return;
   for (let k = 0; k < 12; k++) { let blocked = false; for (let i = 1; i < 10 && !blocked; i++) { const f = i / 10; _gv.lerpVectors(wEye, wLook, f); if (_gv.y < gz(_gv) + .4) blocked = true; } if (!blocked) return; wEye.y += 2.5; } }
 const _gv = new THREE.Vector3();
+// v6 relief: at address the view tilts toward the landing zone far below or above, but never so far that Scout and the ball leave the frame:
+// the pitch is held where Scout's feet stay above the bottom 22 % (the club card and swing pad) and the head below the top, and, inside that,
+// where the target is in view. Only when the player is not looking around (G.look). Pitch = degrees below the horizon, in the vertical fov.
+function frameAddress(h) { if (G.look[0] || G.look[1] || !G.st) return; const b = G.st.ball, D2R = Math.PI / 180;
+  // first, for a target at least 3 m below the ball, the eye rises (up to 6 m, stepping back a little as it rises) just enough to see over a
+  // crest to it: from a crag tee the landing zone far below is in view, not hidden behind the edge of the tee pad
+  { const T = G.tgt || h.cup, ex0 = wEye.x, ey0 = -wEye.z, tz = h.h(T[0], T[1]) + 1; let need = wEye.y; if (tz > h.h(b[0], b[1]) - 3) need = 1e9; // only down to a lower target: an uphill crest is a blind shot
+    for (let i = 1; i < 30; i++) { const f = i / 30, gz = h.h(ex0 + (T[0] - ex0) * f, ey0 + (T[1] - ey0) * f) + 1; need = Math.max(need, (gz - tz * f) / (1 - f)); }
+    const rise = need > 1e8 ? 0 : Math.min(6, need - wEye.y); if (rise > 0) { const bx = b[0] - ex0, by = b[1] - ey0, bl = Math.hypot(bx, by) || 1, back = rise * .3; wEye.x -= bx / bl * back; wEye.z += by / bl * back; wEye.y += rise; } }
+  const ex = wEye.x, ey = -wEye.z, ez = wEye.y;
+  const dn = (x, y, z) => Math.atan2(ez - z, Math.hypot(x - ex, y - ey) || 1e-6), tf = Math.tan(cam.fov * D2R / 2), lx = wLook.x, ly = -wLook.z, dl = Math.hypot(lx - ex, ly - ey) || 1;
+  const gb = h.h(b[0], b[1]), feet = dn(b[0], b[1], gb), head = dn(b[0], b[1], gb + 1.25), lo = Math.max(feet - Math.atan(.56 * tf), -1), hi = head + Math.atan(.8 * tf);
+  let p = Math.atan2(ez - wLook.y, dl); const T = G.tgt; if (T) { const tz = h.h(T[0], T[1]), aT = dn(T[0], T[1], tz); p = Math.max(p, aT - Math.atan(.75 * tf)); }
+  p = Math.max(lo, Math.min(hi, p)); wLook.y = ez - Math.tan(p) * dl; }
 function want0() {
   const h = H(), b = G.st ? G.st.ball : h.tee, a = G.aim * Math.PI / 180, f = [Math.sin(a), Math.cos(a)], hz = p => h.h(p[0], p[1]);
   const L = Math.hypot(h.cup[0] - h.tee[0], h.cup[1] - h.tee[1]), mid = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2];
@@ -107,7 +122,7 @@ function clearTrees() { const h = G.R && H(); if (!h || !h.treesNear || G.mode =
   for (let i = 1; i <= 12 && !ok(_tv); i++) _tv.y += 1.2; wEye.copy(_tv);
   const ex = bx - wEye.x, ez = bz - wEye.z, el = Math.hypot(ex, ez) || 1; wLook.set(bx + ex / el * 14, by + 1, bz + ez / el * 14); } // risen over a stand: aim nearer the ball so Scout stays in frame
 function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp(-dt * ease); eye.lerp(wEye, k); look.lerp(wLook, Math.min(1, k * 1.4));
-  if (G.R && G.mode !== 'free' && G.mode !== 'menu' && H().spec.relief) { const gz = H().h(eye.x, -eye.z) + 1.2; if (eye.y < gz) eye.y = gz; } // v6 relief: the eased eye never cuts through a hillside
+  if (G.R && G.mode !== 'free' && G.mode !== 'menu' && H().spec.relief) { const gz = H().h(eye.x, -eye.z) + 1.3; if (eye.y < gz) eye.y = gz; } // v6 relief: the eased eye never cuts through a hillside
   cam.position.copy(eye); cam.lookAt(look);
   const s = Math.max(1, cam.position.distanceTo(ball.position) / 9); /* true size up close; grows far away so it stays visible in flight */ if (!G.inCup) ball.scale.setScalar(s); shadow.scale.setScalar(s);
   if (world.flag) { const F = world.flag, u = F.userData; if (!u.base || u.hole !== G.hi) { u.base = F.position.clone(); u.hole = G.hi; u.fo = 0; F.rotation.z = 0; }
