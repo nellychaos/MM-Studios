@@ -5,6 +5,7 @@ const db = require('./db.js');
 const Core = require('../../core/mm-studios-core.js');
 const Games = require('../../core/games.js');
 const words = require('./words.js');
+const RWC = require('../../core/mm-studios-rewards.js');
 // replay checks: a game listed here has its ranked dailies re-run from the input log (PLATFORM.md section 4)
 const REPLAY = { smash: require('./replay/smash.js'), sixes: require('./replay/sixes.js'), swing: require('./replay/swing.js') };
 
@@ -128,7 +129,7 @@ async function submit(p, game, body) {
   }
   if (a.status !== 'started') return { status: a.status, reason: 'already_submitted', ...(await standing(a)) };
   if (a.day !== rec.key) throw bad('wrong_day', 'The result is for a different day');
-  const why = g.check(rec), secs = (Date.now() - new Date(a.started_at).getTime()) / 1000;
+  const why = g.check(rec).concat(await REWARDS.checkRecord(p, g.id, rec)), secs = (Date.now() - new Date(a.started_at).getTime()) / 1000; // equipment: the player's own (rewards.js)
   if (!a.offline && secs < g.minSeconds(rec)) why.push(`finished in ${Math.round(secs)} s`);
   // the replay: verified when it matches, flagged when it disagrees; a log-less result stays unverified, and a crash in our
   // own replay code never counts against the player
@@ -182,13 +183,13 @@ async function board(p, game, o) {
   // an open club board counts verified results only: the replay check matched (CLUBS.md)
   const counts = open ? `('verified')` : `('submitted','verified','abandoned')`;
   // division 'all' is the Everyone chip (docs/systems-design.md 1.2): one list across the levels; each row carries its level for the badge
-  const rows = await db.query(`select a.player_id, a.rank_key, a.summary, a.status, a.offline, a.record->>'helper' as helper, pl.handle, pl.friend_code,
+  const rows = await db.query(`select a.player_id, a.rank_key, a.summary, a.status, a.offline, a.record->>'helper' as helper, a.record->'equip' as equip, pl.handle, pl.friend_code,
       rank() over (order by a.rank_key desc)::int as rank, (rank() over (order by a.rank_key asc) - 1)::int as below, count(*) over ()::int as total
     from attempts a join players pl on pl.id = a.player_id
     where a.game = $1 and a.day = $2 and ($3::text = 'all' or a.division = $3::text) and a.status in ${counts}${filter}
     order by a.rank_key desc, a.submitted_at asc`, params);
   const out = r => ({ rank: r.rank, name: name(r), summary: r.summary, verified: r.status === 'verified', me: !!p && r.player_id === p.id, percentile: r.total > 1 ? Math.round(100 * r.below / (r.total - 1)) : 100,
-    ...(Games.levelOf(r.helper) ? { level: Games.levelName(r.helper) } : {}) });
+    ...(Games.levelOf(r.helper) ? { level: Games.levelName(r.helper) } : {}), kit: RWC.equipLabel(r.equip) || undefined }); // the equipment and its upgrade steps, so a score's context is visible (systems-design 5b)
   const meIdx = p ? rows.findIndex(r => r.player_id === p.id) : -1;
   const near = meIdx >= top ? rows.slice(Math.max(top, meIdx - 3), meIdx + 4).map(out) : [];
   const members = open ? (await db.one('select count(*)::int as n from club_picks where slug = $1', [openClub(o.club).slug])).n : undefined;
@@ -371,6 +372,10 @@ const ROUTES = [
   ['POST', /^friends$/, async (q) => addFriend(await auth(q.req, true), q.body)],
   ['DELETE', /^friends\/([A-Za-z0-9]{8})$/, async (q, m) => removeFriend(await auth(q.req, true), m[1])],
 ];
+
+// experience points, kit bags, thread and equipment upgrades (REWARDS.md, rewards.js)
+const REWARDS = require('./rewards.js')({ db, Core, Games, auth, HttpError, bad, today });
+ROUTES.push(...REWARDS.routes);
 
 // challenge links, friend leagues and the share card (SOCIAL.md, social.js)
 const SOCIAL = require('./social.js')({ db, Core, Games, words, auth, HttpError, bad, code, gameOf, name, today, scored, standing, week, REPLAY });

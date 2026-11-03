@@ -40,8 +40,8 @@
     let club = e.club; if (!SIM.CLUBS.some(c => c.id === club) || !SIM.allowed(club, lie)) club = SIM.suggest(d, lie);
     const w = windFor(R, holeId, st.strokes); let res, sk = null;
     if (e.c) { sk = SW.resolve({ ...e, c: club === 'P' ? 'push' : e.c }, slopeAt(H, st.ball, e.a / 100)); // new controls: gesture integers + the lie -> the strike
-      res = SIM.shoot(H, st.ball, e.a / 100, club, sk.p, club === 'P' ? 0 : sk.sx, club === 'P' ? 0 : sk.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, acc: sk.acc, strike: sk, noPin: flagOut(d, club), set: e.set }); res.swing = sk; }
-    else res = SIM.shoot(H, st.ball, e.a / 100, club, e.p / 1000, e.sx, e.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, noPin: flagOut(d, club), set: e.set });
+      res = SIM.shoot(H, st.ball, e.a / 100, club, sk.p, club === 'P' ? 0 : sk.sx, club === 'P' ? 0 : sk.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, acc: sk.acc, strike: sk, noPin: flagOut(d, club), set: e.set, up: e.up }); res.swing = sk; }
+    else res = SIM.shoot(H, st.ball, e.a / 100, club, e.p / 1000, e.sx, e.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, noPin: flagOut(d, club), set: e.set, up: e.up });
     // landing target precision (decimetres in the log): the first bounce, or where it stopped / went in
     if (e.tx != null && club !== 'P' && !res.ob) { const L0 = res.landings[0] || res.drop || res.end; res.miss = Math.round(Math.hypot(L0[0] - e.tx / 10, L0[1] - e.ty / 10) * 10) / 10; }
     if (e.tx != null && club !== 'P' && res.ob) res.miss = 99;

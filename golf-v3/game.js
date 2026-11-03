@@ -16,7 +16,7 @@ function resize() { const w = innerWidth, h = innerHeight; R3.setSize(w, h); cam
 const MM = window.MMStudios, MMG = window.MMStudiosGames, CLIENT = 'swing-v3o';
 const conn = MM ? MM.connect({ base: '/api/v1' }) : null, mstore = conn ? MM.serverStore({ game: 'swing', conn }) : null;
 const SWG = window.GolfSwing, KEY = qs.get('day') || (MM ? MM.dateKey() : RU.dayKey()), G = { key: KEY, R: null, hi: 0, mode: 'menu', st: null, log: [], res: [], club: '7i', auto: true, aim: 0, live: null, t: 0, busy: true, look: [0, 0], lookHeld: false, ghost: null, wind: [0, 0] };
-G.set = SIM.setOf(qs.get('set') || 'starter'); // club set: dev flag ?set=tour-blade | gold-forged (sim.js SETS); logged on every stroke
+G.set = SIM.setOf(qs.get('set') || 'starter'); G.devSet = !!qs.get('set'); // club set: dev flag ?set=tour-blade | gold-forged (sim.js SETS); logged on every stroke
 window.V3 = G; G.conn = conn; G.mstore = mstore; G.client = CLIENT; G.cam = cam; // ui/ui.js uses this connection and store (telemetry, the result card, challenge replies) G.scoutAddress = () => scoutAddress(); G.sweetP = () => sweetP();
 const scout = makeScout(new THREE.Group()); G.scout = scout; // Scout at address (?scout=0 hides him)
 function scoutAddress() { if (!G.st) return; const h = H(), b = G.st.ball, a = G.aim * Math.PI / 180; if (scout.root.parent !== world.scene) world.scene.add(scout.root);
@@ -154,7 +154,7 @@ function coach() {}
 const mode = m => { G.mode = m; document.body.dataset.mode = m; document.body.classList.toggle('address', m === 'aim' || m === 'putt'); document.body.classList.toggle('flying', m === 'flight' || m === 'landing' || m === 'rollputt'); };
 
 // ---------- flow ----------
-function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.res = []; G.log = []; rankedStart(md, ch); G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
+function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.res = []; G.log = []; rankedStart(md, ch); clubsFor(md); G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
   if (G.R.key !== world.sky._key) { world = makeWorld(R3, G.R.key, VIS(G.R.sky)); world.sky._key = G.R.key; }
   document.body.classList.add('play'); AU.music(true); AU.duck(true); { const vs = VIS(G.R.sky); AU.sky({ mph: G.R.sky.mph, weather: vs.weather, time: vs.time }); } startHole(0); }
 // Shader warm-up: compile every material in the hole (hidden FX/Scout included) off the first frames via
@@ -267,7 +267,7 @@ function gestureShot(pts) { const kind = SWG.kindFor(G.club), f = SWG.features(p
   if (f.err) { tip(f.err === 'back' ? '↓ first, then ↑' : f.err === 'through' ? 'Swing through ↑' : 'Push further ↑'); drawTrace(null); return null; }
   if (f.p < (kind === 'swing' ? 20 : 6)) { tip(kind === 'swing' ? 'Longer ↓' : 'Faster'); drawTrace(null); return null; }
   f.wob = Math.round(f.wob * easeK()); const st = pad.get(), a = (((G.aim + f.aim) % 360) + 360) % 360, putt = G.club === 'P';
-  const I = { a: Math.round(a * 100), p: f.p, sx: putt ? 0 : st.sx, sy: putt ? 0 : st.sy, club: G.club, ms: f.ms, c: f.c, path: f.path, wob: f.wob, set: G.set };
+  const I = { a: Math.round(a * 100), p: f.p, sx: putt ? 0 : st.sx, sy: putt ? 0 : st.sy, club: G.club, ms: f.ms, c: f.c, path: f.path, wob: f.wob, set: G.set, ...(G.up ? { up: G.up } : {}) };
   if (!putt && G.tgt) { I.tx = Math.round(G.tgt[0] * 10); I.ty = Math.round(G.tgt[1] * 10); }
   const r = SWG.resolve(I, RU.slopeAt(H(), G.st.ball, a)); G.lastSwing = { pts, f, r, label: putt ? '' : SWG.short(r, f.c), words: SWG.words(r, f.c) };
   drawTrace(G.lastSwing); play(I); return I; }
@@ -495,10 +495,19 @@ function toMenu() { $('card').classList.remove('on'); delete document.body.datas
 function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily') return; const T = MMG.today('swing'); if (G.R.key !== T.key) return; // a challenge for today: the ranked go is the answer
   const R = G.R; G.dayNo = T.no; mstore.start(T.key).then(r => { if (G.R === R) G.ranked = !!r.ranked; }).catch(() => {}); }
 // the scorecard in the registry's shape (core/games.js swing); upTo = holes finished so far (a progress record counts as it stands)
+// the club set and its upgrades (core/mm-studios-rewards.js, REWARDS.md): the player's chosen set in practice and the Weekend 9; today's Daily Round
+// (it may be the ranked go) plays the base set until the server keeps the inventory, and never a set that is not for ranked rounds. Every
+// stroke logs the set and its up, and the record carries equip, so the server replay plays the same. ?set= (a dev flag) wins
+function clubsFor(md) {
+  const RW = window.MMStudiosRewards, Rs = RW && RW.shared(), maybeRanked = md === 'daily' && !!mstore && G.R.key === MMG.today('swing').key;
+  G.load = Rs && !G.devSet ? Rs.loadout('swing', 'clubs', { ranked: maybeRanked }) : null;
+  if (G.load) G.set = SIM.setOf(G.load.sim);
+  G.up = G.load && Object.keys(G.load.mods).length ? G.load.mods : null;
+}
 function dailyRec(upTo) { const rec = RU.recordFrom(G.R, G.log), n = upTo == null ? G.R.holes.length : upTo, holes = G.R.holes.slice(0, n), pars = holes.map(id => HO.hole(id).par);
   const strokes = rec.strokes.slice(0, n), putts = rec.putts.slice(0, n), total = strokes.reduce((a, b) => a + b, 0), par = pars.reduce((a, b) => a + b, 0);
   return { key: G.R.key, no: G.dayNo || MMG.today('swing', G.R.key).no, mode: 'daily', holes, pars, strokes, putts, total, par, toPar: total - par, puttsTotal: putts.reduce((a, b) => a + b, 0),
-    skyLabel: `${G.R.sky.mph} mph wind`, precision: rec.precision }; }
+    skyLabel: `${G.R.sky.mph} mph wind`, precision: rec.precision, ...(G.load ? { equip: G.load.equip } : {}) }; }
 // ---------- challenge ghosts: the friend's log replayed with the same rules ----------
 function ghostFrom(ch) { const R = RU.round(ch.key, ch.mode), rec = RU.recordFrom(R, ch.inputs), holes = R.holes.map(() => []); let i = 0;
   R.holes.forEach((id, k) => { let st = RU.start(id); while (!st.done && i < ch.inputs.length && ch.inputs[i].hole === k + 1) { const n = RU.stroke(R, id, st, ch.inputs[i++]); holes[k].push(n.last.trace); st = n; } });
@@ -521,7 +530,7 @@ $('bHow').onclick = () => { const e = $('how'); e.innerHTML = `<h2>How to play</
 // ---------- test hooks (the playtest and the screenshot script) ----------
 G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.map(s => ({ id: s.id, course: s.course, name: s.name, par: s.par })), setUnits: () => G.R && G.st && hud(), startHole, address, setClub, pad: (sx, sy) => pad.set(sx, sy), H, world: () => world, cam,
   play: (offDeg, p, o = {}) => { if (o.club) setClub(o.club, true); const a = (((G.aim + offDeg) % 360) + 360) % 360, st = pad.get(), putt = G.club === 'P';
-    const I = { a: Math.round(a * 100), p: Math.round(p * 1000), sx: putt ? 0 : st.sx, sy: putt ? 0 : st.sy, club: G.club, ms: 900, c: SWG.kindFor(G.club), path: o.path || 0, wob: o.wob || 0, set: G.set };
+    const I = { a: Math.round(a * 100), p: Math.round(p * 1000), sx: putt ? 0 : st.sx, sy: putt ? 0 : st.sy, club: G.club, ms: 900, c: SWG.kindFor(G.club), path: o.path || 0, wob: o.wob || 0, set: G.set, ...(G.up ? { up: G.up } : {}) };
     if (!putt && G.tgt) { I.tx = Math.round(G.tgt[0] * 10); I.ty = Math.round(G.tgt[1] * 10); } return play(I); },
   gesture: pts => gestureShot(pts), target: (px, py) => placeTarget(px, py), trace: () => G.lastSwing, flagScreen: () => { if (!world.flag) return null; const v = world.flag.position.clone(); v.y += 1.2; v.project(cam); return v.z > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   teleport: (x, y) => { G.st.ball = [x, y]; placeBall(x, y); address(); },

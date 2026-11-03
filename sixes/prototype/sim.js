@@ -189,7 +189,7 @@
   }
 
   // v16 bats: deterministic feel modifiers. pickup scales swing duration (lighter = quicker), sweet scales sweet-spot sigma, power scales bat speed.
-  function batKit(C) { const B = (C.bats || {})[C.batId], R = C.batRef;
+  function batKitBase(C) { const B = (C.bats || {})[C.batId], R = C.batRef;
     if (!B || !R) return { id: 'std', sweet: 1, pickup: 1, power: 1, cor: 1, sweetDz: 0, edgeExtra: 0, edgeV: 1, vbat: 1, M: 0.87, e: 0.51, mb: 0.16, rS: 0.62 };
     const I = B.mass * B.balance * B.balance, I0 = R.mass * R.balance * R.balance, d = R.strikeFromHands, mb = R.ballMass;
     const vbat = Math.pow(I / I0, -0.12) /* bat speed vs MOI is weak (~I^-0.1…-0.15) */, M = I / (d * d), M0 = I0 / (d * d);
@@ -197,6 +197,10 @@
     return { id: C.batId, mass: B.mass, sweet: B.sweetSize, pickup: +Math.sqrt(I / I0).toFixed(4), power: +transfer.toFixed(4), cor: B.cor / R.cor,
       sweetDz: (B.sweetPos - R.sweetPos) * 0.9, edgeExtra: (B.edgeMm - R.edgeMm) * 0.0022, edgeV: B.edgeMm / R.edgeMm,
       vbat: +vbat.toFixed(4), M: +M.toFixed(4), e: B.cor, mb, rS: d, M0: +M0.toFixed(4), e0: R.cor }; }
+  // equipment upgrades (core/mm-studios-rewards.js, REWARDS.md): C.batMods = { power, sweet, pickup } as fractions (0.01 a step, 0.05 at
+  // most): exit speed, a bigger middle, a quicker swing. Set by the game and the replay from the record's equip; none = the bat as before
+  function batKit(C) { const k = batKitBase(C), m = C.batMods; if (!m) return k; const f = v => Math.max(0, Math.min(0.05, +v || 0)), p = f(m.power), w = f(m.sweet), u = f(m.pickup);
+    if (p) { k.vbat *= 1 + p; k.power *= 1 + p; } if (w) k.sweet *= 1 + w; if (u) k.pickup /= 1 + u; return k; }
   // v19 tier assist (deterministic). level 0 = pure physics, 1 = full help. Lab/override: C.assistLevel; else tier of the bowler; else default.
   function assistOf(C, bowler) { const A = C.assist || {}; let L = C.assistLevel;
     if (L == null) { let t = null; for (const k in (C.tiers || {})) if (C.tiers[k].bowlers.includes(bowler)) t = k; const F = A.floor || A.tier; L = t && F && F[t] != null ? F[t] : (A.default ?? 0.5); }

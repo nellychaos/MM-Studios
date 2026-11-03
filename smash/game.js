@@ -470,6 +470,9 @@
     G.guided = o.mode === 'guided'; if (!G.guided) TUT.stop();
     G.practice = o.mode === 'practice' || (G.guided && !!o.practice);
     G.inputs = []; if (ranked()) { G.slow = false; G.demo = false; G.debug = false; }
+    // the racquet's upgrades (core/mm-studios-rewards.js, REWARDS.md): in practice, drills, the tour and events always; in a ranked daily once the
+    // server keeps the inventory (else the base racquet). The record carries them as equip, and the server replay plays the same mods
+    { const RW = window.MMStudiosRewards, R = RW && RW.shared(), it = RW && RW.equipOf('smash', 'racquet', G.sel.racquet); G.load = R && it && !G.guided ? R.loadout('smash', 'racquet', { id: it.id, ranked: ranked() }) : null; }
     G.drillId = G.practice && C.drills[G.cur.drill] ? G.cur.drill : null; G.drill = { n: 0, ok: 0, results: [] }; G.drillDone = false;
     if (G.drillId) { COACH.begin(G.drillId, true, performance.now()); announce(`${drillName(G.drillId)}. ${coachWords()} ${G.touch ? 'Tap' : 'Press Space'} to start.`); } else COACH.end();
     const CH = G.cur.daily || G.cur.event; // a daily or a weekly event: its own seeds and first server, the same for every player (api/_lib/replay/smash.js)
@@ -487,7 +490,8 @@
     const M = G.match;
     const setup = { seed: (G.baseSeed + G.pointNo * 7919) >>> 0, opp: G.practice ? 'machine' : G.cur.opp, surface: G.cur.surface, racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, drill: G.drillId || undefined,
       guides: G.cur.mode === 'daily' ? G.cur.daily.helper || DAILY_HELPER : G.sel.guides || undefined,
-      server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : G.drill.n % 2 ? 'ad' : 'deuce' };
+      server: M ? (Sc.serverOf(M) === 0 ? 'H' : 'O') : 'O', side: M ? Sc.sideOf(M) : G.drill.n % 2 ? 'ad' : 'deuce',
+      ...(G.load && Object.keys(G.load.mods).length ? { mods: G.load.mods } : {}) }; // the racquet's upgrades (startMatch)
     if (G.drillId) COACH.newBall();
     if (G.guided) TUT.pointSetup(setup); // the step picks the feed, the opponent and who serves, at the Coach helper
     G.S = Sim.create(G.guided ? TUT.cfg : C, setup); G.trail = []; G.path = null; G.pathKey = null; G.scored = false; G.nextAt = 0; G.queue = [];
@@ -622,6 +626,7 @@
       kit: { racquet: G.sel.racquet, strings: G.sel.strings, tension: +G.sel.tension, guides: G.cur.mode === 'daily' ? G.cur.daily.helper || DAILY_HELPER : G.sel.guides || C.tiers[C.opponents[G.cur.opp].tier].guides }, // the ids the server replay uses (names can change)
       ...(G.cur.mode === 'daily' && G.cur.daily.first ? { firstDaily: true } : {}), // Coach because the guided match is not done yet (the result says so)
       ...(G.cur.event ? { event: G.cur.event.week } : {}), // a weekly event attempt: its week (the replay uses the week's event)
+      ...(G.load ? { equip: G.load.equip } : {}), // the racquet and its upgrade steps (REWARDS.md): the server checks them and replays with them
       stats: { winners: st.H.winners, errors: st.H.errors, aces: st.H.aces, df: st.H.df } };
   }
   // the match is over: save a ranked daily with its input log, then show the result card

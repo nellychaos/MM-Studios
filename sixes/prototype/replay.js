@@ -20,6 +20,7 @@ function replayInnings(day, rec, inputs, opts = {}) {
   // its own copy every call: Sim.applyVenue returns the shared config for an unknown ground, and the replay sets bat, assist and field on it
   const venue = VENUE_OF[day.ground] || day.ground, C = JSON.parse(JSON.stringify(Sim.applyVenue(C0, venue)));
   if (rec && rec.bat && C.bats && C.bats[rec.bat]) C.batId = rec.bat;
+  if (opts.batMods && Object.keys(opts.batMods).length) C.batMods = opts.batMods; // the bat's upgrade steps (sim.js batKit), from the record's equip
   const tier = HELPERS[(rec && rec.helper) || 'Hints'] || 'intermediate', level = C.assist.tier[tier] ?? null;
   const attack = day.attack && day.attack.length ? day.attack : C.tiers[tier].bowlers, R = C.rules || { balls: 12, wickets: 3 };
   const maxBalls = (day.rules && day.rules.balls) || C.ballsPerInnings || 12, maxWkts = (day.rules && day.rules.wickets) || C.wickets || 3;

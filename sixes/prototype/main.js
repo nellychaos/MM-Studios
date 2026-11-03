@@ -331,7 +331,7 @@
   G.dailyRecord = res => { const T = G.dailyCur, at = G.attack || [], nm = id => (window.__bowlerPun ? window.__bowlerPun(id, venue) : C.bowlers[id].name), ground = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }[venue] || venue, lab = { kolkata: 'Kolkata', nw8: 'London NW8', mcg: 'Melbourne' }[ground] || venue; // registry ground keys (venue3d) vs the config's ground keys
     // one entry per ball from G.ballLog (the display string cannot hold a 10 or the runs of a run-out): runs, 'W', or 'W<n>' for a wicket after n completed runs
     const log = G.ballLog && G.ballLog.length === G.ball ? G.ballLog.map(b => (b.out ? (b.runs ? 'W' + b.runs : 'W') : b.runs)) : String(res.log).split('').map(b => (b === 'W' ? 'W' : b === '\u00B7' ? 0 : +b));
-    return { key: T.key, no: T.no, runs: res.runs, wkts: res.wkts, balls: log.length, ground, venueLabel: lab, bowlerName: at.map(nm).join(' and '), bat: C.batId, helper: G.helper, log, ...(res.abandoned ? { abandoned: true } : {}) }; };
+    return { key: T.key, no: T.no, runs: res.runs, wkts: res.wkts, balls: log.length, ground, venueLabel: lab, bowlerName: at.map(nm).join(' and '), bat: C.batId, helper: G.helper, log, ...(res.abandoned ? { abandoned: true } : {}), ...(G.load ? { equip: G.load.equip } : {}) }; };
   function progress() { if (G.ranked && !G.attract && window.__scoutMenu && window.__scoutMenu.store) window.__scoutMenu.store.progress(G.dailyRecord({ runs: G.runs, wkts: G.wkts, log: G.log })); }
 
   // ---------- demo bot ----------
@@ -727,6 +727,10 @@
     if (window.__sixesProg && G.mode !== 'guided') window.__sixesProg.begin({ venue: payload.venue || venue, stop: payload.stop || null, mode: G.mode }); /* the progression tracker (src/progress.js): facts after each ball, checks at the end */ G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
     G.rankedDone = false; G.rankedBalls = 0; G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
     if (G.ranked) { G.slow = false; G.assist = false; G.debug = false; demo = false; } // a ranked daily: no slow motion, no demo bot, no debug panel
+    // the bat's upgrades (core/mm-studios-rewards.js, REWARDS.md): in practice, the series and events always; in a ranked daily once the server keeps the
+    // inventory (else the base bat). sim.js batKit reads C.batMods; the record carries them as equip, and the server replay plays the same mods
+    { const RW = window.MMStudiosRewards, R = RW && RW.shared(), it = RW && RW.equipOf('sixes', 'bat', C.batId); G.load = R && it && G.mode !== 'guided' ? R.loadout('sixes', 'bat', { id: it.id, ranked: !!G.ranked }) : null;
+      C.batMods = G.load && Object.keys(G.load.mods).length ? G.load.mods : null; }
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');
     if (G.netsUI && C.nets && payload.drill !== undefined) { const ns = G.netsUI.state; if (payload.drill) { ns.mode = 'drill'; ns.drill = payload.drill; } else ns.mode = 'random'; } // the practice menu picks the drill
     if (G.netsUI) G.netsUI.show(!!C.nets && G.mode !== 'guided');

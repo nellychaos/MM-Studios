@@ -30,7 +30,7 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
 
   // ---- the migration: 005 on top of 001-004 ----
   const mig = (await db.query('select id from schema_migrations order by id')).map(r => r.id);
-  ok(mig.join() === '001_init,002_open_clubs,003_social,004_reports,005_rivals', 'migrations in order: ' + mig.join(', '));
+  ok(mig.join() === '001_init,002_open_clubs,003_social,004_reports,005_rivals,006_rewards', 'migrations in order: ' + mig.join(', '));
   const cols = (await db.query(`select table_name, column_name, is_nullable from information_schema.columns where (table_name = 'challenges' and column_name in ('attempt_id', 'round_id')) or (table_name = 'challenge_players' and column_name = 'round_id') order by 1, 2`));
   ok(cols.map(c => `${c.table_name}.${c.column_name}:${c.is_nullable}`).join() === 'challenge_players.round_id:YES,challenges.attempt_id:YES,challenges.round_id:YES', '005 adds round_id columns and lets a challenge have no ranked attempt');
   ok(await db.query(`insert into challenges (code, game, day, player_id) values ('ZZZZZZZ', 'smash', $1, (select id from players limit 1))`, [T]).then(() => false, e => e.code === '23514' || e.code === '23502'), 'a challenge needs exactly one target (the check constraint)');

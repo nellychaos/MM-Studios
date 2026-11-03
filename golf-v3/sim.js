@@ -59,7 +59,9 @@
         iron: { kind: 'cavity', body: '#D9AE45', face: '#E2BC5C', accent: '#5A3A10', metal: 1, rough: .14 }, wedge: { kind: 'wedge', body: '#CFA23C', face: '#DDB656', accent: '#5A3A10', metal: 1, rough: .18 },
         putter: { kind: 'mallet', body: '#D4A93A', face: '#E8C66A', accent: '#2A1A08', metal: 1, rough: .14 }, shaft: { color: '#E9D9A8', metal: .9, rough: .2 }, grip: '#2A1E10', longIron: 'hybrid' } } };
   const setOf = id => SETS[id] ? id : 'starter';
-  function modsFor(id) { const m = SETS[setOf(id)].mods, o = {}; for (const k in MOD_BOUNDS) { const [lo, hi] = MOD_BOUNDS[k]; o[k] = Math.max(lo, Math.min(hi, +m[k] || 0)); } return o; }
+  // up: the set's upgrade steps as fractions (core/mm-studios-rewards.js, REWARDS.md: { dist, forg }), logged on every stroke with the set; added
+  // to the set's mods, inside the same bounds. No up = the set exactly as before
+  function modsFor(id, up) { const m = SETS[setOf(id)].mods, o = {}; for (const k in MOD_BOUNDS) { const [lo, hi] = MOD_BOUNDS[k]; o[k] = Math.max(lo, Math.min(hi, (+m[k] || 0) + (up ? Math.max(0, Math.min(.05, +up[k] || 0)) : 0))); } return o; }
   // flight model: drag and lift from spin ratio S = r w / v (fitted to the table, see CLUBS.md)
   const AK = .01909, RBALL = .02134, AP = [.2161, .189, 3.0478, 6.4726, .0907, .1961];
   const G = 9.81, DT = 1 / 120;
@@ -158,9 +160,9 @@
     const lie = o.lie || hole.surf(ball[0], ball[1]), trace = [], out = { trace, landings: [], club: club.id, lie }; if (o.noPin) out.noPin = true;
     let x = ball[0], y = ball[1], z = hole.h(x, y) + .03;
     if (club.id === 'P') { const mu = greenMu(hole), d0 = p * p * (o.puttMax || 12); out.carry = 0; // push speed = ball speed, so pace is a distance squared
-      const pl = putter(o.strike, o.still || o.calm, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1], modsFor(o.set)); out.launch = pl; const pa = rad(90 - aimDeg - pl.dir);
+      const pl = putter(o.strike, o.still || o.calm, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1], modsFor(o.set, o.up)); out.launch = pl; const pa = rad(90 - aimDeg - pl.dir);
       return roll(hole, x, y, mcos(pa), msin(pa), puttV(d0, mu) * pl.k, out); } // putt power = roll distance on a flat green
-    const L = SURF[lie] || SURF.rough, flush = !!(o.still || o.calm), lk = lieKind(lie, ball), Ln = strike(club, p, sx, sy, lie, o.strike, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1] + sx * 5 + sy * 11, flush, lk, modsFor(o.set)); out.lieKind = lk;
+    const L = SURF[lie] || SURF.rough, flush = !!(o.still || o.calm), lk = lieKind(lie, ball), Ln = strike(club, p, sx, sy, lie, o.strike, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1] + sx * 5 + sy * 11, flush, lk, modsFor(o.set, o.up)); out.lieKind = lk;
     out.launch = Ln;
     let spread = 0; if (!flush) { const acc = (L.acc || 0) + (o.ms && o.ms < 140 ? 2 : 0) + (o.acc || 0) * (o.strike ? .4 : 1); spread = (u01(aimDeg, p, sx * 7 + sy, ball[0] * 3 + ball[1]) * 2 - 1) * acc; }
     const a = rad(aimDeg + Ln.dir + spread), lr = rad(Ln.la), ca = mcos(lr);

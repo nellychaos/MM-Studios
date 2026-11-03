@@ -506,3 +506,45 @@ html[data-mms-contrast='high'] { --mms-ink-3: var(--mms-ink-2); --mms-line: rgba
    bottom, a strip of canvas showed under the tab bar, and nothing below 812 pt painted. A root taller by the top inset gives the full
    screen back (innerHeight 874, verified in the Simulator); the safe areas then pad the Dynamic Island and the home indicator */
 html.mms-app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
+
+/* ---- rewards (core/mm-studios-rewards.js, REWARDS.md): the player level, the kit bag, the kit sheet. One colour per heading; orange
+   stays the one main action (the bag's Open) and the bar of the level; rarity is drawn as tier bars, gold only for Legend ---- */
+.mms-level { display: flex; flex-direction: column; gap: var(--mms-s2); padding: var(--mms-s3) var(--mms-s4); }
+.mms-level__top { display: grid; grid-template-columns: auto 1fr auto; gap: var(--mms-s3); align-items: center; }
+.mms-level__n { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--mms-orange); font: 400 24px/1 var(--mms-font-display); color: var(--mms-cream); font-variant-numeric: tabular-nums; }
+.mms-level__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .mms-level__t b { font: 600 15px/1.2 var(--mms-font-ui); }
+.mms-level__t small { font: 500 12px/1.3 var(--mms-font-ui); color: var(--mms-ink-2); }
+.mms-level__plus { font: 700 15px/1 var(--mms-font-ui); color: var(--mms-gold); font-variant-numeric: tabular-nums; }
+.mms-level__bar { height: 6px; border-radius: 3px; background: rgba(242, 235, 232, 0.14); overflow: hidden; }
+.mms-level__bar i { display: block; height: 100%; background: var(--mms-orange); border-radius: 3px; transition: width var(--mms-med) var(--mms-ease); }
+.mms-level__acts { display: flex; gap: var(--mms-s2); flex-wrap: wrap; } .mms-level__acts .mms-qb { flex: 1 1 160px; }
+.mms-qb--hot { border-color: rgba(245, 197, 99, 0.55); } .mms-qb--hot .mms-icon { color: var(--mms-gold); }
+.mms-rar { display: inline-flex; gap: 6px; align-items: center; font: 600 11px/1 var(--mms-font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mms-ink-2); }
+.mms-rar--legend { color: var(--mms-gold); } .mms-rar--legend .mms-bars i.on { background: var(--mms-gold); }
+.mms-odds { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.mms-odds__r { display: flex; justify-content: space-between; align-items: center; min-height: 32px; border-bottom: 1px solid var(--mms-line); }
+.mms-odds__r b { font: 600 14px/1 var(--mms-font-ui); font-variant-numeric: tabular-nums; }
+.mms-bag { display: flex; flex-direction: column; gap: var(--mms-s4); width: 100%; }
+.mms-bag__cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--mms-s2); }
+.mms-bag__cards:empty { display: none; }
+.mms-bagc { display: flex; flex-direction: column; gap: 8px; min-height: 132px; padding: 12px 10px; border-radius: var(--mms-r-sm); background: var(--mms-paper); color: var(--mms-paper-ink);
+  opacity: 0; transform: translateY(14px) scale(0.92); transition: opacity 220ms var(--mms-ease), transform 320ms var(--mms-ease); }
+.mms-bagc.on { opacity: 1; transform: none; }
+.mms-bagc b { font: 700 15px/1.2 var(--mms-font-ui); display: flex; gap: 6px; align-items: center; } .mms-bagc b .mms-icon { width: 18px; height: 18px; }
+.mms-bagc > span:last-child { font: 500 12px/1.3 var(--mms-font-ui); color: var(--mms-paper-ink-2); }
+.mms-bagc .mms-rar { color: var(--mms-paper-ink-2); } .mms-bagc .mms-bars i { background: rgba(10, 8, 5, 0.18); } .mms-bagc .mms-bars i.on { background: var(--mms-brown); }
+.mms-bagc--legend { box-shadow: inset 0 0 0 2px var(--mms-gold); } .mms-bagc--legend .mms-rar { color: #A86A12; } .mms-bagc--legend .mms-bars i.on { background: #A86A12; }
+.mms-bagc--epic { box-shadow: inset 0 0 0 2px var(--mms-espresso); }
+@media (max-width: 380px) { .mms-bag__cards { grid-template-columns: 1fr; } .mms-bagc { min-height: 0; } }
+.mms-kitc { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--mms-r-sm); background: var(--mms-plate-2); border: 1px solid var(--mms-line); }
+.mms-kitc--locked { opacity: 0.82; }
+.mms-kitc__hd { display: flex; gap: var(--mms-s3); align-items: center; justify-content: space-between; }
+.mms-kitc__hd .mms-qb { min-height: 44px; flex: none; }
+.mms-kitc__t { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .mms-kitc__t b { font: 600 15px/1.25 var(--mms-font-ui); }
+.mms-kitc__t small { font: 500 12px/1.3 var(--mms-font-ui); color: var(--mms-ink-2); }
+.mms-up { display: grid; grid-template-columns: 1fr auto auto; gap: var(--mms-s3); align-items: center; border-top: 1px solid var(--mms-line); padding-top: 8px; }
+.mms-up__t { display: flex; flex-direction: column; gap: 2px; } .mms-up__t b { font: 600 13px/1.2 var(--mms-font-ui); } .mms-up__t small { font: 500 12px/1.3 var(--mms-font-ui); color: var(--mms-ink-2); }
+.mms-up__pips { display: inline-flex; gap: 3px; } .mms-up__pips i { width: 10px; height: 10px; border-radius: 2px; background: rgba(242, 235, 232, 0.18); } .mms-up__pips i.on { background: var(--mms-cream); }
+.mms-up .mms-qb { min-height: 44px; padding: 0 10px; font-size: 13px; }
+[aria-disabled='true'].mms-qb { opacity: 0.55; }
+html[data-mms-motion='reduce'] .mms-bagc, html[data-mms-motion='reduce'] .mms-level__bar i { transition: none; }
