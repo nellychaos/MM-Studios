@@ -176,12 +176,12 @@ function preview() { for (const m of prevG.children) if (m !== prevDot) m.geomet
   prevDot.position.set(T[0], .04, T[1]); prevG.add(prevDot); $('types').dataset.auto = A.type === 'auto' ? (L <= near && T[1] <= -.5 ? 'carry' : T[1] > -.5 ? 'driven' : L > 32 ? 'lofted' : 'ground') : ''; }
 const tapOk = e => !e.target.closest || !e.target.closest('button,.card,#review,#types,#peek');
 addEventListener('pointerdown', e => { if (ST.phase !== 'live' || document.querySelector('.card.on') || D.on || !tapOk(e)) return; const p = onPitch(e); if (!p) return; peek(false);
-  ST.clock = Math.round(ST.clock * 10) / 10; pose(ST.T0 + ST.clock, 0); ST.phase = 'draw'; CAM.to = { pos: cam.position.clone(), tgt: CAM.look.clone() }; /* the view holds still while he aims, so the pull reads true on the grass */ D.on = true; D.id = e.pointerId; D.pts = [p]; D.sx = [[e.clientX, e.clientY]]; D.t0 = e.timeStamp; tip('');
+  ST.aimAt = 0; ST.phase = 'draw'; CAM.to = { pos: cam.position.clone(), tgt: CAM.look.clone() }; /* the view holds still while he aims, so the pull reads true on the grass */ D.on = true; D.id = e.pointerId; D.pts = [p]; D.sx = [[e.clientX, e.clientY]]; D.t0 = e.timeStamp; tip('');
   const k = $('knob'); k.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; k.classList.add('on'); e.preventDefault(); }, { passive: false });
 addEventListener('pointermove', e => { if (!D.on || e.pointerId !== D.id) return; const p = onPitch(e); if (!p) return; D.pts.push(p); D.sx.push([e.clientX, e.clientY]); if (D.pts.length > 200) { D.pts.splice(1, 1); D.sx.splice(1, 1); }
   $('knob').style.transform = `translate(${e.clientX}px,${e.clientY}px)`; preview(); }, { passive: true });
 const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; $('knob').classList.remove('on'); if (e.type === 'pointerup') D.sx.push([e.clientX, e.clientY]); const A = e.type === 'pointerup' ? aimNow() : null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear();
-  if (A) submit({ aim: A, t: ST.clock }); else { ST.phase = 'live'; } };
+  if (A) submit({ aim: A, t: Math.round(ST.clock * 10) / 10 }); else { ST.phase = 'live'; } };
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up);
 addEventListener('blur', () => { if (D.on) { D.on = false; $('knob').classList.remove('on'); prevG.clear(); ST.phase = 'live'; } });
 document.querySelectorAll('#types button').forEach(b => b.addEventListener('click', () => { AIMT.type = b.dataset.t; document.querySelectorAll('#types button').forEach(x => x.classList.toggle('on', x === b)); }));
@@ -290,10 +290,16 @@ $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navi
 /* the opening scan: the camera pulls out over the carrier, his mates and the threats while the clock runs slow, then it settles on the action at full speed */
 const SCAN = 1.3; let followT = 0;
 function camLive(dt) { followT -= dt; if (followT > 0) return; followT = .3; if (ST.peek || ST.scan < SCAN) frameCam(false, null, { wide: true }); else frameCam(false); }
-function live(dt) { if (ST.phase !== 'live' || ST.mode === 'big' && !ST.peek) { if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
-  const was = ST.scan; ST.scan += dt; const rate = ST.scan < SCAN ? .3 : ST.scan < SCAN + .7 ? .3 + .7 * (ST.scan - SCAN) / .7 : 1; if (was < SCAN && ST.scan >= SCAN && !ST.peek) frameCam(false);
-  camLive(dt); dt *= rate; if (ST.mode === 'big') return; ST.clock += dt; const T = ST.T0 + ST.clock;
-  if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; } pose(T, dt); }
+/* the clock: slow while he takes it in (the scan), slow again for a decision window once he starts to pull (AIMW s), then back to full speed while he holds;
+   the replay only needs the moment he let go, so the rate is a feel and the record stays deterministic */
+const AIMW = 2.4, RAMP = .6, AIMRATE = .35;
+function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && !aiming) || ST.mode === 'big' && !ST.peek) { if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
+  let rate; if (aiming) { ST.aimAt += dt; rate = ST.aimAt < AIMW ? AIMRATE : ST.aimAt < AIMW + RAMP ? AIMRATE + (1 - AIMRATE) * (ST.aimAt - AIMW) / RAMP : 1; }
+  else { const was = ST.scan; ST.scan += dt; rate = ST.scan < SCAN ? .3 : ST.scan < SCAN + .7 ? .3 + .7 * (ST.scan - SCAN) / .7 : 1; if (was < SCAN && ST.scan >= SCAN && !ST.peek) frameCam(false); camLive(dt); }
+  dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; const T = ST.T0 + ST.clock;
+  if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { if (D.on) { D.on = false; $('knob').classList.remove('on'); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); }
+    ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; }
+  pose(T, dt); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } }
 // ---- big moments: a real situation, what would you do, then the real choice, the best found and how everyone else played it ----
 const BIG = { list: KickBig.samples(), local: false };
 fetch('data/local/bigmoments.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.moments && j.moments.length) { BIG.list = j.moments.concat(BIG.list); BIG.local = true; BIG.attr = j.attribution; } }).catch(() => { /* no local data: the illustrative moments only */ });
@@ -323,7 +329,7 @@ const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoo
   CAM.still = !CAM.to || (cam.position.equals(CAM.to.pos) && CAM.look.equals(CAM.to.tgt));
   live(dt); for (const p of [ST.keeper, ...ST.att, ...ST.def]) if (p) p.mx.update(dt); tick(now, dt);
   ring.visible = ST.phase === 'live' || ST.phase === 'draw'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
-  if (ST.phase === 'live' && ST.closeAt != null) { const left = ST.closeAt - ST.T0 - ST.clock; $('press').style.width = Math.max(0, Math.min(100, left / 4 * 100)) + '%'; $('pressW').style.opacity = 1; } else $('pressW').style.opacity = 0;
+  if ((ST.phase === 'live' || ST.phase === 'draw') && ST.closeAt != null) { const left = ST.closeAt - ST.T0 - ST.clock; $('press').style.width = Math.max(0, Math.min(100, left / 4 * 100)) + '%'; $('pressW').style.opacity = 1; } else $('pressW').style.opacity = 0;
   for (const t of tags) { pv.copy(t.p).project(cam); const hw = (t.w = t.w || t.el.offsetWidth || 120) / 2 + 6; t.el.style.transform = `translate(${Math.max(hw, Math.min(innerWidth - hw, (pv.x * .5 + .5) * innerWidth))}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-130%)`; }
   aware(now); R3.render(scene, cam); });
 resize();
