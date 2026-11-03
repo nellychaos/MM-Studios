@@ -8,7 +8,8 @@ const LV = window.GolfRules.LEVELS, LV_NOTE = { beginner: ['Every aid. Draws a n
 const COURSES = [
   { id: 'scout', name: 'Longwater', sub: 'Autumn parkland', col: ['#D27434', '#6C9446'] },
   { id: 'saltmarsh', name: 'Saltmarsh', sub: 'Coastal links', col: ['#6E9BB0', '#B3A766'] },
-  { id: 'heron', name: 'Heron Pines', sub: 'Heathland', col: ['#9C5BA8', '#5E7A3A'] }];
+  { id: 'heron', name: 'Heron Pines', sub: 'Heathland', col: ['#9C5BA8', '#5E7A3A'] },
+  { id: 'alpine', name: 'Arvenwald Golf Club', sub: 'Alpine valley', col: ['#3E5FC8', '#6FA04A'] }];
 const RAR = { common: '#B9BEC6', rare: '#5FA8FF', epic: '#B57CFF', legendary: '#F4C04A' };
 // personal bests (core/mm-studios-bests.js): one best per hole and pin, keyed to the hole's layout (its holes.js spec without the name
 // and note, plus the green version), so a redesigned hole starts fresh and a renamed one keeps its best. Range bests are kept apart.

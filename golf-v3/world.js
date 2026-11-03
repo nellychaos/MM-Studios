@@ -153,6 +153,7 @@ void main(){ vec3 q = position + vec3(sin(uTime * .3 + aP) * 1.5 + uTime * .4, s
   MOODS.desert = { zen: '#2F6CC4', mid: '#79A9DC', hor: '#F0DCC0', haze: '#E8D2B2', lit: '#FFF8EC', shade: '#C9B49A', cover: .08, cirrus: .9, shaft: .5, near: 240, far: 1600, cs: .06 };
   MOODS.coastal = { zen: '#2462BC', mid: '#6CA2DC', hor: '#C4DCEC', haze: '#C9DAE6', lit: '#FFFFFF', shade: '#94A8BC', cover: .4, cirrus: .5, shaft: .6, near: 260, far: 1700, cs: .2 };
   MOODS.links = { zen: '#3A6EB4', mid: '#86AAD0', hor: '#D6DEE2', haze: '#D2DADC', lit: '#FFFFFF', shade: '#8E9CA8', cover: .55, cirrus: .4, shaft: .8, near: 200, far: 1300, cs: .26 };
+  MOODS.mountain = { zen: '#1E5AC6', mid: '#5E9AE6', hor: '#CFE3F2', haze: '#D3E3EE', lit: '#FFFFFF', shade: '#98AECA', cover: .3, cirrus: .8, shaft: .45, near: 280, far: 1900, cs: .2 };   // v6 alpine: crisp, deep blue, a long clear view
   MOODS.heath = { zen: '#3B74C2', mid: '#8AB2DC', hor: '#EADFCB', haze: '#E2D9C6', lit: '#FFF6E6', shade: '#B9AEA2', cover: .3, cirrus: .8, shaft: .7, near: 150, far: 1000, cs: .12 };
   const HM = { lakeside: 'alpine', gap: 'dramatic', dunes: 'hazy', dogleg: 'hazy', narrows: 'dramatic', ridge: 'alpine', longwater: 'hazy', creek: 'dramatic', home: 'alpine' };
   world.setMood = id => { const MK = HM[id] || (THEMES[id] && THEMES[id].mood) || 'alpine', md = MOODS[MK], mid = sky.time === 'midday' || !sky.time, cv = Math.max(WE.cover || 0, md.cover);
@@ -211,6 +212,7 @@ function* holeGround(world, H, opts = {}) {
   else if (THEMES[TK].back === 'cliffs') { const cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2, ang = Math.atan2(H.cup[0] - cx, H.cup[1] - cy);
     cliff = { cx, cy, ang, zc: H.h(H.cup[0], H.cup[1]), D0: Math.max(Math.hypot(H.cup[0] - cx, H.cup[1] - cy) + 45, Math.min((X1 - X0) / 2 / Math.max(.01, Math.abs(Math.sin(ang))), (Y1 - Y0) / 2 / Math.max(.01, Math.abs(Math.cos(ang)))) + 8) }; }
   const CL = cliff, rockC = C(desat(CL && CL.beach ? '#D8CBA2' : '#7A7264'));
+  const ROCK = TG.rock ? TG.rock.map(q => C(desat(q))) : null, SNOW = ROCK ? H.hExact((X0 + X1) / 2, (Y0 + Y1) / 2) + 150 : 0, SNOWC = C('#F2F5F8');
   const OFF = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-.8, -.8], [.8, .8], [-.8, .8], [.8, -.8]], tc = new THREE.Color();
   function* gridMesh(x0, y0, x1, y1, step, zOff, cut, edgeZ) {
     const nx = Math.round((x1 - x0) / step), ny = Math.round((y1 - y0) / step), pos = new Float32Array((nx + 1) * (ny + 1) * 3), col = new Float32Array(pos.length), sw = new Float32Array((nx + 1) * (ny + 1) * 4), sx = new Float32Array((nx + 1) * (ny + 1) * 2), idx = [], c = new THREE.Color();
@@ -219,7 +221,12 @@ function* holeGround(world, H, opts = {}) {
       if (inb) { c.setRGB(0, 0, 0); let water = 0, path = 0; const r = Math.min(1.3, Math.max(step, 1.75) * .65); // the same blend footprint at every step, so the green patch looks like the 1.75 m mesh
         for (const [ox, oy] of OFF) { const sf = colorAt(x + ox * r, y + oy * r, tc); c.r += tc.r / 9; c.g += tc.g / 9; c.b += tc.b / 9; const w = WK[sf] || WK.rough; for (let q = 0; q < 4; q++) sw[v * 4 + q] += w[q] / 9; if (sf === 'water') water++; if (sf === 'path') path++; }
         const cs = H.surf(x, y); let wet = cs !== 'water' && water ? Math.min(1, water / 3) : 0; if (cs !== 'water' && !water && step < 3) { let n = 0; for (const [ox, oy] of [[2.8, 0], [-2.8, 0], [0, 2.8], [0, -2.8], [2, 2], [-2, -2]]) if (H.surf(x + ox, y + oy) === 'water') n++; wet = n / 6 * .4; } sx[v * 2] = wet; sx[v * 2 + 1] = path / 9; }
-      else { const kk = .5 + .5 * Math.sin(x * .013 + Math.sin(y * .007) * 2.3) * Math.sin(y * .011 - x * .004); c.copy(COL.rough[0]).lerp(COL.rough[1], kk).multiplyScalar(.9 + .06 * Math.sin(x * .031 + y * .023)); sw[v * 4 + 3] = 1; } /* v4-art3: soft noise drifts, no checker */ if (drop) c.copy(rockC); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; } }
+      else { const kk = .5 + .5 * Math.sin(x * .013 + Math.sin(y * .007) * 2.3) * Math.sin(y * .011 - x * .004); c.copy(COL.rough[0]).lerp(COL.rough[1], kk).multiplyScalar(.9 + .06 * Math.sin(x * .031 + y * .023)); sw[v * 4 + 3] = 1; } /* v4-art3: soft noise drifts, no checker */ if (drop) c.copy(rockC);
+      if (ROCK && inb) { const n = .5 + .5 * Math.sin(x * .19 + Math.sin(y * .07) * 2.1) * Math.sin(y * .23 - x * .05), tz = Math.hypot(x - H.tee[0], y - H.tee[1]); // v6: scree and bare patches in the pasture, more round the tee
+        const cs0 = H.surf(x, y); if (cs0 === 'rough' || cs0 === 'semi') c.lerp(ROCK[0], Math.max(0, n - (tz < 30 ? .45 : .62)) * (tz < 30 ? 1.1 : .9)); }
+      if (ROCK) { const hf = inb ? H.h : H.hExact, e = inb ? 1 : step / 2, sl = Math.hypot(hf(x + e, y) - hf(x - e, y), hf(x, y + e) - hf(x, y - e)) / (2 * e), t = Math.max(0, Math.min(1, (sl - .5) / .45)), sf = inb ? H.surf(x, y) : 'rough';   // v6: granite on steep ground, snow up high
+        if (t > 0 && sf !== 'green' && sf !== 'fringe' && sf !== 'water') { c.lerp(ROCK[0].clone().lerp(ROCK[1], .5 + .5 * Math.sin(x * .21 + y * .17)), t * .9); if (inb) sw[v * 4 + 3] *= 1 - t * .7; }
+        if (!inb && z > SNOW) c.lerp(SNOWC, Math.min(1, (z - SNOW) / 45) * (.7 + .3 * Math.sin(x * .05) * Math.sin(y * .043))); } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; } }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + .5) * step, y = y0 + (j + .5) * step; if (cut && x > cut[0] && x < cut[1] && y > cut[2] && y < cut[3]) continue;
       const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, b, d, b, e, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sw, 4)); g.setAttribute('aX', new THREE.BufferAttribute(sx, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
@@ -399,7 +406,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   const scv = document.createElement('canvas'); scv.width = scv.height = 64; { const x = scv.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, `rgba(0,0,0,${world.shadows ? .4 : .55})`); g.addColorStop(.55, `rgba(0,0,0,${world.shadows ? .12 : .3})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
   const shG = new THREE.PlaneGeometry(1, 1); shG.rotateX(-Math.PI / 2); const shadows = new THREE.InstancedMesh(shG, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(scv), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), N);
   shadows.frustumCulled = false; shadows.renderOrder = .5; shadows.name = 'tree-shadows'; G.add(shadows);
-  const tCol = trees.map((t, i0) => { const i = t[6] != null ? t[6] * 7 + 1000 : i0, base = kind[i] === 0 ? new THREE.Color().setHSL((TH.pine ? TH.pine[0] : .31) + hsh(i + 7) * .05, TH.pine ? TH.pine[1] : .38, (TH.pine ? TH.pine[2] : .2) + hsh(i + 3) * .07) : new THREE.Color(TH.leaf[Math.floor(hsh(i + 11) * TH.leaf.length)]).multiplyScalar(.9 + hsh(i + 5) * .3); return desat(base.getStyle()).multiplyScalar(.94 + hsh(i0 + 13) * .12); });
+  const tCol = trees.map((t, i0) => { const i = t[6] != null ? t[6] * 7 + 1000 : i0, base = kind[i] === 0 && TH.larch && hsh(i + 17) < TH.larch ? new THREE.Color(TH.leaf[Math.floor(hsh(i + 11) * 2)]).multiplyScalar(.85 + hsh(i + 5) * .25) : kind[i] === 0 ? new THREE.Color().setHSL((TH.pine ? TH.pine[0] : .31) + hsh(i + 7) * .05, TH.pine ? TH.pine[1] : .38, (TH.pine ? TH.pine[2] : .2) + hsh(i + 3) * .07) : new THREE.Color(TH.leaf[Math.floor(hsh(i + 11) * TH.leaf.length)]).multiplyScalar(.9 + hsh(i + 5) * .3); return desat(base.getStyle()).multiplyScalar(.94 + hsh(i0 + 13) * .12); });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), lighter = new THREE.Color(), FOGC = desat(T.fog), sx = -SUN.x / Math.max(.3, SUN.y), sz = -SUN.z / Math.max(.3, SUN.y);
   world.lodTrees = cam => { const cnt = new Array(9).fill(0), fc = [0, 0, 0]; let ns = 0; const cx = cam.position.x, cy = -cam.position.z;
     for (let i = 0; i < N; i++) { const t = trees[i], z = H.h(t[0], t[1]) - .08, d = Math.hypot(t[0] - cx, t[1] - cy), k = kind[i], r = t[2], h = t[3]; Q.setFromAxisAngle(V.set(0, 1, 0), hsh(i + 1) * 6.28);
@@ -494,9 +501,11 @@ const courseOf = H => (H && H.spec && H.spec.course) || 'scout';
 const FARP = { saltmarsh: { amp: 16, freq: 1.6, cols: ['#B3AB7C', '#9E9868', '#8A8A5C', '#6F7A52'], trees: 'gorse', tn: 380, ridge: 0 },
   heath: { amp: 70, freq: 1, cols: ['#5E6A48', '#455A44', '#3C4E42', '#566656'], trees: 'pine', tn: 900, ridge: 1 },
   lake: { amp: 85, freq: 1.1, cols: ['#5E7A42', '#6E7E44', '#8A7A40', '#4E6A40'], trees: 'broad', tn: 900, ridge: 0 },
-  autumn: { amp: 85, freq: 1.1, cols: ['#7A7A40', '#8C6A38', '#5E7444', '#9A7E3E'], trees: 'broad', tn: 900, ridge: 0 } };   // swing-art: Longwater's wooded hills in autumn: ochre, russet and late green
+  autumn: { amp: 85, freq: 1.1, cols: ['#7A7A40', '#8C6A38', '#5E7444', '#9A7E3E'], trees: 'broad', tn: 900, ridge: 0 },   // swing-art: Longwater's wooded hills in autumn: ochre, russet and late green
+  // v6 alpine: the ring starts high (the course's mountain walls reach about 220 m) and climbs to snow peaks
+  alpine: { amp: 240, freq: 1.3, cols: ['#5E6E50', '#6E7468', '#82847E', '#6A6C66'], trees: 'pine', tn: 600, ridge: 0, lift: 180, snow: 330 } };
 function farWorld(world, H, G, TK, B, COL) {
-  const FP = FARP[TK === 'saltmarsh' ? 'saltmarsh' : TK === 'heath' ? 'heath' : courseOf(H) === 'scout' && !THEMES[TK].ground ? 'autumn' : 'lake'], T = THEMES[TK], LOW = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
+  const FP = FARP[TK === 'saltmarsh' ? 'saltmarsh' : TK === 'heath' ? 'heath' : TK === 'alpine' ? 'alpine' : courseOf(H) === 'scout' && !THEMES[TK].ground ? 'autumn' : 'lake'], T = THEMES[TK], LOW = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
   const cx = (B[0] + B[1]) / 2, cy = (B[2] + B[3]) / 2, half = Math.max(B[1] - B[0], B[3] - B[2]) / 2, R0 = half + 520, R1 = 3200, NA = LOW ? 64 : 96, NR = 14;
   const CL = world.cliff, seaC = CL && (T.back === 'sea' || T.back === 'cliffs') ? Math.PI / 2 - CL.ang : null;
   const n1 = (x, y) => Math.sin(x * 1.7 + Math.sin(y * 1.3) * 1.5) * Math.sin(y * 1.1 - x * .6) * .5 + .5;
@@ -506,11 +515,11 @@ function farWorld(world, H, G, TK, B, COL) {
     if (FP.ridge) { const band = Math.floor(u * 4); h = h * .6 + .4 * (band / 4) + .15 * n1(th * 9 + band * 3, band); }
     let z = -6 + Math.min(1, u * 6) * FP.amp * (.35 + h) * (1 + u * 1.2);
     if (seaC != null) { let d = Math.abs(((th - seaC + Math.PI * 3) % (Math.PI * 2)) - Math.PI); z = d < 1.15 ? -60 : d < 1.6 ? z * (d - 1.15) / .45 - 6 * (1.6 - d) / .45 : z; }
-    return baseZ + z; };
+    return baseZ + z + (FP.lift || 0) * Math.min(1, u * 3 + .55); };
   for (let j = 0; j <= NR; j++) { const u = Math.pow(j / NR, 1.6), r = R0 - 60 + (R1 - R0 + 60) * u;
     for (let i = 0; i <= NA; i++) { const th = i / NA * Math.PI * 2, x = cx + Math.cos(th) * r, y = cy + Math.sin(th) * r, z = Z(r, th); pos.push(x, z, -y);
       const k = fb(x / 300, y / 300), cc = FP.cols[Math.floor(k * 3.99)]; c.set(cc).lerp(C(FP.cols[(Math.floor(k * 3.99) + 1) % 4]), (k * 4) % 1 * .6);
-      c.lerp(rough, Math.max(0, 1 - (r - R0 + 60) / 260)); if (z < baseZ - 20) c.set('#7FA0AA'); col.push(c.r, c.g, c.b); } }
+      c.lerp(rough, Math.max(0, 1 - (r - R0 + 60) / 260)); if (z < baseZ - 20 && !FP.lift) c.set('#7FA0AA'); if (FP.snow) c.lerp(C('#F2F5F8'), Math.max(0, Math.min(1, (z - baseZ - FP.snow) / 70)) * (.75 + .25 * fb(x / 90, y / 90))); col.push(c.r, c.g, c.b); } }
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + 1, d = a + NA + 1, e = d + 1; if (seaC != null) { const th = (i + .5) / NA * Math.PI * 2, dd = Math.abs(((th - seaC + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (dd < 1.1) continue; } idx.push(a, d, b, b, d, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const SU = world.SU, m = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false }); const AU = { uHz: { value: SU ? SU.uHaze.value : C('#D8E0E8') }, uR: { value: new THREE.Vector2(R0 * .8, R1 * .95) } };
@@ -587,9 +596,10 @@ const SPECIES = { gull: { n: 14, size: .55, col: ['#F2F2EE', '#E4E6E6', '#C9CDD0
   pigeon: { n: 10, size: .42, col: ['#8C8E98', '#9A9AA4', '#7E808A'], wing: '#5E606A', hz: [10, 22], sp: 8, flap: 8 },
   finch: { n: 16, size: .2, col: ['#8A6A4A', '#B48A50', '#6E5A44'], wing: '#4A3A2A', hz: [5, 12], sp: 7, flap: 14 },
   rook: { n: 16, size: .45, col: ['#1A1A1E', '#24242A', '#141418'], wing: '#0E0E12', hz: [16, 34], sp: 7, flap: 6 },
-  song: { n: 12, size: .22, col: ['#3A3630', '#4A4438', '#2E2A26'], wing: '#1E1A16', hz: [8, 18], sp: 7, flap: 12 } };
+  song: { n: 12, size: .22, col: ['#3A3630', '#4A4438', '#2E2A26'], wing: '#1E1A16', hz: [8, 18], sp: 7, flap: 12 },
+  chough: { n: 12, size: .42, col: ['#141416', '#1C1C20', '#101012'], wing: '#0A0A0C', hz: [22, 48], sp: 9, flap: 5 } };   // v6 alpine: choughs wheel high over the crags
 function makeFlock(world, H, G) {
-  const tk = themeKey(H), list = tk === 'saltmarsh' ? ['gull', 'wader'] : tk === 'heath' ? ['pigeon', 'finch'] : H.id === 'longwater' ? ['rook', 'rook'] : ['song'];
+  const tk = themeKey(H), list = tk === 'saltmarsh' ? ['gull', 'wader'] : tk === 'heath' ? ['pigeon', 'finch'] : tk === 'alpine' ? ['chough', 'finch'] : H.id === 'longwater' ? ['rook', 'rook'] : ['song'];
   // bird: a body (stretched octahedron), a tail and two wings; aW = wing side (-1/1, 0 for body) and how far out along the wing
   const bg = new THREE.BufferGeometry(), P = [], WG = [], CL = [];
   const tri = (a, b, c, w, k) => { P.push(...a, ...b, ...c); WG.push(w * a[3], w * b[3], w * c[3]); CL.push(k, k, k); };

@@ -60,24 +60,45 @@ function placeBall(x, y, z) { if (G.inCup) ballInCup(false); const h = H(), g = 
 
 // ---------- camera rig: each mode gives a wanted eye and look point; the camera eases toward them ----------
 const eye = new THREE.Vector3(0, 300, 0), look = new THREE.Vector3(), wEye = new THREE.Vector3(), wLook = new THREE.Vector3(); let ease = 2.5;
-function want() {
+function want() { want0(); const h = H(); if (h.spec && h.spec.relief && G.mode !== 'free' && G.mode !== 'menu') { clearGround(h); if (G.mode === 'aim') frameAddress(h); } }
+// v6 relief: on a hole with big relief the eye never sits in the hillside, and (in flight, landing and the overview) a crest between the eye and
+// what it looks at lifts the eye until it sees over. Not at address: there the eye stays behind Scout and frameAddress tilts the view instead
+// (a crest that hides the landing zone is a blind shot, as on the course). Course frame: x = v.x, y = -v.z, height = v.y.
+function clearGround(h) { const gz = v => h.h(v.x, -v.z); if (wEye.y < gz(wEye) + 1.6) wEye.y = gz(wEye) + 1.6; if (G.mode === 'aim') return;
+  for (let k = 0; k < 12; k++) { let blocked = false; for (let i = 1; i < 10 && !blocked; i++) { const f = i / 10; _gv.lerpVectors(wEye, wLook, f); if (_gv.y < gz(_gv) + .4) blocked = true; } if (!blocked) return; wEye.y += 2.5; } }
+const _gv = new THREE.Vector3();
+// v6 relief: at address the view tilts toward the landing zone far below or above, but never so far that Scout and the ball leave the frame:
+// the pitch is held where Scout's feet stay above the bottom 22 % (the club card and swing pad) and the head below the top, and, inside that,
+// where the target is in view. Only when the player is not looking around (G.look). Pitch = degrees below the horizon, in the vertical fov.
+function frameAddress(h) { if (G.look[0] || G.look[1] || !G.st) return; const b = G.st.ball, D2R = Math.PI / 180;
+  // first, for a target at least 3 m below the ball, the eye rises (up to 6 m, stepping back a little as it rises) just enough to see over a
+  // crest to it: from a crag tee the landing zone far below is in view, not hidden behind the edge of the tee pad
+  { const T = G.tgt || h.cup, ex0 = wEye.x, ey0 = -wEye.z, tz = h.h(T[0], T[1]) + 1; let need = wEye.y; if (tz > h.h(b[0], b[1]) - 3) need = 1e9; // only down to a lower target: an uphill crest is a blind shot
+    for (let i = 1; i < 30; i++) { const f = i / 30, gz = h.h(ex0 + (T[0] - ex0) * f, ey0 + (T[1] - ey0) * f) + 1; need = Math.max(need, (gz - tz * f) / (1 - f)); }
+    const rise = need > 1e8 ? 0 : Math.min(6, need - wEye.y); if (rise > 0) { const bx = b[0] - ex0, by = b[1] - ey0, bl = Math.hypot(bx, by) || 1, back = rise * .3; wEye.x -= bx / bl * back; wEye.z += by / bl * back; wEye.y += rise; } }
+  const ex = wEye.x, ey = -wEye.z, ez = wEye.y;
+  const dn = (x, y, z) => Math.atan2(ez - z, Math.hypot(x - ex, y - ey) || 1e-6), tf = Math.tan(cam.fov * D2R / 2), lx = wLook.x, ly = -wLook.z, dl = Math.hypot(lx - ex, ly - ey) || 1;
+  const gb = h.h(b[0], b[1]), feet = dn(b[0], b[1], gb), head = dn(b[0], b[1], gb + 1.25), lo = Math.max(feet - Math.atan(.56 * tf), -1), hi = head + Math.atan(.8 * tf);
+  let p = Math.atan2(ez - wLook.y, dl); const T = G.tgt; if (T) { const tz = h.h(T[0], T[1]), aT = dn(T[0], T[1], tz); p = Math.max(p, aT - Math.atan(.75 * tf)); }
+  p = Math.max(lo, Math.min(hi, p)); wLook.y = ez - Math.tan(p) * dl; }
+function want0() {
   const h = H(), b = G.st ? G.st.ball : h.tee, a = G.aim * Math.PI / 180, f = [Math.sin(a), Math.cos(a)], hz = p => h.h(p[0], p[1]);
   const L = Math.hypot(h.cup[0] - h.tee[0], h.cup[1] - h.tee[1]), mid = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2];
   if (G.mode === 'overview' || G.mode === 'map') { const k = G.mode === 'map' ? 0 : Math.min(1, G.t / (5.5 / FAST));
-    if (G.mode === 'map' || k < .3) { wEye.copy(W(mid[0], mid[1] - L * .32, L * 1.35 + 40)); wLook.copy(W(mid[0], mid[1], 0)); ease = G.mode === 'map' ? 4 : 2.5; }
+    if (G.mode === 'map' || k < .3) { const mz = h.spec.relief ? hz(mid) : 0; wEye.copy(W(mid[0], mid[1] - L * .32, L * 1.35 + 40 + mz)); wLook.copy(W(mid[0], mid[1], mz)); ease = G.mode === 'map' ? 4 : 2.5; }
     if (G.mode === 'map' && G.mz && G.mz.k > .002) { const gr = h.green, c = G.mz.c || [gr.x, gr.y], R = Math.max(gr.rx, gr.ry), hz = R * 2.4 + 10, gz = h.h(c[0], c[1]), k = G.mz.k, ke = k * k * (3 - 2 * k); // v5c: top-down zoom on the green
       wEye.lerp(W(c[0], c[1] - hz * .06, gz + hz), ke); wLook.lerp(W(c[0], c[1], gz), ke); ease = 7; }
     else { const q = (k - .3) / .7, P = flyPath(h), p = along(P, 1 - q), n = along(P, Math.max(0, 1 - q - .08)); // the flyover: from the green back to the tee along the hole
       wEye.copy(W(p[0] - (n[0] - p[0]) * 3 + 0, p[1] - (n[1] - p[1]) * 3 - 30, hz(p) + 34)); wLook.copy(W(p[0], p[1], hz(p))); ease = 2; } // look at the point on the hole (the green first), not past it
     if (G.mode === 'overview' && G.t > 5.8 / FAST) address(); return; }
   if (G.mode === 'aim' || G.mode === 'putt') { const ya = G.look[0] * Math.PI / 180, ff = [Math.sin(a + ya), Math.cos(a + ya)];
-    if (G.mode === 'aim') { wEye.copy(W(b[0] - f[0] * 6.5, b[1] - f[1] * 6.5, hz(b) + 2.3)); const d = Math.min(G.target || 150, 230) * .5; wLook.copy(W(b[0] + ff[0] * d, b[1] + ff[1] * d, hz(b) + 1 + G.look[1] * d / 40)); ease = 3.2; }
+    if (G.mode === 'aim') { wEye.copy(W(b[0] - f[0] * 6.5, b[1] - f[1] * 6.5, hz(b) + 2.3)); const d = Math.min(G.target || 150, 230) * .5; const lp = [b[0] + ff[0] * d, b[1] + ff[1] * d]; wLook.copy(W(lp[0], lp[1], hz(b) + 1 + G.look[1] * d / 40 + (h.spec.relief ? (hz(lp) - hz(b)) * .7 : 0))); ease = 3.2; } // v6 relief: tilt to a landing zone far below or above
     else { const d = Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]), back = 1.2 + Math.min(7, d * .25); const so = scout.on ? .7 : 0; wEye.copy(W(b[0] - f[0] * back + f[1] * so, b[1] - f[1] * back - f[0] * so, hz(b) + 1.3 + Math.min(6, d * .3))); // step right of Scout so he frames the putt instead of blocking it // steeper, closer putt view so the cup reads as a circle
       wLook.copy(W(b[0] + ff[0] * d * .6, b[1] + ff[1] * d * .6, hz(b) + G.look[1] * d / 60)); ease = 3; }
     return; }
   if (G.mode === 'free') return;
   const F = G.fly; if (!F) return; const p = F.pos;
-  if (G.mode === 'flight') { const v = F.dir; wEye.copy(W(p[0] - v[0] * 18, p[1] - v[1] * 18, Math.max(p[2] * .8, hz(p) + 2) + 4)); wLook.copy(W(p[0] + v[0] * 25, p[1] + v[1] * 25, p[2] * .65 + hz(p) * .35)); ease = 2.4; return; }
+  if (G.mode === 'flight') { const v = F.dir, g0 = h.spec.relief ? hz(p) : 0; wEye.copy(W(p[0] - v[0] * 18, p[1] - v[1] * 18, Math.max(g0 + (p[2] - g0) * .8, hz(p) + 2) + 4)); wLook.copy(W(p[0] + v[0] * 25, p[1] + v[1] * 25, p[2] * .65 + hz(p) * .35)); ease = 2.4; return; }
   if (G.mode === 'landing') { const Lp = F.land, v = F.dir, s = [v[1], -v[0]], side = F.side || 1; wEye.copy(W(Lp[0] + s[0] * 16 * side - v[0] * 20, Lp[1] + s[1] * 16 * side - v[1] * 20, hz(Lp) + 8)); wLook.copy(W(p[0], p[1], Math.max(p[2], hz(p)))); ease = 1.8; return; }
   if (G.mode === 'rollputt') { const s = F.start, d = Math.hypot(h.cup[0] - s[0], h.cup[1] - s[1]); wEye.copy(W(s[0] - F.dir[0] * (2 + d * .35), s[1] - F.dir[1] * (2 + d * .35), hz(s) + 1 + d * .2)); wLook.copy(W(p[0], p[1], hz(p))); ease = 2.5; }
 }
@@ -100,7 +121,9 @@ function clearTrees() { const h = G.R && H(); if (!h || !h.treesNear || G.mode =
   const d = Math.min(d0, CAM_MIN + 1.5); _tv.set(bx + dx / d0 * d, wEye.y, bz + dz / d0 * d);
   for (let i = 1; i <= 12 && !ok(_tv); i++) _tv.y += 1.2; wEye.copy(_tv);
   const ex = bx - wEye.x, ez = bz - wEye.z, el = Math.hypot(ex, ez) || 1; wLook.set(bx + ex / el * 14, by + 1, bz + ez / el * 14); } // risen over a stand: aim nearer the ball so Scout stays in frame
-function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp(-dt * ease); eye.lerp(wEye, k); look.lerp(wLook, Math.min(1, k * 1.4)); cam.position.copy(eye); cam.lookAt(look);
+function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp(-dt * ease); eye.lerp(wEye, k); look.lerp(wLook, Math.min(1, k * 1.4));
+  if (G.R && G.mode !== 'free' && G.mode !== 'menu' && H().spec.relief) { const gz = H().h(eye.x, -eye.z) + 1.3; if (eye.y < gz) eye.y = gz; } // v6 relief: the eased eye never cuts through a hillside
+  cam.position.copy(eye); cam.lookAt(look);
   const s = Math.max(1, cam.position.distanceTo(ball.position) / 9); /* true size up close; grows far away so it stays visible in flight */ if (!G.inCup) ball.scale.setScalar(s); shadow.scale.setScalar(s);
   if (world.flag) { const F = world.flag, u = F.userData; if (!u.base || u.hole !== G.hi) { u.base = F.position.clone(); u.hole = G.hi; u.fo = 0; F.rotation.z = 0; }
     // the flagstick comes out for a short putt (rules.flagOut, the same rule the sim and the server replay use): it lifts and is laid beside the cup
@@ -110,16 +133,26 @@ function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp
 
 // ---------- HUD ----------
 const club = () => SIM.CLUBS.find(c => c.id === G.club), lie = () => H().surf(G.st.ball[0], G.st.ball[1]), distPin = () => Math.hypot(H().cup[0] - G.st.ball[0], H().cup[1] - G.st.ball[1]);
+// v6 relief (Arvenwald): the elevation 'plays like' distance from the ball to a point, for one club (SIM.playsLike: from the sim, still air,
+// no slope read). It picks the auto club, places the lay-up and labels the target and the pin. Never fed to a stroke; flat courses read null.
+// It is a distance aid, so it works only at the assisted levels (Nelson, 2026-11-03: Beginner and Amateur, never Pro or Elite). The levels
+// come from the swing-difficulty branch (AID('distance'), rules.js LEVELS aids); until they are merged every round counts as assisted.
+const relief = () => !!(H().spec && H().spec.relief), playsAid = () => typeof AID !== 'function' || AID('distance');
+const surfLabel = L => (relief() && L === 'waste' ? 'Scree' : (SIM.SURF[L] || {}).label || L); // v6: the waste on the mountain is loose scree (same lie)
+function playsTo(T, cid) { if (!G.st || !relief() || !playsAid()) return null; const h = H(), b = G.st.ball; return SIM.playsLike(cid || G.club, Math.hypot(T[0] - b[0], T[1] - b[1]), h.h(T[0], T[1]) - h.h(b[0], b[1])); }
+// the auto club for a target: by flat distance, then again by the plays-like distance for that club (twice, as the factor is per club)
+function suggestTo(T, L) { const b = G.st.ball, d = Math.hypot(T[0] - b[0], T[1] - b[1]); let c = SIM.suggest(d, L); if (!relief() || !playsAid() || c === 'P') return c;
+  for (let i = 0; i < 2; i++) c = SIM.suggest(Math.max(1, playsTo(T, c)), L); return c; }
 const SW = { tee: '#6FB455', fairway: '#5A9B44', semi: '#4F8B3C', rough: '#3F7D35', fescue: '#B3A766', fringe: '#73AE55', green: '#7DC462', bunker: '#E9DAA9', pot: '#D4C08A', waste: '#C3B289', path: '#A9A397' };
 function hud() { const h = H(), c = club(), L = lie(), S = SIM.SURF[L] || {}, tp = G.res.reduce((a, r) => a + r, 0) + (G.st ? 0 : 0);
   $('hNo').textContent = G.hi + 1; $('hName').textContent = h.name; $('hSub').textContent = `Par ${h.par} · ${fD(h.length)}` + (h.pin ? ` · ${h.pin.name}` : '');
   $('hStroke').textContent = G.st.done ? PL(G.st.strokes, 'shot') : `Shot ${G.st.strokes + 1}`; $('hTot').textContent = tp ? (tp > 0 ? '+' : '') + tp : 'E';
   const w = G.windInfo || { v: [0, 0], mph: 0 }, rel = Math.atan2(w.v[0], w.v[1]) * 180 / Math.PI - (G.mode === 'overview' || G.mode === 'map' ? 0 : G.aim);
   $('wArrow').style.transform = `rotate(${rel}deg)`; $('wTxt').textContent = Math.round(Math.hypot(...w.v) * MPH);
-  $('lieSw').style.background = SW[L] || '#444'; $('lieName').textContent = S.label || L;
+  $('lieSw').style.background = SW[L] || '#444'; $('lieName').textContent = surfLabel(L);
   const fx = []; if (S.pow < 1) fx.push(`Power ${Math.round(S.pow * 100)}%`); if (S.spin < 1) fx.push(S.spin < .5 ? 'Low spin' : 'Less spin'); if (S.acc) fx.push(`Spread ±${S.acc}°`); if (S.max) fx.push(`${SIM.CLUBS.find(k => k.id === S.max).name} or less`);
   { const lk = G.st ? SIM.lieKind(lie(), G.st.ball) : ''; $('lieTip').textContent = (S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : '') + (lk === 'flier' ? ' · flier' : lk === 'plugged' ? ' · plugged' : ''); }
-  $('dPin').textContent = fD(distPin());
+  $('dPin').textContent = fD(distPin()); { const pl = c.id === 'P' ? null : playsTo(h.cup, c.id), sm = $('dist').querySelector('small'); if (sm) sm.textContent = pl != null && Math.abs(pl - distPin()) >= 3 ? `plays ${fD(pl)}` : 'pin'; } // v6 relief
   $('cName').textContent = c.name; $('cCarry').textContent = c.id === 'P' ? `${fD(RU.puttMax(distPin()))} max` : fD(c.carry * (S.pow || 1)); 
   document.body.classList.toggle('full', c.id !== 'P'); }
 function setClub(id, manual) { if (!SIM.allowed(id, lie())) return; G.club = id; G.auto = !manual; retarget(); hud(); preview(G.live); if (manual && G.mode !== 'menu') { scout.beauty(id, G.set); AU.play('ui'); } }
@@ -135,7 +168,8 @@ function setClub(id, manual) { if (!SIM.allowed(id, lie())) return; G.club = id;
   for (const t of ['dblclick', 'gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   let lastEnd = 0; document.addEventListener('touchend', e => { const n = performance.now(); if (n - lastEnd < 350 && e.cancelable && e.target.closest && e.target.closest('button,.pl,#club')) e.preventDefault(); lastEnd = n; }, { passive: false }); }
 function retarget() { const h = H(), b = G.st.ball, c = club(), d = distPin(), pw = (SIM.SURF[lie()] || {}).pow || 1; let T = h.cup; G.tgtSet = false;
-  if (c.carry && c.carry * pw * 1.08 < d) T = h.alongFairway(b, c.carry * pw + 12) || h.cup; G.aim = Math.atan2(T[0] - b[0], T[1] - b[1]) * 180 / Math.PI; G.target = Math.hypot(T[0] - b[0], T[1] - b[1]); G.tgt = T.slice(); }
+  if (relief() && playsAid() && c.carry) { const want = c.carry * pw + 12; if (c.carry * pw * 1.08 < playsTo(h.cup, c.id)) { let dd = want; for (let i = 0; i < 4; i++) { const q = h.alongFairway(b, dd); if (!q) break; T = q; dd += want - playsTo(q, c.id); } } } // v6: lay up where the club really lands
+  else if (c.carry && c.carry * pw * 1.08 < d) T = h.alongFairway(b, c.carry * pw + 12) || h.cup; G.aim = Math.atan2(T[0] - b[0], T[1] - b[1]) * 180 / Math.PI; G.target = Math.hypot(T[0] - b[0], T[1] - b[1]); G.tgt = T.slice(); }
 // short auto-fading hint pill; once-keys show a hint only the first time ever (How to play holds the explanation)
 // first-time demo: a ghost finger draws the gesture twice (swing: slow pull down then up through; flick: short fast up; push: smooth slow up), then fades. Any touch stops it.
 function demo(kind) { const x0 = innerWidth * .5, y0 = innerHeight * .62, F = Math.min(innerWidth, innerHeight) * .42, T0 = performance.now(), D = kind === 'swing' ? 1900 : kind === 'flick' ? 900 : 1500;
@@ -178,7 +212,7 @@ function warmShaders() { if (!window.MMStudiosInfra || /[?&]nowarm/.test(locatio
   if (!_warmScoutDone && scout.on) { _warmScoutDone = true; const w = () => scout.ready ? warmShaders() : (++_warmTries < 60 && setTimeout(w, 500)); setTimeout(w, 500); } }
 function startHole(i) { G.hi = i; const h = H(); AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); buildHole(world, h); addAll(); warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
-  drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = SIM.suggest(distPin(), 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
+  drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = suggestTo(h.cup, 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h);
   // the next hole's ground is made in idle time while this one is played (world.js prepareHole), so Next hole does not freeze
   if (G.R && G.R.holes[i + 1]) prepNext(G.R.holes[i + 1]); } // at once: the worker runs on its own thread, and the slices only take idle time
@@ -191,7 +225,7 @@ function prepNext(id) { if (!HW) return prepareHole(world, HO.hole(id)); const R
   HW.addEventListener('message', on); HW.addEventListener('error', () => prepareHole(world, HO.hole(id)), { once: true }); HW.postMessage({ id }); }
 $('skip').onclick = () => { if (G.mode === 'overview') address(); };
 function address() { const h = H(), L = lie(), d = distPin(); G.windInfo = RU.windFor(G.R, h.id, G.st.strokes); AU.wind && AU.wind(G.windInfo.mph); AU.flag && AU.flag(d < 40);
-  G.club = SIM.suggest(d, L); G.auto = true; retarget(); G.look = [0, 0]; mode(G.club === 'P' ? 'putt' : 'aim'); world.grid.visible = G.mode === 'putt'; G.busy = false; G.t = 0; G.fly = null;
+  G.club = suggestTo(h.cup, L); G.auto = true; retarget(); G.look = [0, 0]; mode(G.club === 'P' ? 'putt' : 'aim'); world.grid.visible = G.mode === 'putt'; G.busy = false; G.t = 0; G.fly = null;
   $('skip').style.display = 'none'; pad.reset(); pad.lock(false); hud(); preview(null);
   if (world.grain) world.grain.visible = G.mode === 'putt'; drawTrace(G.mode === 'aim' ? G.lastSwing : null, .45);
   const sl = slopeTip(), k = SWG.kindFor(G.club);
@@ -224,7 +258,7 @@ function placeTarget(px, py) { const rc = new THREE.Raycaster(); rc.setFromCamer
   for (let t = 1; t < 1500; t += t < 100 ? .5 : 2) { const x = o.x + dv.x * t, y = -(o.z + dv.z * t), z = o.y + dv.y * t; if (z <= h0.h(x, y)) { hitP = [x, y]; break; } prev = t; } if (!hitP) return false;
   const x = hitP[0], y = hitP[1], b = G.st.ball, d = Math.hypot(x - b[0], y - b[1]); if (d < 3) return false;
   G.tgt = [x, y]; G.tgtSet = true; G.aim = Math.atan2(x - b[0], y - b[1]) * 180 / Math.PI; G.target = d; showTarget(); scoutAddress();
-  tip(`◎ ${fD(d)} · ${SIM.SURF[H().surf(x, y)].label}`); return true; }
+  const pl = playsTo([x, y]), dz = relief() ? h0.h(x, y) - h0.h(b[0], b[1]) : 0; tip(`◎ ${fD(d)}${pl != null && Math.abs(pl - d) >= 3 ? ` · plays ${fD(pl)} ${dz < 0 ? '↓' : '↑'}` : ''} · ${surfLabel(H().surf(x, y))}`); return true; }
 // sweet-spot tick: a faint mark on the backswing trail at the pullback (or release speed) that carries the suggested distance
 function sweetP() { if (!G.st) return null; const h = H(), b = G.st.ball, cid = G.club, L = lie(), w = (G.windInfo || { v: [0, 0] }).v, key = [cid, b, G.aim, G.target, L].join('|');
   if (G.sweet && G.sweet.key === key) return G.sweet; let lo = .02, hi = 1, want, meas;

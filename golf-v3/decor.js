@@ -7,7 +7,7 @@ const C = c => new THREE.Color(c);
 export const themeKey = H => { const q = typeof location !== 'undefined' ? (location.search.match(/[?&]theme=(\w+)/) || [])[1] : null;
   const cs = H.spec && COURSE_THEME[H.spec.course];
   return (q && THEMES[q]) ? q : (H.spec && H.spec.theme && THEMES[H.spec.theme]) ? H.spec.theme : THEMES[H.id] ? H.id : cs || 'home'; };
-const COURSE_THEME = { saltmarsh: 'saltmarsh', heron: 'heath' };
+const COURSE_THEME = { saltmarsh: 'saltmarsh', heron: 'heath', alpine: 'alpine' };
 export const THEMES = {
   lakeside:  { mix: [.25, .6, .15], leaf: ['#D27434', '#E0A43C', '#5C8A44', '#4F7D3A', '#C9893A'], flowers: ['#FFFFFF', '#F4E27A', '#E7A3C4'], mark: 'boathouse', back: 'hills', shrub: '#3E6131' },
   gap:       { mix: [.8, .1, .1], leaf: ['#E0A43C', '#C9893A', '#3F6A3E'], flowers: ['#B9A6E8', '#FFFFFF'], mark: 'hut', back: 'peaks', shrub: '#3A5634', rocks: 60 },
@@ -23,6 +23,10 @@ export const THEMES = {
   // Heron Pines: inland heathland, Scots pine and birch, purple heather rough, sandy scrapes, a still pond, soft warm light.
   heath: { mix: [.6, .3, .1], leaf: ['#7E9A44', '#9AAE52', '#5E7A3A', '#A9B060'], pine: [.3, .3, .17], flowers: ['#9C5BA8', '#B87CC0', '#C79BD0', '#FFFFFF'], mark: 'hut', marks: { hp9: 'clubhouse', hp5: 'mill', hp2: 'boathouse' }, back: 'hills', shrub: '#6B4E66', rocks: 15,
     ground: { rk: .45, grass: ['#80688A', '#767A50'], fair: ['#7FA650', '#8CB05A'], greenT: ['#6FA24C', '#7AAA54'], sand: ['#E6D2A2', '#DCC696'], waste: ['#D8C092', '#C8B084'] }, mood: 'heath', sky: 'proc', amb: 'heath', water: ['#34574E', '#93B8A8'] },
+  // v6 Arvenwald: an alpine valley in late summer. Spruce with golden larch (larch: a share of the cones, gold), granite and grey scree,
+  // gentian, edelweiss and alpine pinks in the pasture, milky glacier water, a hut, cows with bells on the high pasture, snow peaks behind.
+  alpine: { mix: [.78, .04, .18], leaf: ['#D8B048', '#C9A23C', '#6E8A44', '#5E7E40'], pine: [.4, .3, .15], larch: .22, flowers: ['#3E5FC8', '#F4F6F8', '#E7A3C4', '#F2C230'], mark: 'hut', back: 'peaks', shrub: '#4E6040', rocks: 150, cows: 1,
+    ground: { rk: .8, grass: ['#62803F', '#4F6C38'], fair: ['#7FB04E', '#8CBA58'], greenT: ['#6CA84C', '#78B256'], sand: ['#DCD6C4', '#D0CAB8'], waste: ['#A9A59C', '#99958C'], rock: ['#8E8C86', '#74726C'] }, mood: 'mountain', sky: 'proc', amb: 'alpine', water: ['#3E8E9C', '#A4DAE0'], fog: '#D6E6F0' },
   // proposals only (not on a course yet; preview with ?theme=desert|clifftop) (picked per hole by spec.theme, or ?theme= for dev): own palette (ground), mood, sky and ambience
   desert:    { mix: [.1, .5, .4], leaf: ['#7E8F55', '#93A266', '#6B7A45', '#A9A878'], pine: [.2, .22, .3], flowers: ['#E8A23A', '#D9534F', '#F2D16B'], mark: 'adobe', back: 'mesas', shrub: '#8A8A5A', rocks: 110, cacti: 1,
     ground: { grass: ['#C9A878', '#B8956A'], fair: ['#7FA34E', '#8CAE58'], greenT: ['#6E9E48', '#79A852'], sand: ['#E6C49A', '#DDB88C'], waste: ['#D2AD80', '#C29C70'] }, mood: 'desert', sky: 'proc', amb: 'desert', water: ['#2E7C8C', '#A8D8E0'] },
@@ -124,11 +128,20 @@ export function dress(world, H, G, desat) {
   inst(reedG, world.sway(lam({ vertexColors: true }), .4), shore, (p, i, m) => { M.compose(V.set(p[0], zx(p[0], p[1]) - .2, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(1, p[2] * 1.4, 1)); m.setColorAt(i, desat(p[3] > .5 ? '#7E8F45' : '#A39A55')); }, 'reeds', true);
   // ---------- tee furniture: markers, sign, bench, ball washer ----------
   { const [tx, ty] = H.tee, tz = z(tx, ty), parts = [];
-    const SALT = T === THEMES.saltmarsh, HERON = T === THEMES.heath;   // v4: course-made tee markers: driftwood stubs with a painted cap by the sea, pine cones at Heron Pines
+    const SALT = T === THEMES.saltmarsh, HERON = T === THEMES.heath, ALP = T === THEMES.alpine;   // v4: course-made tee markers: driftwood stubs with a painted cap by the sea, pine cones at Heron Pines
     for (const [dx, col] of [[-3.5, '#2F6DB5'], [3.5, '#2F6DB5'], [-2.6, '#F2EBE8'], [2.6, '#F2EBE8']]) { const mx = tx + dx, my = ty + (Math.abs(dx) > 3 ? 3 : -2), mz = z(mx, my);
       if (SALT) parts.push(part(new THREE.CylinderGeometry(.09, .11, .34, 7), '#A89A84', mt(mx, mz + .17, -my, 1, 1, 1, dx)), part(new THREE.CylinderGeometry(.095, .095, .06, 7), col, mt(mx, mz + .36, -my)));
       else if (HERON) { parts.push(part(new THREE.ConeGeometry(.13, .34, 8, 3), '#7A5434', mt(mx, mz + .17, -my, 1, 1, 1, dx)), part(new THREE.SphereGeometry(.07, 8, 6), col, mt(mx, mz + .36, -my))); }
+      else if (ALP) parts.push(part(new THREE.DodecahedronGeometry(.22, 0), '#8E8C86', mt(mx, mz + .14, -my, 1, .8, 1, dx)), box(mx, mz + .3, -my, .2, .05, .2, col)); // v6: granite blocks with a painted top
       else parts.push(part(new THREE.SphereGeometry(.17, 10, 8), col, mt(mx, tz + .14, -my))); }
+    // v6 Arvenwald: the tee is cut into the mountain. Granite boulders sit round the sides and back of the pad, and a low
+    // rim of stones marks the front corners where the ground falls away, so the foreground reads as rock and turf, not a plain lawn (visual only)
+    if (ALP) { const tr = (() => { let q = (H.spec.seed || 1) * 9301 + 49297; return () => (q = (q * 9301 + 49297) % 233280) / 233280; })(), dir = Math.atan2(H.cup[0] - tx, H.cup[1] - ty), cd = Math.cos(dir), sd = Math.sin(dir);
+      const at = (fx, fy) => [tx + cd * fx + sd * fy, ty - sd * fx + cd * fy];   // fx across the line of play, fy along it
+      for (let k = 0; k < 11; k++) { const side = k % 2 ? 1 : -1, [x, y] = k < 8 ? at(side * (7.5 + tr() * 6), -8 + tr() * 18) : at((tr() - .5) * 14, -11 - tr() * 5), r = .45 + tr() * 1.1;
+        parts.push(part(new THREE.DodecahedronGeometry(r, 0), tr() < .5 ? '#8E8C86' : '#7A7872', new THREE.Matrix4().compose(new THREE.Vector3(x, z(x, y) + r * .25, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(tr() * 3, tr() * 6, 0)), new THREE.Vector3(1.2, .65, 1)))); }
+      for (const sd of [-1, 1]) for (let k = 0; k < 5; k++) { const [x, y] = at(sd * (4.6 + k * 1.1 + tr() * .8), 8.5 + k * 1.3 + tr() * 1.5), r = .35 + tr() * .45;   // the pad's front corners: a rim of stones, the middle left open
+        parts.push(part(new THREE.DodecahedronGeometry(r, 0), tr() < .5 ? '#A5A29A' : '#918E87', new THREE.Matrix4().compose(new THREE.Vector3(x, z(x, y) + r * .2, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(tr() * 3, tr() * 6, 0)), new THREE.Vector3(1.3, .6, 1.1)))); } }
     const sx = tx - 8, sy = ty - 4, sz = z(sx, sy); parts.push(box(sx, sz + .7, -sy, .12, 1.4, .12, '#4A3A2A'), box(sx, sz + 1.5, -sy, 1.6, .9, .12, '#1F3B2C'), box(sx, sz + 1.5, -sy + .07, 1.3, .6, .02, '#E9DAA9'));
     const bx = tx + 8.5, by = ty - 2, bz = z(bx, by); parts.push(box(bx, bz + .45, -by, .5, .08, 2, '#7A5A3C'), box(bx + .22, bz + .75, -by, .08, .5, 2, '#7A5A3C'), box(bx, bz + .22, -by - .8, .45, .45, .08, '#3A3A3A'), box(bx, bz + .22, -by + .8, .45, .45, .08, '#3A3A3A'));
     const wx = tx - 7.5, wy = ty + 3, wz = z(wx, wy); parts.push(box(wx, wz + .5, -wy, .08, 1, .08, '#2B2B2B'), part(new THREE.CylinderGeometry(.16, .16, .35, 8), '#1F5F3A', mt(wx, wz + 1.05, -wy)));
@@ -185,12 +198,28 @@ export function dress(world, H, G, desat) {
         if (!best || bs < 0) for (let d = 2; d < 120; d += 2) for (const sg of [1, -1]) { const ang = Math.atan2(H.cup[0] - H.tee[0], H.cup[1] - H.tee[1]) + sg * Math.PI / 2, x = lx + Math.sin(ang) * d, y = ly + Math.cos(ang) * d, c = clr(x, y); if (c > bs) { bs = c; best = [x, y]; } if (c >= 0) { d = 1e9; break; } }
         if (best) { lx = best[0]; ly = best[1]; } if (typeof window !== 'undefined') (window.__markMoves = window.__markMoves || []).push([H.id, MK, Math.round(bs)]); } }
     m.position.set(lx, zx(lx, ly) - .3, -ly); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; if (MK === 'clubhouse') m.rotation.y = Math.PI; G.add(m); D.mark = [lx, ly]; if (T.mark === 'windmill') D.anim.push(t => {}); }
+  // v6 Arvenwald: the cowbell marker post on a blind crest (spec.post: a red and white pole with a bell on top, the line to take), cows
+  // with bells grazing the high pasture just outside the bounds, and white water where a creek falls steeply (all visual only, one mesh)
+  { const parts = [];
+    if (H.spec.post) { const [px, py] = H.spec.post, pz = z(px, py); for (let k = 0; k < 6; k++) parts.push(box(px, pz + .75 + k * 1.5, -py, .36, 1.5, .36, k % 2 ? '#F2EBE8' : '#C9302C'));   // tall and bold: it must read on a phone from the tee
+      parts.push(part(new THREE.CylinderGeometry(.3, .55, .75, 8), '#C9A23C', mt(px, pz + 9.4, -py)), part(new THREE.SphereGeometry(.14, 6, 4), '#5A4632', mt(px, pz + 8.95, -py))); }
+    if (T.cows) for (let i = 0, n = 0; i < 300 && n < 9; i++) { const sd = rnd() < .5 ? -1 : 1, x = sd < 0 ? X0 - 8 - rnd() * 50 : X1 + 8 + rnd() * 50, y = Y0 + 40 + rnd() * (Y1 - Y0 - 40);
+      if (!freeAt(x, y, 3) || Math.hypot(zx(x + 2, y) - zx(x - 2, y), zx(x, y + 2) - zx(x, y - 2)) > 1.2) continue; n++; const cz = zx(x, y), ry = rnd() * 6.28, dark = rnd() < .5 ? '#5A3E2A' : '#2A2622', ca = Math.cos(ry), sa = Math.sin(ry);
+      const at = (fx, fy) => [x + ca * fx - sa * fy, -(y + sa * fx + ca * fy)]; const P = (fx, fy, h, w, hh, d, col) => { const q = at(fx, fy); parts.push(box(q[0], cz + h, q[1], w, hh, d, col, -ry)); };
+      P(0, 0, 1.05, 2, .9, .9, dark); P(.5, .1, 1.1, .8, .7, .92, '#F2EBE8'); P(1.2, 0, 1.25, .55, .5, .45, dark); P(1.45, 0, 1.15, .2, .3, .38, '#E2B8A8'); P(1.1, 0, .72, .14, .2, .14, '#C9A23C');
+      for (const [lx, ly] of [[.7, .3], [.7, -.3], [-.7, .3], [-.7, -.3]]) P(lx, ly, .32, .16, .64, .16, dark); }
+    for (const L of H.spec.layers) if (L.s === 'water' && L.pts && L.level === 'bed') for (let i = 1; i < L.pts.length; i++) { const a = L.pts[i - 1], b = L.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let t = 0; t < l; t += 1.5) { const x = a[0] + (b[0] - a[0]) * t / l, y = a[1] + (b[1] - a[1]) * t / l, fall = Math.abs(zx(x + (b[0] - a[0]) / l, y + (b[1] - a[1]) / l) - zx(x - (b[0] - a[0]) / l, y - (b[1] - a[1]) / l)) / 2;
+        if (fall < .35) continue; for (let k = 0; k < 3; k++) { const ox = (rnd() - .5) * L.w * .7, oy = (rnd() - .5) * L.w * .7, sz = .5 + rnd() * .7; parts.push(part(new THREE.IcosahedronGeometry(sz, 0), rnd() < .5 ? '#F4F8FA' : '#DCEAEE', mt(x + ox, z(x + ox, y + oy) + sz * .4, -(y + oy)))); } } }
+    if (parts.length) G.add(new THREE.Mesh(merge(parts), vc)); }
   { const parts = [], cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2;
     if (T.back === 'peaks') { const sky = C(world.preset.sky[0]), tint = c => C(c).lerp(sky, .28).getStyle();
-      for (let i = 0; i < 16; i++) { const a = -1.3 + i * .17 + rnd() * .08, R = 1150 + rnd() * 300, x = cx + Math.sin(a) * R, y = cy + Math.cos(a) * R, h = 240 + rnd() * 300, r = 190 + rnd() * 170;
+      // v6 alpine: a full ring of big snow peaks standing on the mountain walls (the parkland peaks are a low arc ahead)
+      const AL = themeKey(H) === 'alpine', NP = AL ? 26 : 16, pb = AL ? H.hExact(cx, cy) + 120 : -20, pm = AL ? 1.9 : 1, aStep = AL ? 6.283 / NP : .17;
+      for (let i = 0; i < NP; i++) { const a = (AL ? 0 : -1.3) + i * aStep + rnd() * .08, R = (AL ? 1500 : 1150) + rnd() * 300, x = cx + Math.sin(a) * R, y = cy + Math.cos(a) * R, h = (240 + rnd() * 300) * pm, r = (190 + rnd() * 170) * (AL ? 1.5 : 1);
         const g = new THREE.ConeGeometry(r, h, 9, 4), q = g.attributes.position; for (let k = 0; k < q.count; k++) { const yy = q.getY(k) / h + .5, j = (1 - yy) * .22 * (Math.sin(k * 7.3 + i) * .5 + .5); q.setX(k, q.getX(k) * (1 + j)); q.setZ(k, q.getZ(k) * (1 + j * .7)); q.setY(k, q.getY(k) + (yy > .05 && yy < .95 ? Math.sin(k * 3.1 + i) * h * .04 : 0)); } g.computeVertexNormals();
-        parts.push(part(g, tint(i % 2 ? '#4E6270' : '#5C6F7C'), mt(x, -20 + h / 2, -y, 1, 1, 1, rnd() * 3)));
-        const sn = new THREE.ConeGeometry(r * .36, h * .36, 9, 1); parts.push(part(sn, tint('#FFFFFF'), mt(x, -20 + h * .82 + 1, -y, 1, 1, 1, rnd() * 3))); } }
+        parts.push(part(g, tint(i % 2 ? '#4E6270' : '#5C6F7C'), mt(x, pb + h / 2, -y, 1, 1, 1, rnd() * 3)));
+        const sn = new THREE.ConeGeometry(r * (AL ? .5 : .36), h * (AL ? .5 : .36), 9, 1); parts.push(part(sn, tint('#FFFFFF'), mt(x, pb + h * (AL ? .75 : .82) + 1, -y, 1, 1, 1, rnd() * 3))); } }
     if (T.back === 'sea') { const g = new THREE.CircleGeometry(2400, 48, -1.2, 2.4); g.rotateX(-Math.PI / 2); g.dispose();   // v3o: a sea that reaches the horizon, deep inshore to pale at the skyline, never fogged
       const sa = world.cliff ? world.cliff.ang : Math.atan2(H.cup[0] - cx, H.cup[1] - cy), r = new THREE.RingGeometry(1, 5500, 64, 12, Math.PI / 2 - sa - 1.3, 2.6), q = r.attributes.position, cl = new Float32Array(q.count * 3), A = C('#3A7298'), B = C('#B4CEDA'), t = new THREE.Color();
       for (let k = 0; k < q.count; k++) { t.copy(A).lerp(B, Math.pow(Math.hypot(q.getX(k), q.getY(k)) / 5500, .6)); cl[k * 3] = t.r; cl[k * 3 + 1] = t.g; cl[k * 3 + 2] = t.b; } r.setAttribute('color', new THREE.BufferAttribute(cl, 3));

@@ -1,6 +1,7 @@
 // Scout Golf v3 tests: node golf-v3/test.js [--quick]. Unit checks, determinism, hole validity, the server replay, and solver par and birdie checks.
 const SIM = require('./sim.js'), HO = require('./holes.js'), RU = require('./rules.js'), SO = require('./solver.js'), REP = require('../api/_lib/replay/swing.js');
-const quick = process.argv.includes('--quick'); let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+const quick = process.argv.includes('--quick'), onlyC = process.argv.includes('--course') ? process.argv[process.argv.indexOf('--course') + 1] : null; // --course alpine: the solver runs only that course's holes
+const SOLVE = () => HO.SPECS.filter(s => !onlyC || s.course === onlyC); let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const T = (n, f) => { try { f(); } catch (e) { fail++; console.log('FAIL', n, e.message); } };
 T('maths', () => { const { msin, mcos, mexp, mlog } = SIM.DM; for (let x = -7; x < 7; x += .37) { ok(Math.abs(msin(x) - Math.sin(x)) < 1e-9, 'msin ' + x); ok(Math.abs(mcos(x) - Math.cos(x)) < 1e-9, 'mcos ' + x); }
   for (const x of [-3, -.5, 0, .7, 2.2]) ok(Math.abs(mexp(x) - Math.exp(x)) < 1e-9, 'mexp'); for (const x of [.1, 1, 3, 40]) ok(Math.abs(mlog(x) - Math.log(x)) < 1e-9, 'mlog'); });
@@ -28,7 +29,25 @@ T('holes', () => { const R = { 3: [120, 190], 4: [270, 400] /* v4: 270 lets sm7 
   for (const s of HO.SPECS) { const h = HO.hole(s.id); ok(h.length >= R[s.par][0] && h.length <= R[s.par][1], s.id + ' length ' + h.length);
     ok(h.surf(...h.tee) === 'tee', s.id + ' tee surface'); ok(h.surf(...h.cup) === 'green', s.id + ' cup on green');
     const g = h.grad(...h.cup); ok(Math.hypot(...g) <= .06, s.id + ' cup slope ' + Math.hypot(...g).toFixed(3));
-    let mx = 0; const [X0, X1, Y0, Y1] = h.bounds; for (let x = X0; x < X1; x += 3) for (let y = Y0; y < Y1; y += 3) mx = Math.max(mx, Math.abs(h.h(x, y))); ok(mx < 20, s.id + ' moderate elevation ' + mx.toFixed(1)); } });
+    let mx = 0; const [X0, X1, Y0, Y1] = h.bounds; for (let x = X0; x < X1; x += 3) for (let y = Y0; y < Y1; y += 3) mx = Math.max(mx, Math.abs(h.h(x, y))); ok(mx < (s.relief ? 130 : 20), s.id + (s.relief ? ' relief elevation ' : ' moderate elevation ') + mx.toFixed(1)); } });
+// v6 relief (Arvenwald, course 'alpine'): real elevation, kept out of the Daily and the Weekend, plays-like from the sim, a small lie, safe drops
+T('relief', () => { const AL = HO.SPECS.filter(s => s.course === 'alpine'), dz = AL.map(s => { const h = HO.hole(s.id); return h.h(...h.cup) - h.h(...h.tee); });
+  ok(AL.length === 9 && AL.every(s => s.relief), 'nine relief holes on Arvenwald');
+  ok(dz.filter(v => Math.abs(v) >= 14).length >= 6 && dz.filter(v => Math.abs(v) >= 25).length >= 4 && dz.some(v => v > 10) && dz.some(v => v < -40), 'tens of metres between tee and green, up and down: ' + dz.map(v => v.toFixed(0)).join(' '));
+  let daily = 0, week = 0; for (let d = 0; d < 120; d++) { const k = new Date(Date.UTC(2026, 9, 20 + d)).toISOString().slice(0, 10); if (RU.round(k, 'daily').holes.some(id => /^my/.test(id))) daily++; if (RU.round(k, 'weekend').holes.some(id => /^my/.test(id))) week++; }
+  ok(!daily && !week, `neither the ranked Daily nor the Weekend draws a Arvenwald hole (120 days: ${daily} and ${week})`);
+  ok(HO.POOLS[0].ids.length === 27 && !HO.POOLS[0].ids.some(id => /^my/.test(id)), 'the Daily and Weekend pool is the 27 holes, written out');
+  for (const c of ['D', '7i', 'SW']) { const k = SIM.elevK(c); ok(SIM.playsLike(c, 150, -20) < 150 && SIM.playsLike(c, 150, 15) > 150, c + ' plays shorter downhill, longer uphill'); }
+  ok(SIM.elevK('D')[0] > SIM.elevK('7i')[0] && SIM.elevK('7i')[0] > SIM.elevK('SW')[0], 'a drop is worth more to a long club (shallow landing) than to a wedge');
+  const ramp = dz => ({ h: (x, y) => dz * Math.max(0, Math.min(1, y / 129)), surf: () => 'fairway', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [0, 1e9] });
+  const cr = dz => SIM.shoot(ramp(dz), [0, 0], 0, '7i', 1, 0, 0, [0, 0], { still: true, lie: 'fairway' }).carry; ok(cr(-30) > cr(0) + 15 && cr(15) < cr(0) - 8, `the flight lands on the real ground: 7i carries ${cr(15).toFixed(0)} up 15 m, ${cr(0).toFixed(0)} flat, ${cr(-30).toFixed(0)} down 30 m`);
+  let mx = 0; for (const s of AL) { const h = HO.hole(s.id), [X0, X1, Y0, Y1] = h.bounds; for (let x = X0 + 1; x < X1; x += 4) for (let y = Y0 + 1; y < Y1; y += 4) for (const a of [0, 90, 200]) { const L = RU.slopeAt(h, [x, y], a); mx = Math.max(mx, Math.abs(L.up), Math.abs(L.side)); } }
+  ok(mx <= .0600001, 'a lie on Arvenwald reads at most 6 % (' + mx.toFixed(3) + ')'); { const h = HO.hole('ridge'), L = RU.slopeAt(h, [0, 200], 0), g = h.grad(0, 200); ok(Math.abs(L.up - g[1]) < 1e-9, 'the other courses read the lie as before'); }
+  let bad = 0, n = 0; for (const s of AL) { const h = HO.hole(s.id); s.layers.forEach(L => { if (L.s !== 'water') return; const P = L.pts || [[L.x - L.rx * .5, L.y], [L.x, L.y - L.ry * .5], [L.x + L.rx * .4, L.y + L.ry * .3]];
+    for (let i = 0; i < 24; i++) { const q = P[i % P.length], from = [h.tee[0] + (i % 3 - 1) * 8, h.tee[1] + (i % 4) * 2], d = Math.hypot(q[0] - from[0], q[1] - from[1]), c = SIM.suggest(d * (.95 + (i % 5) * .03), 'fairway');
+      const r = SIM.shoot(h, from, Math.atan2(q[0] - from[0], q[1] - from[1]) * 180 / Math.PI + (i % 7 - 3) * .6, c, 1, 0, 0, [0, 0], { still: true, lie: 'tee' }); if (!r.water) continue; n++;
+      const g = h.grad(r.drop[0], r.drop[1]); if (Math.hypot(g[0], g[1]) > .45 || h.surf(r.drop[0], r.drop[1]) === 'water') bad++; } }); }
+  ok(n > 20 && !bad, `water drops on Arvenwald are never on a cliff or gorge face (${n} drops, ${bad} steep)`); });
 T('determinism', () => { const R = RU.round('2026-10-26'), id = R.holes[1], s = RU.start(id), e = { hole: 2, a: 150, p: 900, sx: 3, sy: -2, club: 'D', ms: 300 };
   const a = RU.stroke(R, id, s, e), b = RU.stroke(R, id, s, e); ok(JSON.stringify(a.ball) === JSON.stringify(b.ball), 'same stroke, same ball'); });
 T('round picks', () => { const R = RU.round('2026-10-26'); ok(R.holes.length === 3 && R.holes.map(id => HO.hole(id).par).join() === '3,4,5', 'daily 3,4,5');
@@ -126,10 +145,10 @@ T('v3i strike, landing, putter, pin, water', () => {
   let er = 0; for (let r = 0; r < 80 && wet(L.x, L.y - r); r += .05) er = r;
   ok(er > 5 && H.surf(L.x, L.y - er + .1) === 'water' && H.surf(L.x, L.y - er - .2) !== 'water' && [...Array(400)].every((_, i) => { const x = L.x - 60 + (i % 20) * 6.1, y = L.y - 40 + Math.floor(i / 20) * 4.1; const w = wet(x, y); return (H.surf(x, y) === 'water') === w || [[.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([a, b]) => wet(x + a, y + b) !== w); }), 'water hazard edge matches the drawn water');
 });
-if (!quick) T('solver (new controls)', () => { const out = []; for (const s of HO.SPECS) { const f = []; for (const k of ['2026-10-26', '2026-10-31']) f.push(SO.playHole(RU.round(k), s.id, 'full', 1, 1, true).strokes);
+if (!quick) T('solver (new controls)', () => { const out = []; for (const s of SOLVE()) { const f = []; for (const k of ['2026-10-26', '2026-10-31']) f.push(SO.playHole(RU.round(k), s.id, 'full', 1, 1, true).strokes);
     const avg = f.reduce((a, b) => a + b, 0) / f.length; out.push(`${s.id} ${avg.toFixed(1)}`); ok(avg <= s.par + 2, s.id + ' new controls: a good player still scores (' + avg + ')'); } console.log('new controls: ' + out.join(' · ')); });
 if (!quick) T('solver', () => { const keys = ['2026-10-26', '2026-10-28', '2026-10-31', '2026-11-02'], out = [];
-  for (const s of HO.SPECS) { const f = []; for (const k of keys) for (let sd = 1; sd <= 4; sd++) f.push(SO.playHole(RU.round(k), s.id, 'full', 1, sd).strokes);
+  for (const s of SOLVE()) { const f = []; for (const k of keys) for (let sd = 1; sd <= 4; sd++) f.push(SO.playHole(RU.round(k), s.id, 'full', 1, sd).strokes);
     const avg = f.reduce((a, b) => a + b, 0) / f.length, bird = f.filter(v => v < s.par).length; out.push(`${s.id} par ${s.par} avg ${avg.toFixed(2)} birdies ${bird}/${f.length}`);
     ok(avg <= s.par + 1.2, s.id + ' a good player makes about par (' + avg.toFixed(2) + ')'); /* v5: slower greens make the solver's short-par-3 birdie putts drop a bit more (hp5 2.50 -> 2.38) */ ok(avg >= s.par - (s.par === 3 ? .7 : .6), s.id + ' not too easy (' + avg.toFixed(2) + ')'); }
   console.log(out.join('\n')); });

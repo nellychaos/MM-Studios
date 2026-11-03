@@ -128,3 +128,36 @@ Solver: 16 'full' plays per hole (4 days x 4 seeds), the test.js bands (par 3: 2
 Frames, before and after: `audit/v5e/<hole>-overview-before.jpg` and `-after.jpg`; the Biarritz in the putting view (sm2@B, from the front plateau to the back pin): `audit/v5e/sm2-green-before.jpg`, `-after.jpg`.
 
 Named pins on the changed holes: sm2 F 4,143.5 / M 9.5,144.5 / B 9.5,163 / T 2.5,163.5; hp4 and sm3 kept their pins relative to their greens; home and longwater did not change.
+
+## v6: Arvenwald Golf Club, the elevation course (2026-11-03)
+
+A fourth course, all about height and natural features: an alpine valley in late summer, with granite crags, scree, a glacier creek in a gorge, a waterfall, a tarn under a cliff, cowbells on the high pasture and snow peaks all round. Course id `alpine`, holes `my1` to `my9`, `relief: 1` on each. A classic club name: the Arve is the Swiss stone pine of the high valleys. It plays in Free play and the Range only, until Nelson has played it; then it joins the Daily and the Weekend together. `POOLS[0].ids` is now the 27 holes written out, so neither draws it (Nelson, 2026-11-03; the pools reset in December before the full launch).
+
+Height = metres above the course's lowest ground. Change = green minus tee. Plays = the 'plays like' distance from the tee with the driver or the club the game picks (sim.js `playsLike`). Solver = 16 'full' plays (4 days x 4 seeds), the test.js bands (par 3: 2.3 to 4.2; par 4: 3.4 to 5.2; par 5: 4.4 to 6.2).
+
+| Hole | Par | Len | Tee | Green | Change | Plays | Solver | Score | Strategic idea |
+|---|---|---|---|---|---|---|---|---|---|
+| my1 The Plunge | 4 | 338 | 49 | 12 | -37 | 302 | 4.19 (1/16 birdies) | 4 | Off a crag to a valley fairway. The glacier creek runs down the right; the left is longer but dry, with a bunker at 248 m. A gentle opener with a big view |
+| my2 Scree Shelf | 3 | 160 | 13 | 25 | +12 | 178 | 3.50 (2/16) | 4 | Uphill to a shelf cut into the scree, rock behind. Short hits the bank and rolls 30 m back down the scree. Take two clubs more; the hardest par 3 |
+| my3 Split Decision | 5 | 471 | 22 | 31 | +9 | 482 | 5.13 (4/16) | 5 | Two fairways split by a 7 m rock bank. The upper terrace (left) is shorter and sees the green but is narrow with the drop on its right; the lower right is wide and safe but blind for the second. The creek crosses both at 350 m |
+| my4 Tarn It | 4 | 282 | 71 | 23 | -48 | 236 | 4.13 (0/16) | 4 | Drivable, 48 m downhill. The tarn guards the front left of a raised green, a bunker and a pot the right. Driver for the green, or an iron to the flat and a wedge |
+| my5 Mind the Gorge | 3 | 174 | 59 | 32 | -26 | 152 | 2.81 (4/16) | 4 | All carry over a gorge 24 m deep with a creek in its floor. Bail-out right; short is wet. Plays two clubs shorter than it reads |
+| my6 Hogback | 5 | 489 | 33 | 51 | +18 | 517 | 5.19 (3/16) | 4 | A ridge-top fairway with fall-offs of 8 m both sides and a pond in the right hollow. Climbs to a green on the saddle. Miss the spine and you play up from the hollows |
+| my7 Cowbell Crest | 4 | 356 | 47 | 20 | -27 | 330 | 3.94 (5/16) | 5 | Blind drive over a crest at 210 m: aim at the red and white cowbell post. Past the crest the ball runs down a long slope to a green in a punchbowl. Short of the crest is a blind uphill second |
+| my8 Ledge End | 3 | 135 | 35 | 26 | -8 | 129 | 3.06 (3/16) | 4 | A green on the cliff edge. The cliff drops 26 m into the tarn on the left; a rock wall right kicks a bail-out back. A ball off the cliff is a water drop back on top (never on the face) |
+| my9 Alp and Away | 5 | 517 | 101 | 45 | -56 | 462 | 5.13 (3/16) | 5 | From a crag 101 m up, carry the gorge to a fairway 50 m below. A waterfall creek crosses at 435 m and the green sits on a shelf 15 m above it, by the hut. Go for it in two over the creek and up the bank, or lay up and pitch |
+
+Par 36, 2,922 m. Seven holes change 12 m or more between tee and green, five more than 25 m; both directions. Mean score 4.1 of 5.
+
+### Engine (all gated: the 27 other holes are unchanged)
+Checked against the base commit (107704f): heights, surfaces, gradients, trees and named pins of all 27 holes (designed cup and two pins each) and six full shots on each, plus the Daily holes of 60 days: identical to the bit.
+- **Terrain** (holes.js): new lift types `profile` (the hole's long section), `step` (a terrace edge, a shelf or a cliff; `fade` ends it), `gorge`, `ring` (a punchbowl rim), `shelf` (flatten to a height) and `walls` (mountain sides outside the bounds). Water `level: 'bed'` follows its own creek bed down a slope, so a creek can fall as a waterfall. No tree on ground steeper than 80 % on a relief hole.
+- **Flight and roll**: unchanged. The flight already lands on the true ground height (uphill plays longer, downhill shorter), and the roll and bounce already use the slope on every surface.
+- **Lies** (rules.js `slopeAt`): on a relief hole the lie reads at most 10 % each way at 0.6 strength (6 % at most), so a hillside lie bends the shot a little and visibly, never a lot.
+- **Drops** (sim.js `backOff`): on a relief hole a water drop is never on ground steeper than 45 % (a cliff or a gorge wall).
+- **Plays like** (sim.js `elevK`, `playsLike`): per club, from the sim (a flush, still-air strike onto a ramp 40 m down or 20 m up). Long clubs gain more from a drop than wedges. Shown under the pin distance ("plays 152 m") and in the target tip, and used for the auto club and the lay-up spot, at the assisted levels only (Beginner and Amateur: the `distance` aid of the swing-difficulty branch); at Pro and Elite the course reads like any other, flat distance and flat club choice. Never fed to a stroke; no wind or slope read.
+- **Camera** (game.js): on a relief hole the flight camera follows the ball's height above its own ground, and the eye never sits in or cuts through a hillside. At address (v6c, `frameAddress`): for a target at least 3 m below, the eye rises up to 6 m (stepping back 0.3 m per metre) to see over the edge of the tee pad; then the view tilts toward the target only as far as keeps Scout in the frame (the feet above the bottom 22 % of a phone screen, the head below the top). An uphill crest stays a blind shot. `golf-v3/tee-frame.test.mjs` checks Scout and the ball in frame at the tee on all 36 holes, phone and desktop.
+- **Tee character** (decor.js, v6c): granite tee markers, boulders round the sides and back of the pad, a rim of stones at its front corners, scree patches in the pasture round the tee.
+- **Look and sound**: theme `alpine` (decor.js), mood `mountain` (world.js), a high snow-capped far ring and a full ring of peaks, granite on steep ground and snow up high, spruce with golden larch, choughs, cows with bells, the marker post, white water at the falls; a sound bed of two winds, a soft waterfall roar, synth cowbells and the odd marmot whistle (golf/audio.js). Draw calls at phone size: 38 to 58 per hole, inside the range of the other courses (43 to 59 measured on hp9, sm4, dogleg).
+
+Frames: the session notes folder `swing-course-4/` (tee, overview and side view per hole, and three contact sheets).

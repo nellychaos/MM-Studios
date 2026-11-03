@@ -84,7 +84,11 @@
     if (res.holed) n.done = true; else if (n.strokes >= H.par + 4) { n.done = true; n.picked = true; n.strokes = H.par + 4; } // pick up at par + 4
     return n; }
   function slopeAt(H, b, aimDeg) { const g = H.grad(b[0], b[1]), a = rad(aimDeg), f = [msin(a), mcos(a)];
-    return { up: g[0] * f[0] + g[1] * f[1], side: g[0] * f[1] - g[1] * f[0] }; }
+    const up = g[0] * f[0] + g[1] * f[1], side = g[0] * f[1] - g[1] * f[0];
+    // v6 relief: on a hole with big relief a lie reads at most 10 % each way, at 0.6 strength (up to 6 %): steep hillsides stay playable and the
+    // effect stays small and readable. The first 27 holes have no relief flag and read the slope as before
+    if (H.spec && H.spec.relief) { const c = v => Math.max(-.1, Math.min(.1, v)) * .6; return { up: c(up), side: c(side) }; }
+    return { up, side }; }
   const start = holeId => ({ ball: HO.hole(holeId).tee.slice(), strokes: 0, putts: 0, done: false });
   // the scorecard from a log: entries { hole: 1-based index in the round, a, p, sx, sy, club, ms }
   function recordFrom(R, inputs) { // R.level: the round's assist level (the help in the sim)

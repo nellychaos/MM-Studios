@@ -4,8 +4,9 @@
 
 | Suite | Command | Gate |
 |---|---|---|
-| Unit / solver / feel | `node golf-v3/test.js` | 626 passed (full run ~12–15 min; `--quick` skips solver) |
+| Unit / solver / feel | `node golf-v3/test.js` (`--course alpine` runs the solver on one course only) | 626 passed (full run ~12-15 min; `--quick` skips solver) |
 | Headless playtest | `node --experimental-websocket golf-v3/playtest.mjs` | 34/0 |
+| Tee framing | `node --experimental-websocket golf-v3/tee-frame.test.mjs [--holes id,id]` | Scout and the ball in frame at the tee, all holes, phone and desktop (v6c) |
 | Replay | `node api/replay-test.js` | 33/0 |
 | API | `TEST_DATABASE_URL='postgres:///mmstudios_test?host=/var/run/postgresql' node api/test.js` | 87/0 |
 | Core conformance | `node core/conformance.js` | 104/0 |
