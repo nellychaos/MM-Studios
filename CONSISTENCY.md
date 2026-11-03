@@ -46,6 +46,13 @@ One word for one thing, one layout for one surface. A game keeps its sport: its 
 - Send feedback: one row in both games, "Copied. Paste it into your message." for Copy details online and in a static build.
 - The copy scan (strings and page text in the core, both games, the hub and the privacy page) finds no em or en dashes and no emojis. The Sixes tutorial uses text stars (★) and check marks, which are not emoji. "C'mon!" is a cast shout, not an instruction.
 
+## Assist levels and one board (2026-11-03, docs/systems-design.md 1.1 and 1.2)
+
+- **Levels:** Beginner, Amateur, Pro, Elite in Smash and Sixes (was Coach, Hints, Light, Off): the daily card, the settings row and picker, the result meta ("Amateur level"), the Smash share text and match log, the tour stars ("Win at Pro or Elite"), the Sixes series hint and two achievements ("at Elite"). The records keep their stored helper ids; `games.js` maps them for display (`levelName`), so no ranked record or replay changes. The word "Helper" is now "Level" (`WORDS.helper`).
+- **Boards:** the division tabs ("Pro board", "Assisted board") are now two chips on one board: Everyone (chosen first) and Pro and Elite. Every row has a level badge. The API takes `division=all` for Everyone and adds `level` and `chips` to a board; with no division it keeps the old default, so the hub and live clients do not change.
+- **Swing:** no levels yet (the difficulty session adds them). The badge and the chips work for any game with divisions, and the level map takes the new ids Swing will store.
+- **Tests:** `api/levels-test.js` (in `npm test`), `core/consistency-test.js`, and the board chips in `tools/consistency_ui.test.mjs`.
+
 ## Tests
 
 - `node core/consistency-test.js` (in `npm test`): the core exports the shared parts, both games call them, the Sixes bundle carries them, no game builds its own copy, the old words are gone, and the copy rules hold.

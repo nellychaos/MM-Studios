@@ -37,7 +37,7 @@ export const ACHIEVEMENTS = [
   A('spare', 'With balls to spare', 'Win a chase with 3 balls or more left.', c => c.f.won && c.f.max - c.f.balls.length >= 3),
   A('grounds', 'Grand tour', 'Bat at five different grounds.', (c, P) => P.count('playedAt') >= 5),
   A('superover', 'Super Over hero', 'Win a Super Over.', c => c.f.won && c.f.mode === 'superover'),
-  A('barepaws', 'Bare paws', 'Win a chase with the helper Off.', c => c.f.won && c.f.helper === 'Off', { secret: true }),
+  A('barepaws', 'Bare paws', 'Win a chase at Elite.', c => c.f.won && c.f.helper === 'Off', { secret: true }),
   A('fullmarks', 'Full marks', 'All 24 stars in one series season.', (c, P) => P.seasonStars(P.season()) >= STOPS.length * 3, { on: 'stop' }),
   A('overseas', 'Overseas pro', 'Win a weekly event.', c => !!c.won, { on: 'event' })
 ];

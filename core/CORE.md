@@ -44,7 +44,8 @@ Load order in a page: `mm-studios-infra.js` first (in the head, after the game's
 - **The first attempt that starts is the ranked one.** Every later attempt that day is practice and never changes the board.
 - **Leaving a ranked go ends it, and it counts as it stood** (2026-10-22). Leaving means a quit to the menu, a reload or a closed page, because a match cannot resume in a new page. The title screen ends a go that is not running in this page (`store.running(key)` is false) with `store.leave(key)`, and the board shows it at once as "Left early at 3-5". A go left early never ranks as a win. The 30-minute close stays as a backstop for a page that never comes back.
 - **One player across all games.** The player is anonymous: a random id, a token on the device, and a handle when they pick one. No email. A recovery code moves the player to another device.
-- **Boards:** Today, Friends, Clubs and Week, for each game. Smash has a Pro board (helper Light or Off) and an Assisted board (Coach or Hints).
+- **Assist levels** (docs/systems-design.md 1.1, 2026-11-03): Beginner, Amateur, Pro, Elite in every game. A record keeps the helper id it was played with (Smash and Sixes: Coach, Hints, Light, Off), so no ranked record or replay changes; `MMStudiosGames.levelName(helper)` gives the level for every screen (it also takes the new ids `beginner`, `amateur`, `pro`, `elite`), and `MMStudiosUI.levelText(helper)` gives "Amateur level" for a result.
+- **Boards:** Today, Friends, Clubs and Week, for each game. One board per Daily with two chips (`MMStudiosGames.BOARD_CHIPS`): Everyone (`division=all`, every level in one list) and Pro and Elite (the stored `pro` division: Light and Off). Each row shows its level badge (`row.level`). The stored divisions (`pro`, `assisted`) do not change; the percentile and the Week points stay inside them. A board asked for with no division keeps the old default (the player's own division).
 - **The percentile line:** "You beat 73% of today's players. Rank 4 of 15."
 - **The Week:** each day earns the percentage of players you beat (0-100). One game is worth up to 700 a week. The MM Studios week adds every game.
 - **Streaks:** a day streak per game, and an MM Studios streak for days with any daily played. Streaks come from the saved results, so they cannot drift.
@@ -96,7 +97,7 @@ Each game defines:
 | `rankKey(rec)` | One number, higher is better. Smash: wins, then the margin, then fewer unforced errors |
 | `summary`, `headline`, `subline`, `context`, `result`, `strip` | How the result reads on boards, the result card and the share text |
 | `check(rec)`, `minSeconds(rec)` | The server's checks. Returns the list of problems |
-| `divisions`, `division(rec)` | Separate boards (Smash: Pro and Assisted) |
+| `divisions`, `division(rec)` | The stored ranking divisions (`pro`: Pro and Elite; `assisted`: Beginner and Amateur). The board shows them as the chips Everyone and Pro and Elite |
 
 `MMStudiosGames.today('smash')` gives today's daily for any page.
 

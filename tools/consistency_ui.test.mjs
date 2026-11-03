@@ -37,13 +37,14 @@ const duotone = `[...document.querySelectorAll('[data-core] h1, [data-core] h2, 
 // how to reach each surface in each game (the same routes a player takes, through the game's own debug hooks)
 const GAMES = {
   smash: { url: '/smash/', lab: 'Rally Lab', ready: `!!(window.__smash && document.querySelector('#titleMount .mms-l3'))`,
+    boards: `document.querySelector('.mms-tabbar [data-tab="board"]').click()`,
     settings: `(() => { document.querySelector('[data-tab="you"]').click(); const b = document.querySelector('[data-you="settings"]'); if (b) b.click(); })()`,
     howto: `document.querySelector('[data-core="settings"] [data-go="howto"]').click()`,
     play: `window.__smash.api.startMatch()`, pause: `document.getElementById('bMenu').click()`,
     finish: `(() => { const G = window.__smash; for (let i = 0; i < 400 && G.match && G.match.winner == null; i++) { G.S.result = Object.assign({}, G.S.result || {}, { winner: i % 3 ? 'H' : 'O', how: 'winner' }); G.api.onResult(); } return G.match && G.match.winner != null; })()`,
     daily: `(() => { const T = MMStudiosGames.today('smash'); window.__smash.api.startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: true } }); })()` },
   sixes: { url: '/sixes/prototype/index.html', lab: 'Shot Lab', ready: `!!(window.__scoutMenu && document.querySelector('#ss-core-title .mms-l3'))`,
-    settings: `window.__scoutMenu.go('settings')`, howto: `document.querySelector('[data-core="settings"] [data-go="howto"]').click()`,
+    boards: `window.__scoutMenu.go('leaderboard')`, settings: `window.__scoutMenu.go('settings')`, howto: `document.querySelector('[data-core="settings"] [data-go="howto"]').click()`,
     play: `(() => { const M = window.__scoutMenu; M.state.mode = 'ranked'; M.startGame(); })()`, pause: `window.__scoutMenu.pause()`,
     finish: `(window.__scoutMenu.showResult({ runs: 23, wkts: 1, balls: 12, log: '14·62W1··41' }), true)`,
     daily: `window.__scoutMenu.startDaily()`, dailyFinish: `(window.__scoutMenu.showResult({ runs: 17, wkts: 2, balls: 12, log: '1·4·W26·W··4' }), true)` },
@@ -105,10 +106,18 @@ try {
       await P.ev(g.finish); await P.until(`!!document.querySelector('[data-core="result"] [data-again]')`, 15000, 'the result card');
       const rs = await P.ev(`(() => { const r = [...document.querySelectorAll('[data-core="result"]')].find(e => e.offsetParent); return { k: r.querySelector('.mms-res__hd .mms-kicker').textContent, h: r.querySelector('h1').textContent, cta: r.querySelector('.mms-cta').textContent.trim(), q: [...r.querySelectorAll('.mms-duo .mms-qb')].map(b => b.textContent.trim()), meta: r.querySelector('[data-meta] .mms-kicker').textContent }; })()`);
       check(`${tag} result: the core card with Play again, then Practice and Stats`, rs.cta === 'Play again' && rs.q.join() === 'Practice,Stats' && rs.k && rs.h, JSON.stringify(rs));
-      check(`${tag} result: the meta line says the helper as "Helper <level>"`, /^Helper \w+/.test(rs.meta), rs.meta);
+      check(`${tag} result: the meta line says the level as "<level> level" (Beginner, Amateur, Pro or Elite)`, /^(Beginner|Amateur|Pro|Elite) level/.test(rs.meta), rs.meta);
       (seen.result = seen.result || {})[id] = [rs.cta].concat(rs.q).join('|');
       await common(P, 'result'); await shot(P, `${id}-result-${v.name}`);
       check(`${tag}: no console errors`, !errs(P).length, errs(P).slice(0, 3).join(' | '));
+      await close(P);
+
+      // the board: one list per Daily with two chips, Everyone (chosen first) and Pro and Elite (docs/systems-design.md 1.2)
+      P = await fresh(); await P.ev(g.boards);
+      const bd = await P.until(`(() => { const c = [...document.querySelectorAll('[role=group][aria-label="Who to rank"] .mms-chip')]; return c.length ? c.map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(',') : null; })()`, 15000, 'the board chips');
+      check(`${tag} boards: the chips Everyone (chosen) and Pro and Elite, no division tabs`, bd === 'Everyone*,Pro and Elite' && !(await P.ev(`[...document.querySelectorAll('.mms-tab')].some(t => / board$/.test(t.textContent))`)), bd);
+      (seen.boards = seen.boards || {})[id] = bd;
+      await common(P, 'boards'); await shot(P, `${id}-boards-${v.name}`);
       await close(P);
 
       // the daily result

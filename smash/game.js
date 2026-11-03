@@ -115,11 +115,12 @@
   // and firstDaily, which the daily card and the result show as "Coach, first daily"
   const firstDaily = () => !G.sel.guides && TUT.status() !== 'done';
   const dailyHelper = () => G.sel.guides || (firstDaily() ? 'beginner' : DAILY_HELPER);
-  const HELPERS = [['', 'Match the opponent', 'Follows the opponent. The daily uses Hints, or Coach until you finish the guided match.', ''],
-    ['beginner', 'Coach', 'Big timing windows. Calls the pattern.', 'Assisted board'],
-    ['intermediate', 'Hints', 'Names the ball. Wide timing windows.', 'Assisted board'],
-    ['advanced', 'Light', 'Reviews your shot. Near-real windows.', 'Pro board'],
-    ['elite', 'Off', 'Real timing. No help.', 'Pro board']];
+  // the assist levels (docs/systems-design.md 1.1): the keys stay (the stored guides ids); the screens show Beginner, Amateur, Pro, Elite
+  const HELPERS = [['', 'Match the opponent', 'Follows the opponent. The daily uses Amateur, or Beginner until you finish the guided match.', ''],
+    ['beginner', 'Beginner', 'The game helps you play. Big timing windows; calls the pattern.', ''],
+    ['intermediate', 'Amateur', 'The game shows you and helps a little. Names the ball; wide timing windows.', ''],
+    ['advanced', 'Pro', 'The game shows you; you play it. Reviews your shot; near-real windows.', 'Pro and Elite board'],
+    ['elite', 'Elite', 'No help. Real timing.', 'Pro and Elite board']];
   const helperName = k => (HELPERS.find(h => h[0] === k) || HELPERS[0])[1];
   const CAM_NOTE = ['High behind the baseline.', 'Behind Scout. It moves with you.', 'Low behind the baseline.', 'From the side.', 'Straight down.'];
   const fmtNote = f => f.tiebreakOnly ? `First to ${f.tbTo} by 2.` : f.bestOf > 1 ? `Best of ${f.bestOf} sets of ${f.games} games.` : `First to ${f.games} games by 2.`;
@@ -194,8 +195,8 @@
       onPlay: startDaily, onReplay: startDaily, onBoard: go('board'),
       inCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits in the daily card
         const cur = dailyHelper(), pro = cur === 'advanced' || cur === 'elite', first = firstDaily();
-        slot.innerHTML = `<div class="mms-inrow"><span class="mms-kicker">Helper<br><span class="sm-board">${pro ? 'Pro' : 'Assisted'}</span></span>${seg('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, `Helper for the daily: ${pro ? 'Pro' : 'Assisted'} board`, 'mms-tabs--sm')}</div>`
-          + (first ? '<p class="mms-hint">Coach, first daily: until your first match is done.</p>' : '');
+        slot.innerHTML = `<div class="mms-inrow"><span class="mms-kicker">Level</span>${seg('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, `Level for the daily${pro ? ': on the Pro and Elite board too' : ''}`, 'mms-tabs--sm')}</div>`
+          + (first ? '<p class="mms-hint">Beginner for your first daily, until your first match is done.</p>' : '');
         slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); G.dhFocus = performance.now(); refill(refreshTitle); }); rove(slot);
         // the core title redraws again when the server answers; keep the keyboard focus on the helper picker through that redraw
         if (performance.now() - (G.dhFocus || -1e9) < 3000 && document.activeElement === document.body) { const t = slot.querySelector('[aria-checked=true]'); if (t) setTimeout(() => t.focus({ preventScroll: true })); } },
@@ -291,7 +292,7 @@
     const gfx = !G.r3 ? '' : R3 && R3.failed ? '3D did not load. Playing in 2D.' : '';
     // the core settings panel (the same order and words in Sixes): Play, Sound (these rows as they are), Access, More, the build
     UI.settings(body, { conn, sport: 'tennis', leagueUrl: C.daily.shareUrl || undefined, foot: [CLIENT, pf ? `${pf.fps} fps${DOT}${pf.pixelRatio}x` : ''],
-      play: [{ icon: 'star', title: 'Helper', value: helperName(G.sel.guides), attrs: 'data-pick="helper"' }, { icon: 'camera', title: 'Camera', value: CAMS[G.cam].name, attrs: 'data-pick="cam"' },
+      play: [{ icon: 'star', title: UI.WORDS.helper, value: helperName(G.sel.guides), attrs: 'data-pick="helper"' }, { icon: 'camera', title: 'Camera', value: CAMS[G.cam].name, attrs: 'data-pick="cam"' },
         { icon: 'cube', title: '3D', sub: gfx, html: UI.switchHtml(G.r3, '3D graphics', 'data-sw="r3"') }],
       sound: [{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${au.volume}" data-vol aria-label="Volume">` },
         { icon: 'mix', title: 'Sound', html: UI.switchHtml(snd, 'Sound', 'data-sw="sound"') }, { icon: 'music', title: 'Music', html: UI.switchHtml(au.music, 'Music', 'data-aud="music"') },
@@ -302,7 +303,7 @@
       feedback: () => { const R3b = window.SmashR3, p = R3b && R3b.perf; return { screen: G.ret === 'pause' ? 'settings in a match' : 'settings', device: { renderer: G.r3 ? (R3b && R3b.failed ? '2d (3d failed)' : '3d') : '2d', fps: p ? p.fps : null } }; },
       details: async () => { const R3b = window.SmashR3, p = R3b && R3b.perf;
         return [`Scout Smash ${await buildStamp()}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, G.touch ? 'touch' : 'mouse and keyboard', G.r3 ? (R3b && R3b.failed ? '3D failed, 2D' : '3D') : '2D', p ? `${p.fps} fps at ${p.pixelRatio}x` : 'no frame rate yet', navigator.userAgent].join(DOT); } });
-    body.querySelector('[data-pick="helper"]').onclick = () => UI.picker({ title: 'Helper', value: G.sel.guides || 'auto', onPick: v => { G.sel.guides = v === 'auto' ? '' : v; store('sm_guides', G.sel.guides); refill(fillYou); },
+    body.querySelector('[data-pick="helper"]').onclick = () => UI.picker({ title: UI.WORDS.helper, value: G.sel.guides || 'auto', onPick: v => { G.sel.guides = v === 'auto' ? '' : v; store('sm_guides', G.sel.guides); refill(fillYou); },
       items: HELPERS.map(([k, t, d, b]) => ({ id: k || 'auto', title: t, meta: b, desc: d })) });
     body.querySelector('[data-pick="cam"]').onclick = () => UI.picker({ title: 'Camera', value: String(G.cam), onPick: v => { G.cam = +v; store('sm_cam', v); refill(fillYou); },
       items: CAMS.map((c, i) => ({ id: String(i), title: c.name, desc: CAM_NOTE[i] || '' })) });
@@ -410,10 +411,10 @@
     showScreen('result'); col.querySelector('[data-again]').focus({ preventScroll: true });
   }
   const tourHelper = stop => G.sel.guides || C.tiers[C.opponents[stop.opp].tier].guides; // what the match plays at (dailyRec kit.guides)
-  // a stop's three stars as rows: win it, its goal, win it at Light or Off (with the helper it would play at now)
+  // a stop's three stars as rows: win it, its goal, win it at Pro or Elite (with the level it would play at now)
   const star1 = on => `<span class="mms-stars" role="img" aria-label="${on ? 'Earned' : 'Not earned yet'}"><i class="${on ? 'on' : ''}"></i></span>`;
   const starRows = (stop, st) => `<div class="sm-starrow">${UI.rows([{ title: 'Win', html: star1(st[0]) }, { title: stop.goalText, html: star1(st[1]) },
-    { title: 'Win at Light or Off', value: helperName(tourHelper(stop)), html: star1(st[2]) }])}</div>`;
+    { title: 'Win at Pro or Elite', value: helperName(tourHelper(stop)), html: star1(st[2]) }])}</div>`;
   // a stop's card: the opponent, the court, the format, the stars, and Walk on court
   function stopSheet(stop) {
     const o = C.opponents[stop.opp], f = PR.formatFor(stop, PROG.season()), rc = PROG.stopRec(stop.id), st = rc ? rc.stars : [0, 0, 0];
@@ -656,7 +657,7 @@
     if (G.eventRes) return showEventResult(r);
     const W = UI.WORDS, cur = { ...G.cur }; // the core result card, the same as a Sixes innings: Play again, then Practice and Stats
     const col = UI.resultCard($('resultMount'), { game: 'smash', kicker: `${fmtName(G.cur.format)}${DOT}${surfName(r.surface)}`, head: r.won ? 'Won' : 'Lost', panel: scorePanel(r),
-      sr: `Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.`, meta: [`${W.helper} ${r.helper}`, r.racquet],
+      sr: `Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.`, meta: [UI.levelText(r.helper), r.racquet],
       cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => startMatch(cur) },
       quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-setup', onClick: () => { toTitle(); showScreen('practice'); } }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => { toTitle(); showScreen('stats'); } }],
       onHome: () => toTitle() }).el;
@@ -666,7 +667,7 @@
   // the daily: the MM Studios result card (percentile line, streaks, share) with the scorebug as its score panel
   function showDailyResult(r) {
     showScreen('mresult');
-    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.WORDS.helper} ${r.helper}${r.firstDaily ? ', first daily' : ''}`, head: r.won ? 'Won' : 'Lost',
+    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.levelText(r.helper)}${r.firstDaily ? ', first daily' : ''}`, head: r.won ? 'Won' : 'Lost',
       panel: p => p.append(scorePanel(r)),
       onBoard: () => { toTitle(); showScreen('board'); }, onAgain: () => startDaily(), onHome: () => toTitle() });
     earnedRows($('mresultMount').firstElementChild); // a ranked daily's awards waited for this card
@@ -1049,7 +1050,7 @@
     // context, top right under the buttons (wide screens)
     if (W >= 760) { const sf = S.sf; font(400, 12); ctx.textAlign = 'right'; const ty = B.top + 44 + 20;
       halo(`${sf.label}, ${sf.city}${DOT}${oppName()}${DOT}${S.kit.name}`, W - pad, ty, COL.ink2);
-      halo(`Camera ${CAMS[G.cam].name}${DOT}helper ${S.guides.label}${G.cur.mode === 'daily' ? DOT + 'Daily #' + G.cur.daily.no + (G.cur.daily.practice ? ' practice' : ' ranked') : ''}${G.slow ? DOT + 'SLOW MOTION' : ''}`, W - pad, ty + 16, COL.ink2); ctx.textAlign = 'left'; }
+      halo(`Camera ${CAMS[G.cam].name}${DOT}${MMG.levelName(S.guides.label)}${G.cur.mode === 'daily' ? DOT + 'Daily #' + G.cur.daily.no + (G.cur.daily.practice ? ' practice' : ' ranked') : ''}${G.slow ? DOT + 'SLOW MOTION' : ''}`, W - pad, ty + 16, COL.ink2); ctx.textAlign = 'left'; }
     // feedback on Scout's last swing (under the score box on a narrow screen, top centre on a wide one). A drill's comparison card, while it
     // is up, carries the timing and the umpire's call, so it replaces both
     const now = S.tick;

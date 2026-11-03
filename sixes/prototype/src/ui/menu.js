@@ -39,8 +39,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // The MM Studios core (core/CORE.md), loaded by index.html before the bundle: the real daily (one ground and attack per UTC day, the first attempt
 // that starts is ranked), its device store, and the title, result and board screens shared with Scout Smash. Without it the old screens run.
 const HELPERS = { Coach: 'beginner', Hints: 'intermediate', Light: 'advanced', Off: 'elite' }; // helper levels set the assists and guides, never the bowlers
-const HELPER_NOTE = { Coach: 'Big timing window, the guides, the shot preview and a coach for every ball.', Hints: 'A wide timing window, the guides, and the coach names each ball.',
-  Light: 'Close to the real timing window. The guide shows only the contact zone after the bounce.', Off: 'The smallest timing window. No guides, no preview.' };
+// the assist levels (docs/systems-design.md 1.1): the keys stay (the stored helper ids); the screens show Beginner, Amateur, Pro, Elite
+const LEVEL = h => (window.MMStudiosGames && MMStudiosGames.levelName ? MMStudiosGames.levelName(h) : h);
+const HELPER_NOTE = { Coach: 'The game helps you play. Big timing window, the guides, the shot preview and a coach for every ball.', Hints: 'The game shows you and helps a little. A wide timing window, the guides, and the coach names each ball.',
+  Light: 'The game shows you; you play it. Close to the real timing window. The guide shows only the contact zone after the bounce.', Off: 'No help. The smallest timing window, no guides, no preview.' };
 const VENUE_OF = { kolkata: 'subcontinent', nw8: 'english', mcg: 'aussie' }; // registry ground keys (venue3d) -> the config's ground keys
 
 export function createMenu(opts) {
@@ -206,7 +208,7 @@ export function createMenu(opts) {
     const s = state.settings, cap = w => w[0].toUpperCase() + w.slice(1), aud = audioApi(), A = audioNow();
     const seg = (k, opts, label) => `<div class="mms-tabs mms-tabs--sm" role="radiogroup" aria-label="${label}">${opts.map(([v, l]) => `<button class="mms-tab" role="radio" data-act="setopt" data-key="${k}" data-val="${v}" aria-checked="${String(s[k]) === String(v)}" tabindex="${String(s[k]) === String(v) ? 0 : -1}">${l}</button>`).join('')}</div>`;
     MUI.settings(el, { conn: core ? conn : null, sport: 'cricket', foot: [window.SS_VERSION || 'dev'],
-      play: [{ icon: 'star', title: MUI.WORDS.helper, value: state.helper, attrs: 'data-act="pick-helper"' }, { icon: 'hand', title: 'Swing', html: seg('scheme', [['react', 'React'], ['flick', 'Flick']], 'Swing scheme') },
+      play: [{ icon: 'star', title: MUI.WORDS.helper, value: LEVEL(state.helper), attrs: 'data-act="pick-helper"' }, { icon: 'hand', title: 'Swing', html: seg('scheme', [['react', 'React'], ['flick', 'Flick']], 'Swing scheme') },
         { icon: 'motion', title: 'Sensitivity', html: `<input type="range" min="0.6" max="1.4" step="0.1" value="${s.sensitivity}" data-set="sensitivity" aria-label="Sensitivity">` },
         { icon: 'camera', title: 'Camera', value: cap(s.camera), attrs: 'data-act="pick-camera"' }, { icon: 'cube', title: 'Detail', html: seg('quality', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], 'Stadium detail') }],
       sound: [{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${A.volume}" data-audio="volume" aria-label="Volume">` },
@@ -220,7 +222,7 @@ export function createMenu(opts) {
   // the helper for practice innings (the daily card sets it too): the same picker as Smash, with the board it gives
   function pickHelper() {
     MUI.picker({ title: MUI.WORDS.helper, value: state.helper, onPick: h => { state.helper = h; if (store) store('ss_helper', h); render(); },
-      items: Object.keys(HELPERS).map(h => ({ id: h, title: h, meta: h === 'Light' || h === 'Off' ? 'Pro board' : 'Assisted board', desc: HELPER_NOTE[h] })) });
+      items: Object.keys(HELPERS).map(h => ({ id: h, title: LEVEL(h), meta: h === 'Light' || h === 'Off' ? 'Pro and Elite board' : '', desc: HELPER_NOTE[h] })) });
   }
   function pickCamera() {
     MUI.picker({ title: 'Camera', value: state.settings.camera, onPick: v => { setOpt('camera', v); render(); },
@@ -247,7 +249,7 @@ export function createMenu(opts) {
   }
   function helperHTML() { // the helper picker, in the daily card (the core title's inCard slot); the board it gives under the label
     const pro = state.helper === 'Light' || state.helper === 'Off';
-    return `<div class="mms-inrow"><span class="mms-kicker">Helper<br><span class="ss-board">${pro ? 'Pro' : 'Assisted'}</span></span><div class="mms-tabs mms-tabs--sm" role="radiogroup" aria-label="Helper for the daily: ${pro ? 'Pro' : 'Assisted'} board">${Object.keys(HELPERS).map(h => `<button class="mms-tab" role="radio" data-act="helper" data-helper="${h}" aria-checked="${h === state.helper}" tabindex="${h === state.helper ? 0 : -1}">${h}</button>`).join('')}</div></div>`;
+    return `<div class="mms-inrow"><span class="mms-kicker">Level</span><div class="mms-tabs mms-tabs--sm" role="radiogroup" aria-label="Level for the daily${pro ? ': on the Pro and Elite board too' : ''}">${Object.keys(HELPERS).map(h => `<button class="mms-tab" role="radio" data-act="helper" data-helper="${h}" aria-checked="${h === state.helper}" tabindex="${h === state.helper ? 0 : -1}">${LEVEL(h)}</button>`).join('')}</div></div>`;
   }
   // today's ground, ball, length and bowlers, as icons on the daily card
   function dailyFacts(T) {
@@ -434,7 +436,7 @@ export function createMenu(opts) {
     const p = state.prog, out = []; if (!MUI) return { status: '', earned: null };
     if (state.pb && state.pb.status === 'best') out.push(`<p class="mms-kicker" style="display:flex;gap:8px;align-items:center;margin:0">${window.MMStudiosBests.chip(state.pb)}<span>Your best innings here</span></p>`); // beat the old best
     if (p && p.stop && state.stop) { const s = Prog.stopById(state.stop);
-      out.push(`<section class="mms-plate"><p class="mms-kicker">${esc(s.title)}</p><div class="mms-spread"><p class="mms-p">${p.won ? (s.final ? 'The Little Urn is yours.' : 'Fixture won.') : 'Not this time. Try again.'} ${p.stop.gained > 0 ? `+${p.stop.gained} star${p.stop.gained === 1 ? '' : 's'}.` : ''}</p>${MUI.stars(p.stop.stars.reduce((a, x) => a + x, 0)).outerHTML}</div><p class="mms-hint">Stars: win, ${esc(s.goal.toLowerCase())}, and win with the helper on Light or Off.</p></section>`); }
+      out.push(`<section class="mms-plate"><p class="mms-kicker">${esc(s.title)}</p><div class="mms-spread"><p class="mms-p">${p.won ? (s.final ? 'The Little Urn is yours.' : 'Fixture won.') : 'Not this time. Try again.'} ${p.stop.gained > 0 ? `+${p.stop.gained} star${p.stop.gained === 1 ? '' : 's'}.` : ''}</p>${MUI.stars(p.stop.stars.reduce((a, x) => a + x, 0)).outerHTML}</div><p class="mms-hint">Stars: win, ${esc(s.goal.toLowerCase())}, and win at Pro or Elite.</p></section>`); }
     if (p && p.event) { const X = p.event, E = X.e; // the weekly event: the result and the week's best
       out.push(`<section class="mms-plate"><p class="mms-kicker">This week · ${esc(E.name)}</p><p class="mms-p">${esc(X.summary || '')}. ${X.best ? (X.prev ? 'A new best this week.' : 'Your first go this week.') : `Your best this week: ${esc(evBestText(E))}.`}</p></section>`); }
     return { status: out.length ? `<div style="display:flex;flex-direction:column;gap:12px">${out.join('')}</div>` : '', earned: p && p.awards && p.awards.length ? { list: p.awards.map(a => ({ unlock: !!a.unlock, name: a.name, text: a.text })), label: 'New from this innings' } : null };
@@ -524,7 +526,7 @@ export function createMenu(opts) {
   function mountResultCard(el) {
     const W = MUI.WORDS, B = (getC().bats || {})[state.bat] || {}, P = progParts();
     MUI.resultCard(el, { game: 'sixes', kicker: state.resKicker, head: state.verdict, panel: state.panel + (state.resChase ? `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(state.resChase)}</p>` : ''),
-      status: P.status, earned: P.earned, meta: [`${W.helper} ${state.helper}`, B.name || ''],
+      status: P.status, earned: P.earned, meta: [MUI.levelText(state.helper), B.name || ''],
       cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => act('play-again') },
       quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-practice', onClick: () => go('practice') }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => act('stats') }],
       onHome: () => go('title') });
@@ -561,7 +563,7 @@ export function createMenu(opts) {
     if (state.screen === 'pause') openPause();
     if (state.screen === 'result' && window.MMStudiosTelemetry) setTimeout(() => window.MMStudiosTelemetry.resultLink(root.querySelector('[data-s="result"] .mms-res'), { screen: state.mode === 'daily' ? 'daily result' : 'innings result' }), 0); // Send feedback under the actions
     if (state.screen === 'result' && !(core && state.coreRec)) { const el = root.querySelector('#ss-core-result'); if (el) mountResultCard(el); }
-    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${MUI.WORDS.helper} ${state.helper}`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), status: progParts().status, earned: progParts().earned, onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
+    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: MUI.levelText(state.helper), head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), status: progParts().status, earned: progParts().earned, onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }
 

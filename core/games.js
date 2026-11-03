@@ -8,8 +8,17 @@
   const ballsText = n => `${n} ${n === 1 ? 'ball' : 'balls'}`;
   // a Sixes ball log entry: runs (a number), or a wicket 'W', or 'W<n>' for a wicket after n completed runs (a run-out)
   const ball = b => { const m = /^W(\d*)$/.exec(String(b)); return m ? { wicket: true, runs: +(m[1] || 0) } : { wicket: false, runs: num(b, NaN) }; };
-  // Helper levels change the timing window a lot, so every game ranks them on two boards (decided 2026-10-21)
-  const HELPER_DIVISIONS = [{ id: 'pro', label: 'Pro', helpers: ['Light', 'Off'] }, { id: 'assisted', label: 'Assisted', helpers: ['Coach', 'Hints'] }];
+  // The assist levels (docs/systems-design.md 1.1, Nelson 2026-11-03): Beginner, Amateur, Pro, Elite in every game. A record keeps the
+  // helper id it was played with (Coach, Hints, Light, Off in Smash and Sixes), so no ranked record or replay changes; screens show the
+  // level. A game that stores the new ids (Swing's levels) maps the same way.
+  const LEVELS = [{ id: 'beginner', label: 'Beginner', helpers: ['Coach', 'beginner'] }, { id: 'amateur', label: 'Amateur', helpers: ['Hints', 'amateur', 'intermediate'] },
+    { id: 'pro', label: 'Pro', helpers: ['Light', 'pro', 'advanced'] }, { id: 'elite', label: 'Elite', helpers: ['Off', 'elite'] }];
+  const levelOf = h => (h == null || h === '' ? null : LEVELS.find(l => l.helpers.includes(h) || l.label === h) || null);
+  const levelName = h => { const l = levelOf(h); return l ? l.label : h || ''; };
+  // Levels change the timing window a lot, so the server ranks a Daily in two divisions (decided 2026-10-21; the ids are stored with every
+  // result and never change). The board is one list with two chips (systems-design 1.2): Everyone, and Pro and Elite, which ranks only those
+  const HELPER_DIVISIONS = [{ id: 'pro', label: 'Pro and Elite', helpers: ['Light', 'Off', 'pro', 'advanced', 'elite'] }, { id: 'assisted', label: 'Beginner and Amateur', helpers: ['Coach', 'Hints', 'beginner', 'amateur', 'intermediate'] }];
+  const BOARD_CHIPS = [{ id: 'all', label: 'Everyone' }, { id: 'pro', label: 'Pro and Elite' }];
   // A daily pool can change on a set date without changing any past day: a day uses the last pool whose 'from' is on or
   // before it. To add opponents, append { from: '<a future Monday>', pool: [...], surfaces: [...] }; never edit an old entry.
   const datedPool = (pools, key) => { let p = pools[0]; for (const x of pools) if (x.from <= key) p = x; return p; };
@@ -161,7 +170,7 @@
       summary: r => (r.abandoned ? (r.log && r.log.length ? `Left early at ${(r.score || [0, 0]).join('-')}` : 'Left before the first point') : `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}`),
       headline: r => `${r.abandoned ? 'Left at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}`, subline: r => (r.abandoned ? 'Counts as it stood' : r.won ? 'Tiebreak won' : 'Tiebreak lost'),
       context: r => [r.oppName, r.surfaceLabel].filter(Boolean).join(DOT),
-      result: r => `${r.abandoned ? 'Left early at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + 'helper ' + r.helper : ''}`,
+      result: r => `${r.abandoned ? 'Left early at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + levelName(r.helper) : ''}`,
       strip: r => squares(r.log, 6),
       stripText: r => { const l = r.log || []; return `Scout won ${l.filter(x => x === 0).length} of ${l.length} points`; },
       check(r) {
@@ -246,7 +255,7 @@
   // the next n weeks of events from a day (the calendar in DEPTH.md and the event row's "next week")
   const events = (id, key, n) => { const C = coreOf(), out = []; let k = C.weekStart(key || C.dateKey()); for (let i = 0; i < (n || 6); i++, k = C.addDays(k, 7)) { const e = event(id, k); if (e) out.push(e); } return out; };
 
-  const API = { GAMES, list, get, divisionOf, today, datedPool, HELPER_DIVISIONS, event, events, weekday };
+  const API = { GAMES, list, get, divisionOf, today, datedPool, HELPER_DIVISIONS, BOARD_CHIPS, LEVELS, levelOf, levelName, event, events, weekday };
   root.MMStudiosGames = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

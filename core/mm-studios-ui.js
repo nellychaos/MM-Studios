@@ -321,7 +321,9 @@
   // ---- the shared words (CONSISTENCY.md): one word for one thing in every game. The games use these for their own buttons too ----
   const WORDS = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings',
     howto: 'How to play', paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback',
-    copied: 'Copied. Paste it into your message.', helper: 'Helper' };
+    copied: 'Copied. Paste it into your message.', helper: 'Level' };
+  // the level a result was played at, for a result's meta line: "Amateur level" (a record keeps its old helper id; games.js maps it)
+  const levelText = h => { const n = G.levelName ? G.levelName(h) : h; return n ? `${n} level` : ''; };
 
   // ---- the result card (Matchday): every result in every game, the daily and the rest. The kicker with a close button, the headline,
   // the game's score panel, a meta line, then one orange action (o.cta) and up to two quiet ones (o.quiet). o.before: a node or trusted
@@ -373,10 +375,10 @@
     if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice. The board keeps your ranked go.';
     const today = M.dateKey(), left = card.left, right = card.right;
     left.textContent = `Day streak ${store ? store.streak(today) : 0}${DOT}MM Studios ${M.studioStreak(conn ? conn.backend : M.browserBackend(), today)}`;
-    if (o.metaRight) right.textContent = o.metaRight;
+    right.textContent = o.metaRight || (rec.helper && G.levelOf && G.levelOf(rec.helper) ? levelText(rec.helper) : ''); // the level ("Amateur level"), never the old helper name
     // the club line: the best open-club rank of a verified result ("3rd in r/Cricket today", CLUBS.md)
     const clubLine = r => { const c = r && r.status === 'verified' ? M.clubs.best(r) : null, n = col.querySelector('[data-club]'); n.hidden = !c; if (c) n.innerHTML = `${icon('flag')}<span><b>${esc(M.clubs.line(c))}</b>${DOT}${esc(plural(c.total, 'player'))}</span>`; };
-    if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); clubLine(r); if (r && r.division && r.counted !== false) right.textContent = `${r.division[0].toUpperCase() + r.division.slice(1)} board`; }); else if (!o.practice) pl.set(null);
+    if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); clubLine(r); }); else if (!o.practice) pl.set(null);
     // a challenge this player took for this day: the head-to-head, once the server has the go (SOCIAL.md)
     const ch = conn && conn.social && conn.social.activeChallenge(g.id), vsNode = col.querySelector('[data-vs]');
     if (ch && ch.day === key && !conn.noApi) (o.practice && store && store.challengeResult ? store.challengeResult(key) : store && store.result ? store.result(key).then(() => conn.social.challenge(ch.code)) : Promise.resolve(null))
@@ -467,11 +469,14 @@
   // verified results; a group club board shows every result, as before.
   function board(mount, o) {
     const conn = o.conn, games = o.games || [o.game];
-    const st = { game: o.game || games[0], scope: o.scope || 'today', club: o.club || null, league: o.league || null, division: null, weekGame: games.length > 1 ? 'all' : games[0] };
+    const st = { game: o.game || games[0], scope: o.scope || 'today', club: o.club || null, league: o.league || null, division: o.division || 'all', weekGame: games.length > 1 ? 'all' : games[0] };
     let leaguesSynced = false; // the Week tab: Everyone, then the player's friend leagues (SOCIAL.md)
     const col = el('<div class="mms mms-col" style="width:100%"></div>'); mount.innerHTML = ''; mount.append(col);
     const tabs = (items, cur, attr, sub) => `<div class="mms-tabs${sub ? ' mms-tabs--sub' : ''}" role="tablist">${items.map(([id, label]) => `<button class="mms-tab" role="tab" aria-selected="${id === cur}" data-${attr}="${esc(id)}">${esc(label)}</button>`).join('')}</div>`;
-    const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.days} ${r.days === 1 ? 'day' : 'days'}` : esc(r.summary) + (r.verified ? ` <span class="mms-verified" title="Score checked by a replay">${icon('check')}<span class="mms-sr">checked</span></span>` : '')}</span></li>`).join('');
+    // the level a result was played at (docs/systems-design.md 1.2), as a small badge on its own line under the name (the name keeps its width)
+    const levelBadge = lv => (lv ? `<span class="mms-lvl" title="Played at ${esc(lv)}">${esc(lv)}</span>` : '');
+    const chipLabel = id => ((G.BOARD_CHIPS || []).concat(G.HELPER_DIVISIONS || []).find(c => c.id === id) || {}).label || '';
+    const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}${week ? '' : levelBadge(r.level)}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.days} ${r.days === 1 ? 'day' : 'days'}` : esc(r.summary) + (r.verified ? ` <span class="mms-verified" title="Score checked by a replay">${icon('check')}<span class="mms-sr">checked</span></span>` : '')}</span></li>`).join('');
     const sport = () => (G.get(st.game) || {}).sport;
     const pick = () => clubPicker(conn, { sport: sport(), onChange: () => { clubs = null; }, onClose: () => { const mine = conn.social.myClubs(); if (M.clubs.get(st.club) && !mine.includes(st.club)) st.club = null; if (!st.club && mine.length) st.club = mine[0]; draw(); } });
     let clubs = null, openSynced = false;
@@ -487,7 +492,9 @@
         const chip = (id, label, on) => `<button class="mms-chip" aria-pressed="${on}" data-league="${esc(id)}" style="text-transform:none;letter-spacing:0;font-size:13px;${on ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${esc(label)}</button>`;
         html += `<div class="mms-row">${chip('', 'Everyone', !st.league)}${ls.map(l => chip(l.code, l.name, l.code === st.league)).join('')}<button class="mms-chip" data-leagues style="text-transform:none;letter-spacing:0;font-size:13px">+ League</button></div>`;
       }
-      if (g && g.divisions) html += tabs(g.divisions.map(d => [d.id, d.label + ' board']), st.division || g.divisions[0].id, 'div', true);
+      // one board per Daily with two chips (docs/systems-design.md 1.2): Everyone, and Pro and Elite (ranked among those levels only)
+      if (g && g.divisions) { const chip = (id, label) => `<button class="mms-chip" aria-pressed="${st.division === id}" data-div="${esc(id)}" style="text-transform:none;letter-spacing:0;font-size:13px;${st.division === id ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${esc(label)}</button>`;
+        html += `<div class="mms-row" role="group" aria-label="Who to rank">${(G.BOARD_CHIPS || []).map(c => chip(c.id, c.label)).join('')}</div>`; }
       if (st.scope === 'club') {
         if (!openSynced && !conn.noApi) { openSynced = true; try { await conn.social.openClubs(); } catch (e) { /* the device copy */ } }
         if (!clubs) { try { clubs = (await conn.social.clubs()).clubs; } catch (e) { clubs = []; } }
@@ -518,8 +525,8 @@
           st.division = b.division;
           // an open club board: the club's name as the heading (a subreddit keeps its case), then the game, the played and member counts
           const head = open ? `<div class="mms-board__head" style="flex-wrap:wrap;row-gap:2px"><b style="font:700 19px/1.2 var(--mms-font-ui)">${esc(b.name)}</b><span class="mms-tiny mms-ink-2">${esc(plural(b.total, 'player'))} today</span>
-              <span class="mms-kicker" style="color:var(--mms-paper-ink-2);flex-basis:100%">${esc(g.name)} #${b.no}${b.division ? DOT + esc(b.division) : ''}${DOT}${esc(plural(b.members, 'member'))}</span></div>`
-            : `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">${esc(g.name)} #${b.no}${b.division ? DOT + esc(b.division) : ''}</span><span class="mms-tiny mms-ink-2">${esc(plural(b.total, 'player'))}</span></div>`;
+              <span class="mms-kicker" style="color:var(--mms-paper-ink-2);flex-basis:100%">${esc(g.name)} #${b.no}${b.division && g.divisions ? DOT + esc(chipLabel(b.division)) : ''}${DOT}${esc(plural(b.members, 'member'))}</span></div>`
+            : `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">${esc(g.name)} #${b.no}${b.division && g.divisions ? DOT + esc(chipLabel(b.division)) : ''}</span><span class="mms-tiny mms-ink-2">${esc(plural(b.total, 'player'))}</span></div>`;
           const meRow = b.me && !b.rows.some(r => r.me) ? '<li class="mms-board__gap">...</li>' + rowsHtml(b.near.length ? b.near : [b.me]) : '';
           const empty = st.scope === 'friends' ? `<div class="mms-empty"><p>No friends on today's board yet. Send your link: anyone who opens it joins your Friends board.</p><button class="mms-btn" data-invite>Copy my link</button></div>`
             : open ? `<div class="mms-empty"><p>No checked result in ${esc(b.name)} today yet. The first one sets the mark.</p></div>` : `<div class="mms-empty"><p>Nobody has played today's daily yet. The first result sets the mark.</p></div>`;
@@ -548,7 +555,7 @@
         : `<div class="mms-empty" style="padding-top:4px"><p>Play for your community. Join a club like r/Cricket, and your result counts on its board too.</p><button class="mms-btn mms-btn--sm" data-pick>Find a club</button></div>`);
     }
     on(col, '[data-scope]', 'click', (e, t) => { st.scope = t.dataset.scope; draw(); });
-    on(col, '[data-game]', 'click', (e, t) => { st.game = t.dataset.game; st.division = null; draw(); });
+    on(col, '[data-game]', 'click', (e, t) => { st.game = t.dataset.game; st.division = 'all'; draw(); });
     on(col, '[data-wgame]', 'click', (e, t) => { st.weekGame = t.dataset.wgame; draw(); });
     on(col, '[data-div]', 'click', (e, t) => { st.division = t.dataset.div; draw(); });
     on(col, '[data-club]', 'click', (e, t) => { st.club = t.dataset.club; draw(); });
@@ -792,5 +799,5 @@
 
   root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, challengeSheet, leagueSheet, leaguesRow, prepareShare, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
     appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS,
-    WORDS, resultCard, pause, howto, settings, ladder, achievements, locker, earned };
+    WORDS, levelText, resultCard, pause, howto, settings, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);
