@@ -91,7 +91,10 @@ const ST = { M: null, mode: 'free', lines: [], res: null, phase: 'title', clock:
 const TEAM = { att: null, def: '#4a5866', keeper: '#202224' };
 const disc = (col, r = .6) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .012; return m; };
 const face = (p, x, z, tx, tz) => { p.root.position.set(x, 0, z); if (Math.hypot(tx - x, tz - z) > .05) p.root.rotation.y = Math.atan2(tx - x, tz - z); };
-function move(p, x, z, tx, tz, dt) { const o = p.root.position, sp = dt > 0 ? Math.hypot(x - o.x, z - o.z) / dt : 0; face(p, x, z, tx, tz); const want = sp > 1.6 ? 'stride' : p.rest; if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? Math.min(1.5, .55 + sp / 7) : 1 }); } }
+function move(p, x, z, tx, tz, dt) { const o = p.root.position, dx = x - o.x, dz = z - o.z, raw = dt > 0 ? Math.hypot(dx, dz) / dt : 0; p.sp = p.sp == null ? raw : p.sp + (raw - p.sp) * Math.min(1, dt * 6); const sp = p.sp;
+  /* a player running faces where he runs (blended toward the ball as he slows), so nobody slides sideways at speed */
+  if (sp > 2.2 && dt > 0) { p.root.position.set(x, 0, z); const ry = Math.atan2(dx, dz), cur = p.root.rotation.y; let dd = ry - cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.root.rotation.y = cur + dd * Math.min(1, dt * 8); } else face(p, x, z, tx, tz);
+  const want = sp > .7 ? 'stride' : p.rest; if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? Math.min(1.5, .35 + sp / 7) : 1 }); } else if (want === 'stride' && p.full && p.full.speed) p.full.speed(Math.min(1.5, .35 + sp / 7)); }
 // ---- LOD: every player starts as a light stand in (capsule and head, shared geometry) so the pitch is up at once.
 // Only a small pool of full Scout models is parsed (9 instead of 22) and handed to the players nearest the ball ----
 const PX = { body: new THREE.CapsuleGeometry(.26, .9, 3, 8), head: new THREE.SphereGeometry(.17, 10, 8) }, skin = new THREE.MeshLambertMaterial({ color: '#c9a27e' });
@@ -116,21 +119,24 @@ function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T,
 function frameCam(snap, ex, eo = {}) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 10 : 12)) && p[1] > b[1] - 6;
   const dd = p => Math.hypot(p[0] - b[0], p[1] - b[1]), kn = (arr, k) => arr.filter(p => p && dd(p) > .5 && dd(p) < (CT.far || 30) && p[1] > b[1] - 6).sort((p, q) => dd(p) - dd(q)).slice(0, k);
   /* frame the ball, its nearest options and markers, and any run within the near radius; pull back only when those demand it (a long switch) */
-  const pts = ex ? [b, ...ex] : [b, ...kn(S.A, CT.ka || (tall ? 2 : 3)), ...kn(S.D, CT.kd || 1), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (!ex && b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
-  const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), ex ? .35 : CT.lb || (tall ? .6 : .3));
-  const span = ex ? Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])) : 0, ang = eo.ang && tall ? eo.ang : ex && tall && span > 30 ? .95 : CT.ang || (tall ? .5 : .58), dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 8 : 7), pos = new THREE.Vector3();
+  const aw = eo.wide ? [...kn(S.A, tall ? 6 : 9).filter(p => dd(p) < (tall ? 26 : 34)), ...kn(S.D, tall ? 3 : 4).filter(p => dd(p) < 16)] : null;
+  const pts = aw ? [b, ...aw] : ex ? [b, ...ex] : [b, ...kn(S.A, CT.ka || (tall ? 2 : 3)), ...kn(S.D, CT.kd || 1), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (!ex && b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
+  const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), aw ? .2 : ex ? .35 : CT.lb || (tall ? .6 : .3));
+  const span = ex ? Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])) : 0, ang = eo.ang && tall ? eo.ang : ex && tall && span > 30 ? .95 : CT.ang || (tall ? .5 : .58), dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 13 : 9), pos = new THREE.Vector3();
   const put = () => { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); };
-  for (; d < (ex ? 95 : CT.dmax || (tall ? 18 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return (ex ? Math.abs(v.x) < .72 && v.y > -.35 && v.y < .7 : Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82); })) break; }
+  for (; d < (aw ? (tall ? 34 : 60) : ex ? 95 : CT.dmax || (tall ? 26 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return (aw ? Math.abs(v.x) < .86 && v.y > -.55 && v.y < .78 : ex ? Math.abs(v.x) < .72 && v.y > -.35 && v.y < .7 : Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82); })) break; }
+  if (pos.y < 4) pos.y = 4; /* never inside the players */
+  if (!snap && CAM.to && pos.distanceTo(CAM.to.pos) < .4 && c.distanceTo(CAM.to.tgt) < .4) { lod(); return; } /* hysteresis: no jitter from tiny reframes */
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); }
   lod(); sun.position.set(c.x - 30, 45, c.z - 20); sun.target.position.copy(c); plantGrass(b[0], b[1] + 8); }
 // ---- a moment ----
 const $h = (id, t) => ($(id).textContent = t), cards = () => document.querySelectorAll('.card'), hideCards = () => { for (const c of cards()) c.classList.remove('on'); };
-function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 1.2;
-  clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(true);
+function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 0; ST.scan = 0;
+  clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(true, null, { wide: true });
   $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}, ${ST.dayI + 1} of 3` : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', `${M.stateTxt}. ${M.attF} against ${M.defF}`);
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
-  $('pressW').style.display = proOn() ? 'none' : ''; tip(proOn() ? 'Pro mode. Draw any ball: into space, a dink, first time. A short touch sets it up.' : 'Touch the ball to stop play and draw. The longer you wait, the more it changes.'); }
-function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = .6; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); frameCam(); tip(''); }
+  $('pressW').style.display = proOn() ? 'none' : ''; tip(proOn() ? 'Pro mode. Draw any ball: into space, a dink, first time. A short touch sets it up.' : 'Touch the ball to play. Hold Look, or space, to see more.'); }
+function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = 0; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); frameCam(false, null, { wide: true }); tip(''); }
 const tip = t => { $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
 // ---- drawing ----
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
@@ -146,7 +152,10 @@ function setTrail(path, n) { if (!path || n < 1) { trail.visible = false; return
 const clearInk = () => { ink.visible = false; trail.visible = false; };
 const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .8, 48), new THREE.MeshBasicMaterial({ color: '#f4eee6', transparent: true, opacity: .55, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .015; scene.add(ring);
 const D = { on: false, pts: [] }, el = R3.domElement;
-el.addEventListener('pointerdown', e => { if (ST.phase !== 'live' || !CAM.still || document.querySelector('.card.on')) return; const p = onPitch(e), b = ST.S.ball; if (!p || Math.hypot(p[0] - b[0], p[1] - b[1]) > 2.6) return;
+const peek = on => { if (ST.peek === on) return; ST.peek = on; followT = 0; $('peek').classList.toggle('on', on); };
+addEventListener('keydown', e => { if (e.code === 'Space' && ST.phase === 'live') { peek(true); e.preventDefault(); } }); addEventListener('keyup', e => { if (e.code === 'Space') peek(false); });
+$('peek').addEventListener('pointerdown', e => { e.stopPropagation(); if (ST.phase === 'live') peek(true); }); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) $('peek').addEventListener(t, () => peek(false));
+el.addEventListener('pointerdown', e => { if (ST.phase !== 'live' || document.querySelector('.card.on')) return; const p = onPitch(e), b = ST.S.ball; if (!p || Math.hypot(p[0] - b[0], p[1] - b[1]) > 3.2) return; peek(false);
   ST.clock = Math.round(ST.clock * 10) / 10; pose(ST.T0 + ST.clock, 0); ST.phase = 'draw'; D.on = true; D.id = e.pointerId; D.pts = [ST.S.ball.slice()]; D.t0 = e.timeStamp; el.setPointerCapture(e.pointerId); tip(''); });
 el.addEventListener('pointermove', e => { if (!D.on || e.pointerId !== D.id) return; const p = onPitch(e); if (!p) return; const l = D.pts[D.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .3) { D.pts.push(p); drawInk(D.pts); } });
 const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; try { el.releasePointerCapture(D.id); } catch (x) { /* gone */ }
@@ -158,7 +167,7 @@ addEventListener('blur', () => { if (D.on) { D.on = false; clearInk(); ST.phase 
 function keyPts(d) { const P = []; const o = id => d.opts.find(q => q.id === id); for (const q of [o(d.chosen), o(d.best)]) if (q && q.target) P.push(q.target); if (d.path && d.path.length) { const e = d.path[d.path.length - 1]; P.push([e[0], e.length > 2 ? e[2] : e[1]]); } return P; }
 function submit(line) { const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true, pro: proOn() }), d = res.dec[res.dec.length - 1]; if (!d) return;
   ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; const ts = d.t + d.w;
-  ST.anim = { t0: performance.now(), ts, dur: d.out === 'closed' || d.out === 'time' ? 0 : d.dur || 0, path: d.path, d }; frameCam(false, keyPts(d));
+  tip(''); ST.anim = { t0: performance.now(), ts, dur: d.out === 'closed' || d.out === 'time' ? 0 : d.dur || 0, path: d.path, d }; frameCam(false, keyPts(d));
   if (d.strike) show(d.strike.name, Math.round(d.strike.v * 3.6) + ' km/h', 1000); }
 function tick(now, dt) { const A = ST.anim; if (!A) return; const k = Math.min(A.dur, (now - A.t0) / 1000); let over = null;
   if (A.path) { const n = Math.max(0, Math.min(A.path.length - 1, Math.floor(k * 120))), p = A.path[n]; over = p; if (n !== A.tn) { A.tn = n; setTrail(A.path, n); } }
@@ -197,6 +206,32 @@ function review() { const d = ST.d; if (d.mine !== undefined || (proOn() && !d.c
   $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', [d.label && d.chosen ? `You played ${d.label}.` : '', note, d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : ''].filter(Boolean).join(' '));
   $('rvGo').textContent = ST.res.end === 'open' ? 'Play on' : 'See the move'; $('review').classList.add('on'); }
 $('rvGo').onclick = () => { $('review').classList.remove('on'); if (ST.mode === 'big') bigEnd(); else if (ST.res.end === 'open') nextTouch(); else finish(); };
+// ---- awareness: run arrows on the grass, mates off screen at the edges, pressure on the carrier, and (not in pro) a glance hint on the open men ----
+const runG = new THREE.Group(); scene.add(runG); const runM = flat('#F4EEE6', .55), runHot = flat('#E8622C', .75); let awT = 0;
+const edge = [...Array(11)].map(() => { const d = document.createElement('div'); d.className = 'edge'; d.innerHTML = '<i></i><span></span>'; $('aware').appendChild(d); return d; });
+const hint = [...Array(3)].map(() => { const d = document.createElement('div'); d.className = 'hint'; $('aware').appendChild(d); return d; });
+function arrow(a, b, m) { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1.2) return; const ux = dx / L, uz = dz / L, e = [b[0] - ux * .9, b[1] - uz * .9];
+  const s = new THREE.Mesh(ribbon([a, e], .16, .025), m); s.renderOrder = 6; runG.add(s); const g = new THREE.BufferGeometry(), px = -uz, pz = ux;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([b[0], .026, b[1], e[0] + px * .5, .026, e[1] + pz * .5, e[0] - px * .5, .026, e[1] - pz * .5], 3)); const h = new THREE.Mesh(g, m); h.renderOrder = 6; runG.add(h); }
+function aware(now) { const on = (ST.phase === 'live' || ST.phase === 'draw') && ST.S && ST.M && !document.querySelector('.card.on'); $('aware').style.display = on ? '' : 'none'; $('peek').style.display = on && ST.phase === 'live' ? '' : 'none'; runG.visible = on; if (!on) return;
+  const S = ST.S, M = ST.M, T = S.T, h = S.h, b = S.ball;
+  /* pressure on the carrier: the ring warms and tightens as the nearest man closes */
+  let dn = 99; for (const q of S.D) dn = Math.min(dn, Math.hypot(q[0] - b[0], q[1] - b[1])); const pr = Math.max(0, Math.min(1, (8 - dn) / 6));
+  ring.material.color.set('#F4EEE6').lerp(new THREE.Color('#E8622C'), pr); ring.material.opacity = .5 + .4 * pr * (.5 + .5 * Math.sin(now / (300 - 180 * pr))); ring.scale.setScalar(1.25 - .3 * pr);
+  if (now - awT > 200) { awT = now; for (const m of runG.children) m.geometry.dispose(); runG.clear();
+    /* runs telegraphed: a mate's run shows from just before he goes until he arrives, the one in behind in orange */
+    M.A.forEach((a, i) => { if (i === h || a.run.type === 'hold' || !a.run.dur) return; const r = a.run; if (T < r.d0 - .9 || T > r.d0 + r.dur - .2) return; const p = S.A[i], e = [a.x + r.vx * r.dur, a.z + r.vz * r.dur]; arrow(p, e, r.type === 'behind' || r.type === 'thirdman' ? runHot : runM); });
+    /* glance hints: the two or three passes worth a look, open or tight, on the man himself */
+    const H = []; if (!proOn() && h >= 0) { const E = G.options(M, T, ST.ev, h); for (const o of E.list.filter(o => o.kind === 'pass' && !o.offside && o.p >= .45).sort((x, y) => y.value - x.value).slice(0, 3)) H.push(o); }
+    hint.forEach((d, k) => { const o = H[k]; d.style.display = o ? '' : 'none'; if (!o) return; d.dataset.to = o.to; d.className = 'hint ' + (o.p >= .7 ? 'open' : 'tight'); d.textContent = o.p >= .7 ? 'open' : 'tight'; }); }
+  const W = innerWidth, Ht = innerHeight;
+  hint.forEach(d => { if (d.style.display === 'none') return; const p = S.A[+d.dataset.to]; if (!p) return; pv.set(p[0], 2.3, p[1]).project(cam); d.style.visibility = pv.z < 1 && Math.abs(pv.x) < .95 && pv.y > -.8 && pv.y < .95 ? '' : 'hidden'; d.style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px) translate(-50%,-100%)`; });
+  /* mates off screen: a chevron at the edge pointing at him, with his run if he has one */
+  edge.forEach((d, i) => { const p = S.A[i], a = M.A[i]; if (!p || i === h || !a || a.role === 'GK') { d.style.display = 'none'; return; } pv.set(p[0], 1, p[1]).project(cam);
+    const behind = pv.z > 1, sx = (pv.x * .5 + .5) * W, sy = (-pv.y * .5 + .5) * Ht, m = 26; if (!behind && sx > m && sx < W - m && sy > m && sy < Ht - m) { d.style.display = 'none'; return; }
+    let vx = pv.x, vy = -pv.y; if (behind) { vx = -vx; vy = Math.abs(vy) + 1; } const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(vx * W / 2)), (Ht / 2 - m) / Math.max(1e-3, Math.abs(vy * Ht / 2)));
+    const x = W / 2 + vx * W / 2 * k, y = Math.min(Ht - m - 60, Math.max(m + 50, Ht / 2 + vy * Ht / 2 * k)); d.style.display = ''; d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+    d.firstChild.style.transform = `rotate(${Math.atan2(vy, vx) * 180 / Math.PI}deg)`; const run = a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur; d.classList.toggle('run', run && (a.run.type === 'behind' || a.run.type === 'overlap' || a.run.type === 'thirdman')); d.lastChild.textContent = run ? (a.run.type === 'behind' ? 'in behind' : a.run.type === 'check' ? 'showing' : a.run.type === 'overlap' || a.run.type === 'underlap' ? 'overlap' : 'moving') : ''; }); }
 // ---- the end of a move, the daily, free play and the local stats ----
 const SAVE = 'kick.v2'; const prog = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } catch (e) { return { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } };
 const save = p => { try { localStorage.setItem(SAVE, JSON.stringify(p)); } catch (e) { /* private mode */ } };
@@ -220,7 +255,12 @@ $('pDiff').onclick = () => { ST.diff = ST.diff < .3 ? .5 : ST.diff < .7 ? .9 : .
 $('home').onclick = () => { hideCards(); ST.phase = 'title'; $('title').classList.add('on'); };
 $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); show('Copied', '', 1200); } } catch (e) { /* closed */ } };
 // ---- the live clock: the world runs until he touches the ball; if he waits too long a man gets to him ----
-function live(dt) { if (ST.phase !== 'live' || !CAM.still || ST.mode === 'big') return; /* a big moment holds at the instant the real ball was played */ if (ST.freeze > 0) { ST.freeze -= dt; return; } ST.clock += dt; const T = ST.T0 + ST.clock;
+/* the opening scan: the camera pulls out over the carrier, his mates and the threats while the clock runs slow, then it settles on the action at full speed */
+const SCAN = 1.3; let followT = 0;
+function camLive(dt) { followT -= dt; if (followT > 0) return; followT = .3; if (ST.peek || ST.scan < SCAN) frameCam(false, null, { wide: true }); else frameCam(false); }
+function live(dt) { if (ST.phase !== 'live' || ST.mode === 'big' && !ST.peek) { if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
+  const was = ST.scan; ST.scan += dt; const rate = ST.scan < SCAN ? .3 : ST.scan < SCAN + .7 ? .3 + .7 * (ST.scan - SCAN) / .7 : 1; if (was < SCAN && ST.scan >= SCAN && !ST.peek) frameCam(false);
+  camLive(dt); dt *= rate; if (ST.mode === 'big') return; ST.clock += dt; const T = ST.T0 + ST.clock;
   if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; } pose(T, dt); }
 // ---- big moments: a real situation, what would you do, then the real choice, the best found and how everyone else played it ----
 const BIG = { list: KickBig.samples(), local: false };
@@ -254,5 +294,5 @@ const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoo
   ring.visible = ST.phase === 'live' || ST.phase === 'draw'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
   if (ST.phase === 'live' && ST.closeAt != null) { const left = ST.closeAt - ST.T0 - ST.clock; $('press').style.width = Math.max(0, Math.min(100, left / 4 * 100)) + '%'; $('pressW').style.opacity = 1; } else $('pressW').style.opacity = 0;
   for (const t of tags) { pv.copy(t.p).project(cam); const hw = (t.w = t.w || t.el.offsetWidth || 120) / 2 + 6; t.el.style.transform = `translate(${Math.max(hw, Math.min(innerWidth - hw, (pv.x * .5 + .5) * innerWidth))}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-130%)`; }
-  R3.render(scene, cam); });
+  aware(now); R3.render(scene, cam); });
 resize();
