@@ -74,7 +74,7 @@
     const air = AIM ? ty === 'lofted' || ty === 'chip' : vd < 11, id = AIM ? (air ? ty : ty === 'driven' ? 'driven' : curl ? (bend > 0 ? 'instep' : 'outside') : 'pass')
       : air ? (chord < 24 && vd < 7 ? 'chip' : 'lofted') : curl ? (bend > 0 ? 'instep' : 'outside') : shot || vd > 34 ? 'driven' : 'pass', tech = TECH[id];
     // the weight asked for: arrival pace from the draw speed (a ground pass), or the carry to the end of the line (in the air)
-    const arrive = AIM ? (ty === 'through' ? 6 : ty === 'driven' ? 15 : 9) : clamp((vd - 8) * 0.45, 2.5, 22);
+    const arrive = AIM ? (ty === 'through' ? 11 : ty === 'driven' ? 15 : 9) : clamp((vd - 8) * 0.45, 2.5, 22);
     let yaw = curl ? yawS : yawC, side = 0, v = clamp(chord * 0.9 + 4, 6, tech.vmax), el = tech.el, best = null;
     const spinOf = s => clamp(s, -tech.spin, tech.spin);
     for (let it = 0; it < 14; it++) {

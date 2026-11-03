@@ -157,6 +157,8 @@ addEventListener('keydown', e => { if (e.code === 'Space' && ST.phase === 'live'
 $('peek').addEventListener('pointerdown', e => { e.stopPropagation(); if (ST.phase === 'live') peek(true); }); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) $('peek').addEventListener(t, () => peek(false));
 /* the aim: pull back from anywhere (like a golf swing), release to strike. The pull sets the direction (the ball goes the other way) and the power
    (how far, from the length on screen); bend the pull and the ball curls that way round; the type is the chip row, Auto picks it from the distance */
+/* each kind of ball has its own colour on the preview and the trail */
+const TCOL = { pass: '#F4EEE6', ground: '#F4EEE6', through: '#7FD39A', driven: '#E8622C', instep: '#F2C14E', outside: '#F2C14E', lofted: '#7FB8E8', chip: '#C9A0E8' };
 const AIMT = { type: 'auto' }, near = 6.5;
 /* the pull is read as if it began on the ball, wherever the finger went down, so the same pull always means the same ball */
 const onScr = (x, y) => onPitch({ clientX: x, clientY: y }), pullPts = () => { const b = ST.S.ball; pv.set(b[0], 0, b[1]).project(cam); const bx = (pv.x * .5 + .5) * innerWidth, by = (-pv.y * .5 + .5) * innerHeight, s0 = D.sx[0];
@@ -166,14 +168,15 @@ const aimNow = () => { const P = pullPts(); if (P.length < 2) return null; const
   const dist = Math.min(SIM.MAXLEN - .2, 2 + Math.pow(Math.min(1.25, px / full), 1.15) * 46), ux = wx / wl, uz = wz / wl;
   /* the bend: the furthest the pull strays from its straight line, signed by the side (a point reflection keeps the side, so the ball bows the same way) */
   let dev = 0; for (const q of P) { const ox = q[0] - a[0], oz = q[1] - a[1], cr = (-ux) * oz - (-uz) * ox; if (Math.abs(cr) > Math.abs(dev)) dev = cr; }
-  const curve = Math.round(Math.max(-1, Math.min(1, -dev / Math.max(1, wl) * 2.6)) * 10) / 10;
-  return { dx: Math.round(ux * dist * 100) / 100, dz: Math.round(uz * dist * 100) / 100, curve: Math.abs(curve) < .15 ? 0 : curve, type: AIMT.type }; };
+  const curve = Math.round(Math.max(-1, Math.min(1, -dev / Math.max(1, wl) * 2.0)) * 10) / 10;
+  return { dx: Math.round(ux * dist * 100) / 100, dz: Math.round(uz * dist * 100) / 100, curve: Math.abs(curve) < .2 ? 0 : curve, type: AIMT.type }; };
 const prevRb = flat('#F4EEE6', .7); const prevG = new THREE.Group(); scene.add(prevG); const prevM = new THREE.LineBasicMaterial({ color: '#F4EEE6', transparent: true, opacity: .95, depthTest: false }), prevDot = new THREE.Mesh(new THREE.RingGeometry(.55, .8, 32), flat('#F4EEE6', .95)); prevDot.rotation.x = -Math.PI / 2; prevDot.renderOrder = 8;
 function preview() { for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); const A = aimNow(); if (!A) return; const B = ST.S.ball, T = [B[0] + A.dx, B[1] + A.dz], L = Math.hypot(A.dx, A.dz);
   let pts; if (L <= near && T[1] <= -.5) pts = [[B[0], .05, B[1]], [T[0], .05, T[1]]]; else { const r = SIM.fly({ mates: [], defs: [], wind: ST.M.wind || [0, 0] }, B, SIM.clean({ pts: [B, T], aim: A }), { path: 1 }); pts = (r.path || []).filter((q, i) => i % 3 === 0).map(q => [q[0], Math.max(.05, q[1]), q[2]]); }
   if (pts.length < 2) return; const g = new THREE.BufferGeometry().setFromPoints(pts.map(q => new THREE.Vector3(q[0], q[1], q[2]))), ln = new THREE.Line(g, prevM); ln.renderOrder = 8; prevG.add(ln);
   const rb = new THREE.Mesh(ribbon(pts.map(q => [q[0], q[2]]), .13, .03), prevRb); rb.renderOrder = 8; prevG.add(rb); /* its track on the grass, thick enough to read on a phone */
-  prevDot.position.set(T[0], .04, T[1]); prevG.add(prevDot); $('types').dataset.auto = A.type === 'auto' ? (L <= near && T[1] <= -.5 ? 'carry' : T[1] > -.5 ? 'driven' : L > 32 ? 'lofted' : 'ground') : ''; }
+  const ak = $('types').dataset.auto || A.type; prevDot.position.set(T[0], .04, T[1]); prevG.add(prevDot); $('types').dataset.auto = A.type === 'auto' ? (L <= near && T[1] <= -.5 ? 'carry' : T[1] > -.5 ? 'driven' : L > 32 ? 'lofted' : 'ground') : ''; const kk = $('types').dataset.auto || A.type, col = TCOL[kk] || '#F4EEE6'; prevM.color.set(col); prevRb.color.set(col); prevDot.material.color.set(col);
+  document.querySelectorAll('#types button').forEach(x => x.classList.toggle('auto', x.dataset.t === kk)); }
 const tapOk = e => !e.target.closest || !e.target.closest('button,.card,#review,#types,#peek');
 addEventListener('pointerdown', e => { if (ST.phase !== 'live' || document.querySelector('.card.on') || D.on || !tapOk(e)) return; const p = onPitch(e); if (!p) return; peek(false);
   ST.aimAt = 0; ST.phase = 'draw'; CAM.to = { pos: cam.position.clone(), tgt: CAM.look.clone() }; /* the view holds still while he aims, so the pull reads true on the grass */ D.on = true; D.id = e.pointerId; D.pts = [p]; D.sx = [[e.clientX, e.clientY]]; D.t0 = e.timeStamp; tip('');
@@ -191,7 +194,7 @@ function keyPts(d) { const P = []; const o = id => d.opts.find(q => q.id === id)
 function submit(line) { const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true, pro: proOn() }), d = res.dec[res.dec.length - 1]; if (!d) return;
   ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; const ts = d.t + d.w;
   tip(''); ST.anim = { t0: performance.now(), ts, dur: d.out === 'closed' || d.out === 'time' ? 0 : d.dur || 0, path: d.path, d }; frameCam(false, keyPts(d));
-  if (d.strike) show(d.strike.name, Math.round(d.strike.v * 3.6) + ' km/h', 1000); }
+  trailM.color.set(TCOL[d.strike && d.strike.tech] || '#E8622C'); if (d.strike) show(d.strike.name, Math.round(d.strike.v * 3.6) + ' km/h', 1000); }
 function tick(now, dt) { const A = ST.anim; if (!A) return; const k = Math.min(A.dur, (now - A.t0) / 1000); let over = null;
   if (A.path) { const n = Math.max(0, Math.min(A.path.length - 1, Math.floor(k * 120))), p = A.path[n]; over = p; if (n !== A.tn) { A.tn = n; setTrail(A.path, n); } }
   pose(A.ts + k, dt, over); if (over) { ball.rotation.x += dt * 6; }

@@ -98,7 +98,7 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
     if (s <= 10 && J(RU.play(M, [{ t: 0, ...RU.aimFor(E.B, E.best) }]).dec) !== J([a])) det = 0; }
   ok(same / n > .95, 'an aimed ball at the best option finds it ' + same + '/' + n); ok(det, 'aimed play is deterministic');
   const B = [0, -50], st = ty => SIM.strike(B, SIM.clean({ pts: [B, [0, -25]], aim: { dx: 0, dz: 25, curve: 0, type: ty } }));
-  ok(st('ground').el < st('lofted').el && st('lofted').el < st('chip').el, 'pass types launch low to high'); ok(st('driven').tech === 'driven' && st('through').arrive < st('ground').arrive, 'driven and through weights');
+  ok(st('ground').el < st('lofted').el && st('lofted').el < st('chip').el, 'pass types launch low to high'); ok(st('driven').tech === 'driven' && st('through').arrive > st('ground').arrive && st('driven').arrive > st('through').arrive, 'ground, through and driven weights rise');
   const W = { mates: [], defs: [], wind: [0, 0] }, path = c => SIM.fly(W, B, SIM.clean({ pts: [B, [0, -25]], aim: { dx: 0, dz: 25, curve: c, type: 'ground' } }), { path: 1 }).path;
   const pl = path(.8), pr = path(-.8), mid = p => p[Math.min(p.length - 1, 120)][0]; ok(Math.sign(mid(pl)) === -Math.sign(mid(pr)) && Math.abs(mid(pl)) > .3, 'curve bends the ball either way ' + mid(pl) + ' ' + mid(pr));
   const cap = SIM.aimOf({ dx: 500, dz: 500, curve: 9, type: 'rocket' }); ok(Math.hypot(cap.dx, cap.dz) < SIM.MAXLEN && cap.curve === 1 && cap.type === 'auto', 'aim is capped and cleaned');

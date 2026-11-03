@@ -16,7 +16,7 @@ for (const [name, w, h, seed, bow, off] of plan) {
   { const b0 = await page.eval('__kick.ST.S.ball'); const q = await scr(b0[0], b0[1]); await mouse('mousePressed', [q[0], q[1] + off]); await sleep(80); }
   const P = JSON.parse(await page.eval(`(()=>{const K=__kick,S=K.ST,E=K.G.options(S.M,S.T0+S.clock,S.ev,S.res.h),o=E.best,t=o.kind==='shot'?[o.target[0],1]:o.target;return JSON.stringify({B:E.B,t,label:o.label,kind:o.kind})})()`));
   const d = Math.hypot(P.t[0] - P.B[0], P.t[1] - P.B[1]), ux = (P.t[0] - P.B[0]) / d, uz = (P.t[1] - P.B[1]) / d;
-  const s0 = await scr(P.B[0], P.B[1]), s1 = await scr(P.B[0] - ux * 2, P.B[1] - uz * 2), vx = s1[0] - s0[0], vy = s1[1] - s0[1], vl = Math.hypot(vx, vy), full = .34 * Math.min(w, h), px = full * Math.pow(Math.max(0, (d - 2) / 46), 1 / 1.15);
+  const s0 = await scr(P.B[0], P.B[1]), s1 = await scr(P.B[0] - ux * 2, P.B[1] - uz * 2), vx = s1[0] - s0[0], vy = s1[1] - s0[1], vl = Math.hypot(vx, vy), full = .34 * Math.min(...await page.eval('[innerWidth,innerHeight]')), px = full * Math.pow(Math.max(0, (d - 2) / 46), 1 / 1.15);
   const start = [s0[0], s0[1] + off], endp = [start[0] + vx / vl * px, start[1] + vy / vl * px];
   await mouse('mouseMoved', start); await sleep(30);
   for (let i = 1; i <= 12; i++) { const u = i / 12, sw = Math.sin(Math.PI * u) * bow * px * .4; await mouse('mouseMoved', [start[0] + (endp[0] - start[0]) * u - vy / vl * sw, start[1] + (endp[1] - start[1]) * u + vx / vl * sw]); await sleep(30); }
