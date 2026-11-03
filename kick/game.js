@@ -81,7 +81,7 @@ const clipsP = L.loadAsync(BASE + 'scout_clips.mo.glb').catch(() => L.loadAsync(
 const bodyP = fetch(BASE + 'scout_lod1.glb').then(r => r.arrayBuffer());
 function player(tint) { return Promise.all([bodyP.then(b => L.parseAsync(b.slice(0), BASE)), clipsP]).then(([m, c]) => { const sc = m.scene, B = {};
   sc.traverse(x => { if (x.name.startsWith('prop_')) x.visible = false; if (x.isBone) B[x.name] = x; if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; if (tint && x.name === 'Scout_Body') { x.material = x.material.clone(); x.material.color.set(tint); } } });
-  const root = new THREE.Group(); root.add(sc); sc.scale.setScalar(.8); scene.add(root); const mx = new THREE.AnimationMixer(sc), clips = {}; for (const a of c.animations) clips[a.name] = a;
+  const root = new THREE.Group(); root.add(sc); sc.scale.setScalar(.94); // Scout's bind pose is 1.63 m at scale 1; .94 gives 1.8 m including the ears, against the real 105 x 68 m pitch scene.add(root); const mx = new THREE.AnimationMixer(sc), clips = {}; for (const a of c.animations) clips[a.name] = a;
   const P = { root, B, mx, clips, cur: null, play(name, o = {}) { const cl = clips[name]; if (!cl) return; const a = mx.clipAction(cl); if (P.cur && P.cur !== a) P.cur.fadeOut(o.fade ?? .15); a.reset(); a.setLoop(o.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = true; a.timeScale = o.speed || 1; a.fadeIn(o.fade ?? .15).play(); P.cur = a; } };
   return P; }); }
 const CAM = { look: new THREE.Vector3(0, 0, -30) };
@@ -96,7 +96,7 @@ function move(p, x, z, tx, tz, dt) { const o = p.root.position, sp = dt > 0 ? Ma
 // Only a small pool of full Scout models is parsed (9 instead of 22) and handed to the players nearest the ball ----
 const PX = { body: new THREE.CapsuleGeometry(.26, .9, 3, 8), head: new THREE.SphereGeometry(.17, 10, 8) }, skin = new THREE.MeshLambertMaterial({ color: '#c9a27e' });
 function slot(tint, ring, rest) { const root = new THREE.Group(), px = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: tint || '#E8622C' });
-  const b = new THREE.Mesh(PX.body, m); b.position.y = .73; b.castShadow = true; const h = new THREE.Mesh(PX.head, skin); h.position.y = 1.36; h.castShadow = true; px.add(b, h); root.add(px, disc(ring)); scene.add(root);
+  const b = new THREE.Mesh(PX.body, m); b.position.y = .73; b.castShadow = true; const h = new THREE.Mesh(PX.head, skin); h.position.y = 1.36; h.castShadow = true; px.add(b, h); px.scale.setScalar(1.18); root.add(px, disc(ring)); scene.add(root);
   const P = { root, px, full: null, rest, want: null, play(n, o) { if (P.full) P.full.play(n, o); }, mx: { update(dt) { if (P.full) P.full.mx.update(dt); } } }; return P; }
 function give(P, F) { if (P.full === F) return; if (F.owner) { F.owner.full = null; F.owner.px.visible = true; F.owner.want = null; } F.owner = P; P.full = F; P.px.visible = false; P.root.add(F.root); F.root.position.set(0, 0, 0); F.root.rotation.set(0, 0, 0); P.want = null; }
 const POOL = { att: [], def: [] }; let loaded = false;
