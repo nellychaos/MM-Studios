@@ -14,9 +14,10 @@ let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + msg); };
 const T = M.dateKey(), Y = M.prevKey(T), clone = x => JSON.parse(JSON.stringify(x));
 const throwsWith = async (fn, status, code) => { try { await fn(); return false; } catch (e) { return e.status === status && (!code || e.code === code); } };
-// a Sixes innings where the batter never swings, as the game would save it (api/replay-test.js)
-const sixesInnings = key => { const day = Object.assign({}, Games.today('sixes', key), { rules: Games.get('sixes').rules }), inputs = [];
-  for (let b = 0; b < 12; b++) inputs.push({ tick: 0, ball: b, type: 'foot', v: 'front' });
+// a Sixes innings where the batter never swings, as the game would save it (api/replay-test.js), under the rule of its day (the Daily
+// rules change by weekday, core/games.js dailyRules: 6, 12 or 18 balls), as the server replays it
+const sixesInnings = key => { const day = Games.today('sixes', key), inputs = [];
+  for (let b = 0; b < day.rules.balls; b++) inputs.push({ tick: 0, ball: b, type: 'foot', v: 'front' });
   const r = replayInnings(day, { bat: 'hopaburra', helper: 'Hints' }, inputs);
   return { rec: { key, no: day.no, runs: r.runs, wkts: r.wkts, balls: r.balls, log: r.log, bat: 'hopaburra', helper: 'Hints', ground: day.ground }, inputs: inputs.filter(e => e.ball < r.balls) }; };
 const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h: b.readUInt32BE(20) });
