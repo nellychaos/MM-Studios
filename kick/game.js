@@ -325,7 +325,7 @@ $('next').onclick = () => { if (ST.mode === 'big') bigPlay((ST.bigI + 1) % BIG.l
 const proLabel = () => { const p = prog(), n = (p.free.n || 0) + Object.keys(p.daily).length * 3; $('pPro').textContent = 'Pro mode ' + (ST.pro ? 'on' : n >= 20 ? 'off, unlocked' : 'off'); };
 { const p = prog(); ST.pro = !!p.pro; proLabel(); }
 $('pPro').onclick = () => { const p = prog(); ST.pro = !ST.pro; p.pro = ST.pro; save(p); proLabel(); };
-window.__kick = { BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
+window.__kick = { POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
 // ---- boot: the title over a moment from today; the players load in the background ----
 { const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('title').classList.add('on'); tip(''); }
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });

@@ -8,7 +8,7 @@ const mouse = (type, [x, y]) => page.send('Input.dispatchMouseEvent', { type, x,
 const info = () => page.eval('JSON.stringify({ph:__kick.ST.phase,scan:+__kick.ST.scan.toFixed(2),clock:+__kick.ST.clock.toFixed(2),edges:[...document.querySelectorAll(".edge")].filter(e=>e.style.display!=="none").length})');
 const plan = [['desk', 1280, 800, 7, 0, 0], ['desk', 1280, 800, 21, .6, 120], ['phone', 390, 844, 7, 0, 90], ['phone', 390, 844, 21, -.6, 0]];
 for (const [name, w, h, seed, bow, off] of plan) {
-  await page.size(w, h); await page.goto(srv.url + '/kick/?noloader'); for (let i = 0; i < 300 && !(await page.eval('!!window.__kickReady && __kick.ready()')); i++) await sleep(150);
+  await page.size(w, h); await page.goto(srv.url + '/kick/?noloader'); for (let i = 0; i < 400 && !(await page.eval('!!window.__kickReady && __kick.ready() && !!__kick.POOL.all')); i++) await sleep(150);
   await page.eval("localStorage.clear(),__kick.ST.pro=false"); const n = `${name}-${seed}`;
   await page.eval(`(__kick.ST.mode='free',__kick.ST.played=0,__kick.startMoment(__kick.G.make(${seed})))`); await sleep(300); await page.shot(`${out}/${n}-1-scan.png`); console.log(n, 'scan', await info());
   for (let i = 0; i < 200 && (await page.eval('__kick.ST.scan')) < 1.9; i++) await sleep(100); await page.shot(`${out}/${n}-2-live.png`); console.log(n, 'live', await info());
