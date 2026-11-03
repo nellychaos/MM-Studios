@@ -108,4 +108,48 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
 // play on: a clean ball or a loose ball won by a mate keeps the move going, a dead ball ends it with the restart, never more than four touches
 { const o = {}; let cont = 0, cap = 1; for (let s = 1; s <= 300; s++) { const r = RU.bot(G.make(s)).r; if (r.dec.length > RU.MAXDEC) cap = 0; r.dec.forEach((d, k) => { o[d.out] = (o[d.out] || 0) + 1; if ((d.out === 'pass' || d.out === 'loose') && k < r.dec.length - 1) cont++; }); }
   ok(cont > 100 && (o.throw || 0) + (o.goalkick || 0) > 0 && cap, 'the move plays on and restarts are called ' + JSON.stringify(o)); }
+// ---- mechanics (KickPhys and the ball): numerical checks against published ranges, see MECHANICS.md ----
+{ const PH = require('./physics.js'), P0 = Object.assign({}, PH.AVG, { react: 0 }), DTp = 1 / 120;
+  const run = (P, f, n, env) => { const A = PH.agent(0, 0, P, { h: [0, 1] }), o = []; for (let i = 0; i < n; i++) { f(A, i * DTp); PH.step(A, DTp, env); o.push([i * DTp, A.p[0], A.p[1], Math.hypot(A.v[0], A.v[1]), A]); } return o; };
+  const sprint = (P, env) => run(P, A => { A.goal = [0, 300]; A.arrive = false; }, 900, env), at = (o, z) => o.find(r => r[2] >= z)[0];
+  const o = sprint(P0); ok(at(o, 10) > 1.7 && at(o, 10) < 2.0, '0 to 10 m in 1.7 to 2.0 s: ' + at(o, 10).toFixed(2));
+  ok(at(o, 20) > 2.9 && at(o, 20) < 3.2, '0 to 20 m in 2.9 to 3.2 s: ' + at(o, 20).toFixed(2)); ok(at(o, 30) > 3.9 && at(o, 30) < 4.4, '0 to 30 m in 3.9 to 4.4 s: ' + at(o, 30).toFixed(2));
+  ok(Math.max(...o.map(r => r[3])) <= P0.vmax + 1e-9, 'never past top speed');
+  let sl = 1e9, fa = 0; for (let s = 1; s <= 60; s++) for (let i = 0; i < 11; i++) { const P = Object.assign(PH.profile(s, i), { react: 0 }), t = at(sprint(P), 20); sl = Math.min(sl, t); fa = Math.max(fa, t); ok(P.vmax >= 8 && P.vmax <= 10, 'top speed in 8 to 10 m/s'); }
+  ok(fa - sl > .15 && sl > 2.8 && fa < 3.4, 'players differ over 20 m: ' + sl.toFixed(2) + ' to ' + fa.toFixed(2));
+  const wet = at(sprint(P0, PH.SURF.wet), 20); ok(wet > at(o, 20), 'slower start on a wet pitch ' + wet.toFixed(2));
+  // the average acceleration over the first 2 s and the drive left near top speed
+  const v2 = o[240][3]; ok(v2 / 2 > 3 && v2 / 2 < 5, 'mean acceleration over 2 s in 3 to 5 m/s2: ' + (v2 / 2).toFixed(2));
+  { const i = o.findIndex(r => r[3] > .9 * P0.vmax), a = (o[i + 12][3] - o[i][3]) / (12 * DTp); ok(a < 1.5, 'little drive left at 90 percent of top speed: ' + a.toFixed(2)); }
+  // stopping from a sprint: no overshoot, about a second
+  { const r = run(P0, (A, t) => { if (t < 4) { A.goal = [0, 300]; A.arrive = false; } else if (!A.stopAt) { A.stopAt = [0, A.p[1] + 6]; A.goal = A.stopAt; A.arrive = true; } }, 900), A = r[r.length - 1][4], st = r.slice(480).find(q => q[3] < .1);
+    ok(st && st[0] - 4 > .8 && st[0] - 4 < 1.6, 'stop from a sprint in 0.8 to 1.6 s: ' + (st[0] - 4).toFixed(2)); ok(Math.max(...r.slice(480).map(q => q[2])) <= A.stopAt[1] + .05, 'arrival with no overshoot');
+    let back = 0; for (let k = 481; k < r.length; k++) if (r[k][2] < r[k - 1][2] - 1e-4) back = 1; ok(!back, 'no oscillation at the stop'); }
+  // a 90 degree cut at pace: speed lost and the turning radius grows with speed
+  const cut = (v0, env) => { const r = run(P0, (A, t) => { A.arrive = false; if (!A.c && Math.hypot(A.v[0], A.v[1]) >= v0) { A.c = A.p.slice(); } A.goal = A.c ? [A.c[0] + 300, A.c[1]] : [0, 300]; }, 900, env), i = r.findIndex(q => q[4].c && q[1] > .01); const sub = r.slice(i); return { min: Math.min(...sub.slice(0, 240).map(q => q[3])), over: Math.max(...sub.map(q => q[2])) - r[i][2], slips: r[r.length - 1][4].slips }; };
+  { const c = cut(7.5); ok(c.min / 7.5 > .35 && c.min / 7.5 < .75, '90 degree cut at 7.5 m/s keeps 35 to 75 percent of the speed: ' + (c.min / 7.5).toFixed(2)); const c2 = cut(4); ok(c2.over < c.over, 'a slower cut turns tighter ' + c2.over.toFixed(2) + ' ' + c.over.toFixed(2)); ok(cut(8.3, PH.SURF.wet).slips > 0 && cut(5, PH.SURF.dry).slips === 0, 'a hard cut at pace on wet grass slips, an easy one does not'); }
+  // backpedal and the side shuffle are slower
+  ok(PH.dirCap(P0, -1) < .55 * P0.vmax && PH.dirCap(P0, 0) < .65 * P0.vmax, 'backpedal and side shuffle slower');
+  // the reaction delay: a 3 m jump of the goal waits his reaction
+  { const P = Object.assign({}, PH.AVG, { react: .3 }), A = PH.agent(0, 0, P); A.goal = [0, 0]; PH.setGoal(A, [0, 10]); for (let i = 0; i < 30; i++) PH.step(A, DTp); ok(Math.hypot(A.v[0], A.v[1]) < .01, 'first step waits the reaction'); for (let i = 0; i < 30; i++) PH.step(A, DTp); ok(A.v[1] > .5, 'then he goes'); }
+  // the closed form reach time agrees with the stepped body
+  for (const [v, q] of [[[0, 0], [0, 20]], [[0, 7], [10, 0]], [[0, 7], [0, -10]], [[0, 7], [6, 6]], [[0, 5], [-4, -3]]]) { const a = PH.reachTime(PH.AVG, [0, 0], v, q, .8), b = PH.simReach(PH.AVG, [0, 0], v, q, .8); ok(Math.abs(a - b) / b < .15, 'reach time closed form against the body ' + J(q) + ' ' + a.toFixed(2) + ' ' + b.toFixed(2)); }
+  ok(PH.reachTime(PH.AVG, [0, 0], [0, 7], [0, -10]) > PH.reachTime(PH.AVG, [0, 0], [0, 7], [0, 10]) + .8, 'turning round costs time');
+  // determinism of the body
+  { const a = J(sprint(PH.profile(3, 4)).slice(-1)[0].slice(0, 4)), b = J(sprint(PH.profile(3, 4)).slice(-1)[0].slice(0, 4)); ok(a === b, 'the body is deterministic'); }
+  // the ball: ground pass roll, drop rebound, a free kick's swerve, a driven shot
+  const roll = (v, wet, top) => { const b = SIM.launch([0, 0], 0, 0, v, 0, top == null ? 4.5 * v : top, wet); let t = 0; while (!b.rest && t < 30) { SIM.step(b, [0, 0]); t += SIM.DT; } return [b.p[2], t]; };
+  { const [d10] = roll(10, false), [w10] = roll(10, true), [d6] = roll(6, false), [n10] = roll(10, false, 0); ok(d10 > 22 && d10 < 36, 'a 10 m/s ground pass rolls 22 to 36 m: ' + d10.toFixed(1)); ok(d6 > 10 && d6 < 18, 'a 6 m/s pass rolls 10 to 18 m: ' + d6.toFixed(1)); ok(w10 > d10, 'the ball runs on a wet pitch ' + w10.toFixed(1)); ok(n10 < d10, 'a skidding ball with no topspin loses more ' + n10.toFixed(1)); }
+  { const b = { p: [0, 2, 0], v: [0, 0, 0], w: [0, 0, 0], sf: PH.SURF.dry }; let mx = 0; for (let i = 0; i < 600; i++) { SIM.step(b, [0, 0]); if (b.bounces === 1 && b.v[1] >= 0) mx = Math.max(mx, b.p[1]); } ok(mx > .6 && mx < 1.0, 'dropped from 2 m it rebounds 0.6 to 1.0 m off turf (FIFA turf test): ' + mx.toFixed(2)); }
+  { const b = SIM.launch([0, 0], 0, .26, 25, 57, 3); while (b.p[2] < 25) SIM.step(b, [0, 0]); ok(Math.abs(b.p[0]) > 2.5 && Math.abs(b.p[0]) < 5, 'a 25 m/s free kick with 9 rev/s sidespin bends 2.5 to 5 m over 25 m: ' + b.p[0].toFixed(2)); }
+  { const b = SIM.launch([0, 0], 0, .1, 30, 0, 15); let t = 0; while (b.p[2] < 20) { SIM.step(b, [0, 0]); t += SIM.DT; } ok(t > .7 && t < .9, 'a 30 m/s driven shot covers 20 m in 0.7 to 0.9 s: ' + t.toFixed(2)); }
+  { const sp = [], b = SIM.launch([0, 0], 0, .1, 30, 0, 0); b.w = [0, 0, 0]; let t = 0; while (t < 1) { SIM.step(b, [0, 0]); t += SIM.DT; } ok(SIM.cd(8) > .4 && SIM.cd(20) < .25, 'drag crisis between slow and fast'); }
+  { const b = { p: [0, 1, 0], v: [0, -3, 6], w: [0, 0, 0], sf: PH.SURF.dry }; while (!b.bounces) SIM.step(b, [0, 0]); const R = SIM.R; ok(b.w[0] > 1 && b.v[2] < 6, 'a bounce turns slide into topspin ' + b.w[0].toFixed(1)); }
+  // the first touch is harder the faster, higher, from behind and under pressure
+  ok(PH.touch({ speed: 10 }) < PH.touch({ speed: 18 }) && PH.touch({ speed: 10, height: 1.5 }) > PH.touch({ speed: 10 }) && PH.touch({ speed: 10, back: 1 }) > PH.touch({ speed: 10 }) && PH.touch({ speed: 10, pres: 1 }) > PH.touch({ speed: 10 }), 'first touch difficulty ordering');
+  ok(PH.touch({ speed: 26 }) > 1 && PH.touch({ speed: 12 }) < .6, 'a 26 m/s ball is not killed, a 12 m/s one is');
+  ok(PH.dribble(8).len > PH.dribble(3).len, 'longer touches at pace');
+  // the wet pitch reaches the moment
+  { let w = 0; for (let s = 1; s <= 200; s++) if (G.make(s).wet) w++; ok(w > 20 && w < 90, 'some pitches are wet ' + w + '/200'); }
+}
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

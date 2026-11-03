@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scout Kick mechanics lab</title>
+<style>html,body{margin:0;background:#16241a;color:#e8efe6;font:14px system-ui,sans-serif;height:100%;overflow:hidden}#ui{position:fixed;top:0;left:0;right:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#0d160fcc;z-index:2}
+button{background:#2b3d2f;color:#e8efe6;border:1px solid #4c6a52;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}button.on{background:#E8622C;border-color:#E8622C}label{display:flex;gap:4px;align-items:center}
+#info{position:fixed;left:8px;bottom:8px;background:#0d160fdd;padding:8px 10px;border-radius:8px;white-space:pre;font:12px ui-monospace,monospace;z-index:2;max-width:95vw;overflow:hidden}canvas{display:block}</style></head><body>
+<div id="ui"><b>Mechanics lab</b><span id="sc"></span><label><input type="checkbox" id="wet"> wet pitch</label><label><input type="checkbox" id="slow"> slow motion</label><button id="re">Replay</button></div>
+<canvas id="c"></canvas><div id="info"></div>
+<script src="physics.js"></script><script src="sim.js"></script>
+<script>
+const PH = KickPhys, SIM = KickSim, cv = document.getElementById('c'), g = cv.getContext('2d'), info = document.getElementById('info'), DT = 1 / 120;
+let W = 0, H = 0, view = { cx: 0, cz: 10, s: 12 }; function size() { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; } addEventListener('resize', size); size();
+const X = x => W / 2 + (x - view.cx) * view.s * devicePixelRatio, Z = z => H * .55 - (z - view.cz) * view.s * devicePixelRatio, px = m => m * view.s * devicePixelRatio;
+const wet = () => document.getElementById('wet').checked, env = () => wet() ? PH.SURF.wet : PH.SURF.dry;
+// each scenario: setup() returns a state, tick(st, t) steps it one DT, and the view
+const P0 = Object.assign({}, PH.AVG, { react: .25 });
+const SC = {
+  sprint: { name: '0 to 30 m sprint', view: { cx: 0, cz: 15, s: 14 }, setup() { const A = PH.agent(0, 0, Object.assign({}, P0, { react: 0 })); A.goal = [0, 400]; A.arrive = false; return { A: [A], marks: [10, 20, 30].map(z => [0, z]) }; }, tick(s, t) { for (const z of [10, 20, 30]) if (!s['t' + z] && s.A[0].p[1] >= z) s['t' + z] = t; } , text: s => `10 m ${f(s.t10)} s   20 m ${f(s.t20)} s   30 m ${f(s.t30)} s   (targets 1.7 to 2.0, 2.9 to 3.2, 3.9 to 4.4)` },
+  cut: { name: '90 degree cut', view: { cx: 6, cz: 14, s: 16 }, setup() { const A = PH.agent(0, 0, P0); A.goal = [0, 400]; A.arrive = false; return { A: [A] }; }, tick(s, t) { const A = s.A[0]; if (!s.c && A.p[1] >= 14) { s.c = A.p.slice(); s.v0 = sp(A); PH.setGoal(A, [300, 14], { now: true, arrive: false }); } if (s.c) s.min = Math.min(s.min || 99, sp(A)); }, text: s => `entry ${f(s.v0)} m/s   lowest ${f(s.min)} m/s   kept ${s.v0 ? Math.round(100 * s.min / s.v0) : '-'} %   slips ${s.A[0].slips}` },
+  stop: { name: 'Sprint and stop', view: { cx: 0, cz: 22, s: 12 }, setup() { const A = PH.agent(0, 0, Object.assign({}, P0, { react: 0 })); PH.setGoal(A, [0, 32]); return { A: [A], marks: [[0, 32]] }; }, tick(s, t) { const A = s.A[0]; s.maxz = Math.max(s.maxz || 0, A.p[1]); if (!s.done && t > 1 && sp(A) < .05) s.done = t; }, text: s => `stopped at ${f(s.maxz)} m for a 32 m mark (overshoot ${f(s.maxz - 32)} m) in ${f(s.done)} s` },
+  shuffle: { name: 'Backpedal and side shuffle', view: { cx: 0, cz: 0, s: 16 }, setup() { const A = PH.agent(-6, 4, P0, { h: [0, 1] }), B = PH.agent(6, 4, P0, { h: [0, 1] }); A.goal = [-6, -20]; B.goal = [20, 4]; A.look = B.look = [0, 30]; return { A: [A, B] }; }, tick(s) { for (const A of s.A) A.look = [A.p[0], 30]; }, text: s => `backpedal ${f(sp(s.A[0]))} m/s   side shuffle ${f(sp(s.A[1]))} m/s   (top ${P0.vmax})` },
+  race: { name: 'Race to a loose ball', view: { cx: 0, cz: 8, s: 14 }, setup() { const q = [4, 14], A = PH.agent(-8, 0, PH.profile(4, 2)), B = PH.agent(10, 4, PH.profile(4, 101), { v: [0, -6] }); A.goal = A.p.slice(); B.goal = [10, -20]; PH.setGoal(A, q, { arrive: false }); PH.setGoal(B, q, { arrive: false }); return { A: [A, B], ball: q, pred: [PH.reachTime(A.P, [-8, 0], [0, 0], q, .6, env()), PH.reachTime(B.P, [10, 4], [0, -6], q, .6, env())] }; }, tick(s, t) { s.A.forEach((A, i) => { if (!s['r' + i] && PH.hyp(A.p[0] - s.ball[0], A.p[1] - s.ball[1]) < .6) s['r' + i] = t; }); }, text: s => `orange: predicted ${f(s.pred[0])} s, got there ${f(s.r0)} s    slate (running away first): predicted ${f(s.pred[1])} s, got there ${f(s.r1)} s` },
+  pass: { name: 'Ground passes 6, 10, 14 m/s', view: { cx: 0, cz: 24, s: 8 }, setup() { return { B: [6, 10, 14].map((v, i) => SIM.launch([-8 + 8 * i, 0], 0, 0, v, 0, 4.5 * v, wet())) }; }, tick() {}, text: s => s.B.map(b => `${f(b.p[2])} m${b.rest ? ' (stopped)' : ''}`).join('   ') + '   (a 10 m/s pass: 22 to 36 m)' },
+  bounce: { name: 'Lofted ball and bounces', view: { cx: 0, cz: 20, s: 9 }, side: true, setup() { return { B: [SIM.launch([0, 0], 0, .42, 22, 0, -4, wet())] }; }, tick(s) { const b = s.B[0]; if (!s.land && b.bounces) s.land = b.p[2]; }, text: s => `carry ${f(s.land)} m   bounces ${s.B[0].bounces}   now ${f(s.B[0].p[2])} m   spin ${f(s.B[0].w[0])} rad/s` },
+  freekick: { name: 'Curled free kick, 25 m', view: { cx: 0, cz: 13, s: 18 }, setup() { return { B: [SIM.launch([0, 0], 0, .26, 25, 57, 3, wet())], marks: [[0, 25]] }; }, tick(s) { const b = s.B[0]; if (!s.at && b.p[2] >= 25) s.at = [b.p[0], b.p[1]]; }, text: s => `at 25 m: ${s.at ? f(s.at[0]) + ' m across, ' + f(s.at[1]) + ' m up' : '-'}   (Bray and Kerwin 2003: up to about 4 m of bend)` },
+};
+const f = x => x == null || !isFinite(x) ? '-' : (+x).toFixed(2), sp = A => Math.hypot(A.v[0], A.v[1]);
+let cur = location.hash.slice(1) || 'sprint', st = null, t = 0, trail = []; const scEl = document.getElementById('sc');
+for (const k in SC) { const b = document.createElement('button'); b.textContent = SC[k].name; b.dataset.k = k; b.onclick = () => { cur = k; location.hash = k; start(); }; scEl.appendChild(b); }
+function start() { if (!SC[cur]) cur = 'sprint'; view = Object.assign({}, SC[cur].view); st = SC[cur].setup(); t = 0; trail = []; [...scEl.children].forEach(b => b.classList.toggle('on', b.dataset.k === cur)); }
+document.getElementById('re').onclick = start; document.getElementById('wet').onchange = start; start();
+function step() { const S = SC[cur]; if (st.A) for (const A of st.A) PH.step(A, DT, env()); if (st.B) for (const b of st.B) if (!b.rest) SIM.step(b, [0, 0]); t += DT; S.tick(st, t);
+  if (Math.round(t / DT) % 6 === 0) trail.push([...(st.A || []).map(A => A.p.slice()), ...(st.B || []).map(b => [b.p[0], S.side ? b.p[1] : b.p[2], b.p[2]])]); }
+function draw() { g.fillStyle = wet() ? '#1f3a2c' : '#2c4a2a'; g.fillRect(0, 0, W, H); const S = SC[cur];
+  g.strokeStyle = '#ffffff18'; g.lineWidth = 1; for (let m = -60; m <= 120; m += 5) { g.beginPath(); g.moveTo(X(-60), Z(m)); g.lineTo(X(60), Z(m)); g.stroke(); g.beginPath(); g.moveTo(X(m), Z(-60)); g.lineTo(X(m), Z(120)); g.stroke(); }
+  g.fillStyle = '#ffffff70'; g.font = 11 * devicePixelRatio + 'px system-ui'; for (let m = 0; m <= 60; m += 10) g.fillText(m + ' m', X(view.cx) - px(W / devicePixelRatio / view.s / 2 - 1), Z(m));
+  for (const m of st.marks || []) { g.strokeStyle = '#ffffffaa'; g.beginPath(); g.arc(X(m[0]), Z(m[1]), px(.5), 0, 7); g.stroke(); }
+  if (st.ball) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(st.ball[0]), Z(st.ball[1]), px(.25), 0, 7); g.fill(); }
+  // trails
+  const cols = ['#E8622C', '#8fa3b5', '#f2d24b']; for (const [i, c] of cols.entries()) { g.strokeStyle = c + '99'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); trail.forEach((tr, k) => { const p = tr[i]; if (!p) return; k ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1])); }); g.stroke(); }
+  (st.A || []).forEach((A, i) => { const x = X(A.p[0]), z = Z(A.p[1]), C = PH.C * env().grip * (A.slip > 0 ? .45 : 1), k = px(1) / 8;
+    // the friction circle (radius = the grip limit) with the acceleration in use, around the player
+    g.strokeStyle = '#ffffff55'; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath(); g.arc(x, z, C * k * 2, 0, 7); g.stroke(); g.strokeStyle = A.slip > 0 ? '#ff4040' : '#7CFC9a'; g.beginPath(); g.moveTo(x, z); g.lineTo(x + A.a[0] * k * 2, z - A.a[1] * k * 2); g.stroke();
+    // body heading and velocity
+    g.fillStyle = cols[i]; g.beginPath(); g.arc(x, z, px(.45), 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); g.moveTo(x, z); g.lineTo(x + A.h[0] * px(.9), z - A.h[1] * px(.9)); g.stroke();
+    g.strokeStyle = '#4cc3ff'; g.beginPath(); g.moveTo(x, z); g.lineTo(x + A.v[0] * px(.35), z - A.v[1] * px(.35)); g.stroke();
+    g.fillStyle = '#fff'; g.fillText(f(sp(A)) + ' m/s' + (A.plant > 0 ? ' plant' : '') + (A.slip > 0 ? ' slip' : ''), x + px(.8), z - px(.6)); });
+  if (cur === 'race') { // predicted reach: the distance each can cover by the predicted time, as a ring
+    st.A.forEach((A, i) => { g.strokeStyle = cols[i] + '66'; g.setLineDash([6, 6]); g.beginPath(); g.arc(X(st.ball[0]), Z(st.ball[1]), px(.6), 0, 7); g.stroke(); g.setLineDash([]); }); }
+  (st.B || []).forEach(b => { const x = X(b.p[0]), z = Z(S.side ? b.p[1] : b.p[2]); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, z, px(.11) + 3, 0, 7); g.fill(); g.strokeStyle = '#4cc3ff'; g.beginPath(); g.moveTo(x, z); g.lineTo(x + b.v[0] * px(.12), z - (S.side ? b.v[1] : b.v[2]) * px(.12)); g.stroke(); });
+  info.textContent = `${S.name}${wet() ? ' (wet)' : ''}   t ${t.toFixed(2)} s\n${S.text(st)}\nwhite ring: friction circle   green: acceleration in use   blue: velocity   white tick: body heading` + (S.side ? '\nside view: up is height' : ''); }
+let last = performance.now(), acc = 0; function loop(now) { const sl = document.getElementById('slow').checked ? .25 : 1; acc += Math.min(.1, (now - last) / 1000) * sl; last = now; while (acc >= DT) { if (t < 14) step(); acc -= DT; } draw(); requestAnimationFrame(loop); }
+window.__lab = { run(s) { while (t < s) step(); draw(); return info.textContent; }, set(k, w) { cur = k; document.getElementById('wet').checked = !!w; start(); } };
+requestAnimationFrame(loop);
+</script></body></html>
