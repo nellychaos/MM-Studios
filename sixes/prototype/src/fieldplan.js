@@ -10,11 +10,18 @@ const RETURN_PACE = 0.55; // a return with no run on: this share of the throw sp
 // The look ahead in steps (2026-10-31, the phone's long tasks): planJob copies the state, planRun steps the copy at most `budget` steps
 // a call (true when it is at the ball's end), planBall makes the plan from it. Spread over frames it is the same plan as in one go: the
 // copy is the state at planJob and has nothing of its own in common with the live state (a deep copy, as the sim's own look ahead)
-export function planJob(S) { let T; const O = { ...S, C: null, trail: [], _gather: undefined };
-  try { T = structuredClone(O); } catch (e) { T = cloneS(S); } T.C = S.C; return { T, track: [], ftrack: [], n: 0 }; }
-export function planRun(Sim, J, budget = Infinity) { const T = J.T; let b = 0;
-  while (T.phase !== 'done' && J.n < 25 * T.C.hz) { if (b++ >= budget) return false; Sim.step(T); J.n++; if (T.tick % 4 === 0 || T.phase === 'done') { J.track.push([T.tick, T.ball.x, T.ball.y, T.ball.z, T.ball.vx, T.ball.vy, T.ball.vz]); J.ftrack.push([T.tick, T.fielders.map(f => [f.x, f.y])]); } }
-  return true; }
+export function planJob(S, fromSwing = false) { let T; const O = { ...S, C: null, trail: [], _gather: undefined };
+  try { T = structuredClone(O); } catch (e) { T = cloneS(S); } T.C = S.C; return { T, track: [], ftrack: [], n: 0, cap: fromSwing ? Infinity : null, fp: fromSwing ? {} : null }; }
+export function planRun(Sim, J, budget = Infinity, toTick = Infinity) { const T = J.T; let b = 0;
+  while (T.phase !== 'done' && J.n < (J.cap ?? 25 * T.C.hz) && T.tick < toTick) { if (b++ >= budget) return false; Sim.step(T); J.n++; if (T.tick % 4 === 0 || T.phase === 'done') { J.track.push([T.tick, T.ball.x, T.ball.y, T.ball.z, T.ball.vx, T.ball.vy, T.ball.vz]); J.ftrack.push([T.tick, T.fielders.map(f => [f.x, f.y])]); }
+    if (J.fp && T.hit && T.tick <= T.hit.tick + 64) J.fp[T.tick] = fpOf(T); }
+  return T.phase === 'done' || J.n >= (J.cap ?? 25 * T.C.hz); }
+// (2026-11-03) the look ahead begun at the swing (planJob(S, true)), stepped over the delivery's frames, so the plan is ready on the frame
+// of the hit at no cost there: it is used when its copy has the hit frame's state at the same tick (no input came after the swing), and
+// from then on it is the plan a look ahead from the hit frame gives (its samples from that tick on, its 25 s from there)
+const fpOf = T => JSON.stringify([T.tick, T.phase, T.ball, T.hit, T.fielders.map(f => [f.x, f.y, f.h, f.spd]), T.run ? [T.run.going, T.run.intent, T.run.completed, T.run.called] : 0]);
+export function planAdopt(Sim, J, S) { if (!J || !J.fp) return null; planRun(Sim, J, Infinity, S.tick); if (J.T.tick < S.tick || J.fp[S.tick] !== fpOf(S)) return null;
+  J.track = J.track.filter(q => q[0] > S.tick); J.ftrack = J.ftrack.filter(q => q[0] > S.tick); J.n = J.T.tick - S.tick; J.cap = null; J.fp = null; return J; }
 // Run ahead from a post-contact state. Returns the plan used by the fielder animator (from a finished planJob, or in one go).
 export function planBall(Sim, S, J = null) {
   if (!J) { J = { T: cloneS(S), track: [], ftrack: [], n: 0 }; planRun(Sim, J); }

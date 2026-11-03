@@ -792,10 +792,16 @@
   // at most that many steps on this call; undefined while the look ahead is still on its way (the copy is taken on the first call and
   // stepped on, so the answer is the one a single call then would give)
   function gatherAhead(S, delay = 0, budget = Infinity) { let J = S._gather && S._gather.going === S.run.going ? S._gather : null; if (J && J.done) return J.g;
-    if (!J) { const T = copyS(S); T.wicketDown = null; T.runPlan = null; J = S._gather = { going: S.run.going, T, n: 0, call: !S.run.going, delay, done: false, g: null }; }
-    const T = J.T; let b = 0; while (T.phase === 'hit' && !T.field && !T.throwPlan && J.n < 25 * S.C.hz) { if (b++ >= budget) return undefined; J.n++; if (J.call && J.n === J.delay + 1) runCall(T, 'go'); step(T); }
+    if (!J) J = S._gather = gatherJob(S, delay); return gatherStep(J, budget) ? J.g : undefined; }
+  // the look ahead as a job (2026-11-03): gatherJob copies S, gatherStep steps it (true when it has the gather). The renderer can begin one
+  // from its own copy of the same state before the hit frame (src/fielders.js) and hand it to the read with seedRead
+  function gatherJob(S, delay) { const T = copyS(S); T.wicketDown = null; T.runPlan = null; return { going: S.run.going, T, n: 0, call: !S.run.going, delay, done: false, g: null, tick: S.tick }; }
+  function gatherStep(J, budget = Infinity) { if (J.done) return true; const T = J.T; let b = 0;
+    while (T.phase === 'hit' && !T.field && !T.throwPlan && J.n < 25 * T.C.hz) { if (b++ >= budget) return false; J.n++; if (J.call && J.n === J.delay + 1) runCall(T, 'go'); step(T); }
     const TP = T.throwPlan, g = TP ? { tick: TP.gatherTick ?? T.tick, at: TP.from, arriveBy: TP.arriveBy || null, kind: TP.kind } : T.field ? { tick: T.field.gatherTick, at: T.field.at } : null;
-    J.done = true; J.T = null; J.g = g; return g; }
+    J.done = true; J.T = null; J.g = g; return true; }
+  const readDelay = C => Math.round((RK(C).readReactS ?? 0) * C.hz); // the read's own delay before its Run (runRead)
+  function seedRead(S, J) { if (J && J.done && J.tick === S.tick && J.going === S.run.going && !S._gather) S._gather = J; } // a finished job from the same state at this tick
   function runRead(S, budget = Infinity) { // null while the look ahead is on its way (a budget: main.js)
     const C = S.C, K = RK(C); if (!S.hit || S.phase !== 'hit' || C.nets) return null;
     if (S.run.completed >= K.maxRuns || (S.run.going && S.run.intent >= K.maxRuns)) return { call: 'no', margin: 99 };
@@ -804,7 +810,7 @@
     // ball because they are running) and the fastest throw from where he gathers it (fielding's arriveBy: a hard shy at once, no error),
     // plus readBoundS: a real throw is that perfect shy on few balls (tuned so a green-only batter is run out on at most 3 percent of calls).
     // After the release it is the throw itself
-    const hz = C.hz, now = S.tick, F = S.field, react = Math.round((K.readReactS ?? 0) * hz), fin = finishTicks(S, 'goNow', react), take = Math.round(K.readTakeS * hz), bound = Math.round((K.readBoundS ?? 0) * hz), second = Math.round((K.secondThrowRelS + 20 / C.throwSpeed) * hz); let gTick, gx, gy;
+    const hz = C.hz, now = S.tick, F = S.field, react = readDelay(C), fin = finishTicks(S, 'goNow', react), take = Math.round(K.readTakeS * hz), bound = Math.round((K.readBoundS ?? 0) * hz), second = Math.round((K.secondThrowRelS + 20 / C.throwSpeed) * hz); let gTick, gx, gy;
     const brk = {}, TP = throwOf(S), arr = TP && (TP.breakTick ?? TP.arriveTick ?? (TP.from ? TP.releaseTick + Math.round(Math.hypot(TP.from[0] - 0.1, TP.from[1] - (TP.end === 0 ? C.stumpsY : -C.stumpsY)) / C.throwSpeed * hz) : null)), by = S.throwPlan && S.throwPlan.provisional && S.throwPlan.arriveBy;
     if (TP && arr != null && by && TP.breakTick == null) { for (const e of [0, 1]) brk[e] = by[e] != null ? by[e] + bound : e === TP.end ? arr + take : arr + take + second; } // held: either end, a shy at once
     else if (TP && arr != null) { brk[TP.end] = arr + (TP.breakTick != null ? 0 : take); brk[1 - TP.end] = arr + take + second; }
@@ -1459,6 +1465,6 @@
     if (V.air) D.airDrag *= V.air; if (V.wind) D.wind = { x: V.wind.x, y: V.wind.y };
     if (V.nets) { D.nets = V.nets; D.fielders = []; } return D; }
   const idealCommit = S => (S.b2 && S.b2.read && S.b2.stroke ? b2Ideal(S, S.b2.stroke) : null); // the bots: the tick a swing should start (BATTING.md)
-  const API = { batState, isB2, b2Stroke, bandOf, idealCommit, swingTime, swingStart, hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded, bodyTime, bodyReach, runnerProject, groundCheck, runnersSettled, runRead, backUpAt, wicketDown, groundMargin: groundMarginOf, throwOf };
+  const API = { gatherJob, gatherStep, readDelay, seedRead, batState, isB2, b2Stroke, bandOf, idealCommit, swingTime, swingStart, hipsOf, footFit, needHips, VERT_G, HORIZ_G, inCircle, fieldLayout, fieldCheck, fieldPresetFor, fieldFormat, legHoriz, netsProject, assistOf, collide, impactFaceAz, contactGeom, batPlane, runnerAt, stepRunners, newRun, grammar, batKit, defendContact, ballPath, assignField, applyVenue, planeDist, faceDir, predict, rng, makeDelivery, create, input, step, run, crossTick, swingDur, checkLBW, checkStumping, projectToStumps, resolveFielded, bodyTime, bodyReach, runnerProject, groundCheck, runnersSettled, runRead, backUpAt, wicketDown, groundMargin: groundMarginOf, throwOf };
   if (typeof module !== 'undefined') module.exports = API; else root.ScoutSim = API;
 })(this);
