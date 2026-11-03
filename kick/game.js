@@ -92,9 +92,15 @@ const TEAM = { att: null, def: '#4a5866', keeper: '#3F8F4F' }; /* our side in Sc
 const disc = (col, r = .6) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .012; return m; };
 const face = (p, x, z, tx, tz) => { p.root.position.set(x, 0, z); if (Math.hypot(tx - x, tz - z) > .05) p.root.rotation.y = Math.atan2(tx - x, tz - z); };
 function move(p, x, z, tx, tz, dt) { const o = p.root.position, dx = x - o.x, dz = z - o.z, raw = dt > 0 ? Math.hypot(dx, dz) / dt : 0; p.sp = p.sp == null ? raw : p.sp + (raw - p.sp) * Math.min(1, dt * 6); const sp = p.sp;
+  /* lean from the body's acceleration (KickPhys.lean's rule on the rendered motion): forward into a start, back into a stop, inward in a turn */
+  if (dt > 0) { const vx = dx / dt, vz = dz / dt; if (p.pv && raw < 15) { const ax = (vx - p.pv[0]) / dt, az = (vz - p.pv[1]) / dt; p.ac = p.ac || [0, 0]; p.ac[0] += (ax - p.ac[0]) * Math.min(1, dt * 5); p.ac[1] += (az - p.ac[1]) * Math.min(1, dt * 5); } p.pv = [vx, vz];
+    if (p.ac) { const ry = p.root.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry), al = p.ac[0] * fx + p.ac[1] * fz, ap = p.ac[0] * fz - p.ac[1] * fx, lf = Math.max(-.3, Math.min(.4, al / 9.81)) * .6, ls = Math.max(-.45, Math.min(.45, ap / 9.81)) * .7, body = p.full ? p.full.root : p.px;
+      if (body) { body.rotation.x = lf; body.rotation.z = ls; } } }
   /* a player running faces where he runs (blended toward the ball as he slows), so nobody slides sideways at speed */
   if (sp > 2.2 && dt > 0) { p.root.position.set(x, 0, z); const ry = Math.atan2(dx, dz), cur = p.root.rotation.y; let dd = ry - cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.root.rotation.y = cur + dd * Math.min(1, dt * 8); } else face(p, x, z, tx, tz);
-  const want = sp > .7 ? 'stride' : p.rest; if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? Math.min(1.5, .35 + sp / 7) : 1 }); } else if (want === 'stride' && p.full && p.full.speed) p.full.speed(Math.min(1.5, .35 + sp / 7)); }
+  const want = sp > .7 ? 'stride' : p.rest; if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? cad(sp) : 1 }); } else if (want === 'stride' && p.full && p.full.cur) p.full.cur.timeScale = cad(sp); }
+/* stride rate from speed (KickPhys.gait: 1.4 strides a second jogging up to 2.4 sprinting, the rest of the speed is stride length), against the clip's own rate */
+const cad = sp => Math.min(1.6, Math.max(.5, KickPhys.gait(sp).f / 1.78));
 // ---- LOD: every player starts as a light stand in (capsule and head, shared geometry) so the pitch is up at once.
 // Only a small pool of full Scout models is parsed (9 instead of 22) and handed to the players nearest the ball ----
 const PX = { body: new THREE.CapsuleGeometry(.26, .9, 3, 8), head: new THREE.SphereGeometry(.17, 10, 8) }, skin = new THREE.MeshLambertMaterial({ color: '#c9a27e' });
@@ -115,7 +121,7 @@ function lod() { if (!ST.S) return; const b = ST.S.ball; for (const [k, arr, pts
 // ---- where everyone is at moment time T (the moment's own model, the same one the rules and the evaluator read) ----
 function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T, ev); ST.S = S; const b = ballOver || [S.ball[0], .11, S.ball[1]];
   if (loaded) { ST.att.forEach((P, i) => { if (i >= S.A.length) P.root.visible = false; }); S.A.forEach((p, i) => { const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? p[0] : b[0], tz = i === S.h ? 0 : b[2]; move(P, p[0], p[1], i === S.h && !ballOver ? p[0] : tx, i === S.h && !ballOver ? p[1] + 5 : tz, dt); });
-    ST.def.forEach((P, i) => { const p = S.D[i]; P.root.visible = !!p; if (p) move(P, p[0], p[1], b[0], b[2], dt); });
+    ST.def.forEach((P, i) => { const p = S.D[i], hd = S.Dh && S.Dh[i]; P.root.visible = !!p; if (p) move(P, p[0], p[1], hd ? p[0] + hd[0] * 5 : b[0], hd ? p[1] + hd[1] * 5 : b[2], dt); });
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 // ---- camera: high behind the ball, looking up the pitch at the players who matter for this touch ----
