@@ -147,5 +147,6 @@ export function endInnings(o) {
     if (f.won) P.bump('wonAt', S0.venue);
     awards = awards.concat(P.check('stop', { f })); if (stop.champion) awards = awards.concat(P.check('title', { f }));
   }
-  cur = null; return { awards, stop, event, won: f.won };
+  const facts = { sixes: f.balls.filter(b => b.runs === 6).length, fours: f.balls.filter(b => b.runs === 4).length, leaves: f.balls.filter(b => b.leave && !b.out).length, runs: f.runs }; // for the daily goals
+  cur = null; return { awards, stop, event, won: f.won, facts };
 }

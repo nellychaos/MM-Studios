@@ -60,7 +60,7 @@ const FILL = {
   title() { const m = $('titleMount');
     UI.title(m, { game: 'swing', logo: { src: SS_LOGO, alt: 'Scout Swing' }, store: mstore, cta: 'Tee off',
       facts: T => { const d = MMG.get('swing').describe({ key: T.key }); return [{ icon: 'flag', text: (d.pars || [3, 4, 5]).map(p => 'P' + p).join(' ') }, d.sky ? { icon: 'motion', text: `${d.sky.mph} mph` } : null]; },
-      onPlay: () => daily(), onReplay: () => daily(), onBoard: () => show('board') });
+      onPlay: () => daily(), onReplay: () => daily(), onBoard: () => show('board'), onArchive: day => daily(day) }); // the archive: an earlier Daily as practice
     { const lg = m.querySelector('.mms-logo'); if (lg) { const i = new Image(); i.className = 'mms-logo'; i.alt = 'Scout Swing'; i.src = SS_LOGO; lg.replaceWith(i); } }
     // the Swing wordmark: Scout in the display face over the game name, Scout's silhouette in orange (the family logo lockup)
     const rec = m.querySelector('.mms-l3__done'); if (rec) { const p = m.querySelector('[data-play]'); if (p) p.hidden = true; const r = m.querySelector('[data-replay]'); if (r) { r.classList.remove('mms-qb--ghost'); r.classList.add('mms-cta'); } }
@@ -127,9 +127,10 @@ function pinNext(id) { const K = (window.GolfHoles && GolfHoles.PIN_KEYS) || [];
 function openBag(from) { ret = from; show('bag'); }
 // today's Daily Round. A challenge (SOCIAL.md) adds the sender's ghost: their real ball flights, from the challenge's stroke log
 // (api/_lib/social.js). A challenge from an earlier day is a practice round of that day; it never touches today's ranked go
-async function daily() { hide(); const ch = conn && conn.social ? conn.social.activeChallenge('swing') : null, past = ch && ch.day < MM.dateKey() ? ch.day : null;
+// An earlier day from the archive (docs/systems-design.md 2.4) is a practice round of that day too, with no ghost
+async function daily(day) { hide(); const c0 = conn && conn.social ? conn.social.activeChallenge('swing') : null, past = MM.archive.past('swing', conn, day), ch = c0 && c0.day === (past || MM.dateKey()) ? c0 : null;
   let inputs = null; if (ch && !conn.noApi) { try { const v = await Promise.race([conn.social.challenge(ch.code), new Promise(r => setTimeout(r, 3000))]); inputs = v && v.target && v.target.ghost; } catch (e) { inputs = null; } }
-  round('daily', null, ch ? { key: past || G.key, mode: 'daily', name: ch.from, inputs } : null); }
+  round('daily', null, ch ? { key: past || G.key, mode: 'daily', name: ch.from, inputs } : past ? { key: past, mode: 'daily' } : null); }
 function round(md, holes, ch) { lastRound = [md, holes]; hide(); A.startRound(md, ch || null, holes); tut.start(md);
   if (TM) TM.playStart(md === 'course' ? 'free play' : md === 'practice' ? 'range' : md, { holes: holes ? holes.length : md === 'weekend' ? 9 : 3, challenge: !!ch,
     progress: () => ({ hole: G.hi + 1, strokes: (G.res || []).reduce((a, r) => a + r, 0) }) }); }
@@ -206,12 +207,15 @@ async function scoreImage(o) { const c = document.createElement('canvas'), W = 1
   if (o.rec.precision) { x.fillStyle = '#C2BAB8'; x.font = '600 38px "MMS Inter", sans-serif'; x.fillText(`Landing ${window.SSfD(o.rec.precision.avg)} from target, on average`, 90, 1040); }
   x.fillStyle = '#877A78'; x.font = '600 32px "MMS Inter", sans-serif'; x.fillText('Published by MM Studios', 90, 1260);
   return new Promise(r => c.toBlob(r, 'image/png')); }
-let roundPB = new Set();
+let roundPB = new Set(), goalAw = []; // goalAw: the daily goals this round finished (docs/systems-design.md 2.4), for the result card
 const pbChip = () => { let c = $('hPB'); if (!c) { const sub = $('hSub'); if (!sub) return null; c = el('small', 'ss-pb'); c.id = 'hPB'; sub.after(c); } return c; };
 window.SSUI = {
-  holeStart(h) { if (G.hi === 0) roundPB = new Set(); const c = pbChip(); if (!c) return; const prac = G.R && G.R.mode === 'practice', b = PB.best(h.id), r = PB.range(h.id), v = b != null ? b : prac ? r : null;
+  holeStart(h) { if (G.hi === 0) { roundPB = new Set(); goalAw = []; } const c = pbChip(); if (!c) return; const prac = G.R && G.R.mode === 'practice', b = PB.best(h.id), r = PB.range(h.id), v = b != null ? b : prac ? r : null;
     c.hidden = v == null; if (v == null) return; c.className = 'ss-pb ss-pb--' + pbCls(v, h.par); c.textContent = (b == null ? 'Range ' : 'Best ') + v; },
   holeOut(h, st, mode) { const r = PB.hole(h.id, st.picked ? 0 : st.strokes, mode);
+    { const be = conn ? conn.backend : null, d = st.strokes - h.par, note = (k, n) => be ? MM.goals.asAwards(MM.goals.note(be, 'swing', k, n)) : []; // the daily goals: reported after the hole, never read by the sim
+      const got = [].concat(note('hole'), !st.picked && st.putts === 1 ? note('oneputt') : [], !st.picked && d <= 0 ? note('par') : [], !st.picked && d <= -1 ? note('birdie') : []);
+      goalAw = goalAw.concat(got); if (!G.ranked) got.forEach(a => UI.toast(`${a.chip}: ${a.name}`, 2600)); } // a ranked round shows them on its result card
     if (r === 'pb' && mode !== 'practice') { roundPB.add(G.hi); const t = document.querySelector('#card h2'); if (t) t.insertAdjacentHTML('beforeend', ' <span class="ss-pbtag">PB</span>'); }
     else if (r === 'pb') UI.toast('Range best ' + st.strokes);
     if (r) { const c = pbChip(); if (c) { c.hidden = false; c.className = 'ss-pb ss-pb--' + pbCls(st.strokes, h.par); c.textContent = (mode === 'practice' && PB.best(h.id) == null ? 'Range ' : 'Best ') + (mode === 'practice' && PB.best(h.id) != null ? PB.best(h.id) : st.strokes); } } },
@@ -223,6 +227,8 @@ window.SSUI = {
       title = R.mode === 'course' ? `${crs || 'Free play'}${DOT}9 holes` : R.mode === 'weekend' ? 'Weekend 9' : 'Round',
       par = o.holes.reduce((a, h) => a + h.par, 0), rec = o.rec, card = $('ssres'); $('card').classList.remove('on');
     const rpb = R.mode === 'course' && o.holes.length === 9 ? PB.round(o.holes.map(h => h.id), rec.total) : '';
+    if (R.mode === 'daily' && R.key === MM.dateKey() && conn) goalAw = goalAw.concat(MM.goals.asAwards(MM.goals.note(conn.backend, 'swing', 'daily'))); // a daily goal
+    const earned = goalAw.length ? { list: goalAw, label: 'New from this round' } : undefined;
     const verdict = rec.toPar <= -2 ? 'A round to frame' : rec.toPar < 0 ? 'Under par' : rec.toPar === 0 ? 'Level par' : rec.toPar <= 3 ? 'Close to par' : 'Back tomorrow';
     if (TM) TM.playEnd('done', { total: rec.total, to_par: rec.toPar });
     card.hidden = false; delete document.body.dataset.card; document.body.dataset.card = 'end';
@@ -235,7 +241,7 @@ window.SSUI = {
       ${roundPB.size ? `<p class="mms-hint ss-pbkey"><i></i>Personal best on ${roundPB.size === 1 ? 'this hole' : roundPB.size + ' holes'}</p>` : ''}</div>`));
     let col;
     if (o.daily) col = UI.result(card, { game: 'swing', rec: o.daily, store: mstore, conn, practice: !o.ranked, head: verdict, panel,
-      onBoard: () => { home(); show('board'); }, onAgain: () => { close(); daily(); }, onHome: home }).el;
+      onBoard: () => { home(); show('board'); }, onAgain: () => { close(); daily(R.key < MM.dateKey() ? R.key : undefined); }, onHome: home, earned }).el; // an earlier day plays again as practice
     else {
       const share = o.share.replace(/^Scout Swing · [^\n]*/, `Scout Swing${DOT}${title}`);
       const shareImg = async () => { try { const blob = await scoreImage({ rec, title, par, holes: o.holes }), f = new File([blob], 'scout-swing.png', { type: 'image/png' });
@@ -245,7 +251,7 @@ window.SSUI = {
         catch (e) { if (e && e.name !== 'AbortError') UI.toast('Share is not available here'); } };
       col = UI.resultCard(card, { game: 'swing', kicker: `${title}${DOT}Practice`, head: verdict, panel, sr: rec.strokes.map((s, k) => `hole ${k + 1}: ${s} on a par ${o.holes[k].par}`).join(', '),
         cta: { label: UI.WORDS.again, icon: 'again', attrs: 'data-again', onClick: () => { close(); round(lastRound ? lastRound[0] : R.mode, lastRound ? lastRound[1] : null); } },
-        quiet: [{ label: UI.WORDS.share, icon: 'share', attrs: 'data-share', onClick: shareImg }, { label: 'Menu', icon: 'today', attrs: 'data-menu', onClick: home }], onHome: home }).el;
+        quiet: [{ label: UI.WORDS.share, icon: 'share', attrs: 'data-share', onClick: shareImg }, { label: 'Menu', icon: 'today', attrs: 'data-menu', onClick: home }], onHome: home, earned }).el;
     }
     if (TM) TM.resultLink(col, { screen: o.daily ? 'daily result' : 'round result' });
     col.querySelector('.mms-res__h').focus({ preventScroll: true }); } };

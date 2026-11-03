@@ -191,7 +191,7 @@
     UI.title($('titleMount'), courtLine({ game: 'smash', store: mstore, conn, logo: { src: 'assets/ui/logo/logo-a-transparent-light.svg', alt: 'Scout Smash' }, cta: 'Play',
       seed: T => seedOf(T.opp),
       facts: T => { const s = C.surfaces[T.surface], R = T.rule; return [{ swatch: s.court, text: surfName(T.surface) }, { icon: 'flag', text: R.id === 'standard' ? R.text : `${R.name}, ${R.text[0].toLowerCase()}${R.text.slice(1)}` }]; }, // the day's rule (core/games.js ruleOf, DEPTH.md)
-      onPlay: startDaily, onReplay: startDaily, onBoard: go('board'),
+      onPlay: () => startDaily(), onReplay: () => startDaily(), onBoard: go('board'), onArchive: day => startDaily(day), // the archive: an earlier Daily as practice
       inCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits in the daily card
         const cur = dailyHelper(), pro = cur === 'advanced' || cur === 'elite', first = firstDaily();
         slot.innerHTML = `<div class="mms-inrow"><span class="mms-kicker">Helper<br><span class="sm-board">${pro ? 'Pro' : 'Assisted'}</span></span>${seg('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, `Helper for the daily: ${pro ? 'Pro' : 'Assisted'} board`, 'mms-tabs--sm')}</div>`
@@ -360,8 +360,9 @@
     if (!list || !list.length) return;
     G.awards = (G.awards || []).concat(list);
     if (list.some(a => a.unlock)) G.scoutKit = PR.scoutKit(PROG);
-    if (!quiet) list.forEach((a, i) => setTimeout(() => toast(`${a.unlock ? 'Unlocked' : 'Achievement'}: ${a.name}`, 2600), i * 2700));
-    announce(list.map(a => `${a.unlock ? 'Unlocked' : 'Achievement'}: ${a.name}.`).join(' '));
+    const word = a => a.chip || (a.unlock ? 'Unlocked' : 'Achievement'); // a daily goal is a "Goal"
+    if (!quiet) list.forEach((a, i) => setTimeout(() => toast(`${word(a)}: ${a.name}`, 2600), i * 2700));
+    announce(list.map(a => `${word(a)}: ${a.name}.`).join(' '));
   }
   // the end of a match, a daily or a tour stop: the counters, the match achievements, the stop's stars. No toasts: the result lists them
   function progMatchOver(rec) {
@@ -453,12 +454,13 @@
   // ---------- match flow ----------
   function hashStr(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
   // today's daily: the store decides ranked (the first attempt that starts) or practice
-  async function startDaily() {
-    // a challenge taken from an earlier day (SOCIAL.md) is answered with a practice round of that day; it never touches today's go
-    const ch = conn.social.activeChallenge('smash'), past = ch && ch.day < today() ? ch.day : null;
+  async function startDaily(day) {
+    // an earlier day (the archive, docs/systems-design.md 2.4, or a challenge taken from an earlier day, SOCIAL.md) is a practice round
+    // of that day; it never touches today's go
+    const ch = conn.social.activeChallenge('smash'), past = MM.archive.past('smash', conn, day);
     const T = MMG.today('smash', past || undefined), { ranked: isRanked } = past ? { ranked: false } : await mstore.start(T.key);
     startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: T.rule.format, start: T.rule.start, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked, helper: dailyHelper(), first: firstDaily() } }); // the day's rule; the helper is fixed for the whole daily
-    if (!isRanked) G.banner = { t: performance.now(), text: past ? 'Challenge round' : 'Practice replay' };
+    if (!isRanked) G.banner = { t: performance.now(), text: past ? (ch && ch.day === past ? 'Challenge round' : `Daily No. ${T.no}, practice`) : 'Practice replay' };
   }
   function startMatch(o) {
     o = o || { mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format };
@@ -503,6 +505,7 @@
       const rv = COACH.review(S, D.n, tw); // the comparison card for this ball, and its one change
       announce(`Ball ${D.n} of ${C.drillBalls}: ${good ? 'good' : 'missed'}. ${D.ok} good.${rv ? ' ' + rv.fix : ''}`);
       if (D.n >= C.drillBalls) { G.drillDone = true; if (TM) TM.playEnd('done', { good: D.ok, balls: D.n }); const b = drillBest(); if (b[G.drillId] == null || D.ok > b[G.drillId]) { b[G.drillId] = D.ok; store('sm_drill_best', JSON.stringify(b)); }
+        if (progOn() && starsFor(D.ok) > 0) awards(MM.goals.asAwards(MM.goals.note(conn.backend, 'smash', 'drillstar'))); // a daily goal
         if (BESTS && progOn()) G.drillPB = BESTS.record('drill:' + G.drillId, drillSpec(G.drillId), D.ok, { meta: `${D.ok} of ${C.drillBalls}` }); // the drill's best for this feed, rule and helper
         if (progOn()) awards(PROG.check('drill', progCtx())); // drill stars: Machine whisperer and the volley salute
         clearTimeout(G.drillT); G.drillT = setTimeout(showDrillResult, 1100); }
@@ -513,7 +516,10 @@
     if (R.how === 'ace') st[w].aces++; else if (R.how === 'double fault') st[l].df++; else if (R.how === 'winner' || R.how === 'service winner') st[w].winners++; else st[l].errors++;
     G.wasBig = !!Sc.bigPoint(G.match); // for the crowd: a break, set or match point
     const e0 = G.match.ends, res = Sc.point(G.match, w === 'H' ? 0 : 1);
-    if (G.track && progOn()) awards(PROG.check('point', PR.point(G.track, S, res)), ranked() || res === 'match'); // in a ranked daily, and on match point, they wait for the result
+    if (G.track && progOn()) { const pf = PR.point(G.track, S, res), q = ranked() || res === 'match'; awards(PROG.check('point', pf), q); // in a ranked daily, and on match point, they wait for the result
+      if (pf.won) { const gn = (k, n) => awards(MM.goals.asAwards(MM.goals.note(conn.backend, 'smash', k, n)), q); // the daily goals (docs/systems-design.md 2.4): reported after the point, never read by the sim
+        if (pf.how === 'ace') gn('ace'); if (pf.how === 'winner' || pf.how === 'ace' || pf.how === 'service winner') gn('winner');
+        if (pf.how === 'winner' && ['volley', 'half-volley', 'smash'].includes(pf.kind)) gn('net'); if (pf.shots >= 10) gn('rally10'); } }
     if (G.audio) G.audio.scoreCall(G.match, res, G.cur.opp);
     if (res === 'match') { G.over = true; matchOver(); }
     else { if (ranked()) mstore.progress(dailyRec()); // the result so far: it counts as it stands if the player leaves
@@ -628,6 +634,7 @@
       surface: G.cur.surface, format: G.cur.format, won: rec.won, score: M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '), pts: [M.log.filter(x => x === 0).length, M.log.filter(x => x === 1).length],
       st: G.stats.H, os: G.stats.O, tally: G.tally, helper: rec.helper })); // the match log on this device (stats.js)
     if (G.track && progOn()) progMatchOver(rec);
+    if (G.track && progOn() && G.cur.mode === 'daily' && G.cur.daily.key === today()) awards(MM.goals.asAwards(MM.goals.note(conn.backend, 'smash', 'daily')), true); // a daily goal: shown on the result
     if (BESTS && G.track && progOn()) { const g = MMG.get('smash'), sc = M.fmt.tiebreakOnly ? rec.score.join('-') : rec.sets.join(' '); // the best against this opponent, on this court, format and helper
       G.matchPB = BESTS.record('vs:' + G.cur.opp, matchSpec(rec, M), g.eventRank({ won: rec.won, margin: M.log.filter(x => x === 0).length * 2 - M.log.length, stats: rec.stats }),
         { practice: !!(G.cur.daily && G.cur.daily.practice), meta: `${rec.won ? 'Won' : 'Lost'} ${sc}` }); }
@@ -668,7 +675,7 @@
     showScreen('mresult');
     UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.WORDS.helper} ${r.helper}${r.firstDaily ? ', first daily' : ''}`, head: r.won ? 'Won' : 'Lost',
       panel: p => p.append(scorePanel(r)),
-      onBoard: () => { toTitle(); showScreen('board'); }, onAgain: () => startDaily(), onHome: () => toTitle() });
+      onBoard: () => { toTitle(); showScreen('board'); }, onAgain: () => startDaily(r.key < today() ? r.key : undefined), onHome: () => toTitle() }); // an earlier day plays again as practice
     earnedRows($('mresultMount').firstElementChild); // a ranked daily's awards waited for this card
   }
   // new achievements and unlocks from this match, under the actions, so the one orange action stays in view

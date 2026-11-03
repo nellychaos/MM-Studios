@@ -114,10 +114,11 @@ export function createMenu(opts) {
     state.screen = 'play'; render(); armBack(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); onStart && onStart(payload); if (window.__veil && window.__sceneReady && !window.__sceneReady()) window.__veil(true); // v24: cover the ground the moment the innings starts
   }
   // today's Daily Field: the store decides ranked (the first attempt that starts) or practice; the date fixes the ground and the bowlers
-  async function startDaily() {
+  async function startDaily(day) {
     if (!core) { state.mode = 'daily'; go('venue'); return; }
-    // a challenge taken from an earlier day (SOCIAL.md) is answered with a practice round of that day; it never touches today's go
-    const ch = conn.social.activeChallenge('sixes'), past = ch && ch.day < today().key ? ch.day : null;
+    // an earlier day (the archive, docs/systems-design.md 2.4, or a challenge taken from an earlier day, SOCIAL.md) is a practice round
+    // of that day; it never touches today's go
+    const past = MM.archive.past('sixes', conn, day);
     const T = today(past || undefined), { ranked } = past ? { ranked: false } : await mstore.start(T.key);
     state.mode = 'daily'; state.venue = T.venue; onVenuePreview && onVenuePreview(T.venue);
     startGame({ mode: 'daily', venue: T.venue, attack: T.attack, balls: T.rules.balls, wkts: T.rules.wickets, daily: { key: T.key, no: T.no, seed: T.seed, practice: !ranked } }); // the day's rule (core/games.js ruleOf, DEPTH.md)
@@ -134,6 +135,9 @@ export function createMenu(opts) {
         const spec = { venue: (C1.venues || {})[state.venue] || state.venue, attack: at.map(t => C1.bowlers[t] || t), balls: max, wickets: C1.wickets, target: tgt, helper: state.helper };
         const val = tgt ? g.eventRank({ won: data.runs >= tgt, runs: data.runs, wkts: data.wkts, balls: (data.log || '').length }, { balls: max, wickets: C1.wickets }) : g.rankKey({ runs: data.runs, wkts: data.wkts });
         state.pb = B.record('innings:' + state.venue, spec, val, { practice: !!(state.mode === 'daily' && G0 && G0.dailyCur && G0.dailyCur.practice), meta: `${data.runs}/${data.wkts}` }); }
+      // the daily goals (docs/systems-design.md 2.4): reported after the innings, never read by the sim; shown with the awards
+      if (state.prog && state.prog.facts && state.mode !== 'nets' && state.mode !== 'guided') { const F = state.prog.facts, be = conn.backend, note = (k, n) => MM.goals.asAwards(MM.goals.note(be, 'sixes', k, n));
+        state.prog.awards = state.prog.awards.concat(note('six', F.sixes), note('four', F.fours), note('leave', F.leaves), note('innings', F.runs), state.mode === 'daily' && G0 && G0.dailyCur && G0.dailyCur.key === MM.dateKey() ? note('daily') : []); }
       if (E && g && state.prog && state.prog.event) { state.prog.event.summary = g.eventSummary(er, E); if (state.prog.event.best) store && store('ss_event_best', JSON.stringify({ week: E.week, summary: state.prog.event.summary })); } } catch (e) { state.prog = null; }
     try { SixesStats.add({ mode: state.mode === 'daily' && G && G.dailyCur && G.dailyCur.practice ? 'practice' : state.mode, venue: state.venue, attack: (G && G.attack) || [], helper: state.helper, runs: data.runs, wkts: data.wkts, log: data.log }); } catch (e) { /* stats never stop the result */ }
     if (core && state.mode === 'daily' && G && G.dailyCur && G.dailyRecord) { // save the ranked daily with its input log (only at the end of the innings), then the core result card
@@ -265,7 +269,7 @@ export function createMenu(opts) {
       : (!FM && !S0('ss_tut_prompt') && !S0('ss_tutorial')) ? { title: 'New to Scout Sixes?', text: 'The Tutorial in the nets', onClick: () => act('tut-prompt-yes') } : null;
     MUI.title(el, { game: 'sixes', store: mstore, conn, logo: { src: `${LOGO}/logo-a-transparent-light.svg`, alt: 'Scout Sixes' }, cta: MUI.WORDS.play,
       headline: T => (fmt(VENUE_OF[T.ground] || 'aussie') || {}).city || T.context, facts: T => dailyFacts(T).concat(groundLine(T)),
-      onPlay: startDaily, onReplay: startDaily, onBoard: () => go('leaderboard'),
+      onPlay: () => startDaily(), onReplay: () => startDaily(), onBoard: () => go('leaderboard'), onArchive: day => startDaily(day), // the archive: an earlier Daily as practice
       inCard: (slot, d) => { if (!d.live && !d.record) slot.innerHTML = helperHTML(); }, newTo });
   }
   function screenTitleOld() {
@@ -561,7 +565,7 @@ export function createMenu(opts) {
     if (state.screen === 'pause') openPause();
     if (state.screen === 'result' && window.MMStudiosTelemetry) setTimeout(() => window.MMStudiosTelemetry.resultLink(root.querySelector('[data-s="result"] .mms-res'), { screen: state.mode === 'daily' ? 'daily result' : 'innings result' }), 0); // Send feedback under the actions
     if (state.screen === 'result' && !(core && state.coreRec)) { const el = root.querySelector('#ss-core-result'); if (el) mountResultCard(el); }
-    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${MUI.WORDS.helper} ${state.helper}`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), status: progParts().status, earned: progParts().earned, onBoard: () => go('leaderboard'), onAgain: startDaily, onHome: () => go('title') }); }
+    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: `${MUI.WORDS.helper} ${state.helper}`, head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), status: progParts().status, earned: progParts().earned, onBoard: () => go('leaderboard'), onAgain: () => startDaily(state.coreRec.rec.key < MM.dateKey() ? state.coreRec.rec.key : undefined), /* an earlier day plays again as practice */ onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }
 
@@ -609,7 +613,7 @@ export function createMenu(opts) {
     else if (a === 'resume') resume();
     else if (a === 'setopt') { setOpt(t.dataset.key, t.dataset.val); render(); requestAnimationFrame(() => { const b = root.querySelector(`[data-act="setopt"][data-key="${t.dataset.key}"][data-val="${t.dataset.val}"]`); if (b) b.focus(); }); } // a redraw keeps the focus on the same control
     else if (a === 'quit') { state.quitArm = false; if (window.__tutorial && window.__tutorial.active()) window.__tutorial.close(); if (window.__sixesQuit) window.__sixesQuit(); go('title'); }
-    else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(); else if (state.mode === 'tour' && state.stop) startStop(state.stop); else if (state.mode === 'event' && state.event) startEvent(state.event); else startGame(); }
+    else if (a === 'play-again') { if (core && state.mode === 'daily') startDaily(state.coreRec && state.coreRec.rec.key < MM.dateKey() ? state.coreRec.rec.key : undefined); else if (state.mode === 'tour' && state.stop) startStop(state.stop); else if (state.mode === 'event' && state.event) startEvent(state.event); else startGame(); }
     else if (a === 'new-season') { if (PR && PR.newSeason()) render(); }
     else if (a === 'tour-tab') { state.tourTab = t.dataset.tab; render(); }
     else if (a === 'back-from-settings') { onSettings && onSettings(state.settings); go(state.settingsBack === 'pause' ? 'pause' : 'title'); }

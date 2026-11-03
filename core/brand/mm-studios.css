@@ -361,6 +361,7 @@ html[data-mms-contrast='high'] .mms-stage--title, html[data-mms-contrast='high']
 .mms-cell b { font: 800 23px/1 var(--mms-font-hud); font-variant-numeric: tabular-nums; }
 .mms-cell span { font: 600 8px/1 var(--mms-font-ui); letter-spacing: 0.14em; text-transform: uppercase; margin-top: 3px; }
 .mms-cell--off { background: transparent; border: 1px solid var(--mms-line); color: var(--mms-ink-3); }
+.mms-cell--fz { height: auto; min-height: 54px; padding: 6px; } .mms-cell--fz span + span { margin-top: 2px; letter-spacing: 0.06em; opacity: 0.75; } /* the streak freeze, quietly (docs/systems-design.md 2.4) */
 .mms-facts { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--mms-ink-2); }
 .mms-facts li { display: inline-flex; align-items: center; gap: 6px; }
 .mms-facts .mms-icon { width: 15px; height: 15px; color: var(--mms-ink-3); }
