@@ -93,4 +93,16 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   // no licensed data in the repo: nothing under kick/ but data/local (gitignored) may hold StatsBomb files
   { const fs = require('fs'), cp = require('child_process'); let tracked = ''; try { tracked = cp.execSync('git ls-files kick', { cwd: __dirname + '/..' }).toString(); } catch (e) { tracked = ''; }
     ok(!/data\/local|three-sixty|statsbomb.*\.json/i.test(tracked), 'no StatsBomb data tracked'); ok(fs.readFileSync(__dirname + '/../.gitignore', 'utf8').includes('kick/data/local/'), 'local data folder ignored'); } }
+// the aimed ball: a vector, a curve and a type, played by the same sim; deterministic, capped, and as good as the drawn line for the same option
+{ let same = 0, n = 0, det = 1; for (let s = 1; s <= 100; s++) { const M = G.make(s), E = G.options(M, 0); n++; const a = RU.play(M, [{ t: 0, ...RU.aimFor(E.B, E.best) }]).dec[0]; if (a.chosen === E.best.id) same++;
+    if (s <= 10 && J(RU.play(M, [{ t: 0, ...RU.aimFor(E.B, E.best) }]).dec) !== J([a])) det = 0; }
+  ok(same / n > .95, 'an aimed ball at the best option finds it ' + same + '/' + n); ok(det, 'aimed play is deterministic');
+  const B = [0, -50], st = ty => SIM.strike(B, SIM.clean({ pts: [B, [0, -25]], aim: { dx: 0, dz: 25, curve: 0, type: ty } }));
+  ok(st('ground').el < st('lofted').el && st('lofted').el < st('chip').el, 'pass types launch low to high'); ok(st('driven').tech === 'driven' && st('through').arrive < st('ground').arrive, 'driven and through weights');
+  const W = { mates: [], defs: [], wind: [0, 0] }, path = c => SIM.fly(W, B, SIM.clean({ pts: [B, [0, -25]], aim: { dx: 0, dz: 25, curve: c, type: 'ground' } }), { path: 1 }).path;
+  const pl = path(.8), pr = path(-.8), mid = p => p[Math.min(p.length - 1, 120)][0]; ok(Math.sign(mid(pl)) === -Math.sign(mid(pr)) && Math.abs(mid(pl)) > .3, 'curve bends the ball either way ' + mid(pl) + ' ' + mid(pr));
+  const cap = SIM.aimOf({ dx: 500, dz: 500, curve: 9, type: 'rocket' }); ok(Math.hypot(cap.dx, cap.dz) < SIM.MAXLEN && cap.curve === 1 && cap.type === 'auto', 'aim is capped and cleaned');
+  const D = RU.daily('2026-11-05'), logs = D.moments.map(M => { const E = G.options(M, 0); return [{ t: 0, ...RU.aimFor(E.B, E.best) }]; }), rec = RU.recordFrom(D, logs); ok(RU.replay(rec, logs).matched, 'aimed lines replay');
+  ok(!RU.replay(rec, [[{ t: 0, aim: { dx: 'x', dz: 1, curve: 0, type: 'ground' } }], [], []]).matched, 'a bad aim is refused');
+  let early = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), r = RU.play(M, []), c = RU.closedAt(M, r.ev, r.h, 0, 8); if (c != null && c < 1.8) early++; } ok(early === 0, 'no touch is closed down inside its first 1.8 s'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

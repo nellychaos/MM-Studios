@@ -10,7 +10,9 @@
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
     offside: 'Offside', closed: 'Closed down', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
   const r1 = v => Math.round(v * 10) / 10;
-  function closedAt(M, ev, h, T0, T1) { for (let k = 0; ; k++) { const s = Math.round((T0 + k / 10) * 1000) / 1000; if (s > T1 + 1e-9) return null;
+  /* a man who gets to him jockeys before he can tackle: no touch is closed down inside its first GRACE seconds */
+  const GRACE = 1.8;
+  function closedAt(M, ev, h, T0, T1) { for (let k = Math.round(GRACE * 10); ; k++) { const s = Math.round((T0 + k / 10) * 1000) / 1000; if (s > T1 + 1e-9) return null;
       const S = G.stateAt(M, s, ev), b = S.A[h]; for (const d of S.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .95) return s; } }
   const trim = E => E.list.map(o => ({ id: o.id, kind: o.kind, label: o.label, value: o.value, p: o.p, target: o.target, offside: !!o.offside, to: o.to }));
   function world(M, S, ts, ev, h, o = {}) { const held = new Set(ev.filter(e => e.i != null).map(e => e.i));
@@ -22,12 +24,13 @@
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
     for (let k = 0; k < MAXDEC && !end; k++) { const line = lines[k]; if (!line) break;
       const w = clamp(r1(+line.t || 0), 0, 8), E0 = G.options(M, T, ev, h), best0 = E0.best ? E0.best.value : 0;
-      const empty = !line.pts || line.pts.length < 2, cl = closedAt(M, ev, h, T, empty ? T + 8 : T + w), D = { t: T, w, from: E0.B.map(cm), opts: trim(E0), best0 };
+      const AL = SIM.aimOf(line.aim), empty = !AL && (!line.pts || line.pts.length < 2), cl = closedAt(M, ev, h, T, empty ? T + 8 : T + w), D = { t: T, w, from: E0.B.map(cm), opts: trim(E0), best0 };
       if (cl != null) { Object.assign(D, { w: cm(cl - T), chosen: null, dec: 0, exe: 0, out: 'closed' }); dec.push(D); end = 'closed'; break; }
       const ts = T + w; if (ts > M.limit) { Object.assign(D, { chosen: null, dec: 0, exe: 0, out: 'time' }); dec.push(D); end = 'time'; break; }
       const E = G.options(M, ts, ev, h), B = E.B, bestNow = E.best ? E.best.value : 0, den = Math.max(bestNow, best0 * .85, 1e-6);
       D.from = B.map(cm); D.opts = trim(E); D.best = E.best ? E.best.id : null;
-      const dx = B[0] - line.pts[0][0], dz = B[1] - line.pts[0][1], L = SIM.clean({ pts: line.pts.map(p => [p[0] + dx, p[1] + dz]), ms: line.ms }); L.pts[0] = [cm(B[0]), cm(B[1])];
+      let L; if (AL) L = SIM.clean({ pts: [[cm(B[0]), cm(B[1])], [cm(B[0] + AL.dx), cm(B[1] + AL.dz)]], ms: 600, aim: AL });
+      else { const dx = B[0] - line.pts[0][0], dz = B[1] - line.pts[0][1]; L = SIM.clean({ pts: line.pts.map(p => [p[0] + dx, p[1] + dz]), ms: line.ms }); L.pts[0] = [cm(B[0]), cm(B[1])]; }
       const ev0 = ev.slice(), h0 = h, Ep = L.pts[L.pts.length - 1], chord = hyp(Ep[0] - B[0], Ep[1] - B[1]); let chosen = null, exe = 0, out;
       const valueOf = id => { const x = E.list.find(q => q.id === id); return x ? x.value : 0; };
       if (chord <= 6.5 && Ep[1] <= -0.5) { const dur = cm(Math.max(.3, chord / 6.2)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to }; ev.push(cev);
@@ -66,6 +69,8 @@
   function lineFor(B, opt) { const t = opt.kind === 'shot' ? [opt.target[0], 1] : opt.target, d = hyp(t[0] - B[0], t[1] - B[1]), n = 16, pts = [];
     for (let i = 0; i <= n; i++) pts.push([cm(B[0] + (t[0] - B[0]) * i / n), cm(B[1] + (t[1] - B[1]) * i / n)]);
     const vd = opt.kind === 'shot' ? 48 : opt.kind === 'carry' ? 10 : opt.air ? 9 : 28; return { pts, ms: Math.max(80, Math.round(d / vd * 1000)) }; }
+  // the same option as an aimed ball: the vector to it and the type a good player would pick
+  function aimFor(B, opt, o = {}) { const t = opt.kind === 'shot' ? [opt.target[0], 1] : opt.target; return { aim: { dx: cm(t[0] - B[0]), dz: cm(t[1] - B[1]), curve: o.curve || 0, type: o.type || (opt.kind === 'shot' ? 'driven' : opt.air ? 'lofted' : 'ground') } }; }
   // the bot: plays the best option at once, each decision (tests and the screenshot run)
   // the bot is a patient side: it will not snatch at a shot under 15 in 100 while a safe ball (70 in 100 or better) keeps the move alive
   function patient(E) { const b = E.best; if (!b || b.kind !== 'shot' || b.p >= .15) return b; let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .7 && !q.offside && (!alt || q.value > alt.value)) alt = q; return alt || b; }
@@ -83,10 +88,10 @@
     if (!rec || typeof rec.key !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(rec.key)) { out.problems.push('no day'); return out; }
     if (!Array.isArray(logs) || logs.length !== 3) { out.problems.push('a daily has three moments'); return out; }
     for (const L of logs) { if (!Array.isArray(L) || L.length > MAXDEC) { out.problems.push('too many lines'); continue; }
-      for (const line of L) if (!line || !Array.isArray(line.pts) || line.pts.length > 400 || typeof line.ms !== 'number' || typeof line.t !== 'number' || !(line.t >= 0 && line.t <= 10) || line.pts.some(p => !Array.isArray(p) || p.length !== 2 || p.some(v => typeof v !== 'number' || !isFinite(v) || Math.abs(v) > 110))) out.problems.push('a line has bad points'); }
+      for (const line of L) if (!line || (line.aim ? !['dx', 'dz', 'curve'].every(k => typeof line.aim[k] === 'number' && isFinite(line.aim[k]) && Math.abs(line.aim[k]) <= 120) || !SIM.TYPES.includes(line.aim.type) : !Array.isArray(line.pts) || line.pts.length > 400 || typeof line.ms !== 'number') || typeof line.t !== 'number' || !(line.t >= 0 && line.t <= 10) || (line.pts || []).some(p => !Array.isArray(p) || p.length !== 2 || p.some(v => typeof v !== 'number' || !isFinite(v) || Math.abs(v) > 110))) out.problems.push('a line has bad points'); }
     if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
   function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
-  const API = { found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G };
+  const API = { aimFor, found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

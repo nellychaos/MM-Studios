@@ -81,13 +81,13 @@
     if (phase === 'counter') { const back = D.map((d, i) => i).filter(i => D[i].row === 0).sort((a, b) => Math.abs(D[a].ox) - Math.abs(D[b].ox)).slice(0, 2);
       D.forEach((d, i) => { if (back.includes(i)) { d.ox = sgn(d.ox) * (5 + R() * 3); d.x = d.ox + clamp(cx * .5, -8, 8); return; } d.recover = 1; d.z = zc - 3 - R() * 14; d.x = clamp(d.x * .8 + (R() - .5) * 10, -32, 32); }); }
     let pi = 0, pd = 1e9; D.forEach((d, i) => { if (d.recover) return; const e = hyp(d.x - cx, d.z - zc); if (e < pd) { pd = e; pi = i; } });
-    const pressure = R(), pdist = 5.5 + (1 - pressure) * 6, gx = -cx, gz = -zc, gl = hyp(gx, gz) || 1, pa = (R() - .5) * 1.2, ux = gx / gl, uz = gz / gl;
+    const pressure = R(), pdist = 7.5 + (1 - pressure) * 6, gx = -cx, gz = -zc, gl = hyp(gx, gz) || 1, pa = (R() - .5) * 1.2, ux = gx / gl, uz = gz / gl;
     D[pi].x = cx + (ux * SIM.DM.mcos(pa) - uz * SIM.DM.msin(pa)) * pdist; D[pi].z = zc + (uz * SIM.DM.mcos(pa) + ux * SIM.DM.msin(pa)) * pdist;
     D.forEach(d => { d.x = cm(clamp(d.x, -33, 33)); d.z = cm(clamp(d.z, -103, -1.5)); d.ox = cm(d.ox); d.oz = cm(d.oz); });
     const mph = Math.floor(R() * 15), wd = R() * 6.283, wind = [cm(mph * .447 * SIM.DM.msin(wd)), cm(mph * .447 * SIM.DM.mcos(wd))];
     const minute = 1 + Math.floor(R() * 90), gd = Math.floor(R() * 5) - 2, diff = o.difficulty == null ? .5 : clamp(+o.difficulty, 0, 1);
     const stateTxt = (gd === 0 ? 'Level' : gd > 0 ? (gd === 1 ? 'One up' : 'Two up') : gd === -1 ? 'One down' : 'Two down') + ', ' + minute + ' min';
-    return { seed, k, phase, name: P.name, attF, defF, block, lineZ: cm(lineZ), cw: BL.cw, shiftK, A, D, carrier: ci, presser: pi, trig: cm(.15 + R() * .9), pressure: cm(pressure),
+    return { seed, k, phase, name: P.name, attF, defF, block, lineZ: cm(lineZ), cw: BL.cw, shiftK, A, D, carrier: ci, presser: pi, trig: cm(.7 + R() * .9), pressure: cm(pressure),
       wind, mph, minute, gd, stateTxt, diff, limit: gd < 0 && minute > 80 ? 11 : 14, vdef: cm(5.0 + 1.8 * diff), vpress: cm(5.6 + 1.4 * diff), react: cm(.42 - .16 * diff) };
   }
   // ---- time: where everyone is at T, given what the ball has done (events: hold, carry, flight) ----

@@ -36,10 +36,16 @@ button{font:800 17px Barlow;border:0;border-radius:12px;padding:14px 0;width:100
 .edge i{width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:13px solid #F4EEE6;display:block;filter:drop-shadow(0 1px 2px #000)}.edge.run i{border-left-color:#E8622C}.edge.run span{color:#ffb38f}
 .hint{position:absolute;left:0;top:0;font:800 12px Barlow;padding:2px 8px;border-radius:10px;letter-spacing:.04em;text-transform:uppercase}.hint.open{background:#3FA36B;color:#0A0805}.hint.tight{background:#D9A33A;color:#0A0805}
 #peek{position:fixed;left:14px;bottom:max(18px,env(safe-area-inset-bottom));z-index:3;padding:10px 16px;border-radius:22px;border:0;background:rgba(10,8,5,.6);color:#F4EEE6;font:700 13px Barlow;width:auto}#peek.on{background:#E8622C;color:#0A0805}
+#bmk{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border:2.5px solid #F4EEE6;border-radius:50%;box-shadow:0 0 0 2px rgba(10,8,5,.45),0 0 10px rgba(255,255,255,.5)}
+#cmk{position:absolute;left:0;top:0;width:0;height:0;margin-left:-9px;border-left:9px solid transparent;border-right:9px solid transparent;border-top:13px solid #E8622C;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+#knob{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid #F4EEE6;background:rgba(244,238,230,.18);pointer-events:none;display:none;z-index:4}#knob.on{display:block}
+#types{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));display:none;gap:4px;z-index:3;background:rgba(10,8,5,.55);padding:4px;border-radius:20px}#types.live{display:flex}
+#types button{width:auto;margin:0;padding:7px 10px;border:0;border-radius:16px;background:transparent;color:#e4dacd;font:700 12px Barlow}#types button.on{background:#F4EEE6;color:#0A0805}
+@media (max-width:520px){#types{bottom:max(70px,calc(env(safe-area-inset-bottom) + 56px))}#types button{padding:7px 8px;font-size:11px}#tip{bottom:max(118px,calc(env(safe-area-inset-bottom) + 104px))}}
 </style></head><body>
 <div id="stage"></div>
 <div class="hud"><div><small id="lvName">Free play</small><b id="touch">Midfield turnover</b><span id="state"></span></div><div id="wind"><small>Wind</small><b><svg viewBox="0 0 24 24"><path d="M12 3l6 14-6-4-6 4z" fill="#F4EEE6"/></svg> <span id="wTxt">0</span> mph</b></div></div>
-<div id="aware"></div><button id="peek" aria-label="Look around">Look</button><div id="pressW"><div id="press"></div></div><div id="tags"></div>
+<div id="aware"><div id="bmk"></div><div id="cmk"></div></div><div id="knob"></div><div id="types"><button data-t="auto" class="on">Auto</button><button data-t="ground">Ground</button><button data-t="through">Through</button><button data-t="driven">Driven</button><button data-t="lofted">Lofted</button><button data-t="chip">Chip</button></div><button id="peek" aria-label="Look around">Look</button><div id="pressW"><div id="press"></div></div><div id="tags"></div>
 <button id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#F4EEE6" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 <div id="msg"></div><div id="tip"></div>
 <div id="review"><h3 id="rvTitle">Taken in stride</h3><div class="sc"><span>Decision<b id="rvDec">0</b></span><span>Execution<b id="rvExe">0</b></span></div><p id="rvNote"></p><button id="rvGo">Play on</button></div>

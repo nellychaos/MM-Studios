@@ -1,5 +1,5 @@
 // Scout Kick: the view. three.js renders the full pitch and both sides, plays the moment live (runs and the defensive shift come
-// from KickMoments), takes the drawn line and plays back the sim's ball path, then shows the coach's read: every option's lane and
+// from KickMoments), takes the aimed ball (a pull back: direction, power, curve, type) and plays back the sim's ball path, then shows the coach's read: every option's lane and
 // value, the one taken, and the decision and execution scores. Nothing here changes a result; the rules decide from the stored lines.
 import * as THREE from 'three';
 import { GLTFLoader } from '../golf/assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js';
@@ -135,7 +135,7 @@ function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.e
   clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(true, null, { wide: true });
   $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}, ${ST.dayI + 1} of 3` : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', `${M.stateTxt}. ${M.attF} against ${M.defF}`);
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
-  $('pressW').style.display = proOn() ? 'none' : ''; tip(proOn() ? 'Pro mode. Draw any ball: into space, a dink, first time. A short touch sets it up.' : 'Touch the ball to play. Hold Look, or space, to see more.'); }
+  $('pressW').style.display = proOn() ? 'none' : ''; tip('Pull back to aim, bend the pull to curl it.'); }
 function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = 0; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); frameCam(false, null, { wide: true }); tip(''); }
 const tip = t => { $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
 // ---- drawing ----
@@ -155,13 +155,36 @@ const D = { on: false, pts: [] }, el = R3.domElement;
 const peek = on => { if (ST.peek === on) return; ST.peek = on; followT = 0; $('peek').classList.toggle('on', on); };
 addEventListener('keydown', e => { if (e.code === 'Space' && ST.phase === 'live') { peek(true); e.preventDefault(); } }); addEventListener('keyup', e => { if (e.code === 'Space') peek(false); });
 $('peek').addEventListener('pointerdown', e => { e.stopPropagation(); if (ST.phase === 'live') peek(true); }); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) $('peek').addEventListener(t, () => peek(false));
-el.addEventListener('pointerdown', e => { if (ST.phase !== 'live' || document.querySelector('.card.on')) return; const p = onPitch(e), b = ST.S.ball; if (!p || Math.hypot(p[0] - b[0], p[1] - b[1]) > 3.2) return; peek(false);
-  ST.clock = Math.round(ST.clock * 10) / 10; pose(ST.T0 + ST.clock, 0); ST.phase = 'draw'; D.on = true; D.id = e.pointerId; D.pts = [ST.S.ball.slice()]; D.t0 = e.timeStamp; el.setPointerCapture(e.pointerId); tip(''); });
-el.addEventListener('pointermove', e => { if (!D.on || e.pointerId !== D.id) return; const p = onPitch(e); if (!p) return; const l = D.pts[D.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .3) { D.pts.push(p); drawInk(D.pts); } });
-const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; try { el.releasePointerCapture(D.id); } catch (x) { /* gone */ }
-  if (e.type === 'pointerup' && D.pts.length > 2) submit({ pts: D.pts.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), ms: Math.round(e.timeStamp - D.t0), t: ST.clock }); else { clearInk(); ST.phase = 'live'; } };
-for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);
-addEventListener('blur', () => { if (D.on) { D.on = false; clearInk(); ST.phase = 'live'; } });
+/* the aim: pull back from anywhere (like a golf swing), release to strike. The pull sets the direction (the ball goes the other way) and the power
+   (how far, from the length on screen); bend the pull and the ball curls that way round; the type is the chip row, Auto picks it from the distance */
+const AIMT = { type: 'auto' }, near = 6.5;
+/* the pull is read as if it began on the ball, wherever the finger went down, so the same pull always means the same ball */
+const onScr = (x, y) => onPitch({ clientX: x, clientY: y }), pullPts = () => { const b = ST.S.ball; pv.set(b[0], 0, b[1]).project(cam); const bx = (pv.x * .5 + .5) * innerWidth, by = (-pv.y * .5 + .5) * innerHeight, s0 = D.sx[0];
+  const o = []; for (const q of D.sx) { const p = onScr(bx + q[0] - s0[0], by + q[1] - s0[1]); if (p) o.push(p); } return o; };
+const aimNow = () => { const P = pullPts(); if (P.length < 2) return null; const a = P[0], c = P[P.length - 1], wx = a[0] - c[0], wz = a[1] - c[1], wl = Math.hypot(wx, wz);
+  const px = Math.hypot(D.sx[D.sx.length - 1][0] - D.sx[0][0], D.sx[D.sx.length - 1][1] - D.sx[0][1]), full = .34 * Math.min(innerWidth, innerHeight); if (px < 10 || wl < .05) return null;
+  const dist = Math.min(SIM.MAXLEN - .2, 2 + Math.pow(Math.min(1.25, px / full), 1.15) * 46), ux = wx / wl, uz = wz / wl;
+  /* the bend: the furthest the pull strays from its straight line, signed by the side (a point reflection keeps the side, so the ball bows the same way) */
+  let dev = 0; for (const q of P) { const ox = q[0] - a[0], oz = q[1] - a[1], cr = (-ux) * oz - (-uz) * ox; if (Math.abs(cr) > Math.abs(dev)) dev = cr; }
+  const curve = Math.round(Math.max(-1, Math.min(1, -dev / Math.max(1, wl) * 2.6)) * 10) / 10;
+  return { dx: Math.round(ux * dist * 100) / 100, dz: Math.round(uz * dist * 100) / 100, curve: Math.abs(curve) < .15 ? 0 : curve, type: AIMT.type }; };
+const prevRb = flat('#F4EEE6', .7); const prevG = new THREE.Group(); scene.add(prevG); const prevM = new THREE.LineBasicMaterial({ color: '#F4EEE6', transparent: true, opacity: .95, depthTest: false }), prevDot = new THREE.Mesh(new THREE.RingGeometry(.55, .8, 32), flat('#F4EEE6', .95)); prevDot.rotation.x = -Math.PI / 2; prevDot.renderOrder = 8;
+function preview() { for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); const A = aimNow(); if (!A) return; const B = ST.S.ball, T = [B[0] + A.dx, B[1] + A.dz], L = Math.hypot(A.dx, A.dz);
+  let pts; if (L <= near && T[1] <= -.5) pts = [[B[0], .05, B[1]], [T[0], .05, T[1]]]; else { const r = SIM.fly({ mates: [], defs: [], wind: ST.M.wind || [0, 0] }, B, SIM.clean({ pts: [B, T], aim: A }), { path: 1 }); pts = (r.path || []).filter((q, i) => i % 3 === 0).map(q => [q[0], Math.max(.05, q[1]), q[2]]); }
+  if (pts.length < 2) return; const g = new THREE.BufferGeometry().setFromPoints(pts.map(q => new THREE.Vector3(q[0], q[1], q[2]))), ln = new THREE.Line(g, prevM); ln.renderOrder = 8; prevG.add(ln);
+  const rb = new THREE.Mesh(ribbon(pts.map(q => [q[0], q[2]]), .13, .03), prevRb); rb.renderOrder = 8; prevG.add(rb); /* its track on the grass, thick enough to read on a phone */
+  prevDot.position.set(T[0], .04, T[1]); prevG.add(prevDot); $('types').dataset.auto = A.type === 'auto' ? (L <= near && T[1] <= -.5 ? 'carry' : T[1] > -.5 ? 'driven' : L > 32 ? 'lofted' : 'ground') : ''; }
+const tapOk = e => !e.target.closest || !e.target.closest('button,.card,#review,#types,#peek');
+addEventListener('pointerdown', e => { if (ST.phase !== 'live' || document.querySelector('.card.on') || D.on || !tapOk(e)) return; const p = onPitch(e); if (!p) return; peek(false);
+  ST.clock = Math.round(ST.clock * 10) / 10; pose(ST.T0 + ST.clock, 0); ST.phase = 'draw'; CAM.to = { pos: cam.position.clone(), tgt: CAM.look.clone() }; /* the view holds still while he aims, so the pull reads true on the grass */ D.on = true; D.id = e.pointerId; D.pts = [p]; D.sx = [[e.clientX, e.clientY]]; D.t0 = e.timeStamp; tip('');
+  const k = $('knob'); k.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; k.classList.add('on'); e.preventDefault(); }, { passive: false });
+addEventListener('pointermove', e => { if (!D.on || e.pointerId !== D.id) return; const p = onPitch(e); if (!p) return; D.pts.push(p); D.sx.push([e.clientX, e.clientY]); if (D.pts.length > 200) { D.pts.splice(1, 1); D.sx.splice(1, 1); }
+  $('knob').style.transform = `translate(${e.clientX}px,${e.clientY}px)`; preview(); }, { passive: true });
+const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; $('knob').classList.remove('on'); if (e.type === 'pointerup') D.sx.push([e.clientX, e.clientY]); const A = e.type === 'pointerup' ? aimNow() : null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear();
+  if (A) submit({ aim: A, t: ST.clock }); else { ST.phase = 'live'; } };
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up);
+addEventListener('blur', () => { if (D.on) { D.on = false; $('knob').classList.remove('on'); prevG.clear(); ST.phase = 'live'; } });
+document.querySelectorAll('#types button').forEach(b => b.addEventListener('click', () => { AIMT.type = b.dataset.t; document.querySelectorAll('#types button').forEach(x => x.classList.toggle('on', x === b)); }));
 // ---- a touch played: the rules decide, the view plays it back at real speed ----
 /* the points a flight or review must keep in view: where the ball went, the chosen option and the best one (their tags sit above them) */
 function keyPts(d) { const P = []; const o = id => d.opts.find(q => q.id === id); for (const q of [o(d.chosen), o(d.best)]) if (q && q.target) P.push(q.target); if (d.path && d.path.length) { const e = d.path[d.path.length - 1]; P.push([e[0], e.length > 2 ? e[2] : e[1]]); } return P; }
@@ -184,27 +207,29 @@ const proOn = () => ST.mode === 'big' || (ST.pro && ST.mode !== 'daily');
 function lane3(from, tgt, col, w, op, cls, txt) { const m = new THREE.Mesh(ribbon([from, tgt], w, .03), flat(col, op)); m.renderOrder = 7; lanes.add(m); const dot = new THREE.Mesh(new THREE.CircleGeometry(.42, 24), flat(col, .9)); dot.rotation.x = -Math.PI / 2; dot.position.set(tgt[0], .035, tgt[1]); dot.renderOrder = 7; lanes.add(dot);
   if (txt) { const t = document.createElement('div'); t.className = 'tag ' + cls; t.innerHTML = txt; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); } }
 /* pro and big moments: the ball he played against the best the search found (his own when it beat them), and in a big moment the real one */
+/* where the ball ended up, on the grass: green when a mate took it, orange when it was lost, a ring when it was carried */
+function endMark(d) { const e = d.out === 'pass' && ST.res.ev ? (ST.S && ST.S.A[ST.res.h]) : d.endAt || (d.path && d.path.length ? [d.path[d.path.length - 1][0], d.path[d.path.length - 1][2]] : null); if (!e) return;
+  const good = d.out === 'pass' || d.out === 'goal' || d.out === 'carry', m = new THREE.Mesh(new THREE.RingGeometry(.9, 1.3, 40), flat(good ? '#3FA36B' : '#E8622C', .95)); m.rotation.x = -Math.PI / 2; m.position.set(e[0], .04, e[1]); m.renderOrder = 8; lanes.add(m); }
 function reviewPro(d) { ST.phase = 'review'; clearLanes(); const from = d.from, mine = d.mine, fb = d.found, bm = ST.mode === 'big' ? ST.big : null, P = [];
   if (mine && mine.target) P.push(mine.target); if (fb && fb.target) P.push(fb.target); if (bm && bm.real) P.push(bm.real.target); frameCam(false, P, bm ? { ang: .9 } : {});
-  if (fb && !d.beat) lane3(from, fb.target, '#F4EEE6', .12, .8, 'top', `the best found<b>${pct(fb.p)}<i> chance</i></b>`);
+  if (fb && !d.beat) lane3(from, fb.target, '#F4EEE6', .12, .8, 'top', `best ${pct(fb.p)}%`);
   const same = bm && bm.real && mine && d.chosen && Math.hypot(bm.real.target[0] - mine.target[0], bm.real.target[1] - mine.target[1]) < 1.5;
-  if (bm && bm.real && !same) lane3(from, bm.real.target, '#3E7CB1', .12, .85, 'real', `the real ball<b>${pct(bm.real.p)}<i> chance</i></b>`);
-  if (mine && d.chosen) lane3(from, mine.kind === 'shot' ? [mine.target[0], -.2] : mine.target, '#E8622C', .2, .95, 'me', `${d.beat ? 'your ball, the best found' : same ? 'your ball, the real one' : 'your ball'}<b>${pct(mine.p)}<i> chance</i></b>`);
+  if (bm && bm.real && !same) lane3(from, bm.real.target, '#3E7CB1', .12, .85, 'real', `real ${pct(bm.real.p)}%`);
+  if (mine && d.chosen) lane3(from, mine.kind === 'shot' ? [mine.target[0], -.2] : mine.target, '#E8622C', .2, .95, 'me', `${pct(mine.p)}%`);
   const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : RU.WORD[d.out] || '';
-  const note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.touch ? 'A set up touch. It does not count toward the decision.' : d.beat ? (fb && fb.value > d.mine.value + 1e-9 ? 'Your ball beat the best the search found.' : 'Your ball was the best found, better than any listed option.') : d.dec >= 95 ? 'The best ball on.' : fb ? (d.dec >= 70 ? `Good ball. The best found was ${fb.label}.` : `The best found was ${fb.label}, ${pct(fb.p)} in 100.`) : '';
-  $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', [d.chosen ? `You played ${d.label}.` : '', note].filter(Boolean).join(' '));
-  $('rvGo').textContent = ST.mode === 'big' ? 'See the real choice' : ST.res.end === 'open' ? 'Play on' : 'See the move'; $('review').classList.add('on'); }
+  const note = d.touch ? 'Set up touch, not scored.' : d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : '';
+  $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', note); endMark(d);
+  $('rvGo').textContent = ST.mode === 'big' ? 'Next' : ST.res.end === 'open' ? 'Play on' : 'Next'; $('review').classList.add('on'); }
 function review() { const d = ST.d; if (d.mine !== undefined || (proOn() && !d.chosen)) return reviewPro(d); ST.phase = 'review'; clearLanes(); frameCam(false, keyPts(d)); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
   const shown = d.opts.slice().sort((a, b) => b.value - a.value).slice(0, 6); if (d.chosen && !shown.some(o => o.id === d.chosen)) shown.push(d.opts.find(o => o.id === d.chosen));
   for (const o of shown) { if (!o) continue; const r = o.value / best, me = o.id === d.chosen, tgt = o.kind === 'shot' ? [o.target[0], -.2] : o.target;
     const col = me ? '#E8622C' : new THREE.Color('#6f7b85').lerp(new THREE.Color('#f4eee6'), r).getStyle(), m = new THREE.Mesh(ribbon([from, tgt], me ? .2 : .07 + .12 * r, .03), flat(col, me ? .95 : .35 + .5 * r)); m.renderOrder = me ? 7 : 6; lanes.add(m);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(me ? .45 : .32, 24), flat(col, .9)); dot.rotation.x = -Math.PI / 2; dot.position.set(tgt[0], .035, tgt[1]); dot.renderOrder = 7; lanes.add(dot);
     if ((innerHeight > innerWidth || d.opts.length > 5) && !me && o.id !== d.best && o.value < .6 * best) continue; /* a tidy review: the ball played, the best and the close calls */
-    const t = document.createElement('div'); t.className = 'tag' + (me ? ' me' : '') + (o.id === d.best ? ' top' : ''); t.innerHTML = `${o.label}${o.offside ? ', offside' : ''}<b>${pct(o.p)}<i> chance</i></b>`; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); }
+    const t = document.createElement('div'); t.className = 'tag' + (me ? ' me' : '') + (o.id === d.best ? ' top' : ''); t.innerHTML = `${o.offside ? 'offside ' : ''}${pct(o.p)}%`; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); }
   const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : RU.WORD[d.out] || '';
-  const bestO = d.opts.find(o => o.id === d.best), note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.chosen === d.best ? 'The best ball on.' : bestO ? (d.dec >= 70 ? `Good ball. ${cap(bestO.label)} was slightly better.` : d.dec >= 40 ? `Fair ball. ${cap(bestO.label)} was better, ${pct(bestO.p)} in 100.` : `The best ball on was ${bestO.label}, ${pct(bestO.p)} in 100.`) : '';
-  $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', [d.label && d.chosen ? `You played ${d.label}.` : '', note, d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : ''].filter(Boolean).join(' '));
-  $('rvGo').textContent = ST.res.end === 'open' ? 'Play on' : 'See the move'; $('review').classList.add('on'); }
+  $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : ''); endMark(d);
+  $('rvGo').textContent = ST.res.end === 'open' ? 'Play on' : 'Next'; $('review').classList.add('on'); }
 $('rvGo').onclick = () => { $('review').classList.remove('on'); if (ST.mode === 'big') bigEnd(); else if (ST.res.end === 'open') nextTouch(); else finish(); };
 // ---- awareness: run arrows on the grass, mates off screen at the edges, pressure on the carrier, and (not in pro) a glance hint on the open men ----
 const runG = new THREE.Group(); scene.add(runG); const runM = flat('#F4EEE6', .55), runHot = flat('#E8622C', .75); let awT = 0;
@@ -213,7 +238,7 @@ const hint = [...Array(3)].map(() => { const d = document.createElement('div'); 
 function arrow(a, b, m) { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1.2) return; const ux = dx / L, uz = dz / L, e = [b[0] - ux * .9, b[1] - uz * .9];
   const s = new THREE.Mesh(ribbon([a, e], .16, .025), m); s.renderOrder = 6; runG.add(s); const g = new THREE.BufferGeometry(), px = -uz, pz = ux;
   g.setAttribute('position', new THREE.Float32BufferAttribute([b[0], .026, b[1], e[0] + px * .5, .026, e[1] + pz * .5, e[0] - px * .5, .026, e[1] - pz * .5], 3)); const h = new THREE.Mesh(g, m); h.renderOrder = 6; runG.add(h); }
-function aware(now) { const on = (ST.phase === 'live' || ST.phase === 'draw') && ST.S && ST.M && !document.querySelector('.card.on'); $('aware').style.display = on ? '' : 'none'; $('peek').style.display = on && ST.phase === 'live' ? '' : 'none'; runG.visible = on; if (!on) return;
+function aware(now) { const on = (ST.phase === 'live' || ST.phase === 'draw') && ST.S && ST.M && !document.querySelector('.card.on'); $('aware').style.display = on ? '' : 'none'; $('peek').style.display = on && ST.phase === 'live' ? '' : 'none'; $('types').classList.toggle('live', !!on); runG.visible = on; if (!on) return;
   const S = ST.S, M = ST.M, T = S.T, h = S.h, b = S.ball;
   /* pressure on the carrier: the ring warms and tightens as the nearest man closes */
   let dn = 99; for (const q of S.D) dn = Math.min(dn, Math.hypot(q[0] - b[0], q[1] - b[1])); const pr = Math.max(0, Math.min(1, (8 - dn) / 6));
@@ -225,10 +250,17 @@ function aware(now) { const on = (ST.phase === 'live' || ST.phase === 'draw') &&
     const H = []; if (!proOn() && h >= 0) { const E = G.options(M, T, ST.ev, h); for (const o of E.list.filter(o => o.kind === 'pass' && !o.offside && o.p >= .45).sort((x, y) => y.value - x.value).slice(0, 3)) H.push(o); }
     hint.forEach((d, k) => { const o = H[k]; d.style.display = o ? '' : 'none'; if (!o) return; d.dataset.to = o.to; d.className = 'hint ' + (o.p >= .7 ? 'open' : 'tight'); d.textContent = o.p >= .7 ? 'open' : 'tight'; }); }
   const W = innerWidth, Ht = innerHeight;
+  /* the ball and the man on it: a ring round the ball and a pointer over his head, the same size at any zoom; the ring warms with the pressure */
+  pv.set(b[0], SIM.R, b[1]).project(cam); $('bmk').style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px)`; $('bmk').style.borderColor = pr > .5 ? '#E8622C' : '#F4EEE6';
+  if (h >= 0 && S.A[h]) { pv.set(S.A[h][0], 2.25, S.A[h][1]).project(cam); $('cmk').style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht - 14}px)`; }
   hint.forEach(d => { if (d.style.display === 'none') return; const p = S.A[+d.dataset.to]; if (!p) return; pv.set(p[0], 2.3, p[1]).project(cam); d.style.visibility = pv.z < 1 && Math.abs(pv.x) < .95 && pv.y > -.8 && pv.y < .95 ? '' : 'hidden'; d.style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px) translate(-50%,-100%)`; });
   /* mates off screen: a chevron at the edge pointing at him, with his run if he has one */
-  edge.forEach((d, i) => { const p = S.A[i], a = M.A[i]; if (!p || i === h || !a || a.role === 'GK') { d.style.display = 'none'; return; } pv.set(p[0], 1, p[1]).project(cam);
-    const behind = pv.z > 1, sx = (pv.x * .5 + .5) * W, sy = (-pv.y * .5 + .5) * Ht, m = 26; if (!behind && sx > m && sx < W - m && sy > m && sy < Ht - m) { d.style.display = 'none'; return; }
+  /* only the three that matter most: men making a run first, then the nearest */
+  const offs = []; S.A.forEach((p, i) => { const a = M.A[i]; if (!p || i === h || !a || a.role === 'GK') return; pv.set(p[0], 1, p[1]).project(cam); const sx = (pv.x * .5 + .5) * W, sy = (-pv.y * .5 + .5) * Ht;
+    if (pv.z <= 1 && sx > 26 && sx < W - 26 && sy > 26 && sy < Ht - 26) return; const run = a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur; offs.push([i, (run ? 0 : 100) + Math.hypot(p[0] - b[0], p[1] - b[1])]); });
+  const top3 = new Set(offs.sort((x, y) => x[1] - y[1]).slice(0, 3).map(x => x[0]));
+  edge.forEach((d, i) => { const p = S.A[i], a = M.A[i]; if (!top3.has(i)) { d.style.display = 'none'; return; } pv.set(p[0], 1, p[1]).project(cam);
+    const behind = pv.z > 1, m = 26;
     let vx = pv.x, vy = -pv.y; if (behind) { vx = -vx; vy = Math.abs(vy) + 1; } const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(vx * W / 2)), (Ht / 2 - m) / Math.max(1e-3, Math.abs(vy * Ht / 2)));
     const x = W / 2 + vx * W / 2 * k, y = Math.min(Ht - m - 60, Math.max(m + 50, Ht / 2 + vy * Ht / 2 * k)); d.style.display = ''; d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
     d.firstChild.style.transform = `rotate(${Math.atan2(vy, vx) * 180 / Math.PI}deg)`; const run = a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur; d.classList.toggle('run', run && (a.run.type === 'behind' || a.run.type === 'overlap' || a.run.type === 'thirdman')); d.lastChild.textContent = run ? (a.run.type === 'behind' ? 'in behind' : a.run.type === 'check' ? 'showing' : a.run.type === 'overlap' || a.run.type === 'underlap' ? 'overlap' : 'moving') : ''; }); }
@@ -242,9 +274,9 @@ function finish() { const p = prog(), r = ST.res, M = ST.M; tally(p, M, r); clea
     const rec = RU.recordFrom(ST.day, ST.dayLogs); p.daily[ST.day.key] = { rec, logs: ST.dayLogs }; save(p); ST.rec = rec; endCard(rec); return; }
   p.free.n++; p.free.dec += r.decision; p.free.exe += r.execution; save(p); ST.played++; if (p.free.n === 20 && !ST.pro) show('Pro mode unlocked', 'Turn it on from the menu', 2600); proLabel();
   $h('endTitle', endWord); $h('endScores', ''); $('endScores').innerHTML = `<span>Decision<b>${r.decision}</b></span><span>Execution<b>${r.execution}</b></span>`;
-  $h('endLine', `${r.dec.length} ${r.dec.length === 1 ? 'touch' : 'touches'}: ${r.dec.map(d => d.label || 'held it').join(', then ')}.`); $('next').style.display = ''; $('next').textContent = 'Next moment'; $('share').style.display = 'none'; $('end').classList.add('on'); }
+  $h('endLine', `${r.dec.length} ${r.dec.length === 1 ? 'touch' : 'touches'}`); $('next').style.display = ''; $('next').textContent = 'Next moment'; $('share').style.display = 'none'; $('end').classList.add('on'); }
 function endCard(rec) { hideCards(); const p = prog(); $h('endTitle', `Daily No. ${rec.no}`); $('endScores').innerHTML = `<span>Decision<b>${Math.round(rec.dec.reduce((a, b) => a + b, 0) / 3)}</b></span><span>Execution<b>${Math.round(rec.exe.reduce((a, b) => a + b, 0) / 3)}</b></span>`;
-  $h('endLine', rec.picks.map((k, i) => `${ST.day.moments[i].name}: ${k || 'held it'}`).join('. ') + '. A new daily tomorrow.'); $('next').style.display = 'none'; $('share').style.display = ''; $('end').classList.add('on'); }
+  $h('endLine', 'New daily tomorrow'); $('next').style.display = 'none'; $('share').style.display = ''; $('end').classList.add('on'); }
 function shareText(rec) { const p = prog(); const lines = rec.picks.map((k, i) => { const M = ST.day.moments[i], s = pickShare(p, M.phase, k); return `I played ${k || 'nothing'}${s != null ? `, ${s}% of my ${M.name.toLowerCase()} picks went that way` : ''}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`; });
   return `Scout Kick No. ${rec.no}\n${lines.join('\n')}\n${location.origin + location.pathname}`; }
 function daily() { const key = CORE.dateKey(), p = prog(); ST.mode = 'daily'; ST.day = RU.daily(key); ST.dayI = 0; ST.dayLogs = [];
@@ -269,12 +301,11 @@ function bigMenu() { hideCards(); clearLanes(); $('review').classList.remove('on
   BIG.list.forEach((bm, i) => { const b = document.createElement('button'); b.className = 'alt'; b.innerHTML = `${bm.title}<small>${bm.note || ''}</small>`; b.onclick = () => bigPlay(i); L.appendChild(b); });
   $h('bigSrc', BIG.local ? BIG.attr || '' : 'Illustrative moments. Real ones load from a local import.'); $('big').classList.add('on'); }
 function bigPlay(i) { ST.mode = 'big'; ST.big = BIG.list[i]; ST.bigI = i; const M = ST.big.M; startMoment(M);
-  $h('lvName', 'Big moment'); $h('touch', ST.big.title); $h('state', `${M.stateTxt}. What would you do?`); tip(M.unseen ? `${22 - M.unseen} players in view. Touch the ball to draw any ball.` : 'Touch the ball to draw any ball.'); }
+  $h('lvName', 'Big moment'); $h('touch', ST.big.title); $h('state', `${M.stateTxt}. What would you do?`); tip('Pull back to aim, bend the pull to curl it.'); }
 function bigEnd() { const bm = ST.big, d = ST.d, J = KickBig.judge(bm), p = prog(); p.big = p.big || {}; const k = d && d.chosen && d.mine ? KickBig.bucket(bm, J, d.mine.target) : 'held it', sp = KickBig.split(p.big, bm.id, k); save(p);
   hideCards(); clearLanes(); $h('endTitle', bm.title); $('endScores').innerHTML = `<span>You<b>${d ? d.dec : 0}</b></span><span>${bm.source === 'illustrative' ? 'The example' : 'The real ball'}<b>${J.realScore == null ? 0 : J.realScore}</b></span>`;
   const n = Object.values(p.big[bm.id]).reduce((a, b) => a + b, 0);
-  $h('endLine', [d && d.chosen ? `You played ${d.label}.` : 'You held it.', bm.real ? `${bm.source === 'illustrative' ? 'The example player' : 'The real player'} went for ${bm.real.label}, ${pct(bm.real.p)} in 100.` : '', J.best ? `The best found was ${J.best.label}, ${pct(J.best.p)} in 100.` : '',
-    n >= 2 ? `On this device: ${sp.slice(0, 3).map(s => `${s.pct}% ${s.label}`).join(', ')}.` : 'The split shows once a few balls are played here.'].filter(Boolean).join(' '));
+  $h('endLine', n >= 2 ? sp.slice(0, 3).map(s => `${s.pct}% ${s.label}`).join(', ') : '');
   $('next').style.display = ''; $('next').textContent = 'Next big moment'; $('share').style.display = 'none'; $('end').classList.add('on'); }
 $('pBig').onclick = bigMenu; $('bigBack').onclick = () => { hideCards(); $('title').classList.add('on'); };
 $('next').onclick = () => { if (ST.mode === 'big') bigPlay((ST.bigI + 1) % BIG.list.length); else free(); };

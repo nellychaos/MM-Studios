@@ -34,7 +34,11 @@
     for (const p of (line && line.pts) || []) { const q = [cm(+p[0] || 0), cm(+p[1] || 0)], l = out[out.length - 1];
       if (l) { const d = Math.sqrt((q[0] - l[0]) * (q[0] - l[0]) + (q[1] - l[1]) * (q[1] - l[1])); if (d < 0.25) continue; if (len + d > MAXLEN) break; len += d; }
       out.push(q); if (out.length >= MAXPTS) break; }
-    return { pts: out, len, ms: clamp(Math.round(+(line && line.ms) || 600), 80, 4000) }; }
+    return { pts: out, len, ms: clamp(Math.round(+(line && line.ms) || 600), 80, 4000), aim: aimOf(line && line.aim) }; }
+  // the aimed ball (the pull back control): a vector from the ball, a curve from -1 (curls left to right... the sign of the bend) to 1, and a type
+  const TYPES = ['auto', 'ground', 'through', 'driven', 'lofted', 'chip'];
+  function aimOf(A) { if (!A || typeof A !== 'object') return null; let dx = +A.dx || 0, dz = +A.dz || 0; const L = Math.sqrt(dx * dx + dz * dz), cap = MAXLEN - 0.1;
+    if (L > cap) { dx *= cap / L; dz *= cap / L; } return { dx: cm(dx), dz: cm(dz), curve: cm(clamp(+A.curve || 0, -1, 1)), type: TYPES.includes(A.type) ? A.type : 'auto' }; }
   // ---- the ball in flight with no one in the way: used by strike() to fit the strike, and by fly() step by step ----
   function step(b, wind) {
     if (b.p[1] > R + 1e-6 || b.v[1] > 0) {
@@ -61,14 +65,16 @@
     let arc = 0; for (let i = 1; i < P.length; i++) arc += Math.sqrt((P[i][0] - P[i - 1][0]) ** 2 + (P[i][1] - P[i - 1][1]) ** 2);
     // the start of the line (its first 3 m) against the chord: half the bend of a curled ball
     let k = 1, acc = 0; while (k < P.length - 1 && acc < 3) { acc += Math.sqrt((P[k][0] - P[k - 1][0]) ** 2 + (P[k][1] - P[k - 1][1]) ** 2); if (acc < 3) k++; }
-    const yawC = matan(cx, cz), yawS = matan(P[k][0] - from[0], P[k][1] - from[1]); let bend = yawS - yawC; if (bend > PI) bend -= 2 * PI; if (bend < -PI) bend += 2 * PI;
-    const vd = arc / (L.ms / 1000);  // how fast it was drawn, metres of pitch a second
+    const AIM = L.aim, yawC = matan(cx, cz); let yawS = matan(P[k][0] - from[0], P[k][1] - from[1]); if (AIM) yawS = yawC + AIM.curve * 0.32; let bend = yawS - yawC; if (bend > PI) bend -= 2 * PI; if (bend < -PI) bend += 2 * PI;
+    const vd = AIM ? 0 : arc / (L.ms / 1000);  // how fast it was drawn, metres of pitch a second
     const shot = T[1] > -0.5, curl = bend > 0.06 || bend < -0.06;
     // technique: a slow line goes in the air (short and slow is a chip); a bend is curled, with the inside of the right foot for a ball
     // that curls left (bend > 0 starts right of the chord) and the outside for one that curls right; a fast straight shot is driven
-    const air = vd < 11, id = air ? (chord < 24 && vd < 7 ? 'chip' : 'lofted') : curl ? (bend > 0 ? 'instep' : 'outside') : shot || vd > 34 ? 'driven' : 'pass', tech = TECH[id];
+    const ty = AIM ? (AIM.type === 'auto' ? (shot ? 'driven' : chord > 32 ? 'lofted' : 'ground') : AIM.type) : null;
+    const air = AIM ? ty === 'lofted' || ty === 'chip' : vd < 11, id = AIM ? (air ? ty : ty === 'driven' ? 'driven' : curl ? (bend > 0 ? 'instep' : 'outside') : 'pass')
+      : air ? (chord < 24 && vd < 7 ? 'chip' : 'lofted') : curl ? (bend > 0 ? 'instep' : 'outside') : shot || vd > 34 ? 'driven' : 'pass', tech = TECH[id];
     // the weight asked for: arrival pace from the draw speed (a ground pass), or the carry to the end of the line (in the air)
-    const arrive = clamp((vd - 8) * 0.45, 2.5, 22);
+    const arrive = AIM ? (ty === 'through' ? 6 : ty === 'driven' ? 15 : 9) : clamp((vd - 8) * 0.45, 2.5, 22);
     let yaw = curl ? yawS : yawC, side = 0, v = clamp(chord * 0.9 + 4, 6, tech.vmax), el = tech.el, best = null;
     const spinOf = s => clamp(s, -tech.spin, tech.spin);
     for (let it = 0; it < 14; it++) {
@@ -127,6 +133,6 @@
     if (!out) out = { kind: 'stopped' };
     return Object.assign(out, { strike: S, end: [cm(b.p[0]), cm(b.p[2])], maxY: cm(maxY), t: cm(t), path, keeperX: K ? cm(K.x) : null, keeperDive: K ? K.dive : 0, mates: mates.map(m => [cm(m.x), cm(m.z)]), defs: defs.map(d => [cm(d.x), cm(d.z)]) });
   }
-  const API = { DT, R, GOAL, TECH, DEF, KEEP, MAXLEN, DM: { msin, mcos, matan }, cd, clean, strike, fly };
+  const API = { TYPES, aimOf, DT, R, GOAL, TECH, DEF, KEEP, MAXLEN, DM: { msin, mcos, matan }, cd, clean, strike, fly };
   root.KickSim = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
