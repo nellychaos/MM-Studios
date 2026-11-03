@@ -147,7 +147,8 @@ module.exports = function rewards({ db, Core, Games, auth, HttpError, bad, today
   const routes = [
     ['GET', /^rewards$/, async (q) => { const p = await auth(q.req, true); await sync(p); return state(p); }],
     ['POST', /^rewards\/claim$/, async (q) => claim(await auth(q.req, true), q.body)],
-    ['POST', /^rewards\/bags\/([a-z0-9:-]{3,40})\/open$/, async (q, m) => openBag(await auth(q.req, true), m[1])],
+    ['POST', /^rewards\/bags\/([A-Za-z0-9:%-]{3,80})\/open$/, async (q, m) => { let id = ''; try { id = decodeURIComponent(m[1]); } catch (e) { throw bad('bad_bag'); } // the client encodes the colons
+      if (!/^[a-z0-9:-]{3,40}$/.test(id)) throw bad('bad_bag'); return openBag(await auth(q.req, true), id); }],
     ['POST', /^rewards\/buy$/, async (q) => buy(await auth(q.req, true), q.body)],
     ['POST', /^rewards\/upgrade$/, async (q) => upgrade(await auth(q.req, true), q.body)],
     ['GET', /^rewards\/pool$/, async () => ({ pool: RW.POOL, odds: RW.ODDS, prices: RW.PRICE, dupThread: RW.DUP_THREAD, steps: RW.STEP_COST, stats: RW.STATS })],

@@ -7,6 +7,7 @@ const C = require('../../../smash/config.js');
 const Sim = require('../../../smash/sim.js');
 const Sc = require('../../../smash/scoring.js');
 const Games = require('../../../core/games.js');
+const RW = require('../../../core/mm-studios-rewards.js');
 
 const HZ = C.hz || 240, MAX_POINT_S = 300, MAX_POINTS = 80, MAX_SET_POINTS = 240;
 
@@ -37,6 +38,9 @@ function replay(rec, inputs) {
   const fmt = C.formats[day.format];
   const bad = shape(inputs, fmt.tiebreakOnly ? MAX_POINTS : MAX_SET_POINTS); if (bad) { out.problems.push(bad); return done(); }
   const kit = kitOf(rec); if (kit.missing.length) { out.problems.push('unknown kit: ' + kit.missing.join(', ')); return done(); }
+  // the racquet's upgrade steps (REWARDS.md): the record's equip must be the racquet it played with; the server checks it is the player's own
+  const eq = rec.equip, it = eq && RW.item(eq.id); if (eq && (!it || it.equip !== kit.racquet)) { out.problems.push('the equipment does not match the racquet'); return done(); }
+  const mods = eq ? RW.mods(eq.id, eq.up) : null;
   const byPoint = new Map(); for (const { point, ms, ...e } of inputs) { if (!byPoint.has(point)) byPoint.set(point, []); byPoint.get(point).push(e); }
   const lastLogged = Math.max(...byPoint.keys());
   const M = Sc.newMatch(fmt, day.firstServer), st = { H: { winners: 0, errors: 0, aces: 0, df: 0 }, O: { winners: 0, errors: 0, aces: 0, df: 0 } };
@@ -44,7 +48,7 @@ function replay(rec, inputs) {
   let ticks = 0, p = 1;
   for (; M.winner == null && p <= lastLogged; p++) {
     const setup = { seed: (day.seed + (p - 1) * 7919) >>> 0, opp: day.opp, surface: day.surface, racquet: kit.racquet, strings: kit.strings, tension: kit.tension,
-      guides: kit.guides, server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) };
+      guides: kit.guides, server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M), ...(mods && Object.keys(mods).length ? { mods } : {}) };
     const S = Sim.run(C, setup, byPoint.get(p) || [], null, MAX_POINT_S);
     ticks += S.tick;
     if (!S.result) { out.problems.push(`point ${p} does not finish in the replay`); break; }

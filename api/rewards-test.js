@@ -9,6 +9,7 @@ const Games = require('../core/games.js');
 const db = require('./_lib/db.js');
 const { server } = require('../dev.js');
 const { playDaily } = require('./replay-test.js');
+const RU = require('../golf-v3/rules.js');
 
 let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + msg); };
@@ -62,7 +63,7 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   const o1 = await A.request('POST', `/rewards/bags/lvl:2/open`, {});
   const got = o1.items.filter(x => !x.dup).map(x => x.id), rows = (await db.query('select item from mms_items where player_id = $1', [pid(A)])).map(r => r.item);
   ok(o1.items.length === 3 && got.every(id => rows.includes(id)) && o1.state.bags['lvl:2'].opened, `a bag opens on the server: ${o1.items.map(x => x.id || 'thread ' + x.thread).join(', ')}`);
-  const again = await A.request('POST', `/rewards/bags/lvl:2/open`, {});
+  const again = await A.request('POST', `/rewards/bags/${encodeURIComponent('lvl:2')}/open`, {}); // as the client sends it, the colon encoded
   ok(JSON.stringify(again.items) === JSON.stringify(o1.items) && (await db.query('select item from mms_items where player_id = $1', [pid(A)])).length === rows.length, 'opening a bag twice gives the same items and nothing more');
   ok(await throwsWith(() => B.request('POST', '/rewards/bags/lvl:2/open', {}), 404, 'unknown_bag'), "another player cannot open this player's bag");
   let dupFree = true; for (const id of lv.slice(1)) { const o = await A.request('POST', `/rewards/bags/${id}/open`, {}); if (o.items.some(x => !x.dup && !o.state.items[x.id])) dupFree = false; }
@@ -96,6 +97,37 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   ok(rd.status === 'flagged', "a ranked record that claims another game's equipment is flagged");
   const board = await A.request('GET', '/boards/smash');
   ok(board.rows.some(r => r.me && r.kit === 'Cabbagehead Speed MP 100') && !board.rows.some(r => r.kit && /\+2/.test(r.kit)), 'the board shows each row\'s equipment; the flagged record is not on it');
+
+  // ---- upgrades in the replay: the record's equip sets the sim mods, so the server replays the round the player played ----
+  const H = await player(); await db.query(`insert into mms_items (player_id, item, via, up) values ($1, 'smash.racquet.carrot100', 'start', '{"power": 3, "control": 2}')`, [pid(H)]);
+  const upEq = { id: 'smash.racquet.carrot100', up: { power: 3, control: 2 } }, upPlay = playDaily(T, { botSeed: 17, mods: RW.mods(upEq.id, upEq.up) });
+  const rh = await ranked(H, Object.assign({}, upPlay.rec, { equip: upEq }), upPlay.inputs);
+  ok(rh.status === 'verified', `an upgraded racquet (power 3, control 2) that the player owns: the replay with the same mods matches (${upPlay.rec.score.join('-')})`);
+  const I2 = await player(); await db.query(`insert into mms_items (player_id, item, via, up) values ($1, 'smash.racquet.carrot100', 'start', '{"power": 3, "control": 2}')`, [pid(I2)]);
+  let lie = null; for (let s = 17; s < 40 && !lie; s++) { const x = playDaily(T, { botSeed: s, mods: RW.mods(upEq.id, upEq.up) }); if (JSON.stringify(x.rec.log) !== JSON.stringify(playDaily(T, { botSeed: s }).rec.log)) lie = x; }
+  const ri = await ranked(I2, Object.assign({}, lie.rec, { equip: { id: upEq.id, up: {} } }), lie.inputs);
+  ok(ri.status === 'flagged', 'a round played with upgrades but sent as the base racquet does not match the replay, and is flagged');
+  const J = await player(), jp = playDaily(T, { botSeed: 9 });
+  ok((await ranked(J, Object.assign({}, jp.rec, { equip: { id: 'smash.racquet.prohop97', up: {} } }), jp.inputs)).status === 'flagged', 'equipment that is not the racquet in the record is flagged');
+
+  // ---- Scout Swing: the club set and its upgrades ride on every stroke; the record's equip must match them ----
+  // a Daily Round by the solver golfer (api/replay-test.js playRound), each stroke played with the set and its up, as golf-v3/game.js logs it
+  const SO = require('../golf-v3/solver.js'), HO = require('../golf-v3/holes.js');
+  const swingRound = (set, up) => { const R0 = RU.round(T, 'daily'), inputs = [];
+    R0.holes.forEach((id, k) => { const u = RU.rng(RU.hash('hand:1' + id)), g = () => { let t = 0; for (let i = 0; i < 4; i++) t += u(); return (t - 2) * 1.73; };
+      const R = { ...R0, rng: s => RU.rng(RU.hash('plan:' + s)), err: () => [g(), g()] }; let st = RU.start(id);
+      while (!st.done) { const e = Object.assign(SO.playStroke(R, id, st, 'full', true), set ? { set } : {}, up && Object.keys(up).length ? { up } : {}); st = RU.stroke(R, id, st, e); inputs.push(Object.assign({}, e, { tick: inputs.length, hole: k + 1, type: 'stroke' })); } });
+    const x = RU.recordFrom(R0, inputs), pars = R0.holes.map(id => HO.hole(id).par), par = pars.reduce((a, b) => a + b, 0);
+    return { rec: { key: T, no: Games.today('swing', T).no, mode: 'daily', holes: R0.holes, pars, strokes: x.strokes, putts: x.putts, total: x.total, par, toPar: x.toPar, puttsTotal: x.putts.reduce((a, b) => a + b, 0), skyLabel: 'test' }, inputs }; };
+  const rankedSwing = async (d, rec, inputs) => { const st = M.serverStore({ game: 'swing', conn: d }); await st.start(T);
+    await db.query(`update attempts set started_at = now() - interval '10 minutes' where player_id = $1 and game = 'swing'`, [pid(d)]); await st.save(rec, { inputs, clientVersion: 'test' }); return st.result(T); };
+  const K = await player(); await db.query(`insert into mms_items (player_id, item, via, up) values ($1, 'swing.clubs.tour-blade', 'bag', '{"forg": 2, "dist": 1}')`, [pid(K)]);
+  const tbEq = { id: 'swing.clubs.tour-blade', up: { forg: 2, dist: 1 } }, tb = swingRound('tour-blade', RW.mods(tbEq.id, tbEq.up));
+  ok((await rankedSwing(K, Object.assign({}, tb.rec, { equip: tbEq }), tb.inputs)).status === 'verified', `Swing: an owned Tour Blade set with 2 forgiveness and 1 distance steps, logged on every stroke, verifies (${tb.rec.total} strokes)`);
+  const K2 = await player(), tb2 = swingRound('tour-blade', RW.mods(tbEq.id, tbEq.up));
+  ok((await rankedSwing(K2, Object.assign({}, tb2.rec, { equip: tbEq }), tb2.inputs)).status === 'flagged', 'Swing: the same round from a player who does not own the set is flagged');
+  const K3 = await player(), sneak = swingRound('gold-forged');
+  ok((await rankedSwing(K3, Object.assign({}, sneak.rec, { equip: { id: 'swing.clubs.starter', up: {} } }), sneak.inputs)).status === 'flagged', 'Swing: strokes with another set than the record says (a ?set= round sent as the starter set) are flagged');
 
   // ---- challenges, the weekly bag and the streak bags come from the server's own records ----
   const E = await player(), F = await player(), lo = { key: Y, won: false, score: [3, 7], log: [1, 1, 1, 1, 1, 1, 1, 0, 0, 0], opp: 'borg', helper: 'Hints' };

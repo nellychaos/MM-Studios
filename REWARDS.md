@@ -51,6 +51,32 @@ The level curve: the step to level L+1 costs 150 + 30 x (L - 1), at most 1000. L
 - A board row shows the equipment and its steps ("MRB Big Dig +3").
 - Until the server keeps the inventory, and on a build with no API, a ranked round plays the base item. Upgrades then work in practice and the tours only. The server says `rankedEquip: true` once it answers `/rewards`; `MMS_RANKED_EQUIP=0` on the API turns ranked upgrades off.
 
+### What the harness says (`tools/difficulty/`, curves SM12 and SX12, in `npm test`)
+
+Measured 2026-11-03 (k 2), against Bjorn Boing (Smash) and on Standard days (Sixes), at Light:
+
+| | Median, no upgrades | Median, every stat at its cap | Good, no upgrades |
+|---|---|---|---|
+| Smash, points won vs Bjorn Boing | 48% | 48% | 75% |
+| Smash, points won vs Novak Jogovic | 43% | 34% | 64% |
+| Sixes, runs per innings | 8.5 | 8.1 | 10.5 |
+
+A fully upgraded median player does not come near an un-upgraded good player. The bots also gain almost nothing from the upgrades: more head speed or exit speed hits more balls long, which cancels the gain from control and the sweet spot. See open question 3.
+
+### How each game uses it
+
+- **Smash** (`smash/game.js` startMatch and newPoint): the chosen racquet's loadout, `setup.mods` to `smash/sim.js` (`upgradeKit`: head speed, scatter, the sweet spot spread). The record carries `equip`; `api/_lib/replay/smash.js` checks that it is the record's racquet and replays with the same mods.
+- **Sixes** (`sixes/prototype/main.js`): `C.batMods` for `sim.js` `batKit` (exit speed, the size of the middle, the pick-up). `replay.js` takes `opts.batMods`; `api/_lib/replay/sixes.js` checks the bat. No bundle change: `sim.js` and `main.js` are plain scripts.
+- **Swing** (`golf-v3/game.js` clubsFor): the chosen club set and its `up` ({ dist, forg }), on every logged stroke next to `set`; `golf-v3/sim.js` `modsFor(set, up)` adds them inside the set bounds. Today's Daily Round plays the base set until the server keeps the inventory. `api/_lib/replay/swing.js` rejects a stroke whose set or up is not the record's equip (this also closes the `?set=` flag on a ranked round). `?set=` still wins for development.
+- **No upgrades, no change**: with no `equip` and no mods, every sim and replay runs exactly as before (`api/replay-test.js`: 47 passed).
+
+### The screens (core, so every game has them)
+
+- `MMStudiosUI.levelStrip`: the level, the title, the bar, the points just earned, and a button for unopened kit bags. On the hub (with a "Kit and upgrades" button) and under the actions of every result card (`resultCard`, so the Daily, practice, tours and events).
+- `MMStudiosUI.bagSheet`: the odds first, then the opening: three cards one after another, Skip, and at once with reduced motion.
+- `MMStudiosUI.kitSheet`: Equipment (each stat with 5 steps, the next step's price, Use), Kit and Titles (thread buys a chosen item). The You settings of every game have a "Kit and upgrades" row with the level.
+- The core opens one rewards store per page (`serverStore` and the hub) and syncs it once. A game only loads `core/mm-studios-rewards.js`.
+
 ## 4. The API
 
 All under `/api/v1`, with the player's token.
@@ -72,3 +98,5 @@ All under `/api/v1`, with the player's token.
 
 1. The Gold Forged club set (`golf-v3/sim.js`) gives +25% forgiveness and +3% distance, over the 5% cap of section 5b. It is a Legend item for practice and the Weekend 9 now, and the server rejects it on a ranked round. Cut its mods to the cap for the Daily, or keep it out of ranked?
 2. A Daily's points use the percentile when the player asks for their rewards, so an early player on a quiet day gets the 100th percentile. Keep that (simple, the same as the result screen), or settle the points the next day?
+3. The upgrades are safe but hardly felt: the bots gain almost nothing from a fully upgraded racquet or bat (the table above). Nelson wants them to "help a committed player move up the board". Options: drop Power (it adds errors) and put its steps into Control and the Sweet spot, or raise the step to 1.5 percent with a 7.5 percent cap and measure again. The SM12 and SX12 curves will show if skill stays ahead.
+4. Kit bags give the Smash and Sixes locker items that tours and streaks already earn, plus new MM Studios titles and the Swing sets. New bag-only kit (a boot, a cap, a ball) needs art in each game. Which items next?

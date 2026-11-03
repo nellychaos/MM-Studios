@@ -5,6 +5,7 @@ const C = require('../../../sixes/prototype/config.js');
 const { replayInnings } = require('../../../sixes/prototype/replay.js');
 const Games = require('../../../core/games.js');
 const common = require('./common.js');
+const RW = require('../../../core/mm-studios-rewards.js');
 
 const HZ = C.hz || 240;
 const norm = log => (log || []).map(b => (b === 'W0' ? 'W' : String(b))).join(' '); // 'W' and 'W0' are the same wicket
@@ -20,7 +21,9 @@ function replay(rec, inputs) {
   const done = () => { out.cpuMs = Math.round(Number(process.hrtime.bigint() - t0) / 1e6); return out; };
   const day = dayOf(rec); if (!day) { out.problems.push('no event in that week'); return done(); }
   const bad = common.shape(inputs, 'ball', 0, day.rules.balls - 1); if (bad) { out.problems.push(bad); return done(); }
-  const r = replayInnings(day, rec, inputs);
+  // the bat's upgrade steps (REWARDS.md): the record's equip must be the bat it batted with; the server checks it is the player's own
+  const eq = rec.equip, it = eq && RW.item(eq.id); if (eq && (!it || it.equip !== (rec.bat || C.batId))) { out.problems.push('the equipment does not match the bat'); return done(); }
+  const r = replayInnings(day, rec, inputs, { batMods: eq ? RW.mods(eq.id, eq.up) : null });
   out.points = r.balls; out.simSeconds = Math.round(r.ticks / HZ); out.replayed = { log: norm(r.log), runs: r.runs, wkts: r.wkts, balls: r.balls };
   if (norm(rec.log) !== out.replayed.log) out.problems.push(`the ball log does not match the replay (sent ${norm(rec.log)}, replay ${out.replayed.log})`);
   if (+rec.runs !== r.runs || +rec.wkts !== r.wkts) out.problems.push(`the score does not match the replay (sent ${rec.runs}/${rec.wkts}, replay ${r.runs}/${r.wkts})`);

@@ -227,6 +227,7 @@
       async sync() {
         if (online()) {
           try {
+            if (conn.identity) await conn.identity.ensure();
             const box = outbox(); if (box.length) { const r = await conn.request('POST', '/rewards/claim', { grants: box }); writeJSON(be, OUTBOX, []); adopt(r); return R.view(); }
             adopt(await conn.request('GET', '/rewards')); return R.view();
           } catch (e) { if (e && e.code === 'no_api') { localBags(); save(); } return R.view(); }

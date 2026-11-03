@@ -26,6 +26,13 @@
 
   // ---- racquet: the physical kit from the spec sheet and string setup (racquet.js) ----
   function racquetKit(C, id, strings, tension) { return Rk.kitFrom(C, id, strings, tension); }
+  // equipment upgrades (core/mm-studios-rewards.js, REWARDS.md): small, capped steps on the player's own racquet. mods = { power, control,
+  // sweet } as fractions (0.01 a step, 0.05 at most): head speed, less scatter, a cleaner contact. No mods = the kit exactly as before
+  function upgradeKit(kit, mods) {
+    if (!mods) return kit; const k = v => Math.max(0, Math.min(0.05, +v || 0)), p = k(mods.power), c = k(mods.control), w = k(mods.sweet);
+    if (p) kit.vSwing *= 1 + p; if (c) kit.scatter /= 1 + c; if (w) kit.sweetMul = 1 + w;
+    return kit;
+  }
 
   function moveDist(speed, accel, t) { const ta = speed / accel; return t <= ta ? 0.5 * accel * t * t : speed * t - 0.5 * speed * ta; }
 
@@ -37,7 +44,7 @@
     const guides = C.guides[setup.guides || tier.guides] || C.guides.beginner;
     const S = {
       C, setup, seed: setup.seed >>> 0, r: rng(setup.seed), tick: 0, sf, style, oppId, guides,
-      kit: racquetKit(C, setup.racquet || C.defaultRacquet, setup.strings, setup.tension), oppKit: racquetKit(C, style.racquet || C.defaultRacquet, style.strings, style.tension),
+      kit: upgradeKit(racquetKit(C, setup.racquet || C.defaultRacquet, setup.strings, setup.tension), setup.mods), oppKit: racquetKit(C, style.racquet || C.defaultRacquet, style.strings, style.tension),
       phase: 'ready', server: setup.server || 'H', side: setup.side || 'deuce', serveNo: setup.serveNo || 1,
       ball: null, lastHitter: null, lastHitTick: 0, bounces: 0, serving: false, cord: false, netHit: false, touched: false,
       shots: 0, result: null, deadUntil: 0, pauseUntil: 0, fb: null, lastShot: null, log: [], practice: !!style.machine, fx: []
@@ -449,7 +456,7 @@
     let kind = o.kind === 'block' ? 'block' : strokeOf(C, o.kind, o.z, o.volley, o.halfVolley);
     const zIdeal = kind === 'smash' ? 2.3 : o.volley ? 1.1 : H.zIdeal;
     // where the ball meets the strings (u along the axis, + toward the tip; v across, + toward the top edge). The helper pulls it toward the middle.
-    const fz = 1 / (as.sweet || 1);
+    const fz = 1 / ((as.sweet || 1) * (kit.sweetMul || 1)); // the sweet spot upgrade (upgradeKit) narrows the spread the same way
     const sk = o.skill ?? 1, u = kit.bestU + ((o.adx - (o.fore ? H.d0Fore : H.d0Back)) * H.impact.u + o.err * H.impact.ut) * fz * sk, v = (o.z - zIdeal) * H.impact.v * fz * sk;
     const frame = (u / kit.a) ** 2 + (v / kit.b) ** 2 > 1;
     const mv = Math.max(0, (foot.moving || 0) - Fo.movingV) * (as.moving ?? 1); // still running at contact
@@ -685,6 +692,6 @@
     return S;
   }
 
-  const API = { rng, gauss, racquetKit, create, input, step, run, bot, computePlan, crossTick, shotModel, serveModel, strokeOf, footworkPhase, splitStep, readBall, drillCheck, impactWord, earlyFoot, swingDur, inServiceBox, courtCall, other };
+  const API = { rng, gauss, racquetKit, upgradeKit, create, input, step, run, bot, computePlan, crossTick, shotModel, serveModel, strokeOf, footworkPhase, splitStep, readBall, drillCheck, impactWord, earlyFoot, swingDur, inServiceBox, courtCall, other };
   if (isNode) module.exports = API; else root.SmashSim = API;
 })(this);

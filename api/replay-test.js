@@ -17,7 +17,7 @@ function playDaily(key, o) {
   let wall = 1000, simTicks = 0;
   for (let p = 1; M.winner == null && p <= (fmt.tiebreakOnly ? 80 : 240); p++) {
     const S = Sim.create(C, { seed: (day.seed + (p - 1) * 7919) >>> 0, opp: day.opp, surface: day.surface, racquet: o.racquet, strings: o.strings, tension: o.tension, guides: o.guides,
-      server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M) });
+      server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M), ...(o.mods ? { mods: o.mods } : {}) }); // o.mods: equipment upgrades (REWARDS.md)
     const push = e => { inputs.push(Object.assign({ tick: S.tick, point: p }, e, o.msScale ? { ms: Math.round(wall + S.tick / 240 * 1000 * o.msScale) } : {})); Sim.input(S, e); };
     push({ type: 'keys', w: 0, a: 0, s: 0, d: 0 }); // game.js sends the held keys at the start of every point
     while (S.phase !== 'over' && S.tick < 300 * 240) { for (const e of Sim.bot(S, { rand, noiseMs: o.noiseMs })) push(e); Sim.step(S); }

@@ -1,7 +1,9 @@
 // The difficulty curves (DIFFICULTY.md "The target curves"): each one a target and the measurement on the real sims that checks it.
 // measure(k) runs the bots with sample sizes scaled by k (check.js: a quick k; run.js: a full k) and returns a number.
 // slack = how far a quick sample may sit on the wrong side of the target before check.js fails it (the quick samples are small).
-const L = require('./lib.js'), SM = require('./smash.js'), SX = require('./sixes.js');
+const L = require('./lib.js'), SM = require('./smash.js'), SX = require('./sixes.js'), RW = require('../../core/mm-studios-rewards.js');
+// every stat of the start racquet and bat at its cap (REWARDS.md: 5 steps of about 1 percent), for the curves that keep skill ahead of upgrades
+const FULL = id => RW.mods(id, Object.fromEntries(Object.keys(RW.STATS[RW.item(id).slot]).map(k => [k, RW.MAX_STEP])));
 const n = (k, base) => Math.max(2, Math.round(base * k));
 
 const CURVES = [
@@ -28,6 +30,10 @@ const CURVES = [
     measure: k => SM.points({ skill: 'expert', players: n(k, 3), points: 20, opp: 'steffi', guides: 'elite' }).acesFor },
   { id: 'SM11', game: 'Smash', text: 'A new player\'s first Dailies play at Coach (Nelson, 2026-10-30): a first-go player scores 1 point or fewer in no more than a quarter of them', unit: 'share of Dailies', op: '<=', target: 0.25, slack: 0.08,
     measure: k => SM.daily({ skill: 'first', players: n(k, 2), days: 14, guides: 'beginner' }).zero },
+  // equipment upgrades (systems-design 5b, REWARDS.md): skill stays the largest factor. Measured 2026-11-03 at k 2: the good player 75 percent
+  // of points, the fully upgraded median player 48 (the same median player with no upgrades: 48)
+  { id: 'SM12', game: 'Smash', text: 'Upgrades never beat skill: at Light, a good player with no upgrades wins more points against Bjorn Boing than a median player with every racquet stat at its cap', unit: 'good minus upgraded median', op: '>=', target: 0.1, slack: 0.08,
+    measure: k => SM.points({ skill: 'good', players: n(k, 3), points: 20, opp: 'borg', guides: 'advanced' }).win - SM.points({ skill: 'median', players: n(k, 3), points: 20, opp: 'borg', guides: 'advanced', mods: FULL('smash.racquet.carrot100') }).win },
   // ---- Scout Sixes ----
   { id: 'SX1', game: 'Sixes', text: 'Guided match, timing step (Coach, Flick): a first-go player puts bat on ball within 3 balls', unit: 'share of players', op: '>=', target: 0.9, slack: 0.1,
     measure: k => L.share(SX.guided({ skill: 'first', players: n(k, 20) }).timing.first, x => x <= 3) },
@@ -54,7 +60,10 @@ const CURVES = [
     measure: k => { const m = h => SX.batting({ skill: 'median', helper: h, players: n(k, 3), balls: 20 }).middled, a = ['Coach', 'Hints', 'Light', 'Off'].map(m); return Math.min(a[0] - a[1], a[1] - a[2], a[2] - a[3]); } },
   // no auto-runs since sim v31 (RUNNING.md): runs come only from calls on the partner's read, so the read must be honest
   { id: 'SX10', game: 'Sixes', text: 'The read is honest: a median batter at Hints who calls Run only on green, 0.3 s after the light, is run out on at most 3 percent of calls (RUNNING.md target)', unit: 'share of calls run out', op: '<=', target: 0.03, slack: 0.01,
-    measure: k => SX.greenCalls({ skill: 'median', helper: 'Hints', players: n(k, 3), balls: 30 }).runOut }
+    measure: k => SX.greenCalls({ skill: 'median', helper: 'Hints', players: n(k, 3), balls: 30 }).runOut },
+  // measured 2026-11-03 at k 2: the good batter 10.5 runs, the fully upgraded median batter 8.1 (with no upgrades: 8.5)
+  { id: 'SX12', game: 'Sixes', text: 'Upgrades never beat skill: at Light, Standard days, a good batter with no upgrades scores more runs than a median batter with every bat stat at its cap', unit: 'runs, good minus upgraded median', op: '>=', target: 0.5, slack: 0.5,
+    measure: k => SX.daily({ skill: 'good', players: n(k, 2), days: 35, helper: 'Light', rule: 'standard' }).mean - SX.daily({ skill: 'median', players: n(k, 2), days: 35, helper: 'Light', rule: 'standard', mods: FULL('sixes.bat.hopaburra') }).mean }
 ];
 const passes = (c, v, slack) => (c.op === '>=' ? v >= c.target - slack : v <= c.target + slack);
 module.exports = { CURVES, passes };

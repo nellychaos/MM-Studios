@@ -85,8 +85,9 @@ function bat(S, P, o) {
 // a whole Daily Field innings, played as replay.js plays a ranked one
 // a whole Daily Field innings under the day's own rule (core/games.js ruleOf: from 2026-11-02 the balls and wickets change by weekday),
 // played as replay.js plays a ranked one
-function innings(key, helper, P) {
+function innings(key, helper, P, mods) {
   const day = Games.today('sixes', key), C = cfgFor(R.VENUE_OF[day.ground] || day.ground, helper), log = [], rb = day.rules ? day.rules.balls : 12, rw = day.rules ? day.rules.wickets : 3;
+  if (mods) C.batMods = mods; // equipment upgrades on the bat (sim.js batKit, REWARDS.md)
   let runs = 0, wkts = 0;
   for (let n = 0; n < rb && wkts < rw; n++) {
     C.netsPick = null; C.fieldOver = Math.floor(n / 6) + 1 + ((C.fieldSets && C.fieldSets.pick && C.fieldSets.pick.t20OverOffset) || 0);
@@ -100,13 +101,13 @@ const dayKeys = (n, from) => { const out = [], d0 = Date.parse((from || '2026-11
 function daily(o) {
   const runs = [], wk = [], full = [], contact = [], attacks = {}, byRule = {};
   for (let p = 0; p < o.players; p++) for (const key of dayKeys(o.days, o.from)) {
-    const P = L.player(o.skill, 11000 + p * 29), I = innings(key, o.helper, P);
+    const P = L.player(o.skill, 11000 + p * 29), I = innings(key, o.helper, P, o.mods);
     if (o.rule && I.rule !== o.rule) continue;
     runs.push(I.runs); wk.push(I.wkts); full.push(I.full); for (const x of I.log) contact.push(x.contact);
     (attacks[I.attack] = attacks[I.attack] || []).push(I.runs);
     const b = byRule[I.rule] = byRule[I.rule] || { runs: [], wk: [], full: [] }; b.runs.push(I.runs); b.wk.push(I.wkts); b.full.push(I.full);
   }
-  return { p10: L.q(runs, 0.1), med: L.q(runs, 0.5), p90: L.q(runs, 0.9), wkts: L.avg(wk), full: L.share(full, x => x), contact: L.share(contact, x => x), n: runs.length,
+  return { p10: L.q(runs, 0.1), med: L.q(runs, 0.5), p90: L.q(runs, 0.9), mean: L.avg(runs), wkts: L.avg(wk), full: L.share(full, x => x), contact: L.share(contact, x => x), n: runs.length,
     byAttack: Object.fromEntries(Object.entries(attacks).map(([k, v]) => [k, L.q(v, 0.5)])),
     byRule: Object.fromEntries(Object.entries(byRule).map(([k, v]) => [k, { med: L.q(v.runs, 0.5), wkts: L.avg(v.wk), full: L.share(v.full, x => x), n: v.runs.length }])) };
 }

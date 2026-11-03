@@ -172,6 +172,8 @@
   // Offline, the game keeps working on the device; finished results wait in an outbox and go up later.
   function serverStore(o) {
     const conn = o.conn, game = o.game, be = conn.backend, local = localStore(Object.assign({}, o, { backend: be })), results = {};
+    // the cross-game rewards (core/mm-studios-rewards.js, REWARDS.md), when the page loads them: one store for the page, synced once
+    if (root.MMStudiosRewards && root.MMStudiosRewards.get && !root.MMStudiosRewards.shared()) Promise.resolve().then(() => root.MMStudiosRewards.get({ conn }).sync()).catch(() => {});
     let attempt = null, sending = null, queued = null;
     const outbox = () => readJSON(be, KEY.outbox, []) || [];
     async function flush() {

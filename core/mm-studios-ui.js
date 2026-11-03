@@ -348,6 +348,8 @@
     const status = col.querySelector('[data-status]');
     if (o.status) { status.hidden = false; if (typeof o.status === 'string') status.innerHTML = o.status; else status.append(o.status); } else status.remove();
     const aw = o.earned && earned(o.earned.list, { label: o.earned.label }); if (aw) col.querySelector('.mms-res__acts').after(aw);
+    // the player level (REWARDS.md): the points this result earns arrive with the server's answer, so the strip counts from now
+    const lv = o.level !== false && levelStrip({ since: o.levelSince }); if (lv) (aw || col.querySelector('.mms-res__acts')).after(lv);
     if (o.cta.onClick) acts[0].onclick = () => o.cta.onClick();
     q.forEach((b, i) => { if (b.onClick) acts[i + 1].onclick = () => b.onClick(); });
     col.querySelector('[data-home]').onclick = () => o.onHome && o.onHome();
@@ -438,6 +440,7 @@
     const col = el(`<div class="mms-col" data-core="settings" style="width:100%">${sect('Play', o.play)}${sect('Sound', o.sound)}
       ${A ? sect('Access', [acc('motion', 'Reduce motion', 'motion', A.reduceMotion), acc('text', 'Larger text', 'text', A.largeText), acc('contrast', 'High-contrast HUD', 'contrast', A.highContrast)]) : ''}
       ${sect('More', [{ icon: 'help', title: WORDS.howto, attrs: 'data-go="howto"' }, o.lab ? { icon: 'lab', title: o.lab.title, attrs: 'data-go="lab"' } : null,
+        rwStore() ? { icon: 'bag', title: 'Kit and upgrades', value: `Level ${rwStore().view().level}`, attrs: 'data-go="kit"' } : null,
         api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? clubsRow(conn, 'data-go="clubs"') : null, api ? leaguesRow(conn, 'data-go="leagues"') : null,
         { icon: 'report', title: WORDS.feedback, attrs: 'data-go="feedback"' }, { icon: 'flag', title: 'Privacy', attrs: 'data-go="privacy"' }])}
       ${foot(o.foot || [])}</div>`);
@@ -450,6 +453,7 @@
       if (g === 'howto' && o.onHowto) o.onHowto();
       else if (g === 'lab' && o.lab) o.lab.onClick();
       else if (g === 'me') account(conn, { onChange: o.onChange });
+      else if (g === 'kit') kitSheet({ onClose: o.onChange }); // the rewards (REWARDS.md)
       else if (g === 'clubs') clubPicker(conn, { sport: o.sport, onClose: o.onChange }); // the open clubs (CLUBS.md)
       else if (g === 'leagues') leagueSheet(conn, { url: o.leagueUrl, onClose: o.onChange }); // friend leagues (SOCIAL.md)
       else if (g === 'feedback') {
@@ -637,6 +641,8 @@
     motion: 'M4 12h4l2-5 4 10 2-5h4', text: 'M4 19L9 5l5 14M6 14h6M15 19l2.5-7 2.5 7M16 17h3', contrast: 'M12 21a9 9 0 1 0 0-18v18zM12 3a9 9 0 0 1 0 18', cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5L12 12l8-4.5M12 12v9',
     star: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.4l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z', report: 'M5 20V4h10l-1.5 3.5L15 11H5', lab: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7 15h10',
     mix: 'M5 4v16M12 4v16M19 4v16M3 15h4M10 9h4M17 13h4', music: 'M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', voice: 'M4 5h16v11H10l-4 4v-4H4z', hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5A5.5 5.5 0 0 1 6 17l-2.3-4a1.5 1.5 0 0 1 2.6-1.5L8 14' });
+  // the rewards (REWARDS.md): a kit bag with its handle, and a spool of thread
+  Object.assign(ICONS, { bag: 'M4 9h16l-1.5 11h-13zM9 9V7a3 3 0 0 1 6 0v2M4 13h16', thread: 'M7 4h10M7 20h10M8 4v16M16 4v16M8 8l8 3M8 12l8 3M8 16l8-1' });
   const icon = (name, cls) => `<svg class="mms-icon${name === 'play' ? ' mms-icon--fill' : ''}${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}"/></svg>`;
   // screen header: an optional back button, the kicker, the headline on its own line
   function head(o) {
@@ -790,7 +796,114 @@
     return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
   }
 
+  // ---- rewards (core/mm-studios-rewards.js, REWARDS.md): the player level, kit bags, and the locker of equipment and upgrades.
+  // Each part reads the page's one rewards store (MMStudiosRewards.shared()) and draws again when it changes. No rewards module: null ----
+  const RWM = () => root.MMStudiosRewards, rwStore = o => (o && o.rewards) || (RWM() && RWM().shared && RWM().shared()) || null;
+  const rarityN = r => ({ common: 1, rare: 2, epic: 3, legend: 4 }[r] || 1);
+  const pctText = x => `${Math.round(x * 1000) / 10}%`;
+  const GAME_NAMES = { smash: 'Scout Smash', sixes: 'Scout Sixes', swing: 'Scout Swing', studio: 'MM Studios' };
+  const CAT_NAMES = { equipment: 'Equipment', kit: 'Kit', colours: 'Colours', celebration: 'Celebration', title: 'Title' };
+  const rarityTag = r => `<span class="mms-rar mms-rar--${esc(r)}">${bars(rarityN(r), RWM().RARITY_NAMES[r])}<span>${esc(RWM().RARITY_NAMES[r])}</span></span>`;
+  // the level strip (the hub, every result card, the kit sheet): the level and title, the bar to the next level, the points just
+  // earned (since the strip was drawn), the unopened kit bags. o.kit: a button to the kit sheet
+  function levelStrip(o) {
+    o = o || {}; const R = rwStore(o); if (!R) return null;
+    const n = el('<section class="mms-plate mms-level" aria-label="Your player level"></section>'), start = o.since != null ? o.since : R.view().xp;
+    const draw = v => {
+      const gained = o.gain === false ? 0 : Math.max(0, v.xp - start), w = v.need ? Math.round(100 * v.into / v.need) : 100, bags = v.unopened.length;
+      n.innerHTML = `<div class="mms-level__top"><span class="mms-level__n" aria-hidden="true">${v.level}</span>
+        <span class="mms-level__t"><b>Level ${v.level}${v.title ? DOT + esc(v.title) : ''}</b><small>${v.need ? `${v.need - v.into} points to level ${v.level + 1}` : 'The top level'}</small></span>
+        ${gained ? `<span class="mms-level__plus">+${gained}</span>` : ''}</div>
+        <div class="mms-level__bar" role="progressbar" aria-label="Points to the next level" aria-valuemin="0" aria-valuemax="${v.need}" aria-valuenow="${v.into}"><i style="width:${w}%"></i></div>
+        ${bags || o.kit ? `<div class="mms-level__acts">${bags ? qb(bags === 1 ? 'Open your kit bag' : `Open your kit bags (${bags})`, 'bag', 'data-rw-bag', 'mms-qb--hot') : ''}${o.kit ? qb('Kit and upgrades', 'racquet', 'data-rw-kit') : ''}</div>` : ''}`;
+    };
+    draw(R.view());
+    const off = R.on(v => { if (!n.isConnected && n.dataset.drawn) { off(); return; } n.dataset.drawn = 1; draw(v); }); n.dataset.drawn = '';
+    on(n, '[data-rw-bag]', 'click', () => { const b = R.view().unopened[0]; if (b) bagSheet({ rewards: R, id: b.id }); });
+    on(n, '[data-rw-kit]', 'click', () => kitSheet({ rewards: R }));
+    return n;
+  }
+  // the kit bag: the odds first, then the opening (short, skippable; at once with reduced motion), then the three items
+  function bagSheet(o) {
+    const R = rwStore(o), RW = RWM(); if (!R) return null;
+    const b = R.bags().find(x => x.id === o.id); if (!b) return null;
+    return sheet({ title: b.name || 'Kit bag', onClose: o.onClose, body: (box, close) => {
+      const odds = `<div class="mms-odds"><p class="mms-kicker">The odds for each of the 3 items</p>${RW.RARITY.map(r => `<div class="mms-odds__r">${rarityTag(r)}<b>${pctText(RW.ODDS[r])}</b></div>`).join('')}
+        <p class="mms-tiny mms-ink-2">Never an item you have. When a tier has nothing new for you, that item is thread. Kit bags are earned by playing, never bought.</p></div>`;
+      const n = el(`<div class="mms-bag">${b.opened ? '' : odds}<div class="mms-bag__cards" aria-live="polite"></div>
+        <div class="mms-col" style="width:100%;gap:8px"><button type="button" class="mms-cta" data-open>${icon('bag')}${b.opened ? 'Done' : 'Open the kit bag'}</button>${qb('Skip', 'next', 'data-skip hidden')}</div></div>`);
+      box.append(n);
+      const cards = n.querySelector('.mms-bag__cards'), go = n.querySelector('[data-open]'), skip = n.querySelector('[data-skip]');
+      const card = x => { const it = x.dup ? null : RW.item(x.id);
+        return `<div class="mms-bagc mms-bagc--${esc(x.rarity)}">${rarityTag(x.rarity)}${it ? `<b>${esc(it.name)}</b><span>${esc(GAME_NAMES[it.game] || '')}${DOT}${esc(CAT_NAMES[it.cat] || '')}</span>`
+          : `<b>${icon('thread')}${x.thread} thread</b><span>${x.was && RW.item(x.was) ? `${esc(RW.item(x.was).name)} again` : 'Nothing new left in this tier'}</span>`}</div>`; };
+      const reduce = doc.documentElement.dataset.mmsMotion === 'reduce' || (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      let timers = [];
+      const reveal = all => { cards.querySelectorAll('.mms-bagc').forEach((c, i) => { if (all || reduce) c.classList.add('on'); else timers.push(setTimeout(() => c.classList.add('on'), 250 + i * 420)); });
+        const end = () => { skip.hidden = true; go.disabled = false; go.innerHTML = `${icon('check')}Done`; go.onclick = () => close('done'); go.focus(); };
+        if (all || reduce) end(); else timers.push(setTimeout(end, 250 + 3 * 420)); };
+      if (b.opened) { cards.innerHTML = (b.items || []).map(card).join(''); reveal(true); return; }
+      go.onclick = async () => {
+        go.disabled = true; let got;
+        try { got = await R.openBag(b.id); } catch (e) { go.disabled = false; toast(e.message || 'The kit bag did not open. Try again.'); return; }
+        const oddsEl = n.querySelector('.mms-odds'); if (oddsEl) oddsEl.remove();
+        cards.innerHTML = got.map(card).join(''); skip.hidden = reduce; skip.onclick = () => { timers.forEach(clearTimeout); timers = []; reveal(true); };
+        reveal(false);
+      };
+    } });
+  }
+  // the locker of the rewards: equipment with its upgrades, kit and colours, and titles. Thread buys a chosen item or a step
+  function kitSheet(o) {
+    const R = rwStore(o), RW = RWM(); if (!R) return null;
+    let tab = o.tab || 'equipment';
+    return sheet({ title: 'Kit and upgrades', onClose: o.onClose, body: box => {
+      const act = async (fn, done) => { try { await fn(); if (done) toast(done); } catch (e) { toast(e.code === 'thread' || /thread/i.test(e.message || '') ? 'Not enough thread yet. Duplicates and level-ups give thread.' : e.message || 'That did not work. Try again.'); } draw(); };
+      const draw = () => {
+        const v = R.view(), L = R.locker(), scroll = box.scrollTop;
+        box.innerHTML = '';
+        box.append(levelStrip({ rewards: R }));
+        box.append(el(`<div class="mms-spread"><span class="mms-tiny mms-ink-2">${icon('thread')} ${v.thread} thread</span><span class="mms-tiny mms-ink-2">${v.server && v.rankedEquip ? 'Your upgrades count in the Daily.' : 'Upgrades play in practice and the tours. The Daily uses the item without them for now.'}</span></div>`));
+        box.append(segmented({ label: 'Show', items: [{ id: 'equipment', label: 'Equipment' }, { id: 'kit', label: 'Kit' }, { id: 'titles', label: 'Titles' }], value: tab, onChange: t => { tab = t; draw(); } }));
+        const list = el('<div class="mms-col mms-kitlist" style="width:100%;gap:10px"></div>'); box.append(list);
+        const priced = x => (x.have ? '' : qb(`Get it: ${x.price} thread`, 'thread', `data-buy="${esc(x.id)}"${v.thread < x.price ? ' aria-disabled="true"' : ''}`));
+        if (tab === 'equipment') {
+          for (const g of ['smash', 'sixes', 'swing']) {
+            const items = L.filter(x => x.cat === 'equipment' && x.game === g); if (!items.length) continue;
+            list.append(el(`<p class="mms-sect">${esc(GAME_NAMES[g])}</p>`));
+            for (const x of items) {
+              const slot = x.slot, used = R.equipped(g, slot) === x.id;
+              const stats = x.have && x.stats ? x.stats.map(st => `<div class="mms-up"><span class="mms-up__t"><b>${esc(st.name)}</b><small>${esc(st.text)}${st.level ? `, +${st.pct}%` : ''}</small></span>
+                <span class="mms-up__pips" role="img" aria-label="${st.level} of ${st.max} steps">${Array.from({ length: st.max }, (_, i) => `<i class="${i < st.level ? 'on' : ''}"></i>`).join('')}</span>
+                ${st.cost == null ? '<span class="mms-tiny mms-ink-2">Full</span>' : qb(`+1: ${st.cost}`, 'thread', `data-up="${esc(x.id)}" data-stat="${esc(st.id)}" aria-label="Upgrade ${esc(st.name)} for ${st.cost} thread"${v.thread < st.cost ? ' aria-disabled="true"' : ''}`)}</div>`).join('') : '';
+              list.append(el(`<div class="mms-kitc${x.have ? '' : ' mms-kitc--locked'}"><div class="mms-kitc__hd"><span class="mms-kitc__t"><b>${esc(x.name)}</b>${rarityTag(x.rarity)}</span>
+                ${x.have ? (used ? '<span class="mms-chip mms-chip--good">In use</span>' : qb('Use', 'check', `data-use="${esc(x.id)}" data-slot="${esc(slot)}" data-game="${esc(g)}"`)) : priced(x)}</div>
+                ${x.ranked === false ? '<p class="mms-tiny mms-ink-2">Practice and the Weekend 9 only. Not for the ranked Daily.</p>' : ''}${stats}</div>`));
+            }
+          }
+        } else {
+          const want = tab === 'titles' ? ['title'] : ['kit', 'colours', 'celebration'];
+          for (const g of tab === 'titles' ? ['studio'] : ['smash', 'sixes']) {
+            const items = L.filter(x => want.includes(x.cat) && x.game === g); if (!items.length) continue;
+            list.append(el(`<p class="mms-sect">${esc(tab === 'titles' ? 'Shown with your level' : GAME_NAMES[g])}</p>`));
+            for (const x of items) {
+              const worn = tab === 'titles' && R.state().title === x.id;
+              list.append(el(`<div class="mms-kitc${x.have ? '' : ' mms-kitc--locked'}"><div class="mms-kitc__hd"><span class="mms-kitc__t"><b>${esc(x.name)}</b>${rarityTag(x.rarity)}<small>${esc(CAT_NAMES[x.cat])}${x.have && tab !== 'titles' ? `${DOT}in the ${esc(GAME_NAMES[g])} locker` : ''}</small></span>
+                ${x.have ? (tab === 'titles' ? (worn ? qb('Take off', 'close', `data-title=""`) : qb('Show', 'check', `data-title="${esc(x.id)}"`)) : '<span class="mms-chip mms-chip--good">Yours</span>') : priced(x)}</div></div>`));
+            }
+          }
+        }
+        box.scrollTop = scroll;
+      };
+      on(box, '[data-buy]', 'click', (e, t) => { if (t.getAttribute('aria-disabled')) { toast('Not enough thread yet. Duplicates and level-ups give thread.'); return; } const x = RW.item(t.dataset.buy); act(() => R.buy(x.id), `${x.name}: yours`); });
+      on(box, '[data-up]', 'click', (e, t) => { if (t.getAttribute('aria-disabled')) { toast('Not enough thread yet. Duplicates and level-ups give thread.'); return; } const x = RW.item(t.dataset.up), st = RW.STATS[x.slot][t.dataset.stat];
+        act(() => R.upgrade(x.id, t.dataset.stat), `${st.name}: step ${(R.upOf(x.id)[t.dataset.stat] || 0) + 1} of ${RW.MAX_STEP}`); });
+      on(box, '[data-use]', 'click', (e, t) => { R.equip(t.dataset.game, t.dataset.slot, t.dataset.use); draw(); });
+      on(box, '[data-title]', 'click', (e, t) => { R.setTitle(t.dataset.title || null); draw(); });
+      draw();
+    } });
+  }
+
   root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, challengeSheet, leagueSheet, leaguesRow, prepareShare, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
     appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS,
-    WORDS, resultCard, pause, howto, settings, ladder, achievements, locker, earned };
+    WORDS, resultCard, pause, howto, settings, levelStrip, bagSheet, kitSheet, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);

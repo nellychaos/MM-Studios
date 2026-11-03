@@ -99,6 +99,8 @@ function point(cfg, setup, drive, maxS) {
   return S;
 }
 const kit = { racquet: 'carrot100', strings: 'poly', tension: 55 };
+// o.mods: equipment upgrades on that racquet (smash/sim.js upgradeKit, REWARDS.md), for the curve that keeps skill ahead of upgrades
+const modsOf = o => (o.mods ? { mods: o.mods } : {});
 
 // ---------- drills: one shot type each. The player is told the drill, so they play its swipe and its footwork ----------
 const DRILL_PLAN = { rally: 'rally', high: 'high', short: 'short', low: 'low', wide: 'wide', net: 'net', drop: 'drop' };
@@ -128,7 +130,7 @@ function points(o) {
   for (let p = 0; p < o.players; p++) {
     const P = L.player(o.skill, 7000 + p * 17), drive = driver(P);
     for (let i = 0; i < o.points; i++) {
-      const server = i % 2 ? 'O' : 'H', S = point(C, { seed: 4000 + p * 977 + i * 31, opp: o.opp, surface: o.surface || 'hard', guides: o.guides, server, side: (i >> 1) % 2 ? 'ad' : 'deuce', ...kit }, drive);
+      const server = i % 2 ? 'O' : 'H', S = point(C, { seed: 4000 + p * 977 + i * 31, opp: o.opp, surface: o.surface || 'hard', guides: o.guides, server, side: (i >> 1) % 2 ? 'ad' : 'deuce', ...kit, ...modsOf(o) }, drive);
       if (!S.result) continue;
       res.n++; if (S.result.winner === 'H') res.won++; res.shots.push(S.result.shots);
       const how = S.result.how;
@@ -154,7 +156,7 @@ function daily(o) {
     const P = L.player(o.skill, 5000 + p * 13), drive = driver(P), M = Sc.newMatch(C.formats[rule.format || C.daily.format], day.firstServer);
     if (rule.start) M.points = [...rule.start];
     for (let pt = 1; M.winner == null && pt <= 80; pt++) {
-      const S = point(C, { seed: (day.seed + (pt - 1) * 7919) >>> 0, opp: day.opp, surface: day.surface, guides: o.guides, server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M), ...kit }, drive, 300);
+      const S = point(C, { seed: (day.seed + (pt - 1) * 7919) >>> 0, opp: day.opp, surface: day.surface, guides: o.guides, server: Sc.serverOf(M) === 0 ? 'H' : 'O', side: Sc.sideOf(M), ...kit, ...modsOf(o) }, drive, 300);
       Sc.point(M, S.result && S.result.winner === 'H' ? 0 : 1);
     }
     scores.push(M.points[0]); wins.push(M.winner === 0);
