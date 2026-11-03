@@ -170,6 +170,15 @@ void main(){ vec3 q = position + vec3(sin(uTime * .3 + aP) * 1.5 + uTime * .4, s
       sun.color.copy(LB.sc); HEMI.color.copy(LB.hs); HEMI.groundColor.copy(LB.hg); sun.intensity = LB.si; HEMI.intensity = LB.hi; renderer.toneMappingExposure = LB.ex;
       if (GR && mid) { sun.color.lerp(C(GR.sun), GR.sk); sun.intensity = LB.si * GR.si; HEMI.color.lerp(C(GR.hs), GR.hk); HEMI.groundColor.lerp(C(GR.hg), GR.gk); HEMI.intensity = LB.hi * GR.hi; renderer.toneMappingExposure = LB.ex * GR.ex; }
       const vg = typeof document !== 'undefined' && document.getElementById('mmVig'); if (vg) vg.style.background = `radial-gradient(ellipse 85% 75% at 50% 45%, rgba(0,0,0,0) 60%, ${GR ? GR.vig : 'rgba(10,25,40,.22)'} 100%)`; }
+    { // swing-art: the course look (COURSE_LOOK): the sun's height, its colour and the fill, the haze and horizon, the fog distance and
+      // the shadow's softness and strength. Each call starts from the base light that the grade above restored
+      const LK = mid && COURSE_LOOK[courseOf(world.H)];
+      if (LK) { const e = LK.el * Math.PI / 180, a0 = Math.atan2(sun.position.x, -sun.position.z); sun.position.set(Math.sin(a0) * Math.cos(e) * 500, Math.sin(e) * 500 + 60, -Math.cos(a0) * Math.cos(e) * 500);
+        sunDir.copy(sun.position).normalize(); SU.uSun.value.copy(sunDir);
+        { sun.color.lerp(C(LK.sun), LK.sk);   /* on top of the mood grade above (links, heath) or the plain midday (Longwater) */ sun.intensity *= LK.si; HEMI.color.lerp(C(LK.hs), LK.hk); HEMI.groundColor.lerp(C(LK.hg), LK.gk); HEMI.intensity *= LK.hi; renderer.toneMappingExposure *= LK.ex;
+          const vg = typeof document !== 'undefined' && document.getElementById('mmVig'); if (vg) vg.style.background = `radial-gradient(ellipse 85% 75% at 50% 45%, rgba(0,0,0,0) 60%, ${LK.vig} 100%)`; }
+        SU.uHaze.value.lerp(C(LK.haze), LK.hk2); SU.uHor.value.lerp(C(LK.hor), LK.hork); SU.uZen.value.lerp(C(LK.zen), LK.zk); SU.uMid.value.lerp(C(LK.zen), LK.zk * .5).lerp(SU.uHor.value, LK.zk * .3); if (LK.cover != null) SU.uCover.value = Math.min(.8, Math.max(WE.cover || 0, LK.cover)); S.fog.color.copy(SU.uHaze.value); S.fog.near = S.fog._n[0] * LK.fogN; S.fog.far = Math.max(S.fog._n[1] * LK.fogF, world.farRing ? 2600 : 0);
+        if (sun.castShadow) { if (sun.shadow.mapSize.x !== LK.shadow) { sun.shadow.mapSize.set(LK.shadow, LK.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } sun.shadow.intensity = LK.shI; } } }
     world.mood = MK; if (world.useSky) world.useSky(THEMES[id] && THEMES[id].sky); if (typeof window !== 'undefined' && window.GolfAudio && window.GolfAudio.scene) window.GolfAudio.scene(THEMES[id] && THEMES[id].amb); if (world.waterSky) { world.waterSky.h.copy(SU.uHor.value).lerp(SU.uMid.value, .35); world.waterSky.z.copy(SU.uZen.value); world.waterSky.c.value = SU.uCover.value; } };
   return world;
 }
@@ -180,7 +189,9 @@ export function buildHole(world, H, opts = {}) {
   const S = world.scene, T = world.preset, desat = world.desat;
   if (world.holeG) { S.remove(world.holeG); world.holeG.traverse(o => { o.geometry && o.geometry.dispose(); }); }
   const G = new THREE.Group(); world.holeG = G; S.add(G); world.H = H;
-  const TK = themeKey(H), TG = THEMES[TK].ground || {}, grass = TG.grass || T.grass, fair = TG.fair || T.fair, gT = TG.greenT || T.greenT;
+  const TK = themeKey(H), TG = THEMES[TK].ground || {}, fair = TG.fair || T.fair, gT = TG.greenT || T.greenT;
+  // swing-art: Longwater's rough takes an autumn straw tone (the fairway and the green keep theirs, so the green still reads)
+  const grass = TG.grass || (courseOf(H) === 'scout' ? T.grass.map(c => '#' + mix(c, '#8E8A4A', .22).getHexString()) : T.grass);
   U.uRK.value = TG.rk != null ? TG.rk : 1;
   const COL = { rough: [grass[0], grass[1]], semi: [mix(grass[0], fair[0], .55), mix(grass[1], fair[1], .55)], fairway: [fair[0], fair[1]], tee: [mix(fair[0], '#ffffff', .06), fair[1]],
     fringe: [mix(gT[0], fair[0], .5), mix(gT[1], fair[1], .5)], green: [gT[0], gT[1]], fescue: [mix(grass[0], '#B9AE6A', .55), mix(grass[1], '#A89C5C', .55)],
@@ -427,11 +438,23 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
 // is never seen; colour runs from the course rough into the far palette with noise, then fades into the sky's horizon haze (aerial
 // perspective, its own fog) so the skyline meets the sky. A belt of instanced distant trees (one draw call) breaks up the middle distance.
 // Visual only: never sampled by the sim.
+// swing-art (golf-v3/art/COURSES.md): one look per course, on top of the hole's sky mood. el: the sun's height (degrees; the clear midday
+// was 47 for all three); sun/hs/hg: light, sky-fill and ground-bounce tints with their weights; si/hi/ex: sun, fill and exposure factors;
+// haze/hor: the fog and horizon tint (weight); fogN/fogF: fog distance factors; shadow: the shadow map size (a bigger texel is a softer
+// edge with the soft PCF filter) and its strength; vig: the vignette edge; zen: the sky's top colour (weight zk); cover: cloud cover. Longwater: a low, warm autumn afternoon with long soft shadows
+// in a golden haze. Saltmarsh: a high, cool, silver sea light, crisp but pale shadows and a sea mist far off. Heron Pines: a soft warm
+// late morning, the softest shadows, a warm haze in the pines. Visual only: the sim never reads it.
+export const COURSE_LOOK = {
+  scout: { el: 33, sun: '#FFC888', sk: .5, si: 1.02, hs: '#DED6C4', hk: .3, hg: '#6E5230', gk: .4, hi: .96, ex: .99, haze: '#ECD5B0', hk2: .6, hor: '#F4D6AA', hork: .5, zen: '#5A86BE', zk: .2, fogN: .75, fogF: .85, shadow: 1536, shI: .92, vig: 'rgba(60,32,8,.28)' },
+  saltmarsh: { el: 56, sun: '#E4EEFF', sk: .25, si: 1.04, hs: '#B4CCE4', hk: .25, hg: '#6E7458', gk: .1, hi: 1.04, ex: 1.03, haze: '#D0DCE4', hk2: .55, hor: '#DAE6EE', hork: .5, zen: '#8EAACA', zk: .45, cover: .62, fogN: .8, fogF: .8, shadow: 2048, shI: .68, vig: 'rgba(18,40,62,.26)' },
+  heron: { el: 41, sun: '#FFD49C', sk: .22, si: .97, hs: '#E6D6B8', hk: .2, hg: '#5E4636', gk: .15, hi: 1.02, ex: .99, haze: '#E6D3B4', hk2: .55, hor: '#EEDCC0', hork: .4, zen: '#2E62B4', zk: .35, cover: .22, fogN: .7, fogF: 1, shadow: 1024, shI: .8, vig: 'rgba(52,32,12,.28)' } };
+const courseOf = H => (H && H.spec && H.spec.course) || 'scout';
 const FARP = { saltmarsh: { amp: 16, freq: 1.6, cols: ['#B3AB7C', '#9E9868', '#8A8A5C', '#6F7A52'], trees: 'gorse', tn: 380, ridge: 0 },
   heath: { amp: 70, freq: 1, cols: ['#5E6A48', '#455A44', '#3C4E42', '#566656'], trees: 'pine', tn: 900, ridge: 1 },
-  lake: { amp: 85, freq: 1.1, cols: ['#5E7A42', '#6E7E44', '#8A7A40', '#4E6A40'], trees: 'broad', tn: 900, ridge: 0 } };
+  lake: { amp: 85, freq: 1.1, cols: ['#5E7A42', '#6E7E44', '#8A7A40', '#4E6A40'], trees: 'broad', tn: 900, ridge: 0 },
+  autumn: { amp: 85, freq: 1.1, cols: ['#7A7A40', '#8C6A38', '#5E7444', '#9A7E3E'], trees: 'broad', tn: 900, ridge: 0 } };   // swing-art: Longwater's wooded hills in autumn: ochre, russet and late green
 function farWorld(world, H, G, TK, B, COL) {
-  const FP = FARP[TK === 'saltmarsh' ? 'saltmarsh' : TK === 'heath' ? 'heath' : 'lake'], T = THEMES[TK], LOW = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
+  const FP = FARP[TK === 'saltmarsh' ? 'saltmarsh' : TK === 'heath' ? 'heath' : courseOf(H) === 'scout' && !THEMES[TK].ground ? 'autumn' : 'lake'], T = THEMES[TK], LOW = typeof window !== 'undefined' && !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
   const cx = (B[0] + B[1]) / 2, cy = (B[2] + B[3]) / 2, half = Math.max(B[1] - B[0], B[3] - B[2]) / 2, R0 = half + 520, R1 = 3200, NA = LOW ? 64 : 96, NR = 14;
   const CL = world.cliff, seaC = CL && (T.back === 'sea' || T.back === 'cliffs') ? Math.PI / 2 - CL.ang : null;
   const n1 = (x, y) => Math.sin(x * 1.7 + Math.sin(y * 1.3) * 1.5) * Math.sin(y * 1.1 - x * .6) * .5 + .5;

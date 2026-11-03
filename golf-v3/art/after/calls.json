@@ -1,0 +1,50 @@
+{
+ "lakeside-phone": {
+  "calls": 59,
+  "tris": 231568
+ },
+ "longwater-phone": {
+  "calls": 57,
+  "tris": 284010.6666666667
+ },
+ "sm2-phone": {
+  "calls": 41,
+  "tris": 118167.66666666667
+ },
+ "sm4-phone": {
+  "calls": 42,
+  "tris": 152879.66666666666
+ },
+ "hp2-phone": {
+  "calls": 58,
+  "tris": 182548.66666666666
+ },
+ "hp9-phone": {
+  "calls": 57,
+  "tris": 249203.66666666666
+ },
+ "lakeside-desktop": {
+  "calls": 59,
+  "tris": 232582
+ },
+ "longwater-desktop": {
+  "calls": 56,
+  "tris": 284010.6666666667
+ },
+ "sm2-desktop": {
+  "calls": 41,
+  "tris": 119181.66666666667
+ },
+ "sm4-desktop": {
+  "calls": 42,
+  "tris": 153255.66666666666
+ },
+ "hp2-desktop": {
+  "calls": 58,
+  "tris": 182676.66666666666
+ },
+ "hp9-desktop": {
+  "calls": 56,
+  "tris": 249203.66666666666
+ }
+}
