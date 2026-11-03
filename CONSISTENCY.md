@@ -46,6 +46,13 @@ One word for one thing, one layout for one surface. A game keeps its sport: its 
 - Send feedback: one row in both games, "Copied. Paste it into your message." for Copy details online and in a static build.
 - The copy scan (strings and page text in the core, both games, the hub and the privacy page) finds no em or en dashes and no emojis. The Sixes tutorial uses text stars (★) and check marks, which are not emoji. "C'mon!" is a cast shout, not an instruction.
 
+## Scout Swing (2026-11-03)
+
+- **Pause:** Swing built its own copy of the core sheet ("Restart" or "Re-tee", Settings, "Leave the course", no How to play). It now uses the core `pause()`. The core pause takes one action of the game's own (`o.extra`): a quiet button under Resume, which is "Restart" in a round and "Re-tee" on the range. Swing also gets How to play on the pause, and "Leave" with the core two-tap guard.
+- **How to play:** Swing had its own header and four small cards (Aim, Swing, Wedge, Putt). It now uses the core `howto()` screen with the Touch and Desktop choice and six cards in the core drawing style: Aim, Swing (with wedges), Strike pad, Tempo, Putt and Green read. Swing plays the same way with a thumb or a mouse; only the words change.
+- **Phone screens** (32 screens at 375x667 and 390x844, `tools/screen_audit.mjs --game swing`): before, 76 findings. The 27 range hole buttons were 32 px wide, the m and yd units 32 px, the quiet par cells 4.4:1, and on a fast round end the last hole's card turned on under the result card, with the play HUD still under it (both reachable by the keyboard). After: 0 findings. Hole buttons wrap, five or six to a row; segmented tabs are at least 44 px wide (core); the quiet par colour is #A0938F; the round-end card hides the old card and the HUD.
+- **Copy:** the Swing strings and page text have no em or en dashes, no emojis and no exclamation marks. The HUD re-tee button uses the core icon instead of a text arrow.
+
 ## Tests
 
 - `node core/consistency-test.js` (in `npm test`): the core exports the shared parts, both games call them, the Sixes bundle carries them, no game builds its own copy, the old words are gone, and the copy rules hold.

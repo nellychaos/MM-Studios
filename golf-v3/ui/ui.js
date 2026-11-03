@@ -113,14 +113,27 @@ const FILL = {
       if (k === 'lowfx') { ls.setItem('ss.lowfx', on ? '1' : '0'); FILL.you(); } });
     const bg = body.querySelector('[data-bag]'); if (bg) bg.onclick = () => openBag(ret || 'you');
     body.querySelector('[data-tut]').onclick = () => { ls.removeItem('ss.tut'); UI.toast('The tutorial plays next round'); FILL.you(); }; },
-  how() { const m = mount('howMount'); m.append(UI.appbar({ title: 'How to play', onBack: () => { ret = ret === 'you' ? null : ret; if (ret) goBack(); else show('you'); } }));
-    const d = (p) => `<svg viewBox="0 0 96 64" fill="none" stroke="#F2EBE8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-    m.append(UI.el(UI.howCards([
-      { svg: d('<ellipse cx="62" cy="22" rx="16" ry="6" stroke="#FF5408"/><circle cx="62" cy="22" r="2" fill="#FF5408"/><path d="M24 56 L60 24" stroke-dasharray="3 5"/><circle cx="24" cy="56" r="4"/>'), title: 'Aim', text: 'Tap where it should land' },
-      { svg: d('<path d="M48 10v40" stroke="#C2BAB8"/><path d="M40 18l8-8 8 8M40 42l8 8 8-8" stroke="#FF5408"/><circle cx="48" cy="58" r="3"/>'), title: 'Swing', text: 'Drag down, then up' },
-      { svg: d('<path d="M48 54V16" stroke="#FF5408"/><path d="M40 24l8-8 8 8" stroke="#FF5408"/><circle cx="48" cy="58" r="3"/><ellipse cx="48" cy="10" rx="10" ry="3" stroke="#C2BAB8"/>'), title: 'Wedge', text: 'Flick up. Ring shows carry' },
-      { svg: d('<circle cx="20" cy="40" r="2" fill="#C2BAB8"/><circle cx="34" cy="44" r="2" fill="#C2BAB8"/><circle cx="50" cy="47" r="2" fill="#C2BAB8"/><circle cx="66" cy="48" r="2" fill="#C2BAB8"/><ellipse cx="80" cy="48" rx="6" ry="2.5" stroke="#FF5408"/><path d="M24 28h40" stroke="#FF5408"/><path d="M56 22l8 6-8 6" stroke="#FF5408"/>'), title: 'Putt', text: 'Push up. Dots run downhill' }]))); },
+  // How to play: the core screen (core/GAME-CONTRACT.md), the same header and Touch or Desktop choice as Smash and Sixes. Swing plays the
+  // same way with a thumb or a mouse; only the words change
+  how() { const m = mount('howMount'), mode = HOWMODE || (matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys');
+    UI.howto(m, { mode, onMode: v => { HOWMODE = v; }, onBack: () => { ret = ret === 'you' ? null : ret; if (ret) goBack(); else show('you'); },
+      cards: md => { const t = md === 'touch', drag = t ? 'Drag your thumb' : 'Drag the mouse', tap = t ? 'Tap' : 'Click';
+        return [{ svg: HOW.aim, title: 'Aim', text: `${tap} the course where the ball should land.` },
+          { svg: HOW.swing, title: 'Swing', text: `${drag} down to take it back: longer is harder. Then sweep up through the ball. Wedges: flick up, with no backswing.` },
+          { svg: HOW.pad, title: 'Strike pad', text: `${tap} the ball icon, bottom left. Under the ball: high, with backspin. On top: a low punch. To one side: a draw or a fade.` },
+          { svg: HOW.tempo, title: 'Tempo', text: 'A smooth swing that speeds up through the ball strikes it flush. A slow or wobbly swing mishits. Curve the swipe to draw or fade.' },
+          { svg: HOW.putt, title: 'Putt', text: `${t ? 'Push' : 'Drag'} forward from the ball. The speed is the pace. There is no aim line.` },
+          { svg: HOW.read, title: 'Green read', text: 'White arrows run downhill; a longer arrow is steeper. Gold arrows show the grain. The light band runs faster on a steeper slope.' }]; } }); },
   pause() {} };
+// the How to play drawings, on the same 140 x 92 grid and in the same strokes as the Smash and Sixes cards
+let HOWMODE = null;
+const HOW = {
+  aim: '<svg viewBox="0 0 140 92" aria-hidden="true"><ellipse class="mms-draw mms-draw--hot" cx="96" cy="26" rx="22" ry="8"/><circle cx="96" cy="26" r="3" fill="#FF5408"/><path class="mms-draw mms-draw--mid mms-draw--dash" d="M34 80L92 30"/><circle class="mms-draw" cx="34" cy="80" r="5"/></svg>',
+  swing: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M70 12v58"/><path class="mms-draw mms-draw--hot" d="M58 24l12-12 12 12M58 58l12 12 12-12"/><circle class="mms-draw" cx="70" cy="84" r="4"/><text class="mms-draw-t" x="88" y="22">Through</text><text class="mms-draw-t" x="88" y="72">Back</text></svg>',
+  pad: '<svg viewBox="0 0 140 92" aria-hidden="true"><circle class="mms-draw mms-draw--mid" cx="70" cy="46" r="28"/><circle cx="70" cy="64" r="5" fill="#FF5408"/><circle cx="70" cy="28" r="3" fill="#C2BAB8"/><circle cx="48" cy="46" r="3" fill="#C2BAB8"/><circle cx="92" cy="46" r="3" fill="#C2BAB8"/><text class="mms-draw-t" x="70" y="91" text-anchor="middle">Under: high</text><text class="mms-draw-t" x="70" y="9" text-anchor="middle">On top: low</text></svg>',
+  tempo: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M16 70H124"/><circle cx="24" cy="62" r="2.5" fill="#C2BAB8"/><circle cx="40" cy="58" r="2.5" fill="#C2BAB8"/><circle cx="60" cy="50" r="3" fill="#C2BAB8"/><circle cx="86" cy="38" r="3.5" fill="#FF5408"/><circle cx="118" cy="20" r="4" fill="#FF5408"/><text class="mms-draw-t" x="16" y="88">Slow</text><text class="mms-draw-t" x="94" y="88">Fast</text></svg>',
+  putt: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--hot" d="M70 78V30"/><path class="mms-draw mms-draw--hot" d="M60 40l10-10 10 10"/><circle class="mms-draw" cx="70" cy="84" r="4"/><ellipse class="mms-draw mms-draw--mid" cx="70" cy="14" rx="12" ry="4"/></svg>',
+  read: '<svg viewBox="0 0 140 92" aria-hidden="true"><path class="mms-draw mms-draw--dim" d="M14 30Q70 18 126 30M14 50Q70 38 126 50M14 70Q70 58 126 70"/><path class="mms-draw" d="M40 22v22M34 38l6 6 6-6M96 22v30M90 46l6 6 6-6"/><path class="mms-draw mms-draw--hot" d="M58 74h24M76 68l6 6-6 6"/></svg>' };
 // v5d: Range rotates through a hole's named pins (front, middle, back, tucked) each time it is opened
 function pinNext(id) { const K = (window.GolfHoles && GolfHoles.PIN_KEYS) || []; if (!K.length) return id; const k = 'ss.pin.' + id; let n = 0; try { n = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, n); } catch (e) {} return id + '@' + K[n % K.length]; }
 // the bag (a row in Practice and You, core/GAME-CONTRACT.md): its screen, with Back to where it opened
@@ -133,20 +146,17 @@ async function daily() { hide(); const ch = conn && conn.social ? conn.social.ac
 function round(md, holes, ch) { lastRound = [md, holes]; hide(); A.startRound(md, ch || null, holes); tut.start(md);
   if (TM) TM.playStart(md === 'course' ? 'free play' : md === 'practice' ? 'range' : md, { holes: holes ? holes.length : md === 'weekend' ? 9 : 3, challenge: !!ch,
     progress: () => ({ hole: G.hi + 1, strokes: (G.res || []).reduce((a, r) => a + r, 0) }) }); }
-// the core pause sheet: where and the score, Resume (orange), Restart and Settings, then Leave (a second tap in a ranked daily)
+// the core pause sheet (core/GAME-CONTRACT.md, the same as Smash and Sixes): where and the score, Resume (orange), then Swing's own
+// action (Restart, or Re-tee on the range), Settings and How to play, then Leave (a second tap in a ranked daily)
 function pause() { if (!G.R || pSheet) return; const h = A.H(), md = G.R.mode, where = md === 'practice' ? 'Range' : md === 'daily' ? (G.ranked ? 'Ranked' : 'Daily') : (COURSES.find(c => c.id === h.spec.course) || {}).name || 'Round';
   const strokes = G.res.reduce((a, r) => a + r, 0), score = md === 'practice' ? h.name : `Hole ${G.hi + 1}${DOT}${strokes === 0 ? 'E' : strokes > 0 ? '+' + strokes : strokes}`;
   AU.music(false);
-  pSheet = UI.sheet({ title: 'Paused', onClose: v => { pSheet = null; if (v !== 'nav' && v !== 'quit') resume(); }, body: (b, close) => {
-    b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(where)}${DOT}${esc(score)}</p><button class="mms-cta" data-resume>${UI.icon('play')}Resume</button>
-      <div class="mms-duo">${UI.qb(md === 'practice' ? 'Re-tee' : 'Restart', 'again', 'data-restart' + (G.fly || G.mode === 'card' ? ' disabled' : ''))}${UI.qb('Settings', 'gear', 'data-set')}</div>
-      ${UI.qb('Leave the course', '', 'data-quit', 'mms-qb--ghost')}<p class="mms-hint" data-note style="text-align:center" hidden></p>`;
-    b.querySelector('[data-resume]').onclick = () => close('resume');
-    b.querySelector('[data-restart]').onclick = () => { close('nav'); if (md === 'practice') A.retee(); else { const L = lastRound || [md, md === 'course' ? G.R.holes : null]; round(L[0], L[1]); } };
-    b.querySelector('[data-set]').onclick = () => { close('nav'); ret = 'pause'; show('you'); };
-    const q = b.querySelector('[data-quit]');
-    q.onclick = () => { if (G.ranked && q.dataset.sure !== '1') { q.dataset.sure = '1'; q.textContent = 'Tap again to leave'; q.classList.remove('mms-qb--ghost'); q.classList.add('mms-qb--danger'); const n = b.querySelector('[data-note]'); n.hidden = false; n.textContent = 'Your ranked round counts as it stands.'; return; }
-      close('quit'); if (TM) TM.playQuit('menu'); A.toMenu(); }; } }); }
+  pSheet = UI.pause({ where: `${where}${DOT}${score}`, ranked: !!G.ranked, standing: score,
+    onClose: v => { pSheet = null; if (v !== 'nav' && v !== 'quit') resume(); },
+    extra: { label: md === 'practice' ? 'Re-tee' : 'Restart', icon: 'again', disabled: !!(G.fly || G.mode === 'card'),
+      onClick: () => { if (md === 'practice') A.retee(); else { const L = lastRound || [md, md === 'course' ? G.R.holes : null]; round(L[0], L[1]); } } },
+    onSettings: () => { ret = 'pause'; show('you'); }, onHelp: () => { ret = 'pause'; show('how'); },
+    onLeave: () => { if (TM) TM.playQuit('menu'); A.toMenu(); } }); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function resume() { const s = AU.settings(); if (G.R) AU.music(s.music !== false); }
 // a small set "model": an iron head, a wood head and the shaft in the set's colours
@@ -158,7 +168,7 @@ function model(L) { const i = L.iron, w = L.wood;
 
 // ---------- HUD extras: pause, practice re-tee, set badge ----------
 { const p = el('button', 'ghost', '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>'); p.id = 'bPause'; p.setAttribute('aria-label', 'Pause'); p.onclick = () => pause(); p.addEventListener('pointerdown', e => e.stopPropagation()); $('hud').append(p);
-  const r = el('button', 'ghost', '↺'); r.id = 'bRetee'; r.setAttribute('aria-label', 'Re-tee'); r.onclick = () => A.retee(); r.addEventListener('pointerdown', e => e.stopPropagation()); document.body.append(r);
+  const r = el('button', 'ghost', UI.icon('again')); r.id = 'bRetee'; r.setAttribute('aria-label', 'Re-tee'); r.onclick = () => A.retee(); r.addEventListener('pointerdown', e => e.stopPropagation()); document.body.append(r);
   const bd = el('i', '', ''); bd.id = 'cSet'; $('club').querySelector('.c').prepend(bd); }
 function hudTick() { const S = SIM.SETS[G.set] || SIM.SETS.starter, bd = $('cSet'); if (bd.dataset.k !== G.set) { bd.dataset.k = G.set; bd.textContent = S.name; bd.style.color = RAR[S.rarity]; }
   document.body.classList.toggle('practice', !!(G.R && G.R.mode === 'practice')); requestAnimationFrame(hudTick); }
