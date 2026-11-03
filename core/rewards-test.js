@@ -44,7 +44,7 @@ const near = (a, b, e) => Math.abs(a - b) <= e;
     `${mapped.length} kit, colour and celebration items map to a real locker unlock of their game`);
   ok(mapped.filter(x => x.game === 'smash').every(x => { const f = smU(x.unlock).from || {}; return !f.start && !f.titles && !f.ach && !/^ev_/.test(x.unlock); }) && mapped.every(x => !/^ev_|title/.test(x.unlock)),
     'prestige stays out of the bags: no start item, no tour title, no event prize, no achievement reward');
-  const bad = /[–—]|loot|pack opening|gambl|\bbet\b|jackpot|odds-on|spin to win/i;
+  const bad = /[\u2013\u2014]|loot|pack opening|gambl|\bbet\b|jackpot|odds-on|spin to win/i;
   ok(RW.POOL.every(x => !bad.test(x.name)) && Object.values(RW.BAG_NAMES).every(n => /kit bag/i.test(n) && !bad.test(n)), 'the copy: "kit bag", no dashes, no loot box and no bookmaker words');
 
   // ---- layer 2: the roll ----
