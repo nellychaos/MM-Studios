@@ -53,6 +53,13 @@ One word for one thing, one layout for one surface. A game keeps its sport: its 
 - **Phone screens** (32 screens at 375x667 and 390x844, `tools/screen_audit.mjs --game swing`): before, 76 findings. The 27 range hole buttons were 32 px wide, the m and yd units 32 px, the quiet par cells 4.4:1, and on a fast round end the last hole's card turned on under the result card, with the play HUD still under it (both reachable by the keyboard). After: 0 findings. Hole buttons wrap, five or six to a row; segmented tabs are at least 44 px wide (core); the quiet par colour is #A0938F; the round-end card hides the old card and the HUD.
 - **Copy:** the Swing strings and page text have no em or en dashes, no emojis and no exclamation marks. The HUD re-tee button uses the core icon instead of a text arrow.
 
+## Assist levels and one board (2026-11-03, docs/systems-design.md 1.1 and 1.2)
+
+- **Levels:** Beginner, Amateur, Pro, Elite in Smash and Sixes (was Coach, Hints, Light, Off): the daily card, the settings row and picker, the result meta ("Amateur level"), the Smash share text and match log, the tour stars ("Win at Pro or Elite"), the Sixes series hint and two achievements ("at Elite"). The records keep their stored helper ids; `games.js` maps them for display (`levelName`), so no ranked record or replay changes. The word "Helper" is now "Level" (`WORDS.helper`).
+- **Boards:** the division tabs ("Pro board", "Assisted board") are now two chips on one board: Everyone (chosen first) and Pro and Elite. Every row has a level badge. The API takes `division=all` for Everyone and adds `level` and `chips` to a board; with no division it keeps the old default, so the hub and live clients do not change.
+- **Swing:** no levels yet (the difficulty session adds them). The badge and the chips work for any game with divisions, and the level map takes the new ids Swing will store.
+- **Tests:** `api/levels-test.js` (in `npm test`), `core/consistency-test.js`, and the board chips in `tools/consistency_ui.test.mjs`.
+
 ## Tests
 
 - `node core/consistency-test.js` (in `npm test`): the core exports the shared parts, both games call them, the Sixes bundle carries them, no game builds its own copy, the old words are gone, and the copy rules hold.

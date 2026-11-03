@@ -116,7 +116,7 @@
     { id: 'teachers_pet', name: 'Teacher’s pet', text: 'Earn all 24 stars in one tour season.', on: 'stop', test: (c, P) => P.seasonStars(c.season) >= STOPS.length * 3 },
     { id: 'whisperer', name: 'Machine whisperer', text: 'Three stars on every drill.', on: 'drill', test: c => c.drillMax > 0 && c.drillStars >= c.drillMax },
     { id: 'habit', name: 'Creature of habit', text: 'Play the daily 7 days in a row.', on: ['title', 'daily'], secret: true, test: c => c.streak >= 7 },
-    { id: 'no_stab', name: 'No stabilisers', text: 'Win a match with the helper Off.', on: 'match', secret: true, test: c => c.won && c.helper === 'elite' },
+    { id: 'no_stab', name: 'No stabilisers', text: 'Win a match at Elite.', on: 'match', secret: true, test: c => c.won && c.helper === 'elite' },
     { id: 'ev_first', name: 'Guest appearance', text: 'Win a weekly event.', on: 'event', test: c => !!c.won },
     { id: 'ev_four', name: 'Season ticket', text: 'Win four different weekly events.', on: 'event', test: (c, P) => P.count('evwon') >= 4 }
   ];

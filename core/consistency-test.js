@@ -19,7 +19,7 @@ for (const [part, mark] of [['resultCard', 'data-core="result"'], ['pause', "dat
 // ---- the words: one word for one thing ----
 const W = (() => { const m = UI.match(/const WORDS = (\{[\s\S]*?\});/); return m ? Function(`return ${m[1]}`)() : {}; })();
 const WANT = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings', howto: 'How to play',
-  paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback', helper: 'Helper' };
+  paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback', helper: 'Level' };
 for (const [k, v] of Object.entries(WANT)) ok(W[k] === v, `WORDS.${k} is "${v}" (${JSON.stringify(W[k])})`);
 
 // ---- both games use the core parts for the shared surfaces ----
@@ -50,7 +50,13 @@ ok(/o\.status/.test(UI) && /data-status/.test(UI), 'the core result card has the
 const OLD = ['How to bat', 'Leave the court', 'Walk back to the pavilion', 'Pad up again', 'Go again', "cta: 'Bat'", '>Bat</button>', '} helper`', 'Copied. Paste it into your feedback.', '>Again<', 'Board</button>'];
 for (const w of OLD) ok(!SMASH.includes(w) && !SIXES.includes(w) && !UI.includes(w), `no game says "${w}" for a shared thing`);
 // Smash adds ", first daily" when a new player's daily played at Coach because the guided match was not done (game.js firstDaily, Nelson 2026-10-30)
-ok(/metaRight: `\$\{UI\.WORDS\.helper\} \$\{r\.helper\}(\$\{r\.firstDaily \? ', first daily' : ''\})?`/.test(SMASH) && /metaRight: `\$\{MUI\.WORDS\.helper\} \$\{state\.helper\}`/.test(SIXES), 'the daily result meta reads "Helper <level>" in both games (Smash: and ", first daily" for a first daily)');
+ok(/metaRight: `\$\{UI\.levelText\(r\.helper\)\}(\$\{r\.firstDaily \? ', first daily' : ''\})?`/.test(SMASH) && /metaRight: MUI\.levelText\(state\.helper\)/.test(SIXES), 'the daily result meta reads "<level> level" in both games (Smash: and ", first daily" for a first daily)');
+// the assist levels (docs/systems-design.md 1.1 and 1.2): Beginner, Amateur, Pro, Elite on every screen, one board with two chips
+const Games = require('./games.js');
+ok(['Coach', 'Hints', 'Light', 'Off'].map(Games.levelName).join() === 'Beginner,Amateur,Pro,Elite' && ['beginner', 'amateur', 'pro', 'elite'].map(Games.levelName).join() === 'Beginner,Amateur,Pro,Elite', 'the stored helper ids (and the new ids) show as Beginner, Amateur, Pro, Elite');
+ok(Games.BOARD_CHIPS.map(c => c.label).join() === 'Everyone,Pro and Elite' && /aria-label="Who to rank"/.test(UI) && !/d\.label \+ ' board'/.test(UI), 'the core board has the chips Everyone and Pro and Elite, not the division tabs');
+ok(/levelBadge\(r\.level\)/.test(UI), 'each board row shows its level badge');
+for (const [n, src] of [['Smash', SMASH], ['Sixes', SIXES]]) ok(!/'Coach'\s*,\s*'Big|title: 'Helper'|>Helper<|Helper<br>|'Assisted board'|'Pro board'|Light or Off|helper Off/.test(src), `${n} shows no old level or board names`);
 
 // ---- copy rules on the menu copy (CLAUDE.md): no em or en dashes, no emojis, no exclamation marks, "MM Studios" ----
 const strings = src => { const out = []; const re = /(['"`])((?:\\.|(?!\1)[^\\\n])*?)\1/g; let m; while ((m = re.exec(src))) out.push(m[2]); return out; };

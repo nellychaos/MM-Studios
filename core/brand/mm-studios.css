@@ -154,6 +154,9 @@ button.mms-chip::after { content: ''; position: absolute; inset: -6px -2px; } /*
 .mms-board__row { display: grid; grid-template-columns: 44px 1fr auto; gap: var(--mms-s2); align-items: center; padding: 10px var(--mms-s4); border-bottom: 1px solid var(--mms-paper-line); }
 .mms-board__row:last-child { border-bottom: 0; }
 .mms-board__rank { font: 800 17px/1 var(--mms-font-ui); text-align: right; color: var(--mms-paper-ink-2); }
+/* the level badge on a board row (docs/systems-design.md 1.2): quiet, never orange (orange marks the one action and Scout) */
+.mms-board__name .mms-lvl { display: table; margin-top: 3px; }
+.mms-lvl { display: inline-block; margin-right: 6px; padding: 1px 6px; border: 1px solid var(--mms-paper-line); border-radius: var(--mms-pill); font: 600 10px/1.4 var(--mms-font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--mms-paper-ink-2); vertical-align: 1px; }
 .mms-board__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mms-board__sum { font-size: 13px; color: var(--mms-paper-ink-2); text-align: right; white-space: nowrap; }
 .mms-verified { display: inline-flex; vertical-align: -3px; color: var(--mms-good); } .mms-verified .mms-icon { width: 15px; height: 15px; stroke-width: 3; }

@@ -177,17 +177,19 @@ async function board(p, game, o) {
   const params = [g.id, day, division], filter = await scopeFilter(p, o, params), open = o.scope === 'open', top = open ? CLUB_TOP : BOARD_TOP;
   // an open club board counts verified results only: the replay check matched (CLUBS.md)
   const counts = open ? `('verified')` : `('submitted','verified','abandoned')`;
-  const rows = await db.query(`select a.player_id, a.rank_key, a.summary, a.status, a.offline, pl.handle, pl.friend_code,
+  // division 'all' is the Everyone chip (docs/systems-design.md 1.2): one list across the levels; each row carries its level for the badge
+  const rows = await db.query(`select a.player_id, a.rank_key, a.summary, a.status, a.offline, a.record->>'helper' as helper, pl.handle, pl.friend_code,
       rank() over (order by a.rank_key desc)::int as rank, (rank() over (order by a.rank_key asc) - 1)::int as below, count(*) over ()::int as total
     from attempts a join players pl on pl.id = a.player_id
-    where a.game = $1 and a.day = $2 and a.division = $3 and a.status in ${counts}${filter}
+    where a.game = $1 and a.day = $2 and ($3::text = 'all' or a.division = $3::text) and a.status in ${counts}${filter}
     order by a.rank_key desc, a.submitted_at asc`, params);
-  const out = r => ({ rank: r.rank, name: name(r), summary: r.summary, verified: r.status === 'verified', me: !!p && r.player_id === p.id, percentile: r.total > 1 ? Math.round(100 * r.below / (r.total - 1)) : 100 });
+  const out = r => ({ rank: r.rank, name: name(r), summary: r.summary, verified: r.status === 'verified', me: !!p && r.player_id === p.id, percentile: r.total > 1 ? Math.round(100 * r.below / (r.total - 1)) : 100,
+    ...(Games.levelOf(r.helper) ? { level: Games.levelName(r.helper) } : {}) });
   const meIdx = p ? rows.findIndex(r => r.player_id === p.id) : -1;
   const near = meIdx >= top ? rows.slice(Math.max(top, meIdx - 3), meIdx + 4).map(out) : [];
   const members = open ? (await db.one('select count(*)::int as n from club_picks where slug = $1', [openClub(o.club).slug])).n : undefined;
   return { game: g.id, day, no: Core.daily(g.id).pick(day).no, scope: o.scope || 'today', club: o.club || null, division: division || null,
-    divisions: g.divisions ? g.divisions.map(d => ({ id: d.id, label: d.label })) : null, total: rows.length, rows: rows.slice(0, top).map(out), near, me: meIdx >= 0 ? out(rows[meIdx]) : null,
+    divisions: g.divisions ? g.divisions.map(d => ({ id: d.id, label: d.label })) : null, chips: g.divisions ? Games.BOARD_CHIPS : null, total: rows.length, rows: rows.slice(0, top).map(out), near, me: meIdx >= 0 ? out(rows[meIdx]) : null,
     ...(open ? { name: openClub(o.club).name, members } : {}) };
 }
 // today in each of the player's open clubs, for the "Your clubs" rows under the global board: the top three, your row, the counts
