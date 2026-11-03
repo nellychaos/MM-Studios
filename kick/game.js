@@ -113,14 +113,14 @@ function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T,
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 // ---- camera: high behind the ball, looking up the pitch at the players who matter for this touch ----
-function frameCam(snap) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 10 : 12)) && p[1] > b[1] - 6;
+function frameCam(snap, ex) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 10 : 12)) && p[1] > b[1] - 6;
   const dd = p => Math.hypot(p[0] - b[0], p[1] - b[1]), kn = (arr, k) => arr.filter(p => p && dd(p) > .5 && dd(p) < (CT.far || 30) && p[1] > b[1] - 6).sort((p, q) => dd(p) - dd(q)).slice(0, k);
   /* frame the ball, its nearest options and markers, and any run within the near radius; pull back only when those demand it (a long switch) */
-  const pts = [b, ...kn(S.A, CT.ka || (tall ? 2 : 3)), ...kn(S.D, CT.kd || 1), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
-  const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), CT.lb || (tall ? .6 : .3));
+  const pts = ex ? [b, ...ex] : [b, ...kn(S.A, CT.ka || (tall ? 2 : 3)), ...kn(S.D, CT.kd || 1), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (!ex && b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
+  const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), ex ? .35 : CT.lb || (tall ? .6 : .3));
   const ang = CT.ang || (tall ? .5 : .58), dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 8 : 7), pos = new THREE.Vector3();
   const put = () => { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); };
-  for (; d < (CT.dmax || (tall ? 18 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82; })) break; }
+  for (; d < (ex ? 95 : CT.dmax || (tall ? 18 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return (ex ? Math.abs(v.x) < .72 && v.y > -.35 && v.y < .7 : Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82); })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); }
   lod(); sun.position.set(c.x - 30, 45, c.z - 20); sun.target.position.copy(c); plantGrass(b[0], b[1] + 8); }
 // ---- a moment ----
@@ -154,9 +154,11 @@ const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; try {
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);
 addEventListener('blur', () => { if (D.on) { D.on = false; clearInk(); ST.phase = 'live'; } });
 // ---- a touch played: the rules decide, the view plays it back at real speed ----
+/* the points a flight or review must keep in view: where the ball went, the chosen option and the best one (their tags sit above them) */
+function keyPts(d) { const P = []; const o = id => d.opts.find(q => q.id === id); for (const q of [o(d.chosen), o(d.best)]) if (q && q.target) P.push(q.target); if (d.path && d.path.length) { const e = d.path[d.path.length - 1]; P.push([e[0], e.length > 2 ? e[2] : e[1]]); } return P; }
 function submit(line) { const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true }), d = res.dec[res.dec.length - 1]; if (!d) return;
   ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; const ts = d.t + d.w;
-  ST.anim = { t0: performance.now(), ts, dur: d.out === 'closed' || d.out === 'time' ? 0 : d.dur || 0, path: d.path, d };
+  ST.anim = { t0: performance.now(), ts, dur: d.out === 'closed' || d.out === 'time' ? 0 : d.dur || 0, path: d.path, d }; frameCam(false, keyPts(d));
   if (d.strike) show(d.strike.name, Math.round(d.strike.v * 3.6) + ' km/h', 1000); }
 function tick(now, dt) { const A = ST.anim; if (!A) return; const k = Math.min(A.dur, (now - A.t0) / 1000); let over = null;
   if (A.path) { const n = Math.max(0, Math.min(A.path.length - 1, Math.floor(k * 120))), p = A.path[n]; over = p; if (n !== A.tn) { A.tn = n; setTrail(A.path, n); } }
@@ -169,11 +171,12 @@ const lanes = new THREE.Group(); scene.add(lanes); const tags = [];
 function clearLanes() { for (const m of lanes.children) m.geometry.dispose(); lanes.clear(); tags.length = 0; $('tags').innerHTML = ''; }
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const pct = v => String(Math.max(0, Math.min(100, Math.round(v * 100))));
-function review() { const d = ST.d; ST.phase = 'review'; clearLanes(); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
+function review() { const d = ST.d; ST.phase = 'review'; clearLanes(); frameCam(false, keyPts(d)); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
   const shown = d.opts.slice().sort((a, b) => b.value - a.value).slice(0, 6); if (d.chosen && !shown.some(o => o.id === d.chosen)) shown.push(d.opts.find(o => o.id === d.chosen));
   for (const o of shown) { if (!o) continue; const r = o.value / best, me = o.id === d.chosen, tgt = o.kind === 'shot' ? [o.target[0], -.2] : o.target;
     const col = me ? '#E8622C' : new THREE.Color('#6f7b85').lerp(new THREE.Color('#f4eee6'), r).getStyle(), m = new THREE.Mesh(ribbon([from, tgt], me ? .2 : .07 + .12 * r, .03), flat(col, me ? .95 : .35 + .5 * r)); m.renderOrder = me ? 7 : 6; lanes.add(m);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(me ? .45 : .32, 24), flat(col, .9)); dot.rotation.x = -Math.PI / 2; dot.position.set(tgt[0], .035, tgt[1]); dot.renderOrder = 7; lanes.add(dot);
+    if ((innerHeight > innerWidth || d.opts.length > 5) && !me && o.id !== d.best && o.value < .6 * best) continue; /* a tidy review: the ball played, the best and the close calls */
     const t = document.createElement('div'); t.className = 'tag' + (me ? ' me' : '') + (o.id === d.best ? ' top' : ''); t.innerHTML = `${o.label}${o.offside ? ', offside' : ''}<b>${pct(o.p)}<i> chance</i></b>`; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); }
   const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : RU.WORD[d.out] || '';
   const bestO = d.opts.find(o => o.id === d.best), note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.chosen === d.best ? 'The best ball on.' : bestO ? (d.dec >= 70 ? `Good ball. ${cap(bestO.label)} was slightly better.` : d.dec >= 40 ? `Fair ball. ${cap(bestO.label)} was better, ${pct(bestO.p)} in 100.` : `The best ball on was ${bestO.label}, ${pct(bestO.p)} in 100.`) : '';
@@ -211,11 +214,11 @@ window.__kick = { frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, fre
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });
 const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoop(now => { const dt = Math.min(.05, (now - last) / 1000); last = now; WIND.t += dt;
   if (WIND.u) { WIND.u.value = WIND.t; const w = WIND.vec || [0, 0]; WIND.w.value.set(w[0] * .15, w[1] * .15); } mistMat.uniforms.uT.value = WIND.t;
-  if (CAM.to) { cam.position.lerp(CAM.to.pos, .07); CAM.look.lerp(CAM.to.tgt, .07); if (cam.position.distanceTo(CAM.to.pos) < .03 && CAM.look.distanceTo(CAM.to.tgt) < .03) { cam.position.copy(CAM.to.pos); CAM.look.copy(CAM.to.tgt); } cam.lookAt(CAM.look); }
+  if (CAM.to) { const ke = 1 - Math.exp(-Math.min(dt, .1) * 5); cam.position.lerp(CAM.to.pos, ke); CAM.look.lerp(CAM.to.tgt, ke); if (cam.position.distanceTo(CAM.to.pos) < .03 && CAM.look.distanceTo(CAM.to.tgt) < .03) { cam.position.copy(CAM.to.pos); CAM.look.copy(CAM.to.tgt); } cam.lookAt(CAM.look); }
   CAM.still = !CAM.to || (cam.position.equals(CAM.to.pos) && CAM.look.equals(CAM.to.tgt));
   live(dt); for (const p of [ST.keeper, ...ST.att, ...ST.def]) if (p) p.mx.update(dt); tick(now, dt);
   ring.visible = ST.phase === 'live' || ST.phase === 'draw'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
   if (ST.phase === 'live' && ST.closeAt != null) { const left = ST.closeAt - ST.T0 - ST.clock; $('press').style.width = Math.max(0, Math.min(100, left / 4 * 100)) + '%'; $('pressW').style.opacity = 1; } else $('pressW').style.opacity = 0;
-  for (const t of tags) { pv.copy(t.p).project(cam); t.el.style.transform = `translate(${(pv.x * .5 + .5) * innerWidth}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-130%)`; }
+  for (const t of tags) { pv.copy(t.p).project(cam); const hw = (t.w = t.w || t.el.offsetWidth || 120) / 2 + 6; t.el.style.transform = `translate(${Math.max(hw, Math.min(innerWidth - hw, (pv.x * .5 + .5) * innerWidth))}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-130%)`; }
   R3.render(scene, cam); });
 resize();
