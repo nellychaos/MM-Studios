@@ -225,7 +225,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
     ok(left.p === 0 && left.j === 0, 'delete my player removes the club picks and the join log'); }
 
   // ---- the week and the player's overview ----
-  const wk = await A.social.week({ game: 'all' }); ok(wk.rows[0].name === 'Ace_Rabbit' && wk.rows[0].points > 100 && wk.rows[0].points <= 200 && wk.max === M.Games.list().length * 700, `MM Studios week: ${wk.rows.map(r => `${r.name} ${r.points}`).join(', ')} (max ${wk.max})`);
+  const wk = await A.social.week({ game: 'all' }); ok(wk.rows[0].name === 'Ace_Rabbit' && wk.rows[0].points > 100 && wk.rows[0].points <= 200 && wk.max === M.Games.list().length * 500 && wk.best === 5, `MM Studios week: ${wk.rows.map(r => `${r.name} ${r.points}`).join(', ')} (max ${wk.max})`);
   await db.query(`insert into attempts (game, day, player_id, status, rank_key, summary) values ('smash', $2, $1, 'submitted', 1, 'x'), ('sixes', $3, $1, 'submitted', 1, 'x')`, [pA.id, Y, M.prevKey(Y)]);
   const ov = await A.social.me();
   ok(ov.games.smash.streak === 2 && ov.games.sixes.streak === 1 && ov.studioStreak === 3, `streaks from the server: Smash ${ov.games.smash.streak}, Sixes ${ov.games.sixes.streak}, MM Studios ${ov.studioStreak}`);

@@ -3,7 +3,7 @@
 // Plain JS, no DOM, no dependencies. Browser global: window.MMStudios. Node: require('./mm-studios-core.js').
 // Needs core/games.js loaded first (browser) or next to it (Node).
 (function (root) {
-  const VERSION = '0.5.0';
+  const VERSION = '0.6.0';
   const Games = typeof module !== 'undefined' ? require('./games.js') : root.MMStudiosGames;
 
   // ---- hashing and randomness (bit-identical to the Smash daily and sim) ----
@@ -60,7 +60,7 @@
   function memoryBackend() { const m = new Map(); const fn = (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; fn.map = m; return fn; }
   const readJSON = (be, k, dflt) => { try { const v = be(k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } };
   const writeJSON = (be, k, v) => be(k, v == null ? null : JSON.stringify(v));
-  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs', challenge: 'mms.challenge', leagues: 'mms.leagues' };
+  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs', challenge: 'mms.challenge', leagues: 'mms.leagues', rematch: 'mms.rematch', rivals: 'mms.rivals' };
 
   // ---- one-time import of the keys each game used before the platform (old keys are left in place) ----
   const LEGACY = { smash: { daily: 'sm_daily' }, sixes: { streak: 'ss_streak', streakDay: 'ss_streak_day' } };
@@ -171,7 +171,7 @@
   // ---- ServerStore: the LocalStore calls, with the server as the judge of the ranked attempt ----
   // Offline, the game keeps working on the device; finished results wait in an outbox and go up later.
   function serverStore(o) {
-    const conn = o.conn, game = o.game, be = conn.backend, local = localStore(Object.assign({}, o, { backend: be })), results = {};
+    const conn = o.conn, game = o.game, be = conn.backend, local = localStore(Object.assign({}, o, { backend: be })), results = {}, rounds = {};
     let attempt = null, sending = null, queued = null;
     const outbox = () => readJSON(be, KEY.outbox, []) || [];
     async function flush() {
@@ -233,12 +233,22 @@
       // a practice round of a daily: never touches the device record. When the player took a challenge for this game and day
       // (SOCIAL.md), it goes to the server with its input log as the reply, for the replay check; challengeResult(key) is the answer
       reply(rec, extra) {
-        const ch = conn.social && conn.social.activeChallenge(game);
-        if (!ch || ch.day !== rec.key || conn.local) return Promise.resolve(null);
-        results['ch' + game + rec.key] = conn.social.replyChallenge(ch.code, rec, extra && extra.inputs).catch(() => null);
+        const inputs = extra && extra.inputs;
+        if (Array.isArray(inputs) && inputs.length) rounds[rec.key] = { rec, inputs }; // any round can be a challenge (lastRound, SOCIAL.md)
+        if (conn.local || !conn.social) return Promise.resolve(null);
+        // a rematch the player asked for on this day: the round becomes a challenge sent to that rival
+        const rm = conn.social.rematchFor(game, rec.key);
+        if (rm) { results['rm' + game + rec.key] = conn.social.createChallenge(game, null, { round: { record: rec, inputs }, to: rm.to, kind: 'rematch', parent: rm.parent })
+          .then(r => { conn.social.dropRematch(); return Object.assign(r, { toName: rm.toName }); }).catch(() => null); return results['rm' + game + rec.key]; }
+        const ch = conn.social.activeChallenge(game);
+        if (!ch || ch.day !== rec.key) return Promise.resolve(null);
+        results['ch' + game + rec.key] = conn.social.replyChallenge(ch.code, rec, inputs).catch(() => null);
         return results['ch' + game + rec.key];
       },
       challengeResult(key) { return Promise.resolve(results['ch' + game + key] || null); },
+      rematchResult(key) { return Promise.resolve(results['rm' + game + key] || null); },
+      // the last practice round of a day in this page, with its input log: a challenge can be made from it
+      lastRound: key => rounds[key] || null,
       flush,
     };
     return S;
@@ -343,7 +353,17 @@
       // today in each of the player's open clubs: { clubs: [{ slug, name, members, total, division, me, rows (the top 3) }] }
       clubBoards: game => conn.request('GET', `/boards/${game}/clubs`),
       // ---- challenges (SOCIAL.md): one per result; the link is /c/<code>. The challenge the player took is kept on the device ----
-      createChallenge: (game, day) => conn.request('POST', '/challenges', { game, day }),
+      // more: { round: { record, inputs } } a practice or archive round; { reply: code } send back your reply; { to, kind, parent } to a rival
+      createChallenge: (game, day, more) => conn.request('POST', '/challenges', Object.assign({ game, day: day || undefined }, more || {})),
+      invite: (code, body) => conn.request('POST', `/challenges/${encodeURIComponent(code)}/invite`, body),
+      // ---- rivals (SOCIAL.md): { rivals: [{ name, code, won, lost, tied, line }], invites: [challenges sent to you, not answered] } ----
+      rivals: () => conn.request('GET', '/rivals').then(r => { writeJSON(be, KEY.rivals, { rivals: r.rivals.length, waiting: r.invites.filter(i => i.status === 'waiting').length }); return r; }),
+      rivalsSeen: () => readJSON(be, KEY.rivals, null), // the counts from the last look, for the You row
+      rivalsToday: (game, day) => conn.request('GET', `/rivals/today/${game}?` + q({ day })),
+      // a rematch: the next practice round of that day (Play again) becomes a challenge sent to that rival
+      startRematch: v => { X.keepChallenge(v); writeJSON(be, KEY.rematch, { game: v.game, day: v.day, parent: v.code, to: v.from.code, toName: v.from.name }); },
+      rematchFor: (game, day) => { const r = readJSON(be, KEY.rematch, null); return r && r.game === game && r.day === day ? r : null; },
+      dropRematch: () => be(KEY.rematch, null),
       challenge: code => conn.request('GET', `/challenges/${encodeURIComponent(code)}`),
       takeChallenge: async code => { await conn.identity.ensure(); const v = await conn.request('POST', `/challenges/${encodeURIComponent(code)}/take`, {}); X.keepChallenge(v); return v; },
       replyChallenge: (code, record, inputs) => conn.request('POST', `/challenges/${encodeURIComponent(code)}/reply`, { record, inputs }),
@@ -362,7 +382,8 @@
       // scope: 'today' | 'friends' | 'club' (with a group club code) | 'open' (with an open club slug: the top ten, verified only).
       // division: Smash 'pro' | 'assisted' (default: your own)
       board: (game, o) => conn.request('GET', `/boards/${game}?` + q(Object.assign({ scope: 'today' }, o || {}))),
-      week: o => conn.request('GET', '/week?' + q(o || {})),  // { game: 'smash' | 'sixes' | 'all', scope, club, week }
+      week: o => conn.request('GET', '/week?' + q(o || {})),
+      month: o => conn.request('GET', '/month?' + q(o || {})),  // { game, scope, club, league, month: 'YYYY-MM' }: the best 3 weeks  // { game: 'smash' | 'sixes' | 'all', scope, club, week }
       me: () => conn.request('GET', '/me'),
       clubs: () => conn.request('GET', '/clubs'),
       createClub: name => conn.request('POST', '/clubs', { name }),

@@ -67,7 +67,44 @@ Every table cascades from `players`, so "Delete my player" removes the player's 
 - `core/conformance.js`: the key moments, the margins, the head-to-head lines, the copy check.
 - `tools/social_ui.test.mjs` (`npm run test:social-ui`): the challenge sheet, the target on the daily card, the challenge round, the head-to-head card, leagues in Boards and You, the prepared share, at phone and desktop size.
 
+## Rivals (2026-11-03)
+
+Nelson's answers 7 and 10 (`docs/systems-design.md` 3.2 and 5a). Built on the live challenges: one challenge system.
+
+| Feature | How it works |
+|---|---|
+| **Rivals** | Anyone you challenged, who took your challenge, or who sent you a challenge (or you sent one) is a rival. No friend request and no new table: `rivalSql` reads `challenges`, `challenge_players` and `challenge_invites` |
+| **Head-to-head** | Across all games. One game for each day you both played a ranked daily of the same game; one game for each challenge between you with a practice or archive round on one side. A reply the replay check flagged never counts. Shown as "You lead 7-4", "Ace_Rabbit leads 4-7" or "Level 3-3" |
+| **Today against your rivals** | On a ranked result: "You beat 3 of your 5 rivals today" (the rivals with a ranked go in that game that day). `GET /rivals/today/<game>` |
+| **Rematch** | On every challenge result. One tap: the next round of that day ("Play again", a practice round) becomes a challenge sent to that rival. It waits in the rival's Rivals list (no link needed), and Share sends its link too |
+| **Send it back** | After you beat a challenge: your go (ranked, or your practice round) goes to the sender as a challenge, with the card. `POST /challenges { reply }`, then `POST /challenges/<code>/invite { to, kind: 'back' }` |
+| **Challenge from any result** | A practice or archive round of any day (not in the future) is a challenge: the server re-runs it with the replay check first. On a practice result the orange button is "Make a challenge", then "Share the challenge" (two taps, because a phone shares only straight from a tap) |
+| **Rival league** | Boards, Week: the Rivals chip is you and your rivals, this week or this month (`scope=rivals`). Friend leagues made by link stay |
+| **Sending to a rival** | Rivals only (403 `not_rival`), by the rival's friend code. A ranked go on that day answers a challenge sent to you by itself; answered ones stay in the list for 30 days with the head-to-head |
+
+### Week and month boards
+
+- **The week** (Monday to Sunday, UTC): in each game a player's best 5 Dailies of 7 count, each worth the % of that day's board they beat. Up to 500 per game; MM Studios overall adds the games (up to 1,500 with three games).
+- **The month**: the weeks whose Monday falls in the month (4 or 5). In each game a player's best 3 weeks count: up to 1,500 per game. `GET /month?month=YYYY-MM`.
+- Both work for Everyone, the rival league, friend leagues, friends and clubs. In the UI: Boards, Week, with "This week" and "This month".
+
+### Migration `005_rivals.sql` (not run on Neon)
+
+- `rounds`: a practice or archive round with its input log, its replay check and its rank key. A challenge target, or a practice reply.
+- `challenges.round_id` (new column), and `challenges.attempt_id` may now be empty: a challenge has exactly one target (the check constraint `challenges_one_target`). This relaxes a NOT NULL constraint; no table, column or row is dropped.
+- `challenge_players.round_id` (new column): a practice reply keeps its round, so it can be sent back.
+- `challenge_invites`: a challenge sent to one rival (rematch or back), with the challenge it answers.
+
+The accounts branch plans `005_accounts.sql` and its own `challenges` table (`core/GAME-CONTRACT.md`). If both land, the second to merge takes the next number, and the accounts work builds on these tables.
+
+### Tests
+
+- `api/rivals-test.js` (in `npm test`): the migration, rivals, head-to-head from both sides and across games, today's line, round and archive challenges (and a flagged round), rematch, send it back, the guards, the rival league, the week (best 5 of 7) and the month (best 3 weeks).
+- `core/conformance.js`: the round kept for a challenge, the rematch state.
+- `tools/rivals_ui.test.mjs` (`npm run test:rivals-ui`): Boards, Week (week, month, Rivals), You, Rivals (waiting, records, Play), the result card (the rivals line, Send it back, Rematch, Make a challenge), the Rivals row in all three games, phone and desktop.
+
 ## Later options
 
 - The target on the in-match scorebug (now it is on the daily card only).
+- Ghosts in Smash and Sixes (the friend's score after each game or over), as Swing has (`docs/systems-design.md` 3.2).
 - A redesign of the card for square thumbnails (old Reddit), with the score at the centre.

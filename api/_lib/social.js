@@ -9,26 +9,72 @@ module.exports = function social(x) {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const origin = req => `${String(req.headers['x-forwarded-proto'] || (/^(localhost|127\.)/.test(req.headers.host || '') ? 'http' : 'https')).split(',')[0]}://${req.headers['x-forwarded-host'] || req.headers.host || 'mmstudios.games'}`;
 
-  // ---- challenges: one per ranked result; the link is /c/<code> ----
-  const TARGET = `select c.*, to_char(c.day, 'YYYY-MM-DD') as dkey, a.id as aid, a.record, a.rank_key, a.summary, a.status, a.division, a.game as agame, a.day as aday, a.player_id as apid, a.inputs as ainputs,
-      pl.handle, pl.friend_code from challenges c join attempts a on a.id = c.attempt_id join players pl on pl.id = c.player_id where c.code = $1`;
+  // ---- challenges: the link is /c/<code>. The target is the sender's ranked go (attempt_id: one challenge per go), or a practice or
+  // archive round of a daily (round_id, migration 005: one challenge per round), checked by the replay like a ranked go ----
+  const TARGET = `select c.*, to_char(c.day, 'YYYY-MM-DD') as dkey, coalesce(a.id, r.id) as aid, coalesce(a.record, r.record) as record, coalesce(a.rank_key, r.rank_key) as rank_key,
+      coalesce(a.summary, r.summary) as summary, coalesce(a.status, r.status) as status, coalesce(a.division, r.division) as division, c.player_id as apid, coalesce(a.inputs, r.inputs) as ainputs,
+      (c.round_id is not null) as practice, pl.handle, pl.friend_code
+    from challenges c left join attempts a on a.id = c.attempt_id left join rounds r on r.id = c.round_id join players pl on pl.id = c.player_id where c.code = $1`;
+  const COUNTED = `('submitted','verified','abandoned')`; // a ranked go that is on the board
   async function find(cd) {
     const c = await db.one(TARGET, [String(cd || '').toUpperCase()]);
     if (!c) throw new HttpError(404, 'unknown_challenge', 'That challenge link does not work. Ask for a new one.');
     return c;
   }
-  async function createChallenge(p, body) {
-    const g = gameOf(body.game), day = body.day || today();
-    const a = await db.one('select * from attempts where game = $1 and day = $2 and player_id = $3', [g.id, day, p.id]);
-    if (!a || a.status === 'started') throw new HttpError(409, 'not_played', 'Finish the daily first');
-    if (a.status === 'flagged') throw new HttpError(409, 'under_review', 'This result is under review');
+  // one challenge per target: sharing the same go or round twice gives the same link
+  async function challengeFor(g, day, pid, col, id) {
     for (let i = 0; i < 5; i++) {
-      const old = await db.one('select code from challenges where attempt_id = $1', [a.id]); // sharing twice gives the same link
+      const old = await db.one(`select code from challenges where ${col} = $1`, [id]);
       if (old) return { code: old.code, path: '/c/' + old.code, game: g.id, day };
-      try { const c = await db.one('insert into challenges (code, game, day, player_id, attempt_id) values ($1, $2, $3, $4, $5) returning code', [code(7), g.id, day, p.id, a.id]); return { code: c.code, path: '/c/' + c.code, game: g.id, day }; }
+      try { const c = await db.one(`insert into challenges (code, game, day, player_id, ${col}) values ($1, $2, $3, $4, $5) returning code`, [code(7), g.id, day, pid, id]); return { code: c.code, path: '/c/' + c.code, game: g.id, day }; }
       catch (e) { if (e.code !== '23505') throw e; }
     }
     throw new HttpError(500, 'busy');
+  }
+  // a practice or archive round with its input log: the record checks and the replay, as for a ranked go. Kept in rounds (005)
+  async function saveRound(p, g, rec, inputs) {
+    if (!rec || typeof rec !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(rec.key)) || rec.key > today()) throw bad('wrong_day', 'A round needs its day');
+    if (!Array.isArray(inputs) || !inputs.length) throw bad('no_inputs', 'A round needs its input log');
+    if (JSON.stringify(inputs).length > MAX_INPUT_BYTES) throw bad('inputs_too_large');
+    const why = g.check(rec);
+    let rp = null; if (REPLAY[g.id]) { try { rp = REPLAY[g.id].replay(rec, inputs); } catch (e) { console.error('replay', e); rp = { matched: false, error: true, problems: ['the replay could not run'] }; } }
+    const status = why.length || (rp && !rp.matched) || !rp ? 'flagged' : 'verified', s = scored(g, rec);
+    return db.one(`insert into rounds (game, day, player_id, record, inputs, rank_key, summary, division, status, checks) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *, to_char(day, 'YYYY-MM-DD') as dkey`,
+      [g.id, rec.key, p.id, rec, JSON.stringify(inputs), s.rank_key, s.summary, s.division, status, JSON.stringify({ problems: why.concat(rp ? rp.problems || [] : []), replay: rp && { matched: rp.matched, cpuMs: rp.cpuMs } })]);
+  }
+  // body: { game, day } for the ranked go; { game, round: { record, inputs } } for a practice or archive round; { reply: <code> } to send
+  // back this player's own reply to a challenge. With { to: <a rival's code>, kind: 'rematch' | 'back', parent } it also goes to that rival
+  async function createChallenge(p, body) {
+    let made;
+    if (body.round) {
+      const g = gameOf(body.game), r = await saveRound(p, g, body.round.record, body.round.inputs);
+      if (r.status === 'flagged') throw new HttpError(409, 'under_review', 'This round is under review');
+      made = await challengeFor(g, r.dkey, p.id, 'round_id', r.id);
+    } else if (body.reply) {
+      const c = await find(body.reply), g = gameOf(c.game), a = await db.one('select * from attempts where game = $1 and day = $2 and player_id = $3', [c.game, c.dkey, p.id]);
+      const cp = await db.one('select round_id, status from challenge_players where code = $1 and player_id = $2', [c.code, p.id]);
+      if (a && COUNTED.includes(`'${a.status}'`)) made = await challengeFor(g, c.dkey, p.id, 'attempt_id', a.id);
+      else if (cp && cp.round_id && cp.status === 'verified') made = await challengeFor(g, c.dkey, p.id, 'round_id', cp.round_id);
+      else throw new HttpError(409, 'not_played', 'Play the challenge first');
+    } else {
+      const g = gameOf(body.game), day = body.day || today();
+      const a = await db.one('select * from attempts where game = $1 and day = $2 and player_id = $3', [g.id, day, p.id]);
+      if (!a || a.status === 'started') throw new HttpError(409, 'not_played', 'Finish the daily first');
+      if (a.status === 'flagged') throw new HttpError(409, 'under_review', 'This result is under review');
+      made = await challengeFor(g, day, p.id, 'attempt_id', a.id);
+    }
+    if (body.to) made.sentTo = (await invite(p, made.code, body)).to;
+    return made;
+  }
+  // a challenge sent to one rival: it waits in their Rivals list (no link needed). Rivals only, so nobody gets challenges from strangers
+  async function invite(p, cd, body) {
+    const c = await find(cd); if (c.player_id !== p.id) throw new HttpError(403, 'not_yours', 'Only the sender can send this challenge');
+    const to = await db.one('select id, handle, friend_code from players where friend_code = $1', [String(body.to || '').toUpperCase()]);
+    if (!to || to.id === p.id) throw new HttpError(404, 'unknown_rival', 'No rival with that code');
+    if (!(await db.one(`select 1 as x from (${rivalSql(1)}) s where s.x = $2`, [p.id, to.id]))) throw new HttpError(403, 'not_rival', 'You can send a challenge to your rivals only');
+    const kind = body.kind === 'back' ? 'back' : 'rematch', parent = body.parent ? String(body.parent).toUpperCase().slice(0, 7) : null;
+    await db.query('insert into challenge_invites (code, from_id, to_id, kind, parent) values ($1, $2, $3, $4, $5) on conflict do nothing', [c.code, p.id, to.id, kind, parent]);
+    return { code: c.code, to: name(to), kind };
   }
   // a reply against the target, from the replier's side: outcome win | loss | tie | review (flagged), or pending (not played yet)
   const outcome = (rk, st, t) => (st === 'flagged' ? 'review' : rk > t.rank_key ? 'win' : rk < t.rank_key ? 'loss' : 'tie');
@@ -50,8 +96,9 @@ module.exports = function social(x) {
     return { code: c.code, game: c.game, day: c.dkey, no: Core.daily(c.game).pick(c.dkey).no, today: isToday,
       // what this reader can do: their ranked go today is the reply, else a practice round of that day (checked by a replay)
       play: !p || p.id !== c.player_id ? (played ? 'done' : isToday ? 'daily' : 'practice') : 'own',
-      from: { name: from, me: !!p && p.id === c.player_id },
-      target: { summary: c.summary, headline: g.headline ? g.headline(c.record) : c.summary, context: g.context(c.record), moment: Core.challenge.moment(c.game, c.record), verified: c.status === 'verified', division: c.division,
+      from: { name: from, me: !!p && p.id === c.player_id, code: c.friend_code },
+      invite: p ? (await db.one('select kind from challenge_invites where code = $1 and to_id = $2', [c.code, p.id])) || null : null,
+      target: { practice: !!c.practice, summary: c.summary, headline: g.headline ? g.headline(c.record) : c.summary, context: g.context(c.record), moment: Core.challenge.moment(c.game, c.record), verified: c.status === 'verified', division: c.division,
         // a game with a ghost (core/games.js ghost: Scout Swing) gets the target's input log, so the reader's round replays the sender's real shots
         ghost: g.ghost && Array.isArray(c.ainputs) && c.ainputs.length ? c.ainputs : undefined },
       mine, taken: all.length, replies: done.slice(0, REPLIES_SHOWN).map(({ rank_key, ...r }) => r), beaten: done.filter(r => r.outcome === 'win').length };
@@ -72,19 +119,20 @@ module.exports = function social(x) {
     const a = await db.one('select status from attempts where game = $1 and day = $2 and player_id = $3', [c.game, c.dkey, p.id]);
     const cur = await db.one('select status from challenge_players where code = $1 and player_id = $2', [c.code, p.id]);
     if ((a && a.status !== 'started') || cur.status) return view(p, c); // a ranked go that day is the reply; the first practice reply counts
-    const why = g.check(rec);
-    let rp = null; if (REPLAY[g.id]) { try { rp = REPLAY[g.id].replay(rec, inputs); } catch (e) { console.error('replay', e); rp = { matched: false, error: true, problems: ['the replay could not run'] }; } }
-    const status = why.length || (rp && !rp.matched) || !rp ? 'flagged' : 'verified', s = scored(g, rec);
-    await db.query(`update challenge_players set record = $3, rank_key = $4, summary = $5, division = $6, status = $7, checks = $8, replied_at = now() where code = $1 and player_id = $2 and status is null`,
-      [c.code, p.id, rec, s.rank_key, s.summary, s.division, status, JSON.stringify({ problems: why.concat(rp ? rp.problems || [] : []), replay: rp && { matched: rp.matched, cpuMs: rp.cpuMs } })]);
+    const r = await saveRound(p, g, rec, inputs); // the round keeps the input log, so a win can be sent back (005)
+    await db.query(`update challenge_players set record = $3, rank_key = $4, summary = $5, division = $6, status = $7, checks = $8, round_id = $9, replied_at = now() where code = $1 and player_id = $2 and status is null`,
+      [c.code, p.id, rec, r.rank_key, r.summary, r.division, r.status, r.checks, r.id]);
     return view(p, c);
   }
 
   // ---- the share card and the link preview page ----
   async function cardModel(c, host) {
-    const g = Games.get(c.game), st = await standing({ id: c.aid, game: c.game, day: c.dkey, division: c.division, rank_key: c.rank_key, status: c.status, player_id: c.apid });
-    const best = c.status === 'verified' ? Core.clubs.best(st) : null;
-    const standingLine = [st.total > 1 ? `Beat ${st.percentile}% of today's players` : '', best ? Core.clubs.line(best) : ''].filter(Boolean).join(' · ');
+    const g = Games.get(c.game), no = Core.daily(c.game).pick(c.dkey).no;
+    let standingLine = `A practice round of No. ${no}`; // a round has no place on the board
+    if (!c.practice) {
+      const st = await standing({ id: c.aid, game: c.game, day: c.dkey, division: c.division, rank_key: c.rank_key, status: c.status, player_id: c.apid }), best = c.status === 'verified' ? Core.clubs.best(st) : null;
+      standingLine = [st.total > 1 ? `Beat ${st.percentile}% of today's players` : '', best ? Core.clubs.line(best) : ''].filter(Boolean).join(' · ');
+    }
     return { kicker: `${g.name} #${Core.daily(g.id).pick(c.dkey).no} · Daily ${g.mode}`, headline: g.headline ? g.headline(c.record) : c.summary,
       subline: [g.subline ? g.subline(c.record) : '', g.context(c.record)].filter(Boolean).join(' · '), moment: Core.challenge.moment(c.game, c.record), standing: standingLine,
       name: name(c), link: `${host.replace(/^https?:\/\//, '')}/c/${c.code}` };
@@ -108,6 +156,75 @@ module.exports = function social(x) {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}">
 <meta http-equiv="refresh" content="0; url=${esc(to)}"><link rel="canonical" href="${esc(host + '/c/' + c.code)}"></head>
 <body style="background:#0A0805;color:#F2EBE8;font:16px system-ui;padding:24px"><p><a style="color:#FF5408" href="${esc(to)}">${esc(title)}</a></p><script>location.replace(${JSON.stringify(to)})</script></body></html>`, 'public, max-age=300, s-maxage=300');
+  }
+
+  // ---- rivals (SOCIAL.md): anyone you challenged, or who took your challenge, or who sent you one. No friend request ----
+  const rivalSql = n => `select distinct x from (
+      select c.player_id as x from challenge_players cp join challenges c on c.code = cp.code where cp.player_id = $${n}
+      union select cp.player_id from challenge_players cp join challenges c on c.code = cp.code where c.player_id = $${n}
+      union select from_id from challenge_invites where to_id = $${n} union select to_id from challenge_invites where from_id = $${n}) rv where x <> $${n}`;
+  const rivalIds = async p => (await db.query(rivalSql(1), [p.id])).map(r => r.x);
+  // the board filter for scope=rivals (the rival league: you and your rivals)
+  function rivalFilter(p, params) {
+    if (!p) throw new HttpError(401, 'no_token'); params.push(p.id);
+    return ` and a.player_id in (select $${params.length}::uuid union ${rivalSql(params.length)})`;
+  }
+  // the head-to-head with each rival, across all games: one game for each day you both played a ranked daily of the same game, and one
+  // for each challenge between you with a practice or archive round on one side (a reply the replay flagged never counts)
+  async function headToHead(p, ids) {
+    const rec = {}; ids.forEach(id => { rec[id] = { won: 0, lost: 0, tied: 0 }; });
+    const add = (rid, mine, theirs) => { const r = rec[rid]; if (!r) return; if (mine > theirs) r.won++; else if (mine < theirs) r.lost++; else r.tied++; };
+    (await db.query(`select b.player_id as rid, a.rank_key as mk, b.rank_key as rk from attempts a join attempts b on b.game = a.game and b.day = a.day
+        where a.player_id = $1 and b.player_id = any($2) and a.status in ${COUNTED} and b.status in ${COUNTED} and a.day > current_date - 366`, [p.id, ids]))
+      .forEach(r => add(r.rid, Number(r.mk), Number(r.rk)));
+    (await db.query(`select c.player_id as sid, cp.player_id as pid, coalesce(ta.rank_key, tr.rank_key) as t_rank, (c.round_id is not null) as t_round,
+        ra.rank_key as ra_rank, ra.status as ra_status, cp.rank_key as cp_rank, cp.status as cp_status
+      from challenges c join challenge_players cp on cp.code = c.code left join attempts ta on ta.id = c.attempt_id left join rounds tr on tr.id = c.round_id
+      left join attempts ra on ra.player_id = cp.player_id and ra.game = c.game and ra.day = c.day
+      where (c.player_id = $1 and cp.player_id = any($2)) or (cp.player_id = $1 and c.player_id = any($2))`, [p.id, ids])).forEach(r => {
+      const ranked = !!r.ra_status && COUNTED.includes(`'${r.ra_status}'`), reply = ranked ? Number(r.ra_rank) : r.cp_status === 'verified' ? Number(r.cp_rank) : null;
+      if (reply == null || (!r.t_round && ranked)) return; // not answered yet, or the same day as a ranked pair above
+      if (r.sid === p.id) add(r.pid, Number(r.t_rank), reply); else add(r.sid, reply, Number(r.t_rank));
+    });
+    return rec;
+  }
+  const recordLine = (nm, r) => (r.won > r.lost ? `You lead ${r.won}-${r.lost}` : r.won < r.lost ? `${nm} leads ${r.lost}-${r.won}` : r.won + r.lost + r.tied ? `Level ${r.won}-${r.lost}` : 'No games yet');
+  // challenges sent to this player in the last 30 days: waiting ones first (play them), then answered ones with the head-to-head.
+  // A ranked go on that day answers one by itself, so the sender's challenge is never lost
+  async function invitesFor(p) {
+    await db.query(`insert into challenge_players (code, player_id) select i.code, $1 from challenge_invites i join challenges c on c.code = i.code
+        where i.to_id = $1 and exists (select 1 from attempts x where x.player_id = $1 and x.game = c.game and x.day = c.day and x.status in ${COUNTED}) on conflict do nothing`, [p.id]);
+    const rows = await db.query(`select i.code, i.kind, c.game, to_char(c.day, 'YYYY-MM-DD') as day, coalesce(a.summary, r.summary) as summary, pl.handle, pl.friend_code,
+          (exists (select 1 from challenge_players cp where cp.code = i.code and cp.player_id = $1 and cp.status is not null)
+            or exists (select 1 from attempts x where x.player_id = $1 and x.game = c.game and x.day = c.day and x.status in ${COUNTED})) as answered
+        from challenge_invites i join challenges c on c.code = i.code join players pl on pl.id = i.from_id left join attempts a on a.id = c.attempt_id left join rounds r on r.id = c.round_id
+        where i.to_id = $1 and i.created_at > now() - interval '30 days' order by i.created_at desc limit 20`, [p.id]);
+    const out = [];
+    for (const r of rows) {
+      const it = { code: r.code, kind: r.kind, game: r.game, day: r.day, no: Core.daily(r.game).pick(r.day).no, from: name(r), summary: r.summary, status: r.answered ? 'answered' : 'waiting' };
+      if (r.answered) { const v = await view(p, await find(r.code)); it.line = v.mine ? v.mine.line : ''; it.outcome = v.mine ? v.mine.outcome : null; }
+      out.push(it);
+    }
+    return out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'waiting' ? -1 : 1));
+  }
+  async function rivals(p) {
+    const ids = await rivalIds(p), invites = await invitesFor(p);
+    if (!ids.length) return { rivals: [], invites };
+    const people = await db.query('select id, handle, friend_code from players where id = any($1)', [ids]), rec = await headToHead(p, ids);
+    const out = people.map(r => { const h = rec[r.id], nm = name(r); return { name: nm, code: r.friend_code, won: h.won, lost: h.lost, tied: h.tied, line: recordLine(nm, h) }; });
+    out.sort((a, b) => (b.won + b.lost + b.tied) - (a.won + a.lost + a.tied) || a.name.localeCompare(b.name));
+    return { rivals: out, invites };
+  }
+  // today in one game against your rivals: "You beat 3 of your 5 rivals today" (the rivals with a ranked go on the board that day)
+  async function rivalsToday(p, game, o) {
+    const g = gameOf(game), day = o.day || today(), ids = await rivalIds(p);
+    const mine = await db.one(`select rank_key from attempts where game = $1 and day = $2 and player_id = $3 and status in ${COUNTED}`, [g.id, day, p.id]);
+    const rows = ids.length ? await db.query(`select b.rank_key, b.summary, pl.handle, pl.friend_code from attempts b join players pl on pl.id = b.player_id
+        where b.game = $1 and b.day = $2 and b.player_id = any($3) and b.status in ${COUNTED} order by b.rank_key desc`, [g.id, day, ids]) : [];
+    const list = rows.map(r => ({ name: name(r), summary: r.summary, outcome: !mine ? null : Number(mine.rank_key) > Number(r.rank_key) ? 'win' : Number(mine.rank_key) < Number(r.rank_key) ? 'loss' : 'tie' }));
+    const beaten = list.filter(r => r.outcome === 'win').length, total = list.length;
+    return { game: g.id, day, rivals: ids.length, total, beaten, played: !!mine, rows: list,
+      line: mine && total ? `You beat ${beaten} of your ${total} ${total === 1 ? 'rival' : 'rivals'} today` : '' };
   }
 
   // ---- friend leagues: a private week board for up to LEAGUE_MAX players, made from a link ----
@@ -170,6 +287,9 @@ module.exports = function social(x) {
     ['GET', new RegExp(`^challenges/${C7}$`), async (q, m) => view(await auth(q.req, false), await find(m[1]))],
     ['POST', new RegExp(`^challenges/${C7}/take$`), async (q, m) => takeChallenge(await auth(q.req, true), m[1])],
     ['POST', new RegExp(`^challenges/${C7}/reply$`), async (q, m) => replyChallenge(await auth(q.req, true), m[1], q.body)],
+    ['POST', new RegExp(`^challenges/${C7}/invite$`), async (q, m) => invite(await auth(q.req, true), m[1], q.body)],
+    ['GET', /^rivals$/, async (q) => rivals(await auth(q.req, true))],
+    ['GET', /^rivals\/today\/([a-z]+)$/, async (q, m) => rivalsToday(await auth(q.req, true), m[1], q.query)],
     ['GET', new RegExp(`^cards/${C7}\\.png$`), async (q, m) => cardPng(q.req, m[1])],
     ['GET', new RegExp(`^(?:c|share)/${C7}$`), async (q, m) => sharePage(q.req, m[1], q.query)], // /c/<code> (vercel.json sends it here as share/<code>)
     ['GET', /^leagues$/, async (q) => myLeagues(await auth(q.req, true))],
@@ -179,5 +299,5 @@ module.exports = function social(x) {
     ['DELETE', new RegExp(`^leagues/${L8}/members/me$`), async (q, m) => leaveLeague(await auth(q.req, true), m[1])],
     ['GET', new RegExp(`^leagues/${L8}/week$`), async (q, m) => leagueWeek(await auth(q.req, true), m[1], q.query)],
   ];
-  return { routes, leagueFilter, cardModel, find };
+  return { routes, leagueFilter, rivalFilter, cardModel, find };
 };

@@ -280,6 +280,18 @@ if (Smash) {
     conn.social.keepChallenge({ code: 'ABC2345', game: 'smash', day: '2026-10-20', no: 1, from: { name: 'Ace', me: false }, target: { summary: 'Won 7-2', headline: 'Won 7-2' } });
     ok(conn.social.activeChallenge('smash').code === 'ABC2345' && conn.social.activeChallenge('sixes') === null && (await S.reply({ key: '2026-10-21' }, { inputs: [] })) === null, 'a challenge is kept per game; a round of another day is not its reply');
     conn.social.dropChallenge(); ok(conn.social.activeChallenge() === null, 'a challenge can be dropped'); }
+  // ---- rivals (SOCIAL.md "Rivals"): the rematch state and the round kept for a challenge, on the device ----
+  { const conn = M.connect({ base: false, backend: mem() }), S = M.serverStore({ game: 'smash', conn }), rec = { key: '2026-10-20', won: true, score: [7, 2], log: [0] };
+    await S.reply(rec, { inputs: [{ tick: 1, point: 1 }] });
+    ok(S.lastRound('2026-10-20').inputs.length === 1 && S.lastRound('2026-10-21') === null, 'a practice round with its input log stays in the page, so it can be a challenge');
+    await S.reply({ key: '2026-10-22' }, { inputs: [] }); ok(S.lastRound('2026-10-22') === null, 'a round with no input log cannot be a challenge');
+    conn.social.startRematch({ code: 'ABC2345', game: 'smash', day: '2026-10-20', no: 1, from: { name: 'Ace', me: false, code: 'ACECODE1' }, target: { summary: 'Won 7-2', headline: 'Won 7-2' } });
+    const rm = conn.social.rematchFor('smash', '2026-10-20');
+    ok(rm && rm.to === 'ACECODE1' && rm.parent === 'ABC2345' && rm.toName === 'Ace' && conn.social.activeChallenge('smash').code === 'ABC2345', 'Rematch keeps the rival, the challenge and its day');
+    ok(conn.social.rematchFor('smash', '2026-10-21') === null && conn.social.rematchFor('sixes', '2026-10-20') === null, 'a rematch is for its own game and day only');
+    ok((await S.reply(rec, { inputs: [{ tick: 1 }] })) === null, 'with no API, a rematch round sends nothing (it waits for a connection)');
+    conn.social.dropRematch(); ok(conn.social.rematchFor('smash', '2026-10-20') === null, 'a rematch can be dropped');
+    ok(conn.social.rivalsSeen() === null, 'no rival counts before the first look'); }
   // ---- copy rules in share text ----
   ok(M.share.check('Scout Sixes #12 \u00B7 Daily Field\n\u25A0\u25A1\u25A0').length === 0, 'the point strip squares and the middle dot pass the copy check');
   const bad = [['Won \u{1F3BE}', 'emoji'], ['7\u20135', 'en dash'], ['Won \u2014 again', 'em dash'], ['by Magic Markets', 'brand must be one word: MagicMarkets']];
