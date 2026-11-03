@@ -29,7 +29,7 @@ export function makeScout(scene) {
   S.pose = ph => { if (!S.ready) return; if (S.emo) stopEmote(); S.idleT = 0; S.phase = ph; const B = S.B; for (const k in B) B[k].quaternion.copy(S.base[k]); S.model.updateMatrixWorld(true);
     const T = S.T, P = S.putt, k = P ? .22 : 1, back = Math.min(0, ph) * k, thru = Math.max(0, ph) * k;
     turn(B.hips, 0, 1, 0, (T.hip || .35) * (back * .5 + thru * .9));
-    turn(B.chest, 0, 1, 0, (T.chest || .9) * (back + thru * 1.1) * (P ? 0 : 1));
+    turn(B.chest, 0, 1, 0, (T.chest || .9) * (back + thru * 1.1) * (P ? .6 : 1));   // a putt rocks the shoulders gently: the left paw rides back with them, not into the belly
     turn(B.spine, 0, 0, 1, T.bend || 0);
     // arms swing as one unit about Scout's forward axis (a pendulum in the swing plane)
     const arm = (back * (T.armB || 2.4) + thru * (T.armT || 2.4)) * (P ? .6 / .22 * .3 : 1);
@@ -42,13 +42,27 @@ export function makeScout(scene) {
   // after a birdie or better, a small groan / brow wipe after a bad shot). Only head, ears and tail move in the idle, so the
   // club stays soled exactly where the sim strikes it; emotes run the full clip and are cut the moment a swing input arrives.
   function stopEmote() { const e = S.emo; S.emo = null; if (!e) return; e.act.stop(); const B = S.B; for (const k in B) { B[k].quaternion.copy(S.base[k]); B[k].position.copy(S.basePos[k]); } if (S.club) S.club.visible = true; S.model.updateMatrixWorld(true); }
-  S.emote = (kind, delay = 0) => { if (!S.ready) return 0; const name = { celebrate: 'celebrate', big: 'celebrate_bat', groan: 'groan', dejected: 'dejected', brow: 'wipe_brow', shrug: 'walkback_shrug' }[kind] || kind, clip = S.clips && S.clips[name]; if (!clip) return 0;
-    S.queue = { clip, at: delay, big: kind === 'celebrate' || kind === 'big' }; return clip.duration; };
+  // per reaction: the clip, its blend in and out (s, default .18 / .25), the arms-out arc (rad, default .5) and where to cut it. Shrug's
+  // left paw rests in his belly after 1 s, so it is cut there; groan's paws come down from his head through his chest, so it gets the
+  // widest arc. Values from a grid search with scout_check.mjs (every combination that passes, then the softest).
+  const EMO = { celebrate: { clip: 'celebrate', in: .25 }, big: { clip: 'celebrate_bat' }, groan: { clip: 'groan', out: .35, arms: .9 }, dejected: { clip: 'dejected' }, brow: { clip: 'wipe_brow' }, shrug: { clip: 'walkback_shrug', in: .35, cut: .97 } };
+  S.EMO = EMO;   // open for tuning from the console
+  // a joint-space blend between a reaction and the address can carry a paw straight through his belly: while the two are mixed, each
+  // upper arm turns its paw away from the hips-to-neck line, most at the half-way mix (4w(1-w)) and not at all in the pure clip or address
+  const V3a = new THREE.Vector3(), V3b = new THREE.Vector3(), V3c = new THREE.Vector3(), V3d = new THREE.Vector3(), qw = new THREE.Quaternion();
+  function armsOut(w, A) { const B = S.B, bump = 4 * w * (1 - w) * A; if (bump < .01 || !B.hips || !B.neck) return; S.model.updateMatrixWorld(true);
+    const a = B.hips.getWorldPosition(V3a), axn = B.neck.getWorldPosition(V3b).sub(a).normalize();
+    for (const sd of ['R', 'L']) { const ua = B['upperArm' + sd], hd = B['hand' + sd]; if (!ua || !hd) continue;
+      const sh = ua.getWorldPosition(V3c), h = hd.getWorldPosition(V3d), rad = h.clone().sub(a); rad.addScaledVector(axn, -rad.dot(axn)); if (rad.lengthSq() < 1e-8) continue;
+      const arm = h.sub(sh), axis = arm.cross(rad.normalize()); if (axis.lengthSq() < 1e-10) continue;
+      ua.parent.getWorldQuaternion(pq); qw.setFromAxisAngle(axis.normalize(), bump); ua.quaternion.premultiply(pq.clone().invert().multiply(qw).multiply(pq)); ua.updateMatrixWorld(true); } }
+  S.emote = (kind, delay = 0) => { if (!S.ready) return 0; const m = EMO[kind] || { clip: kind }, clip = S.clips && S.clips[m.clip]; if (!clip) return 0;
+    const d = Math.min(m.cut || clip.duration, clip.duration); S.queue = { clip, at: delay, d, in: m.in || .18, out: m.out || .25, arms: m.arms != null ? m.arms : .5 }; return d; };
   S.tick = (dt, idle) => { if (!S.ready || !S.root.visible) return; const B = S.B;
     if (S.queue) { S.queue.at -= dt; if (S.queue.at <= 0) { const q = S.queue; S.queue = null; if (S.emo) stopEmote(); const act = S.mx.clipAction(q.clip); act.reset(); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.play();
-        S.stance.stop(); S.emo = { act, t: 0, d: q.clip.duration }; if (S.club && q.big) S.club.visible = false; } }
-    if (S.emo) { const e = S.emo; e.t += dt; const fade = Math.min(1, e.t / .25, (e.d - e.t) / .35); e.act.setEffectiveWeight(Math.max(0, fade)); S.mx.update(dt);
-      if (e.t >= e.d) { stopEmote(); S.stance.play(); S.stance.paused = true; S.pose(S.phase || 0); } else return; }
+        S.stance.play(); S.stance.paused = true; S.emo = { act, t: 0, d: q.d, in: q.in, out: q.out, arms: q.arms }; if (S.club) S.club.visible = false; } }   // no club in a reaction: his paws go to his head and the club would cut through him
+    if (S.emo) { const e = S.emo; e.t += dt; const fade = Math.max(0, Math.min(1, e.t / e.in, (e.d - e.t) / e.out)); e.act.setEffectiveWeight(fade); S.stance.setEffectiveWeight(1 - fade); S.mx.update(dt); armsOut(fade, e.arms);   // the stance (his address) fades out as the reaction fades in, and back
+      if (e.t >= e.d) { stopEmote(); S.stance.setEffectiveWeight(1); S.stance.play(); S.stance.paused = true; S.pose(S.phase || 0); } else return; }
     if (!idle || S.phase !== 0) return; S.idleT = (S.idleT || 0) + dt; const t = S.idleT, br = Math.sin(t * 1.7);
     for (const k of ['head', 'neck', 'earL0', 'earR0', 'earL1', 'earR1', 'tail']) if (B[k]) B[k].quaternion.copy(S.base[k]);
     const glance = Math.max(0, Math.sin(t * .45 - 1.2)) ** 6;   // every ~14 s he looks down the line toward the target, then back to the ball
