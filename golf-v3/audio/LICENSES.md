@@ -54,5 +54,26 @@ Processing: one-shots trimmed, 40 Hz high-pass, peak-normalised (strikes -1 dBFS
 | rook_1-2.m4a | Nesting Rooks (#434847) | mike_stranks | CC0 | https://freesound.org/s/434847/ |
 | rook_3.m4a | Rooks in the trees - winter.m4a (#553111) | HighPeakEmma | CC0 | https://freesound.org/s/553111/ |
 | gust_1.m4a | Gust of wind (#792292) | Rae_chuuu | CC0 | https://freesound.org/s/792292/ |
+| land_ground_1.m4a | ball_hits_ground_2.wav (#618196) | yukon456 | CC0 | https://freesound.org/s/618196/ |
+| land_ground_2.m4a | ball_hits_ground_1.wav (#618197) | yukon456 | CC0 | https://freesound.org/s/618197/ |
+| land_ground_3.m4a | ball_hits_ground_6.wav (#618200) | yukon456 | CC0 | https://freesound.org/s/618200/ |
+| land_ground_4.m4a | ball_hits_ground_4.wav (#618202) | yukon456 | CC0 | https://freesound.org/s/618202/ |
+| land_ground_5.m4a | ball_hits_ground_3.wav (#618195) | yukon456 | CC0 | https://freesound.org/s/618195/ |
+| land_ground_6.m4a | ball_hits_ground_5.wav (#618201) | yukon456 | CC0 | https://freesound.org/s/618201/ |
+| land_ground_7.m4a | ball_hits_ground_7.wav (#618199) | yukon456 | CC0 | https://freesound.org/s/618199/ |
+| driver_6.m4a | drive_4.wav (#618215) | yukon456 | CC0 | https://freesound.org/s/618215/ |
+| driver_7.m4a | drive_6.wav (#618214) | yukon456 | CC0 | https://freesound.org/s/618214/ |
+| iron_5.m4a | iron_7.wav (#618207) | yukon456 | CC0 | https://freesound.org/s/618207/ |
+| wedge_4.m4a | pitching_wedge_2.wav (#618213) | yukon456 | CC0 | https://freesound.org/s/618213/ |
+| wedge_5.m4a | pitching_wedge_3.wav (#618211) | yukon456 | CC0 | https://freesound.org/s/618211/ |
+| wedge_6.m4a | pitching_wedge_4.wav (#618212) | yukon456 | CC0 | https://freesound.org/s/618212/ |
+| wedge_7.m4a | pitching_wedge_6.wav (#618206) | yukon456 | CC0 | https://freesound.org/s/618206/ |
+| wedge_8.m4a | pitching_wedge_7.wav (#618210) | yukon456 | CC0 | https://freesound.org/s/618210/ |
+| wedge_9.m4a | chip_14_rocket.wav (#618257) | yukon456 | CC0 | https://freesound.org/s/618257/ |
+| pin_1.m4a | Metal Pole Hit (#667282) | alegemaate | CC0 | https://freesound.org/s/667282/ |
+| gallery_1.m4a | R19-35-Golf Crowd Reacts to Good Shot.wav (#486219) | craigsmith | CC0 | https://freesound.org/s/486219/ |
+| flag_wind.m4a | a flag is waving at the pole (#250517) | launemax | CC0 | https://freesound.org/s/250517/ |
 
-Not from this folder: `golf-v3/assets/audio/*.m4a` (fallback impacts) are Kenney Impact Sounds, CC0, unchanged. The music is synthesised in code (golf/audio.js), no recording involved.
+Not from this folder: `golf-v3/assets/audio/*.m4a` (fallback impacts) are Kenney Impact Sounds, CC0, unchanged. The music is synthesised in code (golf-v3/audio.js), no recording involved. The gallery's ooh, groan and gasp are the shared crowd files in `core/audio/shared/` (`crowd_ooh_0..3`, `crowd_groan_0..2`, `crowd_gasp_0`), listed in `art/sound/LICENSES.md`.
+
+Added 2026-11-03 (branch swing-audio, Nelson said yes in chat to the downloads): the 19 rows from land_ground_1 to flag_wind. Licences read on each sound's page on 2026-11-03. Made by `art/sound/tools/golf_v2.py` from the Freesound HQ previews: 40 Hz high-pass, trimmed from 5 ms before the onset, peak-normalised (strikes -1 dBFS, landings -4, the pin -3, the gallery -6), mono AAC 64 kbps; the gallery and the flag stereo 80 kbps; the flag is a 24 s seamless loop (2 s equal-power crossfade) at -24 dBFS RMS. Checked with Whisper (large-v3-turbo, on this Mac): no intelligible speech; the gallery has a crowd "oh".

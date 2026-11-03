@@ -221,8 +221,9 @@
       while (a < b && Math.abs(d[a]) < 1e-4) a++; while (b > a && Math.abs(d[b]) < 1e-4) b--;
       return buf._lb = [a / buf.sampleRate, (b + 1) / buf.sampleRate];
     }
-    // play a bank sound: o = { bus, gain, rate, pan, when, lp, hp, offset, dur, fadeOut, loop, variant, fadeIn, send (one more node to feed) }
-    // returns { src, g, dur, at } or null when the file is not ready (the caller plays its code layer instead)
+    // play a bank sound: o = { bus, gain, rate, pan, when, lp, hp, offset, dur, fadeOut, loop, variant, fadeIn, send (one more node to feed),
+    //   dest (a node to play into instead of the bus: a game's own fader in front of a bus, from A.input()) }
+    // returns { src, g, dur, at, lp (the low-pass, when o.lp is set) } or null when the file is not ready (the caller plays its code layer instead)
     A.play = (name, o) => {
       o = o || {}; const s = bank[name]; if (!s || !ac || !unlocked) return null;
       const i = o.variant != null ? o.variant % s.bufs.length : pick(s), buf = i >= 0 ? s.bufs[i] : null; if (!buf) return null;
@@ -231,18 +232,18 @@
       let off = (seg ? seg[0] : 0) + (o.offset || 0);
       if (o.loop) { const lb = loopBounds(buf); src.loop = true; src.loopStart = lb[0]; src.loopEnd = lb[1]; off = lb[0] + (o.offset || 0) % (lb[1] - lb[0]); }
       let node = src;
-      if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; node.connect(f); node = f; }
+      let lpf = null; if (o.lp) { const f = lpf = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; node.connect(f); node = f; }
       if (o.hp) { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = o.hp; f.Q.value = 0.5; node.connect(f); node = f; }
       const g = ac.createGain(), lvl = (o.gain == null ? 1 : o.gain) * s.gain * (o.loop || o.jitter === false ? 1 : 0.89 + Math.random() * 0.22); // about +-1 dB per take so no two hits match
       if (o.fadeIn) { g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(lvl, at + o.fadeIn); } else g.gain.value = lvl;
       node.connect(g); node = g;
       if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); node.connect(p); node = p; }
-      node.connect(bus[o.bus || s.bus] || bus.sfx); if (o.send) node.connect(o.send);
+      node.connect(o.dest || bus[o.bus || s.bus] || bus.sfx); if (o.send) node.connect(o.send);
       const dur = o.dur || ((seg ? seg[1] : buf.duration) - (o.offset || 0)) / rate;
       if (o.fadeOut && !o.loop) { const f = Math.min(o.fadeOut, dur); g.gain.setValueAtTime(lvl, at + dur - f); g.gain.linearRampToValueAtTime(0.0001, at + dur); } // a cut clip ends without a click
       src.start(at, off); if (!o.loop) src.stop(at + dur + 0.02); else if (o.dur) src.stop(at + o.dur);
       note(name, o.bus || s.bus);
-      return { src, g, dur, at };
+      return { src, g, dur, at, lp: lpf };
     };
     function note(name, b) { log.push({ t: ac ? +ac.currentTime.toFixed(3) : 0, name, bus: b }); if (log.length > 80) log.shift(); }
     A.note = note;

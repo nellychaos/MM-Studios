@@ -55,15 +55,13 @@ grep -q "window.SIXES_API = '/api/v1'" "$OUT/sixes/index.html"
 rm -rf "$OUT/sixes/core" "$OUT/sixes/smash" "$OUT/sixes/.vercel" "$OUT/sixes/.vercelignore" "$OUT/sixes/vercel.json"
 mkdir -p "$OUT/sixes/prototype" && cp "$WT/sixes/prototype/replay.js" "$WT/sixes/prototype/config.js" "$WT/sixes/prototype/batpaths.js" "$WT/sixes/prototype/sim.js" "$OUT/sixes/prototype/"
 
-# Scout Swing: golf-v3/ is served at /swing/ (with its Scout files in assets/scout/), on Smash's pinned three.js (/smash/assets/vendor/,
-# the same file for both games). /golf/ holds only golf/audio.js until Swing moves to the core audio engine. Every game script
+# Scout Swing: golf-v3/ is served at /swing/ (with its Scout files in assets/scout/; its sound, audio.js, runs on /core/audio/), on Smash's
+# pinned three.js (/smash/assets/vendor/, the same file for both games). Every game script
 # except the tests and the dev tools, so a new module can never be left out.
 # The service worker carries the commit (the Smash pattern). Plus the replay files the API loads (golf-v3/rules.js, sim.js, holes.js, swing.js).
 mkdir -p "$OUT/swing" "$OUT/golf" "$OUT/golf-v3"
 (cd "$WT/golf-v3" && cp index.html manifest.webmanifest sw.js "$OUT/swing/" && for f in *.js; do case "$f" in test.js|solver.js|touch-sim.js|sw.js) ;; *) cp "$f" "$OUT/swing/" ;; esac; done && cp -R ui icons hdri audio assets "$OUT/swing/")
 V="swing-$SHA"; sedi "s/const VERSION = 'swing-dev'/const VERSION = '$V'/" "$OUT/swing/sw.js" && grep -q "'$V'" "$OUT/swing/sw.js"
-cp "$WT/golf/audio.js" "$OUT/golf/"
-sedi "s|new URL('../golf-v3/audio/'|new URL('../swing/audio/'|" "$OUT/golf/audio.js" && grep -q "'../swing/audio/'" "$OUT/golf/audio.js"
 sedi 's|"id": "/golf-v3/"|"id": "/swing/"|' "$OUT/swing/manifest.webmanifest" && grep -q '"id": "/swing/"' "$OUT/swing/manifest.webmanifest"
 cp "$WT/golf-v3/rules.js" "$WT/golf-v3/sim.js" "$WT/golf-v3/holes.js" "$WT/golf-v3/swing.js" "$OUT/golf-v3/"
 
@@ -86,7 +84,7 @@ printf '.env*\n.gitignore\nnode_modules\n*.md\n' > "$OUT/.vercelignore"
 # checks: the API loads the games' replay code from the site layout, and every file the pages ask for is there
 if [ -n "$CI_BUILD" ]; then API="$ROOT/api"; else API="$OUT/api"; fi
 node -e "require('$API/_lib/replay/smash.js'); require('$API/_lib/replay/sixes.js'); require('$API/_lib/replay/swing.js')" || { echo "the API cannot load the games' replay code"; exit 1; }
-for f in index.html privacy/index.html core/mm-studios-infra.js core/mm-studios-core.js core/mm-studios-telemetry.js core/vendor/meshopt_decoder.module.js core/brand/mm-studios.css core/brand/favicon-32.png smash/index.html smash/assets/scout/scout_clips.mo.glb sixes/assets/scout/scout_clips_cricket.mo.glb smash/sw.js sixes/index.html sixes/app3d.bundle.js sixes/sw.js smash/assets/venues swing/index.html swing/sw.js swing/game.js swing/ui/ui.js swing/input.js swing/presets.js swing/assets/scout/scout_clips_golf.mo.glb swing/assets/scout/scout_lod1.glb smash/assets/vendor/three-0.170.0/build/three.module.min.js golf/audio.js; do [ -e "$OUT/$f" ] || { echo "missing in the site: $f"; exit 1; }; done
+for f in index.html privacy/index.html core/mm-studios-infra.js core/mm-studios-core.js core/mm-studios-telemetry.js core/vendor/meshopt_decoder.module.js core/brand/mm-studios.css core/brand/favicon-32.png smash/index.html smash/assets/scout/scout_clips.mo.glb sixes/assets/scout/scout_clips_cricket.mo.glb smash/sw.js sixes/index.html sixes/app3d.bundle.js sixes/sw.js smash/assets/venues swing/index.html swing/sw.js swing/game.js swing/ui/ui.js swing/audio.js core/audio/mm-studios-audio.js swing/input.js swing/presets.js swing/assets/scout/scout_clips_golf.mo.glb swing/assets/scout/scout_lod1.glb smash/assets/vendor/three-0.170.0/build/three.module.min.js; do [ -e "$OUT/$f" ] || { echo "missing in the site: $f"; exit 1; }; done
 [ -e "$API/v1.js" ] || { echo "missing: api/v1.js"; exit 1; }
 [ -n "$CI_BUILD" ] || ! ls "$OUT"/api/*.js | grep -v "/v1.js$" || { echo "a stray function in api/"; exit 1; }
 echo "Built $OUT from $SHA ($(du -sh "$OUT" | cut -f1))."
