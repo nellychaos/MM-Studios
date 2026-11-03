@@ -5,3 +5,4 @@ __pycache__/
 dist/
 .vercel
 .env*.local
+kick/data/local/

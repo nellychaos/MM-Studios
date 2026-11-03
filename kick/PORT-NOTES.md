@@ -12,3 +12,8 @@
 kick/calib.js fits the evaluator (CAL in moments.js) from records {kind: ground|air|carry|shot, f: FEAT vector, y: 0|1, src}.
 Real tracking or event data (StatsBomb 360, Metrica, SkillCorner) can plug in as JSONL via `node calib.js --data real.jsonl [--real-weight w | --real-only] --write`.
 The adapter needs freeze frames mapped to the pitch frame (attack toward z=0, goal centre at x=0, metres) as S = {A, D, K}, then FEAT.pass/carry/shot. Requesting a shared adapter if one exists.
+
+## Pro mode and Big Moments (Nov 2026)
+
+- `G.valueAt` values any target (any receiver who wins the race to the spot), `G.candidates` searches a ring of spots, `RU.found` keeps only balls that really arrive in the sim. Pro play uses `RU.play(M, lines, { pro: true })`, where receivers read a ball into space (`W.chase` in the sim). Normal play, the daily and replays are unchanged.
+- Big Moments format: `kick/bigmoments.js` (StatsBomb style event + 360 freeze frame to a Kick moment). Licensed data stays local; see `DATA-LICENSES.md`. Request for core: a shared, per game community split store (today it is local only, `kick.v2` `big`).

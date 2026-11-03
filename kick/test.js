@@ -64,4 +64,33 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(n === 0 || good / n > .9, 'a close second best scores 70 or more'); }
 // bot conversion with the positioned keeper sits in a real range
 { const e = {}; for (let s = 1; s <= 600; s++) { const k = RU.bot(G.make(s, .5)).r.end; e[k] = (e[k] || 0) + 1; } const sh = (e.goal || 0) + (e.saved || 0) + (e.wide || 0) + (e.over || 0), c = (e.goal || 0) / (sh || 1); ok(sh > 15 && c >= .08 && c <= .35, 'bot goals per shot ' + (100 * c).toFixed(1) + ' is plausible'); }
+// pro mode: any ball is valued, the best found includes balls into space, only balls that really arrive count, and scoring stays relative
+{ const BM = require('./bigmoments.js'); let beat = 0, arrive = 0, n = 0, rel = 0, det = 1, touch = 0, ownBest = 0;
+  for (let s = 1; s <= 120; s++) { const M = G.make(s), ev = G.start(M), S = G.stateAt(M, 0, ev), E = G.options(M, 0, ev, M.carrier), fb = RU.found(M, S, 0, ev, M.carrier, E);
+    ok(fb && fb.value >= E.best.value - 1e-12, 'best found is never below the listed best ' + s);
+    if (fb.found) { n++; beat++; const r = RU.play(M, [{ t: 0, ...RU.lineFor(E.B, fb) }], { pro: 1 }), d = r.dec[0]; if (d.out === 'pass' && r.h === fb.to) arrive++; if (d.dec >= 95) ownBest++; }
+    const r1 = RU.play(M, [{ t: 0, ...RU.lineFor(E.B, E.best) }], { pro: 1 }), d1 = r1.dec[0]; if (d1.dec >= 0 && d1.dec <= 100 && d1.found && d1.mine) rel++;
+    if (s <= 10) { const r2 = RU.play(M, [{ t: 0, ...RU.lineFor(E.B, E.best) }], { pro: 1 }); if (J(r2.dec[0]) !== J(d1)) det = 0; }
+    const tl = { t: 0, pts: [[E.B[0], E.B[1]], [E.B[0] + .5, E.B[1] + 1], [E.B[0] + 1, E.B[1] + 2]], ms: 400 }, rt = RU.play(M, [tl], { pro: 1 }); if (rt.dec[0] && rt.dec[0].touch) touch++; }
+  ok(beat >= 20, 'a creative ball beats the listed best in some moments ' + beat); ok(arrive === n, 'every best found ball arrives in the sim ' + arrive + '/' + n);
+  ok(ownBest / Math.max(1, n) > .85, 'playing the best found scores about 100 ' + ownBest + '/' + n); ok(rel === 120, 'pro decisions carry the ball played and the best found'); ok(det, 'pro scoring is deterministic'); ok(touch >= 100, 'a short touch is a set up touch ' + touch);
+  { const M = G.make(7), v = G.valueAt(M, 0, null, null, [40, -50]); ok(v.kind === 'out' && v.value === 0, 'a ball out of play is worth nothing'); }
+  { const M = G.make(7), E = G.options(M, 0), sh = E.list.find(o => o.kind === 'shot'); if (sh) { const v = G.valueAt(M, 0, null, null, [sh.target[0], 0]); ok(v.kind === 'shot' && Math.abs(v.p - sh.p) < .15, 'a ball at goal is valued as the shot'); } }
+  // a set up touch does not count toward the decision average
+  { const M = G.make(9), E = G.options(M, 0), tl = { t: 0, pts: [[E.B[0], E.B[1]], [E.B[0] + .6, E.B[1] + 1.5]], ms: 400 }, r = RU.play(M, [tl, { t: 0, ...RU.lineFor(E.B, E.best) }], { pro: 1 });
+    const sc = r.dec.filter(d => !d.touch); ok(r.dec[0].touch && r.decision === (sc.length ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / sc.length) : 0), 'touch left out of the average'); }
+  // non pro play is unchanged by pro mode existing
+  { const M = G.make(5), E = G.options(M, 0), a = RU.play(M, [{ t: 0, ...RU.lineFor(E.B, E.best) }]); ok(a.dec[0].mine === undefined && a.dec[0].found === undefined, 'normal play has no pro fields'); }
+  // big moments: the converter, the illustrative moments, the judge and the local split
+  ok(J(BM.toPitch([120, 40])) === J([0, 0]) && J(BM.toPitch([0, 0])) === J([34, -105]) && BM.toPitch([60, 80])[0] === -34, 'StatsBomb to pitch frame');
+  const L = BM.samples(); ok(L.length >= 3, 'illustrative big moments ship');
+  for (const b of L) { const M = b.M; ok(M.A.length >= 8 && M.A.length <= 11 && M.D.length >= 8 && M.D.length <= 10, 'big moment players ' + b.id); ok(M.A[M.carrier] && Math.abs(M.A[M.carrier].x) <= 34 && M.A[M.carrier].z < 0 && M.A[M.carrier].z > -105, 'carrier on the pitch ' + b.id);
+    ok(M.A.some(a => a.run.type !== 'hold'), 'runs inferred from the later events ' + b.id); ok(b.real && b.real.label && b.real.value >= 0, 'real choice valued ' + b.id); ok(b.source === 'illustrative' && /Illustrative/.test(b.note), 'shipped moments are marked illustrative ' + b.id);
+    const Jd = BM.judge(b); ok(Jd.best && Jd.realScore >= 0 && Jd.realScore <= 100, 'judge ' + b.id); ok(!/[–—!]|\s-\s/.test(b.title + b.note + b.real.label), 'big moment copy ' + b.id);
+    ok(BM.bucket(b, Jd, b.real.target) === 'the real ball', 'the real ball buckets as itself ' + b.id);
+    const r = RU.play(M, [{ t: 0, ...RU.lineFor(Jd.E.B, Jd.best) }], { pro: 1 }); ok(r.dec[0] && r.dec[0].mine, 'big moment plays ' + b.id); }
+  { const st = {}; BM.split(st, 'x', 'a'); BM.split(st, 'x', 'a'); const sp = BM.split(st, 'x', 'b'); ok(sp[0].label === 'a' && sp[0].pct === 67 && sp[1].pct === 33, 'community split'); }
+  // no licensed data in the repo: nothing under kick/ but data/local (gitignored) may hold StatsBomb files
+  { const fs = require('fs'), cp = require('child_process'); let tracked = ''; try { tracked = cp.execSync('git ls-files kick', { cwd: __dirname + '/..' }).toString(); } catch (e) { tracked = ''; }
+    ok(!/data\/local|three-sixty|statsbomb.*\.json/i.test(tracked), 'no StatsBomb data tracked'); ok(fs.readFileSync(__dirname + '/../.gitignore', 'utf8').includes('kick/data/local/'), 'local data folder ignored'); } }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -13,9 +13,9 @@
   function closedAt(M, ev, h, T0, T1) { for (let k = 0; ; k++) { const s = Math.round((T0 + k / 10) * 1000) / 1000; if (s > T1 + 1e-9) return null;
       const S = G.stateAt(M, s, ev), b = S.A[h]; for (const d of S.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .95) return s; } }
   const trim = E => E.list.map(o => ({ id: o.id, kind: o.kind, label: o.label, value: o.value, p: o.p, target: o.target, offside: !!o.offside, to: o.to }));
-  function world(M, S, ts, ev, h) { const held = new Set(ev.filter(e => e.i != null).map(e => e.i));
+  function world(M, S, ts, ev, h, o = {}) { const held = new Set(ev.filter(e => e.i != null).map(e => e.i));
     return { mates: S.A.map((p, j) => { if (held.has(j)) return [p[0], p[1], 0, 0]; const q = G.runPos(M, j, ts + 2); return [p[0], p[1], cm(q[0] - p[0]), cm(q[1] - p[1])]; }),
-      defs: S.D.map(d => [cm(d[0]), cm(d[1])]), keeper: { x: S.K[0], z: S.K[1] }, wind: M.wind, passer: h, mateAt: (j, t) => held.has(j) ? S.A[j] : G.runPos(M, j, ts + t) }; }
+      defs: S.D.map(d => [cm(d[0]), cm(d[1])]), keeper: { x: S.K[0], z: S.K[1] }, wind: M.wind, passer: h, chase: !!o.pro, mateAt: (j, t) => held.has(j) ? S.A[j] : G.runPos(M, j, ts + t) }; }
   const weight = (pace, high) => (high ? (pace <= 18 ? 1 : .5) : 1 - clamp((Math.abs(pace - 8) - 3) / 7, 0, 1));
   // play a moment from a log of lines; returns every decision and how the move ended ('open' when it waits for the next line)
   function play(M, lines, o = {}) {
@@ -28,26 +28,40 @@
       const E = G.options(M, ts, ev, h), B = E.B, bestNow = E.best ? E.best.value : 0, den = Math.max(bestNow, best0 * .85, 1e-6);
       D.from = B.map(cm); D.opts = trim(E); D.best = E.best ? E.best.id : null;
       const dx = B[0] - line.pts[0][0], dz = B[1] - line.pts[0][1], L = SIM.clean({ pts: line.pts.map(p => [p[0] + dx, p[1] + dz]), ms: line.ms }); L.pts[0] = [cm(B[0]), cm(B[1])];
-      const Ep = L.pts[L.pts.length - 1], chord = hyp(Ep[0] - B[0], Ep[1] - B[1]); let chosen = null, exe = 0, out;
+      const ev0 = ev.slice(), h0 = h, Ep = L.pts[L.pts.length - 1], chord = hyp(Ep[0] - B[0], Ep[1] - B[1]); let chosen = null, exe = 0, out;
       const valueOf = id => { const x = E.list.find(q => q.id === id); return x ? x.value : 0; };
       if (chord <= 6.5 && Ep[1] <= -0.5) { const dur = cm(Math.max(.3, chord / 6.2)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to }; ev.push(cev);
         let lost = false; for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; for (const d of St.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .9) lost = true; }
         chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = null; D.dur = dur;
         if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; } else end = 'tackled'; }
-      else { const W = world(M, E.S, ts, ev, h), r = SIM.fly(W, B, L, { path: o.path }); D.strike = r.strike ? { name: r.strike.name, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end; D.dur = r.t; D.kx = r.keeperX; D.kd = r.keeperDive;
+      else { const W = world(M, E.S, ts, ev, h, o), r = SIM.fly(W, B, L, { path: o.path }); D.strike = r.strike ? { name: r.strike.name, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
         out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
         if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
           exe = r.kind === 'goal' ? (corner ? 100 : 75) : r.kind === 'saved' ? 45 : r.kind === 'wide' || r.kind === 'over' ? Math.round(30 * (1 - clamp(Math.max(Math.abs(r.gx || 0) - 3.66, (r.gy || 0) - 2.44, 0) / 4, 0, 1))) : 15; end = r.kind === 'goal' || r.kind === 'saved' || r.kind === 'wide' || r.kind === 'over' ? r.kind : r.kind; }
         else { if (r.kind === 'pass' && E.list.some(q => q.id === 'p' + r.to)) chosen = 'p' + r.to; else { let bd = 12; for (const q of E.list) if (q.kind === 'pass') { const e = hyp(q.target[0] - Ep[0], q.target[1] - Ep[1]); if (e < bd) { bd = e; chosen = q.id; } } }
           const opt = E.list.find(q => q.id === chosen);
-          if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace;
+          if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace; D.recv = r.to;
             if (G.offside(E.S, r.to, B)) { out = 'offside'; end = 'offside'; }
             else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); T = cm(ts + r.t); h = r.to; } }
           else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10; end = r.kind; } } }
-      D.chosen = chosen; D.out = out; D.exe = exe; D.dec = chosen ? Math.round(100 * Math.pow(clamp(valueOf(chosen) / den, 0, 1), 1.1)) : 0; D.label = chosen ? (E.list.find(q => q.id === chosen) || {}).label || '' : 'a ball to nobody'; dec.push(D);
+      D.chosen = chosen; D.out = out; D.exe = exe; D.dec = chosen ? Math.round(100 * Math.pow(clamp(valueOf(chosen) / den, 0, 1), 1.1)) : 0; D.label = chosen ? (E.list.find(q => q.id === chosen) || {}).label || '' : 'a ball to nobody';
+      if (o.pro) { // pro: the ball is valued where it was meant to go, against the best the search could find, the player's own ball included
+        const carry = chosen === 'carry', mine = carry ? G.valueAt(M, ts, ev0, h0, Ep) : chosen === 'shot' ? G.valueAt(M, ts, ev0, h0, [Ep[0], 0]) : G.valueAt(M, ts, ev0, h0, Ep, { air: !!D.highBall });
+        const fb = found(M, E.S, ts, ev0, h0, E), mv = out === 'pass' && D.recv != null && mine.to !== D.recv ? Math.max(mine.value * .5, valueOf(chosen)) : Math.max(mine.value, (E.list.find(q => q.id === chosen && hyp(q.target[0] - Ep[0], q.target[1] - Ep[1]) < 3) || {}).value || 0), top = Math.max(den, fb ? fb.value : 0, mv);
+        if (!chosen && out === 'pass') { chosen = 'free'; D.chosen = chosen; }
+        D.touch = carry && chord < 3; D.mine = { label: mine.label, target: mine.target, value: mv, p: mine.p, to: mine.to };
+        D.found = fb ? { label: fb.label, target: fb.target, value: fb.value, p: fb.p, to: fb.to, listed: !!fb.listed } : null; D.beat = mv >= top - 1e-9 && mv > bestNow;
+        D.dec = Math.round(100 * Math.pow(clamp(mv / top, 0, 1), 1.1)); D.label = mine.label; }
+      dec.push(D);
       if (!end && T > M.limit) end = 'time'; }
-    const n = dec.length; return { dec, end: end || (dec.length >= MAXDEC ? 'time' : 'open'), T, h, ev,
-      decision: n ? Math.round(dec.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(dec.reduce((a, d) => a + d.exe, 0) / n) : 0 }; }
+    const sc = dec.filter(d => !d.touch), n = sc.length; return { dec, end: end || (dec.length >= MAXDEC ? 'time' : 'open'), T, h, ev,
+      decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0 }; }
+  // pro mode: the best ball found, from the listed best and the search's top spots, each one played in the sim first so only a ball that really arrives counts
+  function found(M, S, ts, ev, h, E) { let best = E.best ? Object.assign({ listed: true }, E.best) : null, n = 0; const B = E.B;
+    for (const c of G.candidates(M, ts, ev, h)) { if (best && c.value <= best.value) break; if (++n > 14) break;
+      const r = SIM.fly(world(M, S, ts, ev, h, { pro: 1 }), B, SIM.clean(lineFor(B, c)));
+      if (r.kind === 'pass' && r.to === c.to && !G.offside(S, r.to, B)) { best = c; break; } }
+    return best; }
   // a line for an option, drawn the way a good player would: ground passes at a weight he can take, long balls lofted, shots driven to a corner
   function lineFor(B, opt) { const t = opt.kind === 'shot' ? [opt.target[0], 1] : opt.target, d = hyp(t[0] - B[0], t[1] - B[1]), n = 16, pts = [];
     for (let i = 0; i <= n; i++) pts.push([cm(B[0] + (t[0] - B[0]) * i / n), cm(B[1] + (t[1] - B[1]) * i / n)]);
@@ -73,6 +87,6 @@
     if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
   function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
-  const API = { WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G };
+  const API = { found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

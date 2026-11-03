@@ -95,11 +95,13 @@
     const b = launch(from, S.yaw, S.el, S.v, S.side, S.top), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
     const defs = (W.defs || []).map(d => ({ x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2] })), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
     const K = W.keeper ? { x: W.keeper.x, x0: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
+    // pro mode (W.chase): the mate best placed for a ball into space reads it and goes to meet it
+    let CH = -1; if (W.chase && W.mateAt) { const E = line.pts[line.pts.length - 1], ta = S.arrive || 1; let bt = 1e9; for (let i = 0; i < mates.length; i++) { if (i === W.passer) continue; const q = W.mateAt(i, ta), e = Math.hypot(q[0] - E[0], q[1] - E[1]); if (e < bt) { bt = e; CH = i; } } if (bt < 1.2) CH = -1; }
     for (let n = 0; n < 120 * 8 && !out; n++) { t = (n + 1) * DT; const px = b.p[0]; pz = b.p[2]; step(b, wind); if (b.p[1] > maxY) maxY = b.p[1];
       travelled += Math.sqrt((b.p[0] - px) * (b.p[0] - px) + (b.p[2] - pz) * (b.p[2] - pz)); if (path) path.push(b.p.slice());
       const bx = b.p[0], by = b.p[1], bz = b.p[2];
       // teammates make their runs (a set run over 2 s from the strike), and take a ball that reaches them at a weight they can control
-      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
+      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { if (i === CH && t > .3) { const ex = bx - m.x, ez = bz - m.z, e = Math.sqrt(ex * ex + ez * ez) || 1, st = Math.min(e, 7 * DT); m.x += ex / e * st; m.z += ez / e * st; } else { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; } if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
         if (travelled > 2) { const ex = bx - m.x, ez = bz - m.z, sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
           if (ex * ex + ez * ez < (W.mateAt ? 2.1 : 1.1) && by < 1.9) { out = sp > 21 ? { kind: 'heavy', to: i } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1 }; break; } } }
       if (out) break;

@@ -108,17 +108,17 @@ function lod() { if (!ST.S) return; const b = ST.S.ball; for (const [k, arr, pts
   const keep = new Set(order), free = pool.filter(F => !F.owner || !keep.has(arr.indexOf(F.owner))); for (const i of order) if (!arr[i].full) give(arr[i], free.shift()); } }
 // ---- where everyone is at moment time T (the moment's own model, the same one the rules and the evaluator read) ----
 function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T, ev); ST.S = S; const b = ballOver || [S.ball[0], .11, S.ball[1]];
-  if (loaded) { S.A.forEach((p, i) => { const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? p[0] : b[0], tz = i === S.h ? 0 : b[2]; move(P, p[0], p[1], i === S.h && !ballOver ? p[0] : tx, i === S.h && !ballOver ? p[1] + 5 : tz, dt); });
+  if (loaded) { ST.att.forEach((P, i) => { if (i >= S.A.length) P.root.visible = false; }); S.A.forEach((p, i) => { const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? p[0] : b[0], tz = i === S.h ? 0 : b[2]; move(P, p[0], p[1], i === S.h && !ballOver ? p[0] : tx, i === S.h && !ballOver ? p[1] + 5 : tz, dt); });
     ST.def.forEach((P, i) => { const p = S.D[i]; P.root.visible = !!p; if (p) move(P, p[0], p[1], b[0], b[2], dt); });
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 // ---- camera: high behind the ball, looking up the pitch at the players who matter for this touch ----
-function frameCam(snap, ex) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 10 : 12)) && p[1] > b[1] - 6;
+function frameCam(snap, ex, eo = {}) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 10 : 12)) && p[1] > b[1] - 6;
   const dd = p => Math.hypot(p[0] - b[0], p[1] - b[1]), kn = (arr, k) => arr.filter(p => p && dd(p) > .5 && dd(p) < (CT.far || 30) && p[1] > b[1] - 6).sort((p, q) => dd(p) - dd(q)).slice(0, k);
   /* frame the ball, its nearest options and markers, and any run within the near radius; pull back only when those demand it (a long switch) */
   const pts = ex ? [b, ...ex] : [b, ...kn(S.A, CT.ka || (tall ? 2 : 3)), ...kn(S.D, CT.kd || 1), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (!ex && b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
   const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), ex ? .35 : CT.lb || (tall ? .6 : .3));
-  const ang = CT.ang || (tall ? .5 : .58), dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 8 : 7), pos = new THREE.Vector3();
+  const span = ex ? Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])) : 0, ang = eo.ang && tall ? eo.ang : ex && tall && span > 30 ? .95 : CT.ang || (tall ? .5 : .58), dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 8 : 7), pos = new THREE.Vector3();
   const put = () => { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); };
   for (; d < (ex ? 95 : CT.dmax || (tall ? 18 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return (ex ? Math.abs(v.x) < .72 && v.y > -.35 && v.y < .7 : Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82); })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); }
@@ -129,7 +129,7 @@ function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.e
   clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(true);
   $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}, ${ST.dayI + 1} of 3` : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', `${M.stateTxt}. ${M.attF} against ${M.defF}`);
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
-  tip('Touch the ball to stop play and draw. The longer you wait, the more it changes.'); }
+  $('pressW').style.display = proOn() ? 'none' : ''; tip(proOn() ? 'Pro mode. Draw any ball: into space, a dink, first time. A short touch sets it up.' : 'Touch the ball to stop play and draw. The longer you wait, the more it changes.'); }
 function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = .6; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); frameCam(); tip(''); }
 const tip = t => { $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
 // ---- drawing ----
@@ -156,7 +156,7 @@ addEventListener('blur', () => { if (D.on) { D.on = false; clearInk(); ST.phase 
 // ---- a touch played: the rules decide, the view plays it back at real speed ----
 /* the points a flight or review must keep in view: where the ball went, the chosen option and the best one (their tags sit above them) */
 function keyPts(d) { const P = []; const o = id => d.opts.find(q => q.id === id); for (const q of [o(d.chosen), o(d.best)]) if (q && q.target) P.push(q.target); if (d.path && d.path.length) { const e = d.path[d.path.length - 1]; P.push([e[0], e.length > 2 ? e[2] : e[1]]); } return P; }
-function submit(line) { const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true }), d = res.dec[res.dec.length - 1]; if (!d) return;
+function submit(line) { const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true, pro: proOn() }), d = res.dec[res.dec.length - 1]; if (!d) return;
   ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; const ts = d.t + d.w;
   ST.anim = { t0: performance.now(), ts, dur: d.out === 'closed' || d.out === 'time' ? 0 : d.dur || 0, path: d.path, d }; frameCam(false, keyPts(d));
   if (d.strike) show(d.strike.name, Math.round(d.strike.v * 3.6) + ' km/h', 1000); }
@@ -171,7 +171,21 @@ const lanes = new THREE.Group(); scene.add(lanes); const tags = [];
 function clearLanes() { for (const m of lanes.children) m.geometry.dispose(); lanes.clear(); tags.length = 0; $('tags').innerHTML = ''; }
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const pct = v => String(Math.max(0, Math.min(100, Math.round(v * 100))));
-function review() { const d = ST.d; ST.phase = 'review'; clearLanes(); frameCam(false, keyPts(d)); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
+const proOn = () => ST.mode === 'big' || (ST.pro && ST.mode !== 'daily');
+function lane3(from, tgt, col, w, op, cls, txt) { const m = new THREE.Mesh(ribbon([from, tgt], w, .03), flat(col, op)); m.renderOrder = 7; lanes.add(m); const dot = new THREE.Mesh(new THREE.CircleGeometry(.42, 24), flat(col, .9)); dot.rotation.x = -Math.PI / 2; dot.position.set(tgt[0], .035, tgt[1]); dot.renderOrder = 7; lanes.add(dot);
+  if (txt) { const t = document.createElement('div'); t.className = 'tag ' + cls; t.innerHTML = txt; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); } }
+/* pro and big moments: the ball he played against the best the search found (his own when it beat them), and in a big moment the real one */
+function reviewPro(d) { ST.phase = 'review'; clearLanes(); const from = d.from, mine = d.mine, fb = d.found, bm = ST.mode === 'big' ? ST.big : null, P = [];
+  if (mine && mine.target) P.push(mine.target); if (fb && fb.target) P.push(fb.target); if (bm && bm.real) P.push(bm.real.target); frameCam(false, P, bm ? { ang: .9 } : {});
+  if (fb && !d.beat) lane3(from, fb.target, '#F4EEE6', .12, .8, 'top', `the best found<b>${pct(fb.p)}<i> chance</i></b>`);
+  const same = bm && bm.real && mine && d.chosen && Math.hypot(bm.real.target[0] - mine.target[0], bm.real.target[1] - mine.target[1]) < 1.5;
+  if (bm && bm.real && !same) lane3(from, bm.real.target, '#3E7CB1', .12, .85, 'real', `the real ball<b>${pct(bm.real.p)}<i> chance</i></b>`);
+  if (mine && d.chosen) lane3(from, mine.kind === 'shot' ? [mine.target[0], -.2] : mine.target, '#E8622C', .2, .95, 'me', `${d.beat ? 'your ball, the best found' : same ? 'your ball, the real one' : 'your ball'}<b>${pct(mine.p)}<i> chance</i></b>`);
+  const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : RU.WORD[d.out] || '';
+  const note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.touch ? 'A set up touch. It does not count toward the decision.' : d.beat ? (fb && fb.value > d.mine.value + 1e-9 ? 'Your ball beat the best the search found.' : 'Your ball was the best found, better than any listed option.') : d.dec >= 95 ? 'The best ball on.' : fb ? (d.dec >= 70 ? `Good ball. The best found was ${fb.label}.` : `The best found was ${fb.label}, ${pct(fb.p)} in 100.`) : '';
+  $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', [d.chosen ? `You played ${d.label}.` : '', note].filter(Boolean).join(' '));
+  $('rvGo').textContent = ST.mode === 'big' ? 'See the real choice' : ST.res.end === 'open' ? 'Play on' : 'See the move'; $('review').classList.add('on'); }
+function review() { const d = ST.d; if (d.mine !== undefined || (proOn() && !d.chosen)) return reviewPro(d); ST.phase = 'review'; clearLanes(); frameCam(false, keyPts(d)); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
   const shown = d.opts.slice().sort((a, b) => b.value - a.value).slice(0, 6); if (d.chosen && !shown.some(o => o.id === d.chosen)) shown.push(d.opts.find(o => o.id === d.chosen));
   for (const o of shown) { if (!o) continue; const r = o.value / best, me = o.id === d.chosen, tgt = o.kind === 'shot' ? [o.target[0], -.2] : o.target;
     const col = me ? '#E8622C' : new THREE.Color('#6f7b85').lerp(new THREE.Color('#f4eee6'), r).getStyle(), m = new THREE.Mesh(ribbon([from, tgt], me ? .2 : .07 + .12 * r, .03), flat(col, me ? .95 : .35 + .5 * r)); m.renderOrder = me ? 7 : 6; lanes.add(m);
@@ -182,7 +196,7 @@ function review() { const d = ST.d; ST.phase = 'review'; clearLanes(); frameCam(
   const bestO = d.opts.find(o => o.id === d.best), note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.chosen === d.best ? 'The best ball on.' : bestO ? (d.dec >= 70 ? `Good ball. ${cap(bestO.label)} was slightly better.` : d.dec >= 40 ? `Fair ball. ${cap(bestO.label)} was better, ${pct(bestO.p)} in 100.` : `The best ball on was ${bestO.label}, ${pct(bestO.p)} in 100.`) : '';
   $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', [d.label && d.chosen ? `You played ${d.label}.` : '', note, d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : ''].filter(Boolean).join(' '));
   $('rvGo').textContent = ST.res.end === 'open' ? 'Play on' : 'See the move'; $('review').classList.add('on'); }
-$('rvGo').onclick = () => { $('review').classList.remove('on'); if (ST.res.end === 'open') nextTouch(); else finish(); };
+$('rvGo').onclick = () => { $('review').classList.remove('on'); if (ST.mode === 'big') bigEnd(); else if (ST.res.end === 'open') nextTouch(); else finish(); };
 // ---- the end of a move, the daily, free play and the local stats ----
 const SAVE = 'kick.v2'; const prog = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } catch (e) { return { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } };
 const save = p => { try { localStorage.setItem(SAVE, JSON.stringify(p)); } catch (e) { /* private mode */ } };
@@ -191,9 +205,9 @@ function pickShare(p, phase, label) { const s = p.stats[phase] || {}, n = Object
 function finish() { const p = prog(), r = ST.res, M = ST.M; tally(p, M, r); clearLanes(); const endWord = RU.WORD[r.end] || 'Move over';
   if (ST.mode === 'daily') { ST.dayLogs[ST.dayI] = ST.lines.slice(); save(p); if (ST.dayI < 2) { ST.dayI++; startMoment(ST.day.moments[ST.dayI]); return; }
     const rec = RU.recordFrom(ST.day, ST.dayLogs); p.daily[ST.day.key] = { rec, logs: ST.dayLogs }; save(p); ST.rec = rec; endCard(rec); return; }
-  p.free.n++; p.free.dec += r.decision; p.free.exe += r.execution; save(p); ST.played++;
+  p.free.n++; p.free.dec += r.decision; p.free.exe += r.execution; save(p); ST.played++; if (p.free.n === 20 && !ST.pro) show('Pro mode unlocked', 'Turn it on from the menu', 2600); proLabel();
   $h('endTitle', endWord); $h('endScores', ''); $('endScores').innerHTML = `<span>Decision<b>${r.decision}</b></span><span>Execution<b>${r.execution}</b></span>`;
-  $h('endLine', `${r.dec.length} ${r.dec.length === 1 ? 'touch' : 'touches'}: ${r.dec.map(d => d.label || 'held it').join(', then ')}.`); $('next').style.display = ''; $('share').style.display = 'none'; $('end').classList.add('on'); }
+  $h('endLine', `${r.dec.length} ${r.dec.length === 1 ? 'touch' : 'touches'}: ${r.dec.map(d => d.label || 'held it').join(', then ')}.`); $('next').style.display = ''; $('next').textContent = 'Next moment'; $('share').style.display = 'none'; $('end').classList.add('on'); }
 function endCard(rec) { hideCards(); const p = prog(); $h('endTitle', `Daily No. ${rec.no}`); $('endScores').innerHTML = `<span>Decision<b>${Math.round(rec.dec.reduce((a, b) => a + b, 0) / 3)}</b></span><span>Execution<b>${Math.round(rec.exe.reduce((a, b) => a + b, 0) / 3)}</b></span>`;
   $h('endLine', rec.picks.map((k, i) => `${ST.day.moments[i].name}: ${k || 'held it'}`).join('. ') + '. A new daily tomorrow.'); $('next').style.display = 'none'; $('share').style.display = ''; $('end').classList.add('on'); }
 function shareText(rec) { const p = prog(); const lines = rec.picks.map((k, i) => { const M = ST.day.moments[i], s = pickShare(p, M.phase, k); return `I played ${k || 'nothing'}${s != null ? `, ${s}% of my ${M.name.toLowerCase()} picks went that way` : ''}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`; });
@@ -201,14 +215,34 @@ function shareText(rec) { const p = prog(); const lines = rec.picks.map((k, i) =
 function daily() { const key = CORE.dateKey(), p = prog(); ST.mode = 'daily'; ST.day = RU.daily(key); ST.dayI = 0; ST.dayLogs = [];
   if (p.daily[key]) { ST.rec = p.daily[key].rec; endCard(ST.rec); return; } startMoment(ST.day.moments[0]); }
 function free() { ST.mode = 'free'; const p = prog(); ST.played = ST.played || 0; ST.seed = ((p.free.seed || (Date.now() % 1e6)) + 1) >>> 0; p.free.seed = ST.seed; save(p); startMoment(G.make(ST.seed, { difficulty: ST.diff })); }
-$('pDaily').onclick = daily; $('pFree').onclick = free; $('next').onclick = free; $('menu').onclick = () => { hideCards(); ST.phase = 'title'; $('title').classList.add('on'); };
+$('pDaily').onclick = daily; $('pFree').onclick = free; $('menu').onclick = () => { hideCards(); clearLanes(); $('review').classList.remove('on'); ST.phase = 'title'; $('title').classList.add('on'); };
 $('pDiff').onclick = () => { ST.diff = ST.diff < .3 ? .5 : ST.diff < .7 ? .9 : .1; $('pDiff').textContent = 'Windows ' + (ST.diff < .3 ? 'open' : ST.diff < .7 ? 'normal' : 'tight'); };
 $('home').onclick = () => { hideCards(); ST.phase = 'title'; $('title').classList.add('on'); };
 $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); show('Copied', '', 1200); } } catch (e) { /* closed */ } };
 // ---- the live clock: the world runs until he touches the ball; if he waits too long a man gets to him ----
-function live(dt) { if (ST.phase !== 'live' || !CAM.still) return; if (ST.freeze > 0) { ST.freeze -= dt; return; } ST.clock += dt; const T = ST.T0 + ST.clock;
+function live(dt) { if (ST.phase !== 'live' || !CAM.still || ST.mode === 'big') return; /* a big moment holds at the instant the real ball was played */ if (ST.freeze > 0) { ST.freeze -= dt; return; } ST.clock += dt; const T = ST.T0 + ST.clock;
   if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; } pose(T, dt); }
-window.__kick = { frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
+// ---- big moments: a real situation, what would you do, then the real choice, the best found and how everyone else played it ----
+const BIG = { list: KickBig.samples(), local: false };
+fetch('data/local/bigmoments.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.moments && j.moments.length) { BIG.list = j.moments.concat(BIG.list); BIG.local = true; BIG.attr = j.attribution; } }).catch(() => { /* no local data: the illustrative moments only */ });
+function bigMenu() { hideCards(); clearLanes(); $('review').classList.remove('on'); ST.phase = 'title'; const L = $('bigList'); L.innerHTML = '';
+  BIG.list.forEach((bm, i) => { const b = document.createElement('button'); b.className = 'alt'; b.innerHTML = `${bm.title}<small>${bm.note || ''}</small>`; b.onclick = () => bigPlay(i); L.appendChild(b); });
+  $h('bigSrc', BIG.local ? BIG.attr || '' : 'Illustrative moments. Real ones load from a local import.'); $('big').classList.add('on'); }
+function bigPlay(i) { ST.mode = 'big'; ST.big = BIG.list[i]; ST.bigI = i; const M = ST.big.M; startMoment(M);
+  $h('lvName', 'Big moment'); $h('touch', ST.big.title); $h('state', `${M.stateTxt}. What would you do?`); tip(M.unseen ? `${22 - M.unseen} players in view. Touch the ball to draw any ball.` : 'Touch the ball to draw any ball.'); }
+function bigEnd() { const bm = ST.big, d = ST.d, J = KickBig.judge(bm), p = prog(); p.big = p.big || {}; const k = d && d.chosen && d.mine ? KickBig.bucket(bm, J, d.mine.target) : 'held it', sp = KickBig.split(p.big, bm.id, k); save(p);
+  hideCards(); clearLanes(); $h('endTitle', bm.title); $('endScores').innerHTML = `<span>You<b>${d ? d.dec : 0}</b></span><span>${bm.source === 'illustrative' ? 'The example' : 'The real ball'}<b>${J.realScore == null ? 0 : J.realScore}</b></span>`;
+  const n = Object.values(p.big[bm.id]).reduce((a, b) => a + b, 0);
+  $h('endLine', [d && d.chosen ? `You played ${d.label}.` : 'You held it.', bm.real ? `${bm.source === 'illustrative' ? 'The example player' : 'The real player'} went for ${bm.real.label}, ${pct(bm.real.p)} in 100.` : '', J.best ? `The best found was ${J.best.label}, ${pct(J.best.p)} in 100.` : '',
+    n >= 2 ? `On this device: ${sp.slice(0, 3).map(s => `${s.pct}% ${s.label}`).join(', ')}.` : 'The split shows once a few balls are played here.'].filter(Boolean).join(' '));
+  $('next').style.display = ''; $('next').textContent = 'Next big moment'; $('share').style.display = 'none'; $('end').classList.add('on'); }
+$('pBig').onclick = bigMenu; $('bigBack').onclick = () => { hideCards(); $('title').classList.add('on'); };
+$('next').onclick = () => { if (ST.mode === 'big') bigPlay((ST.bigI + 1) % BIG.list.length); else free(); };
+/* pro mode: unlocks after 20 moments, or by this toggle; no windows, any ball valued, compared against the best found */
+const proLabel = () => { const p = prog(), n = (p.free.n || 0) + Object.keys(p.daily).length * 3; $('pPro').textContent = 'Pro mode ' + (ST.pro ? 'on' : n >= 20 ? 'off, unlocked' : 'off'); };
+{ const p = prog(); ST.pro = !!p.pro; proLabel(); }
+$('pPro').onclick = () => { const p = prog(); ST.pro = !ST.pro; p.pro = ST.pro; save(p); proLabel(); };
+window.__kick = { BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
 // ---- boot: the title over a moment from today; the players load in the background ----
 { const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('title').classList.add('on'); tip(''); }
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });

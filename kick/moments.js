@@ -153,6 +153,28 @@
     if (hyp(B[0], B[1]) < 35) { const d = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / d, 0, 1), raw = lane(S, B, [0, 0], 24, M, false), f = FEAT.shot(d, ang, raw, Math.abs(S.K[0] - B[0] * .9 / (d || 1))), p = chance('shot', f);
       const aim = S.K[0] - B[0] * .9 / d > 0 ? -2.7 : 2.7; out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [aim, 0], p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
     let best = null; for (const o of out) if (!best || o.value > best.value) best = o; return { S, B, h, T, list: out, best }; }
+  // ---- pro mode: the value of any ball, not only the listed ones. tgt is where the ball is meant to end up, o.air for a lofted ball or a dink ----
+  // The receiver is whoever wins the race to the spot (a run picked up on the move), against the nearest defender's race and the lane on the way.
+  // PCAL: fitted against the sim with receivers reading the ball (node /tmp/vfit.js style check, 400 seeds, about 7000 balls, ECE .04)
+  const PCAL = { a: .55, b: .2 }, pcal = p => { p = clamp(p, 1e-4, 1 - 1e-4); return 1 / (1 + Math.exp(-(PCAL.a * Math.log(p / (1 - p)) + PCAL.b))); };
+  function valueAt(M, T, ev, h, tgt, o = {}) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i));
+    const d = hyp(tgt[0] - B[0], tgt[1] - B[1]), base = { id: 'free', target: [cm(tgt[0]), cm(tgt[1])], mine: true };
+    if (tgt[1] > -0.6 && Math.abs(tgt[0]) < 5 && hyp(B[0], B[1]) < 40) { const gd = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / gd, 0, 1), raw = lane(S, B, [tgt[0], 0], 24, M, false), f = FEAT.shot(gd, ang, raw, Math.abs(S.K[0] - tgt[0])), p = chance('shot', f);
+      return Object.assign(base, { kind: 'shot', label: 'the shot', p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
+    if (d < 6.5 || !inPitch(tgt)) { if (!inPitch(tgt)) return Object.assign(base, { kind: 'out', label: 'out of play', p: 0, value: 0 });
+      const raw = lane(S, B, tgt, 6.2, M, false); let dn = 1e9, dq = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dq) dq = b; }
+      const f = FEAT.carry(raw, dn, dq), p = chance('carry', f); return Object.assign(base, { kind: 'carry', label: d < 3 ? 'a set up touch' : 'the carry', p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
+    const air = o.air != null ? !!o.air : d > 26, tt = air ? .0832 * Math.sqrt(16.46 * d) + .15 : d / ((Math.sqrt(81 + 6 * d) + 9) / 2) + .1;
+    let j = -1, tm = 1e9; for (let i = 0; i < M.A.length; i++) { if (i === h) continue; const q = hasHold.has(i) ? S.A[i] : runPos(M, i, T + tt), e = hyp(q[0] - tgt[0], q[1] - tgt[1]), t = e < .8 ? 0 : (e - .8) / 7 + .15; if (t < tm) { tm = t; j = i; } }
+    let td = 1e9, dp = 1e9; for (const q of S.D.concat([S.K])) { const e = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (e < dp) dp = e; const t = (e > .8 ? e - .8 : 0) / M.vdef + M.react; if (t < td) td = t; }
+    const arrive = tm > tt ? tm : tt, pa = sig(2.2 * (td - arrive) + 1) * sig(3 * (tt + .6 - tm)), pres = clamp(1 - (dp - M.vdef * tt * .5 - 1) / 7, 0, 1);
+    const raw = lane(S, B, tgt, d / tt, M, air), f = FEAT.pass(raw, d, pres, .86), p = pcal(chance(air ? 'air' : 'ground', f) * pa), off = j >= 0 && offside(S, j, B);
+    return Object.assign(base, { kind: 'pass', to: j, air, label: j >= 0 ? label(M, S, B, j, tgt, air) + (tm > .5 ? ' into space' : '') : 'a ball to nobody', p: cm(p), f, offside: off, value: off || j < 0 ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * .86 * 10000) / 10000 }); }
+  // every ball the search tries, best first: a ring of spots around the ball, on the ground and in the air (rules.js checks the top ones in the sim)
+  function candidates(M, T, ev, h) { const S = stateAt(M, T, ev || start(M)), B = S.A[h == null ? M.carrier : h], out = [];
+    for (const r of [8, 12, 17, 23, 30, 38, 47]) for (let k = 0; k < 24; k++) { const a = k * .2618, tgt = [B[0] + r * SIM.DM.msin(a), B[1] + r * SIM.DM.mcos(a)];
+      for (const air of r > 20 ? [false, true] : [false]) { const v = valueAt(M, T, ev, h, tgt, { air }); if (v.kind === 'pass' && v.value > 0) out.push(Object.assign(v, { mine: false, found: true })); } }
+    return out.sort((x, y) => y.value - x.value); }
   // ---- the realism filter ----
   function real(M) { const S = stateAt(M, 0), all = S.A.concat(S.D), why = [];
     for (const p of all) if (!inPitch(p)) why.push('off the pitch');
@@ -168,6 +190,6 @@
     if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
     return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
-  const API = { CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, start, runPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  const API = { valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, start, runPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
