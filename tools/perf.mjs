@@ -4,7 +4,7 @@
 // headless Chrome (tools/smoke.mjs launch: its own free port, its own temp profile, killed at the end) and, for a local
 // run, a static server for this repo on its own free port (tools/mechanics/cdp.mjs serve).
 //
-//   node tools/perf.mjs                      both games, desktop and phone (375x812, touch, CPU 4x slower), served from this repo
+//   node tools/perf.mjs                      all three games (Smash, Sixes, Swing), desktop and phone (375x812, touch, CPU 4x slower), served from this repo
 //   node tools/perf.mjs --game smash --only phone --seconds 20 --json out.json
 //   node tools/perf.mjs --url https://scout-smash.vercel.app --game smash     a deployed build instead of the repo
 //   --net 4g      emulate a phone link for the load (9 Mbps down, 1.5 up, 85 ms round trip); off by default
@@ -44,11 +44,13 @@ const INSTRUMENT = `(() => {
     wrap('linkProgram', P.links);
     const gpp = K.prototype.getProgramParameter; K.prototype.getProgramParameter = function (p, n) { const t = performance.now(), r = gpp.call(this, p, n), d = performance.now() - t; if (d > 0.3) P.links.push([t, d, 'wait']); return r; };
     for (const n of ['texImage2D', 'texSubImage2D', 'compressedTexImage2D', 'texImage3D']) wrap(n, P.tex);
+    // draw calls per frame for a game that exposes no renderer (Swing's renderer is inside its module): a counter, read in the frame tick
+    if (window.__perfCountDraws) for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = K.prototype[n]; if (f) K.prototype[n] = function () { P.draws = (P.draws || 0) + 1; return f.apply(this, arguments); }; }
   }
   const raf = window.requestAnimationFrame.bind(window); let prev = 0;
   // --jitter <ms>: noise on the frame timestamps the game sees (a real phone's frame clock is not exact), so a frame loop that sits on a step boundary shows it
   const J = +(new URLSearchParams(location.search).get('__jitter') || window.__perfJitter || 0); if (J) { let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); window.requestAnimationFrame = cb => raf(t => cb(t + (r() - 0.5) * 2 * J)); }
-  const tick = t => { const now = performance.now(); if (prev) { const G = window.__smash, X = window.__G, S = G ? G.S : X ? X.S : null; P.frames.push([now, now - prev, S ? S.tick : -1, S ? (S.__id || (S.__id = Math.random())) : 0]); } prev = now; if (P.frames.length > 30000) P.frames.splice(0, 10000); raf(tick); };
+  const tick = t => { const now = performance.now(); if (window.__perfCountDraws) { P.drawsLast = P.draws || 0; P.draws = 0; } if (prev) { const G = window.__smash, X = window.__G, S = G ? G.S : X ? X.S : null; P.frames.push([now, now - prev, S ? S.tick : -1, S ? (S.__id || (S.__id = Math.random())) : 0]); } prev = now; if (P.frames.length > 30000) P.frames.splice(0, 10000); raf(tick); };
   raf(tick);
 })();`;
 
@@ -66,6 +68,21 @@ const GAMES = {
     stats: '(() => { const i = window.__r3info && window.__r3info(); return i && { calls: i.calls, tris: i.tris, progs: i.progs, texs: i.texs, geos: i.geos }; })()',
     play: 'window.__G.venue',
     keys: ['d', 'a'], touchAt: (w, h) => ({ x: w * 0.5, y: h * 0.6 })
+  },
+  swing: { // Scout Swing: golf-v3/ in the repo, /swing/ on the site
+    path: '/golf-v3/index.html', countDraws: true,
+    ready: "document.body.dataset.ready === '1'", // the first frame drawn (game.js frame())
+    stats: "(() => { const c = document.querySelector('#stage canvas'); return { calls: window.__perf.drawsLast, pr: c && c.clientWidth ? Math.round(c.width / c.clientWidth * 100) / 100 : null }; })()",
+    // first tee shot: from the title, Tee off (today's Daily), Skip on the flyby, until Scout can swing (the hole built and its shaders warm)
+    title: "!!document.querySelector('#fam [data-play], #fam .mms-cta, #bDaily') && !document.getElementById('mms-load')",
+    teeOff: "(() => { const p = document.querySelector('#fam [data-play], #fam .mms-cta'); if (p) p.click(); else document.getElementById('bDaily').click(); return true; })()",
+    firstShot: "(() => { if (V3.mode === 'overview') document.getElementById('skip').click(); return (V3.mode === 'aim' || V3.mode === 'putt') && !V3.busy; })()",
+    play: 'V3.R && V3.R.key',
+    // the bot plays the round (the qa-smoke shot: the suggested club at the pin), skips each flyby and hole card; run at each input tick
+    step: `(() => { const G = V3; if (G.mode === 'overview') { document.getElementById('skip').click(); return 'skip'; } if (G.mode === 'card') { const b = document.getElementById('nx'); if (b) b.click(); return 'card'; }
+      if ((G.mode === 'aim' || G.mode === 'putt') && !G.busy) { const h = G.api.H(), d = Math.hypot(h.cup[0] - G.st.ball[0], h.cup[1] - G.st.ball[1]), c = GolfSim.CLUBS.find(c => c.id === G.club), l = GolfSim.SURF[h.surf(...G.st.ball)].pow || 1;
+        G.api.play(0, c.id === 'P' ? Math.min(1, Math.sqrt(d * 1.12 / GolfRules.puttMax(d))) : Math.min(1, Math.min(d, G.target) / (c.carry * l) * .97)); return 'shot'; } return G.mode; })()`,
+    keys: [], touchAt: (w, h) => ({ x: w * 0.85, y: h * 0.3 }) // a tap with no drag: the stage starts a stroke and cancels it (no swing)
   }
 };
 
@@ -73,6 +90,7 @@ async function runOne(cdp, gameName, profName, base, o = {}) { const FLOW = o.fl
   const g = GAMES[gameName], prof = PROFILES[profName], P = await openPage(cdp, prof), out = { game: gameName, profile: profName };
   try {
     if (JITTER) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__perfJitter = ${+JITTER};` });
+    if (g.countDraws) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__perfCountDraws = 1;' });
     await P.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
     if (opt('inject', null)) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: opt('inject') }); // --inject <js>: an experiment before the game starts
     if (opt('storage', null)) await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${opt('storage').split(',').map(kv => `localStorage.setItem(${JSON.stringify(kv.split('=')[0])}, ${JSON.stringify(kv.split('=').slice(1).join('='))});`).join(' ')} } catch (e) {}` }); // --storage k=v,k2=v2: settings before the game starts
@@ -104,14 +122,17 @@ async function runOne(cdp, gameName, profName, base, o = {}) { const FLOW = o.fl
       const tTitle = await P.ev('performance.now()'); await P.tap('[data-play]').catch(e => { out.flowErr = e.message; });
       await P.until(`window.__scoutMenu.state.screen === 'play' && window.__sceneReady && window.__sceneReady() && window.__G.S.phase === 'runup'`, 120000, 'first ball').catch(e => { out.flowErr = e.message; });
       const tPlay = await P.ev('performance.now()'); out.flow = { titleAt: r1(tTitle), tapToBallMs: r1(tPlay - tTitle), firstBallAt: r1(tPlay), venue: await P.ev('window.__G.venue') }; }
+    if (g.firstShot) { await P.until(g.title, 60000, 'title').catch(e => { out.flowErr = e.message; }); const tTitle = await P.ev('performance.now()');
+      await P.ev(g.teeOff).catch(e => { out.flowErr = e.message; }); await P.until(g.firstShot, 60000, 'first tee shot').catch(e => { out.flowErr = e.message; });
+      const tShot = await P.ev('performance.now()'); out.flow = { titleAt: r1(tTitle), tapToBallMs: r1(tShot - tTitle), firstBallAt: r1(tShot), venue: await P.ev('V3.R && V3.R.holes.join(",")').catch(() => null) }; }
     if (o.loadOnly) { await P.close(); return out; }
     // play: a match (Smash, the demo bot plays Scout) or the demo innings (Sixes)
     out.venue = await P.ev(g.play);
     // the first input of a visit starts the audio (a one-time cost): it happens here, before the measured window, and is reported apart
     await sleep(2500); // the match or innings start (world build, first frames) settles first, so its tasks are not put on the input
     const tIn = await P.ev('performance.now()');
-    const input = async i => { if (prof.mobile) { const p = g.touchAt(prof.width, prof.height); await P.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }).catch(() => {}); await sleep(120); await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(() => {}); }
-      else { const k = g.keys[i % g.keys.length]; await P.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: 'Key' + k.toUpperCase(), text: k }).catch(() => {}); await sleep(120); await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: 'Key' + k.toUpperCase() }).catch(() => {}); } };
+    const input = async i => { if (g.step) await P.ev(g.step).catch(() => {}); if (prof.mobile) { const p = g.touchAt(prof.width, prof.height); await P.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }).catch(() => {}); await sleep(120); await P.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(() => {}); }
+      else if (g.keys.length) { const k = g.keys[i % g.keys.length]; await P.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: 'Key' + k.toUpperCase(), text: k }).catch(() => {}); await sleep(120); await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: 'Key' + k.toUpperCase() }).catch(() => {}); } };
     await input(0); await sleep(2500);
     out.firstInput = { longTaskMs: await P.ev(`Math.round(Math.max(0, ...window.__perf.lt.filter(x => x[0] >= ${tIn}).map(x => x[1])))`),
       scripts: await P.ev(`window.__perf.loaf.filter(x => x.s >= ${tIn} && x.d > 50).flatMap(x => x.scripts.filter(s => s.d > 10).map(s => s.f + ' ' + s.d + 'ms' + (s.inv ? ' (' + s.inv + ')' : '')))`) };
@@ -154,6 +175,7 @@ async function runOne(cdp, gameName, profName, base, o = {}) { const FLOW = o.fl
       worst: spikes.sort((a, b) => b.ms - a.ms).slice(0, 6),
       loafTop: topScripts(D.loaf)
     };
+    if (g.firstShot && out.flow) out.play.firstShot = out.flow.firstBallAt;
   } catch (e) { out.error = e.message; }
   await P.close();
   return out;
@@ -177,7 +199,7 @@ function line(r) {
   if (r.error) return `${r.game} ${r.profile}: ERROR ${r.error}`;
   const L = r.load, p = r.play;
   return [`${r.game} ${r.profile} (${r.venue}; GL ${r.gl})`,
-    ...(r.flow ? [`  play flow: title at ${r.flow.titleAt} ms, Play tapped -> first ball ${r.flow.tapToBallMs} ms (at ${r.flow.firstBallAt} ms, ${r.flow.venue})${r.flowErr ? ' ERROR ' + r.flowErr : ''}`] : []),
+    ...(r.flow ? [`  play flow: title at ${r.flow.titleAt} ms, ${r.game === 'swing' ? 'Tee off and Skip -> first tee shot' : 'Play tapped -> first ball'} ${r.flow.tapToBallMs} ms (at ${r.flow.firstBallAt} ms, ${r.flow.venue})${r.flowErr ? ' ERROR ' + r.flowErr : ''}`] : []),
     `  load: DOM ${L.dcl} ms, load ${L.load} ms, 3D ready ${L.to3d} ms; ${r.bytes.totalKB} KB in ${r.bytes.requests} requests; ${L.shaderLinks} shader links, ${L.texUploads} texture uploads; long tasks before 3D: ${L.longTaskTotal} ms (${L.longTasks.join(', ')})`,
     `  play ${p.seconds} s: ${p.fps} fps, frame p50 ${p.p50} / p95 ${p.p95} / p99 ${p.p99} / max ${p.max} ms; ${p.spikes} frames over ${p.spikeOver} ms; long tasks ${p.longTasks} (max ${p.longTaskMax} ms, ${p.longTasksOver50} over 50)`,
     `  in play: ${p.shaderLinks} shader links (${p.linkMs} ms), ${p.texUploads} texture uploads over 1 ms; ${p.gcs} GCs, ${p.allocMBs} MB/s allocated, heap ${p.heapMB} MB`,
@@ -200,7 +222,7 @@ async function main() {
   process.on('SIGINT', () => { stop(); process.exit(130); });
   const all = [];
   try {
-    for (const gname of GAME ? [GAME] : ['smash', 'sixes']) for (const pname of ONLY ? [ONLY] : ['desktop', 'phone']) {
+    for (const gname of GAME ? [GAME] : ['smash', 'sixes', 'swing']) for (const pname of ONLY ? [ONLY] : ['desktop', 'phone']) {
       const r = await runOne(cdp, gname, pname, base); all.push(r); console.log(line(r) + '\n');
     }
   } finally { stop(); }
