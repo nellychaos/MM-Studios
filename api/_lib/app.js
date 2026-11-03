@@ -9,6 +9,9 @@ const words = require('./words.js');
 const REPLAY = { smash: require('./replay/smash.js'), sixes: require('./replay/sixes.js'), swing: require('./replay/swing.js') };
 
 const ABANDON_MIN = 30, GRACE_MIN = 15, MAX_INPUT_BYTES = 512 * 1024, MAX_CLUBS = 10, MAX_MEMBERS = 200, BOARD_TOP = 100;
+// the week and the month (Nelson 2026-11-03, docs/systems-design.md 5a): a week counts each player's best 5 Dailies of 7 in each game, and a
+// month counts the best 3 weeks whose Monday falls in it. Casual players can miss days and still finish high
+const WEEK_BEST = 5, MONTH_BEST = 3;
 // open clubs (CLUBS.md): the top ten on a club board, and the joins one player may make in 24 hours
 const CLUB_TOP = 10, CLUB_JOINS_PER_DAY = 6;
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -168,6 +171,7 @@ async function scopeFilter(p, o, params) {
   }
   if (o.scope === 'open') { params.push(openClub(o.club).slug); return ` and a.player_id in (select player_id from club_picks where slug = $${params.length})`; }
   if (o.scope === 'league') return SOCIAL.leagueFilter(p, o, params); // a friend league: members only (social.js)
+  if (o.scope === 'rivals') return SOCIAL.rivalFilter(p, params); // the rival league: you and your rivals (social.js)
   return '';
 }
 async function board(p, game, o) {
@@ -199,22 +203,48 @@ async function clubBoards(p, game) {
     out.push({ slug, name: b.name, members: b.members, total: b.total, division: b.division, me: b.me, rows: b.rows.slice(0, 3) }); }
   return { game: gameOf(game).id, clubs: out };
 }
-// the week: each day earns the percentile you beat (0-100); a week is worth up to 700 per game
+// each ranked daily earns the percentile it beat that day (0-100) in its board; the SQL for those days between $1 and $2
+const DAY_PCT = gf => `select a.player_id, a.game, a.day, case when count(*) over w = 1 then 100 else round(100.0 * (rank() over (w order by a.rank_key asc) - 1) / (count(*) over w - 1)) end as pct
+      from attempts a where a.day between $1 and $2 and a.status in ('submitted','verified','abandoned')${gf}
+      window w as (partition by a.game, a.day, a.division)`;
+// the week: in each game a player's best WEEK_BEST days count, so a week is worth up to 500 per game
 async function week(p, o) {
   const ws = Core.weekStart(o.week || today()), we = Core.addDays(ws, 6), game = o.game && o.game !== 'all' ? gameOf(o.game).id : null;
   await closeStale();
   const params = [ws, we]; let gf = ''; if (game) { params.push(game); gf = ` and a.game = $${params.length}`; }
   const filter = await scopeFilter(p, o, params);
-  const rows = await db.query(`with d as (
-      select a.player_id, a.game, a.day, case when count(*) over w = 1 then 100 else round(100.0 * (rank() over (w order by a.rank_key asc) - 1) / (count(*) over w - 1)) end as pct
-      from attempts a where a.day between $1 and $2 and a.status in ('submitted','verified','abandoned')${gf}
-      window w as (partition by a.game, a.day, a.division))
-    select d.player_id, pl.handle, pl.friend_code, sum(d.pct)::int as points, count(*)::int as days
-    from d join players pl on pl.id = d.player_id where true${filter.replace(/a\.player_id/g, 'd.player_id')}
-    group by d.player_id, pl.handle, pl.friend_code order by points desc, days desc`, params);
+  const rows = await db.query(`with d as (${DAY_PCT(gf)}),
+      b as (select d.*, row_number() over (partition by d.player_id, d.game order by d.pct desc, d.day) as rn from d)
+    select b.player_id, pl.handle, pl.friend_code, (sum(b.pct) filter (where b.rn <= ${WEEK_BEST}))::int as points, count(*)::int as days
+    from b join players pl on pl.id = b.player_id where true${filter.replace(/a\.player_id/g, 'b.player_id')}
+    group by b.player_id, pl.handle, pl.friend_code order by points desc, days desc`, params);
   const out = (r, i) => ({ rank: i + 1, name: name(r), points: r.points, days: r.days, me: !!p && r.player_id === p.id });
   const meIdx = p ? rows.findIndex(r => r.player_id === p.id) : -1;
-  return { week: ws, to: we, game: game || 'all', max: (game ? 1 : Games.list().length) * 700, total: rows.length, rows: rows.slice(0, BOARD_TOP).map(out), me: meIdx >= 0 ? out(rows[meIdx], meIdx) : null };
+  return { week: ws, to: we, game: game || 'all', best: WEEK_BEST, max: (game ? 1 : Games.list().length) * WEEK_BEST * 100, total: rows.length, rows: rows.slice(0, BOARD_TOP).map(out), me: meIdx >= 0 ? out(rows[meIdx], meIdx) : null };
+}
+// the month: the weeks whose Monday falls in it (4 or 5); in each game a player's best MONTH_BEST weeks count, so up to 1,500 per game
+function monthWeeks(m) {
+  let mon = Core.weekStart(m + '-01'); if (mon < m + '-01') mon = Core.addDays(mon, 7);
+  const weeks = []; for (let d = mon; d.slice(0, 7) === m; d = Core.addDays(d, 7)) weeks.push(d);
+  return weeks;
+}
+async function month(p, o) {
+  const m = /^\d{4}-\d{2}$/.test(String(o.month || '')) ? o.month : today().slice(0, 7), weeks = monthWeeks(m), from = weeks[0], to = Core.addDays(weeks[weeks.length - 1], 6);
+  const game = o.game && o.game !== 'all' ? gameOf(o.game).id : null;
+  await closeStale();
+  const params = [from, to]; let gf = ''; if (game) { params.push(game); gf = ` and a.game = $${params.length}`; }
+  const filter = await scopeFilter(p, o, params);
+  const rows = await db.query(`with d as (${DAY_PCT(gf)}),
+      b as (select d.*, date_trunc('week', d.day)::date as wk, row_number() over (partition by d.player_id, d.game, date_trunc('week', d.day) order by d.pct desc, d.day) as rn from d),
+      w as (select b.player_id, b.game, b.wk, (sum(b.pct) filter (where b.rn <= ${WEEK_BEST})) as pts from b group by b.player_id, b.game, b.wk),
+      mw as (select w.*, row_number() over (partition by w.player_id, w.game order by w.pts desc, w.wk) as rk from w)
+    select mw.player_id, pl.handle, pl.friend_code, (sum(mw.pts) filter (where mw.rk <= ${MONTH_BEST}))::int as points, count(distinct mw.wk)::int as weeks
+    from mw join players pl on pl.id = mw.player_id where true${filter.replace(/a\.player_id/g, 'mw.player_id')}
+    group by mw.player_id, pl.handle, pl.friend_code order by points desc, weeks desc`, params);
+  const out = (r, i) => ({ rank: i + 1, name: name(r), points: r.points, weeks: r.weeks, me: !!p && r.player_id === p.id });
+  const meIdx = p ? rows.findIndex(r => r.player_id === p.id) : -1;
+  return { month: m, weeks, from, to, game: game || 'all', best: MONTH_BEST, max: (game ? 1 : Games.list().length) * MONTH_BEST * WEEK_BEST * 100,
+    total: rows.length, rows: rows.slice(0, BOARD_TOP).map(out), me: meIdx >= 0 ? out(rows[meIdx], meIdx) : null };
 }
 
 // ---- the player's overview: streaks, today per game ----
@@ -329,6 +359,7 @@ const ROUTES = [
   ['GET', /^boards\/([a-z]+)$/, async (q, m) => board(await auth(q.req, false), m[1], q.query)],
   ['GET', /^boards\/([a-z]+)\/clubs$/, async (q, m) => clubBoards(await auth(q.req, true), m[1])],
   ['GET', /^week$/, async (q) => week(await auth(q.req, false), q.query)],
+  ['GET', /^month$/, async (q) => month(await auth(q.req, false), q.query)],
   ['GET', /^clubs$/, async (q) => clubs(await auth(q.req, true))],
   ['POST', /^clubs$/, async (q) => createClub(await auth(q.req, true), q.body)],
   ['POST', /^clubs\/([A-Za-z0-9]{6})\/join$/, async (q, m) => joinClub(await auth(q.req, true), m[1])],

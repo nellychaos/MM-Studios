@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "node dev.js",
-    "test": "node core/conformance.js && node core/progress-test.js && node core/bests-test.js && node core/loop-test.js && node core/consistency-test.js && node api/test.js && node api/levels-test.js && node api/social-test.js && node api/replay-test.js && (test ! -f core/audio/test.js || node core/audio/test.js) && node tools/clips_pack.mjs && node art/scout/stroke_check_test.js && node tools/touch.test.js && node tools/sw.test.js && node tools/difficulty/check.js && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sixes/prototype/src/tutorial.test.js",
+    "test": "node core/conformance.js && node core/progress-test.js && node core/bests-test.js && node core/loop-test.js && node core/consistency-test.js && node api/test.js && node api/levels-test.js && node api/social-test.js && node api/rivals-test.js && node api/replay-test.js && (test ! -f core/audio/test.js || node core/audio/test.js) && node tools/clips_pack.mjs && node art/scout/stroke_check_test.js && node tools/touch.test.js && node tools/sw.test.js && node tools/difficulty/check.js && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sixes/prototype/src/tutorial.test.js",
     "migrate": "node tools/migrate.js",
     "test:clubs-ui": "node tools/clubs_ui.test.mjs",
     "test:swing": "node golf-v3/test.js --quick && node --experimental-websocket golf-v3/playtest.mjs && node --experimental-websocket golf-v3/surface.test.mjs",
@@ -22,6 +22,7 @@
     "difficulty": "node tools/difficulty/run.js",
     "test:consistency-ui": "node tools/consistency_ui.test.mjs",
     "test:social-ui": "node tools/social_ui.test.mjs",
+    "test:rivals-ui": "node tools/rivals_ui.test.mjs",
     "nightly": "node tools/regress/nightly.mjs",
     "test:screens": "node tools/screen_audit.mjs --strict"
   },

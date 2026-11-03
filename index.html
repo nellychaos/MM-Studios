@@ -132,7 +132,7 @@
     $('privacy').textContent = 'We store your name, your results, the clubs you join and a random player id. No email, no phone number.';
     $('me').hidden = false; $('me').textContent = me.handle || 'Pick a name';
     $('boards').hidden = false;
-    b = UI.board($('board'), { conn, games: ['smash', 'sixes', 'swing'], scope: got.openClub || got.club ? 'club' : got.friend ? 'friends' : 'today', club: got.openClub ? got.openClub.slug : got.club ? got.club.code : null });
+    b = UI.board($('board'), { conn, games: ['smash', 'sixes', 'swing'], scope: got.friend ? 'friends' : 'today' });
     $('me').onclick = () => UI.account(conn, { onChange: async () => { me = await conn.social.me().catch(() => me); numbers(me); tiles(me); $('me').textContent = (me && me.handle) || 'Pick a name'; b.refresh(); } });
   }
   numbers(me); tiles(me);
