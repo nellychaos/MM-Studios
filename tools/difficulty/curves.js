@@ -1,7 +1,7 @@
 // The difficulty curves (DIFFICULTY.md "The target curves"): each one a target and the measurement on the real sims that checks it.
 // measure(k) runs the bots with sample sizes scaled by k (check.js: a quick k; run.js: a full k) and returns a number.
 // slack = how far a quick sample may sit on the wrong side of the target before check.js fails it (the quick samples are small).
-const L = require('./lib.js'), SM = require('./smash.js'), SX = require('./sixes.js');
+const L = require('./lib.js'), SM = require('./smash.js'), SX = require('./sixes.js'), SW = require('./swing.js');
 const n = (k, base) => Math.max(2, Math.round(base * k));
 
 const CURVES = [
@@ -54,7 +54,20 @@ const CURVES = [
     measure: k => { const m = h => SX.batting({ skill: 'median', helper: h, players: n(k, 3), balls: 20 }).middled, a = ['Coach', 'Hints', 'Light', 'Off'].map(m); return Math.min(a[0] - a[1], a[1] - a[2], a[2] - a[3]); } },
   // no auto-runs since sim v31 (RUNNING.md): runs come only from calls on the partner's read, so the read must be honest
   { id: 'SX10', game: 'Sixes', text: 'The read is honest: a median batter at Hints who calls Run only on green, 0.3 s after the light, is run out on at most 3 percent of calls (RUNNING.md target)', unit: 'share of calls run out', op: '<=', target: 0.03, slack: 0.01,
-    measure: k => SX.greenCalls({ skill: 'median', helper: 'Hints', players: n(k, 3), balls: 30 }).runOut }
+    measure: k => SX.greenCalls({ skill: 'median', helper: 'Hints', players: n(k, 3), balls: 30 }).runOut },
+  // ---- Scout Swing (one assist level today; the four shared levels come with their own curves) ----
+  { id: 'SW1', game: 'Swing', text: 'The guided hole: a first-go golfer finishes the first hole of the first Daily without a pick-up', unit: 'share of players', op: '>=', target: 0.9, slack: 0.08,
+    measure: k => L.share(SW.guided({ players: n(k, 4), days: 6 }).rounds, r => !r.holes[0].picked) },
+  { id: 'SW2', game: 'Swing', text: 'The first Daily: a first-go golfer picks up on few holes', unit: 'share of holes picked up', op: '<=', target: 0.15, slack: 0.05,
+    measure: k => SW.guided({ players: n(k, 4), days: 6 }).pickedHoles },
+  { id: 'SW3', game: 'Swing', text: 'Skill shows on the card: a median golfer scores clearly lower than a first-go golfer in the Daily, and a good golfer clearly lower than a median one (the smaller step)', unit: 'strokes per Daily, smaller step', op: '>=', target: 1, slack: 0.4,
+    measure: k => { const t = ['first', 'median', 'good'].map(sk => SW.rounds({ skill: sk, players: n(k, 2), days: 6 }).toPar); return Math.min(t[0] - t[1], t[1] - t[2]); } },
+  { id: 'SW4', game: 'Swing', text: 'A fair board: the Daily scores of a field of novice, median and good golfers spread wide (standard deviation)', unit: 'strokes', op: '>=', target: 1.5, slack: 0.2,
+    measure: k => { const tp = ['novice', 'median', 'good'].flatMap(sk => SW.rounds({ skill: sk, players: n(k, 2), days: 6 }).rounds.map(r => r.toPar)), m = L.avg(tp); return Math.sqrt(L.avg(tp.map(x => (x - m) ** 2))); } },
+  { id: 'SW5', game: 'Swing', text: 'The top stays hard: an expert does not average under par in the Daily', unit: 'strokes to par per Daily', op: '>=', target: 0, slack: 0.4,
+    measure: k => SW.rounds({ skill: 'expert', players: n(k, 2), days: 6 }).toPar },
+  { id: 'SW6', game: 'Swing', text: 'Every hole is fair (the Range, the middle pin): a median golfer averages no worse than a triple bogey on the hardest hole', unit: 'strokes to par, worst hole', op: '<=', target: 3, slack: 0.5,
+    measure: k => Math.max(...Object.values(SW.holes({ skill: 'median', players: n(k, 1), tries: 2 })).map(h => h.toPar)) }
 ];
 const passes = (c, v, slack) => (c.op === '>=' ? v >= c.target - slack : v <= c.target + slack);
 module.exports = { CURVES, passes };
