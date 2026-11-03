@@ -21,9 +21,10 @@
 
 ## Perf / infra checks
 
-- Loading overlay `#ss-load` (skip with `?noloader`).
-- Meshopt clips: `golf/assets/scout/scout_clips.mo.glb` + vendored `meshopt_decoder.module.js` (falls back to raw `scout_clips.glb`).
-- Shader warm-up: `renderer.compileAsync` on each hole (`?nowarm` skips). `V3.warmMs` after first compile.
+- Loading overlay `#mms-load` (the core loader; skip with `?noloader`).
+- Clips: the golf pack `golf-v3/assets/scout/scout_clips_golf.mo.glb` (the 8 clips Swing plays, cut from `art/scout/scout_clips.glb`), with the core decoder `core/vendor/meshopt_decoder.module.js`; falls back to the raw cut `scout_clips_golf.glb`. After a new clip build: `node tools/clips_pack.mjs --pack`; `node tools/clips_pack.mjs` checks it.
+- three.js: Smash's pinned copy, `smash/assets/vendor/three-0.170.0/` (one file for both games).
+- Shader warm-up: `MMStudiosInfra.warm` (core) on each hole, and once more when Scout is in (`?nowarm` skips). `V3.warmMs` after the first compile.
 - API down: `/api/v1/health` 5xx → `?noapi` within 10 minutes. Expected without a DB.
 - Cache: `.m4a` 30d; icons/glb 7d; js/webmanifest must-revalidate; `/favicon.ico` → icon-32.
 

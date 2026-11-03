@@ -1,6 +1,6 @@
 // Scout Swing service worker (the Smash pattern, added by the port to main): repeat visits load from the phone, and the game still opens
-// on a weak or lost connection. Code and pages (golf-v3/*.js, golf/*.js, core/*.js, the core stylesheet): network first, so a new deploy
-// shows at once; the cache when offline (core/CORE.md "Caching"). Art (the Scout model, the pinned three.js files under golf/assets/,
+// on a weak or lost connection. Code and pages (golf-v3/*.js, golf/audio.js, core/*.js, the core stylesheet): network first, so a new deploy
+// shows at once; the cache when offline (core/CORE.md "Caching"). Art (the Scout model, the pinned three.js files under smash/assets/vendor/,
 // sky photos, icons, fonts, sound): from the cache, refreshed in the background.
 // tools/build_site.sh stamps VERSION with the commit, so each deploy starts fresh caches and deletes the old ones.
 const VERSION = 'swing-dev', CODE = VERSION + '-code', ART = VERSION + '-art';

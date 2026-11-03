@@ -5,7 +5,7 @@
   const { msin, mcos, rad } = SIM.DM;
   function hash(s) { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return h >>> 0; }
   function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  // the day's sky: the same tables and weights as golf/presets.js (A2), kept here as plain numbers so the server can run it
+  // the day's sky: the same tables and weights as golf-v3/presets.js (A2), kept here as plain numbers so the server can run it
   const WIND = { clear: [2, 7], overcast: [4, 10], rain: [8, 14], wind: [12, 18], fog: [0, 3] };
   const pick = (r, w) => { let x = r() * w.reduce((a, b) => a + b[1], 0); for (const [k, v] of w) if ((x -= v) < 0) return k; return w[0][0]; };
   function skyFor(key) { const r = rng(hash('golf-sky:' + key)), time = pick(r, [['dawn', 2], ['midday', 4], ['golden', 3], ['dusk', 1]]);

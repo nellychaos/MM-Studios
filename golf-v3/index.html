@@ -3,7 +3,7 @@
 <script src="ui/boot.js"></script><!-- first: it turns the saved Low FX setting into ?lowfx=1, which the core infra reads once at load -->
 <script>// the MM Studios infra (core/mm-studios-infra.js): lite graphics, the API health probe, the context-loss screen and the loader
   window.MMS_INFRA = { game: 'swing', loader: { title: 'Scout Swing', tip: 'Mowing the fairways…',
-    assets: { 'three.module.min.js': 173, 'game.js': 26, 'world.js': 25, 'decor.js': 14, 'GLTFLoader.js': 25, 'scout_lod1.glb': 95, 'scout_clips.mo.glb': 330, 'meshopt_decoder.module.js': 8, 'holes.js': 16, 'sim.js': 13 },
+    assets: { 'three.module.min.js': 173, 'game.js': 26, 'world.js': 25, 'decor.js': 14, 'GLTFLoader.js': 25, 'scout_lod1.glb': 95, 'scout_clips_golf.mo.glb': 34, 'meshopt_decoder.module.js': 8, 'holes.js': 16, 'sim.js': 13 },
     ready: () => !!(document.querySelector('#stage canvas') && window.__scoutClips && document.readyState === 'complete') } };
 </script>
 <script src="../core/mm-studios-infra.js"></script>
@@ -112,8 +112,8 @@ html.lefty #pad{left:auto;right:max(8px,env(safe-area-inset-right))}html.lefty #
   <section class="screen" id="s-how"><div class="mms-page mms-page--tall mms-page--bare"><div class="mms-col" id="howMount" data-game="swing"></div></div></section>
 </div><div id="card" class="card pl"></div><div id="how" class="card pl"></div>
 <script src="../core/games.js"></script><script src="../core/mm-studios-core.js"></script><script src="../core/mm-studios-ui.js"></script><script src="../core/mm-studios-bests.js"></script><script src="../core/mm-studios-telemetry.js"></script><script src="sim.js"></script><script src="holes.js"></script><script src="swing.js"></script><script src="rules.js"></script>
-<script src="../golf/input.js"></script><script src="../golf/audio.js"></script>
-<script type="importmap">{"imports":{"three":"../golf/assets/vendor/three-0.170.0/build/three.module.min.js"}}</script>
+<script src="input.js"></script><script src="../golf/audio.js"></script>
+<script type="importmap">{"imports":{"three":"../smash/assets/vendor/three-0.170.0/build/three.module.min.js"}}</script>
 <script type="module" src="game.js"></script>
 <script type="module" src="ui/ui.js"></script>
 <script>// the service worker (sw.js, the Smash pattern): https only (or ?sw), never with ?nosw, so local development always sees fresh files
