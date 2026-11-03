@@ -93,9 +93,13 @@
         else if (t === 'runoff') { const q = F.side ? F.side * sd / CF.W : f / CF.D; v -= F.h * ss(.35, 1.05, q); }
         else if (t === 'rumple') v += F.h * ((vn2(x / F.l, y / F.l, S.sd_ + 301) - .5) * 1.4 + (vn2(x / (F.l * .5), y / (F.l * .5), S.sd_ + 302) - .5) * .6); }
       return v; };
+    // v5e: hand-placed swales right across the green (green.swales: [{ f, w, h }]: f metres along the approach from the green's centre, half
+    // width w, depth h). A Biarritz is one deep swale between a front and a back plateau. Hand placed like tiers, so the puttability scaling
+    // of the generated contour leaves it at its full depth
+    const swalesAt = (x, y) => { let v = 0; for (const W of g.swales || []) v -= W.h * bump((x - g.x) * CF.ax + (y - g.y) * CF.ay - W.f, W.w); return v; };
     let CK = null; const gz0 = (x, y) => { let v = base(g.x, g.y) + (g.up || 0) + g.tilt[0] * (x - g.x) + g.tilt[1] * (y - g.y);
       for (const T of g.tiers || []) v += T.h * ss(-Math.max(3, T.soft), Math.max(3, T.soft), (x - g.x) * T.d[0] + (y - g.y) * T.d[1] - T.at);
-      for (const b of g.bumps || []) v += b[2] * bump(Math.sqrt((x - b[0]) ** 2 + (y - b[1]) ** 2), b[3]); return v; };
+      for (const b of g.bumps || []) v += b[2] * bump(Math.sqrt((x - b[0]) ** 2 + (y - b[1]) ** 2), b[3]); return v + swalesAt(x, y); };
     const slopes = (k, only) => { const out = [], R0 = Math.max(g.rx, g.ry) + 1; for (let x = g.x - R0; x <= g.x + R0; x += 1) for (let y = g.y - R0; y <= g.y + R0; y += 1) { if (gE(x, y) > .9) continue;
         const z = (px, py) => (only ? 0 : gz0(px, py)) + k * cAt(px, py); out.push(Math.hypot((z(x + .5, y) - z(x - .5, y)), (z(x, y + .5) - z(x, y - .5)))); } return out.sort((a, b) => a - b); };
     const cInit = () => { CK = 0; if (!CF.list.length) return; for (let k = 1.3; k >= .15; k -= .05) { const sl = slopes(k, 1), sa = slopes(k), q = (A, p) => A[Math.min(A.length - 1, Math.floor(A.length * p))]; if (q(sl, .75) <= .02 && q(sl, .95) <= .045 && q(sa, .5) <= .025) { CK = k; return; } } CK = .15; };
@@ -112,7 +116,7 @@
     H.contour = () => { if (CK == null) cInit(); return { k: CK, ...CF }; };
     const gzF = (x, y) => { if (CK == null) cInit(); let v = base(g.x, g.y) + (g.up || 0) + g.tilt[0] * (x - g.x) + g.tilt[1] * (y - g.y) + (CK ? CK * cAt(x, y) : 0);
       for (const T of g.tiers || []) v += T.h * ss(-Math.max(3, T.soft), Math.max(3, T.soft), (x - g.x) * T.d[0] + (y - g.y) * T.d[1] - T.at); // a tier: a step across a line
-      for (const b of g.bumps || []) v += b[2] * bump(Math.sqrt((x - b[0]) ** 2 + (y - b[1]) ** 2), b[3]); return v; };
+      for (const b of g.bumps || []) v += b[2] * bump(Math.sqrt((x - b[0]) ** 2 + (y - b[1]) ** 2), b[3]); return v + swalesAt(x, y); };
     const RF = 2.5, PR = 7, PR2 = 26, PHW = (PR2 - PR) / 2;
     let pinG = null, pinF = 1, pinI = false, pinZ = 0; const pinInit = () => { pinI = true; const c = S.cup, G = [(gzF(c[0] + 1, c[1]) - gzF(c[0] - 1, c[1])) / 2, (gzF(c[0], c[1] + 1) - gzF(c[0], c[1] - 1)) / 2]; let m = 0; for (let rr = 0; rr <= 3; rr += .75) for (let q = 0; q < 8; q++) { const px = c[0] + rr * mcos(q * .7854), py = c[1] + rr * msin(q * .7854), gx = (gzF(px + .25, py) - gzF(px - .25, py)) * 2, gy = (gzF(px, py + .25) - gzF(px, py - .25)) * 2; m = Math.max(m, Math.sqrt(gx * gx + gy * gy)); } pinZ = gzF(c[0], c[1]); if (m > .025) { pinG = G; pinF = .025 / m; } };
     const pinH = r => { const f = pinF, W = PR - RF, a = (1 - f) * (2 * RF + W) / (PR2 - PR), m = PR + PHW; if (r <= RF) return f * r; if (r <= PR) { const q = (r - RF) / W; return f * r + (1 - f) * W * (q * q * q - q * q * q * q / 2); }
@@ -287,10 +291,10 @@
     trees: [{ x0: -115, x1: -20, y0: 110, y1: 270, n: 140, h: [14, 20] }, { x0: -115, x1: -26, y0: -10, y1: 110, n: 60 }, { x0: 40, x1: 60, y0: -10, y1: 400, n: 40 }, { x0: -115, x1: -66, y0: 270, y1: 400, n: 50 }, { x0: -80, x1: 50, y0: 382, y1: 400, n: 30 }] },
   { id: 'longwater', name: 'Long Water', par: 5, seed: 69, bearing: 140, exposure: 1.1, tee: [0, 0], cup: [-22, 476], bounds: [-90, 75, -20, 515],
     note: 'Water runs down the left. The braver your line, the shorter the hole. Three-tier green.',
-    fair: [{ pts: [[0, 30], [4, 160], [0, 290], [-14, 400], [-20, 455]], w: 26 }],
+    fair: [{ pts: [[0, 30], [4, 160], [0, 290]], w: 26 }, { pts: [[0, 290], [-14, 400]], w: 18 }, { pts: [[-14, 400], [-20, 455]], w: 22 }], // v5e: the second shot lands between the water and a bunker
     green: { x: -22, y: 476, rx: 13, ry: 16, a: .1, up: .4, tilt: [.008, 0], tiers: [{ d: [0, 1], at: -8, h: .35, soft: 3 }, { d: [0, 1], at: 8, h: .35, soft: 3 }], speed: 'medium', grain: [0, 0] },
     layers: [{ s: 'water', pts: [[-36, 250], [-44, 360], [-46, 420], [-42, 470]], w: 22 }, { s: 'waste', pts: [[34, 180], [36, 330]], w: 18 }, { s: 'path', pts: [[24, 6], [24, 170], [52, 340], [10, 500]], w: 2.6 },
-      { s: 'pot', x: -6, y: 470, rx: 3.2, ry: 3 }, { s: 'pot', x: -20, y: 498, rx: 3.6, ry: 3 }, { s: 'bunker', x: 22, y: 250, rx: 6, ry: 10 }, { s: 'water', x: -56, y: 300, rx: 12, ry: 22, a: .1 }, { s: 'water', x: -60, y: 445, rx: 12, ry: 18, a: -.2 }, { s: 'island', x: -50, y: 392, rx: 4, ry: 8, a: .1 } /*v3q+*/],
+      { s: 'pot', x: -6, y: 470, rx: 3.2, ry: 3 }, { s: 'pot', x: -20, y: 498, rx: 3.6, ry: 3 }, { s: 'bunker', x: 22, y: 250, rx: 6, ry: 10 }, { s: 'bunker', x: 6, y: 372, rx: 5, ry: 9, a: .2 }, { s: 'water', x: -56, y: 300, rx: 12, ry: 22, a: .1 }, { s: 'water', x: -60, y: 445, rx: 12, ry: 18, a: -.2 }, { s: 'island', x: -50, y: 392, rx: 4, ry: 8, a: .1 } /*v3q+*/],
     trees: [{ x0: -90, x1: -30, y0: -10, y1: 240, n: 70 }, { x0: 50, x1: 75, y0: -10, y1: 515, n: 60 }, { x0: -90, x1: -62, y0: 240, y1: 515, n: 40 }, { x0: -60, x1: 60, y0: 500, y1: 515, n: 30 }], crowd: [{ x: 4, y: 495, r: 7, n: 30 }] },
   { id: 'creek', name: 'Creek Bend', par: 5, seed: 81, bearing: 250, exposure: 1, tee: [0, 0], cup: [24, 448], bounds: [-80, 100, -20, 485],
     note: 'An S-shaped par 5. The creek at 300 m asks for a lay-up or a brave carry. Pot bunkers guard the green.',
@@ -302,10 +306,10 @@
     trees: [{ x0: -80, x1: -36, y0: -10, y1: 300, n: 80 }, { x0: 30, x1: 100, y0: -10, y1: 140, n: 60 }, { x0: 76, x1: 100, y0: 140, y1: 485, n: 50 }, { x0: -80, x1: -60, y0: 300, y1: 485, n: 30 }, { x0: -60, x1: 80, y0: 470, y1: 485, n: 30 }] },
   { id: 'home', name: 'Home', par: 5, seed: 93, bearing: 330, exposure: 1, tee: [0, 0], cup: [-10, 486], bounds: [-90, 95, -20, 530],
     note: 'Down the hill to the clubhouse. Thread the second shot through the tree gap, then a bowl green with the crowd around it.',
-    fair: [{ pts: [[0, 30], [10, 140], [30, 230], [24, 290], [0, 350], [-12, 410], [-10, 470]], w: 20 }],
+    fair: [{ pts: [[0, 30], [10, 140], [30, 230], [24, 290], [0, 350]], w: 20 }, { pts: [[0, 350], [-12, 410]], w: 13 }, { pts: [[-12, 410], [-10, 470]], w: 18 }], // v5e: the lay-up zone narrows to 13 m between the waste and a pot
     lift: [{ type: 'plane', gx: 0, gy: -.014, y: 0 }],
     green: { x: -10, y: 484, rx: 13, ry: 10, a: 0, up: .3, tilt: [0, 0], bumps: [[-6, 487, -.25, 10]], speed: 'medium', grain: [0, 0] },
-    layers: [{ s: 'bunker', x: 50, y: 225, rx: 7, ry: 12 }, { s: 'bunker', x: -4, y: 212, rx: 6, ry: 8 }, { s: 'pot', x: -28, y: 478, rx: 3.6, ry: 3.2 }, { s: 'pot', x: 8, y: 494, rx: 3.4, ry: 3 }, { s: 'pot', x: -14, y: 469, rx: 3, ry: 2.6 }, { s: 'pot', x: 1, y: 471, rx: 2.8, ry: 2.4 },
+    layers: [{ s: 'bunker', x: 50, y: 225, rx: 7, ry: 12 }, { s: 'bunker', x: -4, y: 212, rx: 6, ry: 8 }, { s: 'pot', x: -28, y: 478, rx: 3.6, ry: 3.2 }, { s: 'pot', x: 8, y: 494, rx: 3.4, ry: 3 }, { s: 'pot', x: -14, y: 469, rx: 3, ry: 2.6 }, { s: 'pot', x: 1, y: 471, rx: 2.8, ry: 2.4 }, { s: 'pot', x: 4, y: 388, rx: 3.2, ry: 2.8 },
       { s: 'waste', x: -40, y: 400, rx: 14, ry: 30 }, { s: 'path', pts: [[-20, 6], [-20, 200], [50, 300], [30, 470]], w: 2.6 }],
     trees: [{ x0: -90, x1: -18, y0: -10, y1: 240, n: 90 }, { x0: 40, x1: 95, y0: -10, y1: 190, n: 60 }, { x0: 62, x1: 95, y0: 190, y1: 530, n: 50 }, { x0: -90, x1: -56, y0: 240, y1: 530, n: 60 },
       [-14, 300, 5, 19], [-22, 312, 5.5, 20], [-28, 296, 5, 18], [40, 320, 5.5, 19], [48, 332, 5, 20], [36, 340, 4.5, 17], { x0: -60, x1: 70, y0: 515, y1: 530, n: 30 }],
@@ -317,18 +321,18 @@
     green: { x: -21, y: 309, rx: 16, ry: 10, a: -.7, up: .2, tilt: [.012, -.007], bumps: [[-10, 301, .3, 6]], speed: 'fast', grain: [-.3, .1] },
     layers: [{ s: 'pot', x: 18, y: 206, rx: 3.4, ry: 3 }, { s: 'pot', x: -6, y: 218, rx: 3.2, ry: 2.8 }, { s: 'pot', x: -34, y: 298, rx: 3.6, ry: 3.2 }, { s: 'pot', x: -32, y: 323, rx: 3, ry: 2.6 }, { s: 'waste', x: 40, y: 286, rx: 13, ry: 28, a: .2 }, { s: 'path', pts: [[18, 6], [26, 160], [20, 340]], w: 2.6 }],
     trees: [{ x0: -80, x1: -66, y0: -10, y1: 350, n: 8, h: [5, 8] }] },
-  { id: 'sm2', course: 'saltmarsh', name: 'Marram', par: 3, seed: 113, bearing: 160, exposure: 1.5, fill: 'fescue', tee: [0, 0], cup: [6, 148], bounds: [-70, 75, -20, 190],
-    note: 'Short hole over the dune grass. A deep pot short left, the green falls away to the right.', fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[2, 118], [5, 132]], w: 20 }], semi: 3, bank: 2,
+  { id: 'sm2', course: 'saltmarsh', name: 'Marram', par: 3, seed: 113, bearing: 160, exposure: 1.5, fill: 'fescue', tee: [0, 0], cup: [5, 143], bounds: [-70, 75, -20, 190],
+    note: 'v5e: a Biarritz over the dune grass. A deep swale crosses the long green between a front and a back plateau; a deep pot short left, a pot right.', fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[2, 118], [5, 132]], w: 20 }], semi: 3, bank: 2,
     lift: [{ type: 'mound', x: -24, y: 70, r: 20, h: 3 }, { type: 'mound', x: 30, y: 100, r: 16, h: 2.4 }],
-    green: { x: 6, y: 147, rx: 14, ry: 11, a: -.3, up: .3, tilt: [.012, -.006], bumps: [[0, 150, .2, 5]], speed: 'fast', grain: [.3, 0] },
-    layers: [{ s: 'semi', x: 6, y: 147, rx: 21, ry: 18 }, { s: 'pot', x: -6, y: 133, rx: 3.6, ry: 3.2 }, { s: 'pot', x: 20, y: 156, rx: 3, ry: 2.8 }, { s: 'waste', x: -40, y: 140, rx: 14, ry: 26 }, { s: 'path', pts: [[-14, 6], [-18, 90], [-20, 175]], w: 2.6 }],
+    green: { x: 6, y: 153, rx: 11, ry: 19, a: -.12, up: .3, tilt: [.006, -.004], swales: [{ f: 0, w: 7, h: .45 }], speed: 'fast', grain: [.3, 0] },
+    layers: [{ s: 'semi', x: 6, y: 153, rx: 17, ry: 26 }, { s: 'pot', x: -9, y: 130, rx: 3.6, ry: 3.2 }, { s: 'pot', x: 21, y: 160, rx: 3, ry: 2.8 }, { s: 'waste', x: -40, y: 140, rx: 14, ry: 26 }, { s: 'path', pts: [[-14, 6], [-18, 90], [-20, 175]], w: 2.6 }],
     trees: [] },
-  { id: 'sm3', course: 'saltmarsh', name: 'The Spit', par: 5, seed: 127, bearing: 200, exposure: 1.3, fill: 'fescue', tee: [0, 0], cup: [26, 470], bounds: [-75, 100, -20, 505],
-    note: 'Long par 5 out along the spit. The marsh runs all down the right; the green sits on the point.', fair: [{ pts: [[0, 30], [-6, 150], [0, 270], [16, 380], [24, 450]], w: 26 }], semi: 3, bank: 2,
+  { id: 'sm3', course: 'saltmarsh', name: 'The Spit', par: 5, seed: 127, bearing: 200, exposure: 1.3, fill: 'fescue', tee: [0, 37], cup: [26, 470], bounds: [-75, 100, 17, 505],
+    note: 'v5e: par 5 out along the spit, now a reachable gamble. The marsh runs all down the right; the green sits on the point, open in two for a brave line along the marsh.', fair: [{ pts: [[0, 67], [-6, 150], [0, 270], [16, 380], [24, 450]], w: 26 }], semi: 3, bank: 2,
     lift: [{ type: 'mound', x: -40, y: 200, r: 22, h: 2.5 }, { type: 'swale', pts: [[-75, 330], [40, 336]], w: 12, h: .9 }],
     green: { x: 26, y: 468, rx: 14, ry: 12, a: .3, up: .3, tilt: [-.008, -.01], tiers: [{ d: [1, 0], at: 3, h: .35, soft: 3 }], speed: 'fast', grain: [.2, .2] },
     layers: [{ s: 'water', pts: [[52, 120], [58, 260], [66, 400], [76, 500]], w: 18 }, { s: 'pot', x: -16, y: 260, rx: 3.4, ry: 3 }, { s: 'pot', x: 8, y: 362, rx: 3.6, ry: 3 }, { s: 'pot', x: 12, y: 462, rx: 3.2, ry: 3 }, { s: 'pot', x: 38, y: 480, rx: 3, ry: 2.8 },
-      { s: 'waste', x: -44, y: 400, rx: 14, ry: 40 }, { s: 'path', pts: [[-20, 6], [-28, 200], [-10, 380], [6, 495]], w: 2.6 }, { s: 'water', pts: [[56, 190], [44, 250], [47, 315], [63, 372]], w: 7, mea: .7 }, { s: 'water', pts: [[64, 320], [84, 372], [80, 440], [74, 490]], w: 6, mea: .8 }, { s: 'water', pts: [[46, 290], [30, 300]], w: 4 }, { s: 'water', x: 66, y: 220, rx: 9, ry: 14, a: .1 } /*v3q+*/],
+      { s: 'waste', x: -44, y: 400, rx: 14, ry: 40 }, { s: 'path', pts: [[-20, 43], [-28, 200], [-10, 380], [6, 495]], w: 2.6 }, { s: 'water', pts: [[56, 190], [44, 250], [47, 315], [63, 372]], w: 7, mea: .7 }, { s: 'water', pts: [[64, 320], [84, 372], [80, 440], [74, 490]], w: 6, mea: .8 }, { s: 'water', pts: [[46, 290], [30, 300]], w: 4 }, { s: 'water', x: 66, y: 220, rx: 9, ry: 14, a: .1 } /*v3q+*/],
     trees: [] },
   { id: 'sm4', course: 'saltmarsh', name: 'Lighthouse', par: 4, seed: 131, bearing: 320, exposure: 1.4, fill: 'fescue', tee: [0, 0], cup: [34, 332], bounds: [-60, 100, -20, 372],
     note: 'Dogleg right around the old lighthouse dunes. Cut the corner over the waste or play out left.', fair: [{ pts: [[0, 30], [-4, 140], [6, 220], [26, 312]], w: 25 }], semi: 3, bank: 2,
@@ -382,12 +386,12 @@
     layers: [{ s: 'waste', pts: [[-30, 62], [30, 66]], w: 22 }, { s: 'bunker', x: 30, y: 300, rx: 4, ry: 6, a: -.4 }, { s: 'bunker', x: 60, y: 328, rx: 4, ry: 5 }, { s: 'bunker', x: -18, y: 232, rx: 5, ry: 9, a: .2 }, { s: 'waste', x: 24, y: 200, rx: 6, ry: 12, a: .3 },
       { s: 'path', pts: [[-18, 6], [-24, 240], [20, 340]], w: 2.4 }],
     trees: [{ x0: -55, x1: -25, y0: -10, y1: 355, n: 110, h: [16, 22] }, { x0: 22, x1: 100, y0: 40, y1: 190, n: 130, h: [16, 22] }, { x0: 30, x1: 100, y0: -10, y1: 40, n: 20 }, { x0: 70, x1: 100, y0: 190, y1: 355, n: 40 }, { x0: -25, x1: 70, y0: 338, y1: 355, n: 18 }, { x0: -25, x1: 10, y0: 270, y1: 338, n: 20 }] },
-  { id: 'hp4', course: 'heron', name: 'Heather Bowl', par: 5, seed: 233, bearing: 160, exposure: .7, tee: [0, 0], cup: [40, 510], bounds: [-70, 110, -20, 545],
-    note: 'Sweeping right-to-left... then back right. Heather waste crosses at 260 m; the green sits in a bowl.', fair: [{ pts: [[0, 30], [-10, 150], [-6, 240]], w: 24 }, { pts: [[6, 290], [26, 430], [38, 490]], w: 24 }],
-    lift: [{ type: 'plateau', x: 40, y: 510, rx: 24, ry: 20, h: .6, edge: .6 }],
-    green: { x: 40, y: 508, rx: 14, ry: 12, a: .3, up: .3, tilt: [.006, -.01], bumps: [[44, 512, .2, 5]], speed: 'medium', grain: [0, 0] },
-    layers: [{ s: 'waste', pts: [[-70, 266], [0, 262], [110, 270]], w: 16 }, { s: 'bunker', x: 26, y: 500, rx: 4, ry: 7 }, { s: 'bunker', x: 54, y: 518, rx: 4, ry: 6 }, { s: 'bunker', x: -24, y: 160, rx: 5, ry: 10 }, { s: 'path', pts: [[22, 6], [22, 250], [70, 530]], w: 2.6 }],
-    trees: [{ x0: -70, x1: -40, y0: -10, y1: 545, n: 90 }, { x0: 30, x1: 110, y0: -10, y1: 250, n: 110 }, { x0: 72, x1: 110, y0: 250, y1: 545, n: 60 }, { x0: -40, x1: 0, y0: 300, y1: 545, n: 50 }, { x0: 0, x1: 72, y0: 492, y1: 545, n: 18 }] },
+  { id: 'hp4', course: 'heron', name: 'Heather Bowl', par: 5, seed: 233, bearing: 160, exposure: .7, tee: [0, 0], cup: [40, 478], bounds: [-70, 110, -20, 513],
+    note: 'v5e: sweeping right-to-left, then back right, now a reachable gamble. Heather waste crosses at 260 m; carry it and go for the bowl green in two past its bunkers, or lay up short.', fair: [{ pts: [[0, 30], [-10, 150], [-6, 240]], w: 24 }, { pts: [[6, 290], [26, 405], [38, 458]], w: 24 }],
+    lift: [{ type: 'plateau', x: 40, y: 478, rx: 24, ry: 20, h: .6, edge: .6 }],
+    green: { x: 40, y: 476, rx: 14, ry: 12, a: .3, up: .3, tilt: [.006, -.01], bumps: [[44, 480, .2, 5]], speed: 'medium', grain: [0, 0] },
+    layers: [{ s: 'waste', pts: [[-70, 266], [0, 262], [110, 270]], w: 16 }, { s: 'bunker', x: 26, y: 468, rx: 4, ry: 7 }, { s: 'bunker', x: 54, y: 486, rx: 4, ry: 6 }, { s: 'bunker', x: -24, y: 160, rx: 5, ry: 10 }, { s: 'path', pts: [[22, 6], [22, 250], [70, 498]], w: 2.6 }],
+    trees: [{ x0: -70, x1: -40, y0: -10, y1: 513, n: 84 }, { x0: 30, x1: 110, y0: -10, y1: 250, n: 110 }, { x0: 72, x1: 110, y0: 250, y1: 513, n: 53 }, { x0: -40, x1: 0, y0: 300, y1: 513, n: 43 }, { x0: 0, x1: 72, y0: 460, y1: 513, n: 18 }] },
   { id: 'hp5', course: 'heron', name: 'Old Cedar', par: 3, seed: 241, bearing: 40, exposure: .6, tee: [0, 0], cup: [12, 128], bounds: [-60, 70, -20, 165],
     note: 'A lone cedar guards the left of a tiny raised green. Short iron, all precision.', fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[4, 96], [6, 110]], w: 18 }],
     lift: [{ type: 'plateau', x: 8, y: 126, rx: 18, ry: 15, h: 1.8, edge: .6 }],
