@@ -27,7 +27,10 @@ const uses = (src, name, obj) => ok(new RegExp(`\\b${obj}\\.${name}\\(`).test(sr
 for (const n of ['title', 'result', 'resultCard', 'pause', 'howto', 'settings', 'board', 'tabbar']) { uses(SMASH, n, 'UI'); uses(SIXES, n, 'MUI'); }
 // Scout Swing (core/GAME-CONTRACT.md): the title, both result cards, the settings, the board and the tab bar are the core ones. Its pause
 // keeps Restart and Re-tee and its How to play keeps the golf cards, so those two are not locked here yet
-for (const n of ['title', 'result', 'resultCard', 'settings', 'board', 'tabbar']) ok(new RegExp(`\\bUI\\.${n}\\(`).test(SWING), `Swing uses the core ${n}()`);
+for (const n of ['title', 'result', 'resultCard', 'settings', 'board', 'tabbar', 'pause', 'howto']) ok(new RegExp(`\\bUI\\.${n}\\(`).test(SWING), `Swing uses the core ${n}()`);
+ok(!/UI\.sheet\(\{\s*title:\s*'Paused'/.test(SWING) && /UI\.pause\(\{[\s\S]{0,300}?extra: \{ label: md === 'practice' \? 'Re-tee' : 'Restart'/.test(SWING), 'Swing pauses on the core sheet, with Restart or Re-tee as its one extra action');
+ok(!/UI\.appbar\(\{ title: 'How to play'/.test(SWING) && /'Strike pad'/.test(SWING) && /'Tempo'/.test(SWING) && /'Green read'/.test(SWING), 'Swing How to play is the core screen, with the swing, strike pad, tempo, putt and green read cards');
+ok(/o\.extra \? qb\(o\.extra\.label/.test(UI), 'the core pause takes one extra action of the game\'s own');
 ok(/TABS = \[\{ id: 'title', label: 'Today'[^\]]*id: 'practice', label: 'Practice'[^\]]*id: 'board', label: 'Boards'[^\]]*id: 'you', label: 'You'/.test(SWING), 'the Swing tab bar is Today, Practice, Boards, You');
 ok(!/window\.SSPB|ui\/pb\.js/.test(SWING) && /MMStudiosBests\.create\(\{ game: 'swing' \}\)/.test(SWING), 'Swing keeps its personal bests in the core module');
 for (const n of ['resultCard', 'pause', 'howto', 'settings']) ok(new RegExp(`\\.${n}\\(`).test(BUNDLE), `the Sixes bundle is rebuilt with the core ${n}() (run the esbuild line in sixes/prototype/build.sh)`);

@@ -388,14 +388,17 @@
 
   // ---- the pause sheet (every game): where the match stands, Resume as the one orange action, Settings and How to play, then Leave.
   // Leaving a ranked go asks twice and says it counts as it stands (o.ranked, o.standing). o.onClose(v): v is 'resume' (Resume, Close,
-  // Escape or a tap outside count as resume too: v is undefined), 'nav' (Settings or How to play) or 'quit' ----
+  // Escape or a tap outside count as resume too: v is undefined), 'nav' (Settings, How to play or the extra action) or 'quit'.
+  // o.extra: one action of the game's own, a quiet button under Resume ({ label, icon, disabled, onClick }: Swing's Restart or Re-tee) ----
   function pause(o) {
     const s = sheet({ title: WORDS.paused, onClose: v => o.onClose && o.onClose(v), body: (b, close) => {
       b.innerHTML = `${o.where ? `<p class="mms-kicker" style="color:var(--mms-ink-2)" data-where>${esc(o.where)}</p>` : ''}
         <button class="mms-cta" data-resume>${icon('play')}${WORDS.resume}</button>
+        ${o.extra ? qb(o.extra.label, o.extra.icon || 'again', 'data-extra' + (o.extra.disabled ? ' disabled' : '')) : ''}
         <div class="mms-duo">${qb(WORDS.settings, 'gear', 'data-set')}${qb(WORDS.howto, 'help', 'data-help')}</div>
         ${qb(WORDS.leave, '', 'data-quit', 'mms-qb--ghost')}<p class="mms-hint" data-note style="text-align:center" hidden></p>`;
       b.querySelector('[data-resume]').onclick = () => close('resume');
+      if (o.extra) b.querySelector('[data-extra]').onclick = () => { close('nav'); o.extra.onClick(); }; // the game's own action
       b.querySelector('[data-set]').onclick = () => { close('nav'); if (o.onSettings) o.onSettings(); };
       b.querySelector('[data-help]').onclick = () => { close('nav'); if (o.onHelp) o.onHelp(); };
       const q = b.querySelector('[data-quit]');

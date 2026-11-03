@@ -144,7 +144,7 @@ button.mms-chip::after { content: ''; position: absolute; inset: -6px -2px; } /*
 
 /* ---- tabs (segmented) ---- */
 .mms-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: var(--mms-pill); background: var(--mms-plate-2); border: 1px solid var(--mms-line); }
-.mms-tab { min-height: 44px; border: 0; border-radius: var(--mms-pill); background: transparent; color: var(--mms-ink-2); font: 600 13px/1 var(--mms-font-ui); cursor: pointer; padding: 0 var(--mms-s2); }
+.mms-tab { min-height: 44px; min-width: 44px; border: 0; border-radius: var(--mms-pill); background: transparent; color: var(--mms-ink-2); font: 600 13px/1 var(--mms-font-ui); cursor: pointer; padding: 0 var(--mms-s2); }
 .mms-tab[aria-selected='true'], .mms-tabs[role='radiogroup'] .mms-tab[aria-checked='true'] { background: var(--mms-cream); color: var(--mms-brown); }
 .mms-tabs--sub { background: transparent; border: 0; padding: 0; justify-content: start; grid-auto-columns: max-content; gap: var(--mms-s2); }
 .mms-tabs--sub .mms-tab { border: 1px solid var(--mms-line); min-height: 44px; padding: 0 var(--mms-s3); }

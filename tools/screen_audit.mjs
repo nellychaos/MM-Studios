@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The phone screen audit (wave 2 of CONSISTENCY.md): every menu screen, sheet and result in Smash and Sixes at 375x667 and 390x844,
+// The phone screen audit (CONSISTENCY.md): every menu screen, sheet and result in Smash, Sixes and Swing at 375x667 and 390x844,
 // in a throwaway headless Chrome against the real API and a local Postgres (mmstudios_audit by default). On each screen it lists:
 //   - overflow: text cut off inside its box, or anything wider than the screen;
 //   - clipped: a button or link outside the screen at the sides, or covered at its centre by something else;
@@ -11,7 +11,7 @@
 //   - fold: a result whose orange action is below the first screen;
 //   - edge: a fixed or sticky bar at the top or the bottom with no safe-area padding (the notch and the home bar).
 // The UI never covers the bowler or the server: the menus are checked in the menus; play is not.
-//   node tools/screen_audit.mjs [--root <checkout>] [--shots <dir>] [--sizes 375x667,390x844] [--game smash|sixes] [--only title,pause] [--strict] [--selftest]
+//   node tools/screen_audit.mjs [--root <checkout>] [--shots <dir>] [--sizes 375x667,390x844] [--game smash|sixes|swing] [--only title,pause] [--strict] [--selftest]
 // --strict exits 1 when any screen has a finding (the lock for npm run test:screens). --root serves another checkout (a before set).
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -102,13 +102,19 @@ const AUDIT = `(() => {
   const rules = [], walk = list => { for (const ru of list) { if (ru.selectorText) rules.push(ru); else if (ru.cssRules) walk(ru.cssRules); } }; // @media and @supports blocks too
   for (const ss of document.styleSheets) { try { walk(ss.cssRules); } catch (x) { /* a sheet from another origin */ } }
   const safe = e => rules.some(ru => { try { return e.matches(ru.selectorText) && /safe-area-inset|--mms-safe-[tb]/.test(ru.cssText); } catch (x) { return false; } });
-  for (const e of all) { const s = getComputedStyle(e); if (s.position !== 'fixed' && s.position !== 'sticky') continue; const r = e.getBoundingClientRect(); if (r.height < 20 || r.width < W * 0.5 || !e.textContent.trim()) continue;
+  for (const e of all) { const s = getComputedStyle(e); if (s.position !== 'fixed' && s.position !== 'sticky') continue; const r = e.getBoundingClientRect(); if (r.height < 20 || r.height > H * 0.6 || r.width < W * 0.5 || !e.textContent.trim()) continue; // a bar, not a full-screen layer (the 3D stage)
     const top = r.top <= 2, bot = r.bottom >= H - 2; if (!top && !bot) continue; if (!(safe(e) || [...e.children].some(safe))) add('edge', e, name(e) + ' sits on the ' + (top ? 'top' : 'bottom') + ' edge with no safe-area padding'); }
   return out;
 })()`;
 
 // ---- the screens: how a player reaches each one (the games' own debug hooks; real taps where they matter) ----
 const FINISH_SMASH = `(() => { const G = window.__smash; for (let i = 0; i < 400 && G.match && G.match.winner == null; i++) { G.S.result = Object.assign({}, G.S.result, { winner: i % 3 ? 'H' : 'O', how: 'winner' }); G.api.onResult(); } })()`;
+// play a Swing round to its end with the test hook, as golf-v3/playtest.mjs does: aim at the target, a sensible power, next hole
+const FINISH_SWING = `(async () => { const sl = ms => new Promise(r => setTimeout(r, ms)), V = window.V3; for (let k = 0; k < 120 && V.mode !== 'end'; k++) { const m = V.mode;
+  if (m === 'card') { document.getElementById('nx').click(); await sl(450); continue; } if (m === 'overview') { document.getElementById('skip').click(); await sl(450); continue; }
+  if ((m === 'aim' || m === 'putt') && !V.busy) { const h = V.api.H(), d = Math.hypot(h.cup[0] - V.st.ball[0], h.cup[1] - V.st.ball[1]), c = GolfSim.CLUBS.find(c => c.id === V.club), l = GolfSim.SURF[h.surf(...V.st.ball)].pow || 1;
+    V.api.play(0, c.id === 'P' ? Math.min(1, Math.sqrt(d * 1.12 / GolfRules.puttMax(d))) : Math.min(1, Math.min(d, V.target) / (c.carry * l) * .97)); for (let w = 0; w < 75 && V.busy && V.mode !== 'card' && V.mode !== 'end'; w++) await sl(200); continue; }
+  await sl(200); } return V.mode; })()`;
 const INNINGS = `({ runs: 23, wkts: 1, balls: 12, log: '14\\u00B762W1\\u00B7\\u00B741' })`;
 const GAMES = {
   smash: { url: '/smash/', ready: `!!(window.__smash && document.querySelector('.mms-tabbar') && document.querySelector('.mms-l3'))`,
@@ -130,6 +136,19 @@ const GAMES = {
       ['event-result', `(() => { const E = MMStudiosGames.event('smash', '${EVENT_DAY}'); window.__smash.api.startMatch({ mode: 'match', opp: E.opp, surface: E.surface, format: E.format, start: E.start, event: E }); })()|WAIT:1200|${FINISH_SMASH}|WAIT:2600`],
       ['drill-result', `window.__smash.api.startMatch({ mode: 'practice', drill: 'rally' })|WAIT:1200|(() => { const G = window.__smash; for (let i = 0; i < 40 && !G.drillDone; i++) { G.S.result = Object.assign({}, G.S.result, { winner: i % 2 ? 'H' : 'O' }); G.api.onResult(); } })()|WAIT:2000`],
       ['challenge', `NAV:/c/${'${CH.smash}'}|WAIT:2500`], ['league-link', `NAV:/smash/?league=${'${LG}'}|WAIT:2500`],
+    ] },
+  swing: { url: '/golf-v3/', gap: 450, ready: `!!(window.V3 && window.V3.api && document.querySelector('#fam .mms-tabbar') && document.querySelector('#fam .mms-l3'))`,
+    tab: t => `document.querySelector('#fam .mms-tabbar [data-tab="${t}"]').click()`,
+    screens: [
+      ['title', ''], ['practice', `TAB:practice`], ['range', `TAB:practice|document.querySelector('#fam [data-seg="range"]').click()`], ['bag', `TAB:practice|document.querySelector('#fam [data-bag]').click()`],
+      ['boards', `TAB:board`], ['boards-week', `TAB:board|WAIT:800|document.querySelector('#fam [data-scope="week"]').click()`],
+      ['you', `TAB:you`], ['settings-end', `TAB:you|(() => { for (const p of document.querySelectorAll('#fam, #fam .screen.on .mms-page')) p.scrollTop = 1e6; })()`],
+      ['howto', `TAB:you|document.querySelector('[data-core="settings"] [data-go="howto"]').click()`],
+      ['account', `TAB:you|document.querySelector('[data-go="me"]').click()`], ['clubs', `TAB:you|document.querySelector('[data-go="clubs"]').click()`],
+      ['leagues', `TAB:you|document.querySelector('[data-go="leagues"]').click()`], ['feedback', `TAB:you|document.querySelector('[data-go="feedback"]').click()`],
+      ['pause-range', `TAB:practice|document.querySelector('#fam [data-seg="range"]').click()|document.querySelector('#fam [data-h]').click()|WAIT:3500|document.getElementById('bPause').click()`],
+      ['pause-daily', `document.querySelector('#fam .mms-l3 [data-play]').click()|WAIT:4000|document.getElementById('bPause').click()`],
+      ['daily-result', `document.querySelector('#fam .mms-l3 [data-play]').click()|WAIT:3000|${'${FINISH_SWING}'}|WAIT:1500`],
     ] },
   sixes: { url: '/sixes/prototype/index.html', ready: `!!(window.__scoutMenu && document.querySelector('.mms-tabbar') && document.querySelector('#ss-core-title .mms-l3'))`,
     tab: t => `document.querySelector('.mms-tabbar [data-tab="${t}"]').click()`,
@@ -174,7 +193,7 @@ try {
             if (st.startsWith('WAIT:')) await sleep(+st.slice(5));
             else if (st.startsWith('TAB:')) { await P.ev(g.tab(st.slice(4))); await sleep(500); }
             else if (st.startsWith('NAV:')) { const u = st.slice(4).replace('${CH.smash}', CH.smash).replace('${CH.sixes}', CH.sixes).replace('${LG}', LG); await P.goto(base + u); await P.until(g.ready, 120000, key + ': the link'); }
-            else { await P.ev(st); await sleep(350); }
+            else { await P.ev(st.replace('${FINISH_SWING}', FINISH_SWING), 120000); await sleep(g.gap || 350); } // Swing drops a second tap within 350 ms (its double-tap guard): it waits 450
           }
           await sleep(900); // past the fade-in of a screen or a sheet
           const found = await P.ev(AUDIT); report[key] = found; total += found.length;
