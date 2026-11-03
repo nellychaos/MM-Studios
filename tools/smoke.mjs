@@ -92,6 +92,11 @@ async function openPage(cdp, prof) {
   await P.send('Emulation.setDeviceMetricsOverride', { width: prof.width, height: prof.height, deviceScaleFactor: prof.dpr, mobile: prof.mobile });
   if (prof.mobile) { await P.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await P.send('Emulation.setUserAgentOverride', { userAgent: prof.ua, platform: 'Android' }); }
   if (prof.cpu > 1) await P.send('Emulation.setCPUThrottlingRate', { rate: prof.cpu });
+  // MMS_FAKE_DAY=YYYY-MM-DD: the page lives on that day (UTC), the time of day as now (tools/fakeday.cjs does the same for Node), to
+  // prove a run on each weekday: the Daily rules change by weekday (core/games.js dailyRules)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(process.env.MMS_FAKE_DAY || '')) { const shift = Date.parse(process.env.MMS_FAKE_DAY + 'T00:00:00Z') + (Date.now() % 864e5) - Date.now();
+    await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const R = Date, s = ${shift}; function D(...a) { if (!new.target) return new R(R.now() + s).toString(); return a.length ? new R(...a) : new R(R.now() + s); }
+      D.prototype = R.prototype; D.now = () => R.now() + s; D.parse = R.parse; D.UTC = R.UTC; window.Date = D; })();` }); }
   // a frame counter, and a time warp for the long flows: the game sees rAF and performance.now run k times faster (k = 1 when measuring)
   await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const pn = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); let off = 0, last = pn(), frames = 0;
     window.__smokeWarp = 1; performance.now = () => pn() + off;
@@ -201,7 +206,10 @@ async function smash(P, url, R, name) {
   await P.until(smashOn('s-mresult'), 300000, 'practice replay result');
   await P.ev('window.__smokeWarp = 1; window.__smokeBot = false');
   const rec2 = await P.ev(`${store}[${JSON.stringify(d.key)}] || null`);
-  R.check('practice replay plays to the end', await P.ev('window.__smash.over && window.__smash.match.winner != null && window.__smash.match.log.length >= 7'), await P.ev('window.__smash.match.points.join("-")'));
+  // the Daily's length is the rule of its day (core/games.js dailyRules: first to 5, 7 or 10, or 7 from 2-4 down): the winner needs at least
+  // the rule's points less the start of the better side
+  R.check('practice replay plays to the end', await P.ev(`(() => { const G = window.__smash, R = window.MMStudiosGames.today('smash', ${JSON.stringify(d.key)}).rule || { to: 7 }, need = R.to - Math.max(...(R.start || [0, 0]));
+    return G.over && G.match.winner != null && G.match.log.length >= need; })()`), await P.ev('window.__smash.match.points.join("-") + " (" + (window.MMStudiosGames.today("smash", ' + JSON.stringify(d.key) + ').rule || {}).id + ")"'));
   R.check('practice replay leaves the record alone', JSON.stringify(rec2) === JSON.stringify(rec));
   await P.sample('replay');
   R.check('practice replay result says practice', await P.ev(`/practice/i.test(document.getElementById('s-mresult').textContent)`));

@@ -3,6 +3,7 @@
 const TDB = require('../tools/testdb.js')('mmstudios_test'); // a database of its own for this run (TEST_DATABASE_URL overrides)
 process.env.ALLOWED_ORIGINS = 'https://scout-sixes.vercel.app';
 const M = require('../core/mm-studios-core.js');
+require('../tools/standardday.js')(M); // the Daily rules change by weekday: this test's fixed scores (a 7-4 tiebreak) play on the latest standard day
 const db = require('./_lib/db.js');
 const { server } = require('../dev.js');
 

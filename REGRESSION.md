@@ -80,6 +80,22 @@ The fuzz changes nothing in the sims. A failure goes to the owner of that sim wi
 
 It writes `~/MM Studios/nightly/<date>/summary.md`: one line for each step, the lines of each failure, the fuzz counts, and the command that plays that night's fuzz again. Each step has its own log in the same folder. `--out <dir>`, `--seed <n>` and `--skip <steps>` change these. It exits 1 when a step fails.
 
+## Tests on each weekday
+
+The Daily rule changes by weekday (`core/games.js` `dailyRules`, from 2026-11-02): Smash plays Sprint (first to 5), Comeback (from 2-4) or Super (first to 10), and Sixes plays Last pair, Blitz or Long handle. Monday, Wednesday and Friday are standard for both games. A test must not expect the standard rule on today's key.
+
+- A test that plays the Daily with fixed scores (`api/test.js`, a 7-4 tiebreak) pins "today" to the latest standard day with `require('../tools/standardday.js')(M)`. Only the day key moves; the clock does not, so the server's time checks stay right.
+- A test that plays a real round (`api/social-test.js`, `tools/smoke.mjs`) uses the rule of its day: `Games.today(game, key).rules` or `.rule`.
+- The rules of each day are checked in `api/replay-test.js`.
+
+To prove a change on each weekday, set the date with `tools/fakeday.cjs` (the time of day stays real). For the site step, `tools/smoke.mjs` moves the page's date the same way.
+
+```bash
+for d in 2026-11-03 2026-11-04 2026-11-05 2026-11-06 2026-11-07 2026-11-08 2026-11-09; do MMS_FAKE_DAY=$d NODE_OPTIONS="--require \"$PWD/tools/fakeday.cjs\"" npm test || echo "FAIL on $d"; done
+```
+
+Use the seven days from today (the dates above are an example). Do not use a day in the past: the server compares `Date.now()` with the Postgres clock, so it flags every result as too fast.
+
 ## The checks against past regressions
 
 Each regression that Nelson found has one check or more. "Proved" says how the check was shown to fail on the old fault (2026-10-28, on `regression-net`, from `main` 9990b96).
