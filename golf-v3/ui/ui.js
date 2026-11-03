@@ -31,7 +31,11 @@ const pbCls = (b, par) => b < par ? 'u' : b === par ? 'e' : 'o';
 const fmtR = d => d === 0 ? 'E' : d > 0 ? '+' + d : String(d), pbCell = (b, par) => b == null ? '<i class="ss-pbc">\u00b7</i>' : `<i class="ss-pbc ss-pb--${pbCls(b, par)}">${b}</i>`;
 const sumBest = hs => { let t = 0, n = 0; for (const h of hs) { const b = PB.best(h.id); if (b != null) { t += b; n++; } } return { t, n }; };
 const holesOf = c => A.holeIds().filter(h => h.course === c);
-const owned = id => id === 'starter' || ls.getItem('ss.unlockAll') === '1' || (JSON.parse(ls.getItem('ss.owned') || '[]')).includes(id);
+// the club sets are earned equipment (REWARDS.md, Nelson 2026-11-03): the rewards inventory decides what is owned and what is in the bag.
+// With no rewards module (an old build) the device list stays as it was
+const RWS = () => window.MMStudiosRewards && MMStudiosRewards.shared(), setItem = id => 'swing.clubs.' + id, RW_ITEM = id => window.MMStudiosRewards && MMStudiosRewards.item(id);
+const bagSet = () => { const R = RWS(); return R ? SIM.setOf((RW_ITEM(R.equipped('swing', 'clubs')) || {}).equip || G.set) : G.set; }, bagName = () => (SIM.SETS[bagSet()] || SIM.SETS.starter).name;
+const owned = id => (RWS() ? RWS().owns(setItem(id)) : id === 'starter' || ls.getItem('ss.unlockAll') === '1' || (JSON.parse(ls.getItem('ss.owned') || '[]')).includes(id));
 
 // ---------- the family menus (core/MENUS-REDESIGN.md "Matchday"): core/mm-studios-ui.js + core/brand/mm-studios.css ----------
 // Title = logo top left, the daily as a lower third (kicker, serif headline, streak cell, icon facts, one orange button) and a tab bar:
@@ -68,7 +72,7 @@ const FILL = {
   practice() { const m = mount('practiceMount');
     m.append(UI.appbar({ title: 'Practice' }));
     const seg = UI.segmented({ label: 'Practice', value: pTab, items: [{ id: 'course', label: 'Free play' }, { id: 'range', label: 'Range' }], onChange: v => { pTab = v; FILL.practice(); } }); m.append(seg);
-    const bag = UI.el(UI.rows([{ icon: 'cube', title: 'Your bag', value: (SIM.SETS[G.set] || SIM.SETS.starter).name, chevron: true, attrs: 'data-bag' }])); bag.querySelector('[data-bag]').onclick = () => openBag('practice'); m.append(bag);
+    const bag = UI.el(UI.rows([{ icon: 'cube', title: 'Your bag', value: bagName(), chevron: true, attrs: 'data-bag' }])); bag.querySelector('[data-bag]').onclick = () => openBag('practice'); m.append(bag);
     for (const c of COURSES) { const hs = holesOf(c.id), par = hs.reduce((a, h) => a + h.par, 0);
       if (pTab === 'course') { const r = UI.el(`<div class="mms-rows"><button type="button" class="mms-r" data-c="${c.id}"><i class="mms-swatch ss-sw" style="background:linear-gradient(135deg,${c.col[0]},${c.col[1]})"></i><span class="mms-r__t">${c.name}<small>${c.sub}${DOT}par ${par}</small><span class="ss-strip" aria-label="Best per hole">${hs.map(h => pbCell(PB.best(h.id), h.par)).join('')}</span></span>${(() => { const rb = PB.roundBest(hs.map(h => h.id)); return rb != null ? `<span class="mms-r__v ss-rb"><small>Best</small>${fmtR(rb - par)}</span>` : ''; })()}${UI.icon('next', 'mms-r__c')}</button></div>`);
         r.querySelector('button').onclick = () => { hide(); round('course', hs.map(h => h.id)); }; m.append(r); }
@@ -79,16 +83,19 @@ const FILL = {
   board() { const m = mount('boardMount'); m.append(UI.appbar({ title: 'Boards' })); const b = UI.el('<div style="width:100%"></div>'); m.append(b);
     UI.board(b, { conn, game: 'swing' }); },
   bag() { const m = mount('bagMount'); m.append(UI.appbar({ title: 'Bag', onBack: ret ? goBack : null }));
-    const cur = G.set;
+    const R = RWS(), cur = bagSet();
     for (const [id, S] of Object.entries(SIM.SETS)) { const md = SIM.modsFor(id), own = owned(id), col = RAR[S.rarity] || '#ccc';
       const st = [['Forgive', (md.forg + .15) / .5], ['Shape', md.work / .3], ['Spin', (md.spin + .06) / .12], ['Distance', md.dist / .03]];
       const x = UI.el(`<button type="button" class="mms-plate ss-set${own ? '' : ' lock'}${id === cur ? ' eq' : ''}" ${own ? '' : 'aria-disabled="true"'} style="--rar:${col}"><div class="mdl">${model(S.look)}</div>
         <div class="si"><span class="mms-kicker" style="color:${col}">${S.rarity}</span><b>${S.name}</b>${st.map(([k, v]) => `<span class="st"><span>${k}</span>${UI.bars(Math.max(1, Math.round(Math.min(1, Math.max(0, v)) * 4)), k)}</span>`).join('')}</div>
         <span class="mms-chip${id === cur ? ' mms-chip--good' : ''}">${id === cur ? 'In the bag' : own ? 'Use' : 'Locked'}</span></button>`);
-      if (own) x.onclick = () => { G.set = SIM.setOf(id); ls.setItem('ss.set', G.set); const q = new URLSearchParams(location.search); if (G.set === 'starter') q.delete('set'); else q.set('set', G.set); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); FILL.bag(); };
-      else x.onclick = () => UI.toast('Win weeklies to earn it');
+      if (own && R) x.onclick = () => { R.equip('swing', 'clubs', setItem(id)); G.set = SIM.setOf(id); FILL.bag(); if ((RW_ITEM(setItem(id)) || {}).ranked === false) UI.toast(`${S.name}: practice and the Weekend 9. The Daily uses the Starter set`); };
+      else if (own) x.onclick = () => { G.set = SIM.setOf(id); ls.setItem('ss.set', G.set); const q = new URLSearchParams(location.search); if (G.set === 'starter') q.delete('set'); else q.set('set', G.set); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); FILL.bag(); };
+      else x.onclick = () => (R ? UI.kitSheet({ onClose: () => FILL.bag() }) : UI.toast('Win weeklies to earn it'));
       m.append(x); }
-    m.append(UI.el('<p class="mms-hint" style="text-align:center">Rare sets are earned. Starter is yours.</p>')); },
+    if (R) { const up = UI.el(UI.rows([{ icon: 'bag', title: 'Kit and upgrades', sub: 'Earn sets in kit bags, or get one with thread. Upgrade each set.', chevron: true, attrs: 'data-kit' }]));
+      up.querySelector('[data-kit]').onclick = () => UI.kitSheet({ onClose: () => FILL.bag() }); m.append(up); }
+    m.append(UI.el(`<p class="mms-hint" style="text-align:center">${R ? 'Sets are earned, never bought. Starter is yours.' : 'Rare sets are earned. Starter is yours.'}</p>`)); },
   you() { const m = mount('youMount'); m.append(UI.appbar({ title: 'You', onBack: ret ? goBack : null }));
     const s = AU.settings(), U = ls.getItem('ss.units') || 'm', wrap = UI.el('<div class="mms-col" style="width:100%;gap:12px"></div>'); m.append(wrap);
     const bestRows = COURSES.map(c => { const hs = holesOf(c.id), par = hs.reduce((a, h) => a + h.par, 0), rb = PB.roundBest(hs.map(h => h.id)), sb = sumBest(hs);
@@ -98,7 +105,7 @@ const FILL = {
     // the core settings panel (the same order and words in every game): Play, Sound, Access, More (How to play, Your player, Clubs,
     // Leagues, Send feedback, Privacy), the build. The bag is not a row during a round: a set changes only between rounds
     const body = UI.settings(box, { conn, sport: 'golf', foot: ['Scout Swing', G.client || ''],
-      play: [G.R ? null : { icon: 'cube', title: 'Bag', value: (SIM.SETS[G.set] || SIM.SETS.starter).name, chevron: true, attrs: 'data-bag' }, { icon: 'flag', title: 'Units', html: '<span data-units></span>' },
+      play: [G.R ? null : { icon: 'cube', title: 'Bag', value: bagName(), chevron: true, attrs: 'data-bag' }, { icon: 'flag', title: 'Units', html: '<span data-units></span>' },
         { icon: 'hand', title: 'Left-handed', html: sw(ls.getItem('ss.lefty') === '1', 'Left-handed', 'lefty') },
         { icon: 'cube', title: 'Low FX', sub: ls.getItem('ss.lowfx') === '1' !== /lowfx=1/.test(location.search) ? 'Applies on reload' : '', html: sw(ls.getItem('ss.lowfx') === '1', 'Low FX', 'lowfx') },
         { icon: 'again', title: 'Tutorial', value: ls.getItem('ss.tut') ? 'Replay' : 'Next round', attrs: 'data-tut' }].filter(Boolean),
