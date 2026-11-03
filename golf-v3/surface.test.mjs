@@ -5,6 +5,7 @@
 //      from bunker, pot and water edges, within 1.5 cm; a ball, Scout and the putting camera placed on the green sit on that ground
 //   3. the intro flyby looks at the green when it starts (not at a point behind it)
 //   4. a holed ball rests in the cup with the depth test on (no x-ray through the green)
+//   5. on a relief hole (Mount Yodelmore) the camera at address stays above the hillside and sees the ball, on the tee, the fairways and the rough
 // The sim is not changed by any of this: decor and the drawn ground are presentation only.
 import { serve, launch } from '../tools/mechanics/cdp.mjs';
 const argv = process.argv.slice(2), only = argv.includes('--holes') ? argv[argv.indexOf('--holes') + 1].split(',') : null;
@@ -52,6 +53,17 @@ try {
     // 4. a holed ball: in the cup, the depth test on
     const cup = await page.eval(`(() => { const H = V3.api.H(), c = H.cup; V3.api.inCup(true); const b = V3.ball, top = b.position.y + .02135 - H.h(c[0], c[1]); const r = { depth: b.material.depthTest, top, d: Math.hypot(b.position.x - c[0], -b.position.z - c[1]) }; V3.api.inCup(false); return r; })()`);
     ok(cup.depth === true && cup.d < .01 && cup.top > 0 && cup.top < .02, `${id}: a holed ball rests in the cup with the depth test on (top ${(cup.top * 100).toFixed(1)} cm over the rim, depthTest ${cup.depth})`);
+    // 5. v6 relief holes (Mount Yodelmore): at address on the tee, the fairways and the rough on the slopes beside them, the camera stays
+    // above the hillside (the eye at least 1.2 m over the ground under it) and sees the ball (no ground between them)
+    if (await page.eval('!!(V3.api.H().spec.relief)')) { const e = await page.eval(`(async () => { const H = V3.api.H(), P = [H.tee.slice()], out = [];
+        for (const f of H.spec.fair) for (const p of f.pts) for (const dx of [0, f.w / 2 + 12, -(f.w / 2 + 12)]) P.push([p[0] + dx, p[1]]);
+        for (const [x, y] of P) { if (!H.inBounds(x, y) || /water|ob|green/.test(H.surf(x, y))) continue; V3.api.teleport(x, y); await new Promise(r => setTimeout(r, 900));
+          const c = V3.cam.position, ex = c.x, ey = -c.z, b = [x, y, H.h(x, y) + .3]; let blocked = 0; for (let k = 1; k < 20; k++) { const f = k / 20, px = ex + (b[0] - ex) * f, py = ey + (b[1] - ey) * f, pz = c.y + (b[2] - c.y) * f; if (pz < H.h(px, py) - .05) blocked++; }
+          out.push({ at: [Math.round(x), Math.round(y)], eye: c.y - H.h(ex, ey), blocked }); }
+        return out; })()`, 120000).catch(er => ({ err: er.message }));
+      if (e.err) ok(false, `${id}: relief camera: ${e.err}`);
+      else { const low = e.reduce((a, o) => o.eye < a.eye ? o : a, e[0]), bl = e.filter(o => o.blocked); ok(e.length >= 6 && low.eye >= 1.2, `${id}: the camera stays above the hillside at address (${e.length} spots, lowest ${low.eye.toFixed(2)} m at ${low.at})`);
+        ok(!bl.length, `${id}: the camera sees the ball over the ground at address${bl.length ? ' (blocked at ' + bl.map(o => o.at).join(' ') + ')' : ''}`); } }
   }
   const errs = await page.eval('JSON.stringify(window.__errs || [])'); ok(errs === '[]' && !page.errors.length, 'no page errors ' + errs + ' ' + JSON.stringify(page.errors.slice(0, 3)));
 } catch (e) { fail++; console.log('FAIL', e.message); } finally { close(); srv.close(); }

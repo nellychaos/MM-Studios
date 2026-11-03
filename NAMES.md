@@ -176,6 +176,16 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Sandhills | hole (Heron Pines, par 4) | Swing | |
 | Ravine | hole (Heron Pines, par 4) | Swing | |
 | Heron Home | hole (Heron Pines, par 5) | Swing | |
+| Mount Yodelmore | course (alpine valley) | Swing | |
+| The Plunge | hole (Mount Yodelmore, par 4) | Swing | |
+| Scree Shelf | hole (Mount Yodelmore, par 3) | Swing | |
+| Split Decision | hole (Mount Yodelmore, par 5) | Swing | |
+| Tarn It | hole (Mount Yodelmore, par 4) | Swing | |
+| Mind the Gorge | hole (Mount Yodelmore, par 3) | Swing | |
+| Hogback | hole (Mount Yodelmore, par 5) | Swing | |
+| Cowbell Crest | hole (Mount Yodelmore, par 4) | Swing | |
+| Ledge End | hole (Mount Yodelmore, par 3) | Swing | |
+| Alp and Away | hole (Mount Yodelmore, par 5) | Swing | |
 
 ## Weekly events and planned opponents (DEPTH.md)
 

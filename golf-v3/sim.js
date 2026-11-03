@@ -225,7 +225,7 @@
   // dies at the end (rolling friction rises up to x(1 + GE) below GV m/s: the grass grabs a slow ball) instead of gliding at constant
   // friction. mu is solved from the stimp: a ball off the ramp at 1.83 m/s rolls stimp feet on the flat with this exact model.
   // Before v5: constant mu .045 / .055 / .068 = stimp 12.4 / 10.2 / 8.2 and a long, icy glide.
-  const GE = .8, GV = .6, STIMP = { scout: { slow: 9, medium: 9.5, fast: 10 }, saltmarsh: { slow: 9.5, medium: 10, fast: 10.5 }, heron: { slow: 8.5, medium: 9, fast: 9.3 } };
+  const GE = .8, GV = .6, STIMP = { scout: { slow: 9, medium: 9.5, fast: 10 }, saltmarsh: { slow: 9.5, medium: 10, fast: 10.5 }, heron: { slow: 8.5, medium: 9, fast: 9.3 }, alpine: { slow: 9, medium: 9.8, fast: 10.4 } };
   const GLOW = (() => { const c = 1 + GE, b = GE / GV; return c / (b * b) * mlog(c) - GV / b; })();      // v dv / a over 0..GV, times mu G
   const muForStimp = ft => ((1.83 * 1.83 - GV * GV) / 2 + GLOW) / (G * ft / 3.28084);
   const stimpOf = hole => { const sp = (hole.green && hole.green.speed) || 'medium', T = STIMP[(hole.spec && hole.spec.course) || 'scout'] || STIMP.scout; return T[sp === 'normal' ? 'medium' : sp] || T.medium; };
@@ -237,7 +237,8 @@
   function backOff(hole, p, from) { let x = p[0], y = p[1]; const dx = from[0] - x, dy = from[1] - y, d = Math.sqrt(dx * dx + dy * dy) || 1;
     // walk back toward where it came from to dry, playable ground (v4: up to 400 m, and never onto OB or back into water: a long carry
     // over a big lake used to run out of steps and drop the ball in the water). Fails safe to the spot the stroke was played from.
-    const bad = (x, y) => !hole.inBounds(x, y) || hole.surf(x, y) === 'water' || hole.surf(x, y) === 'ob';
+    // v6 relief: on a hole with big relief the drop is never on a face steeper than 45 % (a cliff or a gorge wall above the water)
+    const rel = !!(hole.spec && hole.spec.relief), bad = (x, y) => !hole.inBounds(x, y) || hole.surf(x, y) === 'water' || hole.surf(x, y) === 'ob' || (rel && (q => q[0] * q[0] + q[1] * q[1])(hole.grad(x, y)) > .2025);
     for (let i = 0; i < 400 && bad(x, y); i++) { x += dx / d; y += dy / d; }
     const q = [x + dx / d * 2, y + dy / d * 2]; return !bad(q[0], q[1]) ? q : !bad(x, y) ? [x, y] : [from[0], from[1]]; }
   // the cup at true scale: 108 mm hole (RC), 42.67 mm ball (RB), 1-inch flagstick. No attraction and no capture radius: the ball rolls at
@@ -308,6 +309,17 @@
       for (let i = 0; i < 26; i++) { c.spd[k] = (lo + hi) / 2; const r = shoot(FLAT, [0, 0], 0, c, -1 - k, 0, 0, [0, 0], { still: true, lie: 'fairway' }); if (r.carry > want) hi = c.spd[k]; else lo = c.spd[k]; } c.spd[k] = Math.round(c.spd[k] * 1e5) / 1e5; } }
   function suggest(dist, lie) { if (lie === 'green' || (lie === 'fringe' && dist < 14)) return 'P'; const L = CLUBS.filter(c => c.carry && allowed(c.id, lie)), pw = (SURF[lie] || {}).pow || 1;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].carry * pw >= dist * .97) return L[i].id; return L[0].id === 'D' && lie !== 'tee' ? '3W' : L[0].id; }
-  const API = { SETS, MOD_BOUNDS, modsFor, setOf, CLUBS, SURF, DM, shoot, strike, lieKind, speedFor, AP, suggest, allowed, clubIndex, u01, treeHit, RC, RB, greenMu, stimpOf, puttV, muForStimp };
+  // v6 elevation 'plays like' (the aim label, the auto club and the solver; never a stroke): how many metres of flat carry one metre of drop
+  // or climb is worth for a club, from this sim itself: a flush, still-air full strike onto a ramp that falls 40 m (or climbs 20 m) over the
+  // club's carry. A drop is worth more for a long club (shallow landing) than for a wedge (steep landing).
+  const ELEV = {};
+  function elevK(id) { if (ELEV[id]) return ELEV[id]; const c = CLUBS[clubIndex(id)]; if (!c || !c.carry) return ELEV[id] = [0, 0];
+    const ramp = dz => { const k = dz / c.carry, l = Math.sqrt(1 + k * k), on = y => y > 0 && y < c.carry; return { h: (x, y) => dz * Math.max(0, Math.min(1, y / c.carry)), surf: () => 'fairway', treesNear: () => [], inBounds: () => true, inCup: () => false,
+      normal: (x, y) => on(y) ? [0, -k / l, 1 / l] : [0, 0, 1], grad: (x, y) => on(y) ? [0, k] : [0, 0], cup: [0, 1e9] }; };
+    const carry = dz => shoot(ramp(dz), [0, 0], 0, c, 1, 0, 0, [0, 0], { still: true, lie: 'fairway' }).carry;
+    const c0 = carry(0); return ELEV[id] = [(carry(-40) - c0) / 40, (c0 - carry(20)) / 20]; }
+  // the flat distance that needs the same club and strike as d metres to a point dz metres higher (+) or lower (-)
+  const playsLike = (id, d, dz) => { const k = elevK(id); return d + dz * (dz < 0 ? k[0] : k[1]); };
+  const API = { SETS, MOD_BOUNDS, modsFor, setOf, CLUBS, SURF, DM, shoot, strike, lieKind, speedFor, AP, suggest, allowed, clubIndex, u01, treeHit, RC, RB, greenMu, stimpOf, puttV, muForStimp, elevK, playsLike };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfSim = API;
 })(typeof window !== 'undefined' ? window : globalThis);

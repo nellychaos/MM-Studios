@@ -15,7 +15,7 @@
   const SAMP = { driver: R('driver', 5), iron: R('iron', 4), wedge: R('wedge', 3), sputt: R('putt', 2), fat: ['mis_fat'], thin: ['mis_thin'],
     lgrass: R('land_grass', 2), lpath: ['land_path'], lsand: R('land_sand', 3), water: R('water', 3), tree: ['tree_1'], scup: R('cup', 5), swish: R('whoosh', 5) };
   const LATE = { clap: R('clap', 3), gull: R('gull', 5), pigeon: R('pigeon', 2), woodpk: ['woodpk_1'], rook: R('rook', 3), gust: ['gust_1'] };
-  const BEDS = { links: ['links_bed', 'links_wind'], heath: ['heath_bed', 'heath_wind'], autumn: ['autumn_bed', 'autumn_wind'] };
+  const BEDS = { links: ['links_bed', 'links_wind'], heath: ['heath_bed', 'heath_wind'], autumn: ['autumn_bed', 'autumn_wind'], alpine: ['heath_wind', 'links_wind'] };   // v6 alpine: two winds, plus the synth falls, cowbells and marmots below
   const set = (() => { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null') || {}; return { vol: j.vol == null ? .8 : +j.vol, sound: j.sound !== false, music: j.music !== false, calls: j.calls !== false }; } catch (e) { return { vol: .8, sound: true, music: true, calls: true }; } })();
   let scene = null, ac = null, out, comp, rev, bus = {}, buf = {}, sm = {}, noiseB = null, mus = null, amb = null, wantMusic = false, sky = null, playing = false, ear = null, clapT = 0;
   const MUSV = .22, AMBV = .6, now = () => ac.currentTime, rnd = Math.random, pick = a => a[(rnd() * a.length) | 0];
@@ -99,7 +99,7 @@
   // sparse recorded one-shots placed around the listener. Rain adds hiss; songbird layers drop in rain and at dusk. ----------
   function noise(type, f, q, gain, dest) { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseB; s.loop = true;
     fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = gain; s.connect(fl); fl.connect(g); g.connect(dest); s.start(); return { s, fl, g }; }
-  const kindOf = k => k === 'links' || k === 'clifftop' ? 'links' : k === 'heath' ? 'heath' : k === 'desert' ? 'desert' : 'autumn';
+  const kindOf = k => k === 'links' || k === 'clifftop' ? 'links' : k === 'heath' ? 'heath' : k === 'desert' ? 'desert' : k === 'alpine' ? 'alpine' : 'autumn';
   const windG = mph => Math.min(1, .18 + mph * .045), windF = mph => Math.min(16000, 1400 + mph * 650);
   function loop(o, gain, dest, lpF) { const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = o.b; s.loop = true; f.type = 'lowpass'; f.frequency.value = lpF || 20000;
     g.gain.value = 0; g.gain.setTargetAtTime(gain, now(), 1.5); s.connect(f); f.connect(g); g.connect(dest); s.start(now(), rnd() * o.b.duration); return { s, g, f }; }
@@ -111,7 +111,7 @@
     // synth wind holds the space until the recorded beds decode (and stays as a quiet low rumble under strong wind)
     const w = noise('lowpass', 300 + sky.mph * 25, .7, .02 + sky.mph * .006, a.g); a.parts.push(w); a.rumble = w;
     Promise.all(objs.map(o => o.p)).then(() => { if (amb !== a) return; const [bed, wind] = objs;
-      const bedG = kind === 'heath' ? (wet ? .15 : late ? .35 : .7) : kind === 'links' ? .8 : .7;   // heath's bed is birdsong
+      const bedG = kind === 'heath' ? (wet ? .15 : late ? .35 : .7) : kind === 'links' ? .8 : kind === 'alpine' ? .3 : .7;   // heath's bed is birdsong
       if (bed.b) a.bed = loop(bed, bedG, a.g), a.parts.push(a.bed);
       if (wind.b) a.wind = loop(wind, windG(sky.mph) * (kind === 'autumn' ? .9 : 1), a.g, windF(sky.mph)), a.parts.push(a.wind);
       if (a.bed || a.wind) a.rumble.g.gain.setTargetAtTime(.01 + sky.mph * .003, now(), 2); });
@@ -121,12 +121,25 @@
     if (kind === 'links') { sched('gull', 9, 24, .35); sched('gust', 18, 40, .5, () => sky.mph > 9); }
     if (kind === 'heath') { sched('pigeon', 14, 34, .3, () => !wet); sched('woodpk', 35, 80, .25, () => !wet && !late); sched('gust', 22, 50, .4, () => sky.mph > 11); }
     if (kind === 'autumn') { sched('rook', 12, 30, .3); sched('gust', 20, 45, .45, () => sky.mph > 10); }
+    if (kind === 'alpine') alpine(a, wet, late);
     if (!wet && !late && kind === 'autumn') birds(a);   // a few soft synth chirps stay on the parkland courses only
   }
   function birds(a) { const chirp = () => { if (amb !== a) return; const t = now(), f = 2600 + rnd() * 2200, n = 2 + (rnd() * 4 | 0);
       for (let k = 0; k < n; k++) { const o = ac.createOscillator(), g = ac.createGain(), s = t + k * (.09 + rnd() * .05); o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(f * (1.2 + rnd() * .4), s + .06);
         g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.006, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + .08); o.connect(g); g.connect(a.g); g.connect(rev); o.start(s); o.stop(s + .1); }
       a.t.push(setTimeout(chirp, 3000 + rnd() * 8000)); }; a.t.push(setTimeout(chirp, 2500)); }
+  // v6 Mount Yodelmore: the roar of a distant waterfall (soft low noise, never louder than the wind), cowbells from the high pasture (two
+  // detuned square tones through a bandpass, a short clank, in small clusters as a cow walks) and now and then a marmot's whistle
+  function alpine(a, wet, late) { const falls = noise('lowpass', 900, .5, .045, a.g); falls.fl.frequency.value = 900; a.parts.push(falls, noise('bandpass', 2400, .7, .008, a.g));
+    const bell = (t, far) => { const g = ac.createGain(), bp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; bp.type = 'bandpass'; bp.frequency.value = 900 + rnd() * 300; bp.Q.value = 3; lp.type = 'lowpass'; lp.frequency.value = 5200 - far * 3800;
+      const pk = .05 * (1 - far * .7); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .45);
+      for (const f of [540, 800]) { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f * (.94 + rnd() * .12); o.connect(bp); o.start(t); o.stop(t + .5); }
+      bp.connect(lp); lp.connect(g); if (p) { p.pan.value = rnd() * 1.6 - .8; g.connect(p); p.connect(a.g); } else g.connect(a.g); g.connect(rev); };
+    const herd = () => { if (amb !== a) return; if (!wet) { const t = now(), far = .4 + rnd() * .6, n = 1 + (rnd() * 4 | 0); for (let k = 0; k < n; k++) bell(t + k * (.35 + rnd() * .5), far); } a.t.push(setTimeout(herd, 4000 + rnd() * 9000)); };
+    const marmot = () => { if (amb !== a) return; if (!wet && !late) { const t = now(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(3100 + rnd() * 400, t); o.frequency.exponentialRampToValueAtTime(2500, t + .28);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.012, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .32); o.connect(g); g.connect(a.g); g.connect(rev); o.start(t); o.stop(t + .35); }
+      a.t.push(setTimeout(marmot, 20000 + rnd() * 40000)); };
+    a.t.push(setTimeout(herd, 1500 + rnd() * 3000), setTimeout(marmot, 9000 + rnd() * 12000)); }
   // the older synthesised desert layer (proposal course only): dry wind + cicada shimmer
   function legacyAmb(a) { a.parts.push(noise('lowpass', 300 + sky.mph * 25, .7, .05 + sky.mph * .012, a.g));
     const c = noise('bandpass', 5200, 8, .012, a.g); a.parts.push(c); const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 7; lg.gain.value = .01; l.connect(lg); lg.connect(c.g.gain); l.start(); a.parts.push({ s: l });
