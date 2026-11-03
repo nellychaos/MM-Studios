@@ -88,7 +88,7 @@ const CAM = { look: new THREE.Vector3(0, 0, -30) };
 function resize() { const w = innerWidth, h = innerHeight; R3.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 62 : 50; cam.updateProjectionMatrix(); if (ST.M) frameCam(true); } addEventListener('resize', resize);
 // ---- state. The moment is live: the clock runs from the last touch, runs go and the defence shifts. Touch the ball to stop the world and draw ----
 const ST = { M: null, mode: 'free', lines: [], res: null, phase: 'title', clock: 0, att: [], def: [], keeper: null, seed: 1, diff: .5 };
-const TEAM = { att: null, def: '#4a5866', keeper: '#202224' };
+const TEAM = { att: null, def: '#4a5866', keeper: '#3F8F4F' }; /* our side in Scout's own colours, theirs in slate, their keeper in green */
 const disc = (col, r = .6) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .012; return m; };
 const face = (p, x, z, tx, tz) => { p.root.position.set(x, 0, z); if (Math.hypot(tx - x, tz - z) > .05) p.root.rotation.y = Math.atan2(tx - x, tz - z); };
 function move(p, x, z, tx, tz, dt) { const o = p.root.position, dx = x - o.x, dz = z - o.z, raw = dt > 0 ? Math.hypot(dx, dz) / dt : 0; p.sp = p.sp == null ? raw : p.sp + (raw - p.sp) * Math.min(1, dt * 6); const sp = p.sp;
@@ -105,7 +105,10 @@ function give(P, F) { if (P.full === F) return; if (F.owner) { F.owner.full = nu
 const POOL = { att: [], def: [] }; let loaded = false;
 ST.att = [...Array(11)].map(() => slot(TEAM.att, '#E8622C', 'ready')); ST.def = [...Array(10)].map(() => slot(TEAM.def, '#26303a', 'field_ready')); ST.keeper = slot(TEAM.keeper, '#26303a', 'keeper_crouch'); loaded = true;
 const full = tint => player(tint).then(F => (scene.remove(F.root), F));
-const ready = full(TEAM.keeper).then(F => give(ST.keeper, F)).then(() => Promise.all([...Array(5)].map(() => full(TEAM.att).then(F => POOL.att.push(F))))).then(() => Promise.all([...Array(3)].map(() => full(TEAM.def).then(F => POOL.def.push(F))))).then(() => { POOL.ok = true; if (ST.M) { lod(); pose(ST.T0 + ST.clock, 0); } });
+/* every player is a full Scout: the nearest few load first so the play is readable at once, then the rest fill in batches (the stand ins only show while loading) */
+const fill = (k, tint, n) => Promise.all([...Array(n)].map(() => full(tint).then(F => { POOL[k].push(F); if (ST.M) lod(); })));
+const ready = full(TEAM.keeper).then(F => give(ST.keeper, F)).then(() => Promise.all([fill('att', TEAM.att, 5), fill('def', TEAM.def, 3)])).then(() => { POOL.ok = true; if (ST.M) { lod(); pose(ST.T0 + ST.clock, 0); } });
+ready.then(() => fill('att', TEAM.att, 6)).then(() => fill('def', TEAM.def, 7)).then(() => { POOL.all = true; if (ST.M) { lod(); pose(ST.T0 + ST.clock, 0); } });
 function lod() { if (!ST.S) return; const b = ST.S.ball; for (const [k, arr, pts] of [['att', ST.att, ST.S.A], ['def', ST.def, ST.S.D]]) { const pool = POOL[k]; if (!pool.length) continue;
   const order = pts.map((p, i) => [p ? Math.hypot(p[0] - b[0], p[1] - b[1]) : 1e9, i]).sort((a, c) => a[0] - c[0]).slice(0, pool.length).map(x => x[1]);
   const keep = new Set(order), free = pool.filter(F => !F.owner || !keep.has(arr.indexOf(F.owner))); for (const i of order) if (!arr[i].full) give(arr[i], free.shift()); } }
