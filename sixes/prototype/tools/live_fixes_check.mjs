@@ -231,6 +231,46 @@ const CHECKS = {
       if (max > 2.5) fail('ball ' + recs.length + ' (' + kind + ', ' + S.result.how + '): ' + max.toFixed(2) + ' m out with no run called (at most 2.5)');
       recs.push(kind + ' ' + (rel == null ? '-' : rel.toFixed(1)) + '/' + max.toFixed(1)); window.__newBall && window.__newBall(); await w(400); }
     out.notes.push('furthest out per ball: ' + recs.join(', ')); return out; })()` },
+  transitions: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
+    const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir, WAIT = +(window.__TR_WAIT ?? 0.6); const balls = [];
+    M.startGame({ mode: 'free', venue: 'english', attack: ['trundler', 'offspin'], tier: 'advanced', helper: 'Hints' }); await w(800);
+    const gaps = [[0.55, -0.85], [-0.5, -0.85], [0.8, -0.55], [-0.8, -0.5], [0.4, -0.9], [0.25, -0.95], [0.1, -1], [-0.7, -0.6]];
+    for (let b = 0; b < +(window.__TR_N ?? 10); b++) { const [ax, ay] = gaps[b % gaps.length], run = b % 2 === 0, S = G.S, rec = [], marks = S.fielders.map(f => [f.x0 ?? f.x, f.y0 ?? f.y]);
+      let swung = false, called = false, tDone = null, tSw = null; const t0 = performance.now(); { const pr = window.__preRoll; S.__hold = pr && pr.S === S ? pr.hold : null; }
+      while (performance.now() - t0 < 30000) { const now = performance.now(); if (G.paused && M.state.screen === 'pause') { M.resume(); await frame(); continue; } /* the headless page's own visibility pause */
+        if (S.phase === 'runup' && tSw === null && S.tick > 2) { send({ type: 'hips', hx: 1, hz: 0, open: 0 }); const pr = Sim.predict(S.C, G.seedNow, G.bwNow, 'front', 1, { ax, ay, speed: 0.75 }); tSw = pr && pr.cross ? Math.round(pr.cross.tick - Sim.swingDur(S.C, 0.75, S.bat.kit) * S.C.hz) : S.releaseTick + 100; }
+        if (tSw !== null && !swung && S.tick >= tSw - 3) { swung = true; send({ type: 'swing', ax, ay, speed: 0.75 }); }
+        if (run && S.hit && !called) { called = true; send({ type: 'run', call: 'go' }); }
+        if (S.phase === 'done' && tDone === null) tDone = now;
+        const E = window.__CAM && window.__CAM.eye;
+        rec.push([Math.round(now - t0), S.phase + (M.state.screen !== 'play' ? ':' + M.state.screen : ''), S.tick, window.__cutS === S ? 1 : 0, E ? E.map(v => +v.toFixed(2)) : null, FD.team.map(f => [+f.group.position.x.toFixed(2), +(-f.group.position.y).toFixed(2), f.group.visible ? 1 : 0, (f.act ? f.act.kind : '') + '/' + (f.pose ? f.pose._kind : ''), +((f.pose && f.pose._speed != null ? f.pose._speed : f.speed) || 0).toFixed(2)]), S.fielders.map(f => [+f.x.toFixed(2), +f.y.toFixed(2)])]);
+        if (tDone !== null && now - tDone > WAIT * 1000) break; await frame(); }
+      balls.push({ hold: S.__hold, pz: [!!G.paused, !!(M.isBlocking && M.isBlocking()), G.S === S, S.bat && !!S.bat.swing, tSw, swung].join('/'), b, ball: G.ball, how: S.result && S.result.how, rel: S.releaseTick, marks, names: S.fielders.map(f => f.n), rec }); window.__newBall && window.__newBall(); await frame(); }
+    // a jump: a drawn fielder 1 m or more in one frame; fast: over 7 m/s across 0.15 s; at the release: off his mark by more than 1 m
+    const jumps = [], fast = {}, off = []; for (const B of balls) { const R = B.rec, nF = B.names.length;
+      for (let k = 1; k < R.length; k++) for (let i = 0; i < nF; i++) { const a = R[k - 1][5][i], c = R[k][5][i]; if (!a || !c || !c[2] || !a[2]) continue; const d = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (d >= 1) jumps.push('ball ' + B.b + ' ' + B.names[i] + ' ' + d.toFixed(1) + ' m (' + R[k][1] + (R[k][3] ? ' cut' : '') + ' t ' + R[k][0] + ')'); }
+      for (let k = 0; k < R.length; k++) { let j = k; while (j < R.length - 1 && R[j][0] - R[k][0] < 150) j++; const dt = (R[j][0] - R[k][0]) / 1000; if (dt < 0.1) continue;
+        for (let i = 0; i < nF; i++) { const a = R[k][5][i], c = R[j][5][i]; if (!c[2] || !a[2]) continue; const v = Math.hypot(c[0] - a[0], c[1] - a[1]) / dt; if (v > 7) { const key = B.b + ' ' + B.names[i] + ' ' + R[k][1]; fast[key] = Math.max(fast[key] || 0, +v.toFixed(1)); } } }
+      const kr = R.findIndex(r => r[2] >= B.rel); if (kr >= 0) R[kr][5].forEach((c, i) => { if (!c[2]) return; const d = Math.hypot(c[0] - B.marks[i][0], c[1] - B.marks[i][1]); if (d > 1) off.push('ball ' + B.b + ' ' + B.names[i] + ' ' + d.toFixed(1) + ' m'); }); }
+    out.notes.push('jumps ' + jumps.length + ': ' + jumps.slice(0, 40).join(', '));
+    out.notes.push('fast ' + Object.keys(fast).length + ': ' + Object.entries(fast).slice(0, 40).map(([k, v]) => k + ' ' + v).join(', '));
+    // between balls (the run-up and its hold): a fielder never above the stride's pace (3.5 m/s across 0.15 s, Nelson 2026-11-01)
+    const hurry = {}; for (const B of balls) { const R = B.rec; for (let k = 0; k < R.length; k++) { if (!/^runup/.test(R[k][1])) continue; let j = k; while (j < R.length - 1 && R[j][0] - R[k][0] < 150) j++; const dt = (R[j][0] - R[k][0]) / 1000; if (dt < 0.1 || !/^runup/.test(R[j][1])) continue;
+      for (let i = 0; i < B.names.length; i++) { const a = R[k][5][i], c = R[j][5][i]; if (!a[2] || !c[2]) continue; const v = Math.hypot(c[0] - a[0], c[1] - a[1]) / dt; if (v > 3.5) { const key = B.b + ' ' + B.names[i]; hurry[key] = Math.max(hurry[key] || 0, +v.toFixed(1)); } } } }
+    // after the gather: a run cycle on the spot (the legs at 1.5 m/s or more, the body under 0.3 m/s across 0.3 s), and a twitch (the body
+    // steps back and forth: four or more reversals of its direction of travel in 0.5 s)
+    const spot = {}, twitch = {}; for (const B of balls) { const R = B.rec; for (let k = 0; k < R.length; k++) { if (!/^(hit|done)/.test(R[k][1])) continue; let j = k; while (j < R.length - 1 && R[j][0] - R[k][0] < 300) j++; const dt = (R[j][0] - R[k][0]) / 1000; if (dt < 0.25) continue;
+      for (let i = 0; i < B.names.length; i++) { const a = R[k][5][i], c = R[j][5][i]; if (!a[2] || !c[2]) continue; const v = Math.hypot(c[0] - a[0], c[1] - a[1]) / dt; if (c[4] >= 1.5 && v < 0.3 && (q => q === '' || q.indexOf('run') >= 0)(c[3].split('/')[1] || '')) { const key = B.b + ' ' + B.names[i] + ' ' + R[k][1]; spot[key] = (spot[key] || 0) + 1; } } }
+      for (let i = 0; i < B.names.length; i++) { let rev = [], pd = null; for (let k = 1; k < R.length; k++) { if (!/^(hit|done)/.test(R[k][1])) continue; const a = R[k - 1][5][i], c = R[k][5][i]; if (!a[2] || !c[2]) continue; const dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < 0.002) continue;
+        if (pd && (dx * pd[0] + dy * pd[1]) / (l * pd[2]) < -0.5) { rev.push(R[k][0]); while (rev.length && R[k][0] - rev[0] > 500) rev.shift(); if (rev.length >= 4) { twitch[B.b + ' ' + B.names[i] + ' ' + R[k][1]] = 1; } } pd = [dx, dy, l]; } } }
+    out.notes.push('running on the spot ' + Object.keys(spot).length + ': ' + Object.entries(spot).map(([k, v]) => k + ' x' + v).join(', '));
+    out.notes.push('twitching ' + Object.keys(twitch).length + ': ' + Object.keys(twitch).join(', '));
+    out.notes.push('hurried back ' + Object.keys(hurry).length + ': ' + Object.entries(hurry).map(([k, v]) => k + ' ' + v).join(', '));
+    out.notes.push('holds: ' + balls.map(B => B.b + ' ' + B.hold).join(', '));
+    out.notes.push('off the mark at the release ' + off.length + ': ' + off.slice(0, 40).join(', '));
+    out.notes.push('balls: ' + balls.map(B => B.b + ':' + B.ball + ' ' + B.how + ' [' + B.rec.length + ' frames, last ' + JSON.stringify(B.rec[B.rec.length - 1].slice(0, 4)) + ' paused ' + B.pz + ']').join(', '));
+    window.__trBalls = balls; return out; })()` },
   fielding: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
     const send = window.__sixesSend, Sim = window.ScoutSim, FD = window.__fieldDir; let looks = 0, badLook = 0, shy = 0, ret = 0, n = 0; const where = [], hows = {};
     M.startGame({ mode: 'free', venue: 'english', attack: ['trundler'], tier: 'advanced', helper: 'Hints' }); await w(800);
@@ -271,7 +311,7 @@ const CHECKS = {
 
 async function page(device, js) {
   const prof = mkdtempSync(join(tmpdir(), 'sixes-live-')), sz = device === 'phone' ? [390, 844] : [1280, 720];
-  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', `--window-size=${sz[0]},${sz[1]}`, 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', `--window-size=${sz[0]},${sz[1]}`, 'about:blank'], { stdio: 'ignore' });
   try {
     let port = 0, wsUrl = null; for (let i = 0; i < 60 && !wsUrl; i++) { try { port = port || +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; const t = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = t.find(x => x.type === 'page'); if (p) wsUrl = p.webSocketDebuggerUrl; } catch {} if (!wsUrl) await sleep(200); }
     if (!wsUrl) throw new Error('chrome did not start');

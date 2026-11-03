@@ -20,7 +20,7 @@ import { createBallCard } from './ui/card.js'; // v26.2: the one bottom-right pe
 window.createBallCard = createBallCard; addEventListener('load', () => createBallCard());
 window.createTutorialUI = createTutorialUI;
 addEventListener('load', () => { if (!window.__tutorial) createTutorialUI({ getG: () => window.__G, onOpen: () => { for (const c of document.querySelectorAll('#ss-nets .ctl, #ss-nets .tally')) c.style.display = 'none'; }, onClose: () => { for (const c of document.querySelectorAll('#ss-nets .ctl, #ss-nets .tally')) c.style.display = ''; } }); });
-import { createCastDirector } from './cast.js';
+import { createCastDirector } from './cast.js'; import { overChat, CHAT } from './overchat.js'; // the batters' word between overs
 import { createBowler } from './bowler.js';
 import { createStumps } from './stumps.js';
 import { setBatLivery } from './scout.js';
@@ -347,6 +347,11 @@ function updateBatter(G, S, C, dt) {
   // half a metre behind it, 0.36 m from the stumps, and a back-foot stroke took him into them)
   const stance = scout.group.position; let x = stance.x, y = stance.y + STANCE_FWD, clip = 'bat_stance', time = null, contact = null, warp = false, own = false;
   const done = batterDone(S), out = outReact(S, done);
+  { const oc = overChat(S); if (oc) { // between overs: the walk to the middle (the bat carried), then the word with his partner (src/overchat.js)
+    let c = hasClip(batter, 'idle') ? 'idle' : 'bat_stance', tm = null; const tg = oc.tTalk - CHAT.gloves;
+    if (oc.walking) { const rc = runCycle(batter, dt, oc.speed, true); if (rc) { c = rc.clip; tm = rc.time; } } else if (tg >= 0 && hasClip(batter, 'adjust_gloves') && tg < bClip.len('adjust_gloves')) { c = 'adjust_gloves'; tm = tg; }
+    placeRabbit(batter, { x: oc.s.x, y: -oc.s.y, z: 0 }, Math.PI / 2); animate(batter, dt, { clip: c, time: tm, look: oc.walking ? null : t3(oc.n.x, oc.n.y, 1.3) });
+    bm.pos = null; bm.from = null; bm.posS = null; return; } } // back at his crease in the cut to the overview (no walk from the middle)
   if (bm.blS !== S) { bm.blS = S; bm.bl = 0; } // the backlift's clip time this ball (the downswing starts from it)
   if (out) { const p = batter.holder.position; placeRabbit(batter, { x: p.x, y: p.y, z: 0 }, bm.heading); animate(batter, dt, { clip: out.clip, time: out.time }); { const o2 = stumpOverlap(C, 0.10); if (o2 > 0) { placeRabbit(batter, { x: p.x, y: p.y + o2, z: 0 }, bm.heading); animate(batter, 0, { clip: out.clip, time: out.time }); } } bm.pos = { x: p.x, y: p.y };
     faceMood(batter, dt, 'sad'); window.__batterDbg = { clip: out.clip, time: out.time, cur: batter.cur, tick: S.tick }; return; } // where he stands, running or not

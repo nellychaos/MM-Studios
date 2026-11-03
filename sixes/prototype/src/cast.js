@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { castItemOn, rigMeta, hasClip, clipLen, SCOUT_SCALE } from './rig.js';
 import { runnerFrame, backUpFrame } from './runners.js';
+import { overChat, CHAT } from './overchat.js';
 import { umpireDress } from './dress.js';
 import { buildFielder, applyFielderPose, POSE, mixPose, locoPoseExport as locoPose, makePose, divePoseExport as divePose } from './fielders.js';
 import { toonGradient, outlineMaterial, buildBat, charToon, toonOutline, TOK } from './scout.js';
@@ -163,6 +164,9 @@ export function createCastDirector(scene, C0, t3, blobFn) {
       // no run, the ball behind square: he has the view, so he calls it, a paw up to the striker (app3d.js: the striker calls in front)
       const callT = since - 0.6; if (!clipPose && !S.run.called && Rg && hasClip(Rg, 'call_no') && !f.loco && !C.nets && Math.abs(S.launchAz ?? 0) >= 90 && !/FOUR|SIX/.test((S.result && S.result.how) || '') && callT >= 0 && callT < clipLen(Rg, 'call_no')) clipPose = { clip: 'call_no', t: callT };
     }
+    const oc = overChat(S); if (oc) { nx = oc.n.x; ny = oc.n.y; heading = -Math.PI / 2; clipPose = null; // between overs: the word with the striker in the middle (src/overchat.js)
+      if (oc.walking) { phase += oc.speed * dt / 1.5; pose = locoPose(oc.speed, phase); }
+      else { const tg = oc.tTalk - CHAT.pads; clipPose = Rg && hasClip(Rg, 'tap_pads') && tg >= 0 && tg < clipLen(Rg, 'tap_pads') ? { clip: 'tap_pads', t: tg } : Rg && hasClip(Rg, 'idle') ? { clip: 'idle', t: oc.tTalk % clipLen(Rg, 'idle') } : null; if (!clipPose) pose = POSE.stand; } }
     if (clipPose) pose = Object.assign(mixPose(POSE.ready, POSE.stand, 0.5), { _kind: 'clip', _clip: clipPose.clip, _t: clipPose.t, ...(pose && pose._fade ? { _fade: 1 } : {}) });
     if (pose && nsMem.layer) pose._layer = nsMem.layer; nsMem.layer = null; // the call, an upper-body layer
     nsLast.S = S; nsLast.x = nx; nsLast.y = ny;
@@ -171,7 +175,7 @@ export function createCastDirector(scene, C0, t3, blobFn) {
     if (live) {
       const wp = t3(nx, ny, 0);
       applyFielderPose(ns, pose, wp, heading, dt, {
-        lookAt: hit ? t3(S.ball.x, S.ball.y, Math.max(0.1, S.ball.z)) : t3(0.3, C.stumpsY, 1.4),
+        lookAt: hit ? t3(S.ball.x, S.ball.y, Math.max(0.1, S.ball.z)) : oc && !oc.walking ? t3(oc.s.x, oc.s.y, 1.3) : t3(0.3, C.stumpsY, 1.4),
         time: tSim, backingUp: !hit && S.phase !== 'done' ? (S.tick - S.releaseTick) / C.hz : null // the rig's backing-up clip on the bowler's release
       });
       if (nsShadow) {

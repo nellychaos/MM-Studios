@@ -385,7 +385,13 @@ function gatherClipT(G, tg, rel) { return tg < 0 ? Math.max(0, G.g + tg) : tg <=
 const PICKUP_REL = 0.1 + THROW_T.release - ACTIONS.pickup.lead; // 0.62 s: the pickup_throw clip's own gather -> release
 // v31 the clip runs at the sim's release time for the gather kind: slowed or sped up from the gather to the release, its own pace after
 function warpPickup(ta, g) { const L = ACTIONS.pickup.lead; if (!g || ta <= L) return ta; return ta < L + g ? L + (ta - L) * PICKUP_REL / g : L + PICKUP_REL + (ta - L - g); }
+// pacing between balls (Nelson 2026-11-01, "slow down the pacing a bit so fielders can naturally get back to position, especially between
+// overs"): the field goes back at a calm pace, at most SETTLE_PACE (the stride), and main.js holds the run-up (window.__preRoll.hold)
+// until it can (fieldDir.settleNeed); a fielder still farther than that reach is moved nearer in a camera cut only
+export const SETTLE_PACE = 3.0, ACTOR_BACK_S = 1.2;
 const CUT_NEAR = 5, CATCH_UP = 9.0, KEEPER_STEP = 0.95, KEEPER_DIVE_AT = 0.6; // m/s: back to the mark during the run-up (the pace that gets him there 0.3 s before the release, from an easy jog to the sprint clip's own pace, never more); a chaser closing on the sim's spot; the keeper's step across to the ball's line (m/s) and the line he dives for (m)
+// the time a fielder has to his mark on a new ball S: the hold, then the run-up's walk-in to the set (0.84 of the visible run-up)
+function settleTime(S) { const pr = typeof window !== 'undefined' && window.__preRoll, mine = pr && pr.S === S; return (mine ? pr.hold || 0 : 0) + 0.84 * (S.releaseTick / S.C.hz + (mine ? pr.dur : 0)); }
 export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   const team = C0.fielders.map(([n]) => { const f = buildFielder({ keeper: n === 'keeper' }); f.name = n; scene.add(f.group); f.shadow = blobFn ? blobFn(0.42, 0.33) : null; if (f.shadow) scene.add(f.shadow); return f; });
   { const CF = C0.castField || {}; team.forEach((f, i) => { if (!f.rig) return; // v27.3 the fielding side's items (config castField)
@@ -435,9 +441,10 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   function reset(S) { const prevVis = vis; curS = S; plan = null; job = null; pre = null; events = []; post = 0; vis = S.fielders.map(F => ({ x: F.x, y: F.y }));
     // v25: carry each fielder's last visual spot into the next ball so they jog back to their mark instead of snapping (far ones snap)
     // pacing: after a camera cut (main.js newBall, window.__cutS) a fielder farther than CUT_NEAR from his mark stands CUT_NEAR away on his line
-    const cut = window.__cutS === S;
-    team.forEach((f, i) => { const F0 = S.fielders[i]; let pv = prevVis && prevVis[i]; if (cut && pv && F0) { const ddx = pv.x - F0.x0, ddy = pv.y - F0.y0, dd = Math.hypot(ddx, ddy); if (dd > CUT_NEAR) pv = { x: F0.x0 + ddx / dd * CUT_NEAR, y: F0.y0 + ddy / dd * CUT_NEAR }; }
-      f.carry = pv && F0 && Math.hypot(pv.x - F0.x0, pv.y - F0.y0) < RETURN_SNAP_M ? { x: pv.x, y: pv.y } : null; if (f.carry) vis[i] = { x: pv.x, y: pv.y }; }); team.forEach(f => { f.first = true; const F0 = S.fielders[team.indexOf(f)]; f.heading = Math.atan2(-(C0.stumpsY - F0.y), -F0.x); f.act = null; }); }
+    // (2026-11-01) with the hold: what SETTLE_PACE covers before the set is walked where you can see it; only beyond that is the cut used
+    const cut = window.__cutS === S, reach = SETTLE_PACE * settleTime(S), near = Math.max(CUT_NEAR, reach - 1), snapM = Math.max(RETURN_SNAP_M, reach);
+    team.forEach((f, i) => { const F0 = S.fielders[i]; let pv = prevVis && prevVis[i]; if (cut && pv && F0) { const ddx = pv.x - F0.x0, ddy = pv.y - F0.y0, dd = Math.hypot(ddx, ddy); if (dd > near) pv = { x: F0.x0 + ddx / dd * near, y: F0.y0 + ddy / dd * near }; }
+      f.carry = pv && F0 && window.__fieldHome !== S && Math.hypot(pv.x - F0.x0, pv.y - F0.y0) < snapM ? { x: pv.x, y: pv.y } : null; /* a new game: set at once (main.js fieldHome) */ if (f.carry) vis[i] = { x: pv.x, y: pv.y }; }); team.forEach(f => { f.first = true; const F0 = S.fielders[team.indexOf(f)]; f.heading = Math.atan2(-(C0.stumpsY - F0.y), -F0.x); f.act = null; }); }
   const F_y = (S, f) => S.fielders[team.indexOf(f)].y;
   function update(S, C, dtReal, opt = {}) {
     if (S !== curS) reset(S);
@@ -477,7 +484,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
         const walk = wD - walkDist(tv - wT0, wT, wD), dx = F.x0 - striker[0], dy = F.y0 - striker[1], l = Math.hypot(dx, dy) || 1;
         x = F.x0 + dx / l * walk; y = F.y0 + dy / l * walk; desiredHead = Math.atan2(-(striker[1] - y), striker[0] - x);
         let speed = (walkDist(tv - wT0 + 0.01, wT, wD) - walkDist(tv - wT0, wT, wD)) / 0.01;
-        if (f.carry) { const dx0 = x - v.x, dy0 = y - v.y, l0 = Math.hypot(dx0, dy0), need = l0 / Math.max(0.3, wT0 + wT - tv), P = calmPaces(); // there by the set
+        if (f.carry) { const dx0 = x - v.x, dy0 = y - v.y, l0 = Math.hypot(dx0, dy0), need = l0 / Math.max(0.3, wT0 + wT - tv + (pr && pr.S === S ? pr.hold || 0 : 0)), P = calmPaces(); // there by the set (the hold included)
           // one calm gait at its own pace (10 percent either way), chosen once and only changed up: a pace that hunts makes the legs hunt too
           let g = f.carry.g ?? -1; if (g < 0 || need > P[g] * 1.1) { g = P.findIndex(c => c * 1.1 >= need); if (g < 0) g = P.length - 1; f.carry.g = g = Math.max(g, f.carry.g ?? -1); }
           const cs = clamp(need, P[g] * 0.9, g === P.length - 1 ? P[g] : P[g] * 1.1), st0 = Math.min(l0, cs * dtv), cx = l0 > 1e-6 ? v.x + dx0 / l0 * st0 : x, cy = l0 > 1e-6 ? v.y + dy0 / l0 * st0 : y; // never faster than the sprint
@@ -519,7 +526,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           if (l > 0.02 && dtv > 0) { x = bx0 + dx / l * st; y = by0 + dy / l * st; } else { x = F.x; y = F.y; } }
         else if (chasing && S.phase === 'done' && !isActor && plan && post < 2.2) { // v31 the play is over: he brakes to a stop on his line (it ran him to the gather spot)
           f.coast = Math.max(0, (f.coast ?? f.speed) - 7 * dtv); x = v.x + Math.cos(f.heading) * f.coast * dtv; y = v.y - Math.sin(f.heading) * f.coast * dtv;
-        } else if (sup && sup[i]) { const [tx, ty] = sup[i], dx = tx - v.x, dy = ty - v.y, l = Math.hypot(dx, dy), st = Math.min(l, (S.phase === 'done' ? 6.5 : CATCH_UP) * dtv); /* v31 follows the sim's body */ x = v.x + (l > 1e-6 ? dx / l * st : 0); y = v.y + (l > 1e-6 ? dy / l * st : 0); }
+        } else if (sup && sup[i]) { const [tx, ty] = sup[i], bx0 = v.bx ?? v.x, by0 = v.by ?? v.y, dx = tx - bx0, dy = ty - by0, l = Math.hypot(dx, dy), st = Math.min(l, (S.phase === 'done' ? 6.5 : CATCH_UP) * dtv); /* v31 follows the sim's body, from his base spot (2026-11-10: from the drawn spot a dive's offset was added again each frame, a 30 m/s slide off the field after the pickup) */ x = bx0 + (l > 1e-6 ? dx / l * st : 0); y = by0 + (l > 1e-6 ? dy / l * st : 0); }
         if (isActor && plan.kind !== 'none' && plan.kind !== 'six') {
           const map = { runCatch: 'runCatch', highCatch: 'highCatch', boundaryCatch: 'boundaryCatch', diveCatch: 'diveCatch', diveStop: 'dive', slideStop: 'slide', slideMiss: 'slideMiss', pickup: 'pickup', catch: 'catch', keeperCatch: 'keeper', keeperTake: 'keeper' }, kind = map[plan.kind];
           const A = ACTIONS[kind === 'diveCatch' ? 'dive' : kind] || ACTIONS.pickup, tStart = (plan.live ? plan.gatherTick : plan.finishTick) / hz - A.lead, ta = tNow - tStart;
@@ -543,8 +550,9 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
             if (l < 0.4) { f.backT = (f.backT || 0) + dtv; const ot = plan.overthrow; act = { kind: 'backerCollect', ta: f.backT, collect: ot && ot.stopped ? 0.6 : null }; } else f.backT = 0; }
         }
         // v25: between balls, once the play is over, everyone but the actor jogs back toward their mark (the next ball's run-up finishes the trip)
-        const returning = fdone(S) && plan && post > RETURN_AFTER_S && !act && !isActor && !(plan.backer && plan.backer.i === i);
-        if (returning) { const dx = F.x0 - v.x, dy = F.y0 - v.y, l = Math.hypot(dx, dy), st = Math.min(l, RETURN_SPEED * dtv); if (l > 0.3) { x = v.x + dx / l * st; y = v.y + dy / l * st; } }
+        // (2026-11-01) the fielder with the ball too, once he has it in hand: it goes back with him, never stands far out until the next ball
+        const returning = fdone(S) && plan && post > (isActor ? ACTOR_BACK_S : RETURN_AFTER_S) && !act && !(plan.backer && plan.backer.i === i);
+        if (returning) { const dx = F.x0 - v.x, dy = F.y0 - v.y, l = Math.hypot(dx, dy), st = Math.min(l, clamp(l / 4, RETURN_SPEED, SETTLE_PACE) * dtv); if (l > 0.3) { x = v.x + dx / l * st; y = v.y + dy / l * st; } else { x = v.x; y = v.y; } } // a walk, a jog when far (back in about 4 s, never above SETTLE_PACE); there, he stands (2026-11-09: within 0.3 m the branch above pulled him back toward the sim's body each frame, a run on the spot)
         const prevSpeed = f.speed;
         if (!act) { // locomotion from visual displacement
           const sp = dtv > 0 ? Math.hypot(x - v.x, y - v.y) / dtv : prevSpeed; f.speed = lerp(prevSpeed, sp, 1 - Math.exp(-dtv * 25));
@@ -612,7 +620,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
           const K0 = team[0], BW = window.__bowlerDir && window.__bowlerDir.f, catcher = ty > 0 ? (K0 && K0 !== f && K0.group.visible ? handWorld(K0, 'R').lerp(handWorld(K0, 'L'), 0.5) : null) : (BW && BW.group.visible ? handWorld(BW, 'R') : null);
           const end = plan.shy === false && catcher ? catcher : t3(tx, ty, plan.shy === false ? 1.1 : (plan.shyZ ?? 0.9));
           const flight = start.distanceTo(end) / spd, u = clamp(st / flight, 0, 1); ballOverride = start.clone().lerp(end, u); ballOverride.z += Math.sin(Math.PI * u) * (plan.shy === false ? Math.min(6, start.distanceTo(end) * 0.1) : Math.min(4, start.distanceTo(end) * 0.06)); // a return: into his hands, a higher arc
-          if (plan.shy === false && catcher && st > flight) ballOverride = catcher.clone(); // taken: it stays in his hands
+          if (plan.shy === false && catcher && st > flight) ballOverride = ty > 0 && K0 && K0 !== f && K0.group.visible ? handWorld(K0, 'R').lerp(handWorld(K0, 'L'), 0.5 * (1 - sm(0.25, 0.5, st - flight))) : catcher.clone(); // taken: it stays in his hands; the keeper's goes from both gloves to his right one (2026-11-10: once he stood still, the ball held at the middle of his two hands hung in the air between his legs)
           const OT = plan.overthrow; if (OT && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), v0 = OT.v0 || C.throwSpeed * C.fieldErr.passKeep, a = C.rollDecel, Dm = OT.boundary ? 1e9 : OT.rollM != null ? OT.rollM : 5, /* v26.3: sim gives the pace past the stumps and where it was stopped */ tt = Math.min(st - flight, v0 / a), D = Math.min(Dm, v0 * tt - 0.5 * a * tt * tt);
             ballOverride = end.clone().addScaledVector(dir, Math.max(0, D)); ballOverride.z = 0.05;
             const BK = OT.stopped && plan.backer && plan.backer.i >= 0 ? team[plan.backer.i] : null; // stopped by the backer-up: it rolls on to him and he holds it (it lay still by the stumps)
@@ -651,7 +659,9 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   // dirSpeed: the director's own estimate (not always the ground speed)
   window.__fieldDbg = () => team.map(f => ({ name: f.name, cycleSpeed: f.pose && f.pose._kind === 'run' ? f.pose._speed || 0 : 0, dirSpeed: f.speed || 0, x: f.group.position.x, y: f.group.position.y, visible: f.group.visible,
     clip: f.rig ? f.rig.cur : null, weight: f.rig ? (f.rig.w[f.rig.cur] || 0) : 0, loopT: f.rig ? f.rig.runT ?? null : null, rig: f.rig || null }));
-  return { team, update, get plan() { return plan; } };
+  // the farthest any fielder now stands from his mark on a new ball S (main.js newBall: the hold before the run-up)
+  function settleNeed(S) { if (!vis) return 0; let d = 0; S.fielders.forEach((F, i) => { const v = vis[i]; if (v) d = Math.max(d, Math.hypot(v.x - (F.x0 ?? F.x), v.y - (F.y0 ?? F.y))); }); return d; }
+  return { team, update, settleNeed, get plan() { return plan; } };
 }
 export const mixPose = mix, locoPoseExport = locoPose, makePose = P, divePoseExport = divePose;
 // recolour/show the white-ball vest on every fielder-built rabbit under root (null colour = hide, i.e. Test whites)

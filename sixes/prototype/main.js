@@ -36,7 +36,7 @@
   // v27.3 the Super Over (Nelson: a new format): 6 balls, 2 wickets, chase a target of 13-20 set by the bowling side; C is rebuilt when the
   // ground changes, so the limits are applied again after every applyVenue
   function applyFormat() { const L = G.limits || (G.mode === 'superover' ? { balls: 6, wkts: 2 } : null); C.ballsPerInnings = L ? L.balls : C0.ballsPerInnings; C.wickets = L ? L.wkts : C0.wickets; } // a series fixture brings its own limits
-  function newBall() {
+  /* a new game or innings from a menu: the field is already set (it never walks in from the title's demo innings) */ function fieldHome() { window.__fieldHome = G.S; if (G.preRoll) G.preRoll.hold = 0; } function newBall() { /* one line each: the regression clock keys Math.random by its line (tools/regress/clock.mjs), so main.js keeps its line count above the innings seed */
     if (G.ranked && G.rankedBalls > 0 && !C.nets && (innOver())) { G.rankedDone = true; return; } // this ranked innings is over: no new innings, and the log stops (replay.js); the daily's own start (G.rankedBalls 0) still resets
     if (!C.nets && (innOver())) { G.ball = 0; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G.onStrike = 0; }
     G.ballTrail = [];
@@ -56,7 +56,7 @@
     // frame the bowler stands at the top of his longer mark and far fielders stand nearer their marks (bowler.js, fielders.js read
     // window.__cutS): what would take a real field 30 s happens in the cut, and the rest is walked and run where you can see it
     { const sig = G.S.fielders.map(f => f.n + ':' + Math.round(f.x0 ?? f.x) + ',' + Math.round(f.y0 ?? f.y)).join(' '); if ((sig !== G.fieldSig || G.ball % 6 === 0) && !C.nets) G.overviewS = G.S; G.fieldSig = sig; } // a new over or a new field: the ball opens on the overview
-    window.__cutS = null; if (!url.has('nopre')) { const t = camWant(), d = Math.hypot(cam.eye[0] - t.eye[0], cam.eye[1] - t.eye[1], cam.eye[2] - t.eye[2]);
+    /* (Nelson 2026-11-01, "slow down the pacing a bit so fielders can naturally get back to position, especially between overs") a hold before the run-up starts, as long as the field needs to walk back at a calm pace (fielders.js SETTLE_PACE), up to HOLD_BALL, or HOLD_OVER on a new over or a new field (the overview shows it) */ if (G.preRoll && window.__fieldDir && window.__fieldDir.settleNeed && !C.nets) { const d = window.__fieldDir.settleNeed(G.S), avail = 0.84 * (G.S.releaseTick / C.hz + G.preRoll.dur); G.preRoll.hold = +Math.min(G.overviewS === G.S ? HOLD_OVER : HOLD_BALL, Math.max(0, d / SETTLE_PACE - avail)).toFixed(2); /* a new over (not an innings' first ball, the first match or the title's demo): the batters' word in the middle (src/overchat.js; chatCam) */ if (G.ball > 0 && G.ball % 6 === 0 && G.mode !== 'guided' && G.mode !== 'attract') { G.preRoll.chat = CHAT_S; G.preRoll.hold = Math.max(G.preRoll.hold, CHAT_S + CHAT_OVERVIEW); } } if (G.preRoll) G.preRoll.holdTotal = G.preRoll.hold || 0; window.__cutS = null; if (!url.has('nopre')) { const t = camWant(), d = Math.hypot(cam.eye[0] - t.eye[0], cam.eye[1] - t.eye[1], cam.eye[2] - t.eye[2]);
       // window.__CUT_ALWAYS: the mechanics filmstrip's fixed camera never moves, so it never cuts
       if (cam.keeper || d > 2 || window.__CUT_ALWAYS) { cam.keeper = false; cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; camBasis(); window.__cutS = G.S; } }
     G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
@@ -177,7 +177,7 @@
     // disorienting"; a crane from behind the batter took 1.5 s)
     const az = presetAz(p), t = frameOn(pts, az, Math.min(80, (G.camBehind ? READ.behind : READ.front) + tallUp()) * Math.PI / 180, readFov());
     t._read = true; t._behind = G.camBehind; t._pwr = shotCamPower(S); return t; }
-  function overviewCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || S.hit || p.top || C.nets || S.phase !== 'runup') return null;
+  /* between overs (src/overchat.js): side on to the two batters in the middle, the field crossing behind them */ function chatCam() { const p = PRESETS[G.camIdx], S = G.S, pr = window.__preRoll; if (window.__CAM_OVERRIDE || !S || S.hit || p.top || C.nets || S.phase !== 'runup' || !pr || pr.S !== S || !pr.chat || !(pr.hold > 0) || pr.holdTotal - pr.hold >= pr.chat) return null; const a = presetAz(p), t = frameOn([[0.35, -3.0, 0.1], [0.35, 3.0, 0.1], [0.35, 0, 2.0]], [a[1], -a[0]], 20 * Math.PI / 180, readFov()); t._chat = true; return t; } function overviewCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || S.hit || p.top || C.nets || S.phase !== 'runup') return null;
     const pr = window.__preRoll, inPre = pr && pr.S === S && pr.left > 0, opened = G.overviewS === S && inPre && pr.dur - pr.left < 1.2; // the opening view: the first 1.2 s of the pre-roll
     if (!opened && !G.fieldKey) return null;
     const pts = (S.fielders || []).map(f => [f.x0 ?? f.x, f.y0 ?? f.y, 1]).concat([[0, C.stumpsY, 0.6], [0, -C.stumpsY, 0.6]]);
@@ -189,7 +189,7 @@
   function settleCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || !S.hit || S.phase !== 'done' || C.nets) return null;
     if (G.camDoneS !== S) { G.camDoneS = S; G.camDoneT = performance.now(); } if (performance.now() - G.camDoneT < SETTLE_S * 1000) return null;
     const t = W < H && !p.top ? { eye: [p.eye[0], p.eye[1] + (p.id === 'side' ? -4 : 9), p.eye[2] + 3.5], tgt: p.tgt.slice(), fov: p.fov + 6 } : { eye: p.eye.slice(), tgt: p.tgt.slice(), fov: p.fov }; t._settle = true; return t; }
-  const camWant = () => keeperCam() || settleCam() || readCam() || overviewCam() || targetCam(); // the view the camera goes to
+  const camWant = () => keeperCam() || settleCam() || readCam() || chatCam() || overviewCam() || targetCam(); // the view the camera goes to
   function snapCam() { const t = camWant(); cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; camBasis(); }
   // map a screen drag to a world ground direction around the batter (camera-relative, works for every preset)
   function dragToWorld(dx, dy) { const ox = C.batX + G.shift, oy = C.stumpsY - 1; const s0 = proj(ox, oy, 0).slice(), s1 = proj(ox + 1, oy, 0).slice(), s2 = proj(ox, oy - 1, 0).slice();
@@ -354,7 +354,7 @@
   // run-in, the fielders' walk-in and their return to their marks, so all of it ran at fast-forward. Each new ball holds the sim at tick 0
   // for this long (sim seconds: slow motion slows it, a menu stops it) while the bowler runs in from a longer mark (bowler.js) and the
   // field walks in (fielders.js); window.__preRoll { S, dur, left } tells the renderer. ?nopre turns it off
-  const PRE_ROLL = { pace: 1.4, spin: 0.7 };
+  const PRE_ROLL = { pace: 1.4, spin: 0.7 }, HOLD_BALL = 2.0, HOLD_OVER = 5.0, SETTLE_PACE = 3.0, CHAT_S = 3.7, CHAT_OVERVIEW = 1.3; // the hold: newBall; the batters' word: the walk-in and talk, then the overview
   const runOf = b => { const a = C.cast && C.cast[b] && C.cast[b].action; return a && a.run != null ? a.run : null; }; // a bowler's own run-in (config cast[id].action.run, DEPTH.md section 6)
   function frame(t) {
     requestAnimationFrame(frame); // the next frame is asked for first (QA): an error anywhere below costs one frame, never the game
@@ -369,7 +369,7 @@
           if (p.ev.scheme === 'react') p.ev.back = Math.max(0, S.tick - ideal); } } // React: the flick began before the game could read it; the sim times the swing from then (sim v28, capped)
       if (menuBlock) { while (pend.length) apply(pend.shift().ev); } } // a paused game applies it now (nothing steps)
     const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (window.__veil) window.__veil(true); } else if (window.__veil) window.__veil(false); // v24: no ball is bowled until the ground is built and warm (no pop-in); the veil goes in the frame the ground is ready (its 100 ms timer in app3d.js left it over the run-up)
-    { const pre = G.preRoll; if (!menuBlock && !holdScene && pre && pre.S === S && pre.left > 0 && S.phase === 'runup') { pre.left = Math.max(0, pre.left - acc); acc = 0; } } // the run-up pre-roll (PRE_ROLL)
+    { const pre = G.preRoll; if (!menuBlock && !holdScene && pre && pre.S === S && pre.left > 0 && S.phase === 'runup') { if (pre.hold > 0) pre.hold = Math.max(0, pre.hold - acc); else pre.left = Math.max(0, pre.left - acc); acc = 0; } } /* the hold first (newBall), then the run-up */ { const pre = G.preRoll, on = !!(pre && pre.S === S && pre.chat && pre.hold > 0 && pre.holdTotal - pre.hold < pre.chat); if (G.chatOn === S && !on) { G.chatOn = null; snapCam(); } else if (on) G.chatOn = S; } // the talk ends: a cut to the overview; the run-up pre-roll (PRE_ROLL)
     inStep = true; // the demo bot and the footwork tick send inside the loop: they apply at once
     while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (G.reactLock !== S && (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz)))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; while (pend.length && pend[0].tick <= S.tick) apply(pend.shift().ev); Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { S.hitAt = { x: S.ball.x, y: S.ball.y, z: S.ball.z }; S.launchAz = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; /* the shot's direction, for the series goals (never read by the sim) */ contactFeel(S); acc = 0; break; } } }
     inStep = false;
@@ -730,7 +730,7 @@
     G.paused = false; G._inningsShown = false; G.help = false; store('ss_help', 'seen');
     if (G.netsUI && C.nets && payload.drill !== undefined) { const ns = G.netsUI.state; if (payload.drill) { ns.mode = 'drill'; ns.drill = payload.drill; } else ns.mode = 'random'; } // the practice menu picks the drill
     if (G.netsUI) G.netsUI.show(!!C.nets && G.mode !== 'guided');
-    applyFormat(); G.ball = C.nets ? 0 : C.ballsPerInnings; if (C.nets) { G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; } newBall(); snapCam();
+    applyFormat(); G.ball = C.nets ? 0 : C.ballsPerInnings; if (C.nets) { G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; } newBall(); fieldHome(); snapCam();
   }
   function applyMenuSettings(s) {
     if (!s) return;
@@ -792,7 +792,7 @@
   function setVenue(v) { if (!C0.venues[v] || v === venue) return; venue = v; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); applyFormat(); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = ''; if (window.__rebuildStadium) window.__rebuildStadium(C, venue); }
   window.__sixesAttract = on => { if (!window.__scoutMenu) { setTimeout(() => window.__sixesAttract(on), 0); return; } const want = !!on && !G.inProgress && !url.has('noattract'); if (want === !!G.attract) return; G.attract = want; if (!want) return;
     const T = window.__scoutMenu && window.__scoutMenu.today ? window.__scoutMenu.today() : null; if (T) setVenue(T.venue);
-    G.attack = T ? T.attack : null; G.dailyCur = null; G.ranked = false; G.assistLevel = null; G.mode = 'attract'; G.ball = C.ballsPerInnings; newBall(); snapCam(); };
+    G.attack = T ? T.attack : null; G.dailyCur = null; G.ranked = false; G.assistLevel = null; G.mode = 'attract'; G.ball = C.ballsPerInnings; newBall(); fieldHome(); snapCam(); };
   // v27.3 the first match's view of the game (src/ui/firstmatch.js): restart a step on its ground, read the screen helpers
   // the first match's step card: a spot clear of the corridor (the bowler and the pitch), the HUD and the controls, or null (placement.js)
   const spotCache = new Map(); let spotSig = '';
@@ -805,7 +805,7 @@
   window.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, dragToWorld /* the batting lab (tools/batting) flicks for the camera on show */, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66, cardSpot,
     restart(step) { setVenue(step.ground); G.mode = 'guided'; G.attack = ['machine']; G.tier = 'beginner'; G.helper = 'Coach'; G.assistLevel = C.assist.tier.beginner;
       G.dailyCur = null; G.ranked = false; G.inProgress = true; G.attract = false; G.inputs = []; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G._inningsShown = false;
-      G.ball = C.nets ? 0 : C.ballsPerInnings; if (G.netsUI) G.netsUI.show(false); newBall(); snapCam(); } };
+      G.ball = C.nets ? 0 : C.ballsPerInnings; if (G.netsUI) G.netsUI.show(false); newBall(); fieldHome(); snapCam(); } };
   window.__sixesQuit = () => { if (TM) TM.playQuit('menu'); G.inProgress = false; if (window.__firstMatch) window.__firstMatch.stop(); };
   setTimeout(bootMenu, 0);
 
