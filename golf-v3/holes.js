@@ -101,7 +101,8 @@
     const cInit = () => { CK = 0; if (!CF.list.length) return; for (let k = 1.3; k >= .15; k -= .05) { const sl = slopes(k, 1), sa = slopes(k), q = (A, p) => A[Math.min(A.length - 1, Math.floor(A.length * p))]; if (q(sl, .75) <= .02 && q(sl, .95) <= .045 && q(sa, .5) <= .025) { CK = k; return; } } CK = .15; };
     // v5d: named pin positions on reasonably flat cup areas: front, middle, back and one tucked toward the nearest hazard. Each is the flattest spot
     // (worst slope within 1.5 m, aiming at or under 2.5 %) near its target, at least 3 m inside the green edge and 5 m from the other pins.
-    let PINS = null; H.pinList = () => { if (PINS) return PINS; if (CK == null) cInit(); const out = [], R0 = Math.max(g.rx, g.ry), cand = [];
+    let PINS = null; H.setPins = P => { if (!PINS && Array.isArray(P)) PINS = P; return PINS; }; // set by golf-v3/hole-worker.js (the same search)
+    H.pinList = () => { if (PINS) return PINS; if (CK == null) cInit(); const out = [], R0 = Math.max(g.rx, g.ry), cand = [];
       const gr = (x, y) => Math.max(Math.hypot(gzF(x + .25, y) - gzF(x - .25, y), gzF(x, y + .25) - gzF(x, y - .25)) / .5, H.grad ? Math.hypot(...H.grad(x, y)) : 0, H.surf && H.surf(x, y) !== 'green' ? 1 : 0); /* the finished surface too, so a bunker lip or bank cutting into the green rules a spot out */
       for (let x = g.x - R0; x <= g.x + R0; x += .5) for (let y = g.y - R0; y <= g.y + R0; y += .5) { if (gE(x, y) > .8) continue; let inn = true; for (let q = 0; q < 8 && inn; q++) if (gE(x + 3 * mcos(q * .7854), y + 3 * msin(q * .7854)) >= 1) inn = false; if (!inn) continue;
         let m = gr(x, y); for (let q = 0; q < 8; q++) m = Math.max(m, gr(x + 1.5 * mcos(q * .7854), y + 1.5 * msin(q * .7854))); const dx = x - g.x, dy = y - g.y; cand.push({ x, y, m, f: dx * CF.ax + dy * CF.ay, s: dx * CF.ay - dy * CF.ax }); }
@@ -110,6 +111,7 @@
         if (best) out.push({ k, name, c: [Math.round(best.x * 2) / 2, Math.round(best.y * 2) / 2], slope: Math.round(best.m * 1000) / 1000 }); }
       return PINS = out; };
     H.contour = () => { if (CK == null) cInit(); return { k: CK, ...CF }; };
+    H.contourK = k => { if (CK == null && typeof k === 'number') CK = k; return CK; }; // set by golf-v3/hole-worker.js (the same cInit, off the main thread); null while unknown
     const gzF = (x, y) => { if (CK == null) cInit(); let v = base(g.x, g.y) + (g.up || 0) + g.tilt[0] * (x - g.x) + g.tilt[1] * (y - g.y) + (CK ? CK * cAt(x, y) : 0);
       for (const T of g.tiers || []) v += T.h * ss(-Math.max(3, T.soft), Math.max(3, T.soft), (x - g.x) * T.d[0] + (y - g.y) * T.d[1] - T.at); // a tier: a step across a line
       for (const b of g.bumps || []) v += b[2] * bump(Math.sqrt((x - b[0]) ** 2 + (y - b[1]) ** 2), b[3]); return v; };

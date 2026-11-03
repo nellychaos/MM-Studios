@@ -228,4 +228,12 @@ T('club sets: bounded mods, starter is the baseline, the set id replays', () => 
   ok(r1.launch.v > r0.launch.v, 'the logged set id changes the stroke (gold: faster ball)');
   const pk = RU.unpack(RU.pack({ key: 'k', mode: 'daily', inputs: [{ ...e, set: 'tour-blade' }, e] })); ok(pk.inputs[0].set === 'tour-blade' && pk.inputs[1].set == null, 'pack/unpack keeps the set id');
   ok(REP.shape([{ ...e, set: 'bogus' }], 3) === 'a stroke has an unknown club set' && REP.shape([{ ...e, set: 'tour-blade' }], 3) === null, 'server checks the set id'); });
+// the page takes a hole's pin list and contour scale from golf-v3/hole-worker.js (H.setPins, H.contourK): the same holes as the normal path
+T('worker hole data', () => { const fresh = () => { for (const k of Object.keys(require.cache)) if (/golf-v3[\\/](holes|sim)\.js$/.test(k)) delete require.cache[k]; return require('./holes.js'); };
+  const A = fresh(), Wk = fresh(), B = fresh(); let d = 0, bad = 0;
+  for (const s of A.SPECS) for (const pk of A.PIN_KEYS) { const id = s.id + '@' + pk, pins = Wk.hole(s.id).pinList(), k = Wk.hole(id).contour().k;
+    B.hole(s.id).setPins(pins); const Hb = B.hole(id); Hb.contourK(k); const Ha = A.hole(id); if (String(Ha.cup) !== String(Hb.cup)) bad++;
+    const [X0, X1, Y0, Y1] = Ha.bounds, g = Ha.green; for (let i = 0; i < 120; i++) { const x = X0 + (X1 - X0) * ((i * .618) % 1), y = Y0 + (Y1 - Y0) * ((i * .377) % 1); d = Math.max(d, Math.abs(Ha.h(x, y) - Hb.h(x, y))); if (Ha.surf(x, y) !== Hb.surf(x, y)) bad++;
+      const gx = g.x + (i % 12 - 6) * .7, gy = g.y + (Math.floor(i / 12) - 5) * .9; d = Math.max(d, Math.abs(Ha.h(gx, gy) - Hb.h(gx, gy))); } }
+  ok(d === 0 && bad === 0, `the worker's pins and contour scale give the same holes (height diff ${d}, ${bad} cup or surface differences, ${A.SPECS.length * A.PIN_KEYS.length} pinned holes)`); });
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -181,15 +181,15 @@ void main(){ vec3 q = position + vec3(sin(uTime * .3 + aP) * 1.5 + uTime * .4, s
 }
 
 // ---------- one hole ----------
-export function buildHole(world, H, opts = {}) {
-  const _p0 = performance.now(); if (typeof window !== 'undefined') window.__prof = window.__prof || { holes: [], spikes: [] };
-  const S = world.scene, T = world.preset, desat = world.desat;
-  if (world.holeG) { S.remove(world.holeG); world.holeG.traverse(o => { o.geometry && o.geometry.dispose(); }); }
-  const G = new THREE.Group(); world.holeG = G; S.add(G); world.H = H;
+// the ground of a hole: its colours and surface weights, and the three terrain grids (the 1.75 m playing area, the 0.25 m patch over the
+// green, the 20 m land around). Pure: it changes neither the world nor the scene, and yields every 32 vertices, so the next hole can
+// be made in slices of idle time while this one is played (prepareHole). At a hole change it was one task of 0.4-0.6 s on a desktop and
+// 1.5 s on a 4x phone (2026-11-03 profile: H.surf, H.h and colorAt, called up to 15 times for each vertex)
+function* holeGround(world, H, opts = {}) {
+  const T = world.preset, desat = world.desat;
   const TK = themeKey(H), TG = THEMES[TK].ground || {}, fair = TG.fair || T.fair, gT = TG.greenT || T.greenT;
   // swing-art: Longwater's rough takes an autumn straw tone (the fairway and the green keep theirs, so the green still reads)
   const grass = TG.grass || (courseOf(H) === 'scout' ? T.grass.map(c => '#' + mix(c, '#8E8A4A', .22).getHexString()) : T.grass);
-  U.uRK.value = TG.rk != null ? TG.rk : 1;
   const COL = { rough: [grass[0], grass[1]], semi: [mix(grass[0], fair[0], .55), mix(grass[1], fair[1], .55)], fairway: [fair[0], fair[1]], tee: [mix(fair[0], '#ffffff', .06), fair[1]],
     fringe: [mix(gT[0], fair[0], .5), mix(gT[1], fair[1], .5)], green: [gT[0], gT[1]], fescue: [mix(grass[0], '#B9AE6A', .55), mix(grass[1], '#A89C5C', .55)],
     bunker: TG.sand || ['#E9DAA9', '#E2D29F'], pot: ['#DECB94', '#D4C08A'], waste: TG.waste || ['#CDBD92', '#BFAE84'], path: ['#A9A397', '#A39D91'], water: ['#2C4B45', '#2C4B45'], ob: [grass[0], grass[1]] };
@@ -206,31 +206,25 @@ export function buildHole(world, H, opts = {}) {
   // shader can blend borders softly; colours are averaged the same way. The sim still reads H.surf directly.
   const WK = { tee: [1, 0, 0, 0], fairway: [1, 0, 0, 0], fringe: [.8, .35, 0, 0], semi: [.45, 0, 0, .55], rough: [0, 0, 0, 1], fescue: [0, 0, 0, 1], green: [0, 1, 0, 0], bunker: [0, 0, 1, 0], pot: [0, 0, 1, 0], waste: [0, 0, .6, .25], path: [0, 0, 0, 0], water: [0, 0, 0, 0], ob: [0, 0, 0, 1] };
   // clifftop (v3o): past the far bounds the land drops to the sea; decor adds the rock faces and surf
-  world.cliff = null; if (THEMES[TK].back === 'sea') { const cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2, ang = Math.atan2(H.cup[0] - cx, H.cup[1] - cy);   // links: the land runs down to a beach past the far bounds
-    world.cliff = { cx, cy, ang, zc: 31, beach: 1, D0: Math.min((X1 - X0) / 2 / Math.max(.01, Math.abs(Math.sin(ang))), (Y1 - Y0) / 2 / Math.max(.01, Math.abs(Math.cos(ang)))) + 40 }; }
+  let cliff = null; if (THEMES[TK].back === 'sea') { const cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2, ang = Math.atan2(H.cup[0] - cx, H.cup[1] - cy);   // links: the land runs down to a beach past the far bounds
+    cliff = { cx, cy, ang, zc: 31, beach: 1, D0: Math.min((X1 - X0) / 2 / Math.max(.01, Math.abs(Math.sin(ang))), (Y1 - Y0) / 2 / Math.max(.01, Math.abs(Math.cos(ang)))) + 40 }; }
   else if (THEMES[TK].back === 'cliffs') { const cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2, ang = Math.atan2(H.cup[0] - cx, H.cup[1] - cy);
-    world.cliff = { cx, cy, ang, zc: H.h(H.cup[0], H.cup[1]), D0: Math.max(Math.hypot(H.cup[0] - cx, H.cup[1] - cy) + 45, Math.min((X1 - X0) / 2 / Math.max(.01, Math.abs(Math.sin(ang))), (Y1 - Y0) / 2 / Math.max(.01, Math.abs(Math.cos(ang)))) + 8) }; }
-  // where the ground is water: a lake, pond or creek cell (H.surf, which is the drawn water) or the sea past the far bounds, where the land
-  // drops at world.cliff.D0 + 14 (the 25 m of slope before the drop count too). Every tree, bush and piece of decor checks it, so none
-  // stands in water; only the water decor (reeds, shore stones, lily pads, ducks) carries userData.wetOk (golf-v3/surface.test.mjs)
-  world.wetAt = (x, y) => { if (H.surf(x, y) === 'water') return true; const S = world.cliff; if (!S || (x > X0 && x < X1 && y > Y0 && y < Y1)) return false;
-    return (x - S.cx) * Math.sin(S.ang) + (y - S.cy) * Math.cos(S.ang) > S.D0 - 11; };
-  const CL = world.cliff, rockC = C(desat(CL && CL.beach ? '#D8CBA2' : '#7A7264'));
+    cliff = { cx, cy, ang, zc: H.h(H.cup[0], H.cup[1]), D0: Math.max(Math.hypot(H.cup[0] - cx, H.cup[1] - cy) + 45, Math.min((X1 - X0) / 2 / Math.max(.01, Math.abs(Math.sin(ang))), (Y1 - Y0) / 2 / Math.max(.01, Math.abs(Math.cos(ang)))) + 8) }; }
+  const CL = cliff, rockC = C(desat(CL && CL.beach ? '#D8CBA2' : '#7A7264'));
   const OFF = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-.8, -.8], [.8, .8], [-.8, .8], [.8, -.8]], tc = new THREE.Color();
-  function gridMesh(x0, y0, x1, y1, step, zOff, cut, edgeZ) {
+  function* gridMesh(x0, y0, x1, y1, step, zOff, cut, edgeZ) {
     const nx = Math.round((x1 - x0) / step), ny = Math.round((y1 - y0) / step), pos = new Float32Array((nx + 1) * (ny + 1) * 3), col = new Float32Array(pos.length), sw = new Float32Array((nx + 1) * (ny + 1) * 4), sx = new Float32Array((nx + 1) * (ny + 1) * 2), idx = [], c = new THREE.Color();
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * step, y = y0 + j * step, v = j * (nx + 1) + i, k = v * 3, inb = x > X0 - 30 && x < X1 + 30 && y > Y0 - 30 && y < Y1 + 30;
+    for (let j = 0, nv = 0; j <= ny; j++) { for (let i = 0; i <= nx; i++) { if ((++nv & 31) === 0) yield; const x = x0 + i * step, y = y0 + j * step, v = j * (nx + 1) + i, k = v * 3, inb = x > X0 - 30 && x < X1 + 30 && y > Y0 - 30 && y < Y1 + 30;
       let z = (edgeZ && (i === 0 || j === 0 || i === nx || j === ny) ? edgeZ(x, y) : inb ? H.h(x, y) : H.hExact(x, y)) + zOff, drop = 0; if (CL && (x < X0 || x > X1 || y < Y0 || y > Y1) && (x - CL.cx) * Math.sin(CL.ang) + (y - CL.cy) * Math.cos(CL.ang) > CL.D0 + 14) { z = CL.zc - 40 + zOff; drop = 1; } pos[k] = x; pos[k + 1] = z; pos[k + 2] = -y;
       if (inb) { c.setRGB(0, 0, 0); let water = 0, path = 0; const r = Math.min(1.3, Math.max(step, 1.75) * .65); // the same blend footprint at every step, so the green patch looks like the 1.75 m mesh
         for (const [ox, oy] of OFF) { const sf = colorAt(x + ox * r, y + oy * r, tc); c.r += tc.r / 9; c.g += tc.g / 9; c.b += tc.b / 9; const w = WK[sf] || WK.rough; for (let q = 0; q < 4; q++) sw[v * 4 + q] += w[q] / 9; if (sf === 'water') water++; if (sf === 'path') path++; }
         const cs = H.surf(x, y); let wet = cs !== 'water' && water ? Math.min(1, water / 3) : 0; if (cs !== 'water' && !water && step < 3) { let n = 0; for (const [ox, oy] of [[2.8, 0], [-2.8, 0], [0, 2.8], [0, -2.8], [2, 2], [-2, -2]]) if (H.surf(x + ox, y + oy) === 'water') n++; wet = n / 6 * .4; } sx[v * 2] = wet; sx[v * 2 + 1] = path / 9; }
-      else { const kk = .5 + .5 * Math.sin(x * .013 + Math.sin(y * .007) * 2.3) * Math.sin(y * .011 - x * .004); c.copy(COL.rough[0]).lerp(COL.rough[1], kk).multiplyScalar(.9 + .06 * Math.sin(x * .031 + y * .023)); sw[v * 4 + 3] = 1; } /* v4-art3: soft noise drifts, no checker */ if (drop) c.copy(rockC); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
+      else { const kk = .5 + .5 * Math.sin(x * .013 + Math.sin(y * .007) * 2.3) * Math.sin(y * .011 - x * .004); c.copy(COL.rough[0]).lerp(COL.rough[1], kk).multiplyScalar(.9 + .06 * Math.sin(x * .031 + y * .023)); sw[v * 4 + 3] = 1; } /* v4-art3: soft noise drifts, no checker */ if (drop) c.copy(rockC); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; } }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + .5) * step, y = y0 + (j + .5) * step; if (cut && x > cut[0] && x < cut[1] && y > cut[2] && y < cut[3]) continue;
       const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, b, d, b, e, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sw, 4)); g.setAttribute('aX', new THREE.BufferAttribute(sx, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
   // the 1.75 m grid sits on the sim's 0.25 m height nodes (H.hGrid; 1.75 = 7 x 0.25), so the green patch below lands on them exactly
   const P = 34, HGd = H.hGrid || { x0: 0, y0: 0 }, al = (v, o) => v - ((((v - o) % .25) + .25) % .25), ix0 = al(X0 - P, HGd.x0), ix1 = X1 + P, iy0 = al(Y0 - P, HGd.y0), iy1 = Y1 + P;
-  const mat = terrainMat(world);
   // the green at the sim's own height step: a 0.25 m patch over the green, its fringe and 3 m round them. At 1.75 m the v5d contours (tiers,
   // crowns, false fronts) sat up to 21 cm off the true surface, so the ball and Scout sank into the drawn green. The patch fills a hole
   // cut in the 1.75 m mesh on its grid lines, and its border follows the 1.75 m mesh exactly (no seam). golf-v3/surface.test.mjs checks it
@@ -238,9 +232,45 @@ export function buildHole(world, H, opts = {}) {
   const PB = [snap(gp.x - gr, ix0), snap(gp.x + gr, ix0), snap(gp.y - gr, iy0), snap(gp.y + gr, iy0)];
   const coarseZ = (x, y) => { const u = (x - ix0) / GS, v = (y - iy0) / GS, onX = Math.abs(u - Math.round(u)) < 1e-6, a = onX ? Math.floor(v + 1e-9) : Math.floor(u + 1e-9), t = (onX ? v : u) - a;
     const p0 = onX ? [x, iy0 + a * GS] : [ix0 + a * GS, y], p1 = onX ? [x, iy0 + (a + 1) * GS] : [ix0 + (a + 1) * GS, y]; return H.h(p0[0], p0[1]) * (1 - t) + H.h(p1[0], p1[1]) * t; };
-  { const tm = new THREE.Mesh(gridMesh(ix0, iy0, ix1, iy1, GS, 0, PB), mat); tm.receiveShadow = true; G.add(tm); }                                       // LOD 0: the playing area, 1.75 m
-  { const gm = new THREE.Mesh(gridMesh(PB[0], PB[2], PB[1], PB[3], GS / 7, 0, null, coarseZ), mat); gm.receiveShadow = true; gm.name = 'green-ground'; gm.userData.grid = { x0: PB[0], y0: PB[2], x1: PB[1], y1: PB[3], step: GS / 7 }; G.add(gm); world.greenGround = gm; }
-  G.add(new THREE.Mesh(gridMesh(ix0 - 700, iy0 - 700, ix1 + 700, iy1 + 700, 20, -.05, [ix0 + 20, ix1 - 20, iy0 + 20, iy1 - 20]), mat)); // LOD 1: the land around, 20 m
+  const tmG = yield* gridMesh(ix0, iy0, ix1, iy1, GS, 0, PB), gmG = yield* gridMesh(PB[0], PB[2], PB[1], PB[3], GS / 7, 0, null, coarseZ);
+  const farG = yield* gridMesh(ix0 - 700, iy0 - 700, ix1 + 700, iy1 + 700, 20, -.05, [ix0 + 20, ix1 - 20, iy0 + 20, iy1 - 20]);
+  return { TK, TG, COL, X0, X1, Y0, Y1, ix0, ix1, iy0, iy1, PB, GS, cliff, tmG, gmG, farG };
+}
+// the ground for buildHole: the one prepareHole made for this hole (finished at once if it is not done yet), or a new one
+function groundOf(world, H, opts = {}) {
+  let J = world.prep; world.prep = null;
+  if (!J || J.H !== H || J.step !== (opts.step || 1.75)) J = { H, step: opts.step || 1.75, gen: holeGround(world, H, opts), result: null };
+  if (!J.result) { let r; while (!(r = J.gen.next()).done); J.result = r.value; }
+  return J.result;
+}
+// make a hole's ground before it is needed, in idle time (requestIdleCallback; Safari: 4 ms every 40 ms), so a hole change does not
+// freeze. One at a time: a new call drops the old one. Nothing is built twice: buildHole takes the result, or finishes it
+export function prepareHole(world, H, opts = {}) {
+  if (!world || !H || (world.prep && world.prep.H === H)) return;
+  const J = world.prep = { H, step: opts.step || 1.75, gen: holeGround(world, H, opts), result: null };
+  const idle = typeof requestIdleCallback === 'function' ? f => requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(() => f(null), 40);
+  const run = d => { if (world.prep !== J || J.result) return; const t0 = performance.now(), budget = Math.min(8, Math.max(2, d && d.timeRemaining ? d.timeRemaining() : 4));
+    while (performance.now() - t0 < budget) { const r = J.gen.next(); if (r.done) { J.result = r.value; return; } }
+    idle(run); };
+  idle(run);
+}
+
+export function buildHole(world, H, opts = {}) {
+  const _p0 = performance.now(); if (typeof window !== 'undefined') window.__prof = window.__prof || { holes: [], spikes: [] };
+  const S = world.scene, T = world.preset, desat = world.desat;
+  if (world.holeG) { S.remove(world.holeG); world.holeG.traverse(o => { o.geometry && o.geometry.dispose(); }); }
+  const G = new THREE.Group(); world.holeG = G; S.add(G); world.H = H;
+  const GR = groundOf(world, H, opts), { TK, TG, COL, X0, X1, Y0, Y1, ix0, ix1, iy0, iy1, PB, GS } = GR; world.cliff = GR.cliff;
+  U.uRK.value = TG.rk != null ? TG.rk : 1;
+  // where the ground is water: a lake, pond or creek cell (H.surf, which is the drawn water) or the sea past the far bounds, where the land
+  // drops at world.cliff.D0 + 14 (the 25 m of slope before the drop count too). Every tree, bush and piece of decor checks it, so none
+  // stands in water; only the water decor (reeds, shore stones, lily pads, ducks) carries userData.wetOk (golf-v3/surface.test.mjs)
+  world.wetAt = (x, y) => { if (H.surf(x, y) === 'water') return true; const S = world.cliff; if (!S || (x > X0 && x < X1 && y > Y0 && y < Y1)) return false;
+    return (x - S.cx) * Math.sin(S.ang) + (y - S.cy) * Math.cos(S.ang) > S.D0 - 11; };
+  const mat = terrainMat(world);
+  { const tm = new THREE.Mesh(GR.tmG, mat); tm.receiveShadow = true; G.add(tm); }                                       // LOD 0: the playing area, 1.75 m
+  { const gm = new THREE.Mesh(GR.gmG, mat); gm.receiveShadow = true; gm.name = 'green-ground'; gm.userData.grid = { x0: PB[0], y0: PB[2], x1: PB[1], y1: PB[3], step: GS / 7 }; G.add(gm); world.greenGround = gm; }
+  G.add(new THREE.Mesh(GR.farG, mat)); // LOD 1: the land around, 20 m
   // water (v3j): a shader surface. Shallow-to-deep colour from the edge inward, two layers of moving ripple normals
   // (streams flow downstream along their line), a fresnel sky reflection, a sun glint with sparkles, and soft foam and
   // transparency at the bank. Edge vertices sit on the terrain at the hazard outline (shape + 0.6 m), so the waterline
