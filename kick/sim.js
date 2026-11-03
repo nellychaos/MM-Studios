@@ -1,0 +1,130 @@
+// Scout Kick sim: the line the player draws is an intent, not a rail. strike() reads the line (its start, end, bend and how fast it
+// was drawn) and picks the technique and the strike a real player would make: instep curl, outside of the boot, driven, a ground
+// pass, a lofted ball or a chip. fly() then plays that strike with real ball physics (drag with the drag crisis, Magnus lift from
+// spin, wind, bounce, grass roll) against players who move: defenders react, close and intercept, teammates make their runs, the
+// keeper sets and dives. A line no real strike can follow is not followed: the spin and pace stop at what a foot can give.
+// A fixed 120 Hz step, only + - * / and Math.sqrt (exact in IEEE 754) and a fixed Taylor series for trig, so the browser and the
+// server replay agree to the last bit. Plain JS, no DOM. Browser global: window.KickSim. Node: require('./sim.js').
+// Frame: x across the pitch (0 = the goal's centre), y up, z toward the goal; the goal line is z = 0.
+// A line: { pts: [[x, z], ...] metres, ms: how long it took to draw }.
+(function (root) {
+  const DT = 1 / 120, G = 9.81, R = 0.11, M = 0.43, A = Math.PI * R * R, RHO = 1.2, KA = 0.5 * RHO * A / M;
+  const GOAL = { w: 7.32, h: 2.44, post: 0.06 }, MAXLEN = 60, MAXPTS = 120;
+  // what a foot can do: the most spin (rad/s) and pace (m/s) for each technique, and the launch angle (rad)
+  const TECH = {
+    pass:    { name: 'Side foot',  el: 0.02, spin: 14, vmax: 24, top: 0.3 },
+    driven:  { name: 'Driven',     el: 0.10, spin: 12, vmax: 33, top: 0.5 },
+    instep:  { name: 'Curled',     el: 0.24, spin: 70, vmax: 28, top: 0.15 },
+    outside: { name: 'Outside of the boot', el: 0.15, spin: 42, vmax: 27, top: 0.1 },
+    lofted:  { name: 'Lofted',     el: 0.42, spin: 45, vmax: 30, top: -0.2 },
+    chip:    { name: 'Chipped',    el: 0.62, spin: 25, vmax: 20, top: -0.9 },
+  };
+  const PI = 3.141592653589793;
+  function msin(x) { x = x - 2 * PI * Math.floor(x / (2 * PI) + 0.5); let t = x, s = x; for (let n = 1; n < 14; n++) { t = -t * x * x / ((2 * n) * (2 * n + 1)); s += t; } return s; }
+  const mcos = x => msin(x + PI / 2);
+  function matan(y, x) { // atan2 by series on a reduced argument
+    if (x === 0 && y === 0) return 0; const ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, sw = ay > ax, t0 = sw ? ax / ay : ay / ax;
+    const red = t0 > 0.4142135623730951, t = red ? (t0 - 1) / (t0 + 1) : t0; let s = 0, p = t; for (let n = 0; n < 40; n++) { s += p / (2 * n + 1) * (n % 2 ? -1 : 1); p *= t * t; }
+    let a = (red ? PI / 4 : 0) + s; if (sw) a = PI / 2 - a; if (x < 0) a = PI - a; return y < 0 ? -a : a; }
+  const cm = v => Math.round(v * 100) / 100, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+  // the drag crisis: Cd 0.45 slow, 0.22 fast (wind-tunnel data for a panelled ball); Magnus lift saturates near 0.32
+  function cd(v) { if (v < 9) return 0.45; if (v > 15) return 0.22; const u = (v - 9) / 6; return 0.45 - 0.23 * u * u * (3 - 2 * u); }
+  const cl = S => (S > 0.4 ? 0.32 : 0.8 * S);
+  function clean(line) { const out = []; let len = 0;
+    for (const p of (line && line.pts) || []) { const q = [cm(+p[0] || 0), cm(+p[1] || 0)], l = out[out.length - 1];
+      if (l) { const d = Math.sqrt((q[0] - l[0]) * (q[0] - l[0]) + (q[1] - l[1]) * (q[1] - l[1])); if (d < 0.25) continue; if (len + d > MAXLEN) break; len += d; }
+      out.push(q); if (out.length >= MAXPTS) break; }
+    return { pts: out, len, ms: clamp(Math.round(+(line && line.ms) || 600), 80, 4000) }; }
+  // ---- the ball in flight with no one in the way: used by strike() to fit the strike, and by fly() step by step ----
+  function step(b, wind) {
+    if (b.p[1] > R + 1e-6 || b.v[1] > 0) {
+      const rx = b.v[0] - wind[0], ry = b.v[1], rz = b.v[2] - wind[1], sp = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1e-9, fd = KA * cd(sp) * sp;
+      const W = b.w, wm = Math.sqrt(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); let mx = 0, my = 0, mz = 0;
+      if (wm > 1e-6) { const cx = W[1] * rz - W[2] * ry, cy = W[2] * rx - W[0] * rz, cz = W[0] * ry - W[1] * rx, c = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1e-9, f = KA * cl(R * wm / sp) * sp * sp / c; mx = cx * f; my = cy * f; mz = cz * f; }
+      b.v[0] += (-fd * rx + mx) * DT; b.v[1] += (-fd * ry + my - G) * DT; b.v[2] += (-fd * rz + mz) * DT;
+      for (let i = 0; i < 3; i++) b.w[i] *= 1 - 0.05 * DT;
+    } else {
+      // rolling on grass: rolling resistance (about 0.6 m/s2 on a cut pitch) plus air drag; side spin bites a little into a swerve
+      const sp = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]); if (sp < 0.05) { b.v[0] = b.v[2] = 0; b.rest = true; return; }
+      const dec = (0.6 + KA * cd(sp) * sp * sp) * DT, k = sp > dec ? (sp - dec) / sp : 0, sw = b.w[1] * 0.0009 * DT;
+      const vx = b.v[0] * k, vz = b.v[2] * k; b.v[0] = vx - vz * sw; b.v[2] = vz + vx * sw; b.w[1] *= 1 - 1.5 * DT; b.v[1] = 0;
+    }
+    b.p[0] += b.v[0] * DT; b.p[1] += b.v[1] * DT; b.p[2] += b.v[2] * DT;
+    if (b.p[1] < R) { b.p[1] = R; if (b.v[1] < 0) { const vy = -b.v[1]; b.v[1] = vy > 1.2 ? vy * 0.5 : 0; const f = 1 - 0.35 * (vy / (vy + 4)); b.v[0] *= f; b.v[2] *= f; b.w[0] *= 0.5; b.w[2] *= 0.5; b.bounces = (b.bounces || 0) + 1; } }
+  }
+  function launch(from, yaw, el, v, side, top) { const ce = mcos(el), se = msin(el), ca = mcos(yaw), sa = msin(yaw);
+    return { p: [from[0], R, from[1]], v: [v * ce * sa, v * se, v * ce * ca], w: [top * ca, side, -top * sa], bounces: 0 }; }
+  // ---- the strike: what the line asks for ----
+  function strike(from, line, wind = [0, 0]) {
+    const L = clean(line), P = [from.slice(), ...L.pts.slice(1)]; if (P.length < 2) return null;
+    const T = P[P.length - 1], cx = T[0] - from[0], cz = T[1] - from[1], chord = Math.sqrt(cx * cx + cz * cz); if (chord < 1.5) return null;
+    let arc = 0; for (let i = 1; i < P.length; i++) arc += Math.sqrt((P[i][0] - P[i - 1][0]) ** 2 + (P[i][1] - P[i - 1][1]) ** 2);
+    // the start of the line (its first 3 m) against the chord: half the bend of a curled ball
+    let k = 1, acc = 0; while (k < P.length - 1 && acc < 3) { acc += Math.sqrt((P[k][0] - P[k - 1][0]) ** 2 + (P[k][1] - P[k - 1][1]) ** 2); if (acc < 3) k++; }
+    const yawC = matan(cx, cz), yawS = matan(P[k][0] - from[0], P[k][1] - from[1]); let bend = yawS - yawC; if (bend > PI) bend -= 2 * PI; if (bend < -PI) bend += 2 * PI;
+    const vd = arc / (L.ms / 1000);  // how fast it was drawn, metres of pitch a second
+    const shot = T[1] > -0.5, curl = bend > 0.06 || bend < -0.06;
+    // technique: a slow line goes in the air (short and slow is a chip); a bend is curled, with the inside of the right foot for a ball
+    // that curls left (bend > 0 starts right of the chord) and the outside for one that curls right; a fast straight shot is driven
+    const air = vd < 11, id = air ? (chord < 24 && vd < 7 ? 'chip' : 'lofted') : curl ? (bend > 0 ? 'instep' : 'outside') : shot || vd > 34 ? 'driven' : 'pass', tech = TECH[id];
+    // the weight asked for: arrival pace from the draw speed (a ground pass), or the carry to the end of the line (in the air)
+    const arrive = clamp((vd - 8) * 0.45, 2.5, 22);
+    let yaw = curl ? yawS : yawC, side = 0, v = clamp(chord * 0.9 + 4, 6, tech.vmax), el = tech.el, best = null;
+    const spinOf = s => clamp(s, -tech.spin, tech.spin);
+    for (let it = 0; it < 14; it++) {
+      const b = launch(from, yaw, el, v, side, tech.top * v), wn = wind; let n = 0, reached = false, arr = 0, lat = 0, land = -1;
+      for (; n < 120 * 8; n++) { step(b, wn); const dx = b.p[0] - from[0], dz = b.p[2] - from[1], along = (dx * cx + dz * cz) / chord;
+        if (land < 0 && b.bounces) land = along;
+        if (air ? b.bounces : along >= chord) { reached = true; lat = (-dx * cz + dz * cx) / chord; arr = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]); break; } if (b.rest) break; }
+      if (!reached) { v = clamp(v * 1.12, 4, tech.vmax); continue; }
+      best = { yaw, side, v, el, lat, arr };
+      // lateral miss: a curled ball changes its spin, a straight one its aim; then pace (or carry for a ball in the air)
+      if (curl) { const ns = side + lat * 3.2 * (v > 10 ? 25 / v : 2.5); side = spinOf(ns);
+        // past the most spin the foot can give, the player opens up his aim, but only so far: a line bent beyond that is not met
+        if (ns !== side) { let y2 = yaw + lat / chord * 0.5; const lo = yawS < yawC ? yawS : yawC + (yawS - yawC) * 0.6, hi = yawS < yawC ? yawC + (yawS - yawC) * 0.6 : yawS; yaw = clamp(y2, lo, hi); } }
+      else yaw = yaw + lat / chord;
+      if (air) { if (land > 0) v = clamp(v * Math.sqrt(chord / land) , 4, tech.vmax); } else if (!shot) v = clamp(v + (arrive - arr) * 0.7, 4, tech.vmax); else v = clamp(v + (arrive + 4 - arr) * 0.6, 4, tech.vmax);
+    }
+    if (!best) best = { yaw, side, v, el };
+    return { tech: id, name: tech.name, yaw: best.yaw, side: best.side, v: best.v, el: best.el, top: tech.top * best.v, bend: cm(bend), vd: cm(vd), arrive: cm(arrive), target: T, clamped: (best.side === tech.spin || best.side === -tech.spin || best.v === tech.vmax) };
+  }
+  // ---- the ball played against the players. W: { mates: [{ x, z, run: [dx, dz] }], defs: [[x, z]], keeper: { x, z }, wind } ----
+  const DEF = { react: 0.25, speed: 6.5, leash: 7, reach: 0.75, head: 2.0 }, KEEP = { react: 0.3, set: 4.0, dive: 4.0, reach: 0.9, diveReach: 1.4, top: 2.35 };
+  function fly(W, from, line, o = {}) {
+    const S = strike(from, line, W.wind || [0, 0]); if (!S) return { kind: 'none', path: [] };
+    const b = launch(from, S.yaw, S.el, S.v, S.side, S.top), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
+    const defs = (W.defs || []).map(d => ({ x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2] })), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
+    const K = W.keeper ? { x: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
+    for (let n = 0; n < 120 * 8 && !out; n++) { t = (n + 1) * DT; const px = b.p[0]; pz = b.p[2]; step(b, wind); if (b.p[1] > maxY) maxY = b.p[1];
+      travelled += Math.sqrt((b.p[0] - px) * (b.p[0] - px) + (b.p[2] - pz) * (b.p[2] - pz)); if (path) path.push(b.p.slice());
+      const bx = b.p[0], by = b.p[1], bz = b.p[2];
+      // teammates make their runs (a set run over 2 s from the strike), and take a ball that reaches them at a weight they can control
+      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
+        if (travelled > 2) { const ex = bx - m.x, ez = bz - m.z, sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
+          if (ex * ex + ez * ez < 1.1 && by < 1.9) { out = sp > 21 ? { kind: 'heavy', to: i } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1 }; break; } } }
+      if (out) break;
+      // defenders: hold shape until they read the pass, then close on where the ball will be in 0.35 s, never more than their leash from their spot
+      for (const d of defs) { if (t > DEF.react && !d.wall) { const ax = bx + b.v[0] * 0.35 - d.x, az = bz + b.v[2] * 0.35 - d.z, al = Math.sqrt(ax * ax + az * az) || 1, st = DEF.speed * DT * (t < DEF.react + 0.3 ? (t - DEF.react) / 0.3 : 1);
+          let nx = d.x + ax / al * (al < st ? al : st), nz = d.z + az / al * (al < st ? al : st); const lx = nx - d.x0, lz = nz - d.z0, ll = Math.sqrt(lx * lx + lz * lz); if (ll > DEF.leash) { nx = d.x0 + lx / ll * DEF.leash; nz = d.z0 + lz / ll * DEF.leash; } d.x = nx; d.z = nz; }
+        const ex = bx - d.x, ez = bz - d.z; const jump = d.wall && t > 0.28 && t < 0.8 ? 0.35 : 0; if (ex * ex + ez * ez < DEF.reach * DEF.reach && by < DEF.head + jump) { out = { kind: 'won', by: [cm(d.x), cm(d.z)] }; break; } }
+      if (out) break;
+      // the keeper: sets on the line between the ball and the goal's centre, then reads the shot and dives at its crossing point
+      if (K) { const tt = b.v[2] > 1 ? (K.z - bz) / b.v[2] : 9;
+        const axk = K.pvx == null ? 0 : (b.v[0] - K.pvx) / DT; K.pvx = b.v[0];
+        if (!K.dive) { let want; if (t > KEEP.react && tt < 3 && tt > 0) { want = bx + b.v[0] * tt + 0.5 * axk * tt * tt; const dx = want - K.x;
+            // he shuffles across while he can, and goes down only when it is close and out of reach
+            if (tt < 0.7 && (dx > 0.9 || dx < -0.9)) { K.dive = dx > 0 ? 1 : -1; K.vx = clamp(dx / (tt > 0.12 ? tt : 0.12), -KEEP.dive, KEEP.dive); } }
+          else want = clamp(bx * (K.z - 1.5) / (bz - 1.5 || -1) * 0.6, -2.4, 2.4);
+          if (!K.dive) { const st = KEEP.set * DT, dx = clamp(want, -3.3, 3.3) - K.x; K.x += dx > st ? st : dx < -st ? -st : dx; } }
+        else { K.x += K.vx * DT; K.vx *= 1 - 1.2 * DT; }
+        const ex = bx - K.x, ez = bz - K.z, rr = K.dive ? KEEP.diveReach : KEEP.reach; if (ex * ex + ez * ez < rr * rr && by < KEEP.top) { out = { kind: 'saved', dive: K.dive }; break; } }
+      // the frame and the goal line
+      if (pz < 0 && bz >= 0) { const inX = bx > -GOAL.w / 2 + R && bx < GOAL.w / 2 - R, inY = by < GOAL.h - R; out = { kind: inX && inY ? 'goal' : by >= GOAL.h - R && inX ? 'over' : 'wide', gx: cm(bx), gy: cm(by) }; break; }
+      if (bx < -34 || bx > 34 || bz < -60 || b.rest) { out = { kind: b.rest ? 'stopped' : 'out' }; break; }
+    }
+    if (!out) out = { kind: 'stopped' };
+    return Object.assign(out, { strike: S, end: [cm(b.p[0]), cm(b.p[2])], maxY: cm(maxY), t: cm(t), path, keeperX: K ? cm(K.x) : null, keeperDive: K ? K.dive : 0, mates: mates.map(m => [cm(m.x), cm(m.z)]), defs: defs.map(d => [cm(d.x), cm(d.z)]) });
+  }
+  const API = { DT, R, GOAL, TECH, DEF, KEEP, MAXLEN, DM: { msin, mcos, matan }, cd, clean, strike, fly };
+  root.KickSim = API; if (typeof module !== 'undefined') module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
