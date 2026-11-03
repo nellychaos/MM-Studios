@@ -62,7 +62,7 @@
     G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
   }
   // every input goes through here; in a ranked daily it is logged with its sim tick for a later server replay (core/CORE.md)
-  function apply(ev) { if (((G.ranked && !G.rankedDone) || (G.dailyCur && !G.ranked && !innOver())) && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
+  function apply(ev) { if (G.S) G.S.__inN = (G.S.__inN | 0) + 1; /* the input count (fielders.js: the look ahead from the swing is used only if none came after it) */ if (((G.ranked && !G.rankedDone) || (G.dailyCur && !G.ranked && !innOver())) && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
   // X5 (mechanics, the Smash S6 proposal): a swing from the player applies at the tick of its event, less a 12 ms allowance, not at the
   // last tick already run (that put it on average 10 ms early at 60 fps and 19 ms at 30). The step loop applies it (frame()); the log
   // keeps the tick it was applied at, so replay.js replays it unchanged. Footwork and running apply at once (callers read the bat after).
@@ -201,11 +201,11 @@
     return [{ id: 'run', x: x0, y, w, h: 48, label: S.run.going ? 'Again' : 'Run' }, { id: 'runback', x: x0 + w + 6, y, w, h: 48, label: 'No' }]; }
   // v31 the partner's read (RUNNING.md 2.3, Sim.runRead): green "yes", amber "wait", red "no" for the run Run would start or add now. By helper:
   // Coach and Hints from contact (Coach: the Run button glows on green), Light once the fielder has the ball, Off never (shouts only)
-  const READ_COL = { yes: '#3FBF6A', wait: '#F2B233', no: '#E5484D' }, READ_WORD = { yes: 'Yes', wait: 'Wait', no: 'No' };
+  const READ_STEPS = 600; const READ_COL = { yes: '#3FBF6A', wait: '#F2B233', no: '#E5484D' }, READ_WORD = { yes: 'Yes', wait: 'Wait', no: 'No' };
   function runRead() { const S = G.S; if (!S || !S.hit || S.phase !== 'hit' || C.nets || !Sim.runRead) return null; const h = G.helper || 'Hints';
     if (h === 'Off' || (h === 'Light' && !S.field)) return null;
     if (G.read && G.read.S === S && S.tick - G.read.tick < 24) return G.read.r; // refreshed every 0.1 s of sim time
-    const r = Sim.runRead(S); G.read = { S, tick: S.tick, r }; return r; }
+    /* (2026-10-31, the phone's long tasks) a read the field began at the swing is ready on the hit frame (fielders.js); else not in the contact frame, at most READ_STEPS sim steps a frame, once a frame (it is asked twice), none while the field's look ahead runs, the light off until it is ready. One line: the regression clock keys Math.random by its line (tools/regress/clock.mjs), so main.js keeps its line count above the innings seed */ if (!G.readHit || G.readHit.S !== S) G.readHit = { S, tick: S.tick }; if (!(S._gather && S._gather.done) && (S.tick === G.readHit.tick || G.readWait === S.tick || window.__planBusy)) return null; const r = Sim.runRead(S, READ_STEPS); if (r) G.read = { S, tick: S.tick, r }; else G.readWait = S.tick; return r; }
   function buttons() { const all = buttonsAll().concat(runBtns()); if (url.has('debug')) return all; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return []; return all.filter(b => b.id === 'next' || b.id === 'run' || b.id === 'runback'); } // share: no NEXT under the menus
   function buttonsAll() { const y = H - 52 - SAFE.b, w = Math.min(86, (W - 40) / 5); const t = 58, sw = Math.min(96, (W - 20) / 4);
     const nw = Math.min(118, W * 0.32); // v27.1 a pill wide enough for 'Next ball'
