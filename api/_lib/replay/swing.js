@@ -24,6 +24,8 @@ function replay(rec, inputs) {
   const t0 = process.hrtime.bigint(), out = { game: 'swing', matched: false, problems: [] };
   const done = () => { out.cpuMs = Math.round(Number(process.hrtime.bigint() - t0) / 1e6); return out; };
   const mode = rec.mode === 'weekend' ? 'weekend' : 'daily', R = Rules.round(rec.key, mode);
+  if (rec.level != null && !Rules.LEVELS[rec.level]) { out.problems.push('the record has an unknown assist level'); return done(); }
+  R.level = rec.level; // the round's assist level: Beginner and Amateur help the strike in the sim (rules.js LEVELS), so the replay plays at the record's level
   const bad = shape(inputs, R.holes.length); if (bad) { out.problems.push(bad); return done(); }
   // the club set and its upgrade steps (REWARDS.md): every stroke's set and up must be the record's equip (the starter set with none), and
   // the server checks the equip is the player's own. A stroke with another set, or bigger steps, does not match

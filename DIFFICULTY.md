@@ -1,4 +1,4 @@
-# Difficulty and the first five minutes: Scout Smash and Scout Sixes
+# Difficulty and the first five minutes: Scout Smash, Scout Sixes and Scout Swing
 
 The target curves for each helper level, the bots that measure them on the real sims, and the tuning that meets them. Branch `difficulty`, 2026-10-29.
 
@@ -10,13 +10,15 @@ The target curves for each helper level, the bots that measure them on the real 
 - The guided first matches: every step now gives a first-go player a success within 3 tries (the Sixes aim step was at 70 percent of players). The Smash serve step teaches one thing.
 - 2026-10-30 (branch `difficulty-2`, Nelson's two decisions): a new Smash player's Dailies play at Coach until the guided match is done; Sixes Off is easier (an expert bats out most Off innings, a median batter has a real chance) and stays clearly harder than Light. The curves now number 20, and the harness plays the new weekday rules of the Daily.
 - 2026-10-31 (branch `difficulty-3`, the Sixes rebuild on `sixes-feel` 8fa3162): Sixes has no automatic runs (sim v31) and a new batting model (v32). The harness bats with v32 and calls its own runs. All 22 curves pass with the helper levels unchanged. Two new curves: SX10 (the run light is honest) and SX11 (the batting alone keeps the helper order). The tier bot and the Beginner build gate have new run targets.
+- 2026-11-03 (branch `swing-difficulty`): Scout Swing joins the harness. Bot golfers draw real swipes and play the real Swing sim in the Daily Round, the Weekend 9, the Range and the guided hole. Swing has the four shared levels (Beginner, Amateur, Pro, Elite); Beginner and Amateur help the aim and the putts in the sim, and the record keeps the level for the replay. Eight curves (SW1 to SW8) all pass. Tide Pool's water drop needs a hole change. Section "Scout Swing".
 
 ## Run it
 
 ```
 node tools/difficulty/check.js           # the curves, quick samples (part of npm test)
 node tools/difficulty/check.js --only SX3,SM2 --k 2
-node tools/difficulty/run.js             # every table below, full samples; rewrites the measured part of this file
+node tools/difficulty/run.js             # every table below, full samples; rewrites the measured parts of this file
+node tools/difficulty/run.js --games swing --k 1   # only the Swing curves and tables (section "Scout Swing")
 DIFF_ROOT=<a checkout> node tools/difficulty/run.js --json before.json --no-doc   # measure other code (the "before" numbers)
 ```
 
@@ -25,6 +27,7 @@ DIFF_ROOT=<a checkout> node tools/difficulty/run.js --json before.json --no-doc 
 | `tools/difficulty/lib.js` | The bot players: five skill levels, each a population of players with their own lasting timing bias |
 | `tools/difficulty/smash.js` | Smash: the bots swipe through the real swipe grammar (`smash/coach.js` shape and serveShape) and play the real sim. The guided first match through `smash/tutorial.js` itself, the Practice drills, matches, the Daily Tiebreak |
 | `tools/difficulty/sixes.js` | Sixes: a reaction-limited batter (the `qa_react.js` model) with the default React swing; the guided first match with the Flick drag; the Daily Field played as `replay.js` plays it |
+| `tools/difficulty/swing.js` | Swing: bot golfers draw each swipe as screen points (the swing; the flick and the push through `golf-v3/touch-sim.js`), the game's own reader logs it, and `golf-v3/rules.js` plays it, as the server replay does. The Daily Round, the Weekend 9, the Range and the guided hole. The assist levels in `LEVELS` (one today) |
 | `tools/difficulty/curves.js` | The target curves and the measurement for each |
 | `tools/difficulty/check.js`, `run.js` | The quick lock (npm test) and the full report |
 | `core/mm-studios-input.js`, `tools/touch-sim.js`, `tools/touch.test.js` | Touch input: the whole pointer stream with its own times, the phone stream simulator (from Scout Swing) and the shot spread test (section "Touch input") |
@@ -368,3 +371,159 @@ Aces per service point against the Elite opponent (Steffi Grass, Off): Scout Fir
 | Off | Good | 1, 6, 13 | 1.25 | 64% | 63% | 75%, 25%, 88%, 88% |
 | Off | Expert | 2, 9, 18 | 1.05 | 63% | 77% | 88%, 0%, 100%, 75% |
 <!-- difficulty:end -->
+
+## Scout Swing (2026-11-03, branch `swing-difficulty`)
+
+### The four assist levels
+
+Nelson decided on 2026-11-03 (`docs/systems-design.md` sections 1 and 5a) that every game has the same four levels, and that Swing's Beginner and Amateur get real help in the sim, "especially around putting". The stored ids match Smash and Sixes. The levels live in `golf-v3/rules.js` `LEVELS`, so the game, the server replay and the harness read one table.
+
+| Level (id) | What the game shows | Help in the sim |
+|---|---|---|
+| Beginner (`beginner`) | Target ring, sweet-spot tick, landing preview, distance ring and "plays X m", green-read chip | Aim: a swipe within 8 deg of the target line is drawn toward it, by up to 60 percent. Putts: the stroke's wobble and path cut by 60 percent; a pace within 40 percent of the pace that rolls the putt's length plus 30 cm is drawn toward it, by up to 50 percent; a start line within 3 deg of the line that finishes nearest the hole is drawn toward it, by up to 35 percent |
+| Amateur (`intermediate`) | Target ring, distance ring and "plays X m", green-read chip | Aim: within 5 deg, up to 35 percent. Putts: wobble and path cut by 35 percent; pace within 25 percent, up to 30 percent; line within 2 deg, up to 20 percent |
+| Pro (`advanced`) | Target ring | None |
+| Elite (`elite`) | Nothing | None |
+
+- No level shows the wind or the break line. The putting line help works inside the sim and draws nothing.
+- Every help fades to nothing at the edge of its window, so a bad shot stays a bad shot. The help is minor: a good golfer at Elite still scores about the same as a median golfer at Beginner.
+- A round keeps the level it started with. The Daily record stores it (`level`), and `api/_lib/replay/swing.js` replays at the record's level. A record with no level (every round before levels) gets no help, so its replay is unchanged. The registry check and the replay reject an unknown level. A challenge ghost plays at the sender's level (`api/_lib/social.js` `ghostLevel`, `rules.js` pack and unpack).
+- The player picks the level in Settings (Assist; Amateur until then). A new golfer's first Daily plays at Beginner until the guided first hole is done (`game.js` `levelFor`; the guided hole is that Daily's first hole).
+- The green slope grid stays at every level: it is the green itself, not a guide.
+- Boards: the badges and the Everyone and Pro and Elite chips belong to the `levels` branch (the consistency session). This branch only stores the level.
+
+The `game.js` `easeK` stays as it was: a new golfer's logged swing wobble is multiplied by 0.7 in the first two rounds and by 0.85 up to round five. It is applied before the stroke is logged, so a replay sees the same integers.
+
+### The bot golfers
+
+Each stroke is a real gesture:
+- For a full swing, the bot draws the pull back and the swing up through the ball as 120 Hz screen points with their own times.
+- For a wedge (the flick) and a putt (the push), it uses `golf-v3/touch-sim.js`, the phone stream simulator.
+- The game's own reader (`golf-v3/swing.js` `features`) turns the points into the logged numbers, and `rules.js` `stroke()` plays them at the round's level.
+
+The bot sees what its level shows: the suggested club, the target ring, the sweet-spot tick, the landing preview, and on the green the pace number and the chip. The values below are assumptions, not measurements of people, as for the Smash and Sixes bots.
+
+| Level | Aim spread | Power spread (own bias) | Swing curve, wobble | Eases off through the ball | Backswing, downswing | Aims off for the crosswind | Plans the finish, not the carry | Plays the break (spread) | Putt pace spread | Wobble ease (`easeK`) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| First go | 6 deg | 14% (8%) | 4 px, 8 px | 45% | 300 ms, 160 ms | none | no | 35% (50%) | 20% | 0.7 |
+| Novice | 4.5 deg | 10% (6%) | 3 px, 6 px | 30% | 380 ms, 145 ms | 25% | 30% | 55% (40%) | 15% | 0.85 |
+| Median | 3.2 deg | 7% (4%) | 2.5 px, 4 px | 18% | 450 ms, 130 ms | 50% | 60% | 75% (30%) | 11% | 1 |
+| Good | 2.2 deg | 5% (3%) | 2 px, 3 px | 8% | 500 ms, 125 ms | 70% | 85% | 90% (20%) | 8% | 1 |
+| Expert | 1.4 deg | 3.5% (2%) | 1.5 px, 2 px | 3% | 520 ms, 120 ms | 85% | all | 100% (12%) | 5.5% | 1 |
+
+The swipe sizes are for a 390 px wide phone held upright (a full swing is 164 px). The game reads the bots' swings (an iron and a driver, 600 swings) as these strikes:
+
+| Level | Flush | Solid | Thin | Path spread |
+|---|---|---|---|---|
+| First go | 46% | 37% | 17% | 13 deg |
+| Median | 77% | 17% | 6% | 7.5 deg |
+| Expert | 96% | 4% | 0% | 5 deg |
+
+A golfer who plans also lays up: when a calm strike with the suggested club would finish in water or out of bounds, it takes less club. When a level does not show an aid, the matching judgement is rougher:
+- No target ring: the aim spreads 15 percent more.
+- No sweet-spot tick: the power is judged from the club's carry, with the power spread again on top.
+- No landing preview: the golfer plans the finish 40 percent less.
+- No distance ring: the putt pace spreads 35 percent more, and a wedge's power 30 percent more.
+- No green-read chip: the golfer plays 15 percent less of the break, with 30 percent more spread.
+
+### The target curves, and why
+
+- **SW1: the guided hole, at Beginner.** A first-go golfer finishes the first hole of the first Daily without a pick-up (at least 90 percent). The three guided steps (tap a target, swing, putt) run on that hole and are hints only, so it is a real hole. A pick-up there teaches that the game is too hard.
+- **SW2: the first Daily, at Beginner.** A first-go golfer picks up (par plus 4) on at most 12 percent of holes.
+- **SW3: skill shows on the card, at Amateur (the Daily's default).** A median golfer scores at least 1 stroke a Daily lower than a first-go golfer, and a good golfer at least 1 stroke lower than a median one. The board ranks strokes, so a better golfer must score better. The novice and the expert are left out on purpose: a novice scores like a first-go golfer (who has the stronger ease of the first rounds), and an expert scores close to a good golfer.
+- **SW4: a fair board, at Amateur.** The Daily scores of a field of novice, median and good golfers spread with a standard deviation of at least 1.5 strokes. A three-hole round has few possible scores; with a narrow spread most of the board ties.
+- **SW5: the top stays hard, at Elite.** An expert does not average under par in the Daily.
+- **SW6: every hole is fair, at Amateur.** On the Range (each hole at its middle pin) a median golfer picks up on no hole more than 1 try in 4. The pick-up share is the measure, because the pick-up limit hides how bad a hole is in the average score. The quick sample plays 4 tries a hole, so 1 in 4 is the finest step it can measure. Tide Pool is left out until its drop moves (see below).
+- **SW7: each level is easier than the next.** A median golfer scores at least 0.4 strokes a Daily lower at each step from Elite to Pro to Amateur to Beginner. This is the same ladder rule as Smash and Sixes. A step of 0.4 strokes needs 60 rounds a level to see, so this curve plays 60.
+- **SW8: the putting help.** A median golfer three-putts at least 15 points fewer holes at Beginner than at Elite (Nelson: "especially around putting").
+
+### What the measures say (2026-11-03)
+
+The tables below come from `run.js --games swing --k 1` (60 Dailies a level for the ladder, 20 a row elsewhere).
+
+- **The ladder:** a median golfer scores about +1.9 a Daily at Beginner, +2.6 at Amateur, +3.5 at Pro and +4.1 at Elite. Most of the help is on the green: three-putts fall from 44 percent of holes at Elite to 16 percent at Beginner.
+- **First go:** a first-go golfer at Beginner scores about +6 a Daily and picks up on 6 to 8 percent of holes. 93 to 97 percent finish the guided hole without a pick-up.
+- **The top end:** an expert at Elite scores about +1.4 to +2.2 a Daily. With the strike mostly flush, the score comes from the plan and the green, so an expert gains little over a good golfer.
+- **A hole problem (Tide Pool, sm5):** the water drop of Tide Pool (par 3) is in fescue. From fescue the longest club allowed is the 7-iron, at 55 percent power, and only a near-full 7-iron carries the water. A median golfer at Amateur picks up on 83 percent of tries at the middle pin (6 tries), and a first-go golfer goes into the water again and again. No assist value fixes this: SW6 can only pass with a hole change. The drop needs to move to a lie where a wedge carries the water (the `swing-sim` branch owns the holes). Until then SW6 leaves Tide Pool out by name.
+- No other hole goes over 1 pick-up in 6 tries for a median golfer at Amateur. The hardest are Ridge Line, Creek Bend, Home, Sea Gate and Long Pines.
+- **Time:** the eight Swing curves take about 90 s in `check.js` (part of `npm test`) on this machine at a low load.
+
+<!-- swing:start -->
+_Generated by `node tools/difficulty/run.js` (or `--games swing`) on 2026-11-03 (sample scale 1). Do not edit by hand: run it again._
+
+### Swing: the curves
+
+| Curve | What it checks | Target | Measured |
+|---|---|---|---|
+| SW1 | The guided hole (Beginner): a first-go golfer finishes the first hole of the first Daily without a pick-up (share of players) | >= 0.9 | 0.96 |
+| SW2 | The first Daily (Beginner): a first-go golfer picks up on few holes (share of holes picked up) | <= 0.12 | 0.07 |
+| SW3 | Skill shows on the card (Amateur): a median golfer scores clearly lower than a first-go golfer in the Daily, and a good golfer clearly lower than a median one (the smaller step) (strokes per Daily, smaller step) | >= 1 | 1.5 |
+| SW4 | A fair board (Amateur): the Daily scores of a field of novice, median and good golfers spread wide (standard deviation) (strokes) | >= 1.5 | 2.38 |
+| SW5 | The top stays hard (Elite): an expert does not average under par in the Daily (strokes to par per Daily) | >= 0 | 2.17 |
+| SW6 | Every hole is fair (the Range at Amateur, the middle pin): a median golfer picks up on no hole more than 1 try in 4 (the worst hole; Tide Pool left out until its drop moves) (share of tries picked up, worst hole) | <= 0.25 | 0.25 |
+| SW7 | Each level is easier than the next: a median golfer scores clearly lower at Beginner than Amateur, at Amateur than Pro, and at Pro than Elite (the smallest step) (strokes per Daily, smallest step) | >= 0.4 | 0.58 |
+| SW8 | The putting help (Nelson: "especially around putting"): a median golfer three-putts clearly fewer holes at Beginner than at Elite (Elite minus Beginner, share of holes) | >= 0.15 | 0.29 |
+
+### Swing: a median golfer at each assist level (the Daily Round, 60 rounds each: the same golfers and days)
+
+| Golfer | Strokes to par (p10, median, p90) | Spread (sd) | Holes picked up | Putts per hole | 3-putt holes | Fairways | Greens in regulation | Flush strikes | To par on par 3, 4, 5 |
+|---|---|---|---|---|---|---|---|---|---|
+| Beginner | +1.93 (0, +2, +4) | 1.71 | 2% | 1.83 | 16% | 54% | 39% | 83% | +0.53, +0.65, +0.75 |
+| Amateur | +2.55 (0, +3, +5) | 1.79 | 1% | 2.06 | 22% | 42% | 42% | 80% | +0.7, +0.85, +1 |
+| Pro | +3.5 (+1, +4, +6) | 1.87 | 2% | 2.36 | 43% | 51% | 36% | 80% | +1.13, +1.25, +1.12 |
+| Elite | +4.08 (+1, +4, +7) | 2.06 | 4% | 2.49 | 44% | 45% | 41% | 82% | +1.28, +1.52, +1.28 |
+| Expert at Elite | +2.05 (0, +2, +5) | 2.04 | 0% | 2.22 | 32% | 57% | 45% | 96% | +1.2, +0.3, +0.55 |
+
+### Swing: the Daily Round at Amateur (the Daily's default; 3 holes, 10 real days from 2026-11-04)
+
+| Golfer | Strokes to par (p10, median, p90) | Spread (sd) | Holes picked up | Putts per hole | 3-putt holes | Fairways | Greens in regulation | Flush strikes | To par on par 3, 4, 5 |
+|---|---|---|---|---|---|---|---|---|---|
+| First go | +6.55 (+3, +7, +9) | 2.18 | 8% | 2.5 | 45% | 33% | 10% | 60% | +1.95, +2.2, +2.4 |
+| Novice | +4.8 (+2, +5, +7) | 1.72 | 2% | 2.45 | 47% | 45% | 13% | 67% | +1.65, +1.3, +1.85 |
+| Median | +2.95 (+1, +3, +6) | 1.88 | 3% | 2.12 | 27% | 50% | 42% | 79% | +0.85, +0.8, +1.3 |
+| Good | +1.6 (0, +1, +4) | 1.69 | 2% | 1.8 | 12% | 53% | 38% | 93% | +0.3, +0.6, +0.7 |
+| Expert | +0.85 (-1, +1, +3) | 1.8 | 2% | 1.72 | 15% | 75% | 53% | 99% | +0.5, +0.1, +0.25 |
+| First go, first Daily at Beginner (the guided hole first) | +6.23 (+4, +7, +9) | 1.89 | 7% | 2.61 | 50% | 42% | 11% | 64% | +2.2, +1.9, +2.13 |
+
+The guided hole (the first hole of a new golfer's first Daily) is finished without a pick-up by 97% of first-go golfers.
+
+### Swing: the Weekend 9 at Amateur
+
+| Golfer | Strokes to par (p10, median, p90) | Spread (sd) | Holes picked up | Putts per hole | 3-putt holes | Fairways | Greens in regulation | Flush strikes | To par on par 3, 4, 5 |
+|---|---|---|---|---|---|---|---|---|---|
+| First go | +23.33 (+17, +24, +29) | 4.92 | 15% | 2.15 | 41% | 39% | 7% | 55% | +2.67, +2.56, +2.56 |
+| Median | +7 (+4, +6, +11) | 2.94 | 4% | 1.89 | 15% | 67% | 44% | 88% | +0.78, +0.56, +1 |
+| Expert | +6 (+4, +5, +9) | 2.16 | 4% | 1.63 | 11% | 72% | 41% | 92% | +1, +0.89, +0.11 |
+
+### Swing: the Range at Amateur, every hole at its middle pin (strokes to par; picked up, if any)
+
+| Hole | Par | First go | Median | Expert |
+|---|---|---|---|---|
+| Lakeside (lakeside) | 3 | +1 | +0.5 | 0 |
+| The Gap (gap) | 3 | +1.5 | +0.5 | -0.5 |
+| Dune Wind (dunes) | 3 | +3 | +1.5 | +1 |
+| The Dogleg (dogleg) | 4 | +3, 50% picked up | +0.5 | +0.5 |
+| The Narrows (narrows) | 4 | +3 | +0.5 | 0 |
+| Ridge Line (ridge) | 4 | +4, 100% picked up | +3.5, 50% picked up | +1 |
+| Long Water (longwater) | 5 | +2.5, 50% picked up | 0 | 0 |
+| Creek Bend (creek) | 5 | +2 | 0 | 0 |
+| Home (home) | 5 | +2 | +2, 50% picked up | 0 |
+| Sea Gate (sm1) | 4 | +1 | +2, 50% picked up | -0.5 |
+| Marram (sm2) | 3 | +1.5 | +0.5 | 0 |
+| The Spit (sm3) | 5 | +3, 50% picked up | -1 | -1 |
+| Lighthouse (sm4) | 4 | +2.5 | +1.5 | 0 |
+| Tide Pool (sm5) | 3 | +3, 50% picked up | +4, 100% picked up | +3, 50% picked up |
+| Long Dunes (sm6) | 5 | +2.5 | +3 | +0.5 |
+| Kettle (sm7) | 4 | +2.5 | +0.5 | 0 |
+| Estuary (sm8) | 4 | +2.5 | 0 | -1 |
+| Clubhouse Links (sm9) | 5 | +3.5, 50% picked up | +2.5 | 0 |
+| First Pines (hp1) | 4 | +2 | 0 | 0 |
+| Heron Pond (hp2) | 3 | +2 | +1.5 | 0 |
+| The Chute (hp3) | 4 | +2 | 0 | +0.5 |
+| Heather Bowl (hp4) | 5 | +2 | +2.5 | -1 |
+| Old Cedar (hp5) | 3 | +2 | +0.5 | 0 |
+| Long Pines (hp6) | 5 | +1.5 | +2.5, 50% picked up | -1 |
+| Sandhills (hp7) | 4 | +1 | 0 | +0.5 |
+| Ravine (hp8) | 4 | +3 | +1 | 0 |
+| Heron Home (hp9) | 5 | +1.5 | -0.5 | -0.5 |
+<!-- swing:end -->

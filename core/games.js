@@ -216,7 +216,8 @@
               { id: 'sw_birdie', text: 'Make a birdie', kind: 'birdie', need: 1 }, { id: 'sw_holes9', text: 'Play nine holes', kind: 'hole', need: 9 },
               { id: 'sw_daily', text: 'Play the Daily Round', kind: 'daily', need: 1 }],
       ghost: true,   // a challenge carries the sender's stroke log (api/_lib/social.js): the round shows their real ball flights
-      // record: { key, no, mode: 'daily', holes: [ids], pars: [n], strokes: [n per hole], putts: [n per hole], total, par, toPar, puttsTotal, skyLabel, precision }
+      // record: { key, no, mode: 'daily', holes: [ids], pars: [n], strokes: [n per hole], putts: [n per hole], total, par, toPar, puttsTotal, skyLabel, precision, level }
+      // level: the assist level id (beginner, intermediate, advanced, elite: Beginner, Amateur, Pro, Elite); none on a record from before levels
       // fewest strokes to par first; equal: fewer putts (the better ball striker)
       rankKey(r) { if (r.abandoned && !(r.strokes && r.strokes.length)) return 0; const t = num(r.total, 99), pu = Math.min(99, num(r.puttsTotal, 99));
         return (r.abandoned ? 0 : 1) * 1e7 + Math.max(0, 200 - t + num(r.par, 0)) * 1e4 + (99 - pu) * 10; },
@@ -243,6 +244,7 @@
         if (!Array.isArray(r.holes) || r.holes.length < st.length || !r.holes.every(h => typeof h === 'string')) why.push('bad hole list');
         const HO = this.holesFile(); if (HO && Array.isArray(r.holes) && r.holes.slice(0, pars.length).some((id, i) => { try { return HO.hole(id).par !== pars[i]; } catch (e) { return true; } })) why.push('the pars do not match the holes');
         if (r.mode != null && r.mode !== 'daily') why.push('only the Daily Round is ranked');
+        if (r.level != null && !['beginner', 'intermediate', 'advanced', 'elite'].includes(r.level)) why.push('an unknown assist level'); // golf-v3/rules.js LEVELS; the replay plays at it
         return why;
       },
       minSeconds: r => (r.strokes || []).reduce((a, b) => a + b, 0) * 2,

@@ -155,6 +155,21 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
   { const rec = clone(A3.rec); rec.holes = rec.holes.slice().reverse(); ok(G3.replay(rec, A3.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: another day\'s holes are caught'); }
   // the hole pools by date (golf-v3/holes.js POOLS): a second day on the 27-hole pool replays too
   { const B = playRound('2026-10-30', 'daily', 2), y = G3.replay(B.rec, B.inputs); ok(y.matched, `Scout Swing: a day on the 27-hole pool replays (2026-10-30, ${B.rec.holes.join(', ')}: ${B.rec.strokes.join('-')})`); }
+  // the assist levels (golf-v3/rules.js LEVELS): Beginner and Amateur help the strike in the sim, so a record replays at its own level.
+  // The rounds are played by the difficulty harness's median golfer (tools/difficulty/swing.js), which logs a target ring as the game does
+  { const SWB = require('../tools/difficulty/swing.js'), RU = require('../golf-v3/rules.js'), HO = require('../golf-v3/holes.js');
+    const at = (key, level, seed) => { const R = Object.assign(RU.round(key, 'daily'), { level }), P = SWB.golfer('median', seed, level), inputs = [];
+      R.holes.forEach((id, k) => { let st = RU.start(id); while (!st.done) { const e = Object.assign(SWB.shot(R, id, st, P, k + 1), { hole: k + 1, tick: inputs.length, type: 'stroke' }); inputs.push(e); st = RU.stroke(R, id, st, e); } });
+      const r = RU.recordFrom(R, inputs), pars = R.holes.map(id => HO.hole(id).par), par = pars.reduce((x, y) => x + y, 0);
+      return { rec: { key, no: Games.today('swing', key).no, mode: 'daily', holes: R.holes, pars, strokes: r.strokes, putts: r.putts, total: r.total, par, toPar: r.toPar, puttsTotal: r.putts.reduce((x, y) => x + y, 0), skyLabel: R.sky.mph + ' mph wind', level }, inputs }; };
+    let C = null, tries = 0; for (let sd = 1; sd <= 12 && !C; sd++) { const B = at('2026-11-04', 'beginner', sd); tries = sd; if (!G3.replay(Object.assign(clone(B.rec), { level: 'elite' }), B.inputs).matched) C = B; }
+    ok(!!C, `Scout Swing: a Beginner round whose help changed the card is found (${tries} rounds)`);
+    if (C) { const y = G3.replay(C.rec, C.inputs); ok(y.matched, `Scout Swing: a Beginner round replays at its own level (${C.rec.strokes.join('-')}): ${y.problems.join('; ') || 'ok'}`);
+      ok(Games.get('swing').check(C.rec).length === 0, 'Scout Swing: a record with a level passes the registry check: ' + (Games.get('swing').check(C.rec).join('; ') || 'ok'));
+      ok(!G3.replay(Object.assign(clone(C.rec), { level: 'elite' }), C.inputs).matched, 'Scout Swing: the same log claimed at Elite (no help) is caught');
+      ok(/unknown assist level/.test(G3.replay(Object.assign(clone(C.rec), { level: 'coach' }), C.inputs).problems[0] || ''), 'Scout Swing: an unknown level is caught by the replay');
+      ok(Games.get('swing').check(Object.assign(clone(C.rec), { level: 'coach' })).some(w => /assist level/.test(w)), 'Scout Swing: an unknown level is caught by the registry check'); }
+    { const B = at('2026-11-05', 'elite', 3), y = G3.replay(B.rec, B.inputs); ok(y.matched, `Scout Swing: an Elite round replays (${B.rec.strokes.join('-')})`); } }
   // the record the game sends while it plays (one hole done) passes the registry check as it stands
   { const rec = Object.assign(clone(A3.rec), { holes: A3.rec.holes.slice(0, 1), pars: A3.rec.pars.slice(0, 1), strokes: A3.rec.strokes.slice(0, 1), putts: A3.rec.putts.slice(0, 1), abandoned: true });
     rec.total = rec.strokes[0]; rec.puttsTotal = rec.putts[0]; ok(Games.get('swing').check(rec).length === 0, 'Scout Swing: a progress record (one hole) passes the registry check'); }
