@@ -105,4 +105,7 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const D = RU.daily('2026-11-05'), logs = D.moments.map(M => { const E = G.options(M, 0); return [{ t: 0, ...RU.aimFor(E.B, E.best) }]; }), rec = RU.recordFrom(D, logs); ok(RU.replay(rec, logs).matched, 'aimed lines replay');
   ok(!RU.replay(rec, [[{ t: 0, aim: { dx: 'x', dz: 1, curve: 0, type: 'ground' } }], [], []]).matched, 'a bad aim is refused');
   let early = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), r = RU.play(M, []), c = RU.closedAt(M, r.ev, r.h, 0, 8); if (c != null && c < 1.8) early++; } ok(early === 0, 'no touch is closed down inside its first 1.8 s'); }
+// play on: a clean ball or a loose ball won by a mate keeps the move going, a dead ball ends it with the restart, never more than four touches
+{ const o = {}; let cont = 0, cap = 1; for (let s = 1; s <= 300; s++) { const r = RU.bot(G.make(s)).r; if (r.dec.length > RU.MAXDEC) cap = 0; r.dec.forEach((d, k) => { o[d.out] = (o[d.out] || 0) + 1; if ((d.out === 'pass' || d.out === 'loose') && k < r.dec.length - 1) cont++; }); }
+  ok(cont > 100 && (o.throw || 0) + (o.goalkick || 0) > 0 && cap, 'the move plays on and restarts are called ' + JSON.stringify(o)); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

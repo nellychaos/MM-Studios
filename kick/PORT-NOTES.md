@@ -17,3 +17,9 @@ The adapter needs freeze frames mapped to the pitch frame (attack toward z=0, go
 
 - `G.valueAt` values any target (any receiver who wins the race to the spot), `G.candidates` searches a ring of spots, `RU.found` keeps only balls that really arrive in the sim. Pro play uses `RU.play(M, lines, { pro: true })`, where receivers read a ball into space (`W.chase` in the sim). Normal play, the daily and replays are unchanged.
 - Big Moments format: `kick/bigmoments.js` (StatsBomb style event + 360 freeze frame to a Kick moment). Licensed data stays local; see `DATA-LICENSES.md`. Request for core: a shared, per game community split store (today it is local only, `kick.v2` `big`).
+
+## Replay record, 2026-11-03 (play on)
+- A move is now at most 4 touches (MAXDEC 4, was 6). Logs of up to 4 lines replay; older 5 or 6 line logs no longer match.
+- Lines may be aimed: { t, aim: { dx, dz, curve, type } } with type one of auto, ground, through, driven, lofted, chip. Drawn lines ({ t, pts, ms }) still replay.
+- New outcomes: throw, goalkick (dead ball, ends the move), loose (a mate wins a loose ball, play goes on), lost (a defender wins it).
+- No touch is closed down inside its first 1.8 s.

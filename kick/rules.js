@@ -6,9 +6,9 @@
 (function (root) {
   const N = typeof module !== 'undefined';
   const SIM = N ? require('./sim.js') : root.KickSim, G = N ? require('./moments.js') : root.KickMoments, { hyp, clamp, cm } = G;
-  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 6;
+  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4;
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
-    offside: 'Offside', closed: 'Closed down', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
+    offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
   const r1 = v => Math.round(v * 10) / 10;
   /* a man who gets to him jockeys before he can tackle: no touch is closed down inside its first GRACE seconds */
   const GRACE = 1.8;
@@ -46,7 +46,13 @@
           if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace; D.recv = r.to;
             if (G.offside(E.S, r.to, B)) { out = 'offside'; end = 'offside'; }
             else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); T = cm(ts + r.t); h = r.to; } }
-          else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10; end = r.kind; } } }
+          else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10;
+            /* a ball nobody took: it goes dead (a throw or a goal kick to them), or it sits loose and the first man there has it */
+            if (r.kind === 'out') { out = r.end[1] < -105 || r.end[1] > -0.5 ? 'goalkick' : 'throw'; end = out; }
+            else if (r.kind === 'stopped' || r.kind === 'heavy') { const L = loose(M, ts + r.t, ev, h0, r); D.loose = L;
+              if (L.mate != null) { out = 'loose'; const t1 = cm(ts + r.t + L.dt); ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.end }); ev.push({ t: cm(ts + r.t), t1: t1, kind: 'carry', i: L.mate, from: L.from, to: r.end }); ev.push({ t: t1, kind: 'hold', i: L.mate, at: r.end }); T = t1; h = L.mate; }
+              else { out = 'lost'; end = 'lost'; } }
+            else end = r.kind; } } }
       D.chosen = chosen; D.out = out; D.exe = exe; D.dec = chosen ? Math.round(100 * Math.pow(clamp(valueOf(chosen) / den, 0, 1), 1.1)) : 0; D.label = chosen ? (E.list.find(q => q.id === chosen) || {}).label || '' : 'a ball to nobody';
       if (o.pro) { // pro: the ball is valued where it was meant to go, against the best the search could find, the player's own ball included
         const carry = chosen === 'carry', mine = carry ? G.valueAt(M, ts, ev0, h0, Ep) : chosen === 'shot' ? G.valueAt(M, ts, ev0, h0, [Ep[0], 0]) : G.valueAt(M, ts, ev0, h0, Ep, { air: !!D.highBall });
@@ -59,6 +65,10 @@
       if (!end && T > M.limit) end = 'time'; }
     const sc = dec.filter(d => !d.touch), n = sc.length; return { dec, end: end || (dec.length >= MAXDEC ? 'time' : 'open'), T, h, ev,
       decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0 }; }
+  // a loose ball: the attacker who gets to it before any defender has it (a mate runs 7 m/s, a defender 6.5 m/s from where the sim left him)
+  function loose(M, t, ev, passer, r) { const S = G.stateAt(M, t, ev), E = r.end; let bm = null, bt = 1e9; S.A.forEach((p, i) => { if (i === passer || M.A[i].role === 'GK') return; const d = hyp(p[0] - E[0], p[1] - E[1]) / 7; if (d < bt) { bt = d; bm = i; } });
+    let dt = 1e9; for (const d of r.defs || []) dt = Math.min(dt, hyp(d[0] - E[0], d[1] - E[1]) / 6.5); dt = Math.min(dt, hyp(S.K[0] - E[0], S.K[1] - E[1]) / 6);
+    return bt + .2 < dt ? { mate: bm, dt: cm(Math.max(.2, bt)), from: S.A[bm].map(cm) } : { mate: null, dt: cm(dt) }; }
   // pro mode: the best ball found, from the listed best and the search's top spots, each one played in the sim first so only a ball that really arrives counts
   function found(M, S, ts, ev, h, E) { let best = E.best ? Object.assign({ listed: true }, E.best) : null, n = 0; const B = E.B;
     for (const c of G.candidates(M, ts, ev, h)) { if (best && c.value <= best.value) break; if (++n > 14) break;
