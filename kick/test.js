@@ -59,4 +59,9 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
 // player copy
 { const words = Object.values(RU.WORD).concat(...[1, 2, 3, 4, 5, 6, 7, 8].map(s => { const M = G.make(s); return [M.name, M.stateTxt].concat(G.options(M, 0).list.map(o => o.label)); }));
   ok(words.every(w => typeof w === 'string' && !/[–—!]|\s-\s|^-/.test(w)), 'player copy has no dashes or exclamation marks'); }
+// decision is relative to the best ball, so a good second best scores well
+{ let n = 0, good = 0; for (let s = 1; s <= 300; s++) { const r = RU.bot(G.make(s)).r; for (const D of r.dec) if (D.chosen && D.chosen !== D.best) { const a = D.opts.find(q => q.id === D.chosen), b = D.opts.find(q => q.id === D.best); if (a && b && b.value > 0 && a.value / b.value > .75) { n++; if (D.dec >= 70) good++; } } }
+  ok(n === 0 || good / n > .9, 'a close second best scores 70 or more'); }
+// bot conversion with the positioned keeper sits in a real range
+{ const e = {}; for (let s = 1; s <= 600; s++) { const k = RU.bot(G.make(s, .5)).r.end; e[k] = (e[k] || 0) + 1; } const sh = (e.goal || 0) + (e.saved || 0) + (e.wide || 0) + (e.over || 0), c = (e.goal || 0) / (sh || 1); ok(sh > 15 && c >= .08 && c <= .35, 'bot goals per shot ' + (100 * c).toFixed(1) + ' is plausible'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

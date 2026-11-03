@@ -38,13 +38,13 @@
         out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
         if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
           exe = r.kind === 'goal' ? (corner ? 100 : 75) : r.kind === 'saved' ? 45 : r.kind === 'wide' || r.kind === 'over' ? Math.round(30 * (1 - clamp(Math.max(Math.abs(r.gx || 0) - 3.66, (r.gy || 0) - 2.44, 0) / 4, 0, 1))) : 15; end = r.kind === 'goal' || r.kind === 'saved' || r.kind === 'wide' || r.kind === 'over' ? r.kind : r.kind; }
-        else { if (r.kind === 'pass') chosen = 'p' + r.to; else { let bd = 12; for (const q of E.list) if (q.kind === 'pass') { const e = hyp(q.target[0] - Ep[0], q.target[1] - Ep[1]); if (e < bd) { bd = e; chosen = q.id; } } }
+        else { if (r.kind === 'pass' && E.list.some(q => q.id === 'p' + r.to)) chosen = 'p' + r.to; else { let bd = 12; for (const q of E.list) if (q.kind === 'pass') { const e = hyp(q.target[0] - Ep[0], q.target[1] - Ep[1]); if (e < bd) { bd = e; chosen = q.id; } } }
           const opt = E.list.find(q => q.id === chosen);
           if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace;
             if (G.offside(E.S, r.to, B)) { out = 'offside'; end = 'offside'; }
             else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); T = cm(ts + r.t); h = r.to; } }
           else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10; end = r.kind; } } }
-      D.chosen = chosen; D.out = out; D.exe = exe; D.dec = chosen ? Math.round(100 * clamp(valueOf(chosen) / den, 0, 1)) : 0; D.label = chosen ? (E.list.find(q => q.id === chosen) || {}).label || '' : 'a ball to nobody'; dec.push(D);
+      D.chosen = chosen; D.out = out; D.exe = exe; D.dec = chosen ? Math.round(100 * Math.pow(clamp(valueOf(chosen) / den, 0, 1), 1.1)) : 0; D.label = chosen ? (E.list.find(q => q.id === chosen) || {}).label || '' : 'a ball to nobody'; dec.push(D);
       if (!end && T > M.limit) end = 'time'; }
     const n = dec.length; return { dec, end: end || (dec.length >= MAXDEC ? 'time' : 'open'), T, h, ev,
       decision: n ? Math.round(dec.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(dec.reduce((a, d) => a + d.exe, 0) / n) : 0 }; }
@@ -53,8 +53,10 @@
     for (let i = 0; i <= n; i++) pts.push([cm(B[0] + (t[0] - B[0]) * i / n), cm(B[1] + (t[1] - B[1]) * i / n)]);
     const vd = opt.kind === 'shot' ? 48 : opt.kind === 'carry' ? 10 : opt.air ? 9 : 28; return { pts, ms: Math.max(80, Math.round(d / vd * 1000)) }; }
   // the bot: plays the best option at once, each decision (tests and the screenshot run)
+  // the bot is a patient side: it will not snatch at a shot under 15 in 100 while a safe ball (70 in 100 or better) keeps the move alive
+  function patient(E) { const b = E.best; if (!b || b.kind !== 'shot' || b.p >= .15) return b; let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .7 && !q.offside && (!alt || q.value > alt.value)) alt = q; return alt || b; }
   function bot(M, o = {}) { const lines = []; for (let k = 0; k < MAXDEC; k++) { const r = play(M, lines); if (r.end !== 'open') return { lines, r };
-      const E = G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : E.best, l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines) }; }
+      const E = G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : patient(E), l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines) }; }
   // ---- the daily ----
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
   function dayNo(key) { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - LAUNCH) / 864e5) + 1; }

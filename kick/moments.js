@@ -26,6 +26,8 @@
     '3-5-2': [['RWB', 22, 0, 0], ['RCB', 10, 0, 0], ['CB', 0, 0, 0], ['LCB', -10, 0, 0], ['LWB', -22, 0, 0], ['RCM', 11, -11, 1], ['DM', 0, -9, 1], ['LCM', -11, -11, 1], ['ST', 6, -23, 2], ['ST2', -6, -24, 2]],
   };
   const AFORMS = Object.keys(ATT), DSHAPES = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', 'low block', 'high press'];
+  // the keeper comes off his line on the line from the goal centre to the ball, further the closer the ball (narrowing the angle), and never more than 2.5 m out
+  const keeperAt = b => { const d = hyp(b[0], b[1]) || 1, off = clamp(.3 + 18 / (d + 6), .5, 2.5); return [Math.round(100 * b[0] / d * off) / 100, Math.round(100 * Math.min(-0.6, b[1] / d * off)) / 100]; };
   const BLOCK = { low: { line: [-19, -15], cw: .82, cz: .85 }, mid: { line: [-34, -26], cw: .95, cz: 1 }, high: { line: [-52, -42], cw: 1.05, cz: 1.1 } };
   const PHASES = {
     turnover: { name: 'Midfield turnover', carriers: ['DM', 'RCM', 'LCM', 'RDM', 'LDM'], zone: [-58, -44], blocks: ['mid', 'high'], jit: 3.2 },
@@ -105,14 +107,14 @@
       const dx = tx - p[0], dz = tz - p[1], dl = hyp(dx, dz), st = sp * dt; if (dl > 1e-9) { const f = dl < st ? 1 : st / dl; p[0] += dx * f; p[1] += dz * f; } }); }
   function stateAt(M, T, ev) { ev = ev || start(M); const D = M.D.map(d => [d.x, d.z]), n = Math.floor(T * 10 + 1e-6);
     for (let k = 0; k < n; k++) stepDefs(M, ev, D, k / 10, .1); const rem = T - n / 10; if (rem > 1e-6) stepDefs(M, ev, D, n / 10, rem);
-    const b = ballAt(M, ev, T); return { T, A: M.A.map((a, i) => posAt(M, ev, i, T)), D, K: [clamp(b[0] * .12, -2.2, 2.2), -0.9], ball: b, h: holderAt(ev, T) }; }
+    const b = ballAt(M, ev, T); return { T, A: M.A.map((a, i) => posAt(M, ev, i, T)), D, K: keeperAt(b), ball: b, h: holderAt(ev, T) }; }
   // ---- the laws: offside at the moment of the pass ----
   function offside(S, j, B) { const p = S.A[j], zs = S.D.map(d => d[1]).concat([S.K[1]]).sort((a, b) => b - a), second = zs[1];
     return p[1] > (B[1] > second ? B[1] : second) + 0.05 && p[1] > -52.5; }
   // ---- value: a goal's chance from a spot, and the threat of having the ball there ----
   // ---- the chance models. Each option kind has a logistic model over plain features (no log, so it replays bit for bit).
   // The weights are fitted by kick/calib.js against the sim's own outcomes (and later against real event data in the same schema).
-  /*CAL*/const CAL = {"ground":[0.5042,0.5889,1.9381,-0.8299,-0.583,1.0264],"air":[8.3904,2.0257,-2.5183,-2.0344,-2.3299,-3.1907],"carry":[-4.303,-1.1269,0.4942,4.3492],"shot":[-6.5118,-3.5395,2.4181,4.5555,14.8756]};/*CAL*/
+  /*CAL*/const CAL = {"ground":[1.0174,0.4867,1.9904,-0.8638,-0.7283,0.5756],"air":[9.0582,1.9854,-2.5122,-2.0944,-2.4717,-3.7142],"carry":[-4.0344,-1.1921,0.4849,4.2506],"shot":[-5.7633,-5.9162,8.3492,2.1568,-18.8629]};/*CAL*/
   const sig = z => 1 / (1 + mexp(-z)), dot = (w, f) => { let z = 0; for (let i = 0; i < w.length; i++) z += w[i] * f[i]; return z; };
   const FEAT = {
     pass: (raw, d, pres, bs) => [1, raw, raw * raw, d / 20, pres, bs],

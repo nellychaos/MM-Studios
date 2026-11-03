@@ -165,6 +165,7 @@ function show(t, sub, ms = 1800) { const m = $('msg'); m.innerHTML = t + (sub ? 
 // ---- the coach's read: every lane from where he struck it, its value, the one he took, and the two scores ----
 const lanes = new THREE.Group(); scene.add(lanes); const tags = [];
 function clearLanes() { for (const m of lanes.children) m.geometry.dispose(); lanes.clear(); tags.length = 0; $('tags').innerHTML = ''; }
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const pct = v => String(Math.max(0, Math.min(100, Math.round(v * 100))));
 function review() { const d = ST.d; ST.phase = 'review'; clearLanes(); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
   const shown = d.opts.slice().sort((a, b) => b.value - a.value).slice(0, 6); if (d.chosen && !shown.some(o => o.id === d.chosen)) shown.push(d.opts.find(o => o.id === d.chosen));
@@ -173,7 +174,7 @@ function review() { const d = ST.d; ST.phase = 'review'; clearLanes(); const bes
     const dot = new THREE.Mesh(new THREE.CircleGeometry(me ? .45 : .32, 24), flat(col, .9)); dot.rotation.x = -Math.PI / 2; dot.position.set(tgt[0], .035, tgt[1]); dot.renderOrder = 7; lanes.add(dot);
     const t = document.createElement('div'); t.className = 'tag' + (me ? ' me' : '') + (o.id === d.best ? ' top' : ''); t.innerHTML = `${o.label}${o.offside ? ', offside' : ''}<b>${pct(o.p)}<i> chance</i></b>`; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); }
   const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : RU.WORD[d.out] || '';
-  const bestO = d.opts.find(o => o.id === d.best), note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.chosen === d.best ? 'The best ball on.' : bestO ? `The best ball on was ${bestO.label}, ${pct(bestO.p)} in 100.` : '';
+  const bestO = d.opts.find(o => o.id === d.best), note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.chosen === d.best ? 'The best ball on.' : bestO ? (d.dec >= 70 ? `Good ball. ${cap(bestO.label)} was slightly better.` : d.dec >= 40 ? `Fair ball. ${cap(bestO.label)} was better, ${pct(bestO.p)} in 100.` : `The best ball on was ${bestO.label}, ${pct(bestO.p)} in 100.`) : '';
   $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', [d.label && d.chosen ? `You played ${d.label}.` : '', note, d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : ''].filter(Boolean).join(' '));
   $('rvGo').textContent = ST.res.end === 'open' ? 'Play on' : 'See the move'; $('review').classList.add('on'); }
 $('rvGo').onclick = () => { $('review').classList.remove('on'); if (ST.res.end === 'open') nextTouch(); else finish(); };

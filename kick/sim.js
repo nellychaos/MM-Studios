@@ -94,7 +94,7 @@
     const S = strike(from, line, W.wind || [0, 0]); if (!S) return { kind: 'none', path: [] };
     const b = launch(from, S.yaw, S.el, S.v, S.side, S.top), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
     const defs = (W.defs || []).map(d => ({ x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2] })), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
-    const K = W.keeper ? { x: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
+    const K = W.keeper ? { x: W.keeper.x, x0: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
     for (let n = 0; n < 120 * 8 && !out; n++) { t = (n + 1) * DT; const px = b.p[0]; pz = b.p[2]; step(b, wind); if (b.p[1] > maxY) maxY = b.p[1];
       travelled += Math.sqrt((b.p[0] - px) * (b.p[0] - px) + (b.p[2] - pz) * (b.p[2] - pz)); if (path) path.push(b.p.slice());
       const bx = b.p[0], by = b.p[1], bz = b.p[2];
@@ -114,7 +114,7 @@
         if (!K.dive) { let want; if (t > KEEP.react && tt < 3 && tt > 0) { want = bx + b.v[0] * tt + 0.5 * axk * tt * tt; const dx = want - K.x;
             // he shuffles across while he can, and goes down only when it is close and out of reach
             if (tt < 0.7 && (dx > 0.9 || dx < -0.9)) { K.dive = dx > 0 ? 1 : -1; K.vx = clamp(dx / (tt > 0.12 ? tt : 0.12), -KEEP.dive, KEEP.dive); } }
-          else want = clamp(bx * (K.z - 1.5) / (bz - 1.5 || -1) * 0.6, -2.4, 2.4);
+          else want = K.x0;
           if (!K.dive) { const st = KEEP.set * DT, dx = clamp(want, -3.3, 3.3) - K.x; K.x += dx > st ? st : dx < -st ? -st : dx; } }
         else { K.x += K.vx * DT; K.vx *= 1 - 1.2 * DT; }
         const ex = bx - K.x, ez = bz - K.z, rr = K.dive ? KEEP.diveReach : KEEP.reach; if (ex * ex + ez * ez < rr * rr && by < KEEP.top) { out = { kind: 'saved', dive: K.dive }; break; } }
