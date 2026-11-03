@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Scout Kick</title><meta name="theme-color" content="#0A0805"><meta name="description" content="Draw the move, bend it in. Football with Scout. By MM Studios.">
-<script>window.MMS_INFRA = { game: 'kick', loader: { title: 'Scout Kick', tip: 'Chalking the lines', assets: { 'three.module.min.js': 173, 'game.js': 20, 'scout_lod1.glb': 95, 'scout_clips.mo.glb': 330 },
+<title>Scout Kick</title><meta name="theme-color" content="#0A0805"><meta name="description" content="Read the play, draw the pass. Football with Scout. By MM Studios.">
+<script>window.MMS_INFRA = { game: 'kick', loader: { title: 'Scout Kick', tip: 'Walking out', assets: { 'three.module.min.js': 173, 'game.js': 20, 'scout_lod1.glb': 95, 'scout_clips.mo.glb': 330 },
   ready: () => !!(window.__kickReady && document.readyState === 'complete') } };</script>
 <script src="../core/mm-studios-infra.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700;800&display=swap" rel="stylesheet">
@@ -24,19 +24,24 @@ button{font:800 17px Barlow;border:0;border-radius:12px;padding:14px 0;width:100
 #menu{position:fixed;right:12px;bottom:max(16px,env(safe-area-inset-bottom));width:44px;height:44px;padding:0;margin:0;border-radius:50%;background:rgba(10,8,5,.45)}#menu svg{width:22px;height:22px;vertical-align:middle}
 #tip{bottom:max(76px,calc(env(safe-area-inset-bottom) + 60px))}
 .sub{font-size:13px;color:#cfc6bb!important;margin:6px 0 4px!important}
-.stars{display:flex;justify-content:center;gap:6px;margin:14px 0 6px}.stars b{width:14px}
-.stars i,.lv s i{width:30px;height:30px;display:inline-block;background:rgba(255,255,255,.16);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}.stars i.on,.lv s i.on{background:#E8622C}
-#levels{display:grid;gap:8px;margin-bottom:8px}.lv{display:flex;align-items:center;gap:12px;text-align:left;background:rgba(255,255,255,.08);color:#F4EEE6;padding:10px 14px;margin:0;font:700 15px Barlow}
-.lv span{width:22px;color:#cfc6bb}.lv em{flex:1;font-style:normal}.lv s{text-decoration:none;display:flex;gap:2px}.lv s i{width:15px;height:15px}.lv.shut{opacity:.35}
+#state{display:block;font-size:12px;color:#e4dacd;margin-top:2px}
+#pressW{position:fixed;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 52px));width:120px;margin-left:-60px;height:3px;background:rgba(255,255,255,.18);border-radius:2px;transition:opacity .3s;pointer-events:none}#press{height:100%;background:#F4EEE6;border-radius:2px}
+#tags{position:fixed;inset:0;pointer-events:none}.tag{position:absolute;left:0;top:0;white-space:nowrap;font:700 12px Barlow;color:#F4EEE6;background:rgba(10,8,5,.55);padding:3px 7px;border-radius:7px;text-shadow:none}
+.tag b{margin-left:6px;color:#cfc6bb}.tag.top b{color:#F4EEE6}.tag.me{background:#E8622C;color:#0A0805}.tag.me b{color:#0A0805}
+#review{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(380px,92vw);background:rgba(10,8,5,.78);border-radius:16px;padding:14px 16px;display:none;text-align:center}
+#review.on{display:block}#review h3{margin:0;font:800 22px Barlow}#review p{margin:6px 0 0;font-size:13px;color:#e4dacd}
+.sc{display:flex;justify-content:center;gap:28px;margin:8px 0 2px}.sc span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#cfc6bb}.sc b{display:block;font:800 34px Barlow;color:#F4EEE6;letter-spacing:0}
+#review button{margin-top:10px;padding:11px 0}
 </style></head><body>
 <div id="stage"></div>
-<div class="hud"><div><small id="lvName">Sunday League</small><b id="touch">Par 1 touch</b></div><div id="wind"><small>Wind</small><b><svg viewBox="0 0 24 24"><path d="M12 3l6 14-6-4-6 4z" fill="#F4EEE6"/></svg> <span id="wTxt">0</span> mph</b></div></div>
-<button id="menu" aria-label="Levels"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#F4EEE6" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<div class="hud"><div><small id="lvName">Free play</small><b id="touch">Midfield turnover</b><span id="state"></span></div><div id="wind"><small>Wind</small><b><svg viewBox="0 0 24 24"><path d="M12 3l6 14-6-4-6 4z" fill="#F4EEE6"/></svg> <span id="wTxt">0</span> mph</b></div></div>
+<div id="pressW"><div id="press"></div></div><div id="tags"></div>
+<button id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#F4EEE6" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 <div id="msg"></div><div id="tip"></div>
-<div class="card on" id="title"><div><h1>Scout Kick</h1><h2>Draw the move</h2><button id="pDaily">Play the daily</button><p class="sub" id="dayNo">Daily No. 1</p><button class="alt" id="pLeague">Sunday League</button></div></div>
-<div class="card" id="league"><div><h2>Sunday League</h2><div id="levels"></div><button class="alt" id="home">Back</button></div></div>
-<div class="card" id="end"><div><h2 id="endTitle">Open goal</h2><div class="stars" id="endStars"></div><p id="endLine"></p><button id="next">Next level</button><button id="share">Share</button><button class="alt" id="retry">Try again</button></div></div>
-<script src="../core/games.js"></script><script src="../core/mm-studios-core.js"></script><script src="sim.js"></script><script src="rules.js"></script>
+<div id="review"><h3 id="rvTitle">Taken in stride</h3><div class="sc"><span>Decision<b id="rvDec">0</b></span><span>Execution<b id="rvExe">0</b></span></div><p id="rvNote"></p><button id="rvGo">Play on</button></div>
+<div class="card on" id="title"><div><h1>Scout Kick</h1><h2>Read the play</h2><button id="pDaily">Play the daily</button><p class="sub" id="dayNo">Daily No. 1</p><button class="alt" id="pFree">Free play</button><button class="alt" id="pDiff">Windows normal</button></div></div>
+<div class="card" id="end"><div><h2 id="endTitle">Goal</h2><div class="sc" id="endScores"></div><p id="endLine"></p><button id="next">Next moment</button><button id="share">Share</button><button class="alt" id="home">Back</button></div></div>
+<script src="../core/games.js"></script><script src="../core/mm-studios-core.js"></script><script src="sim.js"></script><script src="moments.js"></script><script src="rules.js"></script>
 <script type="importmap">{"imports":{"three":"../golf/assets/vendor/three-0.170.0/build/three.module.min.js"}}</script>
 <script type="module" src="game.js"></script>
 </body></html>

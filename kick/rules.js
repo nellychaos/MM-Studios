@@ -32,9 +32,9 @@
       const valueOf = id => { const x = E.list.find(q => q.id === id); return x ? x.value : 0; };
       if (chord <= 6.5) { const dur = cm(Math.max(.3, chord / 6.2)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to }; ev.push(cev);
         let lost = false; for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; for (const d of St.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .9) lost = true; }
-        chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = [B.map(cm), to];
+        chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = null; D.dur = dur;
         if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; } else end = 'tackled'; }
-      else { const W = world(M, E.S, ts, ev, h), r = SIM.fly(W, B, L, { path: o.path }); D.strike = r.strike ? { name: r.strike.name, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end;
+      else { const W = world(M, E.S, ts, ev, h), r = SIM.fly(W, B, L, { path: o.path }); D.strike = r.strike ? { name: r.strike.name, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end; D.dur = r.t; D.kx = r.keeperX; D.kd = r.keeperDive;
         out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
         if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
           exe = r.kind === 'goal' ? (corner ? 100 : 75) : r.kind === 'saved' ? 45 : r.kind === 'wide' || r.kind === 'over' ? Math.round(30 * (1 - clamp(Math.max(Math.abs(r.gx || 0) - 3.66, (r.gy || 0) - 2.44, 0) / 4, 0, 1))) : 15; end = r.kind === 'goal' || r.kind === 'saved' || r.kind === 'wide' || r.kind === 'over' ? r.kind : r.kind; }

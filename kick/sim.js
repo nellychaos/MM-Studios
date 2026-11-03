@@ -101,7 +101,7 @@
       // teammates make their runs (a set run over 2 s from the strike), and take a ball that reaches them at a weight they can control
       for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
         if (travelled > 2) { const ex = bx - m.x, ez = bz - m.z, sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
-          if (ex * ex + ez * ez < 1.1 && by < 1.9) { out = sp > 21 ? { kind: 'heavy', to: i } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1 }; break; } } }
+          if (ex * ex + ez * ez < (W.mateAt ? 2.1 : 1.1) && by < 1.9) { out = sp > 21 ? { kind: 'heavy', to: i } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1 }; break; } } }
       if (out) break;
       // defenders: hold shape until they read the pass, then close on where the ball will be in 0.35 s, never more than their leash from their spot
       for (const d of defs) { if (t > DEF.react && !d.wall) { const ax = bx + b.v[0] * 0.35 - d.x, az = bz + b.v[2] * 0.35 - d.z, al = Math.sqrt(ax * ax + az * az) || 1, st = DEF.speed * DT * (t < DEF.react + 0.3 ? (t - DEF.react) / 0.3 : 1);
