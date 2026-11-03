@@ -154,7 +154,13 @@ function coach() {}
 const mode = m => { G.mode = m; document.body.dataset.mode = m; document.body.classList.toggle('address', m === 'aim' || m === 'putt'); document.body.classList.toggle('flying', m === 'flight' || m === 'landing' || m === 'rollputt'); };
 
 // ---------- flow ----------
-function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.res = []; G.log = []; rankedStart(md, ch); G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
+// the assist level (rules.js LEVELS: Beginner, Amateur, Pro, Elite; docs/systems-design.md section 1). The player picks it (ss.level,
+// Amateur until then); a new golfer's first Daily plays at Beginner until the guided first hole is done (the guided hole is that Daily's
+// first hole). A round keeps its level from the start: it is in the record, and the replay plays at it (Beginner and Amateur help the strike).
+const firstDaily = (md, ch) => !localStorage.getItem('g3.guided') && md === 'daily' && !ch;
+const levelFor = (md, ch) => firstDaily(md, ch) ? 'beginner' : RU.LEVELS[localStorage.getItem('ss.level')] ? localStorage.getItem('ss.level') : 'intermediate';
+const AID = k => !!(RU.LEVELS[G.R && G.R.level] || RU.LEVELS.intermediate).aids[k]; // what this level shows
+function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.R.level = levelFor(md, ch); G.res = []; G.log = []; rankedStart(md, ch); G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
   if (G.R.key !== world.sky._key) { world = makeWorld(R3, G.R.key, VIS(G.R.sky)); world.sky._key = G.R.key; }
   document.body.classList.add('play'); AU.music(true); AU.duck(true); { const vs = VIS(G.R.sky); AU.sky({ mph: G.R.sky.mph, weather: vs.weather, time: vs.time }); } startHole(0); }
 // Shader warm-up: compile every material in the hole (hidden FX/Scout included) off the first frames via
@@ -197,7 +203,7 @@ function drawTrace(T, alpha = 1) { tcx.clearRect(0, 0, innerWidth, innerHeight);
 function slopeTip() { if (!G.st) return ''; const s = RU.slopeAt(H(), G.st.ball, G.aim), w = [];
   if (Math.abs(s.up) > .03) w.push(s.up > 0 ? 'Uphill ↗ higher' : 'Downhill ↘ lower'); if (Math.abs(s.side) > .03) w.push(s.side > 0 ? 'Above feet → draw' : 'Below feet → fade');
   return w.join(' · '); }
-function showTarget() { setLine(aimLine, null); if (!G.st || G.busy || G.mode !== 'aim' || !G.tgt) { ring.visible = false; return; } const h = H(), T = G.tgt; ring.visible = true;
+function showTarget() { setLine(aimLine, null); if (!G.st || G.busy || G.mode !== 'aim' || !G.tgt || !AID('ring')) { ring.visible = false; return; } const h = H(), T = G.tgt; ring.visible = true;
   ring.position.copy(W(T[0], T[1], h.h(T[0], T[1]) + .06)); ring.scale.setScalar(Math.max(1.6, cam.position.distanceTo(ring.position) / 22)); }
 function placeTarget(px, py) { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight * 2 - 1)), cam);
   // march the ray over the course heightfield (trees and props do not block a landing spot)
@@ -215,7 +221,7 @@ function sweetP() { if (!G.st) return null; const h = H(), b = G.st.ball, cid = 
   try { if (meas(hi) < want) lo = hi; else for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (meas(m) < want) lo = m; else hi = m; } } catch (e) { return null; }
   const S = SIM.SURF[L] || {}, wm = Math.hypot(w[0], w[1]) * 2.237, al = Math.max(.25, Math.min(1, 1 - (S.acc || 0) / 6 - wm / 40)) * .32;
   return G.sweet = { key, p: (lo + hi) / 2, alpha: al }; }
-function drawSweet(P0) { const sw = sweetP(); if (!sw || !P0) return; const kind = SWG.kindFor(G.club), full = SWG.fullFor(kind, FULLPX(), G.club);
+function drawSweet(P0) { if (!AID('tick')) return; const sw = sweetP(); if (!sw || !P0) return; const kind = SWG.kindFor(G.club), full = SWG.fullFor(kind, FULLPX(), G.club);
   const off = kind === 'swing' ? sw.p * full : SWG.speedFor(kind, full, G.club, sw.p) * 110, y = P0[1] + (kind === 'swing' ? off : -off);
   tcx.save(); tcx.globalAlpha = sw.alpha; tcx.strokeStyle = '#fff'; tcx.lineWidth = 2; tcx.lineCap = 'round'; tcx.beginPath(); tcx.moveTo(P0[0] - 14, y); tcx.lineTo(P0[0] + 14, y); tcx.stroke();
   const lp = G.lastPutt; if (kind === 'push' && lp && lp.hole === H().id) { const yl = P0[1] - SWG.speedFor('push', full, 'P', lp.p) * 110; tcx.globalAlpha = .45; tcx.strokeStyle = '#8FC3FF'; tcx.setLineDash([3, 4]); tcx.beginPath(); tcx.moveTo(P0[0] - 10, yl); tcx.lineTo(P0[0] + 10, yl); tcx.stroke(); } // ghost of the last putt's pace
@@ -238,7 +244,7 @@ function guideTable() { const h = H(), b = G.st.ball, cid = G.club, L = lie(), k
 const gdD = (T, p) => { const { ps, ds } = T; if (p <= ps[0]) return ds[0]; for (let i = 1; i < ps.length; i++) if (p <= ps[i]) return ds[i - 1] + (ds[i] - ds[i - 1]) * (p - ps[i - 1]) / (ps[i] - ps[i - 1]); return ds[ds.length - 1]; };
 const gdP = (T, d) => { const { ps, ds } = T; if (d <= ds[0]) return ps[0]; for (let i = 1; i < ds.length; i++) if (d <= ds[i]) return ps[i - 1] + (ps[i] - ps[i - 1]) * (d - ds[i - 1]) / ((ds[i] - ds[i - 1]) || 1); return null; };
 function guideOff() { if (GD) GD.ring.visible = false; }
-function drawGuide(P) { const cid = G.club; if (!GD_CLUBS[cid] || !G.st || !P || P.length < 2) return guideOff(); const T = guideTable(), kind = SWG.kindFor(cid), full = SWG.fullFor(kind, FULLPX(), cid);
+function drawGuide(P) { const cid = G.club; if (!AID('distance') || !GD_CLUBS[cid] || !G.st || !P || P.length < 2) return guideOff(); const T = guideTable(), kind = SWG.kindFor(cid), full = SWG.fullFor(kind, FULLPX(), cid);
   const off2p = off => { let lo = 0, hi = 1; if (SWG.speedFor(kind, full, cid, 1) * 110 <= off) return 1; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (SWG.speedFor(kind, full, cid, m) * 110 < off) lo = m; else hi = m; } return (lo + hi) / 2; };
   const P0 = P[0], q = P[P.length - 1], off = P0[1] - q[1];
   tcx.save(); tcx.font = '600 11px system-ui, sans-serif'; tcx.textBaseline = 'middle'; tcx.lineCap = 'round'; let lastY = 1e9;
@@ -366,7 +372,7 @@ function readPlace() { if (!CHIP || CHIP.style.display === 'none' || !GR) return
   CHIP.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; }
 function grainArrows(h) { readBuild(h); }
 function flowStep(dt) { if (!GR) return; const b = G.st && G.st.ball, h = GR.h, putt = G.mode === 'putt' && !G.busy, near = b && Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) < 45 && (putt || (G.mode === 'aim' && !G.busy));
-  GR.mesh.visible = !!near || (G.mode === 'map' && G.mz && G.mz.k > .3); if (G.st) GR.U.uB.value.set(G.st.ball[0], G.st.ball[1]); GR.U.uT.value += Math.min(dt, .05); GR.U.uA.value = putt || G.mode === 'map' ? 1 : .5; if (putt) { readChip(readInfo()); readPlace(); } else readChip(null); }
+  GR.mesh.visible = !!near || (G.mode === 'map' && G.mz && G.mz.k > .3); if (G.st) GR.U.uB.value.set(G.st.ball[0], G.st.ball[1]); GR.U.uT.value += Math.min(dt, .05); GR.U.uA.value = putt || G.mode === 'map' ? 1 : .5; if (putt) { readChip(AID('chip') ? readInfo() : null); readPlace(); } else readChip(null); }
 function grainArrowsOld(h) { if (world.grain) { world.grain.parent && world.grain.parent.remove(world.grain); world.grain = null; } const gr = (h.green && h.green.grain) || [0, 0], m = Math.hypot(gr[0], gr[1]); if (m < .05) return;
   const g = h.green, ux = gr[0] / m, uy = gr[1] / m, pts = [], L = 1 + m * 2;
   for (let x = g.x - g.rx; x <= g.x + g.rx; x += 3.5) for (let y = g.y - g.ry; y <= g.y + g.ry; y += 3.5) { if (h.surf(x, y) !== 'green') continue; const z = h.h(x, y) + .06, b = W(x + ux * L / 2, y + uy * L / 2, z);
@@ -397,7 +403,7 @@ mzBtn.style.cssText = 'display:none;position:fixed;right:12px;top:calc(env(safe-
 function mzClamp() { const gr = H().green, c = G.mz.c || [gr.x, gr.y], R = Math.max(gr.rx, gr.ry) * (1 - G.mz.tk * .4) + 2; G.mz.c = [Math.max(gr.x - R, Math.min(gr.x + R, c[0])), Math.max(gr.y - R, Math.min(gr.y + R, c[1]))]; }
 function mzSet(t) { G.mz.tk = Math.max(0, Math.min(1, t)); if (G.mz.tk === 0) G.mz.c = null; mzClamp(); }
 function mzPredict() { // landing spot and rollout or check for the selected club, power and spin, still air, so the player can place it
-  if (G.mode !== 'map' || G.mz.k < .5 || !G.st) { mzLand.visible = mzRoll.visible = false; return; }
+  if (G.mode !== 'map' || G.mz.k < .5 || !G.st || !AID('preview')) { mzLand.visible = mzRoll.visible = false; return; }
   if (mzLand.parent !== world.scene) { world.scene.add(mzLand, mzRoll); G.mz.key = null; } /* the world (and its scene) is rebuilt when a round's day differs from today's */
   const key = [G.club, G.aim, G.target, G.st.ball, JSON.stringify(pad.get()), Math.round(G.mz.k * 4)].join('|'); if (G.mz.key === key) return; G.mz.key = key;
   const sw = sweetP(), h = H(); if (!sw) return; const sp = pad.get() || {}, b = G.st.ball; let r;
@@ -485,9 +491,9 @@ function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || 
 function dailyRec(upTo) { const rec = RU.recordFrom(G.R, G.log), n = upTo == null ? G.R.holes.length : upTo, holes = G.R.holes.slice(0, n), pars = holes.map(id => HO.hole(id).par);
   const strokes = rec.strokes.slice(0, n), putts = rec.putts.slice(0, n), total = strokes.reduce((a, b) => a + b, 0), par = pars.reduce((a, b) => a + b, 0);
   return { key: G.R.key, no: G.dayNo || MMG.today('swing', G.R.key).no, mode: 'daily', holes, pars, strokes, putts, total, par, toPar: total - par, puttsTotal: putts.reduce((a, b) => a + b, 0),
-    skyLabel: `${G.R.sky.mph} mph wind`, precision: rec.precision }; }
+    skyLabel: `${G.R.sky.mph} mph wind`, precision: rec.precision, level: G.R.level }; }
 // ---------- challenge ghosts: the friend's log replayed with the same rules ----------
-function ghostFrom(ch) { const R = RU.round(ch.key, ch.mode), rec = RU.recordFrom(R, ch.inputs), holes = R.holes.map(() => []); let i = 0;
+function ghostFrom(ch) { const R = Object.assign(RU.round(ch.key, ch.mode), { level: ch.level }), rec = RU.recordFrom(R, ch.inputs), holes = R.holes.map(() => []); let i = 0;
   R.holes.forEach((id, k) => { let st = RU.start(id); while (!st.done && i < ch.inputs.length && ch.inputs[i].hole === k + 1) { const n = RU.stroke(R, id, st, ch.inputs[i++]); holes[k].push(n.last.trace); st = n; } });
   return { name: ch.name, rec, holes }; }
 function drawGhost() { ghostG.clear(); ghostBall.visible = false; if (!G.ghost) return; const T = G.ghost.holes[G.hi] || [];

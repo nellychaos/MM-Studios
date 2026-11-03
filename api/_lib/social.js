@@ -53,7 +53,7 @@ module.exports = function social(x) {
       from: { name: from, me: !!p && p.id === c.player_id },
       target: { summary: c.summary, headline: g.headline ? g.headline(c.record) : c.summary, context: g.context(c.record), moment: Core.challenge.moment(c.game, c.record), verified: c.status === 'verified', division: c.division,
         // a game with a ghost (core/games.js ghost: Scout Swing) gets the target's input log, so the reader's round replays the sender's real shots
-        ghost: g.ghost && Array.isArray(c.ainputs) && c.ainputs.length ? c.ainputs : undefined },
+        ghost: g.ghost && Array.isArray(c.ainputs) && c.ainputs.length ? c.ainputs : undefined, ghostLevel: g.ghost && c.record && c.record.level ? c.record.level : undefined },
       mine, taken: all.length, replies: done.slice(0, REPLIES_SHOWN).map(({ rank_key, ...r }) => r), beaten: done.filter(r => r.outcome === 'win').length };
   }
   async function takeChallenge(p, cd) {

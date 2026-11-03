@@ -29,26 +29,27 @@ const L = require('./lib.js');
 //   pace    putt pace spread, share; the game shows the flat-equivalent length ("plays X m")
 //   ease    game.js easeK for this player's rounds (wobble x 0.7 for the first two rounds, x 0.85 to round five)
 const GOLF = {
-  first:  { aim: 6,   pow: .14,  own: .08, bend: 8, jit: 12,  decel: .3,  tb: 380, td: 150, wind: 0,   plan: 0,   read: .35, readSd: .5,  pace: .2,   ease: .7 },
-  novice: { aim: 4.5, pow: .10,  own: .06, bend: 6, jit: 9,   decel: .2,  tb: 420, td: 140, wind: .25, plan: .3,  read: .55, readSd: .4,  pace: .15,  ease: .85 },
-  median: { aim: 3.2, pow: .07,  own: .04, bend: 4, jit: 6,   decel: .12, tb: 470, td: 130, wind: .5,  plan: .6,  read: .75, readSd: .3,  pace: .11,  ease: 1 },
-  good:   { aim: 2.2, pow: .05,  own: .03, bend: 3, jit: 4,   decel: .06, tb: 500, td: 125, wind: .7,  plan: .85, read: .9,  readSd: .2,  pace: .08,  ease: 1 },
-  expert: { aim: 1.4, pow: .035, own: .02, bend: 2, jit: 2.5, decel: .03, tb: 520, td: 120, wind: .85, plan: 1,   read: 1,   readSd: .12, pace: .055, ease: 1 } };
-const W = { sway: .3, white: .6 }; // the wobble's shape: a slow sway and a shake, in units of jit
+  first:  { aim: 6,   pow: .14,  own: .08, bend: 4,   jit: 8, decel: .45, tb: 300, td: 160, wind: 0,   plan: 0,   read: .35, readSd: .5,  pace: .2,   ease: .7 },
+  novice: { aim: 4.5, pow: .10,  own: .06, bend: 3,   jit: 6, decel: .3,  tb: 380, td: 145, wind: .25, plan: .3,  read: .55, readSd: .4,  pace: .15,  ease: .85 },
+  median: { aim: 3.2, pow: .07,  own: .04, bend: 2.5, jit: 4, decel: .18, tb: 450, td: 130, wind: .5,  plan: .6,  read: .75, readSd: .3,  pace: .11,  ease: 1 },
+  good:   { aim: 2.2, pow: .05,  own: .03, bend: 2,   jit: 3, decel: .08, tb: 500, td: 125, wind: .7,  plan: .85, read: .9,  readSd: .2,  pace: .08,  ease: 1 },
+  expert: { aim: 1.4, pow: .035, own: .02, bend: 1.5, jit: 2, decel: .03, tb: 520, td: 120, wind: .85, plan: 1,   read: 1,   readSd: .12, pace: .055, ease: 1 } };
+const W = { sway: .15, white: .35 }; // the wobble's shape: a slow sway and a shake, in units of jit
 const FULL = 390 * .42; // game.js FULLPX on a 390 px wide phone
 const LAUNCH = '2026-10-30';
-// The assist levels. Nelson, 2026-11-03: every game gets the same four, Beginner, Amateur, Pro and Elite; their design is in progress.
-// Swing has one level today. A level says what the game shows a player (the aids the bot reads) and what it gives the strike, and
-// the harness takes a level by name (o.level), so the four go in here when they are agreed:
-//   tick   the sweet-spot tick on the pullback (game.js drawSweet). Without it the golfer judges power from the club's carry
-//   read   the green read (the slope grid and the pace number). Without it the golfer plays half the break and the pace less well
-//   lay    the target ring shows water and out of bounds, so a planner lays up
-//   ease   a multiplier on the swing wobble the game logs (as game.js easeK does; 1 = none)
-//   sim    extra options to SIM.shoot for a level that changes the sim (none today; such a level changes ranked replays)
-const LEVELS = { today: { label: 'Today (one level)', tick: true, read: true, lay: true, ease: 1, sim: null } };
+// The assist levels: golf-v3/rules.js LEVELS (Beginner, Amateur, Pro, Elite; stored ids beginner, intermediate, advanced, elite). What a
+// level shows (its aids) changes what the golfer can judge; Beginner's and Amateur's help in the strike is the sim's own (rules.js stroke
+// plays at R.level). An aid the level does not show makes that judgement rougher (assumptions, as the hand table):
+//   ring      the target ring: without it the aim spreads 15 percent more
+//   tick      the sweet-spot tick: without it the power is judged from the club's carry, with the power spread again on top
+//   preview   the landing preview: without it a golfer plans the finish 40 percent less
+//   distance  the drag-distance ring and "plays X m": without them the putt pace spreads 35 percent more, a wedge's power 30 percent more
+//   chip      the green-read chip: without it a golfer plays 15 percent less of the break, with 30 percent more spread
+const LEVELS = RU.LEVELS, LEVEL_IDS = RU.LEVEL_IDS;
 
-function golfer(skill, seed, level) { const P = L.player(skill, seed), g = GOLF[skill], lv = LEVELS[level || 'today'];
-  if (!lv) throw new Error('no Swing level ' + level); return Object.assign(P, { g, lv, powBias: L.gauss(P.r) * g.own, aimBias: L.gauss(P.r) * g.aim * .3 }); }
+function golfer(skill, seed, level = 'intermediate') { const P = L.player(skill, seed), g0 = GOLF[skill], lv = LEVELS[level]; if (!lv) throw new Error('no Swing level ' + level);
+  const a = lv.aids, g = Object.assign({}, g0, { flick: 1 }); if (!a.ring) g.aim *= 1.15; if (!a.preview) g.plan *= .6; if (!a.distance) { g.pace *= 1.35; g.flick = 1.3; } if (!a.chip) { g.read *= .85; g.readSd *= 1.3; }
+  return Object.assign(P, { g, level, aids: a, powBias: L.gauss(P.r) * g0.own, aimBias: L.gauss(P.r) * g0.aim * .3 }); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const bearing = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]) * 180 / Math.PI;
 const rot = (pts, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return pts.map(([x, y, t]) => [Math.round((x * c - y * s) * 10) / 10, Math.round((x * s + y * c) * 10) / 10, t]); }; // + = to the right (screen y down)
@@ -66,7 +67,7 @@ function swingPts(P, back, club) { const g = P.g, r = P.r, full = SWG.fullFor('s
 
 // the logged stroke for a gesture: the game's reader, the first-rounds easing, the aim (game.js gestureShot)
 function strokeOf(P, pts, kind, club, aim, tgt) { const f = SWG.features(pts, kind, FULL, club); if (f.err) return null;
-  if (f.p < (kind === 'swing' ? 20 : 6)) return null; f.wob = Math.round(f.wob * P.g.ease * P.lv.ease); const putt = club === 'P', a = (((aim + f.aim) % 360) + 360) % 360;
+  if (f.p < (kind === 'swing' ? 20 : 6)) return null; f.wob = Math.round(f.wob * P.g.ease); const putt = club === 'P', a = (((aim + f.aim) % 360) + 360) % 360;
   const e = { a: Math.round(a * 100), p: f.p, sx: 0, sy: 0, club, ms: f.ms, c: f.c, path: f.path, wob: f.wob, set: 'starter' };
   if (!putt && tgt) { e.tx = Math.round(tgt[0] * 10); e.ty = Math.round(tgt[1] * 10); } return e; }
 
@@ -75,7 +76,7 @@ function strokeOf(P, pts, kind, club, aim, tgt) { const f = SWG.features(pts, ki
 function offer(H, b) { const lie = H.surf(b[0], b[1]), d = dist(H.cup, b), club = SIM.suggest(d, lie), c = SIM.CLUBS.find(k => k.id === club), pw = (SIM.SURF[lie] || {}).pow || 1;
   let T = H.cup; if (c.carry && c.carry * pw * 1.08 < d) T = H.alongFairway(b, c.carry * pw + 12) || H.cup; return { lie, d, club, T }; }
 // the sweet-spot tick: the power that carries the target in calm strike with the wind (game.js sweetP)
-function tickP(H, b, aim, club, want, w, lie) { const meas = p => { const r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true }); return r.carry || (r.ob || r.water ? 1e9 : dist(r.end, b)); }; let lo = .02, hi = 1; // a test shot out of bounds or in the water flew far enough
+function tickP(H, b, aim, club, want, w, lie) { const meas = p => { const r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true }); if (r.carry) return r.carry; const T = r.trace[r.trace.length - 1]; return T ? dist(T, b) : dist(r.end, b); }; let lo = .02, hi = 1; // a test shot into water or out of bounds: how far it flew
   if (meas(hi) < want) return 1; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (meas(m) < want) lo = m; else hi = m; } return (lo + hi) / 2; }
 // a planned shot to the green: the power that finishes nearest the pin (landing plus roll), calm strike, with the wind
 function finishP(H, b, aim, club, w, lie, p0) { let best = p0, bd = 1e9; for (const k of [.7, .76, .82, .88, .94, 1, 1.06, 1.12]) { const p = clamp(p0 * k, .02, 1), r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true });
@@ -99,24 +100,24 @@ function idealPutt(H, b, lie) { const d = dist(H.cup, b), pm = RU.puttMax(d), pi
 
 // ---- one stroke ----
 function shot(R, id, st, P, k) { const H = HO.hole(id), b = st.ball, g = P.g, r = P.r, w = RU.windFor(R, id, st.strokes).v, of = offer(H, b); let club = of.club;
-  const lv = P.lv; if (lv.sim) throw new Error('a level that changes the sim needs RU.stroke options: add them here and in rules.js');
-  if (club === 'P') { const I = idealPutt(H, b, of.lie), read = (g.read + L.gauss(r) * g.readSd) * (lv.read ? 1 : .5), a = I.a * read + L.gauss(r) * (.3 + g.aim * .2) + P.aimBias * .3;
-    const p = clamp((I.pFlat + (I.p - I.pFlat) * read) * (1 + L.gauss(r) * g.pace * (lv.read ? 1 : 1.5) + P.powBias), .02, 1), vF = SWG.speedFor('push', FULL, 'P', 1);
+  if (club === 'P') { const I = idealPutt(H, b, of.lie), read = g.read + L.gauss(r) * g.readSd, a = I.a * read + L.gauss(r) * (.3 + g.aim * .2) + P.aimBias * .3;
+    const p = clamp((I.pFlat + (I.p - I.pFlat) * read) * (1 + L.gauss(r) * g.pace + P.powBias), .02, 1), vF = SWG.speedFor('push', FULL, 'P', 1);
     const s = Math.pow(p, 1 / .75); let pts = TS.sim('push', s, 120, (P.seed * 131 + st.strokes * 17 + k * 7) >>> 0, 'fixed', vF); pts = rot(pts, a * 2);
     return strokeOf(P, pts, 'push', 'P', I.pin, null) || strokeOf(P, TS.sim('push', Math.max(s, .08), 120, 1, 'fixed', vF), 'push', 'P', I.pin, null); }
-  if (lv.lay && g.plan > .25 && of.T !== H.cup) for (let i = SIM.clubIndex(club); i < SIM.CLUBS.length - 2; i++) { // laying up: the target ring shows water and out of bounds, so a planner takes less club
+  if (g.plan > .25 && of.T !== H.cup) for (let i = SIM.clubIndex(club); i < SIM.CLUBS.length - 2; i++) { // laying up: the target ring shows water and out of bounds, so a planner takes less club
     const c = SIM.CLUBS[i], T = H.alongFairway(b, c.carry * ((SIM.SURF[of.lie] || {}).pow || 1) + 12) || H.cup, a0 = bearing(b, T);
     if (!SIM.allowed(c.id, of.lie)) continue; const t = SIM.shoot(H, b, a0, c.id, tickP(H, b, a0, c.id, dist(T, b), w, of.lie), 0, 0, w, { lie: of.lie, calm: true });
     if (!t.water && !t.ob) { of.club = c.id; of.T = T; break; } }
   club = of.club; const want = dist(of.T, b), aim0 = bearing(b, of.T), kind = SWG.kindFor(club);
-  let p = tickP(H, b, aim0, club, want, w, of.lie); if (!lv.tick) p = clamp(p * (1 + L.gauss(r) * g.pow), .02, 1); // no tick: the club's carry is a rougher guide
+  let p = tickP(H, b, aim0, club, want, w, of.lie); if (!P.aids.tick) p = clamp(p * (1 + L.gauss(r) * g.pow), .02, 1); // no tick: the club's carry is a rougher guide
   if (of.T === H.cup && g.plan > 0) p = p + (finishP(H, b, aim0, club, w, of.lie, p) - p) * g.plan;
-  const aim = aim0 + (g.wind ? windAim(H, b, aim0, club, p, w, of.lie, want) * g.wind : 0), pHand = clamp(p * (1 + L.gauss(r) * g.pow + P.powBias), .02, 1), aErr = L.gauss(r) * g.aim + P.aimBias;
+  const aim = aim0 + (g.wind ? windAim(H, b, aim0, club, p, w, of.lie, want) * g.wind : 0), pHand = clamp(p * (1 + L.gauss(r) * g.pow * (kind === 'flick' ? g.flick : 1) + P.powBias), .02, 1), aErr = L.gauss(r) * g.aim + P.aimBias;
   let e = null;
   for (let tries = 0; !e && tries < 4; tries++) { let pts;
     if (kind === 'swing') pts = swingPts(P, pHand * SWG.fullFor('swing', FULL, club), club);
     else { const vF = SWG.speedFor('flick', FULL, club, 1); pts = TS.sim('flick', Math.pow(pHand, 1 / 1.2), 120, (P.seed * 131 + st.strokes * 17 + k * 7 + tries) >>> 0, 'fixed', vF); }
-    e = strokeOf(P, rot(pts, aErr), kind, club, aim, of.T); }
+    const ar = aim * Math.PI / 180, tgt = [b[0] + Math.sin(ar) * want, b[1] + Math.cos(ar) * want]; // the ring where the golfer put it: on the aimed line
+    e = strokeOf(P, rot(pts, aErr), kind, club, aim, tgt); }
   return e || { a: Math.round(((aim % 360) + 360) % 360 * 100), p: Math.round(pHand * 1000), sx: 0, sy: 0, club, ms: 600, c: kind, path: 0, wob: 40, set: 'starter' }; }
 
 // one hole: strokes, putts, picked up, penalties, the strike of each full shot
@@ -129,11 +130,11 @@ function hole(R, id, P, k) { let st = RU.start(id); const S = { fair: 0, tee: 0,
 
 const dayKeys = (n, from = '2026-11-04') => { const d0 = new Date(from + 'T00:00:00Z'), out = []; for (let i = 0; i < n; i++) { const d = new Date(d0.getTime() + i * 864e5); out.push(d.toISOString().slice(0, 10)); } return out; };
 
-// rounds: o = { skill, players, days, mode: 'daily' | 'weekend', level (LEVELS), ease (game.js easeK for these rounds; default the level's own), from (first day key) }
+// rounds: o = { skill, players, days, mode: 'daily' | 'weekend', level (rules.js LEVELS id; Amateur, the Daily's default), ease (game.js easeK for these rounds), from (first day key) }
 const MEMO = new Map(); // the sims are deterministic, so the same request gives the same rounds: curves that share a sample measure it once
 function rounds(o) { const mk = JSON.stringify(o); if (MEMO.has(mk)) return MEMO.get(mk); const out = [], keys = dayKeys(o.days || 14, o.from);
   for (let i = 0; i < (o.players || 4); i++) for (const key of keys) { const P = golfer(o.skill, 7001 + i * 104729 + (o.seed || 0), o.level); if (o.ease != null) P.g = Object.assign({}, P.g, { ease: o.ease });
-    const R = RU.round(key, o.mode || 'daily'), H = R.holes.map((id, k) => hole(R, id, P, k + 1));
+    const R = Object.assign(RU.round(key, o.mode || 'daily'), { level: P.level }), H = R.holes.map((id, k) => hole(R, id, P, k + 1)); // the sim helps at R.level
     out.push({ key, toPar: H.reduce((a, h) => a + h.toPar, 0), strokes: H.reduce((a, h) => a + h.strokes, 0), putts: H.reduce((a, h) => a + h.putts, 0), picked: H.filter(h => h.picked).length, holes: H }); }
   const x = summarise(out); MEMO.set(mk, x); return x; }
 function summarise(out) { const H = out.flatMap(r => r.holes), tp = out.map(r => r.toPar);
@@ -143,12 +144,12 @@ function summarise(out) { const H = out.flatMap(r => r.holes), tp = out.map(r =>
     byPar: Object.fromEntries([3, 4, 5].map(p => [p, L.avg(H.filter(h => h.par === p).map(h => h.toPar))])) }; }
 
 // the Range: each hole of the pool on its own (its front pin), o.tries plays per player
-function holes(o) { const ids = o.ids || HO.SPECS.map(s => s.id), R = RU.round('2026-11-04', 'daily'), out = {};
+function holes(o) { const ids = o.ids || HO.SPECS.map(s => s.id), R = Object.assign(RU.round('2026-11-04', 'daily'), { level: o.level || 'intermediate' }), out = {};
   for (const id of ids) { const L0 = []; for (let i = 0; i < (o.players || 3); i++) { const P = golfer(o.skill, 9001 + i * 7919 + (o.seed || 0), o.level); for (let t = 0; t < (o.tries || 2); t++) L0.push(hole(R, id + '@' + (o.pin || 'M'), P, 1)); }
     out[id] = { par: L0[0].par, toPar: L.avg(L0.map(h => h.toPar)), picked: L.share(L0, h => h.picked), name: HO.hole(id + '@' + (o.pin || 'M')).name }; }
   return out; }
 
-// a new player's first Daily: the first hole is the guided hole (game.js: the guided steps are hints, the sim is the same), ease 0.7
-function guided(o) { return rounds({ skill: o.skill || 'first', players: o.players || 6, days: o.days || 14, ease: .7, seed: o.seed, level: o.level }); }
+// a new player's first Daily, at Beginner (game.js levelFor): the first hole is the guided hole (the guided steps are hints), ease 0.7
+function guided(o) { return rounds({ skill: o.skill || 'first', players: o.players || 6, days: o.days || 14, ease: .7, seed: o.seed, level: o.level || 'beginner' }); }
 
-module.exports = { GOLF, LEVELS, golfer, swingPts, strokeOf, shot, hole, rounds, holes, guided, idealPutt, dayKeys, SIM, HO, RU, SWG, LAUNCH };
+module.exports = { W, GOLF, LEVELS, LEVEL_IDS, golfer, swingPts, strokeOf, shot, hole, rounds, holes, guided, idealPutt, dayKeys, SIM, HO, RU, SWG, LAUNCH };

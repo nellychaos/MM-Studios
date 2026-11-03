@@ -2,6 +2,9 @@
 // onboarding, HUD extras and the end-of-round screen. Presentation only; the sim, rules and the harness submit stay in game.js.
 const $ = id => document.getElementById(id), G = window.V3, A = G.api, SIM = window.GolfSim, AU = window.GolfAudio || { settings: () => ({}), set() {}, music() {} };
 const ls = localStorage, el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+// the assist levels (rules.js LEVELS): the name, then what each does, then the help in the shot (Beginner and Amateur)
+const LV = window.GolfRules.LEVELS, LV_NOTE = { beginner: ['Every aid. Draws a near miss to your line and steadies your putts.', 'Helps the shot'],
+  intermediate: ['Aim ring and distance ring. A little help with aim and putts.', 'Helps the shot'], advanced: ['Aim ring only. No help with the shot.', ''], elite: ['No aids.', ''] };
 const COURSES = [
   { id: 'scout', name: 'Longwater', sub: 'Autumn parkland', col: ['#D27434', '#6C9446'] },
   { id: 'saltmarsh', name: 'Saltmarsh', sub: 'Coastal links', col: ['#6E9BB0', '#B3A766'] },
@@ -98,7 +101,7 @@ const FILL = {
     // the core settings panel (the same order and words in every game): Play, Sound, Access, More (How to play, Your player, Clubs,
     // Leagues, Send feedback, Privacy), the build. The bag is not a row during a round: a set changes only between rounds
     const body = UI.settings(box, { conn, sport: 'golf', foot: ['Scout Swing', G.client || ''],
-      play: [G.R ? null : { icon: 'cube', title: 'Bag', value: (SIM.SETS[G.set] || SIM.SETS.starter).name, chevron: true, attrs: 'data-bag' }, { icon: 'flag', title: 'Units', html: '<span data-units></span>' },
+      play: [G.R ? null : { icon: 'star', title: 'Assist', value: (LV[ls.getItem('ss.level')] || LV.intermediate).name, chevron: true, attrs: 'data-level' }, G.R ? null : { icon: 'cube', title: 'Bag', value: (SIM.SETS[G.set] || SIM.SETS.starter).name, chevron: true, attrs: 'data-bag' }, { icon: 'flag', title: 'Units', html: '<span data-units></span>' },
         { icon: 'hand', title: 'Left-handed', html: sw(ls.getItem('ss.lefty') === '1', 'Left-handed', 'lefty') },
         { icon: 'cube', title: 'Low FX', sub: ls.getItem('ss.lowfx') === '1' !== /lowfx=1/.test(location.search) ? 'Applies on reload' : '', html: sw(ls.getItem('ss.lowfx') === '1', 'Low FX', 'lowfx') },
         { icon: 'again', title: 'Tutorial', value: ls.getItem('ss.tut') ? 'Replay' : 'Next round', attrs: 'data-tut' }].filter(Boolean),
@@ -112,6 +115,9 @@ const FILL = {
       if (k === 'lefty') { ls.setItem('ss.lefty', on ? '1' : '0'); document.documentElement.classList.toggle('lefty', on); }
       if (k === 'lowfx') { ls.setItem('ss.lowfx', on ? '1' : '0'); FILL.you(); } });
     const bg = body.querySelector('[data-bag]'); if (bg) bg.onclick = () => openBag(ret || 'you');
+    // the assist level for the next round (a round keeps the level it started with); the first Daily plays at Beginner until the guided hole is done
+    const lv = body.querySelector('[data-level]'); if (lv) lv.onclick = () => UI.picker({ title: 'Assist', value: LV[ls.getItem('ss.level')] ? ls.getItem('ss.level') : 'intermediate',
+      onPick: v => { ls.setItem('ss.level', v); FILL.you(); }, items: Object.keys(LV).map(k => ({ id: k, title: LV[k].name, meta: LV_NOTE[k][1], desc: LV_NOTE[k][0] })) });
     body.querySelector('[data-tut]').onclick = () => { ls.removeItem('ss.tut'); UI.toast('The tutorial plays next round'); FILL.you(); }; },
   how() { const m = mount('howMount'); m.append(UI.appbar({ title: 'How to play', onBack: () => { ret = ret === 'you' ? null : ret; if (ret) goBack(); else show('you'); } }));
     const d = (p) => `<svg viewBox="0 0 96 64" fill="none" stroke="#F2EBE8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -128,8 +134,8 @@ function openBag(from) { ret = from; show('bag'); }
 // today's Daily Round. A challenge (SOCIAL.md) adds the sender's ghost: their real ball flights, from the challenge's stroke log
 // (api/_lib/social.js). A challenge from an earlier day is a practice round of that day; it never touches today's ranked go
 async function daily() { hide(); const ch = conn && conn.social ? conn.social.activeChallenge('swing') : null, past = ch && ch.day < MM.dateKey() ? ch.day : null;
-  let inputs = null; if (ch && !conn.noApi) { try { const v = await Promise.race([conn.social.challenge(ch.code), new Promise(r => setTimeout(r, 3000))]); inputs = v && v.target && v.target.ghost; } catch (e) { inputs = null; } }
-  round('daily', null, ch ? { key: past || G.key, mode: 'daily', name: ch.from, inputs } : null); }
+  let inputs = null, level; if (ch && !conn.noApi) { try { const v = await Promise.race([conn.social.challenge(ch.code), new Promise(r => setTimeout(r, 3000))]); inputs = v && v.target && v.target.ghost; level = v && v.target && v.target.ghostLevel; } catch (e) { inputs = null; } } // the ghost plays at the sender's level
+  round('daily', null, ch ? { key: past || G.key, mode: 'daily', name: ch.from, inputs, level } : null); }
 function round(md, holes, ch) { lastRound = [md, holes]; hide(); A.startRound(md, ch || null, holes); tut.start(md);
   if (TM) TM.playStart(md === 'course' ? 'free play' : md === 'practice' ? 'range' : md, { holes: holes ? holes.length : md === 'weekend' ? 9 : 3, challenge: !!ch,
     progress: () => ({ hole: G.hi + 1, strokes: (G.res || []).reduce((a, r) => a + r, 0) }) }); }

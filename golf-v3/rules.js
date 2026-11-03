@@ -2,7 +2,7 @@
 // Shared by the game, the solver, the tests and the server replay (api/_lib/replay/swing.js).
 (function (root) {
   const node = typeof module !== 'undefined' && module.exports, SIM = node ? require('./sim.js') : root.GolfSim, HO = node ? require('./holes.js') : root.GolfHoles, SW = node ? require('./swing.js') : root.GolfSwing;
-  const { msin, mcos, rad } = SIM.DM;
+  const { msin, mcos, rad, matan, PI } = SIM.DM;
   function hash(s) { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return h >>> 0; }
   function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   // the day's sky: the same tables and weights as golf/presets.js (A2), kept here as plain numbers so the server can run it
@@ -34,15 +34,48 @@
   const puttMax = d => Math.max(8, Math.min(32, d * 2 + 4));
   // the flagstick comes out for a putt from inside FLAG_OUT m; long putts and every other shot play with the pin in
   const FLAG_OUT = 7, flagOut = (d, club) => club === 'P' && d < FLAG_OUT;
-  // one stroke. st = { ball, strokes, done, picked }. e = { a (centidegrees), p 0..1000, sx, sy -10..10, club, ms }
-  function stroke(R, holeId, st, e) {
+  // the assist levels (docs/systems-design.md sections 1 and 5a, Nelson 2026-11-03). The stored ids match Smash and Sixes. aids = what the
+  // game shows (game.js): ring = the target ring and line, tick = the sweet-spot tick on the pullback, preview = the landing preview on the
+  // map, distance = the drag-distance ring and the putt's "plays X m", chip = the green-read chip by the cup. No level shows the wind or the
+  // break line. Beginner and Amateur also help the strike in the sim, so the round's level is part of the replay (R.level, from the record):
+  //   aim   a swipe that misses the target line by less than win degrees is drawn toward it by up to pull (less near the edge of the window)
+  //   putt  steady: the putting stroke's wobble and path are cut by this share (a steadier start line); pace: a putt within win of the pace
+  //         that rolls the putt's length plus 30 cm is drawn toward it by up to pull; line: a start line within lineWin degrees of the line
+  //         that finishes nearest the hole at that pace is drawn toward it by up to linePull. Help in the sim only: nothing draws the break
+  // A round with no level (every round before levels) has no help, so its replay is unchanged.
+  const LEVELS = {
+    beginner:     { name: 'Beginner', aids: { ring: 1, tick: 1, preview: 1, distance: 1, chip: 1 }, aim: { win: 8, pull: .6 }, putt: { steady: .6, win: .4, pull: .5, lineWin: 3, linePull: .35 } },
+    intermediate: { name: 'Amateur',  aids: { ring: 1, distance: 1, chip: 1 }, aim: { win: 5, pull: .35 }, putt: { steady: .35, win: .25, pull: .3, lineWin: 2, linePull: .2 } },
+    advanced:     { name: 'Pro',      aids: { ring: 1 } },
+    elite:        { name: 'Elite',    aids: {} } };
+  const LEVEL_IDS = Object.keys(LEVELS), levelOf = R => (R && LEVELS[R.level]) || null;
+  const atan2d = (y, x) => (x > 0 ? matan(y / x) : x < 0 ? matan(y / x) + (y >= 0 ? PI : -PI) : y > 0 ? PI / 2 : y < 0 ? -PI / 2 : 0) * 180 / PI; // the sim's own arctangent
+  // the help of a level for one stroke: the stroke as the sim takes it (the log keeps what the player did)
+  function assisted(L, H, b, club, e, d, lie) {
+    if (!L || !e.c) return e;
+    if (club !== 'P' && L.aim && e.tx != null) { const tb = atan2d(e.tx / 10 - b[0], e.ty / 10 - b[1]), a = e.a / 100, off = ((a - tb) % 360 + 540) % 360 - 180, m = off < 0 ? -off : off;
+      if (m < L.aim.win) return { ...e, a: Math.round(((a - off * L.aim.pull * (1 - m / L.aim.win)) % 360 + 360) % 360 * 100) }; return e; }
+    if (club === 'P' && L.putt) { const P = L.putt, x = { ...e, path: Math.round((e.path || 0) * (1 - P.steady)), wob: Math.round((e.wob || 0) * (1 - P.steady)) }, pm = puttMax(d), want = d + .3, nP = flagOut(d, 'P');
+      const roll = (a, p) => SIM.shoot(H, b, a, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie, calm: true, noPin: nP }), far = (q, c) => Math.sqrt((q[0] - c[0]) * (q[0] - c[0]) + (q[1] - c[1]) * (q[1] - c[1]));
+      const a = e.a / 100; let lo = .02, hi = 1; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (far(roll(a, m).end, b) < want) lo = m; else hi = m; }
+      const ref = (lo + hi) / 2, p = e.p / 1000, dr = p / ref - 1, m = dr < 0 ? -dr : dr;
+      if (m < P.win) x.p = Math.round((p + (ref - p) * P.pull * (1 - m / P.win)) * 1000);
+      // the line that finishes nearest the hole at the reference pace, searched within lineWin of the struck line (a holed putt scores 0)
+      const miss = t => { const r = roll(t, ref); return r.holed ? 0 : far(r.end, H.cup); }; let best = a, bv = miss(a);
+      for (let s = P.lineWin / 4, it = 0; it < 3; it++, s /= 2) { const c = best; for (const t of [c - 2 * s, c - s, c + s, c + 2 * s]) { const off = t - a; if (off < -P.lineWin || off > P.lineWin) continue; const v = miss(t); if (v < bv) { bv = v; best = t; } } }
+      const off = best - a, mo = off < 0 ? -off : off; if (mo > 0) x.a = Math.round(((a + off * P.linePull * (1 - mo / (P.lineWin * 1.25))) % 360 + 360) % 360 * 100);
+      return x; }
+    return e; }
+  // one stroke. st = { ball, strokes, done, picked }. e = { a (centidegrees), p 0..1000, sx, sy -10..10, club, ms }. R.level = the round's assist level
+  function stroke(R, holeId, st, e0) {
     const H = HO.hole(holeId), lie = H.surf(st.ball[0], st.ball[1]), d = Math.hypot(H.cup[0] - st.ball[0], H.cup[1] - st.ball[1]);
-    let club = e.club; if (!SIM.CLUBS.some(c => c.id === club) || !SIM.allowed(club, lie)) club = SIM.suggest(d, lie);
-    const w = windFor(R, holeId, st.strokes); let res, sk = null;
+    let club = e0.club; if (!SIM.CLUBS.some(c => c.id === club) || !SIM.allowed(club, lie)) club = SIM.suggest(d, lie);
+    const w = windFor(R, holeId, st.strokes), e = assisted(levelOf(R), H, st.ball, club, e0, d, lie); let res, sk = null;
     if (e.c) { sk = SW.resolve({ ...e, c: club === 'P' ? 'push' : e.c }, slopeAt(H, st.ball, e.a / 100)); // new controls: gesture integers + the lie -> the strike
       res = SIM.shoot(H, st.ball, e.a / 100, club, sk.p, club === 'P' ? 0 : sk.sx, club === 'P' ? 0 : sk.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, acc: sk.acc, strike: sk, noPin: flagOut(d, club), set: e.set }); res.swing = sk; }
     else res = SIM.shoot(H, st.ball, e.a / 100, club, e.p / 1000, e.sx, e.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, noPin: flagOut(d, club), set: e.set });
     // landing target precision (decimetres in the log): the first bounce, or where it stopped / went in
+    if (e !== e0) res.assist = { a: e.a, p: e.p }; // what the level changed (game.js may show it)
     if (e.tx != null && club !== 'P' && !res.ob) { const L0 = res.landings[0] || res.drop || res.end; res.miss = Math.round(Math.hypot(L0[0] - e.tx / 10, L0[1] - e.ty / 10) * 10) / 10; }
     if (e.tx != null && club !== 'P' && res.ob) res.miss = 99;
     const n = { ball: st.ball, strokes: st.strokes + 1, putts: st.putts + (club === 'P' ? 1 : 0), done: false, picked: false, last: res };
@@ -54,20 +87,20 @@
     return { up: g[0] * f[0] + g[1] * f[1], side: g[0] * f[1] - g[1] * f[0] }; }
   const start = holeId => ({ ball: HO.hole(holeId).tee.slice(), strokes: 0, putts: 0, done: false });
   // the scorecard from a log: entries { hole: 1-based index in the round, a, p, sx, sy, club, ms }
-  function recordFrom(R, inputs) {
+  function recordFrom(R, inputs) { // R.level: the round's assist level (the help in the sim)
     const strokes = [], putts = [], picked = [], miss = []; let i = 0, abandoned = false;
     R.holes.forEach((id, k) => { let st = start(id); const M = []; while (!st.done && i < inputs.length && inputs[i].hole === k + 1) { st = stroke(R, id, st, inputs[i++]); if (st.last.miss != null) M.push(st.last.miss); } miss.push(M);
       if (!st.done) abandoned = true; strokes.push(st.strokes); putts.push(st.putts); picked.push(!!st.picked); });
     const par = R.holes.reduce((a, id) => a + HO.hole(id).par, 0), total = strokes.reduce((a, b) => a + b, 0);
     const all = miss.flat(), precision = all.length ? { shots: all.length, avg: Math.round(all.reduce((a, b) => a + b, 0) / all.length * 10) / 10, best: Math.min(...all) } : null;
-    return { holes: R.holes, strokes, putts, picked, total, toPar: total - par, abandoned: abandoned || i < inputs.length, miss, precision }; }
+    return { holes: R.holes, strokes, putts, picked, total, toPar: total - par, abandoned: abandoned || i < inputs.length, miss, precision, level: levelOf(R) ? R.level : undefined }; }
   // a challenge link: the round key, mode, name and the stroke log, packed small
-  function pack(o) { const s = JSON.stringify([o.key, o.mode, o.name || '', o.inputs.map(e => e.c ? [e.hole, e.a, e.p, e.sx, e.sy, e.club, e.ms, SW.KINDS.indexOf(e.c), e.path, e.wob, e.tx == null ? null : e.tx, e.ty == null ? null : e.ty].concat(e.set && e.set !== 'starter' ? [e.set] : []) : [e.hole, e.a, e.p, e.sx, e.sy, e.club, e.ms])]);
+  function pack(o) { const s = JSON.stringify([o.key, o.mode, o.name || '', o.inputs.map(e => e.c ? [e.hole, e.a, e.p, e.sx, e.sy, e.club, e.ms, SW.KINDS.indexOf(e.c), e.path, e.wob, e.tx == null ? null : e.tx, e.ty == null ? null : e.ty].concat(e.set && e.set !== 'starter' ? [e.set] : []) : [e.hole, e.a, e.p, e.sx, e.sy, e.club, e.ms])].concat(LEVELS[o.level] ? [o.level] : [])); // the level last, so a link from before levels unpacks as before
     return (typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(s))) : Buffer.from(s).toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unpack(t) { try { const b = t.replace(/-/g, '+').replace(/_/g, '/'), s = typeof atob === 'function' ? decodeURIComponent(escape(atob(b))) : Buffer.from(b, 'base64').toString();
-    const [key, mode, name, L] = JSON.parse(s); return { key, mode, name, inputs: L.map(([hole, a, p, sx, sy, club, ms, c, path, wob, tx, ty, set], i) => { const e = { tick: i, hole, type: 'stroke', a, p, sx, sy, club, ms };
+    const [key, mode, name, L, level] = JSON.parse(s); return { key, mode, name, level: LEVELS[level] ? level : undefined, inputs: L.map(([hole, a, p, sx, sy, club, ms, c, path, wob, tx, ty, set], i) => { const e = { tick: i, hole, type: 'stroke', a, p, sx, sy, club, ms };
       if (c != null) { e.c = SW.KINDS[c]; e.path = path; e.wob = wob; if (tx != null) { e.tx = tx; e.ty = ty; } if (set) e.set = set; } return e; }) }; } catch (e) { return null; } }
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const API = { hash, rng, skyFor, round, windFor, stroke, slopeAt, start, recordFrom, puttMax, flagOut, FLAG_OUT, pack, unpack, dayKey };
+  const API = { LEVELS, LEVEL_IDS, levelOf, assisted, hash, rng, skyFor, round, windFor, stroke, slopeAt, start, recordFrom, puttMax, flagOut, FLAG_OUT, pack, unpack, dayKey };
   if (node) module.exports = API; else root.GolfRules = API;
 })(typeof window !== 'undefined' ? window : globalThis);

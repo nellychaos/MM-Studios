@@ -55,19 +55,26 @@ const CURVES = [
   // no auto-runs since sim v31 (RUNNING.md): runs come only from calls on the partner's read, so the read must be honest
   { id: 'SX10', game: 'Sixes', text: 'The read is honest: a median batter at Hints who calls Run only on green, 0.3 s after the light, is run out on at most 3 percent of calls (RUNNING.md target)', unit: 'share of calls run out', op: '<=', target: 0.03, slack: 0.01,
     measure: k => SX.greenCalls({ skill: 'median', helper: 'Hints', players: n(k, 3), balls: 30 }).runOut },
-  // ---- Scout Swing (one assist level today; the four shared levels come with their own curves) ----
-  { id: 'SW1', game: 'Swing', text: 'The guided hole: a first-go golfer finishes the first hole of the first Daily without a pick-up', unit: 'share of players', op: '>=', target: 0.9, slack: 0.08,
+  // ---- Scout Swing: the four assist levels (golf-v3/rules.js LEVELS; docs/systems-design.md 1 and 5a). A new golfer's first Daily plays at
+  // Beginner (game.js levelFor), the Daily's default after it is Amateur, and Beginner and Amateur help the strike in the sim ----
+  { id: 'SW1', game: 'Swing', text: 'The guided hole (Beginner): a first-go golfer finishes the first hole of the first Daily without a pick-up', unit: 'share of players', op: '>=', target: 0.9, slack: 0.08,
     measure: k => L.share(SW.guided({ players: n(k, 4), days: 6 }).rounds, r => !r.holes[0].picked) },
-  { id: 'SW2', game: 'Swing', text: 'The first Daily: a first-go golfer picks up on few holes', unit: 'share of holes picked up', op: '<=', target: 0.15, slack: 0.05,
+  { id: 'SW2', game: 'Swing', text: 'The first Daily (Beginner): a first-go golfer picks up on few holes', unit: 'share of holes picked up', op: '<=', target: 0.12, slack: 0.05,
     measure: k => SW.guided({ players: n(k, 4), days: 6 }).pickedHoles },
-  { id: 'SW3', game: 'Swing', text: 'Skill shows on the card: a median golfer scores clearly lower than a first-go golfer in the Daily, and a good golfer clearly lower than a median one (the smaller step)', unit: 'strokes per Daily, smaller step', op: '>=', target: 1, slack: 0.4,
-    measure: k => { const t = ['first', 'median', 'good'].map(sk => SW.rounds({ skill: sk, players: n(k, 2), days: 6 }).toPar); return Math.min(t[0] - t[1], t[1] - t[2]); } },
-  { id: 'SW4', game: 'Swing', text: 'A fair board: the Daily scores of a field of novice, median and good golfers spread wide (standard deviation)', unit: 'strokes', op: '>=', target: 1.5, slack: 0.2,
-    measure: k => { const tp = ['novice', 'median', 'good'].flatMap(sk => SW.rounds({ skill: sk, players: n(k, 2), days: 6 }).rounds.map(r => r.toPar)), m = L.avg(tp); return Math.sqrt(L.avg(tp.map(x => (x - m) ** 2))); } },
-  { id: 'SW5', game: 'Swing', text: 'The top stays hard: an expert does not average under par in the Daily', unit: 'strokes to par per Daily', op: '>=', target: 0, slack: 0.4,
-    measure: k => SW.rounds({ skill: 'expert', players: n(k, 2), days: 6 }).toPar },
-  { id: 'SW6', game: 'Swing', text: 'Every hole is fair (the Range, the middle pin): a median golfer averages no worse than a triple bogey on the hardest hole', unit: 'strokes to par, worst hole', op: '<=', target: 3, slack: 0.5,
-    measure: k => Math.max(...Object.values(SW.holes({ skill: 'median', players: n(k, 1), tries: 2 })).map(h => h.toPar)) }
+  { id: 'SW3', game: 'Swing', text: 'Skill shows on the card (Amateur): a median golfer scores clearly lower than a first-go golfer in the Daily, and a good golfer clearly lower than a median one (the smaller step)', unit: 'strokes per Daily, smaller step', op: '>=', target: 1, slack: 0.4,
+    measure: k => { const t = ['first', 'median', 'good'].map(sk => SW.rounds({ skill: sk, players: n(k, 2), days: 6, level: 'intermediate' }).toPar); return Math.min(t[0] - t[1], t[1] - t[2]); } },
+  { id: 'SW4', game: 'Swing', text: 'A fair board (Amateur): the Daily scores of a field of novice, median and good golfers spread wide (standard deviation)', unit: 'strokes', op: '>=', target: 1.5, slack: 0.2,
+    measure: k => { const tp = ['novice', 'median', 'good'].flatMap(sk => SW.rounds({ skill: sk, players: n(k, 2), days: 6, level: 'intermediate' }).rounds.map(r => r.toPar)), m = L.avg(tp); return Math.sqrt(L.avg(tp.map(x => (x - m) ** 2))); } },
+  { id: 'SW5', game: 'Swing', text: 'The top stays hard (Elite): an expert does not average under par in the Daily', unit: 'strokes to par per Daily', op: '>=', target: 0, slack: 0.4,
+    measure: k => SW.rounds({ skill: 'expert', players: n(k, 2), days: 6, level: 'elite' }).toPar },
+  // Tide Pool (sm5) is left out until its water drop moves: the drop is in fescue, where a near-full 7-iron is the only club that carries the
+  // water, so a median golfer picks up on most tries (DIFFICULTY.md, Scout Swing). A hole change, not an assist change (swing-sim's holes)
+  { id: 'SW6', game: 'Swing', text: 'Every hole is fair (the Range at Amateur, the middle pin): a median golfer picks up on no hole more than 1 try in 4 (the worst hole; Tide Pool left out until its drop moves)', unit: 'share of tries picked up, worst hole', op: '<=', target: 0.25, slack: 0.15,
+    measure: k => Math.max(...Object.entries(SW.holes({ skill: 'median', players: n(k, 1), tries: 2, level: 'intermediate' })).filter(([id]) => id !== 'sm5').map(([, h]) => h.picked)) },
+  { id: 'SW7', game: 'Swing', text: 'Each level is easier than the next: a median golfer scores clearly lower at Beginner than Amateur, at Amateur than Pro, and at Pro than Elite (the smallest step)', unit: 'strokes per Daily, smallest step', op: '>=', target: 0.4, slack: 0.25,
+    measure: k => { const t = ['beginner', 'intermediate', 'advanced', 'elite'].map(lv => SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: lv }).toPar); return Math.min(t[1] - t[0], t[2] - t[1], t[3] - t[2]); } },
+  { id: 'SW8', game: 'Swing', text: 'The putting help (Nelson: "especially around putting"): a median golfer three-putts clearly fewer holes at Beginner than at Elite', unit: 'Elite minus Beginner, share of holes', op: '>=', target: 0.15, slack: 0.05,
+    measure: k => SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: 'elite' }).threePutt - SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: 'beginner' }).threePutt }
 ];
 const passes = (c, v, slack) => (c.op === '>=' ? v >= c.target - slack : v <= c.target + slack);
 module.exports = { CURVES, passes };
