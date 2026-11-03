@@ -130,8 +130,8 @@ module.exports = function social(x) {
     const g = Games.get(c.game), no = Core.daily(c.game).pick(c.dkey).no;
     let standingLine = `A practice round of No. ${no}`; // a round has no place on the board
     if (!c.practice) {
-      const st = await standing({ id: c.aid, game: c.game, day: c.dkey, division: c.division, rank_key: c.rank_key, status: c.status, player_id: c.apid }), best = c.status === 'verified' ? Core.clubs.best(st) : null;
-      standingLine = [st.total > 1 ? `Beat ${st.percentile}% of today's players` : '', best ? Core.clubs.line(best) : ''].filter(Boolean).join(' · ');
+      const st = await standing({ id: c.aid, game: c.game, day: c.dkey, division: c.division, rank_key: c.rank_key, status: c.status, player_id: c.apid });
+      standingLine = st.total > 1 ? `Beat ${st.percentile}% of today's players` : ''; // (no club line since 2026-11-03)
     }
     return { kicker: `${g.name} #${Core.daily(g.id).pick(c.dkey).no} · Daily ${g.mode}`, headline: g.headline ? g.headline(c.record) : c.summary,
       subline: [g.subline ? g.subline(c.record) : '', g.context(c.record)].filter(Boolean).join(' · '), moment: Core.challenge.moment(c.game, c.record), standing: standingLine,
@@ -144,8 +144,8 @@ module.exports = function social(x) {
   // the page a shared link opens: the preview tags for Reddit, X and chat apps, then on to the game with the challenge
   async function sharePage(req, cd, query) {
     let c; try { c = await find(cd); } catch (e) { return raw('text/html; charset=utf-8', `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MM Studios</title><p style="font:16px system-ui;padding:24px">That challenge link does not work. <a href="/">Play today's dailies</a>.</p>`, 'no-store', 404); }
-    // the friend code and the club in the shared link go on to the game with the challenge (CLUBS.md)
-    const pass = [['f', /^[A-Za-z0-9]{8}$/], ['club', /^(r-[a-z0-9_]{3,21}|[A-Za-z0-9]{6})$/]].filter(([k, re]) => query && re.test(String(query[k] || ''))).map(([k]) => `&${k}=${encodeURIComponent(query[k])}`).join('');
+    // the friend code in the shared link goes on to the game with the challenge (no club since 2026-11-03)
+    const pass = [['f', /^[A-Za-z0-9]{8}$/]].filter(([k, re]) => query && re.test(String(query[k] || ''))).map(([k]) => `&${k}=${encodeURIComponent(query[k])}`).join('');
     const g = Games.get(c.game), host = origin(req), m = await cardModel(c, host), to = `${g.path}?challenge=${c.code}${pass}`;
     const title = `Can you beat ${m.name}? ${g.name} #${Core.daily(g.id).pick(c.dkey).no}`, desc = `${c.summary}${m.moment ? ', ' + m.moment.charAt(0).toLowerCase() + m.moment.slice(1) : ''}. ${g.tagline}. Free in your browser.`;
     const img = `${host}/api/v1/cards/${c.code}.png`;

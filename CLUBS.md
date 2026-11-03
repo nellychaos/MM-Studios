@@ -1,5 +1,7 @@
 # Club boards: a daily top ten for each community
 
+> **Off the menus since 2026-11-03 (Nelson).** The community clubs and the group clubs are gone from Boards, You, the result card, the share text and the share link, in all three games and the hub. A `?club=` link does nothing (the address is still cleaned). Rivals and the automatic rival league replace them as the social layer (`SOCIAL.md`, "Rivals"). The club code, the API routes and the tables stay, unused, for later. "Clubs" in Swing now means golf clubs as equipment. `tools/clubs_ui.test.mjs` locks this.
+
 Design, 2026-10-25. Branch `clubs`. Asked by Nelson: "Can we create leaderboards for each subreddit a user is subscribed to? Ie. the top ten in r/cricket".
 
 ## The short version

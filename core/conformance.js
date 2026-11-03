@@ -246,7 +246,7 @@ if (Smash) {
     ok(C.best({ clubs: [{ slug: 'r-tennis', rank: 2, total: 9 }, { slug: 'r-10s', rank: 2, total: 30 }] }).slug === 'r-10s' && C.best({}) === null && C.line(null) === '', 'a tie goes to the bigger club; no clubs, no line');
     const six = { key: '2026-10-25', no: 5, runs: 23, wkts: 1, balls: 12, venueLabel: 'Lords', log: [4, 6, 0, 1, 'W', 6, 0, 2, 0, 4, 0, 0] };
     const t = M.share.forGame('sixes', six, { result: res, url: 'https://mmstudios.games/sixes/?club=r-cricket' }).split('\n');
-    ok(t.length === 6 && t[2] === '23 for 1 off 12 balls · beat 80%' && t[3] === '3rd in r/Cricket today' && t[5].endsWith('?club=r-cricket'), 'a verified result that ranks in a club adds the line after the result:\n' + t.join('\n'));
+    ok(t.length === 5 && t[2] === '23 for 1 off 12 balls \u00B7 beat 80%' && !t.some(l => / in r\//.test(l)), 'the share text has no club line (the clubs left the menus on 2026-11-03):\n' + t.join('\n'));
     ok(!M.share.forGame('sixes', six, { result: Object.assign({}, res, { status: 'submitted' }) }).includes(' today'), 'an unverified result never has the club line');
     const conn = M.connect({ base: false, backend: mem() });
     ok(conn.social.link('https://mmstudios.games/sixes/', { club: 'r-cricket' }) === 'https://mmstudios.games/sixes/?club=r-cricket' && conn.social.myClubs().length === 0, 'a share link carries the club; a device with no API has no clubs'); }

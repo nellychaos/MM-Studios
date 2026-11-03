@@ -145,7 +145,7 @@ try {
     check(`${tag}: Boards has the core scopes and the Week league chips`, (await P.ev(`[...document.querySelectorAll('#boardMount [data-scope]')].map(b => b.dataset.scope).join(',')`)).includes('week'));
     check(`${tag}: the board does not scroll sideways`, !(await sideways(P)), await sideways(P)); await shot(P, 'swing-phone-boards');
     await gap(); await P.tap('#fam .mms-tabbar [data-tab="you"]'); await P.until(`document.querySelector('#youMount [data-core="settings"] [data-go="leagues"]')`, 10000, 'Leagues row');
-    check(`${tag}: You has the core settings with Clubs, Leagues, Send feedback and Privacy, and the bag`, await P.ev(`['clubs', 'leagues', 'feedback', 'privacy'].every(k => document.querySelector('#youMount [data-go="' + k + '"]')) && !!document.querySelector('#youMount [data-bag]')`));
+    check(`${tag}: You has the core settings with Leagues, Rivals, Send feedback and Privacy, and the bag (no Clubs since 2026-11-03)`, await P.ev(`['leagues', 'rivals', 'feedback', 'privacy'].every(k => document.querySelector('#youMount [data-go="' + k + '"]')) && !document.querySelector('#youMount [data-go="clubs"]') && !!document.querySelector('#youMount [data-bag]')`));
     await shot(P, 'swing-phone-you');
     check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
     await P.close(); }

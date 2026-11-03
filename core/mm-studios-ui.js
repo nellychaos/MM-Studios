@@ -136,15 +136,13 @@
   // the game calls this once at load: it acts on ?f= and ?club= and tells the player what happened. Returns what acceptLinks did
   async function acceptLinks(conn, o) {
     o = o || {}; let got = {}; try { got = await conn.social.acceptLinks(); } catch (e) { return got; }
-    if (got.openClub) toast(`You joined ${got.openClub.name}. Its board is in Boards.`, 4000);
-    else if (got.openClubFull) clubSwap(conn, got.openClubFull, { onChange: o.onChange });
-    else if (got.club) toast('You joined ' + got.club.name);
-    else if (got.friend) toast(`You and ${got.friend.name} are now friends`);
+    // (club links do nothing since 2026-11-03: the clubs are off the menus, CLUBS.md)
+    if (got.friend) toast(`You and ${got.friend.name} are now friends`);
     if (got.challenge) challengeSheet(conn, got.challenge, { onPlay: o.onChallenge, onBoard: o.onBoard });
     else if (got.challengeError) toast(got.challengeError, 4000);
     if (got.league) toast(`You joined ${got.league.name}. Its board is in Boards, Week.`, 4000);
     else if (got.leagueError) toast(got.leagueError, 4000);
-    if ((got.openClub || got.club || got.league || got.challenge) && o.onChange) o.onChange();
+    if ((got.league || got.challenge) && o.onChange) o.onChange();
     return got;
   }
 
@@ -405,15 +403,13 @@
     const col = card.el, panel = card.panel;
     if (o.panel) o.panel(panel, rec); else panel.append(el(`<div style="display:flex;flex-direction:column;gap:8px"><p class="mms-p">${esc([sub, g.context(rec)].filter(Boolean).join(DOT))}</p><p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p></div>`));
     card.extra.hidden = false; card.extra.style.display = 'contents';
-    card.extra.innerHTML = '<div data-pl></div><p class="mms-pline__text mms-res__club" data-club hidden></p><p class="mms-pline__text mms-res__club" data-rivals hidden></p><div class="mms-vs" data-vs hidden></div>';
+    card.extra.innerHTML = '<div data-pl></div><p class="mms-pline__text mms-res__club" data-rivals hidden></p><div class="mms-vs" data-vs hidden></div>';
     const pl = pline(o.practice ? { status: 'practice' } : undefined, conn); col.querySelector('[data-pl]').append(pl);
     if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice. The board keeps your ranked go.';
     const today = M.dateKey(), left = card.left, right = card.right;
     left.textContent = `Day streak ${store ? store.streak(today) : 0}${DOT}MM Studios ${M.studioStreak(conn ? conn.backend : M.browserBackend(), today)}`;
     if (o.metaRight) right.textContent = o.metaRight;
-    // the club line: the best open-club rank of a verified result ("3rd in r/Cricket today", CLUBS.md)
-    const clubLine = r => { const c = r && r.status === 'verified' ? M.clubs.best(r) : null, n = col.querySelector('[data-club]'); n.hidden = !c; if (c) n.innerHTML = `${icon('flag')}<span><b>${esc(M.clubs.line(c))}</b>${DOT}${esc(plural(c.total, 'player'))}</span>`; };
-    if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); clubLine(r); if (r && r.division && r.counted !== false) right.textContent = `${r.division[0].toUpperCase() + r.division.slice(1)} board`; }); else if (!o.practice) pl.set(null);
+    if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); if (r && r.division && r.counted !== false) right.textContent = `${r.division[0].toUpperCase() + r.division.slice(1)} board`; }); else if (!o.practice) pl.set(null);
     // a challenge this player took for this day: the head-to-head, once the server has the go (SOCIAL.md)
     const ch = conn && conn.social && conn.social.activeChallenge(g.id), vsNode = col.querySelector('[data-vs]');
     if (ch && ch.day === key && !conn.noApi) (o.practice && store && store.challengeResult ? store.challengeResult(key) : store && store.result ? store.result(key).then(() => conn.social.challenge(ch.code)) : Promise.resolve(null))
@@ -494,7 +490,7 @@
     const col = el(`<div class="mms-col" data-core="settings" style="width:100%">${sect('Play', o.play)}${sect('Sound', o.sound)}
       ${A ? sect('Access', [acc('motion', 'Reduce motion', 'motion', A.reduceMotion), acc('text', 'Larger text', 'text', A.largeText), acc('contrast', 'High-contrast HUD', 'contrast', A.highContrast)]) : ''}
       ${sect('More', [{ icon: 'help', title: WORDS.howto, attrs: 'data-go="howto"' }, o.lab ? { icon: 'lab', title: o.lab.title, attrs: 'data-go="lab"' } : null,
-        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? clubsRow(conn, 'data-go="clubs"') : null, api ? leaguesRow(conn, 'data-go="leagues"') : null, api ? rivalsRow(conn, 'data-go="rivals"') : null,
+        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? leaguesRow(conn, 'data-go="leagues"') : null, api ? rivalsRow(conn, 'data-go="rivals"') : null,
         { icon: 'report', title: WORDS.feedback, attrs: 'data-go="feedback"' }, { icon: 'flag', title: 'Privacy', attrs: 'data-go="privacy"' }])}
       ${foot(o.foot || [])}</div>`);
     mount.innerHTML = ''; mount.append(col);
@@ -506,7 +502,6 @@
       if (g === 'howto' && o.onHowto) o.onHowto();
       else if (g === 'lab' && o.lab) o.lab.onClick();
       else if (g === 'me') account(conn, { onChange: o.onChange });
-      else if (g === 'clubs') clubPicker(conn, { sport: o.sport, onClose: o.onChange }); // the open clubs (CLUBS.md)
       else if (g === 'leagues') leagueSheet(conn, { url: o.leagueUrl, onClose: o.onChange }); // friend leagues (SOCIAL.md)
       else if (g === 'rivals') rivalsSheet(conn, { onClose: o.onChange }); // rivals (SOCIAL.md)
       else if (g === 'feedback') {
@@ -537,7 +532,8 @@
       const g = st.scope === 'week' ? null : G.get(st.game), player = conn.identity.player();
       let html = '';
       if (games.length > 1 && st.scope !== 'week') html += tabs(games.map(id => [id, G.get(id).name]), st.game, 'game', true);
-      html += tabs([['today', 'Today'], ['club', 'Clubs'], ['friends', 'Friends'], ['week', 'Week']], st.scope, 'scope');
+      // no Clubs tab since 2026-11-03 (Nelson): rivals and the rival league are the social layer; the club code stays for later (CLUBS.md)
+      html += tabs([['today', 'Today'], ['friends', 'Friends'], ['week', 'Week']], st.scope, 'scope');
       if (st.scope === 'week' && games.length > 1) html += tabs([['all', 'All games']].concat(games.map(id => [id, G.get(id).name])), st.weekGame, 'wgame', true);
       if (st.scope === 'week' && !conn.noApi) {
         if (!leaguesSynced) { leaguesSynced = true; try { await conn.social.leagues(); } catch (e) { /* the device copy */ } }
@@ -555,7 +551,7 @@
         if (all.length) html += `<div class="mms-row">${all.map(c => `<button class="mms-chip" aria-pressed="${c.id === st.club}" data-club="${esc(c.id)}" style="text-transform:none;letter-spacing:0;font-size:13px;${c.id === st.club ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${esc(c.name)}</button>`).join('')}<button class="mms-chip" data-pick style="text-transform:none;letter-spacing:0;font-size:13px">+ Join</button></div>`;
       }
       // "Your clubs" sits above the global list when the player has clubs (short, and theirs), and under it as a prompt when not
-      const yoursBox = st.scope === 'today' ? '<section class="mms-paper" data-yours hidden aria-label="Your clubs"></section>' : '', yoursFirst = conn.social.myClubs().length > 0;
+      const yoursBox = '', yoursFirst = false; // "Your clubs" left with the Clubs tab (2026-11-03)
       if (yoursFirst) html += yoursBox;
       html += '<section class="mms-paper" aria-live="polite"><div data-list><div class="mms-empty"><div class="mms-skel" style="width:70%"></div><div class="mms-skel" style="width:55%"></div><div class="mms-skel" style="width:62%"></div></div></div></section>';
       if (!yoursFirst) html += yoursBox;
@@ -652,7 +648,7 @@
     return { code: ch.code, page: new URL(ch.path, at.origin).href, blob };
   }
   // the link carries the club the result names, else the player's first club, so a friend joins the same board (CLUBS.md)
-  function shareClub(conn, result) { const best = result && result.status === 'verified' ? M.clubs.best(result) : null, club = best ? best.slug : conn ? conn.social.myClubs()[0] : null; return club ? { club } : undefined; }
+  function shareClub() { return undefined; } // no club in a shared link since 2026-11-03 (the clubs are off the menus)
   async function share(o) {
     const conn = o.conn, pre = o.prepared || null, club = shareClub(conn, o.result);
     const url = conn ? conn.social.link(pre ? pre.page : o.url || root.location.href.split('?')[0], club) : o.url;
@@ -687,8 +683,6 @@
       x.beginPath(); x.arc(80 + 920 * res.percentile / 100, 828, 22, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#0A0805'; x.lineWidth = 6; x.stroke();
       x.fillStyle = '#F2EBE8'; x.font = `600 44px ${UI}`; x.fillText(`Beat ${res.percentile}% of today's players`, 80, 920);
     }
-    const club = res && res.status === 'verified' ? M.clubs.best(res) : null;
-    if (club) { x.fillStyle = '#FF5408'; x.font = `600 44px ${UI}`; x.fillText(M.clubs.line(club), 80, 1000); }
     try { const scout = await loadImg(asset('scout-silhouette.svg')); const sh = 330, sw = sh * 0.441; x.drawImage(scout, W - sw - 80, H - sh - 90, sw, sh); } catch (e) { /* no Scout */ }
     x.fillStyle = '#877A78'; x.font = `600 30px ${UI}`; x.fillText(`Same ${g.same || (g.sport === 'tennis' ? 'opponent' : 'deliveries')} for everyone today. One ranked go.`, 80, H - 140); x.fillText('Published by MM Studios', 80, H - 92);
     return new Promise(ok => c.toBlob(ok, 'image/png'));

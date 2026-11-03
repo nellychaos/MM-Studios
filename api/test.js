@@ -102,7 +102,8 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   await E.social.joinClub(club.code.toLowerCase());
   const bClub = await A.social.board('smash', { scope: 'club', club: club.code }); ok(bClub.rows.map(r => r.name).join() === 'Ace_Rabbit,Leaver', 'the Club board shows its members');
   ok(await throwsWith(() => A.social.createClub('fuck this'), 400), 'club names go through the word check');
-  const viaLink = await C.social.acceptLinks({ href: 'https://x.test/?club=' + club.code }, hist); ok(viaLink.club && viaLink.club.members === 3, 'a club link joins the club');
+  const viaLink = await C.social.acceptLinks({ href: 'https://x.test/?club=' + club.code }, hist); ok(!viaLink.club && hist.url === '/', 'a group club link does nothing since 2026-11-03 (the clubs are off the menus), and the address is cleaned');
+  await C.social.joinClub(club.code); // the API still works, for later
 
   // ---- Sixes uses the same platform ----
   const XA = M.serverStore({ game: 'sixes', conn: A }); await XA.start(T); await back(pA.id, 3);
@@ -175,15 +176,9 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
 
     // club links
     const hist = { replaceState(a, b, u) { hist.url = u; } };
+    // club links do nothing since 2026-11-03 (Nelson: the clubs are off the menus; rivals replace them). The address is still cleaned
     const N = device(); const gotL = await N.social.acceptLinks({ href: 'https://mmstudios.games/sixes/?club=r-cricket' }, hist);
-    const via = await db.one('select via from club_picks where player_id = $1', [N.identity.player().id]);
-    ok(gotL.openClub && gotL.openClub.name === 'r/Cricket' && via.via === 'link' && hist.url === '/sixes/', 'a club link makes a new player, joins r/Cricket (via link) and cleans the address');
-    const gotFull = await P1.social.acceptLinks({ href: 'https://mmstudios.games/sixes/?club=r-10s' }, hist); // the third club
-    const gotFull2 = await P1.social.acceptLinks({ href: 'https://mmstudios.games/sixes/?club=r-ipl' }, hist);
-    ok(gotFull.openClub && gotFull2.openClubFull && gotFull2.openClubFull.slug === 'r-ipl' && !gotFull2.clubError && P1.social.myClubs().join() === 'r-cricket,r-tennis,r-10s', 'a club link with 3 clubs already offers a swap and changes nothing');
-    await P1.social.leaveOpen('r-10s');
-    const junk = await N.social.acceptLinks({ href: 'https://mmstudios.games/sixes/?club=r-notonlist' }, hist);
-    ok(!junk.openClub && !junk.club && !junk.clubError && hist.url === '/sixes/', 'a club link that is not on the list does nothing');
+    ok(!gotL.openClub && !gotL.club && !N.identity.player() && hist.url === '/sixes/', 'a club link makes no player and joins nothing, and the address is cleaned');
 
     // the club board: verified results only, the top ten, your row, the counts
     const div = 'pro', mk = async (h, rk, status, o) => { const d = device(); await d.identity.ensure(); await d.identity.setHandle(h); await d.social.joinOpen((o && o.club) || 'r-tennis');
@@ -211,8 +206,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
     ok(rw.status === 'verified' && tennis && tennis.rank === above + 1 && tennis.total >= 1 && ten && ten.rank === 1 && ten.total === 1, `the verified answer has the club ranks: r/tennis ${tennis && tennis.rank} of ${tennis && tennis.total}, r/10s ${ten && ten.rank} of ${ten && ten.total}`);
     const txt = M.share.forGame('smash', honest.rec, { result: rw, url: W.social.link('https://mmstudios.games/smash/', { club: 'r-tennis' }) });
     const best = M.clubs.best(rw);
-    ok(best ? txt.split('\n')[3] === M.clubs.line(best) && /in r\/tennis today$/.test(txt.split('\n')[3]) : !/ today$/m.test(txt), 'the share text has the club line when it ranks in a club of 2 or more:\n' + txt);
-    ok(/[?&]club=r-tennis(&|$)/.test(txt.split('\n').pop()), 'the share link carries the club');
+    ok(!/ in r\//.test(txt) && txt.split('\n').length === 5, 'the share text has no club line since 2026-11-03, even when the result ranks in a club:\n' + txt);
     const SU = M.serverStore({ game: 'smash', conn: P1 }); await SU.start(T); await back(P1.identity.player().id, 3); await SU.save(rec(7, 2)); const ru = await SU.result(T);
     ok(ru.status === 'submitted' && ru.clubs.length === 0 && !/ today$/m.test(M.share.forGame('smash', rec(7, 2), { result: ru })), 'an unverified result has no club ranks and no club line');
     ok((await W.social.me()).openClubs.join() === 'r-tennis,r-10s', 'the overview lists the open clubs');

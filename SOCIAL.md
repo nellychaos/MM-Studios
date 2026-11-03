@@ -13,7 +13,7 @@ Design and build, 2026-10-27 to 2026-10-29. Branch `social`. Item 9 of Nelson's 
 
 | Step | What happens |
 |---|---|
-| The sender taps Share on a ranked result | The result screen has already made the challenge (`POST /challenges`) and fetched its card, because a phone shares only straight from the tap. The share text is the same as before; its link is now `/c/<code>`, with the friend code and the club (`?f=`, `?club=`), which the page passes on to the game |
+| The sender taps Share on a ranked result | The result screen has already made the challenge (`POST /challenges`) and fetched its card, because a phone shares only straight from the tap. The share text is the same as before; its link is now `/c/<code>`, with the friend code (`?f=`), which the page passes on to the game (the club left the link on 2026-11-03) |
 | A robot reads the link (Reddit, X, WhatsApp) | `GET /c/<code>` answers with `og:*` and `twitter:card summary_large_image` tags; the image is `/api/v1/cards/<code>.png` (cached for an hour) |
 | A person opens the link | The same page sends them on to `/smash/?challenge=<code>` (or `/sixes/`) |
 | The game loads | `UI.acceptLinks` takes the challenge (`POST /challenges/<code>/take`) and opens its sheet: "Beat Ace_Rabbit", the target, the key moment, and one action: "Take it on" (today), "Play the round" (an earlier day), or the head-to-head (already played that day) |
@@ -86,7 +86,11 @@ Nelson's answers 7 and 10 (`docs/systems-design.md` 3.2 and 5a). Built on the li
 
 - **The week** (Monday to Sunday, UTC): in each game a player's best 5 Dailies of 7 count, each worth the % of that day's board they beat. Up to 500 per game; MM Studios overall adds the games (up to 1,500 with three games).
 - **The month**: the weeks whose Monday falls in the month (4 or 5). In each game a player's best 3 weeks count: up to 1,500 per game. `GET /month?month=YYYY-MM`.
-- Both work for Everyone, the rival league, friend leagues, friends and clubs. In the UI: Boards, Week, with "This week" and "This month".
+- Both work for Everyone, the rival league, friend leagues and friends (and, in the API, the clubs, which are off the menus). In the UI: Boards, Week, with "This week" and "This month".
+
+### Clubs off the menus (2026-11-03)
+
+Nelson's answer: the community clubs leave the menus and the share text in all three games; rivals and the rival league replace them. No Clubs tab, no Clubs row in You, no club line on the result card, the share text or the card, no club in a shared link, and a `?club=` link does nothing. The code, routes and tables stay (`CLUBS.md`).
 
 ### Migration `005_rivals.sql` (not run on Neon)
 

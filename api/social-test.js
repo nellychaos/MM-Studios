@@ -102,7 +102,8 @@ const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h:
   const fl = await db.one('select status, checks from challenge_players where code = $1 and player_id = $2', [och.code, pid(F)]);
   ok(fl.status === 'flagged' && fl.checks.problems.some(p => /does not match the replay/.test(p)), 'the flag keeps the reason: ' + fl.checks.problems[0]);
   ok(await throwsWith(() => F.social.replyChallenge(och.code, mine.rec, []), 400, 'no_inputs'), 'a practice reply needs its input log');
-  ok(await throwsWith(() => F.social.replyChallenge(och.code, playDaily(T).rec, playDaily(T).inputs), 400, 'wrong_day'), 'a practice reply must be a round of the challenge day');
+  const todayRound = playDaily(T); // one match, played before the request (two in the call made the request slow under load)
+  ok(await throwsWith(() => F.social.replyChallenge(och.code, todayRound.rec, todayRound.inputs), 400, 'wrong_day'), 'a practice reply must be a round of the challenge day');
   ok(await throwsWith(() => S.social.replyChallenge(och.code, mine.rec, mine.inputs), 400, 'own_challenge'), 'a player cannot answer their own challenge');
   const D = await player('Played_Then'); await put(D, 'smash', Y, mine.rec, 'verified'); await D.social.takeChallenge(och.code);
   const vd = await D.social.replyChallenge(och.code, mine.rec, mine.inputs);
