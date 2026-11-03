@@ -139,7 +139,46 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
   const worst = Math.max(...ctx.SmashAudio.VENUES.map(venue)), total = eager + worst;
   ok(total < 1.5 * 1024 * 1024, `one Smash match loads ${(total / 1024 / 1024).toFixed(2)} MB of audio at most (${(eager / 1024).toFixed(0)} KB for every match, ${(worst / 1024).toFixed(0)} KB for the largest venue; target under 1.5 MB)`); }
 
+// ---- Swing on the core engine (2026-11-03): golf/audio.js is gone, every file is on disk and licensed, every sound runs ----
+let swingRun = null;
+{ const GV = path.join(ROOT, 'golf-v3'), src = fs.readFileSync(path.join(GV, 'audio.js'), 'utf8'), page = fs.readFileSync(path.join(GV, 'index.html'), 'utf8');
+  ok(!fs.existsSync(path.join(ROOT, 'golf/audio.js')) && !/golf\/audio\.js/.test(page) && /core\/audio\/mm-studios-audio\.js"><\/script><script src="audio\.js"/.test(page),
+    'Swing loads the core engine, then its own bank (golf-v3/audio.js); golf/audio.js is gone');
+  class SwNode extends Node { disconnect() {} }
+  class SwCtx { constructor() { this.sampleRate = 48000; this.currentTime = 0; this.state = 'running'; this.destination = new SwNode(); } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); }
+    createGain() { return new SwNode(); } createDynamicsCompressor() { return new SwNode(); } createConvolver() { return new SwNode(); } createBuffer(c, n, sr) { return new Buf(c, n, sr); }
+    createBufferSource() { return new SwNode(); } createBiquadFilter() { return new SwNode(); } createOscillator() { return new SwNode(); } createStereoPanner() { return new SwNode(); } decodeAudioData(d, res) { res(new Buf(1, 4800, 48000)); } }
+  const store = new Map(), ctx = { AudioContext: SwCtx, setTimeout, clearTimeout, setInterval, clearInterval, console, performance, Promise, Math, Float32Array, Date, String, location: { search: '' },
+    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    fetch: () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }), addEventListener() {}, document: { readyState: 'complete', hidden: false, addEventListener() {}, getElementById() { return null; } } };
+  ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'mm-studios-audio.js'), 'utf8'), ctx); vm.runInContext(src, ctx);
+  const GA = ctx.GolfAudio, files = GA.engine.files(), missing = files.filter(f => !fs.existsSync(path.join(GV, f.url))).map(f => f.url);
+  ok(files.length > 60 && !missing.length, `every Swing sound file is on disk (${files.length} files)` + (missing.length ? ': missing ' + missing.slice(0, 5).join(', ') : ''));
+  // every recording in golf-v3/audio has a row in its LICENSES.md (a row may name a range: driver_1-4.m4a)
+  const lic = fs.readFileSync(path.join(GV, 'audio/LICENSES.md'), 'utf8'), listed = f => {
+    if (lic.includes('| ' + f + ' |')) return true; const m = /^(.*)_(\d+)\.m4a$/.exec(f); if (!m) return false;
+    return [...lic.matchAll(new RegExp('\\| ' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '_(\\d+)-(\\d+)\\.m4a \\|', 'g'))].some(r => +m[2] >= +r[1] && +m[2] <= +r[2]); };
+  const unl = fs.readdirSync(path.join(GV, 'audio')).filter(f => f.endsWith('.m4a') && !listed(f));
+  ok(!unl.length, 'every Swing recording has a source and a licence in golf-v3/audio/LICENSES.md' + (unl.length ? ': not listed ' + unl.join(', ') : ''));
+  ok(files.filter(f => f.lazy).every(f => /_bed|_wind|gull|pigeon|woodpk|rook|gust/.test(f.url)), 'only the course beds, the flag and the birds are lazy: a round loads its own course');
+  swingRun = async () => { GA.engine.unlock(); const eager = files.filter(f => !f.lazy).length;
+    for (let i = 0; i < 200 && GA.engine.loaded().length < eager - 6; i++) await new Promise(r => setTimeout(r, 20));   // the eager sounds decode after the tap
+    GA.gallery(40); GA.sky({ mph: 14, weather: 'clear', time: 'day' }); GA.scene('links'); GA.music(true); GA.wind(18); GA.flag(true); GA.ear(0, 0, 0);
+    for (const [n, a, at] of [['ui'], ['whoosh', { p: 0.9, club: 'D' }], ['hit', { p: 0.9, club: 'D', lie: 'fairway', q: 1 }], ['hit', { p: 0.5, club: '7i', lie: 'bunker', q: 0.4 }], ['hit', { p: 0.6, club: 'SW', lie: 'rough', q: 0.9 }],
+      ['putt', 0.4], ['land', 'fairway', [10, 120]], ['land', 'green', [2, 300]], ['land', 'rough', [-20, 200]], ['land', 'bunker', [0, 250]], ['land', 'path', [5, 90]], ['land', 'water', [0, 210]],
+      ['tree', null, [30, 150]], ['pin', null, [0, 300]], ['lip', null, [0, 300]], ['cup', null, [0, 300]], ['chime', 2], ['clap', 1], ['react', 'near']]) GA.play(n, a, at);
+    await new Promise(r => setTimeout(r, 1200)); const st = GA.state();
+    GA.set({ vol: 0.5, music: false }); const s = GA.settings(), saved = JSON.parse(store.get('mms.audio') || '{}');
+    GA.music(false); GA.sky(null);
+    return { st, s, saved, log: GA.engine.debug().log.map(e => e.name) }; }; }
+
 (async () => { await unlockCheck();
+  if (swingRun) { const { st, s, saved, log } = await swingRun();
+    ok(!st.err, 'every Swing sound runs on the engine with no error' + (st.err ? ': ' + st.err : ''));
+    ok(['driver', 'iron', 'wedge', 'lground', 'pin', 'water', 'scup', 'clap', 'ooh', 'gallery'].every(n => log.includes(n)), `the strike, the landing, the pin, the water, the cup and the gallery play recordings (${log.length} sounds)`);
+    ok(st.amb && st.ambKind === 'links' && st.music && st.gallery === 40, 'a links round starts its course bed and the music; the hole reports its gallery');
+    ok(s.volume === 0.5 && s.vol === 0.5 && s.music === false && saved.vol === 0.5 && saved.music === false, 'Swing reads and writes the shared settings key mms.audio (Volume, Sound, Music)'); }
   // ---- Sixes: no spoken Out or Play; a dismissal is one trigger for the umpire's finger and the crowd (Nelson 2026-10-26) ----
   if (sixesOut) { const { AU, events, src } = sixesOut;
     ok(!/say\('ump_out'/.test(src) && !/say\('ump_play'/.test(src), 'the umpire never says "Out" or "Play"');

@@ -84,3 +84,34 @@ The crowd grain sprite that the prototype plays is made outside the repo, in `~/
 - 819358, 453726, 452483, 853576, 260123, 829456, 675056 and 528799 for the other crowds.
 
 If the sprite ships later, it gets its own table here first.
+
+
+## swing-audio: Scout Swing on the core engine (2026-11-03)
+
+Swing's sound moved from `golf/audio.js` (removed) to `golf-v3/audio.js`, on `core/audio/mm-studios-audio.js`. Every Swing sample is in `golf-v3/audio/` and listed with its source in `golf-v3/audio/LICENSES.md`. All of them are CC0 1.0: the 50 files from 2026-10-28, and the 19 below. Swing also plays the shared crowd reactions `core/audio/shared/crowd_ooh_0..3`, `crowd_groan_0..2` and `crowd_gasp_0`, which are listed above. The fallback impacts in `golf-v3/assets/audio/` are Kenney Impact Sounds (CC0).
+
+New files, downloaded with Nelson's yes in chat on 2026-11-03 (Freesound HQ previews, licences read on each sound's page):
+
+| File (golf-v3/audio/) | Freesound source | Author | Licence | URL |
+|---|---|---|---|---|
+| land_ground_1.m4a | ball_hits_ground_2.wav (#618196) | yukon456 | CC0 | https://freesound.org/s/618196/ |
+| land_ground_2.m4a | ball_hits_ground_1.wav (#618197) | yukon456 | CC0 | https://freesound.org/s/618197/ |
+| land_ground_3.m4a | ball_hits_ground_6.wav (#618200) | yukon456 | CC0 | https://freesound.org/s/618200/ |
+| land_ground_4.m4a | ball_hits_ground_4.wav (#618202) | yukon456 | CC0 | https://freesound.org/s/618202/ |
+| land_ground_5.m4a | ball_hits_ground_3.wav (#618195) | yukon456 | CC0 | https://freesound.org/s/618195/ |
+| land_ground_6.m4a | ball_hits_ground_5.wav (#618201) | yukon456 | CC0 | https://freesound.org/s/618201/ |
+| land_ground_7.m4a | ball_hits_ground_7.wav (#618199) | yukon456 | CC0 | https://freesound.org/s/618199/ |
+| driver_6.m4a | drive_4.wav (#618215) | yukon456 | CC0 | https://freesound.org/s/618215/ |
+| driver_7.m4a | drive_6.wav (#618214) | yukon456 | CC0 | https://freesound.org/s/618214/ |
+| iron_5.m4a | iron_7.wav (#618207) | yukon456 | CC0 | https://freesound.org/s/618207/ |
+| wedge_4.m4a | pitching_wedge_2.wav (#618213) | yukon456 | CC0 | https://freesound.org/s/618213/ |
+| wedge_5.m4a | pitching_wedge_3.wav (#618211) | yukon456 | CC0 | https://freesound.org/s/618211/ |
+| wedge_6.m4a | pitching_wedge_4.wav (#618212) | yukon456 | CC0 | https://freesound.org/s/618212/ |
+| wedge_7.m4a | pitching_wedge_6.wav (#618206) | yukon456 | CC0 | https://freesound.org/s/618206/ |
+| wedge_8.m4a | pitching_wedge_7.wav (#618210) | yukon456 | CC0 | https://freesound.org/s/618210/ |
+| wedge_9.m4a | chip_14_rocket.wav (#618257) | yukon456 | CC0 | https://freesound.org/s/618257/ |
+| pin_1.m4a | Metal Pole Hit (#667282) | alegemaate | CC0 | https://freesound.org/s/667282/ |
+| gallery_1.m4a | R19-35-Golf Crowd Reacts to Good Shot.wav (#486219) | craigsmith | CC0 | https://freesound.org/s/486219/ |
+| flag_wind.m4a | a flag is waving at the pole (#250517) | launemax | CC0 | https://freesound.org/s/250517/ |
+
+Made by `art/sound/tools/golf_v2.py`. Checked with Whisper (large-v3-turbo, on this Mac): no intelligible speech.

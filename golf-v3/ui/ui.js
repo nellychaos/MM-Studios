@@ -102,7 +102,9 @@ const FILL = {
         { icon: 'hand', title: 'Left-handed', html: sw(ls.getItem('ss.lefty') === '1', 'Left-handed', 'lefty') },
         { icon: 'cube', title: 'Low FX', sub: ls.getItem('ss.lowfx') === '1' !== /lowfx=1/.test(location.search) ? 'Applies on reload' : '', html: sw(ls.getItem('ss.lowfx') === '1', 'Low FX', 'lowfx') },
         { icon: 'again', title: 'Tutorial', value: ls.getItem('ss.tut') ? 'Replay' : 'Next round', attrs: 'data-tut' }].filter(Boolean),
-      sound: [{ icon: 'mix', title: 'Sound', html: sw(s.sound !== false, 'Sound', 'sound') }, { icon: 'music', title: 'Music', html: sw(s.music !== false, 'Music', 'music') }],
+      // the core Sound group, as in Smash and Sixes: one volume, Sound, Music (Swing has no umpire, so no Calls row)
+      sound: [{ icon: 'sound', title: 'Volume', html: `<input type="range" min="0" max="1" step="0.05" value="${s.volume == null ? 0.8 : s.volume}" data-vol aria-label="Volume">` },
+        { icon: 'mix', title: 'Sound', html: sw(s.sound !== false, 'Sound', 'sound') }, { icon: 'music', title: 'Music', html: sw(s.music !== false, 'Music', 'music') }],
       onHowto: () => { const r = ret; show('how'); ret = r || 'you'; menu.classList.remove('tabbed'); TB.show(false); FILL.how(); }, onChange: () => FILL.you(),
       feedback: () => ({ screen: ret === 'pause' ? 'settings in a round' : 'settings', device: { lite: !!(window.MMStudiosInfra && window.MMStudiosInfra.lite) } }),
       details: () => [`Scout Swing ${G.client || ''}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, window.MMStudiosInfra && window.MMStudiosInfra.lite ? 'lite graphics' : 'full graphics', navigator.userAgent].join('\n') });
@@ -111,6 +113,7 @@ const FILL = {
       if (k === 'sound') AU.set({ sound: on }); if (k === 'music') { AU.set({ music: on }); AU.music(on && !!G.R); }
       if (k === 'lefty') { ls.setItem('ss.lefty', on ? '1' : '0'); document.documentElement.classList.toggle('lefty', on); }
       if (k === 'lowfx') { ls.setItem('ss.lowfx', on ? '1' : '0'); FILL.you(); } });
+    const vol = body.querySelector('[data-vol]'); if (vol) { vol.oninput = () => AU.set({ volume: +vol.value }); vol.onchange = () => AU.play && AU.play('ui', 'ok'); }   // a short tone at the new level
     const bg = body.querySelector('[data-bag]'); if (bg) bg.onclick = () => openBag(ret || 'you');
     body.querySelector('[data-tut]').onclick = () => { ls.removeItem('ss.tut'); UI.toast('The tutorial plays next round'); FILL.you(); }; },
   how() { const m = mount('howMount'); m.append(UI.appbar({ title: 'How to play', onBack: () => { ret = ret === 'you' ? null : ret; if (ret) goBack(); else show('you'); } }));
