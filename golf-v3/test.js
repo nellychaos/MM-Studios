@@ -30,24 +30,24 @@ T('holes', () => { const R = { 3: [120, 190], 4: [270, 400] /* v4: 270 lets sm7 
     ok(h.surf(...h.tee) === 'tee', s.id + ' tee surface'); ok(h.surf(...h.cup) === 'green', s.id + ' cup on green');
     const g = h.grad(...h.cup); ok(Math.hypot(...g) <= .06, s.id + ' cup slope ' + Math.hypot(...g).toFixed(3));
     let mx = 0; const [X0, X1, Y0, Y1] = h.bounds; for (let x = X0; x < X1; x += 3) for (let y = Y0; y < Y1; y += 3) mx = Math.max(mx, Math.abs(h.h(x, y))); ok(mx < (s.relief ? 130 : 20), s.id + (s.relief ? ' relief elevation ' : ' moderate elevation ') + mx.toFixed(1)); } });
-// v6 relief (St. Mortified, course 'alpine'): real elevation, kept out of the Daily and the Weekend, plays-like from the sim, a small lie, safe drops
+// v6 relief (Arvenwald, course 'alpine'): real elevation, kept out of the Daily and the Weekend, plays-like from the sim, a small lie, safe drops
 T('relief', () => { const AL = HO.SPECS.filter(s => s.course === 'alpine'), dz = AL.map(s => { const h = HO.hole(s.id); return h.h(...h.cup) - h.h(...h.tee); });
-  ok(AL.length === 9 && AL.every(s => s.relief), 'nine relief holes on St. Mortified');
+  ok(AL.length === 9 && AL.every(s => s.relief), 'nine relief holes on Arvenwald');
   ok(dz.filter(v => Math.abs(v) >= 14).length >= 6 && dz.filter(v => Math.abs(v) >= 25).length >= 4 && dz.some(v => v > 10) && dz.some(v => v < -40), 'tens of metres between tee and green, up and down: ' + dz.map(v => v.toFixed(0)).join(' '));
   let daily = 0, week = 0; for (let d = 0; d < 120; d++) { const k = new Date(Date.UTC(2026, 9, 20 + d)).toISOString().slice(0, 10); if (RU.round(k, 'daily').holes.some(id => /^my/.test(id))) daily++; if (RU.round(k, 'weekend').holes.some(id => /^my/.test(id))) week++; }
-  ok(!daily && !week, `neither the ranked Daily nor the Weekend draws a St. Mortified hole (120 days: ${daily} and ${week})`);
+  ok(!daily && !week, `neither the ranked Daily nor the Weekend draws a Arvenwald hole (120 days: ${daily} and ${week})`);
   ok(HO.POOLS[0].ids.length === 27 && !HO.POOLS[0].ids.some(id => /^my/.test(id)), 'the Daily and Weekend pool is the 27 holes, written out');
   for (const c of ['D', '7i', 'SW']) { const k = SIM.elevK(c); ok(SIM.playsLike(c, 150, -20) < 150 && SIM.playsLike(c, 150, 15) > 150, c + ' plays shorter downhill, longer uphill'); }
   ok(SIM.elevK('D')[0] > SIM.elevK('7i')[0] && SIM.elevK('7i')[0] > SIM.elevK('SW')[0], 'a drop is worth more to a long club (shallow landing) than to a wedge');
   const ramp = dz => ({ h: (x, y) => dz * Math.max(0, Math.min(1, y / 129)), surf: () => 'fairway', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [0, 1e9] });
   const cr = dz => SIM.shoot(ramp(dz), [0, 0], 0, '7i', 1, 0, 0, [0, 0], { still: true, lie: 'fairway' }).carry; ok(cr(-30) > cr(0) + 15 && cr(15) < cr(0) - 8, `the flight lands on the real ground: 7i carries ${cr(15).toFixed(0)} up 15 m, ${cr(0).toFixed(0)} flat, ${cr(-30).toFixed(0)} down 30 m`);
   let mx = 0; for (const s of AL) { const h = HO.hole(s.id), [X0, X1, Y0, Y1] = h.bounds; for (let x = X0 + 1; x < X1; x += 4) for (let y = Y0 + 1; y < Y1; y += 4) for (const a of [0, 90, 200]) { const L = RU.slopeAt(h, [x, y], a); mx = Math.max(mx, Math.abs(L.up), Math.abs(L.side)); } }
-  ok(mx <= .0600001, 'a lie on St. Mortified reads at most 6 % (' + mx.toFixed(3) + ')'); { const h = HO.hole('ridge'), L = RU.slopeAt(h, [0, 200], 0), g = h.grad(0, 200); ok(Math.abs(L.up - g[1]) < 1e-9, 'the other courses read the lie as before'); }
+  ok(mx <= .0600001, 'a lie on Arvenwald reads at most 6 % (' + mx.toFixed(3) + ')'); { const h = HO.hole('ridge'), L = RU.slopeAt(h, [0, 200], 0), g = h.grad(0, 200); ok(Math.abs(L.up - g[1]) < 1e-9, 'the other courses read the lie as before'); }
   let bad = 0, n = 0; for (const s of AL) { const h = HO.hole(s.id); s.layers.forEach(L => { if (L.s !== 'water') return; const P = L.pts || [[L.x - L.rx * .5, L.y], [L.x, L.y - L.ry * .5], [L.x + L.rx * .4, L.y + L.ry * .3]];
     for (let i = 0; i < 24; i++) { const q = P[i % P.length], from = [h.tee[0] + (i % 3 - 1) * 8, h.tee[1] + (i % 4) * 2], d = Math.hypot(q[0] - from[0], q[1] - from[1]), c = SIM.suggest(d * (.95 + (i % 5) * .03), 'fairway');
       const r = SIM.shoot(h, from, Math.atan2(q[0] - from[0], q[1] - from[1]) * 180 / Math.PI + (i % 7 - 3) * .6, c, 1, 0, 0, [0, 0], { still: true, lie: 'tee' }); if (!r.water) continue; n++;
       const g = h.grad(r.drop[0], r.drop[1]); if (Math.hypot(g[0], g[1]) > .45 || h.surf(r.drop[0], r.drop[1]) === 'water') bad++; } }); }
-  ok(n > 20 && !bad, `water drops on St. Mortified are never on a cliff or gorge face (${n} drops, ${bad} steep)`); });
+  ok(n > 20 && !bad, `water drops on Arvenwald are never on a cliff or gorge face (${n} drops, ${bad} steep)`); });
 T('determinism', () => { const R = RU.round('2026-10-26'), id = R.holes[1], s = RU.start(id), e = { hole: 2, a: 150, p: 900, sx: 3, sy: -2, club: 'D', ms: 300 };
   const a = RU.stroke(R, id, s, e), b = RU.stroke(R, id, s, e); ok(JSON.stringify(a.ball) === JSON.stringify(b.ball), 'same stroke, same ball'); });
 T('round picks', () => { const R = RU.round('2026-10-26'); ok(R.holes.length === 3 && R.holes.map(id => HO.hole(id).par).join() === '3,4,5', 'daily 3,4,5');

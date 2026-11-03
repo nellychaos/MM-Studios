@@ -133,7 +133,7 @@ function camStep(dt) { if (G.R) { want(); clearTrees(); } const k = 1 - Math.exp
 
 // ---------- HUD ----------
 const club = () => SIM.CLUBS.find(c => c.id === G.club), lie = () => H().surf(G.st.ball[0], G.st.ball[1]), distPin = () => Math.hypot(H().cup[0] - G.st.ball[0], H().cup[1] - G.st.ball[1]);
-// v6 relief (St. Mortified): the elevation 'plays like' distance from the ball to a point, for one club (SIM.playsLike: from the sim, still air,
+// v6 relief (Arvenwald): the elevation 'plays like' distance from the ball to a point, for one club (SIM.playsLike: from the sim, still air,
 // no slope read). It picks the auto club, places the lay-up and labels the target and the pin. Never fed to a stroke; flat courses read null.
 // It is a distance aid, so it works only at the assisted levels (Nelson, 2026-11-03: Beginner and Amateur, never Pro or Elite). The levels
 // come from the swing-difficulty branch (AID('distance'), rules.js LEVELS aids); until they are merged every round counts as assisted.

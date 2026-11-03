@@ -5,7 +5,7 @@
 //      from bunker, pot and water edges, within 1.5 cm; a ball, Scout and the putting camera placed on the green sit on that ground
 //   3. the intro flyby looks at the green when it starts (not at a point behind it)
 //   4. a holed ball rests in the cup with the depth test on (no x-ray through the green)
-//   5. on a relief hole (St. Mortified) the camera at address stays above the hillside and sees the ball, on the tee, the fairways and the rough
+//   5. on a relief hole (Arvenwald) the camera at address stays above the hillside and sees the ball, on the tee, the fairways and the rough
 // The sim is not changed by any of this: decor and the drawn ground are presentation only.
 import { serve, launch } from '../tools/mechanics/cdp.mjs';
 const argv = process.argv.slice(2), only = argv.includes('--holes') ? argv[argv.indexOf('--holes') + 1].split(',') : null;
@@ -53,7 +53,7 @@ try {
     // 4. a holed ball: in the cup, the depth test on
     const cup = await page.eval(`(() => { const H = V3.api.H(), c = H.cup; V3.api.inCup(true); const b = V3.ball, top = b.position.y + .02135 - H.h(c[0], c[1]); const r = { depth: b.material.depthTest, top, d: Math.hypot(b.position.x - c[0], -b.position.z - c[1]) }; V3.api.inCup(false); return r; })()`);
     ok(cup.depth === true && cup.d < .01 && cup.top > 0 && cup.top < .02, `${id}: a holed ball rests in the cup with the depth test on (top ${(cup.top * 100).toFixed(1)} cm over the rim, depthTest ${cup.depth})`);
-    // 5. v6 relief holes (St. Mortified): at address on the tee, the fairways and the rough on the slopes beside them, the camera stays
+    // 5. v6 relief holes (Arvenwald): at address on the tee, the fairways and the rough on the slopes beside them, the camera stays
     // above the hillside (the eye at least 1.2 m over the ground under it) and sees the ball (no ground between them)
     if (await page.eval('!!(V3.api.H().spec.relief)')) { const e = await page.eval(`(async () => { const H = V3.api.H(), P = [H.tee.slice()], out = [];
         for (const f of H.spec.fair) for (const p of f.pts) for (const dx of [0, f.w / 2 + 12, -(f.w / 2 + 12)]) P.push([p[0] + dx, p[1]]);

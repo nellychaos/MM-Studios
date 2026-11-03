@@ -128,7 +128,7 @@
       for (let k = 0; k < n; k++) { const o = ac.createOscillator(), g = ac.createGain(), s = t + k * (.09 + rnd() * .05); o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(f * (1.2 + rnd() * .4), s + .06);
         g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.006, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + .08); o.connect(g); g.connect(a.g); g.connect(rev); o.start(s); o.stop(s + .1); }
       a.t.push(setTimeout(chirp, 3000 + rnd() * 8000)); }; a.t.push(setTimeout(chirp, 2500)); }
-  // v6 St. Mortified: the roar of a distant waterfall (soft low noise, never louder than the wind), cowbells from the high pasture (two
+  // v6 Arvenwald: the roar of a distant waterfall (soft low noise, never louder than the wind), cowbells from the high pasture (two
   // detuned square tones through a bandpass, a short clank, in small clusters as a cow walks) and now and then a marmot's whistle
   function alpine(a, wet, late) { const falls = noise('lowpass', 900, .5, .045, a.g); falls.fl.frequency.value = 900; a.parts.push(falls, noise('bandpass', 2400, .7, .008, a.g));
     const bell = (t, far) => { const g = ac.createGain(), bp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; bp.type = 'bandpass'; bp.frequency.value = 900 + rnd() * 300; bp.Q.value = 3; lp.type = 'lowpass'; lp.frequency.value = 5200 - far * 3800;

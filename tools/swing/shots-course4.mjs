@@ -1,4 +1,4 @@
-// dev-only (not deployed): St. Mortified frames. Per hole: the tee view (aim mode), an overview from behind and above, and a side view
+// dev-only (not deployed): Arvenwald frames. Per hole: the tee view (aim mode), an overview from behind and above, and a side view
 // that shows the height change. OUT dir, HOLES ids (default my1..my9), DPR (default 2), W x H (default 390 x 844, a phone)
 import { serve, launch } from '../mechanics/cdp.mjs'; import fs from 'fs';
 const OUT = process.env.OUT || '/tmp/course4/', IDS = (process.env.HOLES || 'my1,my2,my3,my4,my5,my6,my7,my8,my9').split(','), DPR = +(process.env.DPR || 2), WW = +(process.env.W || 390), HH = +(process.env.H || 844);

@@ -23,7 +23,7 @@ export const THEMES = {
   // Heron Pines: inland heathland, Scots pine and birch, purple heather rough, sandy scrapes, a still pond, soft warm light.
   heath: { mix: [.6, .3, .1], leaf: ['#7E9A44', '#9AAE52', '#5E7A3A', '#A9B060'], pine: [.3, .3, .17], flowers: ['#9C5BA8', '#B87CC0', '#C79BD0', '#FFFFFF'], mark: 'hut', marks: { hp9: 'clubhouse', hp5: 'mill', hp2: 'boathouse' }, back: 'hills', shrub: '#6B4E66', rocks: 15,
     ground: { rk: .45, grass: ['#80688A', '#767A50'], fair: ['#7FA650', '#8CB05A'], greenT: ['#6FA24C', '#7AAA54'], sand: ['#E6D2A2', '#DCC696'], waste: ['#D8C092', '#C8B084'] }, mood: 'heath', sky: 'proc', amb: 'heath', water: ['#34574E', '#93B8A8'] },
-  // v6 St. Mortified: an alpine valley in late summer. Spruce with golden larch (larch: a share of the cones, gold), granite and grey scree,
+  // v6 Arvenwald: an alpine valley in late summer. Spruce with golden larch (larch: a share of the cones, gold), granite and grey scree,
   // gentian, edelweiss and alpine pinks in the pasture, milky glacier water, a hut, cows with bells on the high pasture, snow peaks behind.
   alpine: { mix: [.78, .04, .18], leaf: ['#D8B048', '#C9A23C', '#6E8A44', '#5E7E40'], pine: [.4, .3, .15], larch: .22, flowers: ['#3E5FC8', '#F4F6F8', '#E7A3C4', '#F2C230'], mark: 'hut', back: 'peaks', shrub: '#4E6040', rocks: 150, cows: 1,
     ground: { rk: .8, grass: ['#62803F', '#4F6C38'], fair: ['#7FB04E', '#8CBA58'], greenT: ['#6CA84C', '#78B256'], sand: ['#DCD6C4', '#D0CAB8'], waste: ['#A9A59C', '#99958C'], rock: ['#8E8C86', '#74726C'] }, mood: 'mountain', sky: 'proc', amb: 'alpine', water: ['#3E8E9C', '#A4DAE0'], fog: '#D6E6F0' },
@@ -134,7 +134,7 @@ export function dress(world, H, G, desat) {
       else if (HERON) { parts.push(part(new THREE.ConeGeometry(.13, .34, 8, 3), '#7A5434', mt(mx, mz + .17, -my, 1, 1, 1, dx)), part(new THREE.SphereGeometry(.07, 8, 6), col, mt(mx, mz + .36, -my))); }
       else if (ALP) parts.push(part(new THREE.DodecahedronGeometry(.22, 0), '#8E8C86', mt(mx, mz + .14, -my, 1, .8, 1, dx)), box(mx, mz + .3, -my, .2, .05, .2, col)); // v6: granite blocks with a painted top
       else parts.push(part(new THREE.SphereGeometry(.17, 10, 8), col, mt(mx, tz + .14, -my))); }
-    // v6 St. Mortified: the tee is cut into the mountain. Granite boulders sit round the sides and back of the pad, and a low
+    // v6 Arvenwald: the tee is cut into the mountain. Granite boulders sit round the sides and back of the pad, and a low
     // rim of stones marks the front corners where the ground falls away, so the foreground reads as rock and turf, not a plain lawn (visual only)
     if (ALP) { const tr = (() => { let q = (H.spec.seed || 1) * 9301 + 49297; return () => (q = (q * 9301 + 49297) % 233280) / 233280; })(), dir = Math.atan2(H.cup[0] - tx, H.cup[1] - ty), cd = Math.cos(dir), sd = Math.sin(dir);
       const at = (fx, fy) => [tx + cd * fx + sd * fy, ty - sd * fx + cd * fy];   // fx across the line of play, fy along it
@@ -198,7 +198,7 @@ export function dress(world, H, G, desat) {
         if (!best || bs < 0) for (let d = 2; d < 120; d += 2) for (const sg of [1, -1]) { const ang = Math.atan2(H.cup[0] - H.tee[0], H.cup[1] - H.tee[1]) + sg * Math.PI / 2, x = lx + Math.sin(ang) * d, y = ly + Math.cos(ang) * d, c = clr(x, y); if (c > bs) { bs = c; best = [x, y]; } if (c >= 0) { d = 1e9; break; } }
         if (best) { lx = best[0]; ly = best[1]; } if (typeof window !== 'undefined') (window.__markMoves = window.__markMoves || []).push([H.id, MK, Math.round(bs)]); } }
     m.position.set(lx, zx(lx, ly) - .3, -ly); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; if (MK === 'clubhouse') m.rotation.y = Math.PI; G.add(m); D.mark = [lx, ly]; if (T.mark === 'windmill') D.anim.push(t => {}); }
-  // v6 St. Mortified: the cowbell marker post on a blind crest (spec.post: a red and white pole with a bell on top, the line to take), cows
+  // v6 Arvenwald: the cowbell marker post on a blind crest (spec.post: a red and white pole with a bell on top, the line to take), cows
   // with bells grazing the high pasture just outside the bounds, and white water where a creek falls steeply (all visual only, one mesh)
   { const parts = [];
     if (H.spec.post) { const [px, py] = H.spec.post, pz = z(px, py); for (let k = 0; k < 6; k++) parts.push(box(px, pz + .75 + k * 1.5, -py, .36, 1.5, .36, k % 2 ? '#F2EBE8' : '#C9302C'));   // tall and bold: it must read on a phone from the tee

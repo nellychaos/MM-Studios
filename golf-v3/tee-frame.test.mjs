@@ -1,7 +1,7 @@
 // Scout Swing tee framing, every hole in a headless browser: node --experimental-websocket golf-v3/tee-frame.test.mjs [--holes id,id]
 // At the address on the tee (aim mode, the camera settled), Scout and the ball are in the frame on a phone (390 x 844) and a desktop
 // (1280 x 800): Scout's box (feet to the top of the head, a body width either side) and the ball project inside the screen, on a phone the feet
-// and the ball above the bottom 15 % (the club card and the swing pad across the screen); on a desktop (controls at the side) inside a 2.5 % margin. v6: the big-drop tees of St. Mortified tilted Scout out of the frame.
+// and the ball above the bottom 15 % (the club card and the swing pad across the screen); on a desktop (controls at the side) inside a 2.5 % margin. v6: the big-drop tees of Arvenwald tilted Scout out of the frame.
 import { serve, launch } from '../tools/mechanics/cdp.mjs';
 const argv = process.argv.slice(2), only = argv.includes('--holes') ? argv[argv.indexOf('--holes') + 1].split(',') : null;
 const srv = await serve(decodeURIComponent(new URL('..', import.meta.url).pathname)), sleep = ms => new Promise(r => setTimeout(r, ms));

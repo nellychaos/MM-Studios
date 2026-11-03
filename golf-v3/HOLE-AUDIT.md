@@ -129,9 +129,9 @@ Frames, before and after: `audit/v5e/<hole>-overview-before.jpg` and `-after.jpg
 
 Named pins on the changed holes: sm2 F 4,143.5 / M 9.5,144.5 / B 9.5,163 / T 2.5,163.5; hp4 and sm3 kept their pins relative to their greens; home and longwater did not change.
 
-## v6: St. Mortified Golf Club, the elevation course (2026-11-03)
+## v6: Arvenwald Golf Club, the elevation course (2026-11-03)
 
-A fourth course, all about height and natural features: an alpine valley in late summer, with granite crags, scree, a glacier creek in a gorge, a waterfall, a tarn under a cliff, cowbells on the high pasture and snow peaks all round. Course id `alpine`, holes `my1` to `my9`, `relief: 1` on each. The name is a parody of St. Moritz. It plays in Free play and the Range only, until Nelson has played it; then it joins the Daily and the Weekend together. `POOLS[0].ids` is now the 27 holes written out, so neither draws it (Nelson, 2026-11-03; the pools reset in December before the full launch).
+A fourth course, all about height and natural features: an alpine valley in late summer, with granite crags, scree, a glacier creek in a gorge, a waterfall, a tarn under a cliff, cowbells on the high pasture and snow peaks all round. Course id `alpine`, holes `my1` to `my9`, `relief: 1` on each. A classic club name: the Arve is the Swiss stone pine of the high valleys. It plays in Free play and the Range only, until Nelson has played it; then it joins the Daily and the Weekend together. `POOLS[0].ids` is now the 27 holes written out, so neither draws it (Nelson, 2026-11-03; the pools reset in December before the full launch).
 
 Height = metres above the course's lowest ground. Change = green minus tee. Plays = the 'plays like' distance from the tee with the driver or the club the game picks (sim.js `playsLike`). Solver = 16 'full' plays (4 days x 4 seeds), the test.js bands (par 3: 2.3 to 4.2; par 4: 3.4 to 5.2; par 5: 4.4 to 6.2).
 
