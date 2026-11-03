@@ -8,11 +8,12 @@
 // Frame: x across the pitch (0 = the goal's centre), y up, z toward the goal; the goal line is z = 0.
 // A line: { pts: [[x, z], ...] metres, ms: how long it took to draw }.
 (function (root) {
+  const PH = typeof module !== 'undefined' ? require('./physics.js') : root.KickPhys;
   const DT = 1 / 120, G = 9.81, R = 0.11, M = 0.43, A = Math.PI * R * R, RHO = 1.2, KA = 0.5 * RHO * A / M;
   const GOAL = { w: 7.32, h: 2.44, post: 0.06 }, MAXLEN = 60, MAXPTS = 120;
   // what a foot can do: the most spin (rad/s) and pace (m/s) for each technique, and the launch angle (rad)
   const TECH = {
-    pass:    { name: 'Side foot',  el: 0.02, spin: 14, vmax: 24, top: 0.3 },
+    pass:    { name: 'Side foot',  el: 0.02, spin: 14, vmax: 24, top: 4.5 },
     driven:  { name: 'Driven',     el: 0.10, spin: 12, vmax: 33, top: 0.5 },
     instep:  { name: 'Curled',     el: 0.24, spin: 70, vmax: 28, top: 0.15 },
     outside: { name: 'Outside of the boot', el: 0.15, spin: 42, vmax: 27, top: 0.1 },
@@ -28,7 +29,8 @@
     let a = (red ? PI / 4 : 0) + s; if (sw) a = PI / 2 - a; if (x < 0) a = PI - a; return y < 0 ? -a : a; }
   const cm = v => Math.round(v * 100) / 100, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   // the drag crisis: Cd 0.45 slow, 0.22 fast (wind-tunnel data for a panelled ball); Magnus lift saturates near 0.32
-  function cd(v) { if (v < 9) return 0.45; if (v > 15) return 0.22; const u = (v - 9) / 6; return 0.45 - 0.23 * u * u * (3 - 2 * u); }
+  // the crisis sits at Re about 2.2e5 to 3.5e5 for a modern 32 to 20 panel ball (Asai 2007, Goff and Carre 2009): 10 to 16 m/s at D = 0.22 m
+  function cd(v) { if (v < 10) return 0.47; if (v > 16) return 0.2; const u = (v - 10) / 6; return 0.47 - 0.27 * u * u * (3 - 2 * u); }
   const cl = S => (S > 0.4 ? 0.32 : 0.8 * S);
   function clean(line) { const out = []; let len = 0;
     for (const p of (line && line.pts) || []) { const q = [cm(+p[0] || 0), cm(+p[1] || 0)], l = out[out.length - 1];
@@ -40,26 +42,38 @@
   function aimOf(A) { if (!A || typeof A !== 'object') return null; let dx = +A.dx || 0, dz = +A.dz || 0; const L = Math.sqrt(dx * dx + dz * dz), cap = MAXLEN - 0.1;
     if (L > cap) { dx *= cap / L; dz *= cap / L; } return { dx: cm(dx), dz: cm(dz), curve: cm(clamp(+A.curve || 0, -1, 1)), type: TYPES.includes(A.type) ? A.type : 'auto' }; }
   // ---- the ball in flight with no one in the way: used by strike() to fit the strike, and by fly() step by step ----
-  function step(b, wind) {
+  // the ball: in the air drag, Magnus and wind, and the spin decays with airspeed (air torque); at a bounce an impulse with restitution and
+  // Coulomb friction on the contact point (a hollow sphere, I = 2/3 m R2: a skid kills 40 percent of the contact slip at most); on the
+  // ground it skids (sliding friction) until the contact point stops slipping, then rolls against grass rolling resistance. b.sf: the pitch
+  const KI = 1.5; // m R2 / I for a thin shell
+  function contact(b, sf, J) { // J: the most friction impulse per unit mass available; returns true once rolling
+    const cx = b.v[0] + R * b.w[2], cz = b.v[2] - R * b.w[0], cs = Math.sqrt(cx * cx + cz * cz); if (cs < 1e-6) return true;
+    const full = cs / (1 + KI), j = J < full ? J : full, dx = -cx / cs * j, dz = -cz / cs * j;
+    b.v[0] += dx; b.v[2] += dz; b.w[0] += -KI * dz / R; b.w[2] += KI * dx / R; return j >= full; }
+  function step(b, wind) { const sf = b.sf || PH.SURF.dry;
     if (b.p[1] > R + 1e-6 || b.v[1] > 0) {
       const rx = b.v[0] - wind[0], ry = b.v[1], rz = b.v[2] - wind[1], sp = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1e-9, fd = KA * cd(sp) * sp;
       const W = b.w, wm = Math.sqrt(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); let mx = 0, my = 0, mz = 0;
       if (wm > 1e-6) { const cx = W[1] * rz - W[2] * ry, cy = W[2] * rx - W[0] * rz, cz = W[0] * ry - W[1] * rx, c = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1e-9, f = KA * cl(R * wm / sp) * sp * sp / c; mx = cx * f; my = cy * f; mz = cz * f; }
       b.v[0] += (-fd * rx + mx) * DT; b.v[1] += (-fd * ry + my - G) * DT; b.v[2] += (-fd * rz + mz) * DT;
-      for (let i = 0; i < 3; i++) b.w[i] *= 1 - 0.05 * DT;
+      const dk = 1 - (0.01 + 0.0035 * sp) * DT; for (let i = 0; i < 3; i++) b.w[i] *= dk;
     } else {
-      // rolling on grass: rolling resistance (about 0.6 m/s2 on a cut pitch) plus air drag; side spin bites a little into a swerve
       const sp = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]); if (sp < 0.05) { b.v[0] = b.v[2] = 0; b.rest = true; return; }
-      const dec = (0.6 + KA * cd(sp) * sp * sp) * DT, k = sp > dec ? (sp - dec) / sp : 0, sw = b.w[1] * 0.0009 * DT;
-      const vx = b.v[0] * k, vz = b.v[2] * k; b.v[0] = vx - vz * sw; b.v[2] = vz + vx * sw; b.w[1] *= 1 - 1.5 * DT; b.v[1] = 0;
+      if (!b.roll) b.roll = contact(b, sf, sf.mus * G * DT);
+      if (b.roll) { // rolling: grass resistance plus air drag; the contact point stays locked (the spin follows the speed); side spin bites a little into a swerve
+        const dec = (sf.crr * G + KA * cd(sp) * sp * sp) * DT, k = sp > dec ? (sp - dec) / sp : 0, sw = b.w[1] * 0.0009 * DT;
+        const vx = b.v[0] * k, vz = b.v[2] * k; b.v[0] = vx - vz * sw; b.v[2] = vz + vx * sw; b.w[0] = b.v[2] / R; b.w[2] = -b.v[0] / R; b.w[1] *= 1 - 1.5 * DT; }
+      else { const d = KA * cd(sp) * sp * DT, k = sp > d ? (sp - d) / sp : 0; b.v[0] *= k; b.v[2] *= k; }
+      b.v[1] = 0;
     }
     b.p[0] += b.v[0] * DT; b.p[1] += b.v[1] * DT; b.p[2] += b.v[2] * DT;
-    if (b.p[1] < R) { b.p[1] = R; if (b.v[1] < 0) { const vy = -b.v[1]; b.v[1] = vy > 1.2 ? vy * 0.5 : 0; const f = 1 - 0.35 * (vy / (vy + 4)); b.v[0] *= f; b.v[2] *= f; b.w[0] *= 0.5; b.w[2] *= 0.5; b.bounces = (b.bounces || 0) + 1; } }
+    if (b.p[1] < R) { b.p[1] = R; if (b.v[1] < 0) { const vy = -b.v[1], e = sf.e * (1 - 0.12 * (vy > 8 ? 1 : vy / 8)); b.v[1] = vy > 1.0 ? vy * e : 0; b.roll = false;
+        contact(b, sf, sf.mus * (1 + e) * vy); b.w[1] *= 0.85; b.bounces = (b.bounces || 0) + 1; } }
   }
-  function launch(from, yaw, el, v, side, top) { const ce = mcos(el), se = msin(el), ca = mcos(yaw), sa = msin(yaw);
-    return { p: [from[0], R, from[1]], v: [v * ce * sa, v * se, v * ce * ca], w: [top * ca, side, -top * sa], bounces: 0 }; }
+  function launch(from, yaw, el, v, side, top, wet) { const ce = mcos(el), se = msin(el), ca = mcos(yaw), sa = msin(yaw);
+    return { p: [from[0], R, from[1]], v: [v * ce * sa, v * se, v * ce * ca], w: [top * ca, side, -top * sa], bounces: 0, sf: wet ? PH.SURF.wet : PH.SURF.dry }; }
   // ---- the strike: what the line asks for ----
-  function strike(from, line, wind = [0, 0]) {
+  function strike(from, line, wind = [0, 0], wet = false) {
     const L = clean(line), P = [from.slice(), ...L.pts.slice(1)]; if (P.length < 2) return null;
     const T = P[P.length - 1], cx = T[0] - from[0], cz = T[1] - from[1], chord = Math.sqrt(cx * cx + cz * cz); if (chord < 1.5) return null;
     let arc = 0; for (let i = 1; i < P.length; i++) arc += Math.sqrt((P[i][0] - P[i - 1][0]) ** 2 + (P[i][1] - P[i - 1][1]) ** 2);
@@ -78,7 +92,7 @@
     let yaw = curl ? yawS : yawC, side = 0, v = clamp(chord * 0.9 + 4, 6, tech.vmax), el = tech.el, best = null;
     const spinOf = s => clamp(s, -tech.spin, tech.spin);
     for (let it = 0; it < 14; it++) {
-      const b = launch(from, yaw, el, v, side, tech.top * v), wn = wind; let n = 0, reached = false, arr = 0, lat = 0, land = -1;
+      const b = launch(from, yaw, el, v, side, tech.top * v, wet), wn = wind; let n = 0, reached = false, arr = 0, lat = 0, land = -1;
       for (; n < 120 * 8; n++) { step(b, wn); const dx = b.p[0] - from[0], dz = b.p[2] - from[1], along = (dx * cx + dz * cz) / chord;
         if (land < 0 && b.bounces) land = along;
         if (air ? b.bounces : along >= chord) { reached = true; lat = (-dx * cz + dz * cx) / chord; arr = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]); break; } if (b.rest) break; }
@@ -97,9 +111,9 @@
   // ---- the ball played against the players. W: { mates: [{ x, z, run: [dx, dz] }], defs: [[x, z]], keeper: { x, z }, wind } ----
   const DEF = { react: 0.25, speed: 6.5, leash: 7, reach: 0.75, head: 2.0 }, KEEP = { react: 0.3, set: 4.0, dive: 4.0, reach: 0.9, diveReach: 1.4, top: 2.35 };
   function fly(W, from, line, o = {}) {
-    const S = strike(from, line, W.wind || [0, 0]); if (!S) return { kind: 'none', path: [] };
-    const b = launch(from, S.yaw, S.el, S.v, S.side, S.top), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
-    const defs = (W.defs || []).map(d => ({ x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2] })), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
+    const S = strike(from, line, W.wind || [0, 0], !!W.wet); if (!S) return { kind: 'none', path: [] };
+    const b = launch(from, S.yaw, S.el, S.v, S.side, S.top, !!W.wet), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
+    const SF = W.wet ? PH.SURF.wet : PH.SURF.dry, defs = (W.defs || []).map((d, j) => { const A = PH.agent(d[0], d[1], (W.dp && W.dp[j]) || { vmax: 8.6, a0: 9.8, react: DEF.react }, { v: W.dv && W.dv[j] ? W.dv[j] : [0, 0] }); A.goal = [d[0], d[1]]; return { x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2], A }; }), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
     const K = W.keeper ? { x: W.keeper.x, x0: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
     // pro mode (W.chase): the mate best placed for a ball into space reads it and goes to meet it
     let CH = -1; if (W.chase && W.mateAt) { const E = line.pts[line.pts.length - 1], ta = S.arrive || 1; let bt = 1e9; for (let i = 0; i < mates.length; i++) { if (i === W.passer) continue; const q = W.mateAt(i, ta), e = Math.hypot(q[0] - E[0], q[1] - E[1]); if (e < bt) { bt = e; CH = i; } } if (bt < 1.2) CH = -1; }
@@ -107,13 +121,20 @@
       travelled += Math.sqrt((b.p[0] - px) * (b.p[0] - px) + (b.p[2] - pz) * (b.p[2] - pz)); if (path) path.push(b.p.slice());
       const bx = b.p[0], by = b.p[1], bz = b.p[2];
       // teammates make their runs (a set run over 2 s from the strike), and take a ball that reaches them at a weight they can control
-      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { if (i === CH && t > .3) { const ex = bx - m.x, ez = bz - m.z, e = Math.sqrt(ex * ex + ez * ez) || 1, st = Math.min(e, 7 * DT); m.x += ex / e * st; m.z += ez / e * st; } else { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; } if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
+      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { if (i === CH && t > .3) { if (!m.A) { const q0 = W.mateAt(i, t - DT), q1 = W.mateAt(i, t); m.A = PH.agent(q1[0], q1[1], (W.ap && W.ap[i]) || null, { v: [(q1[0] - q0[0]) / DT, (q1[1] - q0[1]) / DT] }); m.A.goal = [bx, bz]; } PH.setGoal(m.A, [bx, bz], { now: true, arrive: false }); PH.step(m.A, DT, SF); m.x = m.A.p[0]; m.z = m.A.p[1]; } else { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; } if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
         if (travelled > 2) { const ex = bx - m.x, ez = bz - m.z, sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
-          if (ex * ex + ez * ez < (W.mateAt ? 2.1 : 1.1) && by < 1.9) { out = sp > 21 ? { kind: 'heavy', to: i } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1 }; break; } } }
+          if (ex * ex + ez * ez < (W.mateAt ? 2.1 : 1.1) && by < 1.9) {
+            /* the first touch: pace, height, a ball from behind him on the run, a man on him (KickPhys.touch); past 1 it bounces off him */
+            let back = 0; if (W.mateAt) { const q = W.mateAt(i, t + .1), rx = q[0] - m.x, rz = q[1] - m.z, rl = Math.sqrt(rx * rx + rz * rz), bl = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]) || 1; if (rl > .05) { const c = (rx * b.v[0] + rz * b.v[2]) / (rl * bl); back = c > 0 ? c : 0; } }
+            let dn = 9; for (const d of defs) { const e = Math.sqrt((d.x - m.x) * (d.x - m.x) + (d.z - m.z) * (d.z - m.z)); if (e < dn) dn = e; }
+            const tq = PH.touch({ speed: sp, height: by, back, pres: dn < 3 ? (3 - dn) / 3 : 0, wet: !!W.wet });
+            out = tq > 1 ? { kind: 'heavy', to: i, touch: cm(tq) } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1, touch: cm(tq) }; break; } } }
       if (out) break;
       // defenders: hold shape until they read the pass, then close on where the ball will be in 0.35 s, never more than their leash from their spot
-      for (const d of defs) { if (t > DEF.react && !d.wall) { const ax = bx + b.v[0] * 0.35 - d.x, az = bz + b.v[2] * 0.35 - d.z, al = Math.sqrt(ax * ax + az * az) || 1, st = DEF.speed * DT * (t < DEF.react + 0.3 ? (t - DEF.react) / 0.3 : 1);
-          let nx = d.x + ax / al * (al < st ? al : st), nz = d.z + az / al * (al < st ? al : st); const lx = nx - d.x0, lz = nz - d.z0, ll = Math.sqrt(lx * lx + lz * lz); if (ll > DEF.leash) { nx = d.x0 + lx / ll * DEF.leash; nz = d.z0 + lz / ll * DEF.leash; } d.x = nx; d.z = nz; }
+      /* defenders: bodies with their own reactions. The goal is where the ball will be in 0.35 s, never more than their leash from their spot;
+         the jump from holding shape to that goal waits each man's reaction, then he accelerates, turns and brakes within his grip */
+      for (const d of defs) { if (!d.wall) { let gx = bx + b.v[0] * 0.35, gz = bz + b.v[2] * 0.35; const lx = gx - d.x0, lz = gz - d.z0, ll = Math.sqrt(lx * lx + lz * lz); if (ll > DEF.leash) { gx = d.x0 + lx / ll * DEF.leash; gz = d.z0 + lz / ll * DEF.leash; }
+          PH.setGoal(d.A, [gx, gz], { look: [bx, bz], arrive: false }); PH.step(d.A, DT, SF); d.x = d.A.p[0]; d.z = d.A.p[1]; }
         const ex = bx - d.x, ez = bz - d.z; const jump = d.wall && t > 0.28 && t < 0.8 ? 0.35 : 0; if (ex * ex + ez * ez < DEF.reach * DEF.reach && by < DEF.head + jump) { out = { kind: 'won', by: [cm(d.x), cm(d.z)] }; break; } }
       if (out) break;
       // the keeper: sets on the line between the ball and the goal's centre, then reads the shot and dives at its crossing point
@@ -133,6 +154,6 @@
     if (!out) out = { kind: 'stopped' };
     return Object.assign(out, { strike: S, end: [cm(b.p[0]), cm(b.p[2])], maxY: cm(maxY), t: cm(t), path, keeperX: K ? cm(K.x) : null, keeperDive: K ? K.dive : 0, mates: mates.map(m => [cm(m.x), cm(m.z)]), defs: defs.map(d => [cm(d.x), cm(d.z)]) });
   }
-  const API = { TYPES, aimOf, DT, R, GOAL, TECH, DEF, KEEP, MAXLEN, DM: { msin, mcos, matan }, cd, clean, strike, fly };
+  const API = { contact, step, launch, TYPES, aimOf, DT, R, GOAL, TECH, DEF, KEEP, MAXLEN, DM: { msin, mcos, matan }, cd, clean, strike, fly };
   root.KickSim = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

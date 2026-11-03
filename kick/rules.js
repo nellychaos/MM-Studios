@@ -17,7 +17,7 @@
   const trim = E => E.list.map(o => ({ id: o.id, kind: o.kind, label: o.label, value: o.value, p: o.p, target: o.target, offside: !!o.offside, to: o.to }));
   function world(M, S, ts, ev, h, o = {}) { const held = new Set(ev.filter(e => e.i != null).map(e => e.i));
     return { mates: S.A.map((p, j) => { if (held.has(j)) return [p[0], p[1], 0, 0]; const q = G.runPos(M, j, ts + 2); return [p[0], p[1], cm(q[0] - p[0]), cm(q[1] - p[1])]; }),
-      defs: S.D.map(d => [cm(d[0]), cm(d[1])]), keeper: { x: S.K[0], z: S.K[1] }, wind: M.wind, passer: h, chase: !!o.pro, mateAt: (j, t) => held.has(j) ? S.A[j] : G.runPos(M, j, ts + t) }; }
+      defs: S.D.map(d => [cm(d[0]), cm(d[1])]), dv: S.Dv, dp: M.DP, ap: M.AP, wet: !!M.wet, keeper: { x: S.K[0], z: S.K[1] }, wind: M.wind, passer: h, chase: !!o.pro, mateAt: (j, t) => held.has(j) ? S.A[j] : G.runPos(M, j, ts + t) }; }
   const weight = (pace, high) => (high ? (pace <= 18 ? 1 : .5) : 1 - clamp((Math.abs(pace - 8) - 3) / 7, 0, 1));
   // play a moment from a log of lines; returns every decision and how the move ended ('open' when it waits for the next line)
   function play(M, lines, o = {}) {
@@ -65,9 +65,11 @@
       if (!end && T > M.limit) end = 'time'; }
     const sc = dec.filter(d => !d.touch), n = sc.length; return { dec, end: end || (dec.length >= MAXDEC ? 'time' : 'open'), T, h, ev,
       decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0 }; }
-  // a loose ball: the attacker who gets to it before any defender has it (a mate runs 7 m/s, a defender 6.5 m/s from where the sim left him)
-  function loose(M, t, ev, passer, r) { const S = G.stateAt(M, t, ev), E = r.end; let bm = null, bt = 1e9; S.A.forEach((p, i) => { if (i === passer || M.A[i].role === 'GK') return; const d = hyp(p[0] - E[0], p[1] - E[1]) / 7; if (d < bt) { bt = d; bm = i; } });
-    let dt = 1e9; for (const d of r.defs || []) dt = Math.min(dt, hyp(d[0] - E[0], d[1] - E[1]) / 6.5); dt = Math.min(dt, hyp(S.K[0] - E[0], S.K[1] - E[1]) / 6);
+  // a loose ball: the attacker who gets to it before any defender has it, races run on the body model (KickPhys.reachTime)
+  function loose(M, t, ev, passer, r) { const S = G.stateAt(M, t, ev), E = r.end; const PH = G.PH, env = M.wet ? PH.SURF.wet : PH.SURF.dry; let bm = null, bt = 1e9;
+    /* the race to a loose ball: each man's reach time from the body model (his speed and heading now, his drive, his reaction) */
+    S.A.forEach((p, i) => { if (i === passer || M.A[i].role === 'GK') return; const d = PH.reachTime((M.AP && M.AP[i]) || PH.AVG, p, S.Av[i], E, .6, env); if (d < bt) { bt = d; bm = i; } });
+    let dt = 1e9; (r.defs || []).forEach((d, j) => { dt = Math.min(dt, PH.reachTime((M.DP && M.DP[j]) || PH.AVG, d, [0, 0], E, .6, env)); }); dt = Math.min(dt, hyp(S.K[0] - E[0], S.K[1] - E[1]) / 6 + .3);
     return bt + .2 < dt ? { mate: bm, dt: cm(Math.max(.2, bt)), from: S.A[bm].map(cm) } : { mate: null, dt: cm(dt) }; }
   // pro mode: the best ball found, from the listed best and the search's top spots, each one played in the sim first so only a ball that really arrives counts
   function found(M, S, ts, ev, h, E) { let best = E.best ? Object.assign({ listed: true }, E.best) : null, n = 0; const B = E.B;
