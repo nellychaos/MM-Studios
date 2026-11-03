@@ -13,5 +13,8 @@ function solve(lv, wind, o = {}) { let best = null, tries = 0; const budget = o.
     for (const g of GOALS) for (const l of lines(from, g, [45, 30, 20, 6])) { tries++; consider([...ls, l]); if (best && best.r.stars === 3) return; }
     if (depth <= 1) return;
     mates.forEach((m, i) => { if (last && i === last.to) return; for (const l of lines(from, m, [24, 16, 9, 5])) { tries++; const r = RU.run(lv, [...ls, l], { wind }), s = r.steps[r.steps.length - 1]; if (s && s.kind === 'pass') { go([...ls, l], depth - 1); if (best && best.r.stars === 3) return; } } }); }
-  go([], (lv.par || 1) + 1); return best; }
+  go([], (lv.par || 1) + 1);
+  // a direct free kick the coarse search missed: a fine sweep of the goal mouth, from beyond the posts, at every drawing speed
+  if (!best && !lv.mates.length && !lv.run) for (let x = -3.5; x <= 3.5 && !(best && best.r.stars === 3); x += .25) for (const z of [0, 1, 3]) for (const l of lines(lv.ball, [x, z], [60, 45, 35, 28, 22, 16, 12, 9, 6, 4])) consider([l]);
+  return best; }
 module.exports = { solve, bez, lines };

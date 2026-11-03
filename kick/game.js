@@ -112,21 +112,25 @@ function startLevel(lv, mode) { ST.lv = lv; ST.mode = mode; ST.lines = []; ST.fr
 // ---- drawing: the pointer is projected onto the pitch; the line has to start at the ball ----
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
 const onPitch = e => { v2.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(v2, cam); return ray.ray.intersectPlane(ground, hit) ? [hit.x, hit.z] : null; };
-const inkM = new THREE.MeshBasicMaterial({ color: '#f4eee6', transparent: true, opacity: .85, depthWrite: false }), ink = new THREE.Mesh(new THREE.BufferGeometry(), inkM); ink.renderOrder = 3; scene.add(ink);
-const tooFar = new THREE.MeshBasicMaterial({ color: '#E8622C', transparent: true, opacity: .85, depthWrite: false });
-function drawInk(pts) { if (pts.length < 2) { ink.visible = false; return; } const pos = [], w = .09; let len = 0;
+const inkM = new THREE.MeshBasicMaterial({ color: '#f4eee6', transparent: true, opacity: .9, depthWrite: false, depthTest: false, side: THREE.DoubleSide }), ink = new THREE.Mesh(new THREE.BufferGeometry(), inkM); ink.renderOrder = 5; ink.frustumCulled = false; scene.add(ink);
+const tooFar = new THREE.MeshBasicMaterial({ color: '#E8622C', transparent: true, opacity: .9, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+function drawInk(pts) { if (pts.length < 2) { ink.visible = false; return; } const pos = [], w = .12; let len = 0;
   for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1, nx = -dz / d * w, nz = dx / d * w; pos.push(pts[i][0] + nx, .02, pts[i][1] + nz, pts[i][0] - nx, .02, pts[i][1] - nz); if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); }
   const idx = []; for (let i = 0; i < pts.length - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); ink.geometry.dispose(); ink.geometry = g; ink.visible = true; ink.material = len > SIM.MAXLEN ? tooFar : inkM; }
-const clearInk = () => (ink.visible = false);
+// the realised ball path: a thin orange trace the ball leaves behind (what the foot actually did with the line)
+const trailM = new THREE.LineBasicMaterial({ color: '#E8622C', transparent: true, opacity: .9, depthWrite: false }), trail = new THREE.Line(new THREE.BufferGeometry(), trailM); trail.renderOrder = 4; trail.frustumCulled = false; scene.add(trail);
+function setTrail(path, n) { if (!path || n < 1) { trail.visible = false; return; } const a = new Float32Array((n + 1) * 3); for (let i = 0; i <= n; i++) { a[i * 3] = path[i][0]; a[i * 3 + 1] = Math.max(.03, path[i][1]); a[i * 3 + 2] = path[i][2]; }
+  trail.geometry.dispose(); trail.geometry = new THREE.BufferGeometry(); trail.geometry.setAttribute('position', new THREE.BufferAttribute(a, 3)); trail.visible = true; }
+const clearInk = () => { ink.visible = false; trail.visible = false; };
 // a soft ring at the ball: where a line starts
 const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .62, 48), new THREE.MeshBasicMaterial({ color: '#f4eee6', transparent: true, opacity: .55, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .015; scene.add(ring);
 const D = { on: false, pts: [] }, el = R3.domElement;
-el.addEventListener('pointerdown', e => { if (ST.busy || !ST.lv || document.querySelector('.card.on')) return; const p = onPitch(e); if (!p || Math.hypot(p[0] - ST.from[0], p[1] - ST.from[1]) > 2.2) return;
-  D.on = true; D.id = e.pointerId; D.pts = [ST.from.slice()]; D.t0 = performance.now(); el.setPointerCapture(e.pointerId); $('tip').style.opacity = 0; });
+el.addEventListener('pointerdown', e => { if (ST.busy || !CAM.still || !ST.lv || document.querySelector('.card.on')) return; const p = onPitch(e); if (!p || Math.hypot(p[0] - ST.from[0], p[1] - ST.from[1]) > 2.2) return;
+  D.on = true; D.id = e.pointerId; D.pts = [ST.from.slice()]; D.t0 = e.timeStamp; el.setPointerCapture(e.pointerId); $('tip').style.opacity = 0; });
 el.addEventListener('pointermove', e => { if (!D.on || e.pointerId !== D.id) return; const p = onPitch(e); if (!p) return; const l = D.pts[D.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .3) { D.pts.push(p); drawInk(D.pts); } });
 const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; try { el.releasePointerCapture(D.id); } catch (x) { /* gone */ }
-  if (e.type === 'pointerup' && D.pts.length > 3) shoot({ pts: D.pts.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), ms: Math.round(performance.now() - D.t0) }); else clearInk(); };
+  if (e.type === 'pointerup' && D.pts.length > 3) shoot({ pts: D.pts.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), ms: Math.round(e.timeStamp - D.t0) }); else clearInk(); };
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);
 addEventListener('blur', () => { D.on = false; clearInk(); });   // a drag that leaves the window never sticks
 // ---- a line played: the sim decides, the view plays it back at real speed ----
@@ -137,7 +141,7 @@ function shoot(line) { const res = RU.run(ST.lv, [...ST.lines, line], { wind: ST
   const m0 = (ST.matePos || ST.lv.mates.concat(ST.lv.run ? [ST.lv.ball] : [])).map(p => [p[0], p[1]]), d0 = (ST.defPos || ST.lv.defs).map(p => [p[0], p[1]]);
   ST.moves = { m0, m1: r.mates, d0, d1: r.defs }; show(r.strike.name, Math.round(r.strike.v * 3.6) + ' km/h', 1100); ST.anim = { r, t0: performance.now(), path: r.path }; if (ST.scout) ST.scout.play('watch_through', { once: true, fade: .06 }); }
 function tick(now) { const A = ST.anim; if (!A) return; const k = (now - A.t0) / 1000, n = Math.max(0, Math.min(A.path.length - 1, Math.floor(k * 120))), p = A.path[n];
-  ball.position.set(p[0], p[1], p[2]); const q = A.path[Math.max(0, n - 1)]; ball.rotation.x += (p[2] - q[2]) / SIM.R; ball.rotation.z -= (p[0] - q[0]) / SIM.R;
+  ball.position.set(p[0], p[1], p[2]); if (n !== A.tn) { A.tn = n; setTrail(A.path, n); } const q = A.path[Math.max(0, n - 1)]; ball.rotation.x += (p[2] - q[2]) / SIM.R; ball.rotation.z -= (p[0] - q[0]) / SIM.R;
   if (ST.keeper && ST.lv.keeper != null) { const t = n / Math.max(1, A.path.length - 1); ST.keeper.root.position.x = (ST.lv.keeper || 0) + (A.r.keeperX - (ST.lv.keeper || 0)) * t; if (A.r.keeperDive && t > .6 && !A.dv) { A.dv = 1; ST.keeper.play(A.r.keeperDive > 0 ? 'dive_L' : 'dive_R', { once: true }); } }
   const M = ST.moves, tt = n / Math.max(1, A.path.length - 1); if (M) { (ST.mates || []).forEach((m, i) => { const a = M.m0[i], b = M.m1[i]; if (a && b) (m.root.visible = true), face(m, a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt, p[0], p[2]); }); (ST.defs || []).forEach((d, i) => { const a = M.d0[i], b = M.d1[i]; if (a && b) face(d, a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt, p[0], p[2]); }); }
   if (n < A.path.length - 1 || A.done) return; A.done = true; const r = A.r;
@@ -169,12 +173,13 @@ $('pDaily').onclick = daily; $('pLeague').onclick = league; $('menu').onclick = 
 $('retry').onclick = () => startLevel(ST.lv, 'level'); $('next').onclick = () => startLevel(RU.LEVELS[RU.LEVELS.indexOf(ST.lv) + 1], 'level'); $('home').onclick = () => { for (const c of document.querySelectorAll('.card')) c.classList.remove('on'); $('title').classList.add('on'); };
 $('share').onclick = async () => { const rec = ST.rec, url = location.origin + location.pathname, txt = `Scout Kick No. ${rec.no}\n${RU.strip(rec)}\n${rec.total} of 9 stars\n${url}`;
   try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); show('Copied', '', 1200); } } catch (e) { /* closed */ } };
-window.__kick = { cam, ST, shoot, startLevel, daily, league, RU };
+window.__kick = { cam, CAM, ST, ink, shoot, startLevel, daily, league, RU };
 // ---- boot: the title over the first level; the players load in the background ----
 { const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; startLevel(RU.LEVELS[3], 'level'); $('title').classList.add('on'); $('tip').style.opacity = 0; }
 Promise.all([player(), player(TEAM.keeper), pool('mate', 4), pool('def', 5)]).then(([s, k]) => { ST.scout = s; ST.keeper = k; place(); window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });
 let last = performance.now(); R3.setAnimationLoop(now => { const dt = Math.min(.05, (now - last) / 1000); last = now; WIND.t += dt;
   if (WIND.u) { WIND.u.value = WIND.t; const w = WIND.vec || [0, 0]; WIND.w.value.set(w[0] * .15, w[1] * .15); } mistMat.uniforms.uT.value = WIND.t;
-  if (CAM.to && !ST.anim) { cam.position.lerp(CAM.to.pos, .06); CAM.look.lerp(CAM.to.tgt, .06); cam.lookAt(CAM.look); }
+  if (CAM.to && !ST.anim) { cam.position.lerp(CAM.to.pos, .06); CAM.look.lerp(CAM.to.tgt, .06); if (cam.position.distanceTo(CAM.to.pos) < .02 && CAM.look.distanceTo(CAM.to.tgt) < .02) { cam.position.copy(CAM.to.pos); CAM.look.copy(CAM.to.tgt); } cam.lookAt(CAM.look); }
+  CAM.still = !CAM.to || (cam.position.equals(CAM.to.pos) && CAM.look.equals(CAM.to.tgt));
   for (const p of [ST.scout, ST.keeper, ...(ST.mates || []), ...(ST.defs || [])]) if (p) p.mx.update(dt); tick(now); ring.visible = !ST.busy && !!ST.from; if (ST.from) { ring.position.x = ST.from[0]; ring.position.z = ST.from[1]; ring.material.opacity = .35 + .25 * Math.sin(now / 300); } R3.render(scene, cam); });
 plantGrass(0, -16); resize();
