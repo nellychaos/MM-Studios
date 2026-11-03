@@ -20,7 +20,7 @@ npm run gate
 |---|---|
 | `unit` | `npm test`: core conformance, progression, API, replays, audio |
 | `game` | `smash/test.js`, `sixes/prototype/test.js`, `sixes/prototype/placement.test.mjs` |
-| `swing` | Scout Swing: `golf-v3/test.js --quick` (no solver), `golf-v3/playtest.mjs` (a round by real touch) and `golf-v3/qa-smoke.mjs` (a Daily Round on desktop and phone, the Weekend 9) |
+| `swing` | Scout Swing: `golf-v3/test.js --quick` (no solver), `golf-v3/playtest.mjs` (a round by real touch), `golf-v3/surface.test.mjs` (every hole: no decor in water, the drawn green on the true surface, the flyby on the green, no x-ray in the cup) and `golf-v3/qa-smoke.mjs` (a Daily Round on desktop and phone, the Weekend 9) |
 | `fuzz` | `tools/regress/fuzz.mjs`: the physics fuzz, quick mode |
 | `bundle` | `tools/regress/bundle_fresh.mjs`: the Sixes bundles are clean builds of `src/` |
 | `site` | `tools/build_site.sh` into a temp folder, then `tools/smoke.mjs` on its Smash and Sixes and `golf-v3/qa-smoke.mjs` (`SWING_URL`) on its `/swing/` |

@@ -52,9 +52,10 @@ const ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BR, 12, 8), new THREE.
 const addAll = () => world.scene.add(ball, shadow, trail, aimLine, ring, ghostG, ghostBall);
 const setLine = (l, P, lift = .05) => { l.geometry.dispose(); l.geometry = new THREE.BufferGeometry().setFromPoints((P || []).map(p => W(p[0], p[1], p[2] + lift))); l.visible = !!(P && P.length > 1); };
 const H = () => HO.hole(G.R.holes[G.hi]);
-// v5c: a holed ball rests in the cup: below the rim, drawn over the dark cup disc (which ignores depth) and under the flag, at true size, from any camera
-function ballInCup(on) { G.inCup = !!on; ball.material.depthTest = !on; ball.material.color.set(on ? '#D9D9D2' : '#FFFFFF'); ball.renderOrder = on ? 6 : 8;
-  if (on) { const h = H(), c = h.cup, g = h.h(c[0], c[1]); ball.visible = true; shadow.visible = false; ball.scale.setScalar(1); ball.position.copy(W(c[0], c[1], g - .03)); } }
+// a holed ball rests in the cup at true size, its top 1 cm over the rim, drawn after the dark cup disc. The depth test stays on: no x-ray, so
+// the green, Scout or a contour in front of the cup hides it like any other object (v5c drew it through everything)
+function ballInCup(on) { G.inCup = !!on; ball.material.color.set(on ? '#D9D9D2' : '#FFFFFF'); ball.renderOrder = on ? 6 : 8;
+  if (on) { const h = H(), c = h.cup, g = h.h(c[0], c[1]); ball.visible = true; shadow.visible = false; ball.scale.setScalar(1); ball.position.copy(W(c[0], c[1], g + .01 - BR)); } }
 function placeBall(x, y, z) { if (G.inCup) ballInCup(false); const h = H(), g = h.h(x, y); ball.position.copy(W(x, y, (z == null ? g : Math.max(z, g)) + BR)); shadow.position.copy(W(x, y, g + .03)); }
 
 // ---------- camera rig: each mode gives a wanted eye and look point; the camera eases toward them ----------
@@ -67,7 +68,7 @@ function want() {
     if (G.mode === 'map' && G.mz && G.mz.k > .002) { const gr = h.green, c = G.mz.c || [gr.x, gr.y], R = Math.max(gr.rx, gr.ry), hz = R * 2.4 + 10, gz = h.h(c[0], c[1]), k = G.mz.k, ke = k * k * (3 - 2 * k); // v5c: top-down zoom on the green
       wEye.lerp(W(c[0], c[1] - hz * .06, gz + hz), ke); wLook.lerp(W(c[0], c[1], gz), ke); ease = 7; }
     else { const q = (k - .3) / .7, P = flyPath(h), p = along(P, 1 - q), n = along(P, Math.max(0, 1 - q - .08)); // the flyover: from the green back to the tee along the hole
-      wEye.copy(W(p[0] - (n[0] - p[0]) * 3 + 0, p[1] - (n[1] - p[1]) * 3 - 30, hz(p) + 34)); wLook.copy(W(p[0] + (p[0] - n[0]) * 2, p[1] + (p[1] - n[1]) * 2 + 40, hz(p))); ease = 2; }
+      wEye.copy(W(p[0] - (n[0] - p[0]) * 3 + 0, p[1] - (n[1] - p[1]) * 3 - 30, hz(p) + 34)); wLook.copy(W(p[0], p[1], hz(p))); ease = 2; } // look at the point on the hole (the green first), not past it
     if (G.mode === 'overview' && G.t > 5.8 / FAST) address(); return; }
   if (G.mode === 'aim' || G.mode === 'putt') { const ya = G.look[0] * Math.PI / 180, ff = [Math.sin(a + ya), Math.cos(a + ya)];
     if (G.mode === 'aim') { wEye.copy(W(b[0] - f[0] * 6.5, b[1] - f[1] * 6.5, hz(b) + 2.3)); const d = Math.min(G.target || 150, 230) * .5; wLook.copy(W(b[0] + ff[0] * d, b[1] + ff[1] * d, hz(b) + 1 + G.look[1] * d / 40)); ease = 3.2; }
@@ -510,7 +511,9 @@ G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.map(s => ({ id: s.i
     const I = { a: Math.round(a * 100), p: Math.round(p * 1000), sx: putt ? 0 : st.sx, sy: putt ? 0 : st.sy, club: G.club, ms: 900, c: SWG.kindFor(G.club), path: o.path || 0, wob: o.wob || 0, set: G.set };
     if (!putt && G.tgt) { I.tx = Math.round(G.tgt[0] * 10); I.ty = Math.round(G.tgt[1] * 10); } return play(I); },
   gesture: pts => gestureShot(pts), target: (px, py) => placeTarget(px, py), trace: () => G.lastSwing, flagScreen: () => { if (!world.flag) return null; const v = world.flag.position.clone(); v.y += 1.2; v.project(cam); return v.z > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
-  teleport: (x, y) => { G.st.ball = [x, y]; placeBall(x, y); address(); }, ghost: c => { G.ghost = ghostFrom(typeof c === 'string' ? RU.unpack(c) : c); drawGhost(); } };
+  teleport: (x, y) => { G.st.ball = [x, y]; placeBall(x, y); address(); },
+  // golf-v3/surface.test.mjs: the flyby's look point at a time (course x, y, z), and the holed ball
+  camAt: t => { const m = G.mode, o = G.t; G.mode = 'overview'; G.t = t; want(); G.mode = m; G.t = o; return [wLook.x, -wLook.z, wLook.y]; }, inCup: on => ballInCup(on), ghost: c => { G.ghost = ghostFrom(typeof c === 'string' ? RU.unpack(c) : c); drawGhost(); } };
 // ---------- frame ----------
 let last = performance.now(), T = 0; const _auD = new THREE.Vector3();   // audio listener direction (reused)
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt; T += dt;
