@@ -113,12 +113,12 @@ function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T,
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 // ---- camera: high behind the ball, looking up the pitch at the players who matter for this touch ----
-function frameCam(snap) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (tall ? 15 : 16) && p[1] > b[1] - 6;
+function frameCam(snap) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 18 : 16)) && p[1] > b[1] - 6;
   const pts = [b, ...S.A.filter(near), ...S.D.filter(near)]; if (b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
-  const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), .3);
-  const ang = innerHeight > innerWidth ? .72 : .6, dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = tall ? 17 : 9, pos = new THREE.Vector3();
+  const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), CT.lb || (tall ? .6 : .3));
+  const ang = CT.ang || (tall ? .45 : .6), dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 10 : 9), pos = new THREE.Vector3();
   const put = () => { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); };
-  for (; d < (tall ? 42 : 95); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < .9 && v.y > -.8 && v.y < .82; })) break; }
+  for (; d < (CT.dmax || (tall ? 20 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < (CT.xb || (tall ? 1.3 : .9)) && v.y > -.8 && v.y < .82; })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); }
   lod(); sun.position.set(c.x - 30, 45, c.z - 20); sun.target.position.copy(c); plantGrass(b[0], b[1] + 8); }
 // ---- a moment ----
@@ -203,7 +203,7 @@ $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navi
 // ---- the live clock: the world runs until he touches the ball; if he waits too long a man gets to him ----
 function live(dt) { if (ST.phase !== 'live' || !CAM.still) return; if (ST.freeze > 0) { ST.freeze -= dt; return; } ST.clock += dt; const T = ST.T0 + ST.clock;
   if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; } pose(T, dt); }
-window.__kick = { cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
+window.__kick = { frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
 // ---- boot: the title over a moment from today; the players load in the background ----
 { const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('title').classList.add('on'); tip(''); }
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });
