@@ -30,7 +30,7 @@
       const dx = B[0] - line.pts[0][0], dz = B[1] - line.pts[0][1], L = SIM.clean({ pts: line.pts.map(p => [p[0] + dx, p[1] + dz]), ms: line.ms }); L.pts[0] = [cm(B[0]), cm(B[1])];
       const Ep = L.pts[L.pts.length - 1], chord = hyp(Ep[0] - B[0], Ep[1] - B[1]); let chosen = null, exe = 0, out;
       const valueOf = id => { const x = E.list.find(q => q.id === id); return x ? x.value : 0; };
-      if (chord <= 6.5) { const dur = cm(Math.max(.3, chord / 6.2)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to }; ev.push(cev);
+      if (chord <= 6.5 && Ep[1] <= -0.5) { const dur = cm(Math.max(.3, chord / 6.2)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to }; ev.push(cev);
         let lost = false; for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; for (const d of St.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .9) lost = true; }
         chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = null; D.dur = dur;
         if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; } else end = 'tackled'; }
@@ -49,7 +49,7 @@
     const n = dec.length; return { dec, end: end || (dec.length >= MAXDEC ? 'time' : 'open'), T, h, ev,
       decision: n ? Math.round(dec.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(dec.reduce((a, d) => a + d.exe, 0) / n) : 0 }; }
   // a line for an option, drawn the way a good player would: ground passes at a weight he can take, long balls lofted, shots driven to a corner
-  function lineFor(B, opt) { const t = opt.kind === 'shot' ? [opt.target[0] + (B[0] > 0 ? -2.9 : 2.9), 1] : opt.target, d = hyp(t[0] - B[0], t[1] - B[1]), n = 16, pts = [];
+  function lineFor(B, opt) { const t = opt.kind === 'shot' ? [opt.target[0], 1] : opt.target, d = hyp(t[0] - B[0], t[1] - B[1]), n = 16, pts = [];
     for (let i = 0; i <= n; i++) pts.push([cm(B[0] + (t[0] - B[0]) * i / n), cm(B[1] + (t[1] - B[1]) * i / n)]);
     const vd = opt.kind === 'shot' ? 48 : opt.kind === 'carry' ? 10 : opt.air ? 9 : 28; return { pts, ms: Math.max(80, Math.round(d / vd * 1000)) }; }
   // the bot: plays the best option at once, each decision (tests and the screenshot run)

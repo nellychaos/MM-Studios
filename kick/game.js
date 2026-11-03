@@ -92,9 +92,20 @@ const TEAM = { att: null, def: '#4a5866', keeper: '#202224' };
 const disc = (col, r = .6) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .012; return m; };
 const face = (p, x, z, tx, tz) => { p.root.position.set(x, 0, z); if (Math.hypot(tx - x, tz - z) > .05) p.root.rotation.y = Math.atan2(tx - x, tz - z); };
 function move(p, x, z, tx, tz, dt) { const o = p.root.position, sp = dt > 0 ? Math.hypot(x - o.x, z - o.z) / dt : 0; face(p, x, z, tx, tz); const want = sp > 1.6 ? 'stride' : p.rest; if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? Math.min(1.5, .55 + sp / 7) : 1 }); } }
-let loaded = false; const ready = Promise.all([...Array(11)].map(() => player(TEAM.att).then(p => (p.root.add(disc('#E8622C')), (p.rest = 'ready'), p))))
-  .then(a => (ST.att = a, Promise.all([...Array(10)].map(() => player(TEAM.def).then(p => (p.root.add(disc('#26303a')), (p.rest = 'field_ready'), p)))))).then(d => { ST.def = d; return player(TEAM.keeper); })
-  .then(k => { ST.keeper = k; k.rest = 'keeper_crouch'; loaded = true; if (ST.M) pose(ST.T0 + ST.clock, 0); });
+// ---- LOD: every player starts as a light stand in (capsule and head, shared geometry) so the pitch is up at once.
+// Only a small pool of full Scout models is parsed (9 instead of 22) and handed to the players nearest the ball ----
+const PX = { body: new THREE.CapsuleGeometry(.26, .9, 3, 8), head: new THREE.SphereGeometry(.17, 10, 8) }, skin = new THREE.MeshLambertMaterial({ color: '#c9a27e' });
+function slot(tint, ring, rest) { const root = new THREE.Group(), px = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: tint || '#E8622C' });
+  const b = new THREE.Mesh(PX.body, m); b.position.y = .73; b.castShadow = true; const h = new THREE.Mesh(PX.head, skin); h.position.y = 1.36; h.castShadow = true; px.add(b, h); root.add(px, disc(ring)); scene.add(root);
+  const P = { root, px, full: null, rest, want: null, play(n, o) { if (P.full) P.full.play(n, o); }, mx: { update(dt) { if (P.full) P.full.mx.update(dt); } } }; return P; }
+function give(P, F) { if (P.full === F) return; if (F.owner) { F.owner.full = null; F.owner.px.visible = true; F.owner.want = null; } F.owner = P; P.full = F; P.px.visible = false; P.root.add(F.root); F.root.position.set(0, 0, 0); F.root.rotation.set(0, 0, 0); P.want = null; }
+const POOL = { att: [], def: [] }; let loaded = false;
+ST.att = [...Array(11)].map(() => slot(TEAM.att, '#E8622C', 'ready')); ST.def = [...Array(10)].map(() => slot(TEAM.def, '#26303a', 'field_ready')); ST.keeper = slot(TEAM.keeper, '#26303a', 'keeper_crouch'); loaded = true;
+const full = tint => player(tint).then(F => (scene.remove(F.root), F));
+const ready = full(TEAM.keeper).then(F => give(ST.keeper, F)).then(() => Promise.all([...Array(5)].map(() => full(TEAM.att).then(F => POOL.att.push(F))))).then(() => Promise.all([...Array(3)].map(() => full(TEAM.def).then(F => POOL.def.push(F))))).then(() => { POOL.ok = true; if (ST.M) { lod(); pose(ST.T0 + ST.clock, 0); } });
+function lod() { if (!ST.S) return; const b = ST.S.ball; for (const [k, arr, pts] of [['att', ST.att, ST.S.A], ['def', ST.def, ST.S.D]]) { const pool = POOL[k]; if (!pool.length) continue;
+  const order = pts.map((p, i) => [p ? Math.hypot(p[0] - b[0], p[1] - b[1]) : 1e9, i]).sort((a, c) => a[0] - c[0]).slice(0, pool.length).map(x => x[1]);
+  const keep = new Set(order), free = pool.filter(F => !F.owner || !keep.has(arr.indexOf(F.owner))); for (const i of order) if (!arr[i].full) give(arr[i], free.shift()); } }
 // ---- where everyone is at moment time T (the moment's own model, the same one the rules and the evaluator read) ----
 function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T, ev); ST.S = S; const b = ballOver || [S.ball[0], .11, S.ball[1]];
   if (loaded) { S.A.forEach((p, i) => { const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? p[0] : b[0], tz = i === S.h ? 0 : b[2]; move(P, p[0], p[1], i === S.h && !ballOver ? p[0] : tx, i === S.h && !ballOver ? p[1] + 5 : tz, dt); });
@@ -102,14 +113,14 @@ function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T,
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 // ---- camera: high behind the ball, looking up the pitch at the players who matter for this touch ----
-function frameCam(snap) { const S = ST.S, b = S.ball, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < 22 && p[1] > b[1] - 8;
-  const pts = [b, ...S.A.filter(near), ...S.D.filter(near)]; if (b[1] > -40) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
+function frameCam(snap) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (tall ? 15 : 16) && p[1] > b[1] - 6;
+  const pts = [b, ...S.A.filter(near), ...S.D.filter(near)]; if (b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
   const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), .3);
-  const ang = innerHeight > innerWidth ? 1.15 : .9, dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = 14, pos = new THREE.Vector3();
+  const ang = innerHeight > innerWidth ? .72 : .6, dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = tall ? 17 : 9, pos = new THREE.Vector3();
   const put = () => { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); };
-  for (; d < 95; d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < .84 && v.y > -.72 && v.y < .74; })) break; }
+  for (; d < (tall ? 42 : 95); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < .9 && v.y > -.8 && v.y < .82; })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); }
-  sun.position.set(c.x - 30, 45, c.z - 20); sun.target.position.copy(c); plantGrass(b[0], b[1] + 8); }
+  lod(); sun.position.set(c.x - 30, 45, c.z - 20); sun.target.position.copy(c); plantGrass(b[0], b[1] + 8); }
 // ---- a moment ----
 const $h = (id, t) => ($(id).textContent = t), cards = () => document.querySelectorAll('.card'), hideCards = () => { for (const c of cards()) c.classList.remove('on'); };
 function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 1.2;
@@ -154,15 +165,15 @@ function show(t, sub, ms = 1800) { const m = $('msg'); m.innerHTML = t + (sub ? 
 // ---- the coach's read: every lane from where he struck it, its value, the one he took, and the two scores ----
 const lanes = new THREE.Group(); scene.add(lanes); const tags = [];
 function clearLanes() { for (const m of lanes.children) m.geometry.dispose(); lanes.clear(); tags.length = 0; $('tags').innerHTML = ''; }
-const pct = v => (v * 100 >= 10 ? Math.round(v * 100) : (Math.round(v * 1000) / 10).toFixed(1)) + '%';
+const pct = v => String(Math.max(0, Math.min(100, Math.round(v * 100))));
 function review() { const d = ST.d; ST.phase = 'review'; clearLanes(); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
   const shown = d.opts.slice().sort((a, b) => b.value - a.value).slice(0, 6); if (d.chosen && !shown.some(o => o.id === d.chosen)) shown.push(d.opts.find(o => o.id === d.chosen));
   for (const o of shown) { if (!o) continue; const r = o.value / best, me = o.id === d.chosen, tgt = o.kind === 'shot' ? [o.target[0], -.2] : o.target;
     const col = me ? '#E8622C' : new THREE.Color('#6f7b85').lerp(new THREE.Color('#f4eee6'), r).getStyle(), m = new THREE.Mesh(ribbon([from, tgt], me ? .2 : .07 + .12 * r, .03), flat(col, me ? .95 : .35 + .5 * r)); m.renderOrder = me ? 7 : 6; lanes.add(m);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(me ? .45 : .32, 24), flat(col, .9)); dot.rotation.x = -Math.PI / 2; dot.position.set(tgt[0], .035, tgt[1]); dot.renderOrder = 7; lanes.add(dot);
-    const t = document.createElement('div'); t.className = 'tag' + (me ? ' me' : '') + (o.id === d.best ? ' top' : ''); t.innerHTML = `${o.label}${o.offside ? ', offside' : ''}<b>${pct(o.value)}</b>`; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); }
+    const t = document.createElement('div'); t.className = 'tag' + (me ? ' me' : '') + (o.id === d.best ? ' top' : ''); t.innerHTML = `${o.label}${o.offside ? ', offside' : ''}<b>${pct(o.p)}<i> chance</i></b>`; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); }
   const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : RU.WORD[d.out] || '';
-  const bestO = d.opts.find(o => o.id === d.best), note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.chosen === d.best ? 'The best ball on.' : bestO ? `The best ball on was ${bestO.label}, ${pct(bestO.value)}.` : '';
+  const bestO = d.opts.find(o => o.id === d.best), note = !d.chosen ? (d.out === 'closed' ? 'He waited and the gap shut.' : 'The clock ran down.') : d.chosen === d.best ? 'The best ball on.' : bestO ? `The best ball on was ${bestO.label}, ${pct(bestO.p)} in 100.` : '';
   $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', [d.label && d.chosen ? `You played ${d.label}.` : '', note, d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : ''].filter(Boolean).join(' '));
   $('rvGo').textContent = ST.res.end === 'open' ? 'Play on' : 'See the move'; $('review').classList.add('on'); }
 $('rvGo').onclick = () => { $('review').classList.remove('on'); if (ST.res.end === 'open') nextTouch(); else finish(); };
@@ -191,7 +202,7 @@ $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navi
 // ---- the live clock: the world runs until he touches the ball; if he waits too long a man gets to him ----
 function live(dt) { if (ST.phase !== 'live' || !CAM.still) return; if (ST.freeze > 0) { ST.freeze -= dt; return; } ST.clock += dt; const T = ST.T0 + ST.clock;
   if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; } pose(T, dt); }
-window.__kick = { cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => loaded };
+window.__kick = { cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
 // ---- boot: the title over a moment from today; the players load in the background ----
 { const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('title').classList.add('on'); tip(''); }
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });

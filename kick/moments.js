@@ -110,6 +110,15 @@
   function offside(S, j, B) { const p = S.A[j], zs = S.D.map(d => d[1]).concat([S.K[1]]).sort((a, b) => b - a), second = zs[1];
     return p[1] > (B[1] > second ? B[1] : second) + 0.05 && p[1] > -52.5; }
   // ---- value: a goal's chance from a spot, and the threat of having the ball there ----
+  // ---- the chance models. Each option kind has a logistic model over plain features (no log, so it replays bit for bit).
+  // The weights are fitted by kick/calib.js against the sim's own outcomes (and later against real event data in the same schema).
+  /*CAL*/const CAL = {"ground":[0.5042,0.5889,1.9381,-0.8299,-0.583,1.0264],"air":[8.3904,2.0257,-2.5183,-2.0344,-2.3299,-3.1907],"carry":[-4.303,-1.1269,0.4942,4.3492],"shot":[-6.5118,-3.5395,2.4181,4.5555,14.8756]};/*CAL*/
+  const sig = z => 1 / (1 + mexp(-z)), dot = (w, f) => { let z = 0; for (let i = 0; i < w.length; i++) z += w[i] * f[i]; return z; };
+  const FEAT = {
+    pass: (raw, d, pres, bs) => [1, raw, raw * raw, d / 20, pres, bs],
+    carry: (raw, dn, dp) => [1, raw, dn / 5 > 2 ? 2 : dn / 5, dp / 5 > 2 ? 2 : dp / 5],
+    shot: (d, ang, raw, kx) => [1, d / 20, ang, raw, kx / 3] };
+  const chance = (kind, f) => sig(dot(CAL[kind], f));
   function xG(p) { const d = hyp(p[0], p[1]) || .1, ang = clamp(-p[1] / d * 1.1, .12, 1); return ang / (1 + mexp(0.17 * d - 1.1)); }
   function xT(p) { const d = hyp(p[0], p[1]), g = xG(p) * .95, t = 0.004 + 0.11 * mexp(-d / 16); return g > t ? g : t; }
   function lane(S, from, to, vb, M, air) { const dx = to[0] - from[0], dz = to[1] - from[1], d2 = dx * dx + dz * dz || 1e-9, d = Math.sqrt(d2); let surv = 1;
@@ -134,11 +143,13 @@
       let dp = 1e9; for (const p of S.D) { const e = hyp(p[0] - tgt[0], p[1] - tgt[1]) - M.vdef * tt * .5; if (e < dp) dp = e; } const pres = clamp(1 - (dp - 1) / 7, 0, 1);
       const nx = hasHold.has(j) ? [0, 0] : runPos(M, j, T + tt + .2), vx = nx[0] - tgt[0], vz = nx[1] - tgt[1], vl = hyp(vx, vz), gl = hyp(tgt[0], tgt[1]) || 1;
       const f = vl > .2 ? (-tgt[0] * vx - tgt[1] * vz) / (gl * vl) : ((B[0] - tgt[0]) * -tgt[0] + (B[1] - tgt[1]) * -tgt[1]) / (gl * (hyp(B[0] - tgt[0], B[1] - tgt[1]) || 1)), bs = .72 + .28 * (f + 1) / 2;
-      const off = offside(S, j, B), p = surv * (1 - .25 * pres);
-      out.push({ id: 'p' + j, kind: 'pass', to: j, role: M.A[j].role, run: M.A[j].run.type, label: label(M, S, B, j, tgt, air), air, target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), offside: off, value: off ? 0 : Math.round(p * xT(tgt) * (1 - .45 * pres) * bs * 10000) / 10000 }); }
+      const off = offside(S, j, B), raw = air ? sa / (.86 - da * .003) : sg / (.97 - dg * .003), fx = FEAT.pass(raw, d, pres, bs), p = chance(air ? 'air' : 'ground', fx);
+      out.push({ id: 'p' + j, kind: 'pass', to: j, role: M.A[j].role, run: M.A[j].run.type, label: label(M, S, B, j, tgt, air), air, target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f: fx, offside: off, value: off ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * bs * 10000) / 10000 }); }
     { const gl = hyp(B[0], B[1]) || 1, cx = -B[0] / gl * .35, cz = 1, cl = hyp(cx, cz), tgt = [B[0] + cx / cl * 6, B[1] + cz / cl * 6]; if (tgt[1] > -1) tgt[1] = -1;
-      const surv = lane(S, B, tgt, 6.2, M, false); out.push({ id: 'carry', kind: 'carry', label: 'the carry', target: [cm(tgt[0]), cm(tgt[1])], p: cm(surv), value: Math.round(surv * xT(tgt) * .95 * 10000) / 10000 }); }
-    if (hyp(B[0], B[1]) < 35) { const surv = lane(S, B, [0, 0], 24, M, false); out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [0, 0], p: cm(surv), value: Math.round(xG(B) * surv * 10000) / 10000 }); }
+      const raw = lane(S, B, tgt, 6.2, M, false); let dn = 1e9, dp = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dp) dp = b; }
+      const f = FEAT.carry(raw, dn, dp), p = chance('carry', f); out.push({ id: 'carry', kind: 'carry', label: 'the carry', target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
+    if (hyp(B[0], B[1]) < 35) { const d = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / d, 0, 1), raw = lane(S, B, [0, 0], 24, M, false), f = FEAT.shot(d, ang, raw, Math.abs(S.K[0] - B[0] * .9 / (d || 1))), p = chance('shot', f);
+      const aim = S.K[0] - B[0] * .9 / d > 0 ? -2.7 : 2.7; out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [aim, 0], p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
     let best = null; for (const o of out) if (!best || o.value > best.value) best = o; return { S, B, h, T, list: out, best }; }
   // ---- the realism filter ----
   function real(M) { const S = stateAt(M, 0), all = S.A.concat(S.D), why = [];
@@ -155,6 +166,6 @@
     if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
     return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
-  const API = { ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, start, runPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  const API = { CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, start, runPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
