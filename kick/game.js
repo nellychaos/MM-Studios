@@ -81,7 +81,7 @@ const clipsP = L.loadAsync(BASE + 'scout_clips.mo.glb').catch(() => L.loadAsync(
 const bodyP = fetch(BASE + 'scout_lod1.glb').then(r => r.arrayBuffer());
 function player(tint) { return Promise.all([bodyP.then(b => L.parseAsync(b.slice(0), BASE)), clipsP]).then(([m, c]) => { const sc = m.scene, B = {};
   sc.traverse(x => { if (x.name.startsWith('prop_')) x.visible = false; if (x.isBone) B[x.name] = x; if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; if (tint && x.name === 'Scout_Body') { x.material = x.material.clone(); x.material.color.set(tint); } } });
-  const root = new THREE.Group(); root.add(sc); sc.scale.setScalar(.94); // Scout's bind pose is 1.63 m at scale 1; .94 gives 1.8 m including the ears, against the real 105 x 68 m pitch scene.add(root); const mx = new THREE.AnimationMixer(sc), clips = {}; for (const a of c.animations) clips[a.name] = a;
+  const root = new THREE.Group(); root.add(sc); sc.scale.setScalar(.94); /* Scout's bind pose is 1.63 m at scale 1, so .94 gives 1.8 m with the ears, against the real 105 x 68 m pitch */ scene.add(root); const mx = new THREE.AnimationMixer(sc), clips = {}; for (const a of c.animations) clips[a.name] = a;
   const P = { root, B, mx, clips, cur: null, play(name, o = {}) { const cl = clips[name]; if (!cl) return; const a = mx.clipAction(cl); if (P.cur && P.cur !== a) P.cur.fadeOut(o.fade ?? .15); a.reset(); a.setLoop(o.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = true; a.timeScale = o.speed || 1; a.fadeIn(o.fade ?? .15).play(); P.cur = a; } };
   return P; }); }
 const CAM = { look: new THREE.Vector3(0, 0, -30) };
@@ -113,12 +113,14 @@ function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T,
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 // ---- camera: high behind the ball, looking up the pitch at the players who matter for this touch ----
-function frameCam(snap) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 18 : 16)) && p[1] > b[1] - 6;
-  const pts = [b, ...S.A.filter(near), ...S.D.filter(near)]; if (b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
+function frameCam(snap) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 10 : 12)) && p[1] > b[1] - 6;
+  const dd = p => Math.hypot(p[0] - b[0], p[1] - b[1]), kn = (arr, k) => arr.filter(p => p && dd(p) > .5 && dd(p) < (CT.far || 30) && p[1] > b[1] - 6).sort((p, q) => dd(p) - dd(q)).slice(0, k);
+  /* frame the ball, its nearest options and markers, and any run within the near radius; pull back only when those demand it (a long switch) */
+  const pts = [b, ...kn(S.A, CT.ka || (tall ? 2 : 3)), ...kn(S.D, CT.kd || 1), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
   const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), CT.lb || (tall ? .6 : .3));
-  const ang = CT.ang || (tall ? .45 : .6), dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 10 : 9), pos = new THREE.Vector3();
+  const ang = CT.ang || (tall ? .5 : .58), dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 8 : 7), pos = new THREE.Vector3();
   const put = () => { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); };
-  for (; d < (CT.dmax || (tall ? 20 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < (CT.xb || (tall ? 1.3 : .9)) && v.y > -.8 && v.y < .82; })) break; }
+  for (; d < (CT.dmax || (tall ? 18 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82; })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); }
   lod(); sun.position.set(c.x - 30, 45, c.z - 20); sun.target.position.copy(c); plantGrass(b[0], b[1] + 8); }
 // ---- a moment ----
