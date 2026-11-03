@@ -17,7 +17,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
-export const CLIPS = ['smash/assets/scout/scout_clips.glb', 'sixes/prototype/assets/scout/scout_clips_cricket.glb'];
+export const CLIPS = ['smash/assets/scout/scout_clips.glb', 'sixes/prototype/assets/scout/scout_clips_cricket.glb', 'golf-v3/assets/scout/scout_clips_golf.glb'];
+// a game's clip file cut from the full one (art/scout/scout_clips.glb) by this tool: --pack writes it (only these clips, every value
+// copied as it is), the check fails when it no longer matches the full file. Smash and Sixes get theirs from
+// Blender (art/scout/scripts/export_split.py). Swing plays only these (golf-v3/scout.js: the stance, idle and the emotes)
+export const SUBSETS = [{ out: 'golf-v3/assets/scout/scout_clips_golf.glb', from: 'art/scout/scout_clips.glb', meta: 'art/scout/scout_anims.json',
+  clips: ['bat_stance', 'idle', 'celebrate', 'celebrate_bat', 'groan', 'wipe_brow', 'dejected', 'walkback_shrug'] }];
+const metaFile = rel => { const s = SUBSETS.find(x => x.out === rel); return path.join(ROOT, s ? s.meta : path.join(path.dirname(rel), 'scout_anims.json')); };
 export const packedName = f => f.replace(/\.glb$/, '.mo.glb');
 const GLTFPACK = ['-y', 'gltfpack@1.3.0'], PACK_ARGS = ['-cc', '-kn', '-ac', '-af', '0'];
 const LIMIT = { keyDeg: 1, jointMm: 6, contactMm: 6 }; // the paw on a stroke's contact frame: 6 mm is well inside the ball
@@ -89,13 +95,52 @@ async function check(rel, meta) {
   return r;
 }
 
+// a GLB with only some of its animations: the kept clips and the skin, and only the data they use, byte for byte (gltfpack -noq
+// would thin the keys: up to 0.8 degrees off). Clip files hold no mesh, so the accessors are the clips' and the skin's
+function keepClips(buf, names) {
+  const L = buf.readUInt32LE(12), j = JSON.parse(buf.slice(20, 20 + L).toString()), bin = buf.slice(28 + L, 28 + L + buf.readUInt32LE(20 + L));
+  j.animations = j.animations.filter(a => names.includes(a.name));
+  const acc = new Map(), use = i => { if (i != null && !acc.has(i)) acc.set(i, acc.size); return acc.get(i); };
+  for (const a of j.animations) for (const sm of a.samplers) { sm.input = use(sm.input); sm.output = use(sm.output); }
+  for (const sk of j.skins || []) if (sk.inverseBindMatrices != null) sk.inverseBindMatrices = use(sk.inverseBindMatrices);
+  const views = [], parts = []; let off = 0;
+  j.accessors = [...acc.keys()].map(i => { const a = { ...j.accessors[i] }, v = j.bufferViews[a.bufferView], bytes = bin.slice(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength);
+    const nv = { buffer: 0, byteOffset: off, byteLength: v.byteLength }; if (v.byteStride) nv.byteStride = v.byteStride; a.bufferView = views.push(nv) - 1;
+    const pad = (4 - v.byteLength % 4) % 4; parts.push(bytes, Buffer.alloc(pad)); off += v.byteLength + pad; return a; });
+  j.bufferViews = views; j.buffers = [{ byteLength: off }];
+  let js = Buffer.from(JSON.stringify(j)); if (js.length % 4) js = Buffer.concat([js, Buffer.alloc(4 - js.length % 4, 0x20)]);
+  const nb = Buffer.concat(parts), head = Buffer.alloc(20), bh = Buffer.alloc(8);
+  head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(20 + js.length + 8 + nb.length, 8); head.writeUInt32LE(js.length, 12); head.writeUInt32LE(0x4e4f534a, 16);
+  bh.writeUInt32LE(nb.length, 0); bh.writeUInt32LE(0x004e4942, 4);
+  return Buffer.concat([head, js, bh, nb]);
+}
+// the cut file against the full one: the same clips, and every track's times and values exactly the same
+async function checkSubset(S) {
+  const r = { file: S.out, ok: true, errors: [] }, bad = m => { r.ok = false; r.errors.push(m); };
+  if (!fs.existsSync(path.join(ROOT, S.out))) { bad('missing: run node tools/clips_pack.mjs --pack'); return r; }
+  const [F, C] = await Promise.all([parse(fs.readFileSync(path.join(ROOT, S.from))), parse(fs.readFileSync(path.join(ROOT, S.out)))]);
+  const have = C.animations.map(a => a.name).sort().join(','), want = [...S.clips].sort().join(',');
+  if (have !== want) { bad(`clips ${have}, not ${want} (run --pack)`); return r; }
+  let tracks = 0; const same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+  for (const cc of C.animations) { const cf = F.animations.find(a => a.name === cc.name); if (!cf) { bad(cc.name + ' is not in ' + S.from); continue; }
+    if (cf.tracks.length !== cc.tracks.length) bad(`${cc.name}: ${cc.tracks.length} tracks, ${cf.tracks.length} in ${S.from} (run --pack)`);
+    for (const t of cf.tracks) { const u = cc.tracks.find(x => x.name === t.name); tracks++;
+      if (!u || !same(t.times, u.times) || !same(t.values, u.values)) { bad(`${cc.name} ${t.name} differs from ${S.from} (run --pack)`); break; } } }
+  r.msg = `${C.animations.length} clips, ${tracks} tracks, every key the same as in ${S.from}`; return r;
+}
+
+if (argv.includes('--pack')) for (const S of SUBSETS) {
+  fs.mkdirSync(path.dirname(path.join(ROOT, S.out)), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, S.out), keepClips(fs.readFileSync(path.join(ROOT, S.from)), S.clips));
+}
 if (argv.includes('--pack')) for (const rel of CLIPS) {
   const raw = path.join(ROOT, rel), mo = path.join(ROOT, packedName(rel));
   execFileSync('npx', [...GLTFPACK, '-i', raw, '-o', mo, ...PACK_ARGS], { stdio: 'inherit' });
 }
 const out = []; let fail = 0;
+for (const S of SUBSETS) { const r = await checkSubset(S); out.push(r); if (!r.ok) fail++; console.log(`${r.ok ? 'PASS' : 'FAIL'} ${S.out}: ${r.ok ? r.msg : r.errors.join('; ')}`); }
 for (const rel of CLIPS) {
-  const metaFile = path.join(ROOT, path.dirname(rel), 'scout_anims.json'), meta = fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile)) : null;
+  const mf = metaFile(rel), meta = fs.existsSync(mf) ? JSON.parse(fs.readFileSync(mf)) : null;
   const r = await check(rel, meta); out.push(r); if (!r.ok) fail++;
   console.log(`${r.ok ? 'PASS' : 'FAIL'} ${rel}: ${r.rawKB} KB (${r.rawGzKB} KB gzip) -> ${r.packedKB} KB (${r.packedGzKB} KB gzip), ${r.clips} clips; key error max ${r.keyDeg} deg (${r.worstKey}); joint ${r.jointMm} mm (${r.worstJoint}); paws on ${r.strokes} contact frames ${r.contactMm} mm${r.errors.length ? '\n  ' + r.errors.join('\n  ') : ''}`);
 }

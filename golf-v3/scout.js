@@ -1,16 +1,17 @@
-// Scout at address: the existing Scout model and rig (golf/assets/scout), unchanged. There are no golf clips yet
+// Scout at address: the existing Scout model and rig (golf-v3/assets/scout), unchanged. There are no golf clips yet
 // (golf/CLIPS-NEEDED.md), so the batting stance is the base pose and the golf swing is posed procedurally on top of it.
 // Visual only: nothing here touches the sim, so replays are unaffected. ?scout=0 hides him.
 import * as THREE from 'three';
-import { GLTFLoader } from '../golf/assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader } from '../smash/assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js'; // the one three.js file set Smash ships (same bytes as Swing's old copy)
 import { MeshoptDecoder } from '../core/vendor/meshopt_decoder.module.js'; // the core decoder (meshoptimizer 1.3), as Smash and Sixes
-const BASE = '../golf/assets/scout/';
+const BASE = 'assets/scout/';
 export function makeScout(scene) {
   const S = { ready: false, root: new THREE.Group(), phase: 0, putt: false, on: new URLSearchParams(location.search).get('scout') !== '0', T: {} };
   S.root.visible = false; scene.add(S.root); S.set = 'starter'; if (!S.on) { S.pose = S.place = S.fitClub = S.tick = () => {}; S.emote = () => 0; S.beauty = beautyCard; return S; }
   const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
-  // clips: meshopt-compressed (gltfpack -cc, ~2 MB -> 330 KB gzip, <1 deg key error); falls back to the raw file
-  const clips = L.loadAsync(BASE + 'scout_clips.mo.glb').catch(() => L.loadAsync(BASE + 'scout_clips.glb')).then(c => (window.__scoutClips = true, c));
+  // clips: the golf pack (the 8 clips Swing plays, cut from art/scout/scout_clips.glb and meshopt-packed by tools/clips_pack.mjs,
+  // 34 KB gzip, under 1 deg key error); the raw cut if that fails
+  const clips = L.loadAsync(BASE + 'scout_clips_golf.mo.glb').catch(() => L.loadAsync(BASE + 'scout_clips_golf.glb')).then(c => (window.__scoutClips = true, c));
   Promise.all([L.loadAsync(BASE + 'scout_lod1.glb'), clips]).then(([m, c]) => {
     const sc = m.scene; sc.traverse(x => { if (x.name.startsWith('prop_')) x.visible = false; if (x.isMesh) { x.frustumCulled = false; x.castShadow = true; } });
     S.model = sc; S.root.add(sc); sc.scale.setScalar(.8);

@@ -2,7 +2,7 @@
 // (2 m in play, 10 m beyond), vertex-coloured grass types, swaying instanced trees with two levels of detail, fescue tufts,
 // moving water, a crowd near the green, birds, a mole, and a flag that shows the wind. Presentation only: no game rules here.
 import * as THREE from 'three';
-import { TIMES, WEATHERS } from '../golf/presets.js';
+import { TIMES, WEATHERS } from './presets.js';
 import { dress, decorTick, THEMES, themeKey, treeKit, village, mergeParts } from './decor.js';
 const UPV = new THREE.Vector3(0, 1, 0);
 export const W = (x, y, z) => new THREE.Vector3(x, z, -y);
@@ -21,13 +21,10 @@ function sway(mat, amt) { mat.onBeforeCompile = s => { Object.assign(s.uniforms,
   transformed.x += uWDir.x * k; transformed.z += uWDir.y * k;`); }; return mat; }
 
 let world_SU = null;
-// three r170 compileAsync polls currentProgram.isReady() in a setTimeout: a material disposed or swapped mid-poll (quick hole change)
-// threw 'Cannot read properties of undefined (reading isReady)' as an uncaught error. Same behaviour, but skips programs that are gone.
-function safeCompile(R) { if (!R || !R.compile || R.__safeCompile) return; R.__safeCompile = true;
-  R.compileAsync = function (scene, cam, target = null) { const mats = this.compile(scene, cam, target), t0 = performance.now();
-    return new Promise(res => { const tick = () => { try { mats.forEach(m => { const pr = this.properties.get(m), cp = pr && pr.currentProgram; if (!cp || !cp.isReady || cp.isReady()) mats.delete(m); }); } catch (e) { mats.clear(); }
-      if (mats.size && performance.now() - t0 < 8000) setTimeout(tick, 10); else res(scene); }; tick(); }); }; }
-export function makeWorld(renderer, key, sky) { if (typeof window !== 'undefined') window.__g3R = renderer; safeCompile(renderer);
+// shader warm-up: the core's MMStudiosInfra.warm (core/mm-studios-infra.js), the same safe poll Swing had here (programs disposed
+// mid-poll, a quick hole change, are skipped, not thrown)
+const warmUp = (R, scene, cam) => (typeof window !== 'undefined' && window.MMStudiosInfra && R ? window.MMStudiosInfra.warm(R, scene, cam) : Promise.resolve(0));
+export function makeWorld(renderer, key, sky) { if (typeof window !== 'undefined') window.__g3R = renderer;
   const S = new THREE.Scene(), T = TIMES[sky.time] || TIMES.midday, WE = WEATHERS[sky.weather] || WEATHERS.clear, wet = WE.wet || 0;
   const desat = c => { const col = C(c); if (WE.desat) { const l = col.r * .3 + col.g * .59 + col.b * .11; col.lerp(new THREE.Color(l, l, l), WE.desat); } if (wet) col.multiplyScalar(1 - .22 * wet); return col; };
   // sky dome (v3l): gradient with horizon glow, procedural cumulus (lit tops, shaded bases, silver lining) and cirrus that
@@ -653,7 +650,7 @@ float fbm(vec2 p){ return vn(p) * .5 + vn(p * 2.03 + 7.1) * .3 + vn(p * 4.1 + 3.
   return m; }
 
 // v3o load smoothing: a cream overlay covers the first frames while every material is compiled up front
-// (renderer.compileAsync, so the shader link happens before the reveal, not in the first swing), then fades out.
+// (MMStudiosInfra.warm, so the shader link happens before the reveal, not in the first swing), then fades out.
 // Later holes warm their new materials the same way right after buildHole.
 function loader(world, cam) { if (typeof document === 'undefined') return; let el = document.getElementById('mmLoad');
   if (!el) { el = document.createElement('div'); el.id = 'mmLoad'; el.style.cssText = 'position:fixed;inset:0;z-index:50;pointer-events:none;background:#F2EBE8;display:flex;align-items:center;justify-content:center;transition:opacity .6s;font:600 15px system-ui;color:#0A0805;letter-spacing:.08em';
@@ -661,8 +658,8 @@ function loader(world, cam) { if (typeof document === 'undefined') return; let e
   const R = world.renderer || (typeof window !== 'undefined' && window.__g3R), done = () => { const b = document.getElementById('mmLoadB'); if (b) b.style.width = '100%';
     requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '0'; el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 700); })); };
   const b = document.getElementById('mmLoadB'); if (b) b.style.width = '70%';
-  if (R && R.compileAsync) Promise.race([R.compileAsync(world.scene, cam), new Promise(r => setTimeout(r, 5000))]).then(done, done); else done(); }
-export function warmHole(world) { const R = world.renderer || (typeof window !== 'undefined' && window.__g3R); if (R && R.compileAsync && world.lastCam) R.compileAsync(world.scene, world.lastCam).catch(() => {}); }
+  Promise.race([warmUp(R, world.scene, cam), new Promise(r => setTimeout(r, 5000))]).then(done, done); }
+export function warmHole(world) { const R = world.renderer || (typeof window !== 'undefined' && window.__g3R); if (R && world.lastCam) warmUp(R, world.scene, world.lastCam).catch(() => {}); }
 
 // ---------- v4 flight visuals (presentation only, never read by the sim) ----------
 // tracer: a screen-space ribbon along the drawn flight (constant ~3 px whatever the distance), white core with a soft warm

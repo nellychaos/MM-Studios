@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const OUT = path.resolve(process.argv[2] || ''), GAMES = ['smash', 'sixes'];
+const OUT = path.resolve(process.argv[2] || ''), GAMES = ['smash', 'sixes', 'swing'];
 if (!process.argv[2] || !fs.existsSync(OUT)) { console.error('usage: node tools/stamp_assets.mjs <site folder>'); process.exit(1); }
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stamped = (name, hash) => { const i = name.lastIndexOf('.'); return name.slice(0, i) + '.' + hash + name.slice(i); };

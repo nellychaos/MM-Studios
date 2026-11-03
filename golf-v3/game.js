@@ -158,12 +158,16 @@ function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend')
   if (G.R.key !== world.sky._key) { world = makeWorld(R3, G.R.key, VIS(G.R.sky)); world.sky._key = G.R.key; }
   document.body.classList.add('play'); AU.music(true); AU.duck(true); { const vs = VIS(G.R.sky); AU.sky({ mph: G.R.sky.mph, weather: vs.weather, time: vs.time }); } startHole(0); }
 // Shader warm-up: compile every material in the hole (hidden FX/Scout included) off the first frames via
-// KHR_parallel_shader_compile, so the first swing/tracer/splash doesn't hitch. Once more when Scout's rig arrives.
+// KHR_parallel_shader_compile (MMStudiosInfra.warm, the core), so the first swing/tracer/splash doesn't hitch. Once more when Scout's rig arrives.
 let _warmScoutDone = false, _warmTries = 0;
-function warmShaders() { if (!R3.compileAsync || /[?&]nowarm/.test(location.search)) return; const t0 = performance.now(), hid = [], tmp = scout.ready && scout.root.parent !== world.scene;
+function warmShaders() { if (!window.MMStudiosInfra || /[?&]nowarm/.test(location.search)) return; const t0 = performance.now(), hid = [], tmp = scout.ready && scout.root.parent !== world.scene;
   if (tmp) world.scene.add(scout.root);
+  // the shot's effects are made at the first shot, so the compile cannot see them: make the tracer and puffs now (flightFx is made once
+  // and stays), and show the compile one mesh with the impact spray's material (a transparent MeshStandardMaterial: one program for
+  // every spray, divot and tee, whatever the colour). Without this, two programs linked in the first shot (probe 2026-11-03)
+  flightFx(world); const probe = new THREE.Mesh(fxGeo, FX.warmMat || (FX.warmMat = new THREE.MeshStandardMaterial({ roughness: .9, transparent: true }))); world.scene.add(probe);
   world.scene.traverse(o => { if (o.visible === false) { hid.push(o); o.visible = true; } });
-  let p; try { p = R3.compileAsync(world.scene, cam); } catch (e) { p = Promise.resolve(); } for (const o of hid) o.visible = false; if (tmp) world.scene.remove(scout.root);
+  let p; try { p = window.MMStudiosInfra.warm(R3, world.scene, cam, { hidden: false }); } catch (e) { p = Promise.resolve(); } for (const o of hid) o.visible = false; if (tmp) world.scene.remove(scout.root); world.scene.remove(probe);
   p.then(() => { G.warmMs = Math.round(performance.now() - t0); }).catch(() => {});
   if (!_warmScoutDone && scout.on) { _warmScoutDone = true; const w = () => scout.ready ? warmShaders() : (++_warmTries < 60 && setTimeout(w, 500)); setTimeout(w, 500); } }
 function startHole(i) { G.hi = i; const h = H(); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); buildHole(world, h); addAll(); warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
