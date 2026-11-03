@@ -18,10 +18,11 @@
   const dayNo = (launch, key) => Math.round((Date.parse(key) - Date.parse(launch)) / 864e5) + 1;
   const weekStart = key => addDays(key, -((new Date(Date.parse(key)).getUTCDay() + 6) % 7)); // Monday, UTC
 
-  // days in a row with a daily played, ending today or yesterday (a streak survives until a full day is missed)
-  function streakFromDays(days, today, carry) {
-    const set = new Set(days); let d = set.has(today) ? today : prevKey(today), n = 0;
-    while (set.has(d)) { n++; d = prevKey(d); }
+  // days in a row with a daily played, ending today or yesterday (a streak survives until a full day is missed). covered: days a
+  // streak freeze kept (they join the run but do not add to it)
+  function streakFromDays(days, today, carry, covered) {
+    const set = new Set(days), cov = new Set(covered || []); let d = set.has(today) ? today : prevKey(today), n = 0;
+    while (set.has(d) || cov.has(d)) { if (set.has(d)) n++; d = prevKey(d); }
     // a streak from before the platform (carry: { count, last }) joins on when its last day touches this run
     if (carry && carry.count) { if (n && carry.last === d) n += carry.count; else if (!n && (carry.last === today || carry.last === prevKey(today))) n = carry.count; }
     return n;
@@ -35,7 +36,7 @@
     const keys = Object.keys(by).sort(), wins = g.hasWins ? keys.filter(k => g.dayState(by[k]) === 'won').length : null;
     let longest = 0, run = 0, prev = null; for (const k of keys) { run = prev && addDays(prev, 1) === k ? run + 1 : 1; longest = Math.max(longest, run); prev = k; }
     let best = null; keys.forEach(k => { const r = by[k], v = g.rankKey(r); if (v > 0 && (!best || v > g.rankKey(best))) best = r; });
-    const current = streakFromDays(keys, today, o.carry);
+    const current = streakFromDays(keys, today, o.carry, o.covered);
     const cal = []; for (let i = n - 1; i >= 0; i--) { const k = addDays(today, -i), r = by[k]; cal.push({ key: k, state: r ? g.dayState(r) : 'none', rec: r || null }); }
     return { played: keys.length, wins, rate: g.hasWins && keys.length ? Math.round(100 * wins / keys.length) : null, best, current, longest: Math.max(longest, current), cal };
   }
@@ -60,7 +61,7 @@
   function memoryBackend() { const m = new Map(); const fn = (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; fn.map = m; return fn; }
   const readJSON = (be, k, dflt) => { try { const v = be(k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } };
   const writeJSON = (be, k, v) => be(k, v == null ? null : JSON.stringify(v));
-  const KEY = { player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs', challenge: 'mms.challenge', leagues: 'mms.leagues' };
+  const KEY = { freeze: g => 'mms.freeze.' + g, goals: 'mms.goals', xp: 'mms.xp', player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs', challenge: 'mms.challenge', leagues: 'mms.leagues' };
 
   // ---- one-time import of the keys each game used before the platform (old keys are left in place) ----
   const LEGACY = { smash: { daily: 'sm_daily' }, sixes: { streak: 'ss_streak', streakDay: 'ss_streak_day' } };
@@ -71,6 +72,27 @@
     be(KEY.migrated(game), dateKey());
     return true;
   }
+
+  // ---- streak freeze (docs/systems-design.md 2.4): one is earned on each 7th day of a streak (played days only), at most 2 are held.
+  // The next time the streak is read, a freeze covers a missed run of days ending yesterday when there are enough (one a day) and a
+  // streak to keep; otherwise nothing is spent. Nothing else happens: no warning, no screen. Saved as mms.freeze.<game> ----
+  const FREEZE = { every: 7, max: 2 };
+  function settleFreeze(be, game, played, today) {
+    const F = Object.assign({ have: 0, covered: [], earned: [] }, readJSON(be, KEY.freeze(game), null) || {}), set = new Set(played), cov = new Set(F.covered), got = new Set(F.earned);
+    const before = JSON.stringify(F), yest = prevKey(today);
+    // earn: walk every run (played days, joined by covered ones); each 7th played day of a run earns one, once, kept up to the max
+    const earn = () => { let n = 0, prev = null; for (const k of [...new Set([...set, ...cov])].filter(k => k <= today).sort()) { if (!(prev && addDays(prev, 1) === k)) n = 0; prev = k;
+      if (set.has(k) && ++n % FREEZE.every === 0 && !got.has(k)) { got.add(k); F.have = Math.min(FREEZE.max, F.have + 1); } } };
+    earn();
+    if (!set.has(yest) && !cov.has(yest) && F.have > 0) { // spend: the missed days up to yesterday, if a run is there to keep
+      const gap = []; let d = yest; while (!set.has(d) && !cov.has(d) && gap.length <= F.have) { gap.push(d); d = prevKey(d); }
+      if (gap.length <= F.have && set.has(d)) { gap.forEach(x => cov.add(x)); F.have -= gap.length; F.used = gap[0]; earn(); }
+    }
+    F.covered = [...cov].sort().slice(-400); F.earned = [...got].sort().slice(-400);
+    if (JSON.stringify(F) !== before) writeJSON(be, KEY.freeze(game), F);
+    return F;
+  }
+  const freezeOf = (be, game) => Object.assign({ have: 0, covered: [], earned: [] }, readJSON(be, KEY.freeze(game), null) || {});
 
   // ---- LocalStore: the device copy of a game's dailies ----
   // rule 'first-started' (decided 2026-10-21): the first attempt that starts is the ranked one. An attempt left open
@@ -100,17 +122,63 @@
       leave(key) { const L = live(); if (!L || L.key !== key) return S.record(key); writeJSON(be, KEY.live(game), null); return put(Object.assign({}, L.rec || {}, { key, abandoned: true })); },
       save(rec) { closeStale(); const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return Promise.resolve(put(rec)); },
       adopt(rec) { const L = live(); if (L && L.key === rec.key) writeJSON(be, KEY.live(game), null); return put(rec); }, // a record the server already holds
-      streak(today) { closeStale(); return streakFromDays(Object.keys(all()), today, readJSON(be, KEY.carry(game), null)); },
+      streak(today) { closeStale(); const days = Object.keys(all()); return streakFromDays(days, today, readJSON(be, KEY.carry(game), null), settleFreeze(be, game, days, today).covered); },
+      freeze(today) { closeStale(); return settleFreeze(be, game, Object.keys(all()), today || dateKey()); }, // { have, covered, used }
       history(n) { closeStale(); return Object.values(all()).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, n || 10); },
-      stats(today, o) { closeStale(); return dailyStats(Object.values(all()), today, game, Object.assign({ carry: readJSON(be, KEY.carry(game), null) }, o || {})); },
+      stats(today, o) { closeStale(); return dailyStats(Object.values(all()), today, game, Object.assign({ carry: readJSON(be, KEY.carry(game), null), covered: settleFreeze(be, game, Object.keys(all()), today).covered }, o || {})); },
     };
     return S;
   }
-  // days in a row with any MM Studios daily played on this device
+  // days in a row with any MM Studios daily played on this device (a day a game's freeze kept counts as kept)
   function studioStreak(be, today) {
-    const days = []; Games.list().forEach(g => { migrate(be, g.id); days.push(...Object.keys(readJSON(be, KEY.daily(g.id), {}) || {})); });
-    return streakFromDays(days, today);
+    const days = [], cov = []; Games.list().forEach(g => { migrate(be, g.id); days.push(...Object.keys(readJSON(be, KEY.daily(g.id), {}) || {})); cov.push(...freezeOf(be, g.id).covered); });
+    return streakFromDays(days, today, null, cov);
   }
+
+  // ---- daily goals (docs/systems-design.md 2.4): one small goal from each game a day, the same for every player, new at 00:00 UTC.
+  // The games report what happened (note); a goal done gives 30 experience points (the player level, systems-design 2.2), once.
+  // Nothing here reaches a sim or the daily store. Saved as mms.goals (today only) and mms.xp (the points) ----
+  const GOAL_XP = 30;
+  const goalsFor = day => Games.list().filter(g => g.goals && g.goals.length).map(g => Object.assign({ game: g.id, gameName: g.name }, g.goals[hash('goals-' + day + '-' + g.id) % g.goals.length]));
+  function goalState(be, day) { const s = readJSON(be, KEY.goals, null); return s && s.day === day ? s : { day, n: {}, done: {} }; }
+  const xp = {
+    total: be => (readJSON(be, KEY.xp, null) || { total: 0 }).total,
+    add(be, pts, src) { const X = readJSON(be, KEY.xp, null) || { total: 0, log: [] }; X.total += pts; X.log = (X.log || []).concat([{ at: new Date().toISOString(), pts, src }]).slice(-50); writeJSON(be, KEY.xp, X); return X.total; },
+  };
+  const goals = {
+    XP: GOAL_XP,
+    // today's three goals with where each stands: [{ id, game, gameName, text, kind, need, n, done }]
+    today(be, day) { day = day || dateKey(); const st = goalState(be, day); return goalsFor(day).map(g => Object.assign({}, g, { n: Math.min(g.need, st.n[g.id] || 0), done: !!st.done[g.id] })); },
+    // the game reports: note(be, 'sixes', 'six', 1). Returns the goals this finished: [{ id, text, game, pts }]
+    note(be, game, kind, v, day) {
+      day = day || dateKey(); const st = goalState(be, day), out = []; v = v == null ? 1 : +v; if (!(v > 0)) return out;
+      for (const g of goalsFor(day)) {
+        if (g.game !== game || g.kind !== kind || st.done[g.id]) continue;
+        st.n[g.id] = g.max ? Math.max(st.n[g.id] || 0, v) : (st.n[g.id] || 0) + v;
+        if (st.n[g.id] >= g.need) { st.done[g.id] = new Date().toISOString(); xp.add(be, GOAL_XP, 'goal:' + g.id); out.push({ id: g.id, text: g.text, game: g.game, pts: GOAL_XP }); }
+      }
+      writeJSON(be, KEY.goals, st); return out;
+    },
+    // as awards for a result card (UI.earned): a "Goal" row each
+    asAwards: done => (done || []).map(d => ({ chip: 'Goal', name: d.text, text: `${d.pts} experience points` })),
+  };
+
+  // ---- the Daily archive (docs/systems-design.md 2.4): every past day of a game, played as practice, never ranked ----
+  const archive = {
+    // the past days, newest first: [{ key, no }] from yesterday back to the launch, at most n
+    days(game, today, n) { const g = Games.get(game), out = []; let k = prevKey(today || dateKey()); while (k >= g.launch && out.length < (n || 30)) { out.push({ key: k, no: dayNo(g.launch, k) }); k = prevKey(k); } return out; },
+    // a past day a game may play as practice: a real day from the launch to yesterday, else null
+    valid(game, day, today) { const g = Games.get(game); return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= g.launch && day < (today || dateKey()) ? day : null; },
+    // ?day=YYYY-MM-DD on the game's address (an archive link): the day, if it is a past day of this game
+    fromLink(game, loc) { try { return archive.valid(game, new URLSearchParams((loc || root.location || {}).search || '').get('day')); } catch (e) { return null; } },
+    // the past day to play: the one asked for (the archive or a link), else a challenge taken for an earlier day (SOCIAL.md)
+    past(game, conn, day) { const a = archive.valid(game, day); if (a) return a; const ch = conn && conn.social && conn.social.activeChallenge(game); return ch && archive.valid(game, ch.day) ? ch.day : null; },
+  };
+  // where a game lives for a link from another page: a path on the MM Studios site (and locally), else its own address
+  const onSite = () => { const h = (root.location && root.location.hostname) || ''; return !h || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(h) || /(^|\.)mmstudios\.games$/.test(h); };
+  const gameHref = g => (onSite() ? g.path : g.liveUrl);
+  // today's dailies not yet played on this device (the hub and every daily result card: one place for the day)
+  const openToday = (be, today) => Games.list().filter(g => { migrate(be, g.id); const a = readJSON(be, KEY.daily(g.id), {}) || {}; return !a[today || dateKey()]; });
 
   // ---- connection to the MM Studios API: requests, the player identity, social calls ----
   // base: false (or { local: true }) = no API at all, for a static build: every rule runs on the device.
@@ -185,7 +253,7 @@
     }
     const S = {
       game, local, conn,
-      record: local.record, state: local.state, streak: local.streak, history: local.history, stats: local.stats,
+      record: local.record, state: local.state, streak: local.streak, freeze: local.freeze, history: local.history, stats: local.stats,
       // today's daily as the server sees it; brings down a result played on another device
       async sync(key) {
         await conn.identity.ensure(); flush().catch(() => {});
@@ -513,7 +581,7 @@
   }
 
   const API = {
-    VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily,
+    VERSION, Games, hash, rng, gauss, dateKey, addDays, prevKey, dayNo, weekStart, streakFromDays, dailyStats, daily, settleFreeze, freezeOf, FREEZE, goals, xp, archive, gameHref, openToday,
     browserBackend, memoryBackend, migrate, localStore, studioStreak, connect, serverStore, access, handover, clubs, challenge,
     share: { check, strip, text: shareText, forGame: shareFor, percentileLine },
   };
