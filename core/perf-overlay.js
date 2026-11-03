@@ -187,10 +187,10 @@
   }
   function drill() {
     const L = document.createElement('div'); L.id = 'mms-perf-drill';
-    L.style.cssText = 'position:fixed;inset:0;z-index:2147483646;touch-action:none;background:rgba(10,8,5,.92);color:#F2EBE8;font:600 18px/1.3 Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none';
+    L.style.cssText = 'position:fixed;inset:0;z-index:2147483646;touch-action:none;background:rgba(10,8,5,.92);color:#F2EBE8;font:600 18px/1.3 Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;text-transform:none;letter-spacing:normal';
     L.innerHTML = '<div id="mms-pd-zone" style="position:absolute;border:2px dashed rgba(255,84,8,.8);border-radius:12px"></div>'
       + '<div id="mms-pd-t" style="position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 16px);text-align:center"></div>'
-      + '<button type="button" id="mms-pd-x" style="position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 56px);min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #F2EBE8;background:none;color:#F2EBE8;font:600 14px Inter,system-ui">Stop</button>';
+      + '<button type="button" id="mms-pd-x" style="position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 56px);min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #F2EBE8;background:none;color:#F2EBE8;font:600 14px Inter,system-ui;text-transform:none">Stop</button>';
     document.body.appendChild(L);
     const T = L.querySelector('#mms-pd-t'), Z = L.querySelector('#mms-pd-zone'), D = { res: [], moves: [], hz: [] };
     let i = -1, cur = null, timer = 0, gest = null;
@@ -226,16 +226,16 @@
   }
 
   // ---------- the panel ----------
-  // A small chip on the right edge, 42% down, shows the frame rate: clear of both games' HUD buttons at the top and their pads
-  // at the bottom. Drag it to move it (until the page reloads); a tap opens the panel. Only the chip and the panel take touches.
+  // A small chip on the right edge, 33% down, shows the frame rate: clear of the games' HUD buttons at the top, their pads at the
+  // bottom and the Swing green read (at 42% it covered the read label). Drag it to move it (until the page reloads); a tap opens the panel. Only the chip and the panel take touches.
   let chip, panel, spark, txt, updT = 0;
-  const css = 'position:fixed;z-index:2147483645;font:12px/1.35 Inter,system-ui,sans-serif;color:#F2EBE8;background:rgba(10,8,5,.88);border:1px solid rgba(242,235,232,.3);-webkit-user-select:none;user-select:none';
+  const css = 'position:fixed;z-index:2147483645;font:12px/1.35 Inter,system-ui,sans-serif;color:#F2EBE8;background:rgba(10,8,5,.88);border:1px solid rgba(242,235,232,.3);-webkit-user-select:none;user-select:none;text-transform:none;letter-spacing:normal';
   function build() {
     // ?perf also starts Sixes's own older perf box (sixes/prototype/src/venues/perf.js, bottom left), which covers the footwork pad:
     // hidden here, and its draw calls and triangles are in this report
     const st = document.createElement('style'); st.textContent = '#ss-perf{display:none!important}'; document.head.appendChild(st);
     chip = document.createElement('button'); chip.type = 'button'; chip.id = 'mms-perf-chip';
-    chip.style.cssText = css + ';right:calc(env(safe-area-inset-right) + 4px);top:42%;touch-action:none;min-width:64px;min-height:32px;padding:4px 8px;border-radius:16px;font-weight:600;font-variant-numeric:tabular-nums';
+    chip.style.cssText = css + ';right:calc(env(safe-area-inset-right) + 4px);top:33%;touch-action:none;min-width:64px;min-height:32px;padding:4px 8px;border-radius:16px;font-weight:600;font-variant-numeric:tabular-nums';
     chip.textContent = 'perf';
     let drag = null;
     chip.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, r: chip.getBoundingClientRect() }; chip.setPointerCapture(e.pointerId); });
@@ -248,7 +248,7 @@
     chip.addEventListener('pointerup', () => { drag = null; if (!chip.moved) open(); chip.moved = false; });
     panel = document.createElement('div'); panel.id = 'mms-perf-panel'; panel.hidden = true;
     panel.style.cssText = css + ';left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 8px);max-height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);overflow:auto;padding:12px;border-radius:12px';
-    const btn = (id, label, main) => `<button type="button" id="${id}" style="min-height:44px;padding:0 14px;margin:8px 8px 0 0;border-radius:22px;font:600 14px Inter,system-ui;${main ? 'background:#FF5408;color:#0A0805;border:0' : 'background:none;color:#F2EBE8;border:1px solid rgba(242,235,232,.5)'}">${label}</button>`;
+    const btn = (id, label, main) => `<button type="button" id="${id}" style="min-height:44px;padding:0 14px;margin:8px 8px 0 0;border-radius:22px;font:600 14px Inter,system-ui;text-transform:none;letter-spacing:normal;${main ? 'background:#FF5408;color:#0A0805;border:0' : 'background:none;color:#F2EBE8;border:1px solid rgba(242,235,232,.5)'}">${label}</button>`;
     panel.innerHTML = '<div style="font-weight:700;font-size:14px;margin-bottom:6px">Phone test</div>'
       + '<canvas id="mms-perf-spark" width="300" height="48" style="width:100%;height:48px;display:block;margin-bottom:6px"></canvas>'
       + '<pre id="mms-perf-txt" style="margin:0;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text"></pre>'
