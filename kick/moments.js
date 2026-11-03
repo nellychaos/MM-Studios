@@ -101,8 +101,15 @@
   function stepDefs(M, ev, Dp, s, dt) { const b = ballAt(M, ev, s), h = holderAt(ev, s), A = M.A.map((a, i) => posAt(M, ev, i, s)), sh = clamp(b[0] * M.shiftK, -12, 12);
     const L = Math.max(M.lineZ, Math.min(-6, b[1] + 7)); let pj = -1;
     if (h >= 0 && s >= M.trig) { let best = 1e9; Dp.forEach((p, j) => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < best) { best = e; pj = j; } }); }
+    /* the unit: the nearest man presses (from goal side, bending his run to block the forward ball); the next nearest midfielder sits in the
+       cover shadow of the most dangerous man ahead of the ball; the back row marks across, and a defender tracks a run in behind once it starts */
+    let cj = -1, tgt = null; if (h >= 0) { let bv = -1e9; for (let i = 0; i < A.length; i++) { if (i === h || M.A[i].role === 'GK') continue; const ax = A[i][0] - b[0], az = A[i][1] - b[1], dd = hyp(ax, az); if (dd < 4 || dd > 26 || az < 0) continue; const v = az - .4 * Math.abs(ax); if (v > bv) { bv = v; tgt = A[i]; } }
+      if (tgt) { let cd = 1e9; Dp.forEach((p, j) => { if (j === pj || M.D[j].row === 0) return; const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < cd && e < 18) { cd = e; cj = j; } }); } }
+    const trk = new Map(); if (h >= 0) M.A.forEach((a, i) => { if (i === h || a.run.type !== 'behind' || s < a.run.d0) return; let bj = -1, bd = 7; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || trk.has(j)) return; const e = hyp(p[0] - A[i][0], p[1] - A[i][1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) trk.set(bj, i); });
     Dp.forEach((p, j) => { const d = M.D[j]; let tx = d.ox + sh, tz = L + d.oz, sp = d.recover ? 7 : M.vdef;
       if (d.row === 0) { let near = null, nd = 9; for (let i = 0; i < A.length; i++) { if (M.A[i].role === 'GK') continue; const e = Math.abs(A[i][0] - tx); if (e < nd && A[i][1] > tz - 14) { nd = e; near = A[i]; } } if (near) tx += (near[0] - tx) * .45; }
+      if (j === cj && tgt) { tx = b[0] + (tgt[0] - b[0]) * .4; tz = b[1] + (tgt[1] - b[1]) * .4; }
+      if (trk.has(j)) { const r = A[trk.get(j)]; tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; }
       if (j === pj) { const gl = hyp(b[0], b[1]) || 1; tx = b[0] - b[0] / gl * .6; tz = b[1] - b[1] / gl * .6; sp = M.vpress; }
       const dx = tx - p[0], dz = tz - p[1], dl = hyp(dx, dz), st = sp * dt; if (dl > 1e-9) { const f = dl < st ? 1 : st / dl; p[0] += dx * f; p[1] += dz * f; } }); }
   function stateAt(M, T, ev) { ev = ev || start(M); const D = M.D.map(d => [d.x, d.z]), n = Math.floor(T * 10 + 1e-6);
@@ -114,7 +121,7 @@
   // ---- value: a goal's chance from a spot, and the threat of having the ball there ----
   // ---- the chance models. Each option kind has a logistic model over plain features (no log, so it replays bit for bit).
   // The weights are fitted by kick/calib.js against the sim's own outcomes (and later against real event data in the same schema).
-  /*CAL*/const CAL = {"ground":[1.0174,0.4867,1.9904,-0.8638,-0.7283,0.5756],"air":[9.0582,1.9854,-2.5122,-2.0944,-2.4717,-3.7142],"carry":[-4.0344,-1.1921,0.4849,4.2506],"shot":[-5.7633,-5.9162,8.3492,2.1568,-18.8629]};/*CAL*/
+  /*CAL*/const CAL = {"ground":[0.3889,-2.0858,5.4865,-0.5613,-0.0975,-0.1663],"air":[7.985,2.2062,-2.4332,-1.464,-1.6903,-4.9356],"carry":[-3.9129,1.3045,1.4569,1.734],"shot":[-10.3711,-5.611,9.9201,4.8533,-3.077]};/*CAL*/
   const sig = z => 1 / (1 + mexp(-z)), dot = (w, f) => { let z = 0; for (let i = 0; i < w.length; i++) z += w[i] * f[i]; return z; };
   const FEAT = {
     pass: (raw, d, pres, bs) => [1, raw, raw * raw, d / 20, pres, bs],
