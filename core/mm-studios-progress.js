@@ -6,7 +6,7 @@
 // The save is one JSON blob per game (mms.progress.<game>). Every entry has a date, so merge() joins two copies
 // (two devices now, the device and the server later) with no conflict.
 (function (root) {
-  const VERSION = '0.1.1', KEY = g => 'mms.progress.' + g, PENDING = g => 'mms.pending.progress.' + g;
+  const VERSION = '0.2.0', KEY = g => 'mms.progress.' + g, PENDING = g => 'mms.pending.progress.' + g;
   const iso = t => new Date(t).toISOString();
   // the earlier of two dated entries; a tie goes to the smaller JSON, so the answer never depends on which copy came first
   const earlier = (a, b) => { if (!a) return b; if (!b) return a; const x = a.at || '', y = b.at || ''; if (x !== y) return x < y ? a : b; return JSON.stringify(a) <= JSON.stringify(b) ? a : b; };
@@ -85,7 +85,11 @@
     const waiting = be(PENDING(game));
     if (waiting != null) { try { S = merge(S, JSON.parse(waiting)); be(KEY(game), JSON.stringify(S)); } catch (e) { /* keep this save as it is */ } be(PENDING(game), null); }
     const write = () => { S.updated = iso(now()); be(KEY(game), JSON.stringify(S)); };
+    // the cross-game rewards (core/mm-studios-rewards.js, when the page loads it): stars and achievements earn experience points
+    const rewards = (type, ctx) => { const RW = root.MMStudiosRewards; if (RW && RW.report) RW.report(type, Object.assign({ game }, ctx)); };
     const stopIx = id => defs.stops.findIndex(s => s.id === id);
+    // the locker items this player has from kit bags or thread, in every game page that loads the rewards module
+    const bagged = () => { const RW = root.MMStudiosRewards; let n = 0; if (RW && RW.unlocksFor) for (const id of RW.unlocksFor(game)) if (P.grant(id, 'bag')) n++; return n; };
     const P = {
       game, defs, VERSION,
       state: () => S,
@@ -125,6 +129,7 @@
         let champion = false;
         if (r.won && defs.stops[i].final && !P.champion(se)) { S.tour.titles.push({ season: se, at: iso(now()) }); champion = true; }
         write();
+        stars.forEach((x, k) => { if (x && !prev[k]) rewards('star', { stop: id, season: se, k: k + 1 }); });
         const nx = defs.stops[i + 1];
         return { stars, gained, opened: r.won && !old && nx ? nx : null, champion };
       },
@@ -141,9 +146,13 @@
           if (ok) { S.ach[A.id] = { at: iso(now()), on: event }; out.push(A); }
         }
         if (out.length) write();
+        out.forEach(A => rewards('ach', { id: A.id, tier: A.secret ? 2 : 1 }));
+        if (event === 'event') rewards('event', { won: !!(ctx && ctx.won) }); // a weekly event attempt
         return out.concat(P.refresh(ctx));
       },
-      award(id) { if (S.ach[id]) return []; const A = defs.achievements.find(a => a.id === id); if (!A) return []; S.ach[id] = { at: iso(now()), on: 'award' }; write(); return [A].concat(P.refresh()); },
+      award(id) { if (S.ach[id]) return []; const A = defs.achievements.find(a => a.id === id); if (!A) return []; S.ach[id] = { at: iso(now()), on: 'award' }; write(); rewards('ach', { id, tier: A.secret ? 2 : 1 }); return [A].concat(P.refresh()); },
+      // an unlock that a kit bag or thread gave (core/mm-studios-rewards.js): the game wears it as any other. Only a defined unlock
+      grant(id, from) { const U = defs.unlocks.find(u => u.id === id); if (!U || S.have[id] || (U.from && U.from.start)) return false; S.have[id] = { at: iso(now()), from: from || 'bag' }; write(); return true; },
 
       // ---- unlocks: refresh() earns every unlock whose rule is now true; ctx may carry drillStars and streak ----
       refresh(ctx) {
@@ -171,10 +180,13 @@
       // every achievement for a list screen: earned first in the order they are defined; a secret one hides until earned
       list() { return defs.achievements.map(A => ({ id: A.id, name: A.name, text: A.text, secret: !!A.secret, at: S.ach[A.id] ? S.ach[A.id].at : null })); },
     };
+    P.bagged = bagged; bagged(); LIVE.add(P);
     return P;
   }
 
-  const API = { VERSION, KEY, PENDING, LIMITS, blank, clean, limit, merge, create, browserBackend };
+  // every progress store in this page, so a kit bag opened anywhere reaches the game's locker at once
+  const LIVE = new Set(), rebag = () => { let n = 0; LIVE.forEach(P => { n += P.bagged(); }); return n; };
+  const API = { VERSION, KEY, PENDING, LIMITS, blank, clean, limit, merge, create, browserBackend, rebag };
   root.MMStudiosProgress = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

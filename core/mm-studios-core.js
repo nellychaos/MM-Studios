@@ -223,9 +223,12 @@
       // the record goes up with the input log for the replay check (offline, both wait in the outbox); practice results stay on the device
       async save(rec, extra) {
         const ranked = attempt && attempt.key === rec.key; const saved = await local.save(rec);
-        if (!ranked) return saved;
+        const RW = root.MMStudiosRewards; // the cross-game rewards (core/mm-studios-rewards.js), when the page loads it
+        if (!ranked) { if (RW && RW.report) RW.report('practice', { game }); return saved; }
         const body = { key: rec.key, attemptId: attempt.id, record: rec, inputs: extra && extra.inputs, clientVersion: extra && extra.clientVersion }; attempt = null;
         results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body }])); return null; });
+        // experience points for the Daily: the server works them out from its own record; with no API the device does
+        if (RW && RW.report) results[game + rec.key].then(res => { if (res && res.status && RW.sync) RW.sync(); else if (!res) RW.report('daily', { game, key: rec.key, helper: rec.helper, percentile: null }); }).catch(() => {});
         return saved;
       },
       // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline
