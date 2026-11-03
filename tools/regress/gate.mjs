@@ -24,9 +24,9 @@ const STEPS = [
   { name: 'unit', what: 'npm test: core conformance, progression, API, replays, audio, difficulty, the Sixes nets tutorial', cmd: ['npm', 'test'] },
   { name: 'game', what: 'the game suites: Smash test.js (the guided card never covers the server), Sixes test.js, placement.test.mjs (the cast rules) and runread.test.js (the green light is honest)',
     cmd: ['sh', '-c', 'node smash/test.js && cd sixes/prototype && node test.js && node placement.test.mjs && node runread.test.js'] },
-  { name: 'swing', what: 'Scout Swing: golf-v3/test.js --quick (rules, holes, pins, replay, feel), playtest.mjs (a round by real touch) and qa-smoke.mjs (a Daily Round on desktop and phone, the Weekend 9)',
-    cmd: ['sh', '-c', 'node golf-v3/test.js --quick && node --experimental-websocket golf-v3/playtest.mjs && node --experimental-websocket golf-v3/qa-smoke.mjs'] },
-  { name: 'fuzz', what: 'fuzz.mjs: 315 random points and 558 random balls through the real sims, every end state valid (no NaN, no stuck ball)', cmd: ['node', 'tools/regress/fuzz.mjs'] },
+  { name: 'swing', what: 'Scout Swing: golf-v3/test.js --quick (rules, holes, pins, replay, feel), playtest.mjs (a round by real touch), surface.test.mjs (no decor in water, the drawn green on the true surface, the flyby on the green, no x-ray in the cup) and qa-smoke.mjs (a Daily Round on desktop and phone, the Weekend 9)',
+    cmd: ['sh', '-c', 'node golf-v3/test.js --quick && node --experimental-websocket golf-v3/playtest.mjs && node --experimental-websocket golf-v3/surface.test.mjs && node --experimental-websocket golf-v3/qa-smoke.mjs'] },
+  { name: 'fuzz', what: 'fuzz.mjs: 315 random points, 558 random balls and 405 random Swing holes through the real sims, every end state valid (no NaN, no stuck ball)', cmd: ['node', 'tools/regress/fuzz.mjs'] },
   { name: 'bundle', what: 'sixes/prototype/app3d.bundle.js and audio.bundle.js are clean builds of src/', cmd: ['node', 'tools/regress/bundle_fresh.mjs'] },
   { name: 'site', what: 'the site build of HEAD, then smoke.mjs on its Smash and Sixes (3D ready, no 2D fallback, a ranked daily, no errors) and qa-smoke.mjs on its Swing', site: true },
   { name: 'perf', what: 'perf.mjs --check against tools/perf-budgets.json (needs a quiet machine)', cmd: ['node', 'tools/perf.mjs', '--check'] },
@@ -37,7 +37,7 @@ const STEPS = [
   { name: 'nonstriker', what: 'live_fixes_check.mjs nonstriker: the non-striker in his ground at the start and end of each ball, backing up 0.5 to 2.0 m at the release, never more than 2.5 m out with no call', serve: true,
     cmd: url => ['node', 'sixes/prototype/tools/live_fixes_check.mjs', url + '/sixes/prototype/index.html?debug', '--only', 'nonstriker'] },
   { name: 'camera', what: 'camcheck.mjs --check --real: the batting view at each release and after a four, no 180 degree turn', cmd: ['node', 'tools/mechanics/sixes/camcheck.mjs', '--check', '--real', '--seconds', '90'] }, // --real: a real innings with 4 s after each dead ball (the demo bowls at once, so it never reaches the settle rule),
-  { name: 'baselines', what: 'baselines.mjs: the key frames of both games at 375x812 and 1280x800 against tools/regress/baselines', cmd: ['node', 'tools/regress/baselines.mjs', '--out', path.join(LOGS, 'frames')] }
+  { name: 'baselines', what: 'baselines.mjs: the key frames of Smash, Sixes and Swing at 375x812 and 1280x800 against tools/regress/baselines', cmd: ['node', 'tools/regress/baselines.mjs', '--out', path.join(LOGS, 'frames')] }
 ];
 
 const run = (name, cmd) => new Promise(res => {

@@ -51,7 +51,7 @@ for (const s of STEPS) {
   console.log(`${ok ? 'ok' : 'FAIL'} (${secs} s)`); lines.push(`| ${s.name} | ${ok ? 'ok' : 'FAIL'} | ${secs} s | ${s.what} |`);
   const bad = r.tail.split('\n').filter(l => /^FAIL|FAIL |failed|Error/.test(l)).slice(0, 12);
   if (!ok) notes.push(`## ${s.name}`, '', ...(bad.length ? bad : r.tail.trim().split('\n').slice(-6)).map(l => '    ' + l.slice(0, 300)), '');
-  if (s.name === 'fuzz') notes.push('## fuzz summary', '', ...r.tail.split('\n').filter(l => /^(ok|FAIL) +(smash|sixes):|^      /.test(l)).map(l => '    ' + l.trim().slice(0, 400)), '', `Replay a case: \`node tools/regress/fuzz.mjs --replay <id>\`. Run this night again: \`node tools/regress/fuzz.mjs --full --seed ${SEED}\`.`, '');
+  if (s.name === 'fuzz') notes.push('## fuzz summary', '', ...r.tail.split('\n').filter(l => /^(ok|FAIL) +(smash|sixes|swing):|^      /.test(l)).map(l => '    ' + l.trim().slice(0, 400)), '', `Replay a case: \`node tools/regress/fuzz.mjs --replay <id>\`. Run this night again: \`node tools/regress/fuzz.mjs --full --seed ${SEED}\`.`, '');
 }
 lines.push('', fails ? `**${fails} step${fails > 1 ? 's' : ''} failed.**` : '**All steps passed.**', '', ...notes);
 fs.writeFileSync(path.join(OUT, 'summary.md'), lines.join('\n') + '\n');

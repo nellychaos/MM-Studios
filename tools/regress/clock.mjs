@@ -11,8 +11,9 @@
 // Real timers (setTimeout, setInterval) still run on the real clock: the tool waits for them where a screen needs one, and can stop an
 // interval from window.__rnIntervals.
 export const DAY = '2026-10-27T12:00:00Z';
-export const CLOCK = `(() => {
-  const realRaf = window.requestAnimationFrame.bind(window), RealDate = Date, T0 = RealDate.parse(${JSON.stringify(DAY)});
+// clock(day): the same script for another fixed date (Swing launched 2026-10-30, so its frames use a later day)
+export const clock = (day = DAY) => `(() => {
+  const realRaf = window.requestAnimationFrame.bind(window), RealDate = Date, T0 = RealDate.parse(${JSON.stringify(day)});
   let vt = 1000, q = [], id = 0, seed = 1; const streams = new Map();
   const mul = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -37,3 +38,4 @@ export const CLOCK = `(() => {
   const css = () => { const s = document.createElement('style'); s.textContent = '*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; caret-color: transparent !important; scroll-behavior: auto !important; }'; (document.head || document.documentElement).appendChild(s); };
   if (document.documentElement) css(); else document.addEventListener('DOMContentLoaded', css);
 })();`;
+export const CLOCK = clock(DAY);

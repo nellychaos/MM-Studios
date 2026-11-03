@@ -202,22 +202,36 @@ export function buildHole(world, H, opts = {}) {
     world.cliff = { cx, cy, ang, zc: 31, beach: 1, D0: Math.min((X1 - X0) / 2 / Math.max(.01, Math.abs(Math.sin(ang))), (Y1 - Y0) / 2 / Math.max(.01, Math.abs(Math.cos(ang)))) + 40 }; }
   else if (THEMES[TK].back === 'cliffs') { const cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2, ang = Math.atan2(H.cup[0] - cx, H.cup[1] - cy);
     world.cliff = { cx, cy, ang, zc: H.h(H.cup[0], H.cup[1]), D0: Math.max(Math.hypot(H.cup[0] - cx, H.cup[1] - cy) + 45, Math.min((X1 - X0) / 2 / Math.max(.01, Math.abs(Math.sin(ang))), (Y1 - Y0) / 2 / Math.max(.01, Math.abs(Math.cos(ang)))) + 8) }; }
+  // where the ground is water: a lake, pond or creek cell (H.surf, which is the drawn water) or the sea past the far bounds, where the land
+  // drops at world.cliff.D0 + 14 (the 25 m of slope before the drop count too). Every tree, bush and piece of decor checks it, so none
+  // stands in water; only the water decor (reeds, shore stones, lily pads, ducks) carries userData.wetOk (golf-v3/surface.test.mjs)
+  world.wetAt = (x, y) => { if (H.surf(x, y) === 'water') return true; const S = world.cliff; if (!S || (x > X0 && x < X1 && y > Y0 && y < Y1)) return false;
+    return (x - S.cx) * Math.sin(S.ang) + (y - S.cy) * Math.cos(S.ang) > S.D0 - 11; };
   const CL = world.cliff, rockC = C(desat(CL && CL.beach ? '#D8CBA2' : '#7A7264'));
   const OFF = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-.8, -.8], [.8, .8], [-.8, .8], [.8, -.8]], tc = new THREE.Color();
-  function gridMesh(x0, y0, x1, y1, step, zOff, cut) {
+  function gridMesh(x0, y0, x1, y1, step, zOff, cut, edgeZ) {
     const nx = Math.round((x1 - x0) / step), ny = Math.round((y1 - y0) / step), pos = new Float32Array((nx + 1) * (ny + 1) * 3), col = new Float32Array(pos.length), sw = new Float32Array((nx + 1) * (ny + 1) * 4), sx = new Float32Array((nx + 1) * (ny + 1) * 2), idx = [], c = new THREE.Color();
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * step, y = y0 + j * step, v = j * (nx + 1) + i, k = v * 3, inb = x > X0 - 30 && x < X1 + 30 && y > Y0 - 30 && y < Y1 + 30;
-      let z = (inb ? H.h(x, y) : H.hExact(x, y)) + zOff, drop = 0; if (CL && (x < X0 || x > X1 || y < Y0 || y > Y1) && (x - CL.cx) * Math.sin(CL.ang) + (y - CL.cy) * Math.cos(CL.ang) > CL.D0 + 14) { z = CL.zc - 40 + zOff; drop = 1; } pos[k] = x; pos[k + 1] = z; pos[k + 2] = -y;
-      if (inb) { c.setRGB(0, 0, 0); let water = 0, path = 0; const r = Math.min(1.3, step * .65);
+      let z = (edgeZ && (i === 0 || j === 0 || i === nx || j === ny) ? edgeZ(x, y) : inb ? H.h(x, y) : H.hExact(x, y)) + zOff, drop = 0; if (CL && (x < X0 || x > X1 || y < Y0 || y > Y1) && (x - CL.cx) * Math.sin(CL.ang) + (y - CL.cy) * Math.cos(CL.ang) > CL.D0 + 14) { z = CL.zc - 40 + zOff; drop = 1; } pos[k] = x; pos[k + 1] = z; pos[k + 2] = -y;
+      if (inb) { c.setRGB(0, 0, 0); let water = 0, path = 0; const r = Math.min(1.3, Math.max(step, 1.75) * .65); // the same blend footprint at every step, so the green patch looks like the 1.75 m mesh
         for (const [ox, oy] of OFF) { const sf = colorAt(x + ox * r, y + oy * r, tc); c.r += tc.r / 9; c.g += tc.g / 9; c.b += tc.b / 9; const w = WK[sf] || WK.rough; for (let q = 0; q < 4; q++) sw[v * 4 + q] += w[q] / 9; if (sf === 'water') water++; if (sf === 'path') path++; }
         const cs = H.surf(x, y); let wet = cs !== 'water' && water ? Math.min(1, water / 3) : 0; if (cs !== 'water' && !water && step < 3) { let n = 0; for (const [ox, oy] of [[2.8, 0], [-2.8, 0], [0, 2.8], [0, -2.8], [2, 2], [-2, -2]]) if (H.surf(x + ox, y + oy) === 'water') n++; wet = n / 6 * .4; } sx[v * 2] = wet; sx[v * 2 + 1] = path / 9; }
       else { const kk = .5 + .5 * Math.sin(x * .013 + Math.sin(y * .007) * 2.3) * Math.sin(y * .011 - x * .004); c.copy(COL.rough[0]).lerp(COL.rough[1], kk).multiplyScalar(.9 + .06 * Math.sin(x * .031 + y * .023)); sw[v * 4 + 3] = 1; } /* v4-art3: soft noise drifts, no checker */ if (drop) c.copy(rockC); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + .5) * step, y = y0 + (j + .5) * step; if (cut && x > cut[0] && x < cut[1] && y > cut[2] && y < cut[3]) continue;
       const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, b, d, b, e, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sw, 4)); g.setAttribute('aX', new THREE.BufferAttribute(sx, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
-  const P = 34, ix0 = X0 - P, ix1 = X1 + P, iy0 = Y0 - P, iy1 = Y1 + P;
+  // the 1.75 m grid sits on the sim's 0.25 m height nodes (H.hGrid; 1.75 = 7 x 0.25), so the green patch below lands on them exactly
+  const P = 34, HGd = H.hGrid || { x0: 0, y0: 0 }, al = (v, o) => v - ((((v - o) % .25) + .25) % .25), ix0 = al(X0 - P, HGd.x0), ix1 = X1 + P, iy0 = al(Y0 - P, HGd.y0), iy1 = Y1 + P;
   const mat = terrainMat(world);
-  { const tm = new THREE.Mesh(gridMesh(ix0, iy0, ix1, iy1, opts.step || 1.75, 0), mat); tm.receiveShadow = true; G.add(tm); }                            // LOD 0: the playing area, 1.75 m
+  // the green at the sim's own height step: a 0.25 m patch over the green, its fringe and 3 m round them. At 1.75 m the v5d contours (tiers,
+  // crowns, false fronts) sat up to 21 cm off the true surface, so the ball and Scout sank into the drawn green. The patch fills a hole
+  // cut in the 1.75 m mesh on its grid lines, and its border follows the 1.75 m mesh exactly (no seam). golf-v3/surface.test.mjs checks it
+  const GS = opts.step || 1.75, gp = H.green, gr = Math.max(gp.rx, gp.ry) * (gp.fringe || 1.16) + 3, snap = (v, o) => o + Math.round((v - o) / GS) * GS;
+  const PB = [snap(gp.x - gr, ix0), snap(gp.x + gr, ix0), snap(gp.y - gr, iy0), snap(gp.y + gr, iy0)];
+  const coarseZ = (x, y) => { const u = (x - ix0) / GS, v = (y - iy0) / GS, onX = Math.abs(u - Math.round(u)) < 1e-6, a = onX ? Math.floor(v + 1e-9) : Math.floor(u + 1e-9), t = (onX ? v : u) - a;
+    const p0 = onX ? [x, iy0 + a * GS] : [ix0 + a * GS, y], p1 = onX ? [x, iy0 + (a + 1) * GS] : [ix0 + (a + 1) * GS, y]; return H.h(p0[0], p0[1]) * (1 - t) + H.h(p1[0], p1[1]) * t; };
+  { const tm = new THREE.Mesh(gridMesh(ix0, iy0, ix1, iy1, GS, 0, PB), mat); tm.receiveShadow = true; G.add(tm); }                                       // LOD 0: the playing area, 1.75 m
+  { const gm = new THREE.Mesh(gridMesh(PB[0], PB[2], PB[1], PB[3], GS / 7, 0, null, coarseZ), mat); gm.receiveShadow = true; gm.name = 'green-ground'; gm.userData.grid = { x0: PB[0], y0: PB[2], x1: PB[1], y1: PB[3], step: GS / 7 }; G.add(gm); world.greenGround = gm; }
   G.add(new THREE.Mesh(gridMesh(ix0 - 700, iy0 - 700, ix1 + 700, iy1 + 700, 20, -.05, [ix0 + 20, ix1 - 20, iy0 + 20, iy1 - 20]), mat)); // LOD 1: the land around, 20 m
   // water (v3j): a shader surface. Shallow-to-deep colour from the edge inward, two layers of moving ripple normals
   // (streams flow downstream along their line), a fresnel sky reflection, a sun glint with sparkles, and soft foam and
@@ -342,11 +356,11 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   const nearM = treeMat(.035), farM = treeMat(.02), N = trees.length, nearI = [], farI = [];
   for (let k = 0; k < 3; k++) { farI.push(new THREE.InstancedMesh(KIT.far[k], farM, N)); for (let v = 0; v < 3; v++) nearI.push(new THREE.InstancedMesh(KIT.near[k][v], nearM, N)); }
   for (const m of nearI) { m.castShadow = m.receiveShadow = !!world.shadows; }
-  for (const m of [...nearI, ...farI]) { m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); G.add(m); }
+  for (const m of [...nearI, ...farI]) { m.frustumCulled = false; m.name = 'trees'; m.setColorAt(0, new THREE.Color()); G.add(m); }
   // contact shadows: a soft dark disc under each near tree, nudged away from the sun
   const scv = document.createElement('canvas'); scv.width = scv.height = 64; { const x = scv.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, `rgba(0,0,0,${world.shadows ? .4 : .55})`); g.addColorStop(.55, `rgba(0,0,0,${world.shadows ? .12 : .3})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
   const shG = new THREE.PlaneGeometry(1, 1); shG.rotateX(-Math.PI / 2); const shadows = new THREE.InstancedMesh(shG, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(scv), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), N);
-  shadows.frustumCulled = false; shadows.renderOrder = .5; G.add(shadows);
+  shadows.frustumCulled = false; shadows.renderOrder = .5; shadows.name = 'tree-shadows'; G.add(shadows);
   const tCol = trees.map((t, i0) => { const i = t[6] != null ? t[6] * 7 + 1000 : i0, base = kind[i] === 0 ? new THREE.Color().setHSL((TH.pine ? TH.pine[0] : .31) + hsh(i + 7) * .05, TH.pine ? TH.pine[1] : .38, (TH.pine ? TH.pine[2] : .2) + hsh(i + 3) * .07) : new THREE.Color(TH.leaf[Math.floor(hsh(i + 11) * TH.leaf.length)]).multiplyScalar(.9 + hsh(i + 5) * .3); return desat(base.getStyle()).multiplyScalar(.94 + hsh(i0 + 13) * .12); });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), lighter = new THREE.Color(), FOGC = desat(T.fog), sx = -SUN.x / Math.max(.3, SUN.y), sz = -SUN.z / Math.max(.3, SUN.y);
   world.lodTrees = cam => { const cnt = new Array(9).fill(0), fc = [0, 0, 0]; let ns = 0; const cx = cam.position.x, cy = -cam.position.z;
@@ -360,16 +374,17 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
     for (const m of [...nearI, ...farI, shadows]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     world.lodStats = { near: cnt.reduce((a, b) => a + b, 0), far: fc[0] + fc[1] + fc[2] }; };
   // a ring of far trees outside the bounds (cheap backdrop)
-  { const n = 260, m = new THREE.InstancedMesh(TH.mix[0] < .5 ? KIT.far[1] : KIT.far[0], farM, n); let s = 7;
+  { const n = 260, m = new THREE.InstancedMesh(TH.mix[0] < .5 ? KIT.far[1] : KIT.far[0], farM, n); let s = 7, k = 0; m.name = 'trees-backdrop';
     const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < n; i++) { const side = i % 4, x = side === 0 ? X0 - 20 - rnd() * 140 : side === 1 ? X1 + 20 + rnd() * 140 : X0 - 120 + rnd() * (X1 - X0 + 240), y = side >= 2 ? (side === 2 ? Y1 + 25 + rnd() * 120 : Y0 - 30 - rnd() * 80) : Y0 + rnd() * (Y1 - Y0);
-      const h = 12 + rnd() * 9; M.compose(V.set(x, H.hExact(x, y) - .3, -y), Q, SC.set(3.5 + rnd() * 2.5, h, 3.5 + rnd() * 2.5)); m.setMatrixAt(i, M); m.setColorAt(i, (TH.mix[0] < .5 || i % 4 === 0 ? desat(TH.leaf[i % TH.leaf.length]) : desat('#2E4F2C')).multiplyScalar(.75 + rnd() * .3)); }
-    G.add(m); }
+      const h = 12 + rnd() * 9, sa = 3.5 + rnd() * 2.5, sb = 3.5 + rnd() * 2.5, cc = (TH.mix[0] < .5 || i % 4 === 0 ? desat(TH.leaf[i % TH.leaf.length]) : desat('#2E4F2C')).multiplyScalar(.75 + rnd() * .3);
+      if (world.wetAt(x, y)) continue; M.compose(V.set(x, H.hExact(x, y) - .3, -y), Q, SC.set(sa, h, sb)); m.setMatrixAt(k, M); m.setColorAt(k++, cc); }   // none in the sea or a lake
+    m.count = k; G.add(m); }
   // v3k: no grass geometry. Rough, fescue and turf come from the terrain shader and its tiling grass texture.
   // OB stakes along the bounds (white), tee markers
-  { const st = []; for (let x = X0; x <= X1; x += 14) st.push([x, Y0 + .5], [x, Y1 - .5]); for (let y = Y0; y <= Y1; y += 14) st.push([X0 + .5, y], [X1 - .5, y]);
+  { const st = []; for (let x = X0; x <= X1; x += 14) st.push([x, Y0 + .5], [x, Y1 - .5]); for (let y = Y0; y <= Y1; y += 14) st.push([X0 + .5, y], [X1 - .5, y]); for (let i = st.length - 1; i >= 0; i--) if (world.wetAt(st[i][0], st[i][1])) st.splice(i, 1);
     const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .05, .9, 5), new THREE.MeshLambertMaterial({ color: '#F4F1EA' }), st.length);
-    st.forEach((p, i) => { M.compose(V.set(p[0], H.h(p[0], p[1]) + .45, -p[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(i, M); }); G.add(m); }
+    st.forEach((p, i) => { M.compose(V.set(p[0], H.h(p[0], p[1]) + .45, -p[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(i, M); }); m.name = 'ob-stakes'; G.add(m); }
   const _p1 = performance.now();
   dress(world, H, G, desat);
   if (world.lastCam) warmHole(world);
@@ -413,7 +428,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
     for (const c of H.crowd) for (let i = 0; i < c.n; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * c.r; all.push([c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, rnd()]); }
     const body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.24, .9, 3, 6), new THREE.MeshLambertMaterial({ color: '#ffffff' }), Math.max(1, all.length)), head = new THREE.InstancedMesh(new THREE.SphereGeometry(.16, 8, 6), new THREE.MeshLambertMaterial({ color: '#D9A982' }), Math.max(1, all.length));
     const shirts = ['#F2EBE8', '#0A0805', '#3B6EA8', '#C94F3D', '#E8C547', '#5E8F5A', '#FF5408'];
-    all.forEach((p, i) => body.setColorAt(i, desat(shirts[i % shirts.length]))); body.count = head.count = all.length; G.add(body, head);
+    all.forEach((p, i) => body.setColorAt(i, desat(shirts[i % shirts.length]))); body.count = head.count = all.length; body.name = head.name = 'crowd'; G.add(body, head);
     world.crowd = { all, body, head, cheer: 0 }; }
   // v4-art3: bird flocks (visual only, never read by the sim): one instanced mesh per hole, flocks that wheel, settle and scatter
   if (world.flock) { world.flock.dispose(); world.flock = null; } if (world.sky.weather !== 'rain' && world.sky.time !== 'dusk') world.flock = makeFlock(world, H, G);
@@ -471,10 +486,10 @@ function farWorld(world, H, G, TK, B, COL) {
   const pal = FP.trees === 'pine' ? ['#3A5038', '#2F4434', '#45583E'] : FP.trees === 'gorse' ? ['#5E6A3A', '#6E6E3E', '#55603A'] : (TK === 'lakeside' || TK === 'longwater' || H.id === 'longwater' ? ['#B0703A', '#C4943E', '#5E7A40', '#4E6A3A'] : ['#4E6E3A', '#5E7A40', '#46623A']);
   let n = 0, s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, hx = (x, y) => H.hExact ? H.hExact(x, y) : 0;
   for (let k = 0; k < NT * 6 && n < NT; k++) { const th = rnd() * Math.PI * 2, r = half + 90 + Math.pow(rnd(), .8) * (R0 - half - 60), x = cx + Math.cos(th) * r, y = cy + Math.sin(th) * r;
-    if (fb(x / 90, y / 90) < (FP.trees === 'gorse' ? .62 : .5)) continue; if (seaC != null && Math.abs(((th - seaC + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 1.3) continue;
+    if (fb(x / 90, y / 90) < (FP.trees === 'gorse' ? .62 : .5)) continue; if (seaC != null && Math.abs(((th - seaC + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 1.3) continue; if (world.wetAt(x, y)) continue;
     if (x > B[0] - 25 && x < B[1] + 25 && y > B[2] - 25 && y < B[3] + 25) continue; const sc = .8 + rnd() * .7; V.set(x, hx(x, y) - .3, -y); Q.setFromAxisAngle(UPV, rnd() * 6.28); S3.set(sc, sc * (.85 + rnd() * .4), sc); M4.compose(V, Q, S3); IM.setMatrixAt(n, M4);
     c.set(pal[n % pal.length]).multiplyScalar(.85 + rnd() * .25); IM.setColorAt(n, c); n++; }
-  IM.count = n; IM.frustumCulled = false; G.add(IM); world.farTrees = IM; }
+  IM.count = n; IM.frustumCulled = false; IM.name = 'trees-far'; G.add(IM); world.farTrees = IM; }
 function densify(P, step) { const out = []; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } out.push(P[P.length - 1]); return out; }
 
 // per frame: time, wind, flag, water, crowd, birds, mole, rain, tree LOD
@@ -541,7 +556,7 @@ function makeFlock(world, H, G) {
  vK = aK; vWC = aWC; float fa = sin(uT * aF.y + aF.x * 6.283); float lift = mix(.18, fa * .9, step(.01, aF.y)) * abs(aW); transformed.y += lift; transformed.x *= 1. - .25 * abs(aW) * abs(fa) * step(.01, aF.y);
  transformed.x *= mix(.22, 1., step(.001, aF.y + .001 * aW * 0.)) * (aF.y < .001 ? 1. : 1.) ; if (aF.y < .001 && abs(aW) > .0) { transformed.x = position.x * .18; transformed.y = position.y + .05; }`);
     sh.fragmentShader = 'varying float vK; varying vec3 vWC;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vWC, vK);'); };
-  const IM = new THREE.InstancedMesh(bg, mat, N); IM.frustumCulled = false; IM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.add(IM);
+  const IM = new THREE.InstancedMesh(bg, mat, N); IM.frustumCulled = false; IM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); IM.name = 'birds'; IM.userData.wetOk = true; G.add(IM); // they fly over water too
   const X0 = Math.min(H.tee[0], H.cup[0]) - 40, X1 = Math.max(H.tee[0], H.cup[0]) + 40, Y0 = H.tee[1] - 20, Y1 = H.cup[1] + 30;
   const fair = (H.spec.fair && H.spec.fair[0] && H.spec.fair[0].pts) || [H.tee, H.cup];
   const spot = () => { for (let k = 0; k < 30; k++) { const p = fair[Math.floor(Math.random() * fair.length)], x = p[0] + (Math.random() - .5) * 24, y = p[1] + (Math.random() - .5) * 24, s = H.surf(x, y);

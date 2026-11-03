@@ -15,8 +15,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, openPage, sleep } from '../smoke.mjs';
 import { serve } from '../mechanics/cdp.mjs';
-import { CLOCK } from './clock.mjs';
+import { clock } from './clock.mjs';
 import { decode, encode, compare, half } from './png.mjs';
+import { createRequire } from 'node:module';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = process.env.MMS_ROOT || path.resolve(HERE, '../..'), BASE = path.join(HERE, 'baselines');
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : null; }, flag = n => argv.includes('--' + n);
@@ -83,13 +84,52 @@ const SIXES = {
       if (M.state.screen !== 'result') throw new Error('no result screen: ' + M.state.screen); return G.runs + '/' + G.wkts;` }
   ]
 };
-const GAMES = { smash: SMASH, sixes: SIXES };
+// Scout Swing: a practice round of one hole for each moment, the day fixed. Scout's club showcase starts 2.6 s after the first tee on the
+// real clock, so it is turned off for the frames. A shot is stepped from here one frame at a time until the game is in flight (or
+// rolling), then a fixed number of frames: the swing before it and the flight are frame and clock driven, so that is the same tick each run
+const SW_DAY = '2026-11-03', swReq = createRequire(import.meta.url);
+const swPrac = id => `window.__rn.seed(1); if (V3.scout) V3.scout.beauty = () => {}; document.getElementById('fam').classList.add('hide'); V3.api.startRound('practice', null, [${JSON.stringify(id)}]);`; // the menu hides as ui.js round() does
+const swTee = `document.getElementById('skip').click();`;
+// a spot for the ball: on the given surface, about d m from the pin, searched round the line back to the tee
+const swSpot = (surf, d) => `(() => { const H = V3.api.H(), c = H.cup, t = H.tee, a0 = Math.atan2(t[0] - c[0], t[1] - c[1]);
+  for (let dd = ${d}; dd > 1; dd -= 1) for (const off of [0, .15, -.15, .3, -.3, .5, -.5, .8, -.8, 1.2, -1.2]) { const a = a0 + off, x = c[0] + Math.sin(a) * dd, y = c[1] + Math.cos(a) * dd;
+    if (H.surf(x, y) === ${JSON.stringify(surf)}) { V3.api.teleport(x, y); return; } } throw new Error('no ${surf} spot'); })();`;
+// the result: the day's three holes played by the game's solver (as golf-v3/test.js does), shown by the result screen (ui/ui.js SSUI.end)
+const swRec = (() => { const RU = swReq(path.join(ROOT, 'golf-v3/rules.js')), SO = swReq(path.join(ROOT, 'golf-v3/solver.js')), R = RU.round(SW_DAY), log = [];
+  for (const [k, id] of R.holes.entries()) SO.playHole(R, id, 'stock', 1, 3).log.forEach(({ plan, ...e }) => log.push({ tick: log.length, type: 'stroke', ...e, hole: k + 1 }));
+  return RU.recordFrom(R, log); })();
+const SWING = {
+  day: SW_DAY + 'T12:00:00Z',
+  // the hint and the shot feedback come and go on the real clock (2.6 s and 1.4-1.8 s), so a frame holds them or not by the machine's speed
+  css: '#tip, #fb { visibility: hidden !important; }',
+  page: `/golf-v3/index.html?fast&noloader&day=${SW_DAY}`,
+  ready: `window.V3 && V3.api && document.body.dataset.ready === '1' && !document.getElementById('mms-load') && V3.mode === 'menu'`,
+  moments: [
+    { name: 'title', set: `window.__rn.seed(1); window.__rn.step(60); return V3.mode;` },
+    // the intro flyby when it starts: on the green (golf-v3/surface.test.mjs check 3: t = 0.302 of the 5.5 s overview, ?fast is 4x)
+    { name: 'flyby', start: swPrac('dogleg'), frames: 25, set: `return V3.mode + ', t ' + V3.t.toFixed(3);` },
+    { name: 'tee', start: swPrac('dogleg'), reset: swTee, frames: 120, set: `return V3.mode + ' ' + V3.club;` },
+    { name: 'flight', start: swPrac('dogleg'), reset: swTee + ` window.__rn.step(120); void V3.api.play(0, .9);`, until: `V3.mode === 'flight'`, after: 14, set: `return V3.mode + ' ' + V3.club;` },
+    { name: 'approach', start: swPrac('dogleg'), reset: swTee + swSpot('fairway', 110), frames: 120, set: `return V3.mode + ' ' + V3.club;` },
+    // the green read on the most contoured green (longwater: mean slope 8 percent)
+    { name: 'green-read', start: swPrac('longwater'), reset: swTee + swSpot('green', 7), frames: 120, set: `return V3.mode;` },
+    { name: 'putt', start: swPrac('longwater'), reset: swTee + swSpot('green', 7) + ` window.__rn.step(120); const H = V3.api.H(), d = Math.hypot(H.cup[0] - V3.st.ball[0], H.cup[1] - V3.st.ball[1]); void V3.api.play(0, Math.min(1, Math.sqrt(d * 1.12 / GolfRules.puttMax(d))));`,
+      until: `V3.mode === 'rollputt'`, after: 45, set: `return V3.mode;` },
+    // a holed ball: in the cup with the depth test on, no x-ray through the green (swing-fixes)
+    { name: 'holed', start: swPrac('longwater'), reset: swTee + swSpot('green', 3) + ` window.__rn.step(120); V3.api.inCup(true);`, frames: 30, set: `return 'in the cup';` },
+    // a Saltmarsh hole from above with its water in view (Estuary, the flyby start): no tree or bush in the water (swing-fixes)
+    { name: 'saltmarsh', start: swPrac('sm8'), frames: 25, set: `return V3.mode + ', t ' + V3.t.toFixed(3);` },
+    { name: 'result', wait: 600, set: `window.__rn.seed(1); window.__rn.step(60); const R = GolfRules.round(${JSON.stringify(SW_DAY)});
+      SSUI.end({ rec: ${JSON.stringify(swRec)}, R, ghost: null, share: '', holes: R.holes.map(id => GolfHoles.hole(id)), daily: null, ranked: false }); return ${JSON.stringify(swRec.total + ' (' + swRec.toPar + ')')};` }
+  ]
+};
+const GAMES = { smash: SMASH, sixes: SIXES, swing: SWING };
 
 // ---------- run ----------
 let fails = 0; const say = (ok, what, note = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${note ? ' (' + note + ')' : ''}`); };
 async function load(cdp, srv, game, size, demo) {
   const P = await openPage(cdp, SIZES[size]);
-  await P.send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK + `;try { localStorage.setItem('ss_help', 'seen'); localStorage.setItem('ss_tut_prompt', '1'); } catch (e) {}` });
+  await P.send('Page.addScriptToEvaluateOnNewDocument', { source: clock(GAMES[game].day) + `;try { localStorage.setItem('ss_help', 'seen'); localStorage.setItem('ss_tut_prompt', '1'); localStorage.setItem('ss.tut', '1'); localStorage.setItem('g3.guided', '1'); } catch (e) {}` });
   // nothing from the network: Smash asks Google Fonts for Inter, and the core ships Inter itself, so a frame never depends on the link
   P.inflight = 0; cdp.on('Network.requestWillBeSent', () => { P.inflight++; }, P.s); for (const ev of ['Network.loadingFinished', 'Network.loadingFailed']) cdp.on(ev, () => { P.inflight = Math.max(0, P.inflight - 1); }, P.s);
   cdp.on('Fetch.requestPaused', p => P.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }).catch(() => {}), P.s);
@@ -100,6 +140,7 @@ async function load(cdp, srv, game, size, demo) {
   const ready = demo ? 'window.__G && window.__G.S && window.SCOUT_3D_READY && window.__sceneReady && window.__sceneReady()' : GAMES[game].ready, t0 = Date.now();
   for (;;) { if (await P.ev(`!!(${ready})`).catch(() => false)) break; if (Date.now() - t0 > 120000) throw new Error(`${game} ${size} did not load: ${P.net.slice(0, 2).join(' ')}`); await P.ev('window.__rn.step(1, 0)').catch(() => {}); await sleep(25); }
   await P.ev('document.fonts.ready.then(() => true)');
+  if (GAMES[game].css) await P.ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(GAMES[game].css)}; document.head.appendChild(s); return true; })()`);
   // ?demo: stop the interval that bowls the next ball on the real clock (main.js), so only the tool's frames move the innings on
   if (demo) { const n = await P.ev(`window.__rnIntervals.filter(t => /newBall/.test(t.src)).map(t => (clearInterval(t.id), t.id)).length`); if (!n) throw new Error('the ?demo next-ball interval was not found'); }
   return P;
@@ -119,7 +160,7 @@ async function shoot(P, m) {
   return shoot0(P, m, true);
 }
 async function shoot0(P, m, last) {
-  if (m.start) { await P.ev(`(() => { ${m.start} })()`); const t0 = Date.now(); while (!await P.ev('!!window.__sceneReady()').catch(() => false)) { if (Date.now() - t0 > 60000) throw new Error('the ground never came up'); await P.ev('window.__rn.step(1, 0)'); await sleep(50); } } // frames of zero time: the build runs in a frame, and nothing moves
+  if (m.start) { await P.ev(`(() => { ${m.start} })()`); const t0 = Date.now(); while (!await P.ev('!window.__sceneReady || !!window.__sceneReady()').catch(() => false)) { if (Date.now() - t0 > 60000) throw new Error('the ground never came up'); await P.ev('window.__rn.step(1, 0)'); await sleep(50); } } // frames of zero time: the build runs in a frame, and nothing moves
   // no request in flight for 0.4 s (frames of zero time meanwhile, as a lazy model is asked for in a frame): a model that lands
   // later would change the frame
   for (let quiet = 0, t0 = Date.now(); quiet < 4 && Date.now() - t0 < 30000; ) { await P.ev('window.__rn.step(1, 0)'); await sleep(100); quiet = P.inflight ? 0 : quiet + 1; }
@@ -139,6 +180,8 @@ async function shoot0(P, m, last) {
   if (m.frames) await P.ev('window.__rn.step(120, 0)');
   let holds = 0;
   for (let i = 0; i < (m.frames || 0); ) { if (await P.ev('!window.__sceneReady || window.__sceneReady()')) { await P.ev('window.__rn.step(1)'); i++; } else { holds++; await P.ev('window.__rn.step(1, 0)'); await sleep(50); } }
+  // until: frames one at a time until a state is reached (a shot in flight), then a fixed number more
+  if (m.until) { let n = 0; while (!await P.ev(`!!(${m.until})`)) { if (++n > 900) throw new Error('never reached: ' + m.until); await P.ev('window.__rn.step(1)'); } await P.ev(`window.__rn.step(${m.after || 0})`); }
   const note = await P.ev(`(() => { ${m.set} })()`, 180000);
   if (holds) console.log(`      ${m.name}: the ground held ${holds} times while its frames were stepped`);
   if (!last) return null;
@@ -152,7 +195,8 @@ async function shoot0(P, m, last) {
 async function capture(srv, game, size, m) {
   for (let go = 1; ; go++) {
     let lost = null, onLost; const gone = new Promise((_, rej) => { onLost = why => { lost = why; rej(new Error('Chrome ended: ' + why)); }; }); gone.catch(() => {});
-    const { cdp, kill } = await launch({ onLost }); let P = null;
+    let L; try { L = await launch({ onLost }); } catch (e) { if (go > 1) throw e; console.log(`      Chrome did not start for ${game} ${size} ${m.name}: once more`); continue; }
+    const { cdp, kill } = L; let P = null;
     try { const shot = await Promise.race([(async () => { P = await load(cdp, srv, game, size, m.demo); const s = await shoot(P, m); return { ...s, errors: P.errors }; })(), gone]); return shot; }
     catch (e) { if (!lost || go > 1) throw e; console.log(`      Chrome ended under ${game} ${size} ${m.name} (${lost}): once more`); }
     finally { cdp.close(); kill(); }

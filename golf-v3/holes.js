@@ -154,6 +154,7 @@
       if (x > fx0 + .5 && y > fy0 + .5 && x < fx0 + GR * 2 - .5 && y < fy0 + GR * 2 - .5) { fx = (x - fx0) * 4; fy = (y - fy0) * 4; N = nodeF; } else { fx = x - gx0; fy = y - gy0; N = nodeC; }
       const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, a = N(i, j), b = N(i + 1, j), c = N(i, j + 1), d = N(i + 1, j + 1);
       s = N === nodeF ? 4 : 1; return { z: a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v, gx: ((b - a) + (a - b - c + d) * v) * s, gy: ((c - a) + (a - b - c + d) * u) * s }; }
+    H.hGrid = { x0: fx0, y0: fy0, step: .25 }; // read only: world.js lays the drawn green on these nodes, so it matches H.h
     // the nodes hb reads for a point (the 0.25 m grid on and around the green, else the 1 m grid), as course points
     const inFine = (x, y) => x > fx0 + .5 && y > fy0 + .5 && x < fx0 + GR * 2 - .5 && y < fy0 + GR * 2 - .5;
     const nodesIn = (x, y, st, ox, oy) => { const i = Math.floor((x - ox) / st), j = Math.floor((y - oy) / st);
