@@ -41,6 +41,7 @@
     <div>
       <h1 class="mms-h1">Today's dailies</h1>
       <p class="mms-p" style="margin-top:10px">Every game has one daily. Everyone gets the same one, and only your first go counts.</p>
+      <p class="mms-p mms-small" id="open" style="margin-top:8px" hidden></p>
     </div>
     <img class="mms-scout" src="core/brand/scout-silhouette.svg" alt="">
   </section>
@@ -53,6 +54,11 @@
   </section>
 
   <section class="mms-tiles" id="tiles" aria-label="Games"></section>
+
+  <section class="hub-section" id="goals" hidden>
+    <div class="mms-spread"><h2 class="mms-h2">Today's goals</h2><span class="mms-tiny mms-ink-3" id="goals-xp"></span></div>
+    <div id="goals-list"></div>
+  </section>
 
   <section class="hub-section" id="boards" hidden>
     <div class="mms-spread"><h2 class="mms-h2">Boards</h2><span class="mms-tiny mms-ink-3">Updated as results come in</span></div>
@@ -101,6 +107,15 @@
           <a class="mms-btn" href="${UI.esc(url)}">${played ? 'Practice' : 'Play'}</a></div></article>`));
     }
   }
+  // the day in one place (docs/systems-design.md 2.4): which of today's Dailies are still open, and today's goals. Read from this device
+  function day() {
+    if (!sameOrigin) return;
+    const open = M.openToday(be, today); $('open').hidden = false;
+    $('open').innerHTML = open.length ? `Still open today: ${open.map(g => `<a href="${UI.esc(href(g))}" style="color:inherit">${UI.esc(g.name)}</a>`).join(', ')}.` : 'All of today\'s Dailies are played.';
+    const GL = M.goals.today(be, today), xp = M.xp.total(be); $('goals').hidden = false;
+    $('goals-list').innerHTML = UI.rows(GL.map(x => ({ title: x.text, sub: x.gameName, value: x.done ? 'Done' : `${x.n} of ${x.need}` })));
+    $('goals-xp').textContent = `New at 00:00 UTC${xp ? `${' · '}${xp} experience points` : ''}`;
+  }
   function numbers(me) {
     const known = !!me || sameOrigin; $('stats').hidden = !known; if (!known) return;
     const streak = id => (me ? me.games[id].streak : M.localStore({ game: id, backend: be }).streak(today));
@@ -108,7 +123,7 @@
     $('st-smash').textContent = streak('smash'); $('st-sixes').textContent = streak('sixes'); $('st-swing').textContent = streak('swing');
   }
 
-  tiles(null); numbers(null);
+  tiles(null); numbers(null); day();
   // the API exists only when the hub runs next to it (one domain); a static hub stops after one probe
   let me = null;
   try { await conn.identity.ensure(); if (!conn.noApi && conn.identity.player()) me = await conn.social.me(); } catch (e) { me = null; }

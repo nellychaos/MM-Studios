@@ -23,6 +23,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `mm-studios-progress.js` | Progression for any game (`PROGRESSION.md`): a tour of stops with stars and seasons, achievements, and unlocks for looks. Global `MMStudiosProgress` |
 | `mm-studios-input.js` | The touch stream for any game: every pointer sample between frames (`getCoalescedEvents`, else the event itself), each with its own event time, kept for a time span. Phones deliver touch in bursts, so one point per frame stamped in the handler made the same swipe read differently (the Scout Swing lesson). `tools/touch-sim.js` simulates phone streams; `tools/touch.test.js` locks the shot spread in both games. Global `MMStudiosInput` |
 | `mm-studios-bests.js` | Personal bests for any game (`DEPTH.md` section 8): one best per challenge, keyed to the id plus a fingerprint of what makes the challenge; practice bests apart; the "New best" chip. Global `MMStudiosBests`. `node core/bests-test.js` (20 checks) |
+| `loop-test.js` | `node core/loop-test.js`: the Daily loop (34 checks): the streak freeze, the daily goals, the archive. In `npm test` |
 | `mm-studios-guide.js` | The guided first match, for any game: the step runner (marks, skip, save and resume), ghost hints drawn on a canvas, and the step card. Global `MMStudiosGuide` |
 | `mm-studios-telemetry.js` | Play events to PostHog (only with a project key), browser error reports and the Send feedback sheet (both to the API). Global `MMStudiosTelemetry`. See `TELEMETRY.md` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
@@ -37,6 +38,15 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 The server is `api/` (one Vercel Function) and its end-to-end test is `node api/test.js` (49 checks against a real Postgres).
 
 Load order in a page: `mm-studios-infra.js` first (in the head, after the game's `window.MMS_INFRA`), then `games.js`, then `mm-studios-core.js`, then `mm-studios-ui.js`, plus the stylesheet.
+
+## The Daily loop (docs/systems-design.md 2.4, 2026-11-03)
+
+Light by design: no penalty screen, no pressure message. Nothing here reaches a sim or a ranked record.
+
+- **Streak freeze** (`MMStudios.settleFreeze`, `store.freeze(day)`, save `mms.freeze.<game>`): one is earned on each 7th played day of a run, at most 2 are held. When the streak is read and days up to yesterday were missed, a freeze covers each missed day if there are enough and a run to keep; otherwise nothing is spent. A covered day keeps the streak but adds nothing. The title's streak cell shows "1 freeze", "2 freezes" or "Freeze used" in small text. The MM Studios streak counts covered days as kept.
+- **Daily goals** (`MMStudios.goals`, the pools in `games.js` `goals`, save `mms.goals` and `mms.xp`): one goal from each game a day, the same for every player, new at 00:00 UTC. A game reports what happened, after the point, the innings or the hole (`goals.note(backend, game, kind, n)`); a goal done gives 30 experience points once (for the player level, systems-design 2.2). The title row "Today's goals" opens the list; a finished goal is a "Goal" row on the result card (in a ranked Daily, there only).
+- **The archive** (`MMStudios.archive`): every earlier Daily of a game, from Daily #1 to yesterday, as a practice round (never ranked). The title row "Earlier Dailies" (the game passes `onArchive(day)` to `UI.title`), and a link `?day=YYYY-MM-DD` that opens a one-tap sheet. A game's `startDaily(day)` plays `archive.past(game, conn, day)`: the day asked for, else a challenge taken for an earlier day. The result card of an earlier day shows that day's board (top five) when the API is there.
+- **Open today**: `MMStudios.openToday(backend, day)`, the Dailies not played today on this device. The hub shows them under its intro; every daily result card of today shows "Still open today" with links (`gameHref`).
 
 ## The rules every game shares
 

@@ -634,7 +634,7 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   const P = PR.open(PRC, { backend: mem() }), k0 = PR.scoutKit(P);
   ok(k0.items.length === 0 && k0.win === null, 'locker: a new save puts nothing on Scout and leaves his own reactions as they were (the leap sets no celebration)');
   const game = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  ok(/awards\(PROG\.check\('point', PR\.point\(G\.track, S, res\)\), ranked\(\) \|\| res === 'match'\)/.test(game) && /function progMatchOver\(rec\) \{\s*const M = G\.match, quiet = true;/.test(game), 'ranked daily: the point awards are quiet (no toast); the match point and match awards are quiet in every match; the result card shows them');
+  ok(/const pf = PR\.point\(G\.track, S, res\), q = ranked\(\) \|\| res === 'match'; awards\(PROG\.check\('point', pf\), q\)/.test(game) && /const gn = \(k, n\) => awards\(MM\.goals\.asAwards\(MM\.goals\.note\(conn\.backend, 'smash', k, n\)\), q\)/.test(game) && /function progMatchOver\(rec\) \{\s*const M = G\.match, quiet = true;/.test(game), 'ranked daily: the point awards are quiet (no toast); the match point and match awards are quiet in every match; the result card shows them');
   ok(/earnedRows\(\$\('mresultMount'\)/.test(game) && /function showTourResult/.test(game), 'results: the daily result and the tour result show the new awards');
   ok(/data-tour/.test(game) && /id="s-tour"/.test(html) && html.indexOf('src="../core/mm-studios-progress.js"') > 0 && html.indexOf('src="../core/mm-studios-progress.js"') < html.indexOf('src="progress.js"') && html.indexOf('src="progress.js"') < html.indexOf('src="game.js"'), 'menus: the tour row on Practice opens the tour page; the progress scripts load before game.js');
   ok(!/\.(start|progress|save|leave)\(/.test((game.match(/---------- progression:[\s\S]*?---------- match flow/) || [''])[0]), 'fair daily: the progression block in game.js never calls the daily store');
@@ -769,6 +769,14 @@ for (const opp of ['borg', 'martina', 'steffi']) {
   ok(/BESTS\.record\('drill:' \+ G\.drillId, drillSpec\(G\.drillId\)/.test(game) && /BESTS\.record\('vs:' \+ G\.cur\.opp, matchSpec\(rec, M\)/.test(game) && /practice: !!\(G\.cur\.daily && G\.cur\.daily\.practice\)/.test(game), 'game.js: a finished drill and a finished match record their best; a daily replayed as practice is a practice best');
   ok(/MMStudiosBests\.chip\(G\.matchPB\)/.test(game) && /MMStudiosBests\.chip\(G\.drillPB\)/.test(game) && html.indexOf('mm-studios-bests.js') > 0 && html.indexOf('mm-studios-bests.js') < html.indexOf('src="game.js"') && /mm-studios-bests\.js "\$OUT\/core\/"/.test(fs.readFileSync(path.join(__dirname, 'tools', 'build_playtest.sh'), 'utf8')), 'results: the score panel and the drill result show "New best"; the page and the build carry the module');
   const setup = (game.match(/const setup = \{[^;]*\};/) || [''])[0]; ok(setup && !/BESTS|PB/.test(setup), 'fair daily: the sim setup has nothing from the bests');
+}
+
+// ---- the Daily loop (docs/systems-design.md 2.4): the archive, the goals, nothing in the sim ----
+{ const fs = require('fs'), path = require('path'), game = fs.readFileSync(path.join(__dirname, 'game.js'), 'utf8');
+  ok(/onArchive: day => startDaily\(day\)/.test(game) && /past = MM\.archive\.past\('smash', conn, day\)/.test(game) && /\{ ranked: false \} : await mstore\.start\(T\.key\)/.test(game), 'archive: Today lists the earlier Dailies; an earlier day plays as practice and never starts a ranked go');
+  ok(/onAgain: \(\) => startDaily\(r\.key < today\(\) \? r\.key : undefined\)/.test(game), 'archive: Play again on an earlier day plays that day again, as practice');
+  ok(/G\.cur\.mode === 'daily' && G\.cur\.daily\.key === today\(\)\) awards\(MM\.goals/.test(game) && /starsFor\(D\.ok\) > 0\) awards\(MM\.goals/.test(game), 'goals: today\'s Daily and a drill star are reported; an earlier day does not count as today\'s Daily');
+  const setup = (game.match(/const setup = \{[^;]*\};/) || [''])[0]; ok(setup && !/goals|archive|freeze/.test(setup), 'fair daily: the sim setup has nothing from the goals, the archive or the freeze');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

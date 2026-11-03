@@ -87,6 +87,11 @@
         const rule = this.ruleOf(P.key), rules = { balls: rule.balls, wickets: rule.wickets };
         return { ground, attack, bowlers: attack.map(t => this.bowler(t, ground)).join(' and '), headline: `${rule.balls} balls, ${rule.wickets} ${rule.wickets === 1 ? 'wicket' : 'wickets'}`, context: `${pl.label} ${pl.format}`, label: 'Daily Field', rule, rules }; },
       cta: 'Walk out to bat', tagline: 'Same deliveries for every batter today',
+      // daily goals (docs/systems-design.md 2.4): small aims in any mode but the nets and the first match. kind: what the game reports
+      // (MMStudios.goals.note); max: the best single innings counts, not the day's total
+      goals: [{ id: 'sx_six2', text: 'Hit two sixes', kind: 'six', need: 2 }, { id: 'sx_four3', text: 'Hit three fours', kind: 'four', need: 3 },
+              { id: 'sx_runs20', text: 'Score 20 in one innings', kind: 'innings', need: 20, max: true }, { id: 'sx_leave3', text: 'Leave three balls', kind: 'leave', need: 3 },
+              { id: 'sx_daily', text: 'Play the Daily Field', kind: 'daily', need: 1 }],
       divisions: HELPER_DIVISIONS, division: helperDivision,
       // record: { key, no, runs, wkts, balls, ground, venueLabel, bowlerName (the attack, for example 'Curtly Ambrabbit and Shane Lawn'), bat, helper,
       //   log: one entry per ball: runs, 'W' for a wicket, 'W<n>' for a wicket after n completed runs (a run-out) }
@@ -160,6 +165,9 @@
       describe(P) { const d = datedPool(this.daily.pools, P.key), opp = d.pool[P.h % d.pool.length], surface = d.surfaces[(P.h >>> 8) % d.surfaces.length], pl = this.places[surface];
         return { opp, surface, firstServer: (P.h >>> 16) & 1, headline: this.cast[opp], context: pl.label + DOT + pl.city, label: 'Daily Tiebreak', rule: this.ruleOf(P.key) }; },
       cta: 'Walk on court', tagline: 'Same opponent for every player today',
+      goals: [{ id: 'sm_ace', text: 'Hit an ace', kind: 'ace', need: 1 }, { id: 'sm_net', text: 'Win a point at the net', kind: 'net', need: 1 },
+              { id: 'sm_win5', text: 'Hit five winners', kind: 'winner', need: 5 }, { id: 'sm_rally10', text: 'Win a rally of 10 shots or more', kind: 'rally10', need: 1 },
+              { id: 'sm_drill', text: 'Earn a drill star', kind: 'drillstar', need: 1 }, { id: 'sm_daily', text: 'Play the Daily Tiebreak', kind: 'daily', need: 1 }],
       divisions: HELPER_DIVISIONS, division: helperDivision,
       // record: { key, no, opp, oppName, surface, surfaceLabel, won, score: [you, them], log: [0 = your point, 1 = theirs], helper, racquet, strings, stats }
       rankKey(r) {
@@ -204,6 +212,9 @@
         const R = RU.round(P.key, 'daily'), pars = R.holes.map(id => HO.hole(id).par), par = pars.reduce((a, b) => a + b, 0), sky = R.sky;
         return { holes: R.holes, pars, par, sky, headline: `3 holes, par ${par}`, context: `${this.times[sky.time]}${DOT}${this.weathers[sky.weather]}${DOT}${sky.mph} mph wind`, label: 'Daily Round' }; },
       cta: 'Tee off', tagline: 'Same holes and wind for every golfer today', same: 'holes and wind',
+      goals: [{ id: 'sw_putt2', text: 'One-putt twice', kind: 'oneputt', need: 2 }, { id: 'sw_par3', text: 'Make three pars or better', kind: 'par', need: 3 },
+              { id: 'sw_birdie', text: 'Make a birdie', kind: 'birdie', need: 1 }, { id: 'sw_holes9', text: 'Play nine holes', kind: 'hole', need: 9 },
+              { id: 'sw_daily', text: 'Play the Daily Round', kind: 'daily', need: 1 }],
       ghost: true,   // a challenge carries the sender's stroke log (api/_lib/social.js): the round shows their real ball flights
       // record: { key, no, mode: 'daily', holes: [ids], pars: [n], strokes: [n per hole], putts: [n per hole], total, par, toPar, puttsTotal, skyLabel, precision }
       // fewest strokes to par first; equal: fewer putts (the better ball striker)

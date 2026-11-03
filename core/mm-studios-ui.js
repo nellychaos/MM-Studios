@@ -275,6 +275,8 @@
       const L = live ? (store.live ? store.live() : store.local && store.local.live ? store.local.live() : null) : null, startedHere = !!L && L.at >= born;
       if (live && !resumable && !startedHere && store.leave) { store.leave(key); live = false; }
       const rec = store ? store.record(key) : null, t = G.today(g.id, key), streak = store ? store.streak(key) : 0;
+      // the streak freeze, quietly in the cell: how many are held, or that one kept the streak in the last two days (docs/systems-design.md 2.4)
+      const fz = store && store.freeze ? store.freeze(key) : null, fzText = !fz ? '' : fz.have ? `${fz.have} ${fz.have === 1 ? 'freeze' : 'freezes'}` : fz.used && fz.used >= M.addDays(key, -2) ? 'Freeze used' : '';
       mount.innerHTML = '';
       const col = el(`<div class="mms mms-col mms-tl" data-game="${g.id}"></div>`);
       const me = conn && !conn.noApi ? `<button class="mms-x" data-me aria-label="${esc(conn.identity.player() && conn.identity.player().handle ? 'Your player: ' + conn.identity.name() : 'Your player')}">${icon('you')}</button>` : '';
@@ -286,7 +288,7 @@
       const ctaLabel = rec ? 'See the board' : resumable ? 'Back to the match' : o.cta || g.cta;
       const card = el(`<section class="mms-l3" data-game="${g.id}" aria-label="Today's daily">
         <div class="mms-l3__hd"><div><p class="mms-kicker">${esc(t.label)}${DOT}No. ${t.no}</p><h2 class="mms-l3__title">${esc(o.headline ? o.headline(t) : t.headline)}${seed ? `<span class="mms-l3__seed">${esc(seed)}</span>` : ''}</h2></div>
-          <div class="mms-cell${streak ? '' : ' mms-cell--off'}" role="img" aria-label="Day streak ${streak}"><b>${streak}</b><span>Streak</span></div></div>
+          <div class="mms-cell${streak ? '' : ' mms-cell--off'}${fzText ? ' mms-cell--fz' : ''}" role="img" aria-label="Day streak ${streak}${fzText ? `, ${fzText === 'Freeze used' ? 'a streak freeze kept it' : fzText.replace('freeze', 'streak freeze')}` : ''}"><b>${streak}</b><span>Streak</span>${fzText ? `<span>${esc(fzText)}</span>` : ''}</div></div>
         ${facts ? `<ul class="mms-facts">${facts}</ul>` : ''}
         ${rec ? `<p class="mms-l3__done"><span class="mms-chip mms-chip--good">${rec.abandoned ? 'Left early' : 'Played'}</span><span>${esc(g.summary(rec))}</span><span data-standing></span></p>` : ''}
         ${chStrip(conn, g.id, key)}
@@ -299,6 +301,9 @@
       const slot = card.querySelector('[data-slot="in-card"]');
       if (o.inCard) o.inCard(slot, { key, record: rec, live, game: g.id }); if (!slot.childNodes.length) slot.remove();
       if (o.afterCard) { const s2 = el('<div class="mms-slot" data-slot="after-card"></div>'); low.append(s2); o.afterCard(s2, { key, record: rec, live, game: g.id }); if (!s2.childNodes.length) s2.remove(); }
+      // the Daily loop (docs/systems-design.md 2.4): today's goals across the games, and every earlier Daily as practice (o.onArchive)
+      if (o.onArchive) { const be = conn ? conn.backend : M.browserBackend(), GL = M.goals.today(be, key), nd = GL.filter(x => x.done).length;
+        low.append(el(rows([{ icon: 'star', title: "Today's goals", value: `${nd} of ${GL.length}`, attrs: 'data-goals' }, { icon: 'today', title: 'Earlier Dailies', attrs: 'data-archive' }]))); }
       if (o.secondary && o.secondary.length) { const trio = el('<div class="mms-trio"></div>'); o.secondary.forEach((b, i) => trio.append(el(`<button class="mms-btn" data-sec="${i}">${esc(b.label)}</button>`))); low.append(trio); }
       if (o.links && o.links.length) { const lk = el('<nav class="mms-links"></nav>'); o.links.forEach((b, i) => lk.append(el(`<button class="mms-link" data-link="${i}">${esc(b.label)}</button>`))); low.append(lk); }
       mount.append(col);
@@ -309,13 +314,48 @@
       on(col, '[data-sec]', 'click', (e, t2) => o.secondary[+t2.dataset.sec].onClick());
       on(col, '[data-link]', 'click', (e, t2) => o.links[+t2.dataset.link].onClick());
       on(col, '[data-me]', 'click', () => account(conn, { onChange: draw }));
+      on(col, '[data-goals]', 'click', () => goalsSheet(conn ? conn.backend : M.browserBackend()));
+      on(col, '[data-archive]', 'click', () => archiveSheet(g.id, store, o.onArchive, o.headline));
       if (rec && store && store.result) store.result(key).then(r => { const s = card.querySelector('[data-standing]'); if (s && r && r.total > 1) s.textContent = `beat ${r.percentile}%`; });
     }
     draw();
+    // an archive link (?day=YYYY-MM-DD): that day's Daily as a practice round, one tap away; asked once a page
+    const linkDay = o.onArchive && !title.linked && M.archive.fromLink(g.id); if (linkDay) { title.linked = true; dayLinkSheet(g.id, store, linkDay, o.onArchive); }
     // the server's answer can arrive after the player has acted (up to the request timeout): then the screen is no longer theirs
     mount.addEventListener('click', e => { if (e.target.closest('[data-play], [data-replay], [data-sec], [data-link], [data-new]')) acted = true; }, true);
     if (store && store.sync) store.sync(M.dateKey()).then(() => { if (!acted) draw(); }).catch(() => {});
     return { refresh: draw };
+  }
+
+  // ---- the Daily loop sheets (docs/systems-design.md 2.4): light, no pressure ----
+  const dayLabel = key => new Date(Date.parse(key)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  // today's goals: one from each game, where each stands, and the experience points they gave
+  function goalsSheet(be) {
+    const GL = M.goals.today(be);
+    return sheet({ title: "Today's goals", body: b => {
+      b.innerHTML = rows(GL.map(x => ({ title: x.text, sub: x.gameName, value: x.done ? 'Done' : `${x.n} of ${x.need}` })))
+        + `<p class="mms-hint">New goals at 00:00 UTC. Each gives ${M.goals.XP} experience points.${M.xp.total(be) ? ` You have ${M.xp.total(be)}.` : ''}</p>`;
+    } });
+  }
+  // every earlier Daily of a game, newest first, with your result; a tap plays it as practice (onPick(day))
+  function archiveSheet(game, store, onPick, headline) { // headline(t): the game's own words for a day (the title's o.headline), else the registry's
+    const g = G.get(game), list = M.archive.days(game, M.dateKey(), 60);
+    return sheet({ title: 'Earlier Dailies', body: (b, close) => {
+      b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">Practice rounds. Your ranked results stay as they are.</p>`
+        + (list.length ? rows(list.map(d => { const r = store && store.record(d.key), t = G.today(game, d.key);
+          return { title: `No. ${d.no}${DOT}${headline ? headline(t) : t.headline}`, sub: dayLabel(d.key), value: r ? g.summary(r) : 'Not played', attrs: `data-day="${d.key}"` }; })) : '<p class="mms-p">The first Daily is today. Earlier ones appear here from tomorrow.</p>');
+      b.querySelectorAll('[data-day]').forEach(x => x.onclick = () => { close('nav'); onPick(x.dataset.day); });
+    } });
+  }
+  // an archive link: the day, what it was, and one action
+  function dayLinkSheet(game, store, day, onPick) {
+    const g = G.get(game), t = G.today(game, day), r = store && store.record(day);
+    try { const u = new URL(root.location.href); u.searchParams.delete('day'); root.history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* no history API */ }
+    return sheet({ title: `${t.label}${DOT}No. ${t.no}`, body: (b, close) => {
+      b.innerHTML = `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(dayLabel(day))}${r ? `${DOT}You: ${esc(g.summary(r))}` : ''}</p><p class="mms-h3">${esc(t.headline)}</p><p class="mms-p">${esc(t.context || '')}</p>
+        <button class="mms-cta" data-go>${icon('play')}Play the practice round</button>`;
+      b.querySelector('[data-go]').onclick = () => { close('nav'); onPick(day); };
+    } });
   }
 
   // ---- the shared words (CONSISTENCY.md): one word for one thing in every game. The games use these for their own buttons too ----
@@ -364,13 +404,13 @@
     const head = o.head || (g.headline ? g.headline(rec) : g.summary(rec)), sub = g.subline ? g.subline(rec) : ''; // o.head: the game's verdict when its panel carries the score
     let res = null, prepared = null; // prepared: the challenge link and card, made before the tap (SOCIAL.md)
     const card = resultCard(mount, { game: g.id, kicker: `${T.label}${DOT}No. ${rec.no}${DOT}${o.practice ? 'Practice' : 'Final'}`, head, sr: g.stripText ? g.stripText(rec) : '', before: o.before,
-      cta: { label: o.practice ? 'Share the ranked result' : WORDS.share, icon: 'share', attrs: 'data-share', onClick: () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url, prepared }); } },
+      cta: { label: o.practice && store && store.record(key) ? 'Share the ranked result' : WORDS.share, /* an earlier day with no ranked go (the archive): plain Share */ icon: 'share', attrs: 'data-share', onClick: () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url, prepared }); } },
       quiet: [{ label: WORDS.boards, icon: 'boards', attrs: 'data-board', onClick: () => o.onBoard && o.onBoard() }, { label: WORDS.again, icon: 'again', attrs: 'data-again', onClick: () => o.onAgain && o.onAgain() }],
       onHome: o.onHome, status: o.status, earned: o.earned });
     const col = card.el, panel = card.panel;
     if (o.panel) o.panel(panel, rec); else panel.append(el(`<div style="display:flex;flex-direction:column;gap:8px"><p class="mms-p">${esc([sub, g.context(rec)].filter(Boolean).join(DOT))}</p><p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p></div>`));
     card.extra.hidden = false; card.extra.style.display = 'contents';
-    card.extra.innerHTML = '<div data-pl></div><p class="mms-pline__text mms-res__club" data-club hidden></p><div class="mms-vs" data-vs hidden></div>';
+    card.extra.innerHTML = '<div data-pl></div><p class="mms-pline__text mms-res__club" data-club hidden></p><div class="mms-vs" data-vs hidden></div><p class="mms-p mms-small" data-open hidden></p><section class="mms-paper" data-dayboard hidden></section>';
     const pl = pline(o.practice ? { status: 'practice' } : undefined, conn); col.querySelector('[data-pl]').append(pl);
     if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice. The board keeps your ranked go.';
     const today = M.dateKey(), left = card.left, right = card.right;
@@ -379,6 +419,14 @@
     // the club line: the best open-club rank of a verified result ("3rd in r/Cricket today", CLUBS.md)
     const clubLine = r => { const c = r && r.status === 'verified' ? M.clubs.best(r) : null, n = col.querySelector('[data-club]'); n.hidden = !c; if (c) n.innerHTML = `${icon('flag')}<span><b>${esc(M.clubs.line(c))}</b>${DOT}${esc(plural(c.total, 'player'))}</span>`; };
     if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); clubLine(r); }); else if (!o.practice) pl.set(null);
+    // the day in one place (docs/systems-design.md 2.4): today's other Dailies not played yet on this device, as links. Nothing when all are done
+    if (key === today) { const be = conn ? conn.backend : M.browserBackend(), open = M.openToday(be, today).filter(x => x.id !== g.id), n = col.querySelector('[data-open]');
+      if (open.length) { n.hidden = false; n.innerHTML = `Still open today: ${open.map(x => `<a href="${esc(M.gameHref(x))}" style="color:inherit">${esc(x.name)}</a>`).join(', ')}`; } }
+    // an earlier day played as practice (the archive): that day's board, the top five
+    if (o.practice && key < today && conn && !conn.noApi && conn.social) { const n = col.querySelector('[data-dayboard]');
+      conn.social.board(g.id, { day: key }).then(b => { if (!b || !b.rows || !b.rows.length) return; n.hidden = false;
+        n.innerHTML = `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">The board for No. ${b.no}</span><span class="mms-tiny mms-ink-2">${esc(plural(b.total, 'player'))}</span></div>
+          <ol class="mms-board">${b.rows.slice(0, 5).map(r => `<li class="mms-board__row"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}</span><span class="mms-board__sum">${esc(r.summary)}</span></li>`).join('')}</ol>`; }).catch(() => {}); }
     // a challenge this player took for this day: the head-to-head, once the server has the go (SOCIAL.md)
     const ch = conn && conn.social && conn.social.activeChallenge(g.id), vsNode = col.querySelector('[data-vs]');
     if (ch && ch.day === key && !conn.noApi) (o.practice && store && store.challengeResult ? store.challengeResult(key) : store && store.result ? store.result(key).then(() => conn.social.challenge(ch.code)) : Promise.resolve(null))
@@ -797,10 +845,10 @@
   // new awards for a result card: [{ unlock (true for an unlock), name, text }]
   function earned(list, o) {
     o = o || {}; if (!list || !list.length) return null;
-    return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${a.unlock ? 'Unlocked' : 'Achievement'}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
+    return el(`<section class="mms-plate mms-earned" aria-label="${esc(o.label || 'New')}"><p class="mms-kicker">${esc(o.label || 'New')}</p>${list.map(a => `<div class="mms-earned__row"><span class="mms-chip${a.unlock ? '' : ' mms-chip--warn'}">${esc(a.chip || (a.unlock ? 'Unlocked' : 'Achievement'))}</span><div><b>${esc(a.name)}</b><p class="mms-p mms-small mms-ink-2">${esc(a.text || '')}</p></div></div>`).join('')}</section>`);
   }
 
-  root.MMStudiosUI = { BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, challengeSheet, leagueSheet, leaguesRow, prepareShare, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
+  root.MMStudiosUI = { goalsSheet, archiveSheet, dayLinkSheet, BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, challengeSheet, leagueSheet, leaguesRow, prepareShare, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
     appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS,
     WORDS, levelText, resultCard, pause, howto, settings, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);
