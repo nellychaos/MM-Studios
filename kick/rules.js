@@ -5,7 +5,7 @@
 // The daily is three moments from the date, the same for everyone. Plain JS. Browser: window.KickRules.
 (function (root) {
   const N = typeof module !== 'undefined';
-  const SIM = N ? require('./sim.js') : root.KickSim, G = N ? require('./moments.js') : root.KickMoments, { hyp, clamp, cm } = G;
+  const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, { hyp, clamp, cm } = G;
   const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4;
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
     offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
@@ -60,7 +60,7 @@
         D.dribble = { touches: dr.touches.length, ahead: dr.ahead, heavy: dr.heavy };
         chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = null; D.dur = dur;
         if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; } else end = 'tackled'; }
-      else { const W = world(M, E.S, ts, ev, h, o), TR = [], r = SIM.fly(W, B, L, { path: o.path, track: TR }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end; D.wonBy = r.j; D.touches = r.touches || []; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
+      else { const W = world(M, E.S, ts, ev, h, o), TR = [], r = SIM.fly(W, B, L, { path: o.path, track: TR }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end; D.wonBy = r.j; { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, Ag = PH.agent(B[0] - vx * .02, B[1] - vz * .02, null, { v: [vx, vz] }), pt = L.pts[L.pts.length - 1]; const k = PH.skel(Ag, B, (M.AP && M.AP[h] && M.AP[h].foot) || 'R', [pt[0] - B[0], pt[1] - B[1]]); D.skel = { h, hips: cm(k.hips), kick: k.kick, strong: k.strong, head: cm(k.head), lean: cm(k.torso.fwd) }; } D.touches = r.touches || []; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
         out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
         if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
           exe = r.kind === 'goal' ? (corner ? 100 : 75) : r.kind === 'saved' ? 45 : r.kind === 'wide' || r.kind === 'over' ? Math.round(30 * (1 - clamp(Math.max(Math.abs(r.gx || 0) - 3.66, (r.gy || 0) - 2.44, 0) / 4, 0, 1))) : 15; end = r.kind === 'goal' || r.kind === 'saved' || r.kind === 'wide' || r.kind === 'over' ? r.kind : r.kind; }

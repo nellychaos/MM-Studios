@@ -81,6 +81,19 @@
   function gait(sp) { const f = sp < .7 ? 0 : clamp(1.35 + .17 * sp, 1.4, 2.4) /* strides per second (two steps each) */; return { f, len: f ? sp / f : 0 }; }
   function lean(A) { const sp = hyp(A.v[0], A.v[1]), ux = sp > .1 ? A.v[0] / sp : A.h[0], uz = sp > .1 ? A.v[1] / sp : A.h[1];
     const al = A.a[0] * ux + A.a[1] * uz, ap = -A.a[0] * uz + A.a[1] * ux; return { fwd: clamp(al / G, -.35, .5), side: clamp(ap / G, -.6, .6) }; }
+  /* M3b layer 1, the functional skeleton under the render skin: hips facing (where the body points), torso lean (from the body's
+     acceleration, KickPhys.lean), the plant foot beside the ball and the kicking foot on the ball's side of the hips (his strong foot
+     when the ball is central), and head height (lower in a forward lean or a lateral one). The sim owns this pose; the animation follows it.
+     A: agent (p, v, h, a), ball: [x, z] or null, foot: 'R' or 'L' (his strong foot), aim: [dx, dz] the strike direction (optional) */
+  function skel(A, ball, foot = 'R', aim) { const sp = hyp(A.v[0], A.v[1]), hx = sp > .5 ? A.v[0] / sp : A.h[0], hz = sp > .5 ? A.v[1] / sp : A.h[1];
+    /* the hips turn toward the strike when there is one, at most 70 degrees off his run (he opens his body) */ let fx = hx, fz = hz;
+    if (aim) { const al = hyp(aim[0], aim[1]) || 1, ax = aim[0] / al, az = aim[1] / al, c = clamp(hx * ax + hz * az, -1, 1), th = Math.acos(c), sg = hx * az - hz * ax >= 0 ? 1 : -1, t = Math.min(th, 1.22) * sg, ct = Math.cos(t), st = Math.sin(t); fx = hx * ct - hz * st; fz = hx * st + hz * ct; }
+    const rx = -fz, rz = fx /* his right, facing +z with y up right is -x */, L = lean(A), hips = Math.atan2(fx, fz);
+    let kick = foot, lat = 0, fwd = 0; if (ball) { const bx = ball[0] - A.p[0], bz = ball[1] - A.p[1]; lat = bx * rx + bz * rz; fwd = bx * fx + bz * fz; if (Math.abs(lat) > .12) kick = lat > 0 ? 'R' : 'L'; }
+    const sg = kick === 'R' ? 1 : -1, bx0 = ball ? ball[0] : A.p[0] + fx * .3, bz0 = ball ? ball[1] : A.p[1] + fz * .3;
+    const plant = [bx0 - rx * sg * .28 - fx * .08, bz0 - rz * sg * .28 - fz * .08], kf = [bx0 - fx * .05, bz0 - fz * .05];
+    const head = 1.75 - .3 * Math.max(0, L.fwd) - .18 * Math.abs(L.side);
+    return { hips, face: [fx, fz], torso: { fwd: L.fwd, side: L.side }, plant, kick, kf, strong: kick === foot, head, ball: ball ? { lat, fwd } : null }; }
   // ---- dribbling: a touch every few strides, pushed further ahead the faster he goes (Carling, Bloomfield): touch length and the time to it ----
   function dribble(sp) { const strides = sp < 3 ? 1 : sp < 6 ? 2 : 3, g = gait(sp), dt = g.f ? strides / g.f : .6; return { strides, dt, len: Math.round((.6 + sp * dt * .9) * 100) / 100 }; }
   // ---- the first touch: how hard a ball is to kill, from its pace, its height, the angle against his body and the pressure on him (0 easy, 1 the limit) ----
@@ -102,6 +115,6 @@
   function dribbleAt(D, u) { if (u <= 0) return { s: 0, ahead: .3 }; if (u >= D.T) return { s: D.d, ahead: .3 }; const s = D.vm * (u - D.tau * (1 - mexp(-u / D.tau)));
     let k = 0; while (k + 1 < D.touches.length && D.touches[k + 1] <= u) k++; const t0 = D.touches[k], t1 = k + 1 < D.touches.length ? D.touches[k + 1] : D.T, ph = clamp((u - t0) / ((t1 - t0) || 1), 0, 1);
     return { s: s < D.d ? s : D.d, ahead: .3 + (D.ahead - .3) * 4 * ph * (1 - ph) }; }
-  const API = { hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
+  const API = { skel, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
   root.KickPhys = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
