@@ -1,0 +1,373 @@
+# Scout Kick simulation stack
+
+This is a roadmap for building Scout Kick into a deep, interactive and realistic football sim. It works up from the bottom layer. Each layer depends only on the layers below it, keeps a small interface, and has its own tests and lab tooling. A layer counts as done when it hits its acceptance metrics in isolation, not when the game looks right.
+
+The state notes below are as of commit cb140c2 (WIP cards) on branch `kick`.
+
+Ground rules that apply to every layer:
+
+- Determinism: only `+ - * /` and `sqrt` with series math (no `Math.random`, `Math.sin`, `Math.exp` or `Math.log` on a replayed path), so node and every browser agree to the bit.
+- No StatsBomb data is shipped.
+- Player copy uses no dashes, emojis or exclamation marks.
+
+---
+
+## L0 Deterministic core (clock, RNG, replay)
+
+**Purpose.** A fixed 120 Hz clock, seeded randomness, fixed math, and replay from a seed plus the player's lines.
+
+**State.**
+
+- `DT = 1/120` is used in sim.js and physics.js.
+- moments.js has `rng(seed)` (a mulberry style generator) for generating moments.
+- There are integer `hash` helpers in physics.js, cards.js and rules.js. That is three copies of the same idea.
+- There is series `mexp`, plus `DM.mcos` and `DM.msin` in sim.js.
+- Replay works through `rules.replay` and `share`, and test.js covers replay and determinism.
+
+**Interface.**
+
+- Down: none.
+- Up: `DT`, `rng`, `hash`, `mexp`, `mcos`, `msin`, and `replay(seed, lines)` returning an identical result.
+
+**Acceptance.**
+
+- The same seed and lines give a byte-identical result in node and in Chromium, Firefox and Safari.
+- A golden-hash test over 1000 seeds.
+
+**Lab.** None.
+
+**Missing.**
+
+- One shared `core.js` with a single hash and the math kernels.
+- A golden hash file checked in CI.
+- A cross-browser determinism run. Today only node is checked.
+
+## L1 Ball physics
+
+**Purpose.** The flight, spin, drag and Magnus effect, bounces, rolling, and the wet and dry surface.
+
+**State.**
+
+- `sim.step` and `launch` cover drag, Magnus with spin decay, bounce restitution with a skid then roll, and wet versus dry surfaces.
+- The TECH table lists six strike techniques.
+- MECHANICS.md has a Ball section with sources.
+- The lab has scenarios for ground passes, a lofted ball with bounces, and a curled free kick.
+
+**Interface.**
+
+- Down: L0.
+- Up: `launch(from, yaw, el, v, side, top, wet)`, `step(b, wind)`, and `predict(b)`, the path sampled every 0.05 s, which L4 now uses.
+
+**Acceptance (real-world targets).**
+
+- A 25 m free kick curls 2 to 4 m.
+- Roll-out distances for ground passes match pitch-test ranges: an 8 m/s pass stops in about 25 to 35 m on dry grass.
+- Bounce height ratio is 0.5 to 0.7.
+- Wet grass speeds the skid.
+
+**Lab.** pass, bounce and freekick.
+
+**Missing.**
+
+- Ball and post or crossbar collisions.
+- Wind shown in the lab.
+- A per-pitch surface model (long or short grass).
+- A measured fit against published ball-tracking data.
+
+## L2 Body, locomotion and traction
+
+**Purpose.** How a footballer moves: the force velocity start, top speed, the friction circle, braking, plants on cuts, slips, backpedal and side shuffle, and reach time.
+
+**State.** physics.js has:
+
+- `agent`, `setGoal` and `step`.
+- `reachTime`, `simReach` and the drift fix.
+- `gait`, `lean` and `dirCap`.
+- Wet slip and the foot slide (VCLIP 1.28).
+
+MECHANICS.md has a Players section. The lab covers sprint, cut, stop, shuffle and race, and `tools/foot-slide.mjs` exists.
+
+**Interface.**
+
+- Down: L0.
+- Up: the agent `{ p, v, h, P: { vmax, a0, react, mass, ... } }`, plus `step(A, dt, surf)` and `reachTime(P, p, v, q, r, env)`.
+
+**Acceptance.**
+
+- 0 to 10 m in 1.7 to 1.9 s and 0 to 30 m in about 4.0 to 4.4 s.
+- Top speed 8 to 10 m/s.
+- A 90 degree cut keeps 45 to 60 percent of entry speed.
+- `reachTime` is within 12 percent dry and 20 percent wet of the stepped body. These are tested.
+
+**Lab.** sprint, cut, stop, shuffle and race.
+
+**Missing.**
+
+- Fatigue (stamina is not used yet).
+- Body contact and shielding (mass is barely used).
+- Jumping and heading reach.
+- Animation-level gait output for L9.
+
+## L3 Ball contact (touch, pass, shot, tackle, keeper)
+
+**Purpose.** What happens when a foot or hand meets the ball.
+
+**State.**
+
+- First touch: `PH.touch` with speed, height, back, pressure and wet terms. Reactive receiving adds terms for arrival speed and body facing. The card's `ft` multiplier is WIP.
+- Strike: `sim.strike` solves the launch for a line. The card's pass error and curve cap are WIP.
+- Dribble: `dribblePlan` and `dribbleAt`, with the card's `tight` value as WIP.
+- Tackles: a radius in rules.js, per card as WIP.
+- Interception reach: per card, WIP.
+- Keeper: the KEEP body model (push, dive, reach), per card as WIP.
+
+**Interface.**
+
+- Down: L1 and L2.
+- Up: `touch(...) → difficulty` (heavy if over 1), `strike(from, line) → launch`, and `fly(W, from, line) → { kind, to, at, pace, touch, face, run, away }`.
+
+**Acceptance.**
+
+- Ground-pass completion against distance and pressure falls inside public event-data ranges: about 85 to 90 percent for short passes, about 55 to 65 percent for long ones.
+- Shot conversion is 8 to 15 percent overall, with xG-like falloff over distance and angle.
+- Tackle success is 55 to 70 percent.
+- Keeper save percentage on shots on target is 65 to 75 percent.
+
+**Lab.** receive (pass behind a runner), plus `tools/aim-shots.mjs`.
+
+**Missing.**
+
+- Shots should use the shooting attribute. Today the passing error applies to every strike.
+- Weak-foot use should follow the foot geometry. Today it is a hash.
+- Headers.
+- Block and deflection physics.
+- Calibrated targets for all of the above. The bot shot-count test fails at cb140c2.
+
+## L4 Perception and decision of individual players
+
+**Purpose.** Each player sees, reacts, predicts and re-plans.
+
+**State.**
+
+- Reactive receiving (9e802a6): after his reaction time a receiver predicts the ball path and runs to the earliest reachable point with the arrive brake. He re-plans every 0.25 s and on every bounce.
+- Defenders use the same predicted path inside their leash (WIP).
+- There is a turn delay when the receiver is facing away (WIP).
+- There is no scanning and no field of view. Off-ball players follow scripted runs from moments.js until the pass.
+
+**Interface.**
+
+- Down: L1 `predict`, L2 `reachTime` and `step`.
+- Up: a per-player `think(t, world) → goal, look` and a perception buffer: what he knows and how old it is.
+
+**Acceptance.**
+
+- On a pass behind a sprinting runner he stops, turns and collects at under 2 m/s. This is tested.
+- Reaction times are 0.2 to 0.35 s.
+- Receivers adjust in more than 90 percent of reachable passes.
+- No blind continuation: zero collections where the receiver had not yet reacted.
+- Interception rate against pass lane exposure is plausible, with defenders winning about 10 to 20 percent of attempted passes in the final third.
+
+**Lab.** receive. Needed: an overhit pass, an underhit pass, a defender reading a lane, and a scan view showing what each player sees.
+
+**Missing.**
+
+- Field of view and scan frequency, with off-ball awareness drawn from scanning.
+- Anticipation from the passer's body.
+- Off-ball decisions that are re-planned instead of scripted.
+- Players giving up sensibly, which is only crude today.
+
+## L5 Player attributes and roles (cards)
+
+**Purpose.** A position, a role tendency, attributes, an overall rating and feet, plus how all of that maps onto L2 to L4.
+
+**State.**
+
+- cards.js (WIP) has positions from the formation slot and role tendencies.
+- It has six face attributes with sub-attributes, generated from the seed with a per-position shape and a team tier.
+- The overall is weighted by position, with preferred and weak foot.
+- `body(card)` maps to vmax, a0, react, mass, ft, perr, curve, tight, tackle and inter, plus the keeper values.
+- Tests cover bounds, monotonicity, the spread of overalls, tier effects and determinism.
+- There is no UI yet.
+
+**Interface.**
+
+- Down: the L2 and L3 parameters.
+- Up: `make`, `team` and `body`. The cards are stored on the moment as `M.AC`, `M.DC` and `M.KC`, with profiles `M.AP`, `M.DP` and `M.KP`.
+
+**Acceptance.**
+
+- Each stat moves its physics output monotonically and within bounds. This is tested.
+- An 80-pace player beats a 60-pace player over 30 m by about 0.3 to 0.5 s.
+- A stronger first touch lowers the heavy-touch rate measurably, for example by 30 percent from 50 to 85.
+- Median overall is 66 to 80 for an ordinary side.
+
+**Lab.** Needed: a card view and stat A/B races (the same scenario with two cards).
+
+**Missing.**
+
+- Card UI.
+- Stamina and fatigue hookup.
+- Strength in duels.
+- Shooting in strikes.
+- Recalibration.
+
+## L6 Team tactics and shapes
+
+**Purpose.** Units, the line height, compactness, pressing triggers, cover and balance, rotations, and the team's in-possession structure.
+
+**State.**
+
+- moments.js has formation templates (ATT and DEFF), the block types (low, mid, high), the shift to the ball, one presser, and recovery in counters.
+- Runs are typed (overlap, underlap, third man, in behind, check) and are now biased by tendency (WIP).
+- The lab has a Team shapes view, and there are shape tests (block length and width).
+
+**Interface.**
+
+- Down: L4 (individual goals) and L5 (roles).
+- Up: `teamPlan(M, t) → per-player intents`.
+
+**Acceptance.**
+
+- Out of possession, the block is 30 to 45 m long and 40 to 50 m wide, as tested.
+- Line spacing is 10 to 15 m.
+- Defensive shift to the ball side is 60 to 70 percent of the ball's lateral move.
+- Press trigger rate is plausible.
+- The rest of the team recovers within 2 to 3 s of a turnover.
+
+**Lab.** shapes.
+
+**Missing.**
+
+- Continuous team behaviour after the first pass. Defenders hold a leash; the shape is not re-solved.
+- Rotations (a full back inverting while the CM covers).
+- Cover shadows.
+- Multiple pressers and pressing traps.
+
+## L7 Match situations and moment generation
+
+**Purpose.** Realistic starting situations, the realism filter, game state and wind.
+
+**State.**
+
+- `moments.make` covers the phases buildout, switch, counter, turnover and boxrun, plus the `real()` filter.
+- Big Moments use illustrative frames only (bigmoments.js).
+
+**Interface.**
+
+- Down: L6 and L5.
+- Up: `M` (the moment) for the rules and the UI.
+
+**Acceptance.**
+
+- All 1000 test seeds pass the filter, as tested.
+- The distribution of phases and zones matches broad event-data frequencies.
+- At least two viable options in every moment.
+
+**Lab.** shapes with a seed. Needed: a moment browser.
+
+**Missing.**
+
+- Situations that carry over from the previous one (a chained possession).
+- Set pieces.
+- Transitions after a lost ball.
+
+## L8 Evaluation and coaching
+
+**Purpose.** The value of each option, the decision and execution scores, and the coach's read.
+
+**State.**
+
+- `moments.options` and `valueOf`.
+- calib.js fits the chance models from sim samples (the shot ridge, reps×10), taking about 30 minutes.
+- Coaching text in game.js.
+
+**Interface.**
+
+- Down: L7 and L3 (sim outcomes).
+- Up: `E.list`, the scores and the labels.
+
+**Acceptance.**
+
+- Calibration curves: predicted against observed within 5 percentage points in each decile.
+- Bot outcome mix is plausible: goals per shot 8 to 35 percent with at least 15 shots per 600 seeds, which is failing now.
+- Decision scores are stable when a run is replayed.
+
+**Lab.** None. Needed: calibration plots and an option-value heatmap.
+
+**Missing.**
+
+- Recalibration after L3 to L5 changed.
+- A faster calibration (incremental runs, caching).
+- Coaching that explains body orientation and timing.
+
+## L9 Player interface and camera
+
+**Purpose.** Input (the aim pull: direction, power, curve, type), the camera, rendering, the HUD, cards on screen, and replays.
+
+**State.**
+
+- game.js has three.js rendering, the aim input, ball path playback, the coach overlay, and the 3D toggle in the lab.
+
+**Interface.**
+
+- Down: L7 and L8 results.
+- Up: the player.
+
+**Acceptance.**
+
+- 60 fps on a mid-range phone.
+- Readable at 390 px wide.
+- Aim to outcome feels consistent (playtest).
+- Screenshots checked by hand every round.
+
+**Lab.** `tools/lab-shots.mjs` and `smoke.mjs`.
+
+**Missing.**
+
+- Card on tap or long press, the carrier's card, and position tags.
+- Animated bodies driven by L2 gait.
+- A replay camera.
+
+## L10 Modes
+
+**Purpose.** Daily, free and Big Moments today. Later: chained possessions, challenges, and a career.
+
+**State.**
+
+- `mode` in game.js is one of daily, free or big.
+- There is a daily seed.
+
+**Interface.**
+
+- Down: everything.
+
+**Acceptance.**
+
+- A daily share code replays identically.
+- A retention proxy from playtests.
+
+**Missing.**
+
+- Chained play.
+- Difficulty tiers that use team quality (L5 tier).
+
+---
+
+## Build order: small milestones, each shippable and testable alone
+
+1. **M1 Calibrate the current physics (L3, L8).**
+   - Recalibrate after reactive receiving and the cards wiring, so every test passes again (the bot shot count).
+   - Add L3 outcome-metric tests with real-world ranges: pass completion by distance, conversion, save percentage.
+   - Ship to preview with the cards hidden.
+2. **M2 Cards on screen (L5, L9).**
+   - A compact Scout card on tap or long press, the carrier's card during the decision, optional position tags, and a lab card view.
+   - Shots use the shooting attribute.
+   - Add stat A/B lab races.
+3. **M3 Perception v1 (L4).**
+   - Scanning with a field of view and a perception buffer, so receivers and defenders act on what they have seen.
+   - Add overhit, underhit and lane-reading lab scenarios with tests.
+4. **M4 Shared core (L0).** One `core.js` for hash and math, a golden-hash file, and a cross-browser determinism check.
+5. **M5 Continuous team behaviour (L6).** Re-solve the defensive shape every 0.25 s during play, with cover shadows and a second presser.
+6. **M6 Fatigue and duels (L2, L5).** Stamina and strength hooked into the body, shielding and contact.
+7. **M7 Chained possessions (L7, L10).** The outcome of one moment seeds the next.
+8. **M8 Bodies on screen (L9).** Gait-driven animation.
