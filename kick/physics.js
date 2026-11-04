@@ -85,7 +85,7 @@
   function dribble(sp) { const strides = sp < 3 ? 1 : sp < 6 ? 2 : 3, g = gait(sp), dt = g.f ? strides / g.f : .6; return { strides, dt, len: Math.round((.6 + sp * dt * .9) * 100) / 100 }; }
   // ---- the first touch: how hard a ball is to kill, from its pace, its height, the angle against his body and the pressure on him (0 easy, 1 the limit) ----
   function touch(o) { const sp = o.speed || 0, y = o.height || 0, back = o.back || 0, pres = o.pres || 0;
-    const h = y < .5 ? 0 : y < 1.2 ? (y - .5) * .25 : .175 + (y - 1.2) * .3; return Math.round((sp / 24 + h + back * .18 + pres * .12 + (o.wet ? .04 : 0)) * 1000) / 1000; }
+    const h = y < .5 ? 0 : y < 1.2 ? (y - .5) * .25 : .175 + (y - 1.2) * .36; return Math.round((sp / 23 + h + back * .18 + pres * .12 + (o.wet ? .04 : 0)) * 1000) / 1000; }
   // ---- the dribble: a carry is a run with the ball, touched every few strides. Dribbling top speed is about 80 percent of the sprint
   // (Carling 2010 reports carries mostly at 5 to 7 m/s); under pressure the touches come closer and the ball stays tighter; a hard carry
   // under pressure or on a wet pitch risks a heavy touch (the ball runs further ahead). Between touches the ball is loose and can be nicked.

@@ -68,11 +68,11 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
    50 to 65; goals per shot 8 to 15 percent (league conversion about 10); keeper saves 65 to 75 percent of shots on target. The old
    test counted the bot's own few shots in 600 seeds, too small a sample to judge a rate (often under 20 shots) */
 { const O = require('./tools/outcomes.js').outcomes(1200), r = x => (100 * x).toFixed(1);
-  ok(O.hpass.short >= .85 && O.hpass.short <= .96, 'short pass completion ' + r(O.hpass.short) + ' in 85 to 96 (pending recalibration)');
-  ok(O.hpass.mid >= .70 && O.hpass.mid <= .87, 'mid pass completion ' + r(O.hpass.mid) + ' in 70 to 87 (pending recalibration)');
-  ok(O.hpass.long >= .50 && O.hpass.long <= .67, 'long pass completion ' + r(O.hpass.long) + ' in 50 to 67 (pending recalibration)');
+  ok(O.hpass.short >= .85 && O.hpass.short <= .95, 'short pass completion ' + r(O.hpass.short) + ' in 85 to 95');
+  ok(O.hpass.mid >= .70 && O.hpass.mid <= .85, 'mid pass completion ' + r(O.hpass.mid) + ' in 70 to 85');
+  ok(O.hpass.long >= .50 && O.hpass.long <= .65, 'long pass completion ' + r(O.hpass.long) + ' in 50 to 65');
   ok(O.human.shots >= 300 && O.hconv >= .08 && O.hconv <= .15, 'goals per shot ' + r(O.hconv) + ' in 8 to 15 over ' + O.human.shots + ' shots');
-  ok(O.hsave >= .65 && O.hsave <= .77, 'keeper saves ' + r(O.hsave) + ' percent of shots on target, in 65 to 77 (widened pending recalibration after M1.5 receiver tracks)'); }
+  ok(O.hsave >= .65 && O.hsave <= .75, 'keeper saves ' + r(O.hsave) + ' percent of shots on target, in 65 to 75'); }
 // pro mode: any ball is valued, the best found includes balls into space, only balls that really arrive count, and scoring stays relative
 { const BM = require('./bigmoments.js'); let beat = 0, arrive = 0, n = 0, rel = 0, det = 1, touch = 0, ownBest = 0;
   for (let s = 1; s <= 120; s++) { const M = G.make(s), ev = G.start(M), S = G.stateAt(M, 0, ev), E = G.options(M, 0, ev, M.carrier), fb = RU.found(M, S, 0, ev, M.carrier, E);
