@@ -85,7 +85,7 @@
   // under pressure or on a wet pitch risks a heavy touch (the ball runs further ahead). Between touches the ball is loose and can be nicked.
   function dribblePlan(from, to, P, pres = 0, wet = false) { P = P || AVG; const dx = to[0] - from[0], dz = to[1] - from[1], d = hyp(dx, dz), vm = P.vmax * .8 < 7.2 ? P.vmax * .8 : 7.2, tau = vm / P.a0;
     const sAt = t => vm * (t - tau * (1 - mexp(-t / tau))); let lo = 0, hi = 6; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (sAt(m) >= d) hi = m; else lo = m; } const T = d > .05 ? hi : 0, sp = T ? d / T : 0;
-    const g = dribble(sp < 1 ? 1 : sp), q = Math.round(clamp(sp / 9 * .55 + pres * .35 + (wet ? .05 : 0), 0, 1.2) * 1000) / 1000, heavy = q > .75, dt = Math.round(g.dt * (1 - .35 * pres) * 1000) / 1000;
+    const g = dribble(sp < 1 ? 1 : sp), q = Math.round(clamp(sp / 9 * .55 + pres * .35 + (wet ? .05 : 0), 0, 1.2) * 1000) / 1000, heavy = q > .7, dt = Math.round(g.dt * (1 - .35 * pres) * 1000) / 1000;
     const touches = []; for (let t = 0; t < T - .05; t += dt) touches.push(Math.round(t * 1000) / 1000);
     return { T: Math.round(T * 1000) / 1000, vm, tau, d, e: d > 0 ? [dx / d, dz / d] : [0, 1], touches, dt, ahead: Math.round((.5 + .12 * sp) * (1 - .45 * pres) * (heavy ? 1.7 : 1) * 100) / 100, heavy, q }; }
   // where the body is u seconds into the carry (the same force velocity start), and how far the ball is ahead of him
