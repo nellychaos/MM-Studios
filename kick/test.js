@@ -185,7 +185,10 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(n > 40 && ok1 / n > .85, 'a Carry aim with space is kept: ' + ok1 + '/' + n); ok(pn < 10 || plost / pn > ok1 / n - .85 + .1, 'pressed carries are lost more: ' + plost + '/' + pn);
   const M = G.make(3), a = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]), b = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]); ok(JSON.stringify(a) === JSON.stringify(b), 'a Carry aim replays the same');
   { const M2 = G.make(3), ev = G.start(M2), h = M2.carrier, B = G.stateAt(M2, 1, ev).A[h], L = [B[0] + 6, B[1] + 1], Rt = [B[0] - 6, B[1] + 1]; M2.AP[h] = Object.assign({}, M2.AP[h], { foot: 'R' }); const rl = R.carryHow(M2, ev, h, 1, B, L).weak, rr = R.carryHow(M2, ev, h, 1, B, Rt).weak; M2.AP[h].foot = 'L'; const ll = R.carryHow(M2, ev, h, 1, B, L).weak, lr = R.carryHow(M2, ev, h, 1, B, Rt).weak;
-    ok(rl && !rr && !ll && lr, 'weak side: left of a right footer (+x going up the pitch), mirrored for a left footer'); } }
+    ok(rl && !rr && !ll && lr, 'weak side: left of a right footer (+x going up the pitch), mirrored for a left footer'); }
+  { const run = c => { const M3 = G.make(12), r = R.play(M3, [{ t: 0, aim: { dx: 0, dz: 10, curve: c, type: 'carry' } }]), e = r.ev.find(x => x.kind === 'carry'); return { e, mid: G.posAt(M3, r.ev, M3.carrier, e.t + e.dr.T / 2), end: G.posAt(M3, r.ev, M3.carrier, e.t + e.dr.T) }; }, s0 = run(0), sp = run(.6), sn = run(-.6);
+    ok(sp.mid[0] - s0.mid[0] > .5 && s0.mid[0] - sn.mid[0] > .5 && Math.hypot(sp.end[0] - s0.end[0], sp.end[1] - s0.end[1]) < .3, 'a bent Carry pull steers him round a curve to the same end spot');
+    ok(sp.e.dr.T > s0.e.dr.T && sp.e.dr.q > s0.e.dr.q, 'steering costs a little pace and touch'); } }
 
 // ---- team shapes against tracking data (Castellano 2013, Moura 2012, Fradua 2013): see MECHANICS.md ----
 { const agg = { d: [0, 0, 0], a: [0, 0, 0], gap: [0, 0, 0] }, rng = (a, k) => Math.max(...a.map(p => p[k])) - Math.min(...a.map(p => p[k]));

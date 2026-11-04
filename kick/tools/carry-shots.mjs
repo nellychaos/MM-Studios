@@ -6,10 +6,10 @@ const srv = await serve(decodeURIComponent(new URL('../..', import.meta.url).pat
 const scr = (x, z) => page.eval(`(()=>{const c=__kick.cam;const v=new c.position.constructor(${x},0,${z}).project(c);return [ (v.x+1)/2*innerWidth, (1-v.y)/2*innerHeight ];})()`);
 const mouse = (type, [x, y]) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
 const info = () => page.eval('JSON.stringify({ph:__kick.ST.phase,scan:+__kick.ST.scan.toFixed(2),clock:+__kick.ST.clock.toFixed(2),edges:[...document.querySelectorAll(".edge")].filter(e=>e.style.display!=="none").length})');
-const plan = [['phone', 390, 844, 7, 0, 90, .35], ['phone', 390, 844, 21, 0, 90, .8], ['phone', 390, 844, 12, .3, 90, .6]];
+const plan = [['phone', 390, 844, 7, 0, 90, .35], ['phone', 390, 844, 21, 0, 90, .8], ['phone', 390, 844, 12, .9, 90, .6], ['phone', 390, 844, 7, -.9, 90, .5]];
 for (const [name, w, h, seed, bow, off, frac] of plan) {
   await page.size(w, h); await page.goto(srv.url + '/kick/?noloader'); for (let i = 0; i < 400 && !(await page.eval('!!window.__kickReady && __kick.ready() && !!__kick.POOL.all')); i++) await sleep(150);
-  await page.eval("localStorage.clear(),__kick.ST.pro=false"); const n = `carry-${name}-${seed}`; await page.eval("document.querySelector('#types button[data-t=carry]').click()");
+  await page.eval("localStorage.clear(),__kick.ST.pro=false"); const n = `carry-${name}-${seed}${bow ? (bow > 0 ? "-bendR" : "-bendL") : ""}`; await page.eval("document.querySelector('#types button[data-t=carry]').click()");
   await page.eval(`(__kick.ST.mode='free',__kick.ST.played=0,__kick.startMoment(__kick.G.make(${seed})))`); await sleep(300); await page.shot(`${out}/${n}-1-ready.png`); console.log(n, "ready", await info()); await page.eval("document.getElementById(\"goPlay\").click()"); await sleep(250); await page.shot(`${out}/${n}-1b-ease.png`);
   for (let i = 0; i < 200 && (await page.eval('__kick.ST.scan')) < 1.9; i++) await sleep(100); await page.shot(`${out}/${n}-2-live.png`); console.log(n, 'live', await info());
   if ((await page.eval('__kick.ST.phase')) !== 'live') { console.log(n, 'not live'); continue; }
