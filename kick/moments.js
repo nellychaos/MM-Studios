@@ -105,7 +105,11 @@
   function ballAt(M, ev, T) { const e = evAt(ev, T); if (e.kind === 'hold') return e.at.slice(); if (e.kind === 'carry' && e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), s = q.s + q.ahead < e.dr.d + .3 ? q.s + q.ahead : e.dr.d + .3; return [e.from[0] + e.dr.e[0] * s, e.from[1] + e.dr.e[1] * s]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
   const holderAt = (ev, T) => { const e = evAt(ev, T); return e.kind === 'flight' ? -1 : e.i; };
   function stepDefs(M, ev, Dp, s, dt) { const b = ballAt(M, ev, s), h = holderAt(ev, s), A = M.A.map((a, i) => posAt(M, ev, i, s)), sh = clamp(b[0] * M.shiftK, -12, 12);
-    const L = Math.max(M.lineZ, Math.min(-6, b[1] + 7)); let pj = -1;
+    /* line height follows the ball, never deeper than 6 m; the offside trap: when the holder is pressed tight (he cannot play forward
+       cleanly) and nobody has started a run in behind, the back line steps up together, up to 3 m */
+    let L = Math.max(M.lineZ, Math.min(-6, b[1] + 7)), pj = -1;
+    if (h >= 0) { let pn = 9; Dp.forEach(p => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < pn) pn = e; }); const run = M.A.some((a, i) => i !== h && a.run.type === 'behind' && s >= a.run.d0);
+      if (pn < 2.5 && !run && b[1] < L - 10) L -= 3 * clamp((2.5 - pn) / 1.5, 0, 1); }
     if (h >= 0 && s >= M.trig) { let best = 1e9; Dp.forEach((p, j) => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < best) { best = e; pj = j; } }); }
     /* the unit: the nearest man presses (from goal side, bending his run to block the forward ball); the next nearest midfielder sits in the
        cover shadow of the most dangerous man ahead of the ball; the back row marks across, and a defender tracks a run in behind once it starts */
@@ -114,6 +118,8 @@
     const trk = new Map(); if (h >= 0) M.A.forEach((a, i) => { if (i === h || a.run.type !== 'behind' || s < a.run.d0) return; let bj = -1, bd = 7; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || trk.has(j)) return; const e = hyp(p[0] - A[i][0], p[1] - A[i][1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) trk.set(bj, i); });
     Dp.forEach((p, j) => { const d = M.D[j]; let tx = d.ox + sh, tz = L + d.oz, sp = d.recover ? 7 : M.vdef;
       if (d.row === 0) { let near = null, nd = 9; for (let i = 0; i < A.length; i++) { if (M.A[i].role === 'GK') continue; const e = Math.abs(A[i][0] - tx); if (e < nd && A[i][1] > tz - 14) { nd = e; near = A[i]; } } if (near) tx += (near[0] - tx) * .45; }
+      /* balance: the far side of the back row tucks in toward the middle when the ball is wide (cover across the box) */
+      if (d.row === 0 && Math.abs(b[0]) > 8 && d.ox * b[0] < 0) tx -= d.ox * .22;
       if (j === cj && tgt) { tx = b[0] + (tgt[0] - b[0]) * .4; tz = b[1] + (tgt[1] - b[1]) * .4; }
       if (trk.has(j)) { const r = A[trk.get(j)]; tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; }
       if (j === pj) { const gl = hyp(b[0], b[1]) || 1; tx = b[0] - b[0] / gl * .6; tz = b[1] - b[1] / gl * .6; sp = M.vpress; }

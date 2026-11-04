@@ -170,4 +170,8 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const n = agg.d[0], dl = agg.d[1] / n, dw = agg.d[2] / n, al = agg.a[1] / n, aw = agg.a[2] / n, g = agg.gap[1] / agg.gap[0];
   ok(dl > 22 && dl < 45, 'defending block length 22 to 45 m: ' + dl.toFixed(1)); ok(dw > 32 && dw < 50, 'defending block width 32 to 50 m: ' + dw.toFixed(1));
   ok(aw > dw + 8 && aw < 62, 'in possession the team is wider than the block: ' + aw.toFixed(1)); ok(al > dl, 'and longer: ' + al.toFixed(1)); ok(g > 6 && g < 15, 'back line to midfield line 6 to 15 m: ' + g.toFixed(1)); }
+// ---- rest defence and staggered lines in possession ----
+{ let n = 0, rest = 0, flat = 0; for (let s = 1; s <= 300; s++) { const M = G.make(s); if (M.phase === 'counter') continue; const S = G.stateAt(M, 0), b = S.A[M.carrier], A = S.A.filter((p, i) => M.A[i].role !== 'GK' && i !== M.carrier); n++;
+    rest += A.filter(p => p[1] < b[1] - 12).length; const z = A.map(p => p[1]).sort((x, y) => x - y); let mx = 1, c = 1; for (let i = 1; i < z.length; i++) { c = z[i] - z[i - 1] < 1.2 ? c + 1 : 1; if (c > mx) mx = c; } if (mx >= 4) flat++; }
+  ok(rest / n > 1.4, 'rest defence: on average more than 1.4 men hold 12 m behind the ball: ' + (rest / n).toFixed(2)); ok(flat / n < .25, 'lines are staggered, four flat in a row in under a quarter of moments: ' + flat + '/' + n); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
