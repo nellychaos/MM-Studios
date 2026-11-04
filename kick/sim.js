@@ -133,7 +133,7 @@
      he can run onto it. The body turns at about 7 rad/s standing, slower at speed; a ball within 60 degrees of where he faces costs nothing */
   function turnCost(A, x, z) { const dx = x - A.p[0], dz = z - A.p[1], dl = Math.sqrt(dx * dx + dz * dz); if (dl < 1.2) return 0; const sp0 = Math.sqrt(A.v[0] * A.v[0] + A.v[1] * A.v[1]), F = sp0 > 1.5 ? [A.v[0] / sp0, A.v[1] / sp0] : A.f0; if (!F) return 0; const c = (F[0] * dx + F[1] * dz) / dl, a = matan(Math.sqrt(Math.max(0, 1 - c * c)), c) - TC.a; if (a <= 0) return 0;
     const sp = Math.sqrt(A.v[0] * A.v[0] + A.v[1] * A.v[1]), w = TC.w - 2 * Math.min(1, sp / (A.P.vmax || 8.6)); return a / w; }
-  const TC = { a: .8, w: 5.5 }, PE = 1, TA = .28, TP = .15, TH = .06;
+  const TC = { a: .8, w: 5.5 }, PE = 1, TA = .28, TP = .15, TH = .06, PCW = .25;
   function fly(W, from, line, o = {}) {
     const S = strike(from, line, W.wind || [0, 0], !!W.wet); if (!S) return { kind: 'none', path: [] }; let dfl = null; const DFL = 1; const touches = [], HS = (Math.round(S.yaw * 1e6) * 2654435761 + Math.round(S.v * 1000) * 40503 + Math.round((S.el || 0) * 1e4)) >>> 0;
     /* the passer's card: execution error on the line (a hash of the strike, so the same pass always errs the same way), more when it
@@ -182,11 +182,11 @@
         const e = Math.sqrt(ex * ex + ez * ez); if (e > 2.1 || (d.cd && t < d.cd)) continue; const k0 = .9 + .3 * clamp(((d.A.P.inter || .78) - .66) / .24, 0, 1);
         const R = by < .5 ? k0 : by < .95 ? .7 * k0 : by < 1.5 ? .45 : by < 1.9 ? .32 : 0, RS = by < .5 ? R + .35 : by < .95 ? R + .15 : R, RL = by < .3 && d.plan ? R + .8 : RS; if (!R || e > RL) continue;
         const sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]), zone = e <= .6 * R ? 0 : e <= R ? 1 : e <= RS ? 2 : 3, hh = PH.hash((HS + j * 7919 + Math.round(t * 120) * 31) >>> 0), h2 = PH.hash((HS + j * 104729 + Math.round(t * 120) * 17 + 5) >>> 0);
-        let pc = [.85, .5, .14, .3][zone] * (by < .5 ? 1 : by < .95 ? .75 : by < 1.5 ? .55 : .4) * clamp(1 - (sp - 12) / 22, .3, 1), pm = [0, .1, .6, .45][zone]; const aim = d.plan && (d.plan[0] - bx) * (d.plan[0] - bx) + (d.plan[1] - bz) * (d.plan[1] - bz) < 2.25, blk = (d.x - from[0]) * (d.x - from[0]) + (d.z - from[1]) * (d.z - from[1]) < 6.25 && zone < 3, late = !blk && (t < d.A.P.react || (!aim && zone > 0 && sp > 9)); if (late && zone > 0) continue; if (late) pc *= .25;
+        let pc = [.2, .5 * PCW, .14 * PCW, .3 * PCW][zone] * (by < .5 ? 1 : by < .95 ? .75 : by < 1.5 ? .55 : .4) * clamp(1 - (sp - 12) / 22, .3, 1), pm = [0, .1, .6, .45][zone]; const aim = d.plan && (d.plan[0] - bx) * (d.plan[0] - bx) + (d.plan[1] - bz) * (d.plan[1] - bz) < 2.25, blk = (d.x - from[0]) * (d.x - from[0]) + (d.z - from[1]) * (d.z - from[1]) < 6.25 && zone < 3, late = !blk && (t < d.A.P.react || (!aim && zone > 0 && sp > 9)); if (late && zone > 0) continue; if (late) pc *= .25; if (blk) pm = 0;
         d.cd = t + .45; const at = [cm(bx), cm(by), cm(bz)], how = zone === 3 ? 'slide' : zone === 2 ? 'stretch' : by > 1.5 ? 'head' : by > .95 ? 'chest' : by > .5 ? 'knee' : 'foot';
         if (hh < pc) { touches.push({ t: cm(t), j, kind: 'won', how, at }); out = { kind: 'won', by: [cm(d.x), cm(d.z)], j, how }; break; }
         if (hh < pc + pm * (1 - pc)) { touches.push({ t: cm(t), j, kind: 'miss', how, at }); continue; }
-        /* a deflection or a poor touch: the ball carries on, slower and off line */ const poor = sp > 17 && zone < 2 && h2 < .4, sl = poor ? .1 + .12 * h2 : .15 + .3 * h2, ang = (h2 * 2 - 1) * (poor ? 2.8 : 2.2), ca = Math.cos(ang), sa = Math.sin(ang), vx = b.v[0], vz = b.v[2];
+        /* a deflection or a poor touch: the ball carries on, slower and off line */ const poor = sp > 17 && zone < 2 && h2 < .4, sl = poor || blk ? .1 + .12 * h2 : .15 + .3 * h2, ang = (h2 * 2 - 1) * (poor ? 2.8 : 2.2), ca = Math.cos(ang), sa = Math.sin(ang), vx = b.v[0], vz = b.v[2];
         b.v[0] = (vx * ca - vz * sa) * sl; b.v[2] = (vx * sa + vz * ca) * sl; b.v[1] = Math.abs(b.v[1]) * sl + (by > .5 ? 0 : h2 * 1.5); touches.push({ t: cm(t), j, kind: poor ? 'poor' : 'deflect', how, at }); PP = null; dfl = t; }
       if (out) break;
       // the keeper: sets on the line between the ball and the goal's centre, then reads the shot and dives at its crossing point

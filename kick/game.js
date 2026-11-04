@@ -232,20 +232,25 @@ document.querySelectorAll('#types button').forEach(b => b.addEventListener('clic
 /* the points a flight or review must keep in view: where the ball went, the chosen option and the best one (their tags sit above them) */
 function keyPts(d) { const P = []; const o = id => d.opts.find(q => q.id === id); for (const q of [o(d.chosen), o(d.best)]) if (q && q.target) P.push(q.target); if (d.path && d.path.length) { const e = d.path[d.path.length - 1]; P.push([e[0], e.length > 2 ? e[2] : e[1]]); } return P; }
 function submit(line) { const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true, pro: proOn() }), d = res.dec[res.dec.length - 1]; if (!d) return;
-  ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; const ts = d.t + d.w;
+  ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; ST.spin = 0; const ts = d.t + d.w;
   tip(''); ST.anim = { t0: performance.now(), ts, dur: d.out === 'closed' || d.out === 'time' ? 0 : d.dur || 0, path: d.path, d }; frameCam(false, keyPts(d));
   trailM.color.set(TCOL[d.strike && d.strike.tech] || '#E8622C'); if (d.strike) show(d.strike.name, Math.round(d.strike.v * 3.6) + ' km/h', 1000); }
 function tick(now, dt) { const A = ST.anim; if (!A) return; const k = Math.min(A.dur, (now - A.t0) / 1000); let over = null;
   if (A.path) { const n = Math.max(0, Math.min(A.path.length - 1, Math.floor(k * 120))), p = A.path[n]; over = p; if (n !== A.tn) { A.tn = n; setTrail(A.path, n); } }
-  pose(A.ts + k, dt, over); if (over) { ball.rotation.x += dt * 6; }
+  pose(A.ts + k, dt, over); leanPose(); if (over) { ball.rotation.x += dt * (6 + (ST.spin || 0)); ball.rotation.z += dt * (ST.spin || 0) * .5; if (ST.spin) ST.spin *= .97; }
   if (A.d.kx != null && A.dur && ST.keeper && loaded) { const S = ST.S, u = k / A.dur; ST.keeper.root.position.x = S.K[0] + (A.d.kx - S.K[0]) * u; if (A.d.kd && u > .6 && !A.dv) { A.dv = 1; ST.keeper.diving = true; ST.keeper.play(A.d.kd > 0 ? 'dive_L' : 'dive_R', { once: true }); } }
   /* the defenders' contacts on the ball: a stretch, a slide, a deflection, a miss, each shown where it happened */
   if (A.d.touches) for (const q of A.d.touches) if (!q.shown && q.t <= k) { q.shown = 1; touchMark(q); }
   if (k < A.dur || A.done) return; A.done = true; setTimeout(() => { ST.anim = null; if (ST.keeper) ST.keeper.diving = false; review(); }, 500); }
-const TWORD = { won: 'Cut out', deflect: 'Deflected', poor: 'Poor touch', miss: 'Missed it' }, THOW = { stretch: 'on the stretch', slide: 'with a slide', head: 'with his head', chest: 'off his chest', knee: 'off his knee', foot: '' };
-function touchMark(q) { const g = new THREE.Mesh(new THREE.RingGeometry(.55, .75, 28), new THREE.MeshBasicMaterial({ color: q.kind === 'miss' ? 0xffffff : q.kind === 'won' ? 0xE8622C : 0xF2C94C, transparent: true, opacity: .9, side: THREE.DoubleSide }));
-  g.rotation.x = -Math.PI / 2; g.position.set(q.at[0], .03, q.at[2]); scene.add(g); setTimeout(() => { scene.remove(g); g.geometry.dispose(); g.material.dispose(); }, 1400);
-  if (q.kind !== 'won') show(TWORD[q.kind], THOW[q.how] || '', 900); }
+/* a defender's contact, shown with no words: a ring where it happened, a puff of turf, the ball's extra spin, and his body leaning into a stretch or down into a slide */
+const PUFF = new THREE.SphereGeometry(.3, 10, 8);
+function touchMark(q) { const col = q.kind === 'miss' ? 0xffffff : q.kind === 'won' ? 0xE8622C : 0xF2C94C, g = new THREE.Mesh(new THREE.RingGeometry(.55, .75, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, side: THREE.DoubleSide }));
+  g.rotation.x = -Math.PI / 2; g.position.set(q.at[0], .03, q.at[2]); scene.add(g); const f = new THREE.Mesh(PUFF, new THREE.MeshBasicMaterial({ color: 0xdfe8d0, transparent: true, opacity: q.kind === 'miss' ? 0 : .7 })); f.position.set(q.at[0], Math.max(.15, q.at[1]), q.at[2]); scene.add(f);
+  const t0 = performance.now(), P = ST.def && ST.def[q.j]; if (P) P.lean = { t0, at: q.at, amt: q.how === 'slide' ? 1.2 : q.how === 'stretch' ? .55 : q.how === 'head' ? -.25 : .3, low: q.how === 'slide' };
+  if (q.kind === 'deflect' || q.kind === 'poor') ST.spin = 30;
+  const fade = () => { const u = (performance.now() - t0) / 1400; if (u >= 1) { scene.remove(g, f); g.geometry.dispose(); g.material.dispose(); f.material.dispose(); return; } g.material.opacity = .9 * (1 - u); g.scale.setScalar(1 + u * .6); f.scale.setScalar(1 + u * 3); f.material.opacity *= .93; requestAnimationFrame(fade); }; fade(); }
+function leanPose() { if (!ST.def) return; const now = performance.now(); for (const P of ST.def) { const L = P && P.lean; if (!L) continue; const u = (now - L.t0) / 700; if (u >= 1) { P.lean = null; P.root.rotation.x = 0; P.root.position.y = 0; continue; }
+    const e = Math.sin(Math.PI * Math.min(1, u * 1.4)), r = P.root; r.rotation.order = 'YXZ'; r.rotation.y = Math.atan2(L.at[0] - r.position.x, L.at[2] - r.position.z); r.rotation.x = L.amt * e; if (L.low) r.position.y = -.35 * e; } }
 function show(t, sub, ms = 1800) { const m = $('msg'); m.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); m.classList.add('on'); clearTimeout(show.t); show.t = setTimeout(() => m.classList.remove('on'), ms); }
 // ---- the coach's read: every lane from where he struck it, its value, the one he took, and the two scores ----
 const lanes = new THREE.Group(); scene.add(lanes); const tags = [];
