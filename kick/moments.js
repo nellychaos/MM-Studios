@@ -77,6 +77,12 @@
         else if (r < .8 || st(a.role)) { type = 'check'; tx = a.x + (cx - a.x) * .2; tz = a.z - 7 - R() * 4; v = 5.2; } else { type = 'hold'; } }
       tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, -2); const d = hyp(tx - a.x, tz - a.z), dur = v > 0 && d > .5 ? d / v : 0;
       a.run = { type, d0: type === 'hold' ? 0 : cm(R() * 1.6), dur: cm(dur), vx: dur ? (tx - a.x) / dur : 0, vz: dur ? (tz - a.z) / dur : 0 }; });
+    /* linked rotations: a man who leaves his zone forward (an overlap, an underlap, a third man or a run in behind from midfield) is covered by
+       the nearest idle team mate behind him, who slides 75 percent of the way into the space he left, half a second after he goes; no extra dice */
+    A.forEach((a, i) => { const r = a.run; if (!['overlap', 'underlap', 'thirdman'].includes(r.type) && !(r.type === 'behind' && mid(a.role))) return;
+      let bj = -1, bd = 24; A.forEach((b, j) => { if (j === i || j === ci || b.role === 'GK' || !['hold', 'support', 'check', 'drop'].includes(b.run.type) || b.cov) return; const e = hyp(b.x - a.x, b.z - a.z); if (e < bd && b.z <= a.z + 4) { bd = e; bj = j; } });
+      if (bj < 0) return; const b = A[bj], tx = b.x + (a.x - b.x) * .75, tz = b.z + (a.z - b.z) * .75, d = hyp(tx - b.x, tz - b.z); if (d < 2) return; const v = 5.5, dur = d / v;
+      b.cov = i; b.run = { type: 'cover', d0: cm(r.d0 + .5), dur: cm(dur), vx: (tx - b.x) / dur, vz: (tz - b.z) / dur }; });
     A.forEach(a => { a.x = cm(a.x); a.z = cm(a.z); a.run.vx = cm(a.run.vx); a.run.vz = cm(a.run.vz); });
     // the defence: a unit at its line height, compact, shifted to the ball, with one man pressing; in a counter most are chasing back
     const shiftK = phase === 'switch' ? .62 : .5, cz = BL.cz * (phase === 'counter' ? .6 : 1), dj = phase === 'turnover' ? 3.4 : 1.2;
