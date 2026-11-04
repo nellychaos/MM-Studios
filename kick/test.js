@@ -188,7 +188,9 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
     ok(rl && !rr && !ll && lr, 'weak side: left of a right footer (+x going up the pitch), mirrored for a left footer'); }
   { const run = c => { const M3 = G.make(12), r = R.play(M3, [{ t: 0, aim: { dx: 0, dz: 10, curve: c, type: 'carry' } }]), e = r.ev.find(x => x.kind === 'carry'); return { e, mid: G.posAt(M3, r.ev, M3.carrier, e.t + e.dr.T / 2), end: G.posAt(M3, r.ev, M3.carrier, e.t + e.dr.T) }; }, s0 = run(0), sp = run(.6), sn = run(-.6);
     ok(sp.mid[0] - s0.mid[0] > .5 && s0.mid[0] - sn.mid[0] > .5 && Math.hypot(sp.end[0] - s0.end[0], sp.end[1] - s0.end[1]) < .3, 'a bent Carry pull steers him round a curve to the same end spot');
-    ok(sp.e.dr.T > s0.e.dr.T && sp.e.dr.q > s0.e.dr.q, 'steering costs a little pace and touch'); } }
+    ok(sp.e.dr.T > s0.e.dr.T && sp.e.dr.q > s0.e.dr.q, 'steering costs a little pace and touch'); }
+  { const SIM = require('./sim.js'), ap = L => { const r = SIM.fly({ mates: [], defs: [], wind: [0, 0] }, [0, -60], SIM.clean({ pts: [[0, -60], [0, -60 + L]], aim: { dx: 0, dz: L, curve: 0, type: 'lofted' } }), { path: 1 }); return Math.max(...r.path.map(q => q[1])); };
+    const a20 = ap(20), a33 = ap(33); ok(a33 > 4.5 && a33 < 7 && a20 < 3.2, 'a long lofted ball goes up more (33 m apex ' + a33.toFixed(1) + ' m, 20 m apex ' + a20.toFixed(1) + ' m) so it clears a man in line'); } }
 
 // ---- team shapes against tracking data (Castellano 2013, Moura 2012, Fradua 2013): see MECHANICS.md ----
 { const agg = { d: [0, 0, 0], a: [0, 0, 0], gap: [0, 0, 0] }, rng = (a, k) => Math.max(...a.map(p => p[k])) - Math.min(...a.map(p => p[k]));

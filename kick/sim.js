@@ -89,7 +89,7 @@
       : air ? (chord < 24 && vd < 7 ? 'chip' : 'lofted') : curl ? (bend > 0 ? 'instep' : 'outside') : shot || vd > 34 ? 'driven' : 'pass', tech = TECH[id];
     // the weight asked for: arrival pace from the draw speed (a ground pass), or the carry to the end of the line (in the air)
     const arrive = AIM ? (ty === 'through' ? 11 : ty === 'driven' ? 15 : 9) : clamp((vd - 8) * 0.45, 2.5, 22);
-    let yaw = curl ? yawS : yawC, side = 0, v = clamp(chord * 0.9 + 4, 6, tech.vmax), el = tech.el, best = null;
+    let yaw = curl ? yawS : yawC, side = 0, v = clamp(chord * 0.9 + 4, 6, tech.vmax), el = id === 'lofted' ? clamp(tech.el + (chord - 25) * .012, tech.el, .6) : tech.el, /* a long lofted ball goes up more (about 30 deg at 33 m) so it clears a man in line */ best = null;
     const spinOf = s => clamp(s, -tech.spin, tech.spin);
     for (let it = 0; it < 14; it++) {
       const b = launch(from, yaw, el, v, side, tech.top * v, wet), wn = wind; let n = 0, reached = false, arr = 0, lat = 0, land = -1;
