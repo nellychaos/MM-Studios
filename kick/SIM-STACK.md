@@ -2,7 +2,38 @@
 
 This is a roadmap for building Scout Kick into a deep, interactive and realistic football sim. It works up from the bottom layer. Each layer depends only on the layers below it, keeps a small interface, and has its own tests and lab tooling. A layer counts as done when it hits its acceptance metrics in isolation, not when the game looks right.
 
-The state notes below are as of commit cb140c2 (WIP cards) on branch `kick`.
+The state notes below were written at commit cb140c2 (WIP cards) on branch `kick`. The M1 status section below updates them.
+
+## Status: M1 done (4 Nov 2026)
+
+M1 is deployed to mm-kick-preview with the cards hidden: cards.js is loaded, but there is no card UI. All 1959 tests pass.
+
+Physics changes in M1:
+
+- An aerial receiver takes the easiest touch he can reach within 0.6 s, letting a dropping ball come down or taking it after the bounce.
+- Pass error grows under pressure, up to four times inside 1 m.
+- Shots use a finishing error from the card that grows with distance and can go wide or over.
+- The keeper card mapping is retuned.
+- The evaluator is recalibrated with checkpoints (`calib.js --checkpoint dir`).
+
+Outcome tests come from `tools/outcomes.js` over 1200 seeds. They take the bot's choices and strike them again with a human's spread.
+
+| Metric | Measured | Target |
+| --- | --- | --- |
+| Short pass completion | 94.2 percent | 85 to 95 |
+| 15 to 30 m pass completion | 82.6 percent | 70 to 85 |
+| Pass completion over 30 m | 58.1 percent | 50 to 65 |
+| Goals per shot (950 shots) | 9.6 percent | 8 to 15 |
+| Keeper saves, shots on target | 73.0 percent | 65 to 75 |
+
+What is still off:
+
+- Short passes sit at the top of their range.
+- Only about 35 percent of shots are on target, which is at the low end of real data, so the shot error is large.
+- Blocked shots are about 7 percent; real data has about 25 percent.
+- The bot's own unjittered shots miss often.
+- Calibration takes about 90 minutes now.
+
 
 Ground rules that apply to every layer:
 
