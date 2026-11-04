@@ -113,25 +113,44 @@
   /* the keeper on a body model: he shuffles with a side step (accelerates at 9 m/s2 to 3.2 m/s, the side shuffle cap), and a dive is a
      push off (0.12 s planted) then a launch at up to 4.2 m/s that the fall bleeds away; his hands reach out from 0.9 m to 1.4 m over the
      first quarter second. Lateral COM speed in elite dives is about 3 to 4.5 m/s and the push off 0.1 to 0.2 s (Spratford 2009, Ibrahim 2019) */
+  /* the ball's path from now: a copy stepped for 2.4 s, kept every 0.05 s as [x, y, z, t] */
+  function predict(b, wind) { const c = Object.assign({}, b, { p: b.p.slice(), v: b.v.slice(), w: b.w.slice() }), out = []; for (let n = 1; n <= 288; n++) { if (!c.rest) step(c, wind); if (n % 6 === 0) out.push([c.p[0], c.p[1], c.p[2], n * DT]); } return out; }
+  /* one receiver's plan: the earliest predicted spot (ball under 1.9 m) he can reach before it with his body model; he runs there and
+     arrives slowed (the agent's braking), so a ball behind him means brake, plant, turn and collect, a ball ahead means he meets it
+     in stride, an underhit ball brings him short. An overhit ball he chases to where it will stop if he can get there in time, else he
+     pulls up. He only commits while the plan is worth it: if the ball's spot is more than 14 m off his line he keeps his run */
+  function receive(m, i, t, W, PP, SF, travelled) {
+    if (!m.A) { const q0 = W.mateAt(i, t - DT), q1 = W.mateAt(i, t); m.A = PH.agent(q1[0], q1[1], Object.assign({}, (W.ap && W.ap[i]) || PH.AVG, { react: 0 }), { v: [(q1[0] - q0[0]) / DT, (q1[1] - q0[1]) / DT] }); m.A.goal = q1.slice(); m.A.arrive = true;
+      let dmin = 1e9; for (const q of PP) { const e = (q[0] - q1[0]) * (q[0] - q1[0]) + (q[2] - q1[1]) * (q[2] - q1[1]); if (e < dmin) dmin = e; } m.inv = dmin < 196; m.plan = null; }
+    if (!m.inv) { const q = W.mateAt(i, t), q0 = W.mateAt(i, t - DT); m.A.p = q.slice(); m.A.v = [(q[0] - q0[0]) / DT, (q[1] - q0[1]) / DT]; m.x = q[0]; m.z = q[1]; return; }
+    if (!m.plan || m.planT !== PP) { m.planT = PP; let best = null; for (const q of PP) { if (q[1] > 1.9) continue; const ta = PH.reachTime(m.A.P, m.A.p, m.A.v, [q[0], q[2]], .5, SF, 4); if (ta <= q[3] - (t - (PP.t0 || t))) { best = q; break; } }
+      if (!best) { const L = PP[PP.length - 1], ta = PH.reachTime(m.A.P, m.A.p, m.A.v, [L[0], L[2]], .5, SF, 4); best = ta < 3.5 ? L : null; }
+      m.plan = best ? [best[0], best[2]] : [m.A.p[0] + m.A.v[0] * .4, m.A.p[1] + m.A.v[1] * .4]; m.give = !best; }
+    PH.setGoal(m.A, m.plan, { now: true, arrive: true }); PH.step(m.A, DT, SF); m.x = m.A.p[0]; m.z = m.A.p[1]; }
   function fly(W, from, line, o = {}) {
     const S = strike(from, line, W.wind || [0, 0], !!W.wet); if (!S) return { kind: 'none', path: [] };
     const b = launch(from, S.yaw, S.el, S.v, S.side, S.top, !!W.wet), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
     const SF = W.wet ? PH.SURF.wet : PH.SURF.dry, defs = (W.defs || []).map((d, j) => { const A = PH.agent(d[0], d[1], (W.dp && W.dp[j]) || { vmax: 8.6, a0: 9.8, react: DEF.react }, { v: W.dv && W.dv[j] ? W.dv[j] : [0, 0] }); A.goal = [d[0], d[1]]; return { x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2], A }; }), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
     const K = W.keeper ? { x: W.keeper.x, x0: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
     // pro mode (W.chase): the mate best placed for a ball into space reads it and goes to meet it
-    let CH = -1; if (W.chase && W.mateAt) { const E = line.pts[line.pts.length - 1], ta = S.arrive || 1; let bt = 1e9; for (let i = 0; i < mates.length; i++) { if (i === W.passer) continue; const q = W.mateAt(i, ta), e = Math.hypot(q[0] - E[0], q[1] - E[1]); if (e < bt) { bt = e; CH = i; } } if (bt < 1.2) CH = -1; }
+    let PP = null, ppT = -1, ppB = 0; let CH = -1; if (false) { const E = line.pts[line.pts.length - 1], ta = S.arrive || 1; let bt = 1e9; for (let i = 0; i < mates.length; i++) { if (i === W.passer) continue; const q = W.mateAt(i, ta), e = Math.hypot(q[0] - E[0], q[1] - E[1]); if (e < bt) { bt = e; CH = i; } } if (bt < 1.2) CH = -1; }
     for (let n = 0; n < 120 * 8 && !out; n++) { t = (n + 1) * DT; const px = b.p[0]; pz = b.p[2]; step(b, wind); if (b.p[1] > maxY) maxY = b.p[1];
-      travelled += Math.sqrt((b.p[0] - px) * (b.p[0] - px) + (b.p[2] - pz) * (b.p[2] - pz)); if (path) path.push(b.p.slice());
+      travelled += Math.sqrt((b.p[0] - px) * (b.p[0] - px) + (b.p[2] - pz) * (b.p[2] - pz)); if (path) path.push(b.p.slice()); if (o.track) o.track.push(mates.map(m => [m.x, m.z]));
       const bx = b.p[0], by = b.p[1], bz = b.p[2];
       // teammates make their runs (a set run over 2 s from the strike), and take a ball that reaches them at a weight they can control
-      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { if (i === CH && t > .3) { if (!m.A) { const q0 = W.mateAt(i, t - DT), q1 = W.mateAt(i, t); m.A = PH.agent(q1[0], q1[1], (W.ap && W.ap[i]) || null, { v: [(q1[0] - q0[0]) / DT, (q1[1] - q0[1]) / DT] }); m.A.goal = [bx, bz]; } PH.setGoal(m.A, [bx, bz], { now: true, arrive: false }); PH.step(m.A, DT, SF); m.x = m.A.p[0]; m.z = m.A.p[1]; } else { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; } if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
+      /* receiving is reactive: once a mate has seen the ball go (his reaction), he drops his scripted run and becomes a body chasing the
+         best intercept on the ball's predicted path, re-planned as it slows and bounces (see receive below) */
+      if (W.mateAt && (!PP || t - ppT >= .25 || b.bounces !== ppB)) { PP = predict(b, wind); PP.t0 = t; ppT = t; ppB = b.bounces; }
+      for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { if (i !== W.passer && (m.A || t >= ((W.ap && W.ap[i] && W.ap[i].react) || .25))) receive(m, i, t, W, PP, SF, travelled); else { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; } if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
         if (travelled > 2) { const ex = bx - m.x, ez = bz - m.z, sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
           if (ex * ex + ez * ez < (W.mateAt ? 2.1 : 1.1) && by < 1.9) {
             /* the first touch: pace, height, a ball from behind him on the run, a man on him (KickPhys.touch); past 1 it bounces off him */
             let back = 0; if (W.mateAt) { const q = W.mateAt(i, t + .1), rx = q[0] - m.x, rz = q[1] - m.z, rl = Math.sqrt(rx * rx + rz * rz), bl = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]) || 1; if (rl > .05) { const c = (rx * b.v[0] + rz * b.v[2]) / (rl * bl); back = c > 0 ? c : 0; } }
             let dn = 9; for (const d of defs) { const e = Math.sqrt((d.x - m.x) * (d.x - m.x) + (d.z - m.z) * (d.z - m.z)); if (e < dn) dn = e; }
-            const tq = PH.touch({ speed: sp, height: by, back, pres: dn < 3 ? (3 - dn) / 3 : 0, wet: !!W.wet });
-            out = tq > 1 ? { kind: 'heavy', to: i, touch: cm(tq) } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1, touch: cm(tq) }; break; } } }
+            let face = 1, msp = 0; if (m.A) { const gl = Math.sqrt(m.x * m.x + m.z * m.z) || 1, bl = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]) || 1; face = -(m.A.h[0] * m.x + m.A.h[1] * m.z) / gl; msp = Math.sqrt(m.A.v[0] * m.A.v[0] + m.A.v[1] * m.A.v[1]);
+              /* a ball from behind his body: he takes it across himself */ const cb = (m.A.h[0] * b.v[0] + m.A.h[1] * b.v[2]) / bl; if (cb > back) back = cb; }
+            const tq = Math.round((PH.touch({ speed: sp, height: by, back, pres: dn < 3 ? (3 - dn) / 3 : 0, wet: !!W.wet }) + (msp > 4 ? (msp - 4) * .04 : 0)) * 1000) / 1000;
+            out = tq > 1 ? { kind: 'heavy', to: i, touch: cm(tq) } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1, touch: cm(tq), face: cm(face), run: cm(msp), away: face < -.3 }; break; } } }
       if (out) break;
       // defenders: hold shape until they read the pass, then close on where the ball will be in 0.35 s, never more than their leash from their spot
       /* defenders: bodies with their own reactions. The goal is where the ball will be in 0.35 s, never more than their leash from their spot;

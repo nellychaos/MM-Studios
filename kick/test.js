@@ -100,6 +100,11 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const B = [0, -50], st = ty => SIM.strike(B, SIM.clean({ pts: [B, [0, -25]], aim: { dx: 0, dz: 25, curve: 0, type: ty } }));
   ok(st('ground').el < st('lofted').el && st('lofted').el < st('chip').el, 'pass types launch low to high'); ok(st('driven').tech === 'driven' && st('through').arrive > st('ground').arrive && st('driven').arrive > st('through').arrive, 'ground, through and driven weights rise');
   const W = { mates: [], defs: [], wind: [0, 0] }, path = c => SIM.fly(W, B, SIM.clean({ pts: [B, [0, -25]], aim: { dx: 0, dz: 25, curve: c, type: 'ground' } }), { path: 1 }).path;
+  { const Wr = { mates: [[0, 0], [0, -10]], defs: [], wind: [0, 0], passer: 0, mateAt: (i, t) => i ? [0, -10 - 8 * Math.min(t, 3)] : [0, 0] };
+    const r = SIM.fly(Wr, [0, 0], SIM.clean({ pts: [[0, 0], [0, -15]], aim: { dx: 0, dz: -15, curve: 0, type: 'ground' } }), {});
+    ok(r.kind === 'pass' && r.to === 1 && r.at[1] > -10 - 8 * r.t + 2 && r.run < 2 && r.face > .5, 'pass behind a sprinting runner: he stops, turns, comes back and collects slowly ' + JSON.stringify([r.at, r.t, r.run, r.face]));
+    const r2 = SIM.fly(Wr, [0, 0], SIM.clean({ pts: [[0, 0], [0, -30]], aim: { dx: 0, dz: -30, curve: 0, type: 'through' } }), {});
+    ok(r2.kind === 'pass' && r2.to === 1 && r2.at[1] < -12 && r2.run > 2, 'pass ahead: he meets it in stride ' + JSON.stringify([r2.kind, r2.at, r2.run])); }
   const pl = path(.8), pr = path(-.8), mid = p => p[Math.min(p.length - 1, 120)][0]; ok(Math.sign(mid(pl)) === -Math.sign(mid(pr)) && Math.abs(mid(pl)) > .3, 'curve bends the ball either way ' + mid(pl) + ' ' + mid(pr));
   const cap = SIM.aimOf({ dx: 500, dz: 500, curve: 9, type: 'rocket' }); ok(Math.hypot(cap.dx, cap.dz) < SIM.MAXLEN && cap.curve === 1 && cap.type === 'auto', 'aim is capped and cleaned');
   const D = RU.daily('2026-11-05'), logs = D.moments.map(M => { const E = G.options(M, 0); return [{ t: 0, ...RU.aimFor(E.B, E.best) }]; }), rec = RU.recordFrom(D, logs); ok(RU.replay(rec, logs).matched, 'aimed lines replay');
