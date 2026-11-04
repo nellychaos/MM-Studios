@@ -42,15 +42,15 @@
         D.dribble = { touches: dr.touches.length, ahead: dr.ahead, heavy: dr.heavy };
         chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = null; D.dur = dur;
         if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; } else end = 'tackled'; }
-      else { const W = world(M, E.S, ts, ev, h, o), r = SIM.fly(W, B, L, { path: o.path }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
+      else { const W = world(M, E.S, ts, ev, h, o), TR = [], r = SIM.fly(W, B, L, { path: o.path, track: TR }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
         out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
         if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
           exe = r.kind === 'goal' ? (corner ? 100 : 75) : r.kind === 'saved' ? 45 : r.kind === 'wide' || r.kind === 'over' ? Math.round(30 * (1 - clamp(Math.max(Math.abs(r.gx || 0) - 3.66, (r.gy || 0) - 2.44, 0) / 4, 0, 1))) : 15; end = r.kind === 'goal' || r.kind === 'saved' || r.kind === 'wide' || r.kind === 'over' ? r.kind : r.kind; }
         else { if (r.kind === 'pass' && E.list.some(q => q.id === 'p' + r.to)) chosen = 'p' + r.to; else { let bd = 12; for (const q of E.list) if (q.kind === 'pass') { const e = hyp(q.target[0] - Ep[0], q.target[1] - Ep[1]); if (e < bd) { bd = e; chosen = q.id; } } }
           const opt = E.list.find(q => q.id === chosen);
-          if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace; D.recv = r.to;
+          if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace; D.recv = r.to; /* the receiver's true run during the flight, every 0.05 s, so he never jumps at the touch */ const RT = TR.filter((q, k) => k % 6 === 0).map(q => [Math.round(q[r.to][0] * 100) / 100, Math.round(q[r.to][1] * 100) / 100]); RT.push(r.at.slice());
             if (G.offside(E.S, r.to, B)) { out = 'offside'; end = 'offside'; }
-            else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); /* facing away from goal he must turn or lay it off first: a quarter second more for the press */ T = cm(ts + r.t + (r.away ? .25 : 0)); D.away = !!r.away; h = r.to; } }
+            else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at, recv: r.to, rt: RT }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); /* facing away from goal he must turn or lay it off first: a quarter second more for the press */ T = cm(ts + r.t + (r.away ? .25 : 0)); D.away = !!r.away; h = r.to; } }
           else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10;
             /* a ball nobody took: it goes dead (a throw or a goal kick to them), or it sits loose and the first man there has it */
             if (r.kind === 'out') { out = r.end[1] < -105 || r.end[1] > -0.5 ? 'goalkick' : 'throw'; end = out; }
