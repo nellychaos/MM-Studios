@@ -145,8 +145,8 @@ function frameCam(snap, ex, eo = {}) { const S = ST.S, b = S.ball, tall = innerH
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); }
   lod(); sun.position.set(c.x - 30, 45, c.z - 20); sun.target.position.copy(c); plantGrass(b[0], b[1] + 8); }
 /* the tactical view at Play on: high and nearly overhead, framing both teams' whole shape, so he reads positions before the action view */
-function overCam(snap) { const S = ST.S, P = [...S.A, ...S.D, S.K, S.ball].filter(Boolean), V = P.map(p => new THREE.Vector3(p[0], 0, p[1])), c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length);
-  const tall = innerHeight > innerWidth, ang = tall ? 1.2 : 1.1, dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(), pos = new THREE.Vector3(); let d = 20;
+function overCam(snap) { const S = ST.S, bl = S.ball, P = [...S.A, ...S.D].filter(p => p && (!bl || Math.hypot(p[0] - bl[0], p[1] - bl[1]) < 32)).concat(bl ? [bl] : []), V = P.map(p => new THREE.Vector3(p[0], 0, p[1])), c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length);
+  const tall = innerHeight > innerWidth, ang = tall ? 1.08 : 1.0 /* a raised tactical angle, 57 to 62 degrees, not straight down */, dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(), pos = new THREE.Vector3(); let d = 20;
   for (; d < 160; d += 2) { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < .9 && Math.abs(v.y) < .85; })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); } lod(); }
 // ---- a moment ----
