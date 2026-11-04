@@ -137,6 +137,10 @@
      the shoulder and the better position (how much nearer the ball he is, m). The chance the first wins, a logistic on the gap */
   const DU = { top: 2.4, mass: .018, pos: 1.2 };
   function duel(a, b) { const z = DU.top * (a.top - b.top) + DU.mass * (a.mass - b.mass) + DU.pos * (b.d - a.d); return 1 / (1 + Math.exp(-z)); }
-  const API = { duel, DU, aerial, headType, HQ, skel, surface, SQ, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
+  /* shielding and contact (M3b layer 7): a tackle from behind has his body between it and the ball; a heavier man holds the shoulder.
+     cos is the defender's bearing against the carrier's run (1 straight ahead, -1 behind); ma, md the masses. A factor on the tackle chance */
+  const SH = { base: .86, ang: .28, mass: .012 };
+  function shield(o) { const c = o.cos == null ? 0 : o.cos, f = SH.base + SH.ang * c, m = Math.max(.75, Math.min(1.25, 1 - SH.mass * ((o.ma || 75) - (o.md || 75)))); return f * m; }
+  const API = { shield, SH, duel, DU, aerial, headType, HQ, skel, surface, SQ, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
   root.KickPhys = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
