@@ -134,6 +134,7 @@
   function turnCost(A, x, z) { const dx = x - A.p[0], dz = z - A.p[1], dl = Math.sqrt(dx * dx + dz * dz); if (dl < 1.2) return 0; const sp0 = Math.sqrt(A.v[0] * A.v[0] + A.v[1] * A.v[1]), F = sp0 > 1.5 ? [A.v[0] / sp0, A.v[1] / sp0] : A.f0; if (!F) return 0; const c = (F[0] * dx + F[1] * dz) / dl, a = matan(Math.sqrt(Math.max(0, 1 - c * c)), c) - TC.a; if (a <= 0) return 0;
     const sp = Math.sqrt(A.v[0] * A.v[0] + A.v[1] * A.v[1]), w = TC.w - 2 * Math.min(1, sp / (A.P.vmax || 8.6)); return a / w; }
   const BA = .4, FA = .7, FV = .03, FW = .15, CS = .2, FM = .15; // balance and first time strike spread (M3b layers 3, 4)
+  const KPS = .15; // the keeper's power step into a dive on a long flight
   const TC = { a: .8, w: 5.5 }, PE = 1, TA = .28, TP = .15, TH = 0, PCW = .25;
   function fly(W, from, line, o = {}) {
     const S = strike(from, line, W.wind || [0, 0], !!W.wet); if (!S) return { kind: 'none', path: [] }; let dfl = null; const DFL = 1; const touches = [], HS = (Math.round(S.yaw * 1e6) * 2654435761 + Math.round(S.v * 1000) * 40503 + Math.round((S.el || 0) * 1e4)) >>> 0;
@@ -198,10 +199,10 @@
         const axk = K.pvx == null ? 0 : (b.v[0] - K.pvx) / DT; K.pvx = b.v[0];
         if (!K.dive) { let want; if (t > KR && tt < 3 && tt > 0) { want = bx + b.v[0] * tt + 0.5 * axk * tt * tt; const dx = want - K.x;
             // he shuffles across while he can, and goes down only when it is close and out of reach
-            if (tt < 0.7 && (dx > 0.9 || dx < -0.9)) { K.dive = dx > 0 ? 1 : -1; K.t0 = t; K.vx = clamp(dx / (tt > KEEP.push + .1 ? tt - KEEP.push : .1), -KD, KD); } }
+            if (tt < 0.7 && (dx > 0.9 || dx < -0.9)) { K.dive = dx > 0 ? 1 : -1; K.t0 = t; /* with time on the flight he is set and takes a power step into the dive: up to KPS more dive speed as the flight left grows past .4 s */ const KDp = KD * (1 + KPS * clamp((tt - .4) / .3, 0, 1)); K.vx = clamp(dx / (tt > KEEP.push + .1 ? tt - KEEP.push : .1), -KDp, KDp); } }
           else want = K.x0;
           if (!K.dive) { const dx = clamp(want, -3.3, 3.3) - K.x, sv = K.sv || 0, stop = Math.sqrt(2 * KEEP.acc * (dx > 0 ? dx : -dx)), tv = clamp(dx > 0 ? stop : -stop, -KEEP.set, KEEP.set), dv = clamp(tv - sv, -KEEP.acc * DT, KEEP.acc * DT); K.sv = sv + dv; K.x += K.sv * DT; } }
-        else if (t - K.t0 > KEEP.push) { K.x += K.vx * DT; K.vx *= 1 - 1.2 * DT; } else K.x += (K.sv || 0) * DT;
+        else if (t - K.t0 > KEEP.push) { K.x += K.vx * DT; K.vx *= t - K.t0 > KEEP.push + .45 ? 1 - 6 * DT : 1; /* airborne, his lateral speed holds until he lands */ } else K.x += (K.sv || 0) * DT;
         const ex = bx - K.x, ez = bz - K.z, rr = K.dive ? KEEP.reach + (KDR - KEEP.reach) * clamp((t - K.t0) / .25, 0, 1) : KEEP.reach; if (ex * ex + ez * ez < rr * rr && by < KEEP.top) { out = { kind: 'saved', dive: K.dive }; break; } }
       // the frame and the goal line
       if (pz < 0 && bz >= 0) { const inX = bx > -GOAL.w / 2 + R && bx < GOAL.w / 2 - R, inY = by < GOAL.h - R; out = { kind: inX && inY ? 'goal' : by >= GOAL.h - R && inX ? 'over' : 'wide', gx: cm(bx), gy: cm(by) }; break; }
