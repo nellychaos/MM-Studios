@@ -27,9 +27,9 @@ module.exports.ground = ground;
 /* lane of a ball from B to Q against the defenders in S (the closest any defender is to its path) */
 function laneIn(S, B, Q) { let lane = 99; S.D.forEach(d => { const vx = Q[0] - B[0], vz = Q[1] - B[1], L2 = vx * vx + vz * vz, u = Math.max(0, Math.min(1, ((d[0] - B[0]) * vx + (d[1] - B[1]) * vz) / L2)); lane = Math.min(lane, hyp(B[0] + vx * u - d[0], B[1] + vz * u - d[1])); }); return lane; }
 /* well-timed ground through balls: aimed for a lane that is clear (minL) as the ball is played, with the runner called (hold) or not (same aim, same moment) */
-function timed(N, type = 'through', lead = 6, minL = 4.5) { process.env.TYPE = type; process.env.LEAD = String(lead); let n = 0, h = 0, z = 0, cut = 0, cutH = 0;
+function timed(N, type = 'through', lead = 6, minL = 4.5) { process.env.TYPE = type; process.env.LEAD = String(lead); let n = 0, h = 0, z = 0, cut = 0, cutH = 0, tn = 0, tH = 0;
   for (const c of cases(N, c => c.pn > 5 && c.space > 12, { at: 1.2 })) { const H = RU.play(c.M, [{ aim: c.aim, t: 1.2, hold: 1 }]), d = H.dec[0]; if (!d.read || d.read.call < 0) continue;
     const S = G.stateAt(c.M, 1.2, H.ev), B = d.from, Q = [B[0] + c.aim.dx, B[1] + c.aim.dz], N0 = RU.play(c.M, [{ aim: c.aim, t: 1.2, hold: 0 }]);
-    if (laneIn(S, B, Q) >= minL) { n++; h += good(H); z += good(N0); } else { cut++; cutH += good(H); } }
-  delete process.env.TYPE; delete process.env.LEAD; return { n, hold: h / n, noCall: z / n, bad: cut, badHold: cutH / cut }; }
+    const ln = laneIn(S, B, Q); if (ln >= minL) { n++; h += good(H); z += good(N0); } else { cut++; cutH += good(H); if (ln < 2) { tn++; tH += good(H); } } }
+  delete process.env.TYPE; delete process.env.LEAD; return { n, hold: h / n, noCall: z / n, bad: cut, badHold: cutH / cut, tight: tn, tightHold: tH / tn }; }
 module.exports.timed = timed;

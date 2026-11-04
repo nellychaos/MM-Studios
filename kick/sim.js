@@ -133,9 +133,9 @@
      he can run onto it. The body turns at about 7 rad/s standing, slower at speed; a ball within 60 degrees of where he faces costs nothing */
   function turnCost(A, x, z) { const dx = x - A.p[0], dz = z - A.p[1], dl = Math.sqrt(dx * dx + dz * dz); if (dl < 1.2) return 0; const sp0 = Math.sqrt(A.v[0] * A.v[0] + A.v[1] * A.v[1]), F = sp0 > 1.5 ? [A.v[0] / sp0, A.v[1] / sp0] : A.f0; if (!F) return 0; const c = (F[0] * dx + F[1] * dz) / dl, a = matan(Math.sqrt(Math.max(0, 1 - c * c)), c) - TC.a; if (a <= 0) return 0;
     const sp = Math.sqrt(A.v[0] * A.v[0] + A.v[1] * A.v[1]), w = TC.w - 2 * Math.min(1, sp / (A.P.vmax || 8.6)); return a / w; }
-  const TC = { a: .8, w: 5.5 };
+  const TC = { a: .8, w: 5.5 }, PE = 1, TA = .28, TP = .15, TH = .06;
   function fly(W, from, line, o = {}) {
-    const S = strike(from, line, W.wind || [0, 0], !!W.wet); if (!S) return { kind: 'none', path: [] };
+    const S = strike(from, line, W.wind || [0, 0], !!W.wet); if (!S) return { kind: 'none', path: [] }; let dfl = null; const DFL = 1; const touches = [], HS = (Math.round(S.yaw * 1e6) * 2654435761 + Math.round(S.v * 1000) * 40503 + Math.round((S.el || 0) * 1e4)) >>> 0;
     /* the passer's card: execution error on the line (a hash of the strike, so the same pass always errs the same way), more when it
        falls to his weaker foot, and how much bend he can put on it */
     const pp = W.ap && W.passer != null && W.ap[W.passer]; if (pp && pp.perr) { const hk = (Math.round(S.yaw * 1e6) * 2654435761 + Math.round(S.v * 1000) * 40503 + Math.round(from[0] * 100) * 69069) >>> 0, hu = PH.hash ? PH.hash(hk) : .5, hw = PH.hash ? PH.hash((hk + 7) >>> 0) : 1;
@@ -162,7 +162,7 @@
             let dn = 9; for (const d of defs) { const e = Math.sqrt((d.x - m.x) * (d.x - m.x) + (d.z - m.z) * (d.z - m.z)); if (e < dn) dn = e; }
             let face = 1, msp = 0; if (m.A) { const gl = Math.sqrt(m.x * m.x + m.z * m.z) || 1, bl = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]) || 1; face = -(m.A.h[0] * m.x + m.A.h[1] * m.z) / gl; msp = Math.sqrt(m.A.v[0] * m.A.v[0] + m.A.v[1] * m.A.v[1]);
               /* a ball from behind his body: he takes it across himself */ const cb = (m.A.h[0] * b.v[0] + m.A.h[1] * b.v[2]) / bl; if (cb > back) back = cb; }
-            const ft = (m.A && m.A.P.ft) || (W.ap && W.ap[i] && W.ap[i].ft) || 1, tq = Math.round(ft * (PH.touch({ speed: sp, height: by, back, pres: dn < 3 ? (3 - dn) / 3 : 0, wet: !!W.wet }) + (msp > 4 ? (msp - 4) * .04 : 0)) * 1000) / 1000;
+            const ft = (m.A && m.A.P.ft) || (W.ap && W.ap[i] && W.ap[i].ft) || 1, tq = Math.round(ft * (PH.touch({ speed: sp, height: by, back, pres: dn < 3 ? (3 - dn) / 3 : 0, wet: !!W.wet }) + (msp > 4 ? (msp - 4) * .04 : 0) + (dfl != null && t - dfl < .7 ? DFL : 0) + (by < .5 ? TA * clamp(((m.A ? Math.sqrt((b.v[0] - m.A.v[0]) * (b.v[0] - m.A.v[0]) + (b.v[2] - m.A.v[1]) * (b.v[2] - m.A.v[1])) : sp) - 9.5) / 6, 0, 1.6) + (dn < 5 ? TP * (1 - dn / 5) : 0) : TH)) * 1000) / 1000;
             out = tq > 1 ? { kind: 'heavy', to: i, touch: cm(tq) } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1, touch: cm(tq), face: cm(face), run: cm(msp), away: face < -.3 }; break; } } }
       if (out) break;
       // defenders: hold shape until they read the pass, then close on where the ball will be in 0.35 s, never more than their leash from their spot
@@ -175,7 +175,19 @@
           /* he reads the ball once it is played: the earliest spot on its path he can reach; if there is none he recovers his shape, goal side of it */
           if (d.plan) { gx = d.plan[0]; gz = d.plan[1]; } else if (PP && t > d.A.P.react && !(S.target && S.target[1] > 0)) { const bd = Math.sqrt((bx - d.x) * (bx - d.x) + (bz - d.z) * (bz - d.z)); if (bd > 4) { gx = d.x0; gz = d.z0; } }
           PH.setGoal(d.A, [gx, gz], { look: [bx, bz], arrive: false }); PH.step(d.A, DT, SF); d.x = d.A.p[0]; d.z = d.A.p[1]; }
-        const ex = bx - d.x, ez = bz - d.z; const jump = d.wall && t > 0.28 && t < 0.8 ? 0.35 : 0; const dr = (d.A.P.inter || DEF.reach) + (b.v[2] > 6 && bz < 0 && Math.abs(bx - b.v[0] * bz / b.v[2]) < 7 && !d.wall && by < 1.3 ? DEF.block * (t < .6 ? 1 : 0) : 0); /* a shot: a defender in its line throws his body or leg at it, a block lunge on top of his reach */ if (ex * ex + ez * ez < dr * dr && by < DEF.head + jump) { out = { kind: 'won', by: [cm(d.x), cm(d.z)], j }; break; } }
+        const ex = bx - d.x, ez = bz - d.z; const jump = d.wall && t > 0.28 && t < 0.8 ? 0.35 : 0; const dr = (d.A.P.inter || DEF.reach) + (b.v[2] > 6 && bz < 0 && Math.abs(bx - b.v[0] * bz / b.v[2]) < 7 && !d.wall && by < 1.3 ? DEF.block * (t < .6 ? 1 : 0) : 0); /* a shot: a defender in its line throws his body or leg at it, a block lunge on top of his reach */ const pshot = S.target && S.target[1] > 0;
+        if (pshot || d.wall) { if (ex * ex + ez * ez < dr * dr && by < DEF.head + jump) { out = { kind: 'won', by: [cm(d.x), cm(d.z)], j }; break; } continue; }
+        /* a pass: his body must get to the ball. Leg reach by height (foot, knee, chest, head), a stretch past it and a slide on the ground;
+           a fast ball or one at the edge of his reach is a deflection or a poor touch more often than a clean steal */
+        const e = Math.sqrt(ex * ex + ez * ez); if (e > 2.1 || (d.cd && t < d.cd)) continue; const k0 = .9 + .3 * clamp(((d.A.P.inter || .78) - .66) / .24, 0, 1);
+        const R = by < .5 ? k0 : by < .95 ? .7 * k0 : by < 1.5 ? .45 : by < 1.9 ? .32 : 0, RS = by < .5 ? R + .35 : by < .95 ? R + .15 : R, RL = by < .3 && d.plan ? R + .8 : RS; if (!R || e > RL) continue;
+        const sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]), zone = e <= .6 * R ? 0 : e <= R ? 1 : e <= RS ? 2 : 3, hh = PH.hash((HS + j * 7919 + Math.round(t * 120) * 31) >>> 0), h2 = PH.hash((HS + j * 104729 + Math.round(t * 120) * 17 + 5) >>> 0);
+        let pc = [.85, .5, .14, .3][zone] * (by < .5 ? 1 : by < .95 ? .75 : by < 1.5 ? .55 : .4) * clamp(1 - (sp - 12) / 22, .3, 1), pm = [0, .1, .6, .45][zone]; const aim = d.plan && (d.plan[0] - bx) * (d.plan[0] - bx) + (d.plan[1] - bz) * (d.plan[1] - bz) < 2.25, blk = (d.x - from[0]) * (d.x - from[0]) + (d.z - from[1]) * (d.z - from[1]) < 6.25 && zone < 3, late = !blk && (t < d.A.P.react || (!aim && zone > 0 && sp > 9)); if (late && zone > 0) continue; if (late) pc *= .25;
+        d.cd = t + .45; const at = [cm(bx), cm(by), cm(bz)], how = zone === 3 ? 'slide' : zone === 2 ? 'stretch' : by > 1.5 ? 'head' : by > .95 ? 'chest' : by > .5 ? 'knee' : 'foot';
+        if (hh < pc) { touches.push({ t: cm(t), j, kind: 'won', how, at }); out = { kind: 'won', by: [cm(d.x), cm(d.z)], j, how }; break; }
+        if (hh < pc + pm * (1 - pc)) { touches.push({ t: cm(t), j, kind: 'miss', how, at }); continue; }
+        /* a deflection or a poor touch: the ball carries on, slower and off line */ const poor = sp > 17 && zone < 2 && h2 < .4, sl = poor ? .1 + .12 * h2 : .15 + .3 * h2, ang = (h2 * 2 - 1) * (poor ? 2.8 : 2.2), ca = Math.cos(ang), sa = Math.sin(ang), vx = b.v[0], vz = b.v[2];
+        b.v[0] = (vx * ca - vz * sa) * sl; b.v[2] = (vx * sa + vz * ca) * sl; b.v[1] = Math.abs(b.v[1]) * sl + (by > .5 ? 0 : h2 * 1.5); touches.push({ t: cm(t), j, kind: poor ? 'poor' : 'deflect', how, at }); PP = null; dfl = t; }
       if (out) break;
       // the keeper: sets on the line between the ball and the goal's centre, then reads the shot and dives at its crossing point
       if (K) { const tt = b.v[2] > 1 ? (K.z - bz) / b.v[2] : 9;
@@ -192,7 +204,7 @@
       if (bx < -34 || bx > 34 || bz < -106 || b.rest) { out = { kind: b.rest ? 'stopped' : 'out' }; break; }
     }
     if (!out) out = { kind: 'stopped' };
-    return Object.assign(out, { strike: S, end: [cm(b.p[0]), cm(b.p[2])], maxY: cm(maxY), t: cm(t), path, keeperX: K ? cm(K.x) : null, keeperDive: K ? K.dive : 0, mates: mates.map(m => [cm(m.x), cm(m.z)]), defs: defs.map(d => [cm(d.x), cm(d.z)]) });
+    return Object.assign(out, { touches, strike: S, end: [cm(b.p[0]), cm(b.p[2])], maxY: cm(maxY), t: cm(t), path, keeperX: K ? cm(K.x) : null, keeperDive: K ? K.dive : 0, mates: mates.map(m => [cm(m.x), cm(m.z)]), defs: defs.map(d => [cm(d.x), cm(d.z)]) });
   }
   const API = { contact, step, launch, TYPES, aimOf, DT, R, GOAL, TECH, DEF, KEEP, MAXLEN, DM: { msin, mcos, matan }, cd, clean, strike, fly };
   root.KickSim = API; if (typeof module !== 'undefined') module.exports = API;
