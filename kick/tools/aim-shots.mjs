@@ -10,7 +10,7 @@ const plan = [['desk', 1280, 800, 7, 0, 0], ['desk', 1280, 800, 21, .6, 120], ['
 for (const [name, w, h, seed, bow, off] of plan) {
   await page.size(w, h); await page.goto(srv.url + '/kick/?noloader'); for (let i = 0; i < 400 && !(await page.eval('!!window.__kickReady && __kick.ready() && !!__kick.POOL.all')); i++) await sleep(150);
   await page.eval("localStorage.clear(),__kick.ST.pro=false"); const n = `${name}-${seed}`;
-  await page.eval(`(__kick.ST.mode='free',__kick.ST.played=0,__kick.startMoment(__kick.G.make(${seed})))`); await sleep(300); await page.shot(`${out}/${n}-1-scan.png`); console.log(n, 'scan', await info());
+  await page.eval(`(__kick.ST.mode='free',__kick.ST.played=0,__kick.startMoment(__kick.G.make(${seed})))`); await sleep(300); await page.shot(`${out}/${n}-1-ready.png`); console.log(n, "ready", await info()); await page.eval("document.getElementById(\"goPlay\").click()"); await sleep(250); await page.shot(`${out}/${n}-1b-ease.png`);
   for (let i = 0; i < 200 && (await page.eval('__kick.ST.scan')) < 1.9; i++) await sleep(100); await page.shot(`${out}/${n}-2-live.png`); console.log(n, 'live', await info());
   if ((await page.eval('__kick.ST.phase')) !== 'live') { console.log(n, 'not live'); continue; }
   { const b0 = await page.eval('__kick.ST.S.ball'); const q = await scr(b0[0], b0[1]); await mouse('mousePressed', [q[0], q[1] + off]); await sleep(80); }
