@@ -427,3 +427,16 @@ Next steps, in order:
 3. A holder freezes at `e.at` after a hold. Give him decay from his arrival velocity (sim `run`) over about 0.4 s.
 4. startMoment still snaps the camera to the overhead at a new moment. Consider easing in from the previous frame.
 5. Screenshots: /workspace/mm-studios-shots/kick-v7/ (desk or phone, overhead and action).
+
+## M1.5b status (2026-11-04)
+Done: tactical camera at 57 to 62 deg, framing players within 32 m of the ball; it eases into new moments and cuts only at boot. Runs bleed their end speed (tau 0.13 s). Render offset follow (omega 10) keeps velocity continuous. The away kit tints luminance. Snap rate went from .076 to .037 (model) and .034 (render). Max acceleration went from 179 to 133 (model) and 100 (render) m/s2. Deploy: dpl_Equx8wEs244idd9SFBfhjsfoWrdD. The away kit commit ab56819 is not deployed yet.
+Test bands temporarily widened pending recalibration: short pass 85 to 96, saves 65 to 77.
+Next, one at a time, with test, commit and push after each:
+1. Shot blocks: on-target shots about 35% (30 to 40), blocks 20 to 25%. Measure with tools/outcomes.js.
+2. Keeper save rate.
+3. Low block depth.
+4. Linked rotations.
+5. Sprint foot sliding (52%).
+6. Real 3D lab view.
+7. Seed 7 short release puzzle.
+8. Recalibration (`node calib.js --write --checkpoint /workspace/calib-ckpt`), then restore the bands to 85 to 95 and 65 to 75.
