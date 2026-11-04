@@ -37,6 +37,8 @@
   function carryHow(M, ev, h, ts, B, Ep) { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, v = hyp(vx, vz), ex = Ep[0] - B[0], ez = Ep[1] - B[1], e = hyp(ex, ez) || 1;
     const fx = v > .5 ? vx / v : 0, fz = v > .5 ? vz / v : 1, c = (fx * ex + fz * ez) / e, side = fx * ez - fz * ex, foot = (M.AP && M.AP[h] && M.AP[h].foot) || 'R';
     return { side, turn: cm((1 - c) / 2 * Math.min(1, .35 + v / 6)), weak: (1 - c) > .3 && (foot === 'R' ? side < 0 : side > 0) } /* side < 0: to his left (facing +z with y up, left is +x) */; }
+  /* the striker's functional skeleton as he sets to strike (M3b layer 1): his run into the ball, where the ball sits against his body */
+  function skelFor(M, ev, h, ts, B, L) { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, vl = hyp(vx, vz) || 1, ux = vl > .5 ? vx / vl : 0, uz = vl > .5 ? vz / vl : 1, off = (PH.hash((Math.round(B[0] * 100) * 73856093 ^ Math.round(B[1] * 100) * 19349663 ^ h * 83492791) >>> 0) - .5) * .7 /* where the ball sits against his body as he sets to strike */, Ag = PH.agent(B[0] - ux * .35 + uz * off, B[1] - uz * .35 - ux * off, null, { v: [vx, vz] }), pt = L.pts[L.pts.length - 1]; const sk = PH.skel(Ag, B, (M.AP && M.AP[h] && M.AP[h].foot) || 'R', [pt[0] - B[0], pt[1] - B[1]]); return { h, hips: cm(sk.hips), kick: sk.kick, strong: sk.strong, head: cm(sk.head), lean: cm(sk.torso.fwd), lat: cm(sk.ball ? sk.ball.lat : 0) }; }
   function play(M, lines, o = {}) {
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
     for (let k = 0; k < MAXDEC && !end; k++) { const line = lines[k]; if (!line) break;
@@ -60,7 +62,7 @@
         D.dribble = { touches: dr.touches.length, ahead: dr.ahead, heavy: dr.heavy };
         chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = null; D.dur = dur;
         if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; } else end = 'tackled'; }
-      else { const W = world(M, E.S, ts, ev, h, o), TR = [], r = SIM.fly(W, B, L, { path: o.path, track: TR }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v) } : null; D.path = o.path ? r.path : null; D.endAt = r.end; D.wonBy = r.j; { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, Ag = PH.agent(B[0] - vx * .02, B[1] - vz * .02, null, { v: [vx, vz] }), pt = L.pts[L.pts.length - 1]; const k = PH.skel(Ag, B, (M.AP && M.AP[h] && M.AP[h].foot) || 'R', [pt[0] - B[0], pt[1] - B[1]]); D.skel = { h, hips: cm(k.hips), kick: k.kick, strong: k.strong, head: cm(k.head), lean: cm(k.torso.fwd) }; } D.touches = r.touches || []; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
+      else { const W = world(M, E.S, ts, ev, h, o), TR = []; D.skel = skelFor(M, ev, h, ts, B, L); W.skel = D.skel; const r = SIM.fly(W, B, L, { path: o.path, track: TR }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v), surf: r.strike.surf } : null; D.surf = r.surf; D.path = o.path ? r.path : null; D.endAt = r.end; D.wonBy = r.j; D.touches = r.touches || []; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
         out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
         if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
           exe = r.kind === 'goal' ? (corner ? 100 : 75) : r.kind === 'saved' ? 45 : r.kind === 'wide' || r.kind === 'over' ? Math.round(30 * (1 - clamp(Math.max(Math.abs(r.gx || 0) - 3.66, (r.gy || 0) - 2.44, 0) / 4, 0, 1))) : 15; end = r.kind === 'goal' || r.kind === 'saved' || r.kind === 'wide' || r.kind === 'over' ? r.kind : r.kind; }
@@ -97,7 +99,7 @@
   // pro mode: the best ball found, from the listed best and the search's top spots, each one played in the sim first so only a ball that really arrives counts
   function found(M, S, ts, ev, h, E) { let best = E.best ? Object.assign({ listed: true }, E.best) : null, n = 0; const B = E.B;
     for (const c of G.candidates(M, ts, ev, h)) { if (best && c.value <= best.value) break; if (++n > 14) break;
-      const r = SIM.fly(world(M, S, ts, ev, h, { pro: 1 }), B, SIM.clean(lineFor(B, c)));
+      const Wf = world(M, S, ts, ev, h, { pro: 1 }), Lf = SIM.clean(lineFor(B, c)); Wf.skel = skelFor(M, ev, h, ts, B, Lf); const r = SIM.fly(Wf, B, Lf);
       if (r.kind === 'pass' && r.to === c.to && !G.offside(S, r.to, B)) { best = c; break; } }
     return best; }
   // a line for an option, drawn the way a good player would: ground passes at a weight he can take, long balls lofted, shots driven to a corner

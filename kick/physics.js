@@ -94,6 +94,15 @@
     const plant = [bx0 - rx * sg * .28 - fx * .08, bz0 - rz * sg * .28 - fz * .08], kf = [bx0 - fx * .05, bz0 - fz * .05];
     const head = 1.75 - .3 * Math.max(0, L.fwd) - .18 * Math.abs(L.side);
     return { hips, face: [fx, fz], torso: { fwd: L.fwd, side: L.side }, plant, kick, kf, strong: kick === foot, head, ball: ball ? { lat, fwd } : null }; }
+  /* M3b layer 2, contact surfaces: which part of the body meets the ball, from its height, its speed, where it comes from against his
+     facing (face: cosine, 1 straight at his front) and whether his strong foot is the one on it. q scales the error of the touch or strike
+     (1 is a clean inside foot). Receiving: sole for a slow ground ball in front, inside foot, instep cushion, thigh, chest, head; a ground
+     ball across his body from behind is taken with the outside. Striking: inside for ground passes, instep for driven, lofted and shots,
+     the outside of his strong foot when the ball sits on his weak side */
+  const SQ = { sole: .9, inside: 1, outside: 1.1, instep: 1, thigh: 1, chest: 1.04, head: 1.15 };
+  function surface(o) { const y = o.height || 0, sp = o.speed || 0, f = o.face == null ? 1 : o.face; let s;
+    if (o.use === 'strike') { const t = o.tech || 'ground'; s = !o.strong && o.outside ? 'outside' : t === 'pass' || t === 'ground' || t === 'through' ? 'inside' : 'instep'; return { s, q: s === 'inside' ? .92 : s === 'outside' ? 1.2 : t === 'chip' ? 1.05 : 1 }; }
+    s = y < .25 ? (sp < 9 && f > .3 ? 'sole' : f < -.3 ? 'outside' : 'inside') : y < .6 ? 'instep' : y < 1.05 ? 'thigh' : y < 1.6 ? 'chest' : 'head'; return { s, q: SQ[s] }; }
   // ---- dribbling: a touch every few strides, pushed further ahead the faster he goes (Carling, Bloomfield): touch length and the time to it ----
   function dribble(sp) { const strides = sp < 3 ? 1 : sp < 6 ? 2 : 3, g = gait(sp), dt = g.f ? strides / g.f : .6; return { strides, dt, len: Math.round((.6 + sp * dt * .9) * 100) / 100 }; }
   // ---- the first touch: how hard a ball is to kill, from its pace, its height, the angle against his body and the pressure on him (0 easy, 1 the limit) ----
@@ -115,6 +124,6 @@
   function dribbleAt(D, u) { if (u <= 0) return { s: 0, ahead: .3 }; if (u >= D.T) return { s: D.d, ahead: .3 }; const s = D.vm * (u - D.tau * (1 - mexp(-u / D.tau)));
     let k = 0; while (k + 1 < D.touches.length && D.touches[k + 1] <= u) k++; const t0 = D.touches[k], t1 = k + 1 < D.touches.length ? D.touches[k + 1] : D.T, ph = clamp((u - t0) / ((t1 - t0) || 1), 0, 1);
     return { s: s < D.d ? s : D.d, ahead: .3 + (D.ahead - .3) * 4 * ph * (1 - ph) }; }
-  const API = { skel, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
+  const API = { skel, surface, SQ, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
   root.KickPhys = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
