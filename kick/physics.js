@@ -124,6 +124,15 @@
   function dribbleAt(D, u) { if (u <= 0) return { s: 0, ahead: .3 }; if (u >= D.T) return { s: D.d, ahead: .3 }; const s = D.vm * (u - D.tau * (1 - mexp(-u / D.tau)));
     let k = 0; while (k + 1 < D.touches.length && D.touches[k + 1] <= u) k++; const t0 = D.touches[k], t1 = k + 1 < D.touches.length ? D.touches[k + 1] : D.T, ph = clamp((u - t0) / ((t1 - t0) || 1), 0, 1);
     return { s: s < D.d ? s : D.d, ahead: .3 + (D.ahead - .3) * 4 * ph * (1 - ph) }; }
-  const API = { skel, surface, SQ, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
+  /* aerial reading (M3b layer 5): a man reads the flight and times his jump. jump is his jump height (m, about .35 to .7), read 0 to 1 his
+     reading of the flight; h a hash in 0..1 for this flight. A timing error off the apex costs height as a parabola: e of .22 s leaves nothing.
+     Standing, his forehead meets a ball to 1.85 m */
+  function aerial(o) { const J = o.jump == null ? .5 : o.jump, rd = o.read == null ? .5 : o.read, e = (.05 + .15 * (1 - rd)) * (2 * (o.h == null ? .5 : o.h) - 1), jh = J * Math.max(0, 1 - (e / .22) * (e / .22));
+    return { e, jh, top: 1.85 + jh }; }
+  /* the header type from intent and the ball: a shot near goal is placed, farther out it is powered; a pass on a slow ball is cushioned to
+     feet, a quick one flicked on; a defender clears. HQ: the spread factor on the header against a foot strike, and the pace cap (m/s) */
+  const HQ = { power: { e: 5, v: 19 }, placed: { e: 4, v: 13.5 }, flick: { e: 1.6, v: 15 }, cushion: { e: 1.2, v: 7 }, clear: { e: 2.4, v: 22 } };
+  function headType(o) { if (o.def) return 'clear'; if (o.shot) return o.dist < 9 ? 'placed' : 'power'; return (o.speed || 0) < 13 ? 'cushion' : 'flick'; }
+  const API = { aerial, headType, HQ, skel, surface, SQ, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
   root.KickPhys = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

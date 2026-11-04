@@ -273,9 +273,16 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const OC = require('./tools/outcomes.js'), run = b => { RU.OPT.bal = b; global.SK = []; OC.outcomes(150); RU.OPT.bal = null; const r = SK; global.SK = null; return r; }, A = run(1), Z = run(.35), hit = x => x[4] === 'goal' || x[4] === 'saved'; let pn = 0, ps = 0, po = 0; for (let i = 0; i < Math.min(A.length, Z.length); i++) if (A[i][3] + '' === Z[i][3] + '') { pn++; ps += hit(A[i]); po += hit(Z[i]); } const set = ps / (pn || 1), off = po / (pn || 1);
   ok(pn > 100 && set > off + .02, 'like for like a set striker hits the target more than an off balance one ' + set.toFixed(3) + ' ' + off.toFixed(3)); }
 { /* M3b layer 4: a first time strike (within .3 s of the ball arriving) is spread by the approach angle, the pace in, the weak foot and mis hits. Like for like it converts below a set strike; raw, it sits in the real ranges (WC2018 open play: first time foot shots 15%, set 8%) */ const OC = require('./tools/outcomes.js');
-  const run = nf => { RU.OPT.noFirst = nf; global.SK = []; OC.outcomes(300); RU.OPT.noFirst = false; const r = SK; global.SK = null; return r; }, a = run(false), b = run(true); let n = 0, ga = 0, gb = 0;
+  const run = nf => { RU.OPT.noFirst = nf; global.SK = []; OC.outcomes(600); RU.OPT.noFirst = false; const r = SK; global.SK = null; return r; }, a = run(false), b = run(true); let n = 0, ga = 0, gb = 0;
   for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i][0] === 1 && a[i][3] + '' === b[i][3] + '') { n++; ga += a[i][2]; gb += b[i][2]; }
   ok(n > 50 && ga / n < gb / n - .04, 'like for like a first time shot converts below a set one ' + (ga / n).toFixed(3) + ' ' + (gb / n).toFixed(3));
   const F = a.filter(x => x[0] === 1), C = a.filter(x => x[0] === 0), cv = A => A.filter(x => x[2]).length / (A.length || 1);
   ok(F.length > 100 && C.length > 100 && cv(F) > .1 && cv(F) < .19 && cv(C) > .04 && cv(C) < .11, 'first time and set conversion in the real ranges ' + cv(F).toFixed(3) + ' ' + cv(C).toFixed(3)); }
+{ /* M3b layer 5: aerial reading and jump timing, header types, and the header on target rate (WC2018 open play headers: 31 percent on target) */ const PH = require('./physics.js');
+  const tops = (j, r) => { let s = 0; for (let k = 0; k < 200; k++) s += PH.aerial({ jump: j, read: r, h: PH.hash(k + 1) }).top; return s / 200; };
+  ok(tops(.7, 1) > tops(.7, 0) && tops(.7, .5) > tops(.35, .5) && tops(.35, 0) > 1.85 && tops(.7, 1) < 2.6, 'a better jump and a better read reach higher, never past 2.6 m');
+  ok(PH.headType({ shot: 1, dist: 6 }) === 'placed' && PH.headType({ shot: 1, dist: 14 }) === 'power' && PH.headType({ speed: 9 }) === 'cushion' && PH.headType({ speed: 18 }) === 'flick' && PH.headType({ def: 1 }) === 'clear', 'header types: power, placed, flick, cushion, clear');
+  const OC = require('./tools/outcomes.js'), run = h => { RU.OPT.head = h; global.SK = []; OC.outcomes(200); RU.OPT.head = false; const r = SK; global.SK = null; return r; }, a = run(false), b = run(true), hit = x => x[4] === 'goal' || x[4] === 'saved'; let n = 0, fo = 0, ho = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i][0] === 1 && a[i][3] + '' === b[i][3] + '') { n++; fo += hit(a[i]); ho += hit(b[i]); }
+  ok(n > 100 && ho / n > .22 && ho / n < .4 && ho < fo, 'headers on target in the real range and below the same shots off the foot ' + (ho / n).toFixed(3) + ' ' + (fo / n).toFixed(3)); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
