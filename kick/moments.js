@@ -127,7 +127,7 @@
   function callAt(ev, i, T) { let c = null; for (const x of ev) if (x.kind === 'call' && x.c === i && x.t <= T + 1e-9) c = x; return c; }
   /* a called run: after his read (rc) he goes to g, timed so he reaches it as the ball is played (tr), easing in so he is at speed on the line, then on to q */
   function callPos(c, T) { const u = T - c.t - c.rc; if (u <= 0) return c.from.slice(); const d1 = hyp(c.g[0] - c.from[0], c.g[1] - c.from[1]), t1 = Math.max(c.tr - c.t - c.rc, d1 / c.V, .05);
-    if (u < t1) { const k = d1 > .1 ? clamp(c.V * t1 / d1, 1, 2) : 1, f = Math.pow(u / t1, k); return [c.from[0] + (c.g[0] - c.from[0]) * f, c.from[1] + (c.g[1] - c.from[1]) * f]; }
+    if (u < t1) { /* he waits, then bursts: the last tb seconds take him from still to full speed onto g */ const tb = c.role === 'run' ? Math.min(t1, Math.max(.35, 2 * d1 / c.V)) : t1, w0 = u - (t1 - tb); if (w0 <= 0) return c.from.slice(); const f = c.role === 'run' ? (w0 / tb) * (w0 / tb) : u / t1; return [c.from[0] + (c.g[0] - c.from[0]) * f, c.from[1] + (c.g[1] - c.from[1]) * f]; }
     const d2 = hyp(c.q[0] - c.g[0], c.q[1] - c.g[1]), w = d2 > .01 ? Math.min(1, (u - t1) * c.V / d2) : 1; return [c.g[0] + (c.q[0] - c.g[0]) * w, c.g[1] + (c.q[1] - c.g[1]) * w]; }
   function runAt(M, ev, i, T) { const c = ev && callAt(ev, i, T); return c ? callPos(c, T) : runPos(M, i, T); }
   function velAt(M, ev, i, T) { const c = ev && callAt(ev, i, T); if (!c) return runVel(M, i, T); const a = callPos(c, T), b = callPos(c, T + .05); return [(b[0] - a[0]) / .05, (b[1] - a[1]) / .05]; }
