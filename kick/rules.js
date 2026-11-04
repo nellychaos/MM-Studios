@@ -24,6 +24,12 @@
     if (rd.i < 0 || rd.conf < .5) return rd; const i = rd.i, P = (M.AP && M.AP[i]) || G.PH.AVG, from = S0.A[i].map(cm), Q = [cm(B0[0] + AL.dx), cm(B0[1] + AL.dz)]; if (Q[1] < from[1] + 2 || Q[1] > -1) return rd;
     const V = cm((P.vmax || 8.4) * .92), rc = cm(P.react || .25), mk = Lz => { const gz = Math.min(Lz - .6, Q[1]), gx = from[0] + (Q[0] - from[0]) * clamp((gz - from[1]) / Math.max(1, Q[1] - from[1]), 0, 1); return { t: t0, kind: 'call', c: i, role: 'run', tr: cm(ts), rc, V, from, g: [cm(gx), cm(gz)], q: Q }; };
     let c = mk(G.lineOf(G.stateAt(M, ts, ev))); ev.push(c); for (let k = 0; k < 2; k++) { const St = G.stateAt(M, ts, ev), Lz = G.lineOf(St); if (St.A[i][1] <= Lz - .3) break; ev.pop(); c = mk(Lz - (k + 1) * .4); ev.push(c); }
+    /* the others adjust: the nearest other forward drags his marker away from the runner's lane (a decoy, staying onside), and a midfielder offers the carrier a support angle */
+    const Lz = G.lineOf(G.stateAt(M, ts, ev)); let dj = -1, dd = 25, sj = -1, sd = 20; S0.A.forEach((p, j) => { if (j === h || j === i || M.A[j].role === 'GK') return; const e = hyp(p[0] - from[0], p[1] - from[1]), f = hyp(p[0] - B0[0], p[1] - B0[1]);
+      if (p[1] > B0[1] + 4 && e < dd) { dd = e; dj = j; } else if (p[1] <= B0[1] + 3 && f < sd && f > 3) { sd = f; sj = j; } });
+    const go = (j, q, role, k) => { const Pj = (M.AP && M.AP[j]) || G.PH.AVG, f0 = S0.A[j].map(cm), qq = q.map(cm); ev.push({ t: t0, kind: 'call', c: j, role, tr: t0, rc: cm(Pj.react || .25), V: cm((Pj.vmax || 8.4) * k), from: f0, g: qq, q: qq }); };
+    if (dj >= 0) { const p = S0.A[dj], sg = Math.sign(p[0] - from[0]) || 1; go(dj, [clamp(p[0] + sg * 6, -32, 32), Math.min(Lz - .8, p[1] + 3)], 'decoy', .85); rd.decoy = dj; }
+    if (sj >= 0) { const sg = Math.sign(B0[0]) || 1; go(sj, [clamp(B0[0] - sg * 7, -32, 32), B0[1] - 3], 'support', .6); rd.support = sj; }
     rd.call = i; return rd; }
   const weight = (pace, high) => (high ? (pace <= 18 ? 1 : .5) : 1 - clamp((Math.abs(pace - 8) - 3) / 7, 0, 1));
   // play a moment from a log of lines; returns every decision and how the move ended ('open' when it waits for the next line)
@@ -38,7 +44,7 @@
       const AL = SIM.aimOf(line.aim), empty = !AL && (!line.pts || line.pts.length < 2), cl = closedAt(M, ev, h, T, empty ? T + 8 : T + w), D = { t: T, w, from: E0.B.map(cm), opts: trim(E0), best0 };
       if (cl != null) { Object.assign(D, { w: cm(cl - T), chosen: null, dec: 0, exe: 0, out: 'closed' }); dec.push(D); end = 'closed'; break; }
       const ts = T + w; if (ts > M.limit) { Object.assign(D, { chosen: null, dec: 0, exe: 0, out: 'time' }); dec.push(D); end = 'time'; break; }
-      const rd = calls(M, ev, h, ts, AL, clamp(+line.hold || 0, 0, w)); if (rd) D.read = { i: rd.i, conf: rd.conf, call: rd.call != null ? rd.call : -1 }; const E = G.options(M, ts, ev, h), B = E.B, bestNow = E.best ? E.best.value : 0, den = Math.max(bestNow, best0 * .85, 1e-6);
+      const rd = calls(M, ev, h, ts, AL, clamp(+line.hold || 0, 0, w)); if (rd) D.read = { i: rd.i, conf: rd.conf, call: rd.call != null ? rd.call : -1, decoy: rd.decoy != null ? rd.decoy : -1, support: rd.support != null ? rd.support : -1 }; const E = G.options(M, ts, ev, h), B = E.B, bestNow = E.best ? E.best.value : 0, den = Math.max(bestNow, best0 * .85, 1e-6);
       D.from = B.map(cm); D.opts = trim(E); D.best = E.best ? E.best.id : null;
       let L; if (AL) L = SIM.clean({ pts: [[cm(B[0]), cm(B[1])], [cm(B[0] + AL.dx), cm(B[1] + AL.dz)]], ms: 600, aim: AL });
       else { const dx = B[0] - line.pts[0][0], dz = B[1] - line.pts[0][1]; L = SIM.clean({ pts: line.pts.map(p => [p[0] + dx, p[1] + dz]), ms: line.ms }); L.pts[0] = [cm(B[0]), cm(B[1])]; }

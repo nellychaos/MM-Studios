@@ -141,20 +141,26 @@
   function stepDefs(M, ev, Dp, s, dt) { const b = ballAt(M, ev, s), h = holderAt(ev, s), A = M.A.map((a, i) => posAt(M, ev, i, s)), sh = clamp(b[0] * M.shiftK, -12, 12);
     /* line height follows the ball, never deeper than 6 m; the offside trap: when the holder is pressed tight (he cannot play forward
        cleanly) and nobody has started a run in behind, the back line steps up together, up to 3 m */
+    /* M3: defenders read runs, never the aim: each sees a called run (or a decoy) only after his own lag (card awareness, about 0.25 to 0.6 s) */
+    const CL = ev.filter(e => e.kind === 'call' && e.role !== 'support' && s >= e.t + e.rc), lagOf = j => (M.DP && M.DP[j] && M.DP[j].rlag) || .42, seen = (c, j) => s >= c.t + c.rc + lagOf(j) ? posAt(M, ev, c.c, Math.max(c.t, s - lagOf(j))) : null;
     let L = Math.max(M.lineZ, Math.min(-6, b[1] + 7)), pj = -1;
-    if (h >= 0) { let pn = 9; Dp.forEach(p => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < pn) pn = e; }); const run = M.A.some((a, i) => i !== h && a.run.type === 'behind' && s >= a.run.d0);
+    if (h >= 0) { let pn = 9; Dp.forEach(p => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < pn) pn = e; }); const run = M.A.some((a, i) => i !== h && a.run.type === 'behind' && s >= a.run.d0) || CL.length > 0;
       if (pn < 2.5 && !run && b[1] < L - 10) L -= 3 * clamp((2.5 - pn) / 1.5, 0, 1); }
     if (h >= 0 && s >= M.trig) { let best = 1e9; Dp.forEach((p, j) => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < best) { best = e; pj = j; } }); }
     /* the unit: the nearest man presses (from goal side, bending his run to block the forward ball); the next nearest midfielder sits in the
        cover shadow of the most dangerous man ahead of the ball; the back row marks across, and a defender tracks a run in behind once it starts */
     let cj = -1, tgt = null; if (h >= 0) { let bv = -1e9; for (let i = 0; i < A.length; i++) { if (i === h || M.A[i].role === 'GK') continue; const ax = A[i][0] - b[0], az = A[i][1] - b[1], dd = hyp(ax, az); if (dd < 4 || dd > 26 || az < 0) continue; const v = az - .4 * Math.abs(ax); if (v > bv) { bv = v; tgt = A[i]; } }
       if (tgt) { let cd = 1e9; Dp.forEach((p, j) => { if (j === pj || M.D[j].row === 0) return; const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < cd && e < 18) { cd = e; cj = j; } }); } }
-    const trk = new Map(); if (h >= 0) M.A.forEach((a, i) => { if (i === h || a.run.type !== 'behind' || s < a.run.d0) return; let bj = -1, bd = 7; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || trk.has(j)) return; const e = hyp(p[0] - A[i][0], p[1] - A[i][1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) trk.set(bj, i); });
+    const trk = new Map(), tkc = new Map(); if (h >= 0) CL.forEach(c => { if (c.c === h) return; let bj = -1, bd = 9; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || tkc.has(j)) return; const r = seen(c, j); if (!r) return; const e = hyp(p[0] - r[0], p[1] - r[1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) tkc.set(bj, c); });
+    if (h >= 0) M.A.forEach((a, i) => { if (i === h || a.run.type !== 'behind' || s < a.run.d0 || CL.some(c => c.c === i)) return; let bj = -1, bd = 7; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || trk.has(j)) return; const e = hyp(p[0] - A[i][0], p[1] - A[i][1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) trk.set(bj, i); });
     Dp.forEach((p, j) => { const d = M.D[j]; let tx = d.ox + sh, tz = L + d.oz, sp = d.recover ? 7 : M.vdef;
       if (d.row === 0) { let near = null, nd = 9; for (let i = 0; i < A.length; i++) { if (M.A[i].role === 'GK') continue; const e = Math.abs(A[i][0] - tx); if (e < nd && A[i][1] > tz - 14) { nd = e; near = A[i]; } } if (near) tx += (near[0] - tx) * .45; }
       /* balance: the far side of the back row tucks in toward the middle when the ball is wide (cover across the box) */
       if (d.row === 0 && Math.abs(b[0]) > 8 && d.ox * b[0] < 0) tx -= d.ox * .22;
       if (j === cj && tgt) { tx = b[0] + (tgt[0] - b[0]) * .4; tz = b[1] + (tgt[1] - b[1]) * .4; }
+      /* the line drops when a called runner goes (each man as he sees it), and the nearest tracks him */
+      if (d.row === 0 && h >= 0) for (const c of CL) { if (c.role !== 'run') continue; const r = seen(c, j); if (r && r[1] > L - 5 && r[1] + .5 + d.oz > tz) { tz = r[1] + .5 + d.oz; sp = Math.max(sp, M.vdef + 1); } }
+      if (tkc.has(j)) { const r = seen(tkc.get(j), j); if (r) { tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; } }
       if (trk.has(j)) { const r = A[trk.get(j)]; tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; }
       if (j === pj) { const gl = hyp(b[0], b[1]) || 1; tx = b[0] - b[0] / gl * .6; tz = b[1] - b[1] / gl * .6; sp = M.vpress; }
       /* a body, not a slide: he takes the spot as a goal (a big change waits his reaction), runs at his pace for the job, capped by his own top speed, his drive, the grip */

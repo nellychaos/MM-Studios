@@ -399,6 +399,7 @@ MECHANICS.md has a Players section. The lab covers sprint, cut, stop, shuffle an
    - Holding a through ball calls the target runner on: he starts his run, times it against the offside line (bending or holding if he would be off), and the others adjust (support angles, decoy runs dragging markers).
    - Defenders react to what attackers do, never to the aim itself: they track runs, pass men on between markers, and the line drops when a runner goes.
    - Holding the aim to call a run is a real advantage, balanced by the decision clock and the closing-down pressure.
+   - Status (2026-11-04): layers 1 to 5 in. readAim reads the receiver and a confidence; a held aim (hold of 0.3 s or more, recorded in the line so replays match) calls the runner, timed to reach the line 0.6 m onside at release; a decoy and a support man move; defenders see a called run only after their read lag (card rlag from positioning and marking, 0.25 to 0.6 s), track it and the line drops. Metrics (tools/m3check.js): onside at release 100 percent; separation 2 s in 5.5 m vs 3.7 m; lofted in behind with space, hold 42 percent vs instant 28 percent; presser 3 m away, hold 0 percent vs instant 26 percent.
    - Layers, each with tests:
      1. Aim reading: map the live aim (direction, type, power) to an intended receiver with a confidence, stable under small wobbles.
      2. Called runs: start, curve and time a run against the offside line. Test: called runs are onside at release in at least 90 percent of suitable cases, and gain separation.
