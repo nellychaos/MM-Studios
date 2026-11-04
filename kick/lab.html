@@ -4,6 +4,7 @@ button{background:#2b3d2f;color:#e8efe6;border:1px solid #4c6a52;border-radius:6
 #info{position:fixed;left:8px;bottom:8px;background:#0d160fdd;padding:8px 10px;border-radius:8px;white-space:pre-wrap;font:12px ui-monospace,monospace;z-index:2;max-width:95vw;overflow:hidden}canvas{display:block}</style></head><body>
 <div id="ui"><b>Mechanics lab</b><span id="sc"></span><label><input type="checkbox" id="wet"> wet pitch</label><label><input type="checkbox" id="slow"> slow motion</label><label><input type="checkbox" id="tilt"> 3D view</label><button id="re">Replay</button></div>
 <canvas id="c"></canvas><div id="info"></div>
+<script type="importmap">{"imports":{"three":"../golf/assets/vendor/three-0.170.0/build/three.module.min.js"}}</script>
 <script src="physics.js"></script><script src="sim.js"></script><script src="cards.js"></script><script src="moments.js"></script>
 <script>
 const PH = KickPhys, SIM = KickSim, cv = document.getElementById('c'), g = cv.getContext('2d'), info = document.getElementById('info'), DT = 1 / 120;
@@ -33,7 +34,7 @@ const f = x => x == null || !isFinite(x) ? '-' : (+x).toFixed(2), sp = A => Math
 let cur = location.hash.slice(1) || 'sprint', st = null, t = 0, trail = []; const scEl = document.getElementById('sc');
 for (const k in SC) { const b = document.createElement('button'); b.textContent = SC[k].name; b.dataset.k = k; b.onclick = () => { cur = k; location.hash = k; start(); }; scEl.appendChild(b); }
 function start() { if (!SC[cur]) cur = 'sprint'; view = Object.assign({}, SC[cur].view); st = SC[cur].setup(); t = 0; trail = []; [...scEl.children].forEach(b => b.classList.toggle('on', b.dataset.k === cur)); }
-document.getElementById('tilt').onchange = e => { cv.style.transformOrigin = '50% 60%'; cv.style.transform = e.target.checked ? 'perspective(900px) rotateX(48deg) scale(1.15)' : ''; }; document.getElementById('re').onclick = start; document.getElementById('wet').onchange = start; start();
+document.getElementById('tilt').onchange = e => { window.lab3d && window.lab3d(e.target.checked); }; document.getElementById('re').onclick = start; document.getElementById('wet').onchange = start; start();
 function step() { const S = SC[cur]; if (st.A) for (const A of st.A) PH.step(A, DT, env()); if (st.B) for (const b of st.B) if (!b.rest) SIM.step(b, [0, 0]); t += DT; S.tick(st, t);
   if (Math.round(t / DT) % 6 === 0) trail.push([...(st.A || []).map(A => A.p.slice()), ...(st.B || []).map(b => [b.p[0], S.side ? b.p[1] : b.p[2], b.p[2]])]); }
 function drawTeams() { const S = SC[cur], M = st.M, Q = KickMoments.stateAt(M, Math.min(t, 4)); st.S = Q; const rng = (a, k) => Math.max(...a.map(p => p[k])) - Math.min(...a.map(p => p[k]));
@@ -72,4 +73,36 @@ function draw() { if (SC[cur].team) { g.fillStyle = '#2c4a2a'; g.fillRect(0, 0, 
 let last = performance.now(), acc = 0; function loop(now) { const sl = document.getElementById('slow').checked ? .25 : 1; acc += Math.min(.1, (now - last) / 1000) * sl; last = now; while (acc >= DT) { if (t < 14) { if (SC[cur].team) t += DT; else step(); } acc -= DT; } draw(); requestAnimationFrame(loop); }
 window.__lab = { run(s) { while (t < s) step(); draw(); return info.textContent; }, set(k, w) { cur = k; document.getElementById('wet').checked = !!w; start(); }, shapes(seed) { cur = 'shapes'; history.replaceState(null, '', '?seed=' + seed + '#shapes'); start(); } };
 requestAnimationFrame(loop);
-</script></body></html>
+</script>
+<script type="module">
+/* a real 3D view of the lab: the same state drawn by three.js with a perspective camera; drag to orbit, wheel to zoom. Ball heights are real (st.B is x, y, z). */
+import * as THREE from 'three';
+let R = null, on = false; const cols = [0xE8622C, 0x4a5866, 0x3F8F4F, 0xf2c14e];
+function init() { const c = document.createElement('canvas'); c.id = 'c3'; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:none'; document.body.insertBefore(c, document.getElementById('ui'));
+  const r = new THREE.WebGLRenderer({ canvas: c, antialias: true }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .1, 600); sc.background = new THREE.Color(0x203a22);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x335533, 1.2)); const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(20, 40, 10); sc.add(sun);
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(68, 105), new THREE.MeshLambertMaterial({ color: 0x2c4a2a })); pitch.rotation.x = -Math.PI / 2; pitch.position.z = -52.5; sc.add(pitch); const grid = new THREE.GridHelper(400, 80, 0x7fa37a, 0x4f704c); grid.position.y = .005; sc.add(grid); /* 5 m squares, so every lab scenario reads distance */
+  const L = (pts) => { const g = new THREE.BufferGeometry().setFromPoints(pts.map(([x, z]) => new THREE.Vector3(x, .02, z))); sc.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7 }))); };
+  const box = (x0, z0, x1, z1) => L([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]); box(-34, 0, 34, -105); box(-20.16, 0, 20.16, -16.5); box(-9.16, 0, 9.16, -5.5); L([[-34, -52.5], [34, -52.5]]);
+  const goal = new THREE.Mesh(new THREE.BoxGeometry(7.32, 2.44, .1), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true })); goal.position.set(0, 1.22, .3); sc.add(goal);
+  const men = new THREE.Group(), balls = new THREE.Group(), trails = new THREE.Group(); sc.add(men, balls, trails); const orb = { yaw: .5, pitch: .6, d: 30, tgt: new THREE.Vector3(0, 0, -20) };
+  let drag = null; c.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null);
+  addEventListener('pointermove', e => { if (!drag || !on) return; orb.yaw -= (e.clientX - drag[0]) * .005; orb.pitch = Math.max(.15, Math.min(1.45, orb.pitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; });
+  c.addEventListener('wheel', e => { orb.d = Math.max(8, Math.min(160, orb.d * (1 + e.deltaY * .001))); e.preventDefault(); }, { passive: false });
+  const man = col => { const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: col }), b = new THREE.Mesh(new THREE.CapsuleGeometry(.28, 1.1, 4, 8), m); b.position.y = .83; g.add(b); return g; };
+  const ball = () => new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  const pool = (grp, n, mk) => { while (grp.children.length < n) grp.add(mk()); grp.children.forEach((o, i) => o.visible = i < n); return grp.children; };
+  function frame() { requestAnimationFrame(frame); if (!on) return; try { draw3(); } catch (e) { window.__e3 = e.message; } } function draw3() { const w = innerWidth, h = innerHeight; if (c.width !== w * devicePixelRatio) { r.setPixelRatio(devicePixelRatio); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    const P = []; let k = 0; const S = window.st || (typeof st !== 'undefined' ? st : null);
+    if (S) { (S.A || []).forEach((A, i) => P.push([A.p[0], A.p[1], cols[i % cols.length]])); if (S.S) { (S.S.A || []).forEach(p => P.push([p[0], p[1], cols[0]])); (S.S.D || []).forEach(p => P.push([p[0], p[1], cols[1]])); if (S.S.K) P.push([S.S.K[0], S.S.K[1], cols[2]]); } }
+    pool(men, P.length, () => man(0xffffff)).forEach((g, i) => { if (i >= P.length) return; g.position.set(P[i][0], 0, P[i][1]); g.children[0].material.color.setHex(P[i][2]); });
+    const B = []; if (S) { (S.B || []).forEach(b => B.push([b.p[0], b.p[1], b.p[2]])); if (S.ball && !(S.B && S.B.length)) B.push([S.ball[0], .11, S.ball[1]]); if (S.S && S.S.ball && !B.length) B.push([S.S.ball[0], .11, S.S.ball[1]]); }
+    pool(balls, B.length, ball).forEach((o, i) => { if (i < B.length) o.position.set(B[i][0], Math.max(.11, B[i][1]), B[i][2]); });
+    if (B[0]) { const tp = trails.userData.p = trails.userData.p || []; const l = tp[tp.length - 1]; if (!l || Math.hypot(l.x - B[0][0], l.y - B[0][1], l.z - B[0][2]) > .2) tp.push(new THREE.Vector3(B[0][0], Math.max(.11, B[0][1]), B[0][2])); if (l && Math.hypot(l.x - B[0][0], l.z - B[0][2]) > 8) tp.length = 0; if (tp.length > 400) tp.shift();
+      trails.clear(); if (tp.length > 1) { trails.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(tp), new THREE.LineBasicMaterial({ color: 0xf2c14e }))); trails.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(tp.map(v => new THREE.Vector3(v.x, .02, v.z))), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: .4 }))); } }
+    if (B.length || P.length) { const f = B[0] ? new THREE.Vector3(B[0][0], 0, B[0][2]) : new THREE.Vector3(P[0][0], 0, P[0][1]); orb.tgt.lerp(f, .05); }
+    cam.position.set(orb.tgt.x + Math.sin(orb.yaw) * Math.cos(orb.pitch) * orb.d, Math.sin(orb.pitch) * orb.d, orb.tgt.z + Math.cos(orb.yaw) * Math.cos(orb.pitch) * orb.d); cam.lookAt(orb.tgt); r.render(sc, cam); }
+  frame(); return c; }
+window.lab3d = v => { on = v; R = R || init(); R.style.display = v ? '' : 'none'; document.getElementById('c').style.visibility = v ? 'hidden' : ''; };
+</script>
+</body></html>
