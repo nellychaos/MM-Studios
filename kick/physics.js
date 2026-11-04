@@ -38,7 +38,7 @@
         if (sp > 1) { const sn = Math.abs(-ex * v[1] + ez * v[0]) / sp, cs = (ex * v[0] + ez * v[1]) / sp; if (cs < .98) { const r = sn > .02 ? dist / (2 * sn) : dist, vt = sq(C * grip * (1 - LAT * .5) * r); if (vt < want) want = vt > 1.5 ? vt : 1.5; } }
         dvx = ex * want - v[0]; dvz = ez * want - v[1]; } }
     // the body turns toward where he wants to run (or toward what he is watching when he is shuffling close to his spot), faster when slow
-    { let hx = A.h[0], hz = A.h[1], tx = ex, tz = ez; if (A.look && (dist < 5 || sp < 3)) { const lx = A.look[0] - A.p[0], lz = A.look[1] - A.p[1], ll = hyp(lx, lz); if (ll > .2) { tx = lx / ll; tz = lz / ll; } }
+    { let hx = A.h[0], hz = A.h[1], tx = ex, tz = ez; if (A.look && (A.face || dist < 5 || sp < 3)) { const lx = A.look[0] - A.p[0], lz = A.look[1] - A.p[1], ll = hyp(lx, lz); if (ll > .2) { tx = lx / ll; tz = lz / ll; } }
       if (tx || tz) { const w = TURN[0] - (TURN[0] - TURN[1]) * clamp(sp / P.vmax, 0, 1), st = w * dt, cr = hx * tz - hz * tx, dot = hx * tx + hz * tz;
         // turn by at most st this step: a rotation by a fixed small angle (short series, exact arithmetic), or straight onto the target when it is closer
         const c = 1 - st * st / 2 + st * st * st * st / 24, sn = st - st * st * st / 6 + st * st * st * st * st / 120;

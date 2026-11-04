@@ -1,0 +1,10 @@
+// Lab screenshots: every scenario at a set time, dry and wet, desktop and phone. node --experimental-websocket kick/tools/lab-shots.mjs [outdir]
+import { serve, launch } from '../../tools/mechanics/cdp.mjs';
+import fs from 'fs';
+const out = process.argv[2] || '/tmp/lab', srv = await serve(decodeURIComponent(new URL('../..', import.meta.url).pathname)), { page, close } = await launch(), sleep = ms => new Promise(r => setTimeout(r, ms));
+fs.mkdirSync(out, { recursive: true });
+const plan = [['sprint', 0, 4.4], ['cut', 0, 3.6], ['cut', 1, 3.6], ['stop', 0, 6], ['shuffle', 0, 2.5], ['race', 0, 5], ['pass', 0, 12], ['pass', 1, 12], ['bounce', 0, 5], ['freekick', 0, 1.6]];
+for (const [w, h, tag] of [[1280, 800, 'desk'], [390, 844, 'phone']]) { await page.size(w, h); await page.goto(srv.url + '/kick/lab.html'); await sleep(600);
+  for (const [k, wet, t] of (tag === 'phone' ? plan.slice(0, 3) : plan)) { await page.eval(`__lab.set('${k}', ${wet})`); const txt = await page.eval(`__lab.run(${t})`); await page.eval(`document.getElementById('slow').checked=true`); await sleep(60);
+    const f = `${out}/lab-${tag}-${k}${wet ? '-wet' : ''}.png`; await page.shot(f); console.log(f, JSON.stringify(txt.split('\n')[1])); } }
+await close(); srv.close && srv.close(); process.exit(0);

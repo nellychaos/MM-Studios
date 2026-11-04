@@ -23,3 +23,7 @@ The adapter needs freeze frames mapped to the pitch frame (attack toward z=0, go
 - Lines may be aimed: { t, aim: { dx, dz, curve, type } } with type one of auto, ground, through, driven, lofted, chip. Drawn lines ({ t, pts, ms }) still replay.
 - New outcomes: throw, goalkick (dead ball, ends the move), loose (a mate wins a loose ball, play goes on), lost (a defender wins it).
 - No touch is closed down inside its first 1.8 s.
+
+## Mechanics foundation (physics.js)
+- The replay now needs physics.js, loaded before sim.js. Defenders are stepped as bodies at 1/20 s in stateAt and at 1/120 s in fly. Runs accelerate on the force velocity curve. A moment carries AP/DP player profiles and a wet flag, all hashed from the seed, so no moment's shape changed.
+- The evaluator was recalibrated on the new mechanics (calib.js --write). See MECHANICS.md for the numbers.

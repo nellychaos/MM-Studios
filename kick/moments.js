@@ -129,7 +129,7 @@
   // ---- value: a goal's chance from a spot, and the threat of having the ball there ----
   // ---- the chance models. Each option kind has a logistic model over plain features (no log, so it replays bit for bit).
   // The weights are fitted by kick/calib.js against the sim's own outcomes (and later against real event data in the same schema).
-  /*CAL*/const CAL = {"ground":[0.3889,-2.0858,5.4865,-0.5613,-0.0975,-0.1663],"air":[7.985,2.2062,-2.4332,-1.464,-1.6903,-4.9356],"carry":[-3.9129,1.3045,1.4569,1.734],"shot":[-10.3711,-5.611,9.9201,4.8533,-3.077]};/*CAL*/
+  /*CAL*/const CAL = {"ground":[-0.9464,2.8544,0.4103,-0.1214,-0.1671,0.3795],"air":[7.3042,2.3046,-2.241,-1.6397,-1.745,-3.6687],"carry":[-2.5099,4.986,1.3913,-0.3392],"shot":[0.3962,-5.3747,1.3237,2.4186,-51.0441]};/*CAL*/
   const sig = z => 1 / (1 + mexp(-z)), dot = (w, f) => { let z = 0; for (let i = 0; i < w.length; i++) z += w[i] * f[i]; return z; };
   const FEAT = {
     pass: (raw, d, pres, bs) => [1, raw, raw * raw, d / 20, pres, bs],
