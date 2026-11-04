@@ -132,7 +132,7 @@ function lod() { if (!ST.S) return; const b = ST.S.ball; for (const [k, arr, pts
   const order = pts.map((p, i) => [p ? Math.hypot(p[0] - b[0], p[1] - b[1]) : 1e9, i]).sort((a, c) => a[0] - c[0]).slice(0, pool.length).map(x => x[1]);
   const keep = new Set(order), free = pool.filter(F => !F.owner || !keep.has(arr.indexOf(F.owner))); for (const i of order) if (!arr[i].full) give(arr[i], free.shift()); } }
 // ---- where everyone is at moment time T (the moment's own model, the same one the rules and the evaluator read) ----
-function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T, ev); ST.S = S; const b = ballOver || [S.ball[0], .11, S.ball[1]];
+function pose(T, dt, ballOver) { const M = ST.M, ev = (D.on && ST.evP) || ST.ev, S = G.stateAt(M, T, ev); ST.S = S; const b = ballOver || [S.ball[0], .11, S.ball[1]];
   if (loaded) { ST.att.forEach((P, i) => { if (i >= S.A.length) P.root.visible = false; }); S.A.forEach((p, i) => { const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? p[0] : b[0], tz = i === S.h ? 0 : b[2]; move(P, p[0], p[1], i === S.h && !ballOver ? p[0] : tx, i === S.h && !ballOver ? p[1] + 5 : tz, dt); });
     ST.def.forEach((P, i) => { const p = S.D[i], hd = S.Dh && S.Dh[i]; P.root.visible = !!p; if (p) move(P, p[0], p[1], hd ? p[0] + hd[0] * 5 : b[0], hd ? p[1] + hd[1] * 5 : b[2], dt); });
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
@@ -219,12 +219,12 @@ function preview() { carryMarks(null); for (const m of prevG.children) if (m !==
   document.querySelectorAll('#types button').forEach(x => x.classList.toggle('auto', x.dataset.t === kk)); }
 const tapOk = e => !e.target.closest || !e.target.closest('#goPlay,button,.card,#review,#types,#peek');
 addEventListener('pointerdown', e => { if (ST.phase !== 'live' || document.querySelector('.card.on') || D.on || !tapOk(e)) return; const p = onPitch(e); if (!p) return; peek(false);
-  ST.aimAt = 0; ST.phase = 'draw'; CAM.to = { pos: cam.position.clone(), tgt: CAM.look.clone() }; /* the view holds still while he aims, so the pull reads true on the grass */ D.on = true; D.id = e.pointerId; D.pts = [p]; D.sx = [[e.clientX, e.clientY]]; D.t0 = e.timeStamp; tip('');
+  ST.aimAt = 0; ST.phase = 'draw'; CAM.to = { pos: cam.position.clone(), tgt: CAM.look.clone() }; /* the view holds still while he aims, so the pull reads true on the grass */ D.on = true; ST.aim0 = ST.clock; ST.evP = null; ST.pvAt = -9; D.id = e.pointerId; D.pts = [p]; D.sx = [[e.clientX, e.clientY]]; D.t0 = e.timeStamp; tip('');
   const k = $('knob'); k.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; k.classList.add('on'); e.preventDefault(); }, { passive: false });
 addEventListener('pointermove', e => { if (!D.on || e.pointerId !== D.id) return; const p = onPitch(e); if (!p) return; D.pts.push(p); D.sx.push([e.clientX, e.clientY]); if (D.pts.length > 200) { D.pts.splice(1, 1); D.sx.splice(1, 1); }
   $('knob').style.transform = `translate(${e.clientX}px,${e.clientY}px)`; preview(); }, { passive: true });
 const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; $('knob').classList.remove('on'); if (e.type === 'pointerup') D.sx.push([e.clientX, e.clientY]); const A = e.type === 'pointerup' ? aimNow() : null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null);
-  if (A) submit({ aim: A, t: Math.round(ST.clock * 10) / 10 }); else { ST.phase = 'live'; } };
+  if (A) submit({ aim: A, t: Math.round(ST.clock * 10) / 10, hold: Math.max(0, Math.round((ST.clock - (ST.aim0 || ST.clock)) * 10) / 10) }); else { ST.phase = 'live'; } };
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up);
 addEventListener('blur', () => { if (D.on) { D.on = false; $('knob').classList.remove('on'); prevG.clear(); carryMarks(null); ST.phase = 'live'; } });
 document.querySelectorAll('#types button').forEach(b => b.addEventListener('click', () => { AIMT.type = b.dataset.t; document.querySelectorAll('#types button').forEach(x => x.classList.toggle('on', x === b)); }));
@@ -340,7 +340,7 @@ const AIMW = 2.4, RAMP = .6, AIMRATE = .35;
 function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && !aiming) || ST.mode === 'big' && !ST.peek) { if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
   let rate; if (aiming) { ST.aimAt += dt; rate = ST.aimAt < AIMW ? AIMRATE : ST.aimAt < AIMW + RAMP ? AIMRATE + (1 - AIMRATE) * (ST.aimAt - AIMW) / RAMP : 1; }
   else { ST.scan += dt; rate = 1; camLive(dt); } /* full speed unless he is aiming */
-  dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; const T = ST.T0 + ST.clock;
+  dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; const T = ST.T0 + ST.clock; if (aiming && ST.clock - (ST.aim0 || 0) >= .3 && ST.clock - (ST.pvAt || -9) >= .1) { ST.pvAt = ST.clock; const A = aimNow(), pv = ST.ev.slice(); if (A) RU.calls(ST.M, pv, ST.res.h, T + .3, SIM.aimOf(A), T + .3 - (ST.T0 + (ST.aim0 || 0))); ST.evP = pv; } /* M3: while he holds the aim his mates read it and the runner goes */
   if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { if (D.on) { D.on = false; $('knob').classList.remove('on'); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); }
     ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; }
   pose(T, dt); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } }

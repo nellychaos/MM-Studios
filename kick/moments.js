@@ -118,11 +118,24 @@
   function runVel(M, i, T) { const r = M.A[i].run, u = T - r.d0; if (u <= 0) return [0, 0]; if (u >= r.dur) { const ve = runVel(M, i, r.d0 + r.dur - 1e-6), k = PH.mexp(-(u - r.dur) / .13); return [ve[0] * k, ve[1] * k]; } const { V, tau } = runK(M, i); if (V <= 0) return [0, 0]; const f = 1 - PH.mexp(-u / tau);
     const s = u - tau * (1 - PH.mexp(-u / tau)), S = r.dur - tau * (1 - PH.mexp(-r.dur / tau)), q = S > 0 ? s / S : 1, bd = runB(M, i, V, S), dh = S > 0 ? bd * V * 4 * (1 - 2 * q) * f : 0;
     return [r.vx * f - r.vz / V * dh, r.vz * f + r.vx / V * dh]; }
+  /* ---- M3 perception: mates read the pass being aimed; holding a through ball calls the runner on, timed against the offside line ---- */
+  function readAim(M, S, B, AL, h) { const L = hyp(AL.dx, AL.dz) || 1, ux = AL.dx / L, uz = AL.dz / L; let bi = -1, bs = -1e9, s2 = -1e9;
+    S.A.forEach((p, i) => { if (i === h || M.A[i].role === 'GK') return; const rx = p[0] - B[0], rz = p[1] - B[1], al = rx * ux + rz * uz, lat = Math.abs(rx * uz - rz * ux); if (al < 1) return;
+      const sc = -lat / (2.5 + .2 * al) - .04 * Math.max(0, al - L - 6) - .02 * Math.max(0, L - al - 14); if (sc > bs) { s2 = bs; bs = sc; bi = i; } else if (sc > s2) s2 = sc; });
+    return bi < 0 ? { i: -1, conf: 0 } : { i: bi, conf: cm(clamp((bs - s2) / .8, 0, 1) * clamp(1.6 + bs, 0, 1)) }; }
+  const lineOf = S => S.D.map(d => d[1]).concat([S.K[1]]).sort((a, b) => b - a)[1];
+  function callAt(ev, i, T) { let c = null; for (const x of ev) if (x.kind === 'call' && x.c === i && x.t <= T + 1e-9) c = x; return c; }
+  /* a called run: after his read (rc) he goes to g, timed so he reaches it as the ball is played (tr), easing in so he is at speed on the line, then on to q */
+  function callPos(c, T) { const u = T - c.t - c.rc; if (u <= 0) return c.from.slice(); const d1 = hyp(c.g[0] - c.from[0], c.g[1] - c.from[1]), t1 = Math.max(c.tr - c.t - c.rc, d1 / c.V, .05);
+    if (u < t1) { const k = d1 > .1 ? clamp(c.V * t1 / d1, 1, 2) : 1, f = Math.pow(u / t1, k); return [c.from[0] + (c.g[0] - c.from[0]) * f, c.from[1] + (c.g[1] - c.from[1]) * f]; }
+    const d2 = hyp(c.q[0] - c.g[0], c.q[1] - c.g[1]), w = d2 > .01 ? Math.min(1, (u - t1) * c.V / d2) : 1; return [c.g[0] + (c.q[0] - c.g[0]) * w, c.g[1] + (c.q[1] - c.g[1]) * w]; }
+  function runAt(M, ev, i, T) { const c = ev && callAt(ev, i, T); return c ? callPos(c, T) : runPos(M, i, T); }
+  function velAt(M, ev, i, T) { const c = ev && callAt(ev, i, T); if (!c) return runVel(M, i, T); const a = callPos(c, T), b = callPos(c, T + .05); return [(b[0] - a[0]) / .05, (b[1] - a[1]) / .05]; }
   function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
     for (const x of ev) if (x.kind === 'flight' && x.recv === i && x.rt && x.rt.length > 1 && x.t <= T + 1e-9 && (!e || x.t > e.t) && T < x.t1 + 1e-9) {
       const u = (T - x.t) / 0.05, k = Math.max(0, Math.min(Math.floor(u), x.rt.length - 2)), f = Math.max(0, Math.min(u - k, 1)), a = x.rt[k], b = x.rt[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
-    if (!e) return runPos(M, i, T); if (e.kind === 'carry') { if (e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), w = PH.carryPt(e.dr, q.s); return [e.from[0] + w[0], e.from[1] + w[1]]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; } return e.at.slice(); }
-  function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9) e = x; return e; }
+    if (!e) return runAt(M, ev, i, T); if (e.kind === 'carry') { if (e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), w = PH.carryPt(e.dr, q.s); return [e.from[0] + w[0], e.from[1] + w[1]]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; } return e.at.slice(); }
+  function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9 && x.kind !== 'call') e = x; return e; }
   function ballAt(M, ev, T) { const e = evAt(ev, T); if (e.kind === 'hold') return e.at.slice(); if (e.kind === 'carry' && e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), s = q.s + q.ahead < e.dr.d + .3 ? q.s + q.ahead : e.dr.d + .3; const w = PH.carryPt(e.dr, s); return [e.from[0] + w[0], e.from[1] + w[1]]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
   const holderAt = (ev, T) => { const e = evAt(ev, T); return e.kind === 'flight' ? -1 : e.i; };
   function stepDefs(M, ev, Dp, s, dt) { const b = ballAt(M, ev, s), h = holderAt(ev, s), A = M.A.map((a, i) => posAt(M, ev, i, s)), sh = clamp(b[0] * M.shiftK, -12, 12);
@@ -148,7 +161,7 @@
       const Ag = p.A; PH.setGoal(Ag, [tx, tz], { speed: sp, look: b }); const n = dt > .051 ? Math.round(dt / .05) : 1; for (let k = 0; k < n; k++) PH.step(Ag, dt / n, M.wet ? PH.SURF.wet : PH.SURF.dry); p[0] = Ag.p[0]; p[1] = Ag.p[1]; }); }
   function stateAt(M, T, ev) { ev = ev || start(M); const D = M.D.map((d, j) => { const p = [d.x, d.z]; p.A = PH.agent(d.x, d.z, (M.DP && M.DP[j]) || PH.AVG, { h: [0, -1] }); p.A.goal = [d.x, d.z]; return p; }), n = Math.floor(T * 10 + 1e-6);
     for (let k = 0; k < n; k++) stepDefs(M, ev, D, k / 10, .1); const rem = T - n / 10; if (rem > 1e-6) stepDefs(M, ev, D, n / 10, rem);
-    const b = ballAt(M, ev, T); const Dv = D.map(p => [cm(p.A.v[0]), cm(p.A.v[1])]), Dh = D.map(p => p.A.h.map(cm)), Av = M.A.map((a, i) => ev.some(e => e.i === i && e.t <= T + 1e-9) ? [0, 0] : runVel(M, i, T));
+    const b = ballAt(M, ev, T); const Dv = D.map(p => [cm(p.A.v[0]), cm(p.A.v[1])]), Dh = D.map(p => p.A.h.map(cm)), Av = M.A.map((a, i) => ev.some(e => e.i === i && e.t <= T + 1e-9) ? [0, 0] : velAt(M, ev, i, T));
     D.forEach(p => { p[0] = cm(p[0]); p[1] = cm(p[1]); delete p.A; }); return { T, A: M.A.map((a, i) => posAt(M, ev, i, T)), D, Dv, Dh, Av, K: keeperAt(b), ball: b, h: holderAt(ev, T) }; }
   // ---- the laws: offside at the moment of the pass ----
   function offside(S, j, B) { const p = S.A[j], zs = S.D.map(d => d[1]).concat([S.K[1]]).sort((a, b) => b - a), second = zs[1];
@@ -234,6 +247,6 @@
     if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
     return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
-  const API = { valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  const API = { valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, runAt, velAt, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

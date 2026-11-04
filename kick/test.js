@@ -230,4 +230,15 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const lo = C.make(4, 2, 'ST', .1).ovr, hi = C.make(4, 2, 'ST', .9).ovr; ok(hi > lo + 10, 'team tier lifts ratings ' + lo + ' ' + hi);
   ok(J(C.make(11, 3, 'LW', .5)) === J(C.make(11, 3, 'LW', .5)), 'cards are deterministic'); }
 { /* M1.5 snap test: model positions sampled at 20 Hz over bot chains (tools/snaps.js); baseline before M1.5 was 204 m/s, 4088 m/s2, rate .0996 */ const Q = require('./tools/snaps.js').snaps(60); ok(Q.pos < 11, 'no player teleports, max implied speed ' + Q.pos.toFixed(1) + ' m/s under 11'); ok(Q.acc < 400, 'max implied accel ' + Q.acc.toFixed(0) + ' under 400'); ok(Q.rate < .05, 'snap rate ' + Q.rate.toFixed(3) + ' under .05'); }
+{ /* M3 layer 1: reading the aim. An aim at a mate reads him; small wobbles keep the read */ let n = 0, hit = 0, conf = 0, keep = 0;
+  for (let s = 1; s <= 80; s++) { const M = G.make(s), h = M.carrier, S = G.stateAt(M, 0), B = S.A[h]; S.A.forEach((p, i) => { if (i === h || M.A[i].role === 'GK' || p[1] < B[1] + 4) return; const AL = { dx: p[0] - B[0], dz: p[1] - B[1] }, r = G.readAim(M, S, B, AL, h); n++; if (r.i === i) hit++;
+    if (r.conf >= .5) { conf++; let same = true; for (const a of [-.035, .035]) { const c = Math.cos(a), sn = Math.sin(a); if (G.readAim(M, S, B, { dx: AL.dx * c - AL.dz * sn, dz: AL.dx * sn + AL.dz * c }, h).i !== r.i) same = false; } if (same) keep++; } }); }
+  ok(hit / n > .8, 'an aim at a mate reads him ' + hit + '/' + n); ok(keep / conf > .95, 'a confident read holds under a 2 degree wobble ' + keep + '/' + conf); }
+{ /* M3 layer 2: a held through ball calls the runner on, timed against the offside line, and he gains separation */ const { cases } = require('./tools/m3check.js'); let n = 0, on = 0, gain = 0, sH = 0, sN = 0, inst = 0;
+  for (const c of cases(150)) { const r = RU.play(c.M, [{ aim: c.aim, t: 1.2, hold: 1 }]), d = r.dec[0]; if (!d.read || d.read.call < 0) continue; n++; if (d.out !== 'offside') on++;
+    const ev0 = G.start(c.M), sep = ev => { const S = G.stateAt(c.M, 2, ev), p = S.A[d.read.call]; return Math.min(...S.D.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))); }, a = sep(r.ev), b = sep(ev0); sH += a; sN += b; if (a > b) gain++;
+    if (RU.play(c.M, [{ aim: c.aim, t: 1.2, hold: 0 }]).ev.some(e => e.kind === 'call')) inst++; }
+  ok(n >= 40, 'held through balls call a runner ' + n); ok(on / n >= .9, 'called runs are onside at release ' + on + '/' + n); ok(sH > sN + 1 && gain / n > .6, 'called runs gain separation ' + (sH / n).toFixed(2) + ' vs ' + (sN / n).toFixed(2));
+  ok(inst === 0, 'an unheld pass calls nobody');
+  const c0 = cases(30)[0], A1 = RU.play(c0.M, [{ aim: c0.aim, t: 1.2, hold: 1 }]), A2 = RU.play(c0.M, [{ aim: c0.aim, t: 1.2, hold: 1 }]); ok(J(A1.dec) === J(A2.dec), 'called runs replay bit for bit'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
