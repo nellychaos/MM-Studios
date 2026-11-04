@@ -131,6 +131,7 @@ function pose(T, dt, ballOver) { const M = ST.M, ev = ST.ev, S = G.stateAt(M, T,
 function frameCam(snap, ex, eo = {}) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 10 : 12)) && p[1] > b[1] - 6;
   const dd = p => Math.hypot(p[0] - b[0], p[1] - b[1]), kn = (arr, k) => arr.filter(p => p && dd(p) > .5 && dd(p) < (CT.far || 30) && p[1] > b[1] - 6).sort((p, q) => dd(p) - dd(q)).slice(0, k);
   /* frame the ball, its nearest options and markers, and any run within the near radius; pull back only when those demand it (a long switch) */
+  if (eo.over) return overCam(snap);
   const aw = eo.wide ? [...kn(S.A, tall ? 6 : 9).filter(p => dd(p) < (tall ? 26 : 34)), ...kn(S.D, tall ? 3 : 4).filter(p => dd(p) < 16)] : null;
   const pts = aw ? [b, ...aw] : ex ? [b, ...ex] : [b, ...kn(S.A, CT.ka || (tall ? 2 : 3)), ...kn(S.D, CT.kd || 1), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (!ex && b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
   const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), aw ? .2 : ex ? .35 : CT.lb || (tall ? .6 : .3));
@@ -141,14 +142,19 @@ function frameCam(snap, ex, eo = {}) { const S = ST.S, b = S.ball, tall = innerH
   if (!snap && CAM.to && pos.distanceTo(CAM.to.pos) < .4 && c.distanceTo(CAM.to.tgt) < .4) { lod(); return; } /* hysteresis: no jitter from tiny reframes */
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); }
   lod(); sun.position.set(c.x - 30, 45, c.z - 20); sun.target.position.copy(c); plantGrass(b[0], b[1] + 8); }
+/* the tactical view at Play on: high and nearly overhead, framing both teams' whole shape, so he reads positions before the action view */
+function overCam(snap) { const S = ST.S, P = [...S.A, ...S.D, S.K, S.ball].filter(Boolean), V = P.map(p => new THREE.Vector3(p[0], 0, p[1])), c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length);
+  const tall = innerHeight > innerWidth, ang = tall ? 1.2 : 1.1, dir = new THREE.Vector3(0, Math.sin(ang), -Math.cos(ang)), probe = cam.clone(), pos = new THREE.Vector3(); let d = 20;
+  for (; d < 160; d += 2) { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < .9 && Math.abs(v.y) < .85; })) break; }
+  CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); } lod(); }
 // ---- a moment ----
 const $h = (id, t) => ($(id).textContent = t), cards = () => document.querySelectorAll('.card'), hideCards = () => { for (const c of cards()) c.classList.remove('on'); };
 function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 0; ST.scan = 0;
-  clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(true, null, { wide: true });
+  clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(true, null, { over: true });
   $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}, ${ST.dayI + 1} of 3` : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', `${M.stateTxt}. ${M.attF} against ${M.defF}`);
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
   $('pressW').style.display = proOn() ? 'none' : ''; tip('Pull back to aim, bend the pull to curl it.'); }
-function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = 0; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); frameCam(false, null, { wide: true }); tip(''); }
+function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = 0; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); followT = 0; frameCam(false, null, { over: true }); tip(''); }
 const tip = t => { $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
 // ---- drawing ----
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
@@ -304,7 +310,7 @@ $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navi
 // ---- the live clock: the world runs until he touches the ball; if he waits too long a man gets to him ----
 /* the opening scan: the camera pulls out over the carrier, his mates and the threats while the clock runs slow, then it settles on the action at full speed */
 const SCAN = 1.3; let followT = 0;
-function camLive(dt) { followT -= dt; if (followT > 0) return; followT = .3; if (ST.peek || ST.scan < SCAN) frameCam(false, null, { wide: true }); else frameCam(false); }
+function camLive(dt) { followT -= dt; if (followT > 0) return; followT = .3; if (ST.peek) frameCam(false, null, { wide: true }); else if (ST.scan < SCAN) frameCam(false, null, { over: true }); else frameCam(false); }
 /* the clock: slow while he takes it in (the scan), slow again for a decision window once he starts to pull (AIMW s), then back to full speed while he holds;
    the replay only needs the moment he let go, so the rate is a feel and the record stays deterministic */
 const AIMW = 2.4, RAMP = .6, AIMRATE = .35;
@@ -340,7 +346,9 @@ window.__kick = { POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });
 const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoop(now => { const dt = Math.min(.05, (now - last) / 1000); last = now; WIND.t += dt;
   if (WIND.u) { WIND.u.value = WIND.t; const w = WIND.vec || [0, 0]; WIND.w.value.set(w[0] * .15, w[1] * .15); } mistMat.uniforms.uT.value = WIND.t;
-  if (CAM.to) { const ke = 1 - Math.exp(-Math.min(dt, .1) * 5); cam.position.lerp(CAM.to.pos, ke); CAM.look.lerp(CAM.to.tgt, ke); if (cam.position.distanceTo(CAM.to.pos) < .03 && CAM.look.distanceTo(CAM.to.tgt) < .03) { cam.position.copy(CAM.to.pos); CAM.look.copy(CAM.to.tgt); } cam.lookAt(CAM.look); }
+  if (CAM.to) { /* critically damped spring (omega 4.5): eases in and out, no overshoot, no cut */ const w = 4.5, h = Math.min(dt, .05); CAM.vp = CAM.vp || new THREE.Vector3(); CAM.vl = CAM.vl || new THREE.Vector3();
+    for (const [x, v, g] of [[cam.position, CAM.vp, CAM.to.pos], [CAM.look, CAM.vl, CAM.to.tgt]]) { const ex = x.x - g.x, ey = x.y - g.y, ez = x.z - g.z, e = Math.exp(-w * h);
+      const tx = (v.x + w * ex) * h, ty = (v.y + w * ey) * h, tz = (v.z + w * ez) * h; v.set((v.x - w * tx) * e, (v.y - w * ty) * e, (v.z - w * tz) * e); x.set(g.x + (ex + tx) * e, g.y + (ey + ty) * e, g.z + (ez + tz) * e); } if (cam.position.distanceTo(CAM.to.pos) < .03 && CAM.look.distanceTo(CAM.to.tgt) < .03) { cam.position.copy(CAM.to.pos); CAM.look.copy(CAM.to.tgt); CAM.vp.set(0, 0, 0); CAM.vl.set(0, 0, 0); } cam.lookAt(CAM.look); }
   CAM.still = !CAM.to || (cam.position.equals(CAM.to.pos) && CAM.look.equals(CAM.to.tgt));
   live(dt); for (const p of [ST.keeper, ...ST.att, ...ST.def]) if (p) p.mx.update(dt); tick(now, dt);
   ring.visible = ST.phase === 'live' || ST.phase === 'draw'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
