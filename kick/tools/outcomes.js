@@ -8,7 +8,7 @@ function humanShots(M, lines, k, reps, R, H) { const pre = lines.slice(0, k), r0
 /* the bot's passes struck again with a human's spread (the calibration's 1.2 m and 12 percent pace), by length */
 function humanPass(M, lines, k, reps, R, HP, key) { const pre = lines.slice(0, k);
   for (let n = 0; n < reps; n++) { const l = JSON.parse(JSON.stringify(lines[k])), last = l.pts.length - 1, jx = (R() + R() - 1) * 1.2, jz = (R() + R() - 1) * 1.2; l.pts = l.pts.map((p, i) => [G.cm(p[0] + jx * i / last), G.cm(p[1] + jz * i / last)]); l.ms = Math.round(l.ms * (.88 + R() * .24));
-    const d = RU.play(M, pre.concat([l])).dec[k]; if (!d || d.out === 'time' || d.out === 'closed' || d.out === 'offside') continue; HP[key][1]++; if (d.out === 'pass') HP[key][0]++; } }
+    const d = RU.play(M, pre.concat([l])).dec[k]; if (!d || d.out === 'time' || d.out === 'closed' || d.out === 'offside') continue; HP[key][1]++; if (d.out === 'pass') HP[key][0]++; else if (global.OUTS) global.OUTS[key + ':' + d.out] = (global.OUTS[key + ':' + d.out] || 0) + 1; } }
 function outcomes(n = 2000, s0 = 1, reps = 10) { const HP = { short: [0, 0], mid: [0, 0], long: [0, 0] }, H = { shots: 0, goal: 0, saved: 0, off: 0, blocked: 0 }, R = G.rng(4242); const P = { short: [0, 0], mid: [0, 0], long: [0, 0] }, S = { shots: 0, goal: 0, saved: 0, off: 0, blocked: 0 }, ends = {};
   for (let s = s0; s < s0 + n; s++) { const M = G.make(s, .5), { lines, r } = RU.bot(M); ends[r.end] = (ends[r.end] || 0) + 1;
     r.dec.forEach((d, k) => { const l = lines[k]; if (!l || !d.chosen) return; const a = l.pts[0], b = l.pts[l.pts.length - 1], len = hyp(b[0] - a[0], b[1] - a[1]);

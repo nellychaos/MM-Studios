@@ -20,6 +20,10 @@
       defs: S.D.map(d => [cm(d[0]), cm(d[1])]), dv: S.Dv, dp: M.DP, ap: M.AP, kp: M.KP, wet: !!M.wet, keeper: { x: S.K[0], z: S.K[1] }, wind: M.wind, passer: h, chase: !!o.pro, mateAt: (j, t) => held.has(j) ? S.A[j] : G.runPos(M, j, ts + t) }; }
   const weight = (pace, high) => (high ? (pace <= 18 ? 1 : .5) : 1 - clamp((Math.abs(pace - 8) - 3) / 7, 0, 1));
   // play a moment from a log of lines; returns every decision and how the move ended ('open' when it waits for the next line)
+  /* how the carry starts against his run: the turn (0 straight on, 1 a full about turn, scaled by his speed) and whether it goes to his weak side */
+  function carryHow(M, ev, h, ts, B, Ep) { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, v = hyp(vx, vz), ex = Ep[0] - B[0], ez = Ep[1] - B[1], e = hyp(ex, ez) || 1;
+    const fx = v > .5 ? vx / v : 0, fz = v > .5 ? vz / v : 1, c = (fx * ex + fz * ez) / e, side = fx * ez - fz * ex, foot = (M.AP && M.AP[h] && M.AP[h].foot) || 'R';
+    return { turn: cm((1 - c) / 2 * Math.min(1, .35 + v / 6)), weak: (1 - c) > .3 && (foot === 'R' ? side > 0 : side < 0) }; }
   function play(M, lines, o = {}) {
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
     for (let k = 0; k < MAXDEC && !end; k++) { const line = lines[k]; if (!line) break;
@@ -33,9 +37,9 @@
       else { const dx = B[0] - line.pts[0][0], dz = B[1] - line.pts[0][1]; L = SIM.clean({ pts: line.pts.map(p => [p[0] + dx, p[1] + dz]), ms: line.ms }); L.pts[0] = [cm(B[0]), cm(B[1])]; }
       const ev0 = ev.slice(), h0 = h, Ep = L.pts[L.pts.length - 1], chord = hyp(Ep[0] - B[0], Ep[1] - B[1]); let chosen = null, exe = 0, out;
       const valueOf = id => { const x = E.list.find(q => q.id === id); return x ? x.value : 0; };
-      if (chord <= 6.5 && Ep[1] <= -0.5) { /* a dribble: touches from speed and pressure (KickPhys.dribblePlan); the man on the ball can be tackled, and between touches the loose ball can be nicked by anyone who reaches its next spot first */
+      if ((AL && AL.type === 'carry' ? chord <= 14 : chord <= 6.5) && Ep[1] <= -0.5) { /* a dribble: touches from speed and pressure (KickPhys.dribblePlan); the man on the ball can be tackled, and between touches the loose ball can be nicked by anyone who reaches its next spot first */
         const PH = G.PH, S0 = G.stateAt(M, ts, ev); let dn = 9; for (const d of S0.D) dn = Math.min(dn, hyp(d[0] - B[0], d[1] - B[1]));
-        const dr = PH.dribblePlan(B, Ep, (M.AP && M.AP[h]) || PH.AVG, dn < 4 ? (4 - dn) / 4 : 0, !!M.wet), dur = cm(Math.max(.3, dr.T)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to, dr }; ev.push(cev);
+        const dr = PH.dribblePlan(B, Ep, (M.AP && M.AP[h]) || PH.AVG, dn < 4 ? (4 - dn) / 4 : 0, !!M.wet, carryHow(M, ev, h, ts, B, Ep)), dur = cm(Math.max(.3, dr.T)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to, dr }; ev.push(cev);
         let lost = false; for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; St.D.forEach((d, j) => { if (hyp(d[0] - b[0], d[1] - b[1]) < ((M.DP && M.DP[j] && M.DP[j].tackle) || .75) + .15) lost = true; }); }
         for (let k = 0; k < dr.touches.length && !lost; k++) { const t0 = dr.touches[k], t1 = k + 1 < dr.touches.length ? dr.touches[k + 1] : dr.T, St = G.stateAt(M, ts + t0, ev), q = G.ballAt(M, ev, ts + (t0 + t1) / 2);
           St.D.forEach((d, j) => { if (!lost && PH.reachTime((M.DP && M.DP[j]) || PH.AVG, d, St.Dv[j], q, .7, M.wet ? PH.SURF.wet : PH.SURF.dry) < (t1 - t0) / 2 && hyp(d[0] - q[0], d[1] - q[1]) < hyp(St.A[h][0] - q[0], St.A[h][1] - q[1])) lost = true; }); }

@@ -38,7 +38,7 @@
       out.push(q); if (out.length >= MAXPTS) break; }
     return { pts: out, len, ms: clamp(Math.round(+(line && line.ms) || 600), 80, 4000), aim: aimOf(line && line.aim) }; }
   // the aimed ball (the pull back control): a vector from the ball, a curve from -1 (curls left to right... the sign of the bend) to 1, and a type
-  const TYPES = ['auto', 'ground', 'through', 'driven', 'lofted', 'chip'];
+  const TYPES = ['auto', 'ground', 'through', 'driven', 'lofted', 'chip', 'carry'];
   function aimOf(A) { if (!A || typeof A !== 'object') return null; let dx = +A.dx || 0, dz = +A.dz || 0; const L = Math.sqrt(dx * dx + dz * dz), cap = MAXLEN - 0.1;
     if (L > cap) { dx *= cap / L; dz *= cap / L; } return { dx: cm(dx), dz: cm(dz), curve: cm(clamp(+A.curve || 0, -1, 1)), type: TYPES.includes(A.type) ? A.type : 'auto' }; }
   // ---- the ball in flight with no one in the way: used by strike() to fit the strike, and by fly() step by step ----
