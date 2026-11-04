@@ -109,7 +109,7 @@
     return { tech: id, name: tech.name, yaw: best.yaw, side: best.side, v: best.v, el: best.el, top: tech.top * best.v, bend: cm(bend), vd: cm(vd), arrive: cm(arrive), target: T, clamped: (best.side === tech.spin || best.side === -tech.spin || best.v === tech.vmax) };
   }
   // ---- the ball played against the players. W: { mates: [{ x, z, run: [dx, dz] }], defs: [[x, z]], keeper: { x, z }, wind } ----
-  const DEF = { react: 0.25, speed: 6.5, leash: 7, reach: 0.75, head: 2.0 }, KEEP = { react: 0.22, set: 3.2, acc: 9, push: 0.1, dive: 4.2, reach: 0.9, diveReach: 1.4, top: 2.35 };
+  const DEF = { react: 0.25, speed: 6.5, leash: 7, reach: 0.75, head: 2.0, block: 1.3 }, KEEP = { react: 0.22, set: 3.2, acc: 9, push: 0.1, dive: 4.2, reach: 0.8, diveReach: 1.2, top: 2.35 };
   /* the keeper on a body model: he shuffles with a side step (accelerates at 9 m/s2 to 3.2 m/s, the side shuffle cap), and a dive is a
      push off (0.12 s planted) then a launch at up to 4.2 m/s that the fall bleeds away; his hands reach out from 0.9 m to 1.4 m over the
      first quarter second. Lateral COM speed in elite dives is about 3 to 4.5 m/s and the push off 0.1 to 0.2 s (Spratford 2009, Ibrahim 2019) */
@@ -135,7 +135,7 @@
        falls to his weaker foot, and how much bend he can put on it */
     const pp = W.ap && W.passer != null && W.ap[W.passer]; if (pp && pp.perr) { const hk = (Math.round(S.yaw * 1e6) * 2654435761 + Math.round(S.v * 1000) * 40503 + Math.round(from[0] * 100) * 69069) >>> 0, hu = PH.hash ? PH.hash(hk) : .5, hw = PH.hash ? PH.hash((hk + 7) >>> 0) : 1;
       const wf = hw < .3 ? 1 + (5 - (pp.weak || 3)) * .15 : 1; let dn = 9; for (const d of (W.defs || [])) { const e = Math.sqrt((d[0] - from[0]) * (d[0] - from[0]) + (d[1] - from[1]) * (d[1] - from[1])); if (e < dn) dn = e; }
-      /* a man closing him down: up to four times the error inside 1 m, none beyond 4 m */ const pf = dn < 4 ? 1 + 3 * (4 - (dn < 1 ? 1 : dn)) / 3 : 1; const shot = S.target && S.target[1] > 0, er = shot ? (pp.serr || .03) * (1 + Math.sqrt((S.target[0] - from[0]) * (S.target[0] - from[0]) + from[1] * from[1]) / 20) : pp.perr;
+      /* a man closing him down: up to four times the error inside 1 m, none beyond 4 m */ const pf = dn < 4 ? 1 + 3 * (4 - (dn < 1 ? 1 : dn)) / 3 : 1; const shot = S.target && S.target[1] > 0, er = shot ? .7 * (pp.serr || .03) * (1 + Math.sqrt((S.target[0] - from[0]) * (S.target[0] - from[0]) + from[1] * from[1]) / 20) : pp.perr;
       /* a shot: the striker's finishing error grows with distance; it can go wide or over */ S.yaw += er * wf * pf * (2 * hu - 1); if (shot) S.el += er * pf * (2 * PH.hash((hk + 13) >>> 0) - 1); S.v *= 1 + pp.perr * pf * (2 * PH.hash((hk + 11) >>> 0) - 1) * 4; if (pp.curve) S.side *= pp.curve; }
     const b = launch(from, S.yaw, S.el, S.v, S.side, S.top, !!W.wet), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
     const SF = W.wet ? PH.SURF.wet : PH.SURF.dry, defs = (W.defs || []).map((d, j) => { const A = PH.agent(d[0], d[1], (W.dp && W.dp[j]) || { vmax: 8.6, a0: 9.8, react: DEF.react }, { v: W.dv && W.dv[j] ? W.dv[j] : [0, 0] }); A.goal = [d[0], d[1]]; return { x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2], A }; }), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
@@ -169,7 +169,7 @@
           if (PP && d.planT !== PP) { d.planT = PP; d.plan = null; for (const q of PP) { if (q[1] > DEF.head) continue; const ox = q[0] - d.x0, oz = q[2] - d.z0; if (ox * ox + oz * oz > DEF.leash * DEF.leash) continue; if (PH.reachTime(t < d.A.P.react ? Object.assign({}, d.A.P, { react: d.A.P.react - t }) : Object.assign({}, d.A.P, { react: 0 }), d.A.p, d.A.v, [q[0], q[2]], d.A.P.inter || DEF.reach, SF, 3) <= q[3] - (t - PP.t0) - .15) { d.plan = [q[0], q[2]]; break; } } }
           if (d.plan) { gx = d.plan[0]; gz = d.plan[1]; }
           PH.setGoal(d.A, [gx, gz], { look: [bx, bz], arrive: false }); PH.step(d.A, DT, SF); d.x = d.A.p[0]; d.z = d.A.p[1]; }
-        const ex = bx - d.x, ez = bz - d.z; const jump = d.wall && t > 0.28 && t < 0.8 ? 0.35 : 0; const dr = d.A.P.inter || DEF.reach; if (ex * ex + ez * ez < dr * dr && by < DEF.head + jump) { out = { kind: 'won', by: [cm(d.x), cm(d.z)] }; break; } }
+        const ex = bx - d.x, ez = bz - d.z; const jump = d.wall && t > 0.28 && t < 0.8 ? 0.35 : 0; const dr = (d.A.P.inter || DEF.reach) + (b.v[2] > 6 && bz < 0 && Math.abs(bx - b.v[0] * bz / b.v[2]) < 7 && !d.wall && by < 1.3 ? DEF.block * (t < .6 ? 1 : 0) : 0); /* a shot: a defender in its line throws his body or leg at it, a block lunge on top of his reach */ if (ex * ex + ez * ez < dr * dr && by < DEF.head + jump) { out = { kind: 'won', by: [cm(d.x), cm(d.z)] }; break; } }
       if (out) break;
       // the keeper: sets on the line between the ball and the goal's centre, then reads the shot and dives at its crossing point
       if (K) { const tt = b.v[2] > 1 ? (K.z - bz) / b.v[2] : 9;
