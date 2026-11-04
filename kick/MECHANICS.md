@@ -17,10 +17,10 @@ The movement and ball model under the game. Code: `physics.js` (players, tractio
 | Plant and cut | a direction change over 60 degrees at more than 3 m/s costs 0.09 to 0.17 s with no drive | a 90 degree cut at 7.5 m/s keeps about half the speed | 90 degree cuts exit at about 50 to 65 percent of entry (Dos Santos 2018) |
 | Backpedal, side shuffle | the speed cap falls with the angle between body and motion | 50 and 60 percent of top speed | Backpedal 4 to 5 m/s, lateral shuffle 4.5 to 5.5 m/s (Sheppard and Young 2006) |
 | Reaction | a goal that jumps more than 2 m waits his reaction | 0.26 to 0.42 s by difficulty | Simple reaction to a ball 0.2 to 0.3 s, a decision more (Williams 2002) |
-| Slip | a cut whose lateral demand v2 sin2 is more than 60 grip2 | dry about 7.7 m/s at 90 degrees, wet about 6.2 m/s | Our own rule: a stumble of 0.4 s at 45 percent grip |
+| Slip | a cut whose lateral demand v2 sin2 is more than 60 grip2 | dry about 7.7 m/s at 90 degrees, wet about 6.2 m/s | The rule is ours (a stumble of 0.4 s at 45 percent grip). The sources bound it: wet natural grass gives 10 to 25 percent less traction than dry (Twomey 2011), and required friction in sharp cuts approaches the available traction only near full speed (Sterzing 2009). Tests: wet slip speed is 0.8 of dry, no dry 90 degree slip below 7 m/s, no wet 45 degree slip at full sprint |
 | Arrival | the speed he can still stop from with 85 percent of his braking | no overshoot and no wobble at the spot | |
 
-Reach times use a closed form: he keeps moving as he was through his reaction, kills his sideways speed, brakes off any backward speed, then runs the force velocity curve from his speed toward the spot. The test checks it against the stepped body. They agree within 15 percent on the checked cases, and within 5 percent for straight and gentle turns.
+Reach times use a closed form: he keeps moving as he was through his reaction, kills his sideways speed, brakes off any backward speed, then runs the force velocity curve from his speed toward the spot. The test checks it against the stepped body. The direction he finally runs is taken from where his reaction drift leaves him, and a cut that would slip pays the slip's lost drive (0.4 s x 0.55). On eight hard cases the closed form is within 10 percent of the stepped body dry (it was 22) and 18 percent wet (it was 33); straight and gentle runs are within 5 percent.
 
 ## Pitch
 
@@ -51,5 +51,37 @@ A moment is wet about one day in four, decided from a hash of the seed so no mom
 ## First touch, dribbling, gait
 
 - **First touch:** difficulty = pace/24 + a height term + 0.18 when the ball comes from behind his run + 0.12 under pressure (a man within 3 m), plus 0.04 when wet. Past 1 it bounces off him and goes loose.
-- **Dribbling:** a touch every 1, 2 or 3 strides by speed, pushed further at pace. This is in physics.js and its tests only: carries in the game still move the ball straight, and the touches are not yet wired in.
-- **Gait:** stride rate is 1.35 + 0.17 v strides a second, capped 1.4 to 2.4, and stride length makes up the rest of the speed (Weyand 2000; Mero 1992). The renderer plays the run clip at that cadence and leans the body with the acceleration it sees.
+- **First touch sources:** match passes run about 10 to 20 m/s (Andersen and Dorge 2011), so a 10 m/s ball is an easy touch (0.42) and only a ball past about 24 m/s, or a hard ball with pressure and a ball from behind, goes heavy. Tests check those cases.
+- **Dribbling (in the game now):** a carry is a run with the ball. The carrier starts from his speed on a force velocity curve to a dribbling top speed of 80 percent of his sprint, capped 7.2 m/s (carries at 5 to 7 m/s, Carling 2010). Touches come every 1 to 3 strides by speed and closer under pressure (pressure is the nearest defender inside 4 m). The ball runs out to about a metre ahead and comes back to the foot at the next touch. A hard carry under pressure or on a wet pitch is a heavy touch, and the ball runs 1.7 times further ahead. A carry is lost if a defender gets within 0.9 m of the man, or if a defender reaches the loose ball's spot between touches before the carrier does. Short carries are lost about 4 percent of the time.
+- **Gait:** stride rate is 1.35 + 0.17 v strides a second, capped 1.4 to 2.4, and stride length makes up the rest of the speed (Weyand 2000; Mero 1992). The renderer leans the body with the acceleration it sees.
+- **Foot sliding:** `tools/foot-slide.mjs` samples the stride clip with the body held still. The planted foot sweeps back at 1.28 m/s at timeScale 1, because Scout's legs are short and the sweep is 0.26 m. The slide is then |v - timeScale x 1.28|. The old cadence rule (gait rate / 1.78) slid 2.5 m/s at 4 m/s, 63 percent of ground speed, and 6.3 m/s at 8 m/s, 79 percent. The clip now plays at v / 1.28, up to 3x, so there is no slide up to 3.8 m/s and 4.2 m/s at 8 m/s, 52 percent. For short legs a faster step rate is the physical answer: cadence at a given speed goes with 1 / leg length. The rest would need a longer stride clip.
+
+## Keeper
+
+The keeper sets on the line from the ball to the goal centre and shuffles with a side step: 9 m/s2 to 3.2 m/s, which is the side shuffle cap, braking into his spot. He reads the shot after 0.22 s. A dive is a 0.1 s push off, then a launch at up to 4.2 m/s that the fall bleeds away, and his hands reach from 0.9 m to 1.4 m over the first quarter second. Elite dives show 3 to 4.5 m/s lateral COM speed and a 0.1 to 0.2 s push off (Spratford 2009; Ibrahim 2019). The bot's save rate on target is about 73 percent, and pro keepers save about 70 percent.
+
+## Runs off the ball
+
+A run keeps its force velocity start and now bends. A run in behind starts across the line and curls in. An overlap arcs wide, an underlap cuts inside, and a check comes short on a slight curve. The bend is a parabola off the chord, held so its peak curvature never asks for more than 6 m/s2 of sideways grip at the run's pace (4.8 wet). A test samples every bent run in 150 moments: the most it asks is under 6.5 m/s2.
+
+## Team shapes
+
+Out of possession the block is a unit at its line height (low, mid or high) with a template for 4-3-3, 4-4-2, 4-2-3-1 or 3-5-2. It shifts to the ball side, and the far side of the back row tucks in when the ball is wide. The nearest man presses, the next screens the cover shadow, the back row marks across, and a run in behind is tracked by the nearest back defender, re-chosen every tick so markers hand runners on. In a counter the rest are on recovery runs on the body model. The line follows the ball, and when the holder is pressed tight with no run in behind started the back line steps up together, up to 3 m (the offside trap).
+
+Measured on 300 moments at the start (counters excluded, where the block has not formed):
+
+| | Model | Reference |
+|---|---|---|
+| Block length (deepest to highest outfield defender) | 28 m (22 low block, 32 to 37 high press) | 30 to 45 m out of possession (Castellano 2013; Moura 2012; Fradua 2013), shorter in a low block |
+| Block width | 38 m (32 low, 41 high) | 35 to 50 m |
+| Team width in possession | 57 m | wider than the block, 45 to 60 m |
+| Team length in possession | 36 m | longer than the block |
+| Back line to midfield line | 11 m | about 8 to 15 m between units |
+| Rest defence | 1.9 men hold more than 12 m behind the ball | 2 to 3 typical |
+| Flat lines (4 attackers within 1.2 m of depth in a chain) | 16 percent of moments | staggered lines are the coaching norm |
+
+`lab.html#shapes` draws both teams for any seed (?seed=N) with the boxes, the rows, the offside line and every run's type, and prints these numbers.
+
+## Calibration
+
+The shot model is now fitted on 25140 sampled shots, 2.5 times as many, with a ridge of 2 on the slopes and none on the intercept. The weights are [-4.85, -4.31, 5.16, 2.37, -3.81], so the old -51 on one feature is gone. On the held-out test set ECE is 0.015 and Brier 0.035 at a 4.7 percent goal rate. Carries were refitted at the dribble's speed: ECE 0.067, down from 0.099, and Brier 0.143, down from 0.171. In 1500 bot moves 18 percent end tackled, which was 31 percent before the refit and 13 percent before carries had touches. Goals per shot are 14 percent and keepers save 85 percent of what they reach.
