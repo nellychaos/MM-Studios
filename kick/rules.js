@@ -17,7 +17,7 @@
   const trim = E => E.list.map(o => ({ id: o.id, kind: o.kind, label: o.label, value: o.value, p: o.p, target: o.target, offside: !!o.offside, to: o.to }));
   function world(M, S, ts, ev, h, o = {}) { const held = new Set(ev.filter(e => e.i != null).map(e => e.i));
     return { mates: S.A.map((p, j) => { if (held.has(j)) return [p[0], p[1], 0, 0]; const q = G.runPos(M, j, ts + 2); return [p[0], p[1], cm(q[0] - p[0]), cm(q[1] - p[1])]; }),
-      defs: S.D.map(d => [cm(d[0]), cm(d[1])]), dv: S.Dv, dp: M.DP, ap: M.AP, wet: !!M.wet, keeper: { x: S.K[0], z: S.K[1] }, wind: M.wind, passer: h, chase: !!o.pro, mateAt: (j, t) => held.has(j) ? S.A[j] : G.runPos(M, j, ts + t) }; }
+      defs: S.D.map(d => [cm(d[0]), cm(d[1])]), dv: S.Dv, dp: M.DP, ap: M.AP, kp: M.KP, wet: !!M.wet, keeper: { x: S.K[0], z: S.K[1] }, wind: M.wind, passer: h, chase: !!o.pro, mateAt: (j, t) => held.has(j) ? S.A[j] : G.runPos(M, j, ts + t) }; }
   const weight = (pace, high) => (high ? (pace <= 18 ? 1 : .5) : 1 - clamp((Math.abs(pace - 8) - 3) / 7, 0, 1));
   // play a moment from a log of lines; returns every decision and how the move ended ('open' when it waits for the next line)
   function play(M, lines, o = {}) {
@@ -36,7 +36,7 @@
       if (chord <= 6.5 && Ep[1] <= -0.5) { /* a dribble: touches from speed and pressure (KickPhys.dribblePlan); the man on the ball can be tackled, and between touches the loose ball can be nicked by anyone who reaches its next spot first */
         const PH = G.PH, S0 = G.stateAt(M, ts, ev); let dn = 9; for (const d of S0.D) dn = Math.min(dn, hyp(d[0] - B[0], d[1] - B[1]));
         const dr = PH.dribblePlan(B, Ep, (M.AP && M.AP[h]) || PH.AVG, dn < 4 ? (4 - dn) / 4 : 0, !!M.wet), dur = cm(Math.max(.3, dr.T)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to, dr }; ev.push(cev);
-        let lost = false; for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; for (const d of St.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .9) lost = true; }
+        let lost = false; for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; St.D.forEach((d, j) => { if (hyp(d[0] - b[0], d[1] - b[1]) < ((M.DP && M.DP[j] && M.DP[j].tackle) || .75) + .15) lost = true; }); }
         for (let k = 0; k < dr.touches.length && !lost; k++) { const t0 = dr.touches[k], t1 = k + 1 < dr.touches.length ? dr.touches[k + 1] : dr.T, St = G.stateAt(M, ts + t0, ev), q = G.ballAt(M, ev, ts + (t0 + t1) / 2);
           St.D.forEach((d, j) => { if (!lost && PH.reachTime((M.DP && M.DP[j]) || PH.AVG, d, St.Dv[j], q, .7, M.wet ? PH.SURF.wet : PH.SURF.dry) < (t1 - t0) / 2 && hyp(d[0] - q[0], d[1] - q[1]) < hyp(St.A[h][0] - q[0], St.A[h][1] - q[1])) lost = true; }); }
         D.dribble = { touches: dr.touches.length, ahead: dr.ahead, heavy: dr.heavy };
@@ -50,7 +50,7 @@
           const opt = E.list.find(q => q.id === chosen);
           if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace; D.recv = r.to;
             if (G.offside(E.S, r.to, B)) { out = 'offside'; end = 'offside'; }
-            else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); T = cm(ts + r.t); h = r.to; } }
+            else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); /* facing away from goal he must turn or lay it off first: a quarter second more for the press */ T = cm(ts + r.t + (r.away ? .25 : 0)); D.away = !!r.away; h = r.to; } }
           else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10;
             /* a ball nobody took: it goes dead (a throw or a goal kick to them), or it sits loose and the first man there has it */
             if (r.kind === 'out') { out = r.end[1] < -105 || r.end[1] > -0.5 ? 'goalkick' : 'throw'; end = out; }

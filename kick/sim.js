@@ -129,9 +129,13 @@
     PH.setGoal(m.A, m.plan, { now: true, arrive: true }); PH.step(m.A, DT, SF); m.x = m.A.p[0]; m.z = m.A.p[1]; }
   function fly(W, from, line, o = {}) {
     const S = strike(from, line, W.wind || [0, 0], !!W.wet); if (!S) return { kind: 'none', path: [] };
+    /* the passer's card: execution error on the line (a hash of the strike, so the same pass always errs the same way), more when it
+       falls to his weaker foot, and how much bend he can put on it */
+    const pp = W.ap && W.passer != null && W.ap[W.passer]; if (pp && pp.perr) { const hk = (Math.round(S.yaw * 1e6) * 2654435761 + Math.round(S.v * 1000) * 40503 + Math.round(from[0] * 100) * 69069) >>> 0, hu = PH.hash ? PH.hash(hk) : .5, hw = PH.hash ? PH.hash((hk + 7) >>> 0) : 1;
+      const wf = hw < .3 ? 1 + (5 - (pp.weak || 3)) * .15 : 1; S.yaw += pp.perr * wf * (2 * hu - 1); if (pp.curve) S.side *= pp.curve; }
     const b = launch(from, S.yaw, S.el, S.v, S.side, S.top, !!W.wet), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
     const SF = W.wet ? PH.SURF.wet : PH.SURF.dry, defs = (W.defs || []).map((d, j) => { const A = PH.agent(d[0], d[1], (W.dp && W.dp[j]) || { vmax: 8.6, a0: 9.8, react: DEF.react }, { v: W.dv && W.dv[j] ? W.dv[j] : [0, 0] }); A.goal = [d[0], d[1]]; return { x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2], A }; }), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
-    const K = W.keeper ? { x: W.keeper.x, x0: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
+    const KP = W.kp || {}, KR = KP.kreact || KEEP.react, KD = KP.kspeed || KEEP.dive, KDR = KP.kdive || KEEP.diveReach, K = W.keeper ? { x: W.keeper.x, x0: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
     // pro mode (W.chase): the mate best placed for a ball into space reads it and goes to meet it
     let PP = null, ppT = -1, ppB = 0; let CH = -1; if (false) { const E = line.pts[line.pts.length - 1], ta = S.arrive || 1; let bt = 1e9; for (let i = 0; i < mates.length; i++) { if (i === W.passer) continue; const q = W.mateAt(i, ta), e = Math.hypot(q[0] - E[0], q[1] - E[1]); if (e < bt) { bt = e; CH = i; } } if (bt < 1.2) CH = -1; }
     for (let n = 0; n < 120 * 8 && !out; n++) { t = (n + 1) * DT; const px = b.p[0]; pz = b.p[2]; step(b, wind); if (b.p[1] > maxY) maxY = b.p[1];
@@ -140,7 +144,7 @@
       // teammates make their runs (a set run over 2 s from the strike), and take a ball that reaches them at a weight they can control
       /* receiving is reactive: once a mate has seen the ball go (his reaction), he drops his scripted run and becomes a body chasing the
          best intercept on the ball's predicted path, re-planned as it slows and bounces (see receive below) */
-      if (W.mateAt && (!PP || t - ppT >= .25 || b.bounces !== ppB)) { PP = predict(b, wind); PP.t0 = t; ppT = t; ppB = b.bounces; }
+      if ((W.mateAt || defs.length) && (!PP || t - ppT >= .25 || b.bounces !== ppB)) { PP = predict(b, wind); PP.t0 = t; ppT = t; ppB = b.bounces; }
       for (let i = 0; i < mates.length; i++) { const m = mates[i]; if (W.mateAt) { if (i !== W.passer && (m.A || t >= ((W.ap && W.ap[i] && W.ap[i].react) || .25))) receive(m, i, t, W, PP, SF, travelled); else { const q = W.mateAt(i, t); m.x = q[0]; m.z = q[1]; } if (i === W.passer) continue; } else if (i === W.passer) { if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; } continue; } else if (t < 2) { m.x += m.run[0] / 2 * DT; m.z += m.run[1] / 2 * DT; }
         if (travelled > 2) { const ex = bx - m.x, ez = bz - m.z, sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
           if (ex * ex + ez * ez < (W.mateAt ? 2.1 : 1.1) && by < 1.9) {
@@ -149,26 +153,30 @@
             let dn = 9; for (const d of defs) { const e = Math.sqrt((d.x - m.x) * (d.x - m.x) + (d.z - m.z) * (d.z - m.z)); if (e < dn) dn = e; }
             let face = 1, msp = 0; if (m.A) { const gl = Math.sqrt(m.x * m.x + m.z * m.z) || 1, bl = Math.sqrt(b.v[0] * b.v[0] + b.v[2] * b.v[2]) || 1; face = -(m.A.h[0] * m.x + m.A.h[1] * m.z) / gl; msp = Math.sqrt(m.A.v[0] * m.A.v[0] + m.A.v[1] * m.A.v[1]);
               /* a ball from behind his body: he takes it across himself */ const cb = (m.A.h[0] * b.v[0] + m.A.h[1] * b.v[2]) / bl; if (cb > back) back = cb; }
-            const tq = Math.round((PH.touch({ speed: sp, height: by, back, pres: dn < 3 ? (3 - dn) / 3 : 0, wet: !!W.wet }) + (msp > 4 ? (msp - 4) * .04 : 0)) * 1000) / 1000;
+            const ft = (m.A && m.A.P.ft) || (W.ap && W.ap[i] && W.ap[i].ft) || 1, tq = Math.round(ft * (PH.touch({ speed: sp, height: by, back, pres: dn < 3 ? (3 - dn) / 3 : 0, wet: !!W.wet }) + (msp > 4 ? (msp - 4) * .04 : 0)) * 1000) / 1000;
             out = tq > 1 ? { kind: 'heavy', to: i, touch: cm(tq) } : { kind: 'pass', to: i, at: [cm(m.x), cm(m.z)], pace: cm(sp), high: by > 1.1, touch: cm(tq), face: cm(face), run: cm(msp), away: face < -.3 }; break; } } }
       if (out) break;
       // defenders: hold shape until they read the pass, then close on where the ball will be in 0.35 s, never more than their leash from their spot
       /* defenders: bodies with their own reactions. The goal is where the ball will be in 0.35 s, never more than their leash from their spot;
          the jump from holding shape to that goal waits each man's reaction, then he accelerates, turns and brakes within his grip */
-      for (const d of defs) { if (!d.wall) { let gx = bx + b.v[0] * 0.35, gz = bz + b.v[2] * 0.35; const lx = gx - d.x0, lz = gz - d.z0, ll = Math.sqrt(lx * lx + lz * lz); if (ll > DEF.leash) { gx = d.x0 + lx / ll * DEF.leash; gz = d.z0 + lz / ll * DEF.leash; }
+      /* each defender reads the same predicted path: the earliest spot inside his leash he can reach before the ball (re-planned as the
+         prediction is), else the old shadow of where the ball will be in 0.35 s */
+      for (let j = 0; j < defs.length; j++) { const d = defs[j]; if (!d.wall) { let gx = bx + b.v[0] * 0.35, gz = bz + b.v[2] * 0.35; const lx = gx - d.x0, lz = gz - d.z0, ll = Math.sqrt(lx * lx + lz * lz); if (ll > DEF.leash) { gx = d.x0 + lx / ll * DEF.leash; gz = d.z0 + lz / ll * DEF.leash; }
+          if (PP && d.planT !== PP) { d.planT = PP; d.plan = null; for (const q of PP) { if (q[1] > DEF.head) continue; const ox = q[0] - d.x0, oz = q[2] - d.z0; if (ox * ox + oz * oz > DEF.leash * DEF.leash) continue; if (PH.reachTime(t < d.A.P.react ? Object.assign({}, d.A.P, { react: d.A.P.react - t }) : Object.assign({}, d.A.P, { react: 0 }), d.A.p, d.A.v, [q[0], q[2]], d.A.P.inter || DEF.reach, SF, 3) <= q[3] - (t - PP.t0) - .15) { d.plan = [q[0], q[2]]; break; } } }
+          if (d.plan) { gx = d.plan[0]; gz = d.plan[1]; }
           PH.setGoal(d.A, [gx, gz], { look: [bx, bz], arrive: false }); PH.step(d.A, DT, SF); d.x = d.A.p[0]; d.z = d.A.p[1]; }
-        const ex = bx - d.x, ez = bz - d.z; const jump = d.wall && t > 0.28 && t < 0.8 ? 0.35 : 0; if (ex * ex + ez * ez < DEF.reach * DEF.reach && by < DEF.head + jump) { out = { kind: 'won', by: [cm(d.x), cm(d.z)] }; break; } }
+        const ex = bx - d.x, ez = bz - d.z; const jump = d.wall && t > 0.28 && t < 0.8 ? 0.35 : 0; const dr = d.A.P.inter || DEF.reach; if (ex * ex + ez * ez < dr * dr && by < DEF.head + jump) { out = { kind: 'won', by: [cm(d.x), cm(d.z)] }; break; } }
       if (out) break;
       // the keeper: sets on the line between the ball and the goal's centre, then reads the shot and dives at its crossing point
       if (K) { const tt = b.v[2] > 1 ? (K.z - bz) / b.v[2] : 9;
         const axk = K.pvx == null ? 0 : (b.v[0] - K.pvx) / DT; K.pvx = b.v[0];
-        if (!K.dive) { let want; if (t > KEEP.react && tt < 3 && tt > 0) { want = bx + b.v[0] * tt + 0.5 * axk * tt * tt; const dx = want - K.x;
+        if (!K.dive) { let want; if (t > KR && tt < 3 && tt > 0) { want = bx + b.v[0] * tt + 0.5 * axk * tt * tt; const dx = want - K.x;
             // he shuffles across while he can, and goes down only when it is close and out of reach
-            if (tt < 0.7 && (dx > 0.9 || dx < -0.9)) { K.dive = dx > 0 ? 1 : -1; K.t0 = t; K.vx = clamp(dx / (tt > KEEP.push + .1 ? tt - KEEP.push : .1), -KEEP.dive, KEEP.dive); } }
+            if (tt < 0.7 && (dx > 0.9 || dx < -0.9)) { K.dive = dx > 0 ? 1 : -1; K.t0 = t; K.vx = clamp(dx / (tt > KEEP.push + .1 ? tt - KEEP.push : .1), -KD, KD); } }
           else want = K.x0;
           if (!K.dive) { const dx = clamp(want, -3.3, 3.3) - K.x, sv = K.sv || 0, stop = Math.sqrt(2 * KEEP.acc * (dx > 0 ? dx : -dx)), tv = clamp(dx > 0 ? stop : -stop, -KEEP.set, KEEP.set), dv = clamp(tv - sv, -KEEP.acc * DT, KEEP.acc * DT); K.sv = sv + dv; K.x += K.sv * DT; } }
         else if (t - K.t0 > KEEP.push) { K.x += K.vx * DT; K.vx *= 1 - 1.2 * DT; } else K.x += (K.sv || 0) * DT;
-        const ex = bx - K.x, ez = bz - K.z, rr = K.dive ? KEEP.reach + (KEEP.diveReach - KEEP.reach) * clamp((t - K.t0) / .25, 0, 1) : KEEP.reach; if (ex * ex + ez * ez < rr * rr && by < KEEP.top) { out = { kind: 'saved', dive: K.dive }; break; } }
+        const ex = bx - K.x, ez = bz - K.z, rr = K.dive ? KEEP.reach + (KDR - KEEP.reach) * clamp((t - K.t0) / .25, 0, 1) : KEEP.reach; if (ex * ex + ez * ez < rr * rr && by < KEEP.top) { out = { kind: 'saved', dive: K.dive }; break; } }
       // the frame and the goal line
       if (pz < 0 && bz >= 0) { const inX = bx > -GOAL.w / 2 + R && bx < GOAL.w / 2 - R, inY = by < GOAL.h - R; out = { kind: inX && inY ? 'goal' : by >= GOAL.h - R && inX ? 'over' : 'wide', gx: cm(bx), gy: cm(by) }; break; }
       if (bx < -34 || bx > 34 || bz < -106 || b.rest) { out = { kind: b.rest ? 'stopped' : 'out' }; break; }

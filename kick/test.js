@@ -194,4 +194,14 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const cases = [[[0, 0], [0, 20]], [[0, 7], [10, 0]], [[0, 7], [0, -10]], [[0, 7], [6, 6]], [[0, 5], [-4, -3]], [[0, 8], [12, 2]], [[0, 8.5], [-8, 4]], [[6, 0], [0, 10]]];
   for (const w of [0, 1]) { let m = 0; for (const [v, q] of cases) { const a = PH.reachTime(PH.AVG, [0, 0], v, q, .8, w ? PH.SURF.wet : PH.SURF.dry), b = PH.simReach(PH.AVG, [0, 0], v, q, .8, w ? PH.SURF.wet : PH.SURF.dry); m = Math.max(m, Math.abs(a - b) / b); }
     ok(m < (w ? .2 : .12), (w ? 'wet' : 'dry') + ' hard cut reach times within ' + (w ? 20 : 12) + ' percent of the stepped body: ' + (100 * m).toFixed(1)); } }
+{ const C = require('./cards.js'), roles = ['GK', 'RB', 'RCB', 'DM', 'RCM', 'AM', 'RW', 'ST'], keys = ['vmax', 'a0', 'react', 'mass', 'ft', 'perr', 'curve', 'tight', 'tackle', 'inter'];
+  let bounded = true, mono = true; const ov = {}; for (let s = 1; s <= 300; s++) for (const r of roles) { const c = C.make(s, 2, r, .5), b = C.body(c); (ov[c.pos] = ov[c.pos] || []).push(c.ovr);
+    if (!(b.vmax >= 7.8 && b.vmax <= 9.8 && b.a0 >= 8.6 && b.a0 <= 11.6 && b.react >= .24 && b.react <= .4 && b.ft >= .75 && b.ft <= 1.25 && b.perr >= .004 && b.perr <= .034 && b.tackle >= .75 && b.tackle <= 1.05 && b.inter >= .55 && b.inter <= .9)) bounded = false; }
+  ok(bounded, 'card to body mappings stay inside their bounds');
+  const base = C.make(9, 2, 'RCM', .5); for (const [k, sub, dir] of [['vmax', 'sprint', 1], ['a0', 'acceleration', 1], ['ft', 'firstTouch', -1], ['perr', 'short', -1], ['tackle', 'tackling', 1], ['inter', 'interceptions', 1], ['tight', 'control', -1]]) {
+    let prev = null; for (let x = 20; x <= 99; x += 5) { const c = JSON.parse(J(base)); c.sub[sub] = x; const v = C.body(c)[k]; if (prev != null && (v - prev) * dir < -1e-9) mono = false; prev = v; } }
+  ok(mono, 'card to body mappings are monotonic');
+  for (const p in ov) { const a = ov[p].sort((x, y) => x - y), md = a[a.length >> 1]; ok(md >= 66 && md <= 80 && a[0] >= 45 && a[a.length - 1] <= 95, p + ' overall spread is sane ' + a[0] + ' ' + md + ' ' + a[a.length - 1]); }
+  const lo = C.make(4, 2, 'ST', .1).ovr, hi = C.make(4, 2, 'ST', .9).ovr; ok(hi > lo + 10, 'team tier lifts ratings ' + lo + ' ' + hi);
+  ok(J(C.make(11, 3, 'LW', .5)) === J(C.make(11, 3, 'LW', .5)), 'cards are deterministic'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
