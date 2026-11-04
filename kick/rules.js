@@ -23,7 +23,7 @@
   /* how the carry starts against his run: the turn (0 straight on, 1 a full about turn, scaled by his speed) and whether it goes to his weak side */
   function carryHow(M, ev, h, ts, B, Ep) { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, v = hyp(vx, vz), ex = Ep[0] - B[0], ez = Ep[1] - B[1], e = hyp(ex, ez) || 1;
     const fx = v > .5 ? vx / v : 0, fz = v > .5 ? vz / v : 1, c = (fx * ex + fz * ez) / e, side = fx * ez - fz * ex, foot = (M.AP && M.AP[h] && M.AP[h].foot) || 'R';
-    return { turn: cm((1 - c) / 2 * Math.min(1, .35 + v / 6)), weak: (1 - c) > .3 && (foot === 'R' ? side > 0 : side < 0) }; }
+    return { side, turn: cm((1 - c) / 2 * Math.min(1, .35 + v / 6)), weak: (1 - c) > .3 && (foot === 'R' ? side < 0 : side > 0) } /* side < 0: to his left (facing +z with y up, left is +x) */; }
   function play(M, lines, o = {}) {
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
     for (let k = 0; k < MAXDEC && !end; k++) { const line = lines[k]; if (!line) break;
@@ -114,6 +114,6 @@
     if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
   function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
-  const API = { aimFor, found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G };
+  const API = { carryHow, aimFor, found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

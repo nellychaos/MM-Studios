@@ -183,7 +183,9 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   let n = 0, ok1 = 0, pn = 0, plost = 0; for (let s = 1; s <= 300; s++) { const M = G.make(s), S = G.stateAt(M, 0), b = S.A[M.carrier]; let dn = 99; for (const d of S.D) dn = Math.min(dn, Math.hypot(d[0] - b[0], d[1] - b[1]));
     const r = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]), d = r.dec[0]; if (!d || d.chosen !== 'carry') continue; if (dn > 8) { n++; if (d.out === 'carry') ok1++; } else if (dn < 4) { pn++; if (d.out === 'tackled') plost++; } }
   ok(n > 40 && ok1 / n > .85, 'a Carry aim with space is kept: ' + ok1 + '/' + n); ok(pn < 10 || plost / pn > ok1 / n - .85 + .1, 'pressed carries are lost more: ' + plost + '/' + pn);
-  const M = G.make(3), a = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]), b = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]); ok(JSON.stringify(a) === JSON.stringify(b), 'a Carry aim replays the same'); }
+  const M = G.make(3), a = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]), b = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]); ok(JSON.stringify(a) === JSON.stringify(b), 'a Carry aim replays the same');
+  { const M2 = G.make(3), ev = G.start(M2), h = M2.carrier, B = G.stateAt(M2, 1, ev).A[h], L = [B[0] + 6, B[1] + 1], Rt = [B[0] - 6, B[1] + 1]; M2.AP[h] = Object.assign({}, M2.AP[h], { foot: 'R' }); const rl = R.carryHow(M2, ev, h, 1, B, L).weak, rr = R.carryHow(M2, ev, h, 1, B, Rt).weak; M2.AP[h].foot = 'L'; const ll = R.carryHow(M2, ev, h, 1, B, L).weak, lr = R.carryHow(M2, ev, h, 1, B, Rt).weak;
+    ok(rl && !rr && !ll && lr, 'weak side: left of a right footer (+x going up the pitch), mirrored for a left footer'); } }
 
 // ---- team shapes against tracking data (Castellano 2013, Moura 2012, Fradua 2013): see MECHANICS.md ----
 { const agg = { d: [0, 0, 0], a: [0, 0, 0], gap: [0, 0, 0] }, rng = (a, k) => Math.max(...a.map(p => p[k])) - Math.min(...a.map(p => p[k]));
