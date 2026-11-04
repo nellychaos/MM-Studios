@@ -105,10 +105,11 @@
      its peak curvature 8 bend / L is held under the grip the run can use sideways at its pace (6 m/s2 dry, 4.8 wet: bend <= 6 L / (8 V^2)) */
   const BEND = { behind: .14, overlap: .12, underlap: -.08, check: .06, thirdman: .08, support: .04 };
   const runB = (M, i, V, S) => { const a = M.A[i], b = BEND[a.run.type] || 0, L = V * S; if (!b || L < 2) return 0; const lim = (M.wet ? 4.8 : 6) * L / (8 * V * V), k = Math.abs(b) < lim ? Math.abs(b) : lim; return (b < 0 ? -k : k) * (a.x > 0 ? -1 : 1); };
-  function runPos(M, i, T) { const a = M.A[i], r = a.run, u = clamp(T - r.d0, 0, r.dur); if (u <= 0) return [a.x, a.z]; const { V, tau } = runK(M, i); if (V <= 0) return [a.x, a.z];
+  function runPos(M, i, T) { const a = M.A[i], r = a.run, u = clamp(T - r.d0, 0, r.dur), x = T - r.d0 - r.dur; if (u <= 0) return [a.x, a.z]; const { V, tau } = runK(M, i); if (V <= 0) return [a.x, a.z];
     const s = u - tau * (1 - PH.mexp(-u / tau)), S = r.dur - tau * (1 - PH.mexp(-r.dur / tau)), q = S > 0 ? s / S : 1, bd = runB(M, i, V, S), h = bd * V * S * 4 * q * (1 - q);
-    return [a.x + r.vx * s - r.vz / V * h, a.z + r.vz * s + r.vx / V * h]; }
-  function runVel(M, i, T) { const r = M.A[i].run, u = T - r.d0; if (u <= 0 || u >= r.dur) return [0, 0]; const { V, tau } = runK(M, i); if (V <= 0) return [0, 0]; const f = 1 - PH.mexp(-u / tau);
+    const p = [a.x + r.vx * s - r.vz / V * h, a.z + r.vz * s + r.vx / V * h]; if (x <= 0) return p;
+    /* the run does not stop dead: he bleeds his end speed over about 0.4 s (tau 0.13) */ const ve = runVel(M, i, r.d0 + r.dur - 1e-6), g = .13 * (1 - PH.mexp(-x / .13)); return [p[0] + ve[0] * g, p[1] + ve[1] * g]; }
+  function runVel(M, i, T) { const r = M.A[i].run, u = T - r.d0; if (u <= 0) return [0, 0]; if (u >= r.dur) { const ve = runVel(M, i, r.d0 + r.dur - 1e-6), k = PH.mexp(-(u - r.dur) / .13); return [ve[0] * k, ve[1] * k]; } const { V, tau } = runK(M, i); if (V <= 0) return [0, 0]; const f = 1 - PH.mexp(-u / tau);
     const s = u - tau * (1 - PH.mexp(-u / tau)), S = r.dur - tau * (1 - PH.mexp(-r.dur / tau)), q = S > 0 ? s / S : 1, bd = runB(M, i, V, S), dh = S > 0 ? bd * V * 4 * (1 - 2 * q) * f : 0;
     return [r.vx * f - r.vz / V * dh, r.vz * f + r.vx / V * dh]; }
   function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;

@@ -92,7 +92,9 @@ const TEAM = { att: null, def: '#4a5866', keeper: '#3F8F4F' }; /* our side in Sc
 const disc = (col, r = .6) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .012; return m; };
 const face = (p, x, z, tx, tz) => { p.root.position.set(x, 0, z); if (Math.hypot(tx - x, tz - z) > .05) p.root.rotation.y = Math.atan2(tx - x, tz - z); };
 function move(p, x, z, tx, tz, dt) { /* render follow: a critically damped spring (omega 14, about 0.15 s) on top of the model, so a change of velocity at a touch blends instead of kinking; a gap over 6 m is a new scene and cuts */
-  if (dt > 0 && dt < .1 && p.fp && Math.hypot(x - p.fp[0], z - p.fp[1]) < 6) { const w = 14, e = Math.exp(-w * dt); for (let k = 0; k < 2; k++) { const g = k ? z : x, ex = p.fp[k] - g, t = (p.fv[k] + w * ex) * dt; p.fv[k] = (p.fv[k] - w * t) * e; p.fp[k] = g + (ex + t) * e; } x = p.fp[0]; z = p.fp[1]; } else { p.fp = [x, z]; p.fv = [0, 0]; }
+  /* render follow on the offset from the model (critically damped, omega 10): velocity stays continuous through a kink, so a run or dribble
+     start blends over about 0.2 s and a receiver bleeds his arrival speed over about 0.4 s instead of freezing; no lag at steady pace */
+  if (dt > 0 && dt < .1 && p.fp && Math.hypot(x - p.fp[0], z - p.fp[1]) < 6) { const w = 10, e = Math.exp(-w * dt); for (let k = 0; k < 2; k++) { const g = k ? z : x, mv = (g - p.gp[k]) / dt, o = p.fp[k] - p.gp[k], ov = p.fv[k] - mv, t = (ov + w * o) * dt, no = (o + t) * e, nv = (ov - w * t) * e; p.gp[k] = g; p.fp[k] = g + no; p.fv[k] = mv + nv; } x = p.fp[0]; z = p.fp[1]; } else { p.fp = [x, z]; p.gp = [x, z]; p.fv = [0, 0]; }
   const o = p.root.position, dx = x - o.x, dz = z - o.z, raw = dt > 0 ? Math.hypot(dx, dz) / dt : 0; p.sp = p.sp == null ? raw : p.sp + (raw - p.sp) * Math.min(1, dt * 6); const sp = p.sp;
   /* lean from the body's acceleration (KickPhys.lean's rule on the rendered motion): forward into a start, back into a stop, inward in a turn */
   if (dt > 0) { const vx = dx / dt, vz = dz / dt; if (p.pv && raw < 15) { const ax = (vx - p.pv[0]) / dt, az = (vz - p.pv[1]) / dt; p.ac = p.ac || [0, 0]; p.ac[0] += (ax - p.ac[0]) * Math.min(1, dt * 5); p.ac[1] += (az - p.ac[1]) * Math.min(1, dt * 5); } p.pv = [vx, vz];
@@ -152,7 +154,7 @@ function overCam(snap) { const S = ST.S, bl = S.ball, P = [...S.A, ...S.D].filte
 // ---- a moment ----
 const $h = (id, t) => ($(id).textContent = t), cards = () => document.querySelectorAll('.card'), hideCards = () => { for (const c of cards()) c.classList.remove('on'); };
 function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 0; ST.scan = 0;
-  clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(true, null, { over: true });
+  clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(!CAM.to, null, { over: true }); /* eases in from the last view; cuts only at boot */
   $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}, ${ST.dayI + 1} of 3` : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', `${M.stateTxt}. ${M.attF} against ${M.defF}`);
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
   $('pressW').style.display = proOn() ? 'none' : ''; tip('Pull back to aim, bend the pull to curl it.'); }
