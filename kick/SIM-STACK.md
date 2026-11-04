@@ -457,5 +457,5 @@ Next, one at a time, with test, commit and push after each:
 4. Linked rotations.
 5. Sprint foot sliding (52%).
 6. Real 3D lab view.
-7. Seed 7 short release puzzle.
+7. Seed 7 short release puzzle. Resolved 2026-11-04: the 29 vs 33 m gap was the screenshot tool sizing the pull by the wrong viewport (fixed in 5082c81). Replayed headless, the seed 7 aim (33 m, auto lofted) is not short: the solver lands it about 31 m out. It is won because the lofted launch (0.42 rad) peaks at only 3.75 m, and a defender meets it at 1.98 m height about 25 m out. Follow up after recalibration: lift the lofted launch for long chords so a 33 m ball clears a defender in line. Repro: node tools/seed7.js.
 8. Recalibration (`node calib.js --write --checkpoint /workspace/calib-ckpt`), then restore the bands to 85 to 95 and 65 to 75.
