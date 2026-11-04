@@ -285,4 +285,8 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const OC = require('./tools/outcomes.js'), run = h => { RU.OPT.head = h; global.SK = []; OC.outcomes(200); RU.OPT.head = false; const r = SK; global.SK = null; return r; }, a = run(false), b = run(true), hit = x => x[4] === 'goal' || x[4] === 'saved'; let n = 0, fo = 0, ho = 0;
   for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i][0] === 1 && a[i][3] + '' === b[i][3] + '') { n++; fo += hit(a[i]); ho += hit(b[i]); }
   ok(n > 100 && ho / n > .22 && ho / n < .4 && ho < fo, 'headers on target in the real range and below the same shots off the foot ' + (ho / n).toFixed(3) + ' ' + (fo / n).toFixed(3)); }
+{ /* M3b layer 6: aerial duels by jump, timing, strength and position; the win rate follows the gap (elite aerial duel rates run about 25 to 75 percent, attackers a little under half) */ const du = require('./tools/duels.js');
+  const eq = du([.52, .5, 75], [.52, .5, 75]), up = du([.6, .7, 80], [.45, .3, 70]), top = du([.7, 1, 86], [.35, 0, 64]), low = du([.35, 0, 64], [.7, 1, 86]);
+  ok(eq.n > 100 && eq.win > .38 && eq.win < .55, 'an even aerial duel is near a coin flip, the attacker a little under ' + eq.win.toFixed(3));
+  ok(low.win < eq.win && eq.win < up.win && up.win < top.win && top.win < .85 && low.win > .15, 'aerial duel wins follow the attribute gap ' + [low, eq, up, top].map(x => x.win.toFixed(2)).join(' ')); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

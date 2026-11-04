@@ -133,6 +133,10 @@
      feet, a quick one flicked on; a defender clears. HQ: the spread factor on the header against a foot strike, and the pace cap (m/s) */
   const HQ = { power: { e: 5, v: 19 }, placed: { e: 4, v: 13.5 }, flick: { e: 1.6, v: 15 }, cushion: { e: 1.2, v: 7 }, clear: { e: 2.4, v: 22 } };
   function headType(o) { if (o.def) return 'clear'; if (o.shot) return o.dist < 9 ? 'placed' : 'power'; return (o.speed || 0) < 13 ? 'cushion' : 'flick'; }
-  const API = { aerial, headType, HQ, skel, surface, SQ, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
+  /* an aerial duel (M3b layer 6): two men under one ball. Each brings the height he reached (jump and timing, aerial above), his mass for
+     the shoulder and the better position (how much nearer the ball he is, m). The chance the first wins, a logistic on the gap */
+  const DU = { top: 2.4, mass: .018, pos: 1.2 };
+  function duel(a, b) { const z = DU.top * (a.top - b.top) + DU.mass * (a.mass - b.mass) + DU.pos * (b.d - a.d); return 1 / (1 + Math.exp(-z)); }
+  const API = { duel, DU, aerial, headType, HQ, skel, surface, SQ, hash, G, C, BRAKE, LAT, SURF, surf, AVG, profile, agent, setGoal, step, reachDist, reachTime, simReach, gait, lean, dribble, dribblePlan, dribbleAt, carryPt, touch, dirCap, mexp, hyp };
   root.KickPhys = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
