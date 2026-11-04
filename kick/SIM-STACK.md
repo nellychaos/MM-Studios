@@ -390,11 +390,10 @@ MECHANICS.md has a Players section. The lab covers sprint, cut, stop, shuffle an
    - Recalibrate after reactive receiving and the cards wiring, so every test passes again (the bot shot count).
    - Add L3 outcome-metric tests with real-world ranges: pass completion by distance, conversion, save percentage.
    - Ship to preview with the cards hidden.
-2. **M2 Cards on screen (L5, L9).**
-   - A compact Scout card on tap or long press, the carrier's card during the decision, optional position tags, and a lab card view.
-   - Shots use the shooting attribute.
-   - Add stat A/B lab races.
-3. **M3 Perception v1 (L4).**
+2. **M2 Cards: hidden for now (Nelson, 2026-11-04).**
+   - Cards keep driving the sim (shots use the shooting attribute; keeper cards set react and dive), but there is no tap or long press UI and there are no on-screen tags.
+   - Possible future use: a team selection or scenario preview screen. Not scheduled.
+3. **M3 Perception v1 (L4). NEXT milestone after the current open list.**
    - Scanning with a field of view and a perception buffer, so receivers and defenders act on what they have seen.
    - Add overhit, underhit and lane-reading lab scenarios with tests.
 4. **M4 Shared core (L0).** One `core.js` for hash and math, a golden-hash file, and a cross-browser determinism check.
