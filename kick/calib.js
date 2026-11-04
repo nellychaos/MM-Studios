@@ -41,7 +41,12 @@ function err(rows, pf) { const B = [...Array(10)].map(() => [0, 0, 0]); let br =
   let ece = 0; for (const b of B) if (b[0]) ece += Math.abs(b[1] - b[2]) / rows.length; return { n: rows.length, ece: +ece.toFixed(3), brier: +(br / rows.length).toFixed(3), rate: +(rows.reduce((a, r) => a + r.y, 0) / rows.length).toFixed(3) }; }
 const sig = (w, f) => 1 / (1 + Math.exp(-f.reduce((a, v, i) => a + v * w[i], 0)));
 if (require.main === module) {
-  const N = +arg('--seeds', 600), train = sample(1, N + 1), test = sample(5001, 5001 + Math.round(N / 2));
+  const N = +arg('--seeds', 600), ck = arg('--checkpoint', null);
+  /* --checkpoint dir: samples go to disk in chunks of 25 seeds, keyed by the code's hash, so an interrupted run resumes where it stopped */
+  const tag = require('crypto').createHash('sha1').update(['moments.js', 'sim.js', 'physics.js', 'rules.js', 'cards.js'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8').replace(/\/\*CAL\*\/[^\n]*?\/\*CAL\*\//, '')).join('')).digest('hex').slice(0, 10);
+  const chunked = (a, b) => { if (!ck) return sample(a, b); fs.mkdirSync(ck, { recursive: true }); let out = []; for (let c = a; c < b; c += 25) { const f = `${ck}/${tag}-${c}-${Math.min(b, c + 25)}.json`;
+    if (fs.existsSync(f)) out = out.concat(JSON.parse(fs.readFileSync(f, 'utf8'))); else { const r = sample(c, Math.min(b, c + 25)); fs.writeFileSync(f + '.tmp', JSON.stringify(r)); fs.renameSync(f + '.tmp', f); out = out.concat(r); console.error('chunk', c, r.length); } } return out; };
+  const train = chunked(1, N + 1), test = chunked(5001, 5001 + Math.round(N / 2));
   let real = []; if (arg('--data')) real = fs.readFileSync(arg('--data'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).map(r => Object.assign(r, { wt: +arg('--real-weight', 1), src: r.src || 'real' }));
   const pool = (has('--real-only') ? [] : train).concat(real), W = {}, now = G.CAL, rep = {};
   for (const k of KINDS) { const rows = pool.filter(r => r.kind === k); W[k] = rows.length > 30 ? fit(rows, rows[0].f.length, k === 'shot' ? 2 : 1e-2) : now[k]; /* the shot has few positives: a firm ridge stops one feature running off (it was -51) */

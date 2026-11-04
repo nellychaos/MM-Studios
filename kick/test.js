@@ -63,7 +63,16 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
 { let n = 0, good = 0; for (let s = 1; s <= 300; s++) { const r = RU.bot(G.make(s)).r; for (const D of r.dec) if (D.chosen && D.chosen !== D.best) { const a = D.opts.find(q => q.id === D.chosen), b = D.opts.find(q => q.id === D.best); if (a && b && b.value > 0 && a.value / b.value > .75) { n++; if (D.dec >= 70) good++; } } }
   ok(n === 0 || good / n > .9, 'a close second best scores 70 or more'); }
 // bot conversion with the positioned keeper sits in a real range
-{ const e = {}; for (let s = 1; s <= 600; s++) { const k = RU.bot(G.make(s, .5)).r.end; e[k] = (e[k] || 0) + 1; } const sh = (e.goal || 0) + (e.saved || 0) + (e.wide || 0) + (e.over || 0), c = (e.goal || 0) / (sh || 1); ok(sh > 15 && c >= .08 && c <= .35, 'bot goals per shot ' + (100 * c).toFixed(1) + ' is plausible'); }
+/* outcome metrics against real-world ranges (tools/outcomes.js): the bot's choices struck again with a human's spread over 1200 seeds.
+   Short passes (under 15 m) 85 to 95 percent (league short pass completion is about 88 to 92, top sides higher), 15 to 30 m 70 to 85, over 30 m
+   50 to 65; goals per shot 8 to 15 percent (league conversion about 10); keeper saves 65 to 75 percent of shots on target. The old
+   test counted the bot's own few shots in 600 seeds, too small a sample to judge a rate (often under 20 shots) */
+{ const O = require('./tools/outcomes.js').outcomes(1200), r = x => (100 * x).toFixed(1);
+  ok(O.hpass.short >= .85 && O.hpass.short <= .95, 'short pass completion ' + r(O.hpass.short) + ' in 85 to 95');
+  ok(O.hpass.mid >= .70 && O.hpass.mid <= .85, 'mid pass completion ' + r(O.hpass.mid) + ' in 70 to 85');
+  ok(O.hpass.long >= .50 && O.hpass.long <= .65, 'long pass completion ' + r(O.hpass.long) + ' in 50 to 65');
+  ok(O.human.shots >= 300 && O.hconv >= .08 && O.hconv <= .15, 'goals per shot ' + r(O.hconv) + ' in 8 to 15 over ' + O.human.shots + ' shots');
+  ok(O.hsave >= .65 && O.hsave <= .75, 'keeper saves ' + r(O.hsave) + ' percent of shots on target, in 65 to 75'); }
 // pro mode: any ball is valued, the best found includes balls into space, only balls that really arrive count, and scoring stays relative
 { const BM = require('./bigmoments.js'); let beat = 0, arrive = 0, n = 0, rel = 0, det = 1, touch = 0, ownBest = 0;
   for (let s = 1; s <= 120; s++) { const M = G.make(s), ev = G.start(M), S = G.stateAt(M, 0, ev), E = G.options(M, 0, ev, M.carrier), fb = RU.found(M, S, 0, ev, M.carrier, E);
