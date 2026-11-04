@@ -28,7 +28,7 @@
   const AFORMS = Object.keys(ATT), DSHAPES = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', 'low block', 'high press'];
   // the keeper comes off his line on the line from the goal centre to the ball, further the closer the ball (narrowing the angle), and never more than 2.5 m out
   const keeperAt = b => { const d = hyp(b[0], b[1]) || 1, off = clamp(.3 + 18 / (d + 6), .5, 2.5); return [Math.round(100 * b[0] / d * off) / 100, Math.round(100 * Math.min(-0.6, b[1] / d * off)) / 100]; };
-  const BLOCK = { low: { line: [-19, -15], cw: .82, cz: .85 }, mid: { line: [-34, -26], cw: .95, cz: 1 }, high: { line: [-52, -42], cw: 1.05, cz: 1.1 } };
+  const BLOCK = { low: { line: [-19, -15], cw: .88, cz: .98 }, mid: { line: [-34, -26], cw: .95, cz: 1.15 }, high: { line: [-52, -42], cw: 1.05, cz: 1.1 } };
   const PHASES = {
     turnover: { name: 'Midfield turnover', carriers: ['DM', 'RCM', 'LCM', 'RDM', 'LDM'], zone: [-58, -44], blocks: ['mid', 'high'], jit: 3.2 },
     winger:   { name: 'Winger 1v1', carriers: ['RW', 'LW', 'RM', 'LM', 'RWB', 'LWB'], zone: [-32, -22], blocks: ['low', 'mid'], jit: 1.2, wide: [25, 30] },
