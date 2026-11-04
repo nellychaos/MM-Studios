@@ -63,10 +63,16 @@
   // force velocity sprint from his speed toward the spot: v(t) = vmax + (v0 - vmax) e^(-t/tau), tau = vmax / a0
   function reachDist(P, v, e, t, env) { const g = env && env.grip != null ? env.grip : surf(env && env.wet).grip; let v0 = v[0] * e[0] + v[1] * e[1]; const vp = Math.abs(-v[0] * e[1] + v[1] * e[0]);
     let s = v0 * (t < P.react ? t : P.react); t -= P.react; if (t <= 0) return s; const a0 = P.a0 < C * g ? P.a0 : C * g;
+    /* a cut sharp enough at pace to slip (the stepped rule: sp^2 sin^2 > 60 grip^2) loses drive while the grip is down: count the slip time times the grip it loses */
+    const sp = hyp(v[0], v[1]); if (sp > 3) { const c = v0 / sp; if (c < .5 && c > -.5 && sp * sp * (1 - c * c) > 60 * g * g) { const ts = SLIP.t * (1 - SLIP.grip); s += v0 * (t < ts ? t : ts); t -= ts; if (t <= 0) return s; } }
     const tt = vp / (C * g * (1 - LAT * clamp(vp / P.vmax, 0, 1))) * .5; t -= tt; if (t <= 0) return s;
     if (v0 < 0) { const tb = -v0 / (BRAKE * g); if (tb > t) return s + v0 * t + .5 * BRAKE * g * t * t; s -= v0 * v0 / (2 * BRAKE * g); t -= tb; v0 = 0; }
     const vm = P.vmax, tau = vm / a0; return s + vm * t + (v0 - vm) * tau * (1 - mexp(-t / tau)); }
-  function reachTime(P, p, v, q, r = .8, env, tmax = 8) { const dx = q[0] - p[0], dz = q[1] - p[1], d = hyp(dx, dz) - r; if (d <= 0) return 0; const e = [dx / (d + r), dz / (d + r)];
+  /* during his reaction he drifts on at his old velocity, so the direction he finally runs is from where the reaction leaves him */
+  const NR = new WeakMap(), noReact = P => { let Q = NR.get(P); if (!Q) { Q = Object.assign({}, P, { react: 0 }); NR.set(P, Q); } return Q; };
+  function reachTime(P, p, v, q, r = .8, env, tmax = 8) { if (P.react > 0) { const d0 = hyp(q[0] - p[0], q[1] - p[1]) - r; if (d0 <= 0) return 0; const pr = [p[0] + v[0] * P.react, p[1] + v[1] * P.react];
+      if (hyp(q[0] - pr[0], q[1] - pr[1]) - r <= 0) return reachTimeRaw(P, p, v, q, r, env, tmax); return P.react + reachTime(noReact(P), pr, v, q, r, env, tmax - P.react); } return reachTimeRaw(P, p, v, q, r, env, tmax); }
+  function reachTimeRaw(P, p, v, q, r = .8, env, tmax = 8) { const dx = q[0] - p[0], dz = q[1] - p[1], d = hyp(dx, dz) - r; if (d <= 0) return 0; const e = [dx / (d + r), dz / (d + r)];
     let lo = 0, hi = tmax; if (reachDist(P, v, e, hi, env) < d) return tmax; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (reachDist(P, v, e, m, env) >= d) hi = m; else lo = m; } return hi; }
   // the same race stepped through the agent (the honest one, for tests and the lab)
   function simReach(P, p, v, q, r = .8, env, tmax = 8, dt = 1 / 120) { const A = agent(p[0], p[1], P, { v }); A.pend = q.slice(); A.pendT = P.react; A.goal = [p[0] + v[0] * 9, p[1] + v[1] * 9]; A.arrive = false; if (P.react <= 0) { A.goal = q.slice(); A.pend = null; }

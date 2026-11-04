@@ -178,4 +178,15 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
 { let mx = 0, bent = 0; for (let s = 1; s <= 150; s++) { const M = G.make(s); M.A.forEach((a, i) => { if (a.run.type === 'hold' || a.role === 'GK') return; let curved = false;
     for (let T = a.run.d0 + .1; T < a.run.d0 + a.run.dur - .1; T += .1) { const v0 = G.runVel(M, i, T), v1 = G.runVel(M, i, T + .05), V = Math.hypot(v0[0], v0[1]); if (V < 1) continue; const ax = (v1[0] - v0[0]) / .05, az = (v1[1] - v0[1]) / .05, lat = Math.abs(ax * v0[1] - az * v0[0]) / V; if (lat > .5) curved = true; if (lat > mx) mx = lat; } if (curved) bent++; }); }
   ok(bent > 100, 'off the ball runs bend: ' + bent); ok(mx < 6.5, 'and never ask for more sideways grip than a run can use (6 m/s2): ' + mx.toFixed(2)); }
+// ---- slip and first touch sanity, and closed form reach against the stepped body on hard cuts (MECHANICS.md has the sources) ----
+{ const PH = require('./physics.js'), slipV = g => Math.sqrt(60 * g * g); // the 90 degree slip speed
+  ok(Math.abs(slipV(.8) / slipV(1) - .8) < 1e-9, 'wet slip speed is 80 percent of dry, the traction drop on wet grass (Twomey 2011: 10 to 25 percent)');
+  ok(slipV(1) > 7 && slipV(1) < PH.AVG.vmax, 'dry, a 90 degree cut slips only near top speed: ' + slipV(1).toFixed(2));
+  ok(Math.sqrt(60 * .64 / Math.sin(Math.PI / 4) ** 2) > 8, 'a 45 degree cut on a wet pitch does not slip at full sprint');
+  const d = o => { const r = PH.touch(o); return typeof r === 'number' ? r : r.d != null ? r.d : r.diff; };
+  ok(d({ speed: 10 }) < .6, 'a 10 m/s pass on the ground, unpressed, is an easy touch: ' + d({ speed: 10 }).toFixed(2)); ok(d({ speed: 26 }) > 1, 'a 26 m/s ball is a heavy touch: ' + d({ speed: 26 }).toFixed(2));
+  ok(d({ speed: 14, pres: 1 }) > d({ speed: 14 }) && d({ speed: 14, back: 1 }) > d({ speed: 14 }), 'pressure and a ball from behind make it harder');
+  const cases = [[[0, 0], [0, 20]], [[0, 7], [10, 0]], [[0, 7], [0, -10]], [[0, 7], [6, 6]], [[0, 5], [-4, -3]], [[0, 8], [12, 2]], [[0, 8.5], [-8, 4]], [[6, 0], [0, 10]]];
+  for (const w of [0, 1]) { let m = 0; for (const [v, q] of cases) { const a = PH.reachTime(PH.AVG, [0, 0], v, q, .8, w ? PH.SURF.wet : PH.SURF.dry), b = PH.simReach(PH.AVG, [0, 0], v, q, .8, w ? PH.SURF.wet : PH.SURF.dry); m = Math.max(m, Math.abs(a - b) / b); }
+    ok(m < (w ? .2 : .12), (w ? 'wet' : 'dry') + ' hard cut reach times within ' + (w ? 20 : 12) + ' percent of the stepped body: ' + (100 * m).toFixed(1)); } }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

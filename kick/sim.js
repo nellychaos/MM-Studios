@@ -109,7 +109,10 @@
     return { tech: id, name: tech.name, yaw: best.yaw, side: best.side, v: best.v, el: best.el, top: tech.top * best.v, bend: cm(bend), vd: cm(vd), arrive: cm(arrive), target: T, clamped: (best.side === tech.spin || best.side === -tech.spin || best.v === tech.vmax) };
   }
   // ---- the ball played against the players. W: { mates: [{ x, z, run: [dx, dz] }], defs: [[x, z]], keeper: { x, z }, wind } ----
-  const DEF = { react: 0.25, speed: 6.5, leash: 7, reach: 0.75, head: 2.0 }, KEEP = { react: 0.3, set: 4.0, dive: 4.0, reach: 0.9, diveReach: 1.4, top: 2.35 };
+  const DEF = { react: 0.25, speed: 6.5, leash: 7, reach: 0.75, head: 2.0 }, KEEP = { react: 0.22, set: 3.2, acc: 9, push: 0.1, dive: 4.2, reach: 0.9, diveReach: 1.4, top: 2.35 };
+  /* the keeper on a body model: he shuffles with a side step (accelerates at 9 m/s2 to 3.2 m/s, the side shuffle cap), and a dive is a
+     push off (0.12 s planted) then a launch at up to 4.2 m/s that the fall bleeds away; his hands reach out from 0.9 m to 1.4 m over the
+     first quarter second. Lateral COM speed in elite dives is about 3 to 4.5 m/s and the push off 0.1 to 0.2 s (Spratford 2009, Ibrahim 2019) */
   function fly(W, from, line, o = {}) {
     const S = strike(from, line, W.wind || [0, 0], !!W.wet); if (!S) return { kind: 'none', path: [] };
     const b = launch(from, S.yaw, S.el, S.v, S.side, S.top, !!W.wet), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
@@ -142,11 +145,11 @@
         const axk = K.pvx == null ? 0 : (b.v[0] - K.pvx) / DT; K.pvx = b.v[0];
         if (!K.dive) { let want; if (t > KEEP.react && tt < 3 && tt > 0) { want = bx + b.v[0] * tt + 0.5 * axk * tt * tt; const dx = want - K.x;
             // he shuffles across while he can, and goes down only when it is close and out of reach
-            if (tt < 0.7 && (dx > 0.9 || dx < -0.9)) { K.dive = dx > 0 ? 1 : -1; K.vx = clamp(dx / (tt > 0.12 ? tt : 0.12), -KEEP.dive, KEEP.dive); } }
+            if (tt < 0.7 && (dx > 0.9 || dx < -0.9)) { K.dive = dx > 0 ? 1 : -1; K.t0 = t; K.vx = clamp(dx / (tt > KEEP.push + .1 ? tt - KEEP.push : .1), -KEEP.dive, KEEP.dive); } }
           else want = K.x0;
-          if (!K.dive) { const st = KEEP.set * DT, dx = clamp(want, -3.3, 3.3) - K.x; K.x += dx > st ? st : dx < -st ? -st : dx; } }
-        else { K.x += K.vx * DT; K.vx *= 1 - 1.2 * DT; }
-        const ex = bx - K.x, ez = bz - K.z, rr = K.dive ? KEEP.diveReach : KEEP.reach; if (ex * ex + ez * ez < rr * rr && by < KEEP.top) { out = { kind: 'saved', dive: K.dive }; break; } }
+          if (!K.dive) { const dx = clamp(want, -3.3, 3.3) - K.x, sv = K.sv || 0, stop = Math.sqrt(2 * KEEP.acc * (dx > 0 ? dx : -dx)), tv = clamp(dx > 0 ? stop : -stop, -KEEP.set, KEEP.set), dv = clamp(tv - sv, -KEEP.acc * DT, KEEP.acc * DT); K.sv = sv + dv; K.x += K.sv * DT; } }
+        else if (t - K.t0 > KEEP.push) { K.x += K.vx * DT; K.vx *= 1 - 1.2 * DT; } else K.x += (K.sv || 0) * DT;
+        const ex = bx - K.x, ez = bz - K.z, rr = K.dive ? KEEP.reach + (KEEP.diveReach - KEEP.reach) * clamp((t - K.t0) / .25, 0, 1) : KEEP.reach; if (ex * ex + ez * ez < rr * rr && by < KEEP.top) { out = { kind: 'saved', dive: K.dive }; break; } }
       // the frame and the goal line
       if (pz < 0 && bz >= 0) { const inX = bx > -GOAL.w / 2 + R && bx < GOAL.w / 2 - R, inY = by < GOAL.h - R; out = { kind: inX && inY ? 'goal' : by >= GOAL.h - R && inX ? 'over' : 'wide', gx: cm(bx), gy: cm(by) }; break; }
       if (bx < -34 || bx > 34 || bz < -106 || b.rest) { out = { kind: b.rest ? 'stopped' : 'out' }; break; }

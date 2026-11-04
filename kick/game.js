@@ -100,7 +100,10 @@ function move(p, x, z, tx, tz, dt) { const o = p.root.position, dx = x - o.x, dz
   if (sp > 2.2 && dt > 0) { p.root.position.set(x, 0, z); const ry = Math.atan2(dx, dz), cur = p.root.rotation.y; let dd = ry - cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.root.rotation.y = cur + dd * Math.min(1, dt * 8); } else face(p, x, z, tx, tz);
   const want = sp > .7 ? 'stride' : p.rest; if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? cad(sp) : 1 }); } else if (want === 'stride' && p.full && p.full.cur) p.full.cur.timeScale = cad(sp); }
 /* stride rate from speed (KickPhys.gait: 1.4 strides a second jogging up to 2.4 sprinting, the rest of the speed is stride length), against the clip's own rate */
-const cad = sp => Math.min(1.6, Math.max(.5, KickPhys.gait(sp).f / 1.78));
+/* foot sliding: tools/foot-slide.mjs samples the stride clip with the body held still; the planted foot sweeps back at 1.28 m/s at
+   timeScale 1 (Scout's legs are short, a 0.26 m sweep). The slide on the ground is |v - timeScale x 1.28|, so the clip plays at
+   v / 1.28 up to 3x (no slide to 3.8 m/s), and above that the stride rate tops out and the rest shows as a long floaty stride */
+const VCLIP = 1.28, cad = sp => Math.min(3, Math.max(.5, sp / VCLIP));
 // ---- LOD: every player starts as a light stand in (capsule and head, shared geometry) so the pitch is up at once.
 // Only a small pool of full Scout models is parsed (9 instead of 22) and handed to the players nearest the ball ----
 const PX = { body: new THREE.CapsuleGeometry(.26, .9, 3, 8), head: new THREE.SphereGeometry(.17, 10, 8) }, skin = new THREE.MeshLambertMaterial({ color: '#c9a27e' });

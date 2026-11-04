@@ -15,7 +15,7 @@ function sample(s0, s1, reps = 3) { const out = [], R = G.rng(991);
       for (const w of [0, .6, 1.2, 2]) { const cl = RU.closedAt(M, r0.ev, r0.h, r0.T, r0.T + w); if (cl != null) break;
         const E = G.options(M, r0.T + w, r0.ev, r0.h);
         for (const o of E.list) { if (o.offside) continue; const kd = kindOf(o);
-          for (let n = 0; n < (kd === 'shot' ? reps * 4 : reps); n++) { const l = RU.lineFor(E.B, o), last = l.pts.length - 1, sp = kd === 'shot' ? .9 : kd === 'carry' ? .4 : 1.2;
+          for (let n = 0; n < (kd === 'shot' ? reps * 10 : reps); n++) { const l = RU.lineFor(E.B, o), last = l.pts.length - 1, sp = kd === 'shot' ? .9 : kd === 'carry' ? .4 : 1.2;
             const jx = (R() + R() - 1) * sp, jz = (R() + R() - 1) * sp; l.pts = l.pts.map((p, i) => [G.cm(p[0] + jx * i / last), G.cm(p[1] + jz * i / last)]); l.ms = Math.round(l.ms * (.88 + R() * .24)); l.t = w;
             const d = RU.play(M, pre.concat([l])).dec[k]; if (!d || d.out === 'closed' || d.out === 'time') continue;
             const y = kd === 'shot' ? +(d.out === 'goal') : kd === 'carry' ? +(d.out === 'carry') : +(d.out === 'pass' && d.chosen === o.id);
@@ -28,7 +28,7 @@ function fit(rows, dim, lam = 1e-2) { let w = new Array(dim).fill(0);
   for (let it = 0; it < 30; it++) { const g = new Array(dim).fill(0), H = [...Array(dim)].map(() => new Array(dim).fill(0));
     for (const r of rows) { const z = r.f.reduce((a, v, i) => a + v * w[i], 0), p = 1 / (1 + Math.exp(-z)), q = p * (1 - p) * (r.wt || 1);
       for (let i = 0; i < dim; i++) { g[i] += (p - r.y) * r.f[i] * (r.wt || 1); for (let j = 0; j < dim; j++) H[i][j] += q * r.f[i] * r.f[j]; } }
-    for (let i = 0; i < dim; i++) { g[i] += lam * w[i]; H[i][i] += lam; }
+    for (let i = 1; i < dim; i++) { g[i] += lam * w[i]; H[i][i] += lam; } /* ridge on the slopes, not the intercept */
     const step = solve(H, g); w = w.map((v, i) => v - step[i]); if (Math.max(...step.map(Math.abs)) < 1e-7) break; }
   return w.map(v => Math.round(v * 1e4) / 1e4); }
 function solve(A, b) { const n = b.length, M = A.map((r, i) => [...r, b[i]]);
@@ -44,7 +44,7 @@ if (require.main === module) {
   const N = +arg('--seeds', 600), train = sample(1, N + 1), test = sample(5001, 5001 + Math.round(N / 2));
   let real = []; if (arg('--data')) real = fs.readFileSync(arg('--data'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).map(r => Object.assign(r, { wt: +arg('--real-weight', 1), src: r.src || 'real' }));
   const pool = (has('--real-only') ? [] : train).concat(real), W = {}, now = G.CAL, rep = {};
-  for (const k of KINDS) { const rows = pool.filter(r => r.kind === k); W[k] = rows.length > 30 ? fit(rows, rows[0].f.length) : now[k];
+  for (const k of KINDS) { const rows = pool.filter(r => r.kind === k); W[k] = rows.length > 30 ? fit(rows, rows[0].f.length, k === 'shot' ? 2 : 1e-2) : now[k]; /* the shot has few positives: a firm ridge stops one feature running off (it was -51) */
     const t = test.filter(r => r.kind === k); rep[k] = { before: err(t, r => r.old), current: err(t, r => sig(now[k], r.f)), after: err(t, r => sig(W[k], r.f)) }; }
   console.log(JSON.stringify(rep, null, 1)); console.log('weights', JSON.stringify(W));
   if (has('--write')) { const p = __dirname + '/moments.js', s = fs.readFileSync(p, 'utf8'); fs.writeFileSync(p, s.replace(/\/\*CAL\*\/[^\n]*?\/\*CAL\*\//, `/*CAL*/const CAL = ${JSON.stringify(W)};/*CAL*/`)); console.log('written to moments.js'); } }

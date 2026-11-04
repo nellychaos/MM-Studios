@@ -179,7 +179,7 @@
       const off = offside(S, j, B), raw = air ? sa / (.86 - da * .003) : sg / (.97 - dg * .003), fx = FEAT.pass(raw, d, pres, bs), p = chance(air ? 'air' : 'ground', fx);
       out.push({ id: 'p' + j, kind: 'pass', to: j, role: M.A[j].role, run: M.A[j].run.type, label: label(M, S, B, j, tgt, air), air, target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f: fx, offside: off, value: off ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * bs * 10000) / 10000 }); }
     { const gl = hyp(B[0], B[1]) || 1, cx = -B[0] / gl * .35, cz = 1, cl = hyp(cx, cz), tgt = [B[0] + cx / cl * 6, B[1] + cz / cl * 6]; if (tgt[1] > -1) tgt[1] = -1;
-      const raw = lane(S, B, tgt, 6.2, M, false); let dn = 1e9, dp = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dp) dp = b; }
+      const raw = lane(S, B, tgt, 4.5, M, false); let dn = 1e9, dp = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dp) dp = b; }
       const f = FEAT.carry(raw, dn, dp), p = chance('carry', f); out.push({ id: 'carry', kind: 'carry', label: 'the carry', target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
     if (hyp(B[0], B[1]) < 35) { const d = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / d, 0, 1), raw = lane(S, B, [0, 0], 24, M, false), f = FEAT.shot(d, ang, raw, Math.abs(S.K[0] - B[0] * .9 / (d || 1))), p = chance('shot', f);
       const aim = S.K[0] - B[0] * .9 / d > 0 ? -2.7 : 2.7; out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [aim, 0], p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
@@ -193,7 +193,7 @@
     if (tgt[1] > -0.6 && Math.abs(tgt[0]) < 5 && hyp(B[0], B[1]) < 40) { const gd = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / gd, 0, 1), raw = lane(S, B, [tgt[0], 0], 24, M, false), f = FEAT.shot(gd, ang, raw, Math.abs(S.K[0] - tgt[0])), p = chance('shot', f);
       return Object.assign(base, { kind: 'shot', label: 'the shot', p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
     if (d < 6.5 || !inPitch(tgt)) { if (!inPitch(tgt)) return Object.assign(base, { kind: 'out', label: 'out of play', p: 0, value: 0 });
-      const raw = lane(S, B, tgt, 6.2, M, false); let dn = 1e9, dq = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dq) dq = b; }
+      const raw = lane(S, B, tgt, 4.5, M, false); let dn = 1e9, dq = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dq) dq = b; }
       const f = FEAT.carry(raw, dn, dq), p = chance('carry', f); return Object.assign(base, { kind: 'carry', label: d < 3 ? 'a set up touch' : 'the carry', p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
     const air = o.air != null ? !!o.air : d > 26, tt = air ? .0832 * Math.sqrt(16.46 * d) + .15 : d / ((Math.sqrt(81 + 6 * d) + 9) / 2) + .1;
     let j = -1, tm = 1e9; for (let i = 0; i < M.A.length; i++) { if (i === h) continue; const q = hasHold.has(i) ? S.A[i] : runPos(M, i, T + tt), qv = hasHold.has(i) ? [0, 0] : runVel(M, i, T + tt), e = hyp(q[0] - tgt[0], q[1] - tgt[1]), t = e < .8 ? 0 : PH.reachTime(Object.assign({}, (M.AP && M.AP[i]) || PH.AVG, { react: .15 }), q, qv, tgt, .8, gripOf(M)); if (t < tm) { tm = t; j = i; } }
