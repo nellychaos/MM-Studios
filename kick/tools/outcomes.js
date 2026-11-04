@@ -4,7 +4,7 @@ const SPREAD = +(process.env.SPREAD || 2.4);
 /* shots struck with a human's spread (the calibration's jitter), from every state where the bot shot: on target, saved, scored */
 function humanShots(M, lines, k, reps, R, H) { const pre = lines.slice(0, k), r0 = RU.play(M, pre); if (r0.end !== 'open') return; const E = G.options(M, r0.T, r0.ev, r0.h), o = E.list.find(q => q.kind === 'shot'); if (!o) return;
   for (let n = 0; n < reps; n++) { const l = RU.lineFor(E.B, o), last = l.pts.length - 1, jx = (R() + R() - 1) * SPREAD, jz = (R() + R() - 1) * SPREAD; l.pts = l.pts.map((p, i) => [G.cm(p[0] + jx * i / last), G.cm(p[1] + jz * i / last)]); l.ms = Math.round(l.ms * (.88 + R() * .24));
-    const d = RU.play(M, pre.concat([l])).dec[k]; if (!d) continue; H.shots++; if (d.out === 'goal') H.goal++; else if (d.out === 'saved') H.saved++; else if (d.out === 'wide' || d.out === 'over') H.off++; else H.blocked++; } }
+    const d = RU.play(M, pre.concat([l])).dec[k]; if (!d) continue; H.shots++; if (global.SK) global.SK.push([d.skel && d.skel.ft ? 1 : 0, d.skel ? d.skel.bal : 0, d.out === 'goal' ? 1 : 0, d.from, d.out]); if (d.out === 'goal') H.goal++; else if (d.out === 'saved') H.saved++; else if (d.out === 'wide' || d.out === 'over') H.off++; else H.blocked++; } }
 /* the bot's passes struck again with a human's spread (the calibration's 1.2 m and 12 percent pace), by length */
 function humanPass(M, lines, k, reps, R, HP, key) { const pre = lines.slice(0, k);
   for (let n = 0; n < reps; n++) { const l = JSON.parse(JSON.stringify(lines[k])), last = l.pts.length - 1, jx = (R() + R() - 1) * 1.2, jz = (R() + R() - 1) * 1.2; l.pts = l.pts.map((p, i) => [G.cm(p[0] + jx * i / last), G.cm(p[1] + jz * i / last)]); l.ms = Math.round(l.ms * (.88 + R() * .24));
