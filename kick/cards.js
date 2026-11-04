@@ -44,9 +44,9 @@
   const u = x => clamp((x - 25) / 72, 0, 1);
   function body(c) { const S = c.sub, keeperish = c.group === 'gk';
     const P = { vmax: r2(7.8 + 2 * u(S.sprint)), a0: r2(8.6 + 3 * u(S.acceleration)), react: r2(.40 - .16 * u((S.positioning + S.vision) / 2)), mass: Math.round(64 + 22 * u(S.strength)),
-      ft: r2(1.25 - .5 * u(S.firstTouch)), perr: Math.round((.004 + .03 * (1 - u((S.short + S.long) / 2))) * 10000) / 10000, curve: r2(.55 + .45 * u(S.curve)), weak: c.weak, foot: c.foot,
+      ft: r2(1.25 - .5 * u(S.firstTouch)), serr: Math.round((.06 + .1 * (1 - u((S.finishing + S.power) / 2))) * 10000) / 10000, perr: Math.round((.004 + .03 * (1 - u((S.short + S.long) / 2))) * 10000) / 10000, curve: r2(.55 + .45 * u(S.curve)), weak: c.weak, foot: c.foot,
       tight: r2(1.2 - .4 * u(S.control)), tackle: r2(.75 + .3 * u(S.tackling)), inter: r2(.55 + .35 * u(S.interceptions)) };
-    if (keeperish) { P.kreact = r2(.30 - .1 * u(c.gk.reflex)); P.kdive = r2(1.2 + .3 * u(c.gk.reach)); P.kspeed = r2(3.7 + .8 * u(c.gk.agility)); }
+    if (keeperish) { P.kreact = r2(.30 - .1 * u(c.gk.reflex)); P.kdive = r2(1.1 + .3 * u(c.gk.reach)); P.kspeed = r2(3.5 + .8 * u(c.gk.agility)); }
     return P; }
   const API = { hash, pos, POS, TEND, FACE, LABEL, SUB, GKF, GKL, make, team, body, u };
   root.KickCards = API; if (N) module.exports = API;

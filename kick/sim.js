@@ -114,7 +114,7 @@
      push off (0.12 s planted) then a launch at up to 4.2 m/s that the fall bleeds away; his hands reach out from 0.9 m to 1.4 m over the
      first quarter second. Lateral COM speed in elite dives is about 3 to 4.5 m/s and the push off 0.1 to 0.2 s (Spratford 2009, Ibrahim 2019) */
   /* the ball's path from now: a copy stepped for 2.4 s, kept every 0.05 s as [x, y, z, t] */
-  function predict(b, wind) { const c = Object.assign({}, b, { p: b.p.slice(), v: b.v.slice(), w: b.w.slice() }), out = []; for (let n = 1; n <= 288; n++) { if (!c.rest) step(c, wind); if (n % 6 === 0) out.push([c.p[0], c.p[1], c.p[2], n * DT]); } return out; }
+  function predict(b, wind) { const c = Object.assign({}, b, { p: b.p.slice(), v: b.v.slice(), w: b.w.slice() }), out = []; for (let n = 1; n <= 288; n++) { if (!c.rest) step(c, wind); if (n % 6 === 0) out.push([c.p[0], c.p[1], c.p[2], n * DT, Math.sqrt(c.v[0] * c.v[0] + c.v[1] * c.v[1] + c.v[2] * c.v[2])]); } return out; }
   /* one receiver's plan: the earliest predicted spot (ball under 1.9 m) he can reach before it with his body model; he runs there and
      arrives slowed (the agent's braking), so a ball behind him means brake, plant, turn and collect, a ball ahead means he meets it
      in stride, an underhit ball brings him short. An overhit ball he chases to where it will stop if he can get there in time, else he
@@ -123,7 +123,9 @@
     if (!m.A) { const q0 = W.mateAt(i, t - DT), q1 = W.mateAt(i, t); m.A = PH.agent(q1[0], q1[1], Object.assign({}, (W.ap && W.ap[i]) || PH.AVG, { react: 0 }), { v: [(q1[0] - q0[0]) / DT, (q1[1] - q0[1]) / DT] }); m.A.goal = q1.slice(); m.A.arrive = true;
       let dmin = 1e9; for (const q of PP) { const e = (q[0] - q1[0]) * (q[0] - q1[0]) + (q[2] - q1[1]) * (q[2] - q1[1]); if (e < dmin) dmin = e; } m.inv = dmin < 196; m.plan = null; }
     if (!m.inv) { const q = W.mateAt(i, t), q0 = W.mateAt(i, t - DT); m.A.p = q.slice(); m.A.v = [(q[0] - q0[0]) / DT, (q[1] - q0[1]) / DT]; m.x = q[0]; m.z = q[1]; return; }
-    if (!m.plan || m.planT !== PP) { m.planT = PP; let best = null; for (const q of PP) { if (q[1] > 1.9) continue; const ta = PH.reachTime(m.A.P, m.A.p, m.A.v, [q[0], q[2]], .5, SF, 4); if (ta <= q[3] - (t - (PP.t0 || t))) { best = q; break; } }
+    /* of the spots he can reach, the earliest, unless one in the next 0.6 s is a much easier touch (a dropping ball let down to the
+       chest or foot, or taken after its bounce; a ball on the ground he takes at once): he picks the easiest of those, earlier ones winning ties */
+    if (!m.plan || m.planT !== PP) { m.planT = PP; let best = null, bt = 1e9, t1 = 1e9; for (const q of PP) { if (q[3] > t1) break; if (q[1] > 1.9) continue; const ta = PH.reachTime(m.A.P, m.A.p, m.A.v, [q[0], q[2]], .5, SF, 4); if (ta <= q[3] - (t - (PP.t0 || t))) { if (t1 > 1e8) { t1 = q[3] + .6; if (q[1] < .5) { best = q; break; } } const e = PH.touch({ speed: q[4], height: q[1] }) + .05 * (q[3] - (t1 - .6)); if (e < bt - 1e-9) { bt = e; best = q; } } }
       if (!best) { const L = PP[PP.length - 1], ta = PH.reachTime(m.A.P, m.A.p, m.A.v, [L[0], L[2]], .5, SF, 4); best = ta < 3.5 ? L : null; }
       m.plan = best ? [best[0], best[2]] : [m.A.p[0] + m.A.v[0] * .4, m.A.p[1] + m.A.v[1] * .4]; m.give = !best; }
     PH.setGoal(m.A, m.plan, { now: true, arrive: true }); PH.step(m.A, DT, SF); m.x = m.A.p[0]; m.z = m.A.p[1]; }
@@ -132,7 +134,9 @@
     /* the passer's card: execution error on the line (a hash of the strike, so the same pass always errs the same way), more when it
        falls to his weaker foot, and how much bend he can put on it */
     const pp = W.ap && W.passer != null && W.ap[W.passer]; if (pp && pp.perr) { const hk = (Math.round(S.yaw * 1e6) * 2654435761 + Math.round(S.v * 1000) * 40503 + Math.round(from[0] * 100) * 69069) >>> 0, hu = PH.hash ? PH.hash(hk) : .5, hw = PH.hash ? PH.hash((hk + 7) >>> 0) : 1;
-      const wf = hw < .3 ? 1 + (5 - (pp.weak || 3)) * .15 : 1; S.yaw += pp.perr * wf * (2 * hu - 1); if (pp.curve) S.side *= pp.curve; }
+      const wf = hw < .3 ? 1 + (5 - (pp.weak || 3)) * .15 : 1; let dn = 9; for (const d of (W.defs || [])) { const e = Math.sqrt((d[0] - from[0]) * (d[0] - from[0]) + (d[1] - from[1]) * (d[1] - from[1])); if (e < dn) dn = e; }
+      /* a man closing him down: up to four times the error inside 1 m, none beyond 4 m */ const pf = dn < 4 ? 1 + 3 * (4 - (dn < 1 ? 1 : dn)) / 3 : 1; const shot = S.target && S.target[1] > 0, er = shot ? (pp.serr || .03) * (1 + Math.sqrt((S.target[0] - from[0]) * (S.target[0] - from[0]) + from[1] * from[1]) / 20) : pp.perr;
+      /* a shot: the striker's finishing error grows with distance; it can go wide or over */ S.yaw += er * wf * pf * (2 * hu - 1); if (shot) S.el += er * pf * (2 * PH.hash((hk + 13) >>> 0) - 1); S.v *= 1 + pp.perr * pf * (2 * PH.hash((hk + 11) >>> 0) - 1) * 4; if (pp.curve) S.side *= pp.curve; }
     const b = launch(from, S.yaw, S.el, S.v, S.side, S.top, !!W.wet), wind = W.wind || [0, 0], path = o.path ? [b.p.slice()] : null;
     const SF = W.wet ? PH.SURF.wet : PH.SURF.dry, defs = (W.defs || []).map((d, j) => { const A = PH.agent(d[0], d[1], (W.dp && W.dp[j]) || { vmax: 8.6, a0: 9.8, react: DEF.react }, { v: W.dv && W.dv[j] ? W.dv[j] : [0, 0] }); A.goal = [d[0], d[1]]; return { x: d[0], z: d[1], x0: d[0], z0: d[1], wall: !!d[2], A }; }), mates = (W.mates || []).map(m => ({ x: m[0], z: m[1], run: m[2] ? [m[2], m[3]] : [0, 0] }));
     const KP = W.kp || {}, KR = KP.kreact || KEEP.react, KD = KP.kspeed || KEEP.dive, KDR = KP.kdive || KEEP.diveReach, K = W.keeper ? { x: W.keeper.x, x0: W.keeper.x, z: W.keeper.z, dive: 0, vx: 0 } : null; let out = null, t = 0, pz = b.p[2], maxY = R, travelled = 0;
