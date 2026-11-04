@@ -405,6 +405,17 @@ MECHANICS.md has a Players section. The lab covers sprint, cut, stop, shuffle an
      3. Supporting movement: second runners, decoys and a support angle for the carrier.
      4. Defender response with a lag from card awareness (about 0.25 to 0.6 s). Test: a higher-awareness defender reacts sooner, and lines drop when a runner goes.
      5. Balance test: in suitable situations (a runner with space behind and the carrier not pressed), holding the aim for a called run beats an instant pass on outcome. Under tight pressure it does not, because of the clock and closing down.
+4. **M3b Body control and contact (L2, L3, L9). After M3 (Nelson, 2026-11-04).**
+   - The rabbit model is only the render skin. Under it sits an articulated functional skeleton: hips facing, torso, plant foot, kicking foot and head height. The current model does not block this; the sim owns the pose and the animation follows it.
+   - Layers, in order, each with tests:
+     1. Functional skeleton: hips facing, torso lean, plant foot, kicking foot (strong or weak) and head height, driven by the sim.
+     2. Contact surfaces: instep, outside, sole, thigh, chest and head, chosen from ball height, ball speed, body facing and the foot available.
+     3. Balance state: set by plant foot, lean, speed and contact; it limits what the next touch can do.
+     4. First time shots and one touch passes: quality depends on approach angle, body shape, strong or weak foot, and ball speed and height. Test: first time shot conversion sits below controlled shot conversion, in the real range.
+     5. Aerial flight reading and jump timing, with heading types: power, placed, flick, cushion and clear. Test: header on target rate in the real range.
+     6. Aerial duels decided by jump, timing, strength and position. Test: aerial duel win rates follow the attribute gap, in the real range.
+     7. Shielding and contact.
+   - Animation follows the sim pose, never the reverse. Tests use real world ranges where known.
 4. **M4 Shared core (L0).** One `core.js` for hash and math, a golden-hash file, and a cross-browser determinism check.
 5. **M5 Continuous team behaviour (L6).** Re-solve the defensive shape every 0.25 s during play, with cover shadows and a second presser.
 6. **M6 Fatigue and duels (L2, L5).** Stamina and strength hooked into the body, shielding and contact.
