@@ -100,9 +100,9 @@
     const s = u - tau * (1 - PH.mexp(-u / tau)); return [a.x + r.vx * s, a.z + r.vz * s]; }
   function runVel(M, i, T) { const r = M.A[i].run, u = T - r.d0; if (u <= 0 || u >= r.dur) return [0, 0]; const { V, tau } = runK(M, i); if (V <= 0) return [0, 0]; const f = 1 - PH.mexp(-u / tau); return [r.vx * f, r.vz * f]; }
   function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
-    if (!e) return runPos(M, i, T); if (e.kind === 'carry') { const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; } return e.at.slice(); }
+    if (!e) return runPos(M, i, T); if (e.kind === 'carry') { if (e.dr) { const q = PH.dribbleAt(e.dr, T - e.t); return [e.from[0] + e.dr.e[0] * q.s, e.from[1] + e.dr.e[1] * q.s]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; } return e.at.slice(); }
   function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9) e = x; return e; }
-  function ballAt(M, ev, T) { const e = evAt(ev, T); if (e.kind === 'hold') return e.at.slice(); const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
+  function ballAt(M, ev, T) { const e = evAt(ev, T); if (e.kind === 'hold') return e.at.slice(); if (e.kind === 'carry' && e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), s = q.s + q.ahead < e.dr.d + .3 ? q.s + q.ahead : e.dr.d + .3; return [e.from[0] + e.dr.e[0] * s, e.from[1] + e.dr.e[1] * s]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
   const holderAt = (ev, T) => { const e = evAt(ev, T); return e.kind === 'flight' ? -1 : e.i; };
   function stepDefs(M, ev, Dp, s, dt) { const b = ballAt(M, ev, s), h = holderAt(ev, s), A = M.A.map((a, i) => posAt(M, ev, i, s)), sh = clamp(b[0] * M.shiftK, -12, 12);
     const L = Math.max(M.lineZ, Math.min(-6, b[1] + 7)); let pj = -1;

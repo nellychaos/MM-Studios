@@ -141,7 +141,8 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const roll = (v, wet, top) => { const b = SIM.launch([0, 0], 0, 0, v, 0, top == null ? 4.5 * v : top, wet); let t = 0; while (!b.rest && t < 30) { SIM.step(b, [0, 0]); t += SIM.DT; } return [b.p[2], t]; };
   { const [d10] = roll(10, false), [w10] = roll(10, true), [d6] = roll(6, false), [n10] = roll(10, false, 0); ok(d10 > 22 && d10 < 36, 'a 10 m/s ground pass rolls 22 to 36 m: ' + d10.toFixed(1)); ok(d6 > 10 && d6 < 18, 'a 6 m/s pass rolls 10 to 18 m: ' + d6.toFixed(1)); ok(w10 > d10, 'the ball runs on a wet pitch ' + w10.toFixed(1)); ok(n10 < d10, 'a skidding ball with no topspin loses more ' + n10.toFixed(1)); }
   { const b = { p: [0, 2, 0], v: [0, 0, 0], w: [0, 0, 0], sf: PH.SURF.dry }; let mx = 0; for (let i = 0; i < 600; i++) { SIM.step(b, [0, 0]); if (b.bounces === 1 && b.v[1] >= 0) mx = Math.max(mx, b.p[1]); } ok(mx > .6 && mx < 1.0, 'dropped from 2 m it rebounds 0.6 to 1.0 m off turf (FIFA turf test): ' + mx.toFixed(2)); }
-  { const b = SIM.launch([0, 0], 0, .26, 25, 57, 3); while (b.p[2] < 25) SIM.step(b, [0, 0]); ok(Math.abs(b.p[0]) > 2.5 && Math.abs(b.p[0]) < 5, 'a 25 m/s free kick with 9 rev/s sidespin bends 2.5 to 5 m over 25 m: ' + b.p[0].toFixed(2)); }
+  { const b = SIM.launch([0, 0], 0, .33, 25, 57, 3); let w = null; while (b.p[2] < 25) { SIM.step(b, [0, 0]); if (w == null && b.p[2] >= 9.15) w = b.p[1]; }
+    ok(w > 2.25 && w < 2.8, 'the free kick clears a jumping wall at 9.15 m (above 2.25 m): ' + w.toFixed(2)); ok(b.p[1] > .5 && b.p[1] < 2.3, 'and dips under the bar at 25 m: ' + b.p[1].toFixed(2)); ok(Math.abs(b.p[0]) > 2.5 && Math.abs(b.p[0]) < 5, 'a 25 m/s free kick with 9 rev/s sidespin bends 2.5 to 5 m over 25 m: ' + b.p[0].toFixed(2)); }
   { const b = SIM.launch([0, 0], 0, .1, 30, 0, 15); let t = 0; while (b.p[2] < 20) { SIM.step(b, [0, 0]); t += SIM.DT; } ok(t > .7 && t < .9, 'a 30 m/s driven shot covers 20 m in 0.7 to 0.9 s: ' + t.toFixed(2)); }
   { const sp = [], b = SIM.launch([0, 0], 0, .1, 30, 0, 0); b.w = [0, 0, 0]; let t = 0; while (t < 1) { SIM.step(b, [0, 0]); t += SIM.DT; } ok(SIM.cd(8) > .4 && SIM.cd(20) < .25, 'drag crisis between slow and fast'); }
   { const b = { p: [0, 1, 0], v: [0, -3, 6], w: [0, 0, 0], sf: PH.SURF.dry }; while (!b.bounces) SIM.step(b, [0, 0]); const R = SIM.R; ok(b.w[0] > 1 && b.v[2] < 6, 'a bounce turns slide into topspin ' + b.w[0].toFixed(1)); }
@@ -152,4 +153,21 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   // the wet pitch reaches the moment
   { let w = 0; for (let s = 1; s <= 200; s++) if (G.make(s).wet) w++; ok(w > 20 && w < 90, 'some pitches are wet ' + w + '/200'); }
 }
+// ---- dribbling: touch rhythm from speed and pressure, the ball ahead of the body, heavy touches ----
+{ const PH = require('./physics.js'), R = require('./rules.js');
+  const free = PH.dribblePlan([0, 0], [0, 6], PH.AVG, 0), pr = PH.dribblePlan([0, 0], [0, 6], PH.AVG, 1), fast = PH.dribblePlan([0, 0], [0, 25], PH.AVG, .9, true);
+  ok(pr.dt < free.dt && pr.ahead < free.ahead, 'under pressure the touches come closer and tighter: ' + free.dt + '/' + free.ahead + ' vs ' + pr.dt + '/' + pr.ahead);
+  ok(free.ahead > .7 && free.ahead < 1.6, 'a free carry runs the ball about a metre ahead: ' + free.ahead); ok(fast.heavy && !free.heavy, 'a long fast carry under pressure on a wet pitch is a heavy touch risk');
+  ok(fast.T > 25 / 7.3 && fast.T < 25 / 5, 'a 25 m carry runs at 5 to 7.2 m/s: ' + (25 / fast.T).toFixed(2));
+  let n = 0, t = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), b = G.stateAt(M, 0).A[M.carrier], r = R.play(M, [{ t: 0, pts: [b, [b[0], b[1] - 5]] }]), d = r.dec[0]; if (d && d.chosen === 'carry') { n++; if (d.out === 'tackled') t++; } }
+  ok(n > 150 && t / n > .01 && t / n < .2, 'short carries are lost some of the time, between touches or to a tackle: ' + t + '/' + n); }
+
+// ---- team shapes against tracking data (Castellano 2013, Moura 2012, Fradua 2013): see MECHANICS.md ----
+{ const agg = { d: [0, 0, 0], a: [0, 0, 0], gap: [0, 0, 0] }, rng = (a, k) => Math.max(...a.map(p => p[k])) - Math.min(...a.map(p => p[k]));
+  for (let s = 1; s <= 300; s++) { const M = G.make(s); if (M.phase === 'counter') continue; const S = G.stateAt(M, 0), D = S.D.filter((p, j) => !M.D[j].recover), A = S.A.filter((p, i) => M.A[i].role !== 'GK');
+    agg.d[0]++; agg.d[1] += rng(D, 1); agg.d[2] += rng(D, 0); agg.a[1] += rng(A, 1); agg.a[2] += rng(A, 0);
+    const row = r => { const z = S.D.filter((p, j) => M.D[j].row === r && !M.D[j].recover).map(p => p[1]); return z.length ? z.reduce((x, y) => x + y) / z.length : null; }, r0 = row(0), r1 = row(1); if (r0 != null && r1 != null) { agg.gap[0]++; agg.gap[1] += r0 - r1; } }
+  const n = agg.d[0], dl = agg.d[1] / n, dw = agg.d[2] / n, al = agg.a[1] / n, aw = agg.a[2] / n, g = agg.gap[1] / agg.gap[0];
+  ok(dl > 22 && dl < 45, 'defending block length 22 to 45 m: ' + dl.toFixed(1)); ok(dw > 32 && dw < 50, 'defending block width 32 to 50 m: ' + dw.toFixed(1));
+  ok(aw > dw + 8 && aw < 62, 'in possession the team is wider than the block: ' + aw.toFixed(1)); ok(al > dl, 'and longer: ' + al.toFixed(1)); ok(g > 6 && g < 15, 'back line to midfield line 6 to 15 m: ' + g.toFixed(1)); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
