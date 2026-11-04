@@ -186,24 +186,33 @@ $('peek').addEventListener('pointerdown', e => { e.stopPropagation(); if (ST.pha
 /* the aim: pull back from anywhere (like a golf swing), release to strike. The pull sets the direction (the ball goes the other way) and the power
    (how far, from the length on screen); bend the pull and the ball curls that way round; the type is the chip row, Auto picks it from the distance */
 /* each kind of ball has its own colour on the preview and the trail */
-const TCOL = { pass: '#F4EEE6', ground: '#F4EEE6', through: '#7FD39A', driven: '#E8622C', instep: '#F2C14E', outside: '#F2C14E', lofted: '#7FB8E8', chip: '#C9A0E8' };
+const TCOL = { carry: '#FFD27A', pass: '#F4EEE6', ground: '#F4EEE6', through: '#7FD39A', driven: '#E8622C', instep: '#F2C14E', outside: '#F2C14E', lofted: '#7FB8E8', chip: '#C9A0E8' };
 const AIMT = { type: 'auto' }, near = 6.5;
 /* the pull is read as if it began on the ball, wherever the finger went down, so the same pull always means the same ball */
 const onScr = (x, y) => onPitch({ clientX: x, clientY: y }), pullPts = () => { const b = ST.S.ball; pv.set(b[0], 0, b[1]).project(cam); const bx = (pv.x * .5 + .5) * innerWidth, by = (-pv.y * .5 + .5) * innerHeight, s0 = D.sx[0];
   const o = []; for (const q of D.sx) { const p = onScr(bx + q[0] - s0[0], by + q[1] - s0[1]); if (p) o.push(p); } return o; };
 const aimNow = () => { const P = pullPts(); if (P.length < 2) return null; const a = P[0], c = P[P.length - 1], wx = a[0] - c[0], wz = a[1] - c[1], wl = Math.hypot(wx, wz);
   const px = Math.hypot(D.sx[D.sx.length - 1][0] - D.sx[0][0], D.sx[D.sx.length - 1][1] - D.sx[0][1]), full = .34 * Math.min(innerWidth, innerHeight); if (px < 10 || wl < .05) return null;
-  const dist = Math.min(SIM.MAXLEN - .2, 2 + Math.pow(Math.min(1.25, px / full), 1.15) * 46), ux = wx / wl, uz = wz / wl;
+  const dist = AIMT.type === 'carry' ? 1.5 + Math.min(1, px / full) * 12.5 /* Carry: the pull sets how far he runs it, and so his speed and how far he knocks it */ : Math.min(SIM.MAXLEN - .2, 2 + Math.pow(Math.min(1.25, px / full), 1.15) * 46), ux = wx / wl, uz = wz / wl;
   /* the bend: the furthest the pull strays from its straight line, signed by the side (a point reflection keeps the side, so the ball bows the same way) */
   let dev = 0; for (const q of P) { const ox = q[0] - a[0], oz = q[1] - a[1], cr = (-ux) * oz - (-uz) * ox; if (Math.abs(cr) > Math.abs(dev)) dev = cr; }
   const curve = Math.round(Math.max(-1, Math.min(1, -dev / Math.max(1, wl) * 2.0)) * 10) / 10;
   return { dx: Math.round(ux * dist * 100) / 100, dz: Math.round(uz * dist * 100) / 100, curve: Math.abs(curve) < .2 ? 0 : curve, type: AIMT.type }; };
 const prevRb = flat('#F4EEE6', .7); const prevG = new THREE.Group(); scene.add(prevG); const prevM = new THREE.LineBasicMaterial({ color: '#F4EEE6', transparent: true, opacity: .95, depthTest: false }), prevDot = new THREE.Mesh(new THREE.RingGeometry(.55, .8, 32), flat('#F4EEE6', .95)); prevDot.rotation.x = -Math.PI / 2; prevDot.renderOrder = 8;
-function preview() { for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); const A = aimNow(); if (!A) return; const B = ST.S.ball, T = [B[0] + A.dx, B[1] + A.dz], L = Math.hypot(A.dx, A.dz);
-  let pts; if (L <= near && T[1] <= -.5) pts = [[B[0], .05, B[1]], [T[0], .05, T[1]]]; else { const r = SIM.fly({ mates: [], defs: [], wind: ST.M.wind || [0, 0] }, B, SIM.clean({ pts: [B, T], aim: A }), { path: 1 }); pts = (r.path || []).filter((q, i) => i % 3 === 0).map(q => [q[0], Math.max(.05, q[1]), q[2]]); }
+/* the carry preview: a dot where each touch lands, and a ring on any defender who can get to a touch before he does */
+const carryG = new THREE.Group(); scene.add(carryG); const cTouch = flat('#FFD27A', .95), cThreat = flat('#E8622C', .9);
+function carryMarks(o) { for (const m of carryG.children) m.geometry.dispose(); carryG.clear(); if (!o || !ST.M) return; const PH = G.PH, M = ST.M, S = ST.S, h = ST.res ? ST.res.h : M.carrier, B = o.B, T = o.T;
+  let dn = 9; for (const d of S.D) dn = Math.min(dn, Math.hypot(d[0] - B[0], d[1] - B[1]));
+  const dr = PH.dribblePlan(B, T, (M.AP && M.AP[h]) || PH.AVG, dn < 4 ? (4 - dn) / 4 : 0, !!M.wet), hit = new Set();
+  dr.touches.forEach((t0, k) => { const t1 = k + 1 < dr.touches.length ? dr.touches[k + 1] : dr.T, q = PH.dribbleAt(dr, (t0 + t1) / 2), s = Math.min(dr.d, q.s + q.ahead), p = [B[0] + dr.e[0] * s, B[1] + dr.e[1] * s];
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(dr.heavy ? .5 : .35, 20), cTouch); dot.rotation.x = -Math.PI / 2; dot.position.set(p[0], .05, p[1]); dot.renderOrder = 9; carryG.add(dot);
+    S.D.forEach((d, j) => { if (PH.reachTime((M.DP && M.DP[j]) || PH.AVG, d, (S.Dv && S.Dv[j]) || [0, 0], p, .7, M.wet ? PH.SURF.wet : PH.SURF.dry) < t0 + (t1 - t0) / 2) hit.add(j); }); });
+  for (const j of hit) { const r = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.45, 32), cThreat); r.rotation.x = -Math.PI / 2; r.position.set(S.D[j][0], .06, S.D[j][1]); r.renderOrder = 9; carryG.add(r); } }
+function preview() { carryMarks(null); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); const A = aimNow(); if (!A) return; const B = ST.S.ball, T = [B[0] + A.dx, B[1] + A.dz], L = Math.hypot(A.dx, A.dz);
+  const carry = (A.type === 'carry' || (A.type === 'auto' && L <= near)) && T[1] <= -.5; carryMarks(carry ? { B, T } : null); let pts; if (carry) pts = [[B[0], .05, B[1]], [T[0], .05, T[1]]]; else { const r = SIM.fly({ mates: [], defs: [], wind: ST.M.wind || [0, 0] }, B, SIM.clean({ pts: [B, T], aim: A }), { path: 1 }); pts = (r.path || []).filter((q, i) => i % 3 === 0).map(q => [q[0], Math.max(.05, q[1]), q[2]]); }
   if (pts.length < 2) return; const g = new THREE.BufferGeometry().setFromPoints(pts.map(q => new THREE.Vector3(q[0], q[1], q[2]))), ln = new THREE.Line(g, prevM); ln.renderOrder = 8; prevG.add(ln);
   const rb = new THREE.Mesh(ribbon(pts.map(q => [q[0], q[2]]), .13, .03), prevRb); rb.renderOrder = 8; prevG.add(rb); /* its track on the grass, thick enough to read on a phone */
-  const ak = $('types').dataset.auto || A.type; prevDot.position.set(T[0], .04, T[1]); prevG.add(prevDot); $('types').dataset.auto = A.type === 'auto' ? (L <= near && T[1] <= -.5 ? 'carry' : T[1] > -.5 ? 'driven' : L > 32 ? 'lofted' : 'ground') : ''; const kk = $('types').dataset.auto || A.type, col = TCOL[kk] || '#F4EEE6'; prevM.color.set(col); prevRb.color.set(col); prevDot.material.color.set(col);
+  const ak = $('types').dataset.auto || A.type; prevDot.position.set(T[0], .04, T[1]); prevG.add(prevDot); $('types').dataset.auto = A.type === 'auto' ? (carry ? 'carry' : T[1] > -.5 ? 'driven' : L > 32 ? 'lofted' : 'ground') : ''; const kk = $('types').dataset.auto || A.type, col = TCOL[kk] || '#F4EEE6'; prevM.color.set(col); prevRb.color.set(col); prevDot.material.color.set(col);
   document.querySelectorAll('#types button').forEach(x => x.classList.toggle('auto', x.dataset.t === kk)); }
 const tapOk = e => !e.target.closest || !e.target.closest('button,.card,#review,#types,#peek');
 addEventListener('pointerdown', e => { if (ST.phase !== 'live' || document.querySelector('.card.on') || D.on || !tapOk(e)) return; const p = onPitch(e); if (!p) return; peek(false);
@@ -211,10 +220,10 @@ addEventListener('pointerdown', e => { if (ST.phase !== 'live' || document.query
   const k = $('knob'); k.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; k.classList.add('on'); e.preventDefault(); }, { passive: false });
 addEventListener('pointermove', e => { if (!D.on || e.pointerId !== D.id) return; const p = onPitch(e); if (!p) return; D.pts.push(p); D.sx.push([e.clientX, e.clientY]); if (D.pts.length > 200) { D.pts.splice(1, 1); D.sx.splice(1, 1); }
   $('knob').style.transform = `translate(${e.clientX}px,${e.clientY}px)`; preview(); }, { passive: true });
-const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; $('knob').classList.remove('on'); if (e.type === 'pointerup') D.sx.push([e.clientX, e.clientY]); const A = e.type === 'pointerup' ? aimNow() : null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear();
+const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; $('knob').classList.remove('on'); if (e.type === 'pointerup') D.sx.push([e.clientX, e.clientY]); const A = e.type === 'pointerup' ? aimNow() : null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null);
   if (A) submit({ aim: A, t: Math.round(ST.clock * 10) / 10 }); else { ST.phase = 'live'; } };
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up);
-addEventListener('blur', () => { if (D.on) { D.on = false; $('knob').classList.remove('on'); prevG.clear(); ST.phase = 'live'; } });
+addEventListener('blur', () => { if (D.on) { D.on = false; $('knob').classList.remove('on'); prevG.clear(); carryMarks(null); ST.phase = 'live'; } });
 document.querySelectorAll('#types button').forEach(b => b.addEventListener('click', () => { AIMT.type = b.dataset.t; document.querySelectorAll('#types button').forEach(x => x.classList.toggle('on', x === b)); }));
 // ---- a touch played: the rules decide, the view plays it back at real speed ----
 /* the points a flight or review must keep in view: where the ball went, the chosen option and the best one (their tags sit above them) */
@@ -328,7 +337,7 @@ function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !=
   let rate; if (aiming) { ST.aimAt += dt; rate = ST.aimAt < AIMW ? AIMRATE : ST.aimAt < AIMW + RAMP ? AIMRATE + (1 - AIMRATE) * (ST.aimAt - AIMW) / RAMP : 1; }
   else { const was = ST.scan; ST.scan += dt; rate = ST.scan < SCAN ? .3 : ST.scan < SCAN + .7 ? .3 + .7 * (ST.scan - SCAN) / .7 : 1; if (was < SCAN && ST.scan >= SCAN && !ST.peek) frameCam(false); camLive(dt); }
   dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; const T = ST.T0 + ST.clock;
-  if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { if (D.on) { D.on = false; $('knob').classList.remove('on'); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); }
+  if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { if (D.on) { D.on = false; $('knob').classList.remove('on'); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); }
     ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; }
   pose(T, dt); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } }
 // ---- big moments: a real situation, what would you do, then the real choice, the best found and how everyone else played it ----
