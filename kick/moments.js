@@ -96,9 +96,17 @@
   const start = M => [{ t: 0, kind: 'hold', i: M.carrier, at: [M.A[M.carrier].x, M.A[M.carrier].z] }];
   /* a run is a set line at its pace, but he gets there with a real start: v(u) = V (1 - e^(-u/tau)), tau = V / a0, so the first steps are slow */
   const runK = (M, i) => { const a = M.A[i], r = a.run, V = hyp(r.vx, r.vz), P = (M.AP && M.AP[i]) || PH.AVG; return { V, tau: V > 0 ? V / P.a0 : 1 }; };
+  /* runs bend: a run in behind starts across the line and curls in (staying onside), an overlap arcs wide round the man on the ball,
+     a check comes short on a slight curve. The bend is a parabola off the chord, h = bend L 4q(1 - q), and it is traction limited:
+     its peak curvature 8 bend / L is held under the grip the run can use sideways at its pace (6 m/s2 dry, 4.8 wet: bend <= 6 L / (8 V^2)) */
+  const BEND = { behind: .14, overlap: .12, underlap: -.08, check: .06, thirdman: .08, support: .04 };
+  const runB = (M, i, V, S) => { const a = M.A[i], b = BEND[a.run.type] || 0, L = V * S; if (!b || L < 2) return 0; const lim = (M.wet ? 4.8 : 6) * L / (8 * V * V), k = Math.abs(b) < lim ? Math.abs(b) : lim; return (b < 0 ? -k : k) * (a.x > 0 ? -1 : 1); };
   function runPos(M, i, T) { const a = M.A[i], r = a.run, u = clamp(T - r.d0, 0, r.dur); if (u <= 0) return [a.x, a.z]; const { V, tau } = runK(M, i); if (V <= 0) return [a.x, a.z];
-    const s = u - tau * (1 - PH.mexp(-u / tau)); return [a.x + r.vx * s, a.z + r.vz * s]; }
-  function runVel(M, i, T) { const r = M.A[i].run, u = T - r.d0; if (u <= 0 || u >= r.dur) return [0, 0]; const { V, tau } = runK(M, i); if (V <= 0) return [0, 0]; const f = 1 - PH.mexp(-u / tau); return [r.vx * f, r.vz * f]; }
+    const s = u - tau * (1 - PH.mexp(-u / tau)), S = r.dur - tau * (1 - PH.mexp(-r.dur / tau)), q = S > 0 ? s / S : 1, bd = runB(M, i, V, S), h = bd * V * S * 4 * q * (1 - q);
+    return [a.x + r.vx * s - r.vz / V * h, a.z + r.vz * s + r.vx / V * h]; }
+  function runVel(M, i, T) { const r = M.A[i].run, u = T - r.d0; if (u <= 0 || u >= r.dur) return [0, 0]; const { V, tau } = runK(M, i); if (V <= 0) return [0, 0]; const f = 1 - PH.mexp(-u / tau);
+    const s = u - tau * (1 - PH.mexp(-u / tau)), S = r.dur - tau * (1 - PH.mexp(-r.dur / tau)), q = S > 0 ? s / S : 1, bd = runB(M, i, V, S), dh = S > 0 ? bd * V * 4 * (1 - 2 * q) * f : 0;
+    return [r.vx * f - r.vz / V * dh, r.vz * f + r.vx / V * dh]; }
   function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
     if (!e) return runPos(M, i, T); if (e.kind === 'carry') { if (e.dr) { const q = PH.dribbleAt(e.dr, T - e.t); return [e.from[0] + e.dr.e[0] * q.s, e.from[1] + e.dr.e[1] * q.s]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; } return e.at.slice(); }
   function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9) e = x; return e; }

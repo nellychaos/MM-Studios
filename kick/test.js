@@ -174,4 +174,8 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
 { let n = 0, rest = 0, flat = 0; for (let s = 1; s <= 300; s++) { const M = G.make(s); if (M.phase === 'counter') continue; const S = G.stateAt(M, 0), b = S.A[M.carrier], A = S.A.filter((p, i) => M.A[i].role !== 'GK' && i !== M.carrier); n++;
     rest += A.filter(p => p[1] < b[1] - 12).length; const z = A.map(p => p[1]).sort((x, y) => x - y); let mx = 1, c = 1; for (let i = 1; i < z.length; i++) { c = z[i] - z[i - 1] < 1.2 ? c + 1 : 1; if (c > mx) mx = c; } if (mx >= 4) flat++; }
   ok(rest / n > 1.4, 'rest defence: on average more than 1.4 men hold 12 m behind the ball: ' + (rest / n).toFixed(2)); ok(flat / n < .25, 'lines are staggered, four flat in a row in under a quarter of moments: ' + flat + '/' + n); }
+// ---- curved runs stay inside the grip: lateral acceleration on every bent run ----
+{ let mx = 0, bent = 0; for (let s = 1; s <= 150; s++) { const M = G.make(s); M.A.forEach((a, i) => { if (a.run.type === 'hold' || a.role === 'GK') return; let curved = false;
+    for (let T = a.run.d0 + .1; T < a.run.d0 + a.run.dur - .1; T += .1) { const v0 = G.runVel(M, i, T), v1 = G.runVel(M, i, T + .05), V = Math.hypot(v0[0], v0[1]); if (V < 1) continue; const ax = (v1[0] - v0[0]) / .05, az = (v1[1] - v0[1]) / .05, lat = Math.abs(ax * v0[1] - az * v0[0]) / V; if (lat > .5) curved = true; if (lat > mx) mx = lat; } if (curved) bent++; }); }
+  ok(bent > 100, 'off the ball runs bend: ' + bent); ok(mx < 6.5, 'and never ask for more sideways grip than a run can use (6 m/s2): ' + mx.toFixed(2)); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
