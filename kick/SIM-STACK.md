@@ -393,9 +393,18 @@ MECHANICS.md has a Players section. The lab covers sprint, cut, stop, shuffle an
 2. **M2 Cards: hidden for now (Nelson, 2026-11-04).**
    - Cards keep driving the sim (shots use the shooting attribute; keeper cards set react and dive), but there is no tap or long press UI and there are no on-screen tags.
    - Possible future use: a team selection or scenario preview screen. Not scheduled.
-3. **M3 Perception v1 (L4). NEXT milestone after the current open list.**
-   - Scanning with a field of view and a perception buffer, so receivers and defenders act on what they have seen.
-   - Add overhit, underhit and lane-reading lab scenarios with tests.
+3. **M3 Perception: reading the aim (L4). NEXT milestone after the current open list (redefined by Nelson, 2026-11-04).**
+   - Field of view stays light. No narrow vision cones dominating play; scanning only softens what a man has not looked at.
+   - Core idea: while the player aims, team mates read the pass being lined up (its direction, type and power) and respond.
+   - Holding a through ball calls the target runner on: he starts his run, times it against the offside line (bending or holding if he would be off), and the others adjust (support angles, decoy runs dragging markers).
+   - Defenders react to what attackers do, never to the aim itself: they track runs, pass men on between markers, and the line drops when a runner goes.
+   - Holding the aim to call a run is a real advantage, balanced by the decision clock and the closing-down pressure.
+   - Layers, each with tests:
+     1. Aim reading: map the live aim (direction, type, power) to an intended receiver with a confidence, stable under small wobbles.
+     2. Called runs: start, curve and time a run against the offside line. Test: called runs are onside at release in at least 90 percent of suitable cases, and gain separation.
+     3. Supporting movement: second runners, decoys and a support angle for the carrier.
+     4. Defender response with a lag from card awareness (about 0.25 to 0.6 s). Test: a higher-awareness defender reacts sooner, and lines drop when a runner goes.
+     5. Balance test: in suitable situations (a runner with space behind and the carrier not pressed), holding the aim for a called run beats an instant pass on outcome. Under tight pressure it does not, because of the clock and closing down.
 4. **M4 Shared core (L0).** One `core.js` for hash and math, a golden-hash file, and a cross-browser determinism check.
 5. **M5 Continuous team behaviour (L6).** Re-solve the defensive shape every 0.25 s during play, with cover shadows and a second presser.
 6. **M6 Fatigue and duels (L2, L5).** Stamina and strength hooked into the body, shielding and contact.
