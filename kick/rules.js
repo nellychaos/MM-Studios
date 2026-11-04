@@ -38,13 +38,13 @@
     const fx = v > .5 ? vx / v : 0, fz = v > .5 ? vz / v : 1, c = (fx * ex + fz * ez) / e, side = fx * ez - fz * ex, foot = (M.AP && M.AP[h] && M.AP[h].foot) || 'R';
     return { side, turn: cm((1 - c) / 2 * Math.min(1, .35 + v / 6)), weak: (1 - c) > .3 && (foot === 'R' ? side < 0 : side > 0) } /* side < 0: to his left (facing +z with y up, left is +x) */; }
   /* the striker's functional skeleton as he sets to strike (M3b layer 1): his run into the ball, where the ball sits against his body */
-  const OPT = { noFirst: true, bal: null }; // tests: every strike treated as set, to pair first time against controlled
+  const OPT = { noFirst: false, bal: null }; // tests: every strike treated as set, to pair first time against controlled
   function skelFor(M, ev, h, ts, B, L) { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, vl = hyp(vx, vz) || 1, ux = vl > .5 ? vx / vl : 0, uz = vl > .5 ? vz / vl : 1, off = (PH.hash((Math.round(B[0] * 100) * 73856093 ^ Math.round(B[1] * 100) * 19349663 ^ h * 83492791) >>> 0) - .5) * .7 /* where the ball sits against his body as he sets to strike */, Ag = PH.agent(B[0] - ux * .35 + uz * off, B[1] - uz * .35 - ux * off, null, { v: [vx, vz] }), pt = L.pts[L.pts.length - 1]; const sk = PH.skel(Ag, B, (M.AP && M.AP[h] && M.AP[h].foot) || 'R', [pt[0] - B[0], pt[1] - B[1]]); /* first time (M3b layer 4): struck within .3 s of the ball arriving, off the flight that brought it; the approach angle is between where it came from and where it goes */
     let ho = null; for (const e of ev) if (e.kind === 'hold' && e.i === h && e.t <= ts + 1e-6) ho = e; let fi = null; if (ho && ts - ho.t < .3 && !OPT.noFirst) for (const e of ev) if (e.kind === 'flight' && e.recv === h && Math.abs(e.t1 - ho.t) < .05) fi = e;
     const ft = fi ? (() => { const ix = fi.to[0] - fi.from[0], iz = fi.to[1] - fi.from[1], il = hyp(ix, iz) || 1, ax = pt[0] - B[0], az = pt[1] - B[1], al = hyp(ax, az) || 1; return { ang: cm(Math.acos(Math.max(-1, Math.min(1, -(ix * ax + iz * az) / (il * al))))), vin: cm(il / Math.max(.2, fi.t1 - fi.t)) }; })() : null;
     /* balance (M3b layer 3): a set man strikes clean; pace through the ball, a body lean past upright, a man on him and a ball he never set all take it away */
     const Sd = G.stateAt(M, ts, ev).D; let dn = 9; for (const d of Sd) dn = Math.min(dn, hyp(d[0] - B[0], d[1] - B[1]));
-    const bal = OPT.bal != null ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - (dn < 1.2 ? .2 * (1.2 - dn) / 1.2 : 0) - (ft ? .1 : 0))));
+    const bal = OPT.bal != null && pt[1] > -.5 ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - (dn < 1.2 ? .2 * (1.2 - dn) / 1.2 : 0) - (ft ? .1 : 0))));
     return { h, hips: cm(sk.hips), kick: sk.kick, strong: sk.strong, head: cm(sk.head), lean: cm(sk.torso.fwd), lat: cm(sk.ball ? sk.ball.lat : 0), bal, ft }; }
   function play(M, lines, o = {}) {
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
