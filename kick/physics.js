@@ -93,7 +93,7 @@
     const sAt = t => vm * (t - tau * (1 - mexp(-t / tau))); let lo = 0, hi = 6; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (sAt(m) >= d) hi = m; else lo = m; } const T = d > .05 ? hi : 0, sp = T ? d / T : 0;
     const g = dribble(sp < 1 ? 1 : sp), q = Math.round(clamp(sp / 9 * .55 + pres * .35 + (wet ? .05 : 0) + turn * sp / 7 * .2 + weak * turn * .1, 0, 1.2) * 1000) / 1000, heavy = q > .7, dt = Math.round(g.dt * (1 - .35 * pres) * 1000) / 1000;
     const touches = []; for (let t = 0; t < T - .05; t += dt) touches.push(Math.round(t * 1000) / 1000);
-    return { T: Math.round(T * 1000) / 1000, vm, tau, d, e: d > 0 ? [dx / d, dz / d] : [0, 1], touches, dt, turn, weak, ahead: Math.round((.5 + .12 * sp) * (1 - .45 * pres) * (heavy ? 1.7 : 1) * (P.tight || 1) * 100) / 100, heavy, q }; }
+    return { T: Math.round(T * 1000) / 1000, vm, tau, d, e: d > 0 ? [dx / d, dz / d] : [0, 1], touches, dt, turn, weak, ahead: Math.round(clamp(.3 + .06 * sp * sp, .3, 3) * /* close at a walk, knocked on at a sprint (Carling 2010: touches every 2 to 4 m at speed) */ (1 - .45 * pres) * (heavy ? 1.7 : 1) * (P.tight || 1) * 100) / 100, heavy, q }; }
   // where the body is u seconds into the carry (the same force velocity start), and how far the ball is ahead of him
   function dribbleAt(D, u) { if (u <= 0) return { s: 0, ahead: .3 }; if (u >= D.T) return { s: D.d, ahead: .3 }; const s = D.vm * (u - D.tau * (1 - mexp(-u / D.tau)));
     let k = 0; while (k + 1 < D.touches.length && D.touches[k + 1] <= u) k++; const t0 = D.touches[k], t1 = k + 1 < D.touches.length ? D.touches[k + 1] : D.T, ph = clamp((u - t0) / ((t1 - t0) || 1), 0, 1);

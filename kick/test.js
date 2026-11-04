@@ -175,6 +175,15 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(fast.T > 25 / 7.3 && fast.T < 25 / 5, 'a 25 m carry runs at 5 to 7.2 m/s: ' + (25 / fast.T).toFixed(2));
   let n = 0, t = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), b = G.stateAt(M, 0).A[M.carrier], r = R.play(M, [{ t: 0, pts: [b, [b[0], b[1] - 5]] }]), d = r.dec[0]; if (d && d.chosen === 'carry') { n++; if (d.out === 'tackled') t++; } }
   ok(n > 150 && t / n > .01 && t / n < .2, 'short carries are lost some of the time, between touches or to a tackle: ' + t + '/' + n); }
+// ---- the carry control: a Carry aim, ball distance from the feet against speed, turning and weak side costs, pressure means tackles ----
+{ const PH = require('./physics.js'), R = require('./rules.js'), at = d => PH.dribblePlan([0, -50], [0, -50 + d], PH.AVG, 0);
+  const slow = at(3), quick = at(14); ok(slow.ahead >= .4 && slow.ahead <= 1.1 && quick.ahead >= 1.5 && quick.ahead <= 3, 'ball from the feet: close at a jog, knocked on at speed: ' + slow.ahead + ' at ' + (3 / slow.T).toFixed(1) + ' m/s, ' + quick.ahead + ' at ' + (14 / quick.T).toFixed(1) + ' m/s');
+  const st = PH.dribblePlan([0, -50], [0, -42], PH.AVG, 0, false, { turn: 0 }), tu = PH.dribblePlan([0, -50], [0, -42], PH.AVG, 0, false, { turn: 1 }), wk = PH.dribblePlan([0, -50], [0, -42], PH.AVG, 0, false, { turn: 1, weak: true });
+  ok(tu.T > st.T && wk.T > tu.T && wk.q > tu.q && tu.q > st.q, 'turning with the ball costs pace and heavies the touch, worse on the weak side');
+  let n = 0, ok1 = 0, pn = 0, plost = 0; for (let s = 1; s <= 300; s++) { const M = G.make(s), S = G.stateAt(M, 0), b = S.A[M.carrier]; let dn = 99; for (const d of S.D) dn = Math.min(dn, Math.hypot(d[0] - b[0], d[1] - b[1]));
+    const r = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]), d = r.dec[0]; if (!d || d.chosen !== 'carry') continue; if (dn > 8) { n++; if (d.out === 'carry') ok1++; } else if (dn < 4) { pn++; if (d.out === 'tackled') plost++; } }
+  ok(n > 40 && ok1 / n > .85, 'a Carry aim with space is kept: ' + ok1 + '/' + n); ok(pn < 10 || plost / pn > ok1 / n - .85 + .1, 'pressed carries are lost more: ' + plost + '/' + pn);
+  const M = G.make(3), a = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]), b = R.play(M, [{ t: 0, aim: { dx: 0, dz: 8, curve: 0, type: 'carry' } }]); ok(JSON.stringify(a) === JSON.stringify(b), 'a Carry aim replays the same'); }
 
 // ---- team shapes against tracking data (Castellano 2013, Moura 2012, Fradua 2013): see MECHANICS.md ----
 { const agg = { d: [0, 0, 0], a: [0, 0, 0], gap: [0, 0, 0] }, rng = (a, k) => Math.max(...a.map(p => p[k])) - Math.min(...a.map(p => p[k]));
