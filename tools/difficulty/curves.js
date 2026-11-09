@@ -1,9 +1,13 @@
 // The difficulty curves (DIFFICULTY.md "The target curves"): each one a target and the measurement on the real sims that checks it.
 // measure(k) runs the bots with sample sizes scaled by k (check.js: a quick k; run.js: a full k) and returns a number.
 // slack = how far a quick sample may sit on the wrong side of the target before check.js fails it (the quick samples are small).
-const L = require('./lib.js'), SM = require('./smash.js'), SX = require('./sixes.js'), SW = require('./swing.js'), RW = require('../../core/mm-studios-rewards.js');
+const L = require('./lib.js'), SM = require('./smash.js'), SX0 = require('./sixes.js'), SW = require('./swing.js'), RW = require('../../core/mm-studios-rewards.js');
 // every stat of the start racquet and bat at its cap (REWARDS.md: 5 steps of about 1 percent), for the curves that keep skill ahead of upgrades
 const FULL = id => RW.mods(id, Object.fromEntries(Object.keys(RW.STATS[RW.item(id).slot]).map(k => [k, RW.MAX_STEP])));
+// heavy: the curve plays hundreds of Sixes innings (30 s to minutes); check.js --quick (in npm test) leaves it out, the gate's curves
+// step and the nightly run it. The bots are seeded, so a Daily Field with the same options gives the same result: it is played once in
+// a run (SX4 reads SX3's innings, SX9 reads those of SX6, SX7 and SX8).
+const memo = new Map(), SX = Object.assign({}, SX0, { daily: o => { const k = JSON.stringify(o); if (!memo.has(k)) memo.set(k, SX0.daily(o)); return memo.get(k); } });
 const n = (k, base) => Math.max(2, Math.round(base * k));
 
 const CURVES = [
@@ -39,24 +43,24 @@ const CURVES = [
     measure: k => L.share(SX.guided({ skill: 'first', players: n(k, 20) }).timing.first, x => x <= 3) },
   { id: 'SX2', game: 'Sixes', text: 'Guided match, aim step: a first-go player hits the off side within 3 balls', unit: 'share of players', op: '>=', target: 0.8, slack: 0.1,
     measure: k => L.share(SX.guided({ skill: 'first', players: n(k, 20) }).aim.first, x => x <= 3) },
-  { id: 'SX3', game: 'Sixes', text: 'Daily Field at Hints (the default), Standard days: a median batter bats out the 12 balls', unit: 'share of innings', op: '>=', target: 0.8, slack: 0.05,
+  { id: 'SX3', game: 'Sixes', heavy: true, text: 'Daily Field at Hints (the default), Standard days: a median batter bats out the 12 balls', unit: 'share of innings', op: '>=', target: 0.8, slack: 0.05,
     measure: k => SX.daily({ skill: 'median', players: n(k, 8), days: 35, helper: 'Hints', rule: 'standard' }).full },
-  { id: 'SX4', game: 'Sixes', text: 'Daily Field at Hints: a median batter loses no more than 1.7 wickets', unit: 'wickets per innings', op: '<=', target: 1.7, slack: 0.1,
+  { id: 'SX4', game: 'Sixes', heavy: true, text: 'Daily Field at Hints: a median batter loses no more than 1.7 wickets', unit: 'wickets per innings', op: '<=', target: 1.7, slack: 0.1,
     measure: k => SX.daily({ skill: 'median', players: n(k, 8), days: 35, helper: 'Hints', rule: 'standard' }).wkts },
   { id: 'SX5', game: 'Sixes', text: 'Daily Field at Coach: a first-go batter bats out the 12 balls', unit: 'share of innings', op: '>=', target: 0.85, slack: 0.1,
     measure: k => SX.daily({ skill: 'first', players: n(k, 3), days: 35, helper: 'Coach', rule: 'standard' }).full },
   // Off and Light (Nelson, 2026-10-30): Off was too hard (an expert batted out 47 percent of Off innings). Off is hard but fair: an expert
   // bats out most innings and a median batter has a real chance, and it stays clearly harder than Light
-  { id: 'SX6', game: 'Sixes', text: 'Off, Standard days: an expert batter bats out the 12 balls in most innings (at least 65 percent; the old levels gave 58)', unit: 'share of innings', op: '>=', target: 0.65, slack: 0.06,
+  { id: 'SX6', game: 'Sixes', heavy: true, text: 'Off, Standard days: an expert batter bats out the 12 balls in most innings (at least 65 percent; the old levels gave 58)', unit: 'share of innings', op: '>=', target: 0.65, slack: 0.06,
     measure: k => SX.daily({ skill: 'expert', players: n(k, 10), days: 35, helper: 'Off', rule: 'standard' }).full },
-  { id: 'SX7', game: 'Sixes', text: 'Each helper is easier than the next: a median batter bats out more Standard innings at Hints than at Light', unit: 'Hints minus Light, share of innings', op: '>=', target: 0.1, slack: 0.04,
+  { id: 'SX7', game: 'Sixes', heavy: true, text: 'Each helper is easier than the next: a median batter bats out more Standard innings at Hints than at Light', unit: 'Hints minus Light, share of innings', op: '>=', target: 0.1, slack: 0.04,
     measure: k => SX.daily({ skill: 'median', players: n(k, 10), days: 35, helper: 'Hints', rule: 'standard' }).full - SX.daily({ skill: 'median', players: n(k, 10), days: 35, helper: 'Light', rule: 'standard' }).full },
-  { id: 'SX8', game: 'Sixes', text: 'Off, Standard days: a median batter has a real chance (bats out the 12 balls in more than half the innings: at least 55 percent; the old levels gave 51)', unit: 'share of innings', op: '>=', target: 0.55, slack: 0.06,
+  { id: 'SX8', game: 'Sixes', heavy: true, text: 'Off, Standard days: a median batter has a real chance (bats out the 12 balls in more than half the innings: at least 55 percent; the old levels gave 51)', unit: 'share of innings', op: '>=', target: 0.55, slack: 0.06,
     measure: k => SX.daily({ skill: 'median', players: n(k, 10), days: 35, helper: 'Off', rule: 'standard' }).full },
-  { id: 'SX9', game: 'Sixes', text: 'Off stays clearly harder than Light: median and expert batters bat out fewer Standard innings at Off (the mean gap)', unit: 'Light minus Off, share of innings', op: '>=', target: 0.08, slack: 0.03,
+  { id: 'SX9', game: 'Sixes', heavy: true, text: 'Off stays clearly harder than Light: median and expert batters bat out fewer Standard innings at Off (the mean gap)', unit: 'Light minus Off, share of innings', op: '>=', target: 0.08, slack: 0.03,
     measure: k => { const f = (h, sk) => SX.daily({ skill: sk, players: n(k, 10), days: 35, helper: h, rule: 'standard' }).full; return ((f('Light', 'median') - f('Off', 'median')) + (f('Light', 'expert') - f('Off', 'expert'))) / 2; } },
   // the v32 batting alone (BATTING.md; no calls, so no run-outs): each helper clearly harder than the one below it
-  { id: 'SX11', game: 'Sixes', text: 'The batting alone keeps the ladder: a median batter middles clearly fewer balls at each step from Coach to Hints to Light to Off (the smallest of the three gaps)', unit: 'share of balls, smallest gap', op: '>=', target: 0.08, slack: 0.03,
+  { id: 'SX11', game: 'Sixes', heavy: true, text: 'The batting alone keeps the ladder: a median batter middles clearly fewer balls at each step from Coach to Hints to Light to Off (the smallest of the three gaps)', unit: 'share of balls, smallest gap', op: '>=', target: 0.08, slack: 0.03,
     measure: k => { const m = h => SX.batting({ skill: 'median', helper: h, players: n(k, 3), balls: 20 }).middled, a = ['Coach', 'Hints', 'Light', 'Off'].map(m); return Math.min(a[0] - a[1], a[1] - a[2], a[2] - a[3]); } },
   // no auto-runs since sim v31 (RUNNING.md): runs come only from calls on the partner's read, so the read must be honest
   { id: 'SX10', game: 'Sixes', text: 'The read is honest: a median batter at Hints who calls Run only on green, 0.3 s after the light, is run out on at most 3 percent of calls (RUNNING.md target)', unit: 'share of calls run out', op: '<=', target: 0.03, slack: 0.01,

@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { launch, openPage, sleep } from '../smoke.mjs';
 import { serve } from '../mechanics/cdp.mjs';
 import { clock } from './clock.mjs';
+import { heavyLock } from './lock.mjs';
 import { decode, encode, compare, half } from './png.mjs';
 import { createRequire } from 'node:module';
 
@@ -202,6 +203,7 @@ async function capture(srv, game, size, m) {
     finally { cdp.close(); kill(); }
   }
 }
+await heavyLock(UPDATE ? 'baselines:update' : 'baselines'); // one heavy job at a time on this machine (another session's load moved frames)
 const srv = await serve(ROOT);
 process.on('SIGINT', () => { srv.close(); process.exit(130); });
 fs.mkdirSync(OUT, { recursive: true }); if (UPDATE) fs.mkdirSync(BASE, { recursive: true });

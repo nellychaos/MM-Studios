@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { heavyLock } from './lock.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -42,6 +43,7 @@ const run = s => new Promise(res => {
   p.on('close', code => { log.end(); if (side) side.end(); res({ code, tail }); });
 });
 
+await heavyLock('nightly'); // one heavy job at a time on this machine
 const lines = [`# Nightly ${DAY}`, '', `Checkout ${ROOT}, commit ${(await new Promise(r => { const p = spawn('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT }); let o = ''; p.stdout.on('data', d => { o += d; }); p.on('close', () => r(o.trim())); }))}. Logs in this folder.`, '', '| Step | Result | Time | What |', '|---|---|---|---|'];
 const notes = []; let fails = 0;
 for (const s of STEPS) {

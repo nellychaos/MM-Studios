@@ -8,7 +8,8 @@ The gate runs every check that must pass before a push to `main` (a production d
 npm run gate
 ```
 
-- The gate runs the steps one after another and prints one line for each step, then `GATE PASSED` or `GATE FAILED`. A full run takes about 20 minutes on a quiet machine.
+- The gate runs the steps one after another and prints one line for each step, then a table of the time of each step, then `GATE PASSED` or `GATE FAILED`. A full run takes about 20 minutes on a quiet machine.
+- One heavy job at a time on this machine: the gate, `tools/perf.mjs`, the baselines and the nightly take the lock file `~/.mms-heavy.lock` (`tools/regress/lock.mjs`). A job that finds it taken waits and prints who holds it. `--no-wait` stops at once instead. A job inside the gate (perf, the baselines) does not wait for its own gate. A lock whose process has ended is taken over.
 - Each tool starts its own headless Chrome and static server on free ports and stops them at the end. Only one Chrome runs at a time.
 - Every test Chrome is silent: it takes its flags from `tools/chrome.cjs` (`--mute-audio --disable-audio-output`), so no output device opens, and the pages' Web Audio still runs on a fake output. `tools/mute_check.js` (in `npm test`) fails on a Chrome started any other way.
 - The `site` step builds the committed `HEAD`, so commit before you run the gate. The other steps read the checkout.
@@ -16,10 +17,24 @@ npm run gate
 - Before the first step, the gate checks that `node_modules` has every package of `package.json` at its declared version. If one is missing or different, it stops with the list and asks for `npm ci`.
 - Each run of the API tests (`api/test.js`, `api/social-test.js`) and of the browser tests against the API (`tools/clubs_ui.test.mjs`, `consistency_ui`, `social_ui`) makes its own local database, named `mmstudios_test_<pid>_<time>` or `mmstudios_uitest_<pid>_<time>`, and drops it at the end, also when the run fails or is stopped (`tools/testdb.js`). So sessions that test at the same time never empty each other's tables. `TEST_DATABASE_URL` still overrides: that database is used as it is and never dropped.
 - `npm run gate -- --only checks,baselines` runs some steps. `npm run gate -- --skip perf` leaves a step out. Do not skip a step before a deploy.
+- `npm run gate -- --since <commit>` runs only the steps whose inputs changed since a green commit: committed, uncommitted and new files. The `unit` step always runs. A change to a shared input (`core/`, `package.json`, the launchers `tools/smoke.mjs`, `tools/mechanics/cdp.mjs`, `tools/chrome.cjs`, the gate and its lock) runs every step. `--since last` takes the commit of the last full `GATE PASSED` in this repository (the gate writes it to `.git/mms-gate-green`). Use it on a branch. Before a push to `main`, run the full gate, or `--since` the commit that the last full gate passed on.
+- `npm run gate -- --plan --since <commit>` prints the steps that would run and stops. `--files a,b` plans for a list of files in place of a commit.
+
+| Step | Runs when one of these changed (with `--since`) |
+|---|---|
+| `unit` | always |
+| `curves`, `game`, `checks`, `perf` | `smash/`, `sixes/` (and `tools/difficulty/`, `tools/regress/checks.mjs`, `tools/perf.mjs` for their own step) |
+| `swing` | `golf-v3/`, `golf/`, `tools/swing/` |
+| `fuzz` | Smash, Sixes or Swing files, `tools/regress/fuzz.mjs` |
+| `bundle` | `sixes/prototype/`, `tools/regress/bundle_fresh.mjs` |
+| `site`, `layout` | Smash, Sixes or Swing files, `index.html`, `hub/`, `privacy/`, `api/`, `vercel.json`, `dev.js` |
+| `ghost`, `nonstriker`, `camera` | `sixes/` (`camera`: and `tools/mechanics/sixes/`) |
+| `baselines` | Smash, Sixes or Swing files, the baseline frames and tools |
 
 | Step | What it runs |
 |---|---|
-| `unit` | `npm test`: core conformance, progression, API, replays, audio |
+| `unit` | `npm test`: the mute check, core conformance, progression, API, replays, audio, the quick difficulty curves (`check.js --quick`), the nets tutorial |
+| `curves` | `tools/difficulty/check.js`: every difficulty curve, the heavy Sixes Daily curves too |
 | `game` | `smash/test.js`, `sixes/prototype/test.js`, `sixes/prototype/placement.test.mjs` |
 | `swing` | Scout Swing: `golf-v3/test.js --quick` (no solver), `golf-v3/playtest.mjs` (a round by real touch), `golf-v3/surface.test.mjs` (every hole: no decor in water, the drawn green on the true surface, the flyby on the green, no x-ray in the cup) and `golf-v3/qa-smoke.mjs` (a Daily Round on desktop and phone, the Weekend 9) |
 | `fuzz` | `tools/regress/fuzz.mjs`: the physics fuzz, quick mode |
