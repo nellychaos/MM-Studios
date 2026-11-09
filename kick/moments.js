@@ -169,18 +169,28 @@
     return [p0[0] + (tgtX - p0[0]) * e, p0[1] + (tgtZ - p0[1]) * e]; }
   /* true while recoverAt is pulling him back (for labels and arrows) */
   function checkingBack(M, ev, i, T) { if (!ev) return false; const raw = rawAt(M, ev, i, T), p = recoverAt(M, ev, i, T, raw); return p[1] < raw[1] - .25; }
+  /* the label a mate shows in play (edge chevron, on-screen tag, run arrow): one source for the game and the tests */
+  function runLabel(M, ev, i, T) { const a = M.A[i]; if (!a) return { back: false, run: false, text: '' }; const back = checkingBack(M, ev, i, T), run = back || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur);
+    return { back, run, hot: !back && run && (a.run.type === 'behind' || a.run.type === 'overlap' || a.run.type === 'thirdman'), text: back ? 'checking' : run ? (a.run.type === 'behind' ? 'in behind' : a.run.type === 'check' ? 'showing' : a.run.type === 'overlap' || a.run.type === 'underlap' ? 'overlap' : 'moving') : '' }; }
   function runAt(M, ev, i, T) { return recoverAt(M, ev, i, T, rawAt(M, ev, i, T)); }
   function velAt(M, ev, i, T) { const a = runAt(M, ev, i, T), b = runAt(M, ev, i, T + .05); return [(b[0] - a[0]) / .05, (b[1] - a[1]) / .05]; }
   /* receive-into-run: a hold after a pass keeps arrival speed for a few strides (tau decay), so the next touch is not a static plant.
      Through balls (fast arrival) keep more; a heavy first touch under pressure runs on further but is less killed. Cap ~5 m. */
+  /* aim-steered receive: optional e.steer [dx, dz] bends the take-on toward the pull over ~0.65 s so he opens / takes steps into the next strike */
   function holdCoast(e, T) { if (!e || !e.v || !(e.v[0] || e.v[1])) return { p: e.at.slice(), v: [0, 0], u: 0 };
     const sp0 = hyp(e.v[0], e.v[1]); if (sp0 < .45) return { p: e.at.slice(), v: [0, 0], u: 0 };
     /* a few strides: keep most of the arrival speed, decay over ~1.1 s, cap about 5 m (heavy touch runs on a touch longer) */
     const u = Math.max(0, T - e.t), TAKE = 1.15, uu = u < TAKE ? u : TAKE, keep = clamp(.55 + .4 * clamp(sp0 / 6.5, 0, 1), .55, .95);
     const heavy = (e.touch || 0) > .7, tau = heavy ? 1.25 : 1.05, cap = heavy ? 5.8 : 5.0;
     const g = tau * (1 - PH.mexp(-uu / tau)), dist = g * sp0 * keep < cap ? g * sp0 * keep : cap;
-    const ux = e.v[0] / sp0, uz = e.v[1] / sp0, alive = u < TAKE, speed = alive ? sp0 * keep * PH.mexp(-uu / tau) : 0;
+    let ux = e.v[0] / sp0, uz = e.v[1] / sp0;
+    if (e.steer && (e.steer[0] || e.steer[1])) { const sl = hyp(e.steer[0], e.steer[1]) || 1, blend = clamp(u / .65, 0, .82);
+      ux = ux * (1 - blend) + e.steer[0] / sl * blend; uz = uz * (1 - blend) + e.steer[1] / sl * blend; const nl = hyp(ux, uz) || 1; ux /= nl; uz /= nl; }
+    const alive = u < TAKE, speed = alive ? sp0 * keep * PH.mexp(-uu / tau) : 0;
     return { p: [e.at[0] + ux * dist, e.at[1] + uz * dist], v: [ux * speed, uz * speed], u }; }
+  /* stamp a steer on the active receive hold (aim pull); returns the hold or null */
+  function steerHold(ev, h, steer) { if (!ev || h < 0 || !steer) return null; let ho = null; for (const e of ev) if (e.kind === 'hold' && e.i === h && e.v) ho = e;
+    if (!ho || hyp(steer[0], steer[1]) < .5) return ho; ho.steer = [cm(steer[0]), cm(steer[1])]; return ho; }
   function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
     for (const x of ev) if (x.kind === 'flight' && x.recv === i && x.rt && x.rt.length > 1 && x.t <= T + 1e-9 && (!e || x.t > e.t) && T < x.t1 + 1e-9) {
       const u = (T - x.t) / 0.05, k = Math.max(0, Math.min(Math.floor(u), x.rt.length - 2)), f = Math.max(0, Math.min(u - k, 1)), a = x.rt[k], b = x.rt[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
@@ -337,6 +347,6 @@
     return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
   const OPT = { pair: true, onPass: true, backStep: false, shadow: true, gap: true }; // M5: press pair/on-pass, multi cover-shadow, back-row gap resolve (tests A/B)
-  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, runAt, velAt, checkingBack, holdCoast, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, runAt, velAt, checkingBack, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

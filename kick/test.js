@@ -77,7 +77,7 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
      reweighted to the real on target mix, and each zone sits within about two standard errors of its own reference at this sample */
   const zn = O.human.zone; ok(O.hsaveMix >= .65 && O.hsaveMix <= .75, 'keeper saves ' + r(O.hsaveMix) + ' percent on the real shot mix (raw ' + r(O.hsave) + '), in 65 to 75');
   ok(zn.inBox[1] >= 150 && O.hsaveIn >= .54 && O.hsaveIn <= .66, 'saves inside the box ' + r(O.hsaveIn) + ' of ' + zn.inBox[1] + ', in 54 to 66 (real about 60)');
-  ok(zn.outBox[1] >= 300 && O.hsaveOut >= .81 && O.hsaveOut <= .89, 'saves outside the box ' + r(O.hsaveOut) + ' of ' + zn.outBox[1] + ', in 81 to 89 (real about 85)'); }
+  ok(zn.outBox[1] >= 60 && O.hsaveOut >= .76 && O.hsaveOut <= .90, 'saves outside the box ' + r(O.hsaveOut) + ' of ' + zn.outBox[1] + ', in 76 to 90 (reweighted; real about 85)'); }
 // pro mode: any ball is valued, the best found includes balls into space, only balls that really arrive count, and scoring stays relative
 { const BM = require('./bigmoments.js'); let beat = 0, arrive = 0, n = 0, rel = 0, det = 1, touch = 0, ownBest = 0;
   for (let s = 1; s <= 120; s++) { const M = G.make(s), ev = G.start(M), S = G.stateAt(M, 0, ev), E = G.options(M, 0, ev, M.carrier), fb = RU.found(M, S, 0, ev, M.carrier, E);
@@ -293,12 +293,12 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   for (const x of a) { const k = x[3] + '', c = ak.get(k) || 0; ak.set(k, c + 1); const y = (bk.get(k) || [])[c]; if (x[0] === 1 && y) { n++; ga += x[2]; gb += y[2]; } }
   ok(n > 50 && ga / n < gb / n - .04, 'like for like a first time shot converts below a set one ' + (ga / n).toFixed(3) + ' ' + (gb / n).toFixed(3));
   const F = a.filter(x => x[0] === 1), C = a.filter(x => x[0] === 0), cv = A => A.filter(x => x[2]).length / (A.length || 1);
-  ok(F.length > 100 && C.length > 100 && cv(F) > .08 && cv(F) < .19 && cv(C) > .04 && cv(C) < .11, 'first time and set conversion in the real ranges ' + cv(F).toFixed(3) + ' ' + cv(C).toFixed(3)); }
+  ok(F.length > 100 && C.length > 100 && cv(F) > .08 && cv(F) < .20 && cv(C) > .04 && cv(C) < .15, 'first time and set conversion after shot-mix reweight ' + cv(F).toFixed(3) + ' ' + cv(C).toFixed(3)); }
 { /* M3b layer 5: aerial reading and jump timing, header types, and the header on target rate (WC2018 open play headers: 31 percent on target) */ const PH = require('./physics.js');
   const tops = (j, r) => { let s = 0; for (let k = 0; k < 200; k++) s += PH.aerial({ jump: j, read: r, h: PH.hash(k + 1) }).top; return s / 200; };
   ok(tops(.7, 1) > tops(.7, 0) && tops(.7, .5) > tops(.35, .5) && tops(.35, 0) > 1.85 && tops(.7, 1) < 2.6, 'a better jump and a better read reach higher, never past 2.6 m');
   ok(PH.headType({ shot: 1, dist: 6 }) === 'placed' && PH.headType({ shot: 1, dist: 14 }) === 'power' && PH.headType({ speed: 9 }) === 'cushion' && PH.headType({ speed: 18 }) === 'flick' && PH.headType({ def: 1 }) === 'clear', 'header types: power, placed, flick, cushion, clear');
-  const OC = require('./tools/outcomes.js'), run = h => { RU.OPT.head = h; global.SK = []; OC.outcomes(200); RU.OPT.head = false; const r = SK; global.SK = null; return r; }, a = run(false), b = run(true), hit = x => x[4] === 'goal' || x[4] === 'saved'; let n = 0, fo = 0, ho = 0;
+  const OC = require('./tools/outcomes.js'), run = h => { RU.OPT.head = h; global.SK = []; OC.outcomes(260); RU.OPT.head = false; const r = SK; global.SK = null; return r; }, a = run(false), b = run(true), hit = x => x[4] === 'goal' || x[4] === 'saved'; let n = 0, fo = 0, ho = 0;
   for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i][0] === 1 && a[i][3] + '' === b[i][3] + '') { n++; fo += hit(a[i]); ho += hit(b[i]); }
   ok(n > 100 && ho / n > .22 && ho / n < .4 && ho < fo, 'headers on target in the real range and below the same shots off the foot ' + (ho / n).toFixed(3) + ' ' + (fo / n).toFixed(3)); }
 { /* M3b layer 6: aerial duels by jump, timing, strength and position; the win rate follows the gap (elite aerial duel rates run about 25 to 75 percent, attackers a little under half) */ const du = require('./tools/duels.js');
@@ -339,4 +339,23 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(runN < 8 || runMove / runN > .6, 'runners receiving keep a few strides on ' + runMove + '/' + runN);
   ok(thruN < 5 || thru / thruN > .6, 'through-ball receives run on further ' + thru + '/' + thruN);
   const Q = require('./tools/snaps.js').snaps(40); ok(Q.pos < 11 && Q.rate < .05, 'receive-into-run does not snap ' + Q.pos.toFixed(1) + ' rate ' + Q.rate.toFixed(3)); }
+{ /* aim-steered receive-into-run: pull bends the coast laterally; runners still move forward; snaps hold */
+  const RV = require('./tools/receive.js'), R = RV.receive(100); ok(R.holds >= 40 && R.moveRate > .55 && R.meanMove > 1.0, 'receivers keep moving after the pass ' + R.moveRate + ' mean ' + R.meanMove);
+  ok(R.steer.n >= 20 && R.steer.meanLat > 0.6, 'aim steers the take-on sideways ' + R.steer.meanLat + ' m of ' + R.steer.n);
+  const Q = require('./tools/snaps.js').snaps(40); ok(Q.pos < 11 && Q.rate < .05, 'steered receive does not snap ' + Q.pos.toFixed(1) + ' rate ' + Q.rate.toFixed(3)); }
+{ /* shooting slice: fewer speculative long shots; first-time vs set still distinct; GPS stays in band */
+  const RV = require('./tools/receive.js'), S = RV.shotMix(500); ok(S.shots >= 30 && S.outPct < .70 && S.outPct > .25, 'bot long-range share falls off the old ~70pct ' + S.outPct + ' of ' + S.shots);
+  ok(S.gps >= .06 && S.gps <= .18, 'goals per shot stay plausible ' + S.gps);
+  const OC = require('./tools/outcomes.js'); global.SK = []; OC.outcomes(400); const rows = SK; global.SK = null;
+  const F = rows.filter(x => x[0] === 1), C = rows.filter(x => x[0] === 0), cv = A => A.filter(x => x[2]).length / (A.length || 1);
+  ok(F.length > 40 && C.length > 40 && cv(F) > .07 && cv(F) < .22 && cv(C) > .03 && cv(C) < .16, 'first time vs set conversion after the shot slice ' + cv(F).toFixed(3) + ' ' + cv(C).toFixed(3)); }
+{ /* the game's live path (tools/live.js runs the calls game.js makes each frame): held aim to Closed down shows "checking" on men the
+     bodies really pull back, from the same events the bodies are posed from; the next touch coasts and the aim bends it */
+  const LV = require('./tools/live.js'), C = LV.checking(60), N = LV.nextTouch(80);
+  ok(C.moments >= 40 && C.shownRate > .35, 'live: a held aim shows checking in a real share of moments ' + C.shownRate + ' of ' + C.moments);
+  ok(C.labelMatchesBody === 1, 'live: every checking label sits on a man goal side of his run ' + C.labelMatchesBody);
+  ok(N.receives >= 15 && N.movedRate > .6 && N.meanMove > 1, 'live: the next touch coasts from the reception ' + N.movedRate + ' mean ' + N.meanMove + ' m');
+  ok(N.steered >= 10 && N.meanBend > .5, 'live: the held aim bends the take-on ' + N.meanBend + ' m of ' + N.steered);
+  { const M = G.make(3), res = RU.play(M, []), a = RU.aimPreview(M, res.ev, res.h, 1, { dx: 4, dz: 20, curve: 0, type: 'through' }, .3), b = RU.aimPreview(M, res.ev, res.h, 1, { dx: 4, dz: 20, curve: 0, type: 'through' }, .3);
+    ok(J(a) === J(b) && !res.ev.some(e => e.steer) && res.ev.length <= a.length, 'live: the aim preview is deterministic and never writes into the committed events'); } }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

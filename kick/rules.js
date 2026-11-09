@@ -31,6 +31,9 @@
     if (dj >= 0) { const p = S0.A[dj], sg = Math.sign(p[0] - from[0]) || 1; go(dj, [clamp(p[0] + sg * 6, -32, 32), Math.min(Lz - .8, p[1] + 3)], 'decoy', .85); rd.decoy = dj; }
     if (sj >= 0) { const sg = Math.sign(B0[0]) || 1; go(sj, [clamp(B0[0] - sg * 7, -32, 32), B0[1] - 3], 'support', .6); rd.support = sj; }
     rd.call = i; return rd; }
+  /* the live aim preview the game rebuilds while he holds the aim: copies the committed events (holds cloned so the steer never leaks),
+     bends his receive coast toward the pull and lets mates read the hold. game.js calls exactly this; tests run it headless */
+  function aimPreview(M, ev, h, T, A, aim0) { const pv = ev.map(e => (e.kind === 'hold' && e.v ? Object.assign({}, e) : e)); if (A) { G.steerHold(pv, h, [A.dx, A.dz]); calls(M, pv, h, T + .3, SIM.aimOf(A), T + .3 - aim0); } return pv; }
   const weight = (pace, high) => (high ? (pace <= 18 ? 1 : .5) : 1 - clamp((Math.abs(pace - 8) - 3) / 7, 0, 1));
   // play a moment from a log of lines; returns every decision and how the move ended ('open' when it waits for the next line)
   /* how the carry starts against his run: the turn (0 straight on, 1 a full about turn, scaled by his speed) and whether it goes to his weak side */
@@ -40,11 +43,15 @@
   /* the striker's functional skeleton as he sets to strike (M3b layer 1): his run into the ball, where the ball sits against his body */
   const OPT = { noFirst: false, bal: null, head: false }; // tests: every strike treated as set, to pair first time against controlled
   function skelFor(M, ev, h, ts, B, L) { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, vl = hyp(vx, vz) || 1, ux = vl > .5 ? vx / vl : 0, uz = vl > .5 ? vz / vl : 1, off = (PH.hash((Math.round(B[0] * 100) * 73856093 ^ Math.round(B[1] * 100) * 19349663 ^ h * 83492791) >>> 0) - .5) * .7 /* where the ball sits against his body as he sets to strike */, Ag = PH.agent(B[0] - ux * .35 + uz * off, B[1] - uz * .35 - ux * off, null, { v: [vx, vz] }), pt = L.pts[L.pts.length - 1]; const sk = PH.skel(Ag, B, (M.AP && M.AP[h] && M.AP[h].foot) || 'R', [pt[0] - B[0], pt[1] - B[1]]); /* first time (M3b layer 4): struck within .3 s of the ball arriving, off the flight that brought it; the approach angle is between where it came from and where it goes */
-    let ho = null; for (const e of ev) if (e.kind === 'hold' && e.i === h && e.t <= ts + 1e-6) ho = e; let fi = null; if (ho && ts - ho.t < .3 && !OPT.noFirst) for (const e of ev) if (e.kind === 'flight' && e.recv === h && Math.abs(e.t1 - ho.t) < .05) fi = e;
-    const ft = fi ? (() => { const ix = fi.to[0] - fi.from[0], iz = fi.to[1] - fi.from[1], il = hyp(ix, iz) || 1, ax = pt[0] - B[0], az = pt[1] - B[1], al = hyp(ax, az) || 1; return { ang: cm(Math.acos(Math.max(-1, Math.min(1, -(ix * ax + iz * az) / (il * al))))), vin: cm(il / Math.max(.2, fi.t1 - fi.t)), hd: fi.hs === 'head' || OPT.head }; })() : null;
-    /* balance (M3b layer 3): a set man strikes clean; pace through the ball, a body lean past upright, a man on him and a ball he never set all take it away */
+    let ho = null; for (const e of ev) if (e.kind === 'hold' && e.i === h && e.t <= ts + 1e-6) ho = e;
+    /* first time: within .3 s of arrival, or still coasting hard onto a just-arrived ball; a planted man after the take-on is set */
+    const coastSp = ho && ho.v ? hyp(ho.v[0], ho.v[1]) * Math.max(0, 1 - (ts - ho.t) / 1.1) : 0;
+    let fi = null; if (ho && !OPT.noFirst && (ts - ho.t < .3 || (coastSp > 3.0 && ts - ho.t < .55))) for (const e of ev) if (e.kind === 'flight' && e.recv === h && Math.abs(e.t1 - ho.t) < .05) fi = e;
+    const ft = fi ? (() => { const ix = fi.to[0] - fi.from[0], iz = fi.to[1] - fi.from[1], il = hyp(ix, iz) || 1, ax = pt[0] - B[0], az = pt[1] - B[1], al = hyp(ax, az) || 1; return { ang: cm(Math.acos(Math.max(-1, Math.min(1, -(ix * ax + iz * az) / (il * al))))), vin: cm(Math.max(il / Math.max(.2, fi.t1 - fi.t), coastSp)), hd: fi.hs === 'head' || OPT.head, run: coastSp > 2.4 }; })() : null;
+    /* balance: a set man strikes clean; pace, lean, a closed body vs the aim, a man on him and an unset ball all take it away */
     const Sd = G.stateAt(M, ts, ev).D; let dn = 9; for (const d of Sd) dn = Math.min(dn, hyp(d[0] - B[0], d[1] - B[1]));
-    const bal = OPT.bal != null && pt[1] > -.5 ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - (dn < 1.2 ? .2 * (1.2 - dn) / 1.2 : 0) - (ft ? .1 : 0))));
+    const aimL = hyp(pt[0] - B[0], pt[1] - B[1]) || 1, face = vl > .5 ? (ux * (pt[0] - B[0]) + uz * (pt[1] - B[1])) / aimL : 1, closed = Math.max(0, .35 - face);
+    const bal = OPT.bal != null && pt[1] > -.5 ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - .2 * closed - (dn < 1.3 ? .22 * (1.3 - dn) / 1.3 : 0) - (ft ? .1 : 0))));
     return { h, hips: cm(sk.hips), kick: sk.kick, strong: sk.strong, head: cm(sk.head), lean: cm(sk.torso.fwd), lat: cm(sk.ball ? sk.ball.lat : 0), bal, ft }; }
   function play(M, lines, o = {}) {
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
@@ -53,6 +60,8 @@
       const AL = SIM.aimOf(line.aim), empty = !AL && (!line.pts || line.pts.length < 2), cl = closedAt(M, ev, h, T, empty ? T + 8 : T + w), D = { t: T, w, from: E0.B.map(cm), opts: trim(E0), best0 };
       if (cl != null) { Object.assign(D, { w: cm(cl - T), chosen: null, dec: 0, exe: 0, out: 'closed' }); dec.push(D); end = 'closed'; break; }
       const ts = T + w; if (ts > M.limit) { Object.assign(D, { chosen: null, dec: 0, exe: 0, out: 'time' }); dec.push(D); end = 'time'; break; }
+      /* aim-steered receive: bend the coast toward the pull so he opens / takes steps before the strike (especially after a through ball) */
+      if (AL) G.steerHold(ev, h, [AL.dx, AL.dz]);
       const rd = calls(M, ev, h, ts, AL, clamp(+line.hold || 0, 0, w)); if (rd) D.read = { i: rd.i, conf: rd.conf, call: rd.call != null ? rd.call : -1, decoy: rd.decoy != null ? rd.decoy : -1, support: rd.support != null ? rd.support : -1 }; const E = G.options(M, ts, ev, h), B = E.B, bestNow = E.best ? E.best.value : 0, den = Math.max(bestNow, best0 * .85, 1e-6);
       D.from = B.map(cm); D.opts = trim(E); D.best = E.best ? E.best.id : null;
       let L; if (AL) L = SIM.clean({ pts: [[cm(B[0]), cm(B[1])], [cm(B[0] + AL.dx), cm(B[1] + AL.dz)]], ms: 600, aim: AL });
@@ -126,7 +135,18 @@
   function aimFor(B, opt, o = {}) { const t = opt.kind === 'shot' ? [opt.target[0], 1] : opt.target; return { aim: { dx: cm(t[0] - B[0]), dz: cm(t[1] - B[1]), curve: o.curve || 0, type: o.type || (opt.kind === 'shot' ? 'driven' : opt.air ? 'lofted' : 'ground') } }; }
   // the bot: plays the best option at once, each decision (tests and the screenshot run)
   // the bot is a patient side: it will not snatch at a shot under 15 in 100 while a safe ball (70 in 100 or better) keeps the move alive
-  function patient(E) { const b = E.best; if (!b || b.kind !== 'shot' || b.p >= .15) return b; let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .7 && !q.offside && (!alt || q.value > alt.value)) alt = q; return alt || b; }
+  function patient(E) { const b = E.best; if (!b) return b;
+    if (b.kind === 'shot') { const d = hyp(E.B[0], E.B[1]);
+      /* selection-only distance preference (do not change option value: make/real depends on it) */
+      const distNeed = d > 24 ? .22 : d > 20 ? .16 : d > 17 ? .13 : .11;
+      if (b.p < distNeed || (d > 18 && b.p < .18)) {
+        let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .58 && !q.offside && (!alt || q.value > alt.value)) alt = q;
+        if (alt && (d > 17 || alt.value > b.value * .4)) return alt; }
+      /* even a mid-quality shot from range yields to a clearly safer pass */
+      if (d > 16.5) {
+        let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .72 && !q.offside && q.value > b.value * .55 && (!alt || q.value > alt.value)) alt = q;
+        if (alt) return alt; } }
+    return b; }
   function bot(M, o = {}) { const lines = []; for (let k = 0; k < MAXDEC; k++) { const r = play(M, lines); if (r.end !== 'open') return { lines, r };
       const E = G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : patient(E), l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines) }; }
   // ---- the daily ----
@@ -145,6 +165,6 @@
     if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
   function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
-  const API = { calls, carryHow, aimFor, found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
+  const API = { calls, aimPreview, carryHow, aimFor, found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

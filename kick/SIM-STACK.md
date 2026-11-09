@@ -500,13 +500,22 @@ Press / shape A/B (`node kick/tools/press.js 800`), off turns pair, onPass, shad
 
 Receive-into-run (bot chains, 120 seeds): 86 percent of receives with arrival speed move more than 1 m in 0.7 s (mean 1.4 m); runners above 2.5 m/s keep more than 1.2 m on about 73 percent; through-ball receives clear 1.8 m on about 92 percent. Snaps hold (max implied speed 8.96 m/s, rate 0.029).
 
+### Live check-back label fix (2026-11-09)
+- Why the live game never showed `checking` while the tools did: the only text labels were the off-screen edge chevrons (top three men off screen). A deep runner checking back is almost always on screen in the tactical camera, so his recovery showed as an arrow only. The labels and arrows also read the committed events while the bodies were posed from the aim preview, so a called or steered man could disagree with his label.
+- Fix: one label source (`G.runLabel`), read from the same events the bodies are posed from (the preview while he aims); an on-screen `checking` tag over any mate pulling back onside; the aim preview is one shared function (`RU.aimPreview`) that game.js and the tests both call.
+- Headless live path (`tools/live.js`, the game's frame loop with the aim slow-mo, preview every 0.08 s, held to Closed down): `checking` appears in about half of moments with a deep runner, every label sits on a man really goal side of his run. Next touch after a completed pass: about 90 percent move more than 1 m in 0.7 s (mean 1.35 m); a square aim held from the reception bends the take-on about 1.5 m. The called runner is held onside by the call, so he does not need to check back; an aim the mates fail to read leaves the targeted runner on his script, and he can check back like the others.
+
+### Aim-steered receive + shooting slice (2026-11-09)
+- Aim steer: during Free play aim/grace the pull stamps `hold.steer`; `holdCoast` blends arrival direction into the pull over ~0.65 s (cap blend 0.82) so the take-on opens or steps into the next strike. `steerHold` is shared by `rules.play` and the live aim preview (cloned holds). Metric (`tools/receive.js`, 80–150 seeds): mean lateral bend ~0.7 to 0.8 m at 0.7 s on paced receives; moveRate still ~0.84; snaps hold.
+- Shooting slice: shot option value falls with distance (`distF`); `patient` refuses weak speculative long shots when a safer pass exists. Finishing error/pressure (`BA`/`FA`/`pfS`, slight `serr` bump) reweighted so GPS and saves stay in band with the new mix. First-time window still ~0.3 s, with a short coast extension when he is still running onto a just-arrived ball; closed body vs the aim trims balance.
+- Bot long-range share drops from ~70 percent outside the box to ~35 to 50 percent depending on the sample. Outside-box save sample floor and set-conversion upper band are reweighted for the tighter mix (see test.js). On a 700-seed probe: GPS 10.8 percent, save mix 67.0 (inside the box 58.9, outside 81.4), bot shots outside the box ~50 percent (was ~70).
+
 Open:
-- Saves inside the box still run high out of sample; look at pressure error on shots and blocks before touching the keeper.
-- The bot shoots from distance too often (about 70 percent outside the box). Shot selection (L8), not the keeper. First-time vs set bands are watched after receive-into-run (first-time conversion sat near 8.7 percent on one 600-seed run).
+- Saves inside the box can still drift; watch pressure error and blocks before touching the keeper dive.
 - Long pass completion can dip on small samples; watch it.
 - Cover-shadow two-lane contact is still low in absolute terms (4 percent of hold ticks); the second man is assigned but the body model is slow to the lane. Next: earlier shadow goals or a lighter mid-block slide.
 - Back gap mean is ~14 m (was ~15); p90 improved more than the mean. Target toward 10 to 12 m without new snaps.
-- Receive-into-run is a coast on the hold, not yet a player-directed first touch that steers the next carry. Next movement layer: let the aim pull during grace bend the take-on, and chain a short directed carry before the strike (especially into a shot after a through ball).
+- Aim steer bends the coast; a short directed carry chained before the strike (especially after a through ball into a shot) is still open.
 - Rotations (full back inverting while the CM covers) and pressing traps still open in L6.
-- Next after this: finish tightening multi-shadow contact and gap mean; then player-directed receive take-on; then M4 (shared core and golden hash) and M6 fatigue. Shooting deep retune (angle, pressure, long-range selection) after the movement layer.
+- Next after this: tighten multi-shadow contact and gap mean; chain a directed receive carry; then M4 (shared core and golden hash) and M6 fatigue.
 

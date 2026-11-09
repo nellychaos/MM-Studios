@@ -295,6 +295,8 @@ $('rvGo').onclick = () => { $('review').classList.remove('on'); if (ST.mode === 
 // ---- awareness: run arrows on the grass, mates off screen at the edges, pressure on the carrier, and (not in pro) a glance hint on the open men ----
 const runG = new THREE.Group(); scene.add(runG); const runM = flat('#F4EEE6', .55), runHot = flat('#E8622C', .75); let awT = 0;
 const edge = [...Array(11)].map(() => { const d = document.createElement('div'); d.className = 'edge'; d.innerHTML = '<i></i><span></span>'; $('aware').appendChild(d); return d; });
+const tag = [...Array(11)].map(() => { const d = document.createElement('div'); d.className = 'tag'; d.textContent = 'checking'; d.style.display = 'none'; $('aware').appendChild(d); return d; });
+const evL = () => (D.on && ST.evP) || ST.ev; /* labels and arrows read the events the bodies are posed from (the aim preview while he aims) */
 const hint = [...Array(3)].map(() => { const d = document.createElement('div'); d.className = 'hint'; $('aware').appendChild(d); return d; });
 function arrow(a, b, m) { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1.2) return; const ux = dx / L, uz = dz / L, e = [b[0] - ux * .9, b[1] - uz * .9];
   const s = new THREE.Mesh(ribbon([a, e], .16, .025), m); s.renderOrder = 6; runG.add(s); const g = new THREE.BufferGeometry(), px = -uz, pz = ux;
@@ -305,10 +307,10 @@ function aware(now) { const ready = ST.phase === 'ready', play = ST.phase === 'l
   /* pressure on the carrier: the ring warms and tightens as the nearest man closes; in the ready wide shot it stays bright so ownership reads from overhead */
   let dn = 99; for (const q of S.D) dn = Math.min(dn, Math.hypot(q[0] - b[0], q[1] - b[1])); const pr = ready ? 0 : Math.max(0, Math.min(1, (8 - dn) / 6));
   ring.material.color.set('#F4EEE6').lerp(new THREE.Color('#E8622C'), pr); ring.material.opacity = ready ? .7 + .25 * Math.sin(now / 350) : .5 + .4 * pr * (.5 + .5 * Math.sin(now / (300 - 180 * pr))); ring.scale.setScalar(ready ? 1.85 : 1.25 - .3 * pr);
-  if (ready) { hint.forEach(d => d.style.display = 'none'); edge.forEach(d => d.style.display = 'none'); }
+  if (ready) { hint.forEach(d => d.style.display = 'none'); edge.forEach(d => d.style.display = 'none'); tag.forEach(d => d.style.display = 'none'); }
   if (play && now - awT > 200) { awT = now; for (const m of runG.children) m.geometry.dispose(); runG.clear();
     /* runs telegraphed: a mate's run shows from just before he goes until he arrives, the one in behind in orange */
-    M.A.forEach((a, i) => { if (i === h || a.run.type === 'hold' || !a.run.dur) return; const r = a.run; const back = G.checkingBack(M, ST.ev, i, T); if (!back && (T < r.d0 - .9 || T > r.d0 + r.dur - .2)) return; const p = S.A[i]; if (back) { arrow(p, [p[0] * .9 + b[0] * .1, Math.min(p[1], G.lineOf(S) - 1.2)], runM); return; } const e = [a.x + r.vx * r.dur, a.z + r.vz * r.dur]; arrow(p, e, r.type === 'behind' || r.type === 'thirdman' ? runHot : runM); });
+    M.A.forEach((a, i) => { if (i === h || a.run.type === 'hold' || !a.run.dur) return; const r = a.run; const back = G.checkingBack(M, evL(), i, T); if (!back && (T < r.d0 - .9 || T > r.d0 + r.dur - .2)) return; const p = S.A[i]; if (back) { arrow(p, [p[0] * .9 + b[0] * .1, Math.min(p[1], G.lineOf(S) - 1.2)], runM); return; } const e = [a.x + r.vx * r.dur, a.z + r.vz * r.dur]; arrow(p, e, r.type === 'behind' || r.type === 'thirdman' ? runHot : runM); });
     /* glance hints: the two or three passes worth a look, open or tight, on the man himself */
     const H = []; if (!proOn() && h >= 0) { const E = G.options(M, T, ST.ev, h); for (const o of E.list.filter(o => o.kind === 'pass' && !o.offside && o.p >= .45).sort((x, y) => y.value - x.value).slice(0, 3)) H.push(o); }
     hint.forEach((d, k) => { const o = H[k]; d.style.display = o ? '' : 'none'; if (!o) return; d.dataset.to = o.to; d.className = 'hint ' + (o.p >= .7 ? 'open' : 'tight'); d.textContent = o.p >= .7 ? 'open' : 'tight'; }); }
@@ -321,13 +323,16 @@ function aware(now) { const ready = ST.phase === 'ready', play = ST.phase === 'l
   /* mates off screen: a chevron at the edge pointing at him, with his run if he has one */
   /* only the three that matter most: men making a run first, then the nearest */
   const offs = []; S.A.forEach((p, i) => { const a = M.A[i]; if (!p || i === h || !a || a.role === 'GK') return; pv.set(p[0], 1, p[1]).project(cam); const sx = (pv.x * .5 + .5) * W, sy = (-pv.y * .5 + .5) * Ht;
-    if (pv.z <= 1 && sx > 26 && sx < W - 26 && sy > 26 && sy < Ht - 26) return; const back = G.checkingBack(M, ST.ev, i, T), run = back || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur); offs.push([i, (run ? 0 : 100) + Math.hypot(p[0] - b[0], p[1] - b[1])]); });
+    if (pv.z <= 1 && sx > 26 && sx < W - 26 && sy > 26 && sy < Ht - 26) return; const back = G.checkingBack(M, evL(), i, T), run = back || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur); offs.push([i, (run ? 0 : 100) + Math.hypot(p[0] - b[0], p[1] - b[1])]); });
   const top3 = new Set(offs.sort((x, y) => x[1] - y[1]).slice(0, 3).map(x => x[0]));
   edge.forEach((d, i) => { const p = S.A[i], a = M.A[i]; if (!top3.has(i)) { d.style.display = 'none'; return; } pv.set(p[0], 1, p[1]).project(cam);
     const behind = pv.z > 1, m = 26;
     let vx = pv.x, vy = -pv.y; if (behind) { vx = -vx; vy = Math.abs(vy) + 1; } const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(vx * W / 2)), (Ht / 2 - m) / Math.max(1e-3, Math.abs(vy * Ht / 2)));
     const x = W / 2 + vx * W / 2 * k, y = Math.min(Ht - m - 60, Math.max(m + 50, Ht / 2 + vy * Ht / 2 * k)); d.style.display = ''; d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
-    d.firstChild.style.transform = `rotate(${Math.atan2(vy, vx) * 180 / Math.PI}deg)`; const back = G.checkingBack(M, ST.ev, i, T), run = back || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur); d.classList.toggle('run', !back && run && (a.run.type === 'behind' || a.run.type === 'overlap' || a.run.type === 'thirdman')); d.lastChild.textContent = back ? 'checking' : run ? (a.run.type === 'behind' ? 'in behind' : a.run.type === 'check' ? 'showing' : a.run.type === 'overlap' || a.run.type === 'underlap' ? 'overlap' : 'moving') : ''; }); }
+    d.firstChild.style.transform = `rotate(${Math.atan2(vy, vx) * 180 / Math.PI}deg)`; const lb = G.runLabel(M, evL(), i, T); d.classList.toggle('run', lb.hot); d.lastChild.textContent = lb.text; });
+  /* on screen: a mate checking back onside gets a tag over his head (the edge chevrons only cover men off screen) */
+  tag.forEach((d, i) => { const p = S.A[i], a = M.A[i]; if (!p || !a || i === h || a.role === 'GK' || a.run.type === 'hold' || !G.checkingBack(M, evL(), i, T)) { d.style.display = 'none'; return; } pv.set(p[0], 2.2, p[1]).project(cam);
+    if (!(pv.z < 1 && Math.abs(pv.x) < .97 && Math.abs(pv.y) < .97)) { d.style.display = 'none'; return; } d.style.display = ''; d.style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px) translate(-50%,-100%)`; }); }
 // ---- the end of a move, the daily, free play and the local stats ----
 const SAVE = 'kick.v2'; const prog = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } catch (e) { return { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } };
 const save = p => { try { localStorage.setItem(SAVE, JSON.stringify(p)); } catch (e) { /* private mode */ } };
@@ -360,7 +365,7 @@ const AIMW = 2.4, RAMP = .6, AIMRATE = .35;
 function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && !aiming) || ST.mode === 'big' && !ST.peek) { if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
   let rate; if (aiming) { ST.aimAt += dt; rate = ST.aimAt < AIMW ? AIMRATE : ST.aimAt < AIMW + RAMP ? AIMRATE + (1 - AIMRATE) * (ST.aimAt - AIMW) / RAMP : 1; }
   else { ST.scan += dt; rate = 1; camLive(dt); } /* full speed unless he is aiming */
-  dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; const T = ST.T0 + ST.clock; if (aiming && ST.clock - (ST.aim0 || 0) >= .3 && ST.clock - (ST.pvAt || -9) >= .1) { ST.pvAt = ST.clock; const A = aimNow(), pv = ST.ev.slice(); if (A) RU.calls(ST.M, pv, ST.res.h, T + .3, SIM.aimOf(A), T + .3 - (ST.T0 + (ST.aim0 || 0))); ST.evP = pv; } /* M3: while he holds the aim his mates read it and the runner goes */
+  dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; const T = ST.T0 + ST.clock; if (aiming && ST.clock - (ST.aim0 || 0) >= .2 && ST.clock - (ST.pvAt || -9) >= .08) { ST.pvAt = ST.clock; ST.evP = RU.aimPreview(ST.M, ST.ev, ST.res.h, T, aimNow(), ST.T0 + (ST.aim0 || 0)); } /* aim steers the receive coast; mates also read the hold */
   if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { if (D.on) { D.on = false; $('knob').classList.remove('on'); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); }
     ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; }
   pose(T, dt); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } }
