@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, openPage, sleep } from './smoke.mjs';
 import { serve } from './mechanics/cdp.mjs';
+import { heavyLock } from './regress/lock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; }, flag = n => argv.includes('--' + n);
@@ -213,6 +214,7 @@ function line(r) {
 }
 
 async function main() {
+  await heavyLock('perf'); // one heavy job at a time on this machine (an overlap with a gate or the baselines broke the budgets)
   const over = {}; // --ref <git ref> --ref-files a,b: serve those repo files as they are at that ref (a before / after on the same machine and minute)
   if (opt('ref', null)) for (const f of (opt('ref-files', '') || '').split(',').filter(Boolean)) over['/' + f] = (await import('node:child_process')).execFileSync('git', ['show', `${opt('ref')}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 27 });
   if (opt('sixes-bundle', null)) over['/sixes/prototype/app3d.bundle.js'] = fs.readFileSync(opt('sixes-bundle'), 'utf8'); // a debug build (unminified) for readable profiles
