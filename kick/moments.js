@@ -65,15 +65,15 @@
     const AC = KC.team(seed, A.map(a => a.role), .5, 0), tn = i => AC[i].run;
     A.forEach((a, i) => { let type = 'hold', tx = a.x, tz = a.z, v = 0; const sd = sgn(a.x || 1), same = sd === sgn(cx || 1), r = R();
       if (i === ci || a.role === 'GK') type = 'hold';
-      else if (a.late) { type = 'thirdman'; tx = clamp(a.x * .5, -9, 9); tz = Math.min(-7, lineZ + 6 + R() * 4); v = 6.8; }
-      else if (runners.includes(i)) { type = 'behind'; tx = clamp(a.x * .6, -16, 16); tz = Math.min(-6, lineZ + 8 + R() * 10); v = 7.6; }
+      else if (a.late) { type = 'thirdman'; tx = clamp(a.x * .5, -9, 9); tz = Math.min(-7, lineZ + 2 + R() * 3); v = 6.8; }
+      else if (runners.includes(i)) { type = 'behind'; tx = clamp(a.x * .6, -16, 16); tz = Math.min(-6, lineZ + 2.5 + R() * 3.5); v = 7.6; }
       else if (cb(a.role)) { if (phase === 'buildout' && r < (tn(i) === 'drop' ? .85 : .5)) { type = 'drop'; tx = sd * (17 + R() * 6); tz = a.z - 3 - R() * 3; v = 4; } }
       else if (fb(a.role)) { if (tn(i) === 'inside' && r < .45) { type = 'underlap'; tx = sd * (11 + R() * 5); tz = Math.min(-5, A[ci].z + 6 + R() * 6); v = 5.6; }
         else if (same && wideBall && r < (tn(i) === 'overlap' ? .85 : tn(i) === 'hold' ? .35 : .7)) { type = 'overlap'; tx = sd * (29 + R() * 3); tz = Math.min(-4, A[ci].z + 13 + R() * 8); v = 7; } else if (r < (tn(i) === 'hold' ? .3 : .5)) { type = 'support'; tz = a.z + 6 + R() * 5; v = 4.5; } }
       else if (mid(a.role)) { if (same && wideBall && r < .45) { type = 'underlap'; tx = sd * (13 + R() * 5); tz = Math.min(-5, A[ci].z + 12 + R() * 8); v = 6.6; }
         else if (r < (tn(i) === 'check' ? .8 : tn(i) === 'thirdman' ? .5 : .7)) { type = 'check'; const dx = cx - a.x, dz = A[ci].z - a.z, d = hyp(dx, dz) || 1; tx = a.x + dx / d * 6; tz = a.z + dz / d * 6 - 2; v = 5; }
-        else { type = 'thirdman'; tx = a.x * .7; tz = Math.min(-6, lineZ + 5 + R() * 5); v = 6.5; } }
-      else if (wing(a.role) || st(a.role)) { const pb = tn(i) === 'behind' ? .7 : tn(i) === 'check' ? .3 : tn(i) === 'inside' ? .5 : .55; if (r < pb) { type = 'behind'; tx = clamp(a.x * (st(a.role) ? 1 : tn(i) === 'inside' ? .35 : .6) + (R() - .5) * 8, -24, 24); tz = Math.min(-6, lineZ + 8 + R() * 10); v = 7 + R(); }
+        else { type = 'thirdman'; tx = a.x * .7; tz = Math.min(-6, lineZ + 2 + R() * 3); v = 6.5; } }
+      else if (wing(a.role) || st(a.role)) { const pb = tn(i) === 'behind' ? .7 : tn(i) === 'check' ? .3 : tn(i) === 'inside' ? .5 : .55; if (r < pb) { type = 'behind'; tx = clamp(a.x * (st(a.role) ? 1 : tn(i) === 'inside' ? .35 : .6) + (R() - .5) * 8, -24, 24); tz = Math.min(-6, lineZ + 2.5 + R() * 3.5); v = 7 + R(); }
         else if (r < .8 || st(a.role)) { type = 'check'; tx = a.x + (cx - a.x) * .2; tz = a.z - 7 - R() * 4; v = 5.2; } else { type = 'hold'; } }
       tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, -2); const d = hyp(tx - a.x, tz - a.z), dur = v > 0 && d > .5 ? d / v : 0;
       a.run = { type, d0: type === 'hold' ? 0 : cm(R() * 1.6), dur: cm(dur), vx: dur ? (tx - a.x) / dur : 0, vz: dur ? (tz - a.z) / dur : 0 }; });
