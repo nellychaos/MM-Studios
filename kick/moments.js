@@ -147,10 +147,24 @@
     if (h >= 0) { let pn = 9; Dp.forEach(p => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < pn) pn = e; }); const run = M.A.some((a, i) => i !== h && a.run.type === 'behind' && s >= a.run.d0) || CL.length > 0;
       if (pn < 2.5 && !run && b[1] < L - 10) L -= 3 * clamp((2.5 - pn) / 1.5, 0, 1); }
     if (h >= 0 && s >= M.trig) { let best = 1e9; Dp.forEach((p, j) => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < best) { best = e; pj = j; } }); }
+    /* M5 press on the pass: once a ball is played and he has read it (0.3 s), the man nearest where it is going (inside 14 m, a back row man
+       only inside 9 m) closes the receiver, aiming for his goal side of the arrival spot, so the receiver meets pressure as he controls */
+    const fe = h < 0 ? evAt(ev, s) : null, fl = OPT.onPass && fe && fe.kind === 'flight' && fe.to && s >= fe.t + .3 && s >= M.trig ? fe : null; let pbt = null;
+    if (fl) { let best = 14; Dp.forEach((p, j) => { if (M.D[j].recover) return; const e = hyp(p[0] - fl.to[0], p[1] - fl.to[1]); if (M.D[j].row === 0 && !OPT.backStep) return; if (e < best) { best = e; pj = j; } });
+      if (pj >= 0) { const gl = hyp(fl.to[0], fl.to[1]) || 1; pbt = [fl.to[0] - fl.to[0] / gl * 1.5, fl.to[1] - fl.to[1] / gl * 1.5]; } }
+    /* M5 pressing in pairs: on a trigger (the holder within 12 m of a touchline, he took a ball played backward, he is carrying it back toward
+       his own goal, or the block is a high press) and with the first man inside 6 m, the next nearest midfielder or forward (inside 18 m) closes the inside escape: he runs onto the lane to the nearest inside
+       short option, a third of the way out from the ball, or tucks in 2.5 m inside the holder when there is none. The back row never joins */
+    let p2 = -1, p2t = null; if (OPT.pair && pj >= 0 && (h >= 0 || fl)) { const B = fl ? fl.to : b, wide = Math.abs(B[0]) > 22; let lf = fl; if (!lf) for (const e of ev) if (e.kind === 'flight' && e.t1 <= s + 1e-9) lf = e;
+      const back = lf && lf.to && lf.from && lf.to[1] < lf.from[1] - 3 && (fl || s - lf.t1 < 2.5), d1 = hyp(Dp[pj][0] - B[0], Dp[pj][1] - B[1]);
+      const turned = h >= 0 && !fl && velAt(M, ev, h, s)[1] < -.5;
+      if ((wide || back || turned || M.block === 'high') && d1 < (fl ? 12 : 6)) { let bd = 18; Dp.forEach((p, j) => { if (j === pj || M.D[j].row === 0 || M.D[j].recover) return; const e = hyp(p[0] - B[0], p[1] - B[1]); if (e < bd) { bd = e; p2 = j; } });
+        if (p2 >= 0) { const sx = B[0] > 0 ? 1 : -1; let q = null, qd = 1e9; for (let i = 0; i < A.length; i++) { if (i === h || M.A[i].role === 'GK') continue; const e = hyp(A[i][0] - B[0], A[i][1] - B[1]); if (e < 4 || e > 22 || (A[i][0] - B[0]) * sx > -3) continue; if (e < qd) { qd = e; q = A[i]; } }
+          p2t = q ? [B[0] + (q[0] - B[0]) / 3, B[1] + (q[1] - B[1]) / 3] : [B[0] - sx * 2.5, B[1] - 1]; } } }
     /* the unit: the nearest man presses (from goal side, bending his run to block the forward ball); the next nearest midfielder sits in the
        cover shadow of the most dangerous man ahead of the ball; the back row marks across, and a defender tracks a run in behind once it starts */
     let cj = -1, tgt = null; if (h >= 0) { let bv = -1e9; for (let i = 0; i < A.length; i++) { if (i === h || M.A[i].role === 'GK') continue; const ax = A[i][0] - b[0], az = A[i][1] - b[1], dd = hyp(ax, az); if (dd < 4 || dd > 26 || az < 0) continue; const v = az - .4 * Math.abs(ax); if (v > bv) { bv = v; tgt = A[i]; } }
-      if (tgt) { let cd = 1e9; Dp.forEach((p, j) => { if (j === pj || M.D[j].row === 0) return; const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < cd && e < 18) { cd = e; cj = j; } }); } }
+      if (tgt) { let cd = 1e9; Dp.forEach((p, j) => { if (j === pj || j === p2 || M.D[j].row === 0) return; const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < cd && e < 18) { cd = e; cj = j; } }); } }
     const trk = new Map(), tkc = new Map(); if (h >= 0) CL.forEach(c => { if (c.c === h) return; let bj = -1, bd = 9; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || tkc.has(j)) return; const r = seen(c, j); if (!r) return; const e = hyp(p[0] - r[0], p[1] - r[1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) tkc.set(bj, c); });
     if (h >= 0) M.A.forEach((a, i) => { if (i === h || a.run.type !== 'behind' || s < a.run.d0 || CL.some(c => c.c === i)) return; let bj = -1, bd = 7; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || trk.has(j)) return; const e = hyp(p[0] - A[i][0], p[1] - A[i][1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) trk.set(bj, i); });
     Dp.forEach((p, j) => { const d = M.D[j]; let tx = d.ox + sh, tz = L + d.oz, sp = d.recover ? 7 : M.vdef;
@@ -162,7 +176,8 @@
       if (d.row === 0 && h >= 0) for (const c of CL) { if (c.role !== 'run') continue; const r = seen(c, j); if (r && r[1] > L - 5 && r[1] + .5 + d.oz > tz) { tz = r[1] + .5 + d.oz; sp = Math.max(sp, M.vdef + 1); } }
       if (tkc.has(j)) { const r = seen(tkc.get(j), j); if (r) { tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; } }
       if (trk.has(j)) { const r = A[trk.get(j)]; tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; }
-      if (j === pj) { const gl = hyp(b[0], b[1]) || 1; tx = b[0] - b[0] / gl * .6; tz = b[1] - b[1] / gl * .6; sp = M.vpress; }
+      if (j === p2 && p2t) { tx = p2t[0]; tz = p2t[1]; sp = M.vpress; }
+      if (j === pj && pbt) { tx = pbt[0]; tz = pbt[1]; sp = M.vpress; } else if (j === pj) { const gl = hyp(b[0], b[1]) || 1; tx = b[0] - b[0] / gl * .6; tz = b[1] - b[1] / gl * .6; sp = M.vpress; }
       /* a body, not a slide: he takes the spot as a goal (a big change waits his reaction), runs at his pace for the job, capped by his own top speed, his drive, the grip */
       const Ag = p.A; PH.setGoal(Ag, [tx, tz], { speed: sp, look: b }); const n = dt > .051 ? Math.round(dt / .05) : 1; for (let k = 0; k < n; k++) PH.step(Ag, dt / n, M.wet ? PH.SURF.wet : PH.SURF.dry); p[0] = Ag.p[0]; p[1] = Ag.p[1]; }); }
   function stateAt(M, T, ev) { ev = ev || start(M); const D = M.D.map((d, j) => { const p = [d.x, d.z]; p.A = PH.agent(d.x, d.z, (M.DP && M.DP[j]) || PH.AVG, { h: [0, -1] }); p.A.goal = [d.x, d.z]; return p; }), n = Math.floor(T * 10 + 1e-6);
@@ -253,6 +268,7 @@
     if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
     return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
-  const API = { valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, runAt, velAt, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  const OPT = { pair: true, onPass: true, backStep: false }; // M5: pressing in pairs and pressing on the pass (tests switch them off for an A/B)
+  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, runAt, velAt, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

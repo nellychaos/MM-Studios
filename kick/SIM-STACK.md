@@ -418,7 +418,7 @@ MECHANICS.md has a Players section. The lab covers sprint, cut, stop, shuffle an
      7. Shielding and contact.
    - Animation follows the sim pose, never the reverse. Tests use real world ranges where known.
 4. **M4 Shared core (L0).** One `core.js` for hash and math, a golden-hash file, and a cross-browser determinism check.
-5. **M5 Continuous team behaviour (L6).** Re-solve the defensive shape every 0.25 s during play, with cover shadows and a second presser.
+5. **M5 Continuous team behaviour (L6).** Re-solve the defensive shape every 0.25 s during play, with cover shadows and a second presser. Pressing unit layer done 2026-11-09 (see M5 status below).
 6. **M6 Fatigue and duels (L2, L5).** Stamina and strength hooked into the body, shielding and contact.
 7. **M7 Chained possessions (L7, L10).** The outcome of one moment seeds the next.
 8. **M8 Bodies on screen (L9).** Gait-driven animation.
@@ -460,3 +460,48 @@ Next, one at a time, with test, commit and push after each:
 6. Real 3D lab view.
 7. Seed 7 short release puzzle. Resolved 2026-11-04: the 29 vs 33 m gap was the screenshot tool sizing the pull by the wrong viewport (fixed in 5082c81). Replayed headless, the seed 7 aim (33 m, auto lofted) is not short: the solver lands it about 31 m out. It is won because the lofted launch (0.42 rad) peaks at only 3.75 m, and a defender meets it at 1.98 m height about 25 m out. Fixed 2026-11-04: the lofted launch now rises with length (0.42 rad up to 25 m, about 30 deg at 33 m, cap 0.6), so the seed 7 ball peaks at 4.8 m instead of 3.75 m. Seed 7 is still won: a covering centre back stands 5 m in front of the runner, in the drop zone, so that is a fair read, not a bug. Repro: node tools/seed7.js.
 8. Recalibration (`node calib.js --write --checkpoint /workspace/calib-ckpt`), then restore the bands to 85 to 95 and 65 to 75.
+
+## M3b status (done 2026-11-05)
+All seven layers are in (commits bcc12d0 to b416b32), plus the keeper dive change 810d994: a power step into the dive on long flights and lateral speed that holds while he is in the air. That keeper change now has a regression test (test.js): over a grid of unjittered low and driven shots his widest save travel is 2.71 m from 16 m, 3.13 from 20 and 3.69 from 24 (before 810d994: 1.95, 2.37, 3.01).
+
+## M5 status: the pressing unit (2026-11-09)
+The defensive shape was already re-solved every 0.1 s (line height, shift, one presser, one cover shadow, run tracking). This layer adds the pressing unit on the body model (moments.js stepDefs, switches in `KickMoments.OPT`):
+
+- Press on the pass: once a ball is played and he has read it (0.3 s), the midfielder or forward nearest where it is going (inside 14 m) closes the receiver, aiming 1.5 m goal side of the arrival spot. The back row never steps out of the line for it.
+- Pressing in pairs: on a trigger (the holder within 12 m of a touchline, a ball played backward to him, the holder carrying it back toward his own goal, or a high press) and with the first man inside 6 m, the next nearest midfielder or forward (inside 18 m) runs onto the lane to the nearest inside short option, a third of the way out from the ball, or tucks in 2.5 m inside the holder. The cover shadow man is then the next one.
+
+Metrics, `node kick/tools/press.js 1500`, A/B on the same seeds (off is the old behaviour):
+
+| Metric | Off | On |
+| --- | --- | --- |
+| Receiver with a defender inside 3 m as the ball arrives | 5.8 percent | 11.5 percent |
+| Median nearest defender at the reception | 8.96 m | 8.46 m |
+| Central pressed ticks with a second man inside 8 m | 59 percent | 65 percent |
+| Wide pressed ticks with the inside short lane shut | 26 percent | 36 percent |
+| Widest back row gap | 14.84 m | 14.87 m |
+
+These are model behaviour measures, not compared to real data. Snaps are unchanged (max implied speed 9.05 m/s, snap rate .033 vs .034; no defender flags).
+
+Outcomes (tools/outcomes.js, human spread), seeds 1 to 1200 and an out of sample 1201 to 4200:
+
+| | Off 1200 | On 1200 | Off 3000 | On 3000 |
+| --- | --- | --- | --- | --- |
+| Short pass completion | 90.0 | 89.0 | 90.6 | 89.9 |
+| 15 to 30 m | 80.6 | 79.4 | 80.3 | 78.8 |
+| Over 30 m | 59.3 | 52.8 | 61.8 | 61.7 |
+| Goals per shot | 11.0 | 10.4 | 11.1 | 9.9 |
+| Saves, raw | 74.9 | 76.5 | 75.2 | 77.7 |
+| Saves inside the box | | 62.0 (242) | 63.4 (828) | 67.8 (743) |
+| Saves outside the box | | 83.4 (507) | 84.4 (1075) | 84.6 (1064) |
+| Saves on the real shot mix | | 69.7 | 71.0 | 73.9 |
+
+Saves like for like: the raw overall rate depends on where shots come from. Real keepers in the top five leagues save about 69 percent of shots on target, about 60 inside the box and 85 outside (Soccerment, The Vitruvian Goalie, https://soccerment.com/it/the-vitruvian-goalie-a-deep-dive-into-the-goalkeepers-stats/ ; save ratio = saves over shots on target, the same definition as ours). The bot takes about 70 percent of its shots from outside the box; a Premier League side took about 43 percent (2017/18 league averages of 158.5 outside and 207.4 inside, Objective Football, https://objective-football.blogspot.com/2017/08/201718-shot-zone-splits.html). So the save test now reads each zone and reweights to the real on target mix (0.64 inside, from 69 = 60w + 85(1 - w)); the 65 to 75 band itself is unchanged. Keeper reach was not touched.
+
+Open:
+- Saves inside the box run high out of sample (67.8 percent of 743 against about 60; 63.4 before this layer). Shots under a close presser get the pressure error (up to four times inside 1 m) and the misses that stay on target drift central. Look at the pressure error on shots and at blocks before touching the keeper.
+- The bot shoots from distance too often (about 70 percent outside the box). That is shot selection (L8), not the keeper.
+- Long pass completion on seeds 1 to 1200 dropped to 52.8 (in band, 536 passes) while the out of sample set is unchanged at 61.7; watch it.
+- The back row's widest gap is about 15 m; the line itself is not re-solved for holes yet.
+- The first time shot test now pairs shots by spot and repeat, not by index, so one moment that plays out differently cannot unpair the rest.
+- Next in M5: cover shadows for more than one man, and the back line re-solving gaps; then M4 (shared core and golden hash) and M6 fatigue.
+

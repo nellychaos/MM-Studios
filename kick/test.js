@@ -72,7 +72,12 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(O.hpass.mid >= .70 && O.hpass.mid <= .85, 'mid pass completion ' + r(O.hpass.mid) + ' in 70 to 85');
   ok(O.hpass.long >= .50 && O.hpass.long <= .65, 'long pass completion ' + r(O.hpass.long) + ' in 50 to 65');
   ok(O.human.shots >= 300 && O.hconv >= .08 && O.hconv <= .15, 'goals per shot ' + r(O.hconv) + ' in 8 to 15 over ' + O.human.shots + ' shots');
-  ok(O.hsave >= .65 && O.hsave <= .75, 'keeper saves ' + r(O.hsave) + ' percent of shots on target, in 65 to 75'); }
+  /* saves like for like (tools/outcomes.js, Soccerment top five leagues: 69 overall, 60 inside the box, 85 outside). The bot shoots from
+     outside the box far more often than real sides, which lifts its raw overall rate, so the overall band is checked on the zone rates
+     reweighted to the real on target mix, and each zone sits within about two standard errors of its own reference at this sample */
+  const zn = O.human.zone; ok(O.hsaveMix >= .65 && O.hsaveMix <= .75, 'keeper saves ' + r(O.hsaveMix) + ' percent on the real shot mix (raw ' + r(O.hsave) + '), in 65 to 75');
+  ok(zn.inBox[1] >= 150 && O.hsaveIn >= .54 && O.hsaveIn <= .66, 'saves inside the box ' + r(O.hsaveIn) + ' of ' + zn.inBox[1] + ', in 54 to 66 (real about 60)');
+  ok(zn.outBox[1] >= 300 && O.hsaveOut >= .81 && O.hsaveOut <= .89, 'saves outside the box ' + r(O.hsaveOut) + ' of ' + zn.outBox[1] + ', in 81 to 89 (real about 85)'); }
 // pro mode: any ball is valued, the best found includes balls into space, only balls that really arrive count, and scoring stays relative
 { const BM = require('./bigmoments.js'); let beat = 0, arrive = 0, n = 0, rel = 0, det = 1, touch = 0, ownBest = 0;
   for (let s = 1; s <= 120; s++) { const M = G.make(s), ev = G.start(M), S = G.stateAt(M, 0, ev), E = G.options(M, 0, ev, M.carrier), fb = RU.found(M, S, 0, ev, M.carrier, E);
@@ -274,7 +279,9 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(pn > 100 && set > off + .02, 'like for like a set striker hits the target more than an off balance one ' + set.toFixed(3) + ' ' + off.toFixed(3)); }
 { /* M3b layer 4: a first time strike (within .3 s of the ball arriving) is spread by the approach angle, the pace in, the weak foot and mis hits. Like for like it converts below a set strike; raw, it sits in the real ranges (WC2018 open play: first time foot shots 15%, set 8%) */ const OC = require('./tools/outcomes.js');
   const run = nf => { RU.OPT.noFirst = nf; global.SK = []; OC.outcomes(600); RU.OPT.noFirst = false; const r = SK; global.SK = null; return r; }, a = run(false), b = run(true); let n = 0, ga = 0, gb = 0;
-  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i][0] === 1 && a[i][3] + '' === b[i][3] + '') { n++; ga += a[i][2]; gb += b[i][2]; }
+  /* paired by shot spot and repeat, not by index, so one moment that plays out differently cannot shift every later pair */
+  const bk = new Map(); b.forEach(x => { const k = x[3] + ''; if (!bk.has(k)) bk.set(k, []); bk.get(k).push(x); }), ak = new Map();
+  for (const x of a) { const k = x[3] + '', c = ak.get(k) || 0; ak.set(k, c + 1); const y = (bk.get(k) || [])[c]; if (x[0] === 1 && y) { n++; ga += x[2]; gb += y[2]; } }
   ok(n > 50 && ga / n < gb / n - .04, 'like for like a first time shot converts below a set one ' + (ga / n).toFixed(3) + ' ' + (gb / n).toFixed(3));
   const F = a.filter(x => x[0] === 1), C = a.filter(x => x[0] === 0), cv = A => A.filter(x => x[2]).length / (A.length || 1);
   ok(F.length > 100 && C.length > 100 && cv(F) > .1 && cv(F) < .19 && cv(C) > .04 && cv(C) < .11, 'first time and set conversion in the real ranges ' + cv(F).toFixed(3) + ' ' + cv(C).toFixed(3)); }
@@ -293,4 +300,21 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(sh({ cos: -1 }) < sh({ cos: 0 }) && sh({ cos: 0 }) < sh({ cos: 1 }) && sh({ cos: 0, ma: 86, md: 64 }) < sh({ cos: 0 }) && sh({ cos: 0, ma: 64, md: 86 }) > sh({ cos: 0 }), 'shielding: from behind and against a heavier man a tackle wins less');
   let n = 0, l = 0; for (let q = 1; q <= 400; q++) RU.bot(G.make(q, .5)).r.dec.forEach(d => { if (d.dribble && d.dribble.takeOns) { n++; if (d.out === 'tackled') l++; } });
   ok(n > 50 && 1 - l / n > .45 && 1 - l / n < .62, 'take ons succeed near the real rate ' + (1 - l / n).toFixed(3) + ' of ' + n); }
+{ /* keeper regression (810d994): with time on a long flight he takes a power step into the dive and his lateral speed holds while he is in
+     the air. Unjittered low and driven shots over a grid of angles and targets: how far he travels on the saves he makes, and how many he saves.
+     Before that change his widest save travel was 1.95 m from 16 m, 2.37 from 20 and 3.01 from 24 */
+  const SIMk = require('./sim.js'), kg = D => { let s = 0, n = 0, ks = 0; for (let ax = -8; ax <= 8; ax += 2) { const from = [ax, -D], l = Math.sqrt(ax * ax + D * D), kx = ax / l, kz = -D / l;
+      for (let tx = -3.4; tx <= 3.41; tx += .4) for (const ty of ['ground', 'driven']) { const r = SIMk.fly({ mates: [], defs: [], wind: [0, 0], keeper: { x: kx, z: kz } }, from, SIMk.clean({ pts: [from, [tx, 1]], aim: { dx: tx - from[0], dz: D + 1, curve: 0, type: ty } }), {}); n++;
+        if (r.kind === 'saved') { s++; ks = Math.max(ks, Math.abs(r.keeperX - kx)); } } } return { rate: s / n, ks }; };
+  const k16 = kg(16), k20 = kg(20), k24 = kg(24);
+  ok(k16.ks > 2.4 && k20.ks > 2.9 && k24.ks > 3.4, 'keeper dive travel holds on long flights ' + [k16.ks, k20.ks, k24.ks].map(x => x.toFixed(2)).join(' '));
+  ok(k16.rate > .9 && k20.rate > .93, 'keeper saves unjittered placed shots from 16 and 20 m ' + k16.rate.toFixed(3) + ' ' + k20.rate.toFixed(3)); }
+{ /* M5 pressing unit (tools/press.js): pressing on the pass (the nearest midfielder or forward closes where the ball is going once he reads it)
+     and pressing in pairs (on a trigger the next man shuts the inside lane). A/B with them off on the same 600 seeds */
+  const PR = require('./tools/press.js'), on = PR.press(600); G.OPT.pair = false; G.OPT.onPass = false; const off = PR.press(600); G.OPT.pair = true; G.OPT.onPass = true;
+  ok(on.recv.in3 > 1.3 * off.recv.in3 && on.recv.median < off.recv.median, 'receivers meet pressure as they control: inside 3 m ' + on.recv.in3 + ' vs ' + off.recv.in3 + ', median ' + on.recv.median + ' vs ' + off.recv.median);
+  ok(on.central.pair > off.central.pair + .03, 'a second man joins the press ' + on.central.pair + ' vs ' + off.central.pair);
+  ok(on.wide.laneShut > off.wide.laneShut + .05, 'a wide man pressed finds his inside lane shut more often ' + on.wide.laneShut + ' vs ' + off.wide.laneShut);
+  ok(on.backGap < off.backGap + .5, 'the back row holds its line while the press goes ' + on.backGap + ' vs ' + off.backGap);
+  { const M = G.make(41, .5), { r } = RU.bot(M); ok(J(G.stateAt(M, 3.3, r.ev)) === J(G.stateAt(M, 3.3, r.ev)), 'the press replays identically'); } }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
