@@ -129,8 +129,32 @@
   function callPos(c, T) { const u = T - c.t - c.rc; if (u <= 0) return c.from.slice(); const d1 = hyp(c.g[0] - c.from[0], c.g[1] - c.from[1]), t1 = Math.max(c.tr - c.t - c.rc, d1 / c.V, .05);
     if (u < t1) { /* he waits, then bursts: the last tb seconds take him from still to full speed onto g */ const tb = c.role === 'run' ? Math.min(t1, Math.max(.35, 2 * d1 / c.V)) : t1, w0 = u - (t1 - tb); if (w0 <= 0) return c.from.slice(); const f = c.role === 'run' ? (w0 / tb) * (w0 / tb) : u / t1; return [c.from[0] + (c.g[0] - c.from[0]) * f, c.from[1] + (c.g[1] - c.from[1]) * f]; }
     const d2 = hyp(c.q[0] - c.g[0], c.q[1] - c.g[1]), w = d2 > .01 ? Math.min(1, (u - t1) * c.V / d2) : 1; return [c.g[0] + (c.q[0] - c.g[0]) * w, c.g[1] + (c.q[1] - c.g[1]) * w]; }
-  function runAt(M, ev, i, T) { const c = ev && callAt(ev, i, T); return c ? callPos(c, T) : runPos(M, i, T); }
-  function velAt(M, ev, i, T) { const c = ev && callAt(ev, i, T); if (!c) return runVel(M, i, T); const a = callPos(c, T), b = callPos(c, T + .05); return [(b[0] - a[0]) / .05, (b[1] - a[1]) / .05]; }
+  /* raw scripted spot (no check-back): used so recovery can sample its own start without recursing */
+  function rawAt(M, ev, i, T) { const c = ev && callAt(ev, i, T); return c ? callPos(c, T) : runPos(M, i, T); }
+  /* a ball is coming for him: an in-flight pass aimed at him, or a hold that just arrived */
+  const ballFor = (ev, i, T) => { for (const x of ev) { if (x.kind === 'flight' && x.recv === i && x.t <= T + 1e-9 && T <= x.t1 + .45) return true; if (x.kind === 'hold' && x.i === i && x.t > 0 && Math.abs(x.t - T) < .05) return true; } return false; };
+  /* base line height without tracking (same rule stepDefs starts from): recovery aims just behind it */
+  const baseLine = (M, b) => Math.max(M.lineZ, Math.min(-6, b[1] + 7));
+  /* when a run leaves him past the line and the ball is not played to him, he checks back onside over about 1.8 s.
+     Called runs wait half a second after the release they were timed for; voluntary runs wait 0.35 s after their script ends. */
+  function recoverAt(M, ev, i, T, p) { if (!ev || holderAt(ev, T) === i || ballFor(ev, i, T)) return p;
+    const bNow = ballAt(M, ev, T), Lnow = baseLine(M, bNow), c = callAt(ev, i, T); let t0 = null;
+    if (c && c.role === 'run') { const got = ev.some(x => x.kind === 'flight' && x.recv === i && x.t + 1e-9 >= c.t); if (!got) {
+      let divert = null; for (const x of ev) if (x.kind === 'flight' && x.t + 1e-9 >= c.t && x.recv !== i) divert = divert == null ? x.t : Math.min(divert, x.t);
+      if (divert != null && T >= divert + .35) t0 = divert + .35; /* ball went elsewhere: check back */
+      else if (divert == null && T >= c.tr + 1.4) t0 = c.tr + 1.4; /* held too long with no ball: drop onside */ } }
+    else { const r = M.A[i].run; if (r && r.type !== 'hold' && r.dur > 0 && T >= r.d0 + r.dur + .35) {
+      const ts = r.d0 + r.dur + .35, pS = rawAt(M, ev, i, ts), bS = ballAt(M, ev, ts), LS = baseLine(M, bS);
+      if (pS[1] > LS - .5 && pS[1] > bS[1] + .4) t0 = ts; /* commit once: judged at the start, not re-tested against a moving line */ } }
+    if (t0 == null || T < t0) return p;
+    /* freeze the check-back target at t0 so a moving ball or line cannot yank him (that read as a teleport) */
+    const b0 = ballAt(M, ev, t0), L0 = baseLine(M, b0), p0 = rawAt(M, ev, i, t0), tgtZ = Math.min(p0[1], L0 - 1.2), tgtX = p0[0] * .9 + b0[0] * .1;
+    if (p0[1] <= tgtZ + .15) return p; /* already onside enough at the start: stay on his script */
+    const dist = hyp(tgtX - p0[0], tgtZ - p0[1]), dur = Math.max(1.8, dist / 5.2); /* peak ease ~8 m/s, never a sprint teleport */
+    const u = clamp((T - t0) / dur, 0, 1), e = u * u * (3 - 2 * u); /* smoothstep, no kink at the ends */
+    return [p0[0] + (tgtX - p0[0]) * e, p0[1] + (tgtZ - p0[1]) * e]; }
+  function runAt(M, ev, i, T) { return recoverAt(M, ev, i, T, rawAt(M, ev, i, T)); }
+  function velAt(M, ev, i, T) { const a = runAt(M, ev, i, T), b = runAt(M, ev, i, T + .05); return [(b[0] - a[0]) / .05, (b[1] - a[1]) / .05]; }
   function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
     for (const x of ev) if (x.kind === 'flight' && x.recv === i && x.rt && x.rt.length > 1 && x.t <= T + 1e-9 && (!e || x.t > e.t) && T < x.t1 + 1e-9) {
       const u = (T - x.t) / 0.05, k = Math.max(0, Math.min(Math.floor(u), x.rt.length - 2)), f = Math.max(0, Math.min(u - k, 1)), a = x.rt[k], b = x.rt[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
