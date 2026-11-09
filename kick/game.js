@@ -103,7 +103,7 @@ function move(p, x, z, tx, tz, dt) { /* render follow: a critically damped sprin
       if (body) { body.rotation.x = lf; body.rotation.z = ls; } } }
   /* a player running faces where he runs (blended toward the ball as he slows), so nobody slides sideways at speed */
   if (sp > 2.2 && dt > 0) { p.root.position.set(x, 0, z); const ry = Math.atan2(dx, dz), cur = p.root.rotation.y; let dd = ry - cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.root.rotation.y = cur + dd * Math.min(1, dt * 8); } else face(p, x, z, tx, tz);
-  const want = (p.want === 'stride' ? sp > .45 : sp > .9) ? 'stride' : p.rest; /* hysteresis, no flicker between clips */ if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? cad(sp) : 1 }); } else if (want === 'stride' && p.full && p.full.cur) p.full.cur.timeScale = cad(sp); }
+  const want = (p.want === 'stride' ? sp > .35 : sp > 1.05) ? 'stride' : p.rest; /* wider hysteresis, less clip flicker */ if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? cad(sp) : 1, fade: .45 }); } else if (want === 'stride' && p.full && p.full.cur) p.full.cur.timeScale = cad(sp); }
 /* stride rate from speed (KickPhys.gait: 1.4 strides a second jogging up to 2.4 sprinting, the rest of the speed is stride length), against the clip's own rate */
 /* foot sliding: tools/foot-slide.mjs samples the stride clip with the body held still; the planted foot sweeps back at 1.28 m/s at
    timeScale 1 (Scout's legs are short, a 0.26 m sweep). The slide on the ground is |v - timeScale x 1.28|, so the clip plays at
@@ -133,7 +133,9 @@ function lod() { if (!ST.S) return; const b = ST.S.ball; for (const [k, arr, pts
   const keep = new Set(order), free = pool.filter(F => !F.owner || !keep.has(arr.indexOf(F.owner))); for (const i of order) if (!arr[i].full) give(arr[i], free.shift()); } }
 // ---- where everyone is at moment time T (the moment's own model, the same one the rules and the evaluator read) ----
 function pose(T, dt, ballOver) { const M = ST.M, ev = (D.on && ST.evP) || ST.ev, S = G.stateAt(M, T, ev); ST.S = S; const b = ballOver || [S.ball[0], .11, S.ball[1]];
-  if (loaded) { ST.att.forEach((P, i) => { if (i >= S.A.length) P.root.visible = false; }); S.A.forEach((p, i) => { const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? p[0] : b[0], tz = i === S.h ? 0 : b[2]; move(P, p[0], p[1], i === S.h && !ballOver ? p[0] : tx, i === S.h && !ballOver ? p[1] + 5 : tz, dt); });
+  if (loaded) { ST.att.forEach((P, i) => { if (i >= S.A.length) P.root.visible = false; }); S.A.forEach((p, i) => { let x = p[0], z = p[1]; /* soft visual separation if two mates stack (model overlap), without changing the sim */
+    for (let j = 0; j < i; j++) { const q = S.A[j]; if (!q) continue; const dx = x - q[0], dz = z - q[1], d = Math.hypot(dx, dz); if (d < .85 && d > 1e-3) { const k = (.85 - d) * .45; x += dx / d * k; z += dz / d * k; } }
+    const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? x : b[0], tz = i === S.h ? 0 : b[2]; move(P, x, z, i === S.h && !ballOver ? x : tx, i === S.h && !ballOver ? z + 5 : tz, dt); });
     ST.def.forEach((P, i) => { const p = S.D[i], hd = S.Dh && S.Dh[i]; P.root.visible = !!p; if (p) move(P, p[0], p[1], hd ? p[0] + hd[0] * 5 : b[0], hd ? p[1] + hd[1] * 5 : b[2], dt); });
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
@@ -166,8 +168,8 @@ function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.e
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
   $('pressW').style.display = proOn() ? 'none' : ''; tip(''); }
 /* Play on: the camera eases from the long shot into the action view and play flows */
-function playOn() { if (ST.phase !== 'ready') return; $('goPlay').classList.remove('on'); ST.phase = 'live'; ST.pull = 1; followT = 0; frameCam(false); tip('Pull back to aim, bend the pull to curl it.'); }
-function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); followT = 0; ST.pull = 1.12; frameCam(false); tip(''); } /* later touches stay on the action view, a little wider, with no scan hold */
+function playOn() { if (ST.phase !== 'ready') return; $('goPlay').classList.remove('on'); ST.phase = 'live'; ST.pull = 1; followT = 0; frameCam(false); tip('Pull back to aim'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 2200); }
+function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); } /* later touches stay on the action view, a little wider, with no scan hold */
 const tip = t => { $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
 // ---- drawing ----
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
@@ -241,7 +243,9 @@ function tick(now, dt) { const A = ST.anim; if (!A) return; const k = Math.min(A
   if (A.d.kx != null && A.dur && ST.keeper && loaded) { const S = ST.S, u = k / A.dur; ST.keeper.root.position.x = S.K[0] + (A.d.kx - S.K[0]) * u; if (A.d.kd && u > .6 && !A.dv) { A.dv = 1; ST.keeper.diving = true; ST.keeper.play(A.d.kd > 0 ? 'dive_L' : 'dive_R', { once: true }); } }
   /* the defenders' contacts on the ball: a stretch, a slide, a deflection, a miss, each shown where it happened */
   if (A.d.touches) for (const q of A.d.touches) if (!q.shown && q.t <= k) { q.shown = 1; touchMark(q); }
-  if (k < A.dur || A.done) return; A.done = true; setTimeout(() => { ST.anim = null; if (ST.keeper) ST.keeper.diving = false; review(); }, 500); }
+  if (k < A.dur || A.done) return; A.done = true; setTimeout(() => { ST.anim = null; if (ST.keeper) ST.keeper.diving = false;
+    /* keep the move flowing: an open next touch skips the coach card and goes straight on */
+    if (ST.res.end === 'open' && ST.mode !== 'big' && !proOn()) { endMark(ST.d); setTimeout(() => { clearLanes(); nextTouch(); }, 380); } else review(); }, 320); }
 /* a defender's contact, shown with no words: a ring where it happened, a puff of turf, the ball's extra spin, and his body leaning into a stretch or down into a slide */
 const PUFF = new THREE.SphereGeometry(.3, 10, 8);
 function touchMark(q) { const col = q.kind === 'miss' ? 0xffffff : q.kind === 'won' ? 0xE8622C : 0xF2C94C, g = new THREE.Mesh(new THREE.RingGeometry(.55, .75, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, side: THREE.DoubleSide }));
@@ -295,21 +299,24 @@ const hint = [...Array(3)].map(() => { const d = document.createElement('div'); 
 function arrow(a, b, m) { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1.2) return; const ux = dx / L, uz = dz / L, e = [b[0] - ux * .9, b[1] - uz * .9];
   const s = new THREE.Mesh(ribbon([a, e], .16, .025), m); s.renderOrder = 6; runG.add(s); const g = new THREE.BufferGeometry(), px = -uz, pz = ux;
   g.setAttribute('position', new THREE.Float32BufferAttribute([b[0], .026, b[1], e[0] + px * .5, .026, e[1] + pz * .5, e[0] - px * .5, .026, e[1] - pz * .5], 3)); const h = new THREE.Mesh(g, m); h.renderOrder = 6; runG.add(h); }
-function aware(now) { const on = (ST.phase === 'live' || ST.phase === 'draw') && ST.S && ST.M && !document.querySelector('.card.on'); $('aware').style.display = on ? '' : 'none'; $('peek').style.display = on && ST.phase === 'live' ? '' : 'none'; $('types').classList.toggle('live', !!on); runG.visible = on; if (!on) return;
+function aware(now) { const ready = ST.phase === 'ready', play = ST.phase === 'live' || ST.phase === 'draw', on = (ready || play) && ST.S && ST.M && !document.querySelector('.card.on');
+  $('aware').style.display = on ? '' : 'none'; $('aware').classList.toggle('ready', !!ready); $('peek').style.display = play && ST.phase === 'live' ? '' : 'none'; $('types').classList.toggle('live', !!play); runG.visible = !!play; if (!on) return;
   const S = ST.S, M = ST.M, T = S.T, h = S.h, b = S.ball;
-  /* pressure on the carrier: the ring warms and tightens as the nearest man closes */
-  let dn = 99; for (const q of S.D) dn = Math.min(dn, Math.hypot(q[0] - b[0], q[1] - b[1])); const pr = Math.max(0, Math.min(1, (8 - dn) / 6));
-  ring.material.color.set('#F4EEE6').lerp(new THREE.Color('#E8622C'), pr); ring.material.opacity = .5 + .4 * pr * (.5 + .5 * Math.sin(now / (300 - 180 * pr))); ring.scale.setScalar(1.25 - .3 * pr);
-  if (now - awT > 200) { awT = now; for (const m of runG.children) m.geometry.dispose(); runG.clear();
+  /* pressure on the carrier: the ring warms and tightens as the nearest man closes; in the ready wide shot it stays bright so ownership reads from overhead */
+  let dn = 99; for (const q of S.D) dn = Math.min(dn, Math.hypot(q[0] - b[0], q[1] - b[1])); const pr = ready ? 0 : Math.max(0, Math.min(1, (8 - dn) / 6));
+  ring.material.color.set('#F4EEE6').lerp(new THREE.Color('#E8622C'), pr); ring.material.opacity = ready ? .7 + .25 * Math.sin(now / 350) : .5 + .4 * pr * (.5 + .5 * Math.sin(now / (300 - 180 * pr))); ring.scale.setScalar(ready ? 1.85 : 1.25 - .3 * pr);
+  if (ready) { hint.forEach(d => d.style.display = 'none'); edge.forEach(d => d.style.display = 'none'); }
+  if (play && now - awT > 200) { awT = now; for (const m of runG.children) m.geometry.dispose(); runG.clear();
     /* runs telegraphed: a mate's run shows from just before he goes until he arrives, the one in behind in orange */
     M.A.forEach((a, i) => { if (i === h || a.run.type === 'hold' || !a.run.dur) return; const r = a.run; if (T < r.d0 - .9 || T > r.d0 + r.dur - .2) return; const p = S.A[i], e = [a.x + r.vx * r.dur, a.z + r.vz * r.dur]; arrow(p, e, r.type === 'behind' || r.type === 'thirdman' ? runHot : runM); });
     /* glance hints: the two or three passes worth a look, open or tight, on the man himself */
     const H = []; if (!proOn() && h >= 0) { const E = G.options(M, T, ST.ev, h); for (const o of E.list.filter(o => o.kind === 'pass' && !o.offside && o.p >= .45).sort((x, y) => y.value - x.value).slice(0, 3)) H.push(o); }
     hint.forEach((d, k) => { const o = H[k]; d.style.display = o ? '' : 'none'; if (!o) return; d.dataset.to = o.to; d.className = 'hint ' + (o.p >= .7 ? 'open' : 'tight'); d.textContent = o.p >= .7 ? 'open' : 'tight'; }); }
   const W = innerWidth, Ht = innerHeight;
-  /* the ball and the man on it: a ring round the ball and a pointer over his head, the same size at any zoom; the ring warms with the pressure */
-  pv.set(b[0], SIM.R, b[1]).project(cam); $('bmk').style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px)`; $('bmk').style.borderColor = pr > .5 ? '#E8622C' : '#F4EEE6';
-  if (h >= 0 && S.A[h]) { pv.set(S.A[h][0], 2.25, S.A[h][1]).project(cam); $('cmk').style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht - 14}px)`; }
+  /* the ball and the man on it: screen-space ring + carrier pointer; larger in the ready wide shot so ownership is obvious from overhead */
+  pv.set(b[0], SIM.R, b[1]).project(cam); $('bmk').style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px)`; $('bmk').style.borderColor = pr > .5 ? '#E8622C' : '#F4EEE6'; $('bmk').style.display = '';
+  if (h >= 0 && S.A[h]) { pv.set(S.A[h][0], 2.4, S.A[h][1]).project(cam); $('cmk').style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht - (ready ? 18 : 14)}px)`; $('cmk').style.display = ''; } else $('cmk').style.display = 'none';
+  if (ready) return; /* ready only needs ownership markers; no run arrows, hints or edge chevrons */
   hint.forEach(d => { if (d.style.display === 'none') return; const p = S.A[+d.dataset.to]; if (!p) return; pv.set(p[0], 2.3, p[1]).project(cam); d.style.visibility = pv.z < 1 && Math.abs(pv.x) < .95 && pv.y > -.8 && pv.y < .95 ? '' : 'hidden'; d.style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px) translate(-50%,-100%)`; });
   /* mates off screen: a chevron at the edge pointing at him, with his run if he has one */
   /* only the three that matter most: men making a run first, then the nearest */
@@ -382,12 +389,12 @@ window.__kick = { POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });
 const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoop(now => { const dt = Math.min(.05, (now - last) / 1000); last = now; WIND.t += dt;
   if (WIND.u) { WIND.u.value = WIND.t; const w = WIND.vec || [0, 0]; WIND.w.value.set(w[0] * .15, w[1] * .15); } mistMat.uniforms.uT.value = WIND.t;
-  if (CAM.to) { /* critically damped spring (omega 4.5): eases in and out, no overshoot, no cut */ const w = 4.5, h = Math.min(dt, .05); CAM.vp = CAM.vp || new THREE.Vector3(); CAM.vl = CAM.vl || new THREE.Vector3();
+  if (CAM.to) { /* critically damped spring (omega 5.6): clearer settle from the ready overhead into the action view */ const w = 5.6, h = Math.min(dt, .05); CAM.vp = CAM.vp || new THREE.Vector3(); CAM.vl = CAM.vl || new THREE.Vector3();
     for (const [x, v, g] of [[cam.position, CAM.vp, CAM.to.pos], [CAM.look, CAM.vl, CAM.to.tgt]]) { const ex = x.x - g.x, ey = x.y - g.y, ez = x.z - g.z, e = Math.exp(-w * h);
       const tx = (v.x + w * ex) * h, ty = (v.y + w * ey) * h, tz = (v.z + w * ez) * h; v.set((v.x - w * tx) * e, (v.y - w * ty) * e, (v.z - w * tz) * e); x.set(g.x + (ex + tx) * e, g.y + (ey + ty) * e, g.z + (ez + tz) * e); } if (cam.position.distanceTo(CAM.to.pos) < .03 && CAM.look.distanceTo(CAM.to.tgt) < .03) { cam.position.copy(CAM.to.pos); CAM.look.copy(CAM.to.tgt); CAM.vp.set(0, 0, 0); CAM.vl.set(0, 0, 0); } cam.lookAt(CAM.look); }
   CAM.still = !CAM.to || (cam.position.equals(CAM.to.pos) && CAM.look.equals(CAM.to.tgt));
   live(dt); for (const p of [ST.keeper, ...ST.att, ...ST.def]) if (p) p.mx.update(dt); tick(now, dt);
-  ring.visible = ST.phase === 'live' || ST.phase === 'draw'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
+  ring.visible = ST.phase === 'ready' || ST.phase === 'live' || ST.phase === 'draw'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; if (ST.phase !== 'ready') ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
   if ((ST.phase === 'live' || ST.phase === 'draw') && ST.closeAt != null) { const left = ST.closeAt - ST.T0 - ST.clock; $('press').style.width = Math.max(0, Math.min(100, left / 4 * 100)) + '%'; $('pressW').style.opacity = 1; } else $('pressW').style.opacity = 0;
   for (const t of tags) { pv.copy(t.p).project(cam); const hw = (t.w = t.w || t.el.offsetWidth || 120) / 2 + 6; t.el.style.transform = `translate(${Math.max(hw, Math.min(innerWidth - hw, (pv.x * .5 + .5) * innerWidth))}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-130%)`; }
   aware(now); R3.render(scene, cam); });
