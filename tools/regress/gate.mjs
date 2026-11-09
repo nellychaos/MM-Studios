@@ -24,7 +24,7 @@ import { heavyLock } from './lock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1].split(',') : null; };
-const ONLY = opt('only'), SKIP = opt('skip') || [], SINCE = opt('since') && opt('since')[0], LOGS = fs.mkdtempSync(path.join(os.tmpdir(), 'mms-gate-'));
+const ONLY = opt('only'), SKIP = opt('skip') || [], SINCE = opt('since') && opt('since')[0], LOGS = argv.includes('--plan') ? '(none: --plan)' : fs.mkdtempSync(path.join(os.tmpdir(), 'mms-gate-'));
 const BUILDTOOLS = path.join(os.homedir(), 'MM Studios/buildtools/node_modules');
 const NODE_PATH = fs.existsSync(path.join(ROOT, 'node_modules/esbuild')) ? path.join(ROOT, 'node_modules') : BUILDTOOLS;
 
