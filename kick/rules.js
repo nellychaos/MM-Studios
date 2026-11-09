@@ -77,7 +77,16 @@
           const opt = E.list.find(q => q.id === chosen);
           if (r.kind === 'pass') { const acc = opt ? 1 - clamp((hyp(r.at[0] - opt.target[0], r.at[1] - opt.target[1]) - 1) / 7, 0, 1) : .5; exe = Math.round(100 * (.5 * weight(r.pace, r.high) + .5 * acc)); D.pace = r.pace; D.recv = r.to; /* the receiver's true run during the flight, every 0.05 s, so he never jumps at the touch */ const RT = TR.filter((q, k) => k % 6 === 0).map(q => [Math.round(q[r.to][0] * 100) / 100, Math.round(q[r.to][1] * 100) / 100]); RT.push(r.at.slice());
             if (G.offside(E.S, r.to, B)) { out = 'offside'; end = 'offside'; }
-            else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at, recv: r.to, rt: RT, hs: r.surf }); ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at }); /* facing away from goal he must turn or lay it off first: a quarter second more for the press */ T = cm(ts + r.t + (r.away ? .25 : 0)); D.away = !!r.away; h = r.to; } }
+            else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at, recv: r.to, rt: RT, hs: r.surf });
+              /* receive-into-run: seed the hold with arrival velocity so he keeps a few strides instead of planting static for the next aim */
+              let vx = 0, vz = 0; if (RT.length >= 2) { const a = RT[RT.length - 2], b2 = RT[RT.length - 1]; vx = (b2[0] - a[0]) / .05; vz = (b2[1] - a[1]) / .05; }
+              { /* blend the track with the mate's run speed; a runner always keeps enough pace for a few strides into the next phase */
+                const sp = hyp(vx, vz), run = r.run || 0, gl = hyp(r.at[0], r.at[1]) || 1;
+                let ux = sp > .4 ? vx / sp : -r.at[0] / gl, uz = sp > .4 ? vz / sp : -r.at[1] / gl;
+                const floor = run > 1.6 ? Math.min(6.8, Math.max(3.1, run * .72)) : sp;
+                const spd = Math.max(sp, floor); vx = ux * spd; vz = uz * spd; }
+              ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at, v: [cm(vx), cm(vz)], touch: cm(r.touch || 0), face: r.face, run: cm(r.run || 0) });
+              /* facing away from goal he must turn or lay it off first: a quarter second more for the press */ T = cm(ts + r.t + (r.away ? .25 : 0)); D.away = !!r.away; h = r.to; } }
           else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10;
             /* a ball nobody took: it goes dead (a throw or a goal kick to them), or it sits loose and the first man there has it */
             if (r.kind === 'out') { out = r.end[1] < -105 || r.end[1] > -0.5 ? 'goalkick' : 'throw'; end = out; }

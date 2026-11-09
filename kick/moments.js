@@ -136,31 +136,58 @@
   /* base line height without tracking (same rule stepDefs starts from): recovery aims just behind it */
   const baseLine = (M, b) => Math.max(M.lineZ, Math.min(-6, b[1] + 7));
   /* when a run leaves him past the line and the ball is not played to him, he checks back onside over about 1.8 s.
-     Called runs wait half a second after the release they were timed for; voluntary runs wait 0.35 s after their script ends. */
+     Deep behind / third-man runs start the drop once they have committed (~1.05 s) and sit past the line, so Free play
+     aim and grace windows show the recovery, not only a Closed down. Called runs drop after a divert, or after a short
+     hold past their release if nobody found them. Target is frozen at t0 so a moving line cannot yank him. */
+  function pastLine(p, b, L) { return p[1] > L - .5 && p[1] > b[1] + .4; }
+  function divertT(ev, after, i) { let d = null; for (const x of ev) if (x.kind === 'flight' && x.t + 1e-9 >= after && x.recv !== i) d = d == null ? x.t : Math.min(d, x.t); return d; }
   function recoverAt(M, ev, i, T, p) { if (!ev || holderAt(ev, T) === i || ballFor(ev, i, T)) return p;
-    const bNow = ballAt(M, ev, T), Lnow = baseLine(M, bNow), c = callAt(ev, i, T); let t0 = null;
+    const c = callAt(ev, i, T); let t0 = null;
     if (c && c.role === 'run') { const got = ev.some(x => x.kind === 'flight' && x.recv === i && x.t + 1e-9 >= c.t); if (!got) {
-      let divert = null; for (const x of ev) if (x.kind === 'flight' && x.t + 1e-9 >= c.t && x.recv !== i) divert = divert == null ? x.t : Math.min(divert, x.t);
-      if (divert != null && T >= divert + .35) t0 = divert + .35; /* ball went elsewhere: check back */
-      else if (divert == null && T >= c.tr + 1.4) t0 = c.tr + 1.4; /* held too long with no ball: drop onside */ } }
-    else { const r = M.A[i].run; if (r && r.type !== 'hold' && r.dur > 0 && T >= r.d0 + r.dur + .35) {
-      const ts = r.d0 + r.dur + .35, pS = rawAt(M, ev, i, ts), bS = ballAt(M, ev, ts), LS = baseLine(M, bS);
-      if (pS[1] > LS - .5 && pS[1] > bS[1] + .4) t0 = ts; /* commit once: judged at the start, not re-tested against a moving line */ } }
+      const divert = divertT(ev, c.t, i), cands = [];
+      if (divert != null) { const td = divert + .35, pD = rawAt(M, ev, i, td), bD = ballAt(M, ev, td); if (pastLine(pD, bD, baseLine(M, bD))) cands.push(td); }
+      else {
+        /* while the aim is held, or after a missed release: once he has gone past the line, drop onside */
+        const gate = Math.max(c.t + c.rc + .55, Math.min(c.tr + .55, c.t + c.rc + 1.2));
+        { const pG = rawAt(M, ev, i, gate), bG = ballAt(M, ev, gate); if (pastLine(pG, bG, baseLine(M, bG))) cands.push(gate); }
+        { const th = c.tr + .75, pH = rawAt(M, ev, i, th), bH = ballAt(M, ev, th); if (pastLine(pH, bH, baseLine(M, bH))) cands.push(th); } }
+      if (cands.length) t0 = Math.min.apply(null, cands); } }
+    else { const r = M.A[i].run; if (r && r.type !== 'hold' && r.dur > 0) {
+      const deep = r.type === 'behind' || r.type === 'thirdman', cands = [];
+      /* deep runs: after ~1.05 s of the script (or the full script if shorter) plus a short wait; others wait until the end.
+         Take the earliest valid trigger and keep it stable so a later commit cannot yank him back onto the raw script. */
+      const commit = deep ? Math.min(r.dur, 1.05) : r.dur, ts = r.d0 + commit + (deep ? .4 : .35);
+      { const pS = rawAt(M, ev, i, ts), bS = ballAt(M, ev, ts); if (pastLine(pS, bS, baseLine(M, bS))) cands.push(ts); }
+      if (deep) { const divert = divertT(ev, r.d0, i); if (divert != null) { const td = divert + .35, pD = rawAt(M, ev, i, td), bD = ballAt(M, ev, td); if (pastLine(pD, bD, baseLine(M, bD))) cands.push(td); } }
+      if (cands.length) t0 = Math.min.apply(null, cands); } }
     if (t0 == null || T < t0) return p;
     /* freeze the check-back target at t0 so a moving ball or line cannot yank him (that read as a teleport) */
-    const b0 = ballAt(M, ev, t0), L0 = baseLine(M, b0), p0 = rawAt(M, ev, i, t0), tgtZ = Math.min(p0[1], L0 - 1.2), tgtX = p0[0] * .9 + b0[0] * .1;
+    const b0 = ballAt(M, ev, t0), L0 = baseLine(M, b0), p0 = rawAt(M, ev, i, t0), tgtZ = Math.min(p0[1], L0 - 2.0), tgtX = p0[0] * .9 + b0[0] * .1;
     if (p0[1] <= tgtZ + .15) return p; /* already onside enough at the start: stay on his script */
-    const dist = hyp(tgtX - p0[0], tgtZ - p0[1]), dur = Math.max(1.8, dist / 5.2); /* peak ease ~8 m/s, never a sprint teleport */
+    const dist = hyp(tgtX - p0[0], tgtZ - p0[1]), dur = Math.max(1.6, dist / 5.4); /* peak ease ~8 m/s, never a sprint teleport */
     const u = clamp((T - t0) / dur, 0, 1), e = u * u * (3 - 2 * u); /* smoothstep, no kink at the ends */
     return [p0[0] + (tgtX - p0[0]) * e, p0[1] + (tgtZ - p0[1]) * e]; }
+  /* true while recoverAt is pulling him back (for labels and arrows) */
+  function checkingBack(M, ev, i, T) { if (!ev) return false; const raw = rawAt(M, ev, i, T), p = recoverAt(M, ev, i, T, raw); return p[1] < raw[1] - .25; }
   function runAt(M, ev, i, T) { return recoverAt(M, ev, i, T, rawAt(M, ev, i, T)); }
   function velAt(M, ev, i, T) { const a = runAt(M, ev, i, T), b = runAt(M, ev, i, T + .05); return [(b[0] - a[0]) / .05, (b[1] - a[1]) / .05]; }
+  /* receive-into-run: a hold after a pass keeps arrival speed for a few strides (tau decay), so the next touch is not a static plant.
+     Through balls (fast arrival) keep more; a heavy first touch under pressure runs on further but is less killed. Cap ~5 m. */
+  function holdCoast(e, T) { if (!e || !e.v || !(e.v[0] || e.v[1])) return { p: e.at.slice(), v: [0, 0], u: 0 };
+    const sp0 = hyp(e.v[0], e.v[1]); if (sp0 < .45) return { p: e.at.slice(), v: [0, 0], u: 0 };
+    /* a few strides: keep most of the arrival speed, decay over ~1.1 s, cap about 5 m (heavy touch runs on a touch longer) */
+    const u = Math.max(0, T - e.t), TAKE = 1.15, uu = u < TAKE ? u : TAKE, keep = clamp(.55 + .4 * clamp(sp0 / 6.5, 0, 1), .55, .95);
+    const heavy = (e.touch || 0) > .7, tau = heavy ? 1.25 : 1.05, cap = heavy ? 5.8 : 5.0;
+    const g = tau * (1 - PH.mexp(-uu / tau)), dist = g * sp0 * keep < cap ? g * sp0 * keep : cap;
+    const ux = e.v[0] / sp0, uz = e.v[1] / sp0, alive = u < TAKE, speed = alive ? sp0 * keep * PH.mexp(-uu / tau) : 0;
+    return { p: [e.at[0] + ux * dist, e.at[1] + uz * dist], v: [ux * speed, uz * speed], u }; }
   function posAt(M, ev, i, T) { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
     for (const x of ev) if (x.kind === 'flight' && x.recv === i && x.rt && x.rt.length > 1 && x.t <= T + 1e-9 && (!e || x.t > e.t) && T < x.t1 + 1e-9) {
       const u = (T - x.t) / 0.05, k = Math.max(0, Math.min(Math.floor(u), x.rt.length - 2)), f = Math.max(0, Math.min(u - k, 1)), a = x.rt[k], b = x.rt[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
-    if (!e) return runAt(M, ev, i, T); if (e.kind === 'carry') { if (e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), w = PH.carryPt(e.dr, q.s); return [e.from[0] + w[0], e.from[1] + w[1]]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; } return e.at.slice(); }
+    if (!e) return runAt(M, ev, i, T); if (e.kind === 'carry') { if (e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), w = PH.carryPt(e.dr, q.s); return [e.from[0] + w[0], e.from[1] + w[1]]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
+    return holdCoast(e, T).p; }
   function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9 && x.kind !== 'call') e = x; return e; }
-  function ballAt(M, ev, T) { const e = evAt(ev, T); if (e.kind === 'hold') return e.at.slice(); if (e.kind === 'carry' && e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), s = q.s + q.ahead < e.dr.d + .3 ? q.s + q.ahead : e.dr.d + .3; const w = PH.carryPt(e.dr, s); return [e.from[0] + w[0], e.from[1] + w[1]]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
+  function ballAt(M, ev, T) { const e = evAt(ev, T); if (e.kind === 'hold') return holdCoast(e, T).p; if (e.kind === 'carry' && e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), s = q.s + q.ahead < e.dr.d + .3 ? q.s + q.ahead : e.dr.d + .3; const w = PH.carryPt(e.dr, s); return [e.from[0] + w[0], e.from[1] + w[1]]; } const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
   const holderAt = (ev, T) => { const e = evAt(ev, T); return e.kind === 'flight' ? -1 : e.i; };
   function stepDefs(M, ev, Dp, s, dt) { const b = ballAt(M, ev, s), h = holderAt(ev, s), A = M.A.map((a, i) => posAt(M, ev, i, s)), sh = clamp(b[0] * M.shiftK, -12, 12);
     /* line height follows the ball, never deeper than 6 m; the offside trap: when the holder is pressed tight (he cannot play forward
@@ -185,28 +212,45 @@
       if ((wide || back || turned || M.block === 'high') && d1 < (fl ? 12 : 6)) { let bd = 18; Dp.forEach((p, j) => { if (j === pj || M.D[j].row === 0 || M.D[j].recover) return; const e = hyp(p[0] - B[0], p[1] - B[1]); if (e < bd) { bd = e; p2 = j; } });
         if (p2 >= 0) { const sx = B[0] > 0 ? 1 : -1; let q = null, qd = 1e9; for (let i = 0; i < A.length; i++) { if (i === h || M.A[i].role === 'GK') continue; const e = hyp(A[i][0] - B[0], A[i][1] - B[1]); if (e < 4 || e > 22 || (A[i][0] - B[0]) * sx > -3) continue; if (e < qd) { qd = e; q = A[i]; } }
           p2t = q ? [B[0] + (q[0] - B[0]) / 3, B[1] + (q[1] - B[1]) / 3] : [B[0] - sx * 2.5, B[1] - 1]; } } }
-    /* the unit: the nearest man presses (from goal side, bending his run to block the forward ball); the next nearest midfielder sits in the
-       cover shadow of the most dangerous man ahead of the ball; the back row marks across, and a defender tracks a run in behind once it starts */
-    let cj = -1, tgt = null; if (h >= 0) { let bv = -1e9; for (let i = 0; i < A.length; i++) { if (i === h || M.A[i].role === 'GK') continue; const ax = A[i][0] - b[0], az = A[i][1] - b[1], dd = hyp(ax, az); if (dd < 4 || dd > 26 || az < 0) continue; const v = az - .4 * Math.abs(ax); if (v > bv) { bv = v; tgt = A[i]; } }
-      if (tgt) { let cd = 1e9; Dp.forEach((p, j) => { if (j === pj || j === p2 || M.D[j].row === 0) return; const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < cd && e < 18) { cd = e; cj = j; } }); } }
+    /* the unit: the nearest man presses (from goal side, bending his run to block the forward ball); midfielders sit in the
+       cover shadows of the most dangerous men ahead of the ball (OPT.shadow: up to two); the back row marks across, and a
+       defender tracks a run in behind once it starts. OPT.gap re-solves holes in the back row toward 8 to 12 m spacing. */
+    const shadows = []; /* [{ j, tgt, k }] cover shadow assignments: OPT.shadow takes two men (second lane, or stacked on the first); else one */
+    if (h >= 0) { const dang = []; for (let i = 0; i < A.length; i++) { if (i === h || M.A[i].role === 'GK') continue; const ax = A[i][0] - b[0], az = A[i][1] - b[1], dd = hyp(ax, az); if (dd < 4 || dd > 28 || az < 0) continue; dang.push({ p: A[i], v: az - .4 * Math.abs(ax) }); }
+      dang.sort((x, y) => y.v - x.v); const take = OPT.shadow ? 2 : 1, used = new Set([pj, p2].filter(j => j >= 0));
+      for (let k = 0; k < take; k++) { const tgt = (dang[k] || dang[0] || null) && (dang[k] || dang[0]).p; if (!tgt) break; let cj = -1, cd = 1e9; Dp.forEach((p, j) => { if (used.has(j) || M.D[j].row === 0 || M.D[j].recover) return;
+        const f = k === 0 ? .4 : (dang[k] ? .4 : .55), mid = [b[0] + (tgt[0] - b[0]) * f, b[1] + (tgt[1] - b[1]) * f], e = hyp(p[0] - mid[0], p[1] - mid[1]); if (e < cd && e < (k === 0 ? 16 : 22)) { cd = e; cj = j; } });
+        if (cj >= 0) { used.add(cj); shadows.push({ j: cj, tgt, k, stack: !dang[k] }); } } }
     const trk = new Map(), tkc = new Map(); if (h >= 0) CL.forEach(c => { if (c.c === h) return; let bj = -1, bd = 9; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || tkc.has(j)) return; const r = seen(c, j); if (!r) return; const e = hyp(p[0] - r[0], p[1] - r[1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) tkc.set(bj, c); });
     if (h >= 0) M.A.forEach((a, i) => { if (i === h || a.run.type !== 'behind' || s < a.run.d0 || CL.some(c => c.c === i)) return; let bj = -1, bd = 7; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || trk.has(j)) return; const e = hyp(p[0] - A[i][0], p[1] - A[i][1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) trk.set(bj, i); });
-    Dp.forEach((p, j) => { const d = M.D[j]; let tx = d.ox + sh, tz = L + d.oz, sp = d.recover ? 7 : M.vdef;
+    /* first pass: desired spots; second pass (OPT.gap) closes or opens holes in the back row without a teleport */
+    const want = Dp.map((p, j) => { const d = M.D[j]; let tx = d.ox + sh, tz = L + d.oz, sp = d.recover ? 7 : M.vdef;
       if (d.row === 0) { let near = null, nd = 9; for (let i = 0; i < A.length; i++) { if (M.A[i].role === 'GK') continue; const e = Math.abs(A[i][0] - tx); if (e < nd && A[i][1] > tz - 14) { nd = e; near = A[i]; } } if (near) tx += (near[0] - tx) * .45; }
       /* balance: the far side of the back row tucks in toward the middle when the ball is wide (cover across the box) */
       if (d.row === 0 && Math.abs(b[0]) > 8 && d.ox * b[0] < 0) tx -= d.ox * .22;
-      if (j === cj && tgt) { tx = b[0] + (tgt[0] - b[0]) * .4; tz = b[1] + (tgt[1] - b[1]) * .4; }
+      for (const shd of shadows) if (shd.j === j) { const f = shd.k === 0 ? .36 : (shd.stack ? .55 : .42), ix = b[0] + (shd.tgt[0] - b[0]) * f, iz = b[1] + (shd.tgt[1] - b[1]) * f; tx = p[0] * .1 + ix * .9; tz = p[1] * .1 + iz * .9; sp = Math.max(sp, M.vpress); }
       /* the line drops when a called runner goes (each man as he sees it), and the nearest tracks him */
       if (d.row === 0 && h >= 0) for (const c of CL) { if (c.role !== 'run') continue; const r = seen(c, j); if (r && r[1] > L - 5 && r[1] + .5 + d.oz > tz) { tz = r[1] + .5 + d.oz; sp = Math.max(sp, M.vdef + 1); } }
       if (tkc.has(j)) { const r = seen(tkc.get(j), j); if (r) { tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; } }
       if (trk.has(j)) { const r = A[trk.get(j)]; tx = r[0] + (r[0] > 0 ? -.8 : .8); tz = Math.max(tz, r[1] + 1); sp = M.vdef + .6; }
       if (j === p2 && p2t) { tx = p2t[0]; tz = p2t[1]; sp = M.vpress; }
       if (j === pj && pbt) { tx = pbt[0]; tz = pbt[1]; sp = M.vpress; } else if (j === pj) { const gl = hyp(b[0], b[1]) || 1; tx = b[0] - b[0] / gl * .6; tz = b[1] - b[1] / gl * .6; sp = M.vpress; }
+      return { tx, tz, sp, row: d.row, track: tkc.has(j) || trk.has(j), press: j === pj || j === p2 }; });
+    if (OPT.gap) { const bi = want.map((w, j) => w.row === 0 && !M.D[j].recover && !w.track && !w.press ? j : -1).filter(j => j >= 0).sort((ia, ib) => want[ia].tx - want[ib].tx);
+      /* pull neighbours together when a hole opens past 11 m; ease a fraction per tick so the body model never snaps */
+      for (let k = 1; k < bi.length; k++) { const ia = bi[k - 1], ib = bi[k], g = want[ib].tx - want[ia].tx; if (g > 11) { const pull = Math.min((g - 11) * .48, 3.0); want[ia].tx += pull / 2; want[ib].tx -= pull / 2; }
+        else if (g < 7.2) { const push = Math.min((7.2 - g) * .35, 1.6); want[ia].tx -= push / 2; want[ib].tx += push / 2; } } }
+    Dp.forEach((p, j) => { const w = want[j];
       /* a body, not a slide: he takes the spot as a goal (a big change waits his reaction), runs at his pace for the job, capped by his own top speed, his drive, the grip */
-      const Ag = p.A; PH.setGoal(Ag, [tx, tz], { speed: sp, look: b }); const n = dt > .051 ? Math.round(dt / .05) : 1; for (let k = 0; k < n; k++) PH.step(Ag, dt / n, M.wet ? PH.SURF.wet : PH.SURF.dry); p[0] = Ag.p[0]; p[1] = Ag.p[1]; }); }
+      const Ag = p.A; PH.setGoal(Ag, [w.tx, w.tz], { speed: w.sp, look: b }); const n = dt > .051 ? Math.round(dt / .05) : 1; for (let k = 0; k < n; k++) PH.step(Ag, dt / n, M.wet ? PH.SURF.wet : PH.SURF.dry); p[0] = Ag.p[0]; p[1] = Ag.p[1]; }); }
   function stateAt(M, T, ev) { ev = ev || start(M); const D = M.D.map((d, j) => { const p = [d.x, d.z]; p.A = PH.agent(d.x, d.z, (M.DP && M.DP[j]) || PH.AVG, { h: [0, -1] }); p.A.goal = [d.x, d.z]; return p; }), n = Math.floor(T * 10 + 1e-6);
     for (let k = 0; k < n; k++) stepDefs(M, ev, D, k / 10, .1); const rem = T - n / 10; if (rem > 1e-6) stepDefs(M, ev, D, n / 10, rem);
-    const b = ballAt(M, ev, T); const Dv = D.map(p => [cm(p.A.v[0]), cm(p.A.v[1])]), Dh = D.map(p => p.A.h.map(cm)), Av = M.A.map((a, i) => ev.some(e => e.i === i && e.t <= T + 1e-9) ? [0, 0] : velAt(M, ev, i, T));
+    const b = ballAt(M, ev, T); const Dv = D.map(p => [cm(p.A.v[0]), cm(p.A.v[1])]), Dh = D.map(p => p.A.h.map(cm));
+    /* holders keep coast velocity from a receive; carriers use the dribble; others use their run */
+    const Av = M.A.map((a, i) => { let e = null; for (const x of ev) if (x.t <= T + 1e-9 && x.i === i && (x.kind === 'hold' || x.kind === 'carry')) e = x;
+      if (e && e.kind === 'hold') { const c = holdCoast(e, T); return [cm(c.v[0]), cm(c.v[1])]; }
+      if (e && e.kind === 'carry') { const a0 = posAt(M, ev, i, T), a1 = posAt(M, ev, i, T + .05); return [cm((a1[0] - a0[0]) / .05), cm((a1[1] - a0[1]) / .05)]; }
+      return velAt(M, ev, i, T); });
     D.forEach(p => { p[0] = cm(p[0]); p[1] = cm(p[1]); delete p.A; }); return { T, A: M.A.map((a, i) => posAt(M, ev, i, T)), D, Dv, Dh, Av, K: keeperAt(b), ball: b, h: holderAt(ev, T) }; }
   // ---- the laws: offside at the moment of the pass ----
   function offside(S, j, B) { const p = S.A[j], zs = S.D.map(d => d[1]).concat([S.K[1]]).sort((a, b) => b - a), second = zs[1];
@@ -292,7 +336,7 @@
     if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
     return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
-  const OPT = { pair: true, onPass: true, backStep: false }; // M5: pressing in pairs and pressing on the pass (tests switch them off for an A/B)
-  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, runAt, velAt, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  const OPT = { pair: true, onPass: true, backStep: false, shadow: true, gap: true }; // M5: press pair/on-pass, multi cover-shadow, back-row gap resolve (tests A/B)
+  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, runAt, velAt, checkingBack, holdCoast, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

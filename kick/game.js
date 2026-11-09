@@ -308,7 +308,7 @@ function aware(now) { const ready = ST.phase === 'ready', play = ST.phase === 'l
   if (ready) { hint.forEach(d => d.style.display = 'none'); edge.forEach(d => d.style.display = 'none'); }
   if (play && now - awT > 200) { awT = now; for (const m of runG.children) m.geometry.dispose(); runG.clear();
     /* runs telegraphed: a mate's run shows from just before he goes until he arrives, the one in behind in orange */
-    M.A.forEach((a, i) => { if (i === h || a.run.type === 'hold' || !a.run.dur) return; const r = a.run; if (T < r.d0 - .9 || T > r.d0 + r.dur - .2) return; const p = S.A[i], e = [a.x + r.vx * r.dur, a.z + r.vz * r.dur]; arrow(p, e, r.type === 'behind' || r.type === 'thirdman' ? runHot : runM); });
+    M.A.forEach((a, i) => { if (i === h || a.run.type === 'hold' || !a.run.dur) return; const r = a.run; const back = G.checkingBack(M, ST.ev, i, T); if (!back && (T < r.d0 - .9 || T > r.d0 + r.dur - .2)) return; const p = S.A[i]; if (back) { arrow(p, [p[0] * .9 + b[0] * .1, Math.min(p[1], G.lineOf(S) - 1.2)], runM); return; } const e = [a.x + r.vx * r.dur, a.z + r.vz * r.dur]; arrow(p, e, r.type === 'behind' || r.type === 'thirdman' ? runHot : runM); });
     /* glance hints: the two or three passes worth a look, open or tight, on the man himself */
     const H = []; if (!proOn() && h >= 0) { const E = G.options(M, T, ST.ev, h); for (const o of E.list.filter(o => o.kind === 'pass' && !o.offside && o.p >= .45).sort((x, y) => y.value - x.value).slice(0, 3)) H.push(o); }
     hint.forEach((d, k) => { const o = H[k]; d.style.display = o ? '' : 'none'; if (!o) return; d.dataset.to = o.to; d.className = 'hint ' + (o.p >= .7 ? 'open' : 'tight'); d.textContent = o.p >= .7 ? 'open' : 'tight'; }); }
@@ -321,13 +321,13 @@ function aware(now) { const ready = ST.phase === 'ready', play = ST.phase === 'l
   /* mates off screen: a chevron at the edge pointing at him, with his run if he has one */
   /* only the three that matter most: men making a run first, then the nearest */
   const offs = []; S.A.forEach((p, i) => { const a = M.A[i]; if (!p || i === h || !a || a.role === 'GK') return; pv.set(p[0], 1, p[1]).project(cam); const sx = (pv.x * .5 + .5) * W, sy = (-pv.y * .5 + .5) * Ht;
-    if (pv.z <= 1 && sx > 26 && sx < W - 26 && sy > 26 && sy < Ht - 26) return; const run = a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur; offs.push([i, (run ? 0 : 100) + Math.hypot(p[0] - b[0], p[1] - b[1])]); });
+    if (pv.z <= 1 && sx > 26 && sx < W - 26 && sy > 26 && sy < Ht - 26) return; const back = G.checkingBack(M, ST.ev, i, T), run = back || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur); offs.push([i, (run ? 0 : 100) + Math.hypot(p[0] - b[0], p[1] - b[1])]); });
   const top3 = new Set(offs.sort((x, y) => x[1] - y[1]).slice(0, 3).map(x => x[0]));
   edge.forEach((d, i) => { const p = S.A[i], a = M.A[i]; if (!top3.has(i)) { d.style.display = 'none'; return; } pv.set(p[0], 1, p[1]).project(cam);
     const behind = pv.z > 1, m = 26;
     let vx = pv.x, vy = -pv.y; if (behind) { vx = -vx; vy = Math.abs(vy) + 1; } const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(vx * W / 2)), (Ht / 2 - m) / Math.max(1e-3, Math.abs(vy * Ht / 2)));
     const x = W / 2 + vx * W / 2 * k, y = Math.min(Ht - m - 60, Math.max(m + 50, Ht / 2 + vy * Ht / 2 * k)); d.style.display = ''; d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
-    d.firstChild.style.transform = `rotate(${Math.atan2(vy, vx) * 180 / Math.PI}deg)`; const run = a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur; d.classList.toggle('run', run && (a.run.type === 'behind' || a.run.type === 'overlap' || a.run.type === 'thirdman')); d.lastChild.textContent = run ? (a.run.type === 'behind' ? 'in behind' : a.run.type === 'check' ? 'showing' : a.run.type === 'overlap' || a.run.type === 'underlap' ? 'overlap' : 'moving') : ''; }); }
+    d.firstChild.style.transform = `rotate(${Math.atan2(vy, vx) * 180 / Math.PI}deg)`; const back = G.checkingBack(M, ST.ev, i, T), run = back || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur); d.classList.toggle('run', !back && run && (a.run.type === 'behind' || a.run.type === 'overlap' || a.run.type === 'thirdman')); d.lastChild.textContent = back ? 'checking' : run ? (a.run.type === 'behind' ? 'in behind' : a.run.type === 'check' ? 'showing' : a.run.type === 'overlap' || a.run.type === 'underlap' ? 'overlap' : 'moving') : ''; }); }
 // ---- the end of a move, the daily, free play and the local stats ----
 const SAVE = 'kick.v2'; const prog = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } catch (e) { return { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } };
 const save = p => { try { localStorage.setItem(SAVE, JSON.stringify(p)); } catch (e) { /* private mode */ } };
