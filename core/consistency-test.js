@@ -19,7 +19,7 @@ for (const [part, mark] of [['resultCard', 'data-core="result"'], ['pause', "dat
 // ---- the words: one word for one thing ----
 const W = (() => { const m = UI.match(/const WORDS = (\{[\s\S]*?\});/); return m ? Function(`return ${m[1]}`)() : {}; })();
 const WANT = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings', howto: 'How to play',
-  paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback', helper: 'Level' };
+  paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback', helper: 'Assist' };
 for (const [k, v] of Object.entries(WANT)) ok(W[k] === v, `WORDS.${k} is "${v}" (${JSON.stringify(W[k])})`);
 
 // ---- both games use the core parts for the shared surfaces ----
@@ -50,7 +50,14 @@ ok(/o\.status/.test(UI) && /data-status/.test(UI), 'the core result card has the
 const OLD = ['How to bat', 'Leave the court', 'Walk back to the pavilion', 'Pad up again', 'Go again', "cta: 'Bat'", '>Bat</button>', '} helper`', 'Copied. Paste it into your feedback.', '>Again<', 'Board</button>'];
 for (const w of OLD) ok(!SMASH.includes(w) && !SIXES.includes(w) && !UI.includes(w), `no game says "${w}" for a shared thing`);
 // Smash adds ", first daily" when a new player's daily played at Coach because the guided match was not done (game.js firstDaily, Nelson 2026-10-30)
-ok(/metaRight: `\$\{UI\.levelText\(r\.helper\)\}(\$\{r\.firstDaily \? ', first daily' : ''\})?`/.test(SMASH) && /metaRight: MUI\.levelText\(state\.helper\)/.test(SIXES), 'the daily result meta reads "<level> level" in both games (Smash: and ", first daily" for a first daily)');
+ok(/metaRight: `\$\{UI\.assistText\(r\.helper\)\}(\$\{r\.firstDaily \? ', first daily' : ''\})?`/.test(SMASH) && /metaRight: MUI\.assistText\(state\.helper\)/.test(SIXES), 'the daily result meta reads "Assist: <setting>" in both games (Smash: and ", first daily" for a first daily)');
+// one word for one meaning (Nelson 2026-11-09): "Assist" is the setting in every game, "Level" only the player level ("Level 7")
+{ const strs = src => { const out = []; const re = /(['"`])((?:\\.|(?!\1)[^\\\n])*?)\1/g; let m; while ((m = re.exec(src.replace(/(^|\s)\/\/.*$/gm, '')))) out.push(m[2]); return out; };
+  const SWINGG = R('golf-v3/game.js'), HUB = R('index.html'), STATS = R('smash/stats.js');
+  const bad = [['core UI', UI], ['Smash', SMASH], ['Smash stats', STATS], ['Sixes', SIXES], ['Swing', SWING], ['Swing game', SWINGG], ['hub', HUB]].flatMap(([n, src]) => strs(src)
+    .filter(t => /\b(Level for the daily|level for the daily)\b|\$\{n\} level|>Level<|(Beginner|Amateur|Pro|Elite) level\b|levelText\(/.test(t)).map(t => `${n}: ${t.slice(0, 60)}`));
+  ok(!bad.length, 'no player copy uses "level" for the assist' + (bad.length ? ': ' + bad.slice(0, 4).join(' | ') : ''));
+  ok(/assistText = h => \{[^}]*`Assist: \$\{n\}`/.test(UI) && /DOT \+ 'Assist: ' \+ levelName\(r\.helper\)/.test(R('core/games.js')), 'results, the share line and the meta say "Assist: Amateur"'); }
 // the assist levels (docs/systems-design.md 1.1 and 1.2): Beginner, Amateur, Pro, Elite on every screen, one board with two chips
 const Games = require('./games.js');
 ok(['Coach', 'Hints', 'Light', 'Off'].map(Games.levelName).join() === 'Beginner,Amateur,Pro,Elite' && ['beginner', 'amateur', 'pro', 'elite'].map(Games.levelName).join() === 'Beginner,Amateur,Pro,Elite', 'the stored helper ids (and the new ids) show as Beginner, Amateur, Pro, Elite');

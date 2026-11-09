@@ -253,7 +253,7 @@ export function createMenu(opts) {
   }
   function helperHTML() { // the helper picker, in the daily card (the core title's inCard slot); the board it gives under the label
     const pro = state.helper === 'Light' || state.helper === 'Off';
-    return `<div class="mms-inrow"><span class="mms-kicker">Level</span><div class="mms-tabs mms-tabs--sm" role="radiogroup" aria-label="Level for the daily${pro ? ': on the Pro and Elite board too' : ''}">${Object.keys(HELPERS).map(h => `<button class="mms-tab" role="radio" data-act="helper" data-helper="${h}" aria-checked="${h === state.helper}" tabindex="${h === state.helper ? 0 : -1}">${LEVEL(h)}</button>`).join('')}</div></div>`;
+    return `<div class="mms-inrow"><span class="mms-kicker">${MUI.WORDS.helper}</span><div class="mms-tabs mms-tabs--sm" role="radiogroup" aria-label="Assist for the daily${pro ? ': on the Pro and Elite board too' : ''}">${Object.keys(HELPERS).map(h => `<button class="mms-tab" role="radio" data-act="helper" data-helper="${h}" aria-checked="${h === state.helper}" tabindex="${h === state.helper ? 0 : -1}">${LEVEL(h)}</button>`).join('')}</div></div>`;
   }
   // today's ground, ball, length and bowlers, as icons on the daily card
   function dailyFacts(T) {
@@ -530,7 +530,7 @@ export function createMenu(opts) {
   function mountResultCard(el) {
     const W = MUI.WORDS, B = (getC().bats || {})[state.bat] || {}, P = progParts();
     MUI.resultCard(el, { game: 'sixes', kicker: state.resKicker, head: state.verdict, panel: state.panel + (state.resChase ? `<p class="mms-kicker" style="color:var(--mms-ink-2)">${esc(state.resChase)}</p>` : ''),
-      status: P.status, earned: P.earned, meta: [MUI.levelText(state.helper), B.name || ''],
+      status: P.status, earned: P.earned, meta: [MUI.assistText(state.helper), B.name || ''],
       cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => act('play-again') },
       quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-practice', onClick: () => go('practice') }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => act('stats') }],
       onHome: () => go('title') });
@@ -567,7 +567,7 @@ export function createMenu(opts) {
     if (state.screen === 'pause') openPause();
     if (state.screen === 'result' && window.MMStudiosTelemetry) setTimeout(() => window.MMStudiosTelemetry.resultLink(root.querySelector('[data-s="result"] .mms-res'), { screen: state.mode === 'daily' ? 'daily result' : 'innings result' }), 0); // Send feedback under the actions
     if (state.screen === 'result' && !(core && state.coreRec)) { const el = root.querySelector('#ss-core-result'); if (el) mountResultCard(el); }
-    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: MUI.levelText(state.helper), head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), status: progParts().status, earned: progParts().earned, onBoard: () => go('leaderboard'), onAgain: () => startDaily(state.coreRec.rec.key < MM.dateKey() ? state.coreRec.rec.key : undefined), /* an earlier day plays again as practice */ onHome: () => go('title') }); }
+    if (core && state.screen === 'result' && state.coreRec) { const el = root.querySelector('#ss-core-result'); if (el) MUI.result(el, { game: 'sixes', rec: state.coreRec.rec, store: mstore, conn, practice: state.coreRec.practice, metaRight: MUI.assistText(state.helper), head: state.verdict, panel: p => p.insertAdjacentHTML('beforeend', state.panel || ''), status: progParts().status, earned: progParts().earned, onBoard: () => go('leaderboard'), onAgain: () => startDaily(state.coreRec.rec.key < MM.dateKey() ? state.coreRec.rec.key : undefined), /* an earlier day plays again as practice */ onHome: () => go('title') }); }
     if (core && state.screen === 'leaderboard') { const el = root.querySelector('#ss-core-board'); if (el) MUI.board(el, { conn, game: 'sixes' }); }
   }
 

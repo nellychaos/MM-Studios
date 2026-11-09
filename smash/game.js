@@ -195,8 +195,8 @@
       onPlay: () => startDaily(), onReplay: () => startDaily(), onBoard: go('board'), onArchive: day => startDaily(day), // the archive: an earlier Daily as practice
       inCard: (slot, { record, live }) => { if (record || live) return; // the helper decides today's board, so it sits in the daily card
         const cur = dailyHelper(), pro = cur === 'advanced' || cur === 'elite', first = firstDaily();
-        slot.innerHTML = `<div class="mms-inrow"><span class="mms-kicker">Level</span>${seg('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, `Level for the daily${pro ? ': on the Pro and Elite board too' : ''}`, 'mms-tabs--sm')}</div>`
-          + (first ? '<p class="mms-hint">Beginner for your first daily, until your first match is done.</p>' : '');
+        slot.innerHTML = `<div class="mms-inrow"><span class="mms-kicker">${UI.WORDS.helper}</span>${seg('dh', HELPERS.slice(1).map(([k, t]) => [k, t]), cur, `Assist for the daily${pro ? ': on the Pro and Elite board too' : ''}`, 'mms-tabs--sm')}</div>`
+          + (first ? '<p class="mms-hint">Assist is Beginner for your first daily, until your first match is done.</p>' : '');
         slot.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { G.sel.guides = b.dataset.dh; store('sm_guides', G.sel.guides); G.dhFocus = performance.now(); refill(refreshTitle); }); rove(slot);
         // the core title redraws again when the server answers; keep the keyboard focus on the helper picker through that redraw
         if (performance.now() - (G.dhFocus || -1e9) < 3000 && document.activeElement === document.body) { const t = slot.querySelector('[aria-checked=true]'); if (t) setTimeout(() => t.focus({ preventScroll: true })); } },
@@ -669,7 +669,7 @@
     if (G.eventRes) return showEventResult(r);
     const W = UI.WORDS, cur = { ...G.cur }; // the core result card, the same as a Sixes innings: Play again, then Practice and Stats
     const col = UI.resultCard($('resultMount'), { game: 'smash', kicker: `${fmtName(G.cur.format)}${DOT}${surfName(r.surface)}`, head: r.won ? 'Won' : 'Lost', panel: scorePanel(r),
-      sr: `Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.`, meta: [UI.levelText(r.helper), r.racquet],
+      sr: `Point by point: Scout won ${r.log.filter(x => x === 0).length} of ${r.log.length} points.`, meta: [UI.assistText(r.helper), r.racquet],
       cta: { label: W.again, icon: 'again', attrs: 'data-again', onClick: () => startMatch(cur) },
       quiet: [{ label: W.practice, icon: 'practice', attrs: 'data-setup', onClick: () => { toTitle(); showScreen('practice'); } }, { label: W.stats, icon: 'you', attrs: 'data-stats', onClick: () => { toTitle(); showScreen('stats'); } }],
       onHome: () => toTitle() }).el;
@@ -679,7 +679,7 @@
   // the daily: the MM Studios result card (percentile line, streaks, share) with the scorebug as its score panel
   function showDailyResult(r) {
     showScreen('mresult');
-    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.levelText(r.helper)}${r.firstDaily ? ', first daily' : ''}`, head: r.won ? 'Won' : 'Lost',
+    UI.result($('mresultMount'), { game: 'smash', rec: r, store: mstore, conn, practice: !!G.cur.daily.practice, url: C.daily.shareUrl || undefined, metaRight: `${UI.assistText(r.helper)}${r.firstDaily ? ', first daily' : ''}`, head: r.won ? 'Won' : 'Lost',
       panel: p => p.append(scorePanel(r)),
       onBoard: () => { toTitle(); showScreen('board'); }, onAgain: () => startDaily(r.key < today() ? r.key : undefined), onHome: () => toTitle() }); // an earlier day plays again as practice
     earnedRows($('mresultMount').firstElementChild); // a ranked daily's awards waited for this card
@@ -1062,7 +1062,7 @@
     // context, top right under the buttons (wide screens)
     if (W >= 760) { const sf = S.sf; font(400, 12); ctx.textAlign = 'right'; const ty = B.top + 44 + 20;
       halo(`${sf.label}, ${sf.city}${DOT}${oppName()}${DOT}${S.kit.name}`, W - pad, ty, COL.ink2);
-      halo(`Camera ${CAMS[G.cam].name}${DOT}${MMG.levelName(S.guides.label)}${G.cur.mode === 'daily' ? DOT + 'Daily #' + G.cur.daily.no + (G.cur.daily.practice ? ' practice' : ' ranked') : ''}${G.slow ? DOT + 'SLOW MOTION' : ''}`, W - pad, ty + 16, COL.ink2); ctx.textAlign = 'left'; }
+      halo(`Camera ${CAMS[G.cam].name}${DOT}Assist: ${MMG.levelName(S.guides.label)}${G.cur.mode === 'daily' ? DOT + 'Daily #' + G.cur.daily.no + (G.cur.daily.practice ? ' practice' : ' ranked') : ''}${G.slow ? DOT + 'SLOW MOTION' : ''}`, W - pad, ty + 16, COL.ink2); ctx.textAlign = 'left'; }
     // feedback on Scout's last swing (under the score box on a narrow screen, top centre on a wide one). A drill's comparison card, while it
     // is up, carries the timing and the umpire's call, so it replaces both
     const now = S.tick;

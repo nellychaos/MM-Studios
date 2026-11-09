@@ -60,6 +60,10 @@ One word for one thing, one layout for one surface. A game keeps its sport: its 
 - **Swing:** no levels yet (the difficulty session adds them). The badge and the chips work for any game with divisions, and the level map takes the new ids Swing will store.
 - **Tests:** `api/levels-test.js` (in `npm test`), `core/consistency-test.js`, and the board chips in `tools/consistency_ui.test.mjs`.
 
+## Assist, not level (2026-11-09)
+
+Nelson: one word for one meaning. The setting is "Assist" in every game (Beginner, Amateur, Pro, Elite); "Level" means only the player level from the rewards ("Level 7"). Smash and Sixes now say "Assist" on the daily card, the settings row and picker, and the result meta ("Assist: Amateur"); the Smash share line, HUD line and match log say "Assist: Amateur"; the board badge's title says "Assist: Elite". Swing already said "Assist". Stored ids and replays do not change. `core/consistency-test.js` scans the player copy of the three games and the hub, and fails on any use of "level" for the assist.
+
 ## Tests
 
 - `node core/consistency-test.js` (in `npm test`): the core exports the shared parts, both games call them, the Sixes bundle carries them, no game builds its own copy, the old words are gone, and the copy rules hold.
