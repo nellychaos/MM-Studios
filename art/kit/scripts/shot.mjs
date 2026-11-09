@@ -1,5 +1,6 @@
 // Full-page screenshot of a page with headless Chrome (Node 22+, no packages). Waits for window.__ready, then a settle time.
 //   node shot.mjs <url> <out.png> [width=1400] [settleMs=3000]
+import { HEADLESS } from '../../../tools/chrome.cjs'; // --headless=new --mute-audio: no test plays sound
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 
 const [url, out, width = '1400', settle = '3000'] = process.argv.slice(2);
 const PORT = 9349;   // not 9333: other sessions on this machine use that port
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'kit-shot-'))}`,
+const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [...HEADLESS, `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'kit-shot-'))}`,
   '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ws, id = 0; const wait = new Map();

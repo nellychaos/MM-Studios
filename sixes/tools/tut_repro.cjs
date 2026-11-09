@@ -2,7 +2,7 @@ const puppeteer = require('/tmp/pp/node_modules/puppeteer-core');
 const URL = process.env.URL || 'http://localhost:8766/index.html';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--window-size=390,844'] });
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: [...require('../../tools/chrome.cjs').MUTE, '--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--window-size=390,844'] });
   const errs = []; let fails = 0;
   async function fresh() { const p = await b.newPage(); await p.setViewport({ width: 390, height: 844 }); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     await p.goto(URL, { waitUntil: 'load' }); await p.waitForFunction(() => window.__scoutMenu && window.__tutorial && window.__G && window.__G.S, { timeout: 60000 }); await sleep(500); return p; }

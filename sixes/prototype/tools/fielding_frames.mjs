@@ -4,6 +4,7 @@
 // It measures what the eye sees: a body facing one way while it moves another (side-steps and backward runs), the turn rate of the
 // drawn heading, the drawn top speed against the clip's own pace. Read only; it serves the worktree itself on a free port.
 //   node sixes/prototype/tools/fielding_frames.mjs <outDir> [--balls 24] [--venue english] [--bowler trundler] [--strips 3]
+import { HEADLESS } from '../../../tools/chrome.cjs'; // --headless=new --mute-audio: no test plays sound
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
@@ -43,7 +44,7 @@ const JS = `(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), 
     window.__newBall && window.__newBall(); await w(300); }
   window.__labDone = res; return res.length; })()`;
 
-const prof = mkdtempSync(join(tmpdir(), 'sixes-field-')), chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
+const prof = mkdtempSync(join(tmpdir(), 'sixes-field-')), chrome = spawn(CHROME, [...HEADLESS, '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
 try {
   let port = 0, wsUrl = null; for (let i = 0; i < 60 && !wsUrl; i++) { try { port = port || +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; const t = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = t.find(x => x.type === 'page'); if (p) wsUrl = p.webSocketDebuggerUrl; } catch { } await sleep(250); }
   const ws = new WebSocket(wsUrl); await new Promise(r => ws.addEventListener('open', r)); let id = 0; const wait = new Map();

@@ -4,6 +4,7 @@
 //   node capture.mjs <baseUrl> <jobs.json>
 // jobs.json: [{ "name": "A_follow.png", "query": "vstyle=falloff", "cam": 1, "surface": "grass", "device": "desktop" | "phone", "stats": true,
 //   "shotDir": dir (Page.captureScreenshot instead of the page hook), "pre": an expression run before the capture }]
+import { HEADLESS } from '../../../tools/chrome.cjs'; // --headless=new --mute-audio: no test plays sound
 import { spawn } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +13,7 @@ import { join } from 'node:path';
 const [base, jobsFile] = process.argv.slice(2);
 const jobs = JSON.parse(readFileSync(jobsFile, 'utf8'));
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', PORT = 9347;   // not 9333: other sessions on this machine use that port
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'venues-cap-'))}`,
+const chrome = spawn(CHROME, [...HEADLESS, `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'venues-cap-'))}`,
   '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ws, id = 0; const wait = new Map();

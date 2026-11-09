@@ -3,7 +3,7 @@
 const puppeteer = require((process.env.NODE_PATH || '/tmp/pp/node_modules') + '/puppeteer-core');
 const URL = process.env.URL; const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-  const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: [...require('../../tools/chrome.cjs').MUTE, '--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   let fails = 0; const errs = [];
   const snap = p => p.evaluate(() => { const G = window.__G, M = window.__scoutMenu, T = window.__tutorial, C = window.__getC();
     return { screen: M.state.screen, venue: G.venue, paused: G.paused, phase: G.S.phase, tick: G.S.tick, tut: T.active(), tutCard: !!document.querySelector('#ss-tut .card'), netsPick: !!(C.netsPick && C.netsPick.bowler === 'machine' && !C.nets), ball: G.ball, fresh: !G.S.__old }; });

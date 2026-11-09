@@ -19,7 +19,7 @@ const start = (p, v) => p.evaluate(v => { const M = window.__scoutMenu; M.state.
 const waitReady = (p, ms = 60000) => p.waitForFunction(() => window.__sceneReady(), { timeout: ms });
 const click = (p, sel) => p.evaluate(sel => { const e = document.querySelector(sel); if (!e) throw new Error('missing ' + sel); e.click(); }, sel);
 (async () => {
-  const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: [...require('../../tools/chrome.cjs').MUTE, '--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   if (PARTS.includes('a')) { const p = await open(b, [1280, 720]); const snaps = [];
     for (let c = 0; c < 8; c++) { const v = ['aussie', 'english', 'nets', 'subcontinent'][c % 4];
       await start(p, v); await waitReady(p); await sleep(400); let s = await st(p); ok(s.screen === 'play' && !s.paused && s.screensOn.length === 0 && !s.tutCard, `c${c} ${v}: innings starts clean (${JSON.stringify({ screen: s.screen, on: s.screensOn, tut: s.tutCard })})`);

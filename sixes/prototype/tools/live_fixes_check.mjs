@@ -28,6 +28,7 @@
 //   fielding  (2, 3) a fielder with the ball in his hands looks up and away from it (the throw's target, or up the pitch); a ball with
 //             no run on goes back to the gloves (no shy at the stumps); a shy only on the sim's run-out chance
 // node tools/live_fixes_check.mjs [url] [--only name,name]   (url default http://127.0.0.1:8793/sixes/prototype/index.html?debug). Exit 1 on a failure.
+import { HEADLESS } from '../../../tools/chrome.cjs'; // --headless=new --mute-audio: no test plays sound
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -271,7 +272,7 @@ const CHECKS = {
 
 async function page(device, js) {
   const prof = mkdtempSync(join(tmpdir(), 'sixes-live-')), sz = device === 'phone' ? [390, 844] : [1280, 720];
-  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', `--window-size=${sz[0]},${sz[1]}`, 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...HEADLESS, '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', `--window-size=${sz[0]},${sz[1]}`, 'about:blank'], { stdio: 'ignore' });
   try {
     let port = 0, wsUrl = null; for (let i = 0; i < 60 && !wsUrl; i++) { try { port = port || +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; const t = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = t.find(x => x.type === 'page'); if (p) wsUrl = p.webSocketDebuggerUrl; } catch {} if (!wsUrl) await sleep(200); }
     if (!wsUrl) throw new Error('chrome did not start');
