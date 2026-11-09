@@ -97,7 +97,7 @@
       <section class="mms-plate sm-calp"><p class="mms-kicker">Last ${CAL} days</p>
         <div data-slot="cal"></div></section>`;
     const H = x.mstore.history(10);
-    html += H.length ? `<section class="mms-paper"><ol class="mms-board sm-days">${H.map(r => `<li class="mms-board__row"><span class="mms-board__rank">${r.no > 0 ? '#' + r.no : ''}</span><span class="mms-board__name">${esc(g.summary(r))} v ${esc(nameOf(r))}</span><span class="mms-board__sum">${esc(day(r.key))}${r.helper ? DOT + esc(window.MMStudiosGames ? MMStudiosGames.levelName(r.helper) : r.helper) : ''}</span></li>`).join('')}</ol></section>`
+    html += H.length ? `<section class="mms-paper"><ol class="mms-board sm-days">${H.map(r => `<li class="mms-board__row"><span class="mms-board__rank">${r.no > 0 ? '#' + r.no : ''}</span><span class="mms-board__name">${esc(g.summary(r))} v ${esc(nameOf(r))}</span><span class="mms-board__sum">${esc(day(r.key))}${r.helper ? DOT + 'Assist: ' + esc(window.MMStudiosGames ? MMStudiosGames.levelName(r.helper) : r.helper) : ''}</span></li>`).join('')}</ol></section>`
       : '<section class="mms-paper"><div class="mms-empty"><p>No daily yet.</p></div></section>';
 
     // matches: every finished match and daily, all time

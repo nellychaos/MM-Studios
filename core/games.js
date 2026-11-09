@@ -178,7 +178,7 @@
       summary: r => (r.abandoned ? (r.log && r.log.length ? `Left early at ${(r.score || [0, 0]).join('-')}` : 'Left before the first point') : `${r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}`),
       headline: r => `${r.abandoned ? 'Left at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}`, subline: r => (r.abandoned ? 'Counts as it stood' : r.won ? 'Tiebreak won' : 'Tiebreak lost'),
       context: r => [r.oppName, r.surfaceLabel].filter(Boolean).join(DOT),
-      result: r => `${r.abandoned ? 'Left early at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + levelName(r.helper) : ''}`,
+      result: r => `${r.abandoned ? 'Left early at' : r.won ? 'Won' : 'Lost'} ${(r.score || [0, 0]).join('-')}${r.helper ? DOT + 'Assist: ' + levelName(r.helper) : ''}`,
       strip: r => squares(r.log, 6),
       stripText: r => { const l = r.log || []; return `Scout won ${l.filter(x => x === 0).length} of ${l.length} points`; },
       check(r) {
@@ -244,7 +244,7 @@
         if (!Array.isArray(r.holes) || r.holes.length < st.length || !r.holes.every(h => typeof h === 'string')) why.push('bad hole list');
         const HO = this.holesFile(); if (HO && Array.isArray(r.holes) && r.holes.slice(0, pars.length).some((id, i) => { try { return HO.hole(id).par !== pars[i]; } catch (e) { return true; } })) why.push('the pars do not match the holes');
         if (r.mode != null && r.mode !== 'daily') why.push('only the Daily Round is ranked');
-        if (r.level != null && !['beginner', 'intermediate', 'advanced', 'elite'].includes(r.level)) why.push('an unknown assist level'); // golf-v3/rules.js LEVELS; the replay plays at it
+        if (r.level != null && !['beginner', 'intermediate', 'advanced', 'elite'].includes(r.level)) why.push('an unknown assist setting'); // golf-v3/rules.js LEVELS; the replay plays at it
         return why;
       },
       minSeconds: r => (r.strokes || []).reduce((a, b) => a + b, 0) * 2,

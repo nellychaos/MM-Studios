@@ -396,9 +396,11 @@
   // ---- the shared words (CONSISTENCY.md): one word for one thing in every game. The games use these for their own buttons too ----
   const WORDS = { play: 'Play', again: 'Play again', share: 'Share', boards: 'Boards', practice: 'Practice', stats: 'Stats', settings: 'Settings',
     howto: 'How to play', paused: 'Paused', resume: 'Resume', leave: 'Leave', leaveSure: 'Tap again to leave', menu: 'Menu', feedback: 'Send feedback',
-    copied: 'Copied. Paste it into your message.', helper: 'Level' };
+    copied: 'Copied. Paste it into your message.', helper: 'Assist' };
   // the level a result was played at, for a result's meta line: "Amateur level" (a record keeps its old helper id; games.js maps it)
-  const levelText = h => { const n = G.levelName ? G.levelName(h) : h; return n ? `${n} level` : ''; };
+  // the assist a result was played at, for a result's meta line: "Assist: Amateur". One word for one meaning (Nelson 2026-11-09): "Assist" is
+  // the setting (Beginner, Amateur, Pro, Elite), "Level" only the player level from the rewards ("Level 7"). levelText is the old name
+  const assistText = h => { const n = G.levelName ? G.levelName(h) : h; return n ? `Assist: ${n}` : ''; }, levelText = assistText;
 
   // ---- the result card (Matchday): every result in every game, the daily and the rest. The kicker with a close button, the headline,
   // the game's score panel, a meta line, then one orange action (o.cta) and up to two quiet ones (o.quiet). o.before: a node or trusted
@@ -452,7 +454,7 @@
     if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice. The board keeps your ranked go.';
     const today = M.dateKey(), left = card.left, right = card.right;
     left.textContent = `Day streak ${store ? store.streak(today) : 0}${DOT}MM Studios ${M.studioStreak(conn ? conn.backend : M.browserBackend(), today)}`;
-    right.textContent = o.metaRight || (rec.helper && G.levelOf && G.levelOf(rec.helper) ? levelText(rec.helper) : ''); // the level ("Amateur level"), never the old helper name
+    right.textContent = o.metaRight || (rec.helper && G.levelOf && G.levelOf(rec.helper) ? assistText(rec.helper) : ''); // the assist ("Assist: Amateur"), never the old helper name
     if (!o.practice && store && store.result) store.result(key).then(r => { res = r; pl.set(r); }); else if (!o.practice) pl.set(null);
     // the day in one place (docs/systems-design.md 2.4): today's other Dailies not played yet on this device, as links. Nothing when all are done
     if (key === today) { const be = conn ? conn.backend : M.browserBackend(), open = M.openToday(be, today).filter(x => x.id !== g.id), n = col.querySelector('[data-open]');
@@ -582,7 +584,7 @@
     const col = el('<div class="mms mms-col" style="width:100%"></div>'); mount.innerHTML = ''; mount.append(col);
     const tabs = (items, cur, attr, sub) => `<div class="mms-tabs${sub ? ' mms-tabs--sub' : ''}" role="tablist">${items.map(([id, label]) => `<button class="mms-tab" role="tab" aria-selected="${id === cur}" data-${attr}="${esc(id)}">${esc(label)}</button>`).join('')}</div>`;
     // the level a result was played at (docs/systems-design.md 1.2), as a small badge on its own line under the name (the name keeps its width)
-    const levelBadge = lv => (lv ? `<span class="mms-lvl" title="Played at ${esc(lv)}">${esc(lv)}</span>` : '');
+    const levelBadge = lv => (lv ? `<span class="mms-lvl" title="Assist: ${esc(lv)}">${esc(lv)}</span>` : '');
     const chipLabel = id => ((G.BOARD_CHIPS || []).concat(G.HELPER_DIVISIONS || []).find(c => c.id === id) || {}).label || '';
     const rowsHtml = (rows, week) => rows.map(r => `<li class="mms-board__row${r.me ? ' mms-board__row--me' : ''}"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}${r.me ? ' <span class="mms-ink-2">(you)</span>' : ''}${week ? '' : levelBadge(r.level)}</span><span class="mms-board__sum">${week ? `${r.points} pts${DOT}${r.weeks != null ? plural(r.weeks, 'week') : plural(r.days, 'day')}` : esc(r.summary) + (r.verified ? ` <span class="mms-verified" title="Score checked by a replay">${icon('check')}<span class="mms-sr">checked</span></span>` : '')}</span></li>`).join('');
     const sport = () => (G.get(st.game) || {}).sport;
@@ -1032,5 +1034,5 @@
 
   root.MMStudiosUI = { goalsSheet, archiveSheet, dayLinkSheet, BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, challengeSheet, leagueSheet, leaguesRow, prepareShare, prepareFrom, rivalsSheet, rivalsRow, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
     appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS,
-    WORDS, levelText, resultCard, pause, howto, settings, levelStrip, bagSheet, kitSheet, ladder, achievements, locker, earned };
+    WORDS, assistText, levelText, resultCard, pause, howto, settings, levelStrip, bagSheet, kitSheet, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);

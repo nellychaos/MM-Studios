@@ -6,7 +6,7 @@
 //   - How to play is the core layout: the header "How to play", the Touch and Desktop choice (it redraws the cards), drawn cards;
 //   - the pause is the core sheet: "Paused", Resume, Settings, How to play, Leave;
 //   - a match or an innings ends on the core result card: Play again, then Practice and Stats, and "Helper <level>" in the meta line;
-//   - the daily ends on the core result card: Share, then Boards and Play again;
+//   - the daily ends on the core result card: Share (Make a challenge after a practice round), then Boards and Play again;
 //   - both games show the same words on each of these surfaces, no heading mixes two colours, no screen scrolls sideways on a phone,
 //     and the console has no errors.
 // node tools/consistency_ui.test.mjs [--shots <dir>] [--only phone|desktop] [--game smash|sixes]
@@ -67,7 +67,7 @@ try {
       await P.ev(g.settings); await P.until(`!!document.querySelector('[data-core="settings"]')`, 10000, 'the settings panel');
       const sects = await P.ev(text('[data-core="settings"] .mms-sect')), more = await P.ev(`[...document.querySelectorAll('[data-core="settings"] .mms-rows')].pop() ? [...[...document.querySelectorAll('[data-core="settings"] .mms-rows')].pop().querySelectorAll('.mms-r__t')].map(e => e.childNodes[0].textContent.trim()) : []`);
       check(`${tag} settings: the core panel with Play, Sound, Access, More`, sects.join() === 'Play,Sound,Access,More', sects.join());
-      check(`${tag} settings: More is How to play, the lab, Your player, Clubs, Leagues, Send feedback, Privacy`, more.join() === ['How to play', g.lab, 'Your player', 'Clubs', 'Leagues', 'Send feedback', 'Privacy'].join(), more.join()); // one feedback row: the sheet has Copy details
+      check(`${tag} settings: More is How to play, the lab, Kit and upgrades, Your player, Leagues, Rivals, Send feedback, Privacy`, more.join() === ['How to play', g.lab, 'Kit and upgrades', 'Your player', 'Leagues', 'Rivals', 'Send feedback', 'Privacy'].join(), more.join()); // release-6: the rewards kit row and Rivals; clubs left the More list // one feedback row: the sheet has Copy details
       const access = await P.ev(text('[data-core="settings"] [data-acc]').replace('textContent', 'getAttribute("aria-label")'));
       check(`${tag} settings: the three access switches`, access.join() === 'Reduce motion,Larger text,High-contrast HUD', access.join());
       await sleep(600); const pub = await P.ev(`(document.querySelector('[data-core="settings"] .mms-publisher') || {}).textContent || ''`);
@@ -106,7 +106,7 @@ try {
       await P.ev(g.finish); await P.until(`!!document.querySelector('[data-core="result"] [data-again]')`, 15000, 'the result card');
       const rs = await P.ev(`(() => { const r = [...document.querySelectorAll('[data-core="result"]')].find(e => e.offsetParent); return { k: r.querySelector('.mms-res__hd .mms-kicker').textContent, h: r.querySelector('h1').textContent, cta: r.querySelector('.mms-cta').textContent.trim(), q: [...r.querySelectorAll('.mms-duo .mms-qb')].map(b => b.textContent.trim()), meta: r.querySelector('[data-meta] .mms-kicker').textContent }; })()`);
       check(`${tag} result: the core card with Play again, then Practice and Stats`, rs.cta === 'Play again' && rs.q.join() === 'Practice,Stats' && rs.k && rs.h, JSON.stringify(rs));
-      check(`${tag} result: the meta line says the level as "<level> level" (Beginner, Amateur, Pro or Elite)`, /^(Beginner|Amateur|Pro|Elite) level/.test(rs.meta), rs.meta);
+      check(`${tag} result: the meta line names the assist as "Assist: <setting>" (Beginner, Amateur, Pro or Elite)`, /^Assist: (Beginner|Amateur|Pro|Elite)/.test(rs.meta), rs.meta);
       (seen.result = seen.result || {})[id] = [rs.cta].concat(rs.q).join('|');
       await common(P, 'result'); await shot(P, `${id}-result-${v.name}`);
       check(`${tag}: no console errors`, !errs(P).length, errs(P).slice(0, 3).join(' | '));
@@ -124,7 +124,7 @@ try {
       P = await fresh(); await P.ev(g.daily); await sleep(2500); await P.ev(g.dailyFinish || g.finish);
       await P.until(`!!document.querySelector('[data-core="result"] [data-share]')`, 15000, 'the daily result card');
       const dr = await P.ev(`(() => { const r = [...document.querySelectorAll('[data-core="result"]')].find(e => e.offsetParent); return { cta: r.querySelector('.mms-cta').textContent.trim(), q: [...r.querySelectorAll('.mms-duo .mms-qb')].map(b => b.textContent.trim()), pl: !!r.querySelector('.mms-pline') }; })()`);
-      check(`${tag} daily result: the core card with Share, then Boards and Play again`, /^Share/.test(dr.cta) && dr.q.join() === 'Boards,Play again' && dr.pl, JSON.stringify(dr));
+      check(`${tag} daily result: the core card with Share (Make a challenge after a practice round), then Boards and Play again`, /^(Share|Make a challenge)/.test(dr.cta) && dr.q.join() === 'Boards,Play again' && dr.pl, JSON.stringify(dr));
       (seen.daily = seen.daily || {})[id] = dr.q.join('|');
       await common(P, 'daily result'); await shot(P, `${id}-daily-${v.name}`);
       check(`${tag} daily: no console errors`, !errs(P).length, errs(P).slice(0, 3).join(' | '));

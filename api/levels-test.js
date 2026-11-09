@@ -21,7 +21,7 @@ const T = M.dateKey();
     ok(['beginner', 'amateur', 'pro', 'elite'].map(Games.levelName).join() === 'Beginner,Amateur,Pro,Elite', 'the new ids show the same levels');
     ok(Games.divisionOf('smash', { helper: 'Light' }) === 'pro' && Games.divisionOf('sixes', { helper: 'Hints' }) === 'assisted' && Games.divisionOf('smash', { helper: 'elite' }) === 'pro',
       'the stored division of a result does not change: Light and Off (and pro, elite) are pro, Coach and Hints assisted');
-    ok(/Won 7-3 · Amateur$/.test(Games.get('smash').result({ won: true, score: [7, 3], helper: 'Hints' })), 'the Smash result line names the level: ' + Games.get('smash').result({ won: true, score: [7, 3], helper: 'Hints' }));
+    ok(/Won 7-3 · Assist: Amateur$/.test(Games.get('smash').result({ won: true, score: [7, 3], helper: 'Hints' })), 'the Smash result line names the level: ' + Games.get('smash').result({ won: true, score: [7, 3], helper: 'Hints' }));
 
     // ---- the boards: four players, one at each level ----
     const g = Games.get('smash'), at = [['Bea', 'Coach', 9], ['Amy', 'Hints', 8], ['Pat', 'Light', 6], ['Eli', 'Off', 5]], me = device();
