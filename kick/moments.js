@@ -57,10 +57,7 @@
     const runners = phase === 'counter' ? A.map((a, i) => i).filter(i => i !== ci && (st(A[i].role) || wing(A[i].role) || A[i].role === 'AM')).sort((a, b) => A[b].z - A[a].z).slice(0, 2) : [];
     A.forEach((a, i) => { if (i === ci) return; if (phase === 'counter' && !runners.includes(i) && a.role !== 'GK') a.z = Math.min(a.z, zc - 6 - R() * 10);
       if (phase === 'counter' && runners.includes(i)) { a.z = clamp(zc + 2 + R() * 6, -90, lineZ - .6); a.x = sgn(a.x || 1) * (9 + R() * 9); }
-      if (a.z > lineZ - .5) a.z = lineZ - .5 - R() * 1.5;
-      /* keep the unit readable from the opening wide shot: nobody starts more than ~26 m ahead of the ball (still onside of the line) */
-      if (a.role !== 'GK' && a.z > zc + 26) a.z = zc + 22 + R() * 4;
-      a.x = clamp(a.x, -32.5, 32.5); a.z = clamp(a.z, -103, -2); });
+      if (a.z > lineZ - .5) a.z = lineZ - .5 - R() * 1.5; a.x = clamp(a.x, -32.5, 32.5); a.z = clamp(a.z, -103, -2); });
     if (phase === 'boxrun') { const late = A.map((a, i) => i).filter(i => i !== ci && mid(A[i].role)); if (late.length) { const j = late[0]; A[j].z = zc - 10 - R() * 4; A[j].x = clamp(A[ci].x + (R() - .5) * 14, -20, 20); A[j].late = 1; } }
     // the runs: what each teammate means to do, from a start delay, at a realistic speed
     const cx = A[ci].x, wideBall = Math.abs(cx) > 18;
