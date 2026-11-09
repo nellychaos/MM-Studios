@@ -13,6 +13,7 @@
 // Chrome safety: Chrome picks its own free debugging port (--remote-debugging-port=0, read back from DevToolsActivePort in
 // a new temp profile), the tool checks that the browser it reached is that one (one page, about:blank) and it kills that
 // Chrome and deletes the profile at the end. It never connects to a browser it did not start.
+import { HEADLESS } from './chrome.cjs'; // --headless=new --mute-audio: no test plays sound
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -44,7 +45,7 @@ const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? 
 async function launch({ onLost } = {}) { // onLost(why): a caller that handles a lost Chrome itself (else the run stops here)
   if (!CHROME) throw new Error('Chrome not found: pass --chrome <path>');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mms-smoke-'));
-  const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check',
+  const proc = spawn(CHROME, [...HEADLESS, '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required',
     '--enable-unsafe-swiftshader', ...(process.env.CHROME_EXTRA ? process.env.CHROME_EXTRA.split(' ') : []), 'about:blank'], { stdio: 'ignore' }); // CHROME_EXTRA: more flags (e.g. --use-angle=swiftshader for a software GPU)
   const kill = () => { try { proc.kill('SIGKILL'); } catch (e) { /* gone already */ } try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* in use */ } };

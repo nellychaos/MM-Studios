@@ -2,6 +2,7 @@
 // Chrome safety (the house rule): Chrome picks its own free port (--remote-debugging-port=0, read back from DevToolsActivePort in a
 // new temp profile); the tool checks that the browser it reached is that one (one page, at about:blank) before it sends anything,
 // and kills that Chrome and deletes the profile at the end. It never connects to a browser it did not start.
+import { HEADLESS } from '../chrome.cjs'; // --headless=new --mute-audio: no test plays sound
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,7 +39,7 @@ export async function launch() {
   const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
   if (!CHROME) throw new Error('Chrome not found (set CHROME)');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mms-mech-'));
-  const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check',
+  const proc = spawn(CHROME, [...HEADLESS, '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--enable-unsafe-swiftshader',
     '--use-angle=metal', 'about:blank'], { stdio: 'ignore' });
   const kill = () => { try { proc.kill('SIGKILL'); } catch (e) { /* gone */ } try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* in use */ } };

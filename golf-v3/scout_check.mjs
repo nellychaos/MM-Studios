@@ -11,6 +11,7 @@
 // in steps of 0.05, as scout.js poses it. Reactions: the six clips Swing plays (celebrate, celebrate_bat, groan, dejected,
 // wipe_brow, walkback_shrug), every 1/60 s, with the blends, cuts and arms-out arc that scout.js gives each one (no club in a reaction). Also the head's largest
 // second difference over the swing phase (a jerk proxy, cm per step squared).
+import { HEADLESS } from '../tools/chrome.cjs'; // --headless=new --mute-audio: no test plays sound
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -61,7 +62,7 @@ const JS = `(async () => {
 
 async function page(js) {
   const prof = mkdtempSync(join(tmpdir(), 'swing-scout-'));
-  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...HEADLESS, '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
   try {
     let port = 0, wsUrl = null;
     for (let i = 0; i < 60 && !wsUrl; i++) { try { port = port || +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; const t = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = t.find(x => x.type === 'page'); if (p) wsUrl = p.webSocketDebuggerUrl; } catch (e) { } await sleep(250); }

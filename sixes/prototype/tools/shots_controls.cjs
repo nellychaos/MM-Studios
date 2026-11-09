@@ -7,7 +7,7 @@ async function open(b, vp, touch) { const p = await b.newPage(); if (touch) awai
 const waitReady = p => p.waitForFunction(() => window.__sceneReady(), { timeout: 90000 });
 const start = p => p.evaluate(() => { const M = window.__scoutMenu; M.state.mode = 'nets'; M.state.venue = 'nets'; M.startGame(); });
 const newBall = p => p.evaluate(() => { const G = window.__G; if (window.__newBall) window.__newBall(); return G.S.phase; });
-(async () => { const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }); const log = [];
+(async () => { const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: [...require('../../../tools/chrome.cjs').MUTE, '--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }); const log = [];
   for (const [kind, vp, touch] of [['touch', [390, 844], true], ['desk', [1280, 720], false]]) {
     const p = await open(b, vp, touch); await sleep(800);
     log.push(kind + ' title HUD shown: ' + await p.evaluate(() => window.__ssHudShown)); await p.screenshot({ path: `${OUT}/${kind}_title_nohud.png` });

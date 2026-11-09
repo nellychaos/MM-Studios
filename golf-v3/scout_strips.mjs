@@ -4,6 +4,7 @@
 // the "after" rows load the working copy. Out: <out dir>/scout-swings.jpg (D, 7 iron, putter; phase -1 the top to +1 the finish)
 // and <out dir>/scout-reactions.jpg (the six reactions at 5, 12, 30, 50, 70, 88 and 97 percent of the time each one plays).
 // Serve the repo root on 127.0.0.1:8831 first (as for scout_check.mjs). Scout is drawn alone, on a plain ground, with his club.
+import { HEADLESS } from '../tools/chrome.cjs'; // --headless=new --mute-audio: no test plays sound
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,7 +50,7 @@ const COMPOSE = (title, rows, cols) => `(async () => {
 
 async function session(fn, swapBody) {
   const prof = mkdtempSync(join(tmpdir(), 'swing-strips-'));
-  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...HEADLESS, '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--hide-scrollbars', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
   try {
     let port = 0, wsUrl = null;
     for (let i = 0; i < 60 && !wsUrl; i++) { try { port = port || +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; const t = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = t.find(x => x.type === 'page'); if (p) wsUrl = p.webSocketDebuggerUrl; } catch (e) { } await sleep(250); }

@@ -10,6 +10,7 @@ npm run gate
 
 - The gate runs the steps one after another and prints one line for each step, then `GATE PASSED` or `GATE FAILED`. A full run takes about 20 minutes on a quiet machine.
 - Each tool starts its own headless Chrome and static server on free ports and stops them at the end. Only one Chrome runs at a time.
+- Every test Chrome is silent: it takes its flags from `tools/chrome.cjs` (`--mute-audio --disable-audio-output`), so no output device opens, and the pages' Web Audio still runs on a fake output. `tools/mute_check.js` (in `npm test`) fails on a Chrome started any other way.
 - The `site` step builds the committed `HEAD`, so commit before you run the gate. The other steps read the checkout.
 - Logs go to `<tmp>/mms-gate-<id>/<step>.log`. The summary gives the path.
 - Before the first step, the gate checks that `node_modules` has every package of `package.json` at its declared version. If one is missing or different, it stops with the list and asks for `npm ci`.
