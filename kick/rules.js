@@ -11,7 +11,7 @@
     offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
   const r1 = v => Math.round(v * 10) / 10;
   /* a man who gets to him jockeys before he can tackle: no touch is closed down inside its first GRACE seconds */
-  const GRACE = 1.8;
+  const GRACE = 2.8; /* enough time after Play on to read and aim before a presser ends the touch */
   function closedAt(M, ev, h, T0, T1) { for (let k = Math.round(GRACE * 10); ; k++) { const s = Math.round((T0 + k / 10) * 1000) / 1000; if (s > T1 + 1e-9) return null;
       const S = G.stateAt(M, s, ev), b = S.A[h]; for (const d of S.D) if (hyp(d[0] - b[0], d[1] - b[1]) < .95) return s; } }
   const trim = E => E.list.map(o => ({ id: o.id, kind: o.kind, label: o.label, value: o.value, p: o.p, target: o.target, offside: !!o.offside, to: o.to }));

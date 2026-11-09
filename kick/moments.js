@@ -57,7 +57,10 @@
     const runners = phase === 'counter' ? A.map((a, i) => i).filter(i => i !== ci && (st(A[i].role) || wing(A[i].role) || A[i].role === 'AM')).sort((a, b) => A[b].z - A[a].z).slice(0, 2) : [];
     A.forEach((a, i) => { if (i === ci) return; if (phase === 'counter' && !runners.includes(i) && a.role !== 'GK') a.z = Math.min(a.z, zc - 6 - R() * 10);
       if (phase === 'counter' && runners.includes(i)) { a.z = clamp(zc + 2 + R() * 6, -90, lineZ - .6); a.x = sgn(a.x || 1) * (9 + R() * 9); }
-      if (a.z > lineZ - .5) a.z = lineZ - .5 - R() * 1.5; a.x = clamp(a.x, -32.5, 32.5); a.z = clamp(a.z, -103, -2); });
+      if (a.z > lineZ - .5) a.z = lineZ - .5 - R() * 1.5;
+      /* keep the unit readable from the opening wide shot: nobody starts more than ~26 m ahead of the ball (still onside of the line) */
+      if (a.role !== 'GK' && a.z > zc + 26) a.z = zc + 22 + R() * 4;
+      a.x = clamp(a.x, -32.5, 32.5); a.z = clamp(a.z, -103, -2); });
     if (phase === 'boxrun') { const late = A.map((a, i) => i).filter(i => i !== ci && mid(A[i].role)); if (late.length) { const j = late[0]; A[j].z = zc - 10 - R() * 4; A[j].x = clamp(A[ci].x + (R() - .5) * 14, -20, 20); A[j].late = 1; } }
     // the runs: what each teammate means to do, from a start delay, at a realistic speed
     const cx = A[ci].x, wideBall = Math.abs(cx) > 18;
@@ -90,7 +93,7 @@
     if (phase === 'counter') { const back = D.map((d, i) => i).filter(i => D[i].row === 0).sort((a, b) => Math.abs(D[a].ox) - Math.abs(D[b].ox)).slice(0, 2);
       D.forEach((d, i) => { if (back.includes(i)) { d.ox = sgn(d.ox) * (5 + R() * 3); d.x = d.ox + clamp(cx * .5, -8, 8); return; } d.recover = 1; d.z = zc - 3 - R() * 14; d.x = clamp(d.x * .8 + (R() - .5) * 10, -32, 32); }); }
     let pi = 0, pd = 1e9; D.forEach((d, i) => { if (d.recover) return; const e = hyp(d.x - cx, d.z - zc); if (e < pd) { pd = e; pi = i; } });
-    const pressure = R(), pdist = 7.5 + (1 - pressure) * 6, gx = -cx, gz = -zc, gl = hyp(gx, gz) || 1, pa = (R() - .5) * 1.2, ux = gx / gl, uz = gz / gl;
+    const pressure = R(), pdist = 8.5 + (1 - pressure) * 6.5, gx = -cx, gz = -zc, gl = hyp(gx, gz) || 1, pa = (R() - .5) * 1.2, ux = gx / gl, uz = gz / gl;
     D[pi].x = cx + (ux * SIM.DM.mcos(pa) - uz * SIM.DM.msin(pa)) * pdist; D[pi].z = zc + (uz * SIM.DM.mcos(pa) + ux * SIM.DM.msin(pa)) * pdist;
     D.forEach(d => { d.x = cm(clamp(d.x, -33, 33)); d.z = cm(clamp(d.z, -103, -1.5)); d.ox = cm(d.ox); d.oz = cm(d.oz); });
     const mph = Math.floor(R() * 15), wd = R() * 6.283, wind = [cm(mph * .447 * SIM.DM.msin(wd)), cm(mph * .447 * SIM.DM.mcos(wd))];
