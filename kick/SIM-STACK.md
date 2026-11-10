@@ -519,3 +519,48 @@ Open:
 - Rotations (full back inverting while the CM covers) and pressing traps still open in L6.
 - Next after this: tighten multi-shadow contact and gap mean; chain a directed receive carry; then M4 (shared core and golden hash) and M6 fatigue.
 
+
+## Stability pass (Nov 10): layers, freeze to decide, no warps
+
+Calm baseline: 810d994 (keeper dive, Nov 5), the last commit before the Nov 9 M5 and M5b work, when the game still read as a predictable
+tactical game. Every layer added since then sits behind one switch in `layers.js`, all off by default. Turn them on with `?layers=a,b`,
+`?layers=all`, the dim "layers" button top right, or `KICK_LAYERS=all node test.js`. With a layer off the code runs the 810d994 path
+(tools/jank.js on the old tree and on calm gave identical numbers before the fixes below).
+
+| switch | on means | off (default) |
+| --- | --- | --- |
+| press | press on the pass, pressing in pairs | one presser on the ball |
+| shadow | two cover shadows, hurried | one midfielder 40 percent into the most dangerous lane |
+| gap | back row re-solves holes each tick | formation spacing |
+| checkback | deep runners start dropping onside during the aim | the offside return once a run is over (kept bug fix) |
+| coast | receiver keeps a few strides of his arrival speed | he stops on the ball |
+| steer | the aim bends that coast | no bend |
+| preview | the aim preview rebuilds every 0.08 s | every 0.1 s |
+| shotsel | the bot refuses weak long shots | the 810d994 rule |
+| shoterr | shot error grows with range and a close man | the 810d994 spreads |
+| live | the clock runs while you aim (slow motion) | freeze to decide |
+
+Fixes that apply with any switches: the live aim preview starts on the first frame of the pull and keeps a 1.5 m read on the aim (the
+line carries `read`, so the run he saw is the run he gets); a late called run starts at once and drives to his top speed instead of a
+burst that could reach twice it; the steered coast is walked from the moment of the pull, not rotated; the presser reads a new touch
+for 0.4 s and jockeys 1.3 m off until 2.6 s into it (calm only); the drawn body never moves faster than 11 m/s (it closes any model jump instead);
+the carry tackle roll now favours better close control (the sign was reversed); no grass blades (pitch surface, stripes and lines only).
+
+Freeze to decide: at every touch the clock stops. Pull to aim, switch the ball type (redraws the flight, target, defender rings and the
+keeper's line, and the read), Go plays 0.3 s of live lead in and the strike. A turn and run is a Carry pull (or a short Auto pull); it
+plays live with tackles, then freezes again where it ends. Wait plays half a second.
+
+tools/jank.js (80 seeds, read 1 s then a 2 s aim with a wobbling finger; warps are model positions over 10.5 m/s or 0.6 m a frame):
+
+| profile | warps per 1000 frames | snaps | reversals | preview churn max | release jump max | pressure in 2 m p10/p50/p90 | closed p10/p50/p90 | 2 s aim pass away |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 810d994 baseline | 12.3 | 135 | 68 | 3.29 m | 0.78 m | 1.4/2.4/3.6 | 1.8/2.8/3.9 | 0.73 |
+| 7036f27 (before) | 40.7 | 705 | 321 | 9.59 m | 9.57 m | 1.0/2.4/3.5 | 2.8/2.8/3.9 | 0.74 |
+| calm, live clock | 0.23 | 0 | 0 | 0.12 m | 0.29 m | 1.5/2.5/3.7 | 2.8/3.1/4.3 | 0.85 |
+| all on | 0.43 | 0 | 0 | 0.13 m | 0.50 m | 1.0/2.4/3.5 | 2.8/2.8/3.9 | 0.70 |
+| freeze, calm | 0 | 0 | | 0 | 0 | | | 0.99 |
+
+With the aim swept 8 m across while held (a finger that moves): 810d994 11.8, 7036f27 44.6, calm 3.2, all on 2.8 model warps per 1000
+frames; on screen the 11 m/s cap closes those. The press layer keeps the M5 press as it was (no read delay, no jockey), so all on has the
+7036f27 time on the ball. Turn and run in freeze: no warps, 122 of 122 carries freeze again where they end, about 8 percent lost on an
+8 m carry (12 percent at close control 0.5, 7 percent at 0.95; 3.5 percent against tackling 0.5, 11 percent against 0.95).

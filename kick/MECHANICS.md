@@ -85,3 +85,13 @@ Measured on 300 moments at the start (counters excluded, where the block has not
 ## Calibration
 
 The shot model is now fitted on 25140 sampled shots, 2.5 times as many, with a ridge of 2 on the slopes and none on the intercept. The weights are [-4.85, -4.31, 5.16, 2.37, -3.81], so the old -51 on one feature is gone. On the held-out test set ECE is 0.015 and Brier 0.035 at a 4.7 percent goal rate. Carries were refitted at the dribble's speed: ECE 0.067, down from 0.099, and Brier 0.143, down from 0.171. In 1500 bot moves 18 percent end tackled, which was 31 percent before the refit and 13 percent before carries had touches. Goals per shot are 14 percent and keepers save 85 percent of what they reach.
+
+## Freeze to decide and the layers (Nov 10)
+
+The default game stops the clock at every touch. Pull from the ball to aim: the flight, the target, a thin ring on each defender who can
+reach the ball while it is playable and, for a shot, the keeper's line to where it crosses. The bar reads the choice (the option it
+matches and its chance in 100, or the turn for a carry). Tap Ground, Through, Driven, Lofted, Chip or Carry to compare the same pull as
+another ball; the clock does not move. Go commits it. Wait plays half a second and freezes again. Carry, or a short pull on Auto, is a
+turn and run with the ball: the turn and dribble come from KickPhys.dribblePlan and rules.carryHow, defenders can press and tackle on
+the way (the roll weighs his close control against their tackling), and the game freezes again where the carry ends.
+The layers in layers.js put each newer behaviour behind a switch (see SIM-STACK.md); `?layers=live` brings back the running clock.
