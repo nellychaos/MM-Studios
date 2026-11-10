@@ -164,6 +164,10 @@ let swingRun = null;
   ok(files.filter(f => f.lazy).every(f => /_bed|_wind|gull|pigeon|woodpk|rook|gust/.test(f.url)), 'only the course beds, the flag and the birds are lazy: a round loads its own course');
   swingRun = async () => { GA.engine.unlock(); const eager = files.filter(f => !f.lazy).length;
     for (let i = 0; i < 200 && GA.engine.loaded().length < eager - 6; i++) await new Promise(r => setTimeout(r, 20));   // the eager sounds decode after the tap
+    // a putt and the three near misses first, then a holed ball: the cup recording only on the holed ball (Nelson 2026-11-10)
+    const names = () => GA.engine.debug().log.map(e => e.name), wait = ms => new Promise(r => setTimeout(r, ms));
+    GA.play('putt', 0.5); GA.play('lip', 'lip', [0, 300]); GA.play('lip', 'over', [0, 300]); GA.play('lip', 'horseshoe', [0, 300]); await wait(400);
+    const nearMiss = names(); GA.play('cup', null, [0, 300]); await wait(100); const holed = names();
     GA.gallery(40); GA.sky({ mph: 14, weather: 'clear', time: 'day' }); GA.scene('links'); GA.music(true); GA.wind(18); GA.flag(true); GA.ear(0, 0, 0);
     for (const [n, a, at] of [['ui'], ['whoosh', { p: 0.9, club: 'D' }], ['hit', { p: 0.9, club: 'D', lie: 'fairway', q: 1 }], ['hit', { p: 0.5, club: '7i', lie: 'bunker', q: 0.4 }], ['hit', { p: 0.6, club: 'SW', lie: 'rough', q: 0.9 }],
       ['putt', 0.4], ['land', 'fairway', [10, 120]], ['land', 'green', [2, 300]], ['land', 'rough', [-20, 200]], ['land', 'bunker', [0, 250]], ['land', 'path', [5, 90]], ['land', 'water', [0, 210]],
@@ -171,10 +175,14 @@ let swingRun = null;
     await new Promise(r => setTimeout(r, 1200)); const st = GA.state();
     GA.set({ vol: 0.5, music: false }); const s = GA.settings(), saved = JSON.parse(store.get('mms.audio') || '{}');
     GA.music(false); GA.sky(null);
-    return { st, s, saved, log: GA.engine.debug().log.map(e => e.name) }; }; }
+    return { st, s, saved, log: GA.engine.debug().log.map(e => e.name), nearMiss, holed }; }; }
 
 (async () => { await unlockCheck();
-  if (swingRun) { const { st, s, saved, log } = await swingRun();
+  if (swingRun) { const { st, s, saved, log, nearMiss, holed } = await swingRun();
+    ok(nearMiss.includes('sputt') && nearMiss.filter(n => n === 'k_rattle').length === 6 && !nearMiss.includes('scup') && holed.filter(n => n === 'scup').length === 1,
+      `the cup recording plays only on a holed ball: a putt plays the putt strike, a lip-out, an over-the-hole and a horseshoe play rim clicks (${nearMiss.join(', ')})`);
+    { const g = fs.readFileSync(path.join(ROOT, 'golf-v3/game.js'), 'utf8'), calls = g.match(/AU\.play\('cup'/g) || [];
+      ok(calls.length === 1 && /if \(r\.holed\) \{ AU\.play\('cup'/.test(g) && /AU\.play\('lip', r\.lip/.test(g), "the game asks for the cup sound only when the sim says the ball is holed, and passes the kind of near miss"); }
     ok(!st.err, 'every Swing sound runs on the engine with no error' + (st.err ? ': ' + st.err : ''));
     ok(['driver', 'iron', 'wedge', 'lground', 'pin', 'water', 'scup', 'clap', 'ooh', 'gallery'].every(n => log.includes(n)), `the strike, the landing, the pin, the water, the cup and the gallery play recordings (${log.length} sounds)`);
     ok(st.amb && st.ambKind === 'links' && st.music && st.gallery === 40, 'a links round starts its course bed and the music; the hole reports its gallery');
