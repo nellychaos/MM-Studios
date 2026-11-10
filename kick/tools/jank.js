@@ -1,4 +1,4 @@
-// Jank, warp and time on the ball, headless, on the game's live frame path (the same clock, slow-mo and aim preview game.js runs).
+// Jank, warp and time on the ball, headless, on the game's live frame path (the same 10% time until release, and aim preview, game.js runs).
 // A human-paced touch: he reads for READ s, then holds a pass aim (with a little finger wobble) for AIM s real time and lets go.
 // Every frame every body (both teams) is posed from the events the game would pose from; we measure:
 //   warp: a body moving faster than a human can (over VMAX m/s) or more than WARP m in one frame; snap: over SNAP m in one frame
@@ -8,7 +8,7 @@
 //   pass gets away (not Closed down) with READ + AIM.
 // node kick/tools/jank.js [seeds] [layers|base:<dir>]   (a root dir loads an older tree, e.g. the baseline from git archive)
 const path = require('path');
-const hyp = (x, z) => Math.sqrt(x * x + z * z), DT = 1 / 60, AIMW = 2.4, RAMP = .6, AIMRATE = .35;
+const hyp = (x, z) => Math.sqrt(x * x + z * z), DT = 1 / 60;
 const VMAX = 10.5, WARP = .6, SNAP = .25, Q = .015; // Q: cm rounding slack
 function load(root) { root = root || path.join(__dirname, '..'); const r = p => require(path.join(root, p));
   const G = r('moments.js'), RU = r('rules.js'), SIM = r('sim.js'); let LY = null; try { LY = r('layers.js'); } catch (e) { /* baseline tree: no layers */ }
@@ -30,13 +30,15 @@ function run(K, n, o = {}) { const { G, RU, LIVE } = K, READ = o.read == null ? 
     let mem = {}, clock = 0, aimT = 0, aim0 = null, pvAt = -9, evP = null, prev = null, tgt = null, rs = [], line = null;
     const pose = (T, E, aiming) => { const S = G.stateAt(M, T, E), P = S.A.concat(S.D); C.frames++;
       if (prev) { const dt = T - prev.T; if (dt > 1e-6) P.forEach((p, i) => { const d = hyp(p[0] - prev.P[i][0], p[1] - prev.P[i][1]), sp = Math.max(0, d - Q) / dt;
-        if (sp > VMAX || d > WARP) { C.warps++; if (aiming) C.aimWarps++; if (o.log) o.log.push({ s: tc.s, kind: tc.kind, ph: aiming ? 'aim' : aim0 == null ? 'read' : 'after', body: i < M.A.length ? 'A' + i : 'D' + (i - M.A.length), h: i === h, T: +T.toFixed(3), d: +d.toFixed(3), sp: +sp.toFixed(1) }); } if (d > SNAP) C.snaps++; }); }
+        if ((d - Q) / Math.max(dt, 1 / 60) > VMAX || d > WARP) { C.warps++; if (aiming) C.aimWarps++; if (o.log) o.log.push({ s: tc.s, kind: tc.kind, ph: aiming ? 'aim' : aim0 == null ? 'read' : 'after', body: i < M.A.length ? 'A' + i : 'D' + (i - M.A.length), h: i === h, T: +T.toFixed(3), d: +d.toFixed(3), sp: +sp.toFixed(1) }); } if (d > SNAP) C.snaps++; }); }
       if (!rs.length || T - rs[rs.length - 1].T >= .05 - 1e-9) rs.push({ T, P }); prev = { T, P }; return S; };
-    while (true) { const aiming = clock >= READ && aimT < AIM; let rate = 1;
+    const HOLD = (K.LY && K.LY.TIME && K.LY.TIME.hold) || .1;
+    let wall = 0;
+    while (true) { const aiming = wall >= READ && aimT < AIM; const rate = HOLD;
       if (aiming) { if (aim0 == null) { aim0 = clock; const S = G.stateAt(M, T0 + clock, ev), E = G.options(M, T0 + clock, ev, h); let best = null;
           for (const q of E.list) if (q.kind === 'pass' && !q.offside && (!best || q.value > best.value)) best = q; tgt = best ? best.target : [S.A[h][0], S.A[h][1] + 15]; }
-        aimT += DT; rate = aimT < AIMW ? AIMRATE : aimT < AIMW + RAMP ? AIMRATE + (1 - AIMRATE) * (aimT - AIMW) / RAMP : 1; }
-      clock += DT * rate; const T = T0 + clock;
+        aimT += DT; }
+      wall += DT; clock += DT * rate; const T = T0 + clock;
       if ((closeAt != null && T >= closeAt) || T > M.limit) { tackled++; break; }
       const A = () => { const B = prev ? prev.P[h] : G.stateAt(M, T, ev).A[h]; return { dx: tgt[0] - B[0] + .5 * Math.sin(aimT * 2.1) + (o.sweep || 0) * (aimT / AIM - .5), dz: tgt[1] - B[1] + .5 * Math.cos(aimT * 1.7), curve: 0, type: 'ground' }; };
       if (aiming && clock - aim0 >= LIVE.start && clock - pvAt >= LIVE.every) { pvAt = clock; const old = evP || ev, nw = LIVE.build(M, ev, h, T, A(), T0 + aim0, mem);
@@ -47,9 +49,9 @@ function run(K, n, o = {}) { const { G, RU, LIVE } = K, READ = o.read == null ? 
     if (!line) continue; const r = RU.play(M, tc.base.concat([line]), {}), d = r.dec[r.dec.length - 1]; if (!d) continue;
     if (d.out === 'closed') { tackled++; continue; } const fr = d.from || prev.P[h], blk = (d.touches || []).some(x => x.kind !== 'miss' && x.at && hyp(x.at[0] - fr[0], x.at[2] - fr[1]) < 2.5); if (blk) blocked++; else got++;
     /* the release: the game poses from the played events at d.t + d.w; compare with what was on screen */
-    const ts = d.t + d.w, S = G.stateAt(M, ts, r.ev), P = S.A.concat(S.D);
+    const ts = d.t + d.w, tSee = Math.max(ts, prev.T), S = G.stateAt(M, tSee, r.ev), P = S.A.concat(S.D);
     P.forEach((p, i) => { const q = prev.P[i], e = hyp(p[0] - q[0], p[1] - q[1]); C.relSum += e; C.relN++; if (e > C.relMax) C.relMax = e; if (e > .3) C.relBig++; });
-    prev = { T: ts - DT, P }; for (let k = 1; k <= 30; k++) pose(ts + k * DT, r.ev, false);
+    prev = { T: tSee, P }; for (let k = 1; k <= 30; k++) pose(tSee + k * DT, r.ev, false);
     for (let k = 2; k < rs.length; k++) { const a = rs[k - 2], b = rs[k - 1], c = rs[k]; for (let i = 0; i < c.P.length; i++) {
         const v1x = (b.P[i][0] - a.P[i][0]) / (b.T - a.T), v1z = (b.P[i][1] - a.P[i][1]) / (b.T - a.T), v2x = (c.P[i][0] - b.P[i][0]) / (c.T - b.T), v2z = (c.P[i][1] - b.P[i][1]) / (c.T - b.T), s1 = hyp(v1x, v1z), s2 = hyp(v2x, v2z);
         if (s1 > 1.5 && s2 > 1.5) { const cs = (v1x * v2x + v1z * v2z) / (s1 * s2); if (cs < -.5) C.rev++; else if (cs < .5) C.turn++; } } } }

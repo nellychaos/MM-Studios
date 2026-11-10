@@ -94,4 +94,4 @@ matches and its chance in 100, or the turn for a carry). Tap Ground, Through, Dr
 another ball; the clock does not move. Go commits it. Wait plays half a second and freezes again. Carry, or a short pull on Auto, is a
 turn and run with the ball: the turn and dribble come from KickPhys.dribblePlan and rules.carryHow, defenders can press and tackle on
 the way (the roll weighs his close control against their tackling), and the game freezes again where the carry ends.
-The layers in layers.js put each newer behaviour behind a switch (see SIM-STACK.md); `?layers=live` brings back the running clock.
+The layers in layers.js put each newer behaviour behind a switch (see SIM-STACK.md). `?layers=live` (also `?layers=tenth`) turns on 10% time until you release: while you have the ball the world runs at a tenth of speed, so you can still aim and switch the type; once you play, time runs at full speed until the next touch.

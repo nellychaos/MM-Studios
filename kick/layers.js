@@ -1,25 +1,35 @@
 /* Scout Kick layers: every movement or behaviour layer added after the calm baseline (810d994) sits behind one named switch here.
-   All off is the calm game. Turn layers on from the URL (?layers=checkback,shadow or ?layers=all) or the small layers panel.
-   Node (tests): KICK_LAYERS=all or a comma list in the environment; tests may also flip F directly. */
+   Defaults: every layer on except live, so freeze to decide stays the default. Turn a layer off from the URL (?layers=-press)
+   or the small layers panel; ?layers=live (or ?layers=tenth) turns on 10% time until you release, and leaves the others as they are;
+   ?layers=all turns every switch on; ?layers=calm turns them all off. Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
 (function (root) {
   const LIST = [
     ['press', 'Press on the pass', 'the man nearest a pass closes the receiver as it arrives, and a second man presses in a pair on a trigger'],
     ['shadow', 'Two cover shadows', 'up to two midfielders hurry into the lanes of the most dangerous men ahead of the ball'],
     ['gap', 'Back line fills gaps', 'the back four re-solves its spacing every tick, pulling holes past 11 m together'],
-    ['checkback', 'Early check back', 'unused deep runners start dropping back onside during the aim, not only once their run ends'],
+    ['checkback', 'Early check back', 'unused runners who have gone offside start dropping back during the aim; a man chasing a through ball keeps going'],
     ['coast', 'Receive on the move', 'a receiver keeps a few strides of his arrival speed instead of stopping on the ball'],
     ['steer', 'Aim bends the touch', 'holding the aim bends the receive coast toward the pull'],
     ['preview', 'Mates move as you aim', 'while you hold the aim your mates read it and the runner goes, re-solved as the aim moves'],
     ['shotsel', 'Patient shooting', 'the bot passes instead of taking weak shots from range'],
     ['shoterr', 'Range and pressure on shots', 'shot error grows with range and a close man, first time strikes spread more'],
-    ['live', 'Clock runs while you aim', 'no freeze to decide: the clock keeps running, slowed while you pull, and a presser can close you down']
+    ['live', '10% time until you release', 'while you have the ball the world runs at a tenth of speed, so you can still aim and switch the type; once you release, time runs at full speed until the next touch']
   ];
-  const NAMES = LIST.map(x => x[0]), F = {}; NAMES.forEach(n => { F[n] = false; });
-  function set(spec) { NAMES.forEach(n => { F[n] = false; }); const s = String(spec || '').toLowerCase().split(/[\s,+]+/).filter(Boolean);
-    if (s.includes('all')) NAMES.forEach(n => { F[n] = true; }); for (const n of s) if (F[n] !== undefined) F[n] = true; return on(); }
+  const NAMES = LIST.map(x => x[0]), OFF = { live: true }, F = {}, ALIAS = { tenth: 'live' }, TIME = { hold: .1 };
+  const defaults = () => { NAMES.forEach(n => { F[n] = !OFF[n]; }); };
+  defaults();
+  function set(spec) { defaults(); const s = String(spec == null ? '' : spec).toLowerCase().split(/[\s,+]+/).filter(Boolean);
+    if (s.includes('none') || s.includes('off') || s.includes('calm')) NAMES.forEach(n => { F[n] = false; });
+    if (s.includes('all')) NAMES.forEach(n => { F[n] = true; });
+    for (const raw of s) { if (raw === 'all' || raw === 'none' || raw === 'off' || raw === 'calm') continue;
+      if (raw.charAt(0) === '-') { const n = ALIAS[raw.slice(1)] || raw.slice(1); if (F[n] !== undefined) F[n] = false; }
+      else { const n = ALIAS[raw] || raw; if (F[n] !== undefined) F[n] = true; } }
+    return on(); }
   const on = () => NAMES.filter(n => F[n]);
-  const spec = () => { const o = on(); return o.length === NAMES.length ? 'all' : o.join(','); };
-  const API = { F, LIST, NAMES, set, on, spec };
+  const spec = () => { if (NAMES.every(n => !F[n])) return 'calm';
+    const plus = [], minus = []; NAMES.forEach(n => { const d = !OFF[n]; if (F[n] && !d) plus.push(n); if (!F[n] && d) minus.push('-' + n); });
+    return plus.concat(minus).join(','); }; /* defaults plus live is 'live', not 'all'; ?layers=all still turns every switch on */
+  const API = { F, LIST, NAMES, set, on, spec, defaults, TIME, ALIAS };
   if (typeof location !== 'undefined' && location.search) { const q = new URLSearchParams(location.search).get('layers'); if (q) set(q); }
   else if (typeof process !== 'undefined' && process.env && process.env.KICK_LAYERS) set(process.env.KICK_LAYERS);
   root.KickLayers = API; if (typeof module !== 'undefined') module.exports = API;

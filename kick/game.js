@@ -81,7 +81,7 @@ function resize() { const w = innerWidth, h = innerHeight; R3.setSize(w, h); cam
 // ---- state. The moment is live: the clock runs from the last touch, runs go and the defence shifts. Touch the ball to stop the world and draw ----
 const ST = { M: null, mode: 'free', lines: [], res: null, phase: 'title', clock: 0, att: [], def: [], keeper: null, seed: 1, diff: .5 };
 /* freeze to decide (the default): at every touch the clock stops until he commits a pass, a shot or a turn and run, or taps Wait.
-   The live layer (layers.js) brings back the running clock with the aim slow motion */
+   The live layer (layers.js) is 10% time until you release: the world runs at a tenth of speed while you have the ball, then full speed through the play */
 const LYR = window.KickLayers, FREEZE = () => !LYR.F.live && ST.mode !== 'big', LEAD = .3; /* he shapes up for LEAD s of live play between Go and the strike, so his mates read it from where they are */
 const TEAM = { att: null, def: '#4a5866', keeper: '#3F8F4F' }; /* our side in Scout's own colours, theirs in slate, their keeper in green */
 const disc = (col, r = .6) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .012; return m; };
@@ -164,8 +164,12 @@ function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.e
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
   $('pressW').style.display = proOn() ? 'none' : ''; tip(''); }
 /* Play on: the camera eases from the long shot into the action view and play flows */
-function playOn() { if (ST.phase !== 'ready') return; $('goPlay').classList.remove('on'); ST.phase = 'live'; ST.frozen = FREEZE(); ST.waitTo = null; planUI(); ST.pull = 1; followT = 0; frameCam(false); tip(ST.frozen ? 'Time stops while you choose. Pull back to aim' : 'Pull back to aim'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 2200); }
-function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; ST.frozen = FREEZE(); ST.waitTo = null; ST.plan = null; planUI(); ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); } /* later touches stay on the action view, a little wider, with no scan hold */
+function playOn() { if (ST.phase !== 'ready') return; $('goPlay').classList.remove('on'); ST.phase = 'live'; ST.frozen = FREEZE(); ST.waitTo = null; planUI(); ST.pull = 1; followT = 0; frameCam(false); tip(ST.frozen ? 'Time stops while you choose. Pull back to aim' : 'Time runs at a tenth until you play. Pull back to aim'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 2200); }
+function arrivalWait(M, ev, h, T0, max = 1.1) { for (let k = 0; k <= max * 10; k++) { const T = T0 + k / 10; let busy = false;
+    M.A.forEach((a, i) => { if (busy || i === h || a.role === 'GK') return; if (G.chasing(M, ev, i, T)) { busy = true; return; }
+      const r = a.run; if (r && r.type !== 'hold' && T <= r.d0 + r.dur + .35) { const v = G.velAt(M, ev, i, T); if (Math.hypot(v[0], v[1]) > 1.5) busy = true; } });
+    if (!busy && k >= 1) return +(T0 + k / 10).toFixed(3); } return +(T0 + max).toFixed(3); }
+function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; const hold = FREEZE() ? arrivalWait(ST.M, ST.ev, r.h, r.T) : r.T; ST.frozen = FREEZE() && hold <= r.T + 1e-9; ST.freezeAt = FREEZE() && !ST.frozen ? hold : null; ST.waitTo = null; ST.plan = null; planUI(); ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); } /* later touches stay on the action view, a little wider, with no scan hold */
 const tip = t => { $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
 // ---- drawing ----
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
@@ -251,18 +255,21 @@ function planRead() { const P = ST.plan; if (!P) return; const A = aimNow() || P
 function goPlan() { const P = ST.plan; if (!P || !ST.frozen) return; const A = aimNow() || P.A, L = { aim: A, t: Math.round((ST.clock + LEAD) * 10) / 10, hold: LEAD }; ST.plan = null; ST.frozen = false; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); planUI(); submit(L, LEAD); }
 /* the layers panel: off by default and out of the way; it reloads the moment with the chosen layers in the address (?layers=) */
 { const P = $('lyP'), L = $('lyL'); for (const [n, lab, what] of LYR.LIST) { const r = document.createElement('label'); r.title = what; r.innerHTML = `<input type="checkbox" data-n="${n}"${LYR.F[n] ? ' checked' : ''}> ${lab}`; L.appendChild(r); }
-  $('lyB').onclick = () => P.classList.toggle('on'); $('lyGo').onclick = () => { const on = [...L.querySelectorAll('input:checked')].map(i => i.dataset.n), u = new URL(location.href); if (on.length) u.searchParams.set('layers', on.length === LYR.NAMES.length ? 'all' : on.join(',')); else u.searchParams.delete('layers'); location.href = u.toString(); };
+  $('lyB').onclick = () => P.classList.toggle('on'); $('lyGo').onclick = () => { const u = new URL(location.href), saved = Object.assign({}, LYR.F);
+    L.querySelectorAll('input').forEach(i => { LYR.F[i.dataset.n] = i.checked; }); const sp = LYR.spec(); Object.assign(LYR.F, saved);
+    if (sp) u.searchParams.set('layers', sp); else u.searchParams.delete('layers'); location.href = u.toString(); };
   if (LYR.on().length) $('lyB').textContent = 'layers ' + LYR.on().length; }
 $('goKick').onclick = goPlan; $('waitB').onclick = () => { if (!ST.frozen || ST.phase !== 'live') return; ST.waitTo = Math.round((ST.clock + .5) * 10) / 10; planUI(); };
 document.querySelectorAll('#types button').forEach(b => b.addEventListener('click', () => { AIMT.type = b.dataset.t; document.querySelectorAll('#types button').forEach(x => x.classList.toggle('on', x === b)); if (ST.phase === 'plan' && ST.plan) { preview(); planRead(); } }));
-// ---- a touch played: the rules decide, the view plays it back at real speed ----
+// ---- a touch played: the rules decide, the view plays it back at full speed ----
 /* the points a flight or review must keep in view: where the ball went, the chosen option and the best one (their tags sit above them) */
 function keyPts(d) { const P = []; const o = id => d.opts.find(q => q.id === id); for (const q of [o(d.chosen), o(d.best)]) if (q && q.target) P.push(q.target); if (d.path && d.path.length) { const e = d.path[d.path.length - 1]; P.push([e[0], e.length > 2 ? e[2] : e[1]]); } return P; }
-function submit(line, lead = 0) { ST.plan = null; ST.frozen = false; ST.waitTo = null; $('plan').classList.remove('on'); const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true, pro: proOn() }), d = res.dec[res.dec.length - 1]; if (!d) return;
-  ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; ST.spin = 0; const ts = d.t + d.w;
-  tip(''); ST.anim = { t0: performance.now(), ts, dur: d.out === 'closed' || d.out === 'time' ? 0 : d.dur || 0, path: d.path, d, lead: d.out === 'closed' || d.out === 'time' ? 0 : Math.max(0, Math.min(lead, ts - (ST.T0 + ST.clock))) }; frameCam(false, keyPts(d));
+function submit(line, lead = 0) { ST.plan = null; ST.frozen = false; ST.waitTo = null; ST.rate = 1; $('plan').classList.remove('on'); const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true, pro: proOn() }), d = res.dec[res.dec.length - 1]; if (!d) return;
+  ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; ST.spin = 0; const ts = d.t + d.w, tNow = ST.T0 + ST.clock, dead = d.out === 'closed' || d.out === 'time';
+  /* start from the picture already on screen so going from 10% time to full speed does not jump a body back or forward */
+  tip(''); ST.anim = { t0: performance.now(), ts, dur: dead ? 0 : d.dur || 0, path: d.path, d, lead: dead ? 0 : Math.max(0, ts - tNow), from: dead ? 0 : Math.max(0, tNow - ts) }; frameCam(false, keyPts(d));
   trailM.color.set(TCOL[d.strike && d.strike.tech] || '#E8622C'); }
-function tick(now, dt) { const A = ST.anim; if (!A) return; const k0 = (now - A.t0) / 1000 - (A.lead || 0); if (k0 < 0) { pose(A.ts + k0, dt); leanPose(); return; } /* the lead in: he shapes up while play runs on */ const k = Math.min(A.dur, k0); let over = null;
+function tick(now, dt) { const A = ST.anim; if (!A) return; const k0 = (now - A.t0) / 1000 - (A.lead || 0) + (A.from || 0); if (k0 < 0) { pose(A.ts + k0, dt); leanPose(); return; } /* the lead in: he shapes up while play runs on */ const k = Math.min(A.dur, k0); let over = null;
   if (A.path) { const n = Math.max(0, Math.min(A.path.length - 1, Math.floor(k * 120))), p = A.path[n]; over = p; if (n !== A.tn) { A.tn = n; setTrail(A.path, n); } }
   pose(A.ts + k, dt, over); leanPose(); strikePose(A, k); if (over) { ball.rotation.x += dt * (6 + (ST.spin || 0)); ball.rotation.z += dt * (ST.spin || 0) * .5; if (ST.spin) ST.spin *= .97; }
   if (A.d.kx != null && A.dur && ST.keeper && loaded) { const S = ST.S, u = k / A.dur; ST.keeper.root.position.x = S.K[0] + (A.d.kx - S.K[0]) * u; if (A.d.kd && u > .6 && !A.dv) { A.dv = 1; ST.keeper.diving = true; ST.keeper.play(A.d.kd > 0 ? 'dive_L' : 'dive_R', { once: true }); } }
@@ -380,18 +387,17 @@ $('pDaily').onclick = daily; $('pFree').onclick = free; $('menu').onclick = () =
 $('pDiff').onclick = () => { ST.diff = ST.diff < .3 ? .5 : ST.diff < .7 ? .9 : .1; $('pDiff').textContent = 'Windows ' + (ST.diff < .3 ? 'open' : ST.diff < .7 ? 'normal' : 'tight'); };
 $('home').onclick = () => { hideCards(); ST.phase = 'title'; $('title').classList.add('on'); };
 $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); show('Copied', '', 1200); } } catch (e) { /* closed */ } };
-// ---- the live clock: the world runs until he touches the ball; if he waits too long a man gets to him ----
-/* the opening scan: the camera pulls out over the carrier, his mates and the threats while the clock runs slow, then it settles on the action at full speed */
-const SCAN = 1.3; let followT = 0;
+// ---- the live clock: with the live switch on, the world runs at 10% while he has the ball; a presser can still close him down ----
+/* the opening scan: the camera pulls out over the carrier, his mates and the threats, then it settles on the action */
+const SCAN = 1.3, HOLD_RATE = (LYR && LYR.TIME && LYR.TIME.hold) || .1; let followT = 0;
 function camLive(dt) { followT -= dt; if (followT > 0) return; followT = .3; if (ST.peek) frameCam(false, null, { wide: true }); else if (ST.scan < SCAN) frameCam(false, null, { over: true }); else frameCam(false); }
-/* the clock: slow while he takes it in (the scan), slow again for a decision window once he starts to pull (AIMW s), then back to full speed while he holds;
-   the replay only needs the moment he let go, so the rate is a feel and the record stays deterministic */
-const AIMW = 2.4, RAMP = .6, AIMRATE = .35;
-function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && ST.phase !== 'plan' && !aiming) || ST.mode === 'big' && !ST.peek) { if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
-  if (ST.frozen && ST.waitTo == null) { if (ST.phase === 'live' || ST.phase === 'plan' || aiming) { pose(ST.T0 + ST.clock, dt); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } } return; } /* frozen: the clock stands, bodies settle */
-  let rate; if (aiming) { ST.aimAt += dt; rate = ST.aimAt < AIMW ? AIMRATE : ST.aimAt < AIMW + RAMP ? AIMRATE + (1 - AIMRATE) * (ST.aimAt - AIMW) / RAMP : 1; }
-  else { ST.scan += dt; rate = 1; camLive(dt); } /* full speed unless he is aiming */
-  dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; if (ST.waitTo != null && ST.clock >= ST.waitTo - 1e-9) { ST.clock = ST.waitTo; ST.waitTo = null; planUI(); } const T = ST.T0 + ST.clock; if (aiming && ST.clock - (ST.aim0 || 0) >= RU.LIVE.start && ST.clock - (ST.pvAt || -9) >= RU.LIVE.every) { ST.pvAt = ST.clock; ST.evP = RU.LIVE.build(ST.M, ST.ev, ST.res.h, T, aimNow(), ST.T0 + (ST.aim0 || 0), ST.pvMem); } /* while he holds the aim his mates read it (layers.js preview: the faster re-solve) */
+/* 10% time until the ball is released: from the moment he has the ball, the clock runs at a tenth so he can aim, switch the type and read the preview;
+   on release the play is shown at full speed. The record only needs the moment he let go, so the rate is a feel and the log stays deterministic */
+function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && ST.phase !== 'plan' && !aiming) || ST.mode === 'big' && !ST.peek) { ST.rate = 1; if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
+  if (ST.freezeAt != null && !ST.frozen && ST.T0 + ST.clock >= ST.freezeAt - 1e-9) { ST.clock = ST.freezeAt - ST.T0; ST.frozen = true; ST.freezeAt = null; planUI(); }
+  if (ST.frozen && ST.waitTo == null) { ST.rate = 0; if (ST.phase === 'live' || ST.phase === 'plan' || aiming) { pose(ST.T0 + ST.clock, dt); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } } return; } /* frozen: the clock stands, bodies settle */
+  if (aiming) ST.aimAt += dt; else { ST.scan += dt; camLive(dt); }
+  const rate = HOLD_RATE; dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; if (ST.waitTo != null && ST.clock >= ST.waitTo - 1e-9) { ST.clock = ST.waitTo; ST.waitTo = null; planUI(); } const T = ST.T0 + ST.clock; if (aiming && ST.clock - (ST.aim0 || 0) >= RU.LIVE.start && ST.clock - (ST.pvAt || -9) >= RU.LIVE.every) { ST.pvAt = ST.clock; ST.evP = RU.LIVE.build(ST.M, ST.ev, ST.res.h, T, aimNow(), ST.T0 + (ST.aim0 || 0), ST.pvMem); } /* while he holds the aim his mates read it (layers.js preview: the faster re-solve) */
   if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { if (D.on) { D.on = false; $('knob').classList.remove('on'); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); }
     ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; }
   pose(T, dt); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } }
@@ -424,7 +430,7 @@ const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoo
     for (const [x, v, g] of [[cam.position, CAM.vp, CAM.to.pos], [CAM.look, CAM.vl, CAM.to.tgt]]) { const ex = x.x - g.x, ey = x.y - g.y, ez = x.z - g.z, e = Math.exp(-w * h);
       const tx = (v.x + w * ex) * h, ty = (v.y + w * ey) * h, tz = (v.z + w * ez) * h; v.set((v.x - w * tx) * e, (v.y - w * ty) * e, (v.z - w * tz) * e); x.set(g.x + (ex + tx) * e, g.y + (ey + ty) * e, g.z + (ez + tz) * e); } if (cam.position.distanceTo(CAM.to.pos) < .03 && CAM.look.distanceTo(CAM.to.tgt) < .03) { cam.position.copy(CAM.to.pos); CAM.look.copy(CAM.to.tgt); CAM.vp.set(0, 0, 0); CAM.vl.set(0, 0, 0); } cam.lookAt(CAM.look); }
   CAM.still = !CAM.to || (cam.position.equals(CAM.to.pos) && CAM.look.equals(CAM.to.tgt));
-  live(dt); for (const p of [ST.keeper, ...ST.att, ...ST.def]) if (p) p.mx.update(dt); tick(now, dt);
+  live(dt); const bodyDt = ST.frozen || ST.phase === 'anim' || ST.phase === 'ready' || !ST.rate ? dt : dt * ST.rate; for (const p of [ST.keeper, ...ST.att, ...ST.def]) if (p) p.mx.update(bodyDt); tick(now, dt);
   ring.visible = ST.phase === 'ready' || ST.phase === 'live' || ST.phase === 'draw' || ST.phase === 'plan'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; if (ST.phase !== 'ready') ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
   if ((ST.phase === 'live' || ST.phase === 'draw' || ST.phase === 'plan') && ST.closeAt != null) { const left = ST.closeAt - ST.T0 - ST.clock; $('press').style.width = Math.max(0, Math.min(100, left / 4 * 100)) + '%'; $('pressW').style.opacity = 1; } else $('pressW').style.opacity = 0;
   for (const t of tags) { pv.copy(t.p).project(cam); const hw = (t.w = t.w || t.el.offsetWidth || 120) / 2 + 6; t.el.style.transform = `translate(${Math.max(hw, Math.min(innerWidth - hw, (pv.x * .5 + .5) * innerWidth))}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-130%)`; }
