@@ -168,7 +168,7 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
       ok(Games.get('swing').check(C.rec).length === 0, 'Scout Swing: a record with a level passes the registry check: ' + (Games.get('swing').check(C.rec).join('; ') || 'ok'));
       ok(!G3.replay(Object.assign(clone(C.rec), { level: 'elite' }), C.inputs).matched, 'Scout Swing: the same log claimed at Elite (no help) is caught');
       ok(/unknown assist level/.test(G3.replay(Object.assign(clone(C.rec), { level: 'coach' }), C.inputs).problems[0] || ''), 'Scout Swing: an unknown level is caught by the replay');
-      ok(Games.get('swing').check(Object.assign(clone(C.rec), { level: 'coach' })).some(w => /assist level/.test(w)), 'Scout Swing: an unknown level is caught by the registry check'); }
+      ok(Games.get('swing').check(Object.assign(clone(C.rec), { level: 'coach' })).some(w => /assist setting/.test(w)), 'Scout Swing: an unknown level is caught by the registry check'); }
     { const B = at('2026-11-05', 'elite', 3), y = G3.replay(B.rec, B.inputs); ok(y.matched, `Scout Swing: an Elite round replays (${B.rec.strokes.join('-')})`); } }
   // the record the game sends while it plays (one hole done) passes the registry check as it stands
   { const rec = Object.assign(clone(A3.rec), { holes: A3.rec.holes.slice(0, 1), pars: A3.rec.pars.slice(0, 1), strokes: A3.rec.strokes.slice(0, 1), putts: A3.rec.putts.slice(0, 1), abandoned: true });
