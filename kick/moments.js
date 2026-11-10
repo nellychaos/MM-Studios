@@ -59,8 +59,7 @@
       else if (cb(a.role)) { if (r < .4) { type = 'support'; tx = sd * (Math.max(Math.abs(a.x), 12) + 2); tz = a.z + 1 + R(); v = 3.6; } }
       else if (fb(a.role)) { if (r < (tn(i) === 'overlap' ? .55 : .3)) { type = 'overlap'; tx = sd * (29 + R() * 2); tz = Math.min(lineZ - 1.2, a.z + 8 + R() * 4); v = 5.8; }
         else if (r < .7) { type = 'support'; tx = sd * (27 + R() * 3); tz = a.z + 3 + R() * 3; v = 4.6; } }
-      else if (mid(a.role)) { if (r < (tn(i) === 'check' ? .8 : .55)) { type = 'check'; const dx = cx - a.x, dz = A[ci].z + 8 - a.z, d = hyp(dx, dz) || 1; tx = a.x + dx / d * 5; tz = a.z + dz / d * 4; v = 4.8; }
-        else if (r < .8) { type = 'support'; tz = a.z + 3 + R() * 3; v = 4.4; } }
+      else if (mid(a.role)) { if (r < .5) { type = 'support'; tx = sd * Math.max(Math.abs(a.x), 8); tz = a.z + 2 + R() * 2; v = 4.0; } }
       else if (wing(a.role)) { if (r < .5) { type = 'support'; tx = sd * (28 + R() * 3); tz = Math.min(lineZ - 1.5, a.z + 3 + R() * 4); v = 5.2; } }
       else if (st(a.role)) { if (r < .45) { type = 'check'; tz = a.z - 3 - R() * 3; v = 4.6; } }
       tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, lineZ - .7); const d = hyp(tx - a.x, tz - a.z), dur = v > 0 && d > .5 ? d / v : 0;
@@ -69,6 +68,17 @@
       let bj = -1, bd = 24; A.forEach((b, j) => { if (j === i || j === ci || b.role === 'GK' || !['hold', 'support', 'check', 'drop'].includes(b.run.type) || b.cov) return; const e = hyp(b.x - a.x, b.z - a.z); if (e < bd && b.z <= a.z + 4) { bd = e; bj = j; } });
       if (bj < 0) return; const b = A[bj], tx = b.x + (a.x - b.x) * .75, tz = b.z + (a.z - b.z) * .75, d = hyp(tx - b.x, tz - b.z); if (d < 2) return; const v = 5.5, dur = d / v;
       b.cov = i; b.run = { type: 'cover', d0: cm(r.d0 + .5), dur: cm(dur), vx: (tx - b.x) / dur, vz: (tz - b.z) / dur }; });
+    /* keep width and depth at the kick: soft runs stay at least 10 m from the keeper and 7 m from each other */
+    { const MIN_H = 10, MIN_M = 7, H = A[ci], ends = A.map((a, i) => { if (i === ci || a.role === 'GK') return [a.x, a.z]; const r = a.run, dur = r.dur || 0; return [a.x + r.vx * dur, a.z + r.vz * dur]; });
+      const soft = a => ['hold', 'support', 'check', 'drop', 'cover'].includes(a.run.type);
+      for (let pass = 0; pass < 6; pass++) A.forEach((a, i) => { if (i === ci || a.role === 'GK' || !soft(a)) return; let [tx, tz] = ends[i];
+        const dx = tx - H.x, dz = tz - H.z, d = hyp(dx, dz) || 1e-6; if (d < MIN_H) { tx = H.x + dx / d * MIN_H; tz = H.z + dz / d * MIN_H; }
+        A.forEach((b, j) => { if (j === i || j === ci || b.role === 'GK') return; const ex = tx - ends[j][0], ez = tz - ends[j][1], e = hyp(ex, ez) || 1e-6; if (e < MIN_M) { const k = (MIN_M - e) / 2; tx += ex / e * k; tz += ez / e * k; ends[j][0] -= ex / e * k; ends[j][1] -= ez / e * k; } });
+        ends[i] = [clamp(tx, -32.5, 32.5), clamp(tz, -103, lineZ - .7)]; });
+      A.forEach((a, i) => { if (i === ci || a.role === 'GK' || !soft(a)) return; const d0 = hyp(a.x - H.x, a.z - H.z); if (d0 <= 10) return; let [tx, tz] = ends[i], d1 = hyp(tx - H.x, tz - H.z), floor = Math.max(MIN_H, d0 - 2); if (d1 >= floor) return;
+        const dx = tx - H.x, dz = tz - H.z, d = hyp(dx, dz) || 1e-6; ends[i] = [clamp(H.x + dx / d * floor, -32.5, 32.5), clamp(H.z + dz / d * floor, -103, lineZ - .7)]; });
+      A.forEach((a, i) => { if (i === ci || a.role === 'GK' || !soft(a)) return; const [tx, tz] = ends[i], d = hyp(tx - a.x, tz - a.z), v = hyp(a.run.vx, a.run.vz) || (a.run.type === 'hold' ? 0 : 5), dur = v > 0 && d > .5 ? d / v : 0;
+        a.run.dur = cm(dur); a.run.vx = dur ? (tx - a.x) / dur : 0; a.run.vz = dur ? (tz - a.z) / dur : 0; }); }
     A.forEach(a => { a.x = cm(a.x); a.z = cm(a.z); a.run.vx = cm(a.run.vx); a.run.vz = cm(a.run.vz); });
     const shiftK = .45, BL = { cw: block === 'high' ? 1.06 : .96, cz: block === 'high' ? 1.08 : 1.12 }, tmpl = DEFF[defF === 'high press' ? '4-3-3' : defF], dj = 1.15;
     const D = tmpl.map(([role, ox, oz, row]) => { const tx = ox * s * BL.cw + clamp(cx * shiftK, -8, 8), tz = lineZ + oz * BL.cz; return { role, row, ox: ox * s * BL.cw, oz: oz * BL.cz, x: tx + (R() - .5) * 2 * dj, z: tz + (R() - .5) * 2 * dj }; });
@@ -514,10 +524,10 @@
      A back pass, a wide ball or a closing press opens space: one mid offers into the vacated lane (still
      a pocket off the carrier, not at his feet), a full back overlaps or the weak side stretches, and a
      third man runs beyond. Offers are call events, so they ease on at a real speed and never teleport. */
-  function offerPlan(M, ev, h, T) {
+  function offerPlan(M, ev, h, T, at) {
     if (!M.eleven) return [];
     ev = ev || start(M); h = h == null ? M.carrier : h;
-    const S = stateAt(M, T, ev), B = S.A[h], tmpl = ATT[M.attF], L = lineOf(S);
+    const S = stateAt(M, T, ev), B = at || S.A[h], tmpl = ATT[M.attF], L = lineOf(S);
     let last = null; for (const e of ev) if (e.kind === 'flight' && e.t1 <= T + 1e-9) last = e;
     const back = !!(last && last.to && last.from && last.to[1] < last.from[1] - 3), wide = Math.abs(B[0]) > 18, gkHas = M.A[h].role === 'GK';
     let pn = 9, pxy = null; for (const d of S.D) { const e = hyp(d[0] - B[0], d[1] - B[1]); if (e < pn) { pn = e; pxy = d; } }
@@ -527,23 +537,26 @@
     const room = Math.max(8, (L - 1.2) - unitBack), scale = Math.min(1.05, room / 43);
     const sideOf = i => sgn((tmpl[i] && tmpl[i][1]) * (M.side || 1) || M.A[i].x || 1);
     const taken = [B.slice()], out = [];
+    const GAP = 7; /* mates stay this far from each other, not in a clump */
     const place = (tx, tz) => { tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, Math.min(L - .8, -2));
-      for (const q of taken) { const e = hyp(q[0] - tx, q[1] - tz); if (e < 2.4 && e > 1e-9) { const ux = (tx - q[0]) / e, uz = (tz - q[1]) / e; tx += ux * (2.4 - e); tz += uz * (2.4 - e); } }
+      for (const q of taken) { const e = hyp(q[0] - tx, q[1] - tz); if (e < GAP && e > 1e-9) { const ux = (tx - q[0]) / e, uz = (tz - q[1]) / e; tx += ux * (GAP - e); tz += uz * (GAP - e); } }
       tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, Math.min(L - .8, -2)); taken.push([tx, tz]); return [cm(tx), cm(tz)]; };
-    /* one short option only, and never when the keeper has it (the centre backs are the first pass). The pocket stays
-       about 12 m from the carrier, off the press, in that man's lane. One third man, ahead and not inside. */
-    let midJ = -1, midD = 1e9, thirdJ = -1, thirdV = -1e9;
-    if (!gkHas) M.A.forEach((a, i) => { if (i === h || a.role === 'GK' || !mid(a.role)) return; const e = hyp(S.A[i][0] - B[0], S.A[i][1] - B[1]); if (e < midD && e > 8 && e < 26) { midD = e; midJ = i; } });
-    if (invited && !gkHas) M.A.forEach((a, i) => { if (i === h || i === midJ || a.role === 'GK') return; if (!(mid(a.role) || wing(a.role))) return;
-      const v = (S.A[i][1] - B[1]) - .15 * Math.abs(S.A[i][0] - B[0]); if (S.A[i][1] > B[1] + 4 && v > thirdV) { thirdV = v; thirdJ = i; } });
-    const MIN = 12; /* anyone but the short option stays at least this far from the ball */
+    /* at most one man shows for the ball: a mid into a pocket when the ball is central, or a full back
+       overlapping when it is wide. Never when the keeper has it. A third man, if any, goes beyond the
+       ball, not toward the carrier's feet. Everyone else holds their lane. */
+    let midJ = -1, midD = 1e9, fbJ = -1, fbD = 1e9, thirdJ = -1, thirdV = -1e9;
+    if (invited && !gkHas && !wide) M.A.forEach((a, i) => { if (i === h || a.role === 'GK' || !mid(a.role)) return; const e = hyp(S.A[i][0] - B[0], S.A[i][1] - B[1]); if (e < midD && e > 8 && e < 26) { midD = e; midJ = i; } });
+    if (invited && !gkHas && wide) M.A.forEach((a, i) => { if (i === h || a.role === 'GK' || !fb(a.role)) return; const sd = sideOf(i), same = sd === sgn(B[0] || sd); if (!same) return; const e = hyp(S.A[i][0] - B[0], S.A[i][1] - B[1]); if (e < fbD) { fbD = e; fbJ = i; } });
+    if (invited && !gkHas) M.A.forEach((a, i) => { if (i === h || i === midJ || i === fbJ || a.role === 'GK') return; if (!(mid(a.role) || wing(a.role))) return;
+      const v = (S.A[i][1] - B[1]) - .15 * Math.abs(S.A[i][0] - B[0]); if (S.A[i][1] > B[1] + 8 && v > thirdV) { thirdV = v; thirdJ = i; } });
+    const MIN = 10; /* anyone not showing or overlapping stays at least this far from the carrier */
     M.A.forEach((a, i) => { if (i === h) return; const p = S.A[i], role = a.role, sd = sideOf(i), same = sd === sgn(B[0] || sd);
       const fx = tmpl[i] ? tmpl[i][1] * (M.side || 1) : a.x, fd = tmpl[i] ? tmpl[i][2] : 0;
       let type = 'support', tx = fx + refX * .2, tz = unitBack + fd * scale, V = 4.8, short = false;
       if (role === 'GK') { type = 'drop'; tx = clamp(B[0] * .12, -6, 6); tz = Math.min(B[1] - 8, -96); V = 4.2; }
-      else if (cb(role)) { type = 'support'; tx = sd * Math.max(12, Math.abs(fx)); tz = gkHas ? Math.max(p[1], B[1] + 8) : Math.min(p[1], B[1] - 6); if (wide && !same) tx = sd * Math.max(10, Math.abs(tx) - 2); V = 4.2; }
-      else if (fb(role)) { if (wide && same && invited) { type = 'overlap'; tx = sd * 30; tz = Math.min(L - 1, Math.max(p[1], B[1] + 10)); V = 6.4; }
-        else { type = 'support'; tx = sd * Math.max(26, Math.abs(fx)); tz = gkHas || back ? Math.min(L - 1.2, Math.max(p[1], B[1] + 6)) : unitBack + fd * scale; V = 5.0; } }
+      else if (cb(role)) { type = 'support'; tx = Math.abs(fx) < 6 ? fx + refX * .15 : sd * Math.max(12, Math.abs(fx)); tz = gkHas ? Math.max(p[1], B[1] + 8) : Math.min(p[1], B[1] - 6); V = 4.2; }
+      else if (fb(role)) { if (i === fbJ) { type = 'overlap'; tx = sd * 30; tz = Math.min(L - 1, Math.max(p[1], B[1] + 10)); V = 6.4; }
+        else { type = 'support'; tx = sd * Math.max(26, Math.abs(fx)); tz = unitBack + fd * scale; V = 5.0; } }
       else if (i === midJ && invited) { short = true; type = 'check';
         let ux = p[0] - B[0], uz = p[1] - B[1], ul = hyp(ux, uz) || 1; ux /= ul; uz /= ul;
         if (pxy) { const px = B[0] - pxy[0], pz = B[1] - pxy[1], pl = hyp(px, pz) || 1, wx = -pz / pl, wz = px / pl, side = (ux * wx + uz * wz) >= 0 ? 1 : -1;
@@ -551,17 +564,17 @@
         tx = B[0] + ux * 12; tz = B[1] + uz * 12; V = 5.0; }
       else if (i === thirdJ) { type = 'thirdman'; tx = sd * Math.max(12, Math.abs(p[0])); tz = Math.min(L - 1, Math.max(p[1], B[1] + 11)); V = 6.2; }
       else if (mid(role)) { type = 'support'; tx = fx + refX * .2; tz = unitBack + fd * scale; if (gkHas || back) tz = Math.min(tz, B[1] + 16); V = 4.6; }
-      else if (wing(role)) { type = wide && same && invited ? 'overlap' : 'support'; tx = sd * (wide && same ? 30 : 28); tz = wide && same && invited ? Math.min(L - 1.2, Math.max(p[1], B[1] + 8)) : unitBack + fd * scale; V = 5.4; }
+      else if (wing(role)) { type = 'support'; tx = sd * Math.max(28, Math.abs(fx)); tz = unitBack + fd * scale; V = 5.4; }
       else if (st(role)) { type = 'support'; tx = (tmpl[i] ? tmpl[i][1] * (M.side || 1) : 0) + refX * .15; tz = Math.min(L - 1.2, unitBack + fd * scale); if (gkHas || back) tz = Math.min(L - 1.4, Math.max(tz - 2, p[1] - 2)); V = 4.8; }
-      if (!short && role !== 'GK') { const dB = hyp(tx - B[0], tz - B[1]); if (dB < MIN && dB > 1e-9) { const k = MIN / dB; tx = B[0] + (tx - B[0]) * k; tz = B[1] + (tz - B[1]) * k; } }
+      if (role !== 'GK' && !short && i !== fbJ) { const dB = hyp(tx - B[0], tz - B[1]); if (dB < MIN && dB > 1e-9) { const k = MIN / dB; tx = B[0] + (tx - B[0]) * k; tz = B[1] + (tz - B[1]) * k; } }
       const tgt = place(tx, tz);
       const P = (M.AP && M.AP[i]) || PH.AVG, Vgo = Math.min(P.vmax || 8.4, V);
       out.push({ i, type, from: p.map(cm), g: tgt, V: cm(Vgo), rc: cm(P.react || .25), short: !!short }); });
     return out;
   }
-  function refreshOffers(M, ev, h, T) {
+  function refreshOffers(M, ev, h, T, at) {
     if (!M.eleven || !ev) return ev;
-    const plan = offerPlan(M, ev, h, T);
+    const plan = offerPlan(M, ev, h, T, at);
     for (const o of plan) { const d = hyp(o.g[0] - o.from[0], o.g[1] - o.from[1]), tr = cm(T + o.rc + d / Math.max(o.V, 1));
       ev.push({ t: cm(T), kind: 'call', c: o.i, role: o.type, tr, rc: o.rc, V: o.V, from: o.from, g: o.g, q: o.g }); }
     return ev;

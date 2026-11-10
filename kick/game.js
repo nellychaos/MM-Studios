@@ -144,20 +144,23 @@ function pose(T, dt, ballOver) { const M = ST.M, ev = ((D.on || ST.plan) && ST.e
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, S.K[0], S.K[1] - .3, b[0], b[2], dt); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 // ---- camera: high behind the ball, looking up the pitch at the players who matter for this touch ----
-function frameCam(snap, ex, eo = {}) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < (CT.near || (tall ? 10 : 12)) && p[1] > b[1] - 6;
-  const dd = p => Math.hypot(p[0] - b[0], p[1] - b[1]), kn = (arr, k) => arr.filter(p => p && dd(p) > .5 && dd(p) < (CT.far || 30) && p[1] > b[1] - 6).sort((p, q) => dd(p) - dd(q)).slice(0, k);
+function frameCam(snap, ex, eo = {}) { const S = ST.S, b = S.ball, tall = innerHeight > innerWidth, CT = window.__camT || {}, el = ST.M && ST.M.eleven;
+  /* Free eleven: frame the unit, not only the two nearest mates, so width and the far side stay on screen instead of looking like a crowd around the ball */
+  const behind = el ? 24 : 6, far = CT.far || (el ? (tall ? 48 : 52) : 30), nearR = CT.near || (el ? (tall ? 22 : 26) : (tall ? 10 : 12));
+  const near = p => Math.hypot(p[0] - b[0], p[1] - b[1]) < nearR && p[1] > b[1] - behind;
+  const dd = p => Math.hypot(p[0] - b[0], p[1] - b[1]), kn = (arr, k) => arr.filter(p => p && dd(p) > .5 && dd(p) < far && p[1] > b[1] - behind).sort((p, q) => dd(p) - dd(q)).slice(0, k);
   /* frame the ball, its nearest options and markers, and any run within the near radius; pull back only when those demand it (a long switch) */
   if (eo.over) return overCam(snap);
   const aw = eo.wide ? [...kn(S.A, tall ? 6 : 9).filter(p => dd(p) < (tall ? 26 : 34)), ...kn(S.D, tall ? 3 : 4).filter(p => dd(p) < 16)] : null;
-  const pts = aw ? [b, ...aw] : ex ? [b, ...ex] : [b, ...kn(S.A, CT.ka || (tall ? 2 : 3)), ...kn(S.D, CT.kd || 1), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (!ex && b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
-  const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), aw ? .2 : ex ? .35 : CT.lb || (tall ? .6 : .3));
-  const span = ex ? Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])) : 0, ang = eo.ang && tall ? eo.ang : ex && tall && span > 30 ? .95 : CT.ang || (tall ? .5 : .58);
+  const pts = aw ? [b, ...aw] : ex ? [b, ...ex] : [b, ...kn(S.A, CT.ka || (el ? (tall ? 7 : 9) : (tall ? 2 : 3))), ...kn(S.D, CT.kd || (el ? 2 : 1)), ...S.A.filter(p => near(p) && p[1] > b[1] + 4)]; if (!ex && b[1] > (tall ? -28 : -40)) pts.push([-3.66, 0], [3.66, 0]); const V = pts.map(p => new THREE.Vector3(p[0], 0, p[1]));
+  const c = new THREE.Vector3(); V.forEach(p => c.add(p)); c.multiplyScalar(1 / V.length); c.lerp(new THREE.Vector3(b[0], 0, b[1]), aw ? .2 : ex ? .35 : CT.lb || (el ? (tall ? .4 : .25) : (tall ? .6 : .3)));
+  const span = ex ? Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])) : 0, ang = eo.ang && tall ? eo.ang : ex && tall && span > 30 ? .95 : CT.ang || (el ? (tall ? .58 : .62) : (tall ? .5 : .58));
   /* on the wing, yaw the camera inward so the box, the cutback and a cross stay in view, not a look down the touchline; the spring keeps it from snapping */
   const wing = Math.max(0, (Math.abs(b[0]) - 16) / 14), yaw = wing * .38 * Math.sign(b[0] || 1);
   if (wing > 0) { const box = new THREE.Vector3(Math.max(-16, Math.min(16, b[0] * (1 - .55 * wing))), 0, Math.min(-2, b[1] + 8 + 10 * wing)); c.lerp(box, .35 + .35 * wing); }
-  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(ang), Math.sin(ang), -Math.cos(yaw) * Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (tall ? 13 : 9), pos = new THREE.Vector3();
+  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(ang), Math.sin(ang), -Math.cos(yaw) * Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (el ? (tall ? 20 : 16) : (tall ? 13 : 9)), pos = new THREE.Vector3();
   const put = () => { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); };
-  for (; d < (aw ? (tall ? 34 : 60) : ex ? 95 : CT.dmax || (tall ? 26 : 95)); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return (aw ? Math.abs(v.x) < .86 && v.y > -.55 && v.y < .78 : ex ? Math.abs(v.x) < .72 && v.y > -.35 && v.y < .7 : Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82); })) break; }
+  for (; d < (aw ? (tall ? 34 : 60) : ex ? 95 : CT.dmax || (el ? (tall ? 46 : 70) : (tall ? 26 : 95))); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return (aw ? Math.abs(v.x) < .86 && v.y > -.55 && v.y < .78 : ex ? Math.abs(v.x) < .72 && v.y > -.35 && v.y < .7 : Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82); })) break; }
   if (!aw && !ex && (ST.pull || 1) > 1) { d *= ST.pull; put(); } /* later touches sit a little wider */
   if (pos.y < 4) pos.y = 4; /* never inside the players */
   if (!snap && CAM.to && pos.distanceTo(CAM.to.pos) < .4 && c.distanceTo(CAM.to.tgt) < .4) { lod(); return; } /* hysteresis: no jitter from tiny reframes */

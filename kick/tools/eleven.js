@@ -105,5 +105,70 @@ function eleven(n) {
     warps: { frames: C.frames, n: C.warps, snaps: C.snaps, per1k: f(C.warps / (C.frames || 1) * 1000), vmax: f(C.vmax), freezeJump: f(C.freezeJump) } };
 }
 
-if (require.main === module) { const n = +(process.argv[2] || 16); console.log(JSON.stringify(eleven(n), null, 2)); }
-module.exports = { eleven, isKick, chain, pick };
+function snapCrowd(M, ev, T, h) {
+  const S = G.stateAt(M, T, ev); h = h == null ? S.h : h; const B = S.A[h]; if (!B) return null;
+  let n8 = 0, n10 = 0, n12 = 0; const xs = [];
+  M.A.forEach((a, i) => { if (i === h || a.role === 'GK') return; const p = S.A[i], d = hyp(p[0] - B[0], p[1] - B[1]); xs.push(p[0]);
+    if (d < 8) n8++; if (d < 10) n10++; if (d < 12) n12++; });
+  const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
+  return { n8, n10, n12, width };
+}
+
+function addSnap(C, c) {
+  if (!c) return;
+  C.n++; C.s8 += c.n8; C.s10 += c.n10; C.s12 += c.n12; C.sW += c.width;
+  if (c.n8 > C.max8) C.max8 = c.n8; if (c.n10 > C.max10) C.max10 = c.n10; if (c.n12 > C.max12) C.max12 = c.n12;
+  if (c.width < C.minW) C.minW = c.width; if (c.n10 > 1) C.tight10++;
+}
+
+function sampleLive(M, ev, h, t0, t1, step, C) {
+  for (let T = t0; T <= t1 + 1e-9; T = +(T + step).toFixed(3)) addSnap(C, snapCrowd(M, ev, T, h == null ? undefined : h));
+}
+
+/* live / freeze path: crowding across a possession, not only a 1.8 s hold after a pass.
+   Samples the opening wait, the flight and the next hold, a held aim, a carry, and a second pass. */
+function liveCrowd(n) {
+  n = n || 16;
+  const SIM = require('../sim.js');
+  const C = { n: 0, s8: 0, s10: 0, s12: 0, sW: 0, minW: 99, max8: 0, max10: 0, max12: 0, tight10: 0 };
+  for (let s = 1; s <= n; s++) {
+    const M = G.eleven(s), r0 = RU.play(M, []);
+    sampleLive(M, r0.ev, M.carrier, 0, 2.4, .3, C);
+    const l1 = pick(M, r0, (q, B, Mm) => Mm.A[q.to] && (/CB$/.test(Mm.A[q.to].role) || Mm.A[q.to].role === 'CB')) || pick(M, r0);
+    if (!l1) continue;
+    const r1 = RU.play(M, [l1]);
+    sampleLive(M, r1.ev, null, 0, r1.T, .25, C);
+    if (r1.end === 'open') {
+      sampleLive(M, r1.ev, r1.h, r1.T, r1.T + 2.4, .2, C);
+      const E = G.options(M, r1.T, r1.ev, r1.h);
+      const fwd = E.list.find(o => o.kind === 'pass' && !o.offside && o.target[1] > E.B[1] + 6) || E.list.find(o => o.kind === 'pass' && !o.offside);
+      if (fwd) {
+        const line = RU.lineFor(E.B, fwd), aim = line.aim || (SIM.aimOf && SIM.aimOf(line));
+        if (aim) { const pv = RU.LIVE.build(M, r1.ev, r1.h, r1.T + .8, aim, r1.T, {}); sampleLive(M, pv, r1.h, r1.T, r1.T + 1.4, .2, C); }
+      }
+      const Ec = G.options(M, r1.T, r1.ev, r1.h), car = Ec.list.find(o => o.kind === 'carry');
+      if (car) {
+        const lc = RU.lineFor(Ec.B, car); lc.t = .2;
+        const rC = RU.play(M, [l1, lc]);
+        const d = rC.dec && rC.dec[rC.dec.length - 1];
+        if (d && (d.out === 'carry' || d.chosen === 'carry')) sampleLive(M, rC.ev, rC.h, Math.max(r1.T, rC.T - (d.dur || 1)), rC.T, .15, C);
+      }
+      const l2 = pick(M, r1);
+      if (l2) {
+        const r2 = RU.play(M, [l1, l2]);
+        sampleLive(M, r2.ev, null, r1.T, r2.T + (r2.end === 'open' ? 1.6 : 0), .25, C);
+      }
+    }
+  }
+  const f = x => +x.toFixed(3), N = C.n || 1;
+  return { n: C.n, mean8: f(C.s8 / N), mean10: f(C.s10 / N), mean12: f(C.s12 / N),
+    max8: C.max8, max10: C.max10, max12: C.max12, tight10: C.tight10, tight10rate: f(C.tight10 / N),
+    meanW: f(C.sW / N), minW: f(C.minW === 99 ? 0 : C.minW) };
+}
+
+if (require.main === module) {
+  const n = +(process.argv[2] || 16);
+  const E = eleven(n), L = liveCrowd(n);
+  console.log(JSON.stringify({ eleven: E, live: L }, null, 2));
+}
+module.exports = { eleven, liveCrowd, isKick, chain, pick };
