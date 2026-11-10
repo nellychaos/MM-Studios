@@ -1,13 +1,13 @@
 // The game's live path, headless: the same calls game.js makes each frame (RU.play for the moment, RU.closedAt, the aim slow-mo curve,
-// RU.aimPreview every 0.08 s while he aims, bodies posed from the preview, labels from G.runLabel on those same events).
+// RU.LIVE.build on the LIVE cadence while he aims, bodies posed from the preview, labels from G.runLabel on those same events).
 // node kick/tools/live.js [seeds]
 const G = require('../moments.js'), RU = require('../rules.js'), hyp = (x, z) => Math.sqrt(x * x + z * z);
 const AIMW = 2.4, RAMP = .6, AIMRATE = .35, DT = 1 / 60; // game.js live(): slow while he aims, ramp back to full speed
 /* hold an aim from aimAfter (live seconds into the touch) until Closed down; aimAt(S, h) gives the pull */
-function holdAim(M, res, T0, aimAfter, aimAt, onFrame) { const ev = res.ev, h = res.h, closeAt = RU.closedAt(M, ev, h, T0, T0 + 8); let clock = 0, aimT = 0, pvAt = -9, evP = null, aim0 = null;
+function holdAim(M, res, T0, aimAfter, aimAt, onFrame) { const ev = res.ev, h = res.h, closeAt = RU.closedAt(M, ev, h, T0, T0 + 8); let clock = 0, aimT = 0, pvAt = -9, evP = null, aim0 = null; const mem = {};
   while (true) { const aiming = clock >= aimAfter; let rate = 1; if (aiming) { if (aim0 == null) aim0 = clock; aimT += DT; rate = aimT < AIMW ? AIMRATE : aimT < AIMW + RAMP ? AIMRATE + (1 - AIMRATE) * (aimT - AIMW) / RAMP : 1; }
     clock += DT * rate; const T = T0 + clock; if ((closeAt != null && T >= closeAt) || T > M.limit) return { closeAt, T };
-    if (aiming && clock - aim0 >= .2 && clock - pvAt >= .08) { pvAt = clock; const S = G.stateAt(M, T, ev); evP = RU.aimPreview(M, ev, h, T, aimAt(S, h), T0 + aim0); }
+    if (aiming && clock - aim0 >= RU.LIVE.start && clock - pvAt >= RU.LIVE.every) { pvAt = clock; const S = G.stateAt(M, T, ev); evP = RU.LIVE.build(M, ev, h, T, aimAt(S, h), T0 + aim0, mem); }
     const evL = (aiming && evP) || ev; onFrame(T, evL, G.stateAt(M, T, evL), h, aiming); } }
 /* check-back as the player sees it: aim a through ball at a deep runner and hold to Closed down */
 function checking(n = 60) { let moments = 0, shown = 0, frames = 0, chk = 0, agree = 0, agreeN = 0, aimedChk = 0;

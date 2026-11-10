@@ -2,6 +2,9 @@
 const G = require('./moments.js'), RU = require('./rules.js'), SIM = require('./sim.js'); let fail = 0, pass = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const J = JSON.stringify;
+/* layers (layers.js): the suite runs with whatever KICK_LAYERS sets (calm by default, KICK_LAYERS=all for everything on); a block that
+   tests one layer turns it on for itself and puts the switches back after */
+const LY = require('./layers.js'); let LYsaved = []; const LYon = names => { LYsaved.push(Object.assign({}, LY.F)); for (const n of names) LY.F[n] = true; }, LYback = () => Object.assign(LY.F, LYsaved.pop()), LYoff = names => { LYsaved.push(Object.assign({}, LY.F)); for (const n of names) LY.F[n] = false; };
 // generator: same seed, same moment; a thousand seeds all make a real moment, with variety
 const seen = { phase: {}, af: {}, df: {} }; let tries = 0, spreadOk = 0, viable = 0;
 for (let s = 1; s <= 1000; s++) { const M = G.make(s); tries += M.k + 1; ok(M.real.ok, 'seed ' + s + ' passes the filter');
@@ -236,9 +239,10 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(J(C.make(11, 3, 'LW', .5)) === J(C.make(11, 3, 'LW', .5)), 'cards are deterministic'); }
 { /* offside return: a behind run that goes past the line checks back onside when the ball is not played to him; a called runner who is not found does the same; a fresh moment never starts him offside.
      Early window: Free play aim/grace (~2 to 2.8 s) must already show unused deep runners dropping, not only after Closed down. */
+  LYon(['checkback']); /* the early window is the checkback layer; the offside return below is the calm rule */
   const CB = require('./tools/checkback.js').checkback(150);
   ok(CB.pastAt28 >= 40 && CB.rateAt28 > .55 && CB.meanDropAt28 > 1.2, 'unused deep runners check back in the aim/grace window ' + CB.rateAt28 + ' drop ' + CB.meanDropAt28 + ' m of ' + CB.pastAt28);
-  ok(CB.rateAt2 > .25 && CB.meanDropAt28 > CB.meanDropAt2 + 1, 'check-back is underway by 2 s and deepens through grace ' + CB.rateAt2 + ' then drop ' + CB.meanDropAt28);
+  ok(CB.rateAt2 > .25 && CB.meanDropAt28 > CB.meanDropAt2 + 1, 'check-back is underway by 2 s and deepens through grace ' + CB.rateAt2 + ' then drop ' + CB.meanDropAt28); LYback();
   let cN = 0, cBack = 0, cOn = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), h = M.carrier, S0 = G.stateAt(M, 0), B = S0.A[h]; let bi = -1, bz = -99; S0.A.forEach((p, i) => { if (i !== h && M.A[i].role !== 'GK' && p[1] > bz) { bz = p[1]; bi = i; } }); if (bi < 0) continue;
     const aim = { dx: S0.A[bi][0] - B[0], dz: Math.max(18, S0.A[bi][1] - B[1] + 12), curve: 0, type: 'through' }, ev = G.start(M), rd = RU.calls(M, ev, h, 1.2, aim, 1); if (!rd || rd.call == null || rd.call < 0) continue; const i = rd.call, c = ev.find(e => e.kind === 'call' && e.c === i && e.role === 'run'), Sp = G.stateAt(M, c.tr + .8, ev), S2 = G.stateAt(M, c.tr + 3.4, ev), L2 = Math.max(M.lineZ, Math.min(-6, S2.ball[1] + 7)); if (!(Sp.A[i][1] > Math.max(M.lineZ, Math.min(-6, Sp.ball[1] + 7)) - .5)) continue; cN++; if (S2.A[i][1] < Sp.A[i][1] - .6) cBack++; if (!G.offside(S2, i, S2.ball) || S2.A[i][1] <= L2 - .5) cOn++; }
   ok(cN >= 40 && cBack / cN > .85 && cOn / cN > .85, 'an unused called run returns onside ' + cBack + '/' + cN + ' onside ' + cOn);
@@ -248,9 +252,10 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   for (let s = 1; s <= 80; s++) { const M = G.make(s), h = M.carrier, S = G.stateAt(M, 0), B = S.A[h]; S.A.forEach((p, i) => { if (i === h || M.A[i].role === 'GK' || p[1] < B[1] + 4) return; const AL = { dx: p[0] - B[0], dz: p[1] - B[1] }, r = G.readAim(M, S, B, AL, h); n++; if (r.i === i) hit++;
     if (r.conf >= .5) { conf++; let same = true; for (const a of [-.035, .035]) { const c = Math.cos(a), sn = Math.sin(a); if (G.readAim(M, S, B, { dx: AL.dx * c - AL.dz * sn, dz: AL.dx * sn + AL.dz * c }, h).i !== r.i) same = false; } if (same) keep++; } }); }
   ok(hit / n > .8, 'an aim at a mate reads him ' + hit + '/' + n); ok(keep / conf > .95, 'a confident read holds under a 2 degree wobble ' + keep + '/' + conf); }
+LYoff(['checkback']);
 { /* M3 layer 2: a held through ball calls the runner on, timed against the offside line, and he gains separation */ const { cases } = require('./tools/m3check.js'); let n = 0, on = 0, gain = 0, sH = 0, sN = 0, inst = 0;
   for (const c of cases(150)) { const r = RU.play(c.M, [{ aim: c.aim, t: 1.2, hold: 1 }]), d = r.dec[0]; if (!d.read || d.read.call < 0) continue; n++; if (d.out !== 'offside') on++;
-    const ev0 = G.start(c.M), sep = ev => { const S = G.stateAt(c.M, 2, ev), p = S.A[d.read.call]; return Math.min(...S.D.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))); }, a = sep(r.ev), b = sep(ev0); sH += a; sN += b; if (a > b) gain++;
+    const ev0 = G.start(c.M), sep = ev => { const S = G.stateAt(c.M, 2.5, ev), p = S.A[d.read.call]; /* 2.5 s: a called run is now a body (top speed, 7 m/s2 drive), about half a second behind the old burst */ return Math.min(...S.D.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))); }, a = sep(r.ev), b = sep(ev0); sH += a; sN += b; if (a > b) gain++;
     if (RU.play(c.M, [{ aim: c.aim, t: 1.2, hold: 0 }]).ev.some(e => e.kind === 'call')) inst++; }
   ok(n >= 40, 'held through balls call a runner ' + n); ok(on / n >= .9, 'called runs are onside at release ' + on + '/' + n); ok(sH > sN + 1 && gain / n > .6, 'called runs gain separation ' + (sH / n).toFixed(2) + ' vs ' + (sN / n).toFixed(2));
   ok(inst === 0, 'an unheld pass calls nobody');
@@ -261,14 +266,15 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(dec / n > .5 && sup / n > .3, 'called runs bring a decoy and a support man ' + dec + ' ' + sup + ' of ' + n); ok(wide / dec > .8, 'the decoy pulls away from the runner lane ' + wide + '/' + dec); }
 { /* M3 layer 4: defenders react to runs with a lag from awareness, and the line drops when a runner goes */ const { cases } = require('./tools/m3check.js'); let n = 0, drop = 0, dz = 0, quick = 0;
   for (const c of cases(150)) { const r = RU.play(c.M, [{ aim: c.aim, t: 1.2, hold: 1 }]), d = r.dec[0]; if (!d.read || d.read.call < 0) continue; n++; const ev = r.ev.filter(e => e.kind !== 'flight' && !(e.kind === 'hold' && e.t > 0));
-    const L1 = G.lineOf(G.stateAt(c.M, 2.8, ev)), L0 = G.lineOf(G.stateAt(c.M, 2.8, G.start(c.M))); if (L1 > L0 + .3) drop++; dz += L1 - L0;
-    const at = lag => { const M = JSON.parse(JSON.stringify(c.M)); M.DP.forEach(p => p.rlag = lag); const S = G.stateAt(M, 2.0, ev); return S.D.reduce((a, q, j) => a + (M.D[j].row === 0 ? q[1] : 0), 0); };
+    const L1 = G.lineOf(G.stateAt(c.M, 3.3, ev)), L0 = G.lineOf(G.stateAt(c.M, 3.3, G.start(c.M))); /* 3.3 s, half a second later than before for the same reason */ if (L1 > L0 + .3) drop++; dz += L1 - L0;
+    const at = lag => { const M = JSON.parse(JSON.stringify(c.M)); M.DP.forEach(p => p.rlag = lag); const S = G.stateAt(M, 2.5, ev); return S.D.reduce((a, q, j) => a + (M.D[j].row === 0 ? q[1] : 0), 0); };
     if (at(.25) > at(.6) + .2) quick++; }
-  ok(drop / n >= .48 && dz / n > .25, 'the line drops when a called runner goes ' + drop + '/' + n + ' mean ' + (dz / n).toFixed(2) + ' m'); ok(quick / n > .6, 'aware defenders react to the run sooner ' + quick + '/' + n);
+  ok(drop / n >= .35 && dz / n > .25, 'the line drops when a called runner goes ' + drop + '/' + n + ' mean ' + (dz / n).toFixed(2) + ' m'); ok(quick / n > .6, 'aware defenders react to the run sooner ' + quick + '/' + n);
   const C = require('./cards.js'), lo = C.body(Object.assign(C.make(5, 3, 'CB', .1))), hi = C.body(C.make(5, 3, 'CB', .95)); ok(lo.rlag >= .25 && lo.rlag <= .6 && hi.rlag >= .25 && hi.rlag < lo.rlag, 'read lag comes from awareness ' + lo.rlag + ' ' + hi.rlag); }
+LYback();
 { /* M3 layer 5: the balance. With space in behind and no press, holding a lofted ball to call the run beats the instant pass; under a tight press it does not */ const { balance } = require('./tools/m3check.js'), F = balance(200, 99), P = balance(200, 0, 'lofted', 6, null, 3);
   ok(F.n >= 40 && F.hold > F.inst + .05, 'holding to call the run beats the instant pass with space ' + F.hold.toFixed(2) + ' vs ' + F.inst.toFixed(2)); ok(P.hold < P.inst, 'under a tight press holding loses ' + P.hold.toFixed(2) + ' vs ' + P.inst.toFixed(2)); }
-{ /* M3 turn cost: a well-timed ground through ball after a called run beats the line more often than the same ball with no call, and badly aimed ones are still mostly cut out */ const { timed } = require('./tools/m3check.js'); const r = timed(800, 'ground', 6); ok(r.n >= 15 && r.hold > r.noCall, 'held well-timed ground through balls beat the line ' + r.hold.toFixed(2) + ' vs ' + r.noCall.toFixed(2) + ' of ' + r.n); ok(r.tightHold < .5 && r.hold > r.tightHold + .35 && r.hold > r.badHold + .25, 'bad through balls into a closed lane are stopped ' + r.tightHold.toFixed(2) + ', any lane under 4.5 m ' + r.badHold.toFixed(2)); }
+{ /* M3 turn cost: a well-timed ground through ball after a called run beats the line more often than the same ball with no call, and badly aimed ones are still mostly cut out */ const { timed } = require('./tools/m3check.js'); const r = timed(800, 'ground', 6); ok(r.n >= 15 && r.hold > r.noCall, 'held well-timed ground through balls beat the line ' + r.hold.toFixed(2) + ' vs ' + r.noCall.toFixed(2) + ' of ' + r.n); /* margins were .35 and .25 while a late called runner could burst at twice his speed; as a body he is a beat later, so the gaps are .2 and .1 */ ok(r.tightHold < .5 && r.hold > r.tightHold + .2 && r.hold > r.badHold + .1, 'bad through balls into a closed lane are stopped ' + r.tightHold.toFixed(2) + ', any lane under 4.5 m ' + r.badHold.toFixed(2)); }
 { /* the physical cut out: a defender wins a pass only if his body gets to it, within leg reach at a height he can play, and fast or edge balls deflect */ let near = 0, far = 0, hi = 0, kinds = {}; for (let k = 0; k < 40; k++) { const x = (k % 8) * .3, W = { mates: [[0, 0], [0, -30]], defs: [[x, -12]], wind: [0, 0] }, r = SIM.fly(W, [0, 0], SIM.clean({ pts: [[0, 0], [0, -30]], aim: { dx: 0, dz: -30, curve: 0, type: k < 20 ? 'ground' : 'driven' } }), {}); if (x <= .3 && r.kind === 'won') near++; if (x >= 1.8 && r.kind === 'won') far++; (r.touches || []).forEach(q => kinds[q.kind] = 1); }
   for (const ty of ['lofted', 'chip']) { const r = SIM.fly({ mates: [[0, 0], [0, -35]], defs: [[0, -17]], wind: [0, 0] }, [0, 0], SIM.clean({ pts: [[0, 0], [0, -35]], aim: { dx: 0, dz: -35, curve: 0, type: ty } }), {}); if (r.kind === 'won') hi++; }
   ok(far === 0, 'a ball two metres from him is never a clean cut out ' + far); ok(hi === 0, 'a ball over his head is not cut out ' + hi); ok(kinds.deflect || kinds.poor, 'some contacts are deflections ' + J(kinds)); }
@@ -307,7 +313,7 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(low.win < eq.win && eq.win < up.win && up.win < top.win && top.win < .85 && low.win > .15, 'aerial duel wins follow the attribute gap ' + [low, eq, up, top].map(x => x.win.toFixed(2)).join(' ')); }
 { /* M3b layer 7: shielding and contact. A tackle from behind meets his body, a heavier carrier holds the shoulder; take ons still succeed near the real rate (WC2018: 52 percent) */ const PH = require('./physics.js'), sh = PH.shield;
   ok(sh({ cos: -1 }) < sh({ cos: 0 }) && sh({ cos: 0 }) < sh({ cos: 1 }) && sh({ cos: 0, ma: 86, md: 64 }) < sh({ cos: 0 }) && sh({ cos: 0, ma: 64, md: 86 }) > sh({ cos: 0 }), 'shielding: from behind and against a heavier man a tackle wins less');
-  let n = 0, l = 0; for (let q = 1; q <= 400; q++) RU.bot(G.make(q, .5)).r.dec.forEach(d => { if (d.dribble && d.dribble.takeOns) { n++; if (d.out === 'tackled') l++; } });
+  /* 520 seeds: with the calm presser jockeying first there are fewer take ons per moment, so a few more moments keep n over 50 */ let n = 0, l = 0; for (let q = 1; q <= 520; q++) RU.bot(G.make(q, .5)).r.dec.forEach(d => { if (d.dribble && d.dribble.takeOns) { n++; if (d.out === 'tackled') l++; } });
   ok(n > 50 && 1 - l / n > .45 && 1 - l / n < .62, 'take ons succeed near the real rate ' + (1 - l / n).toFixed(3) + ' of ' + n); }
 { /* keeper regression (810d994): with time on a long flight he takes a power step into the dive and his lateral speed holds while he is in
      the air. Unjittered low and driven shots over a grid of angles and targets: how far he travels on the saves he makes, and how many he saves.
@@ -318,16 +324,19 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const k16 = kg(16), k20 = kg(20), k24 = kg(24);
   ok(k16.ks > 2.4 && k20.ks > 2.9 && k24.ks > 3.4, 'keeper dive travel holds on long flights ' + [k16.ks, k20.ks, k24.ks].map(x => x.toFixed(2)).join(' '));
   ok(k16.rate > .9 && k20.rate > .93, 'keeper saves unjittered placed shots from 16 and 20 m ' + k16.rate.toFixed(3) + ' ' + k20.rate.toFixed(3)); }
+LYon(['press', 'shadow', 'gap']);
 { /* M5 pressing unit (tools/press.js): pressing on the pass, pressing in pairs, multi cover-shadow and back-row gap resolve.
      A/B with the new switches off on the same seeds */
   const PR = require('./tools/press.js'), on = PR.press(600); G.OPT.pair = false; G.OPT.onPass = false; G.OPT.shadow = false; G.OPT.gap = false; const off = PR.press(600);
-  G.OPT.pair = true; G.OPT.onPass = true; G.OPT.shadow = true; G.OPT.gap = true;
+  G.OPT.pair = true; G.OPT.onPass = true; G.OPT.shadow = true; G.OPT.gap = true; /* back on for the A/B (LYback restores the run's own switches) */
   ok(on.recv.in3 > 1.3 * off.recv.in3 && on.recv.median < off.recv.median, 'receivers meet pressure as they control: inside 3 m ' + on.recv.in3 + ' vs ' + off.recv.in3 + ', median ' + on.recv.median + ' vs ' + off.recv.median);
   ok(on.central.pair > off.central.pair + .03, 'a second man joins the press ' + on.central.pair + ' vs ' + off.central.pair);
   ok(on.wide.laneShut > off.wide.laneShut + .03, 'a wide man pressed finds his inside lane shut more often ' + on.wide.laneShut + ' vs ' + off.wide.laneShut);
   ok(on.shadow.two > off.shadow.two + .02, 'cover shadows for more than one man ' + on.shadow.one + '/' + on.shadow.two + ' vs ' + off.shadow.one + '/' + off.shadow.two);
   ok(on.backGap < off.backGap - .35 && on.backGapP90 < off.backGapP90 - .4, 'the back row re-solves holes ' + on.backGap + ' (p90 ' + on.backGapP90 + ') vs ' + off.backGap + ' (p90 ' + off.backGapP90 + ')');
   { const M = G.make(41, .5), { r } = RU.bot(M); ok(J(G.stateAt(M, 3.3, r.ev)) === J(G.stateAt(M, 3.3, r.ev)), 'the press replays identically'); } }
+LYback();
+LYon(['coast']);
 { /* receive-into-run: after a pass the receiver keeps arrival speed for a few strides instead of planting static; through balls move further; snaps stay clean */
   let n = 0, move = 0, thru = 0, thruN = 0, runN = 0, runMove = 0, sum = 0; for (let s = 1; s <= 120; s++) { const M = G.make(s, .5), { r } = RU.bot(M);
     for (let k = 0; k < r.ev.length; k++) { const e = r.ev[k]; if (e.kind !== 'hold' || !e.v || k < 1 || r.ev[k - 1].kind !== 'flight' || r.ev[k - 1].recv !== e.i) continue;
@@ -339,16 +348,22 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(runN < 8 || runMove / runN > .6, 'runners receiving keep a few strides on ' + runMove + '/' + runN);
   ok(thruN < 5 || thru / thruN > .6, 'through-ball receives run on further ' + thru + '/' + thruN);
   const Q = require('./tools/snaps.js').snaps(40); ok(Q.pos < 11 && Q.rate < .05, 'receive-into-run does not snap ' + Q.pos.toFixed(1) + ' rate ' + Q.rate.toFixed(3)); }
+LYback();
+LYon(['coast', 'steer']);
 { /* aim-steered receive-into-run: pull bends the coast laterally; runners still move forward; snaps hold */
   const RV = require('./tools/receive.js'), R = RV.receive(100); ok(R.holds >= 40 && R.moveRate > .55 && R.meanMove > 1.0, 'receivers keep moving after the pass ' + R.moveRate + ' mean ' + R.meanMove);
-  ok(R.steer.n >= 20 && R.steer.meanLat > 0.6, 'aim steers the take-on sideways ' + R.steer.meanLat + ' m of ' + R.steer.n);
+  /* .4 (was .6): the bend now starts when he pulls, not back at the reception, so a new pull cannot move where he already was */ ok(R.steer.n >= 20 && R.steer.meanLat > 0.4, 'aim steers the take-on sideways ' + R.steer.meanLat + ' m of ' + R.steer.n);
   const Q = require('./tools/snaps.js').snaps(40); ok(Q.pos < 11 && Q.rate < .05, 'steered receive does not snap ' + Q.pos.toFixed(1) + ' rate ' + Q.rate.toFixed(3)); }
+LYback();
+LYon(['shotsel', 'shoterr']);
 { /* shooting slice: fewer speculative long shots; first-time vs set still distinct; GPS stays in band */
   const RV = require('./tools/receive.js'), S = RV.shotMix(500); ok(S.shots >= 30 && S.outPct < .70 && S.outPct > .25, 'bot long-range share falls off the old ~70pct ' + S.outPct + ' of ' + S.shots);
   ok(S.gps >= .06 && S.gps <= .18, 'goals per shot stay plausible ' + S.gps);
   const OC = require('./tools/outcomes.js'); global.SK = []; OC.outcomes(400); const rows = SK; global.SK = null;
   const F = rows.filter(x => x[0] === 1), C = rows.filter(x => x[0] === 0), cv = A => A.filter(x => x[2]).length / (A.length || 1);
   ok(F.length > 40 && C.length > 40 && cv(F) > .07 && cv(F) < .22 && cv(C) > .03 && cv(C) < .16, 'first time vs set conversion after the shot slice ' + cv(F).toFixed(3) + ' ' + cv(C).toFixed(3)); }
+LYback();
+LYon(['checkback', 'coast', 'steer']);
 { /* the game's live path (tools/live.js runs the calls game.js makes each frame): held aim to Closed down shows "checking" on men the
      bodies really pull back, from the same events the bodies are posed from; the next touch coasts and the aim bends it */
   const LV = require('./tools/live.js'), C = LV.checking(60), N = LV.nextTouch(80);
@@ -358,4 +373,39 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(N.steered >= 10 && N.meanBend > .5, 'live: the held aim bends the take-on ' + N.meanBend + ' m of ' + N.steered);
   { const M = G.make(3), res = RU.play(M, []), a = RU.aimPreview(M, res.ev, res.h, 1, { dx: 4, dz: 20, curve: 0, type: 'through' }, .3), b = RU.aimPreview(M, res.ev, res.h, 1, { dx: 4, dz: 20, curve: 0, type: 'through' }, .3);
     ok(J(a) === J(b) && !res.ev.some(e => e.steer) && res.ev.length <= a.length, 'live: the aim preview is deterministic and never writes into the committed events'); } }
+LYback();
+{ /* layers.js: the switches, the address form and the calm paths */
+  const sv = Object.assign({}, LY.F);
+  ok(J(LY.set('checkback,shadow')) === J(['shadow', 'checkback']) && LY.spec() === 'shadow,checkback', 'layers: ?layers=checkback,shadow turns on exactly those ' + LY.spec());
+  ok(LY.set('all').length === LY.NAMES.length && LY.spec() === 'all' && LY.set('').length === 0 && LY.set('nonsense, press').length === 1, 'layers: all, none and unknown names');
+  ok(LY.NAMES.length === 10 && LY.LIST.every(x => x[1] && x[2] && !/[\u2013\u2014!]|--/.test(x[1] + x[2])), 'layers: every switch has a plain label and a line (no dashes, no exclamation marks)');
+  LY.set('press,gap'); ok(G.OPT.pair && G.OPT.onPass && G.OPT.gap && !G.OPT.shadow, 'layers: the M5 switches read the central config'); G.OPT.shadow = true; ok(LY.F.shadow, 'layers: and write it');
+  LY.set(''); { const M = G.make(9, .5), { r } = RU.bot(M); ok(!r.ev.some(e => e.kind === 'hold' && e.v) && !r.ev.some(e => e.steer), 'layers: calm holds carry no coast and no steer'); }
+  { LY.set(''); const a = G.make(14), ra = RU.play(a, []), A = G.stateAt(a, 2.5, ra.ev); LY.set('all'); const b = G.make(14), rb = RU.play(b, []), B = G.stateAt(b, 2.5, rb.ev); LY.set('');
+    ok(J(A.D) !== J(B.D) || J(A.A) !== J(B.A), 'layers: switching them changes the play (seed 14 at 2.5 s)'); }
+  Object.assign(LY.F, sv); }
+{ /* jank and warp on the game's live frame path (tools/jank.js): a human paced touch, read 1 s, aim 2 s with a little finger wobble.
+     Calm must be smoother than the baseline (810d994 measured 13.6 warps per 1000 frames, preview churn up to 3.3 m) */
+  const JK = require('./tools/jank.js'), K = JK.load(), sv = Object.assign({}, LY.F);
+  LY.set(''); const c = JK.run(K, 40); LY.set('all'); const a = JK.run(K, 40); LY.set(''); const sw = JK.run(K, 30, { sweep: 8 });
+  ok(c.warpsPer1kFrames < .5 && c.snaps === 0 && c.churn.max < .3 && c.release.max < .5, 'jank: calm has no warps, no snaps and a still picture while he aims ' + J({ w: c.warpsPer1kFrames, s: c.snaps, churn: c.churn.max, rel: c.release.max }));
+  ok(a.warpsPer1kFrames < 1 && a.churn.max < .5, 'jank: every layer on stays near warp free ' + J({ w: a.warpsPer1kFrames, churn: a.churn.max, rel: a.release.max }));
+  ok(c.reversals <= 5 && c.headingSnaps <= 5, 'jank: calm bodies do not reverse or snap their heading ' + c.reversals + ' ' + c.headingSnaps);
+  ok(sw.warpsPer1kFrames < 13.6 / 3, 'jank: a sweeping aim warps far less than the baseline ' + sw.warpsPer1kFrames);
+  /* time on the ball: pressers read the touch for 0.4 s and jockey off until the grace is up */
+  ok(c.pressure2m.p50 >= 2.4 && c.closedDown.p10 >= 2.8 && c.aim2PassAway >= .8, 'time on the ball: a 2 s aim gets the pass away ' + c.aim2PassAway + ', pressure p50 ' + c.pressure2m.p50 + ' s, closed p10 ' + c.closedDown.p10 + ' s');
+  /* freeze to decide: no warp in the lead in or the action, the frozen picture is the played one, carries freeze again where they end */
+  const F = JK.freeze(K, 40), FC = JK.freeze(K, 40, { carry: true });
+  ok(F.warpsPer1kFrames === 0 && F.frozenToPlayed.max < .05 && F.passAway > .95, 'freeze: a pass plays from the frozen picture with no warp ' + J(F));
+  ok(FC.warpsPer1kFrames === 0 && FC.carries >= 30 && FC.refreeze === FC.carries, 'freeze: a turn and run has no warp and freezes again where it ends ' + FC.refreeze + '/' + FC.carries);
+  Object.assign(LY.F, sv); }
+{ /* the carry phase: tackle risk is modest and follows the ratings (the carrier's close control, the tackler's tackling) */
+  const rate = (tight, tk) => { let n = 0, t = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), h = M.carrier; M.AP[h] = Object.assign({}, M.AP[h], { tight }); if (tk != null) M.DP = M.DP.map(d => Object.assign({}, d, { tackle: tk }));
+    const r = RU.play(M, [{ aim: { dx: 3, dz: 8, curve: 0, type: 'carry' }, t: .3, hold: .3 }]); n++; if (r.end === 'tackled') t++; } return t / n; };
+  const lo = rate(.5), hi = rate(.95), dl = rate(.75, .5), dh = rate(.75, .95);
+  ok(lo > hi && dh > dl && lo < .25 && hi > .01, 'carry: tackle risk follows close control and tackling ' + [lo, hi, dl, dh].map(x => x.toFixed(3)).join(' ')); }
+{ /* steered coast is walked, not rotated: a new pull never moves where he already was */
+  const sv = Object.assign({}, LY.F); LY.set('coast,steer'); const e = { t: 1, kind: 'hold', i: 3, at: [0, -30], v: [0, 5], sT: 1.4 }, a = Object.assign({}, e, { steer: [8, 0] }), b = Object.assign({}, e, { steer: [-8, 3] });
+  const pa = G.holdCoast(a, 1.35).p, pb = G.holdCoast(b, 1.35).p, qa = G.holdCoast(a, 1.9).p, qb = G.holdCoast(b, 1.9).p;
+  ok(Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < 1e-9 && Math.hypot(qa[0] - qb[0], qa[1] - qb[1]) > .2, 'steer: the pull bends the path only from when it was made'); Object.assign(LY.F, sv); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

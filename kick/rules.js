@@ -5,7 +5,7 @@
 // The daily is three moments from the date, the same for everyone. Plain JS. Browser: window.KickRules.
 (function (root) {
   const N = typeof module !== 'undefined';
-  const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, { hyp, clamp, cm } = G;
+  const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, LY = (N ? require('./layers.js') : root.KickLayers).F, { hyp, clamp, cm } = G;
   const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4;
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
     offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
@@ -33,7 +33,14 @@
     rd.call = i; return rd; }
   /* the live aim preview the game rebuilds while he holds the aim: copies the committed events (holds cloned so the steer never leaks),
      bends his receive coast toward the pull and lets mates read the hold. game.js calls exactly this; tests run it headless */
-  function aimPreview(M, ev, h, T, A, aim0) { const pv = ev.map(e => (e.kind === 'hold' && e.v ? Object.assign({}, e) : e)); if (A) { G.steerHold(pv, h, [A.dx, A.dz]); calls(M, pv, h, T + .3, SIM.aimOf(A), T + .3 - aim0); } return pv; }
+  /* the live aim preview, shared by game.js and the headless tools: when it starts after the pull, how often it is rebuilt, and how.
+     From the first frame of the pull (so the call starts where he is, no jump back), every 0.1 s; layer preview rebuilds every 0.08 s */
+  const LIVE = { start: 0, get every() { return LY.preview ? .08 : .1; },
+    /* mem (one per pull): calm reads the aim with a 1.5 m hold so a trembling finger cannot flip which mate reads it (a flip read as a jump) */
+    build(M, ev, h, T, A, aim0, mem) { if (A && mem) { const k = mem.A; if (k && k.type === A.type && hyp(k.dx - A.dx, k.dz - A.dz) < 1.5) A = k; else mem.A = A; }
+      return aimPreview(M, ev, h, T, A, aim0); },
+  };
+  function aimPreview(M, ev, h, T, A, aim0) { const pv = ev.map(e => (e.kind === 'hold' && e.v ? Object.assign({}, e) : e)); if (A) { G.steerHold(pv, h, [A.dx, A.dz], aim0); calls(M, pv, h, T + .3, SIM.aimOf(A), T + .3 - aim0); } return pv; }
   const weight = (pace, high) => (high ? (pace <= 18 ? 1 : .5) : 1 - clamp((Math.abs(pace - 8) - 3) / 7, 0, 1));
   // play a moment from a log of lines; returns every decision and how the move ended ('open' when it waits for the next line)
   /* how the carry starts against his run: the turn (0 straight on, 1 a full about turn, scaled by his speed) and whether it goes to his weak side */
@@ -45,13 +52,13 @@
   function skelFor(M, ev, h, ts, B, L) { const P0 = G.stateAt(M, Math.max(0, ts - .1), ev).A[h], vx = (B[0] - P0[0]) / .1, vz = (B[1] - P0[1]) / .1, vl = hyp(vx, vz) || 1, ux = vl > .5 ? vx / vl : 0, uz = vl > .5 ? vz / vl : 1, off = (PH.hash((Math.round(B[0] * 100) * 73856093 ^ Math.round(B[1] * 100) * 19349663 ^ h * 83492791) >>> 0) - .5) * .7 /* where the ball sits against his body as he sets to strike */, Ag = PH.agent(B[0] - ux * .35 + uz * off, B[1] - uz * .35 - ux * off, null, { v: [vx, vz] }), pt = L.pts[L.pts.length - 1]; const sk = PH.skel(Ag, B, (M.AP && M.AP[h] && M.AP[h].foot) || 'R', [pt[0] - B[0], pt[1] - B[1]]); /* first time (M3b layer 4): struck within .3 s of the ball arriving, off the flight that brought it; the approach angle is between where it came from and where it goes */
     let ho = null; for (const e of ev) if (e.kind === 'hold' && e.i === h && e.t <= ts + 1e-6) ho = e;
     /* first time: within .3 s of arrival, or still coasting hard onto a just-arrived ball; a planted man after the take-on is set */
-    const coastSp = ho && ho.v ? hyp(ho.v[0], ho.v[1]) * Math.max(0, 1 - (ts - ho.t) / 1.1) : 0;
+    const coastSp = LY.shoterr && ho && ho.v ? hyp(ho.v[0], ho.v[1]) * Math.max(0, 1 - (ts - ho.t) / 1.1) : 0;
     let fi = null; if (ho && !OPT.noFirst && (ts - ho.t < .3 || (coastSp > 3.0 && ts - ho.t < .55))) for (const e of ev) if (e.kind === 'flight' && e.recv === h && Math.abs(e.t1 - ho.t) < .05) fi = e;
     const ft = fi ? (() => { const ix = fi.to[0] - fi.from[0], iz = fi.to[1] - fi.from[1], il = hyp(ix, iz) || 1, ax = pt[0] - B[0], az = pt[1] - B[1], al = hyp(ax, az) || 1; return { ang: cm(Math.acos(Math.max(-1, Math.min(1, -(ix * ax + iz * az) / (il * al))))), vin: cm(Math.max(il / Math.max(.2, fi.t1 - fi.t), coastSp)), hd: fi.hs === 'head' || OPT.head, run: coastSp > 2.4 }; })() : null;
     /* balance: a set man strikes clean; pace, lean, a closed body vs the aim, a man on him and an unset ball all take it away */
     const Sd = G.stateAt(M, ts, ev).D; let dn = 9; for (const d of Sd) dn = Math.min(dn, hyp(d[0] - B[0], d[1] - B[1]));
     const aimL = hyp(pt[0] - B[0], pt[1] - B[1]) || 1, face = vl > .5 ? (ux * (pt[0] - B[0]) + uz * (pt[1] - B[1])) / aimL : 1, closed = Math.max(0, .35 - face);
-    const bal = OPT.bal != null && pt[1] > -.5 ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - .2 * closed - (dn < 1.3 ? .22 * (1.3 - dn) / 1.3 : 0) - (ft ? .1 : 0))));
+    const bal = OPT.bal != null && pt[1] > -.5 ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - (LY.shoterr ? .2 * closed : 0) - (LY.shoterr ? (dn < 1.3 ? .22 * (1.3 - dn) / 1.3 : 0) : (dn < 1.2 ? .2 * (1.2 - dn) / 1.2 : 0)) - (ft ? .1 : 0))));
     return { h, hips: cm(sk.hips), kick: sk.kick, strong: sk.strong, head: cm(sk.head), lean: cm(sk.torso.fwd), lat: cm(sk.ball ? sk.ball.lat : 0), bal, ft }; }
   function play(M, lines, o = {}) {
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
@@ -61,8 +68,10 @@
       if (cl != null) { Object.assign(D, { w: cm(cl - T), chosen: null, dec: 0, exe: 0, out: 'closed' }); dec.push(D); end = 'closed'; break; }
       const ts = T + w; if (ts > M.limit) { Object.assign(D, { chosen: null, dec: 0, exe: 0, out: 'time' }); dec.push(D); end = 'time'; break; }
       /* aim-steered receive: bend the coast toward the pull so he opens / takes steps before the strike (especially after a through ball) */
-      if (AL) G.steerHold(ev, h, [AL.dx, AL.dz]);
-      const rd = calls(M, ev, h, ts, AL, clamp(+line.hold || 0, 0, w)); if (rd) D.read = { i: rd.i, conf: rd.conf, call: rd.call != null ? rd.call : -1, decoy: rd.decoy != null ? rd.decoy : -1, support: rd.support != null ? rd.support : -1 }; const E = G.options(M, ts, ev, h), B = E.B, bestNow = E.best ? E.best.value : 0, den = Math.max(bestNow, best0 * .85, 1e-6);
+      /* line.read: the aim his mates were shown while he held it (within 1.5 m of the real aim), so the run he saw is the run he gets */
+      const RA = AL && line.read && line.aim && hyp((+line.read.dx || 0) - (+line.aim.dx || 0), (+line.read.dz || 0) - (+line.aim.dz || 0)) < 1.5 ? SIM.aimOf(Object.assign({}, line.aim, { dx: +line.read.dx, dz: +line.read.dz })) : AL;
+      if (RA) G.steerHold(ev, h, [RA.dx, RA.dz], ts - clamp(+line.hold || 0, 0, w));
+      const rd = calls(M, ev, h, ts, RA, clamp(+line.hold || 0, 0, w)); if (rd) D.read = { i: rd.i, conf: rd.conf, call: rd.call != null ? rd.call : -1, decoy: rd.decoy != null ? rd.decoy : -1, support: rd.support != null ? rd.support : -1 }; const E = G.options(M, ts, ev, h), B = E.B, bestNow = E.best ? E.best.value : 0, den = Math.max(bestNow, best0 * .85, 1e-6);
       D.from = B.map(cm); D.opts = trim(E); D.best = E.best ? E.best.id : null;
       let L; if (AL) L = SIM.clean({ pts: [[cm(B[0]), cm(B[1])], [cm(B[0] + AL.dx), cm(B[1] + AL.dz)]], ms: 600, aim: AL });
       else { const dx = B[0] - line.pts[0][0], dz = B[1] - line.pts[0][1]; L = SIM.clean({ pts: line.pts.map(p => [p[0] + dx, p[1] + dz]), ms: line.ms }); L.pts[0] = [cm(B[0]), cm(B[1])]; }
@@ -72,7 +81,7 @@
         const PH = G.PH, S0 = G.stateAt(M, ts, ev), bentC = AL && AL.type === 'carry' && AL.curve ? [cm((Ep[0] - B[0]) / 2 + (Ep[1] - B[1]) * AL.curve * .35), cm((Ep[1] - B[1]) / 2 - (Ep[0] - B[0]) * AL.curve * .35)] : null; /* a bent pull steers the carry round a curve */ let dn = 9; for (const d of S0.D) dn = Math.min(dn, hyp(d[0] - B[0], d[1] - B[1]));
         const dr = PH.dribblePlan(B, Ep, (M.AP && M.AP[h]) || PH.AVG, dn < 4 ? (4 - dn) / 4 : 0, !!M.wet, Object.assign(bentC ? { ctrl: bentC, bend: Math.abs(AL.curve) } : {}, carryHow(M, ev, h, ts, B, bentC ? [B[0] + bentC[0], B[1] + bentC[1]] : Ep))), dur = cm(Math.max(.3, dr.T)), to = [cm(Ep[0]), cm(Ep[1])], cev = { t: ts, t1: ts + dur, kind: 'carry', i: h, from: B.map(cm), to, dr }; ev.push(cev);
         /* a defender who gets to him makes one tackle: he wins it on a roll from his tackling, the carrier's close control and how heavy the touch is (take ons succeed about half the time); a man beaten is out of it for the rest of the carry */
-        let lost = false, tko = 0; const beat = new Set(), tight = ((M.AP && M.AP[h] && M.AP[h].tight) || 1); for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; St.D.forEach((d, j) => { if (lost || beat.has(j)) return; const tk = (M.DP && M.DP[j] && M.DP[j].tackle) || .75; if (hyp(d[0] - b[0], d[1] - b[1]) < tk + .15) { const rx = d[0] - b[0], rz = d[1] - b[1], cx = to[0] - B[0], cz = to[1] - B[1], sf = PH.shield({ cos: (rx * cx + rz * cz) / ((hyp(rx, rz) * hyp(cx, cz)) || 1), ma: (M.AP && M.AP[h] && M.AP[h].mass) || 75, md: (M.DP && M.DP[j] && M.DP[j].mass) || 75 }), p = clamp((.4 + (tk - .9) * .8 + dr.q * .3 + (tight - 1) * .4) * sf, .12, .85), u = hash(M.seed + ':' + j + ':' + cm(ts) + ':' + Math.round(s * 10)) / 4294967296; tko++; if (u < p) lost = true; else beat.add(j); } }); }
+        let lost = false, tko = 0; const beat = new Set(), tight = ((M.AP && M.AP[h] && M.AP[h].tight) || 1); for (let s = 0; s <= dur + 1e-9 && !lost; s += .1) { const St = G.stateAt(M, ts + s, ev), b = St.A[h]; St.D.forEach((d, j) => { if (lost || beat.has(j)) return; const tk = (M.DP && M.DP[j] && M.DP[j].tackle) || .75; if (hyp(d[0] - b[0], d[1] - b[1]) < tk + .15) { const rx = d[0] - b[0], rz = d[1] - b[1], cx = to[0] - B[0], cz = to[1] - B[1], sf = PH.shield({ cos: (rx * cx + rz * cz) / ((hyp(rx, rz) * hyp(cx, cz)) || 1), ma: (M.AP && M.AP[h] && M.AP[h].mass) || 75, md: (M.DP && M.DP[j] && M.DP[j].mass) || 75 }), p = clamp((.4 + (tk - .9) * .8 + dr.q * .3 + (.944 - tight) * .4) * sf, .12, .85) /* better close control, fewer tackles won (the sign was the wrong way round; centred so the average man loses as often as before) */, u = hash(M.seed + ':' + j + ':' + cm(ts) + ':' + Math.round(s * 10)) / 4294967296; tko++; if (u < p) lost = true; else beat.add(j); } }); }
         for (let k = 0; k < dr.touches.length && !lost; k++) { const t0 = dr.touches[k], t1 = k + 1 < dr.touches.length ? dr.touches[k + 1] : dr.T, St = G.stateAt(M, ts + t0, ev), q = G.ballAt(M, ev, ts + (t0 + t1) / 2);
           St.D.forEach((d, j) => { if (!lost && !beat.has(j) && PH.reachTime((M.DP && M.DP[j]) || PH.AVG, d, St.Dv[j], q, .7, M.wet ? PH.SURF.wet : PH.SURF.dry) < (t1 - t0) / 2 && hyp(d[0] - q[0], d[1] - q[1]) < hyp(St.A[h][0] - q[0], St.A[h][1] - q[1])) lost = true; }); }
         D.dribble = { touches: dr.touches.length, ahead: dr.ahead, heavy: dr.heavy, takeOns: tko };
@@ -88,13 +97,13 @@
             if (G.offside(E.S, r.to, B)) { out = 'offside'; end = 'offside'; }
             else { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.at, recv: r.to, rt: RT, hs: r.surf });
               /* receive-into-run: seed the hold with arrival velocity so he keeps a few strides instead of planting static for the next aim */
-              let vx = 0, vz = 0; if (RT.length >= 2) { const a = RT[RT.length - 2], b2 = RT[RT.length - 1]; vx = (b2[0] - a[0]) / .05; vz = (b2[1] - a[1]) / .05; }
+              let vx = 0, vz = 0; if (LY.coast && RT.length >= 2) { const a = RT[RT.length - 2], b2 = RT[RT.length - 1]; vx = (b2[0] - a[0]) / .05; vz = (b2[1] - a[1]) / .05; }
               { /* blend the track with the mate's run speed; a runner always keeps enough pace for a few strides into the next phase */
                 const sp = hyp(vx, vz), run = r.run || 0, gl = hyp(r.at[0], r.at[1]) || 1;
                 let ux = sp > .4 ? vx / sp : -r.at[0] / gl, uz = sp > .4 ? vz / sp : -r.at[1] / gl;
-                const floor = run > 1.6 ? Math.min(6.8, Math.max(3.1, run * .72)) : sp;
+                const floor = LY.coast && run > 1.6 ? Math.min(6.8, Math.max(3.1, run * .72)) : sp;
                 const spd = Math.max(sp, floor); vx = ux * spd; vz = uz * spd; }
-              ev.push({ t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at, v: [cm(vx), cm(vz)], touch: cm(r.touch || 0), face: r.face, run: cm(r.run || 0) });
+              ev.push(LY.coast ? { t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at, v: [cm(vx), cm(vz)], touch: cm(r.touch || 0), face: r.face, run: cm(r.run || 0) } : { t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at });
               /* facing away from goal he must turn or lay it off first: a quarter second more for the press */ T = cm(ts + r.t + (r.away ? .25 : 0)); D.away = !!r.away; h = r.to; } }
           else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10;
             /* a ball nobody took: it goes dead (a throw or a goal kick to them), or it sits loose and the first man there has it */
@@ -136,6 +145,7 @@
   // the bot: plays the best option at once, each decision (tests and the screenshot run)
   // the bot is a patient side: it will not snatch at a shot under 15 in 100 while a safe ball (70 in 100 or better) keeps the move alive
   function patient(E) { const b = E.best; if (!b) return b;
+    if (!LY.shotsel) { if (b.kind !== 'shot' || b.p >= .15) return b; let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .7 && !q.offside && (!alt || q.value > alt.value)) alt = q; return alt || b; }
     if (b.kind === 'shot') { const d = hyp(E.B[0], E.B[1]);
       /* selection-only distance preference (do not change option value: make/real depends on it) */
       const distNeed = d > 24 ? .22 : d > 20 ? .16 : d > 17 ? .13 : .11;
@@ -165,6 +175,6 @@
     if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
   function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
-  const API = { calls, aimPreview, carryHow, aimFor, found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
+  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
