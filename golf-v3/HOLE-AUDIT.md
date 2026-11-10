@@ -177,3 +177,37 @@ Change (holes.js `my9`): the crag tee, the 67 m drop, the gorge carry and the wa
 | Solver, 16 full plays | 5.13 (3/16 birdies) | 4.63 (8/16 birdies), band 4.4 to 6.2 |
 
 The other curves did not move (SW1 to SW5 and SW8 the same; SW7 0.27 before and after: the Daily does not draw Arvenwald). Tests: quick 842/0, fuzz quick 540/540 and full 5400/5400, surface (my9 and its four pins) 51/0, tee framing 4/0.
+
+## v7: bunkers shaped like golf bunkers (2026-11-10)
+
+Nelson's playtest: "some courses have bunkers that look like vertical craters, rather than natural sand bunkers". Mostly the Saltmarsh pots.
+
+### What was wrong
+Every bunker was one carve in its own scale: sand 0.6 m and pots 1.3 m deep over the outer 30 % and 10 % of the radius, with a thin ring lip, drawn on the 1.75 m terrain mesh and held by the sim on its 1 m grid. Walls ran 46 to 81 degrees (65 of 111 bunkers and pots over 60 degrees; every pot about 80), and a pot was a round crater with a wall all round.
+
+### The new shapes (holes.js `bunkerAt`, one model for the ground, the labels and the drawing)
+Built in metres from the outline, the side toward the green told apart:
+- **Sand bunker:** a flat sand floor 0.45 m down; the face eases in over 2.2 m on the entry side and climbs over 1.4 m on the green side (a flashed sand face); a grass lip 0.3 m high just outside on the green side; on the entry side a shallow grass dish (12 cm over 2.4 m) that slopes down to the sand.
+- **Links pot (Saltmarsh):** a sloped grass approach on the fairway side (35 cm down over 3.4 m), a flat sand floor 0.6 m down, and a steep revetted face only toward the green under a 35 cm lip: about 0.95 m from the lip to the floor. No wall all round.
+- **Pot on the other courses:** the same shape, gentler (a 15 cm approach, 0.55 m of sand, a 28 cm lip).
+- The lip and the dish never touch the green or fringe. The outlines stay the organic shapes (v3q).
+- **Sim grid:** every bunker now has the 0.25 m height grid the green has (on the same lattice), so a ball meets the shaped face. **Drawing:** each bunker gets a 0.25 m patch on those nodes (one merged mesh per hole), and a bunker beside the green joins the green's patch.
+
+| Steepest bunker shape (the sand carve and lip alone) | Before | After |
+|---|---|---|
+| Longwater pots / bunkers | about 80 / 46-66 degrees | 43 / 39 degrees (median), 48 at most |
+| Saltmarsh pots | about 80 degrees, all round | 44 degrees (median), toward the green only |
+| Heron Pines bunkers | 46-50 degrees | 37 degrees (median), 48 at most |
+| Arvenwald bunkers / pots | 80 degrees (pots) | 38 / 40 degrees (median) |
+
+The labels still match the hollows: `H.carveAt` is the same model, and 'labels match the hollow' (test.js, every layout) passes. The grass approach and the lip are grass, never sand.
+
+Frames, before and after, of the worst bunkers on each course: the session notes folder `swing-bunkers/` (`sheet-saltmarsh.png`, `sheet-other.png`, `sheet-bunkers.png`).
+
+### Tests
+- `node golf-v3/test.js` (full): 950/0. Every hole stays in its solver band (16 plays): lakeside 3.00, gap 3.06, dunes 3.06, dogleg 4.06, narrows 4.00, ridge 4.50, longwater 5.19, creek 4.81, home 5.13, sm1 4.31, sm2 3.31, sm3 4.56, sm4 4.56, sm5 3.00, sm6 5.13, sm7 3.81, sm8 4.88, sm9 4.94, hp1 4.00, hp2 3.06, hp3 4.19, hp4 4.75, hp5 2.81, hp6 4.75, hp7 4.13, hp8 3.94, hp9 4.94, my1 4.00, my2 3.38, my3 5.13, my4 4.13, my5 2.81, my6 5.00, my7 3.81, my8 3.06, my9 4.50.
+- Fuzz full: 5400/5400. Surface (all holes, with a new check 2b: the drawn bunkers follow H.h within 5 cm): 352/0 on the final code. Replay: 53/1, the one failure ("an unknown level is caught by the registry check") fails on release-6 too.
+- Difficulty (`run.js --games swing`, k 2, before = release-6 6dca6e2): SW1 0.94 -> 0.94, SW2 0.09 -> 0.08, SW3 1.33 -> 1.33, SW4 2.38 -> 2.29, SW5 1.46 -> 1.29, SW6 0.25 -> 0.25, SW7 0.27 -> 0.16 (off target before and after; the pass line with slack is 0.15), SW8 0.26 -> 0.29.
+- Phone draw calls +0 or +1 a hole (the bunker mesh); triangles +5 to 21 % (creek 366k -> 443k). The perf check could not be judged on this machine (release-6 itself broke 5 budgets in the same run).
+
+This changes the ground under every bunker, so it changes the sim and ranked replays: ship it at a 00:00 UTC day change.

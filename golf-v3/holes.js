@@ -157,6 +157,32 @@
       if (walls) z += wallAt(x, y);
       if (S.mounds !== 0) z += (S.mounds || .9) * ss(8, 22, d) * ((vn2(x / 19, y / 19, S.sd_ + 71) - .5) * 1.4 + (vn2(x / 8, y / 8, S.sd_ + 72) - .5) * .5);   // v3q: gentle mounding in the rough, none on the playing lines
       return z; };
+    // ---------- v7 bunkers (2026-11-10): shaped like golf bunkers, not craters ----------
+    // Before v7 every bunker was the same carve in the shape's own scale: sand 0.6 m and pots 1.3 m deep, over the outer 30 % and 10 % of the
+    // radius, with a thin ring lip: walls of 50 to 80 degrees, so pots read as vertical craters (Nelson's playtest). Now each bunker is built in
+    // metres from its outline (t = metres inside the line, along the ray from its centre), with the side toward the green told apart:
+    //  - sand bunker: a flat sand floor 0.45 m down; the face eases in over 2.2 m on the entry side and climbs over 1.4 m on the green side
+    //    (a flashed sand face), at most 35 degrees; a raised grass lip 0.3 m high just outside on the green side; on the entry side a shallow
+    //    grass dish (12 cm) that slopes down to the sand
+    //  - pot on the links (Saltmarsh), the shape of a real links pot: a sloped grass approach on the fairway side (35 cm down over 3.4 m), a flat
+    //    sand floor, and a steep revetted face only toward the green, under a 35 cm lip: about 0.95 m from the lip to the floor. No wall all round
+    //  - pot on the other courses: the same shape, gentler (a 15 cm approach, 0.55 m of sand, a 28 cm lip toward the green)
+    // No face is vertical: the steepest, a links pot's face toward the green, is about 55 degrees. The lip and the dish never touch the green or fringe (their surface stays the green's own). H.carveAt
+    // reports the sand carve and the lip; the 'labels match the hollow' rule (v5e) uses it, so a ball on a sand face is in the bunker
+    const BK = S.layers.map((L, k) => { if (L.s !== 'pot' && L.s !== 'bunker') return null; const P2 = L.pts || [[L.x, L.y]], cx = P2.reduce((a, q) => a + q[0], 0) / P2.length, cy = P2.reduce((a, q) => a + q[1], 0) / P2.length;
+      const links = S.course === 'saltmarsh', pot = L.s === 'pot', rmin = L.pts ? L.w / 2 : Math.min(L.rx, L.ry), gl = Math.hypot(g.x - cx, g.y - cy) || 1;
+      const P = pot ? (links ? { D: .6, Wg: .95, We: 1.6, lip: .35, ring: 0, dish: .35, dw: 3.4 } : { D: .55, Wg: 1, We: 1.5, lip: .28, ring: 0, dish: .15, dw: 2.6 }) : { D: .45, Wg: 1.4, We: 2.2, lip: .3, ring: 0, dish: .12, dw: 2.4 };
+      const Wg = Math.min(P.Wg, .45 * rmin), We = Math.min(P.We, .6 * rmin), cap = pot ? (links ? .7 : .6) : .45, D = Math.min(P.D, cap * Math.min(Wg, We));   // the steepest sand face: 1.5 D / W
+      const pad = L.pts ? (L.w || 0) + 4 : Math.max(L.rx, L.ry) * 1.6 + 4;
+      return { L, k, cx, cy, ux: (g.x - cx) / gl, uy: (g.y - cy) / gl, D, Wg, We, P, x0: Math.min(...P2.map(q => q[0])) - pad, x1: Math.max(...P2.map(q => q[0])) + pad, y0: Math.min(...P2.map(q => q[1])) - pad, y1: Math.max(...P2.map(q => q[1])) + pad }; }).filter(Boolean);
+    const bunkerAt = (x, y) => { let d = 0, s = null, lip = 0, ls = null, dish = 0; if (!BK.length) return { d, s, lip, ls, dish };
+      for (const b of BK) { if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue; const L = b.L, e = insO(S, L, b.k, x, y), dx = x - b.cx, dy = y - b.cy, r = Math.sqrt(dx * dx + dy * dy);
+        const R = L.pts ? L.w / 2 + 1 : (e > .05 ? r / e : Math.min(L.rx, L.ry)), t = (1 - e) * R, gs = r > 1e-6 ? ss(-.2, .7, (dx * b.ux + dy * b.uy) / r) : .5, P = b.P;
+        const W = b.We + (b.Wg - b.We) * gs, q = t > 0 ? b.D * ss(0, W, t) : 0;
+        const l = P.ring ? P.lip * (P.ring + (1 - P.ring) * gs) * bump(t + .9, .9) : P.lip * gs * bump(t + 1.5, 1.5) /* the lip stands just outside the line */, di = P.dish * (1 - gs) * ss(-P.dw, 0, t);
+        if (q > d) { d = q; s = L.s; } if (l > lip) { lip = l; ls = L.s; } if (di > dish) dish = di; }
+      if (lip || dish) { const k = ss(g.fringe || 1.16, (g.fringe || 1.16) + .35, gE(x, y)); lip *= k; dish *= k; } // never on the green or fringe
+      return { d, s, lip, ls, dish }; };
     function hExact(x, y) {
       let z = base(x, y);
       const eg = gE(x, y), gz = base(g.x, g.y) + (g.up || 0);
@@ -165,8 +191,8 @@
       z = z + (gzh - z) * (1 - ss(1.05, 1.8, eg));
       const tz = base(S.tee[0], S.tee[1]) + .5, tx = Math.abs(x - S.tee[0]) - 6, ty = Math.abs(y - S.tee[1]) - 9;
       z += (tz - z) * (1 - ss(0, 5, Math.max(tx, ty)));
-      S.layers.forEach((L, k) => { if (L.s === 'bunker' || L.s === 'pot') { const e = insO(S, L, k, x, y), deep = L.s === 'pot' ? 1.3 : .6, edge = L.s === 'pot' ? .9 : .7;
-          z -= deep * (1 - ss(edge, 1.02, e)); z += (L.s === 'pot' ? .45 : .25) * bump(e - 1.1, .14); }
+      { const b = bunkerAt(x, y); z += b.lip - b.d - b.dish; } // v7 bunkers (above)
+      S.layers.forEach((L, k) => {
         if (L.s === 'water') { const e = wE(L, k, x, y), lv = L.level == null ? base(L.x || L.pts[0][0], L.y || L.pts[0][1]) - .6 : L.level === 'bed' ? base(x, y) - .6 : L.level; /* v6: 'bed' = a creek that runs down its own bed */ z = Math.min(z, z + (lv - 1 - z) * (1 - ss(.92, 1.25, e))); } });
       return z; }
     // lazy height grid: exact values at nodes (1 m; 0.25 m on and around the green), bilinear between (the same in every engine)
@@ -174,13 +200,19 @@
     const HG = new Float64Array(gw * gh).fill(NaN), GR = Math.max(g.rx, g.ry) * 2.2, fx0 = g.x - GR, fy0 = g.y - GR, fn = Math.ceil(GR * 2 * 4) + 2, FG = new Float64Array(fn * fn).fill(NaN);
     const nodeC = (i, j) => { if (i < 0 || j < 0 || i >= gw || j >= gh) return hExact(gx0 + i, gy0 + j); const k = j * gw + i; let v = HG[k]; if (v !== v) v = HG[k] = hExact(gx0 + i, gy0 + j); return v; };
     const nodeF = (i, j) => { const k = j * fn + i; let v = FG[k]; if (v !== v) v = FG[k] = hExact(fx0 + i / 4, fy0 + j / 4); return v; };
-    function hb(x, y) { let fx, fy, N, s;
-      if (x > fx0 + .5 && y > fy0 + .5 && x < fx0 + GR * 2 - .5 && y < fy0 + GR * 2 - .5) { fx = (x - fx0) * 4; fy = (y - fy0) * 4; N = nodeF; } else { fx = x - gx0; fy = y - gy0; N = nodeC; }
+    // v7: every bunker and pot has the 0.25 m grid too (on the green grid's own lattice, from fx0, fy0), over its sand, face, lip and dish, so
+    // a ball meets the shaped face and the drawn bunker (world.js, at the same nodes) sits on H.h. On the 1 m grid a 0.45 m hollow lost its shape
+    const FB = BK.map(b => { const i0 = Math.floor((b.x0 - fx0) * 4), j0 = Math.floor((b.y0 - fy0) * 4), nx = Math.ceil((b.x1 - fx0) * 4) - i0 + 2, ny = Math.ceil((b.y1 - fy0) * 4) - j0 + 2, A = new Float64Array(nx * ny).fill(NaN);
+      return { i0, j0, nx, ny, x0: fx0 + i0 / 4 + .5, y0: fy0 + j0 / 4 + .5, x1: fx0 + (i0 + nx - 1) / 4 - .5, y1: fy0 + (j0 + ny - 1) / 4 - .5,
+        node: (i, j) => { const k = (j - j0) * nx + (i - i0); let v = A[k]; if (v !== v) v = A[k] = hExact(fx0 + i / 4, fy0 + j / 4); return v; } }; });
+    const inGF = (x, y) => x > fx0 + .5 && y > fy0 + .5 && x < fx0 + GR * 2 - .5 && y < fy0 + GR * 2 - .5, boxAt = (x, y) => { for (const B of FB) if (x > B.x0 && y > B.y0 && x < B.x1 && y < B.y1) return B; return null; };
+    function hb(x, y) { let fx, fy, N, s, B;
+      if (inGF(x, y)) { fx = (x - fx0) * 4; fy = (y - fy0) * 4; N = nodeF; } else if ((B = boxAt(x, y))) { fx = (x - fx0) * 4; fy = (y - fy0) * 4; N = B.node; } else { fx = x - gx0; fy = y - gy0; N = nodeC; }
       const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, a = N(i, j), b = N(i + 1, j), c = N(i, j + 1), d = N(i + 1, j + 1);
-      s = N === nodeF ? 4 : 1; return { z: a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v, gx: ((b - a) + (a - b - c + d) * v) * s, gy: ((c - a) + (a - b - c + d) * u) * s }; }
-    H.hGrid = { x0: fx0, y0: fy0, step: .25 }; // read only: world.js lays the drawn green on these nodes, so it matches H.h
-    // the nodes hb reads for a point (the 0.25 m grid on and around the green, else the 1 m grid), as course points
-    const inFine = (x, y) => x > fx0 + .5 && y > fy0 + .5 && x < fx0 + GR * 2 - .5 && y < fy0 + GR * 2 - .5;
+      s = N === nodeC ? 1 : 4; return { z: a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v, gx: ((b - a) + (a - b - c + d) * v) * s, gy: ((c - a) + (a - b - c + d) * u) * s }; }
+    H.hGrid = { x0: fx0, y0: fy0, step: .25 }; // read only: world.js lays the drawn green and bunkers on these nodes, so they match H.h
+    // the nodes hb reads for a point (the 0.25 m grid on and around the green and every bunker, else the 1 m grid), as course points
+    const inFine = (x, y) => inGF(x, y) || !!boxAt(x, y); // the green's grid or a bunker's (v7), both on one 0.25 m lattice
     const nodesIn = (x, y, st, ox, oy) => { const i = Math.floor((x - ox) / st), j = Math.floor((y - oy) / st);
       return [[ox + i * st, oy + j * st], [ox + (i + 1) * st, oy + j * st], [ox + i * st, oy + (j + 1) * st], [ox + (i + 1) * st, oy + (j + 1) * st]]; };
     H.nodesAt = (x, y) => (inFine(x, y) ? nodesIn(x, y, .25, fx0, fy0) : nodesIn(x, y, 1, gx0, gy0));
@@ -203,10 +235,7 @@
     // 0.5 m label cell is the hazard when any height node H.h reads inside it is carved more than 2 cm; a green or fringe cell is the
     // hazard on its lip too. A ball on a pit wall or a lip face is in the hazard, and every green or fringe cell reads the green's own
     // surface. H.carveAt gives the carve depth and the lip height at a point (test.js checks all 135 layouts)
-    const HZ = S.layers.map((L, k) => { if (L.s !== 'pot' && L.s !== 'bunker') return null; const P2 = L.pts || [[L.x, L.y]], pad = L.pts ? (L.w || 0) + 2 : Math.max(L.rx, L.ry) * 1.6 + 2;
-      return { L, k, x0: Math.min(...P2.map(q => q[0])) - pad, x1: Math.max(...P2.map(q => q[0])) + pad, y0: Math.min(...P2.map(q => q[1])) - pad, y1: Math.max(...P2.map(q => q[1])) + pad }; }).filter(Boolean);
-    const carveAt = (x, y) => { let d = 0, lip = 0, s = null, ls = null; for (const c of HZ) { if (x < c.x0 || x > c.x1 || y < c.y0 || y > c.y1) continue; const L = c.L, e = insO(S, L, c.k, x, y), pot = L.s === 'pot';
-        const q = (pot ? 1.3 : .6) * (1 - ss(pot ? .9 : .7, 1.02, e)), l = (pot ? .45 : .25) * bump(e - 1.1, .14); if (q > d) { d = q; s = L.s; } if (l > lip) { lip = l; ls = L.s; } } return { d, s, lip, ls }; };
+    const HZ = BK, carveAt = bunkerAt; // v7: the same bunker model as the ground (holes.js bunkerAt)
     H.carveAt = (x, y) => { const c = carveAt(x, y); return { depth: c.d, lip: c.lip }; };
     const CARVE = .02, cellHazard = (cx, cy, onGreen) => { let s = null; const at = (x, y) => { const c = carveAt(x, y), w = c.d > CARVE ? c.s : onGreen && c.lip > CARVE ? c.ls : null; if (w && (!s || w === 'pot')) s = w; };
       const C4 = [[cx - .25, cy - .25], [cx + .249, cy - .25], [cx - .25, cy + .249], [cx + .249, cy + .249]], fine = C4.some(q => inFine(q[0], q[1]));
