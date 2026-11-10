@@ -145,7 +145,7 @@ Height = metres above the course's lowest ground. Change = green minus tee. Play
 | my6 Hogback | 5 | 489 | 33 | 51 | +18 | 517 | 5.19 (3/16) | 4 | A ridge-top fairway with fall-offs of 8 m both sides and a pond in the right hollow. Climbs to a green on the saddle. Miss the spine and you play up from the hollows |
 | my7 Cowbell Crest | 4 | 356 | 47 | 20 | -27 | 330 | 3.94 (5/16) | 5 | Blind drive over a crest at 210 m: aim at the red and white cowbell post. Past the crest the ball runs down a long slope to a green in a punchbowl. Short of the crest is a blind uphill second |
 | my8 Ledge End | 3 | 135 | 35 | 26 | -8 | 129 | 3.06 (3/16) | 4 | A green on the cliff edge. The cliff drops 26 m into the tarn on the left; a rock wall right kicks a bail-out back. A ball off the cliff is a water drop back on top (never on the face) |
-| my9 Alp and Away | 5 | 517 | 101 | 45 | -56 | 462 | 5.13 (3/16) | 5 | From a crag 101 m up, carry the gorge to a fairway 50 m below. A waterfall creek crosses at 435 m and the green sits on a shelf 15 m above it, by the hut. Go for it in two over the creek and up the bank, or lay up and pitch |
+| my9 Alp and Away | 5 | 517 | 101 | 34 | -67 | 462 | 4.63 (8/16 birdies; v6e) | 5 | From a crag 101 m up, carry the gorge to a fairway 50 m below. A waterfall creek crosses at 435 m, then the fairway climbs gently (8 m over 60 m) to the hut green, guarded by a bunker each side. Go for it in two over the creek, or lay up and pitch |
 
 Par 36, 2,922 m. Seven holes change 12 m or more between tee and green, five more than 25 m; both directions. Mean score 4.1 of 5.
 
@@ -161,3 +161,19 @@ Checked against the base commit (107704f): heights, surfaces, gradients, trees a
 - **Look and sound**: theme `alpine` (decor.js), mood `mountain` (world.js), a high snow-capped far ring and a full ring of peaks, granite on steep ground and snow up high, spruce with golden larch, choughs, cows with bells, the marker post, white water at the falls; a sound bed of two winds, a soft waterfall roar, synth cowbells and the odd marmot whistle (golf/audio.js). Draw calls at phone size: 38 to 58 per hole, inside the range of the other courses (43 to 59 measured on hp9, sm4, dogleg).
 
 Frames: the session notes folder `swing-course-4/` (tee, overview and side view per hole, and three contact sheets).
+
+## v6e: Alp and Away made fair for a median golfer (2026-11-09)
+
+Found by the difficulty curve SW6 on `release-6` 959c49d (the Range at Amateur, the middle pin: a median golfer picks up on no hole more than 1 try in 4). `my9` was the worst hole: SW6 0.75.
+
+Cause: not the gorge. The green sat on a shelf 15 m above the flat behind a 45 % bank, with two pot bunkers in front. A median golfer's short wedges rolled back down the bank or stopped in the rough on it, and a ball in a front pot could not get out (36 probe tries: 94 % picked up, every one at the green).
+
+Change (holes.js `my9`): the crag tee, the 67 m drop, the gorge carry and the waterfall creek stay. The rise to the green is now 8 m over 60 m (was 15 m over 48 m), the second fairway runs up to the green, the two front pots are gone, a bunker guards the right of the green (the left bunker stays) and a pot sits behind it.
+
+| Measure | Before | After |
+|---|---|---|
+| SW6 (`run.js --games swing`, k 2) | 0.75 (off target) | 0.25 (on target) |
+| my9 on the Range at Amateur: first-go, median, expert golfer | +3.75 (75 % picked up), +3.25 (75 %), +4 (100 %) | +2.25, +0.75, +0.5 (none picked up) |
+| Solver, 16 full plays | 5.13 (3/16 birdies) | 4.63 (8/16 birdies), band 4.4 to 6.2 |
+
+The other curves did not move (SW1 to SW5 and SW8 the same; SW7 0.27 before and after: the Daily does not draw Arvenwald). Tests: quick 842/0, fuzz quick 540/540 and full 5400/5400, surface (my9 and its four pins) 51/0, tee framing 4/0.

@@ -516,13 +516,13 @@
     layers: [{ s: 'water', x: -51, y: 110, rx: 33, ry: 84, level: 4, org: .1 }, { s: 'bunker', x: 18, y: 128, rx: 3.6, ry: 6 }, { s: 'pot', x: 6, y: 148, rx: 3, ry: 2.8 }],
     trees: [{ x0: 44, x1: 70, y0: -10, y1: 175, n: 34, h: [14, 22] }, { x0: -14, x1: 40, y0: 160, y1: 175, n: 12, h: [12, 18] }] },
   { id: 'my9', course: 'alpine', relief: 1, name: 'Alp and Away', par: 5, seed: 381, bearing: 210, exposure: 1.2, bank: 8, tee: [0, 0], cup: [-10, 517], bounds: [-95, 100, -20, 545],
-    note: 'The crag tee: carry the gorge to a fairway 45 m below. The waterfall creek crosses at 435 m. The hut green sits up on a shelf: go for it in two, or lay up short of the creek.',
-    fair: [{ pts: [[-4, 175], [0, 300], [-6, 400]], w: 30 }, { pts: [[-8, 448], [-9, 466]], w: 22 }],
-    lift: [{ type: 'profile', pts: [[-30, 92], [12, 92], [62, 60], [190, 46], [330, 36], [425, 24], [458, 25], [506, 40], [570, 42]] }, { type: 'gorge', pts: [[-100, 108], [0, 112], [100, 122]], floor: 4, wall: 28, h: 22 },
+    note: 'The crag tee: carry the gorge to a fairway 45 m below. The waterfall creek crosses at 435 m. The hut green sits on a gentle rise past the creek: go for it in two, or lay up short of the creek and pitch.',
+    fair: [{ pts: [[-4, 175], [0, 300], [-6, 400]], w: 30 }, { pts: [[-8, 448], [-10, 498]], w: 24 }],
+    lift: [{ type: 'profile', pts: [[-30, 92], [12, 92], [62, 60], [190, 46], [330, 36], [425, 24], [452, 25], [512, 33], [570, 35]], k: .6 }, { type: 'gorge', pts: [[-100, 108], [0, 112], [100, 122]], floor: 4, wall: 28, h: 22 },
       { type: 'step', pts: [[62, 470], [62, 380]], h: 10, w: 4, fade: 40 }, { type: 'walls', h: 220, r: 520 }],
     green: { x: -10, y: 515, rx: 14, ry: 12, a: 0, up: .4, tilt: [.006, -.01], tiers: [{ d: [0, 1], at: -1, h: .35, soft: 3 }], speed: 'medium', grain: [0, 0] },
     layers: [{ s: 'water', pts: [[-100, 108], [0, 112], [100, 122]], w: 10, level: 'bed', org: .12, mea: .2 }, { s: 'water', pts: [[100, 404], [50, 424], [0, 436], [-95, 446]], w: 8, level: 'bed' },
-      { s: 'bunker', x: -26, y: 290, rx: 5, ry: 10 }, { s: 'bunker', x: -28, y: 508, rx: 4, ry: 7 }, { s: 'pot', x: 4, y: 498, rx: 3, ry: 3 }, { s: 'pot', x: -16, y: 497, rx: 2.8, ry: 2.6 }],
+      { s: 'bunker', x: -26, y: 290, rx: 5, ry: 10 }, { s: 'bunker', x: -28, y: 508, rx: 4, ry: 7 }, { s: 'bunker', x: 8, y: 510, rx: 3.6, ry: 7, a: -.2 }, { s: 'pot', x: 10, y: 528, rx: 3, ry: 2.8 }],
     trees: [{ x0: -95, x1: -46, y0: 140, y1: 545, n: 80, h: [14, 24] }, { x0: 48, x1: 100, y0: 140, y1: 545, n: 70, h: [14, 24] }, { x0: -50, x1: 40, y0: 528, y1: 545, n: 16, h: [12, 20] }] },
   ];
   for (const s of SPECS) if (!s.course) s.course = 'scout'; // the original nine
