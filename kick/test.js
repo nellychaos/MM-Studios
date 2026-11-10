@@ -442,4 +442,18 @@ LYback();
 { /* no drawn body goes through the grass: lean, slide, stretch and dive stay at y 0 or above, including wide and aerial moments */
   const SK = require('./tools/sink.js').run();
   ok(SK.ok && SK.below === 0 && SK.minY >= 0 && SK.wide > 0 && SK.aerial > 0, 'plant: rendered y stays at or above 0 (' + SK.bodies + ' poses, wide ' + SK.wide + ', aerial ' + SK.aerial + ')'); }
+{ /* Free eleven: a possession from a goal kick, no 4-touch cap, offers and a shifting block, no warps */
+  const E = require('./tools/eleven.js').eleven(16);
+  ok(E.kicks === E.n && E.det === E.n, 'Free eleven always starts from a goal kick ' + E.kicks + '/' + E.n);
+  ok(E.past4 >= 8 && E.timedOut === 0 && E.maxTouches > 4, 'a Free eleven possession can run past 4 touches without being cut off ' + J({ past4: E.past4, max: E.maxTouches, ends: E.ends }));
+  ok(E.restart === E.n, 'the next possession is a goal kick again ' + E.restart + '/' + E.n);
+  ok(E.press.n >= 10 && E.press.close >= 8 && E.press.mean1 < E.press.mean0 - 2, 'invited pressure: a presser closes after a hold or a back pass ' + J(E.press));
+  ok(E.offer.n >= 10 && E.offer.hit / E.offer.n >= .7 && E.offer.mean >= 3, 'teammates offer into space, mean ' + E.offer.mean + ' m on ' + E.offer.hit + '/' + E.offer.n);
+  ok(E.crowd.n >= 10 && E.crowd.mean8 <= 1.2 && E.crowd.tight <= 3 && E.crowd.width1 >= 45 && E.crowd.thin <= 2, 'the eleven keeps width and does not crowd the carrier ' + J(E.crowd));
+  ok(E.shift.n >= 8 && E.shift.hit >= 6 && E.shift.mean >= 2, 'the defensive block shifts toward a wide ball, mean ' + E.shift.mean + ' m on ' + E.shift.hit + '/' + E.shift.n);
+  ok(E.warps.n === 0 && E.warps.snaps === 0 && E.warps.vmax <= 10.5 && E.warps.freezeJump < .05, 'no warps at freeze or through a Free eleven possession ' + J(E.warps));
+  const words = ['Free eleven', 'Goal kick', 'Build and score', 'Next kick', '1 goal in 3', '2 goals in 7'].concat(...[1, 2, 3].map(s => { const M = G.eleven(s); return [M.name, M.stateTxt].concat(G.options(M, 0).list.map(o => o.label)); }));
+  ok(words.every(w => typeof w === 'string' && !/[–—!]|\s-\s|^-/.test(w)), 'Free eleven player copy has no dashes or exclamation marks');
+  ok(G.PHASE_IDS.length === 6 && !G.PHASE_IDS.includes('goalkick'), 'the daily stream still has six phases, not the goal kick'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+

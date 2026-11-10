@@ -361,26 +361,32 @@ MECHANICS.md has a Players section. The lab covers sprint, cut, stop, shuffle an
 
 ## L10 Modes
 
-**Purpose.** Daily, free and Big Moments today. Later: chained possessions, challenges, and a career.
+**Purpose.** Daily, Free eleven and Big Moments today. Later: a daily possession, a tutorial pack in the Big Moments slot, challenges, and a career.
 
 **State.**
 
-- `mode` in game.js is one of daily, free or big.
+- `mode` in game.js is one of daily, eleven, free or big.
+- Free eleven (the Free play button) is one possession from a goal kick, freeze between touches, until a goal or the ball is lost, then the next kick. No 4-touch cap (`ELEVEN_DEC` 40). A running tally of goals and possessions, not the daily coach score.
 - There is a daily seed.
 
 **Interface.**
 
 - Down: everything.
+- Up: `G.eleven(seed)`, `G.refreshOffers`, `RU.play` on an eleven moment, the title button and the short result card.
 
 **Acceptance.**
 
 - A daily share code replays identically.
+- A Free eleven possession always starts from a goal kick, can run past 4 touches, and the next possession is a goal kick again.
+- Off-ball offers and a shifting block are measurable (`tools/eleven.js`).
 - A retention proxy from playtests.
 
 **Missing.**
 
-- Chained play.
+- The daily recast as one seeded possession (planned after Free eleven).
+- Big Moments recast as a tutorial pack (planned after the daily).
 - Difficulty tiers that use team quality (L5 tier).
+- Shared community splits.
 
 ---
 
@@ -565,3 +571,15 @@ With the aim swept 8 m across while held (a finger that moves): 810d994 11.8, 70
 frames; on screen the 11 m/s cap closes those. The press layer keeps the M5 press as it was (no read delay, no jockey), so all on has the
 7036f27 time on the ball. Turn and run in freeze: no warps, 122 of 122 carries freeze again where they end, about 8 percent lost on an
 8 m carry (12 percent at close control 0.5, 7 percent at 0.95; 3.5 percent against tackling 0.5, 11 percent against 0.95).
+
+## Free eleven (Nov 10)
+
+The first format piece, built in parallel with the feel update, on branch `kick-eleven` at tip `74e41d8` (real offside check-back, longer through balls, grass grip retune so passes still arrive, all layers on except live, 10% time until release). Not deployed in this pass (the feel update owns the preview alias).
+
+- The title button is Free eleven. Every possession starts from a goal kick: the keeper has the ball in the six yard box, the attacking eleven is in a build-from-the-back shape, the defending block is a high press or a mid block. The user plays the attacking eleven and the aim is to score.
+- Play is one possession, freeze between touches (the default), until a goal or the ball is lost. Then a short result (the existing end word) and the next goal kick, with a running tally of goals and possessions. Carry, pass types, the shot switcher, and freeze / Go / Wait all work. The 4-touch cap does not apply (`M.eleven`, `RU.ELEVEN_DEC` 40, `M.limit` 180). This is not the daily coach score.
+- Off-ball: `offerPlan` / `refreshOffers` at the opening kick and after every continuing touch. The eleven keeps formation shape and width and does not crowd the carrier. One mid may offer into a pocket about 12 m off the holder, a full back overlaps or the weak side stretches, and a third man runs beyond when a back pass, a wide ball or a closing press opens space. A short build-up pass is not a through ball, so it does not pull the rest of the team onto the receiver. Pass leading in this mode reads `runAt`, so a ball can be played into the offer.
+- Defence: the existing unit still shifts with the ball, and a goal kick is not rushed until the ball is played.
+- `tools/eleven.js` (16 seeds, on `74e41d8`): every possession starts as a real goal kick and the next seed is a goal kick again; 15 of 16 scripted builds ran past 4 touches, none ended as Time is up, max 6 (the probe cap); after a completed pass a 1.8 s hold closes the nearest presser from 8.1 m to 2.1 m, and a teammate offers a mean 7.5 m into space (16 of 16 over 3 m); the block midline shifts a mean 7.7 m toward a wide ball (13 of 14); after the same hold the eleven stays about 56 m wide, with a mean 0.06 teammates inside 8 m of the carrier (none of the 16 possessions had two men crowding him); 0 warps and 0 snaps over 2515 frames, peak 5.94 m/s, freeze jump 0.
+
+Open: a mid-block that can also drop a few metres when the press is invited from higher up the pitch; richer rest-defence rotations once the ball is in the middle third; the daily possession and the tutorial pack, after this loop feels right in play.
