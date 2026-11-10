@@ -1,6 +1,6 @@
 /* Scout Kick layers: every movement or behaviour layer added after the calm baseline (810d994) sits behind one named switch here.
    Defaults: every layer on except live, so freeze to decide stays the default. Turn a layer off from the URL (?layers=-press)
-   or the small layers panel; ?layers=live (or ?layers=tenth) turns on 10% time until you release, and leaves the others as they are;
+   or the small layers panel; ?layers=live (or ?layers=tenth) turns on the hybrid clock (frozen to pick the type and line up, then 10% once the aim is held, then full speed on release), and leaves the others as they are;
    ?layers=all turns every switch on; ?layers=calm turns them all off. Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
 (function (root) {
   const LIST = [
@@ -13,9 +13,11 @@
     ['preview', 'Mates move as you aim', 'while you hold the aim your mates read it and the runner goes, re-solved as the aim moves'],
     ['shotsel', 'Patient shooting', 'the bot passes instead of taking weak shots from range'],
     ['shoterr', 'Range and pressure on shots', 'shot error grows with range and a close man, first time strikes spread more'],
-    ['live', '10% time until you release', 'while you have the ball the world runs at a tenth of speed, so you can still aim and switch the type; once you release, time runs at full speed until the next touch']
+    ['live', '10% time once you hold the aim', 'the touch starts frozen so you can pick a type and line up the aim; once the aim is held, time runs at a tenth so you can see the press, then at full speed when you release']
   ];
   const NAMES = LIST.map(x => x[0]), OFF = { live: true }, F = {}, ALIAS = { tenth: 'live' }, TIME = { hold: .1 };
+  /* default: frozen until release (rate 0). live/tenth hybrid: frozen while lining up or switching type, 10% once a valid aim is held, 100% on release. No warp: the clock just changes rate from the picture already on screen */
+  function rate(o = {}) { if (o.released) return 1; if (!o.live) return 0; if (o.typeLock || !o.aiming || !o.validAim) return 0; return TIME.hold; }
   const defaults = () => { NAMES.forEach(n => { F[n] = !OFF[n]; }); };
   defaults();
   function set(spec) { defaults(); const s = String(spec == null ? '' : spec).toLowerCase().split(/[\s,+]+/).filter(Boolean);
@@ -29,7 +31,7 @@
   const spec = () => { if (NAMES.every(n => !F[n])) return 'calm';
     const plus = [], minus = []; NAMES.forEach(n => { const d = !OFF[n]; if (F[n] && !d) plus.push(n); if (!F[n] && d) minus.push('-' + n); });
     return plus.concat(minus).join(','); }; /* defaults plus live is 'live', not 'all'; ?layers=all still turns every switch on */
-  const API = { F, LIST, NAMES, set, on, spec, defaults, TIME, ALIAS };
+  const API = { F, LIST, NAMES, set, on, spec, defaults, TIME, ALIAS, rate };
   if (typeof location !== 'undefined' && location.search) { const q = new URLSearchParams(location.search).get('layers'); if (q) set(q); }
   else if (typeof process !== 'undefined' && process.env && process.env.KICK_LAYERS) set(process.env.KICK_LAYERS);
   root.KickLayers = API; if (typeof module !== 'undefined') module.exports = API;

@@ -538,7 +538,7 @@ tactical game. Every layer added since then sits behind one switch in `layers.js
 | preview | the aim preview rebuilds every 0.08 s | every 0.1 s |
 | shotsel | the bot refuses weak long shots | the 810d994 rule |
 | shoterr | shot error grows with range and a close man | the 810d994 spreads |
-| live (alias: tenth) | 10% time until you release: the world runs at a tenth of speed while you have the ball, then full speed through the play | freeze to decide |
+| live (alias: tenth) | hybrid clock: frozen while you pick a type and line up the aim, 10% time once the aim is held, full speed on release | freeze to decide |
 
 Fixes that apply with any switches: the live aim preview starts on the first frame of the pull and keeps a 1.5 m read on the aim (the
 line carries `read`, so the run he saw is the run he gets); a late called run starts at once and drives to his top speed instead of a
@@ -549,7 +549,7 @@ the carry tackle roll now favours better close control (the sign was reversed); 
 Freeze to decide: at every touch the clock stops. Pull to aim, switch the ball type (redraws the flight, target, defender rings and the
 keeper's line, and the read), Go plays 0.3 s of live lead in and the strike. A turn and run is a Carry pull (or a short Auto pull); it
 plays live with tackles, then freezes again where it ends. Wait plays half a second.
-The live switch is no longer a full-speed running clock with a short aim slow-mo. It is 10% time until the ball is released. Aiming, the type switcher and previews still work in that window. On release, time runs at full speed and the view starts from the picture already on screen, so the rate change does not warp a body.
+The live switch is the hybrid clock. The touch starts frozen, and pass or shot selection stays frozen (type switching and lining up the aim). Time runs at 10% only once the aim is held and the type is chosen, so pressure can still develop; switching type mid-aim freezes again until the new type is set. On release, time runs at full speed and the view starts from the picture already on screen, so the rate change does not warp a body. The default remains fully frozen until release.
 
 tools/jank.js (80 seeds, read 1 s then a 2 s aim with a wobbling finger; warps are model positions over 10.5 m/s or 0.6 m a frame):
 

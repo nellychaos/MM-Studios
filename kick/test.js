@@ -124,6 +124,7 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
     ok(r2.kind === 'pass' && r2.to === 1 && r2.at[1] < -12 && r2.run > 2, 'pass ahead: he meets it in stride ' + JSON.stringify([r2.kind, r2.at, r2.run])); }
   const pl = path(.8), pr = path(-.8), mid = p => p[Math.min(p.length - 1, 120)][0]; ok(Math.sign(mid(pl)) === -Math.sign(mid(pr)) && Math.abs(mid(pl)) > .3, 'curve bends the ball either way ' + mid(pl) + ' ' + mid(pr));
   const cap = SIM.aimOf({ dx: 500, dz: 500, curve: 9, type: 'rocket' }); ok(Math.hypot(cap.dx, cap.dz) < SIM.MAXLEN && cap.curve === 1 && cap.type === 'auto', 'aim is capped and cleaned');
+  ok(SIM.TYPES.indexOf('shot') >= 0 && SIM.aimOf({ dx: 2, dz: 20, type: 'shot' }).type === 'shot' && st('shot').tech === 'driven', 'shot is a type and strikes as a driven ball at goal');
   const D = RU.daily('2026-11-05'), logs = D.moments.map(M => { const E = G.options(M, 0); return [{ t: 0, ...RU.aimFor(E.B, E.best) }]; }), rec = RU.recordFrom(D, logs); ok(RU.replay(rec, logs).matched, 'aimed lines replay');
   ok(!RU.replay(rec, [[{ t: 0, aim: { dx: 'x', dz: 1, curve: 0, type: 'ground' } }], [], []]).matched, 'a bad aim is refused');
   let early = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), r = RU.play(M, []), c = RU.closedAt(M, r.ev, r.h, 0, 8); if (c != null && c < 2.8) early++; } ok(early === 0, 'no touch is closed down inside its first 2.8 s'); }
@@ -380,7 +381,9 @@ LYback();
   LY.defaults(); ok(LY.F.press && LY.F.checkback && !LY.F.live && LY.spec() === '', 'layers: the default is every layer on except live');
   ok(LY.set('live').indexOf('live') >= 0 && LY.F.press && LY.F.live, 'layers: ?layers=live turns on 10% time and leaves the others on');
   ok(LY.set('tenth').indexOf('live') >= 0 && LY.F.live && LY.spec() === 'live', 'layers: ?layers=tenth is the same switch');
-  ok(LY.LIST.find(x => x[0] === 'live')[1].indexOf('10%') >= 0 && LY.TIME.hold === .1, 'layers: the control is 10% time until you release');
+  ok(LY.LIST.find(x => x[0] === 'live')[1].indexOf('10%') >= 0 && LY.TIME.hold === .1 && typeof LY.rate === 'function', 'layers: the control is 10% time once the aim is held');
+  ok(LY.rate({ live: false }) === 0 && LY.rate({ live: false, released: true }) === 1, 'layers: default is fully frozen until release');
+  ok(LY.rate({ live: true }) === 0 && LY.rate({ live: true, aiming: true }) === 0 && LY.rate({ live: true, aiming: true, validAim: true }) === .1 && LY.rate({ live: true, aiming: true, validAim: true, typeLock: true }) === 0 && LY.rate({ live: true, aiming: true, validAim: true, released: true }) === 1, 'layers: live is frozen to choose, 10% once the aim is held, full speed on release');
   ok(LY.set('-press').indexOf('press') < 0 && LY.F.shadow && !LY.F.press && !LY.F.live, 'layers: ?layers=-press turns only that layer off');
   ok(LY.set('calm,press,gap').length === 2 && LY.F.press && LY.F.gap && !LY.F.shadow, 'layers: calm then named switches');
   ok(LY.set('nonsense, press').indexOf('press') >= 0 && LY.set('all,-live').indexOf('live') < 0, 'layers: unknown names and all minus live');
@@ -436,4 +439,7 @@ LYback();
   ok(PL.N >= 80 && PL.mean >= 1.8 && PL.p10 >= .7 && PL.stillMoving >= .55, 'play length: through balls stay live and the runner keeps going ' + J(PL));
   ok(RL.ground20.pastAim < 22 && RL.ground20.pastAim > 8 && RL.ground20.rest && RL.drivenBounce.travel < 72, 'the ball grips the grass: a 20 m ground pass rolls out ' + RL.ground20.pastAim + ' m past the aim, a driven ball travels ' + RL.drivenBounce.travel + ' m');
   ok(RL.lofted.el > 25 && RL.chip.el > 28, 'chips and lofted balls keep their flight (elevation unchanged by the grass grip)'); }
+{ /* no drawn body goes through the grass: lean, slide, stretch and dive stay at y 0 or above, including wide and aerial moments */
+  const SK = require('./tools/sink.js').run();
+  ok(SK.ok && SK.below === 0 && SK.minY >= 0 && SK.wide > 0 && SK.aerial > 0, 'plant: rendered y stays at or above 0 (' + SK.bodies + ' poses, wide ' + SK.wide + ', aerial ' + SK.aerial + ')'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
