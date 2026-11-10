@@ -9,6 +9,10 @@ const FAST = qs.has('fast') ? 4 : 1, MPH = 2.23694, PL = (n, w) => `${n} ${w}${n
 // v4 units setting (ui/ui.js writes ss.units): every distance shown to the player goes through fD; the sim stays in metres
 const YD = () => localStorage.getItem('ss.units') === 'yd', fD = (m, dp) => { const v = YD() ? m * 1.09361 : m; return (dp != null ? v.toFixed(dp) : Math.round(v)) + (YD() ? ' yd' : ' m'); }; window.SSfD = fD;
 const R3 = new THREE.WebGLRenderer({ antialias: true }); R3.setPixelRatio(Math.min(2, devicePixelRatio)); R3.toneMapping = THREE.ACESFilmicToneMapping; $('stage').append(R3.domElement);
+// an InstancedMesh with no instances (a tree LOD set out of range, an empty decor list) still made a draw call, in the main pass and in
+// the shadow pass: up to 21 calls in a frame (2026-11-09 probe; the Swing phone budget is 90). Skipped here, for both passes; nothing else
+// about the mesh changes
+{ const rbd = R3.renderBufferDirect.bind(R3); R3.renderBufferDirect = (c, s, geo, mat, o, grp) => { if (o.isInstancedMesh && o.count === 0) return; return rbd(c, s, geo, mat, o, grp); }; }
 const cam = new THREE.PerspectiveCamera(50, 1, .1, 6000);
 function resize() { const w = innerWidth, h = innerHeight; R3.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 64 : 46; cam.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
 // the MM Studios harness (core/mm-studios-core.js, core/games.js): the UTC day, the one ranked go per day, progress, and the
@@ -29,6 +33,16 @@ function scoutAddress() { if (!G.st) return; const h = H(), b = G.st.ball, a = G
   const R = scout.root; if (R && Number.isFinite(top) && Math.abs(top - h.h(b[0], b[1])) > .005) { scout.lift = top - h.h(b[0], b[1]); scout.place(W(b[0], b[1], h.h(b[0], b[1])), Math.sin(a), -Math.cos(a), G.club === 'P', G.club); } }
 // the swing follows the gesture: drag back = backswing, release = downswing, contact = launch, then the follow-through
 const FX = { parts: [], marks: [] }, fxGeo = new THREE.BoxGeometry(1, 1, 1);
+// the impact spray (sand, turf, soil): one InstancedMesh for every particle, each with its colour and its own fade (the aFade attribute in
+// the same MeshStandardMaterial), so a spray is one draw call. Each particle was its own mesh and material: a bunker shot drew 34, and
+// the Swing phone budget (90 draw calls) broke on it. The motion is unchanged: a particle still moves a plain Object3D (fxStep)
+const SPRAY_N = 192, sprayGeo = new THREE.BoxGeometry(1, 1, 1), sprayFade = new THREE.InstancedBufferAttribute(new Float32Array(SPRAY_N).fill(1), 1);
+sprayGeo.setAttribute('aFade', sprayFade);
+const sprayMat = new THREE.MeshStandardMaterial({ roughness: .9, transparent: true }); sprayMat.customProgramCacheKey = () => 'swing-spray';
+sprayMat.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aFade;\nvarying float vFade;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFade = aFade;');
+  sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= vFade;'); };
+const spray = new THREE.InstancedMesh(sprayGeo, sprayMat, SPRAY_N); spray.name = 'fx-spray'; spray.frustumCulled = false; spray.setColorAt(0, new THREE.Color()); spray.count = 0;
+const sprayIn = () => { if (world && world.scene && spray.parent !== world.scene) world.scene.add(spray); };
 let scoutAnim = null; function scoutTo(ph, dur, ease) { if (ph === 0 && scout.phase < 0) G.backPh = scout.phase; return new Promise(res => { scoutAnim = { a: scout.phase, b: ph, t: 0, d: Math.max(.01, dur), res, ease }; }); }
 function scoutStep(dt) { if (!scoutAnim) return; const A = scoutAnim; A.t += dt * FAST; const k = Math.min(1, A.t / A.d), e = A.ease === 'out' ? 1 - (1 - k) ** 3 : A.b > A.a ? k * k : 1 - (1 - k) * (1 - k); scout.pose(A.a + (A.b - A.a) * e); if (k >= 1) { scoutAnim = null; A.res(); } }
 // controls: the skill swing (swing / flick / push gestures). The old swipe-and-preview controls are gone.
@@ -205,7 +219,7 @@ function warmShaders() { if (!window.MMStudiosInfra || /[?&]nowarm/.test(locatio
   // the shot's effects are made at the first shot, so the compile cannot see them: make the tracer and puffs now (flightFx is made once
   // and stays), and show the compile one mesh with the impact spray's material (a transparent MeshStandardMaterial: one program for
   // every spray, divot and tee, whatever the colour). Without this, two programs linked in the first shot (probe 2026-11-03)
-  flightFx(world); const probe = new THREE.Mesh(fxGeo, FX.warmMat || (FX.warmMat = new THREE.MeshStandardMaterial({ roughness: .9, transparent: true }))); world.scene.add(probe);
+  flightFx(world); sprayIn(); const probe = new THREE.Mesh(fxGeo, FX.warmMat || (FX.warmMat = new THREE.MeshStandardMaterial({ roughness: .9, transparent: true }))); world.scene.add(probe);
   world.scene.traverse(o => { if (o.visible === false) { hid.push(o); o.visible = true; } });
   let p; try { p = window.MMStudiosInfra.warm(R3, world.scene, cam, { hidden: false }); } catch (e) { p = Promise.resolve(); } for (const o of hid) o.visible = false; if (tmp) world.scene.remove(scout.root); world.scene.remove(probe);
   p.then(() => { G.warmMs = Math.round(performance.now() - t0); }).catch(() => {});
@@ -599,9 +613,10 @@ function devShow(r, c, total) { let el = $('devLM'); if (!el) { el = document.cr
 // impact effects (visual only): a divot and turf spray for irons and wedges off grass, a flicked tee for a driver off the tee, sand spray from bunkers
 function impactFx(c, b, aim) { if (!world || !world.scene || c.id === 'P') return; const h = H(), s = h.surf(b[0], b[1]), a = aim * Math.PI / 180, f = [Math.sin(a), Math.cos(a)], g = h.h(b[0], b[1]);
   const sand = s === 'bunker' || s === 'pot' || s === 'waste', grass = !sand && s !== 'path' && s !== 'green', iron = !c.wood, tee = s === 'tee' && c.id === 'D';
-  const add = (col, sz, n, sp, up, life) => { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(fxGeo, new THREE.MeshStandardMaterial({ color: col, roughness: .9, transparent: true })); m.scale.setScalar(sz * (.6 + .8 * Math.random()));
+  sprayIn();
+  const add = (col, sz, n, sp, up, life) => { const cc = new THREE.Color(col); for (let i = 0; i < n; i++) { const m = new THREE.Object3D(); m.scale.setScalar(sz * (.6 + .8 * Math.random()));
       m.position.copy(W(b[0] + f[0] * .03, b[1] + f[1] * .03, g + .01)); const k = sp * (.5 + Math.random()), sd = (Math.random() - .5) * .9;
-      FX.parts.push({ m, v: W(f[0] * k + f[1] * sd * k * .5, f[1] * k - f[0] * sd * k * .5, up * (.4 + Math.random())), r: [Math.random() * 9, Math.random() * 9], t: 0, life }); world.scene.add(m); } };
+      FX.parts.push({ m, inst: cc, a: 1, v: W(f[0] * k + f[1] * sd * k * .5, f[1] * k - f[0] * sd * k * .5, up * (.4 + Math.random())), r: [Math.random() * 9, Math.random() * 9], t: 0, life }); } };
   if (sand) add('#E3CF9C', .012, 34, 2.2, 2.4, 1.1);
   else if (tee) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.0065, .0025, .075, 8), new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#3a3a3a', roughness: .4, transparent: true })); m.position.copy(W(b[0], b[1], g + .02));
     // a readable flick: a high arc forward and to the side, tumbling end over end, then a short bounce and tumble on the ground before it fades
@@ -616,5 +631,7 @@ function fxStep(dt) { for (let i = FX.parts.length - 1; i >= 0; i--) { const p =
     p.m.rotation.x += p.r[0] * dt; p.m.rotation.z += p.r[1] * dt; if (p.keep && p.t > p.life * .6 && !p.bounce) p.v.multiplyScalar(.9);
     if (p.bounce && p.m.position.y < p.gy + .005 && p.v.y < 0) { p.m.position.y = p.gy + .005; p.v.set(p.v.x * .35, p.bounce-- > 0 ? -p.v.y * .3 : 0, p.v.z * .35); p.r = [p.r[0] * .4, p.r[1] * .4]; }
     if (p.gy != null && p.bounce <= 0 && p.v.y <= 0 && p.m.position.y <= p.gy + .006) { p.v.set(0, 0, 0); p.r = [p.r[0] * .9, p.r[1] * .9]; p.m.position.y = p.gy + .006; }
-    if (p.m.material.opacity != null) p.m.material.opacity = Math.max(0, 1 - Math.max(0, p.t - p.life * .6) / (p.life * .4));
-    if (p.t > p.life) { world.scene.remove(p.m); p.m.material.dispose(); FX.parts.splice(i, 1); } } }
+    const fade = Math.max(0, 1 - Math.max(0, p.t - p.life * .6) / (p.life * .4)); if (p.inst) p.a = fade; else if (p.m.material.opacity != null) p.m.material.opacity = fade;
+    if (p.t > p.life) { if (!p.inst) { world.scene.remove(p.m); p.m.material.dispose(); } FX.parts.splice(i, 1); } }
+  let k = 0; for (const p of FX.parts) if (p.inst && k < SPRAY_N) { p.m.updateMatrix(); spray.setMatrixAt(k, p.m.matrix); spray.setColorAt(k, p.inst); sprayFade.setX(k, p.a); k++; }
+  if (k || spray.count) { spray.count = k; spray.instanceMatrix.needsUpdate = true; spray.instanceColor.needsUpdate = true; sprayFade.needsUpdate = true; } }
