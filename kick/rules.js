@@ -29,7 +29,7 @@
       if (p[1] > B0[1] + 4 && e < dd) { dd = e; dj = j; } else if (p[1] <= B0[1] + 3 && f < sd && f > 3) { sd = f; sj = j; } });
     const go = (j, q, role, k) => { const Pj = (M.AP && M.AP[j]) || G.PH.AVG, f0 = S0.A[j].map(cm), qq = q.map(cm); ev.push({ t: t0, kind: 'call', c: j, role, tr: t0, rc: cm(Pj.react || .25), V: cm((Pj.vmax || 8.4) * k), from: f0, g: qq, q: qq }); };
     if (dj >= 0) { const p = S0.A[dj], sg = Math.sign(p[0] - from[0]) || 1; go(dj, [clamp(p[0] + sg * 6, -32, 32), Math.min(Lz - .8, p[1] + 3)], 'decoy', .85); rd.decoy = dj; }
-    if (sj >= 0) { const sg = Math.sign(B0[0]) || 1; go(sj, [clamp(B0[0] - sg * 7, -32, 32), B0[1] - 3], 'support', .6); rd.support = sj; }
+    if (sj >= 0) { const sg = Math.sign(B0[0]) || 1; go(sj, [clamp(B0[0] - sg * 9, -32, 32), B0[1] - 4], 'support', .6); rd.support = sj; }
     rd.call = i; return rd; }
   /* the live aim preview the game rebuilds while he holds the aim: copies the committed events (holds cloned so the steer never leaks),
      bends his receive coast toward the pull and lets mates read the hold. game.js calls exactly this; tests run it headless */
@@ -86,7 +86,7 @@
           St.D.forEach((d, j) => { if (!lost && !beat.has(j) && PH.reachTime((M.DP && M.DP[j]) || PH.AVG, d, St.Dv[j], q, .7, M.wet ? PH.SURF.wet : PH.SURF.dry) < (t1 - t0) / 2 && hyp(d[0] - q[0], d[1] - q[1]) < hyp(St.A[h][0] - q[0], St.A[h][1] - q[1])) lost = true; }); }
         D.dribble = { touches: dr.touches.length, ahead: dr.ahead, heavy: dr.heavy, takeOns: tko };
         chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = null; D.dur = dur;
-        if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; } else end = 'tackled'; }
+        if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; G.reshapeHold(M, ev, h, B, T, h); } else end = 'tackled'; }
       else { const W = world(M, E.S, ts, ev, h, o), TR = []; D.skel = skelFor(M, ev, h, ts, B, L); W.skel = D.skel; const r = SIM.fly(W, B, L, { path: o.path, track: TR }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v), surf: r.strike.surf } : null; D.surf = r.surf; D.duel = r.duel ? 1 : 0; D.path = o.path ? r.path : null; D.endAt = r.end; D.wonBy = r.j; D.touches = r.touches || []; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
         out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
         if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
@@ -104,15 +104,15 @@
                 const floor = LY.coast && run > 1.6 ? Math.min(6.8, Math.max(3.1, run * .72)) : sp;
                 const spd = Math.max(sp, floor); vx = ux * spd; vz = uz * spd; }
               ev.push(LY.coast ? { t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at, v: [cm(vx), cm(vz)], touch: cm(r.touch || 0), face: r.face, run: cm(r.run || 0) } : { t: cm(ts + r.t), kind: 'hold', i: r.to, at: r.at });
-              /* facing away from goal he must turn or lay it off first: a quarter second more for the press */ T = cm(ts + r.t + (r.away ? .25 : 0)); D.away = !!r.away; h = r.to; } }
+              /* facing away from goal he must turn or lay it off first: a quarter second more for the press */ T = cm(ts + r.t + (r.away ? .25 : 0)); D.away = !!r.away; h = r.to; G.reshapeHold(M, ev, h, B, T, h0); } }
           else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10;
             /* a ball nobody took: it goes dead (a throw or a goal kick to them), or it sits loose and the first man there has it */
             if (r.kind === 'out') { out = r.end[1] < -105 || r.end[1] > -0.5 ? 'goalkick' : 'throw'; end = out; }
             else if (r.kind === 'stopped' || r.kind === 'heavy') { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.end });
               const L = loose(M, ts + r.t, ev, h0, r); D.loose = L;
               if (L.mate != null) { out = 'loose'; const t0 = cm(ts + r.t), here = G.posAt(M, ev, L.mate, t0), dist = hyp(here[0] - r.end[0], here[1] - r.end[1]);
-                if (dist < .35) { ev.push({ t: t0, kind: 'hold', i: L.mate, at: here.map(cm) }); T = t0; h = L.mate; }
-                else { const t1 = cm(t0 + Math.max(L.dt, dist / 7, .2)); ev.push({ t: t0, t1: t1, kind: 'carry', i: L.mate, from: here.map(cm), to: r.end }); ev.push({ t: t1, kind: 'hold', i: L.mate, at: r.end }); T = t1; h = L.mate; } }
+                if (dist < .35) { ev.push({ t: t0, kind: 'hold', i: L.mate, at: here.map(cm) }); T = t0; h = L.mate; G.reshapeHold(M, ev, h, B, T, h0); }
+                else { const t1 = cm(t0 + Math.max(L.dt, dist / 7, .2)); ev.push({ t: t0, t1: t1, kind: 'carry', i: L.mate, from: here.map(cm), to: r.end }); ev.push({ t: t1, kind: 'hold', i: L.mate, at: r.end }); T = t1; h = L.mate; G.reshapeHold(M, ev, h, B, T, h0); } }
               else { ev.pop(); out = 'lost'; end = 'lost'; } }
             else end = r.kind; } } }
       D.chosen = chosen; D.out = out; D.exe = exe; D.dec = chosen ? Math.round(100 * Math.pow(clamp(valueOf(chosen) / den, 0, 1), 1.1)) : 0; D.label = chosen ? (E.list.find(q => q.id === chosen) || {}).label || '' : 'a ball to nobody';
@@ -144,7 +144,7 @@
     for (let i = 0; i <= n; i++) pts.push([cm(B[0] + (t[0] - B[0]) * i / n), cm(B[1] + (t[1] - B[1]) * i / n)]);
     const vd = opt.kind === 'shot' ? 48 : opt.kind === 'carry' ? 10 : opt.air ? 9 : 28; return { pts, ms: Math.max(80, Math.round(d / vd * 1000)) }; }
   // the same option as an aimed ball: the vector to it and the type a good player would pick
-  function aimFor(B, opt, o = {}) { const t = opt.kind === 'shot' ? [opt.target[0], 1] : opt.target; return { aim: { dx: cm(t[0] - B[0]), dz: cm(t[1] - B[1]), curve: o.curve || 0, type: o.type || (opt.kind === 'shot' ? 'driven' : opt.air ? 'lofted' : 'ground') } }; }
+  function aimFor(B, opt, o = {}) { const t = opt.kind === 'shot' ? [opt.target[0], 1] : opt.target; return { aim: { dx: cm(t[0] - B[0]), dz: cm(t[1] - B[1]), curve: o.curve || 0, type: o.type || (opt.kind === 'shot' ? 'shot' : opt.air ? 'lofted' : 'ground') } }; }
   // the bot: plays the best option at once, each decision (tests and the screenshot run)
   // the bot is a patient side: it will not snatch at a shot under 15 in 100 while a safe ball (70 in 100 or better) keeps the move alive
   function patient(E) { const b = E.best; if (!b) return b;

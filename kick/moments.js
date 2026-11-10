@@ -69,9 +69,13 @@
       else if (runners.includes(i)) { type = 'behind'; tx = clamp(a.x * .6, -16, 16); tz = Math.min(-6, lineZ + 8 + R() * 10); v = 7.6; }
       else if (cb(a.role)) { if (phase === 'buildout' && r < (tn(i) === 'drop' ? .85 : .5)) { type = 'drop'; tx = sd * (17 + R() * 6); tz = a.z - 3 - R() * 3; v = 4; } }
       else if (fb(a.role)) { if (tn(i) === 'inside' && r < .45) { type = 'underlap'; tx = sd * (11 + R() * 5); tz = Math.min(-5, A[ci].z + 6 + R() * 6); v = 5.6; }
-        else if (same && wideBall && r < (tn(i) === 'overlap' ? .85 : tn(i) === 'hold' ? .35 : .7)) { type = 'overlap'; tx = sd * (29 + R() * 3); tz = Math.min(-4, A[ci].z + 13 + R() * 8); v = 7; } else if (r < (tn(i) === 'hold' ? .3 : .5)) { type = 'support'; tz = a.z + 6 + R() * 5; v = 4.5; } }
+        else if (same && wideBall && r < (tn(i) === 'overlap' ? .85 : tn(i) === 'hold' ? .35 : .7)) { type = 'overlap'; tx = sd * (29 + R() * 3); tz = Math.min(-4, A[ci].z + 13 + R() * 8); v = 7; } else if (r < (tn(i) === 'hold' ? .3 : .5)) { type = 'support'; const k = R(); tx = sd * Math.max(Math.abs(a.x), 18); tz = a.z + 4 + k * 5; v = 4.5; } }
       else if (mid(a.role)) { if (same && wideBall && r < .45) { type = 'underlap'; tx = sd * (13 + R() * 5); tz = Math.min(-5, A[ci].z + 12 + R() * 8); v = 6.6; }
-        else if (r < (tn(i) === 'check' ? .8 : tn(i) === 'thirdman' ? .5 : .7)) { type = 'check'; const dx = cx - a.x, dz = A[ci].z - a.z, d = hyp(dx, dz) || 1; tx = a.x + dx / d * 6; tz = a.z + dz / d * 6 - 2; v = 5; }
+        else if (r < (tn(i) === 'check' ? .8 : tn(i) === 'thirdman' ? .5 : .7)) {
+          const d0 = hyp(a.x - cx, a.z - A[ci].z), side = (a.x >= cx ? 1 : -1) || sd;
+          if (d0 <= 16) { type = 'check'; tx = clamp(cx + side * 10, -28, 28); tz = Math.min(A[ci].z - 8, a.z + 1); v = 5; }
+          else if (tn(i) === 'drop') { type = 'drop'; tx = clamp(a.x + sd * 4, -30, 30); tz = a.z - 6; v = 4.4; }
+          else { type = 'thirdman'; tx = a.x * .7; tz = Math.min(-6, lineZ + 5); v = 6.5; } }
         else { type = 'thirdman'; tx = a.x * .7; tz = Math.min(-6, lineZ + 5 + R() * 5); v = 6.5; } }
       else if (wing(a.role) || st(a.role)) { const pb = tn(i) === 'behind' ? .7 : tn(i) === 'check' ? .3 : tn(i) === 'inside' ? .5 : .55; if (r < pb) { type = 'behind'; tx = clamp(a.x * (st(a.role) ? 1 : tn(i) === 'inside' ? .35 : .6) + (R() - .5) * 8, -24, 24); tz = Math.min(-6, lineZ + 8 + R() * 10); v = 7 + R(); }
         else if (r < .8 || st(a.role)) { type = 'check'; tx = a.x + (cx - a.x) * .2; tz = a.z - 7 - R() * 4; v = 5.2; } else { type = 'hold'; } }
@@ -83,6 +87,18 @@
       let bj = -1, bd = 24; A.forEach((b, j) => { if (j === i || j === ci || b.role === 'GK' || !['hold', 'support', 'check', 'drop'].includes(b.run.type) || b.cov) return; const e = hyp(b.x - a.x, b.z - a.z); if (e < bd && b.z <= a.z + 4) { bd = e; bj = j; } });
       if (bj < 0) return; const b = A[bj], tx = b.x + (a.x - b.x) * .75, tz = b.z + (a.z - b.z) * .75, d = hyp(tx - b.x, tz - b.z); if (d < 2) return; const v = 5.5, dur = d / v;
       b.cov = i; b.run = { type: 'cover', d0: cm(r.d0 + .5), dur: cm(dur), vx: (tx - b.x) / dur, vz: (tz - b.z) / dur }; });
+    /* keep width and depth: check, support, cover and drop stay at least 8 m from the carrier and 5.5 m from each other, so a hold does not collapse around the ball */
+    { const MIN_H = 8, MIN_M = 5.5, H = A[ci], ends = A.map((a, i) => { if (i === ci || a.role === 'GK') return [a.x, a.z]; const r = a.run, dur = r.dur || 0; return [a.x + r.vx * dur, a.z + r.vz * dur]; });
+      const soft = a => ['hold', 'support', 'check', 'drop', 'cover'].includes(a.run.type);
+      for (let pass = 0; pass < 6; pass++) A.forEach((a, i) => { if (i === ci || a.role === 'GK' || !soft(a)) return; let [tx, tz] = ends[i];
+        const dx = tx - H.x, dz = tz - H.z, d = hyp(dx, dz) || 1e-6; if (d < MIN_H) { tx = H.x + dx / d * MIN_H; tz = H.z + dz / d * MIN_H; }
+        A.forEach((b, j) => { if (j === i || j === ci || b.role === 'GK') return; const ex = tx - ends[j][0], ez = tz - ends[j][1], e = hyp(ex, ez) || 1e-6; if (e < MIN_M) { const k = (MIN_M - e) / 2; tx += ex / e * k; tz += ez / e * k; ends[j][0] -= ex / e * k; ends[j][1] -= ez / e * k; } });
+        ends[i] = [clamp(tx, -32.5, 32.5), clamp(tz, -103, -2)]; });
+      /* a man who starts more than 10 m away may take a step to a better angle, but he must not walk in on the ball */
+      A.forEach((a, i) => { if (i === ci || a.role === 'GK' || !soft(a)) return; const d0 = hyp(a.x - H.x, a.z - H.z); if (d0 <= 10) return; let [tx, tz] = ends[i], d1 = hyp(tx - H.x, tz - H.z), floor = Math.max(MIN_H, d0 - 2); if (d1 >= floor) return;
+        const dx = tx - H.x, dz = tz - H.z, d = hyp(dx, dz) || 1e-6; ends[i] = [clamp(H.x + dx / d * floor, -32.5, 32.5), clamp(H.z + dz / d * floor, -103, -2)]; });
+      A.forEach((a, i) => { if (i === ci || a.role === 'GK' || !soft(a)) return; const [tx, tz] = ends[i], d = hyp(tx - a.x, tz - a.z), v = hyp(a.run.vx, a.run.vz) || (a.run.type === 'hold' ? 0 : 5), dur = v > 0 && d > .5 ? d / v : 0;
+        a.run.dur = cm(dur); a.run.vx = dur ? (tx - a.x) / dur : 0; a.run.vz = dur ? (tz - a.z) / dur : 0; }); }
     A.forEach(a => { a.x = cm(a.x); a.z = cm(a.z); a.run.vx = cm(a.run.vx); a.run.vz = cm(a.run.vz); });
     // the defence: a unit at its line height, compact, shifted to the ball, with one man pressing; in a counter most are chasing back
     const shiftK = phase === 'switch' ? .62 : .5, cz = BL.cz * (phase === 'counter' ? .6 : 1), dj = phase === 'turnover' ? 3.4 : 1.2;
@@ -173,6 +189,13 @@
         const behind = x.recv === i || x.to[1] > x.from[1] + 8; if (!behind) continue;
         const tOn = reachOn(M, ev, i, x, vmax); if (tOn != null && T >= tOn - 1e-9) hit = { t: x.t, t1: x.t1, to: x.to, recv: x.recv, on: tOn, tEnd: x.t1 + 1.8 }; } }
     return hit; }
+  /* every ball he has already gone for, in time order: a new flight must continue from the last chase, not restart from a later scripted pose */
+  function chaseChain(M, ev, i, T) { if (!ev) return []; const vmax = (M.AP && M.AP[i] && M.AP[i].vmax) || 8.4, segs = [];
+    for (const x of ev) {
+      if (x.kind === 'flight' && x.t <= T + 1e-9) {
+        const behind = x.recv === i || x.to[1] > x.from[1] + 8; if (!behind) continue;
+        const tOn = reachOn(M, ev, i, x, vmax); if (tOn != null && T >= tOn - 1e-9) segs.push({ t: x.t, t1: x.t1, to: x.to, recv: x.recv, on: tOn, tEnd: x.t1 + 1.8 }); } }
+    return segs; }
   const chasing = (M, ev, i, T) => !!chaseFlight(M, ev, i, T);
   function recoverAt(M, ev, i, T, p) { if (!ev || holderAt(ev, T) === i) return p;
     const c = callAt(ev, i, T), early = LY.checkback; let t0 = null;
@@ -224,15 +247,27 @@
   function runLabel(M, ev, i, T) { const a = M.A[i]; if (!a) return { back: false, run: false, text: '' }; const back = checkingBack(M, ev, i, T), ch = chasing(M, ev, i, T);
     const run = back || ch || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur);
     return { back, run, hot: !back && run && (ch || a.run.type === 'behind' || a.run.type === 'overlap' || a.run.type === 'thirdman'), text: back ? 'checking' : run ? (a.run.type === 'behind' || ch ? 'in behind' : a.run.type === 'check' ? 'showing' : a.run.type === 'overlap' || a.run.type === 'underlap' ? 'overlap' : 'moving') : '' }; }
+  /* after a back pass or a later hold, mates are reshaped: one offers into the vacated lane, anyone who has drifted too close steps out to width */
+  function shapeAt(M, ev, i, T, p) { let sh = null; for (const e of ev) if (e.kind === 'shape' && e.c === i && e.t <= T + 1e-9) sh = e; if (!sh) return p;
+    const L = hyp(sh.g[0] - sh.from[0], sh.g[1] - sh.from[1]) || 1, dur = L / (sh.v || 5), u = clamp((T - sh.t) / dur, 0, 1), e2 = u * u * (3 - 2 * u);
+    return [sh.from[0] + (sh.g[0] - sh.from[0]) * e2, sh.from[1] + (sh.g[1] - sh.from[1]) * e2]; }
+  function reshapeHold(M, ev, h, vacated, T, except) { if (!ev || h < 0) return; const S = stateAt(M, T, ev), H = S.A[h]; if (!H) return;
+    const MIN_H = 8, skip = new Set([h].concat(except == null || except < 0 ? [] : [except])), running = (i) => { const r = M.A[i] && M.A[i].run; return r && ['behind', 'overlap', 'underlap', 'thirdman'].includes(r.type) && T < r.d0 + r.dur + .3; }, busy = (i) => running(i) || chasing(M, ev, i, T);
+    const used = new Set(), push = (i, g, type, v) => { if (skip.has(i) || used.has(i) || busy(i) || !S.A[i]) return; used.add(i); ev.push({ t: cm(T), kind: 'shape', c: i, from: S.A[i].map(cm), g: [cm(clamp(g[0], -32.5, 32.5)), cm(clamp(g[1], -103, -2))], v: cm(v || 5), type }); };
+    if (vacated && hyp(vacated[0] - H[0], vacated[1] - H[1]) > 4) { let bi = -1, bd = 28; S.A.forEach((p, i) => { if (skip.has(i) || !p || M.A[i].role === 'GK' || busy(i)) return; const e = hyp(p[0] - vacated[0], p[1] - vacated[1]); const mid = /CM|DM|AM|LM|RM|WB|ST/.test(M.A[i].role || ''); if (e < bd && (mid || e < 16)) { bd = e; bi = i; } });
+      if (bi >= 0) { let tx = vacated[0], tz = Math.min(-4, vacated[1] + 3), dx = tx - H[0], dz = tz - H[1], d = hyp(dx, dz) || 1; if (d < MIN_H) { tx = H[0] + dx / d * MIN_H; tz = H[1] + dz / d * MIN_H; } push(bi, [tx, tz], 'offer', 6.2); } }
+    S.A.forEach((p, i) => { if (skip.has(i) || !p || M.A[i].role === 'GK' || used.has(i) || busy(i)) return; const dx = p[0] - H[0], dz = p[1] - H[1], d = hyp(dx, dz) || 1e-6; if (d >= MIN_H) return;
+      let ux = dx / d, uz = dz / d; if (d < 2) { ux = Math.sign(p[0] - H[0] || 1); uz = -.4; const n = hyp(ux, uz); ux /= n; uz /= n; } push(i, [H[0] + ux * MIN_H, H[1] + uz * MIN_H], 'space', 4.8); }); }
   function runAt(M, ev, i, T) {
-    const raw = rawAt(M, ev, i, T), rec = recoverAt(M, ev, i, T, raw), ch = chaseFlight(M, ev, i, T, true); if (!ch) return rec;
+    const raw = rawAt(M, ev, i, T), rec = recoverAt(M, ev, i, T, raw), ch = chaseFlight(M, ev, i, T, true), posedAt = t => shapeAt(M, ev, i, t, recoverAt(M, ev, i, t, rawAt(M, ev, i, t))); if (!ch) return posedAt(T);
     const react = (M.AP && M.AP[i] && M.AP[i].react) || .25, V = (M.AP && M.AP[i] && M.AP[i].vmax) || 8.4, a0 = Math.max(6, (M.AP && M.AP[i] && M.AP[i].a0) || 9.6);
     /* keep a pre-release aim chase going through the flight's react window, then bend toward the real landing from where he already is;
-       once he has gone, he stays on that path and eases to a stop at the landing, so dropping out of range cannot snap him back onto his script */
-    const segs = []; if (!ch.aim) { const pre = chaseFlight(M, ev, i, ch.t - 1e-6, true); if (pre && (pre.aim || pre.t !== ch.t)) segs.push(pre); } segs.push(ch);
-    const tFirst = Math.max(segs[0].t + react, segs[0].on || segs[0].t); if (T <= tFirst) return rec;
-    let p = recoverAt(M, ev, i, tFirst, rawAt(M, ev, i, tFirst)), tP = tFirst;
-    const dt0 = .05, q0 = recoverAt(M, ev, i, Math.max(0, tFirst - dt0), rawAt(M, ev, i, Math.max(0, tFirst - dt0)));
+       once he has gone, he stays on that path and eases to a stop at the landing, so dropping out of range cannot snap him back onto his script.
+       Until that first step, and as the start of the ease, stay on the shaped pose so a late chase cannot yank him off a reshape or a finished run. */
+    const segs = chaseChain(M, ev, i, T); if (ch.aim && !segs.some(s => s.aim && s.t === ch.t)) segs.push(ch); if (!segs.length) segs.push(ch);
+    const tFirst = Math.max(segs[0].t + react, segs[0].on || segs[0].t); if (T <= tFirst) return posedAt(T);
+    let p = posedAt(tFirst), tP = tFirst;
+    const dt0 = .05, q0 = posedAt(Math.max(0, tFirst - dt0));
     const bx = segs[0].to[0] - p[0], bz = segs[0].to[1] - p[1], bL = hyp(bx, bz) || 1;
     let v0 = Math.max(0, ((p[0] - q0[0]) / dt0) * bx / bL + ((p[1] - q0[1]) / dt0) * bz / bL);
     for (let k = 0; k < segs.length; k++) { const s = segs[k], tS = Math.max(tP, s.t + react, s.on || s.t), tN = k + 1 < segs.length ? Math.min(T, segs[k + 1].t + react) : T;
@@ -268,7 +303,7 @@
       const u = (T - x.t) / 0.05, k = Math.max(0, Math.min(Math.floor(u), x.rt.length - 2)), f = Math.max(0, Math.min(u - k, 1)), a = x.rt[k], b = x.rt[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
     if (!e) return runAt(M, ev, i, T); if (e.kind === 'carry') { if (e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), w = PH.carryPt(e.dr, q.s); return [e.from[0] + w[0], e.from[1] + w[1]]; } const u = clamp((T - e.t) / Math.max(1e-4, e.t1 - e.t), 0, 1), e2 = u * u * (3 - 2 * u); return [e.from[0] + (e.to[0] - e.from[0]) * e2, e.from[1] + (e.to[1] - e.from[1]) * e2]; }
     return holdCoast(e, T).p; }
-  function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9 && x.kind !== 'call') e = x; return e; }
+  function evAt(ev, T) { let e = ev[0]; for (const x of ev) if (x.t <= T + 1e-9 && x.kind !== 'call' && x.kind !== 'shape') e = x; return e; }
   function ballAt(M, ev, T) { const e = evAt(ev, T); if (e.kind === 'hold') return holdCoast(e, T).p; if (e.kind === 'carry' && e.dr) { const q = PH.dribbleAt(e.dr, T - e.t), s = q.s + q.ahead < e.dr.d + .3 ? q.s + q.ahead : e.dr.d + .3; const w = PH.carryPt(e.dr, s); return [e.from[0] + w[0], e.from[1] + w[1]]; } if (e.kind === 'carry') return e.to.slice(); const u = clamp((T - e.t) / (e.t1 - e.t), 0, 1); return [e.from[0] + (e.to[0] - e.from[0]) * u, e.from[1] + (e.to[1] - e.from[1]) * u]; }
   const holderAt = (ev, T) => { const e = evAt(ev, T); return e.kind === 'flight' ? -1 : e.i; };
   function stepDefs(M, ev, Dp, s, dt, raw) { const b = ballAt(M, ev, s), h = holderAt(ev, s), A = M.A.map((a, i) => (raw ? rawAt : posAt)(M, ev, i, s)), sh = clamp(b[0] * M.shiftK, -12, 12);
@@ -426,6 +461,6 @@
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
   /* the M5 switches read the central layers (layers.js): pair and onPass are the press layer */
   const OPT = { backStep: false, get pair() { return LY.press; }, set pair(v) { LY.press = !!v; }, get onPass() { return LY.press; }, set onPass(v) { LY.press = !!v; }, get shadow() { return LY.shadow; }, set shadow(v) { LY.shadow = !!v; }, get gap() { return LY.gap; }, set gap(v) { LY.gap = !!v; } }; // M5: press pair/on-pass, multi cover-shadow, back-row gap resolve (tests A/B)
-  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, rawAt, runAt, velAt, checkingBack, chasing, chaseFlight, isOffsidePos, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, cm, hyp, clamp };
+  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, rawAt, runAt, velAt, checkingBack, chasing, chaseFlight, isOffsidePos, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, reshapeHold, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
