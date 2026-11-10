@@ -122,7 +122,7 @@
      pulls up. He only commits while the plan is worth it: if the ball's spot is more than 14 m off his line he keeps his run */
   function receive(m, i, t, W, PP, SF, travelled) {
     if (!m.A) { const q0 = W.mateAt(i, t - DT), q1 = W.mateAt(i, t); m.A = PH.agent(q1[0], q1[1], Object.assign({}, (W.ap && W.ap[i]) || PH.AVG, { react: 0 }), { v: [(q1[0] - q0[0]) / DT, (q1[1] - q0[1]) / DT] }); m.A.goal = q1.slice(); m.A.arrive = true;
-      let dmin = 1e9; for (const q of PP) { const e = (q[0] - q1[0]) * (q[0] - q1[0]) + (q[2] - q1[1]) * (q[2] - q1[1]); if (e < dmin) dmin = e; } const fwd = PP.length > 1 && PP[PP.length - 1][2] > PP[0][2] + 4; m.inv = dmin < (fwd ? 900 : 196); m.fwd = fwd; m.plan = null; }
+      let dmin = 1e9; for (const q of PP) { const e = (q[0] - q1[0]) * (q[0] - q1[0]) + (q[2] - q1[1]) * (q[2] - q1[1]); if (e < dmin) dmin = e; } const fwd = PP.length > 1 && PP[PP.length - 1][2] > PP[0][2] + 8; m.inv = dmin < (fwd ? 900 : 196); m.fwd = fwd; m.plan = null; }
     if (!m.inv) { const q = W.mateAt(i, t), q0 = W.mateAt(i, t - DT); m.A.p = q.slice(); m.A.v = [(q[0] - q0[0]) / DT, (q[1] - q0[1]) / DT]; m.x = q[0]; m.z = q[1]; return; }
     /* of the spots he can reach, the earliest, unless one in the next 0.6 s is a much easier touch (a dropping ball let down to the
        chest or foot, or taken after its bounce; a ball on the ground he takes at once): he picks the easiest of those, earlier ones winning ties */
@@ -210,7 +210,7 @@
       // the frame and the goal line
       if (pz < 0 && bz >= 0) { const inX = bx > -GOAL.w / 2 + R && bx < GOAL.w / 2 - R, inY = by < GOAL.h - R; out = { kind: inX && inY ? 'goal' : by >= GOAL.h - R && inX ? 'over' : 'wide', gx: cm(bx), gy: cm(by) }; break; }
       if (bx < -34 || bx > 34 || bz < -106) { out = { kind: 'out' }; break; }
-      if (b.rest) { let closing = false; if (W.mateAt) for (let i = 0; i < mates.length; i++) { if (i === W.passer) continue; const m = mates[i]; if (!m.A) continue; const ta = PH.reachTime(m.A.P, m.A.p, m.A.v, [bx, bz], .6, SF, 3); if (ta < 2.4) { closing = true; break; } } if (!closing) { out = { kind: 'stopped' }; break; } }
+      if (b.rest) { const shot = S.target && S.target[1] > 0; let closing = false; if (!shot && W.mateAt) for (let i = 0; i < mates.length; i++) { if (i === W.passer) continue; const m = mates[i]; if (!m.A) continue; const ta = PH.reachTime(m.A.P, m.A.p, m.A.v, [bx, bz], .6, SF, 3); if (ta < 2.4) { closing = true; break; } } if (shot || !closing) { out = { kind: 'stopped' }; break; } }
     }
     if (!out) out = { kind: 'stopped' };
     return Object.assign(out, { touches, strike: S, end: [cm(b.p[0]), cm(b.p[2])], maxY: cm(maxY), t: cm(t), path, keeperX: K ? cm(K.x) : null, keeperDive: K ? K.dive : 0, mates: mates.map(m => [cm(m.x), cm(m.z)]), defs: defs.map(d => [cm(d.x), cm(d.z)]) });
