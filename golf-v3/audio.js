@@ -226,8 +226,12 @@
   const SFX_ = {
     hit,
     ui: k => k === 'back' ? tone(660, 520, 0.06, 0.035) : k === 'ok' ? (tone(784, 784, 0.09, 0.03), tone(1175, 1175, 0.12, 0.025, 'sine', 0.07)) : tone(1046, 980, 0.035, 0.03),
-    lip: at => { const w = where(at); if (!ps('scup', { pan: w.pan, gain: 0.55, rate: 1.1 + rnd() * 0.1, dur: 0.32 })) { kenney('k_rattle', 0.7, 1.3); setTimeout(() => kenney('k_rattle', 0.45, 1.6), 70); tone(1900, 1600, 0.05, 0.03); }
-      react('ooh', 0.6, 0.15); react('groan', 0.35, 1.0); },
+    // a near miss: the ball clicks on the rim and stays out. Never the cup recording (a ball dropping in): Nelson heard near putts
+    // as holed (2026-11-10). kind: 'lip' (one rim click and the run round), 'horseshoe' (round the rim), 'over' (a fast ball skims it)
+    lip: (kind, at) => { if (Array.isArray(kind)) { at = kind; kind = 'lip'; } const w = where(at), clicks = kind === 'horseshoe' ? 3 : kind === 'over' ? 1 : 2;
+      for (let k = 0; k < clicks; k++) { const dt = k * (kind === 'horseshoe' ? 75 : 70), g = (kind === 'over' ? 0.3 : 0.6) * Math.pow(0.65, k), r = 1.3 + k * 0.15 + rnd() * 0.08;
+        setTimeout(() => { if (!E.has('k_rattle')) return tone(1900 - k * 150, 1600 - k * 150, 0.05, 0.03 * g / 0.6); E.play('k_rattle', { gain: g, rate: r, pan: w.pan, lp: 6000 }); }, dt); }
+      if (kind === 'over') react('ooh', 0.3, 0.2); else { react('ooh', 0.6, 0.15); react('groan', 0.35, 1.0); } },
     chime: lvl => { const ns = lvl >= 2 ? [0, 4, 7, 12] : lvl >= 1 ? [0, 4, 7] : [0, 7]; ns.forEach((n, i) => tone(523 * Math.pow(2, n / 12), 523 * Math.pow(2, n / 12), 0.9, 0.018, 'sine', i * 0.11));
       if (pendingClap) { clearTimeout(pendingClap); pendingClap = null; } clap(1 + (lvl >= 2 ? 1 : 0), 0.25); },
     clap: lvl => clap(lvl || 0),
