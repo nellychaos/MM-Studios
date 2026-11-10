@@ -9,11 +9,11 @@ function checkback(n = 150) {
       if (i === M.carrier || (a.run.type !== 'behind' && a.run.type !== 'thirdman')) return;
       behind++;
       for (const T of [2.0, 2.8]) {
-        const raw = G.runPos(M, i, T), p = G.runAt(M, ev, i, T), b = G.ballAt(M, ev, T);
-        const L = Math.max(M.lineZ, Math.min(-6, b[1] + 7)), past = raw[1] > L - .5 && raw[1] > b[1] + .4;
+        const raw = G.runPos(M, i, T), p = G.runAt(M, ev, i, T);
+        const past = G.isOffsidePos(M, ev, T, raw);
         const rec = G.checkingBack(M, ev, i, T), drop = past ? raw[1] - p[1] : 0;
         if (T === 2) { if (past) past2++; if (rec) rec2++; drop2 += drop; }
-        else { if (past) past28++; if (rec) rec28++; drop28 += drop; if (past && p[1] > L - .4 && !rec) stuck++; }
+        else { if (past) past28++; if (rec) rec28++; drop28 += drop; if (past && G.isOffsidePos(M, ev, T, p) && !rec) stuck++; }
       }
     });
   }

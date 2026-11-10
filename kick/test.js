@@ -2,7 +2,7 @@
 const G = require('./moments.js'), RU = require('./rules.js'), SIM = require('./sim.js'); let fail = 0, pass = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const J = JSON.stringify;
-/* layers (layers.js): the suite runs with whatever KICK_LAYERS sets (calm by default, KICK_LAYERS=all for everything on); a block that
+/* layers (layers.js): the suite runs with whatever KICK_LAYERS sets (defaults: every layer on except live; KICK_LAYERS=calm for all off); a block that
    tests one layer turns it on for itself and puts the switches back after */
 const LY = require('./layers.js'); let LYsaved = []; const LYon = names => { LYsaved.push(Object.assign({}, LY.F)); for (const n of names) LY.F[n] = true; }, LYback = () => Object.assign(LY.F, LYsaved.pop()), LYoff = names => { LYsaved.push(Object.assign({}, LY.F)); for (const n of names) LY.F[n] = false; };
 // generator: same seed, same moment; a thousand seeds all make a real moment, with variety
@@ -244,7 +244,7 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(CB.pastAt28 >= 40 && CB.rateAt28 > .55 && CB.meanDropAt28 > 1.2, 'unused deep runners check back in the aim/grace window ' + CB.rateAt28 + ' drop ' + CB.meanDropAt28 + ' m of ' + CB.pastAt28);
   ok(CB.rateAt2 > .25 && CB.meanDropAt28 > CB.meanDropAt2 + 1, 'check-back is underway by 2 s and deepens through grace ' + CB.rateAt2 + ' then drop ' + CB.meanDropAt28); LYback();
   let cN = 0, cBack = 0, cOn = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), h = M.carrier, S0 = G.stateAt(M, 0), B = S0.A[h]; let bi = -1, bz = -99; S0.A.forEach((p, i) => { if (i !== h && M.A[i].role !== 'GK' && p[1] > bz) { bz = p[1]; bi = i; } }); if (bi < 0) continue;
-    const aim = { dx: S0.A[bi][0] - B[0], dz: Math.max(18, S0.A[bi][1] - B[1] + 12), curve: 0, type: 'through' }, ev = G.start(M), rd = RU.calls(M, ev, h, 1.2, aim, 1); if (!rd || rd.call == null || rd.call < 0) continue; const i = rd.call, c = ev.find(e => e.kind === 'call' && e.c === i && e.role === 'run'), Sp = G.stateAt(M, c.tr + .8, ev), S2 = G.stateAt(M, c.tr + 3.4, ev), L2 = Math.max(M.lineZ, Math.min(-6, S2.ball[1] + 7)); if (!(Sp.A[i][1] > Math.max(M.lineZ, Math.min(-6, Sp.ball[1] + 7)) - .5)) continue; cN++; if (S2.A[i][1] < Sp.A[i][1] - .6) cBack++; if (!G.offside(S2, i, S2.ball) || S2.A[i][1] <= L2 - .5) cOn++; }
+    const aim = { dx: S0.A[bi][0] - B[0], dz: Math.max(18, S0.A[bi][1] - B[1] + 12), curve: 0, type: 'through' }, ev = G.start(M), rd = RU.calls(M, ev, h, 1.2, aim, 1); if (!rd || rd.call == null || rd.call < 0) continue; const i = rd.call, c = ev.find(e => e.kind === 'call' && e.c === i && e.role === 'run'), t1 = c.tr + .8, t2 = c.tr + 3.4; if (!G.isOffsidePos(M, ev, t1, G.rawAt(M, ev, i, t1))) continue; const Sp = G.stateAt(M, t1, ev), S2 = G.stateAt(M, t2, ev); cN++; if (S2.A[i][1] < Sp.A[i][1] - .6) cBack++; if (!G.offside(S2, i, S2.ball) && !G.isOffsidePos(M, ev, t2, S2.A[i])) cOn++; }
   ok(cN >= 40 && cBack / cN > .85 && cOn / cN > .85, 'an unused called run returns onside ' + cBack + '/' + cN + ' onside ' + cOn);
   let bad = 0; for (let s = 1; s <= 80; s++) { const M = G.make(s + 400), S = G.stateAt(M, 0), B = S.ball; for (let i = 0; i < M.A.length; i++) if (i !== M.carrier && G.offside(S, i, B)) bad++; } ok(bad === 0, 'a new moment does not leave anyone stranded offside'); }
 { /* M1.5 snap test: model positions sampled at 20 Hz over bot chains (tools/snaps.js); baseline before M1.5 was 204 m/s, 4088 m/s2, rate .0996 */ const Q = require('./tools/snaps.js').snaps(60); ok(Q.pos < 11, 'no player teleports, max implied speed ' + Q.pos.toFixed(1) + ' m/s under 11'); ok(Q.acc < 400, 'max implied accel ' + Q.acc.toFixed(0) + ' under 400'); ok(Q.rate < .05, 'snap rate ' + Q.rate.toFixed(3) + ' under .05'); }
@@ -376,18 +376,24 @@ LYon(['checkback', 'coast', 'steer']);
 LYback();
 { /* layers.js: the switches, the address form and the calm paths */
   const sv = Object.assign({}, LY.F);
-  ok(J(LY.set('checkback,shadow')) === J(['shadow', 'checkback']) && LY.spec() === 'shadow,checkback', 'layers: ?layers=checkback,shadow turns on exactly those ' + LY.spec());
-  ok(LY.set('all').length === LY.NAMES.length && LY.spec() === 'all' && LY.set('').length === 0 && LY.set('nonsense, press').length === 1, 'layers: all, none and unknown names');
+  LY.set('calm'); ok(LY.spec() === 'calm' && LY.set('all').length === LY.NAMES.length && LY.spec() === 'live', 'layers: calm and all (all-on writes back as live)');
+  LY.defaults(); ok(LY.F.press && LY.F.checkback && !LY.F.live && LY.spec() === '', 'layers: the default is every layer on except live');
+  ok(LY.set('live').indexOf('live') >= 0 && LY.F.press && LY.F.live, 'layers: ?layers=live turns on 10% time and leaves the others on');
+  ok(LY.set('tenth').indexOf('live') >= 0 && LY.F.live && LY.spec() === 'live', 'layers: ?layers=tenth is the same switch');
+  ok(LY.LIST.find(x => x[0] === 'live')[1].indexOf('10%') >= 0 && LY.TIME.hold === .1, 'layers: the control is 10% time until you release');
+  ok(LY.set('-press').indexOf('press') < 0 && LY.F.shadow && !LY.F.press && !LY.F.live, 'layers: ?layers=-press turns only that layer off');
+  ok(LY.set('calm,press,gap').length === 2 && LY.F.press && LY.F.gap && !LY.F.shadow, 'layers: calm then named switches');
+  ok(LY.set('nonsense, press').indexOf('press') >= 0 && LY.set('all,-live').indexOf('live') < 0, 'layers: unknown names and all minus live');
   ok(LY.NAMES.length === 10 && LY.LIST.every(x => x[1] && x[2] && !/[\u2013\u2014!]|--/.test(x[1] + x[2])), 'layers: every switch has a plain label and a line (no dashes, no exclamation marks)');
-  LY.set('press,gap'); ok(G.OPT.pair && G.OPT.onPass && G.OPT.gap && !G.OPT.shadow, 'layers: the M5 switches read the central config'); G.OPT.shadow = true; ok(LY.F.shadow, 'layers: and write it');
-  LY.set(''); { const M = G.make(9, .5), { r } = RU.bot(M); ok(!r.ev.some(e => e.kind === 'hold' && e.v) && !r.ev.some(e => e.steer), 'layers: calm holds carry no coast and no steer'); }
-  { LY.set(''); const a = G.make(14), ra = RU.play(a, []), A = G.stateAt(a, 2.5, ra.ev); LY.set('all'); const b = G.make(14), rb = RU.play(b, []), B = G.stateAt(b, 2.5, rb.ev); LY.set('');
+  LY.set('calm,press,gap'); ok(G.OPT.pair && G.OPT.onPass && G.OPT.gap && !G.OPT.shadow, 'layers: the M5 switches read the central config'); G.OPT.shadow = true; ok(LY.F.shadow, 'layers: and write it');
+  LY.set('calm'); { const M = G.make(9, .5), { r } = RU.bot(M); ok(!r.ev.some(e => e.kind === 'hold' && e.v) && !r.ev.some(e => e.steer), 'layers: calm holds carry no coast and no steer'); }
+  { LY.set('calm'); const a = G.make(14), ra = RU.play(a, []), A = G.stateAt(a, 2.5, ra.ev); LY.set('all'); const b = G.make(14), rb = RU.play(b, []), B = G.stateAt(b, 2.5, rb.ev); LY.set('calm');
     ok(J(A.D) !== J(B.D) || J(A.A) !== J(B.A), 'layers: switching them changes the play (seed 14 at 2.5 s)'); }
   Object.assign(LY.F, sv); }
 { /* jank and warp on the game's live frame path (tools/jank.js): a human paced touch, read 1 s, aim 2 s with a little finger wobble.
      Calm must be smoother than the baseline (810d994 measured 13.6 warps per 1000 frames, preview churn up to 3.3 m) */
   const JK = require('./tools/jank.js'), K = JK.load(), sv = Object.assign({}, LY.F);
-  LY.set(''); const c = JK.run(K, 40); LY.set('all'); const a = JK.run(K, 40); LY.set(''); const sw = JK.run(K, 30, { sweep: 8 });
+  LY.set('calm'); const c = JK.run(K, 40); LY.set('all'); const a = JK.run(K, 40); LY.set('calm'); const sw = JK.run(K, 30, { sweep: 8 });
   ok(c.warpsPer1kFrames < .5 && c.snaps === 0 && c.churn.max < .3 && c.release.max < .5, 'jank: calm has no warps, no snaps and a still picture while he aims ' + J({ w: c.warpsPer1kFrames, s: c.snaps, churn: c.churn.max, rel: c.release.max }));
   ok(a.warpsPer1kFrames < 1 && a.churn.max < .5, 'jank: every layer on stays near warp free ' + J({ w: a.warpsPer1kFrames, churn: a.churn.max, rel: a.release.max }));
   ok(c.reversals <= 5 && c.headingSnaps <= 5, 'jank: calm bodies do not reverse or snap their heading ' + c.reversals + ' ' + c.headingSnaps);
@@ -408,4 +414,26 @@ LYback();
   const sv = Object.assign({}, LY.F); LY.set('coast,steer'); const e = { t: 1, kind: 'hold', i: 3, at: [0, -30], v: [0, 5], sT: 1.4 }, a = Object.assign({}, e, { steer: [8, 0] }), b = Object.assign({}, e, { steer: [-8, 3] });
   const pa = G.holdCoast(a, 1.35).p, pb = G.holdCoast(b, 1.35).p, qa = G.holdCoast(a, 1.9).p, qb = G.holdCoast(b, 1.9).p;
   ok(Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < 1e-9 && Math.hypot(qa[0] - qb[0], qa[1] - qb[1]) > .2, 'steer: the pull bends the path only from when it was made'); Object.assign(LY.F, sv); }
+{ /* check-back: only an unused offside runner peels back; a man chasing a through ball keeps going, even once his scripted run is over */
+  const sv = Object.assign({}, LY.F); LY.defaults();
+  let chaseN = 0, chaseChk = 0, offN = 0, offChk = 0;
+  for (let s = 1; s <= 220; s++) {
+    const M = G.make(s), S0 = G.stateAt(M, 0), h = M.carrier, B = S0.A[h];
+    let bi = -1, bz = -99; S0.A.forEach((p, i) => { if (i !== h && M.A[i].role !== 'GK' && (M.A[i].run.type === 'behind' || M.A[i].run.type === 'thirdman') && p[1] > bz) { bz = p[1]; bi = i; } });
+    if (bi < 0) continue;
+    const r = RU.play(M, [{ aim: { dx: S0.A[bi][0] - B[0], dz: Math.max(16, S0.A[bi][1] - B[1] + 8), curve: 0, type: 'through' }, t: .4, hold: .4 }]), d = r.dec[0]; if (!d) continue;
+    if (!G.offside(S0, bi, B) && (d.out === 'pass' || d.out === 'loose' || d.out === 'heavy') && G.chasing(M, r.ev, bi, d.t + d.w + Math.max(.3, (d.dur || 1) * .4))) {
+      chaseN++; const ts = d.t + d.w, t1 = ts + (d.dur || 1);
+      for (let k = 0; k <= 12; k++) if (G.checkingBack(M, r.ev, bi, ts + k * (t1 - ts) / 12)) { chaseChk++; break; } }
+    const ev = G.start(M), i = bi, t = M.A[i].run.d0 + Math.max(M.A[i].run.dur, 1.1) + .55;
+    if (G.chasing(M, ev, i, t)) continue; const raw = G.rawAt(M, ev, i, t); if (!G.isOffsidePos(M, ev, t, raw)) continue;
+    offN++; if (G.checkingBack(M, ev, i, t) || G.checkingBack(M, ev, i, t + .35)) offChk++; }
+  ok(chaseN >= 20 && chaseChk === 0, 'check-back: an onside through-ball chaser never peels back ' + chaseChk + ' of ' + chaseN);
+  ok(offN >= 12 && offChk / offN > .65, 'check-back: an unused offside runner does peel back ' + offChk + '/' + offN);
+  Object.assign(LY.F, sv); }
+{ /* play length after a through ball, and ball roll-out on grass */
+  const PL = require('./tools/playlen.js').playlen(160), RL = require('./tools/roll.js').roll();
+  ok(PL.N >= 80 && PL.mean >= 1.8 && PL.p10 >= .7 && PL.stillMoving >= .55, 'play length: through balls stay live and the runner keeps going ' + J(PL));
+  ok(RL.ground20.pastAim < 22 && RL.ground20.pastAim > 8 && RL.ground20.rest && RL.drivenBounce.travel < 72, 'the ball grips the grass: a 20 m ground pass rolls out ' + RL.ground20.pastAim + ' m past the aim, a driven ball travels ' + RL.drivenBounce.travel + ' m');
+  ok(RL.lofted.el > 25 && RL.chip.el > 28, 'chips and lofted balls keep their flight (elevation unchanged by the grass grip)'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -10,7 +10,7 @@
   function mexp(x) { if (x < -60) return 0; if (x > 60) x = 60; const LN2 = 0.6931471805599453; let k = Math.round(x / LN2); const r = x - k * LN2; let t = 1, s = 1; for (let n = 1; n < 18; n++) { t *= r / n; s += t; } while (k > 0) { s *= 2; k--; } while (k < 0) { s /= 2; k++; } return s; }
   // the pitch: grip is the shoe to turf friction against dry natural grass (about 1.0 g with studs), wet grass about 0.8.
   // The ball: rolling resistance (as a fraction of g), the sliding friction at a skid or a bounce, and the bounce's restitution
-  const SURF = { dry: { grip: 1.0, crr: 0.065, mus: 0.40, e: 0.62 }, wet: { grip: 0.8, crr: 0.052, mus: 0.28, e: 0.56 } };
+  const SURF = { dry: { grip: 1.0, crr: 0.10, crrSlow: 0.22, mus: 0.50, e: 0.62 }, wet: { grip: 0.8, crr: 0.08, crrSlow: 0.18, mus: 0.36, e: 0.56 } }; /* at pace a pass still arrives; as it slows, crr rises so a bounce or a heavy ball does not skate (bounce e unchanged) */
   const surf = w => SURF[w ? 'wet' : 'dry'];
   const C = 10.0, BRAKE = 7.5, LAT = 0.38, TURN = [11, 3.2], PLANT = [0.09, 0.08], SLIP = { t: 0.4, grip: 0.45 }, ARRIVE = 0.85;
   // a squad's profiles from a seed (each man differs; hashing, not the moment's RNG, so adding this changed no moment)

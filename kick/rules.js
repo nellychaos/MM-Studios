@@ -108,9 +108,12 @@
           else { exe = r.kind === 'heavy' ? 30 : opt ? Math.round(45 * (1 - clamp(hyp(r.end[0] - opt.target[0], r.end[1] - opt.target[1]) / 15, 0, 1))) : 10;
             /* a ball nobody took: it goes dead (a throw or a goal kick to them), or it sits loose and the first man there has it */
             if (r.kind === 'out') { out = r.end[1] < -105 || r.end[1] > -0.5 ? 'goalkick' : 'throw'; end = out; }
-            else if (r.kind === 'stopped' || r.kind === 'heavy') { const L = loose(M, ts + r.t, ev, h0, r); D.loose = L;
-              if (L.mate != null) { out = 'loose'; const t1 = cm(ts + r.t + L.dt); ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.end }); ev.push({ t: cm(ts + r.t), t1: t1, kind: 'carry', i: L.mate, from: L.from, to: r.end }); ev.push({ t: t1, kind: 'hold', i: L.mate, at: r.end }); T = t1; h = L.mate; }
-              else { out = 'lost'; end = 'lost'; } }
+            else if (r.kind === 'stopped' || r.kind === 'heavy') { ev.push({ t: ts, t1: ts + r.t, kind: 'flight', from: B.map(cm), to: r.end });
+              const L = loose(M, ts + r.t, ev, h0, r); D.loose = L;
+              if (L.mate != null) { out = 'loose'; const t0 = cm(ts + r.t), here = G.posAt(M, ev, L.mate, t0), dist = hyp(here[0] - r.end[0], here[1] - r.end[1]);
+                if (dist < .35) { ev.push({ t: t0, kind: 'hold', i: L.mate, at: here.map(cm) }); T = t0; h = L.mate; }
+                else { const t1 = cm(t0 + Math.max(L.dt, dist / 7, .2)); ev.push({ t: t0, t1: t1, kind: 'carry', i: L.mate, from: here.map(cm), to: r.end }); ev.push({ t: t1, kind: 'hold', i: L.mate, at: r.end }); T = t1; h = L.mate; } }
+              else { ev.pop(); out = 'lost'; end = 'lost'; } }
             else end = r.kind; } } }
       D.chosen = chosen; D.out = out; D.exe = exe; D.dec = chosen ? Math.round(100 * Math.pow(clamp(valueOf(chosen) / den, 0, 1), 1.1)) : 0; D.label = chosen ? (E.list.find(q => q.id === chosen) || {}).label || '' : 'a ball to nobody';
       if (o.pro) { // pro: the ball is valued where it was meant to go, against the best the search could find, the player's own ball included
@@ -129,7 +132,7 @@
     /* the race to a loose ball: each man's reach time from the body model (his speed and heading now, his drive, his reaction) */
     S.A.forEach((p, i) => { if (i === passer || M.A[i].role === 'GK') return; const d = PH.reachTime((M.AP && M.AP[i]) || PH.AVG, p, S.Av[i], E, .6, env); if (d < bt) { bt = d; bm = i; } });
     let dt = 1e9; (r.defs || []).forEach((d, j) => { dt = Math.min(dt, PH.reachTime((M.DP && M.DP[j]) || PH.AVG, d, [0, 0], E, .6, env)); }); dt = Math.min(dt, hyp(S.K[0] - E[0], S.K[1] - E[1]) / 6 + .3);
-    return bt + .2 < dt ? { mate: bm, dt: cm(Math.max(.2, bt)), from: S.A[bm].map(cm) } : { mate: null, dt: cm(dt) }; }
+    return (bt < 2.4 && bt <= dt + 0.05) || (bt < 2.2 && dt - bt < 0.35) ? { mate: bm, dt: cm(Math.max(.2, bt)), from: S.A[bm].map(cm) } : { mate: null, dt: cm(dt) }; }
   // pro mode: the best ball found, from the listed best and the search's top spots, each one played in the sim first so only a ball that really arrives counts
   function found(M, S, ts, ev, h, E) { let best = E.best ? Object.assign({ listed: true }, E.best) : null, n = 0; const B = E.B;
     for (const c of G.candidates(M, ts, ev, h)) { if (best && c.value <= best.value) break; if (++n > 14) break;
