@@ -37,10 +37,56 @@
     counter:  { name: 'Counter attack, 3 v 2', carriers: ['ST', 'AM', 'RCM', 'LCM', 'DM'], zone: [-55, -42], blocks: ['mid'], jit: 1.5 },
     switch:   { name: 'Switch against a compact block', carriers: ['RB', 'LB', 'RWB', 'LWB'], zone: [-44, -32], blocks: ['low', 'mid'], jit: 1.2, wide: [21, 27] },
   };
-  const PHASE_IDS = Object.keys(PHASES);
+  const PHASE_IDS = Object.keys(PHASES); /* goalkick is Free eleven only; make() never picks it unless o.eleven or o.phase is set */
   const sgn = x => (x < 0 ? -1 : 1), cb = r => /CB$/.test(r) || r === 'CB', fb = r => /^(RB|LB|RWB|LWB)$/.test(r), wing = r => /^(RW|LW|RM|LM)$/.test(r), mid = r => /(CM|DM|AM)$/.test(r) || r === 'DM' || r === 'AM', st = r => /^ST/.test(r);
   // ---- the moment from a seed ----
+  /* Free eleven: a full possession from a goal kick. The keeper has the ball in the six yard box,
+     the eleven is in a build-from-the-back shape, and the defending block is set (a high press or a mid block).
+     make() only builds this when o.eleven or o.phase is goalkick, so the daily and the old free stream stay as they were. */
+  function buildEleven(seed, k, o) {
+    const R = rng((seed * 2654435761 + k * 40503 + 17) >>> 0), pick = a => a[Math.floor(R() * a.length)], lerp = (a, b, u) => a + (b - a) * u;
+    const attF = pick(AFORMS), defF = R() < .45 ? 'high press' : pick(['4-3-3', '4-2-3-1', '4-4-2']), block = defF === 'high press' || R() < .55 ? 'high' : 'mid';
+    const lineZ = block === 'high' ? lerp(-72, -62, R()) : lerp(-52, -42, R()), s = R() < .5 ? -1 : 1, T = ATT[attF], ci = T.findIndex(r => r[0] === 'GK');
+    const gx = cm((R() - .5) * 12), gz = cm(-100.1 + R() * 1.0), back = -90 + (R() - .5) * 2, room = (lineZ - 6) - back, scale = Math.min(1.05, Math.max(.62, room / 43));
+    const A = T.map(([role, x, d], i) => {
+      if (role === 'GK') return { role, x: gx, z: gz };
+      const ax = clamp(x * s + (R() - .5) * 2.2, -32.5, 32.5), az = clamp(back + d * scale + (R() - .5) * 2, -103, lineZ - .8);
+      return { role, x: ax, z: az }; });
+    const cx = A[ci].x;
+    const AC = KC.team(seed, A.map(a => a.role), .5, 0), tn = i => AC[i].run;
+    A.forEach((a, i) => { let type = 'hold', tx = a.x, tz = a.z, v = 0; const sd = sgn(a.x || 1), r = R();
+      if (i === ci || a.role === 'GK') type = 'hold';
+      else if (cb(a.role)) { if (r < .4) { type = 'support'; tx = sd * (Math.max(Math.abs(a.x), 12) + 2); tz = a.z + 1 + R(); v = 3.6; } }
+      else if (fb(a.role)) { if (r < (tn(i) === 'overlap' ? .55 : .3)) { type = 'overlap'; tx = sd * (29 + R() * 2); tz = Math.min(lineZ - 1.2, a.z + 8 + R() * 4); v = 5.8; }
+        else if (r < .7) { type = 'support'; tx = sd * (27 + R() * 3); tz = a.z + 3 + R() * 3; v = 4.6; } }
+      else if (mid(a.role)) { if (r < (tn(i) === 'check' ? .8 : .55)) { type = 'check'; const dx = cx - a.x, dz = A[ci].z + 8 - a.z, d = hyp(dx, dz) || 1; tx = a.x + dx / d * 5; tz = a.z + dz / d * 4; v = 4.8; }
+        else if (r < .8) { type = 'support'; tz = a.z + 3 + R() * 3; v = 4.4; } }
+      else if (wing(a.role)) { if (r < .5) { type = 'support'; tx = sd * (28 + R() * 3); tz = Math.min(lineZ - 1.5, a.z + 3 + R() * 4); v = 5.2; } }
+      else if (st(a.role)) { if (r < .45) { type = 'check'; tz = a.z - 3 - R() * 3; v = 4.6; } }
+      tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, lineZ - .7); const d = hyp(tx - a.x, tz - a.z), dur = v > 0 && d > .5 ? d / v : 0;
+      a.run = { type, d0: type === 'hold' ? 0 : cm(.4 + R() * 1.2), dur: cm(dur), vx: dur ? (tx - a.x) / dur : 0, vz: dur ? (tz - a.z) / dur : 0 }; });
+    A.forEach((a, i) => { const r = a.run; if (!['overlap', 'underlap', 'thirdman'].includes(r.type) && !(r.type === 'behind' && mid(a.role))) return;
+      let bj = -1, bd = 24; A.forEach((b, j) => { if (j === i || j === ci || b.role === 'GK' || !['hold', 'support', 'check', 'drop'].includes(b.run.type) || b.cov) return; const e = hyp(b.x - a.x, b.z - a.z); if (e < bd && b.z <= a.z + 4) { bd = e; bj = j; } });
+      if (bj < 0) return; const b = A[bj], tx = b.x + (a.x - b.x) * .75, tz = b.z + (a.z - b.z) * .75, d = hyp(tx - b.x, tz - b.z); if (d < 2) return; const v = 5.5, dur = d / v;
+      b.cov = i; b.run = { type: 'cover', d0: cm(r.d0 + .5), dur: cm(dur), vx: (tx - b.x) / dur, vz: (tz - b.z) / dur }; });
+    A.forEach(a => { a.x = cm(a.x); a.z = cm(a.z); a.run.vx = cm(a.run.vx); a.run.vz = cm(a.run.vz); });
+    const shiftK = .45, BL = { cw: block === 'high' ? 1.06 : .96, cz: block === 'high' ? 1.08 : 1.12 }, tmpl = DEFF[defF === 'high press' ? '4-3-3' : defF], dj = 1.15;
+    const D = tmpl.map(([role, ox, oz, row]) => { const tx = ox * s * BL.cw + clamp(cx * shiftK, -8, 8), tz = lineZ + oz * BL.cz; return { role, row, ox: ox * s * BL.cw, oz: oz * BL.cz, x: tx + (R() - .5) * 2 * dj, z: tz + (R() - .5) * 2 * dj }; });
+    /* the nearest forward or mid is the presser, but he stays in the block: a goal kick is not rushed until the ball is played */
+    let pi = 0, pd = 1e9; D.forEach((d, i) => { if (d.row === 0) return; const e = hyp(d.x - cx, d.z - (gz + 12)); if (e < pd) { pd = e; pi = i; } });
+    D.forEach(d => { d.x = cm(clamp(d.x, -33, 33)); d.z = cm(clamp(d.z, -103, -1.5)); d.ox = cm(d.ox); d.oz = cm(d.oz); });
+    const mph = Math.floor(R() * 15), wd = R() * 6.283, wind = [cm(mph * .447 * SIM.DM.msin(wd)), cm(mph * .447 * SIM.DM.mcos(wd))];
+    const minute = 1 + Math.floor(R() * 90), gd = Math.floor(R() * 5) - 2, diff = o.difficulty == null ? .5 : clamp(+o.difficulty, 0, 1);
+    const stateTxt = (gd === 0 ? 'Level' : gd > 0 ? (gd === 1 ? 'One up' : 'Two up') : gd === -1 ? 'One down' : 'Two down') + ', ' + minute + ' min';
+    const DC = KC.team(seed, D.map(d => d.role), diff, 100), KCd = Object.assign(KC.make(seed, 150, 'GK', diff), { num: 1 });
+    const pressure = R();
+    return { seed, k, phase: 'goalkick', name: 'Goal kick', attF, defF, block, lineZ: cm(lineZ), cw: BL.cw, shiftK, side: s, A, D, carrier: ci, presser: pi, trig: cm(1.1 + R() * .5), pressure: cm(pressure),
+      wind, mph, minute, gd, stateTxt, diff, limit: 180, eleven: true, vdef: cm(5.0 + 1.8 * diff), vpress: cm(5.6 + 1.4 * diff), react: cm(.42 - .16 * diff),
+      wet: PH.profile(seed, 999).a0 > 10.6, AC, DC, KC: KCd, AP: AC.map(KC.body), DP: DC.map(KC.body), KP: KC.body(KCd) };
+  }
   function build(seed, k, o) {
+    if (o.eleven || o.phase === 'goalkick') return buildEleven(seed, k, o);
+
     const R = rng((seed * 2654435761 + k * 40503 + 17) >>> 0), pick = a => a[Math.floor(R() * a.length)], lerp = (a, b, u) => a + (b - a) * u;
     const phase = o.phase || pick(PHASE_IDS), P = PHASES[phase], attF = pick(AFORMS);
     let defF = phase === 'buildout' ? pick(['high press', '4-3-3', '4-2-3-1']) : P.blocks.includes('low') && R() < .45 ? 'low block' : pick(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2']);
@@ -186,14 +232,15 @@
        so he is not yanked toward the landing (and offside) during the aim, and an unused runner can still check back */
     for (const x of ev) {
       if (x.kind === 'flight' && x.t <= T + 1e-9 && (hold || T <= x.t1 + 1.8)) {
-        const behind = x.recv === i || x.to[1] > x.from[1] + 8; if (!behind) continue;
+        /* a through ball in behind, not every forward pass: in Free eleven a short build-up ball must not pull the whole eleven onto the receiver */
+        const behind = x.recv === i || (x.to[1] > x.from[1] + 8 && (!M.eleven || x.to[1] > (M.lineZ || -52) - 2)); if (!behind) continue;
         const tOn = reachOn(M, ev, i, x, vmax); if (tOn != null && T >= tOn - 1e-9) hit = { t: x.t, t1: x.t1, to: x.to, recv: x.recv, on: tOn, tEnd: x.t1 + 1.8 }; } }
     return hit; }
   /* every ball he has already gone for, in time order: a new flight must continue from the last chase, not restart from a later scripted pose */
   function chaseChain(M, ev, i, T) { if (!ev) return []; const vmax = (M.AP && M.AP[i] && M.AP[i].vmax) || 8.4, segs = [];
     for (const x of ev) {
       if (x.kind === 'flight' && x.t <= T + 1e-9) {
-        const behind = x.recv === i || x.to[1] > x.from[1] + 8; if (!behind) continue;
+        const behind = x.recv === i || (x.to[1] > x.from[1] + 8 && (!M.eleven || x.to[1] > (M.lineZ || -52) - 2)); if (!behind) continue;
         const tOn = reachOn(M, ev, i, x, vmax); if (tOn != null && T >= tOn - 1e-9) segs.push({ t: x.t, t1: x.t1, to: x.to, recv: x.recv, on: tOn, tEnd: x.t1 + 1.8 }); } }
     return segs; }
   const chasing = (M, ev, i, T) => !!chaseFlight(M, ev, i, T);
@@ -245,13 +292,14 @@
   function checkingBack(M, ev, i, T) { if (!ev || chasing(M, ev, i, T)) return false; const raw = rawAt(M, ev, i, T), p = recoverAt(M, ev, i, T, raw); return p[1] < raw[1] - .25; }
   /* the label a mate shows in play (edge chevron, on-screen tag, run arrow): one source for the game and the tests */
   function runLabel(M, ev, i, T) { const a = M.A[i]; if (!a) return { back: false, run: false, text: '' }; const back = checkingBack(M, ev, i, T), ch = chasing(M, ev, i, T);
-    const run = back || ch || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur);
-    return { back, run, hot: !back && run && (ch || a.run.type === 'behind' || a.run.type === 'overlap' || a.run.type === 'thirdman'), text: back ? 'checking' : run ? (a.run.type === 'behind' || ch ? 'in behind' : a.run.type === 'check' ? 'showing' : a.run.type === 'overlap' || a.run.type === 'underlap' ? 'overlap' : 'moving') : '' }; }
+    const c = ev && callAt(ev, i, T), typ = (c && c.role && c.role !== 'run' && T >= c.t + (c.rc || 0) - .9) ? c.role : a.run.type;
+    const run = back || ch || (c && T >= c.t + (c.rc || 0) - .9 && T <= (c.tr || c.t) + 4) || (a.run.type !== 'hold' && T >= a.run.d0 - .9 && T <= a.run.d0 + a.run.dur);
+    return { back, run, hot: !back && run && (ch || typ === 'behind' || typ === 'overlap' || typ === 'thirdman'), text: back ? 'checking' : run ? (typ === 'behind' || ch ? 'in behind' : typ === 'check' ? 'showing' : typ === 'overlap' || typ === 'underlap' ? 'overlap' : 'moving') : '' }; }
   /* after a back pass or a later hold, mates are reshaped: one offers into the vacated lane, anyone who has drifted too close steps out to width */
   function shapeAt(M, ev, i, T, p) { let sh = null; for (const e of ev) if (e.kind === 'shape' && e.c === i && e.t <= T + 1e-9) sh = e; if (!sh) return p;
     const L = hyp(sh.g[0] - sh.from[0], sh.g[1] - sh.from[1]) || 1, dur = L / (sh.v || 5), u = clamp((T - sh.t) / dur, 0, 1), e2 = u * u * (3 - 2 * u);
     return [sh.from[0] + (sh.g[0] - sh.from[0]) * e2, sh.from[1] + (sh.g[1] - sh.from[1]) * e2]; }
-  function reshapeHold(M, ev, h, vacated, T, except) { if (!ev || h < 0) return; const S = stateAt(M, T, ev), H = S.A[h]; if (!H) return;
+  function reshapeHold(M, ev, h, vacated, T, except) { if (!ev || h < 0 || M.eleven) return; const S = stateAt(M, T, ev), H = S.A[h]; if (!H) return;
     const MIN_H = 8, skip = new Set([h].concat(except == null || except < 0 ? [] : [except])), running = (i) => { const r = M.A[i] && M.A[i].run; return r && ['behind', 'overlap', 'underlap', 'thirdman'].includes(r.type) && T < r.d0 + r.dur + .3; }, busy = (i) => running(i) || chasing(M, ev, i, T);
     const used = new Set(), push = (i, g, type, v) => { if (skip.has(i) || used.has(i) || busy(i) || !S.A[i]) return; used.add(i); ev.push({ t: cm(T), kind: 'shape', c: i, from: S.A[i].map(cm), g: [cm(clamp(g[0], -32.5, 32.5)), cm(clamp(g[1], -103, -2))], v: cm(v || 5), type }); };
     if (vacated && hyp(vacated[0] - H[0], vacated[1] - H[1]) > 4) { let bi = -1, bd = 28; S.A.forEach((p, i) => { if (skip.has(i) || !p || M.A[i].role === 'GK' || busy(i)) return; const e = hyp(p[0] - vacated[0], p[1] - vacated[1]); const mid = /CM|DM|AM|LM|RM|WB|ST/.test(M.A[i].role || ''); if (e < bd && (mid || e < 16)) { bd = e; bi = i; } });
@@ -344,6 +392,8 @@
       for (let k = 0; k < take; k++) { const tgt = (dang[k] || dang[0] || null) && (dang[k] || dang[0]).p; if (!tgt) break; let cj = -1, cd = 1e9; Dp.forEach((p, j) => { if (used.has(j) || M.D[j].row === 0 || M.D[j].recover) return;
         const f = k === 0 ? .4 : (dang[k] ? .4 : .55), mid = [b[0] + (tgt[0] - b[0]) * f, b[1] + (tgt[1] - b[1]) * f], e = hyp(p[0] - mid[0], p[1] - mid[1]); if (e < cd && e < (k === 0 ? 16 : 22)) { cd = e; cj = j; } });
         if (cj >= 0) { used.add(cj); shadows.push({ j: cj, tgt, k, stack: !dang[k] }); } } }
+    /* a goal kick is not rushed: until the ball is played, or the keeper has carried it out of the six yard box, the block holds its shape */
+    if (M.eleven && b[1] < -98.2 && !ev.some(e => (e.kind === 'flight' || e.kind === 'carry') && e.t <= s + 1e-9)) { pj = -1; p2 = -1; pbt = null; p2t = null; }
     const trk = new Map(), tkc = new Map(); if (h >= 0) CL.forEach(c => { if (c.c === h) return; let bj = -1, bd = 9; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || tkc.has(j)) return; const r = seen(c, j); if (!r) return; const e = hyp(p[0] - r[0], p[1] - r[1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) tkc.set(bj, c); });
     if (h >= 0) M.A.forEach((a, i) => { if (i === h || a.run.type !== 'behind' || s < a.run.d0 || CL.some(c => c.c === i)) return; let bj = -1, bd = 7; Dp.forEach((p, j) => { if (M.D[j].row !== 0 || trk.has(j)) return; const e = hyp(p[0] - A[i][0], p[1] - A[i][1]); if (e < bd) { bd = e; bj = j; } }); if (bj >= 0) trk.set(bj, i); });
     /* first pass: desired spots; second pass (OPT.gap) closes or opens holes in the back row without a teleport */
@@ -397,15 +447,16 @@
       const qx = from[0] + dx * u, qz = from[1] + dz * u, dl = hyp(p[0] - qx, p[1] - qz), tb = u * d / vb + .05, j = S.D.indexOf(p), e = dl > 1e-6 ? [(qx - p[0]) / dl, (qz - p[1]) / dl] : [1, 0], reach = (u < .03 ? .5 : .8) + PH.reachDist(dP(M, j), S.Dv ? S.Dv[j] : [0, 0], e, tb, gripOf(M));
       surv *= 1 - 1 / (1 + mexp((dl - reach) * 1.7)); } return surv; }
   const inPitch = p => p[0] > -33.8 && p[0] < 33.8 && p[1] < -0.3 && p[1] > -104.5;
-  function label(M, S, B, j, tgt, air) { const a = M.A[j], r = a.run.type, fwd = tgt[1] - B[1];
+  function label(M, S, B, j, tgt, air) { const a = M.A[j], c = S && S._ev ? callAt(S._ev, j, S.T) : null, r = (M.eleven && c && c.role && c.role !== 'run') ? c.role : a.run.type, fwd = tgt[1] - B[1];
     if (a.role === 'GK') return 'back to the keeper'; if (fwd < -3 && r !== 'check') return 'the safe ball back';
     if (Math.abs(tgt[0] - B[0]) > 28) return 'the switch'; if (r === 'overlap') return 'the overlap'; if (r === 'underlap') return 'the underlap'; if (r === 'thirdman') return 'the third man run';
     if (r === 'behind') return 'the run in behind'; if (r === 'check') return 'short to feet'; if (fwd > 6 && Math.abs(tgt[0]) < 14) return 'through the middle'; return Math.abs(tgt[0]) > 20 ? 'the ball wide' : 'the pass forward'; }
   // every action open to the man on the ball at T: value (expected threat), p (the chance it comes off) and where it goes
-  function options(M, T, ev, h) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], out = [], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i));
+  function options(M, T, ev, h) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], out = [], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i)); S._ev = ev;
     // ball time to a spot: a ground pass struck to arrive at about 9 m/s (rolling decel near 3 m/s2), or a lofted ball's flight
     const tGround = d => d / ((Math.sqrt(81 + 6 * d) + 9) / 2) + .1, tAir = d => .0832 * Math.sqrt(16.46 * d) + .15;
-    const lead = (j, tf) => { let tgt = S.A[j], d = 0; for (let it = 0; it < 4; it++) { d = hyp(tgt[0] - B[0], tgt[1] - B[1]); tgt = hasHold.has(j) ? S.A[j] : runPos(M, j, T + tf(d)); } return [tgt, d]; };
+    const leadTo = (j, t) => hasHold.has(j) ? S.A[j] : (M.eleven ? runAt(M, ev, j, t) : runPos(M, j, t));
+    const lead = (j, tf) => { let tgt = S.A[j], d = 0; for (let it = 0; it < 4; it++) { d = hyp(tgt[0] - B[0], tgt[1] - B[1]); tgt = leadTo(j, T + tf(d)); } return [tgt, d]; };
     for (let j = 0; j < M.A.length; j++) { if (j === h) continue;
       const [tg, dg] = lead(j, tGround), [ta, da] = lead(j, tAir);
       const sg = inPitch(tg) && dg <= 36 ? lane(S, B, tg, dg / tGround(dg), M, false) * (.97 - dg * .003) : 0, sa = da > 20 && da <= 56 && inPitch(ta) ? lane(S, B, ta, da / tAir(da), M, true) * (.86 - da * .003) : 0;
@@ -426,7 +477,7 @@
   // The receiver is whoever wins the race to the spot (a run picked up on the move), against the nearest defender's race and the lane on the way.
   // PCAL: fitted against the sim with receivers reading the ball (node /tmp/vfit.js style check, 400 seeds, about 7000 balls, ECE .04)
   const PCAL = { a: .55, b: .2 }, pcal = p => { p = clamp(p, 1e-4, 1 - 1e-4); return 1 / (1 + Math.exp(-(PCAL.a * Math.log(p / (1 - p)) + PCAL.b))); };
-  function valueAt(M, T, ev, h, tgt, o = {}) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i));
+  function valueAt(M, T, ev, h, tgt, o = {}) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i)); S._ev = ev;
     const d = hyp(tgt[0] - B[0], tgt[1] - B[1]), base = { id: 'free', target: [cm(tgt[0]), cm(tgt[1])], mine: true };
     if (tgt[1] > -0.6 && Math.abs(tgt[0]) < 5 && hyp(B[0], B[1]) < 40) { const gd = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / gd, 0, 1), raw = lane(S, B, [tgt[0], 0], 24, M, false), f = FEAT.shot(gd, ang, raw, Math.abs(S.K[0] - tgt[0])), p = chance('shot', f);
       return Object.assign(base, { kind: 'shot', label: 'the shot', p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
@@ -434,7 +485,7 @@
       const raw = lane(S, B, tgt, 4.5, M, false); let dn = 1e9, dq = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dq) dq = b; }
       const f = FEAT.carry(raw, dn, dq), p = chance('carry', f); return Object.assign(base, { kind: 'carry', label: d < 3 ? 'a set up touch' : 'the carry', p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
     const air = o.air != null ? !!o.air : d > 26, tt = air ? .0832 * Math.sqrt(16.46 * d) + .15 : d / ((Math.sqrt(81 + 6 * d) + 9) / 2) + .1;
-    let j = -1, tm = 1e9; for (let i = 0; i < M.A.length; i++) { if (i === h) continue; const q = hasHold.has(i) ? S.A[i] : runPos(M, i, T + tt), qv = hasHold.has(i) ? [0, 0] : runVel(M, i, T + tt), e = hyp(q[0] - tgt[0], q[1] - tgt[1]), t = e < .8 ? 0 : PH.reachTime(Object.assign({}, (M.AP && M.AP[i]) || PH.AVG, { react: .15 }), q, qv, tgt, .8, gripOf(M)); if (t < tm) { tm = t; j = i; } }
+    let j = -1, tm = 1e9; for (let i = 0; i < M.A.length; i++) { if (i === h) continue; const q = hasHold.has(i) ? S.A[i] : (M.eleven ? runAt(M, ev, i, T + tt) : runPos(M, i, T + tt)), qv = hasHold.has(i) ? [0, 0] : (M.eleven ? velAt(M, ev, i, T + tt) : runVel(M, i, T + tt)), e = hyp(q[0] - tgt[0], q[1] - tgt[1]), t = e < .8 ? 0 : PH.reachTime(Object.assign({}, (M.AP && M.AP[i]) || PH.AVG, { react: .15 }), q, qv, tgt, .8, gripOf(M)); if (t < tm) { tm = t; j = i; } }
     let td = 1e9, dp = 1e9; S.D.concat([S.K]).forEach((q, jj) => { const e = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (e < dp) dp = e; const t = jj < S.D.length ? PH.reachTime(dP(M, jj), q, S.Dv[jj], tgt, .8, gripOf(M)) : (e > .8 ? e - .8 : 0) / 6 + M.react; if (t < td) td = t; });
     const arrive = tm > tt ? tm : tt, pa = sig(2.2 * (td - arrive) + 1) * sig(3 * (tt + .6 - tm)), pres = clamp(1 - (dp - 3.2 * tt - 1) / 7, 0, 1);
     const raw = lane(S, B, tgt, d / tt, M, air), f = FEAT.pass(raw, d, pres, .86), p = pcal(chance(air ? 'air' : 'ground', f) * pa), off = j >= 0 && offside(S, j, B);
@@ -456,11 +507,70 @@
     if (B[1] > M.lineZ - .5) why.push('ball beyond the line');
     for (let j = 0; j < M.A.length; j++) if (j !== M.carrier && offside(S, j, B)) { why.push('a man starts offside'); break; }
     const E = options(M, 0), best = E.best ? E.best.value : 0, viable = E.list.filter(o => !o.offside && o.p >= .5 && o.value >= best * .4).sort((a, b) => b.value - a.value);
-    if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
+    if (best <= 0 || viable.length < 2) why.push('fewer than two viable options'); else if (!M.eleven && viable[0].value > viable[1].value * 1.8) why.push('one option dominates');
     return { ok: !why.length, why, viable: viable.length, spread: viable.length > 1 ? cm(viable[0].value / viable[1].value) : null }; }
+
+  /* Free eleven off-ball: the eleven keeps formation shape and width. It does not all come to the ball.
+     A back pass, a wide ball or a closing press opens space: one mid offers into the vacated lane (still
+     a pocket off the carrier, not at his feet), a full back overlaps or the weak side stretches, and a
+     third man runs beyond. Offers are call events, so they ease on at a real speed and never teleport. */
+  function offerPlan(M, ev, h, T) {
+    if (!M.eleven) return [];
+    ev = ev || start(M); h = h == null ? M.carrier : h;
+    const S = stateAt(M, T, ev), B = S.A[h], tmpl = ATT[M.attF], L = lineOf(S);
+    let last = null; for (const e of ev) if (e.kind === 'flight' && e.t1 <= T + 1e-9) last = e;
+    const back = !!(last && last.to && last.from && last.to[1] < last.from[1] - 3), wide = Math.abs(B[0]) > 18, gkHas = M.A[h].role === 'GK';
+    let pn = 9, pxy = null; for (const d of S.D) { const e = hyp(d[0] - B[0], d[1] - B[1]); if (e < pn) { pn = e; pxy = d; } }
+    const invited = back || wide || pn < 8;
+    /* a modest shift with the ball; the unit keeps its width instead of collapsing onto the holder */
+    const refX = clamp(B[0] * .25, -8, 8), unitBack = gkHas ? Math.max(B[1] + 8, -92) : clamp(Math.min(B[1] - 14, -36), -100, -28);
+    const room = Math.max(8, (L - 1.2) - unitBack), scale = Math.min(1.05, room / 43);
+    const sideOf = i => sgn((tmpl[i] && tmpl[i][1]) * (M.side || 1) || M.A[i].x || 1);
+    const taken = [B.slice()], out = [];
+    const place = (tx, tz) => { tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, Math.min(L - .8, -2));
+      for (const q of taken) { const e = hyp(q[0] - tx, q[1] - tz); if (e < 2.4 && e > 1e-9) { const ux = (tx - q[0]) / e, uz = (tz - q[1]) / e; tx += ux * (2.4 - e); tz += uz * (2.4 - e); } }
+      tx = clamp(tx, -32.5, 32.5); tz = clamp(tz, -103, Math.min(L - .8, -2)); taken.push([tx, tz]); return [cm(tx), cm(tz)]; };
+    /* one short option only, and never when the keeper has it (the centre backs are the first pass). The pocket stays
+       about 12 m from the carrier, off the press, in that man's lane. One third man, ahead and not inside. */
+    let midJ = -1, midD = 1e9, thirdJ = -1, thirdV = -1e9;
+    if (!gkHas) M.A.forEach((a, i) => { if (i === h || a.role === 'GK' || !mid(a.role)) return; const e = hyp(S.A[i][0] - B[0], S.A[i][1] - B[1]); if (e < midD && e > 8 && e < 26) { midD = e; midJ = i; } });
+    if (invited && !gkHas) M.A.forEach((a, i) => { if (i === h || i === midJ || a.role === 'GK') return; if (!(mid(a.role) || wing(a.role))) return;
+      const v = (S.A[i][1] - B[1]) - .15 * Math.abs(S.A[i][0] - B[0]); if (S.A[i][1] > B[1] + 4 && v > thirdV) { thirdV = v; thirdJ = i; } });
+    const MIN = 12; /* anyone but the short option stays at least this far from the ball */
+    M.A.forEach((a, i) => { if (i === h) return; const p = S.A[i], role = a.role, sd = sideOf(i), same = sd === sgn(B[0] || sd);
+      const fx = tmpl[i] ? tmpl[i][1] * (M.side || 1) : a.x, fd = tmpl[i] ? tmpl[i][2] : 0;
+      let type = 'support', tx = fx + refX * .2, tz = unitBack + fd * scale, V = 4.8, short = false;
+      if (role === 'GK') { type = 'drop'; tx = clamp(B[0] * .12, -6, 6); tz = Math.min(B[1] - 8, -96); V = 4.2; }
+      else if (cb(role)) { type = 'support'; tx = sd * Math.max(12, Math.abs(fx)); tz = gkHas ? Math.max(p[1], B[1] + 8) : Math.min(p[1], B[1] - 6); if (wide && !same) tx = sd * Math.max(10, Math.abs(tx) - 2); V = 4.2; }
+      else if (fb(role)) { if (wide && same && invited) { type = 'overlap'; tx = sd * 30; tz = Math.min(L - 1, Math.max(p[1], B[1] + 10)); V = 6.4; }
+        else { type = 'support'; tx = sd * Math.max(26, Math.abs(fx)); tz = gkHas || back ? Math.min(L - 1.2, Math.max(p[1], B[1] + 6)) : unitBack + fd * scale; V = 5.0; } }
+      else if (i === midJ && invited) { short = true; type = 'check';
+        let ux = p[0] - B[0], uz = p[1] - B[1], ul = hyp(ux, uz) || 1; ux /= ul; uz /= ul;
+        if (pxy) { const px = B[0] - pxy[0], pz = B[1] - pxy[1], pl = hyp(px, pz) || 1, wx = -pz / pl, wz = px / pl, side = (ux * wx + uz * wz) >= 0 ? 1 : -1;
+          ux = ux * .55 + (px / pl) * .15 + wx * .3 * side; uz = uz * .55 + (pz / pl) * .15 + wz * .3 * side; const n = hyp(ux, uz) || 1; ux /= n; uz /= n; }
+        tx = B[0] + ux * 12; tz = B[1] + uz * 12; V = 5.0; }
+      else if (i === thirdJ) { type = 'thirdman'; tx = sd * Math.max(12, Math.abs(p[0])); tz = Math.min(L - 1, Math.max(p[1], B[1] + 11)); V = 6.2; }
+      else if (mid(role)) { type = 'support'; tx = fx + refX * .2; tz = unitBack + fd * scale; if (gkHas || back) tz = Math.min(tz, B[1] + 16); V = 4.6; }
+      else if (wing(role)) { type = wide && same && invited ? 'overlap' : 'support'; tx = sd * (wide && same ? 30 : 28); tz = wide && same && invited ? Math.min(L - 1.2, Math.max(p[1], B[1] + 8)) : unitBack + fd * scale; V = 5.4; }
+      else if (st(role)) { type = 'support'; tx = (tmpl[i] ? tmpl[i][1] * (M.side || 1) : 0) + refX * .15; tz = Math.min(L - 1.2, unitBack + fd * scale); if (gkHas || back) tz = Math.min(L - 1.4, Math.max(tz - 2, p[1] - 2)); V = 4.8; }
+      if (!short && role !== 'GK') { const dB = hyp(tx - B[0], tz - B[1]); if (dB < MIN && dB > 1e-9) { const k = MIN / dB; tx = B[0] + (tx - B[0]) * k; tz = B[1] + (tz - B[1]) * k; } }
+      const tgt = place(tx, tz);
+      const P = (M.AP && M.AP[i]) || PH.AVG, Vgo = Math.min(P.vmax || 8.4, V);
+      out.push({ i, type, from: p.map(cm), g: tgt, V: cm(Vgo), rc: cm(P.react || .25), short: !!short }); });
+    return out;
+  }
+  function refreshOffers(M, ev, h, T) {
+    if (!M.eleven || !ev) return ev;
+    const plan = offerPlan(M, ev, h, T);
+    for (const o of plan) { const d = hyp(o.g[0] - o.from[0], o.g[1] - o.from[1]), tr = cm(T + o.rc + d / Math.max(o.V, 1));
+      ev.push({ t: cm(T), kind: 'call', c: o.i, role: o.type, tr, rc: o.rc, V: o.V, from: o.from, g: o.g, q: o.g }); }
+    return ev;
+  }
+
   function make(seed, o = {}) { let M = null; for (let k = 0; k < 120; k++) { M = build(seed, k, o); const r = real(M); if (r.ok) { M.real = r; return M; } } M.real = real(M); return M; }
+  function eleven(seed, o = {}) { return make(seed, Object.assign({}, o, { eleven: true, phase: 'goalkick' })); }
   /* the M5 switches read the central layers (layers.js): pair and onPass are the press layer */
   const OPT = { backStep: false, get pair() { return LY.press; }, set pair(v) { LY.press = !!v; }, get onPass() { return LY.press; }, set onPass(v) { LY.press = !!v; }, get shadow() { return LY.shadow; }, set shadow(v) { LY.shadow = !!v; }, get gap() { return LY.gap; }, set gap(v) { LY.gap = !!v; } }; // M5: press pair/on-pass, multi cover-shadow, back-row gap resolve (tests A/B)
-  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, real, PH, start, runPos, runVel, rawAt, runAt, velAt, checkingBack, chasing, chaseFlight, isOffsidePos, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, reshapeHold, cm, hyp, clamp };
+  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, eleven, real, PH, start, runPos, runVel, rawAt, runAt, velAt, checkingBack, chasing, chaseFlight, isOffsidePos, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, offerPlan, refreshOffers, reshapeHold, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
