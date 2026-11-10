@@ -8,3 +8,4 @@ api/test.js
 api/replay-test.js
 api/fixtures/
 api/social-test.js
+api/*-test.js

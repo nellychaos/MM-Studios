@@ -158,7 +158,7 @@ function openBag(from) { ret = from; show('bag'); }
 // today's Daily Round. A challenge (SOCIAL.md) adds the sender's ghost: their real ball flights, from the challenge's stroke log
 // (api/_lib/social.js). A challenge from an earlier day is a practice round of that day; it never touches today's ranked go
 // An earlier day from the archive (docs/systems-design.md 2.4) is a practice round of that day too, with no ghost
-async function daily(day) { hide(); const c0 = conn && conn.social ? conn.social.activeChallenge('swing') : null, past = MM.archive.past('swing', conn, day), ch = c0 && c0.day === (past || MM.dateKey()) ? c0 : null;
+async function daily(day) { hide(); const c0 = conn && conn.social ? conn.social.activeChallenge('swing') : null, past = MM.archive.past('swing', conn, day), ch = c0 && c0.day === (past || G.key) ? c0 : null; // G.key: today, or the ?day= of a test
   let inputs = null, level; if (ch && !conn.noApi) { try { const v = await Promise.race([conn.social.challenge(ch.code), new Promise(r => setTimeout(r, 3000))]); inputs = v && v.target && v.target.ghost; level = v && v.target && v.target.ghostLevel; } catch (e) { inputs = null; } } // the ghost plays at the sender's level
   round('daily', null, ch ? { key: past || G.key, mode: 'daily', name: ch.from, inputs, level } : past ? { key: past, mode: 'daily' } : null); }
 function round(md, holes, ch) { lastRound = [md, holes]; hide(); A.startRound(md, ch || null, holes); tut.start(md);

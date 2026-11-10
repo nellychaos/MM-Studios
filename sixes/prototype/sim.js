@@ -197,7 +197,7 @@
     return { id: C.batId, mass: B.mass, sweet: B.sweetSize, pickup: +Math.sqrt(I / I0).toFixed(4), power: +transfer.toFixed(4), cor: B.cor / R.cor,
       sweetDz: (B.sweetPos - R.sweetPos) * 0.9, edgeExtra: (B.edgeMm - R.edgeMm) * 0.0022, edgeV: B.edgeMm / R.edgeMm,
       vbat: +vbat.toFixed(4), M: +M.toFixed(4), e: B.cor, mb, rS: d, M0: +M0.toFixed(4), e0: R.cor }; }
-  // equipment upgrades (core/mm-studios-rewards.js, REWARDS.md): C.batMods = { power, sweet, pickup } as fractions (0.01 a step, 0.05 at
+  // equipment upgrades (core/mm-studios-rewards.js, REWARDS.md): C.batMods holds { power, sweet, pickup } as fractions (0.01 a step, 0.05 at
   // most): exit speed, a bigger middle, a quicker swing. Set by the game and the replay from the record's equip; none = the bat as before
   function batKit(C) { const k = batKitBase(C), m = C.batMods; if (!m) return k; const f = v => Math.max(0, Math.min(0.05, +v || 0)), p = f(m.power), w = f(m.sweet), u = f(m.pickup);
     if (p) { k.vbat *= 1 + p; k.power *= 1 + p; } if (w) k.sweet *= 1 + w; if (u) k.pickup /= 1 + u; return k; }

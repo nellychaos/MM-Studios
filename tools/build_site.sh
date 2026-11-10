@@ -38,7 +38,7 @@ fi
 rm -rf "$OUT/core/conformance.js" "$OUT/core/sandbox.html" "$OUT/core/parts.html" "$OUT/core/clubs-mock.html"
 if [ -z "$CI_BUILD" ]; then
   cp -R "$WT/api" "$WT/package.json" "$WT/package-lock.json" "$OUT/"
-  rm -rf "$OUT/api/test.js" "$OUT/api/social-test.js" "$OUT/api/replay-test.js" "$OUT/api/fixtures"
+  rm -rf "$OUT/api/test.js" "$OUT"/api/*-test.js "$OUT/api/fixtures" # every API test (levels, rivals, rewards, social, replay)
   # the CLI upload is already built: drop the git build's keys, or Vercel would run the build again in the folder
   node -e "const [a,b]=process.argv.slice(1),j=require(a);for(const k of ['buildCommand','installCommand','outputDirectory'])delete j[k];require('fs').writeFileSync(b,JSON.stringify(j,null,2)+'\\n')" "$WT/vercel.json" "$OUT/vercel.json"
 fi

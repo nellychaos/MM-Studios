@@ -111,7 +111,7 @@ const throwsWith = async (fn, status) => { try { await fn(); return false; } cat
   const six = { key: T, no: M.daily('sixes').pick(T).no, runs: 23, wkts: 1, balls: 12, venueLabel: 'Lords', log: [4, 6, 0, 1, 'W', 6, 0, 2, 0, 4, 0, 0] };
   await XA.save(six); const rX = await XA.result(T); ok(rX.status === 'submitted', 'a Sixes Daily Field result goes on the Sixes board');
   ok(M.share.forGame('sixes', six, { result: rX }).split('\n')[2] === '23 for 1 off 12 balls', 'Sixes share text:\n' + M.share.forGame('sixes', six, { result: rX }));
-  ok(M.share.forGame('smash', rec(7, 4), { result: rB }).includes('Won 7-4 \u00B7 helper Off'), 'Smash share text:\n' + M.share.forGame('smash', rec(7, 4), { result: { total: 3, percentile: 50 } }));
+  ok(M.share.forGame('smash', rec(7, 4), { result: rB }).includes('Won 7-4 \u00B7 Assist: Elite'), 'Smash share text:\n' + M.share.forGame('smash', rec(7, 4), { result: { total: 3, percentile: 50 } }));
 
   // ---- Scout Swing (swing): the ranked Daily Round through the harness, verified by api/_lib/replay/swing.js ----
   { const { playRound } = require('./replay-test.js'), honest = playRound(T, 'daily');
