@@ -6,7 +6,7 @@
 (function (root) {
   const N = typeof module !== 'undefined';
   const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, LY = (N ? require('./layers.js') : (root.KickLayers || { F: {} })).F, { hyp, clamp, cm } = G;
-  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4;
+  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4, ELEVEN_DEC = 40; /* daily and free moments stay at 4; Free eleven is one possession, no 4-touch cap */
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
     offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
   const r1 = v => Math.round(v * 10) / 10;
@@ -60,9 +60,11 @@
     const aimL = hyp(pt[0] - B[0], pt[1] - B[1]) || 1, face = vl > .5 ? (ux * (pt[0] - B[0]) + uz * (pt[1] - B[1])) / aimL : 1, closed = Math.max(0, .35 - face);
     const bal = OPT.bal != null && pt[1] > -.5 ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - (LY.shoterr ? .2 * closed : 0) - (LY.shoterr ? (dn < 1.3 ? .22 * (1.3 - dn) / 1.3 : 0) : (dn < 1.2 ? .2 * (1.2 - dn) / 1.2 : 0)) - (ft ? .1 : 0))));
     return { h, hips: cm(sk.hips), kick: sk.kick, strong: sk.strong, head: cm(sk.head), lean: cm(sk.torso.fwd), lat: cm(sk.ball ? sk.ball.lat : 0), bal, ft }; }
+  const decCap = (M, o) => o && o.maxDec != null ? o.maxDec : (M.eleven ? ELEVEN_DEC : MAXDEC);
   function play(M, lines, o = {}) {
-    const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [];
-    for (let k = 0; k < MAXDEC && !end; k++) { const line = lines[k]; if (!line) break;
+    const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [], cap = decCap(M, o);
+    if (M.eleven) G.refreshOffers(M, ev, h, 0);
+    for (let k = 0; k < cap && !end; k++) { const line = lines[k]; if (!line) break;
       const w = clamp(r1(+line.t || 0), 0, 8), E0 = G.options(M, T, ev, h), best0 = E0.best ? E0.best.value : 0;
       const AL = SIM.aimOf(line.aim), empty = !AL && (!line.pts || line.pts.length < 2), cl = closedAt(M, ev, h, T, empty ? T + 8 : T + w), D = { t: T, w, from: E0.B.map(cm), opts: trim(E0), best0 };
       if (cl != null) { Object.assign(D, { w: cm(cl - T), chosen: null, dec: 0, exe: 0, out: 'closed' }); dec.push(D); end = 'closed'; break; }
@@ -124,8 +126,9 @@
         D.found = fb ? { label: fb.label, target: fb.target, value: fb.value, p: fb.p, to: fb.to, listed: !!fb.listed } : null; D.beat = mv >= top - 1e-9 && mv > bestNow;
         D.dec = Math.round(100 * Math.pow(clamp(mv / top, 0, 1), 1.1)); D.label = mine.label; }
       dec.push(D);
+      if (!end && M.eleven) G.refreshOffers(M, ev, h, T);
       if (!end && T > M.limit) end = 'time'; }
-    const sc = dec.filter(d => !d.touch), n = sc.length; return { dec, end: end || (dec.length >= MAXDEC ? 'time' : 'open'), T, h, ev,
+    const sc = dec.filter(d => !d.touch), n = sc.length; return { dec, end: end || (dec.length >= cap ? 'time' : 'open'), T, h, ev,
       decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0 }; }
   // a loose ball: the attacker who gets to it before any defender has it, races run on the body model (KickPhys.reachTime)
   function loose(M, t, ev, passer, r) { const S = G.stateAt(M, t, ev), E = r.end; const PH = G.PH, env = M.wet ? PH.SURF.wet : PH.SURF.dry; let bm = null, bt = 1e9;
@@ -160,8 +163,8 @@
         let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .72 && !q.offside && q.value > b.value * .55 && (!alt || q.value > alt.value)) alt = q;
         if (alt) return alt; } }
     return b; }
-  function bot(M, o = {}) { const lines = []; for (let k = 0; k < MAXDEC; k++) { const r = play(M, lines); if (r.end !== 'open') return { lines, r };
-      const E = G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : patient(E), l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines) }; }
+  function bot(M, o = {}) { const lines = [], cap = decCap(M, o); for (let k = 0; k < cap; k++) { const r = play(M, lines, o); if (r.end !== 'open') return { lines, r };
+      const E = G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : patient(E), l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines, o) }; }
   // ---- the daily ----
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
   function dayNo(key) { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - LAUNCH) / 864e5) + 1; }
@@ -178,6 +181,6 @@
     if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
   function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
-  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
+  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, ELEVEN_DEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
