@@ -5,7 +5,7 @@
 // The daily is three moments from the date, the same for everyone. Plain JS. Browser: window.KickRules.
 (function (root) {
   const N = typeof module !== 'undefined';
-  const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, LY = (N ? require('./layers.js') : root.KickLayers).F, { hyp, clamp, cm } = G;
+  const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, LY = (N ? require('./layers.js') : (root.KickLayers || { F: {} })).F, { hyp, clamp, cm } = G;
   const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4;
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
     offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };

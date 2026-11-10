@@ -6,7 +6,7 @@
 // impossible shapes, a compact defence at a believable height, and at least two viable options with none trivially dominant.
 // Only + - * / and Math.sqrt and a fixed series exp, so node and every browser agree to the bit. Browser: window.KickMoments.
 (function (root) {
-  const SIM = typeof module !== 'undefined' ? require('./sim.js') : root.KickSim, PH = typeof module !== 'undefined' ? require('./physics.js') : root.KickPhys, KC = typeof module !== 'undefined' ? require('./cards.js') : root.KickCards, LY = (typeof module !== 'undefined' ? require('./layers.js') : root.KickLayers).F;
+  const SIM = typeof module !== 'undefined' ? require('./sim.js') : root.KickSim, PH = typeof module !== 'undefined' ? require('./physics.js') : root.KickPhys, KC = typeof module !== 'undefined' ? require('./cards.js') : root.KickCards, LY = (typeof module !== 'undefined' ? require('./layers.js') : (root.KickLayers || { F: {} })).F;
   const cm = v => Math.round(v * 100) / 100, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), hyp = (x, z) => Math.sqrt(x * x + z * z);
   function mexp(x) { if (x < -60) return 0; if (x > 60) x = 60; const LN2 = 0.6931471805599453; let k = Math.round(x / LN2); const r = x - k * LN2; let s = 1, t = 1;
     for (let n = 1; n < 18; n++) { t = t * r / n; s += t; } const b = k < 0 ? 0.5 : 2; if (k < 0) k = -k; for (let i = 0; i < k; i++) s *= b; return s; }

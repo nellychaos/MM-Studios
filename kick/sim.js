@@ -8,7 +8,7 @@
 // Frame: x across the pitch (0 = the goal's centre), y up, z toward the goal; the goal line is z = 0.
 // A line: { pts: [[x, z], ...] metres, ms: how long it took to draw }.
 (function (root) {
-  const PH = typeof module !== 'undefined' ? require('./physics.js') : root.KickPhys, LY = (typeof module !== 'undefined' ? require('./layers.js') : root.KickLayers).F;
+  const PH = typeof module !== 'undefined' ? require('./physics.js') : root.KickPhys, LY = (typeof module !== 'undefined' ? require('./layers.js') : (root.KickLayers || { F: {} })).F;
   const DT = 1 / 120, G = 9.81, R = 0.11, M = 0.43, A = Math.PI * R * R, RHO = 1.2, KA = 0.5 * RHO * A / M;
   const GOAL = { w: 7.32, h: 2.44, post: 0.06 }, MAXLEN = 60, MAXPTS = 120;
   // what a foot can do: the most spin (rad/s) and pace (m/s) for each technique, and the launch angle (rad)
