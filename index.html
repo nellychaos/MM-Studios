@@ -78,6 +78,11 @@
 <script src="core/mm-studios-core.js"></script>
 <script src="core/mm-studios-ui.js"></script>
 <script src="core/mm-studios-rewards.js"></script>
+<script src="core/audio/mm-studios-audio.js"></script>
+<script>// the hub's music: the studio's synthwave menu loops (Nelson 2026-11-10), from the first tap (the browser rule), with the
+// player's own Music and Volume settings (the shared mms.audio key the three games use)
+{ const A = MMStudiosAudio.create({ base: 'core/audio/shared/', shared: 'core/audio/shared/' }); A.unlockOn(window); A.music(A.menuMusic(1, 0), 2); window.MMStudiosHubAudio = A; }
+</script>
 <script>
 (async function () {
   const M = MMStudios, G = MMStudiosGames, UI = MMStudiosUI, $ = id => document.getElementById(id);

@@ -121,10 +121,10 @@ const FILL = {
       details: () => [`Scout Swing ${G.client || ''}`, `${innerWidth}x${innerHeight} at ${devicePixelRatio || 1}x`, window.MMStudiosInfra && window.MMStudiosInfra.lite ? 'lite graphics' : 'full graphics', navigator.userAgent].join('\n') });
     body.querySelector('[data-units]').append(UI.segmented({ label: 'Units', value: U, items: [{ id: 'm', label: 'm' }, { id: 'yd', label: 'yd' }], onChange: v => { ls.setItem('ss.units', v); A.setUnits(); } }));
     body.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-checked') !== 'true', k = b.dataset.sw; b.setAttribute('aria-checked', on);
-      if (k === 'sound') AU.set({ sound: on }); if (k === 'music') { AU.set({ music: on }); AU.music(on && !!G.R); }
+      if (k === 'sound') AU.set({ sound: on }); if (k === 'music') AU.set({ music: on });   // the engine starts or stops the menu loop itself
       if (k === 'lefty') { ls.setItem('ss.lefty', on ? '1' : '0'); document.documentElement.classList.toggle('lefty', on); }
       if (k === 'lowfx') { ls.setItem('ss.lowfx', on ? '1' : '0'); FILL.you(); } });
-    const vol = body.querySelector('[data-vol]'); if (vol) { vol.oninput = () => AU.set({ volume: +vol.value }); vol.onchange = () => AU.play && AU.play('ui', 'ok'); }   // a short tone at the new level
+    const vol = body.querySelector('[data-vol]'); if (vol) { vol.oninput = () => AU.set({ volume: +vol.value }); vol.onchange = () => AU.play && AU.play('putt', 0.6); }   // a real putt at the new level, as Smash plays a strike
     const bg = body.querySelector('[data-bag]'); if (bg) bg.onclick = () => openBag(ret || 'you');
     // the assist level for the next round (a round keeps the level it started with); the first Daily plays at Beginner until the guided hole is done
     const lv = body.querySelector('[data-level]'); if (lv) lv.onclick = () => UI.picker({ title: 'Assist', value: LV[ls.getItem('ss.level')] ? ls.getItem('ss.level') : 'intermediate',
@@ -176,7 +176,7 @@ function pause() { if (!G.R || pSheet) return; const h = A.H(), md = G.R.mode, w
     onSettings: () => { ret = 'pause'; show('you'); }, onHelp: () => { ret = 'pause'; show('how'); },
     onLeave: () => { if (TM) TM.playQuit('menu'); A.toMenu(); } }); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function resume() { const s = AU.settings(); if (G.R) AU.music(s.music !== false); }
+function resume() { /* back to the round: no music in play (Nelson 2026-11-10) */ }
 // a small set "model": an iron head, a wood head and the shaft in the set's colours
 function model(L) { const i = L.iron, w = L.wood;
   return `<svg viewBox="0 0 120 70"><defs><linearGradient id="g${i.body.slice(1)}" x1="0" x2="1"><stop offset="0" stop-color="${i.body}"/><stop offset=".6" stop-color="${i.face}"/><stop offset="1" stop-color="${i.body}"/></linearGradient></defs>
@@ -193,7 +193,7 @@ function hudTick() { const S = SIM.SETS[G.set] || SIM.SETS.starter, bd = $('cSet
 hudTick();
 
 // ---------- background / foreground ----------
-document.addEventListener('visibilitychange', () => { if (document.hidden) { AU.music(false); if (G.R && menu.classList.contains('hide')) pause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.R && menu.classList.contains('hide')) pause(); });   // the engine suspends and resumes the sound with the page
 addEventListener('pagehide', () => AU.music(false));
 addEventListener('keydown', e => { if (e.key === 'Escape' && G.R && !pSheet && menu.classList.contains('hide')) pause(); });
 

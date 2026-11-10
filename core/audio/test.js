@@ -83,7 +83,7 @@ async function unlockCheck() {
     ok(!lost.length, `the ${v} umpire has every call (${names.length})` + (lost.length ? ': missing ' + lost.slice(0, 5).join(', ') : ''));
     ok(typeof map.t0 === 'number' && segs.every((s, i) => s[1] > 0 && (i === 0 || segs[i - 1][0] + segs[i - 1][1] <= s[0])), `the ${v} call sprite index is in order with no overlaps`);
   }
-  ok(files.filter(f => f.lazy).every(f => /calls|crowd_bed|crowd_arrive|court_/.test(f.url)), "only the venue's calls and beds are lazy: the rest loads after the first tap"); }
+  ok(files.filter(f => f.lazy).every(f => /calls|crowd_bed|crowd_arrive|court_|menu_synth_[23]/.test(f.url)), "only the venue's calls and beds (and the second and third menu loops) are lazy: the rest loads after the first tap"); }
 
 
 let sixesOut = null;
@@ -139,6 +139,22 @@ for (const g of ['kolkata', 'nw8', 'mcg']) {
   const worst = Math.max(...ctx.SmashAudio.VENUES.map(venue)), total = eager + worst;
   ok(total < 1.5 * 1024 * 1024, `one Smash match loads ${(total / 1024 / 1024).toFixed(2)} MB of audio at most (${(eager / 1024).toFixed(0)} KB for every match, ${(worst / 1024).toFixed(0)} KB for the largest venue; target under 1.5 MB)`); }
 
+// ---- the menu music (Nelson 2026-11-10): relaxing synthwave on the menus and the hub, no music in play ----
+{ const SH = path.join(ROOT, 'core/audio/shared'), tracks = [1, 2, 3].map(i => `menu_synth_${i}.m4a`);
+  ok(tracks.every(t => fs.existsSync(path.join(SH, t)) && fs.statSync(path.join(SH, t)).size < 450 * 1024) && !fs.existsSync(path.join(SH, 'music_menu.m4a')),
+    'the three synthwave menu loops are in core/audio/shared (each under 450 KB); the old menu loop is gone');
+  const lic = fs.readFileSync(path.join(ROOT, 'art/sound/LICENSES.md'), 'utf8');
+  ok(tracks.every(t => lic.includes(t)) && /synthwave\.py/.test(lic), 'every menu loop is listed in art/sound/LICENSES.md with the code that made it');
+  const A = MA.create({ backend: mem() }), list = A.menuMusic(2, 1), fl = A.files();
+  ok(list.join() === 'menu_synth_2,menu_synth_3,menu_synth_1' && fl.filter(f => !f.lazy).map(f => f.url).join() === '../core/audio/shared/menu_synth_2.m4a' && A.debug().trims.music === 0.4,
+    'menuMusic(first): the first loop loads at once, the other two only later, at one level (0.4) in every game');
+  const src = n => fs.readFileSync(path.join(ROOT, n), 'utf8'), g = src('golf-v3/game.js'), ui = src('golf-v3/ui/ui.js');
+  ok(!/music_menu/.test(src('smash/audio.js') + src('sixes/prototype/src/audio.js') + src('golf-v3/audio.js')) && /E\.music\(MENU/.test(src('smash/audio.js')) && /E\.music\(m \? MENU : null/.test(src('sixes/prototype/src/audio.js')),
+    'Smash and Sixes play the synthwave playlist on their menus');
+  ok(/classList\.add\('play'\); AU\.music\(false\)/.test(g) && /dataset\.card = 'end'; AU\.music\(true\)/.test(g) && !/AU\.music\(s\.music|AU\.music\(on/.test(ui) && !/function pluck|PROG =/.test(src('golf-v3/audio.js')),
+    'Swing: no music in a round (the code-made loop is gone); the menu loop comes back at the result card and the menus');
+  ok(/core\/audio\/mm-studios-audio\.js/.test(src('index.html')) && /menuMusic\(/.test(src('index.html')), 'the hub plays the menu loops from the first tap'); }
+
 // ---- Swing on the core engine (2026-11-03): golf/audio.js is gone, every file is on disk and licensed, every sound runs ----
 let swingRun = null;
 { const GV = path.join(ROOT, 'golf-v3'), src = fs.readFileSync(path.join(GV, 'audio.js'), 'utf8'), page = fs.readFileSync(path.join(GV, 'index.html'), 'utf8');
@@ -161,7 +177,7 @@ let swingRun = null;
     return [...lic.matchAll(new RegExp('\\| ' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '_(\\d+)-(\\d+)\\.m4a \\|', 'g'))].some(r => +m[2] >= +r[1] && +m[2] <= +r[2]); };
   const unl = fs.readdirSync(path.join(GV, 'audio')).filter(f => f.endsWith('.m4a') && !listed(f));
   ok(!unl.length, 'every Swing recording has a source and a licence in golf-v3/audio/LICENSES.md' + (unl.length ? ': not listed ' + unl.join(', ') : ''));
-  ok(files.filter(f => f.lazy).every(f => /_bed|_wind|gull|pigeon|woodpk|rook|gust/.test(f.url)), 'only the course beds, the flag and the birds are lazy: a round loads its own course');
+  ok(files.filter(f => f.lazy).every(f => /_bed|_wind|gull|pigeon|woodpk|rook|gust|menu_synth_[12]/.test(f.url)), 'only the course beds, the flag, the birds and two menu loops are lazy: a round loads its own course');
   swingRun = async () => { GA.engine.unlock(); const eager = files.filter(f => !f.lazy).length;
     for (let i = 0; i < 200 && GA.engine.loaded().length < eager - 6; i++) await new Promise(r => setTimeout(r, 20));   // the eager sounds decode after the tap
     // a putt and the three near misses first, then a holed ball: the cup recording only on the holed ball (Nelson 2026-11-10)
@@ -185,7 +201,7 @@ let swingRun = null;
       ok(calls.length === 1 && /if \(r\.holed\) \{ AU\.play\('cup'/.test(g) && /AU\.play\('lip', r\.lip/.test(g), "the game asks for the cup sound only when the sim says the ball is holed, and passes the kind of near miss"); }
     ok(!st.err, 'every Swing sound runs on the engine with no error' + (st.err ? ': ' + st.err : ''));
     ok(['driver', 'iron', 'wedge', 'lground', 'pin', 'water', 'scup', 'clap', 'ooh', 'gallery'].every(n => log.includes(n)), `the strike, the landing, the pin, the water, the cup and the gallery play recordings (${log.length} sounds)`);
-    ok(st.amb && st.ambKind === 'links' && st.music && st.gallery === 40, 'a links round starts its course bed and the music; the hole reports its gallery');
+    ok(st.amb && st.ambKind === 'links' && st.music === 'menu_synth_3' && st.gallery === 40, 'a links round starts its course bed; the menu loop plays when asked; the hole reports its gallery');
     ok(s.volume === 0.5 && s.vol === 0.5 && s.music === false && saved.vol === 0.5 && saved.music === false, 'Swing reads and writes the shared settings key mms.audio (Volume, Sound, Music)'); }
   // ---- Sixes: no spoken Out or Play; a dismissal is one trigger for the umpire's finger and the crowd (Nelson 2026-10-26) ----
   if (sixesOut) { const { AU, events, src } = sixesOut;

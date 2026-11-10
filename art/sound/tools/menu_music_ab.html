@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scout menu music</title>
+<style>
+:root { --bg: #0A0805; --ink: #F2EBE8; --ink2: #b9aea8; --acc: #FF5408; --plate: #1a1511; --line: #3a2f27; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 Inter, system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px 80px; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 26px 0 4px; } p { color: var(--ink2); margin: 4px 0 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.v { width: 190px; font-weight: 700; } .s { color: var(--ink2); font-size: 13px; }
+button { background: var(--plate); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-height: 44px; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+button.go { border-color: var(--acc); }
+pre { background: var(--plate); padding: 10px; border-radius: 8px; font-size: 12px; color: var(--ink2); white-space: pre-wrap; }
+</style></head>
+<body><main>
+<h1>Scout menu music</h1>
+<p>Nelson, 2026-11-10: relaxing synthwave for the menus, no music during play, in all three games and the hub. Three loops, made in code (our own work, no licence needed), at the level the menus play them (about -26 LUFS). Branch <code>menu-music</code>. Tap any button: the browser keeps sound off until a tap.</p>
+<div class="row"><button id="stop">Stop</button><span class="s" id="now">Nothing playing</span></div>
+
+<h2>The three loops</h2>
+<div class="row"><span class="v">1. Dusk (84 bpm, F minor)</span><button class="go" data-t="menu_synth_1">Play</button><span class="s">Smash and the hub open on it</span></div>
+<div class="row"><span class="v">2. Warm coast (78 bpm, C major)</span><button class="go" data-t="menu_synth_2">Play</button><span class="s">Sixes opens on it</span></div>
+<div class="row"><span class="v">3. City lights (90 bpm, E minor)</span><button class="go" data-t="menu_synth_3">Play</button><span class="s">Swing opens on it</span></div>
+
+<h2>As the menus play them</h2>
+<p>The playlist: one loop twice round (about 1.5 minutes), then a 3 s crossfade to the next. This button starts it at loop 1.</p>
+<div class="row"><button class="go" id="list">Play the playlist</button><button id="skip">Skip to the crossfade</button></div>
+
+<h2>Before</h2>
+<div class="row"><span class="v">The old menu loop</span><button data-old="1">Play</button><span class="s">Beach Sports Theme (CC0), at its old level (6 dB louder)</span></div>
+
+<h2>In the games</h2>
+<p>Smash, Sixes and Swing on this branch, served from this Mac. Each title plays its loop after the first tap; the loop fades out when play starts and comes back at the result and the menus.</p>
+<div class="row"><a href="mm/index.html"><button>Hub</button></a><a href="mm/smash/index.html"><button>Smash</button></a><a href="mm/sixes/prototype/index.html"><button>Sixes</button></a><a href="mm/golf-v3/index.html?nosw"><button>Swing</button></a></div>
+<pre id="log"></pre>
+
+<script src="mm/core/audio/mm-studios-audio.js"></script>
+<script>
+const A = MMStudiosAudio.create({ base: 'mm/core/audio/shared/', shared: 'mm/core/audio/shared/' });
+const LIST = A.menuMusic(1, 0);   // the same call the games make: music bus at the menu level
+A.add({ old_menu: { files: ['../../../../r6/core/audio/shared/music_menu.m4a'], bus: 'music', lazy: true } });
+A.need('menu_synth_2', 'menu_synth_3', 'old_menu'); A.unlockOn(window); A.prewarm(); A.load();
+const $ = s => document.querySelector(s), log = m => { $('#log').textContent = m + '\n' + $('#log').textContent.slice(0, 1500); };
+setInterval(() => { $('#now').textContent = A.musicPlaying() ? 'Playing ' + A.musicPlaying() : 'Nothing playing'; }, 300);
+let solo = null;
+const stopSolo = () => { if (solo) { try { solo.src.stop(); } catch (e) {} solo = null; } };
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { A.unlock(); A.music(null, 0.4); stopSolo(); A.music(b.dataset.t, 1.2); log('loop ' + b.dataset.t); });
+$('[data-old]').onclick = () => { A.unlock(); A.music(null, 0.4); stopSolo(); solo = A.play('old_menu', { bus: 'music', loop: true, fadeIn: 1, gain: 2.5 }); log('the old menu loop at its old level (no trim)'); };   // 2.5 x the 0.4 menu trim = its old level
+$('#list').onclick = () => { A.unlock(); stopSolo(); A.music(null, 0.3); setTimeout(() => { A.music(LIST, 1.5); log('the playlist'); }, 350); };
+$('#skip').onclick = () => { log('a crossfade: the next loop in 3 s'); const cur = A.musicPlaying(), i = LIST.indexOf(cur); if (i < 0) return; const next = LIST[(i + 1) % 3]; A.music(null, 3); setTimeout(() => A.music(next, 3), 50); };
+$('#stop').onclick = () => { stopSolo(); A.music(null, 0.6); log('stop'); };
+</script>
+</main></body></html>

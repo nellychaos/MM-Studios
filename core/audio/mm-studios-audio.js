@@ -13,6 +13,7 @@
   const KEY = 'mms.audio';                   // one JSON key: { vol, sound, music, calls } (the core's mms. naming rule)
   const DEF = { volume: 0.8, sound: true, music: true, calls: true };
   const BUSES = ['sfx', 'crowd', 'calls', 'music'];
+  const MENU_LEVEL = 0.4;                     // the menu music's bus trim (A.menuMusic): about -26 LUFS, 6 dB under the old menu loop
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const dB = d => Math.pow(10, d / 20);
 
@@ -337,19 +338,42 @@
     A.crowdLevelNow = () => bed.level;
 
     // ---------- music ----------
-    function startMusic(name, fade) {
-      if (!set.music || !A.has(name)) return;
-      if (music.cur && music.cur.name === name) return;
-      stopMusic(0.6);
-      const r = A.play(name, { bus: 'music', loop: true, fadeIn: fade || 1 }); if (r) music.cur = { name, ...r };
+    // want: one loop's name, or a playlist (an array): the first loaded track plays, the rest load in the background, and
+    // after two times round a track the next one crossfades in (3 s), so a long stay on the menus never hears one loop only
+    function startMusic(want, fade, cross) {
+      const names = [].concat(want); if (!set.music || !names.length) return;
+      if (music.cur && names.includes(music.cur.name)) return;
+      const name = names[Math.min(music.idx || 0, names.length - 1)]; if (!A.has(name)) return; // the playlist waits for its own track (onDecoded retries)
+      if (names.length > 1) A.need(...names.filter(n => n !== name));                              // the rest load only once the menus play
+      stopMusic(cross || 0.6);
+      const r = A.play(name, { bus: 'music', loop: true, fadeIn: fade || 1 }); if (!r) return;
+      music.cur = { name, ...r };
+      if (names.length > 1 && root.setTimeout) {
+        const len = r.src.buffer ? r.src.buffer.duration : 0, cur = music.cur;
+        if (len > 4) music.timer = root.setTimeout(() => { if (music.cur !== cur || music.want !== want) return;
+          const next = names.slice(music.idx + 1).concat(names.slice(0, music.idx)).find(n => A.has(n)); if (!next) return;
+          music.cur = null; music.idx = names.indexOf(next); stopMusic(3); cur.g.gain.cancelScheduledValues(ac.currentTime);
+          const t = ac.currentTime; cur.g.gain.setValueAtTime(cur.g.gain.value, t); cur.g.gain.linearRampToValueAtTime(0.0001, t + 3); try { cur.src.stop(t + 3.05); } catch (e) { /* stopped */ }
+          startMusic(want, 3); }, (2 * len - 3) * 1000);
+      }
     }
     function stopMusic(fade) {
+      if (music.timer) { root.clearTimeout(music.timer); music.timer = 0; }
       const m = music.cur; music.cur = null; if (!m || !ac) return;
       const t = ac.currentTime; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t); m.g.gain.linearRampToValueAtTime(0.0001, t + (fade || 0.5));
       try { m.src.stop(t + (fade || 0.5) + 0.05); } catch (e) { /* already stopped */ }
     }
-    // the loop for menus; null stops it. Asked before the first tap, it starts on the tap.
+    // the loop for menus (a name, or a playlist array); null stops it. Asked before the first tap, it starts on the tap.
     A.music = (name, fade) => { music.want = name || null; if (!ac || !unlocked) return; if (name) startMusic(name, fade); else stopMusic(fade); };
+    // the studio's menu music: three calm synthwave loops in core/audio/shared/ (made in code: art/sound/tools/synthwave.py).
+    // A game registers them with its own first track (1-3) and priority; the first loads at once, the other two only when the
+    // menus have played a while. Returns the playlist for A.music(). Nelson 2026-11-10: synthwave on the menus, no music in play.
+    A.menuMusic = (first, pri) => {
+      const order = [0, 1, 2].map(i => `menu_synth_${(((first || 1) - 1 + i) % 3) + 1}`);
+      A.add(Object.fromEntries(order.map((n, i) => [n, { files: [n + '.m4a'], shared: true, bus: 'music', pri: pri == null ? 2 : pri, lazy: i > 0 }])));
+      A.trim('music', MENU_LEVEL); // one level everywhere: the loops are made at -18 LUFS; at 0.4 they sit near -26 LUFS, under the menu sounds
+      return order;
+    };
     A.musicPlaying = () => music.cur ? music.cur.name : null;
     // a short sting (win, loss): the loop stops first
     A.sting = name => { if (!ac || !unlocked || !set.music) return false; stopMusic(0.3); return !!A.play(name, { bus: 'music' }); };

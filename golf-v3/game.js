@@ -196,7 +196,7 @@ const levelFor = (md, ch) => firstDaily(md, ch) ? 'beginner' : RU.LEVELS[localSt
 const AID = k => !!(RU.LEVELS[G.R && G.R.level] || RU.LEVELS.intermediate).aids[k]; // what this level shows
 function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.R.level = levelFor(md, ch); G.res = []; G.log = []; rankedStart(md, ch); clubsFor(md); G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
   if (G.R.key !== world.sky._key) { world = makeWorld(R3, G.R.key, VIS(G.R.sky)); world.sky._key = G.R.key; }
-  document.body.classList.add('play'); AU.music(true); AU.duck(true); { const vs = VIS(G.R.sky); AU.sky({ mph: G.R.sky.mph, weather: vs.weather, time: vs.time }); } startHole(0); }
+  document.body.classList.add('play'); AU.music(false); { const vs = VIS(G.R.sky); AU.sky({ mph: G.R.sky.mph, weather: vs.weather, time: vs.time }); } startHole(0); }
 // Shader warm-up: compile every material in the hole (hidden FX/Scout included) off the first frames via
 // KHR_parallel_shader_compile (MMStudiosInfra.warm, the core), so the first swing/tracer/splash doesn't hitch. Once more when Scout's rig arrives.
 let _warmScoutDone = false, _warmTries = 0;
@@ -527,10 +527,10 @@ function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; G.was
     <table>${G.R.holes.map((id, k) => `<tr><td>${k + 1}. ${HO.hole(id).name}</td><td>par ${HO.hole(id).par}</td><td>${rec.strokes[k]}${gh ? ` <small style="color:#8FC3FF">${gh.rec.strokes[k]}</small>` : ''}</td></tr>`).join('')}</table>
     ${rec.precision ? `<p>Landing precision: <b>${rec.precision.avg} m</b> average from your target over ${PL(rec.precision.shots, 'shot')} · best ${rec.precision.best} m</p>` : ''}
     <div class="row"><button id="bShare">Share</button><button id="bMenu" class="ghost">Menu</button></div><p id="shareMsg" style="font-size:12px;color:#cfc6bf"></p>`;
-  $('card').classList.add('on'); document.body.dataset.card = 'end';
+  $('card').classList.add('on'); document.body.dataset.card = 'end'; AU.music(true);   // the round's result: the menu loop comes back
   $('bShare').onclick = async () => { try { if (navigator.share) await navigator.share({ text: G.share }); else { await navigator.clipboard.writeText(G.share); $('shareMsg').textContent = 'Copied.'; } } catch (e) { $('shareMsg').textContent = G.share; } };
   $('bMenu').onclick = () => toMenu(); if (window.SSUI) SSUI.end({ rec, R: G.R, ghost: gh, share: G.share, holes: G.R.holes.map(id => HO.hole(id)), daily: G.R.mode === 'daily' ? dailyRec() : null, ranked: !!G.wasRanked }); }
-function toMenu() { $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
+function toMenu() { $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.music(true); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
 // ---------- the harness: only today's Daily Round (not a challenge, a weekend or an old ?day=) can be the ranked go ----------
 function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily') return; const T = MMG.today('swing'); if (G.R.key !== T.key) return; // a challenge for today: the ranked go is the answer
   const R = G.R; G.dayNo = T.no; mstore.start(T.key).then(r => { if (G.R === R) G.ranked = !!r.ranked; }).catch(() => {}); }

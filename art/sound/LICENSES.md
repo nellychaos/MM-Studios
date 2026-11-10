@@ -115,3 +115,16 @@ New files, downloaded with Nelson's yes in chat on 2026-11-03 (Freesound HQ prev
 | flag_wind.m4a | a flag is waving at the pole (#250517) | launemax | CC0 | https://freesound.org/s/250517/ |
 
 Made by `art/sound/tools/golf_v2.py`. Checked with Whisper (large-v3-turbo, on this Mac): no intelligible speech.
+
+
+## Menu music: relaxing synthwave (2026-11-10)
+
+Nelson, 2026-11-10: "relaxing synthwave for the menus, and no music during play", in all three games and the hub. The three loops are our own work, composed and rendered in code by `art/sound/tools/synthwave.py` (numpy and scipy oscillators, filters, an echo and a generated reverb). No sample, recording, loop or track by anyone else is in them, so there is no third-party licence. They replace `music_menu.m4a` (Beach Sports Theme, CC0), which is removed.
+
+| File (core/audio/shared/) | Made by | Licence | Notes |
+|---|---|---|---|
+| menu_synth_1.m4a | `art/sound/tools/synthwave.py`, track 1 (84 bpm, F minor: Fm9, Dbmaj7, Abmaj7, Eb) | Our own work | 45.7 s seamless loop, stereo AAC 64 kbps, -18 LUFS. Smash and the hub open on it |
+| menu_synth_2.m4a | the same, track 2 (78 bpm, C major: Cmaj7, Am7, Fmaj7, G6) | Our own work | 49.2 s seamless loop. Sixes opens on it |
+| menu_synth_3.m4a | the same, track 3 (90 bpm, E minor: Em9, Cmaj7, Gmaj7, D) | Our own work | 42.7 s seamless loop. Swing opens on it |
+
+The engine plays them as one playlist (`A.menuMusic()`, `A.music(list)` in `core/audio/mm-studios-audio.js`): the game's first loop loads at once, the other two later, and after two times round a loop the next one crossfades in. All four places play them at one level, a music-bus trim of 0.4 (about -26 LUFS), 6 dB under the old menu loop and under the menu sounds.

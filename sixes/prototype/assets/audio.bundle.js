@@ -54,6 +54,7 @@ var ScoutAudio = (() => {
     const debugOn = url.has("audiodebug") || url.get("audio") === "debug";
     const MA = typeof window !== "undefined" ? window.MMStudiosAudio : null;
     const E = MA ? MA.create({ base, shared: opts.sharedUrl || "../../core/audio/shared/", legacy: { sound: "ss_sound", volume: "ss_vol_master" } }) : null;
+    let MENU = null;
     const sh = (name, n, bus, pri = 1) => ({ files: n ? Array.from({ length: n }, (_, i) => `${name}_${i}.m4a`) : [name + ".m4a"], shared: true, bus, pri });
     const CROWD_BED = [
       { name: "ground_bed", gain: () => 0.35 },
@@ -101,9 +102,9 @@ var ScoutAudio = (() => {
         crowd_bed: { files: ["crowd_bed.m4a"], shared: true, bus: "crowd", pri: 1 },
         crowd_bed_hot: { files: ["crowd_bed_hot.m4a"], shared: true, bus: "crowd", pri: 2 },
         crowd_bed_vintage: { files: ["crowd_bed_vintage.m4a"], shared: true, bus: "crowd", pri: 1 },
-        nets_amb: { files: ["nets_amb_0.m4a", "nets_amb_1.m4a"], bus: "crowd", pri: 1 },
-        music_menu: { files: ["music_menu.m4a"], shared: true, bus: "music", pri: 3 }
+        nets_amb: { files: ["nets_amb_0.m4a", "nets_amb_1.m4a"], bus: "crowd", pri: 1 }
       });
+      MENU = E.menuMusic(2, 3);
       for (const g of new Set(Object.values(CALLS))) E.sprite("calls_" + g, { file: "calls/" + g, bus: "calls", pri: 0, lazy: true });
       E.trim("crowd", 0.27);
       E.bed(CROWD_BED);
@@ -846,7 +847,7 @@ var ScoutAudio = (() => {
       const M = typeof window !== "undefined" && window.__scoutMenu, scr = M && M.state && M.state.screen, m = !!(M && M.isBlocking && M.isBlocking() && scr !== "pause");
       if (m === musicOn) return;
       musicOn = m;
-      E.music(m ? "music_menu" : null, 1);
+      E.music(m ? MENU : null, 1);
       E.crowdLevel(m ? 0 : 0.25, m ? 0.5 : 1.5);
     }
     function setEnabled(on) {

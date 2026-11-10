@@ -103,7 +103,7 @@ Each licence was read on the sound's own page. The freesound files are the site'
 
 | Shipped file | Source | Page | Licence |
 |---|---|---|---|
-| `core/audio/shared/music_menu.m4a` | "Beach Sports Theme (Loop)" by Cal McEachern (uploaded by Trex0n), `ogg_beachtheme_3.ogg`, re-encoded to AAC 80 kbps stereo | https://opengameart.org/content/beach-sports-theme-loop | CC0 1.0 |
+| `core/audio/shared/music_menu.m4a` (removed 2026-11-10: the menus now play the synthwave loops in `LICENSES.md`) | "Beach Sports Theme (Loop)" by Cal McEachern (uploaded by Trex0n), `ogg_beachtheme_3.ogg`, re-encoded to AAC 80 kbps stereo | https://opengameart.org/content/beach-sports-theme-loop | CC0 1.0 |
 
 The win and loss stings are the crowd (Nelson, 2026-10-23): no music file.
 

@@ -4,7 +4,8 @@
 // a landing, the cup, the gallery and a course sound like. It replaced golf/audio.js (2026-11-03, branch swing-audio).
 // The samples are CC0 recordings in golf-v3/audio/ (golf-v3/audio/LICENSES.md); the gallery reactions are the shared crowd
 // files in core/audio/shared/ (art/sound/LICENSES.md). Every sound falls back to a code-made layer while its file is not
-// decoded yet. The music is code-made (a calm lo-fi loop). Spatial hooks: play(name, arg, [x, y]) and ear(x, y, yaw).
+// decoded yet. The menus play the studio's synthwave loops (core/audio/shared); a round plays no music. Spatial hooks:
+// play(name, arg, [x, y]) and ear(x, y, yaw).
 (function (root) {
   'use strict';
   const MA = root.MMStudiosAudio; if (!MA) return;
@@ -33,10 +34,10 @@
     k_rattle: ['../assets/audio/impactGeneric_light_001.m4a'], k_grass: ['../assets/audio/impactSoft_medium_000.m4a', '../assets/audio/impactSoft_medium_001.m4a'],
     k_sand: ['../assets/audio/footstep_grass_001.m4a', '../assets/audio/footstep_grass_003.m4a'], k_cup: ['../assets/audio/confirmation_001.m4a']
   });
-  E.trim('music', 0.22); E.trim('crowd', 0.6);   // the old mix: music under everything, the course and the gallery at 0.6
+  E.trim('crowd', 0.6);   // the course and the gallery at 0.6 (the menu loop's level is the engine's, A.menuMusic)
   E.unlockOn(root);
 
-  let lastErr = null, scene = null, sky = null, ear = null, amb = null, mus = null, wantMusic = false, rev = null, noiseB = null, duck = null, crowd = null, clapT = 0, splashT = 0, pendingClap = null, flagOn = false;
+  let lastErr = null, scene = null, sky = null, ear = null, amb = null, rev = null, noiseB = null, duck = null, crowd = null, clapT = 0, splashT = 0, pendingClap = null, flagOn = false;
   const rnd = Math.random, pick = a => a[(rnd() * a.length) | 0], now = () => E.now(), ok = () => E.ok();
   const ctx = () => E.ctx();
   // the outdoor tail (a generated impulse) and brown noise for the code layers, made once after the first sound is asked for
@@ -125,41 +126,11 @@
     ps('clap', { bus: 'crowd', i, gain: [0.32, 0.4, 0.5][i] / 0.6 * (crowd == null ? 1 : Math.min(1.2, 0.5 + n / 80)), rev: 0.3, lp: 9000, delay: delay || 0, rate: 0.97 + rnd() * 0.06 });
     if (lvl >= 2 && crowd) ps('gallery', { bus: 'crowd', gain: gGain(n) * 0.7, rev: 0.2, lp: 6000, delay: (delay || 0) + 0.3 }); }   // an eagle or better: the gallery's roar
 
-  // ---------- music: a calm lo-fi loop made in code (68 bpm, swung): a plucked nylon guitar, a soft electric piano, a sine
-  // bass, a brushed shaker and a felt kick, under a warm low-pass with a little wobble and vinyl crackle. 16-bar form ----------
-  const PROG = [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 64]], [38, [57, 60, 64, 65]], [36, [55, 59, 62, 64]],     // Fmaj9 Em7 Dm9 Cmaj7
-                [41, [57, 60, 64, 67]], [45, [55, 60, 64, 67]], [38, [57, 60, 62, 65]], [43, [53, 57, 62, 65]]];   // Fmaj9 Am7 Dm7 G7sus
-  const PENT = [64, 67, 69, 72, 74, 76, 79], hz = m => 440 * Math.pow(2, (m - 69) / 12), BEAT = 60 / 68, BAR = 4 * BEAT, SW = 0.62;
-  const plk = {}; function pluck(m) { if (plk[m]) return plk[m]; const ac = ctx(), sr = ac.sampleRate, n = Math.floor(sr * 2.6), b = ac.createBuffer(1, n, sr), d = b.getChannelData(0), P = Math.max(2, Math.round(sr / hz(m))), ring = new Float32Array(P);
-    for (let i = 0; i < P; i++) ring[i] = (rnd() * 2 - 1) * (1 - i / P * 0.3); let j = 0, prev = 0;
-    for (let i = 0; i < n; i++) { const v = ring[j], nx = ring[(j + 1) % P]; const y = 0.4985 * (v + nx); ring[j] = y * 0.996; d[i] = v * 0.6 + prev * 0.4; prev = v; j = (j + 1) % P; }
-    return plk[m] = b; }
-  function gtr(m, t, g, pan) { const ac = ctx(), s = ac.createBufferSource(), gg = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; s.buffer = pluck(m); s.detune.value = mus.wob;
-    gg.gain.setValueAtTime(g, t); gg.gain.setTargetAtTime(0, t + 1.6, 0.5); s.connect(gg); if (p) { p.pan.value = pan || 0; gg.connect(p); p.connect(mus.lp); } else gg.connect(mus.lp); gg.connect(mus.r); s.start(t); s.stop(t + 2.6); }
-  function ep(m, t, dur, g) { const ac = ctx(), o = ac.createOscillator(), o2 = ac.createOscillator(), mg = ac.createGain(), gg = ac.createGain(); o.frequency.value = hz(m); o2.frequency.value = hz(m) * 2; mg.gain.setValueAtTime(hz(m) * 0.9, t); mg.gain.exponentialRampToValueAtTime(hz(m) * 0.05, t + 0.4);
-    o2.connect(mg); mg.connect(o.frequency); gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(g, t + 0.015); gg.gain.setTargetAtTime(0, t + 0.05, dur * 0.45); o.connect(gg); gg.connect(mus.lp); gg.connect(mus.r); o.start(t); o2.start(t); o.stop(t + dur * 2.5); o2.stop(t + dur * 2.5); }
-  function bassN(m, t, dur) { const ac = ctx(), o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz(m - 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.03); g.gain.setTargetAtTime(0, t + dur * 0.7, 0.15); o.connect(g); g.connect(mus.lp); o.start(t); o.stop(t + dur + 1); }
-  function kick(t) { const ac = ctx(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(g); g.connect(mus.lp); o.start(t); o.stop(t + 0.35); }
-  function shk(t, g) { const ac = ctx(), s = ac.createBufferSource(), f = ac.createBiquadFilter(), gg = ac.createGain(); s.buffer = noiseB; f.type = 'highpass'; f.frequency.value = 5200; gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(g, t + 0.012); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    s.connect(f); f.connect(gg); gg.connect(mus.lp); s.start(t, rnd()); s.stop(t + 0.12); }
-  function bar(i, t) { const k = i % 16, [bs, ch] = PROG[k % 8], B = k >= 8, last = k === 15, e = n => t + (Math.floor(n / 2) + (n % 2 ? SW : 0)) * BEAT;   // swung 8th n (0..7)
-    mus.wob = Math.sin(i * 0.7) * 4;
-    ep(ch[0], t, BAR * 0.9, 0.028); ep(ch[1], t + 0.012, BAR * 0.9, 0.024); ep(ch[2], t + 0.02, BAR * 0.9, 0.022); ep(ch[3], t + 0.03, BAR * 0.9, 0.02);
-    if (!last) { ep(ch[1], e(3), BEAT * 1.2, 0.016); ep(ch[3], e(3) + 0.01, BEAT * 1.2, 0.014); }
-    bassN(bs, t, BEAT * 1.6); if (!last) bassN(bs + (rnd() < 0.5 ? 7 : 12), e(5), BEAT * 0.9);
-    const pat = B ? [0, 2, 3, 4, 6, 7] : [0, 3, 4, 6]; for (const n of pat) if (rnd() < 0.85) gtr(ch[(n + (i & 1)) % 4] - 12 + (n > 4 ? 12 : 0), e(n), 0.32, -0.25);
-    if (B && !last) for (let n = 1; n < 8; n += 2 + (rnd() * 2 | 0)) if (rnd() < 0.6) gtr(PENT[(rnd() * PENT.length) | 0] - 12, e(n), 0.22, 0.3);
-    if (i >= 2 && !last) { kick(t); kick(e(5)); for (let n = 0; n < 8; n++) shk(e(n), n % 2 ? 0.03 : 0.018); } }
-  function startMusic() { if (mus || !ok() || !E.settings().music || !graph()) return; const ac = ctx();
-    mus = { g: ac.createGain(), r: ac.createGain(), lp: ac.createBiquadFilter(), i: 0, t: now() + 0.1, wob: 0 };
-    mus.lp.type = 'lowpass'; mus.lp.frequency.value = 2600; mus.lp.Q.value = 0.3; mus.lp.connect(mus.g); mus.r.gain.value = 0.35;
-    { const cr = ac.createBufferSource(), cb = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), cd = cb.getChannelData(0); for (let i = 0; i < cd.length; i++) cd[i] = (rnd() < 0.0007 ? (rnd() - 0.5) * 0.5 : 0) + (rnd() - 0.5) * 0.004;
-      cr.buffer = cb; cr.loop = true; const cg = ac.createGain(); cg.gain.value = 0.5; cr.connect(cg); cg.connect(mus.g); cr.start(); mus.cr = cr; }
-    // the music and its share of the outdoor tail both go through the music bus, so Music off silences the tail too
-    const mrev = ac.createConvolver(); mrev.buffer = rev.buffer; mus.mrev = mrev; mrev.connect(E.input('music'));
-    mus.g.gain.value = 0; mus.g.gain.setTargetAtTime(1, now(), 1.2); mus.r.connect(mus.g); mus.r.connect(mrev); mus.g.connect(E.input('music')); const pr = ac.createGain(); pr.gain.value = 0.5 * 0.25; mus.g.connect(pr); pr.connect(mrev);
-    const tick = () => { if (!mus) return; while (mus.t < now() + 1.5) { bar(mus.i++, mus.t); mus.t += BAR; } }; tick(); mus.timer = setInterval(tick, 400); }
-  function stopMusic() { if (!mus) return; const m = mus; mus = null; clearInterval(m.timer); try { m.cr.stop(now() + 3); } catch (e) { /* stopped */ } m.g.gain.setTargetAtTime(0, now(), 0.6); setTimeout(() => { m.g.disconnect(); m.mrev.disconnect(); }, 4000); }
+  // ---------- music: the studio's synthwave menu loops (core/audio/shared/menu_synth_1-3, made in code by
+  // art/sound/tools/synthwave.py), on the menus and the round's result only. No music in play (Nelson 2026-11-10): the course
+  // and the gallery carry the round. Swing's first track is the third, so the three games open on different loops ----------
+  const MENU = E.menuMusic(3, 1);
+  E.music(MENU, 2);   // the page opens on the menus; the round start turns it off
 
   // ---------- the course: a recorded bed and a wind loop that follows the round's wind (lazy, for the course being played),
   // the flag near the green, recorded birds placed around the listener. Rain adds hiss; songbirds drop in rain and at dusk ----------
@@ -219,9 +190,9 @@
     setTimeout(() => { a.parts.forEach(p => { try { p && p.src.stop(); } catch (e) { /* stopped */ } }); a.g.disconnect(); }, 2500); }
 
   // the first tap: start what the game asked for before it (the engine's own handler runs first, so the context exists)
-  const wake = () => { if (!ok()) return; graph(); if (wantMusic) startMusic(); if (sky && !amb) startAmb(); };
+  const wake = () => { if (!ok()) return; graph(); if (sky && !amb) startAmb(); };
   if (root.addEventListener) for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) root.addEventListener(ev, () => setTimeout(wake, 0), { capture: true, passive: true });
-  E.onChange(s => { if (!s.music) stopMusic(); else if (wantMusic) startMusic(); if (!s.sound) stopAmb(); else if (sky && !amb) startAmb(); });
+  E.onChange(s => { if (!s.sound) stopAmb(); else if (sky && !amb) startAmb(); });   // the engine starts and stops the menu loop with the Music switch
 
   const SFX_ = {
     hit,
@@ -251,8 +222,9 @@
   root.GolfAudio = {
     engine: E,
     play: (name, a, at) => { if (ok() && SFX_[name]) try { SFX_[name](a, at); } catch (e) { lastErr = String(e && e.message || e); } },   // a sound never breaks the game; state().err keeps the last error
-    music: on => { wantMusic = !!on; if (!ok()) return; if (on) startMusic(); else stopMusic(); },
-    duck: on => { if (ok()) E.trim('music', on ? 0.11 : 0.22); },
+    // the menu loop: on for the menus and the round's result, off in play (asked before the first tap, it starts on the tap)
+    music: on => { E.music(on ? MENU : null, on ? 2 : 1.2); },
+    duck: () => {},   // no music in play, so nothing to duck
     sky: s => { const prev = sky; sky = s ? { mph: s.mph || 0, weather: s.weather, time: s.time } : null; if (!ok()) return;
       if (!sky) return stopAmb(); if (amb && prev && prev.weather === sky.weather && prev.time === sky.time) windTo(sky.mph); else startAmb(); },
     scene: k => { if (k === scene) return; scene = k || null; if (ok() && sky && (!amb || amb.kind !== kindOf(scene))) startAmb(); },
@@ -265,11 +237,11 @@
     // the shared settings (Volume, Sound, Music); vol is the old name for volume
     settings: () => { const s = E.settings(); return { ...s, vol: s.volume }; },
     set: patch => { const p = { ...patch }; if ('vol' in p) { p.volume = p.vol; delete p.vol; } E.set(p); },
-    state: () => { const c = ctx(); return { ctx: c ? c.state : 'none', music: !!mus, amb: !!amb, ambKind: amb ? amb.kind : null, beds: !!(amb && (amb.bed || amb.wind)), flag: !!(amb && amb.flag),
+    state: () => { const c = ctx(); return { ctx: c ? c.state : 'none', music: E.musicPlaying(), amb: !!amb, ambKind: amb ? amb.kind : null, beds: !!(amb && (amb.bed || amb.wind)), flag: !!(amb && amb.flag),
       loaded: E.loaded().length, samples: E.files().length, gallery: crowd, err: lastErr }; },
   };
   // a separate music toggle (#bMus, when the page has one), so the music can be off while the sound stays on
   if (root.document) { const wire = () => { const b = root.document.getElementById('bMus'); if (!b || b._w) return; b._w = 1; const t = () => { b.textContent = E.settings().music === false ? 'Music off' : 'Music on'; }; t();
-    b.onclick = () => { root.GolfAudio.set({ music: !E.settings().music }); root.GolfAudio.music(E.settings().music); t(); }; };
+    b.onclick = () => { root.GolfAudio.set({ music: !E.settings().music }); t(); }; };
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', wire); else wire(); }
 })(typeof window !== 'undefined' ? window : globalThis);

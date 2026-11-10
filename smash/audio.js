@@ -56,10 +56,10 @@
       hit_flat: { files: F('hit_flat', 6), pri: 2, gain: 1.16 }, hit_drive: { files: F('hit_drive', 4), pri: 2, gain: 1.16 }, hit_slice: { files: F('hit_slice', 4), pri: 2, gain: 1.16 },
       hit_volley: { files: F('hit_volley', 12), pri: 2, gain: 1.16 }, hit_serve: { files: F('hit_serve', 5), pri: 2, gain: 1.16 }, hit_smash: { files: F('hit_smash', 1), pri: 2, gain: 1.16 }, hit_frame: { files: F('hit_frame', 2), pri: 2 },
       step_hard: { files: F('step_hard', 3), pri: 2 }, step_clay: { files: F('step_clay', 3), pri: 2 }, step_grass: { files: F('step_grass', 3), pri: 2 }, step_carpet: { files: F('step_carpet', 3), pri: 2 },
-      bounce_hard: { files: F('bounce_hard', 8), pri: 2 }, bounce_grass: { files: F('bounce_grass', 4), pri: 2 }, net: { files: F('net', 3), pri: 2 },
-      music_menu: { files: ['music_menu.m4a'], shared: true, bus: 'music', pri: 0.5 } // the title screen needs it first
+      bounce_hard: { files: F('bounce_hard', 8), pri: 2 }, bounce_grass: { files: F('bounce_grass', 4), pri: 2 }, net: { files: F('net', 3), pri: 2 }
     };
     E.add(bank);
+    const MENU = E.menuMusic(1, 0.5); // the studio's synthwave menu loops, Smash's first; the title screen needs it first
     E.trim('crowd', 0.254); // broadcast distance: a murmur under the ball (-11 dB)
     for (const v of Object.keys(VENUES)) if (!CALLS_OF[v]) E.sprite('calls_' + v, { file: 'calls/' + v, bus: 'calls', pri: 0, lazy: true });
     const S = E.synth;
@@ -265,8 +265,8 @@
     A.menu = on => {
       clearTimeout(menuT);
       if (!on) { E.music(null, 0.6); return; }
-      const wait = Math.max(0, 5 - (now() - stingAt)); if (wait > 0 && E.ctx()) { menuT = setTimeout(() => E.music('music_menu', 2.5), wait * 1000); return; }
-      E.music('music_menu', 1.5);
+      const wait = Math.max(0, 5 - (now() - stingAt)); if (wait > 0 && E.ctx()) { menuT = setTimeout(() => E.music(MENU, 2.5), wait * 1000); return; }
+      E.music(MENU, 1.5);
     };
 
     E.unlockOn(root);
