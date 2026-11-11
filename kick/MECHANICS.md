@@ -27,9 +27,11 @@ Reach times use a closed form: he keeps moving as he was through his reaction, k
 | | Dry | Wet |
 |---|---|---|
 | Player grip (scales the friction circle) | 1.0 | 0.8 |
-| Ball rolling resistance (fraction of g) | 0.065 | 0.052 (a wet pitch runs) |
+| Ball rolling resistance (fraction of g) | 0.08, and 0.095 below 3 m/s | 0.064, and 0.076 below 3 m/s (a wet pitch runs) |
 | Ball sliding friction at a skid or a bounce | 0.40 | 0.28 |
 | Bounce restitution | 0.62 (falls 12 percent at hard impacts) | 0.56 |
+
+Rolling resistance is set from the FIFA natural pitch rating system ball roll test (a 1 m ramp: 4.0 to 10.0 m is excellent, under 3.0 m or over 15.0 m is unacceptable; [FIFA Natural Pitch Rating System](https://digitalhub.fifa.com/m/58aa765dd3e85f26/original/FIFA-natural-pitch-rating-system_EN.pdf)). The model of that ramp is a thin shell leaving at 3.43 m/s along a 45 degree slope, so it meets the turf at 3.43 cos 45 horizontally with rolling spin of 3.43 / R. The slow ball sits at the grippy end of excellent (4.1 m dry, 5.1 m wet), so a bounce or a heavy touch dies without the old 2.2 m treacle, and the surface does not feel skiddy: sliding friction and bounce restitution stay at their natural values. The official 10 m/s and 6 m/s roll bands in test.js are unchanged.
 
 A moment is wet about one day in four, decided from a hash of the seed so no moment changed shape. The pitch's look has no wet weather yet.
 
@@ -42,8 +44,8 @@ A moment is wet about one day in four, decided from a hash of the seed so no mom
 
 | Check | Model | Reference |
 |---|---|---|
-| A 10 m/s ground pass rolls | 29 m dry, 34 m wet | 25 to 35 m on match grass |
-| A 6 m/s pass rolls | 14 m | |
+| A 10 m/s ground pass rolls | 25 m dry, 29 m wet | 22 to 36 m on match grass (test.js); FIFA 1 m ramp 4 to 10 m is excellent |
+| A 6 m/s pass rolls | 11 m | 10 to 18 m (test.js) |
 | A 25 m/s free kick with 9 rev/s sidespin, at 25 m | 3.8 m of bend | up to about 4 m (Bray and Kerwin 2003) |
 | A 30 m/s driven shot over 20 m | 0.77 s | |
 | A 22 m/s lofted ball at 24 degrees | 30 m of carry, 1.8 s | |

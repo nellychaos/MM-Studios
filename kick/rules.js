@@ -93,7 +93,7 @@
         D.dribble = { touches: dr.touches.length, ahead: dr.ahead, heavy: dr.heavy, takeOns: tko };
         chosen = 'carry'; out = lost ? 'tackled' : 'carry'; exe = lost ? 20 : 80; D.path = null; D.dur = dur;
         if (!lost) { ev.push({ t: ts + dur, kind: 'hold', i: h, at: to }); T = ts + dur; G.reshapeHold(M, ev, h, B, T, h); } else end = 'tackled'; }
-      else { const W = world(M, E.S, ts, ev, h, o), TR = []; D.skel = skelFor(M, ev, h, ts, B, L); W.skel = D.skel; const r = SIM.fly(W, B, L, { path: o.path, track: TR }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v), surf: r.strike.surf } : null; D.surf = r.surf; D.duel = r.duel ? 1 : 0; D.path = o.path ? r.path : null; D.endAt = r.end; D.wonBy = r.j; D.touches = r.touches || []; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
+      else { const W = world(M, E.S, ts, ev, h, o), TR = []; if (D.read && D.read.call >= 0) W.called = D.read.call; /* the man called on has read the held aim: he opens his body to it */ D.skel = skelFor(M, ev, h, ts, B, L); W.skel = D.skel; const r = SIM.fly(W, B, L, { path: o.path, track: TR }); D.strike = r.strike ? { name: r.strike.name, tech: r.strike.tech, v: cm(r.strike.v), surf: r.strike.surf } : null; D.surf = r.surf; D.duel = r.duel ? 1 : 0; D.path = o.path ? r.path : null; D.endAt = r.end; D.wonBy = r.j; D.touches = r.touches || []; D.dur = r.t; D.highBall = (r.maxY || 0) > 1.6; D.kx = r.keeperX; D.kd = r.keeperDive;
         out = r.kind; const shot = Ep[1] > -0.5 || ['goal', 'saved', 'wide', 'over'].includes(r.kind);
         if (shot) { chosen = 'shot'; const corner = r.kind === 'goal' && (Math.abs(r.gx) > 2.4 || r.gy > 1.6);
           exe = r.kind === 'goal' ? (corner ? 100 : 75) : r.kind === 'saved' ? 45 : r.kind === 'wide' || r.kind === 'over' ? Math.round(30 * (1 - clamp(Math.max(Math.abs(r.gx || 0) - 3.66, (r.gy || 0) - 2.44, 0) / 4, 0, 1))) : 15; end = r.kind === 'goal' || r.kind === 'saved' || r.kind === 'wide' || r.kind === 'over' ? r.kind : r.kind; }
@@ -165,7 +165,12 @@
       /* even a mid-quality shot from range yields to a clearly safer pass */
       if (d > 16.5) {
         let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .72 && !q.offside && q.value > b.value * .55 && (!alt || q.value > alt.value)) alt = q;
-        if (alt) return alt; } }
+        if (alt) return alt; }
+      /* a tight angle (the goal mouth is a sliver) is recycled or cut back when a sound pass is on */
+      const gA = Math.abs(Math.atan2(3.66 - E.B[0], -E.B[1]) - Math.atan2(-3.66 - E.B[0], -E.B[1]));
+      if (gA < .24) {
+        let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .68 && !q.offside && (!alt || q.value > alt.value)) alt = q;
+        if (alt && alt.value > b.value * .45) return alt; } }
     return b; }
   function bot(M, o = {}) { const lines = [], cap = decCap(M, o); for (let k = 0; k < cap; k++) { const r = play(M, lines, o); if (r.end !== 'open') return { lines, r };
       const E = G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : patient(E), l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines, o) }; }
