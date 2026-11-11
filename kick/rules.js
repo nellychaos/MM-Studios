@@ -181,7 +181,8 @@
   function daily(key) { const seed = hash('kick:' + key), R = G.rng(seed), pick = a => a[Math.floor(R() * a.length)];
     const kick = R() < .5, phase = R() < .6 ? 'buildout' : pick(G.PHASE_IDS);
     const M = kick ? G.eleven(seed, { difficulty: .5 }) : G.make(seed, { phase, difficulty: .5 });
-    M.daily = true; M.limit = Math.max(M.limit || 0, DAILY_LIMIT);
+    M.daily = true; M.eleven = true; /* Daily is a full 11v11 possession and must use the same chase and width rules as Free eleven */
+    M.limit = Math.max(M.limit || 0, DAILY_LIMIT);
     return { key, no: dayNo(key), moments: [M] }; }
   const inBox = p => Math.abs(p[0]) <= 20.16 && p[1] >= -16.5 && p[1] <= 0;
   function chanceScore(M, r) {
