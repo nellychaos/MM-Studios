@@ -2,7 +2,7 @@
 // (the play is live, so waiting changes everything). The sim plays the strike; the evaluator judges it like a coach: a decision
 // score (the value of what he chose against the best on offer, and against what was on before he waited) and an execution score
 // (weight and accuracy of the pass, placement of the shot). The chain runs until a shot, a turnover or the time limit.
-// The daily is three moments from the date, the same for everyone. Plain JS. Browser: window.KickRules.
+// The daily is one seeded possession from the date, the same for everyone. Plain JS. Browser: window.KickRules.
 (function (root) {
   const N = typeof module !== 'undefined';
   const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, LY = (N ? require('./layers.js') : (root.KickLayers || { F: {} })).F, { hyp, clamp, cm } = G;
@@ -63,7 +63,7 @@
     const aimL = hyp(pt[0] - B[0], pt[1] - B[1]) || 1, face = vl > .5 ? (ux * (pt[0] - B[0]) + uz * (pt[1] - B[1])) / aimL : 1, closed = Math.max(0, .35 - face);
     const bal = OPT.bal != null && pt[1] > -.5 ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - (LY.shoterr ? .2 * closed : 0) - (LY.shoterr ? (dn < 1.3 ? .22 * (1.3 - dn) / 1.3 : 0) : (dn < 1.2 ? .2 * (1.2 - dn) / 1.2 : 0)) - (ft ? .1 : 0))));
     return { h, hips: cm(sk.hips), kick: sk.kick, strong: sk.strong, head: cm(sk.head), lean: cm(sk.torso.fwd), lat: cm(sk.ball ? sk.ball.lat : 0), bal, ft }; }
-  const decCap = (M, o) => o && o.maxDec != null ? o.maxDec : (M.eleven ? ELEVEN_DEC : M.daily ? DAILY_DEC : MAXDEC);
+  const decCap = (M, o) => o && o.maxDec != null ? o.maxDec : (M.daily ? DAILY_DEC : M.eleven ? ELEVEN_DEC : MAXDEC);
   function play(M, lines, o = {}) {
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [], cap = decCap(M, o);
     if (M.eleven) G.refreshOffers(M, ev, h, 0);
@@ -172,19 +172,55 @@
   // ---- the daily ----
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
   function dayNo(key) { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - LAUNCH) / 864e5) + 1; }
-  function daily(key) { const seed = hash('kick:' + key), R = G.rng(seed), ids = G.PHASE_IDS.slice();
-    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
-    return { key, no: dayNo(key), moments: [0, 1, 2].map(i => { const M = G.make((seed + i * 7919) >>> 0, { phase: ids[i], difficulty: .5 }); M.daily = true; M.limit = Math.max(M.limit, DAILY_LIMIT); return M; }) }; }
-  function recordFrom(day, logs) { const res = day.moments.map((M, i) => play(M, logs[i] || []));
-    return { key: day.key, no: day.no, dec: res.map(r => r.decision), exe: res.map(r => r.execution), picks: res.map(r => (r.dec[0] && r.dec[0].label) || ''), ends: res.map(r => r.end) }; }
+  /* one possession a day, from a goal kick or a build-up start, the same seed for everyone */
+  function daily(key) { const seed = hash('kick:' + key), R = G.rng(seed), pick = a => a[Math.floor(R() * a.length)];
+    const kick = R() < .5, phase = R() < .6 ? 'buildout' : pick(G.PHASE_IDS);
+    const M = kick ? G.eleven(seed, { difficulty: .5 }) : G.make(seed, { phase, difficulty: .5 });
+    M.daily = true; M.limit = Math.max(M.limit || 0, DAILY_LIMIT);
+    return { key, no: dayNo(key), moments: [M] }; }
+  const inBox = p => Math.abs(p[0]) <= 20.16 && p[1] >= -16.5 && p[1] <= 0;
+  function chanceScore(M, r) {
+    const ev = r.ev || [], startZ = (G.ballAt(M, ev, 0) || [0, M.A[M.carrier].z])[1];
+    let maxZ = startZ, broken = 0, box = 0, shot = 0;
+    for (const e of ev) {
+      if (e.kind === 'flight' && e.to && e.from) {
+        maxZ = Math.max(maxZ, e.to[1], e.from[1]);
+        if (e.recv != null) {
+          const line = M.lineZ != null ? M.lineZ : -52;
+          if (e.from[1] < line && e.to[1] > line) broken++;
+          else if (e.to[1] > e.from[1] + 8 && e.to[1] > line - 2) broken++;
+          if (inBox(e.to) && (Math.abs(e.from[0]) > 18 || e.to[1] > e.from[1] + 8)) box++;
+        }
+      }
+      if (e.at) maxZ = Math.max(maxZ, e.at[1]);
+    }
+    const shotEnd = ['goal', 'saved', 'wide', 'over'].includes(r.end);
+    for (const d of r.dec || []) {
+      if (d.chosen === 'shot' || shotEnd && d === r.dec[r.dec.length - 1]) {
+        const p = (d.mine && d.mine.p) || d.p || 0; shot += Math.round(40 * p);
+      }
+    }
+    if (shotEnd && shot === 0) shot = 4;
+    const metres = cm(Math.max(0, maxZ - startZ)), prog = Math.round(metres / 2), goal = r.end === 'goal' ? 15 : 0;
+    const total = prog + broken * 8 + box * 10 + shot + goal;
+    return { prog, broken, box, shot, goal, metres, total };
+  }
+  function headline(r) { let pick = '', weight = -1;
+    for (const d of r.dec || []) { const lab = d.label || (d.mine && d.mine.label) || ''; if (!lab) continue;
+      const w = d.chosen === 'shot' || ['goal', 'saved', 'wide', 'over'].includes(d.out) ? 4 : /behind|through|cross|box/.test(lab) ? 3 : d.out === 'pass' ? 2 : 1;
+      if (w >= weight) { weight = w; pick = lab; } }
+    return pick; }
+  function recordFrom(day, logs) { const M = day.moments[0], r = play(M, (logs && logs[0]) || []), ch = chanceScore(M, r), pick = headline(r);
+    return { key: day.key, no: day.no, score: ch.total, parts: ch, end: r.end, pick, picks: [pick], dec: [r.decision], exe: [r.execution] }; }
   function replay(rec, logs) { const out = { game: 'kick', matched: false, problems: [] };
     if (!rec || typeof rec.key !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(rec.key)) { out.problems.push('no day'); return out; }
-    if (!Array.isArray(logs) || logs.length !== 3) { out.problems.push('a daily has three moments'); return out; }
+    if (!Array.isArray(logs) || logs.length !== 1) { out.problems.push('a daily is one possession'); return out; }
     for (const L of logs) { if (!Array.isArray(L) || L.length > DAILY_DEC) { out.problems.push('too many lines'); continue; }
       for (const line of L) if (!line || (line.aim ? !['dx', 'dz', 'curve'].every(k => typeof line.aim[k] === 'number' && isFinite(line.aim[k]) && Math.abs(line.aim[k]) <= 120) || !SIM.TYPES.includes(line.aim.type) : !Array.isArray(line.pts) || line.pts.length > 400 || typeof line.ms !== 'number') || typeof line.t !== 'number' || !(line.t >= 0 && line.t <= 10) || (line.pts || []).some(p => !Array.isArray(p) || p.length !== 2 || p.some(v => typeof v !== 'number' || !isFinite(v) || Math.abs(v) > 110))) out.problems.push('a line has bad points'); }
-    if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
-  function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
-  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, ELEVEN_DEC, DAILY_DEC, DAILY_LIMIT, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
+    if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs);
+    out.matched = got.score === rec.score && got.end === rec.end && got.pick === rec.pick; if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
+  function share(rec) { const played = rec.pick ? `I played ${rec.pick}.` : 'I played nothing.';
+    return `Scout Kick Daily No. ${rec.no}\n${played}\nChances ${rec.score}.${rec.end === 'goal' ? ' Goal.' : ''}`; }
+  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, ELEVEN_DEC, DAILY_DEC, DAILY_LIMIT, chanceScore, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -51,18 +51,26 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   ok(good > bad * 1.5, 'best option scores a better decision than the worst ' + good + ' ' + bad);
   // a good decision gets credit when the finish misses
   let cred = 0; for (let s = 1; s <= 200; s++) { const r = RU.bot(G.make(s)).r; for (const d of r.dec) if (d.dec >= 80 && d.exe < 50) cred++; } ok(cred > 0, 'good decision credited despite poor execution ' + cred); }
-// the daily: stable, three phases, replay matched, tampered refused, bad lines refused
-{ const D = RU.daily('2026-11-03'), D2 = RU.daily('2026-11-03'); ok(J(D) === J(D2), 'the daily is the same for everyone'); ok(new Set(D.moments.map(m => m.phase)).size === 3, 'three phases a day'); ok(D.no === 2, 'day number');
+// the daily: one seeded possession, chance score, replay matched, tampered refused, bad lines refused
+{ const D = RU.daily('2026-11-03'), D2 = RU.daily('2026-11-03'); ok(J(D) === J(D2), 'the daily is the same for everyone'); ok(D.moments.length === 1, 'one possession a day'); ok(D.no === 2, 'day number');
+  ok(D.moments[0].daily && D.moments[0].limit >= 40, 'the daily can run long enough to shoot');
   ok(J(RU.daily('2026-11-04').moments) !== J(D.moments), 'a new day a new set');
-  const logs = D.moments.map(M => RU.bot(M).lines), rec = RU.recordFrom(D, logs); ok(RU.replay(rec, logs).matched, 'replay matches the card');
-  const fake = JSON.parse(J(rec)); fake.dec[0] = 100; fake.exe[0] = 100; ok(!RU.replay(fake, logs).matched || J(fake.dec) === J(rec.dec), 'a doctored card is refused');
-  ok(!RU.replay(rec, [[{ pts: [[0, 'x']], ms: 1, t: 0 }], [], []]).matched, 'a bad line is refused'); ok(!RU.replay(rec, [[]]).matched, 'a short log is refused');
-  ok(!/[-–—!]/.test(RU.share(rec).replace(/\d{4}-\d\d-\d\d/g, '')), 'share line has no dashes or exclamation marks: ' + RU.share(rec));
-  for (const k of ['2026-11-14', '2026-11-21', '2026-12-25', '2027-01-01']) { const d = RU.daily(k); ok(d.moments.every(m => m.real.ok), 'daily ' + k + ' is real'); }
-  const day = RU.daily('2026-11-06'); ok(day.moments.every(m => m.daily && m.limit >= 40) && RU.DAILY_DEC === 10, 'a daily moment is not cut at 4 touches or 14 s');
+  const logs = [RU.bot(D.moments[0]).lines], rec = RU.recordFrom(D, logs);
+  ok(typeof rec.score === 'number' && rec.parts && rec.end, 'the card has a chance score');
+  ok(RU.replay(rec, logs).matched, 'replay matches the card');
+  const fake = JSON.parse(J(rec)); fake.score = rec.score + 17; ok(!RU.replay(fake, logs).matched, 'a doctored card is refused');
+  ok(!RU.replay(rec, [[{ pts: [[0, 'x']], ms: 1, t: 0 }]]).matched, 'a bad line is refused'); ok(!RU.replay(rec, [[], [], []]).matched, 'a three moment log is refused');
+  const sh = RU.share(rec);
+  ok(!/[–—!]/.test(sh) && /Chances /.test(sh) && /Daily No\./.test(sh), 'share line is plain: ' + sh);
+  for (const k of ['2026-11-14', '2026-11-21', '2026-12-25', '2027-01-01']) { const d = RU.daily(k); ok(d.moments.length === 1 && d.moments[0].real.ok, 'daily ' + k + ' is real'); }
+  ok(RU.DAILY_DEC === 10, 'daily safety cap is 10');
   const shotEnds = ['goal', 'saved', 'wide', 'over'];
   const pickShot = E => { let sh = null; for (const q of E.list) if (q.kind === 'shot' && !q.offside && (!sh || q.p > sh.p)) sh = q; return (sh && sh.p >= .08) ? sh : E.best; };
-  let reached = 0; for (const M of day.moments.concat(RU.daily('2026-11-07').moments, RU.daily('2026-11-08').moments)) { const { lines, r } = RU.bot(M, { pick: pickShot }); if (shotEnds.includes(r.end)) reached++; ok(lines.length <= RU.DAILY_DEC, 'daily stays inside the 10 touch cap'); }
+  let reached = 0; for (const k of ['2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10']) {
+    const M = RU.daily(k).moments[0], { lines, r } = RU.bot(M, { pick: pickShot }); if (shotEnds.includes(r.end)) reached++;
+    ok(lines.length <= RU.DAILY_DEC, 'daily stays inside the 10 touch cap');
+    const rec2 = RU.recordFrom(RU.daily(k), [lines]); ok(RU.replay(rec2, [lines]).matched, 'scripted daily replay ' + k);
+  }
   ok(reached >= 1, 'a scripted daily can reach a shot ' + reached);
 }
 // player copy
@@ -131,7 +139,7 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const pl = path(.8), pr = path(-.8), mid = p => p[Math.min(p.length - 1, 120)][0]; ok(Math.sign(mid(pl)) === -Math.sign(mid(pr)) && Math.abs(mid(pl)) > .3, 'curve bends the ball either way ' + mid(pl) + ' ' + mid(pr));
   const cap = SIM.aimOf({ dx: 500, dz: 500, curve: 9, type: 'rocket' }); ok(Math.hypot(cap.dx, cap.dz) < SIM.MAXLEN && cap.curve === 1 && cap.type === 'auto', 'aim is capped and cleaned');
   ok(SIM.TYPES.indexOf('shot') >= 0 && SIM.aimOf({ dx: 2, dz: 20, type: 'shot' }).type === 'shot' && st('shot').tech === 'driven', 'shot is a type and strikes as a driven ball at goal');
-  const D = RU.daily('2026-11-05'), logs = D.moments.map(M => { const E = G.options(M, 0); return [{ t: 0, ...RU.aimFor(E.B, E.best) }]; }), rec = RU.recordFrom(D, logs); ok(RU.replay(rec, logs).matched, 'aimed lines replay');
+  const D = RU.daily('2026-11-05'), logs = D.moments.map(M => { const E = G.options(M, 0); return [{ t: 0, ...RU.aimFor(E.B, E.best) }]; }), rec = RU.recordFrom(D, logs); ok(logs.length === 1 && RU.replay(rec, logs).matched, 'aimed lines replay');
   ok(!RU.replay(rec, [[{ t: 0, aim: { dx: 'x', dz: 1, curve: 0, type: 'ground' } }], [], []]).matched, 'a bad aim is refused');
   let early = 0; for (let s = 1; s <= 200; s++) { const M = G.make(s), r = RU.play(M, []), c = RU.closedAt(M, r.ev, r.h, 0, 8); if (c != null && c < 2.8) early++; } ok(early === 0, 'no touch is closed down inside its first 2.8 s'); }
 // play on: a clean ball or a loose ball won by a mate keeps the move going, a dead ball ends it with the restart, never more than four touches
@@ -457,12 +465,12 @@ LYback();
   ok(E.offer.n >= 10 && E.offer.hit / E.offer.n >= .7 && E.offer.mean >= 3, 'teammates offer into space, mean ' + E.offer.mean + ' m on ' + E.offer.hit + '/' + E.offer.n);
   ok(E.crowd.n >= 10 && E.crowd.mean8 <= 1.2 && E.crowd.tight <= 3 && E.crowd.width1 >= 45 && E.crowd.thin <= 2, 'the eleven keeps width and does not crowd the carrier ' + J(E.crowd));
   const L = require('./tools/eleven.js').liveCrowd(16);
-  ok(L.n >= 200 && L.mean8 <= .6 && L.mean10 <= 1 && L.max8 <= 2 && L.tight10rate <= .12, 'live path: rarely more than one teammate inside 10 m of the carrier ' + J(L));
+  ok(L.n >= 200 && L.mean8 <= .6 && L.mean10 <= 1 && L.max8 <= 2 && L.max12 <= 3 && L.tight10rate <= .12 && L.minW >= 45, 'live path, including a long ball: at most one extra teammate near the landing, width held ' + J(L));
   ok(L.meanW >= 50 && L.minW >= 45, 'live path: the side stays wide, mean ' + L.meanW + ' m, min ' + L.minW + ' m');
   ok(E.shift.n >= 8 && E.shift.hit >= 6 && E.shift.mean >= 2, 'the defensive block shifts toward a wide ball, mean ' + E.shift.mean + ' m on ' + E.shift.hit + '/' + E.shift.n);
   ok(E.warps.n === 0 && E.warps.snaps === 0 && E.warps.vmax <= 10.5 && E.warps.freezeJump < .05, 'no warps at freeze or through a Free eleven possession ' + J(E.warps));
   const words = ['Free eleven', 'Goal kick', 'Build and score', 'Next kick', '1 goal in 3', '2 goals in 7'].concat(...[1, 2, 3].map(s => { const M = G.eleven(s); return [M.name, M.stateTxt].concat(G.options(M, 0).list.map(o => o.label)); }));
   ok(words.every(w => typeof w === 'string' && !/[–—!]|\s-\s|^-/.test(w)), 'Free eleven player copy has no dashes or exclamation marks');
-  ok(G.PHASE_IDS.length === 6 && !G.PHASE_IDS.includes('goalkick'), 'the daily stream still has six phases, not the goal kick'); }
+  ok(G.PHASE_IDS.length === 6 && !G.PHASE_IDS.includes('goalkick'), 'make() still has six phases, not the goal kick'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 

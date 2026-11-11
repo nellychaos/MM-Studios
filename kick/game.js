@@ -177,7 +177,7 @@ function overCam(snap) { const S = ST.S, bl = S.ball, rad = ST.M && ST.M.eleven 
 const $h = (id, t) => ($(id).textContent = t), cards = () => document.querySelectorAll('.card'), hideCards = () => { for (const c of cards()) c.classList.remove('on'); };
 function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'ready'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 0; ST.scan = SCAN; $('goPlay').classList.add('on'); /* the tactical long shot holds, no clock, until he presses Play on */
   clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(!CAM.to, null, { over: true }); /* eases in from the last view; cuts only at boot */
-  $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}, ${ST.dayI + 1} of 3` : ST.mode === 'eleven' ? 'Free eleven' : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', (ST.mode === 'eleven' ? elevenTally() + '. ' : '') + `${M.stateTxt}. ${M.attF} against ${M.defF}`);
+  $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}` : ST.mode === 'eleven' ? 'Free eleven' : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', (ST.mode === 'eleven' ? elevenTally() + '. ' : '') + `${M.stateTxt}. ${M.attF} against ${M.defF}`);
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
   $('pressW').style.display = proOn() ? 'none' : ''; tip(''); }
 /* Play on: the camera eases from the long shot into the action view and play flows */
@@ -401,16 +401,16 @@ function elevenEnd() { const p = prog(), r = ST.res; ST.poss = (ST.poss || 0) + 
   hideCards(); clearLanes(); $h('endTitle', RU.WORD[r.end] || 'Move over'); $('endScores').innerHTML = `<span>Goals<b>${ST.goals}</b></span><span>Possessions<b>${ST.poss}</b></span>`;
   $h('endLine', `${r.dec.length} ${r.dec.length === 1 ? 'touch' : 'touches'}`); $('next').style.display = ''; $('next').textContent = 'Next kick'; $('share').style.display = 'none'; $('end').classList.add('on'); }
 function finish() { const p = prog(), r = ST.res, M = ST.M; tally(p, M, r); clearLanes(); const endWord = RU.WORD[r.end] || 'Move over';
-  if (ST.mode === 'daily') { ST.dayLogs[ST.dayI] = ST.lines.slice(); save(p); if (ST.dayI < 2) { ST.dayI++; startMoment(ST.day.moments[ST.dayI]); return; }
-    const rec = RU.recordFrom(ST.day, ST.dayLogs); p.daily[ST.day.key] = { rec, logs: ST.dayLogs }; save(p); ST.rec = rec; endCard(rec); return; }
+  if (ST.mode === 'daily') { ST.dayLogs = [ST.lines.slice()]; const rec = RU.recordFrom(ST.day, ST.dayLogs); p.daily[ST.day.key] = { rec, logs: ST.dayLogs }; save(p); ST.rec = rec; endCard(rec); return; }
   p.free.n++; p.free.dec += r.decision; p.free.exe += r.execution; save(p); ST.played++; if (p.free.n === 20 && !ST.pro) show('Pro mode unlocked', 'Turn it on from the menu', 2600); proLabel();
   $h('endTitle', endWord); $h('endScores', ''); $('endScores').innerHTML = `<span>Decision<b>${r.decision}</b></span><span>Execution<b>${r.execution}</b></span>`;
   $h('endLine', `${r.dec.length} ${r.dec.length === 1 ? 'touch' : 'touches'}`); $('next').style.display = ''; $('next').textContent = 'Next moment'; $('share').style.display = 'none'; $('end').classList.add('on'); }
-function endCard(rec) { hideCards(); const p = prog(); $h('endTitle', `Daily No. ${rec.no}`); $('endScores').innerHTML = `<span>Decision<b>${Math.round(rec.dec.reduce((a, b) => a + b, 0) / 3)}</b></span><span>Execution<b>${Math.round(rec.exe.reduce((a, b) => a + b, 0) / 3)}</b></span>`;
+function endCard(rec) { hideCards(); $h('endTitle', `Daily No. ${rec.no}`);
+  const goal = rec.end === 'goal' ? `<span>Goal<b>1</b></span>` : '';
+  $('endScores').innerHTML = `<span>Chances<b>${rec.score}</b></span>` + goal;
   $h('endLine', 'New daily tomorrow'); $('next').style.display = 'none'; $('share').style.display = ''; $('end').classList.add('on'); }
-function shareText(rec) { const p = prog(); const lines = rec.picks.map((k, i) => { const M = ST.day.moments[i], s = pickShare(p, M.phase, k); return `I played ${k || 'nothing'}${s != null ? `, ${s}% of my ${M.name.toLowerCase()} picks went that way` : ''}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`; });
-  return `Scout Kick No. ${rec.no}\n${lines.join('\n')}\n${location.origin + location.pathname}`; }
-function daily() { const key = CORE.dateKey(), p = prog(); ST.mode = 'daily'; ST.day = RU.daily(key); ST.dayI = 0; ST.dayLogs = [];
+function shareText(rec) { return `${RU.share(rec)}\n${location.origin + location.pathname}`; }
+function daily() { const key = CORE.dateKey(), p = prog(); ST.mode = 'daily'; ST.day = RU.daily(key); ST.dayLogs = [];
   if (p.daily[key]) { ST.rec = p.daily[key].rec; endCard(ST.rec); return; } startMoment(ST.day.moments[0]); }
 function free() { ST.mode = 'free'; const p = prog(); ST.played = ST.played || 0; ST.seed = ((p.free.seed || (Date.now() % 1e6)) + 1) >>> 0; p.free.seed = ST.seed; save(p); startMoment(G.make(ST.seed, { difficulty: ST.diff })); }
 $('pDaily').onclick = daily; $('pFree').onclick = () => eleven(true); $('menu').onclick = () => { hideCards(); clearLanes(); $('review').classList.remove('on'); ST.phase = 'title'; $('title').classList.add('on'); };

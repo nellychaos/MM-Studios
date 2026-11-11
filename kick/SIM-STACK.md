@@ -383,7 +383,7 @@ MECHANICS.md has a Players section. The lab covers sprint, cut, stop, shuffle an
 
 **Missing.**
 
-- The daily recast as one seeded possession (planned after Free eleven).
+- The daily is one seeded possession a day (goal kick or a build-up start), scored on chances created, with a smaller goal bonus. Share and replay stay deterministic. Shipped after the Free eleven chase fix.
 - Big Moments recast as a tutorial pack (planned after the daily).
 - Difficulty tiers that use team quality (L5 tier).
 - Shared community splits.
@@ -583,6 +583,6 @@ The first format piece, built in parallel with the feel update, on branch `kick-
 - `tools/eleven.js` (16 seeds, after the live-path width fix): every possession starts as a real goal kick and the next seed is a goal kick again; 14 of 16 scripted builds ran past 4 touches, none ended as Time is up, max 6 (the probe cap); after a completed pass a 1.8 s hold closes the nearest presser from 8.1 m to 2.1 m, and a teammate offers a mean 7.2 m into space (16 of 16 over 3 m); the block midline shifts a mean 7.7 m toward a wide ball (11 of 11); after the same hold the eleven stays about 58 m wide, with a mean 0.06 teammates inside 8 m of the carrier (none of the 16 possessions had two men crowding him); 0 warps and 0 snaps over 2547 frames, peak 5.94 m/s, freeze jump 0.
 - Live path (`liveCrowd`, 815 frames across wait, aim, flight, carry and the next pass): a mean 0.21 teammates inside 8 m and 0.46 inside 10 m; more than one mate inside 10 m on 2 percent of frames, never more than one inside 8 m; width stays 54 to 58 m. The older 1.8 s hold snapshot had missed this path. Those model figures also missed a long ball played toward or past their line: on 998a628, chaseFlight treated it as a through ball for every reachable teammate, and the drawn bodies piled on (headless Chrome, ST.att after move(), three seeds with a 30 m through: recv mean 2.3 teammates inside 8 m, max 7, width down to 39 m). After the chase gate (and a slightly longer offer shape), the same long-ball possessions stay at mean 0.5 / max 2 inside 8 m and max 2 inside 12 m, width 55 to 59 m. The action camera in Free eleven frames the unit (not only the two nearest mates) so that width is on screen.
 
-Daily moments (still three phases a day in this pass) use a 10 touch safety cap and a 40 s clock so a chance can be built to a shot. Replay and the share line stay deterministic. Old 4-touch daily logs may no longer match if they hit the old 14 s or 4 touch cut.
+Daily is one seeded possession a day (a goal kick or a build-up start), with a 10 touch safety cap and a 40 s clock, scored on chances created (progress, line breaks, balls into the box, shot quality) plus a smaller goal bonus. Replay and the share line stay deterministic. Old three-moment or 4-touch daily logs will not match.
 
 Open: a mid-block that can also drop a few metres when the press is invited from higher up the pitch; richer rest-defence rotations once the ball is in the middle third; the daily possession and the tutorial pack, after this loop feels right in play.
