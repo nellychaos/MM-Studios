@@ -472,5 +472,16 @@ LYback();
   const words = ['Free eleven', 'Goal kick', 'Build and score', 'Next kick', '1 goal in 3', '2 goals in 7'].concat(...[1, 2, 3].map(s => { const M = G.eleven(s); return [M.name, M.stateTxt].concat(G.options(M, 0).list.map(o => o.label)); }));
   ok(words.every(w => typeof w === 'string' && !/[–—!]|\s-\s|^-/.test(w)), 'Free eleven player copy has no dashes or exclamation marks');
   ok(G.PHASE_IDS.length === 6 && !G.PHASE_IDS.includes('goalkick'), 'make() still has six phases, not the goal kick'); }
+{ /* Tutorial: every lesson loads from its phase and seed, starts open, a scripted run of the frozen game passes it, a wrong ball does not */
+  const TU = require('./tutorial.js'), ids = TU.LESSONS.map(l => l.id);
+  ok(TU.LESSONS.length >= 6 && TU.LESSONS.length <= 8 && new Set(ids).size === ids.length, 'tutorial: six to eight lessons with their own ids ' + ids.join(','));
+  TU.LESSONS.forEach((sc, i) => { const M = TU.moment(i); ok(G.PHASE_IDS.includes(sc.phase) && M.phase === sc.phase && M.real.ok, 'tutorial ' + sc.id + ': a real ' + sc.phase + ' moment');
+    ok(TU.judge(sc, M, RU.play(M, [])).state === 'open', 'tutorial ' + sc.id + ': starts open');
+    const r = TU.run(i); ok(r.J.state === 'pass', 'tutorial ' + sc.id + ': the scripted run passes ' + r.J.state + ' ' + r.J.line + ' ' + r.res.end);
+    const E = G.options(M, .3), back = E.list.filter(o => o.kind === 'pass' && o.target[1] < E.B[1] - 3).sort((a, b) => a.target[1] - b.target[1])[0];
+    if (back) { const w = TU.run(i, [{ dx: back.target[0] - E.B[0], dz: back.target[1] - E.B[1], type: 'ground' }]); ok(w.J.state !== 'pass', 'tutorial ' + sc.id + ': a ball backward does not pass it'); }
+    for (const t of [sc.title, sc.teach, sc.line, sc.done, sc.hint]) ok(typeof t === 'string' && t.length < 130 && !/[–—!]|\s-\s|^-/.test(t), 'tutorial copy has no dashes or exclamation marks: ' + t); });
+  const si = ids.indexOf('shot'), SM = TU.moment(si), SB = G.stateAt(SM, 0).A[SM.carrier], far = TU.run(si, [{ dx: 2.6 - SB[0], dz: 1 - SB[1], type: 'shot' }]);
+  ok(G.hyp(SB[0], SB[1]) > 18 && far.J.state === 'fail' && /far/.test(far.J.line), 'tutorial shot: a shot from range is a retry ' + far.J.line); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 

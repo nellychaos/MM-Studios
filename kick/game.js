@@ -298,6 +298,7 @@ function tick(now, dt) { const A = ST.anim; if (!A) return; const k0 = (now - A.
   /* the defenders' contacts on the ball: a stretch, a slide, a deflection, a miss, each shown where it happened */
   if (A.d.touches) for (const q of A.d.touches) if (!q.shown && q.t <= k) { q.shown = 1; touchMark(q); }
   if (k < A.dur || A.done) return; A.done = true; setTimeout(() => { ST.anim = null; if (ST.keeper) ST.keeper.diving = false;
+    if (ST.mode === 'tut') { endMark(ST.d); setTimeout(tutAfter, 420); return; } /* a lesson reads every touch: pass, try again or play on */
     /* keep the move flowing: an open next touch skips the coach card and goes straight on */
     if (ST.res.end === 'open' && ST.mode !== 'big' && (ST.mode === 'eleven' || !proOn())) { endMark(ST.d); setTimeout(() => { clearLanes(); nextTouch(); }, 380); } else if (ST.mode === 'eleven') { endMark(ST.d); setTimeout(() => elevenEnd(), 500); } else review(); }, 320); }
 /* a defender's contact, shown with no words: a ring where it happened, a puff of turf, the ball's extra spin, and his body leaning into a stretch or down into a slide */
@@ -317,7 +318,7 @@ const lanes = new THREE.Group(); scene.add(lanes); const tags = [];
 function clearLanes() { for (const m of lanes.children) m.geometry.dispose(); lanes.clear(); tags.length = 0; $('tags').innerHTML = ''; }
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const pct = v => String(Math.max(0, Math.min(100, Math.round(v * 100))));
-const proOn = () => ST.mode === 'big' || (ST.pro && ST.mode !== 'daily');
+const proOn = () => ST.mode === 'big' || (ST.pro && ST.mode !== 'daily' && ST.mode !== 'tut');
 function lane3(from, tgt, col, w, op, cls, txt) { const m = new THREE.Mesh(ribbon([from, tgt], w, .03), flat(col, op)); m.renderOrder = 7; lanes.add(m); const dot = new THREE.Mesh(new THREE.CircleGeometry(.42, 24), flat(col, .9)); dot.rotation.x = -Math.PI / 2; dot.position.set(tgt[0], .035, tgt[1]); dot.renderOrder = 7; lanes.add(dot);
   if (txt) { const t = document.createElement('div'); t.className = 'tag ' + cls; t.innerHTML = txt; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); } }
 /* pro and big moments: the ball he played against the best the search found (his own when it beat them), and in a big moment the real one */
@@ -413,9 +414,9 @@ function shareText(rec) { return `${RU.share(rec)}\n${location.origin + location
 function daily() { const key = CORE.dateKey(), p = prog(); ST.mode = 'daily'; ST.day = RU.daily(key); ST.dayLogs = [];
   if (p.daily[key]) { ST.rec = p.daily[key].rec; endCard(ST.rec); return; } startMoment(ST.day.moments[0]); }
 function free() { ST.mode = 'free'; const p = prog(); ST.played = ST.played || 0; ST.seed = ((p.free.seed || (Date.now() % 1e6)) + 1) >>> 0; p.free.seed = ST.seed; save(p); startMoment(G.make(ST.seed, { difficulty: ST.diff })); }
-$('pDaily').onclick = daily; $('pFree').onclick = () => eleven(true); $('menu').onclick = () => { hideCards(); clearLanes(); $('review').classList.remove('on'); ST.phase = 'title'; $('title').classList.add('on'); };
+$('pDaily').onclick = daily; $('pFree').onclick = () => eleven(true); $('menu').onclick = () => { hideCards(); clearLanes(); $('goPlay').classList.remove('on'); $('review').classList.remove('on'); ST.phase = 'title'; $('title').classList.add('on'); };
 $('pDiff').onclick = () => { ST.diff = ST.diff < .3 ? .5 : ST.diff < .7 ? .9 : .1; $('pDiff').textContent = 'Windows ' + (ST.diff < .3 ? 'open' : ST.diff < .7 ? 'normal' : 'tight'); };
-$('home').onclick = () => { hideCards(); ST.phase = 'title'; $('title').classList.add('on'); };
+$('home').onclick = () => { hideCards(); $('goPlay').classList.remove('on'); ST.phase = 'title'; $('title').classList.add('on'); };
 $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); show('Copied', '', 1200); } } catch (e) { /* closed */ } };
 // ---- the live clock: default is fully frozen until release; ?layers=live is the hybrid (frozen to choose, 10% once the aim is held, 100% on release) ----
 /* the opening scan: the camera pulls out over the carrier, his mates and the threats, then it settles on the action */
@@ -426,7 +427,11 @@ function liveRate(aiming) { return (LYR && LYR.rate) ? LYR.rate({ live: !!LYR.F.
    once a valid aim is held, time runs at a tenth so he can see the press; switching type freezes again until he sets the new line; release is full speed.
    The record only needs the moment he let go, so the rate is a feel and the log stays deterministic. Rate changes start from the picture on screen, no warp */
 function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && ST.phase !== 'plan' && !aiming) || ST.mode === 'big' && !ST.peek) { ST.rate = 1; if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
-  if (ST.freezeAt != null && !ST.frozen && ST.T0 + ST.clock >= ST.freezeAt - 1e-9) { ST.clock = ST.freezeAt - ST.T0; ST.frozen = true; ST.freezeAt = null; planUI(); }
+  /* after a touch, play runs at full speed until runs settle, then freezes. This has to run even when the live layer is off, or the clock never reaches freezeAt and later touches never get the plan bar */
+  if (ST.freezeAt != null && !ST.frozen) { if (ST.T0 + ST.clock >= ST.freezeAt - 1e-9) { ST.clock = ST.freezeAt - ST.T0; ST.frozen = true; ST.freezeAt = null; planUI(); }
+    else if (aiming) { ST.frozen = true; ST.freezeAt = null; planUI(); }
+    else { ST.scan += dt; camLive(dt); ST.rate = 1; ST.clock += dt; if (ST.T0 + ST.clock >= ST.freezeAt - 1e-9) { ST.clock = ST.freezeAt - ST.T0; ST.frozen = true; ST.freezeAt = null; planUI(); }
+      const T = ST.T0 + ST.clock; if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; } pose(T, dt); plantAll(); return; } }
   if (ST.frozen && ST.waitTo == null) { ST.rate = 0; if (ST.phase === 'live' || ST.phase === 'plan' || aiming) { pose(ST.T0 + ST.clock, dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } } return; } /* frozen (the default, or Wait): the clock stands, bodies settle */
   const rate = liveRate(aiming); if (rate <= 0) { ST.rate = 0; if (ST.phase === 'live' || aiming) { pose(ST.T0 + ST.clock, dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } } return; }
   if (aiming) ST.aimAt += dt; else { ST.scan += dt; camLive(dt); }
@@ -447,15 +452,28 @@ function bigEnd() { const bm = ST.big, d = ST.d, J = KickBig.judge(bm), p = prog
   const n = Object.values(p.big[bm.id]).reduce((a, b) => a + b, 0);
   $h('endLine', n >= 2 ? sp.slice(0, 3).map(s => `${s.pct}% ${s.label}`).join(', ') : '');
   $('next').style.display = ''; $('next').textContent = 'Next big moment'; $('share').style.display = 'none'; $('end').classList.add('on'); }
-$('pBig').onclick = bigMenu; $('bigBack').onclick = () => { hideCards(); $('title').classList.add('on'); };
+// ---- the tutorial: short lessons on the same moments and rules (tutorial.js holds the lessons and their checks) ----
+const TUT = window.KickTutorial;
+function tutMenu() { hideCards(); clearLanes(); $('goPlay').classList.remove('on'); $('review').classList.remove('on'); ST.phase = 'title'; const L = $('tutList'), done = TUT.load().done; L.innerHTML = '';
+  TUT.LESSONS.forEach((sc, i) => { const b = document.createElement('button'); b.className = 'alt' + (done[sc.id] ? ' done' : ''); b.innerHTML = `${i + 1}. ${sc.title}<small>${done[sc.id] ? 'Done. ' : ''}${sc.teach}</small>`; b.onclick = () => tutPlay(i); L.appendChild(b); });
+  const n = TUT.LESSONS.filter(sc => done[sc.id]).length; $h('tutSub', n ? `${n} of ${TUT.LESSONS.length} done` : 'Short lessons in reading the play'); $('tut').classList.add('on'); }
+function tutPlay(i) { ST.mode = 'tut'; ST.tutI = i; const sc = TUT.LESSONS[i]; startMoment(TUT.moment(i));
+  $h('lvName', `Tutorial, ${i + 1} of ${TUT.LESSONS.length}`); $h('touch', sc.title); $h('state', sc.line); }
+function tutAfter() { const sc = TUT.LESSONS[ST.tutI], J = TUT.judge(sc, ST.M, ST.res); if (J.state === 'open') { clearLanes(); nextTouch(); return; }
+  const last = ST.tutI + 1 >= TUT.LESSONS.length; let done = TUT.load().done; if (J.state === 'pass') done = TUT.mark(sc.id).done; const n = TUT.LESSONS.filter(x => done[x.id]).length;
+  hideCards(); ST.phase = 'review'; $h('tutTitle', J.state === 'pass' ? 'Passed' : 'Try again'); $h('tutLine', J.line); $h('tutProg', `${n} of ${TUT.LESSONS.length} lessons done`);
+  $('tutNext').style.display = J.state === 'pass' && !last ? '' : 'none'; $('tutAgain').textContent = J.state === 'pass' ? 'Play it again' : 'Try again'; $('tutEnd').classList.add('on'); ST.tutJ = J; }
+$('pTut').onclick = tutMenu; $('tutBack').onclick = () => { hideCards(); $('goPlay').classList.remove('on'); $('title').classList.add('on'); };
+$('tutNext').onclick = () => tutPlay(Math.min(TUT.LESSONS.length - 1, ST.tutI + 1)); $('tutAgain').onclick = () => tutPlay(ST.tutI); $('tutHome').onclick = tutMenu;
+$('pBig') && ($('pBig').onclick = bigMenu); $('bigBack').onclick = () => { hideCards(); $('title').classList.add('on'); };
 $('next').onclick = () => { if (ST.mode === 'big') bigPlay((ST.bigI + 1) % BIG.list.length); else if (ST.mode === 'eleven') eleven(false); else free(); };
 /* pro mode: unlocks after 20 moments, or by this toggle; no windows, any ball valued, compared against the best found */
 const proLabel = () => { const p = prog(), n = (p.free.n || 0) + Object.keys(p.daily).length * 3; $('pPro').textContent = 'Pro mode ' + (ST.pro ? 'on' : n >= 20 ? 'off, unlocked' : 'off'); };
 { const p = prog(); ST.pro = !!p.pro; proLabel(); }
 $('pPro').onclick = () => { const p = prog(); ST.pro = !ST.pro; p.pro = ST.pro; save(p); proLabel(); };
-window.__kick = { R3, LYR, playOn, goPlan, planRead, clearPlan, preview, nextTouch, POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
+window.__kick = { tutMenu, tutPlay, tutAfter, TUT, R3, LYR, playOn, goPlan, planRead, clearPlan, preview, nextTouch, POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
 // ---- boot: the title over a moment from today; the players load in the background ----
-{ const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('title').classList.add('on'); tip(''); }
+{ const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('goPlay').classList.remove('on'); $('title').classList.add('on'); tip(''); }
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });
 const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoop(now => { const dt = Math.min(.05, (now - last) / 1000); last = now; WIND.t += dt;
   mistMat.uniforms.uT.value = WIND.t;
