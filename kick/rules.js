@@ -6,7 +6,8 @@
 (function (root) {
   const N = typeof module !== 'undefined';
   const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, LY = (N ? require('./layers.js') : (root.KickLayers || { F: {} })).F, { hyp, clamp, cm } = G;
-  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4, ELEVEN_DEC = 40; /* daily and free moments stay at 4; Free eleven is one possession, no 4-touch cap */
+  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4, ELEVEN_DEC = 40, DAILY_DEC = 10, DAILY_LIMIT = 40;
+  /* free moments stay at 4 touches; a daily moment runs as a possession that can reach a shot (10 touch safety cap, 40 s clock); Free eleven has no touch cap */
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
     offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
   const r1 = v => Math.round(v * 10) / 10;
@@ -62,7 +63,7 @@
     const aimL = hyp(pt[0] - B[0], pt[1] - B[1]) || 1, face = vl > .5 ? (ux * (pt[0] - B[0]) + uz * (pt[1] - B[1])) / aimL : 1, closed = Math.max(0, .35 - face);
     const bal = OPT.bal != null && pt[1] > -.5 ? OPT.bal : cm(Math.max(.3, Math.min(1, 1 - .06 * Math.max(0, vl - 3) - .6 * Math.max(0, Math.abs(sk.torso.fwd) - .25) - (LY.shoterr ? .2 * closed : 0) - (LY.shoterr ? (dn < 1.3 ? .22 * (1.3 - dn) / 1.3 : 0) : (dn < 1.2 ? .2 * (1.2 - dn) / 1.2 : 0)) - (ft ? .1 : 0))));
     return { h, hips: cm(sk.hips), kick: sk.kick, strong: sk.strong, head: cm(sk.head), lean: cm(sk.torso.fwd), lat: cm(sk.ball ? sk.ball.lat : 0), bal, ft }; }
-  const decCap = (M, o) => o && o.maxDec != null ? o.maxDec : (M.eleven ? ELEVEN_DEC : MAXDEC);
+  const decCap = (M, o) => o && o.maxDec != null ? o.maxDec : (M.eleven ? ELEVEN_DEC : M.daily ? DAILY_DEC : MAXDEC);
   function play(M, lines, o = {}) {
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [], cap = decCap(M, o);
     if (M.eleven) G.refreshOffers(M, ev, h, 0);
@@ -173,17 +174,17 @@
   function dayNo(key) { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - LAUNCH) / 864e5) + 1; }
   function daily(key) { const seed = hash('kick:' + key), R = G.rng(seed), ids = G.PHASE_IDS.slice();
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
-    return { key, no: dayNo(key), moments: [0, 1, 2].map(i => G.make((seed + i * 7919) >>> 0, { phase: ids[i], difficulty: .5 })) }; }
+    return { key, no: dayNo(key), moments: [0, 1, 2].map(i => { const M = G.make((seed + i * 7919) >>> 0, { phase: ids[i], difficulty: .5 }); M.daily = true; M.limit = Math.max(M.limit, DAILY_LIMIT); return M; }) }; }
   function recordFrom(day, logs) { const res = day.moments.map((M, i) => play(M, logs[i] || []));
     return { key: day.key, no: day.no, dec: res.map(r => r.decision), exe: res.map(r => r.execution), picks: res.map(r => (r.dec[0] && r.dec[0].label) || ''), ends: res.map(r => r.end) }; }
   function replay(rec, logs) { const out = { game: 'kick', matched: false, problems: [] };
     if (!rec || typeof rec.key !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(rec.key)) { out.problems.push('no day'); return out; }
     if (!Array.isArray(logs) || logs.length !== 3) { out.problems.push('a daily has three moments'); return out; }
-    for (const L of logs) { if (!Array.isArray(L) || L.length > MAXDEC) { out.problems.push('too many lines'); continue; }
+    for (const L of logs) { if (!Array.isArray(L) || L.length > DAILY_DEC) { out.problems.push('too many lines'); continue; }
       for (const line of L) if (!line || (line.aim ? !['dx', 'dz', 'curve'].every(k => typeof line.aim[k] === 'number' && isFinite(line.aim[k]) && Math.abs(line.aim[k]) <= 120) || !SIM.TYPES.includes(line.aim.type) : !Array.isArray(line.pts) || line.pts.length > 400 || typeof line.ms !== 'number') || typeof line.t !== 'number' || !(line.t >= 0 && line.t <= 10) || (line.pts || []).some(p => !Array.isArray(p) || p.length !== 2 || p.some(v => typeof v !== 'number' || !isFinite(v) || Math.abs(v) > 110))) out.problems.push('a line has bad points'); }
     if (out.problems.length) return out; const got = recordFrom(daily(rec.key), logs), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     out.matched = same(got.dec, rec.dec) && same(got.exe, rec.exe) && same(got.picks, rec.picks); if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
   function share(rec) { return rec.picks.map((p, i) => `${i + 1}. I played ${p || 'nothing'}. Decision ${rec.dec[i]}, execution ${rec.exe[i]}`).join('\n'); }
-  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, ELEVEN_DEC, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
+  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, ELEVEN_DEC, DAILY_DEC, DAILY_LIMIT, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -213,14 +213,17 @@
   /* a ball is coming for him: an in-flight pass aimed at him, or a hold that just arrived */
   const ballFor = (ev, i, T) => { for (const x of ev) { if (x.kind === 'flight' && x.recv === i && x.t <= T + 1e-9 && T <= x.t1 + .45) return true; if (x.kind === 'hold' && x.i === i && x.t > 0 && Math.abs(x.t - T) < .05) return true; } return false; };
   /* base line height without tracking (same rule stepDefs starts from): recovery aims just behind it */
-  const baseLine = (M, b) => Math.max(M.lineZ, Math.min(-6, b[1] + 7));
+  /* how far ahead of the ball their back line holds. Free eleven: a block that has been played through drops to keep 15 m of cover
+     in front of the ball, so the game does not get squeezed into a strip between our box and a static high line */
+  const lineGap = M => (M.eleven ? 15 : 7);
+  const baseLine = (M, b) => Math.max(M.lineZ, Math.min(-6, b[1] + lineGap(M)));
   function divertT(ev, after, i) { let d = null; for (const x of ev) if (x.kind === 'flight' && x.t + 1e-9 >= after && x.recv !== i) d = d == null ? x.t : Math.min(d, x.t); return d; }
   /* a runner only peels back if he is actually offside (beyond the ball and the second last opponent) and unused. A man who is
      onside, or who is chasing a through ball already played or being aimed, keeps going; ending his script does not yank him off the chase.
      Layer checkback only brings the drop earlier (during the aim) for those unused offside men. */
   function defLineRaw(M, ev, T) {
     /* second last opponent, stepping the defence against raw attacker scripts so recoverAt never calls stateAt (that would recurse) */
-    if (ev._rsBusy) return ev._rsLine != null ? ev._rsLine : Math.max(M.lineZ, Math.min(-6, ballAt(M, ev, T)[1] + 7));
+    if (ev._rsBusy) return ev._rsLine != null ? ev._rsLine : Math.max(M.lineZ, Math.min(-6, ballAt(M, ev, T)[1] + lineGap(M)));
     ev._rsBusy = true; const k = Math.max(0, Math.floor(T * 10 + 1e-6));
     const cloneD = D => D.map(p => { const q = [p[0], p[1]]; q.A = PH.agent(p.A.p[0], p.A.p[1], p.A.P, { v: p.A.v.slice(), h: p.A.h.slice() }); q.A.goal = p.A.goal ? p.A.goal.slice() : [p[0], p[1]]; return q; });
     const freshD = () => M.D.map((d, j) => { const p = [d.x, d.z]; p.A = PH.agent(d.x, d.z, (M.DP && M.DP[j]) || PH.AVG, { h: [0, -1] }); p.A.goal = [d.x, d.z]; return p; });
@@ -236,6 +239,16 @@
       const p = rawAt(M, ev, i, Math.max(x.t, Math.min(t, x.t1))), tLeft = Math.max(.2, x.t1 - Math.max(t, x.t) + 1.4);
       if (hyp(p[0] - x.to[0], p[1] - x.to[1]) <= vmax * tLeft + 3.5) return (x._rn[i] = t); }
     x._rn[i] = -1; return null; }
+  /* who goes for a played ball. Old moments: the receiver, or anyone who can reach a forward ball. Free eleven: the receiver only; a ball with
+     no receiver (into space, loose) gets the one mate who reaches it first. The rest keep their lanes instead of all converging on the landing */
+  function chaseOk(M, ev, i, x, vmax) {
+    if (x.recv === i) return true;
+    if (!M.eleven) return x.to[1] > x.from[1] + 8;
+    if (x.recv != null && x.recv >= 0) return false;
+    if (!(x.to[1] > x.from[1] + 8)) return false;
+    if (x._c1 == null) { let bj = -1, bt = 1e9; M.A.forEach((a, j) => { if (a.role === 'GK') return; const p0 = rawAt(M, ev, j, x.t); if (hyp(p0[0] - x.from[0], p0[1] - x.from[1]) < 1.5) return;
+        const vj = (M.AP && M.AP[j] && M.AP[j].vmax) || 8.4, t = reachOn(M, ev, j, x, vj); if (t != null && t < bt) { bt = t; bj = j; } }); x._c1 = bj; }
+    return i === x._c1; }
   /* hold: once he has gone for the ball, keep the chase for posing even after the window, so ending it cannot snap him back onto his script */
   function chaseFlight(M, ev, i, T, hold) { if (!ev) return null; const vmax = (M.AP && M.AP[i] && M.AP[i].vmax) || 8.4; let hit = null;
     /* only a ball already played, and only if it is for him or a through ball in behind he can reach: a called run stays on callPos until then,
@@ -243,14 +256,14 @@
     for (const x of ev) {
       if (x.kind === 'flight' && x.t <= T + 1e-9 && (hold || T <= x.t1 + 1.8)) {
         /* a through ball in behind, not every forward pass: in Free eleven a short build-up ball must not pull the whole eleven onto the receiver */
-        const behind = x.recv === i || (x.to[1] > x.from[1] + 8 && (!M.eleven || x.to[1] > (M.lineZ || -52) - 2)); if (!behind) continue;
+        if (!chaseOk(M, ev, i, x, vmax)) continue;
         const tOn = reachOn(M, ev, i, x, vmax); if (tOn != null && T >= tOn - 1e-9) hit = { t: x.t, t1: x.t1, to: x.to, recv: x.recv, on: tOn, tEnd: x.t1 + 1.8 }; } }
     return hit; }
   /* every ball he has already gone for, in time order: a new flight must continue from the last chase, not restart from a later scripted pose */
   function chaseChain(M, ev, i, T) { if (!ev) return []; const vmax = (M.AP && M.AP[i] && M.AP[i].vmax) || 8.4, segs = [];
     for (const x of ev) {
       if (x.kind === 'flight' && x.t <= T + 1e-9) {
-        const behind = x.recv === i || (x.to[1] > x.from[1] + 8 && (!M.eleven || x.to[1] > (M.lineZ || -52) - 2)); if (!behind) continue;
+        if (!chaseOk(M, ev, i, x, vmax)) continue;
         const tOn = reachOn(M, ev, i, x, vmax); if (tOn != null && T >= tOn - 1e-9) segs.push({ t: x.t, t1: x.t1, to: x.to, recv: x.recv, on: tOn, tEnd: x.t1 + 1.8 }); } }
     return segs; }
   const chasing = (M, ev, i, T) => !!chaseFlight(M, ev, i, T);
@@ -369,7 +382,7 @@
        cleanly) and nobody has started a run in behind, the back line steps up together, up to 3 m */
     /* M3: defenders read runs, never the aim: each sees a called run (or a decoy) only after his own lag (card awareness, about 0.25 to 0.6 s) */
     const CL = ev.filter(e => e.kind === 'call' && e.role !== 'support' && s >= e.t + e.rc), lagOf = j => (M.DP && M.DP[j] && M.DP[j].rlag) || .42, seen = (c, j) => s >= c.t + c.rc + lagOf(j) ? (raw ? rawAt : posAt)(M, ev, c.c, Math.max(c.t, s - lagOf(j))) : null;
-    let L = Math.max(M.lineZ, Math.min(-6, b[1] + 7)), pj = -1;
+    let L = Math.max(M.lineZ, Math.min(-6, b[1] + lineGap(M))), pj = -1;
     if (h >= 0) { let pn = 9; Dp.forEach(p => { const e = hyp(p[0] - b[0], p[1] - b[1]); if (e < pn) pn = e; }); const run = M.A.some((a, i) => i !== h && a.run.type === 'behind' && s >= a.run.d0) || CL.length > 0;
       if (pn < 2.5 && !run && b[1] < L - 10) L -= 3 * clamp((2.5 - pn) / 1.5, 0, 1); }
     /* a fair window on the ball (calm; the press layer keeps the M5 press): the presser reads a new touch for 0.4 s before he goes, and
@@ -533,8 +546,10 @@
     let pn = 9, pxy = null; for (const d of S.D) { const e = hyp(d[0] - B[0], d[1] - B[1]); if (e < pn) { pn = e; pxy = d; } }
     const invited = back || wide || pn < 8;
     /* a modest shift with the ball; the unit keeps its width instead of collapsing onto the holder */
-    const refX = clamp(B[0] * .25, -8, 8), unitBack = gkHas ? Math.max(B[1] + 8, -92) : clamp(Math.min(B[1] - 14, -36), -100, -28);
-    const room = Math.max(8, (L - 1.2) - unitBack), scale = Math.min(1.05, room / 43);
+    /* the team stays long as well as wide: the back unit sits 18 m behind the ball, the front men pin their line, and the template
+       is spread between the two instead of being squeezed into a band around the ball as it nears their line */
+    const top = Math.min(L - 1.5, -2), refX = clamp(B[0] * .25, -8, 8), unitBack = gkHas ? Math.max(B[1] + 8, -92) : clamp(Math.min(B[1] - 18, -36), -92, -28);
+    const room = Math.max(8, top - unitBack), scale = Math.min(1.05, room / 43), zOf = fd => unitBack + fd * scale;
     const sideOf = i => sgn((tmpl[i] && tmpl[i][1]) * (M.side || 1) || M.A[i].x || 1);
     const taken = [B.slice()], out = [];
     const GAP = 7; /* mates stay this far from each other, not in a clump */
@@ -554,18 +569,20 @@
       const fx = tmpl[i] ? tmpl[i][1] * (M.side || 1) : a.x, fd = tmpl[i] ? tmpl[i][2] : 0;
       let type = 'support', tx = fx + refX * .2, tz = unitBack + fd * scale, V = 4.8, short = false;
       if (role === 'GK') { type = 'drop'; tx = clamp(B[0] * .12, -6, 6); tz = Math.min(B[1] - 8, -96); V = 4.2; }
-      else if (cb(role)) { type = 'support'; tx = Math.abs(fx) < 6 ? fx + refX * .15 : sd * Math.max(12, Math.abs(fx)); tz = gkHas ? Math.max(p[1], B[1] + 8) : Math.min(p[1], B[1] - 6); V = 4.2; }
+      else if (cb(role)) { type = 'support'; tx = Math.abs(fx) < 6 ? fx + refX * .15 : sd * Math.max(12, Math.abs(fx)); tz = gkHas ? Math.max(p[1], B[1] + 8) : Math.max(-96, clamp(p[1], B[1] - 24, B[1] - 10)); V = 4.2; }
       else if (fb(role)) { if (i === fbJ) { type = 'overlap'; tx = sd * 30; tz = Math.min(L - 1, Math.max(p[1], B[1] + 10)); V = 6.4; }
-        else { type = 'support'; tx = sd * Math.max(26, Math.abs(fx)); tz = unitBack + fd * scale; V = 5.0; } }
+        else { type = 'support'; tx = sd * Math.max(26, Math.abs(fx)); tz = zOf(fd); if (!gkHas) tz = Math.min(top - 1, Math.max(tz, fd >= 15 ? B[1] + 2 : B[1] - 8)); V = 5.0; } }
       else if (i === midJ && invited) { short = true; type = 'check';
         let ux = p[0] - B[0], uz = p[1] - B[1], ul = hyp(ux, uz) || 1; ux /= ul; uz /= ul;
         if (pxy) { const px = B[0] - pxy[0], pz = B[1] - pxy[1], pl = hyp(px, pz) || 1, wx = -pz / pl, wz = px / pl, side = (ux * wx + uz * wz) >= 0 ? 1 : -1;
           ux = ux * .55 + (px / pl) * .15 + wx * .3 * side; uz = uz * .55 + (pz / pl) * .15 + wz * .3 * side; const n = hyp(ux, uz) || 1; ux /= n; uz /= n; }
         tx = B[0] + ux * 12; tz = B[1] + uz * 12; V = 5.0; }
       else if (i === thirdJ) { type = 'thirdman'; tx = sd * Math.max(12, Math.abs(p[0])); tz = Math.min(L - 1, Math.max(p[1], B[1] + 11)); V = 6.2; }
-      else if (mid(role)) { type = 'support'; tx = fx + refX * .2; tz = unitBack + fd * scale; if (gkHas || back) tz = Math.min(tz, B[1] + 16); V = 4.6; }
-      else if (wing(role)) { type = 'support'; tx = sd * Math.max(28, Math.abs(fx)); tz = unitBack + fd * scale; V = 5.4; }
-      else if (st(role)) { type = 'support'; tx = (tmpl[i] ? tmpl[i][1] * (M.side || 1) : 0) + refX * .15; tz = Math.min(L - 1.2, unitBack + fd * scale); if (gkHas || back) tz = Math.min(L - 1.4, Math.max(tz - 2, p[1] - 2)); V = 4.8; }
+      else if (mid(role)) { type = 'support'; tx = fx + refX * .2; tz = zOf(fd);
+        if (!gkHas) tz = fd >= 24 ? Math.max(tz, B[1] - 2) : fd <= 14 ? Math.min(tz, B[1] - 6) : clamp(tz, B[1] - 10, top - 2);
+        if (gkHas || back) tz = Math.min(tz, B[1] + 16); tz = Math.min(tz, top - 1); V = 4.6; }
+      else if (wing(role)) { type = 'support'; tx = sd * Math.max(28, Math.abs(fx)); tz = Math.max(zOf(fd), top - 6); V = 5.4; }
+      else if (st(role)) { type = 'support'; tx = (tmpl[i] ? tmpl[i][1] * (M.side || 1) : 0) + refX * .15; tz = Math.min(top, Math.max(zOf(fd), top - (fd < 40 ? 5 : 2))); if (gkHas || back) tz = Math.min(L - 1.4, Math.max(tz - 2, p[1] - 2)); V = 4.8; }
       if (role !== 'GK' && !short && i !== fbJ) { const dB = hyp(tx - B[0], tz - B[1]); if (dB < MIN && dB > 1e-9) { const k = MIN / dB; tx = B[0] + (tx - B[0]) * k; tz = B[1] + (tz - B[1]) * k; } }
       const tgt = place(tx, tz);
       const P = (M.AP && M.AP[i]) || PH.AVG, Vgo = Math.min(P.vmax || 8.4, V);

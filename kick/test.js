@@ -58,7 +58,13 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const fake = JSON.parse(J(rec)); fake.dec[0] = 100; fake.exe[0] = 100; ok(!RU.replay(fake, logs).matched || J(fake.dec) === J(rec.dec), 'a doctored card is refused');
   ok(!RU.replay(rec, [[{ pts: [[0, 'x']], ms: 1, t: 0 }], [], []]).matched, 'a bad line is refused'); ok(!RU.replay(rec, [[]]).matched, 'a short log is refused');
   ok(!/[-–—!]/.test(RU.share(rec).replace(/\d{4}-\d\d-\d\d/g, '')), 'share line has no dashes or exclamation marks: ' + RU.share(rec));
-  for (const k of ['2026-11-14', '2026-11-21', '2026-12-25', '2027-01-01']) { const d = RU.daily(k); ok(d.moments.every(m => m.real.ok), 'daily ' + k + ' is real'); } }
+  for (const k of ['2026-11-14', '2026-11-21', '2026-12-25', '2027-01-01']) { const d = RU.daily(k); ok(d.moments.every(m => m.real.ok), 'daily ' + k + ' is real'); }
+  const day = RU.daily('2026-11-06'); ok(day.moments.every(m => m.daily && m.limit >= 40) && RU.DAILY_DEC === 10, 'a daily moment is not cut at 4 touches or 14 s');
+  const shotEnds = ['goal', 'saved', 'wide', 'over'];
+  const pickShot = E => { let sh = null; for (const q of E.list) if (q.kind === 'shot' && !q.offside && (!sh || q.p > sh.p)) sh = q; return (sh && sh.p >= .08) ? sh : E.best; };
+  let reached = 0; for (const M of day.moments.concat(RU.daily('2026-11-07').moments, RU.daily('2026-11-08').moments)) { const { lines, r } = RU.bot(M, { pick: pickShot }); if (shotEnds.includes(r.end)) reached++; ok(lines.length <= RU.DAILY_DEC, 'daily stays inside the 10 touch cap'); }
+  ok(reached >= 1, 'a scripted daily can reach a shot ' + reached);
+}
 // player copy
 { const words = Object.values(RU.WORD).concat(...[1, 2, 3, 4, 5, 6, 7, 8].map(s => { const M = G.make(s); return [M.name, M.stateTxt].concat(G.options(M, 0).list.map(o => o.label)); }));
   ok(words.every(w => typeof w === 'string' && !/[–—!]|\s-\s|^-/.test(w)), 'player copy has no dashes or exclamation marks'); }

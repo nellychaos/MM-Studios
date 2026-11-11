@@ -158,6 +158,10 @@ function liveCrowd(n) {
         const r2 = RU.play(M, [l1, l2]);
         sampleLive(M, r2.ev, null, r1.T, r2.T + (r2.end === 'open' ? 1.6 : 0), .25, C);
       }
+      /* a long ball played forward: only the receiver, or the one nearest a loose landing, may go to it */
+      const Bl = G.stateAt(M, r1.T, r1.ev).ball, long = { aim: { dx: +(0 - Bl[0] * .3).toFixed(2), dz: 28, curve: 0, type: 'through' }, t: .25 };
+      const rL = RU.play(M, [l1, long]);
+      sampleLive(M, rL.ev, null, r1.T, rL.T + (rL.end === 'open' ? 1.8 : 0), .2, C);
     }
   }
   const f = x => +x.toFixed(3), N = C.n || 1;
