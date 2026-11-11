@@ -80,7 +80,7 @@ const CAM = { look: new THREE.Vector3(0, 0, -30) };
 function resize() { const w = innerWidth, h = innerHeight; R3.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 62 : 50; cam.updateProjectionMatrix(); if (ST.M) frameCam(true); } addEventListener('resize', resize);
 // ---- state. The moment is live: the clock runs from the last touch, runs go and the defence shifts. Touch the ball to stop the world and draw ----
 const ST = { M: null, mode: 'free', lines: [], res: null, phase: 'title', clock: 0, att: [], def: [], keeper: null, seed: 1, diff: .5 };
-/* freeze to decide (the default): at every touch the clock stops until he commits a pass, a shot or a turn and run, or taps Wait.
+/* freeze to decide (the default): at every touch the clock stops until he commits a pass, a shot or a turn and run.
    The live layer (layers.js) is the hybrid clock: frozen while you pick a type and line up, 10% once the aim is held, full speed on release */
 const LYR = window.KickLayers, FREEZE = () => !LYR.F.live && ST.mode !== 'big', LEAD = .3; /* he shapes up for LEAD s of live play between Go and the strike, so his mates read it from where they are */
 const TEAM = { att: null, def: '#4a5866', keeper: '#3F8F4F' }; /* our side in Scout's own colours, theirs in slate, their keeper in green */
@@ -263,9 +263,9 @@ const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; $('kn
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up);
 addEventListener('blur', () => { if (D.on) { D.on = false; $('knob').classList.remove('on'); prevG.clear(); carryMarks(null); ST.phase = 'live'; } });
 /* the plan while frozen: the pull stays on the grass with its flight, its target and who can get to it; switching the ball type redraws it
-   for the same pull and never moves the clock. Go commits it; Wait plays half a second and freezes again */
+   for the same pull and never moves the clock. Go commits it. */
 function clearPlan() { if (!ST.plan) return; ST.plan = null; ST.evP = null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); if (ST.phase === 'plan') ST.phase = 'live'; planUI(); }
-function planUI() { const fz = (ST.phase === 'live' || ST.phase === 'plan') && ST.frozen && ST.waitTo == null; $('plan').classList.toggle('on', fz); $('goKick').style.display = ST.plan ? '' : 'none'; $('waitB').style.display = ST.plan ? 'none' : ''; if (!ST.plan) $('planTxt').textContent = fz ? 'Time stopped. Pull to aim, or wait' : ''; }
+function planUI() { const fz = (ST.phase === 'live' || ST.phase === 'plan') && ST.frozen && ST.waitTo == null; $('plan').classList.toggle('on', fz); $('goKick').style.display = ST.plan ? '' : 'none'; if (!ST.plan) $('planTxt').textContent = fz ? 'Time stopped. Pull to aim' : ''; }
 const KIND = { carry: 'Turn and run', ground: 'Ground pass', through: 'Through ball', shot: 'Shot', driven: 'Driven', lofted: 'Lofted', chip: 'Chip', pass: 'Pass' };
 function planRead() { const P = ST.plan; if (!P) return; const A = aimNow() || P.A; P.A = A; const M = ST.M, h = ST.res.h, T = ST.T0 + ST.clock, B = ST.S.A[h], E = [B[0] + A.dx, B[1] + A.dz], kind = ($('types').dataset.auto || A.type);
   ST.evP = RU.LIVE.build(M, ST.ev, h, T, A, T, null); const O = G.options(M, T, ST.ev, h); let best = null, bd = 7;
@@ -281,7 +281,7 @@ function goPlan() { const P = ST.plan; if (!P || !ST.frozen) return; const A = a
     L.querySelectorAll('input').forEach(i => { LYR.F[i.dataset.n] = i.checked; }); const sp = LYR.spec(); Object.assign(LYR.F, saved);
     if (sp) u.searchParams.set('layers', sp); else u.searchParams.delete('layers'); location.href = u.toString(); };
   if (LYR.on().length) $('lyB').textContent = 'layers ' + LYR.on().length; }
-$('goKick').onclick = goPlan; $('waitB').onclick = () => { if (!ST.frozen || ST.phase !== 'live') return; ST.waitTo = Math.round((ST.clock + .5) * 10) / 10; planUI(); };
+$('goKick').onclick = goPlan;
 document.querySelectorAll('#types button').forEach(b => b.addEventListener('click', () => { const prev = AIMT.type; AIMT.type = b.dataset.t; document.querySelectorAll('#types button').forEach(x => x.classList.toggle('on', x === b)); if (LYR.F.live && D.on && prev !== AIMT.type) ST.typeLock = true; if (ST.phase === 'plan' && ST.plan) { preview(); planRead(); } }));
 // ---- a touch played: the rules decide, the view plays it back at full speed ----
 /* the points a flight or review must keep in view: where the ball went, the chosen option and the best one (their tags sit above them) */
@@ -432,7 +432,7 @@ function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !=
     else if (aiming) { ST.frozen = true; ST.freezeAt = null; planUI(); }
     else { ST.scan += dt; camLive(dt); ST.rate = 1; ST.clock += dt; if (ST.T0 + ST.clock >= ST.freezeAt - 1e-9) { ST.clock = ST.freezeAt - ST.T0; ST.frozen = true; ST.freezeAt = null; planUI(); }
       const T = ST.T0 + ST.clock; if ((ST.closeAt != null && T >= ST.closeAt) || T > ST.M.limit) { ST.clock = Math.round(ST.clock * 10) / 10; submit({ pts: [], ms: 0, t: 8 }); return; } pose(T, dt); plantAll(); return; } }
-  if (ST.frozen && ST.waitTo == null) { ST.rate = 0; if (ST.phase === 'live' || ST.phase === 'plan' || aiming) { pose(ST.T0 + ST.clock, dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } } return; } /* frozen (the default, or Wait): the clock stands, bodies settle */
+  if (ST.frozen && ST.waitTo == null) { ST.rate = 0; if (ST.phase === 'live' || ST.phase === 'plan' || aiming) { pose(ST.T0 + ST.clock, dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } } return; } /* frozen (the default): the clock stands, bodies settle */
   const rate = liveRate(aiming); if (rate <= 0) { ST.rate = 0; if (ST.phase === 'live' || aiming) { pose(ST.T0 + ST.clock, dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } } return; }
   if (aiming) ST.aimAt += dt; else { ST.scan += dt; camLive(dt); }
   dt *= rate; ST.rate = rate; if (ST.mode === 'big') return; ST.clock += dt; if (ST.waitTo != null && ST.clock >= ST.waitTo - 1e-9) { ST.clock = ST.waitTo; ST.waitTo = null; planUI(); } const T = ST.T0 + ST.clock; if (aiming && ST.clock - (ST.aim0 || 0) >= RU.LIVE.start && ST.clock - (ST.pvAt || -9) >= RU.LIVE.every) { ST.pvAt = ST.clock; ST.evP = RU.LIVE.build(ST.M, ST.ev, ST.res.h, T, aimNow(), ST.T0 + (ST.aim0 || 0), ST.pvMem); } /* while he holds the aim his mates read it (layers.js preview: the faster re-solve) */
