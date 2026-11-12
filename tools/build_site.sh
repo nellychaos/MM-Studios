@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the MM Studios site for ONE Vercel project: the hub, the core, the API and the three games, from the commit HEAD, into a clean
-# folder outside the repo (default ~/scout-games-deploy/site). Each game is built by its own script (smash/tools/build_playtest.sh,
+# folder outside the repo (default ~/MM Studios/deploy/site). Each game is built by its own script (smash/tools/build_playtest.sh,
 # sixes/tools/make_dist_share.sh) in a clean worktree, so the site never carries uncommitted files and the API's replay check
 # runs exactly the game code the players get. Needs three@0.169.0 and esbuild@0.24 on NODE_PATH for the Sixes bundle.
 # The .vercel link stays in the folder between builds.
@@ -17,7 +17,7 @@ if [ "$1" = "--ci" ]; then
   export NODE_PATH="$ROOT/node_modules"
   rm -rf "$OUT"; mkdir -p "$OUT"
 else
-  CI_BUILD=; OUT="${1:-$HOME/scout-games-deploy/site}"; SHA=$(git -C "$ROOT" rev-parse --short HEAD)
+  CI_BUILD=; OUT="${1:-$HOME/MM Studios/deploy/site}"; SHA=$(git -C "$ROOT" rev-parse --short HEAD)
   WT=$(mktemp -d "${TMPDIR:-/tmp}/mms-site-XXXXXX"); trap 'git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1 || true' EXIT
   git -C "$ROOT" worktree add --detach "$WT" HEAD >/dev/null
   mkdir -p "$OUT"; find "$OUT" -mindepth 1 -maxdepth 1 ! -name .vercel -exec rm -rf {} +

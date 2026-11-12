@@ -355,7 +355,7 @@ Solver notes: the trailing right paw in `dive_stop_L` falls up to 17 cm short of
 
 ## 9. Sixes bone mapping
 
-All bone names are the Sixes names from `~/scout-smash-blender/art/blender/BONE_MAP.md`, so no renaming is needed. Positions are bone heads in three.js world space (Y up, +Z front) in the bind pose, in metres.
+All bone names are the Sixes names from `~/MM Studios/art-sources/scout-smash-blender/art/blender/BONE_MAP.md`, so no renaming is needed. Positions are bone heads in three.js world space (Y up, +Z front) in the bind pose, in metres.
 
 | Bone | Sixes head | New head | Note |
 |---|---|---|---|

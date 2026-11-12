@@ -20,10 +20,10 @@ One hero model of Scout that both games use, in place of the Sixes `scout.glb` a
 
 | Source | Path | Use |
 |---|---|---|
-| Official 2D silhouette (front) | `refs/scout-official-silhouette.png` (copy of `~/scout-smash-blender/art/refs/`) | Ground truth for the front silhouette and proportions |
+| Official 2D silhouette (front) | `refs/scout-official-silhouette.png` (copy of `~/MM Studios/art-sources/scout-smash-blender/art/refs/`) | Ground truth for the front silhouette and proportions |
 | Vector logo silhouette | `~/scout-games/smash/assets/ui/logo/scout-silhouette.svg` | Same shape as the PNG, as a vector |
-| Earlier procedural sculpt | `~/scout-smash-sculpt/` | Mass reference. Lessons: stiff narrow ears, thin noodle arms, no face, noisy surface |
-| Sixes rigged model | `~/scout-smash-blender/art/blender/` (`BONE_MAP.md`) | Bone names, scale and facing that the live game uses |
+| Earlier procedural sculpt | `~/MM Studios/art-sources/scout-smash-sculpt/` | Mass reference. Lessons: stiff narrow ears, thin noodle arms, no face, noisy surface |
+| Sixes rigged model | `~/MM Studios/art-sources/scout-smash-blender/art/blender/` (`BONE_MAP.md`) | Bone names, scale and facing that the live game uses |
 | Brand guide | `MM Brand Assets/design.md` sections 3, 5 and 8 | Colours, personality, mascot rules |
 
 Row measurements of the silhouette are in `refs/ref_rows.json` (made by `scripts/measure_ref.py`).
