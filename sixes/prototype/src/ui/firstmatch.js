@@ -2,7 +2,8 @@
 // in play, never forced. The runner, the ghost hints and the step card come from the core guide kit (core/mm-studios-guide.js, global
 // MMStudiosGuide); this file holds the Sixes steps: where each one is played, what counts toward its target, its words and its ghost.
 // It is practice: main.js runs it as the 'guided' mode, so it never reaches the daily store (no start, progress, save or input log).
-// env (main.js, window.__sixesEnv): G, C(), touch(), proj(x, y, z), padGeom(), runRect(), restart(step), showDone(), cardTop()
+// env (main.js, HK.__sixesEnv): G, C(), touch(), proj(x, y, z), padGeom(), runRect(), restart(step), showDone(), cardTop()
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 
 const STEPS = [
   { id: 'feet', target: 4, ground: 'nets', title: 'Footwork', goal: 'Front, back, across, away',
@@ -35,7 +36,7 @@ export function createFirstMatch() {
   let card = null; const getCard = () => card || (card = MG.card({ onSkip: () => T.skip() }));
   let metAt = 0, hitS = null, hitDir = null, onDone = null, feetBase = null;
   const speedGfx = on => { const el = document.getElementById('ss-bc'); if (el) el.style.visibility = on ? '' : 'hidden'; }; // the speed graphic would sit on the card
-  const env = () => window.__sixesEnv;
+  const env = () => HK.__sixesEnv;
   const cur = () => STEPS[R.index()];
   const words = s => (env() && env().touch() ? s.touch : s.keys) || '';
 
@@ -109,5 +110,5 @@ export function createFirstMatch() {
       if (s.id === 'run' && S.hit && S.phase === 'hit') { const r = e.runRect(); if (touch && r) gh.pulse(ctx, 0, 0, r, t); else if (!touch) gh.keys(ctx, W / 2, H - 120, [['R', 'blink']], t); }
     }
   };
-  return (window.__firstMatch = T);
+  return (HK.__firstMatch = T);
 }

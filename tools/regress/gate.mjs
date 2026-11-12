@@ -42,7 +42,7 @@ const STEPS = [
     cmd: ['sh', '-c', 'node golf-v3/test.js --quick && node --experimental-websocket golf-v3/playtest.mjs && node --experimental-websocket golf-v3/surface.test.mjs && node --experimental-websocket golf-v3/qa-smoke.mjs'] },
   { name: 'fuzz', inputs: [...SMASH, ...SIXES, ...SWING, 'tools/regress/fuzz.mjs'],  what: 'fuzz.mjs: 315 random points, 558 random balls and 405 random Swing holes through the real sims, every end state valid (no NaN, no stuck ball)', cmd: ['node', 'tools/regress/fuzz.mjs'] },
   { name: 'bundle', inputs: ['sixes/prototype/', 'tools/regress/bundle_fresh.mjs'],  what: 'sixes/prototype/app3d.bundle.js and audio.bundle.js are clean builds of src/', cmd: ['node', 'tools/regress/bundle_fresh.mjs'] },
-  { name: 'site', inputs: [...SMASH, ...SIXES, ...SWING, ...HUB, 'tools/build_site.sh'],  what: 'the site build of HEAD, then smoke.mjs on its Smash and Sixes (3D ready, no 2D fallback, a ranked daily, no errors) and qa-smoke.mjs on its Swing', site: true },
+  { name: 'site', inputs: [...SMASH, ...SIXES, ...SWING, ...HUB, 'tools/build_site.sh', 'tools/regress/hooks_check.mjs'],  what: 'the site build of HEAD, then smoke.mjs on its Smash and Sixes (3D ready, no 2D fallback, a ranked daily, no errors), hooks_check.mjs on its Sixes (no sim state on window on a live host) and qa-smoke.mjs on its Swing', site: true },
   { name: 'perf', inputs: [...SMASH, ...SIXES, ...SWING, 'tools/perf.mjs', 'tools/perf-budgets.json'],  what: 'perf.mjs --check against tools/perf-budgets.json (needs a quiet machine)', cmd: ['node', 'tools/perf.mjs', '--check'] },
   { name: 'layout', inputs: [...SMASH, ...SIXES, ...SWING, ...HUB, 'tools/webapp_layout.test.mjs'],  what: 'webapp_layout.test.mjs: the iOS home-screen app fills the screen (no black bar, nothing stretched)', cmd: ['node', 'tools/webapp_layout.test.mjs'] },
   { name: 'checks', inputs: [...SMASH, ...SIXES, 'tools/regress/checks.mjs', 'tools/regress/clock.mjs'],  what: 'checks.mjs: Smash 3D renderer, no UI over the server or the bowler, the Sixes cast on its marks and moving', cmd: ['node', 'tools/regress/checks.mjs'] },
@@ -64,6 +64,7 @@ async function site() {
   if (b.code) return b;
   const srv = await serve(out); try {
     const a = await run('site', ['node', 'tools/smoke.mjs', srv.url + '/smash/', srv.url + '/sixes/', '--allow', '/api/v1']); if (a.code) return a;
+    const h = await run('site-hooks', ['node', 'tools/regress/hooks_check.mjs', srv.url + '/sixes/']); if (h.code) return h;
     process.env.SWING_URL = srv.url + '/swing/'; try { return await run('site-swing', ['node', '--experimental-websocket', 'golf-v3/qa-smoke.mjs']); } finally { delete process.env.SWING_URL; }
   } finally { srv.close(); }
 }

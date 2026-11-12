@@ -1,5 +1,6 @@
 // Scout Sixes venues — restored photoreal-leaning baseline + texture / authenticity upgrades.
 // City labels only (Kolkata / London NW8 / Melbourne). No real venue names, crests, or gambling ads.
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import * as THREE from 'three';
 import { getFormat } from '../formats.js';
 import { buildCrowd } from './crowd.js';
@@ -161,7 +162,7 @@ export async function buildStadium(THREE_ns, world, scene, renderer, C, vid, qua
     });
   }
   const Q = getQuality(qualityName);
-  window.__netsFade = null;
+  HK.__netsFade = null;
   if (vid === 'nets') { installPerfOverlay(renderer); return buildNets(THREE, world, scene, renderer, C, { ...Q, name: qualityName }, loadTex, canvasTex); }
   const V0 = getVenueVis(vid), FMT = getFormat(vid);
   const V = FMT.format === 'T20'
@@ -332,7 +333,7 @@ export async function buildStadium(THREE_ns, world, scene, renderer, C, vid, qua
     const halfW = C.stumpHalfW || 0.1143, h = C.stumpH || 0.711;
     // striker's end (sy=1) is owned by src/stumps.js (physics stumps + bails) when __dynStumps; a static copy here left a
     // stray stump + shadow behind after a bowled cartwheel.
-    const ends = (typeof window !== 'undefined' && window.__dynStumps) ? [-1] : [1, -1];
+    const ends = (typeof window !== 'undefined' && HK.__dynStumps) ? [-1] : [1, -1];
     for (const sy of ends) for (const dx of [-halfW, 0, halfW]) {
       const st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, h, 8), sm);
       st.rotation.x = Math.PI / 2; st.position.set(dx, -sy * C.stumpsY, h / 2);
@@ -474,10 +475,10 @@ export async function buildStadium(THREE_ns, world, scene, renderer, C, vid, qua
   const lm = await applyVenueLightmaps(world, vid, qualityName);
   { // outfield shader goes on after the bake patch (lightmaps clones materials)
     const sd = new THREE.Vector3(...V.sun.pos).normalize();
-    const U = window.__dbgNoGrass ? { gTime: {} } : patchGrass(field.material, pitchArea.P, { lite: qualityName === 'low', wearTex: pitchArea.wearTex, E: pitchArea.E, sunDir: sd });
+    const U = HK.__dbgNoGrass ? { gTime: {} } : patchGrass(field.material, pitchArea.P, { lite: qualityName === 'low', wearTex: pitchArea.wearTex, E: pitchArea.E, sunDir: sd });
     field.onBeforeRender = () => { U.gTime.value = performance.now() / 1000; };
   }
-  window.__stadiumMeta = { lightmap: lm, venue: vid, city: V.short, format: FMT.format, crowdN, quality: qualityName };
+  HK.__stadiumMeta = { lightmap: lm, venue: vid, city: V.short, format: FMT.format, crowdN, quality: qualityName };
   return { quality: qualityName, venue: vid, lights: { sun, hemi }, crowdN, city: V.short };
 }
 

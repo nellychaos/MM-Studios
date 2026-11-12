@@ -39,7 +39,7 @@ npm run gate
 | `swing` | Scout Swing: `golf-v3/test.js --quick` (no solver), `golf-v3/playtest.mjs` (a round by real touch), `golf-v3/surface.test.mjs` (every hole: no decor in water, the drawn green on the true surface, the flyby on the green, no x-ray in the cup) and `golf-v3/qa-smoke.mjs` (a Daily Round on desktop and phone, the Weekend 9) |
 | `fuzz` | `tools/regress/fuzz.mjs`: the physics fuzz, quick mode |
 | `bundle` | `tools/regress/bundle_fresh.mjs`: the Sixes bundles are clean builds of `src/` |
-| `site` | `tools/build_site.sh` into a temp folder, then `tools/smoke.mjs` on its Smash and Sixes and `golf-v3/qa-smoke.mjs` (`SWING_URL`) on its `/swing/` |
+| `site` | `tools/build_site.sh` into a temp folder, then `tools/smoke.mjs` on its Smash and Sixes, `tools/regress/hooks_check.mjs` on its Sixes and `golf-v3/qa-smoke.mjs` (`SWING_URL`) on its `/swing/` |
 | `perf` | `tools/perf.mjs --check` against `tools/perf-budgets.json`. It needs a quiet machine: with other sessions running tests, its frame times and load times break the budgets. Close other heavy work before the gate |
 | `layout` | `tools/webapp_layout.test.mjs`: the iOS home-screen app |
 | `checks` | `tools/regress/checks.mjs`: scene-graph and layout checks |
@@ -124,6 +124,7 @@ Each regression that Nelson found has one check or more. "Proved" says how the c
 | The tutorial covers the server (Smash, 19c10d4) | `checks` smash-guide: every guided step at 5 screen sizes, no UI element over the server or the far player | `--fault card-over-server`: 35 of 35 fail |
 | The tutorial covers the bowler (Sixes, 672c70c) | `checks` sixes-guide: every guided step at 5 sizes, no UI element over the release box or the bowler | `--fault card-over-bowler`: 30 of 30 fail |
 | Smash stuck on the 2D greybox after a failed 3D import (bcac918) | `checks` smash-3d; `site` (smoke stops on the 2D fallback) | `--fault no-three`: both sizes fail |
+| A page script on the live site reads the Sixes sim (`window.__G.S`: the ball, the phase, the release tick) and times every touch of a ranked Daily (the Flicco teardown, 2026-11-02) | `site` hooks_check.mjs: under a live-like host name the demo innings plays, `window.__G` is undefined, ScoutSim is frozen and no object shaped like the sim state is reachable from `window`; at 127.0.0.1 the hooks are there for the tools (`sixes/prototype/src/hooks.js`) | The old build: `window.__G` is defined and the walk finds `window.__G.S` |
 | A stale minified Sixes bundle (2bdf4b1) | `bundle`: a fresh build of `src/` must match the committed bundle byte for byte | The bundle from before 2bdf4b1: fails |
 | The Sixes cast looks lost: field positions, fielder clips, umpire placement (672c70c) | `checks` sixes-cast: 5 grounds and bowler kinds, 3 cameras; `game` placement.test.mjs (the 52 audited rules) | `--fault fielders-frozen` and `--fault umpire-off`: fail |
 | The non-striker leaves his crease after each shot (500e315) | `nonstriker` | The fix reverted in a scratch tree: fails (4.4 m out of his ground) |

@@ -1,6 +1,7 @@
 // Rabbit bowler: authored key-pose timeline (run-up -> gather/bound -> back-foot coil -> front-foot plant -> release -> follow-through)
 // for PACE and SPIN, driven purely off the sim's release tick (tr = seconds relative to release) so it syncs for every delivery.
 // At release the bowling hand is blended onto the sim's release point (x 0.6, y releaseY, z releaseZ). Visual only.
+import { HK } from './hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import * as THREE from 'three';
 import { buildFielder, applyFielderPose, handWorld, makePose, mixPose, locoPoseExport as locoPose, setKit } from './fielders.js';
 import { toonGradient, charToon } from './scout.js';
@@ -97,7 +98,7 @@ export function createBowler(scene, t3, blobFn) {
   let castId = null, castItem = null, reactS = null, reactT0 = null, reactPos = null;
   const simB = { S: null, k: 0 }; // v32 the sim's bowler after the hit
   const travelOf = {}, travelTry = {}, prev = { pos: null, S: null }, back = { S: null }, reactH = { S: null }, vclock = { S: null, t: 0 }; // the clip's own travel per clip; where he was last frame; the walk back
-  window.__bowlerTravel = clip => travelOf[clip] ? Array.from({ length: 30 }, (_, i) => +travelOf[clip](i * 0.1).toFixed(3)) : null; // the mechanics bench
+  HK.__bowlerTravel = clip => travelOf[clip] ? Array.from({ length: 30 }, (_, i) => +travelOf[clip](i * 0.1).toFixed(3)) : null; // the mechanics bench
   function setCast(C, id) {
     castId = id; const spec = C.cast && C.cast[id]; if (!f.rig) return; castItem = castItemOn(f.rig, spec && spec.item, THREE); setRabbitLook(f.rig, bowlerLook(id)); // the bowler's own fur tone and build (src/looks.js)
   }
@@ -109,7 +110,7 @@ export function createBowler(scene, t3, blobFn) {
     // rig. tc is the clip's clock: the clip plays rate times as fast, its release still on the sim's release (tc = 0 at tr = 0)
     const act = (!kindOverride && C.cast && C.cast[bid] && C.cast[bid].action) || null, rate = (act && act.rate) || 1;
     const kind = kindOverride || (act && act.clip) || (S.d && S.d.kind === 'spin' ? 'spin' : 'pace');
-    const pre = window.__preRoll, preLeft = trOverride === undefined && pre && pre.S === S && S.phase === 'runup' ? pre.left : 0; // the run-up pre-roll (main.js PRE_ROLL): the sim holds at tick 0
+    const pre = HK.__preRoll, preLeft = trOverride === undefined && pre && pre.S === S && S.phase === 'runup' ? pre.left : 0; // the run-up pre-roll (main.js PRE_ROLL): the sim holds at tick 0
     const tr = (trOverride !== undefined ? trOverride : (S.tick - S.releaseTick) / C.hz) - preLeft, tc = tr * rate; // so the run-up plays from earlier
     // a visual clock: the sim's while the ball is live; after the ball (the sim clock stops) it runs on with the frame time, so the walk
     // back and a reaction keep moving
@@ -131,7 +132,7 @@ export function createBowler(scene, t3, blobFn) {
       // pacing: a run-in before the clip (its run-up is its last strides only). The clip's entry speed vE; he walks back to a mark A behind
       // the clip's start and runs in from wherever he got to, on a rise to vE as the clip starts. After a camera cut (main.js newBall) he
       // stands at that mark facing the batter: the walk back happened off screen
-      const vE = Math.max(1, (D(1 / 30 + 0.1) - D(1 / 30)) / 0.1), markExt = mark - (pre && pre.dur ? 0.5 * vE * pre.dur : 0), cut = window.__cutS === S; // from a stand: half of what vE covers in the pre-roll
+      const vE = Math.max(1, (D(1 / 30 + 0.1) - D(1 / 30)) / 0.1), markExt = mark - (pre && pre.dur ? 0.5 * vE * pre.dur : 0), cut = HK.__cutS === S; // from a stand: half of what vE covers in the pre-roll
       // a new ball: he runs in from wherever the last ball left him. Short of his mark, he waits there and joins the clip where its run-up
       // has the same distance to go (a shorter run-up); never a jump or a slide. Sideways and his facing ease back over the wait
       if (back.S !== S && cut) { prev.pos = null; prev.heading = -Math.PI / 2; } // placed at the top of his mark in the cut

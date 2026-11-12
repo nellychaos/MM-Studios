@@ -1,4 +1,4 @@
-(function () {
+(function () { const HK = window.__ssHooks ? window.__ssHooks() : {}; if (HK !== window) { delete window.__ssHooks; Object.freeze(window.ScoutSim); } // the shared handles (src/hooks.js): window on a dev host, private on the live site
   const C0 = window.SCOUT_CFG, Sim = window.ScoutSim; const THREE_MODE = !!window.SCOUT_3D;
   const url0 = new URLSearchParams(location.search);
   let venue = url0.get('venue') || (function () { try { return localStorage.getItem('ss_venue'); } catch (e) { return null; } })() || C0.defaultVenue; if (!C0.venues[venue]) venue = C0.defaultVenue;
@@ -20,12 +20,12 @@
   const G = { ball: 0, runs: 0, wkts: 0, log: '', onStrike: 0, S: null, foot: 'front', shift: 0, ballTrail: [], hip: { x: 0, z: 0, vx: 0, vz: 0, o: 0, sx: 99, sz: 99, so: 99 }, timeK: 1, keys: {}, pad: null, padId: null, touchUI: url0.has('touch') || ('ontouchstart' in window) || navigator.maxTouchPoints > 0, cam: { x: 0, y: 0, scale: 1 },
     tier: url.get('tier') || store('ss_tier') || C.defaultTier, assist: url.has('assist'), debug: url.has('debug'), help: url.has('nomenu') && !url.has('nohelp') && store('ss_help') !== 'seen',
     slow: false, stalk: !url.has('nostalk'), drag: null, fb: null, pred: null, swingRT: 0, perfSteps: 0 };
-  { const t0 = G.touchUI; Object.defineProperty(G, 'touchUI', { get: () => window.__ctl ? window.__ctl.isTouch() : t0, configurable: true }); } // v24: follows the live input type (controls.js)
+  { const t0 = G.touchUI; Object.defineProperty(G, 'touchUI', { get: () => HK.__ctl ? HK.__ctl.isTouch() : t0, configurable: true }); } // v24: follows the live input type (controls.js)
   if (!C.tiers[G.tier]) G.tier = C.defaultTier;
   // ---- dynamic audio (observer only; never writes to sim) ----
   const AudioAPI = (window.ScoutAudio && (window.ScoutAudio.createAudio || window.ScoutAudio.default)) || window.createScoutAudio;
   const audio = AudioAPI ? AudioAPI({ baseUrl: 'assets/audio/' }) : null;
-  window.__scoutAudio = audio;
+  HK.__scoutAudio = audio;
   if (url0.has('mute') || store('ss_sound') === '0') audio && audio.setEnabled(false);
   // the daily: today's seed and attack, the same for every batter. A free innings: a fresh seed and the chosen attack. G.tier is the helper's tier.
   const seedFor = n => G.dailyCur ? (G.dailyCur.seed + n * 7919) >>> 0 : (G.seedBase ?? C.seed) + n * 7919 + tierIds.indexOf(G.tier) * 104729;
@@ -45,21 +45,21 @@
     // helper's level and the bowler's own tier level, so the Beginner bowlers stay as easy as in the Grok build (the sim's default)
     const tierAssist = b => { const F = C.assist.floor || C.assist.tier; for (const k in C.tiers) if (C.tiers[k].bowlers.includes(b)) return F[k] ?? null; return null; }; // the bowler's own tier floor (config assist.floor)
     const helpOrTier = b => (G.assistLevel == null ? null : Math.max(G.assistLevel, tierAssist(b) ?? 0));
-    if ((G.mode === 'guided' && window.__firstMatch)) { bw = 'machine'; C.netsPick = window.__firstMatch.netsPick(C); C.assistLevel = C.assist.tier.beginner; } // v27.3 the first match (src/ui/firstmatch.js)
+    if ((G.mode === 'guided' && HK.__firstMatch)) { bw = 'machine'; C.netsPick = HK.__firstMatch.netsPick(C); C.assistLevel = C.assist.tier.beginner; } // v27.3 the first match (src/ui/firstmatch.js)
     else if (C.nets && G.netsUI) { bw = G.netsUI.prepare(C, G.ball, bw); G.netsUI.newBall(); if (C.assistLevel == null) C.assistLevel = helpOrTier(bw); } // v20 nets: chosen / drill delivery + assist slider (the slider wins when set)
     else { C.netsPick = null; C.assistLevel = G.dailyCur ? (G.assistLevel ?? null) : helpOrTier(bw); }
     if (!C.nets) C.fieldOver = Math.floor(G.ball / 6) + 1 + ((C.fieldSets && C.fieldSets.pick.t20OverOffset) || 0); // v25: current over -> T20 field (1-6 powerplay, 7-15 middle, 16-20 death)
-    if (C.batting) C.batting.model = G.mode === 'guided' || (window.__tutorial && window.__tutorial.active && window.__tutorial.active()) ? 1 : 2; // v32 batting (BATTING.md 3b); the first match and the Nets lessons still teach the model 1 controls
+    if (C.batting) C.batting.model = G.mode === 'guided' || (HK.__tutorial && HK.__tutorial.active && HK.__tutorial.active()) ? 1 : 2; // v32 batting (BATTING.md 3b); the first match and the Nets lessons still teach the model 1 controls
     G.S = Sim.create(C, seed, bw); G.predCache = {}; G.seedNow = seed; G.bwNow = bw;
-    G.preRoll = window.__preRoll = url.has('nopre') ? null : (P => ({ S: G.S, dur: P, left: P }))(runOf(bw) ?? PRE_ROLL[G.S.d && G.S.d.kind === 'spin' ? 'spin' : 'pace']); // pacing: see PRE_ROLL
+    G.preRoll = HK.__preRoll = url.has('nopre') ? null : (P => ({ S: G.S, dur: P, left: P }))(runOf(bw) ?? PRE_ROLL[G.S.d && G.S.d.kind === 'spin' ? 'spin' : 'pace']); // pacing: see PRE_ROLL
     // pacing: a new ball after a shot (the camera out wide, or on the keeper) cuts back to the batter's end, as television cuts there. On that
     // frame the bowler stands at the top of his longer mark and far fielders stand nearer their marks (bowler.js, fielders.js read
-    // window.__cutS): what would take a real field 30 s happens in the cut, and the rest is walked and run where you can see it
+    // HK.__cutS): what would take a real field 30 s happens in the cut, and the rest is walked and run where you can see it
     { const sig = G.S.fielders.map(f => f.n + ':' + Math.round(f.x0 ?? f.x) + ',' + Math.round(f.y0 ?? f.y)).join(' '); if ((sig !== G.fieldSig || G.ball % 6 === 0) && !C.nets) G.overviewS = G.S; G.fieldSig = sig; } // a new over or a new field: the ball opens on the overview
-    window.__cutS = null; if (!url.has('nopre')) { const t = camWant(), d = Math.hypot(cam.eye[0] - t.eye[0], cam.eye[1] - t.eye[1], cam.eye[2] - t.eye[2]);
-      // window.__CUT_ALWAYS: the mechanics filmstrip's fixed camera never moves, so it never cuts
-      if (cam.keeper || d > 2 || window.__CUT_ALWAYS) { cam.keeper = false; cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; camBasis(); window.__cutS = G.S; } }
-    G.fb = null; if (window.__ssCard) window.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
+    HK.__cutS = null; if (!url.has('nopre')) { const t = camWant(), d = Math.hypot(cam.eye[0] - t.eye[0], cam.eye[1] - t.eye[1], cam.eye[2] - t.eye[2]);
+      // HK.__CUT_ALWAYS: the mechanics filmstrip's fixed camera never moves, so it never cuts
+      if (cam.keeper || d > 2 || HK.__CUT_ALWAYS) { cam.keeper = false; cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; camBasis(); HK.__cutS = G.S; } }
+    G.fb = null; if (HK.__ssCard) HK.__ssCard.shrink(); /* v26.2: the next run-up starts: card shrinks to a pill, gone at release */ if (window.ShotInput && window.ShotInput.hipReset) window.ShotInput.hipReset(G.hip); G.hip.sx = 99; if (!demo) sendHips(true); // v26: every ball starts from guard
   }
   // every input goes through here; in a ranked daily it is logged with its sim tick for a later server replay (core/CORE.md)
   function apply(ev) { if (G.S) G.S.__inN = (G.S.__inN | 0) + 1; /* the input count (fielders.js: the look ahead from the swing is used only if none came after it) */ if (((G.ranked && !G.rankedDone) || (G.dailyCur && !G.ranked && !innOver())) && G.S.phase !== 'done') G.inputs.push({ tick: G.S.tick, ball: G.ball, ms: Math.round(performance.now()), ...ev }); Sim.input(G.S, ev); }
@@ -69,12 +69,12 @@
   const pend = []; let inStep = false;
   function send(ev, at) { if (!G.S) return; if (ev.type !== 'swing' || inStep || !C.timeScale) return apply(ev); pend.push({ S: G.S, at: at ?? performance.now(), tick: null, ev }); }
   // the React scheme (shotinput.js reactFlick): the flick is the shot. The first match and the tutorial's lessons teach the drag, so they keep the Flick scheme
-  const schemeNow = () => G.scheme === 'react' && G.mode !== 'guided' && !(window.__tutorial && window.__tutorial.active && window.__tutorial.active()) ? 'react' : G.scheme === 'react' ? 'flick' : G.scheme; // the first match and the Nets lessons teach the drag
+  const schemeNow = () => G.scheme === 'react' && G.mode !== 'guided' && !(HK.__tutorial && HK.__tutorial.active && HK.__tutorial.active()) ? 'react' : G.scheme === 'react' ? 'flick' : G.scheme; // the first match and the Nets lessons teach the drag
   function reactCommit(d, r) { d.react = r; G.reactLock = G.S; // the flick's swing carries the footwork (sim v28); the keys and the pad no longer move it for this ball
     if (G.hip) Object.assign(G.hip, { x: r.hips.hx, o: r.hips.open, sx: r.hips.hx, so: r.hips.open });
     G.aimAtSwing = Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI; G.lastFlick = null; G.lastCell = r.cell; G.reactShow = { label: G.S && G.S.b2 && Sim.b2Stroke ? Sim.b2Stroke({ dir: Math.atan2(r.swing.ax, -r.swing.ay) * 180 / Math.PI, mode: r.info && r.info.block ? 'block' : r.swing.loft > 0 ? 'loft' : 'attack', loft: r.swing.loft }, G.S.b2.read).shot.replace(/^./, c => c.toUpperCase()) : r.label, t: performance.now(), at: d.start.slice() }; /* v32: the label is the stroke the batter will play */ G.reactInfo = r.info;
     send(r.swing, r.at); }
-  window.__sixesSend = send; // tests drive a ranked innings through the same path (replay.js checks it on the server either way)
+  HK.__sixesSend = send; // tests drive a ranked innings through the same path (replay.js checks it on the server either way)
   function predFor(hx, sw) { const q = Math.round(hx * 10) / 10, lh = !!(sw && Sim.legHoriz(C, q, sw)); const k = String(q) + (lh ? 'L' : ''); if (!G.predCache[k]) G.predCache[k] = Sim.predict(C, G.seedNow, G.bwNow, q >= 0 ? 'front' : 'back', q, lh ? sw : undefined); return G.predCache[k]; } // v22: pull/hook use their forward contact plane
   G.predFor = predFor;
   // ---- analog hips: integrated per sim tick (deterministic given recorded events) ----
@@ -122,12 +122,12 @@
   // that line, so a bowled ball never starts it); the two presets behind the batter only (the others already see the keeper). A cut in
   // and a cut back (frame()), as television does: a smooth pull would pass through the keeper and slips, and they would pop in at the
   // edge of the frame. Kept apart from targetCam, which stays the Grok rule (placement.test.mjs)
-  function keeperCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE) return null;
+  function keeperCam() { const p = PRESETS[G.camIdx], S = G.S; if (HK.__CAM_OVERRIDE) return null;
     if (S && !S.hit && (p.id === 'behind' || p.id === 'high') && S.phase !== 'runup' && S.ball.y > C.stumpsY + 0.05 && !(S.result && /BOWLED/.test(S.result.how || ''))) {
       const K = S.fielders && S.fielders[0], ky = K ? K.y : C.stumpsY + 8;
       return { eye: [7, ky + 5, 3.5], tgt: [0, ky - 3, 0.8], fov: p.fov + 6, _keeper: true }; } // from the off side behind the keeper: the ball's path, the take and the batter in one frame
     return null; }
-  function targetCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE) return window.__CAM_OVERRIDE;
+  function targetCam() { const p = PRESETS[G.camIdx], S = G.S; if (HK.__CAM_OVERRIDE) return HK.__CAM_OVERRIDE;
     if (S && S.hit) {
       const u = shotCamPower(S), B = S.ball;
       // mild pull even on blocks so soft contact reads; full hitEye only on powered shots
@@ -162,8 +162,8 @@
   const readFov = () => (W < H ? Math.max(READ.fov, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) * H / W) * 180 / Math.PI) : READ.fov); // a tall screen: at least 45 deg across (50 deg up gave 24 across, and a far crane)
   function viewHas(t, q, m) { const f = norm(sub(t.tgt, t.eye)), rr = cross([0, 0, 1], f), r = Math.hypot(rr[0], rr[1]) < 1e-4 ? [1, 0, 0] : norm(rr), u = cross(f, r), d = sub(q, t.eye), cz = dot(d, f);
     if (cz < 0.5) return false; const tv = Math.tan(t.fov * Math.PI / 360) * (1 - 2 * m), th = tv * (W / H); return Math.abs(dot(d, r)) / cz <= th && Math.abs(dot(d, u)) / cz <= tv; } // q inside view t with margin m
-  function readCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || !S.hit || p.top || C.nets) return null;
-    const plan = window.__fieldDir && window.__fieldDir.plan, B = S.ball, end = plan && plan.ball ? plan.ball : [B.x, B.y];
+  function readCam() { const p = PRESETS[G.camIdx], S = G.S; if (HK.__CAM_OVERRIDE || !S || !S.hit || p.top || C.nets) return null;
+    const plan = HK.__fieldDir && HK.__fieldDir.plan, B = S.ball, end = plan && plan.ball ? plan.ball : [B.x, B.y];
     const F = S.fielders || [], near = q => F.reduce((m, f, i) => (i && (!m || Math.hypot(f.x - q[0], f.y - q[1]) < Math.hypot(m.x - q[0], m.y - q[1])) ? f : m), null);
     const a = plan && plan.actor >= 0 && F[plan.actor] ? F[plan.actor] : near(end);
     const dir = plan && plan.ball ? Math.atan2(end[0], -(end[1] - C.stumpsY)) : Math.atan2(B.vx, -B.vy), behind = Math.abs(dir) > (W < H ? READ.behindDegTall : READ.behindDeg) * Math.PI / 180; // from straight: past this, the far-end view (a tall screen takes square too: a crane to frame point and the crease was long and fast)
@@ -177,8 +177,8 @@
     // disorienting"; a crane from behind the batter took 1.5 s)
     const az = presetAz(p), t = frameOn(pts, az, Math.min(80, (G.camBehind ? READ.behind : READ.front) + tallUp()) * Math.PI / 180, readFov());
     t._read = true; t._behind = G.camBehind; t._pwr = shotCamPower(S); return t; }
-  function overviewCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || S.hit || p.top || C.nets || S.phase !== 'runup') return null;
-    const pr = window.__preRoll, inPre = pr && pr.S === S && pr.left > 0, opened = G.overviewS === S && inPre && pr.dur - pr.left < 1.2; // the opening view: the first 1.2 s of the pre-roll
+  function overviewCam() { const p = PRESETS[G.camIdx], S = G.S; if (HK.__CAM_OVERRIDE || !S || S.hit || p.top || C.nets || S.phase !== 'runup') return null;
+    const pr = HK.__preRoll, inPre = pr && pr.S === S && pr.left > 0, opened = G.overviewS === S && inPre && pr.dur - pr.left < 1.2; // the opening view: the first 1.2 s of the pre-roll
     if (!opened && !G.fieldKey) return null;
     const pts = (S.fielders || []).map(f => [f.x0 ?? f.x, f.y0 ?? f.y, 1]).concat([[0, C.stumpsY, 0.6], [0, -C.stumpsY, 0.6]]);
     const t = frameOn(pts, presetAz(p), 58 * Math.PI / 180, readFov()); t._overview = true; return t; }
@@ -186,7 +186,7 @@
   // a four": the read view stayed up until the next ball was asked for). The Grok rule's pull-out after a hit stays its own; this is the
   // batting view as targetCam gives it before a hit
   const SETTLE_S = 1.6;
-  function settleCam() { const p = PRESETS[G.camIdx], S = G.S; if (window.__CAM_OVERRIDE || !S || !S.hit || S.phase !== 'done' || C.nets) return null;
+  function settleCam() { const p = PRESETS[G.camIdx], S = G.S; if (HK.__CAM_OVERRIDE || !S || !S.hit || S.phase !== 'done' || C.nets) return null;
     if (G.camDoneS !== S) { G.camDoneS = S; G.camDoneT = performance.now(); } if (performance.now() - G.camDoneT < SETTLE_S * 1000) return null;
     const t = W < H && !p.top ? { eye: [p.eye[0], p.eye[1] + (p.id === 'side' ? -4 : 9), p.eye[2] + 3.5], tgt: p.tgt.slice(), fov: p.fov + 6 } : { eye: p.eye.slice(), tgt: p.tgt.slice(), fov: p.fov }; t._settle = true; return t; }
   const camWant = () => keeperCam() || settleCam() || readCam() || overviewCam() || targetCam(); // the view the camera goes to
@@ -205,8 +205,8 @@
   function runRead() { const S = G.S; if (!S || !S.hit || S.phase !== 'hit' || C.nets || !Sim.runRead) return null; const h = G.helper || 'Hints';
     if (h === 'Off' || (h === 'Light' && !S.field)) return null;
     if (G.read && G.read.S === S && S.tick - G.read.tick < 24) return G.read.r; // refreshed every 0.1 s of sim time
-    /* (2026-10-31, the phone's long tasks) a read the field began at the swing is ready on the hit frame (fielders.js); else not in the contact frame, at most READ_STEPS sim steps a frame, once a frame (it is asked twice), none while the field's look ahead runs, the light off until it is ready. One line: the regression clock keys Math.random by its line (tools/regress/clock.mjs), so main.js keeps its line count above the innings seed */ if (!G.readHit || G.readHit.S !== S) G.readHit = { S, tick: S.tick }; if (!(S._gather && S._gather.done) && (S.tick === G.readHit.tick || G.readWait === S.tick || window.__planBusy)) return null; const r = Sim.runRead(S, READ_STEPS); if (r) G.read = { S, tick: S.tick, r }; else G.readWait = S.tick; return r; }
-  function buttons() { const all = buttonsAll().concat(runBtns()); if (url.has('debug')) return all; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return []; return all.filter(b => b.id === 'next' || b.id === 'run' || b.id === 'runback'); } // share: no NEXT under the menus
+    /* (2026-10-31, the phone's long tasks) a read the field began at the swing is ready on the hit frame (fielders.js); else not in the contact frame, at most READ_STEPS sim steps a frame, once a frame (it is asked twice), none while the field's look ahead runs, the light off until it is ready. One line: the regression clock keys Math.random by its line (tools/regress/clock.mjs), so main.js keeps its line count above the innings seed */ if (!G.readHit || G.readHit.S !== S) G.readHit = { S, tick: S.tick }; if (!(S._gather && S._gather.done) && (S.tick === G.readHit.tick || G.readWait === S.tick || HK.__planBusy)) return null; const r = Sim.runRead(S, READ_STEPS); if (r) G.read = { S, tick: S.tick, r }; else G.readWait = S.tick; return r; }
+  function buttons() { const all = buttonsAll().concat(runBtns()); if (url.has('debug')) return all; const M = HK.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return []; return all.filter(b => b.id === 'next' || b.id === 'run' || b.id === 'runback'); } // share: no NEXT under the menus
   function buttonsAll() { const y = H - 52 - SAFE.b, w = Math.min(86, (W - 40) / 5); const t = 58, sw = Math.min(96, (W - 20) / 4);
     const nw = Math.min(118, W * 0.32); // v27.1 a pill wide enough for 'Next ball'
     return [ { id: 'next', x: W - nw - 8, y, w: nw, h: 46, label: 'Next ball' }, { id: 'scheme', x: 6, y: t + 72, w: sw * 1.5, h: 28, label: 'Swing: ' + (G.scheme === 'flick' ? 'Flick' : 'React') + ' (K)' }, { id: 'venue', x: 12 + sw * 1.5, y: t + 36, w: sw * 1.9, h: 28, label: 'Venue: ' + C0.venues[venue].label.split(' (')[0] + ' (V)' },
@@ -236,7 +236,7 @@
   cv.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touchPts.add(e.pointerId); if (e.button === 2) { doLeave(); e.preventDefault(); return; }
     if (e.pointerType === 'touch' && e.pointerId !== G.padId && [...touchPts].filter(id => id !== G.padId).length >= 2 && doLeave()) return; }, true);
   for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => touchPts.delete(e.pointerId), true);
-  cv.addEventListener('pointerdown', e => { if (e.button === 2) return; if (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) return; const p = ptr(e); if (G.help) { G.help = false; store('ss_help', 'seen'); return; } const b = hitBtn(p); if (b) return press(b.id);
+  cv.addEventListener('pointerdown', e => { if (e.button === 2) return; if (HK.__scoutMenu && HK.__scoutMenu.isBlocking && HK.__scoutMenu.isBlocking()) return; const p = ptr(e); if (G.help) { G.help = false; store('ss_help', 'seen'); return; } const b = hitBtn(p); if (b) return press(b.id);
     if (G.touchUI) { const P = padGeom(); if (Math.hypot(p[0] - P.x, p[1] - P.y) < P.r * 1.4) { G.padId = e.pointerId; G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; cv.setPointerCapture(e.pointerId); return; } }
     if (G.S.phase === 'done') return newBall(); if (G.S.hit && G.S.phase === 'hit') { send({ type: 'run', call: 'go' }); return; } if (G.S.bat.swing || (G.drag && G.drag.id !== e.pointerId)) return; /* v24: a second finger never hijacks the shot drag */ G.drag = { id: e.pointerId, start: p, cur: p, hist: [[MI.evTime(e), p[0], p[1]]] }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (e.pointerId === G.padId) { const p = ptr(e), P = padGeom(); G.pad = [Math.max(-1, Math.min(1, (p[0] - P.x) / P.r)), Math.max(-1, Math.min(1, (p[1] - P.y) / P.r))]; return; } if (!G.drag || (G.drag.id !== undefined && G.drag.id !== e.pointerId)) return;
@@ -322,17 +322,17 @@
     if (S.result && S.result.how !== 'NETS') lines.push(S.result.how + (S.result.runs ? ` +${S.result.runs}` : ''));
     G.fb = { lines, col, t: performance.now(), out: S.result && S.result.out };
   }
-  function score(S) { const prac = !!C.nets; G.ball++; if (G.ranked) G.rankedBalls = (G.rankedBalls || 0) + 1; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (window.__ssCard && !(window.__tutorial && window.__tutorial.active())) window.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.onResult(S); if (window.__sixesProg && !G.attract && G.mode !== 'guided') window.__sixesProg.ball(S, G); progress(); announce(S); }
+  function score(S) { const prac = !!C.nets; G.ball++; if (G.ranked) G.rankedBalls = (G.rankedBalls || 0) + 1; G.runs += S.result.runs; if (S.result.out && !prac) G.wkts++; G.log += S.result.out && !prac ? 'W' : S.result.runs === 0 ? '·' : String(S.result.runs); (G.ballLog = G.ballLog || []).push({ runs: S.result.runs | 0, out: !!(S.result.out && !prac) }); if (S.result.strikeRotated) G.onStrike ^= 1; makeFeedback(S); G.ballTrail = []; if (HK.__ssCard && !(HK.__tutorial && HK.__tutorial.active())) HK.__ssCard.fromBall(S, C); /* v26.2: the one per-ball card (the tutorial fills it with its own verdict) */ if (C.nets && G.netsUI) G.netsUI.afterBall(S, C); if (G.mode === 'guided' && HK.__firstMatch) HK.__firstMatch.onResult(S); if (HK.__sixesProg && !G.attract && G.mode !== 'guided') HK.__sixesProg.ball(S, G); progress(); announce(S); }
   // the live region (index.html #ss-sr): one sentence after each ball, for screen readers
   function announce(S) { const el = document.getElementById('ss-sr'); if (!el || G.attract || !S.result) return; const r = S.result, how = String(r.how || '').toLowerCase().replace(/\s*\(.*\)/, '');
     const call = r.out ? 'Out, ' + how + '.' : r.runs === 6 ? 'Six.' : r.runs === 4 ? 'Four.' : r.runs > 0 ? r.runs + (r.runs === 1 ? ' run.' : ' runs.') : (S.bat && S.bat.leave ? 'Left alone.' : 'No run.');
     const left = C.nets ? '' : ` ${Math.max(0, C.ballsPerInnings - G.ball)} balls left.`; el.textContent = `${call} Scout ${G.runs} for ${G.wkts}.${left}`; }
   // the daily record so far: if the batter leaves, the innings counts as it stands
-  G.dailyRecord = res => { const T = G.dailyCur, at = G.attack || [], nm = id => (window.__bowlerPun ? window.__bowlerPun(id, venue) : C.bowlers[id].name), ground = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }[venue] || venue, lab = { kolkata: 'Kolkata', nw8: 'London NW8', mcg: 'Melbourne' }[ground] || venue; // registry ground keys (venue3d) vs the config's ground keys
+  G.dailyRecord = res => { const T = G.dailyCur, at = G.attack || [], nm = id => (HK.__bowlerPun ? HK.__bowlerPun(id, venue) : C.bowlers[id].name), ground = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg' }[venue] || venue, lab = { kolkata: 'Kolkata', nw8: 'London NW8', mcg: 'Melbourne' }[ground] || venue; // registry ground keys (venue3d) vs the config's ground keys
     // one entry per ball from G.ballLog (the display string cannot hold a 10 or the runs of a run-out): runs, 'W', or 'W<n>' for a wicket after n completed runs
     const log = G.ballLog && G.ballLog.length === G.ball ? G.ballLog.map(b => (b.out ? (b.runs ? 'W' + b.runs : 'W') : b.runs)) : String(res.log).split('').map(b => (b === 'W' ? 'W' : b === '\u00B7' ? 0 : +b));
     return { key: T.key, no: T.no, runs: res.runs, wkts: res.wkts, balls: log.length, ground, venueLabel: lab, bowlerName: at.map(nm).join(' and '), bat: C.batId, helper: G.helper, log, ...(res.abandoned ? { abandoned: true } : {}), ...(G.load ? { equip: G.load.equip } : {}) }; };
-  function progress() { if (G.ranked && !G.attract && window.__scoutMenu && window.__scoutMenu.store) window.__scoutMenu.store.progress(G.dailyRecord({ runs: G.runs, wkts: G.wkts, log: G.log })); }
+  function progress() { if (G.ranked && !G.attract && HK.__scoutMenu && HK.__scoutMenu.store) HK.__scoutMenu.store.progress(G.dailyRecord({ runs: G.runs, wkts: G.wkts, log: G.log })); }
 
   // ---------- demo bot ----------
   let plan = null;
@@ -353,7 +353,7 @@
   // pacing (presentation only: the sim's ticks and the ranked replay are unchanged): the sim's run-up is 1.3 s, too short for a bowler's
   // run-in, the fielders' walk-in and their return to their marks, so all of it ran at fast-forward. Each new ball holds the sim at tick 0
   // for this long (sim seconds: slow motion slows it, a menu stops it) while the bowler runs in from a longer mark (bowler.js) and the
-  // field walks in (fielders.js); window.__preRoll { S, dur, left } tells the renderer. ?nopre turns it off
+  // field walks in (fielders.js); HK.__preRoll { S, dur, left } tells the renderer. ?nopre turns it off
   const PRE_ROLL = { pace: 1.4, spin: 0.7 };
   const runOf = b => { const a = C.cast && C.cast[b] && C.cast[b].action; return a && a.run != null ? a.run : null; }; // a bowler's own run-in (config cast[id].action.run, DEPTH.md section 6)
   function frame(t) {
@@ -361,22 +361,22 @@
     G.timeK = bowledSlow(G.S, G.timeK); G.lastRate = C.timeScale * (G.slow ? 0.25 : 1) * G.timeK * (t < (G.hitstopUntil || 0) ? 0.06 : 1); /* sim seconds per wall second (X5) */ const fdt = Math.min(0.1, (t - lastT) / 1000); acc += fdt * G.lastRate; lastT = t; // v19 hitstop: presentation only, sim ticks unchanged
     const S = G.S, dt = 1 / C.hz; let n = 0;
     if (G.viewer) acc = 0;
-    const menuUp = G.paused || (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()), menuBlock = menuUp && !G.attract; // the demo innings plays on behind the title
+    const menuUp = G.paused || (HK.__scoutMenu && HK.__scoutMenu.isBlocking && HK.__scoutMenu.isBlocking()), menuBlock = menuUp && !G.attract; // the demo innings plays on behind the title
     if (menuBlock) acc = 0;
     { const rate = G.lastRate || 0, end = S.tick + Math.min(C.maxStepsPerFrame, Math.floor(acc / dt)), lag = Math.round(0.012 * C.hz); // X5: each queued swing gets its tick
       for (let i = pend.length - 1; i >= 0; i--) { const p = pend[i]; if (p.S !== S || S.phase === 'done') { pend.splice(i, 1); continue; }
         if (p.tick == null) { const ideal = end - Math.round(Math.max(0, t - p.at) / 1000 * rate * C.hz) - lag; p.tick = Math.max(S.tick, Math.min(end, ideal));
           if (p.ev.scheme === 'react') p.ev.back = Math.max(0, S.tick - ideal); } } // React: the flick began before the game could read it; the sim times the swing from then (sim v28, capped)
       if (menuBlock) { while (pend.length) apply(pend.shift().ev); } } // a paused game applies it now (nothing steps)
-    const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (window.__veil) window.__veil(true); } else if (window.__veil) window.__veil(false); // v24: no ball is bowled until the ground is built and warm (no pop-in); the veil goes in the frame the ground is ready (its 100 ms timer in app3d.js left it over the run-up)
+    const holdScene = !menuBlock && window.__sceneReady && !window.__sceneReady() && !url.has('nohold'); if (holdScene) { acc = 0; if (HK.__veil) HK.__veil(true); } else if (HK.__veil) HK.__veil(false); // v24: no ball is bowled until the ground is built and warm (no pop-in); the veil goes in the frame the ground is ready (its 100 ms timer in app3d.js left it over the run-up)
     { const pre = G.preRoll; if (!menuBlock && !holdScene && pre && pre.S === S && pre.left > 0 && S.phase === 'runup') { pre.left = Math.max(0, pre.left - acc); acc = 0; } } // the run-up pre-roll (PRE_ROLL)
     inStep = true; // the demo bot and the footwork tick send inside the loop: they apply at once
     while (!menuBlock && !holdScene && acc >= dt && n < C.maxStepsPerFrame) { acc -= dt; n++; if (S.phase !== 'done') { if (demo || G.attract) demoBot(S); else if (G.reactLock !== S && (!S.bat.swing || (!S.hit && S.tick - S.bat.swing.tick <= Math.round(((C.grammar || {}).openGraceS ?? 0.12) * C.hz)))) hipTick(dt); /* v20: hip-twist grace just after the swing starts */ const hadHit = !!S.hit; while (pend.length && pend[0].tick <= S.tick) apply(pend.shift().ev); Sim.step(S); if (STOP_AT && S.tick === STOP_AT) { C.timeScale = 0; acc = 0; } /* ?stopat=N: freeze on tick N (QA screenshots) */ if (S.phase === 'done') score(S); else if (!hadHit && S.hit && !G.fb) makeFeedback(S); if (!hadHit && S.hit) { S.hitAt = { x: S.ball.x, y: S.ball.y, z: S.ball.z }; S.launchAz = Math.atan2(S.ball.vx, -S.ball.vy) * 180 / Math.PI; /* the shot's direction, for the series goals (never read by the sim) */ contactFeel(S); acc = 0; break; } } }
     inStep = false;
-    if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.tick(S);
+    if (G.mode === 'guided' && HK.__firstMatch) HK.__firstMatch.tick(S);
     if (G.mode === 'guided' && !menuUp && S.phase === 'done') { if (G.guideDoneS !== S) { G.guideDoneS = S; G.guideDoneAt = performance.now(); } else if (performance.now() - G.guideDoneAt > 2200) { G.guideDoneS = null; newBall(); } } // the first match rolls on by itself (the sim tick stops when a ball is done)
     if (G.attract && S.phase === 'done' && (S.tick - (G.attractDone ?? (G.attractDone = S.tick))) > 1.6 * C.hz) { G.attractDone = null; if (innOver()) G.ball = C.ballsPerInnings; newBall(); }
-    if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && window.__scoutMenu) endOfInningsCard();
+    if (!menuUp && !C.nets && G.mode !== 'guided' && S.phase === 'done' && (innOver()) && HK.__scoutMenu) endOfInningsCard();
     if (n >= C.maxStepsPerFrame) acc = 0; else if (!menuBlock && !holdScene) acc += (0.5 * dt - acc) * 0.2; G.perfSteps = n; // steady steps: the remainder eases to the middle of a tick, so frame-clock noise no longer gives 3, 5, 3, 5 ticks a frame at 60 Hz (the ball and runners moved unevenly). Same ticks at the same pace (never more than half a tick from the clock)
     const tc = camWant(), view = tc._keeper ? 'keeper' : tc._settle ? 'settle' : tc._behind ? 'behind' : tc._read ? 'read' : tc._overview ? 'overview' : 'base', reduce = document.documentElement.getAttribute('data-mms-motion') === 'reduce';
     const cut = t => { cam.eye = t.eye.slice(); cam.tgt = t.tgt.slice(); cam.fov = t.fov; cam.v = null; };
@@ -468,7 +468,7 @@
     const S = G.S, gm = guides(); let kick = null;
     if (G.camKick && document.documentElement.getAttribute('data-mms-motion') === 'reduce') G.camKick = null; // Reduce motion: no camera kick (MMStudios.access)
     if (G.camKick) { const a = (performance.now() - G.camKick.t0) / 1000, K = G.camKick, d = Math.exp(-a * (K.edge ? 26 : 14)) * K.amp; if (a > 0.5) G.camKick = null; else { const w = K.edge ? 70 : 34; kick = [Math.sin(a * w) * d, 0, Math.cos(a * w * 1.3) * d * 0.7]; for (let i = 0; i < 3; i++) { cam.eye[i] += kick[i]; cam.tgt[i] += kick[i] * 0.4; } } }
-    if (window.__render3d) window.__render3d(G, cam, C);
+    if (HK.__render3d) HK.__render3d(G, cam, C);
     if (kick) for (let i = 0; i < 3; i++) { cam.eye[i] -= kick[i]; cam.tgt[i] -= kick[i] * 0.4; }
     if (G.viewer) { ctx.clearRect(0, 0, W, H); drawHUD(S); return; }
     if (THREE_MODE) ctx.clearRect(0, 0, W, H); else drawStatic();
@@ -528,7 +528,7 @@
       if (S.phase === 'flight') { const a2 = S.d.kind === 'pace' ? S.d.tell.seamTilt * Math.PI / 180 : S.tick * 0.5 * Math.sign(S.d.tell.wrist || 0); ctx.beginPath(); ctx.moveTo(bp[0] - Math.sin(a2) * r, bp[1] - Math.cos(a2) * r); ctx.lineTo(bp[0] + Math.sin(a2) * r, bp[1] + Math.cos(a2) * r); ctx.stroke(); } } });
     for (const A of actors) { const p = proj(A.x, A.y, 0); A.d = p[2]; } actors.sort((a, b) => b.d - a.d); if (!THREE_MODE) for (const A of actors) if (A.d > 4 || A.always) A.fn(); // skip actors right under the lens (keeper/slip behind camera)
     // contact box at the correct height + timing ring (screen space)
-    const menuUp = G.paused || !!(window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) || !!(window.__tutorial && window.__tutorial.blocking && window.__tutorial.blocking()); // v26.1: the tutorial lesson menu / learn card are modal too // v26: no gameplay HUD behind the title / pause / any menu
+    const menuUp = G.paused || !!(HK.__scoutMenu && HK.__scoutMenu.isBlocking && HK.__scoutMenu.isBlocking()) || !!(HK.__tutorial && HK.__tutorial.blocking && HK.__tutorial.blocking()); // v26.1: the tutorial lesson menu / learn card are modal too // v26: no gameplay HUD behind the title / pause / any menu
     const showZone = !menuUp && !S.hit && P.cross && (gm === 'full' ? S.tick >= S.releaseTick - 0.4 * C.hz : gm === 'zone' ? B.bounced : false);
     if (showZone) { const c0 = proj(P.cross.x, planeY, P.cross.z); if (c0[2] > 0) { const zx = c0[0], zy = c0[1], hs = Math.max(8, 0.16 * pxPerM(c0[2]));
       ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.strokeRect(zx - hs, zy - hs, hs * 2, hs * 2); ctx.setLineDash([2, 3]); const g0 = proj(P.cross.x, planeY, 0); ctx.beginPath(); ctx.moveTo(zx, zy + hs); ctx.lineTo(g0[0], g0[1]); ctx.stroke(); ctx.setLineDash([]);
@@ -548,8 +548,8 @@
           ctx.textBaseline = 'alphabetic'; } }
       const rs = G.reactShow; if (rs && now - rs.t < 900) { const a = 1 - (now - rs.t) / 900; ctx.font = '800 17px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(255,214,90,${a.toFixed(2)})`; ctx.fillText(rs.label, rs.at[0], rs.at[1] - 28); } }
     if (!menuUp && aim && aim.len > 4 && !sw) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; circ(ctx, G.drag.start[0], G.drag.start[1], 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(G.drag.start[0], G.drag.start[1]); ctx.lineTo(G.drag.cur[0], G.drag.cur[1]); ctx.stroke(); }
-    window.__ssHudShown = !menuUp; if (menuUp) { drawHUD(S); return; } // the DOM scorebug hides itself under menus; nothing else is drawn over the menu backdrop
-    drawTell(S); drawCoach(S); drawHUD(S); drawFeedback(); drawHips(S); if (G.mode === 'guided' && window.__firstMatch) window.__firstMatch.draw(ctx, S, performance.now() / 1000, W, H); if (G.debug) drawDebug(S);
+    HK.__ssHudShown = !menuUp; if (menuUp) { drawHUD(S); return; } // the DOM scorebug hides itself under menus; nothing else is drawn over the menu backdrop
+    drawTell(S); drawCoach(S); drawHUD(S); drawFeedback(); drawHips(S); if (G.mode === 'guided' && HK.__firstMatch) HK.__firstMatch.draw(ctx, S, performance.now() / 1000, W, H); if (G.debug) drawDebug(S);
     const rd = runRead(); ctx.textAlign = 'center'; for (const b of buttons()) { const on = (b.id === 'next' && S.phase === 'done') || (b.id === 'assist' && G.assist) || (b.id === 'debug' && G.debug) || (b.id === 'run' && rd && rd.call === 'yes' && G.helper === 'Coach'); // v27.1 the MM Studios pill: orange with Easter Brown text when it is the action, else a dark plate with a cream line
       const r = b.h / 2; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x, b.y, b.w, b.h, r); else ctx.rect(b.x, b.y, b.w, b.h);
       ctx.fillStyle = on ? '#FF5408' : 'rgba(10,8,5,.78)'; ctx.fill(); if (!on) { ctx.strokeStyle = 'rgba(242,235,232,.22)'; ctx.lineWidth = 1; ctx.stroke(); }
@@ -560,9 +560,9 @@
   // v26.1 LAYOUT: commentary / result / coach-tip boxes get a reserved slot that never overlaps a control. Controls = the Footwork pad
   // (with its labels + state chip), the NEXT / RUN / BACK buttons and the drag area round Scout. Each box keeps its CSS anchor when it
   // fits; otherwise it moves to the free vertical slot in its column (then sideways), with max-height + scrolling, so long text wraps and
-  // scrolls instead of growing over the controls. Safe areas are part of the free space. window.__ssControlRects / __ssOverlayRects for QA.
-  function controlRects() { const S = G.S, out = []; if (!S) return out; const M = window.__scoutMenu;
-    if (G.paused || (M && M.isBlocking && M.isBlocking()) || (window.__tutorial && window.__tutorial.blocking && window.__tutorial.blocking())) return out;
+  // scrolls instead of growing over the controls. Safe areas are part of the free space. HK.__ssControlRects / __ssOverlayRects for QA.
+  function controlRects() { const S = G.S, out = []; if (!S) return out; const M = HK.__scoutMenu;
+    if (G.paused || (M && M.isBlocking && M.isBlocking()) || (HK.__tutorial && HK.__tutorial.blocking && HK.__tutorial.blocking())) return out;
     const touch = G.touchUI, P = touch ? padGeom() : { x: 66 + SAFE.l, y: H - 100 - SAFE.b, r: 44 };
     out.push({ id: 'pad', x0: Math.max(0, Math.min(4, P.x - P.r - 44)), y0: P.y - P.r - 46, x1: Math.max(P.x + P.r + 48, 184), y1: Math.min(H, P.y + P.r + 46) }); // QA X7: the labels above and below the pad ('FOOTWORK · locked') are part of it
     for (const b of buttons()) out.push({ id: b.id, x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h });
@@ -570,21 +570,21 @@
     { const sh = S.bat.shift || 0, f = proj(C.batX + sh, C.stumpsY, 0), h = proj(C.batX + sh, C.stumpsY, 1.75);
       if (f[2] > 0 && h[2] > 0) { const cx = (f[0] + h[0]) / 2, hw = Math.max(60, Math.abs(f[1] - h[1]) * 0.45); out.push({ id: 'drag', x0: cx - hw, y0: Math.min(f[1], h[1]) - 20, x1: cx + hw, y1: Math.max(f[1], h[1]) + 24 }); } }
     return out; }
-  window.__ssControlRects = () => controlRects();
+  HK.__ssControlRects = () => controlRects();
   // v26.2 PROTECTED CORRIDOR: the screen rect of the pitch from the batter's crease to the bowler's stumps plus the bowler's run-up, sliced
   // along the pitch (x ±1.5 m, 0 .. ball-flight height) so a perspective view is covered tightly. No overlay may sit on it.
-  function corridorRects() { const S = G.S; if (!S || !window.SixesPlacement) return []; const M = window.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return [];
+  function corridorRects() { const S = G.S; if (!S || !window.SixesPlacement) return []; const M = HK.__scoutMenu; if (G.paused || (M && M.isBlocking && M.isBlocking())) return [];
     return window.SixesPlacement.corridor(proj, C, W, H); } // the corridor's slices live in src/ui/placement.js (one copy, under test)
-  window.__ssCorridorRects = () => corridorRects();
+  HK.__ssCorridorRects = () => corridorRects();
   const protectedRects = () => controlRects().concat(corridorRects());
   // the broadcast HUD (scorebug rows, speed panel) is also off-limits for the small chips (tally / nets options / lesson chip)
   function hudRects() { const out = []; for (const sel of ['#ss-hud .hud-bug', '#ss-hud .hud-line2', '#ss-bc .bc-speed']) for (const e of document.querySelectorAll(sel)) { if (getComputedStyle(e).display === 'none') continue; const q = e.getBoundingClientRect(); if (q.width > 0 && q.height > 0) out.push({ id: 'hud', x0: q.left, y0: q.top, x1: q.right, y1: q.bottom }); } return out; }
-  window.__ssProtectedRects = protectedRects;
+  HK.__ssProtectedRects = protectedRects;
   // v26.2 the ONE per-ball card, bottom-right: lowest free slot of the right-hand column below the corridor, above NEXT / RUN / BACK and the
   // safe area, clear of the pad and drag area. Never in the top band or centre. Drops rows (tip, then icons) rather than grow; fixed width.
   let cardKey = '';
-  function placeCard() { const K = window.__ssCard; if (!K) return; const el = K.el, S = G.S, M = window.__scoutMenu;
-    const blocked = G.paused || (M && M.isBlocking && M.isBlocking()) || (window.__tutorial && window.__tutorial.blocking && window.__tutorial.blocking());
+  function placeCard() { const K = HK.__ssCard; if (!K) return; const el = K.el, S = G.S, M = HK.__scoutMenu;
+    const blocked = G.paused || (M && M.isBlocking && M.isBlocking()) || (HK.__tutorial && HK.__tutorial.blocking && HK.__tutorial.blocking());
     if (S && K.state() !== 'hidden' && (S.phase === 'flight' || S.phase === 'hit')) K.hide(); // released: the ball and bowler own the view
     el.style.visibility = blocked ? 'hidden' : '';
     if (K.state() === 'hidden' || blocked) { cardKey = ''; return; }
@@ -624,7 +624,7 @@
     if (x0 !== b.left && !st.left) { st.left = (x0 / z) + 'px'; st.right = 'auto'; st.width = ((x1 - x0) / z) + 'px'; st.transform = 'none'; }
     const top = bottomAnch ? Math.max(s[0], Math.min(b.bottom, s[1]) - need) : s[0]; st.top = (top / z) + 'px'; st.bottom = 'auto'; st.maxHeight = (Math.max(40, s[1] - top) / z) + 'px'; st.overflowY = 'auto';
     if (cs.transform && cs.transform !== 'none' && !st.transform) { /* keep translateX centring, drop any vertical translate */ const mtx = new DOMMatrix(cs.transform); st.transform = `translateX(${mtx.e}px)`; } }
-  window.__ssOverlayRects = () => [...document.querySelectorAll(FIT_SEL + ', #ss-card.on')].filter(e => getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().height > 0).map(e => { const r = e.getBoundingClientRect(); return { id: e.id ? '#' + e.id : (e.parentNode.id || '') + ' .' + e.className.split(' ').filter(c => c !== 'card').join('.'), x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, scroll: e.scrollHeight > e.clientHeight + 1 }; }).concat(window.__ssFbRect && G.fb && window.__ssFbRect.t === G.fb.t ? [{ id: 'canvas feedback', ...window.__ssFbRect }] : []);
+  HK.__ssOverlayRects = () => [...document.querySelectorAll(FIT_SEL + ', #ss-card.on')].filter(e => getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().height > 0).map(e => { const r = e.getBoundingClientRect(); return { id: e.id ? '#' + e.id : (e.parentNode.id || '') + ' .' + e.className.split(' ').filter(c => c !== 'card').join('.'), x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, scroll: e.scrollHeight > e.clientHeight + 1 }; }).concat(HK.__ssFbRect && G.fb && HK.__ssFbRect.t === G.fb.t ? [{ id: 'canvas feedback', ...HK.__ssFbRect }] : []);
   // v26 RABBIT PAW footwork indicator: two hind-paw prints seen from behind the batter (toes to the off side, front paw toward the bowler).
   // Weight moves the paws (front paw strides up = front foot; back paw sinks = back foot), the shuffle slides both across the crease
   // past the stumps (right = across toward off, left = away to leg) and the hip angle turns them (open = toes toward the bowler).
@@ -638,7 +638,7 @@
       c.restore(); };
     const fy = cy - R * 0.32 - Math.max(0, hx) * R * 0.32 + Math.max(0, -hx) * R * 0.12, by = cy + R * 0.32 + Math.max(0, -hx) * R * 0.2;
     paw(cx + sh - R * 0.04, by, hx < -0.35); paw(cx + sh + R * 0.04, fy, hx > 0.35); c.restore(); }
-  window.__drawPaws = drawPaws;
+  HK.__drawPaws = drawPaws;
   function footState(hx, hz, open) { const T = (C.footwork || {}).openT ?? 0.3, F = (C.footwork || {}).farT ?? 0.8, w = hx > 0.35 ? 'FRONT' : hx < -0.35 ? 'BACK' : 'BALANCED';
     const h = open <= -T ? (hz <= -F ? 'WELL AWAY · OPEN' : 'OPEN') : open >= T ? (hz >= F ? 'RIGHT ACROSS · CLOSED' : 'CLOSED') : 'SQUARE'; return { w, h }; }
   function drawHips(S) { // v26: rabbit-paw footwork indicator (desktop) / Footwork pad with the paws in it (touch)
@@ -656,8 +656,8 @@
     const t = `${fs.w === 'BALANCED' ? 'BALANCED' : fs.w + ' FOOT'} · ${fs.h}`, tw = ctx.measureText(t).width + 14, cx = Math.max(tw / 2 + 4, P.x), y = P.y - P.r - 30;
     ctx.fillStyle = fs.w !== 'BALANCED' || fs.h !== 'SQUARE' ? 'rgba(255,138,30,.92)' : 'rgba(0,0,0,.5)'; ctx.fillRect(cx - tw / 2, y, tw, 16); ctx.fillStyle = fs.w !== 'BALANCED' || fs.h !== 'SQUARE' ? '#0A0805' : '#fff'; ctx.font = 'bold 10px system-ui'; ctx.fillText(t, cx, y + 12); }
   // the coach (Smash's helper table): Coach reads each ball from the release and says the shot; Hints only names the ball; Light and Off say nothing
-  function drawCoach(S) { if ((G.mode === 'guided' && window.__firstMatch) && !window.__firstMatch.coach()) return; const lvl = G.tier === 'beginner' ? 2 : G.tier === 'intermediate' ? 1 : 0, U = window.SixesCoach;
-    if (!lvl || !U || !U.readBall || G.attract || (window.__tutorial && window.__tutorial.active()) || S.hit || S.tick < S.releaseTick || S.phase === 'done') return;
+  function drawCoach(S) { if ((G.mode === 'guided' && HK.__firstMatch) && !HK.__firstMatch.coach()) return; const lvl = G.tier === 'beginner' ? 2 : G.tier === 'intermediate' ? 1 : 0, U = window.SixesCoach;
+    if (!lvl || !U || !U.readBall || G.attract || (HK.__tutorial && HK.__tutorial.active()) || S.hit || S.tick < S.releaseTick || S.phase === 'done') return;
     if (S.coachRead === undefined) { const P = predFor(1); S.coachRead = P && P.cross ? U.readBall(C, S, P.cross.x, G.touchUI) : null; } const R0 = S.coachRead; if (!R0) return;
     // the ball's name and the shot: never cut (Nelson 2026-10-23); each line wraps inside the screen, and Larger text makes it bigger
     const y = Math.max(64, SAFE.t + 64), big = document.documentElement.getAttribute('data-mms-text') === 'large' ? 1.2 : 1, f1 = `bold ${Math.round(15 * big)}px Inter, system-ui`, f2 = `${Math.round(13 * big)}px Inter, system-ui`;
@@ -667,20 +667,20 @@
     const hBox = 8 + L1.length * h1 + L2.length * h2 + (L2.length ? 2 : 0); ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(10,8,5,.78)'; ctx.fillRect(W / 2 - w / 2, y, w, hBox); ctx.fillStyle = '#FF5408'; ctx.fillRect(W / 2 - w / 2, y, 3, hBox);
     ctx.fillStyle = '#F2EBE8'; ctx.font = f1; L1.forEach((l, i) => ctx.fillText(l, W / 2, y + 4 + (i + 0.75) * h1));
-    ctx.font = f2; ctx.fillStyle = '#d6cfca'; L2.forEach((l, i) => ctx.fillText(l, W / 2, y + 6 + L1.length * h1 + (i + 0.75) * h2)); window.__coachBox = { w, h: hBox, lines: L1.length + L2.length, fits: w <= W - SAFE.l - SAFE.r }; }
+    ctx.font = f2; ctx.fillStyle = '#d6cfca'; L2.forEach((l, i) => ctx.fillText(l, W / 2, y + 6 + L1.length * h1 + (i + 0.75) * h2)); HK.__coachBox = { w, h: hBox, lines: L1.length + L2.length, fits: w <= W - SAFE.l - SAFE.r }; }
   function drawTell(S) { const d = S.d; if (!(S.tick > S.releaseTick - d.tellS * C.hz && S.tick < S.releaseTick + 0.2 * C.hz)) return;
     const x = W - 56, y = W < 600 && H > W ? 300 : 140, r = 42; /* v24: below the nets chip / speed panel on portrait phones */ circ(ctx, x, y, r); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('RELEASE CAM', x, y - r - 5); ctx.fillStyle = '#e8c39e'; ctx.fillRect(x - 10, y + 6, 20, 24); circ(ctx, x, y, 15); ctx.fillStyle = '#c22'; ctx.fill();
     const al = d.subtle ? 0.55 : 1; ctx.strokeStyle = `rgba(255,255,255,${al})`; ctx.lineWidth = d.subtle ? 1.5 : 3;
     if (d.kind === 'pace') { const a = d.tell.seamTilt * Math.PI / 180; ctx.beginPath(); ctx.moveTo(x - Math.sin(a) * 15, y - Math.cos(a) * 15); ctx.lineTo(x + Math.sin(a) * 15, y + Math.cos(a) * 15); ctx.stroke(); if (d.tell.armHigh && !d.subtle) { ctx.fillStyle = '#ffd34d'; ctx.fillText('arm high', x, y + r - 3); } }
     else { const w = d.tell.wrist; if (w === 0) { ctx.beginPath(); ctx.moveTo(x, y - 15); ctx.lineTo(x, y + 15); ctx.stroke(); } else { const dir = w === -1 || w === 2 ? -1 : 1; ctx.beginPath(); ctx.arc(x, y, 21, dir > 0 ? -2.6 : -0.5, dir > 0 ? 0.3 : 2.6, dir < 0); ctx.stroke(); if (w === 2) { ctx.fillStyle = `rgba(255,255,255,${al})`; ctx.fillRect(x - 3, y - 3, 6, 6); } } }
-    ctx.fillStyle = '#ccc'; ctx.font = '10px system-ui'; ctx.fillText(window.__bowlerPun ? window.__bowlerPun(d.bowler, venue) : C.bowlers[d.bowler].name, x, y + r + 12); }
-  function drawHUD(S) { if (!(window.__scoutHUD && window.__scoutHUD.update(G, S, C, venue))) { /* broadcast DOM scorebug (src/ui/hud.js); canvas bar is the fallback */ ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, 52); ctx.fillStyle = '#fff'; ctx.font = 'bold 17px system-ui';
-    const _F = window.__getFormat && window.__getFormat(venue); ctx.fillText(`Scout Sixes  ${_F && _F.scoreStyle === 'wickets-first' ? G.wkts + '/' + G.runs : G.runs + '/' + G.wkts}  (${G.ball}/${C.ballsPerInnings})`, 10, 21); ctx.font = '12px system-ui'; ctx.fillText(`${window.__bowlerPun ? window.__bowlerPun(S.d.bowler, venue) + ' (' + C.bowlers[S.d.bowler].name + ')' : C.bowlers[S.d.bowler].name} · ${C0.venues[venue].label.split(' (')[0]}${_F ? ' · ' + _F.fmtLabel : ''} · weight ${(S.bat.hx >= 0 ? '+' : '') + S.bat.hx.toFixed(2)} · line ${S.bat.shift.toFixed(2)}m · ${G.scheme === 'flick' ? 'Flick' : 'Classic'} · ⚔${G.onStrike + 1} · ${G.log}`, 10, 40); }
+    ctx.fillStyle = '#ccc'; ctx.font = '10px system-ui'; ctx.fillText(HK.__bowlerPun ? HK.__bowlerPun(d.bowler, venue) : C.bowlers[d.bowler].name, x, y + r + 12); }
+  function drawHUD(S) { if (!(HK.__scoutHUD && HK.__scoutHUD.update(G, S, C, venue))) { /* broadcast DOM scorebug (src/ui/hud.js); canvas bar is the fallback */ ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, 52); ctx.fillStyle = '#fff'; ctx.font = 'bold 17px system-ui';
+    const _F = HK.__getFormat && HK.__getFormat(venue); ctx.fillText(`Scout Sixes  ${_F && _F.scoreStyle === 'wickets-first' ? G.wkts + '/' + G.runs : G.runs + '/' + G.wkts}  (${G.ball}/${C.ballsPerInnings})`, 10, 21); ctx.font = '12px system-ui'; ctx.fillText(`${HK.__bowlerPun ? HK.__bowlerPun(S.d.bowler, venue) + ' (' + C.bowlers[S.d.bowler].name + ')' : C.bowlers[S.d.bowler].name} · ${C0.venues[venue].label.split(' (')[0]}${_F ? ' · ' + _F.fmtLabel : ''} · weight ${(S.bat.hx >= 0 ? '+' : '') + S.bat.hx.toFixed(2)} · line ${S.bat.shift.toFixed(2)}m · ${G.scheme === 'flick' ? 'Flick' : 'Classic'} · ⚔${G.onStrike + 1} · ${G.log}`, 10, 40); }
     if (S.hit && S.phase === 'hit' && S.run && !C.nets && !G.touchUI) { /* touch: the RUN / BACK buttons carry it */ const R = S.run; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(W / 2 - 120, H - 78, 240, 36); ctx.fillStyle = '#ffd34d'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
       const rd = runRead(); ctx.fillText(R.going ? `RUNNING ${R.completed + 1}  ·  R again  ·  B no` : 'R  RUN  ·  B  NO', W / 2 - (rd ? 30 : 0), H - 54);
       if (rd) { ctx.fillStyle = READ_COL[rd.call]; ctx.fillText(READ_WORD[rd.call], W / 2 + 90, H - 54); } } } // the partner's call
-  function drawFeedback() { const f = G.fb; if (!f || window.__ssCard) return; /* v26.2: the bottom-right card carries all per-ball feedback */ if (window.__tutorial && window.__tutorial.active()) return; /* v23: the tutorial card replaces it */ if (window.__netsGhostOn) return; /* share: the nets result card replaces it (no faded duplicate behind) */ const age = (performance.now() - f.t) / 1000; const done = G.S.phase === 'done'; if (age > C.feedbackS && !done) return;
+  function drawFeedback() { const f = G.fb; if (!f || HK.__ssCard) return; /* v26.2: the bottom-right card carries all per-ball feedback */ if (HK.__tutorial && HK.__tutorial.active()) return; /* v23: the tutorial card replaces it */ if (HK.__netsGhostOn) return; /* share: the nets result card replaces it (no faded duplicate behind) */ const age = (performance.now() - f.t) / 1000; const done = G.S.phase === 'done'; if (age > C.feedbackS && !done) return;
     // v26.1: the commentary box wraps to its width and lives in a free slot clear of the pad / NEXT / RUN / drag area; lines that don't fit are dropped (last line = result kept)
     const a = done ? 1 : Math.min(1, (C.feedbackS - age) * 3); ctx.globalAlpha = a; ctx.textAlign = 'center'; const y0 = W < 600 && H > W ? 250 : 150;
     const bw = Math.min(W - 16 - SAFE.l - SAFE.r, 400), bx = Math.max(SAFE.l + 8, W / 2 - bw / 2), wrap = (t, font, max) => { ctx.font = font; const out = []; let line = ''; for (const w of String(t).split(' ')) { const tr = line ? line + ' ' + w : w; if (ctx.measureText(tr).width > max && line) { out.push(line); line = w; } else line = tr; } if (line) out.push(line); return out; };
@@ -689,7 +689,7 @@
     if (done) wrap(innOver() ? `Innings over ${G.runs}/${G.wkts}: tap for new innings` : (G.touchUI ? 'tap for next ball' : 'click / Space for next ball'), '12px system-ui', bw - 16).forEach(t => rows.push({ t, font: '12px system-ui', h: 18, col: '#ddd', last: true }));
     const needH = 14 + rows.reduce((s, r) => s + r.h, 0), slot = pickSlot(freeSlots(controlRects(), bx, bx + bw, fitTopMin || SAFE.t + 6), y0 - 34, needH) || [y0 - 34, H - SAFE.b];
     let avail = slot[1] - slot[0] - 14 - rows.filter(r => r.last).reduce((s, r) => s + r.h, 0); const keep = []; for (const r of rows) { if (r.last) { keep.push(r); continue; } if (avail - r.h < 0) continue; keep.push(r); avail -= r.h; } // the result line(s) always stay
-    const top = slot[0], hh = 14 + keep.reduce((s, r) => s + r.h, 0); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(bx, top, bw, hh); window.__ssFbRect = { t: f.t, x0: bx, y0: top, x1: bx + bw, y1: top + hh };
+    const top = slot[0], hh = 14 + keep.reduce((s, r) => s + r.h, 0); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(bx, top, bw, hh); HK.__ssFbRect = { t: f.t, x0: bx, y0: top, x1: bx + bw, y1: top + hh };
     let y = top + 6; for (const r of keep) { ctx.font = r.font; ctx.fillStyle = r.col; y += r.h; ctx.fillText(r.t, bx + bw / 2, y - (r.h > 24 ? 4 : 5)); }
     ctx.globalAlpha = 1; }
   function drawHelp() { const T = G.touchUI, lines = T ? ['HOW TO BAT: Footwork + Shot', '', '1. FOOTWORK pad (bottom left), while the ball comes down:', '   UP = Front foot (step in), DOWN = Back foot (rock back).', '   RIGHT = shuffle across: hips closed, leg-side shots.', '   LEFT = back away: hips open, off-side shots.', '   Slide further to go further. The paws show your feet.', '2. SHOT: drag anywhere with one finger. Direction = where', '   it goes, length = power, let go = timing,', '   flick up at the end = lofted. Tiny drag = block.', '3. Front + open + off = cover drive. Back + open = cut.', '   Back + closed + square leg = pull. Front + closed = flick.', '   Right across + fine = glance. Well away + loft = slog.', 'LEAVE: two-finger tap.', 'RUN: tap RUN, tap BACK to send your partner back.', '', '(tap to close)'] : ['HOW TO BAT: Footwork + Shot', '', '1. FOOTWORK, while the ball comes down:', '   W = Front foot (step in), S = Back foot (rock back).', '   D = shuffle across: hips closed, leg-side shots.', '   A = back away: hips open, off-side shots.', '   Tap = one step, hold = further. The paws show your feet.', '2. SHOT: drag with the mouse. Direction = where it goes,', '   length = power, let go = timing, flick up at the end', '   (or hold Shift) = lofted. Tiny drag = block.', '3. Front + open + off = cover drive. Back + open = cut.', '   Back + closed + square leg = pull. Front + closed = flick.', '   Right across + fine = glance. Well away + loft = slog.', 'LEAVE: right-click or Space.', 'RUN: R or click, B sends your partner back.', 'Keys: W/S weight · A/D shuffle · R run · B back · C camera · H help', '', '(click to close)'];
@@ -713,7 +713,7 @@
     if (payload.tier && C.tiers[payload.tier]) G.tier = payload.tier; // the helper's tier: input help, guides and assists
     if (payload.venue && C0.venues[payload.venue]) {
       venue = payload.venue; if (payload.mode !== 'guided') store('ss_venue', venue); /* the first match keeps the player's ground */ const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = '';
-      if (window.__rebuildStadium) window.__rebuildStadium(C, venue);
+      if (HK.__rebuildStadium) HK.__rebuildStadium(C, venue);
     }
     if (payload.bat && C0.bats[payload.bat]) { C0.batId = payload.bat; C.batId = payload.bat; store('ss_bat', payload.bat); }
     if (payload.scheme) { G.scheme = payload.scheme; store('ss_scheme', G.scheme); }
@@ -721,10 +721,10 @@
     if (audio && (payload.volMaster != null || payload.volSfx != null || payload.volCrowd != null || payload.volCalls != null)) {
       audio.setVolumes({ master: payload.volMaster, sfx: payload.volSfx, crowd: payload.volCrowd, calls: payload.volCalls });
     }
-    if (payload.quality) { G.quality = payload.quality; if (window.__setStadiumQuality) window.__setStadiumQuality(payload.quality); }
+    if (payload.quality) { G.quality = payload.quality; if (HK.__setStadiumQuality) HK.__setStadiumQuality(payload.quality); }
     if (payload.camera) { const i = PRESETS.findIndex(p => p.id === payload.camera); if (i >= 0) { G.camIdx = i; store('ss_cam', PRESETS[i].id); } }
     G.mode = payload.mode || 'innings'; G.target = payload.target || (G.mode === 'superover' ? 13 + Math.floor(Math.random() * 8) : 0); G.limits = payload.balls ? { balls: payload.balls, wkts: payload.wkts } : null;
-    if (window.__sixesProg && G.mode !== 'guided') window.__sixesProg.begin({ venue: payload.venue || venue, stop: payload.stop || null, mode: G.mode }); /* the progression tracker (src/progress.js): facts after each ball, checks at the end */ G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
+    if (HK.__sixesProg && G.mode !== 'guided') HK.__sixesProg.begin({ venue: payload.venue || venue, stop: payload.stop || null, mode: G.mode }); /* the progression tracker (src/progress.js): facts after each ball, checks at the end */ G.attack = payload.attack || null; G.helper = payload.helper || 'Hints'; G.dailyCur = payload.daily || null; G.ranked = !!(G.dailyCur && !G.dailyCur.practice);
     G.rankedDone = false; G.rankedBalls = 0; G.assistLevel = C.assist.tier[G.tier] ?? null; G.seedBase = G.dailyCur ? 0 : (Math.random() * 2147483647) | 0; G.inputs = []; G.inProgress = true; G.attract = false;
     if (G.ranked) { G.slow = false; G.assist = false; G.debug = false; demo = false; } // a ranked daily: no slow motion, no demo bot, no debug panel
     // the bat's upgrades (core/mm-studios-rewards.js, REWARDS.md): in practice, the series and events always; in a ranked daily once the server keeps the
@@ -739,7 +739,7 @@
   function applyMenuSettings(s) {
     if (!s) return;
     if (s.scheme) { G.scheme = s.scheme; store('ss_scheme', G.scheme); }
-    if (s.quality) { G.quality = s.quality; if (window.__setStadiumQuality) window.__setStadiumQuality(s.quality); if (window.__rebuildStadium) window.__rebuildStadium(C, venue); }
+    if (s.quality) { G.quality = s.quality; if (HK.__setStadiumQuality) HK.__setStadiumQuality(s.quality); if (HK.__rebuildStadium) HK.__rebuildStadium(C, venue); }
     if (s.camera) { const i = PRESETS.findIndex(p => p.id === s.camera); if (i >= 0) { G.camIdx = i; store('ss_cam', PRESETS[i].id); bgKey = ''; } }
     store('ss_sens', String(s.sensitivity || 1)); store('ss_sound', s.sound ? '1' : '0');
     if (audio) {
@@ -756,7 +756,7 @@
     if (G._inningsShown) return; G._inningsShown = true; G.inProgress = false;
     const balls = G.log.length;
     if (TM) TM.playEnd(G.target > 0 ? (G.runs >= G.target ? 'won' : 'lost') : 'done', { runs: G.runs, wkts: G.wkts, balls });
-    if (window.__scoutMenu) window.__scoutMenu.showResult({ runs: G.runs, wkts: G.wkts, balls, log: G.log, practice: false });
+    if (HK.__scoutMenu) HK.__scoutMenu.showResult({ runs: G.runs, wkts: G.wkts, balls, log: G.log, practice: false });
     G.paused = true;
   }
   // play events, error reports and feedback (core/TELEMETRY.md); nothing goes to analytics without a PostHog key, and nothing reaches the sim
@@ -767,35 +767,35 @@
   function bootMenu() {
     if (window.createNetsUI && !G.netsUI) { G.netsUI = window.createNetsUI({ getC: () => C, getG: () => G }); G.netsUI.show(!!C.nets); }
     if (!window.createScoutMenu) { G.menuReady = true; return; }
-    window.__scoutMenu = window.createScoutMenu({
+    HK.__scoutMenu = window.createScoutMenu({
       getC: () => C, getG: () => G, store,
       onStart: (payload) => { applyMenuStart(payload); },
       onResume: () => { G.paused = false; },
       onSettings: (s) => applyMenuSettings(s),
-      onVenuePreview: (vid) => { if (C0.venues[vid]) { venue = vid; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; if (window.__rebuildStadium) window.__rebuildStadium(C, venue); } }
+      onVenuePreview: (vid) => { if (C0.venues[vid]) { venue = vid; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); if (ts === 0) C.timeScale = 0; G.venue = venue; if (HK.__rebuildStadium) HK.__rebuildStadium(C, venue); } }
     });
     G.menuReady = true;
     if (TM && window.MMStudios) TM.init({ game: 'sixes', conn: window.MMStudios.connect({ base: window.SIXES_API === undefined ? false : window.SIXES_API }), version: 'sixes-' + (window.SS_VERSION || 'dev'),
-      store: window.__scoutMenu && window.__scoutMenu.store, screen: () => (window.__scoutMenu && window.__scoutMenu.state.screen) || '',
+      store: HK.__scoutMenu && HK.__scoutMenu.store, screen: () => (HK.__scoutMenu && HK.__scoutMenu.state.screen) || '',
       settings: { ss_scheme: ['swing', 'react'], ss_sens: ['sensitivity', '1'], ss_cam: ['camera', 'behind'], ss_quality: ['detail'], ss_helper: ['helper', 'Hints'], ss_tier: ['bowling', 'beginner'] } });
-    if (window.__scoutMenu && window.__scoutMenu.isBlocking && window.__scoutMenu.isBlocking()) G.paused = true;
+    if (HK.__scoutMenu && HK.__scoutMenu.isBlocking && HK.__scoutMenu.isBlocking()) G.paused = true;
   }
   // share build: pause + silence when the tab is hidden; tester feedback info (clipboard only, never posted)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { G.keys = {}; G.drag = null; if (audio && audio.suspendAll) audio.suspendAll();
-      const M = window.__scoutMenu; if (M && M.state && M.state.screen === 'play' && M.pause) { M.pause(); G.paused = true; } }
+      const M = HK.__scoutMenu; if (M && M.state && M.state.screen === 'play' && M.pause) { M.pause(); G.paused = true; } }
     else { if (audio && audio.resumeAll) audio.resumeAll(); lastT = performance.now(); }
   });
-  window.__ssFeedbackInfo = () => { const S = G.S || {}, d = S.d || {}, D = S.debug || {}, M = window.__scoutMenu, ms = (M && M.state) || {};
+  HK.__ssFeedbackInfo = () => { const S = G.S || {}, d = S.d || {}, D = S.debug || {}, M = HK.__scoutMenu, ms = (M && M.state) || {};
     return ['Scout Sixes feedback', 'build: ' + (window.SS_VERSION || 'dev'), 'seed: ' + G.seedNow + ' ball: ' + G.ball + ' (bowler ' + (G.bwNow ?? '-') + ')',
       'mode: ' + (ms.mode || '-') + ' venue: ' + venue + ' tier: ' + G.tier + ' scheme: ' + (G.scheme || '-') + ' quality: ' + (G.quality || '-'),
       'score: ' + G.runs + '/' + G.wkts, 'last ball: ' + [d.bowler, d.variation, D.shot, D.contact, D.timingErrMs != null ? D.timingErrMs + 'ms' : ''].filter(Boolean).join(' · '),
       'screen: ' + innerWidth + 'x' + innerHeight + ' @' + (devicePixelRatio || 1), 'device: ' + navigator.userAgent, 'What happened: '].join('\n'); };
   // the demo innings behind the title (as Smash's demo rally): today's ground and attack, the demo bot batting, nothing saved.
   // It runs only when no innings of the player's is open; menu.js turns it on for the menus and off for play and pause.
-  function setVenue(v) { if (!C0.venues[v] || v === venue) return; venue = v; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); applyFormat(); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = ''; if (window.__rebuildStadium) window.__rebuildStadium(C, venue); }
-  window.__sixesAttract = on => { if (!window.__scoutMenu) { setTimeout(() => window.__sixesAttract(on), 0); return; } const want = !!on && !G.inProgress && !url.has('noattract'); if (want === !!G.attract) return; G.attract = want; if (!want) return;
-    const T = window.__scoutMenu && window.__scoutMenu.today ? window.__scoutMenu.today() : null; if (T) setVenue(T.venue);
+  function setVenue(v) { if (!C0.venues[v] || v === venue) return; venue = v; const ts = C.timeScale; C = Sim.applyVenue(C0, venue); applyFormat(); if (ts === 0) C.timeScale = 0; G.venue = venue; bgKey = ''; if (HK.__rebuildStadium) HK.__rebuildStadium(C, venue); }
+  HK.__sixesAttract = on => { if (!HK.__scoutMenu) { setTimeout(() => HK.__sixesAttract(on), 0); return; } const want = !!on && !G.inProgress && !url.has('noattract'); if (want === !!G.attract) return; G.attract = want; if (!want) return;
+    const T = HK.__scoutMenu && HK.__scoutMenu.today ? HK.__scoutMenu.today() : null; if (T) setVenue(T.venue);
     G.attack = T ? T.attack : null; G.dailyCur = null; G.ranked = false; G.assistLevel = null; G.mode = 'attract'; G.ball = C.ballsPerInnings; newBall(); snapCam(); };
   // v27.3 the first match's view of the game (src/ui/firstmatch.js): restart a step on its ground, read the screen helpers
   // the first match's step card: a spot clear of the corridor (the bowler and the pitch), the HUD and the controls, or null (placement.js)
@@ -806,15 +806,15 @@
     const hid = el.hidden, vis = el.style.visibility, w0 = el.style.width; el.hidden = false; el.style.visibility = 'hidden';
     const spot = P.cardSpot({ W, H, safe: SAFE, prot, measure: w => { el.style.width = w + 'px'; return el.offsetHeight; } });
     el.hidden = hid; el.style.visibility = vis; el.style.width = w0; spotCache.set(key, spot); return spot; }
-  window.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, dragToWorld /* the batting lab (tools/batting) flicks for the camera on show */, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66, cardSpot,
+  HK.__sixesEnv = { G, C: () => C, touch: () => G.touchUI, proj, dragToWorld /* the batting lab (tools/batting) flicks for the camera on show */, padGeom, runRect: () => runBtns()[0] || null, cardTop: () => SAFE.t + 66, cardSpot,
     restart(step) { setVenue(step.ground); G.mode = 'guided'; G.attack = ['machine']; G.tier = 'beginner'; G.helper = 'Coach'; G.assistLevel = C.assist.tier.beginner;
       G.dailyCur = null; G.ranked = false; G.inProgress = true; G.attract = false; G.inputs = []; G.runs = 0; G.wkts = 0; G.log = ''; G.ballLog = []; G._inningsShown = false;
       G.ball = C.nets ? 0 : C.ballsPerInnings; if (G.netsUI) G.netsUI.show(false); newBall(); snapCam(); } };
-  window.__sixesQuit = () => { if (TM) TM.playQuit('menu'); G.inProgress = false; if (window.__firstMatch) window.__firstMatch.stop(); };
+  HK.__sixesQuit = () => { if (TM) TM.playQuit('menu'); G.inProgress = false; if (HK.__firstMatch) HK.__firstMatch.stop(); };
   setTimeout(bootMenu, 0);
 
 
   G.scheme = url0.get('scheme') || (function () { try { return localStorage.getItem('ss_scheme'); } catch (e) { return null; } })() || 'react'; if (G.scheme === 'classic') G.scheme = 'react'; // Classic is gone: React took its place (2026-10-25)
-  window.__flickSteer = flickSteer;
-  G.venue = venue; window.__G = G; window.__newBall = () => { if (G.S && G.S.phase === 'done') newBall(); }; window.__CAM = cam; window.__PRESETS = PRESETS; window.__getC = () => C; requestAnimationFrame(frame);
+  HK.__flickSteer = flickSteer;
+  G.venue = venue; HK.__G = G; HK.__newBall = () => { if (G.S && G.S.phase === 'done') newBall(); }; HK.__CAM = cam; HK.__PRESETS = PRESETS; HK.__getC = () => C; requestAnimationFrame(frame);
 })();

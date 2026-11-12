@@ -1,6 +1,7 @@
 // Scout Sixes practice nets (v20). One netted lane on a club ground: artificial green-top strip, side + roof nets on
 // galvanised poles, neighbouring lanes, pavilion, trees, sightscreen. Daylight. Visual only — the sim's net box is config.venues.nets.nets.
 // Budget: ~90 meshes, 3 shared canvas textures, CC0 grass/brick/wood/roof from assets/textures.
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 export async function buildNets(THREE, world, scene, renderer, C, Q, loadTex, canvasTex) {
   const N = C.venues.nets.nets, SY = C.stumpsY;
   const Y = y => -y; // sim y -> three y
@@ -66,12 +67,12 @@ export async function buildNets(THREE, world, scene, renderer, C, Q, loadTex, ca
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, h * 0.45, 6), trunkMat); tr.rotation.x = Math.PI / 2; tr.position.z = h * 0.22; g.add(tr);
       const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(h * 0.38, 0), rnd() > 0.5 ? leafMat : leaf2); cr.position.z = h * 0.62; cr.scale.z = 1.15; g.add(cr);
       g.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); world.add(g); } }
-  // ---- bowling machine (toggle via window.__netsMachine / setMachine) ----
+  // ---- bowling machine (toggle via HK.__netsMachine / setMachine) ----
   const machine = buildMachine(THREE); machine.position.set(0.6, Y(C.releaseY - 0.35), 0); world.add(machine);
-  const setMachine = on => { machine.visible = !!on; }; setMachine(window.__netsMachine !== false); window.__netsSetMachine = setMachine;
+  const setMachine = on => { machine.visible = !!on; }; setMachine(HK.__netsMachine !== false); HK.__netsSetMachine = setMachine;
   // v21 camera fade: per-frame distance from camera to each net rectangle (local space, cached inverse matrices; ~12 meshes)
   const inv = new Map(), v = new THREE.Vector3();
-  window.__netsFade = cam => { for (const m of fadeNets) { if (!inv.has(m)) { m.updateWorldMatrix(true, false); inv.set(m, m.matrixWorld.clone().invert()); }
+  HK.__netsFade = cam => { for (const m of fadeNets) { if (!inv.has(m)) { m.updateWorldMatrix(true, false); inv.set(m, m.matrixWorld.clone().invert()); }
     v.copy(cam.position).applyMatrix4(inv.get(m)); const [hw, hh] = m.userData.netWH, dx = Math.max(0, Math.abs(v.x) - hw), dy = Math.max(0, Math.abs(v.y) - hh), d = Math.hypot(dx, dy, v.z);
     let a = Math.min(1, Math.max(0, (d - 0.35) / 0.65));
     // camera outside the net box looking in (square-leg, high, top-down presets): that net is between camera and batter -> ghost it
@@ -79,7 +80,7 @@ export async function buildNets(THREE, world, scene, renderer, C, Q, loadTex, ca
     if (Math.sign(v.z) !== Math.sign(m.userData.cLoc.z) && Math.abs(v.z) > 0.05) a = Math.min(a, 0.1);
     m.material.opacity = m.userData.baseOp * a; m.visible = a > 0.02; }
   const cl = world.worldToLocal(v.copy(cam.position)); for (const [p, x, y, z0, z1] of nearPoles) { const dz = Math.max(0, z0 - cl.z, cl.z - z1); p.visible = Math.hypot(cl.x - x, cl.y - y, dz) > 0.8; } };
-  window.__stadiumMeta = { venue: 'nets', city: 'Nets', format: 'Practice', crowdN: 0, quality: Q.name || '' };
+  HK.__stadiumMeta = { venue: 'nets', city: 'Nets', format: 'Practice', crowdN: 0, quality: Q.name || '' };
   return { quality: Q.name, venue: 'nets', lights: { sun, hemi }, crowdN: 0, city: 'Nets', machine };
 }
 // tripod-mounted two-wheel machine; mouth at ~2.0 m (machine release height)

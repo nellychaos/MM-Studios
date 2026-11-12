@@ -1,6 +1,7 @@
 // White-rabbit fielders: Scout's rig + toon style (shared geometry & materials), FK pose library, locomotion cycles, dives,
 // slides, pick-up-and-throw, catches, celebrations, spring ears. Purely visual: positions come from the sim (chasers) or
 // from read-only visual targets (walk-in, backing up); outcomes come from a deterministic look-ahead of the sim (fieldplan.js).
+import { HK } from './hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import * as THREE from 'three';
 import { buildScoutMesh, useScoutMesh, sculptFurMats } from './scout_mesh.js'; // single-mesh rabbit (face C) for the whole cast; ?scoutmesh=0 = old
 import { buildScout, outlineMaterial, toonGradient, furMats, charToon, toonOutline, TOK } from './scout.js';
@@ -392,11 +393,11 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     setRabbitLook(f.rig, fielderLook(i)); // each fielder's own fur tone and build (src/looks.js; no draw call)
     if (rigTouch()) return; /* phones: the bowler's item only (the 40-call guideline) */ if (f.keeper) castItemOn(f.rig, CF.keeper, THREE); else if (CF.fielders && CF.fielders.length) castItemOn(f.rig, CF.fielders[i % CF.fielders.length], THREE); }); }
   let curS = null, plan = null, job = null, pre = null, post = 0, lastTick = -1, stepM = 4, vis = null, wall = 0; // stepM: the sim ticks the last frame stepped
-  const PLAN_STEPS = 600; // the look ahead's sim steps a frame (2026-10-31: in one go it was a 60-140 ms task on a phone, 600 is about 12 ms there); main.js's run read waits while it runs (window.__planBusy). From the swing to the hit it steps PRE_STEPS a frame (fieldplan.js planAdopt)
+  const PLAN_STEPS = 600; // the look ahead's sim steps a frame (2026-10-31: in one go it was a 60-140 ms task on a phone, 600 is about 12 ms there); main.js's run read waits while it runs (HK.__planBusy). From the swing to the hit it steps PRE_STEPS a frame (fieldplan.js planAdopt)
   const PRE_STEPS = 250;
   const plans = new WeakMap(); let events = [], emitted = 0, lastNow = -1;
   // Audio/behaviour hooks: deterministic schedule in sim seconds (from S.tick / plan.finishTick), emitted once when the visual clock passes them.
-  // Listen with window.addEventListener('scout-fielder', e => e.detail) or read window.__FIELD_EVENTS. detail = { type, t, fielder, name, x, y }.
+  // Listen with window.addEventListener('scout-fielder', e => e.detail) or read HK.__FIELD_EVENTS. detail = { type, t, fielder, name, x, y }.
   function schedule(S, C) { const hz = C.hz, rel = S.releaseTick / hz, ev = [];
     S.fielders.forEach((F, i) => { if (i > 0 && !F.close) ev.push({ type: 'walkIn', t: rel * 0.12, fielder: i }); /* v25: close catchers stay crouched */ ev.push({ type: 'set', t: rel * 0.9, fielder: i }); });
     if (plan) { const fin = (plan.live ? plan.gatherTick : plan.finishTick) / hz, hit = plan.hitTick / hz; /* v32 the live ball: the gatherer's cues from his gather */ ev.push({ type: 'ballHit', t: hit, fielder: -1 });
@@ -434,8 +435,8 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     return ev.sort((x, y) => x.t - y.t).map(e => ({ ...e, t: +e.t.toFixed(4), name: e.fielder >= 0 ? S.fielders[e.fielder].n : null })); }
   function reset(S) { const prevVis = vis; curS = S; plan = null; job = null; pre = null; events = []; post = 0; vis = S.fielders.map(F => ({ x: F.x, y: F.y }));
     // v25: carry each fielder's last visual spot into the next ball so they jog back to their mark instead of snapping (far ones snap)
-    // pacing: after a camera cut (main.js newBall, window.__cutS) a fielder farther than CUT_NEAR from his mark stands CUT_NEAR away on his line
-    const cut = window.__cutS === S;
+    // pacing: after a camera cut (main.js newBall, HK.__cutS) a fielder farther than CUT_NEAR from his mark stands CUT_NEAR away on his line
+    const cut = HK.__cutS === S;
     team.forEach((f, i) => { const F0 = S.fielders[i]; let pv = prevVis && prevVis[i]; if (cut && pv && F0) { const ddx = pv.x - F0.x0, ddy = pv.y - F0.y0, dd = Math.hypot(ddx, ddy); if (dd > CUT_NEAR) pv = { x: F0.x0 + ddx / dd * CUT_NEAR, y: F0.y0 + ddy / dd * CUT_NEAR }; }
       f.carry = pv && F0 && Math.hypot(pv.x - F0.x0, pv.y - F0.y0) < RETURN_SNAP_M ? { x: pv.x, y: pv.y } : null; if (f.carry) vis[i] = { x: pv.x, y: pv.y }; }); team.forEach(f => { f.first = true; const F0 = S.fielders[team.indexOf(f)]; f.heading = Math.atan2(-(C0.stumpsY - F0.y), -F0.x); f.act = null; }); }
   const F_y = (S, f) => S.fielders[team.indexOf(f)].y;
@@ -459,7 +460,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     else if (S.hit && (job ? job.rk !== rk && !fdone(S) : !plan || (!fdone(S) && plan.rk !== rk))) { const J0 = !plan && pre && pre.inN === (S.__inN | 0) ? planAdopt(Sim, pre.J, S) : null; if (J0 && pre.read && Sim.seedRead) Sim.seedRead(S, pre.read); pre = null; job = { J: J0 || planJob(S), rk, first: !plan }; } // the read too, when its branch is this tick's and done // a run called while a look ahead runs: again from this frame, as the one-go plan did // v31: no re-plan after the gather (the throw is decided; a re-plan reset the drawn field) // a run called after contact changes the outcome (a shy, a run-out): plan again from now
     if (job && planRun(Sim, job.J, fdone(S) ? Infinity : PLAN_STEPS)) { plan = planBall(Sim, S, job.J); plan.rk = job.rk; plans.set(S, plan); events = schedule(S, C);
       if (!job.first) for (const e of events) if (e.t <= tSim + 1e-9) e.done = true; job = null; } // after a re-plan the cues already played stay played
-    window.__planBusy = !!job;
+    HK.__planBusy = !!job;
     if (!events.length || S !== curS) events = schedule(S, C);
     if (fdone(S) && !S.hit && S.debug.contact === 'EDGE' && !events.some(e => e.type === 'edge')) events.push({ type: 'edge', t: tSim, fielder: -1, thin: S.debug.edgeThin ?? 0, side: S.debug.edgeSide || null, playedOn: true, name: null }); // v29 a played-on edge has no hit (no plan): its cue all the same
     const tNow = fdone(S) && plan ? plan.finishTick / hz + post : tSim; // continuous visual clock (sim time, then extrapolated after the finish)
@@ -471,7 +472,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       const isActor = plan && plan.actor === i, keeper = i === 0, WI = C.fieldSets && C.fieldSets.walkIn, walkM = keeper || F.close ? 0 : WI ? (F.kind === 'deep' ? WI.deep : WI.ring) : 3.2;
       // ---- pre-delivery: walk in with the bowler, set at release ----
       if (!S.hit) {
-        const pr = window.__preRoll, preT = pr && pr.S === S ? pr.dur : 0, tv = tSim + preT - (pr && pr.S === S && S.phase === 'runup' ? pr.left : 0), relV = rel + preT; // the visible run-up (main.js PRE_ROLL)
+        const pr = HK.__preRoll, preT = pr && pr.S === S ? pr.dur : 0, tv = tSim + preT - (pr && pr.S === S && S.phase === 'runup' ? pr.left : 0), relV = rel + preT; // the visible run-up (main.js PRE_ROLL)
         // the walk from p 0.12 to the set (p 0.84): walkM, or what the brisk walk covers in that time (a short run-up, a short walk-in)
         const p = clamp(tv / relV, 0, 1.2), wT0 = 0.12 * relV, wT = 0.72 * relV, wD = Math.min(walkM, WALK_IN_SPEED * Math.max(0, wT - Math.min(WALK_EASE, wT / 2)));
         const walk = wD - walkDist(tv - wT0, wT, wD), dx = F.x0 - striker[0], dy = F.y0 - striker[1], l = Math.hypot(dx, dy) || 1;
@@ -595,7 +596,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
       if (desiredHead !== null) { let d = desiredHead - f.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); f.heading += d * (1 - Math.exp(-dtv * (act || f.simHead ? 20 : 9))); }
       // smooth pose blending (critically damped toward target; actions already blend internally so follow them tightly)
       const k = 1 - Math.exp(-dtv * (act ? 30 : 12)); f.pose = f.pose && dtv > 0 ? mix(f.pose, pose, k) : pose; for (const t of ['_kind', '_t', '_speed', '_side', '_up', '_calm', '_clip', '_layer']) f.pose[t] = pose[t]; // smoothing keeps the target's action (the rig plays its clip)
-      const wp = t3(x, y, 0); const show = !(opt.hideBehind && !window.__showBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
+      const wp = t3(x, y, 0); const show = !(opt.hideBehind && !HK.__showBehind && !S.hit && F.y > C.stumpsY - 0.5); f.group.visible = show && opt.live !== false; if (f.shadow) f.shadow.visible = f.group.visible;
       if (!f.group.visible) { f.hid = true; return; }
       if (f.hid) { f.hid = false; f.pose._fade = 1; } // back in view (the keeper view's cut): the rig cuts to his clip, no blend from the clip it held while he was hidden
       applyFielderPose(f, f.pose, wp, f.heading, dtv, { lookAt, lift: extra.lift || 0, time: tNow + i, impact: extra.impact || 0, impactSide: extra.impactSide || 0 });
@@ -609,7 +610,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
         if (extra.throw && extra.throw.since > 0) { const st = extra.throw.since, [tx, ty] = extra.throw.target, start = f.act.relPos || (f.act.relPos = hand.clone()), spd = plan.throwSpeed || C.throwSpeed;
           // the one who takes it at that end: the keeper's gloves, or the bowler's paw on his walk back (Nelson 2026-10-26: "the ball still
           // freezes on the wicket": a return stopped in the air at a fixed point by the stumps, where nobody stood)
-          const K0 = team[0], BW = window.__bowlerDir && window.__bowlerDir.f, catcher = ty > 0 ? (K0 && K0 !== f && K0.group.visible ? handWorld(K0, 'R').lerp(handWorld(K0, 'L'), 0.5) : null) : (BW && BW.group.visible ? handWorld(BW, 'R') : null);
+          const K0 = team[0], BW = HK.__bowlerDir && HK.__bowlerDir.f, catcher = ty > 0 ? (K0 && K0 !== f && K0.group.visible ? handWorld(K0, 'R').lerp(handWorld(K0, 'L'), 0.5) : null) : (BW && BW.group.visible ? handWorld(BW, 'R') : null);
           const end = plan.shy === false && catcher ? catcher : t3(tx, ty, plan.shy === false ? 1.1 : (plan.shyZ ?? 0.9));
           const flight = start.distanceTo(end) / spd, u = clamp(st / flight, 0, 1); ballOverride = start.clone().lerp(end, u); ballOverride.z += Math.sin(Math.PI * u) * (plan.shy === false ? Math.min(6, start.distanceTo(end) * 0.1) : Math.min(4, start.distanceTo(end) * 0.06)); // a return: into his hands, a higher arc
           if (plan.shy === false && catcher && st > flight) ballOverride = catcher.clone(); // taken: it stays in his hands
@@ -620,7 +621,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
               if (f.act.otHeld || hb.distanceTo(ballOverride) < 0.9) { f.act.otHeld = true; ballOverride = hb; } } }
           else if (plan.shy && st > flight) { const dir = end.clone().sub(start).setZ(0).normalize(), tt = st - flight; // past the stumps line: never stopped dead in the air there
             if (plan.hit) { // a direct hit: the wicket is broken (the striker's end has the physics stumps), the ball deflects on with a fifth of its pace
-              if (!f.act.knocked) { f.act.knocked = true; if (ty > 0 && window.__stumps && window.__stumps.knock) window.__stumps.knock(S, { x: tx, y: ty, z: plan.shyZ, vx: dir.x * spd, vy: -dir.y * spd, vz: 0 }); }
+              if (!f.act.knocked) { f.act.knocked = true; if (ty > 0 && HK.__stumps && HK.__stumps.knock) HK.__stumps.knock(S, { x: tx, y: ty, z: plan.shyZ, vx: dir.x * spd, vy: -dir.y * spd, vz: 0 }); }
               const v0 = spd * 0.2, a = C.rollDecel, tq = Math.min(tt, v0 / a); ballOverride = end.clone().addScaledVector(dir, v0 * tq - 0.5 * a * tq * tq); ballOverride.z = Math.max(0.04, plan.shyZ - 4.9 * tt * tt); }
             else { const into = Math.min(1, tt / 0.12); if (catcher) ballOverride = end.clone().lerp(catcher, into); else { ballOverride = end.clone().addScaledVector(dir, 0.9 * into); ballOverride.z = lerp(end.z, 0.7, into); } } } } // by the stumps and on into the collector's hands (he keeps it)
         else if (extra.holdBall) { const hL = handWorld(f, 'L'); ballOverride = act && /catch|Catch|keeper/.test(act.kind) ? hand.clone().lerp(hL, 0.5) : hand; }
@@ -630,18 +631,18 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
     });
     // v32 the live ball: the bowler holds it at his stumps; the wicket at the striker's end comes down on the sim's tick (a direct hit
     // knocks it, a take breaks it)
-    if (plan && plan.live && S.field && (S.field.state === 'held' || S.field.state === 'dead') && S.field.holder === 'bowler') { const BW = window.__bowlerDir && window.__bowlerDir.f; if (BW && BW.group.visible) ballOverride = handWorld(BW, 'R'); }
+    if (plan && plan.live && S.field && (S.field.state === 'held' || S.field.state === 'dead') && S.field.holder === 'bowler') { const BW = HK.__bowlerDir && HK.__bowlerDir.f; if (BW && BW.group.visible) ballOverride = handWorld(BW, 'R'); }
     // a direct hit that ends the ball (a run-out): the ball goes on off the stumps at the sim's deflected pace, never frozen on them
     if (plan && plan.live && S.phase === 'done' && S.field && S.field.state === 'loose' && S.wicketDown && S.wicketDown.how === 'direct') { if (plan.hitPost == null) plan.hitPost = post; /* post runs from the gather: the ball's time is from the hit (2026-10-31), not a jump to where it stops */
       const B = S.ball, a = C.rollDecel, v = Math.hypot(B.vx, B.vy), th = post - plan.hitPost, t = Math.min(th, v / Math.max(0.1, a));
       if (v > 0.05) { const d = v * t - 0.5 * a * t * t; ballOverride = t3(B.x + B.vx / v * d, B.y + B.vy / v * d, Math.max(C.ballR, B.z + B.vz * th - 4.9 * th * th)); } }
     if (plan && plan.live && plan.wicketDown && plan.wicketDown.end === 0 && tNow >= plan.wicketDown.tick / hz && plan.knockedS !== S) { plan.knockedS = S;
-      const B = S.ball, direct = plan.wicketDown.how === 'direct'; if (window.__stumps && window.__stumps.knock) window.__stumps.knock(S, { x: 0.1, y: C.stumpsY, z: direct ? 0.4 : 0.7, vx: direct ? B.vx : 0.5, vy: direct ? B.vy : 1.5, vz: 0 }); } // sim velocities, as the shy knock below
+      const B = S.ball, direct = plan.wicketDown.how === 'direct'; if (HK.__stumps && HK.__stumps.knock) HK.__stumps.knock(S, { x: 0.1, y: C.stumpsY, z: direct ? 0.4 : 0.7, vx: direct ? B.vx : 0.5, vy: direct ? B.vy : 1.5, vz: 0 }); } // sim velocities, as the shy knock below
     if (S.phase === 'done' && !S.hit && S.result && /^(LBW|NOT OUT)/.test(S.result.how || '')) { // off the pad: it drops and rolls a little toward the bowler, never hangs at the pad
       const B = S.ball, t = post, side = (S.seed & 1) ? 1 : -1, vx = -B.vx * 0.1 + 0.5 * side, vy = -B.vy * 0.12, k = 1.6, sx = (1 - Math.exp(-k * t)) / k;
       ballOverride = t3(B.x + vx * sx, B.y + vy * sx, Math.max(C.ballR, B.z + 0.6 * t - 4.9 * t * t)); }
     if (fdone(S) && plan && plan.kind === 'slideMiss') { const tt = Math.min(post, 1.4); const vx = plan.ballV[0], vy = plan.ballV[1]; ballOverride = t3(plan.ball[0] + vx * tt * (1 - tt / 3), plan.ball[1] + vy * tt * (1 - tt / 3), 0.06); }
-    window.__FIELD_EVENTS = events; if (tNow < lastNow - 1e-6) emitted = 0; lastNow = tNow;
+    HK.__FIELD_EVENTS = events; if (tNow < lastNow - 1e-6) emitted = 0; lastNow = tNow;
     for (const e of events) if (!e.done && e.t <= tNow + 1e-9) { e.done = true; const f = team[e.fielder]; const d = { ...e, x: f ? f.group.position.x : 0, y: f ? -f.group.position.y : 0 }; delete d.done;
       if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('scout-fielder', { detail: d })); if (opt.onEvent) opt.onEvent(d); }
     return { ballOverride, plan, events };
@@ -649,7 +650,7 @@ export function createFieldDirector(scene, C0, Sim, t3, blobFn) {
   // the mechanics bench (foot slip): each fielder's ground speed (m/s), its world position and its clip, weight and loop time; the rig
   // (root, bones) is there for the toes. Read only, nothing writes back. cycleSpeed: the ground speed the run cycle is timed to;
   // dirSpeed: the director's own estimate (not always the ground speed)
-  window.__fieldDbg = () => team.map(f => ({ name: f.name, cycleSpeed: f.pose && f.pose._kind === 'run' ? f.pose._speed || 0 : 0, dirSpeed: f.speed || 0, x: f.group.position.x, y: f.group.position.y, visible: f.group.visible,
+  HK.__fieldDbg = () => team.map(f => ({ name: f.name, cycleSpeed: f.pose && f.pose._kind === 'run' ? f.pose._speed || 0 : 0, dirSpeed: f.speed || 0, x: f.group.position.x, y: f.group.position.y, visible: f.group.visible,
     clip: f.rig ? f.rig.cur : null, weight: f.rig ? (f.rig.w[f.rig.cur] || 0) : 0, loopT: f.rig ? f.rig.runT ?? null : null, rig: f.rig || null }));
   return { team, update, get plan() { return plan; } };
 }

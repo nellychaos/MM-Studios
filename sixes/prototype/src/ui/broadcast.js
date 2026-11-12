@@ -2,6 +2,7 @@
 // Pure observer: reads G / S / innings after hud.js has called innings.observe(). Never writes to G, S or the sim,
 // never draws random numbers, so the sim fingerprint is untouched. DOM built once; per frame only a few comparisons.
 // Animations are transform/opacity only (compositor), no blur, no backdrop-filter, no box-shadow: cheap on Android.
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import { overs, pun, BAT_NAMES } from './innings.js';
 
 // Fictional rabbit puns for the fielding side, keyed by sim fielding position (C.fielders[i][0]).
@@ -93,12 +94,12 @@ export function createBroadcast() {
   function hideAll() { sp.classList.remove('on'); band.classList.remove('on'); wk.classList.remove('on'); spShown = false; wkUntil = 0; }
 
   function banner(runs) {
-    if (window.__ssCard) return; // v26.2: FOUR / SIX lives in the bottom-right card (the centre band covered the view)
+    if (HK.__ssCard) return; // v26.2: FOUR / SIX lives in the bottom-right card (the centre band covered the view)
     band.classList.toggle('six', runs === 6); bNum.textContent = String(runs); bWord.textContent = runs === 6 ? 'SIX' : 'FOUR';
     band.classList.remove('on'); void band.offsetWidth; band.classList.add('on'); bandOff = now() + 2200;
   }
   function wicket(entry, C, venue, innings, G) {
-    if (window.__ssCard) return; // v26.2: the dismissal lives in the bottom-right card (the centre wicket panel covered the bowler's run-up)
+    if (HK.__ssCard) return; // v26.2: the dismissal lives in the bottom-right card (the centre wicket panel covered the bowler's run-up)
     const bowler = pun(entry.bowler, venue, C), H = howOut(entry.how, bowler);
     const row = innings.batters(C, venue).find(r => r.id === entry.batter) || { name: BAT_NAMES[entry.batter] || 'Batter', r: 0, b: 0, f4: 0, f6: 0 };
     wHow.textContent = H.word; wName.textContent = row.name;

@@ -1,6 +1,7 @@
 // v20 Nets UI: practice controls (bowler machine/rabbit, umpire, delivery Random / Choose / Drill, assist slider) and the
 // after-ball ghost card (mini field map with projected direction + carry, contact quality, timing, detected shot, why).
 // Presentation only: it sets C.netsPick / C.assistLevel before Sim.create; the sim stays the single source of truth.
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 import { SHOT_CARDS, shotCardsHTML } from './shotcards.js';
 import { bests, drillSpec } from '../bests.js';
 // detected shot name -> card id
@@ -90,10 +91,10 @@ export function createNetsUI(opts) {
     if (b.dataset.act === 'open') st.open = !st.open; else { const v = b.dataset.v; st[b.dataset.k] = v === 'true' ? true : v === 'false' ? false : v; }
     save(); apply(); renderCtl(); });
   ctl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; st[k] = e.target.tagName === 'SELECT' ? e.target.value : +e.target.value; save(); apply(); if (e.target.tagName === 'SELECT') renderCtl(); else { const m = e.target.nextElementSibling; renderCtl(); const el = ctl.querySelector(`[data-k="${k}"]`); if (el) el.focus(); } });
-  function apply() { window.__netsMachine = !!st.machine; window.__netsUmpire = !!st.umpire; }
+  function apply() { HK.__netsMachine = !!st.machine; HK.__netsUmpire = !!st.umpire; }
   // called by main.js before Sim.create: returns the bowler id and mutates C (netsPick / assistLevel). Deterministic per ball index.
   function prepare(C, n, tierBowler) {
-    if (window.__tutorial && window.__tutorial.active()) return window.__tutorial.prepare(C, n, tierBowler); // v23 tutorial bowls its own lesson ball
+    if (HK.__tutorial && HK.__tutorial.active()) return HK.__tutorial.prepare(C, n, tierBowler); // v23 tutorial bowls its own lesson ball
     let bowler = tierBowler, pick = null;
     if (st.mode === 'choose') { bowler = st.bowler; pick = { bowler, line: st.lineCm / 100, bounceY: C.stumpsY - st.lengthM, speed: st.kmh ? st.kmh / 3.6 : null }; }
     else if (st.mode === 'drill') { const D = DRILLS.find(d => d.id === st.drill) || DRILLS[0], b = D.balls[n % D.balls.length]; bowler = D.bowler; pick = { bowler, bounceY: b[0], line: b[1] }; }
@@ -113,7 +114,7 @@ export function createNetsUI(opts) {
     if (N.wouldBeCaught) { g.fillStyle = '#ff8a5c'; for (const [x, y] of [[0, 13.2], [1.9, 13.8]]) { const q = P(x, y); g.fillRect(q[0] - 2, q[1] - 2, 4, 4); } }
   }
   function afterBall(S, C) {
-    if (window.__tutorial && window.__tutorial.active()) { window.__tutorial.afterBall(S, C); return; } // v23: the tutorial card replaces the ghost card
+    if (HK.__tutorial && HK.__tutorial.active()) { HK.__tutorial.afterBall(S, C); return; } // v23: the tutorial card replaces the ghost card
     const r = S.result || {}, N = r.nets, D = S.debug || {}; tally.balls++; if (r.out) tally.outs++;
     if (!S.hit) { if (S.bat.swing && !r.out) tally.beaten++; } else if (N && N.quality) { if (/EDGE/.test(N.quality.contact || '')) tally.edges++; else tally.middled++; tally.proj += N.projRuns || 0; }
     if (st.mode === 'drill') drillBall(S);
@@ -135,7 +136,7 @@ export function createNetsUI(opts) {
       lines.push(`<div>Timing: <b class="${tCls}">${esc(timing)}</b>${D.contact ? ' · ' + esc(D.contact) : ''}</div>`);
       if (r.how === 'LBW') lines.push('<div class="muted">Pad in line, ball hitting the stumps.</div>');
     }
-    gt.innerHTML = lines.join(''); /* v26.2: the bottom-right card shows this ball; the old ghost box stays hidden (it covered the bowler) */ if (!window.__ssCard) { ghost.style.display = 'block'; window.__netsGhostOn = true; }
+    gt.innerHTML = lines.join(''); /* v26.2: the bottom-right card shows this ball; the old ghost box stays hidden (it covered the bowler) */ if (!HK.__ssCard) { ghost.style.display = 'block'; HK.__netsGhostOn = true; }
   }
   const run = { id: null, n: 0, ok: 0, last: null };
   function drillBall(S) {
@@ -147,11 +148,11 @@ export function createNetsUI(opts) {
     const B = bests(), pb = B ? B.record('drill:' + D.id, drillSpec(D, st.assist, DRILL_GOOD[D.id]), ok, { meta: `${ok} of 10` }) : null; // a changed drill or assist starts a fresh best
     const fresh = pb ? pb.status !== '' : isBest;
     run.n = 0; run.ok = 0; run.last = null;
-    if (window.__ssCard) setTimeout(() => window.__ssCard.show({ headline: `${ok} of 10 good`, chip: { t: pb && pb.status === 'best' ? 'New best' : `${stars} of 3 stars` }, icons: false, tip: ['arrow', `${D.name}${fresh ? ': a new best' : ''}. The next ball starts a new run.`] }), 900);
+    if (HK.__ssCard) setTimeout(() => HK.__ssCard.show({ headline: `${ok} of 10 good`, chip: { t: pb && pb.status === 'best' ? 'New best' : `${stars} of 3 stars` }, icons: false, tip: ['arrow', `${D.name}${fresh ? ': a new best' : ''}. The next ball starts a new run.`] }), 900);
   }
   function renderTally() { tallyEl.innerHTML = `<b>Nets</b> <span title="balls">${tally.balls}</span> · <span class="g" title="middled">● ${tally.middled}</span> · <span title="edges">◐ ${tally.edges}</span> · <span title="out">✗ ${tally.outs}</span> · <span title="projected runs">≈${tally.proj}</span>` + (st.mode === 'drill' ? ` · <b>Drill ${run.n}/10</b>, ${run.ok} good${run.last == null ? '' : run.last ? ' (last: good)' : ' (last: not the pattern)'}` : ''); /* v26.2 compact chip */ }
-  function newBall() { ghost.style.display = 'none'; window.__netsGhostOn = false; }
-  function show(on) { root.style.display = on ? '' : 'none'; window.__netsGhostOn = false; if (on) { if (matchMedia('(max-width:600px), (max-height:500px)').matches) st.open = false; /* phones start collapsed */ apply(); renderCtl(); renderTally(); } else { window.__netsMachine = false; } }
+  function newBall() { ghost.style.display = 'none'; HK.__netsGhostOn = false; }
+  function show(on) { root.style.display = on ? '' : 'none'; HK.__netsGhostOn = false; if (on) { if (matchMedia('(max-width:600px), (max-height:500px)').matches) st.open = false; /* phones start collapsed */ apply(); renderCtl(); renderTally(); } else { HK.__netsMachine = false; } }
   apply(); renderTally();
   return { show, prepare, afterBall, newBall, state: st, tally };
 }

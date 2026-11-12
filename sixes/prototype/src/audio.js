@@ -4,6 +4,7 @@
 // voice per ground. The code-made layers below play on the engine's buses. Without the engine the old graph still works.
 // Prefer short samples + procedural layers with pitch/filter/gain modulation over canned one-shots per named shot.
 // Pure observer: never writes to the sim. Outcomes come from S.debug / S.result / field director plan.
+import { HK } from './hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -577,7 +578,7 @@ export function createAudio(opts = {}) {
   }
 
   function findActor(S) {
-    const plan = window.__fieldDir && window.__fieldDir.plan;
+    const plan = HK.__fieldDir && HK.__fieldDir.plan;
     if (plan && plan.actor != null && S.fielders) return S.fielders[plan.actor];
     return S.fielders && S.fielders.find(F => F.chase);
   }
@@ -609,7 +610,7 @@ export function createAudio(opts = {}) {
     }
 
     // run-up footfalls
-    const machine = netsMode && typeof window !== 'undefined' && window.__netsMachine !== false;
+    const machine = netsMode && typeof window !== 'undefined' && HK.__netsMachine !== false;
     if (S.phase === 'runup' && enabled && !machine) {
       const p = S.releaseTick ? S.tick / S.releaseTick : 0;
       playFootstep(p);
@@ -658,7 +659,7 @@ export function createAudio(opts = {}) {
   }
 
   function observeFielders(S, C) {
-    const dir = window.__fieldDir;
+    const dir = HK.__fieldDir;
     if (!dir || !S.hit) return;
     const plan = dir.plan;
     const team = dir.team;
@@ -727,7 +728,7 @@ export function createAudio(opts = {}) {
   // the menus: the shared menu music, no crowd; in play the crowd comes back
   let musicOn = null;
   function menuMusic(G) {
-    const M = typeof window !== 'undefined' && window.__scoutMenu, scr = M && M.state && M.state.screen, m = !!(M && M.isBlocking && M.isBlocking() && scr !== 'pause'); // the title also pauses the game
+    const M = typeof window !== 'undefined' && HK.__scoutMenu, scr = M && M.state && M.state.screen, m = !!(M && M.isBlocking && M.isBlocking() && scr !== 'pause'); // the title also pauses the game
     if (m === musicOn) return; musicOn = m; E.music(m ? 'music_menu' : null, 1.0); E.crowdLevel(m ? 0 : 0.25, m ? 0.5 : 1.5);
   }
   function setEnabled(on) {

@@ -1,5 +1,6 @@
 // In-game performance HUD: ?perf=1 → fps, frame-time p50/p95, draw calls, tris, textures, heap.
 // Auto-installs from buildStadium when the query is present; also export installPerfOverlay(renderer).
+import { HK } from '../hooks.js'; // the shared __ handles: window on a dev host, private on the live site
 
 let installed = false;
 
@@ -41,7 +42,7 @@ export function installPerfOverlay(renderer) {
         `heap ${heap}`
       ].join('\n');
       // expose for capture scripts
-      window.__PERF = {
+      HK.__PERF = {
         fps: +fps.toFixed(1),
         p50: +p(0.5).toFixed(2),
         p95: +p(0.95).toFixed(2),
