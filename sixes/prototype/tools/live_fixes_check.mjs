@@ -227,9 +227,9 @@ const CHECKS = {
         if (!next) { if (performance.now() - t0 >= 2500) break; max = Math.max(max, feet()); } else { if (N !== next.S || N.tick > N.releaseTick - (C.running.backUp.startS ?? 1) * C.hz) break; next.min = Math.min(next.min, feet()); } await frame(); }
       const end = next ? next.min : feet(); if (next) pending = next.min;
       if (start > 0) fail('ball ' + recs.length + ': he starts ' + start.toFixed(2) + ' m out of his ground');
-      if (end > 0) fail('ball ' + recs.length + ' (' + S.result.how + '): ' + end.toFixed(2) + ' m out of his ground at the end' + (next ? ' (the next ball came first: not back before he backs up again)' : ''));
+      if (end > 0) fail('ball ' + recs.length + ' (' + (S.result ? S.result.how : 'no result, ' + S.phase + ' at tick ' + S.tick) + '): ' + end.toFixed(2) + ' m out of his ground at the end' + (next ? ' (the next ball came first: not back before he backs up again)' : ''));
       if (rel == null) { out.notes.push('ball ' + recs.length + ': no frame between the release and the end (skipped)'); } else if (rel < 0.5 || rel > 2.0) fail('ball ' + recs.length + ': ' + rel.toFixed(2) + ' m out at the release (he backs up 0.5 to 2.0 m with the bowler)');
-      if (max > 2.5) fail('ball ' + recs.length + ' (' + kind + ', ' + S.result.how + '): ' + max.toFixed(2) + ' m out with no run called (at most 2.5)');
+      if (max > 2.5) fail('ball ' + recs.length + ' (' + kind + ', ' + (S.result ? S.result.how : 'no result, ' + S.phase + ' at tick ' + S.tick) + '): ' + max.toFixed(2) + ' m out with no run called (at most 2.5)');
       recs.push(kind + ' ' + (rel == null ? '-' : rel.toFixed(1)) + '/' + max.toFixed(1)); window.__newBall && window.__newBall(); await w(400); }
     out.notes.push('furthest out per ball: ' + recs.join(', ')); return out; })()` },
   fielding: { devices: [['desktop', 0]], js: () => `(async () => { ${BOOT}
