@@ -15,7 +15,7 @@ The code is in `rules.js` (`dropAt`, `dropCheck`, `unplayable`, `DROP`). The tes
 | Lost ball | not a case | The sim never loses a ball. A ball in a tree drops out of the crown. |
 | Unplayable | not a case | The ball is played where it stops, on any slope, at any cliff lip, against any trunk. |
 
-The old water drop is only 2 m past the water's edge. It is often on the bank, on a slope, at a cliff lip or by a trunk. The survey found 2755 of 3038 old drops that fail the clean-spot test below.
+The old water drop is only 2 m past the water's edge. It is often on the bank, on a slope, at a cliff lip or by a trunk. The survey found 2765 of 3038 old drops that fail the clean-spot test below.
 
 ## The new rule (from DROPS_FROM)
 
@@ -74,3 +74,21 @@ After a penalty the game (`game.js penaltyShow`) shows:
 - a white ring round the drop area.
 
 The landing camera turns to look from the mark to the drop. The marks stay until the next stroke.
+
+## Survey (2026-11-13, `node tools/swing/drops-survey.mjs`)
+
+45 holes (all four courses, the retired Saltmarsh v1 holes too), 3038 reference points within 45 m of the line of play: every water edge and every unplayable spot, up to 80 and 40 a hole. Every new drop passes the clean-spot test. 2765 old drops fail it (most are on the bank by the water, on a slope or at a cliff lip).
+
+Holes where some drops are poor (more than 25 m from E outside a drop zone, back on the line, or stroke and distance):
+
+| Hole | Poor | Why |
+|---|---|---|
+| my9 Alp and Away | 14 | The gorge below the crag tee. The zone takes the gorge; 6 spots on the steep crag slope go back on the line. |
+| sm3v2 Cove Actually | 8 | The sea cove right of the green headland: the nearest clean spot is 26 m to 36 m back. |
+| my4 Tarn It | 6 | The tarn bank: up to 31 m. |
+| my7 Cowbell Crest | 4 | Unplayable spots on the crest: up to 30 m. |
+| my5 Mind the Gorge | 2 | Two spots outside the zone's box: up to 38 m. |
+| lakeside | 2 | The far bank of the lake: 26 m. |
+| sm4v2 Drive-In | 1 | 27 m. |
+
+No hole is left with no clean spot. The v2 holes of swing-courses-v2b (Longwater, Heron Pines, Arvenwald v2) were not in this branch. Run the survey again after they merge.
