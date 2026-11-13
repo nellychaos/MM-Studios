@@ -255,8 +255,9 @@ The other three courses get the same overhaul as Saltmarsh v2 (the Swing quality
 | `SM2_FROM` | 2026-11-30 | Saltmarsh v2 (v8) |
 | `LW2_FROM` | 2026-12-07 | Longwater v2 replaces lakeside to home |
 | `HP2_FROM` | 2026-12-14 | Heron Pines v2 replaces hp1 to hp9 |
+| `MY2_FROM` | 2026-12-21 | Arvenwald v2 joins the Daily and the Weekend (36 holes) |
 
-**Each date must be on or after the day it ships**, as `SM2_FROM`.
+**Each date must be on or after the day it ships**, as `SM2_FROM`. Arvenwald (v6) was kept out of the ranked pools until Nelson had played it (2026-11-03); `MY2_FROM` brings the v2 course in, so it waits for his play-test like the others. The v6 holes `my1` to `my9` are retired too (out of Free play and the Range).
 
 Solver: 16 'full' plays (4 days x 4 seeds), the test.js bands (par 3: 2.3 to 4.2; par 4: 3.4 to 5.2; par 5: 4.4 to 6.2). Change = green minus tee, metres.
 
@@ -291,6 +292,25 @@ Two par 3s with very different clubs (186 m uphill, a fairway wood; 140 m down t
 | hp9v2 Top of the Notch | 5 | 482 | +11 | 4.94 (5/16 birdies) | 5 | Home, up 12 m to the lodge. A sand ridge 9 m high crosses at 320 m with a notch in it (two `ridge`s with a gap, scars on the walls): a good second goes through and sees the green; short of it, the third is blind. The heron pond guards the front right |
 
 Two par 3s with very different clubs (122 m, a wedge; 182 m down, a hybrid), a drivable par 4 (hp4v2), a par 5 gamble (hp7v2), a signature hole (hp5v2), a long hard par 4 (hp8v2), a blind third (hp9v2) and an elevated green (hp2v2).
+
+### Arvenwald v2 (par 35, 2,869 m; v6: par 36)
+
+| Hole | Par | Len | Change | Solver | Score | Type and design note |
+|---|---|---|---|---|---|---|
+| my1v2 Fan Fare | 4 | 349 | -47 | 4.06 (0/16 birdies) | 5 | Off the crag, about 46 m down, onto a tilted alluvial fan (`fan`): the fairway falls 7 % to the right toward the glacier river, so the line is up the left. Forced carry over the scree below the tee. The green has a run-off to the right |
+| my2v2 Knoll Problem | 3 | 150 | +22 | 2.69 (5/16 birdies) | 5 | Uphill about 21 m to a green on the flat top of a granite knoll (`knoll`: a ramp in front, a plucked face of 15 m behind). Short rolls back down the ramp; long falls off the face |
+| my3v2 Cliffhanger | 5 | 468 | +14 | 4.88 (6/16 birdies) | 5 | The gamble. The green sits on a shelf above a rock band 10 m high (two `step`s that hand over: sheer on the left, a grass ramp on the right). From a good drive it is about 186 m straight over the band; or up the ramp and a wedge across the shelf |
+| my4v2 Rubble Trouble | 4 | 285 | -40 | 3.56 (8/16 birdies) | 5 | Drivable (the easiest four in v2: half the plays are birdies; still in the band), 40 m down over a scree field to a bench green (`shelf`) under a rock wall; the safe way is an iron down the left and a pitch. A pot front left |
+| my5v2 Falls Alarm | 3 | 158 | -7 | 3.31 (3/16 birdies) | 4 | Mid iron to the foot of a waterfall: the cliff drops 28 m behind the green; the plunge pool guards the front left and its stream runs back toward the tee; a rock wall on the right kicks a bail-out back |
+| my6v2 Vale Mary | 4 | 383 | -39 | 4.38 (1/16 birdies) | 5 | The signature hole: down into the valley from a crag about 60 m above the river (the tee 39 m above the green), across the braided river, up the far side. A hybrid stays short of the water; the approach climbs about 21 m and plays a club or two longer |
+| my7v2 Cant Touch This | 4 | 397 | +8 | 4.44 (0/16 birdies) | 5 | The long hard four, along a hillside that falls 7 % to the right all the way (`cant`: a cross slope that follows the fairway line round its bends), a stream in the gully on the low side. Hold the high left side; the green is cut level into the slope (`shelf`) |
+| my8v2 Drop Dead Gorgeous | 3 | 172 | -63 | 2.88 (2/16 birdies) | 5 | The drop shot: a wedge from the pulpit rock about 62 m above the green. The ball hangs in the air, so the wind (exposure 1.5, the highest in the game) counts. The river wraps round the right and the back |
+| my9v2 Funnel Vision | 5 | 507 | -87 | 4.94 (6/16 birdies) | 4 | Home, about 90 m down a couloir between two scree runs (a `swale` along the line, the funnel feeds the drive back to the middle), then over the glacier river to the green by the village, or a lay-up right of it and a pitch |
+
+Three par 3s with very different clubs (150 m uphill, a 5 iron or more; 158 m, a 7 iron; 172 m from 62 m up, a wedge), a drivable par 4 (my4v2), a par 5 gamble (my3v2), a signature hole (my6v2), a long hard par 4 (my7v2) and big drops on six holes.
+
+### Do the holes differ?
+Measured on the built holes with the design's measure (length, dogleg, tee to green, range, hazard types; 1 unit = 60 m, 15 deg, 10 m, 10 m or half the hazards not shared). No new hole is within 1.5 of another hole of its par, on its course or on any course. Closest on a course: Oaky Dokey and Laughing Stock (2.53), Trough Love and Ghyll Bill (3.01), Fan Fare and Vale Mary (4.49). Closest across courses: Life's a Beech and Cant Touch This (1.69), two long par 4s that climb about 7 m. Mean distance to the nearest same-par hole on the same course, all four v2 courses: 5.08 (before v2: 2.52). The built holes match the design figures, except the Ghyll Bill tee (3 m higher, so the ravine shows).
 
 ### Engine changes for v9 (all gated: older holes unchanged)
 - `holes.js` `liftAt()`: `quarry` (a pit with a sheer far face and a near slope), `haha` (a sunken ditch with a wall on its far side), `cant` (a cross slope that follows a line), `fan` (an alluvial fan), `knoll` (a dome with a ramp, a flat top and a face). `ridge` takes `top` (a flat top) and `gorge` takes `jag` (a wandering line).
