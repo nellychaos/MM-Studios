@@ -180,7 +180,7 @@ async function runOne(cdp, gameName, profName, base, o = {}) { const FLOW = o.fl
     // Swing: each Next hole tap in the window and the longest main-thread task in the 3 s after it (the hole change), and the time
     // until the new hole's flyby starts (V3.mode 'overview', sampled by the bot's step: a bound, not exact)
     if (gameName === 'swing') { const nx = await P.ev(`(window.__perf.nx || []).filter(t => t >= ${T0} && t <= ${T1})`).catch(() => []), lt = await P.ev('window.__perf.lt').catch(() => []);
-      out.play.nextHole = { n: nx.length, longTaskMax: r1(Math.max(0, ...nx.flatMap(t => lt.filter(x => x[0] >= t - 5 && x[0] <= t + 3000).map(x => x[1])))) }; }
+      out.play.nextHole = { tier: await P.ev('window.SwingQ ? SwingQ.tier + (SwingQ.lite ? \' lite\' : \'\') : null').catch(() => null), n: nx.length, longTaskMax: r1(Math.max(0, ...nx.flatMap(t => lt.filter(x => x[0] >= t - 5 && x[0] <= t + 3000).map(x => x[1])))) }; }
   } catch (e) { out.error = e.message; }
   await P.close();
   return out;
@@ -206,7 +206,7 @@ function line(r) {
   return [`${r.game} ${r.profile} (${r.venue}; GL ${r.gl})`,
     ...(r.flow ? [`  play flow: title at ${r.flow.titleAt} ms, ${r.game === 'swing' ? 'Tee off and Skip -> first tee shot' : 'Play tapped -> first ball'} ${r.flow.tapToBallMs} ms (at ${r.flow.firstBallAt} ms, ${r.flow.venue})${r.flowErr ? ' ERROR ' + r.flowErr : ''}`] : []),
     `  load: DOM ${L.dcl} ms, load ${L.load} ms, 3D ready ${L.to3d} ms; ${r.bytes.totalKB} KB in ${r.bytes.requests} requests; ${L.shaderLinks} shader links, ${L.texUploads} texture uploads; long tasks before 3D: ${L.longTaskTotal} ms (${L.longTasks.join(', ')})`,
-    ...(p.nextHole ? [`  next hole: ${p.nextHole.n} taps, longest task in the 3 s after a tap ${p.nextHole.longTaskMax} ms`] : []),
+    ...(p.nextHole ? [`  next hole: ${p.nextHole.n} taps, longest task in the 3 s after a tap ${p.nextHole.longTaskMax} ms${p.nextHole.tier ? `; quality tier ${p.nextHole.tier}` : ''}`] : []),
     `  play ${p.seconds} s: ${p.fps} fps, frame p50 ${p.p50} / p95 ${p.p95} / p99 ${p.p99} / max ${p.max} ms; ${p.spikes} frames over ${p.spikeOver} ms; long tasks ${p.longTasks} (max ${p.longTaskMax} ms, ${p.longTasksOver50} over 50)`,
     `  in play: ${p.shaderLinks} shader links (${p.linkMs} ms), ${p.texUploads} texture uploads over 1 ms; ${p.gcs} GCs, ${p.allocMBs} MB/s allocated, heap ${p.heapMB} MB`,
     `  draw calls ${p.calls} (max ${p.callsMax}), ${Math.round((p.tris || 0) / 1000)}k triangles${p.pixelRatio ? ', pixel ratio ' + p.pixelRatio : ''}${p.progs ? ', programs ' + p.progs : ''}`,

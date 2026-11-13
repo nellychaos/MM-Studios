@@ -427,7 +427,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   // swing-perf-3: the third level, flat cards for the far trees (one draw call; treeCards). aSp = the species, for the atlas cell
   const CARD = treeCards(world, KIT), cardG = CARD.geo.clone(), cardSp = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, N)), 1); cardG.setAttribute('aSp', cardSp);
   const cards = new THREE.InstancedMesh(cardG, CARD.mat, Math.max(1, N)); cards.frustumCulled = false; cards.name = 'trees-cards'; cards.setColorAt(0, new THREE.Color()); cards.count = 0; G.add(cards);
-  const NEAR = world.Q.treeNear, FARC = world.Q.treeCard;
+  const NEAR = world.Q.treeNear, FARC = world.Q.treeCard, VAR = Math.max(1, Math.min(3, world.Q.treeVariants || 3));
   for (const m of [...nearI, ...farI]) { m.frustumCulled = false; m.name = 'trees'; m.setColorAt(0, new THREE.Color()); G.add(m); }
   // contact shadows: a soft dark disc under each near tree, nudged away from the sun
   const scv = document.createElement('canvas'); scv.width = scv.height = 64; { const x = scv.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, `rgba(0,0,0,${world.shadows ? .4 : .55})`); g.addColorStop(.55, `rgba(0,0,0,${world.shadows ? .12 : .3})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
@@ -438,7 +438,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   world.lodTrees = cam => { const cnt = new Array(9).fill(0), fc = [0, 0, 0]; let ns = 0, nc = 0; const cx = cam.position.x, cy = -cam.position.z, cz = cam.position.y;
     for (let i = 0; i < N; i++) { const t = trees[i], z = H.h(t[0], t[1]) - .08, d = Math.hypot(t[0] - cx, t[1] - cy), k = kind[i], r = t[2], h = t[3]; Q.setFromAxisAngle(V.set(0, 1, 0), hsh(i + 1) * 6.28);
       M.compose(V.set(t[0], z, -t[1]), Q, SC.set(r, h, r)); lighter.copy(tCol[i]);
-      if (d < NEAR) { const j = k * 3 + Math.floor(hsh(i + 2) * 3), m = nearI[j], ix = cnt[j]++; m.setMatrixAt(ix, M); m.setColorAt(ix, lighter);
+      if (d < NEAR) { const j = k * 3 + Math.floor(hsh(i + 2) * VAR), m = nearI[j], ix = cnt[j]++; m.setMatrixAt(ix, M); m.setColorAt(ix, lighter);
         const ao = world.shadows && d < 55, sr = ao ? r * 1.5 : r * 2.3 + h * .08, o = ao ? 0 : .12; M.compose(V.set(t[0] + sx * h * o, z + .12, -t[1] + sz * h * o), Q.identity(), SC.set(sr, 1, sr)); shadows.setMatrixAt(ns++, M); }
       else { const m = farI[k];   // v3n: distant trees get a cheap sun-offset blob (the shadow map only covers the near field)
         { const sr = r * 2.4 + h * .1; M.compose(V.set(t[0] + sx * h * .18, z + .25, -t[1] + sz * h * .18), Q.identity(), SC.set(sr * 1.15, 1, sr)); shadows.setMatrixAt(ns++, M); M.compose(V.set(t[0], z, -t[1]), Q, SC.set(r, h, r)); } lighter.lerp(FOGC, Math.min(.5, (d - NEAR) / 900));
@@ -828,7 +828,7 @@ ${LOWQ ? '' : `  c *= 1. + mo * (nr * (vn(p * 7.) - .5) * .12 + md * (vn(p * 1.4
     c *= 1. - smoothstep(.0, .35, sl) * .22;   // slopes read darker, like a painted relief
     c *= .94 + .12 * smoothstep(-.1, .2, dot(tn, normalize(vec3(.45, .78, -.43)))) * smoothstep(.02, .2, sl) + .06 * (1. - smoothstep(.02, .2, sl)); }
   c *= 1. - smoothstep(.5, .8, saS) * (1. - smoothstep(.85, 1., saS)) * .1 * sa;                                             // bunker-face occlusion
-  c *= 1. - .2 * smoothstep(.4, .5, grS) * (1. - smoothstep(.5, .6, grS)) * md;                     // v3n: painted edge line round the green, on its edge
+  c *= 1. - .22 * smoothstep(.3, .5, grS) * (1. - smoothstep(.5, .7, grS)) * md;                     // v3n: painted edge line round the green, on its edge
   c = mix(c, c * vec3(1.08, 1.02, .9), sa * .6);                                 // warmer toy sand
   c *= 1. - .25 * smoothstep(.38, .48, saS) * (1. - smoothstep(.5, .6, saS)) * md;                      // ink line at the bunker edge
   c = mix(c, c * vec3(.68, .7, .58), vW * .8 * (1. - waterW));                                          // damp bank band
