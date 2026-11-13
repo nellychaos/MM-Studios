@@ -1,5 +1,5 @@
 {
- "note": "tools/perf.mjs --check (with 0.6 ms of frame-clock noise). p95 = frame time, ms; unevenPct = frames one sim tick off the usual count; callsMax = most draw calls in a frame; longTasksOver50 = main-thread tasks over 50 ms in steady play (the first input, which starts the audio, is outside the window); to3d = ms from navigation to the 3D renderer ready, local server, no network limit. Frame times need a quiet machine: other heavy apps make p95 and long tasks fail. firstBall = ms from navigation to the first playable ball (title, Play, the Daily's ground built and warm), local, no network limit. noFramesReady = Sixes builds its ground with no animation frames (a background tab or hidden window). Swing (2026-11-03, main 7570f32, three passes): to3d = the first frame drawn; firstShot = ms from navigation to the first tee shot (title, Tee off, Skip on the flyby, Scout ready to swing), local, no network limit. Measured desktop to3d 791-1328, firstShot 1786-2309, p95 16.9-20.2, long tasks over 50 ms 1-3, callsMax 70; phone to3d 3564-3973, firstShot 4864-5540, p95 18-18.1, long tasks 2-5, callsMax 77. Its long tasks in play are the Next hole build (startHole, 0.4-0.8 s desktop, 1.5-1.9 s phone); the swing-perf branch changes the clip loading and the warm-up, so set these again after it merges.",
+ "note": "tools/perf.mjs --check (with 0.6 ms of frame-clock noise). p95 = frame time, ms; unevenPct = frames one sim tick off the usual count; callsMax = most draw calls in a frame; longTasksOver50 = main-thread tasks over 50 ms in steady play (the first input, which starts the audio, is outside the window); to3d = ms from navigation to the 3D renderer ready, local server, no network limit. Frame times need a quiet machine: other heavy apps make p95 and long tasks fail. firstBall = ms from navigation to the first playable ball (title, Play, the Daily's ground built and warm), local, no network limit. noFramesReady = Sixes builds its ground with no animation frames (a background tab or hidden window). Swing (2026-11-13, swing-perf-3 cdf65de, two quiet passes, 90 s windows, each beside main c015bdc on the same minute): to3d = the first frame drawn; firstShot = ms from navigation to the first tee shot (title, Tee off, Skip on the flyby, Scout ready to swing), local, no network limit; nextHoleMax = the longest main-thread task in the 3 s after a Next hole tap (the next hole is made while the hole-out card shows; 0 when the window has no tap). Measured desktop firstShot 2108-2245 (main 2207-2238), p95 17.7-18.5, long tasks over 50 ms 1-3, callsMax 78 (main 84), nextHoleMax 0 (main 130-133); phone (quality tier phone) to3d 3592-3620, firstShot 4480-4771 (main 5253-5554), p95 17.6-18.4, long tasks over 50 ms 2, callsMax 71-72 (main 79-84), nextHoleMax 0 (main 238-246). The last long task in play is the round's result card (roundDone, 87-123 ms on a phone).",
  "smash": {
   "desktop": {
    "p95": 20,
@@ -38,17 +38,19 @@
  "swing": {
   "desktop": {
    "p95": 24,
-   "callsMax": 85,
+   "callsMax": 80,
    "longTasksOver50": 4,
    "to3d": 2000,
-   "firstShot": 3000
+   "firstShot": 3000,
+   "nextHoleMax": 50
   },
   "phone": {
-   "p95": 34,
-   "callsMax": 90,
-   "longTasksOver50": 6,
+   "p95": 30,
+   "callsMax": 80,
+   "longTasksOver50": 4,
    "to3d": 5000,
-   "firstShot": 6500
+   "firstShot": 5000,
+   "nextHoleMax": 100
   }
  }
 }
