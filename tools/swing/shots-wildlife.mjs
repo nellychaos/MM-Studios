@@ -28,7 +28,7 @@ try { await page.size(WW, HH); await page.goto(srv.url + '/golf-v3/?day=2026-10-
   } else if (info && info.groups[GI]) { const g = info.groups[GI];
     // the camera: from the tee side of the group, low, looking at it (or CAM)
     const cam = process.env.CAM ? process.env.CAM.split(',').map(Number) : await page.eval(`(() => { const H = V3.api.H(), h = ${JSON.stringify(g.home)}, t = H.tee, dx = h[0] - t[0], dy = h[1] - t[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-      const cx = h[0] - ux * 34 + uy * 10, cy = h[1] - uy * 34 - ux * 10, gz = H.h(h[0], h[1]); return [cx, H.h(cx, cy) + 5.5, -cy, h[0] + ux * 8, gz + 6, -(h[1] + uy * 8)]; })()`);
+      const cx = h[0] - ux * 24 + uy * 8, cy = h[1] - uy * 24 - ux * 8, gz = H.h(h[0], h[1]); return [cx, H.h(cx, cy) + 3.2, -cy, h[0] + ux * 10, gz + 6.5, -(h[1] + uy * 10)]; })()`);
     await page.eval(`window.__devcam = ${JSON.stringify(cam)}; window.__wildDt = 0`); await sleep(600);
     // the ball: comes down from behind the camera over the group and lands 4 m short of its nearest bird
     const path = await page.eval(`(() => { const F = V3.api.world().flock, f = F.groups[${GI}], H = V3.api.H(), t = H.tee, c = f.members.reduce((a, b) => [a[0] + b.p[0] / f.members.length, a[1] + b.p[1] / f.members.length], [0, 0]);
