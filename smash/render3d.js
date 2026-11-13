@@ -9,6 +9,7 @@ import { ScoutRuntime } from './assets/scout/runtime/scout_rig.js';
 import { buildVenue, decorateBall, ballMinSize } from './venue3d.js';
 import { buildRacquet, ballFor, ballMaterial, spinBall, racquetHeroCanvas } from './kit3d.js';
 import { buildCastItem, castBuild } from './cast3d.js';
+import { scoutLook } from '../core/scout-look.js';
 
 const R = { ready: false, failed: false, error: null };
 const BALL_FLOOR_PX = 4; // the least the ball is ever drawn across on screen (px); BALL.minPx (6) is the soft floor's aim
@@ -18,7 +19,6 @@ const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 // Scout is modelled at 1.64 m to the ear tips with short limbs; the sim uses human contact heights (forehand 0.95 m,
 // serve 2.75 m). At 1.45x the clips meet the sim within the rig's warp limit (forehand 1.02 m, serve 2.40 m + warp).
 const SCOUT_SCALE = 1.45;
-const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0, BANDS_AT = 0.0;
 let renderer, scene, camera, keyLight, C, K, meta, gltfSrc;
 let xrayMeshes = []; // the ball's x-ray shells (init)
 // the ball and its ring draw after the x-ray shells (the transparent pass, renderOrder 12 and 13) so the shells never see the ball's depth
@@ -52,29 +52,13 @@ function adaptQuality(dt) {
   else perf.smooth = 0;
   R.perf = { fps: Math.round(1 / avg), pixelRatio };
 }
-const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
-
-// ---- materials: two-band toon with a rim on the shade side, and an inverted-hull outline (as in the art viewer) ----
-// crease: the body mesh carries a float _outline attribute (0 in armpits, between the legs and at the ear roots, 1 elsewhere).
-// It scales the rim and the outline push-out, which removes the slivers in the creases. Props have no such attribute.
-function toonFrom(map, crease = false) {
-  if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
-  const m = new THREE.MeshToonMaterial({ map, gradientMap: gradient });
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uRim = { value: new THREE.Color(RIM) };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrease;' + (crease ? '\nattribute float _outline;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrease = ' + (crease ? '_outline;' : '1.0;'));
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nvarying float vCrease;')
-      .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float facing = abs(dot(normal, vd)); outgoingLight = mix(outgoingLight, uRim, step(facing, 0.3) * 0.35 * vCrease); }\n#include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => (crease ? 'scout-toon-crease' : 'scout-toon'); // the hook source is the same for both, so tell the cache apart
-  return m;
-}
-const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
-  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + (crease ? '\nattribute float _outline;' : ''))
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009' + (crease ? ' * _outline;' : ';')); };
-  m.customProgramCacheKey = () => (crease ? 'scout-hull-crease' : 'scout-hull'); return m; };
-const hullMat = hullFor(false), hullMatCrease = hullFor(true);
+// ---- materials: the Scout look (core/scout-look.js, shared with Sixes and Swing): a two-band toon with a rim on the shade side, and an
+// inverted-hull outline. The defaults are the Smash values (shade 0.62, rim #ffd2b0, outline #3a1a0a at 0.009 m), so the shader text and the
+// program keys are the same as before. crease: the body mesh carries a float _outline attribute (0 in armpits, between the legs and at the
+// ear roots, 1 elsewhere); it scales the rim and the outline push-out, which removes the slivers in the creases. Props have no such attribute.
+const LOOK = scoutLook(THREE);
+const toonFrom = (map, crease = false) => LOOK.toon(map, crease); // a new material each call: an opponent's fur map is swapped per material (setLook)
+const [hullMat, hullMatCrease] = LOOK.hull;
 
 // recolour the palette texture for an opponent: the orange fur and the inner-ear swatches take the opponent's `look` (config.js)
 function recolour(tex, fur, inner) {
