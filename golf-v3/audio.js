@@ -235,6 +235,21 @@
     chime: lvl => { const ns = lvl >= 2 ? [0, 4, 7, 12] : lvl >= 1 ? [0, 4, 7] : [0, 7]; ns.forEach((n, i) => tone(523 * Math.pow(2, n / 12), 523 * Math.pow(2, n / 12), 0.9, 0.018, 'sine', i * 0.11));
       if (pendingClap) { clearTimeout(pendingClap); pendingClap = null; } clap(1 + (lvl >= 2 ? 1 : 0), 0.25); },
     clap: lvl => clap(lvl || 0),
+    // swing-wildlife: a group goes up (golf-v3/wildlife.js): calls and wing claps from where it rises, more for a bigger group. A group
+    // that moves on by itself ('self') is softer; ducks that only paddle away give a quack or two; a marmot whistles. A call whose file
+    // is not decoded yet is a code-made call
+    wild: (o, at) => { o = o || {}; const w = where(at), sp = o.sp, n = o.n || 1, g0 = (w.g == null ? 0.7 : w.g) * (o.why === 'self' ? 0.45 : 1), lp = w.lp || 16000;
+      const claps = (k, f, gain, spread) => { for (let i = 0; i < k; i++) setTimeout(() => burst('bandpass', f * (0.8 + rnd() * 0.5), f * 0.55, 0.06 + rnd() * 0.04, gain * g0 * (0.5 + rnd() * 0.5), 1.4), (i * spread / k + rnd() * 0.05) * 1000); };
+      const call = (key, k, gain, rate, spread, fb) => { E.need(key); for (let i = 0; i < k; i++) { const d = i === 0 ? rnd() * 0.08 : rnd() * spread;
+          if (!ps(key, { gain: gain * g0 * (0.6 + rnd() * 0.4), pan: w.pan, lp, rev: w.rev, rate: rate * (0.92 + rnd() * 0.16), delay: d })) fb(d); } };
+      if (sp === 'gull') { call('gull', Math.min(4, 1 + Math.round(n / 6)), 0.75, 1, 1.4, d => tone(1500, 950, 0.32, 0.02 * g0, 'sawtooth', d)); claps(Math.min(18, n + 4), 700, 0.16, 0.9); }
+      else if (sp === 'wader') { for (let i = 0; i < Math.min(7, 2 + (n >> 1)); i++) tone(3100 + rnd() * 400, 2600, 0.07, 0.02 * g0, 'sine', i * (0.07 + rnd() * 0.1)); claps(Math.min(14, n), 1300, 0.08, 0.5); }
+      else if (sp === 'heron') { call('rook', 1, 0.8, 0.52, 0, d => tone(420, 260, 0.35, 0.03 * g0, 'sawtooth', d)); claps(3, 260, 0.3, 1.6); }
+      else if (sp === 'pigeon') { call('pigeon', 1, 0.4, 1, 0.3, () => {}); claps(Math.min(16, n + 6), 900, 0.2, 0.6); }
+      else if (sp === 'rook') { call('rook', Math.min(4, 1 + Math.round(n / 5)), 0.7, 1, 1.2, d => tone(620, 420, 0.22, 0.02 * g0, 'sawtooth', d)); claps(Math.min(12, n), 650, 0.12, 0.9); }
+      else if (sp === 'chough') { for (let i = 0; i < 3; i++) tone(2300 + rnd() * 300, 1500, 0.18, 0.016 * g0, 'triangle', i * (0.2 + rnd() * 0.2)); claps(6, 800, 0.08, 0.8); }
+      else if (sp === 'duck') { const k = o.why === 'paddle' ? 1 + (rnd() < 0.5 ? 1 : 0) : 4; for (let i = 0; i < k; i++) tone(340 + rnd() * 40, 240, 0.11, 0.025 * g0, 'square', i * (0.16 + rnd() * 0.1)); if (o.why !== 'paddle') claps(10, 700, 0.18, 0.6); }
+      else if (sp === 'marmot') { tone(3200 + rnd() * 300, 2500, 0.3, 0.035 * g0, 'sine', 0); tone(3100, 2450, 0.25, 0.02 * g0, 'sine', 0.42); } },
     react: k => k === 'near' ? react('ooh', 0.4, 0.2) : react(k, 0.5),   // the ball pulls up near the pin: a low "ooh"
     whoosh: a => { const o = typeof a === 'object' && a ? a : { p: a }, p = o.p == null ? 0.8 : o.p, fam = famOf(o.club);
       const sp = fam === 'driver' ? 1 : fam === 'wood' ? 0.95 : fam === 'wedge' ? 0.8 : fam === 'putter' ? 0.5 : 0.88;   // a longer shaft: a faster, deeper swish
