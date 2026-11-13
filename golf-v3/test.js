@@ -65,7 +65,7 @@ T('v8 Saltmarsh v2', () => { const V2 = HO.SPECS.filter(s => /^sm\dv2$/.test(s.i
   { const H = HO.hole('ridge'), R = RU.round('2026-10-26'); let same = true; for (let k = 0; k < 6; k++) { const r = RU.rng(RU.hash(`gust:${R.key}:ridge:${k}`)), gust = .75 + r() * .5, turn = (r() * 2 - 1) * 12, mps = R.sky.mph * .44704 * H.exposure * gust, a = SIM.DM.rad(R.sky.dir + turn - H.bearing), w = RU.windFor(R, 'ridge', k);
       if (w.v[0] !== Math.round(SIM.DM.msin(a) * mps * 100) / 100 || w.v[1] !== Math.round(SIM.DM.mcos(a) * mps * 100) / 100 || w.mph !== Math.round(R.sky.mph * H.exposure * gust)) same = false; } ok(same, 'the wind on an older hole is the v7 formula, bit for bit'); }
   // the pools: every day before SM2_FROM draws the old ids only, every day from it the new ones only
-  const day = d => new Date(Date.UTC(2026, 10, 30) + d * 864e5).toISOString().slice(0, 10); ok(day(0) === HO.SM2_FROM && new Date(HO.SM2_FROM + 'T00:00:00Z').getUTCDay() === 1, 'the new pool starts on a Monday (' + HO.SM2_FROM + ')');
+  const day = d => new Date(Date.parse(HO.SM2_FROM + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10); ok(day(0) === HO.SM2_FROM && new Date(HO.SM2_FROM + 'T00:00:00Z').getUTCDay() === 1, 'the new pool starts on a Monday (' + HO.SM2_FROM + ')');
   let before = 0, after = 0, seen = new Set(); for (let d = -60; d < 60; d++) for (const m of ['daily', 'weekend']) { const ids = RU.round(day(d), m).holes.map(id => id.split('@')[0]);
     if (d < 0 && ids.some(id => /v2$/.test(id))) before++; if (d >= 0 && ids.some(id => /^sm\d$/.test(id))) after++; if (d >= 0) ids.filter(id => /^sm\dv2$/.test(id)).forEach(id => seen.add(id)); }
   ok(!before && !after && seen.size === 9, `old days keep the old holes, new days draw all nine new ones (${before} and ${after} mixed rounds, ${seen.size} new holes seen in 60 days)`);
@@ -99,12 +99,12 @@ T('v9 courses v2', () => { const NEW9 = ['quarry', 'haha', 'cant', 'fan', 'knoll
     ok(V.every(s => !HO.SPECS.some(o => o !== s && o.name === s.name)), `${p}: every new hole has its own name`);
     ok(OLD.length === 9 && OLD.every(s => s.course === course && !re.test(s.id)), `${p}: the nine old holes stay for their replays, retired in favour of the new ids`);
     ok(Math.max(...V.map(s => HO.SPECS.indexOf(s))) < Math.min(...OLD.map(s => HO.SPECS.indexOf(s))), `${p}: the new holes come first on the course (hole numbers 1 to 9)`);
-    ok(new Date(from + 'T00:00:00Z').getUTCDay() === 1 && from > HO.SM2_FROM, `${p}: the new pool starts on a Monday after Saltmarsh v2 (${from})`);
+    ok(new Date(from + 'T00:00:00Z').getUTCDay() === 1 && from >= HO.SM2_FROM, `${p}: the new pool starts on a Monday, not before Saltmarsh v2 (${from})`);
     const day = d => new Date(Date.parse(from + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10); let before = 0, after = 0; const seen = new Set();
     for (let d = -28; d < 56; d++) for (const m of ['daily', 'weekend']) { const ids = RU.round(day(d), m).holes.map(id => id.split('@')[0]);
       if (d < 0 && ids.some(id => re.test(id))) before++; if (d >= 0 && ids.some(id => OLD.some(o => o.id === id))) after++; if (d >= 0) ids.filter(id => re.test(id)).forEach(id => seen.add(id)); }
     ok(!before && !after && seen.size === 9, `${p}: the days before ${from} keep the old holes, the days from it draw all nine new ones (${before} and ${after} mixed rounds, ${seen.size} new holes seen in 56 days)`); }
-  ok(new Set(dates).size === dates.length, 'the courses change on different Mondays: ' + dates.join(', '));
+  ok(dates.every(d => d === dates[0]), 'the four v2 courses start on the same Monday (Nelson, 2026-11-13: all of them now): ' + dates.join(', '));
   const H = id => HO.hole(id);
   { const h = H('lw1v2'), oak = h.trees.find(t => t[0] === 2 && t[1] === 232); ok(oak && oak[4] === 1 && oak[3] >= 20 && h.surf(2, 236) === 'fairway', 'Oaky Dokey: a 22 m oak (a broadleaf) stands in the fairway'); }
   { const h = H('lw6v2'), g = h.green; let ring = 0, wall = 0; for (let k = 0; k < 24; k++) { const c = Math.cos(k * .2618), s = Math.sin(k * .2618); let r = 8; while (h.surf(g.x - 4 * 0 + c * r, g.y + s * r) !== 'water' && r < 40) r += .25;

@@ -252,10 +252,12 @@ The other three courses get the same overhaul as Saltmarsh v2 (the Swing quality
 
 | Pool | From (Monday) | Change |
 |---|---|---|
-| `SM2_FROM` | 2026-11-30 | Saltmarsh v2 (v8) |
-| `LW2_FROM` | 2026-12-07 | Longwater v2 replaces lakeside to home |
-| `HP2_FROM` | 2026-12-14 | Heron Pines v2 replaces hp1 to hp9 |
-| `MY2_FROM` | 2026-12-21 | Arvenwald v2 joins the Daily and the Weekend (36 holes) |
+| `SM2_FROM` | 2026-11-09 | Saltmarsh v2 (v8) |
+| `LW2_FROM` | 2026-11-09 | Longwater v2 replaces lakeside to home |
+| `HP2_FROM` | 2026-11-09 | Heron Pines v2 replaces hp1 to hp9 |
+| `MY2_FROM` | 2026-11-09 | Arvenwald v2 joins the Daily and the Weekend (36 holes) |
+
+Nelson, 2026-11-13: start the new Daily now. All four v2 courses and the clean drops start on Monday 2026-11-09 (the last Monday before the release), and the live boards were cleared for the launch, so no ranked round of 2026-11-09 to 2026-11-13 on the old holes stays.
 
 **Each date must be on or after the day it ships**, as `SM2_FROM`. Arvenwald (v6) was kept out of the ranked pools until Nelson had played it (2026-11-03); `MY2_FROM` brings the v2 course in, so it waits for his play-test like the others. The v6 holes `my1` to `my9` are retired too (out of Free play and the Range).
 

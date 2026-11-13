@@ -3,7 +3,10 @@
 // results below (found 2026-11-13 on release-8, before the clean drops) and the frozen rounds in drops-golden.json must never change.
 const RU = require('./rules.js'), HO = require('./holes.js'), REP = require('../api/_lib/replay/swing.js');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL ' + m); } };
-const OLD = '2026-11-10'; // a day on the old rule
+const OLD = '2026-11-10'; // the day whose sky the locked strokes below were found on (2026-11-13). The four v2 courses and the clean drops
+// start on 2026-11-09 (Nelson, 2026-11-13: the new Daily now), so the locked strokes force the old rule with R.dropsV: 1, and the version
+// checks use PRE, the day before DROPS_FROM
+const PRE = new Date(Date.parse(RU.DROPS_FROM) - 864e5).toISOString().slice(0, 10);
 // ---------- 1. the old rule, locked ----------
 // [hole, aim (centidegrees), power, club, the ball after the stroke] from the tee: the water ones drop by sim.js backOff (stroke + 1), the out of
 // bounds ones play again from the tee (stroke and distance)
@@ -53,13 +56,15 @@ const LOCK = [
   ["sm3", 32344, 1000, "D", [0,37]],
   ["sm3", 32344, 750, "D", [0,37]],
 ];
-{ const R = RU.round(OLD, 'daily'); let w = 0, o = 0;
+{ const R = { ...RU.round(OLD, 'daily'), dropsV: 1 }; let w = 0, o = 0;
   for (const [id, a, p, club, ball] of LOCK) { const n = RU.stroke(R, id, RU.start(id), { hole: 1, type: 'stroke', a, p, sx: 0, sy: 0, club, ms: 400 });
     const same = Math.abs(n.ball[0] - ball[0]) < 1e-6 && Math.abs(n.ball[1] - ball[1]) < 1e-6 && n.strokes === 2 && !n.drop;
     if (n.pen === 'water') w++; if (n.pen === 'ob') o++; ok(same && (n.pen === 'water' || n.pen === 'ob'), `old rule: ${id} ${club} ${a} ${p} gives ${n.pen} at ${n.ball.map(v => v.toFixed(6))} (locked ${ball})`); }
   ok(w === 17 && o === 27, `old rule: 17 water and 27 out of bounds strokes keep their results (${w}, ${o})`); }
 // the frozen rounds: real logs from days before DROPS_FROM, each with water penalties, replay to the same card (rules.js and the server replay)
-{ const G = require('./drops-golden.json'); ok(G.length >= 9, 'old rule: the frozen rounds are there (' + G.length + ')');
+// (the frozen logs dated from DROPS_FROM on were solver rounds of future days; since the start moved to 2026-11-09 those days play the
+// new rule, so only the rounds before DROPS_FROM are old-rule rounds)
+{ const G = require('./drops-golden.json').filter(g => g.key < RU.DROPS_FROM); ok(G.length >= 3, 'old rule: the frozen rounds before DROPS_FROM are there (' + G.length + ')');
   for (const g of G) { const R = Object.assign(RU.round(g.key, g.mode), { level: g.level }), r = RU.recordFrom(R, g.inputs);
     ok(JSON.stringify(r.strokes) === JSON.stringify(g.strokes) && JSON.stringify(r.putts) === JSON.stringify(g.putts) && JSON.stringify(r.holes) === JSON.stringify(g.holes), `old rule: the ${g.mode} of ${g.key} (${g.pens} penalties) keeps its card ${g.strokes.join('-')} (now ${r.strokes.join('-')})`);
     const x = REP.replay({ key: g.key, mode: g.mode, level: g.level, holes: g.holes, strokes: g.strokes, putts: g.putts, total: g.total, toPar: g.total - g.holes.reduce((a, id) => a + HO.hole(id).par, 0) }, g.inputs);
@@ -68,7 +73,7 @@ const LOCK = [
 const NEW = '2026-12-03', d = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
 // which rule a round plays: ranked days before DROPS_FROM keep the old one; Free play and the Range always play the new one
 ok(RU.DROPS_FROM === HO.SM2_FROM, `the drops change on the day the new Saltmarsh holes come in (${RU.DROPS_FROM})`);
-ok(RU.dropsV(RU.round(OLD, 'daily')) === 1 && RU.dropsV(RU.round(OLD, 'weekend')) === 1, 'a Daily and a Weekend before DROPS_FROM play the old rule');
+ok(RU.dropsV(RU.round(PRE, 'daily')) === 1 && RU.dropsV(RU.round(PRE, 'weekend')) === 1, 'a Daily and a Weekend before DROPS_FROM play the old rule');
 { const D0 = RU.DROPS_FROM, prev = new Date(Date.parse(D0) - 864e5).toISOString().slice(0, 10);
   ok(RU.dropsV(RU.round(prev, 'daily')) === 1 && RU.dropsV(RU.round(D0, 'daily')) === 2 && RU.dropsV(RU.round(D0, 'weekend')) === 2, `the rule changes on ${D0}, not on ${prev}`); }
 ok(RU.dropsV({ ...RU.round(OLD, 'daily'), mode: 'practice' }) === 2 && RU.dropsV({ ...RU.round(OLD, 'daily'), mode: 'course' }) === 2, 'the Range and Free play always play the new rule');
@@ -92,7 +97,7 @@ function clean(H, p) { const [x, y] = p, D = RU.DROP, z = H.h(x, y), g = H.grad(
 // an unplayable lie (found 2026-11-13): a drive that stops on a 46 % face on my2, and a 3 wood that stops at a drop-off
 for (const [id, a, p, club, kind] of [['my2', 743, 850, 'D', 'face'], ['my2', 33143, 1000, '3W', 'drop-off']]) { const H = HO.hole(id), n = RU.stroke(RU.round(NEW, 'daily'), id, RU.start(id), { hole: 1, type: 'stroke', a, p, sx: 0, sy: 0, club, ms: 400 });
   ok(n.pen === 'unplayable' && n.strokes === 2 && RU.unplayable(H, n.last.end) && clean(H, n.ball).length === 0 && d(n.ball, H.cup) >= d(n.last.end, H.cup), `new rule: a ${club} that stops at a ${kind} on ${id} is unplayable: 1 stroke, a clean drop at ${n.ball.map(v => v.toFixed(1))} no nearer the hole`);
-  const o = RU.stroke(RU.round(OLD, 'daily'), id, RU.start(id), { hole: 1, type: 'stroke', a, p, sx: 0, sy: 0, club, ms: 400 }); ok(!o.pen, `old rule: the same ${club} is played where it lies`); }
+  const o = RU.stroke({ ...RU.round(OLD, 'daily'), dropsV: 1 }, id, RU.start(id), { hole: 1, type: 'stroke', a, p, sx: 0, sy: 0, club, ms: 400 }); ok(!o.pen, `old rule: the same ${club} is played where it lies`); }
 // unplayable is never on the green, the fringe or in sand, and never where the ball is fine
 { let n = 0, bad = 0; for (const id of ['lakeside', 'sm5v2', 'my2', 'hp4']) { const H = HO.hole(id), [X0, X1, Y0, Y1] = H.spec.bounds;
     for (let y = Y0 + 2; y < Y1; y += 3) for (let x = X0 + 2; x < X1; x += 3) { const s = H.surf(x, y); if (!['green', 'fringe', 'bunker', 'pot', 'fairway'].includes(s)) continue; n++;

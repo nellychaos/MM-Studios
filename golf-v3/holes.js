@@ -970,14 +970,15 @@
   // v8 Saltmarsh v2 (2026-11-13): from SM2_FROM the Daily and the Weekend draw the nine new Saltmarsh holes (smNv2) in place of sm1 to sm9.
   // New ids, so new boards and new personal bests; every day before SM2_FROM keeps the old holes, so its ranked replays still verify.
   // SM2_FROM must be a future Monday on or after the day this ships (a Daily changes only from a future Monday, VENUE-AUDIT.md)
-  const SM2_FROM = '2026-11-30', POOL27B = POOL27.map(id => /^sm\d$/.test(id) ? id + 'v2' : id);
+  const SM2_FROM = '2026-11-09', POOL27B = POOL27.map(id => /^sm\d$/.test(id) ? id + 'v2' : id);
   // v9 the other courses' v2 holes, one Monday apart, so the four courses do not all change on one day. Each pool swaps a course's old ids for
   // the ids that retired them (spec.retired). Like SM2_FROM, each date must be a future Monday on or after the day it ships
   const swapTo = (ids, re) => ids.map(id => { const s = SPECS.find(q => q.id === id); return s && s.retired && re.test(s.retired) ? s.retired : id; });
-  const LW2_FROM = '2026-12-07', POOL27C = swapTo(POOL27B, /^lw\dv2$/);
-  const HP2_FROM = '2026-12-14', POOL27D = swapTo(POOL27C, /^hp\dv2$/);
+  const LW2_FROM = '2026-11-09', POOL27C = swapTo(POOL27B, /^lw\dv2$/);
+  const HP2_FROM = '2026-11-09', POOL27D = swapTo(POOL27C, /^hp\dv2$/);
   // Arvenwald (v6) stayed out of the ranked pools until Nelson had played it (2026-11-03). From MY2_FROM the v2 course joins them: 36 holes
-  const MY2_FROM = '2026-12-21', POOL36 = POOL27D.concat(SPECS.filter(s => /^my\dv2$/.test(s.id)).map(s => s.id));
+  // Nelson, 2026-11-13: the four v2 courses start together on 2026-11-09 (the new Daily now; the live boards were cleared for the launch)
+  const MY2_FROM = '2026-11-09', POOL36 = POOL27D.concat(SPECS.filter(s => /^my\dv2$/.test(s.id)).map(s => s.id));
   const POOLS = [{ from: '0000-00-00', ids: POOL27 }, { from: SM2_FROM, ids: POOL27B }, { from: LW2_FROM, ids: POOL27C }, { from: HP2_FROM, ids: POOL27D }, { from: MY2_FROM, ids: POOL36 }];
   const poolFor = key => { let P = POOLS[0]; for (const q of POOLS) if (String(key) >= q.from) P = q; return P; };
   const cache = {};

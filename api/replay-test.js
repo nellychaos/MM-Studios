@@ -157,12 +157,16 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
   { const B = playRound('2026-10-30', 'daily', 2), y = G3.replay(B.rec, B.inputs); ok(y.matched, `Scout Swing: a day on the 27-hole pool replays (2026-10-30, ${B.rec.holes.join(', ')}: ${B.rec.strokes.join('-')})`); }
   // v8 Saltmarsh v2 (golf-v3/holes.js SM2_FROM, 2026-11-30): the new holes have new ids, so the days before keep the old Saltmarsh holes and
   // their replays; the days from it draw the new ones
-  { const HO = require('../golf-v3/holes.js'), OLD = playRound('2026-11-29', 'daily', 1), y = G3.replay(OLD.rec, OLD.inputs);
-    ok(HO.SM2_FROM === '2026-11-30' && OLD.rec.holes.some(id => /^sm\d@/.test(id)) && y.matched, `Scout Swing: the last day on the old Saltmarsh holes replays (2026-11-29, ${OLD.rec.holes.join(', ')}: ${OLD.rec.strokes.join('-')})`);
-    const N = playRound('2026-12-03', 'daily', 1), z = G3.replay(N.rec, N.inputs);
-    ok(N.rec.holes.filter(id => /^sm\dv2@/.test(id)).length >= 2 && z.matched, `Scout Swing: a Daily on the Saltmarsh v2 holes replays (2026-12-03, ${N.rec.holes.join(', ')}: ${N.rec.strokes.join('-')}), ${z.cpuMs} ms of CPU`);
+  // (Nelson, 2026-11-13: all four v2 courses start on 2026-11-09, so the days are found from SM2_FROM: the day before, and the first days
+  // from it whose Daily has two Saltmarsh v2 holes and whose Weekend has five)
+  { const HO = require('../golf-v3/holes.js'), RUs = require('../golf-v3/rules.js'), dayAt = k => new Date(Date.parse(HO.SM2_FROM + 'T00:00:00Z') + k * 864e5).toISOString().slice(0, 10);
+    const smv2 = (k, m) => RUs.round(dayAt(k), m).holes.filter(id => /^sm\dv2@/.test(id)).length, firstDay = (m, n) => { for (let k = 0; k < 400; k++) if (smv2(k, m) >= n) return dayAt(k); return null; };
+    const PRE = dayAt(-1), DN = firstDay('daily', 2), DW = firstDay('weekend', 5), OLD = playRound(PRE, 'daily', 1), y = G3.replay(OLD.rec, OLD.inputs);
+    ok(HO.SM2_FROM === '2026-11-09' && OLD.rec.holes.some(id => /^sm\d@/.test(id)) && y.matched, `Scout Swing: the last day on the old Saltmarsh holes replays (${PRE}, ${OLD.rec.holes.join(', ')}: ${OLD.rec.strokes.join('-')})`);
+    const N = playRound(DN, 'daily', 1), z = G3.replay(N.rec, N.inputs);
+    ok(N.rec.holes.filter(id => /^sm\dv2@/.test(id)).length >= 2 && z.matched, `Scout Swing: a Daily on the Saltmarsh v2 holes replays (${DN}, ${N.rec.holes.join(', ')}: ${N.rec.strokes.join('-')}), ${z.cpuMs} ms of CPU`);
     ok(Games.get('swing').check(N.rec).length === 0, 'Scout Swing: a Saltmarsh v2 record passes the registry check: ' + (Games.get('swing').check(N.rec).join('; ') || 'ok'));
-    const W = playRound('2026-12-03', 'weekend', 2), wz = G3.replay(W.rec, W.inputs);
+    const W = playRound(DW, 'weekend', 2), wz = G3.replay(W.rec, W.inputs);
     ok(W.rec.holes.filter(id => /^sm\dv2@/.test(id)).length >= 5 && wz.matched, `Scout Swing: a Weekend on the Saltmarsh v2 holes replays (${W.rec.holes.join(', ')}: ${W.rec.strokes.join('-')})`);
     { const rec = clone(N.rec); rec.holes = rec.holes.map(id => id.replace(/^(sm\d)v2@/, '$1@')); ok(G3.replay(rec, N.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: an old Saltmarsh hole claimed on a new day is caught'); }
     { const rec = clone(OLD.rec); rec.holes = rec.holes.map(id => id.replace(/^(sm\d)@/, '$1v2@')); ok(G3.replay(rec, OLD.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: a new Saltmarsh hole claimed on an old day is caught'); } }
@@ -202,7 +206,9 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
   { const RU = require('../golf-v3/rules.js'), HO = require('../golf-v3/holes.js'), SWB = require('../tools/difficulty/swing.js'), G = require('../golf-v3/drops-golden.json');
     const recOf = (R, inputs, level) => { const r = RU.recordFrom(R, inputs), pars = R.holes.map(id => HO.hole(id).par), par = pars.reduce((x, y) => x + y, 0);
       return { key: R.key, no: Games.today('swing', R.key).no, mode: R.mode, holes: R.holes, pars, strokes: r.strokes, putts: r.putts, total: r.total, par, toPar: r.toPar, puttsTotal: r.putts.reduce((x, y) => x + y, 0), skyLabel: R.sky.mph + ' mph wind', level }; };
-    for (const g of [G[0], G.find(x => x.mode === 'weekend')]) { const R = Object.assign(RU.round(g.key, g.mode), { level: g.level }), rec = recOf(R, g.inputs, g.level), y = G3.replay(rec, g.inputs);
+    const GB = G.filter(x => x.key < RU.DROPS_FROM); // the frozen rounds before the clean drops (the later solver logs now play the new rule)
+    ok(GB.length >= 1, 'Scout Swing: a frozen round from before the clean drops is there');
+    for (const g of [GB.find(x => x.mode === 'daily') || GB[0], GB.find(x => x.mode === 'weekend')].filter(Boolean)) { const R = Object.assign(RU.round(g.key, g.mode), { level: g.level }), rec = recOf(R, g.inputs, g.level), y = G3.replay(rec, g.inputs);
       ok(y.matched && rec.strokes.join() === g.strokes.join(), `Scout Swing: a frozen ${g.mode} with water from before the clean drops still replays to its card (${g.key}: ${g.strokes.join('-')})`); }
     let N = null; for (let k = 0; k < 20 && !N; k++) { const key = new Date(Date.parse(RU.DROPS_FROM) + k * 864e5).toISOString().slice(0, 10), R = Object.assign(RU.round(key, 'daily'), { level: 'intermediate' }), P = SWB.golfer('novice', k + 1, 'intermediate'), inputs = []; let dr = 0;
       R.holes.forEach((id, h) => { let st = RU.start(id); while (!st.done) { const e = Object.assign(SWB.shot(R, id, st, P, h + 1), { hole: h + 1, tick: inputs.length, type: 'stroke' }); inputs.push(e); st = RU.stroke(R, id, st, e); if (st.drop && st.pen !== 'ob') dr++; } });

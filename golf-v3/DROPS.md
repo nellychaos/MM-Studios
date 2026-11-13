@@ -62,7 +62,7 @@ The server replays every stroke, so the search is deterministic. It uses integer
 
 ### Versioning
 
-The rule changes ranked replays. So it is versioned by day, as the hole pools are. A ranked Daily or Weekend with a day key before `DROPS_FROM` keeps the old rule. `DROPS_FROM` is `holes.js SM2_FROM` (2026-11-30): the drops come in with the Saltmarsh v2 holes. Free play and the Range always play the new rule. `drops.test.js` locks the old rule: 44 tee shots and 9 real rounds with water, frozen before the change, must keep their results.
+The rule changes ranked replays. So it is versioned by day, as the hole pools are. A ranked Daily or Weekend with a day key before `DROPS_FROM` keeps the old rule. `DROPS_FROM` is `holes.js SM2_FROM` (2026-11-09, moved from 2026-11-30 by Nelson on 2026-11-13): the drops come in with the Saltmarsh v2 holes. Free play and the Range always play the new rule. `drops.test.js` locks the old rule: 44 tee shots and 9 real rounds with water, frozen before the change, must keep their results.
 
 ## In play
 
