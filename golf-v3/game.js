@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { W, makeWorld, buildHole, prepareHole, stageHole, takeHole, dropStage, tick, flightFx, flatParts } from './world.js';
 import { makeScout } from './scout.js';
+import { cardHTML, fieldHTML, ensureStyle as scStyle } from './ui/scorecard.js'; // the printed scorecard and the field at the same point (Nelson 2026-11-13)
 import { Q } from './quality.js'; // the quality tier (phone, laptop, desktop; lite on top): the switches for every effect
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
@@ -537,8 +538,18 @@ const NAMES = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: '
 function holeDone() { if (G.R.mode === 'practice') { const h = H(), d = G.st.strokes - h.par; fb(G.st.strokes === 1 ? 'Hole in one' : (NAMES[d] || `+${d}`), 'Again', 1400); if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, 'practice'); return setTimeout(() => retee(), 1500 / FAST); } const h = H(), d = G.st.strokes - h.par; G.res.push(d); if (G.ranked && G.hi + 1 < G.R.holes.length) mstore.progress(dailyRec(G.hi + 1)); G.busy = true; mode('card'); hud(); if (G.guide >= 0) { localStorage.setItem('g3.guided', '1'); G.guide = -1; coach(''); }
   const name = G.st.picked ? 'Picked up' : G.st.strokes === 1 ? 'Hole in one' : (NAMES[d] || `+${d}`), last = G.hi + 1 >= G.R.holes.length, gh = G.ghost && G.ghost.rec.strokes[G.hi];
   fb(name, '', 1600);
-  $('card').innerHTML = `<div class="bc" style="color:var(--o)">Hole ${G.hi + 1} · ${h.name}</div><h2>${name}</h2><p>${PL(G.st.strokes, 'stroke')} · par ${h.par} · ${PL(G.st.putts, 'putt')}${gh != null ? `<br>${esc(G.ghost.name || 'Your friend')}: ${gh}` : ''}</p>
+  // the card between holes: the hole, the printed scorecard of the round so far and, on a Daily, the field at the same point
+  const k = G.hi + 1, sofar = RU.recordFrom(G.R, G.log), hs = G.R.holes.map(id => HO.hole(id)), st = sofar.strokes.slice(0, k), toPar = st.reduce((a, s, i) => a + s - hs[i].par, 0);
+  if (G.ranked && mstore && G.R.mode === 'daily') mstore.progress(dailyRec(k)); // the round so far: it counts as it stands if the golfer leaves (as Smash and Sixes), and the field sees it
+  scStyle();
+  $('card').innerHTML = `<div class="bc" style="color:var(--o)">Hole ${k} · ${esc(h.name)}</div><h2>${name}</h2><p>${PL(G.st.strokes, 'stroke')} · par ${h.par} · ${PL(G.st.putts, 'putt')}</p>
+    ${cardHTML({ holes: hs, strokes: st, putts: sofar.putts.slice(0, k), now: G.hi, title: G.R.mode === 'weekend' ? 'Weekend 9' : G.R.mode === 'daily' ? `Daily round · ${G.R.key}` : 'Round', dist: fD,
+      extra: G.ghost ? [{ label: G.ghost.name || 'Friend', strokes: G.ghost.rec.strokes }] : [] })}
+    ${G.R.mode === 'daily' && conn ? '<div id="ssField" aria-live="polite"></div>' : ''}
     <div class="row"><button id="nx">${last ? 'See the round' : 'Next hole'}</button></div>`;
+  if (G.R.mode === 'daily' && conn) { const R0 = G.R, at = k; conn.request('GET', `/daily/swing/field?through=${at}&toPar=${toPar}&key=${R0.key}`)
+    .then(f => { const el = $('ssField'); if (el && G.R === R0 && G.hi + 1 === at) el.innerHTML = fieldHTML(f, { toPar, strokes: st[at - 1] }); })
+    .catch(() => { const el = $('ssField'); if (el) el.remove(); }); } // offline or an old server: the card without the field
   if (!last) stageHole(world, HO.hole(G.R.holes[G.hi + 1]), { num: G.hi + 2 }); // the next hole is made while this card shows
   if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, G.R.mode); setTimeout(() => $('card').classList.add('on'), 700 / FAST); $('nx').onclick = () => last ? roundDone() : startHole(G.hi + 1); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

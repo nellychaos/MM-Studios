@@ -232,6 +232,10 @@
       glyph: d => (d <= -2 ? '◎' : d === -1 ? '●' : d === 0 ? '○' : d === 1 ? '□' : '■'),
       strip(r) { const g = (r.strokes || []).map((s, i) => this.glyph(s - num((r.pars || [])[i], s))).join(' '), t = this.shotsText(r); return t ? g + '\n' + t : g; },
       stripText(r) { return (r.strokes || []).map((s, i) => `hole ${i + 1}: ${s} on a par ${(r.pars || [])[i]}`).join(', '); },
+      // the score after hole k (1-based), for the field at the same point (api/_lib/field.js): null when the record has not reached hole k
+      splitAt(r, k) { const st = r && r.strokes, pars = r && r.pars; if (!Array.isArray(st) || !Array.isArray(pars) || st.length < k || pars.length < k) return null;
+        const s = st.slice(0, k), p = pars.slice(0, k); if (!s.every(Number.isInteger) || !p.every(Number.isInteger)) return null;
+        const total = s.reduce((a, b) => a + b, 0); return { strokes: s, total, toPar: total - p.reduce((a, b) => a + b, 0) }; },
       check(r) {
         const why = [], st = r.strokes, pars = r.pars;
         if (!Array.isArray(st) || !Array.isArray(pars) || st.length !== pars.length || st.length > this.rules.holes) return ['bad scorecard'];

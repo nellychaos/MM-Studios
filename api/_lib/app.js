@@ -381,6 +381,9 @@ ROUTES.push(...REWARDS.routes);
 const SOCIAL = require('./social.js')({ db, Core, Games, words, auth, HttpError, bad, code, gameOf, name, today, scored, standing, week, REPLAY });
 ROUTES.push(...SOCIAL.routes);
 
+// the field at the same point: today's golfers after the same hole, for the card between holes (field.js)
+ROUTES.push(...require('./field.js')({ db, Games, auth, HttpError, bad, today, name }).routes);
+
 function cors(req, res) {
   const origin = req.headers.origin, allow = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (origin && allow.includes(origin)) {
