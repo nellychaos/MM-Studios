@@ -9,7 +9,9 @@
 //   look.toon(map, crease)    a toon material for a texture (null: a plain colour, set .color after)
 //   look.hull[crease ? 1 : 0] the outline material for a mesh with or without the crease mask
 //   look.dress(root, { outline })   a loaded Scout: toon on the body, the face unlit, a hull for each mesh (outline: false on phones)
-const DEFAULTS = { shade: 0.62, rim: 0xffd2b0, rimMix: 0.35, rimEdge: 0.3, outline: 0x3a1a0a, width: 0.009, key: '' };
+// toneMapped: false keeps Scout out of the renderer's tone mapping (Swing draws with ACES, which turns his orange red and flattens the bands;
+// Sixes has no tone mapping, so the default changes nothing there)
+const DEFAULTS = { shade: 0.62, rim: 0xffd2b0, rimMix: 0.35, rimEdge: 0.3, outline: 0x3a1a0a, width: 0.009, toneMapped: true, key: '' };
 const glsl = x => (Number.isInteger(x) ? x.toFixed(1) : String(x)); // a float literal (0.35, 1.0)
 
 export function scoutLook(THREE, opts = {}) {
@@ -18,7 +20,7 @@ export function scoutLook(THREE, opts = {}) {
   gradient.minFilter = gradient.magFilter = THREE.NearestFilter; gradient.needsUpdate = true;
   function toon(map, crease) {
     if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
-    const m = new THREE.MeshToonMaterial({ map, gradientMap: gradient });
+    const m = new THREE.MeshToonMaterial({ map, gradientMap: gradient }); if (!P.toneMapped) m.toneMapped = false;
     m.onBeforeCompile = sh => {
       sh.uniforms.uRim = { value: new THREE.Color(P.rim) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrease;' + (crease ? '\nattribute float _outline;' : ''))
@@ -29,7 +31,7 @@ export function scoutLook(THREE, opts = {}) {
     m.customProgramCacheKey = () => (crease ? 'scout-toon-crease' : 'scout-toon') + tag;
     return m;
   }
-  const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: P.outline, side: THREE.BackSide });
+  const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: P.outline, side: THREE.BackSide }); if (!P.toneMapped) m.toneMapped = false;
     m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + (crease ? '\nattribute float _outline;' : ''))
       .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normalize(normal) * ${glsl(P.width)}` + (crease ? ' * _outline;' : ';')); };
     m.customProgramCacheKey = () => (crease ? 'scout-hull-crease' : 'scout-hull') + tag; return m; };
@@ -42,7 +44,7 @@ export function scoutLook(THREE, opts = {}) {
     const hulls = [];
     for (const x of meshes) {
       if (!x.visible || /^prop_/.test(x.name) || (x.parent && /^prop_/.test(x.parent.name))) continue; // the props (bat, racquet) stay as they are
-      if (x.name.startsWith('Scout_Face')) { const m = x.material; x.material = new THREE.MeshBasicMaterial({ map: m.map, transparent: m.transparent, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); continue; }
+      if (x.name.startsWith('Scout_Face')) { const m = x.material; x.material = new THREE.MeshBasicMaterial({ map: m.map, transparent: m.transparent, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: P.toneMapped }); continue; }
       const map = x.material && x.material.map, crease = !!x.geometry.attributes._outline, k = (map ? map.uuid : '-') + crease;
       if (!mats.has(k)) mats.set(k, toon(map, crease)); x.material = mats.get(k);
       if (o.outline !== false) { const h = x.clone(); h.material = hull[crease ? 1 : 0]; h.userData.scoutHull = true; h.frustumCulled = x.frustumCulled; x.parent.add(h); hulls.push(h); }
