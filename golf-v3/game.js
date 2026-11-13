@@ -504,14 +504,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms / FAST));
 const PEN = { water: 'Water', ob: 'Out of bounds', unplayable: 'Unplayable lie' };
 function penSub(n) { const d = n.drop; if (!d) return 'One stroke penalty'; if (n.pen === 'ob' || d.kind === 'back') return 'Penalty: 1 stroke, play again from the same spot';
   return d.kind === 'zone' ? 'Penalty: 1 stroke, drop zone' : 'Penalty: 1 stroke, drop'; }
-function dropMarks(n) { if (G.dropMk) { world.scene.remove(G.dropMk); G.dropMk.traverse(o => { if (o.geometry) o.geometry.dispose(); }); G.dropMk = null; }
+// a flat ring (or disc, r0 = 0) laid on the ground: every vertex at the ground's height plus lift, so it hugs a slope; depth-tested (Scout
+// and the ball stand in front of it), drawn after the ground with a polygon offset so it never flickers into the grass
+function groundRing(h, cx, cy, r0, r1, col, op, lift = .04, n = 48) { const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+    for (const r of [r0, r1]) { const x = cx + c * r, y = cy + sn * r, v = W(x, y, h.h(x, y) + lift); pos.push(v.x, v.y, v.z); } }
+  for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.renderOrder = 3; return m; }
+function dropMarks(n) { if (G.dropMk) { world.scene.remove(G.dropMk); G.dropMk.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); G.dropMk = null; }
   if (!n || !n.drop || !n.drop.from) return; const h = H(), d = n.drop, A = d.at, E = d.from, g = new THREE.Group(), z = p => h.h(p[0], p[1]);
-  const area = flatParts([[new THREE.CircleGeometry(1, 40), '#FFFFFF', .14, 0], [new THREE.RingGeometry(1, 1.12, 48), '#FFFFFF', .95, .002]], { depthTest: false, side: THREE.DoubleSide, fog: false, toneMapped: false }, 7);
-  area.position.copy(W(A[0], A[1], z(A) + .06)); g.add(area);
-  const far = Math.hypot(E[0] - A[0], E[1] - A[1]); if (far > 1.5) { const m = flatParts([[new THREE.RingGeometry(.45, .6, 32), '#FF5408', 1, 0], [new THREE.CircleGeometry(.16, 16), '#FF5408', 1, .002]], { depthTest: false, side: THREE.DoubleSide, fog: false, toneMapped: false }, 7);
-    m.position.copy(W(E[0], E[1], z(E) + .08)); g.add(m);
-    const P = [], k = Math.max(2, Math.ceil(far / 2)); for (let i = 0; i <= k; i++) { const f = i / k, x = E[0] + (A[0] - E[0]) * f, y = E[1] + (A[1] - E[1]) * f; P.push(W(x, y, z([x, y]) + .25)); }
-    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), new THREE.LineDashedMaterial({ color: '#FFFFFF', transparent: true, opacity: .85, depthTest: false, dashSize: .8, gapSize: .5 })); l.computeLineDistances(); l.renderOrder = 6; g.add(l); }
+  g.add(groundRing(h, A[0], A[1], 0, 1, '#FFFFFF', .16), groundRing(h, A[0], A[1], 1, 1.12, '#FFFFFF', .95)); // the drop area
+  const far = Math.hypot(E[0] - A[0], E[1] - A[1]); if (far > 2.2) { g.add(groundRing(h, E[0], E[1], .42, .58, '#FF5408', 1, .06, 32), groundRing(h, E[0], E[1], 0, .16, '#FF5408', 1, .06, 16)); // where it went in
+    const P = [], k = Math.max(2, Math.ceil(far / 1.5)), u = [(A[0] - E[0]) / far, (A[1] - E[1]) / far]; // the line, from the mark's edge to the ring's edge
+    for (let i = 0; i <= k; i++) { const f = .6 + (far - 1.75) * i / k, x = E[0] + u[0] * f, y = E[1] + u[1] * f; P.push(W(x, y, z([x, y]) + .12)); }
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), new THREE.LineDashedMaterial({ color: '#FFFFFF', transparent: true, opacity: .9, dashSize: .7, gapSize: .45, depthWrite: false })); l.computeLineDistances(); l.renderOrder = 3; g.add(l); }
   world.scene.add(g); G.dropMk = g; }
 // the penalty beat: the message, the marks, and (water or unplayable, a drop near where it went in) the landing camera turns to the drop
 async function penaltyShow(h, n, r) { fb(PEN[n.pen] || 'Penalty', penSub(n), 2200); dropMarks(n);
