@@ -80,7 +80,7 @@ const GAMES = {
     firstShot: "(() => { if (V3.mode === 'overview') document.getElementById('skip').click(); return (V3.mode === 'aim' || V3.mode === 'putt') && !V3.busy; })()",
     play: 'V3.R && V3.R.key',
     // the bot plays the round (the qa-smoke shot: the suggested club at the pin), skips each flyby and hole card; run at each input tick
-    step: `(() => { const G = V3; if (G.mode === 'overview') { document.getElementById('skip').click(); return 'skip'; } if (G.mode === 'card') { const b = document.getElementById('nx'); if (b && !G.taking) { (window.__perf.nx = window.__perf.nx || []).push(performance.now()); b.click(); } return 'card'; }
+    step: `(() => { const G = V3; if (G.mode === 'overview') { document.getElementById('skip').click(); return 'skip'; } if (G.mode === 'card') { const b = document.getElementById('nx'); if (b && !G.taking) { if (G.hi + 1 < G.R.holes.length) (window.__perf.nx = window.__perf.nx || []).push(performance.now()); b.click(); } return 'card'; }
       if ((G.mode === 'aim' || G.mode === 'putt') && !G.busy) { const h = G.api.H(), d = Math.hypot(h.cup[0] - G.st.ball[0], h.cup[1] - G.st.ball[1]), c = GolfSim.CLUBS.find(c => c.id === G.club), l = GolfSim.SURF[h.surf(...G.st.ball)].pow || 1;
         G.api.play(0, c.id === 'P' ? Math.min(1, Math.sqrt(d * 1.12 / GolfRules.puttMax(d))) : Math.min(1, Math.min(d, G.target) / (c.carry * l) * .97)); return 'shot'; } return G.mode; })()`,
     keys: [], touchAt: (w, h) => ({ x: w * 0.85, y: h * 0.3 }) // a tap with no drag: the stage starts a stroke and cancels it (no swing)
@@ -177,10 +177,10 @@ async function runOne(cdp, gameName, profName, base, o = {}) { const FLOW = o.fl
       loafTop: topScripts(D.loaf)
     };
     if (g.firstShot && out.flow) out.play.firstShot = out.flow.firstBallAt;
-    // Swing: each Next hole tap in the window and the longest main-thread task in the 3 s after it (the hole change), and the time
-    // until the new hole's flyby starts (V3.mode 'overview', sampled by the bot's step: a bound, not exact)
+    // Swing: each Next hole tap in the window (not the last card's: that opens the round's result) and the longest main-thread task in the 3 s after it
+    // (the hole change); nextHoleMax can carry a budget. And the quality tier the page chose (golf-v3/quality.js)
     if (gameName === 'swing') { const nx = await P.ev(`(window.__perf.nx || []).filter(t => t >= ${T0} && t <= ${T1})`).catch(() => []), lt = await P.ev('window.__perf.lt').catch(() => []);
-      out.play.nextHole = { tier: await P.ev('window.SwingQ ? SwingQ.tier + (SwingQ.lite ? \' lite\' : \'\') : null').catch(() => null), n: nx.length, longTaskMax: r1(Math.max(0, ...nx.flatMap(t => lt.filter(x => x[0] >= t - 5 && x[0] <= t + 3000).map(x => x[1])))) }; }
+      out.play.nextHole = { tier: await P.ev('window.SwingQ ? SwingQ.tier + (SwingQ.lite ? \' lite\' : \'\') : null').catch(() => null), n: nx.length, longTaskMax: r1(Math.max(0, ...nx.flatMap(t => lt.filter(x => x[0] >= t - 5 && x[0] <= t + 3000).map(x => x[1])))) }; out.play.nextHoleMax = out.play.nextHole.longTaskMax; }
   } catch (e) { out.error = e.message; }
   await P.close();
   return out;

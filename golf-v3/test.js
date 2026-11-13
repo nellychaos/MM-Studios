@@ -22,6 +22,11 @@ T('labels match the hollow', () => { let n = 0, wall = 0, gr = 0, ex = []; const
         if ((sf === 'green' || sf === 'fringe') && (d > .02 || lip > .02)) { gr++; if (ex.length < 3) ex.push(`${id} ${x.toFixed(1)},${y.toFixed(1)} ${sf} on a ${d > .02 ? 'pit' : 'lip'}`); } } } }
   ok(!wall, `a ball on a pit wall is in the hazard (${n} points, ${wall} outside it) ${ex.join('; ')}`);
   ok(!gr, `every green and fringe point reads the green's own surface (${gr} on a pit or lip, ${Date.now() - t0} ms)`); });
+// swing-perf-3: the drawn ground types (golf-v3/surf-grid.js, the terrain's splat textures) are H.surf's own cells: its 1 m lattice and
+// edge refinement read the same type in every 0.5 m cell as H.surf of a fresh build, on one hole of each course (a pinned one included)
+T('drawn ground types match H.surf', () => { const SG = require('./surf-grid.js'); for (const id of ['longwater', 'sm4@B', 'hp6', 'my3@F']) { const H1 = HO.hole(id), H2 = HO.build(H1.spec), g = SG.make(H1, HO.SID); let d = 0, n = 0;
+    for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { n++; if (HO.SID[g.cls[j * g.nx + i]] !== H2.surf(g.x0 + (i + .5) / 2, g.y0 + (j + .5) / 2)) d++; }
+    ok(n > 50000 && !d, `${id}: ${d} of ${n} cells differ`); } });
 T('lie changes the shot', () => { const h = HO.hole('narrows'), c = SIM.CLUBS.find(c => c.id === '7i'); const d = {};
   for (const lie of ['fairway', 'rough', 'fescue']) d[lie] = SIM.shoot(h, h.tee, 0, c, 1, 0, 0, [0, 0], { still: true, lie }).carry; ok(d.fairway > d.rough && d.rough > d.fescue, 'carry by lie ' + JSON.stringify(d)); });
 T('holes', () => { const R = { 3: [120, 190], 4: [270, 400] /* v4: 270 lets sm7 Kettle be a drivable short four */, 5: [430, 520] }; ok(HO.SPECS.length >= 9, '9 holes');
