@@ -144,7 +144,29 @@
       if (L.type === 'gorge') return -L.h * (1 - ss(L.floor, L.floor + L.wall, polyDist(L.pts, x, y)));
       // ring: a bank round a point (the rim of a punchbowl)
       if (L.type === 'ring') return L.h * bump(Math.sqrt((x - L.x) ** 2 + (y - L.y) ** 2) - L.r, L.w);
+      // v8 links relief (Saltmarsh v2, 2026-11-13). No older hole uses these types, so their ground is unchanged.
+      // rumple: links humps and hollows, h metres of value noise at a wavelength of l metres, over the whole hole or inside a region
+      // (an ellipse {x,y,rx,ry,a} or a path {pts,w}) that fades out over edge (a share of its size)
+      if (L.type === 'rumple') { const m = L.rx || L.pts ? 1 - ss(1, 1 + (L.edge || .4), inside(L, x, y)) : 1; if (!m) return 0; const sd = S.sd_ + 503 + (L.k || 0) * 7;
+        return m * L.h * ((vn2(x / L.l, y / L.l, sd) - .5) * 1.5 + (vn2(x / (L.l * .43) + 7.3, y / (L.l * .43) + 2.1, sd + 1) - .5) * .6); }
+      // cliff: the land falls h metres past a ragged line (the high side on the left of its direction, as step) over a face 2 w metres wide,
+      // with a turf lip of lip metres on the top edge and the line pushed in and out by up to jag metres of noise along its length
+      if (L.type === 'cliff') { const q = pnear(L.pts, x, y), sd = q[0] * q[2] + (L.jag ? L.jag * fb2(q[1] / 26, .5, S.sd_ + 511) * 1.6 : 0);
+        return fadeEnds(L, x, y, -L.h * (1 - ss(-L.w, L.w, sd)) + (L.lip || 0) * bump(sd - L.w - 1.5, 3)); }
+      // crest: a cross ridge h high along a line, its face on the near side (the right of the line's direction) wf metres wide and its back
+      // wb metres wide (a sharp face and a long back hide what is past it). jag: the line wanders by up to jag metres; hv: its height by up to that share
+      if (L.type === 'crest') { const q = pnear(L.pts, x, y), sd = q[0] * q[2] + (L.jag ? L.jag * fb2(q[1] / 26, 1.5, S.sd_ + 513) * 1.6 : 0), hh = L.h * (1 + (L.hv || 0) * fb2(q[1] / 34, 2.5, S.sd_ + 514) * 1.6);
+        return fadeEnds(L, x, y, hh * bump(sd, sd > 0 ? L.wb : L.wf)); }
+      // tiers: raised beaches up a direction d from (x, y): each step [s, h, w] rises h metres over 2 w metres, centred s metres along d; jag: each bank wanders by up to jag metres
+      if (L.type === 'tiers') { const d = L.d || [0, 1], s = (x - (L.x || 0)) * d[0] + (y - (L.y || 0)) * d[1], c = (y - (L.y || 0)) * d[0] - (x - (L.x || 0)) * d[1]; let v = 0;
+        L.steps.forEach((T, i) => { const j = L.jag ? L.jag * fb2(c / 30, i * 3.7, S.sd_ + 515) * 1.6 : 0; v += T[1] * ss(T[0] - T[2], T[0] + T[2], s - j); }); return v; }
+      // bowl: a punchbowl h deep with a flat floor out to floor x r metres, its banks rising to r, and a rim of rim metres (rw wide) round it; jag: the outline swells and pinches by up to that share
+      if (L.type === 'bowl') { let d = Math.sqrt((x - L.x) ** 2 + (y - L.y) ** 2); if (L.jag && d > 1e-6) d /= Math.max(.5, 1 + L.jag * fb2((x - L.x) / d * 1.15 + 20, (y - L.y) / d * 1.15 + 20, S.sd_ + 517) * 1.7); return -L.h * (1 - ss(L.r * (L.floor || .5), L.r, d)) + (L.rim || 0) * bump(d - L.r, L.rw || 8); }
       return 0; }
+    // fade: a line feature dies out over fade metres past its two ends (step, cliff, crest)
+    function fadeEnds(L, x, y, v) { if (!L.fade) return v; const P = L.pts, n = P.length, b0 = ((P[0][0] - x) * (P[1][0] - P[0][0]) + (P[0][1] - y) * (P[1][1] - P[0][1])) / Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]),
+        b1 = ((x - P[n - 1][0]) * (P[n - 1][0] - P[n - 2][0]) + (y - P[n - 1][1]) * (P[n - 1][1] - P[n - 2][1])) / Math.hypot(P[n - 1][0] - P[n - 2][0], P[n - 1][1] - P[n - 2][1]);
+      return v * (1 - ss(0, L.fade, b0)) * (1 - ss(0, L.fade, b1)); }
     // v6 relief: shelves flatten the ground to a set height inside an ellipse (a landing terrace, a green shelf) after the features above;
     // walls lift the land outside the bounds into mountain sides (seen from the course, never played: the ball is out of bounds there)
     const shelves = (S.lift || []).filter(L => L.type === 'shelf'), walls = (S.lift || []).find(L => L.type === 'walls');
@@ -370,56 +392,146 @@
     trees: [{ x0: -90, x1: -18, y0: -10, y1: 240, n: 90 }, { x0: 40, x1: 95, y0: -10, y1: 190, n: 60 }, { x0: 62, x1: 95, y0: 190, y1: 530, n: 50 }, { x0: -90, x1: -56, y0: 240, y1: 530, n: 60 },
       [-14, 300, 5, 19], [-22, 312, 5.5, 20], [-28, 296, 5, 18], [40, 320, 5.5, 19], [48, 332, 5, 20], [36, 340, 4.5, 17], { x0: -60, x1: 70, y0: 515, y1: 530, n: 30 }],
     crowd: [{ x: 18, y: 496, r: 8, n: 40 }, { x: -38, y: 500, r: 7, n: 30 }, { x: -10, y: 520, r: 8, n: 40 }] },  // ================== v2 pool (from POOL_V2 day): two more courses, 9 holes each, each with its own feel ==================
+  // ================== v8: Saltmarsh v2 (2026-11-13). Nine new links holes with new ids (smNv2), so new boards and new Daily picks ==================
+  // The v5 Saltmarsh holes (sm1 to sm9, below) stay for the replays of the days they were played (POOLS); 'retired' keeps them out of Free
+  // play and the Range. These holes come first, so a hole's number on the course (world.js) is 1 to 9. Links ground: rumpled fairways
+  // (lift 'rumple'), sea cliffs and coves ('cliff'), raised-beach terraces ('tiers'), cross dunes ('crest'), a punchbowl ('bowl'). firm: the
+  // fairways run (sim.js). sea: the wind swings and changes strength hole by hole, from the day's seed (rules.js seaWind)
+  { id: 'sm1v2', course: 'saltmarsh', name: 'Making Waves', par: 4, seed: 401, bearing: 250, exposure: 1.2, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [2, 338], bounds: [-75, 100, -20, 380],
+    note: 'An angled opener along the beach. The fairway rumples; the line down the right by the sand and the sea opens the green, which runs front right to back left behind a pot on its left.',
+    fair: [{ pts: [[0, 30], [4, 130], [16, 220], [14, 290], [6, 318]], w: 30 }], semi: 3, bank: 2,
+    lift: [{ type: 'plane', gx: -.012, gy: 0 }, { type: 'rumple', h: .55, l: 15 }, { type: 'crest', pts: [[-64, 96], [-34, 106], [-4, 112], [16, 106]], h: 1.7, wf: 6, wb: 12, fade: 14, jag: 4, hv: .35 }],
+    green: { x: 2, y: 336, rx: 15, ry: 10, a: -.55, up: .2, tilt: [-.006, -.006], speed: 'fast', grain: [.3, 0],
+      contour: [{ t: 'rumple', h: .06, l: 3.6 }, { t: 'falsefront', h: .3 }, { t: 'runoff', side: 1, h: .25 }, { t: 'crown', f: 2, s: -3, r: 6, h: .18 }] },
+    layers: [{ s: 'water', pts: [[82, -40], [86, 120], [80, 240], [88, 400]], w: 36, level: -1.6, org: .2 }, { s: 'waste', pts: [[58, -20], [60, 120], [56, 240], [62, 380]], w: 18, org: .3 },
+      { s: 'pot', x: -8, y: 226, rx: 3.3, ry: 3 }, { s: 'pot', x: 2, y: 244, rx: 3.1, ry: 2.8 }, { s: 'pot', x: -14, y: 326, rx: 3.4, ry: 3 }, { s: 'pot', x: 14, y: 352, rx: 3, ry: 2.8 },
+      { s: 'semi', x: 2, y: 336, rx: 22, ry: 17, a: -.55 }, { s: 'path', pts: [[-24, 6], [-30, 200], [-18, 370]], w: 2.6 }],
+    trees: [] },
+  { id: 'sm2v2', course: 'saltmarsh', name: 'Pot Luck', par: 3, seed: 409, bearing: 160, exposure: 1.3, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [-3, 124], bounds: [-70, 70, -20, 175],
+    note: 'A short par 3 to a small green on a dune top, ringed by six pots. A wedge, but a false front throws a short ball back down and the back falls into a hollow.',
+    fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[-2, 92], [-3, 104]], w: 14 }], semi: 3, bank: 2,
+    lift: [{ type: 'plateau', x: -3, y: 126, rx: 21, ry: 17, h: 3.2, edge: .5 }, { type: 'swale', pts: [[-40, 152], [30, 150]], w: 10, h: 1.2 }, { type: 'rumple', h: .35, l: 12 }],
+    green: { x: -3, y: 125, rx: 10, ry: 8, a: .25, up: .1, tilt: [.004, -.006], speed: 'fast', grain: [.2, 0],
+      contour: [{ t: 'rumple', h: .05, l: 3.4 }, { t: 'falsefront', h: .38 }, { t: 'runoff', side: 0, h: .28 }, { t: 'ridge', f0: -2, s0: -8, f1: 3, s1: 8, w: 3, h: .14 }] },
+    layers: [{ s: 'pot', x: -6, y: 110, rx: 3, ry: 2.6 }, { s: 'pot', x: -18, y: 118, rx: 3, ry: 2.8 }, { s: 'pot', x: 12, y: 116, rx: 3, ry: 2.8 }, { s: 'pot', x: -19, y: 133, rx: 2.8, ry: 2.6 }, { s: 'pot', x: 13, y: 134, rx: 2.8, ry: 2.6 }, { s: 'pot', x: -2, y: 141, rx: 3, ry: 2.6 },
+      { s: 'waste', x: -18, y: 70, rx: 12, ry: 18, a: .3 }, { s: 'path', pts: [[18, 6], [24, 90], [20, 165]], w: 2.6 }],
+    trees: [] },
+  { id: 'sm3v2', course: 'saltmarsh', relief: 1, name: 'Cove Actually', par: 5, seed: 419, bearing: 200, exposure: 1.2, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [112, 392], bounds: [-75, 190, -20, 440],
+    note: 'The gamble. The fairway swings right round a sea cove under a cliff 9 m high. From a good drive the green on the far headland is 185 m away over the cove; miss right and it is the sea. Or go round by the fairway and pitch.',
+    fair: [{ pts: [[0, 30], [6, 140], [16, 232], [16, 298], [34, 356], [90, 388]], w: 26 }], semi: 3, bank: 2,
+    lift: [{ type: 'rumple', h: .5, l: 16 }, { type: 'cliff', pts: [[160, -40], [158, 180], [128, 212], [76, 234], [58, 282], [72, 332], [118, 352], [160, 372], [162, 480]], h: 9, w: 3, jag: 4, lip: .7 }],
+    green: { x: 112, y: 390, rx: 16, ry: 10, a: .05, up: .2, tilt: [-.006, -.006], speed: 'fast', grain: [.3, .1],
+      contour: [{ t: 'rumple', h: .06, l: 3.6 }, { t: 'falsefront', h: .26 }, { t: 'runoff', side: 1, h: .3 }, { t: 'swale', f0: -6, s0: -2, f1: 6, s1: 4, w: 3, h: .14 }] },
+    layers: [{ s: 'water', x: 112, y: 286, rx: 54, ry: 60, a: .1, level: -9.6, org: .2 }, { s: 'water', pts: [[178, -60], [178, 500]], w: 44, level: -9.6, org: .15 },
+      { s: 'pot', x: -14, y: 250, rx: 3.3, ry: 3 }, { s: 'pot', x: 14, y: 266, rx: 3.2, ry: 3 }, { s: 'pot', x: 24, y: 352, rx: 3.4, ry: 3 }, { s: 'pot', x: 96, y: 378, rx: 3.2, ry: 2.8 }, { s: 'pot', x: 128, y: 402, rx: 3, ry: 2.8 },
+      { s: 'waste', x: -40, y: 330, rx: 14, ry: 34 }, { s: 'semi', x: 112, y: 390, rx: 22, ry: 16 }, { s: 'path', pts: [[-24, 6], [-34, 200], [-20, 380], [60, 420]], w: 2.6 }],
+    trees: [] },
+  { id: 'sm4v2', course: 'saltmarsh', relief: 1, name: 'Drive-In', par: 4, seed: 421, bearing: 320, exposure: 1.2, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [8, 278], bounds: [-80, 80, -20, 330],
+    note: 'Drivable, from a dune top 9 m up. Straight at it is a carry over a sand-faced cross dune to a green on a spit, sea behind and left. The safe drive goes left to the low fairway and leaves a pitch.',
+    fair: [{ pts: [[0, 30], [-10, 140], [-14, 200], [0, 246]], w: 30 }], semi: 3, bank: 2,
+    lift: [{ type: 'plateau', x: 0, y: 4, rx: 20, ry: 22, h: 9, edge: .9 }, { type: 'rumple', h: .45, l: 14 }, { type: 'crest', pts: [[-8, 220], [20, 228], [46, 224], [64, 214]], h: 2.4, wf: 6, wb: 10, fade: 10, jag: 3, hv: .3 }],
+    green: { x: 8, y: 276, rx: 14, ry: 9, a: .2, up: .2, tilt: [.004, -.004], speed: 'fast', grain: [-.2, .2],
+      contour: [{ t: 'rumple', h: .05, l: 3.4 }, { t: 'runoff', side: 0, h: .3 }, { t: 'runoff', side: -1, h: .22 }, { t: 'crown', f: -2, s: 2, r: 6, h: .16 }] },
+    layers: [{ s: 'water', pts: [[-140, 320], [-40, 330], [60, 326], [140, 334]], w: 46, level: -1.6, org: .2 }, { s: 'water', x: -70, y: 280, rx: 26, ry: 40, level: -1.6 },
+      { s: 'bunker', x: 26, y: 222, rx: 9, ry: 4, a: -.06 }, { s: 'pot', x: 24, y: 268, rx: 3, ry: 2.8 }, { s: 'pot', x: -6, y: 256, rx: 3.2, ry: 2.8 }, { s: 'waste', x: 30, y: 160, rx: 14, ry: 36 },
+      { s: 'semi', x: 8, y: 276, rx: 20, ry: 15, a: .2 }, { s: 'path', pts: [[22, 8], [36, 150], [30, 300]], w: 2.6 }],
+    trees: [] },
+  { id: 'sm5v2', course: 'saltmarsh', relief: 1, name: 'Blind Date', par: 4, seed: 431, bearing: 20, exposure: 1.2, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [-10, 354], bounds: [-80, 75, -20, 400], post: [-6, 304],
+    note: 'Blind punchbowl. A big sandhill crosses the hole at 300 m and the green sits in a bowl behind it. Aim the approach over the post; the banks feed a good one in. A pot line splits the drive zone.',
+    fair: [{ pts: [[0, 30], [6, 150], [2, 240], [-6, 290]], w: 32 }, { pts: [[-10, 330], [-10, 336]], w: 20 }], semi: 3, bank: 2,
+    lift: [{ type: 'rumple', h: .5, l: 15 }, { type: 'crest', pts: [[-80, 300], [-40, 308], [0, 304], [40, 298], [75, 304]], h: 6.5, wf: 11, wb: 20, jag: 5, hv: .25 }, { type: 'bowl', x: -10, y: 352, r: 40, h: 3.5, floor: .55, rim: 1.2, rw: 9, jag: .12 }],
+    green: { x: -10, y: 352, rx: 14, ry: 12, a: .2, up: .1, tilt: [0, 0], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'rumple', h: .05, l: 3.4 }, { t: 'bowl', f: 0, s: 0, r: 9, h: .14 }, { t: 'ridge', f0: -8, s0: -4, f1: 8, s1: 6, w: 3, h: .12 }] },
+    layers: [{ s: 'pot', x: 2, y: 214, rx: 3.2, ry: 3 }, { s: 'pot', x: -6, y: 230, rx: 3.2, ry: 2.8 }, { s: 'pot', x: 8, y: 246, rx: 3, ry: 2.8 },
+      { s: 'waste', x: 30, y: 300, rx: 22, ry: 8 }, { s: 'semi', x: -10, y: 352, rx: 22, ry: 20 }, { s: 'path', pts: [[22, 6], [34, 200], [30, 390]], w: 2.6 }],
+    trees: [] },
+  { id: 'sm6v2', course: 'saltmarsh', relief: 1, name: 'Beam Me Up', par: 3, seed: 439, bearing: 300, exposure: 1.3, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [24, 184], bounds: [-80, 120, -20, 230],
+    note: 'The signature hole. Headland to headland over a sea cove, the lighthouse on the green\'s point. A long iron or a wood all carry; the safe miss is short left, round the head of the cove.',
+    fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[-52, 92], [-46, 140], [-20, 165]], w: 18 }, { pts: [[14, 162], [18, 168]], w: 16 }], semi: 3, bank: 2,
+    lift: [{ type: 'rumple', h: .35, l: 13 }, { type: 'cliff', pts: [[92, -40], [84, 34], [44, 48], [-8, 70], [-28, 106], [-12, 142], [30, 152], [76, 142], [96, 176], [100, 280]], h: 9, w: 3, jag: 3, lip: .6 }],
+    green: { x: 24, y: 182, rx: 15, ry: 11, a: .3, up: .2, tilt: [-.004, -.008], speed: 'fast', grain: [.3, .1],
+      contour: [{ t: 'rumple', h: .05, l: 3.4 }, { t: 'falsefront', h: .25 }, { t: 'runoff', side: 1, h: .3 }, { t: 'crown', f: 3, s: -4, r: 7, h: .16 }] },
+    layers: [{ s: 'water', x: 42, y: 98, rx: 60, ry: 46, a: -.1, level: -9.6, org: .2 }, { s: 'water', x: 100, y: 92, rx: 24, ry: 44, level: -9.6, org: .2 }, { s: 'water', pts: [[130, -60], [126, 120], [136, 260]], w: 60, level: -9.6, org: .15 },
+      { s: 'pot', x: 8, y: 168, rx: 3.2, ry: 2.8 }, { s: 'pot', x: 42, y: 192, rx: 3, ry: 2.8 }, { s: 'pot', x: -10, y: 182, rx: 3, ry: 2.6 },
+      { s: 'semi', x: 24, y: 182, rx: 22, ry: 17, a: .3 }, { s: 'path', pts: [[-18, 6], [-40, 80], [-60, 150], [-30, 210]], w: 2.6 }],
+    trees: [] },
+  { id: 'sm7v2', course: 'saltmarsh', relief: 1, name: 'Stairway to Fescue', par: 5, seed: 443, bearing: 110, exposure: 1.2, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [12, 470], bounds: [-80, 85, -20, 510],
+    note: 'Up three raised beaches. A bank of 3 m at 205 m: lay up below it or carry it to the middle terrace. A burn runs along the foot of the second bank at 372 m, below a two-tier green with a false front.',
+    fair: [{ pts: [[0, 30], [8, 140], [-4, 190], [-8, 232], [2, 300], [16, 350], [20, 410], [14, 444]], w: 28 }], semi: 3, bank: 2,
+    lift: [{ type: 'tiers', d: [0, 1], steps: [[205, 3.2, 7], [385, 3, 6]], jag: 6 }, { type: 'rumple', h: .45, l: 15 }],
+    green: { x: 12, y: 468, rx: 14, ry: 12, a: -.1, up: .25, tilt: [.004, -.008], tiers: [{ d: [0, 1], at: 2, h: .45, soft: 3 }], speed: 'fast', grain: [0, -.2],
+      contour: [{ t: 'rumple', h: .05, l: 3.4 }, { t: 'falsefront', h: .3 }, { t: 'runoff', side: -1, h: .22 }] },
+    layers: [{ s: 'water', pts: [[-80, 370], [0, 374], [85, 368]], w: 5, level: 'bed' }, { s: 'pot', x: -20, y: 296, rx: 3.3, ry: 3 }, { s: 'pot', x: 28, y: 330, rx: 3.2, ry: 3 }, { s: 'pot', x: 26, y: 458, rx: 3, ry: 2.8 }, { s: 'pot', x: -2, y: 482, rx: 3, ry: 2.6 },
+      { s: 'waste', x: 40, y: 150, rx: 14, ry: 40 }, { s: 'semi', x: 12, y: 468, rx: 20, ry: 18 }, { s: 'path', pts: [[-24, 6], [-34, 250], [-20, 500]], w: 2.6 }],
+    trees: [] },
+  { id: 'sm8v2', course: 'saltmarsh', name: 'Long Story Shore', par: 4, seed: 449, bearing: 280, exposure: 1.3, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [-14, 394], bounds: [-110, 70, -20, 440],
+    note: 'The long hard four. The estuary bites in from the left all the way. A cross dune with three pots in its face at 255 m: stop short or carry it. The raised green has a false front and runs off left to the water.',
+    fair: [{ pts: [[0, 30], [4, 150], [-4, 240], [-10, 300], [-14, 366]], w: 28 }], semi: 3, bank: 2,
+    lift: [{ type: 'rumple', h: .5, l: 15 }, { type: 'crest', pts: [[-52, 264], [-10, 258], [30, 262], [60, 256]], h: 1.7, wf: 5, wb: 9, fade: 8, jag: 3, hv: .3 }, { type: 'plateau', x: -14, y: 396, rx: 24, ry: 19, h: 1.4, edge: .7 }],
+    green: { x: -14, y: 394, rx: 15, ry: 12, a: .15, up: .1, tilt: [.004, -.006], speed: 'fast', grain: [-.3, 0],
+      contour: [{ t: 'rumple', h: .05, l: 3.4 }, { t: 'falsefront', h: .3 }, { t: 'runoff', side: -1, h: .3 }, { t: 'ridge', f0: -6, s0: 6, f1: 6, s1: -2, w: 3, h: .12 }] },
+    layers: [{ s: 'water', pts: [[-120, 150], [-80, 240], [-56, 320], [-50, 390], [-60, 460]], w: 28, mea: .25, level: -1.6 }, { s: 'pot', x: -16, y: 254, rx: 3.2, ry: 2.8 }, { s: 'pot', x: 4, y: 252, rx: 3.2, ry: 2.8 }, { s: 'pot', x: 24, y: 255, rx: 3, ry: 2.8 },
+      { s: 'pot', x: 2, y: 384, rx: 3.2, ry: 2.8 }, { s: 'waste', x: 40, y: 330, rx: 14, ry: 34 }, { s: 'semi', x: -14, y: 394, rx: 21, ry: 17 }, { s: 'path', pts: [[20, 6], [30, 220], [14, 430]], w: 2.6 }],
+    trees: [] },
+  { id: 'sm9v2', course: 'saltmarsh', name: 'Last Orders', par: 4, seed: 457, bearing: 30, exposure: 1.1, fill: 'fescue', firm: .7, sea: { turn: 50, lo: .8, hi: 1.35, min: 6 }, tee: [0, 0], cup: [8, 372], bounds: [-80, 95, -20, 420],
+    note: 'Home, split by a dune spine. The low left fairway is wide but blind and leaves the burn on the diagonal; the high right one is narrow by the beach and opens the two-tier green in front of the clubhouse.',
+    fair: [{ pts: [[-4, 30], [-14, 150], [-22, 240], [-12, 300]], w: 26 }, { pts: [[18, 180], [30, 250], [24, 300]], w: 16 }], semi: 3, bank: 2,
+    lift: [{ type: 'rumple', h: .45, l: 15 }, { type: 'crest', pts: [[4, 150], [8, 220], [2, 292]], h: 3.4, wf: 8, wb: 8, jag: 3, hv: .4, fade: 20 }, { type: 'crest', pts: [[22, 160], [30, 250], [24, 316]], h: 1.8, wf: 16, wb: 16, jag: 3, fade: 25 }],
+    green: { x: 8, y: 370, rx: 15, ry: 12, a: -.1, up: .2, tilt: [.002, -.006], tiers: [{ d: [.2, .98], at: 1, h: .5, soft: 3 }], speed: 'medium', grain: [0, -.2],
+      contour: [{ t: 'rumple', h: .05, l: 3.4 }, { t: 'runoff', side: 1, h: .22 }] },
+    layers: [{ s: 'water', pts: [[-80, 330], [0, 334], [80, 328]], w: 6, level: 'bed' }, { s: 'water', pts: [[80, -40], [82, 200], [78, 460]], w: 30, level: -1.6, org: .2 }, { s: 'waste', pts: [[56, -20], [58, 200], [54, 420]], w: 14, org: .3 }, { s: 'pot', x: -10, y: 358, rx: 3.2, ry: 2.8 }, { s: 'pot', x: 24, y: 384, rx: 3, ry: 2.8 }, { s: 'pot', x: -30, y: 250, rx: 3.3, ry: 3 },
+      { s: 'semi', x: 8, y: 370, rx: 22, ry: 18 }, { s: 'path', pts: [[-30, 6], [-40, 300], [-20, 410]], w: 2.6 }],
+    trees: [], crowd: [{ x: 32, y: 380, r: 7, n: 30 }] },
   // Saltmarsh Links: coastal links. Firm fescue, revetted pots, wind off the sea, almost no trees, greens running fast and grained to the sea.
-  { id: 'sm1', course: 'saltmarsh', name: 'Sea Gate', par: 4, seed: 101, bearing: 250, exposure: 1.4, fill: 'fescue', tee: [0, 0], cup: [-22, 310], bounds: [-80, 70, -20, 350],
+  { id: 'sm1', retired: 'sm1v2', course: 'saltmarsh', name: 'Sea Gate', par: 4, seed: 101, bearing: 250, exposure: 1.4, fill: 'fescue', tee: [0, 0], cup: [-22, 310], bounds: [-80, 70, -20, 350],
     note: 'v5c: an angled links opener into the sea wind. A pair of pots splits the landing zone; the fairway bends left to a Redan green that runs away from front right to back left behind a deep pot.', fair: [{ pts: [[0, 30], [8, 120], [8, 196], [-6, 252], [-16, 284]], w: 22 }], semi: 3, bank: 2,
     lift: [{ type: 'mound', x: 30, y: 180, r: 18, h: 2 }, { type: 'mound', x: -40, y: 240, r: 16, h: 1.8 }, { type: 'mound', x: -2, y: 300, r: 9, h: .9 }],
     green: { x: -21, y: 309, rx: 16, ry: 10, a: -.7, up: .2, tilt: [.012, -.007], bumps: [[-10, 301, .3, 6]], speed: 'fast', grain: [-.3, .1] },
     layers: [{ s: 'pot', x: 18, y: 206, rx: 3.4, ry: 3 }, { s: 'pot', x: -6, y: 218, rx: 3.2, ry: 2.8 }, { s: 'pot', x: -34, y: 298, rx: 3.6, ry: 3.2 }, { s: 'pot', x: -32, y: 323, rx: 3, ry: 2.6 }, { s: 'waste', x: 40, y: 286, rx: 13, ry: 28, a: .2 }, { s: 'path', pts: [[18, 6], [26, 160], [20, 340]], w: 2.6 }],
     trees: [{ x0: -80, x1: -66, y0: -10, y1: 350, n: 8, h: [5, 8] }] },
-  { id: 'sm2', course: 'saltmarsh', name: 'Marram', par: 3, seed: 113, bearing: 160, exposure: 1.5, fill: 'fescue', tee: [0, 0], cup: [5, 143], bounds: [-70, 75, -20, 190],
+  { id: 'sm2', retired: 'sm2v2', course: 'saltmarsh', name: 'Marram', par: 3, seed: 113, bearing: 160, exposure: 1.5, fill: 'fescue', tee: [0, 0], cup: [5, 143], bounds: [-70, 75, -20, 190],
     note: 'v5e: a Biarritz over the dune grass. A deep swale crosses the long green between a front and a back plateau; a deep pot short left, a pot right.', fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[2, 118], [5, 132]], w: 20 }], semi: 3, bank: 2,
     lift: [{ type: 'mound', x: -24, y: 70, r: 20, h: 3 }, { type: 'mound', x: 30, y: 100, r: 16, h: 2.4 }],
     green: { x: 6, y: 153, rx: 11, ry: 19, a: -.12, up: .3, tilt: [.006, -.004], swales: [{ f: 0, w: 7, h: .45 }], speed: 'fast', grain: [.3, 0] },
     layers: [{ s: 'semi', x: 6, y: 153, rx: 17, ry: 26 }, { s: 'pot', x: -9, y: 130, rx: 3.6, ry: 3.2 }, { s: 'pot', x: 21, y: 160, rx: 3, ry: 2.8 }, { s: 'waste', x: -40, y: 140, rx: 14, ry: 26 }, { s: 'path', pts: [[-14, 6], [-18, 90], [-20, 175]], w: 2.6 }],
     trees: [] },
-  { id: 'sm3', course: 'saltmarsh', name: 'The Spit', par: 5, seed: 127, bearing: 200, exposure: 1.3, fill: 'fescue', tee: [0, 37], cup: [26, 470], bounds: [-75, 100, 17, 505],
+  { id: 'sm3', retired: 'sm3v2', course: 'saltmarsh', name: 'The Spit', par: 5, seed: 127, bearing: 200, exposure: 1.3, fill: 'fescue', tee: [0, 37], cup: [26, 470], bounds: [-75, 100, 17, 505],
     note: 'v5e: par 5 out along the spit, now a reachable gamble. The marsh runs all down the right; the green sits on the point, open in two for a brave line along the marsh.', fair: [{ pts: [[0, 67], [-6, 150], [0, 270], [16, 380], [24, 450]], w: 26 }], semi: 3, bank: 2,
     lift: [{ type: 'mound', x: -40, y: 200, r: 22, h: 2.5 }, { type: 'swale', pts: [[-75, 330], [40, 336]], w: 12, h: .9 }],
     green: { x: 26, y: 468, rx: 14, ry: 12, a: .3, up: .3, tilt: [-.008, -.01], tiers: [{ d: [1, 0], at: 3, h: .35, soft: 3 }], speed: 'fast', grain: [.2, .2] },
     layers: [{ s: 'water', pts: [[52, 120], [58, 260], [66, 400], [76, 500]], w: 18 }, { s: 'pot', x: -16, y: 260, rx: 3.4, ry: 3 }, { s: 'pot', x: 8, y: 362, rx: 3.6, ry: 3 }, { s: 'pot', x: 12, y: 462, rx: 3.2, ry: 3 }, { s: 'pot', x: 38, y: 480, rx: 3, ry: 2.8 },
       { s: 'waste', x: -44, y: 400, rx: 14, ry: 40 }, { s: 'path', pts: [[-20, 43], [-28, 200], [-10, 380], [6, 495]], w: 2.6 }, { s: 'water', pts: [[56, 190], [44, 250], [47, 315], [63, 372]], w: 7, mea: .7 }, { s: 'water', pts: [[64, 320], [84, 372], [80, 440], [74, 490]], w: 6, mea: .8 }, { s: 'water', pts: [[46, 290], [30, 300]], w: 4 }, { s: 'water', x: 66, y: 220, rx: 9, ry: 14, a: .1 } /*v3q+*/],
     trees: [] },
-  { id: 'sm4', course: 'saltmarsh', name: 'Lighthouse', par: 4, seed: 131, bearing: 320, exposure: 1.4, fill: 'fescue', tee: [0, 0], cup: [34, 332], bounds: [-60, 100, -20, 372],
+  { id: 'sm4', retired: 'sm4v2', course: 'saltmarsh', name: 'Lighthouse', par: 4, seed: 131, bearing: 320, exposure: 1.4, fill: 'fescue', tee: [0, 0], cup: [34, 332], bounds: [-60, 100, -20, 372],
     note: 'Dogleg right around the old lighthouse dunes. Cut the corner over the waste or play out left.', fair: [{ pts: [[0, 30], [-4, 140], [6, 220], [26, 312]], w: 25 }], semi: 3, bank: 2,
     lift: [{ type: 'mound', x: 44, y: 170, r: 26, h: 3.5 }],
     green: { x: 34, y: 330, rx: 13, ry: 11, a: -.4, up: .4, tilt: [-.01, -.008], bumps: [[40, 334, .3, 5]], speed: 'medium', grain: [-.2, 0] },
     layers: [{ s: 'waste', x: 40, y: 190, rx: 16, ry: 34, a: .3 }, { s: 'pot', x: 14, y: 236, rx: 3.4, ry: 3 }, { s: 'pot', x: 22, y: 324, rx: 3, ry: 3 }, { s: 'pot', x: 46, y: 342, rx: 3.2, ry: 2.8 }, { s: 'path', pts: [[-20, 6], [-26, 200], [10, 362]], w: 2.6 }],
     trees: [{ x0: 80, x1: 100, y0: -10, y1: 372, n: 8, h: [5, 8] }] },
-  { id: 'sm5', course: 'saltmarsh', name: 'Tide Pool', par: 3, seed: 139, bearing: 60, exposure: 1.3, fill: 'fescue', tee: [0, 0], cup: [-6, 172], bounds: [-75, 75, -20, 210],
+  { id: 'sm5', retired: 'sm5v2', course: 'saltmarsh', name: 'Tide Pool', par: 3, seed: 139, bearing: 60, exposure: 1.3, fill: 'fescue', tee: [0, 0], cup: [-6, 172], bounds: [-75, 75, -20, 210],
     note: 'Long iron across the tidal pool to a wide shallow green. Bail out right.', fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[6, 140], [0, 152]], w: 22 }], semi: 3, bank: 2,
     green: { x: -6, y: 171, rx: 18, ry: 10, a: .1, up: .2, tilt: [.006, -.01], bumps: [[-12, 172, .2, 6]], speed: 'medium', grain: [0, .2] },
     layers: [{ s: 'water', x: -14, y: 112, rx: 26, ry: 16, a: .2 }, { s: 'pot', x: -26, y: 166, rx: 3.2, ry: 3 }, { s: 'pot', x: 10, y: 184, rx: 3.4, ry: 3 }, { s: 'semi', x: 20, y: 150, rx: 18, ry: 16 }, { s: 'path', pts: [[20, 6], [36, 100], [24, 195]], w: 2.6 }, { s: 'water', pts: [[-34, 118], [-56, 136], [-82, 142]], w: 6, mea: .7 }, { s: 'water', pts: [[-28, 100], [-48, 82], [-60, 60]], w: 4, mea: .8 }, { s: 'water', x: 4, y: 104, rx: 9, ry: 8, a: .3 } /*v3q+*/],
     trees: [] },
-  { id: 'sm6', course: 'saltmarsh', name: 'Long Dunes', par: 5, seed: 149, bearing: 110, exposure: 1.4, fill: 'fescue', tee: [0, 0], cup: [-58, 452], bounds: [-125, 70, -20, 490],
+  { id: 'sm6', retired: 'sm6v2', course: 'saltmarsh', name: 'Long Dunes', par: 5, seed: 149, bearing: 110, exposure: 1.4, fill: 'fescue', tee: [0, 0], cup: [-58, 452], bounds: [-125, 70, -20, 490],
     note: 'v4: a cape hole. Over a dune ridge, then the tidal inlet bites into the left. Bite off as much as you dare: go for the punchbowl in two, or lay up right.', fair: [{ pts: [[0, 30], [8, 150], [2, 255], [-22, 345], [-46, 420]], w: 25 }], semi: 3, bank: 2,
     lift: [{ type: 'swale', pts: [[-125, 200], [70, 206]], w: 30, h: -2.2 }, { type: 'plateau', x: -58, y: 454, rx: 24, ry: 20, h: -1.2, edge: .6 }],
     green: { x: -58, y: 450, rx: 15, ry: 12, a: .4, up: 0, tilt: [0, 0], bumps: [[-58, 450, -.3, 12]], speed: 'medium', grain: [.1, 0] },
     layers: [{ s: 'water', pts: [[-125, 300], [-82, 330], [-74, 380], [-96, 420]], w: 22, mea: .3 }, { s: 'pot', x: 22, y: 298, rx: 3.4, ry: 3 }, { s: 'pot', x: -16, y: 290, rx: 3.2, ry: 3 }, { s: 'pot', x: -40, y: 432, rx: 3.4, ry: 3 }, { s: 'pot', x: -6, y: 382, rx: 3.6, ry: 3 }, { s: 'waste', x: 26, y: 400, rx: 14, ry: 36 },
       { s: 'path', pts: [[24, 6], [32, 250], [-20, 480]], w: 2.6 }, { s: 'water', pts: [[-110, 350], [-118, 400]], w: 5, mea: .8 }],
     trees: [] },
-  { id: 'sm7', course: 'saltmarsh', name: 'Kettle', par: 4, seed: 157, bearing: 20, exposure: 1.3, fill: 'fescue', tee: [0, 0], cup: [-6, 276], bounds: [-75, 70, -20, 312],
+  { id: 'sm7', retired: 'sm7v2', course: 'saltmarsh', name: 'Kettle', par: 4, seed: 157, bearing: 20, exposure: 1.3, fill: 'fescue', tee: [0, 0], cup: [-6, 276], bounds: [-75, 70, -20, 312],
     note: 'v4: a drivable short four. Straight at it means a carry over the waste and a kettle of pots; the safe line swings out left and leaves a pitch over them.', fair: [{ pts: [[0, 30], [-14, 130], [-24, 200], [-18, 248]], w: 22 }, { pts: [[12, 150], [8, 205]], w: 14 }], semi: 3, bank: 2,
     green: { x: -6, y: 274, rx: 12, ry: 9, a: .5, up: .5, tilt: [.012, -.012], tiers: [{ d: [0, 1], at: -3, h: .3, soft: 3 }], speed: 'fast', grain: [.2, -.1] },
     layers: [{ s: 'waste', x: 6, y: 112, rx: 12, ry: 26, a: -.1 }, { s: 'pot', x: -2, y: 252, rx: 3, ry: 2.8 }, { s: 'pot', x: 10, y: 262, rx: 3, ry: 2.8 }, { s: 'pot', x: 4, y: 240, rx: 3.2, ry: 2.8 }, { s: 'pot', x: 8, y: 288, rx: 3, ry: 2.8 }, { s: 'pot', x: -6, y: 224, rx: 3.4, ry: 3 }, { s: 'pot', x: -36, y: 182, rx: 3.4, ry: 3 },
       { s: 'path', pts: [[-30, 6], [-40, 160], [-30, 300]], w: 2.6 }],
     trees: [] },
-  { id: 'sm8', mounds: 0, course: 'saltmarsh', name: 'Estuary', par: 4, seed: 163, bearing: 280, exposure: 1.5, fill: 'fescue', tee: [0, 0], cup: [-30, 352], bounds: [-100, 60, -20, 390],
+  { id: 'sm8', retired: 'sm8v2', mounds: 0, course: 'saltmarsh', name: 'Estuary', par: 4, seed: 163, bearing: 280, exposure: 1.5, fill: 'fescue', tee: [0, 0], cup: [-30, 352], bounds: [-100, 60, -20, 390],
     note: 'Hardest on the links. The estuary cuts in from the left; the green hangs on its bank.', fair: [{ pts: [[0, 30], [2, 150], [-8, 260], [-24, 330]], w: 24 }], semi: 3, bank: 2,
     green: { x: -29, y: 350, rx: 13, ry: 12, a: .3, up: .3, tilt: [-.012, -.006], bumps: [[-24, 354, .25, 5]], speed: 'fast', grain: [-.3, 0] },
     layers: [{ s: 'water', pts: [[-104, 220], [-64, 270], [-58, 340], [-64, 390]], w: 20, mea: .2, org: .18 }, { s: 'pot', x: 16, y: 230, rx: 3.4, ry: 3 }, { s: 'pot', x: -12, y: 344, rx: 3, ry: 2.8 }, { s: 'waste', x: 36, y: 300, rx: 14, ry: 30 }, { s: 'path', pts: [[20, 6], [30, 200], [6, 380]], w: 2.6 }, { s: 'water', pts: [[-86, 238], [-92, 300], [-80, 360]], w: 6, mea: .8 }, { s: 'water', pts: [[-55, 300], [-72, 315], [-90, 318]], w: 4, mea: .7 }, { s: 'water', x: -98, y: 225, rx: 14, ry: 10, a: .4 } /*v3q+*/],
     trees: [] },
-  { id: 'sm9', course: 'saltmarsh', name: 'Clubhouse Links', par: 5, seed: 173, bearing: 30, exposure: 1.2, fill: 'fescue', tee: [0, 0], cup: [14, 466], bounds: [-80, 90, -20, 505],
+  { id: 'sm9', retired: 'sm9v2', course: 'saltmarsh', name: 'Clubhouse Links', par: 5, seed: 173, bearing: 30, exposure: 1.2, fill: 'fescue', tee: [0, 0], cup: [14, 466], bounds: [-80, 90, -20, 505],
     note: 'Home along the burn to the old stone clubhouse. Reachable in two with a brave carry over the burn.', fair: [{ pts: [[0, 30], [-8, 160], [-2, 300]], w: 26 }, { pts: [[6, 352], [12, 440]], w: 24 }], semi: 3, bank: 2,
     lift: [{ type: 'swale', pts: [[-80, 330], [90, 334]], w: 14, h: 1.2 }],
     green: { x: 14, y: 464, rx: 15, ry: 12, a: -.1, up: .3, tilt: [.006, -.01], tiers: [{ d: [0, 1], at: -3, h: .35, soft: 3 }], speed: 'medium', grain: [0, -.2] },
@@ -562,7 +674,11 @@
   // Range until Nelson has played it; then it joins the Daily and the Weekend together (Nelson, 2026-11-03; the pools reset in December).
   const POOL27 = ['lakeside', 'gap', 'dunes', 'dogleg', 'narrows', 'ridge', 'longwater', 'creek', 'home', 'sm1', 'sm2', 'sm3', 'sm4', 'sm5', 'sm6', 'sm7', 'sm8', 'sm9',
     'hp1', 'hp2', 'hp3', 'hp4', 'hp5', 'hp6', 'hp7', 'hp8', 'hp9'];
-  const POOLS = [{ from: '0000-00-00', ids: POOL27 }];
+  // v8 Saltmarsh v2 (2026-11-13): from SM2_FROM the Daily and the Weekend draw the nine new Saltmarsh holes (smNv2) in place of sm1 to sm9.
+  // New ids, so new boards and new personal bests; every day before SM2_FROM keeps the old holes, so its ranked replays still verify.
+  // SM2_FROM must be a future Monday on or after the day this ships (a Daily changes only from a future Monday, VENUE-AUDIT.md)
+  const SM2_FROM = '2026-11-30', POOL27B = POOL27.map(id => /^sm\d$/.test(id) ? id + 'v2' : id);
+  const POOLS = [{ from: '0000-00-00', ids: POOL27 }, { from: SM2_FROM, ids: POOL27B }];
   const poolFor = key => { let P = POOLS[0]; for (const q of POOLS) if (String(key) >= q.from) P = q; return P; };
   const cache = {};
   // v5d: 'sm1' is the designed hole; 'sm1@B' is the same hole with one of its named pins (F front, M middle, B back, T tucked). Daily and Weekend
@@ -572,6 +688,6 @@
     const b = id.slice(0, at), k = id.slice(at + 1), base = hole(b), P = base.pinList(), pin = P.find(q => q.k === k) || P[0];
     const H = build(Object.assign({}, base.spec, { cup: pin.c })); H.id = id; H.baseId = b; H.pin = pin; return cache[id] = H; };
   const setSpec = spec => { const i = SPECS.findIndex(s => s.id === spec.id); if (i >= 0) SPECS[i] = spec; else SPECS.push(spec); delete cache[spec.id]; return hole(spec.id); }; // the editor
-  const API = { SPECS, POOLS, poolFor, build, hole, setSpec, PIN_KEYS, GREENS: 'v5d', SID, ell, polyDist, inside, org, fb2 };
+  const API = { SPECS, POOLS, SM2_FROM, poolFor, build, hole, setSpec, PIN_KEYS, GREENS: 'v5d', SID, ell, polyDist, inside, org, fb2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfHoles = API;
 })(typeof window !== 'undefined' ? window : globalThis);

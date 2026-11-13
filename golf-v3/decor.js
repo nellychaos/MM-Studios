@@ -18,7 +18,7 @@ export const THEMES = {
   longwater: { mix: [.2, .5, .3], leaf: ['#E0A43C', '#D27434', '#6C9446', '#C9893A'], flowers: ['#FFFFFF', '#F4E27A'], mark: 'boathouse', back: 'hills', shrub: '#3E6131' },
   creek:     { mix: [.3, .5, .2], leaf: ['#B8563A', '#E09A3A', '#B0A03A', '#557A3A'], flowers: ['#E85D4A', '#FFFFFF', '#F4E27A'], mark: 'mill', back: 'hills', shrub: '#3E6131', fence: 1 },
   // v3o new courses. Saltmarsh: a links by the sea, golden fescue, firm fairways, marram, sea thrift, a lighthouse, cool silver light.
-  saltmarsh: { mix: [.4, .4, .2], leaf: ['#5E6B3A', '#6E7A44', '#4E5E36'], pine: [.25, .2, .2], flowers: ['#E7A3C4', '#FFFFFF', '#F2C230'], mark: 'hut', marks: { sm4: 'lighthouse', sm9: 'clubhouse', sm8: 'boathouse' }, back: 'sea', shrub: '#6B6E3A', gorse: 1, rocks: 25,
+  saltmarsh: { mix: [.4, .4, .2], leaf: ['#5E6B3A', '#6E7A44', '#4E5E36'], pine: [.25, .2, .2], flowers: ['#E7A3C4', '#FFFFFF', '#F2C230'], mark: 'hut', marks: { sm4: 'lighthouse', sm9: 'clubhouse', sm8: 'boathouse', sm6v2: 'lighthouse', sm9v2: 'clubhouse', sm8v2: 'boathouse' }, back: 'sea', shrub: '#6B6E3A', gorse: 1, rocks: 25,
     ground: { rk: .75, grass: ['#A8A266', '#9A955C'], fair: ['#8DAE5A', '#9AB662'], greenT: ['#74A852', '#7EB05A'], sand: ['#E4D8B0', '#DAD0A6'], waste: ['#CFC4A0', '#C2B892'] }, mood: 'links', sky: 'proc', amb: 'links', water: ['#3E6A6A', '#9CC0C0'] },
   // Heron Pines: inland heathland, Scots pine and birch, purple heather rough, sandy scrapes, a still pond, soft warm light.
   heath: { mix: [.6, .3, .1], leaf: ['#7E9A44', '#9AAE52', '#5E7A3A', '#A9B060'], pine: [.3, .3, .17], flowers: ['#9C5BA8', '#B87CC0', '#C79BD0', '#FFFFFF'], mark: 'hut', marks: { hp9: 'clubhouse', hp5: 'mill', hp2: 'boathouse' }, back: 'hills', shrub: '#6B4E66', rocks: 15,
@@ -183,7 +183,7 @@ export function dress(world, H, G, desat) {
           const zm = (zz + z2) / 2; for (const hh of FS === 'wire' ? [.35, .65, .95] : [.45, .85]) parts.push(box(x + st / 2, zm + hh, -yF, st, FS === 'wire' ? .025 : .1, FS === 'wire' ? .025 : .07, rc)); } } }
     if (parts.length) G.add(new THREE.Mesh(merge(parts), vc)); }
   // ---------- landmark and backdrop ----------
-  const MK = (T.marks && T.marks[H.id]) || T.mark;
+  const MK = (T.marks && (T.marks[H.id] || T.marks[H.baseId])) || T.mark; // v8: a pinned hole ('sm6v2@B', the Daily) keeps its landmark
   { const mk = MARKS[MK](themeKey(H)), g = merge(mk), m = new THREE.Mesh(g, vc), side = (H.spec.seed % 2) ? 1 : -1;
     let lx = MK === 'clubhouse' ? H.tee[0] + side * 30 : MK === 'boathouse' && D.waterPts ? D.boat[0] : (side > 0 ? X1 + 30 : X0 - 30);
     let ly = MK === 'clubhouse' ? H.tee[1] - 40 : MK === 'boathouse' && D.waterPts ? D.boat[1] : (Y0 + Y1) * .6;

@@ -582,7 +582,7 @@ $('bHow').onclick = () => { const e = $('how'); e.innerHTML = `<h2>How to play</
 // challenges are the core links (/c/<code>, SOCIAL.md); ui/ui.js starts a challenge's round with the sender's ghost
 
 // ---------- test hooks (the playtest and the screenshot script) ----------
-G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.map(s => ({ id: s.id, course: s.course, name: s.name, par: s.par })), setUnits: () => G.R && G.st && hud(), startHole, address, setClub, pad: (sx, sy) => pad.set(sx, sy), H, world: () => world, cam,
+G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.filter(s => !s.retired).map(s => ({ id: s.id, course: s.course, name: s.name, par: s.par })) /* v8: a retired hole (Saltmarsh v1) stays in SPECS for its replays, out of Free play and the Range */, setUnits: () => G.R && G.st && hud(), startHole, address, setClub, pad: (sx, sy) => pad.set(sx, sy), H, world: () => world, cam,
   play: (offDeg, p, o = {}) => { if (o.club) setClub(o.club, true); const a = (((G.aim + offDeg) % 360) + 360) % 360, st = pad.get(), putt = G.club === 'P';
     const I = { a: Math.round(a * 100), p: Math.round(p * 1000), sx: putt ? 0 : st.sx, sy: putt ? 0 : st.sy, club: G.club, ms: 900, c: SWG.kindFor(G.club), path: o.path || 0, wob: o.wob || 0, set: G.set, ...(G.up ? { up: G.up } : {}) };
     if (!putt && G.tgt) { I.tx = Math.round(G.tgt[0] * 10); I.ty = Math.round(G.tgt[1] * 10); } return play(I); },

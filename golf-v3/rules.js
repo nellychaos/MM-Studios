@@ -28,9 +28,14 @@
       const order = [4, 3, 5, 4, 3, 5, 4, 3, 5], k = { 3: 0, 4: 0, 5: 0 }; return { key, mode, sky, holes: order.map(p => pick[p][k[p]++]) }; }
     const r = rng(hash('golf3-holes:' + key)); return { key, mode: 'daily', sky, holes: [3, 4, 5].map(p => { const L = byPar(p, key); return L[Math.floor(r() * L.length)]; }) }; }
   // the wind for one stroke: the day's wind turned into the hole's frame, times the hole's exposure, with a gust from the seed
-  function windFor(R, holeId, stroke) { const H = HO.hole(holeId), r = rng(hash(`gust:${R.key}:${holeId}:${stroke}`)), gust = .75 + r() * .5, turn = (r() * 2 - 1) * 12;
-    const mps = R.sky.mph * .44704 * H.exposure * gust, a = rad(R.sky.dir + turn - H.bearing);
-    return { v: [Math.round(msin(a) * mps * 100) / 100, Math.round(mcos(a) * mps * 100) / 100], mph: Math.round(R.sky.mph * H.exposure * gust), gust }; }
+  // v8 sea wind (spec.sea, Saltmarsh v2 only): on the links the day's wind also swings by up to sea.turn degrees and changes strength
+  // (x sea.lo to sea.hi) from hole to hole, with a sea breeze of at least sea.min mph. Seeded by the day and the base hole (not the pin or
+  // the stroke), so every golfer and every replay of the day gets the same wind on that hole
+  function seaWind(R, H) { const s = H.spec && H.spec.sea; if (!s) return { mph: R.sky.mph, dir: R.sky.dir };
+    const q = rng(hash(`seawind:${R.key}:${H.baseId || H.id}`)), turn = (q() * 2 - 1) * s.turn, k = s.lo + q() * (s.hi - s.lo); return { mph: Math.max(R.sky.mph, s.min || 0) * k, dir: R.sky.dir + turn }; }
+  function windFor(R, holeId, stroke) { const H = HO.hole(holeId), r = rng(hash(`gust:${R.key}:${holeId}:${stroke}`)), gust = .75 + r() * .5, turn = (r() * 2 - 1) * 12, sw = seaWind(R, H);
+    const mps = sw.mph * .44704 * H.exposure * gust, a = rad(sw.dir + turn - H.bearing);
+    return { v: [Math.round(msin(a) * mps * 100) / 100, Math.round(mcos(a) * mps * 100) / 100], mph: Math.round(sw.mph * H.exposure * gust), gust }; }
   const puttMax = d => Math.max(8, Math.min(32, d * 2 + 4));
   // the flagstick comes out for a putt from inside FLAG_OUT m; long putts and every other shot play with the pin in
   const FLAG_OUT = 7, flagOut = (d, club) => club === 'P' && d < FLAG_OUT;
