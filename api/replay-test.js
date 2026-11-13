@@ -166,6 +166,22 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
     ok(W.rec.holes.filter(id => /^sm\dv2@/.test(id)).length >= 5 && wz.matched, `Scout Swing: a Weekend on the Saltmarsh v2 holes replays (${W.rec.holes.join(', ')}: ${W.rec.strokes.join('-')})`);
     { const rec = clone(N.rec); rec.holes = rec.holes.map(id => id.replace(/^(sm\d)v2@/, '$1@')); ok(G3.replay(rec, N.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: an old Saltmarsh hole claimed on a new day is caught'); }
     { const rec = clone(OLD.rec); rec.holes = rec.holes.map(id => id.replace(/^(sm\d)@/, '$1v2@')); ok(G3.replay(rec, OLD.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: a new Saltmarsh hole claimed on an old day is caught'); } }
+  // v9 courses v2 (golf-v3/holes.js LW2_FROM and the later dates): for each course, the last Daily with an old hole replays, and a Daily and a
+  // Weekend on the new holes replay; an old hole claimed on a new day, and a new hole on an old day, are caught
+  { const HO = require('../golf-v3/holes.js'), RU = require('../golf-v3/rules.js'), V9 = [['Longwater', 'lw', HO.LW2_FROM]];
+    for (const [name, p, from] of V9) { const re = new RegExp('^' + p + '\\dv2$'), base = id => id.split('@')[0], isNew = id => re.test(base(id)), oldOf = {}, newOf = {};
+      for (const s of HO.SPECS) if (s.retired && re.test(s.retired)) { oldOf[s.retired] = s.id; newOf[s.id] = s.retired; }
+      const isOld = id => !!newOf[base(id)], day = d => new Date(Date.parse(from + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10), swap = (id, M) => M[base(id)] + id.slice(base(id).length);
+      let b = -1, a = 0, w = 0; while (!RU.round(day(b), 'daily').holes.some(isOld)) b--; while (RU.round(day(a), 'daily').holes.filter(isNew).length < 2) a++; while (RU.round(day(w), 'weekend').holes.filter(isNew).length < 5) w++;
+      const OLD = playRound(day(b), 'daily', 1), y = G3.replay(OLD.rec, OLD.inputs);
+      ok(y.matched, `Scout Swing: a Daily on the old ${name} holes replays (${day(b)}, ${OLD.rec.holes.join(', ')}: ${OLD.rec.strokes.join('-')})`);
+      const N = playRound(day(a), 'daily', 1), z = G3.replay(N.rec, N.inputs);
+      ok(z.matched, `Scout Swing: a Daily on the ${name} v2 holes replays (${day(a)}, ${N.rec.holes.join(', ')}: ${N.rec.strokes.join('-')}), ${z.cpuMs} ms of CPU`);
+      ok(Games.get('swing').check(N.rec).length === 0, `Scout Swing: a ${name} v2 record passes the registry check: ` + (Games.get('swing').check(N.rec).join('; ') || 'ok'));
+      const W = playRound(day(w), 'weekend', 2), wz = G3.replay(W.rec, W.inputs);
+      ok(wz.matched, `Scout Swing: a Weekend on the ${name} v2 holes replays (${day(w)}, ${W.rec.holes.join(', ')}: ${W.rec.strokes.join('-')})`);
+      { const rec = clone(N.rec); rec.holes = rec.holes.map(id => isNew(id) ? swap(id, oldOf) : id); ok(G3.replay(rec, N.inputs).problems.some(q => /holes do not match/.test(q)), `Scout Swing: an old ${name} hole claimed on a new day is caught`); }
+      { const rec = clone(OLD.rec); rec.holes = rec.holes.map(id => isOld(id) ? swap(id, newOf) : id); ok(G3.replay(rec, OLD.inputs).problems.some(q => /holes do not match/.test(q)), `Scout Swing: a new ${name} hole claimed on an old day is caught`); } } }
   // the assist levels (golf-v3/rules.js LEVELS): Beginner and Amateur help the strike in the sim, so a record replays at its own level.
   // The rounds are played by the difficulty harness's median golfer (tools/difficulty/swing.js), which logs a target ring as the game does
   { const SWB = require('../tools/difficulty/swing.js'), RU = require('../golf-v3/rules.js'), HO = require('../golf-v3/holes.js');

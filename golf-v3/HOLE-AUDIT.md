@@ -245,3 +245,41 @@ Par 36, 2,979 m (v5: par 37, 2,965 m). Mean score 4.3 of 5. Two par 3s with very
 `test.js` 'v8 Saltmarsh v2' checks that no older hole uses a v8 feature, that the wind on an older hole is the v7 formula bit for bit, that the first pool is unchanged, and that the days before `SM2_FROM` draw no new hole and the days from it no old Saltmarsh hole. `api/replay-test.js`: the last day on the old holes (2026-11-29) and a Daily and a Weekend on the new ones (2026-12-03) replay; an old hole claimed on a new day, and a new hole on an old day, are caught.
 
 Frames and the course summary: the session notes folder `swing-saltmarsh-v2/`.
+
+## v9: Longwater, Heron Pines and Arvenwald v2 (2026-11-13)
+
+The other three courses get the same overhaul as Saltmarsh v2 (the Swing quality plan, phase 3), from the approved designs (session swing-course-designs: pars and the 27 names approved by Nelson on 2026-11-13). New ids `lw1v2` to `lw9v2`, `hp1v2` to `hp9v2` and `my1v2` to `my9v2`: new Daily boards and new personal bests. The old holes stay in `holes.js` with `retired` (the replacement id): out of Free play and the Range, but every ranked round of their days still replays. Each course has its own dated pool, one Monday apart, so the four courses do not all change on one day:
+
+| Pool | From (Monday) | Change |
+|---|---|---|
+| `SM2_FROM` | 2026-11-30 | Saltmarsh v2 (v8) |
+| `LW2_FROM` | 2026-12-07 | Longwater v2 replaces lakeside to home |
+
+**Each date must be on or after the day it ships**, as `SM2_FROM`.
+
+Solver: 16 'full' plays (4 days x 4 seeds), the test.js bands (par 3: 2.3 to 4.2; par 4: 3.4 to 5.2; par 5: 4.4 to 6.2). Change = green minus tee, metres.
+
+### Longwater v2 (par 36, 3,018 m; v1: par 36)
+
+| Hole | Par | Len | Change | Solver | Score | Type and design note |
+|---|---|---|---|---|---|---|
+| lw1v2 Oaky Dokey | 4 | 367 | -8 | 3.94 (2/16 birdies) | 4 | Opener with an oak in the fairway. A 22 m oak (a broadleaf, `[x, y, r, h, 1]`) stands at 232 m in the middle of the landing zone. Left of it is narrow, past a bunker, but open to the green; right is wide, but the Oak then stands in the approach. A false front and a back-left tier |
+| lw2v2 Brook No Argument | 5 | 479 | -1 | 5.13 (2/16 birdies) | 4 | Rollercoaster. Down 14 m to a brook in the valley at 282 m (a driver runs to it, a 3 wood stays up), then up past two cross bunkers to a green on a terrace 3 m above the fairway, with a bunker at the foot of the bank. Three tiers |
+| lw3v2 Wood You Rather | 3 | 186 | +7 | 3.00 (0/16 birdies) | 4 | The long par 3, uphill through two oaks at 132 and 142 m onto a green on a hill. A big false front sends a short ball back down; a pot behind |
+| lw4v2 Lake a Wish | 4 | 278 | -5 | 3.81 (5/16 birdies) | 5 | Drivable round the lake. Straight at it is a carry of about 200 m over the corner of the lake to the apron; the safe drive goes up the left to the corner and leaves a pitch over the end of the water. A willow by the tee |
+| lw5v2 Quarry On Regardless | 4 | 351 | +2 | 3.94 (3/16 birdies) | 5 | The approach over the old quarry: a pit 9 m deep (`quarry`: a sheer face on the far side, a slope on the near side) with a flooded floor, the green on its far lip. From the right of the fairway it is a short iron over it; from the left, round its end to a pocket and a pitch |
+| lw6v2 Treasure Isle | 3 | 140 | -7 | 2.88 (3/16 birdies) | 5 | The signature hole: an island green from a tee 6 m up. A sleeper wall about 1 m high rings the island (`island` with `bulk`: the bank keeps its height to the waterline, then drops), so a ball that lands short hits the wall and goes in |
+| lw7v2 Canal Plus | 5 | 448 | -4 | 5.19 (4/16 birdies) | 5 | The gamble. A 3 wood of about 207 m over a straight stone canal (water `org: 0, mea: 0` with `bulk` walls) to a wide shallow green 5 m past its far wall; or lay up down the bend and pitch 80 m over it |
+| lw8v2 Life's a Beech | 4 | 393 | +7 | 4.50 (0/16 birdies) | 4 | The long hard four, uphill 7 m round a beech wood inside the dogleg. A fade past the wood shortens it; a long narrow green on a plateau, three levels, a bunker either side |
+| lw9v2 Laughing Stock | 4 | 376 | -3 | 4.13 (2/16 birdies) | 5 | Home, an S through a lime avenue (`rowT`: two rows of limes every 14 m). A ha-ha (`haha`: a ditch 2.5 m deep, a grass slope on the near side, a wall on the far side, water in its floor) crosses 20 m short of the green and is hidden from the fairway. The clubhouse and the crowd behind the green |
+
+Two par 3s with very different clubs (186 m uphill, a fairway wood; 140 m down to the island, a 9 iron), a drivable par 4 (lw4v2), a par 5 gamble (lw7v2), a signature hole (lw6v2), a long hard par 4 (lw8v2), a hidden hazard (lw9v2) and an elevated tee (lw6v2).
+
+### Engine changes for v9 (all gated: older holes unchanged)
+- `holes.js` `liftAt()`: `quarry` (a pit with a sheer far face and a near slope), `haha` (a sunken ditch with a wall on its far side), `cant` (a cross slope that follows a line), `fan` (an alluvial fan), `knoll` (a dome with a ramp, a flat top and a face). `ridge` takes `top` (a flat top) and `gorge` takes `jag` (a wandering line).
+- A wall at the water: a water layer with `bulk` (metres) and a set `level`, or an `island` with `bulk`, keeps the bank at its height to the drawn waterline and then drops it to the water and a bed 1 m down.
+- A single tree takes a fifth value, its species (`[x, y, r, h, 1]`: a broadleaf), and `rowT()` lays a row of them (an avenue).
+- `spec.theme` gives a Longwater v2 hole one of the old per-hole looks (decor.js reads it already).
+- `test.js` 'v9 courses v2': no older hole uses a v9 feature; for each course, nine new holes first on the course, the old nine retired, the pool date a later Monday, the days before it keep the old holes and the days from it draw all nine new ones; the landforms do what the notes say. `api/replay-test.js`: for each course, a Daily on the old holes, and a Daily and a Weekend on the new ones, replay; swapped ids are caught.
+
+Frames and the course summaries: the session notes folder `swing-courses-v2b/`.

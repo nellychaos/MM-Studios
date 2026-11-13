@@ -43,6 +43,7 @@
     const gE = (x, y) => org(g, x, y, S.sd_ * 977 + 1, g.org != null ? g.org : .08, 0, 0);
     const teeIn = (x, y) => { const u = Math.abs(x - S.tee[0]) / 6, v = Math.abs(y - S.tee[1]) / 9, r = Math.sqrt(Math.sqrt(u ** 4 + v ** 4)); if (r < 1e-9) return 0; return r / (1 + .1 * fb2(u / r * 2 + 3, v / r * 2 + 3, S.sd_ * 5 + 2) * 1.7); };
     const islands = S.layers.filter(L => L.s === 'island');
+    const islB = islands.find(L => L.bulk); // v9: an island ringed by a wall (water bulk, below)
     const isl = (x, y) => { let e = 9; islands.forEach(L => { e = Math.min(e, insO(S, L, S.layers.indexOf(L), x, y)); }); return e; };
     const wE = (L, k, x, y, pad) => { let e = insO(S, L, k, x, y, pad); if (islands.length) e = Math.max(e, 2.1 - isl(x, y) * (pad ? 1.1 : 1)); return e; };
     // ---------- height ----------
@@ -127,7 +128,7 @@
       if (L.type === 'plane') return L.gx * (x - (L.x || 0)) + L.gy * (y - (L.y || 0));
       if (L.type === 'mound') return L.h * bump(Math.sqrt((x - L.x) ** 2 + (y - L.y) ** 2), L.r);
       if (L.type === 'plateau') { const d = inside(L, x, y); return L.h * (1 - ss(1, 1 + (L.edge || .5), d)); }
-      if (L.type === 'ridge') return L.h * bump(polyDist(L.pts, x, y), L.w);
+      if (L.type === 'ridge') return L.h * bump(L.top ? Math.max(0, polyDist(L.pts, x, y) - L.top / 2) : polyDist(L.pts, x, y), L.w); // v9 top: a flat top top metres wide (an esker)
       if (L.type === 'swale') return -L.h * bump(polyDist(L.pts, x, y), L.w);
       // v6 relief (Arvenwald): big elevation in the same polynomial maths. None of these is on the first 27 holes, so their ground is unchanged.
       // profile: the hole's long section, heights z at stations s along a direction d (default down the hole), smooth between (flat at each station)
@@ -141,7 +142,9 @@
           v *= (1 - ss(0, L.fade, b0)) * (1 - ss(0, L.fade, b1)); }
         return v; }
       // gorge: a flat floor (half width floor) h deep and walls over wall metres either side of a path
-      if (L.type === 'gorge') return -L.h * (1 - ss(L.floor, L.floor + L.wall, polyDist(L.pts, x, y)));
+      // v9 jag: the line wanders by up to jag metres of noise along its length (a ravine), so the rims are not straight
+      if (L.type === 'gorge') { if (!L.jag) return -L.h * (1 - ss(L.floor, L.floor + L.wall, polyDist(L.pts, x, y)));
+        const q = pnear(L.pts, x, y), sd = q[0] * q[2] + L.jag * fb2(q[1] / 30, 3.5, S.sd_ + 521) * 1.6; return -L.h * (1 - ss(L.floor, L.floor + L.wall, Math.abs(sd))); }
       // ring: a bank round a point (the rim of a punchbowl)
       if (L.type === 'ring') return L.h * bump(Math.sqrt((x - L.x) ** 2 + (y - L.y) ** 2) - L.r, L.w);
       // v8 links relief (Saltmarsh v2, 2026-11-13). No older hole uses these types, so their ground is unchanged.
@@ -162,6 +165,27 @@
         L.steps.forEach((T, i) => { const j = L.jag ? L.jag * fb2(c / 30, i * 3.7, S.sd_ + 515) * 1.6 : 0; v += T[1] * ss(T[0] - T[2], T[0] + T[2], s - j); }); return v; }
       // bowl: a punchbowl h deep with a flat floor out to floor x r metres, its banks rising to r, and a rim of rim metres (rw wide) round it; jag: the outline swells and pinches by up to that share
       if (L.type === 'bowl') { let d = Math.sqrt((x - L.x) ** 2 + (y - L.y) ** 2); if (L.jag && d > 1e-6) d /= Math.max(.5, 1 + L.jag * fb2((x - L.x) / d * 1.15 + 20, (y - L.y) / d * 1.15 + 20, S.sd_ + 517) * 1.7); return -L.h * (1 - ss(L.r * (L.floor || .5), L.r, d)) + (L.rim || 0) * bump(d - L.r, L.rw || 8); }
+      // v9 parkland, heath and alpine relief (Longwater, Heron Pines and Arvenwald v2, 2026-11-13). No older hole uses these types.
+      // quarry: a pit h deep inside an ellipse {x,y,rx,ry,a}. Its side toward d (a unit direction, the far side) is a sheer face wall metres
+      // wide; the near side is a slope of slope metres; the sides blend between the two
+      if (L.type === 'quarry') { const e = ell(L, x, y); if (e >= 1) return 0; const r = Math.sqrt((x - L.x) ** 2 + (y - L.y) ** 2) || 1e-6, d = L.d || [0, 1], k = ss(-.35, .35, ((x - L.x) * d[0] + (y - L.y) * d[1]) / r);
+        return -L.h * ss(0, L.slope + (L.wall - L.slope) * k, (1 - e) * Math.min(L.rx, L.ry)); }
+      // haha: a sunken ditch along a line, h deep with a floor floor metres wide: a grass slope of slope metres on the near side and a wall of
+      // wall metres on the far side (the right of the line's direction: draw it from right to left as seen from the tee). Hidden until the edge
+      if (L.type === 'haha') { const q = pnear(L.pts, x, y), sd = -q[0] * q[2], f = (L.floor || 2) / 2; // sd > 0: the far side
+        return fadeEnds(L, x, y, sd > 0 ? -L.h * (1 - ss(f, f + L.wall, sd)) : -L.h * (1 - ss(f, f + L.slope, -sd))); }
+      // cant: a cross slope g (rise per metre, + = the ground falls to the right of the line's direction) inside a corridor along a line, w metres
+      // each side and level at its centre line, so the slope stays across the line where the line bends. It fades past the ends over fade metres
+      if (L.type === 'cant') { const q = pnear(L.pts, x, y), sd = -q[0] * q[2], c = L.w * (sd / L.w - ((sd / L.w) ** 3) / 3) * (Math.abs(sd) < L.w ? 1 : 0) + (Math.abs(sd) >= L.w ? Math.sign(sd) * L.w * 2 / 3 : 0);
+        return fadeEnds(L, x, y, -L.g * c); }
+      // fan: an alluvial fan. Inside the angle of half width cw (its cosine) round the axis d from the apex (x, y), the height falls from h at
+      // the apex to 0 at r metres out, so the ground tilts away from the apex; the edges of the angle blend out
+      if (L.type === 'fan') { const dx = x - L.x, dy = y - L.y, r = Math.sqrt(dx * dx + dy * dy); if (r >= L.r) return 0; const m = r < 1e-6 ? 1 : ss(L.cw - .2, L.cw + .05, (dx * L.d[0] + dy * L.d[1]) / r);
+        return L.h * m * (1 - r / L.r); }
+      // knoll: a dome h high with a flat top r metres round (x, y): a ramp of front metres toward -d (the tee side), sides of side metres and a
+      // face of back metres toward d (a cliff behind)
+      if (L.type === 'knoll') { const dx = x - L.x, dy = y - L.y, r = Math.sqrt(dx * dx + dy * dy), d = L.d || [0, 1], c = r < 1e-6 ? 0 : (dx * d[0] + dy * d[1]) / r, W = L.side + ((c >= 0 ? L.back : L.front) - L.side) * c * c;
+        return L.h * (1 - ss(L.r, L.r + W, r)); }
       return 0; }
     // fade: a line feature dies out over fade metres past its two ends (step, cliff, crest)
     function fadeEnds(L, x, y, v) { if (!L.fade) return v; const P = L.pts, n = P.length, b0 = ((P[0][0] - x) * (P[1][0] - P[0][0]) + (P[0][1] - y) * (P[1][1] - P[0][1])) / Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]),
@@ -215,6 +239,13 @@
       z += (tz - z) * (1 - ss(0, 5, Math.max(tx, ty)));
       { const b = bunkerAt(x, y); z += b.lip - b.d - b.dish; } // v7 bunkers (above)
       S.layers.forEach((L, k) => {
+        // v9 bulkhead (water bulk: wall metres, with a set level): a sleeper or stone wall at the water's edge. The bank keeps its height to the
+        // drawn waterline, then falls in a wall to the water (level) and a bed 1 m down: a short ball hits the face and goes in (Longwater 6, 7)
+        // An island with bulk (and a water layer with a set level round it) gets the wall on the island's edge only (Longwater 6)
+        let bw = L.s === 'water' && L.bulk; if (L.s === 'water' && !bw && islB && typeof L.level === 'number') { const e0 = insO(S, L, k, x, y, WPAD); if (e0 < 1.6 && 2.1 - isl(x, y) * 1.1 >= e0) bw = islB.bulk; }
+        if (bw) { const e = wE(L, k, x, y, WPAD); if (e < .7) z = Math.min(z, L.level - 1); else if (e < 1.6) {
+          const ge = Math.hypot(wE(L, k, x + .25, y, WPAD) - wE(L, k, x - .25, y, WPAD), wE(L, k, x, y + .25, WPAD) - wE(L, k, x, y - .25, WPAD)) / .5, m = (e - 1) / Math.max(ge, 1e-4);
+          z = m <= 0 ? Math.min(z, L.level - ss(0, .8, -m)) : L.level + (z - L.level) * ss(0, bw, m); } return; }
         if (L.s === 'water') { const e = wE(L, k, x, y), lv = L.level == null ? base(L.x || L.pts[0][0], L.y || L.pts[0][1]) - .6 : L.level === 'bed' ? base(x, y) - .6 : L.level; /* v6: 'bed' = a creek that runs down its own bed */ z = Math.min(z, z + (lv - 1 - z) * (1 - ss(.92, 1.25, e))); } });
       return z; }
     // lazy height grid: exact values at nodes (1 m; 0.25 m on and around the green), bilinear between (the same in every engine)
@@ -278,7 +309,7 @@
     const rock = (x, y) => { if (!S.relief) return false; const gx = base(x + 1, y) - base(x - 1, y), gy = base(x, y + 1) - base(x, y - 1); return gx * gx + gy * gy > 2.56; };
     const r = rng(S.seed || 1), T = [];
     for (const gv of S.trees || []) {
-      if (gv.length === 4 && typeof gv[0] === 'number') { T.push(gv.slice()); continue; }
+      if (Array.isArray(gv)) { T.push(gv.slice()); continue; } // a single tree [x, y, r, h], v9: [x, y, r, h, species] (0 pine, 1 broadleaf, 2 birch)
       const n = gv.n, tall = gv.h || [10, 16], wide = gv.r || [1.8, 3];
       for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) { let x, y;
         if (gv.pts) { const k = Math.floor(r() * (gv.pts.length - 1)), t = r(), a = gv.pts[k], b = gv.pts[k + 1], off = (r() * 2 - 1) * gv.w / 2, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -295,7 +326,7 @@
     // clumps (v3k): trees gather into irregular groves instead of an even spread. A low-frequency field thins the gaps;
     // each kept tree gets 1-3 overlapping neighbours of mixed size (mostly its own species) and small understory saplings on
     // the side facing play. Every added plant is a full sim tree (cone or ellipsoid collider), so what is drawn is what is hit.
-    { const cr = rng((S.seed || 1) * 31 + 7), sd = S.seed || 1, base = T.splice(0), fixed = new Set((S.trees || []).filter(gv => gv.length === 4 && typeof gv[0] === 'number').map(gv => gv[0] + ',' + gv[1]));
+    { const cr = rng((S.seed || 1) * 31 + 7), sd = S.seed || 1, base = T.splice(0), fixed = new Set((S.trees || []).filter(gv => Array.isArray(gv)).map(gv => gv[0] + ',' + gv[1]));
       const ok = (x, y, cl) => { const s = surfExact(x, y); if (s === 'fairway' || s === 'green' || s === 'fringe' || s === 'tee' || s === 'water' || s === 'pot' || s === 'bunker' || s === 'path') return false; return fwD(x, y) >= cl && gE(x, y) >= 1.7 && !rock(x, y); };
       const pick = () => { const q = cr() * (MIX[0] + MIX[1] + MIX[2]); return q < MIX[0] ? 0 : q < MIX[0] + MIX[1] ? 1 : 2; };
       base.forEach((t, ci) => { const nz = Math.sin(t[0] * .043 + sd * 1.3) * Math.cos(t[1] * .037 - sd * .7) + .35 * Math.sin((t[0] + t[1]) * .11 + sd);
@@ -321,22 +352,109 @@
   function lenAlong(S) { const P = [S.tee, ...S.fair[0].pts.filter(p => p[1] > S.tee[1] + 20 && p[1] < S.cup[1] - 20), S.cup]; let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return L; }
 
   // ================== the pool: 3 par 3, 3 par 4, 3 par 5 ==================
+  // v9 a row of trees (an avenue): single broadleaf trees every step metres along a path
+  const rowT = (P, step, r, h) => { const out = []; let carry = 0; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = carry; t <= L; t += step) out.push([Math.round((a[0] + (b[0] - a[0]) * t / L) * 10) / 10, Math.round((a[1] + (b[1] - a[1]) * t / L) * 10) / 10, r, h, 1]); carry = (carry - L) % step; if (carry < 0) carry += step; } return out; };
   const SPECS = [
-  { id: 'lakeside', name: 'Lakeside', par: 3, seed: 7, bearing: 20, exposure: 1, tee: [0, 0], cup: [9, 156], bounds: [-80, 85, -20, 205],
+  // ================== v9: Longwater v2 (2026-11-13). Nine new parkland holes with new ids (lwNv2), so new boards and new Daily picks ==================
+  // The first nine holes (lakeside to home, course 'scout') stay for the replays of their days with 'retired'. An old estate park in autumn:
+  // soft smooth ground and up to 14 m of relief; the strategy comes from water at angles, big single trees and estate features: an island green
+  // with a sleeper wall (water 'bulk'), an old quarry ('quarry', flooded), a stone canal ('bulk'), a ha-ha ('haha', a wet ditch) and a lime avenue (rowT)
+  { id: 'lw1v2', course: 'scout', theme: 'dogleg', name: 'Oaky Dokey', par: 4, seed: 501, bearing: 40, exposure: 1, bank: 1.5, tee: [0, 0], cup: [-30, 364], bounds: [-100, 95, -20, 410],
+    note: 'The opener with an oak in the fairway. Left of the Oak is narrow, past a bunker, but it opens the green; right is wide, but the Oak then stands between the ball and the green. A false front and an upper tier at the back left.',
+    fair: [{ pts: [[0, 40], [2, 150], [-4, 235], [-16, 300], [-26, 336]], w: 30 }],
+    lift: [{ type: 'profile', pts: [[-30, 8], [0, 8], [60, 6], [150, 3], [226, 1.5], [300, .8], [330, 1.2], [345, 2.2], [364, 2.4], [420, 2.6]] }],
+    green: { x: -30, y: 362, rx: 12, ry: 16, a: -.25, up: .3, tilt: [-.002, .006], tiers: [{ d: [-.49, .87], at: 4, h: .4, soft: 3 }], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'falsefront', h: .3 }, { t: 'crown', f: -2, s: 3, r: 6, h: .16 }, { t: 'swale', f0: -8, s0: -6, f1: 2, s1: 6, w: 3, h: .1 }] },
+    layers: [{ s: 'bunker', x: -31, y: 212, rx: 6, ry: 9, a: .2 }, { s: 'bunker', x: -14, y: 368, rx: 5, ry: 8, a: -.3 }, { s: 'pot', x: -44, y: 347, rx: 3.4, ry: 3 },
+      { s: 'semi', x: -30, y: 362, rx: 19, ry: 22, a: -.25 }, { s: 'path', pts: [[24, 6], [30, 200], [14, 300], [6, 400]], w: 2.6 }],
+    trees: [[2, 232, 8, 22, 1], { x0: -100, x1: -50, y0: 20, y1: 350, n: 80, h: [14, 20] }, { x0: 40, x1: 95, y0: 20, y1: 380, n: 80, h: [14, 20] }, { x0: -95, x1: 40, y0: 383, y1: 410, n: 30 }] },
+  { id: 'lw2v2', course: 'scout', theme: 'creek', name: 'Brook No Argument', par: 5, seed: 509, bearing: 150, exposure: 1, bank: 1.5, tee: [0, 0], cup: [-14, 478], bounds: [-95, 95, -20, 520],
+    note: 'A three-shot rollercoaster. Down 14 m to the brook in the valley (a driver runs to it; a 3 wood stays up), then up past two cross bunkers to a green on a terrace 3 m above the fairway.',
+    fair: [{ pts: [[0, 40], [6, 160], [8, 255]], w: 30 }, { pts: [[6, 305], [-2, 400], [-10, 446]], w: 26 }],
+    lift: [{ type: 'profile', pts: [[-30, 14], [0, 14], [80, 11], [180, 5], [250, 1.5], [282, 0], [310, 2], [370, 6], [430, 9], [446, 10], [456, 13], [478, 13.4], [540, 13.8]] }],
+    green: { x: -14, y: 476, rx: 13, ry: 17, a: .1, up: .2, tilt: [0, .004], tiers: [{ d: [-.14, .99], at: -5, h: .35, soft: 3 }, { d: [-.33, .94], at: 6, h: .35, soft: 3 }], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'crown', f: 0, s: -3, r: 7, h: .14 }, { t: 'ridge', f0: -10, s0: 6, f1: 10, s1: 2, w: 3, h: .1 }] },
+    layers: [{ s: 'water', pts: [[-95, 286], [-30, 280], [20, 284], [95, 276]], w: 7, level: 'bed' }, { s: 'bunker', x: -20, y: 376, rx: 6, ry: 10, a: .3 }, { s: 'bunker', x: 20, y: 398, rx: 6, ry: 10, a: -.3 },
+      { s: 'bunker', x: -2, y: 443, rx: 8, ry: 2.8 }, { s: 'pot', x: -20, y: 500, rx: 3, ry: 3 }, { s: 'semi', x: -14, y: 476, rx: 20, ry: 23, a: .1 }, { s: 'path', pts: [[-26, 6], [-36, 270], [-40, 300], [-34, 500]], w: 2.6 }],
+    trees: [{ x0: -95, x1: -52, y0: 20, y1: 480, n: 110, h: [14, 20] }, { x0: 52, x1: 95, y0: 20, y1: 490, n: 110, h: [14, 20] }, { x0: -60, x1: 50, y0: 505, y1: 520, n: 24 }] },
+  { id: 'lw3v2', course: 'scout', theme: 'gap', name: 'Wood You Rather', par: 3, seed: 517, bearing: 260, exposure: .9, bank: 1.5, tee: [0, 0], cup: [6, 186], bounds: [-90, 95, -20, 245],
+    note: 'A long par 3 uphill, 8 m up, through two old oaks. The green sits on a hill with a big false front: a short ball comes back down. Long is a pot.',
+    fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[2, 128], [5, 160]], w: 22 }],
+    lift: [{ type: 'profile', pts: [[-30, 2], [0, 2], [90, 2.5], [140, 5], [160, 7], [168, 8.6], [176, 9.6], [186, 10], [200, 10.4], [260, 10.6]] }],
+    green: { x: 6, y: 184, rx: 11, ry: 17, a: .05, up: .2, tilt: [0, .004], tiers: [{ d: [.04, 1], at: 3, h: .45, soft: 3 }], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'falsefront', h: .4 }, { t: 'bowl', f: 8, s: -3, r: 5, h: .12 }] },
+    layers: [{ s: 'bunker', x: 20, y: 172, rx: 5, ry: 8, a: -.2 }, { s: 'bunker', x: -9, y: 194, rx: 4, ry: 7 }, { s: 'pot', x: 10, y: 207, rx: 3, ry: 3 },
+      { s: 'semi', x: 6, y: 184, rx: 17, ry: 23, a: .05 }, { s: 'path', pts: [[22, 6], [36, 120], [30, 230]], w: 2.6 }],
+    trees: [[-18, 142, 7, 20, 1], [26, 132, 6.5, 19, 1], { x0: -90, x1: -38, y0: 0, y1: 230, n: 60, h: [14, 20] }, { x0: 42, x1: 95, y0: 0, y1: 230, n: 60, h: [14, 20] }, { x0: -45, x1: 55, y0: 220, y1: 245, n: 24 }] },
+  { id: 'lw4v2', course: 'scout', theme: 'longwater', name: 'Lake a Wish', par: 4, seed: 521, bearing: 200, exposure: 1.1, bank: 1.5, tee: [0, 0], cup: [84, 244], bounds: [-90, 160, -20, 290],
+    note: 'Drivable, round the lake. Straight at the green is a carry of 200 m over the corner of the lake to the apron; the safe drive goes up the left to the corner and leaves a pitch of about 110 m over the end of the water.',
+    fair: [{ pts: [[0, 30], [0, 130], [16, 185], [48, 222]], w: 28 }, { pts: [[58, 200], [72, 226]], w: 22 }],
+    lift: [{ type: 'profile', pts: [[-30, 6], [0, 6], [20, 5], [40, .8], [180, .8], [195, 2], [240, 2.2], [258, 2.6], [320, 2.8]] }],
+    green: { x: 84, y: 244, rx: 12, ry: 10, a: .75, up: .2, tilt: [.004, .002], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'ridge', f0: -6, s0: -7, f1: 6, s1: 5, w: 3, h: .14 }, { t: 'runoff', side: -1, h: .18 }] },
+    layers: [{ s: 'water', pts: [[42, 30], [46, 100], [56, 148], [80, 172]], w: 44, level: -.2 }, { s: 'bunker', x: -14, y: 188, rx: 6, ry: 9 }, { s: 'bunker', x: 97, y: 256, rx: 5, ry: 4, a: .7 }, { s: 'bunker', x: 68, y: 257, rx: 4, ry: 6, a: .3 },
+      { s: 'semi', x: 84, y: 244, rx: 18, ry: 16, a: .75 }, { s: 'path', pts: [[-22, 6], [-30, 200], [10, 250], [60, 280]], w: 2.6 }],
+    trees: [[20, 0, 5, 12, 1], { x0: -90, x1: -36, y0: 0, y1: 290, n: 80, h: [14, 20] }, { x0: 112, x1: 160, y0: 120, y1: 290, n: 50, h: [14, 20] }, { x0: 106, x1: 160, y0: 0, y1: 120, n: 24 }, { x0: -36, x1: 112, y0: 272, y1: 290, n: 24 }] },
+  { id: 'lw5v2', course: 'scout', theme: 'ridge', relief: 1, name: 'Quarry On Regardless', par: 4, seed: 527, bearing: 330, exposure: 1, bank: 1.5, tee: [0, 0], cup: [-32, 348], bounds: [-105, 85, -20, 400],
+    note: 'An approach over the old quarry. The drive down the right leaves a short iron over the quarry, 9 m deep and flooded, to a green on its far lip; the drive down the left goes round the end of it to a narrow pocket and a pitch.',
+    fair: [{ pts: [[0, 30], [-2, 140], [-12, 230], [-24, 262]], w: 30 }, { pts: [[-50, 292], [-50, 316]], w: 14 }],
+    lift: [{ type: 'profile', pts: [[-30, 3], [0, 3], [120, 2.2], [236, 3], [262, 3.5], [330, 4.5], [357, 4.8], [420, 5]] }, { type: 'quarry', x: -2, y: 304, rx: 36, ry: 19, a: -.2, h: 9, d: [-.37, .93], slope: 9, wall: 2.5 }],
+    green: { x: -32, y: 346, rx: 10, ry: 15, a: .6, up: .2, tilt: [0, .004], tiers: [{ d: [-.09, .996], at: 2, h: .4, soft: 3 }], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'crown', f: -3, s: -2, r: 6, h: .14 }, { t: 'runoff', side: 1, h: .16 }] },
+    layers: [{ s: 'water', x: -2, y: 305, rx: 24, ry: 9, a: -.2, org: .18 }, { s: 'bunker', x: 24, y: 214, rx: 6, ry: 10 }, { s: 'bunker', x: -46, y: 362, rx: 4, ry: 7, a: .6 },
+      { s: 'semi', x: -32, y: 346, rx: 16, ry: 20, a: .6 }, { s: 'path', pts: [[22, 6], [30, 200], [44, 300], [10, 390]], w: 2.6 }],
+    trees: [{ x0: -105, x1: -60, y0: 20, y1: 340, n: 80, h: [14, 20] }, { x0: 42, x1: 85, y0: 20, y1: 390, n: 80, h: [14, 20] }, { x0: -90, x1: 30, y0: 372, y1: 400, n: 30 }] },
+  { id: 'lw6v2', course: 'scout', theme: 'lakeside', name: 'Treasure Isle', par: 3, seed: 533, bearing: 100, exposure: 1.2, bank: 0, tee: [0, 0], cup: [-4, 140], bounds: [-90, 90, -20, 215],
+    note: 'The signature hole: an island green in the Long Water, from a tee 6 m up. A 9 iron or an 8 iron, all carry; a sleeper wall rings the island, so a short ball hits the wall and goes in. The drop is on the near bank.',
+    fair: [{ pts: [[0, 10], [0, 22]], w: 18 }],
+    lift: [{ type: 'profile', pts: [[-30, 7], [0, 7], [30, 6], [46, 1.4], [60, 1.2], [260, 1.2]] }],
+    green: { x: -4, y: 139, rx: 14, ry: 11, a: .2, up: .1, tilt: [.002, .004], tiers: [{ d: [-.4, .92], at: 1, h: .3, soft: 3 }], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'crown', f: -3, s: 4, r: 5, h: .12 }, { t: 'swale', f0: -6, s0: -9, f1: 5, s1: -2, w: 2.6, h: .1 }] },
+    layers: [{ s: 'island', x: -4, y: 139, rx: 21, ry: 17.5, a: .2, org: .06, bulk: .6 }, { s: 'water', x: -2, y: 110, rx: 66, ry: 58, a: .05, level: .5, org: .2 }, { s: 'water', x: -26, y: 168, rx: 58, ry: 26, level: .5, org: .2 },
+      { s: 'pot', x: -16, y: 147, rx: 3, ry: 2.6 }, { s: 'semi', x: -4, y: 139, rx: 21, ry: 17.5, a: .2 }, { s: 'path', pts: [[-22, 6], [-60, 40], [-80, 120], [-60, 205]], w: 2.6 }],
+    trees: [{ x0: -90, x1: -62, y0: 0, y1: 215, n: 40, h: [14, 20] }, { x0: 62, x1: 90, y0: 0, y1: 215, n: 40, h: [14, 20] }, { x0: -60, x1: 60, y0: 200, y1: 215, n: 20 }] },
+  { id: 'lw7v2', course: 'scout', theme: 'narrows', name: 'Canal Plus', par: 5, seed: 541, bearing: 280, exposure: 1, bank: 0, roll: .4, tee: [0, 0], cup: [-64, 440], bounds: [-150, 95, -20, 480],
+    note: 'The gamble. A good drive leaves a 3 wood of about 207 m over the old stone canal to a wide, shallow green on its far wall; short is in the canal. Or lay up down the bend and pitch 80 m over it.',
+    fair: [{ pts: [[0, 30], [-2, 140], [-10, 240], [-36, 330], [-52, 372]], w: 28 }],
+    lift: [{ type: 'profile', pts: [[-30, 6], [0, 6], [120, 4.5], [240, 3], [380, 1.4], [414, 1.2], [430, 1.5], [447, 1.6], [500, 1.8]] }],
+    green: { x: -64, y: 438, rx: 17, ry: 9, a: -.25, up: .2, tilt: [0, .004], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'ridge', f0: -4, s0: -2, f1: 5, s1: 4, w: 3, h: .12 }, { t: 'crown', f: 0, s: -9, r: 5, h: .14 }] },
+    layers: [{ s: 'water', pts: [[-170, 433], [40, 407]], w: 9, org: 0, mea: 0, level: .6, bulk: .6 }, { s: 'bunker', x: -82, y: 451, rx: 6, ry: 3.6, a: -.25 }, { s: 'bunker', x: -46, y: 452, rx: 5, ry: 3.6 }, { s: 'bunker', x: 18, y: 236, rx: 6, ry: 10 },
+      { s: 'semi', x: -64, y: 440, rx: 23, ry: 13, a: -.25 }, { s: 'path', pts: [[24, 6], [30, 250], [10, 380], [-10, 470]], w: 2.6 }],
+    trees: [{ x0: -112, x1: -52, y0: 160, y1: 320, n: 70, h: [15, 21] }, { x0: -150, x1: -40, y0: 0, y1: 160, n: 50, h: [14, 20] }, { x0: 40, x1: 95, y0: 20, y1: 470, n: 100, h: [14, 20] }, { x0: -150, x1: -110, y0: 320, y1: 420, n: 30 }, { x0: -150, x1: 40, y0: 462, y1: 480, n: 30 }] },
+  { id: 'lw8v2', course: 'scout', theme: 'dogleg', name: "Life's a Beech", par: 4, seed: 547, bearing: 20, exposure: .9, bank: 1.5, tee: [0, 0], cup: [44, 388], bounds: [-90, 115, -20, 430],
+    note: 'The long hard four, uphill 7 m round a beech wood on the right. A fade past the wood shortens it; then a long iron to a long, narrow three-level green between two bunkers.',
+    fair: [{ pts: [[0, 30], [0, 160], [8, 240], [28, 316], [38, 356]], w: 24 }],
+    lift: [{ type: 'profile', pts: [[-30, 0], [0, 0], [120, 1.5], [236, 3], [320, 5], [362, 5.6], [370, 6.4], [382, 7], [394, 7.2], [450, 7.4]] }, { type: 'plateau', x: 44, y: 388, rx: 16, ry: 25, a: -.15, h: .8, edge: .5 }],
+    green: { x: 44, y: 386, rx: 9, ry: 18, a: -.15, up: .2, tilt: [0, .003], tiers: [{ d: [.2, .98], at: -6, h: .3, soft: 3 }, { d: [.2, .98], at: 6, h: .35, soft: 3 }], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'falsefront', h: .25 }, { t: 'crown', f: 0, s: 3, r: 5, h: .1 }] },
+    layers: [{ s: 'bunker', x: -18, y: 232, rx: 6, ry: 10 }, { s: 'bunker', x: -10, y: 264, rx: 5, ry: 8 }, { s: 'bunker', x: 31, y: 376, rx: 4, ry: 8, a: -.2 }, { s: 'bunker', x: 58, y: 394, rx: 4, ry: 9 },
+      { s: 'semi', x: 44, y: 386, rx: 15, ry: 24, a: -.15 }, { s: 'path', pts: [[-22, 6], [-30, 200], [-4, 330], [14, 420]], w: 2.6 }],
+    trees: [{ x0: 34, x1: 105, y0: 110, y1: 300, n: 120, h: [16, 22] }, { x0: -90, x1: -34, y0: 20, y1: 420, n: 100, h: [14, 20] }, { x0: 30, x1: 115, y0: 0, y1: 110, n: 30 }, { x0: 70, x1: 115, y0: 300, y1: 430, n: 30 }, { x0: -20, x1: 100, y0: 414, y1: 430, n: 24 }] },
+  { id: 'lw9v2', course: 'scout', theme: 'home', name: 'Laughing Stock', par: 4, seed: 553, bearing: 320, exposure: .9, bank: 1.5, tee: [0, 0], cup: [2, 370], bounds: [-90, 90, -20, 420],
+    note: 'Home, an S through the lime avenue to the clubhouse. The ha-ha, a sunken ditch with a wall on its far side, crosses 20 m short of the green and is hidden from the fairway: a short ball rolls into it.',
+    fair: [{ pts: [[0, 30], [8, 120], [-6, 200], [-22, 250], [-10, 318]], w: 24 }, { pts: [[0, 344], [2, 352]], w: 20 }],
+    lift: [{ type: 'profile', pts: [[-30, 5], [0, 5], [120, 3.8], [250, 3], [330, 3.2], [355, 4], [372, 4.2], [440, 4.4]] }, { type: 'haha', pts: [[100, 338], [0, 334], [-100, 336]], h: 2.5, floor: 2, wall: .8, slope: 6, fade: 6 }],
+    green: { x: 2, y: 368, rx: 15, ry: 12, a: 0, up: .2, tilt: [0, .004], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'bowl', f: 0, s: 0, r: 8, h: .16 }, { t: 'ridge', f0: 6, s0: -10, f1: 8, s1: 8, w: 3, h: .1 }] },
+    layers: [{ s: 'water', pts: [[100, 338], [0, 334], [-100, 336]], w: 2.4, level: 'bed', org: 0, mea: 0 }, { s: 'bunker', x: 22, y: 128, rx: 5, ry: 9 }, { s: 'bunker', x: -38, y: 236, rx: 6, ry: 9, a: .4 },
+      { s: 'bunker', x: -16, y: 376, rx: 4, ry: 7 }, { s: 'bunker', x: 20, y: 378, rx: 4, ry: 7 }, { s: 'semi', x: 2, y: 368, rx: 21, ry: 17 }, { s: 'path', pts: [[-50, 6], [-60, 200], [-70, 330], [-40, 410]], w: 2.6 }],
+    trees: [...rowT([[-30, 40], [-38, 200], [-52, 300]], 14, 3.6, 15), ...rowT([[34, 40], [30, 190], [22, 312]], 14, 3.6, 15), { x0: -90, x1: -64, y0: 0, y1: 420, n: 40 }, { x0: 60, x1: 90, y0: 0, y1: 420, n: 40 }], crowd: [{ x: 2, y: 398, r: 8, n: 40 }, { x: 32, y: 386, r: 6, n: 20 }] },
+  { id: 'lakeside', retired: 'lw1v2', name: 'Lakeside', par: 3, seed: 7, bearing: 20, exposure: 1, tee: [0, 0], cup: [9, 156], bounds: [-80, 85, -20, 205],
     note: 'All carry over the pond to a fast two-tier green. Long is a pot bunker.',
     fair: [{ pts: [[0, 14], [1, 60]], w: 22 }, { pts: [[4, 134], [6, 140]], w: 18 }],
     green: { x: 7, y: 152, rx: 15, ry: 11, a: .2, up: .5, tilt: [-.008, -.012], tiers: [{ d: [0, 1], at: -5, h: .4, soft: 3 }], bumps: [[-1, 158, .2, 5]], speed: 'fast', grain: [0, 0] },
     layers: [{ s: 'water', x: 8, y: 112, rx: 30, ry: 17, a: .1 }, { s: 'pot', x: -10, y: 147, rx: 3.6, ry: 3 }, { s: 'pot', x: 15, y: 167, rx: 3.4, ry: 3 }, { s: 'pot', x: 23, y: 146, rx: 3, ry: 3 },
       { s: 'fescue', x: -48, y: 120, rx: 18, ry: 40 }, { s: 'path', pts: [[-18, 6], [-24, 60], [-30, 130], [-24, 170]], w: 2.6 }, { s: 'water', x: -16, y: 124, rx: 15, ry: 10, a: -.4 }, { s: 'water', x: 30, y: 104, rx: 10, ry: 8, a: .5, org: .4 }, { s: 'island', x: 12, y: 116, rx: 4.5, ry: 3, a: .3 } /*v3q+*/],
     trees: [{ x0: -80, x1: -36, y0: -10, y1: 205, n: 60 }, { x0: 38, x1: 85, y0: -10, y1: 205, n: 60 }, { x0: -40, x1: 50, y0: 182, y1: 205, n: 30 }], crowd: [{ x: 32, y: 158, r: 6, n: 24 }] },
-  { id: 'gap', name: 'The Gap', par: 3, seed: 21, bearing: 300, exposure: .8, tee: [0, 0], cup: [-8, 133], bounds: [-75, 75, -20, 185],
+  { id: 'gap', retired: 'lw2v2', name: 'The Gap', par: 3, seed: 21, bearing: 300, exposure: .8, tee: [0, 0], cup: [-8, 133], bounds: [-75, 75, -20, 185],
     note: 'Two old oaks frame the raised green. Draw it through the gap or go high over the top.',
     fair: [{ pts: [[0, 14], [6, 70], [-2, 112]], w: 20 }],
     lift: [{ type: 'plateau', x: -7, y: 133, rx: 22, ry: 18, h: 3, edge: .6 }],
     green: { x: -7, y: 132, rx: 13, ry: 10, a: -.3, up: 0, tilt: [.01, -.016], bumps: [[-12, 128, .25, 4]], speed: 'slow', grain: [.3, 0] },
     layers: [{ s: 'pot', x: -1, y: 119, rx: 3.2, ry: 2.6 }, { s: 'bunker', x: -22, y: 136, rx: 4, ry: 7, a: .2 }, { s: 'semi', x: -7, y: 132, rx: 24, ry: 20 }],
     trees: [[-17, 108, 6, 22], [-24, 100, 5, 19], [-13, 97, 4.5, 17], [10, 112, 5.5, 20], [16, 103, 5, 18], { x0: -75, x1: -30, y0: -10, y1: 185, n: 55, h: [12, 18] }, { x0: 26, x1: 75, y0: -10, y1: 185, n: 55, h: [12, 18] }, { x0: -40, x1: 40, y0: 155, y1: 185, n: 30 }] },
-  { id: 'dunes', name: 'Dune Wind', par: 3, seed: 33, bearing: 90, exposure: 1.5, fill: 'fescue', tee: [0, 0], cup: [12, 171], bounds: [-70, 90, -20, 215],
+  { id: 'dunes', retired: 'lw3v2', name: 'Dune Wind', par: 3, seed: 33, bearing: 90, exposure: 1.5, fill: 'fescue', tee: [0, 0], cup: [12, 171], bounds: [-70, 90, -20, 215],
     note: 'Open links. Wind is 50 percent stronger here. Fescue all the way, a ridge splits the green.',
     fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[6, 130], [10, 150]], w: 20 }], semi: 3, bank: 2,
     lift: [{ type: 'mound', x: -26, y: 90, r: 22, h: 2.5 }, { type: 'mound', x: 40, y: 60, r: 18, h: 2 }],
@@ -344,14 +462,14 @@
     layers: [{ s: 'semi', x: 11, y: 170, rx: 24, ry: 19, a: .4 }, { s: 'waste', x: 45, y: 140, rx: 14, ry: 34, a: -.2 }, { s: 'pot', x: 3, y: 153, rx: 3.2, ry: 2.8 }, { s: 'pot', x: 19, y: 155, rx: 3, ry: 2.8 }, { s: 'pot', x: 15, y: 186, rx: 3.6, ry: 3 },
       { s: 'path', pts: [[-12, 8], [-14, 80], [-6, 190]], w: 2.6 }],
     trees: [{ x0: -70, x1: -50, y0: -10, y1: 215, n: 14, h: [6, 9] }, { x0: 70, x1: 90, y0: -10, y1: 215, n: 14, h: [6, 9] }] },
-  { id: 'dogleg', name: 'The Dogleg', par: 4, seed: 11, bearing: 160, exposure: 1, tee: [0, 0], cup: [58, 340], bounds: [-65, 125, -20, 385],
+  { id: 'dogleg', retired: 'lw4v2', name: 'The Dogleg', par: 4, seed: 11, bearing: 160, exposure: 1, tee: [0, 0], cup: [58, 340], bounds: [-65, 125, -20, 385],
     note: 'Dogleg right. Fade the drive around the corner trees or play safe to the bunkers.',
     fair: [{ pts: [[0, 30], [0, 120], [5, 198], [30, 262], [52, 318]], w: 24 }],
     green: { x: 56, y: 338, rx: 16, ry: 12, a: -.4, up: .6, tilt: [.012, -.01], bumps: [[50, 342, .35, 6]], speed: 'medium', grain: [0, 0] },
     layers: [{ s: 'bunker', x: 22, y: 212, rx: 9, ry: 5, a: .6 }, { s: 'bunker', x: -15, y: 186, rx: 6, ry: 10 }, { s: 'pot', x: 40, y: 330, rx: 3.6, ry: 4.6, a: .3 }, { s: 'pot', x: 71, y: 347, rx: 4.2, ry: 3, a: -.5 },
       { s: 'water', x: 88, y: 300, rx: 14, ry: 24, a: .3 }, { s: 'path', pts: [[-20, 10], [-22, 180], [-6, 250], [30, 300], [36, 360]], w: 2.6 }, { s: 'fescue', x: -40, y: 240, rx: 18, ry: 40 }, { s: 'water', x: 80, y: 280, rx: 9, ry: 12, a: .6 } /*v3q+*/],
     trees: [{ x0: -65, x1: -27, y0: -10, y1: 385, n: 110 }, { x0: 24, x1: 125, y0: 40, y1: 175, n: 120, h: [14, 20] }, { x0: 32, x1: 80, y0: 140, y1: 240, n: 40 }, { x0: -40, x1: 12, y0: 238, y1: 262, n: 30, h: [13, 18], clear: -20 }, { x0: -65, x1: 25, y0: 250, y1: 385, n: 80 }, { x0: 104, x1: 125, y0: 175, y1: 385, n: 30 }, { x0: -10, x1: 125, y0: 362, y1: 385, n: 30 }] },
-  { id: 'narrows', name: 'The Narrows', par: 4, seed: 45, bearing: 210, exposure: 1.1, tee: [0, 0], cup: [-44, 306], bounds: [-95, 70, -20, 345],
+  { id: 'narrows', retired: 'lw5v2', name: 'The Narrows', par: 4, seed: 45, bearing: 210, exposure: 1.1, tee: [0, 0], cup: [-44, 306], bounds: [-95, 70, -20, 345],
     note: 'v4: a tree-lined angle. The creek runs on the diagonal; the longer you carry it down the left, the shorter the wedge. Bail right and the oaks block the green.',
     fair: [{ pts: [[0, 30], [4, 120], [-2, 190], [-14, 214]], w: 22 }, { pts: [[-22, 250], [-36, 280]], w: 20 }], bank: 3,
     lift: [{ type: 'plane', gx: 0, gy: -.012, y: 0 }, { type: 'swale', pts: [[-95, 244], [-20, 232], [70, 206]], w: 14, h: 1.5 }],
@@ -359,7 +477,7 @@
     layers: [{ s: 'water', pts: [[-95, 246], [-40, 236], [10, 222], [70, 208]], w: 9 }, { s: 'fescue', pts: [[-30, 40], [-26, 170]], w: 14 }, { s: 'fescue', pts: [[28, 40], [26, 160]], w: 14 }, { s: 'pot', x: -30, y: 296, rx: 3.4, ry: 3 }, { s: 'pot', x: -58, y: 314, rx: 3.2, ry: 3 }, { s: 'bunker', x: 16, y: 182, rx: 5, ry: 9, a: -.3 },
       { s: 'path', pts: [[-16, 6], [-18, 200], [-60, 330]], w: 2.6 }, { s: 'water', x: -70, y: 238, rx: 10, ry: 6, a: .15 }],
     trees: [{ x0: -95, x1: -38, y0: -10, y1: 220, n: 90 }, { x0: 36, x1: 70, y0: -10, y1: 345, n: 70 }, { x0: -2, x1: 30, y0: 252, y1: 300, n: 20, h: [15, 20] }, [-12, 268, 5.5, 19], { x0: -95, x1: -66, y0: 262, y1: 345, n: 24 }, { x0: -60, x1: 30, y0: 325, y1: 345, n: 22 }] },
-  { id: 'ridge', name: 'Ridge Line', par: 4, seed: 57, bearing: 20, exposure: 1.2, tee: [0, 0], cup: [-46, 360], bounds: [-115, 60, -20, 400],
+  { id: 'ridge', retired: 'lw6v2', name: 'Ridge Line', par: 4, seed: 57, bearing: 20, exposure: 1.2, tee: [0, 0], cup: [-46, 360], bounds: [-115, 60, -20, 400],
     note: 'Uphill dogleg left to a raised green with a false front. Take one more club.',
     fair: [{ pts: [[0, 30], [2, 150], [-10, 230], [-38, 300], [-44, 335]], w: 22 }],
     lift: [{ type: 'plane', gx: 0, gy: .02, y: 0 }, { type: 'plateau', x: -46, y: 362, rx: 22, ry: 18, h: 1.5, edge: .5 }],
@@ -367,14 +485,14 @@
     layers: [{ s: 'bunker', x: 20, y: 215, rx: 6, ry: 11 }, { s: 'bunker', x: 18, y: 245, rx: 5, ry: 7 }, { s: 'pot', x: -30, y: 345, rx: 3, ry: 3 }, { s: 'pot', x: -60, y: 352, rx: 3.4, ry: 3 },
       { s: 'waste', x: 30, y: 300, rx: 16, ry: 30 }, { s: 'path', pts: [[18, 6], [24, 160], [36, 330]], w: 2.6 }],
     trees: [{ x0: -115, x1: -20, y0: 110, y1: 270, n: 140, h: [14, 20] }, { x0: -115, x1: -26, y0: -10, y1: 110, n: 60 }, { x0: 40, x1: 60, y0: -10, y1: 400, n: 40 }, { x0: -115, x1: -66, y0: 270, y1: 400, n: 50 }, { x0: -80, x1: 50, y0: 382, y1: 400, n: 30 }] },
-  { id: 'longwater', name: 'Long Water', par: 5, seed: 69, bearing: 140, exposure: 1.1, tee: [0, 0], cup: [-22, 476], bounds: [-90, 75, -20, 515],
+  { id: 'longwater', retired: 'lw7v2', name: 'Long Water', par: 5, seed: 69, bearing: 140, exposure: 1.1, tee: [0, 0], cup: [-22, 476], bounds: [-90, 75, -20, 515],
     note: 'Water runs down the left. The braver your line, the shorter the hole. Three-tier green.',
     fair: [{ pts: [[0, 30], [4, 160], [0, 290]], w: 26 }, { pts: [[0, 290], [-14, 400]], w: 18 }, { pts: [[-14, 400], [-20, 455]], w: 22 }], // v5e: the second shot lands between the water and a bunker
     green: { x: -22, y: 476, rx: 13, ry: 16, a: .1, up: .4, tilt: [.008, 0], tiers: [{ d: [0, 1], at: -8, h: .35, soft: 3 }, { d: [0, 1], at: 8, h: .35, soft: 3 }], speed: 'medium', grain: [0, 0] },
     layers: [{ s: 'water', pts: [[-36, 250], [-44, 360], [-46, 420], [-42, 470]], w: 22 }, { s: 'waste', pts: [[34, 180], [36, 330]], w: 18 }, { s: 'path', pts: [[24, 6], [24, 170], [52, 340], [10, 500]], w: 2.6 },
       { s: 'pot', x: -6, y: 470, rx: 3.2, ry: 3 }, { s: 'pot', x: -20, y: 498, rx: 3.6, ry: 3 }, { s: 'bunker', x: 22, y: 250, rx: 6, ry: 10 }, { s: 'bunker', x: 6, y: 372, rx: 5, ry: 9, a: .2 }, { s: 'water', x: -56, y: 300, rx: 12, ry: 22, a: .1 }, { s: 'water', x: -60, y: 445, rx: 12, ry: 18, a: -.2 }, { s: 'island', x: -50, y: 392, rx: 4, ry: 8, a: .1 } /*v3q+*/],
     trees: [{ x0: -90, x1: -30, y0: -10, y1: 240, n: 70 }, { x0: 50, x1: 75, y0: -10, y1: 515, n: 60 }, { x0: -90, x1: -62, y0: 240, y1: 515, n: 40 }, { x0: -60, x1: 60, y0: 500, y1: 515, n: 30 }], crowd: [{ x: 4, y: 495, r: 7, n: 30 }] },
-  { id: 'creek', name: 'Creek Bend', par: 5, seed: 81, bearing: 250, exposure: 1, tee: [0, 0], cup: [24, 448], bounds: [-80, 100, -20, 485],
+  { id: 'creek', retired: 'lw8v2', name: 'Creek Bend', par: 5, seed: 81, bearing: 250, exposure: 1, tee: [0, 0], cup: [24, 448], bounds: [-80, 100, -20, 485],
     note: 'An S-shaped par 5. The creek at 300 m asks for a lay-up or a brave carry. Pot bunkers guard the green.',
     fair: [{ pts: [[0, 30], [-14, 140], [-10, 230], [12, 290]], w: 22 }, { pts: [[16, 322], [26, 400], [24, 430]], w: 20 }],
     lift: [{ type: 'swale', pts: [[-80, 306], [100, 306]], w: 16, h: 1.2 }, { type: 'mound', x: 50, y: 200, r: 30, h: 3 }],
@@ -382,7 +500,7 @@
     layers: [{ s: 'water', pts: [[-80, 309], [0, 304], [50, 311], [100, 305]], w: 8 }, { s: 'pot', x: 12, y: 438, rx: 3.2, ry: 3 }, { s: 'pot', x: 37, y: 440, rx: 3, ry: 3.4 }, { s: 'pot', x: 24, y: 465, rx: 3.6, ry: 3 }, { s: 'pot', x: 18, y: 398, rx: 3.4, ry: 3 }, { s: 'pot', x: 34, y: 410, rx: 3.4, ry: 3 }, { s: 'pot', x: 24, y: 380, rx: 3, ry: 2.8 },
       { s: 'fescue', x: 50, y: 210, rx: 26, ry: 50 }, { s: 'fescue', x: -40, y: 380, rx: 20, ry: 50 }, { s: 'bunker', x: -30, y: 200, rx: 6, ry: 10 }, { s: 'path', pts: [[22, 6], [24, 120], [32, 300], [50, 470]], w: 2.6 }, { s: 'water', x: 72, y: 300, rx: 12, ry: 7, a: -.15 }, { s: 'water', x: -50, y: 312, rx: 8, ry: 5, a: .2 } /*v3q+*/],
     trees: [{ x0: -80, x1: -36, y0: -10, y1: 300, n: 80 }, { x0: 30, x1: 100, y0: -10, y1: 140, n: 60 }, { x0: 76, x1: 100, y0: 140, y1: 485, n: 50 }, { x0: -80, x1: -60, y0: 300, y1: 485, n: 30 }, { x0: -60, x1: 80, y0: 470, y1: 485, n: 30 }] },
-  { id: 'home', name: 'Home', par: 5, seed: 93, bearing: 330, exposure: 1, tee: [0, 0], cup: [-10, 486], bounds: [-90, 95, -20, 530],
+  { id: 'home', retired: 'lw9v2', name: 'Home', par: 5, seed: 93, bearing: 330, exposure: 1, tee: [0, 0], cup: [-10, 486], bounds: [-90, 95, -20, 530],
     note: 'Down the hill to the clubhouse. Thread the second shot through the tree gap, then a bowl green with the crowd around it.',
     fair: [{ pts: [[0, 30], [10, 140], [30, 230], [24, 290], [0, 350]], w: 20 }, { pts: [[0, 350], [-12, 410]], w: 13 }, { pts: [[-12, 410], [-10, 470]], w: 18 }], // v5e: the lay-up zone narrows to 13 m between the waste and a pot
     lift: [{ type: 'plane', gx: 0, gy: -.014, y: 0 }],
@@ -678,7 +796,11 @@
   // New ids, so new boards and new personal bests; every day before SM2_FROM keeps the old holes, so its ranked replays still verify.
   // SM2_FROM must be a future Monday on or after the day this ships (a Daily changes only from a future Monday, VENUE-AUDIT.md)
   const SM2_FROM = '2026-11-30', POOL27B = POOL27.map(id => /^sm\d$/.test(id) ? id + 'v2' : id);
-  const POOLS = [{ from: '0000-00-00', ids: POOL27 }, { from: SM2_FROM, ids: POOL27B }];
+  // v9 the other courses' v2 holes, one Monday apart, so the four courses do not all change on one day. Each pool swaps a course's old ids for
+  // the ids that retired them (spec.retired). Like SM2_FROM, each date must be a future Monday on or after the day it ships
+  const swapTo = (ids, re) => ids.map(id => { const s = SPECS.find(q => q.id === id); return s && s.retired && re.test(s.retired) ? s.retired : id; });
+  const LW2_FROM = '2026-12-07', POOL27C = swapTo(POOL27B, /^lw\dv2$/);
+  const POOLS = [{ from: '0000-00-00', ids: POOL27 }, { from: SM2_FROM, ids: POOL27B }, { from: LW2_FROM, ids: POOL27C }];
   const poolFor = key => { let P = POOLS[0]; for (const q of POOLS) if (String(key) >= q.from) P = q; return P; };
   const cache = {};
   // v5d: 'sm1' is the designed hole; 'sm1@B' is the same hole with one of its named pins (F front, M middle, B back, T tucked). Daily and Weekend
@@ -688,6 +810,6 @@
     const b = id.slice(0, at), k = id.slice(at + 1), base = hole(b), P = base.pinList(), pin = P.find(q => q.k === k) || P[0];
     const H = build(Object.assign({}, base.spec, { cup: pin.c })); H.id = id; H.baseId = b; H.pin = pin; return cache[id] = H; };
   const setSpec = spec => { const i = SPECS.findIndex(s => s.id === spec.id); if (i >= 0) SPECS[i] = spec; else SPECS.push(spec); delete cache[spec.id]; return hole(spec.id); }; // the editor
-  const API = { SPECS, POOLS, SM2_FROM, poolFor, build, hole, setSpec, PIN_KEYS, GREENS: 'v5d', SID, ell, polyDist, inside, org, fb2 };
+  const API = { SPECS, POOLS, SM2_FROM, LW2_FROM, poolFor, build, hole, setSpec, PIN_KEYS, GREENS: 'v5d', SID, ell, polyDist, inside, org, fb2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfHoles = API;
 })(typeof window !== 'undefined' ? window : globalThis);
