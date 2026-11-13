@@ -151,7 +151,7 @@ export function* atmosSteps(world, H, G, GR) {
       card(3, t[0] + (rnd() - .5) * t[2], t[1] + (rnd() - .5) * t[2], top, 1.4 + rnd() * 2.4, top - g, '#FFE6B0', .1 + rnd() * .06, null); } }   // the shader runs it down the live sun (uSun)
   // the lighthouse: its beam turns (strong at dusk, a faint glint by day) and its lamp flashes as the beam passes the camera
   if (Q.beam && world.decor && world.decor.markKind === 'lighthouse' && world.decor.mark) { const [lx, ly] = world.decor.mark, lz = H.hExact(lx, ly) - .3 + 20.4, k = Math.max(TM.beam || 0, WE.cover > .8 ? .3 : 0);
-    card(5, lx, ly, lz, 5, 260, '#FFF4D2', k, null); card(5, lx, ly, lz, 5, 260, '#FFF4D2', k, null); cards[cards.length - 1][6] = cards[cards.length - 2][6] + Math.PI; card(6, lx, ly, lz, 3.2, 3.2, '#FFF2C8', .25 + k * .6, null); cards[cards.length - 1][6] = cards[cards.length - 2][6]; }
+    card(5, lx, ly, lz, 9, 260, '#FFF4D2', k, null); card(5, lx, ly, lz, 9, 260, '#FFF4D2', k, null); cards[cards.length - 1][6] = cards[cards.length - 2][6] + Math.PI; card(6, lx, ly, lz, 3.2, 3.2, '#FFF2C8', .25 + k * .6, null); cards[cards.length - 1][6] = cards[cards.length - 2][6]; }
   // Longwater: autumn leaves (the last cards; step() moves them)
   const NL = course === 'scout' && TH.leaf && TH.mix[0] < .7 && H.trees.length ? Math.round(Q.leaves) : 0, L0 = cards.length, leafC = (TH.leaf || ['#C9893A']).filter(c => !/^#[3-5]/.test(c));
   for (let i = 0; i < NL; i++) card(4, 0, 0, -1e4, .1 + rnd() * .05, .07 + rnd() * .04, desat(leafC[i % leafC.length]).multiplyScalar(.85 + rnd() * .3).getStyle(), 1, null);
@@ -201,7 +201,7 @@ void main(){ float k = vK, a = vC.a * vA, add = 0.; vec3 col = vC.rgb; vec2 u = 
     col = mix(col, col * vec3(1.04, 1.02, .98) + .04, smoothstep(.3, 1., u.y)); }
   else if (k < 3.5) { float n = aN(vec2(u.x * 3. + vPh, u.y * 1.2 - uTime * .04)); a *= pow(1. - abs(u.x - .5) * 2., 1.6) * smoothstep(0., .25, u.y) * (1. - smoothstep(.55, 1., u.y)) * (.45 + .55 * n); add = 1.; }
   else if (k < 4.5) { vec2 q = (u - .5) * vec2(2., 2.4); float e = length(q) + q.y * q.y * .2; if (e > .95) discard; col *= .82 + .3 * u.x; }
-  else if (k < 5.5) { a *= pow(1. - abs(u.x - .5) * 2., 2.) * pow(1. - u.y, 1.5) * smoothstep(0., .03, u.y) * (.7 + .3 * aN(vec2(u.y * 9. - uTime * .3, vPh))); add = 1.; }
+  else if (k < 5.5) { a *= pow(1. - abs(u.x - .5) * 2., 1.6) * pow(1. - u.y, .9) * smoothstep(0., .03, u.y) * (.7 + .3 * aN(vec2(u.y * 9. - uTime * .3, vPh))); add = 1.; }
   else if (k < 6.5) { float e = length(u - .5) * 2.; a *= (1. - smoothstep(0., 1., e)) * (.35 + 2.5 * vF); add = 1.; }
   else { float s = aN(vec2(u.x * 22., u.y * 2.5 + uTime * 2.6)) * .55 + aN(vec2(u.x * 9., u.y * 1.2 + uTime * 1.7)) * .45;
     a *= (.45 + .55 * s) * smoothstep(0., .12, u.x) * (1. - smoothstep(.88, 1., u.x)) * smoothstep(0., .04, u.y); col = mix(vec3(.72, .84, .9), col, s); }
