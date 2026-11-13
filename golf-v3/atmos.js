@@ -98,7 +98,7 @@ export function* atmosSteps(world, H, G, GR) {
     tufts = { IM, place(cam, t) {
       const gx = cam.position.x, gy = -cam.position.z, gz = H.h(gx, gy); if (cam.position.y - gz > 14) { IM.count = 0; lastKey = null; return; }   // high up (the flight, the map): none
       const cx = Math.floor(gx / CS), cy = Math.floor(gy / CS), key = cx + ',' + cy; if (key === lastKey) return; lastKey = key;
-      let n = 0, made = 0; const MAX_NEW = Q.tier === 'phone' ? 18 : 40;
+      let n = 0, made = 0; const MAX_NEW = Q.tier === 'phone' ? 10 : 30;   // new cells per call: each tuft reads H.h once (about 12 us on a desktop)
       for (const [i, j] of order) { const k = (cx + i) * 100003 + (cy + j), had = cells.has(k); if (!had && made >= MAX_NEW) continue; if (!had) made++; const c = cell(cx + i, cy + j); if (c.born < 0) c.born = t;
         for (const q of c.L) { if (n >= NT) break; M.compose(V.set(q[0], q[1], -q[2]), Qn.setFromAxisAngle(UP, q[5]), SC.set(q[4], q[3], q[4])); IM.setMatrixAt(n, M); IM.setColorAt(n, c0.setRGB(q[6], q[7], q[8])); born.array[n] = c.born; n++; }
         if (n >= NT) break; }
@@ -113,8 +113,8 @@ export function* atmosSteps(world, H, G, GR) {
   const haze = desat(LK.haze || '#E8EEF0').lerp(new THREE.Color('#FFFFFF'), .35);
   // ground mist in the hollows (points lower than the land round them), more at dawn; Longwater: mist on the lake
   if (mist > .05 && CK > 0) { const want = Math.round((TK === 'heath' ? 26 : 16) * CK * mist + .49), pts = [];
-    if (!LK.mistW) for (let y = Y0 - 60; y <= Y1 + 60; y += 14) for (let x = X0 - 60; x <= X1 + 60; x += 14) { const z = H.hExact(x, y); let m = 0; for (let a = 0; a < 6; a++) m += H.hExact(x + Math.cos(a) * 26, y + Math.sin(a) * 26); m /= 6;
-      if (m - z > 1.2 && !wet(x, y)) pts.push([x, y, z, m - z]); }
+    if (!LK.mistW) for (let y = Y0 - 60; y <= Y1 + 60; y += 14) { for (let x = X0 - 60; x <= X1 + 60; x += 14) { const z = H.hExact(x, y); let m = 0; for (let a = 0; a < 6; a++) m += H.hExact(x + Math.cos(a) * 26, y + Math.sin(a) * 26); m /= 6;
+      if (m - z > 1.2 && !wet(x, y)) pts.push([x, y, z, m - z]); } yield; }   // a row at a time: the whole scan is 25 to 60 ms on a desktop (H.hExact about 7 us)
     if (H.wMesh && H.wMesh.deep.length) for (const d of H.wMesh.deep) if (rnd() < .08) pts.push([d[0], d[1], d[2], 2.5]);
     pts.sort((a, b) => b[3] - a[3]); for (let i = 0; i < pts.length && i < want; i++) { const p = pts[Math.floor(Math.pow(rnd(), 1.6) * Math.min(pts.length, want * 3))];
       card(0, p[0], p[1], p[2] - .4, 18 + rnd() * 16, 1.6 + Math.min(3, p[3]) * .5, haze.getStyle(), (.2 + .2 * mist) * (.7 + rnd() * .3)); } }
