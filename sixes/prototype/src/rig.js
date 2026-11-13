@@ -9,9 +9,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../../../core/vendor/meshopt_decoder.module.js'; // the packed clip file (tools/clips_pack.mjs)
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ScoutRuntime } from '../assets/scout/runtime/scout_rig.js';
+import { scoutLook } from '../../../core/scout-look.js'; // the Scout look (toon, rim, outline), shared with Swing
 
 export const SCOUT_SCALE = 1.45; // the family scale (Smash): the model's short limbs meet human contact heights, the warp does the rest
-const OUTLINE = 0x3a1a0a, SHADE = 0.62, RIM = 0xffd2b0;
 // furs: Scout is orange (the texture); the cast is the same model recoloured (SIXES-SPEC section 4)
 // the Grok build's cast colours (src/toon.js TOK, cast.js): the fielding side are white rabbits, the umpires oat-grey (never confusable with
 // white fielders or orange batters), and the non-striker is an orange rabbit of Scout's family, so he keeps Scout's own fur
@@ -21,25 +21,8 @@ export const rigReady = () => RIG.ready;
 export const rigMeta = () => RIG.meta;
 export const rigTouch = () => RIG.touch; // a phone: the cast uses the lightest mesh (the draw-call budget, STYLE.md section 9)
 
-const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([Math.round(SHADE * 255), 255]), 2, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
-function toonFrom(map, crease) {
-  if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
-  const m = new THREE.MeshToonMaterial({ map, gradientMap: gradient });
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uRim = { value: new THREE.Color(RIM) };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrease;' + (crease ? '\nattribute float _outline;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrease = ' + (crease ? '_outline;' : '1.0;'));
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nvarying float vCrease;')
-      .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float facing = abs(dot(normal, vd)); outgoingLight = mix(outgoingLight, uRim, step(facing, 0.3) * 0.35 * vCrease); }\n#include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => (crease ? 'scout-toon-crease' : 'scout-toon');
-  return m;
-}
-const hullFor = crease => { const m = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
-  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + (crease ? '\nattribute float _outline;' : ''))
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.009' + (crease ? ' * _outline;' : ';')); };
-  m.customProgramCacheKey = () => (crease ? 'scout-hull-crease' : 'scout-hull'); return m; };
-const hull = [hullFor(false), hullFor(true)];
+// the toon, the rim and the outline hull live in core/scout-look.js (shared with Swing); the defaults there are this game's values
+const LOOK = scoutLook(THREE), toonFrom = LOOK.toon, hull = LOOK.hull;
 // the cast items (src/cast3d.js) take the rig's own toon and outline, so a hat or band matches the body
 export const castMaterials = () => ({ toon: map => toonFrom(map, false), hull: hull[0] });
 // a signature item on a rig (src/cast3d.js): built on its Scout_Body, the rig's own toon; phones get the low LOD and no outline (1 call)
