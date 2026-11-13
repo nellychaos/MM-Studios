@@ -34,10 +34,20 @@ const T = {
   treeVariants: [2, 3, 3],              // near tree shapes per species: each is a draw call and a shadow draw (3 species)
   wildlifeK: [.75, 1, 1],               // the share of the creatures drawn (wildlife.js; lite: 0.5)
   wildlifeShadows: [true, true, true],  // the creatures' soft ground shadows (wildlife.js; lite: off)
+  // swing-atmosphere (atmos.js and world.js; presentation only). Each is one switch for one effect
+  grade: [true, true, true],            // the colour grade per course (COURSE_LOOK g*; one shader line in every material; lite: on, it is free)
+  tufts: [420, 900, 1300],              // grass, marram and heather tufts round the camera on the rough, fescue and fringe (one draw call; lite: 0)
+  tuftR: [20, 28, 34],                  // the tufts' radius round the camera (m)
+  gusts: [true, true, true],            // wind gusts that you can see cross the grass, the tufts and the trees (lite: on)
+  cards: [.5, 1, 1],                    // the share of the soft cards: mist, sea spray, valley cloud, sun shafts (one draw call with the leaves; lite: .35)
+  leaves: [90, 200, 260],               // autumn leaves that fall and blow (Longwater; in the cards' draw call; lite: 40)
+  seaDetail: [true, true, true],        // the sea's swell normals, breaking foam and lace (lite: the swell lines and the shore foam only)
+  beam: [true, true, true],             // the lighthouse's turning light (in the cards' draw call)
+  waterfall: [true, true, true],        // a falling sheet and spray where a burn drops steeply (Arvenwald; in the cards' draw call)
   maxDpr: [2, 2, 2]                     // the canvas pixel ratio cap
 };
 const k = tier === 'phone' ? 0 : tier === 'laptop' ? 1 : 2, Q = { tier, lite };
 for (const n in T) Q[n] = T[n][k];
-if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, treeCard: Math.min(Q.treeCard, 200) });
+if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, tufts: 0, cards: .35, leaves: 40, seaDetail: false, treeCard: Math.min(Q.treeCard, 200) });
 if (W) W.SwingQ = Q;   // read only, for the tools (tools/perf.mjs prints the tier)
 export { Q };
