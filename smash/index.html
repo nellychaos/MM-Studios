@@ -43,7 +43,10 @@
 <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/share/launch/launch-1284x2778.png">
 <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/share/launch/launch-1290x2796.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- Google's Inter (the canvas text: scoreboards, racquet labels) loads without blocking: as a print sheet that turns to all when it arrives.
+     As a plain stylesheet it held every script below until Google answered, so a slow or blocked fonts.googleapis.com added its whole
+     round trip to the 3D load (the release-7 perf failures, to3d 2848-3099 ms). The page's own faces are local (core/brand/mm-studios.css) -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../core/brand/mm-studios.css">
 <style>
   /* the game page: canvases and the menu overlay. Every screen uses the MM Studios classes (core/brand/mm-studios.css), including the

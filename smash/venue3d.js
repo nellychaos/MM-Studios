@@ -873,7 +873,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
   function updateScoreboard(score) { const k = score || ''; const mi = new Date().getMinutes(); if (k === scoreKey && (!V.clock || mi === clockMin)) return; scoreKey = k; drawScore(k); }
   drawScore('');
-  if (typeof document !== 'undefined' && document.fonts) document.fonts.ready.then(() => { matchKey = ''; scoreKey = null; });
+  // a font that arrives after the first draw (Google's Inter loads without blocking, smash/index.html): draw the boards again
+  if (typeof document !== 'undefined' && document.fonts) { const again = () => { matchKey = ''; scoreKey = null; }; document.fonts.ready.then(again); if (document.fonts.addEventListener) { document.fonts.addEventListener('loadingdone', again); disposables.push({ dispose: () => document.fonts.removeEventListener('loadingdone', again) }); } }
   {
     // one board at the far end, fixed (it does not turn with the ends: the near end must stay clear for the cameras)
     if (!V.noScore) {
