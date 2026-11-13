@@ -1,7 +1,7 @@
 // Scout Golf v3: the game. Flow, camera rig, HUD, input, log, share and challenge. The rules (rules.js) decide every stroke,
 // the same code the server replays; this file only shows them.
 import * as THREE from 'three';
-import { W, makeWorld, buildHole, prepareHole, tick, flightFx } from './world.js';
+import { W, makeWorld, buildHole, prepareHole, stageHole, takeHole, tick, flightFx } from './world.js';
 import { makeScout } from './scout.js';
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
@@ -49,7 +49,7 @@ function scoutStep(dt) { if (!scoutAnim) return; const A = scoutAnim; A.t += dt 
 const NEWC = () => true; document.body.classList.add('newc');
 // preview: lock the look to a clear midday (visual only; wind speed/direction still come from the day's sky, so replays are unchanged)
 const DAY_LOCK = true, VIS = s => DAY_LOCK ? { ...s, time: 'midday', weather: 'clear' } : s;
-let world = makeWorld(R3, KEY, VIS(RU.skyFor(KEY)));
+let world = makeWorld(R3, KEY, VIS(RU.skyFor(KEY))); world.sky._key = KEY; // the day of this world: Tee off on today's round keeps it (and the menu's hole), not a new world
 const SKYTXT = s => `${{ dawn: 'Dawn', midday: 'Midday', golden: 'Golden hour', dusk: 'Dusk' }[s.time]} · ${{ clear: 'Clear', overcast: 'Overcast', rain: 'Rain', wind: 'Windy', fog: 'Fog' }[s.weather]} · ${s.mph} mph`;
 $('sky').textContent = `${KEY} · ${SKYTXT(RU.skyFor(KEY))}`;
 
@@ -209,7 +209,7 @@ const firstDaily = (md, ch) => !localStorage.getItem('g3.guided') && md === 'dai
 const levelFor = (md, ch) => firstDaily(md, ch) ? 'beginner' : RU.LEVELS[localStorage.getItem('ss.level')] ? localStorage.getItem('ss.level') : 'intermediate';
 const AID = k => !!(RU.LEVELS[G.R && G.R.level] || RU.LEVELS.intermediate).aids[k]; // what this level shows
 function startRound(md, ch, holes) { G.R = holes ? { ...RU.round(KEY, 'weekend'), mode: md, holes } : RU.round(ch ? ch.key : KEY, md); G.R.level = levelFor(md, ch); G.res = []; G.log = []; rankedStart(md, ch); clubsFor(md); G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; G.guide = !localStorage.getItem('g3.guided') && md === 'daily' && !ch ? 0 : -1;
-  if (G.R.key !== world.sky._key) { world = makeWorld(R3, G.R.key, VIS(G.R.sky)); world.sky._key = G.R.key; }
+  if (G.R.key !== world.sky._key) { world = makeWorld(R3, G.R.key, VIS(G.R.sky)); world.sky._key = G.R.key; } world.stage = null; G.taking = null;
   document.body.classList.add('play'); AU.music(true); AU.duck(true); { const vs = VIS(G.R.sky); AU.sky({ mph: G.R.sky.mph, weather: vs.weather, time: vs.time }); } startHole(0); }
 // Shader warm-up: compile every material in the hole (hidden FX/Scout included) off the first frames via
 // KHR_parallel_shader_compile (MMStudiosInfra.warm, the core), so the first swing/tracer/splash doesn't hitch. Once more when Scout's rig arrives.
@@ -224,7 +224,17 @@ function warmShaders() { if (!window.MMStudiosInfra || /[?&]nowarm/.test(locatio
   let p; try { p = window.MMStudiosInfra.warm(R3, world.scene, cam, { hidden: false }); } catch (e) { p = Promise.resolve(); } for (const o of hid) o.visible = false; if (tmp) world.scene.remove(scout.root); world.scene.remove(probe);
   p.then(() => { G.warmMs = Math.round(performance.now() - t0); }).catch(() => {});
   if (!_warmScoutDone && scout.on) { _warmScoutDone = true; const w = () => scout.ready ? warmShaders() : (++_warmTries < 60 && setTimeout(w, 500)); setTimeout(w, 500); } }
-function startHole(i) { G.hi = i; const h = H(); AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); buildHole(world, h); addAll(); warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
+// a hole starts when its scene is in: the menu's hole as it is (Tee off on today's round), or the hole made while the hole-out card showed
+// (world.js stageHole: Next hole only swaps it in; if the player is quicker than the slices, the card stays until they end, with no long
+// task). Any other start builds the hole at once, as before (the first hole of a round, the test and tool calls). G.hi changes only when
+// the new scene is in, so the old hole stays whole on screen until then
+function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking === h) return; G.taking = h;
+  const reuse = world.H === h && world.holeG && world.holeNum === i + 1, staged = !reuse && world.stage && world.stage.H === h && world.stage.num === i + 1;
+  // the shader warm-up: a staged hole's new programs were linked before the swap; the first hole warms the shot's effects and Scout too
+  const go = () => { if (G.R !== R0 || G.taking !== h) return; G.taking = null; world.holeNum = i + 1; G.hi = i; holeIn(i, h, i === 0 || !staged); };
+  if (reuse) return go(); if (staged) { G.busy = true; G.fly = null; return takeHole(world, h, { num: i + 1 }, go); } // no stroke on the old hole meanwhile
+  world.stage = null; buildHole(world, h, { num: i + 1 }); go(); }
+function holeIn(i, h, warm) { AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
   drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = suggestTo(h.cup, 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h);
@@ -235,7 +245,7 @@ function startHole(i) { G.hi = i; const h = H(); AU.gallery && AU.gallery((h.cro
 const HW = (() => { try { return typeof Worker === 'function' ? new Worker('hole-worker.js') : null; } catch (e) { return null; } })();
 function prepNext(id) { if (!HW) return prepareHole(world, HO.hole(id)); const R0 = G.R;
   const on = e => { if (!e.data || e.data.id !== id) return; HW.removeEventListener('message', on); const d = e.data; if (G.R !== R0) return; // a new round started meanwhile
-    if (d.base && d.pins && HO.hole(d.base).setPins) HO.hole(d.base).setPins(d.pins); const H = HO.hole(id); if (H.contourK) H.contourK(d.k); prepareHole(world, H); };
+    if (d.base && d.pins && HO.hole(d.base).setPins) HO.hole(d.base).setPins(d.pins); const H = HO.hole(id); if (H.contourK) H.contourK(d.k); if (d.grid && !H.surfGrid) H.surfGrid = d.grid; prepareHole(world, H); }; // the ground types too (world.js splat)
   HW.addEventListener('message', on); HW.addEventListener('error', () => prepareHole(world, HO.hole(id)), { once: true }); HW.postMessage({ id }); }
 $('skip').onclick = () => { if (G.mode === 'overview') address(); };
 function address() { const h = H(), L = lie(), d = distPin(); G.windInfo = RU.windFor(G.R, h.id, G.st.strokes); AU.wind && AU.wind(G.windInfo.mph); AU.flag && AU.flag(d < 40);
@@ -529,6 +539,7 @@ function holeDone() { if (G.R.mode === 'practice') { const h = H(), d = G.st.str
   fb(name, '', 1600);
   $('card').innerHTML = `<div class="bc" style="color:var(--o)">Hole ${G.hi + 1} · ${h.name}</div><h2>${name}</h2><p>${PL(G.st.strokes, 'stroke')} · par ${h.par} · ${PL(G.st.putts, 'putt')}${gh != null ? `<br>${esc(G.ghost.name || 'Your friend')}: ${gh}` : ''}</p>
     <div class="row"><button id="nx">${last ? 'See the round' : 'Next hole'}</button></div>`;
+  if (!last) stageHole(world, HO.hole(G.R.holes[G.hi + 1]), { num: G.hi + 2 }); // the next hole is made while this card shows
   if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, G.R.mode); setTimeout(() => $('card').classList.add('on'), 700 / FAST); $('nx').onclick = () => last ? roundDone() : startHole(G.hi + 1); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = d => d === 0 ? 'E' : d > 0 ? '+' + d : String(d);
@@ -544,7 +555,7 @@ function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; G.was
   $('card').classList.add('on'); document.body.dataset.card = 'end';
   $('bShare').onclick = async () => { try { if (navigator.share) await navigator.share({ text: G.share }); else { await navigator.clipboard.writeText(G.share); $('shareMsg').textContent = 'Copied.'; } } catch (e) { $('shareMsg').textContent = G.share; } };
   $('bMenu').onclick = () => toMenu(); if (window.SSUI) SSUI.end({ rec, R: G.R, ghost: gh, share: G.share, holes: G.R.holes.map(id => HO.hole(id)), daily: G.R.mode === 'daily' ? dailyRec() : null, ranked: !!G.wasRanked }); }
-function toMenu() { $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
+function toMenu() { $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; world.stage = null; G.taking = null; buildHole(world, H(), { num: 1 }); world.holeNum = 1; addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
 // ---------- the harness: only today's Daily Round (not a challenge, a weekend or an old ?day=) can be the ranked go ----------
 function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily') return; const T = MMG.today('swing'); if (G.R.key !== T.key) return; // a challenge for today: the ranked go is the answer
   const R = G.R; G.dayNo = T.no; mstore.start(T.key).then(r => { if (G.R === R) G.ranked = !!r.ranked; }).catch(() => {}); }
@@ -600,7 +611,7 @@ function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now;
   flowStep(dt); mzStep(); scoutStep(dt); scout.tick && scout.tick(dt, (G.mode === 'aim' || G.mode === 'putt') && !G.busy); fxStep(dt); camStep(dt); const wv = G.windInfo ? G.windInfo.v : [G.R ? 0 : 2, 1]; tick(world, cam, dt, T, wv);
   if ((G.mode === 'aim' || G.mode === 'putt') && G.R) hud(); if (AU.ear) { cam.getWorldDirection(_auD); AU.ear(cam.position.x, -cam.position.z, Math.atan2(_auD.x, -_auD.z)); } R3.render(world.scene, cam); document.body.dataset.ready = '1'; requestAnimationFrame(frame); }
 // the menu shows the first hole of today behind the title
-G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H()); addAll(); G.st = RU.start(H().id); placeBall(...H().tee); mode('menu'); prepareHole(world, H()); G.R = null; // Tee off builds the first hole again: its ground is made while the title shows
+G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H(), { num: 1 }); world.holeNum = 1; addAll(); G.st = RU.start(H().id); placeBall(...H().tee); mode('menu'); G.R = null; // Tee off on today's round keeps this hole (startHole)
 { const h = HO.hole(RU.round(KEY).holes[0]), mid = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2]; wLook.copy(W(mid[0], mid[1], 0)); }
 requestAnimationFrame(frame); sizeTrace();
 if (qs.get('auto') === 'daily') startRound('daily'); if (qs.get('auto') === 'weekend') startRound('weekend');
