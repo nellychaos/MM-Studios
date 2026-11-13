@@ -168,7 +168,7 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
     { const rec = clone(OLD.rec); rec.holes = rec.holes.map(id => id.replace(/^(sm\d)@/, '$1v2@')); ok(G3.replay(rec, OLD.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: a new Saltmarsh hole claimed on an old day is caught'); } }
   // v9 courses v2 (golf-v3/holes.js LW2_FROM and the later dates): for each course, the last Daily with an old hole replays, and a Daily and a
   // Weekend on the new holes replay; an old hole claimed on a new day, and a new hole on an old day, are caught
-  { const HO = require('../golf-v3/holes.js'), RU = require('../golf-v3/rules.js'), V9 = [['Longwater', 'lw', HO.LW2_FROM]];
+  { const HO = require('../golf-v3/holes.js'), RU = require('../golf-v3/rules.js'), V9 = [['Longwater', 'lw', HO.LW2_FROM], ['Heron Pines', 'hp', HO.HP2_FROM]];
     for (const [name, p, from] of V9) { const re = new RegExp('^' + p + '\\dv2$'), base = id => id.split('@')[0], isNew = id => re.test(base(id)), oldOf = {}, newOf = {};
       for (const s of HO.SPECS) if (s.retired && re.test(s.retired)) { oldOf[s.retired] = s.id; newOf[s.id] = s.retired; }
       const isOld = id => !!newOf[base(id)], day = d => new Date(Date.parse(from + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10), swap = (id, M) => M[base(id)] + id.slice(base(id).length);
