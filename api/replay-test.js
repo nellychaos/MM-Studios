@@ -155,6 +155,17 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
   { const rec = clone(A3.rec); rec.holes = rec.holes.slice().reverse(); ok(G3.replay(rec, A3.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: another day\'s holes are caught'); }
   // the hole pools by date (golf-v3/holes.js POOLS): a second day on the 27-hole pool replays too
   { const B = playRound('2026-10-30', 'daily', 2), y = G3.replay(B.rec, B.inputs); ok(y.matched, `Scout Swing: a day on the 27-hole pool replays (2026-10-30, ${B.rec.holes.join(', ')}: ${B.rec.strokes.join('-')})`); }
+  // v8 Saltmarsh v2 (golf-v3/holes.js SM2_FROM, 2026-11-30): the new holes have new ids, so the days before keep the old Saltmarsh holes and
+  // their replays; the days from it draw the new ones
+  { const HO = require('../golf-v3/holes.js'), OLD = playRound('2026-11-29', 'daily', 1), y = G3.replay(OLD.rec, OLD.inputs);
+    ok(HO.SM2_FROM === '2026-11-30' && OLD.rec.holes.some(id => /^sm\d@/.test(id)) && y.matched, `Scout Swing: the last day on the old Saltmarsh holes replays (2026-11-29, ${OLD.rec.holes.join(', ')}: ${OLD.rec.strokes.join('-')})`);
+    const N = playRound('2026-12-03', 'daily', 1), z = G3.replay(N.rec, N.inputs);
+    ok(N.rec.holes.filter(id => /^sm\dv2@/.test(id)).length >= 2 && z.matched, `Scout Swing: a Daily on the Saltmarsh v2 holes replays (2026-12-03, ${N.rec.holes.join(', ')}: ${N.rec.strokes.join('-')}), ${z.cpuMs} ms of CPU`);
+    ok(Games.get('swing').check(N.rec).length === 0, 'Scout Swing: a Saltmarsh v2 record passes the registry check: ' + (Games.get('swing').check(N.rec).join('; ') || 'ok'));
+    const W = playRound('2026-12-03', 'weekend', 2), wz = G3.replay(W.rec, W.inputs);
+    ok(W.rec.holes.filter(id => /^sm\dv2@/.test(id)).length >= 5 && wz.matched, `Scout Swing: a Weekend on the Saltmarsh v2 holes replays (${W.rec.holes.join(', ')}: ${W.rec.strokes.join('-')})`);
+    { const rec = clone(N.rec); rec.holes = rec.holes.map(id => id.replace(/^(sm\d)v2@/, '$1@')); ok(G3.replay(rec, N.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: an old Saltmarsh hole claimed on a new day is caught'); }
+    { const rec = clone(OLD.rec); rec.holes = rec.holes.map(id => id.replace(/^(sm\d)@/, '$1v2@')); ok(G3.replay(rec, OLD.inputs).problems.some(p => /holes do not match/.test(p)), 'Scout Swing: a new Saltmarsh hole claimed on an old day is caught'); } }
   // the assist levels (golf-v3/rules.js LEVELS): Beginner and Amateur help the strike in the sim, so a record replays at its own level.
   // The rounds are played by the difficulty harness's median golfer (tools/difficulty/swing.js), which logs a target ring as the game does
   { const SWB = require('../tools/difficulty/swing.js'), RU = require('../golf-v3/rules.js'), HO = require('../golf-v3/holes.js');

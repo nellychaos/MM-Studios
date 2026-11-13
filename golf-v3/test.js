@@ -1,7 +1,7 @@
 // Scout Golf v3 tests: node golf-v3/test.js [--quick]. Unit checks, determinism, hole validity, the server replay, and solver par and birdie checks.
 const SIM = require('./sim.js'), HO = require('./holes.js'), RU = require('./rules.js'), SO = require('./solver.js'), REP = require('../api/_lib/replay/swing.js');
 const quick = process.argv.includes('--quick'), onlyC = process.argv.includes('--course') ? process.argv[process.argv.indexOf('--course') + 1] : null; // --course alpine: the solver runs only that course's holes
-const SOLVE = () => HO.SPECS.filter(s => !onlyC || s.course === onlyC); let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+const SOLVE = () => HO.SPECS.filter(s => !s.retired && (!onlyC || s.course === onlyC)); /* v8: a retired hole (Saltmarsh v1) keeps its replays, not its solver run */ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const T = (n, f) => { try { f(); } catch (e) { fail++; console.log('FAIL', n, e.message); } };
 T('maths', () => { const { msin, mcos, mexp, mlog } = SIM.DM; for (let x = -7; x < 7; x += .37) { ok(Math.abs(msin(x) - Math.sin(x)) < 1e-9, 'msin ' + x); ok(Math.abs(mcos(x) - Math.cos(x)) < 1e-9, 'mcos ' + x); }
   for (const x of [-3, -.5, 0, .7, 2.2]) ok(Math.abs(mexp(x) - Math.exp(x)) < 1e-9, 'mexp'); for (const x of [.1, 1, 3, 40]) ok(Math.abs(mlog(x) - Math.log(x)) < 1e-9, 'mlog'); });
@@ -53,6 +53,42 @@ T('relief', () => { const AL = HO.SPECS.filter(s => s.course === 'alpine'), dz =
       const r = SIM.shoot(h, from, Math.atan2(q[0] - from[0], q[1] - from[1]) * 180 / Math.PI + (i % 7 - 3) * .6, c, 1, 0, 0, [0, 0], { still: true, lie: 'tee' }); if (!r.water) continue; n++;
       const g = h.grad(r.drop[0], r.drop[1]); if (Math.hypot(g[0], g[1]) > .45 || h.surf(r.drop[0], r.drop[1]) === 'water') bad++; } }); }
   ok(n > 20 && !bad, `water drops on Arvenwald are never on a cliff or gorge face (${n} drops, ${bad} steep)`); });
+// v8 Saltmarsh v2 (2026-11-13): nine new links holes with new ids, a dated pool, the sea wind and firm fairways, all gated to the new holes
+T('v8 Saltmarsh v2', () => { const V2 = HO.SPECS.filter(s => /^sm\dv2$/.test(s.id)), OLD = HO.SPECS.filter(s => /^sm\d$/.test(s.id)), NEWT = ['rumple', 'cliff', 'crest', 'tiers', 'bowl'];
+  ok(V2.length === 9 && V2.every(s => s.course === 'saltmarsh' && !s.retired) && V2.map(s => s.par).join('') === '435443544', 'nine new Saltmarsh holes, par 36: ' + V2.map(s => s.id + ' ' + s.par).join(', '));
+  ok(new Set(V2.map(s => s.name)).size === 9 && V2.every(s => !HO.SPECS.some(o => o !== s && o.name === s.name)), 'every new hole has its own name');
+  ok(OLD.length === 9 && OLD.every(s => s.retired === s.id + 'v2'), 'sm1 to sm9 stay for their replays, retired in favour of the new ids');
+  ok(HO.SPECS.findIndex(s => s.id === 'sm1v2') < HO.SPECS.findIndex(s => s.id === 'sm1'), 'the new holes come first on the course (hole numbers 1 to 9)');
+  // the older holes are untouched: no new lift type, no firm fairway, no sea wind
+  ok(HO.SPECS.filter(s => !V2.includes(s)).every(s => !s.firm && !s.sea && !(s.lift || []).some(L => NEWT.includes(L.type))), 'no older hole uses a v8 feature');
+  ok(V2.every(s => s.firm && s.sea) && NEWT.every(t => V2.some(s => (s.lift || []).some(L => L.type === t))), 'the new holes use every new lift type, firm fairways and the sea wind');
+  { const H = HO.hole('ridge'), R = RU.round('2026-10-26'); let same = true; for (let k = 0; k < 6; k++) { const r = RU.rng(RU.hash(`gust:${R.key}:ridge:${k}`)), gust = .75 + r() * .5, turn = (r() * 2 - 1) * 12, mps = R.sky.mph * .44704 * H.exposure * gust, a = SIM.DM.rad(R.sky.dir + turn - H.bearing), w = RU.windFor(R, 'ridge', k);
+      if (w.v[0] !== Math.round(SIM.DM.msin(a) * mps * 100) / 100 || w.v[1] !== Math.round(SIM.DM.mcos(a) * mps * 100) / 100 || w.mph !== Math.round(R.sky.mph * H.exposure * gust)) same = false; } ok(same, 'the wind on an older hole is the v7 formula, bit for bit'); }
+  // the pools: every day before SM2_FROM draws the old ids only, every day from it the new ones only
+  const day = d => new Date(Date.UTC(2026, 10, 30) + d * 864e5).toISOString().slice(0, 10); ok(day(0) === HO.SM2_FROM && new Date(HO.SM2_FROM + 'T00:00:00Z').getUTCDay() === 1, 'the new pool starts on a Monday (' + HO.SM2_FROM + ')');
+  let before = 0, after = 0, seen = new Set(); for (let d = -60; d < 60; d++) for (const m of ['daily', 'weekend']) { const ids = RU.round(day(d), m).holes.map(id => id.split('@')[0]);
+    if (d < 0 && ids.some(id => /v2$/.test(id))) before++; if (d >= 0 && ids.some(id => /^sm\d$/.test(id))) after++; if (d >= 0) ids.filter(id => /v2$/.test(id)).forEach(id => seen.add(id)); }
+  ok(!before && !after && seen.size === 9, `old days keep the old holes, new days draw all nine new ones (${before} and ${after} mixed rounds, ${seen.size} new holes seen in 60 days)`);
+  ok(HO.POOLS.length === 2 && HO.POOLS[0].ids.join() === ['lakeside', 'gap', 'dunes', 'dogleg', 'narrows', 'ridge', 'longwater', 'creek', 'home', 'sm1', 'sm2', 'sm3', 'sm4', 'sm5', 'sm6', 'sm7', 'sm8', 'sm9', 'hp1', 'hp2', 'hp3', 'hp4', 'hp5', 'hp6', 'hp7', 'hp8', 'hp9'].join(), 'the first pool is unchanged');
+  // the sea wind: one wind per hole for the day (the same at every pin and stroke, apart from the gust), and it swings from hole to hole
+  { const R = RU.round('2026-12-03'), dirs = V2.map(s => { const w = RU.windFor(R, s.id, 0); return ((Math.atan2(w.v[0], w.v[1]) * 180 / Math.PI + s.bearing - R.sky.dir) % 360 + 540) % 360 - 180; }); // the wind's own direction, against the day's
+    const a = RU.windFor(R, 'sm3v2@B', 2), b = RU.windFor(R, 'sm3v2@B', 2), c = RU.windFor(R, 'sm3v2@F', 2); ok(JSON.stringify(a) === JSON.stringify(b), 'the sea wind is the same every time for a day, a hole and a stroke');
+    const sw = id => { const H = HO.hole(id), q = RU.rng(RU.hash(`seawind:${R.key}:${H.baseId || H.id}`)); return [q(), q()]; }; ok(JSON.stringify(sw('sm3v2@B')) === JSON.stringify(sw('sm3v2@F')) && JSON.stringify(sw('sm3v2')) !== JSON.stringify(sw('sm4v2')), 'every pin of a hole shares its sea wind; another hole has its own');
+    const sp = Math.max(...dirs) - Math.min(...dirs); ok(sp > 40, `the wind swings round the course (${sp.toFixed(0)} degrees between the nine holes on 2026-12-03)`);
+    let mx = 0, mn = 99; for (let d = 0; d < 40; d++) { const Rd = RU.round(day(d)); for (const s of V2) { const w = RU.windFor(Rd, s.id, 0); mx = Math.max(mx, w.mph); mn = Math.min(mn, w.mph); } } ok(mx <= 36 && mn >= 3, `the sea wind stays playable (${mn} to ${mx} mph over 40 days)`); }
+  // firm fairways: a driver runs further on a firm links fairway
+  { const mk = firm => ({ spec: { firm }, h: () => 0, surf: () => 'fairway', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [0, 1e9] });
+    const run = f => { const r = SIM.shoot(mk(f), [0, 0], 0, 'D', 1, 0, 0, [0, 0], { still: true, lie: 'tee' }); return r.end[1] - r.carry; }; ok(run(.7) > run(undefined) + 4, `a firm fairway runs (${run(undefined).toFixed(1)} m of roll, ${run(.7).toFixed(1)} m firm)`); }
+  // the landforms do what the notes say
+  const H = id => HO.hole(id), dz = (id, a, b) => H(id).h(...a) - H(id).h(...b);
+  ok(dz('sm4v2', [0, 0], [8, 278]) > 7, `Drive-In: the tee is ${dz('sm4v2', [0, 0], [8, 278]).toFixed(1)} m above the green`);
+  ok(H('sm3v2').surf(104, 290) === 'water' && H('sm3v2').h(104, 290) < H('sm3v2').h(16, 250) - 8, 'Cove Actually: the cove is a sea inlet 8 m or more under the fairway');
+  ok(H('sm6v2').surf(40, 100) === 'water' && H('sm6v2').h(...H('sm6v2').cup) - H('sm6v2').h(40, 100) > 8, 'Beam Me Up: headland to headland over the cove');
+  { const h = H('sm5v2'), from = [-4, 270], eye = h.h(...from) + 1.6, c = h.cup, cz = h.h(...c) + .3; let blind = false; for (let t = .05; t < .95; t += .01) { const x = from[0] + (c[0] - from[0]) * t, y = from[1] + (c[1] - from[1]) * t; if (h.h(x, y) > eye + (cz - eye) * t) blind = true; }
+    ok(blind && h.h(...c) < h.h(-6, 304) - 6, 'Blind Date: the green in the punchbowl is hidden from the fairway by the sandhill'); }
+  { const h = H('sm7v2'); ok(h.h(0, 240) - h.h(0, 170) > 2.5 && h.h(10, 420) - h.h(10, 350) > 2.5, 'Stairway to Fescue: two raised-beach banks up the hole'); }
+  for (const s of V2) { const h = H(s.id); let n = 0, st = 0; for (const f of s.fair) for (let i = 1; i < f.pts.length; i++) for (let t = 0; t < 1; t += .1) { const x = f.pts[i - 1][0] + (f.pts[i][0] - f.pts[i - 1][0]) * t, y = f.pts[i - 1][1] + (f.pts[i][1] - f.pts[i - 1][1]) * t;
+      if (h.surf(x, y) !== 'fairway') continue; n++; if (Math.hypot(...h.grad(x, y)) > .03) st++; } ok(n > 5 && st / n > .2, `${s.id}: the fairway is rumpled (${Math.round(st / n * 100)} % of its line on a slope over 3 %)`); } });
 T('determinism', () => { const R = RU.round('2026-10-26'), id = R.holes[1], s = RU.start(id), e = { hole: 2, a: 150, p: 900, sx: 3, sy: -2, club: 'D', ms: 300 };
   const a = RU.stroke(R, id, s, e), b = RU.stroke(R, id, s, e); ok(JSON.stringify(a.ball) === JSON.stringify(b.ball), 'same stroke, same ball'); });
 T('round picks', () => { const R = RU.round('2026-10-26'); ok(R.holes.length === 3 && R.holes.map(id => HO.hole(id).par).join() === '3,4,5', 'daily 3,4,5');

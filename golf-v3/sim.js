@@ -260,7 +260,7 @@
       if (!hole.inBounds(x, y) || s === 'ob') { out.ob = true; break; }
       const sp = Math.sqrt(vx * vx + vy * vy);
       const S = SURF[s] || SURF.rough, gr = hole.grad(x, y);
-      const mu0 = s === 'green' ? gm : S.mu;
+      const mu0 = s === 'green' ? gm : s === 'fairway' && hole.spec && hole.spec.firm ? S.mu * hole.spec.firm : S.mu; // v8: firm links fairways run (spec.firm, Saltmarsh v2 only)
       let ax = -G * gr[0] * .9, ay = -G * gr[1] * .9;
       if (s === 'green') { ax += grain[0] * .12; ay += grain[1] * .12; } // grain: the ball drifts with the grass
       // rolling friction; on the green it rises as the ball dies (v5), except where the slope beats static friction (the ball must still run off a steep pin spot)
