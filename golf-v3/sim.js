@@ -197,7 +197,7 @@
         if (z0 > hole.h(x0, y0)) for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (z0 + vz * DT * m > hole.h(x0 + vx * DT * m, y0 + vy * DT * m)) a = m; else b = m; } else b = 0;
         x = x0 + vx * DT * b; y = y0 + vy * DT * b; z = z0 + vz * DT * b; g = hole.h(x, y); s = hole.surf(x, y); if (n % 2 === 0) trace[trace.length - 1] = [x, y, z, t]; }
       if (z <= g && (vz < 0 || face)) {
-        if (s === 'water') { out.water = true; out.drop = backOff(hole, lastDry, ball); break; }
+        if (s === 'water') { out.water = true; out.entry = lastDry.slice(); out.drop = backOff(hole, lastDry, ball); break; } // entry: the last point over dry ground (rules.js v9 drops)
         if (carry == null) { carry = Math.sqrt((x - ball[0]) ** 2 + (y - ball[1]) ** 2); out.land = deg(matan(-vz / (Math.sqrt(vx * vx + vy * vy) || 1e-6))); out.flightT = t; }
         out.landings.push([x, y, s]); bounces++; const S = SURF[s] || SURF.rough, nn = hole.normal(x, y);
         // landing (Penner-style): the ball craters into soft turf, which tilts the contact plane back toward it; restitution on the
@@ -256,7 +256,7 @@
     let vx = ux * v, vy = uy * v, t = 0, n = 0; const gm = greenMu(hole), grain = (hole.green && hole.green.grain) || [0, 0], c = hole.cup;
     while (t < 40) {
       t += DT; n++; const s = hole.surf(x, y);
-      if (s === 'water') { out.water = true; out.drop = backOff(hole, [x, y], out.trace[0] || [x, y]); break; }
+      if (s === 'water') { out.water = true; out.entry = n > 1 ? [x - vx * DT, y - vy * DT] : [x, y]; out.drop = backOff(hole, [x, y], out.trace[0] || [x, y]); break; } // entry: the step before the water
       if (!hole.inBounds(x, y) || s === 'ob') { out.ob = true; break; }
       const sp = Math.sqrt(vx * vx + vy * vy);
       const S = SURF[s] || SURF.rough, gr = hole.grad(x, y);

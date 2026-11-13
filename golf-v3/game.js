@@ -235,7 +235,7 @@ function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking 
   const go = () => { if (G.R !== R0 || G.taking !== h) return; G.taking = null; world.holeNum = i + 1; G.hi = i; holeIn(i, h, i === 0 || !staged); };
   if (reuse) return go(); if (staged) { G.busy = true; G.fly = null; return takeHole(world, h, { num: i + 1 }, go); } // no stroke on the old hole meanwhile
   dropStage(world); buildHole(world, h, { num: i + 1 }); go(); }
-function holeIn(i, h, warm) { AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
+function holeIn(i, h, warm) { dropMarks(null); AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
   drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = suggestTo(h.cup, 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h);
@@ -498,8 +498,36 @@ function mzStep() { const m = G.mz; if (G.mode !== 'map' && m.tk) mzSet(0); m.k 
   if (ring.visible && G.mode === 'map') ring.scale.setScalar(Math.max(.45, cam.position.distanceTo(ring.position) / (22 + 70 * m.k))); }
 
 const wait = ms => new Promise(r => setTimeout(r, ms / FAST));
+// clean drops (rules.js dropAt): after a penalty the player sees what happened and where the next shot is played from. A message names the
+// penalty ("Water", "Penalty: 1 stroke, drop"), an orange mark shows where the ball went in (or out, or where it stopped for an
+// unplayable lie), a line joins it to the drop, and a white ring marks the drop area round the ball. The marks stay until the next stroke.
+// On the old rule (a ranked day before rules.js DROPS_FROM) there is no n.drop: the message only, as before.
+const PEN = { water: 'Water', ob: 'Out of bounds', unplayable: 'Unplayable lie' };
+function penSub(n) { const d = n.drop; if (!d) return 'One stroke penalty'; if (n.pen === 'ob' || d.kind === 'back') return 'Penalty: 1 stroke, play again from the same spot';
+  return d.kind === 'zone' ? 'Penalty: 1 stroke, drop zone' : 'Penalty: 1 stroke, drop'; }
+// a flat ring (or disc, r0 = 0) laid on the ground: every vertex at the ground's height plus lift, so it hugs a slope; depth-tested (Scout
+// and the ball stand in front of it), drawn after the ground with a polygon offset so it never flickers into the grass
+function groundRing(h, cx, cy, r0, r1, col, op, lift = .04, n = 48) { const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+    for (const r of [r0, r1]) { const x = cx + c * r, y = cy + sn * r, v = W(x, y, h.h(x, y) + lift); pos.push(v.x, v.y, v.z); } }
+  for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.renderOrder = 3; return m; }
+function dropMarks(n) { if (G.dropMk) { world.scene.remove(G.dropMk); G.dropMk.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); G.dropMk = null; }
+  if (!n || !n.drop || !n.drop.from) return; const h = H(), d = n.drop, A = d.at, E = d.from, g = new THREE.Group(), z = p => h.h(p[0], p[1]);
+  g.add(groundRing(h, A[0], A[1], 0, 1, '#FFFFFF', .16), groundRing(h, A[0], A[1], 1, 1.12, '#FFFFFF', .95)); // the drop area
+  const far = Math.hypot(E[0] - A[0], E[1] - A[1]); if (far > 2.2) { g.add(groundRing(h, E[0], E[1], .42, .58, '#FF5408', 1, .06, 32), groundRing(h, E[0], E[1], 0, .16, '#FF5408', 1, .06, 16)); // where it went in
+    const P = [], k = Math.max(2, Math.ceil(far / 1.5)), u = [(A[0] - E[0]) / far, (A[1] - E[1]) / far]; // the line, from the mark's edge to the ring's edge
+    for (let i = 0; i <= k; i++) { const f = .6 + (far - 1.75) * i / k, x = E[0] + u[0] * f, y = E[1] + u[1] * f; P.push(W(x, y, z([x, y]) + .12)); }
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), new THREE.LineDashedMaterial({ color: '#FFFFFF', transparent: true, opacity: .9, dashSize: .7, gapSize: .45, depthWrite: false })); l.computeLineDistances(); l.renderOrder = 3; g.add(l); }
+  world.scene.add(g); G.dropMk = g; }
+// the penalty beat: the message, the marks, and (water or unplayable, a drop near where it went in) the landing camera turns to the drop
+async function penaltyShow(h, n, r) { fb(PEN[n.pen] || 'Penalty', penSub(n), 2200); dropMarks(n);
+  const d = n.drop; if (d && n.pen !== 'ob' && d.kind !== 'back' && G.fly && Math.hypot(d.at[0] - d.from[0], d.at[1] - d.from[1]) < 60) {
+    const v = [d.at[0] - d.from[0], d.at[1] - d.from[1]], l = Math.hypot(v[0], v[1]) || 1; G.fly.land = d.from; G.fly.dir = [v[0] / l, v[1] / l]; G.fly.pos = [d.at[0], d.at[1], h.h(d.at[0], d.at[1])]; mode('landing'); }
+  if (d) { ball.visible = shadow.visible = true; placeBall(...d.at); } await wait(d ? 1600 : 1100); }
 async function play(I) {
-  if (I.p < (I.c === 'swing' ? 20 : 6)) return; const h = H(), c = club(); G.busy = true; pad.lock(true); preview(null); world.grid.visible = false; coach(''); if (G.guide === 1) G.guide = 2;
+  if (I.p < (I.c === 'swing' ? 20 : 6)) return; const h = H(), c = club(); dropMarks(null); G.busy = true; pad.lock(true); preview(null); world.grid.visible = false; coach(''); if (G.guide === 1) G.guide = 2;
   const e = { tick: G.log.length, hole: G.hi + 1, type: 'stroke', ...I }; G.log.push(e); const before = G.st, n = RU.stroke(G.R, h.id, G.st, e), r = n.last; G.lastRes = r;
     if (I.c && c.id !== 'P' && r.swing) fb(r.swing.q >= .97 ? 'Flush' : r.swing.q >= .75 ? 'Solid' : r.swing.q >= .45 ? 'Thin' : 'Mishit', SWG.words(r.swing, I.c), 1400);
   const fam = c.id === 'P' ? 'P' : c.wood ? 'W' : ['PW', 'GW', 'SW', 'LW'].includes(c.id) ? 'G' : 'I';  // feel: driver/woods a long sweeping release, irons crisp, wedges a quick flick with a short finish
@@ -529,8 +557,8 @@ async function play(I) {
     fb(la, sa, 1600); }   // putt touch read: how far long/short and which side, so pace and aim can be corrected next time
   if (c.id === 'P' && !r.holed) G.lastPutt = { hole: h.id, p: I.p / 1000 }; else if (c.id !== 'P') G.lastPutt = null;
   if (c.id !== 'P' && !r.water && !r.ob) fb(r.miss != null ? `${fD(r.miss)} from target` : `${fD(r.carry)} carry`, `${r.miss != null ? fD(r.carry) + ' carry · ' : ''}${c.name} · ${fD(Math.hypot(end[0] - before.ball[0], end[1] - before.ball[1]))} total · ${SIM.SURF[s1].label}${r.pin ? ' · off the pin' : r.check === 'back' ? ' · spun back' : ''}`);
-  await wait(900 + (r.holed && n.strokes - h.par <= -1 ? 1500 : 0)); if (scout.emote && !r.holed) { if (r.water || r.ob) scout.emote('groan', 2.2); else if (r.swing && r.swing.q < .45) scout.emote('brow', 1); }
-  if (r.water || r.ob) { fb(r.water ? 'Water' : 'Out of bounds', 'One stroke penalty'); await wait(1100); }
+  await wait(900 + (r.holed && n.strokes - h.par <= -1 ? 1500 : 0)); if (scout.emote && !r.holed) { if (n.pen) scout.emote('groan', 2.2); else if (r.swing && r.swing.q < .45) scout.emote('brow', 1); }
+  if (n.pen && n.pen !== 'reset') await penaltyShow(h, n, r);
   G.st = n; if (r.holed || n.done && !n.picked && Math.hypot(n.ball[0] - h.cup[0], n.ball[1] - h.cup[1]) < .2) ballInCup(true); else { ball.visible = true; shadow.visible = true; placeBall(...n.ball); } setLine(trail, null); world.fx && world.fx.tracer(null); G.fly = null;
   if (n.done) return holeDone(); address(); }
 function retee() { if (!G.R || G.fly) return; const h = H(); G.st = RU.start(h.id); ball.visible = shadow.visible = true; placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); address(); }
@@ -566,7 +594,7 @@ function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; G.was
   $('card').classList.add('on'); document.body.dataset.card = 'end';
   $('bShare').onclick = async () => { try { if (navigator.share) await navigator.share({ text: G.share }); else { await navigator.clipboard.writeText(G.share); $('shareMsg').textContent = 'Copied.'; } } catch (e) { $('shareMsg').textContent = G.share; } };
   $('bMenu').onclick = () => toMenu(); if (window.SSUI) SSUI.end({ rec, R: G.R, ghost: gh, share: G.share, holes: G.R.holes.map(id => HO.hole(id)), daily: G.R.mode === 'daily' ? dailyRec() : null, ranked: !!G.wasRanked }); }
-function toMenu() { $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; dropStage(world); G.taking = null; buildHole(world, H(), { num: 1 }); world.holeNum = 1; addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
+function toMenu() { dropMarks(null); $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; dropStage(world); G.taking = null; buildHole(world, H(), { num: 1 }); world.holeNum = 1; addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
 // ---------- the harness: only today's Daily Round (not a challenge, a weekend or an old ?day=) can be the ranked go ----------
 function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily') return; const T = MMG.today('swing'); if (G.R.key !== T.key) return; // a challenge for today: the ranked go is the answer
   const R = G.R; G.dayNo = T.no; mstore.start(T.key).then(r => { if (G.R === R) G.ranked = !!r.ranked; }).catch(() => {}); }
@@ -610,6 +638,7 @@ G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.filter(s => !s.reti
     if (!putt && G.tgt) { I.tx = Math.round(G.tgt[0] * 10); I.ty = Math.round(G.tgt[1] * 10); } return play(I); },
   gesture: pts => gestureShot(pts), target: (px, py) => placeTarget(px, py), trace: () => G.lastSwing, flagScreen: () => { if (!world.flag) return null; const v = world.flag.position.clone(); v.y += 1.2; v.project(cam); return v.z > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
   teleport: (x, y) => { G.st.ball = [x, y]; placeBall(x, y); address(); },
+  dropMarks: n => dropMarks(n), // tools/swing/drops-frames.mjs: the drop marks for { drop: { at, from } } without a shot
   // golf-v3/surface.test.mjs: the flyby's look point at a time (course x, y, z), and the holed ball
   camAt: t => { const m = G.mode, o = G.t; G.mode = 'overview'; G.t = t; want(); G.mode = m; G.t = o; return [wLook.x, -wLook.z, wLook.y]; }, inCup: on => ballInCup(on), ghost: c => { G.ghost = ghostFrom(typeof c === 'string' ? RU.unpack(c) : c); drawGhost(); } };
 // ---------- frame ----------
