@@ -30,6 +30,7 @@ Version 0.3.0 (2026-10-22). Added since 0.2.0: the local-only mode for static bu
 | `mm-studios-telemetry.js` | Play events to PostHog (only with a project key), browser error reports and the Send feedback sheet (both to the API). Global `MMStudiosTelemetry`. See `TELEMETRY.md` |
 | `brand/fonts/`, `brand/*.svg`, `brand/*.png` | Inter, Instrument Serif (the display fallback for Feature Deck Condensed), Barlow Condensed (in-game HUD only), the Scout silhouette, the MM ears mark |
 | `mm-studios-infra.js` | The device and network safety net, loaded first (from Scout Swing): lite graphics, the API health probe, the context-loss screen, the loader, the shader warm-up. Global `MMStudiosInfra`. See "Infra" below |
+| `scout-look.js` | The Scout look (the Smash style): a two-band toon, a warm rim on the shade side and the inverted-hull outline with the crease mask. An ES module that takes the game's own `THREE`: `scoutLook(THREE, opts)` gives `toon(map, crease)`, `hull`, and `dress(root, { outline })` for a loaded Scout. Sixes (`src/rig.js`) uses the defaults; Swing (`golf-v3/scout.js`) passes its own tuning. Phones get no outline |
 | `vendor/meshopt_decoder.module.js` | The meshopt decoder (meshoptimizer 1.3, MIT) for the packed Scout clip files. One copy for every game |
 | `conformance.js` | `node core/conformance.js`: the device rules (89 checks) |
 | `progress-test.js` | `node core/progress-test.js`: the progression rules (24 checks), in their own file. `npm test` runs it after conformance |

@@ -4,7 +4,29 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../smash/assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js'; // the one three.js file set Smash ships (same bytes as Swing's old copy)
 import { MeshoptDecoder } from '../core/vendor/meshopt_decoder.module.js'; // the core decoder (meshoptimizer 1.3), as Smash and Sixes
+import { scoutLook } from '../core/scout-look.js'; // the Scout look of Smash and Sixes: two-band toon, a rim on the shade side, the outline hull
 const BASE = 'assets/scout/';
+// the look for Swing's light (outdoor sun and sky fill, ACES tone mapping). Through ACES the Sixes values turned his orange red and the two
+// bands ran together, so Scout skips the tone mapping (toneMapped: false): Swing's midday sun and fill (about 2.7 and 1.0) are near Sixes'
+// key and fill (3.1 and 1.3), so the Sixes bands, rim and outline width then read the same at Swing's cameras (address, top of the swing,
+// putt and approach checked side by side with Sixes frames, 2026-11-13). A phone (a touch screen) or a weak device (lite graphics) gets no
+// outline: the Sixes phone rule
+const LOOK_SWING = { shade: 0.62, rim: 0xffd2b0, rimMix: 0.35, rimEdge: 0.3, outline: 0x3a1a0a, width: 0.009, toneMapped: false, key: 'swing' };
+let LOOK = null;
+const lowScout = () => (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || !!(window.MMStudiosInfra && window.MMStudiosInfra.lite);
+// the contact shadow: a soft dark ellipse on the ground under his feet, on every tier (the sun's shadow map is off on lite graphics, and
+// even with it on, the feet need a contact shade to sit on the grass). One draw call, transparent, never casts a shadow itself. It draws after
+// the ground overlays (the green read, renderOrder 1-6), or the read's tint would cover it. 1 m by 0.8 m: from behind and above, his body hides a smaller one
+let blobTex = null;
+function contactShadow() {
+  if (!blobTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(.45, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(cv); }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1c1408, map: blobTex, transparent: true, opacity: .5, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  m.name = 'scout-contact-shadow'; m.renderOrder = 10; m.frustumCulled = false; noShadow(m); return m;
+}
+// world.js turns castShadow on for every opaque mesh in Scout's group and every skinned mesh, once a second; the outline hulls and the face
+// (inside the head) must not draw into the sun's shadow map, so their castShadow stays false
+const noShadow = o => Object.defineProperty(o, 'castShadow', { get: () => false, set() {}, configurable: true });
 export function makeScout(scene) {
   const S = { ready: false, root: new THREE.Group(), phase: 0, putt: false, on: new URLSearchParams(location.search).get('scout') !== '0', T: {} };
   S.root.visible = false; scene.add(S.root); S.set = 'starter'; if (!S.on) { S.pose = S.place = S.fitClub = S.tick = () => {}; S.emote = () => 0; S.beauty = beautyCard; return S; }
@@ -15,6 +37,10 @@ export function makeScout(scene) {
   Promise.all([L.loadAsync(BASE + 'scout_lod1.glb'), clips]).then(([m, c]) => {
     const sc = m.scene; sc.traverse(x => { if (x.name.startsWith('prop_')) x.visible = false; if (x.isMesh) { x.frustumCulled = false; x.castShadow = true; } });
     S.model = sc; S.root.add(sc); sc.scale.setScalar(.8);
+    // the Scout look (core/scout-look.js); the face keeps its own texture, unlit, as in Sixes
+    LOOK = LOOK || scoutLook(THREE, LOOK_SWING); S.low = lowScout(); S.hulls = LOOK.dress(sc, { outline: !S.low });
+    for (const h of S.hulls) noShadow(h); sc.traverse(x => { if (x.isMesh && x.name.startsWith('Scout_Face')) noShadow(x); });
+    S.blob = contactShadow(); S.blob.scale.set(1, 1, .8); S.blob.position.y = .015; S.root.add(S.blob);
     const B = {}; sc.traverse(x => { if (x.isBone) B[x.name] = x; }); S.B = B;
     const clip = c.animations.find(a => a.name === 'bat_stance') || c.animations.find(a => a.name === 'idle');
     const mx = new THREE.AnimationMixer(sc), act = mx.clipAction(clip); act.play(); mx.update(0); act.paused = true;
