@@ -284,6 +284,9 @@ async function page(device, js) {
     await send('Runtime.enable');
     if (device === 'phone') { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
     else await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    // the page always reads as visible: headless Chrome can mark its page hidden for a moment, and the game's auto-pause on a hidden tab
+    // (main.js visibilitychange) then opened the pause screen and froze the innings (nonstriker, about 1 run in 12 on main and release-7)
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); })();` });
     // every call the audio engine says, for the appeal check
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let MA; Object.defineProperty(window, 'MMStudiosAudio', { configurable: true, get() { return MA; }, set(v) { MA = v; const c = v.create; v.create = function (...a) { const E = c.apply(this, a), s = E.say; E.say = function (clips, o) { (window.__says = window.__says || []).push({ t: performance.now(), clips: [].concat(clips).join(',') }); return s.call(this, clips, o); }; return E; }; } }); })();` });
     await send('Page.enable'); await send('Page.navigate', { url }); await sleep(7000);
