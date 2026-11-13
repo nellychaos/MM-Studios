@@ -187,6 +187,16 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Ledge End | hole (Arvenwald Golf Club, par 3) | Swing | |
 | Alp and Away | hole (Arvenwald Golf Club, par 5) | Swing | |
 
+### Club brand marks
+
+The mark on each Swing club set (the back badge, the sole, the putter), in `golf-v3/clubs3d.js` `BRAND`. The game column says "Swing clubs", so the course and hole match above stays exact.
+
+| Name | What | Game | Brand |
+|---|---|---|---|
+| PLINK | club brand mark (Starter set) | Swing clubs | Ping |
+| TWITCHUNO | club brand mark (Tour Blade set) | Swing clubs | Mizuno |
+| LOPMA | club brand mark (Gold Forged set) | Swing clubs | Honma |
+
 ## Weekly events and planned opponents (DEPTH.md)
 
 The weekly events are in `core/games.js` (events). The planned bowlers are in `sixes/prototype/src/progress.js` (PLANNED): their art and their config come later. The five planned Smash opponents are built (branch `smash-cast`, 2026-10-29) and listed with the Smash opponents above.

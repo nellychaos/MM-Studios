@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../smash/assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js'; // the one three.js file set Smash ships (same bytes as Swing's old copy)
 import { MeshoptDecoder } from '../core/vendor/meshopt_decoder.module.js'; // the core decoder (meshoptimizer 1.3), as Smash and Sixes
 import { scoutLook } from '../core/scout-look.js'; // the Scout look of Smash and Sixes: two-band toon, a rim on the shade side, the outline hull
+import { clubGeometry, clubMaterial, BRAND } from './clubs3d.js'; // the club models: one mesh each, built once (clubs3d.js)
 const BASE = 'assets/scout/';
 // the look for Swing's light (outdoor sun and sky fill, ACES tone mapping). Through ACES the Sixes values turned his orange red and the two
 // bands ran together, so Scout skips the tone mapping (toneMapped: false): Swing's midday sun and fill (about 2.7 and 1.0) are near Sixes'
@@ -29,7 +30,7 @@ function contactShadow() {
 const noShadow = o => Object.defineProperty(o, 'castShadow', { get: () => false, set() {}, configurable: true });
 export function makeScout(scene) {
   const S = { ready: false, root: new THREE.Group(), phase: 0, putt: false, on: new URLSearchParams(location.search).get('scout') !== '0', T: {} };
-  S.root.visible = false; scene.add(S.root); S.set = 'starter'; if (!S.on) { S.pose = S.place = S.fitClub = S.tick = () => {}; S.emote = () => 0; S.beauty = beautyCard; return S; }
+  S.root.visible = false; scene.add(S.root); S.set = 'starter'; if (!S.on) { S.pose = S.place = S.fitClub = S.tick = () => {}; S.emote = () => 0; S.beauty = beautyCard; S.portrait = setPortrait; return S; }
   const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
   // clips: the golf pack (the 8 clips Swing plays, cut from art/scout/scout_clips.glb and meshopt-packed by tools/clips_pack.mjs,
   // 34 KB gzip, under 1 deg key error); the raw cut if that fails
@@ -47,6 +48,10 @@ export function makeScout(scene) {
     S.base = {}; S.basePos = {}; for (const k in B) { S.base[k] = B[k].quaternion.clone(); S.basePos[k] = B[k].position.clone(); }
     S.mx = mx; S.stance = act; S.clips = {}; for (const a of c.animations) S.clips[a.name] = a;
     S.ready = true; if (S.ballW) S.place(S.ballW, S.dir[0], S.dir[1], S.putt, S.clubId);
+    // warm the club builder in idle time, one head family per slot, so the first build of a new club in play runs on warm code (not in
+    // the Next hole task on a slow phone). The geometry is thrown away; the real club is built and kept on its first address
+    { const ric = window.requestIdleCallback || (f => setTimeout(f, 200)), fam = ['D', '4i', '7i', 'SW', 'P']; const warm = () => { const id = fam.shift(); if (!id) return;
+        try { const sp = clubSpec(id, S.set); clubGeometry(sp, S.set, { len: .7 }).dispose(); } catch (e) { /* warm-up only */ } ric(warm, { timeout: 3000 }); }; ric(warm, { timeout: 3000 }); }
   }).catch(e => { document.body.dataset.scoutErr = String(e); });
   const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), ax = new THREE.Vector3();
   // rotate bone b by angle a about an axis given in Scout's own frame (x right of his facing, y up, z the way he faces)
@@ -114,9 +119,10 @@ export function makeScout(scene) {
       S.root.position.addScaledVector(n, wantN - rel.dot(n)).addScaledVector(f, wantF - rel.dot(f)); S.root.updateMatrixWorld(true); S.model.updateMatrixWorld(true); }
     S.off = S.root.position.clone().sub(bw); S.fitClub(O, Q, Ht, spec); };
   S.fitClub = (O, Q, Ht, spec) => { if (!O) { if (S.ballW) S.place(S.ballW, S.dir[0], S.dir[1], S.putt, S.clubId); return; }
-    const hb = S.B.hand_R_prop || S.B.handR, hp = hb.getWorldPosition(new THREE.Vector3()), club = buildClub(spec, hp, Ht, O, Q);
-    if (S.club && S.club.parent) S.club.parent.remove(S.club); scene.add(club); hb.attach(club); S.club = club; S.clubHead = club.userData.head; S.clubFor = S.key; };
-  S.beauty = beautyCard;
+    const hb = S.B.hand_R_prop || S.B.handR, hp = hb.getWorldPosition(new THREE.Vector3()), club = clubMesh(spec, S.set, hp, O, Q);
+    if (S.club && S.club.parent) S.club.parent.remove(S.club); scene.add(club); club.position.copy(O); club.quaternion.copy(Q); club.scale.setScalar(1); club.updateMatrixWorld(true); hb.attach(club);
+    club.visible = !S.emo; S.club = club; S.clubHead = club; S.clubFor = S.key; };
+  S.beauty = beautyCard; S.portrait = setPortrait; S.brand = BRAND;
   return S; }
 // ---- club data: shape per club, finish per set (sim.js SETS[set].look). Everything visual; stats live in sim.js so the replay can resolve them ----
 const RB = .02134, DEG = Math.PI / 180;
@@ -129,66 +135,49 @@ export function clubSpec(id, set) { const SIM = window.GolfSim, c = SIM.CLUBS[SI
   else if (fam === 'putter') { const m = fin.kind === 'mallet'; Object.assign(sp, m ? { w: .1, d: .075, h: .026 } : { w: .095, d: .026, h: .024 }, { heel: new THREE.Vector3(m ? -.012 : -.008, m ? .026 : .024, .016), hl: .06 }); sp.sw = sp.w * .5; }
   else { const k = SIM.clubIndex(c.id), wd = fam === 'wedge'; Object.assign(sp, { len: wd ? .08 : .078, h: wd ? .058 : .045 + (k - 3) * .0012, t: wd ? .024 : .019, sw: .042, heel: new THREE.Vector3(-.006, .018, -.002), hl: .055 }); }
   const u = new THREE.Vector3(0, Math.sin(sp.lie * DEG), -Math.cos(sp.lie * DEG)); sp.hoselTop = sp.heel.clone().addScaledVector(u, sp.hl); sp.u = u; return sp; }
-// in the course the scene's image light is soft and sometimes off, so fully metallic heads would read black: cap metalness there (the beauty card keeps the real finish)
-let WORLD = false; const mats = {}; function mat(c, metal, rough, o = {}) { if (WORLD) { metal = Math.min(.45, metal); rough = Math.max(.3, rough); } const k = [c, metal, rough, JSON.stringify(o)].join(); return mats[k] || (mats[k] = new THREE.MeshPhysicalMaterial({ color: c, metalness: metal, roughness: rough, ...o })); }
-let grooveTex = null; function grooves() { if (grooveTex) return grooveTex; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#6a6f77'; for (let y = 6; y < 64; y += 7) g.fillRect(4, y, 56, 2); grooveTex = new THREE.CanvasTexture(cv); grooveTex.colorSpace = THREE.SRGBColorSpace; return grooveTex; }
-const cyl = (r0, r1, a, b, m, seg = 12) => { const d = b.clone().sub(a), L = d.length(), g = new THREE.CylinderGeometry(r1, r0, L, seg), me = new THREE.Mesh(g, m); me.position.copy(a).addScaledVector(d, .5); me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); me.castShadow = true; return me; };
-// iron and wedge heads: the face profile (heel to toe) extruded back, loft as a shear so the sole stays flat; cavity back, muscle-back blade or wedge flange
-function bladeGeo(len, h, depth, loft, prof, z0 = 0) { const s = new THREE.Shape(); prof(s, len, h); const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0012, bevelSegments: 2, curveSegments: 10 });
-  const t = Math.tan(loft * DEG), M = new THREE.Matrix4().set(0, 0, -1, -z0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1); g.applyMatrix4(M); const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - p.getY(i) * t); g.computeVertexNormals(); return g; }
-const ironProf = (s, L, H) => { s.moveTo(0, .004); s.lineTo(L * .2, 0); s.lineTo(L * .86, 0); s.quadraticCurveTo(L + .004, .002, L + .003, H * .45); s.quadraticCurveTo(L + .001, H, L * .8, H); s.lineTo(L * .12, H * .7); s.quadraticCurveTo(0, H * .62, 0, .004); };
-const wedgeProf = (s, L, H) => { s.moveTo(0, .004); s.lineTo(L * .2, 0); s.lineTo(L * .8, 0); s.quadraticCurveTo(L + .006, .004, L + .004, H * .55); s.quadraticCurveTo(L, H + .002, L * .72, H); s.lineTo(L * .12, H * .72); s.quadraticCurveTo(0, H * .64, 0, .004); };
-function makeHead(sp) { const G = new THREE.Group(), F = sp.fin, body = mat(F.body || F.sole, F.metal, F.rough, { clearcoat: .3 }), acc = mat(F.accent, .3, .4), faceM = mat(F.face, F.metal, Math.min(.6, F.rough + .15), { map: grooves() });
-  const add = (g, m) => { const me = new THREE.Mesh(g, m); me.castShadow = true; G.add(me); return me; };
-  if (sp.fam === 'wood' || sp.fam === 'hybrid') { const { w, d, h } = sp, t = Math.tan(sp.loft * DEG), g = new THREE.SphereGeometry(1, 48, 28), p = g.attributes.position, col = [];
-    const crown = new THREE.Color(F.crown), sole = new THREE.Color(F.sole), cc = new THREE.Color();
-    for (let i = 0; i < p.count; i++) { let x = p.getX(i) * d * .5 - d * .5 + .002, y = p.getY(i) * h * .58 + h * .42, z = p.getZ(i) * w * .5 + w * .5 + .002;
-      z += (x / d) * .012 * (z / w);                                                              // a little toe-back sweep
-      y = Math.max(0, y); const xf = -(y - h * .5) * t; if (x > xf) x = xf; p.setXYZ(i, x, y, z);
-      const top = y > h * .62 ? 1 : 0; cc.copy(top ? crown : sole); if (F.weave && top && ((Math.floor(x * 400) + Math.floor(z * 400)) & 1)) cc.multiplyScalar(1.6); col.push(cc.r, cc.g, cc.b); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); add(g, mat('#ffffff', F.metal, F.rough, { vertexColors: true, clearcoat: 1, clearcoatRoughness: .08 }));
-    const fs = new THREE.Shape(); fs.absellipse(0, 0, w * .4, h * .36, 0, Math.PI * 2); const fg = new THREE.ShapeGeometry(fs, 24); fg.rotateY(Math.PI / 2); fg.translate(.0006, h * .5, w * .5 + .002);
-    const fp = fg.attributes.position; for (let i = 0; i < fp.count; i++) fp.setX(i, fp.getX(i) - (fp.getY(i) - h * .5) * t); fg.computeVertexNormals(); add(fg, faceM);
-    add(new THREE.BoxGeometry(.012, .0012, .0025), acc).position.set(-.012, h + .0004, w * .5 + .002);   // alignment mark on the crown
-  } else if (sp.fam === 'putter') { const { w, d, h } = sp, F2 = sp.fin;
-    if (F2.kind === 'mallet') { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(w, 0); s.quadraticCurveTo(w, d * .9, w * .5, d); s.quadraticCurveTo(0, d * .9, 0, 0);
-      const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelThickness: .002, bevelSize: .002, bevelSegments: 3 }); g.applyMatrix4(new THREE.Matrix4().set(0, -1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1)); add(g, body);
-      add(new THREE.BoxGeometry(.05, .001, .0025), acc).position.set(-d * .45, h + .0025, w * .5); }
-    else { add(new THREE.BoxGeometry(d, h, w), body).position.set(-d * .5, h * .5, w * .5); add(new THREE.BoxGeometry(.004, .001, .0025), acc).position.set(-d * .5, h + .0006, w * .5); }
-    add(new THREE.PlaneGeometry(w * .85, h * .7).rotateY(Math.PI / 2), faceM).position.set(.0006, h * .5, w * .5);
-  } else { const W = sp.fam === 'wedge', prof = W ? wedgeProf : ironProf, L = sp.len, H = sp.h * Math.cos(sp.loft * DEG) / Math.cos(30 * DEG) * .9;
-    add(bladeGeo(L, H, sp.t * .55, sp.loft, prof), body);
-    if (F.kind === 'cavity') { const s = (q, L2, H2) => { q.moveTo(L2 * .08, 0); q.lineTo(L2 * .92, 0); q.lineTo(L2 * .95, H2 * .55); q.lineTo(L2 * .1, H2 * .42); q.closePath(); }; add(bladeGeo(L, H, sp.t * .45, sp.loft, s, sp.t * .55), body); }
-    else { const s = (q, L2, H2) => { q.moveTo(L2 * .15, H2 * .08); q.lineTo(L2 * .85, H2 * .08); q.quadraticCurveTo(L2 * .9, H2 * .3, L2 * .7, H2 * .38); q.lineTo(L2 * .25, H2 * .3); q.closePath(); };
-      add(bladeGeo(L, H, W ? sp.t * .55 : sp.t * .35, sp.loft, s, sp.t * .55), body); }
-    const t = Math.tan(sp.loft * DEG), bz = sp.t * (F.kind === 'cavity' ? 1 : .9) + .0016;
-    add(new THREE.BoxGeometry(.002, .008, .022), acc).position.set(-bz - H * .3 * t, H * .3, L * .5);                  // badge on the back
-    const fs = new THREE.Shape(); ironProf(fs, L * .8, H * .74); const fg = new THREE.ShapeGeometry(fs, 8); fg.rotateY(-Math.PI / 2); fg.scale(1, 1, -1); fg.translate(.0005, H * .1, L * .1);
-    const fp = fg.attributes.position; for (let i = 0; i < fp.count; i++) fp.setX(i, fp.getX(i) - fp.getY(i) * t); fg.computeVertexNormals(); add(fg, faceM); }
-  return G; }
-function buildClub(sp, hp, Ht, O, Q) { WORLD = true; const club = new THREE.Group(), head = makeHead(sp), sh = sp.look.shaft;
-  head.position.copy(O); head.quaternion.copy(Q); club.add(head); const hosel = mat(sp.fin.body || sp.fin.sole, sp.fin.metal, sp.fin.rough);
-  const hb = sp.heel.clone().applyQuaternion(Q).add(O), dir = hp.clone().sub(Ht).normalize();
-  club.add(cyl(.0055, .0065, hb, Ht, hosel));                                                                // hosel
-  club.add(cyl(.0062, .0062, Ht, Ht.clone().addScaledVector(dir, .012), mat('#111111', .1, .5)));        // ferrule
-  const butt = hp.clone().addScaledVector(dir, .035); club.add(cyl(.0042, .0075, Ht, butt.clone().addScaledVector(dir, -.2), mat(sh.color, sh.metal, sh.rough))); // shaft, tapered to the tip
-  club.add(cyl(.0105, .0125, butt.clone().addScaledVector(dir, -.21), butt, mat(sp.look.grip, 0, .85)));   // grip
-  club.userData.head = head; WORLD = false; return club; }
-// club picker beauty shot: a small studio render of the head, turning, with a soft image light for the metal's highlights
+// ---- the club in the paw: one mesh (clubs3d.js), built once per club, set and grip point, and kept. The head sits at O in the head frame Q
+// (clubSpec); the shaft runs from the heel to 3.5 cm past the paw's grip socket, so the grip ends in the paw as before ----
+const CLUBS = new Map(), qi = new THREE.Quaternion();
+function clubMesh(sp, set, hp, O, Q) { const hl = hp.clone().sub(O).applyQuaternion(qi.copy(Q).invert()), d0 = hl.clone().sub(sp.hoselTop).normalize(), butt = hl.addScaledVector(d0, .035), rel = butt.clone().sub(sp.heel);
+  const key = [sp.id, set, ...butt.toArray().map(v => Math.round(v * 500))].join('|'); let m = CLUBS.get(key);
+  if (!m) { const g = clubGeometry(sp, set, { dir: rel.clone().normalize(), len: rel.length() }); m = new THREE.Mesh(g, clubMaterial('play')); m.name = 'club-' + sp.id; m.castShadow = true; m.frustumCulled = false;
+    if (CLUBS.size > 40) { const [k0, m0] = CLUBS.entries().next().value; CLUBS.delete(k0); if (m0 !== m) m0.geometry.dispose(); } CLUBS.set(key, m); }
+  return m; }
+// ---- the studio previews: the club picker's beauty card and the bag's set pictures share one small renderer with a studio image light ----
+let ST = null; const HEADS = new Map();
+function studio() { if (ST || typeof document === 'undefined') return ST; const cv = document.createElement('canvas'); let r;
+  try { r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, preserveDrawingBuffer: false }); } catch (e) { return null; }
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0, 0);
+  const sc = new THREE.Scene(), key = new THREE.DirectionalLight('#fff4e8', 2.2); key.position.set(1.2, 2.4, 1.6); sc.add(key, new THREE.HemisphereLight('#f2f5ff', '#3a342c', .5));
+  // a soft round shadow on the floor under the head (a radial gradient), so the head sits on something
+  const sv = document.createElement('canvas'); sv.width = sv.height = 128; const g = sv.getContext('2d'), rg = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(0,0,0,.55)'); rg.addColorStop(.5, 'rgba(0,0,0,.22)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sv), transparent: true, depthWrite: false }));
+  return ST = { r, cv, sc, sh, cam: new THREE.PerspectiveCamera(24, 1, .01, 10) }; }
+// a head for the previews: the in-play head with 14 cm of shaft, centred on its own middle, with its shadow under the sole
+function previewHead(id, set) { const k = id + '|' + set; if (HEADS.has(k)) return HEADS.get(k); const sp = clubSpec(id, set), g = clubGeometry(sp, set, { headOnly: true, shaftLen: .12 });
+  const m = new THREE.Mesh(g, clubMaterial('studio')), hb = new THREE.Box3(); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < .09) hb.expandByPoint(new THREE.Vector3(P.getX(i), y, P.getZ(i))); }
+  const c = hb.getCenter(new THREE.Vector3()), R = Math.max(.05, hb.getSize(new THREE.Vector3()).length() * .5), grp = new THREE.Group(); m.position.set(-c.x, 0, -c.z); grp.add(m);
+  const H = { grp, m, R, cy: c.y, w: hb.max.z - hb.min.z, d: hb.max.x - hb.min.x, sp }; HEADS.set(k, H); return H; }
+// render a group into a canvas of w x h CSS px; the camera looks at the head three-quarters from the front and above
+function shoot(H, w, h, dpr, yaw, tgt, el = .42, zoom = 1) { const S = studio(); if (!S) return null; S.r.setPixelRatio(dpr); S.r.setSize(w, h, false);
+  S.sc.add(H.grp); const sh = S.sh; sh.scale.set(H.d * 1.6 + .03, 1, H.w * 1.15 + .02); sh.position.set(0, -.0005, 0); H.grp.add(sh); H.grp.rotation.y = yaw;
+  S.cam.aspect = w / h; const dist = H.R / Math.tan(S.cam.fov * DEG / 2) * .98 / zoom; S.cam.position.set(dist * .78, H.cy + dist * el, dist * .52); S.cam.lookAt(0, H.cy * .9, 0); S.cam.updateProjectionMatrix();
+  S.r.render(S.sc, S.cam); H.grp.remove(sh); S.sc.remove(H.grp); if (tgt) { const x = tgt.getContext('2d'); x.clearRect(0, 0, tgt.width, tgt.height); x.drawImage(S.cv, 0, 0, tgt.width, tgt.height); } return S.cv; }
+// the bag's picture of a set: the driver and the 7 iron (the iron's back, the driver's crown), cached as an image URL per set
+const PORT = {};
+export function setPortrait(set) { if (PORT[set]) return PORT[set]; const S = studio(); if (!S) return null;
+  try { const W = 132, Hh = 84, k = 3, out = document.createElement('canvas'); out.width = W * k; out.height = Hh * k; const x = out.getContext('2d');
+    x.save(); x.scale(1, Hh / W); const bg = x.createRadialGradient(W * k * .5, W * k * .5, 4, W * k * .5, W * k * .5, W * k * .5); bg.addColorStop(0, 'rgba(126,122,116,.5)'); bg.addColorStop(1, 'rgba(126,122,116,0)'); x.fillStyle = bg; x.fillRect(0, 0, W * k, W * k); x.restore();   // a soft oval of light behind the heads
+    const half = (id, yaw, dx, el, zm) => { shoot(previewHead(id, set), 70, 84, k, yaw, null, el, zm); x.drawImage(S.cv, dx * k, 0, 70 * k, 84 * k); };
+    half('7i', Math.PI * 1.06, -1, .3, .74); half('D', -1.05, 63, .36, .74); return PORT[set] = out.toDataURL('image/png'); } catch (e) { return null; } }
+// club picker beauty shot: the head turns slowly between the face (three-quarters from the front) and the back, under a studio light
 let BC = null; function beautyCard(id, set, ms = 1900) { if (typeof document === 'undefined') return; const sp = clubSpec(id, set);
-  if (!BC) { const el = document.createElement('div'); el.id = 'clubCard'; el.style.cssText = 'position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom) + 70px));width:148px;padding:6px 6px 8px;border-radius:14px;background:rgba(24,22,20,.78);color:#fff;text-align:center;font:700 11px Barlow,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none;z-index:4';
-    const cv = document.createElement('canvas'); cv.width = cv.height = 272; cv.style.cssText = 'width:136px;height:136px;display:block'; const lab = document.createElement('div'); el.append(cv, lab); document.body.append(el);
-    const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
-    const sc = new THREE.Scene(), room = new THREE.Scene(), pm = new THREE.PMREMGenerator(r); room.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: '#7d828c', side: THREE.BackSide })));
-    for (const [x, y, z, s] of [[0, 4.9, 0, 6], [4.9, 1, 2, 3], [-4.9, 2, -1, 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); }
-    sc.environment = pm.fromScene(room, .04).texture; sc.add(new THREE.DirectionalLight('#fff', 2.6).translateX(1).translateY(2).translateZ(2), new THREE.HemisphereLight('#ffffff', '#554b40', 1.2)); r.toneMappingExposure = 1.25;
-    const cam = new THREE.PerspectiveCamera(30, 1, .01, 10); BC = { el, lab, r, sc, cam, g: null, t0: 0, raf: 0 }; }
-  if (BC.g) BC.sc.remove(BC.g); const Q = new THREE.Quaternion(), O = new THREE.Vector3(), g = new THREE.Group(), head = makeHead(sp); g.add(head);
-  const top = sp.hoselTop.clone(), dir = sp.u.clone(); g.add(cyl(.0055, .0065, sp.heel, top, mat(sp.fin.body || sp.fin.sole, sp.fin.metal, sp.fin.rough))); g.add(cyl(.0042, .0048, top, top.clone().addScaledVector(dir, .12), mat(sp.look.shaft.color, sp.look.shaft.metal, sp.look.shaft.rough)));
-  const box = new THREE.Box3().setFromObject(head), c = box.getCenter(new THREE.Vector3()), R = box.getSize(new THREE.Vector3()).length(); g.children.forEach(m => m.position.sub(c)); BC.g = g; BC.sc.add(g);
-  BC.cam.position.set(R * 1.6, R * .9, R * 1.9); BC.cam.lookAt(0, 0, 0); const col = { common: '#cfc6bf', rare: '#6cb6ff', epic: '#c08cff', legendary: '#ffcf4a' }[sp.rarity] || '#cfc6bf';
-  BC.lab.innerHTML = `<b style="display:block;font-size:14px;text-transform:uppercase">${sp.name}</b><span style="color:${col}">${sp.setName}${sp.rarity !== 'common' ? ' · ' + sp.rarity : ''}</span>`;
+  if (!BC) { const el = document.createElement('div'); el.id = 'clubCard'; el.style.cssText = 'position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom) + 70px));width:156px;padding:6px 6px 9px;border-radius:14px;background:radial-gradient(120% 90% at 50% 30%,rgba(78,76,74,.92),rgba(22,21,20,.9));box-shadow:0 6px 18px rgba(0,0,0,.35);color:#fff;text-align:center;font:700 11px Barlow,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none;z-index:4';
+    const cv = document.createElement('canvas'), dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1)); cv.width = cv.height = Math.round(144 * dpr); cv.style.cssText = 'width:144px;height:144px;display:block'; const lab = document.createElement('div'); el.append(cv, lab); document.body.append(el);
+    BC = { el, lab, cv, dpr, t0: 0, raf: 0 }; }
+  const H = previewHead(sp.id, sp.set), col = { common: '#cfc6bf', rare: '#6cb6ff', epic: '#c08cff', legendary: '#ffcf4a' }[sp.rarity] || '#cfc6bf';
+  BC.lab.innerHTML = `<b style="display:block;font-size:14px;text-transform:uppercase">${sp.name}</b><span style="color:${col}">${BRAND[sp.set] ? BRAND[sp.set] + ' · ' : ''}${sp.setName}${sp.rarity !== 'common' ? ' · ' + sp.rarity : ''}</span>`;
   BC.el.style.opacity = 1; BC.t0 = performance.now(); cancelAnimationFrame(BC.raf);
-  const step = () => { const t = (performance.now() - BC.t0) / 1000; g.rotation.y = -.9 + t * 1.1; BC.r.render(BC.sc, BC.cam); if (t * 1000 < ms) BC.raf = requestAnimationFrame(step); else BC.el.style.opacity = 0; }; step(); }
+  const step = () => { const t = (performance.now() - BC.t0) / 1000, e = Math.min(1, t / 2.2), yaw = -.95 + 2.9 * e * e * (3 - 2 * e) + .05 * t;   // from the face (three-quarters, toe side) round to the back
+    if (!shoot(H, 144, 144, BC.dpr, yaw, BC.cv)) { BC.el.style.opacity = 0; return; } if (t * 1000 < ms) BC.raf = requestAnimationFrame(step); else BC.el.style.opacity = 0; }; step(); }
