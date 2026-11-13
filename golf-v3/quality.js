@@ -1,0 +1,41 @@
+// Scout Swing quality tiers: the one place where the renderer and every effect read their switches (swing-perf-3, 2026-11-13).
+// Three tiers by the device: phone (a touch screen under 900 px on its short side), laptop (a fine pointer on a screen up to 1800 px wide,
+// or 8 cores or fewer) and desktop (the rest). The core's lite flag (MMStudiosInfra.lite: a weak device, two slow frames, or ?lowfx=1)
+// adds the lite switches on top of any tier. ?q=phone|laptop|desktop (or localStorage ss.q) picks a tier by hand, for tests.
+// A new effect adds its switch here, with a value for each tier, and reads Q.<switch>; it never tests the device itself.
+// Presentation only: the sim and the server replay never read this.
+const W = typeof window !== 'undefined' ? window : null;
+const lite = !!(W && W.MMStudiosInfra && W.MMStudiosInfra.lite);
+function detect() {
+  if (!W) return 'desktop';
+  let want = null; try { want = new URLSearchParams(location.search).get('q') || localStorage.getItem('ss.q'); } catch (e) { /* no storage */ }
+  if (want === 'phone' || want === 'laptop' || want === 'desktop') return want;
+  const coarse = W.matchMedia && W.matchMedia('(pointer: coarse)').matches, short = Math.min(W.screen ? W.screen.width : innerWidth, W.screen ? W.screen.height : innerHeight);
+  if (coarse && short < 900) return 'phone';
+  const cores = navigator.hardwareConcurrency || 4, wide = W.screen ? W.screen.width : innerWidth;
+  return wide <= 1800 || cores <= 8 ? 'laptop' : 'desktop';
+}
+const tier = detect();
+// each switch: [phone, laptop, desktop]; the lite switches below override them
+const T = {
+  shadows: [true, true, true],          // the sun's shadow map (world.js); off when lite
+  shadowMax: [1536, 2048, 2048],        // the largest shadow map side a course look may ask for (COURSE_LOOK.shadow)
+  skyOctaves: [5, 5, 5],                // cloud noise octaves in the sky dome (lite: 3)
+  waterDetail: [true, true, true],      // the third ripple layer and the crest glints (lite: off, and a coarser water grid)
+  motes: [260, 260, 260],               // sunlit motes round the camera (lite: 80)
+  vignette: [true, true, true],         // the CSS vignette (lite: off)
+  farRing: [96, 96, 96],                // segments round the far land ring (lite: 64)
+  farTowns: [6, 6, 6],                  // village clusters on the far ring (lite: 3)
+  farTreeK: [1, 1, 1],                  // the share of the far tree belts drawn (lite: 0.5)
+  splashK: [1, 1, 1],                   // water splash particles (lite: about 0.6)
+  ground: ['high', 'high', 'high'],     // the terrain shader: 'low' skips the fine mown and green grain (lite)
+  treeNear: [115, 115, 115],            // trees nearer than this (m) are full trees; then the low trees
+  treeCard: [230, 260, 300],            // trees farther than this (m) are flat cards (impostors, one draw call)
+  treeVariants: [2, 3, 3],              // near tree shapes per species: each is a draw call and a shadow draw (3 species)
+  maxDpr: [2, 2, 2]                     // the canvas pixel ratio cap
+};
+const k = tier === 'phone' ? 0 : tier === 'laptop' ? 1 : 2, Q = { tier, lite };
+for (const n in T) Q[n] = T[n][k];
+if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', treeCard: Math.min(Q.treeCard, 200) });
+if (W) W.SwingQ = Q;   // read only, for the tools (tools/perf.mjs prints the tier)
+export { Q };

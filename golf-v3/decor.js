@@ -86,7 +86,10 @@ const MARKS = {
   hut: () => [box(0, 1.6, 0, 7, 3.2, 5, '#8A7A66'), gable(0, 3.2, 0, 7.6, 2.6, 5.6, '#3E4A52'), box(2.4, 4.2, 0, .9, 2, .9, '#6E6A62')],
   boathouse: () => [box(0, 2, 0, 9, 4, 7, '#6F8F9A'), gable(0, 4, 0, 9.6, 3, 7.6, '#F2EBE8'), box(0, .5, 7, 3, .25, 8, '#7A5A3C'), box(0, 2, 3.55, 3.5, 3, .1, '#2B3A44')],
   mill: () => { const p = [box(0, 3, 0, 9, 6, 8, '#B8AE98'), gable(0, 6, 0, 9.6, 3.5, 8.6, '#7A3B2E')]; const w = new THREE.CylinderGeometry(3.2, 3.2, .8, 16); w.rotateX(Math.PI / 2); w.rotateY(Math.PI / 2); p.push(part(w, '#5A4632', mt(5, 3, 0))); return p; } };
-export function dress(world, H, G, desat) {
+// swing-perf-3: the decor in steps (a generator that yields between its parts), so the next hole's decor is made in slices while the
+// hole-out card shows (world.js holeSteps). dress() makes it all at once
+export function dress(world, H, G, desat) { const it = dressSteps(world, H, G, desat); let r; while (!(r = it.next()).done); return r.value; }
+export function* dressSteps(world, H, G, desat) {
   const T = THEMES[themeKey(H)], [X0, X1, Y0, Y1] = H.bounds, D = { anim: [] };
   let s = (H.spec.seed || 1) * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), E = new THREE.Euler();
@@ -100,12 +103,14 @@ export function dress(world, H, G, desat) {
   if (T.gorse) for (let i = 0; i < 260; i++) { const x = X0 + rnd() * (X1 - X0), y = Y0 + rnd() * (Y1 - Y0); if (freeAt(x, y, 4)) shrubs.push([x, y, .5 + rnd() * .5, 2 + rnd()]); }
   const sg = new THREE.IcosahedronGeometry(1, 1); sg.scale(1.3, .75, 1.3); sg.translate(0, .45, 0); const shC = C(T.shrub);
   inst(sg, lam({ flatShading: true }), shrubs, (p, i, m) => { M.compose(V.set(p[0], z(p[0], p[1]) - .1, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.setScalar(p[2])); const c = desat(shC).multiplyScalar(.85 + (p[3] % 1) * .3); if (p[3] >= 2) c.lerp(C('#C9A72A'), .45); m.setColorAt(i, c); }, 'shrubs');
+  yield;
   // ---------- wildflowers: drifts of coloured points in rough and fescue ----------
   { const pos = [], col = []; for (let k = 0; k < 45; k++) { const cx = X0 + rnd() * (X1 - X0), cy = Y0 + rnd() * (Y1 - Y0); if (!freeAt(cx, cy, 3)) continue; const fc = desat(pick(T.flowers)), r = 3 + rnd() * 7;
       for (let i = 0; i < 90; i++) { const a = rnd() * 6.28, d = Math.sqrt(rnd()) * r, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; const sf = H.surf(x, y); if (sf !== 'rough' && sf !== 'fescue' && sf !== 'ob') continue;
         pos.push(x, z(x, y) + .18 + rnd() * .15, -y); const c = fc.clone().multiplyScalar(.85 + rnd() * .25); col.push(c.r, c.g, c.b); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const pm = new THREE.PointsMaterial({ size: .16, vertexColors: true, sizeAttenuation: true }); G.add(new THREE.Points(g, pm)); D.flowers = pos.length / 3; }
+  yield;
   // ---------- rocks: outcrops outside play, stones on shores ----------
   const rocks = []; for (let i = 0; i < (T.rocks || 12); i++) { const x = X0 - 10 + rnd() * (X1 - X0 + 20), y = Y0 + rnd() * (Y1 - Y0 + 40); if ((freeAt(x, y, 3) || !H.inBounds(x, y)) && !wet(x, y)) rocks.push([x, y, .6 + rnd() * (T.rocks ? 2.2 : 1.2), rnd()]); }
   // v3q: reeds, stones, lily pads and ducks follow the mesh world.js built from the shared water outline (H.wMesh)
@@ -126,6 +131,7 @@ export function dress(world, H, G, desat) {
   // reeds on the shore
   const rd = new THREE.ConeGeometry(.04, 1, 3); rd.translate(0, .5, 0); const reedG = merge([0, 1, 2, 3, 4].map(k => part(rd, '#ffffff', new THREE.Matrix4().makeRotationZ((k - 2) * .12).premultiply(mt((k - 2) * .09, 0, (k % 2) * .08)))));
   inst(reedG, world.sway(lam({ vertexColors: true }), .4), shore, (p, i, m) => { M.compose(V.set(p[0], zx(p[0], p[1]) - .2, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(1, p[2] * 1.4, 1)); m.setColorAt(i, desat(p[3] > .5 ? '#7E8F45' : '#A39A55')); }, 'reeds', true);
+  yield;
   // ---------- tee furniture: markers, sign, bench, ball washer ----------
   { const [tx, ty] = H.tee, tz = z(tx, ty), parts = [];
     const SALT = T === THEMES.saltmarsh, HERON = T === THEMES.heath, ALP = T === THEMES.alpine;   // v4: course-made tee markers: driftwood stubs with a painted cap by the sea, pine cones at Heron Pines
@@ -170,6 +176,7 @@ export function dress(world, H, G, desat) {
         parts.push(box(bx, bz + .45, -by, 1.9, .07, .5, wood, ry), box(bx - Math.cos(ry) * 0 + Math.sin(ry) * -.22, bz + .78, -(by + Math.cos(ry) * -.22), 1.9, .4, .06, wood, ry),
           box(bx + Math.cos(ry) * .8, bz + .17, -(by - Math.sin(ry) * .8), .08, .6, .45, '#3A3A3A', ry), box(bx - Math.cos(ry) * .8, bz + .17, -(by + Math.sin(ry) * .8), .08, .6, .45, '#3A3A3A', ry)); D.bench = [bx, by]; placed = true; } }
     G.add(new THREE.Mesh(merge(parts), vc)); }
+  yield;
   // ---------- bridges where the cart path meets water; fences on some holes ----------
   { const parts = []; for (const L of H.spec.layers) if (L.s === 'path') { const P = L.pts; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let run = null;
       for (let t = 0; t <= l; t += 1) { const x = a[0] + (b[0] - a[0]) * t / l, y = a[1] + (b[1] - a[1]) * t / l, wet = H.surf(x, y) === 'water';
@@ -182,6 +189,7 @@ export function dress(world, H, G, desat) {
         for (let x = X0 + 4; x < X1 - 4; x += st) { const zz = zx(x, yF), z2 = zx(x + st, yF), lean = FS === 'wire' ? ((x * 7.3) % 1 - .5) * .12 : 0; parts.push(box(x, zz + .45, -yF, FS === 'wire' ? .12 : .16, 1.3, FS === 'wire' ? .12 : .16, pc, lean));
           const zm = (zz + z2) / 2; for (const hh of FS === 'wire' ? [.35, .65, .95] : [.45, .85]) parts.push(box(x + st / 2, zm + hh, -yF, st, FS === 'wire' ? .025 : .1, FS === 'wire' ? .025 : .07, rc)); } } }
     if (parts.length) G.add(new THREE.Mesh(merge(parts), vc)); }
+  yield;
   // ---------- landmark and backdrop ----------
   const MK = (T.marks && T.marks[H.id]) || T.mark;
   { const mk = MARKS[MK](themeKey(H)), g = merge(mk), m = new THREE.Mesh(g, vc), side = (H.spec.seed % 2) ? 1 : -1;
@@ -200,6 +208,7 @@ export function dress(world, H, G, desat) {
     m.position.set(lx, zx(lx, ly) - .3, -ly); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; if (MK === 'clubhouse') m.rotation.y = Math.PI; G.add(m); D.mark = [lx, ly]; if (T.mark === 'windmill') D.anim.push(t => {}); }
   // v6 Arvenwald: the cowbell marker post on a blind crest (spec.post: a red and white pole with a bell on top, the line to take), cows
   // with bells grazing the high pasture just outside the bounds, and white water where a creek falls steeply (all visual only, one mesh)
+  yield;
   { const parts = [];
     if (H.spec.post) { const [px, py] = H.spec.post, pz = z(px, py); for (let k = 0; k < 6; k++) parts.push(box(px, pz + .75 + k * 1.5, -py, .36, 1.5, .36, k % 2 ? '#F2EBE8' : '#C9302C'));   // tall and bold: it must read on a phone from the tee
       parts.push(part(new THREE.CylinderGeometry(.3, .55, .75, 8), '#C9A23C', mt(px, pz + 9.4, -py)), part(new THREE.SphereGeometry(.14, 6, 4), '#5A4632', mt(px, pz + 8.95, -py))); }
@@ -212,6 +221,7 @@ export function dress(world, H, G, desat) {
       for (let t = 0; t < l; t += 1.5) { const x = a[0] + (b[0] - a[0]) * t / l, y = a[1] + (b[1] - a[1]) * t / l, fall = Math.abs(zx(x + (b[0] - a[0]) / l, y + (b[1] - a[1]) / l) - zx(x - (b[0] - a[0]) / l, y - (b[1] - a[1]) / l)) / 2;
         if (fall < .35) continue; for (let k = 0; k < 3; k++) { const ox = (rnd() - .5) * L.w * .7, oy = (rnd() - .5) * L.w * .7, sz = .5 + rnd() * .7; parts.push(part(new THREE.IcosahedronGeometry(sz, 0), rnd() < .5 ? '#F4F8FA' : '#DCEAEE', mt(x + ox, z(x + ox, y + oy) + sz * .4, -(y + oy)))); } } }
     if (parts.length) G.add(new THREE.Mesh(merge(parts), vc)); }
+  yield;
   { const parts = [], cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2;
     if (T.back === 'peaks') { const sky = C(world.preset.sky[0]), tint = c => C(c).lerp(sky, .28).getStyle();
       // v6 alpine: a full ring of big snow peaks standing on the mountain walls (the parkland peaks are a low arc ahead)
@@ -250,10 +260,12 @@ export function dress(world, H, G, desat) {
     if (T.back === 'town') for (let i = 0; i < 40; i++) { const a = 2.4 + rnd() * 1.4, R = 700 + rnd() * 200, x = cx + Math.sin(a) * R, y = cy + Math.cos(a) * R, w = 12 + rnd() * 18, h = 8 + rnd() * 26;
       parts.push(box(x, h / 2 - 2, -y, w, h, w, pick(['#C9BBA4', '#B8AE98', '#D8CDBA', '#9C968A']), a)); if (rnd() < .5) parts.push(roof(x, h - 2, -y, w * 1.1, w * .5, w * 1.1, '#8C3B2E')); if (i === 7) parts.push(part(new THREE.CylinderGeometry(2, 3, 60, 8), '#C9BBA4', mt(x, 30, -y)), part(new THREE.ConeGeometry(3.4, 14, 8), '#5A6A70', mt(x, 67, -y))); }
     if (parts.length) { const m = new THREE.Mesh(merge(parts), lam({ vertexColors: true, fog: false, emissive: '#1A2430' })); G.add(m); } }
+  yield;
   if (T.cacti) { const L = []; for (let i = 0; i < 70; i++) { const side = i % 4, u = rnd(), x = side < 2 ? (side ? X0 - 4 - rnd() * 30 : X1 + 4 + rnd() * 30) : X0 + u * (X1 - X0), y = side < 2 ? Y0 + u * (Y1 - Y0) : (side === 2 ? Y0 - 4 - rnd() * 25 : Y1 + 4 + rnd() * 25); const cs = 3 + rnd() * 4, cr = rnd(); if (!wet(x, y)) L.push([x, y, cs, cr]); }
     const arm = (sx, h) => [part(new THREE.CylinderGeometry(.16, .18, .7, 7), '#5E7A4A', new THREE.Matrix4().makeRotationZ(sx * Math.PI / 2).premultiply(mt(sx * .4, h, 0))), part(new THREE.CylinderGeometry(.16, .16, 1.1, 7), '#5E7A4A', mt(sx * .72, h + .5, 0)), part(new THREE.SphereGeometry(.16, 7, 5), '#5E7A4A', mt(sx * .72, h + 1.05, 0))];
     const g = merge([part(new THREE.CylinderGeometry(.26, .3, 1, 8), '#55704A', mt(0, .5, 0)), part(new THREE.SphereGeometry(.26, 8, 6), '#55704A', mt(0, 1, 0)), ...arm(1, .55), ...arm(-1, .4)]);
     const m = inst(g, vc, L, p => { E.set(0, p[3] * 6.28, 0); Q.setFromEuler(E); M.compose(V.set(p[0], z(p[0], p[1]) - .1, -p[1]), Q, SC.set(p[2] * .45, p[2], p[2] * .45)); }, 'cacti'); m.castShadow = !!world.shadows; }
+  yield;
   // ---------- ambient life: a cart driving the path, ducks on the water, a greenkeeper raking ----------
   { const path = H.spec.layers.find(L => L.s === 'path'); if (path) { const CC = CARTC[themeKey(H)] || CARTC._, cart = new THREE.Mesh(merge(cartModel(CC[0], CC[1])), vc); D.cart = cart;
       G.add(cart); const P = path.pts, seg = []; let L = 0; for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push(l); L += l; }

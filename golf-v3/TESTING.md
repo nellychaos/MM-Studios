@@ -26,6 +26,9 @@
 - Clips: the golf pack `golf-v3/assets/scout/scout_clips_golf.mo.glb` (the 8 clips Swing plays, cut from `art/scout/scout_clips.glb`), with the core decoder `core/vendor/meshopt_decoder.module.js`; falls back to the raw cut `scout_clips_golf.glb`. After a new clip build: `node tools/clips_pack.mjs --pack`; `node tools/clips_pack.mjs` checks it.
 - three.js: Smash's pinned copy, `smash/assets/vendor/three-0.170.0/` (one file for both games).
 - Shader warm-up: `MMStudiosInfra.warm` (core) on each hole, and once more when Scout is in (`?nowarm` skips). `V3.warmMs` after the first compile.
+- Quality tier: `golf-v3/quality.js` picks phone, laptop or desktop (`?q=phone|laptop|desktop` or `localStorage ss.q` forces one; `window.SwingQ` shows it). Every effect reads its switch there; the core's lite flag adds its switches on top.
+- Next hole: the card stages the next hole in slices (`world.js` stageHole); Next only swaps it in. `tools/perf.mjs --game swing` prints the longest task in the 3 s after each Next tap (`play.nextHoleMax`).
+- Ground types: `golf-v3/surf-grid.js` reads `H.surf` cells into the terrain's splat textures (the worker makes it for the next hole). `test.js` checks the grid against `H.surf` on one hole of each course.
 - API down: `/api/v1/health` 5xx → `?noapi` within 10 minutes. Expected without a DB.
 - Cache: `.m4a` 30d; icons/glb 7d; js/webmanifest must-revalidate; `/favicon.ico` → icon-32.
 
