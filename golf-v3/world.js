@@ -227,7 +227,8 @@ function* holeGround(world, H, opts = {}) {
       if (ROCK) { const hf = inb ? H.h : H.hExact, e = inb ? 1 : step / 2, sl = Math.hypot(hf(x + e, y) - hf(x - e, y), hf(x, y + e) - hf(x, y - e)) / (2 * e), t = Math.max(0, Math.min(1, (sl - .5) / .45)), sf = inb ? H.surf(x, y) : 'rough';   // v6: granite on steep ground, snow up high
         if (t > 0 && sf !== 'green' && sf !== 'fringe' && sf !== 'water') { c.lerp(ROCK[0].clone().lerp(ROCK[1], .5 + .5 * Math.sin(x * .21 + y * .17)), t * .9); if (inb) sw[v * 4 + 3] *= 1 - t * .7; }
         if (!inb && z > SNOW) c.lerp(SNOWC, Math.min(1, (z - SNOW) / 45) * (.7 + .3 * Math.sin(x * .05) * Math.sin(y * .043))); } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; } }
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + .5) * step, y = y0 + (j + .5) * step; if (cut && x > cut[0] && x < cut[1] && y > cut[2] && y < cut[3]) continue;
+    const CUTS = !cut ? [] : Array.isArray(cut[0]) ? cut : [cut]; // one hole or several (v7: the bunker patches)
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + .5) * step, y = y0 + (j + .5) * step; if (CUTS.some(c => x > c[0] && x < c[1] && y > c[2] && y < c[3])) continue;
       const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, b, d, b, e, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sw, 4)); g.setAttribute('aX', new THREE.BufferAttribute(sx, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
   // the 1.75 m grid sits on the sim's 0.25 m height nodes (H.hGrid; 1.75 = 7 x 0.25), so the green patch below lands on them exactly
@@ -236,13 +237,29 @@ function* holeGround(world, H, opts = {}) {
   // crowns, false fronts) sat up to 21 cm off the true surface, so the ball and Scout sank into the drawn green. The patch fills a hole
   // cut in the 1.75 m mesh on its grid lines, and its border follows the 1.75 m mesh exactly (no seam). golf-v3/surface.test.mjs checks it
   const GS = opts.step || 1.75, gp = H.green, gr = Math.max(gp.rx, gp.ry) * (gp.fringe || 1.16) + 3, snap = (v, o) => o + Math.round((v - o) / GS) * GS;
-  const PB = [snap(gp.x - gr, ix0), snap(gp.x + gr, ix0), snap(gp.y - gr, iy0), snap(gp.y + gr, iy0)];
+  let PB = [snap(gp.x - gr, ix0), snap(gp.x + gr, ix0), snap(gp.y - gr, iy0), snap(gp.y + gr, iy0)];
+  // v7: the bunkers at a fine step too. At 1.75 m a 0.45 m sand hollow with its lip and face was a jagged crater. Each bunker gets a patch
+  // (0.25 m, on the sim's own bunker grid: holes.js FB) over it, its lip and its dish; a patch that meets the green's joins it (at the green's 0.25 m), patches that meet each other join.
+  // Like the green patch, each fills a hole cut in the 1.75 m mesh and its border follows that mesh (no seam). All the bunker patches are one mesh
+  const sLo = (v, o) => o + Math.floor((v - o) / GS) * GS, sHi = (v, o) => o + Math.ceil((v - o) / GS) * GS, meet = (a, b) => a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3];
+  let BR = H.spec.layers.filter(L => (L.s === 'bunker' || L.s === 'pot') && L.x != null).map(L => { const R = Math.max(L.rx, L.ry) * 1.25 + 3;
+    return [Math.max(ix0, sLo(L.x - R, ix0)), Math.min(ix1, sHi(L.x + R, ix0)), Math.max(iy0, sLo(L.y - R, iy0)), Math.min(iy1, sHi(L.y + R, iy0))]; }).filter(r => r[1] > r[0] && r[3] > r[2]);
+  for (let merged = true; merged;) { merged = false;
+    for (let i = 0; i < BR.length && !merged; i++) { if (meet(BR[i], PB)) { PB = [Math.min(PB[0], BR[i][0]), Math.max(PB[1], BR[i][1]), Math.min(PB[2], BR[i][2]), Math.max(PB[3], BR[i][3])]; BR.splice(i, 1); merged = true; break; }
+      for (let j = i + 1; j < BR.length; j++) if (meet(BR[i], BR[j])) { const a = BR[i], b = BR[j]; BR[i] = [Math.min(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3])]; BR.splice(j, 1); merged = true; break; } } }
   const coarseZ = (x, y) => { const u = (x - ix0) / GS, v = (y - iy0) / GS, onX = Math.abs(u - Math.round(u)) < 1e-6, a = onX ? Math.floor(v + 1e-9) : Math.floor(u + 1e-9), t = (onX ? v : u) - a;
     const p0 = onX ? [x, iy0 + a * GS] : [ix0 + a * GS, y], p1 = onX ? [x, iy0 + (a + 1) * GS] : [ix0 + (a + 1) * GS, y]; return H.h(p0[0], p0[1]) * (1 - t) + H.h(p1[0], p1[1]) * t; };
-  const tmG = yield* gridMesh(ix0, iy0, ix1, iy1, GS, 0, PB), gmG = yield* gridMesh(PB[0], PB[2], PB[1], PB[3], GS / 7, 0, null, coarseZ);
+  const tmG = yield* gridMesh(ix0, iy0, ix1, iy1, GS, 0, [PB, ...BR]), gmG = yield* gridMesh(PB[0], PB[2], PB[1], PB[3], GS / 7, 0, null, coarseZ);
+  const bgL = [], bgGrids = []; let off = 0; for (const r of BR) { const g = yield* gridMesh(r[0], r[2], r[1], r[3], GS / 7, 0, null, coarseZ); bgL.push(g); bgGrids.push({ x0: r[0], y0: r[2], x1: r[1], y1: r[3], step: GS / 7, off }); off += g.attributes.position.count; }
+  const bgG = bgL.length ? joinGeo(bgL) : null; if (bgG) bgG.userData = { grids: bgGrids }; // the patch layout, for golf-v3/surface.test.mjs
   const farG = yield* gridMesh(ix0 - 700, iy0 - 700, ix1 + 700, iy1 + 700, 20, -.05, [ix0 + 20, ix1 - 20, iy0 + 20, iy1 - 20]);
-  return { TK, TG, COL, X0, X1, Y0, Y1, ix0, ix1, iy0, iy1, PB, GS, cliff, tmG, gmG, farG };
+  return { TK, TG, COL, X0, X1, Y0, Y1, ix0, ix1, iy0, iy1, PB, GS, cliff, tmG, gmG, farG, bgG };
 }
+// v7: several indexed grid geometries as one (the bunker patches: one draw call)
+function joinGeo(L) { const names = ['position', 'color', 'aS', 'aX', 'normal'], out = new THREE.BufferGeometry(), idx = []; let base = 0;
+  for (const n of names) { const sz = L[0].attributes[n].itemSize, a = new Float32Array(L.reduce((t, g) => t + g.attributes[n].count, 0) * sz); let o = 0; for (const g of L) { a.set(g.attributes[n].array, o); o += g.attributes[n].array.length; } out.setAttribute(n, new THREE.BufferAttribute(a, sz)); }
+  for (const g of L) { const ix = g.index.array; for (let i = 0; i < ix.length; i++) idx.push(ix[i] + base); base += g.attributes.position.count; g.dispose(); }
+  out.setIndex(idx); return out; }
 // the ground for buildHole: the one prepareHole made for this hole (finished at once if it is not done yet), or a new one
 function groundOf(world, H, opts = {}) {
   let J = world.prep; world.prep = null;
@@ -277,6 +294,7 @@ export function buildHole(world, H, opts = {}) {
   const mat = terrainMat(world);
   { const tm = new THREE.Mesh(GR.tmG, mat); tm.receiveShadow = true; G.add(tm); }                                       // LOD 0: the playing area, 1.75 m
   { const gm = new THREE.Mesh(GR.gmG, mat); gm.receiveShadow = true; gm.name = 'green-ground'; gm.userData.grid = { x0: PB[0], y0: PB[2], x1: PB[1], y1: PB[3], step: GS / 7 }; G.add(gm); world.greenGround = gm; }
+  if (GR.bgG) { const bm = new THREE.Mesh(GR.bgG, mat); bm.receiveShadow = true; bm.name = 'bunker-ground'; bm.userData.grids = GR.bgG.userData.grids; G.add(bm); world.bunkerGround = bm; } else world.bunkerGround = null; // v7
   G.add(new THREE.Mesh(GR.farG, mat)); // LOD 1: the land around, 20 m
   // water (v3j): a shader surface. Shallow-to-deep colour from the edge inward, two layers of moving ripple normals
   // (streams flow downstream along their line), a fresnel sky reflection, a sun glint with sparkles, and soft foam and
