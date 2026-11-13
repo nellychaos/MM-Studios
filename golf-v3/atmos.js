@@ -118,6 +118,11 @@ export function* atmosSteps(world, H, G, GR) {
     if (H.wMesh && H.wMesh.deep.length) for (const d of H.wMesh.deep) if (rnd() < .08) pts.push([d[0], d[1], d[2], 2.5]);
     pts.sort((a, b) => b[3] - a[3]); for (let i = 0; i < pts.length && i < want; i++) { const p = pts[Math.floor(Math.pow(rnd(), 1.6) * Math.min(pts.length, want * 3))];
       card(0, p[0], p[1], p[2] - .4, 18 + rnd() * 16, 1.6 + Math.min(3, p[3]) * .5, haze.getStyle(), (.2 + .2 * mist) * (.7 + rnd() * .3)); } }
+  // Heron Pines: low morning mist lying among the pines either side of the hole (at the trunks of trees 25 to 90 m off the line of play)
+  if (TK === 'heath' && mist > .05 && CK > 0 && H.trees.length) { const n = Math.round(14 * CK * mist + .49), line = [H.tee].concat(H.spec.fair && H.spec.fair[0] ? H.spec.fair[0].pts : [], [H.cup]);
+    const dl = (x, y) => { let m = 1e9; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)); m = Math.min(m, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t)); } return m; };
+    const T = H.trees.filter(t => { const d = dl(t[0], t[1]); return d > 25 && d < 90; });
+    for (let i = 0; i < n && T.length; i++) { const t = T[Math.floor(rnd() * T.length)]; card(0, t[0], t[1], H.h(t[0], t[1]) - .3, 22 + rnd() * 18, 2.6 + rnd() * 1.6, haze.getStyle(), (.18 + .16 * mist) * (.7 + rnd() * .3)); } }
   yield;
   // the sea: spray haze where the waves break (the rim of the sea in bounds, and the far beach past the bounds)
   if (seaL.length || TH.back === 'sea') { const rim = H.wMesh ? H.wMesh.rim : [], sp = [];
