@@ -32,10 +32,12 @@ const T = {
   treeNear: [115, 115, 115],            // trees nearer than this (m) are full trees; then the low trees
   treeCard: [230, 260, 300],            // trees farther than this (m) are flat cards (impostors, one draw call)
   treeVariants: [2, 3, 3],              // near tree shapes per species: each is a draw call and a shadow draw (3 species)
+  wildlifeK: [.75, 1, 1],               // the share of the creatures drawn (wildlife.js; lite: 0.5)
+  wildlifeShadows: [true, true, true],  // the creatures' soft ground shadows (wildlife.js; lite: off)
   maxDpr: [2, 2, 2]                     // the canvas pixel ratio cap
 };
 const k = tier === 'phone' ? 0 : tier === 'laptop' ? 1 : 2, Q = { tier, lite };
 for (const n in T) Q[n] = T[n][k];
-if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', treeCard: Math.min(Q.treeCard, 200) });
+if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, treeCard: Math.min(Q.treeCard, 200) });
 if (W) W.SwingQ = Q;   // read only, for the tools (tools/perf.mjs prints the tier)
 export { Q };
