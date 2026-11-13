@@ -8,7 +8,11 @@ const IDS = (process.env.HOLES || 'sm1v2,sm6v2,hp2,hp6,longwater,lakeside,my1,my
 const VIEWS = (process.env.VIEWS || 'tee,flight,green,shore').split(','), APP = +(process.env.APP || 70); fs.mkdirSync(OUT, { recursive: true });
 const release = await heavyLock('swing-atmosphere shots');
 const srv = await serve(ROOT.replace(/\/$/, '')), { page, close } = await launch(); const sleep = ms => new Promise(r => setTimeout(r, ms));
-const jpg = async f => { await page.shot(f + '.png'); try { execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '82', f + '.png', '--out', f + '.jpg'], { stdio: 'ignore' }); fs.rmSync(f + '.png'); } catch (e) { /* keep the png */ } };
+// LEAVES=1: after each frame, how many leaves show and how far the farthest is from the edge of the nearest broadleaf or birch crown (m)
+const leafStat = () => page.eval(`(()=>{const w=V3.api.world(),A=w.atmos,H=V3.api.H();if(!A||!A.cards||!A.counts||!A.counts.leaves)return 'no leaves';const IM=A.cards,m=IM.instanceMatrix.array,n0=IM.count-A.counts.leaves,T=H.trees.filter(t=>(t[4]||0)!==0);let n=0,far=0;
+  for(let i=n0;i<IM.count;i++){const sx=Math.hypot(m[i*16],m[i*16+1],m[i*16+2]);if(m[i*16+13]<-1000||sx<1e-3)continue;n++;const x=m[i*16+12],y=-m[i*16+14];let d=1e9;for(const t of T)d=Math.min(d,Math.hypot(x-t[0],y-t[1])-t[2]);far=Math.max(far,d);}return n+' leaves, farthest '+far.toFixed(1)+' m past a crown edge'})()`);
+const jpg0 = async f => { await page.shot(f + '.png'); try { execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '82', f + '.png', '--out', f + '.jpg'], { stdio: 'ignore' }); fs.rmSync(f + '.png'); } catch (e) { /* keep the png */ } };
+const jpg = async f => { await jpg0(f); if (process.env.LEAVES) console.log('  ' + f.split('/').pop(), await leafStat()); };
 try { await page.send('Emulation.setDeviceMetricsOverride', { width: WW, height: HH, deviceScaleFactor: DPR, mobile: WW < 700 });
   const q = '/golf-v3/?noloader&day=2026-12-03' + (process.env.Q || '');
   await page.goto(srv.url + q); await page.eval(`localStorage.setItem('g3.guided','1');localStorage.setItem('ss.tut','1')`); await page.goto(srv.url + q + '&cb=' + Date.now());

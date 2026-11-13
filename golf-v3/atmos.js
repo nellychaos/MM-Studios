@@ -152,8 +152,11 @@ export function* atmosSteps(world, H, G, GR) {
   // the lighthouse: its beam turns (strong at dusk, a faint glint by day) and its lamp flashes as the beam passes the camera
   if (Q.beam && world.decor && world.decor.markKind === 'lighthouse' && world.decor.mark) { const [lx, ly] = world.decor.mark, lz = H.hExact(lx, ly) - .3 + 20.4, k = Math.max(TM.beam || 0, WE.cover > .8 ? .3 : 0);
     card(5, lx, ly, lz, 9, 260, '#FFF4D2', k, null); card(5, lx, ly, lz, 9, 260, '#FFF4D2', k, null); cards[cards.length - 1][6] = cards[cards.length - 2][6] + Math.PI; card(6, lx, ly, lz, 3.2, 3.2, '#FFF2C8', .25 + k * .6, null); cards[cards.length - 1][6] = cards[cards.length - 2][6]; }
-  // Longwater: autumn leaves (the last cards; step() moves them)
-  const NL = course === 'scout' && TH.leaf && TH.mix[0] < .7 && H.trees.length ? Math.round(Q.leaves) : 0, L0 = cards.length, leafC = (TH.leaf || ['#C9893A']).filter(c => !/^#[3-5]/.test(c));
+  // Longwater: autumn leaves (the last cards; step() moves them). swing-leaves (Nelson, 2026-11-13: "only under trees"): they come only from
+  // the broadleaf and birch trees of the hole (species t[4] 1 and 2; the pines keep theirs), fall under the crown, drift a few metres downwind
+  // and settle and fade near their tree. None over open fairway or green away from the trees
+  const DT = H.trees.filter(t => (t[4] || 0) !== 0);
+  const NL = course === 'scout' && TH.leaf && DT.length ? Math.round(Q.leaves) : 0, L0 = cards.length, leafC = (TH.leaf || ['#C9893A']).filter(c => !/^#[3-5]/.test(c));
   for (let i = 0; i < NL; i++) card(4, 0, 0, -1e4, .1 + rnd() * .05, .07 + rnd() * .04, desat(leafC[i % leafC.length]).multiplyScalar(.85 + rnd() * .3).getStyle(), 1, null);
   let cardsMesh = null, leaves = null;
   if (cards.length) {
@@ -209,25 +212,23 @@ void main(){ float k = vK, a = vC.a * vA, add = 0.; vec3 col = vC.rgb; vec2 u = 
   if (add > .5) { col *= 1. - f; gl_FragColor = vec4(col * a, 0.); }
   else { col = mix(col, fogColor, f * .7); a *= 1. - f * .5; gl_FragColor = vec4(col * a, a); } }` });
     G.add(IM); cardsMesh = IM;
-    if (NL) { const T = H.trees, lv = []; for (let i = 0; i < NL; i++) lv.push({ i: L0 + i, p: [0, 0, -1e4], v: [0, 0, 0], g: -1e4, st: 0, t: rnd() * 6, life: 0, rot: [rnd() * 6, rnd() * 6, rnd() * 6], sp: [1 + rnd() * 2, 1 + rnd() * 2, 1 + rnd()], sz: cards[L0 + i][4] });
-      const E = new THREE.Euler(); let k0 = 0;
+    if (NL) { const T = DT, lv = []; for (let i = 0; i < NL; i++) lv.push({ i: L0 + i, p: [0, 0, -1e4], v: [0, 0, 0], g: -1e4, st: 0, t: rnd() * 6, life: 0, rot: [rnd() * 6, rnd() * 6, rnd() * 6], sp: [1 + rnd() * 2, 1 + rnd() * 2, 1 + rnd()], sz: cards[L0 + i][4] });
+      const E = new THREE.Euler(), nearL = []; let k0 = 0, nearT = -9;
       leaves = { step(dt, t, cam, wind) { const cx = cam.position.x, cy = -cam.position.z, wx = wind[0], wy = wind[1], mps = Math.hypot(wx, wy) || .01, gw = U.uWind.value;
           for (const L of lv) { const near = Math.hypot(L.p[0] - cx, L.p[1] - cy);
             if (L.st === 0 && L.t > 0) { L.t -= dt; continue; }
-            if (L.st === 0 || near > 70 || L.life > 18) {   // a new leaf from the crown of a tree near the camera
-              let tr = null; for (let q = 0; q < 6 && !tr; q++) { const c = T[Math.floor(rnd() * T.length)]; if (Math.hypot(c[0] - cx, c[1] - cy) < 55) tr = c; }
-              if (!tr || rnd() < .5) {   // or blown in: upwind of a point in front of the camera, high up, so it crosses the view on the wind
-                cam.getWorldDirection(V); const fx = V.x, fy = -V.z, fl = Math.hypot(fx, fy) || 1, d = 12 + rnd() * 40, sx = cx + fx / fl * d + (rnd() - .5) * 40 - wx / mps * 18, sy = cy + fy / fl * d + (rnd() - .5) * 40 - wy / mps * 18;
-                if (!wet(sx, sy) && sx > X0 - 60 && sx < X1 + 60 && sy > Y0 - 60 && sy < Y1 + 60) tr = [sx, sy, 2, 10 + rnd() * 6]; }
+            if (L.st === 0 || near > 75 || L.life > 14 || (L.tr && Math.hypot(L.p[0] - L.tr[0], L.p[1] - L.tr[1]) > L.tr[2] + 7)) {   // a new leaf, from the crown of a broadleaf or birch near the camera
+              if (t - nearT > 1) { nearT = t; nearL.length = 0; for (const c of T) if (Math.hypot(c[0] - cx, c[1] - cy) < 70) nearL.push(c); }
+              const tr = nearL.length ? nearL[Math.floor(rnd() * nearL.length)] : null; L.tr = tr;
               if (!tr) { L.st = 0; L.t = 1 + rnd() * 3; L.p[2] = -1e4; M.compose(V.set(0, -1e4, 0), Qn.identity(), SC.set(0, 0, 0)); IM.setMatrixAt(L.i, M); continue; }
               const a = rnd() * 6.283, r = tr[2] * (.4 + rnd() * .6), g0 = H.h(tr[0], tr[1]); L.p = [tr[0] + Math.cos(a) * r, tr[1] + Math.sin(a) * r, g0 + tr[3] * (.45 + rnd() * .4)]; L.g = H.h(L.p[0], L.p[1]); L.st = 1; L.life = 0; L.v = [0, 0, -(.5 + rnd() * .5)]; }
-            L.life += dt; const g = gustAt(L.p[0], L.p[1], t, wx / mps, wy / mps, gw) * U.uGust.value, push = .35 + .3 * gw + 1.3 * g;
+            L.life += dt; const g = gustAt(L.p[0], L.p[1], t, wx / mps, wy / mps, gw) * U.uGust.value, push = (.35 + .3 * gw + 1.3 * g) * .45;   // a short drift: they land under the tree or just downwind of it
             if (L.st === 1) { const fl = Math.sin(t * L.sp[0] * 2.2 + L.rot[0]) * .9; L.v[0] += (wx * push * .28 - L.v[0]) * Math.min(1, dt * 1.6) + fl * dt * 1.2; L.v[1] += (wy * push * .28 - L.v[1]) * Math.min(1, dt * 1.6) - fl * dt * .8;
-              L.v[2] += ((-.75 + g * .35) - L.v[2]) * Math.min(1, dt * 2); if (((L.i + k0) & 7) === 0) L.g = H.h(L.p[0], L.p[1]); if (L.p[2] <= L.g + .03) { L.p[2] = L.g + .02; L.st = 2; L.life = Math.max(L.life, 10); } }
-            else { const sk = g > .25 ? (g - .25) * 1.4 : 0; L.v[0] = wx * sk * .25; L.v[1] = wy * sk * .25; L.v[2] = 0; if (sk && ((L.i + k0) & 3) === 0) L.g = H.h(L.p[0], L.p[1]); L.p[2] = L.g + .02 + (sk ? Math.abs(Math.sin(t * 7 + L.rot[1])) * .12 * sk : 0); }
+              L.v[2] += ((-.75 + g * .35) - L.v[2]) * Math.min(1, dt * 2); if (((L.i + k0) & 7) === 0) L.g = H.h(L.p[0], L.p[1]); if (L.p[2] <= L.g + .03) { L.p[2] = L.g + .02; L.st = 2; L.life = Math.max(L.life, 8); } }
+            else { const sk = g > .25 ? (g - .25) * .7 : 0; L.v[0] = wx * sk * .25; L.v[1] = wy * sk * .25; L.v[2] = 0; if (sk && ((L.i + k0) & 3) === 0) L.g = H.h(L.p[0], L.p[1]); L.p[2] = L.g + .02 + (sk ? Math.abs(Math.sin(t * 7 + L.rot[1])) * .12 * sk : 0); }
             L.p[0] += L.v[0] * dt; L.p[1] += L.v[1] * dt; if (L.st === 1) L.p[2] += L.v[2] * dt;
             if (L.st === 1 || L.v[0]) { L.rot[0] += dt * L.sp[0] * (1 + g); L.rot[1] += dt * L.sp[1]; L.rot[2] += dt * L.sp[2] * .5; }
-            const fade = L.life > 15 ? Math.max(0, 1 - (L.life - 15) / 3) : 1;
+            const fade = L.life > 11 ? Math.max(0, 1 - (L.life - 11) / 3) : 1;   // settle, then fade out near the tree
             E.set(L.st === 2 ? -Math.PI / 2 + Math.sin(L.rot[0]) * .2 : L.rot[0], L.rot[1], L.st === 2 ? 0 : L.rot[2]); Qn.setFromEuler(E);
             M.compose(V.set(L.p[0], L.p[2], -L.p[1]), Qn, SC.set(L.sz * 1.6 * fade, L.sz * 1.1 * fade, 1)); IM.setMatrixAt(L.i, M); }
           k0++; IM.instanceMatrix.needsUpdate = true; } }; }
