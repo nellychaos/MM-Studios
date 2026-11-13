@@ -90,7 +90,7 @@ const FILL = {
     const R = RWS(), cur = bagSet();
     for (const [id, S] of Object.entries(SIM.SETS)) { const md = SIM.modsFor(id), own = owned(id), col = RAR[S.rarity] || '#ccc';
       const st = [['Forgive', (md.forg + .15) / .5], ['Shape', md.work / .3], ['Spin', (md.spin + .06) / .12], ['Distance', md.dist / .03]];
-      const x = UI.el(`<button type="button" class="mms-plate ss-set${own ? '' : ' lock'}${id === cur ? ' eq' : ''}" ${own ? '' : 'aria-disabled="true"'} style="--rar:${col}"><div class="mdl">${model(S.look)}</div>
+      const x = UI.el(`<button type="button" class="mms-plate ss-set${own ? '' : ' lock'}${id === cur ? ' eq' : ''}" ${own ? '' : 'aria-disabled="true"'} style="--rar:${col}"><div class="mdl">${model(S.look, id)}</div>
         <div class="si"><span class="mms-kicker" style="color:${col}">${S.rarity}</span><b>${S.name}</b>${st.map(([k, v]) => `<span class="st"><span>${k}</span>${UI.bars(Math.max(1, Math.round(Math.min(1, Math.max(0, v)) * 4)), k)}</span>`).join('')}</div>
         <span class="mms-chip${id === cur ? ' mms-chip--good' : ''}">${id === cur ? 'In the bag' : own ? 'Use' : 'Locked'}</span></button>`);
       if (own && R) x.onclick = () => { R.equip('swing', 'clubs', setItem(id)); G.set = SIM.setOf(id); FILL.bag(); if ((RW_ITEM(setItem(id)) || {}).ranked === false) UI.toast(`${S.name}: practice and the Weekend 9. The Daily uses the Starter set`); };
@@ -177,8 +177,9 @@ function pause() { if (!G.R || pSheet) return; const h = A.H(), md = G.R.mode, w
     onLeave: () => { if (TM) TM.playQuit('menu'); A.toMenu(); } }); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function resume() { const s = AU.settings(); if (G.R) AU.music(s.music !== false); }
-// a small set "model": an iron head, a wood head and the shaft in the set's colours
-function model(L) { const i = L.iron, w = L.wood;
+// the set's picture: the 3D clubs from scout.js (the same models as in play, rendered once per set); a small drawing if WebGL is not there
+function model(L, id) { const u = id && G.scout && G.scout.portrait ? G.scout.portrait(id) : null; if (u) return `<img src="${u}" alt="" width="132" height="84" style="width:100%;height:auto;display:block">`;
+  const i = L.iron, w = L.wood;
   return `<svg viewBox="0 0 120 70"><defs><linearGradient id="g${i.body.slice(1)}" x1="0" x2="1"><stop offset="0" stop-color="${i.body}"/><stop offset=".6" stop-color="${i.face}"/><stop offset="1" stop-color="${i.body}"/></linearGradient></defs>
     <path d="M38 4 L44 4 L42 40" stroke="${L.shaft.color}" stroke-width="3" fill="none"/><path d="M20 40 Q22 36 44 38 L50 40 Q52 54 46 60 L14 62 Q8 60 10 52 Z" fill="url(#g${i.body.slice(1)})" stroke="rgba(0,0,0,.3)"/>
     <path d="M16 56 L44 54" stroke="${i.accent}" stroke-width="2"/>
