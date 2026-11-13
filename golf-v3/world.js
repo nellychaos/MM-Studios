@@ -515,7 +515,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
 // (parallel, polled). takeHole(world, H) swaps it in: at once if it is ready, else after the rest of the slices (cb), never in one long task.
 // One at a time: a new call drops the old one
 export function stageHole(world, H, opts = {}) {
-  if (!world || !H) return null; if (world.stage && world.stage.H === H && world.stage.num === opts.num) return world.stage;
+  if (!world || !H) return null; if (world.stage && world.stage.H === H && world.stage.num === opts.num) return world.stage; dropStage(world);
   const J = world.stage = { H, num: opts.num, it: holeSteps(world, H, opts), res: null, ready: false, cbs: [] };
   const R = world.renderer || (typeof window !== 'undefined' && window.__g3R);
   const done = () => { J.ready = true; for (const f of J.cbs.splice(0)) f(); };
@@ -539,10 +539,13 @@ export function stageHole(world, H, opts = {}) {
       if (mats && mats.size && performance.now() - t0 < 4000) setTimeout(poll, 10); else done(); }; part(); };
   setTimeout(step, 0); return J;
 }
+// drop a staged hole that will not be taken (the menu, a new round, another hole): its geometry and its uploaded splat textures
+export function dropStage(world) { const J = world && world.stage; if (!J) return; world.stage = null; if (J.taken || !J.res) return;
+  J.res.G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); const t = J.res.world.splatTex; if (t) for (const x of t) x.dispose(); }
 // swap in the staged hole: cb runs when it is in (at once when the stage is ready). Without a stage for H, the hole is built at once
 export function takeHole(world, H, opts, cb) { const J = world.stage;
-  if (!J || J.H !== H || J.num !== (opts && opts.num)) { world.stage = null; buildHole(world, H, opts); return cb && cb(); }
-  const go = () => { if (world.stage !== J) return; world.stage = null; J.res.commit(); cb && cb(); };
+  if (!J || J.H !== H || J.num !== (opts && opts.num)) { dropStage(world); buildHole(world, H, opts); return cb && cb(); }
+  const go = () => { if (world.stage !== J) return; world.stage = null; J.taken = true; J.res.commit(); cb && cb(); };
   if (J.ready) go(); else J.cbs.push(go); }
 
 // flat parts (geometry in the xy plane, colour, opacity, height) laid on the ground as one mesh with a colour and alpha per vertex, drawn
