@@ -36,6 +36,7 @@
   E.trim('music', 0.22); E.trim('crowd', 0.6);   // the old mix: music under everything, the course and the gallery at 0.6
   E.unlockOn(root);
 
+  let place = null, gustV = 0, gustT = 0, earT = 0;   // swing-atmosphere: where the sea and the falls are (world.js commit), the gust at the camera
   let lastErr = null, scene = null, sky = null, ear = null, amb = null, mus = null, wantMusic = false, rev = null, noiseB = null, duck = null, crowd = null, clapT = 0, splashT = 0, pendingClap = null, flagOn = false;
   const rnd = Math.random, pick = a => a[(rnd() * a.length) | 0], now = () => E.now(), ok = () => E.ok();
   const ctx = () => E.ctx();
@@ -179,12 +180,12 @@
     a.rumble = noise('lowpass', 300 + sky.mph * 25, 0.7, 0.02 + sky.mph * 0.006, a.g); a.parts.push(a.rumble);
     whenHas(names, a, () => { const [bed, wind] = names;
       const bedG = kind === 'heath' ? (wet ? 0.15 : late ? 0.35 : 0.7) : kind === 'links' ? 0.8 : kind === 'alpine' ? 0.3 : 0.7;   // heath's bed is birdsong
-      a.bed = loop(bed, bedG, a.g); a.wind = loop(wind, windG(sky.mph) * (kind === 'autumn' ? 0.9 : 1), a.g, windF(sky.mph)); a.parts.push(a.bed, a.wind);
+      a.bedG = bedG; a.bed = loop(bed, bedG, a.g); a.wind = loop(wind, windG(sky.mph) * (kind === 'autumn' ? 0.9 : 1), a.g, windF(sky.mph)); a.parts.push(a.bed, a.wind); placeTo(true);
       a.rumble.g.gain.setTargetAtTime(0.01 + sky.mph * 0.003, now(), 2); flagTo(); });
     const sched = (key, lo, hi, gain, cond) => { E.need(key); const go = () => { if (amb !== a) return; if (!cond || cond()) { const pan = rnd() * 1.6 - 0.8, far = rnd();
         ps(key, { gain: gain * (1 - far * 0.55), pan, lp: 16000 - far * 11000, rev: 0.15 + far * 0.35, rate: 0.94 + rnd() * 0.1, dest: a.g }); }
       a.t.push(setTimeout(go, (lo + rnd() * (hi - lo)) * 1000)); }; a.t.push(setTimeout(go, (lo * 0.4 + rnd() * lo) * 1000)); };
-    if (kind === 'links') { sched('gull', 9, 24, 0.35); sched('gust', 18, 40, 0.5, () => sky.mph > 9); }
+    if (kind === 'links') { sched('gull', 9, 24, 0.35); sched('gust', 18, 40, 0.5, () => sky.mph > 9); seaBed(a); }
     if (kind === 'heath') { sched('pigeon', 14, 34, 0.3, () => !wet); sched('woodpk', 35, 80, 0.25, () => !wet && !late); sched('gust', 22, 50, 0.4, () => sky.mph > 11); }
     if (kind === 'autumn') { sched('rook', 12, 30, 0.3); sched('gust', 20, 45, 0.45, () => sky.mph > 10); }
     if (kind === 'alpine') alpine(a, wet, late);
@@ -195,7 +196,8 @@
       a.t.push(setTimeout(chirp, 3000 + rnd() * 8000)); }; a.t.push(setTimeout(chirp, 2500)); }
   // v6 Arvenwald: the roar of a distant waterfall (soft low noise, never louder than the wind), cowbells from the high pasture (two
   // detuned square tones through a bandpass, a short clank, in small clusters as a cow walks) and now and then a marmot's whistle
-  function alpine(a, wet, late) { const ac = ctx(), falls = noise('lowpass', 900, .5, .045, a.g); falls.lp.frequency.value = 900; a.parts.push(falls, noise('bandpass', 2400, .7, .008, a.g));
+  function alpine(a, wet, late) { const ac = ctx(), fp = ac.createStereoPanner ? ac.createStereoPanner() : null; if (fp) fp.connect(a.g); a.fallsP = fp;
+    const falls = noise('lowpass', 900, .5, .045, fp || a.g); falls.lp.frequency.value = 900; const spr = noise('bandpass', 2400, .7, .008, fp || a.g); a.falls = [falls, spr]; a.parts.push(falls, spr); placeTo(true);
     const bell = (t, far) => { const g = ac.createGain(), bp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; bp.type = 'bandpass'; bp.frequency.value = 900 + rnd() * 300; bp.Q.value = 3; lp.type = 'lowpass'; lp.frequency.value = 5200 - far * 3800;
       const pk = .05 * (1 - far * .7); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .45);
       for (const f of [540, 800]) { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f * (.94 + rnd() * .12); o.connect(bp); o.start(t); o.stop(t + .5); }
@@ -205,6 +207,29 @@
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.012, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .32); o.connect(g); g.connect(a.g); g.connect(rev); o.start(t); o.stop(t + .35); }
       a.t.push(setTimeout(marmot, 20000 + rnd() * 40000)); };
     a.t.push(setTimeout(herd, 1500 + rnd() * 3000), setTimeout(marmot, 9000 + rnd() * 12000)); }
+  // swing-atmosphere: the sea that follows the camera. Each wave is a swell of low noise that rises, breaks (a brighter crash) and runs out in a
+  // hiss of foam, every 5 to 10 s, from the nearest shore: panned to where the sea is from the camera and quieter with the distance to it
+  function seaBed(a) { const ac = ctx(), p = ac.createStereoPanner ? ac.createStereoPanner() : null, g = ac.createGain(); g.gain.value = .5; g.connect(p || a.g); if (p) p.connect(a.g); a.sea = { g, p };
+    const wave = () => { if (amb !== a) return; const t = now(), big = .6 + rnd() * .5, d = 1.3 + rnd() * 1.1;
+      const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), wg = ac.createGain(); s.buffer = noiseB; s.loop = true; lp.type = 'lowpass'; lp.Q.value = .4;
+      lp.frequency.setValueAtTime(260, t); lp.frequency.linearRampToValueAtTime(700, t + d); lp.frequency.exponentialRampToValueAtTime(2600, t + d + .25); lp.frequency.exponentialRampToValueAtTime(420, t + d + 3.6);
+      wg.gain.setValueAtTime(0, t); wg.gain.linearRampToValueAtTime(.05 * big, t + d); wg.gain.linearRampToValueAtTime(.16 * big, t + d + .3); wg.gain.exponentialRampToValueAtTime(.0001, t + d + 4.2);
+      s.connect(lp); lp.connect(wg); wg.connect(g); s.start(t, rnd() * 1.5); s.stop(t + d + 4.4);
+      const h = ac.createBufferSource(), hp = ac.createBiquadFilter(), hg = ac.createGain(); h.buffer = noiseB; h.loop = true; hp.type = 'highpass'; hp.frequency.value = 2200;   // the foam running out
+      hg.gain.setValueAtTime(0, t + d); hg.gain.linearRampToValueAtTime(.03 * big, t + d + .5); hg.gain.exponentialRampToValueAtTime(.0001, t + d + 3.8); h.connect(hp); hp.connect(hg); hg.connect(g); if (rev) hg.connect(rev);
+      h.start(t + d, rnd() * 1.5); h.stop(t + d + 4); a.t.push(setTimeout(wave, (5 + rnd() * 5) * 1000)); };
+    a.t.push(setTimeout(wave, 600 + rnd() * 1500)); placeTo(true); }
+  // where the sea and the falls are from the camera: pan and level (called with ear(), at most 7 times a second)
+  function placeTo(now0) { const a = amb; if (!a || !ear) return; const t = now(), tc = now0 ? 0.05 : 0.5;
+    const near = L => { let b = null, d = 1e9; for (const q of L) { const e = Math.hypot(q[0] - ear.x, q[1] - ear.y); if (e < d) { d = e; b = q; } } return b ? { d, pan: Math.sin(Math.atan2(b[0] - ear.x, b[1] - ear.y) - (ear.yaw || 0)) * Math.min(1, d / 15) * 0.85 } : null; };
+    if (a.sea) { const n = place && place.sea && place.sea.length ? near(place.sea) : null, g = n ? 0.25 + 1.1 / (1 + n.d / 60) : 0.3;
+      a.sea.g.gain.setTargetAtTime(g, t, tc); if (a.sea.p) a.sea.p.pan.setTargetAtTime(n ? n.pan : 0, t, tc);
+      if (a.bed && a.bedG) a.bed.g.gain.setTargetAtTime(a.bedG * (n ? 0.55 + 0.45 / (1 + n.d / 120) : 0.8), t, tc * 2); }
+    if (a.falls) { const n = place && place.falls ? near([place.falls]) : null, k = n ? 0.35 + 2.2 / (1 + n.d / 45) : 1;
+      a.falls[0].g.gain.setTargetAtTime(.045 * k, t, tc); a.falls[1].g.gain.setTargetAtTime(.008 * k * 1.4, t, tc); if (a.fallsP) a.fallsP.pan.setTargetAtTime(n ? n.pan : 0, t, tc); } }
+  // a gust passing the camera (atmos.js, 0..1): the wind loop swells and opens up
+  function gustTo(g) { const a = amb; if (!a || !a.wind || !sky) return; const t = now(); a.wind.g.gain.setTargetAtTime(windG(sky.mph) * (a.kind === 'autumn' ? 0.9 : 1) * (1 + g * 0.8), t, 0.4);
+    if (a.wind.lp) a.wind.lp.frequency.setTargetAtTime(Math.min(16000, windF(sky.mph) * (1 + g * 0.6)), t, 0.4); }
   // the desert proposal course keeps its code layer: dry wind and a cicada shimmer
   function desertAmb(a) { const ac = ctx(); a.parts.push(noise('lowpass', 300 + sky.mph * 25, 0.7, 0.05 + sky.mph * 0.012, a.g));
     const c = noise('bandpass', 5200, 8, 0.012, a.g); a.parts.push(c); const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 7; lg.gain.value = 0.01; l.connect(lg); lg.connect(c.g.gain); l.start(); a.parts.push({ src: l });
@@ -272,7 +297,10 @@
       if (!sky) return stopAmb(); if (amb && prev && prev.weather === sky.weather && prev.time === sky.time) windTo(sky.mph); else startAmb(); },
     scene: k => { if (k === scene) return; scene = k || null; if (ok() && sky && (!amb || amb.kind !== kindOf(scene))) startAmb(); },
     wind: mph => { if (sky) sky.mph = mph || 0; if (ok()) windTo(mph || 0); },
-    ear: (x, y, yaw) => { ear = { x, y, yaw: yaw || 0 }; },
+    ear: (x, y, yaw) => { ear = { x, y, yaw: yaw || 0 }; const tn = Date.now(); if (ok() && tn - earT > 150) { earT = tn; placeTo(false); } },
+    // swing-atmosphere: where the hole's sea (points along the shore) and waterfall are, for the sea bed and the falls; the gust at the camera
+    place: p => { place = p || null; if (ok()) placeTo(true); },
+    gust: g => { gustV = g || 0; const tn = Date.now(); if (ok() && tn - gustT > 120) { gustT = tn; gustTo(gustV); } },
     // the people round this hole's green (the sum of its crowd groups); 0 = no gallery
     gallery: n => { crowd = Math.max(0, +n || 0); },
     // the ball is near the green (the flag can be heard)

@@ -6,20 +6,33 @@ import { makeWildlife } from './wildlife.js';   // the birds and small animals (
 import { TIMES, WEATHERS } from './presets.js';
 import { dress, dressSteps, decorTick, THEMES, themeKey, treeKit, village, mergeParts } from './decor.js';
 import { Q as QT } from './quality.js';   // the quality tier: every effect reads its switch from it (quality.js; world.Q)
+import { atmosSteps, GUST_GLSL, isSea } from './atmos.js';   // swing-atmosphere: tufts, gusts, mist, spray, cloud, shafts, leaves, the beam, the waterfall
+// swing-atmosphere: the colour grade per course, one place (COURSE_LOOK g: saturation, contrast, warmth, and a tint in the shadows). It runs
+// last in every built-in material (the colorspace chunk, in display space after the tone map) and in the sky dome and the water; its two
+// uniforms are one shared Float32Array each, which three.js keeps by reference when it copies a material's uniforms, so setMood sets the
+// grade for every material at once. All zero is no grade (a material made without the uniforms is never graded wrong)
+const GRADE = { a: new Float32Array(4), t: new Float32Array(3) };
+const GRADE_GLSL = `uniform vec4 uGrade; uniform vec3 uGradeT;
+vec3 mmGrade(vec3 c){ float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1. + uGrade.x); c = (c - .5) * (1. + uGrade.y) + .5;
+  c += vec3(uGrade.z, uGrade.z * .35, -uGrade.z) * l + uGradeT * (1. - l) * (1. - l); return c; }
+`;
+if (!THREE.ShaderChunk.common.includes('mmGrade')) { THREE.ShaderChunk.common += '\n#define MM_GRADE\n' + GRADE_GLSL; THREE.ShaderChunk.colorspace_fragment += '\n#ifdef MM_GRADE\ngl_FragColor.rgb = mmGrade(gl_FragColor.rgb);\n#endif';   // the background shaders have no common chunk: no grade there
+  for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u) { u.uGrade = { value: GRADE.a }; u.uGradeT = { value: GRADE.t }; } } }
+const GU = { uGrade: { value: GRADE.a }, uGradeT: { value: GRADE.t } };   // for the ShaderMaterials that call mmGrade themselves (the sky dome, the water)
 const UPV = new THREE.Vector3(0, 1, 0);
 export const W = (x, y, z) => new THREE.Vector3(x, z, -y);
 const C = c => new THREE.Color(c), mix = (a, b, t) => C(a).lerp(C(b), t);
-const U = { uTime: { value: 0 }, uWind: { value: .3 }, uWDir: { value: new THREE.Vector2(1, 0) }, uRK: { value: 1 } };   // uRK: rough texture contrast per course (v4-art2)
+const U = { uTime: { value: 0 }, uWind: { value: .3 }, uWDir: { value: new THREE.Vector2(1, 0) }, uRK: { value: 1 }, uGust: { value: 1 } };   // uGust: how much the gusts show (atmos.js; WEATHERS gust, quality.js gusts)   // uRK: rough texture contrast per course (v4-art2)
 const UF = { uCamP: { value: new THREE.Vector3(0, 1e4, 0) }, uFoc: { value: new THREE.Vector3(0, 1e4, 0) } };   // v3o canopy fade
 // sway: tops move with the wind; the phase comes from the instance position, so trees do not move as one
 function sway(mat, amt) { mat.onBeforeCompile = s => { Object.assign(s.uniforms, U);
-  s.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWDir;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  s.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWDir; uniform float uGust;\n' + GUST_GLSL + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   #ifdef USE_INSTANCING
-  float ph = instanceMatrix[3].x * .21 + instanceMatrix[3].z * .17;
+  float ph = instanceMatrix[3].x * .21 + instanceMatrix[3].z * .17, gs = mmGust(vec2(instanceMatrix[3].x, -instanceMatrix[3].z), uTime, vec2(uWDir.x, -uWDir.y), uWind) * uGust;
   #else
-  float ph = 0.;
+  float ph = 0., gs = 0.;
   #endif
-  float k = max(0., position.y + .5) * ${amt.toFixed(3)} * (.35 + uWind) * (sin(uTime * (1.3 + uWind) + ph) * .6 + .5);
+  float k = max(0., position.y + .5) * ${amt.toFixed(3)} * (.35 + uWind + gs * 1.2) * (sin(uTime * (1.3 + uWind) + ph) * .6 + .5);
   transformed.x += uWDir.x * k; transformed.z += uWDir.y * k;`); }; return mat; }
 
 let world_SU = null;
@@ -34,11 +47,11 @@ export function makeWorld(renderer, key, sky) { if (typeof window !== 'undefined
   // test, so only visible sky pixels pay for the clouds. ?lowfx=1 (or a low-end device) uses a lighter cloud loop.
   U.uCloud = U.uCloud || { value: .3 };
   const SU = { uHor: { value: C(T.sky[0]) }, uMid: { value: C(T.sky[1]) }, uZen: { value: C(T.sky[2]) }, uHaze: { value: C(T.fog) }, uSunC: { value: C(T.sun || '#FFF4DC') }, uSun: { value: new THREE.Vector3(0, 1, 0) },
-    uCLit: { value: C(T.cloud) }, uCShade: { value: C(T.cloudShade) }, uCover: { value: .3 }, uCirrus: { value: .5 }, uShaft: { value: .5 }, uTime: U.uTime, uGrey: { value: WE.cover * .25 } };
+    uCLit: { value: C(T.cloud) }, uCShade: { value: C(T.cloudShade) }, uCover: { value: .3 }, uCirrus: { value: .5 }, uShaft: { value: .5 }, uTime: U.uTime, uGrey: { value: WE.cover * .25 }, ...GU };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(2600, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: SU,
     vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position.z = gl_Position.w * .99999; }',
     fragmentShader: `uniform vec3 uHor, uMid, uZen, uHaze, uSunC, uSun, uCLit, uCShade; uniform float uCover, uCirrus, uShaft, uTime, uGrey; varying vec3 vp;
-float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+${GRADE_GLSL}float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
 float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < ${QT.skyOctaves}; i++) { s += a * vn(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
 void main(){ vec3 d = normalize(vp); float h = d.y, sd = max(dot(d, uSun), 0.);
@@ -60,7 +73,7 @@ void main(){ vec3 d = normalize(vp); float h = d.y, sd = max(dot(d, uSun), 0.);
   col += uSunC * (sin(an * 13. + uTime * .04) * .5 + .5) * (sin(an * 31. - uTime * .03) * .5 + .5) * pow(sd, 10.) * uShaft * (.3 + den) * .22;   // light shafts
   col = mix(col, uHaze, (1. - smoothstep(-.02, .09, h)) * .55);                                // horizon haze
   col = mix(col, vec3(dot(col, vec3(.3, .59, .11))), uGrey);
-  gl_FragColor = vec4(col, 1.); }` }));
+  gl_FragColor = vec4(mmGrade(col), 1.); }` }));
   dome.renderOrder = 50; dome.frustumCulled = false; world_SU = SU;
   S.add(dome);
   const fogMul = Math.max(.35, WE.fogMul); S.fog = new THREE.Fog(desat(T.fog), 160 * fogMul, 1100 * fogMul); S.background = C(T.sky[0]);
@@ -178,6 +191,7 @@ void main(){ vec3 q = position + vec3(sin(uTime * .3 + aP) * 1.5 + uTime * .4, s
           const vg = typeof document !== 'undefined' && document.getElementById('mmVig'); if (vg) vg.style.background = `radial-gradient(ellipse 85% 75% at 50% 45%, rgba(0,0,0,0) 60%, ${LK.vig} 100%)`; }
         SU.uHaze.value.lerp(C(LK.haze), LK.hk2); SU.uHor.value.lerp(C(LK.hor), LK.hork); SU.uZen.value.lerp(C(LK.zen), LK.zk); SU.uMid.value.lerp(C(LK.zen), LK.zk * .5).lerp(SU.uHor.value, LK.zk * .3); if (LK.cover != null) SU.uCover.value = Math.min(.8, Math.max(WE.cover || 0, LK.cover)); S.fog.color.copy(SU.uHaze.value); S.fog.near = S.fog._n[0] * LK.fogN; S.fog.far = Math.max(S.fog._n[1] * LK.fogF, world.farRing ? 2600 : 0);
         if (sun.castShadow) { const sz = Math.min(LK.shadow, QT.shadowMax); if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } sun.shadow.intensity = LK.shI; } } }
+    { const g = QT.grade && COURSE_LOOK[courseOf(world.H)] && COURSE_LOOK[courseOf(world.H)].g; GRADE.a.set(g ? g.slice(0, 4) : [0, 0, 0, 0]); GRADE.t.set(g ? g.slice(4, 7) : [0, 0, 0]); }   // swing-atmosphere: the course's grade
     world.mood = MK; if (world.useSky) world.useSky(THEMES[id] && THEMES[id].sky); if (typeof window !== 'undefined' && window.GolfAudio && window.GolfAudio.scene) window.GolfAudio.scene(THEMES[id] && THEMES[id].amb); if (world.waterSky) { world.waterSky.h.copy(SU.uHor.value).lerp(SU.uMid.value, .35); world.waterSky.z.copy(SU.uZen.value); world.waterSky.c.value = SU.uCover.value; } };
   return world;
 }
@@ -325,17 +339,19 @@ export function* holeSteps(live, H, opts = {}) {
   // is the hazard line.
   const wc = (THEMES[TK].water || T.water || ['#2E6C8C', '#9CC8E8']); world.wtex = null;   // the sky mood (world.setMood) is set at commit
   yield* farWorld(world, H, G, TK, [ix0, ix1, iy0, iy1], COL); yield;
-  const WLOW = !QT.waterDetail;
+  const WLOW = !QT.waterDetail, SEA = H.spec.layers.some(L => L.s === 'water' && isSea(H, L));   // swing-atmosphere: a hole with the sea in bounds gets the sea shader branch
   const waterMat = new THREE.ShaderMaterial({ transparent: true, fog: true, side: THREE.DoubleSide, depthWrite: false,
     uniforms: Object.assign({}, THREE.UniformsLib.fog, { uTime: U.uTime, uWind: U.uWind, uWDir: U.uWDir, uSun: { value: world.sunDir || new THREE.Vector3(.4, .8, .3) }, uSunC: { value: C(T.sun || '#FFF4DC') },
-      uSkyH: { value: desat(T.sky[0]) }, uSkyZ: { value: desat(T.sky[2]) }, uCov: { value: .3 }, uShal: { value: desat(wc[1]).lerp(C('#9AAA78'), .55) }, uDeep: { value: desat(wc[0]).lerp(C('#336C6C'), .5).multiplyScalar(.95) }, uBank: { value: desat((THEMES[TK].leaf || ['#4E6A3A'])[0]).lerp(C('#2C4630'), .6).multiplyScalar(.75) } }),
-    vertexShader: `attribute float aD; attribute vec2 aF; varying float vD; varying vec2 vF; varying vec3 vWP;
+      uSkyH: { value: desat(T.sky[0]) }, uSkyZ: { value: desat(T.sky[2]) }, uCov: { value: .3 }, uShal: { value: desat(wc[1]).lerp(C('#9AAA78'), .55) }, uDeep: { value: desat(wc[0]).lerp(C('#336C6C'), .5).multiplyScalar(.95) }, uBank: { value: desat((THEMES[TK].leaf || ['#4E6A3A'])[0]).lerp(C('#2C4630'), .6).multiplyScalar(.75) },
+      uSeaD: { value: desat(new THREE.Color(.1, .27, .33)) }, uSeaS: { value: desat(new THREE.Color(.2, .47, .47)) }, uSand: { value: desat(new THREE.Color(.62, .58, .45)) }, ...GU }),   // raw values: this shader writes its colour as it is
+    vertexShader: `attribute float aD; attribute vec2 aF; attribute float aS; attribute float aM; attribute vec2 aG; varying float vD; varying vec2 vF; varying vec3 vWP; varying float vS; varying float vM; varying vec2 vG;
 #include <fog_pars_vertex>
-void main(){ vD = aD; vF = aF; vec4 wp = modelMatrix * vec4(position, 1.); vWP = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+void main(){ vD = aD; vF = aF; vS = aS; vM = aM; vG = aG; vec4 wp = modelMatrix * vec4(position, 1.); vWP = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
-    fragmentShader: `uniform float uTime, uWind; uniform vec2 uWDir; uniform vec3 uSun, uSunC, uSkyH, uSkyZ, uShal, uDeep, uBank; uniform float uCov; varying float vD; varying vec2 vF; varying vec3 vWP;
+    fragmentShader: `uniform float uTime, uWind; uniform vec2 uWDir; uniform vec3 uSun, uSunC, uSkyH, uSkyZ, uShal, uDeep, uBank, uSeaD, uSeaS, uSand; uniform float uCov; varying float vD; varying vec2 vF; varying vec3 vWP; varying float vS; varying float vM; varying vec2 vG;
 #include <fog_pars_fragment>
+${GRADE_GLSL}
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
 // v3p: wind-driven, non-tiling ripples. Coordinates are rotated into the wind and stretched across it, each octave is
@@ -368,7 +384,32 @@ void main(){ vec2 p = vec2(vWP.x, -vWP.z); float fw = length(fwidth(p)), e = .07
   float az = atan(r.z, r.x), tl = .1 + .09 * vn(vec2(az * 9., 1.)) + .05 * vn(vec2(az * 31., 7.)), refl = smoothstep(tl + .05, tl - .03, r.y);
   sky = mix(sky, uBank * (.8 + .4 * vn(vec2(az * 40., r.y * 30.))), refl * .85);
   float F = .02 + .98 * pow(1. - ndv, 5.);
+  sky += uSunC * pow(max(dot(r, uSun), 0.), 8.) * .22;   // swing-atmosphere: the sky's glow round the sun, mirrored
   vec3 col = mix(base, sky, clamp(F * .85 + .14 + .08 * g, 0., 1.));
+  float seaA = 1.;
+  ${SEA ? `if (vS > .5) {   // swing-atmosphere: the sea (Saltmarsh). Long swells roll in to the shore (crests closer as the water shoals), break in a white line
+    // and run up as foam; whitecaps out on the swell tops in a wind; deep blue-green water with the sky in it, sand under the shallows
+    vec2 gd = normalize(vG + vec2(1e-4, 0.)); float m = vM, along = dot(p, vec2(-gd.y, gd.x));
+    float ph = m * .32 + 2.4 * sqrt(m + 1.) - uTime * 1.15 + vn(vec2(along * .025, m * .015)) * 3.4, sw = .5 + .5 * sin(ph), crest = pow(sw, 5.);
+    float dh = cos(ph) * (.32 + 1.2 / sqrt(m + 1.)) * (.6 + .5 * uWind) * far;
+    vec3 sn = normalize(n + vec3(gd.x, 0., -gd.y) * dh * .32);
+    vec3 sr = reflect(-v, sn); sr.y = abs(sr.y); vec3 ssky = mix(mix(uSkyH, uSkyZ, .45), uSkyZ, smoothstep(0., .3, sr.y)); vec2 scr = sr.xz / (sr.y + .1) * .9 + uTime * vec2(.006, .003);
+    ssky = mix(ssky, vec3(.85), smoothstep(1. - uCov, 1.2 - uCov, vn(scr) * .6 + vn(scr * 2.1) * .4) * .18) + uSunC * pow(max(dot(sr, uSun), 0.), 8.) * .22;
+    float sF = .02 + .98 * pow(1. - max(dot(sn, v), 0.), 5.), shal = 1. - smoothstep(1.5, 9., m);
+    vec3 sc = mix(uSeaD, uSeaS, shal * .8 + crest * .3 * (1. - shal)) * (.86 + .26 * sw);   // the swell lines: light crests, dark troughs sc = mix(sc, uSand * .82, (1. - smoothstep(.2, 2.2, m)) * .55);
+    sc = mix(sc, ssky * .85, clamp(sF * .5 + .06, 0., .6));
+    vec3 shs = normalize(uSun + v); float snh = max(dot(sn, shs), 0.); sc += uSunC * (pow(snh, 400.) * 2.2 + pow(snh, 40.) * .1) * (.4 + .6 * g);
+    float brk = crest * smoothstep(11., 3.5, m) * smoothstep(.3, 1.2, m) * (.55 + .45 * vn(p * .45 + vec2(uTime * .25, 0.)));
+    float ww = smoothstep(4.2, .8, m) * (.35 + .65 * pow(.5 + .5 * sin(ph + 1.3), 2.)) * smoothstep(.35, .7, vn(p * 1.1 + gd * uTime * .9));
+    float edge = 1. - smoothstep(0., .5 + .35 * sin(uTime * .85 + along * .045), m);
+    float foam = clamp(brk * 1.3 + ww * .8 + edge * .9, 0., 1.);
+    ${QT.seaDetail ? `float lace = smoothstep(.62, .8, vn(p * 1.3 + gd * uTime * .5 + vn(p * .4) * 2.)) * smoothstep(.55, .75, vn(p * 4.1 - uTime * .3)) * smoothstep(7., 1., m) * (1. - foam);
+    float wcap = smoothstep(.76, .92, vn(p * vec2(.09, .06) + uTime * vec2(.05, .03))) * crest * smoothstep(14., 40., m) * (.25 + uWind * .55);
+    foam = clamp(foam + lace * .55 + wcap * .8, 0., 1.);` : ''}
+    sc = mix(sc, vec3(.93, .96, .95), foam * .9);
+    col = mix(col, sc, vS); seaA = smoothstep(0., .3, m) * .95 + foam * .05; }` : ''}
+  { float sf = (1. - smoothstep(.0, .045 + .02 * sin(uTime * .8 + vn(p * .3) * 6.2832), vD)) * (.35 + .65 * vn(p * 3.1 + uTime * .25)) * far * (1. - vS);   // swing-atmosphere: shore foam on the lakes
+    col = mix(col, vec3(.92, .95, .93), sf * .5); }
   vec3 hs = normalize(uSun + v); float nh = max(dot(n, hs), 0.);
   float sp = pow(nh, 600.) * 2.4 * (.3 + .7 * g) + pow(nh, 60.) * .12;
 ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}   // glints on gusty crests, not a uniform speckle
@@ -377,8 +418,9 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   float lp = .045 + .035 * sin(uTime * 1.1 + vn(p * .7) * 6.2832), lap = (1. - smoothstep(0., .025, abs(vD - lp))) * (.3 + .7 * vn(p * 2. + uTime * .4)) * far;
   col = mix(col, vec3(.9, .93, .9), lap * .28);
   col *= .93 + .14 * smoothstep(.2, .8, h0) * (.5 + g);   // broken light and dark ripple facets
-  gl_FragColor = vec4(col, smoothstep(.0, .06, vD) * (.62 + .33 * smoothstep(.06, .6, vD)) + lap * .15);
+  gl_FragColor = vec4(col, mix(smoothstep(.0, .06, vD) * (.62 + .33 * smoothstep(.06, .6, vD)) + lap * .15, seaA, vS));
 #include <fog_fragment>
+  gl_FragColor.rgb = mmGrade(gl_FragColor.rgb);
 }` });
   const skyToWater = () => { if (world.SU) { const u = waterMat.uniforms; u.uSkyH.value.copy(world.SU.uHor.value).lerp(world.SU.uMid.value, .35); u.uSkyZ.value.copy(world.SU.uZen.value); u.uCov.value = world.SU.uCover.value; } };   // at commit, after the mood
   // water (v3q): one grid mesh over all the hole's water, clipped to H.wE, the exact organic outline the sim uses as the
@@ -404,11 +446,16 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
         for (let j = J[0]; j !== J[1]; j += J[2]) for (let i = I[0]; i !== I[1]; i += I[2]) { const n = used[j * nx + i]; if (n < 0 || !IN[j * nx + i]) continue;
           for (const [di, dj, w] of [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [-1, -1, 1.414], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const m = used[jj * nx + ii]; if (m < 0) continue; const d = D[m] + w * st; if (d < D[n]) { D[n] = d; Z[n] = Z[m]; } } } }
       for (let it = 0; it < 4; it++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i, n = used[q]; if (n < 0 || !IN[q]) continue; let s2 = 0, c = 0; for (const qq of [q - 1, q + 1, q - nx, q + nx]) { const m = used[qq]; if (m >= 0) { s2 += Z[m]; c++; } } Z[n] = Z[n] * .4 + s2 / c * .6; }
-      yield; for (let n = 0; n < V.length; n++) { if ((n & 511) === 511) yield; for (const k of WK) { const L = H.spec.layers[k]; if (L.pts && H.wE(k, px[n], py[n]) < 1.15) { const fl = H.wFlow(k, px[n], py[n]); F[n * 2] = fl[0]; F[n * 2 + 1] = fl[1]; break; } }
+      const SK = WK.filter(k => isSea(H, H.spec.layers[k])), SA = new Float32Array(V.length), GA = new Float32Array(V.length * 2);   // swing-atmosphere: the sea's cells, and the way out to sea (up the distance)
+      yield; for (let n = 0; n < V.length; n++) { if ((n & 511) === 511) yield; let sea = false; for (const k of SK) if (H.wE(k, px[n], py[n]) < 1.15) { sea = true; SA[n] = 1; break; }
+        if (!sea) for (const k of WK) { const L = H.spec.layers[k]; if (L.pts && H.wE(k, px[n], py[n]) < 1.15) { const fl = H.wFlow(k, px[n], py[n]); F[n * 2] = fl[0]; F[n * 2 + 1] = fl[1]; break; } }
+        if (sea) { const q = V[n], i = q % nx, j = (q / nx) | 0, d = (ii, jj) => { if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) return D[n]; const m = used[jj * nx + ii]; return m < 0 ? 0 : D[m]; };
+          GA[n * 2] = d(i + 1, j) - d(i - 1, j); GA[n * 2 + 1] = d(i, j + 1) - d(i, j - 1); }
         if (D[n] > 3.5 && (n % 3 === 0)) H.wMesh.deep.push([px[n], py[n], Z[n], D[n]]); }
-      const v = [], dA = [], fA = [], idx = []; for (let n = 0; n < V.length; n++) { v.push(px[n], Z[n], -py[n]); dA.push(Math.min(1, Math.pow(Math.min(D[n], 7) / 7, .7) * 1.1)); fA.push(F[n * 2], F[n * 2 + 1]); }
+      const v = [], dA = [], fA = [], idx = [], mA = []; for (let n = 0; n < V.length; n++) { v.push(px[n], Z[n], -py[n]); dA.push(Math.min(1, Math.pow(Math.min(D[n], 7) / 7, .7) * 1.1)); fA.push(F[n * 2], F[n * 2 + 1]); mA.push(Math.min(D[n], 80)); }
       for (const c of cells) { const a = used[c[0]], b = used[c[1]], cc = used[c[2]], d = used[c[3]]; idx.push(a, cc, b, a, d, cc); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dA, 1)); g.setAttribute('aF', new THREE.Float32BufferAttribute(fA, 2)); g.setIndex(idx);
+      g.setAttribute('aS', new THREE.BufferAttribute(SA, 1)); g.setAttribute('aM', new THREE.Float32BufferAttribute(mA, 1)); g.setAttribute('aG', new THREE.BufferAttribute(GA, 2));
       const m = new THREE.Mesh(g, waterMat); m.position.y = 0; m.renderOrder = 1; G.add(m); } }
   yield;
   // trees (v3j): three species by the hole's theme (pine, broadleaf, birch), three variants each, built in decor.js treeKit
@@ -418,15 +465,16 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   const kind = trees.map(t => t[4] || 0);   // species come from holes.js with the collider shape
   const KIT = world.treeKit || (world.treeKit = treeKit(3)), SUN = world.sunDir || new THREE.Vector3(.4, .8, .3);
   const treeMat = amt => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UF, { uSun: { value: SUN } });
-    s.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWDir; uniform vec3 uCamP, uFoc; attribute float aLeaf; varying float vLeaf; varying float vFade;\n' + s.vertexShader
+    s.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWDir; uniform float uGust; uniform vec3 uCamP, uFoc; attribute float aLeaf; varying float vLeaf; varying float vFade;\n' + GUST_GLSL + s.vertexShader
       .replace('#include <color_vertex>', `#include <color_vertex>
   vLeaf = aLeaf;
   #ifdef USE_INSTANCING_COLOR
   vColor.xyz = mix(color.xyz, color.xyz * instanceColor.xyz, aLeaf);
   #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
   float ph = instanceMatrix[3].x * .21 + instanceMatrix[3].z * .17, hy = max(0., position.y - .2);
-  float k = hy * hy * ${amt.toFixed(3)} * (.35 + uWind) * (sin(uTime * (1.1 + uWind) + ph) * .6 + .5);
-  float fl = aLeaf * .012 * (.4 + uWind) * sin(uTime * 3.1 + position.x * 9. + position.z * 7. + ph);   // leaf flutter
+  float gs = mmGust(vec2(instanceMatrix[3].x, -instanceMatrix[3].z), uTime, vec2(uWDir.x, -uWDir.y), uWind) * uGust;   // swing-atmosphere: a gust crossing the hole
+  float k = hy * hy * ${amt.toFixed(3)} * (.35 + uWind + gs * 1.5) * (sin(uTime * (1.1 + uWind) + ph) * .6 + .5 + gs * .5);
+  float fl = aLeaf * .012 * (.4 + uWind + gs * 2.) * sin(uTime * (3.1 + gs * 3.) + position.x * 9. + position.z * 7. + ph);   // leaf flutter
   transformed.x += uWDir.x * k / max(.5, length(instanceMatrix[0].xyz)) + fl; transformed.z += uWDir.y * k / max(.5, length(instanceMatrix[2].xyz)) + fl;
   { // v3o: canopies between the camera and Scout (or right at the lens) dither away so the view never sits inside a tree
     vec3 ic = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, cc = ic + vec3(0., length(instanceMatrix[1].xyz) * .6, 0.); float rr = length(instanceMatrix[0].xyz) * .9 + .4;
@@ -480,6 +528,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
     st.forEach((p, i) => { M.compose(V.set(p[0], H.h(p[0], p[1]) + .45, -p[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(i, M); }); m.name = 'ob-stakes'; G.add(m); }
   yield; const _p1 = performance.now();
   yield* dressSteps(world, H, G, desat); yield;
+  world.sAt = GR.sAt; world.look = COURSE_LOOK[courseOf(H)] || null; yield* atmosSteps(world, H, G, GR); yield;   // swing-atmosphere (atmos.js)
   if (typeof window !== 'undefined') window.__prof.holes.push({ id: H.id, terrainTrees: Math.round(_p1 - _p0), decor: Math.round(performance.now() - _p1) });
   yield; // pin and flag (the flag points down the wind and flutters faster in more wind)
   // v3m flag: a toy pin. Striped pole at the collider's size (r .0127 m, 2.13 m) with a ball cap; a cloth flag in the brand
@@ -527,8 +576,10 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   world.birdPoke = (x, y, r = 20, why = 'ball') => { if (world.flock) world.flock.poke(x, y, r, why); };
   return { H, G, world, commit() {
     if (live.holeG) { S.remove(live.holeG); live.holeG.traverse(o => { o.geometry && o.geometry.dispose(); }); }
-    if (live.flock && live.flock !== world.flock) live.flock.dispose(); if (live.splatTex && live.splatTex !== world.splatTex) for (const t of live.splatTex) t.dispose();
-    HW.commit(); S.add(G); U.uRK.value = TG.rk != null ? TG.rk : 1; if (live.setMood) live.setMood(TK); skyToWater(); return live; } };
+    if (live.flock && live.flock !== world.flock) live.flock.dispose(); if (live.atmos && live.atmos !== world.atmos && live.atmos.dispose) live.atmos.dispose(); if (live.splatTex && live.splatTex !== world.splatTex) for (const t of live.splatTex) t.dispose();
+    HW.commit(); S.add(G); U.uRK.value = TG.rk != null ? TG.rk : 1; if (live.setMood) live.setMood(TK); skyToWater();
+    if (typeof window !== 'undefined' && window.GolfAudio && window.GolfAudio.place) window.GolfAudio.place(live.atmos ? live.atmos.sound : null);   // the sea and the falls, placed for the sound
+    return live; } };
 }
 // make a hole's scene in slices of time (6 ms each, then the frame goes on), while the hole-out card shows; then compile its new shaders
 // (parallel, polled). takeHole(world, H) swaps it in: at once if it is ready, else after the rest of the slices (cb), never in one long task.
@@ -585,12 +636,20 @@ export function flatParts(list, matOpts, order) { const pos = [], col = [], c = 
 // was 47 for all three); sun/hs/hg: light, sky-fill and ground-bounce tints with their weights; si/hi/ex: sun, fill and exposure factors;
 // haze/hor: the fog and horizon tint (weight); fogN/fogF: fog distance factors; shadow: the shadow map size (a bigger texel is a softer
 // edge with the soft PCF filter) and its strength; vig: the vignette edge; zen: the sky's top colour (weight zk); cover: cloud cover. Longwater: a low, warm autumn afternoon with long soft shadows
-// in a golden haze. Saltmarsh: a high, cool, silver sea light, crisp but pale shadows and a sea mist far off. Heron Pines: a soft warm
+// in a golden haze. Saltmarsh: a low, cool, silver sea light (swing-atmosphere: 30 degrees), long pale shadows and a sea mist far off. Heron Pines: a soft warm
 // late morning, the softest shadows, a warm haze in the pines. Visual only: the sim never reads it.
 export const COURSE_LOOK = {
-  scout: { el: 33, sun: '#FFC888', sk: .5, si: 1.02, hs: '#DED6C4', hk: .3, hg: '#6E5230', gk: .4, hi: .96, ex: .99, haze: '#ECD5B0', hk2: .6, hor: '#F4D6AA', hork: .5, zen: '#5A86BE', zk: .2, fogN: .75, fogF: .85, shadow: 1536, shI: .92, vig: 'rgba(60,32,8,.28)' },
-  saltmarsh: { el: 56, sun: '#E4EEFF', sk: .25, si: 1.04, hs: '#B4CCE4', hk: .25, hg: '#6E7458', gk: .1, hi: 1.04, ex: 1.03, haze: '#D0DCE4', hk2: .55, hor: '#DAE6EE', hork: .5, zen: '#8EAACA', zk: .45, cover: .62, fogN: .8, fogF: .8, shadow: 2048, shI: .68, vig: 'rgba(18,40,62,.26)' },
-  heron: { el: 41, sun: '#FFD49C', sk: .22, si: .97, hs: '#E6D6B8', hk: .2, hg: '#5E4636', gk: .15, hi: 1.02, ex: .99, haze: '#E6D3B4', hk2: .55, hor: '#EEDCC0', hork: .4, zen: '#2E62B4', zk: .35, cover: .22, fogN: .7, fogF: 1, shadow: 1024, shI: .8, vig: 'rgba(52,32,12,.28)' } };
+  scout: { el: 33, sun: '#FFC888', sk: .5, si: 1.02, hs: '#DED6C4', hk: .3, hg: '#6E5230', gk: .4, hi: .96, ex: .99, haze: '#ECD5B0', hk2: .6, hor: '#F4D6AA', hork: .5, zen: '#5A86BE', zk: .2, fogN: .75, fogF: .85, shadow: 1536, shI: .92, vig: 'rgba(60,32,8,.28)',
+    g: [.08, .03, .04, 0, .02, .008, -.006], mist: .45, mistW: 1 },
+  saltmarsh: { el: 30, sun: '#E4EEFF', sk: .32, si: 1.04, hs: '#B4CCE4', hk: .25, hg: '#6E7458', gk: .1, hi: 1.04, ex: 1.03, haze: '#D0DCE4', hk2: .55, hor: '#DAE6EE', hork: .5, zen: '#8EAACA', zk: .45, cover: .62, fogN: .8, fogF: .8, shadow: 2048, shI: .68, vig: 'rgba(18,40,62,.26)',
+    g: [-.1, .05, -.025, 0, -.004, .006, .022] },   // swing-atmosphere: the sun lower (56 to 30 degrees), long silver light off the sea
+  heron: { el: 41, sun: '#FFD49C', sk: .22, si: .97, hs: '#E6D6B8', hk: .2, hg: '#5E4636', gk: .15, hi: 1.02, ex: .99, haze: '#E6D3B4', hk2: .55, hor: '#EEDCC0', hork: .4, zen: '#2E62B4', zk: .35, cover: .22, fogN: .7, fogF: 1, shadow: 1024, shI: .8, vig: 'rgba(52,32,12,.28)',
+    g: [.04, -.02, .03, 0, .018, .006, .02], mist: .6 },
+  // swing-atmosphere: Arvenwald, cold clear mountain light: a high white sun, crisp dark shadows, a deep blue sky, a long clear view
+  alpine: { el: 52, sun: '#F2F6FF', sk: .3, si: 1.05, hs: '#C4D8F0', hk: .3, hg: '#5E6A58', gk: .15, hi: 1, ex: 1.02, haze: '#DCE8F2', hk2: .45, hor: '#E2EEF8', hork: .45, zen: '#2458C0', zk: .3, cover: .3, fogN: 1.1, fogF: 1.15, shadow: 2048, shI: .95, vig: 'rgba(16,36,70,.24)',
+    g: [.07, .06, -.03, 0, 0, .006, .028] } };
+// g (swing-atmosphere): the colour grade [saturation, contrast, warmth, -, shadow tint r, g, b], all 0 = none; mist: ground mist in the hollows
+// (atmos.js; the larger of this and the time of day's), mistW: only over the water
 const courseOf = H => (H && H.spec && H.spec.course) || 'scout';
 const FARP = { saltmarsh: { amp: 16, freq: 1.6, cols: ['#B3AB7C', '#9E9868', '#8A8A5C', '#6F7A52'], trees: 'gorse', tn: 380, ridge: 0 },
   heath: { amp: 70, freq: 1, cols: ['#5E6A48', '#455A44', '#3C4E42', '#566656'], trees: 'pine', tn: 900, ridge: 1 },
@@ -674,6 +733,7 @@ export function tick(world, cam, dt, t, wind) {
       M.makeTranslation(p[0], z + .7 + hop, -p[1]); C.body.setMatrixAt(n, M); M.makeTranslation(p[0], z + 1.42 + hop, -p[1]); C.head.setMatrixAt(n, M); n++; }
     C.body.count = C.head.count = n; C.body.instanceMatrix.needsUpdate = C.head.instanceMatrix.needsUpdate = true; }
   if (world.flock) world.flock.step(dt, t, cam);
+  if (world.atmos) world.atmos.step(dt, t, cam, wind);
   if (world.motes) world.motes.material.uniforms.uC.value.copy(cam.position);
   if (world.rain) { world.rain.position.set(cam.position.x, cam.position.y - 30 - ((t * 25) % 30), cam.position.z); }
   decorTick(world, t); if (world.fx) { world.fx.step(dt, cam); if (typeof innerWidth !== 'undefined') world.fx.resize(innerWidth, innerHeight); }
@@ -731,11 +791,11 @@ function terrainMat(world, GR) { const m = new THREE.MeshLambertMaterial({ verte
   m.userData.splat = tex;
   const PA = SPLAT.map(k => COL[k][0].clone()), PB = SPLAT.map(k => COL[k][1].clone()), LOWQ = !!(world.Q && world.Q.ground === 'low');
   const SU = { uGT: { value: GT }, uS0: { value: tex[0] }, uS1: { value: tex[1] }, uS2: { value: tex[2] }, uSG: { value: new THREE.Vector4(SP.x0, SP.y0, SP.nx, SP.ny) }, uPA: { value: PA }, uPB: { value: PB } };
-  m.customProgramCacheKey = () => 'swing-terrain-v2' + (LOWQ ? '-low' : '');
+  m.customProgramCacheKey = () => 'swing-terrain-v3' + (LOWQ ? '-low' : '');
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, SU); s.vertexShader = 'attribute vec4 aR; attribute float aW; varying vec4 vR; varying float vW; varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vW = aW; vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = `uniform sampler2D uGT, uS0, uS1, uS2; uniform vec4 uSG; uniform vec3 uPA[11], uPB[11]; uniform float uRK; uniform float uCloud; uniform float uTime; uniform float uWind; uniform vec2 uWDir; varying vec4 vR; varying float vW; varying vec3 vWP;
-const vec4 WK[11] = vec4[11](${WKS});
+    s.fragmentShader = `uniform sampler2D uGT, uS0, uS1, uS2; uniform vec4 uSG; uniform vec3 uPA[11], uPB[11]; uniform float uRK; uniform float uCloud; uniform float uTime; uniform float uWind; uniform float uGust; uniform vec2 uWDir; varying vec4 vR; varying float vW; varying vec3 vWP;
+${GUST_GLSL}const vec4 WK[11] = vec4[11](${WKS});
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
 float fbm(vec2 p){ return vn(p) * .5 + vn(p * 2.03 + 7.1) * .3 + vn(p * 4.1 + 3.3) * .2; }
@@ -774,6 +834,7 @@ ${LOWQ ? '' : `  c *= 1. + mo * (nr * (vn(p * 7.) - .5) * .12 + md * (vn(p * 1.4
   c *= .9 + .2 * fbm(p * .013 + 31.);  c = mix(c, c * vec3(1.06, 1.03, .86), smoothstep(.62, .9, fbm(p * .02 + 5.)) * .35 * (1. - gr));   // macro patches: drier and lusher areas
   vec2 wd = normalize(uWDir + vec2(.001)); float gust = sin(dot(p, wd) * .22 - uTime * (1.4 + uWind) + fbm(p * .05) * 5.) * .5 + .5;
   c *= 1. + ro * md * (gust * gust - .35) * (.07 + .07 * uWind);                                        // wind rolling through the rough
+  { float gb = mmGust(p, uTime, vec2(uWDir.x, -uWDir.y), uWind) * uGust; c = mix(c, c * vec3(1.13, 1.12, 1.) + .012, gb * (ro * .55 + mo * .12) * md); }   // swing-atmosphere: a gust you can see, the grass bent pale
   float tR = texture2D(uGT, p * .17).r * .6 + texture2D(uGT, p * .083 + .37).r * .4, tF = texture2D(uGT, p * .9).r, tl = 1. - smoothstep(.15, 1.4, fw);
   c *= 1. + ro * (tR - .5) * (.38 * tl + .18) * (.45 + .55 * uRK) + (mo + gr * .4) * (tF - .5) * .22 * tl;                                   // tiled turf texture: soft tufts in the rough, fine grain in the mown grass
   float stp = smoothstep(-.25, .25, sin((p.x * .5 + p.y * .87) * .52)); c *= 1. + mo * (1. - gr) * md * (stp - .5) * .07;      // a second, faint mowing pass across the fairway

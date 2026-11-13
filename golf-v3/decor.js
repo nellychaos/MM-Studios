@@ -205,7 +205,7 @@ export function* dressSteps(world, H, G, desat) {
         if (MK === 'boathouse' && D.waterPts) for (const p of D.waterPts) { let cx = 0, cy = 0; for (const q of D.waterPts) { cx += q[0]; cy += q[1]; } cx /= D.waterPts.length; cy /= D.waterPts.length; const l = Math.hypot(p[0] - cx, p[1] - cy) || 1, x = p[0] + (p[0] - cx) / l * 7, y = p[1] + (p[1] - cy) / l * 7, c = clr(x, y); if (c > bs) { bs = c; best = [x, y]; } }
         if (!best || bs < 0) for (let d = 2; d < 120; d += 2) for (const sg of [1, -1]) { const ang = Math.atan2(H.cup[0] - H.tee[0], H.cup[1] - H.tee[1]) + sg * Math.PI / 2, x = lx + Math.sin(ang) * d, y = ly + Math.cos(ang) * d, c = clr(x, y); if (c > bs) { bs = c; best = [x, y]; } if (c >= 0) { d = 1e9; break; } }
         if (best) { lx = best[0]; ly = best[1]; } if (typeof window !== 'undefined') (window.__markMoves = window.__markMoves || []).push([H.id, MK, Math.round(bs)]); } }
-    m.position.set(lx, zx(lx, ly) - .3, -ly); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; if (MK === 'clubhouse') m.rotation.y = Math.PI; G.add(m); D.mark = [lx, ly]; if (T.mark === 'windmill') D.anim.push(t => {}); }
+    m.position.set(lx, zx(lx, ly) - .3, -ly); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; if (MK === 'clubhouse') m.rotation.y = Math.PI; G.add(m); D.mark = [lx, ly]; D.markKind = MK; if (T.mark === 'windmill') D.anim.push(t => {}); }
   // v6 Arvenwald: the cowbell marker post on a blind crest (spec.post: a red and white pole with a bell on top, the line to take), cows
   // with bells grazing the high pasture just outside the bounds, and white water where a creek falls steeply (all visual only, one mesh)
   yield;
@@ -231,14 +231,15 @@ export function* dressSteps(world, H, G, desat) {
         parts.push(part(g, tint(i % 2 ? '#4E6270' : '#5C6F7C'), mt(x, pb + h / 2, -y, 1, 1, 1, rnd() * 3)));
         const sn = new THREE.ConeGeometry(r * (AL ? .5 : .36), h * (AL ? .5 : .36), 9, 1); parts.push(part(sn, tint('#FFFFFF'), mt(x, pb + h * (AL ? .75 : .82) + 1, -y, 1, 1, 1, rnd() * 3))); } }
     if (T.back === 'sea') { const g = new THREE.CircleGeometry(2400, 48, -1.2, 2.4); g.rotateX(-Math.PI / 2); g.dispose();   // v3o: a sea that reaches the horizon, deep inshore to pale at the skyline, never fogged
-      const sa = world.cliff ? world.cliff.ang : Math.atan2(H.cup[0] - cx, H.cup[1] - cy), r = new THREE.RingGeometry(1, 5500, 64, 12, Math.PI / 2 - sa - 1.3, 2.6), q = r.attributes.position, cl = new Float32Array(q.count * 3), A = C('#3A7298'), B = C('#B4CEDA'), t = new THREE.Color();
+      const sa = world.cliff ? world.cliff.ang : Math.atan2(H.cup[0] - cx, H.cup[1] - cy), r = new THREE.RingGeometry(1, 5500, 64, 12, Math.PI / 2 - sa - 1.3, 2.6), q = r.attributes.position, cl = new Float32Array(q.count * 3), SM = themeKey(H) === 'saltmarsh', A = C(SM ? '#24566A' : '#3A7298'), B = C(SM ? '#AFC6D2' : '#B4CEDA'), t = new THREE.Color();   // swing-atmosphere: Saltmarsh's sea matches its sea in bounds (world.js uSeaD)
       for (let k = 0; k < q.count; k++) { t.copy(A).lerp(B, Math.pow(Math.hypot(q.getX(k), q.getY(k)) / 5500, .6)); cl[k * 3] = t.r; cl[k * 3 + 1] = t.g; cl[k * 3 + 2] = t.b; } r.setAttribute('color', new THREE.BufferAttribute(cl, 3));
       r.rotateX(-Math.PI / 2); r.translate(cx, -6, -cy); const sm = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), CL = world.cliff;
       // v3p: shore waves. Soft swell lines roll in toward the beach and break into broken foam, over shallow turquoise water
-      if (CL) sm.onBeforeCompile = sh => { Object.assign(sh.uniforms, world.U, { uSD: { value: new THREE.Vector3(Math.sin(CL.ang), Math.cos(CL.ang), CL.cx * Math.sin(CL.ang) + CL.cy * Math.cos(CL.ang) + CL.D0 + 22) } });
+      if (CL) sm.onBeforeCompile = sh => { Object.assign(sh.uniforms, world.U, { uSD: { value: new THREE.Vector3(Math.sin(CL.ang), Math.cos(CL.ang), CL.cx * Math.sin(CL.ang) + CL.cy * Math.cos(CL.ang) + CL.D0 + 22) }, uSunD: { value: world.sunDir || new THREE.Vector3(.4, .8, .3) }, uSkyP: { value: C(world.preset.sky[0]).lerp(C('#FFFFFF'), .25) } });
         sh.vertexShader = 'varying vec3 vSW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSW = (modelMatrix * vec4(transformed, 1.)).xyz;');
-        sh.fragmentShader = 'uniform float uTime; uniform vec3 uSD; varying vec3 vSW;\nfloat h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+        sh.fragmentShader = 'uniform float uTime; uniform vec3 uSD, uSunD, uSkyP; varying vec3 vSW;\nfloat h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
           `vec2 sp = vec2(vSW.x, -vSW.z); float d = dot(sp, uSD.xy) - uSD.z; float near = exp(-max(d, 0.) / 60.);
+  if (d < -10.) discard;   // swing-atmosphere: none inland of the beach (it showed as foam over the low coves in bounds, sm3v2 and sm6v2)
   outgoingLight = mix(outgoingLight, vec3(.36, .62, .62), near * .55);
   float wn = n2(sp * .05) * 2.5 + n2(sp * .21) * .8, ph = d * .09 + uTime * .55 + wn, crest = smoothstep(.82, .98, sin(ph)) * smoothstep(-6., 4., d) * exp(-max(d, 0.) / 28.);
   float brk = smoothstep(.35, .7, n2(sp * .6 + vec2(uTime * .3, 0.))) * .6 + .4;
@@ -248,6 +249,9 @@ export function* dressSteps(world, H, G, desat) {
   outgoingLight *= 1. + far * .06 * sw2;   // long swells rolling in
   float wc = smoothstep(.78, .95, n2(sp * vec2(.09, .05) + vec2(uTime * .12, uTime * .05))) * smoothstep(.2, 1., sw2) * far;
   outgoingLight = mix(outgoingLight, vec3(.92, .95, .96), wc * .55);   // scattered whitecaps on the swell tops
+  { vec3 vv = normalize(cameraPosition - vSW); vec3 nn = normalize(vec3((n2(sp * .08 + uTime * .2) - .5) * .12 + sw2 * .03 * far, 1., (n2(sp * .08 - uTime * .17 + 3.) - .5) * .12));   // swing-atmosphere: open sea
+    float fr = pow(1. - max(dot(nn, vv), 0.), 5.); outgoingLight = mix(outgoingLight, uSkyP, fr * .22);   // the sky in it, toward the horizon
+    float gl = pow(max(dot(reflect(-vv, nn), uSunD), 0.), 180.); outgoingLight += vec3(1., .97, .9) * gl * (.6 + .8 * n2(sp * .7 + uTime * .9)); }   // the sun's glitter path
 #include <opaque_fragment>`); };
       G.add(new THREE.Mesh(r, sm)); }
     if (T.back === 'mesas') { const sky = C(world.preset.sky[0]), tint = c => C(c).lerp(sky, .22).getStyle();
