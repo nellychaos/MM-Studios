@@ -31,9 +31,9 @@ const atlasRow = set => Math.max(0, ROWS.indexOf(set));
 
 // ---- image light: a small HDR panorama made in code (no file). 'studio' is a grey room with three soft boxes for the previews;
 // 'outdoor' is sky over grass for play, so chrome reads as chrome on every course and at every time of day ----
-const ENVS = {};
+const ENVS = {}, ENV_SCALE = 2.5;   // stored at 1 / 2.5 and given back by envMapIntensity, so the soft boxes stay brighter than white
 function envTex(kind) { if (ENVS[kind]) return ENVS[kind];
-  const W = 256, H = 128, d = new Float32Array(W * H * 4), st = kind === 'studio';
+  const W = 256, H = 128, d = new Uint8Array(W * H * 4), st = kind === 'studio', SC = ENV_SCALE, enc = v => { v = Math.min(1, Math.max(0, v / SC)); return Math.round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - .055)); };
   for (let j = 0; j < H; j++) { const v = 1 - (j + .5) / H, el = (v - .5) * Math.PI;   // el: elevation, +90 deg at the top row
     for (let i = 0; i < W; i++) { const az = (i + .5) / W * Math.PI * 2; let r, g, b;
       if (st) { const k = .16 + .1 * Math.max(0, Math.sin(el)); r = g = b = k; if (el < 0) { r = g = b = .07 + .05 * (1 + Math.sin(el)); }
@@ -42,8 +42,8 @@ function envTex(kind) { if (ENVS[kind]) return ENVS[kind];
       else { if (el >= 0) { const t = Math.pow(1 - el / (Math.PI / 2), 3); r = lerp(.42, 1.25, t); g = lerp(.62, 1.3, t); b = lerp(1.05, 1.35, t);
           const sun = Math.max(0, Math.cos(az - 2.2) * Math.cos(el - .7)); const s = Math.pow(sun, 64) * 30 + Math.pow(sun, 6) * .6; r += s; g += s * .95; b += s * .85; }
         else { const t = Math.min(1, -el / .5); r = lerp(.5, .2, t); g = lerp(.55, .26, t); b = lerp(.42, .12, t); } }
-      const o = (j * W + i) * 4; d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 1; } }
-  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace;
+      const o = (j * W + i) * 4; d[o] = enc(r); d[o + 1] = enc(g); d[o + 2] = enc(b); d[o + 3] = 255; } }
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.UnsignedByteType); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;   // 8-bit sRGB, light / ENV_SCALE: every phone can filter it (iOS cannot filter float textures)
   t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return ENVS[kind] = t; }
 
 // ---- the one material (two: play and studio, the same shader) ----
@@ -66,7 +66,7 @@ void clubDetail(inout vec3 c, inout float r) { float t = floor(vDet.z + .5); vec
 const MATS = {};
 export function clubMaterial(kind = 'play') { if (MATS[kind]) return MATS[kind];
   const studio = kind === 'studio', m = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 1, roughness: 1, clearcoat: 1, clearcoatRoughness: .06,
-    envMap: envTex(studio ? 'studio' : 'outdoor'), envMapIntensity: studio ? 1 : .8 });
+    envMap: envTex(studio ? 'studio' : 'outdoor'), envMapIntensity: (studio ? 1 : .8) * ENV_SCALE });
   m.onBeforeCompile = sh => { sh.uniforms.tBrand = { value: atlas() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mr; attribute vec3 det; varying vec3 vMR; varying vec3 vDet;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMR = mr; vDet = det;');
@@ -263,7 +263,7 @@ function putterHead(acc, sp, set) { const F = sp.fin, { w, d, h } = sp, body = C
   const fp = []; for (const [z, y] of [[w * .06, h * .1], [w * .94, h * .1], [w * .94, h * .92], [w * .06, h * .92]]) fp.push(V3(.0002, y, z)); acc.part(fp, fp.map(() => V3(1, 0, 0)), [0, 2, 1, 0, 3, 2], face, [Math.min(1, F.metal), .3, 0], k => [(fp[k].z - w * .5) * 1000, fp[k].y * 1000, K.milled]);
   slab(acc, rrect(-d * .62, w * .5, d * .3, .0007, .0006, 3).map(([x, z]) => ({ x, z })), h * .42 - .0008, h * .42 + .0004, .0002, acc2, [.05, .3, 1], [0, 0, 0], .0001);   // sight line on the flange
   slab(acc, rrect(-.0034, w * .5, .0009, .0009, .0008, 3).map(([x, z]) => ({ x, z })), h - .0008, h + .0004, .0002, acc2, [.05, .3, 1], [0, 0, 0], .0001);         // sight dot on the top line
-  decal(acc, V3(-d * .92, h * .42 + .0002, w * .28), V3(0, 0, w * .44), V3(d * .5, 0, 0), V3(0, 1, 0), body, fin, brandK, set); }   // reads from behind the head
+  decal(acc, V3(-d * .86, h * .42 + .0002, w * .57), V3(0, 0, w * .34), V3(d * .4, 0, 0), V3(0, 1, 0), body, fin, brandK, set); }   // on the toe half, clear of the sight line; reads from behind the head
 
 // ---- the hosel, ferrule, shaft and grip from the heel up the shaft line dir (head frame) to the butt at len ----
 function shaftParts(acc, sp, set, dir, len, opt = {}) { const L = sp.look, F = sp.fin, fam = sp.fam, put = fam === 'putter', wood = fam === 'wood' || fam === 'hybrid';
