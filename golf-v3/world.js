@@ -2,6 +2,7 @@
 // (2 m in play, 10 m beyond), vertex-coloured grass types, swaying instanced trees with two levels of detail, fescue tufts,
 // moving water, a crowd near the green, birds, a mole, and a flag that shows the wind. Presentation only: no game rules here.
 import * as THREE from 'three';
+import { makeWildlife } from './wildlife.js';   // the birds and small animals (swing-wildlife)
 import { TIMES, WEATHERS } from './presets.js';
 import { dress, decorTick, THEMES, themeKey, treeKit, village, mergeParts } from './decor.js';
 const UPV = new THREE.Vector3(0, 1, 0);
@@ -579,84 +580,16 @@ export function tick(world, cam, dt, t, wind) {
     for (const p of C.all) { if (Math.hypot(p[0] - cx, p[1] - cy) > 320) continue; const z = H.h(p[0], p[1]), hop = Math.max(0, Math.sin(t * (6 + p[2] * 3) + p[2] * 9)) * (.04 + C.cheer * .35);
       M.makeTranslation(p[0], z + .7 + hop, -p[1]); C.body.setMatrixAt(n, M); M.makeTranslation(p[0], z + 1.42 + hop, -p[1]); C.head.setMatrixAt(n, M); n++; }
     C.body.count = C.head.count = n; C.body.instanceMatrix.needsUpdate = C.head.instanceMatrix.needsUpdate = true; }
-  if (world.flock) world.flock.step(dt, t);
+  if (world.flock) world.flock.step(dt, t, cam);
   if (world.motes) world.motes.material.uniforms.uC.value.copy(cam.position);
   if (world.rain) { world.rain.position.set(cam.position.x, cam.position.y - 30 - ((t * 25) % 30), cam.position.z); }
   decorTick(world, t); if (world.fx) { world.fx.step(dt, cam); if (typeof innerWidth !== 'undefined') world.fx.resize(innerWidth, innerHeight); }
   if (world.lodTrees && (!world._lt || t - world._lt > .3)) { world._lt = t; world.lodTrees(cam); if (world.nearGrass) world.nearGrass(cam); }
 }
-// ---------- bird flocks ----------
-// Species per course: gulls and waders on the Saltmarsh links, wood-pigeons and finches at Heron Pines, rooks at Longwater, small
-// dark songbirds elsewhere. Each flock is a little boids group (cohesion, alignment, separation round a wandering leader) that wheels
-// overhead, then glides down to settle on a fairway, hops and pecks, and scatters when a ball lands within reach or Scout swings near.
-// All birds share one InstancedMesh (1 draw call); wings flap in the vertex shader. world.onBirdsScatter(x, y, n, species) is called on
-// every scatter so audio can add wing flaps. Uses Math.random freely: nothing here is read back by the game or the sim.
-const SPECIES = { gull: { n: 14, size: .55, col: ['#F2F2EE', '#E4E6E6', '#C9CDD0'], wing: '#9AA2A8', hz: [14, 30], sp: 7, flap: 5 },
-  wader: { n: 18, size: .3, col: ['#B9A88E', '#A8987E', '#D8D2C4'], wing: '#6E604E', hz: [6, 14], sp: 9, flap: 11 },
-  pigeon: { n: 10, size: .42, col: ['#8C8E98', '#9A9AA4', '#7E808A'], wing: '#5E606A', hz: [10, 22], sp: 8, flap: 8 },
-  finch: { n: 16, size: .2, col: ['#8A6A4A', '#B48A50', '#6E5A44'], wing: '#4A3A2A', hz: [5, 12], sp: 7, flap: 14 },
-  rook: { n: 16, size: .45, col: ['#1A1A1E', '#24242A', '#141418'], wing: '#0E0E12', hz: [16, 34], sp: 7, flap: 6 },
-  song: { n: 12, size: .22, col: ['#3A3630', '#4A4438', '#2E2A26'], wing: '#1E1A16', hz: [8, 18], sp: 7, flap: 12 },
-  chough: { n: 12, size: .42, col: ['#141416', '#1C1C20', '#101012'], wing: '#0A0A0C', hz: [22, 48], sp: 9, flap: 5 } };   // v6 alpine: choughs wheel high over the crags
-function makeFlock(world, H, G) {
-  const tk = themeKey(H), list = tk === 'saltmarsh' ? ['gull', 'wader'] : tk === 'heath' ? ['pigeon', 'finch'] : tk === 'alpine' ? ['chough', 'finch'] : H.id === 'longwater' ? ['rook', 'rook'] : ['song'];
-  // bird: a body (stretched octahedron), a tail and two wings; aW = wing side (-1/1, 0 for body) and how far out along the wing
-  const bg = new THREE.BufferGeometry(), P = [], WG = [], CL = [];
-  const tri = (a, b, c, w, k) => { P.push(...a, ...b, ...c); WG.push(w * a[3], w * b[3], w * c[3]); CL.push(k, k, k); };
-  const bd = [[0, 0, .5, 0], [.09, 0, 0, 0], [0, .08, 0, 0], [-.09, 0, 0, 0], [0, -.07, 0, 0], [0, 0, -.45, 0]];
-  for (const [i, j] of [[1, 2], [2, 3], [3, 4], [4, 1]]) { tri(bd[0], bd[i], bd[j], 0, 0); tri(bd[5], bd[j], bd[i], 0, 0); }
-  tri([0, .01, -.4, 0], [.12, 0, -.68, 0], [-.12, 0, -.68, 0], 0, 0);
-  for (const sd of [-1, 1]) { tri([.06 * sd, .02, .14, 0], [.95 * sd, .02, -.1, 1], [.06 * sd, .02, -.2, 0], sd, 1); tri([.06 * sd, .02, .14, 0], [.95 * sd, .02, -.1, 1], [.55 * sd, .02, .05, .55], sd, 1); }
-  bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('aW', new THREE.Float32BufferAttribute(WG, 1)); bg.setAttribute('aK', new THREE.Float32BufferAttribute(CL, 1)); bg.computeVertexNormals();
-  const birds = [], flocks = []; let N = 0; for (const sp of list) N += SPECIES[sp].n;
-  const fl = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2), wc = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); bg.setAttribute('aF', fl); bg.setAttribute('aWC', wc);
-  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); const FU = { uT: { value: 0 } };
-  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, FU);
-    sh.vertexShader = 'attribute float aW; attribute float aK; attribute vec2 aF; attribute vec3 aWC; uniform float uT; varying float vK; varying vec3 vWC;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
- vK = aK; vWC = aWC; float fa = sin(uT * aF.y + aF.x * 6.283); float lift = mix(.18, fa * .9, step(.01, aF.y)) * abs(aW); transformed.y += lift; transformed.x *= 1. - .25 * abs(aW) * abs(fa) * step(.01, aF.y);
- transformed.x *= mix(.22, 1., step(.001, aF.y + .001 * aW * 0.)) * (aF.y < .001 ? 1. : 1.) ; if (aF.y < .001 && abs(aW) > .0) { transformed.x = position.x * .18; transformed.y = position.y + .05; }`);
-    sh.fragmentShader = 'varying float vK; varying vec3 vWC;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vWC, vK);'); };
-  const IM = new THREE.InstancedMesh(bg, mat, N); IM.frustumCulled = false; IM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); IM.name = 'birds'; IM.userData.wetOk = true; G.add(IM); // they fly over water too
-  const X0 = Math.min(H.tee[0], H.cup[0]) - 40, X1 = Math.max(H.tee[0], H.cup[0]) + 40, Y0 = H.tee[1] - 20, Y1 = H.cup[1] + 30;
-  const fair = (H.spec.fair && H.spec.fair[0] && H.spec.fair[0].pts) || [H.tee, H.cup];
-  const spot = () => { for (let k = 0; k < 30; k++) { const p = fair[Math.floor(Math.random() * fair.length)], x = p[0] + (Math.random() - .5) * 24, y = p[1] + (Math.random() - .5) * 24, s = H.surf(x, y);
-      if ((s === 'fairway' || s === 'rough' || s === 'semi' || s === 'fescue') && H.inBounds(x, y) && Math.hypot(x - H.cup[0], y - H.cup[1]) > 18) return [x, y]; } return [fair[0][0], fair[0][1] + 40]; };
-  let bi = 0; const col = new THREE.Color();
-  for (const sp of list) { const S = SPECIES[sp], f = { sp, S, mode: Math.random() < .5 ? 'ground' : 'fly', t: 0, home: spot(), c: [0, 0, 0], wt: 8 + Math.random() * 12, members: [] };
-    f.c = [(X0 + X1) / 2 + (Math.random() - .5) * 60, Y0 + (Y1 - Y0) * Math.random(), S.hz[0] + Math.random() * (S.hz[1] - S.hz[0])];
-    for (let i = 0; i < S.n; i++, bi++) { const a = Math.random() * 6.283, r = Math.random() * 3; const b = { i: bi, p: [0, 0, 0], v: [Math.cos(a) * S.sp, Math.sin(a) * S.sp, 0], ph: Math.random(), s: S.size * (.85 + Math.random() * .3), gr: 0, peck: Math.random() * 3 };
-      if (f.mode === 'ground') { b.p = [f.home[0] + Math.cos(a) * r * 1.6, f.home[1] + Math.sin(a) * r * 1.6, 0]; b.gr = 1; } else b.p = [f.c[0] + Math.cos(a) * r * 3, f.c[1] + Math.sin(a) * r * 3, f.c[2] + Math.random() * 3];
-      col.set(S.col[i % S.col.length]); IM.setColorAt(bi, col); col.set(S.wing); wc.setXYZ(bi, col.r, col.g, col.b); f.members.push(b); birds.push(b); }
-    flocks.push(f); }
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), SC = new THREE.Vector3();
-  const F = { flocks,
-    poke(x, y, r, why) { for (const f of flocks) { if (f.mode === 'scatter') continue; let near = false; for (const b of f.members) if (Math.hypot(b.p[0] - x, b.p[1] - y) < r + (b.gr ? 0 : 4) && (b.gr || b.p[2] - H.h(b.p[0], b.p[1]) < 12)) { near = true; break; }
-        if (!near) continue; f.mode = 'scatter'; f.t = 0; f.from = [x, y];
-        for (const b of f.members) { const dx = b.p[0] - x, dy = b.p[1] - y, l = Math.hypot(dx, dy) || 1, k = f.S.sp * (1.3 + Math.random() * .6); b.v = [dx / l * k + (Math.random() - .5) * 3, dy / l * k + (Math.random() - .5) * 3, 5 + Math.random() * 4]; b.gr = 0; }
-        if (typeof world.onBirdsScatter === 'function') try { world.onBirdsScatter(x, y, f.members.length, f.sp, why); } catch (e) {} } },
-    step(dt, t) { dt = Math.min(dt, .05); FU.uT.value = t;
-      for (const f of flocks) { const S = f.S; f.t += dt;
-        if (f.mode === 'scatter' && f.t > 3.5) { f.mode = 'fly'; f.t = 0; f.wt = 10 + Math.random() * 14; f.c = [(X0 + X1) / 2 + (Math.random() - .5) * 80, Y0 + (Y1 - Y0) * Math.random(), S.hz[0] + Math.random() * (S.hz[1] - S.hz[0])]; }
-        if (f.mode === 'fly') { f.c[0] += Math.cos(t * .11 + S.n) * dt * 3; f.c[1] += Math.sin(t * .09 + S.n) * dt * 3; if (f.t > f.wt) { f.mode = 'land'; f.t = 0; f.home = spot(); } }
-        if (f.mode === 'ground' && f.t > 25 + Math.random() * 400) { f.mode = 'fly'; f.t = 0; f.wt = 12 + Math.random() * 10; }
-        if (f.mode === 'land') { f.c = [f.home[0], f.home[1], H.h(f.home[0], f.home[1]) + 1]; let all = true; for (const b of f.members) if (!b.gr) all = false; if (all) { f.mode = 'ground'; f.t = 0; } }
-        let cx = 0, cy = 0, cz = 0, vx = 0, vy = 0; for (const b of f.members) { cx += b.p[0]; cy += b.p[1]; cz += b.p[2]; vx += b.v[0]; vy += b.v[1]; } const n = f.members.length; cx /= n; cy /= n; cz /= n; vx /= n; vy /= n;
-        for (const b of f.members) { const g = H.h(b.p[0], b.p[1]);
-          if (b.gr) { b.peck -= dt; if (b.peck < 0) { b.peck = .4 + Math.random() * 2.5; if (Math.random() < .3) { const a = Math.random() * 6.283; b.p[0] += Math.cos(a) * .25; b.p[1] += Math.sin(a) * .25; b.yaw = a; } } b.p[2] = g; continue; }
-          let ax = 0, ay = 0, az = 0;
-          if (f.mode === 'land') { const tx = f.home[0] + Math.cos(b.ph * 6.283) * 2.5 * b.ph * 1.5, ty = f.home[1] + Math.sin(b.ph * 6.283) * 2.5 * b.ph * 1.5, dx = tx - b.p[0], dy = ty - b.p[1], d = Math.hypot(dx, dy);
-            ax += dx * .8 - b.v[0] * .9; ay += dy * .8 - b.v[1] * .9; az += ((g + Math.min(d * .5, 12)) - b.p[2]) * 1.2 - b.v[2] * 1.2; if (d < .6 && b.p[2] - g < .25) { b.gr = 1; b.v = [0, 0, 0]; b.yaw = Math.atan2(b.v[0] || dx, b.v[1] || dy); continue; } }
-          else if (f.mode === 'fly') { const dx = f.c[0] - b.p[0], dy = f.c[1] - b.p[1]; ax += dx * .15 + (cx - b.p[0]) * .2 + (vx - b.v[0]) * .5 - dy * .12; ay += dy * .15 + (cy - b.p[1]) * .2 + (vy - b.v[1]) * .5 + dx * .12; az += (f.c[2] + Math.sin(t * .7 + b.ph * 6) * 1.5 - b.p[2]) * .6 - b.v[2] * .6; }
-          else { az += 2.2 - b.v[2] * .3; }
-          for (const o of f.members) { if (o === b) continue; const dx = b.p[0] - o.p[0], dy = b.p[1] - o.p[1], dz = b.p[2] - o.p[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < 2.2 && d2 > 1e-4) { ax += dx / d2 * 2; ay += dy / d2 * 2; az += dz / d2 * 1; } }
-          b.v[0] += ax * dt; b.v[1] += ay * dt; b.v[2] += az * dt; const sp = Math.hypot(b.v[0], b.v[1], b.v[2]), mx = f.mode === 'scatter' ? S.sp * 2 : f.mode === 'land' ? S.sp * .8 : S.sp; if (sp > mx) { b.v[0] *= mx / sp; b.v[1] *= mx / sp; b.v[2] *= mx / sp; }
-          b.p[0] += b.v[0] * dt; b.p[1] += b.v[1] * dt; b.p[2] = Math.max(g + .15, b.p[2] + b.v[2] * dt); }
-        for (const b of f.members) { const fl2 = b.gr ? 0 : (f.mode === 'land' && Math.abs(b.v[2]) < 1.5 && Math.hypot(b.v[0], b.v[1]) > 2 && (b.ph * 10 + t) % 3 > 1.2 ? .001 : S.flap * (f.mode === 'scatter' ? 1.5 : 1));
-          fl.setXY(b.i, b.ph, fl2); const yaw = b.gr ? (b.yaw || 0) : Math.atan2(b.v[0], b.v[1]), pit = b.gr ? (b.peck < .25 ? .5 : 0) : -Math.atan2(b.v[2], Math.hypot(b.v[0], b.v[1]) + .01) * .6;
-          E.set(pit, yaw + Math.PI, b.gr ? 0 : Math.max(-.6, Math.min(.6, -(b.v[0] * vy - b.v[1] * vx) * .02))); Q.setFromEuler(E); V.copy(W(b.p[0], b.p[1], b.p[2] + (b.gr ? .07 * b.s / .3 : 0))); SC.setScalar(b.s); M4.compose(V, Q, SC); IM.setMatrixAt(b.i, M4); } }
-      IM.instanceMatrix.needsUpdate = true; fl.needsUpdate = true; },
-    dispose() { IM.parent && IM.parent.remove(IM); bg.dispose(); mat.dispose(); } };
-  F.step(0, 0); if (IM.instanceColor) IM.instanceColor.needsUpdate = true; return F; }
+// ---------- wildlife ----------
+// The birds and small animals live in golf-v3/wildlife.js (swing-wildlife): ground flocks that rest, peck and walk, a scare along the
+// whole ball path, a wave take-off and a wheel away, sound on the scatter. Presentation only: the sim never reads them.
+function makeFlock(world, H, G) { return makeWildlife(world, H, G); }
 
 // terrain material: Lambert + vertex colours, with procedural detail from world position: rough blades and clumps,
 // cross-mown fairway grain, fine green grain and mower passes, sand grains with rake lines, a damp edge and a turf lip,
