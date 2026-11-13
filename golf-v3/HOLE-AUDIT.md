@@ -211,3 +211,37 @@ Frames, before and after, of the worst bunkers on each course: the session notes
 - Phone draw calls +0 or +1 a hole (the bunker mesh); triangles +5 to 21 % (creek 366k -> 443k). The perf check could not be judged on this machine (release-6 itself broke 5 budgets in the same run).
 
 This changes the ground under every bunker, so it changes the sim and ranked replays: ship it at a 00:00 UTC day change.
+
+## v8: Saltmarsh v2, nine new links holes (2026-11-13)
+
+Nelson: the courses felt too similar; overhaul the layouts to be more interesting, dynamic and technical. Saltmarsh is the first course (the Swing quality plan, phase 3). The new holes have new ids, `sm1v2` to `sm9v2`, so they get new Daily boards and new personal bests. The v5 holes `sm1` to `sm9` stay in `holes.js` with `retired: 'smNv2'`: out of Free play and the Range, but every ranked round of the days they were played still replays. `POOLS`: from `SM2_FROM` (Monday 2026-11-30) the Daily and the Weekend draw the new ids; every earlier day keeps the old ones. **`SM2_FROM` must be on or after the day this ships.**
+
+Solver: 16 'full' plays (4 days x 4 seeds), the test.js bands (par 3: 2.3 to 4.2; par 4: 3.4 to 5.2; par 5: 4.4 to 6.2). Change = green minus tee, metres.
+
+| Hole | Par | Len | Change | Solver | Score | Type and design note |
+|---|---|---|---|---|---|---|
+| sm1v2 Making Waves | 4 | 340 | -1 | 4.44 (0/16 birdies) | 4 | Angled opener along the beach. Rumpled fairway, a low dune crest short left, two pots in the left half at 226 to 244 m. The right side, by the sand and the sea, opens the green (front right to back left, a pot front left, a false front); the left side plays over the pot |
+| sm2v2 Pot Luck | 3 | 124 | +2 | 2.94 (6/16) | 4 | Short par 3, a wedge or a 9 iron to a small green (10 x 8 m) on a dune top 3 m up, ringed by six pots. A false front throws a short ball back down; the back falls into a hollow |
+| sm3v2 Cove Actually | 5 | 445 | +1 | 5.38 (4/16) | 5 | The gamble. The fairway swings right round a sea cove under a 9 m cliff. From a good drive the green on the far headland is about 185 m over the cove, the sea right of it; or go round by the fairway and pitch. Scores from 3 to 7 |
+| sm4v2 Drive-In | 4 | 282 | -10 | 4.06 (7/16) | 5 | Drivable, from a dune top 10 m above the green. Straight at it is a carry over a sand-faced cross dune to a green on a spit, the sea behind and left; the safe drive goes left to the low fairway and leaves a pitch. Scores 3 or 5, few 4s |
+| sm5v2 Blind Date | 4 | 355 | -5 | 4.56 (1/16) | 4 | Blind punchbowl. A sandhill 6.5 m high crosses at 300 m; the green sits in a bowl behind it, 4 m below the fairway. A marker post on the crest gives the line; the banks feed a good approach in. Three pots split the drive zone |
+| sm6v2 Beam Me Up | 3 | 186 | -5 | 3.19 (1/16) | 5 | The signature hole. From a tee 3 m up, headland to headland over a sea cove 9 m down, the lighthouse on the green's point. A long iron or a wood, all carry; the bail-out is a fairway short left round the head of the cove |
+| sm7v2 Stairway to Fescue | 5 | 475 | +6 | 5.06 (3/16) | 4 | Up three raised beaches. A 3 m bank at 205 m: lay up below it or carry it (only a strong drive does). A burn at the foot of the second bank at 372 m, then a two-tier green with a false front on the top terrace |
+| sm8v2 Long Story Shore | 4 | 395 | +1 | 5.00 (0/16) | 4 | The long hard four. The estuary bites in from the left all the way. A cross dune with three pots in its face at 255 m: stop short or carry it. A raised green with a false front that runs off left toward the water |
+| sm9v2 Last Orders | 4 | 377 | 0 | 4.81 (0/16) | 4 | Home, split by a dune spine. The low left fairway is wide but blind and leaves the burn on the diagonal; the high right fairway is narrow by the beach and opens the two-tier green in front of the clubhouse |
+
+Par 36, 2,979 m (v5: par 37, 2,965 m). Mean score 4.3 of 5. Two par 3s with very different clubs (124 m and 186 m), a drivable par 4, a par 5 gamble, a signature hole, a long hard par 4, a blind shot (sm5v2) and two elevated shots (sm4v2, sm7v2).
+
+### What makes the course different
+- **Links ground** (new `liftAt()` types, used by no older hole): `rumple` (humps and hollows: 50 to 100 % of each fairway line is on a slope over 3 %), `cliff` (a ragged sea cliff with a turf lip), `crest` (a cross dune with a sharp face and a long back), `tiers` (raised-beach banks), `bowl` (a punchbowl). `crest`, `tiers` and `bowl` take `jag` so their edges look natural.
+- **Sea and cliffs**: three holes play along or over the sea (sm1v2, sm3v2, sm6v2), two by the estuary or the beach (sm8v2, sm9v2), one with the sea behind the green (sm4v2). The sea is in bounds: a ball in it is a water drop.
+- **Firm fairways** (`spec.firm`, sim.js): the fairway rolling friction is 0.7 times the usual, so a driver runs about 5 m further on the flat and more down the rumples.
+- **Sea wind** (`spec.sea`, rules.js `seaWind`): the day's wind swings by up to 50 degrees and changes strength (x 0.8 to 1.35, at least a 6 mph sea breeze) from hole to hole, seeded by the day and the hole, so every golfer and every replay gets the same. Over 40 days: 4 to 29 mph.
+- **Greens**: hand-set contours (false fronts, run-offs toward the sea, ridges, two tiers on sm7v2 and sm9v2), firm and fast.
+- **Pots**: links pots (v7) round the greens and across the drive zones (sm1v2, sm5v2, sm8v2), with the steep face toward the green.
+- `relief: 1` on the five holes with real height (sm3v2, sm4v2, sm5v2, sm6v2, sm7v2): the relief camera, the 'plays like' distance at the assisted levels, and lies read at most 6 %.
+
+### Engine changes (all gated: older holes unchanged)
+`test.js` 'v8 Saltmarsh v2' checks that no older hole uses a v8 feature, that the wind on an older hole is the v7 formula bit for bit, that the first pool is unchanged, and that the days before `SM2_FROM` draw no new hole and the days from it no old Saltmarsh hole. `api/replay-test.js`: the last day on the old holes (2026-11-29) and a Daily and a Weekend on the new ones (2026-12-03) replay; an old hole claimed on a new day, and a new hole on an old day, are caught.
+
+Frames and the course summary: the session notes folder `swing-saltmarsh-v2/`.

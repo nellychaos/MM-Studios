@@ -18,8 +18,8 @@ try { await page.send('Emulation.setDeviceMetricsOverride', { width: WW, height:
     const geo = JSON.parse(await page.eval(`(()=>{const h=V3.api.H(),t=h.tee,c=h.cup,dx=c[0]-t[0],dy=c[1]-t[1],L=Math.hypot(dx,dy);return JSON.stringify({t,c,ux:dx/L,uy:dy/L,L})})()`));
     const { t, c, ux, uy, L } = geo, mx = (t[0] + c[0]) / 2, my = (t[1] + c[1]) / 2;
     if (VIEWS.includes('over')) { await page.eval(`V3.api.free(${t[0] - ux * L * .35},${t[1] - uy * L * .35},${L * .55 + 30},${mx + ux * L * .08},${my + uy * L * .08},0)`); await sleep(2500); await page.shot(OUT + `${id}-over.png`); }
-    if (VIEWS.includes('green')) { // the approach: the last fairway point APP m or more short of the cup on the main line, else straight back from the cup toward the tee
-      const at = await page.eval(`(()=>{const h=V3.api.H(),c=h.cup,P=h.spec.fair[0].pts;let best=null;for(let i=1;i<P.length;i++)for(let s=0;s<=1;s+=.02){const x=P[i-1][0]+(P[i][0]-P[i-1][0])*s,y=P[i-1][1]+(P[i][1]-P[i-1][1])*s,d=Math.hypot(c[0]-x,c[1]-y);if(d>=${APP}&&h.surf(x,y)==='fairway')best=[x,y];}
+    if (VIEWS.includes('green')) { // the approach: the last fairway point APP m or more short of the cup on the main line (not the tee apron), else straight back from the cup toward the tee
+      const at = await page.eval(`(()=>{const h=V3.api.H(),c=h.cup,P=h.spec.fair[0].pts;let best=null;for(let i=1;i<P.length;i++)for(let s=0;s<=1;s+=.02){const x=P[i-1][0]+(P[i][0]-P[i-1][0])*s,y=P[i-1][1]+(P[i][1]-P[i-1][1])*s,d=Math.hypot(c[0]-x,c[1]-y);if(d>=${APP}&&Math.hypot(x-h.tee[0],y-h.tee[1])>40&&h.surf(x,y)==='fairway')best=[x,y];}
         if(!best){const t=h.tee,d=Math.hypot(c[0]-t[0],c[1]-t[1]),k=Math.min(${APP},d*.6)/d;best=[c[0]-(c[0]-t[0])*k,c[1]-(c[1]-t[1])*k];}V3.api.teleport(best[0],best[1]);return JSON.stringify(best.map(v=>Math.round(v)))})()`);
       await sleep(4000); await page.shot(OUT + `${id}-green.png`); console.log(id, 'green view from', at); }
     console.log(id, info); }
