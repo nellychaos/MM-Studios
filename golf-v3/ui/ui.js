@@ -1,5 +1,6 @@
 // Scout Swing v4 front end and round UI: title, modes, course picker, practice, club bag, settings, pause,
 // onboarding, HUD extras and the end-of-round screen. Presentation only; the sim, rules and the harness submit stay in game.js.
+import * as SC from './scorecard.js'; // the printed scorecard (game.js's card between holes uses it too)
 const $ = id => document.getElementById(id), G = window.V3, A = G.api, SIM = window.GolfSim, AU = window.GolfAudio || { settings: () => ({}), set() {}, music() {} };
 const ls = localStorage, el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 // the assist levels (rules.js LEVELS): the name, then what each does, then the help in the shot (Beginner and Amateur)
@@ -263,9 +264,8 @@ window.SSUI = {
     const close = () => { card.hidden = true; card.innerHTML = ''; delete document.body.dataset.card; }, home = () => { close(); A.toMenu(); };
     const panel = p => p.append(UI.el(`<div style="display:flex;flex-direction:column;gap:12px">
       <div class="ss-score"><b>${fmt(rec.toPar)}</b>${rpb === 'pb' ? '<span class="ss-pbtag">PB</span>' : ''}<span>${rec.total} stroke${rec.total === 1 ? '' : 's'}${DOT}par ${par}${rec.precision ? `<br>${UI.icon('practice')} ${window.SSfD(rec.precision.avg)} from target` : ''}</span></div>
-      <div class="mms-plate ss-card" style="grid-template-columns:auto repeat(${o.holes.length},1fr)"><span class="mms-kicker">Hole</span>${o.holes.map((h, k) => `<span class="mms-kicker">${k + 1}</span>`).join('')}<span class="mms-kicker">Par</span>${o.holes.map(h => `<span>${h.par}</span>`).join('')}
-        <span class="mms-kicker">You</span>${rec.strokes.map((s, k) => { const d = s - o.holes[k].par; return `<span class="${d < 0 ? 'bi' : d > 0 ? 'bo' : 'pa'}${roundPB.has(k) ? ' pb' : ''}">${s}</span>`; }).join('')}
-        ${o.ghost ? `<span class="mms-kicker">${esc(o.ghost.name || 'Friend')}</span>${o.ghost.rec.strokes.map(s => `<span class="gh">${s}</span>`).join('')}` : ''}</div>
+      ${(SC.ensureStyle(), SC.cardHTML({ holes: o.holes, strokes: rec.strokes, putts: rec.putts, title: R.mode === 'daily' ? `Daily round${DOT}${R.key}` : title, dist: window.SSfD, pb: roundPB,
+        extra: o.ghost ? [{ label: o.ghost.name || 'Friend', strokes: o.ghost.rec.strokes }] : [] }))}
       ${roundPB.size ? `<p class="mms-hint ss-pbkey"><i></i>Personal best on ${roundPB.size === 1 ? 'this hole' : roundPB.size + ' holes'}</p>` : ''}</div>`));
     let col;
     if (o.daily) col = UI.result(card, { game: 'swing', rec: o.daily, store: mstore, conn, practice: !o.ranked, head: verdict, panel,
