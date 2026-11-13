@@ -667,6 +667,16 @@
     trees: [{ x0: -95, x1: -46, y0: 140, y1: 545, n: 80, h: [14, 24] }, { x0: 48, x1: 100, y0: 140, y1: 545, n: 70, h: [14, 24] }, { x0: -50, x1: 40, y0: 528, y1: 545, n: 16, h: [12, 20] }] },
   ];
   for (const s of SPECS) if (!s.course) s.course = 'scout'; // the original nine
+  // clean drop zones (swing-drops, 2026-11-13; rules.js dropAt): a hole may name where a ball that goes into its water is dropped, in place of
+  // the automatic search. { at: [x, y], box: [x0, x1, y0, y1] } takes the balls that went in inside the box (or near: R, within R m of at).
+  // Used where the automatic spot is poor: across a gorge it is a scatter along the rim; behind a cliff green it is stroke and distance.
+  // A zone may be nearer the hole than where the ball went in (as on a real course). Kept here, apart from the hole specs, so a hole spec can
+  // change without touching its zones. golf-v3/drops.test.js checks every zone is a clean spot
+  const DROP_ZONES = {
+    my5: [{ at: [0, 62], box: [-90, 90, 84, 114] }],   // Mind the Gorge: the gorge and its creek; drop on the tee side of the rim
+    my8: [{ at: [8, 106], box: [-90, -15, 110, 175] }], // Ledge End: the tarn below the green; drop on the fairway short right
+    my9: [{ at: [0, 79], box: [-100, 100, 100, 130] }] }; // Alp and Away: the gorge below the crag tee; drop on the tee side of the rim
+  for (const s of SPECS) if (DROP_ZONES[s.id] && !s.drops) s.drops = DROP_ZONES[s.id];
   // pool versions: a day plays from the pool that was live that day, so old dailies and challenges replay the same holes
   // versioned hole pools: a day draws from the last entry whose 'from' is on or before it. Pre-launch (Nelson, 2026-10-27): all 27
   // holes from day one; to change the pool after launch, append { from: '<future day>', ids: [...] } and never edit an old entry.

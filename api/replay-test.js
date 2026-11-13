@@ -181,6 +181,22 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
       ok(/unknown assist level/.test(G3.replay(Object.assign(clone(C.rec), { level: 'coach' }), C.inputs).problems[0] || ''), 'Scout Swing: an unknown level is caught by the replay');
       ok(Games.get('swing').check(Object.assign(clone(C.rec), { level: 'coach' })).some(w => /assist setting/.test(w)), 'Scout Swing: an unknown level is caught by the registry check'); }
     { const B = at('2026-11-05', 'elite', 3), y = G3.replay(B.rec, B.inputs); ok(y.matched, `Scout Swing: an Elite round replays (${B.rec.strokes.join('-')})`); } }
+  // clean drops (golf-v3/rules.js dropAt, DROPS.md): from DROPS_FROM a ball in water or an unplayable lie drops on a clean spot. A day before
+  // it keeps the old drop, so its ranked replays still verify (golf-v3/drops-golden.json: real logs with water, frozen before the change)
+  { const RU = require('../golf-v3/rules.js'), HO = require('../golf-v3/holes.js'), SWB = require('../tools/difficulty/swing.js'), G = require('../golf-v3/drops-golden.json');
+    const recOf = (R, inputs, level) => { const r = RU.recordFrom(R, inputs), pars = R.holes.map(id => HO.hole(id).par), par = pars.reduce((x, y) => x + y, 0);
+      return { key: R.key, no: Games.today('swing', R.key).no, mode: R.mode, holes: R.holes, pars, strokes: r.strokes, putts: r.putts, total: r.total, par, toPar: r.toPar, puttsTotal: r.putts.reduce((x, y) => x + y, 0), skyLabel: R.sky.mph + ' mph wind', level }; };
+    for (const g of [G[0], G.find(x => x.mode === 'weekend')]) { const R = Object.assign(RU.round(g.key, g.mode), { level: g.level }), rec = recOf(R, g.inputs, g.level), y = G3.replay(rec, g.inputs);
+      ok(y.matched && rec.strokes.join() === g.strokes.join(), `Scout Swing: a frozen ${g.mode} with water from before the clean drops still replays to its card (${g.key}: ${g.strokes.join('-')})`); }
+    let N = null; for (let k = 0; k < 20 && !N; k++) { const key = new Date(Date.parse(RU.DROPS_FROM) + k * 864e5).toISOString().slice(0, 10), R = Object.assign(RU.round(key, 'daily'), { level: 'intermediate' }), P = SWB.golfer('novice', k + 1, 'intermediate'), inputs = []; let dr = 0;
+      R.holes.forEach((id, h) => { let st = RU.start(id); while (!st.done) { const e = Object.assign(SWB.shot(R, id, st, P, h + 1), { hole: h + 1, tick: inputs.length, type: 'stroke' }); inputs.push(e); st = RU.stroke(R, id, st, e); if (st.drop && st.pen !== 'ob') dr++; } });
+      if (dr) N = { rec: recOf(R, inputs, 'intermediate'), inputs, dr }; }
+    ok(!!N, 'Scout Swing: a Daily with a clean drop is found from ' + RU.DROPS_FROM);
+    if (N) { const y = G3.replay(N.rec, N.inputs); ok(y.matched, `Scout Swing: a Daily with ${N.dr} clean drop(s) replays (${N.rec.key}: ${N.rec.strokes.join('-')}): ${y.problems.join('; ') || 'ok'}`);
+      ok(Games.get('swing').check(N.rec).length === 0, 'Scout Swing: a record with drops passes the registry check');
+      const R1 = Object.assign(RU.round(N.rec.key, 'daily'), { level: 'intermediate', dropsV: 1 }), old = RU.recordFrom(R1, N.inputs);
+      if (old.strokes.join() !== N.rec.strokes.join()) { const rec = Object.assign(clone(N.rec), { strokes: old.strokes, putts: old.putts, total: old.total, toPar: old.toPar });
+        ok(!G3.replay(rec, N.inputs).matched, 'Scout Swing: a card worked out with the old drops on a new day is caught'); } } }
   // the record the game sends while it plays (one hole done) passes the registry check as it stands
   { const rec = Object.assign(clone(A3.rec), { holes: A3.rec.holes.slice(0, 1), pars: A3.rec.pars.slice(0, 1), strokes: A3.rec.strokes.slice(0, 1), putts: A3.rec.putts.slice(0, 1), abandoned: true });
     rec.total = rec.strokes[0]; rec.puttsTotal = rec.putts[0]; ok(Games.get('swing').check(rec).length === 0, 'Scout Swing: a progress record (one hole) passes the registry check'); }

@@ -71,6 +71,65 @@
       const off = best - a, mo = off < 0 ? -off : off; if (mo > 0) x.a = Math.round(((a + off * P.linePull * (1 - mo / (P.lineWin * 1.25))) % 360 + 360) % 360 * 100);
       return x; }
     return e; }
+  // ---------- clean drops (swing-drops, Nelson 2026-11-13: "a clean drop area for hitting water or unplayable terrain") ----------
+  // After water or an unplayable lie the next shot is played from a clean, fair spot: Scout never stands on a cliff, a steep bank, in a tree
+  // or by the water's edge. The rule (DROPS.md has the full text):
+  //   water       1 stroke. The reference point E is where the ball last crossed into the water (sim.js out.entry). The drop is the hole's
+  //               drop zone when it names one for that place (spec.drops), else the nearest clean spot within DROP.reach m of E that is no
+  //               nearer the hole than E (lateral relief), else the first clean spot back on the line from the hole through E, else the spot
+  //               the stroke was played from (stroke and distance)
+  //   unplayable  1 stroke, automatic: the ball stops on a face steeper than 45 %, at a drop-off where Scout cannot stand, or against a
+  //               trunk. E = where it stopped; the same search
+  //   out of bounds  1 stroke, played again from the same spot (stroke and distance, as before)
+  // A clean spot (dropCheck): in bounds by DROP.edge m; fairway, first cut, rough, waste, fescue, tee or fringe (not sand, water, a path
+  // or the green); ball slope under DROP.slope; the stance disc (DROP.stance m) dry, out of sand and within DROP.rise m of the ball's height;
+  // no water within DROP.water m; no drop-off or wall of more than DROP.lipRise m within DROP.lip m; no trunk or low crown in the swing
+  // space; and the line toward the hole climbs no wall a wedge cannot clear in the first DROP.play m. The cost is the distance from E plus
+  // a small charge for a worse grass (DROP_SURF), so the drop is close to where the ball went in, on the best grass nearby.
+  // Deterministic for the server replay: integer grid offsets, Math.sqrt only, the hole's own h, grad, surf and trees.
+  // Versioned like the hole pools: a ranked Daily or Weekend before DROPS_FROM keeps the old rule (sim.js backOff), so its replay is
+  // unchanged; Free play and the Range always play the new rule.
+  const DROPS_FROM = HO.SM2_FROM || '2026-11-30';
+  const dropsV = R => R && R.dropsV ? R.dropsV : (R && (R.mode === 'daily' || R.mode === 'weekend') && String(R.key) < DROPS_FROM) ? 1 : 2; // R.dropsV: the tools and tests only (the server builds R from the key)
+  const DROP = { reach: 40, edge: 3, slope: .25, stance: 1.2, rise: .4, water: 3, lip: 4, lipRise: 1.6, trunk: 2.5, crown: .5, play: 24, wall: .6, line: 200, steep: .45, cliff: 1, inTrunk: .6 };
+  const DROP_SURF = { fairway: 0, tee: 0, semi: .5, fringe: 1, rough: 2, waste: 3, fescue: 6 }; // the charge, in metres of distance, for a worse grass
+  const RING = [[1, 0], [.9239, .3827], [.7071, .7071], [.3827, .9239], [0, 1], [-.3827, .9239], [-.7071, .7071], [-.9239, .3827], [-1, 0], [-.9239, -.3827], [-.7071, -.7071], [-.3827, -.9239], [0, -1], [.3827, -.9239], [.7071, -.7071], [.9239, -.3827]]; // 16 ways round, written out (no trig)
+  const OFFS = (() => { const L = [], n = DROP.reach; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const d2 = i * i + j * j; if (d2 <= n * n) L.push([i, j, Math.sqrt(d2)]); }
+    return L.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]); })(); // nearest first; a total order, so every engine walks it the same way
+  const d2 = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]);
+  // trees near (x, y): the 10 m buckets round it, so a wide crown in the next bucket counts too
+  function treesBy(H, x, y, fn) { for (const dx of [-5, 0, 5]) for (const dy of [-5, 0, 5]) for (const t of H.treesNear(x + dx, y + dy)) if (fn(t)) return true; return false; }
+  // the surface charge of a clean spot (0 best), or -1 when (x, y) is not a clean drop. near2: the drop must be at least this far (squared) from the cup
+  function dropCheck(H, x, y, near2) {
+    const C = H.cup, E = DROP.edge; if (!(H.inBounds(x - E, y - E) && H.inBounds(x + E, y + E))) return -1;
+    if (near2 != null && (x - C[0]) * (x - C[0]) + (y - C[1]) * (y - C[1]) < near2) return -1;
+    const pen = DROP_SURF[H.surf(x, y)]; if (pen == null) return -1;
+    const g = H.grad(x, y); if (g[0] * g[0] + g[1] * g[1] > DROP.slope * DROP.slope) return -1;
+    const z = H.h(x, y);
+    for (const [ux, uy] of RING) { const sx = x + ux * DROP.stance, sy = y + uy * DROP.stance, ss = H.surf(sx, sy);
+      if (ss === 'water' || ss === 'ob' || ss === 'bunker' || ss === 'pot' || !(H.h(sx, sy) - z <= DROP.rise && z - H.h(sx, sy) <= DROP.rise)) return -1;
+      if (H.surf(x + ux * DROP.water, y + uy * DROP.water) === 'water' || H.surf(x + ux * DROP.water / 2, y + uy * DROP.water / 2) === 'water') return -1;
+      const lz = H.h(x + ux * DROP.lip, y + uy * DROP.lip) - z; if (lz > DROP.lipRise || lz < -DROP.lipRise) return -1; }
+    if (treesBy(H, x, y, t => { const r = DROP.trunk + DROP.crown * t[2]; return d2(t, [x, y]) < r * r; })) return -1;
+    const dx = C[0] - x, dy = C[1] - y, dl = Math.sqrt(dx * dx + dy * dy) || 1;
+    for (let s = 2; s <= DROP.play && s < dl; s += 2) if (H.h(x + dx / dl * s, y + dy / dl * s) - z > DROP.wall * s + 1) return -1;
+    return pen; }
+  // where the ball is dropped. E: the reference point; O: where the stroke was played from (stroke and distance, the last resort)
+  function dropAt(H, E, O) {
+    const near2 = d2(E, H.cup), Z = H.spec && H.spec.drops;
+    if (Z) { let best = null, bd = Infinity; for (const z of Z) { const d = d2(E, z.at), b = z.box, hit = b ? E[0] >= b[0] && E[0] <= b[1] && E[1] >= b[2] && E[1] <= b[3] : d <= z.near * z.near; if (hit && d < bd) { bd = d; best = z; } } if (best) return { at: best.at.slice(), kind: 'zone' }; } // holes.js DROP_ZONES
+    let best = null, bc = Infinity;
+    for (const o of OFFS) { if (o[2] > bc) break; const x = E[0] + o[0], y = E[1] + o[1], pen = dropCheck(H, x, y, near2); if (pen < 0) continue; if (o[2] + pen < bc) { bc = o[2] + pen; best = [x, y]; } }
+    if (best) return { at: best, kind: 'near' };
+    const dx = E[0] - H.cup[0], dy = E[1] - H.cup[1], dl = Math.sqrt(dx * dx + dy * dy) || 1;
+    for (let s = DROP.reach + 2; s <= DROP.line; s += 2) { const x = E[0] + dx / dl * s, y = E[1] + dy / dl * s; if (!H.inBounds(x, y)) break; if (dropCheck(H, x, y, near2) >= 0) return { at: [x, y], kind: 'line' }; }
+    return { at: O.slice(), kind: 'back' }; }
+  // an unplayable lie (clean drops, automatic): a face steeper than DROP.steep, a drop-off of more than DROP.cliff m within a metre (where Scout would
+  // stand), or against a trunk. Never on the green or the fringe, and never in sand (a pot's face is played: that is the hazard)
+  function unplayable(H, b) { const s = H.surf(b[0], b[1]); if (s === 'green' || s === 'fringe' || s === 'pot' || s === 'bunker') return false;
+    const g = H.grad(b[0], b[1]); if (g[0] * g[0] + g[1] * g[1] > DROP.steep * DROP.steep) return true;
+    const z = H.h(b[0], b[1]); for (const [ux, uy] of RING) if (z - H.h(b[0] + ux * .9, b[1] + uy * .9) > DROP.cliff) return true;
+    return treesBy(H, b[0], b[1], t => d2(t, b) < DROP.inTrunk * DROP.inTrunk); }
   // one stroke. st = { ball, strokes, done, picked }. e = { a (centidegrees), p 0..1000, sx, sy -10..10, club, ms }. R.level = the round's assist level
   function stroke(R, holeId, st, e0) {
     const H = HO.hole(holeId), lie = H.surf(st.ball[0], st.ball[1]), d = Math.hypot(H.cup[0] - st.ball[0], H.cup[1] - st.ball[1]);
@@ -84,7 +143,11 @@
     if (e.tx != null && club !== 'P' && !res.ob) { const L0 = res.landings[0] || res.drop || res.end; res.miss = Math.round(Math.hypot(L0[0] - e.tx / 10, L0[1] - e.ty / 10) * 10) / 10; }
     if (e.tx != null && club !== 'P' && res.ob) res.miss = 99;
     const n = { ball: st.ball, strokes: st.strokes + 1, putts: st.putts + (club === 'P' ? 1 : 0), done: false, picked: false, last: res };
-    if (res.water) { n.strokes++; n.ball = res.drop; n.pen = 'water'; } else if (res.ob) { n.strokes++; n.pen = 'ob'; } else n.ball = res.end;
+    if (dropsV(R) === 1) { if (res.water) { n.strokes++; n.ball = res.drop; n.pen = 'water'; } else if (res.ob) { n.strokes++; n.pen = 'ob'; } else n.ball = res.end; }
+    else if (res.water) { const E = res.entry || res.drop, D = dropAt(H, E, st.ball); n.strokes++; n.pen = 'water'; n.ball = D.at; n.drop = { at: D.at, from: E, kind: D.kind }; }
+    else if (res.ob) { n.strokes++; n.pen = 'ob'; n.drop = { at: st.ball, from: res.end, kind: 'back' }; }
+    else if (!res.holed && unplayable(H, res.end)) { const D = dropAt(H, res.end, st.ball); n.strokes++; n.pen = 'unplayable'; n.ball = D.at; n.drop = { at: D.at, from: res.end, kind: D.kind }; }
+    else n.ball = res.end;
     if (!(isFinite(n.ball[0]) && isFinite(n.ball[1])) || !H.inBounds(n.ball[0], n.ball[1]) || H.surf(n.ball[0], n.ball[1]) === 'water') { n.ball = st.ball; n.pen = n.pen || 'reset'; } // v4 safety net: never leave the ball somewhere unplayable
     if (res.holed) n.done = true; else if (n.strokes >= H.par + 4) { n.done = true; n.picked = true; n.strokes = H.par + 4; } // pick up at par + 4
     return n; }
@@ -110,6 +173,6 @@
     const [key, mode, name, L, level] = JSON.parse(s); return { key, mode, name, level: LEVELS[level] ? level : undefined, inputs: L.map(([hole, a, p, sx, sy, club, ms, c, path, wob, tx, ty, set], i) => { const e = { tick: i, hole, type: 'stroke', a, p, sx, sy, club, ms };
       if (c != null) { e.c = SW.KINDS[c]; e.path = path; e.wob = wob; if (tx != null) { e.tx = tx; e.ty = ty; } if (set) e.set = set; } return e; }) }; } catch (e) { return null; } }
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const API = { LEVELS, LEVEL_IDS, levelOf, assisted, hash, rng, skyFor, round, windFor, stroke, slopeAt, start, recordFrom, puttMax, flagOut, FLAG_OUT, pack, unpack, dayKey };
+  const API = { LEVELS, LEVEL_IDS, levelOf, assisted, hash, rng, skyFor, round, windFor, stroke, slopeAt, start, recordFrom, puttMax, flagOut, FLAG_OUT, pack, unpack, dayKey, DROPS_FROM, DROP, DROP_SURF, dropsV, dropCheck, dropAt, unplayable };
   if (node) module.exports = API; else root.GolfRules = API;
 })(typeof window !== 'undefined' ? window : globalThis);
