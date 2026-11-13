@@ -48,6 +48,10 @@ export function makeScout(scene) {
     S.base = {}; S.basePos = {}; for (const k in B) { S.base[k] = B[k].quaternion.clone(); S.basePos[k] = B[k].position.clone(); }
     S.mx = mx; S.stance = act; S.clips = {}; for (const a of c.animations) S.clips[a.name] = a;
     S.ready = true; if (S.ballW) S.place(S.ballW, S.dir[0], S.dir[1], S.putt, S.clubId);
+    // warm the club builder in idle time, one head family per slot, so the first build of a new club in play runs on warm code (not in
+    // the Next hole task on a slow phone). The geometry is thrown away; the real club is built and kept on its first address
+    { const ric = window.requestIdleCallback || (f => setTimeout(f, 200)), fam = ['D', '4i', '7i', 'SW', 'P']; const warm = () => { const id = fam.shift(); if (!id) return;
+        try { const sp = clubSpec(id, S.set); clubGeometry(sp, S.set, { len: .7 }).dispose(); } catch (e) { /* warm-up only */ } ric(warm, { timeout: 3000 }); }; ric(warm, { timeout: 3000 }); }
   }).catch(e => { document.body.dataset.scoutErr = String(e); });
   const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), ax = new THREE.Vector3();
   // rotate bone b by angle a about an axis given in Scout's own frame (x right of his facing, y up, z the way he faces)
