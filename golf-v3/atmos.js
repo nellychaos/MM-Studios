@@ -155,7 +155,7 @@ export function* atmosSteps(world, H, G, GR) {
     const N = cards.length, g = new THREE.PlaneGeometry(1, 1); g.translate(.5, .5, 0);   // uv = position: 0..1
     const aP = new Float32Array(N * 4), aC = new Float32Array(N * 4), aX = new Float32Array(N * 3);
     const M = new THREE.Matrix4(), V = new THREE.Vector3(), Qn = new THREE.Quaternion(), SC = new THREE.Vector3(1, 1, 1);
-    const IM = new THREE.InstancedMesh(g, null, N); IM.frustumCulled = false; IM.name = 'atmos-cards'; IM.renderOrder = 3;
+    const IM = new THREE.InstancedMesh(g, null, N); IM.frustumCulled = false; IM.name = 'atmos-cards'; IM.renderOrder = 3; IM.userData.wetOk = true;   // air over the water: the spray, the lake mist, the waterfall (surface.test.mjs)
     cards.forEach((c, i) => { M.compose(V.set(c[1], c[3], -c[2]), Qn.identity(), SC.set(1, 1, 1)); IM.setMatrixAt(i, M); aP.set([c[0], c[4], c[5], c[6]], i * 4); aC.set([c[7], c[8], c[9], c[10]], i * 4); const X = c[11]; if (X) aX.set(c[0] === 3 ? [X[0], X[1], X[2]] : [X[0], 0, -X[1]], i * 3); });   // a shaft's axis is in world axes; a waterfall's flow in course axes
     g.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 4)); g.setAttribute('aX', new THREE.InstancedBufferAttribute(aX, 3));
     const F = THREE.UniformsLib.fog, CU = Object.assign({ fogColor: { value: F.fogColor.value.clone() }, fogNear: { value: 1 }, fogFar: { value: 2000 }, fogDensity: { value: 0 } }, PU, { uTime: U.uTime, uWind: U.uWind, uWDir: U.uWDir, uSun: { value: world.sunDir || new THREE.Vector3(.4, .8, .3) } });
