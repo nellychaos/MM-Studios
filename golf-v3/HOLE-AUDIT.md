@@ -245,3 +245,78 @@ Par 36, 2,979 m (v5: par 37, 2,965 m). Mean score 4.3 of 5. Two par 3s with very
 `test.js` 'v8 Saltmarsh v2' checks that no older hole uses a v8 feature, that the wind on an older hole is the v7 formula bit for bit, that the first pool is unchanged, and that the days before `SM2_FROM` draw no new hole and the days from it no old Saltmarsh hole. `api/replay-test.js`: the last day on the old holes (2026-11-29) and a Daily and a Weekend on the new ones (2026-12-03) replay; an old hole claimed on a new day, and a new hole on an old day, are caught.
 
 Frames and the course summary: the session notes folder `swing-saltmarsh-v2/`.
+
+## v9: Longwater, Heron Pines and Arvenwald v2 (2026-11-13)
+
+The other three courses get the same overhaul as Saltmarsh v2 (the Swing quality plan, phase 3), from the approved designs (session swing-course-designs: pars and the 27 names approved by Nelson on 2026-11-13). New ids `lw1v2` to `lw9v2`, `hp1v2` to `hp9v2` and `my1v2` to `my9v2`: new Daily boards and new personal bests. The old holes stay in `holes.js` with `retired` (the replacement id): out of Free play and the Range, but every ranked round of their days still replays. Each course has its own dated pool, one Monday apart, so the four courses do not all change on one day:
+
+| Pool | From (Monday) | Change |
+|---|---|---|
+| `SM2_FROM` | 2026-11-30 | Saltmarsh v2 (v8) |
+| `LW2_FROM` | 2026-12-07 | Longwater v2 replaces lakeside to home |
+| `HP2_FROM` | 2026-12-14 | Heron Pines v2 replaces hp1 to hp9 |
+| `MY2_FROM` | 2026-12-21 | Arvenwald v2 joins the Daily and the Weekend (36 holes) |
+
+**Each date must be on or after the day it ships**, as `SM2_FROM`. Arvenwald (v6) was kept out of the ranked pools until Nelson had played it (2026-11-03); `MY2_FROM` brings the v2 course in, so it waits for his play-test like the others. The v6 holes `my1` to `my9` are retired too (out of Free play and the Range).
+
+Solver: 16 'full' plays (4 days x 4 seeds), the test.js bands (par 3: 2.3 to 4.2; par 4: 3.4 to 5.2; par 5: 4.4 to 6.2). Change = green minus tee, metres.
+
+### Longwater v2 (par 36, 3,018 m; v1: par 36)
+
+| Hole | Par | Len | Change | Solver | Score | Type and design note |
+|---|---|---|---|---|---|---|
+| lw1v2 Oaky Dokey | 4 | 367 | -8 | 3.94 (2/16 birdies) | 4 | Opener with an oak in the fairway. A 22 m oak (a broadleaf, `[x, y, r, h, 1]`) stands at 232 m in the middle of the landing zone. Left of it is narrow, past a bunker, but open to the green; right is wide, but the Oak then stands in the approach. A false front and a back-left tier |
+| lw2v2 Brook No Argument | 5 | 479 | -1 | 5.13 (2/16 birdies) | 4 | Rollercoaster. Down 14 m to a brook in the valley at 282 m (a driver runs to it, a 3 wood stays up), then up past two cross bunkers to a green on a terrace 3 m above the fairway, with a bunker at the foot of the bank. Three tiers |
+| lw3v2 Wood You Rather | 3 | 186 | +7 | 3.00 (0/16 birdies) | 4 | The long par 3, uphill through two oaks at 132 and 142 m onto a green on a hill. A big false front sends a short ball back down; a pot behind |
+| lw4v2 Lake a Wish | 4 | 278 | -5 | 3.81 (5/16 birdies) | 5 | Drivable round the lake. Straight at it is a carry of about 200 m over the corner of the lake to the apron; the safe drive goes up the left to the corner and leaves a pitch over the end of the water. A willow by the tee |
+| lw5v2 Quarry On Regardless | 4 | 351 | +2 | 3.94 (3/16 birdies) | 5 | The approach over the old quarry: a pit 9 m deep (`quarry`: a sheer face on the far side, a slope on the near side) with a flooded floor, the green on its far lip. From the right of the fairway it is a short iron over it; from the left, round its end to a pocket and a pitch |
+| lw6v2 Treasure Isle | 3 | 140 | -7 | 2.88 (3/16 birdies) | 5 | The signature hole: an island green from a tee 6 m up. A sleeper wall about 1 m high rings the island (`island` with `bulk`: the bank keeps its height to the waterline, then drops), so a ball that lands short hits the wall and goes in |
+| lw7v2 Canal Plus | 5 | 448 | -4 | 5.19 (4/16 birdies) | 5 | The gamble. A 3 wood of about 207 m over a straight stone canal (water `org: 0, mea: 0` with `bulk` walls) to a wide shallow green 5 m past its far wall; or lay up down the bend and pitch 80 m over it |
+| lw8v2 Life's a Beech | 4 | 393 | +7 | 4.50 (0/16 birdies) | 4 | The long hard four, uphill 7 m round a beech wood inside the dogleg. A fade past the wood shortens it; a long narrow green on a plateau, three levels, a bunker either side |
+| lw9v2 Laughing Stock | 4 | 376 | -3 | 4.13 (2/16 birdies) | 5 | Home, an S through a lime avenue (`rowT`: two rows of limes every 14 m). A ha-ha (`haha`: a ditch 2.5 m deep, a grass slope on the near side, a wall on the far side, water in its floor) crosses 20 m short of the green and is hidden from the fairway. The clubhouse and the crowd behind the green |
+
+Two par 3s with very different clubs (186 m uphill, a fairway wood; 140 m down to the island, a 9 iron), a drivable par 4 (lw4v2), a par 5 gamble (lw7v2), a signature hole (lw6v2), a long hard par 4 (lw8v2), a hidden hazard (lw9v2) and an elevated tee (lw6v2).
+
+### Heron Pines v2 (par 37, 3,170 m; the design gives 3,174 m with hp3v2 measured over all three fairways; v5: par 37)
+
+| Hole | Par | Len | Change | Solver | Score | Type and design note |
+|---|---|---|---|---|---|---|
+| hp1v2 Trough Love | 4 | 357 | -3 | 4.00 (1/16 birdies) | 4 | Opener in a trough between two sandy ridges, 8 m and 6 m high (`ridge` along the hole), with sand scars (bunkers on the faces) on both. The trough feeds a fair drive back to the middle; the green sits angled behind a front bunker |
+| hp2v2 Crowning Glory | 3 | 122 | +5 | 3.00 (2/16 birdies) | 5 | Short par 3 to a long, shallow green (34 x 16 m) on the crown of a sand ridge 5 m up (`ridge` with a flat `top`). All carry over heather and the sand scar on the face; long runs down the back into heather; a pocket short left is the bail-out |
+| hp3v2 Band Aid | 5 | 508 | +2 | 5.19 (2/16 birdies) | 4 | Three-shot zig-zag over three diagonal bands of heather (deep: wedge out), each with a sandy strip. The drive picks a side: right makes band two a longer carry, left makes band three longer |
+| hp4v2 Fir Enough | 4 | 277 | -7 | 4.13 (2/16 birdies) | 5 | Drivable from a tee 6 m up: high over a block of corner pines, 17 to 20 m tall, to a green in a saddle (two banks); or an iron to the corner and a pitch of about 115 m |
+| hp5v2 Ghyll Bill | 4 | 374 | -1 | 4.25 (0/16 birdies) | 5 | The signature hole. A wooded ravine 16 m deep, a beck at its foot, crosses on the diagonal (`gorge` with `jag`, so its rims wander); pines grow up from its floor. The tee sits 3 m up so the line of the ravine shows. Carry 152 m on the left and leave 186; carry 204 m on the right and leave 122 |
+| hp6v2 Scar Wars | 3 | 182 | -11 | 3.31 (2/16 birdies) | 4 | Long par 3 down 11 m off one ridge toward the next, over heather. A sand scar on the face of the ridge behind the green catches anything long; short runs up onto the front |
+| hp7v2 Sandy Claws | 5 | 470 | -1 | 5.00 (2/16 birdies) | 5 | The gamble. From the corner the green is about 200 m over the Sahara, a sunken sand waste 4 m deep (`bowl` of waste) with a scar on its far wall; round it to the left is a pitch of about 90 m |
+| hp8v2 Spine Chiller | 4 | 398 | +7 | 4.69 (0/16 birdies) | 5 | The long hard four, along the flat top (24 m) of an esker 5.6 m high (`ridge` with `top`). Carry up onto the spine; off either side the ball runs down the flank to the sand scars and the heather. The green runs off both sides |
+| hp9v2 Top of the Notch | 5 | 482 | +11 | 4.94 (5/16 birdies) | 5 | Home, up 12 m to the lodge. A sand ridge 9 m high crosses at 320 m with a notch in it (two `ridge`s with a gap, scars on the walls): a good second goes through and sees the green; short of it, the third is blind. The heron pond guards the front right |
+
+Two par 3s with very different clubs (122 m, a wedge; 182 m down, a hybrid), a drivable par 4 (hp4v2), a par 5 gamble (hp7v2), a signature hole (hp5v2), a long hard par 4 (hp8v2), a blind third (hp9v2) and an elevated green (hp2v2).
+
+### Arvenwald v2 (par 35, 2,869 m; v6: par 36)
+
+| Hole | Par | Len | Change | Solver | Score | Type and design note |
+|---|---|---|---|---|---|---|
+| my1v2 Fan Fare | 4 | 349 | -47 | 4.06 (0/16 birdies) | 5 | Off the crag, about 46 m down, onto a tilted alluvial fan (`fan`): the fairway falls 7 % to the right toward the glacier river, so the line is up the left. Forced carry over the scree below the tee. The green has a run-off to the right |
+| my2v2 Knoll Problem | 3 | 150 | +22 | 2.69 (5/16 birdies) | 5 | Uphill about 21 m to a green on the flat top of a granite knoll (`knoll`: a ramp in front, a plucked face of 15 m behind). Short rolls back down the ramp; long falls off the face |
+| my3v2 Cliffhanger | 5 | 468 | +14 | 4.88 (6/16 birdies) | 5 | The gamble. The green sits on a shelf above a rock band 10 m high (two `step`s that hand over: sheer on the left, a grass ramp on the right). From a good drive it is about 186 m straight over the band; or up the ramp and a wedge across the shelf |
+| my4v2 Rubble Trouble | 4 | 285 | -40 | 3.56 (8/16 birdies) | 5 | Drivable (the easiest four in v2: half the plays are birdies; still in the band), 40 m down over a scree field to a bench green (`shelf`) under a rock wall; the safe way is an iron down the left and a pitch. A pot front left |
+| my5v2 Falls Alarm | 3 | 158 | -7 | 3.31 (3/16 birdies) | 4 | Mid iron to the foot of a waterfall: the cliff drops 28 m behind the green; the plunge pool guards the front left and its stream runs back toward the tee; a rock wall on the right kicks a bail-out back |
+| my6v2 Vale Mary | 4 | 383 | -39 | 4.38 (1/16 birdies) | 5 | The signature hole: down into the valley from a crag about 60 m above the river (the tee 39 m above the green), across the braided river, up the far side. A hybrid stays short of the water; the approach climbs about 21 m and plays a club or two longer |
+| my7v2 Cant Touch This | 4 | 397 | +8 | 4.44 (0/16 birdies) | 5 | The long hard four, along a hillside that falls 7 % to the right all the way (`cant`: a cross slope that follows the fairway line round its bends), a stream in the gully on the low side. Hold the high left side; the green is cut level into the slope (`shelf`) |
+| my8v2 Drop Dead Gorgeous | 3 | 172 | -63 | 2.88 (2/16 birdies) | 5 | The drop shot: a wedge from the pulpit rock about 62 m above the green. The ball hangs in the air, so the wind (exposure 1.5, the highest in the game) counts. The river wraps round the right and the back |
+| my9v2 Funnel Vision | 5 | 507 | -87 | 4.94 (6/16 birdies) | 4 | Home, about 90 m down a couloir between two scree runs (a `swale` along the line, the funnel feeds the drive back to the middle), then over the glacier river to the green by the village, or a lay-up right of it and a pitch |
+
+Three par 3s with very different clubs (150 m uphill, a 5 iron or more; 158 m, a 7 iron; 172 m from 62 m up, a wedge), a drivable par 4 (my4v2), a par 5 gamble (my3v2), a signature hole (my6v2), a long hard par 4 (my7v2) and big drops on six holes.
+
+### Do the holes differ?
+Measured on the built holes with the design's measure (length, dogleg, tee to green, range, hazard types; 1 unit = 60 m, 15 deg, 10 m, 10 m or half the hazards not shared). No new hole is within 1.5 of another hole of its par, on its course or on any course. Closest on a course: Oaky Dokey and Laughing Stock (2.53), Trough Love and Ghyll Bill (3.01), Fan Fare and Vale Mary (4.49). Closest across courses: Life's a Beech and Cant Touch This (1.69), two long par 4s that climb about 7 m. Mean distance to the nearest same-par hole on the same course, all four v2 courses: 5.08 (before v2: 2.52). The built holes match the design figures, except the Ghyll Bill tee (3 m higher, so the ravine shows).
+
+### Engine changes for v9 (all gated: older holes unchanged)
+- `holes.js` `liftAt()`: `quarry` (a pit with a sheer far face and a near slope), `haha` (a sunken ditch with a wall on its far side), `cant` (a cross slope that follows a line), `fan` (an alluvial fan), `knoll` (a dome with a ramp, a flat top and a face). `ridge` takes `top` (a flat top) and `gorge` takes `jag` (a wandering line).
+- A wall at the water: a water layer with `bulk` (metres) and a set `level`, or an `island` with `bulk`, keeps the bank at its height to the drawn waterline and then drops it to the water and a bed 1 m down.
+- A single tree takes a fifth value, its species (`[x, y, r, h, 1]`: a broadleaf), and `rowT()` lays a row of them (an avenue).
+- `spec.theme` gives a Longwater v2 hole one of the old per-hole looks (decor.js reads it already). decor.js: `hp9v2: 'clubhouse'` (the lodge by the Heron 9th), the only edit outside holes.js and the tests.
+- `test.js` 'v9 courses v2': no older hole uses a v9 feature; for each course, nine new holes first on the course, the old nine retired, the pool date a later Monday, the days before it keep the old holes and the days from it draw all nine new ones; the landforms do what the notes say. `api/replay-test.js`: for each course, a Daily on the old holes, and a Daily and a Weekend on the new ones, replay; swapped ids are caught.
+
+Frames and the course summaries: the session notes folder `swing-courses-v2b/`.
