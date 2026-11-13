@@ -1,14 +1,15 @@
 // Scout Golf v3: the game. Flow, camera rig, HUD, input, log, share and challenge. The rules (rules.js) decide every stroke,
 // the same code the server replays; this file only shows them.
 import * as THREE from 'three';
-import { W, makeWorld, buildHole, prepareHole, stageHole, takeHole, tick, flightFx } from './world.js';
+import { W, makeWorld, buildHole, prepareHole, stageHole, takeHole, tick, flightFx, flatParts } from './world.js';
 import { makeScout } from './scout.js';
+import { Q } from './quality.js'; // the quality tier (phone, laptop, desktop; lite on top): the switches for every effect
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
 const FAST = qs.has('fast') ? 4 : 1, MPH = 2.23694, PL = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // v4 units setting (ui/ui.js writes ss.units): every distance shown to the player goes through fD; the sim stays in metres
 const YD = () => localStorage.getItem('ss.units') === 'yd', fD = (m, dp) => { const v = YD() ? m * 1.09361 : m; return (dp != null ? v.toFixed(dp) : Math.round(v)) + (YD() ? ' yd' : ' m'); }; window.SSfD = fD;
-const R3 = new THREE.WebGLRenderer({ antialias: true }); R3.setPixelRatio(Math.min(2, devicePixelRatio)); R3.toneMapping = THREE.ACESFilmicToneMapping; $('stage').append(R3.domElement);
+const R3 = new THREE.WebGLRenderer({ antialias: true }); R3.setPixelRatio(Math.min(Q.maxDpr, devicePixelRatio)); R3.toneMapping = THREE.ACESFilmicToneMapping; $('stage').append(R3.domElement);
 // an InstancedMesh with no instances (a tree LOD set out of range, an empty decor list) still made a draw call, in the main pass and in
 // the shadow pass: up to 21 calls in a frame (2026-11-09 probe; the Swing phone budget is 90). Skipped here, for both passes; nothing else
 // about the mesh changes
@@ -60,8 +61,7 @@ const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), new THREE.Mesh
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(BR * 1.1, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2;
 const mkLine = (c, o) => { const l = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false })); l.renderOrder = 5; return l; };
 const trail = mkLine('#FFFFFF', .9), aimLine = mkLine('#FFD24A', .95), ghostG = new THREE.Group();
-const ring = new THREE.Group(); { const mk = (a, b, c, o, ro) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = ro; ring.add(m); };
-  mk(.62, 1.18, '#000000', .55, 6); mk(.74, 1.04, '#FFE45C', 1, 7); mk(0, .12, '#FFE45C', 1, 7); } ring.visible = false;
+const ring = new THREE.Group(); ring.add(flatParts([[new THREE.RingGeometry(.62, 1.18, 48), '#000000', .55, 0], [new THREE.RingGeometry(.74, 1.04, 48), '#FFE45C', 1, 0], [new THREE.RingGeometry(0, .12, 48), '#FFE45C', 1, 0]], { depthTest: false, side: THREE.DoubleSide, fog: false, toneMapped: false }, 7)); ring.visible = false; // one draw call (was three)
 const ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BR, 12, 8), new THREE.MeshBasicMaterial({ color: '#8FC3FF', transparent: true, opacity: .8 })); ghostBall.visible = false;
 const addAll = () => world.scene.add(ball, shadow, trail, aimLine, ring, ghostG, ghostBall);
 const setLine = (l, P, lift = .05) => { l.geometry.dispose(); l.geometry = new THREE.BufferGeometry().setFromPoints((P || []).map(p => W(p[0], p[1], p[2] + lift))); l.visible = !!(P && P.length > 1); };
@@ -364,13 +364,13 @@ const evT = e => e.timeStamp > 0 ? e.timeStamp : performance.now();
 // 2) a compact chip by the cup: height change, break side and strength (pips) for a putt struck at the cup
 // 3) pace: 'plays X m' = the flat-ground distance that needs the same strike as this putt on the real green (live SIM.shoot)
 // The curved path is never drawn: reading the break stays the player's job. Visual only; nothing here feeds the sim.
-const LOWFX = !!(window.MMStudiosInfra && window.MMStudiosInfra.lite); // a weak device or ?lowfx=1 (core/mm-studios-infra.js)
+const LOWFX = Q.lite; // a weak device or ?lowfx=1 (core/mm-studios-infra.js; quality.js)
 const GLIFT = .06, GPOFF = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 };   // above the 1.75 m terrain mesh (it can sit above the exact height on crowned greens), pulled forward in depth
 function accAt(h, x, y) { const gr = h.grad(x, y), gn = (h.green && h.green.grain) || [0, 0]; return [-9.81 * gr[0] * .9 + gn[0] * .12, -9.81 * gr[1] * .9 + gn[1] * .12]; }
 let GR = null;
 function readBuild(h) { if (GR) { GR.mesh.parent && GR.mesh.parent.remove(GR.mesh); GR.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o !== GR.mesh && o.material) o.material.dispose(); }); GR = null; } readChip(null); if (!h.green) return;
   const g0 = h.green, S = LOWFX ? .9 : .6, wd = LOWFX ? .03 : .022, pos = [], sp = [], dr = [], st = [], idx = []; let vi = 0;
-  const on = (x, y) => h.surf(x, y) === 'green';
+  const SGd = h.surfGrid, gid = HO.SID.indexOf('green'), on = SGd && window.GolfSurfGrid ? (x, y) => GolfSurfGrid.at(SGd, x, y, -1) === gid : (x, y) => h.surf(x, y) === 'green'; // the drawn grid (the same cells as H.surf, made by the worker): no cold H.surf calls at Next hole
   // v5c: the grid is warped to the green's real surface with the relief exaggerated (EXG x, measured up from the lowest point, so it never dips into the turf); physics untouched
   let hLo = 1e9, hHi = -1e9; for (let R = Math.max(g0.rx, g0.ry) + 2, x = g0.x - R; x <= g0.x + R; x += .5) for (let y = g0.y - R; y <= g0.y + R; y += .5) if (on(x, y)) { const z = h.h(x, y); hLo = Math.min(hLo, z); hHi = Math.max(hHi, z); }
   const EXG = 4, kx = Math.min(EXG - 1, .35 / Math.max(.01, hHi - hLo)), zx = (x, y) => { const z = h.h(x, y); return z + (z - hLo) * kx; }; // 4x relief, but never more than 35 cm of added lift on big greens

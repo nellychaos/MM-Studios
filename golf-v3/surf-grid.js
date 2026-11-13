@@ -14,13 +14,15 @@
     const at = (i, j) => id[H.surf(x0 + (i + .5) / 2, y0 + (j + .5) / 2)];
     // the 1 m lattice: the cell (2a, 2b) of each 2 x 2 block
     const ax = Math.ceil(nx / 2), ay = Math.ceil(ny / 2), L = new Uint8Array(ax * ay);
-    for (let b = 0; b < ay; b++) { for (let a = 0; a < ax; a++) L[b * ax + a] = at(a * 2, b * 2); if ((b & 7) === 7) yield; }
+    for (let b = 0; b < ay; b++) { for (let a = 0; a < ax; a++) L[b * ax + a] = at(a * 2, b * 2); if (b & 1) yield; }
     for (let b = 0; b < ay; b++) { for (let a = 0; a < ax; a++) { const v = L[b * ax + a]; let edge = false;
         for (let db = -1; db <= 1 && !edge; db++) for (let da = -1; da <= 1; da++) { const aa = a + da, bb = b + db; if (aa >= 0 && bb >= 0 && aa < ax && bb < ay && L[bb * ax + aa] !== v) { edge = true; break; } }
         for (let q = 0; q < 4; q++) { const i = a * 2 + (q & 1), j = b * 2 + (q >> 1); if (i >= nx || j >= ny) continue; cls[j * nx + i] = q === 0 ? v : edge ? at(i, j) : v; } }
-      if ((b & 3) === 3) yield; }
+      yield; }
     F.cls = cls; return F; }
   function make(H, SID) { const it = steps(H, SID); let r; while (!(r = it.next()).done); return r.value; }
-  const API = { frame, steps, make };
+  // the type at a point (its SID index), out of the grid = out of bounds
+  function at(G, x, y, ob) { const i = Math.floor((x - G.x0) * 2), j = Math.floor((y - G.y0) * 2); return i < 0 || j < 0 || i >= G.nx || j >= G.ny ? ob : G.cls[j * G.nx + i]; }
+  const API = { frame, steps, make, at };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfSurfGrid = API;
 })(typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : globalThis);
