@@ -239,7 +239,7 @@ function warmShaders() { if (!window.MMStudiosInfra || /[?&]nowarm/.test(locatio
 // (world.js stageHole: Next hole only swaps it in; if the player is quicker than the slices, the card stays until they end, with no long
 // task). Any other start builds the hole at once, as before (the first hole of a round, the test and tool calls). G.hi changes only when
 // the new scene is in, so the old hole stays whole on screen until then
-function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking === h) return; G.taking = h;
+function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking === h) return; G.taking = h; LIE.clear(); // at once: the last spot's blades must not stand on the new hole while it is made
   const reuse = world.H === h && world.holeG && world.holeNum === i + 1, staged = !reuse && world.stage && world.stage.H === h && world.stage.num === i + 1;
   // the shader warm-up: a staged hole's new programs were linked before the swap; the first hole warms the shot's effects and Scout too
   const go = () => { if (G.R !== R0 || G.taking !== h) return; G.taking = null; world.holeNum = i + 1; G.hi = i; holeIn(i, h, i === 0 || !staged); };
