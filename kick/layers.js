@@ -1,7 +1,7 @@
 /* Scout Kick layers: every movement or behaviour layer added after the calm baseline (810d994) sits behind one named switch here.
    Defaults: every layer on except live, so freeze to decide stays the default. Turn a layer off from the URL (?layers=-press)
    or the small layers panel; ?layers=live (or ?layers=tenth) turns on the hybrid clock (frozen to pick the type and line up, then 10% once the aim is held, then full speed on release), and leaves the others as they are;
-   ?layers=all turns every switch on except simple movement (that one stays off until ?move=v2 or ?layers=move); ?layers=calm turns them all off. Simple movement is off until ?move=v2 or ?layers=move (or KICK_MOVE=v2). Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
+   ?layers=all turns every switch on except simple movement (that one stays off until ?move=v2 or ?layers=move); ?layers=calm turns them all off. Simple movement is off until ?move=v2 or ?layers=move (or KICK_MOVE=v2). ?move=v1 (or KICK_MOVE=v1) turns it off, including if it later becomes the default. Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
 (function (root) {
   const LIST = [
     ['press', 'Press on the pass', 'the man nearest a pass closes the receiver as it arrives, and a second man presses in a pair on a trigger'],
@@ -33,7 +33,7 @@
     const plus = [], minus = []; NAMES.forEach(n => { const d = !OFF[n]; if (F[n] && !d) plus.push(n); if (!F[n] && d) minus.push('-' + n); });
     return plus.concat(minus).join(','); }; /* defaults plus live is 'live', not 'all'; ?layers=all still turns every switch on */
   const API = { F, LIST, NAMES, set, on, spec, defaults, TIME, ALIAS, rate };
-  if (typeof location !== 'undefined' && location.search) { const q = new URLSearchParams(location.search); const ly = q.get('layers'); if (ly) set(ly); const mv = q.get('move'); if (mv === 'v2' || mv === 'on' || mv === '1') F.move = true; }
-  else if (typeof process !== 'undefined' && process.env) { if (process.env.KICK_LAYERS) set(process.env.KICK_LAYERS); if (process.env.KICK_MOVE === 'v2' || process.env.KICK_MOVE === 'on') F.move = true; }
+  if (typeof location !== 'undefined' && location.search) { const q = new URLSearchParams(location.search); const ly = q.get('layers'); if (ly) set(ly); const mv = q.get('move'); if (mv === 'v2' || mv === 'on' || mv === '1') F.move = true; if (mv === 'v1' || mv === 'off' || mv === '0') F.move = false; }
+  else if (typeof process !== 'undefined' && process.env) { if (process.env.KICK_LAYERS) set(process.env.KICK_LAYERS); if (process.env.KICK_MOVE === 'v2' || process.env.KICK_MOVE === 'on') F.move = true; if (process.env.KICK_MOVE === 'v1' || process.env.KICK_MOVE === 'off') F.move = false; }
   root.KickLayers = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

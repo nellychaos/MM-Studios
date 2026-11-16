@@ -178,8 +178,8 @@ function overCam(snap) { const S = ST.S, bl = S.ball, rad = ST.M && ST.M.eleven 
   for (; d < 160; d += 2) { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < .9 && Math.abs(v.y) < .85; })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); } lod(); }
 
-function poseV2(dt, ballOver) {
-  const MV = window.KickMove, u = MV.DT ? (ST.acc || 0) / MV.DT : 0, V = MV.view(ST.W, u);
+function poseV2(dt, ballOver, nTicks) {
+  const MV = window.KickMove, u = (nTicks > 1) ? 1 : (MV.DT ? (ST.acc || 0) / MV.DT : 0), V = MV.view(ST.W, u);
   const S = { T: V.T, A: V.A.map(p => [p.x, p.z]), D: V.D.map(p => [p.x, p.z]), Av: V.A.map(p => [p.vx, p.vz]), Dv: V.D.map(p => [p.vx, p.vz]), Dh: V.D.map(p => [p.hx, p.hz]), K: [V.K.x, V.K.z], ball: [V.ball.x, V.ball.z], h: V.held ? V.h : -1 };
   ST.S = S; const b = ballOver || [V.ball.x, Math.max(SIM.R, V.ball.y), V.ball.z];
   if (loaded) { ST.att.forEach((P, i) => { if (i >= V.A.length) P.root.visible = false; });
@@ -208,17 +208,19 @@ function liveV2(dt) {
   if (document.querySelector('.card.on')) return;
   if (ST.phase === 'anim' || ST.v2go) {
     ST.rate = 1; ST.acc = (ST.acc || 0) + dt;
-    while (ST.acc >= MV.DT) { MV.tick(W, ST.M); ST.acc -= MV.DT; ST.clock = W.t - (ST.T0 || 0);
-      if (W.end || (W.held && W.event && (W.event.kind === 'pass' || W.event.kind === 'carry' || W.event.done) && W.t > (W.kickT || 0) + .05 && !W.carry)) { ST.acc = 0; poseV2(dt); plantAll(); v2Settle(W); return; } }
-    poseV2(dt); plantAll(); return;
+    let nTicks = 0;
+    while (ST.acc >= MV.DT) { MV.tick(W, ST.M, nTicks ? { keepPrev: true } : undefined); ST.acc -= MV.DT; ST.clock = W.t - (ST.T0 || 0); nTicks++;
+      if (W.end || (W.held && W.event && (W.event.kind === 'pass' || W.event.kind === 'loose' || W.event.kind === 'carry' || W.event.done) && W.t > (W.kickT || 0) + .05 && !W.carry)) { ST.acc = 0; poseV2(dt, null, nTicks); plantAll(); v2Settle(W); return; } }
+    poseV2(dt, null, nTicks); plantAll(); return;
   }
   if (ST.frozen && ST.waitTo == null) { ST.rate = 0; poseV2(dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } return; }
   const rate = liveRate(aiming); if (rate <= 0) { ST.rate = 0; poseV2(dt); plantAll(); return; }
   ST.rate = rate; ST.acc = (ST.acc || 0) + dt * rate;
-  while (ST.acc >= MV.DT) { MV.tick(W, ST.M); ST.acc -= MV.DT; if (W.end) break; }
+  let nTicks = 0;
+  while (ST.acc >= MV.DT) { MV.tick(W, ST.M, nTicks ? { keepPrev: true } : undefined); ST.acc -= MV.DT; nTicks++; if (W.end) break; }
   ST.clock = W.t - (ST.T0 || 0);
-  if (W.end) { poseV2(dt); v2Settle(W); return; }
-  poseV2(dt); plantAll();
+  if (W.end) { poseV2(dt, null, nTicks); v2Settle(W); return; }
+  poseV2(dt, null, nTicks); plantAll();
 }
 function submitV2(line, lead = 0) {
   const MV = window.KickMove, W = ST.W; ST.plan = null; ST.frozen = false; ST.waitTo = null; ST.rate = 1; $('plan').classList.remove('on');
