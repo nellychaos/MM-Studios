@@ -84,11 +84,11 @@ Holes where some drops are poor (more than 25 m from E outside a drop zone, back
 | Hole | Poor | Why |
 |---|---|---|
 | my9 Alp and Away | 14 | The gorge below the crag tee. The zone takes the gorge; 6 spots on the steep crag slope go back on the line. |
-| sm3v2 Cove Actually | 8 | The sea cove right of the green headland: the nearest clean spot is 26 m to 36 m back. |
+| sm3v2 Smugglers Cove | 8 | The sea cove right of the green headland: the nearest clean spot is 26 m to 36 m back. |
 | my4 Tarn It | 6 | The tarn bank: up to 31 m. |
 | my7 Cowbell Crest | 4 | Unplayable spots on the crest: up to 30 m. |
 | my5 Mind the Gorge | 2 | Two spots outside the zone's box: up to 38 m. |
 | lakeside | 2 | The far bank of the lake: 26 m. |
-| sm4v2 Drive-In | 1 | 27 m. |
+| sm4v2 Kestrel | 1 | 27 m. |
 
 No hole is left with no clean spot. The v2 holes of swing-courses-v2b (Longwater, Heron Pines, Arvenwald v2) were not in this branch. Run the survey again after they merge.

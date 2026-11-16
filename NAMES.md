@@ -186,6 +186,42 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Cowbell Crest | hole (Arvenwald Golf Club, par 4) | Swing | |
 | Ledge End | hole (Arvenwald Golf Club, par 3) | Swing | |
 | Alp and Away | hole (Arvenwald Golf Club, par 5) | Swing | |
+| The Strand | hole (Saltmarsh v2, par 4) | Swing | |
+| Thimble | hole (Saltmarsh v2, par 3) | Swing | |
+| Smugglers Cove | hole (Saltmarsh v2, par 5) | Swing | |
+| Kestrel | hole (Saltmarsh v2, par 4) | Swing | |
+| Punchbowl | hole (Saltmarsh v2, par 4) | Swing | |
+| Headland | hole (Saltmarsh v2, par 3) | Swing | |
+| Raised Beach | hole (Saltmarsh v2, par 5) | Swing | |
+| Shoreline | hole (Saltmarsh v2, par 4) | Swing | |
+| Burnside | hole (Saltmarsh v2, par 4) | Swing | |
+| Lone Oak | hole (Longwater v2, par 4) | Swing | |
+| Brookside | hole (Longwater v2, par 5) | Swing | |
+| Sentinels | hole (Longwater v2, par 3) | Swing | |
+| The Mere | hole (Longwater v2, par 4) | Swing | |
+| Quarry | hole (Longwater v2, par 4) | Swing | |
+| The Island | hole (Longwater v2, par 3) | Swing | |
+| Towpath | hole (Longwater v2, par 5) | Swing | |
+| Beechwood | hole (Longwater v2, par 4) | Swing | |
+| Lime Avenue | hole (Longwater v2, par 4) | Swing | |
+| Glen | hole (Heron Pines v2, par 4) | Swing | |
+| Crown | hole (Heron Pines v2, par 3) | Swing | |
+| Switchback | hole (Heron Pines v2, par 5) | Swing | |
+| Fir Corner | hole (Heron Pines v2, par 4) | Swing | |
+| Ghyll | hole (Heron Pines v2, par 4) | Swing | |
+| Sand Scar | hole (Heron Pines v2, par 3) | Swing | |
+| Sahara | hole (Heron Pines v2, par 5) | Swing | |
+| Esker | hole (Heron Pines v2, par 4) | Swing | |
+| The Notch | hole (Heron Pines v2, par 5) | Swing | |
+| Glacier | hole (Arvenwald Golf Club v2, par 4) | Swing | |
+| Granite Knoll | hole (Arvenwald Golf Club v2, par 3) | Swing | |
+| Ramparts | hole (Arvenwald Golf Club v2, par 5) | Swing | |
+| Moraine | hole (Arvenwald Golf Club v2, par 4) | Swing | |
+| The Falls | hole (Arvenwald Golf Club v2, par 3) | Swing | |
+| The Vale | hole (Arvenwald Golf Club v2, par 4) | Swing | |
+| Hillside | hole (Arvenwald Golf Club v2, par 4) | Swing | |
+| Pulpit | hole (Arvenwald Golf Club v2, par 3) | Swing | |
+| Couloir | hole (Arvenwald Golf Club v2, par 5) | Swing | |
 
 ### Club brand marks
 
