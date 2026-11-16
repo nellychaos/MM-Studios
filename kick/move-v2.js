@@ -2,7 +2,7 @@
 // Tactics only write a target and a speed tier. The integrator (KickPhys.step) applies top speed, accel, braking and turn rate.
 // A re-plan only swaps the target, so a body cannot teleport. The ball is KickSim (gravity, bounce, roll). A pass or shot is an
 // initial velocity. A player takes the ball when it is within reach and slow enough. A dribble is a small touch ahead, not glued.
-// Off by default (?move=v2 or the layers panel, or KICK_MOVE=v2). Deterministic: only + - * / and sqrt, same as the rest of the stack.
+// On by default. The old model is the fallback (?move=v1, or the layers panel, or KICK_MOVE=v1). Deterministic: only + - * / and sqrt, same as the rest of the stack.
 (function (root) {
   const PH = typeof module !== 'undefined' ? require('./physics.js') : root.KickPhys;
   const SIM = typeof module !== 'undefined' ? require('./sim.js') : root.KickSim;

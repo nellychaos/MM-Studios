@@ -1,7 +1,9 @@
 /* Scout Kick layers: every movement or behaviour layer added after the calm baseline (810d994) sits behind one named switch here.
-   Defaults: every layer on except live, so freeze to decide stays the default. Turn a layer off from the URL (?layers=-press)
-   or the small layers panel; ?layers=live (or ?layers=tenth) turns on the hybrid clock (frozen to pick the type and line up, then 10% once the aim is held, then full speed on release), and leaves the others as they are;
-   ?layers=all turns every switch on except simple movement (that one stays off until ?move=v2 or ?layers=move); ?layers=calm turns them all off. Simple movement is off until ?move=v2 or ?layers=move (or KICK_MOVE=v2). ?move=v1 (or KICK_MOVE=v1) turns it off, including if it later becomes the default. Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
+   Defaults: every layer on except live, so freeze to decide stays the default clock. Simple movement (v2) is on by default.
+   Turn a layer off from the URL (?layers=-press) or the small layers panel; ?layers=live (or ?layers=tenth) turns on the hybrid
+   clock (frozen to pick the type and line up, then 10% once the aim is held, then full speed on release), and leaves the others as they are;
+   ?layers=all turns every switch on, including simple movement; ?layers=calm turns them all off. ?move=v1 (or KICK_MOVE=v1, or ?move=off)
+   turns simple movement off and keeps the old model. ?move=v2 (or KICK_MOVE=v2) turns it on. Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
 (function (root) {
   const LIST = [
     ['press', 'Press on the pass', 'the man nearest a pass closes the receiver as it arrives, and a second man presses in a pair on a trigger'],
@@ -16,14 +18,14 @@
     ['live', '10% time once you hold the aim', 'the touch starts frozen so you can pick a type and line up the aim; once the aim is held, time runs at a tenth so you can see the press, then at full speed when you release'],
     ['move', 'Simple movement', 'one body and one ball, stepped forward at a fixed tick, never replayed from the start. A new plan only changes the target']
   ];
-  const NAMES = LIST.map(x => x[0]), OFF = { live: true, move: true }, F = {}, ALIAS = { tenth: 'live', v2: 'move' }, TIME = { hold: .1 };
+  const NAMES = LIST.map(x => x[0]), OFF = { live: true }, F = {}, ALIAS = { tenth: 'live', v2: 'move' }, TIME = { hold: .1 };
   /* default: frozen until release (rate 0). live/tenth hybrid: frozen while lining up or switching type, 10% once a valid aim is held, 100% on release. No warp: the clock just changes rate from the picture already on screen */
   function rate(o = {}) { if (o.released) return 1; if (!o.live) return 0; if (o.typeLock || !o.aiming || !o.validAim) return 0; return TIME.hold; }
   const defaults = () => { NAMES.forEach(n => { F[n] = !OFF[n]; }); };
   defaults();
   function set(spec) { defaults(); const s = String(spec == null ? '' : spec).toLowerCase().split(/[\s,+]+/).filter(Boolean);
     if (s.includes('none') || s.includes('off') || s.includes('calm')) NAMES.forEach(n => { F[n] = false; });
-    if (s.includes('all')) NAMES.forEach(n => { F[n] = n !== 'move'; });
+    if (s.includes('all')) NAMES.forEach(n => { F[n] = true; });
     for (const raw of s) { if (raw === 'all' || raw === 'none' || raw === 'off' || raw === 'calm') continue;
       if (raw.charAt(0) === '-') { const n = ALIAS[raw.slice(1)] || raw.slice(1); if (F[n] !== undefined) F[n] = false; }
       else { const n = ALIAS[raw] || raw; if (F[n] !== undefined) F[n] = true; } }
