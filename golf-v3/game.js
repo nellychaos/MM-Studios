@@ -245,7 +245,7 @@ function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking 
   const go = () => { if (G.R !== R0 || G.taking !== h) return; G.taking = null; world.holeNum = i + 1; G.hi = i; holeIn(i, h, i === 0 || !staged); };
   if (reuse) return go(); if (staged) { G.busy = true; G.fly = null; return takeHole(world, h, { num: i + 1 }, go); } // no stroke on the old hole meanwhile
   dropStage(world); buildHole(world, h, { num: i + 1 }); go(); }
-function holeIn(i, h, warm) { dropMarks(null); AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
+function holeIn(i, h, warm) { dropMarks(null); LIE.clear(); // the last hole's blades must not stand on this one (golf-v3/surface.test.mjs: nothing in water) AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
   drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = suggestTo(h.cup, 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h);
