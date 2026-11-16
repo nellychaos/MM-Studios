@@ -366,15 +366,21 @@ function aware(now) { if (ST.phase !== 'live' && ST.phase !== 'plan' && ST.phase
   if (play && now - awT > 200) { awT = now; for (const m of runG.children) m.geometry.dispose(); runG.clear();
     /* runs telegraphed: a mate's run shows from just before he goes until he arrives, the one in behind in orange */
     M.A.forEach((a, i) => { if (i === h || a.run.type === 'hold' || !a.run.dur) return; const r = a.run; const back = G.checkingBack(M, evL(), i, T); if (!back && (T < r.d0 - .9 || T > r.d0 + r.dur - .2)) return; const p = S.A[i]; if (back) { arrow(p, [p[0] * .9 + b[0] * .1, Math.min(p[1], G.lineOf(S) - 1.2)], runM); return; } const e = [a.x + r.vx * r.dur, a.z + r.vz * r.dur]; arrow(p, e, r.type === 'behind' || r.type === 'thirdman' ? runHot : runM); });
-    /* glance hints: the two or three passes worth a look, open or tight, on the man himself */
-    const H = []; if (!proOn() && h >= 0) { const E = G.options(M, T, ST.ev, h); for (const o of E.list.filter(o => o.kind === 'pass' && !o.offside && o.p >= .45).sort((x, y) => y.value - x.value).slice(0, 3)) H.push(o); }
+    /* glance hints: the useful passes, one per man, open or tight, on the man himself */
+    const H = []; if (!proOn() && h >= 0) { const E = G.options(M, T, ST.ev, h), seen = new Set();
+      for (const o of E.list.filter(o => o.kind === 'pass' && !o.offside && o.p >= .45).sort((x, y) => y.value - x.value)) { if (o.to == null || seen.has(o.to)) continue; seen.add(o.to); H.push(o); if (H.length >= 3) break; } }
     hint.forEach((d, k) => { const o = H[k]; d.style.display = o ? '' : 'none'; if (!o) return; d.dataset.to = o.to; d.className = 'hint ' + (o.p >= .7 ? 'open' : 'tight'); d.textContent = o.p >= .7 ? 'open' : 'tight'; }); }
   const W = innerWidth, Ht = innerHeight;
   /* the ball and the man on it: screen-space ring + carrier pointer; larger in the ready wide shot so ownership is obvious from overhead */
   pv.set(b[0], SIM.R, b[1]).project(cam); $('bmk').style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px)`; $('bmk').style.borderColor = pr > .5 ? '#E8622C' : '#F4EEE6'; $('bmk').style.display = '';
   if (h >= 0 && S.A[h]) { pv.set(S.A[h][0], 2.4, S.A[h][1]).project(cam); $('cmk').style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht - (ready ? 18 : 14)}px)`; $('cmk').style.display = ''; } else $('cmk').style.display = 'none';
   if (ready) return; /* ready only needs ownership markers; no run arrows, hints or edge chevrons */
-  hint.forEach(d => { if (d.style.display === 'none') return; const p = S.A[+d.dataset.to]; if (!p) return; pv.set(p[0], 2.3, p[1]).project(cam); d.style.visibility = pv.z < 1 && Math.abs(pv.x) < .95 && pv.y > -.8 && pv.y < .95 ? '' : 'hidden'; d.style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px) translate(-50%,-100%)`; });
+  const placed = []; hint.forEach(d => { if (d.style.display === 'none') return; const p = S.A[+d.dataset.to]; if (!p) return; pv.set(p[0], 2.3, p[1]).project(cam);
+    if (!(pv.z < 1 && Math.abs(pv.x) < .95 && pv.y > -.8 && pv.y < .95)) { d.style.visibility = 'hidden'; return; }
+    const x = (pv.x * .5 + .5) * W, y0 = (-pv.y * .5 + .5) * Ht, tw = d.offsetWidth || 48, th = d.offsetHeight || 18;
+    const hits = y => placed.some(q => Math.abs(q.x - x) < (q.w + tw) / 2 - 2 && Math.abs(q.y - y) < (q.h + th) / 2 + 2);
+    let y = y0; if (hits(y)) y = y0 - (th + 6); if (hits(y)) y = y0 + (th + 8); if (hits(y)) { d.style.visibility = 'hidden'; return; }
+    d.style.visibility = ''; d.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; placed.push({ x, y, w: tw, h: th }); });
   /* mates off screen: a chevron at the edge pointing at him, with his run if he has one */
   /* only the three that matter most: men making a run first, then the nearest */
   const offs = []; S.A.forEach((p, i) => { const a = M.A[i]; if (!p || i === h || !a || a.role === 'GK') return; pv.set(p[0], 1, p[1]).project(cam); const sx = (pv.x * .5 + .5) * W, sy = (-pv.y * .5 + .5) * Ht;
@@ -441,7 +447,6 @@ function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !=
   pose(T, dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } }
 // ---- big moments: a real situation, what would you do, then the real choice, the best found and how everyone else played it ----
 const BIG = { list: KickBig.samples(), local: false };
-fetch('data/local/bigmoments.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.moments && j.moments.length) { BIG.list = j.moments.concat(BIG.list); BIG.local = true; BIG.attr = j.attribution; } }).catch(() => { /* no local data: the illustrative moments only */ });
 function bigMenu() { hideCards(); clearLanes(); $('review').classList.remove('on'); ST.phase = 'title'; const L = $('bigList'); L.innerHTML = '';
   BIG.list.forEach((bm, i) => { const b = document.createElement('button'); b.className = 'alt'; b.innerHTML = `${bm.title}<small>${bm.note || ''}</small>`; b.onclick = () => bigPlay(i); L.appendChild(b); });
   $h('bigSrc', BIG.local ? BIG.attr || '' : 'Illustrative moments. Real ones load from a local import.'); $('big').classList.add('on'); }
