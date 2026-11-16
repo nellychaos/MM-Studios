@@ -69,6 +69,22 @@ function clubhouse(TK) { const S = TK === 'saltmarsh' ? ['#F4F1EA', '#4A5560', '
   for (let i = 0; i < 3; i++) p.push(box(0, .35 - i * .1, 10.9 + i * .35, 3.5, .2, .35, '#9A9284'));
   p.push(cyl(.06, .08, 9, 6, '#E8E8E8', mt(16, 4.5, 8)), box(16.7, 8.4, 8, 1.4, .9, .04, '#FF5408'), box(0, 7, 6.42, 6, .1, 1.4, '#FF5408'), ...[-11, -4, 4, 11].map(x => box(x, .9, 11.5, 1.2, 1.4, 1.2, '#F2EBE8')));
   return p; }
+// swing-props: course furniture in a local frame (x across, y up, z along; turned ry about the vertical), merged into the decor mesh
+const loc = (x, zz, y, ry = 0) => { const R = new THREE.Matrix4().makeRotationY(ry).setPosition(x, zz, -y), e = new THREE.Euler(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  return (geo, col, lx, ly, lz, rx = 0, rz = 0) => part(geo, col, new THREE.Matrix4().compose(new THREE.Vector3(lx, ly, lz), q.setFromEuler(e.set(rx, 0, rz)), one).premultiply(R)); };
+const BX = (w, h, d) => new THREE.BoxGeometry(w, h, d), CY = (r0, r1, h, n = 8) => new THREE.CylinderGeometry(r0, r1, h, n);
+// a park bench: three seat slats and two back slats on cast-iron ends with arms (the back toward local +z)
+const benchP = (L, wood, iron = '#2E2E2C') => { const p = []; for (let i = 0; i < 3; i++) p.push(L(BX(1.9, .045, .13), wood, 0, .45, -.16 + i * .15));
+  for (let i = 0; i < 2; i++) p.push(L(BX(1.9, .11, .04), wood, 0, .66 + i * .16, .27 + i * .03, -.2));
+  for (const sx of [-.86, .86]) p.push(L(BX(.06, .46, .06), iron, sx, .22, -.2), L(BX(.06, .92, .06), iron, sx, .45, .24, -.2), L(BX(.07, .05, .52), iron, sx, .64, -.02), L(BX(.06, .2, .06), iron, sx, .54, -.24), L(BX(.08, .04, .5), iron, sx, .02, 0));
+  return p; };
+// a ball washer: a green body with a paddle handle on a post, a towel on a hook, a base plate; a bin beside it
+const washerP = L => [L(BX(.07, 1, .07), '#2B2B2B', 0, .5, 0), L(CY(.2, .22, .03, 10), '#3A3A38', 0, .015, 0), L(BX(.28, .34, .2), '#1F5F3A', 0, 1.12, 0), L(BX(.3, .04, .22), '#174A2C', 0, 1.3, 0),
+  L(CY(.012, .012, .3, 5), '#C9C9C9', 0, 1.45, 0), L(new THREE.SphereGeometry(.035, 6, 4), '#1A1A1A', 0, 1.6, 0), L(BX(.18, .05, .05), '#1A1A1A', .09, 1.6, 0), L(BX(.02, .32, .13), '#F2EEE4', .16, .98, 0, 0, .08), L(BX(.06, .03, .03), '#C9C9C9', .16, 1.15, 0)];
+const binP = L => [L(CY(.22, .2, .68, 10), '#2E4A36', 0, .34, 0), L(CY(.24, .24, .05, 10), '#24382A', 0, .7, 0), L(CY(.05, .05, .06, 6), '#1A1A1A', 0, .75, 0)];
+// the tee sign: two posts, a framed board with the hole drawn on it (fairway, green and water in their colours)
+const signP = (L, wet) => [L(BX(.1, 1.5, .1), '#4A3A2A', -.62, .75, 0), L(BX(.1, 1.5, .1), '#4A3A2A', .62, .75, 0), L(BX(1.5, .95, .08), '#1F3B2C', 0, 1.3, 0), L(BX(1.32, .78, .02), '#E9DAA9', 0, 1.3, .045),
+  L(BX(.22, .6, .01), '#7FA650', -.05, 1.27, .06, 0, .3), L(new THREE.CylinderGeometry(.11, .11, .01, 10), '#5E9A48', .08, 1.56, .062, Math.PI / 2), L(BX(1.5, .06, .1), '#2A4A38', 0, 1.8, 0)].concat(wet ? [L(new THREE.CylinderGeometry(.09, .09, .01, 10), '#3E7A9A', -.32, 1.24, .062, Math.PI / 2)] : []);
 // landmarks, in local metres; y up
 const MARKS = {
   clubhouse: TK => clubhouse(TK),
@@ -77,20 +93,82 @@ const MARKS = {
   barn: () => [box(0, 3, 0, 14, 6, 10, '#9A3B2C'), gable(0, 6, 0, 14.6, 4.5, 10.4, '#4A4A4A'), box(0, 2, 5.05, 4, 4, .1, '#F2EBE8'), box(12, 4, 0, 4, 8, 4, '#B8B0A0'), roof(12, 8, 0, 4.4, 2, 4.4, '#5A6A70')],
   windmill: () => { const p = [part(new THREE.CylinderGeometry(2.2, 3.6, 14, 8), '#EFE6D6', mt(0, 7, 0)), part(new THREE.ConeGeometry(2.8, 3, 8), '#5A4632', mt(0, 15.5, 0))];
     for (let k = 0; k < 4; k++) { const m = new THREE.Matrix4().makeRotationZ(k * Math.PI / 2 + .3).premultiply(mt(0, 14, 3)); p.push(part(new THREE.BoxGeometry(1.4, 9, .15), '#F2EBE8', new THREE.Matrix4().makeTranslation(0, 4.5, 0).premultiply(m))); } return p; },
-  lighthouse: () => { const p = []; for (let i = 0; i < 6; i++) p.push(part(new THREE.CylinderGeometry(2.2 - (i + 1) * .18, 2.2 - i * .18, 3.2, 12), i % 2 ? '#C94F3D' : '#F2EBE8', mt(0, 1.6 + i * 3.2, 0)));
-    p.push(part(new THREE.CylinderGeometry(1.4, 1.4, 2, 10), '#FFE9A8', mt(0, 20.2, 0)), part(new THREE.ConeGeometry(1.7, 1.6, 10), '#2B3A44', mt(0, 22, 0)), box(4, 1.5, 0, 5, 3, 4, '#F2EBE8'), roof(4, 3, 0, 5.4, 1.5, 4.4, '#C94F3D')); return p; },
+  lighthouse: () => { const p = []; for (let i = 0; i < 6; i++) p.push(part(new THREE.CylinderGeometry(2.2 - (i + 1) * .18, 2.2 - i * .18, 3.2, 16), i % 2 ? '#C94F3D' : '#F2EBE8', mt(0, 1.6 + i * 3.2, 0)));
+    p.push(part(new THREE.CylinderGeometry(1.4, 1.4, 2, 12), '#FFE9A8', mt(0, 20.2, 0)), part(new THREE.ConeGeometry(1.7, 1.6, 12), '#2B3A44', mt(0, 22, 0)), box(4, 1.5, 0, 5, 3, 4, '#F2EBE8'), roof(4, 3, 0, 5.4, 1.5, 4.4, '#C94F3D'));
+    // swing-props: a plinth, the gallery round the lantern with its rail, glazing bars, a vent and a ball, windows up the tower, a door, the keeper's cottage door and chimney
+    p.push(part(new THREE.CylinderGeometry(2.6, 2.8, .8, 16), '#9A958A', mt(0, .4, 0)), part(new THREE.CylinderGeometry(2.1, 2.1, .2, 16), '#2B3A44', mt(0, 19.2, 0)), part(new THREE.TorusGeometry(2, .05, 4, 24), '#2B3A44', new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(mt(0, 20.15, 0))));
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; p.push(box(Math.cos(a) * 2, 19.7, Math.sin(a) * 2, .05, .9, .05, '#2B3A44'), box(Math.cos(a + .26) * 1.42, 20.2, Math.sin(a + .26) * 1.42, .07, 2, .07, '#2B3A44')); }
+    p.push(part(new THREE.CylinderGeometry(.18, .25, .5, 8), '#2B3A44', mt(0, 23, 0)), part(new THREE.SphereGeometry(.22, 8, 6), '#2B3A44', mt(0, 23.4, 0)));
+    for (const [y, a] of [[5, .4], [9.6, 2.2], [14, .9]]) { const r = 2.2 - y / 3.2 * .18 + .02; p.push(box(Math.cos(a) * r, y, Math.sin(a) * r, .45, .7, .45, '#2B3A44', -a)); }
+    p.push(box(0, 1.6, 2.05, .9, 1.8, .2, '#2B3A44'), box(4, 1.1, 2.02, .9, 1.9, .06, '#4A5560'), box(2.7, 1.7, 2.02, .8, .8, .05, '#2B3A44'), box(5.3, 1.7, 2.02, .8, .8, .05, '#2B3A44'), box(5.4, 4.5, 0, .6, 1.4, .6, '#C9C2B4')); return p; },
   tower: () => [part(new THREE.CylinderGeometry(3, 3.4, 13, 10), '#9C968A', mt(0, 6.5, 0)), ...Array.from({ length: 8 }, (_, i) => box(Math.cos(i * .785) * 2.9, 13.5, Math.sin(i * .785) * 2.9, 1.1, 1.2, 1.1, '#9C968A')), box(5, 2, 1, 6, 4, .9, '#8C877C', .4)],
   adobe: () => [box(0, 2, 0, 12, 4, 8, '#D4A27A'), box(0, 4.15, 0, 12.4, .3, 8.4, '#C49268'), box(-3, 5.2, 0, 5, 2.2, 5, '#D9AA82'), box(0, 1.4, 4.05, 2, 2.8, .1, '#6E4A32'),
     ...windows(0, 2.4, 4.02, 9, 3, '#3A2E28'), ...Array.from({ length: 6 }, (_, i) => part(new THREE.CylinderGeometry(.12, .12, 1.2, 6), '#6E4A32', new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(mt(-5 + i * 2, 3.7, 4.4)))),
     part(new THREE.CylinderGeometry(.5, .6, 3.5, 8), '#5E7A4A', mt(8, 1.75, 2)), part(new THREE.CylinderGeometry(.3, .3, 1.6, 8), '#5E7A4A', new THREE.Matrix4().makeRotationZ(1.2).premultiply(mt(8.8, 2.4, 2)))],
-  hut: () => [box(0, 1.6, 0, 7, 3.2, 5, '#8A7A66'), gable(0, 3.2, 0, 7.6, 2.6, 5.6, '#3E4A52'), box(2.4, 4.2, 0, .9, 2, .9, '#6E6A62')],
-  boathouse: () => [box(0, 2, 0, 9, 4, 7, '#6F8F9A'), gable(0, 4, 0, 9.6, 3, 7.6, '#F2EBE8'), box(0, .5, 7, 3, .25, 8, '#7A5A3C'), box(0, 2, 3.55, 3.5, 3, .1, '#2B3A44')],
-  mill: () => { const p = [box(0, 3, 0, 9, 6, 8, '#B8AE98'), gable(0, 6, 0, 9.6, 3.5, 8.6, '#7A3B2E')]; const w = new THREE.CylinderGeometry(3.2, 3.2, .8, 16); w.rotateX(Math.PI / 2); w.rotateY(Math.PI / 2); p.push(part(w, '#5A4632', mt(5, 3, 0))); return p; } };
+  hut: () => [box(0, 1.6, 0, 7, 3.2, 5, '#8A7A66'), gable(0, 3.2, 0, 7.6, 2.6, 5.6, '#3E4A52'), box(2.4, 4.2, 0, .9, 2, .9, '#6E6A62'),
+    // swing-props: a stone footing, plank lines, a door with a step, two windows with frames, a stone chimney cap, a bench by the door
+    box(0, .2, 0, 7.3, .4, 5.3, '#7A766C'), ...[.8, 1.6, 2.4].map(y => box(0, y, 2.52, 7, .04, .03, '#6E604E')), box(-1.6, 1.15, 2.53, 1, 2, .06, '#4A3A2A'), box(-1.6, .1, 2.9, 1.2, .2, .6, '#7A766C'),
+    box(1.2, 1.8, 2.53, .9, .8, .05, '#E8E0C8'), box(1.2, 1.8, 2.56, .75, .65, .03, '#2B3A44'), box(-3.53, 1.8, 0, .05, .8, .9, '#E8E0C8'), box(-3.56, 1.8, 0, .03, .65, .75, '#2B3A44'), box(2.4, 5.25, 0, 1.1, .2, 1.1, '#5A5650'),
+    box(.3, .45, 3.1, 1.6, .08, .4, '#7A5A3C'), box(-.4, .22, 3.1, .08, .44, .35, '#5A4632'), box(1, .22, 3.1, .08, .44, .35, '#5A4632')],
+  boathouse: () => { const p = [box(0, 2, 0, 9, 4, 7, '#6F8F9A'), gable(0, 4, 0, 9.6, 3, 7.6, '#F2EBE8'), box(0, .5, 7, 3, .25, 8, '#7A5A3C'), box(0, 2, 3.55, 3.5, 3, .1, '#2B3A44')];
+    // swing-props: weatherboard lines, a framed boat door, side windows, the jetty on pilings with a rail and a moored rowing boat, a lantern
+    for (let y = .5; y < 4; y += .45) p.push(box(0, y, 3.52, 9, .04, .03, '#5E7E8A'), box(4.52, y, 0, .03, .04, 7, '#5E7E8A'));
+    p.push(box(0, 3.6, 3.58, 3.9, .2, .1, '#F2EBE8'), box(-1.85, 2, 3.58, .2, 3.2, .1, '#F2EBE8'), box(1.85, 2, 3.58, .2, 3.2, .1, '#F2EBE8'), box(4.53, 2.3, -1.5, .05, .9, 1.2, '#2B3A44'), box(4.53, 2.3, 1.5, .05, .9, 1.2, '#2B3A44'), box(4.56, 2.3, -1.5, .04, 1.05, 1.35, '#F2EBE8'));
+    for (let z = 3.6; z <= 11; z += 1.6) for (const x of [-1.4, 1.4]) p.push(cyl(.12, .14, 1.6, 6, '#5A4632', mt(x, -.2, z)), cyl(.05, .05, .9, 5, '#5A4632', mt(x, 1.05, z)));
+    p.push(box(1.4, 1.45, 7.3, .06, .06, 7.4, '#6E5238'), box(-1.4, 1.45, 7.3, .06, .06, 7.4, '#6E5238'));
+    const hull = new THREE.CylinderGeometry(.6, .6, 3.6, 10, 1, false, 0, Math.PI); hull.rotateZ(Math.PI / 2); hull.rotateY(Math.PI / 2); hull.scale(1, .6, 1); p.push(part(hull, '#E8E0C8', mt(2.6, .25, 9)), box(2.6, .3, 9, 1.1, .05, 3.4, '#7A5A3C'));
+    p.push(box(1.4, 1.75, 3.6, .2, .3, .2, '#2B2B2B'), box(1.4, 1.75, 3.6, .14, .2, .14, '#FFE9A8')); return p; },
+  mill: () => { const p = [box(0, 3, 0, 9, 6, 8, '#B8AE98'), gable(0, 6, 0, 9.6, 3.5, 8.6, '#7A3B2E')]; const w = new THREE.CylinderGeometry(3.2, 3.2, .8, 16); w.rotateX(Math.PI / 2); w.rotateY(Math.PI / 2); p.push(part(w, '#5A4632', mt(5, 3, 0)));
+    // swing-props: the wheel's hub, spokes and paddles, windows with sills, a door, a chimney, the leat that feeds the wheel
+    p.push(part(new THREE.CylinderGeometry(.5, .5, 1.1, 8), '#3A2E22', new THREE.Matrix4().makeRotationZ(Math.PI / 2).premultiply(mt(5, 3, 0))));
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, R = new THREE.Matrix4().makeRotationX(a); if (k < 6) p.push(part(new THREE.BoxGeometry(.1, .16, 6.3), '#4A3A2A', R.clone().premultiply(mt(5.45, 3, 0))));
+      p.push(part(new THREE.BoxGeometry(.9, .1, .75), '#6E5238', new THREE.Matrix4().makeTranslation(0, 0, 3.2).premultiply(R).premultiply(mt(5.45, 3, 0)))); }
+    for (const z of [-2.6, 0, 2.6]) for (const y of [2, 4.4]) p.push(box(4.53, y, z, .06, 1, .8, '#2B3A44'), box(4.6, y - .55, z, .14, .08, 1, '#9A9284'));
+    p.push(box(-4.53, 1.2, 0, .08, 2.4, 1.3, '#4A3A2A'), box(-2.5, 8.3, -2.5, 1, 2.2, 1, '#9A9284'), box(5.4, 6.3, 0, 1.2, .3, 1.4, '#6E5238')); return p; } };
+// ---- swing-props: ground-object shapes, made in code once per kind (no textures) ----
+// a rock: a welded icosahedron pushed about by a few waves (a boulder, not a gem), the base flattened into the ground. Vertex colours: the
+// stone with darker strata and cracks, pale lichen rosettes and moss on the faces that look up, dark where it meets the ground
+const _wav = (x, y, z, ph) => Math.sin(x * 2.1 + ph) * Math.cos(z * 1.7 - ph * .6) * .5 + Math.sin(y * 3.3 + x * 1.3 + ph * 1.7) * .25 + Math.sin((x - z) * 5.1 + ph * 2.3) * .12;
+const _weld = g => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, map = new Map(), pos = [], idx = []; for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4);
+    let j = map.get(k); if (j === undefined) { j = pos.length / 3; map.set(k, j); pos.push(p.getX(i), p.getY(i), p.getZ(i)); } idx.push(j); }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); return o; };
+const _ROCK = {};
+export function rockGeo(det = 1, stone = '#8E8A80', moss = '#6E7A44', flat = true) { const key = det + stone + moss + flat; if (_ROCK[key]) return _ROCK[key];
+  const g = _weld(new THREE.IcosahedronGeometry(1, det)), p = g.attributes.position, ph = 1.7;
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 1 + .22 * _wav(x, y, z, ph) + .1 * Math.sign(Math.sin(x * 4 + z * 3)) * Math.abs(Math.sin(y * 6)); x *= k * 1.15; z *= k; y *= k * .78;
+    if (y < -.18) y = -.18 - (y + .18) * .25;   // a flat base that sits in the ground
+    p.setXYZ(i, x, y, z); }
+  let out = flat ? g.toNonIndexed() : g; out.computeVertexNormals(); const q = out.attributes.position, n = out.attributes.normal, c = new Float32Array(q.count * 3), S = C(stone), L = C('#C9C7A8'), L2 = C('#B89A5A'), M = C(moss), t = new THREE.Color();
+  for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), up = n.getY(i), str = .9 + .12 * Math.sin(y * 17 + x * 2) + .05 * Math.sin((x + z) * 23);
+    t.copy(S).multiplyScalar(str * (.62 + .38 * Math.min(1, (y + .2) * 1.8)));   // strata, dark at the foot
+    const lich = Math.max(0, Math.sin(x * 9.1 + z * 6.3) * Math.sin(z * 7.7 - y * 5.2) + Math.sin(x * 3.1 - z * 4.7) * .4 - .55) * Math.max(0, up + .2);
+    if (lich > 0) t.lerp((Math.sin(x * 13 + z * 11) > .3 ? L2 : L), Math.min(.8, lich * 2.2));   // pale and ochre lichen rosettes
+    if (up > .55) t.lerp(M, Math.min(.55, (up - .55) * 1.6 * (.6 + .4 * Math.sin(x * 5 + z * 4))));   // moss on the top
+    c[i * 3] = t.r; c[i * 3 + 1] = t.g; c[i * 3 + 2] = t.b; }
+  out.setAttribute('color', new THREE.BufferAttribute(c, 3)); return _ROCK[key] = out; }
+// a rock in a merged mesh (the tee boulders): the shape at radius r in its stone colour, placed by m
+const rockPart = (r, stone, m) => { const g = rockGeo(1, stone, '#5E7040').clone(); g.scale(r, r, r); g.applyMatrix4(m); return g; };
+// a bush: four to six leafy masses in one welded mesh, dark underneath and inside, light on top; gorse adds yellow flowers on the faces in the sun
+const _BUSH = {};
+export function bushGeo(gorse = false, col = '#3E6131') { const key = gorse + col; if (_BUSH[key]) return _BUSH[key];
+  let sd = gorse ? 71 : 37; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, parts = [], G = C(col), Y = C('#E8C53A'), Y2 = C('#F2D85A'), t = new THREE.Color(), nM = gorse ? 6 : 5;
+  for (let m = 0; m < nM; m++) { const a = m / nM * 6.28 + r() * .8, d = m === 0 ? 0 : .45 + r() * .3, sz = m === 0 ? .78 : .5 + r() * .25, g = _weld(new THREE.IcosahedronGeometry(1, 1)), p = g.attributes.position, ph = r() * 9;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .14 * Math.sin(x * 4 + ph) * Math.cos(z * 3.6 - y * 2 + ph); p.setXYZ(i, x * k * sz + Math.cos(a) * d, Math.max(-.05, y * k * sz * .72 + .42 + (m ? -.08 : .12)), z * k * sz + Math.sin(a) * d); }
+    g.computeVertexNormals(); const n = g.attributes.normal, c = new Float32Array(p.count * 3), warm = (r() - .5) * .16;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), out = Math.min(1, Math.hypot(x, z) / 1.1), up = n.getY(i), k = (.5 + .5 * Math.min(1, y / .95)) * (.78 + .22 * out) * (.86 + .2 * (up * .5 + .5));
+      t.copy(G).multiplyScalar(k); t.r *= 1 + warm; t.b *= 1 - warm;
+      if (gorse && up > -.1 && Math.sin(x * 23 + z * 19) * Math.sin(y * 21 - x * 7) > .25) t.lerp(Math.sin(x * 31) > 0 ? Y : Y2, .85 * (.6 + .4 * up));   // gorse flowers
+      c[i * 3] = t.r; c[i * 3 + 1] = t.g; c[i * 3 + 2] = t.b; }
+    g.setAttribute('normal', n); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); parts.push(g); }
+  let nv = 0, ni = 0; for (const g of parts) { nv += g.attributes.position.count; ni += g.index.count; } const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), cl = new Float32Array(nv * 3), idx = new Uint16Array(ni); let o = 0, io = 0;
+  for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); cl.set(g.attributes.color.array, o * 3); for (let i = 0; i < g.index.count; i++) idx[io++] = g.index.getX(i) + o; o += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(cl, 3)); out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return _BUSH[key] = out; }
 // swing-perf-3: the decor in steps (a generator that yields between its parts), so the next hole's decor is made in slices while the
 // hole-out card shows (world.js holeSteps). dress() makes it all at once
 export function dress(world, H, G, desat) { const it = dressSteps(world, H, G, desat); let r; while (!(r = it.next()).done); return r.value; }
 export function* dressSteps(world, H, G, desat) {
-  const T = THEMES[themeKey(H)], [X0, X1, Y0, Y1] = H.bounds, D = { anim: [] };
+  const TK = themeKey(H), T = THEMES[TK], [X0, X1, Y0, Y1] = H.bounds, D = { anim: [], props: [] }, QQ = world.Q || {};   // D.props: the placed ground objects [x, y, kind] (surface.test.mjs checks them)
   let s = (H.spec.seed || 1) * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), E = new THREE.Euler();
   const lam = (o = {}) => new THREE.MeshLambertMaterial(o), vc = lam({ vertexColors: true }), z = (x, y) => H.h(x, y), zx = (x, y) => H.hExact(x, y);
@@ -101,15 +179,27 @@ export function* dressSteps(world, H, G, desat) {
   const shrubs = []; for (const t of H.trees) for (let q = 0; q < 2; q++) if (rnd() < .45) { const a = rnd() * 6.28, r = t[2] + 1.5 + rnd() * 3, x = t[0] + Math.cos(a) * r, y = t[1] + Math.sin(a) * r; if (freeAt(x, y, 1.5)) shrubs.push([x, y, .6 + rnd() * .6, rnd()]); }
   for (let i = 0; i < 140; i++) { const side = i % 2, x = side ? X0 - 2 - rnd() * 10 : X1 + 2 + rnd() * 10, y = Y0 + rnd() * (Y1 - Y0); if (freeAt(x, y)) shrubs.push([x, y, .7 + rnd() * .5, rnd()]); }
   if (T.gorse) for (let i = 0; i < 260; i++) { const x = X0 + rnd() * (X1 - X0), y = Y0 + rnd() * (Y1 - Y0); if (freeAt(x, y, 4)) shrubs.push([x, y, .5 + rnd() * .5, 2 + rnd()]); }
-  const sg = new THREE.IcosahedronGeometry(1, 1); sg.scale(1.3, .75, 1.3); sg.translate(0, .45, 0); const shC = C(T.shrub);
-  inst(sg, lam({ flatShading: true }), shrubs, (p, i, m) => { M.compose(V.set(p[0], z(p[0], p[1]) - .1, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.setScalar(p[2])); const c = desat(shC).multiplyScalar(.85 + (p[3] % 1) * .3); if (p[3] >= 2) c.lerp(C('#C9A72A'), .45); m.setColorAt(i, c); }, 'shrubs');
+  // swing-props: bushes as clusters of leafy masses with depth (dark inside and underneath), gorse in its own mesh with its flowers
+  const shC = C(T.shrub), bush = shrubs.filter(p => p[3] < 2), gorse = shrubs.filter(p => p[3] >= 2), bm = lam({ vertexColors: true });
+  inst(bushGeo(false, '#FFFFFF'), bm, bush, (p, i, m) => { M.compose(V.set(p[0], z(p[0], p[1]) - .12, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(p[2] * 1.25, p[2] * (.85 + p[3] * .3), p[2] * 1.25)); m.setColorAt(i, desat(shC).multiplyScalar(.85 + p[3] * .3)); }, 'shrubs');
+  if (gorse.length) inst(bushGeo(true, '#4E5A2C'), bm, gorse, (p, i, m) => { M.compose(V.set(p[0], z(p[0], p[1]) - .12, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(p[2] * 1.3, p[2] * (.75 + (p[3] % 1) * .3), p[2] * 1.3)); m.setColorAt(i, desat('#FFFFFF').multiplyScalar(.85 + (p[3] % 1) * .25)); }, 'gorse');
   yield;
   // ---------- wildflowers: drifts of coloured points in rough and fescue ----------
-  { const pos = [], col = []; for (let k = 0; k < 45; k++) { const cx = X0 + rnd() * (X1 - X0), cy = Y0 + rnd() * (Y1 - Y0); if (!freeAt(cx, cy, 3)) continue; const fc = desat(pick(T.flowers)), r = 3 + rnd() * 7;
-      for (let i = 0; i < 90; i++) { const a = rnd() * 6.28, d = Math.sqrt(rnd()) * r, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; const sf = H.surf(x, y); if (sf !== 'rough' && sf !== 'fescue' && sf !== 'ob') continue;
-        pos.push(x, z(x, y) + .18 + rnd() * .15, -y); const c = fc.clone().multiplyScalar(.85 + rnd() * .25); col.push(c.r, c.g, c.b); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const pm = new THREE.PointsMaterial({ size: .16, vertexColors: true, sizeAttenuation: true }); G.add(new THREE.Points(g, pm)); D.flowers = pos.length / 3; }
+  // swing-props: a drift is five to nine clumps, each a tight group of flowers on one plant (so they read as plants, not a spray of dots),
+  // only on rough, fescue or out of bounds and never within 6 m of a fairway, a green or a tee. Round heads with a dark eye (Q.flowerHeads)
+  { const pos = [], col = [], sz = [], play = /fairway|green|fringe|tee/, away = (x, y) => { for (const [dx, dy] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [4.2, 4.2], [-4.2, -4.2], [4.2, -4.2], [-4.2, 4.2]]) if (play.test(H.surf(x + dx, y + dy))) return false; return true; };
+    for (let k = 0; k < 45; k++) { const cx = X0 + rnd() * (X1 - X0), cy = Y0 + rnd() * (Y1 - Y0); if (!freeAt(cx, cy, 3) && !away(cx, cy)) continue; const fc = desat(pick(T.flowers)), r = 2.5 + rnd() * 6, nc = 5 + Math.floor(rnd() * 5);
+      for (let q = 0; q < nc; q++) { const a0 = rnd() * 6.28, d0 = Math.sqrt(rnd()) * r, qx = cx + Math.cos(a0) * d0, qy = cy + Math.sin(a0) * d0, cr = .25 + rnd() * .5, nf = 6 + Math.floor(rnd() * 12), hh = .14 + rnd() * .22;
+        const sf0 = H.surf(qx, qy); if ((sf0 !== 'rough' && sf0 !== 'fescue' && sf0 !== 'ob') || wet(qx, qy) || !away(qx, qy)) continue;
+        for (let i = 0; i < nf; i++) { const a = rnd() * 6.28, d = Math.sqrt(rnd()) * cr, x = qx + Math.cos(a) * d, y = qy + Math.sin(a) * d;
+          pos.push(x, z(x, y) + hh * (.7 + rnd() * .5), -y); const c = fc.clone().multiplyScalar(.82 + rnd() * .3); col.push(c.r, c.g, c.b); sz.push(.75 + rnd() * .6); } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aSz', new THREE.Float32BufferAttribute(sz, 1));
+    const pm = new THREE.PointsMaterial({ size: .17, vertexColors: true, sizeAttenuation: true });
+    if (QQ.flowerHeads) pm.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aSz;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * aSz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  vec2 fq = gl_PointCoord - .5; float fr = length(fq), fa = atan(fq.y, fq.x); if (fr > .5 * (.72 + .28 * abs(cos(fa * 2.5)))) discard;`).replace('#include <opaque_fragment>', `outgoingLight *= fr < .13 ? .45 : .92 + .2 * fr;   // the flower's eye, lighter petal tips
+  #include <opaque_fragment>`); };
+    G.add(new THREE.Points(g, pm)); D.flowers = pos.length / 3; }
   yield;
   // ---------- rocks: outcrops outside play, stones on shores ----------
   const rocks = []; for (let i = 0; i < (T.rocks || 12); i++) { const x = X0 - 10 + rnd() * (X1 - X0 + 20), y = Y0 + rnd() * (Y1 - Y0 + 40); if ((freeAt(x, y, 3) || !H.inBounds(x, y)) && !wet(x, y)) rocks.push([x, y, .6 + rnd() * (T.rocks ? 2.2 : 1.2), rnd()]); }
@@ -123,9 +213,10 @@ export function* dressSteps(world, H, G, desat) {
     const dp = H.wMesh.deep; if (themeKey(H) !== 'saltmarsh' && dp.length > 6) { const near = dp.filter(p => p[3] < 6.5);   // lily pads drift in two or three sheltered groups near the bank
       for (let gk = 0; gk < 3 && near.length; gk++) { const c = near[Math.floor(rnd() * near.length)], n = 4 + Math.floor(rnd() * 7); for (let b = 0; b < n; b++) { const q = near[Math.floor(rnd() * near.length)], f = rnd() * .5; if (Math.hypot(q[0] - c[0], q[1] - c[1]) > 9) continue; pads.push([c[0] + (q[0] - c[0]) * f + (rnd() - .5) * 2, c[1] + (q[1] - c[1]) * f + (rnd() - .5) * 2, .35 + rnd() * .45, rnd(), c[2] + .03]); } } }
     D.waterPts = pts; { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length, mx = (H.tee[0] + H.cup[0]) / 2, my = (H.tee[1] + H.cup[1]) / 2, sc = q => (q[0] - cx) * (cx - mx) + (q[1] - cy) * (cy - my), p = pts.reduce((a, q) => sc(q) > sc(a) ? q : a, pts[0]), l = Math.hypot(p[0] - cx, p[1] - cy) || 1; D.boat = [p[0] + (p[0] - cx) / l * 7, p[1] + (p[1] - cy) / l * 7]; } }
-  const rg = new THREE.DodecahedronGeometry(1, 0); rg.scale(1, .6, 1.2);
-  inst(rg, lam({ flatShading: true }), rocks, (p, i, m) => { M.compose(V.set(p[0], zx(p[0], p[1]) + p[2] * .15, -p[1]), Q.setFromEuler(E.set(p[3], p[3] * 9, 0)), SC.setScalar(p[2])); m.setColorAt(i, desat('#8E8A80').multiplyScalar(.8 + p[3] * .35)); }, 'rocks');
-  inst(rg, lam({ flatShading: true }), stones, (p, i, m) => { M.compose(V.set(p[0], zx(p[0], p[1]) + p[2] * .15, -p[1]), Q.setFromEuler(E.set(p[3], p[3] * 9, 0)), SC.setScalar(p[2])); m.setColorAt(i, desat('#8E8A80').multiplyScalar(.8 + p[3] * .35)); }, 'shore-stones', true); // stones in the shallows
+  // swing-props: rocks with a real shape (rockGeo), lichen and moss; the stone per course (granite, sandstone, grey links stone)
+  const RS = TK === 'alpine' ? ['#8E8C86', '#5E7040'] : TK === 'heath' ? ['#A08E74', '#6E7A3E'] : TK === 'saltmarsh' ? ['#8A8A84', '#7A7A4A'] : ['#8E8A80', '#5E7A3A'], rg = rockGeo(QQ.rockDetail || 1, RS[0], RS[1]), rmat = lam({ vertexColors: true, flatShading: true });
+  const rockAt = (p, i, m) => { const a = p[3] * 9, sq = .75 + (p[3] * 7 % 1) * .5; M.compose(V.set(p[0], zx(p[0], p[1]) - p[2] * .08, -p[1]), Q.setFromEuler(E.set((p[3] - .5) * .25, a, ((p[3] * 13) % 1 - .5) * .25)), SC.set(p[2] * sq, p[2] * (.6 + p[3] * .5), p[2] / sq)); m.setColorAt(i, desat('#FFFFFF').multiplyScalar(.82 + p[3] * .3)); };
+  inst(rg, rmat, rocks, rockAt, 'rocks'); inst(rg, rmat, stones, rockAt, 'shore-stones', true); // stones in the shallows
   { const pg = new THREE.CircleGeometry(1, 12, .35, 5.6); pg.rotateX(-Math.PI / 2);
     inst(pg, lam({ side: THREE.DoubleSide }), pads, (p, i, m) => { M.compose(V.set(p[0], p[4], -p[1]), Q.setFromEuler(E.set(0, p[3] * 6.28, 0)), SC.setScalar(p[2])); m.setColorAt(i, desat(p[3] > .8 ? '#8FA650' : p[3] > .4 ? '#5E7E3A' : '#4E6E36').multiplyScalar(.85 + p[3] * .25)); }, 'lily-pads', true); }
   // reeds on the shore
@@ -145,17 +236,25 @@ export function* dressSteps(world, H, G, desat) {
     if (ALP) { const tr = (() => { let q = (H.spec.seed || 1) * 9301 + 49297; return () => (q = (q * 9301 + 49297) % 233280) / 233280; })(), dir = Math.atan2(H.cup[0] - tx, H.cup[1] - ty), cd = Math.cos(dir), sd = Math.sin(dir);
       const at = (fx, fy) => [tx + cd * fx + sd * fy, ty - sd * fx + cd * fy];   // fx across the line of play, fy along it
       for (let k = 0; k < 11; k++) { const side = k % 2 ? 1 : -1, [x, y] = k < 8 ? at(side * (7.5 + tr() * 6), -8 + tr() * 18) : at((tr() - .5) * 14, -11 - tr() * 5), r = .45 + tr() * 1.1;
-        parts.push(part(new THREE.DodecahedronGeometry(r, 0), tr() < .5 ? '#8E8C86' : '#7A7872', new THREE.Matrix4().compose(new THREE.Vector3(x, z(x, y) + r * .25, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(tr() * 3, tr() * 6, 0)), new THREE.Vector3(1.2, .65, 1)))); }
+        const dk = tr() < .5; parts.push(rockPart(r, dk ? '#8E8C86' : '#7A7872', new THREE.Matrix4().compose(new THREE.Vector3(x, z(x, y) - r * .06, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler((tr() - .5) * .3, tr() * 6, 0)), new THREE.Vector3(1.2, .85, 1)))); }   // swing-props: real rock shapes
       for (const sd of [-1, 1]) for (let k = 0; k < 5; k++) { const [x, y] = at(sd * (4.6 + k * 1.1 + tr() * .8), 8.5 + k * 1.3 + tr() * 1.5), r = .35 + tr() * .45;   // the pad's front corners: a rim of stones, the middle left open
-        parts.push(part(new THREE.DodecahedronGeometry(r, 0), tr() < .5 ? '#A5A29A' : '#918E87', new THREE.Matrix4().compose(new THREE.Vector3(x, z(x, y) + r * .2, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler(tr() * 3, tr() * 6, 0)), new THREE.Vector3(1.3, .6, 1.1)))); } }
-    const sx = tx - 8, sy = ty - 4, sz = z(sx, sy); parts.push(box(sx, sz + .7, -sy, .12, 1.4, .12, '#4A3A2A'), box(sx, sz + 1.5, -sy, 1.6, .9, .12, '#1F3B2C'), box(sx, sz + 1.5, -sy + .07, 1.3, .6, .02, '#E9DAA9'));
-    const bx = tx + 8.5, by = ty - 2, bz = z(bx, by); parts.push(box(bx, bz + .45, -by, .5, .08, 2, '#7A5A3C'), box(bx + .22, bz + .75, -by, .08, .5, 2, '#7A5A3C'), box(bx, bz + .22, -by - .8, .45, .45, .08, '#3A3A3A'), box(bx, bz + .22, -by + .8, .45, .45, .08, '#3A3A3A'));
-    const wx = tx - 7.5, wy = ty + 3, wz = z(wx, wy); parts.push(box(wx, wz + .5, -wy, .08, 1, .08, '#2B2B2B'), part(new THREE.CylinderGeometry(.16, .16, .35, 8), '#1F5F3A', mt(wx, wz + 1.05, -wy)));
+        const lt = tr() < .5; parts.push(rockPart(r, lt ? '#A5A29A' : '#918E87', new THREE.Matrix4().compose(new THREE.Vector3(x, z(x, y) - r * .05, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler((tr() - .5) * .3, tr() * 6, 0)), new THREE.Vector3(1.3, .75, 1.1)))); } }
+    // swing-props: the tee sign (the hole drawn on it), a slatted bench with iron ends, a ball washer with its paddle and towel, and a bin: beside
+    // and behind the tee, out of the line of play (the same places as before; D.props keeps them for surface.test.mjs)
+    const WOOD = SALT ? '#9C8D74' : HERON ? '#7A6046' : '#7A5A3C', hasW = H.spec.layers.some(L => L.s === 'water');
+    // a free spot near (x, y): the nearest point, in rings out to 9 m, with no fairway, green, fringe, sand or water within r (the tee is allowed)
+    const offPlay = (x, y, r) => { for (const [dx, dy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { if (/fairway|green|fringe|bunker|pot|water/.test(H.surf(x + dx, y + dy)) || wet(x + dx, y + dy)) return false; } return true; };
+    const spot = (x, y, r = 1) => { if (offPlay(x, y, r)) return [x, y]; for (let d = 1; d <= 9; d += 1) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, q = [x + Math.cos(a) * d, y + Math.sin(a) * d]; if (offPlay(q[0], q[1], r)) return q; } return null; };
+    let [sx, sy] = spot(tx - 8, ty - 4) || [tx - 8, ty - 4]; parts.push(...signP(loc(sx, z(sx, sy), sy, 0), hasW)); D.props.push([sx, sy, 'sign']);
+    const [bx, by] = spot(tx + 8.5, ty - 2) || [tx + 8.5, ty - 2]; parts.push(...benchP(loc(bx, z(bx, by) - .02, by, Math.PI / 2), WOOD)); D.props.push([bx, by, 'bench']);
+    const [wx, wy] = spot(tx - 7.5, ty + 3) || [tx - 7.5, ty + 3]; parts.push(...washerP(loc(wx, z(wx, wy), wy, .3))); D.props.push([wx, wy, 'washer']);
+    { const [nx, ny] = spot(wx - .9, wy - .5, .6) || [wx - .9, wy - .5]; parts.push(...binP(loc(nx, z(nx, ny), ny))); D.props.push([nx, ny, 'bin']); }
     // yardage posts at 100/150/200 m from the pin, at the edge of the main fairway
     const F = H.spec.fair[0]; if (F) { const P = F.pts; for (const [d, col] of [[100, '#C94F3D'], [150, '#F2EBE8'], [200, '#2F6DB5']]) { let best = null, be = 1e9;
       for (let i = 1; i < P.length; i++) for (let t = 0; t <= 1; t += .02) { const x = P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, y = P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t, e = Math.abs(Math.hypot(H.cup[0] - x, H.cup[1] - y) - d); if (e < be) { be = e; best = [x, y, P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]]; } }
-      if (!best || be > 3 || best[1] < ty + 30) continue; const l = Math.hypot(best[2], best[3]) || 1; for (const sd of [-1, 1]) { const x = best[0] - best[3] / l * sd * (F.w / 2 + 3), y = best[1] + best[2] / l * sd * (F.w / 2 + 3); if (!H.inBounds(x, y)) continue; const pz = z(x, y);
-        parts.push(box(x, pz + .5, -y, .14, 1, .14, col), box(x, pz + 1.05, -y, .3, .12, .3, '#1F3B2C')); } } }
+      if (!best || be > 3 || best[1] < ty + 30) continue; const l = Math.hypot(best[2], best[3]) || 1; for (const sd of [-1, 1]) { let x, y, okP = false; for (const o of [3, 4.5, 6, 8]) { x = best[0] - best[3] / l * sd * (F.w / 2 + o); y = best[1] + best[2] / l * sd * (F.w / 2 + o); if (H.inBounds(x, y) && offPlay(x, y, .8)) { okP = true; break; } }
+        if (!okP) continue; const pz = z(x, y);   // swing-props: in the rough beside the fairway, never on another fairway or in water
+        parts.push(box(x, pz + .42, -y, .16, .84, .16, '#F2EEE4'), box(x, pz + .78, -y, .17, .14, .17, col), box(x, pz + .88, -y, .22, .05, .22, '#3A3A38'), box(x, pz + .03, -y, .3, .06, .3, '#7A766C')); D.props.push([x, y, 'yardage']); } } }   // swing-props: a white post with the colour band, a cap and a footing
     // v4: a rake lying just outside each bunker (on the side away from the line of play, tines down), and a bench behind the green
     for (const L of H.spec.layers) { if (L.s !== 'bunker' && L.s !== 'pot') continue; const a0 = Math.atan2(L.x - H.cup[0] * .5 - H.tee[0] * .5, L.y - H.cup[1] * .5 - H.tee[1] * .5);
       for (let r = 1; r < 30; r += .5) { const x = L.x + Math.sin(a0) * r, y = L.y + Math.cos(a0) * r, sf = H.surf(x, y); if (sf === 'bunker' || sf === 'pot') continue; if (sf === 'water' || sf === 'green' || sf === 'path') break;
@@ -172,9 +271,8 @@ export function* dressSteps(world, H, G, desat) {
       let placed = false; for (const sd of [1.9, -1.9, 2.3, -2.3, 1.6, -1.6]) for (let d = Math.max(H.green.rx, H.green.ry) + 6; d < 20 && !placed; d += 1) { const a = Math.atan2(ax, ay) + sd, bx = gx + Math.sin(a) * d, by = gy + Math.cos(a) * d, sf = H.surf(bx, by);
         if (!H.inBounds(bx, by) || placed || !/rough|semi|fescue|heather|deep|fringe/.test(sf)) continue; let bad = false; for (let k = 0; k < 8 && !bad; k++) { const q = k * .785, s2 = H.surf(bx + Math.sin(q) * 2.5, by + Math.cos(q) * 2.5); if (/water|bunker|pot|green|path|waste/.test(s2)) bad = true; }
         if (bad || Math.abs(z(bx + 1, by) - z(bx - 1, by)) > .12 || Math.abs(z(bx, by + 1) - z(bx, by - 1)) > .12) continue; let tr = false; try { tr = (H.treesNear(bx, by, 2) || []).length > 0; } catch (e) {} if (tr) continue;
-        const bz = z(bx, by), ry = Math.atan2(gx - bx, gy - by), wood = SALT ? '#9C8D74' : '#7A5A3C';
-        parts.push(box(bx, bz + .45, -by, 1.9, .07, .5, wood, ry), box(bx - Math.cos(ry) * 0 + Math.sin(ry) * -.22, bz + .78, -(by + Math.cos(ry) * -.22), 1.9, .4, .06, wood, ry),
-          box(bx + Math.cos(ry) * .8, bz + .17, -(by - Math.sin(ry) * .8), .08, .6, .45, '#3A3A3A', ry), box(bx - Math.cos(ry) * .8, bz + .17, -(by + Math.sin(ry) * .8), .08, .6, .45, '#3A3A3A', ry)); D.bench = [bx, by]; placed = true; } }
+        const bz = z(bx, by), ry = Math.atan2(gx - bx, gy - by);
+        parts.push(...benchP(loc(bx, bz - .02, by, -ry), WOOD)); D.bench = [bx, by]; D.props.push([bx, by, 'bench']); placed = true; } }   // swing-props: the slatted bench, facing the green
     G.add(new THREE.Mesh(merge(parts), vc)); }
   yield;
   // ---------- bridges where the cart path meets water; fences on some holes ----------
@@ -182,8 +280,12 @@ export function* dressSteps(world, H, G, desat) {
       for (let t = 0; t <= l; t += 1) { const x = a[0] + (b[0] - a[0]) * t / l, y = a[1] + (b[1] - a[1]) * t / l, wet = H.surf(x, y) === 'water';
         if (wet && !run) run = [t, t]; if (wet) run[1] = t; if ((!wet || t + 1 > l) && run) { const t0 = run[0] - 3, t1 = run[1] + 3, mx = a[0] + (b[0] - a[0]) * (t0 + t1) / 2 / l, my = a[1] + (b[1] - a[1]) * (t0 + t1) / 2 / l, len = t1 - t0, ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
           const bz = Math.max(z(a[0] + (b[0] - a[0]) * t0 / l, a[1] + (b[1] - a[1]) * t0 / l), z(a[0] + (b[0] - a[0]) * t1 / l, a[1] + (b[1] - a[1]) * t1 / l)) + .3;
-          parts.push(box(mx, bz, -my, 3.2, .25, len, '#8A6A48', ang)); for (const sd of [-1.5, 1.5]) { const ox = Math.cos(ang) * sd, oy = -Math.sin(ang) * sd; parts.push(box(mx + ox, bz + .55, -my - oy, .12, .1, len, '#6E5238', ang));
-            for (let k = 0; k <= len; k += 2.5) { const f = (k - len / 2); parts.push(box(mx + ox + Math.sin(ang) * f, bz + .3, -my - oy - Math.cos(ang) * f, .14, .6, .14, '#5A4632', ang)); } } run = null; } } } }
+          { const L = loc(mx, bz, my, ang), nP = Math.max(4, Math.round(len / .32)), arch = Math.min(.5, len * .04);   // swing-props: planks with gaps on two stringers, a slight arch, posts with caps, a top and a mid rail
+            for (let k = 0; k < nP; k++) { const f = (k + .5) / nP - .5, lz = f * len, ly = arch * (1 - 4 * f * f); parts.push(L(BX(3.1, .07, len / nP * .86), k % 3 ? '#8A6A48' : '#7E6040', 0, ly + .1, lz)); }
+            for (const sd of [-1.1, 1.1]) parts.push(L(BX(.2, .3, len), '#5A4632', sd, -.08 + arch * .6, 0));
+            for (const sd of [-1.5, 1.5]) { parts.push(L(BX(.1, .1, len), '#6E5238', sd, arch * .7 + 1, 0), L(BX(.06, .06, len), '#6E5238', sd, arch * .7 + .6, 0));
+              for (let k = 0; k <= len + .01; k += len / Math.max(2, Math.round(len / 2.4))) { const f = k / len - .5; parts.push(L(BX(.14, 1.1, .14), '#5A4632', sd, arch * (1 - 4 * f * f) + .5, f * len), L(BX(.2, .06, .2), '#4A3A2A', sd, arch * (1 - 4 * f * f) + 1.08, f * len)); } } }
+          D.props.push([mx, my, 'bridge']); run = null; } } } }
     { const TKf = themeKey(H), FS = T.fence ? 'white' : TKf === 'saltmarsh' ? 'wire' : TKf === 'heath' ? 'rail' : null;   // v4-art3: per-course boundary fence along the back (white rail parkland, weathered post-and-wire links, split timber heath)
       if (FS) { const yF = Math.min(Y1 + 6, H.cup[1] + 60), st = FS === 'wire' ? 4 : 3, pc = FS === 'white' ? '#F2EBE8' : FS === 'wire' ? '#8A8070' : '#6E5238', rc = FS === 'white' ? '#F2EBE8' : FS === 'wire' ? '#5A5A58' : '#7E6040';
         for (let x = X0 + 4; x < X1 - 4; x += st) { const zz = zx(x, yF), z2 = zx(x + st, yF), lean = FS === 'wire' ? ((x * 7.3) % 1 - .5) * .12 : 0; parts.push(box(x, zz + .45, -yF, FS === 'wire' ? .12 : .16, 1.3, FS === 'wire' ? .12 : .16, pc, lean));
@@ -283,51 +385,106 @@ export function* dressSteps(world, H, G, desat) {
   world.decor = D; return D; }
 export function decorTick(world, t) { if (world.decor) for (const f of world.decor.anim) f(t); }
 
-// ---------- trees (v3j): one unit tree per species and variant, height 1, crown radius 1 (scaled per instance to the
-// sim's [x, y, r, h]). Every leaf vertex is pulled inside the sim's tree collider (sim.js treeHit: 1.15 r wide at 20% of
-// the height narrowing to the top), so what you see is what the ball hits. Vertex colours carry baked AO (dark at the
-// base and inside the crown, light on top); aLeaf marks leaves (tinted per instance) against bark (kept as painted).
+// ---------- trees (v3j; swing-props 2026-11-16): one unit tree per species and variant, height 1, crown radius 1 (scaled per instance to the
+// sim's [x, y, r, h]). Every leaf vertex is pulled inside the sim's tree collider (sim.js treeHit: 1.15 r wide at 20% of the height narrowing
+// to the top for a conifer, an ellipsoid for a broadleaf or a birch), so what you see is what the ball hits. The sim's three kinds stay; each
+// course draws them as its own species (treeStyle): parkland Scots pine, oak and beech, and birch; heath Scots pine, open oak and birch; alpine
+// spruce with larch, beech and birch; links wind-bent pine, sheared scrub and buckthorn. A tree is a plan (trunk, roots, limbs, leaf masses)
+// meshed twice from the same numbers: near (smooth welded lobes, limbs, roots) and far (the same masses, low detail), so the far tree and its
+// card keep the near tree's outline. Vertex colours carry the light: dark at the base and inside the crown, light on top and outside, a warm
+// or cool cast per leaf mass (some turn early in autumn); aLeaf marks leaves (tinted per instance) against bark (kept as painted).
 const ENVB = w => f => f < .26 || f > .98 ? 0 : w * Math.sqrt(Math.max(0, 1 - ((f - .62) / .36) ** 2)); // broadleaf / birch crown (sim.js)
 const ENV = f => f < .2 ? 0 : Math.max(f <= .8 ? 1.15 * (.8 - f) / .6 : 0, f >= .555 ? .8 * (1.005 - f) / .45 : 0);
-export function treeKit(seed = 1) { let s = seed * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  let EV = ENV, F0 = .2, F1 = 1; const leafAO = (g, cx, cy, cz, hue) => { const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), lf = new Float32Array(p.count);
+export const treeStyle = H => { const c = H && H.spec && H.spec.course; return c === 'saltmarsh' ? 'links' : c === 'heron' ? 'heath' : c === 'alpine' ? 'alpine' : 'park'; };   // by the course (Longwater's holes borrow old themes)
+// the species per sim kind (0 conifer, 1 broadleaf, 2 birch) and per variant (near shapes; the far shape is variant 0's plan)
+const SPECIES = { park: [['scots', 'scots', 'scots'], ['oak', 'beech', 'oak'], ['birch', 'birch', 'birch']],
+  heath: [['scots', 'scots', 'scots'], ['heathoak', 'heathoak', 'beech'], ['birch', 'birch', 'birch']],
+  alpine: [['spruce', 'spruce', 'larch'], ['beech', 'beech', 'beech'], ['birch', 'birch', 'birch']],
+  links: [['seapine', 'seapine', 'seapine'], ['scrub', 'scrub', 'scrub'], ['buckthorn', 'buckthorn', 'buckthorn']] };
+const KITS = {};
+export function treeKit(seed = 1, style = 'park') { const key = style + seed; if (KITS[key]) return KITS[key];
+  const SP = SPECIES[style] || SPECIES.park; let s = 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, rs = v => { s = v * 7919 + 13; for (let i = 0; i < 3; i++) rnd(); };
+  let EV = ENV, F0 = .2, F1 = 1;
+  // weld a non-indexed geometry (three's polyhedra are non-indexed): smooth normals on the leaf masses, a third of the vertices
+  const weld = g => { const p = g.attributes.position, map = new Map(), pos = [], idx = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+      let j = map.get(k); if (j === undefined) { j = pos.length / 3; map.set(k, j); pos.push(x, y, z); } idx.push(j); }
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); return o; };
+  const strip = g => { g = weld(g.index ? g.toNonIndexed() : g); for (const k in g.attributes) if (k !== 'position') g.deleteAttribute(k); return g; };
+  // leaf colour and light. cx, cy, cz: the crown's centre (normals lean out from it, so the crown shades as one mass with lumpy lobes);
+  // hue: brightness; warm: the cast (-1 cool, 1 warm: a mass that turns early)
+  const leafAO = (g, cx, cy, cz, hue, warm, lx, ly, lz) => { g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), lf = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = Math.min(F1, Math.max(F0, y)), e = EV(f) * .97, r = Math.hypot(x, z);
       if (r > e) { x *= e / r; z *= e / r; } p.setXYZ(i, x, f, z);
-      // normals: half lobe, half from the crown centre, so the crown shades as one mass with lumpy lobes
-      const ox = x, oy = f - cy * .9, oz = z, ol = Math.hypot(ox, oy, oz) || 1; let nx = n.getX(i) + 2.2 * ox / ol, ny = n.getY(i) + 2.2 * oy / ol, nz = n.getZ(i) + 2.2 * oz / ol; const nl = Math.hypot(nx, ny, nz) || 1; n.setXYZ(i, nx / nl, ny / nl, nz / nl);
-      const ao = .5 + .5 * Math.min(1, (f - .15) / .7), out = Math.min(1, r / Math.max(.15, EV(f))), k = ao * (.72 + .28 * out) * hue;
-      c[i * 3] = k * .96; c[i * 3 + 1] = k; c[i * 3 + 2] = k * .9; lf[i] = 1; }
+      const ox = x - cx, oy = f - cy * .9, oz = z - cz, ol = Math.hypot(ox, oy, oz) || 1, inward = (n.getX(i) * (lx - cx) + n.getY(i) * (ly - cy) + n.getZ(i) * (lz - cz)) / (Math.hypot(lx - cx, ly - cy, lz - cz) || 1);
+      let nx = n.getX(i) + 1.6 * ox / ol, ny = n.getY(i) + 1.6 * oy / ol + .25, nz = n.getZ(i) + 1.6 * oz / ol; const nl = Math.hypot(nx, ny, nz) || 1; n.setXYZ(i, nx / nl, ny / nl, nz / nl);
+      const ao = .46 + .54 * Math.min(1, (f - .12) / .72), out = Math.min(1, r / Math.max(.15, EV(f))), face = n.getY(i) * .5 + .5, inner = .74 + .26 * Math.min(1, Math.max(0, (n.getX(i) * ox + n.getY(i) * oy + n.getZ(i) * oz) / ol + .3));
+      const k = ao * (.66 + .34 * out) * inner * (.9 + .16 * face) * hue * (1 - .12 * Math.max(0, -inward));
+      c[i * 3] = k * (warm > 0 ? 1 + .1 * warm : 1 + .03 * warm); c[i * 3 + 1] = k * (1 - .02 * Math.abs(warm)); c[i * 3 + 2] = k * (warm > 0 ? .86 - .12 * warm : .9 - .07 * warm); lf[i] = 1; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aLeaf', new THREE.BufferAttribute(lf, 1)); return g; };
-  const bark = (g, col, bands) => { const p = g.attributes.position, c = new Float32Array(p.count * 3), lf = new Float32Array(p.count), cc = C(col);
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), b = bands && (Math.sin(y * 61 + p.getX(i) * 40) > .7) ? .35 : 1, ao = .6 + .4 * Math.min(1, y * 3); c[i * 3] = cc.r * b * ao; c[i * 3 + 1] = cc.g * b * ao; c[i * 3 + 2] = cc.b * b * ao; }
+  // bark: col at the base to top at the top (Scots pine: grey-brown to orange), dark bands (birch), dark at the root and where it meets the ground
+  const bark = (g, col, top, bands, y0 = 0) => { if (!g.attributes.normal) g.computeVertexNormals(); const p = g.attributes.position, c = new Float32Array(p.count * 3), lf = new Float32Array(p.count), a = C(col), b = C(top || col), cc = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i), z = p.getZ(i), bd = bands && (Math.sin(y * 61 + x * 40 + z * 23) > .72) ? .3 : 1, ao = .5 + .5 * Math.min(1, Math.max(0, (y - y0) * 4 + .15)), st = .9 + .1 * Math.sin(Math.atan2(z, x) * 7 + y * 30);
+      cc.copy(a).lerp(b, Math.min(1, Math.max(0, (y - .35) * 2.2))); c[i * 3] = cc.r * bd * ao * st; c[i * 3 + 1] = cc.g * bd * ao * st; c[i * 3 + 2] = cc.b * bd * ao * st; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aLeaf', new THREE.BufferAttribute(lf, 1)); return g; };
-  const ni = g => { g = g.index ? g.toNonIndexed() : g; for (const k in g.attributes) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k); return g; };
-  const lump = (g, amt, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amt * Math.sin(x * f + y * 1.7 * f + s % 7) * Math.cos(z * f * 1.3 - y * f); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; };
-  // a tapered trunk (radius r0 at the base to r1 at height h) and a limb from (x0,y0,z0) to (x1,y1,z1)
-  const trunk = (r0, r1, h, col, seg = 6, bands) => { const g = ni(new THREE.CylinderGeometry(r1, r0, h, seg, 3)); g.translate(0, h / 2, 0); const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < .06) { const k = 1 + (.06 - y) * 9; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } } g.computeVertexNormals(); return bark(g, col, bands); }; // root flare
-  const limb = (a, b, r, col) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), g = ni(new THREE.CylinderGeometry(r * .45, r, L, 5)); g.translate(0, L / 2, 0);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(a[0], a[1], a[2]); g.computeVertexNormals(); return bark(g, col); };
-  const lobe = (x, y, z, sx, sy, sz, det, hue) => { const g = lump(ni(new THREE.IcosahedronGeometry(1, det)), .1, 4.2); g.scale(sx, sy, sz); g.translate(x, y, z); return leafAO(g, x, y, z, hue); };
-  const join = parts => { let n = 0; for (const p of parts) n += p.attributes.position.count; const out = new THREE.BufferGeometry(), A = { position: 3, normal: 3, color: 3, aLeaf: 1 };
-    for (const k in A) { const arr = new Float32Array(n * A[k]); let o = 0; for (const p of parts) { arr.set(p.attributes[k].array, o); o += p.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(arr, A[k])); } return out; };
-  // conifer: straight trunk, 5-6 drooping tiers with ragged hems
-  const pine = lo => { EV = ENV; F0 = .2; F1 = 1; const P = [trunk(.07, .02, .96, '#6B4F3A', lo ? 4 : 6)], nT = lo ? 3 : 5 + Math.floor(rnd() * 2);
-    for (let q = 0; q < nT; q++) { const y0 = .2 + q * (.72 / nT), r = ENV(y0 + .03) * (.92 + rnd() * .08), g = ni(new THREE.ConeGeometry(1, 1, lo ? 6 : 11, lo ? 1 : 2, true)), p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -.45) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, y - .12 * (Math.sin(a * 5 + q) * .5 + .5)); } } // ragged, drooping hem
-      g.computeVertexNormals(); g.scale(r, .3 + .22 / nT, r); g.translate(0, y0 + .15, 0); P.push(leafAO(g, 0, y0 + .15, 0, .82 + q * .06)); } return join(P); };
-  // broadleaf: forked trunk, three or four limbs, a clustered crown of 6-9 lobes (low on the far LOD)
-  const oak = lo => { EV = ENVB(1.1); F0 = .27; F1 = .97; const ENV = EV; const P = [trunk(.1, .05, .5, '#6E5541', lo ? 4 : 7)];
-    if (lo) { P.push(lobe(0, .62, 0, 1.05, .36, 1.05, 1, .95)); return join(P); }
-    const nL = 3 + Math.floor(rnd() * 2), tips = []; for (let q = 0; q < nL; q++) { const a = q / nL * 6.28 + rnd(), y = .55 + rnd() * .2, rr = ENV(y) * .45; const tip = [Math.cos(a) * rr, y, Math.sin(a) * rr]; tips.push(tip); P.push(limb([0, .42, 0], tip, .045, '#6E5541')); }
-    P.push(lobe(0, .64, 0, .6, .3, .6, 1, 1.05)); for (const t of tips) P.push(lobe(t[0] * 1.3, t[1] - .02, t[2] * 1.3, .42 + rnd() * .12, .22 + rnd() * .05, .42 + rnd() * .12, 1, .9 + rnd() * .15));
-    for (let q = 0; q < 3; q++) { const a = rnd() * 6.28, y = .32 + rnd() * .12, rr = ENV(y) * .6; P.push(lobe(Math.cos(a) * rr, y, Math.sin(a) * rr, .36, .17, .36, 1, .78)); } // lower skirt
-    P.push(lobe(0, .84, 0, .4, .16, .4, 1, 1.15)); return join(P); };
-  // birch: slim white trunk with dark bands, a slight S-bend, loose small clusters up the stem
-  const birch = lo => { EV = ENVB(.8); F0 = .27; F1 = .97; const ENV = EV; const P = [trunk(.055, .02, .95, '#E9E5DA', lo ? 4 : 6, !lo)];
-    const n = lo ? 2 : 7; for (let q = 0; q < n; q++) { const y = .35 + q * (.5 / n) + rnd() * .04, a = rnd() * 6.28, rr = ENV(y) * .4;
-      P.push(lobe(Math.cos(a) * rr, y, Math.sin(a) * rr, lo ? .45 : .3 + rnd() * .1, lo ? .3 : .13 + rnd() * .05, lo ? .45 : .3 + rnd() * .1, lo ? 0 : 1, .85 + q * .04)); } return join(P); };
-  const B = [pine, oak, birch]; return { near: B.map(f => [f(0), f(0), f(0)]), far: B.map(f => f(1)) };
+  const lump = (g, amt, f, ph) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amt * Math.sin(x * f + y * 1.7 * f + ph) * Math.cos(z * f * 1.3 - y * f + ph * .7) + amt * .5 * Math.sin(x * f * 2.3 - z * f * 1.9 + ph * 1.3); p.setXYZ(i, x * k, y * k, z * k); } return g; };
+  // a tapered trunk (radius r0 at the base to r1 at height h), leaning lx per unit height, with a root flare and roots that run into the ground
+  const trunk = (r0, r1, h, col, top, seg, nRoot, bands, lx = 0, bend = 0, lo = false) => { const P = [], g = new THREE.CylinderGeometry(r1, r0, h, seg, 5, true); g.translate(0, h / 2, 0); const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)); let k = 1; if (y < .08) k += (.08 - y) * 7 * (1 + .35 * Math.sin(a * 5)); p.setX(i, p.getX(i) * k + lx * y + bend * Math.sin(y * 9)); p.setZ(i, p.getZ(i) * k); }
+    g.computeVertexNormals(); P.push(bark(g, col, top, bands));
+    for (let q = 0; q < nRoot; q++) { const a = q / nRoot * 6.28 + rnd() * .6, L = r0 * (2.2 + rnd() * 1.6); if (lo) continue; const rg = new THREE.ConeGeometry(r0 * .3, L, 4, 1, true); rg.translate(0, L / 2, 0); rg.rotateZ(-Math.PI / 2 - .22); rg.rotateY(-a); rg.translate(Math.cos(a) * r0 * .55, .02, Math.sin(a) * r0 * .55);
+      rg.computeVertexNormals(); P.push(bark(rg, col, col, false, .05)); }
+    return P; };
+  const limb = (a, b, r, col, top) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), g = new THREE.CylinderGeometry(r * .4, r, L, 5, 1, true); g.translate(0, L / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(a[0], a[1], a[2]); g.computeVertexNormals(); return bark(g, col, top); };
+  // a leaf mass: a welded, lumpy icosahedron (detail 1 near, 0 far); cr: the crown centre; dy > 0 hangs it down (weeping birch)
+  const lobe = (L, lo, cr) => { const g = lump(strip(new THREE.IcosahedronGeometry(1, lo ? 0 : 1)), lo ? .06 : .13, 3.6, L.ph); if (L.hang) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) * (1 + L.hang)); }
+    g.scale(L.sx, L.sy, L.sz); if (L.ry) g.rotateY(L.ry); g.translate(L.x, L.y, L.z); return leafAO(g, cr[0], cr[1], cr[2], L.hue, L.warm, L.x, L.y, L.z); };
+  // a conifer tier: an open cone with a ragged, drooping hem (spruce, larch)
+  const tier = (T, lo) => { const g = strip(new THREE.ConeGeometry(1, 1, lo ? 7 : 12, lo ? 1 : 3, true)), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)); if (y < -.15) { const hem = Math.sin(a * T.teeth + T.ph) * .5 + .5; p.setY(i, y - T.droop * (hem * .7 + .3) * (-y - .15) / .35); const k = 1 + .1 * Math.sin(a * 3 + T.ph); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } }
+    g.scale(T.r, T.h, T.r); g.translate(T.dx || 0, T.y, 0); return leafAO(g, 0, T.y - T.h * .3, 0, T.hue, T.warm, 0, T.y + T.h, 0); };
+  const join = parts => { let n = 0, ni = 0; for (const p of parts) { n += p.attributes.position.count; ni += p.index ? p.index.count : p.attributes.position.count; }
+    const out = new THREE.BufferGeometry(), A = { position: 3, normal: 3, color: 3, aLeaf: 1 }, idx = new (n > 65535 ? Uint32Array : Uint16Array)(ni); let o = 0, io = 0;
+    for (const p of parts) { const c = p.attributes.position.count; if (p.index) for (let i = 0; i < p.index.count; i++) idx[io++] = p.index.getX(i) + o; else for (let i = 0; i < c; i++) idx[io++] = i + o; o += c; }
+    for (const k in A) { const arr = new Float32Array(n * A[k]); let q = 0; for (const p of parts) { arr.set(p.attributes[k].array.subarray(0, p.attributes.position.count * A[k]), q); q += p.attributes.position.count * A[k]; } out.setAttribute(k, new THREE.BufferAttribute(arr, A[k])); }
+    out.setIndex(new THREE.BufferAttribute(idx, 1)); return out; };
+  const warmOf = () => { const r = rnd(); return r < .22 ? .6 + rnd() * .4 : r < .45 ? -(.4 + rnd() * .5) : (rnd() - .5) * .3; };
+  // ---- the plans: every number comes from rnd() in the same order for the near and the far mesh ----
+  // broadleaf crowns: leaf masses on a shell inside the ellipsoid, limbs from the fork to the bigger masses, a skirt of low masses
+  const broad = (o, lo) => { EV = ENVB(o.w); F0 = .27; F1 = .97; const E = EV, P = [], L = [], cr = [0, .64, 0];
+    P.push(...trunk(o.r0, o.r1, o.th, o.bark, o.top, lo ? 5 : 8, o.roots, o.bands, o.lean * .3, o.bend || 0, lo));
+    for (let q = 0; q < o.n; q++) { const a = q * 2.39996 + rnd() * .7, f = o.f0 + (o.f1 - o.f0) * Math.pow(rnd(), o.fk || 1), rr = E(f) * (o.rin + (o.rout - o.rin) * rnd()), sz = o.s0 + (o.s1 - o.s0) * rnd();
+      L.push({ x: Math.cos(a) * rr + o.lean * (f - .3), y: f, z: Math.sin(a) * rr, sx: sz * (o.ax || 1), sy: sz * o.fl * (.8 + rnd() * .4), sz: sz, ry: rnd() * 6.28, hue: o.h0 + rnd() * o.hd, warm: warmOf(), ph: rnd() * 9, hang: o.hang || 0 }); }
+    for (let q = 0; q < (o.skirt || 0); q++) { const a = rnd() * 6.28, f = .34 + rnd() * .1, rr = E(f) * (.45 + rnd() * .3); L.push({ x: Math.cos(a) * rr + o.lean * .05, y: f, z: Math.sin(a) * rr, sx: o.s0 * .9, sy: o.s0 * .45, sz: o.s0 * .9, ry: 0, hue: o.h0 * .82, warm: warmOf(), ph: rnd() * 9 }); }
+    if (o.cap) L.push({ x: o.lean * .5, y: .82, z: 0, sx: o.cap, sy: o.cap * .5, sz: o.cap, ry: 0, hue: o.h0 + o.hd, warm: warmOf(), ph: rnd() * 9 });
+    if (!lo) { const fork = [o.lean * .3 * o.th, o.th * .86, 0]; L.slice(0, o.limbs).forEach(m => P.push(limb(fork, [m.x * .8, m.y - m.sy * .4, m.z * .8], o.r1 * .9, o.bark, o.top))); }
+    for (const m of L) P.push(lobe(m, lo, cr)); return join(P); };
+  // conifers: Scots pine (flat pads on bare limbs, an orange upper trunk), spruce and larch (drooping tiers)
+  const pads = (o, lo) => { EV = ENV; F0 = .2; F1 = 1; const P = [], cr = [0, .6, 0]; P.push(...trunk(.06, .022, .95, '#5E4A3C', '#B8693A', lo ? 4 : 7, 4, false, o.lean, 0, lo));
+    for (let q = 0; q < o.n; q++) { const t = q / (o.n - 1), f = .36 + Math.pow(t, .75) * .56 + (rnd() - .5) * .04, a = q * 2.39996 + rnd() * .8, e = ENV(f), rr = e * (.25 + rnd() * .35) * (q === o.n - 1 ? 0 : 1), sz = e * (.42 + rnd() * .2) + .06;
+      const m = { x: Math.cos(a) * rr + o.lean * f, y: f, z: Math.sin(a) * rr, sx: sz, sy: .055 + rnd() * .035 + (q === o.n - 1 ? .05 : 0), sz: sz * (.75 + rnd() * .3), ry: rnd() * 6.28, hue: .78 + t * .3 + rnd() * .08, warm: (rnd() - .5) * .3, ph: rnd() * 9 };
+      if (!lo && rr > .05) P.push(limb([o.lean * (f - .06), f - .06, 0], [m.x * .85, m.y - .01, m.z * .85], .018, '#5E4A3C', '#B8693A')); P.push(lobe(m, lo, cr)); }
+    return join(P); };
+  const tiers = (o, lo) => { EV = ENV; F0 = .2; F1 = 1; const P = trunk(.05, .012, .98, o.bark, o.bark, lo ? 4 : 6, 3, false, 0, 0, lo);
+    const nT = o.n; for (let q = 0; q < nT; q++) { const y0 = .19 + q * (.74 / nT), h = o.th + .26 / nT, r = ENV(y0 + .02) * o.w * (.93 + rnd() * .07);
+      P.push(tier({ r, h, y: y0 + h * .5, droop: o.droop, teeth: 5 + Math.floor(rnd() * 4), ph: rnd() * 9, hue: o.h0 + q * o.hk, warm: (rnd() - .5) * .2 }, lo));
+      if (o.limbs) for (let b = 0; b < 3; b++) { const a = rnd() * 6.28; if (!lo) P.push(limb([0, y0 + .02, 0], [Math.cos(a) * r * .8, y0 - .03, Math.sin(a) * r * .8], .01, o.bark)); } }
+    P.push(tier({ r: .07, h: .12, y: .95, droop: 0, teeth: 4, ph: 0, hue: o.h0 + nT * o.hk, warm: 0 }, lo)); return join(P); };
+  const BUILD = {
+    oak: lo => broad({ w: 1.1, r0: .11, r1: .055, th: .5, bark: '#5E4C3E', roots: 5, n: 13, f0: .42, f1: .92, rin: .35, rout: .85, s0: .24, s1: .4, fl: .62, h0: .82, hd: .3, skirt: 4, limbs: 5, cap: .32, lean: 0 }, lo),
+    heathoak: lo => broad({ w: 1.1, r0: .09, r1: .045, th: .48, bark: '#5A4A3E', roots: 4, n: 15, f0: .42, f1: .9, rin: .3, rout: .78, s0: .26, s1: .4, fl: .6, h0: .8, hd: .32, skirt: 3, limbs: 5, cap: .26, lean: 0, bend: .012 }, lo),
+    beech: lo => broad({ w: 1.1, r0: .085, r1: .05, th: .56, bark: '#8E8C84', top: '#9A978E', roots: 5, n: 10, f0: .5, f1: .9, rin: .3, rout: .62, s0: .36, s1: .5, fl: .66, h0: .9, hd: .18, skirt: 3, limbs: 3, cap: .42, lean: 0 }, lo),
+    birch: lo => broad({ w: .8, r0: .05, r1: .018, th: .97, bark: '#E8E4D8', bands: true, roots: 3, n: 11, f0: .36, f1: .94, fk: .8, rin: .3, rout: .78, s0: .16, s1: .26, fl: .75, h0: .86, hd: .26, skirt: 0, limbs: 0, cap: .18, lean: 0, hang: .3, bend: .008 }, lo),
+    scrub: lo => broad({ w: 1.1, r0: .08, r1: .05, th: .32, bark: '#4E4236', roots: 3, n: 14, f0: .32, f1: .74, rin: .4, rout: .95, s0: .2, s1: .32, fl: .5, h0: .76, hd: .22, skirt: 4, limbs: 4, cap: 0, lean: .32 }, lo),
+    buckthorn: lo => broad({ w: .8, r0: .045, r1: .025, th: .4, bark: '#6A5E50', roots: 2, n: 12, f0: .34, f1: .8, rin: .35, rout: .95, s0: .16, s1: .26, fl: .62, h0: .88, hd: .22, skirt: 3, limbs: 3, cap: 0, lean: .2 }, lo),
+    scots: lo => pads({ n: 11, lean: 0 }, lo),
+    seapine: lo => pads({ n: 10, lean: .18 }, lo),
+    spruce: lo => tiers({ n: 9, w: .9, th: .2, droop: .2, h0: .72, hk: .045, bark: '#4E4034', limbs: false }, lo),
+    larch: lo => tiers({ n: 7, w: .82, th: .13, droop: .12, h0: .95, hk: .03, bark: '#6A5444', limbs: true }, lo) };
+  // near and far read rnd() in the same order (lo only drops parts and detail from the mesh), so the far tree is variant 0's plan
+  const make = (sp, seedV, lo) => { rs(seed * 31 + seedV); return BUILD[sp](lo); };
+  const kit = { style, near: SP.map((v, k) => v.map((sp, j) => make(sp, k * 10 + j, false))), far: SP.map((v, k) => make(v[0], k * 10, true)) };
+  return KITS[key] = kit;
 }
 
 // v4-art3: distant buildings for the far ring, one cluster in local metres (y up); per course: whitewashed cottages and a coastguard tower on the links, stone farmsteads and a church on the heath, a village with a spire and barns inland

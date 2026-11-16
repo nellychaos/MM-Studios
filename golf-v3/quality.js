@@ -44,10 +44,18 @@ const T = {
   seaDetail: [true, true, true],        // the sea's swell normals, breaking foam and lace (lite: the swell lines and the shore foam only)
   beam: [true, true, true],             // the lighthouse's turning light (in the cards' draw call)
   waterfall: [true, true, true],        // a falling sheet and spray where a burn drops steeply (Arvenwald; in the cards' draw call)
+  // swing-props (trees, water, ground objects; presentation only). Each is one switch for one effect
+  leafDetail: [1, 2, 2],                // tree crowns: 0 plain, 1 leaf clumps and a ragged edge (one noise octave), 2 the same with two octaves (lite: 0)
+  waterKinds: [true, true, true],       // a pond, a lake and a stream each look their own (still and dark, wind ripples, clear and flowing; lite: off)
+  waterRefl: [true, true, true],        // the hole's own trees and banks in the water (one small texture per hole; lite: off)
+  waterRings: [true, true, true],       // rings that run out across the water where a ball lands (in the water shader; lite: off)
+  wetBank: [true, true, true],          // a dark wet margin and a silt line at the water's edge (terrain shader; lite: off)
+  rockDetail: [1, 2, 2],                // rock shape detail (1 or 2: an icosahedron's subdivisions), with lichen and moss in the vertex colour (lite: 1)
+  flowerHeads: [true, true, true],      // round flower heads with a dark eye in place of square points (lite: off)
   maxDpr: [2, 2, 2]                     // the canvas pixel ratio cap
 };
 const k = tier === 'phone' ? 0 : tier === 'laptop' ? 1 : 2, Q = { tier, lite };
 for (const n in T) Q[n] = T[n][k];
-if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, tufts: 0, cards: .35, leaves: 40, seaDetail: false, treeCard: Math.min(Q.treeCard, 200) });
+if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, tufts: 0, cards: .35, leaves: 40, seaDetail: false, treeCard: Math.min(Q.treeCard, 200), leafDetail: 0, waterKinds: false, waterRefl: false, waterRings: false, wetBank: false, rockDetail: 1, flowerHeads: false });
 if (W) W.SwingQ = Q;   // read only, for the tools (tools/perf.mjs prints the tier)
 export { Q };
