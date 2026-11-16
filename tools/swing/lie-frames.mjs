@@ -23,8 +23,8 @@ function find(id, s, k, o = {}) { const H = HO.hole(id), [X0, X1, Y0, Y1] = H.bo
     if (H.trees.some(t => Math.hypot(t[0] - x, t[1] - y) < 6)) continue;
     return { id, at: [+x.toFixed(2), +y.toFixed(2)], surf: s, kind: k, slope: { up: +sl.up.toFixed(3), side: +sl.side.toFixed(3) }, words: RU.lieInfo(H, [x, y], aim, { mode: 'practice' }) }; }
   return null; }
-const SCENES = [['1-fairway-clean', 'lw1v2', 'fairway', '', { flat: true, dmin: 120 }], ['2-rough-sitting-down', 'lw1v2', 'rough', '', { flat: true, dmin: 90 }], ['3-fried-egg', 'hp4v2', 'bunker', 'egg', { flat: true }],
-  ['4-above-the-feet', 'my7v2', 'fairway', '', { side: .045 }], ['5-divot', 'lw1v2', 'fairway', 'divot', { dmin: 100 }], ['6-putt', 'lw1v2', 'green', '', { dmin: 5, dmax: 9 }], ['7-approach', 'hp2v2', 'fairway', '', { dmax: 70, dmin: 40 }]];
+const SCENES = [['1-fairway-clean', 'lw1v2', 'fairway', '', { flat: true, dmin: 110, dmax: 150 }], ['2-rough-sitting-down', 'lw1v2', 'rough', '', { flat: true, dmin: 70, dmax: 130 }], ['3-fried-egg', 'hp4v2', 'bunker', 'egg', { flat: true }],
+  ['4-above-the-feet', 'my7v2', 'fairway', '', { side: .045, dmax: 160 }], ['5-divot', 'lw1v2', 'fairway', 'divot', { dmin: 90, dmax: 150 }], ['6-putt', 'lw1v2', 'green', '', { dmin: 5, dmax: 9 }], ['7-approach', 'hp2v2', 'fairway', '', { dmax: 70, dmin: 40 }]];
 const spots = SCENES.map(([name, id, s, k, o]) => { let f = find(id, s, k, o); if (!f) for (const h of HO.poolFor('2026-11-30').ids) if ((f = find(h, s, k, o))) break; return Object.assign({ name }, f || { error: 'no spot' }); });
 const release = await heavyLock('swing-lie frames');
 const srv = await serve(ROOT), sleep = ms => new Promise(r => setTimeout(r, ms)), log = [];

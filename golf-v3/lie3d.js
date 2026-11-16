@@ -43,8 +43,8 @@ export const LIE_GLSL = `
     if (be > .01) { float cr = 1. - smoothstep(.0, .06, abs(vn(p * 22.) - .5)) * .55; vec3 soil = vec3(.5, .4, .28) * (.82 + .3 * vn(p * 70.)) * cr;
       c = mix(c, mix(c, soil, .55), be * f); c *= 1. + be * vis * (h21(floor(p * 180.)) - .5) * .18; }
     // the marks of the lie, in the frame of the aim (al along it, ac across)
-    if (k == 3.) { vec2 e = vec2((al + .03) / .095, ac / .036); float de = length(e), sc = 1. - smoothstep(.85, 1.05, de + (vn(q * 90.) - .5) * .35);   // a divot scar
-      vec3 soil = vec3(.36, .27, .17) * (.75 + .45 * vn(q * 120.)); soil = mix(soil, vec3(.72, .63, .45), step(.72, h21(floor(q * 200.))) * .6);
+    if (k == 3.) { vec2 e = vec2((al - .045) / .11, ac / .045); float de = length(e), sc = 1. - smoothstep(.85, 1.05, de + (vn(q * 90.) - .5) * .35);   // a divot scar
+      vec3 soil = vec3(.36, .27, .17) * (.75 + .45 * vn(q * 120.)); soil = mix(soil, vec3(.7, .62, .45), smoothstep(.55, .78, vn(q * 150.)) * .55);   // dry crumbs and sand in the scar
       c = mix(c, soil, sc); c *= 1. - .35 * (smoothstep(.75, 1., de) * (1. - smoothstep(1., 1.25, de))) * step(0., -ac + .02);
       c *= 1. + .25 * (smoothstep(.8, 1., de) * (1. - smoothstep(1., 1.3, de))) * step(0., ac); }
     if (k == 5.) { float wob = (vn(q * 70.) - .5) * .012, rim = smoothstep(.05, .064, d + wob) * (1. - smoothstep(.07, .1, d + wob)), bowl = 1. - smoothstep(.024, .058, d + wob);   // a fried egg: the crater and its raised rim
@@ -84,7 +84,9 @@ export function makeLie() {
           if (sk === 'flier') h = Math.min(h, .008 + rr * .3);                                        // pressed under a ball sitting up
           else if (sk === 'down') h = Math.max(h, .028 + r() * .02);                                   // standing round a ball sitting down
           else if (sk === 'buried') { h = Math.max(h, .05 + r() * .03); lean = .9; yaw = Math.atan2(b[0] - x, b[1] - y) + (r() - .5) * .8; }   // leaning over a buried ball
-          else if (sk === 'divot' && rr < .06) continue; }                                            // the divot is bare
+        }
+        if (sk === 'divot') { const al = (x - b[0]) * Math.sin(a) + (y - b[1]) * Math.cos(a), ac = (x - b[0]) * Math.cos(a) - (y - b[1]) * Math.sin(a);
+          if (((al - .045) / .12) ** 2 + (ac / .052) ** 2 < 1) continue; }   // the divot scar is bare (the shader's ellipse, a little wider)
         E.set(0, yaw, 0); Qn.setFromEuler(E); const lq = new THREE.Quaternion().setFromAxisAngle(V.set(1, 0, 0), lean); Qn.multiply(lq);
         M.compose(V.set(x, z, -y), Qn, S.set(w, h, w)); IM.setMatrixAt(n, M);
         const P = COL[G[5]] || COL.rough; if (P) C.copy(P[0]).lerp(P[1] || P[0], r()); else C.set('#4E7A36');
