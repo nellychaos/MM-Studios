@@ -31,7 +31,7 @@
       check(M, res) { const P = passes(M, res); for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k]; if (b.by === a.to && b.to !== a.by && hyp(a.at[0] - a.from[0], a.at[1] - a.from[1]) < 20 && b.at[1] > b.from[1] + 6 && b.speed > 2.5) return 'pass'; } return null; },
       done: 'Third man found', hint: 'The first pass is short and safe. The second goes forward to a man already running' },
     { id: 'draw', title: 'Draw a man, then release', teach: 'Carry at a defender until he commits, then pass to the man he left',
-      line: 'Three against two. Carry at a defender with Carry until he comes to you, then slip the free man in.', phase: 'counter', seed: 11, diff: .35, demo: [{dx: 0, dz: 10, type: 'carry'}, {dx: -18.07, dz: 5.38, type: 'through'}],
+      line: 'Three against two. Carry at a defender with Carry until he comes to you, then slip the free man in.', phase: 'counter', seed: 11, diff: .35, demo: [{dx: 0, dz: 8, type: 'carry'}, {dx: -18.07, dz: 5.38, type: 'through'}],
       check(M, res) { const P = passes(M, res), C = res.ev.filter(e => e.kind === 'carry');
         for (const p of P) { if (!C.some(c => c.i === p.by && c.t1 <= p.t + 1e-6)) continue; if (p.at[1] > p.from[1] + 3 && nearest(M, res, p.t, p.from) < 6) return 'pass'; } return null; },
       done: 'He committed, you released', hint: 'Carry first so a defender has to come. Pass as he arrives, not before' },
