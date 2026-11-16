@@ -427,7 +427,7 @@
       K.p[0] += Ks.vx * dt; Ks.vx *= (t - Ks.t0 > KEEP.push + 0.45) ? 1 - 6 * dt : 1; K.v[0] = Ks.vx;
     } else K.p[0] += (Ks.sv || 0) * dt;
     const ex = bx - K.p[0], ez = bz - K.p[1];
-    const reach = KEEP.reach * 1.00, diveReach = KDR * 1.00;
+    const reach = KEEP.reach * 1.00, diveReach = KDR * 1.04;
     const rr = Ks.dive ? reach + (diveReach - reach) * clamp((t - Ks.t0) / 0.25, 0, 1) : reach;
     if (ex * ex + ez * ez < rr * rr && by < KEEP.top) {
       W.end = 'saved'; W.held = false; W.event = { kind: 'saved', at: [bx, bz], dive: Ks.dive };
