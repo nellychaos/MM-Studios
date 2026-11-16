@@ -6,7 +6,7 @@
 (function (root) {
   const N = typeof module !== 'undefined';
   const SIM = N ? require('./sim.js') : root.KickSim, PH = N ? require('./physics.js') : root.KickPhys, G = N ? require('./moments.js') : root.KickMoments, LY = (N ? require('./layers.js') : (root.KickLayers || { F: {} })).F, { hyp, clamp, cm } = G;
-  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4, ELEVEN_DEC = 40, DAILY_DEC = 10, DAILY_LIMIT = 40;
+  const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4, ELEVEN_DEC = 40, DAILY_DEC = 16, DAILY_LIMIT = 80;
   /* free moments stay at 4 touches; a daily moment runs as a possession that can reach a shot (10 touch safety cap, 40 s clock); Free eleven has no touch cap */
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
     offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
@@ -183,6 +183,8 @@
     const M = kick ? G.eleven(seed, { difficulty: .5 }) : G.make(seed, { phase, difficulty: .5 });
     M.daily = true; M.eleven = true; /* Daily is a full 11v11 possession and must use the same chase and width rules as Free eleven */
     M.limit = Math.max(M.limit || 0, DAILY_LIMIT);
+    /* a deep start steps up 25 m as a unit, so a build-out or goal kick still has time to reach a shot without becoming a different phase */
+    const z0 = M.A[M.carrier].z; if (z0 < -75) { const dz = 25, bump = p => { p.z = Math.max(-104, Math.min(-2, p.z + dz)); }; M.A.forEach(bump); M.D.forEach(bump); if (M.lineZ != null) M.lineZ = Math.max(-104, Math.min(-2, M.lineZ + dz)); }
     return { key, no: dayNo(key), moments: [M] }; }
   const inBox = p => Math.abs(p[0]) <= 20.16 && p[1] >= -16.5 && p[1] <= 0;
   function chanceScore(M, r) {

@@ -63,12 +63,12 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const sh = RU.share(rec);
   ok(!/[–—!]/.test(sh) && /Chances /.test(sh) && /Daily No\./.test(sh), 'share line is plain: ' + sh);
   for (const k of ['2026-11-14', '2026-11-21', '2026-12-25', '2027-01-01']) { const d = RU.daily(k); ok(d.moments.length === 1 && d.moments[0].real.ok, 'daily ' + k + ' is real'); }
-  ok(RU.DAILY_DEC === 10, 'daily safety cap is 10');
+  ok(RU.DAILY_DEC === 16, 'daily safety cap is 16');
   const shotEnds = ['goal', 'saved', 'wide', 'over'];
   const pickShot = E => { let sh = null; for (const q of E.list) if (q.kind === 'shot' && !q.offside && (!sh || q.p > sh.p)) sh = q; return (sh && sh.p >= .08) ? sh : E.best; };
   let reached = 0; for (const k of ['2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10']) {
     const M = RU.daily(k).moments[0], { lines, r } = RU.bot(M, { pick: pickShot }); if (shotEnds.includes(r.end) || (r.dec || []).some(d => d.chosen === 'shot')) reached++; /* a taken shot a defender blocks ends as won; it still reached a shot */
-    ok(lines.length <= RU.DAILY_DEC, 'daily stays inside the 10 touch cap');
+    ok(lines.length <= RU.DAILY_DEC, 'daily stays inside the 16 touch cap');
     const rec2 = RU.recordFrom(RU.daily(k), [lines]); ok(RU.replay(rec2, [lines]).matched, 'scripted daily replay ' + k);
   }
   ok(reached >= 1, 'a scripted daily can reach a shot ' + reached);
