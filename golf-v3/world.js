@@ -6,7 +6,8 @@ import { makeWildlife } from './wildlife.js';   // the birds and small animals (
 import { TIMES, WEATHERS } from './presets.js';
 import { dress, dressSteps, decorTick, THEMES, themeKey, treeKit, village, mergeParts } from './decor.js';
 import { Q as QT } from './quality.js';   // the quality tier: every effect reads its switch from it (quality.js; world.Q)
-import { atmosSteps, GUST_GLSL, isSea } from './atmos.js';   // swing-atmosphere: tufts, gusts, mist, spray, cloud, shafts, leaves, the beam, the waterfall
+import { atmosSteps, GUST_GLSL, isSea } from './atmos.js';
+import { LU as LIE_U, LIE_GLSL } from './lie3d.js';   // swing-lie: the detail at the ball (LIES.md)   // swing-atmosphere: tufts, gusts, mist, spray, cloud, shafts, leaves, the beam, the waterfall
 // swing-atmosphere: the colour grade per course, one place (COURSE_LOOK g: saturation, contrast, warmth, and a tint in the shadows). It runs
 // last in every built-in material (the colorspace chunk, in display space after the tone map) and in the sky dome and the water; its two
 // uniforms are one shared Float32Array each, which three.js keeps by reference when it copies a material's uniforms, so setMood sets the
@@ -528,7 +529,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
     st.forEach((p, i) => { M.compose(V.set(p[0], H.h(p[0], p[1]) + .45, -p[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(i, M); }); m.name = 'ob-stakes'; G.add(m); }
   yield; const _p1 = performance.now();
   yield* dressSteps(world, H, G, desat); yield;
-  world.sAt = GR.sAt; world.look = COURSE_LOOK[courseOf(H)] || null; yield* atmosSteps(world, H, G, GR); yield;   // swing-atmosphere (atmos.js)
+  world.sAt = GR.sAt; world.COL = COL; world.look = COURSE_LOOK[courseOf(H)] || null; yield* atmosSteps(world, H, G, GR); yield;   // swing-atmosphere (atmos.js)
   if (typeof window !== 'undefined') window.__prof.holes.push({ id: H.id, terrainTrees: Math.round(_p1 - _p0), decor: Math.round(performance.now() - _p1) });
   yield; // pin and flag (the flag points down the wind and flutters faster in more wind)
   // v3m flag: a toy pin. Striped pole at the collider's size (r .0127 m, 2.13 m) with a ball cap; a cloth flag in the brand
@@ -791,10 +792,10 @@ function terrainMat(world, GR) { const m = new THREE.MeshLambertMaterial({ verte
   m.userData.splat = tex;
   const PA = SPLAT.map(k => COL[k][0].clone()), PB = SPLAT.map(k => COL[k][1].clone()), LOWQ = !!(world.Q && world.Q.ground === 'low');
   const SU = { uGT: { value: GT }, uS0: { value: tex[0] }, uS1: { value: tex[1] }, uS2: { value: tex[2] }, uSG: { value: new THREE.Vector4(SP.x0, SP.y0, SP.nx, SP.ny) }, uPA: { value: PA }, uPB: { value: PB } };
-  m.customProgramCacheKey = () => 'swing-terrain-v3' + (LOWQ ? '-low' : '');
+  const LIED = !!QT.lieDetail; m.customProgramCacheKey = () => 'swing-terrain-v3' + (LOWQ ? '-low' : '') + (LIED ? '-lie' : '');
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, SU); s.vertexShader = 'attribute vec4 aR; attribute float aW; varying vec4 vR; varying float vW; varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vW = aW; vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = `uniform sampler2D uGT, uS0, uS1, uS2; uniform vec4 uSG; uniform vec3 uPA[11], uPB[11]; uniform float uRK; uniform float uCloud; uniform float uTime; uniform float uWind; uniform float uGust; uniform vec2 uWDir; varying vec4 vR; varying float vW; varying vec3 vWP;
+    Object.assign(s.uniforms, U, SU, LIED ? LIE_U : {}); s.vertexShader = 'attribute vec4 aR; attribute float aW; varying vec4 vR; varying float vW; varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vW = aW; vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = `uniform sampler2D uGT, uS0, uS1, uS2; uniform vec4 uSG; uniform vec3 uPA[11], uPB[11]; uniform float uRK; uniform float uCloud; uniform float uTime; uniform float uWind; uniform float uGust; uniform vec2 uWDir; varying vec4 vR; varying float vW; varying vec3 vWP;${LIED ? ' uniform vec4 uLie, uLieK;' : ''}
 ${GUST_GLSL}const vec4 WK[11] = vec4[11](${WKS});
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
@@ -848,7 +849,7 @@ ${LOWQ ? '' : `  c *= 1. + mo * (nr * (vn(p * 7.) - .5) * .12 + md * (vn(p * 1.4
   c *= 1. - .25 * smoothstep(.38, .48, saS) * (1. - smoothstep(.5, .6, saS)) * md;                      // ink line at the bunker edge
   c = mix(c, c * vec3(.68, .7, .58), vW * .8 * (1. - waterW));                                          // damp bank band
   c = mix(c, c * (.94 + .1 * vn(p * 3.)) , pathW);                                          // path wear
-  diffuseColor.rgb = c; }`); };
+${LIED ? LIE_GLSL : ''}  diffuseColor.rgb = c; }`); };
   return m; }
 
 // v3o load smoothing: a cream overlay covers the first frames while every material is compiled up front

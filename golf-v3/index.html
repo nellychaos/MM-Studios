@@ -31,7 +31,7 @@ button.ghost:where(:not(.mms *)){background:#2a2622;color:var(--c)}
 #pad svg{width:66px;height:66px}#pad b{font:800 12px Barlow;text-transform:uppercase;text-align:center}#pad.locked{opacity:.5}
 #club{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:none;align-items:center;gap:4px;padding:6px;z-index:3}body.play.address #club{display:flex}
 #club>button{width:38px;height:52px;padding:0;background:#2a2622;color:var(--c);font-size:24px}#club .c{min-width:88px;text-align:center}#club .c b{display:block;font:800 17px Barlow;text-transform:uppercase}#club .c small{color:#cfc6bf;font-size:11px}
-#lie{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:2px}#lie i{width:10px;height:10px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.6)}#lie b{font:800 11px Barlow!important;display:inline!important;color:#cfc6bf}#lie small{font-size:11px;color:var(--o)!important}
+#lie{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:2px}#lie i{width:10px;height:10px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.6)}#lie b{font:800 11px Barlow!important;display:inline!important;color:#cfc6bf}#lie small{font-size:11px;color:var(--o)!important}#lieFx{display:block;max-width:150px;margin:2px auto 0;font:600 10.5px/1.25 Barlow,system-ui!important;color:#F2ECE6!important;white-space:pre-line;text-wrap:balance}#lieFx:empty{display:none}
 #tip{position:fixed;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 96px);transform:translateX(-50%);max-width:calc(100vw - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--plate);border-radius:999px;padding:6px 12px;font:800 13px Barlow;letter-spacing:.03em;text-transform:uppercase;pointer-events:none;opacity:0;transition:opacity .4s;z-index:3}#tip.on{opacity:1}body.flying #tip{opacity:0}
 #look{position:fixed;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 56px);height:10vh;display:none;touch-action:none}body.play.address #look{display:block}
 #coach{display:none!important}
@@ -103,7 +103,7 @@ html.lefty #pad{left:auto;right:max(8px,env(safe-area-inset-right))}html.lefty #
   <button id="bMap" class="ghost" aria-label="Map">&#9638;</button></div>
 <button id="skip">Skip &rsaquo;</button>
 <div id="pad" class="pl"></div>
-<div id="club" class="pl"><button id="cPrev" aria-label="Shorter club">&lsaquo;</button><span class="c"><b id="cName">7 iron</b><small id="cCarry">140 m</small><span id="lie"><i id="lieSw"></i><b id="lieName">Fairway</b><small id="lieTip"></small></span></span><button id="cNext" aria-label="Longer club">&rsaquo;</button></div>
+<div id="club" class="pl"><button id="cPrev" aria-label="Shorter club">&lsaquo;</button><span class="c"><b id="cName">7 iron</b><small id="cCarry">140 m</small><span id="lie"><i id="lieSw"></i><b id="lieName">Fairway</b><small id="lieTip"></small></span><small id="lieFx" aria-live="polite"></small></span><button id="cNext" aria-label="Longer club">&rsaquo;</button></div>
 <div id="tip" aria-live="polite"></div><div id="tapskip">Tap to skip</div>
 <div id="coach" class="pl"></div><div id="fb"></div><div id="tut"></div><div id="ssres" class="mms ss-res" hidden></div>
 <div id="fam" class="mms mms-stage--title">
