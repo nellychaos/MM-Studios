@@ -103,6 +103,12 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
   const M2 = G.make(5), E = G.options(M2, 0), line = [{ t: 0, ...RU.lineFor(E.B, E.best) }];
   const r1 = RU.play(M2, line), r2 = RU.play(M2, line);
   ok(r1.end === r2.end && Math.abs(r1.T - r2.T) < 1e-9, 'v2: play from the same line is deterministic ' + r1.end);
+  const Wk = MV.boot(G.eleven(7)), from = Wk.A[Wk.h].p.slice();
+  const aimLine = { t: 0, hold: .3, aim: { dx: 0, dz: 22, curve: 0, type: 'ground' } };
+  ok(MV.kick(Wk, G.eleven(7), aimLine) && !Wk.held, 'v2: a pull-to-aim line launches the ball');
+  for (let i = 0; i < 45 && !Wk.held && !Wk.end; i++) MV.tick(Wk, G.eleven(7));
+  const flown = Math.hypot(Wk.ball.p[0] - from[0], Wk.ball.p[2] - from[1]);
+  ok(flown > 4, 'v2: the ball leaves the foot on a pull ' + flown.toFixed(2));
   Object.assign(LY.F, sv); ok(!MV.on(), 'v2: the switch is restored');
 }
 
@@ -417,7 +423,7 @@ LYon(['checkback', 'coast', 'steer']);
 LYback();
 { /* layers.js: the switches, the address form and the calm paths */
   const sv = Object.assign({}, LY.F);
-  LY.set('calm'); ok(LY.spec() === 'calm' && LY.set('all').length === LY.NAMES.length && LY.spec() === 'live,move', 'layers: calm and all (all-on writes back as live,move)');
+  LY.set('calm'); ok(LY.spec() === 'calm' && LY.set('all').length === LY.NAMES.length - 1 && !LY.F.move && LY.spec() === 'live', 'layers: calm and all (all turns every switch on except simple movement)');
   LY.defaults(); ok(LY.F.press && LY.F.checkback && !LY.F.live && !LY.F.move && LY.spec() === '', 'layers: the default is every layer on except live and simple movement');
   ok(LY.set('live').indexOf('live') >= 0 && LY.F.press && LY.F.live, 'layers: ?layers=live turns on 10% time and leaves the others on');
   ok(LY.set('tenth').indexOf('live') >= 0 && LY.F.live && LY.spec() === 'live', 'layers: ?layers=tenth is the same switch');

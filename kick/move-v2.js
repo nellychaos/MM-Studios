@@ -321,9 +321,15 @@
   function advance(W, M, seconds) { return ticks(W, M, Math.max(0, Math.round(seconds / DT))); }
 
   /* a pass or shot is an initial velocity from KickSim.strike / launch */
+  /* the pull is stored as aim {dx,dz,curve,type}, the same shape Go sends. v1 play turns that into pts before strike; do the same here or clean() has no points and the ball never leaves the foot */
+  function lineOf(W, line) {
+    const from = W.A[W.h].p, AL = SIM.aimOf(line && line.aim);
+    if (AL) return SIM.clean({ pts: [[from[0], from[1]], [from[0] + AL.dx, from[1] + AL.dz]], ms: line.ms || 600, aim: AL });
+    return SIM.clean(line);
+  }
   function kick(W, M, line) {
     if (!W.held || W.h < 0) return null;
-    const from = W.A[W.h].p, L = SIM.clean(line);
+    const from = W.A[W.h].p, L = lineOf(W, line);
     const feet = false;
     const S = SIM.strike([from[0], from[1]], L, M.wind || [0, 0], !!M.wet, feet);
     if (!S) {

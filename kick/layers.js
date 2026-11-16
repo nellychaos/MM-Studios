@@ -1,7 +1,7 @@
 /* Scout Kick layers: every movement or behaviour layer added after the calm baseline (810d994) sits behind one named switch here.
    Defaults: every layer on except live, so freeze to decide stays the default. Turn a layer off from the URL (?layers=-press)
    or the small layers panel; ?layers=live (or ?layers=tenth) turns on the hybrid clock (frozen to pick the type and line up, then 10% once the aim is held, then full speed on release), and leaves the others as they are;
-   ?layers=all turns every switch on; ?layers=calm turns them all off. Simple movement is off until ?move=v2 or ?layers=move (or KICK_MOVE=v2). Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
+   ?layers=all turns every switch on except simple movement (that one stays off until ?move=v2 or ?layers=move); ?layers=calm turns them all off. Simple movement is off until ?move=v2 or ?layers=move (or KICK_MOVE=v2). Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
 (function (root) {
   const LIST = [
     ['press', 'Press on the pass', 'the man nearest a pass closes the receiver as it arrives, and a second man presses in a pair on a trigger'],
@@ -23,7 +23,7 @@
   defaults();
   function set(spec) { defaults(); const s = String(spec == null ? '' : spec).toLowerCase().split(/[\s,+]+/).filter(Boolean);
     if (s.includes('none') || s.includes('off') || s.includes('calm')) NAMES.forEach(n => { F[n] = false; });
-    if (s.includes('all')) NAMES.forEach(n => { F[n] = true; });
+    if (s.includes('all')) NAMES.forEach(n => { F[n] = n !== 'move'; });
     for (const raw of s) { if (raw === 'all' || raw === 'none' || raw === 'off' || raw === 'calm') continue;
       if (raw.charAt(0) === '-') { const n = ALIAS[raw.slice(1)] || raw.slice(1); if (F[n] !== undefined) F[n] = false; }
       else { const n = ALIAS[raw] || raw; if (F[n] !== undefined) F[n] = true; } }
