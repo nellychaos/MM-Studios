@@ -66,7 +66,7 @@
   const decCap = (M, o) => o && o.maxDec != null ? o.maxDec : (M.daily ? DAILY_DEC : M.eleven ? ELEVEN_DEC : MAXDEC);
   function play(M, lines, o = {}) {
     const MV = typeof module !== 'undefined' ? require('./move-v2.js') : (root.KickMove || { on: () => false });
-    if (MV && MV.on && MV.on() && !o.v1) return MV.play(M, lines, o);
+    if (MV && MV.on && MV.on() && !o.v1) return MV.play(M, lines, Object.assign({}, o, { maxDec: decCap(M, o) }));
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [], cap = decCap(M, o);
     if (M.eleven) G.refreshOffers(M, ev, h, 0);
     for (let k = 0; k < cap && !end; k++) { const line = lines[k]; if (!line) break;
@@ -191,7 +191,8 @@
     return { key, no: dayNo(key), moments: [M] }; }
   const inBox = p => Math.abs(p[0]) <= 20.16 && p[1] >= -16.5 && p[1] <= 0;
   function chanceScore(M, r) {
-    const ev = r.ev || [], startZ = (G.ballAt(M, ev, 0) || [0, M.A[M.carrier].z])[1];
+    /* v2 logs a flight before its landing is known, so its start is the carrier's spot, not a read of the v1 timeline */
+    const ev = r.ev || [], startZ = ((ev._W ? null : G.ballAt(M, ev, 0)) || [0, M.A[M.carrier].z])[1];
     let maxZ = startZ, broken = 0, box = 0, shot = 0;
     for (const e of ev) {
       if (e.kind === 'flight' && e.to && e.from) {

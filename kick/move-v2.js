@@ -289,7 +289,7 @@
     if (eleven && B[1] < -98.2 && W.held && W.h >= 0 && M.A[W.h] && M.A[W.h].role === 'GK') pj = -1;
     const want = W.D.map((d, j) => {
       const ox = d.ox != null ? d.ox : (M.D[j] && M.D[j].ox) || d.p[0], oz = d.oz != null ? d.oz : (M.D[j] && M.D[j].oz) || 0;
-      let tx = ox + sh, tz = line + oz, tier = 'jog';
+      let tx = ox + sh, tz = line + oz, tier = 'jog', engage = false;
       if (d.row === 0) {
         let near = null, nd = 9;
         W.A.forEach(a => { if (a.role === 'GK') return; const e = Math.abs(a.p[0] - tx); if (e < nd && a.p[1] > tz - 14) { nd = e; near = a; } });
@@ -299,8 +299,10 @@
       if (j === pj) {
         const gl = hyp(B[0], B[1]) || 1, off = 1.0;
         tx = B[0] - B[0] / gl * off; tz = B[1] - B[1] / gl * off; tier = 'run';
+        /* a man who dwells past the grace gets closed: the presser steps onto him, not just to the ball */
+        if (W.held && W.h >= 0 && W.t >= W.grace) { const H = W.A[W.h].p, hl = hyp(H[0], H[1]) || 1; tx = H[0] - H[0] / hl * .4; tz = H[1] - H[1] / hl * .4; engage = true; }
       }
-      return { tx, tz, tier, row: d.row, press: j === pj };
+      return { tx, tz, tier, row: d.row, press: j === pj, engage };
     });
     /* gap fill: pull or push the back row, still only as targets */
     const bi = want.map((w, j) => w.row === 0 && !W.D[j].recover && !w.press ? j : -1).filter(j => j >= 0).sort((ia, ib) => want[ia].tx - want[ib].tx);
@@ -318,7 +320,8 @@
           if (ll <= 8.5) { setTgt(d, place(hit[0], hit[1]), 'run', look, false, true); return; }
         }
       }
-      setTgt(d, place(want[j].tx, want[j].tz), want[j].tier, look, true);
+      const wq = place(want[j].tx, want[j].tz), eng = want[j].engage && (!d._tgt || hyp(wq[0] - d._tgt[0], wq[1] - d._tgt[1]) > .3);
+      setTgt(d, wq, want[j].tier, look, true, eng);
     });
   }
 
