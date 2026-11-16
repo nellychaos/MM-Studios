@@ -86,20 +86,22 @@ const LYR = window.KickLayers, FREEZE = () => !LYR.F.live && ST.mode !== 'big', 
 const TEAM = { att: null, def: '#4a5866', keeper: '#3F8F4F' }; /* our side in Scout's own colours, theirs in slate, their keeper in green */
 const disc = (col, r = .6) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .012; return m; };
 const face = (p, x, z, tx, tz) => { p.root.position.set(x, 0, z); if (Math.hypot(tx - x, tz - z) > .05) p.root.rotation.y = Math.atan2(tx - x, tz - z); };
-function move(p, x, z, tx, tz, dt) { /* render follow: a critically damped spring (omega 14, about 0.15 s) on top of the model, so a change of velocity at a touch blends instead of kinking; a gap over 6 m is a new scene and cuts */
+function move(p, x, z, tx, tz, dt, opts) { /* render follow: a critically damped spring (omega 14, about 0.15 s) on top of the model, so a change of velocity at a touch blends instead of kinking; a gap over 6 m is a new scene and cuts */
   /* render follow on the offset from the model (critically damped, omega 10): velocity stays continuous through a kink, so a run or dribble
      start blends over about 0.2 s and a receiver bleeds his arrival speed over about 0.4 s instead of freezing; no lag at steady pace */
   if (dt > 0 && dt < .1 && p.fp && Math.hypot(x - p.fp[0], z - p.fp[1]) < 6) { const w = 10, e = Math.exp(-w * dt); for (let k = 0; k < 2; k++) { const g = k ? z : x, mv = (g - p.gp[k]) / dt, o = p.fp[k] - p.gp[k], ov = p.fv[k] - mv, t = (ov + w * o) * dt, no = (o + t) * e, nv = (ov - w * t) * e; p.gp[k] = g; p.fp[k] = g + no; p.fv[k] = mv + nv; } x = p.fp[0]; z = p.fp[1]; } else { p.fp = [x, z]; p.gp = [x, z]; p.fv = [0, 0]; }
   /* never faster than a body: if the model jumps (a re-read aim moves a run), the drawn man closes the gap at up to 11 m/s instead of warping */
   if (dt > 0 && p.rp && Math.hypot(x - p.rp[0], z - p.rp[1]) < 6) { const ex = x - p.rp[0], ez = z - p.rp[1], d = Math.hypot(ex, ez), mx = 11 * dt; if (d > mx) { x = p.rp[0] + ex * mx / d; z = p.rp[1] + ez * mx / d; } } p.rp = [x, z];
-  const o = p.root.position, dx = x - o.x, dz = z - o.z, raw = dt > 0 ? Math.hypot(dx, dz) / dt : 0; p.sp = p.sp == null ? raw : p.sp + (raw - p.sp) * Math.min(1, dt * 6); const sp = p.sp;
+  const o = p.root.position, dx = x - o.x, dz = z - o.z, raw = dt > 0 ? Math.hypot(dx, dz) / dt : 0; p.sp = p.sp == null ? raw : p.sp + (raw - p.sp) * Math.min(1, dt * 6); const sp = (opts && opts.sp != null) ? (p.msp = (p.msp == null ? opts.sp : p.msp + (opts.sp - p.msp) * Math.min(1, Math.max(dt, 0) * 8)), (dt > 0 ? p.sp : p.msp)) : p.sp;
   /* lean from the body's acceleration (KickPhys.lean's rule on the rendered motion): forward into a start, back into a stop, inward in a turn */
   if (dt > 0) { const vx = dx / dt, vz = dz / dt; if (p.pv && raw < 15) { const ax = (vx - p.pv[0]) / dt, az = (vz - p.pv[1]) / dt; p.ac = p.ac || [0, 0]; p.ac[0] += (ax - p.ac[0]) * Math.min(1, dt * 5); p.ac[1] += (az - p.ac[1]) * Math.min(1, dt * 5); } p.pv = [vx, vz];
     if (p.ac) { const ry = p.root.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry), al = p.ac[0] * fx + p.ac[1] * fz, ap = p.ac[0] * fz - p.ac[1] * fx, lf = Math.max(-.3, Math.min(.4, al / 9.81)) * .6, ls = Math.max(-.45, Math.min(.45, ap / 9.81)) * .7, body = p.full ? p.full.root : p.px;
       if (body) { body.rotation.x = lf; body.rotation.z = ls; } } }
   /* a player running faces where he runs (blended toward the ball as he slows), so nobody slides sideways at speed */
-  if (sp > 2.2 && dt > 0) { p.root.position.set(x, 0, z); const ry = Math.atan2(dx, dz), cur = p.root.rotation.y; let dd = ry - cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.root.rotation.y = cur + dd * Math.min(1, dt * 8); } else face(p, x, z, tx, tz);
-  const want = (p.want === 'stride' ? sp > .35 : sp > 1.05) ? 'stride' : p.rest; /* wider hysteresis, less clip flicker */ if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? cad(sp) : 1, fade: .45 }); } else if (want === 'stride' && p.full && p.full.cur) p.full.cur.timeScale = cad(sp); }
+  if (opts && opts.h) { p.root.position.set(x, 0, z); const ry = Math.atan2(opts.h[0], opts.h[1]), cur = p.root.rotation.y; let dd = ry - cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.root.rotation.y = cur + dd * (dt > 0 ? Math.min(1, dt * 8) : .25); }
+  else if (sp > 2.2 && dt > 0) { p.root.position.set(x, 0, z); const ry = Math.atan2(dx, dz), cur = p.root.rotation.y; let dd = ry - cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.root.rotation.y = cur + dd * Math.min(1, dt * 8); } else face(p, x, z, tx, tz);
+  const gait = (opts && opts.sp != null) ? (p.msp != null ? p.msp : opts.sp) : sp;
+  const want = (p.want === 'stride' ? gait > .35 : gait > 1.05) ? 'stride' : p.rest; /* wider hysteresis, less clip flicker */ if (p.want !== want) { p.want = want; p.play(want, { speed: want === 'stride' ? cad(gait) : 1, fade: .45 }); } else if (want === 'stride' && p.full && p.full.cur) p.full.cur.timeScale = cad(gait); }
 /* stride rate from speed (KickPhys.gait: 1.4 strides a second jogging up to 2.4 sprinting, the rest of the speed is stride length), against the clip's own rate */
 /* foot sliding: tools/foot-slide.mjs samples the stride clip with the body held still; the planted foot sweeps back at 1.28 m/s at
    timeScale 1 (Scout's legs are short, a 0.26 m sweep). The slide on the ground is |v - timeScale x 1.28|, so the clip plays at
@@ -136,7 +138,9 @@ function lod() { if (!ST.S) return; const b = ST.S.ball; for (const [k, arr, pts
   const order = pts.map((p, i) => [p ? Math.hypot(p[0] - b[0], p[1] - b[1]) : 1e9, i]).sort((a, c) => a[0] - c[0]).slice(0, pool.length).map(x => x[1]);
   const keep = new Set(order), free = pool.filter(F => !F.owner || !keep.has(arr.indexOf(F.owner))); for (const i of order) if (!arr[i].full) give(arr[i], free.shift()); } }
 // ---- where everyone is at moment time T (the moment's own model, the same one the rules and the evaluator read) ----
-function pose(T, dt, ballOver) { const M = ST.M, ev = ((D.on || ST.plan) && ST.evP) || ST.ev, S = G.stateAt(M, T, ev); ST.S = S; const b = ballOver || [S.ball[0], .11, S.ball[1]];
+const v2on = () => !!(ST.W && window.KickMove && window.KickMove.on());
+function pose(T, dt, ballOver) { if (v2on()) return poseV2(dt, ballOver);
+  const M = ST.M, ev = ((D.on || ST.plan) && ST.evP) || ST.ev, S = G.stateAt(M, T, ev); ST.S = S; const b = ballOver || [S.ball[0], .11, S.ball[1]];
   if (loaded) { ST.att.forEach((P, i) => { if (i >= S.A.length) P.root.visible = false; }); S.A.forEach((p, i) => { let x = p[0], z = p[1]; /* soft visual separation if two mates stack (model overlap), without changing the sim */
     for (let j = 0; j < i; j++) { const q = S.A[j]; if (!q) continue; const dx = x - q[0], dz = z - q[1], d = Math.hypot(dx, dz); if (d < .85 && d > 1e-3) { const k = (.85 - d) * .45; x += dx / d * k; z += dz / d * k; } }
     const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? x : b[0], tz = i === S.h ? 0 : b[2]; move(P, x, z, i === S.h && !ballOver ? x : tx, i === S.h && !ballOver ? z + 5 : tz, dt); });
@@ -173,9 +177,58 @@ function overCam(snap) { const S = ST.S, bl = S.ball, rad = ST.M && ST.M.eleven 
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(ang), Math.sin(ang), -Math.cos(yaw) * Math.cos(ang)), probe = cam.clone(), pos = new THREE.Vector3(); let d = 20;
   for (; d < 160; d += 2) { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < .9 && Math.abs(v.y) < .85; })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); } lod(); }
+
+function poseV2(dt, ballOver) {
+  const MV = window.KickMove, u = MV.DT ? (ST.acc || 0) / MV.DT : 0, V = MV.view(ST.W, u);
+  const S = { T: V.T, A: V.A.map(p => [p.x, p.z]), D: V.D.map(p => [p.x, p.z]), Av: V.A.map(p => [p.vx, p.vz]), Dv: V.D.map(p => [p.vx, p.vz]), Dh: V.D.map(p => [p.hx, p.hz]), K: [V.K.x, V.K.z], ball: [V.ball.x, V.ball.z], h: V.held ? V.h : -1 };
+  ST.S = S; const b = ballOver || [V.ball.x, Math.max(SIM.R, V.ball.y), V.ball.z];
+  if (loaded) { ST.att.forEach((P, i) => { if (i >= V.A.length) P.root.visible = false; });
+    V.A.forEach((p, i) => { let x = p.x, z = p.z;
+      for (let j = 0; j < i; j++) { const q = V.A[j]; const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d < .85 && d > 1e-3) { const k = (.85 - d) * .45; x += dx / d * k; z += dz / d * k; } }
+      const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? x : b[0], tz = i === S.h ? z + 5 : b[2];
+      move(P, x, z, tx, tz, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); });
+    ST.def.forEach((P, i) => { const p = V.D[i]; P.root.visible = !!p; if (p) move(P, p.x, p.z, p.x + p.hx * 5, p.z + p.hz * 5, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); });
+    ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, V.K.x, V.K.z - .3, b[0], b[2], dt, { sp: Math.hypot(V.K.vx, V.K.vz), h: [V.K.hx, V.K.hz], follow: true }); }
+  ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
+function v2Settle(W) {
+  ST.T0 = W.t; ST.clock = 0; ST.phase = 'live'; ST.v2go = false; ST.anim = null;
+  ST.frozen = FREEZE(); ST.freezeAt = null; ST.waitTo = null; ST.plan = null; planUI();
+  ST.res = { ev: W.log || [], T: W.t, h: W.h, end: W.end || 'open', dec: W.dec || [] };
+  ST.d = (W.dec && W.dec[W.dec.length - 1]) || { out: (W.event && W.event.kind) || 'open', from: ST.S && ST.S.ball };
+  ST.closeAt = W.grace != null ? W.grace + 8 : W.t + 8;
+  if (W.end && W.end !== 'open') {
+    if (ST.mode === 'tut') { endMark(ST.d); setTimeout(tutAfter, 420); return; }
+    if (ST.mode === 'eleven') { endMark(ST.d); setTimeout(() => elevenEnd(), 500); return; }
+    review(); return;
+  }
+  endMark(ST.d); setTimeout(() => { clearLanes(); nextTouch(); }, 380);
+}
+function liveV2(dt) {
+  const MV = window.KickMove, W = ST.W, aiming = ST.phase === 'draw' && D.on;
+  if (document.querySelector('.card.on')) return;
+  if (ST.phase === 'anim' || ST.v2go) {
+    ST.rate = 1; ST.acc = (ST.acc || 0) + dt;
+    while (ST.acc >= MV.DT) { MV.tick(W, ST.M); ST.acc -= MV.DT; ST.clock = W.t - (ST.T0 || 0);
+      if (W.end || (W.held && W.event && (W.event.kind === 'pass' || W.event.kind === 'carry' || W.event.done) && W.t > (W.kickT || 0) + .05 && !W.carry)) { ST.acc = 0; poseV2(dt); plantAll(); v2Settle(W); return; } }
+    poseV2(dt); plantAll(); return;
+  }
+  if (ST.frozen && ST.waitTo == null) { ST.rate = 0; poseV2(dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } return; }
+  const rate = liveRate(aiming); if (rate <= 0) { ST.rate = 0; poseV2(dt); plantAll(); return; }
+  ST.rate = rate; ST.acc = (ST.acc || 0) + dt * rate;
+  while (ST.acc >= MV.DT) { MV.tick(W, ST.M); ST.acc -= MV.DT; if (W.end) break; }
+  ST.clock = W.t - (ST.T0 || 0);
+  if (W.end) { poseV2(dt); v2Settle(W); return; }
+  poseV2(dt); plantAll();
+}
+function submitV2(line, lead = 0) {
+  const MV = window.KickMove, W = ST.W; ST.plan = null; ST.frozen = false; ST.waitTo = null; ST.rate = 1; $('plan').classList.remove('on');
+  ST.lines = [...ST.lines, line]; tip('');
+  if (lead > 0) MV.advance(W, ST.M, lead);
+  MV.kick(W, ST.M, line); ST.v2go = true; ST.phase = 'anim'; ST.spin = 0; ST.anim = null; frameCam(false);
+}
 // ---- a moment ----
 const $h = (id, t) => ($(id).textContent = t), cards = () => document.querySelectorAll('.card'), hideCards = () => { for (const c of cards()) c.classList.remove('on'); };
-function startMoment(M) { ST.M = M; ST.lines = []; ST.res = RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'ready'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 0; ST.scan = SCAN; $('goPlay').classList.add('on'); /* the tactical long shot holds, no clock, until he presses Play on */
+function startMoment(M) { ST.M = M; ST.lines = []; ST.W = (window.KickMove && window.KickMove.on()) ? window.KickMove.boot(M) : null; ST.acc = 0; ST.v2go = false; ST.res = RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'ready'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 0; ST.scan = SCAN; $('goPlay').classList.add('on'); /* the tactical long shot holds, no clock, until he presses Play on */
   clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(!CAM.to, null, { over: true }); /* eases in from the last view; cuts only at boot */
   $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}` : ST.mode === 'eleven' ? 'Free eleven' : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', (ST.mode === 'eleven' ? elevenTally() + '. ' : '') + `${M.stateTxt}. ${M.attF} against ${M.defF}`);
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
@@ -188,7 +241,8 @@ function arrivalWait(M, ev, h, T0, max) { max = max == null ? (M.eleven ? 1.4 : 
       if (c && T <= (c.tr || c.t) + 2 && moving) { busy = true; return; }
       if (r && r.type !== 'hold' && T <= r.d0 + r.dur + .35 && moving) busy = true; });
     if (!busy && k >= 1) return +(T0 + k / 10).toFixed(3); } return +(T0 + max).toFixed(3); }
-function nextTouch() { const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; const hold = FREEZE() ? arrivalWait(ST.M, ST.ev, r.h, r.T) : r.T; ST.frozen = FREEZE() && hold <= r.T + 1e-9; ST.freezeAt = FREEZE() && !ST.frozen ? hold : null; ST.waitTo = null; ST.plan = null; planUI(); ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); } /* later touches stay on the action view, a little wider, with no scan hold */
+function nextTouch() { if (v2on()) { const W = ST.W; ST.T0 = W.t; ST.clock = 0; ST.phase = 'live'; ST.frozen = FREEZE(); ST.freezeAt = null; ST.waitTo = null; ST.plan = null; planUI(); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); poseV2(1 / 60); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); return; }
+  const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; const hold = FREEZE() ? arrivalWait(ST.M, ST.ev, r.h, r.T) : r.T; ST.frozen = FREEZE() && hold <= r.T + 1e-9; ST.freezeAt = FREEZE() && !ST.frozen ? hold : null; ST.waitTo = null; ST.plan = null; planUI(); ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); } /* later touches stay on the action view, a little wider, with no scan hold */
 const tip = t => { $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
 // ---- drawing ----
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
@@ -286,7 +340,7 @@ document.querySelectorAll('#types button').forEach(b => b.addEventListener('clic
 // ---- a touch played: the rules decide, the view plays it back at full speed ----
 /* the points a flight or review must keep in view: where the ball went, the chosen option and the best one (their tags sit above them) */
 function keyPts(d) { const P = []; const o = id => d.opts.find(q => q.id === id); for (const q of [o(d.chosen), o(d.best)]) if (q && q.target) P.push(q.target); if (d.path && d.path.length) { const e = d.path[d.path.length - 1]; P.push([e[0], e.length > 2 ? e[2] : e[1]]); } return P; }
-function submit(line, lead = 0) { ST.plan = null; ST.frozen = false; ST.waitTo = null; ST.rate = 1; $('plan').classList.remove('on'); const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true, pro: proOn() }), d = res.dec[res.dec.length - 1]; if (!d) return;
+function submit(line, lead = 0) { if (v2on()) return submitV2(line, lead); ST.plan = null; ST.frozen = false; ST.waitTo = null; ST.rate = 1; $('plan').classList.remove('on'); const lines = [...ST.lines, line], res = RU.play(ST.M, lines, { path: true, pro: proOn() }), d = res.dec[res.dec.length - 1]; if (!d) return;
   ST.lines = lines; ST.prevRes = ST.res; ST.res = res; ST.ev = res.ev; ST.d = d; ST.phase = 'anim'; ST.spin = 0; const ts = d.t + d.w, tNow = ST.T0 + ST.clock, dead = d.out === 'closed' || d.out === 'time';
   /* start from the picture already on screen so going from 10% time to full speed does not jump a body back or forward */
   tip(''); ST.anim = { t0: performance.now(), ts, dur: dead ? 0 : d.dur || 0, path: d.path, d, lead: dead ? 0 : Math.max(0, ts - tNow), from: dead ? 0 : Math.max(0, tNow - ts) }; frameCam(false, keyPts(d));
@@ -432,7 +486,7 @@ function liveRate(aiming) { return (LYR && LYR.rate) ? LYR.rate({ live: !!LYR.F.
 /* default: the clock stands until he releases (then the plan bar, then Go at full speed). live/tenth: frozen while he picks a type and lines up;
    once a valid aim is held, time runs at a tenth so he can see the press; switching type freezes again until he sets the new line; release is full speed.
    The record only needs the moment he let go, so the rate is a feel and the log stays deterministic. Rate changes start from the picture on screen, no warp */
-function live(dt) { const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && ST.phase !== 'plan' && !aiming) || ST.mode === 'big' && !ST.peek) { ST.rate = 1; if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
+function live(dt) { if (v2on()) return liveV2(dt); const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && ST.phase !== 'plan' && !aiming) || ST.mode === 'big' && !ST.peek) { ST.rate = 1; if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
   /* after a touch, play runs at full speed until runs settle, then freezes. This has to run even when the live layer is off, or the clock never reaches freezeAt and later touches never get the plan bar */
   if (ST.freezeAt != null && !ST.frozen) { if (ST.T0 + ST.clock >= ST.freezeAt - 1e-9) { ST.clock = ST.freezeAt - ST.T0; ST.frozen = true; ST.freezeAt = null; planUI(); }
     else if (aiming) { ST.frozen = true; ST.freezeAt = null; planUI(); }
@@ -476,7 +530,7 @@ $('next').onclick = () => { if (ST.mode === 'big') bigPlay((ST.bigI + 1) % BIG.l
 const proLabel = () => { const p = prog(), n = (p.free.n || 0) + Object.keys(p.daily).length * 3; $('pPro').textContent = 'Pro mode ' + (ST.pro ? 'on' : n >= 20 ? 'off, unlocked' : 'off'); };
 { const p = prog(); ST.pro = !!p.pro; proLabel(); }
 $('pPro').onclick = () => { const p = prog(); ST.pro = !ST.pro; p.pro = ST.pro; save(p); proLabel(); };
-window.__kick = { tutMenu, tutPlay, tutAfter, TUT, R3, LYR, playOn, goPlan, planRead, clearPlan, preview, nextTouch, POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, ready: () => !!POOL.ok };
+window.__kick = { tutMenu, tutPlay, tutAfter, TUT, R3, LYR, playOn, goPlan, planRead, clearPlan, preview, nextTouch, POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, MV: window.KickMove, ready: () => !!POOL.ok };
 // ---- boot: the title over a moment from today; the players load in the background ----
 { const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('goPlay').classList.remove('on'); $('title').classList.add('on'); tip(''); }
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });

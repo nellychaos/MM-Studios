@@ -475,7 +475,7 @@
     if (Math.abs(tgt[0] - B[0]) > 28) return 'the switch'; if (r === 'overlap') return 'the overlap'; if (r === 'underlap') return 'the underlap'; if (r === 'thirdman') return 'the third man run';
     if (r === 'behind') return 'the run in behind'; if (r === 'check') return 'short to feet'; if (fwd > 6 && Math.abs(tgt[0]) < 14) return 'through the middle'; return Math.abs(tgt[0]) > 20 ? 'the ball wide' : 'the pass forward'; }
   // every action open to the man on the ball at T: value (expected threat), p (the chance it comes off) and where it goes
-  function options(M, T, ev, h) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], out = [], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i)); S._ev = ev;
+  function options(M, T, ev, h) { if (ev && ev._W) { const MV = typeof module !== 'undefined' ? require('./move-v2.js') : root.KickMove; if (MV && MV.optionsNow) return MV.optionsNow(M, ev._W); } ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], out = [], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i)); S._ev = ev;
     // ball time to a spot: a ground pass struck to arrive at about 9 m/s (rolling decel near 3 m/s2), or a lofted ball's flight
     const tGround = d => d / ((Math.sqrt(81 + 6 * d) + 9) / 2) + .1, tAir = d => .0832 * Math.sqrt(16.46 * d) + .15;
     const leadTo = (j, t) => hasHold.has(j) ? S.A[j] : (M.eleven ? runAt(M, ev, j, t) : runPos(M, j, t));

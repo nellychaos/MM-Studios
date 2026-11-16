@@ -80,6 +80,32 @@ ok(J(G.make(5)) !== J(G.make(6)), 'different seeds differ');
 { let n = 0, good = 0; for (let s = 1; s <= 300; s++) { const r = RU.bot(G.make(s)).r; for (const D of r.dec) if (D.chosen && D.chosen !== D.best) { const a = D.opts.find(q => q.id === D.chosen), b = D.opts.find(q => q.id === D.best); if (a && b && b.value > 0 && a.value / b.value > .75) { n++; if (D.dec >= 70) good++; } } }
   ok(n === 0 || good / n > .9, 'a close second best scores 70 or more'); }
 // bot conversion with the positioned keeper sits in a real range
+
+{ /* simple movement (v2): off by default; a fixed tick, no teleports on a re-plan, deterministic play */
+  const MV = require('./move-v2.js'), sv = Object.assign({}, LY.F);
+  ok(!LY.F.move && !MV.on(), 'v2: off by default so the official path is unchanged');
+  LY.F.move = true; ok(MV.on(), 'v2: the switch turns it on');
+  const M = G.eleven(7), W1 = MV.boot(M), W2 = MV.boot(M);
+  for (let i = 0; i < 180; i++) { MV.tick(W1, M); MV.tick(W2, M); }
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  ok(near(W1.t, W2.t) && W1.A.every((a, i) => near(a.p[0], W2.A[i].p[0]) && near(a.p[1], W2.A[i].p[1])), 'v2: two ticks from the same seed match');
+  const W3 = MV.boot(M); for (let i = 0; i < 60; i++) MV.tick(W3, M);
+  let maxJ = 0;
+  for (let i = 0; i < 60; i++) {
+    const before = W3.A.map(a => a.p.slice()), db = W3.D.map(d => d.p.slice());
+    /* swap every target, the integrator must still close the gap at body speed */
+    W3.A.forEach((a, k) => { const tgt = [(k % 2 ? 12 : -12), a.p[1] + 8]; MV.plan(W3, M); if (a.goal) { a.goal[0] = tgt[0]; a.goal[1] = tgt[1]; a.pend = null; } });
+    MV.tick(W3, M);
+    W3.A.forEach((a, k) => { const d = Math.hypot(a.p[0] - before[k][0], a.p[1] - before[k][1]); if (d > maxJ) maxJ = d; });
+    W3.D.forEach((d, k) => { const e = Math.hypot(d.p[0] - db[k][0], d.p[1] - db[k][1]); if (e > maxJ) maxJ = e; });
+  }
+  ok(maxJ <= 8.95 * MV.DT + 0.08, 'v2: a re-plan does not teleport ' + maxJ.toFixed(4));
+  const M2 = G.make(5), E = G.options(M2, 0), line = [{ t: 0, ...RU.lineFor(E.B, E.best) }];
+  const r1 = RU.play(M2, line), r2 = RU.play(M2, line);
+  ok(r1.end === r2.end && Math.abs(r1.T - r2.T) < 1e-9, 'v2: play from the same line is deterministic ' + r1.end);
+  Object.assign(LY.F, sv); ok(!MV.on(), 'v2: the switch is restored');
+}
+
 /* outcome metrics against real-world ranges (tools/outcomes.js): the bot's choices struck again with a human's spread over 1200 seeds.
    Short passes (under 15 m) 85 to 95 percent (league short pass completion is about 88 to 92, top sides higher), 15 to 30 m 70 to 85, over 30 m
    50 to 65; goals per shot 8 to 15 percent (league conversion about 10); keeper saves 65 to 75 percent of shots on target. The old
@@ -391,8 +417,8 @@ LYon(['checkback', 'coast', 'steer']);
 LYback();
 { /* layers.js: the switches, the address form and the calm paths */
   const sv = Object.assign({}, LY.F);
-  LY.set('calm'); ok(LY.spec() === 'calm' && LY.set('all').length === LY.NAMES.length && LY.spec() === 'live', 'layers: calm and all (all-on writes back as live)');
-  LY.defaults(); ok(LY.F.press && LY.F.checkback && !LY.F.live && LY.spec() === '', 'layers: the default is every layer on except live');
+  LY.set('calm'); ok(LY.spec() === 'calm' && LY.set('all').length === LY.NAMES.length && LY.spec() === 'live,move', 'layers: calm and all (all-on writes back as live,move)');
+  LY.defaults(); ok(LY.F.press && LY.F.checkback && !LY.F.live && !LY.F.move && LY.spec() === '', 'layers: the default is every layer on except live and simple movement');
   ok(LY.set('live').indexOf('live') >= 0 && LY.F.press && LY.F.live, 'layers: ?layers=live turns on 10% time and leaves the others on');
   ok(LY.set('tenth').indexOf('live') >= 0 && LY.F.live && LY.spec() === 'live', 'layers: ?layers=tenth is the same switch');
   ok(LY.LIST.find(x => x[0] === 'live')[1].indexOf('10%') >= 0 && LY.TIME.hold === .1 && typeof LY.rate === 'function', 'layers: the control is 10% time once the aim is held');
@@ -401,16 +427,16 @@ LYback();
   ok(LY.set('-press').indexOf('press') < 0 && LY.F.shadow && !LY.F.press && !LY.F.live, 'layers: ?layers=-press turns only that layer off');
   ok(LY.set('calm,press,gap').length === 2 && LY.F.press && LY.F.gap && !LY.F.shadow, 'layers: calm then named switches');
   ok(LY.set('nonsense, press').indexOf('press') >= 0 && LY.set('all,-live').indexOf('live') < 0, 'layers: unknown names and all minus live');
-  ok(LY.NAMES.length === 10 && LY.LIST.every(x => x[1] && x[2] && !/[\u2013\u2014!]|--/.test(x[1] + x[2])), 'layers: every switch has a plain label and a line (no dashes, no exclamation marks)');
+  ok(LY.NAMES.length === 11 && LY.LIST.every(x => x[1] && x[2] && !/[\u2013\u2014!]|--/.test(x[1] + x[2])), 'layers: every switch has a plain label and a line (no dashes, no exclamation marks)');
   LY.set('calm,press,gap'); ok(G.OPT.pair && G.OPT.onPass && G.OPT.gap && !G.OPT.shadow, 'layers: the M5 switches read the central config'); G.OPT.shadow = true; ok(LY.F.shadow, 'layers: and write it');
   LY.set('calm'); { const M = G.make(9, .5), { r } = RU.bot(M); ok(!r.ev.some(e => e.kind === 'hold' && e.v) && !r.ev.some(e => e.steer), 'layers: calm holds carry no coast and no steer'); }
-  { LY.set('calm'); const a = G.make(14), ra = RU.play(a, []), A = G.stateAt(a, 2.5, ra.ev); LY.set('all'); const b = G.make(14), rb = RU.play(b, []), B = G.stateAt(b, 2.5, rb.ev); LY.set('calm');
+  { LY.set('calm'); const a = G.make(14), ra = RU.play(a, []), A = G.stateAt(a, 2.5, ra.ev); LY.set('all,-move'); const b = G.make(14), rb = RU.play(b, []), B = G.stateAt(b, 2.5, rb.ev); LY.set('calm');
     ok(J(A.D) !== J(B.D) || J(A.A) !== J(B.A), 'layers: switching them changes the play (seed 14 at 2.5 s)'); }
   Object.assign(LY.F, sv); }
 { /* jank and warp on the game's live frame path (tools/jank.js): a human paced touch, read 1 s, aim 2 s with a little finger wobble.
      Calm must be smoother than the baseline (810d994 measured 13.6 warps per 1000 frames, preview churn up to 3.3 m) */
   const JK = require('./tools/jank.js'), K = JK.load(), sv = Object.assign({}, LY.F);
-  LY.set('calm'); const c = JK.run(K, 40); LY.set('all'); const a = JK.run(K, 40); LY.set('calm'); const sw = JK.run(K, 30, { sweep: 8 });
+  LY.set('calm'); const c = JK.run(K, 40); LY.set('all,-move'); const a = JK.run(K, 40); LY.set('calm'); const sw = JK.run(K, 30, { sweep: 8 });
   ok(c.warpsPer1kFrames < .5 && c.snaps === 0 && c.churn.max < .3 && c.release.max < .5, 'jank: calm has no warps, no snaps and a still picture while he aims ' + J({ w: c.warpsPer1kFrames, s: c.snaps, churn: c.churn.max, rel: c.release.max }));
   ok(a.warpsPer1kFrames < 1 && a.churn.max < .5, 'jank: every layer on stays near warp free ' + J({ w: a.warpsPer1kFrames, churn: a.churn.max, rel: a.release.max }));
   ok(c.reversals <= 5 && c.headingSnaps <= 5, 'jank: calm bodies do not reverse or snap their heading ' + c.reversals + ' ' + c.headingSnaps);

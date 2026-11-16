@@ -1,7 +1,7 @@
 /* Scout Kick layers: every movement or behaviour layer added after the calm baseline (810d994) sits behind one named switch here.
    Defaults: every layer on except live, so freeze to decide stays the default. Turn a layer off from the URL (?layers=-press)
    or the small layers panel; ?layers=live (or ?layers=tenth) turns on the hybrid clock (frozen to pick the type and line up, then 10% once the aim is held, then full speed on release), and leaves the others as they are;
-   ?layers=all turns every switch on; ?layers=calm turns them all off. Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
+   ?layers=all turns every switch on; ?layers=calm turns them all off. Simple movement is off until ?move=v2 or ?layers=move (or KICK_MOVE=v2). Node (tests): KICK_LAYERS=calm or a comma list; tests may also flip F directly. */
 (function (root) {
   const LIST = [
     ['press', 'Press on the pass', 'the man nearest a pass closes the receiver as it arrives, and a second man presses in a pair on a trigger'],
@@ -13,9 +13,10 @@
     ['preview', 'Mates move as you aim', 'while you hold the aim your mates read it and the runner goes, re-solved as the aim moves'],
     ['shotsel', 'Patient shooting', 'the bot passes instead of taking weak shots from range'],
     ['shoterr', 'Range and pressure on shots', 'shot error grows with range and a close man, first time strikes spread more'],
-    ['live', '10% time once you hold the aim', 'the touch starts frozen so you can pick a type and line up the aim; once the aim is held, time runs at a tenth so you can see the press, then at full speed when you release']
+    ['live', '10% time once you hold the aim', 'the touch starts frozen so you can pick a type and line up the aim; once the aim is held, time runs at a tenth so you can see the press, then at full speed when you release'],
+    ['move', 'Simple movement', 'one body and one ball, stepped forward at a fixed tick, never replayed from the start. A new plan only changes the target']
   ];
-  const NAMES = LIST.map(x => x[0]), OFF = { live: true }, F = {}, ALIAS = { tenth: 'live' }, TIME = { hold: .1 };
+  const NAMES = LIST.map(x => x[0]), OFF = { live: true, move: true }, F = {}, ALIAS = { tenth: 'live', v2: 'move' }, TIME = { hold: .1 };
   /* default: frozen until release (rate 0). live/tenth hybrid: frozen while lining up or switching type, 10% once a valid aim is held, 100% on release. No warp: the clock just changes rate from the picture already on screen */
   function rate(o = {}) { if (o.released) return 1; if (!o.live) return 0; if (o.typeLock || !o.aiming || !o.validAim) return 0; return TIME.hold; }
   const defaults = () => { NAMES.forEach(n => { F[n] = !OFF[n]; }); };
@@ -32,7 +33,7 @@
     const plus = [], minus = []; NAMES.forEach(n => { const d = !OFF[n]; if (F[n] && !d) plus.push(n); if (!F[n] && d) minus.push('-' + n); });
     return plus.concat(minus).join(','); }; /* defaults plus live is 'live', not 'all'; ?layers=all still turns every switch on */
   const API = { F, LIST, NAMES, set, on, spec, defaults, TIME, ALIAS, rate };
-  if (typeof location !== 'undefined' && location.search) { const q = new URLSearchParams(location.search).get('layers'); if (q) set(q); }
-  else if (typeof process !== 'undefined' && process.env && process.env.KICK_LAYERS) set(process.env.KICK_LAYERS);
+  if (typeof location !== 'undefined' && location.search) { const q = new URLSearchParams(location.search); const ly = q.get('layers'); if (ly) set(ly); const mv = q.get('move'); if (mv === 'v2' || mv === 'on' || mv === '1') F.move = true; }
+  else if (typeof process !== 'undefined' && process.env) { if (process.env.KICK_LAYERS) set(process.env.KICK_LAYERS); if (process.env.KICK_MOVE === 'v2' || process.env.KICK_MOVE === 'on') F.move = true; }
   root.KickLayers = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -65,6 +65,8 @@
     return { h, hips: cm(sk.hips), kick: sk.kick, strong: sk.strong, head: cm(sk.head), lean: cm(sk.torso.fwd), lat: cm(sk.ball ? sk.ball.lat : 0), bal, ft }; }
   const decCap = (M, o) => o && o.maxDec != null ? o.maxDec : (M.daily ? DAILY_DEC : M.eleven ? ELEVEN_DEC : MAXDEC);
   function play(M, lines, o = {}) {
+    const MV = typeof module !== 'undefined' ? require('./move-v2.js') : (root.KickMove || { on: () => false });
+    if (MV && MV.on && MV.on() && !o.v1) return MV.play(M, lines, o);
     const ev = G.start(M); let T = 0, h = M.carrier, end = null; const dec = [], cap = decCap(M, o);
     if (M.eleven) G.refreshOffers(M, ev, h, 0);
     for (let k = 0; k < cap && !end; k++) { const line = lines[k]; if (!line) break;
@@ -173,7 +175,8 @@
         if (alt && alt.value > b.value * .45) return alt; } }
     return b; }
   function bot(M, o = {}) { const lines = [], cap = decCap(M, o); for (let k = 0; k < cap; k++) { const r = play(M, lines, o); if (r.end !== 'open') return { lines, r };
-      const E = G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : patient(E), l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines, o) }; }
+      const MV = typeof module !== 'undefined' ? require('./move-v2.js') : (root.KickMove || { on: () => false });
+      const E = (MV.on && MV.on() && r.W && MV.optionsNow) ? MV.optionsNow(M, r.W) : G.options(M, r.T + (o.wait || 0), r.ev, r.h), pick = o.pick ? o.pick(E) : patient(E), l = lineFor(E.B, pick); l.t = o.wait || 0; lines.push(l); } return { lines, r: play(M, lines, o) }; }
   // ---- the daily ----
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
   function dayNo(key) { const [y, m, d] = key.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - LAUNCH) / 864e5) + 1; }
