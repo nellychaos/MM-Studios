@@ -115,9 +115,7 @@
     if (!sameOrigin) return;
     const open = M.openToday(be, today); $('open').hidden = false;
     $('open').innerHTML = open.length ? `Still open today: ${open.map(g => `<a href="${UI.esc(href(g))}" style="color:inherit">${UI.esc(g.name)}</a>`).join(', ')}.` : 'All of today\'s Dailies are played.';
-    const GL = M.goals.today(be, today), xp = M.xp.total(be); $('goals').hidden = false;
-    $('goals-list').innerHTML = UI.rows(GL.map(x => ({ title: x.text, sub: x.gameName, value: x.done ? 'Done' : `${x.n} of ${x.need}` })));
-    $('goals-xp').textContent = `New at 00:00 UTC${xp ? `${' · '}${xp} experience points` : ''}`;
+    // "Today's goals" is hidden (Nelson, 2026-11-16): the section stays in the page, hidden, and the goals still run in the games
   }
   function numbers(me) {
     const known = !!me || sameOrigin; $('stats').hidden = !known; if (!known) return;

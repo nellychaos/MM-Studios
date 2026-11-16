@@ -336,9 +336,9 @@
       const slot = card.querySelector('[data-slot="in-card"]');
       if (o.inCard) o.inCard(slot, { key, record: rec, live, game: g.id }); if (!slot.childNodes.length) slot.remove();
       if (o.afterCard) { const s2 = el('<div class="mms-slot" data-slot="after-card"></div>'); low.append(s2); o.afterCard(s2, { key, record: rec, live, game: g.id }); if (!s2.childNodes.length) s2.remove(); }
-      // the Daily loop (docs/systems-design.md 2.4): today's goals across the games, and every earlier Daily as practice (o.onArchive)
-      if (o.onArchive) { const be = conn ? conn.backend : M.browserBackend(), GL = M.goals.today(be, key), nd = GL.filter(x => x.done).length;
-        low.append(el(rows([{ icon: 'star', title: "Today's goals", value: `${nd} of ${GL.length}`, attrs: 'data-goals' }, { icon: 'today', title: 'Earlier Dailies', attrs: 'data-archive' }]))); }
+      // the Daily loop (docs/systems-design.md 2.4): every earlier Daily as practice (o.onArchive). The "Today's goals" row is hidden
+      // (Nelson, 2026-11-16): the goals still run, give points and show their messages; goalsSheet() stays for a later return
+      if (o.onArchive) low.append(el(rows([{ icon: 'today', title: 'Earlier Dailies', attrs: 'data-archive' }])));
       if (o.secondary && o.secondary.length) { const trio = el('<div class="mms-trio"></div>'); o.secondary.forEach((b, i) => trio.append(el(`<button class="mms-btn" data-sec="${i}">${esc(b.label)}</button>`))); low.append(trio); }
       if (o.links && o.links.length) { const lk = el('<nav class="mms-links"></nav>'); o.links.forEach((b, i) => lk.append(el(`<button class="mms-link" data-link="${i}">${esc(b.label)}</button>`))); low.append(lk); }
       mount.append(col);
