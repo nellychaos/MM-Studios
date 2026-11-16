@@ -806,7 +806,21 @@
     layers: [{ s: 'waste', x: 0, y: 66, rx: 34, ry: 30 }, { s: 'waste', x: -100, y: 190, rx: 14, ry: 30 }, { s: 'water', pts: [[88, -20], [82, 150], [70, 300], [76, 420]], w: 20, level: 'bed', org: .15, mea: .3 },
       { s: 'bunker', x: 12, y: 350, rx: 4, ry: 7 }, { s: 'bunker', x: -27, y: 248, rx: 6, ry: 9 }, { s: 'semi', x: 28, y: 343, rx: 20, ry: 18, a: -.3, under: 1 }],
     trees: [{ x0: -100, x1: -76, y0: 260, y1: 390, n: 40, h: [14, 24] }, { x0: -100, x1: -64, y0: 0, y1: 160, n: 30, h: [14, 24] }, { x0: 92, x1: 100, y0: 0, y1: 390, n: 10, h: [14, 22] }, { x0: -60, x1: 60, y0: 376, y1: 390, n: 16, h: [12, 20] }] },
-  { id: 'my2v2', course: 'alpine', relief: 1, name: 'Granite Knoll', par: 3, seed: 709, bearing: 140, exposure: 1.2, bank: 6, tee: [0, 0], cup: [4, 150], bounds: [-80, 80, -20, 200],
+  // v9c Granite Knoll redesigned (Nelson, 2026-11-16: my2v2 'unplayable'; believable natural features with options). New id my2v3, so the
+  // rounds on my2v2 (live from 2026-11-09) still replay; my2v2 stays, retired. A long par 3 up the valley to a green on a gentle shelf
+  // against the shoulder of a granite knoll (behind right), a glacial stream down the left past the back-left corner, a moraine short right
+  { id: 'my2v3', course: 'alpine', relief: 1, name: 'Granite Knoll', par: 3, seed: 709, bearing: 140, exposure: 1.2, bank: 1, tee: [0, 0], cup: [-6, 182], bounds: [-90, 90, -20, 235],
+    note: 'A long iron or a hybrid, 7 m uphill, to a green angled from front right to back left on a shelf against a granite knoll. The safe shot finds the wide front right or the apron past the moraine; the bold one goes at a back-left pin by the glacial stream. The knoll behind right turns a ball back toward the green.',
+    fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[8, 140], [10, 160]], w: 20 }],
+    lift: [{ type: 'profile', pts: [[-30, 6], [0, 6], [100, 8], [150, 11], [180, 13], [220, 15], [280, 16]] }, { type: 'ridge', pts: [[4, 116], [28, 126], [50, 122]], h: 1.6, w: 9 },
+      { type: 'knoll', x: 36, y: 202, r: 8, h: 9, front: 24, side: 18, back: 14 }, { type: 'walls', h: 220, r: 520 }],
+    green: { x: -4, y: 180, rx: 15, ry: 11, a: -.45, up: .2, tilt: [0, 0], tiers: [{ d: [.4, .92], at: 3, h: .3, soft: 3 }], speed: 'medium', grain: [0, 0],
+      contour: [{ t: 'set', g: .012 }, { t: 'crown', f: -4, s: 5, r: 6, h: .1 }] },
+    layers: [{ s: 'water', pts: [[-58, 240], [-34, 206], [-25, 190], [-27, 170], [-36, 140], [-46, 100], [-54, 50], [-60, 0], [-62, -20]], w: 6, level: 'bed', mea: .2 },
+      { s: 'bunker', x: -14, y: 166, rx: 4, ry: 6, a: .3 }, { s: 'pot', x: 14, y: 194, rx: 3, ry: 3 }, { s: 'waste', x: 40, y: 210, rx: 12, ry: 9 },
+      { s: 'semi', x: -4, y: 180, rx: 21, ry: 16, a: -.45, under: 1 }],
+    trees: [{ x0: -90, x1: -62, y0: 0, y1: 235, n: 40, h: [14, 22] }, { x0: 58, x1: 90, y0: 0, y1: 235, n: 30, h: [14, 22] }, { x0: -40, x1: 20, y0: 212, y1: 235, n: 16, h: [14, 20] }] },
+  { id: 'my2v2', retired: 'my2v3', course: 'alpine', relief: 1, name: 'The Tor', par: 3, seed: 709, bearing: 140, exposure: 1.2, bank: 6, tee: [0, 0], cup: [4, 150], bounds: [-80, 80, -20, 200],
     note: 'Uphill 21 m to a green on the flat top of a granite knoll. The front is a steep grass ramp: short rolls back to its foot. Behind the green the knoll is a plucked rock face, 15 m down.',
     fair: [{ pts: [[0, 10], [0, 22]], w: 18 }, { pts: [[0, 60], [2, 110]], w: 26 }],
     lift: [{ type: 'profile', pts: [[-30, 6], [0, 6], [80, 6.5], [110, 8], [200, 11], [260, 12]] }, { type: 'knoll', x: 4, y: 152, r: 15, h: 18.5, front: 24, side: 16, back: 6 }, { type: 'walls', h: 220, r: 520 }],
@@ -982,7 +996,9 @@
   // Arvenwald (v6) stayed out of the ranked pools until Nelson had played it (2026-11-03). From MY2_FROM the v2 course joins them: 36 holes
   // Nelson, 2026-11-13: the four v2 courses start together on 2026-11-09 (the new Daily now; the live boards were cleared for the launch)
   const MY2_FROM = '2026-11-09', POOL36 = POOL27D.concat(SPECS.filter(s => /^my\dv2$/.test(s.id)).map(s => s.id));
-  const POOLS = [{ from: '0000-00-00', ids: POOL27 }, { from: SM2_FROM, ids: POOL27B }, { from: LW2_FROM, ids: POOL27C }, { from: HP2_FROM, ids: POOL27D }, { from: MY2_FROM, ids: POOL36 }];
+  // v9c (Nelson, 2026-11-16): Granite Knoll redesigned with a new id. From MY3_FROM (a Monday) my2v3 replaces my2v2; every day before keeps my2v2
+  const MY3_FROM = '2026-11-23', POOL36B = POOL36.map(id => id === 'my2v2' ? 'my2v3' : id);
+  const POOLS = [{ from: '0000-00-00', ids: POOL27 }, { from: SM2_FROM, ids: POOL27B }, { from: LW2_FROM, ids: POOL27C }, { from: HP2_FROM, ids: POOL27D }, { from: MY2_FROM, ids: POOL36 }, { from: MY3_FROM, ids: POOL36B }];
   const poolFor = key => { let P = POOLS[0]; for (const q of POOLS) if (String(key) >= q.from) P = q; return P; };
   const cache = {};
   // v5d: 'sm1' is the designed hole; 'sm1@B' is the same hole with one of its named pins (F front, M middle, B back, T tucked). Daily and Weekend
@@ -992,6 +1008,6 @@
     const b = id.slice(0, at), k = id.slice(at + 1), base = hole(b), P = base.pinList(), pin = P.find(q => q.k === k) || P[0];
     const H = build(Object.assign({}, base.spec, { cup: pin.c })); H.id = id; H.baseId = b; H.pin = pin; return cache[id] = H; };
   const setSpec = spec => { const i = SPECS.findIndex(s => s.id === spec.id); if (i >= 0) SPECS[i] = spec; else SPECS.push(spec); delete cache[spec.id]; return hole(spec.id); }; // the editor
-  const API = { SPECS, POOLS, SM2_FROM, LW2_FROM, HP2_FROM, MY2_FROM, poolFor, build, hole, setSpec, PIN_KEYS, GREENS: 'v5d', SID, ell, polyDist, inside, org, fb2 };
+  const API = { SPECS, POOLS, SM2_FROM, LW2_FROM, HP2_FROM, MY2_FROM, MY3_FROM, poolFor, build, hole, setSpec, PIN_KEYS, GREENS: 'v5d', SID, ell, polyDist, inside, org, fb2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfHoles = API;
 })(typeof window !== 'undefined' ? window : globalThis);

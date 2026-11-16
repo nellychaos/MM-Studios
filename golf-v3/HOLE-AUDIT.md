@@ -328,3 +328,19 @@ Frames and the course summaries: the session notes folder `swing-courses-v2b/`.
 Nelson: "The greens on Oaky Dokey etc have a big lip around them." Cause: 35 of the 36 v2 greens had a first-cut ring (a `semi` layer round the green). A layer wins over the fairway, so the ring cut a band of first cut, darker than the fairway, across the approach between the fairway and the fringe; from the fairway it read as a bank or a lip. The ground was not the cause (the heights rise smoothly onto every green; the ring of ground round Oaky Dokey is less steep than round The Dogleg). Fix: the layer option `under: 1` (holes.js surfExact): the ring takes only ground that would be rough, so the fairway runs up to the fringe as on the old holes, and the first cut stays on the sides and the back. It changes the lie in front of the green on 21 v2 holes (first cut to fairway) and no older hole. The solver bands hold (see the commit). Frames before and after: the notes folder `swing-courses-v2b/greens/`.
 
 Nelson: the old names were "more classic/PGA themed rather than too cartoony". All 36 v2 holes have new display names (the ids stay, so the boards, personal bests and replays are unchanged); the names above are the new ones. NAMES.md lists them.
+
+## v9c: Granite Knoll redesigned (my2v3, 2026-11-16)
+
+Nelson: "Granite Knoll is unplayable and needs to be redesigned. Features are ok, but they should be believable natural features that allow options, not too fantastical or absurd."
+
+What was wrong with my2v2 (play-test with the difficulty harness golfers, 24 holes each at the four pins): the novice and the median golfer picked up at par + 4 on all 24. The green sat on the flat top of a knoll 21 m above the tee, ringed by a steep ramp (about 75 %) and a 15 m face behind. Every tee shot that came up short stopped at the foot of the knoll, 19 to 23 m below the green; from there a lob wedge (apex 17 m) cannot climb onto the green, so each pitch hit the ramp and rolled back down. There was one way to play it (a perfect carry onto a small top) and no safe line. The solver's 'full' player found the carry (2.69), which is why the band passed.
+
+| Hole | Par | Len | Change | Solver | Score | Type and design note |
+|---|---|---|---|---|---|---|
+| my2v3 Granite Knoll | 3 | 182 | +6 | 3.19 (0/16 birdies) | 4 | A long par 3 up the valley, a long iron or a hybrid, 6 m uphill. The green is angled from front right to back left on a gentle shelf against the shoulder of a granite knoll (behind right; `knoll`, its top bare rock). A glacial stream comes down the left side of the hole and passes 4 m off the back-left corner of the green. A low moraine (`ridge`, 1.6 m) crosses short right with an apron of fairway past it. The green slopes from back to front and has one gentle tier. Safe line: the wide front right or the apron, then a simple chip up the slope. Bold line: straight at a back-left pin by the stream, a bunker short of it on the left. The knoll and a pot catch a long ball right. Larches left of the stream and behind the green |
+
+Play-test of my2v3 (the same harness): novice +1.96 to par (1 of 24 picked up), median +1.13 (none), in line with the other par 3s (The Falls +2.08 and +1.58, Sentinels +1.54 and +0.88). The cup shows from the tee.
+
+New id `my2v3`; `my2v2` stays in holes.js, retired (`retired: 'my2v3'`), and its display name is now The Tor (the two cannot share a name). `POOLS`: from `MY3_FROM` (Monday 2026-11-23) the Daily and the Weekend draw my2v3 in place of my2v2; every earlier day keeps my2v2, so its rounds replay. world.js: the hole number on the flag skips retired holes (one filter), so my3v2 to my9v2 keep the numbers 3 to 9.
+
+Drops survey (tools/swing/drops-survey.mjs --holes my2v3,my2v2): my2v3, 120 drops from the stream edges and the unplayable spots (the knoll's rock), all clean, the longest 11.4 m from where the ball went in, none poor. my2v2: 4 of 40 poor (over 25 m: drops off the knoll face).
