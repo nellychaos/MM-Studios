@@ -471,9 +471,10 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
       // narrow line with no set level); a pond is still water under 1500 square metres; the rest are lakes
       const KIND = {}; for (const k of WK) { const L = H.spec.layers[k]; let len = 0; if (L.pts) for (let i = 1; i < L.pts.length; i++) len += Math.hypot(L.pts[i][0] - L.pts[i - 1][0], L.pts[i][1] - L.pts[i - 1][1]);
         const stream = !!L.pts && (L.level === 'bed' || (L.level == null && L.w <= 12)), area = L.pts ? L.w * len : Math.PI * L.rx * L.ry; KIND[k] = stream ? [0, 1] : area < 1500 ? [1, 0] : [0, 0]; }   // swing-atmosphere: the sea's cells, and the way out to sea (up the distance)
-      yield; for (let n = 0; n < V.length; n++) { if ((n & 511) === 511) yield; let sea = false; for (const k of SK) if (H.wE(k, px[n], py[n]) < 1.15) { sea = true; SA[n] = 1; break; }
-        if (!sea) for (const k of WK) { const L = H.spec.layers[k]; if (L.pts && H.wE(k, px[n], py[n]) < 1.15) { const fl = H.wFlow(k, px[n], py[n]); F[n * 2] = fl[0]; F[n * 2 + 1] = fl[1]; break; } }
-        if (!sea) { let kk = -1, be = 1e9; for (const k of WK) { const e = H.wE(k, px[n], py[n]); if (e < be) { be = e; kk = k; } } if (kk >= 0) { KA[n * 2] = KIND[kk][0]; KA[n * 2 + 1] = KIND[kk][1]; } }
+      yield; for (let n = 0; n < V.length; n++) { if ((n & 127) === 127) yield; let sea = false; for (const k of SK) if (H.wE(k, px[n], py[n]) < 1.15) { sea = true; SA[n] = 1; break; }
+        let kk = -1; if (!sea) for (const k of WK) { const L = H.spec.layers[k]; if (L.pts && H.wE(k, px[n], py[n]) < 1.15) { const fl = H.wFlow(k, px[n], py[n]); F[n * 2] = fl[0]; F[n * 2 + 1] = fl[1]; kk = k; break; } }
+        if (!sea && WK2) { if (kk < 0) { if (WK.length === 1) kk = WK[0]; else { let be = 1e9; for (const k of WK) { const e = H.wE(k, px[n], py[n]); if (e < be) { be = e; kk = k; } if (e < 1) break; } } }   // the water this vertex is in (the first that holds it)
+          if (kk >= 0) { KA[n * 2] = KIND[kk][0]; KA[n * 2 + 1] = KIND[kk][1]; } }
         if (sea) { const q = V[n], i = q % nx, j = (q / nx) | 0, d = (ii, jj) => { if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) return D[n]; const m = used[jj * nx + ii]; return m < 0 ? 0 : D[m]; };
           GA[n * 2] = d(i + 1, j) - d(i - 1, j); GA[n * 2 + 1] = d(i, j + 1) - d(i, j - 1); }
         if (D[n] > 3.5 && (n % 3 === 0)) H.wMesh.deep.push([px[n], py[n], Z[n], D[n]]); }
