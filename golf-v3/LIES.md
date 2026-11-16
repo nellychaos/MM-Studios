@@ -65,7 +65,8 @@ Presentation only: the sim and the server never read it.
 
 - A ground patch round the ball and Scout's feet: grass blades by surface (short on the fairway and the first cut, longer and wilder in the rough, long fescue), or nothing in the sand and on a path. One instanced draw call. The terrain shader adds fine detail near the ball: blade streaks, sand grains, bare earth, and the marks of the lie (a divot scar, the crater of a fried egg, the rim round a plugged ball). That costs no draw call.
 - The ball sits up on the grass, sits down in it, sits in the divot, half in its crater (fried egg) or nearly under the sand (plugged).
-- The switch is `quality.js lieBlades` (blades per tier) and `lieDetail` (the shader detail). Lite turns both down.
+- The switches are `quality.js lieBlades` (blades per tier: phone 700, laptop 1500, desktop 2000; lite 250) and `lieDetail` (the shader detail; lite off).
+- The blades are cleared when a new hole comes in (`game.js holeIn`), so none stands in water on the next hole.
 
 ## Versioning
 
@@ -75,4 +76,15 @@ If the change ships later than 2026-11-22, move `LIES_FROM` to the first Monday 
 
 ## Effect on play
 
-See the report of the swing-lie branch (the solver table, `node tools/swing/lies-solve.mjs`).
+`node tools/swing/lies-solve.mjs --n 10` (2026-11-16): the difficulty harness's golfers at Amateur, every hole of the 36-hole pool, 10 golfers a hole, the same seeds on the old and the new lie.
+
+| Golfer | Old lie (strokes to par per hole) | New lie | Change | Picked up (old, new) |
+|---|---|---|---|---|
+| Median | +1.072 | +1.086 | +0.014 | 18, 19 of 360 |
+| Novice | +1.653 | +1.678 | +0.025 | 22, 24 of 360 |
+
+By course the change is between -0.09 and +0.22 a hole (the samples are small: 90 holes a course). Of the full shots, 15 % (median) and 17 % (novice) come from a lie kind other than clean, and 36 % to 38 % have a slope over 3 % at the ball.
+
+## Frames
+
+`node tools/swing/lie-frames.mjs <out dir>` (and `--root <main checkout> --tag before`): fairway clean, rough sitting down, a fried egg, the ball above the feet, a divot, a putt and an approach, at the address view and close by, on a phone and a desktop.
