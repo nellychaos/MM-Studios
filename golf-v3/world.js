@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeWildlife } from './wildlife.js';   // the birds and small animals (swing-wildlife)
 import { TIMES, WEATHERS } from './presets.js';
-import { dress, dressSteps, decorTick, THEMES, themeKey, treeKit, treeStyle, village, mergeParts } from './decor.js';
+import { dress, dressSteps, decorTick, THEMES, themeKey, treeKitSteps, treeStyle, village, mergeParts } from './decor.js';
 import { Q as QT } from './quality.js';   // the quality tier: every effect reads its switch from it (quality.js; world.Q)
 import { atmosSteps, GUST_GLSL, isSea } from './atmos.js';   // swing-atmosphere: tufts, gusts, mist, spray, cloud, shafts, leaves, the beam, the waterfall
 // swing-atmosphere: the colour grade per course, one place (COURSE_LOOK g: saturation, contrast, warmth, and a tint in the shadows). It runs
@@ -311,7 +311,11 @@ export function prepareHole(world, H, opts = {}) {
 // screen does not change while it runs. commit() swaps the new hole in: the old group out, the fields onto the world, the sky mood.
 // stageHole runs the steps while the hole-out card shows, so Next hole only swaps (it was one task of 0.4-0.8 s on a desktop and
 // 1.5-1.9 s on a 4x phone, the longest task in play). buildHole runs every step at once (the menu, the first hole of a round)
-export function buildHole(world, H, opts = {}) { const it = holeSteps(world, H, opts); let r; while (!(r = it.next()).done); r.value.commit(); if (world.lastCam) warmHole(world); return world; }
+export function buildHole(world, H, opts = {}) { const it = holeSteps(world, H, opts); let r; while (!(r = it.next()).done); r.value.commit(); if (world.lastCam) warmHole(world); warmKits(); return world; }
+// swing-props: make the four courses' tree kits in idle time after the first hole (the menu), one tree shape per idle slice, so the first
+// hole of a round on another course does not make its kit at Tee off
+function warmKits() { if (typeof requestIdleCallback === 'undefined' || warmKits.on) return; warmKits.on = 1; const its = ['park', 'heath', 'alpine', 'links'].map(st => treeKitSteps(3, st)); let i = 0;
+  const go = dl => { while (i < its.length && dl.timeRemaining() > 6) if (its[i].next().done) i++; if (i < its.length) requestIdleCallback(go); }; requestIdleCallback(go); }
 // the stand-in: reads go to the staged value or the world; writes are staged until commit, and go to the world after it (the closures
 // made in the build, world.lodTrees and the flock, keep this object)
 function holeWorld(live) { const own = {}; let done = false;
@@ -486,7 +490,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   // contact shadows. Positions and sizes are the sim's.
   const TH = THEMES[TK], trees = H.trees, mixT = TH.mix, hsh = i => { let x = Math.sin(i * 12.9898 + (H.spec.seed || 1) * 78.233) * 43758.5453; return x - Math.floor(x); };
   const kind = trees.map(t => t[4] || 0);   // species come from holes.js with the collider shape
-  const STY = treeStyle(H), KIT = treeKit(3, STY), SUN = world.sunDir || new THREE.Vector3(.4, .8, .3), LD = QT.leafDetail | 0;   // swing-props: the kit per course style (cached in decor.js)
+  const STY = treeStyle(H), KIT = yield* treeKitSteps(3, STY), SUN = world.sunDir || new THREE.Vector3(.4, .8, .3), LD = QT.leafDetail | 0;   // swing-props: the kit per course style (cached in decor.js)
   const treeMat = amt => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UF, { uSun: { value: SUN }, uAmt: { value: amt } });
     s.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWDir; uniform float uGust; uniform float uAmt; uniform vec3 uCamP, uFoc; attribute float aLeaf; varying float vLeaf; varying float vFade; varying vec3 vTW;\n' + GUST_GLSL + s.vertexShader
       .replace('#include <color_vertex>', `#include <color_vertex>
@@ -509,9 +513,9 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
     // swing-props (Q.leafDetail): leaf clumps from a 3D noise in world space (1 or 2 octaves) that darken the gaps and lift the clumps, a ragged
     // crown edge (where a leaf mass turns away from the eye, the gaps open and show the sky), darker inner leaves on the back faces and a soft
     // rim on the sun side. All of it fades out from 60 to 170 m, so the far trees and the cards match the near trees as they change over
-    s.fragmentShader = 'uniform vec3 uSun; varying float vLeaf; varying float vFade; varying vec3 vTW;\n' + (LD ? `float h31(vec3 p){ p = fract(p * vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float vn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h31(i), h31(i + vec3(1., 0., 0.)), f.x), mix(h31(i + vec3(0., 1., 0.)), h31(i + vec3(1., 1., 0.)), f.x), f.y),
-  mix(mix(h31(i + vec3(0., 0., 1.)), h31(i + vec3(1., 0., 1.)), f.x), mix(h31(i + vec3(0., 1., 1.)), h31(i + vec3(1., 1., 1.)), f.x), f.y), f.z); }
+    s.fragmentShader = 'uniform vec3 uSun; varying float vLeaf; varying float vFade; varying vec3 vTW;\n' + (LD ? `float h21l(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnl(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21l(i), h21l(i + vec2(1., 0.)), f.x), mix(h21l(i + vec2(0., 1.)), h21l(i + 1.), f.x), f.y); }
+float vn3(vec3 p){ return vnl(vec2(p.x + p.y * .71, p.z - p.y * .63)); }   // a cheap 3D look: 2D noise on a skewed plane through the crown
 ` : '') + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   if (vFade > .01 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < vFade) discard;`).replace('#include <color_fragment>', `#include <color_fragment>
   float lcl = .5, lnr = 0.;

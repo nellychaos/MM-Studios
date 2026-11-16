@@ -402,7 +402,9 @@ const SPECIES = { park: [['scots', 'scots', 'scots'], ['oak', 'beech', 'oak'], [
   alpine: [['spruce', 'spruce', 'larch'], ['beech', 'beech', 'beech'], ['birch', 'birch', 'birch']],
   links: [['seapine', 'seapine', 'seapine'], ['scrub', 'scrub', 'scrub'], ['buckthorn', 'buckthorn', 'buckthorn']] };
 const KITS = {};
-export function treeKit(seed = 1, style = 'park') { const key = style + seed; if (KITS[key]) return KITS[key];
+export function treeKit(seed = 1, style = 'park') { const it = treeKitSteps(seed, style); let r; while (!(r = it.next()).done); return r.value; }
+// the kit in steps (a generator that yields after each tree shape), so a new course's kit is made in slices while the hole-out card shows
+export function* treeKitSteps(seed = 1, style = 'park') { const key = style + seed; if (KITS[key]) return KITS[key];
   const SP = SPECIES[style] || SPECIES.park; let s = 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, rs = v => { s = v * 7919 + 13; for (let i = 0; i < 3; i++) rnd(); };
   let EV = ENV, F0 = .2, F1 = 1;
   // weld a non-indexed geometry (three's polyhedra are non-indexed): smooth normals on the leaf masses, a third of the vertices
@@ -483,7 +485,8 @@ export function treeKit(seed = 1, style = 'park') { const key = style + seed; if
     larch: lo => tiers({ n: 7, w: .82, th: .13, droop: .12, h0: .95, hk: .03, bark: '#6A5444', limbs: true }, lo) };
   // near and far read rnd() in the same order (lo only drops parts and detail from the mesh), so the far tree is variant 0's plan
   const make = (sp, seedV, lo) => { rs(seed * 31 + seedV); return BUILD[sp](lo); };
-  const kit = { style, near: SP.map((v, k) => v.map((sp, j) => make(sp, k * 10 + j, false))), far: SP.map((v, k) => make(v[0], k * 10, true)) };
+  const kit = { style, near: [[], [], []], far: [] };
+  for (let k = 0; k < 3; k++) { for (let j = 0; j < 3; j++) { kit.near[k].push(make(SP[k][j], k * 10 + j, false)); yield; } kit.far.push(make(SP[k][0], k * 10, true)); yield; }
   return KITS[key] = kit;
 }
 
