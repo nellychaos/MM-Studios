@@ -61,7 +61,7 @@
   function memoryBackend() { const m = new Map(); const fn = (k, v) => { if (v === undefined) return m.has(k) ? m.get(k) : null; if (v === null) m.delete(k); else m.set(k, String(v)); return null; }; fn.map = m; return fn; }
   const readJSON = (be, k, dflt) => { try { const v = be(k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } };
   const writeJSON = (be, k, v) => be(k, v == null ? null : JSON.stringify(v));
-  const KEY = { freeze: g => 'mms.freeze.' + g, goals: 'mms.goals', xp: 'mms.xp', player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs', challenge: 'mms.challenge', leagues: 'mms.leagues', rematch: 'mms.rematch', rivals: 'mms.rivals' };
+  const KEY = { freeze: g => 'mms.freeze.' + g, goals: 'mms.goals', xp: 'mms.xp', player: 'mms.player', outbox: 'mms.outbox', daily: g => 'mms.daily.' + g, live: g => 'mms.live.' + g, carry: g => 'mms.carry.' + g, migrated: g => 'mms.migrated.' + g, clubs: 'mms.clubs', challenge: 'mms.challenge', challenges: 'mms.challenges', leagues: 'mms.leagues', rematch: 'mms.rematch', rivals: 'mms.rivals' };
 
   // ---- one-time import of the keys each game used before the platform (old keys are left in place) ----
   const LEGACY = { smash: { daily: 'sm_daily' }, sixes: { streak: 'ss_streak', streakDay: 'ss_streak_day' } };
@@ -292,14 +292,17 @@
       },
       // the record goes up with the input log for the replay check (offline, both wait in the outbox); practice results stay on the device
       async save(rec, extra) {
-        const ranked = attempt && attempt.key === rec.key; const saved = await local.save(rec);
+        const ranked = attempt && attempt.key === rec.key;
         const RW = root.MMStudiosRewards; // the cross-game rewards (core/mm-studios-rewards.js), when the page loads it
-        if (!ranked) { if (RW && RW.report) RW.report('practice', { game }); return saved; }
+        if (!ranked) { const saved = await local.save(rec); if (RW && RW.report) RW.report('practice', { game }); return saved; }
         const body = { key: rec.key, attemptId: attempt.id, record: rec, inputs: extra && extra.inputs, clientVersion: extra && extra.clientVersion }; attempt = null;
-        results[game + rec.key] = conn.local ? Promise.resolve(null) : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body }])); return null; });
+        // the server's answer is in results before the first await: a game that draws its result in the same tick as save (Swing)
+        // reads it through result(key). The record is on the device first, then it goes up (as before)
+        const stored = Promise.resolve(local.save(rec)); // on the device in this tick, as before
+        results[game + rec.key] = stored.then(() => conn.local ? null : conn.request('POST', `/daily/${game}/submit`, body).catch(e => { if (e.code !== 'no_api' && (e.status === 0 || e.status >= 500)) writeJSON(be, KEY.outbox, outbox().concat([{ game, body }])); return null; }), () => null);
         // experience points for the Daily: the server works them out from its own record; with no API the device does
         if (RW && RW.report) results[game + rec.key].then(res => { if (res && res.status && RW.sync) RW.sync(); else if (!res) RW.report('daily', { game, key: rec.key, helper: rec.helper, percentile: null }); }).catch(() => {});
-        return saved;
+        return stored;
       },
       // the server's answer for a submitted day: { status, rank, total, percentile, division } or null offline
       result(key) { return Promise.resolve(results[game + key] || null); },
@@ -313,8 +316,8 @@
         const rm = conn.social.rematchFor(game, rec.key);
         if (rm) { results['rm' + game + rec.key] = conn.social.createChallenge(game, null, { round: { record: rec, inputs }, to: rm.to, kind: 'rematch', parent: rm.parent })
           .then(r => { conn.social.dropRematch(); return Object.assign(r, { toName: rm.toName }); }).catch(() => null); return results['rm' + game + rec.key]; }
-        const ch = conn.social.activeChallenge(game);
-        if (!ch || ch.day !== rec.key) return Promise.resolve(null);
+        const ch = conn.social.activeChallenge(game, rec.key);
+        if (!ch) return Promise.resolve(null);
         results['ch' + game + rec.key] = conn.social.replyChallenge(ch.code, rec, inputs).catch(() => null);
         return results['ch' + game + rec.key];
       },
@@ -417,6 +420,14 @@
   function social(conn) {
     const q = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
     const be = conn.backend, keep = r => { if (r && r.mine) writeJSON(be, KEY.clubs, r.mine.filter(s => clubs.get(s))); return r; };
+    // the challenges taken on this device (activeChallenge). Until 2026-11-17 the device kept one challenge for all games
+    // (mms.challenge); a player who has one keeps it: it is read once and moved into the list
+    const MAX_TAKEN = 12, takenChallenges = () => {
+      let l = readJSON(be, KEY.challenges, null); if (!Array.isArray(l)) l = [];
+      const old = readJSON(be, KEY.challenge, null);
+      if (old && old.code && old.game) { if (!l.some(c => c.game === old.game && c.day === old.day)) l = [old].concat(l).slice(-MAX_TAKEN); writeJSON(be, KEY.challenges, l); be(KEY.challenge, null); }
+      return l.filter(c => c && c.code && c.game);
+    };
     const X = {
       // open clubs: the list with member counts ({ clubs, mine, max }). The player's slugs are kept on the device too (myClubs)
       openClubs: () => conn.request('GET', '/open-clubs').then(keep),
@@ -440,10 +451,15 @@
       challenge: code => conn.request('GET', `/challenges/${encodeURIComponent(code)}`),
       takeChallenge: async code => { await conn.identity.ensure(); const v = await conn.request('POST', `/challenges/${encodeURIComponent(code)}/take`, {}); X.keepChallenge(v); return v; },
       replyChallenge: (code, record, inputs) => conn.request('POST', `/challenges/${encodeURIComponent(code)}/reply`, { record, inputs }),
-      keepChallenge: v => { if (v && v.code && !v.from.me) writeJSON(be, KEY.challenge, { code: v.code, game: v.game, day: v.day, no: v.no, from: v.from.name, target: v.target.summary, headline: v.target.headline }); return v; },
-      // the challenge this player took for a game, while its day can still be played (its own day, or a practice round after it)
-      activeChallenge: game => { const c = readJSON(be, KEY.challenge, null); return c && (!game || c.game === game) ? c : null; },
-      dropChallenge: () => be(KEY.challenge, null),
+      // the challenges this player took: one for each game and day, the newest last, so a challenge in one game never removes the
+      // head-to-head of another game's. A taken challenge stays until the player drops it or takes another for the same game and day
+      keepChallenge: v => { if (v && v.code && !v.from.me) writeJSON(be, KEY.challenges, takenChallenges().filter(c => !(c.game === v.game && c.day === v.day))
+        .concat([{ code: v.code, game: v.game, day: v.day, no: v.no, from: v.from.name, target: v.target.summary, headline: v.target.headline }]).slice(-MAX_TAKEN)); return v; },
+      // the challenge this player took for a game and day (no day: the newest for the game; no game: the newest of all), while its
+      // day can still be played (its own day, or a practice round after it)
+      activeChallenge: (game, day) => { const l = takenChallenges(); for (let i = l.length - 1; i >= 0; i--) if ((!game || l[i].game === game) && (!day || l[i].day === day)) return l[i]; return null; },
+      // drops the challenge for a game and day (no day: every one for the game; no game: all of them)
+      dropChallenge: (game, day) => writeJSON(be, KEY.challenges, takenChallenges().filter(c => !((!game || c.game === game) && (!day || c.day === day)))),
       // ---- friend leagues (SOCIAL.md): a small private week board, made from a link ----
       leagues: () => conn.request('GET', '/leagues').then(r => { writeJSON(be, KEY.leagues, (r.leagues || []).map(l => ({ code: l.code, name: l.name }))); return r; }),
       myLeagues: () => readJSON(be, KEY.leagues, []) || [],

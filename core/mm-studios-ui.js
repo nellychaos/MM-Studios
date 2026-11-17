@@ -344,7 +344,7 @@
       mount.append(col);
       on(col, '[data-play]', 'click', () => (rec ? o.onBoard && o.onBoard() : resumable ? o.onResume() : o.onPlay && o.onPlay()));
       on(col, '[data-replay]', 'click', () => (o.onReplay || o.onPlay)());
-      on(col, '[data-dropch]', 'click', () => { conn.social.dropChallenge(); draw(); });
+      on(col, '[data-dropch]', 'click', () => { conn.social.dropChallenge(o.game); draw(); }); // this game's challenges only (one game's x never drops another's)
       on(col, '[data-new]', 'click', () => o.newTo.onClick && o.newTo.onClick());
       on(col, '[data-sec]', 'click', (e, t2) => o.secondary[+t2.dataset.sec].onClick());
       on(col, '[data-link]', 'click', (e, t2) => o.links[+t2.dataset.link].onClick());
@@ -465,8 +465,8 @@
         n.innerHTML = `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">The board for No. ${b.no}</span><span class="mms-tiny mms-ink-2">${esc(plural(b.total, 'player'))}</span></div>
           <ol class="mms-board">${b.rows.slice(0, 5).map(r => `<li class="mms-board__row"><span class="mms-board__rank">${r.rank}</span><span class="mms-board__name">${esc(r.name)}</span><span class="mms-board__sum">${esc(r.summary)}</span></li>`).join('')}</ol>`; }).catch(() => {}); }
     // a challenge this player took for this day: the head-to-head, once the server has the go (SOCIAL.md)
-    const ch = conn && conn.social && conn.social.activeChallenge(g.id), vsNode = col.querySelector('[data-vs]');
-    if (ch && ch.day === key && !conn.noApi) (o.practice && store && store.challengeResult ? store.challengeResult(key) : store && store.result ? store.result(key).then(() => conn.social.challenge(ch.code)) : Promise.resolve(null))
+    const ch = conn && conn.social && conn.social.activeChallenge(g.id, key), vsNode = col.querySelector('[data-vs]');
+    if (ch && !conn.noApi) (o.practice && store && store.challengeResult ? store.challengeResult(key) : store && store.result ? store.result(key).then(() => conn.social.challenge(ch.code)) : Promise.resolve(null))
       .then(v => vsBlock(vsNode, v, { conn, rec: o.practice && store && store.lastRound && store.lastRound(key) ? store.lastRound(key).rec : rec, url: o.url, onAgain: o.onAgain })).catch(() => {});
     // today against your rivals, for a ranked go: "You beat 3 of your 5 rivals today" (SOCIAL.md "Rivals")
     if (!o.practice && conn && !conn.noApi && conn.social.rivalsToday && store && store.result) store.result(key).then(r => (r && r.status !== 'flagged' ? conn.social.rivalsToday(g.id, key) : null))
