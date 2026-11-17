@@ -142,6 +142,7 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   const prev = (() => { const d = new Date(Date.parse(m + '-01') - 864e5); return d.toISOString().slice(0, 7); })();
   ok((await W7.social.month({ game: 'sixes', month: prev })).month === prev, 'any month can be asked for');
 
+  { // friends and rivals (2026-11-17): a block of its own, so its names never meet other sections'
   // ---- friends and rivals, one group (SOCIAL.md "Friends and rivals", 2026-11-17) ----
   const S1 = await player('Sender_One'), R1 = await player('Replier_One'), O1 = await player('Only_Opened'), F1 = await player('Friend_One');
   const names = async d => (await d.social.rivals()).rivals.map(r => r.name).sort().join();
@@ -155,8 +156,8 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   await F1.social.addFriend(fc(S1));
   const sf = (await S1.social.rivals()).rivals.find(r => r.name === 'Friend_One');
   ok(sf && sf.line === 'No games yet' && await names(F1) === 'Sender_One', 'a friend link makes a friend and a rival at once, with no games yet');
-  const fb = await S1.social.board('smash', { scope: 'friends' });
-  ok(fb.rows.map(r => r.name).sort().join() === 'Only_Opened,Replier_One,Sender_One', 'the Friends board is the one group: friends and rivals who played today: ' + fb.rows.map(r => r.name).join(', '));
+  const fgb = await S1.social.board('smash', { scope: 'friends' });
+  ok(fgb.rows.map(r => r.name).sort().join() === 'Only_Opened,Replier_One,Sender_One', 'the Friends board is the one group: friends and rivals who played today: ' + fgb.rows.map(r => r.name).join(', '));
   ok((await S1.social.rivalsToday('smash')).line === 'You beat 1 of your 2 rivals today', 'today against your friends and rivals counts the same group');
 
   // ---- the sender learns of the replies: GET /rivals/activity ----
@@ -197,6 +198,8 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   ok(d1.last.some(m => m.day === T && m.mine === 'Won 7-3' && m.theirs === 'Won 7-1' && m.outcome === 'loss' && m.how === 'daily') && !d1.friend, 'each game names both results; a rival who is not a friend says so');
   ok((await S1.social.rival(fc(F1))).friend === true, 'a friend says so');
   ok(await throwsWith(() => S1.social.rival(fc(N)), 404, 'unknown_rival') && await throwsWith(() => S1.social.rival('ZZZZZZZZ'), 404), 'only your own friends and rivals have a detail');
+
+  }
 
   // ---- delete my player: rounds and challenges sent go with it ----
   const pId = pid(P); await P.identity.remove();
