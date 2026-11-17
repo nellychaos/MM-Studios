@@ -620,11 +620,12 @@
     return text;
   }
   // the share text for any game's daily record, from the registry; adds the board line when the server answered. (The club line,
-  // "3rd in r/Cricket today", left with the clubs on 2026-11-03.)
+  // "3rd in r/Cricket today", left with the clubs on 2026-11-03.) o.line: one more line of the game's own under the result, in the
+  // club line's old place (Scout Swing's matchplay against a ghost: "Beat Alba_Tross 2 and 1"); the copy rules check it too
   function shareFor(gameId, rec, o) {
     const g = Games.get(gameId), res = o && o.result;
     const result = g.result(rec) + (res && res.total > 1 ? ` \u00B7 beat ${res.percentile}%` : '');
-    return shareText({ title: g.name, no: rec.no, mode: g.mode, context: g.context(rec), result, strip: g.strip(rec), url: o && o.url });
+    return shareText({ title: g.name, no: rec.no, mode: g.mode, context: g.context(rec), result, club: o && o.line ? String(o.line) : null, strip: g.strip(rec), url: o && o.url });
   }
   function percentileLine(res, conn) {
     if (!res && conn && conn.noApi) return 'Saved on this device. Boards are not in this build yet.';

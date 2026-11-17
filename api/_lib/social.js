@@ -367,5 +367,5 @@ module.exports = function social(x) {
     ['DELETE', new RegExp(`^leagues/${L8}/members/me$`), async (q, m) => leaveLeague(await auth(q.req, true), m[1])],
     ['GET', new RegExp(`^leagues/${L8}/week$`), async (q, m) => leagueWeek(await auth(q.req, true), m[1], q.query)],
   ];
-  return { routes, leagueFilter, rivalFilter, cardModel, find };
+  return { routes, leagueFilter, rivalFilter, cardModel, find, rivalIds };
 };
