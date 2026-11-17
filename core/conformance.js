@@ -141,6 +141,27 @@ if (Smash) {
     let calls = 0; const conn = M.connect({ backend: mem(), fetch: async () => { calls++; return { ok: false, status: 501, json: async () => { throw new Error('not JSON'); } }; } });
     await conn.identity.ensure(); const S = M.serverStore({ game: 'smash', conn, now }); await S.sync('2026-10-21'); await S.start('2026-10-21'); try { await conn.social.board('smash'); } catch (e) { /* no_api */ }
     ok(calls === 1 && conn.noApi, `a static host gets one probe per page, then none (${calls} request)`); }
+  // ---- the server's answer is there in the same tick as save (a game may draw its result at once: Swing, social review 2026-11-17) ----
+  { const sent = [], fake = async (url, init) => { const path = url.replace(/^\/api\/v1/, ''), m = init.method; sent.push(m + ' ' + path);
+      const body = path === '/players' ? { id: 'p1', token: 'tok', friendCode: 'FC12ABCD' } : /\/start$/.test(path) ? { ranked: true, attemptId: 'att1' }
+        : /\/submit$/.test(path) ? (await new Promise(r => setTimeout(r, 5)), { status: 'verified', rank: 2, total: 5, percentile: 75 }) : {};
+      return { ok: true, status: 200, json: async () => body }; };
+    for (const game of ['swing', 'smash', 'sixes']) {
+      const conn = M.connect({ backend: mem(), fetch: fake }), S = M.serverStore({ game, conn, now }), key = '2026-10-21';
+      const st = await S.start(key), rec = { key, won: true, score: [7, 3], total: 12, toPar: 0, log: [0, 1] };
+      const saving = S.save(rec, { inputs: [{ t: 1 }], clientVersion: 'test' }); // not awaited: the result is drawn now
+      const onDevice = !!S.record(key), drawn = S.result(key), res = await drawn; await saving;
+      ok(st.ranked && onDevice && res && res.status === 'verified' && res.percentile === 75 && sent.filter(x => x === `POST /daily/${game}/submit`).length === 1,
+        `${game}: a result drawn in the same tick as save gets the server's answer (${res ? 'beat ' + res.percentile + '%' : 'nothing'}), and the record is on the device in that tick`);
+      ok(!/Saved on this device/.test(M.share.percentileLine(res, conn)), `${game}: the same-tick result line is the server's: ${M.share.percentileLine(res, conn)}`);
+    }
+    // offline: the same-tick result is still null and the go waits in the outbox, as before
+    const be = mem(); let up = true; const flaky = async (url, init) => { if (!up && /submit$/.test(url)) throw new Error('down'); return fake(url, init); };
+    const conn = M.connect({ backend: be, fetch: flaky }), S = M.serverStore({ game: 'swing', conn, now }), key = '2026-10-21';
+    await S.start(key); up = false; const saving = S.save({ key, total: 12, toPar: 0 }, { inputs: [] }), r0 = await S.result(key); await saving;
+    ok(r0 === null && JSON.parse(be('mms.outbox')).length === 1, 'offline: the same-tick result is null and the go waits in the outbox');
+    // a practice round (no ranked go) has no server answer and stays on the device
+    const S2 = M.serverStore({ game: 'swing', conn: M.connect({ backend: mem(), fetch: fake }), now }); const s2 = S2.save({ key, total: 13 }); ok((await S2.result(key)) === null && !!(await s2), 'a practice save has no server answer'); }
   // ---- leaving a ranked go ends it at once, as it stood (decided 2026-10-22) ----
   { const be = mem(), key = '2026-10-21';
     const S = M.serverStore({ game: 'smash', conn: M.connect({ base: false, backend: be }), now });
@@ -279,7 +300,28 @@ if (Smash) {
     ok(conn.social.activeChallenge('smash') === null && (await S.reply({ key: '2026-10-21' }, { inputs: [] })) === null, 'with no challenge taken, a practice round sends nothing');
     conn.social.keepChallenge({ code: 'ABC2345', game: 'smash', day: '2026-10-20', no: 1, from: { name: 'Ace', me: false }, target: { summary: 'Won 7-2', headline: 'Won 7-2' } });
     ok(conn.social.activeChallenge('smash').code === 'ABC2345' && conn.social.activeChallenge('sixes') === null && (await S.reply({ key: '2026-10-21' }, { inputs: [] })) === null, 'a challenge is kept per game; a round of another day is not its reply');
-    conn.social.dropChallenge(); ok(conn.social.activeChallenge() === null, 'a challenge can be dropped'); }
+    conn.social.dropChallenge(); ok(conn.social.activeChallenge() === null, 'a challenge can be dropped');
+    // one challenge for each game and day (social review 2026-11-17): a challenge taken in a second game keeps the first game's
+    const take = (code, game, day, from) => conn.social.keepChallenge({ code, game, day, no: 1, from: { name: from, me: false }, target: { summary: 'x', headline: 'x' } });
+    take('SMASH01', 'smash', '2026-10-21', 'Ace'); take('SWING01', 'swing', '2026-10-21', 'Bo'); take('SIXES01', 'sixes', '2026-10-20', 'Cy');
+    ok(conn.social.activeChallenge('smash').code === 'SMASH01' && conn.social.activeChallenge('swing', '2026-10-21').code === 'SWING01' && conn.social.activeChallenge('sixes').code === 'SIXES01',
+      'a challenge in a second and a third game keeps the first game\'s');
+    ok(conn.social.activeChallenge('smash', '2026-10-21').from === 'Ace' && conn.social.activeChallenge('smash', '2026-10-20') === null && conn.social.activeChallenge().code === 'SIXES01', 'a challenge is found by game and day; no game is the newest of all');
+    take('SMASH02', 'smash', '2026-10-20', 'Di');
+    ok(conn.social.activeChallenge('smash').code === 'SMASH02' && conn.social.activeChallenge('smash', '2026-10-21').code === 'SMASH01', 'two days of one game: the newest for the game, and each by its day');
+    take('SMASH03', 'smash', '2026-10-21', 'Ed'); ok(conn.social.activeChallenge('smash', '2026-10-21').code === 'SMASH03', 'a new challenge for the same game and day takes the place of the old one');
+    { let sentTo = null; const S3 = M.serverStore({ game: 'smash', conn: Object.assign({}, conn, { local: false, social: Object.assign({}, conn.social, { replyChallenge: async c => { sentTo = c; return { outcome: 'win' }; } }) }) });
+      await S3.reply({ key: '2026-10-21' }, { inputs: [{ t: 1 }] }); ok(sentTo === 'SMASH03', 'a practice round replies to the challenge of its own game and day (' + sentTo + ')'); }
+    conn.social.dropChallenge('smash'); ok(conn.social.activeChallenge('smash') === null && conn.social.activeChallenge('swing').code === 'SWING01', 'dropping one game\'s challenges keeps the other games\'');
+    conn.social.dropChallenge('swing', '2026-10-21'); ok(conn.social.activeChallenge('swing') === null && conn.social.activeChallenge('sixes').code === 'SIXES01', 'a challenge can be dropped by game and day');
+    for (let i = 0; i < 20; i++) take('MANY' + i, 'smash', addDays('2026-01-01', i), 'F'); ok(JSON.parse(conn.backend('mms.challenges')).length === 12 && conn.social.activeChallenge('smash').code === 'MANY19', 'the device keeps the 12 newest challenges');
+    // a player who has the old one-challenge key keeps that challenge: it is read once and moved into the list
+    const be2 = mem(); be2('mms.challenge', JSON.stringify({ code: 'OLD1234', game: 'sixes', day: '2026-10-19', no: 3, from: 'Gus', target: '30/1', headline: '30/1' }));
+    const c2 = M.connect({ base: false, backend: be2 });
+    ok(c2.social.activeChallenge('sixes').code === 'OLD1234' && c2.social.activeChallenge('sixes', '2026-10-19').from === 'Gus' && c2.social.activeChallenge('smash') === null, 'the old one-challenge key is still read');
+    ok(be2('mms.challenge') === 'null' || be2('mms.challenge') === null, 'the old key is read once and cleared');
+    c2.social.keepChallenge({ code: 'NEW1234', game: 'smash', day: '2026-10-21', no: 2, from: { name: 'Hal', me: false }, target: { summary: 'x', headline: 'x' } });
+    ok(c2.social.activeChallenge('sixes').code === 'OLD1234' && c2.social.activeChallenge('smash').code === 'NEW1234', 'the moved challenge stays when a challenge in another game is taken'); }
   // ---- rivals (SOCIAL.md "Rivals"): the rematch state and the round kept for a challenge, on the device ----
   { const conn = M.connect({ base: false, backend: mem() }), S = M.serverStore({ game: 'smash', conn }), rec = { key: '2026-10-20', won: true, score: [7, 2], log: [0] };
     await S.reply(rec, { inputs: [{ tick: 1, point: 1 }] });

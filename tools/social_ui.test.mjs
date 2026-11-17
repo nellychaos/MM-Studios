@@ -68,7 +68,7 @@ try {
     const sh = await P.until(`(() => { const h = document.querySelector('.mms-sheet h2'); return h && document.querySelector('.mms-sheet [data-go]') ? { h: h.textContent, t: document.querySelector('.mms-sheet').textContent } : null; })()`, 20000, 'challenge sheet');
     check(`${tag}: /c/<code> opens Smash with the challenge sheet: ${sh.h}`, sh.h === 'Beat Ace_Rabbit' && /Your ranked go today is your answer/.test(sh.t), sh.t.slice(0, 200));
     check(`${tag}: the address is clean`, (await P.ev('location.pathname + location.search')) === '/smash/', await P.ev('location.pathname + location.search'));
-    check(`${tag}: the challenge is kept on the device`, (await P.ev(`JSON.parse(localStorage.getItem('mms.challenge')).code`)) === chT.code);
+    check(`${tag}: the challenge is kept on the device`, (await P.ev(`JSON.parse(localStorage.getItem('mms.challenges')).find(c => c.game === 'smash').code`)) === chT.code);
     await sheetStill(P); await shot(P, `${tag.replace(' ', '-')}-challenge-sheet`);
     check(`${tag}: the sheet does not scroll sideways`, !(await sideways(P)), await sideways(P));
     await P.tap('.mms-sheet [data-x]');
