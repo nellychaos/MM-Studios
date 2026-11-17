@@ -1,6 +1,7 @@
 // Scout Swing v4 front end and round UI: title, modes, course picker, practice, club bag, settings, pause,
 // onboarding, HUD extras and the end-of-round screen. Presentation only; the sim, rules and the harness submit stay in game.js.
 import * as SC from './scorecard.js'; // the printed scorecard (game.js's card between holes uses it too)
+import { pickGhost } from './ghost.js'; // play a ghost in the Daily: the picker and the match chip (ui/ghost.js)
 const $ = id => document.getElementById(id), G = window.V3, A = G.api, SIM = window.GolfSim, AU = window.GolfAudio || { settings: () => ({}), set() {}, music() {} };
 const ls = localStorage, el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 // the assist levels (rules.js LEVELS): the name, then what each does, then the help in the shot (Beginner and Amateur)
@@ -239,6 +240,7 @@ async function scoreImage(o) { const c = document.createElement('canvas'), W = 1
 let roundPB = new Set(), goalAw = []; // goalAw: the daily goals this round finished (docs/systems-design.md 2.4), for the result card
 const pbChip = () => { let c = $('hPB'); if (!c) { const sub = $('hSub'); if (!sub) return null; c = el('small', 'ss-pb'); c.id = 'hPB'; sub.after(c); } return c; };
 window.SSUI = {
+  pickGhost, // the card between holes opens the ghost picker (game.js holeDone)
   holeStart(h) { if (G.hi === 0) { roundPB = new Set(); goalAw = []; } const c = pbChip(); if (!c) return; const prac = G.R && G.R.mode === 'practice', b = PB.best(h.id), r = PB.range(h.id), v = b != null ? b : prac ? r : null;
     c.hidden = v == null; if (v == null) return; c.className = 'ss-pb ss-pb--' + pbCls(v, h.par); c.textContent = (b == null ? 'Range ' : 'Best ') + v; },
   holeOut(h, st, mode) { const r = PB.hole(h.id, st.picked ? 0 : st.strokes, mode);
@@ -258,6 +260,9 @@ window.SSUI = {
     const rpb = R.mode === 'course' && o.holes.length === 9 ? PB.round(o.holes.map(h => h.id), rec.total) : '';
     if (R.mode === 'daily' && R.key === MM.dateKey() && conn) goalAw = goalAw.concat(MM.goals.asAwards(MM.goals.note(conn.backend, 'swing', 'daily'))); // a daily goal
     const earned = goalAw.length ? { list: goalAw, label: 'New from this round' } : undefined;
+    // the match against the ghost (golf-v3/match.js): the result under the scorecard and a line in the share text ("Beat Alba_Tross 2 and 1")
+    const ms = o.match && o.ghost && window.GolfMatch ? o.match : null, gname = o.ghost ? o.ghost.name || 'Friend' : '';
+    const status = ms && ms.done ? SC.matchHTML(ms, gname, window.GolfMatch, { end: true }) : undefined, shareLine = ms && ms.done ? window.GolfMatch.resultText(ms, gname) : undefined;
     const verdict = rec.toPar <= -2 ? 'A round to frame' : rec.toPar < 0 ? 'Under par' : rec.toPar === 0 ? 'Level par' : rec.toPar <= 3 ? 'Close to par' : 'Back tomorrow';
     if (TM) TM.playEnd('done', { total: rec.total, to_par: rec.toPar });
     card.hidden = false; delete document.body.dataset.card; document.body.dataset.card = 'end';
@@ -268,7 +273,7 @@ window.SSUI = {
         extra: o.ghost ? [{ label: o.ghost.name || 'Friend', strokes: o.ghost.rec.strokes }] : [] }))}
       ${roundPB.size ? `<p class="mms-hint ss-pbkey"><i></i>Personal best on ${roundPB.size === 1 ? 'this hole' : roundPB.size + ' holes'}</p>` : ''}</div>`));
     let col;
-    if (o.daily) col = UI.result(card, { game: 'swing', rec: o.daily, store: mstore, conn, practice: !o.ranked, head: verdict, panel,
+    if (o.daily) col = UI.result(card, { game: 'swing', rec: o.daily, store: mstore, conn, practice: !o.ranked, head: verdict, panel, status, shareLine,
       onBoard: () => { home(); show('board'); }, onAgain: () => { close(); daily(R.key < MM.dateKey() ? R.key : undefined); }, onHome: home, earned }).el; // an earlier day plays again as practice
     else {
       const share = o.share.replace(/^Scout Swing · [^\n]*/, `Scout Swing${DOT}${title}`);
@@ -277,7 +282,7 @@ window.SSUI = {
           else if (navigator.share) await navigator.share({ text: share });
           else { await navigator.clipboard.writeText(share); UI.toast('Copied'); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'scout-swing.png'; a.click(); } }
         catch (e) { if (e && e.name !== 'AbortError') UI.toast('Share is not available here'); } };
-      col = UI.resultCard(card, { game: 'swing', kicker: `${title}${DOT}Practice`, head: verdict, panel, sr: rec.strokes.map((s, k) => `hole ${k + 1}: ${s} on a par ${o.holes[k].par}`).join(', '),
+      col = UI.resultCard(card, { game: 'swing', kicker: `${title}${DOT}Practice`, head: verdict, panel, status, sr: rec.strokes.map((s, k) => `hole ${k + 1}: ${s} on a par ${o.holes[k].par}`).join(', '),
         cta: { label: UI.WORDS.again, icon: 'again', attrs: 'data-again', onClick: () => { close(); round(lastRound ? lastRound[0] : R.mode, lastRound ? lastRound[1] : null); } },
         quiet: [{ label: UI.WORDS.share, icon: 'share', attrs: 'data-share', onClick: shareImg }, { label: 'Menu', icon: 'today', attrs: 'data-menu', onClick: home }], onHome: home, earned }).el;
     }

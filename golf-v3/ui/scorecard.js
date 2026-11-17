@@ -64,7 +64,20 @@ export function fieldHTML(f, mine) {
     </ul></div>`;
 }
 
+// the match against the ghost (golf-v3/match.js), over the scorecard on the card between holes: who, the state, and the hole's line.
+// s: GolfMatch.state(); M: GolfMatch (its words)
+// o.end: the end of the round (the holes won, halved and lost in place of the hole's line)
+export function matchHTML(s, name, M, o) {
+  if (!s || !M) return '';
+  const big = s.done ? M.resultText(s, name) : M.standText(s), cls = s.up > 0 ? 'up' : s.up < 0 ? 'dn' : 'as', n = w => s.holes.filter(x => x === w).length;
+  const sub = o && o.end ? `Holes won ${n('won')}, halved ${n('halved')}, lost ${n('lost')}` : s.played ? M.cardLine(s, name) : '';
+  return `<div class="sc-mt sc-mt--${cls}"><div class="sc-fk">Match against ${esc(name)}</div><p class="sc-mb">${esc(big)}</p>${sub ? `<p class="sc-ml">${esc(sub)}</p>` : ''}</div>`;
+}
+
 export const CSS = `
+.sc-mt{margin:8px 0 10px;background:rgba(143,195,255,.12);border:1px solid rgba(143,195,255,.45);border-radius:10px;padding:8px 10px;text-align:left}
+.sc-mt .sc-fk{color:#8FC3FF}.sc-mb{margin:4px 0 2px;font:400 26px/1.05 var(--mms-font-display,serif);color:var(--mms-cream,#F4ECDC)}
+.sc-mt--up .sc-mb{color:#FF5408}.sc-ml{margin:0;font-size:12px;color:var(--mms-ink-3,#b8ab9a)}
 .card:has(.sc){width:min(440px,95vw);padding:14px 12px}.card .sc table{margin:0}.card .sc td,.card .sc td:last-child{text-align:center;border-bottom:1px solid #CFC2A6;padding:4px 1px}
 .sc{background:#F4ECDC;color:#2A1D12;border-radius:10px;padding:10px 10px 8px;box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 6px 18px rgba(0,0,0,.35);font:500 12px/1.2 var(--mms-font-ui,Inter,sans-serif);text-align:left}
 .sc-t{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #2E5A2A;padding:0 2px 6px;margin-bottom:6px;font:800 10px/1 var(--mms-font-ui,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#2E5A2A}

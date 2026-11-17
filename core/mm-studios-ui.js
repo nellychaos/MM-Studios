@@ -437,13 +437,14 @@
   }
 
   // ---- the daily result: the result card with the streaks, the board and the percentile line, Share as the one orange action,
-  // then Boards and Play again ----
+  // then Boards and Play again. o.shareLine: one more line for the share text (Scout Swing's
+  // matchplay result, "Beat Alba_Tross 2 and 1"); o.status: the result card's status slot (that match, under the panel) ----
   function result(mount, o) {
     const g = G.get(o.game), rec = o.rec, store = o.store, conn = o.conn || (store && store.conn), key = rec.key, T = G.today(g.id, key);
     const head = o.head || (g.headline ? g.headline(rec) : g.summary(rec)), sub = g.subline ? g.subline(rec) : ''; // o.head: the game's verdict when its panel carries the score
     let res = null, prepared = null; // prepared: the challenge link and card, made before the tap (SOCIAL.md)
     const card = resultCard(mount, { game: g.id, kicker: `${T.label}${DOT}No. ${rec.no}${DOT}${o.practice ? 'Practice' : 'Final'}`, head, sr: g.stripText ? g.stripText(rec) : '', before: o.before,
-      cta: { label: o.practice && store && store.record(key) ? 'Share the ranked result' : WORDS.share, /* an earlier day with no ranked go (the archive): plain Share */ icon: 'share', attrs: 'data-share', onClick: () => { const ranked = o.practice && store ? store.record(key) : rec; share({ game: g.id, rec: ranked || rec, result: res, conn, url: o.url, prepared }); } },
+      cta: { label: o.practice && store && store.record(key) ? 'Share the ranked result' : WORDS.share, /* an earlier day with no ranked go (the archive): plain Share */ icon: 'share', attrs: 'data-share', onClick: () => { const ranked = o.practice && store ? store.record(key) : rec; share({ line: o.practice && ranked ? undefined : o.shareLine, /* the ranked go's share does not carry a practice round's match */ game: g.id, rec: ranked || rec, result: res, conn, url: o.url, prepared }); } },
       quiet: [{ label: WORDS.boards, icon: 'boards', attrs: 'data-board', onClick: () => o.onBoard && o.onBoard() }, { label: WORDS.again, icon: 'again', attrs: 'data-again', onClick: () => o.onAgain && o.onAgain() }],
       onHome: o.onHome, status: o.status, earned: o.earned });
     const col = card.el, panel = card.panel;
@@ -477,7 +478,7 @@
     if (lr && conn && !conn.noApi) {
       ctaSet('Make a challenge', 'flag');
       card.cta.onclick = async () => {
-        if (prepared) return share({ game: g.id, rec: lr.rec, result: null, conn, url: o.url, prepared });
+        if (prepared) return share({ line: o.shareLine, game: g.id, rec: lr.rec, result: null, conn, url: o.url, prepared });
         card.cta.disabled = true;
         try { const made = await conn.social.createChallenge(g.id, null, { round: { record: lr.rec, inputs: lr.inputs } }); prepared = await prepareFrom(conn, made, o.url); ctaSet('Share the challenge'); toast('Your challenge is ready.'); }
         catch (e) { toast(e.code === 'under_review' ? 'This round is under review, so it cannot be a challenge.' : e.status === 0 ? 'No connection. Try again in a moment.' : e.message); }
@@ -716,7 +717,7 @@
   async function share(o) {
     const conn = o.conn, pre = o.prepared || null, club = shareClub(conn, o.result);
     const url = conn ? conn.social.link(pre ? pre.page : o.url || root.location.href.split('?')[0], club) : o.url;
-    let text; try { text = M.share.forGame(o.game, o.rec, { result: o.result, url }); } catch (e) { toast(e.message); return 'error'; }
+    let text; try { text = M.share.forGame(o.game, o.rec, { result: o.result, url, line: o.line }); } catch (e) { toast(e.message); return 'error'; }
     const nav = root.navigator;
     if (nav.share) {
       try {

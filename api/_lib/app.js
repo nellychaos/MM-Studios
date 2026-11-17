@@ -383,6 +383,8 @@ ROUTES.push(...SOCIAL.routes);
 
 // the field at the same point: today's golfers after the same hole, for the card between holes (field.js)
 ROUTES.push(...require('./field.js')({ db, Games, auth, HttpError, bad, today, name }).routes);
+// the ghost of a chosen golfer: a finished round's input log, for the ghost flights and the matchplay in Scout Swing (ghost.js)
+ROUTES.push(...require('./ghost.js')({ db, Games, auth, HttpError, bad, today, name, rivalIds: SOCIAL.rivalIds }).routes);
 
 function cors(req, res) {
   const origin = req.headers.origin, allow = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
