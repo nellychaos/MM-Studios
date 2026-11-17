@@ -247,6 +247,8 @@ module.exports = function social(x) {
             case when ra.id is not null then greatest(w.reached, ra.submitted_at) else cp.replied_at end as at
           from who w join mine m on m.code = w.code join players pl on pl.id = w.player_id
           left join attempts ra on ra.player_id = w.player_id and ra.game = m.game and ra.day = m.day and ra.status in ${COUNTED}
+            -- a go made before the challenge was sent to that player (a same-day Rematch or Send it back) is no reply (branch social-rematch)
+            and not exists (select 1 from challenge_invites ix where ix.code = w.code and ix.to_id = w.player_id and ix.created_at > coalesce(ra.submitted_at, ra.updated_at))
           left join challenge_players cp on cp.code = w.code and cp.player_id = w.player_id and cp.status is not null
           where w.player_id <> $1 and (ra.id is not null or cp.status is not null))
       select * from replies where at > $2 order by at desc limit 20`, [p.id, since]);
