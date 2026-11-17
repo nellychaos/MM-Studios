@@ -116,15 +116,15 @@ try {
   // ---- the Smash title as B: a challenge waits (strip, badge), See all opens Boards, Friends and rivals: the list, records, Challenge ----
   for (const prof of [PHONE, DESK]) {
     const tag = `smash ${prof.name} (B)`, P = await open(prof, '/smash/', SMASH, asB);
-    const t = await P.until(`(() => { const s = document.querySelector('#titleMount .mms-rv'); return s && /wants a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'title strip');
-    check(`${tag}: the title strip says Ace_Rabbit wants a rematch, with Play`, /Ace_Rabbit wants a rematch/.test(t) && /Play/.test(t), t.slice(0, 200));
+    const t = await P.until(`(() => { const s = document.querySelector('#titleMount .mms-rv'); return s && /(wants|sent you) a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'title strip');
+    check(`${tag}: the title strip says Ace_Rabbit wants a rematch, with Play`, /Ace_Rabbit (wants|sent you) a rematch/.test(t) && /Play/.test(t), t.slice(0, 200));
     check(`${tag}: the Boards tab has a badge: 1`, (await badgeOf(P, 'board')) === '1', await badgeOf(P, 'board'));
     await shot(P, `smash-${prof.name}-title-strip-B`);
     await P.tap('#titleMount [data-rvall]');
     const c = await P.until(`(() => { const n = document.querySelector('[data-circle]'); return n && n.querySelector('.mms-rv__who') && document.querySelector('.mms-board__row') && n.textContent; })()`, 20000, 'Friends and rivals tab');
     const tabOn = await P.ev(`document.querySelector('[data-scope="friends"]').getAttribute('aria-selected') + ' ' + document.querySelector('[data-scope="friends"]').textContent`);
     check(`${tag}: See all opens Boards on the Friends and rivals tab`, tabOn === 'true Friends and rivals', tabOn);
-    check(`${tag}: the tab lists the waiting challenge, each friend and rival with the record and Challenge`, /Ace_Rabbit wants a rematch/.test(c) && /You lead 1-0/.test(c) && /Cover_Drive leads 1-0/.test(c) && /Challenge/.test(c) && /Copy my link/.test(c), c.slice(0, 300));
+    check(`${tag}: the tab lists the waiting challenge, each friend and rival with the record and Challenge`, /Ace_Rabbit (wants|sent you) a rematch/.test(c) && /You lead 1-0/.test(c) && /Cover_Drive leads 1-0/.test(c) && /Challenge/.test(c) && /Copy my link/.test(c), c.slice(0, 300));
     const brd = await P.ev(`[...document.querySelectorAll('.mms-board__row .mms-board__name')].map(e => e.textContent).join(', ')`);
     check(`${tag}: under it, today's board for the group: ${brd}`, /Ace_Rabbit/.test(brd) && /Cover_Drive/.test(brd) && /Baseliner/.test(brd));
     const tw = await P.ev(`(() => { const t = document.querySelector('[data-scope="friends"]'); return t.scrollWidth <= t.clientWidth + 1; })()`);
@@ -217,8 +217,8 @@ try {
   // ---- the strip and the badge in Sixes and Swing (as B), phone and desktop; no Rivals row in You, Settings ----
   for (const prof of [PHONE, DESK]) {
     const P = await open(prof, '/sixes/prototype/index.html', SIXES, asB), tag = `sixes ${prof.name}`;
-    const t = await P.until(`(() => { const s = document.querySelector('#ss-core-title .mms-rv'); return s && /wants a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'sixes strip');
-    check(`${tag}: the title strip says Ace_Rabbit wants a rematch`, /Ace_Rabbit wants a rematch/.test(t), t.slice(0, 160));
+    const t = await P.until(`(() => { const s = document.querySelector('#ss-core-title .mms-rv'); return s && /(wants|sent you) a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'sixes strip');
+    check(`${tag}: the title strip says Ace_Rabbit wants a rematch`, /Ace_Rabbit (wants|sent you) a rematch/.test(t), t.slice(0, 160));
     check(`${tag}: the Boards tab has a badge: 1`, (await badgeOf(P, 'leaderboard')) === '1', await badgeOf(P, 'leaderboard'));
     check(`${tag}: no sideways scroll`, !(await sideways(P)), await sideways(P)); await shot(P, `sixes-${prof.name}-title-strip`);
     if (prof === PHONE) { await P.tap('.mms-tabbar [data-tab="you"]'); await P.until(`document.querySelector('[data-core="settings"]')`, 10000, 'sixes settings');
@@ -227,8 +227,8 @@ try {
   }
   for (const prof of [PHONE, DESK]) {
     const gap = () => new Promise(r => setTimeout(r, 400)), P = await open(prof, '/swing/', SWING, asB), tag = `swing ${prof.name}`;
-    const t = await P.until(`(() => { const s = document.querySelector('#titleMount .mms-rv'); return s && /wants a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'swing strip');
-    check(`${tag}: the title strip says Ace_Rabbit wants a rematch`, /Ace_Rabbit wants a rematch/.test(t), t.slice(0, 160));
+    const t = await P.until(`(() => { const s = document.querySelector('#titleMount .mms-rv'); return s && /(wants|sent you) a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'swing strip');
+    check(`${tag}: the title strip says Ace_Rabbit wants a rematch`, /Ace_Rabbit (wants|sent you) a rematch/.test(t), t.slice(0, 160));
     check(`${tag}: the Boards tab has a badge: 1`, (await badgeOf(P, 'board')) === '1', await badgeOf(P, 'board'));
     check(`${tag}: no sideways scroll`, !(await sideways(P)), await sideways(P)); await shot(P, `swing-${prof.name}-title-strip`);
     if (prof === PHONE) { await gap(); await P.tap('#fam .mms-tabbar [data-tab="you"]'); await P.until(`document.querySelector('#youMount [data-core="settings"]')`, 10000, 'swing settings');

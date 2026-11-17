@@ -191,7 +191,7 @@
   // player in it; no friend request. Shown where players look: a strip on each game's title and on the hub, a badge on the Boards tab,
   // and the Friends and rivals tab in Boards (waiting challenges, the replies since the last look, the list with Challenge, the board) ----
   const gname = id => (G.get(id) || { name: id }).name, gshort = id => gname(id).replace(/^Scout /, '');
-  const said = i => `${i.from} ${i.kind === 'back' ? 'sent a win back' : i.kind === 'challenge' ? 'sent a challenge' : 'wants a rematch'}`;
+  const said = i => i.say || `${i.from} ${i.kind === 'back' ? 'sent a win back' : i.kind === 'challenge' ? 'sent a challenge' : 'wants a rematch'}`; // i.say: the server's words (branch social-rematch)
   const dayNo = (game, day) => { try { return M.daily(game).pick(day).no; } catch (e) { return ''; } };
   const goTo = (game, query) => { const g = G.get(game); root.location.href = new URL((M.gameHref ? M.gameHref(g) : g.path) + (query || ''), root.location.href).href; };
   // pulse: /rivals and /rivals/activity together, kept for 30 s in the page (a title redraws when the server answers). Each tab bar
