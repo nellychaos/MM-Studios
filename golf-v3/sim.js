@@ -90,20 +90,45 @@
   function windSplit(w, club, sa, ca) { const ga = WA[club.id] || 1, al = w[0] * sa + w[1] * ca, cx = w[0] - al * sa, cy = w[1] - al * ca; return [sa * al * ga + cx * WC, ca * al * ga + cy * WC]; }
   // a fixed hash of the shot numbers gives the spread, so the same input always does the same thing
   function u01(a, b, c, d) { let h = 2166136261 ^ Math.round(a * 1000); for (const v of [b, c, d]) h = Math.imul(h ^ Math.round(v * 1000), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
-  const clubIndex = id => CLUBS.findIndex(c => c.id === id);
+  const clubIndex = id => CLUBS.findIndex(c => c.id === id), WEDGE = { PW: 1, GW: 1, SW: 1, LW: 1 };
   // the lie within a surface, fixed by where the ball sits (same spot = same lie, so the replay agrees): a flier in the rough (grass
   // trapped behind the ball: less spin, runs long), a plugged ball in sand (dug in: weak, low, little spin). Wedges cut through, no flier.
-  function lieKind(lie, ball) { const u = u01(Math.round(ball[0] * 20), Math.round(ball[1] * 20), 41, 43);
+  // lv: the lie version (rules.js liesV). 1 = the old lie (every ranked day before LIES_FROM). 2 = the lie at the ball (LIES.md, swing-lie
+  // 2026-11-16): more kinds, each with its own effect (LIES below), and the slope at the ball read on its own (strike). The odds: LIE_ODDS,
+  // [kind, share] in order from one fixed number per 5 cm spot; the rest of the share is a clean lie (''). In the rough a clean lie is the
+  // ball sitting down in the grass: the rough's own numbers (SURF.rough), so it has no kind of its own
+  const LIE_ODDS = { fairway: [['down', .07], ['divot', .05]], semi: [['flier', .15], ['down', .15]], rough: [['flier', .3], ['buried', .2]],
+    bunker: [['egg', .18], ['plugged', .12]], pot: [['egg', .25], ['plugged', .2]], waste: [['bare', .5]], path: [['bare', 1]] };
+  // the effect of each kind on the strike, on top of the surface (SURF): smash = ball speed, spin = backspin, la = launch (degrees),
+  // acc = extra direction spread (degrees, +/-). wedge 0: a wedge cuts through the grass, so the kind does nothing to it
+  const LIES = {
+    flier:   { smash: 1.02, spin: .55, la: 1,  acc: 0,   wedge: 0 },  // sitting up: grass between the face and the ball, it knuckles out and runs
+    down:    { smash: .97,  spin: .85, la: 0,  acc: .8 },             // sitting down in a fairway or the first cut: a little less power and spin
+    divot:   { smash: .95,  spin: .8,  la: -2, acc: 1.2 },            // in an old divot: hit down on it, it comes out low
+    buried:  { smash: .9,   spin: .65, la: 0,  acc: 2 },            // buried in the rough: the grass grabs the club
+    egg:     { smash: .9,   spin: .5,  la: -1, acc: 1 },              // a fried egg: the ball sits in its own crater, it comes out with little spin
+    plugged: { smash: .72,  spin: .35, la: -3, acc: 0 },              // plugged: dug in, weak, low and hot-running (the old numbers)
+    bare:    { smash: .98,  spin: 1,   la: -2, acc: 1 } };            // bare, hard ground: a tight lie, it comes out low
+  function lieKind(lie, ball, lv) {
+    if (lv === 2) { const T = LIE_ODDS[lie]; if (!T) return ''; let u = u01(Math.round(ball[0] * 20), Math.round(ball[1] * 20), 41, 47);
+      for (const [k, s] of T) { if (u < s) return k; u -= s; } return ''; }
+    const u = u01(Math.round(ball[0] * 20), Math.round(ball[1] * 20), 41, 43);
     if (lie === 'rough' || lie === 'semi') return u < (lie === 'rough' ? .35 : .15) ? 'flier' : '';
     if (lie === 'bunker' || lie === 'pot') return u < (lie === 'pot' ? .3 : .15) ? 'plugged' : '';
     return ''; }
+  // the slope at the ball, lie version 2 (st.up, st.side from rules.js slopeAt, read at most SLOPE_MAX each way): ball above the feet
+  // (side > 0) pulls the start line left, below the feet pushes it right, more for a lofted club; uphill (up > 0) launches higher and
+  // carries shorter; downhill launches lower with less spin, so it runs. All in degrees of start line, degrees of launch and shares
+  const SLOPE_MAX = .15, SLOPE = { side: 6, sideLoft: .6, la: 30, upPow: .5, downSpin: 1.5 };
+  function slopeFx(club, st) { const c = v => Math.max(-SLOPE_MAX, Math.min(SLOPE_MAX, +v || 0)), up = c(st && st.up), side = c(st && st.side);
+    return { dir: -side * (SLOPE.side + club.loft * SLOPE.sideLoft), la: up * SLOPE.la, smash: up > 0 ? 1 - up * SLOPE.upPow : 1, spin: up < 0 ? 1 + up * SLOPE.downSpin : 1, up, side }; }
   function allowed(id, lie) { const m = (SURF[lie] || {}).max; return !m || clubIndex(id) >= clubIndex(m) || id === 'P'; }
 
   function speedFor(c, p) { if (p < 0) return c.spd[-1 - p]; if (!c.spd || c.spd.length < 21) return 1; const f = Math.max(0, Math.min(1, p)) * 20, i = Math.min(19, Math.floor(f)), u = f - i; return c.spd[i] * (1 - u) + c.spd[i + 1] * u; }
   // ---- the strike: impact -> face/path (D-plane) -> launch. st = resolved gesture { path, q, sx, sy, fight } (swing.js); flush when calm ----
   // n(): a fixed pseudo-normal from the shot numbers, so the same input always strikes the same spot
-  function strike(club, p, sx, sy, lie, st, seed, flush, lk, M) {
-    M = M || modsFor('starter'); const fg = 1 - M.forg, wk = 1 + M.work;
+  function strike(club, p, sx, sy, lie, st, seed, flush, lk, M, lv) {
+    M = M || modsFor('starter'); const v2 = lv === 2, SF = v2 && st && !flush ? slopeFx(club, st) : null; const fg = 1 - M.forg, wk = 1 + M.work;
     const L = SURF[lie] || SURF.rough, q = flush || !st ? 1 : st.q == null ? 1 : st.q, bad = Math.min(1, (1 - q) * (club.dif || 1) * fg);
     const n = k => (u01(seed, k, 1, 2) + u01(seed, k, 3, 4) + u01(seed, k, 5, 6) - 1.5) * 1.41, uu = k => u01(seed, k, 7, 8);
     const fr = speedFor(club, p), cs = club.cs * fr * L.pow;                                // same fraction of pullback = same fraction of carry
@@ -113,17 +138,19 @@
     let smash = club.smash * (1 + M.dist) * (1 - .0005 * fg * (ix * ix + iz * iz * 1.6)) * (L.pow < 1 ? .98 : 1);
     let dl = club.dl0 + sy * .6 + iz * (club.wood ? .12 : .06) + (L.loft || 0);                    // dynamic loft; vertical gear: high on the face launches higher
     // attack angle from the swing: in-to-out swings are shallower (more up), out-to-in ones steeper (D-plane), and a poor strike gets steep and chopping
-    let aoa = club.aoa + (st && !flush ? Math.max(-4, Math.min(4, (st.path || 0) * .12)) - bad * 3 : 0) + (st && st.up ? st.up * 20 : 0);
+    let aoa = club.aoa + (st && !flush ? Math.max(-4, Math.min(4, (st.path || 0) * .12)) - bad * 3 : 0) + (st && st.up && !v2 ? st.up * 20 : 0);   // v2: the slope is read in slopeFx only
     let sl = dl - aoa, fq = fr / (club.spd && club.spd.length > 20 ? club.spd[20] : 1), rpm = club.rpm * (sl / club.sl0) * (club.wood ? fq : mpow(fq, .55)) - iz * (club.wood ? 60 : 25);           // spin from spin loft and speed; high strikes spin less. v5: a part iron/wedge keeps more spin (speed^.55: you open the face and nip it), so pitches check instead of skating
         // ball above the feet (side > 0) points a lofted face left of the club path; below, right (lie-angle effect, grows with loft)
-    const lieFace = st && st.side ? -deg(matan(st.side * msin(rad(dl)))) : 0;
+    const lieFace = !v2 && st && st.side ? -deg(matan(st.side * msin(rad(dl)))) : 0;   // v2: the slope is read on its own (slopeFx, below)
     let la = dl * .85 + aoa * .15, face = path + ftp + lieFace, fs = Math.max(.68, .88 - club.loft * .003), dir = face * fs + path * (1 - fs);
     let tilt = -deg(matan(rad(ftp) / Math.max(.05, rad(sl)))) + ix * (club.wood ? .8 : .15);          // D-plane axis tilt (+ = draw) plus gear effect (toe = draw)
     dir += ix * (club.wood ? .08 : .02);                                                              // gear effect: a toe strike twists the face open (starts right) while its spin draws it back
     rpm *= L.spin * (1 + M.spin); if (lie === 'rough' || lie === 'semi' || lie === 'fescue') la += 1;              // grass between face and ball: a flyer (less spin)
     const wedge = club.id === 'PW' || club.id === 'GW' || club.id === 'SW' || club.id === 'LW';
-    if (lk === 'flier' && !wedge) { rpm *= .55; la += 1; smash *= 1.02; }                       // flier: knuckles out with little spin and runs
-    if (lk === 'plugged') { smash *= .72; rpm *= .35; la -= 3; }                                   // plugged: you dig it out, it comes out low and hot-running
+    if (!v2) { if (lk === 'flier' && !wedge) { rpm *= .55; la += 1; smash *= 1.02; }               // flier: knuckles out with little spin and runs
+      if (lk === 'plugged') { smash *= .72; rpm *= .35; la -= 3; } }                               // plugged: you dig it out, it comes out low and hot-running
+    else { const K = LIES[lk]; if (K && !(K.wedge === 0 && wedge)) { smash *= K.smash; rpm *= K.spin; la += K.la; }   // v2: the lie kind (LIES)
+      if (SF) { dir += SF.dir; la += SF.la; smash *= SF.smash; rpm *= SF.spin; } }                 // v2: the slope at the ball
     const punch = !club.wood && !wedge && sy <= -6; if (punch) { la -= 3; dl -= 3; rpm *= .8; smash *= .97; }   // punch (low strike, hands ahead): under the branches
     let out = 'flush'; if (!flush) { const u = uu(9), sand = lie === 'bunker' || lie === 'pot', pf = bad * .35 + (sand ? .12 : lie === 'rough' ? .04 : 0), pt = bad * .3, pk = bad > .5 ? (bad - .5) * .3 : 0, ps = bad > .6 && !club.wood ? (bad - .6) * .15 : 0;
       if (u < ps) { out = 'shank'; dir += 30 + 10 * uu(10); smash *= .5; rpm *= .7; }
@@ -133,7 +160,7 @@
       else if (Math.abs(ix) > 12 || Math.abs(iz) > 9) out = Math.abs(ix) > 12 ? (ix > 0 ? 'toe' : 'heel') : (iz > 0 ? 'high' : 'low');
       else if (bad > .03) out = 'solid'; }
     const v = Math.max(.5, cs * smash * .44704);
-    return { v, la, dir, rpm: Math.max(300, rpm), tilt: Math.max(-40, Math.min(40, tilt)), out, ix, iz, smash, cs, face, path, dl, top: out === 'top' ? .8 : out === 'thin' ? .3 : 0, lk: lk || '', punch };
+    return { v, la, dir, rpm: Math.max(300, rpm), tilt: Math.max(-40, Math.min(40, tilt)), out, ix, iz, smash, cs, face, path, dl, top: out === 'top' ? .8 : out === 'thin' ? .3 : 0, lk: lk || '', punch, slope: SF ? { up: SF.up, side: SF.side, dir: SF.dir, la: SF.la } : undefined };
   }
   // set mods on the putter (v4, small on purpose): forgiveness shrinks toe/heel scatter (x 1 - .4 forg) and the pace lost off-centre
   // (x 1 - .5 forg); a Tour Blade (forg -.1) is ~4% twitchier, Gold Forged (.25) ~10% steadier. Nothing changes a pure stroke.
@@ -162,9 +189,9 @@
     if (club.id === 'P') { const mu = greenMu(hole), d0 = p * p * (o.puttMax || 12); out.carry = 0; // push speed = ball speed, so pace is a distance squared
       const pl = putter(o.strike, o.still || o.calm, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1], modsFor(o.set, o.up)); out.launch = pl; const pa = rad(90 - aimDeg - pl.dir);
       return roll(hole, x, y, mcos(pa), msin(pa), puttV(d0, mu) * pl.k, out); } // putt power = roll distance on a flat green
-    const L = SURF[lie] || SURF.rough, flush = !!(o.still || o.calm), lk = lieKind(lie, ball), Ln = strike(club, p, sx, sy, lie, o.strike, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1] + sx * 5 + sy * 11, flush, lk, modsFor(o.set, o.up)); out.lieKind = lk;
+    const L = SURF[lie] || SURF.rough, flush = !!(o.still || o.calm), lv = o.lieV === 2 ? 2 : 1, lk = lieKind(lie, ball, lv), Ln = strike(club, p, sx, sy, lie, o.strike, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1] + sx * 5 + sy * 11, flush, lk, modsFor(o.set, o.up), lv); out.lieKind = lk; // o.lieV: rules.js liesV (1 when absent: the old lie)
     out.launch = Ln;
-    let spread = 0; if (!flush) { const acc = (L.acc || 0) + (o.ms && o.ms < 140 ? 2 : 0) + (o.acc || 0) * (o.strike ? .4 : 1); spread = (u01(aimDeg, p, sx * 7 + sy, ball[0] * 3 + ball[1]) * 2 - 1) * acc; }
+    let spread = 0; if (!flush) { const K = lv === 2 && LIES[lk], acc = (L.acc || 0) + (o.ms && o.ms < 140 ? 2 : 0) + (o.acc || 0) * (o.strike ? .4 : 1) + (K && !(K.wedge === 0 && WEDGE[club.id]) ? K.acc : 0); spread = (u01(aimDeg, p, sx * 7 + sy, ball[0] * 3 + ball[1]) * 2 - 1) * acc; }
     const a = rad(aimDeg + Ln.dir + spread), lr = rad(Ln.la), ca = mcos(lr);
     let vx = msin(a) * ca * Ln.v, vy = mcos(a) * ca * Ln.v, vz = msin(lr) * Ln.v, wsp = Ln.rpm * PI / 30, tilt = Ln.tilt, spin = Ln.rpm / 10000;
     const wsa = msin(rad(aimDeg)), wca = mcos(rad(aimDeg)); let lastTree = null, inTree = [], lastDry = [x, y], t = 0, n = 0, bounces = 0, carry = null, apex = 0; const A = [0, 0, 0];
@@ -322,6 +349,6 @@
     const c0 = carry(0); return ELEV[id] = [(carry(-40) - c0) / 40, (c0 - carry(20)) / 20]; }
   // the flat distance that needs the same club and strike as d metres to a point dz metres higher (+) or lower (-)
   const playsLike = (id, d, dz) => { const k = elevK(id); return d + dz * (dz < 0 ? k[0] : k[1]); };
-  const API = { SETS, MOD_BOUNDS, modsFor, setOf, CLUBS, SURF, DM, shoot, strike, lieKind, speedFor, AP, suggest, allowed, clubIndex, u01, treeHit, RC, RB, greenMu, stimpOf, puttV, muForStimp, elevK, playsLike };
+  const API = { SETS, MOD_BOUNDS, modsFor, setOf, CLUBS, SURF, DM, shoot, strike, lieKind, LIES, LIE_ODDS, SLOPE, SLOPE_MAX, slopeFx, speedFor, AP, suggest, allowed, clubIndex, u01, treeHit, RC, RB, greenMu, stimpOf, puttV, muForStimp, elevK, playsLike };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfSim = API;
 })(typeof window !== 'undefined' ? window : globalThis);

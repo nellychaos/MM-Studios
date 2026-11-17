@@ -44,10 +44,13 @@ const T = {
   seaDetail: [true, true, true],        // the sea's swell normals, breaking foam and lace (lite: the swell lines and the shore foam only)
   beam: [true, true, true],             // the lighthouse's turning light (in the cards' draw call)
   waterfall: [true, true, true],        // a falling sheet and spray where a burn drops steeply (Arvenwald; in the cards' draw call)
+  // swing-lie (lie3d.js, LIES.md; presentation only)
+  lieBlades: [700, 1500, 2000],         // grass blades round the ball and Scout's feet (one draw call; lite: 250)
+  lieDetail: [true, true, true],        // the terrain shader's detail near the ball: blade streaks, sand grains, bare earth, the marks of the lie (lite: off)
   maxDpr: [2, 2, 2]                     // the canvas pixel ratio cap
 };
 const k = tier === 'phone' ? 0 : tier === 'laptop' ? 1 : 2, Q = { tier, lite };
 for (const n in T) Q[n] = T[n][k];
-if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, tufts: 0, cards: .35, leaves: 40, seaDetail: false, treeCard: Math.min(Q.treeCard, 200) });
+if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, tufts: 0, cards: .35, leaves: 40, seaDetail: false, lieBlades: 250, lieDetail: false, treeCard: Math.min(Q.treeCard, 200) });
 if (W) W.SwingQ = Q;   // read only, for the tools (tools/perf.mjs prints the tier)
 export { Q };

@@ -25,10 +25,10 @@
     const H = HO.hole(id), lie = H.surf(...st.ball), w = RU.windFor(R, id, st.strokes), d = Math.hypot(H.cup[0] - st.ball[0], H.cup[1] - st.ball[1]), pm = RU.puttMax(d);
     const SW = node ? require('./swing.js') : root.GolfSwing;
     // v2 = the new skill controls: the solver swings square and smooth (path 0, wob 4), and the lie bends it like it bends a player's
-    const GOOD = { q: .93, path: 0, fight: 0 }; // a good amateur: mostly centred, the odd thin or fat one
-    const run = c => { let r; if (v2) { const e = { a: Math.round(((c.a % 360) + 360) % 360 * 100), p: Math.max(1, Math.round(c.p * 1000)), sx: c.sx, sy: c.sy, club: c.club, ms: 900, c: SW.kindFor(c.club), path: 0, wob: 16 }, k = SW.resolve(e, RU.slopeAt(H, st.ball, e.a / 100));
-        r = SIM.shoot(H, st.ball, e.a / 100, c.club, k.p, c.club === 'P' ? 0 : k.sx, c.club === 'P' ? 0 : k.sy, w.v, { puttMax: pm, ms: 900, lie, acc: k.acc, strike: k, noPin: RU.flagOut(d, c.club) }); }
-      else r = SIM.shoot(H, st.ball, c.a, c.club, c.p, c.sx, c.sy, w.v, { puttMax: pm, ms: 400, lie, strike: c.club === 'P' ? null : GOOD, noPin: RU.flagOut(d, c.club) }); r.from = st.ball; return value(H, r); };
+    const GOOD = { q: .93, path: 0, fight: 0 }, lv = RU.liesV ? RU.liesV(R) : 1; // lv: the lie version of the round (LIES.md) // a good amateur: mostly centred, the odd thin or fat one
+    const run = c => { let r; if (v2) { const e = { a: Math.round(((c.a % 360) + 360) % 360 * 100), p: Math.max(1, Math.round(c.p * 1000)), sx: c.sx, sy: c.sy, club: c.club, ms: 900, c: SW.kindFor(c.club), path: 0, wob: 16 }, k = SW.resolve(e, RU.slopeAt(H, st.ball, e.a / 100, lv));
+        r = SIM.shoot(H, st.ball, e.a / 100, c.club, k.p, c.club === 'P' ? 0 : k.sx, c.club === 'P' ? 0 : k.sy, w.v, { puttMax: pm, ms: 900, lie, acc: k.acc, strike: k, noPin: RU.flagOut(d, c.club), lieV: lv }); }
+      else r = SIM.shoot(H, st.ball, c.a, c.club, c.p, c.sx, c.sy, w.v, { puttMax: pm, ms: 400, lie, strike: c.club === 'P' ? null : GOOD, noPin: RU.flagOut(d, c.club), lieV: lv }); r.from = st.ball; return value(H, r); };
     const pin = Math.atan2(H.cup[0] - st.ball[0], H.cup[1] - st.ball[1]) * 180 / Math.PI, off = c => Math.abs((((c.a - pin) % 360) + 540) % 360 - 180); // ties go to the straighter line
     const C = candidates(H, st.ball, lie, mode).map(c => (c.v = run(c), c)).sort((a, b) => a.v - b.v || off(a) - off(b)).slice(0, 24);
     // a good human: aim and power errors (a normal spread), stronger on full shots. Rank the top picks over the same error samples.

@@ -130,14 +130,32 @@
     const g = H.grad(b[0], b[1]); if (g[0] * g[0] + g[1] * g[1] > DROP.steep * DROP.steep) return true;
     const z = H.h(b[0], b[1]); for (const [ux, uy] of RING) if (z - H.h(b[0] + ux * .9, b[1] + uy * .9) > DROP.cliff) return true;
     return treesBy(H, b[0], b[1], t => d2(t, b) < DROP.inTrunk * DROP.inTrunk); }
+  // ---------- the lie at the ball (swing-lie, Nelson 2026-11-16, LIES.md) ----------
+  // Lie version 2: more lie kinds (sim.js LIE_ODDS, LIES: sitting down, a divot, buried, a fried egg, bare ground) and the slope at the
+  // ball read on its own (sim.js slopeFx: above the feet pulls, below pushes, uphill launches higher and carries shorter, downhill runs).
+  // Versioned like the drops: a ranked Daily or Weekend before LIES_FROM keeps the old lie (version 1), so its replay is unchanged; Free
+  // play and the Range always play the new lie. LIES_FROM must be a future Monday on or after the day this ships (VENUE-AUDIT.md)
+  const LIES_FROM = '2026-11-23';
+  const liesV = R => R && R.liesV ? R.liesV : (R && (R.mode === 'daily' || R.mode === 'weekend') && String(R.key) < LIES_FROM) ? 1 : 2; // R.liesV: the tools and tests only (the server builds R from the key)
+  // the lie in plain words for the HUD (game.js hud; LIES.md): { kind, lie, slope }. lie: the lie kind and its effect ('' for a clean lie on
+  // good grass); slope: the strongest slope effect at the ball for this aim ('' under SLOPE_SHOW). Lie version 2 only (version 1 rounds
+  // show the old HUD). The words say what the sim does, nothing more
+  const LIE_WORDS = { flier: 'Sitting up: less spin, it runs', down: 'Sitting down: less power, less spin', divot: 'In a divot: it comes out low',
+    buried: 'Buried: less power, less control', egg: 'Fried egg: less power, no spin', plugged: 'Plugged: it comes out low and weak', bare: 'Bare ground: it comes out low' };
+  const CLEAN_WORDS = { rough: LIE_WORDS.down, semi: 'A little less spin', fescue: 'Long grass: wedge it out', bunker: 'Clean in the sand', pot: 'Steep face: get it out', waste: 'Sandy scrub: it runs' };
+  const SLOPE_SHOW = .03;
+  function lieInfo(H, b, aimDeg, R) { const s = H.surf(b[0], b[1]), kind = SIM.lieKind(s, b, 2), sl = slopeAt(H, b, aimDeg, 2), m = SIM.SLOPE_MAX, c = q => Math.max(-m, Math.min(m, q));
+    const up = c(sl.up), side = c(sl.side), su = up < 0 ? -up : up, ss = side < 0 ? -side : side; let slope = '';
+    if (s !== 'green' && (su > SLOPE_SHOW || ss > SLOPE_SHOW)) slope = ss * 1.4 >= su ? (side > 0 ? 'Ball above your feet: it pulls left' : 'Ball below your feet: it pushes right') : (up > 0 ? 'Uphill: it flies higher and shorter' : 'Downhill: it flies lower and runs');
+    return { kind, lie: kind ? LIE_WORDS[kind] : CLEAN_WORDS[s] || '', slope, v: liesV(R) }; }
   // one stroke. st = { ball, strokes, done, picked }. e = { a (centidegrees), p 0..1000, sx, sy -10..10, club, ms }. R.level = the round's assist level
   function stroke(R, holeId, st, e0) {
     const H = HO.hole(holeId), lie = H.surf(st.ball[0], st.ball[1]), d = Math.hypot(H.cup[0] - st.ball[0], H.cup[1] - st.ball[1]);
     let club = e0.club; if (!SIM.CLUBS.some(c => c.id === club) || !SIM.allowed(club, lie)) club = SIM.suggest(d, lie);
-    const w = windFor(R, holeId, st.strokes), e = assisted(levelOf(R), H, st.ball, club, e0, d, lie); let res, sk = null;
-    if (e.c) { sk = SW.resolve({ ...e, c: club === 'P' ? 'push' : e.c }, slopeAt(H, st.ball, e.a / 100)); // new controls: gesture integers + the lie -> the strike
-      res = SIM.shoot(H, st.ball, e.a / 100, club, sk.p, club === 'P' ? 0 : sk.sx, club === 'P' ? 0 : sk.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, acc: sk.acc, strike: sk, noPin: flagOut(d, club), set: e.set, up: e.up }); res.swing = sk; }
-    else res = SIM.shoot(H, st.ball, e.a / 100, club, e.p / 1000, e.sx, e.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, noPin: flagOut(d, club), set: e.set, up: e.up });
+    const w = windFor(R, holeId, st.strokes), e = assisted(levelOf(R), H, st.ball, club, e0, d, lie), lv = liesV(R); let res, sk = null;
+    if (e.c) { sk = SW.resolve({ ...e, c: club === 'P' ? 'push' : e.c }, slopeAt(H, st.ball, e.a / 100, lv)); // new controls: gesture integers + the lie -> the strike
+      res = SIM.shoot(H, st.ball, e.a / 100, club, sk.p, club === 'P' ? 0 : sk.sx, club === 'P' ? 0 : sk.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, acc: sk.acc, strike: sk, noPin: flagOut(d, club), set: e.set, up: e.up, lieV: lv }); res.swing = sk; }
+    else res = SIM.shoot(H, st.ball, e.a / 100, club, e.p / 1000, e.sx, e.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, noPin: flagOut(d, club), set: e.set, up: e.up, lieV: lv });
     // landing target precision (decimetres in the log): the first bounce, or where it stopped / went in
     if (e !== e0) res.assist = { a: e.a, p: e.p }; // what the level changed (game.js may show it)
     if (e.tx != null && club !== 'P' && !res.ob) { const L0 = res.landings[0] || res.drop || res.end; res.miss = Math.round(Math.hypot(L0[0] - e.tx / 10, L0[1] - e.ty / 10) * 10) / 10; }
@@ -151,12 +169,13 @@
     if (!(isFinite(n.ball[0]) && isFinite(n.ball[1])) || !H.inBounds(n.ball[0], n.ball[1]) || H.surf(n.ball[0], n.ball[1]) === 'water') { n.ball = st.ball; n.pen = n.pen || 'reset'; } // v4 safety net: never leave the ball somewhere unplayable
     if (res.holed) n.done = true; else if (n.strokes >= H.par + 4) { n.done = true; n.picked = true; n.strokes = H.par + 4; } // pick up at par + 4
     return n; }
-  function slopeAt(H, b, aimDeg) { const g = H.grad(b[0], b[1]), a = rad(aimDeg), f = [msin(a), mcos(a)];
+  // v: the lie version (liesV), carried to swing.js resolve, which reads the slope one way or the other
+  function slopeAt(H, b, aimDeg, v) { const g = H.grad(b[0], b[1]), a = rad(aimDeg), f = [msin(a), mcos(a)];
     const up = g[0] * f[0] + g[1] * f[1], side = g[0] * f[1] - g[1] * f[0];
     // v6 relief: on a hole with big relief a lie reads at most 10 % each way, at 0.6 strength (up to 6 %): steep hillsides stay playable and the
     // effect stays small and readable. The first 27 holes have no relief flag and read the slope as before
-    if (H.spec && H.spec.relief) { const c = v => Math.max(-.1, Math.min(.1, v)) * .6; return { up: c(up), side: c(side) }; }
-    return { up, side }; }
+    if (H.spec && H.spec.relief) { const c = q => Math.max(-.1, Math.min(.1, q)) * .6; return v === 2 ? { up: c(up), side: c(side), v } : { up: c(up), side: c(side) }; }
+    return v === 2 ? { up, side, v } : { up, side }; }
   const start = holeId => ({ ball: HO.hole(holeId).tee.slice(), strokes: 0, putts: 0, done: false });
   // the scorecard from a log: entries { hole: 1-based index in the round, a, p, sx, sy, club, ms }
   function recordFrom(R, inputs) { // R.level: the round's assist level (the help in the sim)
@@ -173,6 +192,6 @@
     const [key, mode, name, L, level] = JSON.parse(s); return { key, mode, name, level: LEVELS[level] ? level : undefined, inputs: L.map(([hole, a, p, sx, sy, club, ms, c, path, wob, tx, ty, set], i) => { const e = { tick: i, hole, type: 'stroke', a, p, sx, sy, club, ms };
       if (c != null) { e.c = SW.KINDS[c]; e.path = path; e.wob = wob; if (tx != null) { e.tx = tx; e.ty = ty; } if (set) e.set = set; } return e; }) }; } catch (e) { return null; } }
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const API = { LEVELS, LEVEL_IDS, levelOf, assisted, hash, rng, skyFor, round, windFor, stroke, slopeAt, start, recordFrom, puttMax, flagOut, FLAG_OUT, pack, unpack, dayKey, DROPS_FROM, DROP, DROP_SURF, dropsV, dropCheck, dropAt, unplayable };
+  const API = { LEVELS, LEVEL_IDS, levelOf, assisted, hash, rng, skyFor, round, windFor, stroke, slopeAt, start, recordFrom, puttMax, flagOut, FLAG_OUT, pack, unpack, dayKey, DROPS_FROM, DROP, DROP_SURF, dropsV, dropCheck, dropAt, unplayable, LIES_FROM, liesV, lieInfo, LIE_WORDS };
   if (node) module.exports = API; else root.GolfRules = API;
 })(typeof window !== 'undefined' ? window : globalThis);

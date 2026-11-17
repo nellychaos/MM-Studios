@@ -76,13 +76,13 @@ function strokeOf(P, pts, kind, club, aim, tgt) { const f = SWG.features(pts, ki
 function offer(H, b) { const lie = H.surf(b[0], b[1]), d = dist(H.cup, b), club = SIM.suggest(d, lie), c = SIM.CLUBS.find(k => k.id === club), pw = (SIM.SURF[lie] || {}).pow || 1;
   let T = H.cup; if (c.carry && c.carry * pw * 1.08 < d) T = H.alongFairway(b, c.carry * pw + 12) || H.cup; return { lie, d, club, T }; }
 // the sweet-spot tick: the power that carries the target in calm strike with the wind (game.js sweetP)
-function tickP(H, b, aim, club, want, w, lie) { const meas = p => { const r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true }); if (r.carry) return r.carry; const T = r.trace[r.trace.length - 1]; return T ? dist(T, b) : dist(r.end, b); }; let lo = .02, hi = 1; // a test shot into water or out of bounds: how far it flew
+function tickP(H, b, aim, club, want, w, lie) { const meas = p => { const r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true, lieV: LV }); if (r.carry) return r.carry; const T = r.trace[r.trace.length - 1]; return T ? dist(T, b) : dist(r.end, b); }; let lo = .02, hi = 1; // a test shot into water or out of bounds: how far it flew
   if (meas(hi) < want) return 1; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (meas(m) < want) lo = m; else hi = m; } return (lo + hi) / 2; }
 // a planned shot to the green: the power that finishes nearest the pin (landing plus roll), calm strike, with the wind
-function finishP(H, b, aim, club, w, lie, p0) { let best = p0, bd = 1e9; for (const k of [.7, .76, .82, .88, .94, 1, 1.06, 1.12]) { const p = clamp(p0 * k, .02, 1), r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true });
+function finishP(H, b, aim, club, w, lie, p0) { let best = p0, bd = 1e9; for (const k of [.7, .76, .82, .88, .94, 1, 1.06, 1.12]) { const p = clamp(p0 * k, .02, 1), r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true, lieV: LV });
     if (r.water || r.ob) continue; const dd = r.holed ? 0 : dist(r.end, H.cup); if (dd < bd) { bd = dd; best = p; } } return best; }
 // the aim-off for the crosswind: where a calm strike lands across the line, turned back into degrees
-function windAim(H, b, aim, club, p, w, lie, want) { const r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true }), L0 = r.landings[0] || r.end, D = Math.max(5, dist(L0, b));
+function windAim(H, b, aim, club, p, w, lie, want) { const r = SIM.shoot(H, b, aim, club, p, 0, 0, w, { lie, calm: true, lieV: LV }), L0 = r.landings[0] || r.end, D = Math.max(5, dist(L0, b));
   const a = aim * Math.PI / 180, side = (L0[0] - b[0]) * Math.cos(a) - (L0[1] - b[1]) * Math.sin(a); return -Math.atan2(side, Math.max(D, want)) * 180 / Math.PI; }
 
 // the putt a perfect reader would hit: the aim off the hole and the pace in the middle of the region that holes (or, from far,
@@ -99,7 +99,9 @@ function idealPutt(H, b, lie) { const d = dist(H.cup, b), pm = RU.puttMax(d), pi
   const f = pick(A, K); return { a: f.a, p: Math.min(1, pFlat * f.k), v: roll(f.a, f.k), pin, pFlat }; }
 
 // ---- one stroke ----
-function shot(R, id, st, P, k) { const H = HO.hole(id), b = st.ball, g = P.g, r = P.r, w = RU.windFor(R, id, st.strokes).v, of = offer(H, b); let club = of.club;
+// LV: the lie version of the round being played (rules.js liesV; LIES.md): the tick and the plans read the lie kind as the game's tick does
+let LV = 1;
+function shot(R, id, st, P, k) { LV = RU.liesV ? RU.liesV(R) : 1; const H = HO.hole(id), b = st.ball, g = P.g, r = P.r, w = RU.windFor(R, id, st.strokes).v, of = offer(H, b); let club = of.club;
   if (club === 'P') { const I = idealPutt(H, b, of.lie), read = g.read + L.gauss(r) * g.readSd, a = I.a * read + L.gauss(r) * (.3 + g.aim * .2) + P.aimBias * .3;
     const p = clamp((I.pFlat + (I.p - I.pFlat) * read) * (1 + L.gauss(r) * g.pace + P.powBias), .02, 1), vF = SWG.speedFor('push', FULL, 'P', 1);
     const s = Math.pow(p, 1 / .75); let pts = TS.sim('push', s, 120, (P.seed * 131 + st.strokes * 17 + k * 7) >>> 0, 'fixed', vF); pts = rot(pts, a * 2);

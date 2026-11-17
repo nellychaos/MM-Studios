@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { W, makeWorld, buildHole, prepareHole, stageHole, takeHole, dropStage, tick, flightFx, flatParts } from './world.js';
 import { makeScout } from './scout.js';
 import { cardHTML, fieldHTML, ensureStyle as scStyle } from './ui/scorecard.js'; // the printed scorecard and the field at the same point (Nelson 2026-11-13)
-import { Q } from './quality.js'; // the quality tier (phone, laptop, desktop; lite on top): the switches for every effect
+import { Q } from './quality.js';
+import { makeLie, ballDrop } from './lie3d.js'; // swing-lie: the blades, the detail and the ball's lie at the ball (LIES.md) // the quality tier (phone, laptop, desktop; lite on top): the switches for every effect
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
 const FAST = qs.has('fast') ? 4 : 1, MPH = 2.23694, PL = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -64,7 +65,12 @@ const mkLine = (c, o) => { const l = new THREE.Line(new THREE.BufferGeometry(), 
 const trail = mkLine('#FFFFFF', .9), aimLine = mkLine('#FFD24A', .95), ghostG = new THREE.Group();
 const ring = new THREE.Group(); ring.add(flatParts([[new THREE.RingGeometry(.62, 1.18, 48), '#000000', .55, 0], [new THREE.RingGeometry(.74, 1.04, 48), '#FFE45C', 1, 0], [new THREE.RingGeometry(0, .12, 48), '#FFE45C', 1, 0]], { depthTest: false, side: THREE.DoubleSide, fog: false, toneMapped: false }, 7)); ring.visible = false; // one draw call (was three)
 const ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BR, 12, 8), new THREE.MeshBasicMaterial({ color: '#8FC3FF', transparent: true, opacity: .8 })); ghostBall.visible = false;
-const addAll = () => world.scene.add(ball, shadow, trail, aimLine, ring, ghostG, ghostBall);
+const LIE = makeLie(); G.ring = ring; G.lie = LIE; // G.ring, G.lie: for the frame tools (tools/swing/lie-frames.mjs)
+const addAll = () => world.scene.add(ball, shadow, trail, aimLine, ring, ghostG, ghostBall, LIE.group);
+// the lie at the ball (LIES.md): the blades and the shader detail round the ball, and the ball up, down, in the divot or in its crater. The
+// lie kind is the round's own (rules.js liesV), so the look always matches what the sim will do. The marks run toward the hole
+function lieShow() { const h = H(), b = G.st && G.st.ball; if (!b || G.st.done || G.inCup || G.taking || world.H !== h || !h.inBounds(b[0], b[1])) { LIE.clear(); return; } /* not while a hole is made, nor for a ball of the last hole */ const s = h.surf(b[0], b[1]), k = SIM.lieKind(s, b, RU.liesV(G.R));
+  LIE.set(h, b, s, k, Math.atan2(h.cup[0] - b[0], h.cup[1] - b[1]) * 180 / Math.PI, { sAt: world.sAt, COL: world.COL, wetAt: world.wetAt }); ball.position.y = h.h(b[0], b[1]) + BR + ballDrop(s, k); }
 const setLine = (l, P, lift = .05) => { l.geometry.dispose(); l.geometry = new THREE.BufferGeometry().setFromPoints((P || []).map(p => W(p[0], p[1], p[2] + lift))); l.visible = !!(P && P.length > 1); };
 const H = () => HO.hole(G.R.holes[G.hi]);
 // a holed ball rests in the cup at true size, its top 1 cm over the rim, drawn after the dark cup disc. The depth test stays on: no x-ray, so
@@ -166,7 +172,11 @@ function hud() { const h = H(), c = club(), L = lie(), S = SIM.SURF[L] || {}, tp
   $('wArrow').style.transform = `rotate(${rel}deg)`; $('wTxt').textContent = Math.round(Math.hypot(...w.v) * MPH);
   $('lieSw').style.background = SW[L] || '#444'; $('lieName').textContent = surfLabel(L);
   const fx = []; if (S.pow < 1) fx.push(`Power ${Math.round(S.pow * 100)}%`); if (S.spin < 1) fx.push(S.spin < .5 ? 'Low spin' : 'Less spin'); if (S.acc) fx.push(`Spread ±${S.acc}°`); if (S.max) fx.push(`${SIM.CLUBS.find(k => k.id === S.max).name} or less`);
-  { const lk = G.st ? SIM.lieKind(lie(), G.st.ball) : ''; $('lieTip').textContent = (S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : '') + (lk === 'flier' ? ' · flier' : lk === 'plugged' ? ' · plugged' : ''); }
+  // the lie at the ball (LIES.md): version 2 says the lie kind and the slope in plain words on a line below; version 1 rounds (ranked days
+  // before RU.LIES_FROM) keep the old tip
+  if (G.st && RU.liesV(G.R) === 2) { const I = RU.lieInfo(h, G.st.ball, G.aim, G.R), fx = $('lieFx'), t = [I.lie, I.slope].filter(Boolean).join('\n');
+    $('lieTip').textContent = S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : ''; if (fx && fx.textContent !== t) fx.textContent = t; }
+  else { const lk = G.st ? SIM.lieKind(lie(), G.st.ball) : ''; $('lieTip').textContent = (S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : '') + (lk === 'flier' ? ' · flier' : lk === 'plugged' ? ' · plugged' : ''); if ($('lieFx')) $('lieFx').textContent = ''; }
   $('dPin').textContent = fD(distPin()); { const pl = c.id === 'P' ? null : playsTo(h.cup, c.id), sm = $('dist').querySelector('small'); if (sm) sm.textContent = pl != null && Math.abs(pl - distPin()) >= 3 ? `plays ${fD(pl)}` : 'pin'; } // v6 relief
   $('cName').textContent = c.name; $('cCarry').textContent = c.id === 'P' ? `${fD(RU.puttMax(distPin()))} max` : fD(c.carry * (S.pow || 1)); 
   document.body.classList.toggle('full', c.id !== 'P'); }
@@ -229,13 +239,13 @@ function warmShaders() { if (!window.MMStudiosInfra || /[?&]nowarm/.test(locatio
 // (world.js stageHole: Next hole only swaps it in; if the player is quicker than the slices, the card stays until they end, with no long
 // task). Any other start builds the hole at once, as before (the first hole of a round, the test and tool calls). G.hi changes only when
 // the new scene is in, so the old hole stays whole on screen until then
-function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking === h) return; G.taking = h;
+function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking === h) return; G.taking = h; LIE.clear(); // at once: the last spot's blades must not stand on the new hole while it is made
   const reuse = world.H === h && world.holeG && world.holeNum === i + 1, staged = !reuse && world.stage && world.stage.H === h && world.stage.num === i + 1;
   // the shader warm-up: a staged hole's new programs were linked before the swap; the first hole warms the shot's effects and Scout too
   const go = () => { if (G.R !== R0 || G.taking !== h) return; G.taking = null; world.holeNum = i + 1; G.hi = i; holeIn(i, h, i === 0 || !staged); };
   if (reuse) return go(); if (staged) { G.busy = true; G.fly = null; return takeHole(world, h, { num: i + 1 }, go); } // no stroke on the old hole meanwhile
   dropStage(world); buildHole(world, h, { num: i + 1 }); go(); }
-function holeIn(i, h, warm) { dropMarks(null); AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
+function holeIn(i, h, warm) { dropMarks(null); LIE.clear(); // the last hole's blades must not stand on this one (golf-v3/surface.test.mjs: nothing in water) AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
   drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = suggestTo(h.cup, 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h);
@@ -256,7 +266,7 @@ function address() { const h = H(), L = lie(), d = distPin(); G.windInfo = RU.wi
   const sl = slopeTip(), k = SWG.kindFor(G.club);
   if (G.mode === 'putt') { if (tip('Push ↑ for pace', 'putt')) demo('push'); } else if (k === 'flick') { if (tip('Flick ↑ for distance', 'flick')) demo('flick'); }
   else if (tip('Swipe ↓ then ↑', 'swing')) demo('swing'); else if (sl) tip(sl, 'slope' + sl);
-  if (G.guide === 0) G.guide = 1; scoutAddress(); }
+  if (G.guide === 0) G.guide = 1; scoutAddress(); lieShow(); }
 const pad = IN.strikePad($('pad'), { onChange: () => preview(G.live) });
 function preview() { showTarget(); }
 
@@ -272,7 +282,7 @@ function drawTrace(T, alpha = 1) { tcx.clearRect(0, 0, innerWidth, innerHeight);
     tcx.beginPath(); tcx.arc(P[0][0], P[0][1], 7, 0, 7); tcx.strokeStyle = '#fff'; tcx.lineWidth = 2; tcx.stroke(); }
   if (T.label) { const E = P[P.length - 1]; tcx.shadowBlur = 6; tcx.font = '800 15px Barlow, system-ui'; tcx.fillStyle = col; tcx.textAlign = E[0] > innerWidth * .6 ? 'right' : 'left'; tcx.fillText(T.label.toUpperCase(), E[0] + (tcx.textAlign === 'right' ? -10 : 10), Math.max(20, E[1] - 12)); }
   tcx.restore(); }
-function slopeTip() { if (!G.st) return ''; const s = RU.slopeAt(H(), G.st.ball, G.aim), w = [];
+function slopeTip() { if (!G.st) return ''; if (RU.liesV(G.R) === 2) return RU.lieInfo(H(), G.st.ball, G.aim, G.R).slope; const s = RU.slopeAt(H(), G.st.ball, G.aim), w = [];
   if (Math.abs(s.up) > .03) w.push(s.up > 0 ? 'Uphill ↗ higher' : 'Downhill ↘ lower'); if (Math.abs(s.side) > .03) w.push(s.side > 0 ? 'Above feet → draw' : 'Below feet → fade');
   return w.join(' · '); }
 function showTarget() { setLine(aimLine, null); if (!G.st || G.busy || G.mode !== 'aim' || !G.tgt || !AID('ring')) { ring.visible = false; return; } const h = H(), T = G.tgt; ring.visible = true;
@@ -289,7 +299,7 @@ function sweetP() { if (!G.st) return null; const h = H(), b = G.st.ball, cid = 
   if (G.sweet && G.sweet.key === key) return G.sweet; let lo = .02, hi = 1, want, meas;
   if (cid === 'P') { const d = Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]), hc = Object.create(h); hc.cup = [1e6, 1e6]; want = d + .25; const pm = Math.max(8, Math.min(32, d * 2 + 4));
     meas = p => { const r = SIM.shoot(hc, b, G.aim, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie: L }); return Math.hypot(r.end[0] - b[0], r.end[1] - b[1]); }; }
-  else { want = G.target || 100; meas = p => SIM.shoot(h, b, G.aim, cid, p, 0, 0, w, { lie: L, calm: true }).carry || 0; }
+  else { want = G.target || 100; meas = p => SIM.shoot(h, b, G.aim, cid, p, 0, 0, w, { lie: L, calm: true, lieV: RU.liesV(G.R) }).carry || 0; }
   try { if (meas(hi) < want) lo = hi; else for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (meas(m) < want) lo = m; else hi = m; } } catch (e) { return null; }
   const S = SIM.SURF[L] || {}, wm = Math.hypot(w[0], w[1]) * 2.237, al = Math.max(.25, Math.min(1, 1 - (S.acc || 0) / 6 - wm / 40)) * .32;
   return G.sweet = { key, p: (lo + hi) / 2, alpha: al }; }
@@ -334,7 +344,7 @@ function gestureShot(pts) { const kind = SWG.kindFor(G.club), f = SWG.features(p
   f.wob = Math.round(f.wob * easeK()); const st = pad.get(), a = (((G.aim + f.aim) % 360) + 360) % 360, putt = G.club === 'P';
   const I = { a: Math.round(a * 100), p: f.p, sx: putt ? 0 : st.sx, sy: putt ? 0 : st.sy, club: G.club, ms: f.ms, c: f.c, path: f.path, wob: f.wob, set: G.set, ...(G.up ? { up: G.up } : {}) };
   if (!putt && G.tgt) { I.tx = Math.round(G.tgt[0] * 10); I.ty = Math.round(G.tgt[1] * 10); }
-  const r = SWG.resolve(I, RU.slopeAt(H(), G.st.ball, a)); G.lastSwing = { pts, f, r, label: putt ? '' : SWG.short(r, f.c), words: SWG.words(r, f.c) };
+  const r = SWG.resolve(I, RU.slopeAt(H(), G.st.ball, a, RU.liesV(G.R))); G.lastSwing = { pts, f, r, label: putt ? '' : SWG.short(r, f.c), words: SWG.words(r, f.c) };
   drawTrace(G.lastSwing); play(I); return I; }
 // each touch sample keeps its own event time (and every coalesced sample between frames), not the handler's clock: batched events
 // used to share one performance.now(), which spiked or flattened the measured speed
@@ -479,7 +489,7 @@ function mzPredict() { // landing spot and rollout or check for the selected clu
   if (mzLand.parent !== world.scene) { world.scene.add(mzLand, mzRoll); G.mz.key = null; } /* the world (and its scene) is rebuilt when a round's day differs from today's */
   const key = [G.club, G.aim, G.target, G.st.ball, JSON.stringify(pad.get()), Math.round(G.mz.k * 4)].join('|'); if (G.mz.key === key) return; G.mz.key = key;
   const sw = sweetP(), h = H(); if (!sw) return; const sp = pad.get() || {}, b = G.st.ball; let r;
-  try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie() }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true }); } catch (e) { return; }
+  try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie() }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true, lieV: RU.liesV(G.R) }); } catch (e) { return; }
   const L0 = (r.landings && r.landings[0]) || (G.club === 'P' ? b : null), E = r.end; if (!L0 || !E) return;
   const sc = Math.max(.5, cam.position.distanceTo(W(L0[0], L0[1], h.h(L0[0], L0[1]))) / 80); mzLand.position.copy(W(L0[0], L0[1], h.h(L0[0], L0[1]) + .12)); mzLand.scale.setScalar(sc); mzLand.visible = true;
   const roll = [], n = 24; for (let k = 0; k <= n; k++) { const x = L0[0] + (E[0] - L0[0]) * k / n, y = L0[1] + (E[1] - L0[1]) * k / n; roll.push([x, y, h.h(x, y)]); }
@@ -594,7 +604,7 @@ function roundDone() { const rec = RU.recordFrom(G.R, G.log); G.rec = rec; G.was
   $('card').classList.add('on'); document.body.dataset.card = 'end';
   $('bShare').onclick = async () => { try { if (navigator.share) await navigator.share({ text: G.share }); else { await navigator.clipboard.writeText(G.share); $('shareMsg').textContent = 'Copied.'; } } catch (e) { $('shareMsg').textContent = G.share; } };
   $('bMenu').onclick = () => toMenu(); if (window.SSUI) SSUI.end({ rec, R: G.R, ghost: gh, share: G.share, holes: G.R.holes.map(id => HO.hole(id)), daily: G.R.mode === 'daily' ? dailyRec() : null, ranked: !!G.wasRanked }); }
-function toMenu() { dropMarks(null); $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; dropStage(world); G.taking = null; buildHole(world, H(), { num: 1 }); world.holeNum = 1; addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
+function toMenu() { dropMarks(null); LIE.clear(); $('card').classList.remove('on'); delete document.body.dataset.card; document.body.classList.remove('play'); G.busy = true; G.fly = null; G.ranked = false; mode('menu'); AU.duck(false); for (const o of FX.marks.splice(0)) world.scene.remove(o); G.R = RU.round(KEY, 'daily'); G.hi = 0; dropStage(world); G.taking = null; buildHole(world, H(), { num: 1 }); world.holeNum = 1; addAll(); G.st = RU.start(H().id); placeBall(...H().tee); ball.visible = shadow.visible = true; setLine(trail, null); world.fx && world.fx.tracer(null); G.R = null; if (window.SSUI) SSUI.menu(); }
 // ---------- the harness: only today's Daily Round (not a challenge, a weekend or an old ?day=) can be the ranked go ----------
 function rankedStart(md, ch) { G.ranked = false; G.dayNo = null; if (!mstore || md !== 'daily') return; const T = MMG.today('swing'); if (G.R.key !== T.key) return; // a challenge for today: the ranked go is the answer
   const R = G.R; G.dayNo = T.no; mstore.start(T.key).then(r => { if (G.R === R) G.ranked = !!r.ranked; }).catch(() => {}); }

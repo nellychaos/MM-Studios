@@ -10,14 +10,16 @@
   const fam = club => club === 'D' || club === '3W' || club === '5W' ? 'wood' : club && club[club.length - 1] === 'i' ? 'iron' : '';
   const FULLK = { wood: 1.15, iron: .85 }; // woods want a long slow pullback, irons a medium controlled one
   const sgn = v => v > 0 ? 1 : v < 0 ? -1 : 0;
-  // slope = { up: rise per metre along the aim (+ = uphill), side: rise per metre to the right (+ = ball above the feet, right-hander) }
+  // slope = { up: rise per metre along the aim (+ = uphill), side: rise per metre to the right (+ = ball above the feet, right-hander), v }
+  // v: the lie version (rules.js liesV). 1 (or none) = the old lie: the slope bends the swing path and the strike height. 2 = the lie at
+  // the ball (LIES.md): the sim reads the slope on its own (sim.js slopeFx: pull, push, launch), so here it only makes clean contact harder
   function resolve(e, slope) {
-    const up = slope ? slope.up : 0, side = slope ? slope.side : 0;
+    const up = slope ? slope.up : 0, side = slope ? slope.side : 0, v2 = !!(slope && slope.v === 2), ps = v2 ? 0 : side, pu = v2 ? 0 : up;
     if (e.c === 'push') { const ov = Math.max(0, (e.wob || 0) - 12); return { p: clamp(e.p / 1000, 0, 1), sx: 0, sy: 0, acc: 0, q: 1 - Math.min(1, ov / 70), path: clamp(e.path || 0, -30, 30), shape: 0, fight: 0, pmul: 1, putt: 1 }; } // putter: the stroke's line and smoothness feed the face and the strike
-    const fl = e.c === 'flick', fm = fam(e.club), path = (e.path + side * 60) * (fm === 'iron' ? 1.35 : 1); // irons: the path is everything                         // the lie bends the swing: above the feet pulls it in-to-out (draw)
+    const fl = e.c === 'flick', fm = fam(e.club), path = (e.path + ps * 60) * (fm === 'iron' ? 1.35 : 1); // irons: the path is everything                         // the lie bends the swing: above the feet pulls it in-to-out (draw)
     const wob = e.wob * (fl ? .5 : 1) * (fm === 'wood' ? 1.15 : fm === 'iron' ? .7 : 1) * (1 + (Math.abs(up) + Math.abs(side)) * 5);  // and a sloping stance makes clean contact harder
     const pathSx = -path / 3 * (fl ? .5 : 1), pad = e.sx;                          // path +9 deg = a 3-point draw on the pad scale (sx < 0 = draw)
-    let sx, acc = 0, pmul = 1, sy = e.sy + up * 40, fight = 0;                      // uphill adds loft, downhill takes it off
+    let sx, acc = 0, pmul = 1, sy = e.sy + pu * 40, fight = 0;                      // uphill adds loft, downhill takes it off
     if (Math.abs(pad) < 1) { sx = pathSx * .8; acc += Math.abs(pathSx) * .15; }    // no intent: the path shapes it on its own, a bit wild
     else if (Math.abs(pathSx) < 1 || sgn(pad) === sgn(pathSx)) sx = pad + pathSx * .6; // the swing agrees with the strike: more shape, under control
     else { fight = Math.min(Math.abs(pad), Math.abs(pathSx)) / 10; sx = (pad + pathSx) * .4; pmul *= 1 - .15 * fight; acc += fight * 4; sy -= fight * 3; } // fighting: weak and squirty
