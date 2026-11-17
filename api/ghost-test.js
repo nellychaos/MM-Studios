@@ -78,10 +78,11 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   await put(F, fake([pars[0] - 3, pars[1], pars[2]], { day: Y }), 'verified', { day: Y });
   await put(H, fake([pars[0] - 2, pars[1] - 2, pars[2] - 2]), 'verified', { inputs: null });
   await db.query('insert into friends (player_id, friend_id) values ($1, $2), ($2, $1)', [pid(P), pid(B)]);
-  // a rival: Pin_High took Alba_Tross's challenge (social.js rivals)
+  // a rival: Pin_High took Alba_Tross's challenge and replied (social.js rivals: since social-rivals-visible a challenge makes rivals only
+  // when a reply exists)
   { const a = await db.one(`select id from attempts where player_id = $1 and game = 'swing' and day = $2`, [pid(V), T]);
     await db.query(`insert into challenges (code, game, day, player_id, attempt_id) values ('GHOST01', 'swing', $1, $2, $3)`, [T, pid(V), a.id]);
-    await db.query(`insert into challenge_players (code, player_id) values ('GHOST01', $1)`, [pid(P)]); }
+    await db.query(`insert into challenge_players (code, player_id, status) values ('GHOST01', $1, 'verified')`, [pid(P)]); }
 
   // the choices
   let c = await ghosts(P, 'key=' + T);

@@ -136,6 +136,7 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   // a ranked go made after the invite still answers it (the old rule)
   const K = await player('Kick_Serve'); await put(K, 'smash', T, tb(7, 4, T)); const chK = await K.social.createChallenge('smash'); await F.social.takeChallenge(chK.code);
   const L = await player('Late_Lob'); await L.social.takeChallenge(chK.code);
+  await K.social.addFriend(fc(L)); // friends are rivals (social-rivals-visible); an opened link alone no longer makes a rival
   await K.social.invite(chK.code, { to: fc(L), kind: 'rematch' });
   ok((await L.social.rivals()).invites.find(i => i.code === chK.code).status === 'waiting', 'a challenge sent before the ranked go waits');
   await put(L, 'smash', T, tb(7, 6, T));
