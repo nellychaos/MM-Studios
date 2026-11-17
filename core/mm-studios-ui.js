@@ -752,6 +752,7 @@
       // no Clubs tab since 2026-11-03 (Nelson): rivals and the rival league are the social layer; the club code stays for later (CLUBS.md)
       // Friends and rivals: one group since 2026-11-17 (the scope keeps its old id, friends). Rivals left You, Settings for this tab
       html += tabs([['today', 'Today'], ['friends', 'Friends and rivals'], ['week', 'Week']], st.scope, 'scope').replace('class="mms-tabs"', 'class="mms-tabs mms-tabs--fit"');
+      if (st.scope === 'friends' && !conn.noApi) html += '<div data-circle></div>'; // the group first, then its board for the day
       if (st.scope === 'week' && games.length > 1) html += tabs([['all', 'All games']].concat(games.map(id => [id, G.get(id).name])), st.weekGame, 'wgame', true);
       if (st.scope === 'week' && !conn.noApi) {
         if (!leaguesSynced) { leaguesSynced = true; try { await conn.social.leagues(); } catch (e) { /* the device copy */ } }
@@ -773,7 +774,6 @@
       // "Your clubs" sits above the global list when the player has clubs (short, and theirs), and under it as a prompt when not
       const yoursBox = '', yoursFirst = false; // "Your clubs" left with the Clubs tab (2026-11-03)
       if (yoursFirst) html += yoursBox;
-      if (st.scope === 'friends' && !conn.noApi) html += '<div data-circle></div>';
       html += '<section class="mms-paper" aria-live="polite"><div data-list><div class="mms-empty"><div class="mms-skel" style="width:70%"></div><div class="mms-skel" style="width:55%"></div><div class="mms-skel" style="width:62%"></div></div></div></section>';
       if (!yoursFirst) html += yoursBox;
       col.innerHTML = html;
