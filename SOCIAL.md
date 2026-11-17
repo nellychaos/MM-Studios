@@ -80,7 +80,8 @@ Nelson's answers 7 and 10 (`docs/systems-design.md` 3.2 and 5a). Built on the li
 | **Send it back** | After you beat a challenge: your go (ranked, or your practice round) goes to the sender as a challenge, with the card. `POST /challenges { reply }`, then `POST /challenges/<code>/invite { to, kind: 'back' }` |
 | **Challenge from any result** | A practice or archive round of any day (not in the future) is a challenge: the server re-runs it with the replay check first. On a practice result the orange button is "Make a challenge", then "Share the challenge" (two taps, because a phone shares only straight from a tap) |
 | **Rival league** | Boards, Week: the Rivals chip is you and your rivals, this week or this month (`scope=rivals`). Friend leagues made by link stay |
-| **Sending to a rival** | Rivals only (403 `not_rival`), by the rival's friend code. A ranked go on that day answers a challenge sent to you by itself; answered ones stay in the list for 30 days with the head-to-head |
+| **Sending to a rival** | Rivals only (403 `not_rival`), by the rival's friend code. A ranked go on that day made after the challenge was sent answers it by itself; answered ones stay in the list for 30 days with the head-to-head |
+| **Challenge round** (2026-11-17) | A challenge sent to you after your ranked go of that day (a same-day Rematch or Send it back) is never answered by that go (`challenge_invites.created_at` against the go's `submitted_at`). It waits in your Rivals list ("Bogey_Man sent you a rematch", Play) and on your result cards in that game. You answer it with a challenge round: a practice round of that day, re-run by the replay check like a challenge from an earlier day. The round answers it, counts as a game of its own in the head-to-head, and never touches the board. After the round the result shows the answer, the head-to-head with that rival and the next step (Send it back after a win, Rematch again). A challenge opened from a link (no invite) is answered by your ranked go of that day, as before |
 
 ### Week and month boards
 
@@ -103,7 +104,8 @@ The accounts branch plans `005_accounts.sql` and its own `challenges` table (`co
 
 ### Tests
 
-- `api/rivals-test.js` (in `npm test`): the migration, rivals, head-to-head from both sides and across games, today's line, round and archive challenges (and a flagged round), rematch, send it back, the guards, the rival league, the week (best 5 of 7) and the month (best 3 weeks).
+- `api/rivals-test.js` (in `npm test`): the migration, rivals, head-to-head from both sides and across games, today's line, round and archive challenges (and a flagged round), rematch, send it back, the challenge round (a same-day send-back and rematch wait for it; a ranked go after the invite still answers), the guards, the rival league, the week (best 5 of 7) and the month (best 3 weeks).
+- `api/social-test.js` (in `npm test`): the challenge round in Sixes and Swing, checked by each game's replay.
 - `core/conformance.js`: the round kept for a challenge, the rematch state.
 - `tools/rivals_ui.test.mjs` (`npm run test:rivals-ui`): Boards, Week (week, month, Rivals), You, Rivals (waiting, records, Play), the result card (the rivals line, Send it back, Rematch, Make a challenge), the Rivals row in all three games, phone and desktop.
 

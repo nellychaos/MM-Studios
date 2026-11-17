@@ -16,6 +16,10 @@ module.exports = function social(x) {
       (c.round_id is not null) as practice, pl.handle, pl.friend_code
     from challenges c left join attempts a on a.id = c.attempt_id left join rounds r on r.id = c.round_id join players pl on pl.id = c.player_id where c.code = $1`;
   const COUNTED = `('submitted','verified','abandoned')`; // a ranked go that is on the board
+  // a ranked go answers a challenge, except one sent to this player (challenge_invites) after the go: a same-day Rematch or Send it back.
+  // The player then answers it with a Challenge round (a practice round of that day, replay-checked). SQL: true when go <ga> may answer
+  // challenge <code> for player <pid>
+  const answers = (ga, code, pid) => `not exists (select 1 from challenge_invites ix where ix.code = ${code} and ix.to_id = ${pid} and ix.created_at > coalesce(${ga}.submitted_at, ${ga}.updated_at))`;
   async function find(cd) {
     const c = await db.one(TARGET, [String(cd || '').toUpperCase()]);
     if (!c) throw new HttpError(404, 'unknown_challenge', 'That challenge link does not work. Ask for a new one.');
@@ -51,9 +55,10 @@ module.exports = function social(x) {
       if (r.status === 'flagged') throw new HttpError(409, 'under_review', 'This round is under review');
       made = await challengeFor(g, r.dkey, p.id, 'round_id', r.id);
     } else if (body.reply) {
-      const c = await find(body.reply), g = gameOf(c.game), a = await db.one('select * from attempts where game = $1 and day = $2 and player_id = $3', [c.game, c.dkey, p.id]);
+      // the reply that answered the challenge goes back: the ranked go, or the round (a practice reply, or a Challenge round)
+      const c = await find(body.reply), g = gameOf(c.game), a = await db.one(`select a.*, ${answers('a', '$4', 'a.player_id')} as ok from attempts a where game = $1 and day = $2 and player_id = $3`, [c.game, c.dkey, p.id, c.code]);
       const cp = await db.one('select round_id, status from challenge_players where code = $1 and player_id = $2', [c.code, p.id]);
-      if (a && COUNTED.includes(`'${a.status}'`)) made = await challengeFor(g, c.dkey, p.id, 'attempt_id', a.id);
+      if (a && a.ok && COUNTED.includes(`'${a.status}'`)) made = await challengeFor(g, c.dkey, p.id, 'attempt_id', a.id);
       else if (cp && cp.round_id && cp.status === 'verified') made = await challengeFor(g, c.dkey, p.id, 'round_id', cp.round_id);
       else throw new HttpError(409, 'not_played', 'Play the challenge first');
     } else {
@@ -78,26 +83,33 @@ module.exports = function social(x) {
   }
   // a reply against the target, from the replier's side: outcome win | loss | tie | review (flagged), or pending (not played yet)
   const outcome = (rk, st, t) => (st === 'flagged' ? 'review' : rk > t.rank_key ? 'win' : rk < t.rank_key ? 'loss' : 'tie');
-  async function view(p, c) {
+  async function view(p, c, o) {
     const g = Games.get(c.game), from = name(c), rows = await db.query(`select cp.player_id, cp.record as cp_record, cp.rank_key as cp_rank, cp.summary as cp_summary, cp.status as cp_status,
-        pl.handle, pl.friend_code, a.record as a_record, a.rank_key as a_rank, a.summary as a_summary, a.status as a_status
+        pl.handle, pl.friend_code, a.record as a_record, a.rank_key as a_rank, a.summary as a_summary, a.status as a_status, ${answers('a', 'cp.code', 'cp.player_id')} as a_ok
       from challenge_players cp join players pl on pl.id = cp.player_id
       left join attempts a on a.player_id = cp.player_id and a.game = $2 and a.day = $3 where cp.code = $1`, [c.code, c.game, c.dkey]);
     const reply = r => {
-      const daily = r.a_status && r.a_status !== 'started', st = daily ? r.a_status : r.cp_status;
+      const daily = r.a_status && r.a_status !== 'started' && r.a_ok, st = daily ? r.a_status : r.cp_status;
       if (!daily && !st) return { name: name(r), me: !!p && r.player_id === p.id, source: null, outcome: 'pending' };
       const rec = daily ? r.a_record : r.cp_record, rk = Number(daily ? r.a_rank : r.cp_rank), o = outcome(rk, st, { rank_key: Number(c.rank_key) });
       return { name: name(r), me: !!p && r.player_id === p.id, source: daily ? 'daily' : 'practice', summary: daily ? r.a_summary : r.cp_summary, verified: st === 'verified', outcome: o, rank_key: rk,
         margin: o === 'win' || o === 'loss' ? Core.challenge.margin(c.game, rec, c.record) : '' };
     };
     const all = rows.map(reply), done = all.filter(r => r.source).sort((a, b) => b.rank_key - a.rank_key), mine = all.find(r => r.me) || null;
-    if (mine) mine.line = Core.challenge.line({ outcome: mine.outcome, from, margin: mine.margin });
-    const isToday = c.dkey === today(), played = mine && mine.source === 'daily';
+    const invite = p ? (await db.one('select kind from challenge_invites where code = $1 and to_id = $2', [c.code, p.id])) || null : null;
+    // sent to this reader after their ranked go of that day: the go is not the reply; a Challenge round is (round: true)
+    const myRow = p && rows.find(r => r.player_id === p.id), round = !!(myRow && myRow.a_status && myRow.a_status !== 'started' && !myRow.a_ok);
+    if (mine) { mine.line = Core.challenge.line({ outcome: mine.outcome, from, margin: mine.margin }); if (round) mine.round = true; }
+    if (invite) invite.round = round;
+    const isToday = c.dkey === today(), played = mine && (mine.source === 'daily' || (round && !!mine.source));
+    // the reader against the sender across all games (SOCIAL.md "Rivals"): shown after a reply, with the next step
+    let h2h; if (p && mine && mine.source && p.id !== c.player_id && !(o && o.noH2h)) { const h = (await headToHead(p, [c.player_id]))[c.player_id]; h2h = Object.assign(h, { line: recordLine(from, h) }); }
     return { code: c.code, game: c.game, day: c.dkey, no: Core.daily(c.game).pick(c.dkey).no, today: isToday,
-      // what this reader can do: their ranked go today is the reply, else a practice round of that day (checked by a replay)
-      play: !p || p.id !== c.player_id ? (played ? 'done' : isToday ? 'daily' : 'practice') : 'own',
+      // what this reader can do: their ranked go today is the reply, else a practice round of that day (checked by a replay). 'round':
+      // the challenge came to them after their ranked go today, so a Challenge round (a practice round of today) answers it
+      play: !p || p.id !== c.player_id ? (played ? 'done' : round && isToday ? 'round' : isToday ? 'daily' : 'practice') : 'own',
       from: { name: from, me: !!p && p.id === c.player_id, code: c.friend_code },
-      invite: p ? (await db.one('select kind from challenge_invites where code = $1 and to_id = $2', [c.code, p.id])) || null : null,
+      invite, h2h,
       target: { practice: !!c.practice, summary: c.summary, headline: g.headline ? g.headline(c.record) : c.summary, context: g.context(c.record), moment: Core.challenge.moment(c.game, c.record), verified: c.status === 'verified', division: c.division,
         // a game with a ghost (core/games.js ghost: Scout Swing) gets the target's input log, so the reader's round replays the sender's real shots
         ghost: g.ghost && Array.isArray(c.ainputs) && c.ainputs.length ? c.ainputs : undefined, ghostLevel: g.ghost && c.record && c.record.level ? c.record.level : undefined },
@@ -116,9 +128,10 @@ module.exports = function social(x) {
     if (!Array.isArray(inputs) || !inputs.length) throw bad('no_inputs', 'A practice reply needs its input log');
     if (JSON.stringify(inputs).length > MAX_INPUT_BYTES) throw bad('inputs_too_large');
     await db.query('insert into challenge_players (code, player_id) values ($1, $2) on conflict do nothing', [c.code, p.id]);
-    const a = await db.one('select status from attempts where game = $1 and day = $2 and player_id = $3', [c.game, c.dkey, p.id]);
+    const a = await db.one(`select a.status, ${answers('a', '$4', 'a.player_id')} as ok from attempts a where game = $1 and day = $2 and player_id = $3`, [c.game, c.dkey, p.id, c.code]);
     const cur = await db.one('select status from challenge_players where code = $1 and player_id = $2', [c.code, p.id]);
-    if ((a && a.status !== 'started') || cur.status) return view(p, c); // a ranked go that day is the reply; the first practice reply counts
+    // a ranked go that day is the reply (unless the challenge was sent to this player after it: then this round is); the first practice reply counts
+    if ((a && a.status !== 'started' && a.ok) || cur.status) return view(p, c);
     const r = await saveRound(p, g, rec, inputs); // the round keeps the input log, so a win can be sent back (005)
     await db.query(`update challenge_players set record = $3, rank_key = $4, summary = $5, division = $6, status = $7, checks = $8, round_id = $9, replied_at = now() where code = $1 and player_id = $2 and status is null`,
       [c.code, p.id, rec, r.rank_key, r.summary, r.division, r.status, r.checks, r.id]);
@@ -178,11 +191,12 @@ module.exports = function social(x) {
         where a.player_id = $1 and b.player_id = any($2) and a.status in ${COUNTED} and b.status in ${COUNTED} and a.day > current_date - 366`, [p.id, ids]))
       .forEach(r => add(r.rid, Number(r.mk), Number(r.rk)));
     (await db.query(`select c.player_id as sid, cp.player_id as pid, coalesce(ta.rank_key, tr.rank_key) as t_rank, (c.round_id is not null) as t_round,
-        ra.rank_key as ra_rank, ra.status as ra_status, cp.rank_key as cp_rank, cp.status as cp_status
+        ra.rank_key as ra_rank, ra.status as ra_status, ${answers('ra', 'cp.code', 'cp.player_id')} as ra_ok, cp.rank_key as cp_rank, cp.status as cp_status
       from challenges c join challenge_players cp on cp.code = c.code left join attempts ta on ta.id = c.attempt_id left join rounds tr on tr.id = c.round_id
       left join attempts ra on ra.player_id = cp.player_id and ra.game = c.game and ra.day = c.day
       where (c.player_id = $1 and cp.player_id = any($2)) or (cp.player_id = $1 and c.player_id = any($2))`, [p.id, ids])).forEach(r => {
-      const ranked = !!r.ra_status && COUNTED.includes(`'${r.ra_status}'`), reply = ranked ? Number(r.ra_rank) : r.cp_status === 'verified' ? Number(r.cp_rank) : null;
+      // a ranked go made before the challenge was sent to its player is not the reply: their Challenge round is (a game of its own)
+      const ranked = !!r.ra_status && COUNTED.includes(`'${r.ra_status}'`) && r.ra_ok, reply = ranked ? Number(r.ra_rank) : r.cp_status === 'verified' ? Number(r.cp_rank) : null;
       if (reply == null || (!r.t_round && ranked)) return; // not answered yet, or the same day as a ranked pair above
       if (r.sid === p.id) add(r.pid, Number(r.t_rank), reply); else add(r.sid, reply, Number(r.t_rank));
     });
@@ -190,19 +204,24 @@ module.exports = function social(x) {
   }
   const recordLine = (nm, r) => (r.won > r.lost ? `You lead ${r.won}-${r.lost}` : r.won < r.lost ? `${nm} leads ${r.lost}-${r.won}` : r.won + r.lost + r.tied ? `Level ${r.won}-${r.lost}` : 'No games yet');
   // challenges sent to this player in the last 30 days: waiting ones first (play them), then answered ones with the head-to-head.
-  // A ranked go on that day answers one by itself, so the sender's challenge is never lost
+  // A ranked go on that day made after the invite answers one by itself, so the sender's challenge is never lost. A go made before
+  // the invite (a same-day Rematch or Send it back) does not: the invite waits for a Challenge round (round: true)
   async function invitesFor(p) {
+    const ranked = `select 1 from attempts x where x.player_id = $1 and x.game = c.game and x.day = c.day and x.status in ${COUNTED}`;
     await db.query(`insert into challenge_players (code, player_id) select i.code, $1 from challenge_invites i join challenges c on c.code = i.code
-        where i.to_id = $1 and exists (select 1 from attempts x where x.player_id = $1 and x.game = c.game and x.day = c.day and x.status in ${COUNTED}) on conflict do nothing`, [p.id]);
+        where i.to_id = $1 and exists (${ranked} and ${answers('x', 'i.code', '$1')}) on conflict do nothing`, [p.id]);
     const rows = await db.query(`select i.code, i.kind, c.game, to_char(c.day, 'YYYY-MM-DD') as day, coalesce(a.summary, r.summary) as summary, pl.handle, pl.friend_code,
           (exists (select 1 from challenge_players cp where cp.code = i.code and cp.player_id = $1 and cp.status is not null)
-            or exists (select 1 from attempts x where x.player_id = $1 and x.game = c.game and x.day = c.day and x.status in ${COUNTED})) as answered
+            or exists (${ranked} and ${answers('x', 'i.code', '$1')})) as answered, exists (${ranked} and not ${answers('x', 'i.code', '$1')}) as round
         from challenge_invites i join challenges c on c.code = i.code join players pl on pl.id = i.from_id left join attempts a on a.id = c.attempt_id left join rounds r on r.id = c.round_id
         where i.to_id = $1 and i.created_at > now() - interval '30 days' order by i.created_at desc limit 20`, [p.id]);
     const out = [];
     for (const r of rows) {
-      const it = { code: r.code, kind: r.kind, game: r.game, day: r.day, no: Core.daily(r.game).pick(r.day).no, from: name(r), summary: r.summary, status: r.answered ? 'answered' : 'waiting' };
-      if (r.answered) { const v = await view(p, await find(r.code)); it.line = v.mine ? v.mine.line : ''; it.outcome = v.mine ? v.mine.outcome : null; }
+      const it = { code: r.code, kind: r.kind, game: r.game, day: r.day, no: Core.daily(r.game).pick(r.day).no, from: name(r), summary: r.summary, status: r.answered ? 'answered' : 'waiting',
+        // the words for the Rivals list and the result card: "Bogey_Man sent you a rematch"
+        say: `${name(r)} sent you ${r.kind === 'back' ? 'their winning go' : 'a rematch'}` };
+      if (r.round) it.round = true;
+      if (r.answered) { const v = await view(p, await find(r.code), { noH2h: true }); it.line = v.mine ? v.mine.line : ''; it.outcome = v.mine ? v.mine.outcome : null; }
       out.push(it);
     }
     return out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'waiting' ? -1 : 1));

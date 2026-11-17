@@ -81,11 +81,15 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   ok(rm && rm.code && rm.sentTo === 'Ace_Rabbit' && rm.toName === 'Ace_Rabbit' && B.social.rematchFor('smash', Y) === null, `the rematch round is a challenge sent to Ace_Rabbit (${rm && rm.code})`);
   const inv = await A.social.rivals();
   const waiting = inv.invites.find(i => i.code === rm.code);
-  ok(waiting && waiting.kind === 'rematch' && waiting.from === 'Baseliner' && waiting.game === 'smash' && waiting.day === Y && waiting.status === 'answered' && /Baseliner/.test(waiting.line),
-    `the rematch is in A's Rivals list, no link needed; A's ranked go that day answered it: ${waiting && waiting.line}`);
+  ok(waiting && waiting.kind === 'rematch' && waiting.from === 'Baseliner' && waiting.game === 'smash' && waiting.day === Y && waiting.status === 'waiting' && waiting.round && waiting.say === 'Baseliner sent you a rematch',
+    `the rematch is in A's Rivals list, no link needed. A's ranked go that day came before it, so it waits for a challenge round: "${waiting && waiting.say}"`);
   ok((await A.social.challenge(rm.code)).invite.kind === 'rematch', 'the challenge view says it was sent to the reader as a rematch');
-  const SA = M.serverStore({ game: 'smash', conn: A }); await A.social.takeChallenge(rm.code); const yA2 = playDaily(Y, { botSeed: 10 });
-  // A played Y ranked, so A's ranked go is A's reply to the rematch: it is answered at once
+  // A plays the round (a practice round of that day, replay-checked): it answers the rematch
+  const SA = M.serverStore({ game: 'smash', conn: A }), tk = await A.social.takeChallenge(rm.code), yA2 = playDaily(Y, { botSeed: 10 });
+  ok(tk.play === 'practice' && tk.invite.round && !tk.mine.source, 'an earlier day: the rematch is played as a practice round of that day, not answered by the ranked go');
+  await SA.reply(yA2.rec, { inputs: yA2.inputs }); const va = await SA.challengeResult(Y);
+  ok(va && va.mine.source === 'practice' && va.mine.round && va.mine.verified && va.play === 'done' && va.h2h && /Baseliner|You lead|Level/.test(va.h2h.line), `A's round answers the rematch, with the head-to-head: ${va && va.mine.line}; ${va && va.h2h && va.h2h.line}`);
+  ok((await A.social.rivals()).invites.find(i => i.code === rm.code).status === 'answered', 'then the rematch is answered in the Rivals list');
   // a challenge that still waits: A sends yesterday's challenge to C, who has not played yesterday
   const sent = await A.social.invite(chY.code, { to: fc(C), kind: 'rematch' }), wc = (await C.social.rivals()).invites.find(i => i.code === chY.code);
   ok(sent.to === 'Cover_Drive' && wc && wc.status === 'waiting' && wc.from === 'Ace_Rabbit', 'a challenge sent to a rival who has not played that day waits for them');
@@ -95,11 +99,54 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   // send it back: B beat? make sure of a win by sending back from C, who beat A today
   const vC = await C.social.challenge(chA.code); ok(vC.mine.outcome === 'win', 'C beat A today (7-1 against 7-3)');
   const back = await C.social.createChallenge(null, null, { reply: chA.code, to: vC.from.code, kind: 'back', parent: chA.code });
-  ok(back.sentTo === 'Ace_Rabbit' && (await A.social.rivals()).invites.some(i => i.code === back.code && i.kind === 'back' && i.outcome === 'loss'), 'Send it back: C\'s winning go goes to A as a challenge, and A sees the loss');
+  ok(back.sentTo === 'Ace_Rabbit' && (await A.social.rivals()).invites.some(i => i.code === back.code && i.kind === 'back' && i.status === 'waiting' && i.round && i.say === 'Cover_Drive sent you their winning go'),
+    'Send it back: C\'s winning go goes to A as a challenge. A played today before it, so it waits for A\'s challenge round');
+  ok((await A.social.takeChallenge(back.code)).play === 'round', 'today, the reader of a challenge sent after their ranked go gets a challenge round (play: round)');
   ok((await C.social.createChallenge('smash')).code === back.code, 'sending back a ranked go uses the go\'s own challenge (one per go)');
   const backP = await B.social.createChallenge(null, null, { reply: chY.code, to: fc(A), kind: 'back', parent: chY.code });
   ok((await A.social.challenge(backP.code)).target.practice, 'a practice reply is sent back as a round challenge');
   ok(await throwsWith(() => N.social.createChallenge(null, null, { reply: chY.code }), 409, 'not_played'), 'no send back without a reply');
+
+  // ---- a same-day Send it back and Rematch (SOCIAL.md "Rivals"): a ranked go made before the invite never answers it ----
+  const F = await player('Bogey_Man'), H = await player('Hazard_Henry'), SF = M.serverStore({ game: 'smash', conn: F }), SH = M.serverStore({ game: 'smash', conn: H });
+  await put(F, 'smash', T, tb(7, 3, T)); const chF = await F.social.createChallenge('smash');
+  await H.social.takeChallenge(chF.code); await put(H, 'smash', T, tb(7, 1, T));
+  const vH = await H.social.challenge(chF.code);
+  ok(vH.mine.source === 'daily' && vH.mine.outcome === 'win' && vH.play === 'done', 'the old rule: H took the link, then played; H\'s ranked go answers it');
+  const hb = await H.social.createChallenge(null, null, { reply: chF.code, to: fc(F), kind: 'back', parent: chF.code });
+  const fw = (await F.social.rivals()).invites.find(i => i.code === hb.code);
+  ok(fw && fw.status === 'waiting' && fw.round && fw.say === 'Hazard_Henry sent you their winning go', `F's ranked go came first, so H's send-back waits in F's Rivals list: "${fw && fw.say}"`);
+  const fv = await F.social.takeChallenge(hb.code);
+  ok(fv.play === 'round' && fv.invite.kind === 'back' && fv.invite.round && !fv.mine.source && F.social.activeChallenge('smash').round === true, 'F opens it: play a challenge round (no answer yet; the device keeps the round flag)');
+  const fr = playDaily(T, { botSeed: 21 }); await SF.reply(fr.rec, { inputs: fr.inputs }); const fres = await SF.challengeResult(T);
+  ok(fres && fres.mine.source === 'practice' && fres.mine.round && fres.mine.verified && fres.play === 'done' && fres.h2h && fres.h2h.won + fres.h2h.lost + fres.h2h.tied === 2,
+    `F's challenge round answers it (${fres && fres.mine.line}); the head-to-head counts it as a game of its own: ${fres && fres.h2h && fres.h2h.line}`);
+  const fr2 = playDaily(T, { botSeed: 22 }); await SF.reply(fr2.rec, { inputs: fr2.inputs });
+  ok((await F.social.challenge(hb.code)).mine.summary === fres.mine.summary, 'the first challenge round counts; a second round does not change the answer');
+  const fa = (await F.social.rivals()).invites.find(i => i.code === hb.code);
+  ok(fa.status === 'answered' && fa.line === fres.mine.line, 'then it is answered in F\'s Rivals list: ' + fa.line);
+  // the next step: F sends the round back (not F's ranked go, which is chF itself), and it waits for H's challenge round
+  const fb = await F.social.createChallenge(null, null, { reply: hb.code, to: fc(H), kind: 'back', parent: hb.code });
+  const fbv = await H.social.takeChallenge(fb.code);
+  ok(fb.code !== chF.code && fbv.target.practice && fbv.play === 'round' && fbv.invite.kind === 'back', 'Send it back after a challenge round sends that round, and H plays a challenge round too');
+  // Rematch again: H's next round of today goes to F, and waits for F
+  H.social.startRematch(fbv); const hr = playDaily(T, { botSeed: 23 }); await SH.reply(hr.rec, { inputs: hr.inputs }); const hrm = await SH.rematchResult(T);
+  const fw2 = (await F.social.rivals()).invites.find(i => i.code === hrm.code);
+  ok(hrm && hrm.sentTo === 'Bogey_Man' && fw2 && fw2.status === 'waiting' && fw2.round && fw2.say === 'Hazard_Henry sent you a rematch', `Rematch again: "${fw2 && fw2.say}", waiting`);
+  // a ranked go made after the invite still answers it (the old rule)
+  const K = await player('Kick_Serve'); await put(K, 'smash', T, tb(7, 4, T)); const chK = await K.social.createChallenge('smash'); await F.social.takeChallenge(chK.code);
+  const L = await player('Late_Lob'); await L.social.takeChallenge(chK.code);
+  await K.social.invite(chK.code, { to: fc(L), kind: 'rematch' });
+  ok((await L.social.rivals()).invites.find(i => i.code === chK.code).status === 'waiting', 'a challenge sent before the ranked go waits');
+  await put(L, 'smash', T, tb(7, 6, T));
+  const lw = (await L.social.rivals()).invites.find(i => i.code === chK.code), lv = await L.social.challenge(chK.code);
+  ok(lw.status === 'answered' && !lw.round && lv.mine.source === 'daily' && lv.play === 'done', 'a ranked go made after the invite answers it, as before: ' + lw.line);
+  const lr = playDaily(T, { botSeed: 24 }); await L.social.replyChallenge(chK.code, lr.rec, lr.inputs);
+  ok((await L.social.challenge(chK.code)).mine.source === 'daily', 'and a later practice round does not replace that answer');
+  const kl = (await K.social.rivals()).rivals.find(r => r.name === 'Late_Lob');
+  ok(kl.won + kl.lost + kl.tied === 1, 'the head-to-head counts that day once (the ranked pair): ' + kl.line);
+  // a reader with no invite (an open link) is answered by their ranked go, also one made before they took it
+  ok((await F.social.challenge(chK.code)).mine.source === 'daily', 'an open challenge link is answered by the ranked go of that day, as before');
 
   // ---- guards on sending ----
   const nOwn = await N.social.createChallenge('smash');
@@ -110,10 +157,10 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   // ---- the head-to-head across games: days both played, plus the challenges with a round on one side ----
   const ab = (await A.social.rivals()).rivals.find(r => r.name === 'Baseliner'), ba = (await B.social.rivals()).rivals.find(r => r.name === 'Ace_Rabbit');
   ok(ab.won === ba.lost && ab.lost === ba.won && ab.tied === ba.tied, `the record is the same from both sides: A ${ab.line}, B ${ba.line}`);
-  ok(ab.won + ab.lost + ab.tied === 4, `A and B: 4 games (today and yesterday ranked, B's practice reply, B's rematch round): ${ab.won}-${ab.lost}-${ab.tied}`);
+  ok(ab.won + ab.lost + ab.tied === 3, `A and B: 3 games (today ranked, B's practice reply, A's round against B's rematch; B's send-back waits for A): ${ab.won}-${ab.lost}-${ab.tied}`);
   const S6 = { key: T, no: M.daily('sixes').pick(T).no, runs: 20, wkts: 1, balls: 12, log: [4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 'W'], venueLabel: 'X', helper: 'Off' };
   await put(A, 'sixes', T, Object.assign({}, S6, { runs: 30 })); await put(B, 'sixes', T, S6);
-  const ab2 = (await A.social.rivals()).rivals.find(r => r.name === 'Baseliner'); ok(ab2.won + ab2.lost + ab2.tied === 5 && ab2.won === ab.won + 1, 'a Sixes day both played adds a game: the record is across all games');
+  const ab2 = (await A.social.rivals()).rivals.find(r => r.name === 'Baseliner'); ok(ab2.won + ab2.lost + ab2.tied === 4 && ab2.won === ab.won + 1, 'a Sixes day both played adds a game: the record is across all games');
 
   // ---- the rival league: you and your rivals, on the week and month boards ----
   const rl = await A.social.week({ scope: 'rivals', game: 'smash' });

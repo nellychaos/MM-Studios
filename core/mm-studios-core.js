@@ -440,7 +440,7 @@
       challenge: code => conn.request('GET', `/challenges/${encodeURIComponent(code)}`),
       takeChallenge: async code => { await conn.identity.ensure(); const v = await conn.request('POST', `/challenges/${encodeURIComponent(code)}/take`, {}); X.keepChallenge(v); return v; },
       replyChallenge: (code, record, inputs) => conn.request('POST', `/challenges/${encodeURIComponent(code)}/reply`, { record, inputs }),
-      keepChallenge: v => { if (v && v.code && !v.from.me) writeJSON(be, KEY.challenge, { code: v.code, game: v.game, day: v.day, no: v.no, from: v.from.name, target: v.target.summary, headline: v.target.headline }); return v; },
+      keepChallenge: v => { if (v && v.code && !v.from.me) writeJSON(be, KEY.challenge, { code: v.code, game: v.game, day: v.day, no: v.no, from: v.from.name, target: v.target.summary, headline: v.target.headline, round: v.play === 'round' || undefined }); return v; }, // round: a Challenge round of today answers it
       // the challenge this player took for a game, while its day can still be played (its own day, or a practice round after it)
       activeChallenge: game => { const c = readJSON(be, KEY.challenge, null); return c && (!game || c.game === game) ? c : null; },
       dropChallenge: () => be(KEY.challenge, null),
