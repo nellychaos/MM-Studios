@@ -47,10 +47,20 @@ const T = {
   // swing-lie (lie3d.js, LIES.md; presentation only)
   lieBlades: [700, 1500, 2000],         // grass blades round the ball and Scout's feet (one draw call; lite: 250)
   lieDetail: [true, true, true],        // the terrain shader's detail near the ball: blade streaks, sand grains, bare earth, the marks of the lie (lite: off)
+  // swing-props (trees, water, ground objects; presentation only). Each is one switch for one effect
+  leafDetail: [1, 1, 2],                // tree crowns: 0 plain, 1 leaf clumps and a ragged edge (one noise octave), 2 the same with two octaves (lite: 0)
+  waterKinds: [true, true, true],       // a pond, a lake and a stream each look their own (still and dark, wind ripples, clear and flowing; lite: off)
+  waterRefl: [true, true, true],        // the hole's own trees and banks in the water (one small texture per hole; lite: off)
+  waterRings: [true, true, true],       // rings that run out across the water where a ball lands (in the water shader; lite: off)
+  wetBank: [true, true, true],          // a dark wet margin and a silt line at the water's edge (terrain shader; lite: off)
+  rockDetail: [1, 2, 2],                // rock shape detail (1 or 2: an icosahedron's subdivisions), with lichen and moss in the vertex colour (lite: 1)
+  flowerHeads: [true, true, true],      // round flower heads with a dark eye in place of square points (lite: off)
   maxDpr: [2, 2, 2]                     // the canvas pixel ratio cap
 };
 const k = tier === 'phone' ? 0 : tier === 'laptop' ? 1 : 2, Q = { tier, lite };
 for (const n in T) Q[n] = T[n][k];
-if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, tufts: 0, cards: .35, leaves: 40, seaDetail: false, lieBlades: 250, lieDetail: false, treeCard: Math.min(Q.treeCard, 200) });
+if (lite) Object.assign(Q, { shadows: false, skyOctaves: 3, waterDetail: false, motes: 80, vignette: false, farRing: 64, farTowns: 3, farTreeK: .5, splashK: .6, ground: 'low', wildlifeK: .5, wildlifeShadows: false, tufts: 0, cards: .35, leaves: 40, seaDetail: false, lieBlades: 250, lieDetail: false, treeCard: Math.min(Q.treeCard, 200), leafDetail: 0, waterKinds: false, waterRefl: false, waterRings: false, wetBank: false, rockDetail: 1, flowerHeads: false });
+// dev-only: ?qx=leafDetail:0,waterRefl:0 sets single switches by hand, for an on and off cost check on the same machine and minute (tools/swing/props-cost.mjs)
+if (W) { try { const qx = new URLSearchParams(location.search).get('qx'); if (qx) for (const kv of qx.split(',')) { const [n, v] = kv.split(':'); if (n in Q) Q[n] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v; } } catch (e) { /* no location */ } }
 if (W) W.SwingQ = Q;   // read only, for the tools (tools/perf.mjs prints the tier)
 export { Q };

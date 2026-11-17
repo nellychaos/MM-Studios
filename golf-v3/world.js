@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeWildlife } from './wildlife.js';   // the birds and small animals (swing-wildlife)
 import { TIMES, WEATHERS } from './presets.js';
-import { dress, dressSteps, decorTick, THEMES, themeKey, treeKit, village, mergeParts } from './decor.js';
+import { dress, dressSteps, decorTick, THEMES, themeKey, treeKitSteps, treeStyle, village, mergeParts } from './decor.js';
 import { Q as QT } from './quality.js';   // the quality tier: every effect reads its switch from it (quality.js; world.Q)
 import { atmosSteps, GUST_GLSL, isSea } from './atmos.js';
 import { LU as LIE_U, LIE_GLSL } from './lie3d.js';   // swing-lie: the detail at the ball (LIES.md)   // swing-atmosphere: tufts, gusts, mist, spray, cloud, shafts, leaves, the beam, the waterfall
@@ -23,7 +23,7 @@ const GU = { uGrade: { value: GRADE.a }, uGradeT: { value: GRADE.t } };   // for
 const UPV = new THREE.Vector3(0, 1, 0);
 export const W = (x, y, z) => new THREE.Vector3(x, z, -y);
 const C = c => new THREE.Color(c), mix = (a, b, t) => C(a).lerp(C(b), t);
-const U = { uTime: { value: 0 }, uWind: { value: .3 }, uWDir: { value: new THREE.Vector2(1, 0) }, uRK: { value: 1 }, uGust: { value: 1 } };   // uGust: how much the gusts show (atmos.js; WEATHERS gust, quality.js gusts)   // uRK: rough texture contrast per course (v4-art2)
+const U = { uTime: { value: 0 }, uWind: { value: .3 }, uWDir: { value: new THREE.Vector2(1, 0) }, uRK: { value: 1 }, uGust: { value: 1 }, uSpl: { value: new THREE.Vector4(0, 0, -99, 0) } };   // uSpl: the last splash (x, y, time, size; swing-props water rings)   // uGust: how much the gusts show (atmos.js; WEATHERS gust, quality.js gusts)   // uRK: rough texture contrast per course (v4-art2)
 const UF = { uCamP: { value: new THREE.Vector3(0, 1e4, 0) }, uFoc: { value: new THREE.Vector3(0, 1e4, 0) } };   // v3o canopy fade
 // sway: tops move with the wind; the phase comes from the instance position, so trees do not move as one
 function sway(mat, amt) { mat.onBeforeCompile = s => { Object.assign(s.uniforms, U);
@@ -312,7 +312,11 @@ export function prepareHole(world, H, opts = {}) {
 // screen does not change while it runs. commit() swaps the new hole in: the old group out, the fields onto the world, the sky mood.
 // stageHole runs the steps while the hole-out card shows, so Next hole only swaps (it was one task of 0.4-0.8 s on a desktop and
 // 1.5-1.9 s on a 4x phone, the longest task in play). buildHole runs every step at once (the menu, the first hole of a round)
-export function buildHole(world, H, opts = {}) { const it = holeSteps(world, H, opts); let r; while (!(r = it.next()).done); r.value.commit(); if (world.lastCam) warmHole(world); return world; }
+export function buildHole(world, H, opts = {}) { const it = holeSteps(world, H, opts); let r; while (!(r = it.next()).done); r.value.commit(); if (world.lastCam) warmHole(world); warmKits(); return world; }
+// swing-props: make the four courses' tree kits in idle time after the first hole (the menu), one tree shape per idle slice, so the first
+// hole of a round on another course does not make its kit at Tee off
+function warmKits() { if (typeof requestIdleCallback === 'undefined' || warmKits.on) return; warmKits.on = 1; const its = ['park', 'heath', 'alpine', 'links'].map(st => treeKitSteps(3, st)); let i = 0;
+  const go = dl => { while (i < its.length && dl.timeRemaining() > 6) if (its[i].next().done) i++; if (i < its.length) requestIdleCallback(go); }; requestIdleCallback(go); }
 // the stand-in: reads go to the staged value or the world; writes are staged until commit, and go to the world after it (the closures
 // made in the build, world.lodTrees and the flock, keep this object)
 function holeWorld(live) { const own = {}; let done = false;
@@ -340,17 +344,22 @@ export function* holeSteps(live, H, opts = {}) {
   // is the hazard line.
   const wc = (THEMES[TK].water || T.water || ['#2E6C8C', '#9CC8E8']); world.wtex = null;   // the sky mood (world.setMood) is set at commit
   yield* farWorld(world, H, G, TK, [ix0, ix1, iy0, iy1], COL); yield;
-  const WLOW = !QT.waterDetail, SEA = H.spec.layers.some(L => L.s === 'water' && isSea(H, L));   // swing-atmosphere: a hole with the sea in bounds gets the sea shader branch
+  const WLOW = !QT.waterDetail, SEA = H.spec.layers.some(L => L.s === 'water' && isSea(H, L)), WK2 = !!QT.waterKinds, WRF = !!QT.waterRefl, WRG = !!QT.waterRings;   // swing-atmosphere: a hole with the sea in bounds gets the sea shader branch
+  // swing-props: the water's reflection of the hole's own trees and banks. One row of 128 bearings round the middle of the hole's water: the
+  // colour (rgb) and the top (a: the tangent of its height over the water, 0 to .5) of what stands there. Filled after the trees (refFill)
+  const RN = 128, refD = new Uint8Array(RN * 4), refT = new THREE.DataTexture(refD, RN, 1, THREE.RGBAFormat); refT.wrapS = THREE.RepeatWrapping; refT.magFilter = refT.minFilter = THREE.LinearFilter; refT.needsUpdate = true;
+  const refC = new THREE.Vector3(0, 0, 0);   // the water's middle (x, y) and level
   const waterMat = new THREE.ShaderMaterial({ transparent: true, fog: true, side: THREE.DoubleSide, depthWrite: false,
-    uniforms: Object.assign({}, THREE.UniformsLib.fog, { uTime: U.uTime, uWind: U.uWind, uWDir: U.uWDir, uSun: { value: world.sunDir || new THREE.Vector3(.4, .8, .3) }, uSunC: { value: C(T.sun || '#FFF4DC') },
+    uniforms: Object.assign({}, THREE.UniformsLib.fog, { uRef: { value: refT }, uRefC: { value: refC }, uSpl: U.uSpl, uTime: U.uTime, uWind: U.uWind, uWDir: U.uWDir, uSun: { value: world.sunDir || new THREE.Vector3(.4, .8, .3) }, uSunC: { value: C(T.sun || '#FFF4DC') },
       uSkyH: { value: desat(T.sky[0]) }, uSkyZ: { value: desat(T.sky[2]) }, uCov: { value: .3 }, uShal: { value: desat(wc[1]).lerp(C('#9AAA78'), .55) }, uDeep: { value: desat(wc[0]).lerp(C('#336C6C'), .5).multiplyScalar(.95) }, uBank: { value: desat((THEMES[TK].leaf || ['#4E6A3A'])[0]).lerp(C('#2C4630'), .6).multiplyScalar(.75) },
       uSeaD: { value: desat(new THREE.Color(.1, .27, .33)) }, uSeaS: { value: desat(new THREE.Color(.2, .47, .47)) }, uSand: { value: desat(new THREE.Color(.62, .58, .45)) }, ...GU }),   // raw values: this shader writes its colour as it is
-    vertexShader: `attribute float aD; attribute vec2 aF; attribute float aS; attribute float aM; attribute vec2 aG; varying float vD; varying vec2 vF; varying vec3 vWP; varying float vS; varying float vM; varying vec2 vG;
+    vertexShader: `attribute float aD; attribute vec2 aF; attribute float aS; attribute float aM; attribute vec2 aG; attribute vec2 aK; varying float vD; varying vec2 vF; varying vec3 vWP; varying float vS; varying float vM; varying vec2 vG; varying vec2 vK;
 #include <fog_pars_vertex>
-void main(){ vD = aD; vF = aF; vS = aS; vM = aM; vG = aG; vec4 wp = modelMatrix * vec4(position, 1.); vWP = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+void main(){ vD = aD; vF = aF; vS = aS; vM = aM; vG = aG; vK = aK; vec4 wp = modelMatrix * vec4(position, 1.); vWP = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
-    fragmentShader: `uniform float uTime, uWind; uniform vec2 uWDir; uniform vec3 uSun, uSunC, uSkyH, uSkyZ, uShal, uDeep, uBank, uSeaD, uSeaS, uSand; uniform float uCov; varying float vD; varying vec2 vF; varying vec3 vWP; varying float vS; varying float vM; varying vec2 vG;
+    fragmentShader: `uniform float uTime, uWind; uniform vec2 uWDir; uniform vec3 uSun, uSunC, uSkyH, uSkyZ, uShal, uDeep, uBank, uSeaD, uSeaS, uSand; uniform float uCov; uniform sampler2D uRef; uniform vec3 uRefC; uniform vec4 uSpl;
+varying float vD; varying vec2 vF; varying vec3 vWP; varying float vS; varying float vM; varying vec2 vG; varying vec2 vK;
 #include <fog_pars_fragment>
 ${GRADE_GLSL}
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -365,10 +374,14 @@ ${WLOW ? '' : 'q = mat2(.6, .8, -.8, .6) * q * 2.11 + 9.1; h += vn(q + uTime * .
   return h; }
 void main(){ vec2 p = vec2(vWP.x, -vWP.z); float fw = length(fwidth(p)), e = .07;
   float g = smoothstep(.3, .8, vn(p * .045 - wd() * uTime * (.15 + .2 * uWind)) * .7 + vn(p * .13 + 3.3) * .3);   // gust patches
-  float h0 = wv(p, g), amp = (.35 + .65 * g) * (.6 + uWind * .7) * (1. - smoothstep(.5, 2.5, fw)) + .05;
+  float kP = ${WK2 ? 'vK.x' : '0.'}, kS = ${WK2 ? 'vK.y' : '0.'};   // swing-props: a pond (still, sheltered) and a stream (shallow, flowing); the rest is a lake
+  float h0 = wv(p, g), amp = ((.35 + .65 * g) * (.6 + uWind * .7) * (1. - .55 * kP) * (1. - .5 * kS) + kS * .08) * (1. - smoothstep(.5, 2.5, fw)) + .05;
   vec3 n = normalize(vec3(-(wv(p + vec2(e, 0.), g) - h0) / e * amp * .5, 1., (wv(p + vec2(0., e), g) - h0) / e * amp * .5));
+  ${WRG ? `{ float age = uTime - uSpl.z; if (age > 0. && age < 4.5) { vec2 sd = p - uSpl.xy; float d = length(sd), fr = .35 + age * 1.9, x = d - fr;   // rings that run out where the ball went in
+      float ring = sin(x * 7.5) * exp(-abs(x) * 1.6) * exp(-age * .85) * smoothstep(fr + .9, fr - .2, d) * uSpl.w;
+      n = normalize(n + vec3(sd.x, 0., -sd.y) / max(d, .05) * ring * .45); } }` : ''}
   vec3 v = normalize(cameraPosition - vWP); float ndv = max(dot(n, v), 0.);
-  float dep = smoothstep(.0, 1., vD) * (.8 + .2 * vn(p * .07));
+  float dep = smoothstep(.0, 1., vD) * (.8 + .2 * vn(p * .07)) * (1. - .5 * kS);   // a stream is shallow: its bed shows
   vec2 rp = p + n.xz * (.3 + dep * 1.2);                                        // refraction: the bed wobbles under the ripples
   float far = 1. - smoothstep(.3, 1.4, fw);
   // lakebed: warm silt with soft pebble mottling and weed patches, darker with depth (no regular cells)
@@ -379,14 +392,21 @@ void main(){ vec2 p = vec2(vWP.x, -vWP.z); float fw = length(fwidth(p)), e = .07
   bed += uSunC * caus * .14;
   float ab = (1. - exp(-dep * 1.8)) * .86;
   vec3 base = mix(bed * mix(vec3(1.), uShal, .45), uDeep, ab);
+  base = mix(base, base * vec3(.6, .58, .46), kP * ab * .7);   // a pond: peaty, dark in the middle
   // reflection: sky gradient with clouds, and a soft dark band of reflected banks and trees near the horizon
   vec3 r = reflect(-v, n); r.y = abs(r.y); vec3 sky = mix(uSkyH, uSkyZ, smoothstep(0., .45, r.y));
   vec2 cr = r.xz / (r.y + .1) * .9 + uTime * vec2(.006, .003); sky = mix(sky, vec3(.93), smoothstep(1. - uCov, 1.2 - uCov, vn(cr) * .6 + vn(cr * 2.1) * .4) * .45);
   float az = atan(r.z, r.x), tl = .1 + .09 * vn(vec2(az * 9., 1.)) + .05 * vn(vec2(az * 31., 7.)), refl = smoothstep(tl + .05, tl - .03, r.y);
-  sky = mix(sky, uBank * (.8 + .4 * vn(vec2(az * 40., r.y * 30.))), refl * .85);
+  ${WRF ? `{ float ra = atan(-r.z, r.x) / 6.2832 + .5; vec4 rf = texture2D(uRef, vec2(ra, .5)); float rt = r.y / max(length(r.xz), .05), top = rf.a * .5 * (.92 + .16 * vn(vec2(ra * 300., rt * 40.)));
+    float rr = smoothstep(top + .012, top - .018, rt) * step(.004, rf.a);   // the hole's trees and banks, upside down in the water
+    sky = mix(sky, uBank * (.8 + .4 * vn(vec2(az * 40., r.y * 30.))), refl * .45 * (1. - rr));
+    sky = mix(sky, rf.rgb * (.82 + .3 * vn(vec2(ra * 180., rt * 26.))), rr * .9); }` : `sky = mix(sky, uBank * (.8 + .4 * vn(vec2(az * 40., r.y * 30.))), refl * .85);`}
   float F = .02 + .98 * pow(1. - ndv, 5.);
   sky += uSunC * pow(max(dot(r, uSun), 0.), 8.) * .22;   // swing-atmosphere: the sky's glow round the sun, mirrored
-  vec3 col = mix(base, sky, clamp(F * .85 + .14 + .08 * g, 0., 1.));
+  vec3 col = mix(base, sky, clamp(F * .85 + .14 + .08 * g + kP * .1 - kS * .12, 0., 1.));
+  ${WK2 ? `if (kS > .01) { float fs = length(vF); if (fs > .01) { vec2 fd = vF / fs, q = vec2(dot(p, fd), dot(p, vec2(-fd.y, fd.x)));   // a stream: flecks of foam and light that run downstream
+      float st = vn(vec2(q.x * .45 - uTime * .95, q.y * 2.4 + vn(q * .3) * 2.)), rip = smoothstep(.7, .92, st) * (.4 + .6 * (1. - dep));
+      col = mix(col, vec3(.9, .94, .92), rip * .3 * kS * far); col *= 1. + (vn(vec2(q.x * 1.3 - uTime * 1.6, q.y * 5.)) - .5) * .1 * kS * far; } }` : ''}
   float seaA = 1.;
   ${SEA ? `if (vS > .5) {   // swing-atmosphere: the sea (Saltmarsh). Long swells roll in to the shore (crests closer as the water shoals), break in a white line
     // and run up as foam; whitecaps out on the swell tops in a wind; deep blue-green water with the sky in it, sand under the shallows
@@ -444,29 +464,37 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
         px[n] = x; py[n] = y; }
       // distance to the bank and the nearest bank's height, spread inward (chamfer passes over the grid)
       for (let pass = 0; pass < 2; pass++) for (let o = 0; o < 2; o++) { const J = o ? [ny - 1, -1, -1] : [0, ny, 1], I = o ? [nx - 1, -1, -1] : [0, nx, 1];
-        for (let j = J[0]; j !== J[1]; j += J[2]) for (let i = I[0]; i !== I[1]; i += I[2]) { const n = used[j * nx + i]; if (n < 0 || !IN[j * nx + i]) continue;
-          for (const [di, dj, w] of [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [-1, -1, 1.414], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const m = used[jj * nx + ii]; if (m < 0) continue; const d = D[m] + w * st; if (d < D[n]) { D[n] = d; Z[n] = Z[m]; } } } }
-      for (let it = 0; it < 4; it++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i, n = used[q]; if (n < 0 || !IN[q]) continue; let s2 = 0, c = 0; for (const qq of [q - 1, q + 1, q - nx, q + nx]) { const m = used[qq]; if (m >= 0) { s2 += Z[m]; c++; } } Z[n] = Z[n] * .4 + s2 / c * .6; }
-      const SK = WK.filter(k => isSea(H, H.spec.layers[k])), SA = new Float32Array(V.length), GA = new Float32Array(V.length * 2);   // swing-atmosphere: the sea's cells, and the way out to sea (up the distance)
-      yield; for (let n = 0; n < V.length; n++) { if ((n & 511) === 511) yield; let sea = false; for (const k of SK) if (H.wE(k, px[n], py[n]) < 1.15) { sea = true; SA[n] = 1; break; }
-        if (!sea) for (const k of WK) { const L = H.spec.layers[k]; if (L.pts && H.wE(k, px[n], py[n]) < 1.15) { const fl = H.wFlow(k, px[n], py[n]); F[n * 2] = fl[0]; F[n * 2 + 1] = fl[1]; break; } }
+        for (let j = J[0], rows = 0; j !== J[1]; j += J[2]) { if ((++rows & 15) === 0) yield; for (let i = I[0]; i !== I[1]; i += I[2]) { const n = used[j * nx + i]; if (n < 0 || !IN[j * nx + i]) continue;
+          for (const [di, dj, w] of [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [-1, -1, 1.414], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const m = used[jj * nx + ii]; if (m < 0) continue; const d = D[m] + w * st; if (d < D[n]) { D[n] = d; Z[n] = Z[m]; } } } } }   // swing-props: a yield every 16 rows
+      for (let it = 0; it < 4; it++) for (let j = 1; j < ny - 1; j++) { if ((j & 31) === 31) yield; for (let i = 1; i < nx - 1; i++) { const q = j * nx + i, n = used[q]; if (n < 0 || !IN[q]) continue; let s2 = 0, c = 0; for (const qq of [q - 1, q + 1, q - nx, q + nx]) { const m = used[qq]; if (m >= 0) { s2 += Z[m]; c++; } } Z[n] = Z[n] * .4 + s2 / c * .6; } }
+      const SK = WK.filter(k => isSea(H, H.spec.layers[k])), SA = new Float32Array(V.length), GA = new Float32Array(V.length * 2), KA = new Float32Array(V.length * 2);
+      // swing-props: the kind of each water (aK: x a pond, y a stream; neither: a lake). A stream is a line of water on the bed of its valley (or a
+      // narrow line with no set level); a pond is still water under 1500 square metres; the rest are lakes
+      const KIND = {}; for (const k of WK) { const L = H.spec.layers[k]; let len = 0; if (L.pts) for (let i = 1; i < L.pts.length; i++) len += Math.hypot(L.pts[i][0] - L.pts[i - 1][0], L.pts[i][1] - L.pts[i - 1][1]);
+        const stream = !!L.pts && (L.level === 'bed' || (L.level == null && L.w <= 12)), area = L.pts ? L.w * len : Math.PI * L.rx * L.ry; KIND[k] = stream ? [0, 1] : area < 1500 ? [1, 0] : [0, 0]; }   // swing-atmosphere: the sea's cells, and the way out to sea (up the distance)
+      yield; for (let n = 0; n < V.length; n++) { if ((n & 127) === 127) yield; let sea = false; for (const k of SK) if (H.wE(k, px[n], py[n]) < 1.15) { sea = true; SA[n] = 1; break; }
+        let kk = -1; if (!sea) for (const k of WK) { const L = H.spec.layers[k]; if (L.pts && H.wE(k, px[n], py[n]) < 1.15) { const fl = H.wFlow(k, px[n], py[n]); F[n * 2] = fl[0]; F[n * 2 + 1] = fl[1]; kk = k; break; } }
+        if (!sea && WK2) { if (kk < 0) { if (WK.length === 1) kk = WK[0]; else { let be = 1e9; for (const k of WK) { const e = H.wE(k, px[n], py[n]); if (e < be) { be = e; kk = k; } if (e < 1) break; } } }   // the water this vertex is in (the first that holds it)
+          if (kk >= 0) { KA[n * 2] = KIND[kk][0]; KA[n * 2 + 1] = KIND[kk][1]; } }
         if (sea) { const q = V[n], i = q % nx, j = (q / nx) | 0, d = (ii, jj) => { if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) return D[n]; const m = used[jj * nx + ii]; return m < 0 ? 0 : D[m]; };
           GA[n * 2] = d(i + 1, j) - d(i - 1, j); GA[n * 2 + 1] = d(i, j + 1) - d(i, j - 1); }
         if (D[n] > 3.5 && (n % 3 === 0)) H.wMesh.deep.push([px[n], py[n], Z[n], D[n]]); }
       const v = [], dA = [], fA = [], idx = [], mA = []; for (let n = 0; n < V.length; n++) { v.push(px[n], Z[n], -py[n]); dA.push(Math.min(1, Math.pow(Math.min(D[n], 7) / 7, .7) * 1.1)); fA.push(F[n * 2], F[n * 2 + 1]); mA.push(Math.min(D[n], 80)); }
       for (const c of cells) { const a = used[c[0]], b = used[c[1]], cc = used[c[2]], d = used[c[3]]; idx.push(a, cc, b, a, d, cc); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dA, 1)); g.setAttribute('aF', new THREE.Float32BufferAttribute(fA, 2)); g.setIndex(idx);
-      g.setAttribute('aS', new THREE.BufferAttribute(SA, 1)); g.setAttribute('aM', new THREE.Float32BufferAttribute(mA, 1)); g.setAttribute('aG', new THREE.BufferAttribute(GA, 2));
+      g.setAttribute('aS', new THREE.BufferAttribute(SA, 1)); g.setAttribute('aM', new THREE.Float32BufferAttribute(mA, 1)); g.setAttribute('aG', new THREE.BufferAttribute(GA, 2)); g.setAttribute('aK', new THREE.BufferAttribute(KA, 2));
+      { let sx = 0, sy = 0, sz = 0, c = 0; for (let n = 0; n < V.length; n++) if (!SA[n] && D[n] > 1) { sx += px[n]; sy += py[n]; sz += Z[n]; c++; } if (c) refC.set(sx / c, sy / c, sz / c); else refC.set(0, 0, -1e4); }   // the reflection's middle
       const m = new THREE.Mesh(g, waterMat); m.position.y = 0; m.renderOrder = 1; G.add(m); } }
   yield;
-  // trees (v3j): three species by the hole's theme (pine, broadleaf, birch), three variants each, built in decor.js treeKit
-  // inside the sim's collider envelope. Near: full trees with limbs and clustered crowns; far: low versions. One instanced
-  // mesh per species and variant (12 draw calls), plus one for the soft contact shadows. Positions and sizes are the sim's.
+  // trees (v3j): the sim's three kinds (conifer, broadleaf, birch), drawn as the course's species (decor.js treeKit, treeStyle: Scots pine, oak,
+  // beech, birch, spruce, larch, links scrub), three variants each, inside the sim's collider envelope. Near: full trees with limbs, roots and
+  // clustered crowns; far: the same plan in low detail; cards past that. One instanced mesh per kind and variant, plus one for the soft
+  // contact shadows. Positions and sizes are the sim's.
   const TH = THEMES[TK], trees = H.trees, mixT = TH.mix, hsh = i => { let x = Math.sin(i * 12.9898 + (H.spec.seed || 1) * 78.233) * 43758.5453; return x - Math.floor(x); };
   const kind = trees.map(t => t[4] || 0);   // species come from holes.js with the collider shape
-  const KIT = world.treeKit || (world.treeKit = treeKit(3)), SUN = world.sunDir || new THREE.Vector3(.4, .8, .3);
-  const treeMat = amt => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UF, { uSun: { value: SUN } });
-    s.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWDir; uniform float uGust; uniform vec3 uCamP, uFoc; attribute float aLeaf; varying float vLeaf; varying float vFade;\n' + GUST_GLSL + s.vertexShader
+  const STY = treeStyle(H), KIT = yield* treeKitSteps(3, STY), SUN = world.sunDir || new THREE.Vector3(.4, .8, .3), LD = QT.leafDetail | 0;   // swing-props: the kit per course style (cached in decor.js)
+  const treeMat = amt => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UF, { uSun: { value: SUN }, uAmt: { value: amt } });
+    s.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec2 uWDir; uniform float uGust; uniform float uAmt; uniform vec3 uCamP, uFoc; attribute float aLeaf; varying float vLeaf; varying float vFade; varying vec3 vTW;\n' + GUST_GLSL + s.vertexShader
       .replace('#include <color_vertex>', `#include <color_vertex>
   vLeaf = aLeaf;
   #ifdef USE_INSTANCING_COLOR
@@ -474,7 +502,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
   float ph = instanceMatrix[3].x * .21 + instanceMatrix[3].z * .17, hy = max(0., position.y - .2);
   float gs = mmGust(vec2(instanceMatrix[3].x, -instanceMatrix[3].z), uTime, vec2(uWDir.x, -uWDir.y), uWind) * uGust;   // swing-atmosphere: a gust crossing the hole
-  float k = hy * hy * ${amt.toFixed(3)} * (.35 + uWind + gs * 1.5) * (sin(uTime * (1.1 + uWind) + ph) * .6 + .5 + gs * .5);
+  float k = hy * hy * uAmt * (.35 + uWind + gs * 1.5) * (sin(uTime * (1.1 + uWind) + ph) * .6 + .5 + gs * .5);
   float fl = aLeaf * .012 * (.4 + uWind + gs * 2.) * sin(uTime * (3.1 + gs * 3.) + position.x * 9. + position.z * 7. + ph);   // leaf flutter
   transformed.x += uWDir.x * k / max(.5, length(instanceMatrix[0].xyz)) + fl; transformed.z += uWDir.y * k / max(.5, length(instanceMatrix[2].xyz)) + fl;
   { // v3o: canopies between the camera and Scout (or right at the lens) dither away so the view never sits inside a tree
@@ -482,12 +510,24 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
     vec3 ab = uFoc - uCamP; float tt = dot(cc - uCamP, ab) / max(dot(ab, ab), 1e-3), dd = length(uCamP + ab * clamp(tt, 0., 1.) - cc);
     float f = (1. - smoothstep(rr, rr * 1.6 + 1., dd)) * smoothstep(.0, .06, tt) * (1. - smoothstep(.9, 1., tt));
     f = max(f, 1. - smoothstep(rr + .5, rr + 3., length(cc - uCamP)));
-    vFade = f * (aLeaf > .5 ? .94 : (length(cc - uCamP) < rr * .6 ? .94 : 0.)); }`);
-    s.fragmentShader = 'uniform vec3 uSun; varying float vLeaf; varying float vFade;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  if (vFade > .01 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < vFade) discard;`).replace('#include <opaque_fragment>', `
+    vFade = f * (aLeaf > .5 ? .94 : (length(cc - uCamP) < rr * .6 ? .94 : 0.)); }
+  vTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;   // swing-props: the leaf clumps follow the swaying crown`);
+    // swing-props (Q.leafDetail): leaf clumps from a 3D noise in world space (1 or 2 octaves) that darken the gaps and lift the clumps, a ragged
+    // crown edge (where a leaf mass turns away from the eye, the gaps open and show the sky), darker inner leaves on the back faces and a soft
+    // rim on the sun side. All of it fades out from 60 to 170 m, so the far trees and the cards match the near trees as they change over
+    s.fragmentShader = 'uniform vec3 uSun; varying float vLeaf; varying float vFade; varying vec3 vTW;\n' + (LD ? `float h21l(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnl(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21l(i), h21l(i + vec2(1., 0.)), f.x), mix(h21l(i + vec2(0., 1.)), h21l(i + 1.), f.x), f.y); }
+float vn3(vec3 p){ return vnl(vec2(p.x + p.y * .71, p.z - p.y * .63)); }   // a cheap 3D look: 2D noise on a skewed plane through the crown
+` : '') + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (vFade > .01 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < vFade) discard;`).replace('#include <color_fragment>', `#include <color_fragment>
+  float lcl = .5, lnr = 0.;
+  ${LD ? `lnr = vLeaf * (1. - smoothstep(60., 170., length(vTW - cameraPosition)));
+  if (lnr > .01) { lcl = vn3(vTW * 1.7)${LD > 1 ? ' * .6 + vn3(vTW * 4.3 + 7.) * .4' : ''}; diffuseColor.rgb *= mix(1., .76 + .4 * smoothstep(.2, .8, lcl), lnr); }` : ''}
+  if (!gl_FrontFacing) diffuseColor.rgb *= mix(1., .62, vLeaf);   // the inside of the crown`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  ${LD ? `if (lnr > .01 && lcl < (pow(1. - abs(dot(normal, normalize(vViewPosition))), 1.8) * .85 - .16) * lnr) discard;   // the ragged edge: gaps open where a leaf mass turns away` : ''}`).replace('#include <opaque_fragment>', `
   { vec3 vd = normalize(vViewPosition); float fr = pow(1. - abs(dot(normal, vd)), 2.5);
-    vec3 sv = normalize((viewMatrix * vec4(uSun, 0.)).xyz); float back = max(0., dot(-vd, sv) * .5 + .5);
-    outgoingLight += vLeaf * fr * (.18 + .3 * back) * diffuseColor.rgb * vec3(1.15, 1.2, .8); }   // rim / back-lit edges
+    vec3 sv = normalize((viewMatrix * vec4(uSun, 0.)).xyz); float back = max(0., dot(-vd, sv) * .5 + .5), sunS = max(0., dot(normal, sv));
+    outgoingLight += vLeaf * fr * (.18 + .3 * back + .32 * sunS) * diffuseColor.rgb * vec3(1.15, 1.2, .8); }   // rim / back-lit edges, a soft rim on the sun side
   #include <opaque_fragment>`); }; return m; };
   yield; const nearM = treeMat(.035), farM = treeMat(.02), N = trees.length, nearI = [], farI = [];
   for (let k = 0; k < 3; k++) { farI.push(new THREE.InstancedMesh(KIT.far[k], farM, N)); for (let v = 0; v < 3; v++) nearI.push(new THREE.InstancedMesh(KIT.near[k][v], nearM, N)); }
@@ -498,18 +538,41 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   const NEAR = world.Q.treeNear, FARC = world.Q.treeCard, VAR = Math.max(1, Math.min(3, world.Q.treeVariants || 3));
   for (const m of [...nearI, ...farI]) { m.frustumCulled = false; m.name = 'trees'; m.setColorAt(0, new THREE.Color()); G.add(m); }
   // contact shadows: a soft dark disc under each near tree, nudged away from the sun
-  const scv = document.createElement('canvas'); scv.width = scv.height = 64; { const x = scv.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, `rgba(0,0,0,${world.shadows ? .4 : .55})`); g.addColorStop(.55, `rgba(0,0,0,${world.shadows ? .12 : .3})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
+  // swing-props: a darker core where the trunk and roots meet the ground, then the crown's soft shade
+  const scv = document.createElement('canvas'); scv.width = scv.height = 64; { const x = scv.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 31), A = world.shadows ? 1 : 1.35;
+    g.addColorStop(0, `rgba(0,0,0,${.62 * A})`); g.addColorStop(.12, `rgba(0,0,0,${.42 * A})`); g.addColorStop(.32, `rgba(0,0,0,${.22 * A})`); g.addColorStop(.62, `rgba(0,0,0,${.1 * A})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
   const shG = new THREE.PlaneGeometry(1, 1); shG.rotateX(-Math.PI / 2); const shadows = new THREE.InstancedMesh(shG, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(scv), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), N);
   shadows.frustumCulled = false; shadows.renderOrder = .5; shadows.name = 'tree-shadows'; G.add(shadows);
-  const tCol = trees.map((t, i0) => { const i = t[6] != null ? t[6] * 7 + 1000 : i0, base = kind[i] === 0 && TH.larch && hsh(i + 17) < TH.larch ? new THREE.Color(TH.leaf[Math.floor(hsh(i + 11) * 2)]).multiplyScalar(.85 + hsh(i + 5) * .25) : kind[i] === 0 ? new THREE.Color().setHSL((TH.pine ? TH.pine[0] : .31) + hsh(i + 7) * .05, TH.pine ? TH.pine[1] : .38, (TH.pine ? TH.pine[2] : .2) + hsh(i + 3) * .07) : new THREE.Color(TH.leaf[Math.floor(hsh(i + 11) * TH.leaf.length)]).multiplyScalar(.9 + hsh(i + 5) * .3); return desat(base.getStyle()).multiplyScalar(.94 + hsh(i0 + 13) * .12); });
+  const larchF = [], tCol = trees.map((t, i0) => { const i = t[6] != null ? t[6] * 7 + 1000 : i0, base = kind[i] === 0 && TH.larch && hsh(i + 17) < TH.larch && (larchF[i0] = 1) ? new THREE.Color(TH.leaf[Math.floor(hsh(i + 11) * 2)]).multiplyScalar(.85 + hsh(i + 5) * .25) : kind[i] === 0 ? new THREE.Color().setHSL((TH.pine ? TH.pine[0] : .31) + hsh(i + 7) * .05, TH.pine ? TH.pine[1] : .38, (TH.pine ? TH.pine[2] : .2) + hsh(i + 3) * .07) : new THREE.Color(TH.leaf[Math.floor(hsh(i + 11) * TH.leaf.length)]).multiplyScalar(.9 + hsh(i + 5) * .3); return desat(base.getStyle()).multiplyScalar(.94 + hsh(i0 + 13) * .12); });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), lighter = new THREE.Color(), FOGC = desat(T.fog), sx = -SUN.x / Math.max(.3, SUN.y), sz = -SUN.z / Math.max(.3, SUN.y);
+  // swing-props: each tree's near shape (kind x 3 + variant). Arvenwald's larch (the gold share of the conifers) is variant 2, the spruce
+  // the others; links trees turn so their lean points away from the sea (or one way on a course with no sea)
+  const LARCH = STY === 'alpine' && TH.larch ? TH.larch : 0, LEE = STY === 'links' ? (world.cliff ? Math.atan2(-Math.cos(world.cliff.ang), -Math.sin(world.cliff.ang)) : .7) : null;
+  const isLarch = i => !!larchF[i];   // the trees tCol painted gold
+  const nearJ = trees.map((t, i) => { const k = kind[i]; if (k === 0 && LARCH) return isLarch(i) ? 2 : Math.floor(hsh(i + 2) * Math.max(1, VAR - 1)); return k * 3 + Math.floor(hsh(i + 2) * VAR); });
+  const rotA = trees.map((t, i) => LEE != null ? LEE + (hsh(i + 1) - .5) * .7 : hsh(i + 1) * 6.28);
+  // the contact shade by distance, with no step: under the tree where the shadow map draws the tree's own shadow (to 45 m), then moved
+  // toward the sun's shadow and widened, to the far trees' blob by 115 m
+  const shadeAt = (d, r, h) => { const a = world.shadows ? Math.min(1, Math.max(0, (d - 45) / 25)) : 1, b = Math.min(1, Math.max(0, (d - 70) / 45));
+    return [r * 1.5 + (r * .8 + h * .08) * a + (r * .1 + h * .02) * b, .12 * a + .06 * b, 1 + .15 * b]; };
+  // swing-props: fill the water's reflection row (refT): the banks and hills along each bearing from the water's middle, then the trees (a
+  // round crown for a broadleaf, a point for a conifer), in their own colour, darker as a reflection is
+  if (WRF && refC.z > -1e3) { const top = new Float32Array(RN), col = new Float32Array(RN * 3), bank = COL.rough[0].clone().lerp(COL.rough[1], .5).multiplyScalar(.5), wz = refC.z, tc = new THREE.Color();
+    for (let b = 0; b < RN; b++) { const a = (b + .5) / RN * 6.2832 - Math.PI, dx = Math.cos(a), dy = Math.sin(a); col[b * 3] = bank.r; col[b * 3 + 1] = bank.g; col[b * 3 + 2] = bank.b;
+      for (const d of [10, 16, 24, 34, 48, 66, 90, 125, 170, 240]) { const x = refC.x + dx * d, y = refC.y + dy * d; if (world.wetAt(x, y)) continue; const t = (H.hExact(x, y) - wz) / d; if (t > top[b]) top[b] = t; } }
+    for (let i = 0; i < N; i++) { const t = trees[i], dx = t[0] - refC.x, dy = t[1] - refC.y, d = Math.hypot(dx, dy); if (d < 4 || d > 320) continue; const tt = (H.h(t[0], t[1]) + t[3] * .97 - wz) / d; if (tt <= 0) continue;
+      const a = Math.atan2(dy, dx), sp = Math.atan(t[2] * .95 / d), b0 = Math.floor(((a - sp + Math.PI) / 6.2832) * RN), b1 = Math.ceil(((a + sp + Math.PI) / 6.2832) * RN); tc.copy(tCol[i]).multiplyScalar(.6);
+      for (let bb = b0; bb <= b1; bb++) { const b = ((bb % RN) + RN) % RN, off = Math.abs(((bb + .5) / RN * 6.2832 - Math.PI) - a) / Math.max(sp, 1e-3); if (off > 1) continue;
+        const v = tt * (kind[i] === 0 ? .55 + .45 * (1 - off) : .75 + .25 * Math.sqrt(1 - off * off)); if (v > top[b]) { top[b] = v; col[b * 3] = tc.r; col[b * 3 + 1] = tc.g; col[b * 3 + 2] = tc.b; } } }
+    for (let b = 0; b < RN; b++) { refD[b * 4] = Math.min(255, col[b * 3] * 255); refD[b * 4 + 1] = Math.min(255, col[b * 3 + 1] * 255); refD[b * 4 + 2] = Math.min(255, col[b * 3 + 2] * 255); refD[b * 4 + 3] = Math.min(255, Math.max(0, top[b]) / .5 * 255); }
+    refT.needsUpdate = true; }
   world.lodTrees = cam => { const cnt = new Array(9).fill(0), fc = [0, 0, 0]; let ns = 0, nc = 0; const cx = cam.position.x, cy = -cam.position.z, cz = cam.position.y;
-    for (let i = 0; i < N; i++) { const t = trees[i], z = H.h(t[0], t[1]) - .08, d = Math.hypot(t[0] - cx, t[1] - cy), k = kind[i], r = t[2], h = t[3]; Q.setFromAxisAngle(V.set(0, 1, 0), hsh(i + 1) * 6.28);
+    for (let i = 0; i < N; i++) { const t = trees[i], z = H.h(t[0], t[1]) - .08, d = Math.hypot(t[0] - cx, t[1] - cy), k = kind[i], r = t[2], h = t[3]; Q.setFromAxisAngle(V.set(0, 1, 0), rotA[i]);
+      const [sr, o, sk] = shadeAt(d, r, h); M.compose(V.set(t[0] + sx * h * o, z + .12 + .13 * Math.min(1, Math.max(0, (d - 70) / 45)), -t[1] + sz * h * o), Q.identity(), SC.set(sr * sk, 1, sr)); shadows.setMatrixAt(ns++, M);
       M.compose(V.set(t[0], z, -t[1]), Q, SC.set(r, h, r)); lighter.copy(tCol[i]);
-      if (d < NEAR) { const j = k * 3 + Math.floor(hsh(i + 2) * VAR), m = nearI[j], ix = cnt[j]++; m.setMatrixAt(ix, M); m.setColorAt(ix, lighter);
-        const ao = world.shadows && d < 55, sr = ao ? r * 1.5 : r * 2.3 + h * .08, o = ao ? 0 : .12; M.compose(V.set(t[0] + sx * h * o, z + .12, -t[1] + sz * h * o), Q.identity(), SC.set(sr, 1, sr)); shadows.setMatrixAt(ns++, M); }
+      if (d < NEAR) { const j = nearJ[i], m = nearI[j], ix = cnt[j]++; m.setMatrixAt(ix, M); m.setColorAt(ix, lighter); }
       else { const m = farI[k];   // v3n: distant trees get a cheap sun-offset blob (the shadow map only covers the near field)
-        { const sr = r * 2.4 + h * .1; M.compose(V.set(t[0] + sx * h * .18, z + .25, -t[1] + sz * h * .18), Q.identity(), SC.set(sr * 1.15, 1, sr)); shadows.setMatrixAt(ns++, M); M.compose(V.set(t[0], z, -t[1]), Q, SC.set(r, h, r)); } lighter.lerp(FOGC, Math.min(.5, (d - NEAR) / 900));
+        lighter.lerp(FOGC, Math.min(.5, (d - NEAR) / 900));
         // a card when far, and only for a low view (under about 27 degrees): from above, as in the flyby or the map, a card is edge-on
         if (d >= FARC && cz - z < d * .5) { cards.setMatrixAt(nc, M); cards.setColorAt(nc, lighter); cardSp.array[nc++] = k; } else { m.setMatrixAt(fc[k], M); m.setColorAt(fc[k]++, lighter); } } }
     nearI.forEach((m, j) => { m.count = cnt[j]; }); farI.forEach((m, j) => { m.count = fc[j]; }); shadows.count = ns; cards.count = nc; cardSp.needsUpdate = true;
@@ -752,7 +815,7 @@ function makeFlock(world, H, G) { return makeWildlife(world, H, G); }
 // into an atlas (three cells, side on, their baked vertex colour, transparent round them); each far tree is a card in the atlas that turns
 // about its upright axis to face the camera (in the vertex shader), sized by the tree's radius and height, tinted by its colour and fogged.
 // The card's normal points up, so the sun and the sky light it as one mass. One draw call for every far tree of the hole
-function treeCards(world, KIT) { if (world.treeCardKit) return world.treeCardKit;
+function treeCards(world, KIT) { if (KIT.cardKit) return KIT.cardKit;   // swing-props: one atlas per tree kit (per course style)
   const R = world.renderer || (typeof window !== 'undefined' && window.__g3R), CW = 256, CH = 128, X = 1.2, Y0 = -.05, Y1 = 1.15;
   const rt = new THREE.WebGLRenderTarget(CW * 3, CH, { depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   if (R) { const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-X, X, Y1, Y0, .1, 10), mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); cam.position.set(0, 0, 5);
@@ -766,7 +829,7 @@ function treeCards(world, KIT) { if (world.treeCardKit) return world.treeCardKit
     .replace('#include <project_vertex>', `vec3 ip = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, tcam = cameraPosition - ip; tcam.y = 0.; tcam = normalize(tcam + vec3(1e-5, 0., 0.));
   vec4 mvPosition = viewMatrix * vec4(ip + vec3(tcam.z, 0., -tcam.x) * position.x * length(instanceMatrix[0].xyz) + vec3(0., position.y * length(instanceMatrix[1].xyz), 0.), 1.);
   gl_Position = projectionMatrix * mvPosition;`); };
-  return world.treeCardKit = { geo, mat, rt };
+  return KIT.cardKit = { geo, mat, rt };
 }
 // v3k: a tileable, stylized grass texture (soft tufts and short strokes, drawn wrapped so it tiles) in place of blade geometry. Made once
 // (it was drawn again for every hole: about 24 000 canvas strokes)
@@ -790,9 +853,9 @@ const WKS = 'vec4(1,0,0,0), vec4(1,0,0,0), vec4(.45,0,0,.55), vec4(.8,.35,0,0), 
 function terrainMat(world, GR) { const m = new THREE.MeshLambertMaterial({ vertexColors: true }), GT = grassTex(), SP = GR.splat, COL = GR.COL;
   const tex = SP.data.map(d => { const t = new THREE.DataTexture(d, SP.nx, SP.ny, THREE.RGBAFormat, THREE.UnsignedByteType); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; });
   m.userData.splat = tex;
-  const PA = SPLAT.map(k => COL[k][0].clone()), PB = SPLAT.map(k => COL[k][1].clone()), LOWQ = !!(world.Q && world.Q.ground === 'low');
+  const PA = SPLAT.map(k => COL[k][0].clone()), PB = SPLAT.map(k => COL[k][1].clone()), LOWQ = !!(world.Q && world.Q.ground === 'low'), WB = !!QT.wetBank;
   const SU = { uGT: { value: GT }, uS0: { value: tex[0] }, uS1: { value: tex[1] }, uS2: { value: tex[2] }, uSG: { value: new THREE.Vector4(SP.x0, SP.y0, SP.nx, SP.ny) }, uPA: { value: PA }, uPB: { value: PB } };
-  const LIED = !!QT.lieDetail; m.customProgramCacheKey = () => 'swing-terrain-v3' + (LOWQ ? '-low' : '') + (LIED ? '-lie' : '');
+  const LIED = !!QT.lieDetail; m.customProgramCacheKey = () => 'swing-terrain-v3' + (LOWQ ? '-low' : '') + (LIED ? '-lie' : '') + (WB ? '-wb' : '');
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, SU, LIED ? LIE_U : {}); s.vertexShader = 'attribute vec4 aR; attribute float aW; varying vec4 vR; varying float vW; varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vW = aW; vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
     s.fragmentShader = `uniform sampler2D uGT, uS0, uS1, uS2; uniform vec4 uSG; uniform vec3 uPA[11], uPB[11]; uniform float uRK; uniform float uCloud; uniform float uTime; uniform float uWind; uniform float uGust; uniform vec2 uWDir; varying vec4 vR; varying float vW; varying vec3 vWP;${LIED ? ' uniform vec4 uLie, uLieK;' : ''}
@@ -848,6 +911,8 @@ ${LOWQ ? '' : `  c *= 1. + mo * (nr * (vn(p * 7.) - .5) * .12 + md * (vn(p * 1.4
   c = mix(c, c * vec3(1.08, 1.02, .9), sa * .6);                                 // warmer toy sand
   c *= 1. - .25 * smoothstep(.38, .48, saS) * (1. - smoothstep(.5, .6, saS)) * md;                      // ink line at the bunker edge
   c = mix(c, c * vec3(.68, .7, .58), vW * .8 * (1. - waterW));                                          // damp bank band
+${WB ? `  { float wm = m2.z * inR, wb = smoothstep(.1, .42, wm) * (1. - waterW);   // swing-props: the wet margin (darker, a little sheen) and a silt line where the ground meets the water
+    c = mix(c, c * vec3(.6, .6, .54) * (.92 + .16 * vn(p * 2.2)), wb * .6); c = mix(c, vec3(.3, .27, .2) * (.82 + .3 * vn(p * 5.)), smoothstep(.36, .48, wm) * (1. - waterW) * .35); }` : ''}
   c = mix(c, c * (.94 + .1 * vn(p * 3.)) , pathW);                                          // path wear
 ${LIED ? LIE_GLSL : ''}  diffuseColor.rgb = c; }`); };
   return m; }
@@ -919,7 +984,8 @@ export function flightFx(world) { if (world.fx) return world.fx; const S = world
       else if (surf === 'path') emit(w, 8, { c: ['#CFC8B8'], sp: .6, up: .6, life: 1, sz: .18, a: .3, drag: 2, g: .3, grow: .7 });
       else emit(w, Math.round(5 * k), { c: ['#E9F0DA', '#D6E3BE'], sp: .5, up: .5, life: .8, sz: .12, a: .25, drag: 2, g: .3, grow: .7 }); },
     // v4-splash: a real splash scaled by impact speed and angle: crown of droplets, a white plume, mist, expanding ripples, droplets falling back with little rings
-    splash(x, y, z0, vel) { const H = world.H; if (!H) return; const z = Math.max(z0, H.h(x, y)), w = W(x, y, z), v = vel || [0, -12, -12], sp = Math.hypot(v[0], v[1], v[2]) || 10, k = Math.max(.6, Math.min(1.8, sp / 18)), hz = Math.hypot(v[0], v[1]), steep = Math.min(1, Math.abs(v[2]) / (hz + .01) / 1.4);
+    splash(x, y, z0, vel) { const H = world.H; if (!H) return; if (QT.waterRings) U.uSpl.value.set(x, y, U.uTime.value, Math.max(.6, Math.min(1.5, Math.hypot(...(vel || [0, 0, 12])) / 18)));   // swing-props: rings in the water shader
+      const z = Math.max(z0, H.h(x, y)), w = W(x, y, z), v = vel || [0, -12, -12], sp = Math.hypot(v[0], v[1], v[2]) || 10, k = Math.max(.6, Math.min(1.8, sp / 18)), hz = Math.hypot(v[0], v[1]), steep = Math.min(1, Math.abs(v[2]) / (hz + .01) / 1.4);
       const fx = hz > .1 ? v[0] / hz : 0, fy = hz > .1 ? v[1] / hz : 0, carry = (1 - steep) * 1.6 * k, nC = Math.round(44 * SK * k);
       splY = w.y; splash2 = Math.round(6 * SK);
       for (let j = 0; j < nC; j++) { const an = j / nC * 6.283 + Math.random() * .2, r = (1.4 + Math.random() * 1.6) * k;   // crown: a ring of droplets thrown up and out

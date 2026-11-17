@@ -1,6 +1,8 @@
 // Scout Swing surface checks, every hole in a headless browser: node --experimental-websocket golf-v3/surface.test.mjs [--holes id,id]
 //   1. water: no tree, bush or decor stands in water (a lake, pond or creek cell, or the sea past the far bounds: world.wetAt). Only
 //      the water decor (reeds, shore stones, lily pads, ducks: userData.wetOk) may. Every instanced mesh has a name, so a new one is checked
+//   1b. swing-props: the course furniture (tee sign, bench, ball washer, bin, yardage posts, the bench by the green: world.decor.props) stands
+//      off the fairways, greens and fringes and out of the water (a bridge stands over it), so none sits in a landing area or on a putt's line
 //   2. greens: the drawn ground (the 0.25 m green patch, world.greenGround) follows the true surface H.h on the green and fringe, away
 //      from bunker, pot and water edges, within 1.5 cm; a ball, Scout and the putting camera placed on the green sit on that ground
 //   2b. v7: the drawn bunkers (fine patches) follow the true surface in and round every bunker and pot, within 5 cm
@@ -33,6 +35,9 @@ try {
       for (let x = g.x - g.rx * 1.2; x <= g.x + g.rx * 1.2; x += .37) for (let y = g.y - g.ry * 1.2; y <= g.y + g.ry * 1.2; y += .37) { const s = H.surf(x, y); if ((s !== 'green' && s !== 'fringe') || x <= G2.x0 || x >= G2.x1 || y <= G2.y0 || y >= G2.y1 || hazard(x, y)) continue;
         const d = Math.abs(meshZ(x, y) - H.h(x, y)); out.ground.n++; if (d > out.ground.worst) { out.ground.worst = d; out.ground.at = [x, y]; } }
       out.meshZ = meshZ; window.__mz = meshZ; delete out.meshZ; return out; })()`, 120000);
+    const pr = await page.eval(`(() => { const w = V3.api.world(), H = V3.api.H(), P = (w.decor && w.decor.props) || [], bad = [];
+      for (const [x, y, k] of P) { if (k === 'bridge') continue; const s = H.surf(x, y); if (/fairway|green|fringe/.test(s) || w.wetAt(x, y)) bad.push(k + '@' + Math.round(x) + ',' + Math.round(y) + ':' + s); } return { n: P.length, bad }; })()`);
+    ok(pr.n > 0 && !pr.bad.length, `${id}: the course furniture stands off the fairways, greens and water (${pr.n} pieces${pr.bad.length ? ': ' + pr.bad.join(' ') : ''})`);
     const wetN = Object.values(r.wet).reduce((a, v) => a + v[0], 0);
     ok(!wetN, `${id}: no tree, bush or decor in water${wetN ? ': ' + JSON.stringify(r.wet) : ''}`);
     ok(!r.unnamed.length, `${id}: every instanced mesh has a name${r.unnamed.length ? ': ' + r.unnamed.join(', ') : ''}`);
