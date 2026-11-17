@@ -69,8 +69,8 @@ const LIE = makeLie(); G.ring = ring; G.lie = LIE; // G.ring, G.lie: for the fra
 const addAll = () => world.scene.add(ball, shadow, trail, aimLine, ring, ghostG, ghostBall, LIE.group);
 // the lie at the ball (LIES.md): the blades and the shader detail round the ball, and the ball up, down, in the divot or in its crater. The
 // lie kind is the round's own (rules.js liesV), so the look always matches what the sim will do. The marks run toward the hole
-function lieShow() { const h = H(), b = G.st && G.st.ball; if (!b || G.st.done || G.inCup) { LIE.clear(); return; } const s = h.surf(b[0], b[1]), k = SIM.lieKind(s, b, RU.liesV(G.R));
-  LIE.set(h, b, s, k, Math.atan2(h.cup[0] - b[0], h.cup[1] - b[1]) * 180 / Math.PI, { sAt: world.sAt, COL: world.COL }); ball.position.y = h.h(b[0], b[1]) + BR + ballDrop(s, k); }
+function lieShow() { const h = H(), b = G.st && G.st.ball; if (!b || G.st.done || G.inCup || G.taking || world.H !== h || !h.inBounds(b[0], b[1])) { LIE.clear(); return; } // not while a hole is made, nor for a ball of the last hole const s = h.surf(b[0], b[1]), k = SIM.lieKind(s, b, RU.liesV(G.R));
+  LIE.set(h, b, s, k, Math.atan2(h.cup[0] - b[0], h.cup[1] - b[1]) * 180 / Math.PI, { sAt: world.sAt, COL: world.COL, wetAt: world.wetAt }); ball.position.y = h.h(b[0], b[1]) + BR + ballDrop(s, k); }
 const setLine = (l, P, lift = .05) => { l.geometry.dispose(); l.geometry = new THREE.BufferGeometry().setFromPoints((P || []).map(p => W(p[0], p[1], p[2] + lift))); l.visible = !!(P && P.length > 1); };
 const H = () => HO.hole(G.R.holes[G.hi]);
 // a holed ball rests in the cup at true size, its top 1 cm over the rim, drawn after the dark cup disc. The depth test stays on: no x-ray, so

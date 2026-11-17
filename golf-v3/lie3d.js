@@ -72,12 +72,12 @@ export function makeLie() {
       const sk = shown(surf, kind), key = [H.id, b[0].toFixed(3), b[1].toFixed(3), sk].join();
       const a = aim * Math.PI / 180; LU.uLie.value.set(b[0], b[1], Q.tier === 'phone' ? 1.4 : 1.8, Q.lieDetail ? 1 : 0); LU.uLieK.value.set(KIND[sk] || 0, Math.sin(a), Math.cos(a), 0);
       if (!IM || key === last) return; last = key;
-      const sAt = (look && look.sAt) || ((x, y) => H.surf(x, y)), COL = (look && look.COL) || {}, R = Q.tier === 'phone' ? .85 : 1.1;
+      const sAt = (look && look.sAt) || ((x, y) => H.surf(x, y)), COL = (look && look.COL) || {}, wetAt = look && look.wetAt, R = Q.tier === 'phone' ? .85 : 1.1;
       let s = ((Math.round(b[0] * 100) * 73856093) ^ (Math.round(b[1] * 100) * 19349663)) >>> 0 || 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
       let n = 0;
       const NB = Math.min(48, N >> 3);   // the first blades ring the ball itself, so its lie reads at the address view
       for (let i = 0; i < N * 3 && n < N; i++) { const u = r(), t = r() * 6.2832, rr = i < NB ? .024 + .055 * u : R * Math.pow(u, .7), x = b[0] + Math.cos(t) * rr, y = b[1] + Math.sin(t) * rr;
-        const sf = sAt(x, y), G = GROW[sf]; if (!G || r() > G[4]) continue;
+        const sf = sAt(x, y), G = GROW[sf]; if (!G || r() > G[4] || (wetAt && wetAt(x, y))) continue;   // never in water (the sea past the bounds too)
         const rim = 1 - Math.pow(rr / R, 3);   // shorter toward the rim, so the patch has no edge
         let h = (G[0] + (G[1] - G[0]) * r()) * (.25 + .75 * rim), w = G[2] * (.8 + .4 * r()), lean = G[3] * (.4 + .8 * r()), yaw = r() * 6.2832, z = H.h(x, y) - .002;
         if (rr < .07) { // the blades round the ball follow its lie
