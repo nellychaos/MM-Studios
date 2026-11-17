@@ -189,6 +189,65 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   const prev = (() => { const d = new Date(Date.parse(m + '-01') - 864e5); return d.toISOString().slice(0, 7); })();
   ok((await W7.social.month({ game: 'sixes', month: prev })).month === prev, 'any month can be asked for');
 
+  { // friends and rivals (2026-11-17): a block of its own, so its names never meet other sections'
+  // ---- friends and rivals, one group (SOCIAL.md "Friends and rivals", 2026-11-17) ----
+  const S1 = await player('Sender_One'), R1 = await player('Replier_One'), O1 = await player('Only_Opened'), F1 = await player('Friend_One');
+  const names = async d => (await d.social.rivals()).rivals.map(r => r.name).sort().join();
+  await put(S1, 'smash', T, tb(7, 3, T)); const c1 = await S1.social.createChallenge('smash');
+  await O1.social.takeChallenge(c1.code);
+  ok(await names(S1) === '' && await names(O1) === '', 'a challenge link that was only opened makes no rival');
+  const t0 = new Date(Date.now() - 1000).toISOString();
+  await R1.social.takeChallenge(c1.code); await put(R1, 'smash', T, tb(7, 1, T)); // R1 beats S1 on the margin
+  await new Promise(r => setTimeout(r, 20)); await put(O1, 'smash', T, tb(5, 7, T)); // O1 answers later, with a loss
+  ok(await names(S1) === 'Only_Opened,Replier_One' && await names(O1) === 'Sender_One', 'a reply makes the rival, both ways: ' + await names(S1));
+  await F1.social.addFriend(fc(S1));
+  const sf = (await S1.social.rivals()).rivals.find(r => r.name === 'Friend_One');
+  ok(sf && sf.line === 'No games yet' && await names(F1) === 'Sender_One', 'a friend link makes a friend and a rival at once, with no games yet');
+  const fgb = await S1.social.board('smash', { scope: 'friends' });
+  ok(fgb.rows.map(r => r.name).sort().join() === 'Only_Opened,Replier_One,Sender_One', 'the Friends board is the one group: friends and rivals who played today: ' + fgb.rows.map(r => r.name).join(', '));
+  ok((await S1.social.rivalsToday('smash')).line === 'You beat 1 of your 2 rivals today', 'today against your friends and rivals counts the same group');
+
+  // ---- the sender learns of the replies: GET /rivals/activity ----
+  const act = await S1.social.activity(t0);
+  ok(act.items.length === 2 && act.items[0].name === 'Only_Opened' && act.items[1].name === 'Replier_One', 'activity lists the replies to my challenges, newest first: ' + act.items.map(i => i.name).join(', '));
+  const iR = act.items[1], iO = act.items[0];
+  ok(iR.outcome === 'win' && iR.line === 'Replier_One beat your Smash score on the margin' && iR.detail === 'Replier_One: Won 7-1 · You: Won 7-3' && iR.rival === fc(R1) && iR.game === 'smash' && iR.day === T && iR.source === 'daily',
+    `a reply that beat me: "${iR.line}", "${iR.detail}"`);
+  ok(iO.outcome === 'loss' && iO.line === 'You beat Only_Opened' && iO.detail === 'Only_Opened: Lost 5-7 · You: Won 7-3', `a reply I beat: "${iO.line}"`);
+  ok(!M.share.check(act.items.map(i => i.line + ' ' + i.detail).join(' ')).length, 'the activity lines pass the copy check');
+  ok((await S1.social.activity(act.now)).items.length === 0, 'nothing new since the last look');
+  S1.social.markSeen(act.now); ok((await S1.social.activity()).items.length === 0 && S1.social.seenAt() === act.now, 'the device keeps the last look and asks from it');
+  ok((await R1.social.activity(t0)).items.length === 0, 'a player with no challenges of their own has no activity');
+  ok((await S1.social.activity('2001-01-01T00:00:00Z')).since > new Date(Date.now() - 31 * 864e5).toISOString(), 'activity looks back 30 days at most');
+  ok(await throwsWith(() => device().request('GET', '/rivals/activity', undefined, { anon: true }), 401), 'activity needs a player');
+
+  // ---- Challenge from the list: today's go goes to a friend, and waits in their list ----
+  const sent1 = await S1.social.sendGo('smash', T, fc(F1));
+  const fw = (await F1.social.rivals()).invites.find(i => i.code === c1.code);
+  ok(sent1.code === c1.code && sent1.sentTo === 'Friend_One' && fw && fw.kind === 'challenge' && fw.status === 'waiting' && fw.from === 'Sender_One', 'Challenge sends today\'s go to a friend: it waits in their list');
+  await new Promise(r => setTimeout(r, 20)); const t1 = new Date().toISOString(); await put(F1, 'smash', T, tb(7, 2, T));
+  const a2 = await S1.social.activity(t1);
+  ok(a2.items.length === 1 && a2.items[0].name === 'Friend_One' && a2.items[0].outcome === 'win', 'the friend\'s ranked go answers it, and the sender sees it: ' + (a2.items[0] && a2.items[0].line));
+  ok(await throwsWith(() => S1.social.sendGo('sixes', T, fc(F1)), 409, 'not_played'), 'no go today in that game: nothing to send (the device keeps the wish)');
+
+  // ---- a practice reply to an earlier day shows in activity too ----
+  const yS = playDaily(Y, { botSeed: 21 }); await put(S1, 'smash', Y, yS.rec); const cY1 = await S1.social.createChallenge('smash', Y);
+  const t2 = new Date().toISOString(); await R1.social.takeChallenge(cY1.code);
+  const SR1 = M.serverStore({ game: 'smash', conn: R1 }), yR = playDaily(Y, { botSeed: 22 }); await SR1.reply(yR.rec, { inputs: yR.inputs }); await SR1.challengeResult(Y);
+  const a3 = await S1.social.activity(t2);
+  ok(a3.items.length === 1 && a3.items[0].source === 'practice' && a3.items[0].day === Y && a3.items[0].name === 'Replier_One', 'a practice reply is in activity: ' + (a3.items[0] && a3.items[0].line));
+
+  // ---- one friend or rival: the record per game and the last games ----
+  const d1 = await S1.social.rival(fc(R1));
+  const sm = d1.games.find(g => g.game === 'smash');
+  ok(d1.name === 'Replier_One' && d1.games.length === Games.list().length && sm.lost >= 1 && d1.last.length === sm.won + sm.lost + sm.tied && d1.last[0].day >= d1.last[d1.last.length - 1].day,
+    `the detail: ${d1.line}; Smash ${sm.line}; last ${d1.last.map(m => `${m.day} ${m.outcome}`).join(', ')}`);
+  ok(d1.last.some(m => m.day === T && m.mine === 'Won 7-3' && m.theirs === 'Won 7-1' && m.outcome === 'loss' && m.how === 'daily') && !d1.friend, 'each game names both results; a rival who is not a friend says so');
+  ok((await S1.social.rival(fc(F1))).friend === true, 'a friend says so');
+  ok(await throwsWith(() => S1.social.rival(fc(N)), 404, 'unknown_rival') && await throwsWith(() => S1.social.rival('ZZZZZZZZ'), 404), 'only your own friends and rivals have a detail');
+
+  }
+
   // ---- delete my player: rounds and challenges sent go with it ----
   const pId = pid(P); await P.identity.remove();
   const left = await db.one(`select (select count(*) from rounds where player_id = $1)::int as r, (select count(*) from challenges where player_id = $1)::int as c`, [pId]);
