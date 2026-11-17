@@ -463,8 +463,9 @@ export function* treeKitSteps(seed = 1, style = 'park') { const key = style + se
     for (const m of L) P.push(lobe(m, lo, cr)); return join(P); };
   // conifers: Scots pine (flat pads on bare limbs, an orange upper trunk), spruce and larch (drooping tiers)
   const pads = (o, lo) => { EV = ENV; F0 = .2; F1 = 1; const P = [], cr = [0, .6, 0]; P.push(...trunk(.06, .022, .95, '#5E4A3C', '#B8693A', lo ? 4 : 7, 4, false, o.lean, 0, lo));
-    for (let q = 0; q < o.n; q++) { const t = q / (o.n - 1), f = .36 + Math.pow(t, .75) * .56 + (rnd() - .5) * .04, a = q * 2.39996 + rnd() * .8, e = ENV(f), rr = e * (.25 + rnd() * .35) * (q === o.n - 1 ? 0 : 1), sz = e * (.42 + rnd() * .2) + .06;
-      const m = { x: Math.cos(a) * rr + o.lean * f, y: f, z: Math.sin(a) * rr, sx: sz, sy: .055 + rnd() * .035 + (q === o.n - 1 ? .05 : 0), sz: sz * (.75 + rnd() * .3), ry: rnd() * 6.28, hue: .78 + t * .3 + rnd() * .08, warm: (rnd() - .5) * .3, ph: rnd() * 9 };
+    for (let q = 0; q < o.n; q++) { const t = q / (o.n - 1), f = .4 + Math.pow(t, .7) * .52 + (rnd() - .5) * .04, a = q * 2.39996 + rnd() * .8, e = ENV(f), rr = e * (.3 + rnd() * .35) * (q === o.n - 1 ? 0 : 1), sz = e * (.5 + rnd() * .25) * (.55 + .45 * t) + .05;
+      // swing-props: thin flat pads (a tree is far taller than it is wide, so a pad's height is a small share of it), smaller low down, held out on limbs
+      const m = { x: Math.cos(a) * rr + o.lean * f, y: f, z: Math.sin(a) * rr, sx: sz, sy: .026 + rnd() * .018 + (q === o.n - 1 ? .03 : 0), sz: sz * (.75 + rnd() * .3), ry: rnd() * 6.28, hue: .78 + t * .3 + rnd() * .08, warm: (rnd() - .5) * .3, ph: rnd() * 9 };
       if (!lo && rr > .05) P.push(limb([o.lean * (f - .06), f - .06, 0], [m.x * .85, m.y - .01, m.z * .85], .018, '#5E4A3C', '#B8693A')); P.push(lobe(m, lo, cr)); }
     return join(P); };
   const tiers = (o, lo) => { EV = ENV; F0 = .2; F1 = 1; const P = trunk(.05, .012, .98, o.bark, o.bark, lo ? 4 : 6, 3, false, 0, 0, lo);
@@ -479,8 +480,8 @@ export function* treeKitSteps(seed = 1, style = 'park') { const key = style + se
     birch: lo => broad({ w: .8, r0: .05, r1: .018, th: .97, bark: '#E8E4D8', bands: true, roots: 3, n: 11, f0: .36, f1: .94, fk: .8, rin: .3, rout: .78, s0: .16, s1: .26, fl: .75, h0: .86, hd: .26, skirt: 0, limbs: 0, cap: .18, lean: 0, hang: .3, bend: .008 }, lo),
     scrub: lo => broad({ w: 1.1, r0: .08, r1: .05, th: .32, bark: '#4E4236', roots: 3, n: 14, f0: .32, f1: .74, rin: .4, rout: .95, s0: .2, s1: .32, fl: .5, h0: .76, hd: .22, skirt: 4, limbs: 4, cap: 0, lean: .32 }, lo),
     buckthorn: lo => broad({ w: .8, r0: .045, r1: .025, th: .4, bark: '#6A5E50', roots: 2, n: 12, f0: .34, f1: .8, rin: .35, rout: .95, s0: .16, s1: .26, fl: .62, h0: .88, hd: .22, skirt: 3, limbs: 3, cap: 0, lean: .2 }, lo),
-    scots: lo => pads({ n: 11, lean: 0 }, lo),
-    seapine: lo => pads({ n: 10, lean: .18 }, lo),
+    scots: lo => pads({ n: 14, lean: 0 }, lo),
+    seapine: lo => pads({ n: 12, lean: .18 }, lo),
     spruce: lo => tiers({ n: 9, w: .9, th: .2, droop: .2, h0: .72, hk: .045, bark: '#4E4034', limbs: false }, lo),
     larch: lo => tiers({ n: 7, w: .82, th: .13, droop: .12, h0: .95, hk: .03, bark: '#6A5444', limbs: true }, lo) };
   // near and far read rnd() in the same order (lo only drops parts and detail from the mesh), so the far tree is variant 0's plan
