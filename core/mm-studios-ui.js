@@ -157,8 +157,11 @@
       const target = `<div class="mms-ch"><p class="mms-kicker">${esc(g.name)}${DOT}No. ${v.no}${v.target.verified ? `${DOT}checked` : ''}</p><p class="mms-ch__h">${esc(v.target.headline)}</p>
         <p class="mms-p mms-small">${esc(v.target.context)}</p>${v.target.moment ? `<p class="mms-ch__m">${esc(v.target.moment)}</p>` : ''}</div>`;
       const say = { daily: `Your ranked go today is your answer. The same ${what} for everyone, one go.`, practice: `This challenge was for No. ${v.no}. Play that day in a practice round. A replay checks it.`,
+        // sent to this player after their ranked go today (a Rematch or Send it back): a Challenge round answers it (api/_lib/social.js)
+        round: `${v.from.name} sent you ${v.invite && v.invite.kind === 'back' ? 'their winning go' : 'a rematch'} after your ranked go. Play a challenge round: the same ${what}, checked by a replay. It counts in your head-to-head, not on the board.`,
         done: v.mine && v.mine.line ? v.mine.line + '.' : '', own: `${plural(v.taken, 'player')} took it on. ${v.beaten} beat you.` }[v.play] || '';
       const btn = v.play === 'daily' ? '<button class="mms-cta" data-go>Take it on</button>' : v.play === 'practice' ? '<button class="mms-cta" data-go>Play the round</button>'
+        : v.play === 'round' ? '<button class="mms-cta" data-go>Play the challenge round</button>'
         : '<button class="mms-cta" data-board>See the board</button>';
       b.innerHTML = target + `<p class="mms-p">${esc(say)}</p>` + (v.play === 'done' ? vsRows(v) : '') + btn + (v.play === 'own' || v.play === 'done' ? repliesList(v) : '');
       on(b, '[data-go]', 'click', () => { close(); if (o.onPlay) o.onPlay(v); });
@@ -171,9 +174,10 @@
   function vsBlock(node, v, o) {
     if (!v || !v.mine || !v.mine.source) { node.hidden = true; return; }
     node.hidden = false; o = o || {};
-    node.innerHTML = `<p class="mms-kicker">Challenge${DOT}${esc(v.mine.source === 'practice' ? 'practice round' : 'ranked go')}</p><p class="mms-ch__vs">${esc(v.mine.line)}</p>${vsRows(v, v.mine.summary)}`;
+    node.innerHTML = `<p class="mms-kicker">Challenge${DOT}${esc(v.mine.round ? 'challenge round' : v.mine.source === 'practice' ? 'practice round' : 'ranked go')}</p><p class="mms-ch__vs">${esc(v.mine.line)}</p>${vsRows(v, v.mine.summary)}`
+      + (v.h2h && v.h2h.line ? `<p class="mms-p mms-small" data-h2h>Head-to-head with ${esc(v.from.name)}, every game: <b>${esc(v.h2h.line)}</b></p>` : '');
     const conn = o.conn; if (!conn || conn.noApi || v.from.me || !v.from.code || v.mine.outcome === 'review') return;
-    const win = v.mine.outcome === 'win', acts = el(`<div class="mms-row">${win ? `<button class="mms-btn mms-btn--sm" data-back>${icon('share')}Send it back</button>` : ''}<button class="mms-btn mms-btn--sm" data-rematch>${icon('again')}Rematch</button></div>`);
+    const win = v.mine.outcome === 'win', acts = el(`<div class="mms-row">${win ? `<button class="mms-btn mms-btn--sm" data-back>${icon('share')}Send it back</button>` : ''}<button class="mms-btn mms-btn--sm" data-rematch>${icon('again')}${v.invite ? 'Rematch again' : 'Rematch'}</button></div>`);
     node.append(acts);
     acts.querySelector('[data-rematch]').onclick = () => { conn.social.startRematch(v); toast(`Rematch: play the round, then it goes to ${v.from.name}.`, 3500); if (o.onAgain) o.onAgain(); };
     if (!win) return;
@@ -195,7 +199,7 @@
       const box = (items) => `<div class="mms-paper" style="padding:0;overflow:hidden">${items.join('')}</div>`;
       conn.social.rivals().then(r => {
         const waiting = r.invites.filter(i => i.status === 'waiting'), recent = r.invites.filter(i => i.status === 'answered');
-        const said = i => `${esc(i.from)} ${i.kind === 'back' ? 'sent a win back' : 'wants a rematch'}`;
+        const said = i => (i.say ? esc(i.say) : `${esc(i.from)} ${i.kind === 'back' ? 'sent a win back' : 'wants a rematch'}`);
         b.innerHTML = (waiting.length ? `<p class="mms-kicker" style="margin:4px 0 8px">Waiting for you</p>` + box(waiting.map(i => `<div class="mms-prow"><span><b>${said(i)}</b><br><span class="mms-tiny mms-ink-2" style="font-weight:400">${esc(gname(i.game))}${DOT}No. ${i.no}${DOT}${esc(i.summary)}</span></span>
             <button class="mms-btn mms-btn--sm" data-playch="${esc(i.code)}" data-g="${esc(i.game)}">Play</button></div>`)) : '')
           + (r.rivals.length ? `<p class="mms-kicker" style="margin:12px 0 8px">Your rivals${DOT}every game</p>` + box(r.rivals.map(x => `<div class="mms-prow"><b>${esc(x.name)}</b><span class="mms-ink-2" style="font-weight:600">${esc(x.line)}</span></div>`))
@@ -449,7 +453,7 @@
     const col = card.el, panel = card.panel;
     if (o.panel) o.panel(panel, rec); else panel.append(el(`<div style="display:flex;flex-direction:column;gap:8px"><p class="mms-p">${esc([sub, g.context(rec)].filter(Boolean).join(DOT))}</p><p class="mms-result__strip" aria-hidden="true">${esc(g.strip(rec))}</p></div>`));
     card.extra.hidden = false; card.extra.style.display = 'contents';
-    card.extra.innerHTML = '<div data-pl></div><p class="mms-pline__text mms-res__club" data-rivals hidden></p><div class="mms-vs" data-vs hidden></div><p class="mms-p mms-small" data-open hidden></p><section class="mms-paper" data-dayboard hidden></section>';
+    card.extra.innerHTML = '<div data-pl></div><p class="mms-pline__text mms-res__club" data-rivals hidden></p><div class="mms-vs" data-vs hidden></div><div class="mms-paper" style="padding:0;overflow:hidden" data-waiting hidden></div><p class="mms-p mms-small" data-open hidden></p><section class="mms-paper" data-dayboard hidden></section>';
     const pl = pline(o.practice ? { status: 'practice' } : undefined, conn); col.querySelector('[data-pl]').append(pl);
     if (o.practice) pl.querySelector('.mms-pline__text').textContent = 'Practice. The board keeps your ranked go.';
     const today = M.dateKey(), left = card.left, right = card.right;
@@ -468,6 +472,14 @@
     const ch = conn && conn.social && conn.social.activeChallenge(g.id, key), vsNode = col.querySelector('[data-vs]');
     if (ch && !conn.noApi) (o.practice && store && store.challengeResult ? store.challengeResult(key) : store && store.result ? store.result(key).then(() => conn.social.challenge(ch.code)) : Promise.resolve(null))
       .then(v => vsBlock(vsNode, v, { conn, rec: o.practice && store && store.lastRound && store.lastRound(key) ? store.lastRound(key).rec : rec, url: o.url, onAgain: o.onAgain })).catch(() => {});
+    // challenges sent to this player in this game that still wait (a Rematch, Send it back): "Bogey_Man sent you a rematch" with Play.
+    // After the reply to this day's challenge, so the one just played is not in the list
+    if (conn && !conn.noApi && conn.social && conn.social.rivals && conn.identity && conn.identity.player && conn.identity.player()) {
+      const after = o.practice && store && store.challengeResult ? store.challengeResult(key) : store && store.result ? store.result(key) : Promise.resolve(null), wn = col.querySelector('[data-waiting]');
+      after.catch(() => null).then(() => conn.social.rivals()).then(r => { const w = (r.invites || []).filter(i => i.status === 'waiting' && i.game === g.id).slice(0, 2); if (!w.length || !wn) return;
+        wn.hidden = false; wn.innerHTML = w.map(i => `<div class="mms-prow"><span><b>${esc(i.say || i.from)}</b><br><span class="mms-tiny mms-ink-2" style="font-weight:400">No. ${i.no}${DOT}${esc(i.summary)}${i.round ? `${DOT}a challenge round` : ''}</span></span>
+          <button class="mms-btn mms-btn--sm" data-playch="${esc(i.code)}">Play</button></div>`).join('');
+        on(wn, '[data-playch]', 'click', (e, t) => { root.location.href = new URL(`${g.path || '/'}?challenge=${encodeURIComponent(t.dataset.playch)}`, root.location.href).href; }); }).catch(() => {}); }
     // today against your rivals, for a ranked go: "You beat 3 of your 5 rivals today" (SOCIAL.md "Rivals")
     if (!o.practice && conn && !conn.noApi && conn.social.rivalsToday && store && store.result) store.result(key).then(r => (r && r.status !== 'flagged' ? conn.social.rivalsToday(g.id, key) : null))
       .then(t => { const n = col.querySelector('[data-rivals]'); if (!t || !t.line || !n) return; n.hidden = false; n.innerHTML = `${icon('flag')}<span><b>${esc(t.line)}</b></span>`; }).catch(() => {});

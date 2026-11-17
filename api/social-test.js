@@ -133,6 +133,25 @@ const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h:
     ok(M.challenge.margin('swing', better, sw.rec) === (better.total === sw.rec.total ? '' : `by ${sw.rec.total - better.total} stroke${sw.rec.total - better.total === 1 ? '' : 's'}`), 'the Swing margin is in strokes: ' + M.challenge.margin('swing', better, sw.rec));
     const swPage = await (await fetch(`${host}/c/${wch.code}`)).text(); ok(swPage.includes(`/swing/?challenge=${wch.code}`) && /Scout Swing #/.test(swPage), 'a Swing challenge page sends players to /swing/'); }
 
+  // ---- a same-day Rematch in Sixes and Swing (SOCIAL.md "Rivals"): sent after the rival's ranked go, it waits for a challenge round of today,
+  // which the game's own replay checks; the round answers it and counts in the head-to-head ----
+  { const fcode = d => d.identity.player().friendCode, six = sixesInnings(T);
+    await put(X1, 'sixes', T, six.rec, 'verified'); await put(X2, 'sixes', T, six.rec, 'verified'); const st = await X1.social.createChallenge('sixes');
+    await X1.social.invite(st.code, { to: fcode(X2), kind: 'rematch' });
+    const sv = await X2.social.takeChallenge(st.code); ok(sv.play === 'round' && sv.invite.round && !sv.mine.source, 'Sixes: a rematch sent after the ranked go today is played as a challenge round');
+    const SX2 = M.serverStore({ game: 'sixes', conn: X2 }); await SX2.reply(six.rec, { inputs: six.inputs }); const sr = await SX2.challengeResult(T);
+    ok(sr && sr.mine.round && sr.mine.verified && sr.mine.outcome === 'tie' && sr.play === 'done' && sr.h2h && sr.h2h.tied >= 1, `Sixes: the challenge round answers it, checked by the Sixes replay (${sr && sr.mine.line}; ${sr && sr.h2h && sr.h2h.line})`);
+    const { playRound } = require('./replay-test.js'), sw = playRound(T, 'daily'), g = Games.get('swing'), W1 = await player('Bogey_Man'), W2 = await player('Pin_Seeker');
+    const putSwing = d => db.query(`insert into attempts (game, day, player_id, status, division, rank_key, summary, record, inputs, submitted_at) values ('swing', $1, $2, 'verified', '', $3, $4, $5, $6, now())`,
+      [T, pid(d), Math.round(g.rankKey(sw.rec)), g.summary(sw.rec), sw.rec, JSON.stringify(sw.inputs)]);
+    await putSwing(W1); const wc = await W1.social.createChallenge('swing'); await W2.social.takeChallenge(wc.code); await putSwing(W2);
+    ok((await W2.social.challenge(wc.code)).mine.source === 'daily', 'Swing: the ranked go after taking the link answers it (the old rule)');
+    const wb = await W2.social.createChallenge(null, null, { reply: wc.code, to: fcode(W1), kind: 'back', parent: wc.code });
+    const wv = await W1.social.takeChallenge(wb.code); ok(wv.play === 'round' && wv.invite.kind === 'back' && Array.isArray(wv.target.ghost) && wv.target.ghost.length === sw.inputs.length, 'Swing: a same-day Send it back is a challenge round, with the sender\'s ghost');
+    const SW1 = M.serverStore({ game: 'swing', conn: W1 }); await SW1.reply(sw.rec, { inputs: sw.inputs }); const wr = await SW1.challengeResult(T);
+    ok(wr && wr.mine.round && wr.mine.verified && wr.mine.outcome === 'tie' && wr.h2h && wr.h2h.won + wr.h2h.lost + wr.h2h.tied === 2, `Swing: the challenge round answers it, checked by the Swing replay (${wr && wr.mine.line}; ${wr && wr.h2h && wr.h2h.line})`);
+    const wi = (await W1.social.rivals()).invites.find(i => i.code === wb.code); ok(wi && wi.status === 'answered' && wi.say === 'Pin_Seeker sent you their winning go', 'Swing: then it is answered in the Rivals list'); }
+
   // ---- guards ----
   const Q = await player('Under_Review'); await put(Q, 'smash', T, honest.rec, 'flagged');
   ok(await throwsWith(() => Q.social.createChallenge('smash'), 409, 'under_review'), 'a flagged result cannot be a challenge');

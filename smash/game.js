@@ -461,7 +461,7 @@
     const ch = conn.social.activeChallenge('smash'), past = MM.archive.past('smash', conn, day);
     const T = MMG.today('smash', past || undefined), { ranked: isRanked } = past ? { ranked: false } : await mstore.start(T.key);
     startMatch({ mode: 'daily', opp: T.opp, surface: T.surface, format: T.rule.format, start: T.rule.start, daily: { key: T.key, no: T.no, seed: T.seed, firstServer: T.firstServer, practice: !isRanked, helper: dailyHelper(), first: firstDaily() } }); // the day's rule; the helper is fixed for the whole daily
-    if (!isRanked) G.banner = { t: performance.now(), text: past ? (ch && ch.day === past ? 'Challenge round' : `Daily No. ${T.no}, practice`) : 'Practice replay' };
+    if (!isRanked) G.banner = { t: performance.now(), text: past ? (ch && ch.day === past ? 'Challenge round' : `Daily No. ${T.no}, practice`) : ch && ch.day === T.key && ch.round ? 'Challenge round' : 'Practice replay' }; // today's challenge after the ranked go (a Rematch, Send it back)
   }
   function startMatch(o) {
     o = o || { mode: 'match', opp: G.sel.opp, surface: G.sel.surface, format: G.sel.format };

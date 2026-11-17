@@ -81,7 +81,7 @@ try {
     if (await P.ev(`!document.querySelector('[data-core="settings"] [data-go="rivals"]') && !!document.querySelector('[data-you="settings"]')`)) await P.tap('[data-you="settings"]');
     await P.until(`document.querySelector('[data-core="settings"] [data-go="rivals"]')`, 10000, 'Rivals row'); await P.tap('[data-core="settings"] [data-go="rivals"]');
     const t = await P.until(`(() => { const s = document.querySelector('.mms-sheet'); return s && /Your rivals/.test(s.textContent) && s.textContent; })()`, 10000, 'rivals sheet');
-    check(`${tag}: You, Rivals lists the rematch waiting from Ace_Rabbit`, /Waiting for you/.test(t) && /Ace_Rabbit wants a rematch/.test(t), t.slice(0, 200));
+    check(`${tag}: You, Rivals lists the rematch waiting from Ace_Rabbit`, /Waiting for you/.test(t) && /Ace_Rabbit sent you a rematch/.test(t), t.slice(0, 200));
     check(`${tag}: and the records: You lead 1-0 against Ace_Rabbit, Cover_Drive leads 1-0`, /You lead 1-0/.test(t) && /Cover_Drive leads 1-0/.test(t), t.slice(0, 300));
     await sheetStill(P); check(`${tag}: the Rivals sheet does not scroll sideways`, !(await sideways(P)), await sideways(P)); await shot(P, 'smash-phone-rivals-sheet');
     await P.tap(`.mms-sheet [data-playch="${rmA.code}"]`);
@@ -94,8 +94,10 @@ try {
   { const tag = 'smash phone', P = await open(PHONE, '/smash/', SMASH, asB);
     const line = await P.ev(`(async () => { const d = document.createElement('div'); document.body.append(d); const conn = MMStudios.connect({ base: '/api/v1' });
       MMStudiosUI.result(d, { game: 'smash', rec: ${q(tb(7, 2))}, conn, store: { conn, streak: () => 1, record: () => null, result: () => Promise.resolve({ status: 'verified', rank: 2, total: 3, percentile: 50 }) } });
-      for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); const n = d.querySelector('[data-rivals]'); if (n && !n.hidden) { const t = n.textContent; d.remove(); return t; } } d.remove(); return ''; })()`);
-    check(`${tag}: the result card says: ${line}`, line === 'You beat 1 of your 2 rivals today');
+      for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); const n = d.querySelector('[data-rivals]'), w = d.querySelector('[data-waiting]');
+        if (n && !n.hidden && w && !w.hidden) { const t = [n.textContent, w.textContent, !!w.querySelector('[data-playch]')]; d.remove(); return t; } } d.remove(); return ['', '', false]; })()`);
+    check(`${tag}: the result card says: ${line[0]}`, line[0] === 'You beat 1 of your 2 rivals today');
+    check(`${tag}: and lists the challenge that waits, with Play: ${line[1].replace(/\s+/g, ' ').trim()}`, /Ace_Rabbit sent you a rematch/.test(line[1]) && line[2]);
     // B's ranked go beat A's challenge: the head-to-head with Send it back and Rematch
     await P.ev(`(async () => { const conn = MMStudios.connect({ base: '/api/v1' }); conn.social.keepChallenge(await conn.social.challenge(${q(chA.code)})); window.__again = 0;
       const d = document.createElement('div'); d.id = 'rt'; d.className = 'mms'; d.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#0A0805;padding:16px'; document.body.append(d); // on top of the game's screens

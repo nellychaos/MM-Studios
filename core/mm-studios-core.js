@@ -454,7 +454,7 @@
       // the challenges this player took: one for each game and day, the newest last, so a challenge in one game never removes the
       // head-to-head of another game's. A taken challenge stays until the player drops it or takes another for the same game and day
       keepChallenge: v => { if (v && v.code && !v.from.me) writeJSON(be, KEY.challenges, takenChallenges().filter(c => !(c.game === v.game && c.day === v.day))
-        .concat([{ code: v.code, game: v.game, day: v.day, no: v.no, from: v.from.name, target: v.target.summary, headline: v.target.headline }]).slice(-MAX_TAKEN)); return v; },
+        .concat([{ code: v.code, game: v.game, day: v.day, no: v.no, from: v.from.name, target: v.target.summary, headline: v.target.headline, round: v.play === 'round' || undefined }]) /* round: a Challenge round (social-rematch) */.slice(-MAX_TAKEN)); return v; },
       // the challenge this player took for a game and day (no day: the newest for the game; no game: the newest of all), while its
       // day can still be played (its own day, or a practice round after it)
       activeChallenge: (game, day) => { const l = takenChallenges(); for (let i = l.length - 1; i >= 0; i--) if ((!game || l[i].game === game) && (!day || l[i].day === day)) return l[i]; return null; },
