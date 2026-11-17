@@ -148,7 +148,7 @@ module.exports = function social(x) {
     const pass = [['f', /^[A-Za-z0-9]{8}$/]].filter(([k, re]) => query && re.test(String(query[k] || ''))).map(([k]) => `&${k}=${encodeURIComponent(query[k])}`).join('');
     const g = Games.get(c.game), host = origin(req), m = await cardModel(c, host), to = `${g.path}?challenge=${c.code}${pass}`;
     const title = `Can you beat ${m.name}? ${g.name} #${Core.daily(g.id).pick(c.dkey).no}`, desc = `${c.summary}${m.moment ? ', ' + m.moment.charAt(0).toLowerCase() + m.moment.slice(1) : ''}. ${g.tagline}. Free in your browser.`;
-    const img = `${host}/api/v1/cards/${c.code}.png`;
+    const img = `${host}/api/v1/cards/${c.code}.png?n=${encodeURIComponent(m.name)}`; // the sender's name in the address: a new name is a new card (cached an hour)
     return raw('text/html; charset=utf-8', `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="MM Studios"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">

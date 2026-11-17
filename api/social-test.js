@@ -57,7 +57,7 @@ const pngSize = b => ({ sig: b.slice(1, 4).toString(), w: b.readUInt32BE(16), h:
   // ---- the link preview page and the card ----
   const page = await fetch(`${host}/c/${ch.code}`), html = await page.text();
   ok(page.status === 200 && /text\/html/.test(page.headers.get('content-type')), '/c/<code> answers with a page');
-  ok(html.includes(`<meta property="og:image" content="${host}/api/v1/cards/${ch.code}.png">`) && html.includes('<meta name="twitter:card" content="summary_large_image">')
+  ok(html.includes(`<meta property="og:image" content="${host}/api/v1/cards/${ch.code}.png?n=Ace_Rabbit">`) && html.includes('<meta name="twitter:card" content="summary_large_image">')
     && html.includes('og:image:width" content="1200"') && html.includes('og:image:height" content="630"'), 'the page has the Open Graph and X card tags, 1200 x 630');
   ok(html.includes(`url=/smash/?challenge=${ch.code}`) && html.includes(`location.replace("/smash/?challenge=${ch.code}")`), 'the page sends a person on to the game with the challenge');
   ok(/<title>Can you beat Ace_Rabbit\? Scout Smash #\d+<\/title>/.test(html), 'the page title: ' + (/<title>(.*?)<\/title>/.exec(html) || [])[1]);

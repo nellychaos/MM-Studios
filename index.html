@@ -54,6 +54,7 @@
   </section>
 
   <section class="hub-section" id="level" aria-label="Your level" hidden></section>
+  <section class="hub-section" id="rivals" aria-label="Friends and rivals" hidden></section>
 
   <section class="mms-tiles" id="tiles" aria-label="Games"></section>
 
@@ -139,6 +140,8 @@
     $('me').hidden = false; $('me').textContent = me.handle || 'Pick a name';
     $('boards').hidden = false;
     b = UI.board($('board'), { conn, games: ['smash', 'sixes', 'swing'], scope: got.friend ? 'friends' : 'today' });
+    // friends and rivals (SOCIAL.md, 2026-11-17): the challenges waiting and the replies to my challenges, above the games
+    const rv = UI.rivalStrip($('rivals'), conn, { max: 4, onDraw: n => { $('rivals').hidden = !n; }, onOpen: () => UI.rivalsSheet(conn, { onClose: () => { rv.refresh(true); b.refresh(); } }) });
     $('me').onclick = () => UI.account(conn, { onChange: async () => { me = await conn.social.me().catch(() => me); numbers(me); tiles(me); $('me').textContent = (me && me.handle) || 'Pick a name'; b.refresh(); } });
   }
   numbers(me); tiles(me);

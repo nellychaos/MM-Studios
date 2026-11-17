@@ -2,15 +2,18 @@
 // Rivals in the browser (SOCIAL.md "Rivals"; docs/systems-design.md 3.2 and 5a): Smash, Sixes and Swing against the real API and a local
 // Postgres, in a throwaway headless Chrome. Locks:
 //   - Boards, Week: "This week" and "This month" (the best 5 days, the best 3 weeks), and the Rivals chip (the rival league);
-//   - You, Rivals: the challenges waiting for you, your rivals with their records, and Play opens the challenge in its game;
+//   - Friends and rivals (2026-11-17): the strip on each title and on the hub (a challenge waiting, a reply that beat my score, Reply),
+//     the badge on the Boards tab, the Friends and rivals tab in Boards (the list, the records, Challenge), the detail sheet, the name
+//     asked before the first share or challenge taken, and no Rivals row in You, Settings;
 //   - the result card: "You beat 1 of your 2 rivals today"; on a challenge result, Send it back (to the sender, as a challenge) and Rematch;
 //   - a practice round: "Make a challenge", then "Share the challenge";
-//   - the Rivals row in all three games; no sideways scroll on a phone; no console errors.
+//   - the strip and the badge in all three games; no sideways scroll on a phone; no console errors.
 // node tools/rivals_ui.test.mjs [--shots <dir>]      (a database of its own for each run, tools/testdb.js; TEST_DATABASE_URL overrides)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, openPage } from './smoke.mjs';
+import { heavyLock } from './regress/lock.mjs';
 
 const TDB = createRequire(import.meta.url)('./testdb.js')('mmstudios_rivalsui');
 await TDB.ready;
@@ -47,7 +50,9 @@ await api(`/challenges/${chA.code}/take`, { method: 'POST', token: B.token }); a
 const yA = playDaily(Y, { botSeed: 4 }), rmA = await api('/challenges', { method: 'POST', token: A.token, body: { game: 'smash', round: { record: yA.rec, inputs: yA.inputs }, to: B.friendCode, kind: 'rematch', parent: chA.code } });
 const yB = playDaily(Y, { botSeed: 9 }); // a practice round of yesterday for B, for "Make a challenge"
 const asB = `localStorage.setItem('mms.player', ${q(JSON.stringify({ id: B.id, token: B.token, handle: 'Baseliner', friendCode: B.friendCode }))});`;
+const asA = `localStorage.setItem('mms.player', ${q(JSON.stringify({ id: A.id, token: A.token, handle: 'Ace_Rabbit', friendCode: A.friendCode }))});`;
 
+const release = await heavyLock('rivals-ui'); // one headless Chrome job at a time on this machine
 const { cdp, kill } = await launch();
 const open = async (prof, url, ready, extra = '') => {
   const P = await openPage(cdp, prof);
@@ -66,8 +71,8 @@ try {
     const wk = await P.until(`(() => { const h = [...document.querySelectorAll('.mms-board__head')].map(e => e.textContent).join(' | '); return /best 5 days count/.test(h) && h; })()`, 20000, 'week head');
     check(`${tag}: Boards, Week counts the best 5 days: ${wk.replace(/\s+/g, ' ').slice(0, 90)}`, /Max 500/.test(wk));
     await P.tap('[data-league="@rivals"]');
-    const rv = await P.until(`(() => { const b = document.querySelector('.mms-paper .mms-board__head b'); const rows = [...document.querySelectorAll('.mms-board__row .mms-board__name')].map(e => e.textContent); return b && b.textContent === 'Your rivals' && rows.length ? rows : null; })()`, 10000, 'rival league');
-    check(`${tag}: the Rivals chip shows the rival league: ${rv.join(', ')}`, rv.length === 3 && rv.some(n => /Ace_Rabbit/.test(n)) && rv.some(n => /Cover_Drive/.test(n)));
+    const rv = await P.until(`(() => { const b = document.querySelector('.mms-paper .mms-board__head b'); const rows = [...document.querySelectorAll('.mms-board__row .mms-board__name')].map(e => e.textContent); return b && b.textContent === 'Friends and rivals' && rows.length ? rows : null; })()`, 10000, 'rival league');
+    check(`${tag}: the Friends and rivals chip shows the group's league: ${rv.join(', ')}`, rv.length === 3 && rv.some(n => /Ace_Rabbit/.test(n)) && rv.some(n => /Cover_Drive/.test(n)));
     await P.tap('[data-period="month"]');
     const mo = await P.until(`(() => { const h = [...document.querySelectorAll('.mms-board__head')].map(e => e.textContent).join(' | '); return /best 3 weeks count/.test(h) && h; })()`, 10000, 'month head');
     check(`${tag}: This month counts the best 3 weeks: ${mo.replace(/\s+/g, ' ').slice(0, 110)}`, /Max 1500/.test(mo) && /weeks/.test(mo));
@@ -75,19 +80,106 @@ try {
     check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
     await P.close();
   }
-  // ---- You, Rivals: waiting, records, Play ----
-  { const tag = 'smash phone', P = await open(PHONE, '/smash/', SMASH, asB);
-    await P.tap('.mms-tabbar [data-tab="you"]');
-    if (await P.ev(`!document.querySelector('[data-core="settings"] [data-go="rivals"]') && !!document.querySelector('[data-you="settings"]')`)) await P.tap('[data-you="settings"]');
-    await P.until(`document.querySelector('[data-core="settings"] [data-go="rivals"]')`, 10000, 'Rivals row'); await P.tap('[data-core="settings"] [data-go="rivals"]');
-    const t = await P.until(`(() => { const s = document.querySelector('.mms-sheet'); return s && /Your rivals/.test(s.textContent) && s.textContent; })()`, 10000, 'rivals sheet');
-    check(`${tag}: You, Rivals lists the rematch waiting from Ace_Rabbit`, /Waiting for you/.test(t) && /Ace_Rabbit wants a rematch/.test(t), t.slice(0, 200));
-    check(`${tag}: and the records: You lead 1-0 against Ace_Rabbit, Cover_Drive leads 1-0`, /You lead 1-0/.test(t) && /Cover_Drive leads 1-0/.test(t), t.slice(0, 300));
-    await sheetStill(P); check(`${tag}: the Rivals sheet does not scroll sideways`, !(await sideways(P)), await sideways(P)); await shot(P, 'smash-phone-rivals-sheet');
-    await P.tap(`.mms-sheet [data-playch="${rmA.code}"]`);
-    await P.until(`window.__smash && location.pathname === '/smash/' && document.querySelector('.mms-sheet [data-go]')`, 60000, 'challenge after Play');
-    const sh = await P.ev(`document.querySelector('.mms-sheet').textContent`);
-    check(`${tag}: Play opens the challenge in its game: a practice round of yesterday`, /Beat Ace_Rabbit/.test(sh) && /Play the round/.test(sh), sh.slice(0, 160));
+  // ---- Friends and rivals (2026-11-17): the hub strip, as A: Baseliner beat A's Smash score, with Reply ----
+  const HUB = `document.querySelector('#tiles .mms-tile')`, badgeOf = (P, tab) => P.ev(`(() => { const b = document.querySelector('.mms-tabbar [data-tab="${tab}"] [data-badge]'); return b && !b.hidden ? b.textContent : ''; })()`);
+  for (const prof of [PHONE, DESK]) {
+    const tag = `hub ${prof.name}`, P = await open(prof, '/', HUB, asA);
+    const t = await P.until(`(() => { const s = document.querySelector('#rivals .mms-rv'); return s && !document.getElementById('rivals').hidden && s.textContent; })()`, 20000, 'hub strip');
+    check(`${tag}: the hub strip says Baseliner beat A's Smash score, with Reply`, /Baseliner beat your Smash score/.test(t) && /Baseliner: Won 7-2/.test(t) && /Reply/.test(t), t.slice(0, 200));
+    const pos = await P.ev(`document.getElementById('rivals').getBoundingClientRect().top < document.getElementById('tiles').getBoundingClientRect().top`);
+    check(`${tag}: the strip sits above the games`, pos);
+    check(`${tag}: no sideways scroll`, !(await sideways(P)), await sideways(P)); await shot(P, `${tag.replace(' ', '-')}-strip`);
+    check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
+    await P.close();
+  }
+  // ---- the Smash title as A: the reply moment, the badge, Reply plays a rematch round that goes to Baseliner ----
+  for (const prof of [PHONE, DESK]) {
+    const tag = `smash ${prof.name} (A)`, P = await open(prof, '/smash/', SMASH, asA);
+    const t = await P.until(`(() => { const s = document.querySelector('#titleMount .mms-rv'); return s && s.textContent; })()`, 20000, 'title strip');
+    check(`${tag}: the title strip says Baseliner beat A's score on the margin, with Reply`, /Baseliner beat your Smash score on the margin/.test(t) && /Reply/.test(t), t.slice(0, 200));
+    check(`${tag}: the Boards tab has a badge: 1`, (await badgeOf(P, 'board')) === '1', await badgeOf(P, 'board'));
+    const fit = await P.ev(`(() => { const s = document.querySelector('#titleMount .mms-rv').getBoundingClientRect(), c = document.querySelector('#titleMount .mms-l3').getBoundingClientRect(); return s.bottom <= c.top + 1 && s.top >= 0; })()`);
+    check(`${tag}: the strip sits above the daily card, on the screen`, fit);
+    await shot(P, `smash-${prof.name}-title-strip-A`);
+    if (prof === PHONE) {
+      await P.tap('#titleMount [data-rvreply="0"]');
+      const rm = await P.until(`(() => { const r = JSON.parse(localStorage.getItem('mms.rematch') || 'null'); return r && document.getElementById('menu').classList.contains('hide') && r; })()`, 20000, 'rematch round');
+      check(`${tag}: Reply starts a rematch round of today that goes to Baseliner`, rm.toName === 'Baseliner' && rm.day === T && rm.to === B.friendCode, JSON.stringify(rm));
+      await P.goto(base + '/smash/'); await P.until(SMASH, 60000, 'reload');
+      const t2 = await P.until(`(() => { const s = document.querySelector('#titleMount .mms-rv'); return s && /Rematch Baseliner/.test(s.textContent) && s.textContent; })()`, 20000, 'rematch row');
+      check(`${tag}: after Reply the reply is seen, and the title keeps the rematch to play`, !/beat your Smash score/.test(t2) && (await badgeOf(P, 'board')) === '', t2.slice(0, 160));
+      await shot(P, 'smash-phone-title-rematch-A');
+    }
+    check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
+    await P.close();
+  }
+  // ---- the Smash title as B: a challenge waits (strip, badge), See all opens Boards, Friends and rivals: the list, records, Challenge ----
+  for (const prof of [PHONE, DESK]) {
+    const tag = `smash ${prof.name} (B)`, P = await open(prof, '/smash/', SMASH, asB);
+    const t = await P.until(`(() => { const s = document.querySelector('#titleMount .mms-rv'); return s && /wants a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'title strip');
+    check(`${tag}: the title strip says Ace_Rabbit wants a rematch, with Play`, /Ace_Rabbit wants a rematch/.test(t) && /Play/.test(t), t.slice(0, 200));
+    check(`${tag}: the Boards tab has a badge: 1`, (await badgeOf(P, 'board')) === '1', await badgeOf(P, 'board'));
+    await shot(P, `smash-${prof.name}-title-strip-B`);
+    await P.tap('#titleMount [data-rvall]');
+    const c = await P.until(`(() => { const n = document.querySelector('[data-circle]'); return n && n.querySelector('.mms-rv__who') && document.querySelector('.mms-board__row') && n.textContent; })()`, 20000, 'Friends and rivals tab');
+    const tabOn = await P.ev(`document.querySelector('[data-scope="friends"]').getAttribute('aria-selected') + ' ' + document.querySelector('[data-scope="friends"]').textContent`);
+    check(`${tag}: See all opens Boards on the Friends and rivals tab`, tabOn === 'true Friends and rivals', tabOn);
+    check(`${tag}: the tab lists the waiting challenge, each friend and rival with the record and Challenge`, /Ace_Rabbit wants a rematch/.test(c) && /You lead 1-0/.test(c) && /Cover_Drive leads 1-0/.test(c) && /Challenge/.test(c) && /Copy my link/.test(c), c.slice(0, 300));
+    const brd = await P.ev(`[...document.querySelectorAll('.mms-board__row .mms-board__name')].map(e => e.textContent).join(', ')`);
+    check(`${tag}: under it, today's board for the group: ${brd}`, /Ace_Rabbit/.test(brd) && /Cover_Drive/.test(brd) && /Baseliner/.test(brd));
+    const tw = await P.ev(`(() => { const t = document.querySelector('[data-scope="friends"]'); return t.scrollWidth <= t.clientWidth + 1; })()`);
+    check(`${tag}: the tab name fits`, tw);
+    check(`${tag}: no sideways scroll`, !(await sideways(P)), await sideways(P)); await shot(P, `smash-${prof.name}-boards-friends`);
+    if (prof === PHONE) {
+      await P.ev(`document.querySelector('[data-rvwho="${A.friendCode}"]').scrollIntoView({ block: 'center' })`); await P.tap(`[data-rvwho="${A.friendCode}"]`);
+      const d = await P.until(`(() => { const s = document.querySelector('.mms-sheet'); return s && s.querySelector('.mms-ch__vs') && s.textContent; })()`, 15000, 'detail sheet');
+      check(`${tag}: the detail sheet has the record per game, the last games and Challenge`, /Ace_Rabbit/.test(d) && /You lead 1-0/.test(d) && /Scout Smash/.test(d) && /Won 7-2/.test(d) && /Challenge in Smash/.test(d), d.slice(0, 300));
+      await sheetStill(P); check(`${tag}: the detail sheet does not scroll sideways`, !(await sideways(P)), await sideways(P)); await shot(P, 'smash-phone-rival-detail');
+      await P.tap('.mms-sheet [data-x]');
+      await P.ev(`document.querySelector('[data-rvch="${C.friendCode}"]').scrollIntoView({ block: 'center' })`); await P.tap(`[data-rvch="${C.friendCode}"]`);
+      const sent = await (async () => { for (let i = 0; i < 40; i++) { const r = await db.one(`select kind from challenge_invites where from_id = $1 and to_id = $2 and kind = 'challenge'`, [B.id, C.id]); if (r) return r; await new Promise(x => setTimeout(x, 150)); } return null; })();
+      check(`${tag}: Challenge sends today's go to Cover_Drive, where it waits`, !!sent);
+      await shot(P, 'smash-phone-challenge-sent');
+      // no Rivals row in You, Settings any more
+      await P.tap('.mms-tabbar [data-tab="you"]');
+      if (await P.ev(`!!document.querySelector('[data-you="settings"]')`)) await P.tap('[data-you="settings"]');
+      await P.until(`document.querySelector('[data-core="settings"]')`, 10000, 'settings');
+      check(`${tag}: Rivals left You, Settings`, await P.ev(`!document.querySelector('[data-core="settings"] [data-go="rivals"]')`));
+      // Play on the strip opens the challenge sheet in this game
+      await P.tap('.mms-tabbar [data-tab="title"]'); await P.until(`document.querySelector('#titleMount [data-rvplay]')`, 15000, 'strip Play');
+      await P.tap(`#titleMount [data-rvplay="${rmA.code}"]`);
+      const sh = await P.until(`(() => { const s = document.querySelector('.mms-sheet'); return s && s.querySelector('[data-go]') && s.textContent; })()`, 20000, 'challenge sheet');
+      check(`${tag}: Play opens the challenge: a practice round of yesterday`, /Beat Ace_Rabbit/.test(sh) && /Play the round/.test(sh), sh.slice(0, 160));
+    }
+    check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
+    await P.close();
+  }
+  // ---- a name before the first challenge taken, and before the first share ----
+  { const tag = 'smash phone (guest)', P = await open(PHONE, `/smash/?challenge=${chA.code}`, SMASH);
+    await P.until(`(() => { const b = document.querySelector('.mms-sheet [data-go]'); return b && /Take it on/.test(b.textContent); })()`, 20000, 'challenge sheet');
+    await sheetStill(P); await P.tap('.mms-sheet [data-go]');
+    const nm = await P.until(`(() => { const s = document.querySelector('.mms-sheet'); return s && s.querySelector('#mms-hn') && s.textContent; })()`, 10000, 'name sheet');
+    check(`${tag}: taking a challenge asks for a name first`, /Ace_Rabbit sees you as Guest [A-Z0-9]{4}\. Pick a name\?/.test(nm), nm.slice(0, 160));
+    await sheetStill(P); await shot(P, 'smash-phone-name-take');
+    await P.ev(`document.querySelector('#mms-hn').value = 'New_Rival'; document.querySelector('.mms-sheet [data-save]').click()`);
+    const saved = await (async () => { for (let i = 0; i < 40; i++) { const r = await db.one(`select 1 as x from players where handle = 'New_Rival'`); if (r) return true; await new Promise(x => setTimeout(x, 150)); } return false; })();
+    const started = await P.until(`document.getElementById('menu').classList.contains('hide') || null`, 20000, 'the daily starts').catch(() => false);
+    check(`${tag}: the name is saved, then the daily starts`, saved && !!started);
+    check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
+    await P.close(); }
+  { const tag = 'smash phone (guest share)', P = await open(PHONE, '/smash/', SMASH);
+    await P.until(`localStorage.getItem('mms.player')`, 20000, 'a player');
+    await P.ev(`(() => { const conn = MMStudios.connect({ base: '/api/v1' }); const d = document.createElement('div'); d.id = 'rt'; d.className = 'mms'; d.style.cssText = 'position:fixed;inset:0;z-index:30;overflow:auto;background:#0A0805;padding:16px'; document.body.append(d);
+      MMStudiosUI.result(d, { game: 'smash', rec: ${q(tb(6, 7))}, conn, store: { conn, streak: () => 1, record: () => null, result: () => Promise.resolve(null) } }); })()`);
+    await P.until(`document.querySelector('#rt [data-share]')`, 5000, 'Share'); await P.ev(`document.querySelector('#rt [data-share]').scrollIntoView({ block: 'center' })`); await new Promise(r => setTimeout(r, 300));
+    await P.tap('#rt [data-share]');
+    const nm = await P.until(`(() => { const s = document.querySelector('.mms-sheet'); return s && s.querySelector('#mms-hn') && s.textContent; })()`, 10000, 'name sheet');
+    check(`${tag}: the first share asks for a name first, and offers to share as the guest`, /Your friend sees Guest [A-Z0-9]{4}\. Pick a name/.test(nm) && /Share as Guest/.test(nm), nm.slice(0, 200));
+    await sheetStill(P); await shot(P, 'smash-phone-name-share');
+    await P.tap('.mms-sheet [data-skip]');
+    const gone = await P.until(`!document.querySelector('#mms-hn') || null`, 5000, 'sheet closed').catch(() => false);
+    await P.tap('#rt [data-share]'); await new Promise(r => setTimeout(r, 600));
+    check(`${tag}: asked once: Not now shares, and the next Share asks nothing`, !!gone && await P.ev(`localStorage.getItem('mms.nameAsked') === '1' && !document.querySelector('#mms-hn')`));
     check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
     await P.close(); }
   // ---- the result card: the rivals line, Send it back, Rematch; a practice round: Make a challenge ----
@@ -122,14 +214,27 @@ try {
     check(`${tag}: the round becomes a challenge (checked by the replay), then the button shares it`, cta1 === 'Share the challenge' && made.n === 1, `${cta1}, ${made.n} round challenges`);
     check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | '));
     await P.close(); }
-  // ---- the Rivals row in Sixes and Swing ----
-  { const P = await open(PHONE, '/sixes/prototype/index.html', SIXES, asB);
-    await P.tap('.mms-tabbar [data-tab="you"]'); const r = await P.until(`(() => { const n = document.querySelector('[data-core="settings"] [data-go="rivals"]'); return n && n.textContent; })()`, 10000, 'sixes Rivals row');
-    check('sixes phone: You has the Rivals row', /Rivals/.test(r), r); check('sixes phone: no console errors', !errsOf(P).length, errsOf(P).slice(0, 3).join(' | ')); await P.close(); }
-  { const gap = () => new Promise(r => setTimeout(r, 400)), P = await open(PHONE, '/swing/', SWING, asB);
-    await gap(); await P.tap('#fam .mms-tabbar [data-tab="you"]');
-    const r = await P.until(`(() => { const n = document.querySelector('#youMount [data-core="settings"] [data-go="rivals"]'); return n && n.textContent; })()`, 10000, 'swing Rivals row');
-    check('swing phone: You has the Rivals row', /Rivals/.test(r), r); check('swing phone: no console errors', !errsOf(P).length, errsOf(P).slice(0, 3).join(' | ')); await P.close(); }
+  // ---- the strip and the badge in Sixes and Swing (as B), phone and desktop; no Rivals row in You, Settings ----
+  for (const prof of [PHONE, DESK]) {
+    const P = await open(prof, '/sixes/prototype/index.html', SIXES, asB), tag = `sixes ${prof.name}`;
+    const t = await P.until(`(() => { const s = document.querySelector('#ss-core-title .mms-rv'); return s && /wants a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'sixes strip');
+    check(`${tag}: the title strip says Ace_Rabbit wants a rematch`, /Ace_Rabbit wants a rematch/.test(t), t.slice(0, 160));
+    check(`${tag}: the Boards tab has a badge: 1`, (await badgeOf(P, 'leaderboard')) === '1', await badgeOf(P, 'leaderboard'));
+    check(`${tag}: no sideways scroll`, !(await sideways(P)), await sideways(P)); await shot(P, `sixes-${prof.name}-title-strip`);
+    if (prof === PHONE) { await P.tap('.mms-tabbar [data-tab="you"]'); await P.until(`document.querySelector('[data-core="settings"]')`, 10000, 'sixes settings');
+      check(`${tag}: Rivals left You, Settings`, await P.ev(`!document.querySelector('[data-core="settings"] [data-go="rivals"]')`)); }
+    check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | ')); await P.close();
+  }
+  for (const prof of [PHONE, DESK]) {
+    const gap = () => new Promise(r => setTimeout(r, 400)), P = await open(prof, '/swing/', SWING, asB), tag = `swing ${prof.name}`;
+    const t = await P.until(`(() => { const s = document.querySelector('#titleMount .mms-rv'); return s && /wants a rematch/.test(s.textContent) && s.textContent; })()`, 20000, 'swing strip');
+    check(`${tag}: the title strip says Ace_Rabbit wants a rematch`, /Ace_Rabbit wants a rematch/.test(t), t.slice(0, 160));
+    check(`${tag}: the Boards tab has a badge: 1`, (await badgeOf(P, 'board')) === '1', await badgeOf(P, 'board'));
+    check(`${tag}: no sideways scroll`, !(await sideways(P)), await sideways(P)); await shot(P, `swing-${prof.name}-title-strip`);
+    if (prof === PHONE) { await gap(); await P.tap('#fam .mms-tabbar [data-tab="you"]'); await P.until(`document.querySelector('#youMount [data-core="settings"]')`, 10000, 'swing settings');
+      check(`${tag}: Rivals left You, Settings`, await P.ev(`!document.querySelector('#youMount [data-core="settings"] [data-go="rivals"]')`)); }
+    check(`${tag}: no console errors`, !errsOf(P).length, errsOf(P).slice(0, 3).join(' | ')); await P.close();
+  }
 } catch (e) { fails++; console.log('FAIL ' + e.message); }
-finally { cdp.close(); kill(); srv.close(); await db.end(); await TDB.drop(); }
+finally { cdp.close(); kill(); srv.close(); await db.end(); await TDB.drop(); release(); }
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

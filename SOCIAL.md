@@ -107,6 +107,26 @@ The accounts branch plans `005_accounts.sql` and its own `challenges` table (`co
 - `core/conformance.js`: the round kept for a challenge, the rematch state.
 - `tools/rivals_ui.test.mjs` (`npm run test:rivals-ui`): Boards, Week (week, month, Rivals), You, Rivals (waiting, records, Play), the result card (the rivals line, Send it back, Rematch, Make a challenge), the Rivals row in all three games, phone and desktop.
 
+## Friends and rivals, where players look (2026-11-17)
+
+The social review of 2026-11-17 found that the features work but are hidden. Branch `social-rivals-visible` puts them where players look (the review's items 2, 3, 5 and 7). No migration.
+
+| Piece | How it works |
+|---|---|
+| **One group** | Friends and rivals are one group, "Friends and rivals". A friend link (`?f=`, Copy my link) puts the friend in it at once. A challenge puts the two players in it only when a reply exists (a ranked go of that game and day, or a practice reply): a link that was only opened makes nobody a rival. The friend code in a challenge link no longer adds a friend. An invite (Rematch, Send it back, Challenge) counts as before. The Friends board (`scope=friends`), the rival league (`scope=rivals`), "You beat 3 of your 5 rivals today" and the invite check all read this one group (`rivalSql`) |
+| **The strip** | On each game's title, above the daily card, and on the hub, above the games: what waits for the player ("Ace_Rabbit wants a rematch", "Ace_Rabbit sent a challenge", Play) and the replies to the player's challenges since the last look ("Baseliner beat your Smash score on the margin", "Baseliner: Won 7-2 · You: Won 7-3", Reply). Also a rematch the player chose and has not played, and a go the player chose to send. Nothing shows when nothing waits. Two rows on a title, four on the hub, then "N more" |
+| **The badge** | A count on the Boards tab in all three games (the tab with the boards icon): the challenges waiting plus the replies since the last look |
+| **The Boards tab** | Boards has Today, Friends and rivals, Week (Rivals left You, Settings). The tab shows the strip's rows, each friend and rival with the record and **Challenge**, Copy my link, then today's board for the group. Opening it marks the replies as seen. The Week chip is "Friends and rivals" too |
+| **The last look** | The device keeps the server's time of the last look (`mms.rivals.seen`). `GET /rivals/activity?since=` lists the replies to my challenges after it, at most 30 days back, newest first, at most 20. A reply's time is the later of the go and the moment the challenge reached the player (a go played before they opened the link answers it when they open it) |
+| **Reply** | On a reply that beat my score: a rematch round of that day (the next practice round), sent to that player as a challenge (`startRematch`, as Rematch on a result). From the hub it opens the game, whose title then offers "Rematch Baseliner" with Play |
+| **Challenge** | On each row: today's ranked go in this game goes to that friend or rival and waits in their list (`POST /challenges { game, day, to, kind: 'challenge' }`). With no go yet the device keeps the wish (`mms.sendto`), the Daily starts, and the result sends the go once the server has it. On the hub the game is the board's game tab |
+| **The detail sheet** | A tap on a name: the record across all games, the record in each game, the last 10 games (both results, won or lost), and Challenge in each game (`GET /rivals/<code>`) |
+| **Names** | The first time a player shares a result, or takes a challenge, the device asks once: "Your friend sees Guest 98KT. Pick a name, and the challenge shows it." or "Ace_Rabbit sees you as Guest 98KT. Pick a name?" (`mms.nameAsked`). Not now goes on as before. After a saved name, Share runs from the sheet's own tap, with the card made again. The card address carries the sender's name (`cards/<code>.png?n=<name>`), so a new name is never an old cached card |
+
+API: `GET /rivals/activity`, `GET /rivals/<code>` (8 characters, the friend code), and `kind: 'challenge'` on an invite. `GET /rivals` adds `last` (the day of the last game) to each row. Tests: `api/rivals-test.js` (the group rule, activity, Challenge from the list, the detail) on a real Postgres; `tools/rivals_ui.test.mjs` (the strip, the badge, the tab, the detail sheet, Reply, Challenge, the name prompts, the hub, all three games, phone and desktop).
+
+Not in this branch: Rematch and Send it back on the same day still arrive answered (the review's item 4), and one challenge per device (item 6). Both are other branches.
+
 ## Later options
 
 - The target on the in-match scorebug (now it is on the daily card only).

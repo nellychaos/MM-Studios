@@ -137,7 +137,7 @@
   async function acceptLinks(conn, o) {
     o = o || {}; let got = {}; try { got = await conn.social.acceptLinks(); } catch (e) { return got; }
     // (club links do nothing since 2026-11-03: the clubs are off the menus, CLUBS.md)
-    if (got.friend) toast(`You and ${got.friend.name} are now friends`);
+    if (got.friend) toast(`${got.friend.name} is in your friends and rivals`);
     if (got.challenge) challengeSheet(conn, got.challenge, { onPlay: o.onChallenge, onBoard: o.onBoard });
     else if (got.challengeError) toast(got.challengeError, 4000);
     if (got.league) toast(`You joined ${got.league.name}. Its board is in Boards, Week.`, 4000);
@@ -161,7 +161,8 @@
       const btn = v.play === 'daily' ? '<button class="mms-cta" data-go>Take it on</button>' : v.play === 'practice' ? '<button class="mms-cta" data-go>Play the round</button>'
         : '<button class="mms-cta" data-board>See the board</button>';
       b.innerHTML = target + `<p class="mms-p">${esc(say)}</p>` + (v.play === 'done' ? vsRows(v) : '') + btn + (v.play === 'own' || v.play === 'done' ? repliesList(v) : '');
-      on(b, '[data-go]', 'click', () => { close(); if (o.onPlay) o.onPlay(v); });
+      // the first challenge taken on a device asks for a name: the sender sees it in their list (2026-11-17)
+      on(b, '[data-go]', 'click', () => { close(); nameFirst(conn, `${v.from.name} sees you as ${conn.identity.name()}. Pick a name?`).then(() => { if (o.onPlay) o.onPlay(v); }); });
       on(b, '[data-board]', 'click', () => { close(); if (o.onBoard) o.onBoard(); });
     } });
   }
@@ -186,24 +187,162 @@
     };
   }
 
-  // ---- rivals (SOCIAL.md): anyone you challenged, or who took your challenge. Challenges sent to you, the head-to-head records ----
+  // ---- friends and rivals (SOCIAL.md "Friends and rivals", 2026-11-17): one group. A friend link, or a reply to a challenge, puts a
+  // player in it; no friend request. Shown where players look: a strip on each game's title and on the hub, a badge on the Boards tab,
+  // and the Friends and rivals tab in Boards (waiting challenges, the replies since the last look, the list with Challenge, the board) ----
+  const gname = id => (G.get(id) || { name: id }).name, gshort = id => gname(id).replace(/^Scout /, '');
+  const said = i => `${i.from} ${i.kind === 'back' ? 'sent a win back' : i.kind === 'challenge' ? 'sent a challenge' : 'wants a rematch'}`;
+  const dayNo = (game, day) => { try { return M.daily(game).pick(day).no; } catch (e) { return ''; } };
+  const goTo = (game, query) => { const g = G.get(game); root.location.href = new URL((M.gameHref ? M.gameHref(g) : g.path) + (query || ''), root.location.href).href; };
+  // pulse: /rivals and /rivals/activity together, kept for 30 s in the page (a title redraws when the server answers). Each tab bar
+  // shows the count of challenges waiting and replies since the last look on its Boards tab. hooks: this page's game, from its title
+  let pulseP = null, pulseAt = 0, pulseLast = null; const tabBars = [], hooks = {}, boardNext = { scope: null };
+  const badgeCount = () => (pulseLast ? pulseLast.waiting.length + pulseLast.fresh.length : 0);
+  const setBadges = () => tabBars.forEach(f => f(badgeCount()));
+  function pulse(conn, force) {
+    if (!conn || conn.noApi || conn.local || !conn.social || !conn.social.activity || !conn.identity.player()) return Promise.resolve(null);
+    if (!force && pulseP && Date.now() - pulseAt < 30000) return pulseP;
+    pulseAt = Date.now();
+    pulseP = Promise.all([conn.social.rivals(), conn.social.activity().catch(() => ({ items: [], now: null }))]).then(([r, a]) => {
+      pulseLast = { rivals: r.rivals, invites: r.invites, waiting: r.invites.filter(i => i.status === 'waiting'), fresh: (a.items || []).filter(i => i.outcome !== 'review'), now: a.now };
+      setBadges(); return pulseLast;
+    }).catch(() => { pulseP = null; return pulseLast; });
+    return pulseP;
+  }
+  // the player looked at the whole list (or acted on a reply): the replies so far are not new any more (the time is the server's)
+  function seen(conn) { if (!pulseLast || !pulseLast.now) return; conn.social.markSeen(pulseLast.now); pulseLast.fresh = []; setBadges(); }
+
+  // a name before the first share or challenge, asked once on a device: otherwise the friend sees "Guest 98KT" (2026-11-17).
+  // o.next { label, ready(), run() }: after a saved name the sheet offers that action (Share), enabled when ready() settles; Not now runs it
+  const needsName = conn => !!conn && !conn.noApi && !!conn.identity.player() && !conn.identity.player().handle && !conn.backend('mms.nameAsked');
+  function nameFirst(conn, why, o) {
+    o = o || {};
+    if (!needsName(conn)) return Promise.resolve(null);
+    conn.backend('mms.nameAsked', '1');
+    return new Promise(done => {
+      sheet({ title: 'Pick a name?', onClose: v => done(v || null), body: (b, close) => {
+        b.innerHTML = `<p class="mms-p">${esc(why)}</p>${field('mms-hn', 'Name', 'maxlength="16" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="3-16 letters, numbers or _"')}
+          <button class="mms-cta" data-save>Save name</button><button class="mms-btn mms-btn--block" data-skip>${esc(o.skip || 'Not now')}</button>`;
+        const inp = b.querySelector('#mms-hn'), err = b.querySelector('[data-err]');
+        const save = async () => { err.textContent = ''; let p;
+          try { p = await conn.identity.setHandle(inp.value.trim()); } catch (e) { err.textContent = e.status === 0 ? 'No connection. Try again in a moment.' : e.message; return; }
+          if (!o.next) { toast('Saved. You are ' + p.handle); close(p.handle); return; }
+          b.innerHTML = `<p class="mms-p">Saved. You are <b>${esc(p.handle)}</b>.</p><button class="mms-cta" data-next disabled>${icon('share')}${esc(o.next.label)}</button>`;
+          const nx = b.querySelector('[data-next]'); Promise.resolve(o.next.ready ? o.next.ready() : null).catch(() => {}).then(() => { nx.disabled = false; nx.focus(); });
+          nx.onclick = () => { close(p.handle); o.next.run(); }; };
+        b.querySelector('[data-save]').onclick = save; inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+        b.querySelector('[data-skip]').onclick = () => { close(null); if (o.next) o.next.run(); };
+      } });
+    });
+  }
+
+  // the actions: play a challenge sent to you (in this page when it is this game, else in its own game, as a challenge link does)
+  async function playInvite(conn, code, game) {
+    const h = hooks[game];
+    if (!h) { goTo(game, `?challenge=${encodeURIComponent(code)}`); return; }
+    try { const v = await conn.social.takeChallenge(code); challengeSheet(conn, v, { onPlay: () => h.play && h.play(), onBoard: h.board }); } catch (e) { toast(e.status === 0 ? 'No connection. Try again in a moment.' : e.message); }
+  }
+  // play the rematch the player asked for: the next round of that day goes to the rival as a challenge (core reply(), SOCIAL.md)
+  function playRematch(conn, r) {
+    const h = hooks[r.game], key = M.dateKey(); if (!h) { goTo(r.game); return; }
+    if (r.day === key) (h.store && h.store.record(key) && h.replay ? h.replay : h.play)(); else if (h.archive) h.archive(r.day); else h.play();
+  }
+  // Reply to a friend who beat my score: a rematch round of that day, sent to them
+  function replyTo(conn, i) {
+    conn.social.startRematch({ code: i.code, game: i.game, day: i.day, no: i.no, from: { code: i.rival, name: i.name, me: false }, target: { summary: i.theirs, headline: i.theirs } });
+    seen(conn); toast(`Rematch: play the round, then it goes to ${i.name}.`, 3500);
+    playRematch(conn, conn.social.rematchOpen(i.game));
+  }
+  // Challenge, from the list: today's ranked go in this game goes to that friend or rival. With no go yet, the device keeps the wish, the
+  // Daily starts (in its game), and the result sends the go once the server has it (result(), sendLaterFor)
+  async function sendGo(conn, game, r) {
+    await nameFirst(conn, `${r.name} sees you as ${conn.identity.name()}. Pick a name?`);
+    const key = M.dateKey();
+    try { await conn.social.sendGo(game, key, r.code); toast(`Your ${gshort(game)} go is on its way to ${r.name}. It waits in their list.`, 3500); pulse(conn, true); }
+    catch (e) {
+      if (e.code === 'not_played') { conn.social.sendLater(game, key, r.code, r.name); toast(`Play today's ${gshort(game)} Daily. Then your go goes to ${r.name}.`, 3500); const h = hooks[game]; if (h && h.play) h.play(); else goTo(game); }
+      else toast(e.code === 'under_review' ? 'Your go is under review, so it cannot be a challenge.' : e.status === 0 ? 'No connection. Try again in a moment.' : e.message);
+    }
+  }
+
+  // the rows: what waits for the player first, then the replies since the last look. o.game: this page's game (its rematch and go to send)
+  const rvRow = (text, sub, act) => `<div class="mms-rv__row">${icon('flag')}<span class="mms-rv__t"><b>${esc(text)}</b>${sub ? esc(sub) : ''}</span>${act || ''}</div>`;
+  const smallBtn = (label, attrs) => `<button type="button" class="mms-btn mms-btn--sm" ${attrs}>${esc(label)}</button>`;
+  const dropBtn = (attrs, label) => `<button type="button" class="mms-iconbtn mms-rv__x" ${attrs} aria-label="${esc(label)}">${icon('close')}</button>`;
+  function rvRows(conn, d, o) {
+    const out = [], key = M.dateKey(), rm = conn.social.rematchOpen ? conn.social.rematchOpen(o.game || undefined) : null, sl = o.game && conn.social.sendLaterFor ? conn.social.sendLaterFor(o.game, key) : null;
+    if (rm) out.push(rvRow(`Rematch ${rm.toName}`, `${gname(rm.game)}${DOT}your next round of No. ${dayNo(rm.game, rm.day)} goes to them`, smallBtn('Play', 'data-rvrm') + dropBtn('data-rvrmx', 'Drop the rematch')));
+    if (sl) out.push(rvRow(`Your ${gshort(sl.game)} go goes to ${sl.toName}`, 'Play today\'s Daily to send it', dropBtn('data-rvslx', 'Do not send it')));
+    (d ? d.waiting : []).forEach(i => out.push(rvRow(`${said(i)}`, `${gname(i.game)}${DOT}No. ${i.no}${DOT}${i.summary}`, smallBtn('Play', `data-rvplay="${esc(i.code)}" data-g="${esc(i.game)}"`))));
+    o.shown = d ? d.fresh.slice() : []; // the replies as drawn: a Reply tap finds its row after the look is marked
+    o.shown.forEach((i, n) => out.push(rvRow(i.line, i.detail, i.outcome === 'win' ? smallBtn('Reply', `data-rvreply="${n}"`) : '')));
+    return out;
+  }
+  function bindRv(node, conn, o) {
+    const redraw = () => (o.redraw ? o.redraw() : null);
+    on(node, '[data-rvplay]', 'click', (e, t) => playInvite(conn, t.dataset.rvplay, t.dataset.g));
+    on(node, '[data-rvreply]', 'click', (e, t) => { const i = (o.shown || [])[+t.dataset.rvreply]; if (i) replyTo(conn, i); redraw(); });
+    on(node, '[data-rvrm]', 'click', () => { const r = conn.social.rematchOpen(o.game || undefined); if (r) playRematch(conn, r); });
+    on(node, '[data-rvrmx]', 'click', () => { conn.social.dropRematch(); redraw(); });
+    on(node, '[data-rvslx]', 'click', () => { conn.social.dropSendLater(); redraw(); });
+    on(node, '[data-rvall]', 'click', () => (o.onOpen ? o.onOpen() : rivalsSheet(conn, { onClose: redraw })));
+  }
+  // the strip on a game's title and on the hub: nothing when nothing waits. o: { game, max, onOpen } (onOpen: the whole list)
+  function rivalStrip(mount, conn, o) {
+    o = o || {}; if (!conn || conn.noApi || conn.local || !conn.social || !conn.social.activity) return { refresh() {} };
+    const draw = d => {
+      const rows = rvRows(conn, d, opts), max = o.max || 2, more = rows.length - max;
+      mount.innerHTML = rows.length ? `<section class="mms mms-rv" aria-label="Friends and rivals"><div class="mms-rv__hd"><span class="mms-kicker">Friends and rivals</span><button type="button" class="mms-link mms-rv__all" data-rvall>${more > 0 ? `${more} more` : 'See all'}</button></div>${rows.slice(0, max).join('')}</section>` : '';
+      if (o.onDraw) o.onDraw(rows.length);
+    };
+    const opts = Object.assign({}, o, { redraw: () => draw(pulseLast) }); bindRv(mount, conn, opts);
+    draw(pulseLast); pulse(conn).then(d => draw(d)).catch(() => {});
+    return { refresh: force => pulse(conn, force).then(d => draw(d)) };
+  }
+  // the whole group: waiting, new since the last look, then each friend and rival with the record and Challenge (o.game: the game
+  // Challenge sends; with none, Challenge opens the detail sheet to pick one), then the friend link. Shown in Boards and in the sheet
+  function circle(node, conn, o) {
+    o = o || {};
+    const draw = d => {
+      if (!d) { node.innerHTML = `<div class="mms-empty"><p>${conn.noApi ? 'Friends and rivals are not in this build yet.' : 'Friends and rivals need a connection.'}</p></div>`; return; }
+      const rows = rvRows(conn, d, opts), box = items => `<div class="mms-paper" style="padding:0;overflow:hidden">${items.join('')}</div>`;
+      const list = d.rivals.map(x => `<div class="mms-prow"><button type="button" class="mms-rv__who" data-rvwho="${esc(x.code)}"><b>${esc(x.name)}</b><span>${esc(x.line)}</span></button>${smallBtn('Challenge', `data-rvch="${esc(x.code)}"`)}</div>`);
+      node.innerHTML = (rows.length ? `<section class="mms mms-rv" aria-label="For you">${rows.join('')}</section>` : '')
+        + (list.length ? `<p class="mms-kicker" style="margin:12px 0 8px">Your friends and rivals${DOT}every game</p>` + box(list)
+          : `<p class="mms-p mms-small" style="margin:8px 0">Friends and rivals are one group, with no friend request. A friend who opens your link joins it, and so does anyone who answers your challenge. Each week the group is your league in Boards, Week.</p>`)
+        + `<div class="mms-row" style="margin-top:8px"><button type="button" class="mms-btn mms-btn--sm" data-rvinvite>Copy my link</button></div>`;
+    };
+    const opts = Object.assign({}, o, { redraw: () => draw(pulseLast) }); bindRv(node, conn, opts);
+    on(node, '[data-rvwho]', 'click', (e, t) => rivalSheet(conn, t.dataset.rvwho, { game: o.game }));
+    on(node, '[data-rvch]', 'click', (e, t) => { const r = pulseLast && pulseLast.rivals.find(x => x.code === t.dataset.rvch); if (!r) return; if (o.game) sendGo(conn, o.game, r); else rivalSheet(conn, r.code, {}); });
+    on(node, '[data-rvinvite]', 'click', () => copy(conn.social.link(o.inviteUrl || root.location.href.split('?')[0]), 'Link copied. A friend who opens it joins your friends and rivals.'));
+    node.innerHTML = '<div class="mms-empty"><div class="mms-skel" style="width:70%"></div><div class="mms-skel" style="width:55%"></div></div>';
+    pulse(conn, true).then(d => { draw(d); if (d) seen(conn); }).catch(() => draw(null));
+  }
+  // one friend or rival: the record in each game, the last games, and Challenge in each game (o.game: only that game's)
+  function rivalSheet(conn, code, o) {
+    o = o || {};
+    return sheet({ title: 'Friend or rival', body: (b, close) => {
+      b.innerHTML = '<div class="mms-empty"><div class="mms-skel" style="width:70%"></div><div class="mms-skel" style="width:55%"></div></div>';
+      conn.social.rival(code).then(r => {
+        b.closest('.mms-sheet').querySelector('.mms-h2').textContent = r.name;
+        const games = (o.game ? [o.game] : G.list().map(g => g.id));
+        b.innerHTML = `<p class="mms-ch__vs">${esc(r.line)}</p><p class="mms-p mms-small">${r.friend ? 'Your friend' : 'Your rival'}. Every game counts.</p>
+          <div class="mms-paper" style="padding:0;overflow:hidden">${r.games.map(x => `<div class="mms-prow"><b>${esc(x.name)}</b><span class="mms-ink-2" style="font-weight:600">${esc(x.won + x.lost + x.tied ? `${x.won}-${x.lost}${x.tied ? '-' + x.tied : ''}` : 'No games yet')}</span></div>`).join('')}</div>
+          ${r.last.length ? `<p class="mms-kicker" style="margin:12px 0 8px">The last games</p><div class="mms-paper" style="padding:0;overflow:hidden">${r.last.map(m => `<div class="mms-prow"><span>${esc(gname(m.game))}${DOT}No. ${m.no}<br><span class="mms-tiny mms-ink-2" style="font-weight:400">You: ${esc(m.mine)}${DOT}${esc(r.name)}: ${esc(m.theirs)}</span></span><span class="mms-chip${m.outcome === 'win' ? ' mms-chip--good' : ''}">${m.outcome === 'win' ? 'Won' : m.outcome === 'loss' ? 'Lost' : 'Level'}</span></div>`).join('')}</div>` : ''}
+          <div class="mms-col" style="gap:8px;margin-top:12px">${games.map((g, n) => `<button type="button" class="${n === 0 ? 'mms-cta' : 'mms-btn mms-btn--block'}" data-rvgo="${esc(g)}">${icon('flag')}Challenge in ${esc(gshort(g))}</button>`).join('')}</div>`;
+        on(b, '[data-rvgo]', 'click', (e, t) => { close(); sendGo(conn, t.dataset.rvgo, r); });
+      }).catch(e => { b.innerHTML = `<div class="mms-empty"><p>${e.status === 0 ? 'This needs a connection.' : esc(e.message)}</p></div>`; });
+    } });
+  }
+  // the group as a sheet (the hub, and Boards, Week): the same parts as the Boards tab, then the answered challenges
   function rivalsSheet(conn, o) {
     o = o || {};
-    return sheet({ title: 'Rivals', onClose: o.onClose, body: (b) => {
-      b.innerHTML = '<div class="mms-empty"><div class="mms-skel" style="width:70%"></div><div class="mms-skel" style="width:55%"></div></div>';
-      const gname = id => (G.get(id) || { name: id }).name;
-      const box = (items) => `<div class="mms-paper" style="padding:0;overflow:hidden">${items.join('')}</div>`;
-      conn.social.rivals().then(r => {
-        const waiting = r.invites.filter(i => i.status === 'waiting'), recent = r.invites.filter(i => i.status === 'answered');
-        const said = i => `${esc(i.from)} ${i.kind === 'back' ? 'sent a win back' : 'wants a rematch'}`;
-        b.innerHTML = (waiting.length ? `<p class="mms-kicker" style="margin:4px 0 8px">Waiting for you</p>` + box(waiting.map(i => `<div class="mms-prow"><span><b>${said(i)}</b><br><span class="mms-tiny mms-ink-2" style="font-weight:400">${esc(gname(i.game))}${DOT}No. ${i.no}${DOT}${esc(i.summary)}</span></span>
-            <button class="mms-btn mms-btn--sm" data-playch="${esc(i.code)}" data-g="${esc(i.game)}">Play</button></div>`)) : '')
-          + (r.rivals.length ? `<p class="mms-kicker" style="margin:12px 0 8px">Your rivals${DOT}every game</p>` + box(r.rivals.map(x => `<div class="mms-prow"><b>${esc(x.name)}</b><span class="mms-ink-2" style="font-weight:600">${esc(x.line)}</span></div>`))
-            : '<p class="mms-p mms-small">Rivals come from challenges. Share a result, or take a friend\'s challenge, and you are rivals: no friend request. Each week your rivals form your rival league in Boards, Week.</p>')
-          + (recent.length ? `<p class="mms-kicker" style="margin:12px 0 8px">Answered</p>` + box(recent.map(i => `<div class="mms-prow"><span><b>${said(i)}</b><br><span class="mms-tiny mms-ink-2" style="font-weight:400">${esc(gname(i.game))}${DOT}No. ${i.no}</span></span><span class="mms-ink-2" style="font-weight:600">${esc(i.line || '')}</span></div>`)) : '');
-      }).catch(e => { b.innerHTML = `<div class="mms-empty"><p>${e.status === 0 ? 'Rivals need a connection.' : esc(e.message)}</p></div>`; });
-      // a challenge opens in its own game, with its sheet (the same path as a challenge link)
-      on(b, '[data-playch]', 'click', (e, t) => { const g = G.get(t.dataset.g); root.location.href = new URL(`${g ? g.path : '/'}?challenge=${encodeURIComponent(t.dataset.playch)}`, root.location.href).href; });
+    return sheet({ title: 'Friends and rivals', onClose: o.onClose, body: (b) => {
+      const top = el('<div></div>'), done = el('<div></div>'); b.append(top, done);
+      circle(top, conn, { game: o.game, inviteUrl: o.inviteUrl });
+      pulse(conn).then(d => { const recent = d ? d.invites.filter(i => i.status === 'answered') : []; if (!recent.length) return;
+        done.innerHTML = `<p class="mms-kicker" style="margin:12px 0 8px">Answered</p><div class="mms-paper" style="padding:0;overflow:hidden">${recent.map(i => `<div class="mms-prow"><span><b>${esc(said(i))}</b><br><span class="mms-tiny mms-ink-2" style="font-weight:400">${esc(gname(i.game))}${DOT}No. ${i.no}</span></span><span class="mms-ink-2" style="font-weight:600">${esc(i.line || '')}</span></div>`).join('')}</div>`; }).catch(() => {});
     } });
   }
   const rivalsRow = (conn, attrs) => { const c = conn.social.rivalsSeen ? conn.social.rivalsSeen() : null;
@@ -330,6 +469,9 @@
         <div class="mms-slot" data-slot="in-card"></div>
         <button class="mms-cta" data-play>${icon(rec ? 'boards' : 'play')}${esc(ctaLabel)}</button>
         ${rec ? '<button class="mms-qb mms-qb--ghost" data-replay>Practice replay</button>' : ''}</section>`);
+      // friends and rivals (2026-11-17): what waits for the player and the replies since the last look, above the daily card
+      hooks[g.id] = { play: o.onPlay, replay: o.onReplay, archive: o.onArchive, board: o.onBoard, store };
+      if (conn && !conn.noApi) { const rv = el('<div class="mms-slot" data-slot="rivals"></div>'); low.append(rv); rivalStrip(rv, conn, { game: g.id, max: 2, onOpen: () => { boardNext.scope = 'friends'; if (o.onBoard) o.onBoard(); } }); }
       low.append(card);
       // the game's row in the card (the helper picker), and the old slot under it. Called on every draw, because the title redraws
       // when the server answers; the game fills the slot again each time.
@@ -489,6 +631,18 @@
     }
     // the share link and card: a challenge for the ranked go, made before the tap (a phone shares only straight from the tap)
     if (!lr && conn && !conn.noApi && store && store.result && key === M.dateKey()) store.result(key).then(r => (r && r.status !== 'flagged' ? prepareShare(conn, g.id, key, o.url) : null)).then(x => { prepared = x; }).catch(() => {});
+    // friends and rivals (2026-11-17). The first share on a device asks for a name first ("Your friend sees Guest 98KT"); the share then
+    // runs from the sheet's own tap, with the card made again under the new name (a phone shares only straight from a tap)
+    if (conn && !conn.noApi) card.cta.addEventListener('click', e => {
+      if (!needsName(conn)) return;
+      e.stopImmediatePropagation();
+      nameFirst(conn, `Your friend sees ${conn.identity.name()}. Pick a name, and the challenge shows it.`, { skip: `Share as ${conn.identity.name()}`,
+        next: { label: 'Share', run: () => card.cta.click(), ready: () => (prepared ? prepareFrom(conn, { code: prepared.code }, o.url).then(x => { prepared = x; }) : null) } });
+    }, true);
+    // a go the player chose to send from Friends and rivals before playing it: it goes once the server has it
+    const later = !o.practice && conn && !conn.noApi && conn.social.sendLaterFor ? conn.social.sendLaterFor(g.id, key) : null;
+    if (later && store && store.result) store.result(key).then(r => (r && r.status !== 'flagged' ? conn.social.sendGo(g.id, key, later.to) : null))
+      .then(x => { if (!x) return; conn.social.dropSendLater(); vsNode.hidden = false; vsNode.append(el(`<p class="mms-ch__vs">Sent to ${esc(later.toName)}. It waits in their list.</p>`)); }).catch(() => {});
     return { el: col, panel };
   }
 
@@ -548,7 +702,7 @@
       ${A ? sect('Access', [acc('motion', 'Reduce motion', 'motion', A.reduceMotion), acc('text', 'Larger text', 'text', A.largeText), acc('contrast', 'High-contrast HUD', 'contrast', A.highContrast)]) : ''}
       ${sect('More', [{ icon: 'help', title: WORDS.howto, attrs: 'data-go="howto"' }, o.lab ? { icon: 'lab', title: o.lab.title, attrs: 'data-go="lab"' } : null,
         rwStore() ? { icon: 'bag', title: 'Kit and upgrades', value: `Level ${rwStore().view().level}`, attrs: 'data-go="kit"' } : null,
-        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? leaguesRow(conn, 'data-go="leagues"') : null, api ? rivalsRow(conn, 'data-go="rivals"') : null,
+        api ? { icon: 'you', title: 'Your player', attrs: 'data-go="me"' } : null, api ? leaguesRow(conn, 'data-go="leagues"') : null, /* Rivals moved to Boards, Friends and rivals (2026-11-17) */
         { icon: 'report', title: WORDS.feedback, attrs: 'data-go="feedback"' }, { icon: 'flag', title: 'Privacy', attrs: 'data-go="privacy"' }])}
       ${foot(o.foot || [])}</div>`);
     mount.innerHTML = ''; mount.append(col);
@@ -578,7 +732,8 @@
   // verified results; a group club board shows every result, as before.
   function board(mount, o) {
     const conn = o.conn, games = o.games || [o.game];
-    const st = { game: o.game || games[0], scope: o.scope || 'today', club: o.club || null, league: o.league || null, division: o.division || 'all', weekGame: games.length > 1 ? 'all' : games[0] };
+    const st = { game: o.game || games[0], scope: o.scope || boardNext.scope || 'today', club: o.club || null, league: o.league || null, division: o.division || 'all', weekGame: games.length > 1 ? 'all' : games[0] };
+    boardNext.scope = null; // used once: the title strip's See all opens Friends and rivals
     let leaguesSynced = false; // the Week tab: Everyone, the rival league, then the player's friend leagues (SOCIAL.md)
     st.period = o.period || 'week'; // 'week' (the best 5 days) or 'month' (the best 3 weeks), Nelson 2026-11-03
     const col = el('<div class="mms mms-col" style="width:100%"></div>'); mount.innerHTML = ''; mount.append(col);
@@ -595,14 +750,15 @@
       let html = '';
       if (games.length > 1 && st.scope !== 'week') html += tabs(games.map(id => [id, G.get(id).name]), st.game, 'game', true);
       // no Clubs tab since 2026-11-03 (Nelson): rivals and the rival league are the social layer; the club code stays for later (CLUBS.md)
-      html += tabs([['today', 'Today'], ['friends', 'Friends'], ['week', 'Week']], st.scope, 'scope');
+      // Friends and rivals: one group since 2026-11-17 (the scope keeps its old id, friends). Rivals left You, Settings for this tab
+      html += tabs([['today', 'Today'], ['friends', 'Friends and rivals'], ['week', 'Week']], st.scope, 'scope').replace('class="mms-tabs"', 'class="mms-tabs mms-tabs--fit"');
       if (st.scope === 'week' && games.length > 1) html += tabs([['all', 'All games']].concat(games.map(id => [id, G.get(id).name])), st.weekGame, 'wgame', true);
       if (st.scope === 'week' && !conn.noApi) {
         if (!leaguesSynced) { leaguesSynced = true; try { await conn.social.leagues(); } catch (e) { /* the device copy */ } }
         const ls = conn.social.myLeagues(); if (st.league && st.league !== '@rivals' && !ls.some(l => l.code === st.league)) st.league = null;
         const chip = (id, label, on) => `<button class="mms-chip" aria-pressed="${on}" data-league="${esc(id)}" style="text-transform:none;letter-spacing:0;font-size:13px;${on ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${esc(label)}</button>`;
         html += tabs([['week', 'This week'], ['month', 'This month']], st.period, 'period', true);
-        html += `<div class="mms-row">${chip('', 'Everyone', !st.league)}${chip('@rivals', 'Rivals', st.league === '@rivals')}${ls.map(l => chip(l.code, l.name, l.code === st.league)).join('')}<button class="mms-chip" data-leagues style="text-transform:none;letter-spacing:0;font-size:13px">+ League</button></div>`;
+        html += `<div class="mms-row">${chip('', 'Everyone', !st.league)}${chip('@rivals', 'Friends and rivals', st.league === '@rivals')}${ls.map(l => chip(l.code, l.name, l.code === st.league)).join('')}<button class="mms-chip" data-leagues style="text-transform:none;letter-spacing:0;font-size:13px">+ League</button></div>`;
       }
       // one board per Daily with two chips (docs/systems-design.md 1.2): Everyone, and Pro and Elite (ranked among those levels only)
       if (g && g.divisions) { const chip = (id, label) => `<button class="mms-chip" aria-pressed="${st.division === id}" data-div="${esc(id)}" style="text-transform:none;letter-spacing:0;font-size:13px;${st.division === id ? 'background:var(--mms-cream);color:var(--mms-brown)' : ''}">${esc(label)}</button>`;
@@ -617,10 +773,12 @@
       // "Your clubs" sits above the global list when the player has clubs (short, and theirs), and under it as a prompt when not
       const yoursBox = '', yoursFirst = false; // "Your clubs" left with the Clubs tab (2026-11-03)
       if (yoursFirst) html += yoursBox;
+      if (st.scope === 'friends' && !conn.noApi) html += '<div data-circle></div>';
       html += '<section class="mms-paper" aria-live="polite"><div data-list><div class="mms-empty"><div class="mms-skel" style="width:70%"></div><div class="mms-skel" style="width:55%"></div><div class="mms-skel" style="width:62%"></div></div></div></section>';
       if (!yoursFirst) html += yoursBox;
       col.innerHTML = html;
-      const list = col.querySelector('[data-list]');
+      const list = col.querySelector('[data-list]'), cir = col.querySelector('[data-circle]');
+      if (cir) circle(cir, conn, { game: st.game, inviteUrl: o.inviteUrl });
       if (st.scope === 'club' && !st.club) { list.innerHTML = `<div class="mms-empty"><p>A club is a daily board for a community, like r/Cricket. Your ranked result counts on every club you are in.</p><button class="mms-btn" data-pick>Find a club</button><button class="mms-link" data-joinclub>Have a group code?</button></div>`; return; }
       const open = st.scope === 'club' && !!M.clubs.get(st.club);
       try {
@@ -630,8 +788,8 @@
           const month = st.period === 'month', rivals = st.league === '@rivals', lgc = !rivals && st.league;
           const w = month ? await conn.social.month({ game: st.weekGame, scope: rivals ? 'rivals' : lgc ? 'league' : 'today', league: lgc || undefined })
             : rivals ? await conn.social.week({ game: st.weekGame, scope: 'rivals' }) : lgc ? await conn.social.leagueWeek(lgc, { game: st.weekGame }) : await conn.social.week({ game: st.weekGame, scope: 'today' });
-          const when = month ? 'this month' : 'this week', title = rivals ? 'Your rivals' : w.league ? w.league.name : '';
-          const sub = rivals ? (w.total > 1 ? 'You and everyone you have challenged, or who took your challenge.' : 'Share a result or take a friend\'s challenge to make a rival.')
+          const when = month ? 'this month' : 'this week', title = rivals ? 'Friends and rivals' : w.league ? w.league.name : '';
+          const sub = rivals ? (w.total > 1 ? 'You, your friends, and everyone who answered a challenge with you.' : 'Send your link, or share a result, to start your group.')
             : w.league ? (w.lastWeek && !month ? `Last week: ${esc(w.lastWeek.name)} won with ${w.lastWeek.points} pts` : 'A private board. It starts again each Monday.') : '';
           const lgHead = title ? `<div class="mms-board__head" style="flex-wrap:wrap;row-gap:2px"><b style="font:700 19px/1.2 var(--mms-font-ui)">${esc(title)}</b><span class="mms-tiny mms-ink-2">${esc(plural(w.total, 'player'))} ${when}</span>
               <span class="mms-tiny mms-ink-2" style="flex-basis:100%">${sub}</span></div>` : '';
@@ -639,7 +797,7 @@
           list.innerHTML = lgHead + `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">${month ? `${esc(mName)}${DOT}${plural(w.weeks.length, 'week')}` : `Week of ${esc(w.week)}`}</span><span class="mms-tiny mms-ink-2">${month ? `Your best ${w.best} weeks count. Max ${w.max}` : `Your best ${w.best} days count. Max ${w.max}`}</span></div>` +
             (w.rows.length ? `<ol class="mms-board">${rowsHtml(w.rows, true)}${w.me && !w.rows.some(r => r.me) ? '<li class="mms-board__gap">...</li>' + rowsHtml([w.me], true) : ''}</ol>` : `<div class="mms-empty"><p>No dailies played ${when} yet.</p></div>`);
           if (lgc) list.append(el(`<div class="mms-empty" style="padding-top:8px"><div class="mms-row"><button class="mms-btn mms-btn--sm" data-leaguelink>Copy the league link</button><button class="mms-btn mms-btn--sm" data-leaveleague>Leave league</button></div></div>`));
-          if (rivals) list.append(el(`<div class="mms-empty" style="padding-top:8px"><button class="mms-btn mms-btn--sm" data-rivalsheet>Your rivals and their records</button></div>`));
+          if (rivals) list.append(el(`<div class="mms-empty" style="padding-top:8px"><button class="mms-btn mms-btn--sm" data-rivalsheet>Records and challenges</button></div>`));
         } else {
           const b = await conn.social.board(st.game, { scope: open ? 'open' : st.scope, club: st.club, division: st.division });
           st.division = b.division;
@@ -648,11 +806,10 @@
               <span class="mms-kicker" style="color:var(--mms-paper-ink-2);flex-basis:100%">${esc(g.name)} #${b.no}${b.division && g.divisions ? DOT + esc(chipLabel(b.division)) : ''}${DOT}${esc(plural(b.members, 'member'))}</span></div>`
             : `<div class="mms-board__head"><span class="mms-kicker" style="color:var(--mms-paper-ink-2)">${esc(g.name)} #${b.no}${b.division && g.divisions ? DOT + esc(chipLabel(b.division)) : ''}</span><span class="mms-tiny mms-ink-2">${esc(plural(b.total, 'player'))}</span></div>`;
           const meRow = b.me && !b.rows.some(r => r.me) ? '<li class="mms-board__gap">...</li>' + rowsHtml(b.near.length ? b.near : [b.me]) : '';
-          const empty = st.scope === 'friends' ? `<div class="mms-empty"><p>No friends on today's board yet. Send your link: anyone who opens it joins your Friends board.</p><button class="mms-btn" data-invite>Copy my link</button></div>`
+          const empty = st.scope === 'friends' ? `<div class="mms-empty"><p>Nobody from your friends and rivals has played today's ${esc(g.name)} yet.</p></div>`
             : open ? `<div class="mms-empty"><p>No checked result in ${esc(b.name)} today yet. The first one sets the mark.</p></div>` : `<div class="mms-empty"><p>Nobody has played today's daily yet. The first result sets the mark.</p></div>`;
           list.innerHTML = head + (b.rows.length ? `<ol class="mms-board">${rowsHtml(b.rows)}${meRow}</ol>` : empty);
           if (b.me && player && !player.handle) list.append(el('<div class="mms-empty" style="padding-top:8px"><button class="mms-btn" data-name>Pick a name for the board</button></div>'));
-          if (st.scope === 'friends' && b.rows.length) list.append(el('<div class="mms-empty" style="padding-top:8px"><button class="mms-btn mms-btn--sm" data-invite>Invite a friend</button></div>'));
           if (open) list.append(el(`<div class="mms-empty" style="padding-top:8px"><p class="mms-tiny">Top ten today. Only results checked by a replay count here.</p><div class="mms-row"><button class="mms-btn mms-btn--sm" data-clublink>Copy the club link</button><button class="mms-btn mms-btn--sm" data-leaveopen>Leave club</button></div></div>`));
           else if (st.scope === 'club' && st.club) list.append(el(`<div class="mms-empty" style="padding-top:8px"><div class="mms-row"><span class="mms-chip">Code ${esc(st.club)}</span><button class="mms-btn mms-btn--sm" data-clublink>Copy the club link</button></div></div>`));
           if (st.scope === 'today') yours();
@@ -690,7 +847,7 @@
     on(col, '[data-retry]', 'click', () => draw());
     on(col, '[data-league]', 'click', (e, t) => { st.league = t.dataset.league || null; draw(); });
     on(col, '[data-period]', 'click', (e, t) => { st.period = t.dataset.period; draw(); });
-    on(col, '[data-rivalsheet]', 'click', () => rivalsSheet(conn, {}));
+    on(col, '[data-rivalsheet]', 'click', () => rivalsSheet(conn, { game: games.length === 1 ? games[0] : null, inviteUrl: o.inviteUrl }));
     on(col, '[data-leagues]', 'click', () => leagueSheet(conn, { url: o.inviteUrl, onClose: () => { leaguesSynced = false; draw(); } }));
     on(col, '[data-leaguelink]', 'click', () => copy(conn.social.link(o.inviteUrl || root.location.href.split('?')[0], { league: st.league }), 'League link copied'));
     on(col, '[data-leaveleague]', 'click', async () => { try { await conn.social.leaveLeague(st.league); st.league = null; draw(); } catch (e) { toast(e.message); } });
@@ -703,12 +860,12 @@
   // a challenge made already (a round, a send-back, a rematch): its link page and the API card, ready for the tap
   async function prepareFrom(conn, ch, url) {
     const at = new URL(url || root.location.href);
-    let blob = null; try { const r = await fetch(new URL(`${conn.base}/cards/${ch.code}.png`, root.location.href).href); if (r.ok) blob = await r.blob(); } catch (e) { /* the canvas card */ }
+    let blob = null; try { const r = await fetch(new URL(`${conn.base}/cards/${ch.code}.png?n=${encodeURIComponent(conn.identity.name())}`, root.location.href).href) /* the name in the address: a new name is a new card, not a cached one */; if (r.ok) blob = await r.blob(); } catch (e) { /* the canvas card */ }
     return { code: ch.code, page: new URL(ch.path || '/c/' + ch.code, at.origin).href, blob };
   }
   async function prepareShare(conn, game, key, url) {
     const ch = await conn.social.createChallenge(game, key), at = new URL(url || root.location.href);
-    let blob = null; try { const r = await fetch(new URL(`${conn.base}/cards/${ch.code}.png`, root.location.href).href); if (r.ok) blob = await r.blob(); } catch (e) { /* the canvas card */ }
+    let blob = null; try { const r = await fetch(new URL(`${conn.base}/cards/${ch.code}.png?n=${encodeURIComponent(conn.identity.name())}`, root.location.href).href) /* the name in the address: a new name is a new card, not a cached one */; if (r.ok) blob = await r.blob(); } catch (e) { /* the canvas card */ }
     return { code: ch.code, page: new URL(ch.path, at.origin).href, blob };
   }
   // the link carries the club the result names, else the player's first club, so a friend joins the same board (CLUBS.md)
@@ -855,6 +1012,10 @@
     const n = el(`<nav class="mms mms-tabbar" aria-label="${esc(o.label || 'Main')}">${o.items.map(it => `<button type="button" data-tab="${esc(it.id)}">${icon(it.icon)}<span>${esc(it.label)}</span></button>`).join('')}</nav>`);
     const set = id => n.querySelectorAll('[data-tab]').forEach(b => { if (b.dataset.tab === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     n.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b && o.onPick) o.onPick(b.dataset.tab); });
+    // friends and rivals (2026-11-17): the challenges waiting and the replies since the last look, as a count on the Boards tab
+    const bt = o.items.find(it => it.icon === 'boards'), bb = bt && n.querySelector(`[data-tab="${CSS.escape(bt.id)}"]`);
+    if (bb) { const dot = el('<span class="mms-tabbar__badge" data-badge hidden></span>'); bb.append(dot);
+      const f = c => { dot.hidden = !c; dot.textContent = c > 9 ? '9+' : String(c); bb.setAttribute('aria-label', c ? `${bt.label}, ${c} new from friends and rivals` : bt.label); }; tabBars.push(f); f(badgeCount()); }
     set(o.current); return { el: n, set, show(v) { n.hidden = !v; } };
   }
   // a picker: a sheet with a radio list; the chosen row shows its description. Picking closes it unless o.stay
@@ -1032,7 +1193,7 @@
     } });
   }
 
-  root.MMStudiosUI = { goalsSheet, archiveSheet, dayLinkSheet, BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, challengeSheet, leagueSheet, leaguesRow, prepareShare, prepareFrom, rivalsSheet, rivalsRow, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
+  root.MMStudiosUI = { goalsSheet, archiveSheet, dayLinkSheet, BASE, esc, el, toast, copy, sheet, askHandle, account, clubSheet, clubPicker, clubSwap, acceptLinks, clubsRow, challengeSheet, leagueSheet, leaguesRow, prepareShare, prepareFrom, rivalsSheet, rivalsRow, rivalSheet, rivalStrip, circle, pulse, nameFirst, pline, dailyCard, title, result, board, share, shareImage, icon, head, options, steps, stars, statTiles, calendar, segmented, BUG,
     appbar, row, rows, switchHtml, qb, bars, tabbar, picker, bigbug, howCards, foot, ICONS,
     WORDS, assistText, levelText, resultCard, pause, howto, settings, levelStrip, bagSheet, kitSheet, ladder, achievements, locker, earned };
 })(typeof window !== 'undefined' ? window : globalThis);
