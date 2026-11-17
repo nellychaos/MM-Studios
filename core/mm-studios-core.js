@@ -458,6 +458,21 @@
       week: o => conn.request('GET', '/week?' + q(o || {})),
       month: o => conn.request('GET', '/month?' + q(o || {})),  // { game, scope, club, league, month: 'YYYY-MM' }: the best 3 weeks  // { game: 'smash' | 'sixes' | 'all', scope, club, week }
       me: () => conn.request('GET', '/me'),
+      // ---- friends and rivals where players look (SOCIAL.md "Friends and rivals", 2026-11-17): the title, the hub and the tab badge ----
+      // the replies to my challenges since this device last looked: { now, since, items: [{ name, rival, game, day, outcome, line, detail }] }
+      activity: since => conn.request('GET', '/rivals/activity?' + q({ since: since === undefined ? X.seenAt() : since })),
+      seenAt: () => be('mms.rivals.seen') || undefined, // the last look (the server's time), kept on the device
+      markSeen: at => be('mms.rivals.seen', at || new Date().toISOString()),
+      // one friend or rival: the record in each game and the last 10 games between you
+      rival: code => conn.request('GET', `/rivals/${encodeURIComponent(code)}`),
+      // Challenge, from the list: today's ranked go goes to that friend or rival and waits in their list. With no go yet, the device keeps
+      // the wish and the result sends the go when the server has it (sendLater, sendLaterFor)
+      sendGo: (game, day, to) => conn.request('POST', '/challenges', { game, day: day || undefined, to, kind: 'challenge' }),
+      sendLater: (game, day, to, toName) => writeJSON(be, 'mms.sendto', { game, day, to, toName }),
+      sendLaterFor: (game, day) => { const s = readJSON(be, 'mms.sendto', null); return s && s.game === game && (!day || s.day === day) ? s : null; },
+      dropSendLater: () => be('mms.sendto', null),
+      // a rematch the player asked for and has not played yet, for a game (any day)
+      rematchOpen: game => { const r = readJSON(be, KEY.rematch, null); return r && (!game || r.game === game) ? r : null; },
       clubs: () => conn.request('GET', '/clubs'),
       createClub: name => conn.request('POST', '/clubs', { name }),
       joinClub: code => conn.request('POST', `/clubs/${encodeURIComponent(code.toUpperCase())}/join`, {}),
@@ -475,7 +490,8 @@
         const ch = u.searchParams.get('challenge'), lg = u.searchParams.get('league'), clean = () => { u.searchParams.delete('f'); u.searchParams.delete('club'); u.searchParams.delete('challenge'); u.searchParams.delete('league'); hist = hist || root.history; if (hist && hist.replaceState) hist.replaceState(null, '', u.pathname + u.search + u.hash); };
         if (!f && !ch && !lg) { if (club) clean(); return done; }
         await conn.identity.ensure();
-        if (f && conn.identity.player() && f !== conn.identity.player().friendCode) { try { done.friend = await X.addFriend(f); } catch (e) { done.friendError = e.message; } }
+        // a friend link makes a friend (and so a rival). The friend code in a challenge link does not: the reply makes the rival (2026-11-17)
+        if (f && !ch && conn.identity.player() && f !== conn.identity.player().friendCode) { try { done.friend = await X.addFriend(f); } catch (e) { done.friendError = e.message; } }
         // ?challenge=ABC2345 (a "beat my score" link, SOCIAL.md): take it, so this player's go on that day is the reply
         if (ch && /^[A-Za-z0-9]{7}$/.test(ch)) { try { done.challenge = await X.takeChallenge(ch); } catch (e) { done.challengeError = e.message; } }
         // ?league=ABCD2345 (a friend league): join it

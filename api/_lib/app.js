@@ -164,7 +164,8 @@ async function clubStanding(a) {
 
 // ---- boards ----
 async function scopeFilter(p, o, params) {
-  if (o.scope === 'friends') { if (!p) throw new HttpError(401, 'no_token'); params.push(p.id); return ` and a.player_id in (select friend_id from friends where player_id = $${params.length} union select $${params.length}::uuid)`; }
+  // friends and rivals are one group since 2026-11-17 (SOCIAL.md): the Friends board and the rival league are the same players
+  if (o.scope === 'friends') return SOCIAL.rivalFilter(p, params);
   if (o.scope === 'club') {
     const c = await db.one('select * from clubs where code = $1', [String(o.club || '').toUpperCase()]);
     if (!c) throw new HttpError(404, 'unknown_club', 'No club with that code');
