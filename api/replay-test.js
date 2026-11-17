@@ -186,6 +186,15 @@ ok(Games.today('smash', '2026-11-01').rule.id === 'standard' && Games.today('sma
       ok(wz.matched, `Scout Swing: a Weekend on the ${name} v2 holes replays (${day(w)}, ${W.rec.holes.join(', ')}: ${W.rec.strokes.join('-')})`);
       { const rec = clone(N.rec); rec.holes = rec.holes.map(id => isNew(id) ? swap(id, oldOf) : id); ok(G3.replay(rec, N.inputs).problems.some(q => /holes do not match/.test(q)), `Scout Swing: an old ${name} hole claimed on a new day is caught`); }
       { const rec = clone(OLD.rec), sub = id => { const P = HO.hole(id).par, q = HO.SPECS.find(s => re.test(s.id) && s.par === P); return q.id + id.slice(base(id).length); }; rec.holes = rec.holes.map(id => isOld(id) ? swap(id, newOf) : joins ? sub(id) : id); ok(G3.replay(rec, OLD.inputs).problems.some(q => /holes do not match/.test(q)), `Scout Swing: a new ${name} hole claimed on an old day is caught`); } } }
+  // v9c Granite Knoll redesigned (golf-v3/holes.js MY3_FROM): the last days with my2v2 replay, a Daily with my2v3 replays, and either id
+  // claimed on the other's day is caught
+  { const HO = require('../golf-v3/holes.js'), RU = require('../golf-v3/rules.js'), day = d => new Date(Date.parse(HO.MY3_FROM + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10), has = (k, id) => RU.round(k, 'daily').holes.some(h => h.split('@')[0] === id);
+    let b = -1, a = 0; while (!has(day(b), 'my2v2')) b--; while (!has(day(a), 'my2v3')) a++;
+    const O = playRound(day(b), 'daily', 1), N = playRound(day(a), 'daily', 1), y = G3.replay(O.rec, O.inputs), z = G3.replay(N.rec, N.inputs);
+    ok(y.matched, `Scout Swing: a Daily with the old Granite Knoll (my2v2) replays (${day(b)}, ${O.rec.holes.join(', ')}: ${O.rec.strokes.join('-')})`);
+    ok(z.matched && Games.get('swing').check(N.rec).length === 0, `Scout Swing: a Daily with the new Granite Knoll (my2v3) replays (${day(a)}, ${N.rec.holes.join(', ')}: ${N.rec.strokes.join('-')})`);
+    { const rec = clone(N.rec); rec.holes = rec.holes.map(id => id.replace(/^my2v3@/, 'my2v2@')); ok(G3.replay(rec, N.inputs).problems.some(q => /holes do not match/.test(q)), 'Scout Swing: my2v2 claimed on a my2v3 day is caught'); }
+    { const rec = clone(O.rec); rec.holes = rec.holes.map(id => id.replace(/^my2v2@/, 'my2v3@')); ok(G3.replay(rec, O.inputs).problems.some(q => /holes do not match/.test(q)), 'Scout Swing: my2v3 claimed on a my2v2 day is caught'); } }
   // the assist levels (golf-v3/rules.js LEVELS): Beginner and Amateur help the strike in the sim, so a record replays at its own level.
   // The rounds are played by the difficulty harness's median golfer (tools/difficulty/swing.js), which logs a target ring as the game does
   { const SWB = require('../tools/difficulty/swing.js'), RU = require('../golf-v3/rules.js'), HO = require('../golf-v3/holes.js');

@@ -38,7 +38,7 @@ T('holes', () => { const R = { 3: [120, 190], 4: [270, 400] /* v4: 270 lets sm7 
 // v6 relief (Arvenwald, course 'alpine'): real elevation, kept out of the Daily and the Weekend, plays-like from the sim, a small lie, safe drops
 T('relief', () => { const AL = HO.SPECS.filter(s => s.course === 'alpine' && !s.retired) /* v9: the live course (my1v2 to my9v2); the v6 holes are retired */, dz = AL.map(s => { const h = HO.hole(s.id); return h.h(...h.cup) - h.h(...h.tee); });
   ok(AL.length === 9 && AL.every(s => s.relief), 'nine relief holes on Arvenwald');
-  ok(dz.filter(v => Math.abs(v) >= 14).length >= 6 && dz.filter(v => Math.abs(v) >= 25).length >= 4 && dz.some(v => v > 10) && dz.some(v => v < -40), 'tens of metres between tee and green, up and down: ' + dz.map(v => v.toFixed(0)).join(' '));
+  ok(dz.filter(v => Math.abs(v) >= 14).length >= 5 /* v9c: five, since Granite Knoll v3 climbs 6 m, not 21 */ && dz.filter(v => Math.abs(v) >= 25).length >= 4 && dz.some(v => v > 10) && dz.some(v => v < -40), 'tens of metres between tee and green, up and down: ' + dz.map(v => v.toFixed(0)).join(' '));
   let daily = 0, week = 0; for (let d = 0; d < 120; d++) { const k = new Date(Date.UTC(2026, 9, 20 + d)).toISOString().slice(0, 10), bad = id => k < HO.MY2_FROM ? /^my/.test(id) : /^my\d(@|$)/.test(id); if (RU.round(k, 'daily').holes.some(bad)) daily++; if (RU.round(k, 'weekend').holes.some(bad)) week++; }
   ok(!daily && !week, `neither the ranked Daily nor the Weekend draws an Arvenwald hole before ${HO.MY2_FROM}, nor a v6 one after (120 days: ${daily} and ${week})`); // v9: the v2 course joins the pools from MY2_FROM
   ok(HO.POOLS[0].ids.length === 27 && !HO.POOLS[0].ids.some(id => /^my/.test(id)), 'the Daily and Weekend pool is the 27 holes, written out');
@@ -93,8 +93,8 @@ T('v8 Saltmarsh v2', () => { const V2 = HO.SPECS.filter(s => /^sm\dv2$/.test(s.i
 const C9 = [['lw', 'scout', 'LW2_FROM', '453443544'], ['hp', 'heron', 'HP2_FROM', '435443545'], ['my', 'alpine', 'MY2_FROM', '435434435']];
 T('v9 courses v2', () => { const NEW9 = ['quarry', 'haha', 'cant', 'fan', 'knoll'], isNew = s => /^(lw|hp|my)\dv2$/.test(s.id), dates = [HO.SM2_FROM];
   const v9 = s => (s.lift || []).some(L => NEW9.includes(L.type) || (L.type === 'ridge' && L.top) || (L.type === 'gorge' && L.jag)) || s.layers.some(L => L.bulk || L.under) || (s.trees || []).some(t => Array.isArray(t) && t.length !== 4);
-  ok(HO.SPECS.filter(s => !/v2$/.test(s.id)).every(s => !v9(s)), 'no older hole uses a v9 feature (new lift types, ridge top, gorge jag, a wall at the water, a tree species)');
-  for (const [p, course, FROM, pars] of C9) { const re = new RegExp('^' + p + '\\dv2$'), V = HO.SPECS.filter(s => re.test(s.id)), OLD = HO.SPECS.filter(s => s.retired && re.test(s.retired)), from = HO[FROM]; dates.push(from);
+  ok(HO.SPECS.filter(s => !/v[23]$/.test(s.id)).every(s => !v9(s)), 'no older hole uses a v9 feature (new lift types, ridge top, gorge jag, a wall at the water, a tree species)');
+  for (const [p, course, FROM, pars] of C9) { const re = new RegExp('^' + p + '\\dv2$'), V = HO.SPECS.filter(s => s.course === course && !s.retired && /v\d$/.test(s.id)) /* v9c: the live course (my2v3 in place of my2v2) */, isV = id => re.test(id) || V.some(s => s.id === id), OLD = HO.SPECS.filter(s => s.retired && re.test(s.retired)), from = HO[FROM]; dates.push(from);
     ok(V.length === 9 && V.every(s => s.course === course && !s.retired) && V.map(s => s.par).join('') === pars, `${p}: nine new holes on course ${course} (${V.map(s => s.id + ' ' + s.par).join(', ')})`);
     ok(V.every(s => !HO.SPECS.some(o => o !== s && o.name === s.name)), `${p}: every new hole has its own name`);
     ok(OLD.length === 9 && OLD.every(s => s.course === course && !re.test(s.id)), `${p}: the nine old holes stay for their replays, retired in favour of the new ids`);
@@ -102,12 +102,12 @@ T('v9 courses v2', () => { const NEW9 = ['quarry', 'haha', 'cant', 'fan', 'knoll
     ok(new Date(from + 'T00:00:00Z').getUTCDay() === 1 && from >= HO.SM2_FROM, `${p}: the new pool starts on a Monday, not before Saltmarsh v2 (${from})`);
     const day = d => new Date(Date.parse(from + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10); let before = 0, after = 0; const seen = new Set();
     for (let d = -28; d < 56; d++) for (const m of ['daily', 'weekend']) { const ids = RU.round(day(d), m).holes.map(id => id.split('@')[0]);
-      if (d < 0 && ids.some(id => re.test(id))) before++; if (d >= 0 && ids.some(id => OLD.some(o => o.id === id))) after++; if (d >= 0) ids.filter(id => re.test(id)).forEach(id => seen.add(id)); }
-    ok(!before && !after && seen.size === 9, `${p}: the days before ${from} keep the old holes, the days from it draw all nine new ones (${before} and ${after} mixed rounds, ${seen.size} new holes seen in 56 days)`); }
+      if (d < 0 && ids.some(isV)) before++; if (d >= 0 && ids.some(id => OLD.some(o => o.id === id))) after++; if (d >= 0) ids.filter(isV).forEach(id => seen.add(id)); }
+    ok(!before && !after && V.every(s => seen.has(s.id)), `${p}: the days before ${from} keep the old holes, the days from it draw all nine new ones (${before} and ${after} mixed rounds, ${seen.size} new holes seen in 56 days)`); }
   ok(dates.every(d => d === dates[0]), 'the four v2 courses start on the same Monday (Nelson, 2026-11-13: all of them now): ' + dates.join(', '));
   const H = id => HO.hole(id);
   // v9b: the first cut round a v2 green (layer under: 1) never takes fairway, so the approach fairway runs up to the fringe (the 'lip', Nelson 2026-11-13)
-  { let bad = 0, n = 0; for (const s of HO.SPECS.filter(s => /v2$/.test(s.id))) { const h = H(s.id), c = h.contour(), g = h.green, ring = s.layers.find(L => L.under), P0 = ring && HO.build({ ...s, layers: s.layers.filter(L => !L.under) }); if (!ring) continue; for (let d = 6; d <= 30; d += .5) { const x = g.x - c.ax * d, y = g.y - c.ay * d; if (h.surf(x, y) === 'fringe') continue; if (h.gE(x, y) < 1.16) continue;
+  { let bad = 0, n = 0; for (const s of HO.SPECS.filter(s => /v[23]$/.test(s.id))) { const h = H(s.id), c = h.contour(), g = h.green, ring = s.layers.find(L => L.under), P0 = ring && HO.build({ ...s, layers: s.layers.filter(L => !L.under) }); if (!ring) continue; for (let d = 6; d <= 30; d += .5) { const x = g.x - c.ax * d, y = g.y - c.ay * d; if (h.surf(x, y) === 'fringe') continue; if (h.gE(x, y) < 1.16) continue;
       if (HO.inside(ring, x, y) >= 1) break; n++; if (P0.surf(x, y) === 'fairway' && h.surf(x, y) !== 'fairway') bad++; } }
     ok(n > 20 && !bad, `the first cut round a v2 green leaves the approach fairway alone (${n} points in the rings, ${bad} cut)`); }
   { const h = H('lw1v2'), oak = h.trees.find(t => t[0] === 2 && t[1] === 232); ok(oak && oak[4] === 1 && oak[3] >= 20 && h.surf(2, 236) === 'fairway', 'Lone Oak: a 22 m oak (a broadleaf) stands in the fairway'); }
@@ -126,7 +126,13 @@ T('v9 courses v2', () => { const NEW9 = ['quarry', 'haha', 'cant', 'fan', 'knoll
   { const h = H('hp8v2'), c = [-9, 250]; ok(Math.hypot(...h.grad(...c)) < .04 && h.h(...c) - h.h(-40, 250) > 3.5 && h.h(...c) - h.h(22, 250) > 3.5, 'Esker: the fairway runs on the flat top of an esker'); }
   { const h = H('hp9v2'), n = [-24, 322]; ok(h.h(-100, 328) - h.h(...n) > 5 && h.h(60, 326) - h.h(...n) > 5 && h.surf(...n) === 'fairway', 'The Notch: the fairway goes through a notch in a 9 m ridge'); }
   { const h = H('my1v2'); ok(h.h(-24, 230) - h.h(24, 230) > 2 && h.h(...h.tee) - h.h(...h.cup) > 40, `Glacier: off the crag onto a fan that falls to the right (${(h.h(-24, 230) - h.h(24, 230)).toFixed(1)} m over 48 m)`); }
-  { const h = H('my2v2'); ok(h.h(...h.cup) - h.h(...h.tee) > 18 && h.h(4, 160) - h.h(4, 178) > 8 && h.h(4, 140) - h.h(4, 118) > 8, 'Granite Knoll: the green is on a knoll, a ramp in front and a face behind'); }
+  // v9c (Nelson, 2026-11-16): Granite Knoll redesigned as my2v3; my2v2 (renamed The Tor) is retired and stays for the rounds of its days
+  { const h = H('my2v3'), t = h.tee, eye = h.h(...t) + 1.6, c = h.cup, cz = h.h(...c) + .3; let open = true; for (let u = .05; u < .97; u += .01) { const x = t[0] + (c[0] - t[0]) * u, y = t[1] + (c[1] - t[1]) * u; if (h.h(x, y) > eye + (cz - eye) * u) open = false; }
+    ok(open && h.h(...c) - h.h(...t) > 4 && h.h(36, 202) - h.h(...c) > 6 && h.surf(10, 150) === 'fairway' && h.surf(-25, 190) === 'water', 'Granite Knoll (v3): uphill to a green seen from the tee, the knoll behind right, an apron short right, the stream back left'); }
+  { const day = d => new Date(Date.parse(HO.MY3_FROM + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10); let bad = 0; const seen = new Set();
+    for (let d = -21; d < 42; d++) for (const m of ['daily', 'weekend']) { const ids = RU.round(day(d), m).holes.map(id => id.split('@')[0]); if (d < 0 ? ids.includes('my2v3') : ids.includes('my2v2')) bad++; ids.forEach(id => seen.add(id)); }
+    ok(HO.SPECS.find(s => s.id === 'my2v2').retired === 'my2v3' && new Date(HO.MY3_FROM + 'T00:00:00Z').getUTCDay() === 1 && HO.MY3_FROM > HO.MY2_FROM && !bad && seen.has('my2v2') && seen.has('my2v3'),
+      `Granite Knoll: my2v2 before ${HO.MY3_FROM}, my2v3 from it (${bad} wrong rounds)`); }
   { const h = H('my3v2'); ok(h.h(-60, 362) - h.h(-60, 352) > 8 && h.h(40, 400) - h.h(40, 350) > 8, 'Ramparts: a sheer rock band on the left, a ramp on the right'); let mx = 0; for (let y = 340; y < 400; y++) mx = Math.max(mx, Math.abs(h.grad(40, y)[1])); ok(mx < .45, 'Ramparts: the ramp can be walked (' + mx.toFixed(2) + ')'); }
   { const h = H('my6v2'); ok(h.surf(0, 270) === 'water' && h.h(...h.cup) - h.h(0, 270) > 18 && h.h(...h.tee) - h.h(0, 270) > 50, 'The Vale: down into the valley, over the river, up the far side'); }
   { const h = H('my7v2'); ok(h.h(-12, 200) - h.h(12, 200) > 1.2 && h.h(-20, 300) - h.h(4, 300) > 1.2, `Hillside: the fairway falls to the right all the way (${(h.h(-12, 200) - h.h(12, 200)).toFixed(1)} m over 24 m)`); }

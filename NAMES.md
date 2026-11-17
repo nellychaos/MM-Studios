@@ -214,7 +214,8 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Esker | hole (Heron Pines v2, par 4) | Swing | |
 | The Notch | hole (Heron Pines v2, par 5) | Swing | |
 | Glacier | hole (Arvenwald Golf Club v2, par 4) | Swing | |
-| Granite Knoll | hole (Arvenwald Golf Club v2, par 3) | Swing | |
+| Granite Knoll | hole (Arvenwald Golf Club v2, par 3; my2v3 from 2026-11-23) | Swing | |
+| The Tor | hole (Arvenwald Golf Club v2, par 3; my2v2, retired 2026-11-23) | Swing | |
 | Ramparts | hole (Arvenwald Golf Club v2, par 5) | Swing | |
 | Moraine | hole (Arvenwald Golf Club v2, par 4) | Swing | |
 | The Falls | hole (Arvenwald Golf Club v2, par 3) | Swing | |
