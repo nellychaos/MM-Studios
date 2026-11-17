@@ -9,7 +9,9 @@ const IDS = (process.env.HOLES || 'lw1v2,lw6v2,lw2v2,sm2v2,sm6v2,sm7v2,hp1v2,hp9
 const VIEWS = (process.env.VIEWS || 'tee,approach,water,close,trees').split(','), APP = +(process.env.APP || 70); fs.mkdirSync(OUT, { recursive: true });
 const release = await heavyLock('swing-props shots');
 const srv = await serve(ROOT.replace(/\/$/, '')), { page, close } = await launch(); const sleep = ms => new Promise(r => setTimeout(r, ms));
-const jpg = async f => { await page.shot(f + '.png'); try { execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '84', f + '.png', '--out', f + '.jpg'], { stdio: 'ignore' }); fs.rmSync(f + '.png'); } catch (e) { /* keep the png */ } };
+// a watchdog: a frame that makes no progress in 4 minutes (a hung page) ends the run, so the heavy lock is never held by a stuck capture
+let dog = null; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { console.log('ERR watchdog: no progress in 4 min, stopped'); try { close(); srv.close(); } catch (e) { /* gone */ } release(); process.exit(3); }, 240000); }; pet();
+const jpg = async f => { pet(); await page.shot(f + '.png'); try { execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '84', f + '.png', '--out', f + '.jpg'], { stdio: 'ignore' }); fs.rmSync(f + '.png'); } catch (e) { /* keep the png */ } };
 try { await page.send('Emulation.setDeviceMetricsOverride', { width: WW, height: HH, deviceScaleFactor: DPR, mobile: WW < 700 });
   const q = '/golf-v3/?noloader&day=2026-12-03' + (process.env.Q || '');
   await page.goto(srv.url + q); await page.eval(`localStorage.setItem('g3.guided','1');localStorage.setItem('ss.tut','1')`); await page.goto(srv.url + q + '&cb=' + Date.now());
@@ -18,7 +20,7 @@ try { await page.send('Emulation.setDeviceMetricsOverride', { width: WW, height:
     await page.eval(`document.getElementById('skip')&&document.getElementById('skip').click()`); await sleep(3500); };
   const free = async (a, f) => { if (!a) return; await page.eval(`V3.api.free(${a.join(',')})`); await sleep(2600); await jpg(f); await page.eval('V3.api.address && V3.api.address()').catch(() => {}); await sleep(400); };
   for (const id of IDS) {
-    await start(id);
+    pet(); await start(id);
     if (VIEWS.includes('tee')) await jpg(OUT + `${id}-tee`);
     if (VIEWS.includes('water')) await free(await page.eval(`(()=>{const H=V3.api.H(),W=H.wMesh;if(!W||!W.deep.length||!W.rim.length)return null;
       const t=H.tee;let best=null,bd=1e9;for(const p of W.rim){const d=Math.hypot(p[0]-t[0],p[1]-t[1]);if(d<bd&&H.inBounds(p[0],p[1])){bd=d;best=p;}}if(!best)best=W.rim[0];
@@ -35,4 +37,4 @@ try { await page.send('Emulation.setDeviceMetricsOverride', { width: WW, height:
     console.log(id, 'done', JSON.stringify((page.errors || []).slice(-3)));
   }
   console.log('errors', JSON.stringify((page.errors || []).slice(0, 8)));
-} catch (e) { console.log('ERR', e.message); } finally { await close(); srv.close(); release(); } process.exit(0);
+} catch (e) { console.log('ERR', e.message); } finally { clearTimeout(dog); await close(); srv.close(); release(); } process.exit(0);
