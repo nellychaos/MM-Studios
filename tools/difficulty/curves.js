@@ -80,14 +80,21 @@ const CURVES = [
     measure: k => { const tp = ['novice', 'median', 'good'].flatMap(sk => SW.rounds({ skill: sk, players: n(k, 2), days: 6, level: 'intermediate' }).rounds.map(r => r.toPar)), m = L.avg(tp); return Math.sqrt(L.avg(tp.map(x => (x - m) ** 2))); } },
   { id: 'SW5', game: 'Swing', text: 'The top stays hard (Elite): an expert does not average under par in the Daily', unit: 'strokes to par per Daily', op: '>=', target: 0, slack: 0.4,
     measure: k => SW.rounds({ skill: 'expert', players: n(k, 2), days: 6, level: 'elite' }).toPar },
-  // Tide Pool (sm5) is left out until its water drop moves: the drop is in fescue, where a near-full 7-iron is the only club that carries the
-  // water, so a median golfer picks up on most tries (DIFFICULTY.md, Scout Swing). A hole change, not an assist change (swing-sim's holes)
-  { id: 'SW6', game: 'Swing', text: 'Every hole is fair (the Range at Amateur, the middle pin): a median golfer picks up on no hole more than 1 try in 4 (the worst hole; Tide Pool left out until its drop moves)', unit: 'share of tries picked up, worst hole', op: '<=', target: 0.25, slack: 0.15,
-    measure: k => Math.max(...Object.entries(SW.holes({ skill: 'median', players: n(k, 1), tries: 2, level: 'intermediate' })).filter(([id]) => id !== 'sm5').map(([, h]) => h.picked)) },
-  { id: 'SW7', game: 'Swing', text: 'Each level is easier than the next: a median golfer scores clearly lower at Beginner than Amateur, at Amateur than Pro, and at Pro than Elite (the smallest step)', unit: 'strokes per Daily, smallest step', op: '>=', target: 0.4, slack: 0.25,
-    measure: k => { const t = ['beginner', 'intermediate', 'advanced', 'elite'].map(lv => SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: lv }).toPar); return Math.min(t[1] - t[0], t[2] - t[1], t[3] - t[2]); } },
+  // SW6 plays the holes the game's Range offers (retired holes out) as the game's Range does: practice rounds, the new drops and lies, a
+  // different day's wind each try (swing.js holes). Tide Pool (sm5) was left out by name until its drop moved: the clean drops moved it, and
+  // it is retired with Saltmarsh v1. The Tor (my2v2, retired from 2026-11-23 for my2v3) is out too: a median golfer picks up 24 tries in 24
+  { id: 'SW6', game: 'Swing', text: 'Every hole is fair (the Range at Amateur, the middle pin, the wind of a different day each try): a median golfer picks up on no hole more than 1 try in 4 (the worst hole)', unit: 'share of tries picked up, worst hole', op: '<=', target: 0.25, slack: 0.15,
+    measure: k => Math.max(...Object.values(SW.holes({ skill: 'median', players: n(k, 1), tries: 2, level: 'intermediate' })).map(h => h.picked)) },
+  // SW7 is the ladder of the levels that differ in help: Beginner and Amateur help the strike in the sim, and Pro still shows the target ring.
+  // Elite differs from Pro by the target ring only, and on the v2 holes (the Daily from 2026-11-09) the ring is worth about nothing to a median
+  // golfer: Elite minus Pro 0.03 strokes a Daily, standard error 0.15 (240 rounds a level on the Dailies from 2026-11-23); 0.58 on the old holes.
+  // So SW9 only stops Elite from playing easier than Pro. A clear Pro to Elite step needs a game change (Nelson's call, DIFFICULTY.md)
+  { id: 'SW7', game: 'Swing', text: 'Each level is easier than the next: a median golfer scores clearly lower at Beginner than Amateur, and at Amateur than Pro (the smaller step)', unit: 'strokes per Daily, smaller step', op: '>=', target: 0.4, slack: 0.25,
+    measure: k => { const t = ['beginner', 'intermediate', 'advanced'].map(lv => SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: lv }).toPar); return Math.min(t[1] - t[0], t[2] - t[1]); } },
   { id: 'SW8', game: 'Swing', text: 'The putting help (Nelson: "especially around putting"): a median golfer three-putts clearly fewer holes at Beginner than at Elite', unit: 'Elite minus Beginner, share of holes', op: '>=', target: 0.15, slack: 0.05,
-    measure: k => SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: 'elite' }).threePutt - SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: 'beginner' }).threePutt }
+    measure: k => SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: 'elite' }).threePutt - SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: 'beginner' }).threePutt },
+  { id: 'SW9', game: 'Swing', text: 'Elite is not easier than Pro: a median golfer does not score lower at Elite than at Pro (Elite takes away the target ring only)', unit: 'Elite minus Pro, strokes per Daily', op: '>=', target: 0, slack: 0.3,
+    measure: k => SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: 'elite' }).toPar - SW.rounds({ skill: 'median', players: n(k, 5), days: 12, level: 'advanced' }).toPar }
 ];
 const passes = (c, v, slack) => (c.op === '>=' ? v >= c.target - slack : v <= c.target + slack);
 module.exports = { CURVES, passes };

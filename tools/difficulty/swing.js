@@ -145,9 +145,13 @@ function summarise(out) { const H = out.flatMap(r => r.holes), tp = out.map(r =>
     fairway: L.avg(H.filter(h => h.tee).map(h => h.fair)), gir: L.share(H, h => h.gir), flush: L.share(H.flatMap(h => h.q), q => q >= .97), mishit: L.share(H.flatMap(h => h.q), q => q < .45),
     byPar: Object.fromEntries([3, 4, 5].map(p => [p, L.avg(H.filter(h => h.par === p).map(h => h.toPar))])) }; }
 
-// the Range: each hole of the pool on its own (its front pin), o.tries plays per player
-function holes(o) { const ids = o.ids || HO.SPECS.map(s => s.id), R = Object.assign(RU.round('2026-11-04', 'daily'), { level: o.level || 'intermediate' }), out = {};
-  for (const id of ids) { const L0 = []; for (let i = 0; i < (o.players || 3); i++) { const P = golfer(o.skill, 9001 + i * 7919 + (o.seed || 0), o.level); for (let t = 0; t < (o.tries || 2); t++) L0.push(hole(R, id + '@' + (o.pin || 'M'), P, 1)); }
+// the Range: each hole the game's Range offers (game.js holeIds: not retired) on its own, at its o.pin (default the middle pin), o.tries
+// plays per player. The game's Range is a round of mode 'practice' (game.js startRound): the new drops and lies always (rules.js dropsV,
+// liesV), and today's wind. So each try here is a practice round on its own day (one wind each, from o.from), at the round's level. Before
+// 2026-11-19 every try played the daily round of 2026-11-04: the old drops (The Island and Tide Pool failed SW6 there) and one wind
+function holes(o) { const ids = o.ids || HO.SPECS.filter(s => !s.retired).map(s => s.id), P0 = o.players || 3, T0 = o.tries || 2, keys = dayKeys(P0 * T0, o.from), out = {};
+  const R = keys.map(key => Object.assign(RU.round(key, 'weekend'), { mode: 'practice', level: o.level || 'intermediate' }));
+  for (const id of ids) { const L0 = []; for (let i = 0; i < P0; i++) { const P = golfer(o.skill, 9001 + i * 7919 + (o.seed || 0), o.level); for (let t = 0; t < T0; t++) L0.push(hole(Object.assign({}, R[i * T0 + t], { holes: [id] }), id + '@' + (o.pin || 'M'), P, 1)); }
     out[id] = { par: L0[0].par, toPar: L.avg(L0.map(h => h.toPar)), picked: L.share(L0, h => h.picked), name: HO.hole(id + '@' + (o.pin || 'M')).name }; }
   return out; }
 

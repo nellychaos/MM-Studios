@@ -594,7 +594,11 @@ function holeDone() { if (G.R.mode === 'practice') { const h = H(), d = G.st.str
     .then(f => { const el = $('ssField'); if (el && G.R === R0 && G.hi + 1 === at) el.innerHTML = fieldHTML(f, { toPar, strokes: st[at - 1] }); })
     .catch(() => { const el = $('ssField'); if (el) el.remove(); }); } // offline or an old server: the card without the field
   if (!last) stageHole(world, HO.hole(G.R.holes[G.hi + 1]), { num: G.hi + 2 }); // the next hole is made while this card shows
-  if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, G.R.mode); setTimeout(() => $('card').classList.add('on'), 700 / FAST); $('nx').onclick = () => last ? roundDone() : startHole(G.hi + 1); }
+  if (window.SSUI && SSUI.holeOut) SSUI.holeOut(h, G.st, G.R.mode); setTimeout(() => $('card').classList.add('on'), 700 / FAST); const at = G.hi, R1 = G.R;
+  // this card's button acts for this hole only: a click that comes after the next hole is in (a staged swap ends between a check of the
+  // mode and the click, as in qa-smoke) started hole G.hi + 1 again: a hole skipped, or from the card before the last a hole past the end of
+  // the round (HO.hole(undefined): "reading 'sd_'", the site smoke about one run in several). qa-smoke clicks each card's button again late
+  $('nx').onclick = () => { if (G.R !== R1 || G.hi !== at || G.mode !== 'card') return; last ? roundDone() : startHole(at + 1); }; }
 // the card between holes: the match against the ghost (match.js) and the printed scorecard with the ghost's row. Drawn again when a ghost
 // is picked from this card (ui/ghost.js)
 function cardGhost() { const m = $('ssMatch'), c = $('ssCard'); if (!m || !c || !G.cardAt || !G.R) return; const k = G.cardAt.k, sofar = RU.recordFrom(G.R, G.log), hs = G.R.holes.map(id => HO.hole(id)), st = sofar.strokes.slice(0, k);
