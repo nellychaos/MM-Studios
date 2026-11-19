@@ -1393,9 +1393,10 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     glowP.forEach((q, i) => { P.set(q.slice(0, 3), i * 3); Z[i] = q[3]; });
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(P, 3)); gg.setAttribute('aS', new THREE.BufferAttribute(Z, 1));
     const gm = track(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-      uniforms: { uH: { value: 800 }, cG: { value: C(AT.night ? '#ffe2b8' : '#fff1dc') }, uA: { value: AT.night ? 0.34 : 0.22 } },
-      vertexShader: `attribute float aS; uniform float uH; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(aS * uH * projectionMatrix[1][1] * 0.5 / max(0.5, -mv.z), 2.0, 96.0); }`,
+      uniforms: { uH: { value: 800 }, cG: { value: C(AT.night ? '#ffe2b8' : '#fff1dc') }, uA: { value: AT.night ? 0.42 : 0.3 } },
+      vertexShader: `attribute float aS; uniform float uH; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); float z = max(0.5, -mv.z), d = length(mv.xyz);
+        gl_PointSize = clamp(aS * uH * projectionMatrix[1][1] * 0.5 / z, 2.0, 96.0);
+        mv.xyz *= max(0.3, d - aS) / d; gl_Position = projectionMatrix * mv; }`,   // the sprite is drawn its own size nearer the eye, so the truss or the ceiling by the lamp never cuts it
       fragmentShader: `uniform vec3 cG; uniform float uA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
         float a = exp(-r * r * 5.0) * 0.8 + exp(-r * r * 40.0) * 0.6; gl_FragColor = vec4(cG * a * uA, 1.0); }` }));
     const gl = new THREE.Points(gg, gm); gl.name = 'glow'; gl.frustumCulled = false; gl.renderOrder = 2; props.add(gl); glowMat = gm;

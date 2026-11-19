@@ -553,6 +553,7 @@ function updatePlayer(pl, P, S, st, ov, dt) {
   if (m.yaw == null) m.yaw = yawNet;
   pl.holder.position.copy(v3(x, y, 0));
   pl.shadow.position.set(x, 0.006, -y);
+  if (Q.shadows) { const k = venue && venue.pshadow ? 1 : 1.45; pl.shadow.scale.setScalar(k); pl.shadow.material.opacity = k > 1 ? 0.46 : 0.32; }   // no sun (indoors, at night): a wider, darker contact shade grounds the player
   // which clip: a stroke, then the dive, then a reaction after the point, then a turn or a clay slide, then walk / run / sprint, then the ready loop
   let sk = ov ? null : strokeState(pl, P, S, hz); const dv = ov ? null : diveState(pl, P, S, sk, sp);
   if (sk && sk.elapsed > sk.dur + 0.3 && sp > 1.2) sk = null; // after contact and a short follow-through, the run back wins
