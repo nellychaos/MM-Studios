@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Look frames for every Sixes ground (the quality pass, 2026-11-19): for each venue, at phone size (375x812, touch) and desktop size
-// (1280x800), three moments of a seeded free-play innings: `bat` (the ball in flight, the batting camera), `hit` (45 frames after the
+// (1280x800), moments of a seeded free-play innings: `bat` (the ball in flight, the batting camera), `pitch` (5 frames after the bounce: the dust; only on --moment), `hit` (45 frames after the
 // first shot that goes for four or six: the read camera follows the ball over the outfield to the rope) and `wide` (the broadcast camera
 // at the release). The clock is fixed and Math.random is seeded (tools/regress/clock.mjs), so the same code gives the same frame, and a
 // before and an after can sit side by side. Takes ~/.mms-heavy.lock (one headless Chrome at a time on this machine).
@@ -29,6 +29,7 @@ const S = `const G = window.__G, S = () => G.S;`;
 const start = (venue, camera) => `window.__rn.seed(1); window.__scoutMenu.startGame(${JSON.stringify({ mode: 'free', venue, attack: ['quick'], tier: 'advanced', camera })}); ${rigsSame}`;
 const MOMENT = {
   bat: { camera: 'behind', set: `${S} const n = window.__rn.until(() => S().phase === 'flight', 1200); if (n < 0) throw new Error('no release'); window.__rn.step(12); return 'flight';` },
+  pitch: { camera: 'behind', set: `${S} const n = window.__rn.until(() => S().ball && S().ball.bounced, 1200); if (n < 0) throw new Error('no bounce'); window.__rn.step(5); return 'just after the bounce';` },
   wide: { camera: 'broadcast', set: `${S} const n = window.__rn.until(() => S().phase === 'flight', 1200); if (n < 0) throw new Error('no release'); window.__rn.step(4); return 'release';` },
   hit: { camera: 'behind', set: `${S} for (let b = 0; b < 40; b++) { if (window.__rn.until(() => S().phase === 'done', 2400, 50) < 0) throw new Error('stuck');
       if (S().result && S().result.runs >= 4) { window.__hitBall = b; break; } window.__rn.step(10, 50); window.__newBall(); }
