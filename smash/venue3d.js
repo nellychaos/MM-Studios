@@ -1393,9 +1393,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }
   if (CR) {
     // the land round the ground (Sixes quality pass, 2026-11-19): the high read cameras looked down past the stands into the clear colour, a
-    // grey void. A flat ring under everything from just outside the bowl, the skyline's near colour fading into the air toward the horizon
-    const rIn = R0 + TOP_O + 1, rOut = 420, NA = phone ? 48 : 72, radii = [rIn, rIn + 25, rIn + 70, rIn + 150, rOut], P = [], Cc = [], N3 = [];
-    const land = C(V.skyCol || '#5b6e62').multiplyScalar(0.9).lerp(air, realSky && AT.night ? 0.08 : 0.22), colR = r => land.clone().lerp(air, Math.min(1, Math.pow((r - rIn) / (rOut - rIn), 0.7)));
+    // grey void. A flat ring under everything from just outside the bowl, the skyline's near colour fading into the air 15-70 m out
+    const rIn = R0 + TOP_O + 1, rOut = 420, NA = phone ? 48 : 72, radii = [rIn, rIn + 15, rIn + 40, rIn + 70, rOut], P = [], Cc = [], N3 = [];
+    const land = C(V.skyCol || '#5b6e62').multiplyScalar(0.9).lerp(air, realSky && AT.night ? 0.08 : 0.22), colR = r => land.clone().lerp(air, Math.min(1, Math.max(0, (r - rIn - 15) / 55)));   // land just outside the stands, the air from 70 m out (the skyline and the title view keep their sky)
     for (let ia = 0; ia < NA; ia++) for (let ir = 0; ir < radii.length - 1; ir++) {
       const t0 = ia / NA * 2 * Math.PI, t1 = (ia + 1) / NA * 2 * Math.PI, q = [[t0, radii[ir]], [t1, radii[ir]], [t1, radii[ir + 1]], [t0, radii[ir + 1]]];
       for (const k of [0, 2, 1, 0, 3, 2]) { const [t, r] = q[k], w = v3(Math.cos(t) * r, Math.sin(t) * r, -0.25), c = colR(r); P.push(w.x, w.y, w.z); Cc.push(c.r, c.g, c.b); N3.push(0, 1, 0); }
