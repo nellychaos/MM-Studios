@@ -971,6 +971,10 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // sightscreens behind each end, beyond the boundary: flat colour, unlit, the ball's backdrop (SIXES-SPEC 3)
     const sc = []; const scC = C(V.screen);
     for (const e of [-1, 1]) { const g = new THREE.BoxGeometry(14, 7.5, 0.4); g.translate(0, 3.75 + 0.3, -e * (HY + 0.6)); sc.push(paint(clean(g), scC)); }
+    // a frame round each screen and its legs (Sixes quality pass, 2026-11-19: it read as a flat slab); the face the ball shows against is unchanged
+    { const dark = scC.r + scC.g + scC.b < 1.2, frC = dark ? C(S.trim).lerp(air, 0.25) : C('#3d464b').lerp(air, 0.15);
+      for (const e of [-1, 1]) { const z = -e * (HY + 0.6 + 0.08), f = new THREE.BoxGeometry(14.5, 8.0, 0.36); f.translate(0, 3.75 + 0.3, z); sc.push(paint(clean(f), frC));
+        for (const x of [-6.4, -2.2, 2.2, 6.4]) { const l = new THREE.BoxGeometry(0.22, 0.4, 0.5); l.translate(x, 0.2, z); sc.push(paint(clean(l), frC)); } } }
     flatGeos.push(...sc);   // in the flat mesh (cricket grounds never turn with the ends)
   }
   let pylonMesh = null;
