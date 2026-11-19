@@ -2,7 +2,8 @@
 // - The picker (a core sheet): the leader, the golfer just above you, your friends, your rivals (GET /daily/swing/ghosts, api/_lib/ghost.js),
 //   or a golfer by name. It opens from the button on the first tee (before the first shot) and from the card between holes.
 // - The chosen golfer's finished round of that day comes with its input log (GET /daily/swing/ghost); game.js replays it as ghost ball
-//   flights, shown on each hole after the golfer's own tee shot, and the match against it runs hole by hole (golf-v3/match.js).
+//   flights shot by shot: its shot N plays after the golfer's own shot N, and its ball lies where it lay (golf-v3/match.js turn). The match
+//   against it runs hole by hole (golf-v3/match.js).
 // - The chip under the HUD: "vs Alba_Tross · 1 up" for the rest of the round. A ranked go plays the same with or without a ghost.
 const $ = id => document.getElementById(id), G = window.V3, A = G.api, UI = window.MMStudiosUI, GM = window.GolfMatch, HO = window.GolfHoles;
 const conn = G.conn, esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -22,7 +23,7 @@ async function use(R0, q, kind) {
   if (G.R !== R0) return null;
   const gh = A.setGhost({ key: R0.key, mode: 'daily', name: g.me ? 'You' : g.name, inputs: g.inputs, level: g.level || undefined, ref: g.ref, kind });
   A.cardGhost(); chip(true);
-  if (gh) UI.toast(G.ghostOn ? `${gh.name} is your ghost. The match is on.` : `${gh.name} is your ghost. Their shots show after your tee shot.`, 2600);
+  if (gh) UI.toast(`${gh.name} is your ghost. Each of their shots plays after you play the same shot.`, 2600);
   return gh;
 }
 const why = e => (e && e.status === 0 ? 'No connection. Try again in a moment.' : e && e.code === 'no_round' ? 'That golfer has no finished round on this day.' : 'The ghosts are not here now. Try again later.');
@@ -33,7 +34,7 @@ async function pickGhost(at) {
   catch (e) { busy = false; UI.toast(why(e)); return; }
   busy = false; if (G.R !== R0) return;
   const items = [{ id: 'none', title: 'No ghost', desc: 'Play on your own.' }].concat(rows(list));
-  const before = `<p class="mms-p">${list.n ? `Play a finished round of ${R0.key === G.key ? 'today' : R0.key}, hole by hole. You see their shots on each hole after your own tee shot.` : 'Nobody has finished this round yet. Try again later, or name a golfer.'}</p>`;
+  const before = `<p class="mms-p">${list.n ? `Play a finished round of ${R0.key === G.key ? 'today' : R0.key}, hole by hole. Each of their shots plays after you play the same shot.` : 'Nobody has finished this round yet. Try again later, or name a golfer.'}</p>`;
   const after = `<div class="mms-col" style="width:100%;gap:8px;align-items:stretch"><div class="mms-field"><label for="ssGhN">Or a golfer by name</label><input class="mms-input" id="ssGhN" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Name or friend code"><p class="mms-error" data-err="ssGhN"></p></div><button class="mms-btn mms-btn--sm" type="button" data-ghn>Play this golfer</button></div>`; // one root: the sheet keeps the first element of a string
   const sh = UI.picker({ title: 'Play a ghost', value: G.ghost && G.ghost.ref ? G.ghost.ref : 'none', items, before, after,
     onPick: id => { if (id === 'none') { A.setGhost(null); A.cardGhost(); chip(true); return; }
