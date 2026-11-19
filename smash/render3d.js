@@ -10,6 +10,7 @@ import { buildVenue, decorateBall, ballMinSize } from './venue3d.js';
 import { buildRacquet, ballFor, ballMaterial, spinBall, racquetHeroCanvas } from './kit3d.js';
 import { buildCastItem, castBuild } from './cast3d.js';
 import { scoutLook } from '../core/scout-look.js';
+import { Q } from './quality.js'; // the effect switches per device tier (smash-polish)
 
 const R = { ready: false, failed: false, error: null };
 const BALL_FLOOR_PX = 4; // the least the ball is ever drawn across on screen (px); BALL.minPx (6) is the soft floor's aim
@@ -85,7 +86,8 @@ function makePlayer(who) {
   const mixer = new THREE.AnimationMixer(root), acts = {};
   for (const a of gltfSrc.animations) { const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); act.paused = true; acts[a.name] = act; }
   const rt = new ScoutRuntime(THREE, root, meta);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42 * SCOUT_SCALE, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
+  // the round shadow under the player: the whole shadow before smash-polish; with the sun shadows (Q.shadows) a small soft contact shade at the feet
+  const shadow = Q.shadows ? new THREE.Mesh(new THREE.CircleGeometry(0.3 * SCOUT_SCALE, 28), contactMat()) : new THREE.Mesh(new THREE.CircleGeometry(0.42 * SCOUT_SCALE, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.006; scene.add(shadow);
   return { who, holder, root, mixer, acts, rt, face, shadow, w: {}, blinkT: 0, cur: 'idle', socket: root.getObjectByName('hand_R_prop'), racquet: null, racquetKey: null,
     fur, looks: new Map(), lookKey: null, body, cast: null, castKey: null, item: null, mv: { yaw: null, cyc: 0, gait: 'walk', prevSp: 0, act: null } };
@@ -174,7 +176,7 @@ const toonTex = t => { t.magFilter = t.minFilter = THREE.NearestFilter; t.genera
 // It also turns the stadium at the change of ends, hides the stand the camera sits in, and sets the fog, clear colour and key light.
 function buildWorld(key) {
   if (venue) { scene.remove(venue.group); venue.dispose(); }
-  venue = buildVenue(THREE, key, C, { scene, renderer, keyLight, sky: new URLSearchParams(location.search).get('sky') || undefined });
+  venue = buildVenue(THREE, key, C, { scene, renderer, keyLight, q: Q, sky: new URLSearchParams(location.search).get('sky') || undefined });
   scene.add(venue.group);
 }
 
@@ -218,13 +220,132 @@ R.init = async (canvas, cfg) => {
       g.position.set(Math.cos(a) * 0.74, 0, Math.sin(a) * 0.74); g.rotation.y = -a; pr.marks.add(g); }
     phaseRing.add(pr.rim, pr.edge, pr.band, pr.marks);
     ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
-    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30 * 3), 3));
-    trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xdef55a, transparent: true, opacity: 0.35 })); scene.add(trail);
-    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(80 * 3), 3)); pg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(80 * 3), 3));
-    parts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false })); scene.add(parts);
+    trail = makeTrail(); scene.add(trail);
+    parts = makePuffs(); scene.add(parts);
     R.ready = true; warm();
   } catch (e) { R.failed = true; R.error = String(e && e.message || e); console.warn('3D renderer unavailable, using 2D:', e); }
 };
+
+// ---- the players' sun shadows (smash-polish, Q.shadows): each frame the two players' silhouettes are drawn from the sun into one small
+// texture (the left half for Scout, the right half for the opponent, each through its own small camera round the player), and the court
+// shader (venue3d.js pshadow) darkens the ground where a silhouette falls. The shape is the real one: the racquet, the ears, a dive.
+// Two draw calls or so per player (body, racquet, item), counted in the frame's draw calls (R.stats, tools/perf.mjs).
+let shRT = null, shMat = null; const shCam = [0, 1].map(() => new THREE.OrthographicCamera(-1.9, 1.9, 1.9, -1.9, 0.5, 40)), _sun = new THREE.Vector3(), _ctr = new THREE.Vector3(), _clr = new THREE.Color();
+const SH_LAYER = 3;
+function contactMat() { // a soft round shade: dark in the middle, nothing at the rim
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.5, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(cv); return new THREE.MeshBasicMaterial({ map: t, color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false });
+}
+function shSmall(o) {   // a part under 9 cm (world radius): its shadow is under a texel or two, so it is left out of the pass
+  if (o.userData.shR == null) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.userData.shR = o.geometry.boundingSphere.radius; }
+  return o.userData.shR * o.matrixWorld.getMaxScaleOnAxis() < 0.09;
+}
+function shadowPass() {
+  const ps = venue && venue.pshadow; if (!Q.shadows || !ps) return 0;
+  if (!shRT) { shRT = new THREE.WebGLRenderTarget(Q.shadowRes * 2, Q.shadowRes, { depthBuffer: true }); shRT.texture.minFilter = shRT.texture.magFilter = THREE.LinearFilter; shRT.texture.generateMipmaps = false;
+    shMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }); for (const c of shCam) c.layers.set(SH_LAYER); }
+  ps.tex.value = shRT.texture;
+  _sun.copy(keyLight.position).normalize(); // the venue turns the key light with the stadium at a change of ends
+  const up = Math.abs(_sun.y) > 0.97 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+  ['H', 'O'].forEach((w, i) => { const pl = players[w], c = shCam[i]; if (!pl) return;
+    _ctr.copy(pl.holder.position); _ctr.y += 1.15; c.position.copy(_ctr).addScaledVector(_sun, 15); c.up.copy(up); c.lookAt(_ctr); c.updateMatrixWorld(); c.updateProjectionMatrix();
+    (i ? ps.m1 : ps.m0).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); });
+  const bg = scene.background, fog = scene.fog, ov = scene.overrideMaterial, oldRT = renderer.getRenderTarget(); renderer.getClearColor(_clr); const oldA = renderer.getClearAlpha();
+  scene.background = null; scene.fog = null; scene.overrideMaterial = shMat; renderer.setClearColor(0xffffff, 1);
+  let calls = 0; const R2 = Q.shadowRes;
+  // the target's own viewport and scissor (setRenderTarget reads them), so each half clears and draws only itself
+  // each half draws only its own player: the skinned body is never frustum culled, so a shared layer would draw both bodies in both
+  // halves. Small parts (the face, a headband) and the outline shells (BackSide) cast nothing worth a draw call.
+  for (let i = 0; i < 2; i++) { ['H', 'O'].forEach((w, j) => { const pl = players[w]; if (pl) pl.holder.traverse(o => { if (!o.isMesh) return; const m = o.material;
+      if (j !== i || !o.visible || !m || m.side === THREE.BackSide || m.transparent || /^Scout_Face/.test(o.name) || shSmall(o)) o.layers.disable(SH_LAYER); else o.layers.enable(SH_LAYER); }); });
+    shRT.viewport.set(i * R2, 0, R2, R2); shRT.scissor.set(i * R2, 0, R2, R2); shRT.scissorTest = true; renderer.setRenderTarget(shRT); renderer.render(scene, shCam[i]); calls += renderer.info.render.calls; }
+  shRT.scissorTest = false; shRT.viewport.set(0, 0, R2 * 2, R2); shRT.scissor.set(0, 0, R2 * 2, R2);
+  renderer.setRenderTarget(oldRT); renderer.setClearColor(_clr, oldA); scene.background = bg; scene.fog = fog; scene.overrideMaterial = ov;
+  return calls;
+}
+
+// ---- the swing arc (smash-polish, Q.swingArc): a pale sweep that the racquet head leaves in a fast swing, for both players in one mesh
+// (one draw call, and none when no one swings). Each frame the head's tip and the bottom of its string bed are sampled; while the tip
+// moves faster than ARC.v m/s the samples build the sweep, then it shrinks from its tail. Looks only: the sim times the strokes.
+const ARC = { n: 9, v: 7.5 }, _a0 = new THREE.Vector3(), _a1 = new THREE.Vector3();
+let arcMesh = null;
+function makeArc() {
+  const n = ARC.n, g = new THREE.BufferGeometry(), V = 2 * n * 2, idx = [];
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 3), 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(V), 1));
+  for (let p = 0; p < 2; p++) for (let i = 0; i < n - 1; i++) { const a = p * n * 2 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'attribute float aA; varying float vA; void main() { vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(1.0, 0.99, 0.95, vA);\n#include <colorspace_fragment>\n}' });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false; return mesh;
+}
+function updateArcs(dt) {
+  if (!Q.swingArc) return; if (!arcMesh) { arcMesh = makeArc(); scene.add(arcMesh); }
+  const P = arcMesh.geometry.attributes.position, A = arcMesh.geometry.attributes.aA, n = ARC.n; let any = false;
+  ['H', 'O'].forEach((w, p) => { const pl = players[w], rq = pl && pl.racquet, mesh = rq && rq.getObjectByName('racquet'); const S = pl ? (pl.arc || (pl.arc = [])) : [];
+    if (mesh && mesh.visible && pl.holder.visible) {
+      if (!mesh.userData.arcY) { mesh.geometry.computeBoundingBox(); const top = mesh.geometry.boundingBox.max.y; mesh.userData.arcY = [top - 0.012, top - 0.26]; }
+      mesh.updateWorldMatrix(true, false); const [yt, yb] = mesh.userData.arcY;
+      _a0.set(0, yt, 0).applyMatrix4(mesh.matrixWorld); _a1.set(0, yb, 0).applyMatrix4(mesh.matrixWorld);
+      const last = pl.arcLast, v = last && dt > 0 ? last.distanceTo(_a0) / dt : 0; pl.arcLast = (last || new THREE.Vector3()).copy(_a0);
+      if (v > ARC.v && v < 80) { S.push([_a0.clone(), _a1.clone()]); if (S.length > n) S.shift(); } else if (S.length) S.shift();
+    } else S.length = 0;
+    const k = S.length; if (k > 1) any = true;
+    for (let i = 0; i < n; i++) { const j = Math.max(0, i - (n - k)), q = S[j], b = p * n * 2 + i * 2, f = k > 1 && i >= n - k ? j / (k - 1) : 0;
+      if (q) { P.setXYZ(b, q[0].x, q[0].y, q[0].z); P.setXYZ(b + 1, q[1].x, q[1].y, q[1].z); } else { P.setXYZ(b, 0, -9, 0); P.setXYZ(b + 1, 0, -9, 0); }
+      A.setX(b, f * f * 0.42); A.setX(b + 1, f * f * 0.08); } }); // brightest at the tip edge and at the newest sample
+  arcMesh.visible = any; if (any) P.needsUpdate = A.needsUpdate = true;
+}
+
+// ---- the ball's trail and the bounce puffs (smash-polish; quality switches in quality.js: Q.trail, Q.puffs)
+// The trail: a ribbon that faces the camera, as wide as most of the ball at the head and tapering to nothing at the tail, fading as it
+// goes. Never under 2.5 px wide at the head, so a far ball's trail still reads. Q.trail off: the old 1 px line.
+const TRAIL_N = 30;
+function makeTrail() {
+  const g = new THREE.BufferGeometry();
+  if (!Q.trail) { g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xdef55a, transparent: true, opacity: 0.35 })); l.frustumCulled = false; return l; }
+  const n = TRAIL_N + 1, idx = [];
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+  for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(0xe6ff3a) }, uE: { value: new THREE.Color(0xfffbe6) } },
+    vertexShader: 'attribute float aA; varying float vA; void main() { vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uC, uE; varying float vA; void main() { gl_FragColor = vec4(mix(uC, uE, 0.35 * (1.0 - vA)), vA * vA * 0.55);\n#include <colorspace_fragment>\n}' });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 11; return mesh;
+}
+const _t0 = new THREE.Vector3(), _t1 = new THREE.Vector3(), _tc = new THREE.Vector3(), _ts = new THREE.Vector3(), _pts = [];
+function updateTrail(T, head, viewH) {
+  if (!Q.trail) { const tp = trail.geometry.attributes.position, L = T.slice(-TRAIL_N); for (let i = 0; i < TRAIL_N; i++) { const q = L[Math.max(0, L.length - TRAIL_N + i)] || L[0] || [0, 0, -9]; tp.setXYZ(i, q[0], q[2], -q[1]); } tp.needsUpdate = true; trail.visible = !!head && L.length > 2; return; }
+  const L = T.slice(-TRAIL_N); trail.visible = !!head && L.length > 2; if (!trail.visible) return;
+  _pts.length = 0; for (const q of L) _pts.push(v3(q[0], q[1], q[2])); _pts.push(head.clone()); // the ribbon ends at the drawn ball
+  const n = TRAIL_N + 1, P = trail.geometry.attributes.position, A = trail.geometry.attributes.aA, k = _pts.length, px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, viewH);
+  for (let i = 0; i < n; i++) {
+    const j = Math.max(0, i - (n - k)), p = _pts[j], f = i < n - k ? 0 : j / Math.max(1, k - 1); // f: 0 at the tail (and the unused head of the buffer), 1 at the ball
+    _t0.copy(_pts[Math.min(k - 1, j + 1)]).sub(_pts[Math.max(0, j - 1)]); if (_t0.lengthSq() < 1e-8) _t0.set(1, 0, 0);
+    _tc.copy(camera.position).sub(p); const d = _tc.length(); _ts.crossVectors(_t0, _tc); if (_ts.lengthSq() < 1e-10) _ts.set(0, 1, 0); _ts.normalize();
+    const w = Math.max(0.034, 1.25 * px * d) * f; _t1.copy(p).addScaledVector(_ts, w); P.setXYZ(i * 2, _t1.x, _t1.y, _t1.z); _t1.copy(p).addScaledVector(_ts, -w); P.setXYZ(i * 2 + 1, _t1.x, _t1.y, _t1.z);
+    A.setX(i * 2, f); A.setX(i * 2 + 1, f);
+  }
+  P.needsUpdate = A.needsUpdate = true;
+}
+// the bounce puffs: round soft points (a radial fade, not squares), each with its own size and a fade over its life. Q.puffs off: the old square points
+const PUFF_N = 120;
+function makePuffs() {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PUFF_N * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(PUFF_N * 3), 3));
+  if (!Q.puffs) { const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false })); p.frustumCulled = false; return p; }
+  g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(PUFF_N), 1)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(PUFF_N), 1));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexColors: true, uniforms: { uH: { value: 800 } },
+    vertexShader: 'attribute float aS, aA; uniform float uH; varying vec3 vC; varying float vA; void main() { vC = color; vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.5, aS * projectionMatrix[1][1] * uH * 0.5 / -mv.z); }',
+    fragmentShader: 'varying vec3 vC; varying float vA; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(vC, vA * (1.0 - r) * (1.0 - r));\n#include <colorspace_fragment>\n}' });
+  const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; return p;
+}
+const _pc = {};
+function updatePuffs(list, viewH) {
+  const g = parts.geometry, pp = g.attributes.position, pc = g.attributes.color; let n = 0;
+  for (const q of list) { if (n >= PUFF_N) break; pp.setXYZ(n, q.x, q.z, -q.y); const c = _pc[q.col] || (_pc[q.col] = q.col.split(',').map(v => +v / 255)); pc.setXYZ(n, c[0], c[1], c[2]);
+    if (Q.puffs) { const life = Math.max(0, q.life / q.max); g.attributes.aS.setX(n, (q.r || 0.04) * 2 * (q.grow ? 1 + (1 - life) * q.grow : 1)); g.attributes.aA.setX(n, (q.a ?? 0.85) * Math.min(1, life * 2.2)); }
+    n++; }
+  g.setDrawRange(0, n); pp.needsUpdate = pc.needsUpdate = true; if (Q.puffs) { g.attributes.aS.needsUpdate = g.attributes.aA.needsUpdate = true; parts.material.uniforms.uH.value = viewH * pixelRatio; }
+}
 
 // ---- per-frame ----
 function setClip(pl, name, time, fade) {
@@ -575,11 +696,11 @@ R.render = st => {
   ball.visible = ballShadow.visible = showBall;
   if (showBall) { ball.position.copy(v3(B.x, B.y, B.z)); inPaw(S, ball.position); spinBall(ball, B, dt); const sq = G.vis.squash && now - G.vis.squash < 70; ball.scale.set(sq ? 1.35 : 1, sq ? 0.6 : 1, sq ? 1.35 : 1);
     ballShadow.position.set(B.x, 0.007, -B.y); const s = 1 + Math.min(1.2, B.z * 0.3); ballShadow.scale.set(s, s, s); ballShadow.material.opacity = Math.max(0.12, 0.4 - B.z * 0.08); }
-  const tp = trail.geometry.attributes.position, T = G.trail.slice(-30); for (let i = 0; i < 30; i++) { const q = T[Math.max(0, T.length - 30 + i)] || T[0] || [0, 0, -9]; tp.setXYZ(i, q[0], q[2], -q[1]); } tp.needsUpdate = true; trail.visible = showBall && T.length > 2;
-  const pp = parts.geometry.attributes.position, pc = parts.geometry.attributes.color, Q = G.vis.parts; let n = 0;
-  for (const q of Q) { if (n >= 80) break; pp.setXYZ(n, q.x, q.z, -q.y); const c = q.col.split(',').map(v => +v / 255); pc.setXYZ(n, c[0], c[1], c[2]); n++; }
-  parts.geometry.setDrawRange(0, n); pp.needsUpdate = pc.needsUpdate = true;
+  updateTrail(G.trail, showBall ? ball.position : null, H);
+  updateArcs(G.paused ? 0 : dt);
+  updatePuffs(G.vis.parts, H);
   { const on = showBall && playerBlocks(camera.position, ball.position); for (const m of xrayMeshes) m.visible = on; R.xrayOn = on; } // the x-ray only behind a player (R.xrayOn: scripted checks)
   ballDeco.setResolution(W * dpr, H * dpr); if (showBall) { const kH = ballMinSize(ball, camera, H); ball.scale.multiplyScalar(Math.max(Math.sqrt(kH), kH * BALL_FLOOR_PX / 6)); } // the soft floor (STYLE.md 3.1): a far ball stays visible but still grows; never under BALL_FLOOR_PX (a phone's Broadcast view drew it 2.4 px wide, camera QA 2026-10-29) as it comes closer
-  renderer.render(scene, camera);
+  const shCalls = shadowPass(); // before the frame: the court reads this frame's silhouettes
+  renderer.render(scene, camera); renderer.info.render.calls += shCalls; R.shadowCalls = shCalls;
 };

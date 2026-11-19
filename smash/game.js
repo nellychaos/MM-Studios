@@ -1141,6 +1141,24 @@
     lines.forEach((l, i) => ctx.fillText(l, 22, H - 112 + i * 17));
   }
 
+  // ---------- bounce puffs (presentation only; render3d.js draws them as round soft points, quality.js Q.puffs) ----------
+  // clay: a brick-dust puff that blows on with the ball; grass: green flecks and, on a worn baseline, a little earth; hard and carpet: a
+  // faint pale scuff. A ball that lands on a line throws up chalk on grass and clay (the line's paint on a hard court: nothing flies).
+  // Math.random only: the sim never sees these (they are not in a replay)
+  function bouncePuffs(e, B, surf) {
+    const K = C.court, P = G.vis.parts, rr = (a, b) => a + Math.random() * (b - a), bvx = B ? B.vx : 0, bvy = B ? B.vy : 0, ax = Math.abs(e.x), ay = Math.abs(e.y), tol = 0.033 + 0.03;
+    const onLine = Math.abs(ax - K.W) < tol || Math.abs(ax - K.WD) < tol || Math.abs(ay - K.L) < tol + 0.02 || (ay < K.svc + tol && Math.abs(ay - K.svc) < tol && ax < K.W) || (ax < tol && ay < K.svc);
+    const add = (n, f) => { for (let i = 0; i < n && P.length < 110; i++) P.push(f(i)); };
+    if (surf === 'clay') {
+      add(10, () => ({ x: e.x, y: e.y, z: 0.03, vx: rr(-0.6, 0.6) + bvx * 0.06, vy: rr(-0.6, 0.6) + bvy * 0.06, vz: rr(0.3, 0.9), life: rr(0.5, 0.8), max: 0.8, col: '196,128,92', r: rr(0.05, 0.09), grow: 1.4, a: 0.55 }));
+      add(5, () => ({ x: e.x, y: e.y, z: 0.02, vx: rr(-1, 1) + bvx * 0.04, vy: rr(-1, 1) + bvy * 0.04, vz: rr(0.6, 1.2), life: 0.45, max: 0.45, col: '168,92,58', r: 0.022, a: 0.9 }));
+    } else if (surf === 'grass') {
+      const worn = ay > K.L - 1.2 && ay < K.L + 2.5 && ax < K.W + 0.5; // the bare patches behind the baselines
+      add(5, () => ({ x: e.x, y: e.y, z: 0.03, vx: rr(-0.5, 0.5) + bvx * 0.03, vy: rr(-0.5, 0.5) + bvy * 0.03, vz: rr(0.6, 1.2), life: 0.45, max: 0.45, col: '112,176,82', r: 0.02, a: 0.95 }));
+      if (worn) add(5, () => ({ x: e.x, y: e.y, z: 0.02, vx: rr(-0.4, 0.4) + bvx * 0.05, vy: rr(-0.4, 0.4) + bvy * 0.05, vz: rr(0.2, 0.6), life: 0.6, max: 0.6, col: '170,148,104', r: rr(0.05, 0.08), grow: 1.2, a: 0.45 }));
+    } else add(4, () => ({ x: e.x, y: e.y, z: 0.02, vx: rr(-0.3, 0.3) + bvx * 0.04, vy: rr(-0.3, 0.3) + bvy * 0.04, vz: rr(0.1, 0.35), life: 0.35, max: 0.35, col: '236,236,228', r: rr(0.04, 0.06), grow: 1.6, a: 0.28 }));
+    if (onLine && (surf === 'clay' || surf === 'grass')) add(9, () => ({ x: e.x, y: e.y, z: 0.03, vx: rr(-0.7, 0.7) + bvx * 0.05, vy: rr(-0.7, 0.7) + bvy * 0.05, vz: rr(0.5, 1.3), life: rr(0.5, 0.75), max: 0.75, col: '250,250,244', r: rr(0.035, 0.07), grow: 1.3, a: 0.85 }));
+  }
   // ---------- sound and effects from the sim's events ----------
   function processFx(S, now) {
     const A = G.audio, surf = C.surfaces[G.cur.surface].base || G.cur.surface, side = Math.sign(S.pl.H.f || 1), pan = x => x == null ? 0 : Math.max(-0.6, Math.min(0.6, x * side / 8));
@@ -1157,8 +1175,8 @@
         case 'bounce': {
           if (A) A.bounce(e.v, surf, { far: e.y * (S.pl.H.f || 1) > 0, pan: pan(e.x) }); G.vis.squash = now; G.lastBounce = e;
           const B = S.ball, ang = B ? Math.atan2(B.vy, B.vx) : 0;
-          if (surf === 'clay') { G.vis.marks.push({ x: e.x, y: e.y, ang }); for (let i = 0; i < 8; i++) G.vis.parts.push({ x: e.x, y: e.y, z: 0.03, vx: (Math.random() - 0.5) * 1.2 + (B ? B.vx * 0.05 : 0), vy: (Math.random() - 0.5) * 1.2 + (B ? B.vy * 0.05 : 0), vz: 0.4 + Math.random() * 0.8, life: 0.6, max: 0.6, col: '200,140,100', r: 0.05 }); }
-          else if (surf === 'grass') for (let i = 0; i < 4; i++) G.vis.parts.push({ x: e.x, y: e.y, z: 0.03, vx: (Math.random() - 0.5), vy: (Math.random() - 0.5), vz: 0.6 + Math.random() * 0.6, life: 0.4, max: 0.4, col: '120,190,90', r: 0.03 });
+          if (surf === 'clay') G.vis.marks.push({ x: e.x, y: e.y, ang });
+          bouncePuffs(e, B, surf);
           break;
         }
         case 'net': if (A) A.net(e.v); G.vis.net = { x0: e.x, t0: now, amp: Math.min(0.25, e.v / 60), dir: S.lastHitter === 'O' ? -1 : 1 }; break; // the crowd waits for the point to end
@@ -1188,7 +1206,7 @@
         if (mood && mood.v < 0 && mt < 1.6) target = s1 * 1.25; // ears droop after a lost point
         E.v += (-(E.a - target) * 70 - E.v * 8) * dt; E.a += E.v * dt; });
     }
-    for (const q of G.vis.parts) { q.vz -= 2.5 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); q.life -= dt; }
+    for (const q of G.vis.parts) { q.vz -= (q.grow ? 0.9 : 2.5) * dt; if (q.grow) { const k = Math.exp(-3 * dt); q.vx *= k; q.vy *= k; } q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); q.life -= dt; }
     G.vis.parts = G.vis.parts.filter(q => q.life > 0);
     G.vis.shake *= Math.exp(-dt * 8);
   }
