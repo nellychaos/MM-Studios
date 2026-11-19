@@ -344,3 +344,5 @@ Play-test of my2v3 (the same harness): novice +1.96 to par (1 of 24 picked up), 
 New id `my2v3`; `my2v2` stays in holes.js, retired (`retired: 'my2v3'`), and its display name is now The Tor (the two cannot share a name). `POOLS`: from `MY3_FROM` (Monday 2026-11-23) the Daily and the Weekend draw my2v3 in place of my2v2; every earlier day keeps my2v2, so its rounds replay. world.js: the hole number on the flag skips retired holes (one filter), so my3v2 to my9v2 keep the numbers 3 to 9.
 
 Drops survey (tools/swing/drops-survey.mjs --holes my2v3,my2v2): my2v3, 120 drops from the stream edges and the unplayable spots (the knoll's rock), all clean, the longest 11.4 m from where the ball went in, none poor. my2v2: 4 of 40 poor (over 25 m: drops off the knoll face).
+
+Nelson, 2026-11-19: swap the new Granite Knoll in now. `MY3_FROM` moved from 2026-11-23 to Monday 2026-11-16, so my2v3 is in the Daily from today; rounds of 2026-11-16 to 2026-11-19 on The Tor (my2v2) no longer replay exactly.

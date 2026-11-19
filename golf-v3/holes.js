@@ -997,7 +997,9 @@
   // Nelson, 2026-11-13: the four v2 courses start together on 2026-11-09 (the new Daily now; the live boards were cleared for the launch)
   const MY2_FROM = '2026-11-09', POOL36 = POOL27D.concat(SPECS.filter(s => /^my\dv2$/.test(s.id)).map(s => s.id));
   // v9c (Nelson, 2026-11-16): Granite Knoll redesigned with a new id. From MY3_FROM (a Monday) my2v3 replaces my2v2; every day before keeps my2v2
-  const MY3_FROM = '2026-11-23', POOL36B = POOL36.map(id => id === 'my2v2' ? 'my2v3' : id);
+  // (Nelson, 2026-11-19: swap it in now: MY3_FROM moved from 2026-11-23 to Monday 2026-11-16; rounds of 2026-11-16 to 2026-11-19 on The Tor
+  // no longer replay exactly)
+  const MY3_FROM = '2026-11-16', POOL36B = POOL36.map(id => id === 'my2v2' ? 'my2v3' : id);
   const POOLS = [{ from: '0000-00-00', ids: POOL27 }, { from: SM2_FROM, ids: POOL27B }, { from: LW2_FROM, ids: POOL27C }, { from: HP2_FROM, ids: POOL27D }, { from: MY2_FROM, ids: POOL36 }, { from: MY3_FROM, ids: POOL36B }];
   const poolFor = key => { let P = POOLS[0]; for (const q of POOLS) if (String(key) >= q.from) P = q; return P; };
   const cache = {};
