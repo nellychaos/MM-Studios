@@ -230,7 +230,7 @@ R.init = async (canvas, cfg) => {
 // texture (the left half for Scout, the right half for the opponent, each through its own small camera round the player), and the court
 // shader (venue3d.js pshadow) darkens the ground where a silhouette falls. The shape is the real one: the racquet, the ears, a dive.
 // Two draw calls or so per player (body, racquet, item), counted in the frame's draw calls (R.stats, tools/perf.mjs).
-let shRT = null, shMat = null; const shCam = [0, 1].map(() => new THREE.OrthographicCamera(-1.9, 1.9, 1.9, -1.9, 0.5, 40)), _sun = new THREE.Vector3(), _ctr = new THREE.Vector3(), _clr = new THREE.Color();
+let shRT = null, shMat = null; const shCam = [0, 1].map(() => new THREE.OrthographicCamera(-1.9, 1.9, 1.9, -1.9, 0.5, 40)), _sun = new THREE.Vector3(), _ctr = new THREE.Vector3(), _clr = new THREE.Color(), _upY = new THREE.Vector3(0, 1, 0), _upZ = new THREE.Vector3(0, 0, 1);
 const SH_LAYER = 3;
 function contactMat() { // a soft round shade: dark in the middle, nothing at the rim
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -247,7 +247,7 @@ function shadowPass() {
     shMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }); for (const c of shCam) c.layers.set(SH_LAYER); }
   ps.tex.value = shRT.texture;
   _sun.copy(keyLight.position).normalize(); // the venue turns the key light with the stadium at a change of ends
-  const up = Math.abs(_sun.y) > 0.97 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+  const up = Math.abs(_sun.y) > 0.97 ? _upZ : _upY;
   ['H', 'O'].forEach((w, i) => { const pl = players[w], c = shCam[i]; if (!pl) return;
     _ctr.copy(pl.holder.position); _ctr.y += 1.15; c.position.copy(_ctr).addScaledVector(_sun, 15); c.up.copy(up); c.lookAt(_ctr); c.updateMatrixWorld(); c.updateProjectionMatrix();
     (i ? ps.m1 : ps.m0).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); });
