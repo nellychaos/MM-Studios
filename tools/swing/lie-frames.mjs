@@ -25,7 +25,10 @@ function find(id, s, k, o = {}) { const H = HO.hole(id), [X0, X1, Y0, Y1] = H.bo
   return null; }
 const SCENES = [['1-fairway-clean', 'lw1v2', 'fairway', '', { flat: true, dmin: 110, dmax: 150 }], ['2-rough-sitting-down', 'lw1v2', 'rough', '', { flat: true, dmin: 70, dmax: 130 }], ['3-fried-egg', 'hp4v2', 'bunker', 'egg', { flat: true }],
   ['4-above-the-feet', 'my7v2', 'fairway', '', { side: .045, dmax: 160 }], ['5-divot', 'lw1v2', 'fairway', 'divot', { dmin: 90, dmax: 150 }], ['6-putt', 'lw1v2', 'green', '', { dmin: 5, dmax: 9 }], ['7-approach', 'hp2v2', 'fairway', '', { dmax: 70, dmin: 40 }]];
-const spots = SCENES.map(([name, id, s, k, o]) => { let f = find(id, s, k, o); if (!f) for (const h of HO.poolFor('2026-11-30').ids) if ((f = find(h, s, k, o))) break; return Object.assign({ name }, f || { error: 'no spot' }); });
+// --set ball (Nelson 2026-11-19, the blades removed): the ground at the ball on the tee, the fairway, the rough and the sand
+const BALL = [['1-tee', 'lw1v2', 'tee', '', {}], ['2-fairway', 'lw1v2', 'fairway', '', { flat: true, dmin: 110, dmax: 150 }], ['3-rough', 'lw1v2', 'rough', '', { flat: true, dmin: 70, dmax: 130 }], ['4-sand', 'lw1v2', 'bunker', '', { flat: true }]];
+const teeSpot = id => { const H = HO.hole(id); return { id, at: H.tee.slice(), surf: 'tee', kind: '', slope: null, words: null }; };
+const spots = (opt('set', '') === 'ball' ? BALL : SCENES).map(([name, id, s, k, o]) => { if (s === 'tee') return Object.assign({ name }, teeSpot(id)); let f = find(id, s, k, o); if (!f) for (const h of HO.poolFor('2026-11-30').ids) if ((f = find(h, s, k, o))) break; return Object.assign({ name }, f || { error: 'no spot' }); });
 const release = await heavyLock('swing-lie frames');
 const srv = await serve(ROOT), sleep = ms => new Promise(r => setTimeout(r, ms)), log = [];
 try {

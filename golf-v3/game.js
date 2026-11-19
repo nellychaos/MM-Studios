@@ -5,7 +5,7 @@ import { W, makeWorld, buildHole, prepareHole, stageHole, takeHole, dropStage, t
 import { makeScout } from './scout.js';
 import { cardHTML, fieldHTML, matchHTML, ensureStyle as scStyle } from './ui/scorecard.js'; // the printed scorecard and the field at the same point (Nelson 2026-11-13)
 import { Q } from './quality.js'; // the quality tier (phone, laptop, desktop; lite on top): the switches for every effect
-import { makeLie, ballDrop } from './lie3d.js'; // swing-lie: the blades, the detail and the ball's lie at the ball (LIES.md)
+import { makeLie, ballDrop } from './lie3d.js'; // swing-lie: the shader detail and the ball's lie at the ball (LIES.md)
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
 const FAST = qs.has('fast') ? 4 : 1, MPH = 2.23694, PL = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -67,12 +67,12 @@ const trail = mkLine('#FFFFFF', .9), aimLine = mkLine('#FFD24A', .95), ghostG = 
 const ghostL = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#8FC3FF', transparent: true, opacity: .85, depthTest: false })); ghostL.renderOrder = 5; ghostL.frustumCulled = false; ghostL.visible = false; ghostG.add(ghostL);
 const ring = new THREE.Group(); ring.add(flatParts([[new THREE.RingGeometry(.62, 1.18, 48), '#000000', .55, 0], [new THREE.RingGeometry(.74, 1.04, 48), '#FFE45C', 1, 0], [new THREE.RingGeometry(0, .12, 48), '#FFE45C', 1, 0]], { depthTest: false, side: THREE.DoubleSide, fog: false, toneMapped: false }, 7)); ring.visible = false; // one draw call (was three)
 const ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BR, 12, 8), new THREE.MeshBasicMaterial({ color: '#8FC3FF', transparent: true, opacity: .8 })); ghostBall.visible = false;
-const LIE = makeLie(); G.ring = ring; G.lie = LIE; // G.ring, G.lie: for the frame tools (tools/swing/lie-frames.mjs)
-const addAll = () => world.scene.add(ball, shadow, trail, aimLine, ring, ghostG, ghostBall, LIE.group);
+const LIE = makeLie(); G.ring = ring; // G.ring: for the frame tools (tools/swing/lie-frames.mjs)
+const addAll = () => world.scene.add(ball, shadow, trail, aimLine, ring, ghostG, ghostBall);
 // the lie at the ball (LIES.md): the blades and the shader detail round the ball, and the ball up, down, in the divot or in its crater. The
 // lie kind is the round's own (rules.js liesV), so the look always matches what the sim will do. The marks run toward the hole
 function lieShow() { const h = H(), b = G.st && G.st.ball; if (!b || G.st.done || G.inCup || G.taking || world.H !== h || !h.inBounds(b[0], b[1])) { LIE.clear(); return; } /* not while a hole is made, nor for a ball of the last hole */ const s = h.surf(b[0], b[1]), k = SIM.lieKind(s, b, RU.liesV(G.R));
-  LIE.set(h, b, s, k, Math.atan2(h.cup[0] - b[0], h.cup[1] - b[1]) * 180 / Math.PI, { sAt: world.sAt, COL: world.COL, wetAt: world.wetAt }); ball.position.y = h.h(b[0], b[1]) + BR + ballDrop(s, k); }
+  LIE.set(h, b, s, k, Math.atan2(h.cup[0] - b[0], h.cup[1] - b[1]) * 180 / Math.PI); ball.position.y = h.h(b[0], b[1]) + BR + ballDrop(s, k); }
 const setLine = (l, P, lift = .05) => { l.geometry.dispose(); l.geometry = new THREE.BufferGeometry().setFromPoints((P || []).map(p => W(p[0], p[1], p[2] + lift))); l.visible = !!(P && P.length > 1); };
 const H = () => HO.hole(G.R.holes[G.hi]);
 // a holed ball rests in the cup at true size, its top 1 cm over the rim, drawn after the dark cup disc. The depth test stays on: no x-ray, so
@@ -241,13 +241,13 @@ function warmShaders() { if (!window.MMStudiosInfra || /[?&]nowarm/.test(locatio
 // (world.js stageHole: Next hole only swaps it in; if the player is quicker than the slices, the card stays until they end, with no long
 // task). Any other start builds the hole at once, as before (the first hole of a round, the test and tool calls). G.hi changes only when
 // the new scene is in, so the old hole stays whole on screen until then
-function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking === h) return; G.taking = h; LIE.clear(); // at once: the last spot's blades must not stand on the new hole while it is made
+function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking === h) return; G.taking = h; LIE.clear(); // at once: the last spot's marks must not show on the new hole while it is made
   const reuse = world.H === h && world.holeG && world.holeNum === i + 1, staged = !reuse && world.stage && world.stage.H === h && world.stage.num === i + 1;
   // the shader warm-up: a staged hole's new programs were linked before the swap; the first hole warms the shot's effects and Scout too
   const go = () => { if (G.R !== R0 || G.taking !== h) return; G.taking = null; world.holeNum = i + 1; G.hi = i; holeIn(i, h, i === 0 || !staged); };
   if (reuse) return go(); if (staged) { G.busy = true; G.fly = null; return takeHole(world, h, { num: i + 1 }, go); } // no stroke on the old hole meanwhile
   dropStage(world); buildHole(world, h, { num: i + 1 }); go(); }
-function holeIn(i, h, warm) { dropMarks(null); LIE.clear(); /* the last hole's blades must not stand on this one (golf-v3/surface.test.mjs: nothing in water) */ AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
+function holeIn(i, h, warm) { dropMarks(null); LIE.clear(); /* the last hole's marks must not show on this one */ AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
   G.ghostOn = false; drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = suggestTo(h.cup, 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h);
