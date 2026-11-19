@@ -30,6 +30,7 @@ import { getFormat, bowlerPun, applyVenueLabels, FORMATS } from './formats.js';
 import { loadRig, rigReady, rigMeta, makeRabbit, hasClip, clipLen, placeRabbit, animate, faceMood, runCycle } from './rig.js'; // the shared Scout rig (art/scout/)
 import { buildBat as buildKitBat, cricketBallFor, cricketBallMaterial, spinMesh, buildStumps as buildKitStumps } from '../../../smash/kit3d.js'; // the shared kit (art/kit/KIT.md section 6)
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createLook, lookTier } from './look.js'; // the quality pass (2026-11-19): ball trail, bounce dust, the look tiers
 const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches; // phones: the draw-call budget (STYLE.md section 9: 40)
 import * as SixesPlacement from './ui/placement.js'; window.SixesPlacement = SixesPlacement; // the protected corridor and card spots (main.js, the first match)
 import { buildVenue, decorateBall, ballMinSize, CRICKET_BALL } from '../../../smash/venue3d.js'; // the MM Studios grounds (art/venues/STYLE.md, SIXES-SPEC.md)
@@ -144,9 +145,8 @@ function playerBlob(r) { const o = new THREE.Object3D(); o.position.z = 0.02; o.
 function syncBlobs() { let n = 0; for (const o of blobProxies) { if (!o.visible || !o.parent || n >= blobMesh.instanceMatrix.count) continue; _bm.compose(o.position, o.quaternion, _bs.copy(o.scale).multiplyScalar(o.userData.r)); blobMesh.setMatrixAt(n++, _bm); }
   blobMesh.count = n; blobMesh.instanceMatrix.needsUpdate = true; HK.__blobs = n; }
 // faint ball trail (Line of recent positions)
-const trailN = 22; const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailN * 3), 3));
-const trailMat = new THREE.LineBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.45, depthWrite: false }); const ballTrail = new THREE.Line(trailGeo, trailMat); ballTrail.frustumCulled = false; scene.add(ballTrail);
-const trailBuf = [];
+// the ball trail and the dust at the bounce: the look layer (src/look.js; its tier follows Settings > Stadium detail, as the ground does)
+const look = createLook(scene, () => lookTier(stadiumQuality, PHONE)); HK.__look = look;
 // v27.2 the ball is drawn 1.6x real size (the Grok build's 0.058 m read), visual only: the sim keeps C.ballR; the soft floor sits on top
 const BALL_VIS = 1.6, BALL_FLOOR_PX = 4; // the drawn ball's scale; the least it is ever drawn across on screen (px)
 // v27.2 the nets bowling machine at the bowler's crease, where the Grok nets ground had it; the nets show it while 'Machine' is on
@@ -564,7 +564,7 @@ HK.__render3d = (G, cam, C) => {
   }
   const vid = G.venue || C0.defaultVenue; applyFmt(vid);
   const bfr = bowlerDir.update(S, C, live ? dt * (C.timeScale || 0) * (HK.__timeFx ?? 1) * (G.slow ? 0.25 : 1) : 0, live && !(NETS && HK.__netsMachine !== false), HK.__BOWLER_KIND, HK.__BOWLER_TR); HK.__bowlerPhase = bfr && bfr.phase; if (HK.__netsSetMachine) HK.__netsSetMachine(NETS && HK.__netsMachine !== false);
-  const showBall = live && (S.phase !== 'runup' || S.tick >= S.releaseTick); ball.visible = ballShadow.visible = showBall; ballTrail.visible = showBall && (S.phase === 'flight' || S.phase === 'hit');
+  const showBall = live && (S.phase !== 'runup' || S.tick >= S.releaseTick); ball.visible = ballShadow.visible = showBall;
   if (showBall) { ball.position.copy(fo.ballOverride || t3(S.ball.x, S.ball.y, Math.max(C.ballR, S.ball.z)));
     // spin the seam (presentation only): backspin for pace, side spin by the wrist for spin, over-spin along the flight after the bat
     { const B = S.ball, sp = Math.hypot(B.vx, B.vy, B.vz) || 1, rd = readOf(C, S);
@@ -573,16 +573,12 @@ HK.__render3d = (G, cam, C) => {
     ball.scale.setScalar(BALL_VIS); ballDeco.setResolution((glc.clientWidth || innerWidth) * renderer.getPixelRatio(), (glc.clientHeight || innerHeight) * renderer.getPixelRatio()); { const kH = ballMinSize(ball, camera, glc.clientHeight || innerHeight, C.ballR * BALL_VIS); ball.scale.multiplyScalar(Math.max(Math.sqrt(kH), kH * BALL_FLOOR_PX / 6)); } // the soft floor (the square root of the 6 px floor's scale), but never under BALL_FLOOR_PX: in the wide views after a shot the ball was 2 px (camera QA, 2026-10-29)
     // stronger contact shadow: larger & darker when ball is low so height reads against grass
     ballShadow.position.set(ball.position.x, ball.position.y, 0.02); const h = Math.max(0, S.ball.z); ballShadow.scale.setScalar(1.15 + h * 0.22); ballShadow.material.opacity = Math.max(0.28, 0.92 - h * 0.16);
-    if (S.phase === 'flight' || S.phase === 'hit') { trailBuf.push(ball.position.x, ball.position.y, ball.position.z); while (trailBuf.length > trailN * 3) { trailBuf.shift(); trailBuf.shift(); trailBuf.shift(); }
-      const pos = ballTrail.geometry.attributes.position.array; pos.fill(0); for (let i = 0; i < trailBuf.length; i++) pos[i] = trailBuf[i]; // pad remainder with last
-      if (trailBuf.length >= 3) { const lx = trailBuf[trailBuf.length - 3], ly = trailBuf[trailBuf.length - 2], lz = trailBuf[trailBuf.length - 1]; for (let i = trailBuf.length; i < trailN * 3; i += 3) { pos[i] = lx; pos[i + 1] = ly; pos[i + 2] = lz; } }
-      ballTrail.geometry.attributes.position.needsUpdate = true; ballTrail.material.opacity = 0.2 + 0.35 * Math.min(1, trailBuf.length / (trailN * 3)); }
-    else trailBuf.length = 0;
-  } else trailBuf.length = 0;
+  }
   // v16 bowled clatter: presentation-only stump/bail rigid bodies + hit-stop time curve (sim already finished, deterministic)
   if (scout) setBatLivery(THREE, scout, C.batId || C0.batId); if (scout && scout.hero) setKitBrand(scout, C.batId || C0.batId);
   const sfx = stumps.update(S, C, dt, live); if (sfx.ball && showBall) { ball.position.copy(t3(...sfx.ball)); ballShadow.position.set(ball.position.x, ball.position.y, 0.02); }
   HK.__timeFx = sfx.ts;
+  look.frame({ S, ballPos: ball.position, ballR: 0.036 * ball.scale.x, show: showBall, live, camera, viewH: (glc.clientHeight || innerHeight) * renderer.getPixelRatio(), ground: GROUND_OF[vid] || 'mcg', white: !!(FORMATS[vid] && FORMATS[vid].ball === 0xf4f1ea) });
   if (venue3) { venueCam.fov = camera.fov; venueCam.aspect = camera.aspect; venueCam.near = camera.near; venueCam.far = camera.far; venueCam.updateProjectionMatrix();
     camera.updateMatrixWorld(); venueCam.position.copy(camera.position).applyQuaternion(Q_YUP); venueCam.quaternion.copy(Q_YUP).multiply(camera.quaternion); venueCam.updateMatrixWorld();
     venue3.update(dt, { now, camera: venueCam, W: glc.clientWidth || innerWidth, H: glc.clientHeight || innerHeight });

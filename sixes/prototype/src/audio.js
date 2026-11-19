@@ -82,6 +82,30 @@ export function createAudio(opts = {}) {
       for (let i = 0; i < n; i++) S.burst(t + i * rand(0.18, 0.28), 'bandpass', rand(1200, 1900), 1.4, rand(0.012, 0.022), 0.016, bus); }
     nextClapAt = t + rand(7, 18);
   }
+  // the ground's own air (the quality pass, 2026-11-19): a few code-made sounds that only that ground has, low under the crowd. Bridgetown:
+  // the sea past the bowl (a swell rolls in and breaks, every 7-12 s); Wellington: the wind in gusts; Dharamsala: a thin cold wind off the
+  // peaks; the village green: a blackbird now and then; Cape Town: a gull. The big bowls have none: their crowd is the sound.
+  const AIR = { bridgetown: 'sea', wellington: 'gust', dharamsala: 'breeze', village: 'bird', capetown: 'gull' };
+  let airAt = 0, airKind = null;
+  function swell(at, f0, f1, peak, rise, fall, pan, dest) { const ac = E.ctx(), nb = E.synth.noise(); if (!ac || !nb) return;
+    const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(f0, at); f.frequency.linearRampToValueAtTime(f1, at + rise); f.frequency.linearRampToValueAtTime(f0, at + rise + fall);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(peak, at + rise); g.gain.exponentialRampToValueAtTime(0.0001, at + rise + fall);
+    let n = g; if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); n = p; }
+    s.connect(f); f.connect(g); n.connect(dest); s.start(at, Math.random() * 1.5); s.stop(at + rise + fall + 0.1); }
+  function groundAir(C) {
+    const kind = C && !C.nets ? AIR[C.venue] || null : null; if (kind !== airKind) { airKind = kind; airAt = 0; }
+    if (!kind || !E || !E.ok()) return; const t = E.now(); if (t < airAt) return;
+    const S = E.synth, bus = S.bus('crowd');
+    if (airAt) {
+      if (kind === 'sea') { const pan = rand(-0.7, -0.3); swell(t, 220, 900, rand(0.05, 0.08), rand(1.4, 2.0), rand(2.6, 3.4), pan, bus); S.burst(t + rand(1.5, 1.9), 'highpass', 2600, 0.5, rand(0.012, 0.02), 1.6, bus); }
+      else if (kind === 'gust') swell(t, 260, rand(900, 1300), rand(0.05, 0.085), rand(1.2, 2.2), rand(2.0, 3.2), rand(-0.4, 0.4), bus);
+      else if (kind === 'breeze') swell(t, 300, rand(700, 1000), rand(0.025, 0.04), rand(2.0, 3.0), rand(3.0, 4.0), rand(-0.3, 0.3), bus);
+      else if (kind === 'bird') { const f = rand(2400, 3200), n = 3 + Math.floor(rand(0, 4)); for (let i = 0; i < n; i++) S.tone(t + i * rand(0.11, 0.2), 'sine', f * rand(0.9, 1.2), f * rand(1.1, 1.45), rand(0.006, 0.011), rand(0.06, 0.12), bus); }
+      else if (kind === 'gull') { const n = 2 + Math.floor(rand(0, 2)); for (let i = 0; i < n; i++) S.tone(t + i * rand(0.28, 0.4), 'triangle', rand(1300, 1550), rand(850, 1000), rand(0.006, 0.01), rand(0.22, 0.3), bus); }
+    }
+    airAt = t + (kind === 'sea' ? rand(7, 12) : kind === 'gust' ? rand(5, 9) : kind === 'breeze' ? rand(8, 14) : kind === 'bird' ? rand(6, 13) : rand(14, 26));
+  }
   // the ground's umpire (art/sound/sixes/calls): the village plays the London voice, Bridgetown the Melbourne one; the nets have none
   const CALLS = { subcontinent: 'kolkata', english: 'nw8', aussie: 'mcg', village: 'nw8', bridgetown: 'mcg', wellington: 'mcg', capetown: 'nw8', dharamsala: 'kolkata' };
   if (E) {
@@ -599,7 +623,7 @@ export function createAudio(opts = {}) {
       if (prefOn !== enabled) { enabled = prefOn; applyVols(); if (enabled) resume(); }
     }
 
-    standClaps();
+    standClaps(); groundAir(C || S.C);
     if (S !== lastS) {
       lastS = S; lastPhase = S.phase; hadHit = !!S.hit; hadBounce = !!(S.ball && S.ball.bounced); hadResult = !!S.result;
       lastActKey = null; lastThrowKey = null; lastChaseChirp = false; lastStepAt = 0;
