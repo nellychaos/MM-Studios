@@ -360,7 +360,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   }));
 
   // ---- geometry builders: everything static is merged into a few meshes with vertex colours (one draw call per material)
-  const bucket = { fg: [], fx: [], bg: [] }; const flatGeos = [];   // flatGeos: every unlit flat-colour part (skyline, lamps, sightscreens): one mesh   // fg turns with the ends (umpire side), fx never turns, bg is the bowl
+  const bucket = { fg: [], fx: [], bg: [] }; const flatGeos = [], glowP = [];   // glowP (smash-polish): each lamp's glow, [x, y, z (three), size m], drawn only with opts.q.air   // flatGeos: every unlit flat-colour part (skyline, lamps, sightscreens): one mesh   // fg turns with the ends (umpire side), fx never turns, bg is the bowl
   const paint = (g, col) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const clean = g => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; };
   const put = (which, g, col, m) => { g = clean(g); if (m) g.applyMatrix4(m); bucket[which].push(paint(g, col)); return g; };
@@ -393,6 +393,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   if (sunEl != null && !AT.night && sunEl > 0) { const az = Math.atan2(sunV.z, sunV.x); sunV.set(Math.cos(az) * Math.cos(sunEl), Math.sin(sunEl), Math.sin(az) * Math.cos(sunEl)); }
   const sunCol = C(realSky && AT.sunColor ? AT.sunColor : V.sun.color);
   const cs = V.court, sh = V.shadow;
+  // smash-polish (smash/quality.js; Smash passes opts.q, Sixes does not, so these stay off there): PS = the players' shadows cast on the
+  // court (render3d.js draws the two players' silhouettes from the sun into tPS each frame and sets uPM0/uPM1, the two silhouette
+  // cameras); NS = the net's shadow in the sun (worked out here from the sun and the net's shape, no draw call)
+  const Q = opts.q || {}, PS = !CR && !!Q.shadows, NS = !CR && !!Q.netShadow && !!sh, FINE = !CR && !!Q.courtFine;
+  const PSK = sh ? Math.max(0.3, realSky && AT.shadowK != null ? AT.shadowK : sh.k) : 0.36, NSK = sh ? (realSky && AT.shadowK != null ? AT.shadowK : sh.k) : 0;
   const courtU = {
     tDetail: { value: detail }, tWear: { value: wear }, uSurf: { value: cs.surf }, uFlat: { value: style === 'graphic' ? 1 : 0 },
     cA: { value: C(cs.a) }, cB: { value: C(cs.b) }, cOut: { value: C(cs.out) }, cWorn: { value: C(cs.worn) }, cWorn2: { value: C(cs.worn2) }, cLine: { value: C(cs.line) },
@@ -400,7 +405,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     uShadow: { value: sh ? new THREE.Vector4(...new THREE.Vector2(sunV.x, -sunV.z).normalize().toArray(), sh.c, realSky && AT.shadowSoft ? AT.shadowSoft : sh.soft) : new THREE.Vector4(0, 0, 1e4, 1) }, uShadowK: { value: sh ? (realSky && AT.shadowK != null ? AT.shadowK : sh.k) : 0 }, uEnds: { value: 1 },
     tPitch: { value: pitchTex }, cP: { value: C(cs.pitch || cs.a) }, cP2: { value: C(cs.pitch2 || cs.a) }, uLive: { value: cs.live || 0 }, uCircle: { value: cs.circle || 0 },
     uCourt: { value: CR ? new THREE.Vector4(10.06, 1.32, 1.83, 1.22) : new THREE.Vector4(Lc, K.W, K.WD, K.svc) }, uFence: { value: new THREE.Vector2(FX, FY) }, uStripe: { value: cs.stripe }, uDetailK: { value: 1 / cs.detailM },
-    uPool: { value: V.pool || 0 }, uSheen: { value: cs.sheen ?? 1 }, ...fogU, ...gradeU
+    uPool: { value: V.pool || 0 }, uSheen: { value: cs.sheen ?? 1 }, ...fogU, ...gradeU,
+    ...(PS ? { tPS: { value: null }, uPM0: { value: new THREE.Matrix4() }, uPM1: { value: new THREE.Matrix4() }, uPSK: { value: PSK }, uPSoft: { value: (AT.overcast ? 2.6 : 1.1) / Q.shadowRes } } : {}),
+    ...(NS ? { uNet: { value: new THREE.Vector4(K.netH, K.postH, K.stickX, 6.4) }, uNetK: { value: NSK } } : {})
   };
   const courtMat = track(new THREE.ShaderMaterial({
     uniforms: courtU,
@@ -411,6 +418,23 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       varying vec2 vP; varying vec3 vW;
       ${GRADE_GLSL}
       float bx(vec2 p, vec2 c, vec2 h) { vec2 d = abs(p - c) - h; return max(d.x, d.y); }
+      ${PS ? `uniform sampler2D tPS; uniform mat4 uPM0, uPM1; uniform float uPSK, uPSoft;
+      float psTap(vec2 uv) { return 1.0 - texture2D(tPS, uv).r; }
+      float psOne(mat4 M, float off) { vec4 c = M * vec4(vW, 1.0); vec2 uv = c.xy * 0.5 + 0.5; float s = uPSoft * 2.0;
+        if (uv.x < s || uv.x > 1.0 - s || uv.y < s || uv.y > 1.0 - s) return 0.0; uv.x = (uv.x + off) * 0.5; float h = uPSoft;
+        return 0.2 * (psTap(uv) + psTap(uv + vec2(h, h * 2.0)) + psTap(uv + vec2(-h, -h * 2.0)) + psTap(uv + vec2(h, -h * 2.0)) + psTap(uv + vec2(-h, h * 2.0))); }
+      float pshadow() { return max(psOne(uPM0, 0.0), psOne(uPM1, 1.0)); }` : ''}
+      ${NS ? `uniform vec4 uNet; uniform float uNetK;
+      // the net's shadow: follow the sun from this point of the court back to the net's plane (sim y = 0) and see what it meets there:
+      // the mesh (a light shade, the cells on near points), the tape (a dark line), the posts. p is in the sim frame of the stadium (ends)
+      float netShadow(vec2 p, vec3 sun) {
+        vec3 s = vec3(sun.x, -sun.z, sun.y); if (abs(s.y) < 1e-3) return 0.0; float t = -p.y / s.y; if (t <= 0.0) return 0.0;
+        float xc = p.x + t * s.x, h = t * s.z, ax = abs(xc); if (ax > uNet.w + 0.06) return 0.0;
+        float top = ax > uNet.z ? uNet.y : uNet.x + (uNet.y - uNet.x) * ax / uNet.z; if (h > top + 0.01 || h < 0.0) return 0.0;
+        float tape = smoothstep(top - 0.075, top - 0.055, h), post = 1.0 - smoothstep(0.035, 0.05, abs(ax - uNet.w));
+        vec2 g = abs(fract(vec2(xc, h) / 0.045) - 0.5); float fw = fwidth(xc) / 0.045, cell = mix(step(0.4, max(g.x, g.y)), 0.36, clamp(fw * 2.0 - 0.5, 0.0, 1.0));
+        float strap = 1.0 - smoothstep(0.02, 0.03, ax);
+        return max(max(tape * 0.95, post * 0.95), max(cell * 0.55, strap * 0.9)) * smoothstep(0.0, 0.02, top - h + 0.01); }` : ''}
       float lines(vec2 p) {
         vec2 q = abs(p); float L = uCourt.x, W = uCourt.y, WD = uCourt.z, S = uCourt.w;
         float d = bx(q, vec2(WD * 0.5, L - 0.05), vec2(WD * 0.5, 0.05));
@@ -482,6 +506,14 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
           lineC = mix(cLine, cB * 1.15, (0.22 + dt.g * 0.35 + w * 0.15) * dk);
         }
         col *= 1.0 + mac * 0.10 * dk;
+        ${FINE ? `{ // smash-polish (Q.courtFine): the grain under the detail map, only where a cell is bigger than about two pixels (no shimmer far off)
+          vec2 gp = vP * vec2(uSurf < 0.5 ? 70.0 : 110.0, uSurf < 0.5 ? 9.0 : 110.0); vec2 gi = floor(gp);
+          float hn = fract(sin(dot(gi, vec2(12.9898, 78.233))) * 43758.5453), hn2 = fract(hn * 17.13 + 0.31);
+          float vis = (1.0 - smoothstep(0.25, 0.7, max(fwidth(gp.x), fwidth(gp.y)))) * dk;
+          if (uSurf < 0.5) col *= 1.0 + (hn - 0.5) * 0.16 * vis * (1.0 - w * 0.6);                      // grass: blade streaks along the mowing
+          else if (uSurf < 1.5) col *= 1.0 + ((hn - 0.5) * 0.05 + step(0.985, hn2) * 0.22 * (1.0 - w * 0.5)) * vis;   // acrylic: sand grain and a few bright grains
+          else col *= 1.0 + ((hn - 0.5) * 0.14 + step(0.93, hn2) * 0.16 - step(hn2, 0.05) * 0.18) * vis;   // clay: brick grit, pale granules, dark crumbs
+        }` : ''}
         float d = uSurf > 2.5 ? linesC(vP) : lines(vP); float aa = fwidth(d) * 0.8 + 1e-4; float ln = (1.0 - smoothstep(-aa, aa, d)) * lineFade;
         col = mix(col, lineC * (1.0 + v1 * 0.04 * dk), ln);
         // light: sky ambient + sun with a micro bump from the height channel, the stand shadow, and a sheen on the hard court
@@ -489,7 +521,9 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         vec3 n = normalize(vec3(-hx * 3.0 * dk, 1.0, hy * 3.0 * dk));
         vec2 ps = vP * uEnds; float shd = uShadowK * smoothstep(uShadow.z - uShadow.w, uShadow.z + uShadow.w, dot(ps, uShadow.xy));
         float ndl = max(dot(n, uSun), 0.0) / max(uSun.y, 0.35);
-        vec3 light = fl > 0.5 ? vec3(1.0 - shd * 0.6) : uSky * uAmbK + uSunC * (uDirK * ndl * (1.0 - shd * 1.6));
+        ${NS ? 'shd = max(shd, uNetK * netShadow(ps, uSun));' : ''}
+        ${PS ? 'shd = max(shd, uPSK * pshadow());' : ''}
+        vec3 light = fl > 0.5 ? vec3(1.0 - shd * 0.6) : uSky * uAmbK + uSunC * (uDirK * ndl * max(0.0, 1.0 - shd * 1.6));
         if (uSurf > 0.5 && uSurf < 1.5) { vec3 vd = normalize(cameraPosition - vW); vec3 hv = normalize(vd + uSun); light += uSunC * pow(max(dot(n, hv), 0.0), 40.0) * (0.10 + w * 0.18) * dk * uSheen; }
         light *= 1.0 + uPool * (1.0 - smoothstep(6.0, 26.0, length(vP * vec2(1.5, 1.0))));
         col = vgrade(col * light);
@@ -662,14 +696,14 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       // along it, and the ceiling's light panels in rows over the court and the stands
       const zH = 13.6, hr = ring(-2.2), keepH = i => hr[i][1] > -FY * 0.35;
       for (const run of runs(keepH)) { strip('bg', at(sub(hr, run), zH), at(sub(hr, run), zH + 0.4), bar, false); strip('bg', at(sub(hr, run), zH + 0.4), at(sub(ring(-1.6), run), zH + 0.4), bar, false); }
-      hr.forEach((q, i) => { if (!keepH(i) || i % 2) return; const g = new THREE.BoxGeometry(0.5, 0.22, 0.5); g.translate(q[0], zH - 0.12, -q[1]); flatGeos.push(paint(clean(g), lampC)); });
+      hr.forEach((q, i) => { if (!keepH(i) || i % 2) return; const g = new THREE.BoxGeometry(0.5, 0.22, 0.5); g.translate(q[0], zH - 0.12, -q[1]); flatGeos.push(paint(clean(g), lampC)); glowP.push([q[0], zH - 0.3, -q[1], 2.4]); });
       for (const [x, y] of [[-(HX - 2.2), FY * 0.2], [HX - 2.2, FY * 0.2], [-(HX - 2.2), FY - 2], [HX - 2.2, FY - 2]]) cyl('bg', bar, x, y, zH + 0.4, 0.04, zC - zH - 0.4, 4);
       const panC = C('#fff4e6').lerp(air, 0.1);
       for (let x = -FX - 8; x <= FX + 8.01; x += 4.6) for (let y = -FY * 0.3; y <= FY + 9; y += 4.6) { const g = new THREE.PlaneGeometry(2.6, 1.0); g.rotateX(Math.PI / 2); g.translate(x, zC - 0.06, -y); flatGeos.push(paint(clean(g), panC)); }
     } else {
     for (const sx of [-1, 1]) { box('bg', bar, sx * (FX + 0.6), (FY - 6) / 2, zR, 0.35, FY + 6, 0.35); for (let y = -5; y <= FY; y += 2.2) lamps.push([sx * (FX + 0.6), y]); }
     box('bg', bar, 0, FY + 0.6, zR, 2 * FX + 1.55, 0.35, 0.35); for (let x = -FX + 1; x <= FX - 1; x += 2.2) lamps.push([x, FY + 0.6]);
-    for (const [x, y] of lamps) { const g = new THREE.BoxGeometry(0.45, 0.3, 0.45); g.translate(x, zR - 0.3, -y); flatGeos.push(paint(clean(g), lampC)); }
+    for (const [x, y] of lamps) { const g = new THREE.BoxGeometry(0.45, 0.3, 0.45); g.translate(x, zR - 0.3, -y); flatGeos.push(paint(clean(g), lampC)); glowP.push([x, zR - 0.5, -y, 2.2]); }
     for (const [x, y] of [[-(FX + 0.6), -5], [FX + 0.6, -5], [-(FX + 0.6), FY + 0.6], [FX + 0.6, FY + 0.6]]) cyl('bg', bar, x, y, zR, 0.05, zC - zR, 4);
     }
   }
@@ -914,11 +948,11 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     }
   }
   function lineM(x0, y0, z0, x1, y1, z1) { const a = v3(x0, y0, z0), b = v3(x1, y1, z1), d = b.clone().sub(a), l = d.length(); return new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, l, 1)); }
-  let lightsMesh = null;
+  let lightsMesh = null, glowMat = null;
   if (V.floods) {
     // Melbourne: a ring of flood lamps under the canopy edge (unlit, bright), and the court pool of light in the court shader
     const pts = ring(TOP_O - 7.5), g = [];
-    for (let i = 0; i < NP; i += 1) { if (isEnd[i]) continue; const p = pts[i], s = track(new THREE.SphereGeometry(0.22, 6, 4)); s.translate(p[0], TOP_Z + 2.4 - 1.25, -p[1]); g.push(clean(s)); }
+    for (let i = 0; i < NP; i += 1) { if (isEnd[i]) continue; const p = pts[i], s = track(new THREE.SphereGeometry(0.22, 6, 4)); s.translate(p[0], TOP_Z + 2.4 - 1.25, -p[1]); g.push(clean(s)); glowP.push([p[0], TOP_Z + 1.15, -p[1], 2.6]); }
     const lampC = C('#fff7e6'); g.forEach(x => flatGeos.push(paint(x, lampC)));
   }
   let ivyMesh = null;
@@ -1354,6 +1388,19 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     const fm = new THREE.Mesh(track(mergeGeometries(flatGeos)), flatMat);
     fm.name = 'flat'; fm.renderOrder = -5; props.add(fm); flatGeos.forEach(g => g.dispose());
   }
+  if (!CR && Q.air && glowP.length) {   // smash-polish: the air round each lamp at night and indoors, a soft additive halo (one draw call)
+    const P = new Float32Array(glowP.length * 3), Z = new Float32Array(glowP.length);
+    glowP.forEach((q, i) => { P.set(q.slice(0, 3), i * 3); Z[i] = q[3]; });
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(P, 3)); gg.setAttribute('aS', new THREE.BufferAttribute(Z, 1));
+    const gm = track(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uH: { value: 800 }, cG: { value: C(AT.night ? '#ffe2b8' : '#fff1dc') }, uA: { value: AT.night ? 0.42 : 0.3 } },
+      vertexShader: `attribute float aS; uniform float uH; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); float z = max(0.5, -mv.z), d = length(mv.xyz);
+        gl_PointSize = clamp(aS * uH * projectionMatrix[1][1] * 0.5 / z, 2.0, 96.0);
+        mv.xyz *= max(0.3, d - aS) / d; gl_Position = projectionMatrix * mv; }`,   // the sprite is drawn its own size nearer the eye, so the truss or the ceiling by the lamp never cuts it
+      fragmentShader: `uniform vec3 cG; uniform float uA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+        float a = exp(-r * r * 5.0) * 0.8 + exp(-r * r * 40.0) * 0.6; gl_FragColor = vec4(cG * a * uA, 1.0); }` }));
+    const gl = new THREE.Points(gg, gm); gl.name = 'glow'; gl.frustumCulled = false; gl.renderOrder = 2; props.add(gl); glowMat = gm;
+  }
 
   let plane = null;
   if (V.planes) {
@@ -1406,7 +1453,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
 
   function update(dt, st = {}) {
     const G = st.G || {}, S = st.S || {}, vis = G.vis || {}, now = st.now ?? performance.now();
-    t += dt || 0; crowdU.uTime.value = t; if (flagU) flagU.uTime.value = t;
+    t += dt || 0; crowdU.uTime.value = t; if (glowMat && opts.renderer) glowMat.uniforms.uH.value = opts.renderer.domElement.height; if (flagU) flagU.uTime.value = t;
     if (st.W && st.H) resU.value.set(st.W * Math.min(2, devicePixelRatio || 1), st.H * Math.min(2, devicePixelRatio || 1));
     if (st.camera) { const cp = st.camera.position; crowdU.uCam.value.copy(cp);
       const ph = G.ends ? -1 : 1, cx = cp.x * ph, cy = -cp.z * ph;                 // the camera in the props frame
@@ -1476,7 +1523,8 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
   // stand up); o.kind: 'point' | 'game' | 'four' | 'six' (cards up) | 'wicket'; o.at: [x, y] in sim metres, where it starts round the bowl
   const KINDS = { point: 0, game: 1, four: 2, six: 3, wicket: 4 };
   const cheer = (v = 1, o = {}) => react(v, o.at ? Math.atan2(o.at[1], o.at[0]) : null, KINDS[o.kind] ?? (CR && v >= 1 ? 2 : 0));
-  return { group, props, stands, netsMesh, backNet, update, updateScoreboard, setNet, cheer, env, info, dispose, venue: V, sky: realSky ? skyMode : 'toon', crowdDetail: lowCrowd ? 'low' : 'full' };
+  const pshadow = PS ? { tex: courtU.tPS, m0: courtU.uPM0.value, m1: courtU.uPM1.value } : null;   // the players' shadows: render3d.js fills these each frame
+  return { group, props, stands, netsMesh, backNet, update, updateScoreboard, setNet, cheer, env, info, dispose, pshadow, venue: V, sky: realSky ? skyMode : 'toon', crowdDetail: lowCrowd ? 'low' : 'full' };
 }
 
 // ---------------------------------------------------------------- soft clay marks (Smash), drawn once in code
