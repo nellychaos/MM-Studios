@@ -146,7 +146,7 @@ function syncBlobs() { let n = 0; for (const o of blobProxies) { if (!o.visible 
   blobMesh.count = n; blobMesh.instanceMatrix.needsUpdate = true; HK.__blobs = n; }
 // faint ball trail (Line of recent positions)
 // the ball trail and the dust at the bounce: the look layer (src/look.js; its tier follows Settings > Stadium detail, as the ground does)
-const look = createLook(scene, () => lookTier(stadiumQuality, PHONE)); HK.__look = look;
+const lookFx = createLook(scene, () => lookTier(stadiumQuality, PHONE)); HK.__look = lookFx; // (not `look`: the frame has a local of that name)
 // v27.2 the ball is drawn 1.6x real size (the Grok build's 0.058 m read), visual only: the sim keeps C.ballR; the soft floor sits on top
 const BALL_VIS = 1.6, BALL_FLOOR_PX = 4; // the drawn ball's scale; the least it is ever drawn across on screen (px)
 // v27.2 the nets bowling machine at the bowler's crease, where the Grok nets ground had it; the nets show it while 'Machine' is on
@@ -578,7 +578,7 @@ HK.__render3d = (G, cam, C) => {
   if (scout) setBatLivery(THREE, scout, C.batId || C0.batId); if (scout && scout.hero) setKitBrand(scout, C.batId || C0.batId);
   const sfx = stumps.update(S, C, dt, live); if (sfx.ball && showBall) { ball.position.copy(t3(...sfx.ball)); ballShadow.position.set(ball.position.x, ball.position.y, 0.02); }
   HK.__timeFx = sfx.ts;
-  look.frame({ S, ballPos: ball.position, ballR: 0.036 * ball.scale.x, show: showBall, live, camera, viewH: (glc.clientHeight || innerHeight) * renderer.getPixelRatio(), ground: GROUND_OF[vid] || 'mcg', white: !!(FORMATS[vid] && FORMATS[vid].ball === 0xf4f1ea) });
+  lookFx.frame({ S, ballPos: ball.position, ballR: 0.036 * ball.scale.x, show: showBall, live, camera, viewH: (glc.clientHeight || innerHeight) * renderer.getPixelRatio(), ground: GROUND_OF[vid] || 'mcg', white: !!(FORMATS[vid] && FORMATS[vid].ball === 0xf4f1ea) });
   if (venue3) { venueCam.fov = camera.fov; venueCam.aspect = camera.aspect; venueCam.near = camera.near; venueCam.far = camera.far; venueCam.updateProjectionMatrix();
     camera.updateMatrixWorld(); venueCam.position.copy(camera.position).applyQuaternion(Q_YUP); venueCam.quaternion.copy(Q_YUP).multiply(camera.quaternion); venueCam.updateMatrixWorld();
     venue3.update(dt, { now, camera: venueCam, W: glc.clientWidth || innerWidth, H: glc.clientHeight || innerHeight });
