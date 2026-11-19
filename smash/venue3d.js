@@ -467,6 +467,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
           float sw = uStripe * (uMow.x > 0.5 && uMow.x < 1.5 ? 2.2 : 1.0), s = sin(mp.y / sw * 3.14159); if (uMow.x > 0.5 && uMow.x < 1.5) s *= sign(sin(mp.x / sw * 3.14159) + 1e-4);   // a check: squares about 7 m
           float band = smoothstep(-0.25, 0.25, s); vec2 ev = vec2(cameraPosition.x - vW.x, vW.z - cameraPosition.z); float evl = length(ev);
           float kv = 1.0 + uMow.y * (abs(dot(ev / max(evl, 1e-3), ax)) * (0.4 + 0.6 * smoothstep(4.0, 40.0, evl)) * 2.0 - 0.8);
+          if (uMow.x > 0.5 && uMow.x < 1.5) kv *= 0.6;   // a check reads louder than bands: softer
           col = mix(cA, cB, 0.5 + (band - 0.5) * kv) * (1.0 + (dt.g - 0.5) * 0.22 + v1 * 0.16 + v2 * 0.08);
           float sq = 1.0 - smoothstep(-0.6, 0.6, bx(vP, vec2(0.0), vec2(9.0, 13.5)));
           col = mix(col, col * vec3(1.07, 1.05, 0.9), sq * 0.6);
