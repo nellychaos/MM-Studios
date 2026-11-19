@@ -63,10 +63,10 @@ The lie panel (inside the club panel) keeps the surface name and its power ("ROU
 
 Presentation only: the sim and the server never read it.
 
-- A ground patch round the ball and Scout's feet: grass blades by surface (short on the fairway and the first cut, longer and wilder in the rough, long fescue), or nothing in the sand and on a path. One instanced draw call. The terrain shader adds fine detail near the ball: blade streaks, sand grains, bare earth, and the marks of the lie (a divot scar, the crater of a fried egg, the rim round a plugged ball). That costs no draw call.
+- The terrain shader adds a little detail near the ball: sand grains, bare earth, and the marks of the lie (a divot scar, the crater of a fried egg, the rim round a plugged ball, the shadowed nest of a ball sitting down). It costs no draw call.
 - The ball sits up on the grass, sits down in it, sits in the divot, half in its crater (fried egg) or nearly under the sand (plugged).
-- The switches are `quality.js lieBlades` (blades per tier: phone 700, laptop 1500, desktop 2000; lite 250) and `lieDetail` (the shader detail; lite off).
-- The blades are cleared when a new hole comes in (`game.js holeIn`), so none stands in water on the next hole.
+- The switch is `quality.js lieDetail` (the shader detail; lite off). The marks are cleared when a new hole is asked for (`game.js startHole`, `holeIn`).
+- No grass blades and no blade streaks round the ball (Nelson, 2026-11-19: "a patch of weird spikes"). The grass at the ball is the course's own grass. The blades of the first version (one instanced mesh, `lieBlades`) were removed.
 
 ## Versioning
 

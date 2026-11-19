@@ -592,7 +592,7 @@ float vn3(vec3 p){ return vnl(vec2(p.x + p.y * .71, p.z - p.y * .63)); }   // a 
     st.forEach((p, i) => { M.compose(V.set(p[0], H.h(p[0], p[1]) + .45, -p[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(i, M); }); m.name = 'ob-stakes'; G.add(m); }
   yield; const _p1 = performance.now();
   yield* dressSteps(world, H, G, desat); yield;
-  world.sAt = GR.sAt; world.COL = COL; world.look = COURSE_LOOK[courseOf(H)] || null; yield* atmosSteps(world, H, G, GR); yield;   // swing-atmosphere (atmos.js)
+  world.sAt = GR.sAt; world.look = COURSE_LOOK[courseOf(H)] || null; yield* atmosSteps(world, H, G, GR); yield;   // swing-atmosphere (atmos.js)
   if (typeof window !== 'undefined') window.__prof.holes.push({ id: H.id, terrainTrees: Math.round(_p1 - _p0), decor: Math.round(performance.now() - _p1) });
   yield; // pin and flag (the flag points down the wind and flutters faster in more wind)
   // v3m flag: a toy pin. Striped pole at the collider's size (r .0127 m, 2.13 m) with a ball cap; a cloth flag in the brand
