@@ -60,11 +60,15 @@ try {
   await page.eval(`(()=>{localStorage.setItem('mms.challenge',JSON.stringify({code:'ABC1234',game:'swing',day:'2026-10-26',no:1,from:'Ace_Rabbit',target:'14 strokes, level par',headline:'E'}));
     const c=V3.conn;c.noApi=false;c.social.challenge=async()=>({day:'2026-10-26',from:{name:'Ace_Rabbit'},target:{ghost:${log}}});})()`);
   await tap(await cta()); ok(await until(`V3.mode==='overview'||V3.mode==='aim'`, 8000), 'the challenge round starts from the title'); await sleep(500);
-  // fair play (swing-ghost-match, 2026-11-17): the ghost's flights on a hole show only after the golfer's own tee shot, as one LineSegments
+  // the ghost shot by shot (Nelson, 2026-11-19): before the tee shot no ghost line and its ball on the tee; after the golfer's shot N, the
+  // ghost's shots 1 to N and its ball where it lay (never in the cup before the golfer has played as many shots)
   const ghostLine = `V3.api.world().scene.children.some(o=>o.type==='Group'&&o.children.some(c=>c.type==='LineSegments'&&c.visible))`;
-  ok(await page.eval(`V3.ghost&&V3.ghost.name==='Ace_Rabbit'&&V3.ghost.rec.total>0&&!(${ghostLine})`), 'the challenge carries the sender\'s ghost, and no ghost line shows before the tee shot');
+  const turn = () => page.eval('JSON.stringify(V3.api.ghostTurn())').then(JSON.parse);
+  { const t0 = await turn(); ok(await page.eval(`V3.ghost&&V3.ghost.name==='Ace_Rabbit'&&V3.ghost.rec.total>0&&!(${ghostLine})`) && t0.shown === 0 && t0.tee, 'the challenge carries the sender\'s ghost: no ghost line before the tee shot, its ball on the tee ' + JSON.stringify(t0)); }
   await page.eval(`V3.api.address()`); await until(`V3.mode==='aim'&&!V3.busy`, 5000); await page.eval(`V3.api.play(0, .8)`); await until(`V3.log.length===1&&!V3.busy`, 15000);
-  ok(await page.eval(ghostLine), 'the ghost of the sender\'s real flights draws after the tee shot');
+  { const t1 = await turn(), sw = await page.eval('V3.ghost.swings[V3.hi].length'), st = await page.eval('V3.st.strokes');
+    ok(await page.eval(ghostLine) && t1.shown >= 1 && t1.shown <= st, `after the tee shot: the ghost's line shows, no more of its shots than the golfer has played (${t1.shown} of ${sw}, golfer ${st})`);
+    ok(!t1.holed || st >= t1.strokes, 'the ghost is never shown holed before the golfer has played as many shots'); }
   // putting on the next round: push forward
   await page.goto(srv.url + '/golf-v3/?fast&auto=daily&day=2026-10-26'); await sleep(900); await page.eval(`document.getElementById('skip').click()`); await until(`V3.mode==='aim'&&!V3.busy`, 5000);
   ok(await page.eval(`!document.getElementById('bCtrl')&&!window.V3.ctrl`), 'there is one control scheme (no classic toggle)');

@@ -39,6 +39,28 @@ const throwsWith = async (fn, status, code) => { try { await fn(); return false;
   ok(share.split('\n')[3] === 'Beat Alba_Tross 2 and 1', 'share: the match line sits under the result: ' + JSON.stringify(share));
   ok(!/Beat/.test(M.share.forGame('swing', { key: T, no: 1, mode: 'daily', holes: ['a'], pars: [3], strokes: [3], putts: [1], total: 3, par: 3, toPar: 0, puttsTotal: 1 }, {})), 'share: no line, no match text'); }
 
+// ---- the ghost shot by shot (golf-v3/match.js holes and turn; Nelson, 2026-11-19): no database ----
+{ const sw = [{ before: 0, after: 1, ball: [1, 1], done: false, holed: false }, { before: 1, after: 3, ball: [2, 2], done: false, holed: false }, // shot 2 found water: a penalty
+    { before: 3, after: 4, ball: [3, 3], done: true, holed: true }];
+  const t = n => GM.turn(sw, n);
+  ok(t(0).shown === 0 && t(0).tee && !t(0).lie, 'turn: before the golfer\'s tee shot, no ghost shot, its ball on the tee');
+  ok(t(1).shown === 1 && JSON.stringify(t(1).lie) === '[1,1]', 'turn: about to play shot 2, the ghost\'s shot 1 and its ball where it lay');
+  ok(t(2).shown === 2 && JSON.stringify(t(2).lie) === '[2,2]', 'turn: about to play shot 3, the ghost\'s shots 1 and 2, its ball at the drop');
+  ok(t(3).shown === 2, 'turn: its penalty stroke counts (shot 3 of the ghost was its fourth stroke): still two shots shown at the golfer\'s 3');
+  ok(t(4).shown === 3 && t(4).holed && !t(4).lie && !t(4).tee, 'turn: at the golfer\'s 4, the ghost holed: its ball is out of sight');
+  ok(t(9).shown === 3 && t(9).holed, 'turn: after its hole is over, nothing more');
+  ok(GM.turn([], 2).shown === 0 && GM.turn(null, 2).tee, 'turn: no swings on a hole');
+  // a real ghost: the median golfer's round of today, replayed the game's way (ghostFrom)
+  const RR = Object.assign(RU.round(T, 'daily'), { level: 'intermediate' }), P = SWB.golfer('median', 4, 'intermediate'), inputs = [];
+  RR.holes.forEach((id, k) => { let st = RU.start(id); while (!st.done) { const e = Object.assign(SWB.shot(RR, id, st, P, k + 1), { hole: k + 1, tick: inputs.length, type: 'stroke' }); inputs.push(e); st = RU.stroke(RR, id, st, e); } });
+  const H3 = GM.holes(RU, RR, inputs), card = RU.recordFrom(RR, inputs).strokes;
+  ok(H3.length === 3 && H3.every((h, k) => h.length && h[h.length - 1].after === card[k] && h[h.length - 1].done), 'holes: each hole\'s swings end at its card score, done: ' + card.join('-'));
+  ok(H3.every(h => h.every((x, i) => x.before === (i ? h[i - 1].after : 0) && Array.isArray(x.trace) && x.trace.length > 1)), 'holes: each swing starts where the last one ended, with its flight');
+  const h0 = H3[0], last = h0[h0.length - 1];
+  ok(!GM.turn(h0, last.after - 1).holed && GM.turn(h0, last.after).holed === last.holed, `holes: the ghost shows holed on hole 1 only from the golfer's ${last.after} strokes`);
+  // a ghost that holed out earlier: the golfer takes more shots, the ghost's line stops at its last shot and its ball is gone
+  ok(GM.turn(h0, last.after + 3).shown === h0.length && !GM.turn(h0, last.after + 3).lie, 'holes: a ghost that holed earlier stays holed while the golfer plays on'); }
+
 (async () => {
   await TDB.ready;
   await db.query('select 1');

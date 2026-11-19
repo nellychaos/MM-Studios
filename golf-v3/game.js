@@ -63,7 +63,7 @@ const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), new THREE.Mesh
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(BR * 1.1, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2;
 const mkLine = (c, o) => { const l = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false })); l.renderOrder = 5; return l; };
 const trail = mkLine('#FFFFFF', .9), aimLine = mkLine('#FFD24A', .95), ghostG = new THREE.Group();
-// the ghost's flights on a hole: one LineSegments for all its strokes (one draw call; was a Line per stroke), drawn in after the golfer's tee shot
+// the ghost's flights on a hole: one LineSegments for all its shown strokes (one draw call; was a Line per stroke), shot by shot (drawGhost)
 const ghostL = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#8FC3FF', transparent: true, opacity: .85, depthTest: false })); ghostL.renderOrder = 5; ghostL.frustumCulled = false; ghostL.visible = false; ghostG.add(ghostL);
 const ring = new THREE.Group(); ring.add(flatParts([[new THREE.RingGeometry(.62, 1.18, 48), '#000000', .55, 0], [new THREE.RingGeometry(.74, 1.04, 48), '#FFE45C', 1, 0], [new THREE.RingGeometry(0, .12, 48), '#FFE45C', 1, 0]], { depthTest: false, side: THREE.DoubleSide, fog: false, toneMapped: false }, 7)); ring.visible = false; // one draw call (was three)
 const ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BR, 12, 8), new THREE.MeshBasicMaterial({ color: '#8FC3FF', transparent: true, opacity: .8 })); ghostBall.visible = false;
@@ -249,7 +249,7 @@ function startHole(i) { const h = HO.hole(G.R.holes[i]), R0 = G.R; if (G.taking 
   dropStage(world); buildHole(world, h, { num: i + 1 }); go(); }
 function holeIn(i, h, warm) { dropMarks(null); LIE.clear(); /* the last hole's blades must not stand on this one (golf-v3/surface.test.mjs: nothing in water) */ AU.gallery && AU.gallery((h.crowd || []).reduce((n, c) => n + (c.n || 0), 0)); for (const o of FX.marks.splice(0)) world.scene.remove(o); if (i === 0 && G.set !== 'starter') setTimeout(() => scout.beauty(G.club, G.set, 2600), 2600); addAll(); if (warm) warmShaders(); G.st = RU.start(h.id); G.t = 0; G.busy = true; G.fly = null;
   G.windInfo = RU.windFor(G.R, h.id, 0); placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); setLine(aimLine, null); ring.visible = false; $('card').classList.remove('on');
-  G.ghostOn = false; drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = suggestTo(h.cup, 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
+  drawGhost(); grainArrows(h); G.lastSwing = null; drawTrace(null); retarget(); G.club = suggestTo(h.cup, 'tee'); mode('overview'); $('skip').style.display = 'block'; hud();
   tip(''); if (window.SSUI && SSUI.holeStart) SSUI.holeStart(h);
   // the next hole's ground is made in idle time while this one is played (world.js prepareHole), so Next hole does not freeze
   if (G.R && G.R.holes[i + 1]) prepNext(G.R.holes[i + 1]); } // at once: the worker runs on its own thread, and the slices only take idle time
@@ -572,7 +572,7 @@ async function play(I) {
   await wait(900 + (r.holed && n.strokes - h.par <= -1 ? 1500 : 0)); if (scout.emote && !r.holed) { if (n.pen) scout.emote('groan', 2.2); else if (r.swing && r.swing.q < .45) scout.emote('brow', 1); }
   if (n.pen && n.pen !== 'reset') await penaltyShow(h, n, r);
   G.st = n; if (r.holed || n.done && !n.picked && Math.hypot(n.ball[0] - h.cup[0], n.ball[1] - h.cup[1]) < .2) ballInCup(true); else { ball.visible = true; shadow.visible = true; placeBall(...n.ball); } setLine(trail, null); world.fx && world.fx.tracer(null); G.fly = null;
-  if (before.strokes === 0 && G.ghost && !G.ghostOn) { G.ghostOn = true; drawGhost(true); } // fair play: the ghost's line on a hole shows only after the golfer's own tee shot
+  if (G.ghost) drawGhost(true); // the ghost's shot N plays once the golfer has played shot N (match.js turn)
   if (n.done) return holeDone(); address(); }
 function retee() { if (!G.R || G.fly) return; const h = H(); G.st = RU.start(h.id); ball.visible = shadow.visible = true; placeBall(...h.tee); setLine(trail, null); world.fx && world.fx.tracer(null); address(); }
 const NAMES = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey', 3: 'Triple bogey' };
@@ -637,21 +637,31 @@ function dailyRec(upTo) { const rec = RU.recordFrom(G.R, G.log), n = upTo == nul
   return { key: G.R.key, no: G.dayNo || MMG.today('swing', G.R.key).no, mode: 'daily', holes, pars, strokes, putts, total, par, toPar: total - par, puttsTotal: putts.reduce((a, b) => a + b, 0),
     skyLabel: `${G.R.sky.mph} mph wind`, precision: rec.precision, level: G.R.level, ...(G.load ? { equip: G.load.equip } : {}) }; }
 // ---------- challenge ghosts: the friend's log replayed with the same rules ----------
-function ghostFrom(ch) { const R = Object.assign(RU.round(ch.key, ch.mode), { level: ch.level }), rec = RU.recordFrom(R, ch.inputs), holes = R.holes.map(() => []); let i = 0;
-  R.holes.forEach((id, k) => { let st = RU.start(id); while (!st.done && i < ch.inputs.length && ch.inputs[i].hole === k + 1) { const n = RU.stroke(R, id, st, ch.inputs[i++]); holes[k].push(n.last.trace); st = n; } });
-  return { name: ch.name, rec, holes, key: ch.key, ref: ch.ref || null, kind: ch.kind || (ch.inputs ? 'challenge' : null) }; }
-// the ghost's flights on this hole, only once G.ghostOn (after the golfer's tee shot on it). grow: draw them in along the flights (ghostStep)
-function drawGhost(grow) { ghostL.visible = false; ghostBall.visible = false; GH.n = 0; GH.k = 0; if (!G.ghost || !G.ghostOn || !G.R) return; const T = G.ghost.holes[G.hi] || [], v = [];
-  for (const tr of T) for (let i = 1; i < tr.length; i++) { const a = tr[i - 1], b = tr[i]; v.push(...wv(a), ...wv(b)); }
+function ghostFrom(ch) { const R = Object.assign(RU.round(ch.key, ch.mode), { level: ch.level }), rec = RU.recordFrom(R, ch.inputs), swings = GolfMatch.holes(RU, R, ch.inputs);
+  return { name: ch.name, rec, swings, holes: swings.map(h => h.map(x => x.trace)), key: ch.key, ref: ch.ref || null, kind: ch.kind || (ch.inputs ? 'challenge' : null) }; }
+// the ghost on this hole, shot by shot (Nelson, 2026-11-19; match.js turn): when the golfer is about to play shot N, the ghost's shots 1 to
+// N-1 and its ball where it lay after shot N-1 (on the tee before its first). Nothing of its line before the golfer's own tee shot, and
+// never its ball in the cup (or a later shot) before the golfer has played as many. grow: the newly shown shots fly in (ghostStep)
+function drawGhost(grow) { ghostL.visible = false; ghostBall.visible = false; GH.n = 0; GH.k = 0; GH.end = null;
+  if (!G.ghost || !G.R || !G.st) { GH.at = null; return; } const sw = (G.ghost.swings || [])[G.hi] || [], t = GolfMatch.turn(sw, G.st.strokes), v = [];
+  const was = grow && GH.at && GH.at.hi === G.hi ? GH.at.shown : t.shown; let from = 0;
+  sw.slice(0, t.shown).forEach((x, j) => { if (j === was) from = v.length / 3; const tr = x.trace; for (let i = 1; i < tr.length; i++) v.push(...wv(tr[i - 1]), ...wv(tr[i])); });
+  if (was >= t.shown) from = v.length / 3; GH.at = { hi: G.hi, shown: t.shown };
   ghostL.geometry.dispose(); ghostL.geometry = new THREE.BufferGeometry(); ghostL.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  GH.n = v.length / 3; GH.k = grow ? 0 : GH.n; GH.v = v; ghostL.visible = GH.n > 1; ghostStep(0); }
-const GH = { n: 0, k: 0, v: [] }, wv = p => { const q = W(p[0], p[1], p[2] + .08); return [q.x, q.y, q.z]; };
-function ghostStep(dt) { if (!ghostL.visible || !GH.n) return; if (GH.k < GH.n) GH.k = Math.min(GH.n, GH.k + dt * FAST * Math.max(120, GH.n / 2.2)); // about 2 s from tee to cup
-  const k = Math.max(2, Math.floor(GH.k / 2) * 2); ghostL.geometry.setDrawRange(0, k); const i = (k - 1) * 3, p = [GH.v[i], GH.v[i + 1], GH.v[i + 2]];
-  ghostBall.visible = true; ghostBall.position.set(p[0], p[1], p[2]); if (GH.k >= GH.n) { const e = (GH.n - 1) * 3, x = GH.v[e], y = -GH.v[e + 2]; ghostBall.position.y = H().h(x, y) + .11; } }
+  GH.n = v.length / 3; GH.k = from; GH.k0 = from; GH.v = v; ghostL.visible = GH.n > 1;
+  const h = H(), p = t.tee ? h.tee : t.lie; GH.end = p ? [p[0], p[1]] : null; // where its ball rests; null: its hole is over (holed or picked up)
+  ghostStep(0); }
+const GH = { n: 0, k: 0, k0: 0, v: [], end: null, at: null }, wv = p => { const q = W(p[0], p[1], p[2] + .08); return [q.x, q.y, q.z]; }, _gb = new THREE.Vector3();
+function ghostStep(dt) { if (!G.ghost || !G.R) return;
+  if (GH.n > 1) { if (GH.k < GH.n) GH.k = Math.min(GH.n, GH.k + dt * FAST * Math.max(120, (GH.n - GH.k0) / 2.2)); ghostL.geometry.setDrawRange(0, Math.max(2, Math.floor(GH.k / 2) * 2)); }
+  if (GH.k < GH.n) { const i = (Math.max(2, Math.floor(GH.k / 2) * 2) - 1) * 3; ghostBall.visible = true; ghostBall.position.set(GH.v[i], GH.v[i + 1], GH.v[i + 2]); } // in flight
+  else if (GH.end) { const x = GH.end[0], y = GH.end[1]; ghostBall.visible = true; ghostBall.position.copy(W(x, y, H().h(x, y) + .11)); } // as it lies
+  else ghostBall.visible = false; // in the hole, or picked up: out of sight
+  // a true-size ball is a dot at a distance: it keeps at least about 4 px on screen
+  if (ghostBall.visible) { const d = _gb.copy(ghostBall.position).distanceTo(cam.position); ghostBall.scale.setScalar(Math.max(1, d * .004 / BR)); } }
 // a ghost picked for the round (ui/ghost.js): a finished round of that day, its real flights from its input log. null takes it away.
-// On the hole now it shows at once if the golfer has played the tee shot here, else after it
-function setGhost(ch) { G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; G.ghostOn = !!(G.ghost && G.st && (G.st.strokes > 0 || G.mode === 'card')); drawGhost(true); return G.ghost; }
+// It shows at once as far as the golfer has played on this hole
+function setGhost(ch) { G.ghost = ch && ch.inputs && ch.inputs.length ? ghostFrom(ch) : null; GH.at = null; drawGhost(false); return G.ghost; }
 
 // ---------- menu ----------
 $('bDaily').onclick = () => startRound('daily'); $('bWeek').onclick = () => startRound('weekend');
@@ -674,7 +684,7 @@ G.api = { startRound, toMenu, retee, holeIds: () => HO.SPECS.filter(s => !s.reti
   stroke: I => play(I), // a logged stroke as the server replays it (the ghost frames: a planned golfer's round)
   dropMarks: n => dropMarks(n), // tools/swing/drops-frames.mjs: the drop marks for { drop: { at, from } } without a shot
   // golf-v3/surface.test.mjs: the flyby's look point at a time (course x, y, z), and the holed ball
-  camAt: t => { const m = G.mode, o = G.t; G.mode = 'overview'; G.t = t; want(); G.mode = m; G.t = o; return [wLook.x, -wLook.z, wLook.y]; }, inCup: on => ballInCup(on), ghost: c => { G.ghost = ghostFrom(typeof c === 'string' ? RU.unpack(c) : c); G.ghostOn = true; drawGhost(); }, setGhost };
+  camAt: t => { const m = G.mode, o = G.t; G.mode = 'overview'; G.t = t; want(); G.mode = m; G.t = o; return [wLook.x, -wLook.z, wLook.y]; }, inCup: on => ballInCup(on), ghost: c => { G.ghost = ghostFrom(typeof c === 'string' ? RU.unpack(c) : c); GH.at = null; drawGhost(); }, ghostTurn: () => G.ghost && G.st ? GolfMatch.turn((G.ghost.swings || [])[G.hi] || [], G.st.strokes) : null, setGhost };
 // ---------- frame ----------
 let last = performance.now(), T = 0; const _auD = new THREE.Vector3();   // audio listener direction (reused)
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt; T += dt;

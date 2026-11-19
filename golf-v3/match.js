@@ -42,6 +42,23 @@
     if (s.done) return `${holeText(last, name)}. ${resultText(s, name)}.`;
     return `${holeText(last, name)}. ${standText(s)}.`;
   }
-  const API = { state, standText, resultText, holeText, cardLine };
+  // the ghost's round shot by shot (Nelson, 2026-11-19: "only show their shot up to the same shot that you are on, and show their ball as it
+  // lies at that shot as well; don't show it once it's in the hole already"). holes(RU, R, inputs): per hole, the ghost's swings in order,
+  // each { trace, before (its strokes before the swing, penalties counted), after, ball (where it lay after it, drop included), done, holed }
+  function holes(RU, R, inputs) {
+    const out = R.holes.map(() => []); let i = 0;
+    R.holes.forEach((id, k) => { let st = RU.start(id); while (!st.done && i < inputs.length && inputs[i].hole === k + 1) { const n = RU.stroke(R, id, st, inputs[i++]);
+      out[k].push({ trace: n.last.trace, before: st.strokes, after: n.strokes, ball: n.ball, done: !!n.done, holed: !!n.last.holed }); st = n; } });
+    return out;
+  }
+  // what of the ghost shows when the golfer has played `strokes` on the hole (about to play shot strokes + 1): its swings that started before
+  // that count (shot N of the ghost plays when the golfer has played shot N), and its ball where it lay after the last of them. On the tee
+  // before any (lie null, tee true); out of sight once its hole is over (holed, or picked up), so never in the cup ahead of the golfer
+  function turn(swings, strokes) {
+    const sw = swings || [], n = Math.max(0, strokes | 0); let shown = 0; while (shown < sw.length && sw[shown].before < n) shown++;
+    const last = shown ? sw[shown - 1] : null;
+    return { shown, tee: !last, lie: last && !last.done ? last.ball : null, done: !!(last && last.done), holed: !!(last && last.holed), strokes: last ? last.after : 0 };
+  }
+  const API = { state, standText, resultText, holeText, cardLine, holes, turn };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfMatch = API;
 })(typeof window !== 'undefined' ? window : globalThis);
