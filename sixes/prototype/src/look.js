@@ -32,6 +32,7 @@ export function createTrail(scene, maxN) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
   geo.setIndex(idx); geo.setDrawRange(0, 0);
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  mat.forceSinglePass = true; // a transparent double-sided mesh is two draw calls in three.js otherwise (the phone budget is 40)
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.name = 'ballTrail'; scene.add(mesh);
   const pts = []; for (let i = 0; i < N; i++) pts.push(new THREE.Vector3());
   let n = 0; const d = new THREE.Vector3(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
